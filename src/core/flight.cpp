@@ -16,6 +16,58 @@ constexpr float kDegToRad = std::numbers::pi_v<float> / 180.0f;
     return value < target ? std::min(value + step, target) : std::max(value - step, target);
 }
 
+// Into -180..180.
+[[nodiscard]] float half_turn(float deg) noexcept {
+    return wrap_heading(deg + 180.0f) - 180.0f;
+}
+
+// Going down, the controls do nothing: each cause falls its own way. The path (course, speed and
+// dive) is flown apart from the attitude, so a tumbling plane still travels sensibly.
+void fall(Body& b, const FlightParams& p, const Aero& a, float dt, const FallParams& f) noexcept {
+    Damage& m = b.damage;
+    b.stalled = false;
+    switch (m.fall) {
+    case Fall::None:
+    case Fall::Engine:
+        // The nose goes steadily over, wings level.
+        m.dive_deg = approach(m.dive_deg, f.engine_pitch_deg,
+                              std::abs(f.engine_pitch_deg) / std::max(0.1f, f.engine_s) * dt);
+        b.bank_deg = approach(half_turn(b.bank_deg), 0.0f, p.bank_rate_deg_s * dt);
+        b.pitch_deg = m.dive_deg;
+        break;
+    case Fall::Pilot:
+        m.dive_deg = approach(m.dive_deg, f.pilot_pitch_deg, 15.0f * dt);
+        b.bank_deg = half_turn(b.bank_deg + m.spin * f.pilot_roll_deg_s * dt);
+        b.pitch_deg = m.dive_deg;
+        break;
+    case Fall::Wing:
+        // Toward the lost wing: that side drops (bank is right wing down).
+        m.dive_deg = approach(m.dive_deg, f.wing_pitch_deg, 45.0f * dt);
+        b.bank_deg = half_turn(b.bank_deg + m.spin * f.wing_roll_deg_s * dt);
+        m.course_deg = wrap_heading(m.course_deg + m.spin * f.wing_turn_deg_s * dt);
+        b.pitch_deg = m.dive_deg;
+        break;
+    case Fall::Tail:
+        // End over end, nose going under first, twisting as it goes.
+        m.dive_deg = approach(m.dive_deg, f.tail_pitch_deg, 30.0f * dt);
+        b.pitch_deg = half_turn(b.pitch_deg - f.tail_flip_deg_s * dt);
+        b.bank_deg = half_turn(b.bank_deg + m.spin * f.tail_twist_deg_s * dt);
+        b.heading_deg = wrap_heading(b.heading_deg + m.spin * f.tail_twist_deg_s * 0.4f * dt);
+        break;
+    }
+    if (m.fall != Fall::Tail) {
+        b.heading_deg = m.course_deg;
+    }
+    const float dive = m.dive_deg * kDegToRad;
+    const float accel = -drag(a, p, b.speed_u_s) - p.gravity * std::sin(dive);
+    b.speed_u_s = std::clamp(b.speed_u_s + accel * dt, 0.0f, p.dive_limit_u_s);
+    const float course = m.course_deg * kDegToRad;
+    const float across = b.speed_u_s * std::cos(dive) * dt;
+    b.x += std::sin(course) * across;
+    b.y += std::cos(course) * across;
+    b.z = std::min(b.z + b.speed_u_s * std::sin(dive) * p.height_share * dt, p.ceiling_u);
+}
+
 } // namespace
 
 Aero aero_of(const FlightParams& p) noexcept {
@@ -59,9 +111,8 @@ Body start_body(const FlightParams& p, float x, float y, float heading_deg) noex
 
 void fly(Body& b, const InputCommand& in, const FlightParams& p, const Aero& a, float dt,
          const Handling& h) noexcept {
-    // Going down, the controls do nothing: the plane spins with its nose down.
-    const bool spinning = b.damage.going_down;
-    const InputCommand cmd = spinning ? InputCommand{} : in;
+    const bool falling = b.damage.going_down;
+    const InputCommand cmd = falling ? InputCommand{} : in;
 
     // Throttle, then fuel: burn follows the throttle, down to idle_burn at idle, plus any leak.
     b.throttle = std::clamp(b.throttle + axis(cmd.throttle) * p.throttle_per_s * dt, 0.0f, 1.0f);
@@ -75,50 +126,44 @@ void fly(Body& b, const InputCommand& in, const FlightParams& p, const Aero& a, 
         b.engine_on = false; // the plane glides from here
     }
 
-    if (spinning) {
+    if (falling) {
+        fall(b, p, a, dt, h.fall);
+        return;
+    }
+
+    // Stall: below stall_u_s until back above stall_recover_u_s. The nose drops on its own
+    // and the controls go soft.
+    if (!b.stalled && b.speed_u_s < p.stall_u_s) {
+        b.stalled = true;
+    } else if (b.stalled && b.speed_u_s > p.stall_recover_u_s) {
         b.stalled = false;
-        b.pitch_deg = approach(b.pitch_deg, h.spin_pitch_deg, p.pitch_rate_deg_s * dt);
-        b.heading_deg = wrap_heading(b.heading_deg + h.spin_deg_s * dt);
-        b.bank_deg = approach(b.bank_deg, (h.spin_deg_s < 0.0f ? -1.0f : 1.0f) * p.bank_deg,
-                              p.bank_rate_deg_s * dt);
     }
+    const float control = b.stalled ? p.stall_control : 1.0f;
 
-    if (!spinning) {
-        // Stall: below stall_u_s until back above stall_recover_u_s. The nose drops on its own
-        // and the controls go soft.
-        if (!b.stalled && b.speed_u_s < p.stall_u_s) {
-            b.stalled = true;
-        } else if (b.stalled && b.speed_u_s > p.stall_recover_u_s) {
-            b.stalled = false;
-        }
-        const float control = b.stalled ? p.stall_control : 1.0f;
-
-        // Pitch: W/S move it. Let go, and by the player's auto-leveling it eases back to level, or
-        // (Assisted, near level only) or stays. A stall pulls the nose down.
-        const bool levels =
-            cmd.level == AutoLevel::On ||
-            (cmd.level == AutoLevel::Assisted && std::abs(b.pitch_deg) <= p.assist_zone_deg);
-        const float pitch_in = axis(cmd.pitch) * control;
-        const float pitch_step = p.pitch_rate_deg_s * dt;
-        if (pitch_in != 0.0f) {
-            b.pitch_deg += pitch_in * pitch_step;
-        } else if (!b.stalled && levels) {
-            b.pitch_deg = approach(b.pitch_deg, 0.0f, pitch_step);
-        }
-        if (b.stalled && b.pitch_deg > p.stall_nose_deg) {
-            b.pitch_deg = std::max(p.stall_nose_deg, b.pitch_deg - p.stall_nose_rate_deg_s * dt);
-        }
-        if (b.z >= p.ceiling_u && b.pitch_deg > 0.0f) {
-            b.pitch_deg = approach(b.pitch_deg, 0.0f, pitch_step); // nothing to climb into
-        }
-        b.pitch_deg = std::clamp(b.pitch_deg, -p.pitch_limit_deg, p.pitch_limit_deg);
-
-        // Turning (slower with a damaged wing), and the bank that shows it.
-        const float turn_in = axis(cmd.turn) * control;
-        b.heading_deg =
-            wrap_heading(b.heading_deg + turn_in * turn_rate(p, b.speed_u_s) * h.turn_share * dt);
-        b.bank_deg = approach(b.bank_deg, axis(cmd.turn) * p.bank_deg, p.bank_rate_deg_s * dt);
+    // Pitch: W/S move it. Let go, and by the player's auto-leveling it eases back to level, or
+    // (Assisted, near level only) or stays. A stall pulls the nose down.
+    const bool levels = cmd.level == AutoLevel::On || (cmd.level == AutoLevel::Assisted &&
+                                                       std::abs(b.pitch_deg) <= p.assist_zone_deg);
+    const float pitch_in = axis(cmd.pitch) * control;
+    const float pitch_step = p.pitch_rate_deg_s * dt;
+    if (pitch_in != 0.0f) {
+        b.pitch_deg += pitch_in * pitch_step;
+    } else if (!b.stalled && levels) {
+        b.pitch_deg = approach(b.pitch_deg, 0.0f, pitch_step);
     }
+    if (b.stalled && b.pitch_deg > p.stall_nose_deg) {
+        b.pitch_deg = std::max(p.stall_nose_deg, b.pitch_deg - p.stall_nose_rate_deg_s * dt);
+    }
+    if (b.z >= p.ceiling_u && b.pitch_deg > 0.0f) {
+        b.pitch_deg = approach(b.pitch_deg, 0.0f, pitch_step); // nothing to climb into
+    }
+    b.pitch_deg = std::clamp(b.pitch_deg, -p.pitch_limit_deg, p.pitch_limit_deg);
+
+    // Turning (slower with a damaged wing), and the bank that shows it.
+    const float turn_in = axis(cmd.turn) * control;
+    b.heading_deg =
+        wrap_heading(b.heading_deg + turn_in * turn_rate(p, b.speed_u_s) * h.turn_share * dt);
+    b.bank_deg = approach(b.bank_deg, axis(cmd.turn) * p.bank_deg, p.bank_rate_deg_s * dt);
 
     // Speed along the flight path: thrust, drag, and gravity along the climb or dive.
     const float pitch = b.pitch_deg * kDegToRad;

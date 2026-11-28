@@ -14,6 +14,7 @@ namespace wof::game {
 namespace {
 
 constexpr float kBakedBankDeg = 30.0f;
+constexpr std::size_t kMaxTumbles = 1024; // falling poses kept at once
 
 [[nodiscard]] constexpr int cell_px(ModelId id, int step) noexcept {
     return PlaneSprites::kCellPerStep * step * model_cells(id);
@@ -67,8 +68,43 @@ void PlaneSprites::shutdown() {
         }
     }
     atlases_.clear();
+    clear_tumbles();
     queued_.clear();
     done_.clear();
+}
+
+void PlaneSprites::clear_tumbles() noexcept {
+    for (auto& [key, t] : tumbles_) {
+        if (t != nullptr) {
+            SDL_DestroyTexture(t);
+        }
+    }
+    tumbles_.clear();
+}
+
+SDL_Texture* PlaneSprites::tumble(ModelId id, std::uint32_t parts, int step, const Body& b,
+                                  bool shadow) {
+    const TumbleKey pose = tumble_key({b.heading_deg, b.pitch_deg, b.bank_deg});
+    std::uint64_t key = key_of(id, parts, step);
+    for (const int v : {pose.heading, pose.pitch, pose.bank, shadow ? 1 : 0}) {
+        key = key * 64u + static_cast<std::uint64_t>(v);
+    }
+    const auto found = tumbles_.find(key);
+    if (found != tumbles_.end()) {
+        return found->second;
+    }
+    if (tumbles_.size() >= kMaxTumbles) {
+        clear_tumbles(); // the next frames draw what they need again
+    }
+    const int cell = cell_px(id, step);
+    const float mid = static_cast<float>(cell) * 0.5f;
+    const std::vector<Block> model =
+        scaled_model(plane_model(id), static_cast<float>(step) / kFullSizeStep);
+    const Sprite s = shadow ? render_shadow(model, tumble_pose(pose), cell, cell, mid, mid, parts)
+                            : render_model(model, tumble_pose(pose), cell, cell, mid, mid, parts);
+    SDL_Texture* t = upload(renderer_, s.pixels, s.w, s.h);
+    tumbles_.emplace(key, t);
+    return t;
 }
 
 PlaneSprites::Pixels PlaneSprites::bake_pixels(ModelId id, std::uint32_t parts, int step) {
@@ -267,16 +303,24 @@ void PlaneSprites::draw(const Body& b, const ViewXf& xf, bool shadow, SDL_Color 
     }
     const std::uint32_t parts = kAllParts & ~missing_parts(b);
     const ModelId model = plane_type(b.type).model;
-    const Found f = find(model, parts, step, shadow);
+    // In control a plane's pose is in the atlas; going down it can be any way up.
+    Found f;
+    SDL_FRect src{};
+    const auto size = static_cast<float>(cell_px(model, step));
+    if (b.damage.going_down) {
+        f = {tumble(model, parts, step, b, shadow), step};
+        src = {0.0f, 0.0f, size, size};
+    } else {
+        f = find(model, parts, step, shadow);
+        const Cell c = cell_of(b);
+        const auto src_cell = static_cast<float>(cell_px(model, f.step));
+        src = {static_cast<float>(c.column) * src_cell, static_cast<float>(c.row) * src_cell,
+               src_cell, src_cell};
+    }
     if (f.texture == nullptr) {
         return;
     }
-    const Cell c = cell_of(b);
-    const auto src_cell = static_cast<float>(cell_px(model, f.step));
-    const auto size = static_cast<float>(cell_px(model, step));
     const ScreenPt at = xf.at(b.x, b.y, z);
-    const SDL_FRect src{static_cast<float>(c.column) * src_cell,
-                        static_cast<float>(c.row) * src_cell, src_cell, src_cell};
     const SDL_FRect dst{std::round(at.x - size * 0.5f), std::round(at.y - size * 0.5f), size, size};
     SDL_SetTextureColorMod(f.texture, tint.r, tint.g, tint.b);
     SDL_RenderTexture(renderer_, f.texture, &src, &dst);

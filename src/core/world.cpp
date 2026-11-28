@@ -266,6 +266,13 @@ void step(World& world, std::span<const InputCommand> commands, const Rules& rul
     }
     move_projectiles(world, rules);
     collide(world, rules);
+    // An enemy with no engine left is doomed (your own plane glides home).
+    for (const Pilot& p : world.pilots) {
+        Body& b = world.bodies[static_cast<std::size_t>(p.body)];
+        if (b.outcome == Outcome::Flying) {
+            start_engine_fall(b);
+        }
+    }
     credit_kills(world);
     count_through(world);
     ++world.tick;

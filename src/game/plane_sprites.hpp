@@ -111,6 +111,10 @@ class PlaneSprites {
     }
     static Pixels bake_pixels(ModelId id, std::uint32_t parts, int step);
 
+    // A falling plane (or its shadow), posed as it tumbles: drawn on first use and kept.
+    [[nodiscard]] SDL_Texture* tumble(ModelId id, std::uint32_t parts, int step, const Body& b,
+                                      bool shadow);
+    void clear_tumbles() noexcept;
     Atlas upload_atlas(const Pixels& pixels, ModelId id, int step) const;
     // Bakes and uploads on this thread, now.
     Atlas bake_now(const Job& job);
@@ -129,6 +133,7 @@ class PlaneSprites {
     double bake_ms_ = 0.0;
     std::map<std::uint32_t, Atlas> atlases_; // ready, by model, parts and step
     std::set<std::uint32_t> queued_;         // asked of the background thread, not yet uploaded
+    std::map<std::uint64_t, SDL_Texture*> tumbles_; // falling poses, by what they show
 
     // Shared with the background thread.
     std::mutex mutex_;

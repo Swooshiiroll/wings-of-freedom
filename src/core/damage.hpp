@@ -20,6 +20,22 @@ enum class Stage : std::uint8_t { Ok, Warning, Danger, Critical, Destroyed };
 [[nodiscard]] const char* stage_name(Stage s) noexcept; // OK, WARN, DNGR, CRIT, GONE
 
 // The damage numbers (tuning.txt, `damage.*` and `hit.*`), all (start) values.
+// How each kind of fall moves (design/flight.md, Going down; tuning.txt `damage.fall_*`).
+struct FallParams {
+    float engine_s = 8.0f; // a dead engine: this long from level to its full dive
+    float engine_pitch_deg = -70.0f;
+    float pilot_pitch_deg = -55.0f; // a killed pilot: dives, slowly rolling
+    float pilot_roll_deg_s = 60.0f;
+    float wing_pitch_deg = -60.0f; // a lost wing: dives and rolls toward it, drifting
+    float wing_roll_deg_s = 240.0f;
+    float wing_turn_deg_s = 30.0f;
+    float tail_pitch_deg = -75.0f; // a lost tail: tumbles end over end and twists
+    float tail_flip_deg_s = 180.0f;
+    float tail_twist_deg_s = 150.0f;
+
+    friend constexpr bool operator==(const FallParams&, const FallParams&) = default;
+};
+
 struct DamageParams {
     int engines = 1;         // 2 for twin-engined planes (design/planes.md)
     float engine_hp = 40.0f; // each
@@ -33,8 +49,7 @@ struct DamageParams {
     float leak_tank_s = 60.0f;     // at 1 HP the fuselage leaks a full tank in this long
     float collision_radius_u = 7.0f;
     float collision_height_u = 6.0f;
-    float spin_rate_deg_s = 180.0f; // going down
-    float spin_pitch_deg = -35.0f;
+    FallParams fall;
     int gunners = 0;          // a bomber's: 3 (set from its guns)
     int nose_gunner_pct = 10; // of hits from ahead, out of the engines' share
     int rear_gunner_pct = 8;  // of hits from behind, each (dorsal, ventral), out of the fuselage's
@@ -96,9 +111,11 @@ struct Handling {
     float top_speed_share = 1.0f; // the engine: top speed and acceleration
     float turn_share = 1.0f;      // the weaker wing
     float leak_per_s = 0.0f;      // the fuselage: share of a full tank lost per second
-    float spin_deg_s = 0.0f;      // going down: spin rate (signed); 0 when in control
-    float spin_pitch_deg = 0.0f;  // going down: where the nose goes
+    FallParams fall;              // going down: how each kind of fall moves
 };
+// Starts an enemy whose engines are all destroyed falling (a player's plane glides home).
+void start_engine_fall(Body& b) noexcept;
+
 [[nodiscard]] Handling handling_of(const Body& b, const DamageParams& d) noexcept;
 
 } // namespace wof

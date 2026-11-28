@@ -225,7 +225,7 @@ Damage (PR 4) and enemies (PR 6) come after weapons, so there are practice targe
 
 | Part | HP | Damaged (gradual) | Destroyed |
 |---|---|---|---|
-| Engine | 40 | Top speed and acceleration fall, to **60%** at 1 HP | No thrust: glide home |
+| Engine | 40 | Top speed and acceleration fall, to **60%** at 1 HP | No thrust: your plane glides home; an enemy with no engine left falls (below) |
 | Left wing, right wing | 40 each | Turn rate falls, to **60%** at 1 HP; the weaker wing sets it. The plane doesn't pull to one side | The wing breaks off and the plane crashes |
 | Fuselage | 60 | Fuel leaks, growing to a full tank in **60 s** at 1 HP | All fuel is lost (glide home); then a **tail** of **20 HP** takes the hits, and losing it is a crash |
 | Pilot | 3 wounds | | The third wound kills the pilot and the plane crashes |
@@ -238,12 +238,23 @@ Damage (PR 4) and enemies (PR 6) come after weapons, so there are practice targe
   - **Top speed and acceleration:** 60% + 40% × the engine's share of its HP.
   - **Turn rate:** 60% + 40% × the weaker wing's share.
   - **Leak:** (1 − the fuselage's share) of a full tank per 60 s.
-- **Going down** (owner, 2026-11-26): a lost wing, a lost tail or a killed pilot sends the plane
-  down out of control.
-  - It spins at **180°/s** toward a lost wing, nose at **-35°**, with the engine off and the
-    controls doing nothing.
-  - It trails heavy black smoke and explodes on the ground. The run ends then, as **SHOT DOWN** or
-    **PILOT KILLED**.
+- **Going down** (owner, 2026-11-26; each cause its own way, owner 2026-11-28): the engine off, the
+  controls doing nothing, and the path (course, speed, dive) flown apart from the attitude.
+
+  | Cause | The fall | Who |
+  |---|---|---|
+  | Engines all shot out | the nose goes slowly over, wings level, from level to **-70°** in **8 s** | enemies only |
+  | A wing shot off | dives to **-60°** and rolls toward the lost wing (**240°/s**), drifting that way | every plane |
+  | The tail cut away | tumbles end over end (**180°/s**) while twisting (**150°/s**), falling to **-75°** | every plane |
+  | The pilot killed | dives to **-55°**, slowly rolling (**60°/s**) | every plane |
+
+  - Worse damage takes over a fall: a wing or the tail over the engine or the pilot, the pilot over
+    the engine; between a wing and the tail the first stays.
+  - An enemy only out of fuel (its engine sound) glides, as you do.
+  - An enemy counts as your kill, and the wave stops waiting for it, as it starts to fall.
+  - It trails heavy black smoke and explodes on the ground. Your run ends then, as **SHOT DOWN** or
+    **PILOT KILLED** (a killed pilot stays that, whatever comes off after).
+  - Numbers in `tuning.txt`: `damage.fall_*`.
 - **How damage shows on the plane** (owner, 2026-11-26):
   - a DANGER engine trails grey smoke, and a CRITICAL or destroyed one black;
   - a leaking fuselage trails a thin fuel spray;
@@ -508,7 +519,7 @@ The enemy nation's real guns (`planes.md`; owner, 2026-11-27).
 - `--plane ID` (p12e, p26a, p36a, ar65, he51b, bf109b) flies it at once, without the hangar;
   `--nation us|de` skips the nation screen.
 - `--upgrades LIST`, `--points N`, `--unlock-all`: see `aircraft_tree.md`. Nothing is saved.
-- **`tuning.txt` format:** the file starts with `format = 4`. A file of an older format is renamed
+- **`tuning.txt` format:** the file starts with `format = 7`. A file of an older format is renamed
   `tuning-format<N>.txt` (a file with no format line is format 1) and the defaults are written, so
   its old ceiling, tank and zoom numbers don't quietly win. Each plane's speeds, climb, stall, turn, pitch rate and tank
   come from its real stats through the `scale.*` keys, so they're no longer in the file.

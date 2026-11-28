@@ -35,8 +35,8 @@ struct Tuning {
 // cleared (wave.every_s and along_u replaced), a higher start and a steadier camera. 6
 // (v0.1.0-pre.4): enemy pilots dodge and stay in the fight (ai.break_range_u replaced, a shorter
 // extend_s). A file of an older format is set aside rather than read, so its old numbers don't
-// quietly win.
-inline constexpr int kTuningFormat = 6;
+// quietly win. 7 (v0.1.0-pre.10): the crash styles (damage.fall_* replaces damage.spin_*).
+inline constexpr int kTuningFormat = 7;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.

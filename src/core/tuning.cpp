@@ -26,7 +26,7 @@ struct IntKey {
 };
 
 // Every value, in the file's order. The int ranges match validate(GroundParams&).
-constexpr std::array<FloatKey, 112> kFloats = {{
+constexpr std::array<FloatKey, 120> kFloats = {{
     {"Camera: how far ahead it looks (u), and how fast that swings round after a turn (per s)",
      "camera.lead_u", [](Tuning& t) -> float& { return t.camera.lead_u; }, 0.0f, 400.0f},
     {nullptr, "camera.lead_ease", [](Tuning& t) -> float& { return t.camera.lead_ease; }, 0.1f,
@@ -150,10 +150,29 @@ constexpr std::array<FloatKey, 112> kFloats = {{
      [](Tuning& t) -> float& { return t.rules.damage.collision_radius_u; }, 0.0f, 100.0f},
     {nullptr, "damage.collision_height_u",
      [](Tuning& t) -> float& { return t.rules.damage.collision_height_u; }, 0.0f, 100.0f},
-    {nullptr, "damage.spin_rate_deg_s",
-     [](Tuning& t) -> float& { return t.rules.damage.spin_rate_deg_s; }, 0.0f, 1440.0f},
-    {nullptr, "damage.spin_pitch_deg",
-     [](Tuning& t) -> float& { return t.rules.damage.spin_pitch_deg; }, -89.0f, 0.0f},
+    {"Going down: a dead engine (seconds from level to the dive, its angle), a killed pilot (dive, "
+     "roll deg/s), a lost wing (dive, roll deg/s, turn deg/s), a lost tail (dive, flip and twist "
+     "deg/s)",
+     "damage.fall_engine_s", [](Tuning& t) -> float& { return t.rules.damage.fall.engine_s; }, 0.1f,
+     60.0f},
+    {nullptr, "damage.fall_engine_pitch_deg",
+     [](Tuning& t) -> float& { return t.rules.damage.fall.engine_pitch_deg; }, -89.0f, 0.0f},
+    {nullptr, "damage.fall_pilot_pitch_deg",
+     [](Tuning& t) -> float& { return t.rules.damage.fall.pilot_pitch_deg; }, -89.0f, 0.0f},
+    {nullptr, "damage.fall_pilot_roll_deg_s",
+     [](Tuning& t) -> float& { return t.rules.damage.fall.pilot_roll_deg_s; }, 0.0f, 1440.0f},
+    {nullptr, "damage.fall_wing_pitch_deg",
+     [](Tuning& t) -> float& { return t.rules.damage.fall.wing_pitch_deg; }, -89.0f, 0.0f},
+    {nullptr, "damage.fall_wing_roll_deg_s",
+     [](Tuning& t) -> float& { return t.rules.damage.fall.wing_roll_deg_s; }, 0.0f, 1440.0f},
+    {nullptr, "damage.fall_wing_turn_deg_s",
+     [](Tuning& t) -> float& { return t.rules.damage.fall.wing_turn_deg_s; }, 0.0f, 360.0f},
+    {nullptr, "damage.fall_tail_pitch_deg",
+     [](Tuning& t) -> float& { return t.rules.damage.fall.tail_pitch_deg; }, -89.0f, 0.0f},
+    {nullptr, "damage.fall_tail_flip_deg_s",
+     [](Tuning& t) -> float& { return t.rules.damage.fall.tail_flip_deg_s; }, 0.0f, 1440.0f},
+    {nullptr, "damage.fall_tail_twist_deg_s",
+     [](Tuning& t) -> float& { return t.rules.damage.fall.tail_twist_deg_s; }, 0.0f, 1440.0f},
     {"Enemy pilots: aim error (degrees, wave 1, the best, sharper each wave), reaction (s, "
      "same), firing range (u) and cone (deg), the dodge look-ahead (s) and width (u), the dogfight "
      "range (u), the longest climb or line-up (s), the floor they keep above, how far inside the "

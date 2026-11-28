@@ -57,6 +57,10 @@ inline constexpr int kGunners = 3;                // nose, dorsal, ventral
     return 1u << static_cast<std::uint32_t>(p);
 }
 
+// How a plane is going down: each cause falls its own way (design/flight.md, Going down). The
+// order is how violent they are; worse damage takes over a fall.
+enum class Fall : std::uint8_t { None, Engine, Pilot, Wing, Tail };
+
 // A plane's damage: what's left of each part, the pilot's wounds, and whether it's going down
 // (out of control after losing a wing or the tail, or its pilot). The defaults are a new plane's
 // (core/damage.hpp's DamageParams; repair() sets them from the tuning).
@@ -72,7 +76,10 @@ struct Damage {
     int wounds = 0;                       // every wound_damage of it is a wound
     std::array<float, kGunners> gunner{}; // damage each of a bomber's gunners has taken
     bool going_down = false;
-    float spin = 1.0f;                 // going down: 1 spins right, -1 left
+    Fall fall = Fall::None;            // going down: which way it falls
+    float spin = 1.0f;                 // going down: 1 rolls or turns right, -1 left
+    float course_deg = 0.0f;           // going down: where it's heading, whatever it faces
+    float dive_deg = 0.0f;             // going down: its flight path's angle (nose may tumble)
     Outcome cause = Outcome::ShotDown; // going down: how the flight will end
 
     friend constexpr bool operator==(const Damage&, const Damage&) = default;

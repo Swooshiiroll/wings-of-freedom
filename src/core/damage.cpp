@@ -15,20 +15,44 @@ namespace {
     return max_hp > 0.0f ? std::clamp(hp / max_hp, 0.0f, 1.0f) : 0.0f;
 }
 
-void go_down(Body& b, Outcome cause, float spin) noexcept {
-    if (b.damage.going_down) {
+// How violent a fall is: worse damage takes over; between a wing and the tail the first stays.
+[[nodiscard]] int severity(Fall f) noexcept {
+    switch (f) {
+    case Fall::None:
+        return 0;
+    case Fall::Engine:
+        return 1;
+    case Fall::Pilot:
+        return 2;
+    case Fall::Wing:
+    case Fall::Tail:
+        return 3;
+    }
+    return 0;
+}
+
+void go_down(Body& b, Fall fall, Outcome cause, float spin) noexcept {
+    Damage& m = b.damage;
+    if (severity(fall) <= severity(m.fall)) {
         return;
     }
-    b.damage.going_down = true;
-    b.damage.cause = cause;
-    b.damage.spin = spin;
+    if (!m.going_down) {
+        m.going_down = true;
+        m.cause = cause;
+        m.course_deg = b.heading_deg;
+        m.dive_deg = b.pitch_deg;
+    } else if (m.cause != Outcome::PilotKilled) {
+        m.cause = cause; // a killed pilot stays killed
+    }
+    m.fall = fall;
+    m.spin = spin;
     b.engine_on = false;
 }
 
 void hit_tail(Body& b, float damage) noexcept {
     b.damage.tail = std::max(0.0f, b.damage.tail - damage);
     if (b.damage.tail <= 0.0f) {
-        go_down(b, Outcome::ShotDown, b.damage.spin);
+        go_down(b, Fall::Tail, Outcome::ShotDown, b.damage.spin);
     }
 }
 
@@ -267,13 +291,13 @@ void apply_hit(Body& b, Part p, float damage, const DamageParams& d) noexcept {
     case Part::LeftWing:
         m.left_wing = std::max(0.0f, m.left_wing - damage);
         if (m.left_wing <= 0.0f) {
-            go_down(b, Outcome::ShotDown, -1.0f);
+            go_down(b, Fall::Wing, Outcome::ShotDown, -1.0f);
         }
         break;
     case Part::RightWing:
         m.right_wing = std::max(0.0f, m.right_wing - damage);
         if (m.right_wing <= 0.0f) {
-            go_down(b, Outcome::ShotDown, 1.0f);
+            go_down(b, Fall::Wing, Outcome::ShotDown, 1.0f);
         }
         break;
     case Part::Fuselage:
@@ -306,9 +330,16 @@ void apply_hit(Body& b, Part p, float damage, const DamageParams& d) noexcept {
         m.wounds = std::min(d.pilot_wounds,
                             static_cast<int>(std::floor(m.pilot / std::max(0.1f, d.wound_damage))));
         if (m.wounds >= d.pilot_wounds) {
-            go_down(b, Outcome::PilotKilled, b.heading_deg < 180.0f ? 1.0f : -1.0f);
+            go_down(b, Fall::Pilot, Outcome::PilotKilled, b.heading_deg < 180.0f ? 1.0f : -1.0f);
         }
         break;
+    }
+}
+
+void start_engine_fall(Body& b) noexcept {
+    const Damage& m = b.damage;
+    if (m.engine <= 0.0f && (m.engines < 2 || m.engine2 <= 0.0f)) {
+        go_down(b, Fall::Engine, Outcome::ShotDown, b.damage.spin);
     }
 }
 
@@ -337,10 +368,7 @@ Handling handling_of(const Body& b, const DamageParams& d) noexcept {
     if (m.fuselage > 0.0f) {
         h.leak_per_s = (1.0f - share(m.fuselage, d.fuselage_hp)) / std::max(1.0f, d.leak_tank_s);
     }
-    if (m.going_down) {
-        h.spin_deg_s = d.spin_rate_deg_s * m.spin;
-        h.spin_pitch_deg = d.spin_pitch_deg;
-    }
+    h.fall = d.fall;
     return h;
 }
 

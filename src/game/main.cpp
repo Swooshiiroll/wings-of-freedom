@@ -662,8 +662,9 @@ Body between(const Body& a, const Body& b, float t) {
     out.y = a.y + (b.y - a.y) * t;
     out.z = a.z + (b.z - a.z) * t;
     out.heading_deg = wrap_heading(a.heading_deg + angle_between(a.heading_deg, b.heading_deg) * t);
-    out.pitch_deg = a.pitch_deg + (b.pitch_deg - a.pitch_deg) * t;
-    out.bank_deg = a.bank_deg + (b.bank_deg - a.bank_deg) * t;
+    // The short way round: a falling plane rolls and tumbles past upside down.
+    out.pitch_deg = a.pitch_deg + angle_between(a.pitch_deg, b.pitch_deg) * t;
+    out.bank_deg = a.bank_deg + angle_between(a.bank_deg, b.bank_deg) * t;
     return out;
 }
 

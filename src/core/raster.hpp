@@ -61,4 +61,18 @@ inline constexpr std::uint32_t kShadow = 0x60000000u; // black at 38%
 [[nodiscard]] Sprite render_shadow(const std::vector<Block>& model, const Pose& pose, int w, int h,
                                    float ox, float oy, std::uint32_t parts = kAllParts);
 
+// A falling plane tumbles through every attitude, far past the poses baked in advance, so those
+// are drawn as they're first needed: to the nearest of 32 headings and 15 degrees of pitch and
+// bank.
+inline constexpr float kTumbleStepDeg = 15.0f;
+struct TumbleKey {
+    int heading = 0; // 0..31
+    int pitch = 0;   // 0..23, from level
+    int bank = 0;    // 0..23, from level
+
+    friend constexpr bool operator==(const TumbleKey&, const TumbleKey&) = default;
+};
+[[nodiscard]] TumbleKey tumble_key(const Pose& pose) noexcept;
+[[nodiscard]] Pose tumble_pose(const TumbleKey& key) noexcept;
+
 } // namespace wof

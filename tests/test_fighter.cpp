@@ -411,3 +411,24 @@ TEST_CASE("Bombers fit their double cells at every pose and size, and are about 
         CHECK(widest <= 33.0f);
     }
 }
+
+TEST_CASE("A tumbling pose is drawn to the nearest heading and 15 degrees, all the way round") {
+    CHECK(tumble_key({0.0f, 0.0f, 0.0f}) == TumbleKey{0, 0, 0});
+    CHECK(tumble_key({359.0f, -7.0f, 7.0f}) == TumbleKey{0, 0, 0});
+    CHECK(tumble_key({90.0f, -90.0f, 180.0f}) == TumbleKey{8, 18, 12});
+    CHECK(tumble_key({90.0f, 270.0f, -180.0f}) == TumbleKey{8, 18, 12}); // the same attitude
+    CHECK(tumble_key({0.0f, -15.0f, 405.0f}) == TumbleKey{0, 23, 3});
+    const Pose p = tumble_pose({8, 18, 12});
+    CHECK(p.heading_deg == 90.0f);
+    CHECK(p.pitch_deg == 270.0f);
+    CHECK(p.bank_deg == 180.0f);
+    // Upside down and nose-first poses are drawn: the sprite isn't empty.
+    for (const Pose& pose : {Pose{45.0f, -75.0f, 120.0f}, Pose{200.0f, 180.0f, 0.0f}}) {
+        const Sprite s = render_model(fighter_model(), pose, 48, 48, 24.0f, 24.0f);
+        int drawn = 0;
+        for (const std::uint32_t px : s.pixels) {
+            drawn += px != 0u ? 1 : 0;
+        }
+        CHECK(drawn > 40);
+    }
+}

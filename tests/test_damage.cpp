@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "core/waves.hpp"
 #include "core/world.hpp"
 
 #include <doctest/doctest.h>
@@ -135,11 +136,12 @@ TEST_CASE("A destroyed fuselage loses all the fuel; then the tail takes the hits
     CHECK((missing_parts(b) & part_bit(Part::Tail)) != 0u);
 }
 
-TEST_CASE("A lost wing sends the plane spinning down out of control, and it ends as shot down") {
+TEST_CASE("A lost wing: the plane dives and rolls toward it, controls dead, and ends shot down") {
     const Rules r;
-    World a = with_plane(r, 100.0f);
+    World a = with_plane(r, 300.0f);
     apply_hit(a.bodies[0], Part::LeftWing, 40.0f, r.damage);
     CHECK(a.bodies[0].damage.going_down);
+    CHECK(a.bodies[0].damage.fall == Fall::Wing);
     CHECK(a.bodies[0].damage.spin < 0.0f); // toward the lost wing
     CHECK(missing_parts(a.bodies[0]) == part_bit(Part::LeftWing));
     World b = a;
@@ -148,14 +150,128 @@ TEST_CASE("A lost wing sends the plane spinning down out of control, and it ends
     pull.pitch = 127;
     pull.turn = 127;
     pull.guns = true;
-    run(a, InputCommand{}, 60, r);
-    run(b, pull, 60, r);
+    run(a, InputCommand{}, 20, r);
+    run(b, pull, 20, r);
     CHECK(a.bodies[0] == b.bodies[0]);
     CHECK(b.rounds.empty());
-    CHECK(a.bodies[0].pitch_deg < -20.0f);
-    CHECK(a.bodies[0].heading_deg > 90.0f); // spun left past west
-    run(a, InputCommand{}, 30 * kTicksPerSecond, r);
+    CHECK(a.bodies[0].bank_deg < -60.0f); // the left side dropping
+    run(a, InputCommand{}, 2 * kTicksPerSecond, r);
+    CHECK(a.bodies[0].pitch_deg == doctest::Approx(r.damage.fall.wing_pitch_deg));
+    CHECK(a.bodies[0].heading_deg > 270.0f); // drifting left of north
+    run(a, InputCommand{}, 60 * kTicksPerSecond, r);
     CHECK(a.bodies[0].outcome == Outcome::ShotDown);
+}
+
+TEST_CASE("A lost tail tumbles end over end and twists, still falling along its course") {
+    const Rules r;
+    World w = with_plane(r, 300.0f);
+    apply_hit(w.bodies[0], Part::Tail, 20.0f, r.damage);
+    CHECK(w.bodies[0].damage.fall == Fall::Tail);
+    bool under = false; // upside down on the way round
+    bool up = false;
+    float last_z = w.bodies[0].z;
+    const float y0 = w.bodies[0].y;
+    for (int i = 0; i < 4 * kTicksPerSecond && w.bodies[0].outcome == Outcome::Flying; ++i) {
+        run(w, InputCommand{}, 1, r);
+        const Body& b = w.bodies[0];
+        under = under || std::abs(b.pitch_deg) > 150.0f;
+        up = up || b.pitch_deg > 60.0f;
+        if (i > kTicksPerSecond) {
+            CHECK(b.z < last_z); // whatever way it faces, it loses height
+        }
+        last_z = b.z;
+    }
+    CHECK(under);
+    CHECK(up);
+    CHECK(w.bodies[0].y > y0); // carried on north, as it was heading
+    run(w, InputCommand{}, 60 * kTicksPerSecond, r);
+    CHECK(w.bodies[0].outcome == Outcome::ShotDown);
+}
+
+TEST_CASE("A killed pilot's plane dives and slowly rolls over") {
+    const Rules r;
+    World w = with_plane(r, 300.0f);
+    apply_hit(w.bodies[0], Part::Cockpit, 15.0f, r.damage);
+    CHECK(w.bodies[0].damage.fall == Fall::Pilot);
+    run(w, InputCommand{}, kTicksPerSecond, r);
+    CHECK(std::abs(w.bodies[0].bank_deg) == doctest::Approx(60.0f).epsilon(0.05));
+    CHECK(w.bodies[0].pitch_deg == doctest::Approx(-15.0f).epsilon(0.05));
+    run(w, InputCommand{}, 4 * kTicksPerSecond, r);
+    CHECK(w.bodies[0].pitch_deg == doctest::Approx(r.damage.fall.pilot_pitch_deg));
+    run(w, InputCommand{}, 60 * kTicksPerSecond, r);
+    CHECK(w.bodies[0].outcome == Outcome::PilotKilled);
+}
+
+TEST_CASE("Your own dead engine only glides; an enemy's sends it slowly over into a crash") {
+    const Rules r;
+    World w = with_plane(r, 300.0f);
+    apply_hit(w.bodies[0], Part::Engine, 40.0f, r.damage);
+    run(w, InputCommand{}, kTicksPerSecond, r);
+    CHECK_FALSE(w.bodies[0].engine_on);
+    CHECK_FALSE(w.bodies[0].damage.going_down);
+
+    World e = with_plane(r, 300.0f);
+    Body enemy = new_plane(r, PlaneId::He51B, 1440.0f, 3000.0f, 90.0f);
+    enemy.z = 300.0f;
+    enemy.speed_u_s = 120.0f;
+    e.pilots.push_back(new_pilot(1, Style::Turn, Skill{0.0f, 0.1f}, e.rng));
+    e.bodies.push_back(enemy);
+    apply_hit(e.bodies[1], Part::Engine, 40.0f, r.damage);
+    e.events.clear();
+    e.pilots[0].hurt = true; // you hit it
+    run(e, InputCommand{}, 1, r);
+    CHECK(e.bodies[1].damage.going_down);
+    CHECK(e.bodies[1].damage.fall == Fall::Engine);
+    CHECK(e.waves.kills == 1); // counted as it starts to fall
+    CHECK_FALSE(wave_up(e));
+    const float course = e.bodies[1].damage.course_deg;
+    run(e, InputCommand{}, 4 * kTicksPerSecond, r);
+    CHECK(e.bodies[1].pitch_deg == doctest::Approx(-35.0f).epsilon(0.1)); // halfway over
+    CHECK(e.bodies[1].heading_deg == doctest::Approx(course));
+    CHECK(std::abs(e.bodies[1].bank_deg) < 1.0f);
+    run(e, InputCommand{}, 60 * kTicksPerSecond, r);
+    CHECK(e.bodies[1].outcome == Outcome::ShotDown);
+}
+
+TEST_CASE("An enemy only out of fuel keeps gliding") {
+    const Rules r;
+    World w = with_plane(r, 300.0f);
+    Body enemy = new_plane(r, PlaneId::He51B, 1440.0f, 3000.0f, 90.0f);
+    enemy.z = 300.0f;
+    enemy.speed_u_s = 120.0f;
+    w.pilots.push_back(new_pilot(1, Style::Turn, Skill{0.0f, 0.1f}, w.rng));
+    w.bodies.push_back(enemy);
+    apply_hit(w.bodies[1], Part::Fuselage, 60.0f, r.damage); // all the fuel lost, engine sound
+    run(w, InputCommand{}, kTicksPerSecond, r);
+    CHECK_FALSE(w.bodies[1].engine_on);
+    CHECK_FALSE(w.bodies[1].damage.going_down);
+}
+
+TEST_CASE("Worse damage takes over a fall; a killed pilot stays killed") {
+    const DamageParams d;
+    Body b;
+    repair(b, d);
+    apply_hit(b, Part::Engine, 40.0f, d);
+    start_engine_fall(b);
+    CHECK(b.damage.fall == Fall::Engine);
+    b.heading_deg = 123.0f; // the course was set when the fall began
+    apply_hit(b, Part::Cockpit, 15.0f, d);
+    CHECK(b.damage.fall == Fall::Pilot);
+    CHECK(b.damage.cause == Outcome::PilotKilled);
+    CHECK(b.damage.course_deg == doctest::Approx(0.0f));
+    apply_hit(b, Part::RightWing, 40.0f, d);
+    CHECK(b.damage.fall == Fall::Wing);
+    CHECK(b.damage.spin > 0.0f); // toward the lost wing
+    CHECK(b.damage.cause == Outcome::PilotKilled);
+    apply_hit(b, Part::Tail, 20.0f, d);
+    CHECK(b.damage.fall == Fall::Wing); // between wing and tail, the first stays
+    Body c;
+    repair(c, d);
+    apply_hit(c, Part::Tail, 20.0f, d);
+    apply_hit(c, Part::LeftWing, 40.0f, d);
+    apply_hit(c, Part::Cockpit, 15.0f, d);
+    CHECK(c.damage.fall == Fall::Tail);
+    CHECK(c.damage.cause == Outcome::ShotDown);
 }
 
 TEST_CASE("Every 5 damage on the pilot is a wound, and the third kills") {
