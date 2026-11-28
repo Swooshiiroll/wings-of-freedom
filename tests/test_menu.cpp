@@ -58,6 +58,9 @@ TEST_CASE("Options: values change with left, right and select, and Back returns"
     CHECK_FALSE(s.collisions);
     CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::SettingsChanged);
     CHECK(s.collisions);
+    press(m, s, MenuInput::Down); // the targeting gauge
+    press(m, s, MenuInput::Right);
+    CHECK_FALSE(s.targeting);
     press(m, s, MenuInput::Down); // the dashboard's size
     press(m, s, MenuInput::Right);
     CHECK(s.panel == PanelSize::Medium);

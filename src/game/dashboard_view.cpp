@@ -14,7 +14,7 @@ void DashboardView::shutdown() noexcept {
 }
 
 void DashboardView::draw(const PanelState& s, PanelSize size, int view_w, int view_h) {
-    const DashLayout layout = dash_layout(size);
+    const DashLayout layout = dash_layout(size, s.targeting);
     if (canvas_.height() != layout.height || texture_ == nullptr) {
         canvas_ = Canvas(kPanelW, layout.height);
         shutdown();

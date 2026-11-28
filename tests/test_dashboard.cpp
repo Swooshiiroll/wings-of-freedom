@@ -80,14 +80,20 @@ TEST_CASE("Needles: the readings sit where the dial faces mark them, and stop at
 }
 
 TEST_CASE("Every panel size lays out its instruments inside it without overlapping") {
-    for (int s = 0; s < kPanelSizes; ++s) {
-        const auto size = static_cast<PanelSize>(s);
-        const DashLayout l = dash_layout(size);
+    for (int s = 0; s < kPanelSizes * 2; ++s) {
+        const auto size = static_cast<PanelSize>(s % kPanelSizes);
+        const bool targeting = s >= kPanelSizes;
+        const DashLayout l = dash_layout(size, targeting);
         CHECK(l.height == panel_height(size));
         CAPTURE(l.height);
+        CAPTURE(targeting);
         for (std::size_t i = 0; i < kInstruments; ++i) {
             const Rect& a = l.rects[i];
             CAPTURE(i);
+            if (!targeting && i == static_cast<std::size_t>(Instrument::Target)) {
+                CHECK(a.w == 0);
+                continue;
+            }
             CHECK(a.w > 0);
             CHECK(a.h >= 7);
             CHECK(a.x >= 0);
@@ -103,6 +109,14 @@ TEST_CASE("Every panel size lays out its instruments inside it without overlappi
     CHECK(panel_height(PanelSize::Large) == 96);
     CHECK(panel_height(PanelSize::Medium) == 80);
     CHECK(panel_height(PanelSize::Small) == 64);
+}
+
+TEST_CASE("The targeting needles move out from the middle, spread near it, stopping at the edge") {
+    CHECK(aim_needle(0.0f, 45.0f) == 0.0f);
+    CHECK(aim_needle(45.0f, 45.0f) == doctest::Approx(1.0f));
+    CHECK(aim_needle(-90.0f, 45.0f) == doctest::Approx(-1.0f));
+    CHECK(aim_needle(5.0f, 45.0f) > 5.0f / 45.0f);
+    CHECK(aim_needle(-5.0f, 45.0f) == doctest::Approx(-aim_needle(5.0f, 45.0f)));
 }
 
 TEST_CASE("The message strip says the loudest thing first") {
@@ -123,6 +137,21 @@ TEST_CASE("The message strip says the loudest thing first") {
     in.edge_countdown_s = 6.2f;
     CHECK(panel_message(in).text == "RETURN TO THE BATTLE AREA 7");
     CHECK(panel_message(in).tone == Tone::Warning);
+}
+
+TEST_CASE("The targeting dial's rim turns green only when firing would hit") {
+    const DashLayout l = dash_layout(PanelSize::Large, true);
+    const Rect dial = l.of(Instrument::Target);
+    const Colour lit = rgb(110, 220, 90);
+    PanelState s;
+    s.targeting = true;
+    s.locked = true;
+    Canvas c(kPanelW, l.height);
+    draw_panel(c, s, l);
+    CHECK(count(c, dial, lit) == 0);
+    s.on_target = true;
+    draw_panel(c, s, l);
+    CHECK(count(c, dial, lit) > 100); // a ring right round it
 }
 
 TEST_CASE("Lamps light for their warnings, and a dead engine lights ENGINE") {

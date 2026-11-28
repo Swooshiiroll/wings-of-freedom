@@ -52,6 +52,7 @@ from it: all art, sound and code are original.
   | Space | Release the selected heavy weapon (bombs, rockets, missiles) |
   | Tab | Switch heavy weapon |
   | N | Next wave, once it's offered (a wave still up after 3 minutes) |
+  | T | Next target on the targeting gauge |
 
 The details for v0.1 are in `flight.md`.
 

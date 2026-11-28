@@ -60,6 +60,7 @@ struct Sighting {
     float distance = 0.0f;  // across the ground, u
     float dz = 0.0f;        // its height less yours, u
     bool bomber = false;
+    bool locked = false; // the targeting gauge's enemy
 };
 enum class HeightMark : std::uint8_t { Lower, Level, Higher };
 struct ArrowGroup {
@@ -67,6 +68,7 @@ struct ArrowGroup {
     HeightMark mark = HeightMark::Level;
     std::size_t nearest = 0; // the sighting the arrow points at
     bool bomber = false;     // any of them a bomber
+    bool locked = false;     // the locked enemy is among them
 };
 [[nodiscard]] std::vector<ArrowGroup> group_arrows(const std::vector<Sighting>& seen,
                                                    float spread_rad, float level_u);

@@ -51,6 +51,24 @@ colour running out to the sides.
 
 **No radar:** 1930s fighters had none (owner).
 
+## The targeting gauge (an aid, not a period instrument)
+
+Unrealistic but helpful (owner, 2026-11-28): **Options → Targeting gauge**, On by default. A
+seventh big dial in the middle of the top row, under your plane.
+
+- **Needles:** a vertical one says turn left or right, a level one climb or dive; both on the
+  centre ring means lined up. They're spread out near the middle (full at 45° of turn, 20° of
+  pitch), and park at the ends with no enemy.
+- **Range** across the ground under them, in the panel's units.
+- **Lead:** out of your guns' reach it points at the plane; in reach (LEAD) it points where the
+  plane will be when a round gets there, allowing for your first gun's speed.
+- **Would hit:** the rim turns green when firing now would hit, under your height rule.
+- **Lock:** the enemy plane (fighter, escort or bomber) nearest your nose, kept until it's down or
+  gone; **T** (rebindable) moves to the next one outwards from your nose.
+- **On screen:** corner brackets round it; when it's off screen, its edge arrow is white.
+- Off, the panel has six big dials and no brackets. It never steers your plane.
+- `src/core/targeting.*` does the sums; each player will have their own lock in co-op.
+
 ## The message strip
 
 Loudest first: the edge countdown, your own blast, going down, the area edge, a new wave or "enemy

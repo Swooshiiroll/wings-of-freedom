@@ -10,7 +10,8 @@ static_assert(SDL_SCANCODE_F1 == kScanF1 && SDL_SCANCODE_F12 == kScanF12);
 static_assert(SDL_SCANCODE_A == 4 && SDL_SCANCODE_D == 7 && SDL_SCANCODE_W == 26 &&
               SDL_SCANCODE_S == 22 && SDL_SCANCODE_F == 9 && SDL_SCANCODE_SPACE == 44 &&
               SDL_SCANCODE_TAB == 43 && SDL_SCANCODE_LSHIFT == 225 && SDL_SCANCODE_RSHIFT == 229 &&
-              SDL_SCANCODE_LCTRL == 224 && SDL_SCANCODE_RCTRL == 228 && SDL_SCANCODE_N == 17);
+              SDL_SCANCODE_LCTRL == 224 && SDL_SCANCODE_RCTRL == 228 && SDL_SCANCODE_N == 17 &&
+              SDL_SCANCODE_T == 23);
 
 namespace {
 

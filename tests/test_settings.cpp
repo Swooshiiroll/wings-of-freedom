@@ -18,8 +18,10 @@ TEST_CASE("The default keys are the design's, auto-leveling On and both aims For
     CHECK(keys_of(s, Action::TurnLeft) == KeyPair{4, 0}); // A
     CHECK(keys_of(s, Action::Dive) == KeyPair{26, 0});    // W
     CHECK(keys_of(s, Action::ThrottleUp) == KeyPair{225, 229});
-    CHECK(keys_of(s, Action::Heavy) == KeyPair{44, 0});    // Space
-    CHECK(keys_of(s, Action::NextWave) == KeyPair{17, 0}); // N
+    CHECK(keys_of(s, Action::Heavy) == KeyPair{44, 0});      // Space
+    CHECK(keys_of(s, Action::NextWave) == KeyPair{17, 0});   // N
+    CHECK(keys_of(s, Action::NextTarget) == KeyPair{23, 0}); // T
+    CHECK(s.targeting);
     CHECK(s.auto_level == AutoLevel::On);
     CHECK(s.your_aim == HeightRule::Forgiving);
     CHECK(s.enemy_aim == HeightRule::Forgiving);
@@ -31,6 +33,7 @@ TEST_CASE("The settings file round-trips") {
     s.auto_level = AutoLevel::Assisted;
     s.your_aim = HeightRule::Strict;
     s.collisions = false;
+    s.targeting = false;
     s.enemy_aim = HeightRule::AutoAim;
     s.panel = PanelSize::Small;
     s.units = Units::Metric;

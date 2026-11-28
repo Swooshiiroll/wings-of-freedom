@@ -20,6 +20,7 @@ add_library(wof_core STATIC
   raster.cpp
   score.cpp
   settings.cpp
+  targeting.cpp
   targets.cpp
   training.cpp
   tuning.cpp
