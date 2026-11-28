@@ -41,8 +41,9 @@ enum class Instrument : std::uint8_t {
     Lamps,
     Message,
     Damage,
+    Target, // the targeting gauge (an aid, not a period instrument)
 };
-inline constexpr std::size_t kInstruments = 15;
+inline constexpr std::size_t kInstruments = 16;
 
 // Where everything sits on a panel kPanelW wide and the size's height.
 struct DashLayout {
@@ -53,7 +54,9 @@ struct DashLayout {
         return rects[static_cast<std::size_t>(i)];
     }
 };
-[[nodiscard]] DashLayout dash_layout(PanelSize size) noexcept;
+// With `targeting`, a seventh big dial in the middle of the top row; without, its place is empty
+// (and its rect has no size).
+[[nodiscard]] DashLayout dash_layout(PanelSize size, bool targeting = false) noexcept;
 
 // Needle angles in degrees, 0 straight up, clockwise.
 [[nodiscard]] float airspeed_angle(float mph, UnitSystem units) noexcept; // 300 mph / 500 km/h
@@ -115,7 +118,19 @@ struct PanelState {
     std::array<Stage, kParts> stages{}; // by Part
     ModelId model = ModelId::P26;
     std::uint32_t tick = 0; // for the lamps' flash and the oil needle's flutter
+    // The targeting gauge (core/targeting.hpp).
+    bool targeting = false; // fitted: Options
+    bool locked = false;
+    float aim_turn_deg = 0.0f;  // right positive
+    float aim_pitch_deg = 0.0f; // up positive
+    float target_ft = 0.0f;     // the range, across the ground
+    bool lead = false;
+    bool on_target = false;
 };
+
+// The targeting needles' place across the dial, -1..1, for a turn or pitch needed (full at
+// `full_deg`), spread out near the middle where it matters.
+[[nodiscard]] float aim_needle(float deg, float full_deg) noexcept;
 
 // Draws the panel onto a canvas kPanelW x the layout's height.
 void draw_panel(Canvas& c, const PanelState& s, const DashLayout& layout);

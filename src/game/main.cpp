@@ -77,6 +77,7 @@
 #include "core/rng.hpp"
 #include "core/score.hpp"
 #include "core/settings.hpp"
+#include "core/targeting.hpp"
 #include "core/targets.hpp"
 #include "core/text.hpp"
 #include "core/training.hpp"
@@ -734,12 +735,13 @@ void draw_text_centred(SDL_Renderer* r, int view_w, float y, const std::vector<s
 // higher, level (within about 1,000 ft) or lower than you (design/flight.md, Enemies). `view_h` is
 // the world's rows, above the dashboard.
 void draw_enemy_arrows(SDL_Renderer* r, const ViewXf& xf, const Body& plane,
-                       const std::vector<Body>& enemies, int view_w, int view_h) {
+                       const std::vector<Body>& enemies, int view_w, int view_h, int locked) {
     std::vector<Sighting> seen;
     std::vector<EdgeArrow> arrows;
     const float cx = static_cast<float>(view_w) * 0.5f;
     const float cy = static_cast<float>(view_h) * 0.5f;
-    for (const Body& b : enemies) {
+    for (std::size_t i = 0; i < enemies.size(); ++i) {
+        const Body& b = enemies[i];
         if (b.outcome != Outcome::Flying) {
             continue;
         }
@@ -753,7 +755,7 @@ void draw_enemy_arrows(SDL_Renderer* r, const ViewXf& xf, const Body& plane,
             continue;
         }
         seen.push_back({std::atan2(at.y - cy, at.x - cx), std::hypot(b.x - plane.x, b.y - plane.y),
-                        b.z - plane.z, bomber});
+                        b.z - plane.z, bomber, static_cast<int>(i) + 1 == locked});
         arrows.push_back(a);
     }
     const SDL_FColor red{1.0f, 0.38f, 0.25f, 1.0f};
@@ -771,7 +773,8 @@ void draw_enemy_arrows(SDL_Renderer* r, const ViewXf& xf, const Body& plane,
         const float k = g.bomber ? 1.7f : 1.0f; // a bomber's arrow is bigger
         triangle({a.x + c * 7.0f * k, a.y + s * 7.0f * k},
                  {a.x - c * 3.0f * k - s * 5.0f * k, a.y - s * 3.0f * k + c * 5.0f * k},
-                 {a.x - c * 3.0f * k + s * 5.0f * k, a.y - s * 3.0f * k - c * 5.0f * k}, red);
+                 {a.x - c * 3.0f * k + s * 5.0f * k, a.y - s * 3.0f * k - c * 5.0f * k},
+                 g.locked ? SDL_FColor{1.0f, 1.0f, 1.0f, 1.0f} : red);
         // The height mark, just inside the arrow.
         const float inset = g.bomber ? 19.0f : 14.0f;
         const float x = std::round(std::clamp(a.x - c * inset, 6.0f, cx * 2.0f - 6.0f));
@@ -789,6 +792,22 @@ void draw_enemy_arrows(SDL_Renderer* r, const ViewXf& xf, const Body& plane,
             const SDL_FRect lower{x - 4.0f, y + 1.0f, 8.0f, 2.0f};
             SDL_RenderFillRect(r, &upper);
             SDL_RenderFillRect(r, &lower);
+        }
+    }
+}
+
+// Corner brackets round the targeting gauge's enemy.
+void draw_target_bracket(SDL_Renderer* r, const ViewXf& xf, const Body& b) {
+    const SDL_FPoint at = on_view(xf, b.x, b.y, b.z);
+    const float half = std::max(8.0f, 18.0f * plane_type(b.type).size * xf.scale_at(b.z));
+    const float arm = std::max(3.0f, half * 0.4f);
+    SDL_SetRenderDrawColor(r, 255, 255, 255, 220);
+    for (const float sx : {-1.0f, 1.0f}) {
+        for (const float sy : {-1.0f, 1.0f}) {
+            const float x = std::round(at.x + sx * half);
+            const float y = std::round(at.y + sy * half);
+            SDL_RenderLine(r, x, y, x - sx * arm, y);
+            SDL_RenderLine(r, x, y, x, y - sy * arm);
         }
     }
 }
@@ -854,6 +873,11 @@ std::string flak_line(const World& world, const Body& plane) {
                   static_cast<double>(best));
 }
 
+// Feet across the ground in a u, at the scale the speeds are in (design/planes.md).
+float ground_feet(const Rules& rules) {
+    return 1.4667f / std::max(0.01f, rules.scale.u_per_mph);
+}
+
 // The training feedback box: gunnery, bombing, kills and the hits you've taken.
 std::vector<std::string> range_report(const RangeStats& s, const Rules& rules, UnitSystem units,
                                       bool bombs) {
@@ -861,8 +885,7 @@ std::vector<std::string> range_report(const RangeStats& s, const Rules& rules, U
     std::vector<std::string> lines = {
         format("ROUNDS %d  HITS %d  %d%%", s.fired, s.hits, accuracy)};
     if (bombs) {
-        // Across the ground, at the scale the speeds are in (design/planes.md).
-        const float feet = 1.4667f / std::max(0.01f, rules.scale.u_per_mph);
+        const float feet = ground_feet(rules); // across the ground
         const auto distance = [&](float u) {
             return units == UnitSystem::Metric
                        ? format("%.0f M", static_cast<double>(u * feet * 0.3048f))
@@ -1496,6 +1519,7 @@ int main(int argc, char** argv) {
         bool training = opts.training;
         Range range;
         RangeSetup flown;
+        TargetLock lock; // the targeting gauge's enemy
         const auto new_run = [&]() {
             const float x =
                 opts.has_at ? static_cast<float>(opts.at_x) : static_cast<float>(kMapWidthU) * 0.5f;
@@ -1527,6 +1551,7 @@ int main(int argc, char** argv) {
             world.rng = Rng(splitmix64(seed + runs++)); // where hits land, different each run
             world.bodies.push_back(b);
             banner_s = 0.0f;
+            lock = TargetLock{};
             marker = has_upgrade(player_upgrades, Upgrade::Sight);
             score = RunScore{};
             run_ended = false;
@@ -1560,7 +1585,8 @@ int main(int argc, char** argv) {
         }
 
         bool switch_pressed = false;
-        bool next_pressed = false; // the next-wave key, until a tick takes it
+        bool next_pressed = false;   // the next-wave key, until a tick takes it
+        bool target_pressed = false; // and the next-target key
         bool overlay = opts.overlay;
         game::DashboardView dashboard(renderer);
 
@@ -1622,6 +1648,7 @@ int main(int argc, char** argv) {
                     training_sprites();
                 } else {
                     range_start(range, world, tuning.rules, settings.range, nation);
+                    lock = TargetLock{};
                     flown = settings.range;
                     previous = world.bodies;
                     effects.clear();
@@ -1815,6 +1842,8 @@ int main(int argc, char** argv) {
                         switch_pressed = true;
                     } else if (game::is_key(settings.keys, Action::NextWave, e.key.scancode)) {
                         next_pressed = true;
+                    } else if (game::is_key(settings.keys, Action::NextTarget, e.key.scancode)) {
+                        target_pressed = true;
                     }
                 }
             }
@@ -1870,6 +1899,7 @@ int main(int argc, char** argv) {
             if (paused) {
                 switch_pressed = false;
                 next_pressed = false;
+                target_pressed = false;
             }
             tuning.rules.height_rule = settings.your_aim;
             tuning.rules.enemy_height_rule = settings.enemy_aim;
@@ -1894,6 +1924,8 @@ int main(int argc, char** argv) {
                 } else {
                     score_tick(score, world, tuning.rules.score, kTickSeconds);
                 }
+                update_lock(lock, world, 0, target_pressed);
+                target_pressed = false;
                 effects.add(world.events, tuning.rules.weapon.blast_radius_u);
                 effects.tick(kTickSeconds, tuning.look.scorch_fade_s);
                 own_blast_s = std::max(0.0f, own_blast_s - kTickSeconds);
@@ -1995,7 +2027,13 @@ int main(int argc, char** argv) {
                 draw_pilot_labels(renderer, xf, world, enemies);
             }
 
-            draw_enemy_arrows(renderer, xf, plane, enemies, fit.w, world_h);
+            // The targeting aid: a bracket on the locked enemy, and its arrow white.
+            const int locked = settings.targeting ? lock.body : -1;
+            if (locked > 0 && static_cast<std::size_t>(locked) <= enemies.size() &&
+                plane.outcome == Outcome::Flying) {
+                draw_target_bracket(renderer, xf, enemies[static_cast<std::size_t>(locked) - 1]);
+            }
+            draw_enemy_arrows(renderer, xf, plane, enemies, fit.w, world_h, locked);
 
             // The dashboard: every gauge and warning (design/dashboard.md), in your plane's
             // nation's style (in training that can be the other one).
@@ -2007,6 +2045,16 @@ int main(int argc, char** argv) {
             const ClockTime clock = shot_mode ? ClockTime{10, 10} : local_time();
             gauges.clock_h = clock.hour;
             gauges.clock_m = clock.minute;
+            gauges.targeting = settings.targeting;
+            if (settings.targeting && plane.outcome == Outcome::Flying) {
+                const AimSolution aim = aim_at(world, tuning.rules, 0, lock.body);
+                gauges.locked = aim.locked;
+                gauges.aim_turn_deg = aim.turn_deg;
+                gauges.aim_pitch_deg = aim.pitch_deg;
+                gauges.target_ft = aim.range_u * ground_feet(tuning.rules);
+                gauges.lead = aim.lead;
+                gauges.on_target = aim.on_target;
+            }
             int hits = 0;
             for (const Target& t : world.targets) {
                 hits += t.hits;

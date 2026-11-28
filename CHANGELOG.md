@@ -22,7 +22,7 @@ square of farmland, north straight up.
 - **A cockpit dashboard**, and a pause menu with key rebinding and aim options.
 
 **Keys:** A/D turn, W dive, S climb, Shift/Ctrl throttle, F guns, Space bombs, Tab switch heavy
-weapon, N next wave (when offered), Esc menu. **Updating:** run `update-game.cmd` (Windows) or `update-game.sh` (Linux, Steam
+weapon, N next wave (when offered), T next target, Esc menu. **Updating:** run `update-game.cmd` (Windows) or `update-game.sh` (Linux, Steam
 Deck) in the game's folder.
 
 The lines below are in the order built; later ones replace earlier ones.
@@ -33,6 +33,7 @@ The lines below are in the order built; later ones replace earlier ones.
 - `design/planes.md`: real planes, nations and eras; the v0.1 roster (P-26A, He 51B, B-10B, He 111B-2) with sources and the scale; `game.md` and `flight.md` reworked to match (30,000 ft ceiling with the ground zooming out, guns by calibre, twin engines, choosing your nation).
 
 ### Added
+- A targeting gauge on the dashboard (an aid you can switch off in Options): needles to turn and climb onto an enemy, the range, where to shoot once in gun reach, a green rim when firing would hit; brackets on the enemy and a white edge arrow; it locks the enemy nearest your nose, and T moves on.
 - Training: a practice range from the hangar (design/training.md). Fly any of the six fighters with any upgrades against what you choose: enemy fighters (number, plane, style, skill, shooting), bombers with escorts, a flak battery, drones and ground targets; invulnerable and with unlimited supplies unless you switch them off; enemies and flak come back; a box counts rounds and accuracy, bomb misses, kills and hits taken. Change anything from the pause menu. Nothing is earned or lost. Lessons come next.
 - Enemy pilots: they dodge instead of ramming you (collisions should only happen if you steer into them), and attack rather than evade: no climbing back out of a dogfight, dive-and-climb climbs only on the way in (to a fixed height, 8 s at most), shorter level break-offs after a pass, and a shot taken whenever there is one. `tuning.txt` is format 6: an older one is kept as `tuning-format5.txt`.
 - A "Mid-air collisions" option (On by default): switched Off, nothing collides with your plane; enemies can still collide with each other.

@@ -252,6 +252,40 @@ void draw_tach(Canvas& c, Rect r, const PanelState& s, const PanelStyle& st) {
     hub(c, d, st);
 }
 
+// The targeting gauge: a vertical needle for the turn, a level one for the pitch, both on the
+// centre ring when lined up; the range under it. The rim turns green when firing would hit.
+void draw_target(Canvas& c, Rect r, const PanelState& s, const PanelStyle& st) {
+    const Dial d = face(c, r, st);
+    const Colour lit = rgb(110, 220, 90);
+    if (s.on_target) {
+        c.disc(d.cx, d.cy, d.r, lit);
+        c.disc(d.cx, d.cy, d.r - 2.5f, st.face);
+    }
+    const float reach = d.r - 4.0f;
+    const float travel = reach * 0.75f; // the needles stay long enough to see at the ends
+    c.ring(d.cx, d.cy, std::max(2.0f, d.r * 0.16f), s.on_target ? lit : st.dim);
+    // No enemy: the needles park at the ends of their travel.
+    const float x = s.locked ? aim_needle(s.aim_turn_deg, 45.0f) * travel : -travel;
+    const float y = s.locked ? -aim_needle(s.aim_pitch_deg, 20.0f) * travel : travel;
+    const float tall = std::sqrt(std::max(0.0f, reach * reach - x * x));
+    const float wide = std::sqrt(std::max(0.0f, reach * reach - y * y));
+    c.line(d.cx + x, d.cy - tall, d.cx + x, d.cy + tall, s.locked ? st.needle : st.dim);
+    c.line(d.cx - wide, d.cy + y, d.cx + wide, d.cy + y, s.locked ? st.accent : st.dim);
+    if (roomy(d) && s.lead) {
+        c.text_centred(d.cx, static_cast<int>(d.cy - d.r * 0.62f), "LEAD", st.accent);
+    }
+    const bool imperial = nation_units(s.nation) == UnitSystem::Imperial;
+    std::string range = "---";
+    if (s.locked) {
+        const float v = imperial ? s.target_ft : s.target_ft * kMetresPerFoot;
+        range = std::to_string(static_cast<int>(std::lround(v / 10.0f)) * 10);
+        if (labelled(d)) {
+            range += imperial ? "FT" : "M";
+        }
+    }
+    c.text_centred(d.cx, static_cast<int>(d.cy + d.r * 0.42f), range, st.ink);
+}
+
 // Fuel and oil: a needle from empty (left) to full (right).
 void draw_half_gauge(Canvas& c, Rect r, std::string_view title, const float* values, int count,
                      const PanelStyle& st) {
@@ -406,7 +440,12 @@ void draw_message(Canvas& c, Rect r, const PanelState& s, const PanelStyle& st) 
 
 } // namespace
 
-DashLayout dash_layout(PanelSize size) noexcept {
+float aim_needle(float deg, float full_deg) noexcept {
+    const float share = std::min(1.0f, std::abs(deg) / std::max(1.0f, full_deg));
+    return std::copysign(std::sqrt(share), deg);
+}
+
+DashLayout dash_layout(PanelSize size, bool targeting) noexcept {
     DashLayout l;
     l.height = panel_height(size);
     const int big = size == PanelSize::Large ? 48 : size == PanelSize::Medium ? 38 : 30;
@@ -418,13 +457,20 @@ DashLayout dash_layout(PanelSize size) noexcept {
     const int damage_x = kPanelW - damage - 2;
     at(Instrument::Damage) = {damage_x, 2, damage, damage};
 
-    // Six big dials across the top.
-    constexpr std::array<Instrument, 6> kTop = {Instrument::Airspeed, Instrument::Altimeter,
-                                                Instrument::Compass,  Instrument::TurnBank,
-                                                Instrument::Climb,    Instrument::Pitch};
-    const int cell = (damage_x - 4) / 6;
-    for (int i = 0; i < 6; ++i) {
-        at(kTop[static_cast<std::size_t>(i)]) = {2 + i * cell + (cell - big) / 2, 2, big, big};
+    // Six big dials across the top, or seven with the targeting gauge in the middle, under your
+    // plane.
+    constexpr std::array<Instrument, 7> kTop = {
+        Instrument::Airspeed, Instrument::Altimeter, Instrument::Compass, Instrument::Target,
+        Instrument::TurnBank, Instrument::Climb,     Instrument::Pitch};
+    const int dials = targeting ? 7 : 6;
+    const int cell = (damage_x - 4) / dials;
+    int place = 0;
+    for (const Instrument i : kTop) {
+        if (i == Instrument::Target && !targeting) {
+            continue;
+        }
+        at(i) = {2 + place * cell + (cell - big) / 2, 2, big, big};
+        ++place;
     }
     // Below: four small dials, then the ammunition, bombs and lamps.
     const int y = 2 + big + 2;
@@ -508,6 +554,9 @@ void draw_panel(Canvas& c, const PanelState& s, const DashLayout& layout) {
     draw_turn_bank(c, layout.of(Instrument::TurnBank), s, st);
     draw_climb(c, layout.of(Instrument::Climb), s, st);
     draw_pitch(c, layout.of(Instrument::Pitch), s, st);
+    if (layout.of(Instrument::Target).w > 0) {
+        draw_target(c, layout.of(Instrument::Target), s, st);
+    }
     draw_tach(c, layout.of(Instrument::Tach), s, st);
     const float fuel = s.fuel;
     draw_half_gauge(c, layout.of(Instrument::Fuel), "FUEL", &fuel, 1, st);

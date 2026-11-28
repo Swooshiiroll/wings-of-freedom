@@ -82,6 +82,7 @@ Keyboard first. Every action can be rebound in the controls menu, and bindings a
 | Release the selected heavy weapon (bombs; rockets and missiles on later planes) | Space |
 | Switch heavy weapon | Tab |
 | Next wave (once it's offered; see Waves) | N |
+| Next target (the targeting gauge, `dashboard.md`) | T |
 | Pause menu | Esc |
 
 The front end turns keys into one **input command per tick** for the player's plane: turn, pitch,
@@ -447,7 +448,7 @@ The enemy nation's real guns (`planes.md`; owner, 2026-11-27).
 - **Pause menu (Esc;** owner, 2026-11-27): also opens when the window loses focus, and from the
   run-end screen. Resume, restart run, options, quit.
   - **Options:** controls, auto-leveling, your gun aim, enemy gun aim, mid-air collisions,
-    dashboard size, units.
+    targeting gauge, dashboard size, units.
   - **Controls:** two keys per action. Binding a key already in use moves it here; Delete clears
     one; reset to defaults. Esc and F1-F12 are reserved.
   - Keyboard (arrows or W/S, Enter, Esc) and mouse. The nation screen works the same way.

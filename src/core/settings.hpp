@@ -27,9 +27,10 @@ enum class Action : std::uint8_t {
     Guns,
     Heavy,
     SwitchHeavy,
-    NextWave, // call the next wave, once it can be
+    NextWave,   // call the next wave, once it can be
+    NextTarget, // move the targeting gauge's lock on
 };
-inline constexpr std::size_t kActions = 10;
+inline constexpr std::size_t kActions = 11;
 [[nodiscard]] const char* action_name(Action a) noexcept; // "Turn left"
 
 inline constexpr int kNoKey = 0;
@@ -50,7 +51,7 @@ using KeyBindings = std::array<KeyPair, kActions>;
 inline constexpr int kKeySlots = 2;
 
 // A/D turn, W dive, S climb, Shift/Ctrl throttle (left and right), F guns, Space heavy, Tab switch,
-// N next wave.
+// N next wave, T next target.
 [[nodiscard]] KeyBindings default_keys() noexcept;
 
 // Esc and F1-F12 belong to the menus and developer tools.
@@ -70,6 +71,7 @@ struct Settings {
     HeightRule your_aim = HeightRule::Forgiving;
     HeightRule enemy_aim = HeightRule::Forgiving;
     bool collisions = true;             // whether planes can collide with yours in mid-air
+    bool targeting = true;              // the targeting gauge and its bracket
     RangeSetup range;                   // what the training range has on it
     PanelSize panel = PanelSize::Large; // the dashboard's height
     Units units = Units::Nation;        // for arrows and banners

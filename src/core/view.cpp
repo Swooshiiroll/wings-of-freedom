@@ -56,11 +56,12 @@ std::vector<ArrowGroup> group_arrows(const std::vector<Sighting>& seen, float sp
         });
         if (joined != groups.end()) {
             joined->bomber = joined->bomber || s.bomber;
+            joined->locked = joined->locked || s.locked;
         } else {
             const HeightMark mark = s.dz > level_u    ? HeightMark::Higher
                                     : s.dz < -level_u ? HeightMark::Lower
                                                       : HeightMark::Level;
-            groups.push_back({s.angle_rad, mark, i, s.bomber});
+            groups.push_back({s.angle_rad, mark, i, s.bomber, s.locked});
         }
     }
     return groups;

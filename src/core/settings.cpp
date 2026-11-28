@@ -8,8 +8,8 @@ namespace {
 
 // The actions' names in the file, in Action order.
 constexpr std::array<const char*, kActions> kFileNames = {
-    "turn_left",     "turn_right", "dive",  "climb",        "throttle_up",
-    "throttle_down", "guns",       "heavy", "switch_heavy", "next_wave",
+    "turn_left", "turn_right", "dive",         "climb",     "throttle_up", "throttle_down",
+    "guns",      "heavy",      "switch_heavy", "next_wave", "next_target",
 };
 
 constexpr int kMaxScancode = 511;
@@ -205,6 +205,8 @@ const char* action_name(Action a) noexcept {
         return "Switch heavy";
     case Action::NextWave:
         return "Next wave";
+    case Action::NextTarget:
+        return "Next target";
     }
     return "?";
 }
@@ -221,6 +223,7 @@ KeyBindings default_keys() noexcept {
     k[static_cast<std::size_t>(Action::Heavy)] = {44, kNoKey};       // Space
     k[static_cast<std::size_t>(Action::SwitchHeavy)] = {43, kNoKey}; // Tab
     k[static_cast<std::size_t>(Action::NextWave)] = {17, kNoKey};    // N
+    k[static_cast<std::size_t>(Action::NextTarget)] = {23, kNoKey};  // T
     return k;
 }
 
@@ -289,6 +292,7 @@ std::string to_settings(const Settings& s) {
     out += std::string("your_aim = ") + height_rule_name(s.your_aim) + "\n";
     out += std::string("enemy_aim = ") + height_rule_name(s.enemy_aim) + "\n";
     out += std::string("mid_air_collisions = ") + (s.collisions ? "on" : "off") + "\n";
+    out += std::string("targeting_gauge = ") + (s.targeting ? "on" : "off") + "\n";
     out += "panel_size = " + std::to_string(panel_height(s.panel)) + "\n";
     out += std::string("units = ") + units_name(s.units) + "\n";
     out += range_lines(s.range);
@@ -323,6 +327,8 @@ bool from_settings(std::string_view text, Settings& s, std::string& errors) {
             if (ok) {
                 s.collisions = value == "on";
             }
+        } else if (key == "targeting_gauge") {
+            ok = parse_switch(value, s.targeting);
         } else if (key == "panel_size") {
             for (int i = 0; i < kPanelSizes; ++i) {
                 const auto size = static_cast<PanelSize>(i);
