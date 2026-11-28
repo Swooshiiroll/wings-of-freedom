@@ -22,7 +22,8 @@ from it: all art, sound and code are original.
   - South, toward home base, is straight down.
 - **Pixel art at 480x270**, scaled by whole numbers to the window (4x on a 1080p screen). On
   screens that 270 doesn't divide evenly (1440p, Steam Deck), the largest whole-number scale is used
-  and the space left over shows more of the world. The HUD stays pinned to the edges.
+  and the space left over shows more of the world. The HUD stays pinned to the edges. The cockpit
+  dashboard alone is drawn at screen resolution, from its art (`dashboard.md`).
 - **Planes are drawn at 32 headings** (one every 11.25°). Flight itself is smooth; only the
   sprite steps.
 - **Height** shows as the gap between a plane and its shadow on the ground. Every plane can climb

@@ -2,9 +2,9 @@
 add_library(wof_core STATIC
   ai.cpp
   camera.cpp
-  canvas.cpp
   damage.cpp
   dashboard.cpp
+  dashboard_art.cpp
   fighter.cpp
   fixed_step.cpp
   flak.cpp

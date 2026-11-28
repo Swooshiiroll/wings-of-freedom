@@ -6,57 +6,25 @@
 #include <string>
 
 #include "core/body.hpp"
-#include "core/canvas.hpp"
+#include "core/colour.hpp"
 #include "core/damage.hpp"
 #include "core/planes.hpp"
 #include "core/units.hpp"
 
 namespace wof {
 
-// The cockpit dashboard (design/dashboard.md): a panel across the bottom of the screen, drawn from
-// a plain state. Styles and instruments follow the aircraft's era; v0.1 has the pre-war panels of
-// the US and Germany, each reading its own units. No SDL: the front end uploads the pixels.
+// The cockpit dashboard (design/dashboard.md): what it shows and how its needles read. It's drawn
+// from the owner's art (core/dashboard_art.hpp). v0.1 has the pre-war panels of the US and
+// Germany, each reading its own units.
 
 enum class PanelSize : std::uint8_t { Large, Medium, Small };
 inline constexpr int kPanelSizes = 3;
-inline constexpr int kPanelW = 480;
+
+inline constexpr int kPanelViewW = 480; // the view width the panel art spans
 
 [[nodiscard]] constexpr int panel_height(PanelSize s) noexcept {
     return s == PanelSize::Large ? 96 : s == PanelSize::Medium ? 80 : 64;
 }
-
-enum class Instrument : std::uint8_t {
-    Airspeed,
-    Altimeter,
-    Compass,
-    TurnBank,
-    Climb,
-    Pitch,
-    Tach,
-    Fuel,
-    Oil,
-    Clock,
-    Ammo,
-    Bombs,
-    Lamps,
-    Message,
-    Damage,
-    Target, // the targeting gauge (an aid, not a period instrument)
-};
-inline constexpr std::size_t kInstruments = 16;
-
-// Where everything sits on a panel kPanelW wide and the size's height.
-struct DashLayout {
-    int height = 96;
-    std::array<Rect, kInstruments> rects{};
-
-    [[nodiscard]] const Rect& of(Instrument i) const noexcept {
-        return rects[static_cast<std::size_t>(i)];
-    }
-};
-// With `targeting`, a seventh big dial in the middle of the top row; without, its place is empty
-// (and its rect has no size).
-[[nodiscard]] DashLayout dash_layout(PanelSize size, bool targeting = false) noexcept;
 
 // Needle angles in degrees, 0 straight up, clockwise.
 [[nodiscard]] float airspeed_angle(float mph, UnitSystem units) noexcept; // 300 mph / 500 km/h
@@ -131,9 +99,6 @@ struct PanelState {
 // The targeting needles' place across the dial, -1..1, for a turn or pitch needed (full at
 // `full_deg`), spread out near the middle where it matters.
 [[nodiscard]] float aim_needle(float deg, float full_deg) noexcept;
-
-// Draws the panel onto a canvas kPanelW x the layout's height.
-void draw_panel(Canvas& c, const PanelState& s, const DashLayout& layout);
 
 // What the message strip says, loudest first: the edge countdown, an own blast, going down, the
 // area edge, a notice (a wave, an enemy down) while it lasts, else the status line.
