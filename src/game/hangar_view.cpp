@@ -60,6 +60,7 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
     case HangarKind::Upgrade:
         return {o.x + kRightX, o.y + 66.0f + static_cast<float>(h.index) * kRowH, kRightW, kRowH};
     case HangarKind::Fly:
+    case HangarKind::Training:
     case HangarKind::Reset:
     case HangarKind::Back:
         break;
@@ -193,6 +194,8 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
     }
     case HangarKind::Fly:
         return "FLY THE " + short_name(tree[static_cast<std::size_t>(n.flying)]);
+    case HangarKind::Training:
+        return "PRACTISE ON THE RANGE. NOTHING AT STAKE";
     case HangarKind::Reset:
         return h.confirm ? "PRESS ENTER AGAIN TO ERASE THIS NATION"
                          : "ERASE THIS NATION'S POINTS AND PLANES";
@@ -252,8 +255,8 @@ void draw_hangar(SDL_Renderer* r, const Hangar& h, const NationProgress& n, Nati
         }
         right(r, rc.x + rc.w - 4.0f, rc.y + 3.0f, s, c);
     }
-    constexpr std::array<const char*, 3> kButtons{"FLY", "RESET PROGRESS", "BACK"};
-    for (int i = 0; i < 3; ++i) {
+    constexpr std::array<const char*, 4> kButtons{"FLY", "TRAINING", "RESET PROGRESS", "BACK"};
+    for (int i = 0; i < 4; ++i) {
         const SDL_FRect rc = row_rect(view_w, view_h, kHangarFly + i);
         text(r, rc.x + 10.0f, rc.y + 3.0f, kButtons[static_cast<std::size_t>(i)],
              i == 0 ? kTitle : kText);

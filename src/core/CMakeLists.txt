@@ -21,6 +21,7 @@ add_library(wof_core STATIC
   score.cpp
   settings.cpp
   targets.cpp
+  training.cpp
   tuning.cpp
   upgrades.cpp
   view.cpp

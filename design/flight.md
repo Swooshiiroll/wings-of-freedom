@@ -452,6 +452,7 @@ The enemy nation's real guns (`planes.md`; owner, 2026-11-27).
     one; reset to defaults. Esc and F1-F12 are reserved.
   - Keyboard (arrows or W/S, Enter, Esc) and mouse. The nation screen works the same way.
   - Choices are saved in `settings.txt` next to the game, which the updater keeps.
+- **Training** (`training.md`): a row in the hangar, to a practice range with nothing at stake.
 - **Before a run, you choose your nation**, then your plane in the **hangar**
   (`aircraft_tree.md`). The other nation is the enemy (owner, 2026-11-26).
 
@@ -500,6 +501,7 @@ The enemy nation's real guns (`planes.md`; owner, 2026-11-27).
   - `--fire` and `--bomb` hold the guns or the bomb release throughout.
   - `--menu pause|options|controls` shows a menu page over the shot (shots use the default
     settings); `--menu hangar` saves the hangar.
+  - `--training`, `--range`, `--menu training|upgrades`: the practice range (`training.md`).
 - `--sprite-sheet FILE`: saves every baked plane pose to a PNG and exits (your plane's);
   `--sprite-scale PCT` picks the size (25-150, in eighth steps).
 - `--plane ID` (p12e, p26a, p36a, ar65, he51b, bf109b) flies it at once, without the hangar;

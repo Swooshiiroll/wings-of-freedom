@@ -1,10 +1,14 @@
 #include "game/menu_view.hpp"
 
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
 
+#include "core/planes.hpp"
+#include "core/training.hpp"
 #include "core/units.hpp"
+#include "core/upgrades.hpp"
 
 namespace wof::game {
 namespace {
@@ -82,6 +86,121 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
            " ft of the height";
 }
 
+// A plane's name without its maker: "P-12E", "He 51B".
+[[nodiscard]] std::string short_name(PlaneId id) {
+    const std::string_view name = plane_type(id).name;
+    const auto space = name.find(' ');
+    return std::string(space == std::string_view::npos ? name : name.substr(space + 1));
+}
+
+[[nodiscard]] const char* on_off(bool v) noexcept {
+    return v ? "On" : "Off";
+}
+
+// A training row's label and value.
+void training_row(const Menu& m, const Settings& s, int row, std::string& label,
+                  std::string& value) {
+    const RangeSetup& r = s.range;
+    constexpr std::array<const char*, 4> kStyleLabels = {"Mixed", "Turn-fighter", "Dive & climb",
+                                                         "Head-on"};
+    constexpr std::array<const char*, kRangeSkills> kSkillLabels = {"Rookie", "Regular", "Veteran",
+                                                                    "Ace"};
+    constexpr std::array<const char*, kRangeFlakKinds> kFlakLabels = {"Off", "Machine guns",
+                                                                      "Cannon", "Heavy"};
+    switch (row) {
+    case kTrainPlane:
+        label = "Plane";
+        value = short_name(range_plane(r, m.home));
+        break;
+    case kTrainUpgrades: {
+        label = "Upgrades...";
+        int n = 0;
+        for (int u = 0; u < kUpgrades; ++u) {
+            n += has_upgrade(r.upgrades, static_cast<Upgrade>(u)) ? 1 : 0;
+        }
+        value = std::to_string(n) + " of " + std::to_string(kUpgrades);
+        break;
+    }
+    case kTrainFighters:
+        label = "Enemy fighters";
+        value = r.fighters == 0 ? "Off" : std::to_string(r.fighters);
+        break;
+    case kTrainFighterPlane:
+        label = "  their plane";
+        value = r.fighter_step < 0 ? "Mixed"
+                                   : short_name(fighter_tree(range_enemy(
+                                         r, m.home))[static_cast<std::size_t>(r.fighter_step)]);
+        break;
+    case kTrainStyle:
+        label = "  their style";
+        value = kStyleLabels[static_cast<std::size_t>(r.style + 1)];
+        break;
+    case kTrainSkill:
+        label = "  their skill";
+        value = kSkillLabels[static_cast<std::size_t>(r.skill)];
+        break;
+    case kTrainShooting:
+        label = "  they shoot";
+        value = on_off(r.shooting);
+        break;
+    case kTrainBombers:
+        label = "Bombers";
+        value = r.bombers == 0 ? "Off" : std::to_string(r.bombers);
+        break;
+    case kTrainEscorts:
+        label = "  with escorts";
+        value = on_off(r.escorts);
+        break;
+    case kTrainFlak:
+        label = "Flak";
+        value = kFlakLabels[static_cast<std::size_t>(r.flak)];
+        break;
+    case kTrainDrones:
+        label = "Target drones";
+        value = on_off(r.drones);
+        break;
+    case kTrainGround:
+        label = "Ground targets";
+        value = on_off(r.ground_targets);
+        break;
+    case kTrainDamage:
+        label = "Damage";
+        value = on_off(r.damage);
+        break;
+    case kTrainSupplies:
+        label = "Supplies";
+        value = r.unlimited ? "Unlimited" : "Real";
+        break;
+    case kTrainFly:
+        label = m.preflight ? "Fly" : "Resume";
+        break;
+    case kTrainBack:
+        label = m.preflight ? "Back to hangar" : "Back";
+        break;
+    default:
+        break;
+    }
+}
+
+[[nodiscard]] const char* training_hint(int row) noexcept {
+    switch (row) {
+    case kTrainPlane:
+        return "Any fighter, either nation";
+    case kTrainUpgrades:
+        return "Try upgrades before buying them";
+    case kTrainBombers:
+        return "A formation flying your way, with gunners";
+    case kTrainFlak:
+        return "A battery north of the start";
+    case kTrainDamage:
+        return "Off: hits count but can't hurt you";
+    case kTrainSupplies:
+        return "Ammunition, bombs and fuel";
+    default:
+        return "Left/Right: change   Esc: back";
+    }
+}
+
 // The line under the menu: what the highlighted row means, or how to use the page.
 [[nodiscard]] std::string hint(const Menu& m, const Settings& s, const WeaponParams& w) {
     if (m.capturing) {
@@ -112,6 +231,12 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
     }
     if (m.page == MenuPage::Controls) {
         return "Enter: rebind   Delete: clear   Esc: back";
+    }
+    if (m.page == MenuPage::Training) {
+        return training_hint(m.row);
+    }
+    if (m.page == MenuPage::Upgrades) {
+        return "Enter: fit or remove   Esc: back";
     }
     return "Esc: resume";
 }
@@ -158,8 +283,8 @@ void draw_menu(SDL_Renderer* r, const Menu& m, const Settings& s, const WeaponPa
     const SDL_Color title{255, 236, 170, 255};
     const SDL_Color plain{236, 232, 200, 255};
     const SDL_Color dim{150, 150, 135, 255};
-    const MenuLayout l = menu_layout(m.page, view_w, view_h);
-    const int rows = menu_rows(m.page);
+    const MenuLayout l = menu_layout(m.page, view_w, view_h, m.training);
+    const int rows = menu_rows(m.page, m.training);
 
     SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
     const SDL_FRect shade{0.0f, 0.0f, static_cast<float>(view_w), static_cast<float>(view_h)};
@@ -171,9 +296,11 @@ void draw_menu(SDL_Renderer* r, const Menu& m, const Settings& s, const WeaponPa
     SDL_RenderFillRect(r, &panel);
 
     centred(r, view_w, l.y - 20.0f,
-            m.page == MenuPage::Pause     ? "PAUSED"
-            : m.page == MenuPage::Options ? "OPTIONS"
-                                          : "CONTROLS",
+            m.page == MenuPage::Pause      ? (m.training ? "TRAINING - PAUSED" : "PAUSED")
+            : m.page == MenuPage::Options  ? "OPTIONS"
+            : m.page == MenuPage::Training ? "TRAINING RANGE"
+            : m.page == MenuPage::Upgrades ? "UPGRADES"
+                                           : "CONTROLS",
             title);
 
     for (int i = 0; i < rows; ++i) {
@@ -190,10 +317,36 @@ void draw_menu(SDL_Renderer* r, const Menu& m, const Settings& s, const WeaponPa
         std::string label;
         std::string value;
         if (m.page == MenuPage::Pause) {
-            label = i == kPauseResume    ? "Resume"
-                    : i == kPauseRestart ? "Restart run"
-                    : i == kPauseOptions ? "Options"
-                                         : "Quit game";
+            switch (pause_item(m.training, i)) {
+            case PauseItem::Resume:
+                label = "Resume";
+                break;
+            case PauseItem::Restart:
+                label = m.training ? "Restart flight" : "Restart run";
+                break;
+            case PauseItem::Setup:
+                label = "Training setup";
+                break;
+            case PauseItem::Options:
+                label = "Options";
+                break;
+            case PauseItem::Leave:
+                label = "Leave training";
+                break;
+            case PauseItem::Quit:
+                label = "Quit game";
+                break;
+            }
+        } else if (m.page == MenuPage::Training) {
+            training_row(m, s, i, label, value);
+        } else if (m.page == MenuPage::Upgrades) {
+            if (i < kUpgradesBack) {
+                const auto u = static_cast<Upgrade>(i);
+                label = upgrade_info(range_plane(s.range, m.home), u).label;
+                value = on_off(has_upgrade(s.range.upgrades, u));
+            } else {
+                label = "Back";
+            }
         } else if (m.page == MenuPage::Options) {
             label = i == kOptionsControls     ? "Controls"
                     : i == kOptionsAutoLevel  ? "Auto-leveling"

@@ -130,6 +130,8 @@ struct Body {
     bool edge_warning = false;      // within the warning distance of a soft edge
     float edge_countdown_s = -1.0f; // past a soft edge: time left; negative when not running
     Outcome outcome = Outcome::Flying;
+    bool unhurt = false;  // training: hits count but do no harm, and nothing collides with it
+    bool endless = false; // training: its ammunition, bombs and fuel never run out
     Loadout loadout;
     Damage damage;
 

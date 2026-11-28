@@ -18,6 +18,7 @@ add_executable(wof_tests
   test_settings.cpp
   test_targets.cpp
   test_tree.cpp
+  test_training.cpp
   test_tuning.cpp
   test_view.cpp
   test_waves.cpp

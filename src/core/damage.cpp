@@ -247,6 +247,9 @@ Part pick_part(const Body& b, HitFrom from, const DamageParams& d, Rng& rng) noe
 }
 
 void apply_hit(Body& b, Part p, float damage, const DamageParams& d) noexcept {
+    if (b.unhurt) {
+        return;
+    }
     Damage& m = b.damage;
     switch (p) {
     case Part::Engine:

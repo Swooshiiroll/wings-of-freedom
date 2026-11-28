@@ -115,9 +115,10 @@ struct Pilot {
     float seen_age_s = 0.0f;
     float aim_off_deg = 0.0f; // its current error, across and up or down
     float aim_off_pitch_deg = 0.0f;
-    float side = 1.0f;    // which way it breaks
-    bool hurt = false;    // the player has damaged or rammed it
-    bool counted = false; // already counted as a kill
+    float side = 1.0f;      // which way it breaks
+    bool hold_fire = false; // training: its guns stay cold
+    bool hurt = false;      // the player has damaged or rammed it
+    bool counted = false;   // already counted as a kill
 };
 
 // A new pilot for the body, hunting body 0 (the player), starting its style's first phase.
