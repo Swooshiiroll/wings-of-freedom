@@ -68,7 +68,6 @@ enum OptionsRow : int {
     kOptionsEnemyAim,
     kOptionsCollisions,
     kOptionsTargeting,
-    kOptionsPanel,
     kOptionsUnits,
     kOptionsBack,
     kOptionsRows

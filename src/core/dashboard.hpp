@@ -17,14 +17,9 @@ namespace wof {
 // from the owner's art (core/dashboard_art.hpp). v0.1 has the pre-war panels of the US and
 // Germany, each reading its own units.
 
-enum class PanelSize : std::uint8_t { Large, Medium, Small };
-inline constexpr int kPanelSizes = 3;
-
-inline constexpr int kPanelViewW = 480; // the view width the panel art spans
-
-[[nodiscard]] constexpr int panel_height(PanelSize s) noexcept {
-    return s == PanelSize::Large ? 96 : s == PanelSize::Medium ? 80 : 64;
-}
+// The panel's size in game pixels, across the bottom of the view.
+inline constexpr int kPanelW = 480;
+inline constexpr int kPanelH = 80;
 
 // Needle angles in degrees, 0 straight up, clockwise.
 [[nodiscard]] float airspeed_angle(float mph, UnitSystem units) noexcept; // 300 mph / 500 km/h

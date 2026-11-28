@@ -35,7 +35,6 @@ TEST_CASE("The settings file round-trips") {
     s.collisions = false;
     s.targeting = false;
     s.enemy_aim = HeightRule::AutoAim;
-    s.panel = PanelSize::Small;
     s.units = Units::Metric;
     CHECK(bind_key(s.keys, Action::Guns, 1, 13));
     clear_key(s.keys, Action::ThrottleUp, 1);
@@ -93,4 +92,11 @@ TEST_CASE("Binding a key already in use moves it here; reserved keys are refused
     CHECK(keys_of(s, Action::Guns) == KeyPair{0, 4});
     s.keys = default_keys();
     CHECK(s == Settings{});
+}
+
+TEST_CASE("A saved dashboard size from before is ignored without complaint") {
+    Settings s;
+    std::string errors;
+    CHECK(from_settings("panel_size = 96", s, errors));
+    CHECK(errors.empty());
 }

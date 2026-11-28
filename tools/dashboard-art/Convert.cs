@@ -1,5 +1,5 @@
-// Turns a dashboard design (a layered PSD, 1920 x 320: design/dashboard.md) into the game's
-// art: one PNG per part and layout.txt. Run it with convert.ps1.
+// Turns the dashboard design (a layered PSD, 480 x 80 game pixels: design/dashboard.md) into
+// the game's art: one PNG per part and layout.txt. Run it with convert.ps1.
 //
 // Parts are found by layer name (a trailing ".png" is ignored). Left out: the REFERENCE group,
 // GUIDES layers and layers named sample_*. Hidden layers are exported: the game decides what shows.
@@ -125,6 +125,22 @@ public static class DashboardArt {
         return bmp;
     }
 
+    // The part's most used solid colour: what the game draws its needles and text with.
+    static Color MainColour(Bitmap b) {
+        Dictionary<int, int> count = new Dictionary<int, int>();
+        int best = 0, most = 0;
+        for (int y = 0; y < b.Height; y++)
+            for (int x = 0; x < b.Width; x++) {
+                Color c = b.GetPixel(x, y);
+                if (c.A < 128) continue;
+                int key = c.ToArgb(), n;
+                count.TryGetValue(key, out n);
+                count[key] = ++n;
+                if (n > most) { most = n; best = key; }
+            }
+        return Color.FromArgb(best);
+    }
+
     public static string Run(string psd, string outDir) {
         int width, height;
         List<Layer> layers = Parse(psd, out width, out height);
@@ -132,8 +148,8 @@ public static class DashboardArt {
         foreach (string old in Directory.GetFiles(outDir, "*.png")) File.Delete(old);
 
         StringBuilder layout = new StringBuilder();
-        layout.Append("# Made by tools/dashboard-art from " + Path.GetFileName(psd) + ": name x y w h, in art pixels.\n");
-        layout.Append("canvas " + width + " " + height + "\n");
+        if (width != 480 || height != 80) throw new Exception("the design must be 480 x 80, not " + width + " x " + height);
+        layout.Append("# Made by tools/dashboard-art from " + Path.GetFileName(psd) + ": name x y w h (game pixels), main colour r g b.\n");
         Dictionary<string, bool> seen = new Dictionary<string, bool>();
         List<string> lines = new List<string>();
         int skipping = 0; // inside a REFERENCE group, this deep
@@ -155,11 +171,12 @@ public static class DashboardArt {
             using (Bitmap picture = Picture(l)) {
                 picture.Save(Path.Combine(outDir, name + ".png"), ImageFormat.Png);
                 if (name == "panel_background") {
-                    Color fill = picture.GetPixel(2, picture.Height / 2);
+                    Color fill = picture.GetPixel(10, picture.Height / 2);
                     layout.Append("fill " + fill.R + " " + fill.G + " " + fill.B + "\n");
                 }
+                Color main = MainColour(picture);
+                lines.Add(name + " " + l.Left + " " + l.Top + " " + l.W + " " + l.H + " " + main.R + " " + main.G + " " + main.B);
             }
-            lines.Add(name + " " + l.Left + " " + l.Top + " " + l.W + " " + l.H);
         }
         lines.Sort(StringComparer.Ordinal);
         foreach (string line in lines) layout.Append(line + "\n");

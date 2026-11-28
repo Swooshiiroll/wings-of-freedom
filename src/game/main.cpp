@@ -26,7 +26,6 @@
 //                     sight); nothing is saved
 //     --points N      developer tool: the hangar with N points; nothing is saved
 //     --unlock-all    developer tool: the hangar with every plane and upgrade; nothing is saved
-//     --panel N       the dashboard 96, 80 or 64 px tall (else settings.txt)
 //     --units U       arrows and banners in nation, imperial or metric units (else settings.txt)
 //     --targets       developer tool: start with the practice targets (also F2)
 //     --wave N        developer tool: the first wave is wave N
@@ -143,9 +142,7 @@ struct Options {
     Nation nation = Nation::US;
     const char* sprite_sheet = nullptr;
     int sheet_step = kFullSizeStep; // --sprite-scale
-    bool has_panel = false;         // --panel 96|80|64: the dashboard's height
-    PanelSize panel = PanelSize::Large;
-    bool has_units = false; // --units: for arrows and banners
+    bool has_units = false;         // --units: for arrows and banners
     Units units = Units::Nation;
     bool training = false;     // --training: straight to the range
     std::string range_choices; // --range name=value,...: over settings.txt's range
@@ -332,16 +329,6 @@ int parse_options(int argc, char** argv, Options& out) {
                 std::fprintf(stderr, "--plane takes p12e, p26a, p36a, ar65, he51b or bf109b\n");
                 return 2;
             }
-        } else if (std::strcmp(argv[i], "--panel") == 0 && has_value) {
-            const std::string v = argv[++i];
-            out.has_panel = v == "96" || v == "80" || v == "64";
-            out.panel = v == "80"   ? PanelSize::Medium
-                        : v == "64" ? PanelSize::Small
-                                    : PanelSize::Large;
-            if (!out.has_panel) {
-                std::fprintf(stderr, "--panel takes 96, 80 or 64\n");
-                return 2;
-            }
         } else if (std::strcmp(argv[i], "--units") == 0 && has_value) {
             const std::string v = argv[++i];
             out.has_units = v == "nation" || v == "imperial" || v == "metric";
@@ -359,7 +346,7 @@ int parse_options(int argc, char** argv, Options& out) {
                          "[--at X,Y] [--overlay] [--height-rule forgiving|strict|auto] "
                          "[--targets] [--wave N] [--menu pause|options|controls] [--fire] [--bomb] "
                          "[--nation us|de] [--plane ID] [--upgrades LIST] [--points N] "
-                         "[--unlock-all] [--panel 96|80|64] "
+                         "[--unlock-all] "
                          "[--units nation|imperial|metric] "
                          "[--sprite-sheet FILE.png] "
                          "[--sprite-scale PCT] "
@@ -382,7 +369,6 @@ struct Screen {
     int out_h = 0;
     ViewFit fit{};
     SDL_Texture* target = nullptr;
-    SDL_Texture* overlay = nullptr; // menus and pop-ups, drawn over the dashboard
     // The zoomed-out ground is drawn here at full size first (4 times the view, for a quarter size
     // from the ceiling), then shrunk smoothly into the view, by halves below half size.
     SDL_Texture* ground = nullptr;
@@ -413,18 +399,6 @@ bool refresh_screen(SDL_Renderer* r, Screen& s) {
         return false;
     }
     SDL_SetTextureScaleMode(s.target, SDL_SCALEMODE_NEAREST);
-    if (s.overlay != nullptr) {
-        SDL_DestroyTexture(s.overlay);
-    }
-    s.overlay =
-        SDL_CreateTexture(r, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, fit.w, fit.h);
-    if (s.overlay == nullptr) {
-        SDL_Log("overlay target %dx%d failed: %s", fit.w, fit.h, SDL_GetError());
-        return false;
-    }
-    SDL_SetTextureScaleMode(s.overlay, SDL_SCALEMODE_NEAREST);
-    // Drawn on with ordinary blending over nothing, so its colours are already weighted.
-    SDL_SetTextureBlendMode(s.overlay, SDL_BLENDMODE_BLEND_PREMULTIPLIED);
     if (s.ground != nullptr) {
         SDL_DestroyTexture(s.ground);
     }
@@ -1481,17 +1455,12 @@ int main(int argc, char** argv) {
                 SDL_Log("--range: %s", errors.c_str());
             }
         }
-        if (opts.has_panel) {
-            settings.panel = opts.panel;
-        }
         if (opts.has_units) {
             settings.units = opts.units;
         }
         Screen screen;
         // The rows of the view the world has, above the dashboard.
-        const auto world_height = [&]() {
-            return std::max(60, screen.fit.h - panel_height(settings.panel));
-        };
+        const auto world_height = [&]() { return std::max(60, screen.fit.h - kPanelH); };
         // The ground's size seen from a height, for the camera.
         const auto ground_size = [&](float z) {
             return ground_zoom(z, tuning.rules.flight.ceiling_u, tuning.look.zoom_at_ceiling);
@@ -1765,27 +1734,21 @@ int main(int argc, char** argv) {
         };
         // The view target to the window, at the whole-number scale, from the top-left (the last
         // partial art pixel is cropped).
-        // The view to the window (or a screenshot) at `scale`: the world, then the dashboard at
-        // that resolution, then menus and pop-ups over both. Without gauges, only the view (the
-        // hangar).
-        const auto compose = [&](SDL_Texture* into, int scale, const PanelState* gauges) {
+        // The view to the window (or a screenshot) at `scale`.
+        const auto compose = [&](SDL_Texture* into, int scale) {
             SDL_SetRenderTarget(renderer, into);
             SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
             SDL_RenderClear(renderer);
             const SDL_FRect dst{0.0f, 0.0f, static_cast<float>(screen.fit.w * scale),
                                 static_cast<float>(screen.fit.h * scale)};
             SDL_RenderTexture(renderer, screen.target, nullptr, &dst);
-            if (gauges != nullptr) {
-                dashboard.draw(*gauges, settings.panel, screen.fit.w, screen.fit.h, scale);
-                SDL_RenderTexture(renderer, screen.overlay, nullptr, &dst);
-            }
         };
-        const auto present = [&](const PanelState* gauges) {
-            compose(nullptr, screen.fit.scale, gauges);
+        const auto present = [&]() {
+            compose(nullptr, screen.fit.scale);
             SDL_RenderPresent(renderer);
         };
         // --shot: the same at four times, 1920 x 1080 from the 480 x 270 view.
-        const auto save_shot = [&](const PanelState* gauges) {
+        const auto save_shot = [&]() {
             SDL_Texture* shot =
                 SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET,
                                   screen.fit.w * kShotScale, screen.fit.h * kShotScale);
@@ -1793,7 +1756,7 @@ int main(int argc, char** argv) {
                 SDL_Log("screenshot target failed: %s", SDL_GetError());
                 return false;
             }
-            compose(shot, kShotScale, gauges);
+            compose(shot, kShotScale);
             const bool ok = save_png(renderer, opts.shot);
             SDL_SetRenderTarget(renderer, screen.target);
             SDL_DestroyTexture(shot);
@@ -1903,10 +1866,10 @@ int main(int argc, char** argv) {
                 game::draw_menu(renderer, menu, settings, tuning.rules.weapon, screen.fit.w,
                                 screen.fit.h); // the training setup
                 if (shot_mode) {
-                    exit_code = save_shot(nullptr) ? exit_code : 1;
+                    exit_code = save_shot() ? exit_code : 1;
                     break;
                 }
-                present(nullptr);
+                present();
                 last = SDL_GetTicksNS();
                 continue;
             }
@@ -2121,11 +2084,7 @@ int main(int argc, char** argv) {
             const Message message = panel_message(said);
             gauges.message = message.text;
             gauges.tone = message.tone;
-            // Pop-ups and menus on their own layer, over the dashboard.
-            SDL_SetRenderTarget(renderer, screen.overlay);
-            SDL_SetRenderDrawColor(renderer, 0, 0, 0, 0);
-            SDL_RenderClear(renderer);
-            SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+            dashboard.draw(gauges, fit.w, fit.h);
 
             // A wave that's gone on too long: the next is yours to call.
             if (can_call_wave(world, tuning.rules)) {
@@ -2205,19 +2164,16 @@ int main(int argc, char** argv) {
             }
             game::draw_menu(renderer, menu, settings, tuning.rules.weapon, fit.w, fit.h);
             if (shot_mode && (world.tick >= opts.ticks || plane.outcome != Outcome::Flying)) {
-                if (!save_shot(&gauges)) {
+                if (!save_shot()) {
                     exit_code = 1;
                 }
                 running = false;
             }
 
-            present(&gauges);
+            present();
         }
         if (screen.target != nullptr) {
             SDL_DestroyTexture(screen.target);
-        }
-        if (screen.overlay != nullptr) {
-            SDL_DestroyTexture(screen.overlay);
         }
         if (screen.ground != nullptr) {
             SDL_DestroyTexture(screen.ground);

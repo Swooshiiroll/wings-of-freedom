@@ -18,30 +18,31 @@ arrows, wave banners and other text: **Nation** (default), **Imperial** or **Met
 
 ## Layout and art
 
-The panel is drawn from **the owner's art** (2026-11-28) at the window's own resolution; the
-world above stays pixel art. The art is a 1920 x 320 design (four art pixels to a view pixel),
-one design for both nations, whose German dial numbers are separate parts.
+The panel is **pixel art at the game's own scale** (owner, 2026-11-28): 480 x 80, one panel pixel
+per world pixel, in the owner's layout. One design for both nations, whose German dial numbers
+are separate parts.
 
 ```
- [clock]   STALL ENGINE FUEL   [ .30  0500 ]                        (climb) (pitch)  [        ]
-           EDGE  DOWN   BLAST                  (AIRSPD)(TARGET)(ALTIM)               [ damage ]
- [compass]  (oil)  (fuel)      [BOMBS oooooo]         (rpm)             (turnbank)  [        ]
- [______________________________________ message strip _________________________________]
+ [clock]   STL  ENG  FUEL   [ .30 0500 ]                         (climb) (pitch)  [        ]
+           EDGE DWN  BLST                  (AIRSPD)(TARGET)(ALTIM)                [ damage ]
+ [compass]  (oil)  (fuel)   [BOMBS ......]         (rpm)           (turnbank)     [  PILOT ]
+ [____________________________________ message strip ___________________________________]
 ```
 
-- The targeting dial is dead centre, under your plane; the bomb lights sit in a row after BOMBS.
-- **Dashboard size** (a setting): **Medium 80 px** of the 270-row screen (default, the art's own
-  size), **Small 64** (80%, the panel's colour at the sides), **Large 96** (120%; for now its ends
-  fall off screen, until the owner draws a large one). A wider screen gets the panel centred.
-- **Files:** `assets/dashboard/` beside the game: a PNG per part and `layout.txt`. Files of the
-  same names in `custom/dashboard/` take their place (updates leave that folder alone).
-- **Making the files:** `tools/dashboard-art/convert.ps1 design.psd` turns a layered design (one
-  group per instrument, layers named as the parts) into them. Parts turn about the middle of
-  their dial's `_face`; draw needles pointing up.
-- **Drawn by the game:** the message and the targeting range (pixel font), the gun labels, the
-  ammunition digits (from the art's digit strip) and the damage wireframe.
-- `src/core/dashboard_art.*` reads the layout and works out what shows where; `src/game/dashboard_view`
-  draws it. `--panel 96|80|64` and `--units` set a screenshot up.
+- The targeting dial is dead centre, under your plane. One size; a wider screen gets the panel
+  centred, its colour running out to the sides.
+- **Files:** `assets/dashboard/` beside the game: a PNG per part and `layout.txt` (each part's
+  place and main colour). Files of the same names in `custom/dashboard/` take their place
+  (updates leave that folder alone).
+- **The design file:** a layered 480 x 80 PSD, one group per instrument.
+  `tools/dashboard-art/convert.ps1 design.psd` turns it into those files.
+- **Used as painted:** faces, numbers, labels, boxes, lights and the turn ball.
+- **Drawn by the game:** needles and hands (pixel lines: their layer gives the colour and the
+  reach, two pixels wide for a broad one), the compass card (ticks and letters in their layers'
+  colours), and in the pixel font the message, targeting range, gun labels and ammunition
+  figures; the damage diagram.
+- `src/core/dashboard_art.*` paints the panel onto a canvas (so every platform shows the same
+  pixels); `src/game/dashboard_view` loads the files and shows it.
 
 ## Instruments (pre-war)
 
@@ -59,8 +60,8 @@ one design for both nations, whose German dial numbers are separate parts.
 | Clock | main hands: the computer's time of day; inner dial: time since the run started (owner) |
 | Ammunition | drum counters per gun type (owner) |
 | Bombs | a lamp per bomb still on the rack |
-| Lamps | STALL, ENGINE, FUEL (below 15%), EDGE, DOWN, BLAST (your own bomb caught you) |
-| Damage | a top-view wireframe of your plane, from its model: parts coloured by stage (green, yellow, orange, red), destroyed parts gone, the pilot marked |
+| Lamps | STL (stall), ENG (an engine stopped), FUEL (below 15%), EDGE (near or past the battle area's edge), DWN (going down), BLST (your own bomb caught you) |
+| Damage | a top-view wireframe of your plane, from its model: parts coloured by stage (green, yellow, orange, red), destroyed parts gone, the body filled with the fuselage's colour; a PILOT light shows your wounds |
 
 **No radar:** 1930s fighters had none (owner).
 
@@ -92,5 +93,4 @@ down" while it lasts, and otherwise the wave, kills, your aim and auto-leveling.
 1. Later eras (WWII, Korea, Vietnam, Cold War): their panel styles and instruments (gyro horizon,
    radar, gunsight?).
 2. Whether Germany gets its own panel art again (the first pixel-art panel was RLM grey).
-3. A large (96 px) design of its own.
-4. Bombers, when they can be flown: a second set of engine gauges is ready; crew positions are not.
+3. Bombers, when they can be flown: a second set of engine gauges is ready; crew positions are not.

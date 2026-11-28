@@ -3,6 +3,7 @@ add_library(wof_core STATIC
   ai.cpp
   camera.cpp
   damage.cpp
+  canvas.cpp
   dashboard.cpp
   dashboard_art.cpp
   fighter.cpp

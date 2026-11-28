@@ -106,8 +106,6 @@ Logs go to `out/`.
 - **Original art only.** Ultimate Air Combat is a style reference; nothing is copied from it.
 - **Pixel-perfect view:** the world is drawn 1:1 in art pixels into a render target the size of the
   view, and shown at a whole-number scale (`core/view.hpp`). Never draw at a fractional scale.
-  The exception is the cockpit dashboard, drawn from its art at screen resolution between the world
-  and the menus (`design/dashboard.md`).
   The pure maths (projection, view fit, camera) stays in `src/core`.
 - **World and farmland coordinates differ.** The world is x east, y north, and the view looks
   north (`core/iso.hpp`); the farmland has its own axes at 45° to that, so its fields look
@@ -125,8 +123,8 @@ Logs go to `out/`.
   progress. `--menu pause|options|controls` shows a menu page over the shot; `--menu hangar`
   (with `--points N` or `--unlock-all`) shows the hangar. `--training` flies the practice range
   (`--range fighters=3,flak=mg` sets it up; `--menu training|upgrades` shows its setup). Shots
-  use the default settings, not `settings.txt`. `--panel 96|80|64` and
-  `--units nation|imperial|metric` set the dashboard up; the cockpit clock reads 10:10 in a shot.
+  use the default settings, not `settings.txt`. `--units nation|imperial|metric`
+  sets the dashboard's units; the cockpit clock reads 10:10 in a shot.
 - **Depth and pixel-perfect:** everything is sized by its depth from the player's plane
   (`core/view_xf.hpp`). The ground below is drawn at full size into its own target and shrunk
   smoothly (the one exception to pixel-perfect). Planes are never stretched: each size step is

@@ -1,90 +1,92 @@
-# Made by tools/dashboard-art from new-dashboard-M-mk2.psd: name x y w h, in art pixels.
-canvas 1920 320
-fill 78 82 54
-airspeed_face 656 8 192 192
-airspeed_hub 739 91 26 26
-airspeed_markings_de 666 28 172 152
-airspeed_markings_us 667 18 170 162
-airspeed_needle 746 25 12 95
-altimeter_face 1072 8 192 192
-altimeter_hub 1155 91 26 26
-altimeter_markings_de 1085 18 166 172
-altimeter_markings_us 1082 18 172 172
-altimeter_needle_long 1163 25 10 95
-altimeter_needle_short 1161 57 14 57
-ammo_background 386 20 240 96
-ammo_digits_0_to_9 411 101 192 21
-ammo_drum 488 50 20 36
-ammo_label 431 57 29 18
-bombs_background 386 172 240 96
-bombs_lamp_off 506 209 22 22
-bombs_lamp_on 481 208 24 24
-bombs_title 398 212 71 17
-climb_face 1280 8 152 152
-climb_hub 1346 74 20 20
-climb_markings_de 1288 16 136 136
-climb_markings_us 1288 16 136 136
-climb_needle 1351 22 10 75
-clock_face 8 8 120 120
-clock_hand_hour 63 43 10 30
-clock_hand_minute 64 23 8 54
-clock_hub 60 60 16 16
-clock_markings 16 16 104 104
-clock_run_dial 45 69 46 46
-clock_run_hand_minute 66 77 4 15
-clock_run_hand_second 66 70 4 22
-compass_card 14 154 108 108
-compass_face 8 148 120 120
-compass_lubber 61 149 14 11
-damage_background 1608 8 304 304
-fuel_face 261 172 96 96
-fuel_hub 302 213 14 14
-fuel_markings 273 179 73 65
-fuel_needle 306 184 6 44
-lamp_blast_label 300 110 50 13
-lamp_blast_off 308 75 34 34
-lamp_blast_on 301 73 49 44
-lamp_down_label 233 110 46 13
-lamp_down_off 240 75 34 34
-lamp_down_on 233 73 49 44
-lamp_edge_label 168 110 41 13
-lamp_edge_off 172 75 34 34
-lamp_edge_on 165 73 49 44
-lamp_engine_label 228 50 59 13
-lamp_engine_off 240 15 34 34
-lamp_engine_on 233 13 49 44
-lamp_fuel_label 305 50 40 13
-lamp_fuel_off 308 15 34 34
-lamp_fuel_on 301 13 49 44
-lamp_stall_label 164 50 49 13
-lamp_stall_off 172 15 34 34
-lamp_stall_on 165 13 49 44
-message_background 8 276 1592 36
-oil_face 157 172 96 96
-oil_hub 198 213 14 14
-oil_markings 169 179 73 65
-oil_needle 202 184 6 44
-oil_needle_2 202 184 6 44
-panel_background 0 0 1920 320
-pitch_assist_zone 1575 77 8 15
-pitch_face 1440 8 152 152
-pitch_hub 1506 74 20 20
-pitch_markings 1533 31 51 106
-pitch_needle 1511 22 10 75
-tach_face 808 172 96 96
-tach_hub 849 213 14 14
-tach_markings 816 180 80 76
-tach_needle 853 184 6 44
-tach_needle_2 853 184 6 44
-target_face 864 8 192 192
-target_hit_rim 864 8 192 192
-target_lead 934 35 51 16
-target_needle_pitch 884 101 152 6
-target_needle_turn 957 28 6 152
-target_ring 942 87 36 35
-turnbank_ball 1429 231 14 14
-turnbank_face 1376 148 120 120
-turnbank_hub 1428 200 16 16
-turnbank_markings 1397 154 79 25
-turnbank_needle 1432 159 8 59
-turnbank_tube 1406 231 60 15
+# Made by tools/dashboard-art from pixel-dashboard.psd: name x y w h (game pixels), main colour r g b.
+fill 78 82 55
+airspeed_face 164 2 48 48 18 19 16
+airspeed_hub 185 23 6 6 152 139 97
+airspeed_markings_de 167 5 42 39 230 226 204
+airspeed_markings_us 168 5 40 39 230 226 204
+airspeed_needle 187 7 2 19 230 226 204
+altimeter_face 268 2 48 48 18 19 16
+altimeter_hub 289 23 6 6 152 139 97
+altimeter_markings_de 271 5 42 42 230 226 204
+altimeter_markings_us 271 5 42 42 230 226 204
+altimeter_needle_long 292 7 1 19 230 226 204
+altimeter_needle_short 291 15 2 11 240 188 60
+ammo_background 96 5 60 24 52 55 37
+ammo_drum 120 12 6 11 18 19 16
+ammo_label 106 15 10 5 230 226 204
+bombs_background 96 43 60 24 52 55 37
+bombs_lamp_off 125 53 6 5 26 26 20
+bombs_lamp_on 119 53 6 5 26 26 20
+bombs_title 98 53 19 5 230 226 204
+climb_face 320 2 38 38 18 19 16
+climb_hub 336 18 6 6 152 139 97
+climb_markings_de 323 5 25 32 230 226 204
+climb_markings_us 323 5 25 32 230 226 204
+climb_needle 338 6 2 15 230 226 204
+clock_face 2 2 30 30 18 19 16
+clock_hand_hour 17 10 1 7 240 188 60
+clock_hand_minute 17 6 1 11 230 226 204
+clock_hub 15 15 4 4 152 139 97
+clock_markings 4 4 26 26 230 226 204
+clock_run_dial 13 19 8 8 128 124 104
+clock_run_hand_minute 17 21 1 2 240 188 60
+clock_run_hand_second 17 20 1 3 230 226 204
+compass_card 4 39 26 26 128 124 104
+compass_face 2 37 30 30 18 19 16
+compass_letters 7 50 20 13 230 226 204
+compass_lubber 15 39 5 3 230 226 204
+compass_north 16 42 3 5 240 188 60
+damage_background 402 2 76 76 18 19 16
+damage_pilot_label 434 70 19 5 230 226 204
+damage_pilot_light 426 69 6 6 152 139 97
+fuel_face 65 43 24 24 18 19 16
+fuel_hub 75 53 4 4 152 139 97
+fuel_markings 68 45 18 18 128 124 104
+fuel_needle 77 47 1 8 230 226 204
+lamp_blast_label 74 30 15 5 230 226 204
+lamp_blast_off 77 21 8 8 152 139 97
+lamp_blast_on 77 21 8 8 152 139 97
+lamp_down_label 59 30 11 5 230 226 204
+lamp_down_off 60 21 8 8 152 139 97
+lamp_down_on 60 21 8 8 152 139 97
+lamp_edge_label 40 30 15 5 230 226 204
+lamp_edge_off 43 21 8 8 152 139 97
+lamp_edge_on 43 21 8 8 152 139 97
+lamp_engine_label 59 13 11 5 230 226 204
+lamp_engine_off 60 4 8 8 152 139 97
+lamp_engine_on 60 4 8 8 152 139 97
+lamp_fuel_label 74 13 15 5 230 226 204
+lamp_fuel_off 77 4 8 8 152 139 97
+lamp_fuel_on 77 4 8 8 152 139 97
+lamp_stall_label 42 13 11 5 230 226 204
+lamp_stall_off 43 4 8 8 152 139 97
+lamp_stall_on 43 4 8 8 152 139 97
+message_background 2 69 398 10 18 19 16
+oil_face 39 43 24 24 18 19 16
+oil_hub 49 53 4 4 152 139 97
+oil_markings 42 45 18 18 128 124 104
+oil_needle 51 47 1 8 230 226 204
+oil_needle_2 51 47 1 8 240 188 60
+panel_background 0 0 480 80 78 82 55
+pitch_assist_zone 391 19 2 4 90 180 255
+pitch_face 360 2 38 38 18 19 16
+pitch_hub 376 18 6 6 152 139 97
+pitch_markings 375 9 20 24 128 124 104
+pitch_needle 378 6 2 15 230 226 204
+tach_face 202 43 24 24 18 19 16
+tach_hub 212 53 4 4 152 139 97
+tach_markings 204 45 20 18 128 124 104
+tach_needle 214 47 1 8 230 226 204
+tach_needle_2 214 47 1 8 240 188 60
+target_face 216 2 48 48 18 19 16
+target_hit_rim 217 3 46 46 110 220 90
+target_lead 233 11 15 5 240 188 60
+target_needle_pitch 240 8 1 18 240 188 60
+target_needle_turn 240 7 1 19 230 226 204
+target_ring 236 22 8 8 128 124 104
+turnbank_ball 357 57 5 5 230 226 204
+turnbank_face 344 37 30 30 18 19 16
+turnbank_hub 357 50 4 4 152 139 97
+turnbank_markings 350 39 18 6 230 226 204
+turnbank_needle 359 41 1 11 230 226 204
+turnbank_tube 350 57 19 5 152 139 97

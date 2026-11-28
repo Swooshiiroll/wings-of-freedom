@@ -7,10 +7,7 @@
 namespace wof {
 namespace {
 
-struct Pt {
-    float x = 0.0f;
-    float y = 0.0f;
-};
+using Pt = WirePoint;
 
 [[nodiscard]] float cross(Pt o, Pt a, Pt b) noexcept {
     return (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
@@ -53,6 +50,27 @@ struct Pt {
 }
 
 } // namespace
+
+std::vector<std::vector<WirePoint>> body_shapes(const std::vector<Block>& model) {
+    std::vector<std::vector<WirePoint>> shapes;
+    for (const Block& b : model) {
+        if (b.part != Part::Fuselage) {
+            continue;
+        }
+        std::vector<Pt> corners;
+        float left = 0.0f;
+        float right = 0.0f;
+        for (const Vec3& c : b.corners) {
+            corners.push_back({c.x, c.y});
+            left = std::min(left, c.x);
+            right = std::max(right, c.x);
+        }
+        if (left < 0.0f && right > 0.0f) {
+            shapes.push_back(hull(std::move(corners)));
+        }
+    }
+    return shapes;
+}
 
 std::vector<WireLine> top_wireframe(const std::vector<Block>& model, float min_area) {
     std::vector<WireLine> lines;
