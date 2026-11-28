@@ -1,6 +1,7 @@
 #include "core/dashboard_art.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <filesystem>
@@ -113,6 +114,35 @@ TEST_CASE("Needles turn about their dial's middle by the readings") {
     CHECK(image(twin, "airspeed_markings_de") != nullptr);
     CHECK(image(twin, "airspeed_markings_us") == nullptr);
     CHECK(image(twin, "pitch_assist_zone") != nullptr);
+}
+
+TEST_CASE("An image's corners turn clockwise about its pivot") {
+    ArtDraw d;
+    d.x = 90.0f;
+    d.y = 20.0f;
+    d.w = 20.0f;
+    d.h = 100.0f;
+    d.pivot_x = 100.0f;
+    d.pivot_y = 100.0f;
+    std::array<ArtPoint, 4> c = art_corners(d);
+    CHECK(c[0].x == 90.0f);
+    CHECK(c[0].y == 20.0f);
+    CHECK(c[2].x == 110.0f);
+    CHECK(c[2].y == 120.0f);
+    d.angle_deg = 90.0f; // pointing up becomes pointing right
+    c = art_corners(d);
+    CHECK(c[0].x == doctest::Approx(180.0f));
+    CHECK(c[0].y == doctest::Approx(90.0f));
+    CHECK(c[1].x == doctest::Approx(180.0f));
+    CHECK(c[1].y == doctest::Approx(110.0f));
+    CHECK(c[3].x == doctest::Approx(80.0f));
+    CHECK(c[3].y == doctest::Approx(90.0f));
+    for (const float angle : {-270.0f, 33.0f, 215.0f}) { // a turn never stretches it
+        d.angle_deg = angle;
+        c = art_corners(d);
+        CHECK(std::hypot(c[1].x - c[0].x, c[1].y - c[0].y) == doctest::Approx(20.0f));
+        CHECK(std::hypot(c[3].x - c[0].x, c[3].y - c[0].y) == doctest::Approx(100.0f));
+    }
 }
 
 TEST_CASE("Warning lights go on with their warnings, and their names stay") {
