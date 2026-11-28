@@ -1,5 +1,8 @@
 #pragma once
 
+#include <span>
+
+#include "core/ai.hpp"
 #include "core/planes.hpp"
 
 namespace wof {
@@ -91,6 +94,17 @@ struct WaveState {
 // Waves of fighters from the enemy's tree, starting at wave `first` after the first wave's delay.
 [[nodiscard]] WaveState start_waves(const Rules& rules, const FighterTree& enemy,
                                     int first) noexcept;
+
+// A fighter put in the world and flown by a new pilot, at most of its top speed, its height kept
+// within what it can fly: what waves and the training range send.
+void spawn_fighter(World& w, const Rules& rules, PlaneId type, Style style, Skill skill, float x,
+                   float y, float z, float heading_deg);
+
+// A formation of `count` bombers flying `heading_deg` from (x, y) at height z, with an escort of
+// each type in `escorts`.
+void spawn_raid(World& w, const Rules& rules, PlaneId bomber, int count,
+                std::span<const PlaneId> escorts, Skill skill, float x, float y, float z,
+                float heading_deg);
 
 // One tick: the clock, and any planes arriving (new bodies and their pilots in the world).
 // `called`: a player asked for the next wave this tick (InputCommand::next_wave). An

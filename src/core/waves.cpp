@@ -67,17 +67,12 @@ float arrive(World& w, const Rules& rules, Side side, int index) {
     y = std::clamp(y, margin, static_cast<float>(kMapDepthU) - margin);
     const float toward = std::atan2(player.x - x, player.y - y) / kToRad;
     const float heading = toward < 0.0f ? toward + 360.0f : toward;
-    Body b = new_plane(rules, fighter_for(w, rules, w.waves.current), x, y, heading);
-    const PlaneRules& plane = plane_of(rules, b);
+    const PlaneId type = fighter_for(w, rules, w.waves.current);
     const float offset = (w.rng.next_float() * 2.0f - 1.0f) * p.height_spread_u;
-    b.z = std::clamp(player.z + offset, rules.ai.floor_u + 20.0f, plane.flight.ceiling_u - 20.0f);
-    b.speed_u_s = plane.flight.max_level_u_s * 0.8f;
-    b.throttle = 1.0f;
     const auto style = static_cast<Style>(w.rng.next_below(kStyles));
-    w.pilots.push_back(new_pilot(static_cast<int>(w.bodies.size()), style,
-                                 skill_of(rules.ai, w.waves.current), w.rng));
-    w.bodies.push_back(b);
-    return b.z;
+    spawn_fighter(w, rules, type, style, skill_of(rules.ai, w.waves.current), x, y,
+                  player.z + offset, heading);
+    return w.bodies.back().z;
 }
 
 // Wave n's raid: bombers in a V from the north edge, straight for your base, with their escorts.
@@ -101,17 +96,42 @@ void raid(World& w, const Rules& rules, int n) {
     const float z = p.raid_low_u + w.rng.next_float() * (top - p.raid_low_u);
 
     std::vector<PlaneId> guard;
-    float cruise = t.cruise_mph * rules.scale.u_per_mph;
     for (int e = 0; e < escorts; ++e) {
         guard.push_back(fighter_for(w, rules, n));
+    }
+    spawn_raid(w, rules, type, count, guard, skill_of(rules.ai, n), x, y, z, heading);
+    // who: the wave; by: its escorts; damage: its bombers; x, y, z: the formation.
+    w.events.push_back(
+        Event{EventKind::RaidArrived, n, escorts, x, y, z, static_cast<float>(count)});
+}
+
+} // namespace
+
+void spawn_fighter(World& w, const Rules& rules, PlaneId type, Style style, Skill skill, float x,
+                   float y, float z, float heading_deg) {
+    Body b = new_plane(rules, type, x, y, heading_deg);
+    const PlaneRules& plane = plane_of(rules, b);
+    b.z = std::clamp(z, rules.ai.floor_u + 20.0f, plane.flight.ceiling_u - 20.0f);
+    b.speed_u_s = plane.flight.max_level_u_s * 0.8f;
+    b.throttle = 1.0f;
+    w.pilots.push_back(new_pilot(static_cast<int>(w.bodies.size()), style, skill, w.rng));
+    w.bodies.push_back(b);
+}
+
+void spawn_raid(World& w, const Rules& rules, PlaneId bomber, int count,
+                std::span<const PlaneId> escorts, Skill skill, float x, float y, float z,
+                float heading_deg) {
+    const WaveParams& p = rules.wave;
+    float cruise = plane_type(bomber).cruise_mph * rules.scale.u_per_mph;
+    for (const PlaneId type : escorts) {
         // An escorted formation flies no faster than its escorts can hold.
-        const Body probe = new_plane(rules, guard.back(), 0.0f, 0.0f, 0.0f);
+        const Body probe = new_plane(rules, type, 0.0f, 0.0f, 0.0f);
         cruise = std::min(cruise, plane_of(rules, probe).flight.max_level_u_s * 0.9f);
     }
 
     const int id = ++w.waves.raids;
-    const float fx = std::sin(heading * kToRad); // forward
-    const float fy = std::cos(heading * kToRad);
+    const float fx = std::sin(heading_deg * kToRad); // forward
+    const float fy = std::cos(heading_deg * kToRad);
     const float rx = fy; // right
     const float ry = -fx;
     const auto place = [&](float right, float ahead) {
@@ -125,31 +145,29 @@ void raid(World& w, const Rules& rules, int n) {
                                        : side * static_cast<float>(rank) * p.raid_spacing_u;
         const float ahead = count == 2 ? 0.0f : -static_cast<float>(rank) * p.raid_back_u;
         const auto [bx, by] = place(right, ahead);
-        Body b = new_plane(rules, type, bx, by, heading);
+        Body b = new_plane(rules, bomber, bx, by, heading_deg);
         b.z = z;
         b.speed_u_s = cruise;
         b.throttle = 0.8f;
-        Pilot pilot =
-            new_pilot(static_cast<int>(w.bodies.size()), Style::Turn, skill_of(rules.ai, n), w.rng);
+        Pilot pilot = new_pilot(static_cast<int>(w.bodies.size()), Style::Turn, skill, w.rng);
         pilot.duty = Duty::Bomb;
         pilot.raid = id;
-        pilot.course_deg = heading;
+        pilot.course_deg = heading_deg;
         pilot.height_u = z;
         pilot.cruise_u_s = cruise;
         w.pilots.push_back(pilot);
         w.bodies.push_back(b);
     }
-    for (int e = 0; e < escorts; ++e) {
+    for (std::size_t e = 0; e < escorts.size(); ++e) {
         const float side = e % 2 == 0 ? 1.0f : -1.0f;
         const float right = side * (static_cast<float>(count / 2 + 1) * p.raid_spacing_u);
         const auto [ex, ey] = place(right, 60.0f);
-        Body b = new_plane(rules, guard[static_cast<std::size_t>(e)], ex, ey, heading);
+        Body b = new_plane(rules, escorts[e], ex, ey, heading_deg);
         b.z = z + 20.0f;
         b.speed_u_s = cruise;
         b.throttle = 0.8f;
         const auto style = static_cast<Style>(w.rng.next_below(kStyles));
-        Pilot pilot =
-            new_pilot(static_cast<int>(w.bodies.size()), style, skill_of(rules.ai, n), w.rng);
+        Pilot pilot = new_pilot(static_cast<int>(w.bodies.size()), style, skill, w.rng);
         pilot.duty = Duty::Escort;
         pilot.raid = id;
         pilot.cruise_u_s = cruise;
@@ -158,12 +176,7 @@ void raid(World& w, const Rules& rules, int n) {
         w.pilots.push_back(pilot);
         w.bodies.push_back(b);
     }
-    // who: the wave; by: its escorts; damage: its bombers; x, y, z: the formation.
-    w.events.push_back(
-        Event{EventKind::RaidArrived, n, escorts, x, y, z, static_cast<float>(count)});
 }
-
-} // namespace
 
 WaveState start_waves(const Rules& rules, const FighterTree& enemy, int first) noexcept {
     WaveState s;

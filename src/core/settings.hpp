@@ -8,6 +8,7 @@
 
 #include "core/dashboard.hpp"
 #include "core/input.hpp"
+#include "core/range_setup.hpp"
 #include "core/units.hpp"
 #include "core/weapons.hpp"
 
@@ -69,6 +70,7 @@ struct Settings {
     HeightRule your_aim = HeightRule::Forgiving;
     HeightRule enemy_aim = HeightRule::Forgiving;
     bool collisions = true;             // whether planes can collide with yours in mid-air
+    RangeSetup range;                   // what the training range has on it
     PanelSize panel = PanelSize::Large; // the dashboard's height
     Units units = Units::Nation;        // for arrows and banners
     KeyBindings keys = default_keys();

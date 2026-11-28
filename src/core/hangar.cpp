@@ -15,6 +15,9 @@ HangarRow hangar_row(int row) noexcept {
     if (row == kHangarFly) {
         return {HangarKind::Fly, 0};
     }
+    if (row == kHangarTraining) {
+        return {HangarKind::Training, 0};
+    }
     return {row == kHangarReset ? HangarKind::Reset : HangarKind::Back, 0};
 }
 
@@ -72,6 +75,8 @@ HangarAction hangar_select(Hangar& h, NationProgress& n, const Prices& p) noexce
     }
     case HangarKind::Fly:
         return HangarAction::Fly;
+    case HangarKind::Training:
+        return HangarAction::Training;
     case HangarKind::Reset:
         if (confirmed()) {
             n = NationProgress{};

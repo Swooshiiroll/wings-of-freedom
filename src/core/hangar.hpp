@@ -9,16 +9,17 @@ namespace wof {
 // The hangar's cursor and what pressing does (design/aircraft_tree.md, Screens). No SDL; the front
 // end draws it (game/hangar_view.hpp).
 
-enum class HangarKind : std::uint8_t { Plane, Upgrade, Fly, Reset, Back };
+enum class HangarKind : std::uint8_t { Plane, Upgrade, Fly, Training, Reset, Back };
 struct HangarRow {
     HangarKind kind = HangarKind::Plane;
     int index = 0; // the tree step, or the upgrade
 };
-// The rows in order: the three planes, the six upgrades, Fly, Reset progress, Back.
+// The rows in order: the three planes, the six upgrades, Fly, Training, Reset progress, Back.
 inline constexpr int kHangarFly = kTreeSteps + kUpgrades;
-inline constexpr int kHangarReset = kHangarFly + 1;
-inline constexpr int kHangarBack = kHangarFly + 2;
-inline constexpr int kHangarRows = kHangarFly + 3;
+inline constexpr int kHangarTraining = kHangarFly + 1;
+inline constexpr int kHangarReset = kHangarFly + 2;
+inline constexpr int kHangarBack = kHangarFly + 3;
+inline constexpr int kHangarRows = kHangarFly + 4;
 [[nodiscard]] HangarRow hangar_row(int row) noexcept;
 
 struct Hangar {
@@ -38,7 +39,8 @@ enum class HangarAction : std::uint8_t {
     None,
     Fly,
     Back,
-    Changed, // the progress changed: save it
+    Training, // to the training setup (design/training.md)
+    Changed,  // the progress changed: save it
 };
 // Enter or a click on the cursor's row. Buying and resetting take two presses.
 HangarAction hangar_select(Hangar& h, NationProgress& n, const Prices& p) noexcept;

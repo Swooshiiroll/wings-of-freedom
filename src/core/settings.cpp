@@ -1,5 +1,6 @@
 #include "core/settings.hpp"
 
+#include "core/planes.hpp"
 #include "core/text.hpp"
 
 namespace wof {
@@ -12,6 +13,151 @@ constexpr std::array<const char*, kActions> kFileNames = {
 };
 
 constexpr int kMaxScancode = 511;
+
+constexpr std::array<const char*, 4> kStyleWords = {"mixed", "turn", "dive", "head-on"};
+constexpr std::array<const char*, kRangeSkills> kSkillWords = {"rookie", "regular", "veteran",
+                                                               "ace"};
+constexpr std::array<const char*, kRangeFlakKinds> kFlakWords = {"off", "mg", "cannon", "heavy"};
+
+[[nodiscard]] const char* on_off(bool v) noexcept {
+    return v ? "on" : "off";
+}
+
+// The training range's choices, one `training.name = value` line each.
+[[nodiscard]] std::string range_lines(const RangeSetup& r) {
+    std::string out = "training.plane = ";
+    out += r.plane < 0 ? std::string("first")
+                       : std::string(plane_type(static_cast<PlaneId>(r.plane)).id);
+    out += "\ntraining.upgrades =";
+    for (int u = 0; u < kUpgrades; ++u) {
+        if (has_upgrade(r.upgrades, static_cast<Upgrade>(u))) {
+            out.append(" ").append(upgrade_key(static_cast<Upgrade>(u)));
+        }
+    }
+    out += "\ntraining.fighters = " + std::to_string(r.fighters);
+    out += "\ntraining.fighter_plane = " +
+           (r.fighter_step < 0 ? std::string("mixed") : std::to_string(r.fighter_step + 1));
+    out += std::string("\ntraining.style = ") + kStyleWords[static_cast<std::size_t>(r.style + 1)];
+    out += std::string("\ntraining.skill = ") + kSkillWords[static_cast<std::size_t>(r.skill)];
+    out += std::string("\ntraining.shooting = ") + on_off(r.shooting);
+    out += "\ntraining.bombers = " + std::to_string(r.bombers);
+    out += std::string("\ntraining.escorts = ") + on_off(r.escorts);
+    out += std::string("\ntraining.flak = ") + kFlakWords[static_cast<std::size_t>(r.flak)];
+    out += std::string("\ntraining.drones = ") + on_off(r.drones);
+    out += std::string("\ntraining.ground_targets = ") + on_off(r.ground_targets);
+    out += std::string("\ntraining.damage = ") + on_off(r.damage);
+    out += std::string("\ntraining.unlimited = ") + on_off(r.unlimited) + "\n";
+    return out;
+}
+
+template <std::size_t N>
+[[nodiscard]] bool parse_word(std::string_view value, const std::array<const char*, N>& words,
+                              int& out) noexcept {
+    for (std::size_t i = 0; i < N; ++i) {
+        if (value == words[i]) {
+            out = static_cast<int>(i);
+            return true;
+        }
+    }
+    return false;
+}
+
+[[nodiscard]] bool parse_count(std::string_view value, int most, int& out) {
+    int v = 0;
+    if (!parse_int(value, v) || v < 0 || v > most) {
+        return false;
+    }
+    out = v;
+    return true;
+}
+
+[[nodiscard]] bool parse_switch(std::string_view value, bool& out) noexcept {
+    if (value != "on" && value != "off") {
+        return false;
+    }
+    out = value == "on";
+    return true;
+}
+
+// One `training.name` setting; false for a bad value or an unknown name (`known` then false).
+[[nodiscard]] bool parse_range(std::string_view name, std::string_view value, RangeSetup& r,
+                               bool& known) {
+    known = true;
+    if (name == "plane") {
+        if (value == "first") {
+            r.plane = -1;
+            return true;
+        }
+        PlaneId id{};
+        if (!find_plane(value, id) || plane_type(id).role != Role::Fighter) {
+            return false;
+        }
+        r.plane = static_cast<int>(id);
+        return true;
+    }
+    if (name == "upgrades") {
+        UpgradeSet set = 0;
+        std::string_view rest = trim(value);
+        while (!rest.empty()) {
+            const auto space = rest.find_first_of(" \t");
+            Upgrade u{};
+            if (!parse_upgrade(rest.substr(0, space), u)) {
+                return false;
+            }
+            set = static_cast<UpgradeSet>(set | upgrade_bit(u));
+            rest = space == std::string_view::npos ? std::string_view{} : trim(rest.substr(space));
+        }
+        r.upgrades = set;
+        return true;
+    }
+    if (name == "fighters") {
+        return parse_count(value, kRangeMaxFighters, r.fighters);
+    }
+    if (name == "fighter_plane") {
+        if (value == "mixed") {
+            r.fighter_step = -1;
+            return true;
+        }
+        int step = 0;
+        if (!parse_count(value, kTreeSteps, step) || step < 1) {
+            return false;
+        }
+        r.fighter_step = step - 1;
+        return true;
+    }
+    if (name == "style") {
+        int word = 0;
+        if (!parse_word(value, kStyleWords, word)) {
+            return false;
+        }
+        r.style = word - 1;
+        return true;
+    }
+    if (name == "skill") {
+        return parse_word(value, kSkillWords, r.skill);
+    }
+    if (name == "bombers") {
+        return parse_count(value, kRangeMaxBombers, r.bombers);
+    }
+    if (name == "flak") {
+        return parse_word(value, kFlakWords, r.flak);
+    }
+    const std::array<std::pair<const char*, bool RangeSetup::*>, 6> switches = {{
+        {"shooting", &RangeSetup::shooting},
+        {"escorts", &RangeSetup::escorts},
+        {"drones", &RangeSetup::drones},
+        {"ground_targets", &RangeSetup::ground_targets},
+        {"damage", &RangeSetup::damage},
+        {"unlimited", &RangeSetup::unlimited},
+    }};
+    for (const auto& [word, member] : switches) {
+        if (name == word) {
+            return parse_switch(value, r.*member);
+        }
+    }
+    known = false;
+    return false;
+}
 
 [[nodiscard]] int& slot_of(KeyPair& pair, int slot) noexcept {
     return slot == 0 ? pair.main : pair.alt;
@@ -145,6 +291,7 @@ std::string to_settings(const Settings& s) {
     out += std::string("mid_air_collisions = ") + (s.collisions ? "on" : "off") + "\n";
     out += "panel_size = " + std::to_string(panel_height(s.panel)) + "\n";
     out += std::string("units = ") + units_name(s.units) + "\n";
+    out += range_lines(s.range);
     out += "# Keys: SDL scancode numbers, main and second (0 = none)\n";
     for (std::size_t i = 0; i < kActions; ++i) {
         out += std::string("key.") + kFileNames[i] + " = " + std::to_string(s.keys[i].main) + " " +
@@ -191,6 +338,13 @@ bool from_settings(std::string_view text, Settings& s, std::string& errors) {
                     s.units = u;
                     ok = true;
                 }
+            }
+        } else if (key.substr(0, 9) == "training.") {
+            bool known = false;
+            ok = parse_range(key.substr(9), value, s.range, known);
+            if (!known) {
+                report_line(errors, lines.line(), "unknown key " + std::string(key));
+                continue;
             }
         } else if (key.substr(0, 4) == "key.") {
             std::size_t i = 0;

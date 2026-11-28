@@ -238,6 +238,8 @@ TEST_CASE("The hangar buys with two presses, and moving cancels") {
     CHECK(n.flying == 0);
     hangar_point(h, kHangarFly);
     CHECK(hangar_select(h, n, p) == HangarAction::Fly);
+    hangar_point(h, kHangarTraining);
+    CHECK(hangar_select(h, n, p) == HangarAction::Training);
     hangar_point(h, kHangarReset);
     CHECK(hangar_select(h, n, p) == HangarAction::None);
     CHECK(hangar_select(h, n, p) == HangarAction::Changed);

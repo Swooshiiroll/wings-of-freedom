@@ -108,7 +108,7 @@ void collide(World& w, const Rules& rules) {
             if (a.outcome != Outcome::Flying || b.outcome != Outcome::Flying) {
                 continue;
             }
-            if (!rules.player_collisions && (player(i) || player(j))) {
+            if (a.unhurt || b.unhurt || (!rules.player_collisions && (player(i) || player(j)))) {
                 continue;
             }
             const float across = std::hypot(a.x - b.x, a.y - b.y);
@@ -172,12 +172,14 @@ Pilot* pilot_of(World& w, std::size_t i) noexcept {
     return nullptr;
 }
 
-// Enemy fighters never run out (design/flight.md, Enemies): their guns and fuel are topped up.
+// Enemy fighters never run out (design/flight.md, Enemies), nor does a player's endless plane in
+// training: guns, bombs and fuel are topped up.
 void top_up(Body& b, const PlaneRules& plane) noexcept {
     for (int g = 0; g < plane.gun_count && g < kGunSlots; ++g) {
         const auto i = static_cast<std::size_t>(g);
         b.loadout.guns[i].rounds = plane.guns[i].rounds;
     }
+    b.loadout.bombs = plane.bombs;
     b.fuel = 1.0f;
 }
 
@@ -257,7 +259,7 @@ void step(World& world, std::span<const InputCommand> commands, const Rules& rul
                 fire_gunners(world, i, *pilot, rules);
             }
         }
-        if (pilot != nullptr) {
+        if (pilot != nullptr || world.bodies[i].endless) {
             top_up(world.bodies[i], plane);
         }
         apply_edges(world.bodies[i], rules.edge, kTickSeconds);

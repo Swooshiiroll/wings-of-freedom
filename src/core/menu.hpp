@@ -3,14 +3,16 @@
 #include <array>
 #include <cstdint>
 
+#include "core/planes.hpp"
 #include "core/settings.hpp"
 
 namespace wof {
 
-// The pause and options menus (design/flight.md, Menus): which page, which row is highlighted,
-// and what keys and the mouse do. No SDL; the front end draws it (game/menu_view.hpp).
+// The pause and options menus (design/flight.md, Menus) and the training setup
+// (design/training.md): which page, which row is highlighted, and what keys and the mouse do. No
+// SDL; the front end draws it (game/menu_view.hpp).
 
-enum class MenuPage : std::uint8_t { Closed, Pause, Options, Controls };
+enum class MenuPage : std::uint8_t { Closed, Pause, Options, Controls, Training, Upgrades };
 
 enum class MenuInput : std::uint8_t {
     Up,
@@ -23,10 +25,42 @@ enum class MenuInput : std::uint8_t {
 };
 
 // What the front end has to do after an input.
-enum class MenuAction : std::uint8_t { None, Resume, Restart, Quit, SettingsChanged };
+enum class MenuAction : std::uint8_t {
+    None,
+    Resume,
+    Restart,
+    Quit,
+    SettingsChanged,
+    StartTraining, // fly the range
+    LeaveTraining, // back to the hangar
+};
 
-// The rows of each page.
+// The rows of each page. The pause page's are for a mission; in training it has more (PauseItem).
 enum PauseRow : int { kPauseResume, kPauseRestart, kPauseOptions, kPauseQuit, kPauseRows };
+enum class PauseItem : std::uint8_t { Resume, Restart, Setup, Options, Leave, Quit };
+// The training setup: the range's choices, then Fly (or Resume mid-flight) and Back.
+enum TrainingRow : int {
+    kTrainPlane,
+    kTrainUpgrades,
+    kTrainFighters,
+    kTrainFighterPlane,
+    kTrainStyle,
+    kTrainSkill,
+    kTrainShooting,
+    kTrainBombers,
+    kTrainEscorts,
+    kTrainFlak,
+    kTrainDrones,
+    kTrainGround,
+    kTrainDamage,
+    kTrainSupplies,
+    kTrainFly,
+    kTrainBack,
+    kTrainRows
+};
+// The upgrades page: one row per upgrade, then Back.
+inline constexpr int kUpgradesBack = kUpgrades;
+inline constexpr int kUpgradesRows = kUpgrades + 1;
 enum OptionsRow : int {
     kOptionsControls,
     kOptionsAutoLevel,
@@ -43,17 +77,26 @@ inline constexpr int kControlsReset = static_cast<int>(kActions);
 inline constexpr int kControlsBack = static_cast<int>(kActions) + 1;
 inline constexpr int kControlsRows = static_cast<int>(kActions) + 2;
 
-[[nodiscard]] int menu_rows(MenuPage page) noexcept;
+[[nodiscard]] int menu_rows(MenuPage page, bool training = false) noexcept;
 
 struct Menu {
     MenuPage page = MenuPage::Closed;
     int row = 0;
-    int slot = 0;           // Controls: the main key (0) or the second (1)
-    bool capturing = false; // Controls: waiting for the key to bind
+    int slot = 0;             // Controls: the main key (0) or the second (1)
+    bool capturing = false;   // Controls: waiting for the key to bind
+    bool training = false;    // in training: the pause page has Training setup and Leave training
+    bool preflight = false;   // the setup page, opened from the hangar before flying
+    Nation home = Nation::US; // the hangar's nation: whose first fighter training starts with
 };
+
+// What a pause row does, and the row of an item.
+[[nodiscard]] PauseItem pause_item(bool training, int row) noexcept;
+[[nodiscard]] int pause_row(bool training, PauseItem item) noexcept;
 
 // The pause page.
 void open_menu(Menu& m) noexcept;
+// The training setup, before flying.
+void open_training(Menu& m, Nation home) noexcept;
 
 MenuAction menu_input(Menu& m, MenuInput in, Settings& s) noexcept;
 // A key pressed while capturing: it's bound (Esc cancels, Delete clears, reserved keys are
@@ -72,13 +115,15 @@ struct MenuLayout {
     std::array<float, kKeySlots> slot_x{}; // Controls: the key columns
     float slot_w = 0.0f;
 };
-[[nodiscard]] MenuLayout menu_layout(MenuPage page, int view_w, int view_h) noexcept;
+[[nodiscard]] MenuLayout menu_layout(MenuPage page, int view_w, int view_h,
+                                     bool training = false) noexcept;
 
 // The row (and key column) under a view position; row -1 if none.
 struct MenuHit {
     int row = -1;
     int slot = 0;
 };
-[[nodiscard]] MenuHit menu_hit(MenuPage page, int view_w, int view_h, float px, float py) noexcept;
+[[nodiscard]] MenuHit menu_hit(MenuPage page, int view_w, int view_h, float px, float py,
+                               bool training = false) noexcept;
 
 } // namespace wof

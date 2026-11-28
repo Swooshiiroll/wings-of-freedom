@@ -1,0 +1,67 @@
+# Training
+
+Somewhere to get the feel of the planes, the controls and combat without a mission's pressure
+(owner, 2026-11-28). Built in two steps: **the range** first, then **lessons**.
+
+## Getting in
+
+A **Training** row in the hangar, under Fly. It opens the training setup; Esc goes back to the
+hangar. In training, the pause menu has **Training setup** and **Leave training**.
+
+## The range (built)
+
+The setup page comes before flying, and the same choices are in the pause menu mid-flight. They
+take effect when the menu closes; a new plane or upgrades start the flight again. The choices are
+remembered in `settings.txt` (`training.*`).
+
+| Choice | Options (default first) |
+|---|---|
+| Plane | Any of the six fighters, both nations (your hangar's first) |
+| Upgrades | Each of the six, off or on |
+| Enemy fighters | Off, or 1 to 6; the enemy is the other nation from your plane |
+| Their plane | Mixed, or one of their three |
+| Their style | Mixed, turn-fighter, dive-and-climb, head-on |
+| Their skill | Rookie, regular, veteran, ace (pilots of waves 1, 4, 7, 12) |
+| They shoot | On, off |
+| Bombers | Off, or a formation of 1 to 5; escorts off or on |
+| Flak | Off, machine guns, cannon, heavy |
+| Drones, ground targets | On, on |
+| Damage | **Off** (can't be hurt), on |
+| Supplies | **Unlimited** ammunition, bombs and fuel, or real |
+
+- **Start:** as a mission (south edge, 8,000 ft, heading north).
+- **Enemies** appear about **2,000 u ahead** of you (about 10 s), fighters coming at you, bombers
+  flying your way (the later bomber types at veteran and ace). They come back **5 s** after the
+  last of them is gone, bombers and escorts too.
+- **Flak:** a battery of four guns **2,500 u** north of the start; it comes back 5 s after the last
+  gun is destroyed.
+- **Can't be hurt:** hits still count but do nothing, and nothing collides with you. Flying into
+  the ground, flying home or off the map still ends the flight; Enter flies again.
+- **Feedback** (top left): rounds fired, hits on planes and targets, accuracy; the last and best
+  bomb miss from a ground target; enemies downed and how long the last lot took; hits you've
+  taken.
+- **Nothing is earned or lost:** no points, no progress.
+
+## Lessons (step 2, not built yet)
+
+Four lessons in your nation's first plane (P-12E or Ar 65E, stock), listed on the training setup
+with a tick once done. A box on screen shows the current step, with your own key bindings, and
+ticks each off. Supplies are unlimited.
+
+1. **Flying basics:** turn left and right; climb 1,000 ft and dive back; full throttle and idle;
+   stall and recover; fly home.
+2. **Gunnery:** hit a drone 10 times; hit a higher one (match its height); hit a crossing one (lead
+   your shots).
+3. **Bombing and strafing:** a bomb within 200 ft of a target (watch your shadow); strafe a target
+   with 20 hits; ripple bombs across two targets.
+4. **Combat:** shoot down a rookie fighter; then a bomber with gunners; then destroy two flak guns.
+   Here you can be damaged, and being shot down restarts the step.
+
+**Reward:** 500 points the first time you finish each lesson, per nation (up to 2,000 for the US and
+2,000 for Germany). The step numbers are (start) values.
+
+## Developer options
+
+`--training` flies the range at once; `--range name=value,...` sets choices over `settings.txt`
+(the `training.*` names, e.g. `fighters=3,flak=mg`); `--menu training|upgrades` shows the setup
+pages for screenshots.

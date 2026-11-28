@@ -498,7 +498,7 @@ InputCommand ai_command(Pilot& p, const World& world, const Rules& rules, Rng& r
     // Never into the ground or a stall.
     keep_flying(p, self, plane, a, w);
     command(w, to_axis(w.slow ? -1.0f : 1.0f));
-    c.guns = w.shoot && hunting && d < a.fire_range_u &&
+    c.guns = !p.hold_fire && w.shoot && hunting && d < a.fire_range_u &&
              std::abs(wrap180(aim_heading - self.heading_deg)) < a.fire_cone_deg &&
              std::abs(aim_pitch - self.pitch_deg) < a.fire_cone_deg &&
              !friend_in_line(world, p, self, d);
