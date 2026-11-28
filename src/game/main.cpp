@@ -104,6 +104,7 @@ constexpr std::int64_t kTickNs = 1'000'000'000 / kTicksPerSecond;
 constexpr int kMaxTicksPerFrame = 8;
 constexpr Uint64 kTuningCheckNs = 500'000'000; // the tuning file is checked this often
 constexpr float kGlyph = 8.0f;                 // the debug font's character size
+constexpr int kShotScale = 4;                  // --shot: the view at 1080p's size
 
 struct Options {
     bool has_seed = false;
@@ -381,6 +382,7 @@ struct Screen {
     int out_h = 0;
     ViewFit fit{};
     SDL_Texture* target = nullptr;
+    SDL_Texture* overlay = nullptr; // menus and pop-ups, drawn over the dashboard
     // The zoomed-out ground is drawn here at full size first (4 times the view, for a quarter size
     // from the ceiling), then shrunk smoothly into the view, by halves below half size.
     SDL_Texture* ground = nullptr;
@@ -411,6 +413,18 @@ bool refresh_screen(SDL_Renderer* r, Screen& s) {
         return false;
     }
     SDL_SetTextureScaleMode(s.target, SDL_SCALEMODE_NEAREST);
+    if (s.overlay != nullptr) {
+        SDL_DestroyTexture(s.overlay);
+    }
+    s.overlay =
+        SDL_CreateTexture(r, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, fit.w, fit.h);
+    if (s.overlay == nullptr) {
+        SDL_Log("overlay target %dx%d failed: %s", fit.w, fit.h, SDL_GetError());
+        return false;
+    }
+    SDL_SetTextureScaleMode(s.overlay, SDL_SCALEMODE_NEAREST);
+    // Drawn on with ordinary blending over nothing, so its colours are already weighted.
+    SDL_SetTextureBlendMode(s.overlay, SDL_BLENDMODE_BLEND_PREMULTIPLIED);
     if (s.ground != nullptr) {
         SDL_DestroyTexture(s.ground);
     }
@@ -1588,7 +1602,7 @@ int main(int argc, char** argv) {
         bool next_pressed = false;   // the next-wave key, until a tick takes it
         bool target_pressed = false; // and the next-target key
         bool overlay = opts.overlay;
-        game::DashboardView dashboard(renderer);
+        game::DashboardView dashboard(renderer, base_path != nullptr ? base_path : "");
 
         FixedStep step(kTickNs, kMaxTicksPerFrame);
         Uint64 last = SDL_GetTicksNS();
@@ -1751,14 +1765,39 @@ int main(int argc, char** argv) {
         };
         // The view target to the window, at the whole-number scale, from the top-left (the last
         // partial art pixel is cropped).
-        const auto present = [&]() {
-            SDL_SetRenderTarget(renderer, nullptr);
+        // The view to the window (or a screenshot) at `scale`: the world, then the dashboard at
+        // that resolution, then menus and pop-ups over both. Without gauges, only the view (the
+        // hangar).
+        const auto compose = [&](SDL_Texture* into, int scale, const PanelState* gauges) {
+            SDL_SetRenderTarget(renderer, into);
             SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
             SDL_RenderClear(renderer);
-            const SDL_FRect dst{0.0f, 0.0f, static_cast<float>(screen.fit.w * screen.fit.scale),
-                                static_cast<float>(screen.fit.h * screen.fit.scale)};
+            const SDL_FRect dst{0.0f, 0.0f, static_cast<float>(screen.fit.w * scale),
+                                static_cast<float>(screen.fit.h * scale)};
             SDL_RenderTexture(renderer, screen.target, nullptr, &dst);
+            if (gauges != nullptr) {
+                dashboard.draw(*gauges, settings.panel, screen.fit.w, screen.fit.h, scale);
+                SDL_RenderTexture(renderer, screen.overlay, nullptr, &dst);
+            }
+        };
+        const auto present = [&](const PanelState* gauges) {
+            compose(nullptr, screen.fit.scale, gauges);
             SDL_RenderPresent(renderer);
+        };
+        // --shot: the same at four times, 1920 x 1080 from the 480 x 270 view.
+        const auto save_shot = [&](const PanelState* gauges) {
+            SDL_Texture* shot =
+                SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET,
+                                  screen.fit.w * kShotScale, screen.fit.h * kShotScale);
+            if (shot == nullptr) {
+                SDL_Log("screenshot target failed: %s", SDL_GetError());
+                return false;
+            }
+            compose(shot, kShotScale, gauges);
+            const bool ok = save_png(renderer, opts.shot);
+            SDL_SetRenderTarget(renderer, screen.target);
+            SDL_DestroyTexture(shot);
+            return ok;
         };
 
         while (running) {
@@ -1864,10 +1903,10 @@ int main(int argc, char** argv) {
                 game::draw_menu(renderer, menu, settings, tuning.rules.weapon, screen.fit.w,
                                 screen.fit.h); // the training setup
                 if (shot_mode) {
-                    exit_code = save_png(renderer, opts.shot) ? exit_code : 1;
+                    exit_code = save_shot(nullptr) ? exit_code : 1;
                     break;
                 }
-                present();
+                present(nullptr);
                 last = SDL_GetTicksNS();
                 continue;
             }
@@ -2082,7 +2121,11 @@ int main(int argc, char** argv) {
             const Message message = panel_message(said);
             gauges.message = message.text;
             gauges.tone = message.tone;
-            dashboard.draw(gauges, settings.panel, fit.w, fit.h);
+            // Pop-ups and menus on their own layer, over the dashboard.
+            SDL_SetRenderTarget(renderer, screen.overlay);
+            SDL_SetRenderDrawColor(renderer, 0, 0, 0, 0);
+            SDL_RenderClear(renderer);
+            SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
 
             // A wave that's gone on too long: the next is yours to call.
             if (can_call_wave(world, tuning.rules)) {
@@ -2162,16 +2205,19 @@ int main(int argc, char** argv) {
             }
             game::draw_menu(renderer, menu, settings, tuning.rules.weapon, fit.w, fit.h);
             if (shot_mode && (world.tick >= opts.ticks || plane.outcome != Outcome::Flying)) {
-                if (!save_png(renderer, opts.shot)) {
+                if (!save_shot(&gauges)) {
                     exit_code = 1;
                 }
                 running = false;
             }
 
-            present();
+            present(&gauges);
         }
         if (screen.target != nullptr) {
             SDL_DestroyTexture(screen.target);
+        }
+        if (screen.overlay != nullptr) {
+            SDL_DestroyTexture(screen.overlay);
         }
         if (screen.ground != nullptr) {
             SDL_DestroyTexture(screen.ground);

@@ -12,6 +12,10 @@ target_compile_definitions(wof PRIVATE WOF_VERSION="${PROJECT_VERSION}")
 find_package(Threads REQUIRED) # the sprites bake on a background thread
 target_link_libraries(wof PRIVATE wof_core SDL3::SDL3-static Threads::Threads wof_warnings)
 
+# The art beside the built game, as installed.
+add_custom_command(TARGET wof POST_BUILD
+  COMMAND ${CMAKE_COMMAND} -E copy_directory ${PROJECT_SOURCE_DIR}/assets $<TARGET_FILE_DIR:wof>/assets)
+
 # tools/dev.sh build stages the game with: cmake --install <dir> --component game
 install(TARGETS wof RUNTIME DESTINATION . COMPONENT game)
 if(EXISTS ${PROJECT_SOURCE_DIR}/assets)

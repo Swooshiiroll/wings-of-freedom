@@ -61,9 +61,9 @@ TEST_CASE("Options: values change with left, right and select, and Back returns"
     press(m, s, MenuInput::Down); // the targeting gauge
     press(m, s, MenuInput::Right);
     CHECK_FALSE(s.targeting);
-    press(m, s, MenuInput::Down); // the dashboard's size
+    press(m, s, MenuInput::Down); // the dashboard's size, medium as it starts
     press(m, s, MenuInput::Right);
-    CHECK(s.panel == PanelSize::Medium);
+    CHECK(s.panel == PanelSize::Small);
     press(m, s, MenuInput::Down); // units
     press(m, s, MenuInput::Left);
     CHECK(s.units == Units::Metric);

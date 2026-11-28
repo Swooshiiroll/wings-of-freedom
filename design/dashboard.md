@@ -11,24 +11,37 @@ Every era of aircraft gets its own panel style and its own set of instruments (o
 | Nation | Panel | Units |
 |---|---|---|
 | US | olive drab, brass-rimmed black dials | mph, feet, thousands of ft/min |
-| Germany | RLM grey, dark-rimmed black dials; the rifle guns labelled 7.9 | km/h, metres, m/s |
+| Germany | the same art with German dial numbers; the rifle guns labelled 7.9 | km/h, metres, m/s |
 
 A plane's gauges always read its nation's units. The **Units** setting only changes the enemy
 arrows, wave banners and other text: **Nation** (default), **Imperial** or **Metric**.
 
-## Layout
+## Layout and art
 
-The world is drawn above the panel. **Dashboard size** (a setting): **Large 96 px** (default),
-**Medium 80**, **Small 64**, of the 270-row screen. A wider screen gets the panel centred, its
-colour running out to the sides.
+The panel is drawn from **the owner's art** (2026-11-28) at the window's own resolution; the
+world above stays pixel art. The art is a 1920 x 320 design (four art pixels to a view pixel),
+one design for both nations, whose German dial numbers are separate parts.
 
 ```
-| (AIRSPEED) (ALTIMETER) (COMPASS) (TURN-BANK) (CLIMB) (PITCH) |  damage    |
-| (TACH) (FUEL) (OIL) (CLOCK)  [.30 0500][.50 0200] o o  lamps |  wireframe |
-| message strip                                                |  top view  |
+ [clock]   STALL ENGINE FUEL   [ .30  0500 ]                        (climb) (pitch)  [        ]
+           EDGE  DOWN   BLAST                  (AIRSPD)(TARGET)(ALTIM)               [ damage ]
+ [compass]  (oil)  (fuel)      [BOMBS oooooo]         (rpm)             (turnbank)  [        ]
+ [______________________________________ message strip _________________________________]
 ```
 
-**Needles only:** the dials have no number windows. Smaller panels show fewer numbers on the faces.
+- The targeting dial is dead centre, under your plane; the bomb lights sit in a row after BOMBS.
+- **Dashboard size** (a setting): **Medium 80 px** of the 270-row screen (default, the art's own
+  size), **Small 64** (80%, the panel's colour at the sides), **Large 96** (120%; for now its ends
+  fall off screen, until the owner draws a large one). A wider screen gets the panel centred.
+- **Files:** `assets/dashboard/` beside the game: a PNG per part and `layout.txt`. Files of the
+  same names in `custom/dashboard/` take their place (updates leave that folder alone).
+- **Making the files:** `tools/dashboard-art/convert.ps1 design.psd` turns a layered design (one
+  group per instrument, layers named as the parts) into them. Parts turn about the middle of
+  their dial's `_face`; draw needles pointing up.
+- **Drawn by the game:** the message and the targeting range (pixel font), the gun labels, the
+  ammunition digits (from the art's digit strip) and the damage wireframe.
+- `src/core/dashboard_art.*` reads the layout and works out what shows where; `src/game/dashboard_view`
+  draws it. `--panel 96|80|64` and `--units` set a screenshot up.
 
 ## Instruments (pre-war)
 
@@ -54,7 +67,7 @@ colour running out to the sides.
 ## The targeting gauge (an aid, not a period instrument)
 
 Unrealistic but helpful (owner, 2026-11-28): **Options → Targeting gauge**, On by default. A
-seventh big dial in the middle of the top row, under your plane.
+big dial in the middle of the panel, under your plane.
 
 - **Needles:** a vertical one says turn left or right, a level one climb or dive; both on the
   centre ring means lined up. They're spread out near the middle (full at 45° of turn, 20° of
@@ -66,7 +79,7 @@ seventh big dial in the middle of the top row, under your plane.
 - **Lock:** the enemy plane (fighter, escort or bomber) nearest your nose, kept until it's down or
   gone; **T** (rebindable) moves to the next one outwards from your nose.
 - **On screen:** corner brackets round it; when it's off screen, its edge arrow is white.
-- Off, the panel has six big dials and no brackets. It never steers your plane.
+- Off, its place on the panel is left empty and there are no brackets. It never steers your plane.
 - `src/core/targeting.*` does the sums; each player will have their own lock in co-op.
 
 ## The message strip
@@ -74,15 +87,10 @@ seventh big dial in the middle of the top row, under your plane.
 Loudest first: the edge countdown, your own blast, going down, the area edge, a new wave or "enemy
 down" while it lasts, and otherwise the wave, kills, your aim and auto-leveling.
 
-## How it's built
-
-`src/core/dashboard.*` lays out and paints the panel from a plain state, with `canvas`,
-`pixel_font` (3x5) and `wireframe`; the front end (`game/dashboard_view`) uploads it. The camera
-keeps your plane on screen in the shorter view. `--panel 96|80|64` and `--units` set a screenshot
-up.
-
 ## Open questions
 
 1. Later eras (WWII, Korea, Vietnam, Cold War): their panel styles and instruments (gyro horizon,
    radar, gunsight?).
-2. Bombers, when they can be flown: a second set of engine gauges is ready; crew positions are not.
+2. Whether Germany gets its own panel art again (the first pixel-art panel was RLM grey).
+3. A large (96 px) design of its own.
+4. Bombers, when they can be flown: a second set of engine gauges is ready; crew positions are not.

@@ -7,6 +7,7 @@ add_executable(wof_tests
   test_planes.cpp
   test_camera.cpp
   test_dashboard.cpp
+  test_dashboard_art.cpp
   test_damage.cpp
   test_fighter.cpp
   test_flak.cpp
@@ -25,5 +26,6 @@ add_executable(wof_tests
   test_waves.cpp
   test_weapons.cpp
   test_world.cpp)
+target_compile_definitions(wof_tests PRIVATE WOF_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets")
 target_link_libraries(wof_tests PRIVATE wof_core doctest::doctest wof_warnings)
 add_test(NAME core COMMAND wof_tests)
