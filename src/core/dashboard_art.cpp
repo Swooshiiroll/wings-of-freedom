@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <numbers>
 
 #include "core/fighter.hpp"
 #include "core/text.hpp"
@@ -474,6 +475,23 @@ std::vector<ArtDraw> panel_art(const ArtLayout& layout, const PanelState& s) {
     dials(layout, s, p);
     target(layout, s, p);
     return out;
+}
+
+std::array<ArtPoint, 4> art_corners(const ArtDraw& d) noexcept {
+    std::array<ArtPoint, 4> corners{
+        {{d.x, d.y}, {d.x + d.w, d.y}, {d.x + d.w, d.y + d.h}, {d.x, d.y + d.h}}};
+    if (d.angle_deg == 0.0f) {
+        return corners;
+    }
+    const float angle = d.angle_deg * std::numbers::pi_v<float> / 180.0f;
+    const float s = std::sin(angle);
+    const float c = std::cos(angle);
+    for (ArtPoint& p : corners) {
+        const float x = p.x - d.pivot_x;
+        const float y = p.y - d.pivot_y; // down the screen, so this turn is clockwise
+        p = {d.pivot_x + x * c - y * s, d.pivot_y + x * s + y * c};
+    }
+    return corners;
 }
 
 float art_scale(PanelSize size) noexcept {

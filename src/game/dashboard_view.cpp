@@ -165,21 +165,19 @@ void DashboardView::draw(const PanelState& s, PanelSize size, int view_w, int vi
             if (t == nullptr) {
                 break;
             }
-            float tw = 0.0f;
-            float th = 0.0f;
-            SDL_GetTextureSize(t, &tw, &th);
-            const SDL_FRect src{d.src_x * tw, 0.0f, d.src_w * tw, th};
-            const SDL_FPoint corner = at(d.x, d.y);
-            const SDL_FRect dst{corner.x, corner.y, d.w * k, d.h * k};
+            // Our own corners, not SDL_RenderTextureRotated: see core/dashboard_art.hpp.
+            const std::array<ArtPoint, 4> corners = art_corners(d);
+            const std::array<SDL_FPoint, 4> uv = {{{d.src_x, 0.0f},
+                                                   {d.src_x + d.src_w, 0.0f},
+                                                   {d.src_x + d.src_w, 1.0f},
+                                                   {d.src_x, 1.0f}}};
             const SDL_FColor tint = shade(d.colour);
-            SDL_SetTextureColorModFloat(t, tint.r, tint.g, tint.b);
-            if (d.angle_deg == 0.0f) {
-                SDL_RenderTexture(renderer_, t, &src, &dst);
-            } else {
-                const SDL_FPoint about{(d.pivot_x - d.x) * k, (d.pivot_y - d.y) * k};
-                SDL_RenderTextureRotated(renderer_, t, &src, &dst, static_cast<double>(d.angle_deg),
-                                         &about, SDL_FLIP_NONE);
+            std::array<SDL_Vertex, 4> v{};
+            for (std::size_t i = 0; i < v.size(); ++i) {
+                v[i] = {at(corners[i].x, corners[i].y), tint, uv[i]};
             }
+            constexpr std::array<int, 6> kQuad = {0, 1, 2, 0, 2, 3};
+            SDL_RenderGeometry(renderer_, t, v.data(), 4, kQuad.data(), 6);
             break;
         }
         case ArtDraw::Kind::Text: {

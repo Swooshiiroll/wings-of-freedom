@@ -62,6 +62,16 @@ struct ArtDraw {
     Colour colour = rgb(255, 255, 255); // Text, Line, Dot; an Image's tint
 };
 
+struct ArtPoint {
+    float x = 0.0f;
+    float y = 0.0f;
+};
+
+// An image's corners in art pixels, turned clockwise about its pivot: top left, top right, bottom
+// right, bottom left. The front end draws these itself: SDL's own rotated draw came out wrong in
+// the Linux build.
+[[nodiscard]] std::array<ArtPoint, 4> art_corners(const ArtDraw& d) noexcept;
+
 // Everything on the panel, back to front.
 [[nodiscard]] std::vector<ArtDraw> panel_art(const ArtLayout& layout, const PanelState& s);
 
