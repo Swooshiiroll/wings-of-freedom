@@ -33,6 +33,7 @@ The lines below are in the order built; later ones replace earlier ones.
 - `design/planes.md`: real planes, nations and eras; the v0.1 roster (P-26A, He 51B, B-10B, He 111B-2) with sources and the scale; `game.md` and `flight.md` reworked to match (30,000 ft ceiling with the ground zooming out, guns by calibre, twin engines, choosing your nation).
 
 ### Added
+- The airspeed dial reads to 600 mph (1,000 km/h), so fast dives no longer peg it at 300 mph.
 - Damage you can see: wings show bullet holes and then torn pieces, a holed fuselage leaks fuel (more as it worsens), engines smoke from a third gone and flame while on fire.
 - Engine fire: a badly hit engine catches, burns out in 20 s and spreads. Dive fast to blow it out, or press F: the standard extinguisher leaves the engine in limp mode. New upgrades: Fire suppression (no limp mode) and Second bottle. Burning enemy fighters dive to put theirs out.
 - New keys: arrows fly (Up dives, Down climbs), Z guns, X bombs, C switch heavy weapon; saved key bindings are replaced once. The next-wave offer is on the message bar, not a pop-up.
