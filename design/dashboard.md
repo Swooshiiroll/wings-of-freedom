@@ -54,7 +54,7 @@ are separate parts.
 | Turn-and-bank | needle: turn rate (full at 120°/s); ball: centred, thrown off in a stall or a spin |
 | Climb | what the altimeter is doing (owner). Zero at 9 o'clock; tight near zero, wide at the ends, where it stops (160,000 ft/min or 800 m/s), as dives are very fast |
 | Pitch | -40° to +40°, level at 3 o'clock, the Assisted auto-leveling zone marked |
-| Tachometer | 600-2,400 rpm with the throttle, 0 with the engine out; a second needle on twins |
+| Tachometer | follows the throttle over its whole sweep (0-3,000 rpm), first tick to last; 0 with the engine out; a second needle on twins |
 | Fuel | empty to full |
 | Oil pressure | falls with engine damage, flutters when critical; a needle per engine |
 | Clock | main hands: the computer's time of day; inner dial: time since the run started (owner) |

@@ -54,8 +54,11 @@ TEST_CASE("Needles: the readings sit where the dial faces mark them, and stop at
     CHECK(climb_angle(-1000.0f, de) == doctest::Approx(-260.0f));
     CHECK(pitch_gauge_angle(0.0f) == doctest::Approx(90.0f));
     CHECK(pitch_gauge_angle(40.0f) == doctest::Approx(40.0f));
-    CHECK(engine_rpm(1.0f, true) == doctest::Approx(2400.0f));
-    CHECK(engine_rpm(0.0f, true) == doctest::Approx(600.0f));
+    CHECK(engine_rpm(1.0f, true) == doctest::Approx(3000.0f));
+    CHECK(engine_rpm(0.0f, true) == doctest::Approx(0.0f));
+    // Closed and wide open throttle sit on the dial's first and last ticks.
+    CHECK(rpm_angle(engine_rpm(0.0f, true)) == doctest::Approx(-135.0f));
+    CHECK(rpm_angle(engine_rpm(1.0f, true)) == doctest::Approx(135.0f));
     CHECK(engine_rpm(1.0f, false) == doctest::Approx(0.0f));
     CHECK(rpm_angle(1500.0f) == doctest::Approx(0.0f));
     CHECK(gauge_angle(0.0f) == doctest::Approx(-60.0f));
