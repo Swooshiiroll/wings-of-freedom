@@ -48,7 +48,8 @@ A starter is much slower than the types it meets from wave 5.
 - **Waves flown** are the waves that arrived while you were flying.
 - The dashboard shows this run's points and the chain.
 - **Prices (start):** a step 2 fighter **3,000** (2-3 good runs), step 3 **8,000**. Upgrades: guns
-  and engine 800, fuel and bombs 500, armour 400, bomb sight 300.
+  and engine 800, fuel and bombs 500, armour 400, bomb sight 300, fire suppression 500, second
+  bottle 400.
 
 ## Upgrades
 
@@ -73,6 +74,9 @@ Per plane, bought once. **R** is a real fit of that type or a close variant, **F
 
 Every plane also has a **bomb sight**: the impact marker. Without it there is no marker (F4 stays
 a developer switch).
+
+And two for engine fire (`damage.md`): **Fire suppression** (the extinguisher no longer leaves the
+engine in limp mode) and **Second bottle** (a second use; needs the first). That's eight a plane.
 
 **Effects (start):** engine about +6% speed and +10% climb; fuel +40-50% endurance; armour halves
 damage to your pilot (the P-36's also halves fuel leaks). Tanks can't be dropped.

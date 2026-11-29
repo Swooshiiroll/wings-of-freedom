@@ -185,8 +185,7 @@ HangarAction hangar_select_training(Hangar& h, Nation nation, RangeSetup& s) noe
         s.plane = static_cast<int>(fighter_tree(nation)[static_cast<std::size_t>(row.index)]);
         return HangarAction::Changed;
     case HangarKind::Upgrade:
-        s.upgrades =
-            static_cast<UpgradeSet>(s.upgrades ^ upgrade_bit(static_cast<Upgrade>(row.index)));
+        s.upgrades = toggle_upgrade(s.upgrades, static_cast<Upgrade>(row.index));
         return HangarAction::Changed;
     case HangarKind::Fly:
         return HangarAction::Fly;

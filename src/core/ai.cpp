@@ -1,5 +1,7 @@
 #include "core/ai.hpp"
 
+#include "core/fire.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -238,6 +240,8 @@ const char* phase_name(Phase p) noexcept {
         return "on course";
     case Phase::Guard:
         return "guard";
+    case Phase::Douse:
+        return "douse fire";
     }
     return "?";
 }
@@ -278,6 +282,15 @@ InputCommand ai_command(Pilot& p, const World& world, const Rules& rules, Rng& r
         c.pitch = pitch_toward(self.pitch_deg, pitch);
         c.throttle = throttle;
     };
+
+    // A fighter on fire breaks off and dives to blow it out (design/damage.md); bombers can't.
+    if (p.duty != Duty::Bomb && on_fire(self)) {
+        Wish w{self.heading_deg, -plane.flight.pitch_limit_deg, false, false};
+        p.doing = Phase::Douse;
+        keep_flying(p, self, plane, a, w); // not into the ground
+        command(w, to_axis(1.0f));
+        return c;
+    }
 
     // A bomber holds its course, height and speed whatever happens (design/flight.md, Bombers).
     if (p.duty == Duty::Bomb) {

@@ -26,7 +26,7 @@ struct IntKey {
 };
 
 // Every value, in the file's order. The int ranges match validate(GroundParams&).
-constexpr std::array<FloatKey, 135> kFloats = {{
+constexpr std::array<FloatKey, 145> kFloats = {{
     {"Camera: how far ahead it looks (u), and how fast that swings round after a turn (per s)",
      "camera.lead_u", [](Tuning& t) -> float& { return t.camera.lead_u; }, 0.0f, 400.0f},
     {nullptr, "camera.lead_ease", [](Tuning& t) -> float& { return t.camera.lead_ease; }, 0.1f,
@@ -149,6 +149,29 @@ constexpr std::array<FloatKey, 135> kFloats = {{
      [](Tuning& t) -> float& { return t.rules.damage.wing_min_share; }, 0.0f, 1.0f},
     {nullptr, "damage.leak_tank_s", [](Tuning& t) -> float& { return t.rules.damage.leak_tank_s; },
      1.0f, 36000.0f},
+    {"Engine fire: catches and smokes below these shares of engine HP, seconds to burn out, "
+     "seconds until it spreads, fuselage and pilot damage a second then, chance a hit relights it, "
+     "dive speed (share of the dive limit) and seconds to blow it out, limp-mode power",
+     "damage.fire_ignite_share",
+     [](Tuning& t) -> float& { return t.rules.damage.fire.ignite_share; }, 0.0f, 1.0f},
+    {nullptr, "damage.fire_smoke_share",
+     [](Tuning& t) -> float& { return t.rules.damage.fire.smoke_share; }, 0.0f, 1.0f},
+    {nullptr, "damage.fire_burn_s", [](Tuning& t) -> float& { return t.rules.damage.fire.burn_s; },
+     1.0f, 600.0f},
+    {nullptr, "damage.fire_spread_after_s",
+     [](Tuning& t) -> float& { return t.rules.damage.fire.spread_after_s; }, 0.0f, 600.0f},
+    {nullptr, "damage.fire_spread_fuselage",
+     [](Tuning& t) -> float& { return t.rules.damage.fire.spread_fuselage; }, 0.0f, 100.0f},
+    {nullptr, "damage.fire_spread_pilot",
+     [](Tuning& t) -> float& { return t.rules.damage.fire.spread_pilot; }, 0.0f, 100.0f},
+    {nullptr, "damage.fire_relight_chance",
+     [](Tuning& t) -> float& { return t.rules.damage.fire.relight_chance; }, 0.0f, 1.0f},
+    {nullptr, "damage.fire_blow_share",
+     [](Tuning& t) -> float& { return t.rules.damage.fire.blow_share; }, 0.0f, 2.0f},
+    {nullptr, "damage.fire_blow_s", [](Tuning& t) -> float& { return t.rules.damage.fire.blow_s; },
+     0.0f, 60.0f},
+    {nullptr, "damage.fire_limp_power",
+     [](Tuning& t) -> float& { return t.rules.damage.fire.limp_power; }, 0.0f, 1.0f},
     {nullptr, "damage.collision_radius_u",
      [](Tuning& t) -> float& { return t.rules.damage.collision_radius_u; }, 0.0f, 100.0f},
     {nullptr, "damage.collision_height_u",
@@ -332,7 +355,7 @@ constexpr std::array<FloatKey, 135> kFloats = {{
      [](Tuning& t) -> float& { return t.rules.autotarget.stall_margin; }, 1.0f, 3.0f},
 }};
 
-constexpr std::array<IntKey, 64> kInts = {{
+constexpr std::array<IntKey, 66> kInts = {{
     {"Waves: enemy fighters in the air at once, at most", "wave.max_alive",
      [](Tuning& t) -> int& { return t.rules.wave.max_alive; }, 1, 64},
     {"Waves: the enemy's fighters move up a stage of its aircraft tree every this many waves",
@@ -413,6 +436,9 @@ constexpr std::array<IntKey, 64> kInts = {{
     {"Prices: the second and third fighters of a tree, then the upgrades", "price.step2",
      [](Tuning& t) -> int& { return t.rules.price.step2; }, 0, 1000000},
     {nullptr, "price.step3", [](Tuning& t) -> int& { return t.rules.price.step3; }, 0, 1000000},
+    {nullptr, "price.suppression", [](Tuning& t) -> int& { return t.rules.price.suppression; }, 0,
+     1000000},
+    {nullptr, "price.bottle", [](Tuning& t) -> int& { return t.rules.price.bottle; }, 0, 1000000},
     {nullptr, "price.guns", [](Tuning& t) -> int& { return t.rules.price.guns; }, 0, 1000000},
     {nullptr, "price.engine", [](Tuning& t) -> int& { return t.rules.price.engine; }, 0, 1000000},
     {nullptr, "price.fuel", [](Tuning& t) -> int& { return t.rules.price.fuel; }, 0, 1000000},

@@ -23,7 +23,7 @@
 //     --menu PAGE     developer tool: start with a menu page open (pause, options, controls), or
 //                     with --shot, hangar: the hangar
 //     --upgrades LIST developer tool: fly with upgrades (all, or guns,engine,fuel,armour,bombs,
-//                     sight); nothing is saved
+//                     sight,suppression,bottle); nothing is saved
 //     --points N      developer tool: the hangar with N points; nothing is saved
 //     --unlock-all    developer tool: the hangar with every plane and upgrade; nothing is saved
 //     --units U       arrows and banners in nation, imperial or metric units (else settings.txt)
@@ -65,6 +65,7 @@
 #include "core/camera.hpp"
 #include "core/damage.hpp"
 #include "core/dashboard.hpp"
+#include "core/fire.hpp"
 #include "core/fixed_step.hpp"
 #include "core/flight.hpp"
 #include "core/ground.hpp"
@@ -295,7 +296,7 @@ int parse_options(int argc, char** argv, Options& out) {
                     out.upgrades = static_cast<UpgradeSet>(out.upgrades | upgrade_bit(u));
                 } else {
                     std::fprintf(stderr, "--upgrades takes all, or guns,engine,fuel,armour,"
-                                         "bombs,sight\n");
+                                         "bombs,sight,suppression,bottle\n");
                     return 2;
                 }
                 rest =
@@ -1158,7 +1159,8 @@ void emit_trails(const World& w, const std::vector<Body>& before, game::Effects&
                 const float ex = x + std::cos(h) * side;
                 const float ey = y - std::sin(h) * side;
                 const Stage engine = part_stage(b, engine_part, d);
-                if (engine == Stage::Critical || engine == Stage::Destroyed) {
+                const bool burning = b.damage.burning[engine_part == Part::Engine ? 0 : 1];
+                if (burning || engine == Stage::Critical || engine == Stage::Destroyed) {
                     if (t % 3 == 0) {
                         fx.trail(ex, ey, b.z, Trail::Black);
                     }
@@ -1232,6 +1234,7 @@ PanelState panel_state(const World& w, const Body& before, const Body& plane, co
     s.bombs = now.loadout.bombs;
     s.bombs_full = pr.bombs;
     s.stall = now.stalled;
+    s.engine_fire = on_fire(now) && now.outcome == Outcome::Flying;
     s.low_fuel = now.fuel < 0.15f;
     s.edge = now.edge_warning || now.edge_countdown_s >= 0.0f;
     s.going_down = now.damage.going_down;
@@ -1524,6 +1527,7 @@ int main(int argc, char** argv) {
         bool switch_pressed = false;
         bool next_pressed = false;   // the next-wave key, until a tick takes it
         bool target_pressed = false; // and the next-target key
+        bool extinguish_pressed = false;
         bool overlay = opts.overlay;
         game::DashboardView dashboard(renderer, base_path != nullptr ? base_path : "");
 
@@ -1901,6 +1905,8 @@ int main(int argc, char** argv) {
                         next_pressed = true;
                     } else if (game::is_key(settings.keys, Action::NextTarget, e.key.scancode)) {
                         target_pressed = true;
+                    } else if (game::is_key(settings.keys, Action::Extinguish, e.key.scancode)) {
+                        extinguish_pressed = true;
                     }
                 }
             }
@@ -1962,6 +1968,7 @@ int main(int argc, char** argv) {
                 switch_pressed = false;
                 next_pressed = false;
                 target_pressed = false;
+                extinguish_pressed = false;
             }
             tuning.rules.height_rule = settings.your_aim;
             tuning.rules.enemy_height_rule = settings.enemy_aim;
@@ -1972,14 +1979,15 @@ int main(int argc, char** argv) {
             for (int t = 0; t < ticks && world.bodies[0].outcome == Outcome::Flying; ++t) {
                 previous = world.bodies;
                 const InputCommand asked =
-                    shot_mode
-                        ? scripted
-                        : game::read_command(settings, keys.data(), switch_pressed, next_pressed);
+                    shot_mode ? scripted
+                              : game::read_command(settings, keys.data(), switch_pressed,
+                                                   next_pressed, extinguish_pressed);
                 const std::array<InputCommand, 1> commands = {
                     assist(steering, world, tuning.rules, 0, lock.body,
                            auto_targeting_in_use(settings), asked)};
                 switch_pressed = false;
                 next_pressed = false;
+                extinguish_pressed = false;
                 wof::step(world, commands, tuning.rules);
                 camera.follow(world.bodies[0], tuning.camera, static_cast<float>(world_height()),
                               ground_size(world.bodies[0].z));
@@ -2050,6 +2058,14 @@ int main(int argc, char** argv) {
                                           : format("%s: %s  +%d", what.c_str(), how,
                                                    score.points - points_before);
                         banner_s = 2.0f;
+                    } else if (ev.kind == EventKind::Fire && ev.who == 0) {
+                        const auto change = static_cast<FireChange>(std::lround(ev.damage));
+                        if (change != FireChange::Caught) {
+                            banner = change == FireChange::BlownOut ? "FIRE BLOWN OUT"
+                                     : change == FireChange::Limp ? "FIRE OUT: ENGINE IN LIMP MODE"
+                                                                  : "FIRE OUT";
+                            banner_s = 3.0f;
+                        }
                     } else if (ev.kind == EventKind::WaveCleared) {
                         // After whatever finished it off, if that notice is still up.
                         const std::string done = format("WAVE %d CLEARED", ev.who);
@@ -2147,6 +2163,13 @@ int main(int argc, char** argv) {
                 said.downed_by = downed_by(plane);
             }
             said.edge_warning = plane.edge_warning;
+            if (on_fire(world.bodies.front()) && plane.outcome == Outcome::Flying) {
+                const KeyPair& pull = settings.keys[static_cast<std::size_t>(Action::Extinguish)];
+                const int code = pull.main != kNoKey ? pull.main : pull.alt;
+                said.fire = true;
+                said.bottles = world.bodies.front().damage.bottles;
+                said.extinguish_key = code != kNoKey ? game::key_label(code) : std::string{};
+            }
             said.notice = banner;
             said.notice_s = banner_s;
             said.status =

@@ -38,6 +38,7 @@ enum class Phase : std::uint8_t {
     Return,  // turning back inside the battle area
     Course,  // a bomber holding its course
     Guard,   // an escort with its bombers
+    Douse,   // diving to blow out its engine fire
 };
 
 // What a pilot is for.

@@ -81,6 +81,7 @@ Keyboard first. Every action can be rebound in the controls menu, and bindings a
 | Fire guns | Z |
 | Release the selected heavy weapon (bombs; rockets and missiles on later planes) | X |
 | Switch heavy weapon | C |
+| Fire extinguisher (`damage.md`) | F |
 | Next wave (once it's offered; see Waves) | N |
 | Next target (the targeting gauge, `dashboard.md`) | T |
 | Pause menu | Esc |

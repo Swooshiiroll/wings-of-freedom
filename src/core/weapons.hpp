@@ -118,6 +118,7 @@ enum class EventKind : std::uint8_t {
     FlakBurst,      // a heavy shell bursting at (x, y, z); damage: its radius
     FlakDown,       // who: the gun destroyed; by: the player; damage: 1 if heavy
     WaveCleared,    // who: the wave's number: everything of it is down or gone
+    Fire,           // who: a plane whose fire changed; damage: the FireChange
 };
 
 struct Event {

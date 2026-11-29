@@ -36,6 +36,22 @@ struct FallParams {
     friend constexpr bool operator==(const FallParams&, const FallParams&) = default;
 };
 
+// Engine fire (design/damage.md; tuning.txt `damage.fire_*`).
+struct FireParams {
+    float ignite_share = 1.0f / 3.0f; // catches once a hit leaves this share of the engine
+    float smoke_share = 2.0f / 3.0f;  // smoke from this share down
+    float burn_s = 20.0f;             // to burn out what's left at ignite_share
+    float spread_after_s = 10.0f;     // then it damages the fuselage and the pilot
+    float spread_fuselage = 1.0f;     // per second
+    float spread_pilot = 0.25f;
+    float relight_chance = 0.3f; // per hit, once put out
+    float blow_share = 0.75f;    // dive at this share of the dive limit
+    float blow_s = 3.0f;         // for this long to blow it out
+    float limp_power = 0.25f;    // engine power in limp mode
+
+    friend constexpr bool operator==(const FireParams&, const FireParams&) = default;
+};
+
 struct DamageParams {
     int engines = 1;         // 2 for twin-engined planes (design/planes.md)
     float engine_hp = 40.0f; // each
@@ -50,9 +66,12 @@ struct DamageParams {
     float collision_radius_u = 7.0f;
     float collision_height_u = 6.0f;
     FallParams fall;
-    int gunners = 0;          // a bomber's: 3 (set from its guns)
-    int nose_gunner_pct = 10; // of hits from ahead, out of the engines' share
-    int rear_gunner_pct = 8;  // of hits from behind, each (dorsal, ventral), out of the fuselage's
+    FireParams fire;
+    int bottles = 1;               // extinguisher uses (an upgrade adds one)
+    bool clean_extinguish = false; // fitted fire suppression: no limp mode
+    int gunners = 0;               // a bomber's: 3 (set from its guns)
+    int nose_gunner_pct = 10;      // of hits from ahead, out of the engines' share
+    int rear_gunner_pct = 8; // of hits from behind, each (dorsal, ventral), out of the fuselage's
     // Where hits land, in percent: rows ahead, behind, side, burst; columns engine, pilot, wings,
     // fuselage.
     std::array<std::array<int, 4>, 4> table{{

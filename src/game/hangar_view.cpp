@@ -185,7 +185,9 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
         case BuyState::Owned:
             return std::string(kind) + "FITTED";
         case BuyState::Locked:
-            return "BUY THE PLANE FIRST";
+            return u == Upgrade::Bottle && n.planes[static_cast<std::size_t>(h.step)].owned
+                       ? "FIT FIRE SUPPRESSION FIRST"
+                       : "BUY THE PLANE FIRST";
         case BuyState::TooDear:
             return kind + need(price);
         case BuyState::Open:

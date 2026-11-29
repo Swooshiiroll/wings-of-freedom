@@ -11,7 +11,7 @@ The first playable build. Choose the US or Germany and fly a pre-war fighter ove
 square of farmland, north straight up.
 
 - **Your aircraft tree:** P-12E, P-26A and P-36A (US) or Ar 65E, He 51B and Bf 109B (Germany),
-  with their real stats. You start in the first and earn the others, and six upgrades for each.
+  with their real stats. You start in the first and earn the others, and eight upgrades for each.
 - **Points** from kills and destroyed flak count only if you get home off the south edge, with
   bonuses for your plane's condition and the waves you flew.
 - **Enemy fighters** in waves, growing up their own tree. The next waits until you've dealt with
@@ -22,7 +22,7 @@ square of farmland, north straight up.
 - **A cockpit dashboard**, and a pause menu with key rebinding and aim options.
 
 **Keys:** Left/Right turn, Up dive, Down climb, Shift/Ctrl throttle, Z guns, X bombs, C switch
-heavy weapon, N next wave (when offered), T next target, Esc menu. **Updating:** run `update-game.cmd` (Windows) or `update-game.sh` (Linux, Steam
+heavy weapon, F fire extinguisher, N next wave (when offered), T next target, Esc menu. **Updating:** run `update-game.cmd` (Windows) or `update-game.sh` (Linux, Steam
 Deck) in the game's folder.
 
 The lines below are in the order built; later ones replace earlier ones.
@@ -33,6 +33,7 @@ The lines below are in the order built; later ones replace earlier ones.
 - `design/planes.md`: real planes, nations and eras; the v0.1 roster (P-26A, He 51B, B-10B, He 111B-2) with sources and the scale; `game.md` and `flight.md` reworked to match (30,000 ft ceiling with the ground zooming out, guns by calibre, twin engines, choosing your nation).
 
 ### Added
+- Engine fire: a badly hit engine catches, burns out in 20 s and spreads. Dive fast to blow it out, or press F: the standard extinguisher leaves the engine in limp mode. New upgrades: Fire suppression (no limp mode) and Second bottle. Burning enemy fighters dive to put theirs out.
 - New keys: arrows fly (Up dives, Down climbs), Z guns, X bombs, C switch heavy weapon; saved key bindings are replaced once. The next-wave offer is on the message bar, not a pop-up.
 - Auto-targeting (Options: Off, Slight, Hard; off to start): with the targeting gauge's enemy in gun reach and nearly lined up, your plane steers onto the aim point; Hard also works the throttle to follow. The brackets turn amber and the gauge reads AUTO while it holds. With the gauge off, its dial now stays and reads TARGETING OFF. `tuning.txt` format 8.
 - The damage diagram shades each part smoothly from green through yellow and orange to red as it's hit, so every hit shows; the PILOT light too. A destroyed part stays, in grey.

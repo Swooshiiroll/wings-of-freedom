@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstddef>
 
+#include "core/fire.hpp"
 #include "core/map.hpp"
 
 namespace wof {
@@ -251,14 +252,17 @@ void step(World& world, std::span<const InputCommand> commands, const Rules& rul
                                  : i < commands.size() ? commands[i]
                                                        : InputCommand{};
         const Handling h = handling_of(b, plane.damage);
+        Aero aero = plane.aero;
         if (h.top_speed_share < 1.0f) {
             // A damaged engine: a lower top speed, and the thrust (so acceleration) to match.
             FlightParams weaker = plane.flight;
             weaker.max_level_u_s *= h.top_speed_share;
-            fly(b, cmd, plane.flight, aero_of(weaker), kTickSeconds, h);
-        } else {
-            fly(b, cmd, plane.flight, plane.aero, kTickSeconds, h);
+            aero = aero_of(weaker);
         }
+        if (b.damage.limp) {
+            aero.power *= plane.damage.fire.limp_power; // the extinguisher's limp mode
+        }
+        fly(b, cmd, plane.flight, aero, kTickSeconds, h);
         if (!b.damage.going_down) {
             fire_weapons(world, i, cmd, rules);
             if (pilot != nullptr && plane.damage.gunners > 0) {
@@ -272,6 +276,22 @@ void step(World& world, std::span<const InputCommand> commands, const Rules& rul
     }
     move_projectiles(world, rules);
     collide(world, rules);
+    // Engine fires, after this tick's hits: players' extinguishers come in with their commands.
+    for (std::size_t i = 0; i < world.bodies.size(); ++i) {
+        Body& b = world.bodies[i];
+        if (b.outcome != Outcome::Flying || b.damage.going_down) {
+            continue;
+        }
+        const PlaneRules& plane = plane_of(rules, b);
+        const bool pull =
+            pilot_of(world, i) == nullptr && i < commands.size() && commands[i].extinguish;
+        const FireChange change = update_fire(b, plane.damage, pull, plane.flight.dive_limit_u_s,
+                                              world.rng, kTickSeconds);
+        if (change != FireChange::None) {
+            world.events.push_back(Event{EventKind::Fire, static_cast<int>(i), -1, b.x, b.y, b.z,
+                                         static_cast<float>(change)});
+        }
+    }
     // An enemy with no engine left is doomed (your own plane glides home).
     for (const Pilot& p : world.pilots) {
         Body& b = world.bodies[static_cast<std::size_t>(p.body)];

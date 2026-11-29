@@ -99,6 +99,13 @@ Message panel_message(const MessageInput& in) {
         return {in.downed_by.empty() ? std::string("GOING DOWN") : "GOING DOWN: " + in.downed_by,
                 Tone::Warning};
     }
+    if (in.fire) {
+        return {in.bottles > 0 && !in.extinguish_key.empty()
+                    ? "ENGINE FIRE! " + in.extinguish_key + ": EXTINGUISHER (" +
+                          std::to_string(in.bottles) + ")"
+                    : std::string("ENGINE FIRE! DIVE FAST TO PUT IT OUT"),
+                Tone::Warning};
+    }
     if (in.edge_warning) {
         return {"EDGE OF THE BATTLE AREA", Tone::Notice};
     }

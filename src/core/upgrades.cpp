@@ -134,6 +134,10 @@ const char* upgrade_key(Upgrade u) noexcept {
         return "bombs";
     case Upgrade::Sight:
         return "sight";
+    case Upgrade::Suppression:
+        return "suppression";
+    case Upgrade::Bottle:
+        return "bottle";
     }
     return "?";
 }
@@ -149,7 +153,24 @@ bool parse_upgrade(std::string_view text, Upgrade& out) noexcept {
     return false;
 }
 
+UpgradeSet toggle_upgrade(UpgradeSet set, Upgrade u) noexcept {
+    auto next = static_cast<UpgradeSet>(set ^ upgrade_bit(u));
+    if (u == Upgrade::Bottle && has_upgrade(next, u)) {
+        next = static_cast<UpgradeSet>(next | upgrade_bit(Upgrade::Suppression));
+    }
+    if (u == Upgrade::Suppression && !has_upgrade(next, u)) {
+        next = static_cast<UpgradeSet>(next & ~upgrade_bit(Upgrade::Bottle));
+    }
+    return next;
+}
+
 UpgradeInfo upgrade_info(PlaneId plane, Upgrade u) noexcept {
+    if (u == Upgrade::Suppression) {
+        return {"FIRE SUPPRESSION", false};
+    }
+    if (u == Upgrade::Bottle) {
+        return {"SECOND BOTTLE", false};
+    }
     if (u == Upgrade::Sight) {
         return {"BOMB SIGHT", false};
     }
@@ -185,6 +206,9 @@ PlaneRules fit_plane(PlaneId plane, UpgradeSet set, const FlightParams& base,
     if (has_upgrade(set, Upgrade::Bombs)) {
         fit_bombs(t, plane);
     }
+    // Fire suppression spares the engine; the second bottle, with it, gives another use.
+    d.clean_extinguish = has_upgrade(set, Upgrade::Suppression);
+    d.bottles = 1 + (d.clean_extinguish && has_upgrade(set, Upgrade::Bottle) ? 1 : 0);
     PlaneRules r = derive_plane(t, base, d, scale);
     r.id = plane;
     return r;

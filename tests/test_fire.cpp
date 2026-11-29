@@ -1,0 +1,311 @@
+#include "core/fire.hpp"
+
+#include <cmath>
+#include <cstddef>
+#include <string>
+#include <vector>
+
+#include <doctest/doctest.h>
+
+#include "core/ai.hpp"
+#include "core/dashboard.hpp"
+#include "core/menu.hpp"
+#include "core/progress.hpp"
+#include "core/settings.hpp"
+#include "core/upgrades.hpp"
+#include "core/waves.hpp"
+#include "core/world.hpp"
+
+using namespace wof;
+
+namespace {
+constexpr float kDive = 300.0f; // a dive limit for the bare checks: blown out from 225
+
+Body plane_with(const DamageParams& d) {
+    Body b;
+    b.fuel = 1.0f;
+    b.speed_u_s = 120.0f;
+    repair(b, d);
+    return b;
+}
+
+FireChange tick(Body& b, const DamageParams& d, Rng& rng, bool pull = false) {
+    return update_fire(b, d, pull, kDive, rng, kTickSeconds);
+}
+
+// Runs the fire for `seconds`, returning the last change that wasn't None.
+FireChange burn_for(Body& b, const DamageParams& d, Rng& rng, float seconds) {
+    FireChange last = FireChange::None;
+    const int ticks = static_cast<int>(std::lround(seconds * kTicksPerSecond));
+    for (int i = 0; i < ticks; ++i) {
+        const FireChange c = tick(b, d, rng);
+        last = c != FireChange::None ? c : last;
+    }
+    return last;
+}
+
+// A hit that takes the engine past the point it catches.
+void set_alight(Body& b, const DamageParams& d, Rng& rng) {
+    apply_hit(b, Part::Engine, d.engine_hp * 0.7f, d);
+    REQUIRE(tick(b, d, rng) == FireChange::Caught);
+    REQUIRE(on_fire(b));
+}
+} // namespace
+
+TEST_CASE("The engine catches once a hit takes two thirds of it, not before") {
+    const DamageParams d;
+    Rng rng(1);
+    Body b = plane_with(d);
+    apply_hit(b, Part::Engine, d.engine_hp * 0.6f, d);
+    CHECK(tick(b, d, rng) == FireChange::None);
+    CHECK_FALSE(on_fire(b));
+    apply_hit(b, Part::Engine, d.engine_hp * 0.1f, d);
+    CHECK(tick(b, d, rng) == FireChange::Caught);
+    CHECK(on_fire(b));
+}
+
+TEST_CASE("A fire burns the engine out in about 20 s and spreads from 10 s") {
+    const DamageParams d;
+    Rng rng(1);
+    Body b = plane_with(d);
+    set_alight(b, d, rng);
+    burn_for(b, d, rng, 9.0f);
+    CHECK(b.damage.fuselage == d.fuselage_hp); // not spread yet
+    CHECK(b.damage.pilot == 0.0f);
+    CHECK(b.engine_on);
+    burn_for(b, d, rng, 13.0f);
+    CHECK(b.damage.engine == 0.0f);
+    CHECK_FALSE(b.engine_on);
+    CHECK(b.damage.fuselage < d.fuselage_hp);
+    CHECK(b.damage.pilot > 0.0f);
+    CHECK(on_fire(b)); // dead engine or not, it burns until put out
+}
+
+TEST_CASE("Ignored long enough, a fire brings the plane down") {
+    const DamageParams d;
+    Rng rng(1);
+    Body b = plane_with(d);
+    set_alight(b, d, rng);
+    burn_for(b, d, rng, 120.0f);
+    CHECK(b.damage.going_down);
+}
+
+TEST_CASE("The standard extinguisher puts it out once, leaving limp mode") {
+    const DamageParams d;
+    Rng rng(1);
+    Body b = plane_with(d);
+    CHECK(b.damage.bottles == 1);
+    CHECK(tick(b, d, rng, true) == FireChange::None);
+    CHECK(b.damage.bottles == 1); // not wasted without a fire
+    set_alight(b, d, rng);
+    CHECK(tick(b, d, rng, true) == FireChange::Limp);
+    CHECK_FALSE(on_fire(b));
+    CHECK(b.damage.limp);
+    CHECK(b.damage.bottles == 0);
+}
+
+TEST_CASE("Fire suppression spares the engine; the second bottle gives another use") {
+    DamageParams d;
+    d.clean_extinguish = true;
+    d.bottles = 2;
+    d.fire.relight_chance = 1.0f;
+    Rng rng(1);
+    Body b = plane_with(d);
+    set_alight(b, d, rng);
+    CHECK(tick(b, d, rng, true) == FireChange::Extinguished);
+    CHECK_FALSE(b.damage.limp);
+    apply_hit(b, Part::Engine, 1.0f, d);
+    CHECK(tick(b, d, rng) == FireChange::Caught);
+    CHECK(tick(b, d, rng, true) == FireChange::Extinguished);
+    CHECK(b.damage.bottles == 0);
+    apply_hit(b, Part::Engine, 1.0f, d);
+    tick(b, d, rng);
+    CHECK(tick(b, d, rng, true) == FireChange::None); // empty: still burning
+    CHECK(on_fire(b));
+}
+
+TEST_CASE("Once out, a further hit relights it only by chance") {
+    DamageParams d;
+    d.fire.relight_chance = 0.3f;
+    Rng rng(7);
+    int relit = 0;
+    constexpr int kTries = 1000;
+    for (int i = 0; i < kTries; ++i) {
+        Body b = plane_with(d);
+        set_alight(b, d, rng);
+        tick(b, d, rng, true);
+        apply_hit(b, Part::Engine, 0.5f, d);
+        tick(b, d, rng);
+        relit += on_fire(b) ? 1 : 0;
+        // Without another hit it never comes back.
+    }
+    CHECK(relit > 240);
+    CHECK(relit < 360);
+    Body b = plane_with(d);
+    set_alight(b, d, rng);
+    tick(b, d, rng, true);
+    burn_for(b, d, rng, 30.0f);
+    CHECK_FALSE(on_fire(b));
+}
+
+TEST_CASE("A fast dive held 3 s blows it out; a slow or short one doesn't") {
+    const DamageParams d;
+    Rng rng(1);
+    Body b = plane_with(d);
+    set_alight(b, d, rng);
+    b.pitch_deg = -30.0f;
+    b.speed_u_s = kDive * 0.7f; // too slow
+    burn_for(b, d, rng, 4.0f);
+    CHECK(on_fire(b));
+    b.speed_u_s = kDive * 0.8f;
+    burn_for(b, d, rng, 2.5f);
+    CHECK(on_fire(b));
+    b.pitch_deg = 0.0f; // eased off: starts again
+    tick(b, d, rng);
+    b.pitch_deg = -30.0f;
+    burn_for(b, d, rng, 2.5f);
+    CHECK(on_fire(b));
+    CHECK(burn_for(b, d, rng, 0.7f) == FireChange::BlownOut);
+    CHECK_FALSE(on_fire(b));
+    CHECK(b.damage.bottles == 1);
+}
+
+TEST_CASE("In a world: the key puts it out, limp mode takes the power away") {
+    const Rules r;
+    World w;
+    Body me = new_plane(r, PlaneId::P26A, 1440.0f, 2400.0f, 0.0f);
+    me.z = 600.0f;
+    me.speed_u_s = 150.0f;
+    me.throttle = 1.0f;
+    w.bodies.push_back(me);
+    const DamageParams& d = plane_of(r, me).damage;
+    apply_hit(w.bodies[0], Part::Engine, d.engine_hp * 0.7f, d);
+    step(w, std::vector<InputCommand>{InputCommand{}}, r);
+    CHECK(on_fire(w.bodies[0]));
+    InputCommand pull;
+    pull.extinguish = true;
+    step(w, std::vector<InputCommand>{pull}, r);
+    CHECK_FALSE(on_fire(w.bodies[0]));
+    CHECK(w.bodies[0].damage.limp);
+    CHECK(w.events.size() == 1);
+    CHECK(w.events[0].kind == EventKind::Fire);
+    for (int i = 0; i < 10 * kTicksPerSecond; ++i) {
+        step(w, std::vector<InputCommand>{InputCommand{}}, r);
+    }
+    CHECK(w.bodies[0].speed_u_s < 130.0f); // a quarter power can't hold 150
+}
+
+TEST_CASE("A burning enemy fighter dives, and its dive can blow the fire out") {
+    const Rules r;
+    World w;
+    Body me = new_plane(r, PlaneId::P26A, 1440.0f, 1200.0f, 0.0f);
+    me.z = 500.0f;
+    me.speed_u_s = 150.0f;
+    w.bodies.push_back(me);
+    Body e = new_plane(r, PlaneId::He51B, 6000.0f, 6000.0f, 0.0f);
+    e.z = 500.0f;
+    e.speed_u_s = 130.0f;
+    e.throttle = 1.0f;
+    w.pilots.push_back(new_pilot(1, Style::Turn, Skill{0.0f, 0.1f}, w.rng));
+    w.bodies.push_back(e);
+    const DamageParams& d = plane_of(r, e).damage;
+    apply_hit(w.bodies[1], Part::Engine, d.engine_hp * 0.7f, d);
+    float lowest_pitch = 0.0f;
+    float out_after = -1.0f;
+    for (int i = 0; i < 20 * kTicksPerSecond && out_after < 0.0f; ++i) {
+        step(w, std::vector<InputCommand>{InputCommand{}}, r);
+        lowest_pitch = std::min(lowest_pitch, w.bodies[1].pitch_deg);
+        if (!on_fire(w.bodies[1])) {
+            out_after = static_cast<float>(i) / kTicksPerSecond;
+        }
+    }
+    CHECK(lowest_pitch < -20.0f);
+    MESSAGE("blown out after ", out_after, " s");
+    CHECK(out_after > 0.0f);
+    CHECK(w.bodies[1].damage.engine > 0.0f);
+    CHECK(w.bodies[1].outcome == Outcome::Flying);
+}
+
+TEST_CASE("The upgrades: suppression, then the second bottle") {
+    const Rules r;
+    const auto fit = [&](UpgradeSet set) {
+        return fit_plane(PlaneId::P26A, set, r.flight, r.damage, r.scale, r.upgrade).damage;
+    };
+    CHECK(fit(0).bottles == 1);
+    CHECK_FALSE(fit(0).clean_extinguish);
+    const UpgradeSet one = upgrade_bit(Upgrade::Suppression);
+    CHECK(fit(one).clean_extinguish);
+    CHECK(fit(one).bottles == 1);
+    const UpgradeSet two = toggle_upgrade(0, Upgrade::Bottle);
+    CHECK(has_upgrade(two, Upgrade::Suppression)); // comes with it
+    CHECK(fit(two).bottles == 2);
+    CHECK(toggle_upgrade(two, Upgrade::Suppression) == 0); // and leaves with it
+    Upgrade u = Upgrade::Guns;
+    CHECK(parse_upgrade("suppression", u));
+    CHECK(u == Upgrade::Suppression);
+    CHECK(parse_upgrade("bottle", u));
+
+    NationProgress n;
+    n.planes[0].owned = true;
+    n.points = 100000;
+    CHECK(upgrade_state(n, 0, Upgrade::Bottle, r.price) == BuyState::Locked);
+    buy_upgrade(n, 0, Upgrade::Suppression, r.price);
+    CHECK(upgrade_state(n, 0, Upgrade::Bottle, r.price) == BuyState::Open);
+}
+
+TEST_CASE("The strip says you're on fire and how to put it out") {
+    MessageInput in;
+    in.fire = true;
+    in.bottles = 1;
+    in.extinguish_key = "F";
+    in.notice = "ENEMY DOWN";
+    in.notice_s = 1.0f;
+    CHECK(panel_message(in).text == "ENGINE FIRE! F: EXTINGUISHER (1)");
+    CHECK(panel_message(in).tone == Tone::Warning);
+    in.bottles = 0;
+    CHECK(panel_message(in).text == "ENGINE FIRE! DIVE FAST TO PUT IT OUT");
+}
+
+TEST_CASE("F is the extinguisher, and the controls page has a row for it") {
+    const Settings s;
+    CHECK(s.keys[static_cast<std::size_t>(Action::Extinguish)] == KeyPair{9, 0});
+    Settings back;
+    std::string errors;
+    Settings changed;
+    CHECK(bind_key(changed.keys, Action::Extinguish, 0, 20));
+    CHECK(from_settings(to_settings(changed), back, errors));
+    CHECK(back.keys == changed.keys);
+}
+
+TEST_CASE("Every fighter can dive its fire out from 500 u, even with the engine gone") {
+    const Rules r;
+    for (const Nation nation : {Nation::US, Nation::Germany}) {
+        for (const PlaneId id : fighter_tree(nation)) {
+            for (const bool dead : {false, true}) {
+                World w;
+                Body me = new_plane(r, id, 14400.0f, 14400.0f, 0.0f);
+                me.z = 500.0f;
+                me.speed_u_s = 150.0f;
+                me.throttle = 1.0f;
+                w.bodies.push_back(me);
+                const DamageParams& d = plane_of(r, me).damage;
+                apply_hit(w.bodies[0], Part::Engine, d.engine_hp * (dead ? 1.0f : 0.7f), d);
+                InputCommand dive;
+                dive.pitch = -127;
+                float out_after = -1.0f;
+                for (int i = 0; i < 12 * kTicksPerSecond && out_after < 0.0f; ++i) {
+                    step(w, std::vector<InputCommand>{dive}, r);
+                    if (!on_fire(w.bodies[0])) {
+                        out_after = static_cast<float>(i) / kTicksPerSecond;
+                    }
+                }
+                CAPTURE(std::string(plane_type(id).name));
+                CAPTURE(dead);
+                MESSAGE(std::string(plane_type(id).name), dead ? " (engine gone)" : "",
+                        ": out after ", out_after, " s, ", 500.0f - w.bodies[0].z, " u lower");
+                CHECK(out_after > 0.0f);
+                CHECK(w.bodies[0].outcome == Outcome::Flying);
+            }
+        }
+    }
+}

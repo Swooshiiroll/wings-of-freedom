@@ -72,6 +72,7 @@ struct PanelState {
     int ammo_count = 0;
     int bombs = 0;
     int bombs_full = 0;
+    bool engine_fire = false; // the ENG light flashes
     bool stall = false;
     bool low_fuel = false;
     bool edge = false;
@@ -106,6 +107,9 @@ struct MessageInput {
     float own_blast_damage = 0.0f;
     bool going_down = false;
     std::string downed_by; // what brought you down (core/damage.hpp)
+    bool fire = false;     // your engine is burning
+    int bottles = 0;       // extinguisher uses left
+    std::string extinguish_key;
     bool edge_warning = false;
     std::string notice;
     float notice_s = 0.0f;

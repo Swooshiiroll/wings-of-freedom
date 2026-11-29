@@ -9,7 +9,7 @@ namespace {
 // The actions' names in the file, in Action order.
 constexpr std::array<const char*, kActions> kFileNames = {
     "turn_left", "turn_right", "dive",         "climb",     "throttle_up", "throttle_down",
-    "guns",      "heavy",      "switch_heavy", "next_wave", "next_target",
+    "guns",      "heavy",      "switch_heavy", "next_wave", "next_target", "extinguish",
 };
 
 constexpr int kMaxScancode = 511;
@@ -207,6 +207,8 @@ const char* action_name(Action a) noexcept {
         return "Next wave";
     case Action::NextTarget:
         return "Next target";
+    case Action::Extinguish:
+        return "Extinguisher";
     }
     return "?";
 }
@@ -224,6 +226,7 @@ KeyBindings default_keys() noexcept {
     k[static_cast<std::size_t>(Action::SwitchHeavy)] = {6, kNoKey}; // C
     k[static_cast<std::size_t>(Action::NextWave)] = {17, kNoKey};   // N
     k[static_cast<std::size_t>(Action::NextTarget)] = {23, kNoKey}; // T
+    k[static_cast<std::size_t>(Action::Extinguish)] = {9, kNoKey};  // F
     return k;
 }
 

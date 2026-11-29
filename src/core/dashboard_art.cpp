@@ -356,8 +356,10 @@ void lamps(const PanelState& s, Painter& p) {
     for (int e = 0; e < std::clamp(s.engines, 1, 2); ++e) {
         engine_out = engine_out || !s.engine_running[static_cast<std::size_t>(e)];
     }
+    // Burning, the engine light flashes.
+    const bool engine = s.engine_fire ? (s.tick / 8u) % 2u == 0u : engine_out;
     const std::array<std::pair<const char*, bool>, 6> lit = {{{"stall", s.stall},
-                                                              {"engine", engine_out},
+                                                              {"engine", engine},
                                                               {"fuel", s.low_fuel},
                                                               {"edge", s.edge},
                                                               {"down", s.going_down},

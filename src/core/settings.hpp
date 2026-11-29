@@ -30,8 +30,9 @@ enum class Action : std::uint8_t {
     SwitchHeavy,
     NextWave,   // call the next wave, once it can be
     NextTarget, // move the targeting gauge's lock on
+    Extinguish, // the fire extinguisher (design/damage.md)
 };
-inline constexpr std::size_t kActions = 11;
+inline constexpr std::size_t kActions = 12;
 [[nodiscard]] const char* action_name(Action a) noexcept; // "Turn left"
 
 inline constexpr int kNoKey = 0;
@@ -54,7 +55,7 @@ inline constexpr int kKeysVersion = 2;
 inline constexpr int kKeySlots = 2;
 
 // Left/Right turn, Up dive, Down climb, Shift/Ctrl throttle (left and right), Z guns, X heavy,
-// C switch heavy, N next wave, T next target.
+// C switch heavy, F extinguisher, N next wave, T next target.
 [[nodiscard]] KeyBindings default_keys() noexcept;
 
 // Esc and F1-F12 belong to the menus and developer tools.

@@ -171,8 +171,7 @@ void show(Menu& m, MenuPage page, int row) noexcept {
             show(m, MenuPage::Training, kTrainUpgrades);
             return MenuAction::None;
         }
-        s.range.upgrades =
-            static_cast<UpgradeSet>(s.range.upgrades ^ upgrade_bit(static_cast<Upgrade>(m.row)));
+        s.range.upgrades = toggle_upgrade(s.range.upgrades, static_cast<Upgrade>(m.row));
         return MenuAction::SettingsChanged;
     case MenuPage::Options:
         if (m.row == kOptionsControls) {

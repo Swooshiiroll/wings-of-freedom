@@ -1,0 +1,58 @@
+# Damage effects and engine fire
+
+Agreed with the owner on 2026-11-29. The numbers are (start) values in `tuning.txt`
+(`damage.fire_*`, `price.suppression`, `price.bottle`).
+
+## Engine fire
+
+- **Smoke** once a third of an engine's health is gone.
+- **Catches** when a hit leaves a third or less of it (`fire_ignite_share`). Each of a twin's
+  engines catches by itself.
+- **Burns** what was left at that point in about **20 s**. From **10 s** it spreads, damaging the
+  fuselage (1/s) and the pilot (0.25/s). It burns until put out, even with the engine dead, so a
+  fire ignored brings the plane down.
+- **Falls:** an enemy whose engine burns out goes down ("ENGINE BURNED OUT").
+- **Put out** by a dive of at least **75%** of the plane's dive limit, nose 10° or more down, held
+  **3 s**; or by the extinguisher.
+- **Re-igniting:** once put out, each further hit on that engine has a **30%** chance of lighting it
+  again.
+- **Training** with damage off: hits do no harm, so nothing catches.
+
+## Extinguisher (F)
+
+Fitted to every plane. One press puts out every burning engine.
+
+| | Uses a flight | Engine afterwards |
+|---|---|---|
+| Standard | 1 | **limp mode:** a quarter power for the rest of the flight |
+| Upgrade **Fire suppression** (500) | 1 | unharmed by the extinguisher |
+| Upgrade **Second bottle** (400, needs the first) | 2 | unharmed |
+
+A press with no fire uses nothing.
+
+## What you see
+
+- The **ENG** light flashes.
+- The message strip: `ENGINE FIRE! F: EXTINGUISHER (1)`, or `ENGINE FIRE! DIVE FAST TO PUT IT OUT`
+  with none left. Then `FIRE OUT`, `FIRE BLOWN OUT` or `FIRE OUT: ENGINE IN LIMP MODE`.
+- Black smoke from the burning engine (flames come with the visual effects).
+
+## Enemies
+
+A burning enemy fighter, escorts too, breaks off and dives to blow it out, pulling up short of the
+ground. Bombers hold their course and burn.
+
+## Visual effects (next)
+
+- **Fuel leak:** a faint spray at the first fuselage damage, thicker as it grows, until the tank is
+  empty or the fuselage is destroyed.
+- **Wings:** bullet holes from a quarter damage, more at half, torn edges with pieces missing at
+  three quarters, then the wing breaks off.
+- **Engine:** smoke thickening from a third damage; flames while burning.
+
+## Open question
+
+From the usual starting height (160 u, 8,000 ft), the dive that blows a fire out costs about
+150 u for the first fighters, 200 u for the P-26A and 280 to 310 u for the P-36A and Bf 109B,
+pull-out included. So down low, and always in the fastest fighters at that height, the
+extinguisher is the only way. 65% held 2 s would cost 95, 130, 190 and 175 u.

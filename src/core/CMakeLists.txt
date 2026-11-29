@@ -7,6 +7,7 @@ add_library(wof_core STATIC
   dashboard.cpp
   dashboard_art.cpp
   fighter.cpp
+  fire.cpp
   fixed_step.cpp
   flak.cpp
   flight.cpp

@@ -10,15 +10,15 @@
 
 namespace wof {
 
-// The upgrades of the aircraft tree (design/aircraft_tree.md): six per plane, each bought once and
-// then always fitted.
+// The upgrades of the aircraft tree (design/aircraft_tree.md): eight per plane, each bought once
+// and then always fitted.
 
-enum class Upgrade : std::uint8_t { Guns, Engine, Fuel, Armour, Bombs, Sight };
-inline constexpr int kUpgrades = 6;
+enum class Upgrade : std::uint8_t { Guns, Engine, Fuel, Armour, Bombs, Sight, Suppression, Bottle };
+inline constexpr int kUpgrades = 8;
 
 // A set of upgrades: upgrade_bit()s.
 using UpgradeSet = std::uint8_t;
-inline constexpr UpgradeSet kAllUpgrades = 0x3f;
+inline constexpr UpgradeSet kAllUpgrades = 0xff;
 
 [[nodiscard]] constexpr UpgradeSet upgrade_bit(Upgrade u) noexcept {
     return static_cast<UpgradeSet>(1u << static_cast<unsigned>(u));
@@ -27,7 +27,12 @@ inline constexpr UpgradeSet kAllUpgrades = 0x3f;
     return (set & upgrade_bit(u)) != 0;
 }
 
-// The short name used in files and on the command line: guns, engine, fuel, armour, bombs, sight.
+// Fits or removes one, free (training): the second bottle goes with fire suppression, and leaves
+// with it.
+[[nodiscard]] UpgradeSet toggle_upgrade(UpgradeSet set, Upgrade u) noexcept;
+
+// The short name used in files and on the command line: guns, engine, fuel, armour, bombs, sight,
+// suppression, bottle.
 [[nodiscard]] const char* upgrade_key(Upgrade u) noexcept;
 bool parse_upgrade(std::string_view text, Upgrade& out) noexcept;
 

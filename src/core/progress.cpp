@@ -36,6 +36,10 @@ int upgrade_price(Upgrade u, const Prices& p) noexcept {
         return p.armour;
     case Upgrade::Bombs:
         return p.bombs;
+    case Upgrade::Suppression:
+        return p.suppression;
+    case Upgrade::Bottle:
+        return p.bottle;
     case Upgrade::Sight:
         return p.sight;
     }
@@ -62,6 +66,10 @@ BuyState upgrade_state(const NationProgress& n, int step, Upgrade u, const Price
     }
     if (has_upgrade(n.planes[static_cast<std::size_t>(step)].upgrades, u)) {
         return BuyState::Owned;
+    }
+    if (u == Upgrade::Bottle &&
+        !has_upgrade(n.planes[static_cast<std::size_t>(step)].upgrades, Upgrade::Suppression)) {
+        return BuyState::Locked; // it goes with fire suppression
     }
     return n.points >= upgrade_price(u, p) ? BuyState::Open : BuyState::TooDear;
 }

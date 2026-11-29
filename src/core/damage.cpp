@@ -205,6 +205,7 @@ std::uint32_t missing_parts(const Body& b) noexcept {
 
 void repair(Body& b, const DamageParams& d) noexcept {
     b.damage = Damage{};
+    b.damage.bottles = d.bottles;
     b.damage.engines = std::clamp(d.engines, 1, 2);
     b.damage.engine = d.engine_hp;
     b.damage.engine2 = b.damage.engines > 1 ? d.engine_hp : 0.0f;
@@ -307,12 +308,14 @@ void apply_hit(Body& b, Part p, float damage, const DamageParams& d) noexcept {
     Damage& m = b.damage;
     switch (p) {
     case Part::Engine:
+        m.struck[0] = true;
         m.engine = std::max(0.0f, m.engine - damage);
         if (m.engine <= 0.0f && (m.engines < 2 || m.engine2 <= 0.0f)) {
             b.engine_on = false; // no engine left
         }
         break;
     case Part::Engine2:
+        m.struck[1] = true;
         m.engine2 = std::max(0.0f, m.engine2 - damage);
         if (m.engine2 <= 0.0f && m.engine <= 0.0f) {
             b.engine_on = false;
@@ -376,6 +379,11 @@ void start_engine_fall(Body& b) noexcept {
 const char* downed_by(const Body& b) noexcept {
     switch (b.damage.fall) {
     case Fall::Engine:
+        // Burned or blown out, or simply shot out.
+        if (b.damage.burning[0] || b.damage.burning[1] || b.damage.put_out[0] ||
+            b.damage.put_out[1]) {
+            return b.damage.engines > 1 ? "ENGINES BURNED OUT" : "ENGINE BURNED OUT";
+        }
         return b.damage.engines > 1 ? "ENGINES SHOT OUT" : "ENGINE SHOT OUT";
     case Fall::Pilot:
         return "PILOT KILLED";

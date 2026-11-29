@@ -76,10 +76,18 @@ struct Damage {
     int wounds = 0;                       // every wound_damage of it is a wound
     std::array<float, kGunners> gunner{}; // damage each of a bomber's gunners has taken
     bool going_down = false;
-    Fall fall = Fall::None;            // going down: which way it falls
-    float spin = 1.0f;                 // going down: 1 rolls or turns right, -1 left
-    float course_deg = 0.0f;           // going down: where it's heading, whatever it faces
-    float dive_deg = 0.0f;             // going down: its flight path's angle (nose may tumble)
+    Fall fall = Fall::None;  // going down: which way it falls
+    float spin = 1.0f;       // going down: 1 rolls or turns right, -1 left
+    float course_deg = 0.0f; // going down: where it's heading, whatever it faces
+    float dive_deg = 0.0f;   // going down: its flight path's angle (nose may tumble)
+    // Engine fire (core/fire.hpp), by engine.
+    std::array<bool, 2> struck{}; // hit since the fire was last looked at
+    std::array<bool, 2> burning{};
+    std::array<bool, 2> put_out{};     // has burned and been put out: catching again is chance
+    std::array<float, 2> burn_s{};     // how long it has burned
+    float dive_s = 0.0f;               // how long you've dived fast enough to blow it out
+    int bottles = 1;                   // extinguisher uses left
+    bool limp = false;                 // the standard extinguisher's price: a quarter power
     Outcome cause = Outcome::ShotDown; // going down: how the flight will end
 
     friend constexpr bool operator==(const Damage&, const Damage&) = default;
