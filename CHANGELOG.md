@@ -33,6 +33,7 @@ The lines below are in the order built; later ones replace earlier ones.
 - `design/planes.md`: real planes, nations and eras; the v0.1 roster (P-26A, He 51B, B-10B, He 111B-2) with sources and the scale; `game.md` and `flight.md` reworked to match (30,000 ft ceiling with the ground zooming out, guns by calibre, twin engines, choosing your nation).
 
 ### Added
+- Auto-targeting (Options: Off, Slight, Hard; off to start): with the targeting gauge's enemy in gun reach and nearly lined up, your plane steers onto the aim point; Hard also works the throttle to follow. The brackets turn amber and the gauge reads AUTO while it holds. With the gauge off, its dial now stays and reads TARGETING OFF. `tuning.txt` format 8.
 - The damage diagram shades each part smoothly from green through yellow and orange to red as it's hit, so every hit shows; the PILOT light too. A destroyed part stays, in grey.
 - Fixed: two enemies that crash into each other now both count as your kills (and the message says how many went down).
 - A title screen: Campaign (Escalation), Multiplayer (in development), Training, Options and Exit. The nation screen is now a tab on the plane screen (remembered), whose columns Left/Right swap. Training starts from the title on the same screen with everything free, then Training Options. The pause menu has Main menu.

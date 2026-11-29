@@ -80,8 +80,33 @@ big dial in the middle of the panel, under your plane.
 - **Lock:** the enemy plane (fighter, escort or bomber) nearest your nose, kept until it's down or
   gone; **T** (rebindable) moves to the next one outwards from your nose.
 - **On screen:** corner brackets round it; when it's off screen, its edge arrow is white.
-- Off, its place on the panel is left empty and there are no brackets. It never steers your plane.
+- **Off** (owner, 2026-11-29): the dial and its centre ring stay, with TARGETING above the ring
+  and OFF below it. No needles, range or brackets.
+- The gauge itself only reads; only auto-targeting, below, steers.
 - `src/core/targeting.*` does the sums; each player will have their own lock in co-op.
+
+## Auto-targeting (an aid)
+
+(owner, 2026-11-29) **Options → Auto-targeting: Off / Slight / Hard**, Off by default. It needs
+the targeting gauge on: with the gauge off the row reads "Off (needs gauge)" and can't be changed,
+and your choice comes back with the gauge. Players only, in battles and training; points are the
+same. All numbers are (start) values, `tuning.txt` `autotarget.*`.
+
+- **Takes hold** of the locked enemy when it's in gun reach (LEAD) and the aim point is within 15°
+  of turn and 10° of pitch. **Lets go** past 20° (Slight) or 45° (Hard), in turn or pitch, or out
+  of reach; it takes hold again as soon as the enemy is back within 15° and 10°.
+- **Steers** toward the lead point: Slight with up to a quarter of full turn and pitch, Hard with
+  all of it; full strength from 10° off in turn, 5° in pitch. **Your keys add to it**, so you can
+  help or fight it. Auto-leveling waits while it holds.
+- **Hard works the throttle:** it closes to half your first gun's reach and holds that range by
+  matching the enemy's speed, throttling back rather than flying past. Against a plane heading
+  more than 90° from your way it leaves the throttle alone.
+- **Safety:** below 1,000 ft it never pushes the nose down, and it lets go if the aim point is
+  below that. Near the stall it neither climbs nor throttles back, and your auto-leveling applies.
+  It lets go during the area-edge countdown and once you're going down.
+- **While it holds:** the brackets turn amber and the gauge's LEAD reads AUTO.
+- It only adds to your input command (`assist` in `src/core/targeting.*`), so it works the same on a
+  co-op client.
 
 ## The message strip
 

@@ -466,7 +466,7 @@ The enemy nation's real guns (`planes.md`; owner, 2026-11-27).
 - **Pause menu (Esc;** owner, 2026-11-27): also opens when the window loses focus, and from the
   run-end screen. Resume, restart run, options, main menu (`menus.md`), quit.
   - **Options:** controls, auto-leveling, your gun aim, enemy gun aim, mid-air collisions,
-    targeting gauge, units.
+    targeting gauge, auto-targeting (`dashboard.md`), units.
   - **Controls:** two keys per action. Binding a key already in use moves it here; Delete clears
     one; reset to defaults. Esc and F1-F12 are reserved.
   - Keyboard (arrows or W/S, Enter, Esc) and mouse. The title and plane screens (`menus.md`) work
@@ -522,12 +522,13 @@ The enemy nation's real guns (`planes.md`; owner, 2026-11-27).
   - `--menu pause|options|controls` shows a menu page over the shot (shots use the default
     settings); `--menu title|modes|hangar|training-hangar` saves those screens.
   - `--training`, `--range`, `--menu training|upgrades`: the practice range (`training.md`).
+  - `--auto-target off|slight|hard`: auto-targeting for the shot.
 - `--sprite-sheet FILE`: saves every baked plane pose to a PNG and exits (your plane's);
   `--sprite-scale PCT` picks the size (25-150, in eighth steps).
 - `--plane ID` (p12e, p26a, p36a, ar65, he51b, bf109b) flies it at once, without the hangar;
   `--nation us|de` sets the nation.
 - `--upgrades LIST`, `--points N`, `--unlock-all`: see `aircraft_tree.md`. Nothing is saved.
-- **`tuning.txt` format:** the file starts with `format = 7`. A file of an older format is renamed
+- **`tuning.txt` format:** the file starts with `format = 8`. A file of an older format is renamed
   `tuning-format<N>.txt` (a file with no format line is format 1) and the defaults are written, so
   its old ceiling, tank and zoom numbers don't quietly win. Each plane's speeds, climb, stall, turn, pitch rate and tank
   come from its real stats through the `scale.*` keys, so they're no longer in the file.
