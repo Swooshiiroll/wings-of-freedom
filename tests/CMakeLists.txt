@@ -10,6 +10,7 @@ add_executable(wof_tests
   test_dashboard_art.cpp
   test_damage.cpp
   test_fighter.cpp
+  test_front.cpp
   test_flak.cpp
   test_fixed_step.cpp
   test_flight.cpp

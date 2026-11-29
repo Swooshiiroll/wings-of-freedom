@@ -463,16 +463,17 @@ The enemy nation's real guns (`planes.md`; owner, 2026-11-27).
   or lost (`aircraft_tree.md`). Enter goes to the hangar; R flies again. Bombers that reached base
   join it with the bombers.
 - **Pause menu (Esc;** owner, 2026-11-27): also opens when the window loses focus, and from the
-  run-end screen. Resume, restart run, options, quit.
+  run-end screen. Resume, restart run, options, main menu (`menus.md`), quit.
   - **Options:** controls, auto-leveling, your gun aim, enemy gun aim, mid-air collisions,
     targeting gauge, units.
   - **Controls:** two keys per action. Binding a key already in use moves it here; Delete clears
     one; reset to defaults. Esc and F1-F12 are reserved.
-  - Keyboard (arrows or W/S, Enter, Esc) and mouse. The nation screen works the same way.
+  - Keyboard (arrows or W/S, Enter, Esc) and mouse. The title and plane screens (`menus.md`) work
+    the same way.
   - Choices are saved in `settings.txt` next to the game, which the updater keeps.
-- **Training** (`training.md`): a row in the hangar, to a practice range with nothing at stake.
-- **Before a run, you choose your nation**, then your plane in the **hangar**
-  (`aircraft_tree.md`). The other nation is the enemy (owner, 2026-11-26).
+- **Training** (`training.md`): from the title, to a practice range with nothing at stake.
+- **Before a run**, the title leads to the **plane screen** (`menus.md`), where you choose your
+  nation and your plane (`aircraft_tree.md`). The other nation is the enemy (owner, 2026-11-26).
 
 ## Look (placeholder art)
 
@@ -518,12 +519,12 @@ The enemy nation's real guns (`planes.md`; owner, 2026-11-27).
   - `--overlay` starts with the F1 overlay shown.
   - `--fire` and `--bomb` hold the guns or the bomb release throughout.
   - `--menu pause|options|controls` shows a menu page over the shot (shots use the default
-    settings); `--menu hangar` saves the hangar.
+    settings); `--menu title|modes|hangar|training-hangar` saves those screens.
   - `--training`, `--range`, `--menu training|upgrades`: the practice range (`training.md`).
 - `--sprite-sheet FILE`: saves every baked plane pose to a PNG and exits (your plane's);
   `--sprite-scale PCT` picks the size (25-150, in eighth steps).
 - `--plane ID` (p12e, p26a, p36a, ar65, he51b, bf109b) flies it at once, without the hangar;
-  `--nation us|de` skips the nation screen.
+  `--nation us|de` sets the nation.
 - `--upgrades LIST`, `--points N`, `--unlock-all`: see `aircraft_tree.md`. Nothing is saved.
 - **`tuning.txt` format:** the file starts with `format = 7`. A file of an older format is renamed
   `tuning-format<N>.txt` (a file with no format line is format 1) and the defaults are written, so

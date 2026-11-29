@@ -5,8 +5,10 @@ Somewhere to get the feel of the planes, the controls and combat without a missi
 
 ## Getting in
 
-A **Training** row in the hangar, under Fly. It opens the training setup; Esc goes back to the
-hangar. In training, the pause menu has **Training setup** and **Leave training**.
+**Training** on the title screen (owner, 2026-11-29) opens the plane screen with everything free
+(`menus.md`): pick a plane and its upgrades, then **Fly** opens **Training Options** (the enemy and
+range settings), and you fly. In training, the pause menu has **Training Options** (everything,
+the plane and upgrades included) and **Leave training** (back to the plane screen).
 
 ## The range (built)
 

@@ -33,6 +33,7 @@ The lines below are in the order built; later ones replace earlier ones.
 - `design/planes.md`: real planes, nations and eras; the v0.1 roster (P-26A, He 51B, B-10B, He 111B-2) with sources and the scale; `game.md` and `flight.md` reworked to match (30,000 ft ceiling with the ground zooming out, guns by calibre, twin engines, choosing your nation).
 
 ### Added
+- A title screen: Campaign (Escalation), Multiplayer (in development), Training, Options and Exit. The nation screen is now a tab on the plane screen (remembered), whose columns Left/Right swap. Training starts from the title on the same screen with everything free, then Training Options. The pause menu has Main menu.
 - Wings are part of the target (yours and enemies'): rounds that cross them hit, and a round out to one side strikes that wing (or a twin's engine there), so you can aim to shoot a wing off. The targeting gauge's would-hit light allows for them.
 - Fixed: stalling with the engine off or throttled back could leave a plane hanging in the air (the P-36A and Bf 109B), or never recovering. Every plane now falls, picks up speed and recovers.
 - Fixed: clicking a menu value's < arrow now goes to the previous choice (it went to the next).
