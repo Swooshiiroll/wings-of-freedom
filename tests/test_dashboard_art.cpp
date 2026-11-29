@@ -236,20 +236,34 @@ TEST_CASE("The damage diagram fills the body with the fuselage's colour; the pil
     const ArtRect box = *p.layout.find("damage_background");
     const ArtRect light = *p.layout.find("damage_pilot_light");
     PanelState s;
-    const auto pixels = [&](Stage stage) { return count(p.paint(s), stage_tint(stage), box); };
-    const int whole = pixels(Stage::Ok);
+    const auto pixels = [&](float health) { return count(p.paint(s), damage_tint(health), box); };
+    const auto set = [&s](Part part, float h) { s.health[static_cast<std::size_t>(part)] = h; };
+    const int whole = pixels(1.0f);
     CHECK(whole > 150); // a filled body, not just outlines
-    s.stages[static_cast<std::size_t>(Part::Fuselage)] = Stage::Critical;
-    const int body = pixels(Stage::Critical);
-    CHECK(body > 60);
-    CHECK(pixels(Stage::Ok) < whole - 60);
-    s.stages[static_cast<std::size_t>(Part::Fuselage)] = Stage::Destroyed;
-    CHECK(pixels(Stage::Critical) == 0);
-    s.stages = {};
-    s.stages[static_cast<std::size_t>(Part::Cockpit)] = Stage::Danger;
+    set(Part::Fuselage, 0.1f);
+    CHECK(pixels(0.1f) > 60);
+    CHECK(pixels(1.0f) < whole - 60);
+    set(Part::Fuselage, 0.0f);
+    CHECK(pixels(0.1f) == 0);
+    set(Part::Fuselage, 1.0f);
+    set(Part::Cockpit, 0.4f);
     const Canvas c = p.paint(s);
-    CHECK(count(c, stage_tint(Stage::Danger), box) == (light.w - 2) * (light.h - 2));
-    CHECK(p.middle(c, "damage_pilot_light") == stage_tint(Stage::Danger));
+    CHECK(count(c, damage_tint(0.4f), box) == (light.w - 2) * (light.h - 2));
+    CHECK(p.middle(c, "damage_pilot_light") == damage_tint(0.4f));
+}
+
+TEST_CASE("Damage shades smoothly from green through yellow and orange to red") {
+    CHECK(damage_tint(1.0f) == rgb(100, 206, 96));
+    CHECK(damage_tint(2.0f / 3.0f) == rgb(236, 214, 70));
+    CHECK(damage_tint(1.0f / 3.0f) == rgb(242, 138, 46));
+    CHECK(damage_tint(0.001f) == rgb(234, 62, 46));
+    CHECK(damage_tint(0.0f) == rgb(70, 70, 70));
+    // Every rifle round on a 40 HP part (5%) changes the colour.
+    for (int hits = 0; hits < 19; ++hits) {
+        CAPTURE(hits);
+        CHECK(damage_tint(1.0f - 0.05f * static_cast<float>(hits)) !=
+              damage_tint(1.0f - 0.05f * static_cast<float>(hits + 1)));
+    }
 }
 
 TEST_CASE("Painting with no art at all still works") {

@@ -125,6 +125,36 @@ float part_hp(const Body& b, Part p) noexcept {
     return 0.0f;
 }
 
+float part_health(const Body& b, Part p, const DamageParams& d) noexcept {
+    const Damage& m = b.damage;
+    switch (p) {
+    case Part::Engine:
+        return share(m.engine, d.engine_hp);
+    case Part::Engine2:
+        return m.engines > 1 ? share(m.engine2, d.engine_hp) : 1.0f;
+    case Part::LeftWing:
+        return share(m.left_wing, d.wing_hp);
+    case Part::RightWing:
+        return share(m.right_wing, d.wing_hp);
+    case Part::Fuselage:
+        return share(m.fuselage, d.fuselage_hp);
+    case Part::Tail:
+        return share(m.tail, d.tail_hp);
+    case Part::Cockpit: {
+        if (m.wounds >= d.pilot_wounds) {
+            return 0.0f;
+        }
+        const float whole = static_cast<float>(d.pilot_wounds) * d.wound_damage;
+        return 1.0f - share(m.pilot, whole);
+    }
+    case Part::NoseGunner:
+    case Part::DorsalGunner:
+    case Part::VentralGunner:
+        break; // not drawn on any diagram
+    }
+    return 1.0f;
+}
+
 Stage part_stage(const Body& b, Part p, const DamageParams& d) noexcept {
     switch (p) {
     case Part::Engine:

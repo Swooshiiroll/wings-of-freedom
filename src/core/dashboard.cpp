@@ -56,20 +56,33 @@ float gauge_angle(float share) noexcept {
     return -60.0f + 120.0f * std::clamp(share, 0.0f, 1.0f);
 }
 
-Colour stage_tint(Stage s) noexcept {
-    switch (s) {
-    case Stage::Ok:
-        return rgb(100, 206, 96);
-    case Stage::Warning:
-        return rgb(236, 214, 70);
-    case Stage::Danger:
-        return rgb(242, 138, 46);
-    case Stage::Critical:
-        return rgb(234, 62, 46);
-    case Stage::Destroyed:
+Colour damage_tint(float health) noexcept {
+    if (health <= 0.0f) {
         return rgb(70, 70, 70);
     }
-    return rgb(255, 255, 255);
+    // Green when whole, yellow at two thirds, orange at a third, red at the last.
+    struct Stop {
+        float at;
+        int r;
+        int g;
+        int b;
+    };
+    constexpr std::array<Stop, 4> kStops = {{{0.0f, 234, 62, 46},
+                                             {1.0f / 3.0f, 242, 138, 46},
+                                             {2.0f / 3.0f, 236, 214, 70},
+                                             {1.0f, 100, 206, 96}}};
+    const float h = std::min(health, 1.0f);
+    std::size_t i = 1;
+    while (i + 1 < kStops.size() && h > kStops[i].at) {
+        ++i;
+    }
+    const Stop& lo = kStops[i - 1];
+    const Stop& hi = kStops[i];
+    const float k = (h - lo.at) / (hi.at - lo.at);
+    const auto mix = [k](int a, int b) {
+        return a + static_cast<int>(std::lround(static_cast<float>(b - a) * k));
+    };
+    return rgb(mix(lo.r, hi.r), mix(lo.g, hi.g), mix(lo.b, hi.b));
 }
 
 Message panel_message(const MessageInput& in) {

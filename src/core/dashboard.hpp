@@ -37,8 +37,9 @@ struct AltimeterAngles {
 [[nodiscard]] float rpm_angle(float rpm) noexcept;     // 0 to 3,000
 [[nodiscard]] float gauge_angle(float share) noexcept; // fuel and oil: empty to full
 
-// What the damage wireframe and the lamps colour a stage.
-[[nodiscard]] Colour stage_tint(Stage s) noexcept;
+// The damage diagram's colour for a part with `health` left (1 whole, 0 gone): shading from
+// green through yellow and orange to red, so every hit shows; grey once gone.
+[[nodiscard]] Colour damage_tint(float health) noexcept;
 
 struct AmmoCounter {
     std::string label; // ".30"
@@ -78,7 +79,8 @@ struct PanelState {
     bool own_blast = false;
     std::string message;
     Tone tone = Tone::Status;
-    std::array<Stage, kParts> stages{}; // by Part
+    // What's left of each part (by Part), 1 whole to 0 gone.
+    std::array<float, kParts> health{1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
     ModelId model = ModelId::P26;
     std::uint32_t tick = 0; // for the lamps' flash and the oil needle's flutter
     // The targeting gauge (core/targeting.hpp).

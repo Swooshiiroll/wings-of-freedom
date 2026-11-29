@@ -359,36 +359,36 @@ void lamps(const PanelState& s, Painter& p) {
     }
 }
 
-// The plane's wireframe, each part in its stage's colour, the body filled; the pilot has a light
-// of their own.
+// The plane's wireframe, each part shaded by what's left of it, the body filled; the pilot has a
+// light of their own.
 void damage(const PanelState& s, Painter& p) {
     const ArtRect box = p.rect("damage_background");
     p.image("damage_background");
     // About a 28 u span across the box, nose up.
     const float scale = static_cast<float>(std::min(box.w, box.h) - 8) / 28.0f;
-    const auto stage = [&s](Part part) { return s.stages[static_cast<std::size_t>(part)]; };
+    const auto health = [&s](Part part) { return s.health[static_cast<std::size_t>(part)]; };
     const std::vector<Block> model = plane_model(s.model);
-    if (stage(Part::Fuselage) != Stage::Destroyed) {
+    if (health(Part::Fuselage) > 0.0f) {
         for (const std::vector<WirePoint>& shape : body_shapes(model)) {
             std::vector<Point> outline;
             for (const WirePoint& w : shape) {
                 outline.push_back({box.cx() + w.x * scale, box.cy() - w.y * scale});
             }
-            p.canvas().polygon(outline, stage_tint(stage(Part::Fuselage)));
+            p.canvas().polygon(outline, damage_tint(health(Part::Fuselage)));
         }
     }
     for (const WireLine& w : top_wireframe(model)) {
-        if (w.part != Part::Cockpit && stage(w.part) != Stage::Destroyed) {
+        if (w.part != Part::Cockpit && health(w.part) > 0.0f) {
             p.canvas().line(box.cx() + w.x0 * scale, box.cy() - w.y0 * scale,
                             box.cx() + w.x1 * scale, box.cy() - w.y1 * scale,
-                            stage_tint(stage(w.part)));
+                            damage_tint(health(w.part)));
         }
     }
     p.image("damage_pilot_label");
     const ArtRect light = p.rect("damage_pilot_light");
     p.image("damage_pilot_light");
     p.canvas().fill({light.x + 1, light.y + 1, light.w - 2, light.h - 2},
-                    stage_tint(stage(Part::Cockpit)));
+                    damage_tint(health(Part::Cockpit)));
 }
 
 } // namespace

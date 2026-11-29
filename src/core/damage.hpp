@@ -81,6 +81,8 @@ struct DamageParams {
 // A part's HP and its stage, for the readout and the HUD.
 [[nodiscard]] float part_hp(const Body& b, Part p) noexcept;
 [[nodiscard]] Stage part_stage(const Body& b, Part p, const DamageParams& d) noexcept;
+// What's left of a part, 1 whole to 0 gone (the pilot's, until the wound that kills).
+[[nodiscard]] float part_health(const Body& b, Part p, const DamageParams& d) noexcept;
 
 // Engine + both wings + fuselage + tail (the pilot isn't HP): what collisions compare.
 [[nodiscard]] float total_hp(const Body& b) noexcept;

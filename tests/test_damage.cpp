@@ -530,3 +530,17 @@ TEST_CASE("Two enemies running into each other are both your kills, equal or not
         CHECK(w.waves.kills == 2); // counted once each
     }
 }
+
+TEST_CASE("A part's health runs from whole to gone; the pilot's until the killing wound") {
+    const DamageParams d;
+    Body b;
+    repair(b, d);
+    CHECK(part_health(b, Part::LeftWing, d) == doctest::Approx(1.0f));
+    apply_hit(b, Part::LeftWing, 10.0f, d);
+    CHECK(part_health(b, Part::LeftWing, d) == doctest::Approx(0.75f));
+    CHECK(part_health(b, Part::Engine2, d) == doctest::Approx(1.0f)); // no second engine
+    apply_hit(b, Part::Cockpit, 6.0f, d);
+    CHECK(part_health(b, Part::Cockpit, d) == doctest::Approx(1.0f - 6.0f / 15.0f));
+    apply_hit(b, Part::Cockpit, 9.0f, d);
+    CHECK(part_health(b, Part::Cockpit, d) == 0.0f);
+}

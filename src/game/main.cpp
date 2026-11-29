@@ -1222,7 +1222,7 @@ PanelState panel_state(const World& w, const Body& before, const Body& plane, co
     s.edge = now.edge_warning || now.edge_countdown_s >= 0.0f;
     s.going_down = now.damage.going_down;
     for (int p = 0; p < kParts; ++p) {
-        s.stages[static_cast<std::size_t>(p)] = part_stage(now, static_cast<Part>(p), pr.damage);
+        s.health[static_cast<std::size_t>(p)] = part_health(now, static_cast<Part>(p), pr.damage);
     }
     s.model = plane_type(now.type).model;
     s.tick = static_cast<std::uint32_t>(w.tick);
