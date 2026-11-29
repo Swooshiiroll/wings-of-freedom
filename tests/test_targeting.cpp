@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "core/iso.hpp"
+#include "core/units.hpp"
 #include "core/world.hpp"
 
 #include <doctest/doctest.h>
@@ -177,4 +178,219 @@ TEST_CASE("Beyond its reach, or off to one side, the light stays out") {
     CHECK_FALSE(s.on_target);
     const int close = enemy(w, r, 60.0f, 150.0f, 0.0f, 0.0f);
     CHECK_FALSE(aim_at(w, r, 0, close).on_target);
+}
+
+namespace {
+
+// You, and an enemy 150 u dead ahead flying your way, with your nose on the aim point.
+struct Lined {
+    Rules r;
+    World w = you(r);
+    int t = enemy(w, r, 0.0f, 150.0f, 0.0f, 0.0f);
+    AssistState state;
+
+    Lined() { follow(w, aim_at(w, r, 0, t)); }
+    // Leaves the aim point this far right of the nose and above it.
+    void off(float turn, float pitch = 0.0f) {
+        Body& b = me();
+        b.heading_deg = 0.0f;
+        b.pitch_deg = 0.0f;
+        follow(w, aim_at(w, r, 0, t));
+        b.heading_deg = wrap_heading(b.heading_deg - turn);
+        b.pitch_deg -= pitch;
+    }
+    InputCommand ask(AutoTargeting mode, InputCommand in = {}) {
+        return assist(state, w, r, 0, t, mode, in);
+    }
+    Body& me() { return w.bodies[0]; }
+    Body& them() { return w.bodies[static_cast<std::size_t>(t)]; }
+};
+
+} // namespace
+
+TEST_CASE("Auto-targeting does nothing when Off, unlocked or out of gun reach") {
+    Lined l;
+    InputCommand in;
+    in.turn = 40;
+    in.guns = true;
+    l.off(5.0f);
+    CHECK(l.ask(AutoTargeting::Off, in) == in);
+    CHECK_FALSE(l.state.holding);
+    CHECK(assist(l.state, l.w, l.r, 0, -1, AutoTargeting::Hard, in) == in);
+    CHECK_FALSE(l.state.holding);
+    l.them().y += 900.0f; // far out of reach
+    l.off(5.0f);
+    CHECK(l.ask(AutoTargeting::Hard, in) == in);
+    CHECK_FALSE(l.state.holding);
+}
+
+TEST_CASE("It takes hold nearly lined up, and Slight lets go sooner than Hard") {
+    for (const AutoTargeting mode : {AutoTargeting::Slight, AutoTargeting::Hard}) {
+        const float release = mode == AutoTargeting::Hard ? 45.0f : 20.0f;
+        CAPTURE(release);
+        Lined l;
+        for (const float side : {-1.0f, 1.0f}) {
+            l.state = AssistState{};
+            l.off(side * 16.0f); // not near enough to take hold
+            static_cast<void>(l.ask(mode));
+            CHECK_FALSE(l.state.holding);
+            l.off(side * 14.0f);
+            CHECK((l.ask(mode).turn > 0) == (side > 0.0f)); // toward the aim point
+            CHECK(l.state.holding);
+            l.off(side * (release - 1.0f)); // it keeps hold further out
+            static_cast<void>(l.ask(mode));
+            CHECK(l.state.holding);
+            l.off(side * (release + 1.0f));
+            CHECK(l.ask(mode) == InputCommand{});
+            CHECK_FALSE(l.state.holding);
+            l.off(side * 14.0f); // back in line: straight away
+            static_cast<void>(l.ask(mode));
+            CHECK(l.state.holding);
+        }
+        l.state = AssistState{};
+        l.off(0.0f, 11.0f); // pitch takes hold within 10
+        static_cast<void>(l.ask(mode));
+        CHECK_FALSE(l.state.holding);
+        l.off(0.0f, 9.0f);
+        CHECK(l.ask(mode).pitch > 0);
+        l.off(0.0f, release + 1.0f);
+        static_cast<void>(l.ask(mode));
+        CHECK_FALSE(l.state.holding);
+    }
+}
+
+TEST_CASE("Slight adds a quarter of the stick, Hard all of it, on top of your own") {
+    Lined l;
+    l.off(14.0f, 9.0f);
+    const InputCommand slight = l.ask(AutoTargeting::Slight);
+    CHECK(slight.turn == 32);
+    CHECK(slight.pitch == 32);
+    CHECK(slight.throttle == 0);           // Slight never touches the throttle
+    CHECK(slight.level == AutoLevel::Off); // the nose stays put between corrections
+    const InputCommand hard = l.ask(AutoTargeting::Hard);
+    CHECK(hard.turn == kAxisFull);
+    CHECK(hard.pitch == kAxisFull);
+    InputCommand in;
+    in.turn = -kAxisFull; // you fight it
+    CHECK(l.ask(AutoTargeting::Slight, in).turn == -95);
+    in.turn = kAxisFull; // you help it: no more than full
+    CHECK(l.ask(AutoTargeting::Slight, in).turn == kAxisFull);
+}
+
+TEST_CASE("Another enemy has to be lined up afresh") {
+    Lined l;
+    l.off(5.0f);
+    static_cast<void>(l.ask(AutoTargeting::Hard));
+    REQUIRE(l.state.holding);
+    const int other = enemy(l.w, l.r, 60.0f, 140.0f, 0.0f, 0.0f); // about 25 degrees off
+    static_cast<void>(assist(l.state, l.w, l.r, 0, other, AutoTargeting::Hard, {}));
+    CHECK_FALSE(l.state.holding); // within Hard's release, but not near enough to take hold
+}
+
+TEST_CASE("Hard works the throttle to follow; not against one coming the other way") {
+    Lined l;
+    l.them().speed_u_s = l.me().speed_u_s;
+    l.them().y = l.me().y + 260.0f; // further than it likes
+    l.off(0.0f);
+    CHECK(l.ask(AutoTargeting::Hard).throttle > 0);
+    l.them().y = l.me().y + 40.0f; // about to fly past
+    l.off(0.0f);
+    CHECK(l.ask(AutoTargeting::Hard).throttle < 0);
+    l.them().heading_deg = 180.0f;
+    l.off(0.0f);
+    CHECK(l.ask(AutoTargeting::Hard).throttle == 0);
+    CHECK(l.state.holding);
+}
+
+TEST_CASE("Auto-targeting's safety: the floor, the stall and the area's edge") {
+    Lined l;
+    const float floor_u = 1000.0f / kFeetPerU;
+    // Below the floor with the aim point above it but under the nose: it won't push down.
+    l.me().z = floor_u - 1.0f;
+    l.them().z = floor_u + 1.0f;
+    l.off(0.0f, -6.0f);
+    CHECK(l.ask(AutoTargeting::Hard).pitch == 0);
+    CHECK(l.state.holding);
+    l.them().z = floor_u - 2.0f; // the aim point itself below the floor: it lets go
+    l.off(0.0f);
+    CHECK(l.ask(AutoTargeting::Hard) == InputCommand{});
+    CHECK_FALSE(l.state.holding);
+
+    // Near the stall: no climbing and no throttling back; your auto-leveling stands.
+    Lined s;
+    s.me().speed_u_s = plane_of(s.r, s.me()).flight.stall_u_s * 1.1f;
+    s.them().speed_u_s = 0.0f;
+    s.them().y = s.me().y + 40.0f;
+    s.off(0.0f, 8.0f);
+    const InputCommand slow = s.ask(AutoTargeting::Hard);
+    CHECK(s.state.holding);
+    CHECK(slow.pitch == 0);
+    CHECK(slow.throttle >= 0);
+    CHECK(slow.level == AutoLevel::On);
+
+    Lined e;
+    e.off(3.0f);
+    e.me().edge_countdown_s = 6.0f;
+    CHECK(e.ask(AutoTargeting::Hard) == InputCommand{});
+    CHECK_FALSE(e.state.holding);
+
+    Lined d;
+    d.off(3.0f);
+    d.me().damage.going_down = true;
+    static_cast<void>(d.ask(AutoTargeting::Hard));
+    CHECK_FALSE(d.state.holding);
+}
+
+namespace {
+
+struct Chase {
+    int on_target = 0;
+    int holding = 0;
+    float range_u = 0.0f; // at the end
+};
+
+// Twelve seconds behind an enemy that turns gently and climbs a little, hands off the keys.
+Chase chase(AutoTargeting mode) {
+    Rules r;
+    World w = you(r);
+    const int t = enemy(w, r, 15.0f, 220.0f, 6.0f, 0.0f, 100.0f);
+    AssistState state;
+    Chase out;
+    for (int i = 0; i < 12 * kTicksPerSecond; ++i) {
+        Body& them = w.bodies[static_cast<std::size_t>(t)];
+        them.heading_deg = wrap_heading(them.heading_deg + 8.0f * kTickSeconds);
+        const float h = them.heading_deg * kPi / 180.0f;
+        them.x += std::sin(h) * them.speed_u_s * kTickSeconds;
+        them.y += std::cos(h) * them.speed_u_s * kTickSeconds;
+        them.z += 1.0f * kTickSeconds;
+        const InputCommand cmd = assist(state, w, r, 0, t, mode, {});
+        const PlaneRules& mine = plane_of(r, w.bodies[0]);
+        fly(w.bodies[0], cmd, mine.flight, mine.aero, kTickSeconds);
+        const AimSolution s = aim_at(w, r, 0, t);
+        out.on_target += s.on_target ? 1 : 0;
+        out.holding += state.holding ? 1 : 0;
+        out.range_u = s.range_u;
+    }
+    return out;
+}
+
+} // namespace
+
+TEST_CASE("Hands off behind a turning enemy: Hard keeps it in the sights and keeps its distance") {
+    const Chase off = chase(AutoTargeting::Off);
+    const Chase slight = chase(AutoTargeting::Slight);
+    const Chase hard = chase(AutoTargeting::Hard);
+    const Rules r;
+    const CalibreParams& gun = r.weapon.calibres[0];
+    MESSAGE("on target ticks of 720: off ", off.on_target, ", slight ", slight.on_target, ", hard ",
+            hard.on_target);
+    MESSAGE("holding ticks: slight ", slight.holding, ", hard ", hard.holding);
+    MESSAGE("end range: off ", off.range_u, ", slight ", slight.range_u, ", hard ", hard.range_u,
+            "; gun reach ", (gun.speed_u_s + 100.0f) * gun.life_s);
+    CHECK(off.on_target < 120);
+    CHECK(slight.on_target > off.on_target);
+    CHECK(hard.on_target > 600);
+    CHECK(hard.holding > 700);
+    const float hold = (gun.speed_u_s + 100.0f) * gun.life_s * r.autotarget.hold_range_share;
+    CHECK(hard.range_u == doctest::Approx(hold).epsilon(0.25));
 }

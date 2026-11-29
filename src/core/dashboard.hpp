@@ -91,6 +91,7 @@ struct PanelState {
     float target_ft = 0.0f;     // the range, across the ground
     bool lead = false;
     bool on_target = false;
+    bool auto_holding = false; // auto-targeting is steering: AUTO in LEAD's place
 };
 
 // The targeting needles' place across the dial, -1..1, for a turn or pitch needed (full at

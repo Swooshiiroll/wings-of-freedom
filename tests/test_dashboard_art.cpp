@@ -218,7 +218,31 @@ TEST_CASE("The targeting dial shows its range and green rim only with a target")
     const Painted p;
     const ArtRect dial = *p.layout.find("target_face");
     PanelState s;
-    CHECK(count(p.paint(s), p.own.at("target_face"), dial) == 0); // gauge off: nothing there
+    // Gauge off: the dial and its ring stay, with TARGETING above the ring and OFF below it.
+    const ArtRect ring = *p.layout.find("target_ring");
+    const Colour words = rgb(230, 226, 204);
+    const ArtRect above{ring.x - 16, ring.y - 8, ring.w + 32, 7};
+    const ArtRect below{ring.x - 4, ring.y + ring.h + 1, ring.w + 8, 7};
+    const Canvas off = p.paint(s);
+    CHECK(count(off, p.own.at("target_face"), dial) > 0);
+    CHECK(p.middle(off, "target_ring") == p.own.at("target_ring"));
+    CHECK(count(off, words, above) > 30);
+    CHECK(count(off, words, below) > 12);
+    // No needles or range, whatever the lock says: the same dial with an enemy as without.
+    PanelState with_enemy;
+    with_enemy.locked = true;
+    with_enemy.aim_turn_deg = 20.0f;
+    with_enemy.target_ft = 480.0f;
+    with_enemy.on_target = true;
+    const Canvas same = p.paint(with_enemy);
+    int differ = 0;
+    for (int y = dial.y; y < dial.y + dial.h; ++y) {
+        for (int x = dial.x; x < dial.x + dial.w; ++x) {
+            differ += same.at(x, y) == off.at(x, y) ? 0 : 1;
+        }
+    }
+    CHECK(differ == 0);
+    CHECK(count(off, p.layout.colour("target_needle_pitch"), dial) == 0);
     s.targeting = true;
     const ArtRect under{static_cast<int>(dial.cx()) - 6, static_cast<int>(dial.cy()) + 9, 12, 7};
     const Colour ink = rgb(230, 226, 204);
@@ -229,6 +253,22 @@ TEST_CASE("The targeting dial shows its range and green rim only with a target")
     CHECK(count(p.paint(s), ink, under) > 8);
     s.on_target = true;
     CHECK(count(p.paint(s), p.own.at("target_hit_rim"), dial) > 0);
+}
+
+TEST_CASE("The targeting dial's LEAD reads AUTO while auto-targeting holds") {
+    Painted p;
+    p.without({"target_face", "target_ring"});
+    const ArtRect lead = *p.layout.find("target_lead");
+    const Colour amber = p.layout.colour("target_lead");
+    PanelState s;
+    s.targeting = true;
+    s.locked = true;
+    s.lead = true;
+    CHECK(count(p.paint(s), p.own.at("target_lead"), lead) > 0);
+    s.auto_holding = true;
+    const Canvas c = p.paint(s);
+    CHECK(count(c, p.own.at("target_lead"), lead) == 0); // AUTO in its place,
+    CHECK(count(c, amber, lead) > 20);                   // in its amber
 }
 
 TEST_CASE("The damage diagram fills the body with the fuselage's colour; the pilot has a light") {

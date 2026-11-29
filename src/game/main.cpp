@@ -28,6 +28,7 @@
 //     --unlock-all    developer tool: the hangar with every plane and upgrade; nothing is saved
 //     --units U       arrows and banners in nation, imperial or metric units (else settings.txt)
 //     --targets       developer tool: start with the practice targets (also F2)
+//     --auto-target M developer tool: auto-targeting off, slight or hard (else settings.txt)
 //     --wave N        developer tool: the first wave is wave N
 //     --fire, --bomb  developer tool: with --shot, hold the guns or the bomb release throughout
 //     --sprite-sheet F  developer tool: save every baked pose of your fighter to F (PNG) and exit
@@ -131,11 +132,13 @@ struct Options {
     int wave = 1;                     // --wave N: the first wave's number
     bool hold_fire = false;           // --shot: hold the guns
     bool hold_bomb = false;           // --shot: hold the bomb release
-    const char* damage = nullptr;     // --damage engine=10,lwing=0,...
-    bool has_nation = false;          // --nation us|de: skip the nation screen
-    bool has_plane = false;           // --plane ID: the fighter, without the hangar
-    bool show_hangar = false;         // --menu hangar: --shot the hangar
-    bool show_front = false;          // --menu title|modes: --shot those screens
+    bool has_auto_target = false;     // --auto-target off|slight|hard
+    AutoTargeting auto_target = AutoTargeting::Off;
+    const char* damage = nullptr; // --damage engine=10,lwing=0,...
+    bool has_nation = false;      // --nation us|de: skip the nation screen
+    bool has_plane = false;       // --plane ID: the fighter, without the hangar
+    bool show_hangar = false;     // --menu hangar: --shot the hangar
+    bool show_front = false;      // --menu title|modes: --shot those screens
     FrontPage front = FrontPage::Title;
     bool show_training_hangar = false; // --menu training-hangar (or training, upgrades)
     bool has_upgrades = false;         // --upgrades LIST
@@ -337,6 +340,12 @@ int parse_options(int argc, char** argv, Options& out) {
                 std::fprintf(stderr, "--plane takes p12e, p26a, p36a, ar65, he51b or bf109b\n");
                 return 2;
             }
+        } else if (std::strcmp(argv[i], "--auto-target") == 0 && has_value) {
+            out.has_auto_target = parse_auto_targeting(argv[++i], out.auto_target);
+            if (!out.has_auto_target) {
+                std::fprintf(stderr, "--auto-target takes off, slight or hard\n");
+                return 2;
+            }
         } else if (std::strcmp(argv[i], "--units") == 0 && has_value) {
             const std::string v = argv[++i];
             out.has_units = v == "nation" || v == "imperial" || v == "metric";
@@ -356,6 +365,7 @@ int parse_options(int argc, char** argv, Options& out) {
                          "[--nation us|de] [--plane ID] [--upgrades LIST] [--points N] "
                          "[--unlock-all] "
                          "[--units nation|imperial|metric] "
+                         "[--auto-target off|slight|hard] "
                          "[--sprite-sheet FILE.png] "
                          "[--sprite-scale PCT] "
                          "[--version]\n");
@@ -793,12 +803,16 @@ void draw_enemy_arrows(SDL_Renderer* r, const ViewXf& xf, const Body& plane,
     }
 }
 
-// Corner brackets round the targeting gauge's enemy.
-void draw_target_bracket(SDL_Renderer* r, const ViewXf& xf, const Body& b) {
+// Corner brackets round the targeting gauge's enemy: amber while auto-targeting holds it.
+void draw_target_bracket(SDL_Renderer* r, const ViewXf& xf, const Body& b, bool holding) {
     const SDL_FPoint at = on_view(xf, b.x, b.y, b.z);
     const float half = std::max(8.0f, 18.0f * plane_type(b.type).size * xf.scale_at(b.z));
     const float arm = std::max(3.0f, half * 0.4f);
-    SDL_SetRenderDrawColor(r, 255, 255, 255, 220);
+    if (holding) {
+        SDL_SetRenderDrawColor(r, 240, 188, 60, 255); // the gauge's amber
+    } else {
+        SDL_SetRenderDrawColor(r, 255, 255, 255, 220);
+    }
     for (const float sx : {-1.0f, 1.0f}) {
         for (const float sy : {-1.0f, 1.0f}) {
             const float x = std::round(at.x + sx * half);
@@ -1388,6 +1402,9 @@ int main(int argc, char** argv) {
         if (opts.has_units) {
             settings.units = opts.units;
         }
+        if (opts.has_auto_target) {
+            settings.auto_targeting = opts.auto_target;
+        }
         Screen screen;
         // The rows of the view the world has, above the dashboard.
         const auto world_height = [&]() { return std::max(60, screen.fit.h - kPanelH); };
@@ -1437,7 +1454,8 @@ int main(int argc, char** argv) {
         bool training = opts.training;
         Range range;
         RangeSetup flown;
-        TargetLock lock; // the targeting gauge's enemy
+        TargetLock lock;      // the targeting gauge's enemy
+        AssistState steering; // auto-targeting's hold on it
         const auto new_run = [&]() {
             const float x =
                 opts.has_at ? static_cast<float>(opts.at_x) : static_cast<float>(kMapWidthU) * 0.5f;
@@ -1470,6 +1488,7 @@ int main(int argc, char** argv) {
             world.bodies.push_back(b);
             banner_s = 0.0f;
             lock = TargetLock{};
+            steering = AssistState{};
             marker = has_upgrade(player_upgrades, Upgrade::Sight);
             score = RunScore{};
             run_ended = false;
@@ -1592,6 +1611,7 @@ int main(int argc, char** argv) {
                 } else {
                     range_start(range, world, tuning.rules, settings.range, nation);
                     lock = TargetLock{};
+                    steering = AssistState{};
                     flown = settings.range;
                     previous = world.bodies;
                     effects.clear();
@@ -1951,10 +1971,13 @@ int main(int argc, char** argv) {
             scripted.heavy = opts.hold_bomb;
             for (int t = 0; t < ticks && world.bodies[0].outcome == Outcome::Flying; ++t) {
                 previous = world.bodies;
-                const std::array<InputCommand, 1> commands = {
+                const InputCommand asked =
                     shot_mode
                         ? scripted
-                        : game::read_command(settings, keys.data(), switch_pressed, next_pressed)};
+                        : game::read_command(settings, keys.data(), switch_pressed, next_pressed);
+                const std::array<InputCommand, 1> commands = {
+                    assist(steering, world, tuning.rules, 0, lock.body,
+                           auto_targeting_in_use(settings), asked)};
                 switch_pressed = false;
                 next_pressed = false;
                 wof::step(world, commands, tuning.rules);
@@ -2079,9 +2102,13 @@ int main(int argc, char** argv) {
 
             // The targeting aid: a bracket on the locked enemy, and its arrow white.
             const int locked = settings.targeting ? lock.body : -1;
+            const bool auto_holding = steering.holding && steering.target == locked &&
+                                      auto_targeting_in_use(settings) != AutoTargeting::Off &&
+                                      plane.outcome == Outcome::Flying;
             if (locked > 0 && static_cast<std::size_t>(locked) <= enemies.size() &&
                 plane.outcome == Outcome::Flying) {
-                draw_target_bracket(renderer, xf, enemies[static_cast<std::size_t>(locked) - 1]);
+                draw_target_bracket(renderer, xf, enemies[static_cast<std::size_t>(locked) - 1],
+                                    auto_holding);
             }
             draw_enemy_arrows(renderer, xf, plane, enemies, fit.w, world_h, locked);
 
@@ -2096,6 +2123,7 @@ int main(int argc, char** argv) {
             gauges.clock_h = clock.hour;
             gauges.clock_m = clock.minute;
             gauges.targeting = settings.targeting;
+            gauges.auto_holding = auto_holding;
             if (settings.targeting && plane.outcome == Outcome::Flying) {
                 const AimSolution aim = aim_at(world, tuning.rules, 0, lock.body);
                 gauges.locked = aim.locked;

@@ -88,7 +88,8 @@ TEST_CASE("An old tuning file's stand-in keys are reported, and the rest still l
 
 TEST_CASE("The file says its format; files from before real planes are format 1") {
     const std::string text = to_tuning(Tuning{});
-    CHECK(text.find("format = 7\n") != std::string::npos);
+    CHECK(text.find("format = 8\n") != std::string::npos);
+    CHECK(text.find("autotarget.slight_strength = 0.25\n") != std::string::npos);
     CHECK(tuning_format(text) == kTuningFormat);
     CHECK(tuning_format("# old\ncamera.lead_u = 40\nflight.ceiling_u = 240\n") == 1);
     CHECK(tuning_format("") == 1);
@@ -99,6 +100,7 @@ TEST_CASE("The file says its format; files from before real planes are format 1"
     CHECK(4 < kTuningFormat); // v0.1.0-pre's too
     CHECK(5 < kTuningFormat); // and pre.3's
     CHECK(6 < kTuningFormat); // and pre.4's to pre.9's
+    CHECK(7 < kTuningFormat); // and pre.10's to pre.18's
     CHECK(text.find("flight.height_share = ") != std::string::npos);
     Tuning t;
     std::string errors;

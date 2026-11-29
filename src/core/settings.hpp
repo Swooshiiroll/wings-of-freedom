@@ -9,6 +9,7 @@
 #include "core/dashboard.hpp"
 #include "core/input.hpp"
 #include "core/range_setup.hpp"
+#include "core/targeting.hpp"
 #include "core/units.hpp"
 #include "core/weapons.hpp"
 
@@ -65,20 +66,28 @@ void clear_key(KeyBindings& keys, Action a, int slot) noexcept;
 [[nodiscard]] const char* auto_level_name(AutoLevel level) noexcept; // "on", "assisted", "off"
 bool parse_auto_level(std::string_view text, AutoLevel& out) noexcept;
 [[nodiscard]] const char* units_name(Units u) noexcept; // "nation", "imperial", "metric"
+[[nodiscard]] const char* auto_targeting_name(AutoTargeting a) noexcept; // "off", "slight", "hard"
+bool parse_auto_targeting(std::string_view text, AutoTargeting& out) noexcept;
 
 struct Settings {
     AutoLevel auto_level = AutoLevel::On;
     HeightRule your_aim = HeightRule::Forgiving;
     HeightRule enemy_aim = HeightRule::Forgiving;
-    bool collisions = true;      // whether planes can collide with yours in mid-air
-    bool targeting = true;       // the targeting gauge and its bracket
-    RangeSetup range;            // what the training range has on it
-    Units units = Units::Nation; // for arrows and banners
-    Nation nation = Nation::US;  // last chosen on the plane screen
+    bool collisions = true; // whether planes can collide with yours in mid-air
+    bool targeting = true;  // the targeting gauge and its bracket
+    AutoTargeting auto_targeting = AutoTargeting::Off; // your choice; needs the gauge
+    RangeSetup range;                                  // what the training range has on it
+    Units units = Units::Nation;                       // for arrows and banners
+    Nation nation = Nation::US;                        // last chosen on the plane screen
     KeyBindings keys = default_keys();
 
     friend constexpr bool operator==(const Settings&, const Settings&) = default;
 };
+
+// The auto-targeting that flies: your choice, or Off while the targeting gauge is off.
+[[nodiscard]] constexpr AutoTargeting auto_targeting_in_use(const Settings& s) noexcept {
+    return s.targeting ? s.auto_targeting : AutoTargeting::Off;
+}
 
 // settings.txt: `key = value` lines.
 [[nodiscard]] std::string to_settings(const Settings& s);

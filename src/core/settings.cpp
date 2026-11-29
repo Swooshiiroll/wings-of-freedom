@@ -286,6 +286,29 @@ const char* units_name(Units u) noexcept {
     return "?";
 }
 
+const char* auto_targeting_name(AutoTargeting a) noexcept {
+    switch (a) {
+    case AutoTargeting::Off:
+        return "off";
+    case AutoTargeting::Slight:
+        return "slight";
+    case AutoTargeting::Hard:
+        return "hard";
+    }
+    return "?";
+}
+
+bool parse_auto_targeting(std::string_view text, AutoTargeting& out) noexcept {
+    for (int i = 0; i < kAutoTargetings; ++i) {
+        const auto a = static_cast<AutoTargeting>(i);
+        if (text == auto_targeting_name(a)) {
+            out = a;
+            return true;
+        }
+    }
+    return false;
+}
+
 std::string to_settings(const Settings& s) {
     std::string out = "# Wings of Freedom settings: written by the options menu.\n";
     out += std::string("auto_level = ") + auto_level_name(s.auto_level) + "\n";
@@ -293,6 +316,7 @@ std::string to_settings(const Settings& s) {
     out += std::string("enemy_aim = ") + height_rule_name(s.enemy_aim) + "\n";
     out += std::string("mid_air_collisions = ") + (s.collisions ? "on" : "off") + "\n";
     out += std::string("targeting_gauge = ") + (s.targeting ? "on" : "off") + "\n";
+    out += std::string("auto_targeting = ") + auto_targeting_name(s.auto_targeting) + "\n";
     out += std::string("units = ") + units_name(s.units) + "\n";
     out += std::string("nation = ") + (s.nation == Nation::Germany ? "de" : "us") + "\n";
     out += range_lines(s.range);
@@ -329,6 +353,8 @@ bool from_settings(std::string_view text, Settings& s, std::string& errors) {
             }
         } else if (key == "targeting_gauge") {
             ok = parse_switch(value, s.targeting);
+        } else if (key == "auto_targeting") {
+            ok = parse_auto_targeting(value, s.auto_targeting);
         } else if (key == "panel_size") {
             ok = true; // the size option of before the pixel dashboard: ignored
         } else if (key == "nation") {

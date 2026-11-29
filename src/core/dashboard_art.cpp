@@ -254,12 +254,19 @@ void dials(const PanelState& s, Painter& p) {
 // The targeting gauge: a vertical line for the turn, a level one for the pitch, both on the
 // centre ring when lined up; the range under them.
 void target(const PanelState& s, Painter& p) {
-    if (!s.targeting) {
-        return; // its place stays empty
-    }
     const ArtRect dial = p.rect("target_face");
     p.image("target_face");
     p.image("target_ring");
+    if (!s.targeting) {
+        // The words above and below the ring, no needles.
+        const ArtRect ring = p.rect("target_ring");
+        const auto centred = [&](const char* words, int top) {
+            p.canvas().text(static_cast<int>(dial.cx()) - text_width(words) / 2, top, words, kInk);
+        };
+        centred("TARGETING", ring.y - kGlyphH - 2);
+        centred("OFF", ring.y + ring.h + 2);
+        return;
+    }
     // The needles travel three quarters of the way out; with no enemy they park there.
     const float reach = static_cast<float>(dial.w) * 0.5f - 4.0f;
     const float travel = reach * 0.75f;
@@ -271,7 +278,10 @@ void target(const PanelState& s, Painter& p) {
                     p.layout().colour("target_needle_turn"));
     p.canvas().line(dial.cx() - wide, dial.cy() + y, dial.cx() + wide, dial.cy() + y,
                     p.layout().colour("target_needle_pitch"));
-    if (s.locked && s.lead) {
+    if (s.locked && s.auto_holding) {
+        const ArtRect lead = p.rect("target_lead");
+        p.canvas().text(lead.x, lead.y, "AUTO", p.layout().colour("target_lead"));
+    } else if (s.locked && s.lead) {
         p.image("target_lead");
     }
     if (s.locked) { // with no target the parked needles say so

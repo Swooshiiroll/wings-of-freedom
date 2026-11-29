@@ -41,6 +41,21 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
     return "?";
 }
 
+[[nodiscard]] const char* auto_targeting_label(const Settings& s) noexcept {
+    if (!s.targeting) {
+        return "Off (needs gauge)";
+    }
+    switch (s.auto_targeting) {
+    case AutoTargeting::Off:
+        return "Off";
+    case AutoTargeting::Slight:
+        return "Slight";
+    case AutoTargeting::Hard:
+        return "Hard";
+    }
+    return "?";
+}
+
 [[nodiscard]] const char* level_label(AutoLevel level) noexcept {
     switch (level) {
     case AutoLevel::On:
@@ -210,6 +225,13 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
                                 : "Enemies pass through you (not each other)";
         case kOptionsTargeting:
             return "A dial to line up on enemies (T: next)";
+        case kOptionsAutoTargeting:
+            return !s.targeting ? "Turn the targeting gauge on to use it"
+                   : s.auto_targeting == AutoTargeting::Slight
+                       ? "A gentle pull onto a lined-up enemy"
+                   : s.auto_targeting == AutoTargeting::Hard
+                       ? "Holds your aim and works the throttle"
+                       : "You do all the aiming";
         case kOptionsUnits:
             return "Arrows and banners (gauges keep theirs)";
         default:
@@ -270,21 +292,23 @@ void row_text(const Menu& m, const Settings& s, int i, std::string& label, std::
             label = "Back";
         }
     } else if (m.page == MenuPage::Options) {
-        label = i == kOptionsControls     ? "Controls"
-                : i == kOptionsAutoLevel  ? "Auto-leveling"
-                : i == kOptionsYourAim    ? "Your gun aim"
-                : i == kOptionsEnemyAim   ? "Enemy gun aim"
-                : i == kOptionsCollisions ? "Mid-air collisions"
-                : i == kOptionsTargeting  ? "Targeting gauge"
-                : i == kOptionsUnits      ? "Units"
-                                          : "Back";
-        value = i == kOptionsAutoLevel    ? level_label(s.auto_level)
-                : i == kOptionsYourAim    ? aim_label(s.your_aim)
-                : i == kOptionsEnemyAim   ? aim_label(s.enemy_aim)
-                : i == kOptionsCollisions ? (s.collisions ? "On" : "Off")
-                : i == kOptionsTargeting  ? (s.targeting ? "On" : "Off")
-                : i == kOptionsUnits      ? units_label(s.units)
-                                          : "";
+        label = i == kOptionsControls        ? "Controls"
+                : i == kOptionsAutoLevel     ? "Auto-leveling"
+                : i == kOptionsYourAim       ? "Your gun aim"
+                : i == kOptionsEnemyAim      ? "Enemy gun aim"
+                : i == kOptionsCollisions    ? "Mid-air collisions"
+                : i == kOptionsTargeting     ? "Targeting gauge"
+                : i == kOptionsAutoTargeting ? "Auto-targeting"
+                : i == kOptionsUnits         ? "Units"
+                                             : "Back";
+        value = i == kOptionsAutoLevel       ? level_label(s.auto_level)
+                : i == kOptionsYourAim       ? aim_label(s.your_aim)
+                : i == kOptionsEnemyAim      ? aim_label(s.enemy_aim)
+                : i == kOptionsCollisions    ? (s.collisions ? "On" : "Off")
+                : i == kOptionsTargeting     ? (s.targeting ? "On" : "Off")
+                : i == kOptionsAutoTargeting ? auto_targeting_label(s)
+                : i == kOptionsUnits         ? units_label(s.units)
+                                             : "";
     } else {
         label = action                ? action_name(static_cast<Action>(i))
                 : i == kControlsReset ? "Reset to defaults"
@@ -380,8 +404,12 @@ void draw_menu(SDL_Renderer* r, const Menu& m, const Settings& s, const WeaponPa
         row_text(m, s, i, label, value);
         text(r, l.x + 6.0f, ty, label, c);
         if (!value.empty()) {
-            const std::string shown = "< " + value + " >";
-            text(r, l.x + l.w - static_cast<float>(shown.size()) * kGlyph - 6.0f, ty, shown, c);
+            // A row that can't be changed just now has no arrows and is dimmed.
+            const bool fixed =
+                m.page == MenuPage::Options && i == kOptionsAutoTargeting && !s.targeting;
+            const std::string shown = fixed ? value : "< " + value + " >";
+            text(r, l.x + l.w - static_cast<float>(shown.size()) * kGlyph - 6.0f, ty, shown,
+                 fixed ? dim : c);
         }
         if (action) {
             const KeyPair& keys = s.keys[static_cast<std::size_t>(i)];

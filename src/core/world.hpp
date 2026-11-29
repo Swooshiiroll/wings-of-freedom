@@ -16,6 +16,7 @@
 #include "core/progress.hpp"
 #include "core/rng.hpp"
 #include "core/score.hpp"
+#include "core/targeting.hpp"
 #include "core/targets.hpp"
 #include "core/upgrades.hpp"
 #include "core/waves.hpp"
@@ -63,6 +64,7 @@ struct Rules {
     UpgradeParams upgrade;
     ScoreParams score;
     Prices price;
+    AutoTargetParams autotarget;
     // Game options (settings.txt), not tuning: how the players' and the AI pilots' rounds judge
     // height.
     HeightRule height_rule = HeightRule::Forgiving;

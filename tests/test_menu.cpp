@@ -61,7 +61,21 @@ TEST_CASE("Options: values change with left, right and select, and Back returns"
     press(m, s, MenuInput::Down); // the targeting gauge
     press(m, s, MenuInput::Right);
     CHECK_FALSE(s.targeting);
-    press(m, s, MenuInput::Down); // units
+    press(m, s, MenuInput::Down); // auto-targeting: it needs the gauge, so it stays put
+    CHECK(menu_input(m, MenuInput::Right, s) == MenuAction::None);
+    CHECK(s.auto_targeting == AutoTargeting::Off);
+    press(m, s, MenuInput::Up);
+    press(m, s, MenuInput::Right); // the gauge back on
+    press(m, s, MenuInput::Down);
+    press(m, s, MenuInput::Right);
+    CHECK(s.auto_targeting == AutoTargeting::Slight);
+    press(m, s, MenuInput::Right);
+    CHECK(s.auto_targeting == AutoTargeting::Hard);
+    press(m, s, MenuInput::Up);
+    press(m, s, MenuInput::Right); // gauge off: the choice is kept, but nothing steers
+    CHECK(s.auto_targeting == AutoTargeting::Hard);
+    CHECK(auto_targeting_in_use(s) == AutoTargeting::Off);
+    press(m, s, MenuInput::Down, 2); // units
     press(m, s, MenuInput::Left);
     CHECK(s.units == Units::Metric);
     press(m, s, MenuInput::Back);

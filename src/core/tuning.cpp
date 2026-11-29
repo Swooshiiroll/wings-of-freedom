@@ -26,7 +26,7 @@ struct IntKey {
 };
 
 // Every value, in the file's order. The int ranges match validate(GroundParams&).
-constexpr std::array<FloatKey, 121> kFloats = {{
+constexpr std::array<FloatKey, 135> kFloats = {{
     {"Camera: how far ahead it looks (u), and how fast that swings round after a turn (per s)",
      "camera.lead_u", [](Tuning& t) -> float& { return t.camera.lead_u; }, 0.0f, 400.0f},
     {nullptr, "camera.lead_ease", [](Tuning& t) -> float& { return t.camera.lead_ease; }, 0.1f,
@@ -296,6 +296,40 @@ constexpr std::array<FloatKey, 121> kFloats = {{
      200.0f},
     {nullptr, "flak.scatter_per_u", [](Tuning& t) -> float& { return t.rules.flak.scatter_per_u; },
      0.0f, 5.0f},
+    {"Auto-targeting: takes hold with the aim point within these of the nose (degrees), lets go "
+     "past these, the share of full turn and pitch it adds, how far off it uses all of that "
+     "(degrees). Hard follows at this share of your gun's reach, wants this closing speed (u/s) "
+     "per u further, moves the throttle fully this far off that speed (u/s), only when the enemy "
+     "heads within this of your way (degrees). Below the floor (ft) it never pushes the nose "
+     "down; below the stall speed times the margin it won't slow you or climb",
+     "autotarget.engage_turn_deg",
+     [](Tuning& t) -> float& { return t.rules.autotarget.engage_turn_deg; }, 0.0f, 90.0f},
+    {nullptr, "autotarget.engage_pitch_deg",
+     [](Tuning& t) -> float& { return t.rules.autotarget.engage_pitch_deg; }, 0.0f, 90.0f},
+    {nullptr, "autotarget.slight_release_deg",
+     [](Tuning& t) -> float& { return t.rules.autotarget.slight_release_deg; }, 0.0f, 90.0f},
+    {nullptr, "autotarget.hard_release_deg",
+     [](Tuning& t) -> float& { return t.rules.autotarget.hard_release_deg; }, 0.0f, 90.0f},
+    {nullptr, "autotarget.slight_strength",
+     [](Tuning& t) -> float& { return t.rules.autotarget.slight_strength; }, 0.0f, 1.0f},
+    {nullptr, "autotarget.hard_strength",
+     [](Tuning& t) -> float& { return t.rules.autotarget.hard_strength; }, 0.0f, 1.0f},
+    {nullptr, "autotarget.full_turn_deg",
+     [](Tuning& t) -> float& { return t.rules.autotarget.full_turn_deg; }, 0.1f, 90.0f},
+    {nullptr, "autotarget.full_pitch_deg",
+     [](Tuning& t) -> float& { return t.rules.autotarget.full_pitch_deg; }, 0.1f, 90.0f},
+    {nullptr, "autotarget.hold_range_share",
+     [](Tuning& t) -> float& { return t.rules.autotarget.hold_range_share; }, 0.05f, 1.0f},
+    {nullptr, "autotarget.closing_per_s",
+     [](Tuning& t) -> float& { return t.rules.autotarget.closing_per_s; }, 0.0f, 10.0f},
+    {nullptr, "autotarget.full_throttle_u_s",
+     [](Tuning& t) -> float& { return t.rules.autotarget.full_throttle_u_s; }, 0.1f, 200.0f},
+    {nullptr, "autotarget.throttle_heading_deg",
+     [](Tuning& t) -> float& { return t.rules.autotarget.throttle_heading_deg; }, 0.0f, 180.0f},
+    {nullptr, "autotarget.floor_ft",
+     [](Tuning& t) -> float& { return t.rules.autotarget.floor_ft; }, 0.0f, 30000.0f},
+    {nullptr, "autotarget.stall_margin",
+     [](Tuning& t) -> float& { return t.rules.autotarget.stall_margin; }, 1.0f, 3.0f},
 }};
 
 constexpr std::array<IntKey, 64> kInts = {{

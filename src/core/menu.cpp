@@ -104,6 +104,12 @@ void show(Menu& m, MenuPage page, int row) noexcept {
     case kOptionsTargeting:
         s.targeting = !s.targeting;
         return true;
+    case kOptionsAutoTargeting:
+        if (!s.targeting) {
+            return false; // it needs the gauge: your choice is kept for when that is on
+        }
+        s.auto_targeting = cycled(s.auto_targeting, kAutoTargetings, dir);
+        return true;
     case kOptionsUnits:
         s.units = cycled(s.units, kUnits, dir);
         return true;

@@ -1,6 +1,7 @@
 #include "core/targeting.hpp"
 
 #include "core/hitbox.hpp"
+#include "core/units.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -117,6 +118,7 @@ AimSolution aim_at(const World& w, const Rules& rules, std::size_t me, int targe
     const float ax = s.lead ? lx : them.x;
     const float ay = s.lead ? ly : them.y;
     const float az = s.lead ? lz : them.z;
+    s.aim_z = az;
     const float across = std::max(1.0f, std::hypot(ax - self.x, ay - self.y));
     s.turn_deg = wrap180(std::atan2(ax - self.x, ay - self.y) * kToDeg - self.heading_deg);
     s.pitch_deg = std::atan2(az - self.z, across) * kToDeg - self.pitch_deg;
@@ -145,6 +147,91 @@ AimSolution aim_at(const World& w, const Rules& rules, std::size_t me, int targe
     const float there = self.z + std::tan(self.pitch_deg * kToRad) * across;
     s.on_target = std::abs(there - az) <= band;
     return s;
+}
+
+namespace {
+
+// An axis with `add` (-1..1) on top of what's already asked.
+[[nodiscard]] std::int8_t added(std::int8_t asked, float add) noexcept {
+    const int sum = asked + static_cast<int>(std::lround(add * static_cast<float>(kAxisFull)));
+    return static_cast<std::int8_t>(std::clamp(sum, -kAxisFull, kAxisFull));
+}
+
+// Hard's throttle, -1..1: toward the enemy's speed along your way, faster the further it is past
+// the range to hold and slower the closer.
+[[nodiscard]] float follow_throttle(const Rules& rules, const Body& self, const Body& them,
+                                    float range_u) noexcept {
+    const AutoTargetParams& p = rules.autotarget;
+    const float apart = wrap180(them.heading_deg - self.heading_deg);
+    if (std::abs(apart) > p.throttle_heading_deg) {
+        return 0.0f; // coming the other way: there's no range to hold
+    }
+    const PlaneRules& mine = plane_of(rules, self);
+    const auto calibre =
+        static_cast<std::size_t>(mine.gun_count > 0 ? mine.guns[0].calibre : Calibre::Rifle);
+    const CalibreParams& gun = rules.weapon.calibres[calibre];
+    const float hold_u = (gun.speed_u_s + self.speed_u_s) * gun.life_s * p.hold_range_share;
+    const float theirs =
+        them.speed_u_s * std::cos(them.pitch_deg * kToRad) * std::cos(apart * kToRad);
+    const float slowest = mine.flight.stall_u_s * p.stall_margin;
+    const float wanted = std::max(slowest, theirs + (range_u - hold_u) * p.closing_per_s);
+    return std::clamp((wanted - self.speed_u_s) / std::max(0.1f, p.full_throttle_u_s), -1.0f, 1.0f);
+}
+
+} // namespace
+
+InputCommand assist(AssistState& state, const World& w, const Rules& rules, std::size_t me,
+                    int target, AutoTargeting mode, InputCommand in) {
+    const AutoTargetParams& p = rules.autotarget;
+    if (target != state.target) {
+        state.holding = false; // another enemy has to be lined up afresh
+        state.target = target;
+    }
+    if (mode == AutoTargeting::Off || me >= w.bodies.size()) {
+        state.holding = false;
+        return in;
+    }
+    const Body& self = w.bodies[me];
+    const AimSolution aim = aim_at(w, rules, me, target);
+    const float floor_u = p.floor_ft / kFeetPerU;
+    const bool can = self.outcome == Outcome::Flying && !self.damage.going_down &&
+                     self.edge_countdown_s < 0.0f && aim.locked && aim.lead && aim.aim_z >= floor_u;
+    const bool hard = mode == AutoTargeting::Hard;
+    const float release = hard ? p.hard_release_deg : p.slight_release_deg;
+    const float turn_limit = state.holding ? release : p.engage_turn_deg;
+    const float pitch_limit = state.holding ? release : p.engage_pitch_deg;
+    state.holding =
+        can && std::abs(aim.turn_deg) <= turn_limit && std::abs(aim.pitch_deg) <= pitch_limit;
+    if (!state.holding) {
+        return in;
+    }
+
+    const float strength = hard ? p.hard_strength : p.slight_strength;
+    const float turn = std::clamp(aim.turn_deg / std::max(0.1f, p.full_turn_deg), -1.0f, 1.0f);
+    float pitch = std::clamp(aim.pitch_deg / std::max(0.1f, p.full_pitch_deg), -1.0f, 1.0f);
+    float throttle =
+        hard ? follow_throttle(rules, self, w.bodies[static_cast<std::size_t>(target)], aim.range_u)
+             : 0.0f;
+    const bool slow =
+        self.stalled || self.speed_u_s < plane_of(rules, self).flight.stall_u_s * p.stall_margin;
+    if (slow) {
+        pitch = std::min(pitch, 0.0f);       // no climbing into a stall,
+        throttle = std::max(throttle, 0.0f); // nor throttling back
+    }
+    if (self.z < floor_u) {
+        pitch = std::max(pitch, 0.0f);
+    }
+
+    InputCommand out = in;
+    out.turn = added(in.turn, turn * strength);
+    out.pitch = added(in.pitch, pitch * strength);
+    out.throttle = added(in.throttle, throttle);
+    // The nose stays where it's put between corrections; near a stall your own setting stands,
+    // so it can ease down.
+    if (!slow) {
+        out.level = AutoLevel::Off;
+    }
+    return out;
 }
 
 } // namespace wof
