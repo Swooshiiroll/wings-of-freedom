@@ -37,7 +37,35 @@ upgrades.
   points are lost. **Quit game** stays.
 - After a run, Enter goes to the plane screen; R flies again.
 
+## Options, Display
+
+Agreed with the owner on 2026-11-29. **Options** has **Display...**, from the title and the pause
+menu.
+
+| Row | Choices (default first) |
+|---|---|
+| Zoom | Medium, Far, Close |
+| Fullscreen | Off, On. Remembered; F11 changes the same setting |
+| Units | Nation, Imperial, Metric: arrows and banners (gauges keep theirs) |
+| Frame rate | Off, On: a small `60 FPS` at the top right |
+| VSync | On, Off. Off stops at 240 frames a second |
+
+**Zoom** is the play area only: the world, planes, effects, target arrows and brackets. The
+dashboard, menus and messages stay as they are. It moves in whole pixel steps, so everything
+stays crisp:
+
+| Level | 1080p fullscreen | World seen | 1080p window (3x) |
+|---|---|---|---|
+| Close | 4x | the 480x270 view's | 3x |
+| **Medium** | 3x | a third more each way | 2x |
+| Far | 2x | twice as much each way | 1x |
+
+Medium and Far are one and two steps out from the screen's normal scale, never below 1x.
+**+** and **-** (the `=` and `-` keys, and the keypad's) change it in flight, rebindable on the
+Controls page.
+
 ## Developer options
 
 `--plane`, `--training` and `--shot` skip the title. `--menu title|modes|hangar|training-hangar`
-with `--shot` saves those screens.
+with `--shot` saves those screens (`--menu display` for Display, over the flight). `--zoom
+close|medium|far` sets the play area; a shot is composed as on a 1080p screen.

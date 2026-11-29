@@ -8,8 +8,9 @@ namespace {
 
 // The actions' names in the file, in Action order.
 constexpr std::array<const char*, kActions> kFileNames = {
-    "turn_left", "turn_right", "dive",         "climb",     "throttle_up", "throttle_down",
-    "guns",      "heavy",      "switch_heavy", "next_wave", "next_target", "extinguish",
+    "turn_left",     "turn_right", "dive",    "climb",        "throttle_up",
+    "throttle_down", "guns",       "heavy",   "switch_heavy", "next_wave",
+    "next_target",   "extinguish", "zoom_in", "zoom_out",
 };
 
 constexpr int kMaxScancode = 511;
@@ -209,6 +210,10 @@ const char* action_name(Action a) noexcept {
         return "Next target";
     case Action::Extinguish:
         return "Extinguisher";
+    case Action::ZoomIn:
+        return "Zoom in";
+    case Action::ZoomOut:
+        return "Zoom out";
     }
     return "?";
 }
@@ -227,6 +232,8 @@ KeyBindings default_keys() noexcept {
     k[static_cast<std::size_t>(Action::NextWave)] = {17, kNoKey};   // N
     k[static_cast<std::size_t>(Action::NextTarget)] = {23, kNoKey}; // T
     k[static_cast<std::size_t>(Action::Extinguish)] = {9, kNoKey};  // F
+    k[static_cast<std::size_t>(Action::ZoomIn)] = {46, 87};         // = (+) and keypad +
+    k[static_cast<std::size_t>(Action::ZoomOut)] = {45, 86};        // - and keypad -
     return k;
 }
 
@@ -321,6 +328,10 @@ std::string to_settings(const Settings& s) {
     out += std::string("targeting_gauge = ") + (s.targeting ? "on" : "off") + "\n";
     out += std::string("auto_targeting = ") + auto_targeting_name(s.auto_targeting) + "\n";
     out += std::string("units = ") + units_name(s.units) + "\n";
+    out += std::string("zoom = ") + zoom_name(s.zoom) + "\n";
+    out += std::string("fullscreen = ") + (s.fullscreen ? "on" : "off") + "\n";
+    out += std::string("frame_rate = ") + (s.show_fps ? "on" : "off") + "\n";
+    out += std::string("vsync = ") + (s.vsync ? "on" : "off") + "\n";
     out += std::string("nation = ") + (s.nation == Nation::Germany ? "de" : "us") + "\n";
     out += range_lines(s.range);
     out += "keys_version = " + std::to_string(kKeysVersion) + "\n";
@@ -373,6 +384,16 @@ bool from_settings(std::string_view text, Settings& s, std::string& errors) {
             ok = value == "us" || value == "de";
             if (ok) {
                 s.nation = value == "de" ? Nation::Germany : Nation::US;
+            }
+        } else if (key == "zoom") {
+            ok = parse_zoom(value, s.zoom);
+        } else if (key == "fullscreen" || key == "frame_rate" || key == "vsync") {
+            ok = value == "on" || value == "off";
+            if (ok) {
+                bool& set = key == "fullscreen"   ? s.fullscreen
+                            : key == "frame_rate" ? s.show_fps
+                                                  : s.vsync;
+                set = value == "on";
             }
         } else if (key == "units") {
             for (int i = 0; i < kUnits; ++i) {

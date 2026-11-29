@@ -22,7 +22,7 @@ square of farmland, north straight up.
 - **A cockpit dashboard**, and a pause menu with key rebinding and aim options.
 
 **Keys:** Left/Right turn, Up dive, Down climb, Shift/Ctrl throttle, Z guns, X bombs, C switch
-heavy weapon, F fire extinguisher, N next wave (when offered), T next target, Esc menu. **Updating:** run `update-game.cmd` (Windows) or `update-game.sh` (Linux, Steam
+heavy weapon, F fire extinguisher, N next wave (when offered), T next target, + / - zoom, Esc menu. **Updating:** run `update-game.cmd` (Windows) or `update-game.sh` (Linux, Steam
 Deck) in the game's folder.
 
 The lines below are in the order built; later ones replace earlier ones.
@@ -33,6 +33,7 @@ The lines below are in the order built; later ones replace earlier ones.
 - `design/planes.md`: real planes, nations and eras; the v0.1 roster (P-26A, He 51B, B-10B, He 111B-2) with sources and the scale; `game.md` and `flight.md` reworked to match (30,000 ft ceiling with the ground zooming out, guns by calibre, twin engines, choosing your nation).
 
 ### Added
+- Options has a new Display page: zoom (the play area now starts one step further out; + and - change it in flight), fullscreen (remembered), units (moved there), a frame rate counter and VSync.
 - The airspeed dial reads to 600 mph (1,000 km/h), so fast dives no longer peg it at 300 mph.
 - Damage you can see: wings show bullet holes and then torn pieces, a holed fuselage leaks fuel (more as it worsens), engines smoke from a third gone and flame while on fire.
 - Engine fire: a badly hit engine catches, burns out in 20 s and spreads. Dive fast to blow it out, or press F: the standard extinguisher leaves the engine in limp mode. New upgrades: Fire suppression (no limp mode) and Second bottle. Burning enemy fighters dive to put theirs out.

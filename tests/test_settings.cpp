@@ -123,3 +123,25 @@ TEST_CASE("Keys saved under the old scheme are replaced by the new ones, once") 
     CHECK(from_settings(to_settings(s), back, errors));
     CHECK(keys_of(back, Action::Guns).main == 9);
 }
+
+TEST_CASE("The display settings: medium zoom, a window, no counter, VSync, and + and - to zoom") {
+    const Settings s;
+    CHECK(s.zoom == Zoom::Medium);
+    CHECK_FALSE(s.fullscreen);
+    CHECK_FALSE(s.show_fps);
+    CHECK(s.vsync);
+    CHECK(keys_of(s, Action::ZoomIn) == KeyPair{46, 87});  // = (+) and keypad +
+    CHECK(keys_of(s, Action::ZoomOut) == KeyPair{45, 86}); // - and keypad -
+
+    Settings chosen;
+    chosen.zoom = Zoom::Far;
+    chosen.fullscreen = true;
+    chosen.show_fps = true;
+    chosen.vsync = false;
+    Settings back;
+    std::string errors;
+    CHECK(from_settings(to_settings(chosen), back, errors));
+    CHECK(back == chosen);
+    CHECK_FALSE(from_settings("zoom = wide\nvsync = maybe\n", back, errors));
+    CHECK(back == chosen);
+}

@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <string_view>
 #include <vector>
 
 namespace wof {
@@ -27,6 +28,20 @@ struct ViewFit {
 // last partial pixel is cropped). 1080p gives 4x at 480x270, 1440p 5x at 512x288, and the
 // Steam Deck 2x at 640x400.
 [[nodiscard]] ViewFit fit_view(int out_w, int out_h) noexcept;
+
+// How far out the play area is zoomed (design/menus.md, Display): whole scales below the view's
+// own. The dashboard, menus and text stay at the view's.
+enum class Zoom : std::uint8_t { Close, Medium, Far };
+inline constexpr int kZooms = 3;
+[[nodiscard]] const char* zoom_name(Zoom z) noexcept; // "close", "medium", "far"
+bool parse_zoom(std::string_view text, Zoom& out) noexcept;
+// One level closer (-1) or farther (1), stopping at the ends.
+[[nodiscard]] Zoom zoom_step(Zoom z, int dir) noexcept;
+
+// The play area's own fit: the window's pixels above the dashboard (`panel_h` view pixels of
+// `view`), at as many whole scales below the view's as the zoom says, never under 1. Close is
+// the view itself above the dashboard.
+[[nodiscard]] ViewFit fit_world(const ViewFit& view, int out_w, int panel_h, Zoom z) noexcept;
 
 struct WindowSize {
     int w = 0;

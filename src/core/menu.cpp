@@ -110,8 +110,28 @@ void show(Menu& m, MenuPage page, int row) noexcept {
         }
         s.auto_targeting = cycled(s.auto_targeting, kAutoTargetings, dir);
         return true;
-    case kOptionsUnits:
+    default:
+        return false;
+    }
+}
+
+// Changes the value on a Display row, if it has one.
+[[nodiscard]] bool change_display(int row, int dir, Settings& s) noexcept {
+    switch (row) {
+    case kDisplayZoom:
+        s.zoom = cycled(s.zoom, kZooms, dir);
+        return true;
+    case kDisplayFullscreen:
+        s.fullscreen = !s.fullscreen;
+        return true;
+    case kDisplayUnits:
         s.units = cycled(s.units, kUnits, dir);
+        return true;
+    case kDisplayFps:
+        s.show_fps = !s.show_fps;
+        return true;
+    case kDisplayVsync:
+        s.vsync = !s.vsync;
         return true;
     default:
         return false;
@@ -176,12 +196,21 @@ void show(Menu& m, MenuPage page, int row) noexcept {
     case MenuPage::Options:
         if (m.row == kOptionsControls) {
             show(m, MenuPage::Controls, 0);
+        } else if (m.row == kOptionsDisplay) {
+            show(m, MenuPage::Display, 0);
         } else if (m.row == kOptionsBack) {
             if (m.from_title) {
                 return close(m, MenuAction::Resume);
             }
             show(m, MenuPage::Pause, pause_row(m.training, PauseItem::Options));
         } else if (change(m.row, 1, s)) {
+            return MenuAction::SettingsChanged;
+        }
+        return MenuAction::None;
+    case MenuPage::Display:
+        if (m.row == kDisplayBack) {
+            show(m, MenuPage::Options, kOptionsDisplay);
+        } else if (change_display(m.row, 1, s)) {
             return MenuAction::SettingsChanged;
         }
         return MenuAction::None;
@@ -220,6 +249,9 @@ void show(Menu& m, MenuPage page, int row) noexcept {
         break;
     case MenuPage::Upgrades:
         show(m, MenuPage::Training, kTrainUpgrades);
+        break;
+    case MenuPage::Display:
+        show(m, MenuPage::Options, kOptionsDisplay);
         break;
     case MenuPage::Controls:
         show(m, MenuPage::Options, kOptionsControls);
@@ -267,6 +299,8 @@ int menu_rows(MenuPage page, bool training, bool preflight) noexcept {
         return kOptionsRows;
     case MenuPage::Controls:
         return kControlsRows;
+    case MenuPage::Display:
+        return kDisplayRows;
     case MenuPage::Closed:
         break;
     }
@@ -329,6 +363,9 @@ MenuAction menu_input(Menu& m, MenuInput in, Settings& s) noexcept {
         } else if (m.page == MenuPage::Options &&
                    change(m.row, in == MenuInput::Left ? -1 : 1, s)) {
             return MenuAction::SettingsChanged;
+        } else if (m.page == MenuPage::Display &&
+                   change_display(m.row, in == MenuInput::Left ? -1 : 1, s)) {
+            return MenuAction::SettingsChanged;
         } else if (m.page == MenuPage::Training &&
                    change_training(m, training_item(m, m.row), in == MenuInput::Left ? -1 : 1, s)) {
             return MenuAction::SettingsChanged;
@@ -385,7 +422,8 @@ MenuAction menu_click(Menu& m, int row, int slot, Settings& s, int dir) noexcept
     }
     m.capturing = false;
     menu_hover(m, row, slot);
-    if (dir < 0 && (m.page == MenuPage::Options || m.page == MenuPage::Training)) {
+    if (dir < 0 && (m.page == MenuPage::Options || m.page == MenuPage::Display ||
+                    m.page == MenuPage::Training)) {
         return menu_input(m, MenuInput::Left, s); // the "<": the value before
     }
     return select(m, s);
@@ -405,7 +443,7 @@ MenuLayout menu_layout(MenuPage page, int view_w, int view_h, bool training,
                        bool preflight) noexcept {
     MenuLayout l;
     l.w = page == MenuPage::Controls || page == MenuPage::Training ? 340.0f : 280.0f;
-    if (page == MenuPage::Training) {
+    if (page == MenuPage::Training || page == MenuPage::Controls) {
         l.row_h = 13.0f; // sixteen rows
     }
     l.x = static_cast<float>((view_w - static_cast<int>(l.w)) / 2);

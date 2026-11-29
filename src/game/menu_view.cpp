@@ -232,8 +232,6 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
                    : s.auto_targeting == AutoTargeting::Hard
                        ? "Holds your aim and works the throttle"
                        : "You do all the aiming";
-        case kOptionsUnits:
-            return "Arrows and banners (gauges keep theirs)";
         default:
             break;
         }
@@ -241,6 +239,20 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
     }
     if (m.page == MenuPage::Controls) {
         return "Enter: rebind   Delete: clear   Esc: back";
+    }
+    if (m.page == MenuPage::Display) {
+        switch (m.row) {
+        case kDisplayZoom:
+            return "The play area (+ and - in flight)";
+        case kDisplayFullscreen:
+            return "F11 does the same";
+        case kDisplayUnits:
+            return "Arrows and banners (gauges keep theirs)";
+        case kDisplayVsync:
+            return "Off: less input lag, may tear";
+        default:
+            return "Left/Right: change   Esc: back";
+        }
     }
     if (m.page == MenuPage::Pause && m.confirm_main) {
         return "This run's points are lost. Press again";
@@ -291,15 +303,26 @@ void row_text(const Menu& m, const Settings& s, int i, std::string& label, std::
         } else {
             label = "Back";
         }
+    } else if (m.page == MenuPage::Display) {
+        constexpr std::array<const char*, kDisplayRows> kLabels = {
+            "Zoom", "Fullscreen", "Units", "Frame rate", "VSync", "Back"};
+        constexpr std::array<const char*, kZooms> kZoomLabels = {"Close", "Medium", "Far"};
+        label = kLabels[static_cast<std::size_t>(i)];
+        value = i == kDisplayZoom         ? kZoomLabels[static_cast<std::size_t>(s.zoom)]
+                : i == kDisplayFullscreen ? on_off(s.fullscreen)
+                : i == kDisplayUnits      ? units_label(s.units)
+                : i == kDisplayFps        ? on_off(s.show_fps)
+                : i == kDisplayVsync      ? on_off(s.vsync)
+                                          : "";
     } else if (m.page == MenuPage::Options) {
         label = i == kOptionsControls        ? "Controls"
+                : i == kOptionsDisplay       ? "Display..."
                 : i == kOptionsAutoLevel     ? "Auto-leveling"
                 : i == kOptionsYourAim       ? "Your gun aim"
                 : i == kOptionsEnemyAim      ? "Enemy gun aim"
                 : i == kOptionsCollisions    ? "Mid-air collisions"
                 : i == kOptionsTargeting     ? "Targeting gauge"
                 : i == kOptionsAutoTargeting ? "Auto-targeting"
-                : i == kOptionsUnits         ? "Units"
                                              : "Back";
         value = i == kOptionsAutoLevel       ? level_label(s.auto_level)
                 : i == kOptionsYourAim       ? aim_label(s.your_aim)
@@ -307,7 +330,6 @@ void row_text(const Menu& m, const Settings& s, int i, std::string& label, std::
                 : i == kOptionsCollisions    ? (s.collisions ? "On" : "Off")
                 : i == kOptionsTargeting     ? (s.targeting ? "On" : "Off")
                 : i == kOptionsAutoTargeting ? auto_targeting_label(s)
-                : i == kOptionsUnits         ? units_label(s.units)
                                              : "";
     } else {
         label = action                ? action_name(static_cast<Action>(i))
@@ -372,6 +394,7 @@ void draw_menu(SDL_Renderer* r, const Menu& m, const Settings& s, const WeaponPa
     centred(r, view_w, l.y - 20.0f,
             m.page == MenuPage::Pause      ? (m.training ? "TRAINING - PAUSED" : "PAUSED")
             : m.page == MenuPage::Options  ? "OPTIONS"
+            : m.page == MenuPage::Display  ? "DISPLAY"
             : m.page == MenuPage::Training ? "TRAINING OPTIONS"
             : m.page == MenuPage::Upgrades ? "UPGRADES"
                                            : "CONTROLS",

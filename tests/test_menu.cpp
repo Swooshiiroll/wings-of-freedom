@@ -39,7 +39,7 @@ TEST_CASE("Options: values change with left, right and select, and Back returns"
     press(m, s, MenuInput::Down, 2);
     press(m, s, MenuInput::Select);
     REQUIRE(m.page == MenuPage::Options);
-    press(m, s, MenuInput::Down); // auto-leveling
+    press(m, s, MenuInput::Down, 2); // past Display, to auto-leveling
     CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::SettingsChanged);
     CHECK(s.auto_level == AutoLevel::Assisted);
     press(m, s, MenuInput::Right);
@@ -75,9 +75,6 @@ TEST_CASE("Options: values change with left, right and select, and Back returns"
     press(m, s, MenuInput::Right); // gauge off: the choice is kept, but nothing steers
     CHECK(s.auto_targeting == AutoTargeting::Hard);
     CHECK(auto_targeting_in_use(s) == AutoTargeting::Off);
-    press(m, s, MenuInput::Down, 2); // units
-    press(m, s, MenuInput::Left);
-    CHECK(s.units == Units::Metric);
     press(m, s, MenuInput::Back);
     CHECK(m.page == MenuPage::Pause);
     CHECK(m.row == kPauseOptions);
@@ -281,4 +278,47 @@ TEST_CASE("Clicking a value's < steps back; anywhere else on the row steps on") 
     CHECK(s.auto_level == start);
     CHECK(menu_click(m, kOptionsAutoLevel, 0, s, -1) == MenuAction::SettingsChanged);
     CHECK(s.auto_level != next); // three choices: back is not on
+}
+
+TEST_CASE("Options, Display: zoom, fullscreen, units, frame rate and VSync, and back") {
+    Menu m;
+    Settings s;
+    open_options(m);
+    press(m, s, MenuInput::Down);
+    REQUIRE(m.row == kOptionsDisplay);
+    CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::None);
+    REQUIRE(m.page == MenuPage::Display);
+    CHECK(menu_rows(m.page) == kDisplayRows);
+
+    CHECK(s.zoom == Zoom::Medium);
+    CHECK(menu_input(m, MenuInput::Right, s) == MenuAction::SettingsChanged);
+    CHECK(s.zoom == Zoom::Far);
+    press(m, s, MenuInput::Right); // round again
+    CHECK(s.zoom == Zoom::Close);
+    press(m, s, MenuInput::Left);
+    CHECK(s.zoom == Zoom::Far);
+
+    press(m, s, MenuInput::Down);
+    CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::SettingsChanged);
+    CHECK(s.fullscreen);
+    press(m, s, MenuInput::Down);
+    press(m, s, MenuInput::Left);
+    CHECK(s.units == Units::Metric);
+    press(m, s, MenuInput::Down);
+    press(m, s, MenuInput::Right);
+    CHECK(s.show_fps);
+    press(m, s, MenuInput::Down);
+    press(m, s, MenuInput::Right);
+    CHECK_FALSE(s.vsync);
+    // The mouse on a "<" steps back.
+    CHECK(menu_click(m, kDisplayZoom, 0, s, -1) == MenuAction::SettingsChanged);
+    CHECK(s.zoom == Zoom::Medium);
+
+    CHECK(menu_click(m, kDisplayBack, 0, s) == MenuAction::None);
+    CHECK(m.page == MenuPage::Options);
+    CHECK(m.row == kOptionsDisplay);
+    press(m, s, MenuInput::Select);
+    press(m, s, MenuInput::Back);
+    CHECK(m.page == MenuPage::Options);
+    CHECK(m.row == kOptionsDisplay);
 }

@@ -64,10 +64,13 @@ shop, pilots, saving, other planes and eras, trucks and tanks, sound, gamepad, c
 - **Camera** (owner, 2026-11-27): your plane **stays near the middle** of the view above the
   dashboard. As you climb it rides up, at most **30 px** above the middle, while the shadow gap
   widens. The view looks a little ahead along your heading (**10 u**, at most about 15 px).
+- **Zoom** (owner, 2026-11-29): the play area is drawn at its own whole scale, by default one step
+  below the view's, so a third more of the world shows each way (`menus.md`, Display). The
+  dashboard, menus and text keep the view's scale.
 - **Screens that 270 doesn't divide evenly:** the largest whole-number scale is used. The space
   left over shows more of the world, and the HUD stays pinned to the screen edges.
 - **The window** opens at the largest whole multiple of 480x270 that fits the screen (1440x810 on
-  a 1080p screen). **F11** toggles fullscreen.
+  a 1080p screen). **F11** toggles fullscreen, which is remembered.
 
 ## Controls
 
@@ -82,6 +85,7 @@ Keyboard first. Every action can be rebound in the controls menu, and bindings a
 | Release the selected heavy weapon (bombs; rockets and missiles on later planes) | X |
 | Switch heavy weapon | C |
 | Fire extinguisher (`damage.md`) | F |
+| Zoom the play area in / out | + / - |
 | Next wave (once it's offered; see Waves) | N |
 | Next target (the targeting gauge, `dashboard.md`) | T |
 | Pause menu | Esc |
@@ -472,7 +476,8 @@ The enemy nation's real guns (`planes.md`; owner, 2026-11-27).
 - **Pause menu (Esc;** owner, 2026-11-27): also opens when the window loses focus, and from the
   run-end screen. Resume, restart run, options, main menu (`menus.md`), quit.
   - **Options:** controls, auto-leveling, your gun aim, enemy gun aim, mid-air collisions,
-    targeting gauge, auto-targeting (`dashboard.md`), units.
+    targeting gauge, auto-targeting (`dashboard.md`), and **Display** (zoom, fullscreen, units,
+    frame rate, VSync; `menus.md`).
   - **Controls:** two keys per action. Binding a key already in use moves it here; Delete clears
     one; reset to defaults. Esc and F1-F12 are reserved.
   - Menus take arrows (or W/S), Enter and Esc, and the mouse. The title and plane screens (`menus.md`) work

@@ -12,7 +12,15 @@ namespace wof {
 // (design/training.md): which page, which row is highlighted, and what keys and the mouse do. No
 // SDL; the front end draws it (game/menu_view.hpp).
 
-enum class MenuPage : std::uint8_t { Closed, Pause, Options, Controls, Training, Upgrades };
+enum class MenuPage : std::uint8_t {
+    Closed,
+    Pause,
+    Options,
+    Controls,
+    Training,
+    Upgrades,
+    Display
+};
 
 enum class MenuInput : std::uint8_t {
     Up,
@@ -71,15 +79,25 @@ enum TrainingRow : int {
 // The upgrades page: one row per upgrade, then Back.
 inline constexpr int kUpgradesBack = kUpgrades;
 inline constexpr int kUpgradesRows = kUpgrades + 1;
+// Options, Display (design/menus.md).
+enum DisplayRow : int {
+    kDisplayZoom,
+    kDisplayFullscreen,
+    kDisplayUnits,
+    kDisplayFps,
+    kDisplayVsync,
+    kDisplayBack,
+    kDisplayRows
+};
 enum OptionsRow : int {
     kOptionsControls,
+    kOptionsDisplay,
     kOptionsAutoLevel,
     kOptionsYourAim,
     kOptionsEnemyAim,
     kOptionsCollisions,
     kOptionsTargeting,
     kOptionsAutoTargeting,
-    kOptionsUnits,
     kOptionsBack,
     kOptionsRows
 };

@@ -20,13 +20,16 @@
 //                     middle of the battle area's south end, 1440,480)
 //     --overlay       developer tool: start with the F1 overlay shown
 //     --height-rule R your gun aim: forgiving, strict or auto (else settings.txt's)
-//     --menu PAGE     developer tool: start with a menu page open (pause, options, controls), or
+//     --menu PAGE     developer tool: start with a menu page open (pause, options, display,
+//     controls), or
 //                     with --shot, hangar: the hangar
 //     --upgrades LIST developer tool: fly with upgrades (all, or guns,engine,fuel,armour,bombs,
 //                     sight,suppression,bottle); nothing is saved
 //     --points N      developer tool: the hangar with N points; nothing is saved
 //     --unlock-all    developer tool: the hangar with every plane and upgrade; nothing is saved
 //     --units U       arrows and banners in nation, imperial or metric units (else settings.txt)
+//     --zoom Z        the play area: close, medium or far (else settings.txt); a screenshot is
+//                     composed as on a 1080p screen
 //     --targets       developer tool: start with the practice targets (also F2)
 //     --auto-target M developer tool: auto-targeting off, slight or hard (else settings.txt)
 //     --wave N        developer tool: the first wave is wave N
@@ -151,6 +154,8 @@ struct Options {
     const char* sprite_sheet = nullptr;
     int sheet_step = kFullSizeStep; // --sprite-scale
     bool has_units = false;         // --units: for arrows and banners
+    bool has_zoom = false;          // --zoom: the play area
+    Zoom zoom = Zoom::Medium;
     Units units = Units::Nation;
     bool training = false;     // --training: straight to the range
     std::string range_choices; // --range name=value,...: over settings.txt's range
@@ -275,12 +280,14 @@ int parse_options(int argc, char** argv, Options& out) {
             out.menu = page == "pause"      ? MenuPage::Pause
                        : page == "options"  ? MenuPage::Options
                        : page == "controls" ? MenuPage::Controls
+                       : page == "display"  ? MenuPage::Display
                        : page == "training" ? MenuPage::Training
                        : page == "upgrades" ? MenuPage::Upgrades
                                             : MenuPage::Closed;
             if (out.menu == MenuPage::Closed && !out.show_hangar && !out.show_front) {
-                std::fprintf(stderr, "--menu takes title, modes, pause, options, controls, "
-                                     "hangar, training-hangar, training or upgrades\n");
+                std::fprintf(stderr,
+                             "--menu takes title, modes, pause, options, display, controls, "
+                             "hangar, training-hangar, training or upgrades\n");
                 return 2;
             }
         } else if (std::strcmp(argv[i], "--upgrades") == 0 && has_value) {
@@ -347,6 +354,12 @@ int parse_options(int argc, char** argv, Options& out) {
                 std::fprintf(stderr, "--auto-target takes off, slight or hard\n");
                 return 2;
             }
+        } else if (std::strcmp(argv[i], "--zoom") == 0 && has_value) {
+            out.has_zoom = parse_zoom(argv[++i], out.zoom);
+            if (!out.has_zoom) {
+                std::fprintf(stderr, "--zoom takes close, medium or far\n");
+                return 2;
+            }
         } else if (std::strcmp(argv[i], "--units") == 0 && has_value) {
             const std::string v = argv[++i];
             out.has_units = v == "nation" || v == "imperial" || v == "metric";
@@ -365,7 +378,7 @@ int parse_options(int argc, char** argv, Options& out) {
                          "[--targets] [--wave N] [--menu pause|options|controls] [--fire] [--bomb] "
                          "[--nation us|de] [--plane ID] [--upgrades LIST] [--points N] "
                          "[--unlock-all] "
-                         "[--units nation|imperial|metric] "
+                         "[--units nation|imperial|metric] [--zoom close|medium|far] "
                          "[--auto-target off|slight|hard] "
                          "[--sprite-sheet FILE.png] "
                          "[--sprite-scale PCT] "
@@ -381,13 +394,17 @@ std::uint64_t random_seed() {
     return splitmix64(SDL_GetPerformanceCounter() ^ (SDL_GetTicksNS() << 17u));
 }
 
-// The window's view: its scale and size, and the render target the world is drawn into.
-// Recreated whenever the window's pixel size changes the fit.
+// The window's view: its scale and size, and its render targets. The play area (the world, above
+// the dashboard) has its own at its zoom's scale; the dashboard, menus and text are drawn on the
+// view's, see-through over the play area and laid on top. Recreated whenever the window's pixel
+// size or the zoom changes a fit.
 struct Screen {
     int out_w = 0;
     int out_h = 0;
     ViewFit fit{};
     SDL_Texture* target = nullptr;
+    ViewFit world{}; // the play area's
+    SDL_Texture* play = nullptr;
     // The zoomed-out ground is drawn here at full size first (4 times the view, for a quarter size
     // from the ceiling), then shrunk smoothly into the view, by halves below half size.
     SDL_Texture* ground = nullptr;
@@ -396,14 +413,18 @@ struct Screen {
     int ground_h = 0;
 };
 
-bool refresh_screen(SDL_Renderer* r, Screen& s) {
+// `shot_scale`: the scale a screenshot is composed at, standing in for the window's (0: none).
+bool refresh_screen(SDL_Renderer* r, Screen& s, Zoom zoom, int shot_scale) {
     int w = 0;
     int h = 0;
     SDL_GetRenderOutputSize(r, &w, &h);
     s.out_w = w;
     s.out_h = h;
     const ViewFit fit = fit_view(w, h);
-    if (s.target != nullptr && fit.w == s.fit.w && fit.h == s.fit.h) {
+    const int scale = shot_scale > 0 ? shot_scale : fit.scale;
+    const ViewFit world =
+        fit_world({scale, fit.w, fit.h}, shot_scale > 0 ? fit.w * shot_scale : w, kPanelH, zoom);
+    if (s.target != nullptr && fit.w == s.fit.w && fit.h == s.fit.h && world == s.world) {
         s.fit = fit;
         return true;
     }
@@ -411,6 +432,7 @@ bool refresh_screen(SDL_Renderer* r, Screen& s) {
         SDL_DestroyTexture(s.target);
     }
     s.fit = fit;
+    s.world = world;
     s.target =
         SDL_CreateTexture(r, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, fit.w, fit.h);
     if (s.target == nullptr) {
@@ -418,6 +440,19 @@ bool refresh_screen(SDL_Renderer* r, Screen& s) {
         return false;
     }
     SDL_SetTextureScaleMode(s.target, SDL_SCALEMODE_NEAREST);
+    // What's drawn on it over a clear target comes out premultiplied.
+    SDL_SetTextureBlendMode(s.target, SDL_BLENDMODE_BLEND_PREMULTIPLIED);
+    if (s.play != nullptr) {
+        SDL_DestroyTexture(s.play);
+    }
+    s.play =
+        SDL_CreateTexture(r, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, world.w, world.h);
+    if (s.play == nullptr) {
+        SDL_Log("play area target %dx%d failed: %s", world.w, world.h, SDL_GetError());
+        return false;
+    }
+    SDL_SetTextureScaleMode(s.play, SDL_SCALEMODE_NEAREST);
+    SDL_SetTextureBlendMode(s.play, SDL_BLENDMODE_NONE);
     if (s.ground != nullptr) {
         SDL_DestroyTexture(s.ground);
     }
@@ -426,8 +461,8 @@ bool refresh_screen(SDL_Renderer* r, Screen& s) {
     }
     // Wide enough for the view at a quarter size, with a margin so smoothing never reaches past
     // what was drawn.
-    s.ground_w = fit.w * 4 + 12;
-    s.ground_h = fit.h * 4 + 12;
+    s.ground_w = world.w * 4 + 12;
+    s.ground_h = world.h * 4 + 12;
     s.ground = SDL_CreateTexture(r, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, s.ground_w,
                                  s.ground_h);
     s.ground_half = SDL_CreateTexture(r, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET,
@@ -475,7 +510,7 @@ void draw_ground(SDL_Renderer* r, const Screen& s, game::GroundView& ground, con
         source = s.ground_half;
         src = half;
     }
-    SDL_SetRenderTarget(r, s.target);
+    SDL_SetRenderTarget(r, s.play);
     const SDL_FRect dst{(static_cast<float>(origin.x) - xf.focus.x) * k + xf.cx,
                         (static_cast<float>(origin.y) - xf.focus.y) * k + xf.cy,
                         static_cast<float>(w) * k, static_cast<float>(h) * k};
@@ -1426,12 +1461,30 @@ int main(int argc, char** argv) {
         if (opts.has_units) {
             settings.units = opts.units;
         }
+        if (opts.has_zoom) {
+            settings.zoom = opts.zoom;
+        }
+        // The window and screen-sync as chosen (design/menus.md, Display).
+        const auto apply_display = [&]() {
+            if (tool_mode) {
+                return;
+            }
+            const bool full = (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != 0;
+            if (full != settings.fullscreen) {
+                SDL_SetWindowFullscreen(window, settings.fullscreen);
+            }
+            SDL_SetRenderVSync(renderer, settings.vsync ? 1 : 0);
+        };
+        apply_display();
         if (opts.has_auto_target) {
             settings.auto_targeting = opts.auto_target;
         }
         Screen screen;
-        // The rows of the view the world has, above the dashboard.
-        const auto world_height = [&]() { return std::max(60, screen.fit.h - kPanelH); };
+        // The rows of the play area.
+        const auto world_height = [&]() { return screen.world.h; };
+        const auto refresh = [&]() {
+            return refresh_screen(renderer, screen, settings.zoom, shot_mode ? kShotScale : 0);
+        };
         // The ground's size seen from a height, for the camera.
         const auto ground_size = [&](float z) {
             return ground_zoom(z, tuning.rules.flight.ceiling_u, tuning.look.zoom_at_ceiling);
@@ -1533,7 +1586,7 @@ int main(int argc, char** argv) {
             effects.clear();
             own_blast_s = 0.0f;
         };
-        if (exit_code == 0 && !refresh_screen(renderer, screen)) {
+        if (exit_code == 0 && !refresh()) {
             exit_code = 1;
         }
         new_run();
@@ -1554,9 +1607,6 @@ int main(int argc, char** argv) {
 
         FixedStep step(kTickNs, kMaxTicksPerFrame);
         Uint64 last = SDL_GetTicksNS();
-        Uint64 fps_since = last;
-        int fps_frames = 0;
-        int fps = 0;
         bool running = exit_code == 0;
 
         // Training's planes: yours, the enemy's, and the drones'.
@@ -1618,6 +1668,7 @@ int main(int argc, char** argv) {
                 running = false;
             } else if (action == MenuAction::SettingsChanged && !shot_mode) {
                 save_settings(settings, settings_path);
+                apply_display();
             } else if (action == MenuAction::StartTraining) {
                 start_training();
             } else if (action == MenuAction::LeaveTraining) {
@@ -1694,6 +1745,13 @@ int main(int argc, char** argv) {
                 save_progress(progress, progress_path);
             }
         };
+        const auto toggle_fullscreen = [&]() {
+            settings.fullscreen = (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) == 0;
+            apply_display();
+            if (!shot_mode) {
+                save_settings(settings, settings_path);
+            }
+        };
         const auto hangar_press = [&]() {
             hangar_do(training_hangar ? hangar_select_training(hangar, nation, settings.range)
                                       : hangar_select(hangar, my_progress(), tuning.rules.price));
@@ -1717,8 +1775,7 @@ int main(int argc, char** argv) {
             } else if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) {
                 const SDL_Scancode key = e.key.scancode;
                 if (key == SDL_SCANCODE_F11) {
-                    const bool full = (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != 0;
-                    SDL_SetWindowFullscreen(window, !full);
+                    toggle_fullscreen();
                 } else if (key == SDL_SCANCODE_UP || key == SDL_SCANCODE_W) {
                     hangar_move(hangar, -1);
                 } else if (key == SDL_SCANCODE_DOWN || key == SDL_SCANCODE_S) {
@@ -1766,8 +1823,7 @@ int main(int argc, char** argv) {
             } else if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) {
                 const SDL_Scancode key = e.key.scancode;
                 if (key == SDL_SCANCODE_F11) {
-                    const bool full = (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != 0;
-                    SDL_SetWindowFullscreen(window, !full);
+                    toggle_fullscreen();
                 } else if (key == SDL_SCANCODE_UP || key == SDL_SCANCODE_W) {
                     front_move(front, -1);
                 } else if (key == SDL_SCANCODE_DOWN || key == SDL_SCANCODE_S) {
@@ -1807,20 +1863,58 @@ int main(int argc, char** argv) {
                 }
             }
         };
-        // The view target to the window, at the whole-number scale, from the top-left (the last
-        // partial art pixel is cropped).
-        // The view to the window (or a screenshot) at `scale`.
+        // The view to the window (or a screenshot) at `scale`, from the top-left (the last partial
+        // art pixel is cropped): the play area at its own scale first, when it's showing.
+        bool playing = false;
         const auto compose = [&](SDL_Texture* into, int scale) {
             SDL_SetRenderTarget(renderer, into);
             SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
             SDL_RenderClear(renderer);
+            if (playing) {
+                const SDL_FRect world{0.0f, 0.0f,
+                                      static_cast<float>(screen.world.w * screen.world.scale),
+                                      static_cast<float>(screen.world.h * screen.world.scale)};
+                SDL_RenderTexture(renderer, screen.play, nullptr, &world);
+            }
             const SDL_FRect dst{0.0f, 0.0f, static_cast<float>(screen.fit.w * scale),
                                 static_cast<float>(screen.fit.h * scale)};
             SDL_RenderTexture(renderer, screen.target, nullptr, &dst);
         };
+        // Frames shown in the last second, and the counter at the top right.
+        int fps = 0;
+        int fps_frames = 0;
+        Uint64 fps_since = SDL_GetTicksNS();
+        const auto count_frame = [&]() {
+            const Uint64 at = SDL_GetTicksNS();
+            ++fps_frames;
+            if (at - fps_since >= 1'000'000'000) {
+                fps = fps_frames;
+                fps_frames = 0;
+                fps_since = at;
+            }
+            if (settings.show_fps) {
+                const std::string text = format("%d FPS", fps);
+                SDL_SetRenderTarget(renderer, screen.target);
+                draw_text_block(
+                    renderer,
+                    static_cast<float>(screen.fit.w - 8 * static_cast<int>(text.size()) - 8), 0.0f,
+                    {text}, SDL_Color{236, 232, 200, 255});
+            }
+        };
+        Uint64 presented = 0;
         const auto present = [&]() {
+            count_frame();
             compose(nullptr, screen.fit.scale);
             SDL_RenderPresent(renderer);
+            // Without screen-sync, no faster than 240 a second.
+            if (!settings.vsync) {
+                constexpr Uint64 kFrameNs = 1'000'000'000 / 240;
+                const Uint64 taken = SDL_GetTicksNS() - presented;
+                if (taken < kFrameNs) {
+                    SDL_DelayPrecise(kFrameNs - taken);
+                }
+            }
+            presented = SDL_GetTicksNS();
         };
         // --shot: the same at four times, 1920 x 1080 from the 480 x 270 view.
         const auto save_shot = [&]() {
@@ -1846,6 +1940,13 @@ int main(int argc, char** argv) {
                 const bool in_menu = menu.page != MenuPage::Closed;
                 if (e.type == SDL_EVENT_QUIT) {
                     running = false;
+                } else if (e.type == SDL_EVENT_WINDOW_ENTER_FULLSCREEN ||
+                           e.type == SDL_EVENT_WINDOW_LEAVE_FULLSCREEN) {
+                    const bool full = e.type == SDL_EVENT_WINDOW_ENTER_FULLSCREEN;
+                    if (!tool_mode && settings.fullscreen != full) {
+                        settings.fullscreen = full;
+                        save_settings(settings, settings_path);
+                    }
                 } else if (at_front && !in_menu) {
                     front_event(e);
                 } else if (in_hangar && !in_menu) {
@@ -1874,8 +1975,7 @@ int main(int argc, char** argv) {
                     if (e.key.key == SDLK_F1) {
                         overlay = !overlay;
                     } else if (e.key.key == SDLK_F11) {
-                        const bool full = (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != 0;
-                        SDL_SetWindowFullscreen(window, !full);
+                        toggle_fullscreen();
                     } else if (in_menu) {
                         MenuAction action = MenuAction::None;
                         if (menu.capturing) {
@@ -1920,6 +2020,15 @@ int main(int argc, char** argv) {
                     } else if (run_over && (e.key.key == SDLK_RETURN ||
                                             e.key.key == SDLK_KP_ENTER || e.key.key == SDLK_R)) {
                         new_run();
+                    } else if (game::is_key(settings.keys, Action::ZoomIn, e.key.scancode) ||
+                               game::is_key(settings.keys, Action::ZoomOut, e.key.scancode)) {
+                        const bool in = game::is_key(settings.keys, Action::ZoomIn, e.key.scancode);
+                        settings.zoom = zoom_step(settings.zoom, in ? -1 : 1);
+                        apply_menu(MenuAction::SettingsChanged);
+                        banner = settings.zoom == Zoom::Close ? "ZOOM: CLOSE"
+                                 : settings.zoom == Zoom::Far ? "ZOOM: FAR"
+                                                              : "ZOOM: MEDIUM";
+                        banner_s = 2.0f;
                     } else if (game::is_key(settings.keys, Action::SwitchHeavy, e.key.scancode)) {
                         switch_pressed = true;
                     } else if (game::is_key(settings.keys, Action::NextWave, e.key.scancode)) {
@@ -1931,7 +2040,7 @@ int main(int argc, char** argv) {
                     }
                 }
             }
-            if (!refresh_screen(renderer, screen)) {
+            if (!refresh()) {
                 exit_code = 1;
                 break;
             }
@@ -1942,6 +2051,7 @@ int main(int argc, char** argv) {
             }
 
             if (at_front || in_hangar) {
+                playing = false;
                 SDL_SetRenderTarget(renderer, screen.target);
                 if (at_front) {
                     game::draw_front(renderer, front, screen.fit.w, screen.fit.h);
@@ -2104,27 +2214,20 @@ int main(int argc, char** argv) {
             }
             const float alpha = shot_mode ? 1.0f : step.alpha();
 
-            ++fps_frames;
-            if (now - fps_since >= 1'000'000'000) {
-                fps = fps_frames;
-                fps_frames = 0;
-                fps_since = now;
-            }
-
-            // The world into the view target: 1:1 in art pixels at your height, the ground
-            // shrinking as you climb and everything else by its depth (design/planes.md).
-            // The world fills the view above the dashboard.
+            // The world into the play area's target: 1:1 in its art pixels at your height, the
+            // ground shrinking as you climb and everything else by its depth (design/planes.md).
             const ViewFit& fit = screen.fit;
-            const int world_h = world_height();
+            const ViewFit& area = screen.world;
+            const int ui_h = std::max(60, fit.h - kPanelH); // the view above the dashboard
             const Body plane = between(previous[0], world.bodies[0], alpha);
             const ViewXf xf =
                 make_view(camera.focus(alpha), plane.z, tuning.rules.flight.ceiling_u,
-                          tuning.look.zoom_at_ceiling, fit.w, world_h, camera.drop(alpha));
+                          tuning.look.zoom_at_ceiling, area.w, area.h, camera.drop(alpha));
             sprites.pump();
-            SDL_SetRenderTarget(renderer, screen.target);
+            SDL_SetRenderTarget(renderer, screen.play);
             SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
             SDL_RenderClear(renderer);
-            draw_ground(renderer, screen, ground, xf, fit.w, world_h);
+            draw_ground(renderer, screen, ground, xf, area.w, area.h);
             SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
             // The enemies (bodies 1 on), partway between ticks like the player.
             std::vector<Body> enemies;
@@ -2147,7 +2250,14 @@ int main(int argc, char** argv) {
                 draw_target_bracket(renderer, xf, enemies[static_cast<std::size_t>(locked) - 1],
                                     auto_holding);
             }
-            draw_enemy_arrows(renderer, xf, plane, enemies, fit.w, world_h, locked);
+            draw_enemy_arrows(renderer, xf, plane, enemies, area.w, area.h, locked);
+
+            // The view over it, clear above the dashboard.
+            playing = true;
+            SDL_SetRenderTarget(renderer, screen.target);
+            SDL_SetRenderDrawColor(renderer, 0, 0, 0, 0);
+            SDL_RenderClear(renderer);
+            SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
 
             // The dashboard: every gauge and warning (design/dashboard.md), in your plane's
             // nation's style (in training that can be the other one).
@@ -2231,11 +2341,11 @@ int main(int argc, char** argv) {
                     for (char& c : how) {
                         c = c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c;
                     }
-                    draw_text_centred(renderer, fit.w, static_cast<float>(world_h) * 0.5f - 16.0f,
+                    draw_text_centred(renderer, fit.w, static_cast<float>(ui_h) * 0.5f - 16.0f,
                                       {"FLIGHT OVER: " + how, "", "ENTER: FLY AGAIN   ESC: MENU"},
                                       SDL_Color{255, 236, 170, 255});
                 } else {
-                    game::draw_summary(renderer, summary, fit.w, world_h);
+                    game::draw_summary(renderer, summary, fit.w, ui_h);
                 }
             }
 
@@ -2247,8 +2357,8 @@ int main(int argc, char** argv) {
                 draw_text_block(
                     renderer, 0.0f, 0.0f,
                     {format("Wings of Freedom %s  %d fps  %s", WOF_VERSION, fps, backend),
-                     format("window %dx%d  scale %dx  view %dx%d", screen.out_w, screen.out_h,
-                            fit.scale, fit.w, fit.h),
+                     format("window %dx%d  view %dx %dx%d  play %dx %dx%d", screen.out_w,
+                            screen.out_h, fit.scale, fit.w, fit.h, area.scale, area.w, area.h),
                      format("camera %.0f,%.0f  ground %.2f  lead %.0f,%.0f u",
                             static_cast<double>(xf.focus.x), static_cast<double>(xf.focus.y),
                             static_cast<double>(xf.scale_at(0.0f)),
@@ -2294,6 +2404,9 @@ int main(int argc, char** argv) {
         }
         if (screen.target != nullptr) {
             SDL_DestroyTexture(screen.target);
+        }
+        if (screen.play != nullptr) {
+            SDL_DestroyTexture(screen.play);
         }
         if (screen.ground != nullptr) {
             SDL_DestroyTexture(screen.ground);

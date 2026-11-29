@@ -11,6 +11,7 @@
 #include "core/range_setup.hpp"
 #include "core/targeting.hpp"
 #include "core/units.hpp"
+#include "core/view.hpp"
 #include "core/weapons.hpp"
 
 namespace wof {
@@ -31,8 +32,10 @@ enum class Action : std::uint8_t {
     NextWave,   // call the next wave, once it can be
     NextTarget, // move the targeting gauge's lock on
     Extinguish, // the fire extinguisher (design/damage.md)
+    ZoomIn,     // the play area closer
+    ZoomOut,
 };
-inline constexpr std::size_t kActions = 12;
+inline constexpr std::size_t kActions = 14;
 [[nodiscard]] const char* action_name(Action a) noexcept; // "Turn left"
 
 inline constexpr int kNoKey = 0;
@@ -55,7 +58,8 @@ inline constexpr int kKeysVersion = 2;
 inline constexpr int kKeySlots = 2;
 
 // Left/Right turn, Up dive, Down climb, Shift/Ctrl throttle (left and right), Z guns, X heavy,
-// C switch heavy, F extinguisher, N next wave, T next target.
+// C switch heavy, F extinguisher, N next wave, T next target, = and - (and the keypad's + and -)
+// zoom.
 [[nodiscard]] KeyBindings default_keys() noexcept;
 
 // Esc and F1-F12 belong to the menus and developer tools.
@@ -82,6 +86,11 @@ struct Settings {
     RangeSetup range;                                  // what the training range has on it
     Units units = Units::Nation;                       // for arrows and banners
     Nation nation = Nation::US;                        // last chosen on the plane screen
+    // Options, Display (design/menus.md).
+    Zoom zoom = Zoom::Medium; // the play area
+    bool fullscreen = false;
+    bool show_fps = false;
+    bool vsync = true;
     KeyBindings keys = default_keys();
 
     friend constexpr bool operator==(const Settings&, const Settings&) = default;
