@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "core/hitbox.hpp"
 #include "core/world.hpp"
 
 #include <doctest/doctest.h>
@@ -396,4 +397,65 @@ TEST_CASE("Your rounds follow your aim rule, an AI pilot's the enemy's") {
         CAPTURE(ai);
         CHECK((w.targets[0].hits > 0) == ai);
     }
+}
+
+TEST_CASE("The wings are part of the target; a round out to one side strikes that wing") {
+    const Rules r;
+    Body b = new_plane(r, PlaneId::P26A, 1000.0f, 1000.0f, 0.0f); // heading north
+    const WingShape& w = wing_shape(plane_type(b.type).model);
+    CHECK(w.span > r.weapon.hit_radius_u); // the tips reach past the body
+    const auto shot = [&](float offset) {  // flying north, `offset` east of the middle
+        return plane_hit(b, r.weapon, 1000.0f + offset, 980.0f, 1000.0f + offset, 1020.0f);
+    };
+    REQUIRE(shot(0.5f));
+    CHECK_FALSE(shot(0.5f)->part); // near the body: by the odds
+    REQUIRE(shot(6.0f));
+    CHECK(shot(6.0f)->part == Part::RightWing);
+    REQUIRE(shot(-(w.span - 0.5f))); // out by the tip, where the body alone missed
+    CHECK(shot(-(w.span - 0.5f))->part == Part::LeftWing);
+    CHECK_FALSE(shot(w.span + 1.0f));
+    b.damage.left_wing = 0.0f; // gone: nothing out there to hit
+    CHECK_FALSE(shot(-(w.span - 0.5f)));
+    b.damage.left_wing = 40.0f;
+    b.heading_deg = 90.0f; // turned: the wings now run north and south
+    CHECK_FALSE(shot(w.span - 0.5f));
+    const auto across = plane_hit(b, r.weapon, 980.0f, 1000.0f - (w.span - 0.5f), 1020.0f,
+                                  1000.0f - (w.span - 0.5f));
+    REQUIRE(across);
+    CHECK(across->part == Part::RightWing); // south of an east-bound plane is its right
+}
+
+TEST_CASE("A twin's nacelle out on the wing takes the engine hit") {
+    const Rules r;
+    const Body b = new_plane(r, PlaneId::He111B2, 1000.0f, 1000.0f, 0.0f);
+    const WingShape& w = wing_shape(plane_type(b.type).model);
+    REQUIRE(w.engine_out > 0.0f);
+    const float nacelle = (w.engine_in + w.engine_out) * 0.5f;
+    const auto shot = [&](float offset) {
+        return plane_hit(b, r.weapon, 1000.0f + offset, 970.0f, 1000.0f + offset, 1030.0f);
+    };
+    REQUIRE(shot(-nacelle));
+    CHECK(shot(-nacelle)->part == Part::Engine);
+    REQUIRE(shot(nacelle));
+    CHECK(shot(nacelle)->part == Part::Engine2);
+    REQUIRE(shot(w.span - 1.0f));
+    CHECK(shot(w.span - 1.0f)->part == Part::RightWing);
+}
+
+TEST_CASE("A round fired at a wingtip hits and damages that wing") {
+    const Rules r = fifty_rules();
+    World w = one_plane(r);
+    Body other = w.bodies[0];
+    const WingShape& shape = wing_shape(plane_type(other.type).model);
+    other.x += shape.span - 0.5f; // its left tip is on your line of fire
+    other.y = 2150.0f;
+    other.speed_u_s = 0.0f;
+    other.throttle = 0.0f;
+    other.x = w.bodies[0].x + shape.span - 0.5f;
+    w.bodies.push_back(other);
+    Event hit;
+    REQUIRE(run_until(w, fire(true), 20, r, EventKind::RoundHitPlane, hit));
+    CHECK(hit.who == 1);
+    CHECK(static_cast<Part>(hit.part) == Part::LeftWing);
+    CHECK(w.bodies[1].damage.left_wing < r.damage.wing_hp);
 }

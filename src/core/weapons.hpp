@@ -48,7 +48,8 @@ struct WeaponParams {
     }};
     int tracer_every = 3;         // one round in this many, per gun, is a tracer
     float muzzle_u = 9.0f;        // rounds start this far ahead of the plane's centre
-    float hit_radius_u = 8.0f;    // a plane's size, for rounds
+    float hit_radius_u = 8.0f;    // a plane's body, for rounds; its wings reach further
+    float body_half_u = 4.0f;     // passing further out than this, a round strikes a wing
     float strafe_radius_u = 6.0f; // rounds landing this close to a ground target's edge hit it
     float band_forgiving_u = 10.0f;
     float band_strict_u = 3.0f;

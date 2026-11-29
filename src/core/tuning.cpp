@@ -26,7 +26,7 @@ struct IntKey {
 };
 
 // Every value, in the file's order. The int ranges match validate(GroundParams&).
-constexpr std::array<FloatKey, 120> kFloats = {{
+constexpr std::array<FloatKey, 121> kFloats = {{
     {"Camera: how far ahead it looks (u), and how fast that swings round after a turn (per s)",
      "camera.lead_u", [](Tuning& t) -> float& { return t.camera.lead_u; }, 0.0f, 400.0f},
     {nullptr, "camera.lead_ease", [](Tuning& t) -> float& { return t.camera.lead_ease; }, 0.1f,
@@ -106,10 +106,13 @@ constexpr std::array<FloatKey, 120> kFloats = {{
     {nullptr, "calibre.cannon.life_s",
      [](Tuning& t) -> float& { return t.rules.weapon.calibres[2].life_s; }, 0.05f, 10.0f},
     {"Weapons: where rounds start (u), plane size for hits (u), strafing reach (u), height bands "
-     "(u, degrees), bombs (ripple s, drop u), a 100 lb bomb's blast (u, damage)",
+     "(u, degrees), bombs (ripple s, drop u), a 100 lb bomb's blast (u, damage); body_half_u: a "
+     "round passing further out than this strikes a wing",
      "weapon.muzzle_u", [](Tuning& t) -> float& { return t.rules.weapon.muzzle_u; }, 0.0f, 40.0f},
     {nullptr, "weapon.hit_radius_u",
      [](Tuning& t) -> float& { return t.rules.weapon.hit_radius_u; }, 0.5f, 100.0f},
+    {nullptr, "weapon.body_half_u", [](Tuning& t) -> float& { return t.rules.weapon.body_half_u; },
+     0.0f, 100.0f},
     {nullptr, "weapon.strafe_radius_u",
      [](Tuning& t) -> float& { return t.rules.weapon.strafe_radius_u; }, 0.0f, 100.0f},
     {nullptr, "weapon.band_forgiving_u",

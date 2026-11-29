@@ -1,5 +1,7 @@
 #include "core/targeting.hpp"
 
+#include "core/hitbox.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -124,8 +126,13 @@ AimSolution aim_at(const World& w, const Rules& rules, std::size_t me, int targe
 
     // Would a round fired now hit? It runs along the nose: how far it passes beside the spot, and
     // above or below it, against the gunnery height rule.
-    const float beside = across * std::sin(std::abs(s.turn_deg) * kToRad);
-    if (beside > rules.weapon.hit_radius_u * plane_type(them.type).size) {
+    Body there_it_is = them;
+    there_it_is.x = ax;
+    there_it_is.y = ay;
+    const float reach = across + 60.0f; // past the far wingtip
+    const float nose = self.heading_deg * kToRad;
+    if (!plane_hit(there_it_is, rules.weapon, self.x, self.y, self.x + std::sin(nose) * reach,
+                   self.y + std::cos(nose) * reach)) {
         return s;
     }
     if (rules.height_rule == HeightRule::AutoAim) {

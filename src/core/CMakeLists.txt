@@ -21,6 +21,7 @@ add_library(wof_core STATIC
   raster.cpp
   score.cpp
   settings.cpp
+  hitbox.cpp
   targeting.cpp
   targets.cpp
   training.cpp

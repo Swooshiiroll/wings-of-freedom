@@ -171,9 +171,13 @@ The simulation runs at a fixed **60 ticks per second**.
   its place.)*
 - **Every 3rd round is a tracer** (owner, 2026-11-26), drawn as a short streak. The others are
   invisible but hit all the same.
-- **Hitting a plane:** a round's path passes within **8 u** of it on the ground, and the round is
-  within the height rule's band there. Hits are tested along the whole path each tick, so fast
-  rounds can't skip through.
+- **Hitting a plane:** a round's path passes within **8 u** of it on the ground, or crosses its
+  wings out to their tips (as its model has them; owner, 2026-11-29), and the round is within the
+  height rule's band there. Hits are tested along the whole path each tick, so fast rounds can't
+  skip through. Every plane, yours too.
+  - A round passing more than **4 u** out to one side strikes **that wing** (on a twin, its
+    engine where the nacelle is), so aiming at a wing can shoot it off. Nearer the middle, the
+    part is chosen by the odds below. A lost wing can't be hit.
 - **Strafing:** rounds that reach the ground hit ground targets within **6 u** of their edge.
 
 ### The height rule for gunnery (options menu)

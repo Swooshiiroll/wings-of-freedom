@@ -1,11 +1,14 @@
 #include "core/weapons.hpp"
 
+#include <optional>
+
 #include <algorithm>
 #include <cmath>
 #include <numbers>
 #include <utility>
 #include <vector>
 
+#include "core/hitbox.hpp"
 #include "core/iso.hpp"
 #include "core/world.hpp"
 
@@ -334,15 +337,16 @@ void move_projectiles(World& w, const Rules& rules) {
         const float z1 = r.z + r.vz * kTickSeconds;
         r.life_s -= kTickSeconds;
 
-        // The first plane or drone along this tick's path, within the hit radius on the ground
-        // and the height band there.
+        // The first plane (body or wing, core/hitbox.hpp) or drone (the hit radius) along this
+        // tick's path across the ground, within the height band there.
         float best_t = 2.0f;
         int hit_body = -1;
         int hit_drone = -1;
-        const auto test = [&](float tx, float ty, float tz, float size = 1.0f) {
+        std::optional<Part> struck; // out on a wing: what it hit
+        const auto test = [&](float tx, float ty, float tz) {
             const Approach a = closest(r.x, r.y, x1, y1, tx, ty);
             const float z_there = r.z + (z1 - r.z) * a.t;
-            return a.dist <= p.hit_radius_u * size && std::abs(z_there - tz) <= band && a.t < best_t
+            return a.dist <= p.hit_radius_u && std::abs(z_there - tz) <= band && a.t < best_t
                        ? a.t
                        : -1.0f;
         };
@@ -351,9 +355,11 @@ void move_projectiles(World& w, const Rules& rules) {
             if (static_cast<int>(j) == r.owner || o.outcome != Outcome::Flying) {
                 continue; // a plane's own rounds never hit it
             }
-            if (const float t = test(o.x, o.y, o.z, plane_type(o.type).size); t >= 0.0f) {
-                best_t = t;
+            const auto hit = plane_hit(o, p, r.x, r.y, x1, y1);
+            if (hit && std::abs(r.z + (z1 - r.z) * hit->t - o.z) <= band && hit->t < best_t) {
+                best_t = hit->t;
                 hit_body = static_cast<int>(j);
+                struck = hit->part;
                 hit_drone = -1;
             }
         }
@@ -376,7 +382,8 @@ void move_projectiles(World& w, const Rules& rules) {
             Body& target = w.bodies[static_cast<std::size_t>(hit_body)];
             const float damage = r.damage;
             const DamageParams& dp = plane_of(rules, target).damage;
-            const Part part = pick_part(target, hit_from(target, -r.vx, -r.vy), dp, w.rng);
+            const Part part =
+                struck ? *struck : pick_part(target, hit_from(target, -r.vx, -r.vy), dp, w.rng);
             apply_hit(target, part, damage, dp);
             Event e{EventKind::RoundHitPlane, hit_body, r.owner, hx, hy, hz, damage};
             e.part = static_cast<std::int8_t>(part);
