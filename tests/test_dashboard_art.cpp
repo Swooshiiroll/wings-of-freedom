@@ -245,7 +245,11 @@ TEST_CASE("The damage diagram fills the body with the fuselage's colour; the pil
     CHECK(pixels(1.0f) < whole - 60);
     set(Part::Fuselage, 0.0f);
     CHECK(pixels(0.1f) == 0);
+    CHECK(pixels(0.0f) > 60); // gone: the body turns grey, still there
     set(Part::Fuselage, 1.0f);
+    set(Part::LeftWing, 0.0f);
+    CHECK(pixels(0.0f) > 20); // so does a lost wing
+    set(Part::LeftWing, 1.0f);
     set(Part::Cockpit, 0.4f);
     const Canvas c = p.paint(s);
     CHECK(count(c, damage_tint(0.4f), box) == (light.w - 2) * (light.h - 2));
@@ -257,7 +261,7 @@ TEST_CASE("Damage shades smoothly from green through yellow and orange to red") 
     CHECK(damage_tint(2.0f / 3.0f) == rgb(236, 214, 70));
     CHECK(damage_tint(1.0f / 3.0f) == rgb(242, 138, 46));
     CHECK(damage_tint(0.001f) == rgb(234, 62, 46));
-    CHECK(damage_tint(0.0f) == rgb(70, 70, 70));
+    CHECK(damage_tint(0.0f) == rgb(112, 112, 112));
     // Every rifle round on a 40 HP part (5%) changes the colour.
     for (int hits = 0; hits < 19; ++hits) {
         CAPTURE(hits);

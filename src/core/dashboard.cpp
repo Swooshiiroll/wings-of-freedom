@@ -58,7 +58,7 @@ float gauge_angle(float share) noexcept {
 
 Colour damage_tint(float health) noexcept {
     if (health <= 0.0f) {
-        return rgb(70, 70, 70);
+        return rgb(112, 112, 112); // gone: grey, still to be seen on the dark box
     }
     // Green when whole, yellow at two thirds, orange at a third, red at the last.
     struct Stop {
