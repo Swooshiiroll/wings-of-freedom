@@ -50,16 +50,36 @@ struct Sprite {
 inline constexpr std::uint32_t kOutline = 0xff1a1c14u;
 inline constexpr std::uint32_t kShadow = 0x60000000u; // black at 38%
 
+// How worn each wing looks: 0 whole, 1 a few bullet holes, 2 more, 3 holed with pieces torn out
+// of the trailing edge and the tip (design/damage.md). Painted in the wing's own frame, so the
+// marks stay put on it whatever the attitude.
+struct WingWear {
+    std::uint8_t left = 0;
+    std::uint8_t right = 0;
+
+    [[nodiscard]] constexpr bool any() const noexcept { return left > 0 || right > 0; }
+    friend constexpr bool operator==(const WingWear&, const WingWear&) = default;
+};
+
+// The wear for a wing's health left (0..1): from a quarter, half and three quarters damaged.
+[[nodiscard]] constexpr std::uint8_t wear_level(float health) noexcept {
+    return health <= 0.25f ? 3 : health <= 0.5f ? 2 : health <= 0.75f ? 1 : 0;
+}
+
+inline constexpr std::uint32_t kHole = 0xff14120eu; // a bullet hole in a wing
+
 // Draws the model's blocks whose part is in `parts`, posed, with its origin at pixel (ox, oy) of a
 // w x h sprite: z-buffered, flat-shaded by a fixed sun from the upper left, with a 1 px dark
 // outline.
 [[nodiscard]] Sprite render_model(const std::vector<Block>& model, const Pose& pose, int w, int h,
-                                  float ox, float oy, std::uint32_t parts = kAllParts);
+                                  float ox, float oy, std::uint32_t parts = kAllParts,
+                                  WingWear wear = {});
 
 // The model's shadow: the posed model flattened onto the ground, as a see-through dark shape with
 // its origin (the point under the plane) at pixel (ox, oy).
 [[nodiscard]] Sprite render_shadow(const std::vector<Block>& model, const Pose& pose, int w, int h,
-                                   float ox, float oy, std::uint32_t parts = kAllParts);
+                                   float ox, float oy, std::uint32_t parts = kAllParts,
+                                   WingWear wear = {});
 
 // A falling plane tumbles through every attitude, far past the poses baked in advance, so those
 // are drawn as they're first needed: to the nearest of 32 headings and 15 degrees of pitch and

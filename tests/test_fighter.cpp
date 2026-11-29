@@ -432,3 +432,67 @@ TEST_CASE("A tumbling pose is drawn to the nearest heading and 15 degrees, all t
         CHECK(drawn > 40);
     }
 }
+
+namespace {
+// Pixels of the left or right wing in a sprite, and how many of them are holes.
+struct WingPixels {
+    int drawn = 0;
+    int holes = 0;
+};
+WingPixels wing_pixels(const std::vector<Block>& model, const Sprite& s, Part wing) {
+    WingPixels out;
+    for (int y = 0; y < s.h; ++y) {
+        for (int x = 0; x < s.w; ++x) {
+            const int block = s.block_at(x, y);
+            if (block >= 0 && model[static_cast<std::size_t>(block)].part == wing) {
+                ++out.drawn;
+                out.holes += s.at(x, y) == kHole ? 1 : 0;
+            }
+        }
+    }
+    return out;
+}
+} // namespace
+
+TEST_CASE("A wing shows wear from a quarter, half and three quarters damaged") {
+    CHECK(wear_level(1.0f) == 0);
+    CHECK(wear_level(0.76f) == 0);
+    CHECK(wear_level(0.75f) == 1);
+    CHECK(wear_level(0.5f) == 2);
+    CHECK(wear_level(0.25f) == 3);
+    CHECK(wear_level(0.01f) == 3);
+}
+
+TEST_CASE("Every plane's wings get holes, then more, then pieces torn out, on that side only") {
+    for (int m = 0; m < kModels; ++m) {
+        CAPTURE(m);
+        const std::vector<Block> model = plane_model(static_cast<ModelId>(m));
+        const int cell = model_cells(static_cast<ModelId>(m)) * 48;
+        const float mid = static_cast<float>(cell) * 0.5f;
+        std::array<WingPixels, 4> right{};
+        std::array<WingPixels, 4> left{};
+        for (std::uint8_t level = 0; level <= 3; ++level) {
+            const Sprite s =
+                render_model(model, Pose{}, cell, cell, mid, mid, kAllParts, WingWear{0, level});
+            right[level] = wing_pixels(model, s, Part::RightWing);
+            left[level] = wing_pixels(model, s, Part::LeftWing);
+        }
+        CHECK(right[0].holes == 0);
+        CHECK(right[1].holes > 0);
+        CHECK(right[2].holes > right[1].holes);
+        CHECK(right[3].drawn < right[2].drawn * 95 / 100); // pieces gone
+        CHECK(right[3].drawn > right[0].drawn / 2);        // but a wing still
+        for (std::size_t level = 1; level <= 3; ++level) {
+            CHECK(left[level].holes == 0);
+            CHECK(left[level].drawn == left[0].drawn);
+        }
+        // And the left wing the same way, in a bank.
+        const Pose banked{135.0f, 10.0f, 30.0f};
+        const Sprite whole = render_model(model, banked, cell, cell, mid, mid);
+        const Sprite torn =
+            render_model(model, banked, cell, cell, mid, mid, kAllParts, WingWear{3, 0});
+        CHECK(wing_pixels(model, torn, Part::LeftWing).holes > 0);
+        CHECK(wing_pixels(model, torn, Part::LeftWing).drawn <
+              wing_pixels(model, whole, Part::LeftWing).drawn);
+    }
+}

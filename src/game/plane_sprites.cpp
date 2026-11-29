@@ -14,7 +14,7 @@ namespace wof::game {
 namespace {
 
 constexpr float kBakedBankDeg = 30.0f;
-constexpr std::size_t kMaxTumbles = 1024; // falling poses kept at once
+constexpr std::size_t kMaxTumbles = 2048; // single poses kept at once
 
 [[nodiscard]] constexpr int cell_px(ModelId id, int step) noexcept {
     return PlaneSprites::kCellPerStep * step * model_cells(id);
@@ -82,11 +82,18 @@ void PlaneSprites::clear_tumbles() noexcept {
     tumbles_.clear();
 }
 
-SDL_Texture* PlaneSprites::tumble(ModelId id, std::uint32_t parts, int step, const Body& b,
-                                  bool shadow) {
-    const TumbleKey pose = tumble_key({b.heading_deg, b.pitch_deg, b.bank_deg});
+SDL_Texture* PlaneSprites::posed(ModelId id, std::uint32_t parts, int step, const Body& b,
+                                 bool shadow, WingWear wear) {
+    // Going down, any way up; in control, the atlas's own poses.
+    const bool falling = b.damage.going_down;
+    const TumbleKey tumbling = tumble_key({b.heading_deg, b.pitch_deg, b.bank_deg});
+    const Cell c = cell_of(b);
+    const int a1 = falling ? tumbling.heading : c.column;
+    const int a2 = falling ? tumbling.pitch : c.row;
+    const int a3 = falling ? tumbling.bank : 0;
     std::uint64_t key = key_of(id, parts, step);
-    for (const int v : {pose.heading, pose.pitch, pose.bank, shadow ? 1 : 0}) {
+    key = key * 32u + static_cast<std::uint64_t>(wear.left * 4 + wear.right + (falling ? 16 : 0));
+    for (const int v : {a1, a2, a3, shadow ? 1 : 0}) {
         key = key * 64u + static_cast<std::uint64_t>(v);
     }
     const auto found = tumbles_.find(key);
@@ -100,8 +107,14 @@ SDL_Texture* PlaneSprites::tumble(ModelId id, std::uint32_t parts, int step, con
     const float mid = static_cast<float>(cell) * 0.5f;
     const std::vector<Block> model =
         scaled_model(plane_model(id), static_cast<float>(step) / kFullSizeStep);
-    const Sprite s = shadow ? render_shadow(model, tumble_pose(pose), cell, cell, mid, mid, parts)
-                            : render_model(model, tumble_pose(pose), cell, cell, mid, mid, parts);
+    Pose pose = tumble_pose(tumbling);
+    if (!falling) {
+        pose = {static_cast<float>(c.column) * (360.0f / kHeadings),
+                static_cast<float>(c.row / kBanks - kPitches / 2) * 10.0f,
+                static_cast<float>(c.row % kBanks - 1) * kBakedBankDeg};
+    }
+    const Sprite s = shadow ? render_shadow(model, pose, cell, cell, mid, mid, parts, wear)
+                            : render_model(model, pose, cell, cell, mid, mid, parts, wear);
     SDL_Texture* t = upload(renderer_, s.pixels, s.w, s.h);
     tumbles_.emplace(key, t);
     return t;
@@ -294,7 +307,8 @@ PlaneSprites::Cell PlaneSprites::cell_of(const Body& b) noexcept {
     return {heading_index(b.heading_deg), std::clamp(pitch, 0, kPitches - 1) * kBanks + bank};
 }
 
-void PlaneSprites::draw(const Body& b, const ViewXf& xf, bool shadow, SDL_Color tint, bool flash) {
+void PlaneSprites::draw(const Body& b, const ViewXf& xf, bool shadow, SDL_Color tint, bool flash,
+                        WingWear wear) {
     // The plane is sized by its depth; its shadow lies on the ground, so it's sized with that.
     const float z = shadow ? 0.0f : b.z;
     int step = size_step(xf.scale_at(z));
@@ -303,12 +317,13 @@ void PlaneSprites::draw(const Body& b, const ViewXf& xf, bool shadow, SDL_Color 
     }
     const std::uint32_t parts = kAllParts & ~missing_parts(b);
     const ModelId model = plane_type(b.type).model;
-    // In control a plane's pose is in the atlas; going down it can be any way up.
+    // A whole plane in control is in the atlas; going down it can be any way up, and holes in its
+    // wings are its own.
     Found f;
     SDL_FRect src{};
     const auto size = static_cast<float>(cell_px(model, step));
-    if (b.damage.going_down) {
-        f = {tumble(model, parts, step, b, shadow), step};
+    if (b.damage.going_down || wear.any()) {
+        f = {posed(model, parts, step, b, shadow, wear), step};
         src = {0.0f, 0.0f, size, size};
     } else {
         f = find(model, parts, step, shadow);

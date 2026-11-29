@@ -266,8 +266,10 @@ Damage (PR 4) and enemies (PR 6) come after weapons, so there are practice targe
     **PILOT KILLED** (a killed pilot stays that, whatever comes off after).
   - Numbers in `tuning.txt`: `damage.fall_*`.
 - **How damage shows on the plane** (owner, 2026-11-26):
-  - a DANGER engine trails grey smoke, and a CRITICAL or destroyed one black;
-  - a leaking fuselage trails a thin fuel spray;
+  - an engine smokes from a third gone, thicker as it worsens, and flames while on fire
+    (`damage.md`);
+  - a leaking fuselage trails fuel spray, thicker the worse it's holed;
+  - a damaged wing shows bullet holes, then pieces torn out of it;
   - a lost wing or tail is missing from the sprite. Those sprites are baked the first time they're
     needed.
 

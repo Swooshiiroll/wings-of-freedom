@@ -544,3 +544,31 @@ TEST_CASE("A part's health runs from whole to gone; the pilot's until the killin
     apply_hit(b, Part::Cockpit, 9.0f, d);
     CHECK(part_health(b, Part::Cockpit, d) == 0.0f);
 }
+
+TEST_CASE("An engine smokes from a third gone, thicker as it worsens; a holed fuselage leaks") {
+    const Rules r;
+    Body b = new_plane(r, PlaneId::P26A, 0.0f, 0.0f, 0.0f);
+    const DamageParams& d = plane_of(r, b).damage;
+    CHECK(smoke_strength(b, Part::Engine, d) == 0.0f);
+    b.damage.engine = d.engine_hp * 0.7f;
+    CHECK(smoke_strength(b, Part::Engine, d) == 0.0f);
+    b.damage.engine = d.engine_hp * 0.6f;
+    const float light = smoke_strength(b, Part::Engine, d);
+    CHECK(light > 0.0f);
+    b.damage.engine = d.engine_hp * 0.2f;
+    CHECK(smoke_strength(b, Part::Engine, d) > light);
+    b.damage.engine = 0.0f;
+    CHECK(smoke_strength(b, Part::Engine, d) == doctest::Approx(1.0f));
+
+    CHECK(leak_strength(b, d) == 0.0f); // whole: nothing
+    b.damage.fuselage = d.fuselage_hp - 1.0f;
+    const float first = leak_strength(b, d);
+    CHECK(first > 0.0f);
+    b.damage.fuselage = d.fuselage_hp * 0.2f;
+    CHECK(leak_strength(b, d) > first + 0.4f);
+    b.fuel = 0.0f;
+    CHECK(leak_strength(b, d) == 0.0f); // tank empty
+    b.fuel = 0.5f;
+    b.damage.fuselage = 0.0f;
+    CHECK(leak_strength(b, d) == 0.0f); // fuselage gone
+}

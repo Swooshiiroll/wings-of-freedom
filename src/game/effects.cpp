@@ -83,8 +83,9 @@ void Effects::add(const std::vector<Event>& events, float blast_radius_u) {
     }
 }
 
-void Effects::trail(float x, float y, float z, Trail kind) {
-    smoke_.push_back(Mark{x, y, 0.0f, kind == Trail::Spray ? 0.8f : 1.6f, z, kind});
+void Effects::trail(float x, float y, float z, Trail kind, float strength) {
+    const float base = kind == Trail::Spray ? 0.8f : kind == Trail::Flame ? 1.8f : 1.6f;
+    smoke_.push_back(Mark{x, y, 0.0f, base * (0.6f + 1.0f * strength), z, kind, strength});
 }
 
 void Effects::explode(float x, float y, float z, float size) {
@@ -104,7 +105,9 @@ void Effects::tick(float dt, float scorch_fade_s) {
         m.age += dt;
     }
     std::erase_if(smoke_, [](const Mark& m) {
-        return m.age >= (m.kind == Trail::Spray ? kSprayS : kSmokeS);
+        return m.age >= (m.kind == Trail::Spray   ? kSprayS
+                         : m.kind == Trail::Flame ? kFlameS
+                                                  : kSmokeS);
     });
 }
 
@@ -135,6 +138,9 @@ void Effects::draw_air(SDL_Renderer* r, const ViewXf& xf) const {
     }
     // Smoke and fuel spray trailing damaged planes: they swell, rise a little and fade.
     for (const Mark& m : smoke_) {
+        if (m.kind == Trail::Flame) {
+            continue; // drawn over the planes: draw_fire
+        }
         const float life = m.kind == Trail::Spray ? kSprayS : kSmokeS;
         const float t = m.age / life;
         SDL_FColor c{0.58f, 0.58f, 0.56f, 0.55f * (1.0f - t)};
@@ -143,6 +149,7 @@ void Effects::draw_air(SDL_Renderer* r, const ViewXf& xf) const {
         } else if (m.kind == Trail::Spray) {
             c = SDL_FColor{0.86f, 0.89f, 0.93f, 0.45f * (1.0f - t)};
         }
+        c.a = std::min(1.0f, c.a * (0.8f + 0.8f * m.strength));
         fill_ground_disc(r, xf, m.x, m.y, m.z + t * 6.0f, m.size * (1.0f + 1.5f * t), c);
     }
     for (const Mark& m : booms_) {
@@ -173,6 +180,22 @@ void Effects::draw_air(SDL_Renderer* r, const ViewXf& xf) const {
     // Sparks where rounds strike a plane.
     for (const Mark& m : sparks_) {
         fill_ground_disc(r, xf, m.x, m.y, m.z, m.size, SDL_FColor{1.0f, 0.95f, 0.6f, 1.0f});
+    }
+}
+
+void Effects::draw_fire(SDL_Renderer* r, const ViewXf& xf) const {
+    // Yellow-white at the engine, through orange to a dull red as it's left behind.
+    for (const Mark& m : smoke_) {
+        if (m.kind != Trail::Flame) {
+            continue;
+        }
+        const float t = m.age / kFlameS;
+        const SDL_FColor c{1.0f - 0.25f * t, 0.80f - 0.62f * t, 0.30f - 0.24f * t, 1.0f - 0.5f * t};
+        fill_ground_disc(r, xf, m.x, m.y, m.z, m.size * (1.0f - 0.45f * t), c);
+        if (t < 0.3f) {
+            fill_ground_disc(r, xf, m.x, m.y, m.z, m.size * 0.45f,
+                             SDL_FColor{1.0f, 0.96f, 0.66f, 1.0f});
+        }
     }
 }
 

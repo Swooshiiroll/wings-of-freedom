@@ -106,6 +106,12 @@ struct DamageParams {
 // Engine + both wings + fuselage + tail (the pilot isn't HP): what collisions compare.
 [[nodiscard]] float total_hp(const Body& b) noexcept;
 
+// What shows of the damage (design/damage.md), each 0 for nothing, up to 1:
+// an engine's smoke, from a third of its health gone
+[[nodiscard]] float smoke_strength(const Body& b, Part engine, const DamageParams& d) noexcept;
+// the fuel leaking from a damaged fuselage, while there's fuel and fuselage left.
+[[nodiscard]] float leak_strength(const Body& b, const DamageParams& d) noexcept;
+
 // The parts no longer on the plane (wings and the tail), as part_bit()s, for drawing.
 [[nodiscard]] std::uint32_t missing_parts(const Body& b) noexcept;
 

@@ -35,20 +35,22 @@ A press with no fire uses nothing.
 - The **ENG** light flashes.
 - The message strip: `ENGINE FIRE! F: EXTINGUISHER (1)`, or `ENGINE FIRE! DIVE FAST TO PUT IT OUT`
   with none left. Then `FIRE OUT`, `FIRE BLOWN OUT` or `FIRE OUT: ENGINE IN LIMP MODE`.
-- Black smoke from the burning engine (flames come with the visual effects).
+- Flames and black smoke from the burning engine.
 
 ## Enemies
 
 A burning enemy fighter, escorts too, breaks off and dives to blow it out, pulling up short of the
 ground. Bombers hold their course and burn.
 
-## Visual effects (next)
+## Visual effects
 
 - **Fuel leak:** a faint spray at the first fuselage damage, thicker as it grows, until the tank is
-  empty or the fuselage is destroyed.
-- **Wings:** bullet holes from a quarter damage, more at half, torn edges with pieces missing at
-  three quarters, then the wing breaks off.
-- **Engine:** smoke thickening from a third damage; flames while burning.
+  empty or the fuselage is destroyed. It comes from one side, apart from the engine's smoke.
+- **Wings:** bullet holes from a quarter damage, more at half, torn pieces missing at three
+  quarters (you see the ground through them), then the wing breaks off. Every plane; painted on the
+  wing itself, so the marks stay put in any attitude.
+- **Engine:** smoke once a third is gone, thicker as it worsens, black below a third; flames while
+  burning. A twin's engines each smoke and burn by themselves.
 
 ## Open question
 

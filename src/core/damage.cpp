@@ -189,6 +189,24 @@ float total_hp(const Body& b) noexcept {
     return m.engine + m.engine2 + m.left_wing + m.right_wing + m.fuselage + m.tail;
 }
 
+float smoke_strength(const Body& b, Part engine, const DamageParams& d) noexcept {
+    const float health = part_health(b, engine, d);
+    const float from = d.fire.smoke_share;
+    if (health > from || from <= 0.0f) {
+        return 0.0f;
+    }
+    // Something shows as soon as it starts.
+    return 0.2f + 0.8f * std::clamp((from - health) / from, 0.0f, 1.0f);
+}
+
+float leak_strength(const Body& b, const DamageParams& d) noexcept {
+    const float health = part_health(b, Part::Fuselage, d);
+    if (b.fuel <= 0.0f || health <= 0.0f || health >= 1.0f) {
+        return 0.0f;
+    }
+    return 0.15f + 0.85f * (1.0f - health);
+}
+
 std::uint32_t missing_parts(const Body& b) noexcept {
     std::uint32_t missing = 0;
     if (b.damage.left_wing <= 0.0f) {

@@ -965,6 +965,13 @@ void draw_flak(SDL_Renderer* r, const ViewXf& xf, const World& world, const Body
     }
 }
 
+// The holes in a plane's wings, as damaged as they are.
+WingWear wear_on(const Body& b, const Rules& rules) {
+    const DamageParams& d = plane_of(rules, b).damage;
+    return {wear_level(part_health(b, Part::LeftWing, d)),
+            wear_level(part_health(b, Part::RightWing, d))};
+}
+
 void draw_scene(SDL_Renderer* r, const ViewXf& xf, const World& world, const Body& plane,
                 const std::vector<Body>& enemies, game::PlaneSprites& sprites,
                 const game::Effects& effects, const Tuning& tuning, bool marker) {
@@ -1007,7 +1014,8 @@ void draw_scene(SDL_Renderer* r, const ViewXf& xf, const World& world, const Bod
         }
     }
     for (const Flier& f : fliers) {
-        sprites.draw(f.body, xf, true);
+        sprites.draw(f.body, xf, true, {255, 255, 255, 255}, false,
+                     f.drone ? WingWear{} : wear_on(f.body, tuning.rules));
     }
     for (const Bomb& m : world.bombs) {
         const SDL_FRect shadow =
@@ -1055,8 +1063,9 @@ void draw_scene(SDL_Renderer* r, const ViewXf& xf, const World& world, const Bod
         }
         sprites.draw(f.body, xf, false,
                      f.drone ? SDL_Color{255, 120, 90, 255} : SDL_Color{255, 255, 255, 255},
-                     f.flash);
+                     f.flash, f.drone ? WingWear{} : wear_on(f.body, tuning.rules));
     }
+    effects.draw_fire(r, xf);
     // A target's hit count, for two seconds after a hit.
     SDL_SetRenderDrawColor(r, 255, 244, 190, 255);
     for (const Target& t : world.targets) {
@@ -1143,35 +1152,47 @@ void emit_trails(const World& w, const std::vector<Body>& before, game::Effects&
         const float x = b.x + std::sin(h) * 3.0f * size;
         const float y = b.y + std::cos(h) * 3.0f * size;
         const std::int64_t t = w.tick;
-        if (b.damage.going_down) {
-            if (t % 2 == 0) {
-                fx.trail(x, y, b.z, Trail::Black);
+        const bool twin = b.damage.engines > 1;
+        if (b.damage.going_down && t % 2 == 0) {
+            fx.trail(x, y, b.z, Trail::Black, 0.8f);
+        }
+        for (const Part engine_part : {Part::Engine, Part::Engine2}) {
+            if (engine_part == Part::Engine2 && !twin) {
+                continue;
             }
-        } else {
-            const bool twin = b.damage.engines > 1;
-            for (const Part engine_part : {Part::Engine, Part::Engine2}) {
-                if (engine_part == Part::Engine2 && !twin) {
-                    continue;
+            // A twin's engines sit out on the wings: left (Engine) and right (Engine2).
+            const float out = 4.0f * size;
+            const float side = !twin ? 0.0f : (engine_part == Part::Engine ? -out : out);
+            const float ex = x + std::cos(h) * side;
+            const float ey = y - std::sin(h) * side;
+            if (b.damage.burning[engine_part == Part::Engine ? 0 : 1]) {
+                // Flames licking back from the engine, flickering, and black smoke after them.
+                const float flicker = static_cast<float>((t * 7) % 5) / 4.0f;
+                const float wag = static_cast<float>((t * 3) % 3 - 1) * 0.8f * size;
+                fx.trail(ex + std::cos(h) * wag, ey - std::sin(h) * wag, b.z, Trail::Flame,
+                         0.5f + 0.5f * flicker);
+                if (t % 2 == 0) {
+                    fx.trail(ex - std::sin(h) * 6.0f, ey - std::cos(h) * 6.0f, b.z, Trail::Black,
+                             1.0f);
                 }
-                // A twin's engines sit out on the wings: left (Engine) and right (Engine2).
-                const float out = 4.0f * size;
-                const float side = !twin ? 0.0f : (engine_part == Part::Engine ? -out : out);
-                const float ex = x + std::cos(h) * side;
-                const float ey = y - std::sin(h) * side;
-                const Stage engine = part_stage(b, engine_part, d);
-                const bool burning = b.damage.burning[engine_part == Part::Engine ? 0 : 1];
-                if (burning || engine == Stage::Critical || engine == Stage::Destroyed) {
-                    if (t % 3 == 0) {
-                        fx.trail(ex, ey, b.z, Trail::Black);
-                    }
-                } else if (engine == Stage::Danger && t % 6 == 0) {
-                    fx.trail(ex, ey, b.z, Trail::Grey);
-                }
+                continue;
+            }
+            // A damaged engine smokes: thicker as it worsens, grey and then black.
+            const float smoke = smoke_strength(b, engine_part, d);
+            const int every = 7 - static_cast<int>(std::lround(4.0f * smoke));
+            if (!b.damage.going_down && smoke > 0.0f && t % every == 0) {
+                const bool bad = part_health(b, engine_part, d) <= d.fire.ignite_share;
+                fx.trail(ex, ey, b.z, bad ? Trail::Black : Trail::Grey, smoke);
             }
         }
-        if (b.damage.fuselage > 0.0f && b.damage.fuselage < d.fuselage_hp && b.fuel > 0.0f &&
-            t % 4 == 0) {
-            fx.trail(b.x - std::sin(h) * 4.0f, b.y - std::cos(h) * 4.0f, b.z - 1.0f, Trail::Spray);
+        // Fuel leaking from the fuselage, more the worse it's holed: from one side, so it reads
+        // apart from the engine's smoke.
+        const float leak = leak_strength(b, d);
+        const int every = 6 - static_cast<int>(std::lround(5.0f * leak));
+        if (leak > 0.0f && t % every == 0) {
+            const float wag = 2.0f * size + static_cast<float>(t % 3) - 1.0f;
+            fx.trail(b.x - std::sin(h) * 4.0f + std::cos(h) * wag,
+                     b.y - std::cos(h) * 4.0f - std::sin(h) * wag, b.z - 1.0f, Trail::Spray, leak);
         }
     }
 }
