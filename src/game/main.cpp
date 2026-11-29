@@ -1619,10 +1619,10 @@ int main(int argc, char** argv) {
             enemy_nation = nation == Nation::US ? Nation::Germany : Nation::US;
             menu.home = nation;
             settings.nation = nation;
-            const int step = hangar.step;
+            const int tree_step = hangar.step;
             if (training_hangar) {
                 settings.range.plane =
-                    static_cast<int>(fighter_tree(nation)[static_cast<std::size_t>(step)]);
+                    static_cast<int>(fighter_tree(nation)[static_cast<std::size_t>(tree_step)]);
                 hangar = open_training_hangar(nation, settings.range);
             } else {
                 hangar = open_hangar(my_progress());
