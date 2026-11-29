@@ -117,6 +117,13 @@ void collide(World& w, const Rules& rules) {
             if (across >= reach || std::abs(a.z - b.z) > d.collision_height_u) {
                 continue;
             }
+            // Whoever goes down from a crash with an enemy in it counts as your kill: both of
+            // them, when two enemies run into each other (owner, 2026-11-29).
+            for (Pilot& p : w.pilots) {
+                if (p.body == static_cast<int>(i) || p.body == static_cast<int>(j)) {
+                    p.hurt = true;
+                }
+            }
             // The weaker plane is destroyed; the other takes what the weaker one had left.
             const float ta = total_hp(a);
             const float tb = total_hp(b);
@@ -183,15 +190,14 @@ void top_up(Body& b, const PlaneRules& plane) noexcept {
     b.fuel = 1.0f;
 }
 
-// A kill is an enemy going down (or gone) after the player damaged or rammed it.
+// A kill is an enemy going down (or gone) after the player damaged it, or after any collision
+// (marked in collide).
 void credit_kills(World& w) {
     for (const Event& e : w.events) {
         int enemy = -1;
         if ((e.kind == EventKind::RoundHitPlane || e.kind == EventKind::BlastHitPlane) &&
             e.by == 0) {
             enemy = e.who;
-        } else if (e.kind == EventKind::Collision && (e.who == 0 || e.by == 0)) {
-            enemy = e.who == 0 ? e.by : e.who;
         }
         if (enemy > 0) {
             if (Pilot* p = pilot_of(w, static_cast<std::size_t>(enemy)); p != nullptr) {

@@ -350,7 +350,8 @@ then flak.
   - Within **350 u** there's no setting up: every style turns and fights, and doesn't climb or
     line up again until you're **1,050 u** apart.
   - After a pass it flies clear for **1.5 s**, level. A plane on its tail it turns against.
-- **A kill** is an enemy that goes down after you have damaged or rammed it.
+- **A kill** is an enemy that goes down after you have damaged it, or after a collision: rammed by
+  you, or two enemies running into each other, which counts for both (owner, 2026-11-29).
 
 ### Bombers
 

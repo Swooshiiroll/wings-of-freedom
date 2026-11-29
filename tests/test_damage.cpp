@@ -1,5 +1,6 @@
 #include "core/damage.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -502,4 +503,30 @@ TEST_CASE("The message strip can say what brought a plane down") {
     CHECK(std::string(downed_by(b)) == "COLLISION");
     b.outcome = Outcome::Crashed;
     CHECK(std::string(downed_by(b)) == "CRASHED");
+}
+
+TEST_CASE("Two enemies running into each other are both your kills, equal or not") {
+    for (const bool equal : {true, false}) {
+        CAPTURE(equal);
+        const Rules r;
+        World w = with_plane(r, 300.0f);
+        Body enemy = new_plane(r, PlaneId::He51B, 2400.0f, 3000.0f, 90.0f);
+        enemy.z = 300.0f;
+        enemy.speed_u_s = 120.0f;
+        for (int i = 1; i <= 2; ++i) {
+            w.pilots.push_back(new_pilot(i, Style::Turn, Skill{0.0f, 0.1f}, w.rng));
+            w.bodies.push_back(enemy);
+        }
+        if (!equal) {
+            w.bodies[2].damage.fuselage = 10.0f; // the weaker one is destroyed outright
+            w.bodies[1].damage.engine = 0.5f;    // and what it had left finishes off the other
+            w.bodies[1].damage.left_wing = 1.0f;
+        }
+        run(w, InputCommand{}, 1, r);
+        CHECK(w.waves.kills == 2); // you never touched either
+        CHECK(std::count_if(w.events.begin(), w.events.end(),
+                            [](const Event& e) { return e.kind == EventKind::EnemyDown; }) == 2);
+        run(w, InputCommand{}, kTicksPerSecond, r);
+        CHECK(w.waves.kills == 2); // counted once each
+    }
 }

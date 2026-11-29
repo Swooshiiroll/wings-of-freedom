@@ -2017,8 +2017,14 @@ int main(int argc, char** argv) {
                         banner_s = 4.0f;
                     } else if (ev.kind == EventKind::EnemyDown) {
                         const char* how = downed_by(world.bodies[static_cast<std::size_t>(ev.who)]);
-                        banner = training ? format("ENEMY DOWN: %s", how)
-                                          : format("ENEMY DOWN: %s  +%d", how,
+                        const auto downs = std::count_if(
+                            world.events.begin(), world.events.end(),
+                            [](const Event& x) { return x.kind == EventKind::EnemyDown; });
+                        const std::string what =
+                            downs > 1 ? format("%d ENEMIES DOWN", static_cast<int>(downs))
+                                      : std::string("ENEMY DOWN");
+                        banner = training ? format("%s: %s", what.c_str(), how)
+                                          : format("%s: %s  +%d", what.c_str(), how,
                                                    score.points - points_before);
                         banner_s = 2.0f;
                     } else if (ev.kind == EventKind::WaveCleared) {
