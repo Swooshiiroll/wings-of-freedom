@@ -253,7 +253,7 @@ TEST_CASE("A bomb falls from the plane's height and speed: from 120 u at 150 u/s
     CHECK(blast.x == doctest::Approx(1440.0f));
 }
 
-TEST_CASE("Holding Space ripples the bombs, one every 0.3 s") {
+TEST_CASE("Holding X ripples the bombs, one every 0.3 s") {
     const Rules r = fifty_rules();
     World w = one_plane(r, 200.0f);
     run(w, fire(false, true), 1, r);
@@ -320,7 +320,7 @@ TEST_CASE(
     CHECK(w.targets[2].hits == 0);
 }
 
-TEST_CASE("Tab keeps bombs selected: there's nothing else to switch to yet") {
+TEST_CASE("C keeps bombs selected: there's nothing else to switch to yet") {
     const Rules r = fifty_rules();
     World w = one_plane(r);
     InputCommand c;

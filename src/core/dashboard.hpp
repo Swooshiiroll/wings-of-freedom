@@ -109,6 +109,7 @@ struct MessageInput {
     bool edge_warning = false;
     std::string notice;
     float notice_s = 0.0f;
+    std::string offer; // the next wave, yours to call
     std::string status;
 };
 struct Message {

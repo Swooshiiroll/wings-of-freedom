@@ -213,17 +213,17 @@ const char* action_name(Action a) noexcept {
 
 KeyBindings default_keys() noexcept {
     KeyBindings k{};
-    k[static_cast<std::size_t>(Action::TurnLeft)] = {4, kNoKey};     // A
-    k[static_cast<std::size_t>(Action::TurnRight)] = {7, kNoKey};    // D
-    k[static_cast<std::size_t>(Action::Dive)] = {26, kNoKey};        // W
-    k[static_cast<std::size_t>(Action::Climb)] = {22, kNoKey};       // S
-    k[static_cast<std::size_t>(Action::ThrottleUp)] = {225, 229};    // the Shifts
-    k[static_cast<std::size_t>(Action::ThrottleDown)] = {224, 228};  // the Ctrls
-    k[static_cast<std::size_t>(Action::Guns)] = {9, kNoKey};         // F
-    k[static_cast<std::size_t>(Action::Heavy)] = {44, kNoKey};       // Space
-    k[static_cast<std::size_t>(Action::SwitchHeavy)] = {43, kNoKey}; // Tab
-    k[static_cast<std::size_t>(Action::NextWave)] = {17, kNoKey};    // N
-    k[static_cast<std::size_t>(Action::NextTarget)] = {23, kNoKey};  // T
+    k[static_cast<std::size_t>(Action::TurnLeft)] = {80, kNoKey};   // Left
+    k[static_cast<std::size_t>(Action::TurnRight)] = {79, kNoKey};  // Right
+    k[static_cast<std::size_t>(Action::Dive)] = {82, kNoKey};       // Up: stick forward
+    k[static_cast<std::size_t>(Action::Climb)] = {81, kNoKey};      // Down
+    k[static_cast<std::size_t>(Action::ThrottleUp)] = {225, 229};   // the Shifts
+    k[static_cast<std::size_t>(Action::ThrottleDown)] = {224, 228}; // the Ctrls
+    k[static_cast<std::size_t>(Action::Guns)] = {29, kNoKey};       // Z
+    k[static_cast<std::size_t>(Action::Heavy)] = {27, kNoKey};      // X
+    k[static_cast<std::size_t>(Action::SwitchHeavy)] = {6, kNoKey}; // C
+    k[static_cast<std::size_t>(Action::NextWave)] = {17, kNoKey};   // N
+    k[static_cast<std::size_t>(Action::NextTarget)] = {23, kNoKey}; // T
     return k;
 }
 
@@ -320,6 +320,7 @@ std::string to_settings(const Settings& s) {
     out += std::string("units = ") + units_name(s.units) + "\n";
     out += std::string("nation = ") + (s.nation == Nation::Germany ? "de" : "us") + "\n";
     out += range_lines(s.range);
+    out += "keys_version = " + std::to_string(kKeysVersion) + "\n";
     out += "# Keys: SDL scancode numbers, main and second (0 = none)\n";
     for (std::size_t i = 0; i < kActions; ++i) {
         out += std::string("key.") + kFileNames[i] + " = " + std::to_string(s.keys[i].main) + " " +
@@ -331,6 +332,14 @@ std::string to_settings(const Settings& s) {
 bool from_settings(std::string_view text, Settings& s, std::string& errors) {
     const std::size_t errors_before = errors.size();
     std::array<bool, kActions> given{}; // actions the text sets
+    // Keys saved under an older scheme are left behind, once: everyone gets the new ones.
+    bool old_keys = true;
+    for (KeyValueLines look(text); look.next();) {
+        if (!look.bad() && look.key() == "keys_version") {
+            int v = 0;
+            old_keys = !parse_int(look.value(), v) || v < kKeysVersion;
+        }
+    }
     KeyValueLines lines(text);
     while (lines.next()) {
         if (lines.bad()) {
@@ -377,6 +386,11 @@ bool from_settings(std::string_view text, Settings& s, std::string& errors) {
                 report_line(errors, lines.line(), "unknown key " + std::string(key));
                 continue;
             }
+        } else if (key == "keys_version") {
+            int v = 0;
+            ok = parse_int(value, v);
+        } else if (key.substr(0, 4) == "key." && old_keys) {
+            continue;
         } else if (key.substr(0, 4) == "key.") {
             std::size_t i = 0;
             while (i < kActions && key.substr(4) != kFileNames[i]) {

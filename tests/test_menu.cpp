@@ -96,7 +96,7 @@ TEST_CASE("Controls: select captures a key; Esc cancels, Delete clears, reserved
     CHECK(m.capturing);
     CHECK(menu_key(m, 13, s) == MenuAction::SettingsChanged);
     CHECK_FALSE(m.capturing);
-    CHECK(s.keys[static_cast<std::size_t>(Action::Guns)] == KeyPair{9, 13});
+    CHECK(s.keys[static_cast<std::size_t>(Action::Guns)] == KeyPair{29, 13});
     press(m, s, MenuInput::Select);
     CHECK(menu_key(m, kScanEscape, s) == MenuAction::None);
     CHECK_FALSE(m.capturing);

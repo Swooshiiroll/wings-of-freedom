@@ -75,15 +75,18 @@ Keyboard first. Every action can be rebound in the controls menu, and bindings a
 
 | Action | Default key |
 |---|---|
-| Turn left / right | A / D |
-| Dive / climb | W / S |
+| Turn left / right | Left / Right |
+| Dive / climb | Up / Down |
 | Throttle up / down | Shift / Ctrl |
-| Fire guns | F |
-| Release the selected heavy weapon (bombs; rockets and missiles on later planes) | Space |
-| Switch heavy weapon | Tab |
+| Fire guns | Z |
+| Release the selected heavy weapon (bombs; rockets and missiles on later planes) | X |
+| Switch heavy weapon | C |
 | Next wave (once it's offered; see Waves) | N |
 | Next target (the targeting gauge, `dashboard.md`) | T |
 | Pause menu | Esc |
+
+Arrows, Z, X and C since 2026-11-29 (owner): saved bindings of the old scheme were replaced once.
+The offer of the next wave shows on the dashboard's message strip.
 
 The front end turns keys into one **input command per tick** for the player's plane: turn, pitch,
 throttle change, fire guns, release heavy weapon, switch heavy weapon, call the next wave. AI
@@ -106,7 +109,7 @@ The simulation runs at a fixed **60 ticks per second**.
       with it. The best glide below fixes both.
     - The propeller's thrust is full up to **110 u/s**, then falls as 1/speed, scaled by the
       throttle. Its power is set so that full throttle levels off at 150.
-- **Pitch:** W/S changes it at **60°/s** (bombers 30°/s), up to **±40°**. What happens when you let
+- **Pitch:** Up/Down changes it at **60°/s** (bombers 30°/s), up to **±40°**. What happens when you let
   go is your **auto-leveling** setting (owner, 2026-11-27):
   - **On** (default): the nose eases back to level at the same rate.
   - **Assisted:** only if you let go within **5°** of level (`flight.assist_zone_deg`); otherwise it
@@ -149,9 +152,9 @@ The simulation runs at a fixed **60 ticks per second**.
 ## Weapons
 
 - **Guns** fire with **F**, at any time.
-- **Heavy weapons** (bombs, rockets, missiles) are released with **Space**. **Tab** cycles through
+- **Heavy weapons** (bombs, rockets, missiles) are released with **X**. **C** cycles through
   the heavy weapons the plane carries.
-- The first fighter carries only bombs, so Tab has nothing to cycle in v0.1.
+- The first fighter carries only bombs, so C has nothing to cycle in v0.1.
 - The HUD shows the selected heavy weapon and what's left of each weapon.
 
 ### Guns
@@ -203,7 +206,7 @@ forgiving|strict|auto` sets it for one run).
   below).
 - Each bomb falls from the plane's height and carries its speed, under g. From 120 u at 150 u/s,
   a bomb lands about 245 u ahead.
-- **Hold Space to ripple** (owner, 2026-11-26). One bomb drops at once, then one every **0.3 s**
+- **Hold X to ripple** (owner, 2026-11-26). One bomb drops at once, then one every **0.3 s**
   until you let go or run out. Tapping faster than that doesn't drop two at once.
 - Each burst leaves a **scorch mark that fades over 30 s** (owner).
 - **Blast radius 20 u**, **40 damage** at the centre, falling to 0 at the edge. The blast reaches
@@ -469,7 +472,7 @@ The enemy nation's real guns (`planes.md`; owner, 2026-11-27).
     targeting gauge, auto-targeting (`dashboard.md`), units.
   - **Controls:** two keys per action. Binding a key already in use moves it here; Delete clears
     one; reset to defaults. Esc and F1-F12 are reserved.
-  - Keyboard (arrows or W/S, Enter, Esc) and mouse. The title and plane screens (`menus.md`) work
+  - Menus take arrows (or W/S), Enter and Esc, and the mouse. The title and plane screens (`menus.md`) work
     the same way.
   - Choices are saved in `settings.txt` next to the game, which the updater keeps.
 - **Training** (`training.md`): from the title, to a practice range with nothing at stake.

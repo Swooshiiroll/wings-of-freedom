@@ -144,7 +144,7 @@ void fly(Body& b, const InputCommand& in, const FlightParams& p, const Aero& a, 
     }
     const float control = b.stalled ? p.stall_control : 1.0f;
 
-    // Pitch: W/S move it. Let go, and by the player's auto-leveling it eases back to level, or
+    // Pitch: Up/Down move it. Let go, and by the player's auto-leveling it eases back to level, or
     // (Assisted, near level only) or stays. A stall pulls the nose down.
     const bool levels = cmd.level == AutoLevel::On || (cmd.level == AutoLevel::Assisted &&
                                                        std::abs(b.pitch_deg) <= p.assist_zone_deg);

@@ -49,10 +49,12 @@ struct KeyPair {
     friend constexpr bool operator==(const KeyPair&, const KeyPair&) = default;
 };
 using KeyBindings = std::array<KeyPair, kActions>;
+// The key scheme: saved keys of an older one are replaced by the defaults (2: arrows, Z, X, C).
+inline constexpr int kKeysVersion = 2;
 inline constexpr int kKeySlots = 2;
 
-// A/D turn, W dive, S climb, Shift/Ctrl throttle (left and right), F guns, Space heavy, Tab switch,
-// N next wave, T next target.
+// Left/Right turn, Up dive, Down climb, Shift/Ctrl throttle (left and right), Z guns, X heavy,
+// C switch heavy, N next wave, T next target.
 [[nodiscard]] KeyBindings default_keys() noexcept;
 
 // Esc and F1-F12 belong to the menus and developer tools.

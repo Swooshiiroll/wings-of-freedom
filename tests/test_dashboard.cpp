@@ -67,6 +67,19 @@ TEST_CASE("The targeting needles move out from the middle, spread near it, stopp
     CHECK(aim_needle(-5.0f, 45.0f) == doctest::Approx(-aim_needle(5.0f, 45.0f)));
 }
 
+TEST_CASE("The next wave is offered on the strip, under warnings and notices") {
+    MessageInput in;
+    in.status = "WAVE 2";
+    in.offer = "PRESS N FOR THE NEXT WAVE";
+    CHECK(panel_message(in).text == in.offer);
+    CHECK(panel_message(in).tone == Tone::Notice);
+    in.notice = "ENEMY DOWN";
+    in.notice_s = 1.0f;
+    CHECK(panel_message(in).text == "ENEMY DOWN");
+    in.edge_warning = true;
+    CHECK(panel_message(in).text == "EDGE OF THE BATTLE AREA");
+}
+
 TEST_CASE("The message strip says the loudest thing first") {
     MessageInput in;
     in.status = "WAVE 1";

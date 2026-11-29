@@ -15,10 +15,14 @@ KeyPair keys_of(const Settings& s, Action a) {
 
 TEST_CASE("The default keys are the design's, auto-leveling On and both aims Forgiving") {
     const Settings s;
-    CHECK(keys_of(s, Action::TurnLeft) == KeyPair{4, 0}); // A
-    CHECK(keys_of(s, Action::Dive) == KeyPair{26, 0});    // W
+    CHECK(keys_of(s, Action::TurnLeft) == KeyPair{80, 0});  // Left
+    CHECK(keys_of(s, Action::TurnRight) == KeyPair{79, 0}); // Right
+    CHECK(keys_of(s, Action::Dive) == KeyPair{82, 0});      // Up: the stick forward
+    CHECK(keys_of(s, Action::Climb) == KeyPair{81, 0});     // Down
     CHECK(keys_of(s, Action::ThrottleUp) == KeyPair{225, 229});
-    CHECK(keys_of(s, Action::Heavy) == KeyPair{44, 0});      // Space
+    CHECK(keys_of(s, Action::Guns) == KeyPair{29, 0});       // Z
+    CHECK(keys_of(s, Action::Heavy) == KeyPair{27, 0});      // X
+    CHECK(keys_of(s, Action::SwitchHeavy) == KeyPair{6, 0}); // C
     CHECK(keys_of(s, Action::NextWave) == KeyPair{17, 0});   // N
     CHECK(keys_of(s, Action::NextTarget) == KeyPair{23, 0}); // T
     CHECK(s.targeting);
@@ -50,11 +54,13 @@ TEST_CASE("The settings file round-trips") {
 TEST_CASE("A new action starts unbound if the settings already use its key") {
     Settings s;
     std::string errors;
-    CHECK(from_settings("key.guns = 17 0\n", s, errors)); // N, from before Next wave existed
+    CHECK(from_settings("keys_version = 2\nkey.guns = 17 0\n", s,
+                        errors)); // N, from before Next wave existed
     CHECK(keys_of(s, Action::Guns) == KeyPair{17, 0});
     CHECK(keys_of(s, Action::NextWave) == KeyPair{0, 0});
     Settings chosen;
-    CHECK(from_settings("key.guns = 9 17\nkey.next_wave = 8 0\n", chosen, errors));
+    CHECK(
+        from_settings("keys_version = 2\nkey.guns = 9 17\nkey.next_wave = 8 0\n", chosen, errors));
     CHECK(keys_of(chosen, Action::NextWave) == KeyPair{8, 0});
     CHECK(keys_of(chosen, Action::Guns) == KeyPair{9, 17});
 }
@@ -68,11 +74,12 @@ TEST_CASE("Bad settings lines are reported and the rest still load") {
                               "key.nothing = 4\n"
                               "colour = red\n"
                               "just words\n"
-                              "key.dive = 20\n",
+                              "key.dive = 20\n"
+                              "keys_version = 2\n",
                               s, errors));
     CHECK(s.auto_level == AutoLevel::Off);
     CHECK(s.your_aim == HeightRule::Forgiving);
-    CHECK(keys_of(s, Action::Guns) == KeyPair{9, 0});
+    CHECK(keys_of(s, Action::Guns) == KeyPair{29, 0});
     CHECK(keys_of(s, Action::Dive) == KeyPair{20, 0});
     CHECK(errors.find("line 2: your_aim: bad value sideways") != std::string::npos);
     CHECK(errors.find("line 3: key.guns: bad value 41 0") != std::string::npos);
@@ -83,15 +90,15 @@ TEST_CASE("Bad settings lines are reported and the rest still load") {
 
 TEST_CASE("Binding a key already in use moves it here; reserved keys are refused") {
     Settings s;
-    CHECK(bind_key(s.keys, Action::Guns, 0, 4)); // A, which turned left
-    CHECK(keys_of(s, Action::Guns).main == 4);
+    CHECK(bind_key(s.keys, Action::Guns, 0, 80)); // Left, which turned left
+    CHECK(keys_of(s, Action::Guns).main == 80);
     CHECK(keys_of(s, Action::TurnLeft).main == kNoKey);
-    CHECK(bind_key(s.keys, Action::Guns, 1, 4)); // to the second slot of the same action
-    CHECK(keys_of(s, Action::Guns) == KeyPair{0, 4});
+    CHECK(bind_key(s.keys, Action::Guns, 1, 80)); // to the second slot of the same action
+    CHECK(keys_of(s, Action::Guns) == KeyPair{0, 80});
     CHECK_FALSE(bind_key(s.keys, Action::Guns, 0, kScanEscape));
     CHECK_FALSE(bind_key(s.keys, Action::Guns, 0, kScanF1));
     CHECK_FALSE(bind_key(s.keys, Action::Guns, 0, kScanF12));
-    CHECK(keys_of(s, Action::Guns) == KeyPair{0, 4});
+    CHECK(keys_of(s, Action::Guns) == KeyPair{0, 80});
     s.keys = default_keys();
     CHECK(s == Settings{});
 }
@@ -101,4 +108,18 @@ TEST_CASE("A saved dashboard size from before is ignored without complaint") {
     std::string errors;
     CHECK(from_settings("panel_size = 96", s, errors));
     CHECK(errors.empty());
+}
+
+TEST_CASE("Keys saved under the old scheme are replaced by the new ones, once") {
+    Settings s;
+    std::string errors;
+    CHECK(from_settings("auto_level = off\nkey.turn_left = 4 0\nkey.guns = 9 0\n", s, errors));
+    CHECK(errors.empty());
+    CHECK(s.auto_level == AutoLevel::Off); // everything else is kept
+    CHECK(s.keys == default_keys());
+    // Saved again, they're the new scheme's and your rebinding stays.
+    CHECK(bind_key(s.keys, Action::Guns, 0, 9));
+    Settings back;
+    CHECK(from_settings(to_settings(s), back, errors));
+    CHECK(keys_of(back, Action::Guns).main == 9);
 }

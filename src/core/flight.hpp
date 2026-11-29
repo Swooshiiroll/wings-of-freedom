@@ -15,7 +15,7 @@ struct FlightParams {
     float full_thrust_below_u_s = 110.0f; // the propeller's thrust is full up to here, then ~1/v
     float glide_ratio = 6.0f;             // engine off: forward per unit of height lost
     float best_glide_u_s = 90.0f;         // at this speed
-    float pitch_rate_deg_s = 60.0f;       // W/S; the nose also eases back to level at this rate
+    float pitch_rate_deg_s = 60.0f;       // Up/Down; the nose also eases back to level at this rate
     float pitch_limit_deg = 40.0f;
     float assist_zone_deg = 5.0f;   // Assisted auto-leveling levels within this of level
     float turn_rate_deg_s = 100.0f; // at the best turn speed; slower above and below it

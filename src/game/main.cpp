@@ -38,9 +38,9 @@
 //                     he51b, bf109b (Germany)
 //     --version       print the version and exit
 //
-// Keys (design/flight.md, Controls; rebindable in the menu): A/D turn, W dive, S climb, Shift/Ctrl
-// throttle up/down, F guns, Space bombs (hold to ripple), Tab switch heavy weapon, Esc the pause
-// menu. Developer keys: F1 overlay, F2 practice targets, F3 your gun aim, F4 bomb marker, F11
+// Keys (design/flight.md, Controls; rebindable in the menu): Left/Right turn, Up dive, Down climb,
+// Shift/Ctrl throttle up/down, Z guns, X bombs (hold to ripple), C switch heavy weapon, Esc the
+// pause menu. Developer keys: F1 overlay, F2 practice targets, F3 your gun aim, F4 bomb marker, F11
 // fullscreen. When a run ends, Enter or R
 // starts a new one. The tuning file (tuning.txt next to the executable) is reloaded when it
 // changes.
@@ -2160,21 +2160,18 @@ int main(int argc, char** argv) {
                                                               score.chain, tuning.rules.score)))
                                : std::string{}) +
                           (world.targets.empty() ? std::string{} : format("   HITS %d", hits));
-            const Message message = panel_message(said);
-            gauges.message = message.text;
-            gauges.tone = message.tone;
-            dashboard.draw(gauges, fit.w, fit.h);
-
             // A wave that's gone on too long: the next is yours to call.
             if (can_call_wave(world, tuning.rules)) {
                 const KeyPair& keys_for = settings.keys[static_cast<std::size_t>(Action::NextWave)];
                 const int code = keys_for.main != kNoKey ? keys_for.main : keys_for.alt;
-                game::draw_prompt(renderer,
-                                  code != kNoKey
-                                      ? "PRESS " + game::key_label(code) + " FOR THE NEXT WAVE"
-                                      : std::string("BIND A NEXT WAVE KEY (ESC, CONTROLS)"),
-                                  fit.w);
+                said.offer = code != kNoKey
+                                 ? "PRESS " + game::key_label(code) + " FOR THE NEXT WAVE"
+                                 : std::string("BIND A NEXT WAVE KEY (ESC, CONTROLS)");
             }
+            const Message message = panel_message(said);
+            gauges.message = message.text;
+            gauges.tone = message.tone;
+            dashboard.draw(gauges, fit.w, fit.h);
 
             if (training && !overlay) {
                 draw_text_block(renderer, 4.0f, 4.0f,

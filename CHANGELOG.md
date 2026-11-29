@@ -21,8 +21,8 @@ square of farmland, north straight up.
 - **Flying:** throttle, climb and dive, stalls, fuel, a 30,000 ft ceiling, damage part by part.
 - **A cockpit dashboard**, and a pause menu with key rebinding and aim options.
 
-**Keys:** A/D turn, W dive, S climb, Shift/Ctrl throttle, F guns, Space bombs, Tab switch heavy
-weapon, N next wave (when offered), T next target, Esc menu. **Updating:** run `update-game.cmd` (Windows) or `update-game.sh` (Linux, Steam
+**Keys:** Left/Right turn, Up dive, Down climb, Shift/Ctrl throttle, Z guns, X bombs, C switch
+heavy weapon, N next wave (when offered), T next target, Esc menu. **Updating:** run `update-game.cmd` (Windows) or `update-game.sh` (Linux, Steam
 Deck) in the game's folder.
 
 The lines below are in the order built; later ones replace earlier ones.
@@ -33,6 +33,7 @@ The lines below are in the order built; later ones replace earlier ones.
 - `design/planes.md`: real planes, nations and eras; the v0.1 roster (P-26A, He 51B, B-10B, He 111B-2) with sources and the scale; `game.md` and `flight.md` reworked to match (30,000 ft ceiling with the ground zooming out, guns by calibre, twin engines, choosing your nation).
 
 ### Added
+- New keys: arrows fly (Up dives, Down climbs), Z guns, X bombs, C switch heavy weapon; saved key bindings are replaced once. The next-wave offer is on the message bar, not a pop-up.
 - Auto-targeting (Options: Off, Slight, Hard; off to start): with the targeting gauge's enemy in gun reach and nearly lined up, your plane steers onto the aim point; Hard also works the throttle to follow. The brackets turn amber and the gauge reads AUTO while it holds. With the gauge off, its dial now stays and reads TARGETING OFF. `tuning.txt` format 8.
 - The damage diagram shades each part smoothly from green through yellow and orange to red as it's hit, so every hit shows; the PILOT light too. A destroyed part stays, in grey.
 - Fixed: two enemies that crash into each other now both count as your kills (and the message says how many went down).
