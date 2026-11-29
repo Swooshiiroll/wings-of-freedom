@@ -129,6 +129,8 @@ The simulation runs at a fixed **60 ticks per second**.
   until speed is 8 u/s above it again. Height is the safety margin.
   - The nose drops on its own toward **-30°**, at **40°/s**.
   - Turn and pitch control work at **30%**.
+  - Every plane recovers with no power: low-speed drag never exceeds 80% of gravity's pull along
+    the stalled nose, so it falls, picks up speed and flies again (fix, 2026-11-29).
 - **Ceiling:** above **30,000 ft (600 u)** the plane can't climb any further, and the nose is
   pushed back to level.
 - **A run starts** in the air near the middle of the south edge, heading north at **160 u**

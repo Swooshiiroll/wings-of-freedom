@@ -55,7 +55,8 @@ struct Aero {
 [[nodiscard]] Aero aero_of(const FlightParams& p) noexcept;
 
 // Deceleration from drag at speed v (u/s²). The induced part stops growing below the stall
-// speed (a stalled wing isn't lifting).
+// speed (a stalled wing isn't lifting) and never beats gravity along a stalled nose, so a plane
+// with no power falls and picks up speed.
 [[nodiscard]] float drag(const Aero& a, const FlightParams& p, float v) noexcept;
 
 // Acceleration from thrust at speed v and a throttle (0..1), u/s².

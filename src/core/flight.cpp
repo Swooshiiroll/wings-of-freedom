@@ -85,7 +85,11 @@ Aero aero_of(const FlightParams& p) noexcept {
 
 float drag(const Aero& a, const FlightParams& p, float v) noexcept {
     const float lift_v = std::max(v, std::max(1.0f, p.stall_u_s));
-    return a.k1 * v * v + a.k2 / (lift_v * lift_v);
+    // Never so strong that a stalled, nose-down plane can't pick up speed: 80% of what gravity
+    // gives along that nose. Without this, a plane with no power could hang at a standstill.
+    const float nose = std::max(15.0f, std::abs(p.stall_nose_deg)) * kDegToRad;
+    const float induced = std::min(a.k2 / (lift_v * lift_v), 0.8f * p.gravity * std::sin(nose));
+    return a.k1 * v * v + induced;
 }
 
 float thrust(const Aero& a, float v, float throttle) noexcept {

@@ -33,6 +33,7 @@ The lines below are in the order built; later ones replace earlier ones.
 - `design/planes.md`: real planes, nations and eras; the v0.1 roster (P-26A, He 51B, B-10B, He 111B-2) with sources and the scale; `game.md` and `flight.md` reworked to match (30,000 ft ceiling with the ground zooming out, guns by calibre, twin engines, choosing your nation).
 
 ### Added
+- Fixed: stalling with the engine off or throttled back could leave a plane hanging in the air (the P-36A and Bf 109B), or never recovering. Every plane now falls, picks up speed and recovers.
 - Fixed: clicking a menu value's < arrow now goes to the previous choice (it went to the next).
 - The message strip says how a plane was downed: yours as you go down, and each enemy as you get it.
 - Planes crash according to what was hit: an enemy with no engine left noses slowly over (your own plane still glides home), a lost wing rolls you into a dive, a lost tail tumbles end over end, a killed pilot dives slowly rolling. An enemy counts as your kill as it starts to fall. `tuning.txt` is format 7: an older one is kept as `tuning-format6.txt`.
