@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 #include "core/waves.hpp"
@@ -479,4 +480,26 @@ TEST_CASE("The same commands and seed give exactly the same damage") {
     }
     CHECK(a.bodies == b.bodies);
     CHECK(a.bodies[1].damage != Damage{});
+}
+
+TEST_CASE("The message strip can say what brought a plane down") {
+    const DamageParams d;
+    const auto after = [&d](Part part, float damage) {
+        Body b;
+        repair(b, d);
+        apply_hit(b, part, damage, d);
+        start_engine_fall(b);
+        return std::string(downed_by(b));
+    };
+    CHECK(after(Part::Engine, 40.0f) == "ENGINE SHOT OUT");
+    CHECK(after(Part::LeftWing, 40.0f) == "LEFT WING SHOT OFF");
+    CHECK(after(Part::RightWing, 40.0f) == "RIGHT WING SHOT OFF");
+    CHECK(after(Part::Tail, 20.0f) == "TAIL SHOT OFF");
+    CHECK(after(Part::Cockpit, 15.0f) == "PILOT KILLED");
+    Body b;
+    repair(b, d);
+    b.outcome = Outcome::ShotDown; // destroyed without falling: rammed
+    CHECK(std::string(downed_by(b)) == "COLLISION");
+    b.outcome = Outcome::Crashed;
+    CHECK(std::string(downed_by(b)) == "CRASHED");
 }

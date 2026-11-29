@@ -83,7 +83,8 @@ Message panel_message(const MessageInput& in) {
                 Tone::Warning};
     }
     if (in.going_down) {
-        return {"GOING DOWN", Tone::Warning};
+        return {in.downed_by.empty() ? std::string("GOING DOWN") : "GOING DOWN: " + in.downed_by,
+                Tone::Warning};
     }
     if (in.edge_warning) {
         return {"EDGE OF THE BATTLE AREA", Tone::Notice};

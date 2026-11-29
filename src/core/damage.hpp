@@ -116,6 +116,10 @@ struct Handling {
 // Starts an enemy whose engines are all destroyed falling (a player's plane glides home).
 void start_engine_fall(Body& b) noexcept;
 
+// What brought a plane down, for the message strip: "ENGINE SHOT OUT", "LEFT WING SHOT OFF"...
+// For one that never started falling, how it ended (a collision, or flown into the ground).
+[[nodiscard]] const char* downed_by(const Body& b) noexcept;
+
 [[nodiscard]] Handling handling_of(const Body& b, const DamageParams& d) noexcept;
 
 } // namespace wof

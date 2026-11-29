@@ -79,6 +79,8 @@ TEST_CASE("The message strip says the loudest thing first") {
     CHECK(panel_message(in).text == "EDGE OF THE BATTLE AREA");
     in.going_down = true;
     CHECK(panel_message(in).text == "GOING DOWN");
+    in.downed_by = "TAIL SHOT OFF";
+    CHECK(panel_message(in).text == "GOING DOWN: TAIL SHOT OFF");
     in.own_blast_s = 1.0f;
     in.own_blast_damage = 12.4f;
     CHECK(panel_message(in).text == "OWN BLAST -12");

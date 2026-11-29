@@ -343,6 +343,22 @@ void start_engine_fall(Body& b) noexcept {
     }
 }
 
+const char* downed_by(const Body& b) noexcept {
+    switch (b.damage.fall) {
+    case Fall::Engine:
+        return b.damage.engines > 1 ? "ENGINES SHOT OUT" : "ENGINE SHOT OUT";
+    case Fall::Pilot:
+        return "PILOT KILLED";
+    case Fall::Wing:
+        return b.damage.spin < 0.0f ? "LEFT WING SHOT OFF" : "RIGHT WING SHOT OFF";
+    case Fall::Tail:
+        return "TAIL SHOT OFF";
+    case Fall::None:
+        break;
+    }
+    return b.outcome == Outcome::Crashed ? "CRASHED" : "COLLISION";
+}
+
 Handling handling_of(const Body& b, const DamageParams& d) noexcept {
     Handling h;
     const Damage& m = b.damage;

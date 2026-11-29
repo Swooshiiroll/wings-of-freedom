@@ -102,6 +102,7 @@ struct MessageInput {
     float own_blast_s = 0.0f;
     float own_blast_damage = 0.0f;
     bool going_down = false;
+    std::string downed_by; // what brought you down (core/damage.hpp)
     bool edge_warning = false;
     std::string notice;
     float notice_s = 0.0f;

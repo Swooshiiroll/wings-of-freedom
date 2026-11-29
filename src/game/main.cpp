@@ -1977,8 +1977,10 @@ int main(int argc, char** argv) {
                                    height_text(ev.z, units_of(settings.units, nation)).c_str());
                         banner_s = 4.0f;
                     } else if (ev.kind == EventKind::EnemyDown) {
-                        banner = training ? std::string("ENEMY DOWN")
-                                          : format("ENEMY DOWN  +%d", score.points - points_before);
+                        const char* how = downed_by(world.bodies[static_cast<std::size_t>(ev.who)]);
+                        banner = training ? format("ENEMY DOWN: %s", how)
+                                          : format("ENEMY DOWN: %s  +%d", how,
+                                                   score.points - points_before);
                         banner_s = 2.0f;
                     } else if (ev.kind == EventKind::WaveCleared) {
                         // After whatever finished it off, if that notice is still up.
@@ -2068,6 +2070,9 @@ int main(int argc, char** argv) {
             said.own_blast_s = own_blast_s;
             said.own_blast_damage = own_blast_damage;
             said.going_down = plane.damage.going_down && plane.outcome == Outcome::Flying;
+            if (said.going_down) {
+                said.downed_by = downed_by(plane);
+            }
             said.edge_warning = plane.edge_warning;
             said.notice = banner;
             said.notice_s = banner_s;
