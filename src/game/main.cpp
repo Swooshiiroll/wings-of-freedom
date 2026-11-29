@@ -1871,10 +1871,10 @@ int main(int argc, char** argv) {
             SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
             SDL_RenderClear(renderer);
             if (playing) {
-                const SDL_FRect world{0.0f, 0.0f,
-                                      static_cast<float>(screen.world.w * screen.world.scale),
-                                      static_cast<float>(screen.world.h * screen.world.scale)};
-                SDL_RenderTexture(renderer, screen.play, nullptr, &world);
+                const SDL_FRect area{0.0f, 0.0f,
+                                     static_cast<float>(screen.world.w * screen.world.scale),
+                                     static_cast<float>(screen.world.h * screen.world.scale)};
+                SDL_RenderTexture(renderer, screen.play, nullptr, &area);
             }
             const SDL_FRect dst{0.0f, 0.0f, static_cast<float>(screen.fit.w * scale),
                                 static_cast<float>(screen.fit.h * scale)};
