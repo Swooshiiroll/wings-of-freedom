@@ -198,3 +198,27 @@ TEST_CASE("The mouse: pointing highlights a row and key column, clicking selects
     CHECK(m.capturing);
     CHECK(m.slot == 1);
 }
+
+TEST_CASE("Clicking a value's < steps back; anywhere else on the row steps on") {
+    Settings s;
+    Menu m;
+    open_menu(m);
+    m.page = MenuPage::Options;
+    const MenuLayout l = menu_layout(MenuPage::Options, 480, 270);
+    const int chars = 8;                                                        // as "Assisted"
+    const float left = l.x + l.w - static_cast<float>(chars + 4) * 8.0f - 6.0f; // the "<"
+    const float right = l.x + l.w - 10.0f;                                      // the ">"
+    CHECK(arrow_dir(l, chars, left + 3.0f) == -1);
+    CHECK(arrow_dir(l, chars, right) == 1);
+    CHECK(arrow_dir(l, chars, l.x + 10.0f) == 1); // on the name
+    CHECK(arrow_dir(l, 0, left + 3.0f) == 1);     // no value, no arrows
+
+    const AutoLevel start = s.auto_level;
+    CHECK(menu_click(m, kOptionsAutoLevel, 0, s, 1) == MenuAction::SettingsChanged);
+    const AutoLevel next = s.auto_level;
+    CHECK(next != start);
+    CHECK(menu_click(m, kOptionsAutoLevel, 0, s, -1) == MenuAction::SettingsChanged);
+    CHECK(s.auto_level == start);
+    CHECK(menu_click(m, kOptionsAutoLevel, 0, s, -1) == MenuAction::SettingsChanged);
+    CHECK(s.auto_level != next); // three choices: back is not on
+}

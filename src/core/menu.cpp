@@ -341,13 +341,26 @@ void menu_hover(Menu& m, int row, int slot) noexcept {
     m.slot = slot;
 }
 
-MenuAction menu_click(Menu& m, int row, int slot, Settings& s) noexcept {
+MenuAction menu_click(Menu& m, int row, int slot, Settings& s, int dir) noexcept {
     if (row < 0 || row >= menu_rows(m.page, m.training)) {
         return MenuAction::None;
     }
     m.capturing = false;
     menu_hover(m, row, slot);
+    if (dir < 0 && (m.page == MenuPage::Options || m.page == MenuPage::Training)) {
+        return menu_input(m, MenuInput::Left, s); // the "<": the value before
+    }
     return select(m, s);
+}
+
+int arrow_dir(const MenuLayout& l, int value_chars, float px) noexcept {
+    constexpr float kChar = 8.0f;
+    if (value_chars <= 0) {
+        return 1;
+    }
+    // "< " and " >" round the value, 6 px in from the row's end (the front end draws it so).
+    const float left = l.x + l.w - static_cast<float>(value_chars + 4) * kChar - 6.0f;
+    return px >= left - kChar && px < left + 2.0f * kChar ? -1 : 1;
 }
 
 MenuLayout menu_layout(MenuPage page, int view_w, int view_h, bool training) noexcept {

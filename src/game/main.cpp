@@ -1789,7 +1789,10 @@ int main(int argc, char** argv) {
                     const SDL_FPoint at = mouse_view(renderer, e, screen.fit);
                     const MenuHit hit =
                         menu_hit(menu.page, screen.fit.w, screen.fit.h, at.x, at.y, menu.training);
-                    apply_menu(menu_click(menu, hit.row, hit.slot, settings));
+                    const int dir =
+                        arrow_dir(menu_layout(menu.page, screen.fit.w, screen.fit.h, menu.training),
+                                  game::menu_value_chars(menu, settings, hit.row), at.x);
+                    apply_menu(menu_click(menu, hit.row, hit.slot, settings, dir));
                 } else if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) {
                     if (e.key.key == SDLK_F1) {
                         overlay = !overlay;
