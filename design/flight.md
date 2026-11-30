@@ -73,6 +73,11 @@ shop, pilots, saving, other planes and eras, trucks and tanks, sound, gamepad, c
 - **The window** opens at the largest whole multiple of 480x270 that fits the screen (1440x810 on
   a 1080p screen). **F11** toggles fullscreen, which is remembered.
 
+**Tight turn** (owner, 2026-11-30): holding Space with a turn turns **50% faster** and banks to
+**60°**, and bleeds speed off (about a quarter over a full circle at full throttle; with the
+throttle low you can stall). A stalled wing can't. Space alone does nothing, climbing and diving
+are unchanged, and only players do it (`flight.tight_*`).
+
 ## Controls
 
 Keyboard first. Every action can be rebound in the controls menu, and bindings are saved.
@@ -80,6 +85,7 @@ Keyboard first. Every action can be rebound in the controls menu, and bindings a
 | Action | Default key |
 |---|---|
 | Turn left / right | Left / Right |
+| Turn tighter (held with a turn) | Space |
 | Dive / climb | Up / Down |
 | Throttle up / down | Shift / Ctrl |
 | Fire guns | Z |

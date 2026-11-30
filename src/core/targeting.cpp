@@ -240,6 +240,7 @@ InputCommand assist(AssistState& state, const World& w, const Rules& rules, std:
     }
 
     InputCommand out = in;
+    out.tight = in.tight && in.turn != 0; // only a turn of your own goes tight
     out.turn = added(in.turn, turn * strength);
     out.pitch = added(in.pitch, pitch * strength);
     out.throttle = added(in.throttle, throttle);

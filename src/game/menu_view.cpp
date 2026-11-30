@@ -455,7 +455,7 @@ void draw_menu(SDL_Renderer* r, const Menu& m, const Settings& s, const WeaponPa
         const bool shut =
             m.page == MenuPage::Base && m.sos_landing && !m.training && i == kBaseShop;
         const SDL_Color c = shut ? dim : lit ? title : plain;
-        const float ty = y + 3.0f;
+        const float ty = y + (l.row_h < 12.0f ? 2.0f : 3.0f); // centred in a tight row
         std::string label;
         std::string value;
         row_text(m, s, i, label, value);

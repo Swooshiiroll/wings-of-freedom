@@ -2,7 +2,9 @@
 
 #include <cmath>
 #include <cstdint>
+#include <string>
 
+#include "core/waves.hpp"
 #include "core/world.hpp"
 
 #include <doctest/doctest.h>
@@ -263,4 +265,79 @@ TEST_CASE("With auto-leveling off, a stall still drops the nose") {
     fly_for(b, hands_off, 0.5f, p);
     CHECK(b.stalled);
     CHECK(b.pitch_deg < 20.0f);
+}
+
+TEST_CASE("Held tight, a turn is half as fast again, banks harder and bleeds speed") {
+    const Rules r;
+    for (const Nation nation : {Nation::US, Nation::Germany}) {
+        for (const PlaneId id : fighter_tree(nation)) {
+            const PlaneRules& plane = r.planes[static_cast<std::size_t>(id)];
+            InputCommand plain;
+            plain.turn = kAxisFull;
+            plain.throttle = kAxisFull;
+            InputCommand tight = plain;
+            tight.tight = true;
+            // From level flight at full throttle, a full circle of heading each way.
+            const auto circle = [&](const InputCommand& in, float& seconds, float& lost) {
+                Body b = start_body(plane.flight, 1000.0f, 1000.0f, 0.0f);
+                b.speed_u_s = plane.flight.max_level_u_s;
+                b.throttle = 1.0f;
+                float turned = 0.0f;
+                int ticks = 0;
+                while (turned < 360.0f && ticks < 60 * kTicksPerSecond) {
+                    const float before = b.heading_deg;
+                    fly(b, in, plane.flight, plane.aero, kTickSeconds);
+                    turned += std::fmod(b.heading_deg - before + 360.0f, 360.0f);
+                    ++ticks;
+                }
+                seconds = static_cast<float>(ticks) / kTicksPerSecond;
+                lost = 1.0f - b.speed_u_s / plane.flight.max_level_u_s;
+                return b;
+            };
+            float slow_s = 0.0f;
+            float slow_lost = 0.0f;
+            float quick_s = 0.0f;
+            float quick_lost = 0.0f;
+            const Body gentle = circle(plain, slow_s, slow_lost);
+            const Body hard = circle(tight, quick_s, quick_lost);
+            const std::string name(plane_type(id).name);
+            MESSAGE(name, ": circle ", slow_s, " s plain, ", quick_s, " s tight; speed lost ",
+                    quick_lost);
+            CHECK(quick_s < slow_s * 0.82f);
+            CHECK(std::abs(gentle.bank_deg - 30.0f) < 0.5f);
+            CHECK(std::abs(hard.bank_deg - 60.0f) < 0.5f);
+            CHECK(quick_lost > 0.15f);
+            CHECK(quick_lost < 0.40f);
+            CHECK(slow_lost < 0.05f);
+        }
+    }
+}
+
+TEST_CASE("A tight turn needs a turn and a wing that's flying; held slow it stalls") {
+    const Rules r;
+    const PlaneRules& plane = r.planes[static_cast<std::size_t>(PlaneId::P26A)];
+    const auto one = [&](const InputCommand& in, bool stalled) {
+        Body b = start_body(plane.flight, 1000.0f, 1000.0f, 0.0f);
+        b.speed_u_s = stalled ? plane.flight.stall_u_s * 0.8f : 130.0f;
+        b.stalled = stalled;
+        fly(b, in, plane.flight, plane.aero, kTickSeconds);
+        return b;
+    };
+    InputCommand held;
+    held.tight = true;
+    CHECK(one(held, false) == one(InputCommand{}, false)); // no turn: nothing
+    InputCommand turning;
+    turning.turn = kAxisFull;
+    InputCommand both = turning;
+    both.tight = true;
+    CHECK(one(both, true) == one(turning, true)); // stalled: no tighter
+
+    Body b = start_body(plane.flight, 1000.0f, 1000.0f, 0.0f);
+    b.throttle = 0.1f;
+    bool stalled = false;
+    for (int i = 0; i < 20 * kTicksPerSecond && !stalled; ++i) {
+        fly(b, both, plane.flight, plane.aero, kTickSeconds);
+        stalled = b.stalled;
+    }
+    CHECK(stalled);
 }

@@ -35,9 +35,10 @@ enum class Action : std::uint8_t {
     Extinguish, // the fire extinguisher (design/damage.md)
     ZoomIn,     // the play area closer
     ZoomOut,
-    Sos, // open a closed runway and call the escort (design/base.md)
+    Sos,       // open a closed runway and call the escort (design/base.md)
+    TightTurn, // held with a turn: turn tighter
 };
-inline constexpr std::size_t kActions = 15;
+inline constexpr std::size_t kActions = 16;
 [[nodiscard]] const char* action_name(Action a) noexcept; // "Turn left"
 
 inline constexpr int kNoKey = 0;

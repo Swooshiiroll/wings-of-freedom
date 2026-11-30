@@ -26,7 +26,7 @@ struct IntKey {
 };
 
 // Every value, in the file's order. The int ranges match validate(GroundParams&).
-constexpr std::array<FloatKey, 166> kFloats = {{
+constexpr std::array<FloatKey, 169> kFloats = {{
     {"Camera: how far ahead it looks (u), and how fast that swings round after a turn (per s)",
      "camera.lead_u", [](Tuning& t) -> float& { return t.camera.lead_u; }, 0.0f, 400.0f},
     {nullptr, "camera.lead_ease", [](Tuning& t) -> float& { return t.camera.lead_ease; }, 0.1f,
@@ -58,6 +58,13 @@ constexpr std::array<FloatKey, 166> kFloats = {{
      89.0f},
     {nullptr, "flight.bank_rate_deg_s",
      [](Tuning& t) -> float& { return t.rules.flight.bank_rate_deg_s; }, 1.0f, 1440.0f},
+    {"A tight turn: turn rate times this, bank (degrees), share of speed bled off a second",
+     "flight.tight_turn", [](Tuning& t) -> float& { return t.rules.flight.tight_turn; }, 1.0f,
+     4.0f},
+    {nullptr, "flight.tight_bank_deg",
+     [](Tuning& t) -> float& { return t.rules.flight.tight_bank_deg; }, 0.0f, 90.0f},
+    {nullptr, "flight.tight_drag", [](Tuning& t) -> float& { return t.rules.flight.tight_drag; },
+     0.0f, 2.0f},
     {"A new run starts in the air: height (u), speed (u/s), throttle (0-1)",
      "flight.start_height_u", [](Tuning& t) -> float& { return t.rules.flight.start_height_u; },
      0.0f, 2000.0f},

@@ -14,6 +14,9 @@ namespace wof::game {
 namespace {
 
 constexpr float kBakedBankDeg = 30.0f;
+// A harder bank than the atlas holds (a tight turn) is drawn pose by pose, to this step.
+constexpr float kSteepBankDeg = 45.0f;
+constexpr float kSteepStepDeg = 15.0f;
 constexpr std::size_t kMaxTumbles = 2048; // single poses kept at once
 
 [[nodiscard]] constexpr int cell_px(ModelId id, int step) noexcept {
@@ -90,7 +93,11 @@ SDL_Texture* PlaneSprites::posed(ModelId id, std::uint32_t parts, int step, cons
     const Cell c = cell_of(b);
     const int a1 = falling ? tumbling.heading : c.column;
     const int a2 = falling ? tumbling.pitch : c.row;
-    const int a3 = falling ? tumbling.bank : 0;
+    // A steep bank: which step of it, either way (6 is level).
+    const bool steep = !falling && std::abs(b.bank_deg) > kSteepBankDeg;
+    const int lean =
+        steep ? std::clamp(static_cast<int>(std::lround(b.bank_deg / kSteepStepDeg)), -6, 6) : 0;
+    const int a3 = falling ? tumbling.bank : lean + 6;
     std::uint64_t key = key_of(id, parts, step);
     key = key * 32u + static_cast<std::uint64_t>(wear.left * 4 + wear.right + (falling ? 16 : 0));
     for (const int v : {a1, a2, a3, shadow ? 1 : 0}) {
@@ -111,7 +118,8 @@ SDL_Texture* PlaneSprites::posed(ModelId id, std::uint32_t parts, int step, cons
     if (!falling) {
         pose = {static_cast<float>(c.column) * (360.0f / kHeadings),
                 static_cast<float>(c.row / kBanks - kPitches / 2) * 10.0f,
-                static_cast<float>(c.row % kBanks - 1) * kBakedBankDeg};
+                steep ? static_cast<float>(lean) * kSteepStepDeg
+                      : static_cast<float>(c.row % kBanks - 1) * kBakedBankDeg};
     }
     const Sprite s = shadow ? render_shadow(model, pose, cell, cell, mid, mid, parts, wear)
                             : render_model(model, pose, cell, cell, mid, mid, parts, wear);
@@ -318,11 +326,11 @@ void PlaneSprites::draw(const Body& b, const ViewXf& xf, bool shadow, SDL_Color 
     const std::uint32_t parts = kAllParts & ~missing_parts(b);
     const ModelId model = plane_type(b.type).model;
     // A whole plane in control is in the atlas; going down it can be any way up, and holes in its
-    // wings are its own.
+    // wings, or a harder bank than the atlas holds, are drawn for it.
     Found f;
     SDL_FRect src{};
     const auto size = static_cast<float>(cell_px(model, step));
-    if (b.damage.going_down || wear.any()) {
+    if (b.damage.going_down || wear.any() || std::abs(b.bank_deg) > kSteepBankDeg) {
         f = {posed(model, parts, step, b, shadow, wear), step};
         src = {0.0f, 0.0f, size, size};
     } else {

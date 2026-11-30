@@ -165,15 +165,21 @@ void fly(Body& b, const InputCommand& in, const FlightParams& p, const Aero& a, 
     b.pitch_deg = std::clamp(b.pitch_deg, -p.pitch_limit_deg, p.pitch_limit_deg);
 
     // Turning (slower with a damaged wing), and the bank that shows it.
+    // Held tight, a turn is sharper and banks harder, and the wing's drag bleeds speed off; a
+    // stalled wing can't do it.
     const float turn_in = axis(cmd.turn) * control;
+    const bool tight = cmd.tight && cmd.turn != 0 && !b.stalled;
     b.heading_deg =
-        wrap_heading(b.heading_deg + turn_in * turn_rate(p, b.speed_u_s) * h.turn_share * dt);
-    b.bank_deg = approach(b.bank_deg, axis(cmd.turn) * p.bank_deg, p.bank_rate_deg_s * dt);
+        wrap_heading(b.heading_deg + turn_in * turn_rate(p, b.speed_u_s) *
+                                         (tight ? p.tight_turn : 1.0f) * h.turn_share * dt);
+    const float bank = tight ? p.tight_bank_deg : p.bank_deg;
+    b.bank_deg = approach(b.bank_deg, axis(cmd.turn) * bank, p.bank_rate_deg_s * dt);
 
     // Speed along the flight path: thrust, drag, and gravity along the climb or dive.
     const float pitch = b.pitch_deg * kDegToRad;
     const float push = b.engine_on ? thrust(a, b.speed_u_s, b.throttle) : 0.0f;
-    const float accel = push - drag(a, p, b.speed_u_s) - p.gravity * std::sin(pitch);
+    const float bleed = tight ? p.tight_drag * std::abs(turn_in) * b.speed_u_s : 0.0f;
+    const float accel = push - drag(a, p, b.speed_u_s) - p.gravity * std::sin(pitch) - bleed;
     b.speed_u_s = std::clamp(b.speed_u_s + accel * dt, 0.0f, p.dive_limit_u_s);
 
     // Position: along the heading at v·cos(pitch), up or down at v·sin(pitch) times the height

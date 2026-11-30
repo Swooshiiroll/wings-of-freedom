@@ -21,7 +21,7 @@ square of farmland, north straight up.
 - **Flying:** throttle, climb and dive, stalls, fuel, a 30,000 ft ceiling, damage part by part.
 - **A cockpit dashboard**, and a pause menu with key rebinding and aim options.
 
-**Keys:** Left/Right turn, Up dive, Down climb, Shift/Ctrl throttle, Z guns, X bombs, C switch
+**Keys:** Left/Right turn, Up dive, Down climb, Shift/Ctrl throttle, Space tight turn, Z guns, X bombs, C switch
 heavy weapon, F fire extinguisher, N next wave (when offered), T next target, P SOS, + / - zoom, Esc menu. **Updating:** run `update-game.cmd` (Windows) or `update-game.sh` (Linux, Steam
 Deck) in the game's folder.
 
@@ -33,6 +33,7 @@ The lines below are in the order built; later ones replace earlier ones.
 - `design/planes.md`: real planes, nations and eras; the v0.1 roster (P-26A, He 51B, B-10B, He 111B-2) with sources and the scale; `game.md` and `flight.md` reworked to match (30,000 ft ceiling with the ground zooming out, guns by calibre, twin engines, choosing your nation).
 
 ### Added
+- Hold Space while turning for a tighter turn: 50% faster with a harder bank, at the cost of speed.
 - The bomb sight's ring now lies flat on the ground instead of facing the screen.
 - When your locked enemy is shot down, the lock moves to the closest enemy (it used to take the one nearest your nose).
 - Hard auto-targeting lets go while you turn, dive or climb (and takes hold again a second after you stop); your throttle keys take the throttle back. The option is now called Targeting aid, and the dial reads LEAD OFF when it's off.

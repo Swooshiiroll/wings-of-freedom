@@ -147,3 +147,13 @@ TEST_CASE("The display settings: medium zoom, a window, no counter, VSync, and +
     CHECK_FALSE(from_settings("zoom = wide\nvsync = maybe\n", back, errors));
     CHECK(back == chosen);
 }
+
+TEST_CASE("Space is the tight turn, and gives way to a key you've already put there") {
+    const Settings s;
+    CHECK(keys_of(s, Action::TightTurn) == KeyPair{44, 0});
+    Settings old;
+    std::string errors;
+    CHECK(from_settings("keys_version = 2\nkey.guns = 44 0\n", old, errors));
+    CHECK(keys_of(old, Action::Guns) == KeyPair{44, 0});
+    CHECK(keys_of(old, Action::TightTurn) == KeyPair{0, 0});
+}

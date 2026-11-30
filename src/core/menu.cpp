@@ -492,7 +492,7 @@ MenuLayout menu_layout(MenuPage page, int view_w, int view_h, bool training,
     if (page == MenuPage::Training) {
         l.row_h = 13.0f; // sixteen rows
     } else if (page == MenuPage::Controls) {
-        l.row_h = 12.0f; // seventeen
+        l.row_h = 11.0f; // eighteen
     }
     l.x = static_cast<float>((view_w - static_cast<int>(l.w)) / 2);
     const float rows_h = static_cast<float>(menu_rows(page, training, preflight)) * l.row_h;
