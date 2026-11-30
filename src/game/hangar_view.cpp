@@ -17,7 +17,7 @@ namespace {
 
 constexpr float kGlyph = 8.0f; // the debug font's character size
 constexpr float kPanelW = 464.0f;
-constexpr float kPanelH = 222.0f;
+constexpr float kPanelH = 236.0f;
 constexpr float kRowH = 14.0f;
 constexpr float kLeftW = 188.0f; // the planes' and buttons' column
 constexpr float kRightX = 204.0f;
@@ -55,17 +55,18 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
     const SDL_FPoint o = panel_origin(view_w, view_h);
     const HangarRow h = hangar_row(row);
     switch (h.kind) {
+    case HangarKind::Nation: // the tab, above both columns
+        return {o.x + 8.0f, o.y + 22.0f, kPanelW - 16.0f, kRowH};
     case HangarKind::Plane:
-        return {o.x + 8.0f, o.y + 34.0f + static_cast<float>(h.index) * kRowH, kLeftW, kRowH};
+        return {o.x + 8.0f, o.y + 48.0f + static_cast<float>(h.index) * kRowH, kLeftW, kRowH};
     case HangarKind::Upgrade:
-        return {o.x + kRightX, o.y + 66.0f + static_cast<float>(h.index) * kRowH, kRightW, kRowH};
+        return {o.x + kRightX, o.y + 80.0f + static_cast<float>(h.index) * kRowH, kRightW, kRowH};
     case HangarKind::Fly:
-    case HangarKind::Training:
     case HangarKind::Reset:
-    case HangarKind::Back:
+    case HangarKind::Quit:
         break;
     }
-    return {o.x + 8.0f, o.y + 92.0f + static_cast<float>(row - kHangarFly) * kRowH, kLeftW, kRowH};
+    return {o.x + 8.0f, o.y + 106.0f + static_cast<float>(row - kHangarFly) * kRowH, kLeftW, kRowH};
 }
 
 [[nodiscard]] std::string upper(std::string_view s) {
@@ -192,20 +193,43 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
         }
         return "";
     }
+    case HangarKind::Nation:
+        return "LEFT/RIGHT: CHOOSE YOUR NATION";
     case HangarKind::Fly:
         return "FLY THE " + short_name(tree[static_cast<std::size_t>(n.flying)]);
-    case HangarKind::Training:
-        return "PRACTISE ON THE RANGE. NOTHING AT STAKE";
     case HangarKind::Reset:
         return h.confirm ? "PRESS ENTER AGAIN TO ERASE THIS NATION"
                          : "ERASE THIS NATION'S POINTS AND PLANES";
-    case HangarKind::Back:
-        return "CHOOSE ANOTHER NATION";
+    case HangarKind::Quit:
+        return "BACK TO THE TITLE SCREEN";
+    }
+    return "";
+}
+
+// What the highlighted row does in training.
+[[nodiscard]] std::string training_hangar_hint(const Hangar& h, const FighterTree& tree) {
+    switch (hangar_row(h.row).kind) {
+    case HangarKind::Nation:
+        return "LEFT/RIGHT: CHOOSE THE NATION";
+    case HangarKind::Plane:
+        return "ENTER: PRACTISE IN THE " + short_name(tree[static_cast<std::size_t>(h.step)]);
+    case HangarKind::Upgrade:
+        return "ENTER: FIT OR REMOVE";
+    case HangarKind::Fly:
+        return "NEXT: THE RANGE'S OPTIONS";
+    case HangarKind::Reset:
+        break;
+    case HangarKind::Quit:
+        return "BACK TO THE TITLE SCREEN";
     }
     return "";
 }
 
 } // namespace
+
+int hangar_tab_dir(int view_w, float x) noexcept {
+    return x < static_cast<float>(view_w) * 0.5f ? -1 : 1; // the < half, or the > half
+}
 
 int hangar_row_at(int view_w, int view_h, float x, float y) noexcept {
     for (int row = 0; row < kHangarRows; ++row) {
@@ -218,7 +242,8 @@ int hangar_row_at(int view_w, int view_h, float x, float y) noexcept {
 }
 
 void draw_hangar(SDL_Renderer* r, const Hangar& h, const NationProgress& n, Nation nation,
-                 const Rules& rules, UnitSystem units, int view_w, int view_h) {
+                 const RangeSetup& range, const Rules& rules, UnitSystem units, int view_w,
+                 int view_h) {
     SDL_SetRenderDrawColor(r, 22, 30, 40, 255);
     SDL_RenderClear(r);
     SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
@@ -226,37 +251,59 @@ void draw_hangar(SDL_Renderer* r, const Hangar& h, const NationProgress& n, Nati
     const SDL_FRect panel{o.x, o.y, kPanelW, kPanelH};
     SDL_SetRenderDrawColor(r, 10, 14, 18, 255);
     SDL_RenderFillRect(r, &panel);
-    text(r, o.x + 8.0f, o.y + 8.0f,
-         std::string("HANGAR  ") + (nation == Nation::Germany ? "GERMANY" : "UNITED STATES"),
-         kTitle);
-    right(r, o.x + kPanelW - 8.0f, o.y + 8.0f, "POINTS " + grouped(static_cast<float>(n.points), 1),
+    text(r, o.x + 8.0f, o.y + 8.0f, h.training ? "TRAINING HANGAR" : "HANGAR", kTitle);
+    right(r, o.x + kPanelW - 8.0f, o.y + 8.0f,
+          h.training ? std::string("NOTHING AT STAKE")
+                     : "POINTS " + grouped(static_cast<float>(n.points), 1),
           kTitle);
 
-    // The cursor.
+    // The cursor (the tab is drawn lit by its own colour too).
     const SDL_FRect at = row_rect(view_w, view_h, h.row);
     SDL_SetRenderDrawColor(r, 255, 220, 120, 60);
     SDL_RenderFillRect(r, &at);
+    const SDL_FRect tab = row_rect(view_w, view_h, kHangarNation);
+    SDL_SetRenderDrawColor(r, 80, 90, 104, 255);
+    SDL_RenderRect(r, &tab);
+    centred(r, view_w, tab.y + 3.0f,
+            std::string("<   ") + (nation == Nation::Germany ? "GERMANY" : "UNITED STATES") +
+                "   >",
+            h.row == kHangarNation ? kTitle : kText);
 
     const FighterTree tree = fighter_tree(nation);
+    // Training: the plane the range flies, or the first until one is picked.
+    int chosen = 0;
+    for (int step = 0; step < kTreeSteps; ++step) {
+        if (static_cast<int>(tree[static_cast<std::size_t>(step)]) == range.plane) {
+            chosen = step;
+        }
+    }
     for (int step = 0; step < kTreeSteps; ++step) {
         const SDL_FRect rc = row_rect(view_w, view_h, step);
         const PlaneId id = tree[static_cast<std::size_t>(step)];
-        const bool owned = n.planes[static_cast<std::size_t>(step)].owned;
+        const bool owned = h.training || n.planes[static_cast<std::size_t>(step)].owned;
         // The plane whose upgrades show, marked.
         if (step == h.step) {
             text(r, rc.x, rc.y + 3.0f, ">", kTitle);
         }
         text(r, rc.x + 10.0f, rc.y + 3.0f, short_name(id), owned ? kText : kDim);
         SDL_Color c = kText;
-        std::string s =
-            status(plane_state(n, step, rules.price), plane_price(step, rules.price), c);
-        if (owned && n.flying == step) {
-            s = "FLYING";
+        std::string s;
+        if (h.training) {
+            s = step == chosen ? "CHOSEN" : "";
+            c = kGood;
+        } else {
+            s = status(plane_state(n, step, rules.price), plane_price(step, rules.price), c);
+            if (owned && n.flying == step) {
+                s = "FLYING";
+            }
         }
         right(r, rc.x + rc.w - 4.0f, rc.y + 3.0f, s, c);
     }
-    constexpr std::array<const char*, 4> kButtons{"FLY", "TRAINING", "RESET PROGRESS", "BACK"};
-    for (int i = 0; i < 4; ++i) {
+    constexpr std::array<const char*, 3> kButtons{"FLY", "RESET PROGRESS", "QUIT"};
+    for (int i = 0; i < 3; ++i) {
+        if (h.training && kHangarFly + i == kHangarReset) {
+            continue;
+        }
         const SDL_FRect rc = row_rect(view_w, view_h, kHangarFly + i);
         text(r, rc.x + 10.0f, rc.y + 3.0f, kButtons[static_cast<std::size_t>(i)],
              i == 0 ? kTitle : kText);
@@ -264,30 +311,36 @@ void draw_hangar(SDL_Renderer* r, const Hangar& h, const NationProgress& n, Nati
 
     // The shown plane as fitted, and its upgrades.
     const PlaneId shown = tree[static_cast<std::size_t>(h.step)];
-    const UpgradeSet fitted = n.planes[static_cast<std::size_t>(h.step)].upgrades;
+    const UpgradeSet fitted =
+        h.training ? range.upgrades : n.planes[static_cast<std::size_t>(h.step)].upgrades;
     const PlaneRules pr =
         fit_plane(shown, fitted, rules.flight, rules.damage, rules.scale, rules.upgrade);
     const float rx = o.x + kRightX;
-    text(r, rx, o.y + 26.0f, upper(plane_type(shown).name), kTitle);
-    text(r, rx, o.y + 38.0f,
+    text(r, rx, o.y + 40.0f, upper(plane_type(shown).name), kTitle);
+    text(r, rx, o.y + 52.0f,
          speed_text(pr, rules.scale, units) + "  " + climb_text(pr, rules.scale, units), kText);
-    text(r, rx, o.y + 50.0f, guns_text(pr, units) + "  BOMBS " + bombs_text(pr, units), kText);
+    text(r, rx, o.y + 64.0f, guns_text(pr, units) + "  BOMBS " + bombs_text(pr, units), kText);
     for (int i = 0; i < kUpgrades; ++i) {
         const auto u = static_cast<Upgrade>(i);
         const SDL_FRect rc = row_rect(view_w, view_h, kTreeSteps + i);
-        const BuyState state = upgrade_state(n, h.step, u, rules.price);
+        const BuyState state =
+            h.training ? (has_upgrade(range.upgrades, u) ? BuyState::Owned : BuyState::Open)
+                       : upgrade_state(n, h.step, u, rules.price);
         text(r, rc.x + 2.0f, rc.y + 3.0f, upgrade_info(shown, u).label,
              state == BuyState::Locked ? kDim : kText);
         SDL_Color c = kText;
-        std::string s = status(state, upgrade_price(u, rules.price), c);
+        std::string s =
+            h.training ? std::string() : status(state, upgrade_price(u, rules.price), c);
         if (state == BuyState::Owned) {
             s = "FITTED";
+            c = kGood;
         }
         right(r, rc.x + rc.w - 2.0f, rc.y + 3.0f, s, c);
     }
-    centred(r, view_w, o.y + kPanelH - 40.0f, hint(h, n, nation, rules.price),
+    centred(r, view_w, o.y + kPanelH - 36.0f,
+            h.training ? training_hangar_hint(h, tree) : hint(h, n, nation, rules.price),
             h.confirm ? kWarn : kText);
-    centred(r, view_w, o.y + kPanelH - 18.0f, "ARROWS OR MOUSE   ENTER: CHOOSE   ESC: BACK", kDim);
+    centred(r, view_w, o.y + kPanelH - 16.0f, "ARROWS OR MOUSE   ENTER: CHOOSE   ESC: BACK", kDim);
 }
 
 void draw_summary(SDL_Renderer* r, const Summary& s, int view_w, int view_h) {

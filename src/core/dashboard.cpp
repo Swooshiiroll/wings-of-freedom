@@ -17,7 +17,7 @@ float aim_needle(float deg, float full_deg) noexcept {
 }
 
 float airspeed_angle(float mph, UnitSystem units) noexcept {
-    const float v = units == UnitSystem::Imperial ? mph / 300.0f : mph * kKmhPerMph / 500.0f;
+    const float v = units == UnitSystem::Imperial ? mph / 600.0f : mph * kKmhPerMph / 1000.0f;
     return -150.0f + 300.0f * std::clamp(v, 0.0f, 1.0f);
 }
 
@@ -45,11 +45,12 @@ float pitch_gauge_angle(float pitch_deg) noexcept {
 }
 
 float engine_rpm(float throttle, bool running) noexcept {
-    return running ? 600.0f + 1800.0f * std::clamp(throttle, 0.0f, 1.0f) : 0.0f;
+    return running ? 3000.0f * std::clamp(throttle, 0.0f, 1.0f) : 0.0f;
 }
 
 float rpm_angle(float rpm) noexcept {
-    return -150.0f + 300.0f * std::clamp(rpm / 3000.0f, 0.0f, 1.0f);
+    // From the dial's first tick to its last.
+    return -135.0f + 270.0f * std::clamp(rpm / 3000.0f, 0.0f, 1.0f);
 }
 
 float gauge_angle(float share) noexcept {

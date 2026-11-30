@@ -163,7 +163,7 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
         label = m.preflight ? "Fly" : "Resume";
         break;
     case kTrainBack:
-        label = m.preflight ? "Back to hangar" : "Back";
+        label = m.preflight ? "Back" : "Back";
         break;
     default:
         break;
@@ -220,13 +220,76 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
     if (m.page == MenuPage::Controls) {
         return "Enter: rebind   Delete: clear   Esc: back";
     }
+    if (m.page == MenuPage::Pause && m.confirm_main) {
+        return "This run's points are lost. Press again";
+    }
     if (m.page == MenuPage::Training) {
-        return training_hint(m.row);
+        return training_hint(training_item(m, m.row));
     }
     if (m.page == MenuPage::Upgrades) {
         return "Enter: fit or remove   Esc: back";
     }
     return "Esc: resume";
+}
+
+// A row's name and its value ("" for none).
+void row_text(const Menu& m, const Settings& s, int i, std::string& label, std::string& value) {
+    const bool action = m.page == MenuPage::Controls && i < static_cast<int>(kActions);
+    if (m.page == MenuPage::Pause) {
+        switch (pause_item(m.training, i)) {
+        case PauseItem::Resume:
+            label = "Resume";
+            break;
+        case PauseItem::Restart:
+            label = m.training ? "Restart flight" : "Restart run";
+            break;
+        case PauseItem::Setup:
+            label = "Training Options";
+            break;
+        case PauseItem::Options:
+            label = "Options";
+            break;
+        case PauseItem::Leave:
+            label = "Leave training";
+            break;
+        case PauseItem::MainMenu:
+            label = "Main menu";
+            break;
+        case PauseItem::Quit:
+            label = "Quit game";
+            break;
+        }
+    } else if (m.page == MenuPage::Training) {
+        training_row(m, s, training_item(m, i), label, value);
+    } else if (m.page == MenuPage::Upgrades) {
+        if (i < kUpgradesBack) {
+            const auto u = static_cast<Upgrade>(i);
+            label = upgrade_info(range_plane(s.range, m.home), u).label;
+            value = on_off(has_upgrade(s.range.upgrades, u));
+        } else {
+            label = "Back";
+        }
+    } else if (m.page == MenuPage::Options) {
+        label = i == kOptionsControls     ? "Controls"
+                : i == kOptionsAutoLevel  ? "Auto-leveling"
+                : i == kOptionsYourAim    ? "Your gun aim"
+                : i == kOptionsEnemyAim   ? "Enemy gun aim"
+                : i == kOptionsCollisions ? "Mid-air collisions"
+                : i == kOptionsTargeting  ? "Targeting gauge"
+                : i == kOptionsUnits      ? "Units"
+                                          : "Back";
+        value = i == kOptionsAutoLevel    ? level_label(s.auto_level)
+                : i == kOptionsYourAim    ? aim_label(s.your_aim)
+                : i == kOptionsEnemyAim   ? aim_label(s.enemy_aim)
+                : i == kOptionsCollisions ? (s.collisions ? "On" : "Off")
+                : i == kOptionsTargeting  ? (s.targeting ? "On" : "Off")
+                : i == kOptionsUnits      ? units_label(s.units)
+                                          : "";
+    } else {
+        label = action                ? action_name(static_cast<Action>(i))
+                : i == kControlsReset ? "Reset to defaults"
+                                      : "Back";
+    }
 }
 
 } // namespace
@@ -263,6 +326,16 @@ void draw_prompt(SDL_Renderer* r, const std::string& line, int view_w) {
     text(r, box.x + 8.0f, box.y + 5.0f, line, SDL_Color{255, 236, 170, 255});
 }
 
+int menu_value_chars(const Menu& m, const Settings& s, int row) {
+    if (row < 0 || row >= menu_rows(m.page, m.training, m.preflight)) {
+        return 0;
+    }
+    std::string label;
+    std::string value;
+    row_text(m, s, row, label, value);
+    return static_cast<int>(value.size());
+}
+
 void draw_menu(SDL_Renderer* r, const Menu& m, const Settings& s, const WeaponParams& weapons,
                int view_w, int view_h) {
     if (m.page == MenuPage::Closed) {
@@ -271,8 +344,8 @@ void draw_menu(SDL_Renderer* r, const Menu& m, const Settings& s, const WeaponPa
     const SDL_Color title{255, 236, 170, 255};
     const SDL_Color plain{236, 232, 200, 255};
     const SDL_Color dim{150, 150, 135, 255};
-    const MenuLayout l = menu_layout(m.page, view_w, view_h, m.training);
-    const int rows = menu_rows(m.page, m.training);
+    const MenuLayout l = menu_layout(m.page, view_w, view_h, m.training, m.preflight);
+    const int rows = menu_rows(m.page, m.training, m.preflight);
 
     SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
     const SDL_FRect shade{0.0f, 0.0f, static_cast<float>(view_w), static_cast<float>(view_h)};
@@ -286,7 +359,7 @@ void draw_menu(SDL_Renderer* r, const Menu& m, const Settings& s, const WeaponPa
     centred(r, view_w, l.y - 20.0f,
             m.page == MenuPage::Pause      ? (m.training ? "TRAINING - PAUSED" : "PAUSED")
             : m.page == MenuPage::Options  ? "OPTIONS"
-            : m.page == MenuPage::Training ? "TRAINING RANGE"
+            : m.page == MenuPage::Training ? "TRAINING OPTIONS"
             : m.page == MenuPage::Upgrades ? "UPGRADES"
                                            : "CONTROLS",
             title);
@@ -304,58 +377,7 @@ void draw_menu(SDL_Renderer* r, const Menu& m, const Settings& s, const WeaponPa
         const float ty = y + 3.0f;
         std::string label;
         std::string value;
-        if (m.page == MenuPage::Pause) {
-            switch (pause_item(m.training, i)) {
-            case PauseItem::Resume:
-                label = "Resume";
-                break;
-            case PauseItem::Restart:
-                label = m.training ? "Restart flight" : "Restart run";
-                break;
-            case PauseItem::Setup:
-                label = "Training setup";
-                break;
-            case PauseItem::Options:
-                label = "Options";
-                break;
-            case PauseItem::Leave:
-                label = "Leave training";
-                break;
-            case PauseItem::Quit:
-                label = "Quit game";
-                break;
-            }
-        } else if (m.page == MenuPage::Training) {
-            training_row(m, s, i, label, value);
-        } else if (m.page == MenuPage::Upgrades) {
-            if (i < kUpgradesBack) {
-                const auto u = static_cast<Upgrade>(i);
-                label = upgrade_info(range_plane(s.range, m.home), u).label;
-                value = on_off(has_upgrade(s.range.upgrades, u));
-            } else {
-                label = "Back";
-            }
-        } else if (m.page == MenuPage::Options) {
-            label = i == kOptionsControls     ? "Controls"
-                    : i == kOptionsAutoLevel  ? "Auto-leveling"
-                    : i == kOptionsYourAim    ? "Your gun aim"
-                    : i == kOptionsEnemyAim   ? "Enemy gun aim"
-                    : i == kOptionsCollisions ? "Mid-air collisions"
-                    : i == kOptionsTargeting  ? "Targeting gauge"
-                    : i == kOptionsUnits      ? "Units"
-                                              : "Back";
-            value = i == kOptionsAutoLevel    ? level_label(s.auto_level)
-                    : i == kOptionsYourAim    ? aim_label(s.your_aim)
-                    : i == kOptionsEnemyAim   ? aim_label(s.enemy_aim)
-                    : i == kOptionsCollisions ? (s.collisions ? "On" : "Off")
-                    : i == kOptionsTargeting  ? (s.targeting ? "On" : "Off")
-                    : i == kOptionsUnits      ? units_label(s.units)
-                                              : "";
-        } else {
-            label = action                ? action_name(static_cast<Action>(i))
-                    : i == kControlsReset ? "Reset to defaults"
-                                          : "Back";
-        }
+        row_text(m, s, i, label, value);
         text(r, l.x + 6.0f, ty, label, c);
         if (!value.empty()) {
             const std::string shown = "< " + value + " >";

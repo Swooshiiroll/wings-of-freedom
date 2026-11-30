@@ -14,11 +14,16 @@ namespace wof::game {
 // Draws the hangar (core/hangar.hpp) and the run summary (design/aircraft_tree.md, Screens), in art
 // pixels, with the debug font.
 
+// Which way a click at `x` on the nation tab goes: -1 on its left half, else 1.
+[[nodiscard]] int hangar_tab_dir(int view_w, float x) noexcept;
+
 // The hangar's row under a view position, or -1.
 [[nodiscard]] int hangar_row_at(int view_w, int view_h, float x, float y) noexcept;
 
+// In training (h.training) the planes and upgrades are all free, and `range` says what's picked.
 void draw_hangar(SDL_Renderer* r, const Hangar& h, const NationProgress& n, Nation nation,
-                 const Rules& rules, UnitSystem units, int view_w, int view_h);
+                 const RangeSetup& range, const Rules& rules, UnitSystem units, int view_w,
+                 int view_h);
 
 struct Summary {
     Outcome outcome = Outcome::Flying;

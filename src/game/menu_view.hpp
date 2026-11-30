@@ -15,6 +15,9 @@ namespace wof::game {
 void draw_menu(SDL_Renderer* r, const Menu& m, const Settings& s, const WeaponParams& weapons,
                int view_w, int view_h);
 
+// How many characters a row's value has (0 for none), to find its arrows (core/menu.hpp).
+[[nodiscard]] int menu_value_chars(const Menu& m, const Settings& s, int row);
+
 // A boxed line of text across the top of the view: the offer of the next wave.
 void draw_prompt(SDL_Renderer* r, const std::string& text, int view_w);
 

@@ -238,16 +238,68 @@ TEST_CASE("The hangar buys with two presses, and moving cancels") {
     CHECK(n.flying == 0);
     hangar_point(h, kHangarFly);
     CHECK(hangar_select(h, n, p) == HangarAction::Fly);
-    hangar_point(h, kHangarTraining);
-    CHECK(hangar_select(h, n, p) == HangarAction::Training);
     hangar_point(h, kHangarReset);
     CHECK(hangar_select(h, n, p) == HangarAction::None);
     CHECK(hangar_select(h, n, p) == HangarAction::Changed);
     CHECK(n == NationProgress{});
-    hangar_point(h, kHangarBack);
-    CHECK(hangar_select(h, n, p) == HangarAction::Back);
+    hangar_point(h, kHangarQuit);
+    CHECK(hangar_select(h, n, p) == HangarAction::Quit);
+}
+
+TEST_CASE("The plane screen: two columns under a nation tab") {
+    NationProgress n;
+    Hangar h = open_hangar(n);
+    hangar_move(h, -1); // up from the top: the tab
+    CHECK(h.row == kHangarNation);
+    CHECK(hangar_side(h, 1) == HangarAction::NextNation);
+    CHECK(hangar_side(h, -1) == HangarAction::PrevNation);
+    CHECK(hangar_select(h, n, Prices{}) == HangarAction::NextNation);
+    CHECK(h.row == kHangarNation);
     hangar_move(h, 1);
-    CHECK(h.row == 0); // wraps
+    CHECK(h.row == 0);
+    hangar_move(h, 4); // down the left column: planes, Fly, Reset
+    CHECK(h.row == kHangarReset);
+    CHECK(hangar_side(h, 1) == HangarAction::None); // over to the upgrades
+    CHECK(h.row == kTreeSteps);
+    hangar_move(h, 2);
+    CHECK(h.row == kTreeSteps + 2);
+    hangar_side(h, 1); // already on the right: stays
+    CHECK(h.row == kTreeSteps + 2);
+    hangar_side(h, -1); // back where you were on the left
+    CHECK(h.row == kHangarReset);
+    hangar_side(h, 1);
+    CHECK(h.row == kTreeSteps + 2); // and where you were on the right
+    hangar_move(h, -3);             // up past the top of the upgrades: the tab
+    CHECK(h.row == kHangarNation);
+    hangar_move(h, -1); // and round to the bottom of the left column
+    CHECK(h.row == kHangarQuit);
+    hangar_move(h, 1);
+    CHECK(h.row == kHangarNation);
+}
+
+TEST_CASE("The training plane screen: everything free, no Reset") {
+    RangeSetup s;
+    s.plane = static_cast<int>(PlaneId::He51B);
+    Hangar h = open_training_hangar(Nation::Germany, s);
+    CHECK(h.training);
+    CHECK(h.row == 1); // on the plane you practise in
+    hangar_point(h, 2);
+    CHECK(hangar_select_training(h, Nation::Germany, s) == HangarAction::Changed);
+    CHECK(s.plane == static_cast<int>(PlaneId::Bf109B));
+    hangar_side(h, 1);
+    CHECK(hangar_select_training(h, Nation::Germany, s) == HangarAction::Changed);
+    CHECK(has_upgrade(s.upgrades, static_cast<Upgrade>(0)));
+    hangar_select_training(h, Nation::Germany, s);
+    CHECK_FALSE(has_upgrade(s.upgrades, static_cast<Upgrade>(0)));
+    hangar_side(h, -1);
+    hangar_move(h, 1); // from the third plane: Fly, then straight to Quit
+    CHECK(h.row == kHangarFly);
+    CHECK(hangar_select_training(h, Nation::Germany, s) == HangarAction::Fly);
+    hangar_move(h, 1);
+    CHECK(h.row == kHangarQuit);
+    CHECK(hangar_select_training(h, Nation::Germany, s) == HangarAction::Quit);
+    hangar_point(h, kHangarReset);
+    CHECK(h.row == kHangarQuit);
 }
 
 TEST_CASE("Points, prices and upgrade strength are in the tuning file") {

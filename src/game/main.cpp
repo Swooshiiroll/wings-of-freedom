@@ -90,6 +90,7 @@
 #include "game/bindings.hpp"
 #include "game/dashboard_view.hpp"
 #include "game/effects.hpp"
+#include "game/front_view.hpp"
 #include "game/ground_view.hpp"
 #include "game/hangar_view.hpp"
 #include "game/menu_view.hpp"
@@ -134,7 +135,10 @@ struct Options {
     bool has_nation = false;          // --nation us|de: skip the nation screen
     bool has_plane = false;           // --plane ID: the fighter, without the hangar
     bool show_hangar = false;         // --menu hangar: --shot the hangar
-    bool has_upgrades = false;        // --upgrades LIST
+    bool show_front = false;          // --menu title|modes: --shot those screens
+    FrontPage front = FrontPage::Title;
+    bool show_training_hangar = false; // --menu training-hangar (or training, upgrades)
+    bool has_upgrades = false;         // --upgrades LIST
     UpgradeSet upgrades = 0;
     int points = -1;         // --points N: the hangar's points
     bool unlock_all = false; // --unlock-all
@@ -259,16 +263,20 @@ int parse_options(int argc, char** argv, Options& out) {
         } else if (std::strcmp(argv[i], "--menu") == 0 && has_value) {
             const std::string page = argv[++i];
             // The training setup opens over the hangar.
-            out.show_hangar = page == "hangar" || page == "training" || page == "upgrades";
+            out.show_training_hangar =
+                page == "training-hangar" || page == "training" || page == "upgrades";
+            out.show_hangar = page == "hangar" || out.show_training_hangar;
+            out.show_front = page == "title" || page == "modes";
+            out.front = page == "modes" ? FrontPage::Modes : FrontPage::Title;
             out.menu = page == "pause"      ? MenuPage::Pause
                        : page == "options"  ? MenuPage::Options
                        : page == "controls" ? MenuPage::Controls
                        : page == "training" ? MenuPage::Training
                        : page == "upgrades" ? MenuPage::Upgrades
                                             : MenuPage::Closed;
-            if (out.menu == MenuPage::Closed && !out.show_hangar) {
-                std::fprintf(stderr, "--menu takes pause, options, controls, hangar, training "
-                                     "or upgrades\n");
+            if (out.menu == MenuPage::Closed && !out.show_hangar && !out.show_front) {
+                std::fprintf(stderr, "--menu takes title, modes, pause, options, controls, "
+                                     "hangar, training-hangar, training or upgrades\n");
                 return 2;
             }
         } else if (std::strcmp(argv[i], "--upgrades") == 0 && has_value) {
@@ -1055,80 +1063,6 @@ SDL_FPoint mouse_view(SDL_Renderer* r, const SDL_Event& e, const ViewFit& fit) {
     return {x / scale, y / scale};
 }
 
-// The nation screen (design/planes.md): v0.1's two nations, by 1/2, the arrows and Enter, or the
-// mouse. The other nation is the enemy. Empty if the window was closed or Esc pressed.
-std::optional<Nation> choose_nation(SDL_Renderer* r) {
-    int pick = 0; // the highlighted line
-    for (;;) {
-        int w = 0;
-        int h = 0;
-        SDL_GetRenderOutputSize(r, &w, &h);
-        const ViewFit fit = fit_view(w, h);
-        const float list_y = std::floor(static_cast<float>(fit.h) * 0.5f);
-        // The nation's line under a view position, or -1 (a line is 10 px, from 2 px down).
-        const auto line_at = [&](float y) {
-            const float row = (y - list_y - 2.0f) / 10.0f;
-            return row >= 0.0f && row < 2.0f ? static_cast<int>(row) : -1;
-        };
-        const auto nation_of = [](int line) { return line == 0 ? Nation::US : Nation::Germany; };
-        SDL_Event e;
-        while (SDL_PollEvent(&e)) {
-            if (e.type == SDL_EVENT_QUIT) {
-                return std::nullopt;
-            }
-            if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) {
-                switch (e.key.scancode) {
-                case SDL_SCANCODE_ESCAPE:
-                    return std::nullopt;
-                case SDL_SCANCODE_1:
-                case SDL_SCANCODE_KP_1:
-                    return Nation::US;
-                case SDL_SCANCODE_2:
-                case SDL_SCANCODE_KP_2:
-                    return Nation::Germany;
-                case SDL_SCANCODE_UP:
-                case SDL_SCANCODE_DOWN:
-                case SDL_SCANCODE_W:
-                case SDL_SCANCODE_S:
-                    pick = 1 - pick;
-                    break;
-                case SDL_SCANCODE_RETURN:
-                case SDL_SCANCODE_KP_ENTER:
-                case SDL_SCANCODE_SPACE:
-                    return nation_of(pick);
-                default:
-                    break;
-                }
-            } else if (e.type == SDL_EVENT_MOUSE_MOTION) {
-                const int line = line_at(mouse_view(r, e, fit).y);
-                pick = line >= 0 ? line : pick;
-            } else if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
-                       e.button.button == SDL_BUTTON_LEFT) {
-                if (const int line = line_at(mouse_view(r, e, fit).y); line >= 0) {
-                    return nation_of(line);
-                }
-            }
-        }
-        SDL_SetRenderTarget(r, nullptr);
-        SDL_SetRenderScale(r, static_cast<float>(fit.scale), static_cast<float>(fit.scale));
-        SDL_SetRenderDrawColor(r, 22, 30, 40, 255);
-        SDL_RenderClear(r);
-        SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
-        draw_text_centred(r, fit.w, list_y - 40.0f, {"WINGS OF FREEDOM", "", "CHOOSE YOUR NATION"},
-                          SDL_Color{255, 236, 170, 255});
-        draw_text_centred(
-            r, fit.w, list_y,
-            {"1  UNITED STATES", "2  GERMANY      ", "", "The other nation is the enemy."},
-            SDL_Color{236, 232, 200, 255});
-        SDL_SetRenderDrawColor(r, 255, 220, 120, 70);
-        const SDL_FRect bar{std::floor(static_cast<float>(fit.w) * 0.5f) - 130.0f,
-                            list_y + 1.0f + static_cast<float>(pick) * 10.0f, 260.0f, 10.0f};
-        SDL_RenderFillRect(r, &bar);
-        SDL_SetRenderScale(r, 1.0f, 1.0f);
-        SDL_RenderPresent(r);
-    }
-}
-
 // Developer tool (--damage): sets parts' HP (and the pilot's damage) from "engine=10,lwing=0,...",
 // then lets the damage model react (a lost wing sends the plane down, and so on). False on a bad
 // spec.
@@ -1356,16 +1290,6 @@ int main(int argc, char** argv) {
         Nation nation = opts.has_plane    ? plane_type(opts.plane).nation
                         : opts.has_nation ? opts.nation
                                           : Nation::US;
-        if (hangar_mode && !opts.has_nation) {
-            const std::optional<Nation> chosen = choose_nation(renderer);
-            if (!chosen) {
-                SDL_DestroyRenderer(renderer);
-                SDL_DestroyWindow(window);
-                SDL_Quit();
-                return 0;
-            }
-            nation = *chosen;
-        }
         Nation enemy_nation = nation == Nation::US ? Nation::Germany : Nation::US;
         PlaneId player_type = opts.has_plane ? opts.plane : fighter_tree(nation).front();
         UpgradeSet player_upgrades = opts.upgrades;
@@ -1425,6 +1349,11 @@ int main(int argc, char** argv) {
         if (!shot_mode) {
             load_settings(settings, settings_path);
         }
+        if (hangar_mode && !opts.has_nation) {
+            nation = settings.nation;
+            enemy_nation = nation == Nation::US ? Nation::Germany : Nation::US;
+            player_type = fighter_tree(nation).front();
+        }
         if (opts.has_height_rule) {
             settings.your_aim = opts.height_rule;
         }
@@ -1433,7 +1362,7 @@ int main(int argc, char** argv) {
         if (opts.menu != MenuPage::Closed) {
             open_menu(menu);
             menu.page = opts.menu;
-            menu.preflight = opts.show_hangar;
+            menu.preflight = opts.show_hangar && opts.menu == MenuPage::Training;
             menu.training = opts.training;
         }
         if (!opts.range_choices.empty()) {
@@ -1490,8 +1419,13 @@ int main(int argc, char** argv) {
         const auto my_progress = [&]() -> NationProgress& {
             return progress.nations[static_cast<std::size_t>(nation_slot(nation))];
         };
-        bool in_hangar = hangar_mode || opts.show_hangar;
-        Hangar hangar = open_hangar(my_progress());
+        // Before flying: the title and campaign modes, then the plane screen.
+        bool at_front = (hangar_mode && !opts.training && !opts.show_hangar) || opts.show_front;
+        Front front{opts.front, 0};
+        bool in_hangar = opts.show_hangar;
+        bool training_hangar = opts.show_training_hangar;
+        Hangar hangar = training_hangar ? open_training_hangar(nation, settings.range)
+                                        : open_hangar(my_progress());
         RunScore score;
         game::Summary summary;
         bool run_ended = false;
@@ -1595,15 +1529,38 @@ int main(int argc, char** argv) {
             training_sprites();
             last = SDL_GetTicksNS();
         };
-        // Back to the hangar, its cursor on Training.
+        const auto open_campaign_hangar = [&]() {
+            at_front = false;
+            in_hangar = true;
+            training_hangar = false;
+            hangar = open_hangar(my_progress());
+        };
+        const auto open_training_screen = [&]() {
+            at_front = false;
+            in_hangar = true;
+            training_hangar = true;
+            // It shows the nation of the plane you practise in.
+            nation = plane_type(range_plane(settings.range, nation)).nation;
+            enemy_nation = nation == Nation::US ? Nation::Germany : Nation::US;
+            menu.home = nation;
+            hangar = open_training_hangar(nation, settings.range);
+        };
         const auto leave_training = [&]() {
+            if (!training) {
+                return; // Back from the options before flying: still on the plane screen
+            }
             training = false;
             menu = Menu{};
             menu.home = nation;
-            enemy_nation = nation == Nation::US ? Nation::Germany : Nation::US;
-            in_hangar = true;
-            hangar = open_hangar(my_progress());
-            hangar_point(hangar, kHangarTraining);
+            open_training_screen();
+        };
+        const auto to_title = [&]() {
+            at_front = true;
+            in_hangar = false;
+            training = false;
+            menu = Menu{};
+            menu.home = nation;
+            front = Front{};
         };
         // What a menu choice asks of the game.
         const auto apply_menu = [&](MenuAction action) {
@@ -1620,6 +1577,8 @@ int main(int argc, char** argv) {
                 start_training();
             } else if (action == MenuAction::LeaveTraining) {
                 leave_training();
+            } else if (action == MenuAction::MainMenu) {
+                to_title();
             }
             // Changes to the range take effect as the menu closes: a new plane or upgrades start
             // the flight again.
@@ -1653,33 +1612,60 @@ int main(int argc, char** argv) {
             in_hangar = false;
             last = SDL_GetTicksNS();
         };
+        const auto switch_nation = [&]() {
+            // Two nations so far: either arrow takes you to the other.
+            nation = nation == Nation::US ? Nation::Germany : Nation::US;
+            enemy_nation = nation == Nation::US ? Nation::Germany : Nation::US;
+            menu.home = nation;
+            settings.nation = nation;
+            const int tree_step = hangar.step;
+            if (training_hangar) {
+                settings.range.plane =
+                    static_cast<int>(fighter_tree(nation)[static_cast<std::size_t>(tree_step)]);
+                hangar = open_training_hangar(nation, settings.range);
+            } else {
+                hangar = open_hangar(my_progress());
+            }
+            hangar_point(hangar, kHangarNation);
+            if (!shot_mode) {
+                save_settings(settings, settings_path);
+            }
+        };
         const auto hangar_do = [&](HangarAction action) {
             if (action == HangarAction::Fly) {
-                fly_from_hangar();
-            } else if (action == HangarAction::Back && hangar_mode) {
-                const std::optional<Nation> chosen = choose_nation(renderer);
-                if (!chosen) {
-                    running = false;
-                    return;
+                if (training_hangar) {
+                    open_training(menu, nation);
+                } else {
+                    fly_from_hangar();
                 }
-                nation = *chosen;
-                enemy_nation = nation == Nation::US ? Nation::Germany : Nation::US;
-                hangar = open_hangar(my_progress());
-            } else if (action == HangarAction::Changed && keep_progress) {
+            } else if (action == HangarAction::Quit) {
+                to_title();
+            } else if (action == HangarAction::NextNation || action == HangarAction::PrevNation) {
+                switch_nation();
+            } else if (action == HangarAction::Changed && training_hangar && !shot_mode) {
+                save_settings(settings, settings_path);
+            } else if (action == HangarAction::Changed && !training_hangar && keep_progress) {
                 save_progress(progress, progress_path);
-            } else if (action == HangarAction::Training) {
-                open_training(menu, nation);
             }
+        };
+        const auto hangar_press = [&]() {
+            hangar_do(training_hangar ? hangar_select_training(hangar, nation, settings.range)
+                                      : hangar_select(hangar, my_progress(), tuning.rules.price));
         };
         const auto hangar_event = [&](const SDL_Event& e) {
             if (e.type == SDL_EVENT_MOUSE_MOTION || e.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
                 const SDL_FPoint at = mouse_view(renderer, e, screen.fit);
                 const int row = game::hangar_row_at(screen.fit.w, screen.fit.h, at.x, at.y);
-                if (row >= 0) {
+                if (row >= 0 && !(training_hangar && row == kHangarReset)) {
                     hangar_point(hangar, row);
                     if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
                         e.button.button == SDL_BUTTON_LEFT) {
-                        hangar_do(hangar_select(hangar, my_progress(), tuning.rules.price));
+                        if (row == kHangarNation) {
+                            hangar_do(
+                                hangar_side(hangar, game::hangar_tab_dir(screen.fit.w, at.x)));
+                        } else {
+                            hangar_press();
+                        }
                     }
                 }
             } else if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) {
@@ -1691,18 +1677,61 @@ int main(int argc, char** argv) {
                     hangar_move(hangar, -1);
                 } else if (key == SDL_SCANCODE_DOWN || key == SDL_SCANCODE_S) {
                     hangar_move(hangar, 1);
-                } else if ((key == SDL_SCANCODE_RIGHT || key == SDL_SCANCODE_D) &&
-                           hangar_row(hangar.row).kind != HangarKind::Upgrade) {
-                    hangar_point(hangar, kTreeSteps);
-                } else if ((key == SDL_SCANCODE_LEFT || key == SDL_SCANCODE_A) &&
-                           hangar_row(hangar.row).kind == HangarKind::Upgrade) {
-                    hangar_point(hangar, hangar.step);
+                } else if (key == SDL_SCANCODE_RIGHT || key == SDL_SCANCODE_D) {
+                    hangar_do(hangar_side(hangar, 1));
+                } else if (key == SDL_SCANCODE_LEFT || key == SDL_SCANCODE_A) {
+                    hangar_do(hangar_side(hangar, -1));
                 } else if (key == SDL_SCANCODE_RETURN || key == SDL_SCANCODE_KP_ENTER ||
                            key == SDL_SCANCODE_SPACE) {
                     closed_by = static_cast<int>(key); // not a flight key until let go
-                    hangar_do(hangar_select(hangar, my_progress(), tuning.rules.price));
+                    hangar_press();
                 } else if (key == SDL_SCANCODE_ESCAPE) {
-                    hangar_do(HangarAction::Back);
+                    // Back a step: to the campaign modes, or from training to the title.
+                    const bool was_training = training_hangar;
+                    to_title();
+                    if (!was_training) {
+                        front = Front{FrontPage::Modes, kModeEscalation};
+                    }
+                }
+            }
+        };
+        const auto front_do = [&](FrontAction action) {
+            if (action == FrontAction::Escalation) {
+                open_campaign_hangar();
+            } else if (action == FrontAction::Training) {
+                open_training_screen();
+            } else if (action == FrontAction::Options) {
+                open_options(menu);
+            } else if (action == FrontAction::Exit) {
+                running = false;
+            }
+        };
+        const auto front_event = [&](const SDL_Event& e) {
+            if (e.type == SDL_EVENT_MOUSE_MOTION || e.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
+                const SDL_FPoint at = mouse_view(renderer, e, screen.fit);
+                const int row = front_row_at(front.page, screen.fit.w, screen.fit.h, at.x, at.y);
+                if (row >= 0 && front_enabled(front.page, row)) {
+                    front_point(front, row);
+                    if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
+                        e.button.button == SDL_BUTTON_LEFT) {
+                        front_do(front_select(front));
+                    }
+                }
+            } else if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) {
+                const SDL_Scancode key = e.key.scancode;
+                if (key == SDL_SCANCODE_F11) {
+                    const bool full = (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != 0;
+                    SDL_SetWindowFullscreen(window, !full);
+                } else if (key == SDL_SCANCODE_UP || key == SDL_SCANCODE_W) {
+                    front_move(front, -1);
+                } else if (key == SDL_SCANCODE_DOWN || key == SDL_SCANCODE_S) {
+                    front_move(front, 1);
+                } else if (key == SDL_SCANCODE_RETURN || key == SDL_SCANCODE_KP_ENTER ||
+                           key == SDL_SCANCODE_SPACE) {
+                    closed_by = static_cast<int>(key);
+                    front_do(front_select(front));
+                } else if (key == SDL_SCANCODE_ESCAPE) {
+                    front_back(front); // the title stays: only Exit quits
                 }
             }
         };
@@ -1771,24 +1800,30 @@ int main(int argc, char** argv) {
                 const bool in_menu = menu.page != MenuPage::Closed;
                 if (e.type == SDL_EVENT_QUIT) {
                     running = false;
+                } else if (at_front && !in_menu) {
+                    front_event(e);
                 } else if (in_hangar && !in_menu) {
                     hangar_event(e);
                 } else if (e.type == SDL_EVENT_WINDOW_FOCUS_LOST) {
                     // Pause when the player looks away.
-                    if (!in_menu && !tool_mode && !in_hangar) {
+                    if (!in_menu && !tool_mode && !in_hangar && !at_front) {
                         open_menu(menu);
                     }
                 } else if (in_menu && e.type == SDL_EVENT_MOUSE_MOTION) {
                     const SDL_FPoint at = mouse_view(renderer, e, screen.fit);
-                    const MenuHit hit =
-                        menu_hit(menu.page, screen.fit.w, screen.fit.h, at.x, at.y, menu.training);
+                    const MenuHit hit = menu_hit(menu.page, screen.fit.w, screen.fit.h, at.x, at.y,
+                                                 menu.training, menu.preflight);
                     menu_hover(menu, hit.row, hit.slot);
                 } else if (in_menu && e.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
                            e.button.button == SDL_BUTTON_LEFT) {
                     const SDL_FPoint at = mouse_view(renderer, e, screen.fit);
-                    const MenuHit hit =
-                        menu_hit(menu.page, screen.fit.w, screen.fit.h, at.x, at.y, menu.training);
-                    apply_menu(menu_click(menu, hit.row, hit.slot, settings));
+                    const MenuHit hit = menu_hit(menu.page, screen.fit.w, screen.fit.h, at.x, at.y,
+                                                 menu.training, menu.preflight);
+                    const int dir =
+                        arrow_dir(menu_layout(menu.page, screen.fit.w, screen.fit.h, menu.training,
+                                              menu.preflight),
+                                  game::menu_value_chars(menu, settings, hit.row), at.x);
+                    apply_menu(menu_click(menu, hit.row, hit.slot, settings, dir));
                 } else if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) {
                     if (e.key.key == SDLK_F1) {
                         overlay = !overlay;
@@ -1835,8 +1870,7 @@ int main(int argc, char** argv) {
                         repair(world.bodies[0], plane_of(tuning.rules, world.bodies[0]).damage);
                     } else if (run_over && hangar_mode && !training &&
                                (e.key.key == SDLK_RETURN || e.key.key == SDLK_KP_ENTER)) {
-                        in_hangar = true;
-                        hangar = open_hangar(my_progress());
+                        open_campaign_hangar();
                     } else if (run_over && (e.key.key == SDLK_RETURN ||
                                             e.key.key == SDLK_KP_ENTER || e.key.key == SDLK_R)) {
                         new_run();
@@ -1859,12 +1893,17 @@ int main(int argc, char** argv) {
                 tuning.rules.rederive();
             }
 
-            if (in_hangar) {
+            if (at_front || in_hangar) {
                 SDL_SetRenderTarget(renderer, screen.target);
-                game::draw_hangar(renderer, hangar, my_progress(), nation, tuning.rules,
-                                  units_of(settings.units, nation), screen.fit.w, screen.fit.h);
+                if (at_front) {
+                    game::draw_front(renderer, front, screen.fit.w, screen.fit.h);
+                } else {
+                    game::draw_hangar(renderer, hangar, my_progress(), nation, settings.range,
+                                      tuning.rules, units_of(settings.units, nation), screen.fit.w,
+                                      screen.fit.h);
+                }
                 game::draw_menu(renderer, menu, settings, tuning.rules.weapon, screen.fit.w,
-                                screen.fit.h); // the training setup
+                                screen.fit.h); // the options, or Training Options
                 if (shot_mode) {
                     exit_code = save_shot() ? exit_code : 1;
                     break;

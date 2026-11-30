@@ -119,9 +119,10 @@ Logs go to `out/`.
   `--heading`, `--height`, `--pitch`, `--throttle`, `--at`, `--overlay`, `--wave N` and
   `--targets` set up the shot (the first wave arrives at 10 s, so `--ticks 600` or more shows
   enemies). `--sprite-sheet out/sheet.png` saves every baked pose of your plane, at
-  `--sprite-scale PCT`. Shots and sheets skip the nation screen and the hangar, and never save
+  `--sprite-scale PCT`. Shots and sheets skip the title and the hangar, and never save
   progress. `--menu pause|options|controls` shows a menu page over the shot; `--menu hangar`
-  (with `--points N` or `--unlock-all`) shows the hangar. `--training` flies the practice range
+  (with `--points N` or `--unlock-all`) shows the hangar, `--menu title|modes|training-hangar`
+  those screens. `--training` flies the practice range
   (`--range fighters=3,flak=mg` sets it up; `--menu training|upgrades` shows its setup). Shots
   use the default settings, not `settings.txt`. `--units nation|imperial|metric`
   sets the dashboard's units; the cockpit clock reads 10:10 in a shot.

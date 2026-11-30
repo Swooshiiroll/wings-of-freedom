@@ -121,6 +121,12 @@ void show(Menu& m, MenuPage page, int row) noexcept {
     switch (m.page) {
     case MenuPage::Pause:
         switch (pause_item(m.training, m.row)) {
+        case PauseItem::MainMenu:
+            if (!m.training && !m.confirm_main) {
+                m.confirm_main = true; // the run's points are lost: press again
+                return MenuAction::None;
+            }
+            return close(m, MenuAction::MainMenu);
         case PauseItem::Resume:
             return close(m, MenuAction::Resume);
         case PauseItem::Restart:
@@ -138,20 +144,22 @@ void show(Menu& m, MenuPage page, int row) noexcept {
             return MenuAction::Quit;
         }
         return MenuAction::None;
-    case MenuPage::Training:
-        if (m.row == kTrainUpgrades) {
+    case MenuPage::Training: {
+        const int item = training_item(m, m.row);
+        if (item == kTrainUpgrades) {
             show(m, MenuPage::Upgrades, 0);
-        } else if (m.row == kTrainFly) {
+        } else if (item == kTrainFly) {
             return close(m, m.preflight ? MenuAction::StartTraining : MenuAction::Resume);
-        } else if (m.row == kTrainBack) {
+        } else if (item == kTrainBack) {
             if (m.preflight) {
                 return close(m, MenuAction::LeaveTraining);
             }
             show(m, MenuPage::Pause, pause_row(true, PauseItem::Setup));
-        } else if (change_training(m, m.row, 1, s)) {
+        } else if (change_training(m, item, 1, s)) {
             return MenuAction::SettingsChanged;
         }
         return MenuAction::None;
+    }
     case MenuPage::Upgrades:
         if (m.row == kUpgradesBack) {
             show(m, MenuPage::Training, kTrainUpgrades);
@@ -164,6 +172,9 @@ void show(Menu& m, MenuPage page, int row) noexcept {
         if (m.row == kOptionsControls) {
             show(m, MenuPage::Controls, 0);
         } else if (m.row == kOptionsBack) {
+            if (m.from_title) {
+                return close(m, MenuAction::Resume);
+            }
             show(m, MenuPage::Pause, pause_row(m.training, PauseItem::Options));
         } else if (change(m.row, 1, s)) {
             return MenuAction::SettingsChanged;
@@ -191,6 +202,9 @@ void show(Menu& m, MenuPage page, int row) noexcept {
     case MenuPage::Pause:
         return close(m, MenuAction::Resume);
     case MenuPage::Options:
+        if (m.from_title) {
+            return close(m, MenuAction::Resume);
+        }
         show(m, MenuPage::Pause, pause_row(m.training, PauseItem::Options));
         break;
     case MenuPage::Training:
@@ -214,11 +228,12 @@ void show(Menu& m, MenuPage page, int row) noexcept {
 } // namespace
 
 PauseItem pause_item(bool training, int row) noexcept {
-    constexpr std::array<PauseItem, 4> kMission = {PauseItem::Resume, PauseItem::Restart,
-                                                   PauseItem::Options, PauseItem::Quit};
-    constexpr std::array<PauseItem, 6> kRange = {PauseItem::Resume, PauseItem::Restart,
-                                                 PauseItem::Setup,  PauseItem::Options,
-                                                 PauseItem::Leave,  PauseItem::Quit};
+    constexpr std::array<PauseItem, 5> kMission = {PauseItem::Resume, PauseItem::Restart,
+                                                   PauseItem::Options, PauseItem::MainMenu,
+                                                   PauseItem::Quit};
+    constexpr std::array<PauseItem, 7> kRange = {
+        PauseItem::Resume, PauseItem::Restart,  PauseItem::Setup, PauseItem::Options,
+        PauseItem::Leave,  PauseItem::MainMenu, PauseItem::Quit};
     const auto i = static_cast<std::size_t>(row < 0 ? 0 : row);
     if (training) {
         return kRange[i < kRange.size() ? i : kRange.size() - 1];
@@ -235,12 +250,12 @@ int pause_row(bool training, PauseItem item) noexcept {
     return 0;
 }
 
-int menu_rows(MenuPage page, bool training) noexcept {
+int menu_rows(MenuPage page, bool training, bool preflight) noexcept {
     switch (page) {
     case MenuPage::Pause:
-        return training ? 6 : static_cast<int>(kPauseRows);
+        return training ? 7 : static_cast<int>(kPauseRows);
     case MenuPage::Training:
-        return kTrainRows;
+        return preflight ? kTrainRows - 2 : static_cast<int>(kTrainRows);
     case MenuPage::Upgrades:
         return kUpgradesRows;
     case MenuPage::Options:
@@ -254,17 +269,30 @@ int menu_rows(MenuPage page, bool training) noexcept {
 }
 
 void open_menu(Menu& m) noexcept {
+    m.confirm_main = false;
+    m.from_title = false;
     show(m, MenuPage::Pause, kPauseResume);
+}
+
+void open_options(Menu& m) noexcept {
+    m.from_title = true;
+    m.training = false;
+    show(m, MenuPage::Options, kOptionsControls);
+}
+
+int training_item(const Menu& m, int row) noexcept {
+    return m.preflight ? row + 2 : row; // past the plane and upgrade rows
 }
 
 void open_training(Menu& m, Nation home) noexcept {
     m.home = home;
     m.preflight = true;
-    show(m, MenuPage::Training, kTrainFly);
+    m.from_title = false;
+    show(m, MenuPage::Training, kTrainFly - 2);
 }
 
 MenuAction menu_input(Menu& m, MenuInput in, Settings& s) noexcept {
-    const int rows = menu_rows(m.page, m.training);
+    const int rows = menu_rows(m.page, m.training, m.preflight);
     if (rows == 0) {
         return MenuAction::None;
     }
@@ -283,9 +311,11 @@ MenuAction menu_input(Menu& m, MenuInput in, Settings& s) noexcept {
     switch (in) {
     case MenuInput::Up:
         m.row = (m.row + rows - 1) % rows;
+        m.confirm_main = false;
         break;
     case MenuInput::Down:
         m.row = (m.row + 1) % rows;
+        m.confirm_main = false;
         break;
     case MenuInput::Left:
     case MenuInput::Right: {
@@ -295,7 +325,7 @@ MenuAction menu_input(Menu& m, MenuInput in, Settings& s) noexcept {
                    change(m.row, in == MenuInput::Left ? -1 : 1, s)) {
             return MenuAction::SettingsChanged;
         } else if (m.page == MenuPage::Training &&
-                   change_training(m, m.row, in == MenuInput::Left ? -1 : 1, s)) {
+                   change_training(m, training_item(m, m.row), in == MenuInput::Left ? -1 : 1, s)) {
             return MenuAction::SettingsChanged;
         } else if (m.page == MenuPage::Upgrades && m.row < kUpgradesBack) {
             return select(m, s); // on or off either way
@@ -334,30 +364,47 @@ MenuAction menu_key(Menu& m, int scancode, Settings& s) noexcept {
 }
 
 void menu_hover(Menu& m, int row, int slot) noexcept {
-    if (m.capturing || row < 0 || row >= menu_rows(m.page, m.training)) {
+    if (m.capturing || row < 0 || row >= menu_rows(m.page, m.training, m.preflight)) {
         return;
+    }
+    if (row != m.row) {
+        m.confirm_main = false;
     }
     m.row = row;
     m.slot = slot;
 }
 
-MenuAction menu_click(Menu& m, int row, int slot, Settings& s) noexcept {
-    if (row < 0 || row >= menu_rows(m.page, m.training)) {
+MenuAction menu_click(Menu& m, int row, int slot, Settings& s, int dir) noexcept {
+    if (row < 0 || row >= menu_rows(m.page, m.training, m.preflight)) {
         return MenuAction::None;
     }
     m.capturing = false;
     menu_hover(m, row, slot);
+    if (dir < 0 && (m.page == MenuPage::Options || m.page == MenuPage::Training)) {
+        return menu_input(m, MenuInput::Left, s); // the "<": the value before
+    }
     return select(m, s);
 }
 
-MenuLayout menu_layout(MenuPage page, int view_w, int view_h, bool training) noexcept {
+int arrow_dir(const MenuLayout& l, int value_chars, float px) noexcept {
+    constexpr float kChar = 8.0f;
+    if (value_chars <= 0) {
+        return 1;
+    }
+    // "< " and " >" round the value, 6 px in from the row's end (the front end draws it so).
+    const float left = l.x + l.w - static_cast<float>(value_chars + 4) * kChar - 6.0f;
+    return px >= left - kChar && px < left + 2.0f * kChar ? -1 : 1;
+}
+
+MenuLayout menu_layout(MenuPage page, int view_w, int view_h, bool training,
+                       bool preflight) noexcept {
     MenuLayout l;
     l.w = page == MenuPage::Controls || page == MenuPage::Training ? 340.0f : 280.0f;
     if (page == MenuPage::Training) {
         l.row_h = 13.0f; // sixteen rows
     }
     l.x = static_cast<float>((view_w - static_cast<int>(l.w)) / 2);
-    const float rows_h = static_cast<float>(menu_rows(page, training)) * l.row_h;
+    const float rows_h = static_cast<float>(menu_rows(page, training, preflight)) * l.row_h;
     // Centred, a little low to leave room for the title above.
     l.y = static_cast<float>((view_h - static_cast<int>(rows_h)) / 2 + 8);
     l.slot_w = 90.0f;
@@ -365,15 +412,15 @@ MenuLayout menu_layout(MenuPage page, int view_w, int view_h, bool training) noe
     return l;
 }
 
-MenuHit menu_hit(MenuPage page, int view_w, int view_h, float px, float py,
-                 bool training) noexcept {
-    const MenuLayout l = menu_layout(page, view_w, view_h, training);
+MenuHit menu_hit(MenuPage page, int view_w, int view_h, float px, float py, bool training,
+                 bool preflight) noexcept {
+    const MenuLayout l = menu_layout(page, view_w, view_h, training, preflight);
     MenuHit hit;
     if (px < l.x || px >= l.x + l.w || py < l.y) {
         return hit;
     }
     const auto row = static_cast<int>((py - l.y) / l.row_h);
-    if (row >= menu_rows(page, training)) {
+    if (row >= menu_rows(page, training, preflight)) {
         return hit;
     }
     hit.row = row;

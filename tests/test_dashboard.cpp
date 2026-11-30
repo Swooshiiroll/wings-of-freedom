@@ -33,9 +33,12 @@ TEST_CASE("Needles: the readings sit where the dial faces mark them, and stop at
     const UnitSystem us = UnitSystem::Imperial;
     const UnitSystem de = UnitSystem::Metric;
     CHECK(airspeed_angle(0.0f, us) == doctest::Approx(-150.0f));
-    CHECK(airspeed_angle(150.0f, us) == doctest::Approx(0.0f));
+    CHECK(airspeed_angle(300.0f, us) == doctest::Approx(0.0f));
+    // Room for the fastest dive (a P-36A with the engine upgrade, about 530 mph, 855 km/h).
+    CHECK(airspeed_angle(540.0f, us) < 150.0f);
+    CHECK(airspeed_angle(540.0f, de) < 150.0f);
     CHECK(airspeed_angle(900.0f, us) == doctest::Approx(150.0f));
-    CHECK(std::abs(airspeed_angle(250.0f / kKmhPerMph, de)) < 0.01f); // 250 of 500 km/h
+    CHECK(std::abs(airspeed_angle(500.0f / kKmhPerMph, de)) < 0.01f); // 500 of 1,000 km/h
     // 15,000 ft is half round the thousands; 15,250 ft is a quarter round the hundreds.
     CHECK(altimeter_angles(300.0f, us).thousands == doctest::Approx(180.0f));
     CHECK(altimeter_angles(305.0f, us).hundreds == doctest::Approx(90.0f));
@@ -51,8 +54,11 @@ TEST_CASE("Needles: the readings sit where the dial faces mark them, and stop at
     CHECK(climb_angle(-1000.0f, de) == doctest::Approx(-260.0f));
     CHECK(pitch_gauge_angle(0.0f) == doctest::Approx(90.0f));
     CHECK(pitch_gauge_angle(40.0f) == doctest::Approx(40.0f));
-    CHECK(engine_rpm(1.0f, true) == doctest::Approx(2400.0f));
-    CHECK(engine_rpm(0.0f, true) == doctest::Approx(600.0f));
+    CHECK(engine_rpm(1.0f, true) == doctest::Approx(3000.0f));
+    CHECK(engine_rpm(0.0f, true) == doctest::Approx(0.0f));
+    // Closed and wide open throttle sit on the dial's first and last ticks.
+    CHECK(rpm_angle(engine_rpm(0.0f, true)) == doctest::Approx(-135.0f));
+    CHECK(rpm_angle(engine_rpm(1.0f, true)) == doctest::Approx(135.0f));
     CHECK(engine_rpm(1.0f, false) == doctest::Approx(0.0f));
     CHECK(rpm_angle(1500.0f) == doctest::Approx(0.0f));
     CHECK(gauge_angle(0.0f) == doctest::Approx(-60.0f));

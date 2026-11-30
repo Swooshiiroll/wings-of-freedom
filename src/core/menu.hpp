@@ -32,13 +32,23 @@ enum class MenuAction : std::uint8_t {
     Quit,
     SettingsChanged,
     StartTraining, // fly the range
-    LeaveTraining, // back to the hangar
+    LeaveTraining, // back to the plane screen
+    MainMenu,      // to the title screen
 };
 
 // The rows of each page. The pause page's are for a mission; in training it has more (PauseItem).
-enum PauseRow : int { kPauseResume, kPauseRestart, kPauseOptions, kPauseQuit, kPauseRows };
-enum class PauseItem : std::uint8_t { Resume, Restart, Setup, Options, Leave, Quit };
-// The training setup: the range's choices, then Fly (or Resume mid-flight) and Back.
+enum PauseRow : int {
+    kPauseResume,
+    kPauseRestart,
+    kPauseOptions,
+    kPauseMain,
+    kPauseQuit,
+    kPauseRows
+};
+enum class PauseItem : std::uint8_t { Resume, Restart, Setup, Options, Leave, MainMenu, Quit };
+// Training Options (design/training.md): the range's choices, then Fly (or Resume mid-flight) and
+// Back. Before flying, your plane and upgrades were picked on the plane screen, so their two rows
+// are left out (training_item).
 enum TrainingRow : int {
     kTrainPlane,
     kTrainUpgrades,
@@ -77,16 +87,18 @@ inline constexpr int kControlsReset = static_cast<int>(kActions);
 inline constexpr int kControlsBack = static_cast<int>(kActions) + 1;
 inline constexpr int kControlsRows = static_cast<int>(kActions) + 2;
 
-[[nodiscard]] int menu_rows(MenuPage page, bool training = false) noexcept;
+[[nodiscard]] int menu_rows(MenuPage page, bool training = false, bool preflight = false) noexcept;
 
 struct Menu {
     MenuPage page = MenuPage::Closed;
     int row = 0;
-    int slot = 0;             // Controls: the main key (0) or the second (1)
-    bool capturing = false;   // Controls: waiting for the key to bind
-    bool training = false;    // in training: the pause page has Training setup and Leave training
-    bool preflight = false;   // the setup page, opened from the hangar before flying
-    Nation home = Nation::US; // the hangar's nation: whose first fighter training starts with
+    int slot = 0;              // Controls: the main key (0) or the second (1)
+    bool capturing = false;    // Controls: waiting for the key to bind
+    bool training = false;     // in training: the pause page has Training setup and Leave training
+    bool preflight = false;    // the setup page, opened from the plane screen before flying
+    bool from_title = false;   // the options, opened from the title screen
+    bool confirm_main = false; // Main menu pressed once in a campaign run: its points are lost
+    Nation home = Nation::US;  // the hangar's nation: whose first fighter training starts with
 };
 
 // What a pause row does, and the row of an item.
@@ -95,8 +107,12 @@ struct Menu {
 
 // The pause page.
 void open_menu(Menu& m) noexcept;
-// The training setup, before flying.
+// Training Options, before flying.
 void open_training(Menu& m, Nation home) noexcept;
+// The options, from the title screen: Back closes them.
+void open_options(Menu& m) noexcept;
+// The Training Options row (TrainingRow) shown on line `row`.
+[[nodiscard]] int training_item(const Menu& m, int row) noexcept;
 
 MenuAction menu_input(Menu& m, MenuInput in, Settings& s) noexcept;
 // A key pressed while capturing: it's bound (Esc cancels, Delete clears, reserved keys are
@@ -104,7 +120,7 @@ MenuAction menu_input(Menu& m, MenuInput in, Settings& s) noexcept;
 MenuAction menu_key(Menu& m, int scancode, Settings& s) noexcept;
 // The mouse: pointing highlights, clicking selects.
 void menu_hover(Menu& m, int row, int slot) noexcept;
-MenuAction menu_click(Menu& m, int row, int slot, Settings& s) noexcept;
+MenuAction menu_click(Menu& m, int row, int slot, Settings& s, int dir = 1) noexcept;
 
 // Where a page's rows are in the view, in art pixels.
 struct MenuLayout {
@@ -115,8 +131,13 @@ struct MenuLayout {
     std::array<float, kKeySlots> slot_x{}; // Controls: the key columns
     float slot_w = 0.0f;
 };
-[[nodiscard]] MenuLayout menu_layout(MenuPage page, int view_w, int view_h,
-                                     bool training = false) noexcept;
+[[nodiscard]] MenuLayout menu_layout(MenuPage page, int view_w, int view_h, bool training = false,
+                                     bool preflight = false) noexcept;
+
+// A row's value is shown as "< value >" at its right end, in 8 px characters. The way a click at
+// `px` steps it: back (-1) on the "<", else on (1). `value_chars` is the value's length, 0 for a
+// row with none.
+[[nodiscard]] int arrow_dir(const MenuLayout& l, int value_chars, float px) noexcept;
 
 // The row (and key column) under a view position; row -1 if none.
 struct MenuHit {
@@ -124,6 +145,6 @@ struct MenuHit {
     int slot = 0;
 };
 [[nodiscard]] MenuHit menu_hit(MenuPage page, int view_w, int view_h, float px, float py,
-                               bool training = false) noexcept;
+                               bool training = false, bool preflight = false) noexcept;
 
 } // namespace wof
