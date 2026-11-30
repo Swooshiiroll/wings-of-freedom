@@ -35,6 +35,7 @@ The lines below are in the order built; later ones replace earlier ones.
 ### Added
 - Hard auto-targeting lets go while you turn, dive or climb (and takes hold again a second after you stop); your throttle keys take the throttle back. The option is now called Targeting aid, and the dial reads LEAD OFF when it's off.
 - Tiered upgrades share one row (Fire suppression, Ammo boxes) with a mark per tier, and the ammunition tiers now give +50% each (double with both).
+- In the hangar, choosing or buying a plane moves the cursor straight to Fly.
 - The bomb sight is a white ring instead of a red crosshair.
 - Escalation no longer has the F2 practice targets, and the developer keys F4-F7 (bomb marker, taking hits, repair) now work only in Training.
 - The runway timer dial is as big as the tachometer and sits opposite it, with its lamp between the two.

@@ -99,6 +99,7 @@ damage to your pilot (the P-36's also halves fuel leaks). Tanks can't be dropped
   - Buying and resetting take **two presses**; moving away cancels.
   - **Reset progress** erases the nation shown, not the other.
   - Choosing a plane you own makes it the one you fly.
+  - Choosing or buying a plane moves the cursor on to **Fly** (owner, 2026-11-29).
 - **At base** (`base.md`): the sortie's report and what it banked, then Take off, Shop or Stand
   down.
 - **Run summary:** how it ended, time, kills, what was lost, your landings and the total banked.

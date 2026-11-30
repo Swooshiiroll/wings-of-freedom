@@ -28,8 +28,9 @@ upgrades.
   buttons) and the upgrades, returning to where you were in each.
 - **Campaign:** buying and flying as in `aircraft_tree.md`. Buttons: **Fly**, **Reset progress**,
   **Quit** (to the title). Esc goes back to the campaign modes.
-- **Training** (`training.md`): every plane and upgrade free. Enter on a plane picks it; Enter on an
-  upgrade fits or removes it. Buttons: **Fly** (to Training Options), **Quit**. Esc goes to the title.
+- **Training** (`training.md`): every plane and upgrade free. Enter on a plane picks it and moves the
+  cursor to Fly, as in the campaign; Enter on an upgrade fits or removes it. Buttons: **Fly** (to
+  Training Options), **Quit**. Esc goes to the title.
 
 ## Getting back
 

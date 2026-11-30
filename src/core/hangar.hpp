@@ -57,6 +57,7 @@ enum class HangarAction : std::uint8_t {
 // column.
 HangarAction hangar_side(Hangar& h, int dir) noexcept;
 // Enter or a click on the cursor's row. In the campaign, buying and resetting take two presses.
+// Choosing or buying a plane moves the cursor on to Fly.
 HangarAction hangar_select(Hangar& h, NationProgress& n, const Prices& p) noexcept;
 // The same in training: pick a plane, fit or remove a modification, at no cost.
 HangarAction hangar_select_training(Hangar& h, Nation nation, RangeSetup& s) noexcept;

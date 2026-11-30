@@ -27,6 +27,11 @@ namespace {
     return hangar_row(row).kind == HangarKind::Upgrade;
 }
 
+// A plane is chosen: the cursor goes on to Fly. Its upgrades stay the ones shown.
+void chosen(Hangar& h) noexcept {
+    hangar_point(h, kHangarFly);
+}
+
 } // namespace
 
 HangarRow hangar_row(int row) noexcept {
@@ -138,6 +143,7 @@ HangarAction hangar_select(Hangar& h, NationProgress& n, const Prices& p) noexce
     case HangarKind::Plane:
         h.step = row.index;
         if (plane_state(n, row.index, p) == BuyState::Owned) {
+            chosen(h);
             if (n.flying == row.index) {
                 return HangarAction::None;
             }
@@ -147,6 +153,7 @@ HangarAction hangar_select(Hangar& h, NationProgress& n, const Prices& p) noexce
         if (plane_state(n, row.index, p) == BuyState::Open && confirmed()) {
             buy_plane(n, row.index, p);
             n.flying = row.index;
+            chosen(h);
             return HangarAction::Changed;
         }
         return HangarAction::None;
@@ -184,6 +191,7 @@ HangarAction hangar_select_training(Hangar& h, Nation nation, RangeSetup& s) noe
     case HangarKind::Plane:
         h.step = row.index;
         s.plane = static_cast<int>(fighter_tree(nation)[static_cast<std::size_t>(row.index)]);
+        chosen(h);
         return HangarAction::Changed;
     case HangarKind::Upgrade:
         s.upgrades = cycle_row(s.upgrades, row.index, 1);

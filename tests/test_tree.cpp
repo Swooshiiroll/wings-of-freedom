@@ -248,6 +248,7 @@ TEST_CASE("The hangar buys with two presses, and moving cancels") {
     CHECK(h.step == 1);
     CHECK(hangar_select(h, n, p) == HangarAction::None); // asks
     CHECK(h.confirm);
+    CHECK(h.row == 1); // still on the plane until it's bought
     hangar_move(h, 1);
     hangar_move(h, -1); // moved: the question is gone
     CHECK_FALSE(h.confirm);
@@ -255,6 +256,8 @@ TEST_CASE("The hangar buys with two presses, and moving cancels") {
     CHECK(hangar_select(h, n, p) == HangarAction::Changed);
     CHECK(n.planes[1].owned);
     CHECK(n.flying == 1);
+    CHECK(h.row == kHangarFly); // bought: on to Fly
+    CHECK(h.step == 1);         // still showing its upgrades
     CHECK(n.points == 500);
     // An upgrade of the shown plane: the sight (300).
     hangar_point(h, kTreeSteps + static_cast<int>(Upgrade::Sight));
@@ -265,6 +268,15 @@ TEST_CASE("The hangar buys with two presses, and moving cancels") {
     hangar_point(h, 0);
     CHECK(hangar_select(h, n, p) == HangarAction::Changed);
     CHECK(n.flying == 0);
+    CHECK(h.row == kHangarFly);
+    // The one already chosen: nothing changes, and the cursor still goes to Fly.
+    hangar_point(h, 0);
+    CHECK(hangar_select(h, n, p) == HangarAction::None);
+    CHECK(h.row == kHangarFly);
+    // One you can't have yet leaves the cursor where it is.
+    hangar_point(h, 2);
+    CHECK(hangar_select(h, n, p) == HangarAction::None);
+    CHECK(h.row == 2);
     hangar_point(h, kHangarFly);
     CHECK(hangar_select(h, n, p) == HangarAction::Fly);
     hangar_point(h, kHangarReset);
@@ -315,13 +327,14 @@ TEST_CASE("The training plane screen: everything free, no Reset") {
     hangar_point(h, 2);
     CHECK(hangar_select_training(h, Nation::Germany, s) == HangarAction::Changed);
     CHECK(s.plane == static_cast<int>(PlaneId::Bf109B));
+    CHECK(h.row == kHangarFly); // picked: on to Fly
+    CHECK(h.step == 2);
     hangar_side(h, 1);
     CHECK(hangar_select_training(h, Nation::Germany, s) == HangarAction::Changed);
     CHECK(has_upgrade(s.upgrades, static_cast<Upgrade>(0)));
     hangar_select_training(h, Nation::Germany, s);
     CHECK_FALSE(has_upgrade(s.upgrades, static_cast<Upgrade>(0)));
-    hangar_side(h, -1);
-    hangar_move(h, 1); // from the third plane: Fly, then straight to Quit
+    hangar_side(h, -1); // back to Fly; Reset is skipped on the way to Quit
     CHECK(h.row == kHangarFly);
     CHECK(hangar_select_training(h, Nation::Germany, s) == HangarAction::Fly);
     hangar_move(h, 1);
