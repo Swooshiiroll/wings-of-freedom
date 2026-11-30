@@ -49,7 +49,7 @@ A starter is much slower than the types it meets from wave 5.
 - The dashboard shows this run's points and the chain.
 - **Prices (start):** a step 2 fighter **3,000** (2-3 good runs), step 3 **8,000**. Upgrades: guns
   and engine 800, fuel and bombs 500, armour 400, bomb sight 300, fire suppression 500, second
-  bottle 400.
+  bottle 400, larger ammunition boxes 500, extra ammunition boxes 800.
 
 ## Upgrades
 
@@ -76,7 +76,11 @@ Every plane also has a **bomb sight**: the impact marker. Without it there is no
 a developer switch).
 
 And two for engine fire (`damage.md`): **Fire suppression** (the extinguisher no longer leaves the
-engine in limp mode) and **Second bottle** (a second use; needs the first). That's eight a plane.
+engine in limp mode) and **Second bottle** (a second use; needs the first).
+
+And two for ammunition (owner, 2026-11-29): **Larger ammo boxes** (+25% rounds for every gun the
+pilot fires, the guns upgrade's too) and **Extra ammo boxes** (+50% in all; needs the first).
+No cost in flight. That's ten a plane.
 
 **Effects (start):** engine about +6% speed and +10% climb; fuel +40-50% endurance; armour halves
 damage to your pilot (the P-36's also halves fuel leaks). Tanks can't be dropped.

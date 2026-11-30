@@ -387,3 +387,17 @@ TEST_CASE("The base panel: take off, shop or stand down; no shop after an SOS") 
     m.row = 1;
     CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::LeaveTraining);
 }
+
+TEST_CASE("Rearming at base fills the bigger ammunition boxes you've fitted") {
+    Rules r;
+    const int fit =
+        r.add_fit({PlaneId::P12E, static_cast<UpgradeSet>(upgrade_bit(Upgrade::Ammo) |
+                                                          upgrade_bit(Upgrade::Ammo2))});
+    World w;
+    w.bodies.push_back(new_plane(r, PlaneId::P12E, 1440.0f, 100.0f, 180.0f, fit));
+    CHECK(w.bodies[0].loadout.guns[0].rounds == 900);
+    w.bodies[0].loadout.guns[0].rounds = 3;
+    w.bodies[0].outcome = Outcome::ReturnedHome;
+    take_off(w, r, fit);
+    CHECK(w.bodies[0].loadout.guns[0].rounds == 900);
+}

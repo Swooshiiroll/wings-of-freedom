@@ -10,15 +10,26 @@
 
 namespace wof {
 
-// The upgrades of the aircraft tree (design/aircraft_tree.md): eight per plane, each bought once
+// The upgrades of the aircraft tree (design/aircraft_tree.md): ten per plane, each bought once
 // and then always fitted.
 
-enum class Upgrade : std::uint8_t { Guns, Engine, Fuel, Armour, Bombs, Sight, Suppression, Bottle };
-inline constexpr int kUpgrades = 8;
+enum class Upgrade : std::uint8_t {
+    Guns,
+    Engine,
+    Fuel,
+    Armour,
+    Bombs,
+    Sight,
+    Suppression,
+    Bottle,
+    Ammo,  // larger ammunition boxes: more rounds for the pilot's guns
+    Ammo2, // and more again, with them
+};
+inline constexpr int kUpgrades = 10;
 
 // A set of upgrades: upgrade_bit()s.
-using UpgradeSet = std::uint8_t;
-inline constexpr UpgradeSet kAllUpgrades = 0xff;
+using UpgradeSet = std::uint16_t;
+inline constexpr UpgradeSet kAllUpgrades = 0x3ff;
 
 [[nodiscard]] constexpr UpgradeSet upgrade_bit(Upgrade u) noexcept {
     return static_cast<UpgradeSet>(1u << static_cast<unsigned>(u));
@@ -27,12 +38,15 @@ inline constexpr UpgradeSet kAllUpgrades = 0xff;
     return (set & upgrade_bit(u)) != 0;
 }
 
-// Fits or removes one, free (training): the second bottle goes with fire suppression, and leaves
-// with it.
+// Some go on top of another (the second bottle on fire suppression, the extra ammunition boxes
+// on the larger ones): sets `first` to it and returns true.
+[[nodiscard]] bool upgrade_needs(Upgrade u, Upgrade& first) noexcept;
+
+// Fits or removes one, free (training): one that goes on another brings it, and leaves with it.
 [[nodiscard]] UpgradeSet toggle_upgrade(UpgradeSet set, Upgrade u) noexcept;
 
 // The short name used in files and on the command line: guns, engine, fuel, armour, bombs, sight,
-// suppression, bottle.
+// suppression, bottle, ammo, ammo2.
 [[nodiscard]] const char* upgrade_key(Upgrade u) noexcept;
 bool parse_upgrade(std::string_view text, Upgrade& out) noexcept;
 
@@ -51,6 +65,7 @@ struct UpgradeParams {
     float fuel_endurance = 1.45f; // endurance with the extra tank
     float armour_pilot = 0.5f;    // the share of hits on the pilot that armour lets through
     float sealed_leak = 0.5f;     // the share of a fuel leak a sealed tank lets through (P-36)
+    float ammo_step = 0.25f;      // more rounds for each of your guns, per ammunition upgrade
 
     friend constexpr bool operator==(const UpgradeParams&, const UpgradeParams&) = default;
 };

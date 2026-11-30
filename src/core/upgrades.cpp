@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 
 namespace wof {
@@ -138,6 +139,10 @@ const char* upgrade_key(Upgrade u) noexcept {
         return "suppression";
     case Upgrade::Bottle:
         return "bottle";
+    case Upgrade::Ammo:
+        return "ammo";
+    case Upgrade::Ammo2:
+        return "ammo2";
     }
     return "?";
 }
@@ -153,18 +158,44 @@ bool parse_upgrade(std::string_view text, Upgrade& out) noexcept {
     return false;
 }
 
+bool upgrade_needs(Upgrade u, Upgrade& first) noexcept {
+    if (u == Upgrade::Bottle) {
+        first = Upgrade::Suppression;
+        return true;
+    }
+    if (u == Upgrade::Ammo2) {
+        first = Upgrade::Ammo;
+        return true;
+    }
+    return false;
+}
+
 UpgradeSet toggle_upgrade(UpgradeSet set, Upgrade u) noexcept {
     auto next = static_cast<UpgradeSet>(set ^ upgrade_bit(u));
-    if (u == Upgrade::Bottle && has_upgrade(next, u)) {
-        next = static_cast<UpgradeSet>(next | upgrade_bit(Upgrade::Suppression));
+    const bool fitting = has_upgrade(next, u);
+    Upgrade first{};
+    if (fitting && upgrade_needs(u, first)) {
+        next = static_cast<UpgradeSet>(next | upgrade_bit(first));
     }
-    if (u == Upgrade::Suppression && !has_upgrade(next, u)) {
-        next = static_cast<UpgradeSet>(next & ~upgrade_bit(Upgrade::Bottle));
+    if (!fitting) {
+        // Whatever went on top of it leaves too.
+        for (int i = 0; i < kUpgrades; ++i) {
+            const auto over = static_cast<Upgrade>(i);
+            if (upgrade_needs(over, first) && first == u) {
+                next = static_cast<UpgradeSet>(next & ~upgrade_bit(over));
+            }
+        }
     }
     return next;
 }
 
 UpgradeInfo upgrade_info(PlaneId plane, Upgrade u) noexcept {
+    if (u == Upgrade::Ammo) {
+        return {"LARGER AMMO BOXES", false};
+    }
+    if (u == Upgrade::Ammo2) {
+        return {"EXTRA AMMO BOXES", false};
+    }
     if (u == Upgrade::Suppression) {
         return {"FIRE SUPPRESSION", false};
     }
@@ -205,6 +236,18 @@ PlaneRules fit_plane(PlaneId plane, UpgradeSet set, const FlightParams& base,
     }
     if (has_upgrade(set, Upgrade::Bombs)) {
         fit_bombs(t, plane);
+    }
+    // Bigger ammunition boxes for every gun the pilot fires, whichever the guns upgrade left.
+    const bool larger = has_upgrade(set, Upgrade::Ammo);
+    const int boxes = larger ? 1 + (has_upgrade(set, Upgrade::Ammo2) ? 1 : 0) : 0;
+    if (boxes > 0) {
+        const float more = 1.0f + up.ammo_step * static_cast<float>(boxes);
+        for (int g = 0; g < std::min(t.gun_count, kMaxGuns); ++g) {
+            GunSpec& gun = t.guns[static_cast<std::size_t>(g)];
+            if (gun.mount == Mount::Fixed) {
+                gun.rounds = static_cast<int>(std::lround(static_cast<float>(gun.rounds) * more));
+            }
+        }
     }
     // Fire suppression spares the engine; the second bottle, with it, gives another use.
     d.clean_extinguish = has_upgrade(set, Upgrade::Suppression);

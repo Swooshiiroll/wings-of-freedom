@@ -340,3 +340,63 @@ TEST_CASE("Points, prices and upgrade strength are in the tuning file") {
     CHECK(t.rules.score.chain_max == doctest::Approx(6.0f));
     CHECK(t.rules.upgrade.engine_speed == doctest::Approx(1.1f));
 }
+
+TEST_CASE("Ammunition boxes: a quarter more rounds a level, for every gun the pilot fires") {
+    const Rules r;
+    const auto total = [&](PlaneId id, UpgradeSet set) {
+        const PlaneRules p = fit_plane(id, set, r.flight, r.damage, r.scale, r.upgrade);
+        int n = 0;
+        for (int g = 0; g < p.gun_count; ++g) {
+            n += p.guns[static_cast<std::size_t>(g)].rounds;
+        }
+        return n;
+    };
+    const UpgradeSet larger = upgrade_bit(Upgrade::Ammo);
+    const auto both = static_cast<UpgradeSet>(larger | upgrade_bit(Upgrade::Ammo2));
+    CHECK(total(PlaneId::P12E, 0) == 1200);
+    CHECK(total(PlaneId::P12E, larger) == 1500);
+    CHECK(total(PlaneId::P12E, both) == 1800);
+    CHECK(total(PlaneId::P26A, both) == 1500);
+    // The guns the guns upgrade adds get them too.
+    const UpgradeSet guns = upgrade_bit(Upgrade::Guns);
+    CHECK(total(PlaneId::Bf109B, guns) == 1840);
+    CHECK(total(PlaneId::Bf109B, static_cast<UpgradeSet>(guns | larger)) == 2300);
+    CHECK(total(PlaneId::Bf109B, static_cast<UpgradeSet>(guns | both)) == 2760);
+    // The second does nothing by itself, and the counter's four digits hold the most there is.
+    CHECK(total(PlaneId::P12E, upgrade_bit(Upgrade::Ammo2)) == 1200);
+    for (const Nation nation : {Nation::US, Nation::Germany}) {
+        for (const PlaneId id : fighter_tree(nation)) {
+            CHECK(total(id, kAllUpgrades) <= 9999);
+        }
+    }
+}
+
+TEST_CASE("The extra ammunition boxes go on the larger ones: bought, fitted and saved so") {
+    const Rules r;
+    Progress g;
+    NationProgress& n = g.nations[0];
+    n.planes[0].owned = true;
+    n.points = 100000;
+    CHECK(upgrade_price(Upgrade::Ammo, r.price) == 500);
+    CHECK(upgrade_price(Upgrade::Ammo2, r.price) == 800);
+    CHECK(upgrade_state(n, 0, Upgrade::Ammo2, r.price) == BuyState::Locked);
+    buy_upgrade(n, 0, Upgrade::Ammo, r.price);
+    CHECK(upgrade_state(n, 0, Upgrade::Ammo2, r.price) == BuyState::Open);
+    buy_upgrade(n, 0, Upgrade::Ammo2, r.price);
+
+    // The two above the eighth bit survive a save, and an old save still loads.
+    Progress back;
+    std::string errors;
+    CHECK(from_progress(to_progress(g), back, errors));
+    CHECK(back.nations[0].planes[0].upgrades == n.planes[0].upgrades);
+    CHECK(has_upgrade(back.nations[0].planes[0].upgrades, Upgrade::Ammo2));
+
+    // Training: fitting the second brings the first; removing the first takes both.
+    const UpgradeSet two = toggle_upgrade(0, Upgrade::Ammo2);
+    CHECK(has_upgrade(two, Upgrade::Ammo));
+    CHECK(toggle_upgrade(two, Upgrade::Ammo) == 0);
+    CHECK(toggle_upgrade(two, Upgrade::Ammo2) == upgrade_bit(Upgrade::Ammo));
+    Upgrade u = Upgrade::Guns;
+    CHECK(parse_upgrade("ammo2", u));
+    CHECK(u == Upgrade::Ammo2);
+}

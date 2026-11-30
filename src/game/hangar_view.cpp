@@ -17,9 +17,10 @@ namespace {
 
 constexpr float kGlyph = 8.0f; // the debug font's character size
 constexpr float kPanelW = 464.0f;
-constexpr float kPanelH = 236.0f;
+constexpr float kPanelH = 254.0f;
 constexpr float kRowH = 14.0f;
-constexpr float kLeftW = 188.0f; // the planes' and buttons' column
+constexpr float kUpgradeRowH = 13.0f; // ten of them
+constexpr float kLeftW = 188.0f;      // the planes' and buttons' column
 constexpr float kRightX = 204.0f;
 constexpr float kRightW = 252.0f; // the upgrades' column
 
@@ -60,7 +61,8 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
     case HangarKind::Plane:
         return {o.x + 8.0f, o.y + 48.0f + static_cast<float>(h.index) * kRowH, kLeftW, kRowH};
     case HangarKind::Upgrade:
-        return {o.x + kRightX, o.y + 80.0f + static_cast<float>(h.index) * kRowH, kRightW, kRowH};
+        return {o.x + kRightX, o.y + 80.0f + static_cast<float>(h.index) * kUpgradeRowH, kRightW,
+                kUpgradeRowH};
     case HangarKind::Fly:
     case HangarKind::Reset:
     case HangarKind::Quit:
@@ -184,10 +186,14 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
         switch (upgrade_state(n, h.step, u, p)) {
         case BuyState::Owned:
             return std::string(kind) + "FITTED";
-        case BuyState::Locked:
-            return u == Upgrade::Bottle && n.planes[static_cast<std::size_t>(h.step)].owned
-                       ? "FIT FIRE SUPPRESSION FIRST"
-                       : "BUY THE PLANE FIRST";
+        case BuyState::Locked: {
+            Upgrade first{};
+            if (n.planes[static_cast<std::size_t>(h.step)].owned && upgrade_needs(u, first)) {
+                return std::string("FIT ") +
+                       upgrade_info(tree[static_cast<std::size_t>(h.step)], first).label + " FIRST";
+            }
+            return "BUY THE PLANE FIRST";
+        }
         case BuyState::TooDear:
             return kind + need(price);
         case BuyState::Open:

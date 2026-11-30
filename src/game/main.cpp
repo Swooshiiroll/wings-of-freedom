@@ -26,7 +26,7 @@
 //     controls), or
 //                     with --shot, hangar: the hangar
 //     --upgrades LIST developer tool: fly with upgrades (all, or guns,engine,fuel,armour,bombs,
-//                     sight,suppression,bottle); nothing is saved
+//                     sight,suppression,bottle,ammo,ammo2); nothing is saved
 //     --points N      developer tool: the hangar with N points; nothing is saved
 //     --unlock-all    developer tool: the hangar with every plane and upgrade; nothing is saved
 //     --units U       arrows and banners in nation, imperial or metric units (else settings.txt)
@@ -314,7 +314,7 @@ int parse_options(int argc, char** argv, Options& out) {
                     out.upgrades = static_cast<UpgradeSet>(out.upgrades | upgrade_bit(u));
                 } else {
                     std::fprintf(stderr, "--upgrades takes all, or guns,engine,fuel,armour,"
-                                         "bombs,sight,suppression,bottle\n");
+                                         "bombs,sight,suppression,bottle,ammo,ammo2\n");
                     return 2;
                 }
                 rest =
