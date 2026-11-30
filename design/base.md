@@ -44,8 +44,8 @@ going home a choice. Numbers are (start) values in `tuning.txt` (`base.*`, `scor
   **RUNWAY CLOSED - mm:ss** on the message strip, with the SOS key while there's an SOS to call.
 - Crossing while closed, the plane **turns itself back north**; your turn and dive/climb keys do
   nothing until it has.
-- **Dashboard:** a small timer dial next to the tachometer, between the targeting dial and the
-  altimeter (its needle sweeps down the closed time), and a lamp: **green** open, **yellow**
+- **Dashboard:** a small timer dial below, between the targeting dial and the altimeter, opposite the
+  tachometer (its needle sweeps down the closed time), and a lamp between the two: **green** open, **yellow**
   closed with an SOS to call, **red** closed with it used. Cockpit damage can crack the dial, not
   the lamp (which breaks only when you're shot down).
 
