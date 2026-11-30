@@ -34,6 +34,7 @@ The lines below are in the order built; later ones replace earlier ones.
 
 ### Added
 - Tiered upgrades share one row (Fire suppression, Ammo boxes) with a mark per tier, and the ammunition tiers now give +50% each (double with both).
+- The bomb sight is a white ring instead of a red crosshair.
 - Escalation no longer has the F2 practice targets, and the developer keys F4-F7 (bomb marker, taking hits, repair) now work only in Training.
 - The runway timer dial is as big as the tachometer and sits opposite it, with its lamp between the two.
 - Two ammunition upgrades: Larger ammo boxes (+50% rounds for your guns) and Extra ammo boxes (double in all).

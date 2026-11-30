@@ -1023,6 +1023,25 @@ WingWear wear_on(const Body& b, const Rules& rules) {
             wear_level(part_health(b, Part::RightWing, d))};
 }
 
+// The bomb sight: a white ring, 9 px across and 1 px thick, round where a bomb would land.
+void draw_bomb_sight(SDL_Renderer* r, SDL_FPoint at) {
+    // One eighth of the ring; mirrored into the rest.
+    constexpr std::array<std::array<int, 2>, 4> kArc = {{{0, 4}, {1, 4}, {2, 3}, {3, 3}}};
+    const float cx = std::round(at.x);
+    const float cy = std::round(at.y);
+    SDL_SetRenderDrawColor(r, 255, 255, 255, 255);
+    for (const auto& [a, b] : kArc) {
+        for (const int sx : {-1, 1}) {
+            for (const int sy : {-1, 1}) {
+                SDL_RenderPoint(r, cx + static_cast<float>(sx * a),
+                                cy + static_cast<float>(sy * b));
+                SDL_RenderPoint(r, cx + static_cast<float>(sx * b),
+                                cy + static_cast<float>(sy * a));
+            }
+        }
+    }
+}
+
 void draw_scene(SDL_Renderer* r, const ViewXf& xf, const World& world, const Body& plane,
                 const std::vector<Body>& enemies, game::PlaneSprites& sprites,
                 const game::Effects& effects, const Tuning& tuning, bool marker) {
@@ -1097,10 +1116,7 @@ void draw_scene(SDL_Renderer* r, const ViewXf& xf, const World& world, const Bod
     }
     if (marker && plane.outcome == Outcome::Flying) {
         const GroundSpot spot = bomb_impact(plane, tuning.rules.weapon, tuning.rules.flight);
-        const SDL_FPoint s = on_view(xf, spot.x, spot.y, 0.0f);
-        SDL_SetRenderDrawColor(r, 255, 80, 60, 255);
-        SDL_RenderLine(r, s.x - 4.0f, s.y, s.x + 4.0f, s.y);
-        SDL_RenderLine(r, s.x, s.y - 2.0f, s.x, s.y + 2.0f);
+        draw_bomb_sight(r, on_view(xf, spot.x, spot.y, 0.0f));
     }
     std::sort(fliers.begin(), fliers.end(), [](const Flier& a, const Flier& b) {
         if (a.body.z != b.body.z) {

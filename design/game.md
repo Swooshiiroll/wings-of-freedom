@@ -66,7 +66,7 @@ The details for v0.1 are in `flight.md`.
   - **Strict:** you must match its height closely.
   - **Auto-aim in height:** shots angle up or down toward a target ahead of you.
 - **You judge other planes' heights by their shadows only.** There are no height markers.
-- **Bombs fall** from your height and speed. The **impact marker** (a crosshair where the bomb
+- **Bombs fall** from your height and speed. The **impact marker** (a white ring where the bomb
   would land) is an **upgrade**; without it, you aim by your shadow.
 
 ## Damage
