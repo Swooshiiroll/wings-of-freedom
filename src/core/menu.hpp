@@ -104,7 +104,7 @@ MenuAction menu_input(Menu& m, MenuInput in, Settings& s) noexcept;
 MenuAction menu_key(Menu& m, int scancode, Settings& s) noexcept;
 // The mouse: pointing highlights, clicking selects.
 void menu_hover(Menu& m, int row, int slot) noexcept;
-MenuAction menu_click(Menu& m, int row, int slot, Settings& s) noexcept;
+MenuAction menu_click(Menu& m, int row, int slot, Settings& s, int dir = 1) noexcept;
 
 // Where a page's rows are in the view, in art pixels.
 struct MenuLayout {
@@ -117,6 +117,11 @@ struct MenuLayout {
 };
 [[nodiscard]] MenuLayout menu_layout(MenuPage page, int view_w, int view_h,
                                      bool training = false) noexcept;
+
+// A row's value is shown as "< value >" at its right end, in 8 px characters. The way a click at
+// `px` steps it: back (-1) on the "<", else on (1). `value_chars` is the value's length, 0 for a
+// row with none.
+[[nodiscard]] int arrow_dir(const MenuLayout& l, int value_chars, float px) noexcept;
 
 // The row (and key column) under a view position; row -1 if none.
 struct MenuHit {

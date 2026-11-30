@@ -58,3 +58,4 @@ The lines below are in the order built; later ones replace earlier ones.
 - v0.1 window and camera: 480x270 pixel art at whole-number scales (more world on uneven screens), the isometric farmland, and a camera that follows a stand-in plane; live tuning file and screenshot tools.
 - Project set up: CI (check, unit tests, test build), tag releases, issue and pull request templates.
 - Board and workflow page links.
+- Fixed: clicking a menu value's < arrow now goes to the previous choice (it went to the next).
