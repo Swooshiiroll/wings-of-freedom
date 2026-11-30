@@ -415,3 +415,55 @@ TEST_CASE("The canopy is clear but for the cracks, and wholly clear in the holes
         CHECK(c.at(x, y) == 0u);
     }
 }
+
+TEST_CASE("The damage diagram's glass cracks at a quarter of your hit points, and again at half") {
+    const DamageParams d;
+    const CockpitParams p;
+    CockpitDamage cockpit(5);
+    Body b;
+    repair(b, d);
+    const auto cracks = [&](CockpitMode mode) {
+        PanelState s;
+        cockpit.update(b, d, p);
+        cockpit.apply(s, p, mode, false);
+        return s.diagram_cracks;
+    };
+    CHECK(cracks(CockpitMode::Full) == 0);
+    b.damage.fuselage = 0.0f; // 60 of 205: past a quarter
+    CHECK(cracks(CockpitMode::Full) == 1);
+    CHECK(cracks(CockpitMode::LooksOnly) == 1);
+    CHECK(cracks(CockpitMode::Off) == 0);
+    b.damage.left_wing = 0.0f;
+    b.damage.right_wing = 0.0f;
+    CHECK(cracks(CockpitMode::Full) == 2);
+}
+
+TEST_CASE("A stuck gauge holds still: the same reading, no jitter, no cutting out") {
+    const DamageParams d;
+    const CockpitParams p;
+    int stuck_checked = 0;
+    for (std::uint64_t seed = 1; seed <= 20; ++seed) {
+        CockpitDamage cockpit(seed);
+        Body b;
+        repair(b, d);
+        b.damage.fuselage = 0.0f;
+        b.damage.left_wing = 0.0f;
+        b.damage.right_wing = 0.0f; // past the third level
+        cockpit.update(b, d, p);
+        float last_speed = -1.0f;
+        for (std::uint32_t spell = 0; spell < 40; ++spell) {
+            PanelState s;
+            s.tick = spell * 180u + 1u;
+            s.speed_mph = 100.0f + static_cast<float>(spell);
+            cockpit.apply(s, p, CockpitMode::Full, false);
+            const GaugeFault& f = s.fault[static_cast<std::size_t>(Gauge::Airspeed)];
+            if (s.speed_mph == last_speed) {
+                CHECK(f.jitter_deg == 0.0f);
+                CHECK_FALSE(f.blank);
+                ++stuck_checked;
+            }
+            last_speed = s.speed_mph;
+        }
+    }
+    CHECK(stuck_checked > 0);
+}

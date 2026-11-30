@@ -54,7 +54,7 @@ are separate parts.
 | Turn-and-bank | needle: turn rate (full at 120°/s); ball: centred, thrown off in a stall or a spin |
 | Climb | what the altimeter is doing (owner). Zero at 9 o'clock; tight near zero, wide at the ends, where it stops (160,000 ft/min or 800 m/s), as dives are very fast |
 | Pitch | -40° to +40°, level at 3 o'clock, the Assisted auto-leveling zone marked |
-| Tachometer | follows the throttle over its whole sweep (0-3,000 rpm), first tick to last; 0 with the engine out; a second needle on twins |
+| Tachometer | idles at the first notch up (500 rpm) and the throttle takes it to the last (3,000); 0, at the bottom, with the engine out; a second needle on twins |
 | Fuel | empty to full |
 | Oil pressure | falls with engine damage, flutters when critical; a needle per engine |
 | Runway timer | the dial opposite the tachometer, the same size: how long the runway stays closed (`base.md`), with a lamp between the two: green open, yellow closed with an SOS to call, red closed with it used |
@@ -128,7 +128,9 @@ star-shaped impacts, angular shards, jagged torn metal.
   random: a cracked gauge (a **starburst** or **shattered** glass), or on the bare panel a bullet
   hole, which from 40% damage is a jagged **torn patch**.
 - Any instrument can be cracked: every dial, the ammunition counters and the bomb lamps. The
-  message strip, the damage diagram and the warning lamps are never touched.
+  message strip and the warning lamps are never touched. Holes and tears keep off the damage
+  diagram too, but its glass cracks (owner, 2026-11-30): once at a quarter of your hit points lost
+  and again at half. A stuck gauge holds still.
 - **A cracked gauge reads badly:** its needle jitters; at the next level it also cuts out for a
   moment; at the worst it can stick at an old reading for a few seconds. The level rises with
   each crack on it, and at 35% and 60% damage. Ammunition figures and bomb lamps blink instead.

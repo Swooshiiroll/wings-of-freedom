@@ -34,7 +34,9 @@ struct AltimeterAngles {
 // wide at the ends, stopping there (160,000 ft/min or 800 m/s).
 [[nodiscard]] float climb_angle(float vz_u_s, UnitSystem units) noexcept;
 [[nodiscard]] float pitch_gauge_angle(float pitch_deg) noexcept; // level at 3 o'clock
-// The throttle sweeps the whole tachometer: closed 0, wide open 3,000; 0 with the engine out.
+// A running engine idles at the dial's first notch up and the throttle takes it to 3,000; with the
+// engine out it reads 0, at the bottom.
+inline constexpr float kIdleRpm = 500.0f;
 [[nodiscard]] float engine_rpm(float throttle, bool running) noexcept;
 [[nodiscard]] float rpm_angle(float rpm) noexcept;     // 0 to 3,000
 [[nodiscard]] float gauge_angle(float share) noexcept; // fuel and oil: empty to full
@@ -134,6 +136,7 @@ struct PanelState {
     std::array<std::uint8_t, kGauges> crack{}; // each gauge's glass: 0 whole, else which crack
     std::array<GaugeFault, kGauges> fault{};
     std::vector<PanelMark> panel_marks;
+    int diagram_cracks = 0; // on the damage diagram's glass, 0 to 2
     // The runway (design/base.md): the timer dial's needle and the lamp.
     float runway_closed_s = 0.0f; // 0: open
     float runway_full_s = 120.0f; // the needle's whole turn

@@ -261,7 +261,7 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
         return "Unbanked points are lost. Press again";
     }
     if (m.page == MenuPage::Base) {
-        return m.training      ? "The range waits for you"
+        return m.training      ? ""
                : m.sos_landing ? "SOS landing: service only, no shop"
                                : "The battle waits for you";
     }

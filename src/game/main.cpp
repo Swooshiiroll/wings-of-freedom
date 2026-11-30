@@ -1806,11 +1806,9 @@ int main(int argc, char** argv) {
             const auto percent = [](float share) {
                 return "+" + std::to_string(static_cast<int>(std::lround(share * 100.0f))) + "%";
             };
-            std::vector<std::string> report = {std::string(tier_name(got.tier)) + "  " +
-                                               percent(got.tier_share)};
-            if (training) {
-                report.emplace_back("TRAINING: NOTHING IS BANKED");
-            } else {
+            std::vector<std::string> report; // training's panel says only AT BASE
+            if (!training) {
+                report.push_back(std::string(tier_name(got.tier)) + "  " + percent(got.tier_share));
                 report.push_back("KILL POINTS " + grouped(static_cast<float>(got.points), 1));
                 report.push_back("WAVES FLOWN " + std::to_string(score.waves) + "  " +
                                  percent(got.wave_share));
@@ -2627,6 +2625,16 @@ int main(int argc, char** argv) {
                 dashboard.draw_canopy(fit.w, ui_h); // under the dashboard, messages and menus
             }
             dashboard.draw(gauges, fit.w, fit.h);
+
+            // The runway warning pops up over the game as well as on the strip.
+            if (!at_base && !run_ended && (said.turning_back || said.runway_warn_s >= 0.0f)) {
+                MessageInput runway;
+                runway.turning_back = said.turning_back;
+                runway.runway_warn_s = said.runway_warn_s;
+                runway.sos_key = said.sos_key;
+                draw_text_centred(renderer, fit.w, static_cast<float>(ui_h) * 0.25f,
+                                  {panel_message(runway).text}, SDL_Color{255, 96, 72, 255});
+            }
 
             if (training && !overlay) {
                 draw_text_block(renderer, 4.0f, 4.0f,

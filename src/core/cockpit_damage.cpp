@@ -211,6 +211,7 @@ void CockpitDamage::apply(PanelState& s, const CockpitParams& p, CockpitMode mod
     if (mode == CockpitMode::Off) {
         return;
     }
+    s.diagram_cracks = share_ >= 2.0f * p.diagram_share ? 2 : share_ >= p.diagram_share ? 1 : 0;
     for (const CockpitMark& m : marks_) {
         if (m.on_gauge) {
             s.crack[static_cast<std::size_t>(m.gauge)] = static_cast<std::uint8_t>(m.variant + 1);
@@ -233,7 +234,8 @@ void CockpitDamage::apply(PanelState& s, const CockpitParams& p, CockpitMode mod
         } else {
             held_[at] = read(s, g);
         }
-        if (level == 0) {
+        // A stuck gauge holds still: no jitter, no cutting out.
+        if (level == 0 || stuck) {
             continue;
         }
         GaugeFault& fault = s.fault[at];

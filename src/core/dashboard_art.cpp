@@ -547,7 +547,8 @@ void crack(Painter& p, Gauge g, int variant) {
 // Cockpit damage over the instruments: the marks and cracked gauges, or, shot down, everything.
 void wear(const PanelState& s, Painter& p) {
     if (!s.wrecked) {
-        // Never on the message strip, the damage diagram or the warning lamps.
+        // Holes and tears never on the message strip, the damage diagram or the warning lamps; the
+        // diagram's glass cracks, off centre so the plane still reads.
         std::vector<ArtRect> keep = {p.rect("message_background"), p.rect("damage_background")};
         for (const char* lamp : {"stall", "engine", "fuel", "edge", "down", "blast"}) {
             keep.push_back(p.rect(std::string("lamp_") + lamp + "_off"));
@@ -556,6 +557,13 @@ void wear(const PanelState& s, Painter& p) {
         keep.push_back(p.rect("runway_lamp_green"));
         for (const PanelMark& m : s.panel_marks) {
             p.stamp(panel_picture(m.tear, m.variant), m.x, m.y, keep);
+        }
+        const ArtRect diagram = p.rect("damage_background");
+        if (s.diagram_cracks > 0 && diagram.w > 0) {
+            p.stamp("crack_48_a", diagram.x + diagram.w / 2 + 14, diagram.y + diagram.h / 2 - 14);
+        }
+        if (s.diagram_cracks > 1 && diagram.w > 0) {
+            p.stamp("crack_48_b", diagram.x + diagram.w / 2 - 14, diagram.y + diagram.h / 2 + 12);
         }
         for (int i = 0; i < kGauges; ++i) {
             const int cracked = s.crack[static_cast<std::size_t>(i)];
