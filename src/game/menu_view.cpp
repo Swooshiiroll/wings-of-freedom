@@ -53,18 +53,6 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
     return "?";
 }
 
-[[nodiscard]] const char* panel_label(PanelSize p) noexcept {
-    switch (p) {
-    case PanelSize::Large:
-        return "Large";
-    case PanelSize::Medium:
-        return "Medium";
-    case PanelSize::Small:
-        return "Small";
-    }
-    return "?";
-}
-
 [[nodiscard]] const char* units_label(Units u) noexcept {
     switch (u) {
     case Units::Nation:
@@ -222,8 +210,6 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
                                 : "Enemies pass through you (not each other)";
         case kOptionsTargeting:
             return "A dial to line up on enemies (T: next)";
-        case kOptionsPanel:
-            return "The instrument panel's height";
         case kOptionsUnits:
             return "Arrows and banners (gauges keep theirs)";
         default:
@@ -356,7 +342,6 @@ void draw_menu(SDL_Renderer* r, const Menu& m, const Settings& s, const WeaponPa
                     : i == kOptionsEnemyAim   ? "Enemy gun aim"
                     : i == kOptionsCollisions ? "Mid-air collisions"
                     : i == kOptionsTargeting  ? "Targeting gauge"
-                    : i == kOptionsPanel      ? "Dashboard size"
                     : i == kOptionsUnits      ? "Units"
                                               : "Back";
             value = i == kOptionsAutoLevel    ? level_label(s.auto_level)
@@ -364,7 +349,6 @@ void draw_menu(SDL_Renderer* r, const Menu& m, const Settings& s, const WeaponPa
                     : i == kOptionsEnemyAim   ? aim_label(s.enemy_aim)
                     : i == kOptionsCollisions ? (s.collisions ? "On" : "Off")
                     : i == kOptionsTargeting  ? (s.targeting ? "On" : "Off")
-                    : i == kOptionsPanel      ? panel_label(s.panel)
                     : i == kOptionsUnits      ? units_label(s.units)
                                               : "";
         } else {

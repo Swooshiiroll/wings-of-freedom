@@ -293,7 +293,6 @@ std::string to_settings(const Settings& s) {
     out += std::string("enemy_aim = ") + height_rule_name(s.enemy_aim) + "\n";
     out += std::string("mid_air_collisions = ") + (s.collisions ? "on" : "off") + "\n";
     out += std::string("targeting_gauge = ") + (s.targeting ? "on" : "off") + "\n";
-    out += "panel_size = " + std::to_string(panel_height(s.panel)) + "\n";
     out += std::string("units = ") + units_name(s.units) + "\n";
     out += range_lines(s.range);
     out += "# Keys: SDL scancode numbers, main and second (0 = none)\n";
@@ -330,13 +329,7 @@ bool from_settings(std::string_view text, Settings& s, std::string& errors) {
         } else if (key == "targeting_gauge") {
             ok = parse_switch(value, s.targeting);
         } else if (key == "panel_size") {
-            for (int i = 0; i < kPanelSizes; ++i) {
-                const auto size = static_cast<PanelSize>(i);
-                if (value == std::to_string(panel_height(size))) {
-                    s.panel = size;
-                    ok = true;
-                }
-            }
+            ok = true; // the size option of before the pixel dashboard: ignored
         } else if (key == "units") {
             for (int i = 0; i < kUnits; ++i) {
                 const auto u = static_cast<Units>(i);

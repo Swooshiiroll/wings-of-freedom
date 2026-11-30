@@ -1,14 +1,12 @@
 #include "core/dashboard_art.hpp"
 
-#include <algorithm>
-#include <array>
 #include <cmath>
 #include <cstddef>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <sstream>
 #include <string>
-#include <vector>
 
 #include <doctest/doctest.h>
 
@@ -33,23 +31,62 @@ ArtLayout shipped() {
     return l;
 }
 
-const ArtDraw* image(const std::vector<ArtDraw>& d, const std::string& part) {
-    const auto found = std::find_if(d.begin(), d.end(), [&part](const ArtDraw& a) {
-        return a.kind == ArtDraw::Kind::Image && a.part == part;
-    });
-    return found == d.end() ? nullptr : &*found;
+// The shipped layout with a solid picture of its own colour for every part, so a pixel says
+// which part is on top there.
+struct Painted {
+    ArtLayout layout = shipped();
+    ArtPictures art;
+    std::map<std::string, Colour> own;
+
+    Painted() {
+        int n = 0;
+        for (const auto& [name, r] : layout.parts) {
+            const Colour c = rgb(1 + n / 200, n % 200, 201);
+            ++n;
+            own[name] = c;
+            art[name] =
+                Picture{r.w, r.h,
+                        std::vector<Colour>(
+                            static_cast<std::size_t>(r.w) * static_cast<std::size_t>(r.h), c)};
+        }
+    }
+
+    // Leaves out these parts' pictures (they would cover what a test looks at).
+    void without(std::initializer_list<const char*> parts) {
+        for (const char* p : parts) {
+            art.erase(p);
+        }
+    }
+
+    Canvas paint(const PanelState& s) const {
+        Canvas c(kPanelW, kPanelH);
+        paint_panel(c, layout, art, s);
+        return c;
+    }
+
+    // The pixel at the middle of a part's place.
+    Colour middle(const Canvas& c, const char* part) const {
+        const ArtRect& r = *layout.find(part);
+        return c.at(r.x + r.w / 2, r.y + r.h / 2);
+    }
+};
+
+int count(const Canvas& c, Colour colour, ArtRect in) {
+    int n = 0;
+    for (int y = in.y; y < in.y + in.h; ++y) {
+        for (int x = in.x; x < in.x + in.w; ++x) {
+            n += c.at(x, y) == colour ? 1 : 0;
+        }
+    }
+    return n;
 }
 
-int count(const std::vector<ArtDraw>& d, const std::string& part) {
-    return static_cast<int>(std::count_if(d.begin(), d.end(), [&part](const ArtDraw& a) {
-        return a.kind == ArtDraw::Kind::Image && a.part == part;
-    }));
-}
-
-bool says(const std::vector<ArtDraw>& d, const std::string& words) {
-    return std::any_of(d.begin(), d.end(), [&words](const ArtDraw& a) {
-        return a.kind == ArtDraw::Kind::Text && a.text == words;
-    });
+// Whether the colour is at (or beside) the point `radius` from the dial's middle at `angle`.
+bool points(const Canvas& c, const ArtRect& dial, float angle, float radius, Colour colour) {
+    const float a = angle * 3.14159265f / 180.0f;
+    const auto x = static_cast<int>(dial.cx() + std::sin(a) * radius);
+    const auto y = static_cast<int>(dial.cy() - std::cos(a) * radius);
+    return count(c, colour, {x - 1, y - 1, 3, 3}) > 0;
 }
 
 } // namespace
@@ -57,207 +94,167 @@ bool says(const std::vector<ArtDraw>& d, const std::string& words) {
 TEST_CASE("The layout file reads, and says what's wrong or missing") {
     ArtLayout l;
     std::string errors;
-    CHECK_FALSE(parse_art_layout("canvas 960 160\nfill 1 2 3\n# note\nthing 1 2 3 4\n"
-                                 "bad 1 2 x 4\nshort 1 2\n",
+    CHECK_FALSE(parse_art_layout("fill 1 2 3\n# note\nthing 1 2 3 4 5 6 7\n"
+                                 "bad 1 2 x 4 5 6 7\nshort 1 2\n",
                                  l, errors));
-    CHECK(l.width == 960.0f);
     CHECK(l.fill == rgb(1, 2, 3));
     REQUIRE(l.find("thing") != nullptr);
     CHECK(l.find("thing")->cx() == doctest::Approx(2.5f));
-    CHECK(errors.find("line 5: bad layout line for bad") != std::string::npos);
-    CHECK(errors.find("line 6: bad layout line for short") != std::string::npos);
+    CHECK(l.colour("thing") == rgb(5, 6, 7));
+    CHECK(errors.find("line 4: bad layout line for bad") != std::string::npos);
+    CHECK(errors.find("line 5: bad layout line for short") != std::string::npos);
     CHECK(errors.find("layout has no airspeed_face") != std::string::npos);
-    CHECK(panel_art(l, PanelState{}).empty()); // not a panel: nothing drawn
 }
 
-TEST_CASE("The game's art is a whole panel, and every part it draws has its picture") {
+TEST_CASE("The game's art is a whole panel, and every part has its picture") {
     const ArtLayout l = shipped();
-    CHECK(l.width == 1920.0f);
-    CHECK(l.height == 320.0f);
-    for (const auto& [name, rect] : l.parts) {
+    for (const auto& [name, r] : l.parts) {
         CAPTURE(name);
         CHECK(std::filesystem::exists(art_dir() / (name + ".png")));
-        CHECK(rect.x >= 0.0f);
-        CHECK(rect.y >= 0.0f);
-        CHECK(rect.x + rect.w <= l.width);
-        CHECK(rect.y + rect.h <= l.height);
+        CHECK(r.x >= 0);
+        CHECK(r.y >= 0);
+        CHECK(r.x + r.w <= kPanelW);
+        CHECK(r.y + r.h <= kPanelH);
+    }
+    // The targeting dial is dead centre, airspeed and altimeter either side.
+    CHECK(l.find("target_face")->cx() == doctest::Approx(240.0f));
+    CHECK(240.0f - l.find("airspeed_face")->cx() ==
+          doctest::Approx(l.find("altimeter_face")->cx() - 240.0f));
+}
+
+TEST_CASE("Needles are lines in their part's colour, pointing at the reading") {
+    Painted p;
+    p.without({"airspeed_hub"});
+    const ArtRect dial = *p.layout.find("airspeed_face");
+    const Colour needle = p.layout.colour("airspeed_needle");
+    const float reach = dial.cy() - static_cast<float>(p.layout.find("airspeed_needle")->y);
+    PanelState s;
+    for (const float mph : {60.0f, 150.0f, 270.0f}) {
+        CAPTURE(mph);
+        s.speed_mph = mph;
+        const float angle = airspeed_angle(mph, UnitSystem::Imperial);
+        const Canvas c = p.paint(s);
+        CHECK(points(c, dial, angle, reach * 0.7f, needle));
+        CHECK_FALSE(points(c, dial, angle + 90.0f, reach * 0.7f, needle));
     }
 }
 
-TEST_CASE("The targeting dial is dead centre, with airspeed and altimeter either side") {
-    const ArtLayout l = shipped();
-    CHECK(l.find("target_face")->cx() == doctest::Approx(960.0f));
-    CHECK(960.0f - l.find("airspeed_face")->cx() ==
-          doctest::Approx(l.find("altimeter_face")->cx() - 960.0f));
-}
-
-TEST_CASE("Needles turn about their dial's middle by the readings") {
-    const ArtLayout l = shipped();
+TEST_CASE("German planes get the German markings") {
+    Painted p;
+    p.without({"airspeed_needle", "airspeed_hub"});
     PanelState s;
-    s.speed_mph = 150.0f;
-    s.heading_deg = 90.0f;
-    const std::vector<ArtDraw> d = panel_art(l, s);
-    const ArtDraw* needle = image(d, "airspeed_needle");
-    REQUIRE(needle != nullptr);
-    CHECK(needle->angle_deg == doctest::Approx(airspeed_angle(150.0f, UnitSystem::Imperial)));
-    CHECK(needle->pivot_x == doctest::Approx(l.find("airspeed_face")->cx()));
-    CHECK(needle->pivot_y == doctest::Approx(l.find("airspeed_face")->cy()));
-    CHECK(image(d, "compass_card")->angle_deg == doctest::Approx(-90.0f));
-    CHECK(image(d, "airspeed_markings_us") != nullptr);
-    CHECK(count(d, "tach_needle_2") == 0);
-    s.engines = 2;
+    const auto corner = [&p](const Canvas& c, const char* part) {
+        const ArtRect& r = *p.layout.find(part);
+        return c.at(r.x + 1, r.y + 1); // clear of the needle
+    };
+    CHECK(corner(p.paint(s), "airspeed_markings_us") == p.own["airspeed_markings_us"]);
     s.nation = Nation::Germany;
-    s.assisted = true;
-    const std::vector<ArtDraw> twin = panel_art(l, s);
-    CHECK(count(twin, "tach_needle_2") == 1);
-    CHECK(count(twin, "oil_needle_2") == 1);
-    CHECK(image(twin, "airspeed_markings_de") != nullptr);
-    CHECK(image(twin, "airspeed_markings_us") == nullptr);
-    CHECK(image(twin, "pitch_assist_zone") != nullptr);
+    CHECK(corner(p.paint(s), "airspeed_markings_de") == p.own["airspeed_markings_de"]);
 }
 
-TEST_CASE("An image's corners turn clockwise about its pivot") {
-    ArtDraw d;
-    d.x = 90.0f;
-    d.y = 20.0f;
-    d.w = 20.0f;
-    d.h = 100.0f;
-    d.pivot_x = 100.0f;
-    d.pivot_y = 100.0f;
-    std::array<ArtPoint, 4> c = art_corners(d);
-    CHECK(c[0].x == 90.0f);
-    CHECK(c[0].y == 20.0f);
-    CHECK(c[2].x == 110.0f);
-    CHECK(c[2].y == 120.0f);
-    d.angle_deg = 90.0f; // pointing up becomes pointing right
-    c = art_corners(d);
-    CHECK(c[0].x == doctest::Approx(180.0f));
-    CHECK(c[0].y == doctest::Approx(90.0f));
-    CHECK(c[1].x == doctest::Approx(180.0f));
-    CHECK(c[1].y == doctest::Approx(110.0f));
-    CHECK(c[3].x == doctest::Approx(80.0f));
-    CHECK(c[3].y == doctest::Approx(90.0f));
-    for (const float angle : {-270.0f, 33.0f, 215.0f}) { // a turn never stretches it
-        d.angle_deg = angle;
-        c = art_corners(d);
-        CHECK(std::hypot(c[1].x - c[0].x, c[1].y - c[0].y) == doctest::Approx(20.0f));
-        CHECK(std::hypot(c[3].x - c[0].x, c[3].y - c[0].y) == doctest::Approx(100.0f));
-    }
-}
-
-TEST_CASE("Warning lights go on with their warnings, and their names stay") {
-    const ArtLayout l = shipped();
+TEST_CASE("Warning lights go on with their warnings") {
+    const Painted p;
     PanelState s;
-    std::vector<ArtDraw> d = panel_art(l, s);
+    const auto shows = [&](const std::string& lamp, const char* state) {
+        const Canvas c = p.paint(s);
+        return p.middle(c, (lamp + "_on").c_str()) == p.own.at(lamp + state);
+    };
     for (const char* name : {"stall", "engine", "fuel", "edge", "down", "blast"}) {
         CAPTURE(name);
-        CHECK(image(d, std::string("lamp_") + name + "_off") != nullptr);
-        CHECK(image(d, std::string("lamp_") + name + "_label") != nullptr);
+        CHECK(shows(std::string("lamp_") + name, "_off"));
     }
     s.stall = true;
     s.engines = 2;
     s.engine_running = {true, false};
-    d = panel_art(l, s);
-    CHECK(image(d, "lamp_stall_on") != nullptr);
-    CHECK(image(d, "lamp_stall_off") == nullptr);
-    CHECK(image(d, "lamp_engine_on") != nullptr);
-    CHECK(image(d, "lamp_fuel_off") != nullptr);
+    s.edge = true;
+    CHECK(shows("lamp_stall", "_on"));
+    CHECK(shows("lamp_engine", "_on"));
+    CHECK(shows("lamp_edge", "_on"));
+    CHECK(shows("lamp_fuel", "_off"));
 }
 
-TEST_CASE("Six bomb lights fit in a row beside the word, lit while the bomb is aboard") {
-    const ArtLayout l = shipped();
+TEST_CASE("Six bomb lights fit in their box, lit while the bomb is aboard") {
+    const Painted p;
+    const ArtRect box = *p.layout.find("bombs_background");
+    const ArtRect on = *p.layout.find("bombs_lamp_on");
+    const ArtRect off = *p.layout.find("bombs_lamp_off");
     PanelState s;
     s.bombs_full = 6;
     s.bombs = 2;
-    const std::vector<ArtDraw> d = panel_art(l, s);
-    CHECK(count(d, "bombs_lamp_on") == 2);
-    CHECK(count(d, "bombs_lamp_off") == 4);
-    const ArtRect box = *l.find("bombs_background");
-    const ArtRect title = *l.find("bombs_title");
-    float last = title.x + title.w;
-    for (const ArtDraw& a : d) {
-        if (a.part == "bombs_lamp_on" || a.part == "bombs_lamp_off") {
-            CHECK(a.x >= last - 1.0f); // left to right, after the word
-            CHECK(a.x + a.w <= box.x + box.w);
-            CHECK(std::abs(a.y + a.h * 0.5f - title.cy()) < 3.0f); // beside it
-            last = a.x + a.w;
-        }
-    }
+    const Canvas c = p.paint(s);
+    CHECK(count(c, p.own.at("bombs_lamp_on"), box) == 2 * on.w * on.h);
+    CHECK(count(c, p.own.at("bombs_lamp_off"), box) == 4 * off.w * off.h);
     s.bombs_full = 0;
-    CHECK(count(panel_art(l, s), "bombs_title") == 0);
+    CHECK(count(p.paint(s), p.own.at("bombs_title"), box) == 0);
 }
 
-TEST_CASE("Ammunition counters: four drums each, showing the digits, inside their box") {
-    const ArtLayout l = shipped();
+TEST_CASE("Up to three ammunition counters are stacked inside their box") {
+    Painted p;
+    const Colour drum = p.layout.colour("ammo_drum");
+    const ArtRect box = *p.layout.find("ammo_background");
     PanelState s;
-    s.ammo = {AmmoCounter{".30", 507}, AmmoCounter{".50", 0}, AmmoCounter{}};
-    s.ammo_count = 2;
-    const std::vector<ArtDraw> d = panel_art(l, s);
-    CHECK(count(d, "ammo_drum") == 8);
-    CHECK(says(d, ".30"));
-    CHECK(says(d, ".50"));
-    std::vector<int> digits;
-    const ArtRect box = *l.find("ammo_background");
-    for (const ArtDraw& a : d) {
-        if (a.part == "ammo_digits_0_to_9") {
-            digits.push_back(static_cast<int>(std::lround(a.src_x * 10.0f)));
-            CHECK(a.src_w == doctest::Approx(0.1f));
+    s.ammo = {AmmoCounter{".30", 507}, AmmoCounter{".50", 200}, AmmoCounter{"20", 0}};
+    for (int n = 1; n <= 3; ++n) {
+        CAPTURE(n);
+        s.ammo_count = n;
+        const Canvas c = p.paint(s);
+        int rows = 0; // runs of drum rows down the first drum's left edge
+        bool in = false;
+        const int x = p.layout.find("ammo_drum")->x;
+        for (int y = 0; y < kPanelH / 2; ++y) {
+            const bool here = c.at(x, y) == drum;
+            rows += here && !in ? 1 : 0;
+            in = here;
+            if (here) {
+                CHECK(y > box.y);
+                CHECK(y < box.y + box.h - 1);
+            }
         }
-        if (a.part == "ammo_drum") {
-            CHECK(a.y >= box.y);
-            CHECK(a.y + a.h <= box.y + box.h);
-        }
+        CHECK(rows == n);
     }
-    CHECK(digits == std::vector<int>{0, 5, 0, 7, 0, 0, 0, 0});
 }
 
-TEST_CASE("The targeting dial: needles off centre, lead and green rim only when they apply") {
-    const ArtLayout l = shipped();
+TEST_CASE("The targeting dial shows its range and green rim only with a target") {
+    const Painted p;
+    const ArtRect dial = *p.layout.find("target_face");
     PanelState s;
-    CHECK(count(panel_art(l, s), "target_face") == 0); // gauge off: nothing there
+    CHECK(count(p.paint(s), p.own.at("target_face"), dial) == 0); // gauge off: nothing there
     s.targeting = true;
-    std::vector<ArtDraw> d = panel_art(l, s);
-    CHECK_FALSE(says(d, "480FT")); // no range without a target
-    CHECK(image(d, "target_needle_turn")->x < l.find("target_needle_turn")->x); // parked
-    CHECK(count(d, "target_hit_rim") == 0);
+    const ArtRect under{static_cast<int>(dial.cx()) - 6, static_cast<int>(dial.cy()) + 9, 12, 7};
+    const Colour ink = rgb(230, 226, 204);
+    CHECK(count(p.paint(s), ink, under) == 0);
+    CHECK(count(p.paint(s), p.own.at("target_hit_rim"), dial) == 0);
     s.locked = true;
-    s.target_ft = 483.0f;
-    d = panel_art(l, s);
-    CHECK(image(d, "target_needle_turn")->x == doctest::Approx(l.find("target_needle_turn")->x));
-    CHECK(says(d, "480FT"));
-    CHECK(count(d, "target_lead") == 0);
-    s.aim_turn_deg = 20.0f;
-    s.aim_pitch_deg = 5.0f;
-    s.lead = true;
+    s.target_ft = 480.0f;
+    CHECK(count(p.paint(s), ink, under) > 8);
     s.on_target = true;
-    d = panel_art(l, s);
-    CHECK(image(d, "target_needle_turn")->x > l.find("target_needle_turn")->x);   // right
-    CHECK(image(d, "target_needle_pitch")->y < l.find("target_needle_pitch")->y); // up
-    CHECK(count(d, "target_lead") == 1);
-    CHECK(count(d, "target_hit_rim") == 1);
+    CHECK(count(p.paint(s), p.own.at("target_hit_rim"), dial) > 0);
 }
 
-TEST_CASE("The damage diagram is coloured by stage and drops what's gone") {
-    const ArtLayout l = shipped();
+TEST_CASE("The damage diagram fills the body with the fuselage's colour; the pilot has a light") {
+    const Painted p;
+    const ArtRect box = *p.layout.find("damage_background");
+    const ArtRect light = *p.layout.find("damage_pilot_light");
     PanelState s;
-    const auto lines = [&](Colour c) {
-        const std::vector<ArtDraw> d = panel_art(l, s);
-        return std::count_if(d.begin(), d.end(), [c](const ArtDraw& a) {
-            return a.kind == ArtDraw::Kind::Line && a.colour == c;
-        });
-    };
-    const auto green = lines(stage_tint(Stage::Ok));
-    CHECK(green > 10);
-    s.stages[static_cast<std::size_t>(Part::LeftWing)] = Stage::Critical;
-    CHECK(lines(stage_tint(Stage::Critical)) > 0);
-    CHECK(lines(stage_tint(Stage::Ok)) < green);
-    s.stages[static_cast<std::size_t>(Part::LeftWing)] = Stage::Destroyed;
-    CHECK(lines(stage_tint(Stage::Critical)) == 0);
-    CHECK(lines(stage_tint(Stage::Ok)) < green);
+    const auto pixels = [&](Stage stage) { return count(p.paint(s), stage_tint(stage), box); };
+    const int whole = pixels(Stage::Ok);
+    CHECK(whole > 150); // a filled body, not just outlines
+    s.stages[static_cast<std::size_t>(Part::Fuselage)] = Stage::Critical;
+    const int body = pixels(Stage::Critical);
+    CHECK(body > 60);
+    CHECK(pixels(Stage::Ok) < whole - 60);
+    s.stages[static_cast<std::size_t>(Part::Fuselage)] = Stage::Destroyed;
+    CHECK(pixels(Stage::Critical) == 0);
+    s.stages = {};
+    s.stages[static_cast<std::size_t>(Part::Cockpit)] = Stage::Danger;
+    const Canvas c = p.paint(s);
+    CHECK(count(c, stage_tint(Stage::Danger), box) == (light.w - 2) * (light.h - 2));
+    CHECK(p.middle(c, "damage_pilot_light") == stage_tint(Stage::Danger));
 }
 
-TEST_CASE("Medium is the art's own size; large is a fifth bigger, small a fifth smaller") {
-    CHECK(art_scale(PanelSize::Medium) == doctest::Approx(1.0f));
-    CHECK(art_scale(PanelSize::Large) == doctest::Approx(1.2f));
-    CHECK(art_scale(PanelSize::Small) == doctest::Approx(0.8f));
+TEST_CASE("Painting with no art at all still works") {
+    const ArtLayout l;
+    Canvas c(kPanelW, kPanelH);
+    paint_panel(c, l, {}, PanelState{});
+    CHECK(c.at(10, 10) == l.fill);
 }

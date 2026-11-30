@@ -104,9 +104,6 @@ void show(Menu& m, MenuPage page, int row) noexcept {
     case kOptionsTargeting:
         s.targeting = !s.targeting;
         return true;
-    case kOptionsPanel:
-        s.panel = cycled(s.panel, kPanelSizes, dir);
-        return true;
     case kOptionsUnits:
         s.units = cycled(s.units, kUnits, dir);
         return true;

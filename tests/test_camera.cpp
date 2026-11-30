@@ -83,7 +83,7 @@ TEST_CASE("view_origin snaps the view to whole art pixels") {
 TEST_CASE("Your plane stays near the middle as you climb, the shadow gap growing then holding") {
     CameraParams p;
     p.lead_u = 0.0f;
-    // The whole view, and above each dashboard size.
+    // The whole view, and some shorter ones (above the dashboard).
     for (const int view_h : {270, 174, 190, 206}) {
         const auto h = static_cast<float>(view_h);
         float last_gap = -1.0f;
