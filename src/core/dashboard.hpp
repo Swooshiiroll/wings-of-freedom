@@ -146,16 +146,18 @@ struct PanelState {
 // `full_deg`), spread out near the middle where it matters.
 [[nodiscard]] float aim_needle(float deg, float full_deg) noexcept;
 
-// What the message strip says, loudest first: the edge countdown, an own blast, going down, the
-// area edge, a notice (a wave, an enemy down) while it lasts, else the status line.
+// What the message strip says, loudest first: the edge countdown, an own blast, going down, a
+// fire, the runway, a stopped engine, the area edge, a notice (a wave, an enemy down) while it
+// lasts, else the status line.
 struct MessageInput {
     float edge_countdown_s = -1.0f;
     float own_blast_s = 0.0f;
     float own_blast_damage = 0.0f;
     bool going_down = false;
-    std::string downed_by; // what brought you down (core/damage.hpp)
-    bool fire = false;     // your engine is burning
-    int bottles = 0;       // extinguisher uses left
+    std::string downed_by;  // what brought you down (core/damage.hpp)
+    std::string engine_out; // why your engine stopped, while you glide (core/damage.hpp)
+    bool fire = false;      // your engine is burning
+    int bottles = 0;        // extinguisher uses left
     std::string extinguish_key;
     bool edge_warning = false;
     std::string notice;

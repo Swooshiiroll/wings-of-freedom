@@ -355,10 +355,10 @@ void draw_hangar(SDL_Renderer* r, const Hangar& h, const NationProgress& n, Nati
 }
 
 void draw_summary(SDL_Renderer* r, const Summary& s, int view_w, int view_h) {
-    const char* how = "";
+    std::string how;
     switch (s.outcome) {
     case Outcome::Crashed:
-        how = "CRASHED";
+        how = s.reason.empty() ? std::string("CRASHED") : "CRASHED: " + s.reason;
         break;
     case Outcome::LeftArea:
         how = "LEFT THE BATTLE AREA";

@@ -37,6 +37,7 @@ struct Summary {
     int through = 0;         // enemy bombers that reached your base
     int guns = 0;            // flak guns destroyed
     bool stood_down = false; // ended at base
+    std::string reason;      // a crash: why the engine had stopped, if it had
 };
 
 // `view_h` is the world's rows, above the dashboard.

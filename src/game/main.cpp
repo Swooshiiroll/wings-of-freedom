@@ -1825,7 +1825,8 @@ int main(int argc, char** argv) {
                                     hangar_mode ? my_progress().points : 0,
                                     world.waves.through,
                                     world.flak.destroyed,
-                                    true};
+                                    true,
+                                    /*reason=*/{}};
         };
         // What a menu choice asks of the game.
         const auto apply_menu = [&](MenuAction action) {
@@ -2033,7 +2034,8 @@ int main(int argc, char** argv) {
                                     hangar_mode ? my_progress().points : 0,
                                     world.waves.through,
                                     world.flak.destroyed,
-                                    false};
+                                    false,
+                                    stop_reason(me)};
         };
         // The view to the window (or a screenshot) at `scale`, from the top-left (the last partial
         // art pixel is cropped): the play area at its own scale first, when it's showing.
@@ -2502,6 +2504,9 @@ int main(int argc, char** argv) {
             if (said.going_down) {
                 said.downed_by = downed_by(plane);
             }
+            if (plane.outcome == Outcome::Flying) {
+                said.engine_out = stop_reason(plane);
+            }
             said.edge_warning = plane.edge_warning;
             // The runway: turned back, or flying toward the edge with it closed.
             const BaseState& base = world.base;
@@ -2559,8 +2564,9 @@ int main(int argc, char** argv) {
                 shot_mode ? static_cast<std::uint64_t>(world.tick) : SDL_GetTicks() / 16);
             if (shot_down && mine.outcome != Outcome::Flying) {
                 // The broken strip still says what happened.
-                gauges.message =
-                    mine.outcome == Outcome::LeftArea ? "LEFT THE BATTLE AREA" : downed_by(mine);
+                gauges.message = mine.outcome == Outcome::LeftArea
+                                     ? std::string("LEFT THE BATTLE AREA")
+                                     : loss_report(mine);
                 gauges.tone = Tone::Warning;
             }
             if (shot_down) {
@@ -2581,6 +2587,10 @@ int main(int argc, char** argv) {
                     std::string how = outcome_name(plane.outcome);
                     for (char& c : how) {
                         c = c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c;
+                    }
+                    if (plane.outcome == Outcome::Crashed &&
+                        !std::string_view(stop_reason(plane)).empty()) {
+                        how += std::string(" - ") + stop_reason(plane);
                     }
                     draw_text_centred(renderer, fit.w, static_cast<float>(ui_h) * 0.5f - 16.0f,
                                       {"FLIGHT OVER: " + how, "", "ENTER: FLY AGAIN   ESC: MENU"},

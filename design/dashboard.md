@@ -154,6 +154,9 @@ The art is `assets/damage/`; files of the same names in `custom/damage/` take it
 Loudest first: the edge countdown, your own blast, going down, the area edge, a new wave or "enemy
 down" while it lasts, and otherwise the wave, kills, your aim and auto-leveling.
 
+**A stopped engine** (owner, 2026-11-29), while you glide: FUEL TANK RUPTURED, OUT OF FUEL, ENGINE
+(or ENGINES) SHOT OUT or BURNED OUT, each followed by GLIDE. It shows under fire and runway and over everything else. The first thing that stopped the engine is the reason, and a keeps it on the strip and the run summary (CRASHED: FUEL TANK RUPTURED).
+
 Going down and "enemy down" say how (owner, 2026-11-28): ENGINE SHOT OUT, LEFT or RIGHT WING SHOT
 OFF, TAIL SHOT OFF, PILOT KILLED; an enemy lost without falling says COLLISION or CRASHED.
 

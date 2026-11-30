@@ -151,3 +151,18 @@ TEST_CASE("A model's wireframe stays near its middle") {
         CHECK(std::abs(line.y0) < 14.0f);
     }
 }
+
+TEST_CASE("A stopped engine says why while you glide, under fire and runway warnings") {
+    MessageInput in;
+    in.status = "WAVE 1";
+    in.notice = "ENEMY DOWN";
+    in.notice_s = 1.0f;
+    in.edge_warning = true;
+    in.engine_out = "FUEL TANK RUPTURED";
+    CHECK(panel_message(in).text == "FUEL TANK RUPTURED: GLIDE");
+    CHECK(panel_message(in).tone == Tone::Warning);
+    in.turning_back = true;
+    CHECK(panel_message(in).text == "RUNWAY CLOSED: TURNING BACK");
+    in.fire = true;
+    CHECK(panel_message(in).text == "ENGINE FIRE! DIVE FAST TO PUT IT OUT");
+}

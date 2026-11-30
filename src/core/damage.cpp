@@ -412,6 +412,47 @@ float damage_share(const Body& b, const DamageParams& d) noexcept {
     return std::clamp((whole - have) / whole, 0.0f, 1.0f);
 }
 
+void note_engine_stop(Body& b) noexcept {
+    Damage& m = b.damage;
+    if (b.engine_on) {
+        m.stopped = Stop::None;
+        return;
+    }
+    if (m.stopped != Stop::None || m.going_down) {
+        return;
+    }
+    if (m.engine <= 0.0f && (m.engines < 2 || m.engine2 <= 0.0f)) {
+        const bool burned = m.burning[0] || m.burning[1] || m.put_out[0] || m.put_out[1];
+        m.stopped = burned ? Stop::BurnedOut : Stop::ShotOut;
+    } else if (b.fuel <= 0.0f) {
+        m.stopped = m.fuselage <= 0.0f ? Stop::TankRuptured : Stop::OutOfFuel;
+    }
+}
+
+const char* stop_reason(const Body& b) noexcept {
+    const bool twin = b.damage.engines > 1;
+    switch (b.damage.stopped) {
+    case Stop::TankRuptured:
+        return "FUEL TANK RUPTURED";
+    case Stop::OutOfFuel:
+        return "OUT OF FUEL";
+    case Stop::ShotOut:
+        return twin ? "ENGINES SHOT OUT" : "ENGINE SHOT OUT";
+    case Stop::BurnedOut:
+        return twin ? "ENGINES BURNED OUT" : "ENGINE BURNED OUT";
+    case Stop::None:
+        break;
+    }
+    return "";
+}
+
+std::string loss_report(const Body& b) {
+    if (b.outcome == Outcome::Crashed && b.damage.stopped != Stop::None) {
+        return std::string("CRASHED: ") + stop_reason(b);
+    }
+    return downed_by(b);
+}
+
 const char* downed_by(const Body& b) noexcept {
     switch (b.damage.fall) {
     case Fall::Engine:

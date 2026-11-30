@@ -129,6 +129,7 @@ void fly(Body& b, const InputCommand& in, const FlightParams& p, const Aero& a, 
     if (b.fuel <= 0.0f) {
         b.engine_on = false; // the plane glides from here
     }
+    note_engine_stop(b);
 
     if (falling) {
         fall(b, p, a, dt, h.fall);

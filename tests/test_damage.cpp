@@ -572,3 +572,58 @@ TEST_CASE("An engine smokes from a third gone, thicker as it worsens; a holed fu
     b.damage.fuselage = 0.0f;
     CHECK(leak_strength(b, d) == 0.0f); // fuselage gone
 }
+
+TEST_CASE("A ruptured tank is told apart from a dry one, and the crash keeps the reason") {
+    const Rules r;
+    World w = with_plane(r, 40.0f);
+    Body& b = w.bodies[0];
+    run(w, turning(), 1, r);
+    CHECK(std::string(stop_reason(b)).empty()); // running
+    apply_hit(b, Part::Fuselage, 60.0f, r.damage);
+    run(w, turning(), 1, r);
+    CHECK(std::string(stop_reason(w.bodies[0])) == "FUEL TANK RUPTURED");
+    run(w, InputCommand{}, 30 * kTicksPerSecond, r);
+    CHECK(w.bodies[0].outcome == Outcome::Crashed);
+    CHECK(loss_report(w.bodies[0]) == "CRASHED: FUEL TANK RUPTURED");
+
+    World dry = with_plane(r);
+    dry.bodies[0].fuel = 0.0f;
+    run(dry, turning(), 1, r);
+    CHECK(std::string(stop_reason(dry.bodies[0])) == "OUT OF FUEL");
+}
+
+TEST_CASE("The first thing that stopped the engine is the reason, until it runs again") {
+    const Rules r;
+    World w = with_plane(r);
+    apply_hit(w.bodies[0], Part::Engine, 40.0f, r.damage);
+    run(w, turning(), 1, r);
+    CHECK(std::string(stop_reason(w.bodies[0])) == "ENGINE SHOT OUT");
+    apply_hit(w.bodies[0], Part::Fuselage, 60.0f, r.damage); // the tank goes afterwards
+    run(w, turning(), 1, r);
+    CHECK(std::string(stop_reason(w.bodies[0])) == "ENGINE SHOT OUT");
+    repair(w.bodies[0], r.damage);
+    w.bodies[0].fuel = 1.0f;
+    w.bodies[0].engine_on = true;
+    run(w, turning(), 1, r);
+    CHECK(std::string(stop_reason(w.bodies[0])).empty());
+
+    Body burnt;
+    repair(burnt, r.damage);
+    burnt.damage.put_out[0] = true; // it had been on fire
+    apply_hit(burnt, Part::Engine, 40.0f, r.damage);
+    note_engine_stop(burnt);
+    CHECK(std::string(stop_reason(burnt)) == "ENGINE BURNED OUT");
+}
+
+TEST_CASE("A loss with nothing stopping the engine is reported as before") {
+    const Rules r;
+    Body b;
+    repair(b, r.damage);
+    b.outcome = Outcome::Crashed;
+    CHECK(loss_report(b) == "CRASHED");
+    apply_hit(b, Part::Tail, 20.0f, r.damage);
+    note_engine_stop(b); // going down: the fall says why
+    CHECK(std::string(stop_reason(b)).empty());
+    b.outcome = Outcome::ShotDown;
+    CHECK(loss_report(b) == "TAIL SHOT OFF");
+}

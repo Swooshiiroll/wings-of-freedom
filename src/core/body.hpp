@@ -61,6 +61,9 @@ inline constexpr int kGunners = 3;                // nose, dorsal, ventral
 // order is how violent they are; worse damage takes over a fall.
 enum class Fall : std::uint8_t { None, Engine, Pilot, Wing, Tail };
 
+// Why an engine stopped, leaving the plane to glide.
+enum class Stop : std::uint8_t { None, TankRuptured, OutOfFuel, ShotOut, BurnedOut };
+
 // A plane's damage: what's left of each part, the pilot's wounds, and whether it's going down
 // (out of control after losing a wing or the tail, or its pilot). The defaults are a new plane's
 // (core/damage.hpp's DamageParams; repair() sets them from the tuning).
@@ -76,10 +79,11 @@ struct Damage {
     int wounds = 0;                       // every wound_damage of it is a wound
     std::array<float, kGunners> gunner{}; // damage each of a bomber's gunners has taken
     bool going_down = false;
-    Fall fall = Fall::None;  // going down: which way it falls
-    float spin = 1.0f;       // going down: 1 rolls or turns right, -1 left
-    float course_deg = 0.0f; // going down: where it's heading, whatever it faces
-    float dive_deg = 0.0f;   // going down: its flight path's angle (nose may tumble)
+    Fall fall = Fall::None;    // going down: which way it falls
+    Stop stopped = Stop::None; // why the engine stopped: the first cause (core/damage.hpp)
+    float spin = 1.0f;         // going down: 1 rolls or turns right, -1 left
+    float course_deg = 0.0f;   // going down: where it's heading, whatever it faces
+    float dive_deg = 0.0f;     // going down: its flight path's angle (nose may tumble)
     // Engine fire (core/fire.hpp), by engine.
     std::array<bool, 2> struck{}; // hit since the fire was last looked at
     std::array<bool, 2> burning{};

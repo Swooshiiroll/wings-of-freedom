@@ -119,6 +119,9 @@ Message panel_message(const MessageInput& in) {
         }
         return {text, Tone::Warning};
     }
+    if (!in.engine_out.empty()) {
+        return {in.engine_out + ": GLIDE", Tone::Warning};
+    }
     if (in.edge_warning) {
         return {"EDGE OF THE BATTLE AREA", Tone::Notice};
     }
