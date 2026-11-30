@@ -87,8 +87,9 @@ ammunition upgrades, are one row each, **Fire suppression** and **Ammo boxes**, 
 tier (`[x][ ]`) and the next tier's price. Eight rows in the hangar, the shop at base and
 training's list. In training, Enter or Right goes none, tier 1, tier 2, none; Left the other way.
 
-**Effects (start):** engine about +6% speed and +10% climb; fuel +40-50% endurance; armour halves
-damage to your pilot (the P-36's also halves fuel leaks). Tanks can't be dropped.
+**Effects (start):** engine about +10% speed and +13% climb (owner, 2026-11-29); fuel +40-50%
+endurance; armour halves damage to your pilot (the P-36's also halves fuel leaks). Tanks can't be
+dropped.
 
 ## Screens
 

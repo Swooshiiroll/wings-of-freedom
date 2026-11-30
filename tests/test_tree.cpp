@@ -159,9 +159,9 @@ TEST_CASE("Each upgrade changes what it says, on every fighter") {
 
             const PlaneRules engine = fit(upgrade_bit(Upgrade::Engine));
             CHECK(engine.flight.max_level_u_s ==
-                  doctest::Approx(stock.flight.max_level_u_s * 1.06f));
+                  doctest::Approx(stock.flight.max_level_u_s * 1.10f));
             CHECK(best_climb(engine.flight) ==
-                  doctest::Approx(best_climb(stock.flight) * 1.10f).epsilon(0.03));
+                  doctest::Approx(best_climb(stock.flight) * 1.13f).epsilon(0.03));
 
             const PlaneRules fuel = fit(upgrade_bit(Upgrade::Fuel));
             CHECK(fuel.flight.tank_s == doctest::Approx(stock.flight.tank_s * 1.45f));
@@ -347,11 +347,11 @@ TEST_CASE("The training plane screen: everything free, no Reset") {
 TEST_CASE("Points, prices and upgrade strength are in the tuning file") {
     Tuning t;
     std::string errors;
-    CHECK(from_tuning("price.step2 = 1000\nscore.chain_max = 6\nupgrade.engine_speed = 1.1\n", t,
+    CHECK(from_tuning("price.step2 = 1000\nscore.chain_max = 6\nupgrade.engine_speed = 1.2\n", t,
                       errors));
     CHECK(t.rules.price.step2 == 1000);
     CHECK(t.rules.score.chain_max == doctest::Approx(6.0f));
-    CHECK(t.rules.upgrade.engine_speed == doctest::Approx(1.1f));
+    CHECK(t.rules.upgrade.engine_speed == doctest::Approx(1.2f));
 }
 
 TEST_CASE("Ammunition boxes: half as many rounds again a tier, for every gun the pilot fires") {

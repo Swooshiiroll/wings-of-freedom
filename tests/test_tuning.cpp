@@ -88,7 +88,8 @@ TEST_CASE("An old tuning file's stand-in keys are reported, and the rest still l
 
 TEST_CASE("The file says its format; files from before real planes are format 1") {
     const std::string text = to_tuning(Tuning{});
-    CHECK(text.find("format = 11\n") != std::string::npos);
+    CHECK(text.find("format = 12\n") != std::string::npos);
+    CHECK(text.find("upgrade.engine_speed = 1.1\n") != std::string::npos);
     CHECK(text.find("upgrade.ammo_step = 0.5\n") != std::string::npos);
     CHECK(text.find("base.closed_s = 120\n") != std::string::npos);
     CHECK(text.find("score.tier_untouched = 0.5\n") != std::string::npos);
@@ -107,6 +108,7 @@ TEST_CASE("The file says its format; files from before real planes are format 1"
     CHECK(7 < kTuningFormat);  // and pre.10's to pre.18's
     CHECK(8 < kTuningFormat);  // and pre.19's to pre.25's
     CHECK(10 < kTuningFormat); // and pre.28's to pre.33's (the smaller ammunition tiers)
+    CHECK(11 < kTuningFormat); // and pre.34's on (the weaker engine upgrade)
     CHECK(text.find("flight.height_share = ") != std::string::npos);
     Tuning t;
     std::string errors;

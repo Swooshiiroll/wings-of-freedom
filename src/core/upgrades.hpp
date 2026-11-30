@@ -80,8 +80,8 @@ struct UpgradeInfo {
 
 // What the upgrades are worth (tuning.txt `upgrade.*`), all (start) values.
 struct UpgradeParams {
-    float engine_speed = 1.06f;   // top speed with the engine, times this
-    float engine_climb = 1.10f;   // and climb
+    float engine_speed = 1.10f;   // top speed with the engine, times this
+    float engine_climb = 1.13f;   // and climb
     float fuel_endurance = 1.45f; // endurance with the extra tank
     float armour_pilot = 0.5f;    // the share of hits on the pilot that armour lets through
     float sealed_leak = 0.5f;     // the share of a fuel leak a sealed tank lets through (P-36)

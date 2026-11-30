@@ -40,8 +40,9 @@ struct Tuning {
 // quietly win. 7 (v0.1.0-pre.10): the crash styles (damage.fall_* replaces damage.spin_*). 8
 // (v0.1.0-pre.19): auto-targeting's numbers (autotarget.*). 9 (v0.1.0-pre.26): cockpit damage
 // (cockpit.*). 10 (v0.1.0-pre.28): base visits (base.*), and damage tiers in place of
-// score.condition_bonus. 11: bigger ammunition tiers (upgrade.ammo_step).
-inline constexpr int kTuningFormat = 11;
+// score.condition_bonus. 11: bigger ammunition tiers (upgrade.ammo_step). 12: a stronger engine
+// upgrade (upgrade.engine_speed, engine_climb).
+inline constexpr int kTuningFormat = 12;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.
