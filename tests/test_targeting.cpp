@@ -394,3 +394,14 @@ TEST_CASE("Hands off behind a turning enemy: Hard keeps it in the sights and kee
     const float hold = (gun.speed_u_s + 100.0f) * gun.life_s * r.autotarget.hold_range_share;
     CHECK(hard.range_u == doctest::Approx(hold).epsilon(0.25));
 }
+
+TEST_CASE("A plane shot down is out of the fight while it is still falling") {
+    const Rules r;
+    Body b = new_plane(r, PlaneId::He51B, 0.0f, 0.0f, 0.0f);
+    b.z = 300.0f;
+    CHECK(in_the_fight(b));
+    apply_hit(b, Part::LeftWing, 1000.0f, plane_of(r, b).damage);
+    CHECK(b.outcome == Outcome::Flying); // still in the air
+    CHECK(b.damage.going_down);
+    CHECK_FALSE(in_the_fight(b));
+}

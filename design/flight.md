@@ -455,6 +455,8 @@ The enemy nation's real guns (`planes.md`; owner, 2026-11-27).
 - **Off-screen enemies** get an arrow at the screen edge (owner, 2026-11-27). Enemies in about the
   same direction share one. A mark beside it says **higher**, **level** (within about 1,000 ft)
   or **lower**, for the nearest of them. No numbers.
+- A plane **shot down** loses its arrow and bracket at once, while it is still falling (owner,
+  2026-11-29).
 
 ## HUD
 

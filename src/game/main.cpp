@@ -786,8 +786,8 @@ void draw_enemy_arrows(SDL_Renderer* r, const ViewXf& xf, const Body& plane,
     const float cy = static_cast<float>(view_h) * 0.5f;
     for (std::size_t i = 0; i < enemies.size(); ++i) {
         const Body& b = enemies[i];
-        if (b.outcome != Outcome::Flying) {
-            continue;
+        if (!in_the_fight(b)) {
+            continue; // shot down: no arrow while it falls
         }
         const SDL_FPoint at = on_view(xf, b.x, b.y, b.z);
         const EdgeArrow a = edge_arrow(at.x, at.y, view_w, view_h, 12.0f);

@@ -153,4 +153,10 @@ struct Body {
     friend constexpr bool operator==(const Body&, const Body&) = default;
 };
 
+// Still in the fight: flying and not shot down. A plane falling out of it is no longer marked
+// (arrows, target bracket, the targeting gauge).
+[[nodiscard]] constexpr bool in_the_fight(const Body& b) noexcept {
+    return b.outcome == Outcome::Flying && !b.damage.going_down;
+}
+
 } // namespace wof
