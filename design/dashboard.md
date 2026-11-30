@@ -108,6 +108,41 @@ same. All numbers are (start) values, `tuning.txt` `autotarget.*`.
 - It only adds to your input command (`assist` in `src/core/targeting.*`), so it works the same on a
   co-op client.
 
+## Cockpit damage
+
+(owner, 2026-11-29) The cockpit shows your damage. The look takes its feel from the cockpit of
+Ultimate Air Combat (NES) when shot down, in our own art: flat colours, sharp straight cracks from
+star-shaped impacts, angular shards, jagged torn metal.
+
+**In flight**, only the dashboard is marked:
+
+- A mark for each **8%** of your hit points lost, the pilot's wounds counted in. Each lands at
+  random: a cracked gauge (a **starburst** or **shattered** glass), or on the bare panel a bullet
+  hole, which from 40% damage is a jagged **torn patch**.
+- Any instrument can be cracked: every dial, the ammunition counters and the bomb lamps. The
+  message strip, the damage diagram and the warning lamps are never touched.
+- **A cracked gauge reads badly:** its needle jitters; at the next level it also cuts out for a
+  moment; at the worst it can stick at an old reading for a few seconds. The level rises with
+  each crack on it, and at 35% and 60% damage. Ammunition figures and bomb lamps blink instead.
+  Whole gauges always read true.
+- The targeting dial can crack too. The brackets and auto-targeting carry on as before.
+- A new run, and a mend (training's F7), clear the marks.
+
+**Options → Cockpit damage:** Full (the default), **Looks only** (marks, gauges read true) or Off.
+
+**Shot down** (the moment you start going down, or at once for a death without a fall; not on
+getting home), whatever that setting:
+
+- The **canopy** over the play area is shattered: impacts with see-through holes and long cracks.
+  It's drawn at the dashboard's scale, whatever the zoom.
+- The **dashboard** is wrecked: every instrument cracked, needles hanging and twitching, lamps
+  smashed, the diagram cracked. The message strip is cracked and jumps about, and still says what
+  happened. The run summary and menus are drawn clean on top.
+
+All numbers are (start) values, `tuning.txt` `cockpit.*`. The marks only read the plane and have
+their own random numbers (`src/core/cockpit_damage.*`), so the simulation is the same with them.
+The art is `assets/damage/`; files of the same names in `custom/damage/` take its place.
+
 ## The message strip
 
 Loudest first: the edge countdown, your own blast, going down, the area edge, a new wave or "enemy
