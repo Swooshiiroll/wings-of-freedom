@@ -39,8 +39,9 @@ struct Tuning {
 // extend_s). A file of an older format is set aside rather than read, so its old numbers don't
 // quietly win. 7 (v0.1.0-pre.10): the crash styles (damage.fall_* replaces damage.spin_*). 8
 // (v0.1.0-pre.19): auto-targeting's numbers (autotarget.*). 9 (v0.1.0-pre.26): cockpit damage
-// (cockpit.*).
-inline constexpr int kTuningFormat = 9;
+// (cockpit.*). 10 (v0.1.0-pre.28): base visits (base.*), and damage tiers in place of
+// score.condition_bonus.
+inline constexpr int kTuningFormat = 10;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.

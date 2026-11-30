@@ -20,6 +20,8 @@
 //                     middle of the battle area's south end, 1440,480)
 //     --overlay       developer tool: start with the F1 overlay shown
 //     --height-rule R your gun aim: forgiving, strict or auto (else settings.txt's)
+//     --runway S      developer tool: start with the runway closed for S seconds
+//     --sos           developer tool: call the SOS at the start (the escort arrives in 20 s)
 //     --menu PAGE     developer tool: start with a menu page open (pause, options, display,
 //     controls), or
 //                     with --shot, hangar: the hangar
@@ -135,6 +137,8 @@ struct Options {
     MenuPage menu = MenuPage::Closed; // --menu: start with a menu page open (for screenshots)
     bool targets = false;             // practice targets (off since the enemies came)
     int wave = 1;                     // --wave N: the first wave's number
+    float runway_s = 0.0f;            // --runway S: start with it closed
+    bool sos = false;                 // --sos: call it at the start
     bool hold_fire = false;           // --shot: hold the guns
     bool hold_bomb = false;           // --shot: hold the bomb release
     bool has_auto_target = false;     // --auto-target off|slight|hard
@@ -268,6 +272,10 @@ int parse_options(int argc, char** argv, Options& out) {
             out.has_height_rule = true;
         } else if (std::strcmp(argv[i], "--training") == 0) {
             out.training = true;
+        } else if (std::strcmp(argv[i], "--runway") == 0 && has_value) {
+            out.runway_s = std::strtof(argv[++i], nullptr);
+        } else if (std::strcmp(argv[i], "--sos") == 0) {
+            out.sos = true;
         } else if (std::strcmp(argv[i], "--range") == 0 && has_value) {
             out.range_choices = argv[++i];
         } else if (std::strcmp(argv[i], "--menu") == 0 && has_value) {
@@ -284,11 +292,13 @@ int parse_options(int argc, char** argv, Options& out) {
                        : page == "display"  ? MenuPage::Display
                        : page == "training" ? MenuPage::Training
                        : page == "upgrades" ? MenuPage::Upgrades
+                       : page == "base"     ? MenuPage::Base
+                       : page == "shop"     ? MenuPage::Shop
                                             : MenuPage::Closed;
             if (out.menu == MenuPage::Closed && !out.show_hangar && !out.show_front) {
                 std::fprintf(stderr,
                              "--menu takes title, modes, pause, options, display, controls, "
-                             "hangar, training-hangar, training or upgrades\n");
+                             "hangar, training-hangar, training, upgrades, base or shop\n");
                 return 2;
             }
         } else if (std::strcmp(argv[i], "--upgrades") == 0 && has_value) {
@@ -777,16 +787,18 @@ void draw_text_centred(SDL_Renderer* r, int view_w, float y, const std::vector<s
 
 // Arrows at the view's edge toward the enemies off screen: one per direction, with a mark for
 // higher, level (within about 1,000 ft) or lower than you (design/flight.md, Enemies). `view_h` is
-// the world's rows, above the dashboard.
-void draw_enemy_arrows(SDL_Renderer* r, const ViewXf& xf, const Body& plane,
-                       const std::vector<Body>& enemies, int view_w, int view_h, int locked) {
+// the world's rows, above the dashboard. `friends` marks your escort in `enemies` (1 with you, 2
+// heading home); `escort` draws their green arrows, else the enemy's red ones.
+void draw_edge_arrows(SDL_Renderer* r, const ViewXf& xf, const Body& plane,
+                      const std::vector<Body>& enemies, const std::vector<char>& friends,
+                      bool escort, int view_w, int view_h, int locked) {
     std::vector<Sighting> seen;
     std::vector<EdgeArrow> arrows;
     const float cx = static_cast<float>(view_w) * 0.5f;
     const float cy = static_cast<float>(view_h) * 0.5f;
     for (std::size_t i = 0; i < enemies.size(); ++i) {
         const Body& b = enemies[i];
-        if (!in_the_fight(b)) {
+        if (!in_the_fight(b) || friends[i] != (escort ? 1 : 0)) {
             continue; // shot down: no arrow while it falls
         }
         const SDL_FPoint at = on_view(xf, b.x, b.y, b.z);
@@ -802,8 +814,10 @@ void draw_enemy_arrows(SDL_Renderer* r, const ViewXf& xf, const Body& plane,
                         b.z - plane.z, bomber, static_cast<int>(i) + 1 == locked});
         arrows.push_back(a);
     }
-    const SDL_FColor red{1.0f, 0.38f, 0.25f, 1.0f};
-    const SDL_FColor mark_colour{1.0f, 0.8f, 0.7f, 1.0f};
+    const SDL_FColor red =
+        escort ? SDL_FColor{0.43f, 0.86f, 0.35f, 1.0f} : SDL_FColor{1.0f, 0.38f, 0.25f, 1.0f};
+    const SDL_FColor mark_colour =
+        escort ? SDL_FColor{0.80f, 1.0f, 0.75f, 1.0f} : SDL_FColor{1.0f, 0.8f, 0.7f, 1.0f};
     const auto triangle = [r](SDL_FPoint a, SDL_FPoint b, SDL_FPoint c, SDL_FColor colour) {
         const std::array<SDL_Vertex, 3> v{
             {{a, colour, {0.0f, 0.0f}}, {b, colour, {0.0f, 0.0f}}, {c, colour, {0.0f, 0.0f}}}};
@@ -831,7 +845,8 @@ void draw_enemy_arrows(SDL_Renderer* r, const ViewXf& xf, const Body& plane,
         } else if (g.mark == HeightMark::Lower) {
             triangle({x, y + 4.0f}, {x - 4.0f, y - 3.0f}, {x + 4.0f, y - 3.0f}, mark_colour);
         } else {
-            SDL_SetRenderDrawColor(r, 255, 204, 178, 255);
+            SDL_SetRenderDrawColor(r, escort ? 204 : 255, escort ? 255 : 204, escort ? 191 : 178,
+                                   255);
             const SDL_FRect upper{x - 4.0f, y - 3.0f, 8.0f, 2.0f};
             const SDL_FRect lower{x - 4.0f, y + 1.0f, 8.0f, 2.0f};
             SDL_RenderFillRect(r, &upper);
@@ -872,6 +887,7 @@ void draw_pilot_labels(SDL_Renderer* r, const ViewXf& xf, const World& world,
         const SDL_FPoint at = on_view(xf, b.x, b.y, b.z);
         const char* who = p.duty == Duty::Bomb     ? "bomber"
                           : p.duty == Duty::Escort ? "escort"
+                          : p.duty == Duty::Cover  ? "your escort"
                                                    : style_name(p.style);
         const std::string text = format("%s: %s", who, phase_name(p.doing));
         draw_text_block(r, std::round(at.x - static_cast<float>(text.size()) * kGlyph * 0.5f),
@@ -1300,6 +1316,9 @@ PanelState panel_state(const World& w, const Body& before, const Body& plane, co
     }
     s.model = plane_type(now.type).model;
     s.tick = static_cast<std::uint32_t>(w.tick);
+    s.runway_closed_s = w.base.closed_s;
+    s.runway_full_s = rules.base.closed_s;
+    s.sos_used = w.base.sos_used;
     return s;
 }
 
@@ -1390,6 +1409,9 @@ int main(int argc, char** argv) {
             for (std::size_t step = 1; step < enemy.size(); ++step) {
                 sprites.queue(plane_type(enemy[step]).model);
             }
+            // Your escort after an SOS: your nation's best (design/base.md).
+            const FighterTree own = fighter_tree(plane_type(player_type).nation);
+            sprites.queue(plane_type(own.back()).model);
             const Bombers raiders = bombers_of(enemy_nation);
             sprites.queue(plane_type(raiders.early).model);
             sprites.queue(plane_type(raiders.later).model);
@@ -1522,9 +1544,11 @@ int main(int argc, char** argv) {
         bool training_hangar = opts.show_training_hangar;
         Hangar hangar = training_hangar ? open_training_hangar(nation, settings.range)
                                         : open_hangar(my_progress());
-        RunScore score;
+        RunScore score; // this sortie's
+        RunTally tally; // the run's, over every sortie
         game::Summary summary;
         bool run_ended = false;
+        bool at_base = false;     // landed: the battle waits under the base panel
         float own_blast_s = 0.0f; // how long "OWN BLAST" still shows
         float own_blast_damage = 0.0f;
         std::uint64_t runs = 0;
@@ -1571,7 +1595,9 @@ int main(int argc, char** argv) {
             cockpit = CockpitDamage(splitmix64(seed + runs) ^ 0xc0c4u);
             marker = has_upgrade(player_upgrades, Upgrade::Sight);
             score = RunScore{};
+            tally = RunTally{};
             run_ended = false;
+            at_base = false;
             if (training) {
                 range = Range{};
                 range_start(range, world, tuning.rules, settings.range, nation);
@@ -1605,6 +1631,7 @@ int main(int argc, char** argv) {
         bool next_pressed = false;   // the next-wave key, until a tick takes it
         bool target_pressed = false; // and the next-target key
         bool extinguish_pressed = false;
+        bool sos_pressed = false;
         bool overlay = opts.overlay;
         game::DashboardView dashboard(renderer, base_path != nullptr ? base_path : "");
 
@@ -1660,6 +1687,129 @@ int main(int argc, char** argv) {
             menu.home = nation;
             front = Front{};
         };
+        // Base visits (design/base.md). The tree step of the plane you're flying, or -1.
+        const auto flown_step = [&]() {
+            const FighterTree tree = fighter_tree(nation);
+            for (std::size_t i = 0; i < tree.size(); ++i) {
+                if (tree[i] == player_type) {
+                    return static_cast<int>(i);
+                }
+            }
+            return -1;
+        };
+        const auto points_line = [&]() {
+            return std::string(nation == Nation::Germany ? "GERMAN POINTS " : "US POINTS ") +
+                   grouped(static_cast<float>(my_progress().points), 1);
+        };
+        const auto fill_shop = [&]() {
+            menu.shop_labels.clear();
+            menu.shop_values.clear();
+            menu.shop_open.clear();
+            const int at = flown_step();
+            for (int i = 0; i < kUpgrades; ++i) {
+                const auto u = static_cast<Upgrade>(i);
+                menu.shop_labels.emplace_back(upgrade_info(player_type, u).label);
+                const BuyState state =
+                    at < 0 ? BuyState::Locked
+                           : upgrade_state(my_progress(), at, u, tuning.rules.price);
+                menu.shop_open.push_back(state == BuyState::Open ? 1 : 0);
+                menu.shop_values.push_back(
+                    state == BuyState::Owned ? std::string("FITTED")
+                    : state == BuyState::Locked
+                        ? std::string("LOCKED")
+                        : grouped(static_cast<float>(upgrade_price(u, tuning.rules.price)), 1));
+            }
+            menu.shop_note = points_line() + "   ENTER TWICE: BUY";
+        };
+        const auto buy_at_base = [&]() {
+            const int at = flown_step();
+            const auto u = static_cast<Upgrade>(menu.row);
+            if (at < 0 ||
+                upgrade_state(my_progress(), at, u, tuning.rules.price) != BuyState::Open) {
+                menu.shop_confirm = -1;
+            } else if (menu.shop_confirm != menu.row) {
+                menu.shop_confirm = menu.row;
+            } else {
+                buy_upgrade(my_progress(), at, u, tuning.rules.price);
+                menu.shop_confirm = -1;
+                player_upgrades = my_progress().planes[static_cast<std::size_t>(at)].upgrades;
+                if (keep_progress) {
+                    save_progress(progress, progress_path);
+                }
+                fill_shop();
+            }
+        };
+        // Down at base: bank the sortie and show the panel.
+        const auto arrive = [&]() {
+            const bool sos = wof::land(world);
+            const Body& me = world.bodies[0];
+            at_base = true;
+            const Payout got = payout(score, me, plane_of(tuning.rules, me).damage,
+                                      tuning.rules.score, sos && !training);
+            const auto percent = [](float share) {
+                return "+" + std::to_string(static_cast<int>(std::lround(share * 100.0f))) + "%";
+            };
+            std::vector<std::string> report = {std::string(tier_name(got.tier)) + "  " +
+                                               percent(got.tier_share)};
+            if (training) {
+                report.emplace_back("TRAINING: NOTHING IS BANKED");
+            } else {
+                report.push_back("KILL POINTS " + grouped(static_cast<float>(got.points), 1));
+                report.push_back("WAVES FLOWN " + std::to_string(score.waves) + "  " +
+                                 percent(got.wave_share));
+                if (got.sos) {
+                    report.emplace_back("SOS LANDING: HALF IS BANKED");
+                }
+                report.push_back((hangar_mode ? "BANKED " : "WOULD BANK ") +
+                                 grouped(static_cast<float>(got.total), 1));
+                add_sortie(tally, score, got);
+                if (hangar_mode) {
+                    my_progress().points += got.total;
+                    if (keep_progress) {
+                        save_progress(progress, progress_path);
+                    }
+                    report.push_back(points_line());
+                }
+            }
+            score = RunScore{};
+            open_base(menu, sos);
+            menu.training = training;
+            menu.report = report;
+            fill_shop();
+        };
+        const auto fly_out = [&]() {
+            tuning.rules.fits = {Fit{player_type, player_upgrades}};
+            tuning.rules.rederive();
+            wof::take_off(world, tuning.rules, 0);
+            marker = has_upgrade(player_upgrades, Upgrade::Sight);
+            at_base = false;
+            previous = world.bodies;
+            camera.snap_to(world.bodies[0], tuning.camera, static_cast<float>(world_height()),
+                           ground_size(world.bodies[0].z));
+            effects.clear();
+            lock = TargetLock{};
+            steering = AssistState{};
+            cockpit = CockpitDamage(
+                splitmix64(seed + runs + static_cast<std::uint64_t>(world.tick)) ^ 0xc0c4u);
+            own_blast_s = 0.0f;
+            banner = escorts_flying(world) > 0 ? "YOUR ESCORT IS WITH YOU" : "BACK IN THE AIR";
+            banner_s = 3.0f;
+        };
+        const auto stand_down = [&]() {
+            at_base = false;
+            run_ended = true;
+            summary = game::Summary{Outcome::ReturnedHome,
+                                    static_cast<long>(world.tick / kTicksPerSecond),
+                                    world.waves.current,
+                                    tally,
+                                    Payout{},
+                                    nation,
+                                    hangar_mode,
+                                    hangar_mode ? my_progress().points : 0,
+                                    world.waves.through,
+                                    world.flak.destroyed,
+                                    true};
+        };
         // What a menu choice asks of the game.
         const auto apply_menu = [&](MenuAction action) {
             if (action == MenuAction::Restart) {
@@ -1678,6 +1828,12 @@ int main(int argc, char** argv) {
                 leave_training();
             } else if (action == MenuAction::MainMenu) {
                 to_title();
+            } else if (action == MenuAction::TakeOff) {
+                fly_out();
+            } else if (action == MenuAction::StandDown) {
+                stand_down();
+            } else if (action == MenuAction::Buy) {
+                buy_at_base();
             }
             // Changes to the range take effect as the menu closes: a new plane or upgrades start
             // the flight again.
@@ -1840,31 +1996,27 @@ int main(int argc, char** argv) {
                 }
             }
         };
-        // A run's end: what it earned, banked if you got home.
+        // A run's end away from base: what you'd earned since your last landing is lost.
         const auto end_run = [&]() {
             run_ended = true;
             if (training) {
                 return; // nothing earned or lost
             }
             const Body& me = world.bodies[0];
-            summary = game::Summary{
-                me.outcome,
-                static_cast<long>(world.tick / kTicksPerSecond),
-                world.waves.current,
-                score,
-                payout(score, me, plane_of(tuning.rules, me).damage, tuning.rules.score),
-                nation,
-                hangar_mode,
-                0,
-                world.waves.through,
-                world.flak.destroyed};
-            if (hangar_mode) {
-                my_progress().points += summary.payout.total;
-                summary.points_now = my_progress().points;
-                if (keep_progress) {
-                    save_progress(progress, progress_path);
-                }
-            }
+            const Payout lost =
+                payout(score, me, plane_of(tuning.rules, me).damage, tuning.rules.score);
+            add_sortie(tally, score, lost);
+            summary = game::Summary{me.outcome,
+                                    static_cast<long>(world.tick / kTicksPerSecond),
+                                    world.waves.current,
+                                    tally,
+                                    lost,
+                                    nation,
+                                    hangar_mode,
+                                    hangar_mode ? my_progress().points : 0,
+                                    world.waves.through,
+                                    world.flak.destroyed,
+                                    false};
         };
         // The view to the window (or a screenshot) at `scale`, from the top-left (the last partial
         // art pixel is cropped): the play area at its own scale first, when it's showing.
@@ -1934,6 +2086,17 @@ int main(int argc, char** argv) {
             SDL_DestroyTexture(shot);
             return ok;
         };
+
+        world.base.closed_s = opts.runway_s;
+        if (opts.sos) {
+            world.base.closed_s = std::max(world.base.closed_s, tuning.rules.base.closed_s);
+            call_sos(world, tuning.rules);
+        }
+        if (opts.menu == MenuPage::Base || opts.menu == MenuPage::Shop) {
+            world.bodies[0].outcome = Outcome::ReturnedHome;
+            arrive();
+            menu.page = opts.menu;
+        }
 
         while (running) {
             const bool run_over = world.bodies[0].outcome != Outcome::Flying;
@@ -2040,6 +2203,8 @@ int main(int argc, char** argv) {
                         target_pressed = true;
                     } else if (game::is_key(settings.keys, Action::Extinguish, e.key.scancode)) {
                         extinguish_pressed = true;
+                    } else if (game::is_key(settings.keys, Action::Sos, e.key.scancode)) {
+                        sos_pressed = true;
                     }
                 }
             }
@@ -2103,6 +2268,7 @@ int main(int argc, char** argv) {
                 next_pressed = false;
                 target_pressed = false;
                 extinguish_pressed = false;
+                sos_pressed = false;
             }
             tuning.rules.height_rule = settings.your_aim;
             tuning.rules.enemy_height_rule = settings.enemy_aim;
@@ -2115,13 +2281,14 @@ int main(int argc, char** argv) {
                 const InputCommand asked =
                     shot_mode ? scripted
                               : game::read_command(settings, keys.data(), switch_pressed,
-                                                   next_pressed, extinguish_pressed);
+                                                   next_pressed, extinguish_pressed, sos_pressed);
                 const std::array<InputCommand, 1> commands = {
                     assist(steering, world, tuning.rules, 0, lock.body,
                            auto_targeting_in_use(settings), asked)};
                 switch_pressed = false;
                 next_pressed = false;
                 extinguish_pressed = false;
+                sos_pressed = false;
                 wof::step(world, commands, tuning.rules);
                 camera.follow(world.bodies[0], tuning.camera, static_cast<float>(world_height()),
                               ground_size(world.bodies[0].z));
@@ -2172,7 +2339,20 @@ int main(int argc, char** argv) {
                         banner_s = 2.0f;
                     } else if (ev.kind == EventKind::BomberThrough && !training) {
                         banner = format("BOMBER REACHED YOUR BASE (%d)", world.waves.through);
+                        if (world.base.closed_s > 0.0f) {
+                            banner += format("   RUNWAY +%.0f S",
+                                             static_cast<double>(tuning.rules.base.bomber_delay_s));
+                        }
                         banner_s = 4.0f;
+                    } else if (ev.kind == EventKind::SosCalled) {
+                        banner = "SOS: RUNWAY OPEN, ESCORT ON THE WAY";
+                        banner_s = 4.0f;
+                    } else if (ev.kind == EventKind::RunwayOpened) {
+                        banner = "RUNWAY OPEN";
+                        banner_s = 3.0f;
+                    } else if (ev.kind == EventKind::EscortArrived) {
+                        banner = "ESCORT ARRIVED";
+                        banner_s = 3.0f;
                     } else if (ev.kind == EventKind::WaveArrived && !raid_now) {
                         const int count = static_cast<int>(ev.damage);
                         banner =
@@ -2186,8 +2366,9 @@ int main(int argc, char** argv) {
                             world.events.begin(), world.events.end(),
                             [](const Event& x) { return x.kind == EventKind::EnemyDown; });
                         const std::string what =
-                            downs > 1 ? format("%d ENEMIES DOWN", static_cast<int>(downs))
-                                      : std::string("ENEMY DOWN");
+                            downs > 1   ? format("%d ENEMIES DOWN", static_cast<int>(downs))
+                            : ev.by > 0 ? std::string("YOUR ESCORT GOT ONE")
+                                        : std::string("ENEMY DOWN");
                         banner = training ? format("%s: %s", what.c_str(), how)
                                           : format("%s: %s  +%d", what.c_str(), how,
                                                    score.points - points_before);
@@ -2207,8 +2388,12 @@ int main(int argc, char** argv) {
                         banner_s = 4.0f;
                     }
                 }
-                if (!run_ended && world.bodies[0].outcome != Outcome::Flying) {
-                    end_run();
+                if (!run_ended && !at_base && world.bodies[0].outcome != Outcome::Flying) {
+                    if (got_home(world.bodies[0])) {
+                        arrive();
+                    } else {
+                        end_run();
+                    }
                 }
             }
             if (world.bodies[0].outcome != Outcome::Flying && !shot_mode && !held_still) {
@@ -2253,7 +2438,15 @@ int main(int argc, char** argv) {
                 draw_target_bracket(renderer, xf, enemies[static_cast<std::size_t>(locked) - 1],
                                     auto_holding);
             }
-            draw_enemy_arrows(renderer, xf, plane, enemies, area.w, area.h, locked);
+            std::vector<char> friends(enemies.size(), 0);
+            for (const Pilot& p : world.pilots) {
+                const auto i = static_cast<std::size_t>(p.body) - 1;
+                if (p.friendly && i < friends.size()) {
+                    friends[i] = p.leaving ? 2 : 1;
+                }
+            }
+            draw_edge_arrows(renderer, xf, plane, enemies, friends, false, area.w, area.h, locked);
+            draw_edge_arrows(renderer, xf, plane, enemies, friends, true, area.w, area.h, -1);
 
             // The view over it, clear above the dashboard.
             playing = true;
@@ -2297,6 +2490,21 @@ int main(int argc, char** argv) {
                 said.downed_by = downed_by(plane);
             }
             said.edge_warning = plane.edge_warning;
+            // The runway: turned back, or flying toward the edge with it closed.
+            const BaseState& base = world.base;
+            if (plane.outcome == Outcome::Flying) {
+                said.turning_back = world.bodies.front().turning_back;
+                const float reach = std::max(plane.speed_u_s, 60.0f) * tuning.rules.base.warning_s;
+                const bool southward = std::cos(plane.heading_deg * 3.14159265f / 180.0f) < 0.0f;
+                if (base.closed_s > 0.0f && southward && plane.y <= reach) {
+                    said.runway_warn_s = base.closed_s;
+                    const KeyPair& call = settings.keys[static_cast<std::size_t>(Action::Sos)];
+                    const int code = call.main != kNoKey ? call.main : call.alt;
+                    if (!base.sos_used && code != kNoKey) {
+                        said.sos_key = game::key_label(code);
+                    }
+                }
+            }
             if (on_fire(world.bodies.front()) && plane.outcome == Outcome::Flying) {
                 const KeyPair& pull = settings.keys[static_cast<std::size_t>(Action::Extinguish)];
                 const int code = pull.main != kNoKey ? pull.main : pull.alt;

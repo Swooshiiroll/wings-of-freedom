@@ -96,7 +96,7 @@ public static class DamageArt {
             if (x < 0 || y < 0 || x >= w || y >= h) return false;
             if (!round) return x >= 1 && y >= 1 && x < w - 1 && y < h - 1;
             double dx = x + 0.5 - w / 2.0, dy = y + 0.5 - h / 2.0;
-            return Math.Sqrt(dx * dx + dy * dy) <= w / 2.0 - 3;
+            return Math.Sqrt(dx * dx + dy * dy) <= w / 2.0 - (w < 20 ? 2 : 3);
         };
         double reach = Math.Min(w, h) * 0.5;
         bool small = h <= 30;
@@ -278,7 +278,7 @@ public static class DamageArt {
     public static void Make(string dir) {
         string letters = "abcd";
         // a and b are starbursts, c and d shattered
-        foreach (int size in new[] {48, 38, 30, 24})
+        foreach (int size in new[] {48, 38, 30, 24, 16})
             for (int v = 0; v < 4; v++)
                 Save(Crack(size, size, true, v / 2, size * 10 + v + 1), dir, "crack_" + size + "_" + letters[v]);
         for (int v = 0; v < 4; v++)

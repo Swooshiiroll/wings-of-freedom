@@ -88,7 +88,9 @@ TEST_CASE("An old tuning file's stand-in keys are reported, and the rest still l
 
 TEST_CASE("The file says its format; files from before real planes are format 1") {
     const std::string text = to_tuning(Tuning{});
-    CHECK(text.find("format = 9\n") != std::string::npos);
+    CHECK(text.find("format = 10\n") != std::string::npos);
+    CHECK(text.find("base.closed_s = 120\n") != std::string::npos);
+    CHECK(text.find("score.tier_untouched = 0.5\n") != std::string::npos);
     CHECK(text.find("cockpit.mark_step = 0.08\n") != std::string::npos);
     CHECK(text.find("autotarget.slight_strength = 0.25\n") != std::string::npos);
     CHECK(tuning_format(text) == kTuningFormat);

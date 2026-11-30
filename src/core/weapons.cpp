@@ -102,7 +102,8 @@ void auto_aim(const World& w, std::size_t shooter, const WeaponParams& p, Round&
     };
     for (std::size_t j = 0; j < w.bodies.size(); ++j) {
         const Body& o = w.bodies[j];
-        if (j != shooter && o.outcome == Outcome::Flying) {
+        if (j != shooter && o.outcome == Outcome::Flying &&
+            !spared(w, static_cast<int>(shooter), static_cast<int>(j))) {
             consider(o.x, o.y, o.z);
         }
     }
@@ -120,7 +121,7 @@ void burst(World& w, const Rules& rules, float gx, float gy, int owner, const Bl
     w.events.push_back(Event{EventKind::Blast, -1, owner, gx, gy, 0.0f, blast.radius_u});
     for (std::size_t j = 0; j < w.bodies.size(); ++j) {
         Body& b = w.bodies[j];
-        if (b.outcome != Outcome::Flying) {
+        if (b.outcome != Outcome::Flying || spared(w, owner, static_cast<int>(j))) {
             continue;
         }
         const float d = std::sqrt((b.x - gx) * (b.x - gx) + (b.y - gy) * (b.y - gy) + b.z * b.z);
@@ -352,8 +353,9 @@ void move_projectiles(World& w, const Rules& rules) {
         };
         for (std::size_t j = 0; j < w.bodies.size(); ++j) {
             const Body& o = w.bodies[j];
-            if (static_cast<int>(j) == r.owner || o.outcome != Outcome::Flying) {
-                continue; // a plane's own rounds never hit it
+            if (static_cast<int>(j) == r.owner || o.outcome != Outcome::Flying ||
+                spared(w, r.owner, static_cast<int>(j))) {
+                continue; // a plane's own rounds never hit it, nor an escort's its own side
             }
             const auto hit = plane_hit(o, p, r.x, r.y, x1, y1);
             if (hit && std::abs(r.z + (z1 - r.z) * hit->t - o.z) <= band && hit->t < best_t) {

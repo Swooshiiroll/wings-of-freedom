@@ -5,7 +5,7 @@ name in `custom/damage/` beside the game takes its place; updates leave that fol
 
 | Files | What |
 |---|---|
-| `crack_48_*`, `crack_38_*`, `crack_30_*`, `crack_24_*` | cracked glass over a dial of that size: `a`, `b` starbursts, `c`, `d` shattered |
+| `crack_48_*`, `crack_38_*`, `crack_30_*`, `crack_24_*`, `crack_16_*` | cracked glass over a dial of that size: `a`, `b` starbursts, `c`, `d` shattered |
 | `crack_box_*` | the same for the ammunition and bomb boxes (60 x 24) |
 | `crack_diagram` | the damage diagram, when you're shot down |
 | `hole_*`, `tear_*` | bullet holes and torn metal on the panel |

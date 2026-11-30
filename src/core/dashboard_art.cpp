@@ -458,6 +458,31 @@ void lamps(const PanelState& s, Painter& p) {
     }
 }
 
+// The runway (design/base.md): the timer's needle sweeps down the closed time, and the lamp says
+// green open, yellow closed (an SOS to call), red closed with the SOS used.
+void runway(const PanelState& s, Painter& p) {
+    const ArtRect dial = p.rect("runway_face");
+    if (dial.w <= 0) {
+        return; // a custom panel without it
+    }
+    p.image("runway_face");
+    p.use(s, Gauge::Runway, 180.0f);
+    if (s.runway_closed_s > 0.0f || s.wrecked) {
+        const float share = s.runway_full_s > 0.0f ? s.runway_closed_s / s.runway_full_s : 0.0f;
+        p.needle("runway_needle", dial, 360.0f * std::min(1.0f, share));
+    }
+    p.done();
+    p.image("runway_hub");
+    const char* lamp = s.runway_closed_s <= 0.0f ? "runway_lamp_green"
+                       : s.sos_used              ? "runway_lamp_red"
+                                                 : "runway_lamp_yellow";
+    p.image(lamp);
+    if (s.wrecked) {
+        const ArtRect at = p.rect(lamp);
+        p.stamp("lamp_broken", at.x + at.w / 2, at.y + at.h / 2);
+    }
+}
+
 // The plane's wireframe, each part shaded by what's left of it, the body filled; the pilot has a
 // light of their own.
 void damage(const PanelState& s, Painter& p) {
@@ -496,9 +521,9 @@ void damage(const PanelState& s, Painter& p) {
 
 // Each gauge's place on the panel, by Gauge.
 constexpr std::array<const char*, kGauges> kGaugeParts = {
-    "airspeed_face", "altimeter_face",  "compass_face",    "turnbank_face", "climb_face",
-    "pitch_face",    "target_face",     "tach_face",       "fuel_face",     "oil_face",
-    "clock_face",    "ammo_background", "bombs_background"};
+    "airspeed_face", "altimeter_face",  "compass_face",     "turnbank_face", "climb_face",
+    "pitch_face",    "target_face",     "tach_face",        "fuel_face",     "oil_face",
+    "clock_face",    "ammo_background", "bombs_background", "runway_face"};
 
 // A gauge's crack: by its dial's size, or the box one.
 void crack(Painter& p, Gauge g, int variant) {
@@ -509,7 +534,7 @@ void crack(Painter& p, Gauge g, int variant) {
     const std::string letter(1, static_cast<char>('a' + variant % kCrackVariants));
     std::string name = "crack_box_" + letter;
     if (g != Gauge::Ammo && g != Gauge::Bombs) {
-        const int size = r.w >= 48 ? 48 : r.w >= 38 ? 38 : r.w >= 30 ? 30 : 24;
+        const int size = r.w >= 48 ? 48 : r.w >= 38 ? 38 : r.w >= 30 ? 30 : r.w >= 24 ? 24 : 16;
         name = "crack_" + std::to_string(size) + "_" + letter;
     }
     p.stamp(name, r.x + r.w / 2, r.y + r.h / 2);
@@ -528,6 +553,7 @@ void wear(const PanelState& s, Painter& p) {
             keep.push_back(p.rect(std::string("lamp_") + lamp + "_off"));
             keep.push_back(p.rect(std::string("lamp_") + lamp + "_label"));
         }
+        keep.push_back(p.rect("runway_lamp_green"));
         for (const PanelMark& m : s.panel_marks) {
             p.stamp(panel_picture(m.tear, m.variant), m.x, m.y, keep);
         }
@@ -574,7 +600,7 @@ void wear(const PanelState& s, Painter& p) {
 
 std::vector<std::string> damage_art_names() {
     std::vector<std::string> names;
-    for (const char* size : {"48", "38", "30", "24", "box"}) {
+    for (const char* size : {"48", "38", "30", "24", "16", "box"}) {
         for (int v = 0; v < kCrackVariants; ++v) {
             names.push_back(std::string("crack_") + size + "_" + static_cast<char>('a' + v));
         }
@@ -666,6 +692,7 @@ void paint_panel(Canvas& c, const ArtLayout& layout, const ArtPictures& art, con
     ammunition(s, p);
     dials(s, p);
     target(s, p);
+    runway(s, p);
     damage(s, p);
     wear(s, p);
 }

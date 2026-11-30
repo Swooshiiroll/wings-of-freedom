@@ -66,9 +66,10 @@ enum class Gauge : std::uint8_t {
     Oil,
     Clock,
     Ammo,
-    Bombs
+    Bombs,
+    Runway // the runway timer dial (design/base.md)
 };
-inline constexpr int kGauges = 13;
+inline constexpr int kGauges = 14;
 inline constexpr int kCrackVariants = 4;
 
 // How a cracked gauge misbehaves this tick.
@@ -133,8 +134,12 @@ struct PanelState {
     std::array<std::uint8_t, kGauges> crack{}; // each gauge's glass: 0 whole, else which crack
     std::array<GaugeFault, kGauges> fault{};
     std::vector<PanelMark> panel_marks;
-    bool wrecked = false;    // shot down: everything smashed
-    std::uint32_t shake = 0; // the wreck's twitching, which runs on when the world stops
+    // The runway (design/base.md): the timer dial's needle and the lamp.
+    float runway_closed_s = 0.0f; // 0: open
+    float runway_full_s = 120.0f; // the needle's whole turn
+    bool sos_used = false;        // closed with no SOS left: red
+    bool wrecked = false;         // shot down: everything smashed
+    std::uint32_t shake = 0;      // the wreck's twitching, which runs on when the world stops
 };
 
 // The targeting needles' place across the dial, -1..1, for a turn or pitch needed (full at
@@ -155,7 +160,10 @@ struct MessageInput {
     bool edge_warning = false;
     std::string notice;
     float notice_s = 0.0f;
-    std::string offer; // the next wave, yours to call
+    std::string offer;           // the next wave, yours to call
+    bool turning_back = false;   // over a closed runway
+    float runway_warn_s = -1.0f; // near the edge with it closed: for this much longer
+    std::string sos_key;         // when the SOS can be called: its key
     std::string status;
 };
 struct Message {

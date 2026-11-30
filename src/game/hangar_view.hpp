@@ -29,13 +29,14 @@ struct Summary {
     Outcome outcome = Outcome::Flying;
     long seconds = 0;
     int wave = 0;
-    RunScore score;
-    Payout payout;
+    RunTally tally; // kills and banked points over every sortie
+    Payout payout;  // the last sortie's, when it didn't get home
     Nation nation = Nation::US;
     bool kept = false; // progress is saved: the banked points are the nation's now
     int points_now = 0;
-    int through = 0; // enemy bombers that reached your base
-    int guns = 0;    // flak guns destroyed
+    int through = 0;         // enemy bombers that reached your base
+    int guns = 0;            // flak guns destroyed
+    bool stood_down = false; // ended at base
 };
 
 // `view_h` is the world's rows, above the dashboard.

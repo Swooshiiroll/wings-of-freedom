@@ -202,7 +202,7 @@ bool wave_up(const World& w) noexcept {
     }
     return std::any_of(w.pilots.begin(), w.pilots.end(), [&w](const Pilot& p) {
         const Body& b = w.bodies[static_cast<std::size_t>(p.body)];
-        return b.outcome == Outcome::Flying && !b.damage.going_down;
+        return !p.friendly && b.outcome == Outcome::Flying && !b.damage.going_down;
     });
 }
 
@@ -239,6 +239,7 @@ void update_waves(World& w, const Rules& rules, bool called) {
         s.waiting += wave_size(s.current);
         s.since_s = 0.0f;
         s.cleared = false;
+        w.base.sos_used = false; // an SOS for each wave (design/base.md)
     }
     int arrived = 0;
     float height = w.bodies.front().z;

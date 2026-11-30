@@ -75,26 +75,55 @@ TEST_CASE("Waves count as they arrive") {
     CHECK(s.waves == 2);
 }
 
-TEST_CASE("Points are banked only at home, with the condition and wave bonuses") {
+TEST_CASE("Points are banked only at home, with the damage tier and wave bonuses") {
     const Rules r;
     Body b = new_plane(r, PlaneId::P12E, 0.0f, 0.0f, 180.0f);
     const DamageParams& d = plane_of(r, b).damage;
-    CHECK(condition_of(b, d) == doctest::Approx(1.0f));
+    CHECK(damage_share(b, d) == doctest::Approx(0.0f));
     RunScore s;
     s.points = 1000;
     s.waves = 6;
     b.outcome = Outcome::ReturnedHome;
     const Payout home = payout(s, b, d, r.score);
     CHECK(home.banked);
-    CHECK(home.total == 2100); // 1000 x (1 + 0.5 + 0.6)
+    CHECK(home.tier == DamageTier::Untouchable);
+    CHECK(home.total == 2100);                           // 1000 x (1 + 0.5 + 0.6)
+    CHECK(payout(s, b, d, r.score, true).total == 1050); // an SOS landing: half
     b.outcome = Outcome::ShotDown;
     CHECK(payout(s, b, d, r.score).total == 0);
     b.outcome = Outcome::ReturnedHome;
-    b.damage.wounds = 1; // a third off
-    CHECK(condition_of(b, d) == doctest::Approx(2.0f / 3.0f));
-    b.damage.wounds = 0;
-    b.damage.fuselage = 0.0f; // 60 of 200 HP gone
-    CHECK(condition_of(b, d) == doctest::Approx(140.0f / 200.0f));
+    // The pilot's wounds count among your hit points.
+    const float pilot = d.wound_damage * static_cast<float>(d.pilot_wounds);
+    b.damage.pilot = d.wound_damage;
+    CHECK(damage_share(b, d) == doctest::Approx(d.wound_damage / (200.0f + pilot)));
+    CHECK(payout(s, b, d, r.score).tier == DamageTier::Scratch);
+    CHECK(payout(s, b, d, r.score).total == 1700); // 1000 x (1 + 0.1 + 0.6)
+    b.damage.pilot = 0.0f;
+    b.damage.fuselage = 0.0f; // 60 HP gone
+    CHECK(damage_share(b, d) == doctest::Approx(60.0f / (200.0f + pilot)));
+    CHECK(payout(s, b, d, r.score).tier == DamageTier::Torn);
+    CHECK(payout(s, b, d, r.score).total == 1850);
+}
+
+TEST_CASE("Each damage tier has its range, name and bonus") {
+    const ScoreParams p;
+    CHECK(tier_of(0.0f) == DamageTier::Untouchable);
+    CHECK(tier_of(0.01f) == DamageTier::Scratch);
+    CHECK(tier_of(0.199f) == DamageTier::Scratch);
+    CHECK(tier_of(0.2f) == DamageTier::Torn);
+    CHECK(tier_of(0.4f) == DamageTier::Pieces);
+    CHECK(tier_of(0.6f) == DamageTier::Beyond);
+    CHECK(tier_of(1.0f) == DamageTier::Beyond);
+    CHECK(std::string(tier_name(DamageTier::Untouchable)) == "UNTOUCHABLE");
+    CHECK(std::string(tier_name(DamageTier::Scratch)) == "JUST A SCRATCH");
+    CHECK(std::string(tier_name(DamageTier::Torn)) == "BATTLE TORN");
+    CHECK(std::string(tier_name(DamageTier::Pieces)) == "SHOT TO PIECES");
+    CHECK(std::string(tier_name(DamageTier::Beyond)) == "BEYOND REPAIR");
+    CHECK(tier_bonus(DamageTier::Untouchable, p) == doctest::Approx(0.5f));
+    CHECK(tier_bonus(DamageTier::Scratch, p) == doctest::Approx(0.1f));
+    CHECK(tier_bonus(DamageTier::Torn, p) == doctest::Approx(0.25f));
+    CHECK(tier_bonus(DamageTier::Pieces, p) == doctest::Approx(0.5f));
+    CHECK(tier_bonus(DamageTier::Beyond, p) == doctest::Approx(1.0f));
 }
 
 TEST_CASE("A plane falling over the south edge isn't home") {

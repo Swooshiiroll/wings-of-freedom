@@ -394,6 +394,24 @@ void start_engine_fall(Body& b) noexcept {
     }
 }
 
+float damage_share(const Body& b, const DamageParams& d) noexcept {
+    const bool twin = b.damage.engines > 1;
+    const float pilot = d.wound_damage * static_cast<float>(d.pilot_wounds);
+    const float whole =
+        d.engine_hp * (twin ? 2.0f : 1.0f) + d.wing_hp * 2.0f + d.fuselage_hp + d.tail_hp + pilot;
+    if (whole <= 0.0f) {
+        return 0.0f;
+    }
+    const auto left = [](float hp, float max) { return std::clamp(hp, 0.0f, max); };
+    float have = left(b.damage.engine, d.engine_hp) + left(b.damage.left_wing, d.wing_hp) +
+                 left(b.damage.right_wing, d.wing_hp) + left(b.damage.fuselage, d.fuselage_hp) +
+                 left(b.damage.tail, d.tail_hp) + left(pilot - b.damage.pilot, pilot);
+    if (twin) {
+        have += left(b.damage.engine2, d.engine_hp);
+    }
+    return std::clamp((whole - have) / whole, 0.0f, 1.0f);
+}
+
 const char* downed_by(const Body& b) noexcept {
     switch (b.damage.fall) {
     case Fall::Engine:

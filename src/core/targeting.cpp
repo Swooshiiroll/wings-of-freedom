@@ -32,8 +32,9 @@ constexpr float kToDeg = 180.0f / std::numbers::pi_v<float>;
         return false;
     }
     const Body& b = w.bodies[static_cast<std::size_t>(body)];
-    return in_the_fight(b) && std::any_of(w.pilots.begin(), w.pilots.end(),
-                                          [body](const Pilot& p) { return p.body == body; });
+    return in_the_fight(b) && std::any_of(w.pilots.begin(), w.pilots.end(), [body](const Pilot& p) {
+               return p.body == body && !p.friendly;
+           });
 }
 
 [[nodiscard]] float off_nose(const Body& me, const Body& other) noexcept {

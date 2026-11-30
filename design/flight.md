@@ -59,7 +59,8 @@ shop, pilots, saving, other planes and eras, trucks and tanks, sound, gamepad, c
   - Past one of them, a **10 s countdown** starts: "Return to the battle area". Flying back inside
     stops it, and it starts again from 10 s the next time you leave. At 0 the plane
     **self-destructs**, and the run ends as "left the battle area".
-  - South is the way home. Leaving the south edge ends the run as "returned to base".
+  - South is the way home. Leaving the south edge lands you at base (`base.md`), or turns you
+    back while the runway is closed.
   - Enemy AI keeps its planes inside the map, except bombers, which leave by the south edge.
 - **Camera** (owner, 2026-11-27): your plane **stays near the middle** of the view above the
   dashboard. As you climb it rides up, at most **30 px** above the middle, while the shadow gap
@@ -471,7 +472,8 @@ The enemy nation's real guns (`planes.md`; owner, 2026-11-27).
 
 ## Run end and menus
 
-- **End of a run:** shot down, crashed, pilot killed, left the battle area, or returned to base.
+- **End of a run:** shot down, crashed, pilot killed, left the battle area, or standing down at
+  base (`base.md`; this spec's first version ended it on reaching home).
   A summary shows the cause, time flown, kills by type, and the points: banked (with the bonuses)
   or lost (`aircraft_tree.md`). Enter goes to the hangar; R flies again. Bombers that reached base
   join it with the bombers.

@@ -99,6 +99,9 @@ later.
 
 ### Base visits during a round
 
+Escalation has its own version, agreed later and built (`base.md`): landing gives full service,
+and the battle waits. What follows is Strike's, still to be designed in full.
+
 Flying off the south edge mid-round takes you to base. **The battle goes on** while you are there.
 
 - Choose **one** service per visit:

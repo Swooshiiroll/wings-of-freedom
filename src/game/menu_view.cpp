@@ -259,7 +259,15 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
         }
     }
     if (m.page == MenuPage::Pause && m.confirm_main) {
-        return "This run's points are lost. Press again";
+        return "Unbanked points are lost. Press again";
+    }
+    if (m.page == MenuPage::Base) {
+        return m.training      ? "The range waits for you"
+               : m.sos_landing ? "SOS landing: service only, no shop"
+                               : "The battle waits for you";
+    }
+    if (m.page == MenuPage::Shop) {
+        return m.shop_note;
     }
     if (m.page == MenuPage::Training) {
         return training_hint(training_item(m, m.row));
@@ -296,6 +304,19 @@ void row_text(const Menu& m, const Settings& s, int i, std::string& label, std::
         case PauseItem::Quit:
             label = "Quit game";
             break;
+        }
+    } else if (m.page == MenuPage::Base) {
+        label = i == kBaseTakeOff ? "Take off"
+                : m.training      ? "Leave training"
+                : i == kBaseShop  ? (m.sos_landing ? "Shop (closed after an SOS)" : "Shop")
+                                  : "Stand down";
+    } else if (m.page == MenuPage::Shop) {
+        const auto row = static_cast<std::size_t>(i);
+        if (i >= kShopBack) {
+            label = "Back";
+        } else if (row < m.shop_labels.size() && row < m.shop_values.size()) {
+            label = m.shop_labels[row];
+            value = i == m.shop_confirm ? "PRESS AGAIN" : m.shop_values[row];
         }
     } else if (m.page == MenuPage::Training) {
         training_row(m, s, training_item(m, i), label, value);
@@ -394,18 +415,30 @@ void draw_menu(SDL_Renderer* r, const Menu& m, const Settings& s, const WeaponPa
     const SDL_FRect shade{0.0f, 0.0f, static_cast<float>(view_w), static_cast<float>(view_h)};
     colour(r, SDL_Color{0, 0, 0, 130});
     SDL_RenderFillRect(r, &shade);
-    const SDL_FRect panel{l.x - 8.0f, l.y - 28.0f, l.w + 16.0f,
-                          static_cast<float>(rows) * l.row_h + 52.0f};
+    // At base the sortie's report sits between the title and the rows.
+    const float above =
+        m.page == MenuPage::Base ? static_cast<float>(m.report.size()) * 10.0f + 4.0f : 0.0f;
+    const SDL_FRect panel{l.x - 8.0f, l.y - 28.0f - above, l.w + 16.0f,
+                          static_cast<float>(rows) * l.row_h + 52.0f + above};
     colour(r, SDL_Color{18, 24, 32, 232});
     SDL_RenderFillRect(r, &panel);
+    if (m.page == MenuPage::Base) {
+        float line = l.y - above;
+        for (const std::string& said : m.report) {
+            centred(r, view_w, line, said, plain);
+            line += 10.0f;
+        }
+    }
 
-    centred(r, view_w, l.y - 20.0f,
+    centred(r, view_w, l.y - 20.0f - above,
             m.page == MenuPage::Pause      ? (m.training ? "TRAINING - PAUSED" : "PAUSED")
             : m.page == MenuPage::Options  ? "OPTIONS"
             : m.page == MenuPage::Display  ? "DISPLAY"
             : m.page == MenuPage::Training ? "TRAINING OPTIONS"
             : m.page == MenuPage::Upgrades ? "UPGRADES"
-                                           : "CONTROLS",
+            : m.page == MenuPage::Shop     ? "SHOP"
+            : m.page == MenuPage::Base ? (m.sos_landing && !m.training ? "SOS LANDING" : "AT BASE")
+                                       : "CONTROLS",
             title);
 
     for (int i = 0; i < rows; ++i) {
@@ -417,19 +450,26 @@ void draw_menu(SDL_Renderer* r, const Menu& m, const Settings& s, const WeaponPa
             colour(r, SDL_Color{70, 82, 104, 255});
             SDL_RenderFillRect(r, &bar);
         }
-        const SDL_Color c = lit ? title : plain;
+        const bool shut =
+            m.page == MenuPage::Base && m.sos_landing && !m.training && i == kBaseShop;
+        const SDL_Color c = shut ? dim : lit ? title : plain;
         const float ty = y + 3.0f;
         std::string label;
         std::string value;
         row_text(m, s, i, label, value);
         text(r, l.x + 6.0f, ty, label, c);
         if (!value.empty()) {
-            // A row that can't be changed just now has no arrows and is dimmed.
+            // A row that can't be changed just now has no arrows and is dimmed. The shop's
+            // values are prices and states: no arrows either.
             const bool fixed =
                 m.page == MenuPage::Options && i == kOptionsAutoTargeting && !s.targeting;
-            const std::string shown = fixed ? value : "< " + value + " >";
+            const bool plain_value = fixed || m.page == MenuPage::Shop;
+            const auto row = static_cast<std::size_t>(i);
+            const bool dimmed = fixed || (m.page == MenuPage::Shop && row < m.shop_open.size() &&
+                                          !m.shop_open[row]);
+            const std::string shown = plain_value ? value : "< " + value + " >";
             text(r, l.x + l.w - static_cast<float>(shown.size()) * kGlyph - 6.0f, ty, shown,
-                 fixed ? dim : c);
+                 dimmed ? dim : c);
         }
         if (action) {
             const KeyPair& keys = s.keys[static_cast<std::size_t>(i)];

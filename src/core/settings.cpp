@@ -10,7 +10,7 @@ namespace {
 constexpr std::array<const char*, kActions> kFileNames = {
     "turn_left",     "turn_right", "dive",    "climb",        "throttle_up",
     "throttle_down", "guns",       "heavy",   "switch_heavy", "next_wave",
-    "next_target",   "extinguish", "zoom_in", "zoom_out",
+    "next_target",   "extinguish", "zoom_in", "zoom_out",     "sos",
 };
 
 constexpr int kMaxScancode = 511;
@@ -214,6 +214,8 @@ const char* action_name(Action a) noexcept {
         return "Zoom in";
     case Action::ZoomOut:
         return "Zoom out";
+    case Action::Sos:
+        return "SOS";
     }
     return "?";
 }
@@ -234,6 +236,7 @@ KeyBindings default_keys() noexcept {
     k[static_cast<std::size_t>(Action::Extinguish)] = {9, kNoKey};  // F
     k[static_cast<std::size_t>(Action::ZoomIn)] = {46, 87};         // = (+) and keypad +
     k[static_cast<std::size_t>(Action::ZoomOut)] = {45, 86};        // - and keypad -
+    k[static_cast<std::size_t>(Action::Sos)] = {19, kNoKey};        // P
     return k;
 }
 

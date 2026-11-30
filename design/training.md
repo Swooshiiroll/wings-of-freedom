@@ -38,7 +38,9 @@ remembered in `settings.txt` (`training.*`).
 - **Flak:** a battery of four guns **2,500 u** north of the start; it comes back 5 s after the last
   gun is destroyed.
 - **Can't be hurt:** hits still count but do nothing, and nothing collides with you. Flying into
-  the ground, flying home or off the map still ends the flight; Enter flies again.
+  the ground or off the map still ends the flight; Enter flies again.
+- **Base** (`base.md`): flying home lands you, and the runway, SOS and escort work as in
+  Escalation.
 - **Feedback** (top left): rounds fired, hits on planes and targets, accuracy; the last and best
   bomb miss from a ground target; enemies downed and how long the last lot took; hits you've
   taken.

@@ -107,6 +107,18 @@ Message panel_message(const MessageInput& in) {
                     : std::string("ENGINE FIRE! DIVE FAST TO PUT IT OUT"),
                 Tone::Warning};
     }
+    if (in.turning_back) {
+        return {"RUNWAY CLOSED: TURNING BACK", Tone::Warning};
+    }
+    if (in.runway_warn_s >= 0.0f) {
+        const int s = static_cast<int>(std::ceil(in.runway_warn_s));
+        const auto two = [](int v) { return (v < 10 ? "0" : "") + std::to_string(v); };
+        std::string text = "RUNWAY CLOSED - " + two(s / 60) + ":" + two(s % 60);
+        if (!in.sos_key.empty()) {
+            text += "   " + in.sos_key + ": SOS";
+        }
+        return {text, Tone::Warning};
+    }
     if (in.edge_warning) {
         return {"EDGE OF THE BATTLE AREA", Tone::Notice};
     }

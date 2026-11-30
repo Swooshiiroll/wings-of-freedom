@@ -115,6 +115,10 @@ struct DamageParams {
 // The parts no longer on the plane (wings and the tail), as part_bit()s, for drawing.
 [[nodiscard]] std::uint32_t missing_parts(const Body& b) noexcept;
 
+// The share of its hit points a plane has lost, the pilot's wounds counted in: 0 whole, 1 gone.
+// `d` is the plane's own damage numbers.
+[[nodiscard]] float damage_share(const Body& b, const DamageParams& d) noexcept;
+
 // A new (or mended) plane: every part at full HP, the pilot unhurt, not going down; and the
 // engine running again if there's fuel.
 void repair(Body& b, const DamageParams& d) noexcept;

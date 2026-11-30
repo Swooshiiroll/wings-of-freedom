@@ -355,7 +355,7 @@ void draw_summary(SDL_Renderer* r, const Summary& s, int view_w, int view_h) {
         how = "LEFT THE BATTLE AREA";
         break;
     case Outcome::ReturnedHome:
-        how = "RETURNED TO BASE";
+        how = s.stood_down ? "STOOD DOWN" : "RETURNED TO BASE";
         break;
     case Outcome::ShotDown:
         how = "SHOT DOWN";
@@ -367,9 +367,6 @@ void draw_summary(SDL_Renderer* r, const Summary& s, int view_w, int view_h) {
         return;
     }
     const auto number = [](int v) { return grouped(static_cast<float>(v), 1); };
-    const auto percent = [](float share) {
-        return "+" + std::to_string(static_cast<int>(std::lround(share * 100.0f))) + "%";
-    };
     // Rows of label and value; an empty value centres the label.
     std::vector<std::pair<std::string, std::string>> rows;
     rows.emplace_back(how, "");
@@ -377,21 +374,17 @@ void draw_summary(SDL_Renderer* r, const Summary& s, int view_w, int view_h) {
                           (s.seconds % 60 < 10 ? "0" : "") + std::to_string(s.seconds % 60) +
                           "   WAVE " + std::to_string(s.wave),
                       "");
-    rows.emplace_back("SHOT DOWN: " + std::to_string(s.score.fighters) + " FIGHTERS, " +
-                          std::to_string(s.score.bombers) + " BOMBERS",
+    rows.emplace_back("SHOT DOWN: " + std::to_string(s.tally.fighters) + " FIGHTERS, " +
+                          std::to_string(s.tally.bombers) + " BOMBERS",
                       "");
     rows.emplace_back("BOMBERS THROUGH TO YOUR BASE: " + std::to_string(s.through), "");
     rows.emplace_back("FLAK GUNS DESTROYED: " + std::to_string(s.guns), "");
     rows.emplace_back("", "");
-    rows.emplace_back("KILL POINTS", number(s.payout.points));
-    if (s.payout.banked) {
-        rows.emplace_back("PLANE CONDITION", percent(s.payout.condition_share));
-        rows.emplace_back("WAVES FLOWN " + std::to_string(s.score.waves),
-                          percent(s.payout.wave_share));
-        rows.emplace_back(s.kept ? "BANKED" : "WOULD BANK", number(s.payout.total));
-    } else {
+    if (!s.stood_down) { // what you'd earned since your last landing is gone
         rows.emplace_back("NOT HOME: LOST", number(s.payout.points));
     }
+    rows.emplace_back("LANDINGS", number(s.tally.landings));
+    rows.emplace_back(s.kept ? "BANKED" : "WOULD BANK", number(s.tally.banked));
     if (s.kept) {
         rows.emplace_back(s.nation == Nation::Germany ? "GERMAN POINTS" : "US POINTS",
                           number(s.points_now));

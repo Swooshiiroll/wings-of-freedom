@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdint>
+
 #include "core/body.hpp"
 #include "core/damage.hpp"
 #include "core/planes.hpp"
@@ -20,8 +22,15 @@ struct ScoreParams {
     float chain_window_s = 20.0f; // a kill within this of the last keeps the chain
     float chain_step = 0.5f;      // and raises the multiplier by this
     float chain_max = 4.0f;
-    float condition_bonus = 0.5f; // getting home undamaged adds this share
-    float wave_bonus = 0.1f;      // and each wave flown in, this share
+    // Landing adds a share by how damaged you got home (design/base.md), and each wave flown.
+    float tier_untouched = 0.5f; // "Untouchable": not a scratch
+    float tier_scratch = 0.1f;   // "Just a Scratch": under 20% of your hit points lost
+    float tier_torn = 0.25f;     // "Battle Torn": under 40%
+    float tier_pieces = 0.5f;    // "Shot to Pieces": under 60%
+    float tier_beyond = 1.0f;    // "Beyond Repair": 60% or more
+    float wave_bonus = 0.1f;
+    float sos_share = 0.5f;    // an SOS landing banks this share of it all
+    float escort_share = 0.5f; // your escort's kills pay this share, outside your chain
 
     friend constexpr bool operator==(const ScoreParams&, const ScoreParams&) = default;
 };
@@ -50,21 +59,38 @@ void score_gun(RunScore& s, bool heavy, const ScoreParams& p) noexcept;
 // One tick, after the world's step: the chain's clock, new waves and the player's kills.
 void score_tick(RunScore& s, const World& w, const ScoreParams& p, float dt) noexcept;
 
-// How whole a plane is, 0 to 1: its parts' HP, less the share of the pilot's wounds.
-[[nodiscard]] float condition_of(const Body& b, const DamageParams& d) noexcept;
+// How damaged you got home, by share of your hit points lost.
+enum class DamageTier : std::uint8_t { Untouchable, Scratch, Torn, Pieces, Beyond };
+[[nodiscard]] DamageTier tier_of(float damage_share) noexcept;
+[[nodiscard]] const char* tier_name(DamageTier t) noexcept; // "UNTOUCHABLE"
+[[nodiscard]] float tier_bonus(DamageTier t, const ScoreParams& p) noexcept;
 
 // Home: flown off the south edge, not falling out of control.
 [[nodiscard]] bool got_home(const Body& b) noexcept;
 
-// What a finished run earns.
+// What a sortie earns when it ends.
 struct Payout {
     bool banked = false; // got home
+    bool sos = false;    // on an SOS landing: a share of it is banked
     int points = 0;      // from kills
-    float condition_share = 0.0f;
+    DamageTier tier = DamageTier::Untouchable;
+    float tier_share = 0.0f;
     float wave_share = 0.0f;
-    int total = 0; // points with the bonuses; 0 if not banked
+    int total = 0; // what's banked: points with the bonuses; 0 if not got home
 };
 [[nodiscard]] Payout payout(const RunScore& s, const Body& b, const DamageParams& d,
-                            const ScoreParams& p) noexcept;
+                            const ScoreParams& p, bool sos = false) noexcept;
+
+// A run over all its sorties (design/base.md).
+struct RunTally {
+    int fighters = 0; // shot down
+    int bombers = 0;
+    int landings = 0;
+    int banked = 0; // over every landing
+
+    friend constexpr bool operator==(const RunTally&, const RunTally&) = default;
+};
+// A sortie over: its kills join the tally, and what it banked if it got home.
+void add_sortie(RunTally& t, const RunScore& s, const Payout& p) noexcept;
 
 } // namespace wof

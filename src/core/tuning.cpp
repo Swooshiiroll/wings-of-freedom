@@ -26,7 +26,7 @@ struct IntKey {
 };
 
 // Every value, in the file's order. The int ranges match validate(GroundParams&).
-constexpr std::array<FloatKey, 150> kFloats = {{
+constexpr std::array<FloatKey, 164> kFloats = {{
     {"Camera: how far ahead it looks (u), and how fast that swings round after a turn (per s)",
      "camera.lead_u", [](Tuning& t) -> float& { return t.camera.lead_u; }, 0.0f, 400.0f},
     {nullptr, "camera.lead_ease", [](Tuning& t) -> float& { return t.camera.lead_ease; }, 0.1f,
@@ -139,6 +139,25 @@ constexpr std::array<FloatKey, 150> kFloats = {{
      "look.scorch_fade_s", [](Tuning& t) -> float& { return t.look.scorch_fade_s; }, 0.1f, 3600.0f},
     {nullptr, "look.zoom_at_ceiling", [](Tuning& t) -> float& { return t.look.zoom_at_ceiling; },
      0.1f, 1.0f},
+    {"Base visits: the runway closes this long after a take-off (s), longer by this for each "
+     "bomber through; the strip warns this many seconds' flying out; the SOS escort arrives "
+     "after (s) and stays after an SOS take-off (s), appearing this far south (u), and goes for "
+     "enemies this near you (u); you take off this far north of the edge (u)",
+     "base.closed_s", [](Tuning& t) -> float& { return t.rules.base.closed_s; }, 0.0f, 3600.0f},
+    {nullptr, "base.bomber_delay_s",
+     [](Tuning& t) -> float& { return t.rules.base.bomber_delay_s; }, 0.0f, 600.0f},
+    {nullptr, "base.warning_s", [](Tuning& t) -> float& { return t.rules.base.warning_s; }, 0.0f,
+     600.0f},
+    {nullptr, "base.sos_escort_s", [](Tuning& t) -> float& { return t.rules.base.sos_escort_s; },
+     0.0f, 600.0f},
+    {nullptr, "base.escort_after_s",
+     [](Tuning& t) -> float& { return t.rules.base.escort_after_s; }, 0.0f, 600.0f},
+    {nullptr, "base.escort_behind_u",
+     [](Tuning& t) -> float& { return t.rules.base.escort_behind_u; }, 0.0f, 5000.0f},
+    {nullptr, "base.cover_range_u", [](Tuning& t) -> float& { return t.rules.base.cover_range_u; },
+     0.0f, 10000.0f},
+    {nullptr, "base.takeoff_u", [](Tuning& t) -> float& { return t.rules.base.takeoff_u; }, 10.0f,
+     5000.0f},
     {"Cockpit damage: a mark for each of this share of your hit points lost; the share of marks "
      "that crack a gauge; from this damage the panel tears rather than holes; a cracked gauge's "
      "faults worsen at these two",
@@ -270,8 +289,20 @@ constexpr std::array<FloatKey, 150> kFloats = {{
      0.0f, 10.0f},
     {nullptr, "score.chain_max", [](Tuning& t) -> float& { return t.rules.score.chain_max; }, 1.0f,
      100.0f},
-    {nullptr, "score.condition_bonus",
-     [](Tuning& t) -> float& { return t.rules.score.condition_bonus; }, 0.0f, 10.0f},
+    {nullptr, "score.tier_untouched",
+     [](Tuning& t) -> float& { return t.rules.score.tier_untouched; }, 0.0f, 10.0f},
+    {nullptr, "score.tier_scratch", [](Tuning& t) -> float& { return t.rules.score.tier_scratch; },
+     0.0f, 10.0f},
+    {nullptr, "score.tier_torn", [](Tuning& t) -> float& { return t.rules.score.tier_torn; }, 0.0f,
+     10.0f},
+    {nullptr, "score.tier_pieces", [](Tuning& t) -> float& { return t.rules.score.tier_pieces; },
+     0.0f, 10.0f},
+    {nullptr, "score.tier_beyond", [](Tuning& t) -> float& { return t.rules.score.tier_beyond; },
+     0.0f, 10.0f},
+    {nullptr, "score.sos_share", [](Tuning& t) -> float& { return t.rules.score.sos_share; }, 0.0f,
+     1.0f},
+    {nullptr, "score.escort_share", [](Tuning& t) -> float& { return t.rules.score.escort_share; },
+     0.0f, 1.0f},
     {nullptr, "score.wave_bonus", [](Tuning& t) -> float& { return t.rules.score.wave_bonus; },
      0.0f, 10.0f},
     {"Upgrades: top speed and climb with the engine, endurance with the tank (each times this); "
@@ -367,7 +398,9 @@ constexpr std::array<FloatKey, 150> kFloats = {{
      [](Tuning& t) -> float& { return t.rules.autotarget.stall_margin; }, 1.0f, 3.0f},
 }};
 
-constexpr std::array<IntKey, 66> kInts = {{
+constexpr std::array<IntKey, 67> kInts = {{
+    {"The SOS escort's fighters", "base.escorts",
+     [](Tuning& t) -> int& { return t.rules.base.escorts; }, 0, 8},
     {"Waves: enemy fighters in the air at once, at most", "wave.max_alive",
      [](Tuning& t) -> int& { return t.rules.wave.max_alive; }, 1, 64},
     {"Waves: the enemy's fighters move up a stage of its aircraft tree every this many waves",

@@ -30,6 +30,7 @@ struct InputCommand {
     bool next_wave = false;    // pressed this tick: call the next wave (design/flight.md, Waves)
     bool extinguish = false;   // pressed this tick: the fire extinguisher (design/damage.md)
     AutoLevel level = AutoLevel::On;
+    bool sos = false; // pressed this tick: open the closed runway and call the escort
 
     friend constexpr bool operator==(const InputCommand&, const InputCommand&) = default;
 };

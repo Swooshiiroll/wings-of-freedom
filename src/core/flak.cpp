@@ -25,11 +25,6 @@ constexpr std::array<std::array<FlakStats, kFlakKinds>, 2> kStats = {{
       {"8.8 cm Flak 18", 18.0f, 14.0f, 520.0f, 400.0f, 45.0f, 400.0f, 16.0f}}},
 }};
 
-[[nodiscard]] bool piloted(const World& w, std::size_t body) noexcept {
-    return std::any_of(w.pilots.begin(), w.pilots.end(),
-                       [body](const Pilot& p) { return p.body == static_cast<int>(body); });
-}
-
 void add_gun(FlakField& f, FlakKind kind, const FlakPlace& at, float spread, Rng& rng) {
     const float a = rng.next_float() * 2.0f * std::numbers::pi_v<float>;
     const float d = std::sqrt(rng.next_float()) * spread;
@@ -75,7 +70,7 @@ void apply_wave(FlakField& f, const FlakParams& p, int n, Rng& rng) {
     const float len2 = dx * dx + dy * dy;
     for (const Pilot& other : w.pilots) {
         const Body& o = w.bodies[static_cast<std::size_t>(other.body)];
-        if (o.outcome != Outcome::Flying || len2 <= 0.0f) {
+        if (other.friendly || o.outcome != Outcome::Flying || len2 <= 0.0f) {
             continue;
         }
         const float t = ((o.x - gx) * dx + (o.y - gy) * dy) / len2;
@@ -97,12 +92,13 @@ void fire(World& w, const Rules& rules, std::size_t index) {
     const FlakParams& p = rules.flak;
     g.wait_s -= kTickSeconds;
 
-    // The nearest player in range and low enough.
+    // The nearest player or escort in range and low enough.
     int target = -1;
     float nearest = s.range_u;
     for (std::size_t j = 0; j < w.bodies.size(); ++j) {
         const Body& o = w.bodies[j];
-        if (o.outcome != Outcome::Flying || o.z > s.reach_u || piloted(w, j)) {
+        if (o.outcome != Outcome::Flying || o.z > s.reach_u ||
+            team_of(w, static_cast<int>(j)) == Team::Enemy) {
             continue;
         }
         const float d = std::hypot(o.x - g.x, o.y - g.y);

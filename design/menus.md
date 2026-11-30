@@ -13,8 +13,8 @@ TITLE ──► Campaign ──► CAMPAIGN (Escalation) ──► PLANE SCREEN 
 - **Title:** a plain dark screen (an animated opener comes later) with **Campaign**,
   **Multiplayer (in-development)**, **Training**, **Options** and **Exit**. Up/Down and Enter, or
   the mouse. Esc does nothing here; only Exit quits.
-- **Campaign:** its modes, so far **Escalation** (waves that keep growing; get home to bank your
-  points), and Back. Esc goes back.
+- **Campaign:** its modes, so far **Escalation** (waves that keep growing; land at base to bank your
+  points, `base.md`), and Back. Esc goes back.
 
 ## The plane screen
 
@@ -34,7 +34,9 @@ upgrades.
 ## Getting back
 
 - The pause menu has **Main menu**. In a campaign run it asks for a second press, as the run's
+  unbanked
   points are lost. **Quit game** stays.
+- **At base** (`base.md`) the panel has Take off, Shop and Stand down. Esc doesn't close it.
 - After a run, Enter goes to the plane screen; R flies again.
 
 ## Options, Display

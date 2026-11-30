@@ -2,6 +2,8 @@
 
 #include <array>
 #include <cstdint>
+#include <string>
+#include <vector>
 
 #include "core/planes.hpp"
 #include "core/settings.hpp"
@@ -19,7 +21,9 @@ enum class MenuPage : std::uint8_t {
     Controls,
     Training,
     Upgrades,
-    Display
+    Display,
+    Base, // landed: take off, shop or stand down (design/base.md)
+    Shop  // upgrades for the plane you're flying
 };
 
 enum class MenuInput : std::uint8_t {
@@ -42,6 +46,9 @@ enum class MenuAction : std::uint8_t {
     StartTraining, // fly the range
     LeaveTraining, // back to the plane screen
     MainMenu,      // to the title screen
+    TakeOff,       // fly out again from base
+    StandDown,     // end the run at base
+    Buy,           // the Shop row: buy that upgrade
 };
 
 // The rows of each page. The pause page's are for a mission; in training it has more (PauseItem).
@@ -102,6 +109,11 @@ enum OptionsRow : int {
     kOptionsBack,
     kOptionsRows
 };
+// At base: a campaign run's rows. In training: Take off, then Leave training.
+enum BaseRow : int { kBaseTakeOff, kBaseShop, kBaseStandDown, kBaseRows };
+// The shop: one row per upgrade, then Back.
+inline constexpr int kShopBack = kUpgrades;
+inline constexpr int kShopRows = kUpgrades + 1;
 // Controls: one row per action, then reset and back.
 inline constexpr int kControlsReset = static_cast<int>(kActions);
 inline constexpr int kControlsBack = static_cast<int>(kActions) + 1;
@@ -119,6 +131,13 @@ struct Menu {
     bool from_title = false;   // the options, opened from the title screen
     bool confirm_main = false; // Main menu pressed once in a campaign run: its points are lost
     Nation home = Nation::US;  // the hangar's nation: whose first fighter training starts with
+    bool sos_landing = false;  // at base after an SOS: no shop
+    int shop_confirm = -1;     // the shop row pressed once
+    std::vector<std::string> report;      // at base: what the sortie earned
+    std::vector<std::string> shop_labels; // the shop's rows, filled by the front end
+    std::vector<std::string> shop_values;
+    std::vector<char> shop_open; // 1: you can buy it now; the rest are dimmed
+    std::string shop_note;       // under the shop: your points
 };
 
 // What a pause row does, and the row of an item.
@@ -127,6 +146,8 @@ struct Menu {
 
 // The pause page.
 void open_menu(Menu& m) noexcept;
+// The base panel, after landing.
+void open_base(Menu& m, bool sos_landing);
 // Training Options, before flying.
 void open_training(Menu& m, Nation home) noexcept;
 // The options, from the title screen: Back closes them.

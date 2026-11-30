@@ -268,7 +268,7 @@ int count(const Canvas& c, Colour colour, ArtRect in) {
 
 TEST_CASE("Every damage picture the game asks for is shipped") {
     const std::vector<std::string> names = damage_art_names();
-    CHECK(names.size() == 32);
+    CHECK(names.size() == 36); // with the runway dial's small cracks
     for (const std::string& name : names) {
         CAPTURE(name);
         CHECK(std::filesystem::exists(assets() / "damage" / (name + ".png")));

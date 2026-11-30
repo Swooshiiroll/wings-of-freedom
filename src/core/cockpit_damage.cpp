@@ -19,8 +19,8 @@ constexpr std::array<Spot, 13> kHoleSpots = {{{110, 36},
                                               {140, 36},
                                               {172, 60},
                                               {190, 60},
-                                              {240, 59},
-                                              {258, 60},
+                                              {270, 60},
+                                              {378, 62},
                                               {282, 59},
                                               {300, 60},
                                               {320, 56},
@@ -29,7 +29,7 @@ constexpr std::array<Spot, 13> kHoleSpots = {{{110, 36},
                                               {390, 62},
                                               {36, 34}}};
 constexpr std::array<Spot, 6> kTearSpots = {
-    {{178, 59}, {250, 59}, {292, 59}, {322, 56}, {386, 54}, {126, 36}}};
+    {{178, 59}, {36, 52}, {292, 59}, {322, 56}, {386, 54}, {126, 36}}};
 
 constexpr int kPanelVariants = 3;
 constexpr int kNeedleStick = 180; // ticks: a stuck gauge's spells
@@ -78,6 +78,8 @@ using Reading = std::array<float, 3>;
         return {f(s.ammo[0].rounds), f(s.ammo[1].rounds), f(s.ammo[2].rounds)};
     case Gauge::Bombs:
         return {f(s.bombs), 0.0f, 0.0f};
+    case Gauge::Runway:
+        return {s.runway_closed_s, 0.0f, 0.0f};
     }
     return {};
 }
@@ -130,28 +132,13 @@ void write(PanelState& s, Gauge g, const Reading& v) noexcept {
     case Gauge::Bombs:
         s.bombs = n(v[0]);
         break;
+    case Gauge::Runway:
+        s.runway_closed_s = v[0];
+        break;
     }
 }
 
 } // namespace
-
-float damage_share(const Body& b, const DamageParams& d) noexcept {
-    const bool twin = b.damage.engines > 1;
-    const float pilot = d.wound_damage * static_cast<float>(d.pilot_wounds);
-    const float whole =
-        d.engine_hp * (twin ? 2.0f : 1.0f) + d.wing_hp * 2.0f + d.fuselage_hp + d.tail_hp + pilot;
-    if (whole <= 0.0f) {
-        return 0.0f;
-    }
-    const auto left = [](float hp, float max) { return std::clamp(hp, 0.0f, max); };
-    float have = left(b.damage.engine, d.engine_hp) + left(b.damage.left_wing, d.wing_hp) +
-                 left(b.damage.right_wing, d.wing_hp) + left(b.damage.fuselage, d.fuselage_hp) +
-                 left(b.damage.tail, d.tail_hp) + left(pilot - b.damage.pilot, pilot);
-    if (twin) {
-        have += left(b.damage.engine2, d.engine_hp);
-    }
-    return std::clamp((whole - have) / whole, 0.0f, 1.0f);
-}
 
 bool wrecked(const Body& b) noexcept {
     switch (b.outcome) {

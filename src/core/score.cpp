@@ -48,43 +48,91 @@ void score_tick(RunScore& s, const World& w, const ScoreParams& p, float dt) noe
     for (const Event& e : w.events) {
         if (e.kind == EventKind::WaveArrived) {
             ++s.waves;
-        } else if (e.kind == EventKind::EnemyDown && e.by == 0) {
+        } else if (e.kind == EventKind::EnemyDown) {
             const Body& b = w.bodies[static_cast<std::size_t>(e.who)];
-            score_kill(s, plane_type(b.type).role, p);
+            if (e.by == 0) {
+                score_kill(s, plane_type(b.type).role, p);
+            } else { // your escort's: a share, and no part of your chain or tally
+                const int base =
+                    plane_type(b.type).role == Role::Bomber ? p.bomber_points : p.fighter_points;
+                s.points +=
+                    static_cast<int>(std::lround(static_cast<float>(base) * p.escort_share));
+            }
         } else if (e.kind == EventKind::FlakDown && e.by == 0) {
             score_gun(s, e.damage > 0.5f, p);
         }
     }
 }
 
-float condition_of(const Body& b, const DamageParams& d) noexcept {
-    const float full = static_cast<float>(b.damage.engines) * d.engine_hp + 2.0f * d.wing_hp +
-                       d.fuselage_hp + d.tail_hp;
-    const float parts = full > 0.0f ? std::clamp(total_hp(b) / full, 0.0f, 1.0f) : 0.0f;
-    const float pilot = d.pilot_wounds > 0
-                            ? std::clamp(1.0f - static_cast<float>(b.damage.wounds) /
-                                                    static_cast<float>(d.pilot_wounds),
-                                         0.0f, 1.0f)
-                            : 1.0f;
-    return parts * pilot;
+DamageTier tier_of(float share) noexcept {
+    if (share <= 0.0005f) {
+        return DamageTier::Untouchable;
+    }
+    return share < 0.2f   ? DamageTier::Scratch
+           : share < 0.4f ? DamageTier::Torn
+           : share < 0.6f ? DamageTier::Pieces
+                          : DamageTier::Beyond;
+}
+
+const char* tier_name(DamageTier t) noexcept {
+    switch (t) {
+    case DamageTier::Untouchable:
+        return "UNTOUCHABLE";
+    case DamageTier::Scratch:
+        return "JUST A SCRATCH";
+    case DamageTier::Torn:
+        return "BATTLE TORN";
+    case DamageTier::Pieces:
+        return "SHOT TO PIECES";
+    case DamageTier::Beyond:
+        return "BEYOND REPAIR";
+    }
+    return "?";
+}
+
+float tier_bonus(DamageTier t, const ScoreParams& p) noexcept {
+    switch (t) {
+    case DamageTier::Untouchable:
+        return p.tier_untouched;
+    case DamageTier::Scratch:
+        return p.tier_scratch;
+    case DamageTier::Torn:
+        return p.tier_torn;
+    case DamageTier::Pieces:
+        return p.tier_pieces;
+    case DamageTier::Beyond:
+        return p.tier_beyond;
+    }
+    return 0.0f;
 }
 
 bool got_home(const Body& b) noexcept {
     return b.outcome == Outcome::ReturnedHome && !b.damage.going_down;
 }
 
-Payout payout(const RunScore& s, const Body& b, const DamageParams& d,
-              const ScoreParams& p) noexcept {
+Payout payout(const RunScore& s, const Body& b, const DamageParams& d, const ScoreParams& p,
+              bool sos) noexcept {
     Payout r;
     r.banked = got_home(b);
+    r.sos = sos;
     r.points = s.points;
-    r.condition_share = p.condition_bonus * condition_of(b, d);
+    r.tier = tier_of(damage_share(b, d));
+    r.tier_share = tier_bonus(r.tier, p);
     r.wave_share = p.wave_bonus * static_cast<float>(s.waves);
     if (r.banked) {
-        r.total = static_cast<int>(
-            std::lround(static_cast<float>(s.points) * (1.0f + r.condition_share + r.wave_share)));
+        const float whole = static_cast<float>(s.points) * (1.0f + r.tier_share + r.wave_share);
+        r.total = static_cast<int>(std::lround(whole * (sos ? p.sos_share : 1.0f)));
     }
     return r;
+}
+
+void add_sortie(RunTally& t, const RunScore& s, const Payout& p) noexcept {
+    t.fighters += s.fighters;
+    t.bombers += s.bombers;
+    if (p.banked) {
+        ++t.landings;
+        t.banked += p.total;
+    }
 }
 
 } // namespace wof

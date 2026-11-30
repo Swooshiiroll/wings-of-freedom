@@ -34,10 +34,6 @@ struct CockpitParams {
     friend constexpr bool operator==(const CockpitParams&, const CockpitParams&) = default;
 };
 
-// The share of its hit points a plane has lost, the pilot's wounds counted in: 0 whole, 1 gone.
-// `d` is the plane's own damage numbers.
-[[nodiscard]] float damage_share(const Body& b, const DamageParams& d) noexcept;
-
 // Shot down: going down, or its flight ended any way but getting home.
 [[nodiscard]] bool wrecked(const Body& b) noexcept;
 

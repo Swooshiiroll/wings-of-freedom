@@ -57,6 +57,7 @@ are separate parts.
 | Tachometer | follows the throttle over its whole sweep (0-3,000 rpm), first tick to last; 0 with the engine out; a second needle on twins |
 | Fuel | empty to full |
 | Oil pressure | falls with engine damage, flutters when critical; a needle per engine |
+| Runway timer | the small dial by the tachometer: how long the runway stays closed (`base.md`), with a lamp: green open, yellow closed with an SOS to call, red closed with it used |
 | Clock | main hands: the computer's time of day; inner dial: time since the run started (owner) |
 | Ammunition | drum counters per gun type (owner) |
 | Bombs | a lamp per bomb still on the rack |

@@ -38,13 +38,13 @@ A starter is much slower than the types it meets from wave 5.
   chains. Light and heavy plane types get their own values later.
 - **Chains:** a kill within **20 s** of the last raises the multiplier by **0.5** (x1, x1.5, x2 …
   up to **x4**). 20 s without a kill resets it.
-- **Banking:** points count **only if you get home** off the south edge. Otherwise that run's points
-  are lost. Quitting or restarting loses them too. A plane going down isn't "home".
-- **Home bonus**, added together:
-  - up to **+50%** for your plane's condition;
-  - **+10%** for each wave you were still flying in.
+- **Banking:** points are banked **each time you land** at base (`base.md`). Dying loses what you
+  earned since your last landing; quitting or restarting does too. A plane going down isn't "home".
+- **Landing bonus**, added together:
+  - by how damaged you are: **+50%** untouched, else **+10%** to **+100%** (the tiers, `base.md`);
+  - **+10%** for each wave that arrived since you took off.
+- An **SOS landing** banks half.
 - **Separate** US and German points.
-- **Condition** is the share of the airframe's HP left, times the share of the pilot unhurt.
 - **Waves flown** are the waves that arrived while you were flying.
 - The dashboard shows this run's points and the chain.
 - **Prices (start):** a step 2 fighter **3,000** (2-3 good runs), step 3 **8,000**. Upgrades: guns
@@ -90,8 +90,10 @@ damage to your pilot (the P-36's also halves fuel leaks). Tanks can't be dropped
   - Buying and resetting take **two presses**; moving away cancels.
   - **Reset progress** erases the nation shown, not the other.
   - Choosing a plane you own makes it the one you fly.
-- **Run summary:** how it ended, time, kills, points and bonus, then **banked** or **lost**. Enter
-  goes to the hangar; R flies again.
+- **At base** (`base.md`): the sortie's report and what it banked, then Take off, Shop or Stand
+  down.
+- **Run summary:** how it ended, time, kills, what was lost, your landings and the total banked.
+  Enter goes to the hangar; R flies again.
 - The **dashboard strip** shows the wave, kills, this run's points and the chain. (The gun aim and
   auto-leveling words left it to make room; F3 shows the new aim for a moment.)
 - Progress is saved in `progress.txt` next to the game, which the updater keeps. It's saved after

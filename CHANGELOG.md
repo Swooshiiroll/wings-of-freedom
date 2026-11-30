@@ -12,8 +12,8 @@ square of farmland, north straight up.
 
 - **Your aircraft tree:** P-12E, P-26A and P-36A (US) or Ar 65E, He 51B and Bf 109B (Germany),
   with their real stats. You start in the first and earn the others, and eight upgrades for each.
-- **Points** from kills and destroyed flak count only if you get home off the south edge, with
-  bonuses for your plane's condition and the waves you flew.
+- **Points** from kills and destroyed flak are banked each time you land (fly off the south edge),
+  with bonuses for how damaged you got home and the waves you flew; then take off again.
 - **Enemy fighters** in waves, growing up their own tree. The next waits until you've dealt with
   the last (or call it after 3 minutes).
 - **Enemy bombers** every 3rd wave, heading for your base, with gunners and later escorts.
@@ -22,7 +22,7 @@ square of farmland, north straight up.
 - **A cockpit dashboard**, and a pause menu with key rebinding and aim options.
 
 **Keys:** Left/Right turn, Up dive, Down climb, Shift/Ctrl throttle, Z guns, X bombs, C switch
-heavy weapon, F fire extinguisher, N next wave (when offered), T next target, + / - zoom, Esc menu. **Updating:** run `update-game.cmd` (Windows) or `update-game.sh` (Linux, Steam
+heavy weapon, F fire extinguisher, N next wave (when offered), T next target, P SOS, + / - zoom, Esc menu. **Updating:** run `update-game.cmd` (Windows) or `update-game.sh` (Linux, Steam
 Deck) in the game's folder.
 
 The lines below are in the order built; later ones replace earlier ones.
@@ -33,6 +33,7 @@ The lines below are in the order built; later ones replace earlier ones.
 - `design/planes.md`: real planes, nations and eras; the v0.1 roster (P-26A, He 51B, B-10B, He 111B-2) with sources and the scale; `game.md` and `flight.md` reworked to match (30,000 ft ceiling with the ground zooming out, guns by calibre, twin engines, choosing your nation).
 
 ### Added
+- Escalation runs go on after you fly home: you land, are fully serviced, shop for upgrades and take off again, and points are banked at every landing with a bonus for how damaged you got home. The runway then closes for 2 minutes (a new timer dial and lamp); P sends an SOS that opens it and calls four fighters to cover you. `tuning.txt` is format 10: an older one is kept as `tuning-format9.txt`.
 - A plane you shoot down loses its arrow straight away, instead of keeping it while it falls.
 - The cockpit shows damage: cracked gauges that jitter, cut out and stick, bullet holes and torn metal on the panel, and when you're shot down a shattered canopy you can see through and a wrecked dashboard. Options: Cockpit damage (Full, Looks only, Off). `tuning.txt` format 9.
 - The RPM gauge now swings its whole range with the throttle: closed on the first tick, wide open on the last.

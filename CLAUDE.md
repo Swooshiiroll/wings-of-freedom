@@ -120,7 +120,8 @@ Logs go to `out/`.
   `--targets` set up the shot (the first wave arrives at 10 s, so `--ticks 600` or more shows
   enemies). `--sprite-sheet out/sheet.png` saves every baked pose of your plane, at
   `--sprite-scale PCT`. Shots and sheets skip the title and the hangar, and never save
-  progress. `--menu pause|options|display|controls` shows a menu page over the shot; `--menu hangar`
+  progress. `--menu pause|options|display|controls|base|shop` shows a menu page over the shot (base and shop
+  land you first), `--runway S` closes the runway and `--sos` calls the SOS; `--menu hangar`
   (with `--points N` or `--unlock-all`) shows the hangar, `--menu title|modes|training-hangar`
   those screens. `--training` flies the practice range
   (`--range fighters=3,flak=mg` sets it up; `--menu training|upgrades` shows its setup). Shots

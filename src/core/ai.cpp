@@ -182,11 +182,15 @@ void dodge(Pilot& p, const World& world, const Rules& rules, const Body& self, W
     return true;
 }
 
-// Another AI's plane close enough in front to be in the way of this one's rounds.
+// Another AI's plane close enough in front to be in the way of this one's rounds. (An escort's
+// rounds pass through its own side.)
 [[nodiscard]] bool friend_in_line(const World& w, const Pilot& p, const Body& self,
                                   float range) noexcept {
+    if (p.friendly) {
+        return false;
+    }
     for (const Pilot& other : w.pilots) {
-        if (other.body == p.body) {
+        if (other.body == p.body || other.friendly) {
             continue;
         }
         const Body& o = w.bodies[static_cast<std::size_t>(other.body)];
@@ -204,7 +208,66 @@ void dodge(Pilot& p, const World& world, const Rules& rules, const Body& self, W
     return false;
 }
 
+[[nodiscard]] bool fighting_fit(const Body& b) noexcept {
+    return b.outcome == Outcome::Flying && !b.damage.going_down;
+}
+
+// An enemy fighter's choice: you or an escort of yours, whichever is nearer.
+[[nodiscard]] int nearest_foe(const World& w, const Body& self) noexcept {
+    int pick = 0;
+    float best = 1e12f;
+    for (std::size_t i = 0; i < w.bodies.size(); ++i) {
+        const Body& o = w.bodies[i];
+        if (!fighting_fit(o) || team_of(w, static_cast<int>(i)) == Team::Enemy) {
+            continue;
+        }
+        const float d = std::hypot(o.x - self.x, o.y - self.y);
+        if (d < best) {
+            best = d;
+            pick = static_cast<int>(i);
+        }
+    }
+    return pick;
+}
+
+// An escort's choice: the enemy plane nearest the player it covers, within `range`; -1 for none.
+[[nodiscard]] int threat_to(const World& w, const Body& player, float range) noexcept {
+    int pick = -1;
+    float best = range;
+    for (const Pilot& other : w.pilots) {
+        const Body& o = w.bodies[static_cast<std::size_t>(other.body)];
+        if (other.friendly || !fighting_fit(o)) {
+            continue;
+        }
+        const float d = std::hypot(o.x - player.x, o.y - player.y);
+        if (d < best) {
+            best = d;
+            pick = other.body;
+        }
+    }
+    return pick;
+}
+
 } // namespace
+
+Team team_of(const World& w, int body) noexcept {
+    if (body < 0) {
+        return Team::Enemy;
+    }
+    for (const Pilot& p : w.pilots) {
+        if (p.body == body) {
+            return p.friendly ? Team::Escort : Team::Enemy;
+        }
+    }
+    return Team::Player;
+}
+
+bool spared(const World& w, int shooter, int body) noexcept {
+    const Team from = team_of(w, shooter);
+    const Team to = team_of(w, body);
+    return (from == Team::Escort && to != Team::Enemy) ||
+           (from == Team::Player && to == Team::Escort);
+}
 
 const char* style_name(Style s) noexcept {
     switch (s) {
@@ -271,6 +334,15 @@ InputCommand ai_command(Pilot& p, const World& world, const Rules& rules, Rng& r
     if (self.outcome != Outcome::Flying || self.damage.going_down) {
         return c;
     }
+    // Who it's after: an enemy fighter picks again when it next looks; your escort goes for
+    // whatever threatens you.
+    int threat = -1;
+    if (p.duty == Duty::Cover) {
+        threat = threat_to(world, world.bodies.front(), rules.base.cover_range_u);
+        p.target = threat >= 0 ? threat : 0;
+    } else if (p.duty != Duty::Bomb && p.look_s <= kTickSeconds) {
+        p.target = nearest_foe(world, self);
+    }
     const Body& target = world.bodies[static_cast<std::size_t>(p.target)];
     const PlaneRules& plane = plane_of(rules, self);
     const AiParams& a = rules.ai;
@@ -290,6 +362,42 @@ InputCommand ai_command(Pilot& p, const World& world, const Rules& rules, Rng& r
         keep_flying(p, self, plane, a, w); // not into the ground
         command(w, to_axis(1.0f));
         return c;
+    }
+
+    // Your escort: home when it's time, else on station by you until there's something to fight.
+    if (p.duty == Duty::Cover) {
+        if (p.leaving) {
+            Wish w{180.0f, 0.0f, false, false};
+            p.doing = Phase::Return;
+            keep_flying(p, self, plane, a, w);
+            command(w, to_axis(1.0f));
+            return c;
+        }
+        if (threat < 0) {
+            const Body& me = world.bodies.front();
+            const float h = me.heading_deg * kToRad;
+            // Never past the edges: you fly home over the south one, your escort doesn't.
+            const float inside = a.edge_margin_u;
+            const float tx =
+                std::clamp(me.x + std::sin(h) * p.station_ahead_u + std::cos(h) * p.station_right_u,
+                           inside, static_cast<float>(kMapWidthU) - inside);
+            const float ty =
+                std::clamp(me.y + std::cos(h) * p.station_ahead_u - std::sin(h) * p.station_right_u,
+                           inside, static_cast<float>(kMapDepthU) - inside);
+            const float dx = tx - self.x;
+            const float dy = ty - self.y;
+            const float along = dx * std::sin(h) + dy * std::cos(h);
+            const float want = along > 20.0f    ? plane.flight.max_level_u_s
+                               : along < -20.0f ? me.speed_u_s * 0.8f
+                                                : me.speed_u_s;
+            Wish w{std::hypot(dx, dy) > 100.0f ? bearing(dx, dy) : me.heading_deg,
+                   climb_pitch(me.z + 15.0f - self.z), false, false};
+            p.doing = Phase::Guard;
+            dodge(p, world, rules, self, w);
+            keep_flying(p, self, plane, a, w);
+            command(w, throttle_for(self.speed_u_s, want));
+            return c;
+        }
     }
 
     // A bomber holds its course, height and speed whatever happens (design/flight.md, Bombers).

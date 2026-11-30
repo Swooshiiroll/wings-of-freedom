@@ -1,6 +1,7 @@
 # Pure C++20 simulation core: no SDL, no I/O. Unit tests link only this.
 add_library(wof_core STATIC
   ai.cpp
+  base.cpp
   camera.cpp
   canopy.cpp
   cockpit_damage.cpp

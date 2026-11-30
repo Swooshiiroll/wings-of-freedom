@@ -21,11 +21,6 @@ constexpr float kToRad = std::numbers::pi_v<float> / 180.0f;
     return w - 180.0f;
 }
 
-[[nodiscard]] bool is_piloted(const World& w, std::size_t body) noexcept {
-    return std::any_of(w.pilots.begin(), w.pilots.end(),
-                       [body](const Pilot& p) { return p.body == static_cast<int>(body); });
-}
-
 // Another enemy plane between the gun and the target: a gunner holds fire rather than hit it.
 [[nodiscard]] bool friend_in_way(const World& w, const Rules& rules, std::size_t self, float tx,
                                  float ty, float tz) noexcept {
@@ -36,7 +31,7 @@ constexpr float kToRad = std::numbers::pi_v<float> / 180.0f;
     for (const Pilot& other : w.pilots) {
         const auto i = static_cast<std::size_t>(other.body);
         const Body& o = w.bodies[i];
-        if (i == self || o.outcome != Outcome::Flying || len2 <= 0.0f) {
+        if (i == self || other.friendly || o.outcome != Outcome::Flying || len2 <= 0.0f) {
             continue;
         }
         const float t = ((o.x - b.x) * dx + (o.y - b.y) * dy) / len2;
@@ -95,12 +90,13 @@ void fire_gunners(World& w, std::size_t body, Pilot& pilot, const Rules& rules) 
             s.burst_s += std::max(kTickSeconds, s.firing ? p.burst_s : p.pause_s);
         }
 
-        // The nearest player in the arc.
+        // The nearest player or escort in the arc.
         int target = -1;
         float nearest = 0.0f;
         for (std::size_t j = 0; j < w.bodies.size(); ++j) {
             const Body& o = w.bodies[j];
-            if (j == body || o.outcome != Outcome::Flying || is_piloted(w, j)) {
+            if (j == body || o.outcome != Outcome::Flying ||
+                team_of(w, static_cast<int>(j)) == Team::Enemy) {
                 continue;
             }
             const float dx = o.x - self.x;

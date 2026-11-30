@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "core/ai.hpp"
+#include "core/base.hpp"
 #include "core/body.hpp"
 #include "core/damage.hpp"
 #include "core/flak.hpp"
@@ -65,6 +66,7 @@ struct Rules {
     ScoreParams score;
     Prices price;
     AutoTargetParams autotarget;
+    BaseParams base;
     // Game options (settings.txt), not tuning: how the players' and the AI pilots' rounds judge
     // height.
     HeightRule height_rule = HeightRule::Forgiving;
@@ -105,6 +107,7 @@ struct World {
     std::vector<Pilot> pilots;   // the enemy planes' AI pilots
     WaveState waves;             // when enemies arrive, and the kill count
     FlakField flak;              // the enemy's guns on the ground
+    BaseState base;              // the runway, the SOS and the escort (design/base.md)
     Rng rng{0x5eedu};            // where hits land; seed it per run
     std::int64_t tick = 0;
 };
@@ -128,10 +131,11 @@ void debug_hits(World& w, std::size_t body, HitFrom from, float damage, int coun
 
 // The ground and the edges, after a plane has moved:
 // - touching the ground is a crash;
-// - crossing the south edge is a return to base;
+// - crossing the south edge is a landing at base, or, with the runway `closed`, starts the plane
+//   turning itself back;
 // - near the east, west or north edge a warning shows, and past one a countdown runs: flying
 //   back in stops it (it starts from the top next time), and at 0 the plane self-destructs.
-void apply_edges(Body& b, const EdgeParams& e, float dt) noexcept;
+void apply_edges(Body& b, const EdgeParams& e, float dt, bool closed = false) noexcept;
 
 // Advances the world one tick (1/60 s): the targets move, each plane flies and fires, then the
 // rounds and bombs move and hit. commands[i] drives bodies[i]; a body without a command gets no
