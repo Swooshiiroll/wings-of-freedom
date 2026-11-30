@@ -132,6 +132,7 @@ void fly(Body& b, const InputCommand& in, const FlightParams& p, const Aero& a, 
     note_engine_stop(b);
 
     if (falling) {
+        b.sinking = false;
         fall(b, p, a, dt, h.fall);
         return;
     }
@@ -182,13 +183,28 @@ void fly(Body& b, const InputCommand& in, const FlightParams& p, const Aero& a, 
     const float accel = push - drag(a, p, b.speed_u_s) - p.gravity * std::sin(pitch) - bleed;
     b.speed_u_s = std::clamp(b.speed_u_s + accel * dt, 0.0f, p.dive_limit_u_s);
 
-    // Position: along the heading at v·cos(pitch), up or down at v·sin(pitch) times the height
+    // The climb rate is where the nose points, except in a stall: then it falls under gravity,
+    // wherever the nose is, as far as a stalled plane's with its nose stall_nose_deg down; and
+    // flying again, it eases back.
+    const float pointed = b.speed_u_s * std::sin(pitch);
+    float climb = pointed;
+    if (b.stalled) {
+        const float floor = -p.stall_u_s * std::sin(std::abs(p.stall_nose_deg) * kDegToRad);
+        const float from = b.sinking ? b.climb_u_s : pointed;
+        climb = std::min(pointed, std::max(floor, from - p.gravity * dt));
+    } else if (b.sinking) {
+        climb = approach(b.climb_u_s, pointed, p.gravity * dt);
+    }
+    b.sinking = b.stalled || (b.sinking && climb != pointed);
+    b.climb_u_s = b.sinking ? climb : 0.0f;
+
+    // Position: along the heading at v·cos(pitch), up or down at the climb rate times the height
     // share (design/planes.md, Height). Speeds and energy are as they are; only height is slower.
     const float heading = b.heading_deg * kDegToRad;
     const float across = b.speed_u_s * std::cos(pitch) * dt;
     b.x += std::sin(heading) * across;
     b.y += std::cos(heading) * across;
-    b.z = std::min(b.z + b.speed_u_s * std::sin(pitch) * p.height_share * dt, p.ceiling_u);
+    b.z = std::min(b.z + climb * p.height_share * dt, p.ceiling_u);
 }
 
 } // namespace wof

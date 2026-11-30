@@ -61,7 +61,7 @@ struct AutoTargetParams {
     float throttle_heading_deg = 90.0f; // only when the enemy heads within this of your way
     float floor_ft = 1000.0f;           // below this it never pushes the nose down
     float stall_margin = 1.2f;          // below the stall speed times this it won't slow or climb
-    float takeover_s = 0.35f;           // Hard: steering away this long takes the plane back
+    float takeover_s = 0.35f;           // Hard: a held key carrying you past lets go after this
     float resume_s = 1.0f;              // and after you let go, before it holds again
 
     friend constexpr bool operator==(const AutoTargetParams&, const AutoTargetParams&) = default;
@@ -74,6 +74,8 @@ struct AssistState {
     float away_s = 0.0f; // Hard: how long you've been steering away from the target
     float wait_s = 0.0f; // Hard: standing back after you took the plane, until this runs out
     bool taken = false;
+    int last_turn = 0; // your stick last tick, to tell a fresh press from a held key
+    int last_pitch = 0;
 };
 
 // Body `me`'s command for this tick with auto-targeting's steering added to what the player asks

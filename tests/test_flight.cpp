@@ -341,3 +341,41 @@ TEST_CASE("A tight turn needs a turn and a wing that's flying; held slow it stal
     }
     CHECK(stalled);
 }
+
+TEST_CASE("A stall loses height as soon as the climb rate passes zero, nose up or not") {
+    const Rules r;
+    const PlaneRules& plane = r.planes[static_cast<std::size_t>(PlaneId::P26A)];
+    Body b = new_plane(r, PlaneId::P26A, 1000.0f, 1000.0f, 0.0f);
+    b.z = 500.0f;
+    b.pitch_deg = 40.0f;
+    b.speed_u_s = plane.flight.stall_u_s - 0.5f;
+    b.throttle = 0.0f;
+    InputCommand climb;
+    climb.pitch = kAxisFull; // holding climb can't stop it
+    float before = b.z;
+    int ticks = 0;
+    while (ticks < 2 * kTicksPerSecond) {
+        before = b.z;
+        fly(b, climb, plane.flight, plane.aero, kTickSeconds);
+        ++ticks;
+        if (b.z < before) {
+            break;
+        }
+    }
+    CHECK(b.stalled);
+    CHECK(b.z < before);
+    CHECK(b.pitch_deg > 0.0f);          // the nose is still up
+    CHECK(ticks < kTicksPerSecond / 2); // under half a second, not nearly two
+    CHECK(b.sinking);
+    // Never faster than the stalled nose's rate while the nose is higher than that.
+    const float floor = -plane.flight.stall_u_s * 0.5f;
+    CHECK(b.climb_u_s >= floor - 0.01f);
+    // Dive it out: flying again, it goes back to where the nose points.
+    InputCommand dive;
+    dive.pitch = -kAxisFull;
+    for (int i = 0; i < 4 * kTicksPerSecond; ++i) {
+        fly(b, dive, plane.flight, plane.aero, kTickSeconds);
+    }
+    CHECK_FALSE(b.stalled);
+    CHECK_FALSE(b.sinking);
+}

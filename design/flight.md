@@ -139,11 +139,15 @@ The simulation runs at a fixed **60 ticks per second**.
     150).
   - At best speed, a full circle takes about 3.6 s.
 - **Bank:** the plane banks **30°** into a turn and levels its wings after. It's for looks only.
+  Rolling shows a pose every **15°**, each for the same time (owner, 2026-11-30).
 - **Throttle:** 0-100% in steps while Shift/Ctrl is held, at **50% per second**.
 - **Stall:** below each plane's scaled real stall speed (the P-26A's **45 u/s**, about 70 mph)
   until speed is 8 u/s above it again. Height is the safety margin.
   - The nose drops on its own toward **-30°**, at **40°/s**.
   - Turn and pitch control work at **30%**.
+  - **You fall** (owner, 2026-11-30): the climb rate drops under gravity wherever the nose points,
+    so you lose height as soon as it passes zero, nose up or not. It goes as far as a stalled plane
+    with its nose 30° down. Holding climb can't stop it. Flying again, it eases back to the nose.
   - Every plane recovers with no power: low-speed drag never exceeds 80% of gravity's pull along
     the stalled nose, so it falls, picks up speed and flies again (fix, 2026-11-29).
 - **Ceiling:** above **30,000 ft (600 u)** the plane can't climb any further, and the nose is

@@ -149,6 +149,8 @@ struct Body {
     float fuel = 1.0f;        // share of a full tank
     bool engine_on = true;
     bool stalled = false;
+    bool sinking = false;           // stalled, or just recovered: not rising where the nose points
+    float climb_u_s = 0.0f;         // then: how fast it's really rising (negative: falling)
     bool edge_warning = false;      // within the warning distance of a soft edge
     float edge_countdown_s = -1.0f; // past a soft edge: time left; negative when not running
     bool turning_back = false;      // the runway is closed: turning itself back north

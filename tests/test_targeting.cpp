@@ -420,19 +420,18 @@ TEST_CASE("Hard takes hold while you steer onto the target; steering away takes 
         static_cast<void>(l.ask(AutoTargeting::Hard, right));
         CHECK(l.state.holding);
     }
-    // A tap the other way is ignored.
+    // Carried past it with that key still held: a moment's grace, then the plane is yours.
     for (int i = 0; i < ticks / 2; ++i) {
-        l.off(10.0f);
-        static_cast<void>(l.ask(AutoTargeting::Hard, left));
+        l.off(-10.0f);
+        static_cast<void>(l.ask(AutoTargeting::Hard, right));
+        CHECK(l.state.holding);
     }
     l.off(10.0f);
-    static_cast<void>(l.ask(AutoTargeting::Hard));
+    static_cast<void>(l.ask(AutoTargeting::Hard)); // let go of the key: still holding
     CHECK(l.state.holding);
-    // Held away from it, the plane is yours, exactly as you ask.
-    for (int i = 0; i < ticks + 1; ++i) {
-        l.off(10.0f);
-        static_cast<void>(l.ask(AutoTargeting::Hard, left));
-    }
+    // A key pressed away from it takes the plane at once, exactly as you ask.
+    l.off(10.0f);
+    CHECK(l.ask(AutoTargeting::Hard, left) == left);
     CHECK_FALSE(l.state.holding);
     l.off(10.0f);
     CHECK(l.ask(AutoTargeting::Hard, left) == left);

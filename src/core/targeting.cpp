@@ -191,6 +191,11 @@ InputCommand assist(AssistState& state, const World& w, const Rules& rules, std:
         state.holding = false; // another enemy has to be lined up afresh
         state.target = target;
     }
+    const auto sign = [](std::int8_t key) { return key > 0 ? 1 : key < 0 ? -1 : 0; };
+    const bool new_turn = sign(in.turn) != 0 && sign(in.turn) != state.last_turn;
+    const bool new_pitch = sign(in.pitch) != 0 && sign(in.pitch) != state.last_pitch;
+    state.last_turn = sign(in.turn);
+    state.last_pitch = sign(in.pitch);
     if (mode == AutoTargeting::Off || me >= w.bodies.size()) {
         state.holding = false;
         state.taken = false;
@@ -223,16 +228,19 @@ InputCommand assist(AssistState& state, const World& w, const Rules& rules, std:
         return in;
     }
 
-    // Hard takes hold while you steer onto the target, but a key held pushing away from it takes
-    // the plane back (design/dashboard.md). Slight only ever adds to what you do.
+    // Hard takes hold while you steer onto the target. A key pressed away from it takes the plane
+    // back at once; one you were already holding that carries you past does after takeover_s
+    // (design/dashboard.md). Slight only ever adds to what you do.
     if (hard) {
         const auto away = [](std::int8_t key, float need_deg) {
             return key != 0 && static_cast<float>(key > 0 ? 1 : -1) * need_deg < 1.0f;
         };
         const bool pushing =
             held_before && (away(in.turn, aim.turn_deg) || away(in.pitch, aim.pitch_deg));
+        const bool pressed = held_before && ((new_turn && away(in.turn, aim.turn_deg)) ||
+                                             (new_pitch && away(in.pitch, aim.pitch_deg)));
         state.away_s = pushing ? state.away_s + kTickSeconds : 0.0f;
-        if (state.away_s >= p.takeover_s) {
+        if (pressed || (pushing && state.away_s >= p.takeover_s)) {
             state.away_s = 0.0f;
             state.taken = true;
             state.wait_s = p.resume_s;

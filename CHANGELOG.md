@@ -36,6 +36,7 @@ The lines below are in the order built; later ones replace earlier ones.
 - Hits go where you aim: from a side, a round hits what it crosses (engine, cockpit, fuselage or tail); from ahead or astern it can hit the tail and finds the engine far more often; a round on a wing may miss it for the fuselage or engine. Enemy engines are weaker (25 on fighters) and tails tougher (30 on fighters).
 - Training developer keys: the number pad damages single parts (8 engine, 4/6 wings, 5 fuselage, 2 tail, 0 pilot).
 - Engines catch fire by chance (50% when first badly hit; a destroyed engine is shot out), fires reach the wings and burn the fuselage faster, limp mode gives 35% power, number pad 9 starts a fire in training, and a hit out on a wing damages the wing 80% of the time. `tuning.txt` is format 14.
+- A stall loses height as soon as the climb rate passes zero, even with the nose still up; rolling shows a pose every 15 degrees at an even pace; and Hard auto-targeting lets go the moment you press away from the target.
 - Fixed: Hard auto-targeting takes hold again while you steer onto a target; hold a key away from the target to take the plane back.
 - Hold Space while turning for a tighter turn: 50% faster with a harder bank, at the cost of speed.
 - The bomb sight's ring now lies flat on the ground instead of facing the screen.
