@@ -22,7 +22,11 @@ enum class FireChange : std::uint8_t {
     Limp,         // by the standard extinguisher: the engine in limp mode from here
 };
 
-// One tick of a plane's fire: hit engines may catch (once put out, only by chance), burning ones
+// Developer tool (number pad 9): sets the next engine still running alight, down to the share it
+// would catch at. Nothing to a plane that can't be hurt.
+void start_fire(Body& b, const DamageParams& d) noexcept;
+
+// One tick of a plane's fire: hit engines may catch (by chance), burning ones
 // lose health and then spread, a fast enough dive (against `dive_limit_u_s`) or `extinguish`
 // puts them out. Returns what changed.
 FireChange update_fire(Body& b, const DamageParams& d, bool extinguish, float dive_limit_u_s,

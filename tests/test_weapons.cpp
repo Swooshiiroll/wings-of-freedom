@@ -558,13 +558,15 @@ TEST_CASE("The developer keys damage one part, a quarter at a time") {
     CHECK(b.damage.tail == doctest::Approx(22.5f));
     debug_damage(w, 0, Part::Cockpit, r);
     CHECK(b.damage.wounds == 1);
-    // Three presses on the engine leave a quarter, which is enough to set it alight.
+    // Three presses on the engine leave a quarter, which is enough to set it alight (by chance;
+    // sure here).
     for (int i = 0; i < 3; ++i) {
         debug_damage(w, 0, Part::Engine, r);
     }
     CHECK(b.damage.engine == doctest::Approx(10.0f));
-    CHECK(update_fire(b, plane_of(r, b).damage, false, 1000.0f, w.rng, kTickSeconds) ==
-          FireChange::Caught);
+    DamageParams sure = plane_of(r, b).damage;
+    sure.fire.first_chance = 1.0f;
+    CHECK(update_fire(b, sure, false, 1000.0f, w.rng, kTickSeconds) == FireChange::Caught);
     // Four destroy a part.
     for (int i = 0; i < 3; ++i) {
         debug_damage(w, 0, Part::LeftWing, r);

@@ -326,8 +326,8 @@ middle:
 
 On a twin the engine's share is fuselage, since its engines are out on the wings.
 
-**Out on a wing** (more than 4 u out): that wing **50%**, fuselage **30%**, engine **20%** (a
-twin's engine on that side). A round over a twin's nacelle hits that engine.
+**Out on a wing** (more than 4 u out): that wing **80%**, engine **20%** (a twin's engine on that
+side). A round over a twin's nacelle hits that engine.
 
 **Flak and bomb bursts** land by their own odds: engine 15%, pilot 10%, wings 45% (either one),
 fuselage 30%.

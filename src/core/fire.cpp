@@ -10,7 +10,8 @@ namespace {
     return e == 0 ? b.damage.engine : b.damage.engine2;
 }
 
-// Hit engines past the threshold catch: surely the first time, by chance once they've been out.
+// A hit that leaves an engine past the threshold may catch it: one roll the first time it gets
+// there, and a roll each hit once it has burned and been put out. A destroyed engine never does.
 [[nodiscard]] bool ignite(Body& b, const DamageParams& d, Rng& rng) noexcept {
     Damage& m = b.damage;
     const float catches = d.engine_hp * d.fire.ignite_share;
@@ -19,14 +20,21 @@ namespace {
         const auto i = static_cast<std::size_t>(e);
         const bool struck = m.struck[i];
         m.struck[i] = false;
-        if (!struck || m.burning[i] || engine_hp_of(b, e) > catches) {
+        const float hp = engine_hp_of(b, e);
+        if (!struck || m.burning[i] || hp > catches || hp <= 0.0f) {
             continue;
         }
+        if (!m.put_out[i] && m.spared[i]) {
+            continue;
+        }
+        const float chance = m.put_out[i] ? d.fire.relight_chance : d.fire.first_chance;
         const auto roll = static_cast<float>(rng.next_below(1000)) / 1000.0f;
-        if (!m.put_out[i] || roll < d.fire.relight_chance) {
+        if (roll < chance) {
             m.burning[i] = true;
             m.burn_s[i] = 0.0f;
             caught = true;
+        } else {
+            m.spared[i] = true;
         }
     }
     return caught;
@@ -65,10 +73,30 @@ void burn(Body& b, const DamageParams& d, float dt) noexcept {
     if (spreading > 0.0f) {
         apply_hit(b, Part::Fuselage, d.fire.spread_fuselage * spreading * dt, d);
         apply_hit(b, Part::Cockpit, d.fire.spread_pilot * spreading * dt, d);
+        apply_hit(b, Part::LeftWing, d.fire.spread_wing * spreading * dt, d);
+        apply_hit(b, Part::RightWing, d.fire.spread_wing * spreading * dt, d);
     }
 }
 
 } // namespace
+
+void start_fire(Body& b, const DamageParams& d) noexcept {
+    if (b.unhurt) {
+        return;
+    }
+    Damage& m = b.damage;
+    for (int e = 0; e < m.engines; ++e) {
+        const auto i = static_cast<std::size_t>(e);
+        float& hp = engine_hp_of(b, e);
+        if (m.burning[i] || hp <= 0.0f) {
+            continue;
+        }
+        hp = std::min(hp, d.engine_hp * d.fire.ignite_share);
+        m.burning[i] = true;
+        m.burn_s[i] = 0.0f;
+        return;
+    }
+}
 
 bool on_fire(const Body& b) noexcept {
     return b.damage.burning[0] || b.damage.burning[1];

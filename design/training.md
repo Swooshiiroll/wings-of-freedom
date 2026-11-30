@@ -66,7 +66,7 @@ ticks each off. Supplies are unlimited.
 
 ## Developer options
 
-**F4** (bomb marker), **F5** (a gun burst), **F6** (a flak hit), **F7** (repair) and the number pad (one part at a time) work here and not
+**F4** (bomb marker), **F5** (a gun burst), **F6** (a flak hit), **F7** (repair) and the number pad (one part at a time; 9 starts an engine fire) work here and not
 in Escalation (owner, 2026-11-29).
 
 `--training` flies the range at once; `--range name=value,...` sets choices over `settings.txt`

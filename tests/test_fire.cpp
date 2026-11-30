@@ -44,6 +44,20 @@ FireChange burn_for(Body& b, const DamageParams& d, Rng& rng, float seconds) {
     return last;
 }
 
+// The plane's damage numbers with a sure catch, for the checks that aren't about the chance.
+DamageParams sure() {
+    DamageParams d;
+    d.fire.first_chance = 1.0f;
+    return d;
+}
+
+Rules sure_rules() {
+    Rules r;
+    r.damage.fire.first_chance = 1.0f;
+    r.rederive();
+    return r;
+}
+
 // A hit that takes the engine past the point it catches.
 void set_alight(Body& b, const DamageParams& d, Rng& rng) {
     apply_hit(b, Part::Engine, d.engine_hp * 0.7f, d);
@@ -53,7 +67,7 @@ void set_alight(Body& b, const DamageParams& d, Rng& rng) {
 } // namespace
 
 TEST_CASE("The engine catches once a hit takes two thirds of it, not before") {
-    const DamageParams d;
+    const DamageParams d = sure();
     Rng rng(1);
     Body b = plane_with(d);
     apply_hit(b, Part::Engine, d.engine_hp * 0.6f, d);
@@ -65,7 +79,7 @@ TEST_CASE("The engine catches once a hit takes two thirds of it, not before") {
 }
 
 TEST_CASE("A fire burns the engine out in about 20 s and spreads from 10 s") {
-    const DamageParams d;
+    const DamageParams d = sure();
     Rng rng(1);
     Body b = plane_with(d);
     set_alight(b, d, rng);
@@ -78,11 +92,13 @@ TEST_CASE("A fire burns the engine out in about 20 s and spreads from 10 s") {
     CHECK_FALSE(b.engine_on);
     CHECK(b.damage.fuselage < d.fuselage_hp);
     CHECK(b.damage.pilot > 0.0f);
+    CHECK(b.damage.left_wing < d.wing_hp); // and the wings
+    CHECK(b.damage.right_wing == b.damage.left_wing);
     CHECK(on_fire(b)); // dead engine or not, it burns until put out
 }
 
 TEST_CASE("Ignored long enough, a fire brings the plane down") {
-    const DamageParams d;
+    const DamageParams d = sure();
     Rng rng(1);
     Body b = plane_with(d);
     set_alight(b, d, rng);
@@ -91,7 +107,7 @@ TEST_CASE("Ignored long enough, a fire brings the plane down") {
 }
 
 TEST_CASE("The standard extinguisher puts it out once, leaving limp mode") {
-    const DamageParams d;
+    const DamageParams d = sure();
     Rng rng(1);
     Body b = plane_with(d);
     CHECK(b.damage.bottles == 1);
@@ -105,7 +121,7 @@ TEST_CASE("The standard extinguisher puts it out once, leaving limp mode") {
 }
 
 TEST_CASE("Fire suppression spares the engine; the second bottle gives another use") {
-    DamageParams d;
+    DamageParams d = sure();
     d.clean_extinguish = true;
     d.bottles = 2;
     d.fire.relight_chance = 1.0f;
@@ -125,7 +141,7 @@ TEST_CASE("Fire suppression spares the engine; the second bottle gives another u
 }
 
 TEST_CASE("Once out, a further hit relights it only by chance") {
-    DamageParams d;
+    DamageParams d = sure();
     d.fire.relight_chance = 0.3f;
     Rng rng(7);
     int relit = 0;
@@ -149,7 +165,7 @@ TEST_CASE("Once out, a further hit relights it only by chance") {
 }
 
 TEST_CASE("A fast dive held 3 s blows it out; a slow or short one doesn't") {
-    const DamageParams d;
+    const DamageParams d = sure();
     Rng rng(1);
     Body b = plane_with(d);
     set_alight(b, d, rng);
@@ -171,7 +187,7 @@ TEST_CASE("A fast dive held 3 s blows it out; a slow or short one doesn't") {
 }
 
 TEST_CASE("In a world: the key puts it out, limp mode takes the power away") {
-    const Rules r;
+    const Rules r = sure_rules();
     World w;
     Body me = new_plane(r, PlaneId::P26A, 1440.0f, 2400.0f, 0.0f);
     me.z = 600.0f;
@@ -196,7 +212,7 @@ TEST_CASE("In a world: the key puts it out, limp mode takes the power away") {
 }
 
 TEST_CASE("A burning enemy fighter dives, and its dive can blow the fire out") {
-    const Rules r;
+    const Rules r = sure_rules();
     World w;
     Body me = new_plane(r, PlaneId::P26A, 1440.0f, 1200.0f, 0.0f);
     me.z = 500.0f;
@@ -278,7 +294,7 @@ TEST_CASE("F is the extinguisher, and the controls page has a row for it") {
 }
 
 TEST_CASE("Every fighter can dive its fire out from 500 u, even with the engine gone") {
-    const Rules r;
+    const Rules r = sure_rules();
     for (const Nation nation : {Nation::US, Nation::Germany}) {
         for (const PlaneId id : fighter_tree(nation)) {
             for (const bool dead : {false, true}) {
@@ -289,7 +305,12 @@ TEST_CASE("Every fighter can dive its fire out from 500 u, even with the engine 
                 me.throttle = 1.0f;
                 w.bodies.push_back(me);
                 const DamageParams& d = plane_of(r, me).damage;
-                apply_hit(w.bodies[0], Part::Engine, d.engine_hp * (dead ? 1.0f : 0.7f), d);
+                apply_hit(w.bodies[0], Part::Engine, d.engine_hp * 0.7f, d);
+                if (dead) { // burnt out since it caught
+                    w.bodies[0].damage.burning[0] = true;
+                    w.bodies[0].damage.engine = 0.0f;
+                    w.bodies[0].engine_on = false;
+                }
                 InputCommand dive;
                 dive.pitch = -127;
                 float out_after = -1.0f;
@@ -308,4 +329,53 @@ TEST_CASE("Every fighter can dive its fire out from 500 u, even with the engine 
             }
         }
     }
+}
+
+TEST_CASE("Catching is one roll the first time; a destroyed engine never catches") {
+    const DamageParams d;
+    CHECK(d.fire.first_chance == doctest::Approx(0.5f));
+    CHECK(d.fire.limp_power == doctest::Approx(0.35f));
+    Rng rng(3);
+    int caught = 0;
+    constexpr int kTries = 1000;
+    for (int i = 0; i < kTries; ++i) {
+        Body b = plane_with(d);
+        apply_hit(b, Part::Engine, d.engine_hp * 0.7f, d);
+        tick(b, d, rng);
+        const bool first = on_fire(b);
+        caught += first ? 1 : 0;
+        if (!first) { // spared: another hit doesn't roll again
+            apply_hit(b, Part::Engine, 1.0f, d);
+            tick(b, d, rng);
+            CHECK_FALSE(on_fire(b));
+        }
+        Body dead = plane_with(d);
+        apply_hit(dead, Part::Engine, d.engine_hp, d);
+        tick(dead, d, rng);
+        CHECK_FALSE(on_fire(dead));
+    }
+    CHECK(caught > 450);
+    CHECK(caught < 550);
+}
+
+TEST_CASE("A shot-out engine says shot out, in the order a tick runs") {
+    const DamageParams d = sure();
+    Rng rng(1);
+    Body b = plane_with(d);
+    apply_hit(b, Part::Engine, d.engine_hp, d); // the rounds land
+    tick(b, d, rng);                            // then the fire
+    note_engine_stop(b);                        // then the next tick's flight
+    CHECK(std::string(stop_reason(b)) == "ENGINE SHOT OUT");
+}
+
+TEST_CASE("Number pad 9 starts a fire, unless the plane can't be hurt") {
+    const DamageParams d;
+    Body b = plane_with(d);
+    start_fire(b, d);
+    CHECK(on_fire(b));
+    CHECK(b.damage.engine == doctest::Approx(d.engine_hp * d.fire.ignite_share));
+    Body safe = plane_with(d);
+    safe.unhurt = true;
+    start_fire(safe, d);
+    CHECK_FALSE(on_fire(safe));
 }

@@ -351,9 +351,9 @@ TEST_CASE("A round out on a wing may miss it for the fuselage or the engine") {
     repair(b, d);
     for (const bool right : {false, true}) {
         const auto s = shares(b, {Zone::Wing, right}, HitFrom::Behind, d);
-        CHECK(std::abs(at(s, right ? Part::RightWing : Part::LeftWing) - 50.0f) < 1.5f);
+        CHECK(std::abs(at(s, right ? Part::RightWing : Part::LeftWing) - 80.0f) < 1.5f);
         CHECK(at(s, right ? Part::LeftWing : Part::RightWing) == doctest::Approx(0.0f));
-        CHECK(std::abs(at(s, Part::Fuselage) - 30.0f) < 1.5f);
+        CHECK(std::abs(at(s, Part::Fuselage) - 0.0f) < 1.5f);
         CHECK(std::abs(at(s, Part::Engine) - 20.0f) < 1.5f);
     }
 }

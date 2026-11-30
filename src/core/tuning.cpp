@@ -26,7 +26,7 @@ struct IntKey {
 };
 
 // Every value, in the file's order. The int ranges match validate(GroundParams&).
-constexpr std::array<FloatKey, 171> kFloats = {{
+constexpr std::array<FloatKey, 173> kFloats = {{
     {"Camera: how far ahead it looks (u), and how fast that swings round after a turn (per s)",
      "camera.lead_u", [](Tuning& t) -> float& { return t.camera.lead_u; }, 0.0f, 400.0f},
     {nullptr, "camera.lead_ease", [](Tuning& t) -> float& { return t.camera.lead_ease; }, 0.1f,
@@ -190,7 +190,8 @@ constexpr std::array<FloatKey, 171> kFloats = {{
     {nullptr, "damage.leak_tank_s", [](Tuning& t) -> float& { return t.rules.damage.leak_tank_s; },
      1.0f, 36000.0f},
     {"Engine fire: catches and smokes below these shares of engine HP, seconds to burn out, "
-     "seconds until it spreads, fuselage and pilot damage a second then, chance a hit relights it, "
+     "chance of catching, seconds until it spreads, fuselage, wing and pilot damage a second then, "
+     "chance a hit relights it, "
      "dive speed (share of the dive limit) and seconds to blow it out, limp-mode power",
      "damage.fire_ignite_share",
      [](Tuning& t) -> float& { return t.rules.damage.fire.ignite_share; }, 0.0f, 1.0f},
@@ -198,10 +199,14 @@ constexpr std::array<FloatKey, 171> kFloats = {{
      [](Tuning& t) -> float& { return t.rules.damage.fire.smoke_share; }, 0.0f, 1.0f},
     {nullptr, "damage.fire_burn_s", [](Tuning& t) -> float& { return t.rules.damage.fire.burn_s; },
      1.0f, 600.0f},
+    {nullptr, "damage.fire_first_chance",
+     [](Tuning& t) -> float& { return t.rules.damage.fire.first_chance; }, 0.0f, 1.0f},
     {nullptr, "damage.fire_spread_after_s",
      [](Tuning& t) -> float& { return t.rules.damage.fire.spread_after_s; }, 0.0f, 600.0f},
     {nullptr, "damage.fire_spread_fuselage",
      [](Tuning& t) -> float& { return t.rules.damage.fire.spread_fuselage; }, 0.0f, 100.0f},
+    {nullptr, "damage.fire_spread_wing",
+     [](Tuning& t) -> float& { return t.rules.damage.fire.spread_wing; }, 0.0f, 100.0f},
     {nullptr, "damage.fire_spread_pilot",
      [](Tuning& t) -> float& { return t.rules.damage.fire.spread_pilot; }, 0.0f, 100.0f},
     {nullptr, "damage.fire_relight_chance",

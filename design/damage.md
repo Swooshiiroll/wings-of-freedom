@@ -6,11 +6,12 @@ Agreed with the owner on 2026-11-29. The numbers are (start) values in `tuning.t
 ## Engine fire
 
 - **Smoke** once a third of an engine's health is gone.
-- **Catches** when a hit leaves a third or less of it (`fire_ignite_share`). Each of a twin's
-  engines catches by itself.
+- **Catches** by chance (owner, 2026-11-30): a hit that first leaves a third or less of it
+  (`fire_ignite_share`) has a **50%** chance (`fire_first_chance`), rolled once. A **destroyed**
+  engine never catches: it's shot out. Each of a twin's engines catches by itself.
 - **Burns** what was left at that point in about **20 s**. From **10 s** it spreads, damaging the
-  fuselage (1/s) and the pilot (0.25/s). It burns until put out, even with the engine dead, so a
-  fire ignored brings the plane down.
+  fuselage (1.5/s), each wing (0.5/s) and the pilot (0.25/s). It burns until put out, even with the
+  engine dead, so a fire ignored brings the plane down.
 - **Falls:** an enemy whose engine burns out goes down ("ENGINE BURNED OUT").
 - **Put out** by a dive of at least **75%** of the plane's dive limit, nose 10° or more down, held
   **3 s**; or by the extinguisher.
@@ -24,7 +25,7 @@ Fitted to every plane. One press puts out every burning engine.
 
 | | Uses a flight | Engine afterwards |
 |---|---|---|
-| Standard | 1 | **limp mode:** a quarter power for the rest of the flight |
+| Standard | 1 | **limp mode:** 35% power for the rest of the flight |
 | Upgrade **Fire suppression** (500) | 1 | unharmed by the extinguisher |
 | Upgrade **Second bottle** (400, needs the first) | 2 | unharmed |
 

@@ -46,9 +46,9 @@
 // Keys (design/flight.md, Controls; rebindable in the menu): Left/Right turn, Up dive, Down climb,
 // Shift/Ctrl throttle up/down, Z guns, X bombs (hold to ripple), C switch heavy weapon, Esc the
 // pause menu. Developer keys: F1 overlay, F3 your gun aim, F11 fullscreen; in Training
-// only, F4 bomb marker, F5/F6 take hits, F7 repair, the number pad damages single parts. When a run
-// ends, Enter or R starts a new one. The tuning file (tuning.txt next to the executable) is
-// reloaded when it changes.
+// only, F4 bomb marker, F5/F6 take hits, F7 repair, the number pad damages single parts (9 starts a
+// fire). When a run ends, Enter or R starts a new one. The tuning file (tuning.txt next to the
+// executable) is reloaded when it changes.
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
@@ -2235,6 +2235,13 @@ int main(int argc, char** argv) {
                         debug_hits(world, 0, HitFrom::Burst, 12.0f, 1, tuning.rules);
                     } else if (training && !run_over && e.key.key == SDLK_F7) {
                         repair(world.bodies[0], plane_of(tuning.rules, world.bodies[0]).damage);
+                    } else if (training && !run_over && e.key.scancode == SDL_SCANCODE_KP_9) {
+                        // Developer tool: set the engine alight.
+                        start_fire(world.bodies[0], plane_of(tuning.rules, world.bodies[0]).damage);
+                        if (on_fire(world.bodies[0])) {
+                            banner = "ENGINE SET ALIGHT";
+                            banner_s = 2.0f;
+                        }
                     } else if (const auto pad = pad_part(e.key.scancode);
                                pad && training && !run_over) {
                         // Developer tool: damage one part, the pad laid out like the plane.

@@ -89,6 +89,7 @@ struct Damage {
     std::array<bool, 2> struck{}; // hit since the fire was last looked at
     std::array<bool, 2> burning{};
     std::array<bool, 2> put_out{};     // has burned and been put out: catching again is chance
+    std::array<bool, 2> spared{};      // got that low and didn't catch: no second first roll
     std::array<float, 2> burn_s{};     // how long it has burned
     float dive_s = 0.0f;               // how long you've dived fast enough to blow it out
     int bottles = 1;                   // extinguisher uses left

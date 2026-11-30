@@ -54,13 +54,15 @@ struct FireParams {
     float ignite_share = 1.0f / 3.0f; // catches once a hit leaves this share of the engine
     float smoke_share = 2.0f / 3.0f;  // smoke from this share down
     float burn_s = 20.0f;             // to burn out what's left at ignite_share
-    float spread_after_s = 10.0f;     // then it damages the fuselage and the pilot
-    float spread_fuselage = 1.0f;     // per second
+    float first_chance = 0.5f;        // of catching, the first time a hit gets it that low
+    float spread_after_s = 10.0f;     // then it damages the fuselage, wings and pilot
+    float spread_fuselage = 1.5f;     // per second
+    float spread_wing = 0.5f;         // each wing
     float spread_pilot = 0.25f;
     float relight_chance = 0.3f; // per hit, once put out
     float blow_share = 0.75f;    // dive at this share of the dive limit
     float blow_s = 3.0f;         // for this long to blow it out
-    float limp_power = 0.25f;    // engine power in limp mode
+    float limp_power = 0.35f;    // engine power in limp mode
 
     friend constexpr bool operator==(const FireParams&, const FireParams&) = default;
 };
@@ -89,7 +91,7 @@ struct DamageParams {
     // Rounds along the body from ahead and astern: engine, pilot, fuselage, tail.
     std::array<int, 4> ahead{{60, 20, 20, 0}};
     std::array<int, 4> astern{{20, 10, 45, 25}};
-    std::array<int, 3> wing{{50, 30, 20}};      // rounds out on a wing: wing, fuselage, engine
+    std::array<int, 3> wing{{80, 0, 20}};       // rounds out on a wing: wing, fuselage, engine
     int side_cockpit_pilot_pct = 60;            // from the side through the cockpit: the pilot
     std::array<int, 4> burst{{15, 10, 45, 30}}; // flak and bombs: engine, pilot, wings, fuselage
     float enemy_engine_share = 0.625f;          // of an engine's health, for enemy planes
