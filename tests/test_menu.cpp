@@ -101,9 +101,9 @@ TEST_CASE("In training, the pause page has the setup and a way out") {
     Menu m;
     Settings s;
     m.training = true;
-    CHECK(menu_rows(MenuPage::Pause, true) == 6);
+    CHECK(menu_rows(MenuPage::Pause, true) == 7);
     open_menu(m);
-    press(m, s, MenuInput::Down, 2); // training setup
+    press(m, s, MenuInput::Down, 2); // training options
     press(m, s, MenuInput::Select);
     REQUIRE(m.page == MenuPage::Training);
     CHECK_FALSE(m.preflight);
@@ -119,24 +119,40 @@ TEST_CASE("In training, the pause page has the setup and a way out") {
     CHECK(m.page == MenuPage::Closed);
 }
 
-TEST_CASE("The training setup changes the range, flies it, and goes back to the hangar") {
+TEST_CASE("Training Options before flying leaves out your plane, and flies the range") {
     Menu m;
     Settings s;
     open_training(m, Nation::Germany);
     REQUIRE(m.page == MenuPage::Training);
     CHECK(m.preflight);
-    CHECK(m.row == kTrainFly);
+    CHECK(menu_rows(m.page, false, true) == kTrainRows - 2);
+    CHECK(training_item(m, m.row) == kTrainFly);
     CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::StartTraining);
 
     open_training(m, Nation::Germany);
+    m.row = 0; // enemy fighters now comes first
+    CHECK(training_item(m, m.row) == kTrainFighters);
+    press(m, s, MenuInput::Left); // from off round to six
+    CHECK(s.range.fighters == kRangeMaxFighters);
+    CHECK(s.range.plane == -1); // the plane was picked on the plane screen
+    CHECK(menu_input(m, MenuInput::Back, s) == MenuAction::LeaveTraining);
+}
+
+TEST_CASE("Mid-flight, Training Options changes everything and goes back to the pause page") {
+    Menu m;
+    Settings s;
+    m.training = true;
+    m.home = Nation::Germany;
+    open_menu(m);
+    press(m, s, MenuInput::Down, 2);
+    press(m, s, MenuInput::Select);
+    REQUIRE(m.page == MenuPage::Training);
+    CHECK_FALSE(m.preflight);
     m.row = kTrainPlane; // from your hangar's first, the Ar 65E, on round the six
     CHECK(menu_input(m, MenuInput::Right, s) == MenuAction::SettingsChanged);
     CHECK(s.range.plane == static_cast<int>(PlaneId::He51B));
     press(m, s, MenuInput::Left, 4);
     CHECK(s.range.plane == static_cast<int>(PlaneId::P12E));
-    m.row = kTrainFighters;
-    press(m, s, MenuInput::Left); // from off round to six
-    CHECK(s.range.fighters == kRangeMaxFighters);
     m.row = kTrainStyle;
     press(m, s, MenuInput::Right);
     CHECK(s.range.style == 0);
@@ -153,15 +169,44 @@ TEST_CASE("The training setup changes the range, flies it, and goes back to the 
     CHECK_FALSE(has_upgrade(s.range.upgrades, Upgrade::Sight));
     press(m, s, MenuInput::Back);
     CHECK(m.page == MenuPage::Training);
-    CHECK(menu_input(m, MenuInput::Back, s) == MenuAction::LeaveTraining); // to the hangar
-
-    // Mid-flight, the last rows resume and go back to the pause page.
-    m.training = true;
-    open_menu(m);
-    press(m, s, MenuInput::Down, 2);
-    press(m, s, MenuInput::Select);
     m.row = kTrainFly;
     CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::Resume);
+}
+
+TEST_CASE("Main menu asks twice in a campaign run, once in training") {
+    Menu m;
+    Settings s;
+    open_menu(m);
+    m.row = kPauseMain;
+    CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::None);
+    CHECK(m.confirm_main);
+    press(m, s, MenuInput::Down); // moving away takes the question back
+    press(m, s, MenuInput::Up);
+    CHECK_FALSE(m.confirm_main);
+    CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::None);
+    CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::MainMenu);
+    CHECK(m.page == MenuPage::Closed);
+    m.training = true;
+    open_menu(m);
+    m.row = pause_row(true, PauseItem::MainMenu);
+    CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::MainMenu);
+}
+
+TEST_CASE("The options opened from the title close back to it") {
+    Menu m;
+    Settings s;
+    open_options(m);
+    CHECK(m.page == MenuPage::Options);
+    CHECK(menu_input(m, MenuInput::Back, s) == MenuAction::Resume);
+    CHECK(m.page == MenuPage::Closed);
+    open_options(m);
+    m.row = kOptionsBack;
+    CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::Resume);
+    open_menu(m); // from a flight again, Back goes to the pause page
+    m.row = kPauseOptions;
+    press(m, s, MenuInput::Select);
+    press(m, s, MenuInput::Back);
+    CHECK(m.page == MenuPage::Pause);
 }
 
 TEST_CASE("Both training pages fit the view") {
@@ -177,7 +222,8 @@ TEST_CASE("The mouse: pointing highlights a row and key column, clicking selects
     Settings s;
     open_menu(m);
     const MenuLayout l = menu_layout(MenuPage::Pause, 480, 270);
-    const MenuHit quit = menu_hit(MenuPage::Pause, 480, 270, l.x + 10.0f, l.y + l.row_h * 3.5f);
+    const MenuHit quit = menu_hit(MenuPage::Pause, 480, 270, l.x + 10.0f,
+                                  l.y + l.row_h * (static_cast<float>(kPauseQuit) + 0.5f));
     CHECK(quit.row == kPauseQuit);
     menu_hover(m, quit.row, quit.slot);
     CHECK(m.row == kPauseQuit);

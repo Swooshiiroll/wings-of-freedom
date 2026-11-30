@@ -74,6 +74,7 @@ struct Settings {
     bool targeting = true;       // the targeting gauge and its bracket
     RangeSetup range;            // what the training range has on it
     Units units = Units::Nation; // for arrows and banners
+    Nation nation = Nation::US;  // last chosen on the plane screen
     KeyBindings keys = default_keys();
 
     friend constexpr bool operator==(const Settings&, const Settings&) = default;

@@ -3,22 +3,25 @@
 #include <cstdint>
 
 #include "core/progress.hpp"
+#include "core/range_setup.hpp"
 
 namespace wof {
 
-// The hangar's cursor and what pressing does (design/aircraft_tree.md, Screens). No SDL; the front
-// end draws it (game/hangar_view.hpp).
+// The plane screen's cursor and what pressing does (design/menus.md, design/aircraft_tree.md):
+// the campaign's hangar, and training's, where everything is free. A nation tab sits above two
+// columns: the planes and buttons on the left, the upgrades on the right. No SDL; the front end
+// draws it (game/hangar_view.hpp).
 
-enum class HangarKind : std::uint8_t { Plane, Upgrade, Fly, Training, Reset, Back };
+enum class HangarKind : std::uint8_t { Nation, Plane, Upgrade, Fly, Reset, Quit };
 struct HangarRow {
     HangarKind kind = HangarKind::Plane;
     int index = 0; // the tree step, or the upgrade
 };
-// The rows in order: the three planes, the six upgrades, Fly, Training, Reset progress, Back.
+// The rows: the three planes, the six upgrades, Fly, Reset progress, Quit, and the nation tab.
 inline constexpr int kHangarFly = kTreeSteps + kUpgrades;
-inline constexpr int kHangarTraining = kHangarFly + 1;
-inline constexpr int kHangarReset = kHangarFly + 2;
-inline constexpr int kHangarBack = kHangarFly + 3;
+inline constexpr int kHangarReset = kHangarFly + 1; // not in training
+inline constexpr int kHangarQuit = kHangarFly + 2;
+inline constexpr int kHangarNation = kHangarFly + 3;
 inline constexpr int kHangarRows = kHangarFly + 4;
 [[nodiscard]] HangarRow hangar_row(int row) noexcept;
 
@@ -26,23 +29,36 @@ struct Hangar {
     int row = 0;
     int step = 0;         // the plane whose upgrades show
     bool confirm = false; // pressed once on a purchase or reset: press again to do it
+    bool training = false;
+    // Where the cursor last was in each column, to come back to.
+    int left = 0;
+    int right = kTreeSteps;
 };
 // The hangar as it opens: on the plane chosen to fly.
 [[nodiscard]] Hangar open_hangar(const NationProgress& n) noexcept;
+// Training's, on the plane the range setup flies (or the nation's first).
+[[nodiscard]] Hangar open_training_hangar(Nation nation, const RangeSetup& s) noexcept;
 
-// Moves the cursor (arrows or the mouse). Moving cancels a confirmation, and onto a plane shows
-// that plane's upgrades.
+// Moves the cursor with the mouse. Moving cancels a confirmation, and onto a plane shows that
+// plane's upgrades.
 void hangar_point(Hangar& h, int row) noexcept;
-void hangar_move(Hangar& h, int by) noexcept; // wraps round
+// Up (-1) or down (1) within a column; the nation tab is above both.
+void hangar_move(Hangar& h, int by) noexcept;
 
 enum class HangarAction : std::uint8_t {
     None,
     Fly,
-    Back,
-    Training, // to the training setup (design/training.md)
-    Changed,  // the progress changed: save it
+    Quit,       // to the title screen
+    NextNation, // the nation tab
+    PrevNation,
+    Changed, // the progress (campaign) or the range setup (training) changed: save it
 };
-// Enter or a click on the cursor's row. Buying and resetting take two presses.
+// Left (-1) or right (1): on the nation tab, the next nation that way; else over to the other
+// column.
+HangarAction hangar_side(Hangar& h, int dir) noexcept;
+// Enter or a click on the cursor's row. In the campaign, buying and resetting take two presses.
 HangarAction hangar_select(Hangar& h, NationProgress& n, const Prices& p) noexcept;
+// The same in training: pick a plane, fit or remove a modification, at no cost.
+HangarAction hangar_select_training(Hangar& h, Nation nation, RangeSetup& s) noexcept;
 
 } // namespace wof

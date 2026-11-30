@@ -294,6 +294,7 @@ std::string to_settings(const Settings& s) {
     out += std::string("mid_air_collisions = ") + (s.collisions ? "on" : "off") + "\n";
     out += std::string("targeting_gauge = ") + (s.targeting ? "on" : "off") + "\n";
     out += std::string("units = ") + units_name(s.units) + "\n";
+    out += std::string("nation = ") + (s.nation == Nation::Germany ? "de" : "us") + "\n";
     out += range_lines(s.range);
     out += "# Keys: SDL scancode numbers, main and second (0 = none)\n";
     for (std::size_t i = 0; i < kActions; ++i) {
@@ -330,6 +331,11 @@ bool from_settings(std::string_view text, Settings& s, std::string& errors) {
             ok = parse_switch(value, s.targeting);
         } else if (key == "panel_size") {
             ok = true; // the size option of before the pixel dashboard: ignored
+        } else if (key == "nation") {
+            ok = value == "us" || value == "de";
+            if (ok) {
+                s.nation = value == "de" ? Nation::Germany : Nation::US;
+            }
         } else if (key == "units") {
             for (int i = 0; i < kUnits; ++i) {
                 const auto u = static_cast<Units>(i);

@@ -12,6 +12,7 @@ add_library(wof_core STATIC
   flight.cpp
   ground.cpp
   gunners.cpp
+  front.cpp
   hangar.cpp
   menu.cpp
   pixel_font.cpp

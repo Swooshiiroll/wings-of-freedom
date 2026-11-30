@@ -79,8 +79,9 @@ damage to your pilot (the P-36's also halves fuel leaks). Tanks can't be dropped
 
 ## Screens
 
-- **Hangar**, after the nation: points, your tree (owned, or its price), the chosen plane's
-  upgrades, **Fly**, **Reset progress** and **Back**. Keyboard and mouse; Esc goes back.
+- **Hangar** (the plane screen, `menus.md`): a nation tab, points, your tree (owned, or its
+  price), the chosen plane's upgrades, **Fly**, **Reset progress** and **Quit**. Keyboard and
+  mouse; Esc goes back.
   - Planes are bought **in order**: the third needs the second.
   - Buying and resetting take **two presses**; moving away cancels.
   - **Reset progress** erases the nation shown, not the other.

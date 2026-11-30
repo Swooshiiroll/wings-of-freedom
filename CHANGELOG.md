@@ -60,3 +60,4 @@ The lines below are in the order built; later ones replace earlier ones.
 - Board and workflow page links.
 - Fixed: clicking a menu value's < arrow now goes to the previous choice (it went to the next).
 - Fixed: stalling with the engine off or throttled back could leave a plane hanging in the air (the P-36A and Bf 109B), or never recovering. Every plane now falls, picks up speed and recovers.
+- A title screen: Campaign (Escalation), Multiplayer (in development), Training, Options and Exit. The nation screen is now a tab on the plane screen (remembered), whose columns Left/Right swap. Training starts from the title on the same screen with everything free, then Training Options. The pause menu has Main menu.
