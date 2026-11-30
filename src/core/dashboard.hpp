@@ -33,6 +33,7 @@ struct AltimeterAngles {
 // wide at the ends, stopping there (160,000 ft/min or 800 m/s).
 [[nodiscard]] float climb_angle(float vz_u_s, UnitSystem units) noexcept;
 [[nodiscard]] float pitch_gauge_angle(float pitch_deg) noexcept; // level at 3 o'clock
+// The throttle sweeps the whole tachometer: closed 0, wide open 3,000; 0 with the engine out.
 [[nodiscard]] float engine_rpm(float throttle, bool running) noexcept;
 [[nodiscard]] float rpm_angle(float rpm) noexcept;     // 0 to 3,000
 [[nodiscard]] float gauge_angle(float share) noexcept; // fuel and oil: empty to full
