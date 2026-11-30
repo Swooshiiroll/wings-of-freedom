@@ -2073,7 +2073,7 @@ int main(int argc, char** argv) {
                                     world.waves.through,
                                     world.flak.destroyed,
                                     false,
-                                    stop_reason(me)};
+                                    loss_report(me)};
         };
         // The view to the window (or a screenshot) at `scale`, from the top-left (the last partial
         // art pixel is cropped): the play area at its own scale first, when it's showing.
@@ -2646,14 +2646,9 @@ int main(int argc, char** argv) {
 
             if (plane.outcome != Outcome::Flying && run_ended) {
                 if (training) {
-                    std::string how = outcome_name(plane.outcome);
-                    for (char& c : how) {
-                        c = c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c;
-                    }
-                    if (plane.outcome == Outcome::Crashed &&
-                        !std::string_view(stop_reason(plane)).empty()) {
-                        how += std::string(" - ") + stop_reason(plane);
-                    }
+                    const std::string how = plane.outcome == Outcome::LeftArea
+                                                ? std::string("LEFT THE BATTLE AREA")
+                                                : loss_report(plane);
                     draw_text_centred(renderer, fit.w, static_cast<float>(ui_h) * 0.5f - 16.0f,
                                       {"FLIGHT OVER: " + how, "", "ENTER: FLY AGAIN   ESC: MENU"},
                                       SDL_Color{255, 236, 170, 255});

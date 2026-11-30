@@ -88,6 +88,7 @@ struct Damage {
     // Engine fire (core/fire.hpp), by engine.
     std::array<bool, 2> struck{}; // hit since the fire was last looked at
     std::array<bool, 2> burning{};
+    bool burned = false;               // a fire dealt the blow that stopped or downed it
     std::array<bool, 2> put_out{};     // has burned and been put out: catching again is chance
     std::array<bool, 2> spared{};      // got that low and didn't catch: no second first roll
     std::array<float, 2> burn_s{};     // how long it has burned

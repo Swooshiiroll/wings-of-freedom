@@ -538,10 +538,10 @@ TEST_CASE("The message strip can say what brought a plane down") {
         start_engine_fall(b);
         return std::string(downed_by(b));
     };
-    CHECK(after(Part::Engine, 40.0f) == "ENGINE SHOT OUT");
-    CHECK(after(Part::LeftWing, 40.0f) == "LEFT WING SHOT OFF");
-    CHECK(after(Part::RightWing, 40.0f) == "RIGHT WING SHOT OFF");
-    CHECK(after(Part::Tail, 30.0f) == "TAIL SHOT OFF");
+    CHECK(after(Part::Engine, 40.0f) == "ENGINE DESTROYED");
+    CHECK(after(Part::LeftWing, 40.0f) == "LEFT WING CUT OFF");
+    CHECK(after(Part::RightWing, 40.0f) == "RIGHT WING CUT OFF");
+    CHECK(after(Part::Tail, 30.0f) == "TAIL CUT LOOSE");
     CHECK(after(Part::Cockpit, 15.0f) == "PILOT KILLED");
     Body b;
     repair(b, d);
@@ -643,10 +643,10 @@ TEST_CASE("The first thing that stopped the engine is the reason, until it runs 
     World w = with_plane(r);
     apply_hit(w.bodies[0], Part::Engine, 40.0f, r.damage);
     run(w, turning(), 1, r);
-    CHECK(std::string(stop_reason(w.bodies[0])) == "ENGINE SHOT OUT");
+    CHECK(std::string(stop_reason(w.bodies[0])) == "ENGINE DESTROYED");
     apply_hit(w.bodies[0], Part::Fuselage, 60.0f, r.damage); // the tank goes afterwards
     run(w, turning(), 1, r);
-    CHECK(std::string(stop_reason(w.bodies[0])) == "ENGINE SHOT OUT");
+    CHECK(std::string(stop_reason(w.bodies[0])) == "ENGINE DESTROYED");
     repair(w.bodies[0], r.damage);
     w.bodies[0].fuel = 1.0f;
     w.bodies[0].engine_on = true;
@@ -655,7 +655,7 @@ TEST_CASE("The first thing that stopped the engine is the reason, until it runs 
 
     Body burnt;
     repair(burnt, r.damage);
-    burnt.damage.put_out[0] = true; // it had been on fire
+    burnt.damage.burned = true; // the fire took it
     apply_hit(burnt, Part::Engine, 40.0f, r.damage);
     note_engine_stop(burnt);
     CHECK(std::string(stop_reason(burnt)) == "ENGINE BURNED OUT");
@@ -671,5 +671,5 @@ TEST_CASE("A loss with nothing stopping the engine is reported as before") {
     note_engine_stop(b); // going down: the fall says why
     CHECK(std::string(stop_reason(b)).empty());
     b.outcome = Outcome::ShotDown;
-    CHECK(loss_report(b) == "TAIL SHOT OFF");
+    CHECK(loss_report(b) == "TAIL CUT LOOSE");
 }

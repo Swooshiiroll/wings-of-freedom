@@ -12,7 +12,7 @@ Agreed with the owner on 2026-11-29. The numbers are (start) values in `tuning.t
 - **Burns** what was left at that point in about **20 s**. From **10 s** it spreads, damaging the
   fuselage (1.5/s), each wing (0.5/s) and the pilot (0.25/s). It burns until put out, even with the
   engine dead, so a fire ignored brings the plane down.
-- **Falls:** an enemy whose engine burns out goes down ("ENGINE BURNED OUT").
+- **Falls:** an enemy whose engine burns out goes down ("PLANE BURNED DOWN").
 - **Put out** by a dive of at least **75%** of the plane's dive limit, nose 10° or more down, held
   **3 s**; or by the extinguisher.
 - **Re-igniting:** once put out, each further hit on that engine has a **30%** chance of lighting it

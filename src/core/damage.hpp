@@ -167,14 +167,14 @@ struct Handling {
 // Starts an enemy whose engines are all destroyed falling (a player's plane glides home).
 void start_engine_fall(Body& b) noexcept;
 
-// What brought a plane down, for the message strip: "ENGINE SHOT OUT", "LEFT WING SHOT OFF"...
+// What brought a plane down, for the message strip: "ENGINE DESTROYED", "LEFT WING CUT OFF"...
 // For one that never started falling, how it ended (a collision, or flown into the ground).
 [[nodiscard]] const char* downed_by(const Body& b) noexcept;
 
 // Records why an engine that isn't running stopped: the first cause, forgotten once it runs again.
 // A plane going down is told by downed_by() instead.
 void note_engine_stop(Body& b) noexcept;
-// "FUEL TANK RUPTURED", "OUT OF FUEL", "ENGINE SHOT OUT"... or "" if nothing has stopped it.
+// "FUEL TANK RUPTURED", "OUT OF FUEL", "ENGINE DESTROYED"... or "" if nothing has stopped it.
 [[nodiscard]] const char* stop_reason(const Body& b) noexcept;
 // How your plane was lost: downed_by(), and on a crash why the engine had stopped.
 [[nodiscard]] std::string loss_report(const Body& b);

@@ -53,6 +53,8 @@ void put_out(Damage& m) noexcept {
 // Burning engines lose the rest of their health; long enough, and the fire spreads.
 void burn(Body& b, const DamageParams& d, float dt) noexcept {
     Damage& m = b.damage;
+    const bool was_running = b.engine_on;
+    const Fall was_falling = m.fall;
     const float rate = d.engine_hp * d.fire.ignite_share / std::max(1.0f, d.fire.burn_s);
     float spreading = 0.0f; // engines burning long enough to spread
     for (int e = 0; e < m.engines; ++e) {
@@ -75,6 +77,10 @@ void burn(Body& b, const DamageParams& d, float dt) noexcept {
         apply_hit(b, Part::Cockpit, d.fire.spread_pilot * spreading * dt, d);
         apply_hit(b, Part::LeftWing, d.fire.spread_wing * spreading * dt, d);
         apply_hit(b, Part::RightWing, d.fire.spread_wing * spreading * dt, d);
+    }
+    // The fire dealt the blow: it stopped the engine, or sent the plane down.
+    if ((was_running && !b.engine_on) || m.fall != was_falling) {
+        m.burned = true;
     }
 }
 

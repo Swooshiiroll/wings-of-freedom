@@ -315,7 +315,7 @@ TEST_CASE("Shot down, the lamps, gauges, diagram and strip are all smashed") {
     }
     PanelState s;
     s.wrecked = true;
-    s.message = "TAIL SHOT OFF";
+    s.message = "TAIL CUT LOOSE";
     Canvas c(kPanelW, kPanelH);
     paint_panel(c, layout, art, s);
     CHECK(count(c, lamp, *layout.find("lamp_stall_off")) == 64);
@@ -342,10 +342,10 @@ TEST_CASE("Shot down, the message jitters sideways, doubles and flickers like a 
         return c;
     };
     const Colour ink = rgb(230, 226, 204); // a status message's colour
-    const Canvas steady = painted(false, "TAIL SHOT OFF", 0);
+    const Canvas steady = painted(false, "TAIL CUT LOOSE", 0);
     const int letters = count(steady, ink, strip);
     REQUIRE(letters > 0);
-    CHECK(painted(false, "TAIL SHOT OFF", 77).pixels() == steady.pixels());
+    CHECK(painted(false, "TAIL CUT LOOSE", 77).pixels() == steady.pixels());
 
     int gone = 0;
     int doubled = 0;
@@ -356,7 +356,7 @@ TEST_CASE("Shot down, the message jitters sideways, doubles and flickers like a 
     for (int frame = 0; frame < kFrames; ++frame) {
         const auto shake = static_cast<std::uint32_t>(frame);
         const Canvas blank = painted(true, "", shake);
-        const Canvas said = painted(true, "TAIL SHOT OFF", shake);
+        const Canvas said = painted(true, "TAIL CUT LOOSE", shake);
         int lit = 0;
         int left = strip.x + strip.w;
         for (int y = 0; y < kPanelH; ++y) {

@@ -46,6 +46,9 @@ void go_down(Body& b, Fall fall, Outcome cause, float spin) noexcept {
     }
     m.fall = fall;
     m.spin = spin;
+    if (fall != Fall::Engine) { // (an engine's fall follows from whatever stopped it)
+        m.burned = false;
+    }
     b.engine_on = false;
 }
 
@@ -466,8 +469,7 @@ void note_engine_stop(Body& b) noexcept {
         return;
     }
     if (m.engine <= 0.0f && (m.engines < 2 || m.engine2 <= 0.0f)) {
-        const bool burned = m.burning[0] || m.burning[1] || m.put_out[0] || m.put_out[1];
-        m.stopped = burned ? EngineStop::BurnedOut : EngineStop::ShotOut;
+        m.stopped = m.burned ? EngineStop::BurnedOut : EngineStop::ShotOut;
     } else if (b.fuel <= 0.0f) {
         m.stopped = m.fuselage <= 0.0f ? EngineStop::TankRuptured : EngineStop::OutOfFuel;
     }
@@ -481,7 +483,7 @@ const char* stop_reason(const Body& b) noexcept {
     case EngineStop::OutOfFuel:
         return "OUT OF FUEL";
     case EngineStop::ShotOut:
-        return twin ? "ENGINES SHOT OUT" : "ENGINE SHOT OUT";
+        return twin ? "ENGINES DESTROYED" : "ENGINE DESTROYED";
     case EngineStop::BurnedOut:
         return twin ? "ENGINES BURNED OUT" : "ENGINE BURNED OUT";
     case EngineStop::None:
@@ -491,27 +493,25 @@ const char* stop_reason(const Body& b) noexcept {
 }
 
 std::string loss_report(const Body& b) {
-    if (b.outcome == Outcome::Crashed && b.damage.stopped != EngineStop::None) {
+    if (b.outcome == Outcome::Crashed && !b.damage.burned && b.damage.stopped != EngineStop::None) {
         return std::string("CRASHED: ") + stop_reason(b);
     }
     return downed_by(b);
 }
 
 const char* downed_by(const Body& b) noexcept {
+    if (b.damage.burned && (b.damage.fall != Fall::None || b.outcome == Outcome::Crashed)) {
+        return "PLANE BURNED DOWN";
+    }
     switch (b.damage.fall) {
     case Fall::Engine:
-        // Burned or blown out, or simply shot out.
-        if (b.damage.burning[0] || b.damage.burning[1] || b.damage.put_out[0] ||
-            b.damage.put_out[1]) {
-            return b.damage.engines > 1 ? "ENGINES BURNED OUT" : "ENGINE BURNED OUT";
-        }
-        return b.damage.engines > 1 ? "ENGINES SHOT OUT" : "ENGINE SHOT OUT";
+        return b.damage.engines > 1 ? "ENGINES DESTROYED" : "ENGINE DESTROYED";
     case Fall::Pilot:
         return "PILOT KILLED";
     case Fall::Wing:
-        return b.damage.spin < 0.0f ? "LEFT WING SHOT OFF" : "RIGHT WING SHOT OFF";
+        return b.damage.spin < 0.0f ? "LEFT WING CUT OFF" : "RIGHT WING CUT OFF";
     case Fall::Tail:
-        return "TAIL SHOT OFF";
+        return "TAIL CUT LOOSE";
     case Fall::None:
         break;
     }

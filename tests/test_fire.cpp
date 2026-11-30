@@ -365,7 +365,7 @@ TEST_CASE("A shot-out engine says shot out, in the order a tick runs") {
     apply_hit(b, Part::Engine, d.engine_hp, d); // the rounds land
     tick(b, d, rng);                            // then the fire
     note_engine_stop(b);                        // then the next tick's flight
-    CHECK(std::string(stop_reason(b)) == "ENGINE SHOT OUT");
+    CHECK(std::string(stop_reason(b)) == "ENGINE DESTROYED");
 }
 
 TEST_CASE("Number pad 9 starts a fire, unless the plane can't be hurt") {
@@ -378,4 +378,27 @@ TEST_CASE("Number pad 9 starts a fire, unless the plane can't be hurt") {
     safe.unhurt = true;
     start_fire(safe, d);
     CHECK_FALSE(on_fire(safe));
+}
+
+TEST_CASE("A crash the fire caused reads PLANE BURNED DOWN; a later shot is its own cause") {
+    const DamageParams d = sure();
+    Rng rng(1);
+    Body b = plane_with(d);
+    set_alight(b, d, rng);
+    burn_for(b, d, rng, 22.0f); // the engine burns out
+    note_engine_stop(b);
+    CHECK(std::string(stop_reason(b)) == "ENGINE BURNED OUT");
+    Body glided = b;
+    glided.outcome = Outcome::Crashed;
+    CHECK(loss_report(glided) == "PLANE BURNED DOWN");
+    Body shot = b; // the tail shot off the gliding wreck
+    apply_hit(shot, Part::Tail, d.tail_hp, d);
+    shot.outcome = Outcome::ShotDown;
+    CHECK(loss_report(shot) == "TAIL CUT LOOSE");
+
+    Body ignored = plane_with(d);
+    set_alight(ignored, d, rng);
+    burn_for(ignored, d, rng, 120.0f); // until the fire brings it down
+    REQUIRE(ignored.damage.going_down);
+    CHECK(std::string(downed_by(ignored)) == "PLANE BURNED DOWN");
 }

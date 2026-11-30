@@ -358,7 +358,7 @@ void draw_summary(SDL_Renderer* r, const Summary& s, int view_w, int view_h) {
     std::string how;
     switch (s.outcome) {
     case Outcome::Crashed:
-        how = s.reason.empty() ? std::string("CRASHED") : "CRASHED: " + s.reason;
+        how = "CRASHED";
         break;
     case Outcome::LeftArea:
         how = "LEFT THE BATTLE AREA";
@@ -374,6 +374,9 @@ void draw_summary(SDL_Renderer* r, const Summary& s, int view_w, int view_h) {
         break;
     case Outcome::Flying:
         return;
+    }
+    if (!s.reason.empty() && s.outcome != Outcome::ReturnedHome && s.outcome != Outcome::LeftArea) {
+        how = s.reason;
     }
     const auto number = [](int v) { return grouped(static_cast<float>(v), 1); };
     // Rows of label and value; an empty value centres the label.
