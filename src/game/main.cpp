@@ -32,7 +32,7 @@
 //     --units U       arrows and banners in nation, imperial or metric units (else settings.txt)
 //     --zoom Z        the play area: close, medium or far (else settings.txt); a screenshot is
 //                     composed as on a 1080p screen
-//     --targets       developer tool: start with the practice targets (also F2)
+//     --targets       developer tool: start with the practice targets
 //     --auto-target M developer tool: auto-targeting off, slight or hard (else settings.txt)
 //     --wave N        developer tool: the first wave is wave N
 //     --fire, --bomb  developer tool: with --shot, hold the guns or the bomb release throughout
@@ -45,10 +45,9 @@
 //
 // Keys (design/flight.md, Controls; rebindable in the menu): Left/Right turn, Up dive, Down climb,
 // Shift/Ctrl throttle up/down, Z guns, X bombs (hold to ripple), C switch heavy weapon, Esc the
-// pause menu. Developer keys: F1 overlay, F2 practice targets, F3 your gun aim, F11 fullscreen;
-// in Training only, F4 bomb marker, F5/F6 take hits, F7 repair. When a run ends, Enter or R
-// starts a new one. The tuning file (tuning.txt next to the executable) is reloaded when it
-// changes.
+// pause menu. Developer keys: F1 overlay, F3 your gun aim, F11 fullscreen; in Training
+// only, F4 bomb marker, F5/F6 take hits, F7 repair. When a run ends, Enter or R starts a new one.
+// The tuning file (tuning.txt next to the executable) is reloaded when it changes.
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
@@ -1512,8 +1511,7 @@ int main(int argc, char** argv) {
         const auto ground_size = [&](float z) {
             return ground_zoom(z, tuning.rules.flight.ceiling_u, tuning.look.zoom_at_ceiling);
         };
-        int closed_by = 0; // the key that closed the menu: not a flight key until let go
-        bool targets_on = opts.targets;
+        int closed_by = 0;     // the key that closed the menu: not a flight key until let go
         std::string banner;    // a wave arriving, or an enemy down
         float banner_s = 0.0f; // how long it still shows
         bool marker = false;   // the bomb marker: the bomb sight (F4 in Training)
@@ -1605,7 +1603,7 @@ int main(int argc, char** argv) {
             } else {
                 world.waves = start_waves(tuning.rules, fighter_tree(enemy_nation), opts.wave);
                 world.flak = place_flak(enemy_nation, tuning.rules.flak, world.rng);
-                if (targets_on) {
+                if (opts.targets) {
                     world.targets = practice_targets(tuning.rules.targets);
                 }
             }
@@ -2155,10 +2153,6 @@ int main(int argc, char** argv) {
                         apply_menu(action);
                     } else if (e.key.key == SDLK_ESCAPE) {
                         open_menu(menu);
-                    } else if (e.key.key == SDLK_F2 && !training) {
-                        targets_on = !targets_on;
-                        world.targets = targets_on ? practice_targets(tuning.rules.targets)
-                                                   : std::vector<Target>{};
                     } else if (e.key.key == SDLK_F3) {
                         settings.your_aim = static_cast<HeightRule>(
                             (static_cast<int>(settings.your_aim) + 1) % kHeightRules);

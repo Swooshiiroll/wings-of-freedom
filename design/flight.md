@@ -232,7 +232,8 @@ Damage (PR 4) and enemies (PR 6) come after weapons, so there are practice targe
   use the fighter model, tinted orange-red.
 - **8 ground targets** (white and red bullseyes, 10 u across) sit along the way north.
 - Hits don't hurt them. They glow, and their hit count shows for 2 s. The dashboard's message strip shows the total.
-- Off at the start since enemies arrived. **F2** or `--targets` turns them on.
+- Not in play: the F2 switch is gone (owner, 2026-11-29). `--targets` still adds them for screenshots, and
+  Training's range has its own targets (`training.md`).
 
 ## Damage
 
@@ -547,7 +548,7 @@ The enemy nation's real guns (`planes.md`; owner, 2026-11-27).
   `tuning-format<N>.txt` (a file with no format line is format 1) and the defaults are written, so
   its old ceiling, tank and zoom numbers don't quietly win. Each plane's speeds, climb, stall, turn, pitch rate and tank
   come from its real stats through the `scale.*` keys, so they're no longer in the file.
-- **F2** practice targets on/off (`--targets` starts with them on), **F3** your gun aim
+- `--targets` adds the practice targets (there is no key for them), **F3** your gun aim
   (`--height-rule`), **F4** the bomb marker (Training only).
 - **Damage testing** (owner, 2026-11-26, for before enemies; still handy). F5-F7 work in Training only
   (owner, 2026-11-29: not in Escalation):
