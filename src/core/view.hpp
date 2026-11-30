@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <string_view>
@@ -66,6 +67,21 @@ struct EdgeArrow {
 };
 [[nodiscard]] EdgeArrow edge_arrow(float px, float py, int view_w, int view_h,
                                    float margin) noexcept;
+
+// A ring lying flat on the ground, as the view sees it: an ellipse half as high as it's wide
+// (core/iso.hpp, 30 degrees above).
+struct RingSize {
+    int half_w = 0;
+    int half_h = 0;
+
+    friend constexpr bool operator==(RingSize, RingSize) = default;
+};
+// For a circle of `radius_u` on ground drawn at `ground_scale` (its depth scale), never narrower
+// than `least_half_w` each side.
+[[nodiscard]] RingSize ground_ring_size(float radius_u, float ground_scale,
+                                        int least_half_w) noexcept;
+// The 1 px outline of an ellipse with those half axes, as offsets from its centre.
+[[nodiscard]] std::vector<std::array<int, 2>> ellipse_outline(int half_w, int half_h);
 
 // One arrow stands for the enemies in about the same direction (design/flight.md, Enemies): the
 // nearest first, each joining a group within `spread_rad` of its angle, and the nearest of a group

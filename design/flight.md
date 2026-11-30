@@ -220,6 +220,8 @@ forgiving|strict|auto` sets it for one run).
 - **Bombing low is dangerous.** A bomb keeps the plane's speed, so a plane flying straight on is
   right above it when it lands. Drop from below 20 u and your own blast hits you: at 10 u, for
   20 damage. Those hits land as a flak burst's do.
+- The marker (the bomb sight upgrade) is a white ring **lying flat on the ground** round where a
+  bomb would land, so it shrinks with the ground as you climb (owner, 2026-11-29).
 - **No impact marker in v0.1** (it's a v0.2 upgrade). You aim by your shadow. A developer switch
   (**F4**, in Training only) turns the marker on for testing. It works the fall
   out with the same steps as the simulation, so it's exact.

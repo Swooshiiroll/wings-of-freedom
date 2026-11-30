@@ -1023,22 +1023,17 @@ WingWear wear_on(const Body& b, const Rules& rules) {
             wear_level(part_health(b, Part::RightWing, d))};
 }
 
-// The bomb sight: a white ring, 9 px across and 1 px thick, round where a bomb would land.
-void draw_bomb_sight(SDL_Renderer* r, SDL_FPoint at) {
-    // One eighth of the ring; mirrored into the rest.
-    constexpr std::array<std::array<int, 2>, 4> kArc = {{{0, 4}, {1, 4}, {2, 3}, {3, 3}}};
+// The bomb sight: a 1 px white ring lying on the ground round where a bomb would land, shrinking
+// with the ground as you climb.
+void draw_bomb_sight(SDL_Renderer* r, SDL_FPoint at, float ground_scale) {
+    constexpr float kRadiusU = 6.0f;
+    constexpr int kLeastHalfW = 5; // still an ellipse from the ceiling
+    const RingSize size = ground_ring_size(kRadiusU, ground_scale, kLeastHalfW);
     const float cx = std::round(at.x);
     const float cy = std::round(at.y);
     SDL_SetRenderDrawColor(r, 255, 255, 255, 255);
-    for (const auto& [a, b] : kArc) {
-        for (const int sx : {-1, 1}) {
-            for (const int sy : {-1, 1}) {
-                SDL_RenderPoint(r, cx + static_cast<float>(sx * a),
-                                cy + static_cast<float>(sy * b));
-                SDL_RenderPoint(r, cx + static_cast<float>(sx * b),
-                                cy + static_cast<float>(sy * a));
-            }
-        }
+    for (const auto& [x, y] : ellipse_outline(size.half_w, size.half_h)) {
+        SDL_RenderPoint(r, cx + static_cast<float>(x), cy + static_cast<float>(y));
     }
 }
 
@@ -1116,7 +1111,7 @@ void draw_scene(SDL_Renderer* r, const ViewXf& xf, const World& world, const Bod
     }
     if (marker && plane.outcome == Outcome::Flying) {
         const GroundSpot spot = bomb_impact(plane, tuning.rules.weapon, tuning.rules.flight);
-        draw_bomb_sight(r, on_view(xf, spot.x, spot.y, 0.0f));
+        draw_bomb_sight(r, on_view(xf, spot.x, spot.y, 0.0f), xf.scale_at(0.0f));
     }
     std::sort(fliers.begin(), fliers.end(), [](const Flier& a, const Flier& b) {
         if (a.body.z != b.body.z) {

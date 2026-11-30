@@ -44,6 +44,56 @@ WindowSize start_window(int usable_w, int usable_h, int decor_h) noexcept {
     return {kBaseViewW * k, kBaseViewH * k};
 }
 
+RingSize ground_ring_size(float radius_u, float ground_scale, int least_half_w) noexcept {
+    // On screen a circle of radius r on the ground is sqrt(2) r each side across, half that
+    // up and down.
+    const float across = std::numbers::sqrt2_v<float> * radius_u * ground_scale;
+    const int w = std::max(least_half_w, static_cast<int>(std::lround(across)));
+    return {w, std::max(1, (w + 1) / 2)};
+}
+
+std::vector<std::array<int, 2>> ellipse_outline(int half_w, int half_h) {
+    const int a = std::max(0, half_w);
+    const int b = std::max(0, half_h);
+    std::vector<std::array<int, 2>> out;
+    const auto plot = [&out](int x, int y) {
+        for (const std::array<int, 2> p :
+             {std::array{x, y}, std::array{-x, y}, std::array{x, -y}, std::array{-x, -y}}) {
+            if (std::find(out.begin(), out.end(), p) == out.end()) {
+                out.push_back(p);
+            }
+        }
+    };
+    // The midpoint method: step across while the curve is flat, then down where it's steep.
+    const double a2 = static_cast<double>(a) * a;
+    const double b2 = static_cast<double>(b) * b;
+    int x = 0;
+    int y = b;
+    double d = b2 - a2 * b + 0.25 * a2;
+    while (b2 * x < a2 * y) {
+        plot(x, y);
+        ++x;
+        if (d < 0.0) {
+            d += b2 * (2 * x + 1);
+        } else {
+            --y;
+            d += b2 * (2 * x + 1) - a2 * 2 * y;
+        }
+    }
+    d = b2 * (x + 0.5) * (x + 0.5) + a2 * (y - 1.0) * (y - 1.0) - a2 * b2;
+    while (y >= 0) {
+        plot(x, y);
+        --y;
+        if (d > 0.0) {
+            d += a2 * (1 - 2 * y);
+        } else {
+            ++x;
+            d += b2 * 2 * x + a2 * (1 - 2 * y);
+        }
+    }
+    return out;
+}
+
 EdgeArrow edge_arrow(float px, float py, int view_w, int view_h, float margin) noexcept {
     const float cx = static_cast<float>(view_w) * 0.5f;
     const float cy = static_cast<float>(view_h) * 0.5f;

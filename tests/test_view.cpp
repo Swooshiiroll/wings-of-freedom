@@ -3,6 +3,9 @@
 #include "core/camera.hpp"
 #include "core/view_xf.hpp"
 
+#include <algorithm>
+#include <array>
+#include <cstdlib>
 #include <numbers>
 #include <string>
 #include <utility>
@@ -140,4 +143,33 @@ TEST_CASE("Zoom steps stop at both ends, and have names") {
     CHECK(z == Zoom::Far);
     CHECK(std::string(zoom_name(z)) == "far");
     CHECK_FALSE(parse_zoom("huge", z));
+}
+
+TEST_CASE("A ring on the ground: half as high as it's wide, shrinking with the ground") {
+    CHECK(ground_ring_size(6.0f, 1.0f, 5) == RingSize{8, 4});
+    CHECK(ground_ring_size(6.0f, 0.8f, 5) == RingSize{7, 4});  // the usual height
+    CHECK(ground_ring_size(6.0f, 0.25f, 5) == RingSize{5, 3}); // from the ceiling: still seen
+    for (const auto& [w, h] : {std::pair{8, 4}, std::pair{7, 4}, std::pair{5, 3}}) {
+        const auto ring = ellipse_outline(w, h);
+        const auto has = [&ring](int x, int y) {
+            return std::find(ring.begin(), ring.end(), std::array{x, y}) != ring.end();
+        };
+        CHECK(has(w, 0));
+        CHECK(has(-w, 0));
+        CHECK(has(0, h));
+        CHECK(has(0, -h));
+        CHECK_FALSE(has(0, 0)); // hollow
+        for (const auto& [x, y] : ring) {
+            CHECK(std::abs(x) <= w);
+            CHECK(std::abs(y) <= h);
+            CHECK(has(-x, y));
+            CHECK(has(x, -y));
+            // Unbroken: each pixel touches at least two others of the ring.
+            int touching = 0;
+            for (const auto& [u, v] : ring) {
+                touching += std::abs(u - x) <= 1 && std::abs(v - y) <= 1 && (u != x || v != y);
+            }
+            CHECK(touching >= 2);
+        }
+    }
 }
