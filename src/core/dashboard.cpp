@@ -17,7 +17,7 @@ float aim_needle(float deg, float full_deg) noexcept {
 }
 
 float airspeed_angle(float mph, UnitSystem units) noexcept {
-    const float v = units == UnitSystem::Imperial ? mph / 300.0f : mph * kKmhPerMph / 500.0f;
+    const float v = units == UnitSystem::Imperial ? mph / 600.0f : mph * kKmhPerMph / 1000.0f;
     return -150.0f + 300.0f * std::clamp(v, 0.0f, 1.0f);
 }
 

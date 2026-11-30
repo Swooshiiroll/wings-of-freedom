@@ -22,7 +22,7 @@ inline constexpr int kPanelW = 480;
 inline constexpr int kPanelH = 80;
 
 // Needle angles in degrees, 0 straight up, clockwise.
-[[nodiscard]] float airspeed_angle(float mph, UnitSystem units) noexcept; // 300 mph / 500 km/h
+[[nodiscard]] float airspeed_angle(float mph, UnitSystem units) noexcept; // 600 mph / 1,000 km/h
 struct AltimeterAngles {
     float thousands = 0.0f; // once round: 30,000 ft or 10,000 m
     float hundreds = 0.0f;  // once round: 1,000 ft or 1,000 m
