@@ -74,7 +74,7 @@ struct PlaneType {
     float engine_hp = 40.0f; // each engine
     float wing_hp = 40.0f;
     float fuselage_hp = 60.0f;
-    float tail_hp = 20.0f;
+    float tail_hp = 30.0f;
     ModelId model = ModelId::P26;
     float cruise_mph = 0.0f;  // bombers: the speed they raid at
     float size = 1.0f;        // how big a mark for rounds and rams, fighters 1

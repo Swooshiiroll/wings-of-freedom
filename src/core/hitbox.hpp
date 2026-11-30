@@ -1,16 +1,18 @@
 #pragma once
 
 #include <optional>
+#include <vector>
 
 #include "core/body.hpp"
+#include "core/damage.hpp"
 #include "core/planes.hpp"
 #include "core/weapons.hpp"
 
 namespace wof {
 
-// A plane as rounds see it, from above (design/flight.md, Hitting a plane): its body, a circle
-// about its middle, and its wings out to their tips, as its model has them. In the model's frame,
-// u: x toward the right wingtip, y toward the nose.
+// A plane as rounds see it, from above (design/flight.md, Hitting a plane): its body, a box from
+// its nose to its tail, and its wings out to their tips, as its model has them. In the model's
+// frame, u: x toward the right wingtip, y toward the nose.
 struct WingShape {
     float span = 0.0f; // middle to wingtip
     float back = 0.0f; // the wings' rearmost and foremost edges
@@ -20,11 +22,26 @@ struct WingShape {
 };
 [[nodiscard]] const WingShape& wing_shape(ModelId id);
 
+// A stretch along the body.
+struct Stretch {
+    float back = 0.0f;
+    float front = 0.0f;
+};
+
+// What lies where along a plane's body, for rounds crossing it from a side.
+struct BodyShape {
+    float rear = 0.0f; // the body's ends
+    float nose = 0.0f;
+    float tail_front = 0.0f;      // behind this is the tail
+    std::vector<Stretch> engine;  // an engine in the nose
+    std::vector<Stretch> cockpit; // the pilot (and a bomber's other crew places)
+    Stretch nacelle;              // engines out on the wings (a twin's): where along they sit
+};
+[[nodiscard]] const BodyShape& body_shape(ModelId id);
+
 struct PlaneHit {
     float t = 0.0f; // how far along the path, 0..1
-    // What a round out on a wing strikes: that wing, or its engine. Empty near the body, where
-    // the part is chosen by the odds.
-    std::optional<Part> part;
+    HitSpot strike; // where on the plane (core/damage.hpp)
 };
 
 // Where the path (x0, y0) to (x1, y1), across the ground, strikes the plane; empty if it misses.

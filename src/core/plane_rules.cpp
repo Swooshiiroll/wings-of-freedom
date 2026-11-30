@@ -66,6 +66,13 @@ PlaneRules derive_plane(const PlaneType& t, const FlightParams& base, const Dama
     return r;
 }
 
+std::vector<PlaneRules> weaken_engines(std::vector<PlaneRules> planes, float share) noexcept {
+    for (PlaneRules& r : planes) {
+        r.damage.engine_hp *= share;
+    }
+    return planes;
+}
+
 std::vector<PlaneRules> derive_roster(const FlightParams& base, const DamageParams& damage,
                                       const PlaneScale& s) {
     std::vector<PlaneRules> out;

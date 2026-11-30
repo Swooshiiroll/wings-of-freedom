@@ -3,8 +3,10 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <numbers>
 
 #include "core/fire.hpp"
+#include "core/hitbox.hpp"
 #include "core/map.hpp"
 
 namespace wof {
@@ -60,7 +62,10 @@ const PlaneRules& plane_of(const Rules& rules, const Body& b) noexcept {
             return fitted;
         }
     }
-    return rules.planes[std::min<std::size_t>(b.type, rules.planes.size() - 1)];
+    const std::vector<PlaneRules>& roster =
+        b.enemy && rules.enemy_planes.size() == rules.planes.size() ? rules.enemy_planes
+                                                                    : rules.planes;
+    return roster[std::min<std::size_t>(b.type, roster.size() - 1)];
 }
 
 Body new_plane(const Rules& rules, PlaneId type, float x, float y, float heading_deg,
@@ -168,9 +173,41 @@ void collide(World& w, const Rules& rules) {
 void debug_hits(World& w, std::size_t body, HitFrom from, float damage, int count,
                 const Rules& rules) {
     Body& b = w.bodies[body];
+    // The plane's shape, to aim across: its nose is along (s, c), its right wing along (c, -s).
+    const float h = b.heading_deg * std::numbers::pi_v<float> / 180.0f;
+    const float s = std::sin(h);
+    const float c = std::cos(h);
+    const ModelId model = plane_type(b.type).model;
+    const float span = wing_shape(model).span;
+    const BodyShape& shape = body_shape(model);
+    constexpr float kRun = 60.0f; // from well outside the plane
     for (int i = 0; i < count && b.outcome == Outcome::Flying; ++i) {
         const DamageParams& dp = plane_of(rules, b).damage;
-        const Part p = pick_part(b, from, dp, w.rng);
+        Part p = Part::Fuselage;
+        if (from == HitFrom::Burst) {
+            p = burst_part(b, dp, w.rng);
+        } else {
+            // A point on the plane: across it from ahead or astern, along it from a side.
+            const float at = static_cast<float>(w.rng.next_below(1001)) / 1000.0f;
+            const bool lengthways = from == HitFrom::Ahead || from == HitFrom::Behind;
+            const float u = lengthways ? span * (2.0f * at - 1.0f) : 0.0f;
+            const float v = lengthways ? 0.0f : shape.rear + at * (shape.nose - shape.rear);
+            const float x = b.x + u * c + v * s;
+            const float y = b.y - u * s + v * c;
+            // The way the round flies.
+            float dx = from == HitFrom::Ahead ? -s : s;
+            float dy = from == HitFrom::Ahead ? -c : c;
+            if (!lengthways) {
+                dx = from == HitFrom::Left ? c : -c;
+                dy = from == HitFrom::Left ? -s : s;
+            }
+            const auto hit = plane_hit(b, rules.weapon, x - dx * kRun, y - dy * kRun, x + dx * kRun,
+                                       y + dy * kRun);
+            if (!hit) {
+                continue; // past a wing already lost
+            }
+            p = strike_part(b, hit->strike, from, dp, w.rng);
+        }
         apply_hit(b, p, damage, dp);
         Event e{from == HitFrom::Burst ? EventKind::BlastHitPlane : EventKind::RoundHitPlane,
                 static_cast<int>(body),

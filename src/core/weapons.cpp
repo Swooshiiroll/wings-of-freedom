@@ -129,7 +129,7 @@ void burst(World& w, const Rules& rules, float gx, float gy, int owner, const Bl
         if (damage > 0.0f) {
             // Blasts land like a flak burst's hits (design/flight.md, Where hits land).
             const DamageParams& dp = plane_of(rules, b).damage;
-            const Part part = pick_part(b, HitFrom::Burst, dp, w.rng);
+            const Part part = burst_part(b, dp, w.rng);
             apply_hit(b, part, damage, dp);
             Event e{EventKind::BlastHitPlane, static_cast<int>(j), owner, b.x, b.y, b.z, damage};
             e.part = static_cast<std::int8_t>(part);
@@ -343,7 +343,7 @@ void move_projectiles(World& w, const Rules& rules) {
         float best_t = 2.0f;
         int hit_body = -1;
         int hit_drone = -1;
-        std::optional<Part> struck; // out on a wing: what it hit
+        HitSpot struck; // where on a plane it hit
         const auto test = [&](float tx, float ty, float tz) {
             const Approach a = closest(r.x, r.y, x1, y1, tx, ty);
             const float z_there = r.z + (z1 - r.z) * a.t;
@@ -361,7 +361,7 @@ void move_projectiles(World& w, const Rules& rules) {
             if (hit && std::abs(r.z + (z1 - r.z) * hit->t - o.z) <= band && hit->t < best_t) {
                 best_t = hit->t;
                 hit_body = static_cast<int>(j);
-                struck = hit->part;
+                struck = hit->strike;
                 hit_drone = -1;
             }
         }
@@ -380,12 +380,13 @@ void move_projectiles(World& w, const Rules& rules) {
         const float hy = r.y + (y1 - r.y) * best_t;
         const float hz = r.z + (z1 - r.z) * best_t;
         if (hit_body >= 0) {
-            // The part it lands on depends on where it came from: back along its path.
+            // The part it lands on is by where it struck and where it came from: back along its
+            // path.
             Body& target = w.bodies[static_cast<std::size_t>(hit_body)];
             const float damage = r.damage;
             const DamageParams& dp = plane_of(rules, target).damage;
             const Part part =
-                struck ? *struck : pick_part(target, hit_from(target, -r.vx, -r.vy), dp, w.rng);
+                strike_part(target, struck, hit_from(target, -r.vx, -r.vy), dp, w.rng);
             apply_hit(target, part, damage, dp);
             Event e{EventKind::RoundHitPlane, hit_body, r.owner, hx, hy, hz, damage};
             e.part = static_cast<std::int8_t>(part);

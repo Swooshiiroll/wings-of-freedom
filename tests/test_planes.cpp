@@ -128,27 +128,32 @@ TEST_CASE("A twin keeps flying on one engine, at about 79% of its top speed") {
     CHECK_FALSE(b.engine_on); // both gone: it glides
 }
 
-TEST_CASE("A twin's engine hits go to the engine on the hit's side, or either") {
+TEST_CASE("A twin's engines are hit on their own wing, not along its body") {
     const Rules rules;
-    Body b = new_plane(rules, PlaneId::B10B, 0.0f, 0.0f, 0.0f);
+    const Body b = new_plane(rules, PlaneId::B10B, 0.0f, 0.0f, 0.0f);
     const DamageParams& d = plane_of(rules, b).damage;
     Rng rng(9);
     std::array<int, kParts> ahead{};
-    std::array<int, kParts> left{};
+    std::array<int, kParts> wing{};
     for (int i = 0; i < 20000; ++i) {
-        ++ahead[static_cast<std::size_t>(pick_part(b, HitFrom::Ahead, d, rng))];
-        ++left[static_cast<std::size_t>(pick_part(b, HitFrom::Left, d, rng))];
+        ++ahead[static_cast<std::size_t>(
+            strike_part(b, {Zone::Body, false}, HitFrom::Ahead, d, rng))];
+        ++wing[static_cast<std::size_t>(
+            strike_part(b, {Zone::Wing, true}, HitFrom::Behind, d, rng))];
     }
     const auto at = [](const std::array<int, kParts>& c, Part p) {
         return static_cast<float>(c[static_cast<std::size_t>(p)]) / 200.0f; // percent
     };
-    // The nose gunner takes 10% of hits from ahead, out of the engines' 45.
-    CHECK(at(ahead, Part::Engine) + at(ahead, Part::Engine2) ==
-          doctest::Approx(35.0f).epsilon(0.04));
+    // What would be a nose engine's is fuselage, and the nose gunner takes his 10% out of it.
+    CHECK(ahead[static_cast<std::size_t>(Part::Engine)] == 0);
+    CHECK(ahead[static_cast<std::size_t>(Part::Engine2)] == 0);
     CHECK(at(ahead, Part::NoseGunner) == doctest::Approx(10.0f).epsilon(0.08));
-    CHECK(std::abs(at(ahead, Part::Engine) - at(ahead, Part::Engine2)) < 1.5f);
-    CHECK(left[static_cast<std::size_t>(Part::Engine2)] == 0);
-    CHECK(at(left, Part::Engine) == doctest::Approx(10.0f).epsilon(0.15));
+    CHECK(at(ahead, Part::Fuselage) == doctest::Approx(70.0f).epsilon(0.03));
+    // A miss of the right wing may find the right engine.
+    CHECK(wing[static_cast<std::size_t>(Part::Engine)] == 0);
+    CHECK(at(wing, Part::Engine2) == doctest::Approx(20.0f).epsilon(0.08));
+    CHECK(strike_part(b, {Zone::Engine, false}, HitFrom::Behind, d, rng) == Part::Engine);
+    CHECK(strike_part(b, {Zone::Engine, true}, HitFrom::Behind, d, rng) == Part::Engine2);
 }
 
 TEST_CASE("The ground zooms out as you climb: full size on the deck, half at 30,000 ft") {

@@ -73,11 +73,14 @@ struct Rules {
     HeightRule enemy_height_rule = HeightRule::Forgiving;
     bool player_collisions = true; // off: nothing collides with a player's plane in mid-air
     std::vector<PlaneRules> planes = derive_roster(flight, damage, scale);
+    // The same planes as enemies fly them: weaker engines.
+    std::vector<PlaneRules> enemy_planes = weaken_engines(planes, damage.enemy_engine_share);
     std::vector<Fit> fits;
     std::vector<PlaneRules> fitted;
 
     void rederive() {
         planes = derive_roster(flight, damage, scale);
+        enemy_planes = weaken_engines(planes, damage.enemy_engine_share);
         fitted.clear();
         for (const Fit& f : fits) {
             fitted.push_back(fit_plane(f.type, f.upgrades, flight, damage, scale, upgrade));
@@ -93,7 +96,8 @@ struct Rules {
     friend bool operator==(const Rules&, const Rules&) = default;
 };
 
-// A plane's own rules: with its upgrades if it flies a fit of its type, else the stock plane's.
+// A plane's own rules: with its upgrades if it flies a fit of its type, else the stock plane's
+// (an enemy's with its weaker engines).
 [[nodiscard]] const PlaneRules& plane_of(const Rules& rules, const Body& b) noexcept;
 
 // Everything that flies, and what it fires. Any number of planes; nothing here assumes there is
@@ -124,8 +128,8 @@ struct World {
 // pairs with a player's plane in them pass through each other; enemies still collide.
 void collide(World& w, const Rules& rules);
 
-// Developer tool (F5, F6): `count` hits of `damage` on a plane from `from`, placed by the hit
-// table as if they were real.
+// Developer tool (F5, F6): `count` hits of `damage` on a plane from `from`, placed as real ones
+// are: rounds at random points across it, or a blast's pieces for HitFrom::Burst.
 void debug_hits(World& w, std::size_t body, HitFrom from, float damage, int count,
                 const Rules& rules);
 

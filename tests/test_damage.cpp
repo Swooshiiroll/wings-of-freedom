@@ -127,11 +127,13 @@ TEST_CASE("A destroyed fuselage loses all the fuel; then the tail takes the hits
     CHECK(b.damage.fuselage == doctest::Approx(0.0f));
     CHECK(b.fuel == doctest::Approx(0.0f));
     CHECK_FALSE(b.engine_on);
-    CHECK(b.damage.tail == doctest::Approx(15.0f));
+    CHECK(b.damage.tail == doctest::Approx(25.0f));
     CHECK_FALSE(b.damage.going_down);
     Rng rng(1);
-    CHECK(pick_part(b, HitFrom::Behind, d, rng) != Part::Fuselage); // fuselage hits go to the tail
-    apply_hit(b, Part::Fuselage, 15.0f, d);
+    // Fuselage hits now go to the tail.
+    CHECK(strike_part(b, {Zone::Middle, false}, HitFrom::Left, d, rng) == Part::Tail);
+    CHECK(burst_part(b, d, rng) != Part::Fuselage);
+    apply_hit(b, Part::Fuselage, 25.0f, d);
     CHECK(b.damage.tail == doctest::Approx(0.0f));
     CHECK(b.damage.going_down);
     CHECK(b.damage.cause == Outcome::ShotDown);
@@ -167,7 +169,7 @@ TEST_CASE("A lost wing: the plane dives and rolls toward it, controls dead, and 
 TEST_CASE("A lost tail tumbles end over end and twists, still falling along its course") {
     const Rules r;
     World w = with_plane(r, 300.0f);
-    apply_hit(w.bodies[0], Part::Tail, 20.0f, r.damage);
+    apply_hit(w.bodies[0], Part::Tail, 30.0f, r.damage);
     CHECK(w.bodies[0].damage.fall == Fall::Tail);
     bool under = false; // upside down on the way round
     bool up = false;
@@ -265,11 +267,11 @@ TEST_CASE("Worse damage takes over a fall; a killed pilot stays killed") {
     CHECK(b.damage.fall == Fall::Wing);
     CHECK(b.damage.spin > 0.0f); // toward the lost wing
     CHECK(b.damage.cause == Outcome::PilotKilled);
-    apply_hit(b, Part::Tail, 20.0f, d);
+    apply_hit(b, Part::Tail, 30.0f, d);
     CHECK(b.damage.fall == Fall::Wing); // between wing and tail, the first stays
     Body c;
     repair(c, d);
-    apply_hit(c, Part::Tail, 20.0f, d);
+    apply_hit(c, Part::Tail, 30.0f, d);
     apply_hit(c, Part::LeftWing, 40.0f, d);
     apply_hit(c, Part::Cockpit, 15.0f, d);
     CHECK(c.damage.fall == Fall::Tail);
@@ -308,36 +310,80 @@ TEST_CASE("Where a hit comes from, relative to the nose") {
     CHECK(hit_from(b, 0.0f, 1.0f) == HitFrom::Left);
 }
 
-TEST_CASE("Hits land by the table: shares hold for each direction, and side hits take that wing") {
+namespace {
+
+// The share, in percent, of each part over many strikes.
+std::array<float, kParts> shares(const Body& b, HitSpot spot, HitFrom from, const DamageParams& d) {
+    Rng rng(42);
+    constexpr int kDraws = 20000;
+    std::array<float, kParts> out{};
+    for (int i = 0; i < kDraws; ++i) {
+        out[static_cast<std::size_t>(strike_part(b, spot, from, d, rng))] += 100.0f / kDraws;
+    }
+    return out;
+}
+
+float at(const std::array<float, kParts>& s, Part p) {
+    return s[static_cast<std::size_t>(p)];
+}
+
+} // namespace
+
+TEST_CASE("Along the body the part is by the odds, which differ from ahead and astern") {
+    const DamageParams d;
+    Body b;
+    repair(b, d);
+    const auto astern = shares(b, {Zone::Body, false}, HitFrom::Behind, d);
+    CHECK(std::abs(at(astern, Part::Engine) - 20.0f) < 1.5f);
+    CHECK(std::abs(at(astern, Part::Cockpit) - 10.0f) < 1.5f);
+    CHECK(std::abs(at(astern, Part::Fuselage) - 45.0f) < 1.5f);
+    CHECK(std::abs(at(astern, Part::Tail) - 25.0f) < 1.5f);
+    const auto ahead = shares(b, {Zone::Body, false}, HitFrom::Ahead, d);
+    CHECK(std::abs(at(ahead, Part::Engine) - 60.0f) < 1.5f);
+    CHECK(std::abs(at(ahead, Part::Cockpit) - 20.0f) < 1.5f);
+    CHECK(std::abs(at(ahead, Part::Fuselage) - 20.0f) < 1.5f);
+    CHECK(at(ahead, Part::Tail) == doctest::Approx(0.0f));
+}
+
+TEST_CASE("A round out on a wing may miss it for the fuselage or the engine") {
+    const DamageParams d;
+    Body b;
+    repair(b, d);
+    for (const bool right : {false, true}) {
+        const auto s = shares(b, {Zone::Wing, right}, HitFrom::Behind, d);
+        CHECK(std::abs(at(s, right ? Part::RightWing : Part::LeftWing) - 50.0f) < 1.5f);
+        CHECK(at(s, right ? Part::LeftWing : Part::RightWing) == doctest::Approx(0.0f));
+        CHECK(std::abs(at(s, Part::Fuselage) - 30.0f) < 1.5f);
+        CHECK(std::abs(at(s, Part::Engine) - 20.0f) < 1.5f);
+    }
+}
+
+TEST_CASE("From a side a round hits where it crosses the body") {
+    const DamageParams d;
+    Body b;
+    repair(b, d);
+    CHECK(at(shares(b, {Zone::Nose, false}, HitFrom::Left, d), Part::Engine) > 99.0f);
+    CHECK(at(shares(b, {Zone::Middle, false}, HitFrom::Left, d), Part::Fuselage) > 99.0f);
+    CHECK(at(shares(b, {Zone::Rear, false}, HitFrom::Right, d), Part::Tail) > 99.0f);
+    const auto cockpit = shares(b, {Zone::Cockpit, false}, HitFrom::Right, d);
+    CHECK(std::abs(at(cockpit, Part::Cockpit) - 60.0f) < 1.5f);
+    CHECK(std::abs(at(cockpit, Part::Fuselage) - 40.0f) < 1.5f);
+}
+
+TEST_CASE("A blast's pieces land by their own odds") {
     const DamageParams d;
     Body b;
     repair(b, d);
     Rng rng(42);
     constexpr int kDraws = 20000;
-    const std::array<HitFrom, 4> froms = {HitFrom::Ahead, HitFrom::Behind, HitFrom::Left,
-                                          HitFrom::Burst};
-    const std::array<std::size_t, 4> rows = {0, 1, 2, 3};
-    for (std::size_t k = 0; k < froms.size(); ++k) {
-        std::array<int, kParts> counts{};
-        for (int i = 0; i < kDraws; ++i) {
-            ++counts[static_cast<std::size_t>(pick_part(b, froms[k], d, rng))];
-        }
-        const auto pct = [&](Part p) {
-            return 100.0f * static_cast<float>(counts[static_cast<std::size_t>(p)]) / kDraws;
-        };
-        const auto& row = d.table[rows[k]];
-        CAPTURE(k);
-        CHECK(std::abs(pct(Part::Engine) - static_cast<float>(row[0])) < 1.5f);
-        CHECK(std::abs(pct(Part::Cockpit) - static_cast<float>(row[1])) < 1.5f);
-        CHECK(std::abs(pct(Part::LeftWing) + pct(Part::RightWing) - static_cast<float>(row[2])) <
-              1.5f);
-        CHECK(std::abs(pct(Part::Fuselage) - static_cast<float>(row[3])) < 1.5f);
-        if (froms[k] == HitFrom::Left) {
-            CHECK(counts[static_cast<std::size_t>(Part::RightWing)] == 0);
-        } else {
-            CHECK(std::abs(pct(Part::LeftWing) - pct(Part::RightWing)) < 1.5f);
-        }
+    std::array<float, kParts> s{};
+    for (int i = 0; i < kDraws; ++i) {
+        s[static_cast<std::size_t>(burst_part(b, d, rng))] += 100.0f / kDraws;
     }
+    CHECK(std::abs(at(s, Part::Engine) - 15.0f) < 1.5f);
+    CHECK(std::abs(at(s, Part::Cockpit) - 10.0f) < 1.5f);
+    CHECK(std::abs(at(s, Part::LeftWing) + at(s, Part::RightWing) - 45.0f) < 1.5f);
+    CHECK(std::abs(at(s, Part::Fuselage) - 30.0f) < 1.5f);
 }
 
 TEST_CASE("Another plane's rounds do their calibre's damage to the parts they hit") {
@@ -396,7 +442,7 @@ TEST_CASE("Collisions: the weaker plane is destroyed, the other takes what it ha
     collide(w, r);
     CHECK(w.bodies[1].outcome == Outcome::ShotDown);
     CHECK(w.bodies[0].outcome == Outcome::Flying);
-    CHECK(total_hp(w.bodies[0]) == doctest::Approx(200.0f - 60.0f));
+    CHECK(total_hp(w.bodies[0]) == doctest::Approx(210.0f - 60.0f));
     CHECK(w.bodies[0].damage.engine == doctest::Approx(28.0f)); // 12 on each part
     REQUIRE(w.events.size() == 1u);
     CHECK(w.events[0].kind == EventKind::Collision);
@@ -436,7 +482,7 @@ TEST_CASE("With your collisions off, nothing collides with you, but enemies stil
     }
     collide(w, r);
     CHECK(w.bodies[0].outcome == Outcome::Flying);
-    CHECK(total_hp(w.bodies[0]) == doctest::Approx(200.0f));
+    CHECK(total_hp(w.bodies[0]) == doctest::Approx(210.0f));
     CHECK(w.bodies[1].outcome == Outcome::ShotDown);
     CHECK(w.bodies[2].outcome == Outcome::ShotDown);
     REQUIRE(w.events.size() == 1u);
@@ -457,7 +503,7 @@ TEST_CASE("Repair mends everything and restarts the engine if there's fuel") {
     repair(b, d);
     CHECK(b.engine_on);
     CHECK_FALSE(b.damage.going_down);
-    CHECK(total_hp(b) == doctest::Approx(200.0f));
+    CHECK(total_hp(b) == doctest::Approx(210.0f));
     CHECK(missing_parts(b) == 0u);
 }
 
@@ -495,7 +541,7 @@ TEST_CASE("The message strip can say what brought a plane down") {
     CHECK(after(Part::Engine, 40.0f) == "ENGINE SHOT OUT");
     CHECK(after(Part::LeftWing, 40.0f) == "LEFT WING SHOT OFF");
     CHECK(after(Part::RightWing, 40.0f) == "RIGHT WING SHOT OFF");
-    CHECK(after(Part::Tail, 20.0f) == "TAIL SHOT OFF");
+    CHECK(after(Part::Tail, 30.0f) == "TAIL SHOT OFF");
     CHECK(after(Part::Cockpit, 15.0f) == "PILOT KILLED");
     Body b;
     repair(b, d);
@@ -621,7 +667,7 @@ TEST_CASE("A loss with nothing stopping the engine is reported as before") {
     repair(b, r.damage);
     b.outcome = Outcome::Crashed;
     CHECK(loss_report(b) == "CRASHED");
-    apply_hit(b, Part::Tail, 20.0f, r.damage);
+    apply_hit(b, Part::Tail, 30.0f, r.damage);
     note_engine_stop(b); // going down: the fall says why
     CHECK(std::string(stop_reason(b)).empty());
     b.outcome = Outcome::ShotDown;

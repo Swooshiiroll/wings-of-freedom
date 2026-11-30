@@ -1,12 +1,17 @@
 #include "core/weapons.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <ostream>
 #include <string>
 #include <vector>
 
+#include "core/ai.hpp"
+#include "core/base.hpp"
 #include "core/hitbox.hpp"
+#include "core/waves.hpp"
 #include "core/world.hpp"
 
 #include <doctest/doctest.h>
@@ -408,11 +413,13 @@ TEST_CASE("The wings are part of the target; a round out to one side strikes tha
         return plane_hit(b, r.weapon, 1000.0f + offset, 980.0f, 1000.0f + offset, 1020.0f);
     };
     REQUIRE(shot(0.5f));
-    CHECK_FALSE(shot(0.5f)->part); // near the body: by the odds
+    CHECK(shot(0.5f)->strike.zone == Zone::Body); // along the body: by the odds
     REQUIRE(shot(6.0f));
-    CHECK(shot(6.0f)->part == Part::RightWing);
+    CHECK(shot(6.0f)->strike.zone == Zone::Wing);
+    CHECK(shot(6.0f)->strike.right);
     REQUIRE(shot(-(w.span - 0.5f))); // out by the tip, where the body alone missed
-    CHECK(shot(-(w.span - 0.5f))->part == Part::LeftWing);
+    CHECK(shot(-(w.span - 0.5f))->strike.zone == Zone::Wing);
+    CHECK_FALSE(shot(-(w.span - 0.5f))->strike.right);
     CHECK_FALSE(shot(w.span + 1.0f));
     b.damage.left_wing = 0.0f; // gone: nothing out there to hit
     CHECK_FALSE(shot(-(w.span - 0.5f)));
@@ -422,7 +429,8 @@ TEST_CASE("The wings are part of the target; a round out to one side strikes tha
     const auto across = plane_hit(b, r.weapon, 980.0f, 1000.0f - (w.span - 0.5f), 1020.0f,
                                   1000.0f - (w.span - 0.5f));
     REQUIRE(across);
-    CHECK(across->part == Part::RightWing); // south of an east-bound plane is its right
+    CHECK(across->strike.zone == Zone::Wing);
+    CHECK(across->strike.right); // south of an east-bound plane is its right
 }
 
 TEST_CASE("A twin's nacelle out on the wing takes the engine hit") {
@@ -435,15 +443,19 @@ TEST_CASE("A twin's nacelle out on the wing takes the engine hit") {
         return plane_hit(b, r.weapon, 1000.0f + offset, 970.0f, 1000.0f + offset, 1030.0f);
     };
     REQUIRE(shot(-nacelle));
-    CHECK(shot(-nacelle)->part == Part::Engine);
+    CHECK(shot(-nacelle)->strike.zone == Zone::Engine);
+    CHECK_FALSE(shot(-nacelle)->strike.right);
     REQUIRE(shot(nacelle));
-    CHECK(shot(nacelle)->part == Part::Engine2);
+    CHECK(shot(nacelle)->strike.zone == Zone::Engine);
+    CHECK(shot(nacelle)->strike.right);
     REQUIRE(shot(w.span - 1.0f));
-    CHECK(shot(w.span - 1.0f)->part == Part::RightWing);
+    CHECK(shot(w.span - 1.0f)->strike.zone == Zone::Wing);
+    CHECK(shot(w.span - 1.0f)->strike.right);
 }
 
 TEST_CASE("A round fired at a wingtip hits and damages that wing") {
-    const Rules r = fifty_rules();
+    Rules r = fifty_rules();
+    r.planes[0].damage.wing = {100, 0, 0}; // no misses
     World w = one_plane(r);
     Body other = w.bodies[0];
     const WingShape& shape = wing_shape(plane_type(other.type).model);
@@ -458,4 +470,103 @@ TEST_CASE("A round fired at a wingtip hits and damages that wing") {
     CHECK(hit.who == 1);
     CHECK(static_cast<Part>(hit.part) == Part::LeftWing);
     CHECK(w.bodies[1].damage.left_wing < r.damage.wing_hp);
+}
+
+TEST_CASE("From a side, a fighter is hit where the round crosses it: engine, pilot, tail") {
+    const Rules r;
+    for (const PlaneId id : {PlaneId::P12E, PlaneId::P26A, PlaneId::P36A, PlaneId::Ar65E,
+                             PlaneId::He51B, PlaneId::Bf109B}) {
+        CAPTURE(plane_type(id).name);
+        const Body b = new_plane(r, id, 1000.0f, 1000.0f, 0.0f); // heading north
+        const BodyShape& s = body_shape(plane_type(id).model);
+        REQUIRE_FALSE(s.engine.empty());
+        REQUIRE_FALSE(s.cockpit.empty());
+        // A point behind both the tail cone's start and the pilot (a biplane's sits over it).
+        float aft = s.tail_front;
+        for (const Stretch& c : s.cockpit) {
+            aft = std::min(aft, c.back);
+        }
+        // Flying west across the body, `v` ahead of its middle.
+        const auto zone = [&](float v) {
+            const auto hit = plane_hit(b, r.weapon, 1030.0f, 1000.0f + v, 970.0f, 1000.0f + v);
+            REQUIRE(hit);
+            return hit->strike.zone;
+        };
+        CHECK(zone(s.nose - 0.3f) == Zone::Nose);
+        CHECK(zone((s.cockpit.back().back + s.cockpit.back().front) * 0.5f) == Zone::Cockpit);
+        CHECK(zone(aft - 0.5f) == Zone::Rear);
+        CHECK(zone(s.rear + 0.3f) == Zone::Rear);
+        CHECK_FALSE(plane_hit(b, r.weapon, 1030.0f, 1000.0f + s.nose + 8.0f, 970.0f,
+                              1000.0f + s.nose + 8.0f));
+    }
+}
+
+TEST_CASE("From a side, a twin's near engine is in the way while that wing stands") {
+    const Rules r;
+    Body b = new_plane(r, PlaneId::He111B2, 1000.0f, 1000.0f, 0.0f);
+    const BodyShape& s = body_shape(plane_type(b.type).model);
+    const float v = (s.nacelle.back + s.nacelle.front) * 0.5f;
+    const auto from_east = [&] {
+        return plane_hit(b, r.weapon, 1060.0f, 1000.0f + v, 940.0f, 1000.0f + v);
+    };
+    REQUIRE(from_east());
+    CHECK(from_east()->strike.zone == Zone::Engine);
+    CHECK(from_east()->strike.right);
+    b.damage.right_wing = 0.0f; // its engine went with it
+    REQUIRE(from_east());
+    CHECK(from_east()->strike.zone != Zone::Engine);
+}
+
+TEST_CASE("A stern chase spread across a fighter finds its engine and tail") {
+    const Rules r;
+    const Body b = new_plane(r, PlaneId::P26A, 1000.0f, 1000.0f, 0.0f);
+    const DamageParams& d = plane_of(r, b).damage;
+    const float span = wing_shape(plane_type(b.type).model).span;
+    Rng rng(5);
+    std::array<float, kParts> share{};
+    constexpr int kRounds = 20000;
+    for (int i = 0; i < kRounds; ++i) {
+        const float u = span * (static_cast<float>(i % 1000) / 499.5f - 1.0f);
+        const auto hit = plane_hit(b, r.weapon, 1000.0f + u, 960.0f, 1000.0f + u, 1040.0f);
+        REQUIRE(hit);
+        const Part p = strike_part(b, hit->strike, HitFrom::Behind, d, rng);
+        share[static_cast<std::size_t>(p)] += 100.0f / kRounds;
+    }
+    const auto at = [&share](Part p) { return share[static_cast<std::size_t>(p)]; };
+    CHECK(at(Part::Engine) > 17.0f);
+    CHECK(at(Part::Engine) < 23.0f);
+    CHECK(at(Part::Tail) > 6.0f);
+    CHECK(at(Part::Tail) < 11.0f);
+    MESSAGE("engine " << at(Part::Engine) << " tail " << at(Part::Tail) << " fuselage "
+                      << at(Part::Fuselage) << " pilot " << at(Part::Cockpit) << " wings "
+                      << at(Part::LeftWing) + at(Part::RightWing));
+}
+
+TEST_CASE(
+    "Enemy planes have weaker engines; yours and your escort's don't, and tails are tougher") {
+    const Rules r;
+    World w;
+    w.bodies.push_back(new_plane(r, PlaneId::P26A, 1000.0f, 1000.0f, 0.0f));
+    spawn_fighter(w, r, PlaneId::He51B, Style::Turn, skill_of(r.ai, 1), 1200.0f, 1200.0f, 200.0f,
+                  180.0f);
+    const auto engine = [&](const Body& b) {
+        CHECK(b.damage.engine == doctest::Approx(plane_of(r, b).damage.engine_hp));
+        return b.damage.engine;
+    };
+    CHECK(engine(w.bodies[0]) == doctest::Approx(40.0f));
+    CHECK(engine(w.bodies[1]) == doctest::Approx(25.0f));
+    CHECK(w.bodies[1].damage.tail == doctest::Approx(30.0f));
+    spawn_raid(w, r, PlaneId::He111B2, 2, {}, skill_of(r.ai, 1), 1500.0f, 1500.0f, 200.0f, 180.0f);
+    CHECK(engine(w.bodies[2]) == doctest::Approx(37.5f));
+    CHECK(w.bodies[2].damage.engine2 == doctest::Approx(37.5f));
+    CHECK(w.bodies[2].damage.tail == doctest::Approx(60.0f));
+    // Your escort, called from base.
+    w.base.closed_s = 60.0f;
+    REQUIRE(call_sos(w, r));
+    for (int i = 0; i < 60 * 40 && w.base.escort_in_s >= 0.0f; ++i) {
+        base_tick(w, r, kTickSeconds);
+    }
+    REQUIRE(escorts_flying(w) > 0);
+    CHECK_FALSE(w.bodies.back().enemy);
+    CHECK(engine(w.bodies.back()) == doctest::Approx(40.0f));
 }

@@ -25,6 +25,9 @@ void spawn_escort(World& w, const Rules& rules) {
         const float heading = std::atan2(me.x - x, me.y - y) * 180.0f / std::numbers::pi_v<float>;
         spawn_fighter(w, rules, type, Style::Turn, skill, x, y, me.z,
                       std::fmod(heading + 360.0f, 360.0f));
+        Body& flown = w.bodies.back(); // spawned as an enemy: yours has a full engine
+        flown.enemy = false;
+        repair(flown, plane_of(rules, flown).damage);
         Pilot& pilot = w.pilots.back();
         pilot.friendly = true;
         pilot.duty = Duty::Cover;

@@ -249,73 +249,117 @@ HitFrom hit_from(const Body& b, float toward_x, float toward_y) noexcept {
     return off > 0.0f ? HitFrom::Right : HitFrom::Left;
 }
 
-Part pick_part(const Body& b, HitFrom from, const DamageParams& d, Rng& rng) noexcept {
-    const std::size_t row = from == HitFrom::Ahead    ? 0
-                            : from == HitFrom::Behind ? 1
-                            : from == HitFrom::Burst  ? 3
-                                                      : 2;
-    std::array<int, 4> w = d.table[row];
-    // A bomber's gunners still in action take their share first: the nose one out of the engines'
-    // hits from ahead, the dorsal and ventral out of the fuselage's from behind.
-    std::array<int, kGunners> share{};
-    if (d.gunners > 0) {
-        if (from == HitFrom::Ahead && !gunner_out(b, 0, d)) {
-            share[0] = std::min(d.nose_gunner_pct, std::max(0, w[0]));
-            w[0] -= share[0];
-        }
-        if (from == HitFrom::Behind) {
-            for (std::size_t g = 1; g < share.size(); ++g) {
-                if (!gunner_out(b, static_cast<int>(g), d)) {
-                    share[g] = std::min(d.rear_gunner_pct, std::max(0, w[3]));
-                    w[3] -= share[g];
-                }
-            }
-        }
-    }
-    int total = share[0] + share[1] + share[2];
+namespace {
+
+// The fuselage's hits go to the tail once it's gone.
+[[nodiscard]] Part fuselage_or_tail(const Body& b) noexcept {
+    return b.damage.fuselage > 0.0f ? Part::Fuselage : Part::Tail;
+}
+
+// The engine on a side: a single-engined plane's only one.
+[[nodiscard]] Part engine_on_side(const Body& b, bool right) noexcept {
+    return right && b.damage.engines > 1 ? Part::Engine2 : Part::Engine;
+}
+
+// Which of the weights a number below their total falls in.
+template <std::size_t N>
+[[nodiscard]] std::size_t drawn(const std::array<int, N>& w, Rng& rng) noexcept {
+    int total = 0;
     for (const int x : w) {
         total += std::max(0, x);
     }
     int r = static_cast<int>(rng.next_below(static_cast<std::uint32_t>(std::max(1, total))));
-    for (std::size_t g = 0; g < share.size(); ++g) {
-        r -= share[g];
+    for (std::size_t i = 0; i < N; ++i) {
+        r -= std::max(0, w[i]);
         if (r < 0) {
-            return static_cast<Part>(static_cast<std::size_t>(Part::NoseGunner) + g);
+            return i;
         }
     }
-    std::size_t column = 3;
-    for (std::size_t c = 0; c < 4; ++c) {
-        r -= std::max(0, w[c]);
-        if (r < 0) {
-            column = c;
-            break;
+    return N - 1;
+}
+
+} // namespace
+
+Part strike_part(const Body& b, HitSpot s, HitFrom from, const DamageParams& d, Rng& rng) noexcept {
+    switch (s.zone) {
+    case Zone::Wing:
+        switch (drawn(d.wing, rng)) {
+        case 0:
+            return s.right ? Part::RightWing : Part::LeftWing;
+        case 1:
+            return fuselage_or_tail(b);
+        default:
+            return engine_on_side(b, s.right);
+        }
+    case Zone::Engine:
+        return engine_on_side(b, s.right);
+    case Zone::Nose:
+        return Part::Engine;
+    case Zone::Cockpit:
+        return static_cast<int>(rng.next_below(100)) < d.side_cockpit_pilot_pct
+                   ? Part::Cockpit
+                   : fuselage_or_tail(b);
+    case Zone::Middle:
+        return fuselage_or_tail(b);
+    case Zone::Rear:
+        return Part::Tail;
+    case Zone::Body:
+        break;
+    }
+
+    // Along the body: engine, pilot, fuselage, tail, and then the three gunners' shares.
+    const bool ahead = from == HitFrom::Ahead;
+    const std::array<int, 4>& row = ahead ? d.ahead : d.astern;
+    std::array<int, 4 + kGunners> w{row[0], row[1], row[2], row[3]};
+    // A twin's engines are out on its wings, so what would be the nose's is fuselage.
+    const bool twin = b.damage.engines > 1;
+    if (twin) {
+        w[2] += w[0];
+        w[0] = 0;
+    }
+    // A bomber's gunners still in action take their share first: the nose one out of the nose's
+    // hits from ahead, the dorsal and ventral out of the fuselage's from astern.
+    if (d.gunners > 0) {
+        if (ahead && !gunner_out(b, 0, d)) {
+            const std::size_t nose = twin ? 2 : 0;
+            w[4] = std::min(d.nose_gunner_pct, std::max(0, w[nose]));
+            w[nose] -= w[4];
+        }
+        if (!ahead) {
+            for (int g = 1; g < kGunners; ++g) {
+                if (!gunner_out(b, g, d)) {
+                    const auto at = static_cast<std::size_t>(4 + g);
+                    w[at] = std::min(d.rear_gunner_pct, std::max(0, w[2]));
+                    w[2] -= w[at];
+                }
+            }
         }
     }
-    switch (column) {
+    const std::size_t at = drawn(w, rng);
+    switch (at) {
     case 0:
-        if (b.damage.engines < 2) {
-            return Part::Engine;
-        }
-        // A twin: the engine on the hit's side, or either one.
-        if (from == HitFrom::Left) {
-            return Part::Engine;
-        }
-        if (from == HitFrom::Right) {
-            return Part::Engine2;
-        }
-        return rng.next_below(2) == 0 ? Part::Engine : Part::Engine2;
+        return Part::Engine;
     case 1:
         return Part::Cockpit;
     case 2:
-        if (from == HitFrom::Left) {
-            return Part::LeftWing;
-        }
-        if (from == HitFrom::Right) {
-            return Part::RightWing;
-        }
+        return fuselage_or_tail(b);
+    case 3:
+        return Part::Tail;
+    default:
+        return static_cast<Part>(static_cast<std::size_t>(Part::NoseGunner) + at - 4);
+    }
+}
+
+Part burst_part(const Body& b, const DamageParams& d, Rng& rng) noexcept {
+    switch (drawn(d.burst, rng)) {
+    case 0:
+        return engine_on_side(b, b.damage.engines > 1 && rng.next_below(2) != 0);
+    case 1:
+        return Part::Cockpit;
+    case 2:
         return rng.next_below(2) == 0 ? Part::LeftWing : Part::RightWing;
     default:
-        return b.damage.fuselage > 0.0f ? Part::Fuselage : Part::Tail;
+        return fuselage_or_tail(b);
     }
 }
 

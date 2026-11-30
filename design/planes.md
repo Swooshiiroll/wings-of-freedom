@@ -128,14 +128,17 @@ Their game values:
 
 ### Damage (`flight.md`, Damage, per plane)
 
-- **Fighters:** engine 40, each wing 40, fuselage 60, tail 20 HP. The pilot has 3 wounds of 5
-  damage each, as today.
+- **Fighters:** engine 40, each wing 40, fuselage 60, tail 30 HP (enemies'
+  engines 25). The pilot has 3 wounds of 5 damage each.
 - **Bombers:**
   - **two engines, 60 HP each.** Losing one roughly halves the power (the twin-engine rule). Each
     smokes on its own.
-  - each wing 100, fuselage 160 and tail 40 HP;
+  - each wing 100, fuselage 160 and tail 60 HP (enemy engines 37.5);
   - each of the 3 gunners has 3 wounds, like a pilot.
-- **Hit split:** the engine share of the hit table splits between a twin's two engines.
+  - the early bombers (below): engines 45 (enemies' about 28), each wing 75, fuselage 120 and
+    tail 45 HP.
+- **Hits:** a twin's engines are hit by rounds over their nacelles or missing that wing, not by
+  rounds along its body (`flight.md`, Where hits land).
 
 ### Guns by calibre
 

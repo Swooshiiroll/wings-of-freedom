@@ -186,13 +186,11 @@ The simulation runs at a fixed **60 ticks per second**.
   its place.)*
 - **Every 3rd round is a tracer** (owner, 2026-11-26), drawn as a short streak. The others are
   invisible but hit all the same.
-- **Hitting a plane:** a round's path passes within **8 u** of it on the ground, or crosses its
-  wings out to their tips (as its model has them; owner, 2026-11-29), and the round is within the
-  height rule's band there. Hits are tested along the whole path each tick, so fast rounds can't
-  skip through. Every plane, yours too.
-  - A round passing more than **4 u** out to one side strikes **that wing** (on a twin, its
-    engine where the nacelle is), so aiming at a wing can shoot it off. Nearer the middle, the
-    part is chosen by the odds below. A lost wing can't be hit.
+- **Hitting a plane:** a round's path crosses its **body**, a box from its nose to its tail
+  reaching **4 u** either side, or its **wings** out to their tips (as its model has them), and the
+  round is within the height rule's band there (owner, 2026-11-30). Hits are tested along the
+  whole path each tick, so fast rounds can't skip through. Every plane, yours too. A lost wing
+  can't be hit. What it strikes is under "Where hits land".
 - **Strafing:** rounds that reach the ground hit ground targets within **6 u** of their edge.
 
 ### The height rule for gunnery (options menu)
@@ -249,15 +247,18 @@ Damage (PR 4) and enemies (PR 6) come after weapons, so there are practice targe
 
 | Part | HP | Damaged (gradual) | Destroyed |
 |---|---|---|---|
-| Engine | 40 | Top speed and acceleration fall, to **60%** at 1 HP | No thrust: your plane glides home; an enemy with no engine left falls (below) |
+| Engine | 40 (enemies **25**) | Top speed and acceleration fall, to **60%** at 1 HP | No thrust: your plane glides home; an enemy with no engine left falls (below) |
 | Left wing, right wing | 40 each | Turn rate falls, to **60%** at 1 HP; the weaker wing sets it. The plane doesn't pull to one side | The wing breaks off and the plane crashes |
-| Fuselage | 60 | Fuel leaks, growing to a full tank in **60 s** at 1 HP | All fuel is lost (glide home); then a **tail** of **20 HP** takes the hits, and losing it is a crash |
+| Fuselage | 60 | Fuel leaks, growing to a full tank in **60 s** at 1 HP | All fuel is lost (glide home); then the **tail** takes the hits |
+| Tail | 30 | Nothing until it's gone | The tail breaks off and the plane crashes |
 | Pilot | 3 wounds | | The third wound kills the pilot and the plane crashes |
 
 - **A pilot wound is 5 damage reaching the pilot** (owner, 2026-11-26, "parts matter").
-  - With 2-damage rounds, from ahead the engine fails or the pilot dies after about 40 rounds
-    (about 3.5 s on target).
-  - From behind it's about 75 rounds (the fuselage, then the tail).
+  - With 2-damage rounds, from ahead an enemy's engine fails after about 21 rounds, or its
+    pilot dies after about 38.
+  - Enemy engines have **5/8** of yours (owner, 2026-11-30): 25 on a fighter, and about 38 and
+    28 on the bombers. From behind, aiming at the middle, an enemy fighter's engine fails after
+    about 62 rounds, and its tail after about 60.
 - **The effects are gradual:** they grow smoothly as HP falls.
   - **Top speed and acceleration:** 60% + 40% × the engine's share of its HP.
   - **Turn rate:** 60% + 40% × the weaker wing's share.
@@ -300,22 +301,40 @@ Damage (PR 4) and enemies (PR 6) come after weapons, so there are practice targe
 
 ### Where hits land
 
-The part that takes a hit depends on where it comes from, relative to the plane's nose:
+Where a round strikes comes from the plane's own shape, seen from above (owner, 2026-11-30:
+"shots at the fuselage hit the fuselage"). Its direction is back along its path, relative to the
+nose.
 
-| Fire from | Engine | Pilot | Wings | Fuselage |
+**From a side** it hits where it crosses the body. No odds, except at the cockpit:
+
+| Crosses | Hits |
+|---|---|
+| The nose engine | engine |
+| The cockpit | pilot 60%, fuselage 40% |
+| Between and behind them | fuselage |
+| The rear, fin and tailplane | tail |
+
+A twin's near engine is in the way where the nacelle is, while that wing stands.
+
+**Along the body, from ahead or astern** (±45° of the nose or tail), passing within 4 u of the
+middle:
+
+| From | Engine | Pilot | Fuselage | Tail |
 |---|---|---|---|---|
-| Ahead (±45° of the nose) | 45% | 20% | 25% | 10% |
-| Behind (±45° of the tail) | 10% | 10% | 30% | 50% |
-| A side | 10% | 15% | 50% (that side's wing) | 25% |
-| Flak burst (below or nearby) | 15% | 10% | 45% | 30% |
+| Astern | 20% | 10% | 45% | 25% |
+| Ahead | 60% | 20% | 20% | 0% |
 
-Flying so the enemy is behind you protects the engine and pilot, at the cost of the fuselage.
+On a twin the engine's share is fuselage, since its engines are out on the wings.
 
-- **How a direction is chosen:** a round's direction is back along its path. Bomb blasts land like
-  flak bursts.
-- **The wings' share:** it goes to a random wing, or to the side's own wing for side hits.
+**Out on a wing** (more than 4 u out): that wing **50%**, fuselage **30%**, engine **20%** (a
+twin's engine on that side). A round over a twin's nacelle hits that engine.
+
+**Flak and bomb bursts** land by their own odds: engine 15%, pilot 10%, wings 45% (either one),
+fuselage 30%.
+
 - **A destroyed fuselage:** hits that land on it go to the tail.
-- **Tuning:** the table is in tuning.txt as `hit.ahead.engine` and so on.
+- **Tuning:** `hit.ahead.*`, `hit.behind.*`, `hit.wing.*`, `hit.side.cockpit_pilot`,
+  `hit.burst.*`, `damage.enemy_engine_share` and `weapon.body_half_u` in tuning.txt.
 
 ### Collisions
 
@@ -560,7 +579,7 @@ The enemy nation's real guns (`planes.md`; owner, 2026-11-27).
   (`--height-rule`), **F4** the bomb marker (Training only).
 - **Damage testing** (owner, 2026-11-26, for before enemies; still handy). F5-F7 work in Training only
   (owner, 2026-11-29: not in Escalation):
-  - **F5** takes a 5-round gun burst from a random side;
+  - **F5** takes a 5-round gun burst from ahead, astern or a side, placed like real rounds;
   - **F6** takes a flak-sized hit (12 damage);
   - **F7** repairs everything;
   - `--damage engine=10,lwing=0,rwing=,fuselage=,tail=,pilot=` starts with damage, for

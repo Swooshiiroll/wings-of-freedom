@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <numbers>
 #include <utility>
+#include <vector>
 
 #include "core/fighter.hpp"
 
@@ -41,6 +42,68 @@ namespace {
         }
     }
     return s;
+}
+
+// Blocks further out than this from the middle line aren't the body (a twin's nacelles and pods).
+constexpr float kBodyReach = 3.0f;
+// Cockpit blocks closer together than twice this are one cockpit.
+constexpr float kCockpitMargin = 0.5f;
+
+[[nodiscard]] BodyShape body_of(ModelId id) {
+    BodyShape s;
+    bool first = true;
+    bool tail_first = true;
+    bool nacelle_first = true;
+    for (const Block& b : plane_model(id)) {
+        if (b.part == Part::LeftWing || b.part == Part::RightWing) {
+            continue;
+        }
+        float middle = 0.0f;
+        Stretch along{b.corners[0].y, b.corners[0].y};
+        for (const auto& at : b.corners) {
+            middle += at.x / static_cast<float>(b.corners.size());
+            along.back = std::min(along.back, at.y);
+            along.front = std::max(along.front, at.y);
+        }
+        const bool engine = b.part == Part::Engine || b.part == Part::Engine2;
+        if (std::abs(middle) > kBodyReach) {
+            if (engine) {
+                s.nacelle.back = nacelle_first ? along.back : std::min(s.nacelle.back, along.back);
+                s.nacelle.front =
+                    nacelle_first ? along.front : std::max(s.nacelle.front, along.front);
+                nacelle_first = false;
+            }
+            continue;
+        }
+        s.rear = first ? along.back : std::min(s.rear, along.back);
+        s.nose = first ? along.front : std::max(s.nose, along.front);
+        first = false;
+        if (engine) {
+            s.engine.push_back(along);
+        } else if (b.part == Part::Cockpit) {
+            s.cockpit.push_back({along.back - kCockpitMargin, along.front + kCockpitMargin});
+        } else if (b.part == Part::Tail) {
+            s.tail_front = tail_first ? along.front : std::max(s.tail_front, along.front);
+            tail_first = false;
+        }
+    }
+    return s;
+}
+
+[[nodiscard]] bool within(const std::vector<Stretch>& stretches, float v) noexcept {
+    return std::any_of(stretches.begin(), stretches.end(),
+                       [v](const Stretch& s) { return v >= s.back && v <= s.front; });
+}
+
+// What a round crossing the body's middle line at v, from a side, strikes.
+[[nodiscard]] Zone zone_at(const BodyShape& s, float v) noexcept {
+    if (within(s.engine, v)) {
+        return Zone::Nose;
+    }
+    if (within(s.cockpit, v)) {
+        return Zone::Cockpit;
+    }
+    return v <= s.tail_front ? Zone::Rear : Zone::Middle;
 }
 
 // Where along the segment (u0, v0)-(u1, v1) it first enters the box, 0..1.
@@ -81,6 +144,17 @@ const WingShape& wing_shape(ModelId id) {
     return shapes[static_cast<std::size_t>(id)];
 }
 
+const BodyShape& body_shape(ModelId id) {
+    static const std::array<BodyShape, kModels> shapes = [] {
+        std::array<BodyShape, kModels> all{};
+        for (int i = 0; i < kModels; ++i) {
+            all[static_cast<std::size_t>(i)] = body_of(static_cast<ModelId>(i));
+        }
+        return all;
+    }();
+    return shapes[static_cast<std::size_t>(id)];
+}
+
 std::optional<PlaneHit> plane_hit(const Body& b, const WeaponParams& p, float x0, float y0,
                                   float x1, float y1) noexcept {
     const PlaneType& type = plane_type(b.type);
@@ -97,15 +171,10 @@ std::optional<PlaneHit> plane_hit(const Body& b, const WeaponParams& p, float x0
     const float v1 = v_of(x1, y1);
     const float du = u1 - u0;
     const float dv = v1 - v0;
-    const float len2 = du * du + dv * dv;
-    // How far along the line it passes closest to the middle.
-    const float along = len2 > 0.0f ? -(u0 * du + v0 * dv) / len2 : 0.0f;
 
-    std::optional<float> t;
-    const float near_t = std::clamp(along, 0.0f, 1.0f);
-    if (std::hypot(u0 + du * near_t, v0 + dv * near_t) <= p.hit_radius_u * type.size) {
-        t = near_t;
-    }
+    const BodyShape& body = body_shape(type.model);
+    std::optional<float> t =
+        enters(u0, v0, u1, v1, -p.body_half_u, p.body_half_u, body.rear, body.nose);
     const bool left = b.damage.left_wing > 0.0f;
     const bool right = b.damage.right_wing > 0.0f;
     if (const auto at = enters(u0, v0, u1, v1, left ? -wings.span : 0.0f, right ? wings.span : 0.0f,
@@ -119,18 +188,32 @@ std::optional<PlaneHit> plane_hit(const Body& b, const WeaponParams& p, float x0
 
     PlaneHit hit;
     hit.t = *t;
-    // Where the whole line passes the middle: out to one side, it's that wing (or its engine).
-    const float side = u0 + du * along;
-    const float out = std::abs(side);
-    if (out > p.body_half_u && out <= wings.span && (side < 0.0f ? left : right)) {
-        const bool engine =
-            wings.engine_out > 0.0f && out >= wings.engine_in && out <= wings.engine_out;
-        if (engine) {
-            hit.part = side < 0.0f ? Part::Engine : Part::Engine2;
-        } else {
-            hit.part = side < 0.0f ? Part::LeftWing : Part::RightWing;
+    const auto standing = [left, right](bool right_side) { return right_side ? right : left; };
+    if (std::abs(du) <= std::abs(dv)) {
+        // Along the body, from ahead or astern: where the whole line passes the middle.
+        const float len2 = du * du + dv * dv;
+        const float along = len2 > 0.0f ? -(u0 * du + v0 * dv) / len2 : 0.0f;
+        const float side = u0 + du * along;
+        const float out = std::abs(side);
+        if (out > p.body_half_u && out <= wings.span && standing(side > 0.0f)) {
+            const bool engine =
+                wings.engine_out > 0.0f && out >= wings.engine_in && out <= wings.engine_out;
+            hit.strike = {engine ? Zone::Engine : Zone::Wing, side > 0.0f};
         }
+        return hit;
     }
+    // From a side: where it crosses the body's middle line.
+    const float v = v0 - u0 / du * dv;
+    if (v < body.rear || v > body.nose) {
+        // Past the body's end: it only clipped a wing.
+        hit.strike = {Zone::Wing, u0 + du * *t > 0.0f};
+        return hit;
+    }
+    const bool from_right = du < 0.0f;
+    // A twin's near engine is in the way.
+    const bool nacelle = wings.engine_out > 0.0f && v >= body.nacelle.back &&
+                         v <= body.nacelle.front && standing(from_right);
+    hit.strike = nacelle ? HitSpot{Zone::Engine, from_right} : HitSpot{zone_at(body, v), false};
     return hit;
 }
 

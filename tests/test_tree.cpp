@@ -95,12 +95,12 @@ TEST_CASE("Points are banked only at home, with the damage tier and wave bonuses
     // The pilot's wounds count among your hit points.
     const float pilot = d.wound_damage * static_cast<float>(d.pilot_wounds);
     b.damage.pilot = d.wound_damage;
-    CHECK(damage_share(b, d) == doctest::Approx(d.wound_damage / (200.0f + pilot)));
+    CHECK(damage_share(b, d) == doctest::Approx(d.wound_damage / (210.0f + pilot)));
     CHECK(payout(s, b, d, r.score).tier == DamageTier::Scratch);
     CHECK(payout(s, b, d, r.score).total == 1700); // 1000 x (1 + 0.1 + 0.6)
     b.damage.pilot = 0.0f;
     b.damage.fuselage = 0.0f; // 60 HP gone
-    CHECK(damage_share(b, d) == doctest::Approx(60.0f / (200.0f + pilot)));
+    CHECK(damage_share(b, d) == doctest::Approx(60.0f / (210.0f + pilot)));
     CHECK(payout(s, b, d, r.score).tier == DamageTier::Torn);
     CHECK(payout(s, b, d, r.score).total == 1850);
 }

@@ -74,7 +74,7 @@ struct Damage {
     float left_wing = 40.0f;
     float right_wing = 40.0f;
     float fuselage = 60.0f;
-    float tail = 20.0f;
+    float tail = 30.0f;
     float pilot = 0.0f;                   // damage taken by the pilot
     int wounds = 0;                       // every wound_damage of it is a wound
     std::array<float, kGunners> gunner{}; // damage each of a bomber's gunners has taken
@@ -136,6 +136,7 @@ struct Loadout {
 struct Body {
     std::uint8_t type = 0; // which plane it is: core/planes.hpp's PlaneId
     std::int8_t fit = -1;  // its upgrades: Rules::fitted[fit], or the stock plane
+    bool enemy = false;    // an enemy's plane: weaker engines (Rules::enemy_planes)
     float x = 0.0f;
     float y = 0.0f;
     float z = 0.0f;

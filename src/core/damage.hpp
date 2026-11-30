@@ -15,6 +15,18 @@ namespace wof {
 // Where a hit came from, relative to the plane's nose. Blasts (bombs, flak) are Burst.
 enum class HitFrom : std::uint8_t { Ahead, Behind, Left, Right, Burst };
 
+// Where on the plane a round struck, seen from above (core/hitbox.hpp):
+// - Body: running along the body from ahead or astern, so the part is by the odds;
+// - Wing: out on a wing, which it may miss for the engine or fuselage;
+// - Engine: over an engine out on a wing (a twin's);
+// - Nose, Cockpit, Middle, Rear: from the side, where it crossed the body.
+enum class Zone : std::uint8_t { Body, Wing, Engine, Nose, Cockpit, Middle, Rear };
+
+struct HitSpot {
+    Zone zone = Zone::Body;
+    bool right = false; // Wing and Engine: which side
+};
+
 // The stage a part is in, as the HUD shows it.
 enum class Stage : std::uint8_t { Ok, Warning, Danger, Critical, Destroyed };
 
@@ -58,7 +70,7 @@ struct DamageParams {
     float engine_hp = 40.0f; // each
     float wing_hp = 40.0f;   // each
     float fuselage_hp = 60.0f;
-    float tail_hp = 20.0f; // takes the hits once the fuselage is gone
+    float tail_hp = 30.0f; // hit directly, and takes the hits once the fuselage is gone
     int pilot_wounds = 3;  // the last one kills
     float wound_damage = 5.0f;
     float engine_min_share = 0.6f; // top speed (and acceleration) at 1 HP
@@ -73,14 +85,14 @@ struct DamageParams {
     int gunners = 0;               // a bomber's: 3 (set from its guns)
     int nose_gunner_pct = 10;      // of hits from ahead, out of the engines' share
     int rear_gunner_pct = 8; // of hits from behind, each (dorsal, ventral), out of the fuselage's
-    // Where hits land, in percent: rows ahead, behind, side, burst; columns engine, pilot, wings,
-    // fuselage.
-    std::array<std::array<int, 4>, 4> table{{
-        {{45, 20, 25, 10}},
-        {{10, 10, 30, 50}},
-        {{10, 15, 50, 25}},
-        {{15, 10, 45, 30}},
-    }};
+    // Where hits land, in percent (tuning.txt `hit.*`).
+    // Rounds along the body from ahead and astern: engine, pilot, fuselage, tail.
+    std::array<int, 4> ahead{{60, 20, 20, 0}};
+    std::array<int, 4> astern{{20, 10, 45, 25}};
+    std::array<int, 3> wing{{50, 30, 20}};      // rounds out on a wing: wing, fuselage, engine
+    int side_cockpit_pilot_pct = 60;            // from the side through the cockpit: the pilot
+    std::array<int, 4> burst{{15, 10, 45, 30}}; // flak and bombs: engine, pilot, wings, fuselage
+    float enemy_engine_share = 0.625f;          // of an engine's health, for enemy planes
 
     friend constexpr bool operator==(const DamageParams&, const DamageParams&) = default;
 };
@@ -127,9 +139,14 @@ void repair(Body& b, const DamageParams& d) noexcept;
 // Where a hit came from: (toward_x, toward_y) points from the plane toward the source.
 [[nodiscard]] HitFrom hit_from(const Body& b, float toward_x, float toward_y) noexcept;
 
-// The part a hit lands on, drawn from the table. The wings' share goes to the wing on the hit's
-// side, or either wing; hits on a destroyed fuselage go to the tail.
-[[nodiscard]] Part pick_part(const Body& b, HitFrom from, const DamageParams& d, Rng& rng) noexcept;
+// The part a round lands on, by where it struck (design/flight.md, Damage). `from` matters only
+// along the body, where the odds from ahead and astern differ. Hits on a destroyed fuselage go to
+// the tail.
+[[nodiscard]] Part strike_part(const Body& b, HitSpot s, HitFrom from, const DamageParams& d,
+                               Rng& rng) noexcept;
+
+// The part a piece of a blast (flak, bombs) lands on, drawn from the burst odds.
+[[nodiscard]] Part burst_part(const Body& b, const DamageParams& d, Rng& rng) noexcept;
 
 // Applies damage to a part and what follows from it:
 // - the engine at 0 stops (the plane glides);
