@@ -10,6 +10,7 @@
 
 #include "core/ai.hpp"
 #include "core/base.hpp"
+#include "core/fire.hpp"
 #include "core/hitbox.hpp"
 #include "core/waves.hpp"
 #include "core/world.hpp"
@@ -540,6 +541,36 @@ TEST_CASE("A stern chase spread across a fighter finds its engine and tail") {
     MESSAGE("engine " << at(Part::Engine) << " tail " << at(Part::Tail) << " fuselage "
                       << at(Part::Fuselage) << " pilot " << at(Part::Cockpit) << " wings "
                       << at(Part::LeftWing) + at(Part::RightWing));
+}
+
+TEST_CASE("The developer keys damage one part, a quarter at a time") {
+    const Rules r;
+    World w;
+    w.bodies.push_back(new_plane(r, PlaneId::P26A, 1000.0f, 1000.0f, 0.0f));
+    Body& b = w.bodies[0];
+    debug_damage(w, 0, Part::LeftWing, r);
+    CHECK(b.damage.left_wing == doctest::Approx(30.0f));
+    CHECK(b.damage.right_wing == doctest::Approx(40.0f));
+    CHECK(b.damage.engine == doctest::Approx(40.0f));
+    REQUIRE(w.events.size() == 1u);
+    CHECK(static_cast<Part>(w.events[0].part) == Part::LeftWing);
+    debug_damage(w, 0, Part::Tail, r);
+    CHECK(b.damage.tail == doctest::Approx(22.5f));
+    debug_damage(w, 0, Part::Cockpit, r);
+    CHECK(b.damage.wounds == 1);
+    // Three presses on the engine leave a quarter, which is enough to set it alight.
+    for (int i = 0; i < 3; ++i) {
+        debug_damage(w, 0, Part::Engine, r);
+    }
+    CHECK(b.damage.engine == doctest::Approx(10.0f));
+    CHECK(update_fire(b, plane_of(r, b).damage, false, 1000.0f, w.rng, kTickSeconds) ==
+          FireChange::Caught);
+    // Four destroy a part.
+    for (int i = 0; i < 3; ++i) {
+        debug_damage(w, 0, Part::LeftWing, r);
+    }
+    CHECK(b.damage.left_wing == doctest::Approx(0.0f));
+    CHECK(b.damage.going_down);
 }
 
 TEST_CASE(

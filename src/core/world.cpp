@@ -221,6 +221,40 @@ void debug_hits(World& w, std::size_t body, HitFrom from, float damage, int coun
     }
 }
 
+void debug_damage(World& w, std::size_t body, Part part, const Rules& rules) {
+    Body& b = w.bodies[body];
+    if (b.outcome != Outcome::Flying) {
+        return;
+    }
+    const DamageParams& d = plane_of(rules, b).damage;
+    float amount = d.wound_damage;
+    switch (part) {
+    case Part::Engine:
+    case Part::Engine2:
+        amount = d.engine_hp / 4.0f;
+        break;
+    case Part::LeftWing:
+    case Part::RightWing:
+        amount = d.wing_hp / 4.0f;
+        break;
+    case Part::Fuselage:
+        amount = d.fuselage_hp / 4.0f;
+        break;
+    case Part::Tail:
+        amount = d.tail_hp / 4.0f;
+        break;
+    case Part::Cockpit:
+    case Part::NoseGunner:
+    case Part::DorsalGunner:
+    case Part::VentralGunner:
+        break;
+    }
+    apply_hit(b, part, amount, d);
+    Event e{EventKind::RoundHitPlane, static_cast<int>(body), -1, b.x, b.y, b.z, amount};
+    e.part = static_cast<std::int8_t>(part);
+    w.events.push_back(e);
+}
+
 namespace {
 
 // The pilot flying body `i`, or nullptr (a player's).

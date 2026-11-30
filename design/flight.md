@@ -582,6 +582,9 @@ The enemy nation's real guns (`planes.md`; owner, 2026-11-27).
   - **F5** takes a 5-round gun burst from ahead, astern or a side, placed like real rounds;
   - **F6** takes a flak-sized hit (12 damage);
   - **F7** repairs everything;
+  - the **number pad** damages single parts (owner, 2026-11-30), laid out like the plane: 8
+    engine, 4 and 6 the wings, 5 fuselage, 2 tail, 0 pilot. Each press takes a quarter of the
+    part, or one pilot wound;
   - `--damage engine=10,lwing=0,rwing=,fuselage=,tail=,pilot=` starts with damage, for
     screenshots.
 - **F1:** an overlay of hitboxes, part HP numbers, and AI styles.

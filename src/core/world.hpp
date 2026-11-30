@@ -133,6 +133,10 @@ void collide(World& w, const Rules& rules);
 void debug_hits(World& w, std::size_t body, HitFrom from, float damage, int count,
                 const Rules& rules);
 
+// Developer tool (the number pad): one hit on a chosen part, a quarter of its full health, or one
+// wound for the pilot.
+void debug_damage(World& w, std::size_t body, Part part, const Rules& rules);
+
 // The ground and the edges, after a plane has moved:
 // - touching the ground is a crash;
 // - crossing the south edge is a landing at base, or, with the runway `closed`, starts the plane

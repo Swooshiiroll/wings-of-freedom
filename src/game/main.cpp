@@ -46,8 +46,9 @@
 // Keys (design/flight.md, Controls; rebindable in the menu): Left/Right turn, Up dive, Down climb,
 // Shift/Ctrl throttle up/down, Z guns, X bombs (hold to ripple), C switch heavy weapon, Esc the
 // pause menu. Developer keys: F1 overlay, F3 your gun aim, F11 fullscreen; in Training
-// only, F4 bomb marker, F5/F6 take hits, F7 repair. When a run ends, Enter or R starts a new one.
-// The tuning file (tuning.txt next to the executable) is reloaded when it changes.
+// only, F4 bomb marker, F5/F6 take hits, F7 repair, the number pad damages single parts. When a run
+// ends, Enter or R starts a new one. The tuning file (tuning.txt next to the executable) is
+// reloaded when it changes.
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
@@ -708,6 +709,27 @@ std::optional<MenuInput> menu_input_of(SDL_Scancode key) {
     }
 }
 
+// The part a number pad key damages (a developer tool in training): the pad laid out like the
+// plane, nose up.
+[[nodiscard]] std::optional<Part> pad_part(SDL_Scancode key) noexcept {
+    switch (key) {
+    case SDL_SCANCODE_KP_8:
+        return Part::Engine;
+    case SDL_SCANCODE_KP_4:
+        return Part::LeftWing;
+    case SDL_SCANCODE_KP_6:
+        return Part::RightWing;
+    case SDL_SCANCODE_KP_5:
+        return Part::Fuselage;
+    case SDL_SCANCODE_KP_2:
+        return Part::Tail;
+    case SDL_SCANCODE_KP_0:
+        return Part::Cockpit;
+    default:
+        return std::nullopt;
+    }
+}
+
 // The shorter way round from angle a to angle b, in degrees.
 float angle_between(float a, float b) {
     float d = b - a;
@@ -740,6 +762,24 @@ std::string format(const char* fmt, ...) {
     std::vsnprintf(buf, sizeof buf, fmt, args);
     va_end(args);
     return buf;
+}
+
+// What the banner says after such a key: the part and what's left of it.
+[[nodiscard]] std::string part_report(const Body& b, Part part, const Rules& rules) {
+    if (b.unhurt) {
+        return "DEV: TRAINING DAMAGE IS OFF";
+    }
+    const DamageParams& d = plane_of(rules, b).damage;
+    if (part == Part::Cockpit) {
+        return format("DEV: PILOT WOUNDS %d OF %d", b.damage.wounds, d.pilot_wounds);
+    }
+    const char* name = part == Part::Engine      ? "ENGINE"
+                       : part == Part::LeftWing  ? "LEFT WING"
+                       : part == Part::RightWing ? "RIGHT WING"
+                       : part == Part::Fuselage  ? "FUSELAGE"
+                                                 : "TAIL";
+    return format("DEV: %s %d%%", name,
+                  static_cast<int>(std::lround(part_health(b, part, d) * 100.0f)));
 }
 
 // Lines of debug-font text on a dark backing, with the block's top-left at (x, y).
@@ -2195,6 +2235,13 @@ int main(int argc, char** argv) {
                         debug_hits(world, 0, HitFrom::Burst, 12.0f, 1, tuning.rules);
                     } else if (training && !run_over && e.key.key == SDLK_F7) {
                         repair(world.bodies[0], plane_of(tuning.rules, world.bodies[0]).damage);
+                    } else if (const auto pad = pad_part(e.key.scancode);
+                               pad && training && !run_over) {
+                        // Developer tool: damage one part, the pad laid out like the plane.
+                        debug_damage(world, 0, *pad, tuning.rules);
+                        effects.add(world.events, tuning.rules.weapon.blast_radius_u);
+                        banner = part_report(world.bodies[0], *pad, tuning.rules);
+                        banner_s = 2.0f;
                     } else if (run_over && hangar_mode && !training &&
                                (e.key.key == SDLK_RETURN || e.key.key == SDLK_KP_ENTER)) {
                         open_campaign_hangar();
