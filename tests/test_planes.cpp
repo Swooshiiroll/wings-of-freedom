@@ -229,3 +229,35 @@ TEST_CASE("Climbing to 30,000 ft takes about two minutes in a fighter, longer in
     CHECK(he111 > 260.0f);
     CHECK(he111 < 300.0f);
 }
+
+TEST_CASE("Stalled with no power, every plane falls, picks up speed and recovers") {
+    const Rules r;
+    for (const PlaneId id : {PlaneId::P12E, PlaneId::P26A, PlaneId::P36A, PlaneId::Ar65E,
+                             PlaneId::He51B, PlaneId::Bf109B}) {
+        for (const bool dead : {true, false}) { // engine off, or throttled right back
+            CAPTURE(static_cast<int>(id));
+            CAPTURE(dead);
+            World w;
+            Body b = new_plane(r, id, 1000.0f, 1000.0f, 0.0f);
+            const FlightParams& f = plane_of(r, b).flight;
+            b.z = 300.0f;
+            b.speed_u_s = 0.0f; // as slow as it gets
+            b.pitch_deg = 30.0f;
+            b.throttle = 0.0f;
+            if (dead) {
+                b.fuel = 0.0f;
+            }
+            w.bodies.push_back(b);
+            float fastest = 0.0f;
+            bool recovered = false;
+            for (int i = 0; i < 8 * kTicksPerSecond; ++i) {
+                step(w, std::vector<InputCommand>{InputCommand{}}, r);
+                fastest = std::max(fastest, w.bodies[0].speed_u_s);
+                recovered = recovered || (i > kTicksPerSecond && !w.bodies[0].stalled);
+            }
+            CHECK(recovered);
+            CHECK(fastest > f.stall_recover_u_s);
+            CHECK(w.bodies[0].z < 300.0f - 20.0f);
+        }
+    }
+}
