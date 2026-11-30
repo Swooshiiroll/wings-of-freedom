@@ -18,8 +18,9 @@ struct TargetLock {
     int body = -1; // the enemy plane locked, or -1
 };
 
-// Keeps the lock on a flying enemy plane: while it can't, it takes the one nearest the nose of
-// body `me`. `next` moves to the next one outwards from the nose, going round.
+// Keeps the lock on a flying enemy plane. When the locked one is shot down or gone, it takes the
+// closest to body `me`; with nothing locked before, the one nearest the nose. `next` moves to the
+// next one outwards from the nose, going round.
 void update_lock(TargetLock& lock, const World& w, std::size_t me, bool next);
 
 struct AimSolution {

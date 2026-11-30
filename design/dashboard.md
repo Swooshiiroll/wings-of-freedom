@@ -80,7 +80,8 @@ big dial in the middle of the panel, under your plane.
   plane will be when a round gets there, allowing for your first gun's speed.
 - **Would hit:** the rim turns green when firing now would hit, under your height rule.
 - **Lock:** the enemy plane (fighter, escort or bomber) nearest your nose, kept until it's down or
-  gone; **T** (rebindable) moves to the next one outwards from your nose.
+  gone; then the **closest** one takes its place (owner, 2026-11-29). **T** (rebindable) moves to
+  the next one outwards from your nose.
 - **On screen:** corner brackets round it; when it's off screen, its edge arrow is white.
 - **Off** (owner, 2026-11-29): the dial and its centre ring stay, with LEAD above the ring and
   OFF below it. No needles, range or brackets.

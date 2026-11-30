@@ -52,7 +52,9 @@ void update_lock(TargetLock& lock, const World& w, std::size_t me, bool next) {
     if (held && !next) {
         return;
     }
-    // The enemies, from the nose outwards (nearer first when equally far off it).
+    // The one you had is down or gone: the closest takes its place. Otherwise the enemies from
+    // the nose outwards (nearer first when equally far off it).
+    const bool lost = !held && lock.body >= 0;
     std::vector<std::pair<std::pair<float, float>, int>> order;
     const Body& self = w.bodies[me];
     for (const Pilot& p : w.pilots) {
@@ -60,7 +62,9 @@ void update_lock(TargetLock& lock, const World& w, std::size_t me, bool next) {
             continue;
         }
         const Body& o = w.bodies[static_cast<std::size_t>(p.body)];
-        order.push_back({{off_nose(self, o), std::hypot(o.x - self.x, o.y - self.y)}, p.body});
+        const float off = off_nose(self, o);
+        const float away = std::hypot(o.x - self.x, o.y - self.y);
+        order.push_back({{lost ? away : off, lost ? off : away}, p.body});
     }
     if (order.empty()) {
         lock.body = -1;

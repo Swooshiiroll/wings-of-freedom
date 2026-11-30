@@ -90,7 +90,7 @@ TEST_CASE("The lock takes the enemy nearest your nose, keeps it, and T moves out
     CHECK(lock.body == ahead); // round again
     w.bodies[static_cast<std::size_t>(ahead)].damage.going_down = true;
     update_lock(lock, w, 0, false);
-    CHECK(lock.body == side);
+    CHECK(lock.body == behind); // the closest, 300 u back, not the one nearer the nose
     w.bodies[static_cast<std::size_t>(side)].outcome = Outcome::ShotDown;
     w.bodies[static_cast<std::size_t>(behind)].outcome = Outcome::ShotDown;
     update_lock(lock, w, 0, false);
@@ -449,4 +449,23 @@ TEST_CASE("Your throttle keys take the throttle from Hard, and its aim stays") {
     CHECK(out.throttle == -kAxisFull);
     CHECK(out.turn > 0);
     CHECK(l.state.holding);
+}
+
+TEST_CASE("Shoot down the locked enemy and the closest one takes the lock") {
+    const Rules r;
+    World w = you(r);
+    const int target = enemy(w, r, 0.0f, 400.0f, 0.0f, 0.0f);
+    const int far_ahead = enemy(w, r, 30.0f, 1500.0f, 0.0f, 0.0f); // almost on the nose
+    const int close_wide = enemy(w, r, 500.0f, 0.0f, 0.0f, 0.0f);  // 90 degrees off, nearer
+    TargetLock lock;
+    update_lock(lock, w, 0, false);
+    REQUIRE(lock.body == target);
+    apply_hit(w.bodies[static_cast<std::size_t>(target)], Part::LeftWing, 1000.0f,
+              plane_of(r, w.bodies[static_cast<std::size_t>(target)]).damage);
+    update_lock(lock, w, 0, false);
+    CHECK(lock.body == close_wide);
+    // With nothing locked before, the nose still decides.
+    TargetLock fresh;
+    update_lock(fresh, w, 0, false);
+    CHECK(fresh.body == far_ahead);
 }
