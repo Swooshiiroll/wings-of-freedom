@@ -23,6 +23,7 @@ constexpr float kUpgradeRowH = 13.0f; // ten of them
 constexpr float kLeftW = 188.0f;      // the planes' and buttons' column
 constexpr float kRightX = 204.0f;
 constexpr float kRightW = 252.0f; // the upgrades' column
+constexpr float kMarksX = 146.0f; // a tiered upgrade's marks, along its row
 
 constexpr SDL_Color kTitle{255, 236, 170, 255};
 constexpr SDL_Color kText{236, 232, 200, 255};
@@ -153,7 +154,7 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
 
 // What the highlighted row does.
 [[nodiscard]] std::string hint(const Hangar& h, const NationProgress& n, Nation nation,
-                               const Prices& p) {
+                               const Prices& p, float ammo_step) {
     const HangarRow row = hangar_row(h.row);
     const FighterTree tree = fighter_tree(nation);
     const auto need = [&](int price) {
@@ -177,27 +178,24 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
         return "";
     }
     case HangarKind::Upgrade: {
-        const auto u = static_cast<Upgrade>(row.index);
+        const Upgrade u = next_tier(n.planes[static_cast<std::size_t>(h.step)].upgrades, row.index);
         const UpgradeInfo info = upgrade_info(tree[static_cast<std::size_t>(h.step)], u);
-        const char* kind = u == Upgrade::Sight ? "SHOWS WHERE BOMBS LAND. "
-                           : info.real         ? "A REAL FIT. "
-                                               : "A FIELD MOD. ";
+        // A tiered row says what its next tier gives; the others where they come from.
+        const std::string tier = tier_text(u, ammo_step);
+        const std::string kind = !tier.empty()         ? tier + " "
+                                 : u == Upgrade::Sight ? "SHOWS WHERE BOMBS LAND. "
+                                 : info.real           ? "A REAL FIT. "
+                                                       : "A FIELD MOD. ";
         const int price = upgrade_price(u, p);
         switch (upgrade_state(n, h.step, u, p)) {
         case BuyState::Owned:
-            return std::string(kind) + "FITTED";
-        case BuyState::Locked: {
-            Upgrade first{};
-            if (n.planes[static_cast<std::size_t>(h.step)].owned && upgrade_needs(u, first)) {
-                return std::string("FIT ") +
-                       upgrade_info(tree[static_cast<std::size_t>(h.step)], first).label + " FIRST";
-            }
+            return kind + "FITTED";
+        case BuyState::Locked:
             return "BUY THE PLANE FIRST";
-        }
         case BuyState::TooDear:
             return kind + need(price);
         case BuyState::Open:
-            return h.confirm ? "PRESS ENTER AGAIN TO BUY" : kind + std::string("ENTER: BUY");
+            return h.confirm ? "PRESS ENTER AGAIN TO BUY" : kind + "ENTER: BUY";
         }
         return "";
     }
@@ -222,7 +220,8 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
     case HangarKind::Plane:
         return "ENTER: PRACTISE IN THE " + short_name(tree[static_cast<std::size_t>(h.step)]);
     case HangarKind::Upgrade:
-        return "ENTER: FIT OR REMOVE";
+        return upgrade_row(hangar_row(h.row).index).count > 1 ? "ENTER: NONE, TIER 1, TIER 2"
+                                                              : "ENTER: FIT OR REMOVE";
     case HangarKind::Fly:
         return "NEXT: THE RANGE'S OPTIONS";
     case HangarKind::Reset:
@@ -328,13 +327,16 @@ void draw_hangar(SDL_Renderer* r, const Hangar& h, const NationProgress& n, Nati
     text(r, rx, o.y + 52.0f,
          speed_text(pr, rules.scale, units) + "  " + climb_text(pr, rules.scale, units), kText);
     text(r, rx, o.y + 64.0f, guns_text(pr, units) + "  BOMBS " + bombs_text(pr, units), kText);
-    for (int i = 0; i < kUpgrades; ++i) {
-        const auto u = static_cast<Upgrade>(i);
+    for (int i = 0; i < kUpgradeRows; ++i) {
+        const Upgrade u = next_tier(fitted, i);
         const SDL_FRect rc = row_rect(view_w, view_h, kTreeSteps + i);
-        const BuyState state =
-            h.training ? (has_upgrade(range.upgrades, u) ? BuyState::Owned : BuyState::Open)
-                       : upgrade_state(n, h.step, u, rules.price);
-        text(r, rc.x + 2.0f, rc.y + 3.0f, upgrade_info(shown, u).label,
+        const bool all = tiers_fitted(fitted, i) == upgrade_row(i).count;
+        const BuyState state = h.training ? (all ? BuyState::Owned : BuyState::Open)
+                                          : upgrade_state(n, h.step, u, rules.price);
+        text(r, rc.x + 2.0f, rc.y + 3.0f, upgrade_row_name(shown, i),
+             state == BuyState::Locked ? kDim : kText);
+        // A tiered row's marks, in their own column.
+        text(r, rc.x + kMarksX, rc.y + 3.0f, tier_marks(fitted, i),
              state == BuyState::Locked ? kDim : kText);
         SDL_Color c = kText;
         std::string s =
@@ -346,7 +348,8 @@ void draw_hangar(SDL_Renderer* r, const Hangar& h, const NationProgress& n, Nati
         right(r, rc.x + rc.w - 2.0f, rc.y + 3.0f, s, c);
     }
     centred(r, view_w, o.y + kPanelH - 36.0f,
-            h.training ? training_hangar_hint(h, tree) : hint(h, n, nation, rules.price),
+            h.training ? training_hangar_hint(h, tree)
+                       : hint(h, n, nation, rules.price, rules.upgrade.ammo_step),
             h.confirm ? kWarn : kText);
     centred(r, view_w, o.y + kPanelH - 16.0f, "ARROWS OR MOUSE   ENTER: CHOOSE   ESC: BACK", kDim);
 }

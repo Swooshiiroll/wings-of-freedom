@@ -273,7 +273,9 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
         return training_hint(training_item(m, m.row));
     }
     if (m.page == MenuPage::Upgrades) {
-        return "Enter: fit or remove   Esc: back";
+        return m.row < kUpgradesBack && upgrade_row(m.row).count > 1
+                   ? "Left/Right: change tier   Esc: back"
+                   : "Enter: fit or remove   Esc: back";
     }
     return "Esc: resume";
 }
@@ -322,9 +324,10 @@ void row_text(const Menu& m, const Settings& s, int i, std::string& label, std::
         training_row(m, s, training_item(m, i), label, value);
     } else if (m.page == MenuPage::Upgrades) {
         if (i < kUpgradesBack) {
-            const auto u = static_cast<Upgrade>(i);
-            label = upgrade_info(range_plane(s.range, m.home), u).label;
-            value = on_off(has_upgrade(s.range.upgrades, u));
+            label = upgrade_row_name(range_plane(s.range, m.home), i);
+            value = upgrade_row(i).count > 1
+                        ? tier_marks(s.range.upgrades, i)
+                        : std::string(on_off(tiers_fitted(s.range.upgrades, i) > 0));
         } else {
             label = "Back";
         }

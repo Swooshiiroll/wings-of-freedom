@@ -15,10 +15,10 @@ namespace wof {
 enum class HangarKind : std::uint8_t { Nation, Plane, Upgrade, Fly, Reset, Quit };
 struct HangarRow {
     HangarKind kind = HangarKind::Plane;
-    int index = 0; // the tree step, or the upgrade
+    int index = 0; // the tree step, or the upgrade row (core/upgrades.hpp)
 };
-// The rows: the three planes, the six upgrades, Fly, Reset progress, Quit, and the nation tab.
-inline constexpr int kHangarFly = kTreeSteps + kUpgrades;
+// The rows: the three planes, the upgrade rows, Fly, Reset progress, Quit, and the nation tab.
+inline constexpr int kHangarFly = kTreeSteps + kUpgradeRows;
 inline constexpr int kHangarReset = kHangarFly + 1; // not in training
 inline constexpr int kHangarQuit = kHangarFly + 2;
 inline constexpr int kHangarNation = kHangarFly + 3;

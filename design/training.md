@@ -19,7 +19,7 @@ remembered in `settings.txt` (`training.*`).
 | Choice | Options (default first) |
 |---|---|
 | Plane | Any of the six fighters, both nations (your hangar's first) |
-| Upgrades | Each of the ten, off or on |
+| Upgrades | Eight rows: off or on, or none, tier 1, tier 2 |
 | Enemy fighters | Off, or 1 to 6; the enemy is the other nation from your plane |
 | Their plane | Mixed, or one of their three |
 | Their style | Mixed, turn-fighter, dive-and-climb, head-on |

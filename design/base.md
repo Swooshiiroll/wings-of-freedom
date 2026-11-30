@@ -11,7 +11,8 @@ going home a choice. Numbers are (start) values in `tuning.txt` (`base.*`, `scor
 - **Full service, automatically:** fuel, plane and pilot, ammunition, bombs and extinguisher.
 - A **panel** over the paused battle shows the sortie's report, then:
   - **Take off**;
-  - **Shop:** buy and fit upgrades for the plane you're flying (no changing planes). Two presses
+  - **Shop:** buy and fit upgrades for the plane you're flying (no changing planes; tiered ones on
+    one row, as in the hangar). Two presses
     buy;
   - **Stand down:** ends the run, with a summary. Death ends it too.
 - **Take off:** just north of the south edge (**300 u**), heading north at **8,000 ft**, the battle

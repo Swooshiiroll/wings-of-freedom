@@ -1,6 +1,8 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
+#include <string>
 #include <string_view>
 
 #include "core/damage.hpp"
@@ -42,8 +44,26 @@ inline constexpr UpgradeSet kAllUpgrades = 0x3ff;
 // on the larger ones): sets `first` to it and returns true.
 [[nodiscard]] bool upgrade_needs(Upgrade u, Upgrade& first) noexcept;
 
-// Fits or removes one, free (training): one that goes on another brings it, and leaves with it.
-[[nodiscard]] UpgradeSet toggle_upgrade(UpgradeSet set, Upgrade u) noexcept;
+// The rows of the upgrade lists (the hangar, the shop at base and training's): one each, with a
+// tiered upgrade's tiers stacked on one row (design/aircraft_tree.md).
+struct UpgradeRow {
+    std::array<Upgrade, 2> tiers{};
+    int count = 1;
+    const char* name = nullptr; // a tiered row's own; else the upgrade's name for the plane
+};
+inline constexpr int kUpgradeRows = 8;
+[[nodiscard]] UpgradeRow upgrade_row(int row) noexcept;
+[[nodiscard]] const char* upgrade_row_name(PlaneId plane, int row) noexcept;
+// How many of a row's tiers are fitted, in order.
+[[nodiscard]] int tiers_fitted(UpgradeSet set, int row) noexcept;
+// The tier to buy or fit next; the last once all are.
+[[nodiscard]] Upgrade next_tier(UpgradeSet set, int row) noexcept;
+// A mark per tier, "[x][ ]"; nothing for a row with one.
+[[nodiscard]] std::string tier_marks(UpgradeSet set, int row);
+// Training, free: one tier up (dir 1) or down (-1), going round through none.
+[[nodiscard]] UpgradeSet cycle_row(UpgradeSet set, int row, int dir) noexcept;
+// What a tier of a tiered row gives, for the line under the hangar; empty for the others.
+[[nodiscard]] std::string tier_text(Upgrade u, float ammo_step);
 
 // The short name used in files and on the command line: guns, engine, fuel, armour, bombs, sight,
 // suppression, bottle, ammo, ammo2.
@@ -65,7 +85,7 @@ struct UpgradeParams {
     float fuel_endurance = 1.45f; // endurance with the extra tank
     float armour_pilot = 0.5f;    // the share of hits on the pilot that armour lets through
     float sealed_leak = 0.5f;     // the share of a fuel leak a sealed tank lets through (P-36)
-    float ammo_step = 0.25f;      // more rounds for each of your guns, per ammunition upgrade
+    float ammo_step = 0.5f;       // more rounds for each of your guns, per ammunition upgrade
 
     friend constexpr bool operator==(const UpgradeParams&, const UpgradeParams&) = default;
 };

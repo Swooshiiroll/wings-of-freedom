@@ -236,10 +236,10 @@ TEST_CASE("The upgrades: suppression, then the second bottle") {
     const UpgradeSet one = upgrade_bit(Upgrade::Suppression);
     CHECK(fit(one).clean_extinguish);
     CHECK(fit(one).bottles == 1);
-    const UpgradeSet two = toggle_upgrade(0, Upgrade::Bottle);
-    CHECK(has_upgrade(two, Upgrade::Suppression)); // comes with it
+    const UpgradeSet two = cycle_row(one, 6, 1); // the row's second tier
+    CHECK(has_upgrade(two, Upgrade::Bottle));
     CHECK(fit(two).bottles == 2);
-    CHECK(toggle_upgrade(two, Upgrade::Suppression) == 0); // and leaves with it
+    CHECK(cycle_row(two, 6, 1) == 0); // and round to none
     Upgrade u = Upgrade::Guns;
     CHECK(parse_upgrade("suppression", u));
     CHECK(u == Upgrade::Suppression);

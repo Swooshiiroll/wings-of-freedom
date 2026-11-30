@@ -83,9 +83,9 @@ enum TrainingRow : int {
     kTrainBack,
     kTrainRows
 };
-// The upgrades page: one row per upgrade, then Back.
-inline constexpr int kUpgradesBack = kUpgrades;
-inline constexpr int kUpgradesRows = kUpgrades + 1;
+// The upgrades page: one row per upgrade (tiers stacked), then Back.
+inline constexpr int kUpgradesBack = kUpgradeRows;
+inline constexpr int kUpgradesRows = kUpgradeRows + 1;
 // Options, Display (design/menus.md).
 enum DisplayRow : int {
     kDisplayZoom,
@@ -111,9 +111,9 @@ enum OptionsRow : int {
 };
 // At base: a campaign run's rows. In training: Take off, then Leave training.
 enum BaseRow : int { kBaseTakeOff, kBaseShop, kBaseStandDown, kBaseRows };
-// The shop: one row per upgrade, then Back.
-inline constexpr int kShopBack = kUpgrades;
-inline constexpr int kShopRows = kUpgrades + 1;
+// The shop: one row per upgrade (tiers stacked), then Back.
+inline constexpr int kShopBack = kUpgradeRows;
+inline constexpr int kShopRows = kUpgradeRows + 1;
 // Controls: one row per action, then reset and back.
 inline constexpr int kControlsReset = static_cast<int>(kActions);
 inline constexpr int kControlsBack = static_cast<int>(kActions) + 1;

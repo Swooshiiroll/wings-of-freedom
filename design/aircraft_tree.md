@@ -78,9 +78,14 @@ a developer switch, in Training only).
 And two for engine fire (`damage.md`): **Fire suppression** (the extinguisher no longer leaves the
 engine in limp mode) and **Second bottle** (a second use; needs the first).
 
-And two for ammunition (owner, 2026-11-29): **Larger ammo boxes** (+25% rounds for every gun the
-pilot fires, the guns upgrade's too) and **Extra ammo boxes** (+50% in all; needs the first).
+And two for ammunition (owner, 2026-11-29): **Larger ammo boxes** (+50% rounds for every gun the
+pilot fires, the guns upgrade's too) and **Extra ammo boxes** (double in all; needs the first).
 No cost in flight. That's ten a plane.
+
+**Tiers share a row** (owner, 2026-11-29): fire suppression with its second bottle, and the two
+ammunition upgrades, are one row each, **Fire suppression** and **Ammo boxes**, with a mark per
+tier (`[x][ ]`) and the next tier's price. Eight rows in the hangar, the shop at base and
+training's list. In training, Enter or Right goes none, tier 1, tier 2, none; Left the other way.
 
 **Effects (start):** engine about +6% speed and +10% climb; fuel +40-50% endurance; armour halves
 damage to your pilot (the P-36's also halves fuel leaks). Tanks can't be dropped.

@@ -95,7 +95,7 @@ void hangar_move(Hangar& h, int by) noexcept {
     for (int i = by < 0 ? -by : by; i > 0; --i) {
         const int dir = by < 0 ? -1 : 1;
         const bool right = h.row == kHangarNation ? false : on_right(h.row);
-        const int count = right ? kUpgrades : left_n;
+        const int count = right ? kUpgradeRows : left_n;
         const auto row_at = [&](int k) {
             return right ? kTreeSteps + k : left[static_cast<std::size_t>(k)];
         };
@@ -151,7 +151,8 @@ HangarAction hangar_select(Hangar& h, NationProgress& n, const Prices& p) noexce
         }
         return HangarAction::None;
     case HangarKind::Upgrade: {
-        const auto u = static_cast<Upgrade>(row.index);
+        // The row's next tier.
+        const Upgrade u = next_tier(n.planes[static_cast<std::size_t>(h.step)].upgrades, row.index);
         if (upgrade_state(n, h.step, u, p) == BuyState::Open && confirmed()) {
             buy_upgrade(n, h.step, u, p);
             return HangarAction::Changed;
@@ -185,7 +186,7 @@ HangarAction hangar_select_training(Hangar& h, Nation nation, RangeSetup& s) noe
         s.plane = static_cast<int>(fighter_tree(nation)[static_cast<std::size_t>(row.index)]);
         return HangarAction::Changed;
     case HangarKind::Upgrade:
-        s.upgrades = toggle_upgrade(s.upgrades, static_cast<Upgrade>(row.index));
+        s.upgrades = cycle_row(s.upgrades, row.index, 1);
         return HangarAction::Changed;
     case HangarKind::Fly:
         return HangarAction::Fly;

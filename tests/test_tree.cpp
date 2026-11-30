@@ -341,7 +341,7 @@ TEST_CASE("Points, prices and upgrade strength are in the tuning file") {
     CHECK(t.rules.upgrade.engine_speed == doctest::Approx(1.1f));
 }
 
-TEST_CASE("Ammunition boxes: a quarter more rounds a level, for every gun the pilot fires") {
+TEST_CASE("Ammunition boxes: half as many rounds again a tier, for every gun the pilot fires") {
     const Rules r;
     const auto total = [&](PlaneId id, UpgradeSet set) {
         const PlaneRules p = fit_plane(id, set, r.flight, r.damage, r.scale, r.upgrade);
@@ -354,14 +354,14 @@ TEST_CASE("Ammunition boxes: a quarter more rounds a level, for every gun the pi
     const UpgradeSet larger = upgrade_bit(Upgrade::Ammo);
     const auto both = static_cast<UpgradeSet>(larger | upgrade_bit(Upgrade::Ammo2));
     CHECK(total(PlaneId::P12E, 0) == 1200);
-    CHECK(total(PlaneId::P12E, larger) == 1500);
-    CHECK(total(PlaneId::P12E, both) == 1800);
-    CHECK(total(PlaneId::P26A, both) == 1500);
+    CHECK(total(PlaneId::P12E, larger) == 1800);
+    CHECK(total(PlaneId::P12E, both) == 2400);
+    CHECK(total(PlaneId::P26A, both) == 2000);
     // The guns the guns upgrade adds get them too.
     const UpgradeSet guns = upgrade_bit(Upgrade::Guns);
     CHECK(total(PlaneId::Bf109B, guns) == 1840);
-    CHECK(total(PlaneId::Bf109B, static_cast<UpgradeSet>(guns | larger)) == 2300);
-    CHECK(total(PlaneId::Bf109B, static_cast<UpgradeSet>(guns | both)) == 2760);
+    CHECK(total(PlaneId::Bf109B, static_cast<UpgradeSet>(guns | larger)) == 2760);
+    CHECK(total(PlaneId::Bf109B, static_cast<UpgradeSet>(guns | both)) == 3680);
     // The second does nothing by itself, and the counter's four digits hold the most there is.
     CHECK(total(PlaneId::P12E, upgrade_bit(Upgrade::Ammo2)) == 1200);
     for (const Nation nation : {Nation::US, Nation::Germany}) {
@@ -391,12 +391,73 @@ TEST_CASE("The extra ammunition boxes go on the larger ones: bought, fitted and 
     CHECK(back.nations[0].planes[0].upgrades == n.planes[0].upgrades);
     CHECK(has_upgrade(back.nations[0].planes[0].upgrades, Upgrade::Ammo2));
 
-    // Training: fitting the second brings the first; removing the first takes both.
-    const UpgradeSet two = toggle_upgrade(0, Upgrade::Ammo2);
-    CHECK(has_upgrade(two, Upgrade::Ammo));
-    CHECK(toggle_upgrade(two, Upgrade::Ammo) == 0);
-    CHECK(toggle_upgrade(two, Upgrade::Ammo2) == upgrade_bit(Upgrade::Ammo));
     Upgrade u = Upgrade::Guns;
     CHECK(parse_upgrade("ammo2", u));
     CHECK(u == Upgrade::Ammo2);
+}
+
+TEST_CASE("The upgrade lists have eight rows: tiers stack on one, with a mark each") {
+    CHECK(kUpgradeRows == 8);
+    int tiers = 0;
+    UpgradeSet seen = 0;
+    for (int row = 0; row < kUpgradeRows; ++row) {
+        const UpgradeRow r = upgrade_row(row);
+        tiers += r.count;
+        for (int i = 0; i < r.count; ++i) {
+            seen =
+                static_cast<UpgradeSet>(seen | upgrade_bit(r.tiers[static_cast<std::size_t>(i)]));
+        }
+    }
+    CHECK(tiers == kUpgrades); // every upgrade on exactly one row
+    CHECK(seen == kAllUpgrades);
+    CHECK(std::string(upgrade_row_name(PlaneId::P12E, 7)) == "AMMO BOXES");
+    CHECK(std::string(upgrade_row_name(PlaneId::P12E, 6)) == "FIRE SUPPRESSION");
+    CHECK(std::string(upgrade_row_name(PlaneId::P12E, 5)) == "BOMB SIGHT");
+
+    const UpgradeSet one = upgrade_bit(Upgrade::Ammo);
+    CHECK(tier_marks(0, 7) == "[ ][ ]");
+    CHECK(tier_marks(one, 7) == "[x][ ]");
+    CHECK(tier_marks(kAllUpgrades, 7) == "[x][x]");
+    CHECK(tier_marks(kAllUpgrades, 0).empty());
+    CHECK(next_tier(0, 7) == Upgrade::Ammo);
+    CHECK(next_tier(one, 7) == Upgrade::Ammo2);
+    CHECK(next_tier(kAllUpgrades, 7) == Upgrade::Ammo2);
+
+    // Training: none, tier 1, tier 2, none; and the other way. Other rows are left alone.
+    const UpgradeSet guns = upgrade_bit(Upgrade::Guns);
+    UpgradeSet s = cycle_row(guns, 7, 1);
+    CHECK(s == (guns | one));
+    s = cycle_row(s, 7, 1);
+    CHECK(tiers_fitted(s, 7) == 2);
+    CHECK(cycle_row(s, 7, 1) == guns);
+    CHECK(tiers_fitted(cycle_row(guns, 7, -1), 7) == 2);
+    CHECK(cycle_row(guns, 0, 1) == 0); // one tier: on and off
+
+    CHECK(tier_text(Upgrade::Ammo, 0.5f) == "TIER 1: +50% ROUNDS.");
+    CHECK(tier_text(Upgrade::Ammo2, 0.5f) == "TIER 2: +100% ROUNDS IN ALL.");
+    CHECK(tier_text(Upgrade::Guns, 0.5f).empty());
+    // The line under the hangar holds the longest of them.
+    for (const Upgrade u : {Upgrade::Suppression, Upgrade::Bottle, Upgrade::Ammo, Upgrade::Ammo2}) {
+        CHECK((tier_text(u, 0.5f) + " NEED 9,999 MORE POINTS").size() <= 60u);
+    }
+}
+
+TEST_CASE("In the hangar one row buys its tiers in turn") {
+    NationProgress n;
+    n.planes[0].owned = true;
+    n.points = 5000;
+    const Prices p;
+    Hangar h = open_hangar(n);
+    hangar_point(h, kTreeSteps + 7);
+    CHECK(hangar_select(h, n, p) == HangarAction::None); // asks first
+    CHECK(hangar_select(h, n, p) == HangarAction::Changed);
+    CHECK(tiers_fitted(n.planes[0].upgrades, 7) == 1);
+    CHECK(n.points == 4500);
+    CHECK(hangar_select(h, n, p) == HangarAction::None);
+    CHECK(hangar_select(h, n, p) == HangarAction::Changed);
+    CHECK(tiers_fitted(n.planes[0].upgrades, 7) == 2);
+    CHECK(n.points == 3700);
+    CHECK(hangar_select(h, n, p) == HangarAction::None); // nothing left on the row
+    CHECK(n.points == 3700);
+    CHECK(kHangarFly == kTreeSteps + kUpgradeRows);
 }

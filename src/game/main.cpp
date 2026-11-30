@@ -1704,24 +1704,32 @@ int main(int argc, char** argv) {
             menu.shop_values.clear();
             menu.shop_open.clear();
             const int at = flown_step();
-            for (int i = 0; i < kUpgrades; ++i) {
-                const auto u = static_cast<Upgrade>(i);
-                menu.shop_labels.emplace_back(upgrade_info(player_type, u).label);
+            const UpgradeSet fitted =
+                at < 0 ? UpgradeSet{0}
+                       : my_progress().planes[static_cast<std::size_t>(at)].upgrades;
+            for (int i = 0; i < kUpgradeRows; ++i) {
+                const Upgrade u = next_tier(fitted, i);
+                menu.shop_labels.emplace_back(upgrade_row_name(player_type, i));
                 const BuyState state =
                     at < 0 ? BuyState::Locked
                            : upgrade_state(my_progress(), at, u, tuning.rules.price);
                 menu.shop_open.push_back(state == BuyState::Open ? 1 : 0);
+                const std::string marks = tier_marks(fitted, i);
                 menu.shop_values.push_back(
-                    state == BuyState::Owned ? std::string("FITTED")
-                    : state == BuyState::Locked
-                        ? std::string("LOCKED")
-                        : grouped(static_cast<float>(upgrade_price(u, tuning.rules.price)), 1));
+                    (marks.empty() ? std::string() : marks + "  ") +
+                    (state == BuyState::Owned ? std::string("FITTED")
+                     : state == BuyState::Locked
+                         ? std::string("LOCKED")
+                         : grouped(static_cast<float>(upgrade_price(u, tuning.rules.price)), 1)));
             }
             menu.shop_note = points_line() + "   ENTER TWICE: BUY";
         };
         const auto buy_at_base = [&]() {
             const int at = flown_step();
-            const auto u = static_cast<Upgrade>(menu.row);
+            const Upgrade u =
+                next_tier(at < 0 ? UpgradeSet{0}
+                                 : my_progress().planes[static_cast<std::size_t>(at)].upgrades,
+                          menu.row);
             if (at < 0 ||
                 upgrade_state(my_progress(), at, u, tuning.rules.price) != BuyState::Open) {
                 menu.shop_confirm = -1;

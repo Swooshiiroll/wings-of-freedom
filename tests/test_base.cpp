@@ -395,9 +395,26 @@ TEST_CASE("Rearming at base fills the bigger ammunition boxes you've fitted") {
                                                           upgrade_bit(Upgrade::Ammo2))});
     World w;
     w.bodies.push_back(new_plane(r, PlaneId::P12E, 1440.0f, 100.0f, 180.0f, fit));
-    CHECK(w.bodies[0].loadout.guns[0].rounds == 900);
+    CHECK(w.bodies[0].loadout.guns[0].rounds == 1200);
     w.bodies[0].loadout.guns[0].rounds = 3;
     w.bodies[0].outcome = Outcome::ReturnedHome;
     take_off(w, r, fit);
-    CHECK(w.bodies[0].loadout.guns[0].rounds == 900);
+    CHECK(w.bodies[0].loadout.guns[0].rounds == 1200);
+}
+
+TEST_CASE("The Upgrades page and the shop have a row each; Left and Right cycle tiers") {
+    CHECK(menu_rows(MenuPage::Upgrades) == kUpgradeRows + 1);
+    CHECK(menu_rows(MenuPage::Shop) == kUpgradeRows + 1);
+    Menu m;
+    Settings s;
+    m.page = MenuPage::Upgrades;
+    m.row = 6; // fire suppression
+    CHECK(menu_input(m, MenuInput::Right, s) == MenuAction::SettingsChanged);
+    CHECK(s.range.upgrades == upgrade_bit(Upgrade::Suppression));
+    (void)menu_input(m, MenuInput::Select, s);
+    CHECK(tiers_fitted(s.range.upgrades, 6) == 2);
+    (void)menu_input(m, MenuInput::Left, s);
+    CHECK(tiers_fitted(s.range.upgrades, 6) == 1);
+    CHECK(menu_click(m, 6, 0, s, -1) == MenuAction::SettingsChanged); // the "<"
+    CHECK(tiers_fitted(s.range.upgrades, 6) == 0);
 }

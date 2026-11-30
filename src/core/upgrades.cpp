@@ -170,23 +170,78 @@ bool upgrade_needs(Upgrade u, Upgrade& first) noexcept {
     return false;
 }
 
-UpgradeSet toggle_upgrade(UpgradeSet set, Upgrade u) noexcept {
-    auto next = static_cast<UpgradeSet>(set ^ upgrade_bit(u));
-    const bool fitting = has_upgrade(next, u);
-    Upgrade first{};
-    if (fitting && upgrade_needs(u, first)) {
-        next = static_cast<UpgradeSet>(next | upgrade_bit(first));
+UpgradeRow upgrade_row(int row) noexcept {
+    switch (row) {
+    case 6:
+        return {{Upgrade::Suppression, Upgrade::Bottle}, 2, "FIRE SUPPRESSION"};
+    case 7:
+        return {{Upgrade::Ammo, Upgrade::Ammo2}, 2, "AMMO BOXES"};
+    default:
+        break;
     }
-    if (!fitting) {
-        // Whatever went on top of it leaves too.
-        for (int i = 0; i < kUpgrades; ++i) {
-            const auto over = static_cast<Upgrade>(i);
-            if (upgrade_needs(over, first) && first == u) {
-                next = static_cast<UpgradeSet>(next & ~upgrade_bit(over));
-            }
-        }
+    // The first six upgrades are one tier each, in their own order.
+    const auto u = static_cast<Upgrade>(std::clamp(row, 0, static_cast<int>(Upgrade::Sight)));
+    return {{u, u}, 1, nullptr};
+}
+
+const char* upgrade_row_name(PlaneId plane, int row) noexcept {
+    const UpgradeRow r = upgrade_row(row);
+    return r.name != nullptr ? r.name : upgrade_info(plane, r.tiers[0]).label;
+}
+
+int tiers_fitted(UpgradeSet set, int row) noexcept {
+    const UpgradeRow r = upgrade_row(row);
+    int n = 0;
+    while (n < r.count && has_upgrade(set, r.tiers[static_cast<std::size_t>(n)])) {
+        ++n;
+    }
+    return n;
+}
+
+Upgrade next_tier(UpgradeSet set, int row) noexcept {
+    const UpgradeRow r = upgrade_row(row);
+    return r.tiers[static_cast<std::size_t>(std::min(tiers_fitted(set, row), r.count - 1))];
+}
+
+std::string tier_marks(UpgradeSet set, int row) {
+    const UpgradeRow r = upgrade_row(row);
+    std::string out;
+    for (int i = 0; r.count > 1 && i < r.count; ++i) {
+        out += i < tiers_fitted(set, row) ? "[x]" : "[ ]";
+    }
+    return out;
+}
+
+UpgradeSet cycle_row(UpgradeSet set, int row, int dir) noexcept {
+    const UpgradeRow r = upgrade_row(row);
+    const int levels = r.count + 1; // with none
+    const int level = (tiers_fitted(set, row) + (dir < 0 ? -1 : 1) + levels) % levels;
+    auto next = set;
+    for (int i = 0; i < r.count; ++i) {
+        const UpgradeSet bit = upgrade_bit(r.tiers[static_cast<std::size_t>(i)]);
+        next =
+            i < level ? static_cast<UpgradeSet>(next | bit) : static_cast<UpgradeSet>(next & ~bit);
     }
     return next;
+}
+
+std::string tier_text(Upgrade u, float ammo_step) {
+    const auto percent = [ammo_step](int tiers) {
+        return std::to_string(
+            static_cast<int>(std::lround(ammo_step * 100.0f * static_cast<float>(tiers))));
+    };
+    switch (u) {
+    case Upgrade::Suppression:
+        return "TIER 1: NO LIMP MODE AFTER A FIRE.";
+    case Upgrade::Bottle:
+        return "TIER 2: A SECOND BOTTLE.";
+    case Upgrade::Ammo:
+        return "TIER 1: +" + percent(1) + "% ROUNDS.";
+    case Upgrade::Ammo2:
+        return "TIER 2: +" + percent(2) + "% ROUNDS IN ALL.";
+    default:
+        return {};
+    }
 }
 
 UpgradeInfo upgrade_info(PlaneId plane, Upgrade u) noexcept {

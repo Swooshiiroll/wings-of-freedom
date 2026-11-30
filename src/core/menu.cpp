@@ -194,7 +194,7 @@ void show(Menu& m, MenuPage page, int row) noexcept {
             show(m, MenuPage::Training, kTrainUpgrades);
             return MenuAction::None;
         }
-        s.range.upgrades = toggle_upgrade(s.range.upgrades, static_cast<Upgrade>(m.row));
+        s.range.upgrades = cycle_row(s.range.upgrades, m.row, 1);
         return MenuAction::SettingsChanged;
     case MenuPage::Options:
         if (m.row == kOptionsControls) {
@@ -412,7 +412,8 @@ MenuAction menu_input(Menu& m, MenuInput in, Settings& s) noexcept {
                    change_training(m, training_item(m, m.row), in == MenuInput::Left ? -1 : 1, s)) {
             return MenuAction::SettingsChanged;
         } else if (m.page == MenuPage::Upgrades && m.row < kUpgradesBack) {
-            return select(m, s); // on or off either way
+            s.range.upgrades = cycle_row(s.range.upgrades, m.row, in == MenuInput::Left ? -1 : 1);
+            return MenuAction::SettingsChanged;
         }
         break;
     }
@@ -466,7 +467,7 @@ MenuAction menu_click(Menu& m, int row, int slot, Settings& s, int dir) noexcept
     m.capturing = false;
     menu_hover(m, row, slot);
     if (dir < 0 && (m.page == MenuPage::Options || m.page == MenuPage::Display ||
-                    m.page == MenuPage::Training)) {
+                    m.page == MenuPage::Training || m.page == MenuPage::Upgrades)) {
         return menu_input(m, MenuInput::Left, s); // the "<": the value before
     }
     return select(m, s);
