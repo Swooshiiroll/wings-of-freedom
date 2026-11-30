@@ -26,7 +26,7 @@ struct IntKey {
 };
 
 // Every value, in the file's order. The int ranges match validate(GroundParams&).
-constexpr std::array<FloatKey, 145> kFloats = {{
+constexpr std::array<FloatKey, 150> kFloats = {{
     {"Camera: how far ahead it looks (u), and how fast that swings round after a turn (per s)",
      "camera.lead_u", [](Tuning& t) -> float& { return t.camera.lead_u; }, 0.0f, 400.0f},
     {nullptr, "camera.lead_ease", [](Tuning& t) -> float& { return t.camera.lead_ease; }, 0.1f,
@@ -139,6 +139,18 @@ constexpr std::array<FloatKey, 145> kFloats = {{
      "look.scorch_fade_s", [](Tuning& t) -> float& { return t.look.scorch_fade_s; }, 0.1f, 3600.0f},
     {nullptr, "look.zoom_at_ceiling", [](Tuning& t) -> float& { return t.look.zoom_at_ceiling; },
      0.1f, 1.0f},
+    {"Cockpit damage: a mark for each of this share of your hit points lost; the share of marks "
+     "that crack a gauge; from this damage the panel tears rather than holes; a cracked gauge's "
+     "faults worsen at these two",
+     "cockpit.mark_step", [](Tuning& t) -> float& { return t.cockpit.mark_step; }, 0.01f, 1.0f},
+    {nullptr, "cockpit.gauge_share", [](Tuning& t) -> float& { return t.cockpit.gauge_share; },
+     0.0f, 1.0f},
+    {nullptr, "cockpit.tear_share", [](Tuning& t) -> float& { return t.cockpit.tear_share; }, 0.0f,
+     1.0f},
+    {nullptr, "cockpit.second_share", [](Tuning& t) -> float& { return t.cockpit.second_share; },
+     0.0f, 1.0f},
+    {nullptr, "cockpit.third_share", [](Tuning& t) -> float& { return t.cockpit.third_share; },
+     0.0f, 1.0f},
     {"Damage (each plane's HP is its own, design/planes.md): the pilot's wound size, what's left "
      "at 1 HP (shares), the leak (s for a tank), collisions (u), going down (degrees/s, degrees)",
      "damage.wound_damage", [](Tuning& t) -> float& { return t.rules.damage.wound_damage; }, 0.1f,

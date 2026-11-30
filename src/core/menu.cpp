@@ -110,6 +110,9 @@ void show(Menu& m, MenuPage page, int row) noexcept {
         }
         s.auto_targeting = cycled(s.auto_targeting, kAutoTargetings, dir);
         return true;
+    case kOptionsCockpit:
+        s.cockpit = cycled(s.cockpit, kCockpitModes, dir);
+        return true;
     default:
         return false;
     }

@@ -319,6 +319,29 @@ bool parse_auto_targeting(std::string_view text, AutoTargeting& out) noexcept {
     return false;
 }
 
+const char* cockpit_mode_name(CockpitMode m) noexcept {
+    switch (m) {
+    case CockpitMode::Full:
+        return "full";
+    case CockpitMode::LooksOnly:
+        return "looks";
+    case CockpitMode::Off:
+        return "off";
+    }
+    return "?";
+}
+
+bool parse_cockpit_mode(std::string_view text, CockpitMode& out) noexcept {
+    for (int i = 0; i < kCockpitModes; ++i) {
+        const auto m = static_cast<CockpitMode>(i);
+        if (text == cockpit_mode_name(m)) {
+            out = m;
+            return true;
+        }
+    }
+    return false;
+}
+
 std::string to_settings(const Settings& s) {
     std::string out = "# Wings of Freedom settings: written by the options menu.\n";
     out += std::string("auto_level = ") + auto_level_name(s.auto_level) + "\n";
@@ -327,6 +350,7 @@ std::string to_settings(const Settings& s) {
     out += std::string("mid_air_collisions = ") + (s.collisions ? "on" : "off") + "\n";
     out += std::string("targeting_gauge = ") + (s.targeting ? "on" : "off") + "\n";
     out += std::string("auto_targeting = ") + auto_targeting_name(s.auto_targeting) + "\n";
+    out += std::string("cockpit_damage = ") + cockpit_mode_name(s.cockpit) + "\n";
     out += std::string("units = ") + units_name(s.units) + "\n";
     out += std::string("zoom = ") + zoom_name(s.zoom) + "\n";
     out += std::string("fullscreen = ") + (s.fullscreen ? "on" : "off") + "\n";
@@ -378,6 +402,8 @@ bool from_settings(std::string_view text, Settings& s, std::string& errors) {
             ok = parse_switch(value, s.targeting);
         } else if (key == "auto_targeting") {
             ok = parse_auto_targeting(value, s.auto_targeting);
+        } else if (key == "cockpit_damage") {
+            ok = parse_cockpit_mode(value, s.cockpit);
         } else if (key == "panel_size") {
             ok = true; // the size option of before the pixel dashboard: ignored
         } else if (key == "nation") {

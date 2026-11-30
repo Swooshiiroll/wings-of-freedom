@@ -2,6 +2,8 @@
 add_library(wof_core STATIC
   ai.cpp
   camera.cpp
+  canopy.cpp
+  cockpit_damage.cpp
   damage.cpp
   canvas.cpp
   dashboard.cpp

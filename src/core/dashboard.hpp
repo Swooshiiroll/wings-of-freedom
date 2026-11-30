@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 #include "core/body.hpp"
 #include "core/colour.hpp"
@@ -50,6 +51,40 @@ struct AmmoCounter {
 // How loud the message strip is.
 enum class Tone : std::uint8_t { Status, Notice, Warning };
 
+// The instruments damage can crack (core/cockpit_damage.hpp). The message strip, the damage
+// diagram and the warning lamps aren't among them: in flight they're never touched.
+enum class Gauge : std::uint8_t {
+    Airspeed,
+    Altimeter,
+    Compass,
+    TurnBank,
+    Climb,
+    Pitch,
+    Target,
+    Tach,
+    Fuel,
+    Oil,
+    Clock,
+    Ammo,
+    Bombs
+};
+inline constexpr int kGauges = 13;
+inline constexpr int kCrackVariants = 4;
+
+// How a cracked gauge misbehaves this tick.
+struct GaugeFault {
+    float jitter_deg = 0.0f; // its needle thrown this far off
+    bool blank = false;      // its needle or digits gone for a moment
+};
+
+// A bullet hole or torn metal on the panel, at its middle (panel pixels).
+struct PanelMark {
+    std::int16_t x = 0;
+    std::int16_t y = 0;
+    bool tear = false;
+    std::uint8_t variant = 0;
+};
+
 // Everything the panel shows.
 struct PanelState {
     Nation nation = Nation::US;
@@ -94,6 +129,12 @@ struct PanelState {
     bool lead = false;
     bool on_target = false;
     bool auto_holding = false; // auto-targeting is steering: AUTO in LEAD's place
+    // Cockpit damage (core/cockpit_damage.hpp).
+    std::array<std::uint8_t, kGauges> crack{}; // each gauge's glass: 0 whole, else which crack
+    std::array<GaugeFault, kGauges> fault{};
+    std::vector<PanelMark> panel_marks;
+    bool wrecked = false;    // shot down: everything smashed
+    std::uint32_t shake = 0; // the wreck's twitching, which runs on when the world stops
 };
 
 // The targeting needles' place across the dial, -1..1, for a turn or pitch needed (full at

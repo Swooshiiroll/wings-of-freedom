@@ -98,6 +98,7 @@ enum OptionsRow : int {
     kOptionsCollisions,
     kOptionsTargeting,
     kOptionsAutoTargeting,
+    kOptionsCockpit,
     kOptionsBack,
     kOptionsRows
 };

@@ -4,6 +4,7 @@
 #include <string_view>
 
 #include "core/camera.hpp"
+#include "core/cockpit_damage.hpp"
 #include "core/ground.hpp"
 #include "core/world.hpp"
 
@@ -24,6 +25,7 @@ struct Tuning {
     Rules rules; // flight, edges, weapons, practice targets (the height rule isn't in the file)
     GroundParams ground;
     LookParams look;
+    CockpitParams cockpit;
 
     friend bool operator==(const Tuning&, const Tuning&) = default;
 };
@@ -36,8 +38,9 @@ struct Tuning {
 // (v0.1.0-pre.4): enemy pilots dodge and stay in the fight (ai.break_range_u replaced, a shorter
 // extend_s). A file of an older format is set aside rather than read, so its old numbers don't
 // quietly win. 7 (v0.1.0-pre.10): the crash styles (damage.fall_* replaces damage.spin_*). 8
-// (v0.1.0-pre.19): auto-targeting's numbers (autotarget.*).
-inline constexpr int kTuningFormat = 8;
+// (v0.1.0-pre.19): auto-targeting's numbers (autotarget.*). 9 (v0.1.0-pre.26): cockpit damage
+// (cockpit.*).
+inline constexpr int kTuningFormat = 9;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.

@@ -66,6 +66,7 @@
 
 #include "core/body.hpp"
 #include "core/camera.hpp"
+#include "core/cockpit_damage.hpp"
 #include "core/damage.hpp"
 #include "core/dashboard.hpp"
 #include "core/fire.hpp"
@@ -1531,8 +1532,9 @@ int main(int argc, char** argv) {
         bool training = opts.training;
         Range range;
         RangeSetup flown;
-        TargetLock lock;      // the targeting gauge's enemy
-        AssistState steering; // auto-targeting's hold on it
+        TargetLock lock;       // the targeting gauge's enemy
+        AssistState steering;  // auto-targeting's hold on it
+        CockpitDamage cockpit; // the damage your panel shows
         const auto new_run = [&]() {
             const float x =
                 opts.has_at ? static_cast<float>(opts.at_x) : static_cast<float>(kMapWidthU) * 0.5f;
@@ -1566,6 +1568,7 @@ int main(int argc, char** argv) {
             banner_s = 0.0f;
             lock = TargetLock{};
             steering = AssistState{};
+            cockpit = CockpitDamage(splitmix64(seed + runs) ^ 0xc0c4u);
             marker = has_upgrade(player_upgrades, Upgrade::Sight);
             score = RunScore{};
             run_ended = false;
@@ -2325,6 +2328,23 @@ int main(int argc, char** argv) {
             const Message message = panel_message(said);
             gauges.message = message.text;
             gauges.tone = message.tone;
+            // Cockpit damage (design/dashboard.md): the marks your damage leaves, and shot down,
+            // the wreck, which keeps twitching under the run's summary.
+            const Body& mine = world.bodies.front();
+            const bool shot_down = wrecked(mine);
+            cockpit.update(mine, plane_of(tuning.rules, mine).damage, tuning.cockpit);
+            cockpit.apply(gauges, tuning.cockpit, settings.cockpit, shot_down);
+            gauges.shake = static_cast<std::uint32_t>(
+                shot_mode ? static_cast<std::uint64_t>(world.tick) : SDL_GetTicks() / 16);
+            if (shot_down && mine.outcome != Outcome::Flying) {
+                // The broken strip still says what happened.
+                gauges.message =
+                    mine.outcome == Outcome::LeftArea ? "LEFT THE BATTLE AREA" : downed_by(mine);
+                gauges.tone = Tone::Warning;
+            }
+            if (shot_down) {
+                dashboard.draw_canopy(fit.w, ui_h); // under the dashboard, messages and menus
+            }
             dashboard.draw(gauges, fit.w, fit.h);
 
             if (training && !overlay) {

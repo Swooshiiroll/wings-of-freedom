@@ -27,6 +27,7 @@ TEST_CASE("The default keys are the design's, auto-leveling On and both aims For
     CHECK(keys_of(s, Action::NextTarget) == KeyPair{23, 0}); // T
     CHECK(s.targeting);
     CHECK(s.auto_targeting == AutoTargeting::Off);
+    CHECK(s.cockpit == CockpitMode::Full);
     CHECK(s.auto_level == AutoLevel::On);
     CHECK(s.your_aim == HeightRule::Forgiving);
     CHECK(s.enemy_aim == HeightRule::Forgiving);
@@ -40,6 +41,7 @@ TEST_CASE("The settings file round-trips") {
     s.collisions = false;
     s.targeting = false;
     s.auto_targeting = AutoTargeting::Hard;
+    s.cockpit = CockpitMode::LooksOnly;
     s.enemy_aim = HeightRule::AutoAim;
     s.units = Units::Metric;
     CHECK(bind_key(s.keys, Action::Guns, 1, 13));

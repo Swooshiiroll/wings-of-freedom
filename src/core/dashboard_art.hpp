@@ -3,6 +3,7 @@
 #include <map>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "core/canvas.hpp"
 #include "core/dashboard.hpp"
@@ -46,6 +47,14 @@ using ArtPictures = std::map<std::string, Picture, std::less<>>;
 bool parse_art_layout(std::string_view text, ArtLayout& layout, std::string& errors);
 
 // Paints the whole panel onto a canvas of kPanelW x kPanelH. A part with no picture is left out.
+// Cockpit damage is drawn from the damage art, which shares `art` under its own names.
 void paint_panel(Canvas& c, const ArtLayout& layout, const ArtPictures& art, const PanelState& s);
+
+// The damage art's names (assets/damage/NAME.png).
+[[nodiscard]] std::vector<std::string> damage_art_names();
+
+// The shattered canopy over a play area of the canvas's size, from the damage art: see-through but
+// for the cracks, and wholly clear in each impact's hole (magenta in the art).
+void paint_canopy(Canvas& c, const ArtPictures& art);
 
 } // namespace wof

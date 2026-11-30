@@ -9,12 +9,14 @@ namespace wof::game {
 namespace {
 
 // The custom file if there is one, else the shipped one.
-[[nodiscard]] std::string art_file(const std::string& base, const std::string& name) {
-    const std::string custom = base + "custom/dashboard/" + name;
+[[nodiscard]] std::string art_file(const std::string& base, const std::string& name,
+                                   const char* folder = "dashboard") {
+    const std::string at = std::string(folder) + "/" + name;
+    const std::string custom = base + "custom/" + at;
     if (SDL_GetPathInfo(custom.c_str(), nullptr)) {
         return custom;
     }
-    return base + "assets/dashboard/" + name;
+    return base + "assets/" + at;
 }
 
 [[nodiscard]] bool load_picture(const std::string& path, Picture& out) {
@@ -65,6 +67,14 @@ DashboardView::DashboardView(SDL_Renderer* renderer, const std::string& base)
             SDL_Log("dashboard art %s: %s", part.c_str(), SDL_GetError());
         }
     }
+    for (const std::string& name : damage_art_names()) {
+        Picture picture;
+        if (load_picture(art_file(base, name + ".png", "damage"), picture)) {
+            art_.emplace(name, std::move(picture));
+        } else {
+            SDL_Log("damage art %s: %s", name.c_str(), SDL_GetError());
+        }
+    }
 }
 
 DashboardView::~DashboardView() {
@@ -76,6 +86,34 @@ void DashboardView::shutdown() noexcept {
         SDL_DestroyTexture(texture_);
         texture_ = nullptr;
     }
+    if (canopy_ != nullptr) {
+        SDL_DestroyTexture(canopy_);
+        canopy_ = nullptr;
+    }
+}
+
+void DashboardView::draw_canopy(int w, int h) {
+    if (canopy_ == nullptr || w != canopy_w_ || h != canopy_h_) {
+        if (canopy_ != nullptr) {
+            SDL_DestroyTexture(canopy_);
+        }
+        canopy_ =
+            SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, w, h);
+        if (canopy_ == nullptr) {
+            SDL_Log("canopy texture failed: %s", SDL_GetError());
+            return;
+        }
+        SDL_SetTextureScaleMode(canopy_, SDL_SCALEMODE_NEAREST);
+        SDL_SetTextureBlendMode(canopy_, SDL_BLENDMODE_BLEND);
+        canopy_w_ = w;
+        canopy_h_ = h;
+        Canvas c(w, h);
+        paint_canopy(c, art_);
+        SDL_UpdateTexture(canopy_, nullptr, c.pixels().data(),
+                          w * static_cast<int>(sizeof(Colour)));
+    }
+    const SDL_FRect dst{0.0f, 0.0f, static_cast<float>(w), static_cast<float>(h)};
+    SDL_RenderTexture(renderer_, canopy_, nullptr, &dst);
 }
 
 void DashboardView::draw(const PanelState& s, int view_w, int view_h) {

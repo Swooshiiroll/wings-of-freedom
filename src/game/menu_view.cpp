@@ -232,6 +232,10 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
                    : s.auto_targeting == AutoTargeting::Hard
                        ? "Holds your aim and works the throttle"
                        : "You do all the aiming";
+        case kOptionsCockpit:
+            return s.cockpit == CockpitMode::Full        ? "Hits mark the panel and upset gauges"
+                   : s.cockpit == CockpitMode::LooksOnly ? "Marks only: gauges read true"
+                                                         : "No marks (shot down still shows)";
         default:
             break;
         }
@@ -316,6 +320,7 @@ void row_text(const Menu& m, const Settings& s, int i, std::string& label, std::
                                           : "";
     } else if (m.page == MenuPage::Options) {
         label = i == kOptionsControls        ? "Controls"
+                : i == kOptionsCockpit       ? "Cockpit damage"
                 : i == kOptionsDisplay       ? "Display..."
                 : i == kOptionsAutoLevel     ? "Auto-leveling"
                 : i == kOptionsYourAim       ? "Your gun aim"
@@ -324,7 +329,10 @@ void row_text(const Menu& m, const Settings& s, int i, std::string& label, std::
                 : i == kOptionsTargeting     ? "Targeting gauge"
                 : i == kOptionsAutoTargeting ? "Auto-targeting"
                                              : "Back";
-        value = i == kOptionsAutoLevel       ? level_label(s.auto_level)
+        constexpr std::array<const char*, kCockpitModes> kCockpitLabels = {"Full", "Looks only",
+                                                                           "Off"};
+        value = i == kOptionsCockpit         ? kCockpitLabels[static_cast<std::size_t>(s.cockpit)]
+                : i == kOptionsAutoLevel     ? level_label(s.auto_level)
                 : i == kOptionsYourAim       ? aim_label(s.your_aim)
                 : i == kOptionsEnemyAim      ? aim_label(s.enemy_aim)
                 : i == kOptionsCollisions    ? (s.collisions ? "On" : "Off")

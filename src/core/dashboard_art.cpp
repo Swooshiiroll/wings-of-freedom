@@ -5,8 +5,10 @@
 #include <cmath>
 #include <cstddef>
 #include <numbers>
+#include <optional>
 
 #include "core/fighter.hpp"
+#include "core/hash.hpp"
 #include "core/pixel_font.hpp"
 #include "core/text.hpp"
 #include "core/units.hpp"
@@ -99,12 +101,38 @@ class Painter {
         }
     }
 
+    // The gauge the next needles belong to: cracked, they jitter or cut out; shot down, they
+    // hang at `slump_deg`, twitching.
+    void use(const PanelState& s, Gauge g, float slump_deg = 180.0f) {
+        const auto i = static_cast<std::size_t>(g);
+        fault_ = s.fault[i];
+        slump_.reset();
+        if (s.wrecked) {
+            const auto spell = static_cast<int>(s.shake / 6u);
+            const auto twitch =
+                static_cast<float>(hash2(0, static_cast<int>(i), spell, 4) % 7u) - 3.0f;
+            fault_ = {};
+            slump_ = slump_deg + twitch;
+        }
+    }
+    void done() {
+        fault_ = {};
+        slump_.reset();
+    }
+    [[nodiscard]] const GaugeFault& fault() const noexcept { return fault_; }
+
     // A needle about a dial's middle: as long as its part reaches above it, two pixels wide if
     // the part is, with a short tail.
     void needle(std::string_view name, const ArtRect& dial, float angle) {
         const ArtRect* r = l_.find(name);
-        if (r == nullptr) {
+        if (r == nullptr || fault_.blank) {
             return;
+        }
+        if (slump_) {
+            angle = *slump_;
+            *slump_ -= 65.0f; // a second needle hangs apart from the first
+        } else {
+            angle += fault_.jitter_deg;
         }
         const float length = dial.cy() - static_cast<float>(r->y);
         const Colour colour = l_.colour(name);
@@ -126,6 +154,30 @@ class Painter {
         c_.text_centred(cx, static_cast<int>(std::floor(cy)) - kGlyphH / 2, words, colour);
     }
 
+    // A picture centred at (cx, cy), leaving alone any pixel inside the `keep` rectangles.
+    void stamp(std::string_view name, int cx, int cy, const std::vector<ArtRect>& keep = {}) {
+        const auto found = art_.find(name);
+        if (found == art_.end()) {
+            return;
+        }
+        const Picture& p = found->second;
+        for (int row = 0; row < p.h; ++row) {
+            for (int col = 0; col < p.w; ++col) {
+                const int x = cx - p.w / 2 + col;
+                const int y = cy - p.h / 2 + row;
+                const bool kept = std::any_of(keep.begin(), keep.end(), [x, y](const ArtRect& r) {
+                    return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
+                });
+                const Colour c =
+                    p.pixels[static_cast<std::size_t>(row) * static_cast<std::size_t>(p.w) +
+                             static_cast<std::size_t>(col)];
+                if (!kept && (c >> 24u) != 0u) {
+                    c_.set(x, y, c);
+                }
+            }
+        }
+    }
+
     Canvas& canvas() { return c_; }
     const ArtLayout& layout() const { return l_; }
     ArtRect rect(std::string_view name) const {
@@ -137,6 +189,8 @@ class Painter {
     Canvas& c_;
     const ArtLayout& l_;
     const ArtPictures& art_;
+    GaugeFault fault_;
+    std::optional<float> slump_;
 };
 
 void face(Painter& p, const std::string& dial, UnitSystem units) {
@@ -148,7 +202,13 @@ void compass(const PanelState& s, Painter& p) {
     const ArtRect dial = p.rect("compass_face");
     const ArtRect card = p.rect("compass_card");
     p.image("compass_face");
-    const float turn = -s.heading_deg; // the card turns under the mark
+    const GaugeFault& fault = s.fault[static_cast<std::size_t>(Gauge::Compass)];
+    if (fault.blank) {
+        p.image("compass_lubber");
+        return;
+    }
+    // The card turns under the mark.
+    const float turn = -(s.heading_deg + fault.jitter_deg);
     const float rim = static_cast<float>(card.h) * 0.5f;
     for (int a = 30; a < 360; a += 30) {
         if (a % 90 != 0) {
@@ -171,12 +231,14 @@ void dials(const PanelState& s, Painter& p) {
     const int engines = std::clamp(s.engines, 1, 2);
 
     face(p, "airspeed", units);
+    p.use(s, Gauge::Airspeed, 163.0f);
     p.needle("airspeed_needle", p.rect("airspeed_face"), airspeed_angle(s.speed_mph, units));
     p.image("airspeed_hub");
 
     const ArtRect alt = p.rect("altimeter_face");
     const AltimeterAngles heights = altimeter_angles(s.height_u, units);
     face(p, "altimeter", units);
+    p.use(s, Gauge::Altimeter, 205.0f);
     p.needle("altimeter_needle_short", alt, heights.thousands);
     p.needle("altimeter_needle_long", alt, heights.hundreds);
     p.image("altimeter_hub");
@@ -187,6 +249,7 @@ void dials(const PanelState& s, Painter& p) {
     // a stall or a spin.
     const ArtRect turn = p.rect("turnbank_face");
     face(p, "turnbank", units);
+    p.use(s, Gauge::TurnBank, 160.0f);
     p.needle("turnbank_needle", turn, turn_angle(s.turn_deg_s));
     p.image("turnbank_hub");
     p.image("turnbank_tube");
@@ -200,10 +263,12 @@ void dials(const PanelState& s, Painter& p) {
     p.image("turnbank_ball", static_cast<int>(std::lround(ball * static_cast<float>(run))));
 
     face(p, "climb", units);
+    p.use(s, Gauge::Climb, 196.0f);
     p.needle("climb_needle", p.rect("climb_face"), climb_angle(s.vz_u_s, units));
     p.image("climb_hub");
 
     face(p, "pitch", units);
+    p.use(s, Gauge::Pitch, 150.0f);
     if (s.assisted) {
         p.image("pitch_assist_zone");
     }
@@ -212,6 +277,7 @@ void dials(const PanelState& s, Painter& p) {
 
     const ArtRect tach = p.rect("tach_face");
     face(p, "tach", units);
+    p.use(s, Gauge::Tach, 215.0f);
     for (int e = engines - 1; e >= 0; --e) {
         const auto i = static_cast<std::size_t>(e);
         p.needle(e == 0 ? "tach_needle" : "tach_needle_2", tach,
@@ -220,12 +286,14 @@ void dials(const PanelState& s, Painter& p) {
     p.image("tach_hub");
 
     face(p, "fuel", units);
+    p.use(s, Gauge::Fuel, 170.0f);
     p.needle("fuel_needle", p.rect("fuel_face"), gauge_angle(s.fuel));
     p.image("fuel_hub");
 
     // Oil pressure falls with the engine's damage, and flutters when it's critical.
     const ArtRect oil = p.rect("oil_face");
     face(p, "oil", units);
+    p.use(s, Gauge::Oil, 188.0f);
     for (int e = engines - 1; e >= 0; --e) {
         const auto i = static_cast<std::size_t>(e);
         const float share = s.engine_running[i] ? s.engine_share[i] : 0.0f;
@@ -239,6 +307,7 @@ void dials(const PanelState& s, Painter& p) {
 
     const ArtRect clock = p.rect("clock_face");
     face(p, "clock", units);
+    p.use(s, Gauge::Clock, 160.0f);
     p.image("clock_run_dial");
     if (const ArtRect* inner = p.layout().find("clock_run_dial")) {
         // The small dial: the time since the run started.
@@ -249,6 +318,7 @@ void dials(const PanelState& s, Painter& p) {
     p.needle("clock_hand_hour", clock, hour * 30.0f);
     p.needle("clock_hand_minute", clock, static_cast<float>(s.clock_m) * 6.0f);
     p.image("clock_hub");
+    p.done();
 }
 
 // The targeting gauge: a vertical line for the turn, a level one for the pitch, both on the
@@ -257,6 +327,10 @@ void target(const PanelState& s, Painter& p) {
     const ArtRect dial = p.rect("target_face");
     p.image("target_face");
     p.image("target_ring");
+    const GaugeFault& fault = s.fault[static_cast<std::size_t>(Gauge::Target)];
+    if (s.wrecked || (s.targeting && fault.blank)) {
+        return;
+    }
     if (!s.targeting) {
         // The words above and below the ring, no needles.
         const ArtRect ring = p.rect("target_ring");
@@ -270,8 +344,9 @@ void target(const PanelState& s, Painter& p) {
     // The needles travel three quarters of the way out; with no enemy they park there.
     const float reach = static_cast<float>(dial.w) * 0.5f - 4.0f;
     const float travel = reach * 0.75f;
-    const float x = s.locked ? aim_needle(s.aim_turn_deg, 45.0f) * travel : -travel;
-    const float y = s.locked ? -aim_needle(s.aim_pitch_deg, 20.0f) * travel : travel;
+    const float thrown = fault.jitter_deg * 0.5f; // pixels: a cracked dial's needles
+    const float x = (s.locked ? aim_needle(s.aim_turn_deg, 45.0f) * travel : -travel) + thrown;
+    const float y = (s.locked ? -aim_needle(s.aim_pitch_deg, 20.0f) * travel : travel) - thrown;
     const float tall = std::sqrt(std::max(0.0f, reach * reach - x * x));
     const float wide = std::sqrt(std::max(0.0f, reach * reach - y * y));
     p.canvas().line(dial.cx() + x, dial.cy() - tall, dial.cx() + x, dial.cy() + tall,
@@ -324,6 +399,9 @@ void ammunition(const PanelState& s, Painter& p) {
         for (int place = 0; place < 4; ++place) {
             const int x = drum.x + place * (drum.w + 1);
             p.canvas().fill({x, top, drum.w, tall}, p.layout().colour("ammo_drum"));
+            if (s.fault[static_cast<std::size_t>(Gauge::Ammo)].blank) {
+                continue;
+            }
             p.canvas().text(x + (drum.w - kGlyphW) / 2, text_y,
                             digits.substr(static_cast<std::size_t>(place), 1),
                             a.rounds > 0 ? kInk : kWarn);
@@ -339,6 +417,9 @@ void bombs(const PanelState& s, Painter& p) {
         return;
     }
     p.image("bombs_title");
+    if (s.fault[static_cast<std::size_t>(Gauge::Bombs)].blank) {
+        return;
+    }
     const ArtRect on = p.rect("bombs_lamp_on");
     const ArtRect off = p.rect("bombs_lamp_off");
     const int apart = off.x - on.x;
@@ -367,6 +448,12 @@ void lamps(const PanelState& s, Painter& p) {
     for (const auto& [name, on] : lit) {
         const std::string lamp = std::string("lamp_") + name;
         p.image(lamp + "_label");
+        if (s.wrecked) {
+            p.image(lamp + "_off");
+            const ArtRect at = p.rect(lamp + "_off");
+            p.stamp("lamp_broken", at.x + at.w / 2, at.y + at.h / 2);
+            continue;
+        }
         p.image(lamp + (on ? "_on" : "_off"));
     }
 }
@@ -407,7 +494,101 @@ void damage(const PanelState& s, Painter& p) {
                     damage_tint(health(Part::Cockpit)));
 }
 
+// Each gauge's place on the panel, by Gauge.
+constexpr std::array<const char*, kGauges> kGaugeParts = {
+    "airspeed_face", "altimeter_face",  "compass_face",    "turnbank_face", "climb_face",
+    "pitch_face",    "target_face",     "tach_face",       "fuel_face",     "oil_face",
+    "clock_face",    "ammo_background", "bombs_background"};
+
+// A gauge's crack: by its dial's size, or the box one.
+void crack(Painter& p, Gauge g, int variant) {
+    const ArtRect r = p.rect(kGaugeParts[static_cast<std::size_t>(g)]);
+    if (r.w <= 0) {
+        return;
+    }
+    const std::string letter(1, static_cast<char>('a' + variant % kCrackVariants));
+    std::string name = "crack_box_" + letter;
+    if (g != Gauge::Ammo && g != Gauge::Bombs) {
+        const int size = r.w >= 48 ? 48 : r.w >= 38 ? 38 : r.w >= 30 ? 30 : 24;
+        name = "crack_" + std::to_string(size) + "_" + letter;
+    }
+    p.stamp(name, r.x + r.w / 2, r.y + r.h / 2);
+}
+
+[[nodiscard]] std::string panel_picture(bool tear, int variant) {
+    return std::string(tear ? "tear_" : "hole_") + static_cast<char>('a' + variant % 3);
+}
+
+// Cockpit damage over the instruments: the marks and cracked gauges, or, shot down, everything.
+void wear(const PanelState& s, Painter& p) {
+    if (!s.wrecked) {
+        // Never on the message strip, the damage diagram or the warning lamps.
+        std::vector<ArtRect> keep = {p.rect("message_background"), p.rect("damage_background")};
+        for (const char* lamp : {"stall", "engine", "fuel", "edge", "down", "blast"}) {
+            keep.push_back(p.rect(std::string("lamp_") + lamp + "_off"));
+            keep.push_back(p.rect(std::string("lamp_") + lamp + "_label"));
+        }
+        for (const PanelMark& m : s.panel_marks) {
+            p.stamp(panel_picture(m.tear, m.variant), m.x, m.y, keep);
+        }
+        for (int i = 0; i < kGauges; ++i) {
+            const int cracked = s.crack[static_cast<std::size_t>(i)];
+            if (cracked > 0) {
+                crack(p, static_cast<Gauge>(i), cracked - 1);
+            }
+        }
+        return;
+    }
+    struct Wound {
+        int x;
+        int y;
+        bool tear;
+        int variant;
+    };
+    constexpr std::array<Wound, 10> kWounds = {{{35, 36, false, 0},
+                                                {90, 38, false, 1},
+                                                {196, 14, false, 2},
+                                                {316, 58, false, 0},
+                                                {357, 28, false, 1},
+                                                {470, 12, false, 2},
+                                                {160, 60, true, 1},
+                                                {262, 60, true, 0},
+                                                {386, 54, true, 2},
+                                                {92, 56, true, 0}}};
+    for (const Wound& w : kWounds) {
+        p.stamp(panel_picture(w.tear, w.variant), w.x, w.y);
+    }
+    for (int i = 0; i < kGauges; ++i) {
+        crack(p, static_cast<Gauge>(i), (i * 3 + 2) % kCrackVariants);
+    }
+    const ArtRect diagram = p.rect("damage_background");
+    p.stamp("crack_diagram", diagram.x + diagram.w / 2, diagram.y + diagram.h / 2);
+    // The message strip cracks near its ends, so its words still read.
+    const ArtRect strip = p.rect("message_background");
+    for (const int at : {50, 354}) {
+        p.stamp("strip_crack", strip.x + at, strip.y + strip.h / 2);
+    }
+}
+
 } // namespace
+
+std::vector<std::string> damage_art_names() {
+    std::vector<std::string> names;
+    for (const char* size : {"48", "38", "30", "24", "box"}) {
+        for (int v = 0; v < kCrackVariants; ++v) {
+            names.push_back(std::string("crack_") + size + "_" + static_cast<char>('a' + v));
+        }
+    }
+    for (int v = 0; v < 3; ++v) {
+        names.push_back(panel_picture(false, v));
+        names.push_back(panel_picture(true, v));
+    }
+    for (const char* one : {"crack_diagram", "lamp_broken", "strip_crack", "canopy_big",
+                            "canopy_mid", "canopy_small"}) {
+        names.emplace_back(one);
+    }
+    return names;
+}
 
 const ArtRect* ArtLayout::find(std::string_view name) const noexcept {
     const auto found = parts.find(name);
@@ -468,7 +649,15 @@ void paint_panel(Canvas& c, const ArtLayout& layout, const ArtPictures& art, con
     p.image("panel_background");
     p.image("message_background");
     const ArtRect strip = p.rect("message_background");
-    p.text_at(strip.cx(), strip.cy(), s.message,
+    // Broken, its words jump about, though they still read.
+    float jump_x = 0.0f;
+    float jump_y = 0.0f;
+    if (s.wrecked) {
+        const std::uint64_t jolt = hash2(0, static_cast<int>(s.shake / 5u), 0, 5);
+        jump_x = static_cast<float>(jolt % 3u) - 1.0f;
+        jump_y = static_cast<float>((jolt >> 8u) % 3u) - 1.0f;
+    }
+    p.text_at(strip.cx() + jump_x, strip.cy() + jump_y, s.message,
               s.tone == Tone::Warning  ? kWarn
               : s.tone == Tone::Notice ? kAccent
                                        : kInk);
@@ -478,6 +667,7 @@ void paint_panel(Canvas& c, const ArtLayout& layout, const ArtPictures& art, con
     dials(s, p);
     target(s, p);
     damage(s, p);
+    wear(s, p);
 }
 
 } // namespace wof
