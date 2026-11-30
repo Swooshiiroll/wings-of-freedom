@@ -142,8 +142,9 @@ getting home), whatever that setting:
 - The **canopy** over the play area is shattered: impacts with see-through holes and long cracks.
   It's drawn at the dashboard's scale, whatever the zoom.
 - The **dashboard** is wrecked: every instrument cracked, needles hanging and twitching, lamps
-  smashed, the diagram cracked. The message strip is cracked and jumps about, and still says what
-  happened. The run summary and menus are drawn clean on top.
+  smashed, the diagram cracked. The message strip is cracked and behaves like a broken LCD (owner,
+  2026-11-30): its words jitter left and right, leave faint copies to the sides, tear between rows
+  and flicker, and still say what happened. The run summary and menus are drawn clean on top.
 
 All numbers are (start) values, `tuning.txt` `cockpit.*`. The marks only read the plane and have
 their own random numbers (`src/core/cockpit_damage.*`), so the simulation is the same with them.

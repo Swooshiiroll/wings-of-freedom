@@ -47,6 +47,7 @@ The lines below are in the order built; later ones replace earlier ones.
 - Escalation runs go on after you fly home: you land, are fully serviced, shop for upgrades and take off again, and points are banked at every landing with a bonus for how damaged you got home. The runway then closes for 2 minutes (a new timer dial and lamp); P sends an SOS that opens it and calls four fighters to cover you. `tuning.txt` is format 10: an older one is kept as `tuning-format9.txt`.
 - A plane you shoot down loses its arrow straight away, instead of keeping it while it falls.
 - The cockpit shows damage: cracked gauges that jitter, cut out and stick, bullet holes and torn metal on the panel, and when you're shot down a shattered canopy you can see through and a wrecked dashboard. Options: Cockpit damage (Full, Looks only, Off). `tuning.txt` format 9.
+- Shot down, the message strip now behaves like a broken LCD: its words jitter left and right, double, tear and flicker.
 - The RPM gauge now swings its whole range with the throttle: closed on the first tick, wide open on the last.
 - Options has a new Display page: zoom (the play area now starts one step further out; + and - change it in flight), fullscreen (remembered), units (moved there), a frame rate counter and VSync.
 - The airspeed dial reads to 600 mph (1,000 km/h), so fast dives no longer peg it at 300 mph.

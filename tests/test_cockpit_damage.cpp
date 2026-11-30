@@ -328,6 +328,67 @@ TEST_CASE("Shot down, the lamps, gauges, diagram and strip are all smashed") {
     CHECK(count(c, strip, {at.x + at.w / 2 - 80, at.y, 160, at.h}) == 0); // its words stay clear
 }
 
+TEST_CASE("Shot down, the message jitters sideways, doubles and flickers like a broken LCD") {
+    const ArtLayout layout = shipped_layout();
+    const ArtRect strip = *layout.find("message_background");
+    const ArtPictures art;
+    const auto painted = [&](bool wreck, std::string message, std::uint32_t shake) {
+        PanelState s;
+        s.wrecked = wreck;
+        s.message = std::move(message);
+        s.shake = shake;
+        Canvas c(kPanelW, kPanelH);
+        paint_panel(c, layout, art, s);
+        return c;
+    };
+    const Colour ink = rgb(230, 226, 204); // a status message's colour
+    const Canvas steady = painted(false, "TAIL SHOT OFF", 0);
+    const int letters = count(steady, ink, strip);
+    REQUIRE(letters > 0);
+    CHECK(painted(false, "TAIL SHOT OFF", 77).pixels() == steady.pixels());
+
+    int gone = 0;
+    int doubled = 0;
+    int readable = 0;
+    std::set<int> lefts;
+    std::set<int> rows;
+    constexpr int kFrames = 600; // ten seconds
+    for (int frame = 0; frame < kFrames; ++frame) {
+        const auto shake = static_cast<std::uint32_t>(frame);
+        const Canvas blank = painted(true, "", shake);
+        const Canvas said = painted(true, "TAIL SHOT OFF", shake);
+        int lit = 0;
+        int left = strip.x + strip.w;
+        for (int y = 0; y < kPanelH; ++y) {
+            for (int x = 0; x < kPanelW; ++x) {
+                if (said.at(x, y) == blank.at(x, y)) {
+                    continue;
+                }
+                ++lit;
+                rows.insert(y);
+                if (said.at(x, y) == ink) {
+                    left = std::min(left, x);
+                }
+            }
+        }
+        const int full = count(said, ink, strip);
+        gone += lit == 0 ? 1 : 0;
+        doubled += lit > letters ? 1 : 0;
+        readable += full == letters ? 1 : 0;
+        if (full > 0) {
+            lefts.insert(left);
+        }
+    }
+    CHECK(gone > 0);               // it cuts out
+    CHECK(gone < kFrames / 5);     // but not for long
+    CHECK(doubled > kFrames / 2);  // copies beside the words
+    CHECK(readable > kFrames / 2); // and the words themselves still read
+    CHECK(lefts.size() >= 5);      // thrown from side to side
+    CHECK(rows.size() <= 5);       // never up or down
+    CHECK(*rows.begin() >= strip.y);
+    CHECK(*rows.rbegin() < strip.y + strip.h);
+}
+
 TEST_CASE("The canopy is clear but for the cracks, and wholly clear in the holes, at any size") {
     const Colour magenta = rgb(255, 0, 255);
     const Colour rim = rgb(1, 250, 2);

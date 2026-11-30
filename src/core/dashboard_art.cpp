@@ -596,6 +596,57 @@ void wear(const PanelState& s, Painter& p) {
     }
 }
 
+// Shot down, the strip is a broken LCD: its words jitter left and right, leave copies of
+// themselves to the sides, tear between rows and flicker. `shake` counts about 60 a second.
+void broken_words(Canvas& c, const ArtRect& strip, std::string_view words, Colour colour,
+                  std::uint32_t shake) {
+    const auto roll = [shake](std::uint32_t spell, int salt) {
+        return hash2(0, static_cast<int>(shake / spell), salt, 5);
+    };
+    const std::uint64_t flicker = roll(3u, 1) % 16u;
+    if (flicker == 0u) {
+        return; // cut out altogether
+    }
+    const Colour strength = flicker <= 2u ? 0x60u : 0xffu;
+
+    // A throw to either side: a small one, or now and then a big one.
+    const auto thrown = [](std::uint64_t r, int least, int most) {
+        const auto far = least + static_cast<int>(r % static_cast<unsigned>(most - least + 1));
+        return (r & 0x100u) != 0u ? far : -far;
+    };
+    const std::uint64_t jolt = roll(4u, 0);
+    const bool lurch = jolt % 5u == 0u;
+    const int jump = thrown(jolt >> 16u, lurch ? 4 : 0, lurch ? 8 : 2);
+    const std::uint64_t ripped = roll(4u, 2);
+    const int tear = ripped % 6u == 0u ? thrown(ripped >> 16u, 2, 4) : 0;
+    const int tear_row = 1 + static_cast<int>((ripped >> 32u) % (kGlyphH - 1));
+    const std::uint64_t echo = roll(6u, 3);
+    const int ghost = thrown(echo >> 16u, 3, 9);
+
+    Canvas ink(strip.w, kGlyphH);
+    ink.text_centred(strip.cx() - static_cast<float>(strip.x), 0, words, colour);
+    const int top = static_cast<int>(std::floor(strip.cy())) - kGlyphH / 2;
+    const auto copy = [&](int shift, Colour alpha) {
+        for (int row = 0; row < kGlyphH; ++row) {
+            const int dx = shift + (row >= tear_row ? tear : 0);
+            for (int col = 0; col < strip.w; ++col) {
+                const Colour px = ink.at(col, row);
+                const int x = col + dx;
+                if (px != 0u && x >= 0 && x < strip.w) {
+                    c.set(strip.x + x, top + row, (px & 0x00ffffffu) | (alpha << 24u));
+                }
+            }
+        }
+    };
+    if (lurch || echo % 4u != 0u) {
+        copy(jump + ghost, strength / 3u);
+    }
+    if (lurch) {
+        copy(jump - ghost, strength / 4u); // thrown hard, a copy on both sides
+    }
+    copy(jump, strength);
+}
+
 } // namespace
 
 std::vector<std::string> damage_art_names() {
@@ -675,18 +726,12 @@ void paint_panel(Canvas& c, const ArtLayout& layout, const ArtPictures& art, con
     p.image("panel_background");
     p.image("message_background");
     const ArtRect strip = p.rect("message_background");
-    // Broken, its words jump about, though they still read.
-    float jump_x = 0.0f;
-    float jump_y = 0.0f;
+    const Colour said = s.tone == Tone::Warning ? kWarn : s.tone == Tone::Notice ? kAccent : kInk;
     if (s.wrecked) {
-        const std::uint64_t jolt = hash2(0, static_cast<int>(s.shake / 5u), 0, 5);
-        jump_x = static_cast<float>(jolt % 3u) - 1.0f;
-        jump_y = static_cast<float>((jolt >> 8u) % 3u) - 1.0f;
+        broken_words(c, strip, s.message, said, s.shake);
+    } else {
+        p.text_at(strip.cx(), strip.cy(), s.message, said);
     }
-    p.text_at(strip.cx() + jump_x, strip.cy() + jump_y, s.message,
-              s.tone == Tone::Warning  ? kWarn
-              : s.tone == Tone::Notice ? kAccent
-                                       : kInk);
     lamps(s, p);
     bombs(s, p);
     ammunition(s, p);
