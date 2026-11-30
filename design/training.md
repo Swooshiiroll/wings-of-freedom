@@ -66,6 +66,9 @@ ticks each off. Supplies are unlimited.
 
 ## Developer options
 
+**F4** (bomb marker), **F5** (a gun burst), **F6** (a flak hit) and **F7** (repair) work here and not
+in Escalation (owner, 2026-11-29).
+
 `--training` flies the range at once; `--range name=value,...` sets choices over `settings.txt`
 (the `training.*` names, e.g. `fighters=3,flak=mg`); `--menu training|upgrades` shows the setup
 pages for screenshots.

@@ -45,8 +45,8 @@
 //
 // Keys (design/flight.md, Controls; rebindable in the menu): Left/Right turn, Up dive, Down climb,
 // Shift/Ctrl throttle up/down, Z guns, X bombs (hold to ripple), C switch heavy weapon, Esc the
-// pause menu. Developer keys: F1 overlay, F2 practice targets, F3 your gun aim, F4 bomb marker, F11
-// fullscreen. When a run ends, Enter or R
+// pause menu. Developer keys: F1 overlay, F2 practice targets, F3 your gun aim, F11 fullscreen;
+// in Training only, F4 bomb marker, F5/F6 take hits, F7 repair. When a run ends, Enter or R
 // starts a new one. The tuning file (tuning.txt next to the executable) is reloaded when it
 // changes.
 
@@ -1516,7 +1516,7 @@ int main(int argc, char** argv) {
         bool targets_on = opts.targets;
         std::string banner;    // a wave arriving, or an enemy down
         float banner_s = 0.0f; // how long it still shows
-        bool marker = false;   // the bomb marker: the bomb sight (F4 for developers)
+        bool marker = false;   // the bomb marker: the bomb sight (F4 in Training)
         // What you've earned, and this run's score.
         Progress progress;
         const std::string progress_path =
@@ -2165,9 +2165,9 @@ int main(int argc, char** argv) {
                         apply_menu(MenuAction::SettingsChanged);
                         banner = format("GUN AIM: %s", height_rule_name(settings.your_aim));
                         banner_s = 2.0f;
-                    } else if (e.key.key == SDLK_F4) {
+                    } else if (training && e.key.key == SDLK_F4) {
                         marker = !marker;
-                    } else if (!run_over && e.key.key == SDLK_F5) {
+                    } else if (training && !run_over && e.key.key == SDLK_F5) {
                         // Developer tool: a gun burst from a random side.
                         constexpr std::array<HitFrom, 4> kSides = {HitFrom::Ahead, HitFrom::Behind,
                                                                    HitFrom::Left, HitFrom::Right};
@@ -2175,10 +2175,10 @@ int main(int argc, char** argv) {
                         debug_hits(world, 0, from, tuning.rules.weapon.calibres[0].damage, 5,
                                    tuning.rules);
                         effects.add(world.events, tuning.rules.weapon.blast_radius_u);
-                    } else if (!run_over && e.key.key == SDLK_F6) {
+                    } else if (training && !run_over && e.key.key == SDLK_F6) {
                         // Developer tool: a flak-sized hit (design/flight.md, Flak guns).
                         debug_hits(world, 0, HitFrom::Burst, 12.0f, 1, tuning.rules);
-                    } else if (!run_over && e.key.key == SDLK_F7) {
+                    } else if (training && !run_over && e.key.key == SDLK_F7) {
                         repair(world.bodies[0], plane_of(tuning.rules, world.bodies[0]).damage);
                     } else if (run_over && hangar_mode && !training &&
                                (e.key.key == SDLK_RETURN || e.key.key == SDLK_KP_ENTER)) {

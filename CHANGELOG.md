@@ -33,6 +33,7 @@ The lines below are in the order built; later ones replace earlier ones.
 - `design/planes.md`: real planes, nations and eras; the v0.1 roster (P-26A, He 51B, B-10B, He 111B-2) with sources and the scale; `game.md` and `flight.md` reworked to match (30,000 ft ceiling with the ground zooming out, guns by calibre, twin engines, choosing your nation).
 
 ### Added
+- The developer keys F4-F7 (bomb marker, taking hits, repair) now work only in Training, not in Escalation.
 - The runway timer dial is as big as the tachometer and sits opposite it, with its lamp between the two.
 - Two ammunition upgrades: Larger ammo boxes (+25% rounds for your guns) and Extra ammo boxes (+50% in all).
 - Escalation runs go on after you fly home: you land, are fully serviced, shop for upgrades and take off again, and points are banked at every landing with a bonus for how damaged you got home. The runway then closes for 2 minutes (a new timer dial and lamp); P sends an SOS that opens it and calls four fighters to cover you. `tuning.txt` is format 10: an older one is kept as `tuning-format9.txt`.

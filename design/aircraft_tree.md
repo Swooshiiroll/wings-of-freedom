@@ -73,7 +73,7 @@ Per plane, bought once. **R** is a real fit of that type or a close variant, **F
 | Bombs | 6 × 10 kg magazine, Ar 65a (R) | 4 × 50 kg, C-1 (R) | 4 × 50 kg belly rack (F) |
 
 Every plane also has a **bomb sight**: the impact marker. Without it there is no marker (F4 stays
-a developer switch).
+a developer switch, in Training only).
 
 And two for engine fire (`damage.md`): **Fire suppression** (the extinguisher no longer leaves the
 engine in limp mode) and **Second bottle** (a second use; needs the first).

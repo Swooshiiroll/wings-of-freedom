@@ -221,8 +221,8 @@ forgiving|strict|auto` sets it for one run).
   right above it when it lands. Drop from below 20 u and your own blast hits you: at 10 u, for
   20 damage. Those hits land as a flak burst's do.
 - **No impact marker in v0.1** (it's a v0.2 upgrade). You aim by your shadow. A developer switch
-  (**F4**) turns the marker on for testing. It works the fall out with the same steps as the
-  simulation, so it's exact.
+  (**F4**, in Training only) turns the marker on for testing. It works the fall
+  out with the same steps as the simulation, so it's exact.
 
 ### Practice targets
 
@@ -548,8 +548,9 @@ The enemy nation's real guns (`planes.md`; owner, 2026-11-27).
   its old ceiling, tank and zoom numbers don't quietly win. Each plane's speeds, climb, stall, turn, pitch rate and tank
   come from its real stats through the `scale.*` keys, so they're no longer in the file.
 - **F2** practice targets on/off (`--targets` starts with them on), **F3** your gun aim
-  (`--height-rule`), **F4** the bomb marker.
-- **Damage testing** (owner, 2026-11-26, for before enemies; still handy):
+  (`--height-rule`), **F4** the bomb marker (Training only).
+- **Damage testing** (owner, 2026-11-26, for before enemies; still handy). F5-F7 work in Training only
+  (owner, 2026-11-29: not in Escalation):
   - **F5** takes a 5-round gun burst from a random side;
   - **F6** takes a flak-sized hit (12 damage);
   - **F7** repairs everything;
