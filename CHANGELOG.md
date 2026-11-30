@@ -33,6 +33,7 @@ The lines below are in the order built; later ones replace earlier ones.
 - `design/planes.md`: real planes, nations and eras; the v0.1 roster (P-26A, He 51B, B-10B, He 111B-2) with sources and the scale; `game.md` and `flight.md` reworked to match (30,000 ft ceiling with the ground zooming out, guns by calibre, twin engines, choosing your nation).
 
 ### Added
+- Fixed: Hard auto-targeting takes hold again while you steer onto a target; hold a key away from the target to take the plane back.
 - Hold Space while turning for a tighter turn: 50% faster with a harder bank, at the cost of speed.
 - The bomb sight's ring now lies flat on the ground instead of facing the screen.
 - When your locked enemy is shot down, the lock moves to the closest enemy (it used to take the one nearest your nose).

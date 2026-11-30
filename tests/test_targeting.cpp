@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <vector>
 
+#include "core/flight.hpp"
 #include "core/iso.hpp"
 #include "core/units.hpp"
 #include "core/world.hpp"
@@ -406,36 +407,62 @@ TEST_CASE("A plane shot down is out of the fight while it is still falling") {
     CHECK_FALSE(in_the_fight(b));
 }
 
-TEST_CASE("Steering takes the plane back from Hard, which holds again a moment after") {
+TEST_CASE("Hard takes hold while you steer onto the target; steering away takes the plane back") {
     Lined l;
-    l.off(5.0f);
-    static_cast<void>(l.ask(AutoTargeting::Hard));
-    REQUIRE(l.state.holding);
-    InputCommand turn;
-    turn.turn = -kAxisFull;
-    InputCommand climb;
-    climb.pitch = 40;
-    for (const InputCommand& in : {turn, climb}) {
-        l.off(5.0f);
-        CHECK(l.ask(AutoTargeting::Hard, in) == in); // exactly what you asked
-        CHECK_FALSE(l.state.holding);
+    const int ticks = static_cast<int>(std::lround(l.r.autotarget.takeover_s * kTicksPerSecond));
+    InputCommand right;
+    right.turn = kAxisFull;
+    InputCommand left;
+    left.turn = -kAxisFull;
+    // The target is off to the right and you're turning toward it: it takes hold and stays.
+    for (int i = 0; i < 3 * ticks; ++i) {
+        l.off(10.0f);
+        static_cast<void>(l.ask(AutoTargeting::Hard, right));
+        CHECK(l.state.holding);
     }
-    // Hands off: it stands back for resume_s, then takes hold.
+    // A tap the other way is ignored.
+    for (int i = 0; i < ticks / 2; ++i) {
+        l.off(10.0f);
+        static_cast<void>(l.ask(AutoTargeting::Hard, left));
+    }
+    l.off(10.0f);
+    static_cast<void>(l.ask(AutoTargeting::Hard));
+    CHECK(l.state.holding);
+    // Held away from it, the plane is yours, exactly as you ask.
+    for (int i = 0; i < ticks + 1; ++i) {
+        l.off(10.0f);
+        static_cast<void>(l.ask(AutoTargeting::Hard, left));
+    }
+    CHECK_FALSE(l.state.holding);
+    l.off(10.0f);
+    CHECK(l.ask(AutoTargeting::Hard, left) == left);
+    // It stays off while you steer, any way, and a moment after; then takes hold again.
+    l.off(10.0f);
+    CHECK(l.ask(AutoTargeting::Hard, right) == right);
     const int wait = static_cast<int>(std::lround(l.r.autotarget.resume_s * kTicksPerSecond));
     for (int i = 0; i < wait - 1; ++i) {
-        l.off(5.0f);
+        l.off(10.0f);
         static_cast<void>(l.ask(AutoTargeting::Hard));
     }
     CHECK_FALSE(l.state.holding);
     for (int i = 0; i < 3; ++i) {
-        l.off(5.0f);
+        l.off(10.0f);
         static_cast<void>(l.ask(AutoTargeting::Hard));
     }
     CHECK(l.state.holding);
-    // Slight doesn't stand back: your keys only add to it.
-    l.off(5.0f);
-    static_cast<void>(l.ask(AutoTargeting::Slight, turn));
-    CHECK(l.state.holding);
+}
+
+TEST_CASE("Lined up dead ahead, a held key still takes the plane back; Slight never does") {
+    InputCommand climb;
+    climb.pitch = kAxisFull;
+    for (const AutoTargeting mode : {AutoTargeting::Hard, AutoTargeting::Slight}) {
+        Lined l;
+        for (int i = 0; i < kTicksPerSecond; ++i) {
+            l.off(0.0f);
+            static_cast<void>(l.ask(mode, climb));
+        }
+        CHECK(l.state.holding == (mode == AutoTargeting::Slight));
+    }
 }
 
 TEST_CASE("Your throttle keys take the throttle from Hard, and its aim stays") {
@@ -468,4 +495,40 @@ TEST_CASE("Shoot down the locked enemy and the closest one takes the lock") {
     TargetLock fresh;
     update_lock(fresh, w, 0, false);
     CHECK(fresh.body == far_ahead);
+}
+
+TEST_CASE("Steering onto a turning enemy as a pilot would, Hard takes hold and keeps it") {
+    const Rules r;
+    for (const int react : {1, 9, 18}) { // looking again every tick, 0.15 s, 0.3 s
+        World w = you(r);
+        const int t = enemy(w, r, 60.0f, 220.0f, 5.0f, 20.0f, 100.0f);
+        AssistState state;
+        int holding = 0;
+        InputCommand held;
+        for (int tick = 0; tick < 12 * kTicksPerSecond; ++tick) {
+            const AimSolution aim = aim_at(w, r, 0, t);
+            if (tick % react == 0) {
+                held = InputCommand{};
+                if (std::abs(aim.turn_deg) > 4.0f) {
+                    held.turn = static_cast<std::int8_t>(aim.turn_deg > 0.0f ? 127 : -127);
+                }
+                if (std::abs(aim.pitch_deg) > 4.0f) {
+                    held.pitch = static_cast<std::int8_t>(aim.pitch_deg > 0.0f ? 127 : -127);
+                }
+            }
+            const InputCommand out = assist(state, w, r, 0, t, AutoTargeting::Hard, held);
+            holding += state.holding ? 1 : 0;
+            Body& me = w.bodies[0];
+            Body& them = w.bodies[static_cast<std::size_t>(t)];
+            const PlaneRules& mine = r.planes[static_cast<std::size_t>(me.type)];
+            const PlaneRules& theirs = r.planes[static_cast<std::size_t>(them.type)];
+            fly(me, out, mine.flight, mine.aero, kTickSeconds);
+            InputCommand circle;
+            circle.turn = 70;
+            fly(them, circle, theirs.flight, theirs.aero, kTickSeconds);
+        }
+        CAPTURE(react);
+        MESSAGE("holding ", holding, " of ", 12 * kTicksPerSecond);
+        CHECK(holding > 9 * kTicksPerSecond);
+    }
 }

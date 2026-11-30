@@ -101,8 +101,9 @@ same. All numbers are (start) values, `tuning.txt` `autotarget.*`.
 - **Steers** toward the lead point: Slight with up to a quarter of full turn and pitch, Hard with
   all of it; full strength from 10° off in turn, 5° in pitch. Auto-leveling waits while it holds.
 - **Your keys** (owner, 2026-11-29): with **Slight** they add to it, so you can help or fight it.
-  With **Hard**, turning, diving or climbing **takes the plane back**: it lets go at once and takes
-  hold again 1 s after you stop (`autotarget.resume_s`), if the enemy is still lined up. Your
+  **Hard** takes hold even while you steer onto the target. A key held pushing **away** from the
+  target for 0.35 s (`autotarget.takeover_s`) **takes the plane back**: it lets go, stays off
+  while you steer, and may take hold again 1 s after you let go (`autotarget.resume_s`). Your
   throttle keys take just the throttle back.
 - **Hard works the throttle:** it closes to half your first gun's reach and holds that range by
   matching the enemy's speed, throttling back rather than flying past. Against a plane heading

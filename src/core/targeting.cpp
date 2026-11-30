@@ -193,18 +193,19 @@ InputCommand assist(AssistState& state, const World& w, const Rules& rules, std:
     }
     if (mode == AutoTargeting::Off || me >= w.bodies.size()) {
         state.holding = false;
-        state.wait_s = 0.0f;
+        state.taken = false;
+        state.away_s = 0.0f;
         return in;
     }
-    // Hard holds the aim outright, so your steering takes the plane back: it lets go, and stays
-    // back a moment after you stop (design/dashboard.md). Slight only adds to what you do.
-    if (mode == AutoTargeting::Hard) {
-        const bool steering = in.turn != 0 || in.pitch != 0;
+    // You've taken the plane back from Hard: it stands off while you steer, and a moment after.
+    const bool steering = in.turn != 0 || in.pitch != 0;
+    if (mode == AutoTargeting::Hard && state.taken) {
+        state.wait_s = steering ? p.resume_s : state.wait_s - kTickSeconds;
         if (steering || state.wait_s > 0.0f) {
-            state.wait_s = steering ? p.resume_s : state.wait_s - kTickSeconds;
             state.holding = false;
             return in;
         }
+        state.taken = false;
     }
     const Body& self = w.bodies[me];
     const AimSolution aim = aim_at(w, rules, me, target);
@@ -215,10 +216,29 @@ InputCommand assist(AssistState& state, const World& w, const Rules& rules, std:
     const float release = hard ? p.hard_release_deg : p.slight_release_deg;
     const float turn_limit = state.holding ? release : p.engage_turn_deg;
     const float pitch_limit = state.holding ? release : p.engage_pitch_deg;
+    const bool held_before = state.holding;
     state.holding =
         can && std::abs(aim.turn_deg) <= turn_limit && std::abs(aim.pitch_deg) <= pitch_limit;
     if (!state.holding) {
         return in;
+    }
+
+    // Hard takes hold while you steer onto the target, but a key held pushing away from it takes
+    // the plane back (design/dashboard.md). Slight only ever adds to what you do.
+    if (hard) {
+        const auto away = [](std::int8_t key, float need_deg) {
+            return key != 0 && static_cast<float>(key > 0 ? 1 : -1) * need_deg < 1.0f;
+        };
+        const bool pushing =
+            held_before && (away(in.turn, aim.turn_deg) || away(in.pitch, aim.pitch_deg));
+        state.away_s = pushing ? state.away_s + kTickSeconds : 0.0f;
+        if (state.away_s >= p.takeover_s) {
+            state.away_s = 0.0f;
+            state.taken = true;
+            state.wait_s = p.resume_s;
+            state.holding = false;
+            return in;
+        }
     }
 
     const float strength = hard ? p.hard_strength : p.slight_strength;
