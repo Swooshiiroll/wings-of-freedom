@@ -189,7 +189,18 @@ InputCommand assist(AssistState& state, const World& w, const Rules& rules, std:
     }
     if (mode == AutoTargeting::Off || me >= w.bodies.size()) {
         state.holding = false;
+        state.wait_s = 0.0f;
         return in;
+    }
+    // Hard holds the aim outright, so your steering takes the plane back: it lets go, and stays
+    // back a moment after you stop (design/dashboard.md). Slight only adds to what you do.
+    if (mode == AutoTargeting::Hard) {
+        const bool steering = in.turn != 0 || in.pitch != 0;
+        if (steering || state.wait_s > 0.0f) {
+            state.wait_s = steering ? p.resume_s : state.wait_s - kTickSeconds;
+            state.holding = false;
+            return in;
+        }
     }
     const Body& self = w.bodies[me];
     const AimSolution aim = aim_at(w, rules, me, target);
@@ -209,14 +220,16 @@ InputCommand assist(AssistState& state, const World& w, const Rules& rules, std:
     const float strength = hard ? p.hard_strength : p.slight_strength;
     const float turn = std::clamp(aim.turn_deg / std::max(0.1f, p.full_turn_deg), -1.0f, 1.0f);
     float pitch = std::clamp(aim.pitch_deg / std::max(0.1f, p.full_pitch_deg), -1.0f, 1.0f);
+    // Your throttle keys take the throttle back; the aim stays held.
     float throttle =
-        hard ? follow_throttle(rules, self, w.bodies[static_cast<std::size_t>(target)], aim.range_u)
-             : 0.0f;
+        hard && in.throttle == 0
+            ? follow_throttle(rules, self, w.bodies[static_cast<std::size_t>(target)], aim.range_u)
+            : 0.0f;
     const bool slow =
         self.stalled || self.speed_u_s < plane_of(rules, self).flight.stall_u_s * p.stall_margin;
     if (slow) {
         pitch = std::min(pitch, 0.0f);       // no climbing into a stall,
-        throttle = std::max(throttle, 0.0f); // nor throttling back
+        throttle = std::max(throttle, 0.0f); // nor throttling back (its own)
     }
     if (self.z < floor_u) {
         pitch = std::max(pitch, 0.0f);

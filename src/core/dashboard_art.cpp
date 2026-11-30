@@ -337,7 +337,7 @@ void target(const PanelState& s, Painter& p) {
         const auto centred = [&](const char* words, int top) {
             p.canvas().text(static_cast<int>(dial.cx()) - text_width(words) / 2, top, words, kInk);
         };
-        centred("TARGETING", ring.y - kGlyphH - 2);
+        centred("LEAD", ring.y - kGlyphH - 2);
         centred("OFF", ring.y + ring.h + 2);
         return;
     }

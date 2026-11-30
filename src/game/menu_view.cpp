@@ -43,7 +43,7 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
 
 [[nodiscard]] const char* auto_targeting_label(const Settings& s) noexcept {
     if (!s.targeting) {
-        return "Off (needs gauge)";
+        return "Off (needs aid)";
     }
     switch (s.auto_targeting) {
     case AutoTargeting::Off:
@@ -226,12 +226,11 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
         case kOptionsTargeting:
             return "A dial to line up on enemies (T: next)";
         case kOptionsAutoTargeting:
-            return !s.targeting ? "Turn the targeting gauge on to use it"
+            return !s.targeting ? "Turn the targeting aid on to use it"
                    : s.auto_targeting == AutoTargeting::Slight
                        ? "A gentle pull onto a lined-up enemy"
-                   : s.auto_targeting == AutoTargeting::Hard
-                       ? "Holds your aim and works the throttle"
-                       : "You do all the aiming";
+                   : s.auto_targeting == AutoTargeting::Hard ? "Holds your aim; steer to take over"
+                                                             : "You do all the aiming";
         case kOptionsCockpit:
             return s.cockpit == CockpitMode::Full        ? "Hits mark the panel and upset gauges"
                    : s.cockpit == CockpitMode::LooksOnly ? "Marks only: gauges read true"
@@ -350,7 +349,7 @@ void row_text(const Menu& m, const Settings& s, int i, std::string& label, std::
                 : i == kOptionsYourAim       ? "Your gun aim"
                 : i == kOptionsEnemyAim      ? "Enemy gun aim"
                 : i == kOptionsCollisions    ? "Mid-air collisions"
-                : i == kOptionsTargeting     ? "Targeting gauge"
+                : i == kOptionsTargeting     ? "Targeting aid"
                 : i == kOptionsAutoTargeting ? "Auto-targeting"
                                              : "Back";
         constexpr std::array<const char*, kCockpitModes> kCockpitLabels = {"Full", "Looks only",

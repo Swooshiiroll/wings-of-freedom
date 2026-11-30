@@ -218,7 +218,7 @@ TEST_CASE("The targeting dial shows its range and green rim only with a target")
     const Painted p;
     const ArtRect dial = *p.layout.find("target_face");
     PanelState s;
-    // Gauge off: the dial and its ring stay, with TARGETING above the ring and OFF below it.
+    // Aid off: the dial and its ring stay, with LEAD above the ring and OFF below it.
     const ArtRect ring = *p.layout.find("target_ring");
     const Colour words = rgb(230, 226, 204);
     const ArtRect above{ring.x - 16, ring.y - 8, ring.w + 32, 7};

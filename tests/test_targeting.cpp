@@ -259,7 +259,7 @@ TEST_CASE("It takes hold nearly lined up, and Slight lets go sooner than Hard") 
     }
 }
 
-TEST_CASE("Slight adds a quarter of the stick, Hard all of it, on top of your own") {
+TEST_CASE("Slight adds a quarter of the stick, on top of your own; Hard uses all of it") {
     Lined l;
     l.off(14.0f, 9.0f);
     const InputCommand slight = l.ask(AutoTargeting::Slight);
@@ -404,4 +404,49 @@ TEST_CASE("A plane shot down is out of the fight while it is still falling") {
     CHECK(b.outcome == Outcome::Flying); // still in the air
     CHECK(b.damage.going_down);
     CHECK_FALSE(in_the_fight(b));
+}
+
+TEST_CASE("Steering takes the plane back from Hard, which holds again a moment after") {
+    Lined l;
+    l.off(5.0f);
+    static_cast<void>(l.ask(AutoTargeting::Hard));
+    REQUIRE(l.state.holding);
+    InputCommand turn;
+    turn.turn = -kAxisFull;
+    InputCommand climb;
+    climb.pitch = 40;
+    for (const InputCommand& in : {turn, climb}) {
+        l.off(5.0f);
+        CHECK(l.ask(AutoTargeting::Hard, in) == in); // exactly what you asked
+        CHECK_FALSE(l.state.holding);
+    }
+    // Hands off: it stands back for resume_s, then takes hold.
+    const int wait = static_cast<int>(std::lround(l.r.autotarget.resume_s * kTicksPerSecond));
+    for (int i = 0; i < wait - 1; ++i) {
+        l.off(5.0f);
+        static_cast<void>(l.ask(AutoTargeting::Hard));
+    }
+    CHECK_FALSE(l.state.holding);
+    for (int i = 0; i < 3; ++i) {
+        l.off(5.0f);
+        static_cast<void>(l.ask(AutoTargeting::Hard));
+    }
+    CHECK(l.state.holding);
+    // Slight doesn't stand back: your keys only add to it.
+    l.off(5.0f);
+    static_cast<void>(l.ask(AutoTargeting::Slight, turn));
+    CHECK(l.state.holding);
+}
+
+TEST_CASE("Your throttle keys take the throttle from Hard, and its aim stays") {
+    Lined l;
+    l.them().speed_u_s = l.me().speed_u_s;
+    l.them().y = l.me().y + 260.0f; // further than it likes: it would open up
+    l.off(5.0f);
+    InputCommand slower;
+    slower.throttle = -kAxisFull;
+    const InputCommand out = l.ask(AutoTargeting::Hard, slower);
+    CHECK(out.throttle == -kAxisFull);
+    CHECK(out.turn > 0);
+    CHECK(l.state.holding);
 }

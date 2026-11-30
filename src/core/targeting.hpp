@@ -60,6 +60,7 @@ struct AutoTargetParams {
     float throttle_heading_deg = 90.0f; // only when the enemy heads within this of your way
     float floor_ft = 1000.0f;           // below this it never pushes the nose down
     float stall_margin = 1.2f;          // below the stall speed times this it won't slow or climb
+    float resume_s = 1.0f;              // Hard: after you stop steering, before it holds again
 
     friend constexpr bool operator==(const AutoTargetParams&, const AutoTargetParams&) = default;
 };
@@ -67,7 +68,8 @@ struct AutoTargetParams {
 // Auto-targeting's hold on the enemy, one per player beside their lock.
 struct AssistState {
     bool holding = false;
-    int target = -1; // the enemy it holds
+    int target = -1;     // the enemy it holds
+    float wait_s = 0.0f; // Hard: still standing back after your steering
 };
 
 // Body `me`'s command for this tick with auto-targeting's steering added to what the player asks

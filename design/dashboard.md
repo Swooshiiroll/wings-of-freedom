@@ -68,7 +68,8 @@ are separate parts.
 
 ## The targeting gauge (an aid, not a period instrument)
 
-Unrealistic but helpful (owner, 2026-11-28): **Options → Targeting gauge**, On by default. A
+Unrealistic but helpful (owner, 2026-11-28): **Options → Targeting aid** (renamed from
+"Targeting gauge", owner, 2026-11-29), On by default. A
 big dial in the middle of the panel, under your plane.
 
 - **Needles:** a vertical one says turn left or right, a level one climb or dive; both on the
@@ -81,15 +82,15 @@ big dial in the middle of the panel, under your plane.
 - **Lock:** the enemy plane (fighter, escort or bomber) nearest your nose, kept until it's down or
   gone; **T** (rebindable) moves to the next one outwards from your nose.
 - **On screen:** corner brackets round it; when it's off screen, its edge arrow is white.
-- **Off** (owner, 2026-11-29): the dial and its centre ring stay, with TARGETING above the ring
-  and OFF below it. No needles, range or brackets.
+- **Off** (owner, 2026-11-29): the dial and its centre ring stay, with LEAD above the ring and
+  OFF below it. No needles, range or brackets.
 - The gauge itself only reads; only auto-targeting, below, steers.
 - `src/core/targeting.*` does the sums; each player will have their own lock in co-op.
 
 ## Auto-targeting (an aid)
 
 (owner, 2026-11-29) **Options → Auto-targeting: Off / Slight / Hard**, Off by default. It needs
-the targeting gauge on: with the gauge off the row reads "Off (needs gauge)" and can't be changed,
+the targeting aid on: with it off the row reads "Off (needs aid)" and can't be changed,
 and your choice comes back with the gauge. Players only, in battles and training; points are the
 same. All numbers are (start) values, `tuning.txt` `autotarget.*`.
 
@@ -97,8 +98,11 @@ same. All numbers are (start) values, `tuning.txt` `autotarget.*`.
   of turn and 10° of pitch. **Lets go** past 20° (Slight) or 45° (Hard), in turn or pitch, or out
   of reach; it takes hold again as soon as the enemy is back within 15° and 10°.
 - **Steers** toward the lead point: Slight with up to a quarter of full turn and pitch, Hard with
-  all of it; full strength from 10° off in turn, 5° in pitch. **Your keys add to it**, so you can
-  help or fight it. Auto-leveling waits while it holds.
+  all of it; full strength from 10° off in turn, 5° in pitch. Auto-leveling waits while it holds.
+- **Your keys** (owner, 2026-11-29): with **Slight** they add to it, so you can help or fight it.
+  With **Hard**, turning, diving or climbing **takes the plane back**: it lets go at once and takes
+  hold again 1 s after you stop (`autotarget.resume_s`), if the enemy is still lined up. Your
+  throttle keys take just the throttle back.
 - **Hard works the throttle:** it closes to half your first gun's reach and holds that range by
   matching the enemy's speed, throttling back rather than flying past. Against a plane heading
   more than 90° from your way it leaves the throttle alone.
