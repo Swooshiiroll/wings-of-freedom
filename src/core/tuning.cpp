@@ -26,7 +26,7 @@ struct IntKey {
 };
 
 // Every value, in the file's order. The int ranges match validate(GroundParams&).
-constexpr std::array<FloatKey, 186> kFloats = {{
+constexpr std::array<FloatKey, 187> kFloats = {{
     {"Camera: how far ahead it looks (u), and how fast that swings round after a turn (per s)",
      "camera.lead_u", [](Tuning& t) -> float& { return t.camera.lead_u; }, 0.0f, 400.0f},
     {nullptr, "camera.lead_ease", [](Tuning& t) -> float& { return t.camera.lead_ease; }, 0.1f,
@@ -357,6 +357,8 @@ constexpr std::array<FloatKey, 186> kFloats = {{
      [](Tuning& t) -> float& { return t.rules.upgrade.sealed_leak; }, 0.1f, 1.0f},
     {nullptr, "upgrade.ammo_step", [](Tuning& t) -> float& { return t.rules.upgrade.ammo_step; },
      0.0f, 3.0f},
+    {nullptr, "upgrade.flap_stall", [](Tuning& t) -> float& { return t.rules.upgrade.flap_stall; },
+     0.5f, 1.0f},
     {"Gunners: a bomber's fire at planes within the range (u), a burst and a pause (s) at a time, "
      "each in its arc (degrees from the nose, or from the tail); within level_u above or below "
      "counts as level",
@@ -444,7 +446,7 @@ constexpr std::array<FloatKey, 186> kFloats = {{
      [](Tuning& t) -> float& { return t.rules.autotarget.resume_s; }, 0.0f, 10.0f},
 }};
 
-constexpr std::array<IntKey, 69> kInts = {{
+constexpr std::array<IntKey, 70> kInts = {{
     {"The SOS escort's fighters", "base.escorts",
      [](Tuning& t) -> int& { return t.rules.base.escorts; }, 0, 8},
     {"Waves: enemy fighters in the air at once, at most", "wave.max_alive",
@@ -527,6 +529,7 @@ constexpr std::array<IntKey, 69> kInts = {{
     {nullptr, "price.bottle", [](Tuning& t) -> int& { return t.rules.price.bottle; }, 0, 1000000},
     {nullptr, "price.ammo", [](Tuning& t) -> int& { return t.rules.price.ammo; }, 0, 1000000},
     {nullptr, "price.ammo2", [](Tuning& t) -> int& { return t.rules.price.ammo2; }, 0, 1000000},
+    {nullptr, "price.flaps", [](Tuning& t) -> int& { return t.rules.price.flaps; }, 0, 1000000},
     {nullptr, "price.guns", [](Tuning& t) -> int& { return t.rules.price.guns; }, 0, 1000000},
     {nullptr, "price.engine", [](Tuning& t) -> int& { return t.rules.price.engine; }, 0, 1000000},
     {nullptr, "price.fuel", [](Tuning& t) -> int& { return t.rules.price.fuel; }, 0, 1000000},

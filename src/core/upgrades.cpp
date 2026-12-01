@@ -145,6 +145,8 @@ const char* upgrade_key(Upgrade u) noexcept {
         return "ammo";
     case Upgrade::Ammo2:
         return "ammo2";
+    case Upgrade::Flaps:
+        return "flaps";
     }
     return "?";
 }
@@ -158,6 +160,15 @@ bool parse_upgrade(std::string_view text, Upgrade& out) noexcept {
         }
     }
     return false;
+}
+
+bool factory_flaps(PlaneId plane) noexcept {
+    return plane == PlaneId::P36A || plane == PlaneId::Bf109B;
+}
+
+bool takes_flaps(PlaneId plane) noexcept {
+    return plane == PlaneId::P12E || plane == PlaneId::P26A || plane == PlaneId::Ar65E ||
+           plane == PlaneId::He51B;
 }
 
 bool upgrade_needs(Upgrade u, Upgrade& first) noexcept {
@@ -178,6 +189,8 @@ UpgradeRow upgrade_row(int row) noexcept {
         return {{Upgrade::Suppression, Upgrade::Bottle}, 2, "FIRE SUPPRESSION"};
     case 7:
         return {{Upgrade::Ammo, Upgrade::Ammo2}, 2, "AMMO BOXES"};
+    case 8:
+        return {{Upgrade::Flaps, Upgrade::Flaps}, 1, "WING FLAPS"};
     default:
         break;
     }
@@ -262,6 +275,10 @@ UpgradeInfo upgrade_info(PlaneId plane, Upgrade u) noexcept {
     if (u == Upgrade::Sight) {
         return {"BOMB SIGHT", false};
     }
+    if (u == Upgrade::Flaps) {
+        // The P-26A's were a real retrofit.
+        return {"WING FLAPS", plane == PlaneId::P26A || factory_flaps(plane)};
+    }
     for (const PlaneUpgrades& p : kTable) {
         if (p.plane == plane) {
             return p.list[static_cast<std::size_t>(u)];
@@ -314,6 +331,9 @@ PlaneRules fit_plane(PlaneId plane, UpgradeSet set, const FlightParams& base,
     d.bottles = 1 + (d.clean_extinguish && has_upgrade(set, Upgrade::Bottle) ? 1 : 0);
     PlaneRules r = derive_plane(t, base, d, scale);
     r.id = plane;
+    if (has_upgrade(set, Upgrade::Flaps) && takes_flaps(plane)) {
+        r.flight.flap_stall_share = up.flap_stall;
+    }
     return r;
 }
 

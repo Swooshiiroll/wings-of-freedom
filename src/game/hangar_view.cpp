@@ -19,7 +19,7 @@ constexpr float kGlyph = 8.0f; // the debug font's character size
 constexpr float kPanelW = 464.0f;
 constexpr float kPanelH = 254.0f;
 constexpr float kRowH = 14.0f;
-constexpr float kUpgradeRowH = 13.0f; // ten of them
+constexpr float kUpgradeRowH = 13.0f; // nine rows of them
 constexpr float kLeftW = 188.0f;      // the planes' and buttons' column
 constexpr float kRightX = 204.0f;
 constexpr float kRightW = 252.0f; // the upgrades' column
@@ -183,12 +183,17 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
         return "";
     }
     case HangarKind::Upgrade: {
+        if (upgrade_row(row.index).tiers[0] == Upgrade::Flaps &&
+            factory_flaps(tree[static_cast<std::size_t>(h.step)])) {
+            return "FITTED AT THE FACTORY";
+        }
         const Upgrade u = next_tier(n.planes[static_cast<std::size_t>(h.step)].upgrades, row.index);
         const UpgradeInfo info = upgrade_info(tree[static_cast<std::size_t>(h.step)], u);
         // A tiered row says what its next tier gives; the others where they come from.
         const std::string tier = tier_text(u, ammo_step);
         const std::string kind = !tier.empty()         ? tier + " "
                                  : u == Upgrade::Sight ? "SHOWS WHERE BOMBS LAND. "
+                                 : u == Upgrade::Flaps ? "STALLS SLOWER. "
                                  : info.real           ? "A REAL FIT. "
                                                        : "A FIELD MOD. ";
         const int price = upgrade_price(u, p);
@@ -228,6 +233,10 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
     case HangarKind::Plane:
         return "ENTER: PRACTISE IN THE " + short_name(tree[static_cast<std::size_t>(h.step)]);
     case HangarKind::Upgrade:
+        if (upgrade_row(hangar_row(h.row).index).tiers[0] == Upgrade::Flaps &&
+            factory_flaps(tree[static_cast<std::size_t>(h.step)])) {
+            return "FITTED AT THE FACTORY";
+        }
         return upgrade_row(hangar_row(h.row).index).count > 1 ? "ENTER: NONE, TIER 1, TIER 2"
                                                               : "ENTER: FIT OR REMOVE";
     case HangarKind::Secret:
@@ -368,6 +377,10 @@ void draw_hangar(SDL_Renderer* r, const Hangar& h, const NationProgress& n, Nati
             h.training ? std::string() : status(state, upgrade_price(u, rules.price), c);
         if (state == BuyState::Owned) {
             s = "FITTED";
+            c = kGood;
+        }
+        if (u == Upgrade::Flaps && factory_flaps(shown)) {
+            s = "FACTORY";
             c = kGood;
         }
         right(r, rc.x + rc.w - 2.0f, rc.y + 3.0f, s, c);

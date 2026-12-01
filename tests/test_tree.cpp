@@ -30,6 +30,66 @@ Event down(int who) {
 
 } // namespace
 
+TEST_CASE("Flaps cut the stall speed of the planes that came without them, once you're slow") {
+    const Rules r;
+    for (const Nation nation : {Nation::US, Nation::Germany}) {
+        const FighterTree tree = fighter_tree(nation);
+        for (std::size_t step = 0; step < tree.size(); ++step) {
+            const PlaneId id = tree[step];
+            CAPTURE(std::string(plane_type(id).id));
+            // Each tree's third fighter had them from the factory; the first two can fit them.
+            CHECK(factory_flaps(id) == (step == 2));
+            CHECK(takes_flaps(id) == (step != 2));
+            const auto fit = [&](UpgradeSet set) {
+                return fit_plane(id, set, r.flight, r.damage, r.scale, r.upgrade).flight;
+            };
+            const FlightParams stock = fit(0);
+            const FlightParams flapped = fit(upgrade_bit(Upgrade::Flaps));
+            const float fast = stock.max_level_u_s;
+            const float slow = stock.stall_u_s;
+            const float share = takes_flaps(id) ? 0.89f : 1.0f;
+            CHECK(stall_speed_at(flapped, 0.0f, slow) == doctest::Approx(stock.stall_u_s * share));
+            // Fast, they're still up.
+            CHECK(stall_speed_at(flapped, 0.0f, fast) == doctest::Approx(stock.stall_u_s));
+            CHECK(flapped.stall_u_s == stock.stall_u_s);
+        }
+    }
+    CHECK_FALSE(takes_flaps(PlaneId::F22A));
+    // The P-26A: 79 mph without them, 70 with.
+    const FlightParams p26 = fit_plane(PlaneId::P26A, upgrade_bit(Upgrade::Flaps), r.flight,
+                                       r.damage, r.scale, r.upgrade)
+                                 .flight;
+    CHECK(mph_of(p26.stall_u_s, r.scale) == doctest::Approx(79.0f));
+    CHECK(mph_of(stall_speed_at(p26, 0.0f, p26.stall_u_s), r.scale) ==
+          doctest::Approx(70.3f).epsilon(0.005));
+}
+
+TEST_CASE("Flaps are bought like any upgrade, and a factory plane has nothing to buy") {
+    const Rules r;
+    NationProgress n;
+    n.points = 10000;
+    for (PlaneProgress& plane : n.planes) {
+        plane.owned = true;
+    }
+    CHECK(r.price.flaps == 400);
+    CHECK(upgrade_state(n, 0, Upgrade::Flaps, r.price) == BuyState::Open);
+    CHECK(buy_upgrade(n, 0, Upgrade::Flaps, r.price));
+    CHECK(n.points == 9600);
+    CHECK(upgrade_state(n, 2, Upgrade::Flaps, r.price) == BuyState::Owned);
+    CHECK_FALSE(buy_upgrade(n, 2, Upgrade::Flaps, r.price));
+    CHECK(n.points == 9600);
+    // Saved and read back.
+    Progress g;
+    g.nations[0] = n;
+    Progress again;
+    std::string errors;
+    CHECK(from_progress(to_progress(g), again, errors));
+    CHECK(has_upgrade(again.nations[0].planes[0].upgrades, Upgrade::Flaps));
+    // Its row in the lists is the ninth.
+    CHECK(upgrade_row(kUpgradeRows - 1).tiers[0] == Upgrade::Flaps);
+    CHECK(std::string(upgrade_row_name(PlaneId::P26A, kUpgradeRows - 1)) == "WING FLAPS");
+}
+
 TEST_CASE("A chain raises the multiplier by a half each kill, up to x4") {
     const ScoreParams p;
     CHECK(chain_multiplier(1, p) == doctest::Approx(1.0f));
@@ -409,8 +469,8 @@ TEST_CASE("The extra ammunition boxes go on the larger ones: bought, fitted and 
     CHECK(u == Upgrade::Ammo2);
 }
 
-TEST_CASE("The upgrade lists have eight rows: tiers stack on one, with a mark each") {
-    CHECK(kUpgradeRows == 8);
+TEST_CASE("The upgrade lists have nine rows: tiers stack on one, with a mark each") {
+    CHECK(kUpgradeRows == 9);
     int tiers = 0;
     UpgradeSet seen = 0;
     for (int row = 0; row < kUpgradeRows; ++row) {

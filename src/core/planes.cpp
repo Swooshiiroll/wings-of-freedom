@@ -18,7 +18,7 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      1934,
      234.0f,
      2360.0f,
-     70.0f,
+     79.0f, // without flaps: they were a retrofit, here an upgrade
      16.0f,
      1.8f,
      60.0f,

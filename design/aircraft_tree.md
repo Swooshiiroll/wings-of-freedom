@@ -49,7 +49,7 @@ A starter is much slower than the types it meets from wave 5.
 - The dashboard shows this run's points and the chain.
 - **Prices (start):** a step 2 fighter **3,000** (2-3 good runs), step 3 **8,000**. Upgrades: guns
   and engine 800, fuel and bombs 500, armour 400, bomb sight 300, fire suppression 500, second
-  bottle 400, larger ammunition boxes 500, extra ammunition boxes 800.
+  bottle 400, larger ammunition boxes 500, extra ammunition boxes 800, flaps 400.
 
 ## Upgrades
 
@@ -80,11 +80,17 @@ engine in limp mode) and **Second bottle** (a second use; needs the first).
 
 And two for ammunition (owner, 2026-11-29): **Larger ammo boxes** (+50% rounds for every gun the
 pilot fires, the guns upgrade's too) and **Extra ammo boxes** (double in all; needs the first).
-No cost in flight. That's ten a plane.
+No cost in flight.
+
+**Flaps** (owner, 2026-12-01), for the planes that came without them: the P-12E, P-26A, Ar 65E and
+He 51B. They come down by themselves as you slow (from 1.4 times the stall speed, fully by 1.25)
+and cut the stall speed by **11%** (`upgrade.flap_stall`), with no key and no drag. The P-26A's were
+a real retrofit (R); on the others they're a field mod (F). The P-36A and Bf 109B had them from the
+factory, already counted in their stall speeds, and show them as **Factory**. That's eleven a plane.
 
 **Tiers share a row** (owner, 2026-11-29): fire suppression with its second bottle, and the two
 ammunition upgrades, are one row each, **Fire suppression** and **Ammo boxes**, with a mark per
-tier (`[x][ ]`) and the next tier's price. Eight rows in the hangar, the shop at base and
+tier (`[x][ ]`) and the next tier's price. Nine rows in the hangar, the shop at base and
 training's list. In training, Enter or Right goes none, tier 1, tier 2, none; Left the other way.
 
 **Effects (start):** engine about +10% speed and +13% climb (owner, 2026-11-29); fuel +40-50%

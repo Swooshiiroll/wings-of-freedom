@@ -26,12 +26,13 @@ enum class Upgrade : std::uint8_t {
     Bottle,
     Ammo,  // larger ammunition boxes: more rounds for the pilot's guns
     Ammo2, // and more again, with them
+    Flaps, // wing flaps: a lower stall speed once slow
 };
-inline constexpr int kUpgrades = 10;
+inline constexpr int kUpgrades = 11;
 
 // A set of upgrades: upgrade_bit()s.
 using UpgradeSet = std::uint16_t;
-inline constexpr UpgradeSet kAllUpgrades = 0x3ff;
+inline constexpr UpgradeSet kAllUpgrades = 0x7ff;
 
 [[nodiscard]] constexpr UpgradeSet upgrade_bit(Upgrade u) noexcept {
     return static_cast<UpgradeSet>(1u << static_cast<unsigned>(u));
@@ -39,6 +40,11 @@ inline constexpr UpgradeSet kAllUpgrades = 0x3ff;
 [[nodiscard]] constexpr bool has_upgrade(UpgradeSet set, Upgrade u) noexcept {
     return (set & upgrade_bit(u)) != 0;
 }
+
+// Which fighters left the factory with flaps (their stall speeds count them), and which can have
+// them fitted: the others, but for the secret plane (design/aircraft_tree.md).
+[[nodiscard]] bool factory_flaps(PlaneId plane) noexcept;
+[[nodiscard]] bool takes_flaps(PlaneId plane) noexcept;
 
 // Some go on top of another (the second bottle on fire suppression, the extra ammunition boxes
 // on the larger ones): sets `first` to it and returns true.
@@ -51,7 +57,7 @@ struct UpgradeRow {
     int count = 1;
     const char* name = nullptr; // a tiered row's own; else the upgrade's name for the plane
 };
-inline constexpr int kUpgradeRows = 8;
+inline constexpr int kUpgradeRows = 9;
 [[nodiscard]] UpgradeRow upgrade_row(int row) noexcept;
 [[nodiscard]] const char* upgrade_row_name(PlaneId plane, int row) noexcept;
 // How many of a row's tiers are fitted, in order.
@@ -66,7 +72,7 @@ inline constexpr int kUpgradeRows = 8;
 [[nodiscard]] std::string tier_text(Upgrade u, float ammo_step);
 
 // The short name used in files and on the command line: guns, engine, fuel, armour, bombs, sight,
-// suppression, bottle, ammo, ammo2.
+// suppression, bottle, ammo, ammo2, flaps.
 [[nodiscard]] const char* upgrade_key(Upgrade u) noexcept;
 bool parse_upgrade(std::string_view text, Upgrade& out) noexcept;
 
@@ -86,6 +92,7 @@ struct UpgradeParams {
     float armour_pilot = 0.5f;    // the share of hits on the pilot that armour lets through
     float sealed_leak = 0.5f;     // the share of a fuel leak a sealed tank lets through (P-36)
     float ammo_step = 0.5f;       // more rounds for each of your guns, per ammunition upgrade
+    float flap_stall = 0.89f;     // flaps: the stall speed times this once you're slow
 
     friend constexpr bool operator==(const UpgradeParams&, const UpgradeParams&) = default;
 };

@@ -1856,7 +1856,8 @@ int main(int argc, char** argv) {
                 const std::string marks = tier_marks(fitted, i);
                 menu.shop_values.push_back(
                     (marks.empty() ? std::string() : marks + "  ") +
-                    (state == BuyState::Owned ? std::string("FITTED")
+                    (u == Upgrade::Flaps && factory_flaps(player_type) ? std::string("FACTORY")
+                     : state == BuyState::Owned                        ? std::string("FITTED")
                      : state == BuyState::Locked
                          ? std::string("LOCKED")
                          : grouped(static_cast<float>(upgrade_price(u, tuning.rules.price)), 1)));

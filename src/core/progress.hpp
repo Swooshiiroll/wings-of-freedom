@@ -26,6 +26,7 @@ struct Prices {
     int bottle = 400;
     int ammo = 500;
     int ammo2 = 800;
+    int flaps = 400;
 
     friend constexpr bool operator==(const Prices&, const Prices&) = default;
 };
