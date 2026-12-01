@@ -118,3 +118,18 @@ dropped.
 ## Not in this
 
 Flying the bombers (the enemy raids are in `flight.md`), pilots and the campaign (v0.2), and later eras.
+
+## The secret plane
+
+(owner, 2026-11-30) A hidden **Lockheed Martin F-22A Raptor**, for fun: its real stats at the usual
+scale (`planes.md`), far beyond anything else, and kept out of the campaign's economy.
+
+- **Unlocking:** type **RAPTOR** on the plane screen, in the campaign or training (`menus.md`).
+  Nothing announces it: the plane just appears.
+- **Until the game closes.** Nothing about it is saved, in `progress.txt` or `settings.txt`.
+- **A fourth row under the US planes**, marked FREE. Germany never gets it. Reset progress leaves it.
+- **No points** are earned or banked in it. Kills still count.
+- **No upgrades**, in the hangar, at base or in training.
+- It's outside both trees, so no enemy flies it.
+- Its dashboard is the usual one for now (the airspeed needle pegs at 600 mph). A glass-cockpit
+  jet panel follows, after its pictures are approved.

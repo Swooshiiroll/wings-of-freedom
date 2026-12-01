@@ -188,7 +188,10 @@ Blast radius and damage scale with the cube root of the bomb's weight. A 100 lb 
 ## Height: 30,000 ft for every plane
 
 - **Ceiling 30,000 ft** for every plane (the owner chose one fixed ceiling). That's 600 u at
-  50 ft per u.
+  50 ft per u. The one exception is the secret F-22, which goes to 65,000 ft (owner, 2026-11-30).
+  Above 30,000 ft the ground goes on shrinking, to a tenth at 65,000 ft (`look.zoom_at_top`).
+  Planes below it stay at the smallest size, a quarter. The ground up there is made from every
+  other pixel, a few tiles at a time as you near 30,000 ft.
 - **The sky is tall to climb** (owner, 2026-11-27: "too quick to climb to that altitude"): a third
   of every climb and dive becomes height (`flight.height_share`). The P-26A and He 51 take about
   2 minutes from the deck to the top, the bombers 3.5 to 4.5. A full-speed pull-up gains about
@@ -280,3 +283,28 @@ the **He 111B-2 229 mph** [7] (owner, 2026-11-27).
 26. [Warbirds Resource Group: Do 23G](https://warbirdsresourcegroup.org/LRG/luftwaffe_dornier_do23_specifications.html)
 27. [Lone Sentry: TM-E 30-451, German MG 34](https://lonesentry.com/manuals/tme30/ch7sec2sub6.html)
 28. [NavWeaps: .50 cal M2 machine gun](https://navweaps.com/Weapons/WNUS_50cal-M2_MG.htm)
+
+## The secret plane: F-22A Raptor
+
+(owner, 2026-11-30; `aircraft_tree.md`) Figures marked (est.) are game estimates, for the owner to
+check; the real ones are classified, vary by source, or don't apply at this scale.
+
+| | F-22A |
+|---|---|
+| Year | 2005 |
+| Top speed | 1,500 mph |
+| Climb | 62,000 ft/min (est.) |
+| Stall | 120 mph (est.) |
+| Full circle | 15 s (est.) |
+| Endurance | 3 h (est.) |
+| Ceiling | 65,000 ft |
+| Engines | two, side by side in the body |
+| Gun | one M61A2 20 mm, 6,000 rounds a minute, 480 rounds |
+| Bombs | none |
+| Hit points | twice a fighter's (owner) |
+
+- **A jet:** constant thrust up to its top speed, where a propeller gives constant power.
+- **Its engines** are hit along the body and from either side, not out on the wings. Losing one
+  leaves half the thrust.
+- **The model:** blocky and original, in two greys, with no markings: a diamond wing, twin canted
+  fins, angled tailplanes and two flat nozzles.

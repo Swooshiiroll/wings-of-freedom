@@ -56,6 +56,10 @@ struct Block {
 [[nodiscard]] std::vector<Block> p36_model();
 [[nodiscard]] std::vector<Block> bf109_model();
 
+// The Lockheed Martin F-22A (the secret plane): a diamond wing, twin fins canted outward, angled
+// tailplanes, two flat nozzles and a long nose, in two greys. About 34 u across and 49 u long.
+[[nodiscard]] std::vector<Block> f22_model();
+
 // The bombers (design/flight.md, Bombers), twin-engined and about twice a fighter across: the B-6A
 // biplane, the Do 23G with its spatted gear, the B-10B and the He 111B with its rounded wings.
 [[nodiscard]] std::vector<Block> b6_model();
@@ -65,7 +69,8 @@ struct Block {
 
 // A model's sprite cell, in fighter cells: bombers need twice the width.
 [[nodiscard]] constexpr int model_cells(ModelId id) noexcept {
-    return id == ModelId::B6 || id == ModelId::Do23 || id == ModelId::B10 || id == ModelId::He111
+    return id == ModelId::B6 || id == ModelId::Do23 || id == ModelId::B10 || id == ModelId::He111 ||
+                   id == ModelId::F22
                ? 2
                : 1;
 }

@@ -468,8 +468,74 @@ std::vector<Block> he111_model() {
     return m;
 }
 
+namespace {
+
+constexpr Rgb8 kRaptorLight{150, 156, 162};
+constexpr Rgb8 kRaptorDark{104, 110, 118};
+constexpr Rgb8 kRaptorCanopy{128, 108, 66}; // the gold-tinted canopy
+constexpr Rgb8 kNozzle{58, 56, 56};
+
+// A fin leaning outward: its foot at x = `foot` from y0 to y1, its head at x = `head`, shorter
+// and further back.
+Block canted_fin(float foot, float head) {
+    constexpr float kThin = 0.4f;
+    Block b = box(foot - kThin, foot + kThin, -19.0f, -10.0f, 0.6f, 7.0f, kRaptorDark, Part::Tail);
+    for (std::size_t i = 4; i < 8; ++i) {
+        const bool outer = i == 5 || i == 6;
+        const bool front = i == 6 || i == 7;
+        b.corners[i] = {head + (outer ? kThin : -kThin), front ? -16.0f : -21.0f, 7.0f};
+    }
+    return b;
+}
+
+} // namespace
+
+std::vector<Block> f22_model() {
+    std::vector<Block> m;
+    // The nose and forward body, chined intakes either side.
+    m.push_back(
+        taper_y(12.0f, 1.9f, -0.9f, 1.1f, 24.0f, 0.2f, -0.2f, 0.2f, kRaptorLight, Part::Fuselage));
+    m.push_back(box(-2.2f, 2.2f, 4.0f, 12.0f, -1.1f, 1.1f, kRaptorLight, Part::Fuselage));
+    m.push_back(box(-4.6f, -2.2f, -2.0f, 8.0f, -1.2f, 0.7f, kRaptorDark, Part::Fuselage));
+    m.push_back(box(2.2f, 4.6f, -2.0f, 8.0f, -1.2f, 0.7f, kRaptorDark, Part::Fuselage));
+    // The wide middle, and a darker spine.
+    m.push_back(box(-4.6f, 4.6f, -9.0f, 4.0f, -1.1f, 0.9f, kRaptorLight, Part::Fuselage));
+    m.push_back(
+        taper_y(7.0f, 1.2f, 0.9f, 1.4f, -9.0f, 2.0f, 0.9f, 1.3f, kRaptorDark, Part::Fuselage));
+    // The canopy and the pilot.
+    m.push_back(
+        taper_y(16.0f, 0.5f, 0.9f, 1.4f, 11.0f, 1.0f, 1.0f, 2.8f, kRaptorCanopy, Part::Cockpit));
+    m.push_back(
+        taper_y(11.0f, 1.0f, 1.0f, 2.8f, 7.0f, 0.7f, 1.0f, 1.8f, kRaptorCanopy, Part::Cockpit));
+    // Two engines side by side in the rear body, with flat nozzles.
+    m.push_back(box(-3.4f, -0.2f, -18.0f, -9.0f, -1.1f, 1.0f, kRaptorDark, Part::Engine));
+    m.push_back(box(0.2f, 3.4f, -18.0f, -9.0f, -1.1f, 1.0f, kRaptorDark, Part::Engine2));
+    m.push_back(box(-3.0f, -0.5f, -20.0f, -18.0f, -0.7f, 0.5f, kNozzle, Part::Engine));
+    m.push_back(box(0.5f, 3.0f, -20.0f, -18.0f, -0.7f, 0.5f, kNozzle, Part::Engine2));
+    // The sting between the nozzles.
+    m.push_back(box(-0.5f, 0.5f, -22.0f, -18.0f, -0.3f, 0.3f, kRaptorLight, Part::Tail));
+    // The diamond wings, each an inner and an outer panel.
+    for (const float side : {-1.0f, 1.0f}) {
+        const Part part = side < 0.0f ? Part::LeftWing : Part::RightWing;
+        m.push_back(low_wing(side * 4.5f, side * 10.5f, -10.0f, 6.0f, -10.0f, 0.5f, -0.5f, 0.2f,
+                             0.0f, part, kRaptorLight));
+        m.push_back(low_wing(side * 10.5f, side * 17.0f, -10.0f, 0.5f, -9.0f, -3.0f, -0.5f, 0.2f,
+                             0.0f, part, kRaptorLight));
+    }
+    // The tailplanes and the canted fins.
+    m.push_back(low_wing(-3.4f, -10.5f, -23.0f, -13.0f, -23.0f, -20.0f, -0.4f, 0.1f, 0.0f,
+                         Part::Tail, kRaptorDark));
+    m.push_back(low_wing(3.4f, 10.5f, -23.0f, -13.0f, -23.0f, -20.0f, -0.4f, 0.1f, 0.0f, Part::Tail,
+                         kRaptorDark));
+    m.push_back(canted_fin(-3.8f, -6.8f));
+    m.push_back(canted_fin(3.8f, 6.8f));
+    return m;
+}
+
 std::vector<Block> plane_model(ModelId id) {
     switch (id) {
+    case ModelId::F22:
+        return f22_model();
     case ModelId::He51:
         return he51_model();
     case ModelId::P12:

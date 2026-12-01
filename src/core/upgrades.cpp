@@ -84,6 +84,7 @@ void fit_guns(PlaneType& t, PlaneId plane) noexcept {
     case PlaneId::He111B2:
     case PlaneId::B6A:
     case PlaneId::Do23G:
+    case PlaneId::F22A:
         break;
     }
 }
@@ -115,6 +116,7 @@ void fit_bombs(PlaneType& t, PlaneId plane) noexcept {
     case PlaneId::He111B2:
     case PlaneId::B6A:
     case PlaneId::Do23G:
+    case PlaneId::F22A:
         break;
     }
 }
@@ -272,6 +274,9 @@ PlaneRules fit_plane(PlaneId plane, UpgradeSet set, const FlightParams& base,
                      const DamageParams& damage, const PlaneScale& scale, const UpgradeParams& up) {
     PlaneType t = plane_type(plane);
     DamageParams d = damage;
+    if (t.secret) {
+        set = 0; // the secret plane takes no upgrades
+    }
     if (has_upgrade(set, Upgrade::Guns)) {
         fit_guns(t, plane);
     }

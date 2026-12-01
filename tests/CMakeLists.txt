@@ -1,6 +1,7 @@
 # Unit tests: core library only, so they run headless (no window, no GPU) locally and on CI.
 add_executable(wof_tests
   test_main.cpp
+  test_secret.cpp
   test_menu.cpp
   test_ai.cpp
   test_base.cpp

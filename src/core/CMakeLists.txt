@@ -25,6 +25,7 @@ add_library(wof_core STATIC
   progress.cpp
   raster.cpp
   score.cpp
+  secret.cpp
   settings.cpp
   hitbox.cpp
   targeting.cpp

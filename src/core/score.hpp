@@ -44,6 +44,7 @@ struct RunScore {
     int chain = 0;        // kills in the chain now
     float chain_s = 0.0f; // until the chain ends
     int waves = 0;        // waves that came while the player flew
+    bool earns = true;    // false in the secret plane: kills count, points don't
 
     friend constexpr bool operator==(const RunScore&, const RunScore&) = default;
 };

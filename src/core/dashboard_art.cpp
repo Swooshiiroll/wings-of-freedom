@@ -488,10 +488,17 @@ void runway(const PanelState& s, Painter& p) {
 void damage(const PanelState& s, Painter& p) {
     const ArtRect box = p.rect("damage_background");
     p.image("damage_background");
-    // About a 28 u span across the box, nose up.
-    const float scale = static_cast<float>(std::min(box.w, box.h) - 8) / 28.0f;
     const auto health = [&s](Part part) { return s.health[static_cast<std::size_t>(part)]; };
     const std::vector<Block> model = plane_model(s.model);
+    // About a 28 u span across the box, nose up; a much bigger plane is shrunk to fit.
+    float reach = 0.0f;
+    for (const Block& b : model) {
+        for (const Vec3& c : b.corners) {
+            reach = std::max({reach, std::abs(c.x), std::abs(c.y)});
+        }
+    }
+    const float across = reach > 16.0f ? reach * 2.4f : 28.0f;
+    const float scale = static_cast<float>(std::min(box.w, box.h) - 8) / across;
     const std::vector<WireLine> lines = top_wireframe(model);
     // The parts that are gone (grey) or those still there.
     const auto draw_lines = [&](bool gone) {

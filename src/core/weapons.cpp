@@ -286,29 +286,33 @@ void fire_weapons(World& w, std::size_t body, const InputCommand& cmd, const Rul
             gun.wait_s = std::max(0.0f, gun.wait_s);
             continue;
         }
-        if (gun.wait_s > 0.0f) {
-            continue;
-        }
         const CalibreParams& cal = p.calibres[static_cast<std::size_t>(spec.calibre)];
         const float speed = cal.speed_u_s + b.speed_u_s;
-        Round r;
-        r.x = b.x + nose.x * p.muzzle_u + std::cos(h) * spec.side_u;
-        r.y = b.y + nose.y * p.muzzle_u - std::sin(h) * spec.side_u;
-        r.z = b.z + nose.z * p.muzzle_u;
-        r.vx = nose.x * speed;
-        r.vy = nose.y * speed;
-        r.vz = nose.z * speed;
-        r.life_s = cal.life_s;
-        r.owner = static_cast<int>(body);
-        r.tracer = p.tracer_every > 0 && gun.fired % p.tracer_every == 0;
-        r.damage = cal.damage;
-        if (rule_of(w, rules, r.owner) == HeightRule::AutoAim) {
-            auto_aim(w, body, p, r);
+        // A rotary cannon fires more than once a tick: each further round starts further along.
+        float ahead = 0.0f;
+        while (gun.wait_s <= 0.0f && gun.rounds > 0) {
+            Round r;
+            const float out = p.muzzle_u + ahead;
+            r.x = b.x + nose.x * out + std::cos(h) * spec.side_u;
+            r.y = b.y + nose.y * out - std::sin(h) * spec.side_u;
+            r.z = b.z + nose.z * out;
+            r.vx = nose.x * speed;
+            r.vy = nose.y * speed;
+            r.vz = nose.z * speed;
+            r.life_s = cal.life_s;
+            r.owner = static_cast<int>(body);
+            r.tracer = p.tracer_every > 0 && gun.fired % p.tracer_every == 0;
+            r.damage = cal.damage;
+            if (rule_of(w, rules, r.owner) == HeightRule::AutoAim) {
+                auto_aim(w, body, p, r);
+            }
+            w.rounds.push_back(r);
+            --gun.rounds;
+            ++gun.fired;
+            const float gap = 60.0f / std::max(1.0f, spec.rpm);
+            gun.wait_s += gap;
+            ahead += speed * gap;
         }
-        w.rounds.push_back(r);
-        --gun.rounds;
-        ++gun.fired;
-        gun.wait_s += 60.0f / std::max(1.0f, spec.rpm);
     }
 
     // Bombs: one now, then one every bomb_interval_s while Space is held (a ripple). Each bomb's

@@ -68,9 +68,10 @@ struct FireParams {
 };
 
 struct DamageParams {
-    int engines = 1;         // 2 for twin-engined planes (design/planes.md)
-    float engine_hp = 40.0f; // each
-    float wing_hp = 40.0f;   // each
+    int engines = 1;              // 2 for twin-engined planes (design/planes.md)
+    bool engines_inboard = false; // a twin's engines are in its body, not out on the wings
+    float engine_hp = 40.0f;      // each
+    float wing_hp = 40.0f;        // each
     float fuselage_hp = 60.0f;
     float tail_hp = 30.0f; // hit directly, and takes the hits once the fuselage is gone
     int pilot_wounds = 3;  // the last one kills

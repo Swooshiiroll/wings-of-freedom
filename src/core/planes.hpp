@@ -35,8 +35,8 @@ struct GunSpec {
 inline constexpr int kMaxGuns = 4;
 
 // Which blocky model a plane is drawn with (core/fighter.hpp).
-enum class ModelId : std::uint8_t { P26, He51, P12, Ar65, P36, Bf109, B6, Do23, B10, He111 };
-inline constexpr int kModels = 10;
+enum class ModelId : std::uint8_t { P26, He51, P12, Ar65, P36, Bf109, B6, Do23, B10, He111, F22 };
+inline constexpr int kModels = 11;
 
 // The planes in the roster, in order (Body::type).
 enum class PlaneId : std::uint8_t {
@@ -49,9 +49,10 @@ enum class PlaneId : std::uint8_t {
     P36A,
     Bf109B,
     B6A,
-    Do23G
+    Do23G,
+    F22A // the secret plane (design/aircraft_tree.md)
 };
-inline constexpr int kPlaneTypes = 10;
+inline constexpr int kPlaneTypes = 11;
 
 // One real aircraft: its real stats, and how it's armed, built and drawn.
 struct PlaneType {
@@ -79,6 +80,9 @@ struct PlaneType {
     float cruise_mph = 0.0f;  // bombers: the speed they raid at
     float size = 1.0f;        // how big a mark for rounds and rams, fighters 1
     float raid_top_ft = 0.0f; // bombers: the most height they raid at
+    float ceiling_ft = 0.0f;  // its own ceiling; 0: the game's (flight.ceiling_u)
+    bool jet = false;         // constant thrust, and no propeller
+    bool secret = false;      // outside the tree and the saved files, unlocked by a code
 };
 
 // The roster: every plane in the game, by PlaneId.

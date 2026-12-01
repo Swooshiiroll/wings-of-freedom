@@ -176,7 +176,9 @@ void show(Menu& m, MenuPage page, int row) noexcept {
     case MenuPage::Training: {
         const int item = training_item(m, m.row);
         if (item == kTrainUpgrades) {
-            show(m, MenuPage::Upgrades, 0);
+            if (!plane_type(range_plane(s.range, m.home)).secret) { // it takes none
+                show(m, MenuPage::Upgrades, 0);
+            }
         } else if (item == kTrainFly) {
             return close(m, m.preflight ? MenuAction::StartTraining : MenuAction::Resume);
         } else if (item == kTrainBack) {

@@ -84,6 +84,7 @@
 #include "core/progress.hpp"
 #include "core/rng.hpp"
 #include "core/score.hpp"
+#include "core/secret.hpp"
 #include "core/settings.hpp"
 #include "core/targeting.hpp"
 #include "core/targets.hpp"
@@ -153,6 +154,7 @@ struct Options {
     FrontPage front = FrontPage::Title;
     bool show_training_hangar = false; // --menu training-hangar (or training, upgrades)
     bool has_upgrades = false;         // --upgrades LIST
+    bool raptor = false;               // --raptor: the secret plane already unlocked
     UpgradeSet upgrades = 0;
     int points = -1;         // --points N: the hangar's points
     bool unlock_all = false; // --unlock-all
@@ -329,6 +331,8 @@ int parse_options(int argc, char** argv, Options& out) {
             }
         } else if (std::strcmp(argv[i], "--unlock-all") == 0) {
             out.unlock_all = true;
+        } else if (std::strcmp(argv[i], "--raptor") == 0) {
+            out.raptor = true;
         } else if (std::strcmp(argv[i], "--no-targets") == 0) {
             out.targets = false;
         } else if (std::strcmp(argv[i], "--targets") == 0) {
@@ -474,10 +478,12 @@ bool refresh_screen(SDL_Renderer* r, Screen& s, Zoom zoom, int shot_scale) {
     if (s.ground_half != nullptr) {
         SDL_DestroyTexture(s.ground_half);
     }
-    // Wide enough for the view at a quarter size, with a margin so smoothing never reaches past
-    // what was drawn.
-    s.ground_w = world.w * 4 + 12;
-    s.ground_h = world.h * 4 + 12;
+    // Wide enough for the view at a quarter size, or from 65,000 ft at a tenth of it with every
+    // other pixel (five times), with a margin so smoothing never reaches past what was drawn.
+    const auto biggest = static_cast<int>(SDL_GetNumberProperty(
+        SDL_GetRendererProperties(r), SDL_PROP_RENDERER_MAX_TEXTURE_SIZE_NUMBER, 8192));
+    s.ground_w = std::min(world.w * 5 + 12, biggest > 0 ? biggest : 8192);
+    s.ground_h = std::min(world.h * 5 + 12, biggest > 0 ? biggest : 8192);
     s.ground = SDL_CreateTexture(r, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, s.ground_w,
                                  s.ground_h);
     s.ground_half = SDL_CreateTexture(r, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET,
@@ -491,13 +497,40 @@ bool refresh_screen(SDL_Renderer* r, Screen& s, Zoom zoom, int shot_scale) {
     return true;
 }
 
+// The highest any plane goes: the ground goes on shrinking up to here.
+float highest_ceiling(const Rules& rules) {
+    float top = rules.flight.ceiling_u;
+    for (const PlaneRules& p : rules.planes) {
+        top = std::max(top, p.flight.ceiling_u);
+    }
+    return top;
+}
+
 // The ground for a view. At full size it's drawn straight in, pixel for pixel. Zoomed out (up
 // high), it's drawn at full size into the ground target, then shrunk smoothly into the view. Below
 // half size it's halved first (each pixel of the half the average of four), so it doesn't shimmer.
-void draw_ground(SDL_Renderer* r, const Screen& s, game::GroundView& ground, const ViewXf& xf,
-                 int view_w, int view_h) {
-    const float k = xf.scale_at(0.0f);
-    if (k >= 0.999f) {
+// Higher than the ceiling (the secret plane), `far_ground` makes it from every other pixel, which
+// keeps the tiles to make about as many as at the ceiling.
+void draw_ground(SDL_Renderer* r, const Screen& s, game::GroundView& near_ground,
+                 game::GroundView& far_ground, const ViewXf& xf, int view_w, int view_h) {
+    const float seen = xf.scale_at(0.0f);
+    const bool high = seen < xf.at_ceiling - 0.0005f;
+    // Nearing the ceiling in a plane that goes higher: the view from above is made ahead, a few
+    // tiles a frame, so crossing it doesn't stall.
+    if (!high && xf.top > xf.ceiling && xf.eye_z > 0.7f * xf.ceiling) {
+        const float wide = xf.at_ceiling * static_cast<float>(far_ground.step());
+        const float f = 1.0f / static_cast<float>(far_ground.step());
+        far_ground.warm({static_cast<int>(std::floor(xf.focus.x * f - xf.cx / wide)) - 4,
+                         static_cast<int>(std::floor(xf.focus.y * f - xf.cy / wide)) - 4},
+                        static_cast<int>(static_cast<float>(view_w) / wide) + 8,
+                        static_cast<int>(static_cast<float>(view_h) / wide) + 8, 3);
+    }
+    game::GroundView& ground = high ? far_ground : near_ground;
+    // The size one of its pixels is drawn, and the focus in its pixels.
+    const auto step = static_cast<float>(ground.step());
+    const float k = seen * step;
+    const ScreenPt focus{xf.focus.x / step, xf.focus.y / step};
+    if (!high && k >= 0.999f) {
         const PixelPt origin{static_cast<int>(std::lround(xf.focus.x - xf.cx)),
                              static_cast<int>(std::lround(xf.focus.y - xf.cy))};
         ground.draw(origin, view_w, view_h);
@@ -511,8 +544,8 @@ void draw_ground(SDL_Renderer* r, const Screen& s, game::GroundView& ground, con
     const int w = span(view_w, s.ground_w);
     const int h = span(view_h, s.ground_h);
     // From the view's top-left: the focus needn't be drawn in the middle (core/camera.hpp).
-    const PixelPt origin{static_cast<int>(std::floor(xf.focus.x - xf.cx / k)) - 4,
-                         static_cast<int>(std::floor(xf.focus.y - xf.cy / k)) - 4};
+    const PixelPt origin{static_cast<int>(std::floor(focus.x - xf.cx / k)) - 4,
+                         static_cast<int>(std::floor(focus.y - xf.cy / k)) - 4};
     SDL_SetRenderTarget(r, s.ground);
     ground.draw(origin, w, h);
     SDL_Texture* source = s.ground;
@@ -526,8 +559,8 @@ void draw_ground(SDL_Renderer* r, const Screen& s, game::GroundView& ground, con
         src = half;
     }
     SDL_SetRenderTarget(r, s.play);
-    const SDL_FRect dst{(static_cast<float>(origin.x) - xf.focus.x) * k + xf.cx,
-                        (static_cast<float>(origin.y) - xf.focus.y) * k + xf.cy,
+    const SDL_FRect dst{(static_cast<float>(origin.x) - focus.x) * k + xf.cx,
+                        (static_cast<float>(origin.y) - focus.y) * k + xf.cy,
                         static_cast<float>(w) * k, static_cast<float>(h) * k};
     SDL_RenderTexture(r, source, &src, &dst);
 }
@@ -1270,8 +1303,10 @@ void emit_trails(const World& w, const std::vector<Body>& before, game::Effects&
         // the plane flies on.
         const float h = b.heading_deg * 3.14159265f / 180.0f;
         const float size = plane_type(b.type).size;
-        const float x = b.x + std::sin(h) * 3.0f * size;
-        const float y = b.y + std::cos(h) * 3.0f * size;
+        // A jet's trail from its tail, where its engines are.
+        const float ahead = plane_type(b.type).jet ? -7.0f : 3.0f;
+        const float x = b.x + std::sin(h) * ahead * size;
+        const float y = b.y + std::cos(h) * ahead * size;
         const bool twin = b.damage.engines > 1;
         if (b.damage.going_down) {
             fx.trail(x, y, b.z, Trail::Black, 0.8f);
@@ -1280,8 +1315,9 @@ void emit_trails(const World& w, const std::vector<Body>& before, game::Effects&
             if (engine_part == Part::Engine2 && !twin) {
                 continue;
             }
-            // A twin's engines sit out on the wings: left (Engine) and right (Engine2).
-            const float out = 4.0f * size;
+            // A twin's engines sit out on the wings, or close together in the body: left
+            // (Engine) and right (Engine2).
+            const float out = (d.engines_inboard ? 1.1f : 4.0f) * size;
             const float side = !twin ? 0.0f : (engine_part == Part::Engine ? -out : out);
             const float ex = x + std::cos(h) * side;
             const float ey = y - std::sin(h) * side;
@@ -1491,6 +1527,8 @@ int main(int argc, char** argv) {
         SDL_Log("ground seed 0x%016llx", static_cast<unsigned long long>(seed));
         game::GroundView ground(renderer);
         ground.reset(tuning.ground, seed);
+        game::GroundView far_ground(renderer, 2); // from above 30,000 ft
+        far_ground.reset(tuning.ground, seed);
 
         // A run: one player for now, in the air near the south edge heading north (or where the
         // options say). The world itself takes any number of planes.
@@ -1569,7 +1607,8 @@ int main(int argc, char** argv) {
         };
         // The ground's size seen from a height, for the camera.
         const auto ground_size = [&](float z) {
-            return ground_zoom(z, tuning.rules.flight.ceiling_u, tuning.look.zoom_at_ceiling);
+            return ground_zoom(z, tuning.rules.flight.ceiling_u, tuning.look.zoom_at_ceiling,
+                               highest_ceiling(tuning.rules), tuning.look.zoom_at_top);
         };
         int closed_by = 0;     // the key that closed the menu: not a flight key until let go
         std::string banner;    // a wave arriving, or an enemy down
@@ -1602,6 +1641,19 @@ int main(int argc, char** argv) {
         bool training_hangar = opts.show_training_hangar;
         Hangar hangar = training_hangar ? open_training_hangar(nation, settings.range)
                                         : open_hangar(my_progress());
+        // The secret plane: unlocked by typing the code on the plane screen, until the game
+        // closes. Nothing about it is saved (design/aircraft_tree.md).
+        bool raptor_unlocked = opts.raptor;
+        bool raptor_chosen = false; // the campaign flies it
+        CodeEntry secret_code;
+        // The plane screen shows it once unlocked, on the US tab.
+        const auto show_secret = [&]() {
+            const bool chosen = training_hangar
+                                    ? settings.range.plane == static_cast<int>(PlaneId::F22A)
+                                    : raptor_chosen;
+            hangar_secret(hangar, raptor_unlocked && nation == Nation::US, chosen);
+        };
+        show_secret();
         RunScore score; // this sortie's
         RunTally tally; // the run's, over every sortie
         game::Summary summary;
@@ -1625,6 +1677,9 @@ int main(int argc, char** argv) {
                 player_type = range_plane(settings.range, nation);
                 player_upgrades = settings.range.upgrades;
                 enemy_nation = range_enemy(settings.range, nation);
+            }
+            if (plane_type(player_type).secret) {
+                player_upgrades = 0; // it takes none
             }
             // Your fighter, with its real stats and your upgrades.
             tuning.rules.fits = {Fit{player_type, player_upgrades}};
@@ -1659,6 +1714,7 @@ int main(int argc, char** argv) {
             cockpit = CockpitDamage(splitmix64(seed + runs) ^ 0xc0c4u);
             marker = has_upgrade(player_upgrades, Upgrade::Sight);
             score = RunScore{};
+            score.earns = !plane_type(player_type).secret;
             tally = RunTally{};
             run_ended = false;
             at_base = false;
@@ -1723,6 +1779,7 @@ int main(int argc, char** argv) {
             in_hangar = true;
             training_hangar = false;
             hangar = open_hangar(my_progress());
+            show_secret();
         };
         const auto open_training_screen = [&]() {
             at_front = false;
@@ -1733,6 +1790,7 @@ int main(int argc, char** argv) {
             enemy_nation = nation == Nation::US ? Nation::Germany : Nation::US;
             menu.home = nation;
             hangar = open_training_hangar(nation, settings.range);
+            show_secret();
         };
         const auto leave_training = [&]() {
             if (!training) {
@@ -1788,7 +1846,9 @@ int main(int argc, char** argv) {
                          ? std::string("LOCKED")
                          : grouped(static_cast<float>(upgrade_price(u, tuning.rules.price)), 1)));
             }
-            menu.shop_note = points_line() + "   ENTER TWICE: BUY";
+            menu.shop_note = plane_type(player_type).secret
+                                 ? std::string("THE F-22 TAKES NO UPGRADES")
+                                 : points_line() + "   ENTER TWICE: BUY";
         };
         const auto buy_at_base = [&]() {
             const int at = flown_step();
@@ -1842,6 +1902,7 @@ int main(int argc, char** argv) {
                 }
             }
             score = RunScore{};
+            score.earns = !plane_type(player_type).secret;
             open_base(menu, sos);
             menu.training = training;
             menu.report = report;
@@ -1931,6 +1992,10 @@ int main(int argc, char** argv) {
             const auto step_index = static_cast<std::size_t>(n.flying);
             player_type = fighter_tree(nation)[step_index];
             player_upgrades = n.planes[step_index].upgrades;
+            if (raptor_unlocked && raptor_chosen && nation == Nation::US) {
+                player_type = PlaneId::F22A;
+                player_upgrades = 0;
+            }
             if (!prepare_sprites()) {
                 exit_code = 1;
                 running = false;
@@ -1953,6 +2018,7 @@ int main(int argc, char** argv) {
             } else {
                 hangar = open_hangar(my_progress());
             }
+            show_secret();
             hangar_point(hangar, kHangarNation);
             if (!shot_mode) {
                 save_settings(settings, settings_path);
@@ -1983,14 +2049,24 @@ int main(int argc, char** argv) {
             }
         };
         const auto hangar_press = [&]() {
-            hangar_do(training_hangar ? hangar_select_training(hangar, nation, settings.range)
-                                      : hangar_select(hangar, my_progress(), tuning.rules.price));
+            const HangarAction action =
+                training_hangar ? hangar_select_training(hangar, nation, settings.range)
+                                : hangar_select(hangar, my_progress(), tuning.rules.price);
+            if (!training_hangar && hangar.secret) {
+                raptor_chosen = hangar.secret_flying;
+            }
+            hangar_do(action);
         };
         const auto hangar_event = [&](const SDL_Event& e) {
             if (e.type == SDL_EVENT_MOUSE_MOTION || e.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
                 const SDL_FPoint at = mouse_view(renderer, e, screen.fit);
                 const int row = game::hangar_row_at(screen.fit.w, screen.fit.h, at.x, at.y);
-                if (row >= 0 && !(training_hangar && row == kHangarReset)) {
+                // Rows that aren't there: the hidden plane's, and its missing upgrades'.
+                const bool absent =
+                    row >= 0 &&
+                    ((row == kHangarSecret && !hangar.secret) ||
+                     (hangar.showing_secret && hangar_row(row).kind == HangarKind::Upgrade));
+                if (row >= 0 && !absent && !(training_hangar && row == kHangarReset)) {
                     hangar_point(hangar, row);
                     if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
                         e.button.button == SDL_BUTTON_LEFT) {
@@ -2004,6 +2080,16 @@ int main(int argc, char** argv) {
                 }
             } else if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) {
                 const SDL_Scancode key = e.key.scancode;
+                // The code, typed: the letters keep their usual jobs too.
+                if (e.key.key >= SDLK_A && e.key.key <= SDLK_Z) {
+                    const auto letter = static_cast<char>('a' + (e.key.key - SDLK_A));
+                    if (code_feed(secret_code, letter) && !raptor_unlocked) {
+                        raptor_unlocked = true;
+                        show_secret();
+                    }
+                } else {
+                    secret_code = CodeEntry{};
+                }
                 if (key == SDL_SCANCODE_F11) {
                     toggle_fullscreen();
                 } else if (key == SDL_SCANCODE_UP || key == SDL_SCANCODE_W) {
@@ -2296,6 +2382,7 @@ int main(int argc, char** argv) {
             }
             if (watch_tuning(tuning, tuning_file)) {
                 ground.reset(tuning.ground, seed);
+                far_ground.reset(tuning.ground, seed);
                 tuning.rules.fits = {Fit{player_type, player_upgrades}};
                 tuning.rules.rederive();
             }
@@ -2415,9 +2502,9 @@ int main(int argc, char** argv) {
                         }
                         banner_s = 6.0f;
                     } else if (ev.kind == EventKind::FlakDown && ev.by == 0) {
-                        banner = training ? std::string("FLAK GUN DESTROYED")
-                                          : format("FLAK GUN DESTROYED  +%d",
-                                                   score.points - points_before);
+                        banner = training || !score.earns ? std::string("FLAK GUN DESTROYED")
+                                                          : format("FLAK GUN DESTROYED  +%d",
+                                                                   score.points - points_before);
                         banner_s = 2.0f;
                     } else if (ev.kind == EventKind::BomberThrough && !training) {
                         banner = format("BOMBER REACHED YOUR BASE (%d)", world.waves.through);
@@ -2451,9 +2538,9 @@ int main(int argc, char** argv) {
                             downs > 1   ? format("%d ENEMIES DOWN", static_cast<int>(downs))
                             : ev.by > 0 ? std::string("YOUR ESCORT GOT ONE")
                                         : std::string("ENEMY DOWN");
-                        banner = training ? format("%s: %s", what.c_str(), how)
-                                          : format("%s: %s  +%d", what.c_str(), how,
-                                                   score.points - points_before);
+                        banner = training || !score.earns ? format("%s: %s", what.c_str(), how)
+                                                          : format("%s: %s  +%d", what.c_str(), how,
+                                                                   score.points - points_before);
                         banner_s = 2.0f;
                     } else if (ev.kind == EventKind::Fire && ev.who == 0) {
                         const auto change = static_cast<FireChange>(std::lround(ev.damage));
@@ -2492,12 +2579,13 @@ int main(int argc, char** argv) {
             const Body plane = between(previous[0], world.bodies[0], alpha);
             const ViewXf xf =
                 make_view(camera.focus(alpha), plane.z, tuning.rules.flight.ceiling_u,
-                          tuning.look.zoom_at_ceiling, area.w, area.h, camera.drop(alpha));
+                          tuning.look.zoom_at_ceiling, area.w, area.h, camera.drop(alpha),
+                          highest_ceiling(tuning.rules), tuning.look.zoom_at_top);
             sprites.pump();
             SDL_SetRenderTarget(renderer, screen.play);
             SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
             SDL_RenderClear(renderer);
-            draw_ground(renderer, screen, ground, xf, area.w, area.h);
+            draw_ground(renderer, screen, ground, far_ground, xf, area.w, area.h);
             SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
             // The enemies (bodies 1 on), partway between ticks like the player.
             std::vector<Body> enemies;

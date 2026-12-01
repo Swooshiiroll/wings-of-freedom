@@ -2,6 +2,9 @@
 
 #include <algorithm>
 
+#include "core/hitbox.hpp"
+#include "core/units.hpp"
+
 namespace wof {
 
 float best_climb(const FlightParams& f) noexcept {
@@ -25,7 +28,11 @@ FlightParams derive_flight(const PlaneType& t, const FlightParams& base,
     f.best_turn_u_s = top * s.best_turn_share;
     f.pitch_rate_deg_s = t.pitch_rate_deg_s;
     f.tank_s = t.endurance_h * s.tank_s_per_hour;
-    f.full_thrust_below_u_s = std::max(1.0f, f.stall_u_s); // constant power above the stall
+    // A propeller gives constant power above the stall; a jet constant thrust up to its top speed.
+    f.full_thrust_below_u_s = std::max(1.0f, t.jet ? top : f.stall_u_s);
+    if (t.ceiling_ft > 0.0f) {
+        f.ceiling_u = t.ceiling_ft / kFeetPerU;
+    }
 
     // A higher best-glide speed means more induced drag at low speed, so less to spare for
     // climbing: search it out so the best climb matches the plane's.
@@ -51,6 +58,8 @@ PlaneRules derive_plane(const PlaneType& t, const FlightParams& base, const Dama
     r.aero = aero_of(r.flight);
     r.damage = damage;
     r.damage.engines = t.engines;
+    // A twin whose model has no engines out on the wings carries them in its body.
+    r.damage.engines_inboard = t.engines > 1 && wing_shape(t.model).engine_out <= 0.0f;
     r.damage.gunners = 0;
     for (int g = 0; g < t.gun_count; ++g) {
         r.damage.gunners += t.guns[static_cast<std::size_t>(g)].mount != Mount::Fixed ? 1 : 0;

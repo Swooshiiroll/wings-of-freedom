@@ -213,7 +213,13 @@ std::optional<PlaneHit> plane_hit(const Body& b, const WeaponParams& p, float x0
     // A twin's near engine is in the way.
     const bool nacelle = wings.engine_out > 0.0f && v >= body.nacelle.back &&
                          v <= body.nacelle.front && standing(from_right);
-    hit.strike = nacelle ? HitSpot{Zone::Engine, from_right} : HitSpot{zone_at(body, v), false};
+    if (nacelle) {
+        hit.strike = HitSpot{Zone::Engine, from_right};
+        return hit;
+    }
+    const Zone zone = zone_at(body, v);
+    // Engines side by side in the body: the near one is in the way.
+    hit.strike = HitSpot{zone, zone == Zone::Nose && type.engines > 1 && from_right};
     return hit;
 }
 

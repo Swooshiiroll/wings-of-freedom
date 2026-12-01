@@ -12,7 +12,7 @@ namespace wof {
 // columns: the planes and buttons on the left, the upgrades on the right. No SDL; the front end
 // draws it (game/hangar_view.hpp).
 
-enum class HangarKind : std::uint8_t { Nation, Plane, Upgrade, Fly, Reset, Quit };
+enum class HangarKind : std::uint8_t { Nation, Plane, Upgrade, Fly, Reset, Quit, Secret };
 struct HangarRow {
     HangarKind kind = HangarKind::Plane;
     int index = 0; // the tree step, or the upgrade row (core/upgrades.hpp)
@@ -22,7 +22,9 @@ inline constexpr int kHangarFly = kTreeSteps + kUpgradeRows;
 inline constexpr int kHangarReset = kHangarFly + 1; // not in training
 inline constexpr int kHangarQuit = kHangarFly + 2;
 inline constexpr int kHangarNation = kHangarFly + 3;
-inline constexpr int kHangarRows = kHangarFly + 4;
+// The secret plane's row, under the three planes once it's unlocked (design/aircraft_tree.md).
+inline constexpr int kHangarSecret = kHangarFly + 4;
+inline constexpr int kHangarRows = kHangarFly + 5;
 [[nodiscard]] HangarRow hangar_row(int row) noexcept;
 
 struct Hangar {
@@ -33,7 +35,14 @@ struct Hangar {
     // Where the cursor last was in each column, to come back to.
     int left = 0;
     int right = kTreeSteps;
+    // The secret plane: whether its row shows (the front end says: unlocked, and on the US tab),
+    // whether it's the plane being looked at (it has no upgrades), and whether it's the one picked.
+    bool secret = false;
+    bool showing_secret = false;
+    bool secret_flying = false;
 };
+// Shows or hides the secret plane's row. `chosen`: it's the plane to fly; the hangar opens on it.
+void hangar_secret(Hangar& h, bool shown, bool chosen) noexcept;
 // The hangar as it opens: on the plane chosen to fly.
 [[nodiscard]] Hangar open_hangar(const NationProgress& n) noexcept;
 // Training's, on the plane the range setup flies (or the nation's first).

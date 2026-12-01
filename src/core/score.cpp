@@ -19,6 +19,9 @@ namespace {
 
 // A kill worth `base`, adding to the chain.
 void chain_add(RunScore& s, int base, const ScoreParams& p) noexcept {
+    if (!s.earns) {
+        return;
+    }
     s.chain = s.chain_s > 0.0f ? s.chain + 1 : 1;
     s.chain_s = p.chain_window_s;
     s.points +=
@@ -52,7 +55,7 @@ void score_tick(RunScore& s, const World& w, const ScoreParams& p, float dt) noe
             const Body& b = w.bodies[static_cast<std::size_t>(e.who)];
             if (e.by == 0) {
                 score_kill(s, plane_type(b.type).role, p);
-            } else { // your escort's: a share, and no part of your chain or tally
+            } else if (s.earns) { // your escort's: a share, and no part of your chain or tally
                 const int base =
                     plane_type(b.type).role == Role::Bomber ? p.bomber_points : p.fighter_points;
                 s.points +=

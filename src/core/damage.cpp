@@ -297,7 +297,7 @@ Part strike_part(const Body& b, HitSpot s, HitFrom from, const DamageParams& d, 
     case Zone::Engine:
         return engine_on_side(b, s.right);
     case Zone::Nose:
-        return Part::Engine;
+        return engine_on_side(b, s.right && d.engines_inboard);
     case Zone::Cockpit:
         return static_cast<int>(rng.next_below(100)) < d.side_cockpit_pilot_pct
                    ? Part::Cockpit
@@ -315,7 +315,7 @@ Part strike_part(const Body& b, HitSpot s, HitFrom from, const DamageParams& d, 
     const std::array<int, 4>& row = ahead ? d.ahead : d.astern;
     std::array<int, 4 + kGunners> w{row[0], row[1], row[2], row[3]};
     // A twin's engines are out on its wings, so what would be the nose's is fuselage.
-    const bool twin = b.damage.engines > 1;
+    const bool twin = b.damage.engines > 1 && !d.engines_inboard;
     if (twin) {
         w[2] += w[0];
         w[0] = 0;
@@ -340,8 +340,8 @@ Part strike_part(const Body& b, HitSpot s, HitFrom from, const DamageParams& d, 
     }
     const std::size_t at = drawn(w, rng);
     switch (at) {
-    case 0:
-        return Part::Engine;
+    case 0: // engines side by side in the body: either
+        return engine_on_side(b, d.engines_inboard && rng.next_below(2) != 0);
     case 1:
         return Part::Cockpit;
     case 2:

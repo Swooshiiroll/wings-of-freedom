@@ -27,8 +27,9 @@ constexpr std::array<const char*, kRangeFlakKinds> kFlakWords = {"off", "mg", "c
 // The training range's choices, one `training.name = value` line each.
 [[nodiscard]] std::string range_lines(const RangeSetup& r) {
     std::string out = "training.plane = ";
-    out += r.plane < 0 ? std::string("first")
-                       : std::string(plane_type(static_cast<PlaneId>(r.plane)).id);
+    // The secret plane is never saved: it isn't unlocked when the game next starts.
+    out += r.plane < 0 || plane_type(r.plane).secret ? std::string("first")
+                                                     : std::string(plane_type(r.plane).id);
     out += "\ntraining.upgrades =";
     for (int u = 0; u < kUpgrades; ++u) {
         if (has_upgrade(r.upgrades, static_cast<Upgrade>(u))) {
@@ -90,7 +91,8 @@ template <std::size_t N>
             return true;
         }
         PlaneId id{};
-        if (!find_plane(value, id) || plane_type(id).role != Role::Fighter) {
+        if (!find_plane(value, id) || plane_type(id).role != Role::Fighter ||
+            plane_type(id).secret) {
             return false;
         }
         r.plane = static_cast<int>(id);

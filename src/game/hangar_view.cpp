@@ -61,6 +61,8 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
         return {o.x + 8.0f, o.y + 22.0f, kPanelW - 16.0f, kRowH};
     case HangarKind::Plane:
         return {o.x + 8.0f, o.y + 48.0f + static_cast<float>(h.index) * kRowH, kLeftW, kRowH};
+    case HangarKind::Secret: // under the three planes
+        return {o.x + 8.0f, o.y + 48.0f + static_cast<float>(kTreeSteps) * kRowH, kLeftW, kRowH};
     case HangarKind::Upgrade:
         return {o.x + kRightX, o.y + 80.0f + static_cast<float>(h.index) * kUpgradeRowH, kRightW,
                 kUpgradeRowH};
@@ -82,6 +84,9 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
 
 // The plane's name without its maker: "P-12E", "HE 51B".
 [[nodiscard]] std::string short_name(PlaneId id) {
+    if (plane_type(id).secret) {
+        return "F-22A RAPTOR"; // "Lockheed Martin" is two words of maker
+    }
     const std::string_view name = plane_type(id).name;
     const auto space = name.find(' ');
     return upper(space == std::string_view::npos ? name : name.substr(space + 1));
@@ -201,8 +206,11 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
     }
     case HangarKind::Nation:
         return "LEFT/RIGHT: CHOOSE YOUR NATION";
+    case HangarKind::Secret:
+        return "FREE. NO POINTS ARE EARNED IN IT";
     case HangarKind::Fly:
-        return "FLY THE " + short_name(tree[static_cast<std::size_t>(n.flying)]);
+        return "FLY THE " + short_name(h.secret_flying ? PlaneId::F22A
+                                                       : tree[static_cast<std::size_t>(n.flying)]);
     case HangarKind::Reset:
         return h.confirm ? "PRESS ENTER AGAIN TO ERASE THIS NATION"
                          : "ERASE THIS NATION'S POINTS AND PLANES";
@@ -222,6 +230,8 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
     case HangarKind::Upgrade:
         return upgrade_row(hangar_row(h.row).index).count > 1 ? "ENTER: NONE, TIER 1, TIER 2"
                                                               : "ENTER: FIT OR REMOVE";
+    case HangarKind::Secret:
+        return "ENTER: PRACTISE IN THE F-22A";
     case HangarKind::Fly:
         return "NEXT: THE RANGE'S OPTIONS";
     case HangarKind::Reset:
@@ -289,22 +299,32 @@ void draw_hangar(SDL_Renderer* r, const Hangar& h, const NationProgress& n, Nati
         const PlaneId id = tree[static_cast<std::size_t>(step)];
         const bool owned = h.training || n.planes[static_cast<std::size_t>(step)].owned;
         // The plane whose upgrades show, marked.
-        if (step == h.step) {
+        if (step == h.step && !h.showing_secret) {
             text(r, rc.x, rc.y + 3.0f, ">", kTitle);
         }
         text(r, rc.x + 10.0f, rc.y + 3.0f, short_name(id), owned ? kText : kDim);
         SDL_Color c = kText;
         std::string s;
         if (h.training) {
-            s = step == chosen ? "CHOSEN" : "";
+            s = step == chosen && !h.secret_flying ? "CHOSEN" : "";
             c = kGood;
         } else {
             s = status(plane_state(n, step, rules.price), plane_price(step, rules.price), c);
             if (owned && n.flying == step) {
-                s = "FLYING";
+                s = h.secret_flying ? "OWNED" : "FLYING";
             }
         }
         right(r, rc.x + rc.w - 4.0f, rc.y + 3.0f, s, c);
+    }
+    if (h.secret) {
+        const SDL_FRect rc = row_rect(view_w, view_h, kHangarSecret);
+        if (h.showing_secret) {
+            text(r, rc.x, rc.y + 3.0f, ">", kTitle);
+        }
+        text(r, rc.x + 10.0f, rc.y + 3.0f, short_name(PlaneId::F22A), kText);
+        const char* s =
+            h.secret_flying ? (h.training ? "CHOSEN" : "FLYING") : (h.training ? "" : "FREE");
+        right(r, rc.x + rc.w - 4.0f, rc.y + 3.0f, s, kGood);
     }
     constexpr std::array<const char*, 3> kButtons{"FLY", "RESET PROGRESS", "QUIT"};
     for (int i = 0; i < 3; ++i) {
@@ -317,9 +337,10 @@ void draw_hangar(SDL_Renderer* r, const Hangar& h, const NationProgress& n, Nati
     }
 
     // The shown plane as fitted, and its upgrades.
-    const PlaneId shown = tree[static_cast<std::size_t>(h.step)];
-    const UpgradeSet fitted =
-        h.training ? range.upgrades : n.planes[static_cast<std::size_t>(h.step)].upgrades;
+    const PlaneId shown = h.showing_secret ? PlaneId::F22A : tree[static_cast<std::size_t>(h.step)];
+    const UpgradeSet fitted = h.showing_secret ? UpgradeSet{0}
+                              : h.training ? range.upgrades
+                                           : n.planes[static_cast<std::size_t>(h.step)].upgrades;
     const PlaneRules pr =
         fit_plane(shown, fitted, rules.flight, rules.damage, rules.scale, rules.upgrade);
     const float rx = o.x + kRightX;
@@ -327,7 +348,11 @@ void draw_hangar(SDL_Renderer* r, const Hangar& h, const NationProgress& n, Nati
     text(r, rx, o.y + 52.0f,
          speed_text(pr, rules.scale, units) + "  " + climb_text(pr, rules.scale, units), kText);
     text(r, rx, o.y + 64.0f, guns_text(pr, units) + "  BOMBS " + bombs_text(pr, units), kText);
-    for (int i = 0; i < kUpgradeRows; ++i) {
+    if (h.showing_secret) {
+        const SDL_FRect first = row_rect(view_w, view_h, kTreeSteps);
+        text(r, first.x + 2.0f, first.y + 3.0f, "NO UPGRADES", kDim);
+    }
+    for (int i = 0; !h.showing_secret && i < kUpgradeRows; ++i) {
         const Upgrade u = next_tier(fitted, i);
         const SDL_FRect rc = row_rect(view_w, view_h, kTreeSteps + i);
         const bool all = tiers_fitted(fitted, i) == upgrade_row(i).count;

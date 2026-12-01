@@ -75,7 +75,9 @@ TEST_CASE("Each plane flies by its real stats, scaled: top speed, climb, stall, 
         CHECK(pr.flight.turn_rate_deg_s == doctest::Approx(360.0f / t.turn_s * s.turn_factor));
         CHECK(pr.flight.dive_limit_u_s == doctest::Approx(pr.flight.max_level_u_s * 1.6f));
         CHECK(pr.flight.tank_s == doctest::Approx(t.endurance_h * s.tank_s_per_hour));
-        CHECK(pr.flight.ceiling_u == doctest::Approx(600.0f)); // 30,000 ft for every plane
+        // 30,000 ft for every plane but the secret one, which has its own.
+        CHECK(pr.flight.ceiling_u ==
+              doctest::Approx(t.ceiling_ft > 0.0f ? t.ceiling_ft / 50.0f : 600.0f));
     }
     // The design's game values (design/planes.md).
     CHECK(rules.planes[0].flight.max_level_u_s == doctest::Approx(150.0f).epsilon(0.01));

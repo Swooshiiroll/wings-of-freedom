@@ -14,6 +14,7 @@ namespace wof {
 struct LookParams {
     float scorch_fade_s = 30.0f;   // a bomb's scorch mark fades out over this long
     float zoom_at_ceiling = 0.25f; // the ground's size seen from the ceiling (design/planes.md)
+    float zoom_at_top = 0.1f;      // and from the highest any plane goes (the F-22's 65,000 ft)
 
     friend constexpr bool operator==(const LookParams&, const LookParams&) = default;
 };
@@ -45,8 +46,8 @@ struct Tuning {
 // damage.enemy_engine_share). 14: engines catch by chance, fires reach the wings, a stronger limp
 // mode and more wing damage from wing hits (damage.fire_*, hit.wing.*). 15: limp mode at half
 // power (damage.fire_limp_power). 16: gauge faults start earlier (cockpit.second_share,
-// third_share).
-inline constexpr int kTuningFormat = 16;
+// third_share). 17: the ground's size from 65,000 ft (look.zoom_at_top).
+inline constexpr int kTuningFormat = 17;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.

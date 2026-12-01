@@ -24,6 +24,9 @@ upgrades.
 - **Nation tab:** Up from the top of either column reaches it. There, Left/Right (or a click on its
   `<` or `>` half) go through the nations (United States and Germany so far). The other nation is
   the enemy. The game remembers the choice (`settings.txt`).
+- **A code** (owner, 2026-11-30): typing **RAPTOR** here, in either case and with no time limit,
+  unlocks the secret plane (`aircraft_tree.md`). A wrong letter or any other key starts over. The
+  letters keep their usual jobs while you type (A moves left).
 - **Below it:** Up/Down move within a column; Left/Right swap between the left column (planes,
   buttons) and the upgrades, returning to where you were in each.
 - **Campaign:** buying and flying as in `aircraft_tree.md`. Buttons: **Fly**, **Reset progress**,

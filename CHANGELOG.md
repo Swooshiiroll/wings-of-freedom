@@ -62,6 +62,7 @@ The lines below are in the order built; later ones replace earlier ones.
 - A plane you shoot down loses its arrow straight away, instead of keeping it while it falls.
 - The cockpit shows damage: cracked gauges that jitter, cut out and stick, bullet holes and torn metal on the panel, and when you're shot down a shattered canopy you can see through and a wrecked dashboard. Options: Cockpit damage (Full, Looks only, Off). `tuning.txt` format 9.
 - Shot down, the message strip now behaves like a broken LCD: its words jitter left and right, double, tear and flicker.
+- Something is hidden on the plane screen. The ground also keeps shrinking above 30,000 ft for planes that can go higher. `tuning.txt` format 17.
 - The RPM gauge now swings its whole range with the throttle: closed on the first tick, wide open on the last.
 - Options has a new Display page: zoom (the play area now starts one step further out; + and - change it in flight), fullscreen (remembered), units (moved there), a frame rate counter and VSync.
 - The airspeed dial reads to 600 mph (1,000 km/h), so fast dives no longer peg it at 300 mph.
