@@ -11,6 +11,7 @@ Claude, who implements.
 
 - **Planning** (plan mode: design rounds, bug triage, the plan itself): Opus 5.5, xhigh effort.
 - **Carrying out an approved plan:** Sonnet 5.5, high effort.
+- **Specialist subagents** (below): Opus, pinned in each agent's file (owner's choice, #177).
 
 This is automatic: the owner's Claude Code user settings use `opusplan`, which switches from Opus to
 Sonnet when a plan is approved, with the effort set per model. So plan in plan mode. If a session
@@ -94,26 +95,18 @@ Logs go to `out/`.
 
 ## Project-specific rules
 
+The rules for one directory are in its own CLAUDE.md: `src/core/CLAUDE.md` (no SDL or I/O,
+coordinates, integer-only ground), `src/game/CLAUDE.md` (pixel-perfect drawing, threads) and
+`tools/CLAUDE.md` (the art converters). Read them before working there.
+
 - **CI has two required checks, `check` and `build`** (no separate `unit-tests` check). `check`
   runs the unit tests only when a system or object changed (`tools/ci-scope.sh`); `build` covers the
   Linux and Windows builds.
-- **`src/core` has no SDL and no I/O.** The simulation lives there and is all the tests link, so a
-  host or headless server can run it for co-op later. The SDL3 front end is `src/game`.
 - **Players drive planes through per-tick input commands**, never by the front end changing state
   directly, and nothing may assume there is only one player.
 - **No platform-specific code** outside SDL: Windows and Linux now, Android kept possible.
 - **Gameplay numbers are (start) values** in a live-reloaded tuning file, tuned by playtest.
 - **Original art only.** Ultimate Air Combat is a style reference; nothing is copied from it.
-- **Pixel-perfect view:** the world is drawn 1:1 in art pixels into a render target the size of the
-  view, and shown at a whole-number scale (`core/view.hpp`). Never draw at a fractional scale.
-  The pure maths (projection, view fit, camera) stays in `src/core`.
-- **World and farmland coordinates differ.** The world is x east, y north, and the view looks
-  north (`core/iso.hpp`); the farmland has its own axes at 45° to that, so its fields look
-  isometric. Look up the ground under a world point with `farmland_of`, never with world x and y.
-- **Ground generation is integer-only** (hashes, no floats), so a seed gives the same farmland on
-  MSVC and GCC, as co-op clients will generate it themselves. The golden hash in
-  `tests/test_ground.cpp` pins it on both. If you change the generator on purpose, update the hash
-  in the same pull request and say why.
 - **Smoke run:** `WingsOfFreedom --shot out/shot.png` flies 120 ticks with no input, saves the view
   as a 1920 x 1080 PNG and exits. `--window`, `--plane ID` (or `--nation us|de`), `--upgrades LIST`,
   `--heading`, `--height`, `--pitch`, `--throttle`, `--at`, `--overlay`, `--wave N` and
@@ -130,5 +123,46 @@ Logs go to `out/`.
   (`core/view_xf.hpp`). The ground below is drawn at full size into its own target and shrunk
   smoothly (the one exception to pixel-perfect). Planes are never stretched: each size step is
   baked as pixel art, in the background, and only until it's ready is the nearest one stretched.
-- **`std::thread` (the sprite baker) uses only the pure core functions;** SDL textures are made
-  on the main thread.
+
+## Specialist agents
+
+Six subagents in `.claude/agents/` (#177). The main session dispatches them; they never talk to
+the owner.
+
+| Agent | Area |
+|---|---|
+| `wof-plane` | Everything on a plane: its block model, paint, markings, damage wear; new planes |
+| `wof-dashboard` | The dashboard's code-drawn parts; converts a PSD the owner hands over |
+| `wof-texture` | How the ground looks, the cockpit damage art, effects |
+| `wof-map` | The ground generator, the battle area's layout, mission maps, new theatres |
+| `wof-npc` | Enemy and escort pilots, waves, gunners, flak: behaviour, new types, tuning, balance |
+| `wof-reviewer` | Read-only: checks a diff against this file's rules |
+
+**The main session:**
+
+1. Runs the design rounds and gets the spec confirmed (agents can't ask the owner).
+2. Owns git, `gh`, the board, `CHANGELOG.md` and the pull request.
+3. Dispatches one agent at a time in the same worktree, giving it the issue number or the spec.
+   Two agents run at once only when their files don't overlap.
+4. Takes an agent's open questions to the owner, and sends the answers back. It never answers
+   them itself.
+5. Runs `wof-reviewer` on the diff before every pull request, and fixes or reports what it finds.
+6. Keeps the work outside the five areas itself: flight, damage, weapons, the base, menus, the
+   hangar, settings.
+
+**Every area agent:**
+
+- **Works only from a confirmed spec.** A gap, or a choice the spec doesn't make, stops the work:
+  it returns the question instead of guessing.
+- **Edits only the files it owns** (listed in its file), and may read anything. Small wiring in
+  shared files (`src/game/main.cpp`, `src/core/tuning.cpp`, `tests/CMakeLists.txt`, the tree and
+  the hangar) is allowed, and each edit is listed in its report.
+- **Reads first** this file, the CLAUDE.md of each directory it touches, and its design docs.
+- **Tests:** every behaviour change adds or updates unit tests. It runs `tools/dev.sh check` and
+  `tools/dev.sh test` (or `tools/dev.ps1`) and fixes what fails.
+- **Looks at its work:** visual changes are checked with `--shot` and `--sprite-sheet` PNGs (see
+  Smoke run) saved in `out/agents/<agent>/`, then looked at, and redone until right.
+- **Never** runs git or `gh`, edits the owner's PSD art or the PNGs converted from it, or copies
+  anything from Ultimate Air Combat.
+- **Reports:** files changed; which spec points are done and which are left; checks run and their
+  results; screenshot paths; wiring edits outside its area; open questions.

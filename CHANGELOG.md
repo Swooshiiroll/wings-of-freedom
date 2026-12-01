@@ -58,6 +58,7 @@ The lines below are in the order built; later ones replace earlier ones.
 - v0.1 window and camera: 480x270 pixel art at whole-number scales (more world on uneven screens), the isometric farmland, and a camera that follows a stand-in plane; live tuning file and screenshot tools.
 - Project set up: CI (check, unit tests, test build), tag releases, issue and pull request templates.
 - Board and workflow page links.
+- Development: specialist Claude agents for planes, the dashboard, textures and effects, maps, and enemy pilots, plus a rules reviewer run before every pull request; area rules now live in `src/core`, `src/game` and `tools` CLAUDE.md files.
 - Fixed: clicking a menu value's < arrow now goes to the previous choice (it went to the next).
 - Fixed: stalling with the engine off or throttled back could leave a plane hanging in the air (the P-36A and Bf 109B), or never recovering. Every plane now falls, picks up speed and recovers.
 - A title screen: Campaign (Escalation), Multiplayer (in development), Training, Options and Exit. The nation screen is now a tab on the plane screen (remembered), whose columns Left/Right swap. Training starts from the title on the same screen with everything free, then Training Options. The pause menu has Main menu.
