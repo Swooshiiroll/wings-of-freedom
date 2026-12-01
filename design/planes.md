@@ -306,9 +306,12 @@ check; the real ones are classified, vary by source, or don't apply at this scal
 - **A jet:** constant thrust up to its top speed, where a propeller gives constant power.
 - **Its engines** are hit along the body and from either side, not out on the wings. Losing one
   leaves half the thrust.
-- **The model:** blocky and original, with no national markings: clipped diamond wings, a chined
-  nose, slanted intakes, a gold bubble canopy, twin canted fins, big tailplanes reaching past two
-  flat nozzles.
-- **In the game's style** (owner, 2026-11-30): flat colours like the other planes (three greys and
-  the gold canopy, a red glow in the nozzles), and sized like a fighter rather than to scale, so
-  it is nearly as small a target as they are.
+- **The model:** blocky and original, with no national markings, shaped from a three-view of the
+  real aircraft (owner, 2026-12-01: it should show the real likeness): diamond wings swept 42
+  degrees in front, the trailing edge angling forward to clipped tips; six-sided tailplanes;
+  trapezoid fins canted 28 degrees; a chined nose and a rounded bubble canopy; a deep body with
+  parallelogram intakes leaning in toward the keel; two flat nozzles.
+- **True size** (owner, 2026-12-01), so it is a bigger target than the other fighters (size 1.6).
+  Hit zones and the damage diagram follow the shape.
+- **In the game's style** (owner, 2026-11-30): flat colours like the other planes: three greys
+  with a dark belly, a gold canopy and a red glow in the nozzles.

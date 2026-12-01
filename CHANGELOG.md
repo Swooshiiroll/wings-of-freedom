@@ -50,7 +50,8 @@ The lines below are in the order built; later ones replace earlier ones.
 - Less drag: level flight needs a third of full power (it took about half), speed bleeds off more slowly, and top speed and climb are unchanged. Limp mode gives 35% of a healthy engine, whatever the damage, enough to hold level. `tuning.txt` is format 19.
 - Turning follows the bank: the plane rolls into a turn and out of it, and reversing passes through level first.
 - Fixed: Hard auto-targeting takes hold again while you steer onto a target; hold a key away from the target to take the plane back.
-- What's hidden on the plane screen now has its own cockpit, and sits with the other fighters in size and colour. The controls menu has a new key for it: Radar range (V).
+- What's hidden on the plane screen is now shaped like the real thing, with depth to it, at its true size.
+- What's hidden on the plane screen now has its own cockpit. The controls menu has a new key for it: Radar range (V).
 - Hold Space while turning for a tighter turn: 50% faster with a harder bank, at the cost of speed.
 - The bomb sight's ring now lies flat on the ground instead of facing the screen.
 - When your locked enemy is shot down, the lock moves to the closest enemy (it used to take the one nearest your nose).

@@ -58,9 +58,10 @@ struct Block {
 [[nodiscard]] std::vector<Block> p36_model();
 [[nodiscard]] std::vector<Block> bf109_model();
 
-// The Lockheed Martin F-22A (the secret plane): clipped diamond wings, a chined nose, slanted
-// intakes, a gold bubble canopy, twin fins canted outward and big tailplanes past two glowing
-// nozzles, in a few flat greys like the other fighters. About 23 u across and 33 u long.
+// The Lockheed Martin F-22A (the secret plane), shaped from a three-view of the real one at its
+// true size: swept diamond wings, six-sided tailplanes, canted fins, a chined nose, a gold bubble
+// canopy, a deep body with parallelogram intakes, and two glowing nozzles. Flat greys with a dark
+// belly, like the other fighters. About 35 u across and 49 u long.
 [[nodiscard]] std::vector<Block> f22_model();
 
 // The bombers (design/flight.md, Bombers), twin-engined and about twice a fighter across: the B-6A

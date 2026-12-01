@@ -1,4 +1,5 @@
 #include "core/fighter.hpp"
+#include "core/hitbox.hpp"
 #include "core/raster.hpp"
 
 #include <algorithm>
@@ -412,7 +413,7 @@ TEST_CASE("Bombers fit their double cells at every pose and size, and are about 
     }
 }
 
-TEST_CASE("The F-22 sits with the other fighters: their size and a few flat colours") {
+TEST_CASE("The F-22 is its true size and shape, in a few flat colours") {
     const auto widest = [](ModelId id) {
         float w = 0.0f;
         for (const Block& b : plane_model(id)) {
@@ -422,8 +423,26 @@ TEST_CASE("The F-22 sits with the other fighters: their size and a few flat colo
         }
         return w;
     };
-    CHECK(widest(ModelId::F22) < widest(ModelId::P36) * 1.1f);
-    CHECK(widest(ModelId::F22) > widest(ModelId::P26) * 0.9f);
+    float nose = 0.0f;
+    float tail = 0.0f;
+    float belly = 0.0f;
+    for (const Block& b : plane_model(ModelId::F22)) {
+        for (const Vec3& c : b.corners) {
+            nose = std::max(nose, c.y);
+            tail = std::min(tail, c.y);
+            belly = std::min(belly, c.z);
+        }
+    }
+    // The real one is 44 ft 6 in across and 62 ft 1 in long, and the P-36 37 ft 4 in across.
+    CHECK(widest(ModelId::F22) * 2.0f / (nose - tail) == doctest::Approx(0.717).epsilon(0.03));
+    CHECK(widest(ModelId::F22) / widest(ModelId::P36) == doctest::Approx(1.19).epsilon(0.05));
+    CHECK(plane_type(PlaneId::F22A).size == doctest::Approx(1.6f));
+    CHECK(belly < -2.0f); // a deep body, not a flat plate
+    // Hits follow what's drawn: the wing's from its leading root to its trailing edge.
+    const WingShape& wings = wing_shape(ModelId::F22);
+    CHECK(wings.span == doctest::Approx(widest(ModelId::F22)));
+    CHECK(wings.front == doctest::Approx(2.9f));
+    CHECK(wings.back == doctest::Approx(-15.35f));
     std::vector<Rgb8> colours;
     bool glow = false;
     for (const Block& b : plane_model(ModelId::F22)) {
