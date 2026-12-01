@@ -131,5 +131,4 @@ scale (`planes.md`), far beyond anything else, and kept out of the campaign's ec
 - **No points** are earned or banked in it. Kills still count.
 - **No upgrades**, in the hangar, at base or in training.
 - It's outside both trees, so no enemy flies it.
-- Its dashboard is the usual one for now (the airspeed needle pegs at 600 mph). A glass-cockpit
-  jet panel follows, after its pictures are approved.
+- Its dashboard is its own glass-cockpit **jet panel**, with a radar (`jet_panel.md`).

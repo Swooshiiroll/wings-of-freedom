@@ -308,5 +308,7 @@ check; the real ones are classified, vary by source, or don't apply at this scal
   leaves half the thrust.
 - **The model:** blocky and original, with no national markings: clipped diamond wings, a chined
   nose, slanted intakes, a gold bubble canopy, twin canted fins, big tailplanes reaching past two
-  flat nozzles. Its two-tone greys are painted in angled shapes, with pale leading edges (owner,
-  2026-11-30: "more detail to make it look more like an F-22").
+  flat nozzles.
+- **In the game's style** (owner, 2026-11-30): flat colours like the other planes (three greys and
+  the gold canopy, a red glow in the nozzles), and sized like a fighter rather than to scale, so
+  it is nearly as small a target as they are.

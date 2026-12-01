@@ -1,6 +1,7 @@
 #include "core/dashboard_art.hpp"
 
 #include <cstddef>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <initializer_list>
@@ -11,6 +12,7 @@
 
 #include "core/cockpit_damage.hpp"
 #include "core/hash.hpp"
+#include "core/panel_painter.hpp"
 #include "core/radar.hpp"
 #include "core/world.hpp"
 
@@ -368,4 +370,30 @@ TEST_CASE("The jet's cracks land only on its screens; the pre-war panel's never 
                                  Gauge::Target, Gauge::Tach, Gauge::Clock, Gauge::Radar});
     CHECK(war.count(Gauge::Radar) == 0);
     CHECK(war.size() == 14);
+}
+
+TEST_CASE("The speed and altitude tapes always show a number beside the readout") {
+    const ArtLayout layout = jet_layout();
+    const ArtPictures art = stand_in(layout);
+    // The pixels of lettering in a tape's number column, clear of the boxed value in the middle.
+    const auto lettering = [&layout](const Canvas& c, const char* face, int from_x, int to_x) {
+        const ArtRect r = *layout.find(face);
+        const int mid = r.y + 24;
+        int count = 0;
+        for (int y = r.y + 9; y <= r.y + r.h - 12; ++y) {
+            for (int x = r.x + from_x; x < r.x + to_x; ++x) {
+                count += std::abs(y - mid) > 6 && c.at(x, y) == kInk ? 1 : 0;
+            }
+        }
+        return count;
+    };
+    PanelState s = jet_state();
+    for (int step = 0; step < 200; ++step) {
+        CAPTURE(step);
+        s.speed_mph = 400.0f + static_cast<float>(step) * 1.7f;
+        s.height_u = 200.0f + static_cast<float>(step) * 0.9f;
+        const Canvas c = jet_painted(s, art);
+        CHECK(lettering(c, "speed_face", 4, 22) > 0);
+        CHECK(lettering(c, "alt_face", 14, 33) > 0);
+    }
 }

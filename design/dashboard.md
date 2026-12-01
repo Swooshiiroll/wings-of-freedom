@@ -1,7 +1,8 @@
 # The cockpit dashboard
 
 Gauges and indicators on an instrument panel across the bottom of the screen. Agreed with the owner
-on 2026-11-27; it replaces v0.1's temporary text readout and pitch ladder.
+on 2026-11-27; it replaces v0.1's temporary text readout and pitch ladder. The secret F-22 has its
+own glass-cockpit panel instead (`jet_panel.md`); this page is the pre-war one.
 
 ## Styles follow the era
 

@@ -95,6 +95,7 @@ Keyboard first. Every action can be rebound in the controls menu, and bindings a
 | Zoom the play area in / out | + / - |
 | Next wave (once it's offered; see Waves) | N |
 | Next target (the targeting gauge, `dashboard.md`) | T |
+| Radar range (the jet's radar, `jet_panel.md`) | V |
 | Pause menu | Esc |
 
 Arrows, Z, X and C since 2026-11-29 (owner): saved bindings of the old scheme were replaced once.

@@ -282,7 +282,7 @@ void speed_tape(const PanelState& s, Painter& p) {
     const float knots =
         std::max(0.0f, knots_of(s.speed_mph) + jitter_of(s, Gauge::Airspeed) * 2.0f +
                            scrambled(s, 2, 200.0f));
-    const Tape tape{knots, 0.2f, 25, 50, 2000};
+    const Tape tape{knots, 0.26f, 25, 50, 2000}; // 13 px a number: one always shows
     const int mid = r.y + 24;
     for (int v = 0; v <= tape.top; v += tape.tick) {
         const int y =
@@ -292,7 +292,7 @@ void speed_tape(const PanelState& s, Painter& p) {
         }
         const bool major = v % tape.major == 0;
         c.fill({r.x + r.w - (major ? 8 : 6), y, major ? 5 : 3, 1}, major ? kInk : kDimInk);
-        if (major && std::abs(y - mid) > 7) { // never half under the readout
+        if (major && std::abs(y - mid) > 6) {
             c.text(r.x + 5, y - 2, std::to_string(v), kInk);
         }
     }
@@ -315,7 +315,7 @@ void alt_tape(const PanelState& s, Painter& p) {
     const float feet =
         std::max(0.0f, s.height_u * kFeetPerU + jitter_of(s, Gauge::Altimeter) * 40.0f +
                            scrambled(s, 3, 3000.0f));
-    const Tape tape{feet, 0.013f, 500, 1000, 70000}; // the next thousands fit above and below
+    const Tape tape{feet, 0.013f, 500, 1000, 70000}; // 13 px a number, likewise
     const int mid = r.y + 24;
     for (int v = 0; v <= tape.top; v += tape.tick) {
         const int y =
@@ -325,7 +325,7 @@ void alt_tape(const PanelState& s, Painter& p) {
         }
         const bool major = v % tape.major == 0;
         c.fill({r.x + 3, y, major ? 5 : 3, 1}, major ? kInk : kDimInk);
-        if (major && std::abs(y - mid) > 7) { // never half under the readout
+        if (major && std::abs(y - mid) > 6) {
             const std::string t = std::to_string(v / 1000) + "K";
             c.text(r.x + r.w - 4 - text_width(t), y - 2, t, kInk);
         }
