@@ -44,8 +44,8 @@ struct FallParams {
     float spin_up_s = 2.0f;         // every rotation winds up from nothing over this long
     float nose_rate_deg_s = 60.0f;  // how fast the drawn nose swings onto the path as seen
     float pilot_roll_deg_s = 30.0f; // a killed pilot: slowly rolling
-    float wing_roll_deg_s = 120.0f; // a lost wing: rolls toward it, its path turning that way
-    float wing_turn_deg_s = 145.0f;
+    float wing_roll_deg_s = 120.0f; // a lost wing: rolls toward it, its path drifting that way
+    float wing_turn_deg_s = 14.0f;
     float tail_flip_deg_s = 90.0f; // a lost tail: flips end over end, swings round and rolls
     float tail_roll_deg_s = 75.0f;
     float tail_yaw_deg_s = 60.0f;

@@ -122,6 +122,9 @@ inline constexpr std::uint32_t kSoot = 0xff261f1au;     // charred skin
 // going slowly over is smooth) and 15 of bank.
 inline constexpr float kTumblePitchStepDeg = 5.0f;
 inline constexpr float kTumbleBankStepDeg = 15.0f;
+// A tail-less plane's end-over-end flip is drawn in these coarser pitch steps, as chunky as the
+// roll, so it reads like the other falls (owner, 2026-12-01).
+inline constexpr float kTumbleFlipStepDeg = 15.0f;
 struct TumbleKey {
     int heading = 0; // 0..31
     int pitch = 0;   // 0..71, from level
@@ -129,7 +132,9 @@ struct TumbleKey {
 
     friend constexpr bool operator==(const TumbleKey&, const TumbleKey&) = default;
 };
-[[nodiscard]] TumbleKey tumble_key(const Pose& pose) noexcept;
+// `pitch_step_deg`: a multiple of kTumblePitchStepDeg to snap the pitch to.
+[[nodiscard]] TumbleKey tumble_key(const Pose& pose,
+                                   float pitch_step_deg = kTumblePitchStepDeg) noexcept;
 [[nodiscard]] Pose tumble_pose(const TumbleKey& key) noexcept;
 
 } // namespace wof

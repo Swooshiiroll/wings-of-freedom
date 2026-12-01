@@ -101,7 +101,9 @@ SDL_Texture* PlaneSprites::posed(ModelId id, std::uint32_t parts, int step, cons
     // Going down, any way up; in control, the atlas's own poses.
     const bool falling = b.damage.going_down;
     // A falling plane's nose is drawn along the path as seen, not at its real dive.
-    const TumbleKey tumbling = tumble_key({b.heading_deg, b.damage.nose_deg, b.bank_deg});
+    const TumbleKey tumbling =
+        tumble_key({b.heading_deg, b.damage.nose_deg, b.bank_deg},
+                   b.damage.fall == Fall::Tail ? kTumbleFlipStepDeg : kTumblePitchStepDeg);
     const Cell c = cell_of(b);
     const int a1 = falling ? tumbling.heading : c.column;
     const int a2 = falling ? tumbling.pitch : c.row;

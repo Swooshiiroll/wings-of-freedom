@@ -470,13 +470,15 @@ void tongues(Sprite& s, const std::vector<float>& depth, const Fire& f, const Po
 
 } // namespace
 
-TumbleKey tumble_key(const Pose& pose) noexcept {
+TumbleKey tumble_key(const Pose& pose, float pitch_step_deg) noexcept {
     const auto step = [](float deg, float size) {
         const int steps = static_cast<int>(360.0f / size);
         const int i = static_cast<int>(std::lround(deg / size)) % steps;
         return i < 0 ? i + steps : i;
     };
-    return {heading_index(pose.heading_deg), step(pose.pitch_deg, kTumblePitchStepDeg),
+    // Snapped to the asked step, then counted in the key's fine ones.
+    const float pitch = std::round(pose.pitch_deg / pitch_step_deg) * pitch_step_deg;
+    return {heading_index(pose.heading_deg), step(pitch, kTumblePitchStepDeg),
             step(pose.bank_deg, kTumbleBankStepDeg)};
 }
 

@@ -164,8 +164,8 @@ TEST_CASE("A lost wing: the plane noses down and rolls toward it, controls dead,
     CHECK(b.rounds.empty());
     CHECK(a.bodies[0].bank_deg < -25.0f);    // the left side dropping
     CHECK(a.bodies[0].pitch_deg < -25.0f);   // nosing down
-    CHECK(a.bodies[0].heading_deg > 270.0f); // turning left of north
-    CHECK(a.bodies[0].heading_deg < 345.0f);
+    CHECK(a.bodies[0].heading_deg > 340.0f); // drifting left of north
+    CHECK(a.bodies[0].heading_deg < 359.0f);
     run(a, InputCommand{}, 60 * kTicksPerSecond, r);
     CHECK(a.bodies[0].outcome == Outcome::ShotDown);
 }
@@ -239,33 +239,37 @@ TEST_CASE("The drawn nose follows the path as seen, swinging onto it no faster t
     CHECK(b.damage.nose_deg > b.pitch_deg + 15.0f); // far shallower than the real dive
 }
 
-TEST_CASE("A lost wing spirals toward it, about once from the start height, tightening") {
+TEST_CASE("A lost wing drifts toward it, about 35 degrees on the way down from the start height") {
     const Rules r;
-    World w = with_plane(r, r.flight.start_height_u);
-    apply_hit(w.bodies[0], Part::LeftWing, 40.0f, r.damage);
-    float turned = 0.0f;
-    for (int i = 0; i < 60 * kTicksPerSecond && w.bodies[0].outcome == Outcome::Flying; ++i) {
-        const float before = w.bodies[0].damage.course_deg;
-        run(w, InputCommand{}, 1, r);
-        turned += std::remainder(w.bodies[0].damage.course_deg - before, 360.0f);
+    for (const Part wing : {Part::LeftWing, Part::RightWing}) {
+        World w = with_plane(r, r.flight.start_height_u);
+        apply_hit(w.bodies[0], wing, 40.0f, r.damage);
+        float turned = 0.0f;
+        for (int i = 0; i < 60 * kTicksPerSecond && w.bodies[0].outcome == Outcome::Flying; ++i) {
+            const float before = w.bodies[0].damage.course_deg;
+            run(w, InputCommand{}, 1, r);
+            turned += std::remainder(w.bodies[0].damage.course_deg - before, 360.0f);
+        }
+        const float toward = wing == Part::LeftWing ? -turned : turned;
+        CHECK(toward > 25.0f);
+        CHECK(toward < 50.0f);
     }
-    CHECK(turned < -300.0f);
-    CHECK(turned > -440.0f);
+}
 
-    World high = with_plane(r, 500.0f);
-    apply_hit(high.bodies[0], Part::LeftWing, 40.0f, r.damage);
-    const auto radius = [&] {
-        const Body before = high.bodies[0];
-        run(high, InputCommand{}, 1, r);
-        const Body& b = high.bodies[0];
-        const float turn =
-            std::remainder(b.damage.course_deg - before.damage.course_deg, 360.0f) * kRad;
-        return std::hypot(b.x - before.x, b.y - before.y) / std::abs(turn);
-    };
-    run(high, InputCommand{}, 2 * kTicksPerSecond, r); // wound up
-    const float wide = radius();
-    run(high, InputCommand{}, 2 * kTicksPerSecond, r);
-    CHECK(radius() < 0.85f * wide);
+TEST_CASE("A lost tail twists left or right, about half the time each") {
+    const Rules r;
+    int right = 0;
+    for (int i = 0; i < 1000; ++i) {
+        Body b = new_plane(r, PlaneId::P26A, 900.0f + 0.7f * static_cast<float>(i),
+                           2400.0f - 0.3f * static_cast<float>(i), 0.0f);
+        b.z = 200.0f;
+        apply_hit(b, Part::Tail, 30.0f, r.damage);
+        REQUIRE(b.damage.fall == Fall::Tail);
+        REQUIRE(std::abs(b.damage.spin) == 1.0f);
+        right += b.damage.spin > 0.0f ? 1 : 0;
+    }
+    CHECK(right > 440);
+    CHECK(right < 560);
 }
 
 TEST_CASE("A lost tail flips, swings round one way and rolls slowly, falling along its course") {

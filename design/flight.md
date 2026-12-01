@@ -307,8 +307,8 @@ Damage (PR 4) and enemies (PR 6) come after weapons, so there are practice targe
   |---|---|---|---|---|
   | Engines all shot out | 0.75 | -17° at 2 s, -39° at 5 s | wings level | enemies only |
   | The pilot killed | 0.55 | -15° at 1 s, -30° at 2 s | slowly rolling (**30°/s**) | every plane |
-  | A wing shot off | none | -33° at 1 s, -66° at 3 s, turning toward the lost wing | rolls toward it (**120°/s**); the path turns at up to **145°/s**, a spiral of about one turn from 8,000 ft | every plane |
-  | The tail cut away | none | as the wing, straight on | flips end over end (**90°/s**), its heading swings one way (**60°/s**), rolls (**75°/s**): no elevator or rudder, the ailerons still there | every plane |
+  | A wing shot off | none | -33° at 1 s, -66° at 3 s, drifting toward the lost wing | rolls toward it (**120°/s**); the path turns at up to **14°/s**, about 35° from 8,000 ft (owner, 2026-12-01: a drift, not a spiral) | every plane |
+  | The tail cut away | none | as the wing, straight on | flips end over end (**90°/s**), its heading swings (**60°/s**) and it rolls (**75°/s**), **left or right 50/50**: no elevator or rudder, the ailerons still there. The flip is drawn every **15°** (other falls step pitch every 5°) | every plane |
 
   - **The spin winds up:** every rate rises evenly from nothing over **2 s**, and starts again
     when a worse fall takes over.

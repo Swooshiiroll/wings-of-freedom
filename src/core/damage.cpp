@@ -2,10 +2,13 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <numbers>
 
+#include "core/hash.hpp"
 #include "core/iso.hpp"
 
 namespace wof {
@@ -58,10 +61,21 @@ void go_down(Body& b, Fall fall, Outcome cause, float spin) noexcept {
     b.engine_on = false;
 }
 
+// Which way a tail-less plane twists, left or right evenly. Drawn from exactly where it was when
+// the tail went, so it needs no generator and the same flight always falls the same way.
+[[nodiscard]] float tail_spin(const Body& b) noexcept {
+    const auto bits = [](float v) {
+        return static_cast<std::uint64_t>(std::bit_cast<std::uint32_t>(v));
+    };
+    const std::uint64_t h = splitmix64(splitmix64(bits(b.x) << 32u | bits(b.y)) ^
+                                       (bits(b.z) << 32u | bits(b.heading_deg)));
+    return (h >> 63u) != 0u ? 1.0f : -1.0f;
+}
+
 void hit_tail(Body& b, float damage) noexcept {
     b.damage.tail = std::max(0.0f, b.damage.tail - damage);
     if (b.damage.tail <= 0.0f) {
-        go_down(b, Fall::Tail, Outcome::ShotDown, b.damage.spin);
+        go_down(b, Fall::Tail, Outcome::ShotDown, tail_spin(b));
     }
 }
 
