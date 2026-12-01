@@ -21,7 +21,7 @@ square of farmland, north straight up.
 - **Flying:** throttle, climb and dive, stalls, fuel, a 30,000 ft ceiling, damage part by part.
 - **A cockpit dashboard**, and a pause menu with key rebinding and aim options.
 
-**Keys:** Left/Right turn, Up dive, Down climb, Shift/Ctrl throttle, Space tight turn, Z guns, X bombs, C switch
+**Keys:** Left/Right turn, Up dive, Down climb, Shift/Ctrl throttle, Space maneuver, Z guns, X bombs, C switch
 heavy weapon, F fire extinguisher, N next wave (when offered), T next target, P SOS, + / - zoom, Esc menu. **Updating:** run `update-game.cmd` (Windows) or `update-game.sh` (Linux, Steam
 Deck) in the game's folder.
 
@@ -114,3 +114,4 @@ The lines below are in the order built; later ones replace earlier ones.
 - v0.1 window and camera: 480x270 pixel art at whole-number scales (more world on uneven screens), the isometric farmland, and a camera that follows a stand-in plane; live tuning file and screenshot tools.
 - Project set up: CI (check, unit tests, test build), tag releases, issue and pull request templates.
 - Board and workflow page links.
+- The Space turn is now called **Maneuver**, and while you hold it the plane rolls twice as fast, so swapping sides is quicker. `tuning.txt` is format 23.

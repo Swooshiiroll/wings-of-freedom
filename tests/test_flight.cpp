@@ -481,6 +481,24 @@ TEST_CASE("A stall's drop eases in, and still wins over held climb") {
     CHECK(b.pitch_deg < 5.0f); // level within a second and a half
 }
 
+TEST_CASE("Holding Maneuver rolls twice as fast, so swapping sides takes half as long") {
+    const FlightParams p;
+    InputCommand left = cmd(-127, 0);
+    left.tight = true;
+    Body b = airborne(150.0f, 1.0f);
+    b.bank_deg = p.tight_bank_deg; // hard right
+    const Aero a = aero_of(p);
+    for (int i = 0; i < kTicksPerSecond / 2; ++i) {
+        fly(b, left, p, a, kTickSeconds);
+    }
+    CHECK(b.bank_deg == doctest::Approx(-p.tight_bank_deg)); // hard left in half a second
+    // Without it, a normal turn's swap takes as long as before.
+    Body plain = airborne(150.0f, 1.0f);
+    plain.bank_deg = p.bank_deg;
+    fly_for(plain, cmd(-127, 0), 0.25f, p);
+    CHECK(plain.bank_deg == doctest::Approx(0.0f).epsilon(0.01));
+}
+
 TEST_CASE("A turn raises the stall speed by the square root of its load") {
     const FlightParams p;
     const float level = stall_speed_at(p, 0.0f, 100.0f);

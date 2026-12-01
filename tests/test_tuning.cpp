@@ -88,7 +88,7 @@ TEST_CASE("An old tuning file's stand-in keys are reported, and the rest still l
 
 TEST_CASE("The file says its format; files from before real planes are format 1") {
     const std::string text = to_tuning(Tuning{});
-    CHECK(text.find("format = 22\n") != std::string::npos);
+    CHECK(text.find("format = 23\n") != std::string::npos);
     CHECK(text.find("damage.fall_wing_turn_deg_s = 14\n") != std::string::npos);
     CHECK(text.find("damage.fall_wing_roll_deg_s = 120\n") != std::string::npos);
     CHECK(text.find("damage.fall_tail_yaw_deg_s = 60\n") != std::string::npos);
@@ -122,6 +122,7 @@ TEST_CASE("The file says its format; files from before real planes are format 1"
     CHECK(19 < kTuningFormat); // and pre.55's (the old crash falls)
     CHECK(20 < kTuningFormat); // and pre.56's (the old stall rules)
     CHECK(21 < kTuningFormat); // and pre.57's (the tight wing spiral)
+    CHECK(22 < kTuningFormat); // and pre.58's (no Maneuver roll)
     CHECK(text.find("flight.level_power = ") != std::string::npos);
     CHECK(text.find("damage.enemy_engine_share = 0.625\n") != std::string::npos);
     CHECK(text.find("hit.behind.tail = 25\n") != std::string::npos);

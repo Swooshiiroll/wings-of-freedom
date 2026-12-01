@@ -219,7 +219,7 @@ const char* action_name(Action a) noexcept {
     case Action::Sos:
         return "SOS";
     case Action::TightTurn:
-        return "Tight turn";
+        return "Maneuver";
     case Action::RadarRange:
         return "Radar range";
     }

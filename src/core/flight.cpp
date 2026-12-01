@@ -266,7 +266,9 @@ void fly(Body& b, const InputCommand& in, const FlightParams& p, const Aero& a, 
     const float turn_in = axis(cmd.turn) * control;
     const bool tight = cmd.tight && cmd.turn != 0 && !b.stalled;
     const float bank = tight ? p.tight_bank_deg : p.bank_deg;
-    b.bank_deg = approach(b.bank_deg, axis(cmd.turn) * bank, p.bank_rate_deg_s * dt);
+    // Held, Maneuver rolls faster too, turning or levelling out.
+    const float roll = p.bank_rate_deg_s * (cmd.tight && !b.stalled ? p.maneuver_roll : 1.0f);
+    b.bank_deg = approach(b.bank_deg, axis(cmd.turn) * bank, roll * dt);
     b.heading_deg = wrap_heading(b.heading_deg + turn_lean(b.bank_deg, p) * control *
                                                      turn_rate(p, b.speed_u_s) * h.turn_share * dt);
 

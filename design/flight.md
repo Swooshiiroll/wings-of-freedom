@@ -73,10 +73,12 @@ shop, pilots, saving, other planes and eras, trucks and tanks, sound, gamepad, c
 - **The window** opens at the largest whole multiple of 480x270 that fits the screen (1440x810 on
   a 1080p screen). **F11** toggles fullscreen, which is remembered.
 
-**Tight turn** (owner, 2026-11-30): holding Space with a turn turns **50% faster** and banks to
-**60°**, and bleeds speed off (about a quarter over a full circle at full throttle; with the
-throttle low you can stall). A stalled wing can't. Space alone does nothing, climbing and diving
-are unchanged, and only players do it (`flight.tight_*`).
+**Maneuver** (owner, 2026-11-30; renamed from the tight turn and given quicker rolling,
+2026-12-01): holding Space with a turn turns **50% faster** and banks to **60°**, and bleeds speed
+off (about a quarter over a full circle at full throttle; turning slow you can stall). While it's
+held the plane also **rolls twice as fast**, so hard left to hard right takes about half a second
+(`flight.maneuver_roll`). A stalled wing can't. Without a turn Space only quickens the levelling
+out; climbing and diving are unchanged, and only players do it (`flight.tight_*`).
 
 ## Controls
 
@@ -85,7 +87,7 @@ Keyboard first. Every action can be rebound in the controls menu, and bindings a
 | Action | Default key |
 |---|---|
 | Turn left / right | Left / Right |
-| Turn tighter (held with a turn) | Space |
+| Maneuver: turn tighter and roll faster (held) | Space |
 | Dive / climb | Up / Down |
 | Throttle up / down | Shift / Ctrl |
 | Fire guns | Z |
@@ -148,13 +150,13 @@ The simulation runs at a fixed **60 ticks per second**.
   Rolling shows a pose every **15°**, each for the same time (owner, 2026-11-30).
 - **Turning** (owner, 2026-12-01): the turn keys roll the plane, at **120°/s** to **30°** of bank,
   and it turns as far as it's banked. So a turn starts and stops over about a quarter second, and
-  reversing one passes through level (about half a second). Held tight (Space) it rolls on to
+  reversing one passes through level (about half a second). With Maneuver (Space) it rolls on to
   **60°**, turning up to half as fast again. Auto-targeting leads the aim point to make up for the roll.
 - **Throttle:** 0-100% in steps while Shift/Ctrl is held, at **50% per second**.
 - **Stall speed** (owner, 2026-12-01: flying is built around it): each plane's scaled real stall
   speed (the P-26A's **45 u/s**, about 70 mph), wings level.
   - **Turns raise it**, by the real formula: times the square root of 1 / cos(bank). A normal turn
-    adds about 7%, a tight (Space) turn 41%.
+    adds about 7%, a Maneuver (Space) turn 41%.
   - **Hands off, you don't stall.** The nose stays level while speed bleeds off, then eases down
     just enough to hold about **12 mph** (8 u/s, `scale.stall_margin_u_s`) above the stall speed, so
     you sink gently, engine running or stopped. With power to spare you stay level

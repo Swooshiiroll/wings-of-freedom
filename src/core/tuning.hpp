@@ -54,7 +54,8 @@ struct Tuning {
 // glide_max_deg), and a softer stall (stall_nose_rate_deg_s, stall_ease_s, stall_fall_share)
 // with a warning (scale.stall_warn_mph). 22: a lost wing drifts instead of spiralling
 // (damage.fall_wing_turn_deg_s).
-inline constexpr int kTuningFormat = 22;
+// 23: Maneuver rolls faster (flight.maneuver_roll).
+inline constexpr int kTuningFormat = 23;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.
