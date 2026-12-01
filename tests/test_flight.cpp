@@ -386,7 +386,8 @@ TEST_CASE("Engine stopped and hands off, every fighter glides without stalling")
     for (const PlaneId id : {PlaneId::P12E, PlaneId::P26A, PlaneId::P36A, PlaneId::Ar65E,
                              PlaneId::He51B, PlaneId::Bf109B}) {
         CAPTURE(static_cast<int>(id));
-        const PlaneRules& plane = plane_of(r, new_plane(r, id, 0.0f, 0.0f, 0.0f));
+        const Body flown = new_plane(r, id, 0.0f, 0.0f, 0.0f);
+        const PlaneRules& plane = plane_of(r, flown);
         const FlightParams& p = plane.flight;
         // From fast cruise, and from just above the stall.
         for (const float speed : {p.max_level_u_s * 0.8f, p.stall_recover_u_s + 1.0f}) {
