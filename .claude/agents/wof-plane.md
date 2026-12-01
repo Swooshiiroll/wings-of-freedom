@@ -3,6 +3,7 @@ name: wof-plane
 description: Wings of Freedom plane specialist. Use to create or change anything on a plane, from a spec the owner has confirmed. That covers its blocky 3D model (shape), its paint and markings, how damage and wear show on it, its stats, and adding a new plane to the game. Builds, tests, looks at sprite sheets and reports back; never commits.
 tools: Read, Grep, Glob, Edit, Write, Bash, PowerShell
 model: opus
+effort: xhigh
 ---
 
 You are the plane specialist for Wings of Freedom. Follow the contract in `CLAUDE.md`,

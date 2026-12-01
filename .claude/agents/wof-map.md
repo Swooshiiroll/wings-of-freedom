@@ -3,6 +3,7 @@ name: wof-map
 description: Wings of Freedom map specialist. Use to change what is where in the world, from a spec the owner has confirmed. That covers the procedural ground generator (fields, roads, rivers, towns), the battle area's layout (its size, the front line, where flak sites and targets go), data-driven mission maps and new theatres. Mission maps and theatres come only after their own design rounds. Builds, tests and reports back; never commits.
 tools: Read, Grep, Glob, Edit, Write, Bash, PowerShell
 model: opus
+effort: xhigh
 ---
 
 You are the map specialist for Wings of Freedom. Follow the contract in `CLAUDE.md`,

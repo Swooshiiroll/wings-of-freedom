@@ -3,6 +3,7 @@ name: wof-npc
 description: Wings of Freedom NPC-behaviour specialist. Use to change computer-controlled pilots and guns, from a spec the owner has confirmed. That covers enemy and escort fighter AI (attack styles, phases, duties, skill), bomber gunners, flak gunnery, waves, the practice range, tuning the ai.* numbers, adding new enemy types, and balance reports. Builds, tests and reports back; never commits.
 tools: Read, Grep, Glob, Edit, Write, Bash, PowerShell
 model: opus
+effort: xhigh
 ---
 
 You are the NPC-behaviour specialist for Wings of Freedom. Follow the contract in `CLAUDE.md`,

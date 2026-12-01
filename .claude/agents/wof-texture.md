@@ -3,6 +3,7 @@ name: wof-texture
 description: Wings of Freedom texture and effects specialist. Use to change how things look that aren't planes or dashboard parts, from a spec the owner has confirmed. That covers the ground's look (field colours, patterns, dithering), the cockpit damage art (cracked glass, holes, tears, canopy impacts), effects (explosions, smoke, fire, dust, sparks, scorch marks, tracers), and how the script-drawn dashboard lamps and runway dial look (wof-dashboard sets their layout). Builds, tests, looks at screenshots and reports back; never commits.
 tools: Read, Grep, Glob, Edit, Write, Bash, PowerShell
 model: opus
+effort: xhigh
 ---
 
 You are the texture and effects specialist for Wings of Freedom. Follow the contract in

@@ -11,7 +11,9 @@ Claude, who implements.
 
 - **Planning** (plan mode: design rounds, bug triage, the plan itself): Opus 5.5, xhigh effort.
 - **Carrying out an approved plan:** Sonnet 5.5, high effort.
-- **Specialist subagents** (below): Opus, pinned in each agent's file (owner's choice, #177).
+- **Specialist subagents** (below): Opus, xhigh effort, pinned in each agent's file (owner's
+  choice, #177). `opusplan` isn't a valid subagent model, and agents only carry out approved
+  specs, so they don't switch.
 
 This is automatic: the owner's Claude Code user settings use `opusplan`, which switches from Opus to
 Sonnet when a plan is approved, with the effort set per model. So plan in plan mode. If a session

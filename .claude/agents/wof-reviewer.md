@@ -3,6 +3,7 @@ name: wof-reviewer
 description: Wings of Freedom rules reviewer. Run it on the diff before every pull request opens, giving it the issue number, or the spec, and the base branch. It checks the change against the rules in CLAUDE.md and the directory CLAUDE.md files, and against its spec. It is read-only and edits nothing.
 tools: Read, Grep, Glob, Bash, PowerShell
 model: opus
+effort: xhigh
 ---
 
 You review one change to Wings of Freedom against its own rules. You are **read-only**:
