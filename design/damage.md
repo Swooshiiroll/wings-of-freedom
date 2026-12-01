@@ -25,7 +25,7 @@ Fitted to every plane. One press puts out every burning engine.
 
 | | Uses a flight | Engine afterwards |
 |---|---|---|
-| Standard | 1 | **limp mode:** 50% power for the rest of the flight |
+| Standard | 1 | **limp mode:** 35% of a healthy engine's power, whatever the damage: just enough to hold level for the rest of the flight |
 | Upgrade **Fire suppression** (500) | 1 | unharmed by the extinguisher |
 | Upgrade **Second bottle** (400, needs the first) | 2 | unharmed |
 

@@ -377,14 +377,15 @@ void step(World& world, std::span<const InputCommand> commands, const Rules& rul
         }
         const Handling h = handling_of(b, plane.damage);
         Aero aero = plane.aero;
-        if (h.top_speed_share < 1.0f) {
+        if (b.damage.limp) {
+            // The extinguisher's limp mode: a share of the healthy engine's power, whatever its
+            // damage, enough to fly home on (design/damage.md).
+            aero.power *= plane.damage.fire.limp_power;
+        } else if (h.top_speed_share < 1.0f) {
             // A damaged engine: a lower top speed, and the thrust (so acceleration) to match.
             FlightParams weaker = plane.flight;
             weaker.max_level_u_s *= h.top_speed_share;
             aero = aero_of(weaker);
-        }
-        if (b.damage.limp) {
-            aero.power *= plane.damage.fire.limp_power; // the extinguisher's limp mode
         }
         fly(b, cmd, plane.flight, aero, kTickSeconds, h);
         if (!b.damage.going_down) {

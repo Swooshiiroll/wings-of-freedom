@@ -13,9 +13,14 @@ struct FlightParams {
     float max_level_u_s = 150.0f;         // full throttle levels off here
     float dive_limit_u_s = 240.0f;        // never faster than this
     float full_thrust_below_u_s = 110.0f; // the propeller's thrust is full up to here, then ~1/v
-    float glide_ratio = 6.0f;             // engine off: forward per unit of height lost
+    float glide_ratio = 6.0f;             // the drag's best: forward per unit of height lost
     float best_glide_u_s = 90.0f;         // at this speed
-    float pitch_rate_deg_s = 60.0f;       // Up/Down; the nose also eases back to level at this rate
+    // A propeller plane's drag is worked out from these (core/plane_rules.hpp), which sets the
+    // two above for it: the share of full power that level flight needs at the easiest speed,
+    // and how far it glides with the engine stopped (forward per unit of height).
+    float level_power = 1.0f / 3.0f;
+    float engine_off_glide = 12.0f;
+    float pitch_rate_deg_s = 60.0f; // Up/Down; the nose also eases back to level at this rate
     float pitch_limit_deg = 40.0f;
     float assist_zone_deg = 5.0f; // Assisted auto-leveling levels within this of level
     // Engine stopped (design/flight.md, Gliding): this share of the drag, and hands off the nose

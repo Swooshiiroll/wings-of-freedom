@@ -16,6 +16,40 @@ float best_climb(const FlightParams& f) noexcept {
     return best;
 }
 
+namespace {
+
+// Where a propeller plane needs the least power to stay level, as a share x of its top speed,
+// when that least is `share` of its full power. With drag k1 v^2 + k2 / v^2 and full power
+// levelling off at the top speed, x satisfies share (1 + 3 x^4) = 4 x^3.
+[[nodiscard]] float least_power_speed_share(float share) noexcept {
+    float lo = 0.0f;
+    float hi = 1.0f;
+    for (int i = 0; i < 40; ++i) {
+        const float x = 0.5f * (lo + hi);
+        (4.0f * x * x * x > share * (1.0f + 3.0f * x * x * x * x) ? hi : lo) = x;
+    }
+    return 0.5f * (lo + hi);
+}
+
+// A propeller plane's drag curve from its top speed and best climb (u/s) and the share of full
+// power it needs to stay level: set as its best glide speed and ratio.
+void set_prop_drag(FlightParams& f, float top, float climb) noexcept {
+    const float share = std::clamp(f.level_power, 0.05f, 0.9f);
+    // What level flight doesn't need climbs: the full power, per unit of weight.
+    const float power = climb * f.gravity / (1.0f - share);
+    const float v = least_power_speed_share(share) * top; // where level flight is easiest
+    const float k1 = share * power / (4.0f * v * v * v);
+    const float k2 = 3.0f * k1 * v * v * v * v;
+    f.best_glide_u_s = std::sqrt(std::sqrt(k2 / k1));
+    const float sin_glide = std::min(0.9f, 2.0f * std::sqrt(k1 * k2) / f.gravity);
+    f.glide_ratio = std::sqrt(1.0f - sin_glide * sin_glide) / sin_glide;
+    // Engine stopped, every plane glides the same distance.
+    const float stopped = 1.0f / std::sqrt(1.0f + f.engine_off_glide * f.engine_off_glide);
+    f.glide_drag = stopped / sin_glide;
+}
+
+} // namespace
+
 FlightParams derive_flight(const PlaneType& t, const FlightParams& base,
                            const PlaneScale& s) noexcept {
     FlightParams f = base;
@@ -34,9 +68,13 @@ FlightParams derive_flight(const PlaneType& t, const FlightParams& base,
         f.ceiling_u = t.ceiling_ft / kFeetPerU;
     }
 
-    // A higher best-glide speed means more induced drag at low speed, so less to spare for
-    // climbing: search it out so the best climb matches the plane's.
     const float target = t.climb_fpm * s.u_per_fpm;
+    if (!t.jet) {
+        set_prop_drag(f, top, target);
+        return f;
+    }
+    // A jet: a higher best-glide speed means more induced drag at low speed, so less to spare for
+    // climbing: search it out so the best climb matches the plane's.
     float lo = std::max(1.0f, f.stall_u_s * 1.05f);
     float hi = std::max(lo, top * 0.98f);
     for (int i = 0; i < 40; ++i) {

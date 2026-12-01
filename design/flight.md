@@ -119,7 +119,10 @@ The simulation runs at a fixed **60 ticks per second**.
     can't go faster than that.
   - **How it's worked out** (so all of these numbers hold together):
     - Drag is a parasitic part that grows with speed squared, plus an induced part that shrinks
-      with it. The best glide below fixes both.
+      with it. For a propeller plane both are worked out from its top speed, its climb and the
+      share of full power that level flight needs at its easiest speed: **a third**
+      (`flight.level_power`; owner, 2026-12-01). So a third of the throttle holds level at
+      about 46% of top speed, half the throttle about 73%.
     - The propeller's thrust is full up to **110 u/s**, then falls as 1/speed, scaled by the
       throttle. Its power is set so that full throttle levels off at 150.
 - **Pitch:** Up/Down changes it at **60°/s** (bombers 30°/s), up to **±40°**. What happens when you let
@@ -165,9 +168,8 @@ The simulation runs at a fixed **60 ticks per second**.
   costs about a quarter of it.
 - **Engine off** (fuel empty or engine destroyed): no thrust, so the plane **glides** (owner,
   2026-12-01: easy to glide).
-  - It has **half the drag** of powered flight (`flight.glide_drag`), so it loses speed slowly: a
-    best glide of about **12 u forward per 1 u of height**. Whether you get home depends on how
-    high you were.
+  - Every plane glides **12 u forward per 1 u of height** (`flight.engine_off_glide`) at its best
+    gliding speed, about 60% of top speed. Whether you get home depends on how high you were.
   - Hands off, the nose doesn't level: it **settles into a glide** that holds the plane's best
     gliding speed, steeper when slower and level when well above it, never past 25° down
     (`flight.glide_hold_deg`, `glide_max_deg`). The pitch keys work as ever; let go and the glide

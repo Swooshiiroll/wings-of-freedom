@@ -269,3 +269,26 @@ TEST_CASE("Stalled with no power, every plane falls, picks up speed and recovers
         }
     }
 }
+
+TEST_CASE("Every propeller plane stays level on a third of full power, and no less") {
+    const Rules rules;
+    for (int i = 0; i < kPlaneTypes; ++i) {
+        const PlaneType& t = plane_type(i);
+        if (t.jet) {
+            continue;
+        }
+        const PlaneRules& pr = rules.planes[static_cast<std::size_t>(i)];
+        CAPTURE(std::string(t.id));
+        float least = 1.0f;
+        for (float v = pr.flight.stall_u_s; v <= pr.flight.max_level_u_s; v += 0.25f) {
+            least = std::min(least, drag(pr.aero, pr.flight, v) / thrust(pr.aero, v, 1.0f));
+        }
+        CHECK(least == doctest::Approx(1.0f / 3.0f).epsilon(0.02));
+        // Engine stopped, it glides 12 forward for 1 down at its best glide speed.
+        const float sink =
+            pr.flight.glide_drag * drag(pr.aero, pr.flight, pr.flight.best_glide_u_s);
+        const float sin_glide = sink / pr.flight.gravity;
+        CHECK(std::sqrt(1.0f - sin_glide * sin_glide) / sin_glide ==
+              doctest::Approx(12.0f).epsilon(0.02));
+    }
+}

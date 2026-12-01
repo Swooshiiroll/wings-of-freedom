@@ -208,7 +208,7 @@ TEST_CASE("In a world: the key puts it out, limp mode takes the power away") {
     for (int i = 0; i < 10 * kTicksPerSecond; ++i) {
         step(w, std::vector<InputCommand>{InputCommand{}}, r);
     }
-    CHECK(w.bodies[0].speed_u_s < 130.0f); // a quarter power can't hold 150
+    CHECK(w.bodies[0].speed_u_s < 130.0f); // limp power can't hold 150
 }
 
 TEST_CASE("A burning enemy fighter dives, and its dive can blow the fire out") {
@@ -334,7 +334,7 @@ TEST_CASE("Every fighter can dive its fire out from 500 u, even with the engine 
 TEST_CASE("Catching is one roll the first time; a destroyed engine never catches") {
     const DamageParams d;
     CHECK(d.fire.first_chance == doctest::Approx(0.5f));
-    CHECK(d.fire.limp_power == doctest::Approx(0.5f));
+    CHECK(d.fire.limp_power == doctest::Approx(0.35f));
     Rng rng(3);
     int caught = 0;
     constexpr int kTries = 1000;
@@ -401,4 +401,28 @@ TEST_CASE("A crash the fire caused reads PLANE BURNED DOWN; a later shot is its 
     burn_for(ignored, d, rng, 120.0f); // until the fire brings it down
     REQUIRE(ignored.damage.going_down);
     CHECK(std::string(downed_by(ignored)) == "PLANE BURNED DOWN");
+}
+
+TEST_CASE("Limp mode holds height after a fire, whatever the engine's damage") {
+    const Rules r;
+    for (const PlaneId id : {PlaneId::P12E, PlaneId::P26A, PlaneId::P36A, PlaneId::Ar65E,
+                             PlaneId::He51B, PlaneId::Bf109B}) {
+        CAPTURE(static_cast<int>(id));
+        World w;
+        Body me = new_plane(r, id, 5000.0f, 5000.0f, 0.0f);
+        const PlaneRules& plane = plane_of(r, me);
+        me.z = 300.0f;
+        // Near where level flight is easiest.
+        me.speed_u_s = plane.flight.best_glide_u_s / 1.2f;
+        me.throttle = 1.0f;
+        me.damage.engine = 5.0f; // badly burned
+        me.damage.limp = true;
+        w.bodies.push_back(me);
+        for (int i = 0; i < 20 * kTicksPerSecond; ++i) {
+            step(w, std::vector<InputCommand>{InputCommand{}}, r);
+        }
+        CHECK(w.bodies[0].z == doctest::Approx(300.0f).epsilon(0.001));
+        CHECK_FALSE(w.bodies[0].stalled);
+        CHECK(w.bodies[0].speed_u_s > plane.flight.stall_recover_u_s);
+    }
 }

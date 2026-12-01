@@ -88,7 +88,7 @@ TEST_CASE("An old tuning file's stand-in keys are reported, and the rest still l
 
 TEST_CASE("The file says its format; files from before real planes are format 1") {
     const std::string text = to_tuning(Tuning{});
-    CHECK(text.find("format = 18\n") != std::string::npos);
+    CHECK(text.find("format = 19\n") != std::string::npos);
     CHECK(text.find("upgrade.engine_speed = 1.1\n") != std::string::npos);
     CHECK(text.find("upgrade.ammo_step = 0.5\n") != std::string::npos);
     CHECK(text.find("base.closed_s = 120\n") != std::string::npos);
@@ -114,6 +114,8 @@ TEST_CASE("The file says its format; files from before real planes are format 1"
     CHECK(14 < kTuningFormat); // and pre.46's (the weaker limp mode)
     CHECK(15 < kTuningFormat); // and pre.48's (the later gauge faults)
     CHECK(17 < kTuningFormat); // and pre.52's (the slower stall nose drop)
+    CHECK(18 < kTuningFormat); // and pre.53's (the draggier planes)
+    CHECK(text.find("flight.level_power = ") != std::string::npos);
     CHECK(text.find("damage.enemy_engine_share = 0.625\n") != std::string::npos);
     CHECK(text.find("hit.behind.tail = 25\n") != std::string::npos);
     CHECK(text.find("flight.height_share = ") != std::string::npos);
@@ -125,8 +127,9 @@ TEST_CASE("The file says its format; files from before real planes are format 1"
 
 TEST_CASE("Each plane's own flight numbers aren't in the file: they come from its real stats") {
     const std::string text = to_tuning(Tuning{});
-    for (const char* gone : {"flight.max_level_u_s", "flight.turn_rate_deg_s", "flight.stall_u_s",
-                             "flight.tank_s", "flight.best_glide_u_s", "weapon.rounds"}) {
+    for (const char* gone :
+         {"flight.max_level_u_s", "flight.turn_rate_deg_s", "flight.stall_u_s", "flight.tank_s",
+          "flight.best_glide_u_s", "flight.glide_ratio", "flight.glide_drag", "weapon.rounds"}) {
         CAPTURE(gone);
         CHECK(text.find(gone) == std::string::npos);
     }

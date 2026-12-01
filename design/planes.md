@@ -31,7 +31,7 @@ them. Every game value is a **(start)** value in `tuning.txt`.
 - Gravity (90 u/s²) and the pitch rate stay game values. The pitch rate is 60°/s for fighters
   and 30°/s for bombers.
 - The flight model's thrust and drag are worked out per plane so that it hits its scaled top
-  speed and climb.
+  speed and climb, with level flight on a third of full power (flight.md, Flight).
 
 ## Eras
 

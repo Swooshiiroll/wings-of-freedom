@@ -64,6 +64,7 @@ World gunnery_world(const Rules& r, float dx, float dy, float dz) {
     Body player = new_plane(r, PlaneId::P26A, 5000.0f + dx, 5000.0f + dy, 0.0f);
     player.z = 200.0f + dz;
     player.speed_u_s = 84.0f;
+    player.throttle = 0.36f; // holds that speed, so you stay where you start
     Body bomber = new_plane(r, PlaneId::He111B2, 5000.0f, 5000.0f, 0.0f);
     bomber.z = 200.0f;
     bomber.speed_u_s = 84.0f;
