@@ -133,8 +133,8 @@ star-shaped impacts, angular shards, jagged torn metal.
   and again at half. A stuck gauge holds still.
 - **A cracked gauge reads badly:** its needle jitters; at the next level it also cuts out for a
   moment; at the worst it can stick at an old reading for a few seconds. The level rises with
-  each crack on it, and at 35% and 60% damage. Ammunition figures and bomb lamps blink instead.
-  Whole gauges always read true.
+  each crack on it, and at 25% and 50% damage (owner, 2026-11-30). Ammunition figures and bomb
+  lamps blink instead. Whole gauges always read true.
 - The targeting dial can crack too. The brackets and auto-targeting carry on as before.
 - A new run, and a mend (training's F7), clear the marks.
 

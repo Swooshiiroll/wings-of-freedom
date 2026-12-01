@@ -44,6 +44,7 @@ The lines below are in the order built; later ones replace earlier ones.
 - Limp mode gives 50% power.
 - Fixed: the fuel trail starts as a thread and thickens as the fuselage is holed worse. `tuning.txt` is format 15.
 - Gliding is easier: with the engine stopped the plane has half the drag, and hands off it settles into a glide that holds its best gliding speed.
+- Cracked gauges cut out from 25% damage (was 35%) and can stick from 50% (was 60%). `tuning.txt` is format 16.
 - Fixed: Hard auto-targeting takes hold again while you steer onto a target; hold a key away from the target to take the plane back.
 - Hold Space while turning for a tighter turn: 50% faster with a harder bank, at the cost of speed.
 - The bomb sight's ring now lies flat on the ground instead of facing the screen.

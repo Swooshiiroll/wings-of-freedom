@@ -106,6 +106,8 @@ TEST_CASE("A cracked gauge's faults rise with its cracks and with the plane's da
     CockpitParams params;
     params.gauge_share = 1.0f;
     params.mark_step = 0.3f;
+    params.second_share = 0.9f; // out of reach for now: the cracks alone first
+    params.third_share = 0.9f;
     CockpitDamage c(11);
     p.hurt(0.31f);
     c.update(p.b, p.d(), params);
@@ -466,4 +468,10 @@ TEST_CASE("A stuck gauge holds still: the same reading, no jitter, no cutting ou
         }
     }
     CHECK(stuck_checked > 0);
+}
+
+TEST_CASE("A cracked gauge cuts out from a quarter damage and sticks from half") {
+    const CockpitParams p;
+    CHECK(p.second_share == doctest::Approx(0.25f));
+    CHECK(p.third_share == doctest::Approx(0.5f));
 }

@@ -28,8 +28,8 @@ struct CockpitParams {
     float mark_step = 0.08f;     // a mark for each of this share of your hit points lost
     float gauge_share = 0.5f;    // of the marks that crack a gauge rather than the bare panel
     float tear_share = 0.4f;     // from this damage on, the panel tears rather than holes
-    float second_share = 0.35f;  // a cracked gauge's faults go up a level at this damage,
-    float third_share = 0.6f;    // and again at this
+    float second_share = 0.25f;  // a cracked gauge's faults go up a level at this damage,
+    float third_share = 0.5f;    // and again at this
     float diagram_share = 0.25f; // the damage diagram's glass cracks at this damage, and at twice
 
     friend constexpr bool operator==(const CockpitParams&, const CockpitParams&) = default;

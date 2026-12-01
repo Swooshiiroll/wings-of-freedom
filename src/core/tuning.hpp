@@ -44,8 +44,9 @@ struct Tuning {
 // upgrade (upgrade.engine_speed, engine_climb). 13: hits by where they strike (hit.*, with
 // damage.enemy_engine_share). 14: engines catch by chance, fires reach the wings, a stronger limp
 // mode and more wing damage from wing hits (damage.fire_*, hit.wing.*). 15: limp mode at half
-// power (damage.fire_limp_power).
-inline constexpr int kTuningFormat = 15;
+// power (damage.fire_limp_power). 16: gauge faults start earlier (cockpit.second_share,
+// third_share).
+inline constexpr int kTuningFormat = 16;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.
