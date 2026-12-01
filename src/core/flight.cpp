@@ -117,12 +117,48 @@ float drag(const Aero& a, const FlightParams& p, float v) noexcept {
     return a.k1 * v * v + induced;
 }
 
-float glide_pitch_deg(const Aero& a, const FlightParams& p, float v) noexcept {
-    const float pull = p.glide_drag * drag(a, p, v) / std::max(1.0f, p.gravity);
-    const float holds = std::asin(std::clamp(pull, 0.0f, 1.0f)) / kDegToRad;
-    const float best = std::max(1.0f, p.best_glide_u_s);
-    const float short_of = (best - v) / best; // negative when faster than it
-    return -std::clamp(holds + p.glide_hold_deg * short_of, 0.0f, p.glide_max_deg);
+float glide_drag(const Aero& a, const FlightParams& p, float v) noexcept {
+    const float resist = p.glide_drag * drag(a, p, v);
+    if (v >= p.best_glide_u_s) {
+        return resist;
+    }
+    const float most =
+        p.gravity / std::sqrt(1.0f + p.engine_off_slow_glide * p.engine_off_slow_glide);
+    return std::min(resist, most);
+}
+
+float stall_speed_at(const FlightParams& p, float bank_deg, float speed) noexcept {
+    // A level turn at this bank loads the wings 1 / cos(bank): the stall speed rises by the
+    // square root of that. No turn here is steeper than a tight one's bank.
+    const float most = std::clamp(p.tight_bank_deg, 0.0f, 75.0f);
+    const float bank = std::min(std::abs(bank_deg), most) * kDegToRad;
+    const float clean = p.stall_u_s / std::sqrt(std::cos(bank));
+    if (p.flap_stall_share >= 1.0f) {
+        return clean;
+    }
+    // Flaps come down by themselves as you slow: from 1.4 times the stall speed, fully by 1.25.
+    const float up = std::clamp((speed / std::max(1.0f, clean) - 1.25f) / 0.15f, 0.0f, 1.0f);
+    return clean * (p.flap_stall_share + (1.0f - p.flap_stall_share) * up);
+}
+
+float stall_speed(const Body& b, const FlightParams& p) noexcept {
+    return stall_speed_at(p, b.bank_deg, b.speed_u_s);
+}
+
+bool stall_warning(const Body& b, const FlightParams& p) noexcept {
+    return b.outcome == Outcome::Flying && !b.damage.going_down && !b.stalled &&
+           b.speed_u_s < stall_speed(b, p) + p.stall_warn_u_s;
+}
+
+float sink_pitch_deg(const Aero& a, const FlightParams& p, const Body& b) noexcept {
+    const float hold = stall_speed(b, p) + p.stall_margin_u_s;
+    // The angle at which thrust, drag and gravity balance at the speed to hold.
+    const float push = b.engine_on ? thrust(a, hold, b.throttle) : 0.0f;
+    const float resist = b.engine_on ? drag(a, p, hold) : glide_drag(a, p, hold);
+    const float sine = std::clamp((push - resist) / std::max(1.0f, p.gravity), -1.0f, 1.0f);
+    const float steady = std::asin(sine) / kDegToRad;
+    const float over = (b.speed_u_s - hold) / std::max(1.0f, hold); // negative when short of it
+    return std::clamp(steady + p.sink_hold_deg * over, -p.sink_max_deg, 0.0f);
 }
 
 float turn_lean(float bank_deg, const FlightParams& p) noexcept {
@@ -181,24 +217,31 @@ void fly(Body& b, const InputCommand& in, const FlightParams& p, const Aero& a, 
         return;
     }
 
-    // Stall: below stall_u_s until back above stall_recover_u_s. The nose drops on its own
-    // and the controls go soft.
-    if (!b.stalled && b.speed_u_s < p.stall_u_s) {
+    // Stall: below the stall speed (higher in a turn) until back above it by the margin. The
+    // nose drops on its own and the controls go soft.
+    const float stalls_at = stall_speed(b, p);
+    if (!b.stalled && b.speed_u_s < stalls_at) {
         b.stalled = true;
-    } else if (b.stalled && b.speed_u_s > p.stall_recover_u_s) {
+        b.stall_s = 0.0f;
+    } else if (b.stalled && b.speed_u_s > stalls_at + p.stall_margin_u_s) {
         b.stalled = false;
+        b.stall_s = 0.0f;
+    }
+    if (b.stalled) {
+        b.stall_s += dt;
     }
     const float control = b.stalled ? p.stall_control : 1.0f;
 
-    // Pitch: Up/Down move it. Let go, and by the player's auto-leveling it eases back to level, or
-    // (Assisted, near level only) or stays. A stall pulls the nose down.
-    // With the engine stopped, letting go settles the nose into a glide instead of level.
-    const bool gliding = !b.engine_on;
-    const float rest_deg = gliding ? glide_pitch_deg(a, p, b.speed_u_s) : 0.0f;
+    // Pitch: Up/Down move it. Let go, and by the player's auto-leveling it eases to where it
+    // rests: level, or when slow the nose-down angle that keeps off the stall. Assisted does that
+    // near level or near that angle, and takes hold of a nose left higher once you're slow; Off
+    // leaves the nose where you put it. A stall pulls the nose down.
+    const float rest_deg = sink_pitch_deg(a, p, b);
     const bool near_rest = std::abs(b.pitch_deg) <= p.assist_zone_deg ||
                            std::abs(b.pitch_deg - rest_deg) <= p.assist_zone_deg;
-    const bool levels =
-        cmd.level == AutoLevel::On || (cmd.level == AutoLevel::Assisted && near_rest);
+    const bool left_high = rest_deg < 0.0f && b.pitch_deg > rest_deg;
+    const bool levels = cmd.level == AutoLevel::On ||
+                        (cmd.level == AutoLevel::Assisted && (near_rest || left_high));
     const float pitch_in = axis(cmd.pitch) * control;
     const float pitch_step = p.pitch_rate_deg_s * dt;
     if (pitch_in != 0.0f) {
@@ -207,7 +250,10 @@ void fly(Body& b, const InputCommand& in, const FlightParams& p, const Aero& a, 
         b.pitch_deg = approach(b.pitch_deg, rest_deg, pitch_step);
     }
     if (b.stalled && b.pitch_deg > p.stall_nose_deg) {
-        b.pitch_deg = std::max(p.stall_nose_deg, b.pitch_deg - p.stall_nose_rate_deg_s * dt);
+        const float eased =
+            p.stall_ease_s > 0.0f ? std::min(1.0f, b.stall_s / p.stall_ease_s) : 1.0f;
+        b.pitch_deg =
+            std::max(p.stall_nose_deg, b.pitch_deg - p.stall_nose_rate_deg_s * eased * dt);
     }
     if (b.z >= p.ceiling_u && b.pitch_deg > 0.0f) {
         b.pitch_deg = approach(b.pitch_deg, 0.0f, pitch_step); // nothing to climb into
@@ -229,19 +275,19 @@ void fly(Body& b, const InputCommand& in, const FlightParams& p, const Aero& a, 
     const float push = b.engine_on ? thrust(a, b.speed_u_s, b.throttle) : 0.0f;
     const float bleed = tight ? p.tight_drag * std::abs(turn_in) * b.speed_u_s : 0.0f;
     // A stopped engine's plane is given less drag, so it glides.
-    const float resist = drag(a, p, b.speed_u_s) * (b.engine_on ? 1.0f : p.glide_drag);
+    const float resist = b.engine_on ? drag(a, p, b.speed_u_s) : glide_drag(a, p, b.speed_u_s);
     const float accel = push - resist - p.gravity * std::sin(pitch) - bleed;
     b.speed_u_s = std::clamp(b.speed_u_s + accel * dt, 0.0f, p.dive_limit_u_s);
 
-    // The climb rate is where the nose points, except in a stall: then it falls under gravity,
-    // wherever the nose is, as far as a stalled plane's with its nose stall_nose_deg down; and
-    // flying again, it eases back.
+    // The climb rate is where the nose points, except in a stall: then it falls, at a share of
+    // gravity's pull, wherever the nose is, as far as a stalled plane's with its nose
+    // stall_nose_deg down; and flying again, it eases back.
     const float pointed = b.speed_u_s * std::sin(pitch);
     float climb = pointed;
     if (b.stalled) {
         const float floor = -p.stall_u_s * std::sin(std::abs(p.stall_nose_deg) * kDegToRad);
         const float from = b.sinking ? b.climb_u_s : pointed;
-        climb = std::min(pointed, std::max(floor, from - p.gravity * dt));
+        climb = std::min(pointed, std::max(floor, from - p.stall_fall_share * p.gravity * dt));
     } else if (b.sinking) {
         climb = approach(b.climb_u_s, pointed, p.gravity * dt);
     }

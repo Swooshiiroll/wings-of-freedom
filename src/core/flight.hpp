@@ -23,18 +23,25 @@ struct FlightParams {
     float pitch_rate_deg_s = 60.0f; // Up/Down; the nose also eases back to level at this rate
     float pitch_limit_deg = 40.0f;
     float assist_zone_deg = 5.0f; // Assisted auto-leveling levels within this of level
-    // Engine stopped (design/flight.md, Gliding): this share of the drag, and hands off the nose
-    // settles into a glide that holds the best glide speed.
+    // Engine stopped (design/flight.md, Gliding): this share of the drag.
     float glide_drag = 0.5f;
-    float glide_hold_deg = 30.0f;   // steeper by this for each whole share short of that speed
-    float glide_max_deg = 25.0f;    // and never steeper than this
+    float engine_off_slow_glide = 7.0f; // and however slow, never worse than this to 1
+    // Hands off and slow (design/flight.md, Stall speed): the nose eases down to hold the stall
+    // speed plus its margin, steeper by sink_hold_deg for each whole share short of that, and
+    // never past sink_max_deg.
+    float sink_hold_deg = 150.0f;
+    float sink_max_deg = 25.0f;
     float turn_rate_deg_s = 100.0f; // at the best turn speed; slower above and below it
     float best_turn_u_s = 110.0f;
-    float throttle_per_s = 0.5f;         // Shift/Ctrl: share of full throttle per second
-    float stall_u_s = 55.0f;             // below this the plane stalls
-    float stall_recover_u_s = 63.0f;     // and recovers above this
-    float stall_nose_deg = -30.0f;       // a stall drops the nose toward this
-    float stall_nose_rate_deg_s = 80.0f; // at this rate
+    float throttle_per_s = 0.5f;   // Shift/Ctrl: share of full throttle per second
+    float stall_u_s = 55.0f;       // the stall speed, wings level and flaps up
+    float stall_margin_u_s = 8.0f; // a stall ends this far above it, and hands off holds this
+    float stall_warn_u_s = 6.41f;  // the warning starts this far above it
+    float flap_stall_share = 1.0f; // flaps fitted: the stall speed times this once you're slow
+    float stall_nose_deg = -30.0f; // a stall drops the nose toward this
+    float stall_nose_rate_deg_s = 60.0f; // at up to this rate,
+    float stall_ease_s = 0.5f;           // easing into it over this long,
+    float stall_fall_share = 0.7f;       // and falls at this share of gravity's pull
     float stall_control = 0.3f;          // share of turn and pitch control while stalled
     float ceiling_u = 600.0f;            // 30,000 ft for every plane (owner, 2026-11-26)
     float height_share = 1.0f / 3.0f;    // share of a climb or dive that becomes height: the
@@ -74,10 +81,22 @@ struct Aero {
 // with no power falls and picks up speed.
 [[nodiscard]] float drag(const Aero& a, const FlightParams& p, float v) noexcept;
 
-// Where the nose settles, hands off, with the engine stopped (degrees; nose down is negative):
-// the angle that holds this speed, steeper when below the best glide speed and level when well
-// above it, so the plane keeps its best gliding speed and doesn't stall.
-[[nodiscard]] float glide_pitch_deg(const Aero& a, const FlightParams& p, float v) noexcept;
+// The stall speed with the wings at this bank at this speed (design/flight.md, Stall speed): a
+// turn's load, 1 / cos(bank), raises it by its square root, and fitted flaps lower it as you slow.
+[[nodiscard]] float stall_speed_at(const FlightParams& p, float bank_deg, float speed) noexcept;
+// A plane's stall speed now.
+[[nodiscard]] float stall_speed(const Body& b, const FlightParams& p) noexcept;
+// Close to stalling: flying, not stalled yet, and within the warning's margin of it.
+[[nodiscard]] bool stall_warning(const Body& b, const FlightParams& p) noexcept;
+
+// A stopped engine's drag (u/s²): a share of the plane's, and below the best glide speed never
+// so much that it glides worse than engine_off_slow_glide to 1.
+[[nodiscard]] float glide_drag(const Aero& a, const FlightParams& p, float v) noexcept;
+
+// Where the nose settles, hands off (degrees; nose down is negative): level while the speed has
+// margin to spare or the throttle can hold it, and otherwise down just enough to keep the stall
+// speed's margin, engine running or stopped, so the plane sinks instead of stalling.
+[[nodiscard]] float sink_pitch_deg(const Aero& a, const FlightParams& p, const Body& b) noexcept;
 
 // How much of the turn rate a bank gives, right wing down positive: 0 level, 1 at the full
 // turn's bank, and up to the tight turn's factor at its deeper bank (design/flight.md, Turning).

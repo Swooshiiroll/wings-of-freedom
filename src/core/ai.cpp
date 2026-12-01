@@ -83,7 +83,7 @@ void keep_flying(Pilot& p, const Body& self, const PlaneRules& plane, const AiPa
         w.shoot = false;
         p.doing = Phase::Recover;
     }
-    if (self.stalled || self.speed_u_s < plane.flight.stall_u_s * 1.2f) {
+    if (self.stalled || self.speed_u_s < stall_speed(self, plane.flight) * 1.2f) {
         w.pitch = std::min(w.pitch, -5.0f);
     }
 }

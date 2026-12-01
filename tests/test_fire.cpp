@@ -423,6 +423,6 @@ TEST_CASE("Limp mode holds height after a fire, whatever the engine's damage") {
         }
         CHECK(w.bodies[0].z == doctest::Approx(300.0f).epsilon(0.001));
         CHECK_FALSE(w.bodies[0].stalled);
-        CHECK(w.bodies[0].speed_u_s > plane.flight.stall_recover_u_s);
+        CHECK(w.bodies[0].speed_u_s > plane.flight.stall_u_s + plane.flight.stall_margin_u_s);
     }
 }

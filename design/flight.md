@@ -127,9 +127,11 @@ The simulation runs at a fixed **60 ticks per second**.
       throttle. Its power is set so that full throttle levels off at 150.
 - **Pitch:** Up/Down changes it at **60°/s** (bombers 30°/s), up to **±40°**. What happens when you let
   go is your **auto-leveling** setting (owner, 2026-11-27):
-  - **On** (default): the nose eases back to level at the same rate.
-  - **Assisted:** only if you let go within **5°** of level (`flight.assist_zone_deg`); otherwise it
-    stays. A held key passes straight through.
+  - **On** (default): the nose eases back to level at the same rate, or, when slow, to the nose-down
+    angle that keeps off the stall (below).
+  - **Assisted:** only if you let go within **5°** of level (`flight.assist_zone_deg`) or of that
+    angle; otherwise it stays, until you're slow, when it takes hold of a nose left higher. A held
+    key passes straight through.
   - **Off:** the nose stays where you leave it. A stall still drops it.
   Height changes at speed × sin(pitch)
   × **1/3** (`flight.height_share`; owner, 2026-11-27: climbing should take a while), climbing and
@@ -149,16 +151,28 @@ The simulation runs at a fixed **60 ticks per second**.
   reversing one passes through level (about half a second). Held tight (Space) it rolls on to
   **60°**, turning up to half as fast again. Auto-targeting leads the aim point to make up for the roll.
 - **Throttle:** 0-100% in steps while Shift/Ctrl is held, at **50% per second**.
-- **Stall:** below each plane's scaled real stall speed (the P-26A's **45 u/s**, about 70 mph)
-  until speed is 8 u/s above it again. Height is the safety margin.
-  - The nose drops on its own toward **-30°**, at **80°/s** (owner, 2026-12-01: tip forward
-    faster). Holding climb only slows that to about 60°/s.
+- **Stall speed** (owner, 2026-12-01: flying is built around it): each plane's scaled real stall
+  speed (the P-26A's **45 u/s**, about 70 mph), wings level.
+  - **Turns raise it**, by the real formula: times the square root of 1 / cos(bank). A normal turn
+    adds about 7%, a tight (Space) turn 41%.
+  - **Hands off, you don't stall.** The nose stays level while speed bleeds off, then eases down
+    just enough to hold about **12 mph** (8 u/s, `scale.stall_margin_u_s`) above the stall speed, so
+    you sink gently, engine running or stopped. With power to spare you stay level
+    (`flight.sink_hold_deg`, `sink_max_deg`).
+  - **Warning:** from **10 mph** above it (`scale.stall_warn_mph`) the STALL light flashes and the
+    view shakes by a pixel.
+- **Stall:** below the stall speed, until 8 u/s above it again. You get there by holding climb, or by
+  turning hard when slow. Height is the safety margin.
+  - The nose drops on its own toward **-30°**, easing in over half a second to **60°/s**
+    (`flight.stall_nose_rate_deg_s`, `stall_ease_s`). Holding climb only slows that.
   - Turn and pitch control work at **30%**.
-  - **You fall** (owner, 2026-11-30): the climb rate drops under gravity wherever the nose points,
-    so you lose height as soon as it passes zero, nose up or not. It goes as far as a stalled plane
-    with its nose 30° down. Holding climb can't stop it. Flying again, it eases back to the nose.
+  - **You fall** (owner, 2026-11-30): the climb rate drops at 70% of gravity's pull
+    (`flight.stall_fall_share`) wherever the nose points, so you lose height as soon as it passes
+    zero, nose up or not. It goes as far as a stalled plane with its nose 30° down. Holding climb
+    can't stop it. Flying again, it eases back to the nose.
   - Every plane recovers with no power: low-speed drag never exceeds 80% of gravity's pull along
-    the stalled nose, so it falls, picks up speed and flies again (fix, 2026-11-29).
+    the stalled nose, so it falls, picks up speed and flies again (fix, 2026-11-29). Let go after
+    recovering and you don't stall again.
 - **Ceiling:** above **30,000 ft (600 u)** the plane can't climb any further, and the nose is
   pushed back to level.
 - **A run starts** in the air near the middle of the south edge, heading north at **160 u**
@@ -174,11 +188,10 @@ The simulation runs at a fixed **60 ticks per second**.
   2026-12-01: easy to glide).
   - Every plane glides **12 u forward per 1 u of height** (`flight.engine_off_glide`) at its best
     gliding speed, about 60% of top speed. Whether you get home depends on how high you were.
-  - Hands off, the nose doesn't level: it **settles into a glide** that holds the plane's best
-    gliding speed, steeper when slower and level when well above it, never past 25° down
-    (`flight.glide_hold_deg`, `glide_max_deg`). The pitch keys work as ever; let go and the glide
-    takes over again. With auto-leveling **Assisted** that happens only near level or near the
-    glide; **Off** leaves the nose where you put it.
+  - **Hands off** it behaves as any slow plane (Stall speed, above): level while speed bleeds off,
+    then down gently just above the stall, **7 to 8 forward per 1 down** and no plane worse than 7
+    (`flight.engine_off_slow_glide`; owner, 2026-12-01). Dive a little to glide farther. The pitch
+    keys work as ever.
 
 ## Weapons
 

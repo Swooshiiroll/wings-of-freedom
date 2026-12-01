@@ -49,8 +49,11 @@ struct Tuning {
 // third_share). 17: the ground's size from 65,000 ft (look.zoom_at_top). 18: a stall tips the nose
 // forward twice as fast (flight.stall_nose_rate_deg_s). 19: less drag (flight.level_power and
 // engine_off_glide replace glide_ratio and glide_drag) and a limp mode of the healthy engine. 20:
-// crash falls arc under their own momentum and spin up gently (damage.fall_*).
-inline constexpr int kTuningFormat = 20;
+// crash falls arc under their own momentum and spin up gently (damage.fall_*). 21: flying built
+// around stall speed (flight.sink_hold_deg and sink_max_deg replace glide_hold_deg and
+// glide_max_deg), and a softer stall (stall_nose_rate_deg_s, stall_ease_s, stall_fall_share)
+// with a warning (scale.stall_warn_mph).
+inline constexpr int kTuningFormat = 21;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.

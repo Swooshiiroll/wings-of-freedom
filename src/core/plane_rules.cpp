@@ -57,7 +57,8 @@ FlightParams derive_flight(const PlaneType& t, const FlightParams& base,
     f.max_level_u_s = top;
     f.dive_limit_u_s = top * s.dive_factor;
     f.stall_u_s = t.stall_mph * s.u_per_mph;
-    f.stall_recover_u_s = f.stall_u_s + s.stall_margin_u_s;
+    f.stall_margin_u_s = s.stall_margin_u_s;
+    f.stall_warn_u_s = s.stall_warn_mph * s.u_per_mph;
     f.turn_rate_deg_s = t.turn_s > 0.0f ? 360.0f / t.turn_s * s.turn_factor : base.turn_rate_deg_s;
     f.best_turn_u_s = top * s.best_turn_share;
     f.pitch_rate_deg_s = t.pitch_rate_deg_s;

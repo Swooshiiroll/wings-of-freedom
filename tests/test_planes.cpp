@@ -180,9 +180,10 @@ namespace {
 // the stall: a stall loses height (design/flight.md).
 float climb_seconds(const PlaneRules& pr) {
     const FlightParams& f = pr.flight;
-    float best_v = f.stall_recover_u_s;
+    const float flying = f.stall_u_s + f.stall_margin_u_s;
+    float best_v = flying;
     float best = 0.0f;
-    for (float v = f.stall_recover_u_s; v <= f.max_level_u_s; v += 0.5f) {
+    for (float v = flying; v <= f.max_level_u_s; v += 0.5f) {
         const float climb = v * (thrust(pr.aero, v, 1.0f) - drag(pr.aero, f, v)) / f.gravity;
         if (climb > best) {
             best = climb;
@@ -264,7 +265,7 @@ TEST_CASE("Stalled with no power, every plane falls, picks up speed and recovers
                 recovered = recovered || (i > kTicksPerSecond && !w.bodies[0].stalled);
             }
             CHECK(recovered);
-            CHECK(fastest > f.stall_recover_u_s);
+            CHECK(fastest > f.stall_u_s + f.stall_margin_u_s);
             CHECK(w.bodies[0].z < 300.0f - 20.0f);
         }
     }

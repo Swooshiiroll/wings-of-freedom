@@ -62,7 +62,7 @@ are separate parts.
 | Clock | main hands: the computer's time of day; inner dial: time since the run started (owner) |
 | Ammunition | drum counters per gun type (owner) |
 | Bombs | a lamp per bomb still on the rack |
-| Lamps | STL (stall), ENG (an engine stopped), FUEL (below 15%), EDGE (near or past the battle area's edge), DWN (going down), BLST (your own bomb caught you) |
+| Lamps | STL (stalled; flashing from 10 mph above the stall speed), ENG (an engine stopped), FUEL (below 15%), EDGE (near or past the battle area's edge), DWN (going down), BLST (your own bomb caught you) |
 | Damage | a top-view wireframe of your plane, from its model: parts shading with what's left of them from green through yellow and orange to red (owner, 2026-11-29), destroyed parts turned grey, the body filled with the fuselage's colour; a PILOT light shows your wounds |
 
 **No radar:** 1930s fighters had none (owner).

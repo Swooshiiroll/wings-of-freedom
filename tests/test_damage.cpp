@@ -78,7 +78,7 @@ TEST_CASE("A destroyed engine stops, and the plane glides") {
     apply_hit(w.bodies[0], Part::Engine, 40.0f, r.damage);
     CHECK_FALSE(w.bodies[0].engine_on);
     CHECK(part_stage(w.bodies[0], Part::Engine, r.damage) == Stage::Destroyed);
-    run(w, turning(), 10 * kTicksPerSecond, r);
+    run(w, turning(), 25 * kTicksPerSecond, r);
     CHECK(w.bodies[0].z < 150.0f);
     CHECK_FALSE(w.bodies[0].engine_on);
 }

@@ -327,7 +327,9 @@ void lamps(const PanelState& s, Painter& p) {
     }
     // Burning, the engine light flashes.
     const bool engine = s.engine_fire ? (s.tick / 8u) % 2u == 0u : engine_out;
-    const std::array<std::pair<const char*, bool>, 6> lit = {{{"stall", s.stall},
+    // Close to a stall the STALL light flashes; stalled, it stays on.
+    const bool stall = s.stall || (s.stall_warning && (s.tick / 8u) % 2u == 0u);
+    const std::array<std::pair<const char*, bool>, 6> lit = {{{"stall", stall},
                                                               {"engine", engine},
                                                               {"fuel", s.low_fuel},
                                                               {"edge", s.edge},

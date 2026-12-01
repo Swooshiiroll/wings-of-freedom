@@ -115,6 +115,7 @@ struct PanelState {
     int bombs_full = 0;
     bool engine_fire = false; // the ENG light flashes
     bool stall = false;
+    bool stall_warning = false; // close to it: the STALL lamp flashes
     bool low_fuel = false;
     bool edge = false;
     bool going_down = false;

@@ -1406,6 +1406,7 @@ PanelState panel_state(const World& w, const Body& before, const Body& plane, co
     s.bombs = now.loadout.bombs;
     s.bombs_full = pr.bombs;
     s.stall = now.stalled;
+    s.stall_warning = stall_warning(now, pr.flight);
     s.engine_fire = on_fire(now) && now.outcome == Outcome::Flying;
     s.low_fuel = now.fuel < 0.15f;
     s.edge = now.edge_warning || now.edge_countdown_s >= 0.0f;
@@ -2600,10 +2601,14 @@ int main(int argc, char** argv) {
             const ViewFit& area = screen.world;
             const int ui_h = std::max(60, fit.h - kPanelH); // the view above the dashboard
             const Body plane = between(previous[0], world.bodies[0], alpha);
-            const ViewXf xf =
-                make_view(camera.focus(alpha), plane.z, tuning.rules.flight.ceiling_u,
-                          tuning.look.zoom_at_ceiling, area.w, area.h, camera.drop(alpha),
-                          highest_ceiling(tuning.rules), tuning.look.zoom_at_top);
+            ViewXf xf = make_view(camera.focus(alpha), plane.z, tuning.rules.flight.ceiling_u,
+                                  tuning.look.zoom_at_ceiling, area.w, area.h, camera.drop(alpha),
+                                  highest_ceiling(tuning.rules), tuning.look.zoom_at_top);
+            // Close to stalling, the view shakes by a pixel (design/flight.md, Stall speed).
+            if (stall_warning(world.bodies[0], plane_of(tuning.rules, world.bodies[0]).flight)) {
+                xf.cx += (world.tick / 3) % 2 == 0 ? 1.0f : 0.0f;
+                xf.cy += (world.tick / 4) % 2 == 0 ? 1.0f : 0.0f;
+            }
             sprites.pump();
             SDL_SetRenderTarget(renderer, screen.play);
             SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);

@@ -117,6 +117,8 @@ std::vector<Caution> cautions_of(const PanelState& s) {
     }
     if (s.stall) {
         out.push_back({"STALL", Tone::Warning});
+    } else if (s.stall_warning) {
+        out.push_back({"STALL", Tone::Notice}); // amber while it's only close
     }
     if (s.own_blast) {
         out.push_back({"OWN BLAST", Tone::Warning});

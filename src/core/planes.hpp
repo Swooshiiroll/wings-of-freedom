@@ -119,7 +119,9 @@ struct PlaneScale {
     float dive_factor = 1.6f;        // dive limit, as a multiple of top speed
     float tank_s_per_hour = 266.67f; // the P-26A's 1.8 h is a 480 s (8 minute) tank
     float best_turn_share = 0.73f;   // best turn speed, as a share of top speed
-    float stall_margin_u_s = 8.0f;   // a stall ends this far above the stall speed
+    float stall_margin_u_s = 8.0f;   // a stall ends this far above the stall speed, and a plane
+                                     // flown hands off keeps this far above it
+    float stall_warn_mph = 10.0f;    // the stall warning starts this far above it
 
     friend constexpr bool operator==(const PlaneScale&, const PlaneScale&) = default;
 };

@@ -128,7 +128,8 @@ TEST_CASE("Below the stall speed the nose drops on its own and the controls go s
     const Aero a = aero_of(p);
     fly(b, cmd(0, 127), p, a, kTickSeconds);
     CHECK(b.stalled);
-    // Even with S held, the nose goes down: 80 deg/s of drop against 30% of 60 deg/s.
+    // Even with S held, the nose goes down: the drop, easing in to 60 deg/s, beats 30% of
+    // 60 deg/s.
     fly_for(b, cmd(0, 127), 0.5f, p);
     CHECK(b.pitch_deg < -5.0f);
     // Turning works at 30% (of what the bank gives).
@@ -141,7 +142,7 @@ TEST_CASE("Below the stall speed the nose drops on its own and the controls go s
     // Diving builds speed back up, and the stall ends above the recovery speed.
     fly_for(b, cmd(0, -127), 3.0f, p);
     CHECK_FALSE(b.stalled);
-    CHECK(b.speed_u_s > p.stall_recover_u_s);
+    CHECK(b.speed_u_s > p.stall_u_s + p.stall_margin_u_s);
 }
 
 TEST_CASE("A tank lasts 240 s at full throttle and 800 s at idle, then the engine stops") {
@@ -167,7 +168,7 @@ TEST_CASE("With the engine stopped the plane has no thrust and comes down") {
     b.engine_on = false;
     b.fuel = 0.0f;
     fly_for(b, cmd(0, 0), 20.0f, p);
-    CHECK(b.z < 160.0f); // down from 8,000 ft, but slowly: it glides
+    CHECK(b.z < 180.0f); // level while the speed bleeds off, then down gently: it glides
     CHECK(b.speed_u_s < p.dive_limit_u_s);
     CHECK(thrust(aero_of(p), 100.0f, 0.0f) == doctest::Approx(0.0f));
 }
@@ -333,8 +334,10 @@ TEST_CASE("A tight turn needs a turn and a wing that's flying; held slow it stal
     both.tight = true;
     CHECK(one(both, true) == one(turning, true)); // stalled: no tighter
 
+    // Going tight when slow: the bank raises the stall speed past yours.
     Body b = start_body(plane.flight, 1000.0f, 1000.0f, 0.0f);
     b.throttle = 0.1f;
+    b.speed_u_s = plane.flight.stall_u_s * 1.25f;
     bool stalled = false;
     for (int i = 0; i < 20 * kTicksPerSecond && !stalled; ++i) {
         fly(b, both, plane.flight, plane.aero, kTickSeconds);
@@ -365,8 +368,8 @@ TEST_CASE("A stall loses height as soon as the climb rate passes zero, nose up o
     }
     CHECK(b.stalled);
     CHECK(b.z < before);
-    CHECK(b.pitch_deg > 0.0f);          // the nose is still up
-    CHECK(ticks < kTicksPerSecond / 2); // under half a second, not nearly two
+    CHECK(b.pitch_deg > 0.0f);              // the nose is still up
+    CHECK(ticks < kTicksPerSecond * 2 / 3); // about half a second, not nearly two
     CHECK(b.sinking);
     // Never faster than the stalled nose's rate while the nose is higher than that.
     const float floor = -plane.flight.stall_u_s * 0.5f;
@@ -389,8 +392,9 @@ TEST_CASE("Engine stopped and hands off, every fighter glides without stalling")
         const Body flown = new_plane(r, id, 0.0f, 0.0f, 0.0f);
         const PlaneRules& plane = plane_of(r, flown);
         const FlightParams& p = plane.flight;
-        // From fast cruise, and from just above the stall.
-        for (const float speed : {p.max_level_u_s * 0.8f, p.stall_recover_u_s + 1.0f}) {
+        const float hold = p.stall_u_s + p.stall_margin_u_s;
+        // From fast cruise, and from just above the speed it holds.
+        for (const float speed : {p.max_level_u_s * 0.8f, hold + 1.0f}) {
             CAPTURE(speed);
             Body b = start_body(p, 1000.0f, 1000.0f, 0.0f);
             b.z = 300.0f; // 15,000 ft
@@ -407,11 +411,13 @@ TEST_CASE("Engine stopped and hands off, every fighter glides without stalling")
                 worst_nose = std::min(worst_nose, b.pitch_deg);
             }
             CHECK_FALSE(stalled);
-            CHECK(worst_nose >= -p.glide_max_deg - 0.01f);
-            // Settled on its best gliding speed, nose a little down.
-            CHECK(b.speed_u_s == doctest::Approx(p.best_glide_u_s).epsilon(0.08));
-            CHECK(b.pitch_deg < -2.0f);
-            CHECK(b.pitch_deg > -9.0f);
+            CHECK(worst_nose >= -p.sink_max_deg - 0.01f);
+            // Settled just above the stall, nose a little down: about 7 forward for 1 down.
+            CHECK(b.speed_u_s == doctest::Approx(hold).epsilon(0.03));
+            const float forward_per_down = 1.0f / std::tan(-b.pitch_deg * 3.14159265f / 180.0f);
+            MESSAGE(std::string(plane_type(id).name), ": glides ", forward_per_down, " to 1");
+            CHECK(forward_per_down > 6.9f);
+            CHECK(forward_per_down < 9.0f);
         }
     }
 }
@@ -447,13 +453,13 @@ TEST_CASE("Gliding, the pitch keys still work, and Assisted catches the nose nea
     assisted.level = AutoLevel::Assisted;
     fly(b, assisted, p, a, kTickSeconds, Handling{});
     CHECK(b.pitch_deg < -25.0f); // let go far from the glide: it stays
-    b.pitch_deg = glide_pitch_deg(a, p, b.speed_u_s) - 3.0f;
-    const float off = std::abs(b.pitch_deg - glide_pitch_deg(a, p, b.speed_u_s));
+    b.pitch_deg = sink_pitch_deg(a, p, b) - 3.0f;
+    const float off = std::abs(b.pitch_deg - sink_pitch_deg(a, p, b));
     fly(b, assisted, p, a, kTickSeconds, Handling{});
-    CHECK(std::abs(b.pitch_deg - glide_pitch_deg(a, p, b.speed_u_s)) < off);
+    CHECK(std::abs(b.pitch_deg - sink_pitch_deg(a, p, b)) < off);
 }
 
-TEST_CASE("A stall tips the nose forward quickly, even while climb is held") {
+TEST_CASE("A stall's drop eases in, and still wins over held climb") {
     const Rules r;
     const PlaneRules& plane = r.planes[static_cast<std::size_t>(PlaneId::P26A)];
     Body b = new_plane(r, PlaneId::P26A, 1000.0f, 1000.0f, 0.0f);
@@ -463,11 +469,137 @@ TEST_CASE("A stall tips the nose forward quickly, even while climb is held") {
     b.throttle = 0.0f;
     InputCommand climb;
     climb.pitch = kAxisFull;
-    for (int i = 0; i < kTicksPerSecond * 7 / 10; ++i) {
-        fly(b, climb, plane.flight, plane.aero, kTickSeconds);
-    }
+    const auto fly_ticks = [&](int ticks) {
+        for (int i = 0; i < ticks; ++i) {
+            fly(b, climb, plane.flight, plane.aero, kTickSeconds);
+        }
+    };
+    fly_ticks(kTicksPerSecond * 3 / 10);
     CHECK(b.stalled);
-    CHECK(b.pitch_deg < 5.0f); // from 40 degrees up, level within 0.7 s
+    CHECK(b.pitch_deg > 30.0f); // gently at first
+    fly_ticks(kTicksPerSecond * 12 / 10);
+    CHECK(b.pitch_deg < 5.0f); // level within a second and a half
+}
+
+TEST_CASE("A turn raises the stall speed by the square root of its load") {
+    const FlightParams p;
+    const float level = stall_speed_at(p, 0.0f, 100.0f);
+    CHECK(level == doctest::Approx(p.stall_u_s));
+    CHECK(stall_speed_at(p, 30.0f, 100.0f) == doctest::Approx(level * 1.0746f).epsilon(0.001));
+    CHECK(stall_speed_at(p, -60.0f, 100.0f) == doctest::Approx(level * 1.4142f).epsilon(0.001));
+    CHECK(stall_speed_at(p, 90.0f, 100.0f) == stall_speed_at(p, 60.0f, 100.0f));
+    // Banked tight and slower than that, a plane that was flying stalls.
+    const Aero a = aero_of(p);
+    Body b = airborne(level * 1.2f, 0.5f);
+    b.bank_deg = 60.0f;
+    InputCommand turning;
+    turning.turn = kAxisFull;
+    turning.tight = true;
+    fly(b, turning, p, a, kTickSeconds);
+    CHECK(b.stalled);
+}
+
+TEST_CASE("The warning comes within its margin of the stall, and only before it") {
+    const FlightParams p;
+    Body b = airborne(p.stall_u_s + p.stall_warn_u_s + 0.5f, 0.5f);
+    CHECK_FALSE(stall_warning(b, p));
+    b.speed_u_s = p.stall_u_s + p.stall_warn_u_s - 0.5f;
+    CHECK(stall_warning(b, p));
+    b.stalled = true; // then it's the stall itself
+    CHECK_FALSE(stall_warning(b, p));
+    b.stalled = false;
+    b.damage.going_down = true;
+    CHECK_FALSE(stall_warning(b, p));
+}
+
+TEST_CASE("Hands off at low or no power, every fighter sinks gently instead of stalling") {
+    const Rules r;
+    for (const PlaneId id : {PlaneId::P12E, PlaneId::P26A, PlaneId::P36A, PlaneId::Ar65E,
+                             PlaneId::He51B, PlaneId::Bf109B}) {
+        const PlaneRules& plane = r.planes[static_cast<std::size_t>(id)];
+        const FlightParams& p = plane.flight;
+        for (const float throttle : {0.0f, 0.2f}) {
+            for (const AutoLevel level : {AutoLevel::On, AutoLevel::Assisted}) {
+                CAPTURE(static_cast<int>(id));
+                CAPTURE(throttle);
+                CAPTURE(static_cast<int>(level));
+                Body b = start_body(p, 1000.0f, 1000.0f, 0.0f);
+                b.z = 400.0f;
+                b.throttle = throttle;
+                InputCommand hands_off;
+                hands_off.level = level;
+                bool stalled = false;
+                bool warned = false;
+                for (int i = 0; i < 40 * kTicksPerSecond; ++i) {
+                    fly(b, hands_off, p, plane.aero, kTickSeconds);
+                    stalled = stalled || b.stalled;
+                    warned = warned || stall_warning(b, p);
+                }
+                CHECK_FALSE(stalled);
+                CHECK_FALSE(warned); // it holds above the warning, too
+                CHECK(b.speed_u_s ==
+                      doctest::Approx(p.stall_u_s + p.stall_margin_u_s).epsilon(0.03));
+                CHECK(b.z < 400.0f);
+                CHECK(b.pitch_deg < -2.0f);
+            }
+        }
+        // With power to spare it stays level.
+        Body b = start_body(p, 1000.0f, 1000.0f, 0.0f);
+        b.z = 400.0f;
+        b.throttle = 0.6f;
+        for (int i = 0; i < 40 * kTicksPerSecond; ++i) {
+            fly(b, InputCommand{}, p, plane.aero, kTickSeconds);
+        }
+        CHECK(b.z == doctest::Approx(400.0f).epsilon(0.001));
+    }
+}
+
+TEST_CASE("Assisted takes hold of a nose left high once slow; Off leaves it") {
+    const Rules r;
+    const PlaneRules& plane = r.planes[static_cast<std::size_t>(PlaneId::P26A)];
+    const FlightParams& p = plane.flight;
+    for (const AutoLevel level : {AutoLevel::Assisted, AutoLevel::Off}) {
+        CAPTURE(static_cast<int>(level));
+        Body b = start_body(p, 1000.0f, 1000.0f, 0.0f);
+        b.z = 400.0f;
+        b.pitch_deg = 20.0f;
+        b.throttle = 0.5f;
+        InputCommand hands_off;
+        hands_off.level = level;
+        bool stalled = false;
+        for (int i = 0; i < 10 * kTicksPerSecond; ++i) {
+            fly(b, hands_off, p, plane.aero, kTickSeconds);
+            stalled = stalled || b.stalled;
+        }
+        CHECK(stalled == (level == AutoLevel::Off));
+    }
+}
+
+TEST_CASE("A forced stall recovers on its own once you let go, and doesn't come back") {
+    const Rules r;
+    for (const PlaneId id : {PlaneId::P12E, PlaneId::P26A, PlaneId::P36A, PlaneId::Ar65E,
+                             PlaneId::He51B, PlaneId::Bf109B}) {
+        CAPTURE(static_cast<int>(id));
+        const PlaneRules& plane = r.planes[static_cast<std::size_t>(id)];
+        const FlightParams& p = plane.flight;
+        Body b = start_body(p, 1000.0f, 1000.0f, 0.0f);
+        b.z = 400.0f;
+        b.throttle = 0.2f;
+        InputCommand climb;
+        climb.pitch = kAxisFull;
+        for (int i = 0; i < 20 * kTicksPerSecond && !b.stalled; ++i) {
+            fly(b, climb, p, plane.aero, kTickSeconds);
+        }
+        REQUIRE(b.stalled);
+        int stalls = 1;
+        for (int i = 0; i < 30 * kTicksPerSecond; ++i) {
+            const bool was = b.stalled;
+            fly(b, InputCommand{}, p, plane.aero, kTickSeconds);
+            stalls += !was && b.stalled ? 1 : 0;
+        }
+        CHECK_FALSE(b.stalled);
+        CHECK(stalls == 1);
+    }
 }
 
 TEST_CASE("The plane turns as far as it's banked, so reversing passes through level") {

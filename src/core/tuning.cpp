@@ -26,7 +26,7 @@ struct IntKey {
 };
 
 // Every value, in the file's order. The int ranges match validate(GroundParams&).
-constexpr std::array<FloatKey, 182> kFloats = {{
+constexpr std::array<FloatKey, 186> kFloats = {{
     {"Camera: how far ahead it looks (u), and how fast that swings round after a turn (per s)",
      "camera.lead_u", [](Tuning& t) -> float& { return t.camera.lead_u; }, 0.0f, 400.0f},
     {nullptr, "camera.lead_ease", [](Tuning& t) -> float& { return t.camera.lead_ease; }, 0.1f,
@@ -38,10 +38,12 @@ constexpr std::array<FloatKey, 182> kFloats = {{
      0.05f, 0.9f},
     {nullptr, "flight.engine_off_glide",
      [](Tuning& t) -> float& { return t.rules.flight.engine_off_glide; }, 3.0f, 40.0f},
-    {nullptr, "flight.glide_hold_deg",
-     [](Tuning& t) -> float& { return t.rules.flight.glide_hold_deg; }, 0.0f, 90.0f},
-    {nullptr, "flight.glide_max_deg",
-     [](Tuning& t) -> float& { return t.rules.flight.glide_max_deg; }, 0.0f, 60.0f},
+    {nullptr, "flight.engine_off_slow_glide",
+     [](Tuning& t) -> float& { return t.rules.flight.engine_off_slow_glide; }, 1.0f, 40.0f},
+    {nullptr, "flight.sink_hold_deg",
+     [](Tuning& t) -> float& { return t.rules.flight.sink_hold_deg; }, 0.0f, 400.0f},
+    {nullptr, "flight.sink_max_deg",
+     [](Tuning& t) -> float& { return t.rules.flight.sink_max_deg; }, 0.0f, 60.0f},
     {nullptr, "flight.pitch_limit_deg",
      [](Tuning& t) -> float& { return t.rules.flight.pitch_limit_deg; }, 0.0f, 89.0f},
     {nullptr, "flight.assist_zone_deg",
@@ -52,6 +54,10 @@ constexpr std::array<FloatKey, 182> kFloats = {{
      [](Tuning& t) -> float& { return t.rules.flight.stall_nose_deg; }, -89.0f, 0.0f},
     {nullptr, "flight.stall_nose_rate_deg_s",
      [](Tuning& t) -> float& { return t.rules.flight.stall_nose_rate_deg_s; }, 0.0f, 720.0f},
+    {nullptr, "flight.stall_ease_s",
+     [](Tuning& t) -> float& { return t.rules.flight.stall_ease_s; }, 0.0f, 10.0f},
+    {nullptr, "flight.stall_fall_share",
+     [](Tuning& t) -> float& { return t.rules.flight.stall_fall_share; }, 0.05f, 4.0f},
     {nullptr, "flight.stall_control",
      [](Tuning& t) -> float& { return t.rules.flight.stall_control; }, 0.0f, 1.0f},
     {nullptr, "flight.ceiling_u", [](Tuning& t) -> float& { return t.rules.flight.ceiling_u; },
@@ -85,7 +91,7 @@ constexpr std::array<FloatKey, 182> kFloats = {{
      0.1f, 600.0f},
     {"The scale from real stats to game values (design/planes.md): u/s per mph, turn factor, u/s "
      "per ft/min of climb, dive limit and best turn speed as shares of top speed, tank s per hour "
-     "of endurance, stall margin (u/s)",
+     "of endurance, stall margin (u/s), stall warning (mph above the stall speed)",
      "scale.u_per_mph", [](Tuning& t) -> float& { return t.rules.scale.u_per_mph; }, 0.01f, 10.0f},
     {nullptr, "scale.turn_factor", [](Tuning& t) -> float& { return t.rules.scale.turn_factor; },
      0.1f, 50.0f},
@@ -99,6 +105,8 @@ constexpr std::array<FloatKey, 182> kFloats = {{
      [](Tuning& t) -> float& { return t.rules.scale.tank_s_per_hour; }, 1.0f, 100000.0f},
     {nullptr, "scale.stall_margin_u_s",
      [](Tuning& t) -> float& { return t.rules.scale.stall_margin_u_s; }, 0.0f, 100.0f},
+    {nullptr, "scale.stall_warn_mph",
+     [](Tuning& t) -> float& { return t.rules.scale.stall_warn_mph; }, 0.0f, 100.0f},
     {"Calibres: damage per hit, round speed (u/s on top of the plane's), round life (s)",
      "calibre.rifle.damage", [](Tuning& t) -> float& { return t.rules.weapon.calibres[0].damage; },
      0.0f, 1000.0f},

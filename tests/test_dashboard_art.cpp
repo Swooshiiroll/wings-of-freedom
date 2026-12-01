@@ -171,6 +171,14 @@ TEST_CASE("Warning lights go on with their warnings") {
     CHECK(shows("lamp_engine", "_on"));
     CHECK(shows("lamp_edge", "_on"));
     CHECK(shows("lamp_fuel", "_off"));
+
+    // Close to a stall, its light flashes: on and off every 8 ticks.
+    s.stall = false;
+    s.stall_warning = true;
+    s.tick = 0;
+    CHECK(shows("lamp_stall", "_on"));
+    s.tick = 8;
+    CHECK(shows("lamp_stall", "_off"));
 }
 
 TEST_CASE("Six bomb lights fit in their box, lit while the bomb is aboard") {
