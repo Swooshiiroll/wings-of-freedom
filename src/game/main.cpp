@@ -2666,6 +2666,12 @@ int main(int argc, char** argv) {
             gauges.assisted = settings.auto_level == AutoLevel::Assisted ||
                               settings.auto_level == AutoLevel::AssistGlide;
             gauges.own_blast = own_blast_s > 0.0f;
+            // A fuel leak makes the FUEL lamp blink, faster the worse it is.
+            const Body& leaking = world.bodies.front();
+            gauges.leak_blink_hz =
+                leak_blink_hz(leak_share(leaking, plane_of(tuning.rules, leaking).damage,
+                                         tuning.rules.damage.leak_tank_s),
+                              tuning.look.fuel_blink_slow_hz, tuning.look.fuel_blink_fast_hz);
             // Screenshots always read ten past ten, so they come out the same.
             const ClockTime clock = shot_mode ? ClockTime{10, 10} : local_time();
             gauges.clock_h = clock.hour;

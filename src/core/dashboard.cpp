@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "core/world.hpp"
+
 namespace wof {
 namespace {
 
@@ -49,6 +51,21 @@ float ball_place(const PanelState& s) noexcept {
         return s.turn_deg_s < 0.0f ? 1.0f : -1.0f;
     }
     return s.stall ? std::sin(static_cast<float>(s.tick) * 0.25f) : 0.0f;
+}
+
+float leak_blink_hz(float leak, float slow_hz, float fast_hz) noexcept {
+    if (leak <= 0.0f) {
+        return 0.0f;
+    }
+    return slow_hz + (fast_hz - slow_hz) * std::min(leak, 1.0f);
+}
+
+bool fuel_lamp_lit(float blink_hz, bool low_fuel, std::uint32_t tick) noexcept {
+    if (blink_hz <= 0.0f) {
+        return low_fuel;
+    }
+    const auto period = std::max(2L, std::lround(static_cast<float>(kTicksPerSecond) / blink_hz));
+    return static_cast<long>(tick) % period < period / 2;
 }
 
 float engine_rpm(float throttle, bool running) noexcept {
@@ -129,6 +146,9 @@ std::vector<Caution> cautions_of(const PanelState& s) {
     }
     if (s.own_blast) {
         out.push_back({"OWN BLAST", Tone::Warning});
+    }
+    if (s.leak_blink_hz > 0.0f) {
+        out.push_back({"FUEL LEAK", Tone::Notice});
     }
     if (s.low_fuel) {
         out.push_back({"FUEL LOW", Tone::Notice});

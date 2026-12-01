@@ -13,10 +13,12 @@ namespace wof {
 
 // Numbers for how things look rather than how they play (tuning.txt, `look.*`).
 struct LookParams {
-    float scorch_fade_s = 30.0f;   // a bomb's scorch mark fades out over this long
-    float zoom_at_ceiling = 0.25f; // the ground's size seen from the ceiling (design/planes.md)
-    float zoom_at_top = 0.1f;      // and from the highest any plane goes (the F-22's 65,000 ft)
-    WagParams wag;                 // the dashboard's needle wag (look.wag_*)
+    float scorch_fade_s = 30.0f;     // a bomb's scorch mark fades out over this long
+    float zoom_at_ceiling = 0.25f;   // the ground's size seen from the ceiling (design/planes.md)
+    float zoom_at_top = 0.1f;        // and from the highest any plane goes (the F-22's 65,000 ft)
+    WagParams wag;                   // the dashboard's needle wag (look.wag_*)
+    float fuel_blink_slow_hz = 1.0f; // the FUEL lamp blinks this often for the smallest fuel leak
+    float fuel_blink_fast_hz = 6.0f; // and this often for the worst
 
     friend constexpr bool operator==(const LookParams&, const LookParams&) = default;
 };
@@ -57,8 +59,8 @@ struct Tuning {
 // with a warning (scale.stall_warn_mph). 22: a lost wing drifts instead of spiralling
 // (damage.fall_wing_turn_deg_s).
 // 23: Maneuver rolls faster (flight.maneuver_roll). 24: the dashboard's needles wag
-// (look.wag_*).
-inline constexpr int kTuningFormat = 24;
+// (look.wag_*). 25: the FUEL lamp blinks for a fuel leak (look.fuel_blink_*).
+inline constexpr int kTuningFormat = 25;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.

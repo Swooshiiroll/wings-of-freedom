@@ -200,6 +200,49 @@ TEST_CASE("Warning lights go on with their warnings") {
     CHECK(shows("lamp_stall", "_on"));
     s.tick = 8;
     CHECK(shows("lamp_stall", "_off"));
+
+    // Low fuel keeps the FUEL light on; a leak blinks it, once a second at the least.
+    s.stall_warning = false;
+    s.low_fuel = true;
+    s.tick = 30;
+    CHECK(shows("lamp_fuel", "_on"));
+    s.leak_blink_hz = 1.0f;
+    s.tick = 0;
+    CHECK(shows("lamp_fuel", "_on"));
+    s.tick = 30;
+    CHECK(shows("lamp_fuel", "_off"));
+    s.tick = 60;
+    CHECK(shows("lamp_fuel", "_on"));
+}
+
+TEST_CASE(
+    "The status lamps are flat bars and the runway lamp a bigger bulb, all clear of the dials") {
+    const ArtLayout l = shipped();
+    for (const char* name : {"stall", "engine", "fuel", "edge", "down", "blast"}) {
+        for (const char* state : {"_on", "_off"}) {
+            const std::string part = std::string("lamp_") + name + state;
+            CAPTURE(part);
+            REQUIRE(l.find(part) != nullptr);
+            CHECK(l.find(part)->w == 15);
+            CHECK(l.find(part)->h == 5);
+        }
+    }
+    const auto apart = [](const ArtRect& a, const ArtRect& b) {
+        return a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y;
+    };
+    for (const char* colour : {"green", "yellow", "red"}) {
+        const std::string part = std::string("runway_lamp_") + colour;
+        CAPTURE(part);
+        REQUIRE(l.find(part) != nullptr);
+        const ArtRect bulb = *l.find(part);
+        CHECK(bulb.w == 12);
+        CHECK(bulb.h == 12);
+        for (const char* other :
+             {"target_face", "tach_face", "runway_face", "message_background"}) {
+            CAPTURE(other);
+            CHECK(apart(bulb, *l.find(other)));
+        }
+    }
 }
 
 TEST_CASE("Six bomb lights fit in their box, lit while the bomb is aboard") {

@@ -58,14 +58,23 @@ are separate parts.
 | Tachometer | idles at the first notch up (500 rpm) and the throttle takes it to the last (3,000); 0, at the bottom, with the engine out; a second needle on twins |
 | Fuel | empty to full |
 | Oil pressure | falls with engine damage, flutters when critical; a needle per engine |
-| Runway timer | the dial opposite the tachometer, the same size: how long the runway stays closed (`base.md`), with a lamp between the two: green open, yellow closed with an SOS to call, red closed with it used |
+| Runway timer | the dial opposite the tachometer, the same size: how long the runway stays closed (`base.md`), with a 12 px round lamp between the two (owner, 2026-12-01: bigger than the first 8 px one): green open, yellow closed with an SOS to call, red closed with it used |
 | Clock | main hands: the computer's time of day; inner dial: time since the run started (owner) |
 | Ammunition | drum counters per gun type (owner) |
 | Bombs | a lamp per bomb still on the rack |
-| Lamps | STL (stalled; flashing from 10 mph above the stall speed), ENG (an engine stopped), FUEL (below 15%), EDGE (near or past the battle area's edge), DWN (going down), BLST (your own bomb caught you) |
+| Lamps | six flat bars, 15x5 pixels with the corners cut and a brass rim (owner, 2026-12-01), each with its label: STL (stalled; flashing from 10 mph above the stall speed), ENG (an engine stopped), FUEL (below 15%, steady; **blinking for a fuel leak**, see below), EDGE (near or past the battle area's edge), DWN (going down), BLST (your own bomb caught you) |
 | Damage | a top-view wireframe of your plane, from its model: parts shading with what's left of them from green through yellow and orange to red (owner, 2026-11-29), destroyed parts turned grey, the body filled with the fuselage's colour; a PILOT light shows your wounds |
 
 **No radar:** 1930s fighters had none (owner).
+
+**The FUEL lamp and a fuel leak** (owner, 2026-12-01): a holed fuselage leaks fuel
+(`damage.md`), and the FUEL lamp blinks while it does: **once a second at the smallest leak, up
+to six a second at the worst** (`look.fuel_blink_slow_hz`, `look.fuel_blink_fast_hz`), half a
+period lit and half dark, the rate following the fuel really lost each second (`leak_share` in
+`src/core/damage.*`: the worst is the fuselage all but gone on an unsealed tank, so a sealed tank,
+which leaks half as fast, blinks slower). It blinks even when the fuel is low. With no leak the
+lamp is steady below 15% fuel, as before. The jet's warnings screen lists an amber FUEL LEAK for
+the same.
 
 ## Needle wag
 

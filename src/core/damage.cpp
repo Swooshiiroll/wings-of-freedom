@@ -18,6 +18,14 @@ namespace {
     return max_hp > 0.0f ? std::clamp(hp / max_hp, 0.0f, 1.0f) : 0.0f;
 }
 
+// The share of a full tank a holed fuselage leaks each second.
+[[nodiscard]] float fuel_leak_per_s(const Damage& m, const DamageParams& d) noexcept {
+    if (m.fuselage <= 0.0f) {
+        return 0.0f;
+    }
+    return (1.0f - share(m.fuselage, d.fuselage_hp)) / std::max(1.0f, d.leak_tank_s);
+}
+
 // How violent a fall is: worse damage takes over; between a wing and the tail the first stays.
 [[nodiscard]] int severity(Fall f) noexcept {
     switch (f) {
@@ -228,6 +236,13 @@ float leak_strength(const Body& b, const DamageParams& d) noexcept {
         return 0.0f;
     }
     return 0.15f + 0.85f * (1.0f - health);
+}
+
+float leak_share(const Body& b, const DamageParams& d, float worst_tank_s) noexcept {
+    if (b.fuel <= 0.0f) {
+        return 0.0f;
+    }
+    return std::clamp(fuel_leak_per_s(b.damage, d) * std::max(1.0f, worst_tank_s), 0.0f, 1.0f);
 }
 
 std::uint32_t missing_parts(const Body& b) noexcept {
@@ -578,9 +593,7 @@ Handling handling_of(const Body& b, const DamageParams& d) noexcept {
     }
     const float weaker = std::min(share(m.left_wing, d.wing_hp), share(m.right_wing, d.wing_hp));
     h.turn_share = d.wing_min_share + (1.0f - d.wing_min_share) * weaker;
-    if (m.fuselage > 0.0f) {
-        h.leak_per_s = (1.0f - share(m.fuselage, d.fuselage_hp)) / std::max(1.0f, d.leak_tank_s);
-    }
+    h.leak_per_s = fuel_leak_per_s(m, d);
     h.fall = d.fall;
     return h;
 }

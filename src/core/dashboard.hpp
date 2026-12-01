@@ -119,6 +119,7 @@ struct PanelState {
     bool stall = false;
     bool stall_warning = false; // close to it: the STALL lamp flashes
     bool low_fuel = false;
+    float leak_blink_hz = 0.0f; // a fuel leak: the FUEL lamp blinks this often (0: none)
     bool edge = false;
     bool going_down = false;
     bool own_blast = false;
@@ -165,6 +166,13 @@ struct PanelState {
 // Where the slip ball rests in its tube, -1..1: centred, thrown to one side going down, sloshing
 // in a stall.
 [[nodiscard]] float ball_place(const PanelState& s) noexcept;
+
+// How often the FUEL lamp blinks for a fuel leak (core/damage.hpp's leak_share, 0 none to 1 the
+// worst): `slow_hz` at the least leak, `fast_hz` at the worst; 0 with no leak.
+[[nodiscard]] float leak_blink_hz(float leak, float slow_hz, float fast_hz) noexcept;
+// Whether the FUEL lamp is lit this tick: blinking half on, half off at `blink_hz` for a leak, else
+// steady while the fuel is low.
+[[nodiscard]] bool fuel_lamp_lit(float blink_hz, bool low_fuel, std::uint32_t tick) noexcept;
 
 // Speed in knots, the jet's tape.
 [[nodiscard]] float knots_of(float mph) noexcept;

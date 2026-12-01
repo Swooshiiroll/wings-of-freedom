@@ -1,6 +1,7 @@
-# Draws the runway timer dial and lamp (design/base.md) into assets/dashboard/, in the same
-# colours as the other dials and lamps. Add them to pixel-dashboard.psd before reconverting it, or
-# the converter's layout.txt will drop them.
+# Draws the runway timer dial (design/base.md) into assets/dashboard/, in the same colours as the
+# other dials. Add it to pixel-dashboard.psd before reconverting it, or the converter's layout.txt
+# will drop it. Its lamp (the 12 px bulb between this dial and the tachometer) is drawn by
+# lamps.ps1, along with the status lamps.
 #
 #   powershell -ExecutionPolicy Bypass -File tools/dashboard-art/runway.ps1
 $ErrorActionPreference = 'Stop'
@@ -28,18 +29,4 @@ foreach ($y in 0..7) { $needle.SetPixel(0, $y, (Color 0xe6e2cc)) }
 Save $needle 'runway_needle'
 
 Copy-Item (Join-Path $out 'tach_hub.png') (Join-Path $out 'runway_hub.png') -Force
-# The lamps: the warning lamps' shape in green, yellow and red.
-$base = New-Object System.Drawing.Bitmap (Join-Path $out 'lamp_stall_on.png')
-foreach ($lamp in @(@('green', 0x6edc5a), @('yellow', 0xf0bc3c), @('red', 0xe83c2c))) {
-    $b = New-Object System.Drawing.Bitmap $base.Width, $base.Height
-    foreach ($y in 0..($base.Height - 1)) {
-        foreach ($x in 0..($base.Width - 1)) {
-            $c = $base.GetPixel($x, $y)
-            if ($c.A -ne 0 -and $c.R -eq 0xf0 -and $c.G -eq 0xbc) { $b.SetPixel($x, $y, (Color $lamp[1])) }
-            else { $b.SetPixel($x, $y, $c) }
-        }
-    }
-    Save $b "runway_lamp_$($lamp[0])"
-}
-$base.Dispose()
 Write-Output "runway parts written to $out"

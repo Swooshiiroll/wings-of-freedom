@@ -131,6 +131,10 @@ struct DamageParams {
 [[nodiscard]] float smoke_strength(const Body& b, Part engine, const DamageParams& d) noexcept;
 // the fuel leaking from a damaged fuselage, while there's fuel and fuselage left.
 [[nodiscard]] float leak_strength(const Body& b, const DamageParams& d) noexcept;
+// How fast the fuel is really leaking (what leak_per_s of handling_of takes), as a share of the
+// worst a plane with `worst_tank_s` (the unsealed leak_tank_s) can have, the fuselage all but gone:
+// 0 with no leak or an empty tank, 1 at the worst. A sealed tank leaks less, so it shows less.
+[[nodiscard]] float leak_share(const Body& b, const DamageParams& d, float worst_tank_s) noexcept;
 
 // The parts no longer on the plane (wings and the tail), as part_bit()s, for drawing.
 [[nodiscard]] std::uint32_t missing_parts(const Body& b) noexcept;

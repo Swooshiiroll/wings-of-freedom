@@ -871,3 +871,37 @@ TEST_CASE("A plane already falling keeps its first cause when it hits another") 
     REQUIRE(w.bodies[1].outcome == Outcome::ShotDown);
     CHECK(loss_report(w.bodies[1]) == "LEFT WING CUT OFF");
 }
+
+TEST_CASE("The leak share is the fuel really leaking, against the worst an unsealed tank has") {
+    const DamageParams d;
+    Body b;
+    repair(b, d);
+    b.fuel = 1.0f;
+    CHECK(leak_share(b, d, d.leak_tank_s) == 0.0f); // whole: nothing
+    b.damage.fuselage = d.fuselage_hp - 1.0f;       // the least hole
+    const float least = leak_share(b, d, d.leak_tank_s);
+    CHECK(least > 0.0f);
+    CHECK(least < 0.05f);
+    b.damage.fuselage = 15.0f;
+    const float worse = leak_share(b, d, d.leak_tank_s);
+    CHECK(worse > least);
+    b.damage.fuselage = 1.0f; // all but gone: the worst
+    const float worst = leak_share(b, d, d.leak_tank_s);
+    CHECK(worst > worse);
+    CHECK(worst > 0.95f);
+    CHECK(worst <= 1.0f);
+
+    // A sealed tank leaks half as fast, so it shows half.
+    DamageParams sealed = d;
+    sealed.leak_tank_s = 2.0f * d.leak_tank_s;
+    CHECK(leak_share(b, sealed, d.leak_tank_s) == doctest::Approx(0.5f * worst));
+    // It matches what the flight takes from the tank.
+    CHECK(leak_share(b, d, d.leak_tank_s) ==
+          doctest::Approx(handling_of(b, d).leak_per_s * d.leak_tank_s));
+
+    b.fuel = 0.0f;
+    CHECK(leak_share(b, d, d.leak_tank_s) == 0.0f); // nothing left to leak
+    b.fuel = 0.5f;
+    b.damage.fuselage = 0.0f;
+    CHECK(leak_share(b, d, d.leak_tank_s) == 0.0f); // fuselage gone: it all went at once
+}

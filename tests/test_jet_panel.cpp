@@ -115,10 +115,11 @@ TEST_CASE("The pre-war panel is drawn exactly as before the jet panel came") {
     wreck.shake = 1234;
     wreck.message = "TAIL CUT LOOSE";
 
-    // Fingerprints taken before the jet panel was built (2026-11-30).
-    CHECK(print_of(flying) == 120239937982702758ull);
-    CHECK(print_of(damaged) == 15757851713259468307ull);
-    CHECK(print_of(wreck) == 1816532285728046865ull);
+    // Fingerprints taken before the jet panel was built (2026-11-30), and again on 2026-12-01 when
+    // the status lamps became bars and the runway lamp a bigger bulb (the only change since).
+    CHECK(print_of(flying) == 10543706345856088738ull);
+    CHECK(print_of(damaged) == 7990633563564491463ull);
+    CHECK(print_of(wreck) == 12685985912941310315ull);
 }
 
 namespace {
@@ -209,14 +210,15 @@ TEST_CASE("The warnings screen lists what's wrong, worst first, and nothing when
     CHECK(cautions_of(s).empty());
     s.edge = true;
     s.low_fuel = true;
+    s.leak_blink_hz = 2.0f;
     s.stall = true;
     s.own_blast = true;
     s.going_down = true;
     s.engine_burning = {true, false};
     s.engine_running = {true, false};
     CHECK(words(cautions_of(s)) == std::vector<std::string>{"GOING DOWN", "ENG L FIRE", "ENG R OUT",
-                                                            "STALL", "OWN BLAST", "FUEL LOW",
-                                                            "EDGE"});
+                                                            "STALL", "OWN BLAST", "FUEL LEAK",
+                                                            "FUEL LOW", "EDGE"});
     CHECK(cautions_of(s).back().tone == Tone::Notice);
     CHECK(cautions_of(s).front().tone == Tone::Warning);
 }

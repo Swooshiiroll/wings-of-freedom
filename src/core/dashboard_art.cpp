@@ -345,9 +345,11 @@ void lamps(const PanelState& s, Painter& p) {
     const bool engine = s.engine_fire ? (s.tick / 8u) % 2u == 0u : engine_out;
     // Close to a stall the STALL light flashes; stalled, it stays on.
     const bool stall = s.stall || (s.stall_warning && (s.tick / 8u) % 2u == 0u);
+    // A fuel leak makes the FUEL light blink, faster the worse it is; low fuel alone keeps it on.
+    const bool fuel = fuel_lamp_lit(s.leak_blink_hz, s.low_fuel, s.tick);
     const std::array<std::pair<const char*, bool>, 6> lit = {{{"stall", stall},
                                                               {"engine", engine},
-                                                              {"fuel", s.low_fuel},
+                                                              {"fuel", fuel},
                                                               {"edge", s.edge},
                                                               {"down", s.going_down},
                                                               {"blast", s.own_blast}}};
@@ -357,7 +359,7 @@ void lamps(const PanelState& s, Painter& p) {
         if (s.wrecked) {
             p.image(lamp + "_off");
             const ArtRect at = p.rect(lamp + "_off");
-            p.stamp("lamp_broken", at.x + at.w / 2, at.y + at.h / 2);
+            p.stamp("lamp_broken_bar", at.x + at.w / 2, at.y + at.h / 2);
             continue;
         }
         p.image(lamp + (on ? "_on" : "_off"));
@@ -589,8 +591,8 @@ std::vector<std::string> damage_art_names() {
         names.push_back(panel_picture(false, v));
         names.push_back(panel_picture(true, v));
     }
-    for (const char* one : {"crack_diagram", "lamp_broken", "strip_crack", "canopy_big",
-                            "canopy_mid", "canopy_small"}) {
+    for (const char* one : {"crack_diagram", "lamp_broken", "lamp_broken_bar", "strip_crack",
+                            "canopy_big", "canopy_mid", "canopy_small"}) {
         names.emplace_back(one);
     }
     return names;

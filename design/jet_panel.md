@@ -22,7 +22,7 @@ change a plane's gauges.
 
 | Screen | Shows |
 |---|---|
-| Warnings | Words, worst first, in red: GOING DOWN, ENG L/R FIRE, ENG L/R OUT, STALL, OWN BLAST; in amber: FUEL LOW, EDGE. Empty when all is well |
+| Warnings | Words, worst first, in red: GOING DOWN, ENG L/R FIRE, ENG L/R OUT, STALL, OWN BLAST; in amber: FUEL LEAK, FUEL LOW, EDGE. Empty when all is well |
 | Engines | For each engine, a thrust bar and a health bar with its percentage; the fuel bar and percentage; the 20 mm rounds on drums |
 | Radar | Below |
 | Heading tape | Numbered every 30°, N E S W, the heading boxed in the middle |
