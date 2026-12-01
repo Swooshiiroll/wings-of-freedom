@@ -306,5 +306,7 @@ check; the real ones are classified, vary by source, or don't apply at this scal
 - **A jet:** constant thrust up to its top speed, where a propeller gives constant power.
 - **Its engines** are hit along the body and from either side, not out on the wings. Losing one
   leaves half the thrust.
-- **The model:** blocky and original, in two greys, with no markings: a diamond wing, twin canted
-  fins, angled tailplanes and two flat nozzles.
+- **The model:** blocky and original, with no national markings: clipped diamond wings, a chined
+  nose, slanted intakes, a gold bubble canopy, twin canted fins, big tailplanes reaching past two
+  flat nozzles. Its two-tone greys are painted in angled shapes, with pale leading edges (owner,
+  2026-11-30: "more detail to make it look more like an F-22").

@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <span>
 #include <vector>
 
 #include "core/body.hpp"
@@ -24,6 +25,13 @@ struct Rgb8 {
     friend constexpr bool operator==(Rgb8, Rgb8) = default;
 };
 
+// A shape painted on upper faces (camouflage, panel lines): a convex outline of four points in the
+// model's (x, y), in u, going round either way.
+struct Patch {
+    std::array<std::array<float, 2>, 4> at{};
+    Rgb8 colour{};
+};
+
 // One solid block of a model: a six-sided shape given by its 8 corners. Corners 0-3 are one end
 // (x0y0, x1y0, x1y1, x0y1 going round), 4-7 the other end in the same order, so boxes, tapers and
 // skews are all the same thing.
@@ -31,6 +39,10 @@ struct Block {
     std::array<Vec3, 8> corners{};
     Rgb8 colour{};
     Part part = Part::Fuselage;
+    // Painted on its upper faces, later patches over earlier ones.
+    std::span<const Patch> paint{};
+    float scale = 1.0f;  // how much scaled_model has grown it: the patches are in unscaled u
+    bool detail = false; // only for looks: left off the dashboard's damage wireframe
 };
 
 // An upright box.
@@ -56,8 +68,9 @@ struct Block {
 [[nodiscard]] std::vector<Block> p36_model();
 [[nodiscard]] std::vector<Block> bf109_model();
 
-// The Lockheed Martin F-22A (the secret plane): a diamond wing, twin fins canted outward, angled
-// tailplanes, two flat nozzles and a long nose, in two greys. About 34 u across and 49 u long.
+// The Lockheed Martin F-22A (the secret plane): clipped diamond wings, a chined nose, slanted
+// intakes, a gold bubble canopy, twin fins canted outward, big tailplanes past two flat nozzles,
+// and its two-tone greys painted in angles. About 34 u across and 49 u long.
 [[nodiscard]] std::vector<Block> f22_model();
 
 // The bombers (design/flight.md, Bombers), twin-engined and about twice a fighter across: the B-6A

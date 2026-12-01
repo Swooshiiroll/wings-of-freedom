@@ -412,6 +412,61 @@ TEST_CASE("Bombers fit their double cells at every pose and size, and are about 
     }
 }
 
+TEST_CASE("The F-22's markings are painted on its upper faces only, at every size") {
+    const std::vector<Block> painted = plane_model(ModelId::F22);
+    std::vector<Block> plain = painted;
+    for (Block& b : plain) {
+        b.paint = {};
+    }
+    const auto differing = [&](float size, const Pose& pose) {
+        constexpr int kCanvas = 96;
+        constexpr float kMid = 48.0f;
+        const Sprite a =
+            render_model(scaled_model(painted, size), pose, kCanvas, kCanvas, kMid, kMid);
+        const Sprite b =
+            render_model(scaled_model(plain, size), pose, kCanvas, kCanvas, kMid, kMid);
+        int n = 0;
+        for (std::size_t i = 0; i < a.pixels.size(); ++i) {
+            n += a.pixels[i] != b.pixels[i] ? 1 : 0;
+        }
+        return n;
+    };
+    CHECK(differing(1.0f, Pose{}) > 200);
+    CHECK(differing(0.5f, Pose{}) > 40);                   // the same shapes, smaller
+    CHECK(differing(1.0f, Pose{0.0f, 0.0f, 180.0f}) == 0); // upside down: the belly is plain
+}
+
+TEST_CASE("The F-22 fits its double cell at every size and attitude") {
+    for (const int step : {2, 8, 12}) {
+        const int cell = 6 * step * model_cells(ModelId::F22);
+        const std::vector<Block> m =
+            scaled_model(plane_model(ModelId::F22), static_cast<float>(step) / 8.0f);
+        const int canvas = cell * 2;
+        const int lo = cell / 2;
+        const int hi = lo + cell;
+        for (int h = 0; h < 32; h += 4) {
+            for (int p = -90; p <= 90; p += 45) {
+                for (const float bank : {-60.0f, 0.0f, 60.0f}) {
+                    const Sprite s = render_model(
+                        m, Pose{static_cast<float>(h) * 11.25f, static_cast<float>(p), bank},
+                        canvas, canvas, static_cast<float>(cell), static_cast<float>(cell));
+                    int outside = 0;
+                    for (int y = 0; y < canvas; ++y) {
+                        for (int x = 0; x < canvas; ++x) {
+                            const bool in = x >= lo && x < hi && y >= lo && y < hi;
+                            outside += !in && s.block_at(x, y) != -1 ? 1 : 0;
+                        }
+                    }
+                    CAPTURE(step);
+                    CAPTURE(h);
+                    CAPTURE(p);
+                    REQUIRE(outside == 0);
+                }
+            }
+        }
+    }
+}
+
 TEST_CASE("A tumbling pose is drawn to the nearest heading and 15 degrees, all the way round") {
     CHECK(tumble_key({0.0f, 0.0f, 0.0f}) == TumbleKey{0, 0, 0});
     CHECK(tumble_key({359.0f, -7.0f, 7.0f}) == TumbleKey{0, 0, 0});
