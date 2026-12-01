@@ -329,6 +329,15 @@ TEST_CASE("Auto-targeting's safety: the floor, the stall and the area's edge") {
     CHECK(slow.throttle >= 0);
     CHECK(slow.level == AutoLevel::On);
 
+    // Slow but short of the warning: still no climbing, and the nose stays where it put it.
+    const FlightParams mine = plane_of(s.r, s.me()).flight;
+    s.me().speed_u_s = mine.stall_u_s + mine.stall_warn_u_s + 0.2f;
+    REQUIRE(s.me().speed_u_s < mine.stall_u_s * s.r.autotarget.stall_margin);
+    const InputCommand easy = s.ask(AutoTargeting::Hard);
+    CHECK(easy.pitch == 0);
+    CHECK(easy.throttle >= 0);
+    CHECK(easy.level == AutoLevel::Off);
+
     Lined e;
     e.off(3.0f);
     e.me().edge_countdown_s = 6.0f;

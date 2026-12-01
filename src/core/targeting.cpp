@@ -177,7 +177,7 @@ namespace {
     const float hold_u = (gun.speed_u_s + self.speed_u_s) * gun.life_s * p.hold_range_share;
     const float theirs =
         them.speed_u_s * std::cos(them.pitch_deg * kToRad) * std::cos(apart * kToRad);
-    const float slowest = stall_speed(self, mine.flight) * p.stall_margin;
+    const float slowest = mine.flight.stall_u_s * p.stall_margin;
     const float wanted = std::max(slowest, theirs + (range_u - hold_u) * p.closing_per_s);
     return std::clamp((wanted - self.speed_u_s) / std::max(0.1f, p.full_throttle_u_s), -1.0f, 1.0f);
 }
@@ -266,9 +266,9 @@ InputCommand assist(AssistState& state, const World& w, const Rules& rules, std:
         hard && in.throttle == 0
             ? follow_throttle(rules, self, w.bodies[static_cast<std::size_t>(target)], aim.range_u)
             : 0.0f;
-    const bool slow =
-        self.stalled ||
-        self.speed_u_s < stall_speed(self, plane_of(rules, self).flight) * p.stall_margin;
+    // The margin over the level stall speed covers the turns it flies.
+    const FlightParams& flight = plane_of(rules, self).flight;
+    const bool slow = self.stalled || self.speed_u_s < flight.stall_u_s * p.stall_margin;
     if (slow) {
         pitch = std::min(pitch, 0.0f);       // no climbing into a stall,
         throttle = std::max(throttle, 0.0f); // nor throttling back (its own)
@@ -282,9 +282,9 @@ InputCommand assist(AssistState& state, const World& w, const Rules& rules, std:
     out.turn = added(in.turn, turn * strength);
     out.pitch = added(in.pitch, pitch * strength);
     out.throttle = added(in.throttle, throttle);
-    // The nose stays where it's put between corrections; near a stall your own setting stands,
-    // so it can ease down.
-    if (!slow) {
+    // The nose stays where it's put between corrections; slow and with the stall warning on, your
+    // own setting stands, so it can ease down.
+    if (!slow || !(self.stalled || stall_warning(self, flight))) {
         out.level = AutoLevel::Off;
     }
     return out;
