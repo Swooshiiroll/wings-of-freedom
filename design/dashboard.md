@@ -49,7 +49,7 @@ are separate parts.
 
 | Instrument | Shows |
 |---|---|
-| Airspeed | 0-600 mph, or 0-1,000 km/h |
+| Airspeed | 0-600 mph, or 0-1,000 km/h. A red arc up to the stall speed and amber for the 10 mph above it; both move up in turns |
 | Altimeter | long needle: hundreds (once round per 1,000); short needle: thousands (once round at 30,000 ft or 10,000 m) |
 | Compass | a card turning under the top mark: north (the enemy), south (home) |
 | Turn-and-bank | needle: turn rate (full at 120°/s); ball: centred, thrown off in a stall or a spin |

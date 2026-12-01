@@ -152,6 +152,27 @@ TEST_CASE("German planes get the German markings") {
     CHECK(corner(p.paint(s), "airspeed_markings_de") == p.own["airspeed_markings_de"]);
 }
 
+TEST_CASE("The airspeed dial marks the stall speed: red up to it, amber above") {
+    const Painted p;
+    const ArtRect face = *p.layout.find("airspeed_face");
+    const Colour red = rgb(232, 60, 44);
+    const Colour amber = rgb(240, 188, 60);
+    PanelState s;
+    const Canvas none = p.paint(s);
+    CHECK(count(none, red, face) == 0);
+    CHECK(count(none, amber, face) == 0);
+    s.stall_mph = 100.0f;
+    s.stall_warn_mph = 60.0f;
+    const Canvas slow = p.paint(s);
+    CHECK(count(slow, red, face) > 0);
+    CHECK(count(slow, amber, face) > 0);
+    s.stall_mph = 200.0f; // a tighter turn, a longer red arc
+    CHECK(count(p.paint(s), red, face) > count(slow, red, face));
+    // It's on the left of the dial, where the low speeds are.
+    const ArtRect right{face.x + face.w / 2, face.y, face.w / 2, face.h};
+    CHECK(count(slow, red, right) == 0);
+}
+
 TEST_CASE("Warning lights go on with their warnings") {
     const Painted p;
     PanelState s;

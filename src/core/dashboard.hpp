@@ -94,6 +94,8 @@ struct PanelMark {
 struct PanelState {
     Nation nation = Nation::US;
     float speed_mph = 0.0f;
+    float stall_mph = 0.0f;       // the stall speed now, the dial's red arc up to it; 0: none
+    float stall_warn_mph = 10.0f; // and amber this much above it
     float height_u = 0.0f;
     float heading_deg = 0.0f;
     float turn_deg_s = 0.0f;

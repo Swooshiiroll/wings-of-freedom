@@ -114,11 +114,33 @@ void compass(const PanelState& s, Painter& p) {
     p.image("compass_lubber");
 }
 
+// The airspeed dial's stall marks, two pixels wide just inside its rim: red up to the stall speed,
+// amber for the warning's margin above it. They move up in a turn and down when flaps drop.
+void stall_arcs(const PanelState& s, Painter& p, UnitSystem units) {
+    const ArtRect dial = p.rect("airspeed_face");
+    if (s.stall_mph <= 0.0f || dial.w <= 0) {
+        return;
+    }
+    const float radius = static_cast<float>(dial.w) * 0.5f - 4.0f;
+    const float from = airspeed_angle(0.0f, units);
+    const float stall = airspeed_angle(s.stall_mph, units);
+    const float top = airspeed_angle(s.stall_mph + s.stall_warn_mph, units);
+    for (float a = from; a <= top; a += 1.0f) {
+        const Colour colour = a <= stall ? kWarn : kAccent;
+        for (const float r : {radius, radius + 1.0f}) {
+            const Point at = Painter::polar(dial, a, r);
+            p.canvas().set(static_cast<int>(std::floor(at.x)), static_cast<int>(std::floor(at.y)),
+                           colour);
+        }
+    }
+}
+
 void dials(const PanelState& s, Painter& p) {
     const UnitSystem units = nation_units(s.nation);
     const int engines = std::clamp(s.engines, 1, 2);
 
     face(p, "airspeed", units);
+    stall_arcs(s, p, units);
     p.use(s, Gauge::Airspeed, 163.0f);
     p.needle("airspeed_needle", p.rect("airspeed_face"), airspeed_angle(s.speed_mph, units));
     p.image("airspeed_hub");

@@ -1371,6 +1371,8 @@ PanelState panel_state(const World& w, const Body& before, const Body& plane, co
     const PlaneRules& pr = plane_of(rules, now);
     s.nation = nation;
     s.speed_mph = mph_of(plane.speed_u_s, rules.scale);
+    s.stall_mph = mph_of(stall_speed(plane, pr.flight), rules.scale);
+    s.stall_warn_mph = rules.scale.stall_warn_mph;
     s.height_u = plane.z;
     s.heading_deg = plane.heading_deg;
     s.turn_deg_s = angle_between(before.heading_deg, now.heading_deg) * kTicksPerSecond;
