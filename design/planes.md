@@ -71,7 +71,7 @@ You fly the US or Germany. The other nation is the enemy. Each nation's fighters
 | In service | 1934 | 1935 | 1935 | 1937 |
 | Top speed | 234 mph [1][2] | 205 mph at sea level [3] | 213 mph [5] | 230 mph at 13,000 ft [7] |
 | Climb | 2,360 ft/min [4] | 2,340 ft/min (1,000 m in 1 min 24 s) [3] | 1,380 ft/min [5] | 1,000 ft/min (est.) |
-| Stall | 79 mph without flaps, 70 with (est., from its landing speeds [2][29]) | 62 mph (est.) | 65 mph (est.) | 75 mph (est.) |
+| Stall | 79 mph without flaps, 70 with (est., from its landing speeds [2]) | 62 mph (est.) | 65 mph (est.) | 75 mph (est.) |
 | Full circle (real) | 16 s (est.) | 13 s (est., biplane) | 30 s (est.) | 34 s (est.) |
 | Endurance | 1.8 h (360 mi) [2] | 2.0 h (est.) | 6.4 h (1,240 mi) [6] | 3 h (est.) |
 | Engines | 1 | 1 | 2 | 2 |
@@ -83,7 +83,7 @@ You fly the US or Germany. The other nation is the enemy. Each nation's fighters
 
 Notes:
 - **P-26A stall:** its flaps were a retrofit that cut the landing speed from 82.5 to 73 mph
-  [2][29]. Here the plane comes without them (stall 79 mph) and flaps are an upgrade (70 mph;
+  [2]. Here the plane comes without them (stall 79 mph) and flaps are an upgrade (70 mph;
   `aircraft_tree.md`). Owner, 2026-12-01.
 - **P-26A climb:** some sources give "719 ft/min", which is really **719 m/min (= 2,360 ft/min)**.
 - **He 111B-2 speed:** sources range from 230 to 242 mph. The 242 mph figure is the later
@@ -286,7 +286,6 @@ the **He 111B-2 229 mph** [7] (owner, 2026-11-27).
 26. [Warbirds Resource Group: Do 23G](https://warbirdsresourcegroup.org/LRG/luftwaffe_dornier_do23_specifications.html)
 27. [Lone Sentry: TM-E 30-451, German MG 34](https://lonesentry.com/manuals/tme30/ch7sec2sub6.html)
 28. [NavWeaps: .50 cal M2 machine gun](https://navweaps.com/Weapons/WNUS_50cal-M2_MG.htm)
-29. [Wikipedia: Boeing P-26 Peashooter](https://en.wikipedia.org/wiki/Boeing_P-26_Peashooter) (landing speeds)
 
 ## The secret plane: F-22A Raptor
 
