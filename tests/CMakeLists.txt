@@ -2,6 +2,7 @@
 add_executable(wof_tests
   test_main.cpp
   test_secret.cpp
+  test_jet_panel.cpp
   test_menu.cpp
   test_ai.cpp
   test_base.cpp
