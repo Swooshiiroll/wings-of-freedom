@@ -225,6 +225,7 @@ InputCommand assist(AssistState& state, const World& w, const Rules& rules, std:
     state.holding =
         can && std::abs(aim.turn_deg) <= turn_limit && std::abs(aim.pitch_deg) <= pitch_limit;
     if (!state.holding) {
+        state.has_error = false;
         return in;
     }
 
@@ -250,7 +251,15 @@ InputCommand assist(AssistState& state, const World& w, const Rules& rules, std:
     }
 
     const float strength = hard ? p.hard_strength : p.slight_strength;
-    const float turn = std::clamp(aim.turn_deg / std::max(0.1f, p.full_turn_deg), -1.0f, 1.0f);
+    // It leads how fast the aim point is moving off its nose, as the plane takes a moment to
+    // roll: that both gets it turning early and eases it off before it overshoots.
+    const float moving = held_before && state.has_error
+                             ? wrap180(aim.turn_deg - state.turn_error_deg) / kTickSeconds
+                             : 0.0f;
+    state.turn_error_deg = aim.turn_deg;
+    state.has_error = true;
+    const float turn = std::clamp(
+        (aim.turn_deg + p.turn_lead_s * moving) / std::max(0.1f, p.full_turn_deg), -1.0f, 1.0f);
     float pitch = std::clamp(aim.pitch_deg / std::max(0.1f, p.full_pitch_deg), -1.0f, 1.0f);
     // Your throttle keys take the throttle back; the aim stays held.
     float throttle =

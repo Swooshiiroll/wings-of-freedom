@@ -63,12 +63,15 @@ struct AutoTargetParams {
     float stall_margin = 1.2f;          // below the stall speed times this it won't slow or climb
     float takeover_s = 0.35f;           // Hard: a held key carrying you past lets go after this
     float resume_s = 1.0f;              // and after you let go, before it holds again
+    float turn_lead_s = 0.3f;           // steering leads the aim point's movement by this long
 
     friend constexpr bool operator==(const AutoTargetParams&, const AutoTargetParams&) = default;
 };
 
 // Auto-targeting's hold on the enemy, one per player beside their lock.
 struct AssistState {
+    float turn_error_deg = 0.0f; // the aim point off the nose, last tick
+    bool has_error = false;
     bool holding = false;
     int target = -1;     // the enemy it holds
     float away_s = 0.0f; // Hard: how long you've been steering away from the target

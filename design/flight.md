@@ -144,6 +144,10 @@ The simulation runs at a fixed **60 ticks per second**.
   - At best speed, a full circle takes about 3.6 s.
 - **Bank:** the plane banks **30°** into a turn and levels its wings after. It's for looks only.
   Rolling shows a pose every **15°**, each for the same time (owner, 2026-11-30).
+- **Turning** (owner, 2026-12-01): the turn keys roll the plane, at **120°/s** to **30°** of bank,
+  and it turns as far as it's banked. So a turn starts and stops over about a quarter second, and
+  reversing one passes through level (about half a second). Held tight (Space) it rolls on to
+  **60°**, turning up to half as fast again. Auto-targeting leads the aim point to make up for the roll.
 - **Throttle:** 0-100% in steps while Shift/Ctrl is held, at **50% per second**.
 - **Stall:** below each plane's scaled real stall speed (the P-26A's **45 u/s**, about 70 mph)
   until speed is 8 u/s above it again. Height is the safety margin.

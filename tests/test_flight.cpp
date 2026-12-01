@@ -131,13 +131,13 @@ TEST_CASE("Below the stall speed the nose drops on its own and the controls go s
     // Even with S held, the nose goes down: 80 deg/s of drop against 30% of 60 deg/s.
     fly_for(b, cmd(0, 127), 0.5f, p);
     CHECK(b.pitch_deg < -5.0f);
-    // Turning works at 30%.
+    // Turning works at 30% (of what the bank gives).
     const float before = b.heading_deg;
     fly(b, cmd(127, 0), p, a, kTickSeconds);
     const float turned = b.heading_deg - before;
-    CHECK(
-        turned ==
-        doctest::Approx(p.stall_control * turn_rate(p, b.speed_u_s) * kTickSeconds).epsilon(0.05));
+    CHECK(turned == doctest::Approx(p.stall_control * turn_lean(b.bank_deg, p) *
+                                    turn_rate(p, b.speed_u_s) * kTickSeconds)
+                        .epsilon(0.05));
     // Diving builds speed back up, and the stall ends above the recovery speed.
     fly_for(b, cmd(0, -127), 3.0f, p);
     CHECK_FALSE(b.stalled);
@@ -468,4 +468,57 @@ TEST_CASE("A stall tips the nose forward quickly, even while climb is held") {
     }
     CHECK(b.stalled);
     CHECK(b.pitch_deg < 5.0f); // from 40 degrees up, level within 0.7 s
+}
+
+TEST_CASE("The plane turns as far as it's banked, so reversing passes through level") {
+    const FlightParams p;
+    const Aero a = aero_of(p);
+    Body b = airborne(p.best_turn_u_s, 1.0f);
+    fly_for(b, cmd(127, 0), 1.0f, p);
+    REQUIRE(b.bank_deg == doctest::Approx(p.bank_deg));
+    // Reverse: it keeps turning right while still banked right, less and less.
+    float last = 360.0f;
+    while (b.bank_deg > 0.0f) {
+        const float before = b.heading_deg;
+        fly(b, cmd(-127, 0), p, a, kTickSeconds);
+        const float turned = std::fmod(b.heading_deg - before + 540.0f, 360.0f) - 180.0f;
+        if (b.bank_deg > 0.0f) {
+            CHECK(turned > 0.0f);
+            CHECK(turned < last);
+            last = turned;
+        }
+    }
+    // Past level it turns left.
+    const float level = b.heading_deg;
+    fly_for(b, cmd(-127, 0), 0.1f, p);
+    CHECK(std::fmod(b.heading_deg - level + 540.0f, 360.0f) - 180.0f < 0.0f);
+}
+
+TEST_CASE("Rolling into a turn takes a quarter second; the full rate is as before") {
+    const FlightParams p;
+    const Aero a = aero_of(p);
+    Body b = airborne(p.best_turn_u_s, 1.0f);
+    fly(b, cmd(127, 0), p, a, kTickSeconds);
+    CHECK(b.heading_deg < 0.1f * p.turn_rate_deg_s * kTickSeconds * 1.5f);
+    fly_for(b, cmd(127, 0), 0.5f, p);
+    const float before = b.heading_deg;
+    const float rate = turn_rate(p, b.speed_u_s);
+    fly(b, cmd(127, 0), p, a, kTickSeconds);
+    CHECK(b.heading_deg - before == doctest::Approx(rate * kTickSeconds).epsilon(0.01));
+    CHECK(turn_lean(p.tight_bank_deg, p) == doctest::Approx(p.tight_turn));
+    CHECK(turn_lean(-p.bank_deg, p) == doctest::Approx(-1.0f));
+    CHECK(turn_lean(0.0f, p) == doctest::Approx(0.0f));
+}
+
+TEST_CASE("Letting go, the plane turns on a little as it rolls level") {
+    const FlightParams p;
+    Body b = airborne(p.best_turn_u_s, 1.0f);
+    fly_for(b, cmd(127, 0), 1.0f, p);
+    const float from = b.heading_deg;
+    const float rate = turn_rate(p, b.speed_u_s); // at the speed it's let go
+    fly_for(b, cmd(0, 0), 1.0f, p);
+    CHECK(b.bank_deg == doctest::Approx(0.0f));
+    // About half the full rate over the quarter second it takes to roll level.
+    const float on = std::fmod(b.heading_deg - from + 540.0f, 360.0f) - 180.0f;
+    CHECK(on == doctest::Approx(0.5f * rate * p.bank_deg / p.bank_rate_deg_s).epsilon(0.1));
 }

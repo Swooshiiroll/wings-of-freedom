@@ -26,7 +26,7 @@ struct IntKey {
 };
 
 // Every value, in the file's order. The int ranges match validate(GroundParams&).
-constexpr std::array<FloatKey, 178> kFloats = {{
+constexpr std::array<FloatKey, 179> kFloats = {{
     {"Camera: how far ahead it looks (u), and how fast that swings round after a turn (per s)",
      "camera.lead_u", [](Tuning& t) -> float& { return t.camera.lead_u; }, 0.0f, 400.0f},
     {nullptr, "camera.lead_ease", [](Tuning& t) -> float& { return t.camera.lead_ease; }, 0.1f,
@@ -60,7 +60,7 @@ constexpr std::array<FloatKey, 178> kFloats = {{
      [](Tuning& t) -> float& { return t.rules.flight.height_share; }, 0.05f, 2.0f},
     {nullptr, "flight.idle_burn", [](Tuning& t) -> float& { return t.rules.flight.idle_burn; },
      0.0f, 1.0f},
-    {nullptr, "flight.bank_deg", [](Tuning& t) -> float& { return t.rules.flight.bank_deg; }, 0.0f,
+    {nullptr, "flight.bank_deg", [](Tuning& t) -> float& { return t.rules.flight.bank_deg; }, 1.0f,
      89.0f},
     {nullptr, "flight.bank_rate_deg_s",
      [](Tuning& t) -> float& { return t.rules.flight.bank_rate_deg_s; }, 1.0f, 1440.0f},
@@ -422,6 +422,8 @@ constexpr std::array<FloatKey, 178> kFloats = {{
      [](Tuning& t) -> float& { return t.rules.autotarget.floor_ft; }, 0.0f, 30000.0f},
     {nullptr, "autotarget.stall_margin",
      [](Tuning& t) -> float& { return t.rules.autotarget.stall_margin; }, 1.0f, 3.0f},
+    {nullptr, "autotarget.turn_lead_s",
+     [](Tuning& t) -> float& { return t.rules.autotarget.turn_lead_s; }, 0.0f, 2.0f},
     {nullptr, "autotarget.takeover_s",
      [](Tuning& t) -> float& { return t.rules.autotarget.takeover_s; }, 0.0f, 5.0f},
     {nullptr, "autotarget.resume_s",

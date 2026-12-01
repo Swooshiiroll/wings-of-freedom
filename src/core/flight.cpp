@@ -100,6 +100,17 @@ float glide_pitch_deg(const Aero& a, const FlightParams& p, float v) noexcept {
     return -std::clamp(holds + p.glide_hold_deg * short_of, 0.0f, p.glide_max_deg);
 }
 
+float turn_lean(float bank_deg, const FlightParams& p) noexcept {
+    const float bank = std::abs(bank_deg);
+    const float full = std::max(1.0f, p.bank_deg);
+    float share = std::min(bank, full) / full;
+    const float more = p.tight_bank_deg - full;
+    if (bank > full && more > 0.0f) {
+        share += (p.tight_turn - 1.0f) * std::min(1.0f, (bank - full) / more);
+    }
+    return std::copysign(share, bank_deg);
+}
+
 float thrust(const Aero& a, float v, float throttle) noexcept {
     return throttle * a.power / std::max(v, a.full_below);
 }
@@ -178,16 +189,15 @@ void fly(Body& b, const InputCommand& in, const FlightParams& p, const Aero& a, 
     }
     b.pitch_deg = std::clamp(b.pitch_deg, -p.pitch_limit_deg, p.pitch_limit_deg);
 
-    // Turning (slower with a damaged wing), and the bank that shows it.
-    // Held tight, a turn is sharper and banks harder, and the wing's drag bleeds speed off; a
-    // stalled wing can't do it.
+    // Turning: the stick rolls the plane, and it turns as far as it's banked (slower with a
+    // damaged wing), so reversing a turn passes through level first. Held tight, it banks harder
+    // and turns sharper, and the wing's drag bleeds speed off; a stalled wing can't do it.
     const float turn_in = axis(cmd.turn) * control;
     const bool tight = cmd.tight && cmd.turn != 0 && !b.stalled;
-    b.heading_deg =
-        wrap_heading(b.heading_deg + turn_in * turn_rate(p, b.speed_u_s) *
-                                         (tight ? p.tight_turn : 1.0f) * h.turn_share * dt);
     const float bank = tight ? p.tight_bank_deg : p.bank_deg;
     b.bank_deg = approach(b.bank_deg, axis(cmd.turn) * bank, p.bank_rate_deg_s * dt);
+    b.heading_deg = wrap_heading(b.heading_deg + turn_lean(b.bank_deg, p) * control *
+                                                     turn_rate(p, b.speed_u_s) * h.turn_share * dt);
 
     // Speed along the flight path: thrust, drag, and gravity along the climb or dive.
     const float pitch = b.pitch_deg * kDegToRad;
