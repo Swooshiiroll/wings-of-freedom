@@ -47,6 +47,10 @@ ground. Bombers hold their course and burn.
 
 The cockpit's own damage (cracked gauges, holes, the shot-down canopy) is in `dashboard.md`.
 
+- **Ribbons:** smoke and fuel spray are hard pixels in two flat tones that thin out in a checker
+  pattern fixed to the ground (owner, 2026-11-30), not see-through puffs. At your height a smoke
+  ribbon is about 5 px wide at the plane, growing to about 13, and lasts 1.7 s; spray is thinner
+  and shorter.
 - **Fuel leak:** a faint spray at the first fuselage damage, thicker as it grows, until the tank is
   empty or the fuselage is destroyed. It comes from one side, apart from the engine's smoke.
 - **Wings:** bullet holes from a quarter damage, more at half, torn pieces missing at three

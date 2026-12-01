@@ -19,7 +19,7 @@ class Effects {
   public:
     static constexpr float kPuffS = 0.25f;
     static constexpr float kBoomS = 0.5f;
-    static constexpr float kSmokeS = 1.2f;
+    static constexpr float kSmokeS = 1.7f;
     static constexpr float kSprayS = 0.5f;
     static constexpr float kFlameS = 0.14f;
     static constexpr float kSparkS = 0.12f;
@@ -47,7 +47,7 @@ class Effects {
     // Scorch marks, drawn on the ground under everything else.
     void draw_ground(SDL_Renderer* r, const ViewXf& xf, float scorch_fade_s) const;
 
-    // Dust puffs, smoke, sparks and explosions.
+    // Dust puffs, the smoke and spray ribbons, sparks and explosions.
     void draw_air(SDL_Renderer* r, const ViewXf& xf) const;
 
     // The flames, which go over the planes.
@@ -69,6 +69,9 @@ class Effects {
     std::vector<Mark> smoke_;
     std::vector<Mark> sparks_;
     std::vector<Mark> flak_;
+
+    // The smoke and fuel spray, as dithered ribbons (core/dither.hpp).
+    void draw_ribbons(SDL_Renderer* r, const ViewXf& xf) const;
 };
 
 // A filled circle of `radius` u on the ground (an ellipse on screen), centred on (x, y) at height

@@ -39,6 +39,7 @@ The lines below are in the order built; later ones replace earlier ones.
 - A stall loses height as soon as the climb rate passes zero, even with the nose still up; rolling shows a pose every 15 degrees at an even pace; and Hard auto-targeting lets go the moment you press away from the target.
 - Cockpit: the damage diagram cracks in flight, stuck gauges hold still, and the RPM gauge idles at its first notch. Training's base panel says only AT BASE, and the runway warning also pops up over the game.
 - New wording: ENGINE DESTROYED, TAIL CUT LOOSE, LEFT or RIGHT WING CUT OFF, and PLANE BURNED DOWN when fire is what brought a plane down.
+- Smoke and fuel spray trail as dithered pixel ribbons, thicker and longer-lasting, in place of soft see-through discs.
 - Fixed: Hard auto-targeting takes hold again while you steer onto a target; hold a key away from the target to take the plane back.
 - Hold Space while turning for a tighter turn: 50% faster with a harder bank, at the cost of speed.
 - The bomb sight's ring now lies flat on the ground instead of facing the screen.

@@ -1255,7 +1255,7 @@ void emit_trails(const World& w, const std::vector<Body>& before, game::Effects&
         const float y = b.y + std::cos(h) * 3.0f * size;
         const std::int64_t t = w.tick;
         const bool twin = b.damage.engines > 1;
-        if (b.damage.going_down && t % 2 == 0) {
+        if (b.damage.going_down) {
             fx.trail(x, y, b.z, Trail::Black, 0.8f);
         }
         for (const Part engine_part : {Part::Engine, Part::Engine2}) {
@@ -1273,16 +1273,12 @@ void emit_trails(const World& w, const std::vector<Body>& before, game::Effects&
                 const float wag = static_cast<float>((t * 3) % 3 - 1) * 0.8f * size;
                 fx.trail(ex + std::cos(h) * wag, ey - std::sin(h) * wag, b.z, Trail::Flame,
                          0.5f + 0.5f * flicker);
-                if (t % 2 == 0) {
-                    fx.trail(ex - std::sin(h) * 6.0f, ey - std::cos(h) * 6.0f, b.z, Trail::Black,
-                             1.0f);
-                }
+                fx.trail(ex - std::sin(h) * 6.0f, ey - std::cos(h) * 6.0f, b.z, Trail::Black, 1.0f);
                 continue;
             }
             // A damaged engine smokes: thicker as it worsens, grey and then black.
             const float smoke = smoke_strength(b, engine_part, d);
-            const int every = 7 - static_cast<int>(std::lround(4.0f * smoke));
-            if (!b.damage.going_down && smoke > 0.0f && t % every == 0) {
+            if (!b.damage.going_down && smoke > 0.0f) {
                 const bool bad = part_health(b, engine_part, d) <= d.fire.ignite_share;
                 fx.trail(ex, ey, b.z, bad ? Trail::Black : Trail::Grey, smoke);
             }
@@ -1290,8 +1286,7 @@ void emit_trails(const World& w, const std::vector<Body>& before, game::Effects&
         // Fuel leaking from the fuselage, more the worse it's holed: from one side, so it reads
         // apart from the engine's smoke.
         const float leak = leak_strength(b, d);
-        const int every = 6 - static_cast<int>(std::lround(5.0f * leak));
-        if (leak > 0.0f && t % every == 0) {
+        if (leak > 0.0f) {
             const float wag = 2.0f * size + static_cast<float>(t % 3) - 1.0f;
             fx.trail(b.x - std::sin(h) * 4.0f + std::cos(h) * wag,
                      b.y - std::cos(h) * 4.0f - std::sin(h) * wag, b.z - 1.0f, Trail::Spray, leak);

@@ -11,6 +11,7 @@ add_executable(wof_tests
   test_dashboard.cpp
   test_dashboard_art.cpp
   test_damage.cpp
+  test_dither.cpp
   test_fighter.cpp
   test_fire.cpp
   test_front.cpp
