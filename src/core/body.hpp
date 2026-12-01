@@ -85,6 +85,8 @@ struct Damage {
     float spin = 1.0f;       // going down: 1 rolls or turns right, -1 left
     float course_deg = 0.0f; // going down: where it's heading, whatever it faces
     float dive_deg = 0.0f;   // going down: its flight path's angle (nose may tumble)
+    float nose_deg = 0.0f;   // going down: the pitch it's drawn at (core/flight.hpp)
+    float fall_s = 0.0f;     // going down: how long this fall has lasted, for the wind-up
     // Engine fire (core/fire.hpp), by engine.
     std::array<bool, 2> struck{}; // hit since the fire was last looked at
     std::array<bool, 2> burning{};

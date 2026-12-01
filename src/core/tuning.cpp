@@ -26,7 +26,7 @@ struct IntKey {
 };
 
 // Every value, in the file's order. The int ranges match validate(GroundParams&).
-constexpr std::array<FloatKey, 179> kFloats = {{
+constexpr std::array<FloatKey, 182> kFloats = {{
     {"Camera: how far ahead it looks (u), and how fast that swings round after a turn (per s)",
      "camera.lead_u", [](Tuning& t) -> float& { return t.camera.lead_u; }, 0.0f, 400.0f},
     {nullptr, "camera.lead_ease", [](Tuning& t) -> float& { return t.camera.lead_ease; }, 0.1f,
@@ -231,29 +231,35 @@ constexpr std::array<FloatKey, 179> kFloats = {{
      [](Tuning& t) -> float& { return t.rules.damage.collision_radius_u; }, 0.0f, 100.0f},
     {nullptr, "damage.collision_height_u",
      [](Tuning& t) -> float& { return t.rules.damage.collision_height_u; }, 0.0f, 100.0f},
-    {"Going down: a dead engine (seconds from level to the dive, its angle), a killed pilot (dive, "
-     "roll deg/s), a lost wing (dive, roll deg/s, turn deg/s), a lost tail (dive, flip and twist "
-     "deg/s)",
-     "damage.fall_engine_s", [](Tuning& t) -> float& { return t.rules.damage.fall.engine_s; }, 0.1f,
-     60.0f},
-    {nullptr, "damage.fall_engine_pitch_deg",
-     [](Tuning& t) -> float& { return t.rules.damage.fall.engine_pitch_deg; }, -89.0f, 0.0f},
-    {nullptr, "damage.fall_pilot_pitch_deg",
-     [](Tuning& t) -> float& { return t.rules.damage.fall.pilot_pitch_deg; }, -89.0f, 0.0f},
+    {"Going down: the lift left by cause (1 never bends the path), the steepest path, the seconds "
+     "every rotation winds up over, the drawn nose's rate, a killed pilot's roll, a lost wing's "
+     "roll and turn, a lost tail's flip, roll and swing (all deg/s)",
+     "damage.fall_engine_lift", [](Tuning& t) -> float& { return t.rules.damage.fall.engine_lift; },
+     0.0f, 1.0f},
+    {nullptr, "damage.fall_pilot_lift",
+     [](Tuning& t) -> float& { return t.rules.damage.fall.pilot_lift; }, 0.0f, 1.0f},
+    {nullptr, "damage.fall_wing_lift",
+     [](Tuning& t) -> float& { return t.rules.damage.fall.wing_lift; }, 0.0f, 1.0f},
+    {nullptr, "damage.fall_tail_lift",
+     [](Tuning& t) -> float& { return t.rules.damage.fall.tail_lift; }, 0.0f, 1.0f},
+    {nullptr, "damage.fall_steepest_deg",
+     [](Tuning& t) -> float& { return t.rules.damage.fall.steepest_deg; }, -89.0f, 0.0f},
+    {nullptr, "damage.fall_spin_up_s",
+     [](Tuning& t) -> float& { return t.rules.damage.fall.spin_up_s; }, 0.0f, 30.0f},
+    {nullptr, "damage.fall_nose_rate_deg_s",
+     [](Tuning& t) -> float& { return t.rules.damage.fall.nose_rate_deg_s; }, 0.0f, 1440.0f},
     {nullptr, "damage.fall_pilot_roll_deg_s",
      [](Tuning& t) -> float& { return t.rules.damage.fall.pilot_roll_deg_s; }, 0.0f, 1440.0f},
-    {nullptr, "damage.fall_wing_pitch_deg",
-     [](Tuning& t) -> float& { return t.rules.damage.fall.wing_pitch_deg; }, -89.0f, 0.0f},
     {nullptr, "damage.fall_wing_roll_deg_s",
      [](Tuning& t) -> float& { return t.rules.damage.fall.wing_roll_deg_s; }, 0.0f, 1440.0f},
     {nullptr, "damage.fall_wing_turn_deg_s",
      [](Tuning& t) -> float& { return t.rules.damage.fall.wing_turn_deg_s; }, 0.0f, 360.0f},
-    {nullptr, "damage.fall_tail_pitch_deg",
-     [](Tuning& t) -> float& { return t.rules.damage.fall.tail_pitch_deg; }, -89.0f, 0.0f},
     {nullptr, "damage.fall_tail_flip_deg_s",
      [](Tuning& t) -> float& { return t.rules.damage.fall.tail_flip_deg_s; }, 0.0f, 1440.0f},
-    {nullptr, "damage.fall_tail_twist_deg_s",
-     [](Tuning& t) -> float& { return t.rules.damage.fall.tail_twist_deg_s; }, 0.0f, 1440.0f},
+    {nullptr, "damage.fall_tail_roll_deg_s",
+     [](Tuning& t) -> float& { return t.rules.damage.fall.tail_roll_deg_s; }, 0.0f, 1440.0f},
+    {nullptr, "damage.fall_tail_yaw_deg_s",
+     [](Tuning& t) -> float& { return t.rules.damage.fall.tail_yaw_deg_s; }, 0.0f, 360.0f},
     {"Enemy pilots: aim error (degrees, wave 1, the best, sharper each wave), reaction (s, "
      "same), firing range (u) and cone (deg), the dodge look-ahead (s) and width (u), the dogfight "
      "range (u), the longest climb or line-up (s), the floor they keep above, how far inside the "

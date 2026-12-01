@@ -282,16 +282,28 @@ Damage (PR 4) and enemies (PR 6) come after weapons, so there are practice targe
   - **Top speed and acceleration:** 60% + 40% × the engine's share of its HP.
   - **Turn rate:** 60% + 40% × the weaker wing's share.
   - **Leak:** (1 − the fuselage's share) of a full tank per 60 s.
-- **Going down** (owner, 2026-11-26; each cause its own way, owner 2026-11-28): the engine off, the
-  controls doing nothing, and the path (course, speed, dive) flown apart from the attitude.
+- **Going down** (owner, 2026-11-26; each cause its own way, owner 2026-11-28; the arc, the slower
+  spin and the drawn nose, owner 2026-12-01): the engine off, the controls doing nothing, and the
+  path (course, speed, dive) flown apart from the attitude.
+  - **The path is an arc.** The plane keeps the speed and direction it had, and gravity bends the
+    path down by `(1 − lift) · g · cos(path) / speed`, never steeper than **-85°**. As ever, a
+    third of the dive becomes height (`planes.md`, Height): about 3.5 s from 8,000 ft, 9 s from
+    30,000 ft.
 
-  | Cause | The fall | Who |
-  |---|---|---|
-  | Engines all shot out | the nose goes slowly over, wings level, from level to **-70°** in **8 s** | enemies only |
-  | A wing shot off | dives to **-60°** and rolls toward the lost wing (**240°/s**), drifting that way | every plane |
-  | The tail cut away | tumbles end over end (**180°/s**) while twisting (**150°/s**), falling to **-75°** | every plane |
-  | The pilot killed | dives to **-55°**, slowly rolling (**60°/s**) | every plane |
+  | Cause | Lift left | The path | The spin | Who |
+  |---|---|---|---|---|
+  | Engines all shot out | 0.75 | -17° at 2 s, -39° at 5 s | wings level | enemies only |
+  | The pilot killed | 0.55 | -15° at 1 s, -30° at 2 s | slowly rolling (**30°/s**) | every plane |
+  | A wing shot off | none | -33° at 1 s, -66° at 3 s, turning toward the lost wing | rolls toward it (**120°/s**); the path turns at up to **145°/s**, a spiral of about one turn from 8,000 ft | every plane |
+  | The tail cut away | none | as the wing, straight on | flips end over end (**90°/s**), its heading swings one way (**60°/s**), rolls (**75°/s**): no elevator or rudder, the ailerons still there | every plane |
 
+  - **The spin winds up:** every rate rises evenly from nothing over **2 s**, and starts again
+    when a worse fall takes over.
+  - **The nose is drawn along the path as seen** (except the tail's tumble, drawn as it is). Only a
+    third of a dive becomes height, and altitude is drawn squeezed next to the plane's own height,
+    so tan(nose) = tan(path) × 1/3 × 0.4 / 1.22: about 4° at a 33° path, 13° at 66°, 51° at 85°.
+    It swings there at **60°/s**. Aiming and fire still use the real path. The match is exact for
+    planes you watch; above about 17,000 ft your own plane's drop shows only as the ground growing.
   - Worse damage takes over a fall: a wing or the tail over the engine or the pilot, the pilot over
     the engine; between a wing and the tail the first stays.
   - An enemy only out of fuel (its engine sound) glides, as you do.

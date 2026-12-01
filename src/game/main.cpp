@@ -789,6 +789,9 @@ Body between(const Body& a, const Body& b, float t) {
     // The short way round: a falling plane rolls and tumbles past upside down.
     out.pitch_deg = a.pitch_deg + angle_between(a.pitch_deg, b.pitch_deg) * t;
     out.bank_deg = a.bank_deg + angle_between(a.bank_deg, b.bank_deg) * t;
+    // A falling plane's drawn nose; on the tick the fall begins, from the nose it flew with.
+    const float nose = a.damage.going_down ? a.damage.nose_deg : a.pitch_deg;
+    out.damage.nose_deg = nose + angle_between(nose, b.damage.nose_deg) * t;
     return out;
 }
 

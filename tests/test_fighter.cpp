@@ -486,13 +486,14 @@ TEST_CASE("The F-22 fits its double cell at every size and attitude") {
     }
 }
 
-TEST_CASE("A tumbling pose is drawn to the nearest heading and 15 degrees, all the way round") {
+TEST_CASE("A tumbling pose is drawn to the nearest heading, 5 degrees of pitch and 15 of bank") {
     CHECK(tumble_key({0.0f, 0.0f, 0.0f}) == TumbleKey{0, 0, 0});
-    CHECK(tumble_key({359.0f, -7.0f, 7.0f}) == TumbleKey{0, 0, 0});
-    CHECK(tumble_key({90.0f, -90.0f, 180.0f}) == TumbleKey{8, 18, 12});
-    CHECK(tumble_key({90.0f, 270.0f, -180.0f}) == TumbleKey{8, 18, 12}); // the same attitude
-    CHECK(tumble_key({0.0f, -15.0f, 405.0f}) == TumbleKey{0, 23, 3});
-    const Pose p = tumble_pose({8, 18, 12});
+    CHECK(tumble_key({359.0f, -2.0f, 7.0f}) == TumbleKey{0, 0, 0});
+    CHECK(tumble_key({0.0f, -4.0f, 0.0f}) == TumbleKey{0, 71, 0});
+    CHECK(tumble_key({90.0f, -90.0f, 180.0f}) == TumbleKey{8, 54, 12});
+    CHECK(tumble_key({90.0f, 270.0f, -180.0f}) == TumbleKey{8, 54, 12}); // the same attitude
+    CHECK(tumble_key({0.0f, -15.0f, 405.0f}) == TumbleKey{0, 69, 3});
+    const Pose p = tumble_pose({8, 54, 12});
     CHECK(p.heading_deg == 90.0f);
     CHECK(p.pitch_deg == 270.0f);
     CHECK(p.bank_deg == 180.0f);

@@ -51,6 +51,7 @@ The lines below are in the order built; later ones replace earlier ones.
 - Turning follows the bank: the plane rolls into a turn and out of it, and reversing passes through level first.
 - Fixed: Hard auto-targeting takes hold again while you steer onto a target; hold a key away from the target to take the plane back.
 - What's hidden on the plane screen is now shaped like the real thing, with depth to it, at its true size.
+- Planes going down spin more gently, winding up as they go; they arc down under their own momentum and point the way they're seen to travel. A lost wing spirals; a lost tail tumbles and swings round. `tuning.txt` is format 20.
 - What's hidden on the plane screen now has its own cockpit. The controls menu has a new key for it: Radar range (V).
 - Hold Space while turning for a tighter turn: 50% faster with a harder bank, at the cost of speed.
 - The bomb sight's ring now lies flat on the ground instead of facing the screen.

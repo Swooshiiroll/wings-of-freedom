@@ -21,46 +21,65 @@ constexpr float kDegToRad = std::numbers::pi_v<float> / 180.0f;
     return wrap_heading(deg + 180.0f) - 180.0f;
 }
 
-// Going down, the controls do nothing: each cause falls its own way. The path (course, speed and
-// dive) is flown apart from the attitude, so a tumbling plane still travels sensibly.
+// Going down, the controls do nothing. Every fall is an arc: the plane keeps the speed and
+// direction it had, and gravity bends its path down, less whatever lift it has left; each cause
+// turns it its own way. The path (course, speed and dive) is flown apart from the attitude, so a
+// tumbling plane still travels sensibly.
 void fall(Body& b, const FlightParams& p, const Aero& a, float dt, const FallParams& f) noexcept {
     Damage& m = b.damage;
     b.stalled = false;
+    m.fall_s += dt;
+    const float wind = std::min(1.0f, m.fall_s / std::max(0.01f, f.spin_up_s));
+    const float turned = m.spin * wind * dt; // seconds of full rotation this tick, either way
+
+    float lift = f.engine_lift;
+    float roll_deg_s = 0.0f;
     switch (m.fall) {
     case Fall::None:
     case Fall::Engine:
-        // The nose goes steadily over, wings level.
-        m.dive_deg = approach(m.dive_deg, f.engine_pitch_deg,
-                              std::abs(f.engine_pitch_deg) / std::max(0.1f, f.engine_s) * dt);
-        b.bank_deg = approach(half_turn(b.bank_deg), 0.0f, p.bank_rate_deg_s * dt);
-        b.pitch_deg = m.dive_deg;
         break;
     case Fall::Pilot:
-        m.dive_deg = approach(m.dive_deg, f.pilot_pitch_deg, 15.0f * dt);
-        b.bank_deg = half_turn(b.bank_deg + m.spin * f.pilot_roll_deg_s * dt);
-        b.pitch_deg = m.dive_deg;
+        lift = f.pilot_lift;
+        roll_deg_s = f.pilot_roll_deg_s;
         break;
     case Fall::Wing:
-        // Toward the lost wing: that side drops (bank is right wing down).
-        m.dive_deg = approach(m.dive_deg, f.wing_pitch_deg, 45.0f * dt);
-        b.bank_deg = half_turn(b.bank_deg + m.spin * f.wing_roll_deg_s * dt);
-        m.course_deg = wrap_heading(m.course_deg + m.spin * f.wing_turn_deg_s * dt);
-        b.pitch_deg = m.dive_deg;
+        // Toward the lost wing: that side drops (bank is right wing down) and the path follows.
+        lift = f.wing_lift;
+        roll_deg_s = f.wing_roll_deg_s;
+        m.course_deg = wrap_heading(m.course_deg + f.wing_turn_deg_s * turned);
         break;
     case Fall::Tail:
-        // End over end, nose going under first, twisting as it goes.
-        m.dive_deg = approach(m.dive_deg, f.tail_pitch_deg, 30.0f * dt);
-        b.pitch_deg = half_turn(b.pitch_deg - f.tail_flip_deg_s * dt);
-        b.bank_deg = half_turn(b.bank_deg + m.spin * f.tail_twist_deg_s * dt);
-        b.heading_deg = wrap_heading(b.heading_deg + m.spin * f.tail_twist_deg_s * 0.4f * dt);
+        lift = f.tail_lift;
+        roll_deg_s = f.tail_roll_deg_s;
         break;
     }
-    if (m.fall != Fall::Tail) {
-        b.heading_deg = m.course_deg;
-    }
-    const float dive = m.dive_deg * kDegToRad;
-    const float accel = -drag(a, p, b.speed_u_s) - p.gravity * std::sin(dive);
+
+    const float accel = -drag(a, p, b.speed_u_s) - p.gravity * std::sin(m.dive_deg * kDegToRad);
     b.speed_u_s = std::clamp(b.speed_u_s + accel * dt, 0.0f, p.dive_limit_u_s);
+    // The slower it is, the sooner gravity bends the path.
+    const float bend_deg_s = (1.0f - lift) * p.gravity * std::cos(m.dive_deg * kDegToRad) /
+                             std::max({1.0f, p.stall_u_s, b.speed_u_s}) / kDegToRad;
+    m.dive_deg = approach(m.dive_deg, f.steepest_deg, bend_deg_s * dt);
+
+    if (m.fall == Fall::Tail) {
+        // No elevator or rudder: it flips end over end, nose going under first, and swings round
+        // one way; the ailerons still let it roll.
+        b.pitch_deg = half_turn(b.pitch_deg - f.tail_flip_deg_s * wind * dt);
+        b.heading_deg = wrap_heading(b.heading_deg + f.tail_yaw_deg_s * turned);
+        b.bank_deg = half_turn(b.bank_deg + roll_deg_s * turned);
+        m.nose_deg = b.pitch_deg;
+    } else {
+        b.heading_deg = m.course_deg;
+        b.pitch_deg = m.dive_deg;
+        // A dead engine's goes over wings level.
+        b.bank_deg = m.fall == Fall::Engine
+                         ? approach(half_turn(b.bank_deg), 0.0f, p.bank_rate_deg_s * dt)
+                         : half_turn(b.bank_deg + roll_deg_s * turned);
+        m.nose_deg = approach(m.nose_deg, seen_pitch_deg(m.dive_deg, p.height_share),
+                              f.nose_rate_deg_s * dt);
+    }
+
+    const float dive = m.dive_deg * kDegToRad;
     const float course = m.course_deg * kDegToRad;
     const float across = b.speed_u_s * std::cos(dive) * dt;
     b.x += std::sin(course) * across;
@@ -69,6 +88,12 @@ void fall(Body& b, const FlightParams& p, const Aero& a, float dt, const FallPar
 }
 
 } // namespace
+
+float seen_pitch_deg(float path_deg, float height_share) noexcept {
+    const float seen =
+        std::tan(path_deg * kDegToRad) * height_share * kHeightPxPerU / kModelHeightPxPerU;
+    return std::atan(seen) / kDegToRad;
+}
 
 Aero aero_of(const FlightParams& p) noexcept {
     Aero a;

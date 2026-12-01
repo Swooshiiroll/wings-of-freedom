@@ -48,8 +48,9 @@ struct Tuning {
 // power (damage.fire_limp_power). 16: gauge faults start earlier (cockpit.second_share,
 // third_share). 17: the ground's size from 65,000 ft (look.zoom_at_top). 18: a stall tips the nose
 // forward twice as fast (flight.stall_nose_rate_deg_s). 19: less drag (flight.level_power and
-// engine_off_glide replace glide_ratio and glide_drag) and a limp mode of the healthy engine.
-inline constexpr int kTuningFormat = 19;
+// engine_off_glide replace glide_ratio and glide_drag) and a limp mode of the healthy engine. 20:
+// crash falls arc under their own momentum and spin up gently (damage.fall_*).
+inline constexpr int kTuningFormat = 20;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.

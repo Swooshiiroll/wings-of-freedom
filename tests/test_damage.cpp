@@ -5,9 +5,11 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <numbers>
 #include <string>
 #include <vector>
 
+#include "core/flight.hpp"
 #include "core/waves.hpp"
 #include "core/world.hpp"
 
@@ -16,6 +18,8 @@
 using namespace wof;
 
 namespace {
+constexpr float kRad = std::numbers::pi_v<float> / 180.0f;
+
 World with_plane(const Rules& r, float z = 150.0f) {
     World w;
     Body b = new_plane(r, PlaneId::P26A, 1440.0f, 2400.0f, 0.0f);
@@ -140,7 +144,7 @@ TEST_CASE("A destroyed fuselage loses all the fuel; then the tail takes the hits
     CHECK((missing_parts(b) & part_bit(Part::Tail)) != 0u);
 }
 
-TEST_CASE("A lost wing: the plane dives and rolls toward it, controls dead, and ends shot down") {
+TEST_CASE("A lost wing: the plane noses down and rolls toward it, controls dead, ends shot down") {
     const Rules r;
     World a = with_plane(r, 300.0f);
     apply_hit(a.bodies[0], Part::LeftWing, 40.0f, r.damage);
@@ -154,19 +158,117 @@ TEST_CASE("A lost wing: the plane dives and rolls toward it, controls dead, and 
     pull.pitch = 127;
     pull.turn = 127;
     pull.guns = true;
-    run(a, InputCommand{}, 20, r);
-    run(b, pull, 20, r);
+    run(a, InputCommand{}, kTicksPerSecond, r);
+    run(b, pull, kTicksPerSecond, r);
     CHECK(a.bodies[0] == b.bodies[0]);
     CHECK(b.rounds.empty());
-    CHECK(a.bodies[0].bank_deg < -60.0f); // the left side dropping
-    run(a, InputCommand{}, 2 * kTicksPerSecond, r);
-    CHECK(a.bodies[0].pitch_deg == doctest::Approx(r.damage.fall.wing_pitch_deg));
-    CHECK(a.bodies[0].heading_deg > 270.0f); // drifting left of north
+    CHECK(a.bodies[0].bank_deg < -25.0f);    // the left side dropping
+    CHECK(a.bodies[0].pitch_deg < -25.0f);   // nosing down
+    CHECK(a.bodies[0].heading_deg > 270.0f); // turning left of north
+    CHECK(a.bodies[0].heading_deg < 345.0f);
     run(a, InputCommand{}, 60 * kTicksPerSecond, r);
     CHECK(a.bodies[0].outcome == Outcome::ShotDown);
 }
 
-TEST_CASE("A lost tail tumbles end over end and twists, still falling along its course") {
+TEST_CASE("Every rotation of a fall winds up from nothing over 2 s") {
+    const Rules r;
+    World w = with_plane(r, 500.0f);
+    apply_hit(w.bodies[0], Part::LeftWing, 40.0f, r.damage);
+    const auto roll_rate = [&] {
+        const float before = w.bodies[0].bank_deg;
+        run(w, InputCommand{}, 1, r);
+        return std::remainder(w.bodies[0].bank_deg - before, 360.0f) * kTicksPerSecond;
+    };
+    run(w, InputCommand{}, kTicksPerSecond / 2 - 1, r);
+    CHECK(roll_rate() == doctest::Approx(-30.0f).epsilon(0.05)); // a quarter of 120 at 0.5 s
+    run(w, InputCommand{}, 2 * kTicksPerSecond, r);
+    CHECK(roll_rate() == doctest::Approx(-r.damage.fall.wing_roll_deg_s).epsilon(0.01));
+}
+
+TEST_CASE("A fall arcs down from the nose it had, steepening, and the plane moves along it") {
+    const Rules r;
+    for (const Part part : {Part::LeftWing, Part::Tail, Part::Cockpit}) {
+        World w = with_plane(r, 400.0f);
+        w.bodies[0].pitch_deg = 20.0f; // climbing when hit
+        apply_hit(w.bodies[0], part, 40.0f, r.damage);
+        CHECK(w.bodies[0].damage.dive_deg == doctest::Approx(20.0f));
+        const float share = plane_of(r, w.bodies[0]).flight.height_share;
+        float last = 20.0f;
+        int ticks = 0;
+        while (ticks < 60 * kTicksPerSecond) {
+            const Body before = w.bodies[0];
+            run(w, InputCommand{}, 1, r);
+            const Body& b = w.bodies[0];
+            if (b.outcome != Outcome::Flying) {
+                break;
+            }
+            ++ticks;
+            const float dive = b.damage.dive_deg;
+            CHECK(dive <= last);
+            CHECK(dive >= r.damage.fall.steepest_deg);
+            last = dive;
+            const float across = std::hypot(b.x - before.x, b.y - before.y);
+            const float expected = across * std::tan(dive * kRad) * share;
+            CHECK(std::abs((b.z - before.z) - expected) < 0.02f);
+        }
+        CHECK(ticks > kTicksPerSecond);
+        CHECK(last < -45.0f);
+    }
+}
+
+TEST_CASE("The drawn nose follows the path as seen, swinging onto it no faster than its rate") {
+    CHECK(seen_pitch_deg(0.0f, 1.0f / 3.0f) == doctest::Approx(0.0f));
+    CHECK(seen_pitch_deg(-66.0f, 1.0f / 3.0f) == doctest::Approx(-13.7f).epsilon(0.02));
+    CHECK(seen_pitch_deg(-85.0f, 1.0f / 3.0f) == doctest::Approx(-51.2f).epsilon(0.02));
+
+    const Rules r;
+    World w = with_plane(r, 500.0f);
+    w.bodies[0].pitch_deg = 30.0f;
+    apply_hit(w.bodies[0], Part::Cockpit, 15.0f, r.damage);
+    CHECK(w.bodies[0].damage.nose_deg == doctest::Approx(30.0f)); // no jump at the hit
+    const float most = r.damage.fall.nose_rate_deg_s / kTicksPerSecond + 0.001f;
+    for (int i = 0; i < 5 * kTicksPerSecond; ++i) { // long enough to be diving steeply
+        const float before = w.bodies[0].damage.nose_deg;
+        run(w, InputCommand{}, 1, r);
+        CHECK(std::abs(w.bodies[0].damage.nose_deg - before) <= most);
+    }
+    const Body& b = w.bodies[0];
+    const float share = plane_of(r, b).flight.height_share;
+    CHECK(b.damage.nose_deg ==
+          doctest::Approx(seen_pitch_deg(b.damage.dive_deg, share)).epsilon(0.01));
+    CHECK(b.damage.nose_deg > b.pitch_deg + 15.0f); // far shallower than the real dive
+}
+
+TEST_CASE("A lost wing spirals toward it, about once from the start height, tightening") {
+    const Rules r;
+    World w = with_plane(r, r.flight.start_height_u);
+    apply_hit(w.bodies[0], Part::LeftWing, 40.0f, r.damage);
+    float turned = 0.0f;
+    for (int i = 0; i < 60 * kTicksPerSecond && w.bodies[0].outcome == Outcome::Flying; ++i) {
+        const float before = w.bodies[0].damage.course_deg;
+        run(w, InputCommand{}, 1, r);
+        turned += std::remainder(w.bodies[0].damage.course_deg - before, 360.0f);
+    }
+    CHECK(turned < -300.0f);
+    CHECK(turned > -440.0f);
+
+    World high = with_plane(r, 500.0f);
+    apply_hit(high.bodies[0], Part::LeftWing, 40.0f, r.damage);
+    const auto radius = [&] {
+        const Body before = high.bodies[0];
+        run(high, InputCommand{}, 1, r);
+        const Body& b = high.bodies[0];
+        const float turn =
+            std::remainder(b.damage.course_deg - before.damage.course_deg, 360.0f) * kRad;
+        return std::hypot(b.x - before.x, b.y - before.y) / std::abs(turn);
+    };
+    run(high, InputCommand{}, 2 * kTicksPerSecond, r); // wound up
+    const float wide = radius();
+    run(high, InputCommand{}, 2 * kTicksPerSecond, r);
+    CHECK(radius() < 0.85f * wide);
+}
+
+TEST_CASE("A lost tail flips, swings round one way and rolls slowly, falling along its course") {
     const Rules r;
     World w = with_plane(r, 300.0f);
     apply_hit(w.bodies[0], Part::Tail, 30.0f, r.damage);
@@ -174,12 +276,27 @@ TEST_CASE("A lost tail tumbles end over end and twists, still falling along its 
     bool under = false; // upside down on the way round
     bool up = false;
     float last_z = w.bodies[0].z;
+    const float x0 = w.bodies[0].x;
     const float y0 = w.bodies[0].y;
     for (int i = 0; i < 4 * kTicksPerSecond && w.bodies[0].outcome == Outcome::Flying; ++i) {
+        const Body before = w.bodies[0];
         run(w, InputCommand{}, 1, r);
         const Body& b = w.bodies[0];
         under = under || std::abs(b.pitch_deg) > 150.0f;
         up = up || b.pitch_deg > 60.0f;
+        CHECK(b.damage.nose_deg == b.pitch_deg); // the tumble is drawn as it is
+        if (i > 2 * kTicksPerSecond) {           // wound up
+            const auto rate = [](float from, float to) {
+                return std::remainder(to - from, 360.0f) * kTicksPerSecond;
+            };
+            const float spin = b.damage.spin;
+            CHECK(rate(before.heading_deg, b.heading_deg) ==
+                  doctest::Approx(spin * r.damage.fall.tail_yaw_deg_s).epsilon(0.01));
+            CHECK(rate(before.bank_deg, b.bank_deg) ==
+                  doctest::Approx(spin * r.damage.fall.tail_roll_deg_s).epsilon(0.01));
+            CHECK(rate(before.pitch_deg, b.pitch_deg) ==
+                  doctest::Approx(-r.damage.fall.tail_flip_deg_s).epsilon(0.01));
+        }
         if (i > kTicksPerSecond) {
             CHECK(b.z < last_z); // whatever way it faces, it loses height
         }
@@ -187,21 +304,23 @@ TEST_CASE("A lost tail tumbles end over end and twists, still falling along its 
     }
     CHECK(under);
     CHECK(up);
-    CHECK(w.bodies[0].y > y0); // carried on north, as it was heading
+    CHECK(w.bodies[0].x == doctest::Approx(x0)); // no sideways swing off its course
+    CHECK(w.bodies[0].y > y0);                   // carried on north, as it was heading
     run(w, InputCommand{}, 60 * kTicksPerSecond, r);
     CHECK(w.bodies[0].outcome == Outcome::ShotDown);
 }
 
-TEST_CASE("A killed pilot's plane dives and slowly rolls over") {
+TEST_CASE("A killed pilot's plane noses down gently and slowly rolls") {
     const Rules r;
-    World w = with_plane(r, 300.0f);
+    World w = with_plane(r, 500.0f);
     apply_hit(w.bodies[0], Part::Cockpit, 15.0f, r.damage);
     CHECK(w.bodies[0].damage.fall == Fall::Pilot);
     run(w, InputCommand{}, kTicksPerSecond, r);
-    CHECK(std::abs(w.bodies[0].bank_deg) == doctest::Approx(60.0f).epsilon(0.05));
-    CHECK(w.bodies[0].pitch_deg == doctest::Approx(-15.0f).epsilon(0.05));
+    CHECK(std::abs(w.bodies[0].bank_deg) == doctest::Approx(7.6f).epsilon(0.05)); // winding up
+    CHECK(w.bodies[0].pitch_deg == doctest::Approx(-15.0f).epsilon(0.2));
     run(w, InputCommand{}, 4 * kTicksPerSecond, r);
-    CHECK(w.bodies[0].pitch_deg == doctest::Approx(r.damage.fall.pilot_pitch_deg));
+    CHECK(w.bodies[0].pitch_deg < -40.0f);
+    CHECK(w.bodies[0].pitch_deg > -70.0f);
     run(w, InputCommand{}, 60 * kTicksPerSecond, r);
     CHECK(w.bodies[0].outcome == Outcome::PilotKilled);
 }
@@ -230,7 +349,9 @@ TEST_CASE("Your own dead engine only glides; an enemy's sends it slowly over int
     CHECK_FALSE(wave_up(e));
     const float course = e.bodies[1].damage.course_deg;
     run(e, InputCommand{}, 4 * kTicksPerSecond, r);
-    CHECK(e.bodies[1].pitch_deg == doctest::Approx(-35.0f).epsilon(0.1)); // halfway over
+    CHECK(e.bodies[1].pitch_deg < -20.0f); // going slowly over
+    CHECK(e.bodies[1].pitch_deg > -55.0f);
+    CHECK(std::abs(e.bodies[1].damage.nose_deg) < 8.0f); // drawn along its shallow slide
     CHECK(e.bodies[1].heading_deg == doctest::Approx(course));
     CHECK(std::abs(e.bodies[1].bank_deg) < 1.0f);
     run(e, InputCommand{}, 60 * kTicksPerSecond, r);
@@ -269,6 +390,18 @@ TEST_CASE("Worse damage takes over a fall; a killed pilot stays killed") {
     CHECK(b.damage.cause == Outcome::PilotKilled);
     apply_hit(b, Part::Tail, 30.0f, d);
     CHECK(b.damage.fall == Fall::Wing); // between wing and tail, the first stays
+    // A tail lost during another fall tumbles from the nose as drawn, and winds up afresh.
+    Body t;
+    repair(t, d);
+    apply_hit(t, Part::Engine, 40.0f, d);
+    start_engine_fall(t);
+    t.pitch_deg = -30.0f;
+    t.damage.nose_deg = -3.0f;
+    t.damage.fall_s = 5.0f;
+    apply_hit(t, Part::Tail, 30.0f, d);
+    CHECK(t.damage.fall == Fall::Tail);
+    CHECK(t.pitch_deg == doctest::Approx(-3.0f));
+    CHECK(t.damage.fall_s == doctest::Approx(0.0f));
     Body c;
     repair(c, d);
     apply_hit(c, Part::Tail, 30.0f, d);

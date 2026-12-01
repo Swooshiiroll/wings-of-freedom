@@ -100,7 +100,8 @@ SDL_Texture* PlaneSprites::posed(ModelId id, std::uint32_t parts, int step, cons
                                  bool shadow, WingWear wear, const BurnLook& burn) {
     // Going down, any way up; in control, the atlas's own poses.
     const bool falling = b.damage.going_down;
-    const TumbleKey tumbling = tumble_key({b.heading_deg, b.pitch_deg, b.bank_deg});
+    // A falling plane's nose is drawn along the path as seen, not at its real dive.
+    const TumbleKey tumbling = tumble_key({b.heading_deg, b.damage.nose_deg, b.bank_deg});
     const Cell c = cell_of(b);
     const int a1 = falling ? tumbling.heading : c.column;
     const int a2 = falling ? tumbling.pitch : c.row;
@@ -109,9 +110,10 @@ SDL_Texture* PlaneSprites::posed(ModelId id, std::uint32_t parts, int step, cons
     const int a3 = falling ? tumbling.bank : lean + kRollSteps;
     std::uint64_t key = key_of(id, parts, step);
     key = key * 32u + static_cast<std::uint64_t>(wear.left * 4 + wear.right + (falling ? 16 : 0));
-    for (const int v : {a1, a2, a3, shadow ? 1 : 0}) {
-        key = key * 64u + static_cast<std::uint64_t>(v);
-    }
+    key = key * 64u + static_cast<std::uint64_t>(a1);
+    key = key * 128u + static_cast<std::uint64_t>(a2); // a falling plane's pitch runs to 71
+    key = key * 64u + static_cast<std::uint64_t>(a3);
+    key = key * 64u + (shadow ? 1u : 0u);
     // The fire: each engine unburnt, burning at a stage, or scorched, and the flames' frame.
     const auto look = [](const EngineBurn& e) {
         return static_cast<std::uint64_t>(e.stage > 0 ? e.stage : e.scorch > 0 ? 4 + e.scorch : 0);

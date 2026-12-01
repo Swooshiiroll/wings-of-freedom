@@ -41,10 +41,15 @@ void go_down(Body& b, Fall fall, Outcome cause, float spin) noexcept {
         m.cause = cause;
         m.course_deg = b.heading_deg;
         m.dive_deg = b.pitch_deg;
+        m.nose_deg = b.pitch_deg;
     } else if (m.cause != Outcome::PilotKilled) {
         m.cause = cause; // a killed pilot stays killed
     }
+    if (fall == Fall::Tail) {
+        b.pitch_deg = m.nose_deg; // the tumble starts from the attitude it's drawn at
+    }
     m.fall = fall;
+    m.fall_s = 0.0f; // each fall winds up afresh
     m.spin = spin;
     if (fall != Fall::Engine) { // (an engine's fall follows from whatever stopped it)
         m.burned = false;

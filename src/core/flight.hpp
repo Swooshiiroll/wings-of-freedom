@@ -90,6 +90,11 @@ struct Aero {
 // proportion to v below it and to 1/v above it.
 [[nodiscard]] float turn_rate(const FlightParams& p, float v) noexcept;
 
+// The nose's pitch that matches a falling plane's path as it's drawn (design/flight.md, Going
+// down). Only `height_share` of a dive becomes height, and altitude is drawn squeezed next to the
+// model's own height, so the drawn nose is far shallower than the path's real angle.
+[[nodiscard]] float seen_pitch_deg(float path_deg, float height_share) noexcept;
+
 // A plane at the start of a run.
 [[nodiscard]] Body start_body(const FlightParams& p, float x, float y, float heading_deg) noexcept;
 

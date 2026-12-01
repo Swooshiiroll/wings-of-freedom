@@ -35,16 +35,20 @@ enum class Stage : std::uint8_t { Ok, Warning, Danger, Critical, Destroyed };
 // The damage numbers (tuning.txt, `damage.*` and `hit.*`), all (start) values.
 // How each kind of fall moves (design/flight.md, Going down; tuning.txt `damage.fall_*`).
 struct FallParams {
-    float engine_s = 8.0f; // a dead engine: this long from level to its full dive
-    float engine_pitch_deg = -70.0f;
-    float pilot_pitch_deg = -55.0f; // a killed pilot: dives, slowly rolling
-    float pilot_roll_deg_s = 60.0f;
-    float wing_pitch_deg = -60.0f; // a lost wing: dives and rolls toward it, drifting
-    float wing_roll_deg_s = 240.0f;
-    float wing_turn_deg_s = 30.0f;
-    float tail_pitch_deg = -75.0f; // a lost tail: tumbles end over end and twists
-    float tail_flip_deg_s = 180.0f;
-    float tail_twist_deg_s = 150.0f;
+    // The share of gravity's bend on the path that the lift left still holds off, by cause.
+    float engine_lift = 0.75f;
+    float pilot_lift = 0.55f;
+    float wing_lift = 0.0f;
+    float tail_lift = 0.0f;
+    float steepest_deg = -85.0f;    // no path falls steeper than this
+    float spin_up_s = 2.0f;         // every rotation winds up from nothing over this long
+    float nose_rate_deg_s = 60.0f;  // how fast the drawn nose swings onto the path as seen
+    float pilot_roll_deg_s = 30.0f; // a killed pilot: slowly rolling
+    float wing_roll_deg_s = 120.0f; // a lost wing: rolls toward it, its path turning that way
+    float wing_turn_deg_s = 145.0f;
+    float tail_flip_deg_s = 90.0f; // a lost tail: flips end over end, swings round and rolls
+    float tail_roll_deg_s = 75.0f;
+    float tail_yaw_deg_s = 60.0f;
 
     friend constexpr bool operator==(const FallParams&, const FallParams&) = default;
 };

@@ -471,18 +471,19 @@ void tongues(Sprite& s, const std::vector<float>& depth, const Fire& f, const Po
 } // namespace
 
 TumbleKey tumble_key(const Pose& pose) noexcept {
-    constexpr int kSteps = static_cast<int>(360.0f / kTumbleStepDeg);
-    const auto step = [](float deg) {
-        const int i = static_cast<int>(std::lround(deg / kTumbleStepDeg)) % kSteps;
-        return i < 0 ? i + kSteps : i;
+    const auto step = [](float deg, float size) {
+        const int steps = static_cast<int>(360.0f / size);
+        const int i = static_cast<int>(std::lround(deg / size)) % steps;
+        return i < 0 ? i + steps : i;
     };
-    return {heading_index(pose.heading_deg), step(pose.pitch_deg), step(pose.bank_deg)};
+    return {heading_index(pose.heading_deg), step(pose.pitch_deg, kTumblePitchStepDeg),
+            step(pose.bank_deg, kTumbleBankStepDeg)};
 }
 
 Pose tumble_pose(const TumbleKey& key) noexcept {
     return {static_cast<float>(key.heading) * (360.0f / static_cast<float>(kHeadings)),
-            static_cast<float>(key.pitch) * kTumbleStepDeg,
-            static_cast<float>(key.bank) * kTumbleStepDeg};
+            static_cast<float>(key.pitch) * kTumblePitchStepDeg,
+            static_cast<float>(key.bank) * kTumbleBankStepDeg};
 }
 
 Vec3 pose_point(Vec3 p, const Pose& pose) noexcept {

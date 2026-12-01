@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "core/fighter.hpp"
+#include "core/iso.hpp"
 
 namespace wof {
 
@@ -16,8 +17,6 @@ namespace wof {
 // The projection is the view the ground uses (core/iso.hpp): north up, looked at from 30° above,
 // and the model's own height at 1.22 px per u, so the plane looks solid. (Altitude is drawn
 // squeezed, at 0.4 px per u, as the gap to the shadow.)
-
-inline constexpr float kModelHeightPxPerU = 1.2247449f; // sqrt(2) x cos(30°)
 
 // A plane's attitude, in degrees: compass heading, nose-up pitch, right-wing-down bank.
 struct Pose {
@@ -119,12 +118,13 @@ inline constexpr std::uint32_t kSoot = 0xff261f1au;     // charred skin
                                    WingWear wear = {});
 
 // A falling plane tumbles through every attitude, far past the poses baked in advance, so those
-// are drawn as they're first needed: to the nearest of 32 headings and 15 degrees of pitch and
-// bank.
-inline constexpr float kTumbleStepDeg = 15.0f;
+// are drawn as they're first needed: to the nearest of 32 headings, 5 degrees of pitch (so a nose
+// going slowly over is smooth) and 15 of bank.
+inline constexpr float kTumblePitchStepDeg = 5.0f;
+inline constexpr float kTumbleBankStepDeg = 15.0f;
 struct TumbleKey {
     int heading = 0; // 0..31
-    int pitch = 0;   // 0..23, from level
+    int pitch = 0;   // 0..71, from level
     int bank = 0;    // 0..23, from level
 
     friend constexpr bool operator==(const TumbleKey&, const TumbleKey&) = default;
