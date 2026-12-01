@@ -412,28 +412,28 @@ TEST_CASE("Bombers fit their double cells at every pose and size, and are about 
     }
 }
 
-TEST_CASE("The F-22's markings are painted on its upper faces only, at every size") {
-    const std::vector<Block> painted = plane_model(ModelId::F22);
-    std::vector<Block> plain = painted;
-    for (Block& b : plain) {
-        b.paint = {};
-    }
-    const auto differing = [&](float size, const Pose& pose) {
-        constexpr int kCanvas = 96;
-        constexpr float kMid = 48.0f;
-        const Sprite a =
-            render_model(scaled_model(painted, size), pose, kCanvas, kCanvas, kMid, kMid);
-        const Sprite b =
-            render_model(scaled_model(plain, size), pose, kCanvas, kCanvas, kMid, kMid);
-        int n = 0;
-        for (std::size_t i = 0; i < a.pixels.size(); ++i) {
-            n += a.pixels[i] != b.pixels[i] ? 1 : 0;
+TEST_CASE("The F-22 sits with the other fighters: their size and a few flat colours") {
+    const auto widest = [](ModelId id) {
+        float w = 0.0f;
+        for (const Block& b : plane_model(id)) {
+            for (const Vec3& c : b.corners) {
+                w = std::max(w, std::abs(c.x));
+            }
         }
-        return n;
+        return w;
     };
-    CHECK(differing(1.0f, Pose{}) > 200);
-    CHECK(differing(0.5f, Pose{}) > 40);                   // the same shapes, smaller
-    CHECK(differing(1.0f, Pose{0.0f, 0.0f, 180.0f}) == 0); // upside down: the belly is plain
+    CHECK(widest(ModelId::F22) < widest(ModelId::P36) * 1.1f);
+    CHECK(widest(ModelId::F22) > widest(ModelId::P26) * 0.9f);
+    std::vector<Rgb8> colours;
+    bool glow = false;
+    for (const Block& b : plane_model(ModelId::F22)) {
+        if (std::find(colours.begin(), colours.end(), b.colour) == colours.end()) {
+            colours.push_back(b.colour);
+        }
+        glow = glow || b.colour == kSpinnerColour; // the nozzles', as red as a spinner
+    }
+    CHECK(colours.size() <= 6u);
+    CHECK(glow);
 }
 
 TEST_CASE("The F-22 fits its double cell at every size and attitude") {

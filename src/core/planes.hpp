@@ -15,6 +15,9 @@ enum class Nation : std::uint8_t { US, UK, Germany, Italy, Japan, USSR };
 
 enum class Role : std::uint8_t { Fighter, Bomber };
 
+// Which dashboard a plane flies with (design/dashboard.md, design/jet_panel.md).
+enum class PanelKind : std::uint8_t { PreWar, Jet };
+
 // Gun calibres, which set the damage a hit does (WeaponParams::calibres).
 enum class Calibre : std::uint8_t { Rifle, Heavy, Cannon20 }; // .30 / 7.92 mm, .50 / 12.7 mm, 20 mm
 inline constexpr int kCalibres = 3;
@@ -83,6 +86,7 @@ struct PlaneType {
     float ceiling_ft = 0.0f;  // its own ceiling; 0: the game's (flight.ceiling_u)
     bool jet = false;         // constant thrust, and no propeller
     bool secret = false;      // outside the tree and the saved files, unlocked by a code
+    PanelKind panel = PanelKind::PreWar;
 };
 
 // The roster: every plane in the game, by PlaneId.

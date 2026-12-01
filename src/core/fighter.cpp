@@ -470,70 +470,24 @@ std::vector<Block> he111_model() {
 
 namespace {
 
-constexpr Rgb8 kRaptorLight{148, 155, 163};
-constexpr Rgb8 kRaptorMid{126, 133, 143};
-constexpr Rgb8 kRaptorDark{102, 108, 118};
-constexpr Rgb8 kRaptorFin{86, 92, 104};    // darker, to stand off the deck seen from behind
-constexpr Rgb8 kRaptorEdge{180, 186, 192}; // the paler leading edges
-constexpr Rgb8 kRaptorLine{82, 88, 98};    // panel lines and control surfaces
-constexpr Rgb8 kRaptorCanopy{140, 114, 62};
-constexpr Rgb8 kRaptorGlint{224, 198, 126};
-constexpr Rgb8 kRaptorFrame{62, 56, 44};
-constexpr Rgb8 kNozzle{66, 62, 62};
-constexpr Rgb8 kExhaust{44, 30, 26};
-constexpr Rgb8 kInlet{28, 30, 34};
+// The secret jet, in the game's own style (owner, 2026-11-30): a few flat, bold colours like the
+// other fighters', a gold canopy, and a red glow in the nozzles like their red spinners.
+constexpr Rgb8 kJetLight{176, 180, 170}; // the wings and tail
+constexpr Rgb8 kJetMid{124, 128, 118};   // the body
+constexpr Rgb8 kJetShade{80, 82, 76};    // the fins
+constexpr Rgb8 kJetGold{214, 172, 62};   // the canopy
+constexpr Rgb8 kJetGlow{196, 60, 44};    // in the nozzles
 
-// The right-hand side's paint; the left is its mirror image. Angled shapes, as on the real one.
-constexpr std::array<Patch, 6> kRaptorSide{{
-    // The wing: two camouflage shapes, the leading edge and the flaperon's line.
-    {{{{5.2f, 3.0f}, {9.0f, 0.0f}, {10.8f, -7.6f}, {5.2f, -8.4f}}}, kRaptorDark},
-    {{{{11.8f, -1.8f}, {14.8f, -4.6f}, {13.6f, -7.4f}, {11.4f, -6.8f}}}, kRaptorMid},
-    {{{{4.8f, 6.6f}, {17.1f, -4.0f}, {17.1f, -5.5f}, {4.8f, 5.0f}}}, kRaptorEdge},
-    {{{{5.0f, -9.2f}, {13.2f, -6.9f}, {13.2f, -8.0f}, {5.0f, -10.3f}}}, kRaptorLine},
-    // The tailplane: its leading edge and a camouflage shape.
-    {{{{4.0f, -12.4f}, {11.3f, -19.0f}, {11.3f, -20.6f}, {4.0f, -14.0f}}}, kRaptorEdge},
-    {{{{5.0f, -16.8f}, {8.4f, -19.4f}, {7.6f, -22.6f}, {5.0f, -21.0f}}}, kRaptorMid},
-}};
-
-// The whole upper surface: both sides, then the middle.
-constexpr auto kRaptorPaint = [] {
-    std::array<Patch, kRaptorSide.size() * 2 + 4> all{};
-    std::size_t n = 0;
-    for (const Patch& p : kRaptorSide) {
-        all[n++] = p;
-        Patch left = p;
-        for (auto& point : left.at) {
-            point[0] = -point[0];
-        }
-        all[n++] = left;
-    }
-    // The radome, the spine from behind the canopy and the refuelling door on it.
-    all[n++] = {{{{-2.0f, 20.0f}, {2.0f, 20.0f}, {2.0f, 26.0f}, {-2.0f, 26.0f}}}, kRaptorDark};
-    all[n++] = {{{{-1.2f, 7.5f}, {1.2f, 7.5f}, {2.0f, -9.0f}, {-2.0f, -9.0f}}}, kRaptorMid};
-    all[n++] = {{{{-0.6f, 2.0f}, {0.6f, 2.0f}, {0.6f, 5.0f}, {-0.6f, 5.0f}}}, kRaptorLine};
-    // The cannon's door, in the right wing root only.
-    all[n++] = {{{{4.8f, 2.4f}, {6.4f, 1.4f}, {6.4f, 3.4f}, {4.8f, 4.4f}}}, kRaptorLine};
-    return all;
-}();
-
-// The canopy's own: its glint, and the bow of the frame behind the pilot.
-constexpr std::array<Patch, 2> kRaptorCanopyPaint{{
-    {{{{-1.0f, 11.5f}, {-0.2f, 11.5f}, {-0.1f, 16.0f}, {-0.6f, 16.0f}}}, kRaptorGlint},
-    {{{{-1.5f, 9.0f}, {1.5f, 9.0f}, {1.5f, 10.2f}, {-1.5f, 10.2f}}}, kRaptorFrame},
-}};
-
-// The fins' pale tips: their top faces only.
-constexpr std::array<Patch, 1> kRaptorFinTip{{
-    {{{{-10.0f, -25.0f}, {10.0f, -25.0f}, {10.0f, 0.0f}, {-10.0f, 0.0f}}}, kRaptorEdge},
-}};
+// Drawn a little smaller than life, to sit with the other fighters on screen (owner, 2026-11-30).
+constexpr float kJetSize = 0.68f;
 
 // A piece of a fin leaning outward on `side`: its foot at x = 3.6 from back0 to front0, its head
 // at x = 7.8 from back1 to front1.
-Block canted_fin(float side, float back0, float front0, float back1, float front1, Rgb8 colour) {
+Block canted_fin(float side, float back0, float front0, float back1, float front1) {
     constexpr float kThin = 0.45f;
     constexpr float kFoot = 3.6f;
     constexpr float kHead = 7.8f;
-    Block b = box(-kThin, kThin, back0, front0, 0.6f, 8.4f, colour, Part::Tail);
+    Block b = box(-kThin, kThin, back0, front0, 0.6f, 8.4f, kJetShade, Part::Tail);
     for (std::size_t i = 0; i < 8; ++i) {
         const bool top = i >= 4;
         const bool front = i % 4 >= 2;
@@ -542,7 +496,6 @@ Block canted_fin(float side, float back0, float front0, float back1, float front
             b.corners[i].y = front ? front1 : back1;
         }
     }
-    b.paint = kRaptorFinTip;
     return b;
 }
 
@@ -550,80 +503,69 @@ Block canted_fin(float side, float back0, float front0, float back1, float front
 
 std::vector<Block> f22_model() {
     std::vector<Block> m;
-    const auto painted = [&m](Block b) {
-        b.paint = kRaptorPaint;
-        m.push_back(b);
-    };
     // A block that's only for looks, kept off the damage wireframe.
     const auto detail = [&m](Block b) {
         b.detail = true;
         m.push_back(b);
     };
-    // The upper deck is one height all the way back, so the detail on it is paint: raised pieces
-    // this small show as dotted slivers.
-    // The nose: the radome, then the forward body widening to the intakes.
-    painted(taper_y(17.0f, 1.5f, -0.9f, 1.0f, 24.5f, 0.15f, -0.2f, 0.15f, kRaptorLight,
-                    Part::Fuselage));
-    painted(
-        taper_y(9.0f, 2.5f, -1.1f, 1.0f, 17.0f, 1.5f, -0.9f, 1.0f, kRaptorLight, Part::Fuselage));
-    painted(box(-2.4f, 2.4f, -2.0f, 9.0f, -1.1f, 1.0f, kRaptorLight, Part::Fuselage));
+    // The nose and forward body, widening to the intakes.
+    m.push_back(
+        taper_y(17.0f, 1.5f, -0.9f, 1.0f, 24.5f, 0.15f, -0.2f, 0.15f, kJetMid, Part::Fuselage));
+    m.push_back(
+        taper_y(9.0f, 2.5f, -1.1f, 1.0f, 17.0f, 1.5f, -0.9f, 1.0f, kJetMid, Part::Fuselage));
+    m.push_back(box(-2.4f, 2.4f, -2.0f, 9.0f, -1.1f, 1.0f, kJetMid, Part::Fuselage));
     for (const float side : {-1.0f, 1.0f}) {
         // The chine, a sharp edge from the nose out to the wing's root.
-        painted(low_wing(side * 0.8f, side * 4.9f, 6.0f, 21.0f, 6.0f, 8.0f, -0.3f, 0.4f, 0.0f,
-                         Part::Fuselage, kRaptorMid));
+        m.push_back(low_wing(side * 0.8f, side * 4.9f, 6.0f, 21.0f, 6.0f, 8.0f, -0.3f, 0.4f, 0.0f,
+                             Part::Fuselage, kJetMid));
         // The intake, its mouth slanting back underneath, dark inside.
         Block intake =
-            box(side * 2.4f, side * 4.8f, -2.0f, 10.0f, -1.4f, 1.0f, kRaptorLight, Part::Fuselage);
+            box(side * 2.4f, side * 4.8f, -2.0f, 10.0f, -1.4f, 1.0f, kJetMid, Part::Fuselage);
         intake.corners[2].y = 7.5f;
         intake.corners[3].y = 7.5f;
-        painted(intake);
+        m.push_back(intake);
         Block mouth =
-            box(side * 2.8f, side * 4.6f, 10.0f, 10.5f, -1.2f, 0.85f, kInlet, Part::Fuselage);
+            box(side * 2.8f, side * 4.6f, 10.0f, 10.5f, -1.2f, 0.85f, kDark, Part::Fuselage);
         mouth.corners[0].y = mouth.corners[1].y = 7.5f;
         mouth.corners[2].y = mouth.corners[3].y = 8.0f;
         detail(mouth);
     }
-    // The wide rear body.
-    painted(box(-4.8f, 4.8f, -10.0f, -2.0f, -1.1f, 1.0f, kRaptorLight, Part::Fuselage));
-    // The bubble canopy.
-    for (Block b :
-         {taper_y(17.8f, 0.4f, 0.8f, 1.1f, 13.5f, 1.35f, 0.9f, 3.3f, kRaptorCanopy, Part::Cockpit),
-          taper_y(13.5f, 1.35f, 0.9f, 3.3f, 6.5f, 0.9f, 0.9f, 1.4f, kRaptorCanopy,
-                  Part::Cockpit)}) {
-        b.paint = kRaptorCanopyPaint;
-        m.push_back(b);
-    }
+    // The wide rear body, and the gold bubble canopy.
+    m.push_back(box(-4.8f, 4.8f, -10.0f, -2.0f, -1.1f, 1.0f, kJetMid, Part::Fuselage));
+    m.push_back(
+        taper_y(17.8f, 0.4f, 0.8f, 1.1f, 13.5f, 1.35f, 0.9f, 3.3f, kJetGold, Part::Cockpit));
+    m.push_back(taper_y(13.5f, 1.35f, 0.9f, 3.3f, 6.5f, 0.9f, 0.9f, 1.4f, kJetGold, Part::Cockpit));
     for (const float side : {-1.0f, 1.0f}) {
-        // Two engines side by side, each with a flat nozzle.
+        // Two engines side by side, each with a flat nozzle glowing inside.
         const Part engine = side < 0.0f ? Part::Engine : Part::Engine2;
-        painted(box(side * 0.25f, side * 3.4f, -17.5f, -9.0f, -1.1f, 1.0f, kRaptorLight, engine));
-        m.push_back(box(side * 0.4f, side * 3.1f, -20.3f, -17.5f, -0.8f, 0.7f, kNozzle, engine));
-        detail(box(side * 0.7f, side * 2.8f, -20.9f, -20.3f, -0.55f, 0.45f, kExhaust, engine));
+        m.push_back(box(side * 0.25f, side * 3.4f, -17.5f, -9.0f, -1.1f, 1.0f, kJetMid, engine));
+        m.push_back(box(side * 0.4f, side * 3.1f, -20.3f, -17.5f, -0.8f, 0.7f, kDark, engine));
+        detail(box(side * 0.7f, side * 2.8f, -20.9f, -20.3f, -0.55f, 0.45f, kJetGlow, engine));
         // The boom beside the nozzle that carries the tailplane.
-        painted(
-            box(side * 3.4f, side * 4.8f, -21.5f, -10.0f, -0.7f, 0.7f, kRaptorLight, Part::Tail));
+        m.push_back(
+            box(side * 3.4f, side * 4.8f, -21.5f, -10.0f, -0.7f, 0.7f, kJetLight, Part::Tail));
     }
     // The sting between the nozzles.
-    painted(box(-0.35f, 0.35f, -19.5f, -17.5f, -0.3f, 0.3f, kRaptorLight, Part::Tail));
+    m.push_back(box(-0.35f, 0.35f, -19.5f, -17.5f, -0.3f, 0.3f, kJetLight, Part::Tail));
     for (const float side : {-1.0f, 1.0f}) {
         // The clipped diamond wing: swept back in front, forward behind, in three panels.
         const Part wing_part = side < 0.0f ? Part::LeftWing : Part::RightWing;
-        painted(low_wing(side * 4.8f, side * 9.5f, -11.5f, 6.5f, -10.15f, 2.45f, -0.4f, 0.5f, 0.0f,
-                         wing_part, kRaptorLight));
-        painted(low_wing(side * 9.5f, side * 14.0f, -10.15f, 2.45f, -8.86f, -1.42f, -0.4f, 0.5f,
-                         0.0f, wing_part, kRaptorLight));
-        painted(low_wing(side * 14.0f, side * 17.0f, -8.86f, -1.42f, -8.0f, -4.0f, -0.4f, 0.5f,
-                         0.0f, wing_part, kRaptorLight));
+        m.push_back(low_wing(side * 4.8f, side * 9.5f, -11.5f, 6.5f, -10.15f, 2.45f, -0.4f, 0.5f,
+                             0.0f, wing_part, kJetLight));
+        m.push_back(low_wing(side * 9.5f, side * 14.0f, -10.15f, 2.45f, -8.86f, -1.42f, -0.4f, 0.5f,
+                             0.0f, wing_part, kJetLight));
+        m.push_back(low_wing(side * 14.0f, side * 17.0f, -8.86f, -1.42f, -8.0f, -4.0f, -0.4f, 0.5f,
+                             0.0f, wing_part, kJetLight));
         // The tailplane: big, with a point behind, reaching past the nozzles.
-        painted(low_wing(side * 4.4f, side * 7.2f, -22.0f, -12.9f, -24.0f, -15.4f, -0.35f, 0.4f,
-                         0.0f, Part::Tail, kRaptorMid));
-        painted(low_wing(side * 7.2f, side * 11.2f, -24.0f, -15.4f, -21.8f, -19.0f, -0.35f, 0.4f,
-                         0.0f, Part::Tail, kRaptorMid));
-        // The canted fin, dark, with a pale leading edge and tip.
-        m.push_back(canted_fin(side, -19.0f, -10.2f, -21.0f, -16.2f, kRaptorFin));
-        detail(canted_fin(side, -10.2f, -8.4f, -16.2f, -14.8f, kRaptorEdge));
+        m.push_back(low_wing(side * 4.4f, side * 7.2f, -22.0f, -12.9f, -24.0f, -15.4f, -0.35f, 0.4f,
+                             0.0f, Part::Tail, kJetLight));
+        m.push_back(low_wing(side * 7.2f, side * 11.2f, -24.0f, -15.4f, -21.8f, -19.0f, -0.35f,
+                             0.4f, 0.0f, Part::Tail, kJetLight));
+        // The canted fin.
+        m.push_back(canted_fin(side, -19.0f, -10.2f, -21.0f, -16.2f));
+        detail(canted_fin(side, -10.2f, -8.4f, -16.2f, -14.8f));
     }
-    return m;
+    return scaled_model(std::move(m), kJetSize);
 }
 
 std::vector<Block> plane_model(ModelId id) {
@@ -659,7 +601,6 @@ std::vector<Block> scaled_model(std::vector<Block> model, float s) {
         for (Vec3& c : b.corners) {
             c = {c.x * s, c.y * s, c.z * s};
         }
-        b.scale *= s;
     }
     return model;
 }

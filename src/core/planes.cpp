@@ -280,11 +280,12 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      60.0f,
      ModelId::F22,
      0.0f,
-     1.6f,
+     1.1f, // as drawn, a little smaller than life (core/fighter.cpp)
      0.0f,
      65000.0f,
      true,
-     true},
+     true,
+     PanelKind::Jet},
 }};
 
 } // namespace

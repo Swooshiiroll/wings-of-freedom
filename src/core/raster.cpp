@@ -266,48 +266,11 @@ struct Fire {
     return f;
 }
 
-[[nodiscard]] std::uint32_t shaded(Rgb8 c, float light) noexcept {
-    const auto ch = [light](std::uint8_t v) {
-        return static_cast<std::uint32_t>(
-            std::clamp(static_cast<int>(std::lround(static_cast<float>(v) * light)), 0, 255));
-    };
-    return 0xff000000u | (ch(c.r) << 16u) | (ch(c.g) << 8u) | ch(c.b);
-}
-
-// The paint on one face: the patches it takes, in its block's unscaled u, and how it's lit.
-struct Skin {
-    std::span<const Patch> patches{};
-    float scale = 1.0f;
-    float light = 1.0f;
-
-    // The paint at p, over `colour`.
-    [[nodiscard]] std::uint32_t at(Vec3 p, std::uint32_t colour) const noexcept {
-        const float x = p.x / scale;
-        const float y = p.y / scale;
-        for (const Patch& patch : patches) {
-            int left = 0;
-            int right = 0;
-            for (std::size_t i = 0; i < patch.at.size(); ++i) {
-                const auto& from = patch.at[i];
-                const auto& to = patch.at[(i + 1) % patch.at.size()];
-                const float turn =
-                    (to[0] - from[0]) * (y - from[1]) - (to[1] - from[1]) * (x - from[0]);
-                left += turn > 0.0f ? 1 : 0;
-                right += turn < 0.0f ? 1 : 0;
-            }
-            if (left == 0 || right == 0) {
-                colour = shaded(patch.colour, light); // inside: on the same side of every edge
-            }
-        }
-        return colour;
-    }
-};
-
 // Fills a triangle into the sprite where it's nearer than what's there. `ma`, `mb` and `mc` are
-// its corners in the model's frame, for its paint, the wear and any fire.
+// its corners in the model's frame, for the wear and any fire.
 void fill(const Projected& a, const Projected& b, const Projected& c, Vec3 ma, Vec3 mb, Vec3 mc,
-          const Skin& skin, const BlockWear& wear, const std::array<Fire, 2>& fires,
-          std::uint32_t colour, std::int16_t id, Sprite& s, std::vector<float>& depth) {
+          const BlockWear& wear, const std::array<Fire, 2>& fires, std::uint32_t colour,
+          std::int16_t id, Sprite& s, std::vector<float>& depth) {
     const float area = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
     if (std::abs(area) < 1e-6f) {
         return; // edge-on
@@ -336,7 +299,6 @@ void fill(const Projected& a, const Projected& b, const Projected& c, Vec3 ma, V
                                 wa * ma.y + wb * mb.y + wc * mc.y,
                                 wa * ma.z + wb * mb.z + wc * mc.z};
                 if (colour != kShadow) {
-                    paint = skin.at(here, paint);
                     for (const Fire& f : fires) {
                         if (f.covers(here)) {
                             paint = f.paint(here, paint);
@@ -360,21 +322,12 @@ void fill(const Projected& a, const Projected& b, const Projected& c, Vec3 ma, V
     }
 }
 
-// Whether a block's face looks up, in the model's own frame: the faces that take paint.
-[[nodiscard]] bool faces_up(const Block& b, const std::array<int, 4>& f) noexcept {
-    const auto corner = [&b](int i) { return b.corners[static_cast<std::size_t>(i)]; };
-    Vec3 centre{};
-    for (const Vec3& c : b.corners) {
-        centre = {centre.x + c.x / 8.0f, centre.y + c.y / 8.0f, centre.z + c.z / 8.0f};
-    }
-    Vec3 normal = cross(sub(corner(f[1]), corner(f[0])), sub(corner(f[3]), corner(f[0])));
-    const Vec3 mid{(corner(f[0]).x + corner(f[2]).x) * 0.5f,
-                   (corner(f[0]).y + corner(f[2]).y) * 0.5f,
-                   (corner(f[0]).z + corner(f[2]).z) * 0.5f};
-    if (dot(normal, sub(mid, centre)) < 0.0f) {
-        normal = {-normal.x, -normal.y, -normal.z};
-    }
-    return normal.z > 0.5f * std::sqrt(dot(normal, normal));
+[[nodiscard]] std::uint32_t shaded(Rgb8 c, float light) noexcept {
+    const auto ch = [light](std::uint8_t v) {
+        return static_cast<std::uint32_t>(
+            std::clamp(static_cast<int>(std::lround(static_cast<float>(v) * light)), 0, 255));
+    };
+    return 0xff000000u | (ch(c.r) << 16u) | (ch(c.g) << 8u) | ch(c.b);
 }
 
 // Draws every face of the selected blocks. `flat`: the shadow (everything at height 0, one colour).
@@ -413,7 +366,6 @@ Sprite render(const std::vector<Block>& model, const Pose& pose, int w, int h, f
             const auto c2 = static_cast<std::size_t>(f[2]);
             const auto c3 = static_cast<std::size_t>(f[3]);
             std::uint32_t colour = kShadow;
-            Skin skin;
             if (!flat) {
                 // The face's normal, turned to point out of the block, against the sun.
                 Vec3 normal = cross(sub(world[c1], world[c0]), sub(world[c3], world[c0]));
@@ -431,21 +383,15 @@ Sprite render(const std::vector<Block>& model, const Pose& pose, int w, int h, f
                 const float len = std::sqrt(dot(normal, normal));
                 const float lit =
                     len > 0.0f ? std::max(0.0f, dot(normal, kSun) / (len * sun_len)) : 0.0f;
-                const float light = kAmbient + (1.0f - kAmbient) * lit;
-                colour = shaded(blk.colour, light);
-                if (!blk.paint.empty() && faces_up(blk, f)) {
-                    skin = {blk.paint, blk.scale, light};
-                }
+                colour = shaded(blk.colour, kAmbient + (1.0f - kAmbient) * lit);
             }
             const auto id = static_cast<std::int16_t>(bi);
             const auto& m = blk.corners;
             // Tail parts don't burn.
             const std::array<Fire, 2> none{};
             const std::array<Fire, 2>& on_it = blk.part == Part::Tail ? none : fires;
-            fill(pr[c0], pr[c1], pr[c2], m[c0], m[c1], m[c2], skin, worn, on_it, colour, id, s,
-                 depth);
-            fill(pr[c0], pr[c2], pr[c3], m[c0], m[c2], m[c3], skin, worn, on_it, colour, id, s,
-                 depth);
+            fill(pr[c0], pr[c1], pr[c2], m[c0], m[c1], m[c2], worn, on_it, colour, id, s, depth);
+            fill(pr[c0], pr[c2], pr[c3], m[c0], m[c2], m[c3], worn, on_it, colour, id, s, depth);
         }
     }
     return s;
