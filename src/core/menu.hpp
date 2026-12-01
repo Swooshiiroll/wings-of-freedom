@@ -93,6 +93,7 @@ enum DisplayRow : int {
     kDisplayUnits,
     kDisplayFps,
     kDisplayVsync,
+    kDisplayWag,
     kDisplayBack,
     kDisplayRows
 };

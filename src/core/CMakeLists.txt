@@ -20,6 +20,7 @@ add_library(wof_core STATIC
   front.cpp
   hangar.cpp
   menu.cpp
+  needle_wag.cpp
   pixel_font.cpp
   plane_rules.cpp
   planes.cpp

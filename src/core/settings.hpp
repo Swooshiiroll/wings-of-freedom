@@ -99,6 +99,7 @@ struct Settings {
     bool fullscreen = false;
     bool show_fps = false;
     bool vsync = true;
+    bool needle_wag = true; // the dashboard's needles wag (design/dashboard.md)
     KeyBindings keys = default_keys();
 
     friend constexpr bool operator==(const Settings&, const Settings&) = default;

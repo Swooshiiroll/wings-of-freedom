@@ -259,6 +259,8 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
             return "Arrows and banners (gauges keep theirs)";
         case kDisplayVsync:
             return "Off: less input lag, may tear";
+        case kDisplayWag:
+            return "Springy, quivering dashboard needles";
         default:
             return "Left/Right: change   Esc: back";
         }
@@ -341,7 +343,7 @@ void row_text(const Menu& m, const Settings& s, int i, std::string& label, std::
         }
     } else if (m.page == MenuPage::Display) {
         constexpr std::array<const char*, kDisplayRows> kLabels = {
-            "Zoom", "Fullscreen", "Units", "Frame rate", "VSync", "Back"};
+            "Zoom", "Fullscreen", "Units", "Frame rate", "VSync", "Needle wag", "Back"};
         constexpr std::array<const char*, kZooms> kZoomLabels = {"Close", "Medium", "Far"};
         label = kLabels[static_cast<std::size_t>(i)];
         value = i == kDisplayZoom         ? kZoomLabels[static_cast<std::size_t>(s.zoom)]
@@ -349,6 +351,7 @@ void row_text(const Menu& m, const Settings& s, int i, std::string& label, std::
                 : i == kDisplayUnits      ? units_label(s.units)
                 : i == kDisplayFps        ? on_off(s.show_fps)
                 : i == kDisplayVsync      ? on_off(s.vsync)
+                : i == kDisplayWag        ? on_off(s.needle_wag)
                                           : "";
     } else if (m.page == MenuPage::Options) {
         label = i == kOptionsControls        ? "Controls"

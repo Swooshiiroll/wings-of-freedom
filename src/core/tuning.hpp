@@ -6,6 +6,7 @@
 #include "core/camera.hpp"
 #include "core/cockpit_damage.hpp"
 #include "core/ground.hpp"
+#include "core/needle_wag.hpp"
 #include "core/world.hpp"
 
 namespace wof {
@@ -15,6 +16,7 @@ struct LookParams {
     float scorch_fade_s = 30.0f;   // a bomb's scorch mark fades out over this long
     float zoom_at_ceiling = 0.25f; // the ground's size seen from the ceiling (design/planes.md)
     float zoom_at_top = 0.1f;      // and from the highest any plane goes (the F-22's 65,000 ft)
+    WagParams wag;                 // the dashboard's needle wag (look.wag_*)
 
     friend constexpr bool operator==(const LookParams&, const LookParams&) = default;
 };
@@ -54,8 +56,9 @@ struct Tuning {
 // glide_max_deg), and a softer stall (stall_nose_rate_deg_s, stall_ease_s, stall_fall_share)
 // with a warning (scale.stall_warn_mph). 22: a lost wing drifts instead of spiralling
 // (damage.fall_wing_turn_deg_s).
-// 23: Maneuver rolls faster (flight.maneuver_roll).
-inline constexpr int kTuningFormat = 23;
+// 23: Maneuver rolls faster (flight.maneuver_roll). 24: the dashboard's needles wag
+// (look.wag_*).
+inline constexpr int kTuningFormat = 24;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.

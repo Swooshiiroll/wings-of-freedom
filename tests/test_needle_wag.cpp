@@ -1,0 +1,173 @@
+#include "core/needle_wag.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+
+#include <doctest/doctest.h>
+
+using namespace wof;
+
+namespace {
+
+constexpr auto kSpeedo = static_cast<std::size_t>(Gauge::Airspeed);
+constexpr auto kCard = static_cast<std::size_t>(Gauge::Compass);
+constexpr auto kClimbs = static_cast<std::size_t>(Gauge::Climb);
+
+// One tick of flight at these readings, the wag put on them.
+PanelState fly(NeedleWag& wag, PanelState s, std::uint32_t tick, const WagParams& p = {},
+               bool on = true) {
+    s.tick = tick;
+    wag.update(s, p);
+    wag.apply(s, p, on);
+    return s;
+}
+
+PanelState cruise() {
+    PanelState s;
+    s.speed_mph = 120.0f;
+    s.throttle = 1.0f;
+    s.heading_deg = 90.0f;
+    return s;
+}
+
+bool steady(const PanelState& s) {
+    const auto zero = [](float v) { return v == 0.0f; };
+    return std::all_of(s.wag_deg.begin(), s.wag_deg.end(), zero) &&
+           std::all_of(s.quiver_px.begin(), s.quiver_px.end(), zero) && s.ball_wag == 0.0f &&
+           s.ball_quiver_px == 0.0f;
+}
+
+} // namespace
+
+TEST_CASE("Needle wag: the first reading is where the needles are, nothing swings in from zero") {
+    NeedleWag wag;
+    PanelState s = cruise();
+    s.vz_u_s = 20.0f;
+    const PanelState shown = fly(wag, s, 500u);
+    CHECK(shown.wag_deg[kSpeedo] == 0.0f);
+    CHECK(shown.wag_deg[kCard] == 0.0f);
+    CHECK(shown.wag_deg[kClimbs] == 0.0f);
+    CHECK(shown.ball_wag == 0.0f);
+}
+
+TEST_CASE("Needle wag: a needle lags a change, swings a quarter past it and settles") {
+    NeedleWag wag;
+    PanelState s = cruise();
+    s.speed_mph = 100.0f;
+    fly(wag, s, 0u);
+    s.speed_mph = 140.0f; // 20 degrees more on the dial
+    const float step =
+        airspeed_angle(140.0f, UnitSystem::Imperial) - airspeed_angle(100.0f, UnitSystem::Imperial);
+    CHECK(step == doctest::Approx(20.0f));
+    const float first = fly(wag, s, 1u).wag_deg[kSpeedo];
+    CHECK(first < -0.8f * step); // still near the old reading
+    float past = 0.0f;
+    float late = 0.0f;
+    for (std::uint32_t tick = 2; tick <= 90; ++tick) {
+        const float off = fly(wag, s, tick).wag_deg[kSpeedo];
+        past = std::max(past, off);
+        if (tick >= 31) { // from half a second on
+            late = std::max(late, std::abs(off));
+        }
+    }
+    CHECK(past > 0.18f * step);
+    CHECK(past < 0.32f * step);
+    CHECK(late < 0.6f);
+}
+
+TEST_CASE("Needle wag: a break in the ticks, or going back, starts afresh") {
+    NeedleWag wag;
+    PanelState s = cruise();
+    fly(wag, s, 100u);
+    s.speed_mph = 300.0f;
+    CHECK(fly(wag, s, 1000u).wag_deg[kSpeedo] == 0.0f);
+    s.speed_mph = 50.0f;
+    CHECK(fly(wag, s, 3u).wag_deg[kSpeedo] == 0.0f);
+}
+
+TEST_CASE("Needle wag: the compass card goes the short way round north") {
+    NeedleWag wag;
+    PanelState s = cruise();
+    s.heading_deg = 350.0f;
+    fly(wag, s, 0u);
+    s.heading_deg = 10.0f;
+    float worst = 0.0f;
+    float off = fly(wag, s, 1u).wag_deg[kCard];
+    CHECK(off < -15.0f); // still near 350, which is 20 degrees short of 10
+    CHECK(off > -21.0f);
+    for (std::uint32_t tick = 2; tick <= 90; ++tick) {
+        off = fly(wag, s, tick).wag_deg[kCard];
+        worst = std::max(worst, std::abs(off));
+    }
+    CHECK(worst <= 21.0f); // never the long way
+    CHECK(std::abs(off) < 0.1f);
+}
+
+TEST_CASE("Needle wag: the quiver grows with the revs and the airspeed, and repeats exactly") {
+    const WagParams p;
+    PanelState s;
+    s.engine_running = {false, false};
+    s.speed_mph = 0.0f;
+    CHECK(quiver_reach(s, p) == 0.0f);
+    s.speed_mph = p.full_mph; // gliding fast: the airframe still shakes
+    const float glide = quiver_reach(s, p);
+    CHECK(glide == doctest::Approx(0.5f * p.quiver_px * (1.0f - p.rpm_share)));
+    s.engine_running = {true, true};
+    s.throttle = 1.0f;
+    CHECK(quiver_reach(s, p) == doctest::Approx(0.5f * p.quiver_px));
+    s.speed_mph = 0.0f;
+    const float revving = quiver_reach(s, p);
+    s.throttle = 0.0f;
+    CHECK(quiver_reach(s, p) < revving);
+    CHECK(quiver_reach(s, p) > 0.0f);
+
+    NeedleWag wag;
+    PanelState flat = cruise();
+    flat.speed_mph = p.full_mph;
+    float most = 0.0f;
+    for (std::uint32_t tick = 0; tick < 600; ++tick) {
+        const PanelState shown = fly(wag, flat, tick, p);
+        most = std::max(most, std::abs(shown.quiver_px[kSpeedo]));
+        CHECK(std::abs(shown.quiver_px[kSpeedo]) <= 0.5f * p.quiver_px + 0.001f);
+        PanelState again = flat;
+        again.tick = tick;
+        wag.apply(again, p, true);
+        CHECK(again.quiver_px[kSpeedo] == shown.quiver_px[kSpeedo]);
+    }
+    CHECK(most > 0.35f * p.quiver_px); // it does shake
+}
+
+TEST_CASE("Needle wag: none when turned off, on the jet's panel or shot down") {
+    NeedleWag wag;
+    PanelState s = cruise();
+    fly(wag, s, 0u);
+    s.speed_mph = 250.0f;
+    s.heading_deg = 200.0f;
+    CHECK_FALSE(steady(fly(wag, s, 1u)));
+    CHECK(steady(fly(wag, s, 2u, {}, false)));
+    PanelState jet = s;
+    jet.panel = PanelKind::Jet;
+    CHECK(steady(fly(wag, jet, 3u)));
+    PanelState dead = s;
+    dead.wrecked = true;
+    CHECK(steady(fly(wag, dead, 4u)));
+}
+
+TEST_CASE("Needle wag: the slip ball slides out while the turn changes, then centres") {
+    NeedleWag wag;
+    PanelState s = cruise();
+    fly(wag, s, 0u);
+    float out = 0.0f;
+    for (std::uint32_t tick = 1; tick <= 30; ++tick) { // rolling into a right turn
+        s.turn_deg_s = 2.0f * static_cast<float>(tick);
+        out = std::min(out, fly(wag, s, tick).ball_wag);
+    }
+    CHECK(out < -0.15f);
+    float left = 0.0f;
+    for (std::uint32_t tick = 31; tick <= 120; ++tick) { // holding it
+        left = fly(wag, s, tick).ball_wag;
+    }
+    CHECK(std::abs(left) < 0.02f);
+}

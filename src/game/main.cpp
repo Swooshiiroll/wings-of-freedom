@@ -1683,6 +1683,7 @@ int main(int argc, char** argv) {
         TargetLock lock;       // the targeting gauge's enemy
         AssistState steering;  // auto-targeting's hold on it
         CockpitDamage cockpit; // the damage your panel shows
+        NeedleWag wag;         // its needles' springs
         const auto new_run = [&]() {
             const float x =
                 opts.has_at ? static_cast<float>(opts.at_x) : static_cast<float>(kMapWidthU) * 0.5f;
@@ -1726,6 +1727,7 @@ int main(int argc, char** argv) {
             lock = TargetLock{};
             steering = AssistState{};
             cockpit = CockpitDamage(splitmix64(seed + runs) ^ 0xc0c4u);
+            wag = NeedleWag{};
             marker = has_upgrade(player_upgrades, Upgrade::Sight);
             radar_range = kRadarStart;
             score = RunScore{};
@@ -1939,6 +1941,7 @@ int main(int argc, char** argv) {
             steering = AssistState{};
             cockpit = CockpitDamage(
                 splitmix64(seed + runs + static_cast<std::uint64_t>(world.tick)) ^ 0xc0c4u);
+            wag = NeedleWag{};
             own_blast_s = 0.0f;
             banner = escorts_flying(world) > 0 ? "YOUR ESCORT IS WITH YOU" : "BACK IN THE AIR";
             banner_s = 3.0f;
@@ -2746,6 +2749,10 @@ int main(int argc, char** argv) {
             const Message message = panel_message(said);
             gauges.message = message.text;
             gauges.tone = message.tone;
+            // The needles' wag (design/dashboard.md), before the damage, which holds stuck ones
+            // still.
+            wag.update(gauges, tuning.look.wag);
+            wag.apply(gauges, tuning.look.wag, settings.needle_wag);
             // Cockpit damage (design/dashboard.md): the marks your damage leaves, and shot down,
             // the wreck, which keeps twitching under the run's summary.
             const Body& mine = world.bodies.front();

@@ -230,7 +230,11 @@ int CockpitDamage::fault_level(Gauge g, const CockpitParams& p) const noexcept {
 
 void CockpitDamage::apply(PanelState& s, const CockpitParams& p, CockpitMode mode, bool shot_down) {
     if (shot_down) {
-        s.wrecked = true;
+        s.wrecked = true; // the wreck has its own twitching: no wag on top
+        s.wag_deg = {};
+        s.quiver_px = {};
+        s.ball_wag = 0.0f;
+        s.ball_quiver_px = 0.0f;
         return;
     }
     if (mode == CockpitMode::Off) {
@@ -259,6 +263,12 @@ void CockpitDamage::apply(PanelState& s, const CockpitParams& p, CockpitMode mod
         const bool stuck = level >= 3 && roll(g, s.tick / kNeedleStick, 1) % 3 == 0;
         if (stuck) {
             write(s, g, held_[at]);
+            s.wag_deg[at] = 0.0f; // held still: no wag either
+            s.quiver_px[at] = 0.0f;
+            if (g == Gauge::TurnBank) {
+                s.ball_wag = 0.0f;
+                s.ball_quiver_px = 0.0f;
+            }
         } else {
             held_[at] = read(s, g);
         }

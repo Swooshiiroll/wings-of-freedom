@@ -289,7 +289,7 @@ TEST_CASE("Clicking a value's < steps back; anywhere else on the row steps on") 
     CHECK(s.auto_level != next); // more than two choices: back is not on
 }
 
-TEST_CASE("Options, Display: zoom, fullscreen, units, frame rate and VSync, and back") {
+TEST_CASE("Options, Display: zoom, fullscreen, units, frame rate, VSync, needle wag, and back") {
     Menu m;
     Settings s;
     open_options(m);
@@ -319,6 +319,11 @@ TEST_CASE("Options, Display: zoom, fullscreen, units, frame rate and VSync, and 
     press(m, s, MenuInput::Down);
     press(m, s, MenuInput::Right);
     CHECK_FALSE(s.vsync);
+    press(m, s, MenuInput::Down);
+    REQUIRE(m.row == kDisplayWag);
+    CHECK(s.needle_wag);
+    CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::SettingsChanged);
+    CHECK_FALSE(s.needle_wag);
     // The mouse on a "<" steps back.
     CHECK(menu_click(m, kDisplayZoom, 0, s, -1) == MenuAction::SettingsChanged);
     CHECK(s.zoom == Zoom::Medium);

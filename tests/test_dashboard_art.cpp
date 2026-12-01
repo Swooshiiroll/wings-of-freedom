@@ -345,3 +345,31 @@ TEST_CASE("Painting with no art at all still works") {
     paint_panel(c, l, {}, PanelState{});
     CHECK(c.at(10, 10) == l.fill);
 }
+
+TEST_CASE("Needle wag turns the needle and slides the ball; a wreck ignores it") {
+    Painted p;
+    p.without({"airspeed_hub", "turnbank_tube", "turnbank_hub"});
+    const ArtRect dial = *p.layout.find("airspeed_face");
+    const Colour needle = p.layout.colour("airspeed_needle");
+    PanelState s;
+    s.speed_mph = 300.0f; // straight up
+    CHECK(points(p.paint(s), dial, 0.0f, 15.0f, needle));
+    s.wag_deg[static_cast<std::size_t>(Gauge::Airspeed)] = 60.0f;
+    CHECK(points(p.paint(s), dial, 60.0f, 15.0f, needle));
+    CHECK_FALSE(points(p.paint(s), dial, 0.0f, 15.0f, needle));
+
+    const ArtRect tube = *p.layout.find("turnbank_ball");
+    const Colour ball = p.own["turnbank_ball"];
+    const int run = (p.layout.find("turnbank_tube")->w - tube.w) / 2;
+    const Canvas centred = p.paint(PanelState{});
+    CHECK(centred.at(tube.x, tube.y) == ball);
+    PanelState slid;
+    slid.ball_wag = 1.0f;
+    CHECK(p.paint(slid).at(tube.x + run + tube.w - 1, tube.y) == ball);
+    CHECK(p.paint(slid).at(tube.x, tube.y) != ball);
+
+    s.wrecked = true;
+    const Canvas wreck = p.paint(s);
+    s.wag_deg = {};
+    CHECK(p.paint(s).pixels() == wreck.pixels());
+}

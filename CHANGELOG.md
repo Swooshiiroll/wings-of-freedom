@@ -118,3 +118,4 @@ The lines below are in the order built; later ones replace earlier ones.
 - A fourth Auto-leveling choice, **Assist + Glide**: like Assisted, and when you're slow or the engine stops it takes the nose from any angle and flies the gentle glide.
 - The airspeed dial's red and amber stall marks are half as thick.
 - Damage from your own bombs, and any fire they start, no longer affects the landing bonus.
+- Needle wag: the airspeed and climb needles, the compass card, the turn needle and the slip ball lag a change, swing past it and settle, and quiver with the revs and the airspeed. **Options > Display > Needle wag** turns it off. `tuning.txt` is format 24 (`look.wag_*`).

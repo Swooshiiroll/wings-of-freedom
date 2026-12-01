@@ -67,6 +67,34 @@ are separate parts.
 
 **No radar:** 1930s fighters had none (owner).
 
+## Needle wag
+
+(owner, 2026-12-01) The needles are alive, not snapped to their readings. Five instruments wag:
+the **airspeed** and **climb** needles, the **compass** card, and the **turn needle and slip
+ball** of the turn-and-bank. The rest (altimeter, pitch, tachometer, fuel, oil, clock, targeting,
+runway timer) stay steady.
+
+- **Springy:** a needle lags a change, swings past the new reading by about a quarter of the
+  change (`look.wag_overshoot` 0.25) and has settled within half a second (`look.wag_settle_s`
+  0.5). The compass card turns the short way round north.
+- **Quiver:** a small shake, about 2 pixels wide at a needle's tip flat out (`look.wag_quiver_px`).
+  It comes from the engine's revs (60%, `look.wag_rpm_share`) and the airspeed (the rest, full at
+  250 mph, `look.wag_full_mph`), so a fast glide with the engine out still quivers a little, and
+  a stopped plane at idle hardly at all. It is a fixed pattern of the tick (two waves per needle),
+  so a screenshot is always the same and a paused game holds still.
+- **Slip ball:** besides its usual places (thrown in a stall or a spin) it slides to the outside
+  while the turn rate is changing, as you roll into or out of a turn, then settles
+  (`look.wag_ball_kick`).
+- **Cockpit damage:** a stuck gauge holds still, wag and all; a cracked one keeps its jitter on top
+  of the wag; shot down, the wreck keeps its own hanging and twitching.
+- **The jet's glass cockpit** has no needles and doesn't wag.
+- **Options > Display > Needle wag:** On (the default) or Off, saved in settings.txt as
+  `needle_wag`. Off is the steady needles of before.
+
+It only reads the panel's readings (`src/core/needle_wag.*`, kept per player like the cockpit
+damage), so the simulation is the same with it or without. All numbers are (start) values in
+`tuning.txt`.
+
 ## The targeting gauge (an aid, not a period instrument)
 
 Unrealistic but helpful (owner, 2026-11-28): **Options → Targeting aid** (renamed from

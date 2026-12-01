@@ -142,6 +142,13 @@ struct PanelState {
     std::array<GaugeFault, kGauges> fault{};
     std::vector<PanelMark> panel_marks;
     int diagram_cracks = 0; // on the damage diagram's glass, 0 to 2
+    // Needle wag (core/needle_wag.hpp): how far each gauge's needle (the compass: its card) is off
+    // its reading, in degrees, and its quiver, in pixels at the tip; and the slip ball's, in shares
+    // of its run and in pixels. All zero for steady needles.
+    std::array<float, kGauges> wag_deg{};
+    std::array<float, kGauges> quiver_px{};
+    float ball_wag = 0.0f;
+    float ball_quiver_px = 0.0f;
     // The runway (design/base.md): the timer dial's needle and the lamp.
     float runway_closed_s = 0.0f; // 0: open
     float runway_full_s = 120.0f; // the needle's whole turn
@@ -154,6 +161,10 @@ struct PanelState {
     std::array<bool, 2> engine_burning{};
     RadarPicture radar;
 };
+
+// Where the slip ball rests in its tube, -1..1: centred, thrown to one side going down, sloshing
+// in a stall.
+[[nodiscard]] float ball_place(const PanelState& s) noexcept;
 
 // Speed in knots, the jet's tape.
 [[nodiscard]] float knots_of(float mph) noexcept;

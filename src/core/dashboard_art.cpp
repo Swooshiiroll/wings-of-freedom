@@ -95,9 +95,11 @@ void compass(const PanelState& s, Painter& p) {
         p.image("compass_lubber");
         return;
     }
-    // The card turns under the mark.
-    const float turn = -(s.heading_deg + fault.jitter_deg);
+    // The card turns under the mark, wagging like the needles.
     const float rim = static_cast<float>(card.h) * 0.5f;
+    const auto card_gauge = static_cast<std::size_t>(Gauge::Compass);
+    const float turn = -(s.heading_deg + fault.jitter_deg + s.wag_deg[card_gauge] +
+                         Painter::arc_deg(s.quiver_px[card_gauge], rim));
     for (int a = 30; a < 360; a += 30) {
         if (a % 90 != 0) {
             const Point out = Painter::polar(dial, turn + static_cast<float>(a), rim - 0.5f);
@@ -153,22 +155,16 @@ void dials(const PanelState& s, Painter& p) {
 
     compass(s, p);
 
-    // The turn needle, and the ball in its tube: centred in a coordinated turn, thrown about in
-    // a stall or a spin.
+    // The turn needle, and the ball in its tube (ball_place, wagging).
     const ArtRect turn = p.rect("turnbank_face");
     face(p, "turnbank", units);
     p.use(s, Gauge::TurnBank, 160.0f);
     p.needle("turnbank_needle", turn, turn_angle(s.turn_deg_s));
     p.image("turnbank_hub");
     p.image("turnbank_tube");
-    float ball = 0.0f;
-    if (s.going_down) {
-        ball = s.turn_deg_s < 0.0f ? 1.0f : -1.0f;
-    } else if (s.stall) {
-        ball = std::sin(static_cast<float>(s.tick) * 0.25f);
-    }
     const int run = (p.rect("turnbank_tube").w - p.rect("turnbank_ball").w) / 2;
-    p.image("turnbank_ball", static_cast<int>(std::lround(ball * static_cast<float>(run))));
+    const float slide = (ball_place(s) + s.ball_wag) * static_cast<float>(run) + s.ball_quiver_px;
+    p.image("turnbank_ball", std::clamp(static_cast<int>(std::lround(slide)), -run, run));
 
     face(p, "climb", units);
     p.use(s, Gauge::Climb, 196.0f);

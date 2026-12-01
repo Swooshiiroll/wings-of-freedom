@@ -26,7 +26,7 @@ struct IntKey {
 };
 
 // Every value, in the file's order. The int ranges match validate(GroundParams&).
-constexpr std::array<FloatKey, 188> kFloats = {{
+constexpr std::array<FloatKey, 194> kFloats = {{
     {"Camera: how far ahead it looks (u), and how fast that swings round after a turn (per s)",
      "camera.lead_u", [](Tuning& t) -> float& { return t.camera.lead_u; }, 0.0f, 400.0f},
     {nullptr, "camera.lead_ease", [](Tuning& t) -> float& { return t.camera.lead_ease; }, 0.1f,
@@ -165,6 +165,22 @@ constexpr std::array<FloatKey, 188> kFloats = {{
      0.1f, 1.0f},
     {nullptr, "look.zoom_at_top", [](Tuning& t) -> float& { return t.look.zoom_at_top; }, 0.1f,
      1.0f},
+    {"The dashboard's needle wag: the quiver's width at a needle's tip flat out (pixels), how much "
+     "of it comes from the engine's revs (the rest from airspeed) and the speed that gives "
+     "airspeed's whole share (mph); how far a needle swings past a new reading (share of the "
+     "change) and how soon it settles (s); the slip ball's slide while the turn changes (s of the "
+     "turn needle's travel)",
+     "look.wag_quiver_px", [](Tuning& t) -> float& { return t.look.wag.quiver_px; }, 0.0f, 6.0f},
+    {nullptr, "look.wag_rpm_share", [](Tuning& t) -> float& { return t.look.wag.rpm_share; }, 0.0f,
+     1.0f},
+    {nullptr, "look.wag_full_mph", [](Tuning& t) -> float& { return t.look.wag.full_mph; }, 1.0f,
+     2000.0f},
+    {nullptr, "look.wag_overshoot", [](Tuning& t) -> float& { return t.look.wag.overshoot; }, 0.0f,
+     0.9f},
+    {nullptr, "look.wag_settle_s", [](Tuning& t) -> float& { return t.look.wag.settle_s; }, 0.05f,
+     5.0f},
+    {nullptr, "look.wag_ball_kick", [](Tuning& t) -> float& { return t.look.wag.ball_kick; }, 0.0f,
+     2.0f},
     {"Base visits: the runway closes this long after a take-off (s), longer by this for each "
      "bomber through; the strip warns this many seconds' flying out; the SOS escort arrives "
      "after (s) and stays after an SOS take-off (s), appearing this far south (u), and goes for "

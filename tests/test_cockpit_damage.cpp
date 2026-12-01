@@ -457,11 +457,16 @@ TEST_CASE("A stuck gauge holds still: the same reading, no jitter, no cutting ou
             PanelState s;
             s.tick = spell * 180u + 1u;
             s.speed_mph = 100.0f + static_cast<float>(spell);
+            s.wag_deg[static_cast<std::size_t>(Gauge::Airspeed)] = 5.0f;
+            s.quiver_px[static_cast<std::size_t>(Gauge::Airspeed)] = 1.0f;
             cockpit.apply(s, p, CockpitMode::Full, false);
             const GaugeFault& f = s.fault[static_cast<std::size_t>(Gauge::Airspeed)];
             if (s.speed_mph == last_speed) {
                 CHECK(f.jitter_deg == 0.0f);
                 CHECK_FALSE(f.blank);
+                // No wag either.
+                CHECK(s.wag_deg[static_cast<std::size_t>(Gauge::Airspeed)] == 0.0f);
+                CHECK(s.quiver_px[static_cast<std::size_t>(Gauge::Airspeed)] == 0.0f);
                 ++stuck_checked;
             }
             last_speed = s.speed_mph;

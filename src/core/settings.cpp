@@ -369,6 +369,7 @@ std::string to_settings(const Settings& s) {
     out += std::string("fullscreen = ") + (s.fullscreen ? "on" : "off") + "\n";
     out += std::string("frame_rate = ") + (s.show_fps ? "on" : "off") + "\n";
     out += std::string("vsync = ") + (s.vsync ? "on" : "off") + "\n";
+    out += std::string("needle_wag = ") + (s.needle_wag ? "on" : "off") + "\n";
     out += std::string("nation = ") + (s.nation == Nation::Germany ? "de" : "us") + "\n";
     out += range_lines(s.range);
     out += "keys_version = " + std::to_string(kKeysVersion) + "\n";
@@ -417,6 +418,8 @@ bool from_settings(std::string_view text, Settings& s, std::string& errors) {
             ok = parse_auto_targeting(value, s.auto_targeting);
         } else if (key == "cockpit_damage") {
             ok = parse_cockpit_mode(value, s.cockpit);
+        } else if (key == "needle_wag") {
+            ok = parse_switch(value, s.needle_wag);
         } else if (key == "panel_size") {
             ok = true; // the size option of before the pixel dashboard: ignored
         } else if (key == "nation") {

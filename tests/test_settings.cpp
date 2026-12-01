@@ -140,10 +140,15 @@ TEST_CASE("The display settings: medium zoom, a window, no counter, VSync, and +
     chosen.fullscreen = true;
     chosen.show_fps = true;
     chosen.vsync = false;
+    CHECK(s.needle_wag);
+    chosen.needle_wag = false;
     Settings back;
     std::string errors;
     CHECK(from_settings(to_settings(chosen), back, errors));
     CHECK(back == chosen);
+    Settings old; // a file from before the setting: it keeps its needles wagging
+    CHECK(from_settings("vsync = off\n", old, errors));
+    CHECK(old.needle_wag);
     CHECK_FALSE(from_settings("zoom = wide\nvsync = maybe\n", back, errors));
     CHECK(back == chosen);
 }

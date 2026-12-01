@@ -88,7 +88,10 @@ TEST_CASE("An old tuning file's stand-in keys are reported, and the rest still l
 
 TEST_CASE("The file says its format; files from before real planes are format 1") {
     const std::string text = to_tuning(Tuning{});
-    CHECK(text.find("format = 23\n") != std::string::npos);
+    CHECK(text.find("format = 24\n") != std::string::npos);
+    CHECK(text.find("look.wag_quiver_px = 2\n") != std::string::npos);
+    CHECK(text.find("look.wag_overshoot = 0.25\n") != std::string::npos);
+    CHECK(text.find("look.wag_settle_s = 0.5\n") != std::string::npos);
     CHECK(text.find("damage.fall_wing_turn_deg_s = 14\n") != std::string::npos);
     CHECK(text.find("damage.fall_wing_roll_deg_s = 120\n") != std::string::npos);
     CHECK(text.find("damage.fall_tail_yaw_deg_s = 60\n") != std::string::npos);

@@ -55,6 +55,7 @@ menu.
 | Units | Nation, Imperial, Metric: arrows and banners (gauges keep theirs) |
 | Frame rate | Off, On: a small `60 FPS` at the top right |
 | VSync | On, Off. Off stops at 240 frames a second |
+| Needle wag | On, Off: the dashboard's needles lag, swing past and quiver (`dashboard.md`) |
 
 **Zoom** is the play area only: the world, planes, effects, target arrows and brackets. The
 dashboard, menus and messages stay as they are. It moves in whole pixel steps, so everything

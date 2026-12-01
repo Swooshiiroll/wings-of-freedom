@@ -44,6 +44,13 @@ float pitch_gauge_angle(float pitch_deg) noexcept {
     return 90.0f - std::clamp(pitch_deg, -40.0f, 40.0f) * 1.25f;
 }
 
+float ball_place(const PanelState& s) noexcept {
+    if (s.going_down) {
+        return s.turn_deg_s < 0.0f ? 1.0f : -1.0f;
+    }
+    return s.stall ? std::sin(static_cast<float>(s.tick) * 0.25f) : 0.0f;
+}
+
 float engine_rpm(float throttle, bool running) noexcept {
     return running ? kIdleRpm + (3000.0f - kIdleRpm) * std::clamp(throttle, 0.0f, 1.0f) : 0.0f;
 }

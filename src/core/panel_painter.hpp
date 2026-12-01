@@ -49,11 +49,13 @@ class Painter {
         }
     }
 
-    // The gauge the next needles belong to: cracked, they jitter or cut out; shot down, they
-    // hang at `slump_deg`, twitching.
+    // The gauge the next needles belong to: they wag (core/needle_wag.hpp); cracked, they jitter
+    // or cut out; shot down, they hang at `slump_deg`, twitching.
     void use(const PanelState& s, Gauge g, float slump_deg = 180.0f) {
         const auto i = static_cast<std::size_t>(g);
         fault_ = s.fault[i];
+        wag_deg_ = s.wag_deg[i];
+        quiver_px_ = s.quiver_px[i];
         slump_.reset();
         if (s.wrecked) {
             const auto spell = static_cast<int>(s.shake / 6u);
@@ -65,6 +67,8 @@ class Painter {
     }
     void done() {
         fault_ = {};
+        wag_deg_ = 0.0f;
+        quiver_px_ = 0.0f;
         slump_.reset();
     }
     [[nodiscard]] const GaugeFault& fault() const noexcept { return fault_; }
@@ -76,13 +80,13 @@ class Painter {
         if (r == nullptr || fault_.blank) {
             return;
         }
+        const float length = dial.cy() - static_cast<float>(r->y);
         if (slump_) {
             angle = *slump_;
             *slump_ -= 65.0f; // a second needle hangs apart from the first
         } else {
-            angle += fault_.jitter_deg;
+            angle += fault_.jitter_deg + wag_deg_ + arc_deg(quiver_px_, length);
         }
-        const float length = dial.cy() - static_cast<float>(r->y);
         const Colour colour = l_.colour(name);
         const Point tip = polar(dial, angle, length);
         const Point tail = polar(dial, angle + 180.0f, length * 0.2f);
@@ -91,6 +95,11 @@ class Painter {
             const Point side = polar(dial, angle + 90.0f, 1.0f);
             c_.line(side.x, side.y, tip.x, tip.y, colour);
         }
+    }
+
+    // The angle that moves a point `radius` out by `px` along its circle, in degrees.
+    [[nodiscard]] static float arc_deg(float px, float radius) {
+        return radius > 0.0f ? px / radius * 180.0f / std::numbers::pi_v<float> : 0.0f;
     }
 
     [[nodiscard]] static Point polar(const ArtRect& dial, float angle, float radius) {
@@ -138,6 +147,8 @@ class Painter {
     const ArtLayout& l_;
     const ArtPictures& art_;
     GaugeFault fault_;
+    float wag_deg_ = 0.0f;
+    float quiver_px_ = 0.0f;
     std::optional<float> slump_;
 };
 

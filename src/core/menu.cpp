@@ -136,6 +136,9 @@ void show(Menu& m, MenuPage page, int row) noexcept {
     case kDisplayVsync:
         s.vsync = !s.vsync;
         return true;
+    case kDisplayWag:
+        s.needle_wag = !s.needle_wag;
+        return true;
     default:
         return false;
     }
