@@ -163,11 +163,114 @@ struct BlockWear {
     return out;
 }
 
+// A steady scatter in [0, 1) from three cell numbers and a frame.
+[[nodiscard]] float scatter(int a, int b, int c, int frame) noexcept {
+    std::uint32_t h =
+        static_cast<std::uint32_t>(a) * 73856093u ^ static_cast<std::uint32_t>(b) * 19349663u ^
+        static_cast<std::uint32_t>(c) * 83492791u ^ static_cast<std::uint32_t>(frame) * 2654435761u;
+    h ^= h >> 13u;
+    h *= 1274126177u;
+    h ^= h >> 16u;
+    return static_cast<float>(h % 1024u) / 1024.0f;
+}
+
+// One engine's fire, in the model's frame (sizes follow the engine's, so every scale looks alike).
+struct Fire {
+    bool on = false; // burning or scorched
+    bool burning = false;
+    float x = 0.0f;      // the engine's middle
+    float half = 1.0f;   // how far to either side it reaches
+    float front = 0.0f;  // the engine's front
+    float back = 0.0f;   // as far back as it has crept
+    float top = 0.0f;    // the engine's top
+    float length = 1.0f; // the engine's length
+    float cell = 0.5f;   // the flicker's grain
+    int stage = 0;
+    int frame = 0;
+
+    [[nodiscard]] bool covers(Vec3 p) const noexcept {
+        return on && p.y >= back && p.y <= front + 0.01f && std::abs(p.x - x) <= half;
+    }
+    // The paint on the skin at p, over `colour`.
+    [[nodiscard]] std::uint32_t paint(Vec3 p, std::uint32_t colour) const noexcept {
+        const int cx = static_cast<int>(std::floor(p.x / cell));
+        const int cy = static_cast<int>(std::floor(p.y / cell));
+        const int cz = static_cast<int>(std::floor(p.z / cell));
+        // 1 at the engine's front, 0 at the fire's rearmost reach.
+        const float near_engine = (p.y - back) / std::max(0.1f, front - back);
+        if (!burning) {
+            // Scorch: soot, thickest at the engine.
+            const float soot = scatter(cx, cy, cz, 0);
+            return soot < 0.35f + 0.5f * near_engine ? kSoot : colour;
+        }
+        const float heat = 0.25f + 0.6f * near_engine + (scatter(cx, cy, cz, frame + 1) - 0.5f);
+        if (heat > 0.8f) {
+            return kFlameHot;
+        }
+        if (heat > 0.52f) {
+            return kFlameMid;
+        }
+        if (heat > 0.28f) {
+            return kFlameLow;
+        }
+        return heat > 0.1f ? kSoot : colour;
+    }
+};
+
+// Where an engine's fire lies on this model.
+[[nodiscard]] Fire fire_of(const std::vector<Block>& model, int engine, const BurnLook& burn) {
+    Fire f;
+    const EngineBurn& e = burn.engine[static_cast<std::size_t>(engine)];
+    const int stage = e.stage > 0 ? e.stage : e.scorch;
+    if (stage == 0) {
+        return f;
+    }
+    const Part part = engine == 0 ? Part::Engine : Part::Engine2;
+    const bool twin = std::any_of(model.begin(), model.end(),
+                                  [](const Block& b) { return b.part == Part::Engine2; });
+    bool first = true;
+    bool pit_first = true;
+    float lo_x = 0.0f;
+    float hi_x = 0.0f;
+    float lo_y = 0.0f;
+    float cockpit = 0.0f; // the pilot's seat: the back of the cockpit
+    for (const Block& b : model) {
+        for (const Vec3& c : b.corners) {
+            if (b.part == part) {
+                lo_x = first ? c.x : std::min(lo_x, c.x);
+                hi_x = first ? c.x : std::max(hi_x, c.x);
+                lo_y = first ? c.y : std::min(lo_y, c.y);
+                f.front = first ? c.y : std::max(f.front, c.y);
+                f.top = first ? c.z : std::max(f.top, c.z);
+                first = false;
+            } else if (b.part == Part::Cockpit && !twin) {
+                cockpit = pit_first ? c.y : std::min(cockpit, c.y);
+                pit_first = false;
+            }
+        }
+    }
+    if (first) {
+        return f; // no such engine
+    }
+    f.on = true;
+    f.burning = e.stage > 0;
+    f.x = (lo_x + hi_x) * 0.5f;
+    f.half = (hi_x - lo_x) * 0.5f * 1.15f;
+    f.length = std::max(0.1f, f.front - lo_y);
+    f.cell = std::max(0.1f, (hi_x - lo_x) * 0.18f);
+    f.stage = stage;
+    f.frame = burn.frame % kFlameFrames;
+    // To the cockpit's back, or, with none behind it (a twin's nacelle), back across the wing.
+    const float far = !pit_first && cockpit < lo_y ? cockpit : lo_y - 1.5f * f.length;
+    f.back = lo_y + (far - lo_y) * static_cast<float>(stage - 1) / 3.0f;
+    return f;
+}
+
 // Fills a triangle into the sprite where it's nearer than what's there. `ma`, `mb` and `mc` are
-// its corners in the model's frame, for the wear.
+// its corners in the model's frame, for the wear and any fire.
 void fill(const Projected& a, const Projected& b, const Projected& c, Vec3 ma, Vec3 mb, Vec3 mc,
-          const BlockWear& wear, std::uint32_t colour, std::int16_t id, Sprite& s,
-          std::vector<float>& depth) {
+          const BlockWear& wear, const std::array<Fire, 2>& fires, std::uint32_t colour,
+          std::int16_t id, Sprite& s, std::vector<float>& depth) {
     const float area = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
     if (std::abs(area) < 1e-6f) {
         return; // edge-on
@@ -192,10 +295,18 @@ void fill(const Projected& a, const Projected& b, const Projected& c, Vec3 ma, V
                                   static_cast<std::size_t>(px);
             if (d > depth[i]) {
                 std::uint32_t paint = colour;
+                const Vec3 here{wa * ma.x + wb * mb.x + wc * mc.x,
+                                wa * ma.y + wb * mb.y + wc * mc.y,
+                                wa * ma.z + wb * mb.z + wc * mc.z};
+                if (colour != kShadow) {
+                    for (const Fire& f : fires) {
+                        if (f.covers(here)) {
+                            paint = f.paint(here, paint);
+                        }
+                    }
+                }
                 if (wear.level > 0) {
-                    const Spot spot = wear.at({wa * ma.x + wb * mb.x + wc * mc.x,
-                                               wa * ma.y + wb * mb.y + wc * mc.y,
-                                               wa * ma.z + wb * mb.z + wc * mc.z});
+                    const Spot spot = wear.at(here);
                     if (spot == Spot::Gone) {
                         continue; // torn away: what's behind shows
                     }
@@ -221,14 +332,15 @@ void fill(const Projected& a, const Projected& b, const Projected& c, Vec3 ma, V
 
 // Draws every face of the selected blocks. `flat`: the shadow (everything at height 0, one colour).
 Sprite render(const std::vector<Block>& model, const Pose& pose, int w, int h, float ox, float oy,
-              std::uint32_t parts, bool flat, WingWear wear) {
+              std::uint32_t parts, bool flat, WingWear wear, const std::array<Fire, 2>& fires,
+              std::vector<float>& depth) {
     Sprite s;
     s.w = w;
     s.h = h;
     const auto n = static_cast<std::size_t>(w) * static_cast<std::size_t>(h);
     s.pixels.assign(n, 0u);
     s.block.assign(n, static_cast<std::int16_t>(-1));
-    std::vector<float> depth(n, -std::numeric_limits<float>::infinity());
+    depth.assign(n, -std::numeric_limits<float>::infinity());
     const float sun_len = std::sqrt(dot(kSun, kSun));
     for (std::size_t bi = 0; bi < model.size(); ++bi) {
         const Block& blk = model[bi];
@@ -275,8 +387,11 @@ Sprite render(const std::vector<Block>& model, const Pose& pose, int w, int h, f
             }
             const auto id = static_cast<std::int16_t>(bi);
             const auto& m = blk.corners;
-            fill(pr[c0], pr[c1], pr[c2], m[c0], m[c1], m[c2], worn, colour, id, s, depth);
-            fill(pr[c0], pr[c2], pr[c3], m[c0], m[c2], m[c3], worn, colour, id, s, depth);
+            // Tail parts don't burn.
+            const std::array<Fire, 2> none{};
+            const std::array<Fire, 2>& on_it = blk.part == Part::Tail ? none : fires;
+            fill(pr[c0], pr[c1], pr[c2], m[c0], m[c1], m[c2], worn, on_it, colour, id, s, depth);
+            fill(pr[c0], pr[c2], pr[c3], m[c0], m[c2], m[c3], worn, on_it, colour, id, s, depth);
         }
     }
     return s;
@@ -300,6 +415,54 @@ void outline(Sprite& s) {
             if (filled(x - 1, y) || filled(x + 1, y) || filled(x, y - 1) || filled(x, y + 1)) {
                 s.pixels[i] = kOutline;
                 s.block[i] = -2;
+            }
+        }
+    }
+}
+
+// Tongues of flame past the plane's edges: from points along the fire, trailing back and up, a
+// different length each frame. Drawn over the outline, hidden behind what's nearer.
+void tongues(Sprite& s, const std::vector<float>& depth, const Fire& f, const Pose& pose, float ox,
+             float oy) {
+    if (!f.burning) {
+        return;
+    }
+    const int count = 2 + f.stage;
+    for (int t = 0; t < count; ++t) {
+        const float side = (static_cast<float>(t % 3) - 1.0f) * f.half * 0.9f;
+        const float along =
+            f.front - 0.2f * f.length -
+            (f.front - f.back) * 0.8f * static_cast<float>(t) / static_cast<float>(count);
+        const float reach = f.length * (0.9f + 1.3f * scatter(t, 7, 3, f.frame + 1));
+        const float sway = (scatter(t, 11, 5, f.frame + 1) - 0.5f) * f.half * 2.0f;
+        const float lift = f.length * (0.4f + 0.8f * scatter(t, 13, 9, f.frame + 1));
+        constexpr int kSteps = 10;
+        for (int k = 0; k <= kSteps; ++k) {
+            const float a = static_cast<float>(k) / static_cast<float>(kSteps);
+            const Vec3 at{f.x + side + sway * a, along - reach * a,
+                          f.top * (1.0f - 0.3f * a) + lift * a};
+            const Projected p = project(pose_point(at, pose), ox, oy, false);
+            const std::uint32_t colour = a < 0.3f ? kFlameHot : a < 0.65f ? kFlameMid : kFlameLow;
+            // Two pixels wide at the root, one toward the tip.
+            const int wide = a < 0.5f && f.length > 1.2f ? 2 : 1;
+            const int x = static_cast<int>(std::floor(p.x));
+            const int y = static_cast<int>(std::floor(p.y));
+            for (int dy = 0; dy < wide; ++dy) {
+                for (int dx = 0; dx < wide; ++dx) {
+                    const int px = x + dx;
+                    const int py = y + dy;
+                    if (px < 0 || py < 0 || px >= s.w || py >= s.h) {
+                        continue;
+                    }
+                    const std::size_t i =
+                        static_cast<std::size_t>(py) * static_cast<std::size_t>(s.w) +
+                        static_cast<std::size_t>(px);
+                    // A little in front of the skin it rises from.
+                    if (p.depth + 0.6f >= depth[i]) {
+                        s.pixels[i] = colour;
+                        s.block[i] = -3;
+                    }
+                }
             }
         }
     }
@@ -338,15 +501,21 @@ Vec3 pose_point(Vec3 p, const Pose& pose) noexcept {
 }
 
 Sprite render_model(const std::vector<Block>& model, const Pose& pose, int w, int h, float ox,
-                    float oy, std::uint32_t parts, WingWear wear) {
-    Sprite s = render(model, pose, w, h, ox, oy, parts, false, wear);
+                    float oy, std::uint32_t parts, WingWear wear, const BurnLook& burn) {
+    const std::array<Fire, 2> fires = {fire_of(model, 0, burn), fire_of(model, 1, burn)};
+    std::vector<float> depth;
+    Sprite s = render(model, pose, w, h, ox, oy, parts, false, wear, fires, depth);
     outline(s);
+    for (const Fire& f : fires) {
+        tongues(s, depth, f, pose, ox, oy);
+    }
     return s;
 }
 
 Sprite render_shadow(const std::vector<Block>& model, const Pose& pose, int w, int h, float ox,
                      float oy, std::uint32_t parts, WingWear wear) {
-    return render(model, pose, w, h, ox, oy, parts, true, wear);
+    std::vector<float> depth;
+    return render(model, pose, w, h, ox, oy, parts, true, wear, {}, depth);
 }
 
 } // namespace wof

@@ -5,6 +5,7 @@ add_executable(wof_tests
   test_ai.cpp
   test_base.cpp
   test_bombers.cpp
+  test_burn.cpp
   test_planes.cpp
   test_camera.cpp
   test_cockpit_damage.cpp

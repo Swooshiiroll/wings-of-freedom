@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <vector>
@@ -30,7 +31,7 @@ struct Pose {
 [[nodiscard]] Vec3 pose_point(Vec3 p, const Pose& pose) noexcept;
 
 // A sprite: w x h pixels, 0xAARRGGBB, and which block of the model each pixel shows (for tests):
-// -1 empty, -2 outline.
+// -1 empty, -2 outline, -3 a tongue of flame.
 struct Sprite {
     int w = 0;
     int h = 0;
@@ -68,12 +69,48 @@ struct WingWear {
 
 inline constexpr std::uint32_t kHole = 0xff14120eu; // a bullet hole in a wing
 
+// Fire on a plane (design/damage.md, Visual effects), by engine (a single-engined plane's is the
+// first). `stage` 1..4 while it burns, how far back the flames have crept; `scorch` 1..4 once
+// it's out, how far it reached.
+struct EngineBurn {
+    std::uint8_t stage = 0;
+    std::uint8_t scorch = 0;
+
+    friend constexpr bool operator==(const EngineBurn&, const EngineBurn&) = default;
+};
+
+inline constexpr int kFlameFrames = 4;
+
+struct BurnLook {
+    std::array<EngineBurn, 2> engine{};
+    std::uint8_t frame = 0; // the flames' animation, 0..kFlameFrames - 1
+
+    [[nodiscard]] constexpr bool burning() const noexcept {
+        return engine[0].stage > 0 || engine[1].stage > 0;
+    }
+    [[nodiscard]] constexpr bool any() const noexcept {
+        return burning() || engine[0].scorch > 0 || engine[1].scorch > 0;
+    }
+    friend constexpr bool operator==(const BurnLook&, const BurnLook&) = default;
+};
+
+// How far a fire that has burned for `seconds` has crept: further at 3 s and 6 s, and to the
+// cockpit at 10 s.
+[[nodiscard]] constexpr std::uint8_t burn_stage(float seconds) noexcept {
+    return seconds >= 10.0f ? 4 : seconds >= 6.0f ? 3 : seconds >= 3.0f ? 2 : 1;
+}
+
+inline constexpr std::uint32_t kFlameHot = 0xfffff096u; // yellow, nearest the engine
+inline constexpr std::uint32_t kFlameMid = 0xffff9628u; // orange
+inline constexpr std::uint32_t kFlameLow = 0xffc83c19u; // red
+inline constexpr std::uint32_t kSoot = 0xff261f1au;     // charred skin
+
 // Draws the model's blocks whose part is in `parts`, posed, with its origin at pixel (ox, oy) of a
 // w x h sprite: z-buffered, flat-shaded by a fixed sun from the upper left, with a 1 px dark
 // outline.
 [[nodiscard]] Sprite render_model(const std::vector<Block>& model, const Pose& pose, int w, int h,
                                   float ox, float oy, std::uint32_t parts = kAllParts,
-                                  WingWear wear = {});
+                                  WingWear wear = {}, const BurnLook& burn = {});
 
 // The model's shadow: the posed model flattened onto the ground, as a see-through dark shape with
 // its origin (the point under the plane) at pixel (ox, oy).

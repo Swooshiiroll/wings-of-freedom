@@ -56,8 +56,13 @@ The cockpit's own damage (cracked gauges, holes, the shot-down canopy) is in `da
 - **Wings:** bullet holes from a quarter damage, more at half, torn pieces missing at three
   quarters (you see the ground through them), then the wing breaks off. Every plane; painted on the
   wing itself, so the marks stay put in any attitude.
-- **Engine:** smoke once a third is gone, thicker as it worsens, black below a third; flames while
-  burning. A twin's engines each smoke and burn by themselves.
+- **Engine:** smoke once a third is gone, thicker as it worsens, black below a third. A twin's
+  engines each smoke and burn by themselves.
+- **Fire:** painted on the plane itself, so it follows every attitude and size and is never drawn
+  over planes above (owner, 2026-11-30). Flames flicker on the burning engine and the skin
+  behind it (4 frames, 12 a second), with tongues licking past the edges. They creep back as it
+  burns: further at 3 s and 6 s, to the cockpit at 10 s (a twin's back across the wing). Out, it
+  leaves scorch as far as it reached until the plane is repaired. Looks only.
 
 ## Open question
 

@@ -22,6 +22,7 @@
 //     --height-rule R your gun aim: forgiving, strict or auto (else settings.txt's)
 //     --runway S      developer tool: start with the runway closed for S seconds
 //     --sos           developer tool: call the SOS at the start (the escort arrives in 20 s)
+//     --burn S        developer tool: start with the engine on fire, S seconds into the fire
 //     --menu PAGE     developer tool: start with a menu page open (pause, options, display,
 //     controls), or
 //                     with --shot, hangar: the hangar
@@ -144,6 +145,7 @@ struct Options {
     bool has_auto_target = false;     // --auto-target off|slight|hard
     AutoTargeting auto_target = AutoTargeting::Off;
     const char* damage = nullptr; // --damage engine=10,lwing=0,...
+    float burn_s = -1.0f;         // --burn S: the engine on fire for S seconds already
     bool has_nation = false;      // --nation us|de: skip the nation screen
     bool has_plane = false;       // --plane ID: the fighter, without the hangar
     bool show_hangar = false;     // --menu hangar: --shot the hangar
@@ -344,6 +346,8 @@ int parse_options(int argc, char** argv, Options& out) {
             out.hold_bomb = true;
         } else if (std::strcmp(argv[i], "--damage") == 0 && has_value) {
             out.damage = argv[++i];
+        } else if (std::strcmp(argv[i], "--burn") == 0 && has_value) {
+            out.burn_s = std::strtof(argv[++i], nullptr);
         } else if (std::strcmp(argv[i], "--nation") == 0 && has_value) {
             const std::string n = argv[++i];
             out.has_nation = n == "us" || n == "de";
@@ -1057,6 +1061,21 @@ void draw_flak(SDL_Renderer* r, const ViewXf& xf, const World& world, const Body
 }
 
 // The holes in a plane's wings, as damaged as they are.
+// The fire on a plane: flames on a burning engine, the scorch of one that's out. The flames
+// change 12 times a second.
+BurnLook burn_on(const Body& b, std::int64_t tick) {
+    BurnLook look;
+    for (std::size_t e = 0; e < look.engine.size(); ++e) {
+        if (b.damage.burning[e]) {
+            look.engine[e].stage = burn_stage(b.damage.burn_s[e]);
+        } else if (b.damage.charred_s[e] > 0.0f) {
+            look.engine[e].scorch = burn_stage(b.damage.charred_s[e]);
+        }
+    }
+    look.frame = static_cast<std::uint8_t>((tick / 5) % kFlameFrames);
+    return look;
+}
+
 WingWear wear_on(const Body& b, const Rules& rules) {
     const DamageParams& d = plane_of(rules, b).damage;
     return {wear_level(part_health(b, Part::LeftWing, d)),
@@ -1165,9 +1184,9 @@ void draw_scene(SDL_Renderer* r, const ViewXf& xf, const World& world, const Bod
         }
         sprites.draw(f.body, xf, false,
                      f.drone ? SDL_Color{255, 120, 90, 255} : SDL_Color{255, 255, 255, 255},
-                     f.flash, f.drone ? WingWear{} : wear_on(f.body, tuning.rules));
+                     f.flash, f.drone ? WingWear{} : wear_on(f.body, tuning.rules),
+                     f.drone ? BurnLook{} : burn_on(f.body, world.tick));
     }
-    effects.draw_fire(r, xf);
     // A target's hit count, for two seconds after a hit.
     SDL_SetRenderDrawColor(r, 255, 244, 190, 255);
     for (const Target& t : world.targets) {
@@ -1268,11 +1287,7 @@ void emit_trails(const World& w, const std::vector<Body>& before, game::Effects&
             const float ex = x + std::cos(h) * side;
             const float ey = y - std::sin(h) * side;
             if (b.damage.burning[engine_part == Part::Engine ? 0 : 1]) {
-                // Flames licking back from the engine, flickering, and black smoke after them.
-                const float flicker = static_cast<float>((t * 7) % 5) / 4.0f;
-                const float wag = static_cast<float>((t * 3) % 3 - 1) * 0.8f * size;
-                fx.trail(ex + std::cos(h) * wag, ey - std::sin(h) * wag, b.z, Trail::Flame,
-                         0.5f + 0.5f * flicker);
+                // The flames are painted on the plane (burn_on); black smoke trails them.
                 fx.trail(ex - std::sin(h) * 6.0f, ey - std::cos(h) * 6.0f, b.z, Trail::Black, 1.0f);
                 continue;
             }
@@ -1629,6 +1644,12 @@ int main(int argc, char** argv) {
             if (opts.damage != nullptr && !apply_damage_spec(opts.damage, b, plane.damage)) {
                 SDL_Log("--damage: expected engine=, lwing=, rwing=, fuselage=, tail= or pilot= "
                         "with numbers, separated by commas");
+            }
+            if (opts.burn_s >= 0.0f) {
+                b.damage.engine = std::min(b.damage.engine,
+                                           plane.damage.engine_hp * plane.damage.fire.ignite_share);
+                b.damage.burning[0] = true;
+                b.damage.burn_s[0] = opts.burn_s;
             }
             world = World{};
             world.rng = Rng(splitmix64(seed + runs++)); // where hits land, different each run

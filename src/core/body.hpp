@@ -92,6 +92,7 @@ struct Damage {
     std::array<bool, 2> put_out{};     // has burned and been put out: catching again is chance
     std::array<bool, 2> spared{};      // got that low and didn't catch: no second first roll
     std::array<float, 2> burn_s{};     // how long it has burned
+    std::array<float, 2> charred_s{};  // the longest it has: how far the scorch reaches
     float dive_s = 0.0f;               // how long you've dived fast enough to blow it out
     int bottles = 1;                   // extinguisher uses left
     bool limp = false;                 // the standard extinguisher's price: a quarter power

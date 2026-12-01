@@ -97,7 +97,7 @@ void PlaneSprites::clear_tumbles() noexcept {
 }
 
 SDL_Texture* PlaneSprites::posed(ModelId id, std::uint32_t parts, int step, const Body& b,
-                                 bool shadow, WingWear wear) {
+                                 bool shadow, WingWear wear, const BurnLook& burn) {
     // Going down, any way up; in control, the atlas's own poses.
     const bool falling = b.damage.going_down;
     const TumbleKey tumbling = tumble_key({b.heading_deg, b.pitch_deg, b.bank_deg});
@@ -112,6 +112,12 @@ SDL_Texture* PlaneSprites::posed(ModelId id, std::uint32_t parts, int step, cons
     for (const int v : {a1, a2, a3, shadow ? 1 : 0}) {
         key = key * 64u + static_cast<std::uint64_t>(v);
     }
+    // The fire: each engine unburnt, burning at a stage, or scorched, and the flames' frame.
+    const auto look = [](const EngineBurn& e) {
+        return static_cast<std::uint64_t>(e.stage > 0 ? e.stage : e.scorch > 0 ? 4 + e.scorch : 0);
+    };
+    key = key * 512u + (look(burn.engine[0]) * 9u + look(burn.engine[1])) * kFlameFrames +
+          (burn.burning() ? burn.frame : 0u);
     const auto found = tumbles_.find(key);
     if (found != tumbles_.end()) {
         return found->second;
@@ -130,7 +136,7 @@ SDL_Texture* PlaneSprites::posed(ModelId id, std::uint32_t parts, int step, cons
                 static_cast<float>(lean) * kRollStepDeg};
     }
     const Sprite s = shadow ? render_shadow(model, pose, cell, cell, mid, mid, parts, wear)
-                            : render_model(model, pose, cell, cell, mid, mid, parts, wear);
+                            : render_model(model, pose, cell, cell, mid, mid, parts, wear, burn);
     SDL_Texture* t = upload(renderer_, s.pixels, s.w, s.h);
     tumbles_.emplace(key, t);
     return t;
@@ -324,7 +330,7 @@ PlaneSprites::Cell PlaneSprites::cell_of(const Body& b) noexcept {
 }
 
 void PlaneSprites::draw(const Body& b, const ViewXf& xf, bool shadow, SDL_Color tint, bool flash,
-                        WingWear wear) {
+                        WingWear wear, const BurnLook& burn) {
     // The plane is sized by its depth; its shadow lies on the ground, so it's sized with that.
     const float z = shadow ? 0.0f : b.z;
     int step = size_step(xf.scale_at(z));
@@ -338,8 +344,9 @@ void PlaneSprites::draw(const Body& b, const ViewXf& xf, bool shadow, SDL_Color 
     Found f;
     SDL_FRect src{};
     const auto size = static_cast<float>(cell_px(model, step));
-    if (b.damage.going_down || wear.any() || !in_atlas(b.bank_deg)) {
-        f = {posed(model, parts, step, b, shadow, wear), step};
+    const BurnLook fire = shadow ? BurnLook{} : burn;
+    if (b.damage.going_down || wear.any() || fire.any() || !in_atlas(b.bank_deg)) {
+        f = {posed(model, parts, step, b, shadow, wear, fire), step};
         src = {0.0f, 0.0f, size, size};
     } else {
         f = find(model, parts, step, shadow);

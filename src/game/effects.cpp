@@ -85,8 +85,7 @@ void Effects::add(const std::vector<Event>& events, float blast_radius_u) {
 }
 
 void Effects::trail(float x, float y, float z, Trail kind, float strength) {
-    // A flame disc's size in u; the ribbons are sized as they're drawn.
-    smoke_.push_back(Mark{x, y, 0.0f, 1.8f * (0.6f + 1.0f * strength), z, kind, strength});
+    smoke_.push_back(Mark{x, y, 0.0f, 0.0f, z, kind, strength}); // sized as it's drawn
 }
 
 void Effects::explode(float x, float y, float z, float size) {
@@ -106,9 +105,7 @@ void Effects::tick(float dt, float scorch_fade_s) {
         m.age += dt;
     }
     std::erase_if(smoke_, [](const Mark& m) {
-        return m.age >= (m.kind == Trail::Spray   ? kSprayS
-                         : m.kind == Trail::Flame ? kFlameS
-                                                  : kSmokeS);
+        return m.age >= (m.kind == Trail::Spray ? kSprayS : kSmokeS);
     });
 }
 
@@ -139,9 +136,6 @@ void Effects::draw_ribbons(SDL_Renderer* r, const ViewXf& xf) const {
     std::vector<SDL_FRect> over;
     std::vector<SDL_FRect> under;
     for (const Mark& m : smoke_) { // oldest first, so newer smoke lies on top
-        if (m.kind == Trail::Flame) {
-            continue; // drawn over the planes: draw_fire
-        }
         const bool spray = m.kind == Trail::Spray;
         const float t = m.age / (spray ? kSprayS : kSmokeS);
         // Fuel spray is a thinner ribbon; heavier damage makes heavier smoke.
@@ -207,22 +201,6 @@ void Effects::draw_air(SDL_Renderer* r, const ViewXf& xf) const {
     // Sparks where rounds strike a plane.
     for (const Mark& m : sparks_) {
         fill_ground_disc(r, xf, m.x, m.y, m.z, m.size, SDL_FColor{1.0f, 0.95f, 0.6f, 1.0f});
-    }
-}
-
-void Effects::draw_fire(SDL_Renderer* r, const ViewXf& xf) const {
-    // Yellow-white at the engine, through orange to a dull red as it's left behind.
-    for (const Mark& m : smoke_) {
-        if (m.kind != Trail::Flame) {
-            continue;
-        }
-        const float t = m.age / kFlameS;
-        const SDL_FColor c{1.0f - 0.25f * t, 0.80f - 0.62f * t, 0.30f - 0.24f * t, 1.0f - 0.5f * t};
-        fill_ground_disc(r, xf, m.x, m.y, m.z, m.size * (1.0f - 0.45f * t), c);
-        if (t < 0.3f) {
-            fill_ground_disc(r, xf, m.x, m.y, m.z, m.size * 0.45f,
-                             SDL_FColor{1.0f, 0.96f, 0.66f, 1.0f});
-        }
     }
 }
 

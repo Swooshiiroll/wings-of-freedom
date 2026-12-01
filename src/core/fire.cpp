@@ -63,6 +63,7 @@ void burn(Body& b, const DamageParams& d, float dt) noexcept {
             continue;
         }
         m.burn_s[i] += dt;
+        m.charred_s[i] = std::max(m.charred_s[i], m.burn_s[i]);
         spreading += m.burn_s[i] > d.fire.spread_after_s ? 1.0f : 0.0f;
         if (!b.unhurt) {
             float& hp = engine_hp_of(b, e);

@@ -21,17 +21,16 @@ class Effects {
     static constexpr float kBoomS = 0.5f;
     static constexpr float kSmokeS = 1.7f;
     static constexpr float kSprayS = 0.5f;
-    static constexpr float kFlameS = 0.14f;
     static constexpr float kSparkS = 0.12f;
     static constexpr float kFlakS = 1.4f; // a heavy burst's black cloud
 
-    enum class Trail : std::uint8_t { Grey, Black, Spray, Flame };
+    enum class Trail : std::uint8_t { Grey, Black, Spray };
 
     // Starts the effects for a tick's events: puffs, blasts and scorches, and sparks on planes hit.
     // `blast_radius_u` sizes the bomb explosions.
     void add(const std::vector<Event>& events, float blast_radius_u);
 
-    // One puff of smoke, fuel spray or flame left behind at (x, y, z); `strength` (0..1) makes it
+    // One puff of smoke or fuel spray left behind at (x, y, z); `strength` (0..1) makes it
     // bigger and thicker.
     void trail(float x, float y, float z, Trail kind, float strength = 0.5f);
 
@@ -49,9 +48,6 @@ class Effects {
 
     // Dust puffs, the smoke and spray ribbons, sparks and explosions.
     void draw_air(SDL_Renderer* r, const ViewXf& xf) const;
-
-    // The flames, which go over the planes.
-    void draw_fire(SDL_Renderer* r, const ViewXf& xf) const;
 
   private:
     struct Mark {
