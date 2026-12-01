@@ -144,7 +144,8 @@ The simulation runs at a fixed **60 ticks per second**.
 - **Throttle:** 0-100% in steps while Shift/Ctrl is held, at **50% per second**.
 - **Stall:** below each plane's scaled real stall speed (the P-26A's **45 u/s**, about 70 mph)
   until speed is 8 u/s above it again. Height is the safety margin.
-  - The nose drops on its own toward **-30°**, at **40°/s**.
+  - The nose drops on its own toward **-30°**, at **80°/s** (owner, 2026-12-01: tip forward
+    faster). Holding climb only slows that to about 60°/s.
   - Turn and pitch control work at **30%**.
   - **You fall** (owner, 2026-11-30): the climb rate drops under gravity wherever the nose points,
     so you lose height as soon as it passes zero, nose up or not. It goes as far as a stalled plane

@@ -128,7 +128,7 @@ TEST_CASE("Below the stall speed the nose drops on its own and the controls go s
     const Aero a = aero_of(p);
     fly(b, cmd(0, 127), p, a, kTickSeconds);
     CHECK(b.stalled);
-    // Even with S held, the nose goes down: 40 deg/s of drop against 30% of 60 deg/s.
+    // Even with S held, the nose goes down: 80 deg/s of drop against 30% of 60 deg/s.
     fly_for(b, cmd(0, 127), 0.5f, p);
     CHECK(b.pitch_deg < -5.0f);
     // Turning works at 30%.
@@ -451,4 +451,21 @@ TEST_CASE("Gliding, the pitch keys still work, and Assisted catches the nose nea
     const float off = std::abs(b.pitch_deg - glide_pitch_deg(a, p, b.speed_u_s));
     fly(b, assisted, p, a, kTickSeconds, Handling{});
     CHECK(std::abs(b.pitch_deg - glide_pitch_deg(a, p, b.speed_u_s)) < off);
+}
+
+TEST_CASE("A stall tips the nose forward quickly, even while climb is held") {
+    const Rules r;
+    const PlaneRules& plane = r.planes[static_cast<std::size_t>(PlaneId::P26A)];
+    Body b = new_plane(r, PlaneId::P26A, 1000.0f, 1000.0f, 0.0f);
+    b.z = 500.0f;
+    b.pitch_deg = 40.0f;
+    b.speed_u_s = plane.flight.stall_u_s - 0.5f;
+    b.throttle = 0.0f;
+    InputCommand climb;
+    climb.pitch = kAxisFull;
+    for (int i = 0; i < kTicksPerSecond * 7 / 10; ++i) {
+        fly(b, climb, plane.flight, plane.aero, kTickSeconds);
+    }
+    CHECK(b.stalled);
+    CHECK(b.pitch_deg < 5.0f); // from 40 degrees up, level within 0.7 s
 }

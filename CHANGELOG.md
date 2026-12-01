@@ -46,6 +46,7 @@ The lines below are in the order built; later ones replace earlier ones.
 - Gliding is easier: with the engine stopped the plane has half the drag, and hands off it settles into a glide that holds its best gliding speed.
 - Cracked gauges cut out from 25% damage (was 35%) and can stick from 50% (was 60%). `tuning.txt` is format 16.
 - A mid-air collision that brings a plane down says COLLISION, also when you survive the impact and its damage takes your tail or wing off (it read TAIL CUT LOOSE).
+- A stall tips the nose forward twice as fast. `tuning.txt` is format 18.
 - Fixed: Hard auto-targeting takes hold again while you steer onto a target; hold a key away from the target to take the plane back.
 - What's hidden on the plane screen now has its own cockpit, and sits with the other fighters in size and colour. The controls menu has a new key for it: Radar range (V).
 - Hold Space while turning for a tighter turn: 50% faster with a harder bank, at the cost of speed.

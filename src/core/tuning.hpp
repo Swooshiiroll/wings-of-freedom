@@ -46,8 +46,9 @@ struct Tuning {
 // damage.enemy_engine_share). 14: engines catch by chance, fires reach the wings, a stronger limp
 // mode and more wing damage from wing hits (damage.fire_*, hit.wing.*). 15: limp mode at half
 // power (damage.fire_limp_power). 16: gauge faults start earlier (cockpit.second_share,
-// third_share). 17: the ground's size from 65,000 ft (look.zoom_at_top).
-inline constexpr int kTuningFormat = 17;
+// third_share). 17: the ground's size from 65,000 ft (look.zoom_at_top). 18: a stall tips the nose
+// forward twice as fast (flight.stall_nose_rate_deg_s).
+inline constexpr int kTuningFormat = 18;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.

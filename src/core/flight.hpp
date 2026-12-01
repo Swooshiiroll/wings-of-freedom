@@ -29,7 +29,7 @@ struct FlightParams {
     float stall_u_s = 55.0f;             // below this the plane stalls
     float stall_recover_u_s = 63.0f;     // and recovers above this
     float stall_nose_deg = -30.0f;       // a stall drops the nose toward this
-    float stall_nose_rate_deg_s = 40.0f; // at this rate
+    float stall_nose_rate_deg_s = 80.0f; // at this rate
     float stall_control = 0.3f;          // share of turn and pitch control while stalled
     float ceiling_u = 600.0f;            // 30,000 ft for every plane (owner, 2026-11-26)
     float height_share = 1.0f / 3.0f;    // share of a climb or dive that becomes height: the
