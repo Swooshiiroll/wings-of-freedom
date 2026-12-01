@@ -119,7 +119,7 @@ Payout payout(const RunScore& s, const Body& b, const DamageParams& d, const Sco
     r.banked = got_home(b);
     r.sos = sos;
     r.points = s.points;
-    r.tier = tier_of(damage_share(b, d));
+    r.tier = tier_of(bonus_share(b, d));
     r.tier_share = tier_bonus(r.tier, p);
     r.wave_share = p.wave_bonus * static_cast<float>(s.waves);
     if (r.banked) {

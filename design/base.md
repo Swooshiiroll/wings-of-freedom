@@ -22,7 +22,9 @@ going home a choice. Numbers are (start) values in `tuning.txt` (`base.*`, `scor
 
 - **Banked at every landing**; the sortie then starts from zero. Dying (or leaving the area) loses
   only what you earned since.
-- A **damage tier**, by the share of your hit points lost, plane and pilot together:
+- A **damage tier**, by the share of your hit points lost, plane and pilot together. What your
+  **own bombs** did, and any fire they started, is left out (owner, 2026-12-01): it earns no tier
+  and doesn't cost Untouchable.
 
 | Damage | Tier | Bonus |
 |---|---|---|

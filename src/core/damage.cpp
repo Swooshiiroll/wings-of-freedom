@@ -479,6 +479,20 @@ float damage_share(const Body& b, const DamageParams& d) noexcept {
     return std::clamp((whole - have) / whole, 0.0f, 1.0f);
 }
 
+float bonus_share(const Body& b, const DamageParams& d) noexcept {
+    return std::max(0.0f, damage_share(b, d) - b.damage.self_share);
+}
+
+void apply_own_hit(Body& b, Part p, float damage, const DamageParams& d) noexcept {
+    const float before = damage_share(b, d);
+    const std::array<bool, 2> struck = b.damage.struck;
+    apply_hit(b, p, damage, d);
+    b.damage.self_share += damage_share(b, d) - before;
+    for (std::size_t e = 0; e < struck.size(); ++e) {
+        b.damage.own_strike[e] = b.damage.own_strike[e] || (!struck[e] && b.damage.struck[e]);
+    }
+}
+
 void note_engine_stop(Body& b) noexcept {
     Damage& m = b.damage;
     if (b.engine_on) {

@@ -117,3 +117,4 @@ The lines below are in the order built; later ones replace earlier ones.
 - The Space turn is now called **Maneuver**, and while you hold it the plane rolls twice as fast, so swapping sides is quicker. `tuning.txt` is format 23.
 - A fourth Auto-leveling choice, **Assist + Glide**: like Assisted, and when you're slow or the engine stops it takes the nose from any angle and flies the gentle glide.
 - The airspeed dial's red and amber stall marks are half as thick.
+- Damage from your own bombs, and any fire they start, no longer affects the landing bonus.

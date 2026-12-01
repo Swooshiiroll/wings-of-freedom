@@ -12,6 +12,7 @@
 #include "core/base.hpp"
 #include "core/fire.hpp"
 #include "core/hitbox.hpp"
+#include "core/score.hpp"
 #include "core/waves.hpp"
 #include "core/world.hpp"
 
@@ -289,6 +290,23 @@ TEST_CASE("A 100 lb bomb's blast falls from 40 at the centre to 0 at 20 u; other
     CHECK(blast_of(22.05f, p).damage == doctest::Approx(24.2f).epsilon(0.01));
     CHECK(blast_of(500.0f, p).radius_u == doctest::Approx(34.2f).epsilon(0.01));
     CHECK(blast_of(551.0f, p).damage == doctest::Approx(70.7f).epsilon(0.01)); // 250 kg
+}
+
+TEST_CASE("Your own blast hurts, but the landing bonus ignores it") {
+    const Rules r = fifty_rules();
+    World low = one_plane(r, 10.0f);
+    run(low, fire(false, true), 1, r);
+    Event caught;
+    REQUIRE(run_until(low, fire(false), 120, r, EventKind::BlastHitPlane, caught));
+    Body& b = low.bodies[0];
+    const DamageParams& d = plane_of(r, b).damage;
+    CHECK(damage_share(b, d) > 0.0f); // really hurt
+    CHECK(bonus_share(b, d) == doctest::Approx(0.0f));
+    CHECK(tier_of(bonus_share(b, d)) == DamageTier::Untouchable);
+    // Anyone else's hit counts as before.
+    apply_hit(b, Part::Fuselage, 5.0f, d);
+    CHECK(bonus_share(b, d) > 0.0f);
+    CHECK(tier_of(bonus_share(b, d)) == DamageTier::Scratch);
 }
 
 TEST_CASE("Bombing from low catches your own plane; from higher it doesn't") {

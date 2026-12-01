@@ -66,6 +66,29 @@ void set_alight(Body& b, const DamageParams& d, Rng& rng) {
 }
 } // namespace
 
+TEST_CASE("A fire your own bomb started doesn't count against the landing bonus") {
+    Rules r;
+    DamageParams d = r.planes[static_cast<std::size_t>(PlaneId::P26A)].damage;
+    d.fire.first_chance = 1.0f; // it catches
+    for (const bool own : {true, false}) {
+        CAPTURE(own);
+        Body b = new_plane(r, PlaneId::P26A, 1000.0f, 1000.0f, 0.0f);
+        const float hit = d.engine_hp * (1.0f - d.fire.ignite_share * 0.5f);
+        if (own) {
+            apply_own_hit(b, Part::Engine, hit, d);
+        } else {
+            apply_hit(b, Part::Engine, hit, d);
+        }
+        const float struck = damage_share(b, d);
+        Rng rng(1);
+        for (int i = 0; i < 10 * kTicksPerSecond; ++i) {
+            static_cast<void>(update_fire(b, d, false, 1000.0f, rng, kTickSeconds));
+        }
+        CHECK(damage_share(b, d) > struck); // it burned
+        CHECK(bonus_share(b, d) == doctest::Approx(own ? 0.0f : damage_share(b, d)));
+    }
+}
+
 TEST_CASE("The engine catches once a hit takes two thirds of it, not before") {
     const DamageParams d = sure();
     Rng rng(1);

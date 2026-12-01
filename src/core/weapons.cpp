@@ -130,7 +130,11 @@ void burst(World& w, const Rules& rules, float gx, float gy, int owner, const Bl
             // Blasts land like a flak burst's hits (design/flight.md, Where hits land).
             const DamageParams& dp = plane_of(rules, b).damage;
             const Part part = burst_part(b, dp, w.rng);
-            apply_hit(b, part, damage, dp);
+            if (owner == static_cast<int>(j)) {
+                apply_own_hit(b, part, damage, dp);
+            } else {
+                apply_hit(b, part, damage, dp);
+            }
             Event e{EventKind::BlastHitPlane, static_cast<int>(j), owner, b.x, b.y, b.z, damage};
             e.part = static_cast<std::int8_t>(part);
             w.events.push_back(e);

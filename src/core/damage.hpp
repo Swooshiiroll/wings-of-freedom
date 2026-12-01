@@ -138,6 +138,10 @@ struct DamageParams {
 // The share of its hit points a plane has lost, the pilot's wounds counted in: 0 whole, 1 gone.
 // `d` is the plane's own damage numbers.
 [[nodiscard]] float damage_share(const Body& b, const DamageParams& d) noexcept;
+// The share the landing bonus judges: damage_share() less what your own bombs did.
+[[nodiscard]] float bonus_share(const Body& b, const DamageParams& d) noexcept;
+// apply_hit() for a hit from your own bomb's blast: the same damage, remembered as your own.
+void apply_own_hit(Body& b, Part p, float damage, const DamageParams& d) noexcept;
 
 // A new (or mended) plane: every part at full HP, the pilot unhurt, not going down; and the
 // engine running again if there's fuel.
