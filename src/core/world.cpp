@@ -84,6 +84,17 @@ Body new_plane(const Rules& rules, PlaneId type, float x, float y, float heading
 
 namespace {
 
+// After a collision's blow: if it destroyed a plane, stopped its engine or sent it down, that is
+// what brought it down (core/damage.hpp's downed_by). One already falling keeps its first cause.
+void blame_collision(Body& b, bool was_running, bool was_falling) noexcept {
+    const bool stopped = was_running && !b.engine_on;
+    const bool downed = b.outcome != Outcome::Flying || b.damage.going_down;
+    if (!was_falling && (stopped || downed)) {
+        b.damage.rammed = true;
+        b.damage.burned = false;
+    }
+}
+
 // Spreads damage evenly over a plane's five HP parts (collisions).
 void spread(Body& b, float damage, const DamageParams& d) noexcept {
     const bool twin = b.damage.engines > 1;
@@ -146,6 +157,11 @@ void collide(World& w, const Rules& rules) {
                     p.hurt = true;
                 }
             }
+            // What each was doing before the blow, for what to blame (below).
+            const bool ran_a = a.engine_on;
+            const bool ran_b = b.engine_on;
+            const bool fell_a = a.damage.going_down;
+            const bool fell_b = b.damage.going_down;
             // The weaker plane is destroyed; the other takes what the weaker one had left.
             const float ta = total_hp(a);
             const float tb = total_hp(b);
@@ -162,6 +178,8 @@ void collide(World& w, const Rules& rules) {
                 destroy(a);
                 destroy(b);
             }
+            blame_collision(a, ran_a, fell_a);
+            blame_collision(b, ran_b, fell_b);
             w.events.push_back(
                 Event{EventKind::Collision, destroyed,
                       destroyed == static_cast<int>(i) ? static_cast<int>(j) : static_cast<int>(i),

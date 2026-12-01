@@ -167,8 +167,10 @@ crash keeps it on the strip and the run summary (CRASHED: FUEL TANK RUPTURED).
 Going down and "enemy down" say how (owner, 2026-11-28; wording 2026-11-30): ENGINE DESTROYED, LEFT
 or RIGHT WING CUT OFF, TAIL CUT LOOSE, PILOT KILLED; an enemy lost without falling says COLLISION or
 CRASHED. When **fire** dealt the blow (it burned the engine out, or took a wing, the tail, the
-fuselage or the pilot), it says PLANE BURNED DOWN instead. The run summary and training's end banner
-use the same words.
+fuselage or the pilot), it says PLANE BURNED DOWN instead. When a **mid-air collision** dealt the
+blow (owner, 2026-12-01: it destroyed the plane, or its damage stopped the engine or sent it down),
+it says COLLISION; a plane already falling keeps its first cause. The run summary and training's end
+banner use the same words.
 
 ## Open questions
 

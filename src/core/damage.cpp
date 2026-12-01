@@ -48,6 +48,7 @@ void go_down(Body& b, Fall fall, Outcome cause, float spin) noexcept {
     m.spin = spin;
     if (fall != Fall::Engine) { // (an engine's fall follows from whatever stopped it)
         m.burned = false;
+        m.rammed = false;
     }
     b.engine_on = false;
 }
@@ -493,13 +494,17 @@ const char* stop_reason(const Body& b) noexcept {
 }
 
 std::string loss_report(const Body& b) {
-    if (b.outcome == Outcome::Crashed && !b.damage.burned && b.damage.stopped != EngineStop::None) {
+    if (b.outcome == Outcome::Crashed && !b.damage.burned && !b.damage.rammed &&
+        b.damage.stopped != EngineStop::None) {
         return std::string("CRASHED: ") + stop_reason(b);
     }
     return downed_by(b);
 }
 
 const char* downed_by(const Body& b) noexcept {
+    if (b.damage.rammed && (b.damage.fall != Fall::None || b.outcome == Outcome::Crashed)) {
+        return "COLLISION";
+    }
     if (b.damage.burned && (b.damage.fall != Fall::None || b.outcome == Outcome::Crashed)) {
         return "PLANE BURNED DOWN";
     }

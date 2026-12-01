@@ -82,6 +82,7 @@ void burn(Body& b, const DamageParams& d, float dt) noexcept {
     // The fire dealt the blow: it stopped the engine, or sent the plane down.
     if ((was_running && !b.engine_on) || m.fall != was_falling) {
         m.burned = true;
+        m.rammed = false;
     }
 }
 

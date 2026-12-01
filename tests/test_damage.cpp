@@ -673,3 +673,64 @@ TEST_CASE("A loss with nothing stopping the engine is reported as before") {
     b.outcome = Outcome::ShotDown;
     CHECK(loss_report(b) == "TAIL CUT LOOSE");
 }
+
+TEST_CASE("A collision you survive, which then takes your tail off, reads COLLISION") {
+    const Rules r;
+    World w = with_plane(r, 100.0f);
+    Body other = w.bodies[0];
+    other.x += 5.0f;
+    other.damage.engine = 25.0f; // an enemy's weaker engine: 195 to your 210
+    w.bodies.push_back(other);
+    collide(w, r);
+    const Body& you = w.bodies[0];
+    const Body& them = w.bodies[1];
+    CHECK(them.outcome == Outcome::ShotDown);
+    CHECK(std::string(loss_report(them)) == "COLLISION");
+    REQUIRE(you.damage.going_down);
+    CHECK(you.damage.fall == Fall::Tail); // it still tumbles as a lost tail does
+    CHECK(std::string(downed_by(you)) == "COLLISION");
+    Body ended = you;
+    ended.outcome = Outcome::ShotDown;
+    CHECK(loss_report(ended) == "COLLISION");
+}
+
+TEST_CASE("A collision that only stops the engine reads COLLISION if you then crash") {
+    const Rules r;
+    World w = with_plane(r, 100.0f);
+    w.bodies[0].damage.engine = 5.0f;
+    Body other = w.bodies[0];
+    other.x += 5.0f;
+    other.damage.engine = 0.0f;
+    other.damage.left_wing = 10.0f;
+    other.damage.right_wing = 10.0f;
+    other.damage.fuselage = 20.0f;
+    other.damage.tail = 20.0f; // 60 in all: 12 on each of your parts
+    w.bodies.push_back(other);
+    collide(w, r);
+    Body you = w.bodies[0];
+    REQUIRE(you.outcome == Outcome::Flying);
+    REQUIRE_FALSE(you.damage.going_down);
+    REQUIRE_FALSE(you.engine_on);
+    note_engine_stop(you);
+    CHECK(std::string(stop_reason(you)) == "ENGINE DESTROYED"); // gliding, as before
+    Body crashed = you;
+    crashed.outcome = Outcome::Crashed;
+    CHECK(loss_report(crashed) == "COLLISION");
+    Body shot = you; // a later blow is its own cause
+    apply_hit(shot, Part::Tail, 100.0f, plane_of(r, shot).damage);
+    shot.outcome = Outcome::ShotDown;
+    CHECK(loss_report(shot) == "TAIL CUT LOOSE");
+}
+
+TEST_CASE("A plane already falling keeps its first cause when it hits another") {
+    const Rules r;
+    World w = with_plane(r, 100.0f);
+    Body other = w.bodies[0];
+    other.x += 5.0f;
+    apply_hit(other, Part::LeftWing, 100.0f, plane_of(r, other).damage);
+    REQUIRE(other.damage.going_down);
+    w.bodies.push_back(other);
+    collide(w, r);
+    REQUIRE(w.bodies[1].outcome == Outcome::ShotDown);
+    CHECK(loss_report(w.bodies[1]) == "LEFT WING CUT OFF");
+}
