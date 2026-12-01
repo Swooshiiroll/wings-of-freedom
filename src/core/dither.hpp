@@ -29,6 +29,14 @@ struct RibbonPuff {
     return {(2.5f + 4.0f * age) * thickness, 1.0f - 0.96f * age};
 }
 
+// A puff of the fuel spray's ribbon: a broken thread at a small leak, thicker and denser the
+// worse the fuselage is holed (`strength` 0..1, core/damage.hpp's leak_strength).
+[[nodiscard]] constexpr RibbonPuff spray_puff(float t, float strength) noexcept {
+    const float s = std::clamp(strength, 0.0f, 1.0f);
+    const RibbonPuff puff = ribbon_puff(t, 0.1f + 0.75f * s);
+    return {puff.radius, puff.cover * (0.5f + 0.5f * s)};
+}
+
 // Calls `pixel(x, y, under)` for each pixel of a puff centred on (cx, cy) that the pattern keeps;
 // `under` is its lower half, drawn darker. The pattern is anchored at (anchor_x, anchor_y), a
 // point fixed to the ground, so it doesn't shimmer as the view moves and neighbouring puffs

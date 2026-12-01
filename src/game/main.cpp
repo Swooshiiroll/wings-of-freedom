@@ -1272,7 +1272,6 @@ void emit_trails(const World& w, const std::vector<Body>& before, game::Effects&
         const float size = plane_type(b.type).size;
         const float x = b.x + std::sin(h) * 3.0f * size;
         const float y = b.y + std::cos(h) * 3.0f * size;
-        const std::int64_t t = w.tick;
         const bool twin = b.damage.engines > 1;
         if (b.damage.going_down) {
             fx.trail(x, y, b.z, Trail::Black, 0.8f);
@@ -1302,9 +1301,9 @@ void emit_trails(const World& w, const std::vector<Body>& before, game::Effects&
         // apart from the engine's smoke.
         const float leak = leak_strength(b, d);
         if (leak > 0.0f) {
-            const float wag = 2.0f * size + static_cast<float>(t % 3) - 1.0f;
-            fx.trail(b.x - std::sin(h) * 4.0f + std::cos(h) * wag,
-                     b.y - std::cos(h) * 4.0f - std::sin(h) * wag, b.z - 1.0f, Trail::Spray, leak);
+            const float side = 2.0f * size;
+            fx.trail(b.x - std::sin(h) * 4.0f + std::cos(h) * side,
+                     b.y - std::cos(h) * 4.0f - std::sin(h) * side, b.z - 1.0f, Trail::Spray, leak);
         }
     }
 }

@@ -138,9 +138,9 @@ void Effects::draw_ribbons(SDL_Renderer* r, const ViewXf& xf) const {
     for (const Mark& m : smoke_) { // oldest first, so newer smoke lies on top
         const bool spray = m.kind == Trail::Spray;
         const float t = m.age / (spray ? kSprayS : kSmokeS);
-        // Fuel spray is a thinner ribbon; heavier damage makes heavier smoke.
-        const float thickness = spray ? 0.45f + 0.25f * m.strength : 0.7f + 0.4f * m.strength;
-        const RibbonPuff puff = ribbon_puff(t, thickness);
+        // Heavier damage makes heavier smoke; the spray's ribbon grows with the leak.
+        const RibbonPuff puff =
+            spray ? spray_puff(t, m.strength) : ribbon_puff(t, 0.7f + 0.4f * m.strength);
         const ScreenPt c = xf.at(m.x, m.y, m.z + t * 6.0f);
         SDL_Color light{147, 147, 140, 255}; // grey: a damaged engine
         SDL_Color dark{105, 106, 100, 255};

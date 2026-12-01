@@ -43,8 +43,9 @@ struct Tuning {
 // score.condition_bonus. 11: bigger ammunition tiers (upgrade.ammo_step). 12: a stronger engine
 // upgrade (upgrade.engine_speed, engine_climb). 13: hits by where they strike (hit.*, with
 // damage.enemy_engine_share). 14: engines catch by chance, fires reach the wings, a stronger limp
-// mode and more wing damage from wing hits (damage.fire_*, hit.wing.*).
-inline constexpr int kTuningFormat = 14;
+// mode and more wing damage from wing hits (damage.fire_*, hit.wing.*). 15: limp mode at half
+// power (damage.fire_limp_power).
+inline constexpr int kTuningFormat = 15;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.

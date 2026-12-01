@@ -62,7 +62,7 @@ struct FireParams {
     float relight_chance = 0.3f; // per hit, once put out
     float blow_share = 0.75f;    // dive at this share of the dive limit
     float blow_s = 3.0f;         // for this long to blow it out
-    float limp_power = 0.35f;    // engine power in limp mode
+    float limp_power = 0.5f;     // engine power in limp mode
 
     friend constexpr bool operator==(const FireParams&, const FireParams&) = default;
 };

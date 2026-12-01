@@ -1,5 +1,6 @@
 #include "core/dither.hpp"
 
+#include <cstddef>
 #include <set>
 #include <utility>
 
@@ -61,4 +62,31 @@ TEST_CASE("The pattern is fixed to its anchor: moving both moves the same puff")
     for (const auto& [x, y] : a) {
         CHECK(b.count({x + 3, y + 1}) == 1u);
     }
+}
+
+TEST_CASE("A fuel ribbon thickens as the leak worsens: a thread at first, never see-through fat") {
+    const RibbonPuff light = spray_puff(0.0f, 0.36f); // a quarter of the fuselage gone
+    const RibbonPuff heavy = spray_puff(0.0f, 0.8f);  // three quarters
+    CHECK(light.radius < 1.0f);                       // one pixel wide at the plane
+    CHECK(heavy.radius > 1.7f);
+    CHECK(heavy.cover > light.cover);
+    for (const float t : {0.0f, 0.5f, 0.9f}) {
+        CAPTURE(t);
+        const RibbonPuff a = spray_puff(t, 0.36f);
+        const RibbonPuff b = spray_puff(t, 0.575f);
+        const RibbonPuff c = spray_puff(t, 0.8f);
+        CHECK(a.radius < b.radius);
+        CHECK(b.radius < c.radius);
+        CHECK(c.radius < ribbon_puff(t, 1.0f).radius); // thinner than heavy smoke
+    }
+    // Over a puff's life the heavy leak draws several times the pixels.
+    const auto pixels = [](float strength) {
+        std::size_t n = 0;
+        for (int i = 0; i < 10; ++i) {
+            const RibbonPuff p = spray_puff(static_cast<float>(i) / 10.0f, strength);
+            n += drawn(20 + i, 20, p.radius, p.cover).size();
+        }
+        return n;
+    };
+    CHECK(pixels(0.8f) > 3u * pixels(0.36f));
 }

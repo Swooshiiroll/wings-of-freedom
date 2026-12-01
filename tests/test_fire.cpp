@@ -334,7 +334,7 @@ TEST_CASE("Every fighter can dive its fire out from 500 u, even with the engine 
 TEST_CASE("Catching is one roll the first time; a destroyed engine never catches") {
     const DamageParams d;
     CHECK(d.fire.first_chance == doctest::Approx(0.5f));
-    CHECK(d.fire.limp_power == doctest::Approx(0.35f));
+    CHECK(d.fire.limp_power == doctest::Approx(0.5f));
     Rng rng(3);
     int caught = 0;
     constexpr int kTries = 1000;
