@@ -155,6 +155,7 @@ struct Body {
     bool engine_on = true;
     bool stalled = false;
     float stall_s = 0.0f;           // how long this stall has lasted
+    bool nose_taken = false;        // Assist + Glide is bringing the nose home
     bool sinking = false;           // stalled, or just recovered: not rising where the nose points
     float climb_u_s = 0.0f;         // then: how fast it's really rising (negative: falling)
     bool edge_warning = false;      // within the warning distance of a soft edge

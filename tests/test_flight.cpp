@@ -593,6 +593,46 @@ TEST_CASE("Assisted takes hold of a nose left high once slow; Off leaves it") {
     }
 }
 
+TEST_CASE("Assist + Glide takes the nose from a left dive when slow or the engine's out") {
+    const Rules r;
+    const PlaneRules& plane = r.planes[static_cast<std::size_t>(PlaneId::P26A)];
+    const FlightParams& p = plane.flight;
+    const auto let_go = [&](AutoLevel level, float speed, bool engine, float seconds) {
+        Body b = start_body(p, 1000.0f, 1000.0f, 0.0f);
+        b.z = 500.0f;
+        b.pitch_deg = -30.0f;
+        b.speed_u_s = speed;
+        b.throttle = 0.5f;
+        b.engine_on = engine;
+        b.fuel = engine ? 1.0f : 0.0f;
+        InputCommand hands_off;
+        hands_off.level = level;
+        for (int i = 0; i < static_cast<int>(seconds * kTicksPerSecond); ++i) {
+            fly(b, hands_off, p, plane.aero, kTickSeconds);
+        }
+        return b;
+    };
+    const float slow = p.stall_u_s + 4.0f;
+    CHECK(let_go(AutoLevel::AssistGlide, slow, true, 1.0f).pitch_deg > -6.0f);
+    CHECK(let_go(AutoLevel::Assisted, slow, true, 1.0f).pitch_deg == doctest::Approx(-30.0f));
+    // Fast and powered, a dive is left alone.
+    CHECK(let_go(AutoLevel::AssistGlide, 150.0f, true, 1.0f).pitch_deg == doctest::Approx(-30.0f));
+    // Engine out, it levels from a fast dive, then glides gently without stalling.
+    CHECK(let_go(AutoLevel::AssistGlide, 150.0f, false, 1.0f).pitch_deg > -1.0f);
+    const Body glided = let_go(AutoLevel::AssistGlide, 150.0f, false, 30.0f);
+    CHECK_FALSE(glided.stalled);
+    CHECK(glided.speed_u_s == doctest::Approx(p.stall_u_s + p.stall_margin_u_s).epsilon(0.05));
+    // The pitch keys still rule.
+    Body b = let_go(AutoLevel::AssistGlide, 150.0f, false, 1.0f);
+    InputCommand dive;
+    dive.level = AutoLevel::AssistGlide;
+    dive.pitch = -kAxisFull;
+    for (int i = 0; i < kTicksPerSecond / 3; ++i) {
+        fly(b, dive, p, plane.aero, kTickSeconds);
+    }
+    CHECK(b.pitch_deg < -15.0f);
+}
+
 TEST_CASE("A forced stall recovers on its own once you let go, and doesn't come back") {
     const Rules r;
     for (const PlaneId id : {PlaneId::P12E, PlaneId::P26A, PlaneId::P36A, PlaneId::Ar65E,

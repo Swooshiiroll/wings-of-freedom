@@ -2660,7 +2660,8 @@ int main(int argc, char** argv) {
             // nation's style (in training that can be the other one).
             const Nation flying_for = training ? plane_type(plane.type).nation : nation;
             PanelState gauges = panel_state(world, previous[0], plane, tuning.rules, flying_for);
-            gauges.assisted = settings.auto_level == AutoLevel::Assisted;
+            gauges.assisted = settings.auto_level == AutoLevel::Assisted ||
+                              settings.auto_level == AutoLevel::AssistGlide;
             gauges.own_blast = own_blast_s > 0.0f;
             // Screenshots always read ten past ten, so they come out the same.
             const ClockTime clock = shot_mode ? ClockTime{10, 10} : local_time();

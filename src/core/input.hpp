@@ -10,9 +10,12 @@ namespace wof {
 enum class AutoLevel : std::uint8_t {
     On,       // always
     Assisted, // only when let go within flight.assist_zone_deg of level
-    Off,      // never: the nose stays where it was left
+    // As Assisted, and when you're slow or the engine's stopped it takes the nose from any angle
+    // and flies the glide.
+    AssistGlide,
+    Off, // never: the nose stays where it was left
 };
-inline constexpr int kAutoLevels = 3;
+inline constexpr int kAutoLevels = 4;
 
 // What one player (or one AI pilot) asks of their plane for one tick. Every plane is driven only
 // through these, never by the front end changing state directly, so a host or headless server

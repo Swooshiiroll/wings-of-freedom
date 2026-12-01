@@ -134,6 +134,10 @@ The simulation runs at a fixed **60 ticks per second**.
   - **Assisted:** only if you let go within **5°** of level (`flight.assist_zone_deg`) or of that
     angle; otherwise it stays, until you're slow, when it takes hold of a nose left higher. A held
     key passes straight through.
+  - **Assist + Glide** (owner, 2026-12-01): as Assisted, and when you're slow or the engine stops it
+    takes the nose from **any** angle, even a dive you left it in, and flies the gentle glide,
+    holding on until the nose is home. A fast, powered dive is left alone, and the pitch keys always
+    override.
   - **Off:** the nose stays where you leave it. A stall still drops it.
   Height changes at speed × sin(pitch)
   × **1/3** (`flight.height_share`; owner, 2026-11-27: climbing should take a while), climbing and

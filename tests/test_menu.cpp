@@ -43,6 +43,8 @@ TEST_CASE("Options: values change with left, right and select, and Back returns"
     CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::SettingsChanged);
     CHECK(s.auto_level == AutoLevel::Assisted);
     press(m, s, MenuInput::Right);
+    CHECK(s.auto_level == AutoLevel::AssistGlide);
+    press(m, s, MenuInput::Right);
     CHECK(s.auto_level == AutoLevel::Off);
     press(m, s, MenuInput::Right); // round again
     CHECK(s.auto_level == AutoLevel::On);
@@ -284,7 +286,7 @@ TEST_CASE("Clicking a value's < steps back; anywhere else on the row steps on") 
     CHECK(menu_click(m, kOptionsAutoLevel, 0, s, -1) == MenuAction::SettingsChanged);
     CHECK(s.auto_level == start);
     CHECK(menu_click(m, kOptionsAutoLevel, 0, s, -1) == MenuAction::SettingsChanged);
-    CHECK(s.auto_level != next); // three choices: back is not on
+    CHECK(s.auto_level != next); // more than two choices: back is not on
 }
 
 TEST_CASE("Options, Display: zoom, fullscreen, units, frame rate and VSync, and back") {

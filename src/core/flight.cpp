@@ -234,20 +234,32 @@ void fly(Body& b, const InputCommand& in, const FlightParams& p, const Aero& a, 
 
     // Pitch: Up/Down move it. Let go, and by the player's auto-leveling it eases to where it
     // rests: level, or when slow the nose-down angle that keeps off the stall. Assisted does that
-    // near level or near that angle, and takes hold of a nose left higher once you're slow; Off
-    // leaves the nose where you put it. A stall pulls the nose down.
+    // near level or near that angle, and takes hold of a nose left higher once you're slow.
+    // Assist + Glide also takes it from any angle when you're slow or the engine's stopped, and
+    // holds on until the nose is home. Off leaves the nose where you put it. A stall pulls the
+    // nose down.
     const float rest_deg = sink_pitch_deg(a, p, b);
     const bool near_rest = std::abs(b.pitch_deg) <= p.assist_zone_deg ||
                            std::abs(b.pitch_deg - rest_deg) <= p.assist_zone_deg;
     const bool left_high = rest_deg < 0.0f && b.pitch_deg > rest_deg;
-    const bool levels = cmd.level == AutoLevel::On ||
-                        (cmd.level == AutoLevel::Assisted && (near_rest || left_high));
     const float pitch_in = axis(cmd.pitch) * control;
+    const bool glides = cmd.level == AutoLevel::AssistGlide;
+    if (!glides || b.stalled || pitch_in != 0.0f) {
+        b.nose_taken = false;
+    } else if (rest_deg < 0.0f || !b.engine_on) {
+        b.nose_taken = true;
+    }
+    const bool assisted = cmd.level == AutoLevel::Assisted || glides;
+    const bool levels =
+        cmd.level == AutoLevel::On || (assisted && (near_rest || left_high)) || b.nose_taken;
     const float pitch_step = p.pitch_rate_deg_s * dt;
     if (pitch_in != 0.0f) {
         b.pitch_deg += pitch_in * pitch_step;
     } else if (!b.stalled && levels) {
         b.pitch_deg = approach(b.pitch_deg, rest_deg, pitch_step);
+        if (std::abs(b.pitch_deg - rest_deg) <= p.assist_zone_deg) {
+            b.nose_taken = false; // home: Assisted's own reach holds it from here
+        }
     }
     if (b.stalled && b.pitch_deg > p.stall_nose_deg) {
         const float eased =

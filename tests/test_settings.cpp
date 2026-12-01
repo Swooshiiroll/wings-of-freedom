@@ -36,7 +36,7 @@ TEST_CASE("The default keys are the design's, auto-leveling On and both aims For
 
 TEST_CASE("The settings file round-trips") {
     Settings s;
-    s.auto_level = AutoLevel::Assisted;
+    s.auto_level = AutoLevel::AssistGlide;
     s.your_aim = HeightRule::Strict;
     s.collisions = false;
     s.targeting = false;

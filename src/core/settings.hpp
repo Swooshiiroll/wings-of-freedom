@@ -74,7 +74,8 @@ inline constexpr int kKeySlots = 2;
 bool bind_key(KeyBindings& keys, Action a, int slot, int key) noexcept;
 void clear_key(KeyBindings& keys, Action a, int slot) noexcept;
 
-[[nodiscard]] const char* auto_level_name(AutoLevel level) noexcept; // "on", "assisted", "off"
+[[nodiscard]] const char*
+auto_level_name(AutoLevel level) noexcept; // "on", "assisted", "assist_glide", "off"
 bool parse_auto_level(std::string_view text, AutoLevel& out) noexcept;
 [[nodiscard]] const char* units_name(Units u) noexcept; // "nation", "imperial", "metric"
 [[nodiscard]] const char* auto_targeting_name(AutoTargeting a) noexcept; // "off", "slight", "hard"

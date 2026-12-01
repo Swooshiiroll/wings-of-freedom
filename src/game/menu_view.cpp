@@ -62,6 +62,8 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
         return "On";
     case AutoLevel::Assisted:
         return "Assisted";
+    case AutoLevel::AssistGlide:
+        return "Assist + Glide";
     case AutoLevel::Off:
         return "Off";
     }
@@ -216,9 +218,10 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
     if (m.page == MenuPage::Options) {
         switch (m.row) {
         case kOptionsAutoLevel:
-            return s.auto_level == AutoLevel::On         ? "The nose levels when you let go"
-                   : s.auto_level == AutoLevel::Assisted ? "Levels when let go near level"
-                                                         : "The nose stays where you leave it";
+            return s.auto_level == AutoLevel::On            ? "The nose levels when you let go"
+                   : s.auto_level == AutoLevel::Assisted    ? "Levels when let go near level"
+                   : s.auto_level == AutoLevel::AssistGlide ? "Assisted, and glides when slow"
+                                                            : "The nose stays where you leave it";
         case kOptionsYourAim:
             return aim_hint(s.your_aim, w);
         case kOptionsEnemyAim:

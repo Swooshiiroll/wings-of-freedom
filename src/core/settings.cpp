@@ -278,6 +278,8 @@ const char* auto_level_name(AutoLevel level) noexcept {
         return "on";
     case AutoLevel::Assisted:
         return "assisted";
+    case AutoLevel::AssistGlide:
+        return "assist_glide";
     case AutoLevel::Off:
         return "off";
     }
