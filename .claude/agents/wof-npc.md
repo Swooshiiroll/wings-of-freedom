@@ -16,8 +16,10 @@ only your files, never run git or `gh`, and end with the report it describes.
 - `src/core/gunners.*`: bomber gunners.
 - `src/core/flak.*`: how guns aim and fire. Where they're placed (`place_flak`) is `wof-map`'s.
 - `src/core/training.*`: the practice range's setup.
-- The `ai.*`, `wave.*`, `gunner.*` and `flak.*` defaults in `src/core/tuning.cpp` (flak's
-  placement numbers are `wof-map`'s).
+- The numbers: defaults in `AiParams` (`ai.hpp`), `WaveParams` (`waves.hpp`), `GunnerParams`
+  (`gunners.hpp`) and `FlakParams` (`flak.hpp`, but its placement numbers are `wof-map`'s), with
+  their `ai.*`, `wave.*`, `gunner.*` and `flak.*` keys and ranges in `src/core/tuning.cpp`. A
+  changed default or key bumps `kTuningFormat` (root CLAUDE.md, tuning rule).
 - Their tests: `tests/test_ai.cpp`, `tests/test_waves.cpp`, `tests/test_flak.cpp`,
   `tests/test_bombers.cpp`, `tests/test_training.cpp`.
 

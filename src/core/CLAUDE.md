@@ -4,8 +4,9 @@ Rules for this directory, on top of the root CLAUDE.md.
 
 - **No SDL and no I/O here.** The simulation lives in `src/core` and is all the tests link, so a
   host or headless server can run it for co-op later. The SDL3 front end is `src/game`.
-- **The pure view maths lives here** (projection, view fit, camera: `core/view.hpp`,
-  `core/view_xf.hpp`); the drawing that uses it is in `src/game`.
+- **The pure view maths lives here:** the projection (`core/iso.hpp`), the view fit
+  (`core/view.hpp`), the depth scale (`core/view_xf.hpp`) and the camera (`core/camera.hpp`).
+  The drawing that uses it is in `src/game`.
 - **World and farmland coordinates differ.** The world is x east, y north, and the view looks
   north (`core/iso.hpp`); the farmland has its own axes at 45° to that, so its fields look
   isometric. Look up the ground under a world point with `farmland_of`, never with world x and y.

@@ -16,12 +16,16 @@ only your files, never run git or `gh`, and end with the report it describes.
 - `src/core/targets.*`: practice targets.
 - Where flak goes: `place_flak` and the placement numbers in `src/core/flak.*`. The rest of that
   file (how guns aim and fire) is `wof-npc`'s.
-- The `ground.*`, `edge.*` and `targets.*` defaults in `src/core/tuning.cpp`, and flak's
-  placement numbers there.
+- The numbers: defaults in `GroundParams` (`ground.hpp`), `TargetParams` (`targets.hpp`) and
+  the placement fields of `FlakParams` (`flak.hpp`), with their keys and ranges in
+  `src/core/tuning.cpp`. A changed default or key bumps `kTuningFormat` (root CLAUDE.md, tuning
+  rule).
 - Future mission maps and theatre data, wherever their design puts them.
-- Their tests: `tests/test_ground.cpp`, `tests/test_targets.cpp`, `tests/test_world.cpp`.
+- Their tests: `tests/test_ground.cpp`, `tests/test_targets.cpp`, and the placement cases in
+  `tests/test_flak.cpp`.
 
-Not yours: how the ground looks (`src/game/ground_view.*`, `wof-texture`).
+Not yours: how the ground looks (`src/game/ground_view.*`, `wof-texture`), and the battle area's
+edge warning and countdown (`EdgeParams` in `core/world.hpp`: flight, the main session's).
 
 ## Read first
 

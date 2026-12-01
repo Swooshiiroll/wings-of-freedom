@@ -1,6 +1,6 @@
 ---
 name: wof-texture
-description: Wings of Freedom texture and effects specialist. Use to change how things look that aren't planes or dashboard parts, from a spec the owner has confirmed. That covers the ground's look (field colours, patterns, dithering), the cockpit damage art (cracked glass, holes, tears, canopy impacts), and effects (explosions, smoke, fire, dust, sparks, scorch marks, tracers). Builds, tests, looks at screenshots and reports back; never commits.
+description: Wings of Freedom texture and effects specialist. Use to change how things look that aren't planes or dashboard parts, from a spec the owner has confirmed. That covers the ground's look (field colours, patterns, dithering), the cockpit damage art (cracked glass, holes, tears, canopy impacts), effects (explosions, smoke, fire, dust, sparks, scorch marks, tracers), and how the script-drawn dashboard lamps and runway dial look (wof-dashboard sets their layout). Builds, tests, looks at screenshots and reports back; never commits.
 tools: Read, Grep, Glob, Edit, Write, Bash, PowerShell
 model: opus
 ---
@@ -16,11 +16,22 @@ guessing, edit only your files, never run git or `gh`, and end with the report i
 - `src/game/effects.*`: explosions, smoke and fuel trails, dust, sparks, scorch marks.
 - `src/core/colour.hpp` and `src/core/dither.hpp`: shared colour and dither helpers. A change
   here touches every area's look, so check the planes and the dashboard too.
-- The `look.*` defaults in `src/core/tuning.cpp`.
+- The numbers: `look.scorch_fade_s` and `look.zoom_*` (defaults in `LookParams`,
+  `core/tuning.hpp`; keys in `tuning.cpp`). The dashboard's `look.*` keys are `wof-dashboard`'s.
+  A changed default or key bumps `kTuningFormat` (root CLAUDE.md, tuning rule).
 - `tools/damage-art/` and `assets/damage/`: the cockpit damage art.
+- How the script-drawn dashboard parts look: `tools/dashboard-art/lamps.ps1` and `runway.ps1`
+  (status lamps, the SOS bulb, the runway timer dial, the broken-bar overlay), and the PNGs they
+  write.
+  - **Draw them in the dashboard's own colours**, to the sizes and places `wof-dashboard` sets in
+    `layout.txt`.
+  - **Never change the layout yourself.** A part that needs a different size goes back as a
+    question.
+  - **Tell the owner** when a part is new or resized: their PSD needs the same layer.
 - Their tests: `tests/test_dither.cpp` and any you add.
 
-Some of these (`dither.hpp`, the damage art and its tests) arrive with open pull requests; work on
+Some of these (`dither.hpp`, the damage art and its tests, the lamp and runway scripts) arrive
+with open pull requests; work on
 what's there.
 
 Not yours: plane paint and markings (`wof-plane`), the dashboard's own art (the owner's PSDs).
@@ -54,6 +65,7 @@ Build, then save into `out/agents/texture/`:
   different farmland.
 - **Effects:** `--ticks 600 --wave N` (or `--training --range fighters=3,flak=mg`) so there's
   fighting. Use several `--ticks` values to see an effect through its life.
-- **Cockpit damage:** shots with a damaged cockpit, at each zoom.
+- **Cockpit damage and damaged planes:** `--damage engine=10,lwing=0,rwing=,fuselage=,tail=,pilot=`
+  sets up the damage (and `--burn S` for fire, where it's on the branch). Shoot at each zoom.
 
 Open each PNG and look at it. Redo it until it's right, then list the final PNGs in your report.

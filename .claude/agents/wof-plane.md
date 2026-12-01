@@ -28,7 +28,8 @@ As wiring: a new plane's place in the aircraft tree and hangar (`core/upgrades.*
 ## Read first
 
 `CLAUDE.md`, `src/core/CLAUDE.md`, `src/game/CLAUDE.md`, then `design/planes.md`,
-`design/aircraft_tree.md` and `design/flight.md` (Look, Damage).
+`design/aircraft_tree.md`, `design/flight.md` (Look, Damage) and `design/damage.md` (wear levels,
+if it's there).
 
 ## How you work
 
@@ -54,6 +55,8 @@ Build, then save into `out/agents/plane/`:
 - `WingsOfFreedom --shot out/agents/plane/<id>-shot.png --plane <id>`, plus `--heading`,
   `--pitch`, `--height` for the angles the spec cares about.
 - `--menu hangar --unlock-all` for the plane in the hangar.
+- Damage wear: `--damage engine=10,lwing=0,rwing=,fuselage=,tail=,pilot=` with `--shot`, at a
+  few levels per part.
 
 Open each PNG and look at it. Check the silhouette, the colours, the markings, the parts lining
 up between poses, and no stray pixels. Redo it until it's right, then list the final PNGs in your

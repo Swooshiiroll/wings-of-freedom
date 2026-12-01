@@ -1,10 +1,19 @@
 # tools: scripts and art converters
 
-Rules for this directory, on top of the root CLAUDE.md.
+Rules for this directory, on top of the root CLAUDE.md. Some of what's below (`-To`,
+`lamps.ps1`, `runway.ps1`, `damage-art/`, `custom/damage/`) arrives with open pull requests; it applies once it's on your
+branch.
 
 - **Dashboard PSDs are the owner's art.** `dashboard-art/convert.ps1` turns a PSD the owner hands
   over into `assets/dashboard/` (or `-To dashboard_jet`). Run it; never edit the PSD, and never
-  hand-edit the PNGs it makes: a fix to the art goes back to the owner.
+  hand-edit the PNGs it makes: a fix to the art goes back to the owner. The exception is the
+  script-drawn parts below.
+- **`dashboard-art/lamps.ps1` and `runway.ps1` draw our own dashboard art:** the status lamps,
+  the SOS bulb, the runway timer dial, and a broken-bar overlay in `assets/damage/`.
+  `wof-dashboard` sets their layout (which parts, sizes, places in `assets/dashboard/layout.txt`)
+  and `wof-texture` draws how they look (owner, #177). The same layers must go into the owner's
+  `pixel-dashboard.psd` before it is reconverted, or the converter's `layout.txt` drops them, so
+  say so whenever one is added or resized.
 - **`damage-art/make.ps1` draws the cockpit damage art** into `assets/damage/` (flat colours, our
   own art). Don't run it over art the owner has repainted; their versions go in `custom/damage/`
   beside the game, which updates leave alone.

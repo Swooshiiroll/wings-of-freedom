@@ -17,12 +17,28 @@ only your files, never run git or `gh`, and end with the report it describes.
   `src/core/wireframe.*` (the damage diagram), `src/core/cockpit_damage.*` (where the damage art
   goes). Some of these arrive with open pull requests; work on what's there.
 - `src/game/dashboard_view.*`: putting it on screen.
+- The numbers: the dashboard's `look.*` keys (`look.wag_*`, `look.fuel_blink_*`) and the
+  `cockpit.*` keys: defaults in their `*Params` structs, keys and ranges in
+  `src/core/tuning.cpp`. A changed default or key bumps `kTuningFormat` (root CLAUDE.md, tuning
+  rule).
 - Their tests: `tests/test_dashboard*.cpp`, `tests/test_jet_panel.cpp`,
   `tests/test_cockpit_damage.cpp`.
 
+## Script-drawn lamps: you lay out, `wof-texture` draws
+
+`tools/dashboard-art/lamps.ps1` and `runway.ps1` draw our own lamp and runway-dial art (owner's
+split, #177). These arrive with open pull requests.
+
+- **You decide the layout:** which lamps and dials there are, their sizes, their places in
+  `assets/dashboard/layout.txt`, and how they behave.
+- **`wof-texture` draws how they look,** by changing and rerunning those scripts.
+- **For a new or resized part:** give the size and place in your report, so the main session can
+  send `wof-texture` to draw it. Also tell the owner the same layer has to go into their PSD
+  before it's reconverted (`tools/CLAUDE.md`).
+
 ## The art is the owner's
 
-The dashboard's art is drawn by the owner in layered PSDs.
+Apart from those scripts, the dashboard's art is drawn by the owner in layered PSDs.
 
 - **Never** edit a PSD, never hand-edit or redraw a PNG in `assets/dashboard*/`, and never draw
   replacement art.
@@ -55,7 +71,8 @@ Build, then save into `out/agents/dashboard/`:
   and `--zoom close|medium|far` (once it's on your branch), and with `--plane <id>` for each
   kind of panel. The cockpit clock
   reads 10:10 in a shot.
-- For damage: shots after enemies arrive (`--ticks 600 --wave N`), or the states the tests set up.
+- For damage: `--damage engine=10,lwing=0,rwing=,fuselage=,tail=,pilot=` (and `--burn S`
+  where it's on the branch) for gauges, lamps, the damage diagram and the cockpit damage art.
 
 Open each PNG and look at it, zoomed to the dashboard. Redo it until it's right, then list the
 final PNGs in your report.

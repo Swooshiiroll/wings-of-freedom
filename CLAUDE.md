@@ -106,6 +106,10 @@ coordinates, integer-only ground), `src/game/CLAUDE.md` (pixel-perfect drawing, 
   directly, and nothing may assume there is only one player.
 - **No platform-specific code** outside SDL: Windows and Linux now, Android kept possible.
 - **Gameplay numbers are (start) values** in a live-reloaded tuning file, tuned by playtest.
+  The defaults are member initialisers in each system's `*Params` struct (`AiParams` in
+  `core/ai.hpp`, `GroundParams` in `core/ground.hpp`, …); `core/tuning.cpp` only lists the keys
+  and their ranges. A changed default or key bumps `kTuningFormat` in `core/tuning.hpp`, with a
+  line in its history comment: otherwise a kept `tuning.txt` quietly wins over the new numbers.
 - **Original art only.** Ultimate Air Combat is a style reference; nothing is copied from it.
 - **Smoke run:** `WingsOfFreedom --shot out/shot.png` flies 120 ticks with no input, saves the view
   as a 1920 x 1080 PNG and exits. `--window`, `--plane ID` (or `--nation us|de`), `--upgrades LIST`,
@@ -132,8 +136,8 @@ the owner.
 | Agent | Area |
 |---|---|
 | `wof-plane` | Everything on a plane: its block model, paint, markings, damage wear; new planes |
-| `wof-dashboard` | The dashboard's code-drawn parts; converts a PSD the owner hands over |
-| `wof-texture` | How the ground looks, the cockpit damage art, effects |
+| `wof-dashboard` | The dashboard's code-drawn parts and its layout; converts a PSD the owner hands over |
+| `wof-texture` | How the ground looks, the cockpit damage art, effects, the script-drawn lamps' look |
 | `wof-map` | The ground generator, the battle area's layout, mission maps, new theatres |
 | `wof-npc` | Enemy and escort pilots, waves, gunners, flak: behaviour, new types, tuning, balance |
 | `wof-reviewer` | Read-only: checks a diff against this file's rules |
@@ -155,13 +159,16 @@ the owner.
 - **Works only from a confirmed spec.** A gap, or a choice the spec doesn't make, stops the work:
   it returns the question instead of guessing.
 - **Edits only the files it owns** (listed in its file), and may read anything. Small wiring in
-  shared files (`src/game/main.cpp`, `src/core/tuning.cpp`, `tests/CMakeLists.txt`, the tree and
-  the hangar) is allowed, and each edit is listed in its report.
+  shared files is allowed, and each edit is listed in its report: `src/game/main.cpp`,
+  `src/core/tuning.cpp` and `tuning.hpp` (keys, ranges, the format bump), the
+  `CMakeLists.txt` in `src/core`, `src/game` and `tests` (new files), the tree and the hangar.
 - **Reads first** this file, the CLAUDE.md of each directory it touches, and its design docs.
 - **Tests:** every behaviour change adds or updates unit tests. It runs `tools/dev.sh check` and
   `tools/dev.sh test` (or `tools/dev.ps1`) and fixes what fails.
 - **Looks at its work:** visual changes are checked with `--shot` and `--sprite-sheet` PNGs (see
-  Smoke run) saved in `out/agents/<agent>/`, then looked at, and redone until right.
+  Smoke run) saved in `out/agents/<area>/` (`plane`, `dashboard`, …), then looked at, and redone
+  until right. `--damage engine=10,lwing=0,rwing=,fuselage=,tail=,pilot=` sets up damage for a
+  shot (and `--burn S` where it's on the branch).
 - **Never** runs git or `gh`, edits the owner's PSD art or the PNGs converted from it, or copies
   anything from Ultimate Air Combat.
 - **Reports:** files changed; which spec points are done and which are left; checks run and their
