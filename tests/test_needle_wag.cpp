@@ -139,6 +139,40 @@ TEST_CASE("Needle wag: the quiver grows with the revs and the airspeed, and repe
     CHECK(most > 0.35f * p.quiver_px); // it does shake
 }
 
+TEST_CASE("Needle wag: the sway is slow and smooth, never a shiver, and fades in with the revs") {
+    const WagParams p;
+    NeedleWag wag;
+    PanelState flat = cruise();
+    flat.speed_mph = p.full_mph;
+    float last = fly(wag, flat, 0u, p).quiver_px[kSpeedo];
+    float step = 0.0f;
+    for (std::uint32_t tick = 1; tick < 1200; ++tick) {
+        const float now = fly(wag, flat, tick, p).quiver_px[kSpeedo];
+        step = std::max(step, std::abs(now - last));
+        last = now;
+    }
+    // Flat out, a tip moves a fifth of a pixel a tick at most (the first quiver moved nearly one).
+    CHECK(step < 0.2f);
+
+    // Throttle from shut to open: the sway builds over about a second, not at once.
+    NeedleWag slow;
+    PanelState idle = cruise();
+    idle.speed_mph = 0.0f;
+    idle.throttle = 0.0f;
+    fly(slow, idle, 0u, p);
+    idle.throttle = 1.0f;
+    float peak = 0.0f;
+    for (std::uint32_t tick = 1; tick <= 6; ++tick) {
+        peak = std::max(peak, std::abs(fly(slow, idle, tick, p).quiver_px[kSpeedo]));
+    }
+    CHECK(peak < 0.5f * quiver_reach(idle, p)); // a tenth of a second in: well short of it
+    float later = 0.0f;
+    for (std::uint32_t tick = 7; tick <= 400; ++tick) {
+        later = std::max(later, std::abs(fly(slow, idle, tick, p).quiver_px[kSpeedo]));
+    }
+    CHECK(later > 0.8f * quiver_reach(idle, p)); // and it gets there
+}
+
 TEST_CASE("Needle wag: none when turned off, on the jet's panel or shot down") {
     NeedleWag wag;
     PanelState s = cruise();

@@ -26,7 +26,7 @@ struct IntKey {
 };
 
 // Every value, in the file's order. The int ranges match validate(GroundParams&).
-constexpr std::array<FloatKey, 196> kFloats = {{
+constexpr std::array<FloatKey, 197> kFloats = {{
     {"Camera: how far ahead it looks (u), and how fast that swings round after a turn (per s)",
      "camera.lead_u", [](Tuning& t) -> float& { return t.camera.lead_u; }, 0.0f, 400.0f},
     {nullptr, "camera.lead_ease", [](Tuning& t) -> float& { return t.camera.lead_ease; }, 0.1f,
@@ -165,12 +165,15 @@ constexpr std::array<FloatKey, 196> kFloats = {{
      0.1f, 1.0f},
     {nullptr, "look.zoom_at_top", [](Tuning& t) -> float& { return t.look.zoom_at_top; }, 0.1f,
      1.0f},
-    {"The dashboard's needle wag: the quiver's width at a needle's tip flat out (pixels), how much "
-     "of it comes from the engine's revs (the rest from airspeed) and the speed that gives "
-     "airspeed's whole share (mph); how far a needle swings past a new reading (share of the "
-     "change) and how soon it settles (s); the slip ball's slide while the turn changes (s of the "
-     "turn needle's travel)",
+    {"The dashboard's needle wag: the sway's width at a needle's tip flat out (pixels) and its "
+     "main "
+     "wave (times a second), how much of it comes from the engine's revs (the rest from airspeed) "
+     "and the speed that gives airspeed's whole share (mph); how far a needle swings past a new "
+     "reading (share of the change) and how soon it settles (s); the slip ball's slide while the "
+     "turn changes (s of the turn needle's travel)",
      "look.wag_quiver_px", [](Tuning& t) -> float& { return t.look.wag.quiver_px; }, 0.0f, 6.0f},
+    {nullptr, "look.wag_quiver_hz", [](Tuning& t) -> float& { return t.look.wag.quiver_hz; }, 0.1f,
+     20.0f},
     {nullptr, "look.wag_rpm_share", [](Tuning& t) -> float& { return t.look.wag.rpm_share; }, 0.0f,
      1.0f},
     {nullptr, "look.wag_full_mph", [](Tuning& t) -> float& { return t.look.wag.full_mph; }, 1.0f,

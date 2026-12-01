@@ -17,21 +17,23 @@ constexpr int kSubsteps = 4;              // of a tick, so a stiff spring stays 
 constexpr std::uint32_t kBreakTicks = 30; // longer than this between calls: start afresh
 constexpr float kStiffest = 60.0f;        // the springs' frequency tops out here (rad/s)
 constexpr float kFullTurnDeg = 45.0f;     // the turn needle's whole swing (turn_angle)
-// The quiver repeats after this long, which both its waves fit a whole number of times.
-constexpr std::uint32_t kQuiverPeriod = 100u * static_cast<std::uint32_t>(kTicksPerSecond);
+constexpr float kReachSettleS = 0.4f;     // the sway takes this long to follow the revs and speed
 
 // The shorter way round from heading a to heading b, in degrees.
 [[nodiscard]] float short_way(float a, float b) noexcept {
     return std::remainder(b - a, 360.0f);
 }
 
-// A repeatable shake, -1..1, for one needle: two waves, so it doesn't tick like a metronome.
-[[nodiscard]] float shake(std::uint32_t tick, std::size_t which) noexcept {
-    const float t = static_cast<float>(tick % kQuiverPeriod) / static_cast<float>(kTicksPerSecond);
-    const float round = 2.0f * std::numbers::pi_v<float>;
-    const float phase = static_cast<float>(which) * 1.7f;
-    return 0.6f * std::sin(round * 7.31f * t + phase) +
-           0.4f * std::sin(round * 11.87f * t + 2.3f * phase);
+// A repeatable sway, -1..1, for one needle: a slow wave and a quicker, weaker one, a different
+// phase for each needle so they don't move in step. A pure function of the tick.
+[[nodiscard]] float shake(std::uint32_t tick, std::size_t which, float hz) noexcept {
+    const double t = static_cast<double>(tick) / static_cast<double>(kTicksPerSecond);
+    const double phase = static_cast<double>(which) * 1.7;
+    const auto wave = [t](double rate, double shift) {
+        return std::sin(2.0 * std::numbers::pi * std::fmod(t * rate, 1.0) + shift);
+    };
+    const double rate = static_cast<double>(std::max(0.0f, hz));
+    return static_cast<float>(0.7 * wave(rate, phase) + 0.3 * wave(rate * 2.3, 2.3 * phase));
 }
 
 // Where each channel is now: the needles' angles, the heading and the ball's resting place.
@@ -60,6 +62,7 @@ void NeedleWag::update(const PanelState& s, const WagParams& p) noexcept {
             springs_[i] = {aim[i], 0.0f};
         }
         turned_ = turned;
+        reach_ = quiver_reach(s, p);
         tick_ = s.tick;
         ready_ = true;
         return;
@@ -91,6 +94,10 @@ void NeedleWag::update(const PanelState& s, const WagParams& p) noexcept {
         }
     }
     springs_[kCompass].at = std::fmod(springs_[kCompass].at + 360.0f, 360.0f);
+    // The sway grows and fades smoothly as the revs and the airspeed change.
+    const float follow = 1.0f - std::exp(-static_cast<float>(ticks) /
+                                         (kReachSettleS * static_cast<float>(kTicksPerSecond)));
+    reach_ += (quiver_reach(s, p) - reach_) * follow;
     turned_ = turned;
     tick_ = s.tick;
 }
@@ -104,17 +111,16 @@ void NeedleWag::apply(PanelState& s, const WagParams& p, bool on) const noexcept
         return;
     }
     const auto now = readings(s);
-    const float reach = quiver_reach(s, p);
     const auto needle = [&](Gauge g, std::size_t channel, float off) {
         s.wag_deg[static_cast<std::size_t>(g)] = off;
-        s.quiver_px[static_cast<std::size_t>(g)] = reach * shake(s.tick, channel);
+        s.quiver_px[static_cast<std::size_t>(g)] = reach_ * shake(s.tick, channel, p.quiver_hz);
     };
     needle(Gauge::Airspeed, kAirspeed, springs_[kAirspeed].at - now[kAirspeed]);
     needle(Gauge::Compass, kCompass, short_way(now[kCompass], springs_[kCompass].at));
     needle(Gauge::TurnBank, kTurn, springs_[kTurn].at - now[kTurn]);
     needle(Gauge::Climb, kClimb, springs_[kClimb].at - now[kClimb]);
     s.ball_wag = springs_[kBall].at - now[kBall];
-    s.ball_quiver_px = reach * shake(s.tick, kBall);
+    s.ball_quiver_px = reach_ * shake(s.tick, kBall, p.quiver_hz);
 }
 
 } // namespace wof

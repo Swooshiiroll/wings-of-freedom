@@ -15,7 +15,8 @@ namespace wof {
 
 // tuning.txt `look.wag_*`, all (start) values.
 struct WagParams {
-    float quiver_px = 2.0f;  // the quiver's width at a needle's tip, flat out
+    float quiver_px = 1.5f;  // the sway's width at a needle's tip, flat out
+    float quiver_hz = 1.4f;  // its main wave, times a second (a second one is 2.3 times quicker)
     float rpm_share = 0.6f;  // how much of it comes from the revs; the rest from airspeed
     float full_mph = 250.0f; // the speed that gives airspeed's whole share
     float overshoot = 0.25f; // how far past a new reading a needle swings, as a share of the change
@@ -26,7 +27,8 @@ struct WagParams {
     friend constexpr bool operator==(const WagParams&, const WagParams&) = default;
 };
 
-// How far the quiver throws a tip either way, pixels: from the revs and the airspeed.
+// How far the sway throws a tip either way, pixels, when it has caught up with the revs and the
+// airspeed.
 [[nodiscard]] float quiver_reach(const PanelState& s, const WagParams& p) noexcept;
 
 class NeedleWag {
@@ -47,6 +49,7 @@ class NeedleWag {
 
     std::array<Spring, kChannels> springs_{};
     float turned_ = 0.0f; // the turn needle's last place, -1..1
+    float reach_ = 0.0f;  // how far the sway throws a tip now: it follows quiver_reach smoothly
     std::uint32_t tick_ = 0;
     bool ready_ = false;
 };

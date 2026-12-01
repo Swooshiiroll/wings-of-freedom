@@ -113,7 +113,7 @@ void engines(const PanelState& s, Painter& p) {
     c.text(r.x + r.w - 4 - text_width(pct), r.y + 40, pct, kInk);
     c.fill(
         {r.x + 4, r.y + 47, static_cast<int>(std::lround(fuel * static_cast<float>(r.w - 8))), 3},
-        fuel < 0.15f ? kWarn : kAccent);
+        fuel < kLowFuelShare ? kWarn : kAccent);
     if (s.ammo_count > 0) {
         const AmmoCounter& a = s.ammo[0];
         c.text(r.x + 3, r.y + 56, a.label, kInk);

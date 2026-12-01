@@ -59,8 +59,9 @@ struct Tuning {
 // with a warning (scale.stall_warn_mph). 22: a lost wing drifts instead of spiralling
 // (damage.fall_wing_turn_deg_s).
 // 23: Maneuver rolls faster (flight.maneuver_roll). 24: the dashboard's needles wag
-// (look.wag_*). 25: the FUEL lamp blinks for a fuel leak (look.fuel_blink_*).
-inline constexpr int kTuningFormat = 25;
+// (look.wag_*). 25: the FUEL lamp blinks for a fuel leak (look.fuel_blink_*). 26: a calmer needle
+// sway (look.wag_quiver_hz, and a smaller look.wag_quiver_px).
+inline constexpr int kTuningFormat = 26;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.

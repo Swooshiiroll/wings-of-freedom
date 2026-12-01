@@ -58,11 +58,11 @@ are separate parts.
 | Tachometer | idles at the first notch up (500 rpm) and the throttle takes it to the last (3,000); 0, at the bottom, with the engine out; a second needle on twins |
 | Fuel | empty to full |
 | Oil pressure | falls with engine damage, flutters when critical; a needle per engine |
-| Runway timer | the dial opposite the tachometer, the same size: how long the runway stays closed (`base.md`), with a 12 px round lamp between the two (owner, 2026-12-01: bigger than the first 8 px one): green open, yellow closed with an SOS to call, red closed with it used |
+| Runway timer | the dial opposite the tachometer, the same size: how long the runway stays closed (`base.md`), with a 12 px round lamp between the two, two pixels lower than first drawn (owner, 2026-12-01: bigger than the first 8 px one): green open, yellow closed with an SOS to call, red closed with it used |
 | Clock | main hands: the computer's time of day; inner dial: time since the run started (owner) |
 | Ammunition | drum counters per gun type (owner) |
 | Bombs | a lamp per bomb still on the rack |
-| Lamps | six flat bars, 15x5 pixels with the corners cut and a brass rim (owner, 2026-12-01), each with its label: STL (stalled; flashing from 10 mph above the stall speed), ENG (an engine stopped), FUEL (below 15%, steady; **blinking for a fuel leak**, see below), EDGE (near or past the battle area's edge), DWN (going down), BLST (your own bomb caught you) |
+| Lamps | six flat bars, 15x6 pixels with the corners cut and a brass rim (owner, 2026-12-01: first 15x5), each with its label: STL (stalled; flashing from 10 mph above the stall speed), ENG (an engine stopped), FUEL (below 20%, where the fuel gauge's red mark ends, steady; **blinking for a fuel leak**, see below), EDGE (near or past the battle area's edge), DWN (going down), BLST (your own bomb caught you) |
 | Damage | a top-view wireframe of your plane, from its model: parts shading with what's left of them from green through yellow and orange to red (owner, 2026-11-29), destroyed parts turned grey, the body filled with the fuselage's colour; a PILOT light shows your wounds |
 
 **No radar:** 1930s fighters had none (owner).
@@ -73,7 +73,7 @@ to six a second at the worst** (`look.fuel_blink_slow_hz`, `look.fuel_blink_fast
 period lit and half dark, the rate following the fuel really lost each second (`leak_share` in
 `src/core/damage.*`: the worst is the fuselage all but gone on an unsealed tank, so a sealed tank,
 which leaks half as fast, blinks slower). It blinks even when the fuel is low. With no leak the
-lamp is steady below 15% fuel, as before. The jet's warnings screen lists an amber FUEL LEAK for
+lamp is steady below 20% fuel (where the fuel gauge's red mark ends; it was 15%, which read as coming on late, owner 2026-12-01). The jet's warnings screen lists an amber FUEL LEAK for
 the same.
 
 ## Needle wag
@@ -86,11 +86,16 @@ runway timer) stay steady.
 - **Springy:** a needle lags a change, swings past the new reading by about a quarter of the
   change (`look.wag_overshoot` 0.25) and has settled within half a second (`look.wag_settle_s`
   0.5). The compass card turns the short way round north.
-- **Quiver:** a small shake, about 2 pixels wide at a needle's tip flat out (`look.wag_quiver_px`).
-  It comes from the engine's revs (60%, `look.wag_rpm_share`) and the airspeed (the rest, full at
-  250 mph, `look.wag_full_mph`), so a fast glide with the engine out still quivers a little, and
-  a stopped plane at idle hardly at all. It is a fixed pattern of the tick (two waves per needle),
-  so a screenshot is always the same and a paused game holds still.
+- **Sway:** a small, slow wander, about 1.5 pixels wide at a needle's tip flat out
+  (`look.wag_quiver_px`). The first try was a 2 pixel shiver at 7 and 12 times a second, and the
+  owner found it shook too much and wanted it more natural and smooth (2026-12-01): now it is two
+  gentle waves, 1.4 and 3.2 times a second (`look.wag_quiver_hz`, the second 2.3 times the first,
+  weaker), each needle at its own phase, and it grows and fades over about half a second as the
+  revs and the speed change instead of jumping. It comes from the engine's revs (60%,
+  `look.wag_rpm_share`) and the airspeed (the rest, full at 250 mph, `look.wag_full_mph`), so a
+  fast glide with the engine out still sways a little, and a stopped plane at idle hardly at all.
+  It is a fixed pattern of the tick, so a screenshot is always the same and a paused game holds
+  still.
 - **Slip ball:** besides its usual places (thrown in a stall or a spin) it slides to the outside
   while the turn rate is changing, as you roll into or out of a turn, then settles
   (`look.wag_ball_kick`).

@@ -41,6 +41,9 @@ inline constexpr float kIdleRpm = 500.0f;
 [[nodiscard]] float engine_rpm(float throttle, bool running) noexcept;
 [[nodiscard]] float rpm_angle(float rpm) noexcept;     // 0 to 3,000
 [[nodiscard]] float gauge_angle(float share) noexcept; // fuel and oil: empty to full
+// Below this share of a full tank the FUEL lamp (and the jet's FUEL LOW) is on: where the fuel
+// gauge's red mark ends (owner, 2026-12-01).
+inline constexpr float kLowFuelShare = 0.2f;
 
 // The damage diagram's colour for a part with `health` left (1 whole, 0 gone): shading from
 // green through yellow and orange to red, so every hit shows; grey once gone.

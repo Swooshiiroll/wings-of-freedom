@@ -309,7 +309,7 @@ TEST_CASE("Shot down, the lamps, gauges, diagram and strip are all smashed") {
     const Colour diagram = rgb(250, 250, 2);
     const Colour strip = rgb(2, 250, 250);
     ArtPictures art;
-    art["lamp_broken_bar"] = solid(15, 5, lamp);
+    art["lamp_broken_bar"] = solid(15, 6, lamp);
     art["crack_diagram"] = solid(76, 76, diagram);
     art["strip_crack"] = solid(52, 10, strip);
     for (const char* name : {"crack_48_a", "crack_48_b", "crack_48_c", "crack_48_d"}) {
@@ -320,8 +320,8 @@ TEST_CASE("Shot down, the lamps, gauges, diagram and strip are all smashed") {
     s.message = "TAIL CUT LOOSE";
     Canvas c(kPanelW, kPanelH);
     paint_panel(c, layout, art, s);
-    CHECK(count(c, lamp, *layout.find("lamp_stall_off")) == 15 * 5);
-    CHECK(count(c, lamp, *layout.find("lamp_down_off")) == 15 * 5);
+    CHECK(count(c, lamp, *layout.find("lamp_stall_off")) == 15 * 6);
+    CHECK(count(c, lamp, *layout.find("lamp_down_off")) == 15 * 6);
     CHECK(count(c, crack, *layout.find("airspeed_face")) > 0);
     CHECK(count(c, crack, *layout.find("target_face")) > 0);
     CHECK(count(c, diagram, *layout.find("damage_background")) > 1000);

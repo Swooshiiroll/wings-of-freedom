@@ -224,7 +224,7 @@ TEST_CASE(
             CAPTURE(part);
             REQUIRE(l.find(part) != nullptr);
             CHECK(l.find(part)->w == 15);
-            CHECK(l.find(part)->h == 5);
+            CHECK(l.find(part)->h == 6);
         }
     }
     const auto apart = [](const ArtRect& a, const ArtRect& b) {

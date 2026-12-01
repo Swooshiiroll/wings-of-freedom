@@ -1410,7 +1410,7 @@ PanelState panel_state(const World& w, const Body& before, const Body& plane, co
     s.stall = now.stalled;
     s.stall_warning = stall_warning(now, pr.flight);
     s.engine_fire = on_fire(now) && now.outcome == Outcome::Flying;
-    s.low_fuel = now.fuel < 0.15f;
+    s.low_fuel = now.fuel < kLowFuelShare;
     s.edge = now.edge_warning || now.edge_countdown_s >= 0.0f;
     s.going_down = now.damage.going_down;
     for (int p = 0; p < kParts; ++p) {

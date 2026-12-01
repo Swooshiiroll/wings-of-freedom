@@ -118,6 +118,6 @@ The lines below are in the order built; later ones replace earlier ones.
 - A fourth Auto-leveling choice, **Assist + Glide**: like Assisted, and when you're slow or the engine stops it takes the nose from any angle and flies the gentle glide.
 - The airspeed dial's red and amber stall marks are half as thick.
 - Damage from your own bombs, and any fire they start, no longer affects the landing bonus.
-- Needle wag: the airspeed and climb needles, the compass card, the turn needle and the slip ball lag a change, swing past it and settle, and quiver with the revs and the airspeed. **Options > Display > Needle wag** turns it off. `tuning.txt` is format 24 (`look.wag_*`).
-- The status lamps (STL, ENG, FUEL, EDGE, DWN, BLST) are flat bars with a brass rim, and the runway (SOS) lamp is a bigger, 12 px bulb.
-- The FUEL lamp blinks while the fuel is leaking: once a second at the smallest leak, up to six a second at the worst (a sealed tank leaks, and blinks, slower). Low fuel without a leak keeps it on steadily. The jet's warnings list FUEL LEAK. `tuning.txt` is format 25 (`look.fuel_blink_*`).
+- Needle wag: the airspeed and climb needles, the compass card, the turn needle and the slip ball lag a change, swing past it and settle, and sway slowly and smoothly with the revs and the airspeed. **Options > Display > Needle wag** turns it off. `tuning.txt` is format 26 (`look.wag_*`).
+- The status lamps (STL, ENG, FUEL, EDGE, DWN, BLST) are flat 15x6 bars with a brass rim, and the runway (SOS) lamp is a bigger, 12 px bulb. The FUEL lamp (and the jet's FUEL LOW) comes on below 20% fuel, where the gauge's red mark ends (was 15%).
+- The FUEL lamp blinks while the fuel is leaking: once a second at the smallest leak, up to six a second at the worst (a sealed tank leaks, and blinks, slower). Low fuel without a leak keeps it on steadily. The jet's warnings list FUEL LEAK. `tuning.txt` is format 26 (`look.fuel_blink_*`).

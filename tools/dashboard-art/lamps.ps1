@@ -1,6 +1,6 @@
 # Draws the dashboard's lamps (design/dashboard.md) in the pixel art's own colours:
 #
-#   * the six status lamps (STL, ENG, FUEL, EDGE, DWN, BLST) as flat 15x5 bars with the corners
+#   * the six status lamps (STL, ENG, FUEL, EDGE, DWN, BLST) as flat 15x6 bars with the corners
 #     cut and a brass rim: assets/dashboard/lamp_<name>_on.png and _off.png;
 #   * the runway (SOS) lamp as a 12 px round bulb: assets/dashboard/runway_lamp_<colour>.png;
 #   * the broken glass shown over a bar once you are shot down: assets/damage/lamp_broken_bar.png
@@ -31,12 +31,14 @@ function Dark($c) { Rgb ([int][math]::Floor($c.R / 3)) ([int][math]::Floor($c.G 
 #  #############      # outline   = brass rim   o glass   * glint
 # #=============#
 # #=*oooooooooo=#
+# #=ooooooooooo=#
 # #=============#
 #  #############
 $bar = @(
     ' ############# ',
     '#=============#',
     '#=*oooooooooo=#',
+    '#=ooooooooooo=#',
     '#=============#',
     ' ############# ')
 $amber = Rgb 0xf0 0xbc 0x3c
@@ -46,8 +48,8 @@ foreach ($name in $lamps.Keys) {
     foreach ($lit in $true, $false) {
         $glass = if ($lit) { $lamps[$name] } else { Dark $lamps[$name] }
         $glint = if ($lit) { $litGlint } else { $dimGlint }
-        $b = New-Object System.Drawing.Bitmap 15, 5
-        for ($y = 0; $y -lt 5; $y++) {
+        $b = New-Object System.Drawing.Bitmap 15, 6
+        for ($y = 0; $y -lt 6; $y++) {
             for ($x = 0; $x -lt 15; $x++) {
                 $c = switch ($bar[$y][$x]) {
                     '#' { $outline } '=' { $rim } 'o' { $glass } '*' { $glint } default { $null }
@@ -79,11 +81,12 @@ $crack = @(
     '.......DD...L..',
     '.L.DD.DDD.DD...',
     '...DDDG...D.DD.',
-    '......DDDDD..L.',
-    '........G.DG...')
+    '..G...DDDDDD.L.',
+    '......G.DD.DG..',
+    '........G......')
 $glassCrack = @{ 'D' = (Rgb 5 6 5); 'G' = (Rgb 0x8c 0x92 0x8e); 'L' = (Rgb 0xec 0xf0 0xec) }
-$b = New-Object System.Drawing.Bitmap 15, 5
-for ($y = 0; $y -lt 5; $y++) {
+$b = New-Object System.Drawing.Bitmap 15, 6
+for ($y = 0; $y -lt 6; $y++) {
     for ($x = 0; $x -lt 15; $x++) {
         $k = [string]$crack[$y][$x]
         if ($glassCrack.ContainsKey($k)) { $b.SetPixel($x, $y, $glassCrack[$k]) }
