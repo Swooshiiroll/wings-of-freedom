@@ -26,7 +26,7 @@ struct IntKey {
 };
 
 // Every value, in the file's order. The int ranges match validate(GroundParams&).
-constexpr std::array<FloatKey, 174> kFloats = {{
+constexpr std::array<FloatKey, 177> kFloats = {{
     {"Camera: how far ahead it looks (u), and how fast that swings round after a turn (per s)",
      "camera.lead_u", [](Tuning& t) -> float& { return t.camera.lead_u; }, 0.0f, 400.0f},
     {nullptr, "camera.lead_ease", [](Tuning& t) -> float& { return t.camera.lead_ease; }, 0.1f,
@@ -36,6 +36,12 @@ constexpr std::array<FloatKey, 174> kFloats = {{
      "flight.gravity", [](Tuning& t) -> float& { return t.rules.flight.gravity; }, 1.0f, 1000.0f},
     {nullptr, "flight.glide_ratio", [](Tuning& t) -> float& { return t.rules.flight.glide_ratio; },
      1.0f, 50.0f},
+    {nullptr, "flight.glide_drag", [](Tuning& t) -> float& { return t.rules.flight.glide_drag; },
+     0.05f, 2.0f},
+    {nullptr, "flight.glide_hold_deg",
+     [](Tuning& t) -> float& { return t.rules.flight.glide_hold_deg; }, 0.0f, 90.0f},
+    {nullptr, "flight.glide_max_deg",
+     [](Tuning& t) -> float& { return t.rules.flight.glide_max_deg; }, 0.0f, 60.0f},
     {nullptr, "flight.pitch_limit_deg",
      [](Tuning& t) -> float& { return t.rules.flight.pitch_limit_deg; }, 0.0f, 89.0f},
     {nullptr, "flight.assist_zone_deg",

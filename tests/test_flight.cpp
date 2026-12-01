@@ -1,4 +1,5 @@
 #include "core/flight.hpp"
+#include "core/planes.hpp"
 
 #include <cmath>
 #include <cstdint>
@@ -166,7 +167,7 @@ TEST_CASE("With the engine stopped the plane has no thrust and comes down") {
     b.engine_on = false;
     b.fuel = 0.0f;
     fly_for(b, cmd(0, 0), 20.0f, p);
-    CHECK(b.z < 150.0f);
+    CHECK(b.z < 160.0f); // down from 8,000 ft, but slowly: it glides
     CHECK(b.speed_u_s < p.dive_limit_u_s);
     CHECK(thrust(aero_of(p), 100.0f, 0.0f) == doctest::Approx(0.0f));
 }
@@ -378,4 +379,75 @@ TEST_CASE("A stall loses height as soon as the climb rate passes zero, nose up o
     }
     CHECK_FALSE(b.stalled);
     CHECK_FALSE(b.sinking);
+}
+
+TEST_CASE("Engine stopped and hands off, every fighter glides without stalling") {
+    const Rules r;
+    for (const PlaneId id : {PlaneId::P12E, PlaneId::P26A, PlaneId::P36A, PlaneId::Ar65E,
+                             PlaneId::He51B, PlaneId::Bf109B}) {
+        CAPTURE(static_cast<int>(id));
+        const PlaneRules& plane = plane_of(r, new_plane(r, id, 0.0f, 0.0f, 0.0f));
+        const FlightParams& p = plane.flight;
+        // From fast cruise, and from just above the stall.
+        for (const float speed : {p.max_level_u_s * 0.8f, p.stall_recover_u_s + 1.0f}) {
+            CAPTURE(speed);
+            Body b = start_body(p, 1000.0f, 1000.0f, 0.0f);
+            b.z = 300.0f; // 15,000 ft
+            b.speed_u_s = speed;
+            b.engine_on = false;
+            b.fuel = 0.0f;
+            InputCommand hands_off;
+            hands_off.level = AutoLevel::On;
+            bool stalled = false;
+            float worst_nose = 0.0f;
+            for (int i = 0; i < 40 * kTicksPerSecond && b.z > 0.0f; ++i) {
+                fly(b, hands_off, p, plane.aero, kTickSeconds, Handling{});
+                stalled = stalled || b.stalled;
+                worst_nose = std::min(worst_nose, b.pitch_deg);
+            }
+            CHECK_FALSE(stalled);
+            CHECK(worst_nose >= -p.glide_max_deg - 0.01f);
+            // Settled on its best gliding speed, nose a little down.
+            CHECK(b.speed_u_s == doctest::Approx(p.best_glide_u_s).epsilon(0.08));
+            CHECK(b.pitch_deg < -2.0f);
+            CHECK(b.pitch_deg > -9.0f);
+        }
+    }
+}
+
+TEST_CASE("A stopped engine's plane loses speed half as fast as the drag alone would take it") {
+    const FlightParams p;
+    const Aero a = aero_of(p);
+    Body b = airborne(140.0f, 0.0f);
+    b.engine_on = false;
+    b.fuel = 0.0f;
+    InputCommand level;
+    level.level = AutoLevel::Off; // the nose stays level: only drag slows it
+    fly(b, level, p, a, kTickSeconds, Handling{});
+    CHECK(140.0f - b.speed_u_s ==
+          doctest::Approx(0.5f * drag(a, p, 140.0f) * kTickSeconds).epsilon(0.02));
+    CHECK(b.pitch_deg == doctest::Approx(0.0f));
+}
+
+TEST_CASE("Gliding, the pitch keys still work, and Assisted catches the nose near the glide") {
+    const FlightParams p;
+    const Aero a = aero_of(p);
+    Body b = airborne(120.0f, 0.0f);
+    b.engine_on = false;
+    b.fuel = 0.0f;
+    b.z = 200.0f;
+    InputCommand down;
+    down.pitch = -127;
+    for (int i = 0; i < kTicksPerSecond / 2; ++i) {
+        fly(b, down, p, a, kTickSeconds, Handling{});
+    }
+    CHECK(b.pitch_deg < -25.0f); // held: as far as you like
+    InputCommand assisted;
+    assisted.level = AutoLevel::Assisted;
+    fly(b, assisted, p, a, kTickSeconds, Handling{});
+    CHECK(b.pitch_deg < -25.0f); // let go far from the glide: it stays
+    b.pitch_deg = glide_pitch_deg(a, p, b.speed_u_s) - 3.0f;
+    const float off = std::abs(b.pitch_deg - glide_pitch_deg(a, p, b.speed_u_s));
+    fly(b, assisted, p, a, kTickSeconds, Handling{});
+    CHECK(std::abs(b.pitch_deg - glide_pitch_deg(a, p, b.speed_u_s)) < off);
 }

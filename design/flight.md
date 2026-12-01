@@ -161,9 +161,16 @@ The simulation runs at a fixed **60 ticks per second**.
 - A full tank lasts **8 minutes** (480 s) at full throttle in the P-26A, others in proportion to
   their real endurance. Burn scales with throttle, down to **30%** at idle. A climb to 30,000 ft
   costs about a quarter of it.
-- **Engine off** (fuel empty or engine destroyed): no thrust, so the plane **glides**. Best glide
-  is about **6 u forward per 1 u of height**, at **90 u/s**. Whether you get home depends on how
-  high you were.
+- **Engine off** (fuel empty or engine destroyed): no thrust, so the plane **glides** (owner,
+  2026-12-01: easy to glide).
+  - It has **half the drag** of powered flight (`flight.glide_drag`), so it loses speed slowly: a
+    best glide of about **12 u forward per 1 u of height**. Whether you get home depends on how
+    high you were.
+  - Hands off, the nose doesn't level: it **settles into a glide** that holds the plane's best
+    gliding speed, steeper when slower and level when well above it, never past 25° down
+    (`flight.glide_hold_deg`, `glide_max_deg`). The pitch keys work as ever; let go and the glide
+    takes over again. With auto-leveling **Assisted** that happens only near level or near the
+    glide; **Off** leaves the nose where you put it.
 
 ## Weapons
 
@@ -631,7 +638,7 @@ input commands, so tests can replay scripted flights.
   - sizes by depth: a quarter for the ground from the top, up to 1.5x above.
 - **Fuel:**
   - burn follows the throttle;
-  - an empty tank glides at about 6:1.
+  - an empty tank glides, hands off, without stalling;
 - **Damage effects:** each part's effect scales with its HP, and the stage thresholds are right.
 - **Breakage:**
   - a destroyed wing crashes the plane;

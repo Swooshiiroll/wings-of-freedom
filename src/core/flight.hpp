@@ -17,7 +17,12 @@ struct FlightParams {
     float best_glide_u_s = 90.0f;         // at this speed
     float pitch_rate_deg_s = 60.0f;       // Up/Down; the nose also eases back to level at this rate
     float pitch_limit_deg = 40.0f;
-    float assist_zone_deg = 5.0f;   // Assisted auto-leveling levels within this of level
+    float assist_zone_deg = 5.0f; // Assisted auto-leveling levels within this of level
+    // Engine stopped (design/flight.md, Gliding): this share of the drag, and hands off the nose
+    // settles into a glide that holds the best glide speed.
+    float glide_drag = 0.5f;
+    float glide_hold_deg = 30.0f;   // steeper by this for each whole share short of that speed
+    float glide_max_deg = 25.0f;    // and never steeper than this
     float turn_rate_deg_s = 100.0f; // at the best turn speed; slower above and below it
     float best_turn_u_s = 110.0f;
     float throttle_per_s = 0.5f;         // Shift/Ctrl: share of full throttle per second
@@ -63,6 +68,11 @@ struct Aero {
 // speed (a stalled wing isn't lifting) and never beats gravity along a stalled nose, so a plane
 // with no power falls and picks up speed.
 [[nodiscard]] float drag(const Aero& a, const FlightParams& p, float v) noexcept;
+
+// Where the nose settles, hands off, with the engine stopped (degrees; nose down is negative):
+// the angle that holds this speed, steeper when below the best glide speed and level when well
+// above it, so the plane keeps its best gliding speed and doesn't stall.
+[[nodiscard]] float glide_pitch_deg(const Aero& a, const FlightParams& p, float v) noexcept;
 
 // Acceleration from thrust at speed v and a throttle (0..1), u/s².
 [[nodiscard]] float thrust(const Aero& a, float v, float throttle) noexcept;
