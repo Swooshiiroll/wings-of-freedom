@@ -10,7 +10,7 @@ namespace {
 
 // The custom file if there is one, else the shipped one.
 [[nodiscard]] std::string art_file(const std::string& base, const std::string& name,
-                                   const char* folder = "dashboard") {
+                                   const char* folder) {
     const std::string at = std::string(folder) + "/" + name;
     const std::string custom = base + "custom/" + at;
     if (SDL_GetPathInfo(custom.c_str(), nullptr)) {
@@ -46,31 +46,36 @@ namespace {
 
 DashboardView::DashboardView(SDL_Renderer* renderer, const std::string& base)
     : renderer_(renderer) {
-    const std::string path = art_file(base, "layout.txt");
-    std::size_t size = 0;
-    void* data = SDL_LoadFile(path.c_str(), &size);
-    if (data == nullptr) {
-        SDL_Log("no dashboard art: %s", SDL_GetError());
-        return;
-    }
-    std::string errors;
-    if (!parse_art_layout(std::string_view(static_cast<const char*>(data), size), layout_,
-                          errors)) {
-        SDL_Log("%s has problems:\n%s", path.c_str(), errors.c_str());
-    }
-    SDL_free(data);
-    for (const auto& [part, rect] : layout_.parts) {
-        Picture picture;
-        if (load_picture(art_file(base, part + ".png"), picture)) {
-            art_.emplace(part, std::move(picture));
-        } else {
-            SDL_Log("dashboard art %s: %s", part.c_str(), SDL_GetError());
+    const auto load = [&base](Art& art, const char* folder, PanelKind kind) {
+        const std::string path = art_file(base, "layout.txt", folder);
+        std::size_t size = 0;
+        void* data = SDL_LoadFile(path.c_str(), &size);
+        if (data == nullptr) {
+            SDL_Log("no %s art: %s", folder, SDL_GetError());
+            return;
         }
-    }
+        std::string errors;
+        if (!parse_art_layout(std::string_view(static_cast<const char*>(data), size), art.layout,
+                              errors, kind)) {
+            SDL_Log("%s has problems:\n%s", path.c_str(), errors.c_str());
+        }
+        SDL_free(data);
+        for (const auto& [part, rect] : art.layout.parts) {
+            Picture picture;
+            if (load_picture(art_file(base, part + ".png", folder), picture)) {
+                art.pictures.emplace(part, std::move(picture));
+            } else {
+                SDL_Log("%s art %s: %s", folder, part.c_str(), SDL_GetError());
+            }
+        }
+    };
+    load(war_, "dashboard", PanelKind::PreWar);
+    load(jet_, "dashboard_jet", PanelKind::Jet);
     for (const std::string& name : damage_art_names()) {
         Picture picture;
         if (load_picture(art_file(base, name + ".png", "damage"), picture)) {
-            art_.emplace(name, std::move(picture));
+            jet_.pictures.emplace(name, picture);
+            war_.pictures.emplace(name, std::move(picture));
         } else {
             SDL_Log("damage art %s: %s", name.c_str(), SDL_GetError());
         }
@@ -108,7 +113,7 @@ void DashboardView::draw_canopy(int w, int h) {
         canopy_w_ = w;
         canopy_h_ = h;
         Canvas c(w, h);
-        paint_canopy(c, art_);
+        paint_canopy(c, war_.pictures);
         SDL_UpdateTexture(canopy_, nullptr, c.pixels().data(),
                           w * static_cast<int>(sizeof(Colour)));
     }
@@ -127,7 +132,8 @@ void DashboardView::draw(const PanelState& s, int view_w, int view_h) {
         SDL_SetTextureScaleMode(texture_, SDL_SCALEMODE_NEAREST);
         SDL_SetTextureBlendMode(texture_, SDL_BLENDMODE_NONE);
     }
-    paint_panel(canvas_, layout_, art_, s);
+    const Art& art = s.panel == PanelKind::Jet ? jet_ : war_;
+    paint_panel(canvas_, art.layout, art.pictures, s);
     SDL_UpdateTexture(texture_, nullptr, canvas_.pixels().data(),
                       kPanelW * static_cast<int>(sizeof(Colour)));
 
@@ -140,7 +146,7 @@ void DashboardView::draw(const PanelState& s, int view_w, int view_h) {
         SDL_RenderFillRect(renderer_, &r);
     };
     const auto wide = static_cast<float>(view_w);
-    band(layout_.fill, {0.0f, top, wide, static_cast<float>(kPanelH)});
+    band(art.layout.fill, {0.0f, top, wide, static_cast<float>(kPanelH)});
     band(canvas_.at(0, 0), {0.0f, top, wide, 1.0f});
     band(canvas_.at(0, 1), {0.0f, top + 1.0f, wide, 1.0f});
     const SDL_FRect dst{static_cast<float>((view_w - kPanelW) / 2), top,

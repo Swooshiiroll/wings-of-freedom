@@ -86,6 +86,50 @@ Colour damage_tint(float health) noexcept {
     return rgb(mix(lo.r, hi.r), mix(lo.g, hi.g), mix(lo.b, hi.b));
 }
 
+float knots_of(float mph) noexcept {
+    return mph * 0.868976f;
+}
+
+float mach_of(float mph, float height_ft) noexcept {
+    const float high = std::clamp(height_ft / 36089.0f, 0.0f, 1.0f);
+    return mph / (761.0f - 101.0f * high);
+}
+
+std::vector<Caution> cautions_of(const PanelState& s) {
+    std::vector<Caution> out;
+    if (s.going_down) {
+        out.push_back({"GOING DOWN", Tone::Warning});
+    }
+    const int engines = std::clamp(s.engines, 1, 2);
+    const auto engine = [engines](int e) {
+        return std::string(engines < 2 ? "ENG" : e == 0 ? "ENG L" : "ENG R");
+    };
+    for (int e = 0; e < engines; ++e) {
+        if (s.engine_burning[static_cast<std::size_t>(e)]) {
+            out.push_back({engine(e) + " FIRE", Tone::Warning});
+        }
+    }
+    for (int e = 0; e < engines; ++e) {
+        const auto i = static_cast<std::size_t>(e);
+        if (!s.engine_running[i] && !s.engine_burning[i]) {
+            out.push_back({engine(e) + " OUT", Tone::Warning});
+        }
+    }
+    if (s.stall) {
+        out.push_back({"STALL", Tone::Warning});
+    }
+    if (s.own_blast) {
+        out.push_back({"OWN BLAST", Tone::Warning});
+    }
+    if (s.low_fuel) {
+        out.push_back({"FUEL LOW", Tone::Notice});
+    }
+    if (s.edge) {
+        out.push_back({"EDGE", Tone::Notice});
+    }
+    return out;
+}
+
 Message panel_message(const MessageInput& in) {
     if (in.edge_countdown_s >= 0.0f) {
         return {"RETURN TO THE BATTLE AREA " +

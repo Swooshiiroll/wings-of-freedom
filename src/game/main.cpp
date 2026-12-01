@@ -82,6 +82,7 @@
 #include "core/map.hpp"
 #include "core/menu.hpp"
 #include "core/progress.hpp"
+#include "core/radar.hpp"
 #include "core/rng.hpp"
 #include "core/score.hpp"
 #include "core/secret.hpp"
@@ -1410,6 +1411,12 @@ PanelState panel_state(const World& w, const Body& before, const Body& plane, co
         s.health[static_cast<std::size_t>(p)] = part_health(now, static_cast<Part>(p), pr.damage);
     }
     s.model = plane_type(now.type).model;
+    s.panel = plane_type(now.type).panel;
+    s.bank_deg = plane.bank_deg;
+    for (int e = 0; e < s.engines; ++e) {
+        const auto i = static_cast<std::size_t>(e);
+        s.engine_burning[i] = now.damage.burning[i] && now.outcome == Outcome::Flying;
+    }
     s.tick = static_cast<std::uint32_t>(w.tick);
     s.runway_closed_s = w.base.closed_s;
     s.runway_full_s = rules.base.closed_s;
@@ -1614,6 +1621,7 @@ int main(int argc, char** argv) {
         std::string banner;    // a wave arriving, or an enemy down
         float banner_s = 0.0f; // how long it still shows
         bool marker = false;   // the bomb marker: the bomb sight (F4 in Training)
+        int radar_range = kRadarStart; // the jet's scope (V); each flight starts on 5 miles
         // What you've earned, and this run's score.
         Progress progress;
         const std::string progress_path =
@@ -1713,6 +1721,7 @@ int main(int argc, char** argv) {
             steering = AssistState{};
             cockpit = CockpitDamage(splitmix64(seed + runs) ^ 0xc0c4u);
             marker = has_upgrade(player_upgrades, Upgrade::Sight);
+            radar_range = kRadarStart;
             score = RunScore{};
             score.earns = !plane_type(player_type).secret;
             tally = RunTally{};
@@ -1913,6 +1922,7 @@ int main(int argc, char** argv) {
             tuning.rules.rederive();
             wof::take_off(world, tuning.rules, 0);
             marker = has_upgrade(player_upgrades, Upgrade::Sight);
+            radar_range = kRadarStart;
             at_base = false;
             previous = world.bodies;
             camera.snap_to(world.bodies[0], tuning.camera, static_cast<float>(world_height()),
@@ -2363,6 +2373,16 @@ int main(int argc, char** argv) {
                                  : settings.zoom == Zoom::Far ? "ZOOM: FAR"
                                                               : "ZOOM: MEDIUM";
                         banner_s = 2.0f;
+                    } else if (game::is_key(settings.keys, Action::RadarRange, e.key.scancode)) {
+                        // Only the jet has a radar.
+                        if (plane_type(world.bodies[0].type).panel == PanelKind::Jet) {
+                            radar_range = (radar_range + 1) % static_cast<int>(kRadarMiles.size());
+                            banner =
+                                format("RADAR: %d MILES",
+                                       static_cast<int>(
+                                           kRadarMiles[static_cast<std::size_t>(radar_range)]));
+                            banner_s = 2.0f;
+                        }
                     } else if (game::is_key(settings.keys, Action::SwitchHeavy, e.key.scancode)) {
                         switch_pressed = true;
                     } else if (game::is_key(settings.keys, Action::NextWave, e.key.scancode)) {
@@ -2637,6 +2657,11 @@ int main(int argc, char** argv) {
             gauges.clock_m = clock.minute;
             gauges.targeting = settings.targeting;
             gauges.auto_holding = auto_holding;
+            if (gauges.panel == PanelKind::Jet) {
+                gauges.radar = radar_picture(world, 0, settings.targeting ? lock.body : -1,
+                                             kRadarMiles[static_cast<std::size_t>(radar_range)],
+                                             tuning.rules.scale);
+            }
             if (settings.targeting && plane.outcome == Outcome::Flying) {
                 const AimSolution aim = aim_at(world, tuning.rules, 0, lock.body);
                 gauges.locked = aim.locked;
@@ -2713,7 +2738,8 @@ int main(int argc, char** argv) {
             // the wreck, which keeps twitching under the run's summary.
             const Body& mine = world.bodies.front();
             const bool shot_down = wrecked(mine);
-            cockpit.update(mine, plane_of(tuning.rules, mine).damage, tuning.cockpit);
+            cockpit.update(mine, plane_of(tuning.rules, mine).damage, tuning.cockpit,
+                           plane_type(mine.type).panel);
             cockpit.apply(gauges, tuning.cockpit, settings.cockpit, shot_down);
             gauges.shake = static_cast<std::uint32_t>(
                 shot_mode ? static_cast<std::uint64_t>(world.tick) : SDL_GetTicks() / 16);

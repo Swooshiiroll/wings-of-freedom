@@ -494,12 +494,13 @@ MenuLayout menu_layout(MenuPage page, int view_w, int view_h, bool training,
     if (page == MenuPage::Training) {
         l.row_h = 13.0f; // sixteen rows
     } else if (page == MenuPage::Controls) {
-        l.row_h = 11.0f; // eighteen
+        l.row_h = 11.0f; // nineteen
     }
     l.x = static_cast<float>((view_w - static_cast<int>(l.w)) / 2);
     const float rows_h = static_cast<float>(menu_rows(page, training, preflight)) * l.row_h;
-    // Centred, a little low to leave room for the title above.
-    l.y = static_cast<float>((view_h - static_cast<int>(rows_h)) / 2 + 8);
+    // Centred, a little low to leave room for the title above (less so for the tall controls).
+    const int low = page == MenuPage::Controls ? 4 : 8;
+    l.y = static_cast<float>((view_h - static_cast<int>(rows_h)) / 2 + low);
     if (page == MenuPage::Base) {
         l.y += 30.0f; // room for the sortie's report above
     }

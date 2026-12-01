@@ -35,10 +35,11 @@ enum class Action : std::uint8_t {
     Extinguish, // the fire extinguisher (design/damage.md)
     ZoomIn,     // the play area closer
     ZoomOut,
-    Sos,       // open a closed runway and call the escort (design/base.md)
-    TightTurn, // held with a turn: turn tighter
+    Sos,        // open a closed runway and call the escort (design/base.md)
+    TightTurn,  // held with a turn: turn tighter
+    RadarRange, // the jet's radar: its next range (design/jet_panel.md)
 };
-inline constexpr std::size_t kActions = 16;
+inline constexpr std::size_t kActions = 17;
 [[nodiscard]] const char* action_name(Action a) noexcept; // "Turn left"
 
 inline constexpr int kNoKey = 0;
@@ -62,7 +63,7 @@ inline constexpr int kKeySlots = 2;
 
 // Left/Right turn, Up dive, Down climb, Shift/Ctrl throttle (left and right), Z guns, X heavy,
 // C switch heavy, F extinguisher, N next wave, T next target, = and - (and the keypad's + and -)
-// zoom.
+// zoom, V the radar's range.
 [[nodiscard]] KeyBindings default_keys() noexcept;
 
 // Esc and F1-F12 belong to the menus and developer tools.

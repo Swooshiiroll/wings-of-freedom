@@ -9,6 +9,7 @@ add_library(wof_core STATIC
   canvas.cpp
   dashboard.cpp
   dashboard_art.cpp
+  jet_panel.cpp
   fighter.cpp
   fire.cpp
   fixed_step.cpp
@@ -22,6 +23,7 @@ add_library(wof_core STATIC
   pixel_font.cpp
   plane_rules.cpp
   planes.cpp
+  radar.cpp
   progress.cpp
   raster.cpp
   score.cpp

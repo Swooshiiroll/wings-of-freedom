@@ -427,7 +427,7 @@ TEST_CASE("The F-22 sits with the other fighters: their size and a few flat colo
     std::vector<Rgb8> colours;
     bool glow = false;
     for (const Block& b : plane_model(ModelId::F22)) {
-        if (std::find(colours.begin(), colours.end(), b.colour) == colours.end()) {
+        if (std::none_of(colours.begin(), colours.end(), [&b](Rgb8 c) { return c == b.colour; })) {
             colours.push_back(b.colour);
         }
         glow = glow || b.colour == kSpinnerColour; // the nozzles', as red as a spinner

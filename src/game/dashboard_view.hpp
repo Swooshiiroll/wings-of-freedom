@@ -10,9 +10,10 @@ namespace wof::game {
 
 // Draws the cockpit dashboard across the bottom of the view: painted from its art on a canvas
 // each frame (core/dashboard_art.hpp) and uploaded as one texture, centred, with the panel's
-// colour filling any wider screen. The art is read from assets/dashboard beside the game; a PNG
-// or layout.txt in custom/dashboard takes its place (updates leave that alone). The cockpit
-// damage art is read the same way from assets/damage and custom/damage.
+// colour filling any wider screen. The pre-war art is read from assets/dashboard beside the game
+// and the jet's from assets/dashboard_jet; a PNG or layout.txt in custom/dashboard (or
+// custom/dashboard_jet) takes its place (updates leave that alone). The cockpit damage art is read
+// the same way from assets/damage and custom/damage.
 class DashboardView {
   public:
     // `base` is the game's folder, with its trailing separator.
@@ -31,10 +32,16 @@ class DashboardView {
     void shutdown() noexcept;
 
   private:
+    // One panel's layout and pictures, the damage art among them.
+    struct Art {
+        ArtLayout layout;
+        ArtPictures pictures;
+    };
+
     SDL_Renderer* renderer_;
     SDL_Texture* texture_ = nullptr;
-    ArtLayout layout_;
-    ArtPictures art_;
+    Art war_;
+    Art jet_;
     Canvas canvas_{kPanelW, kPanelH};
     SDL_Texture* canopy_ = nullptr; // painted once for each size
     int canopy_w_ = 0;

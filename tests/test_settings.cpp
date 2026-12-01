@@ -157,3 +157,13 @@ TEST_CASE("Space is the tight turn, and gives way to a key you've already put th
     CHECK(keys_of(old, Action::Guns) == KeyPair{44, 0});
     CHECK(keys_of(old, Action::TightTurn) == KeyPair{0, 0});
 }
+
+TEST_CASE("V steps the radar's range, unless an older file already gave V to something else") {
+    const Settings fresh;
+    CHECK(keys_of(fresh, Action::RadarRange) == KeyPair{25, 0}); // V
+    Settings old;
+    std::string errors;
+    CHECK(from_settings("keys_version = 2\nkey.guns = 25 0\n", old, errors));
+    CHECK(keys_of(old, Action::Guns) == KeyPair{25, 0});
+    CHECK(keys_of(old, Action::RadarRange) == KeyPair{0, 0});
+}

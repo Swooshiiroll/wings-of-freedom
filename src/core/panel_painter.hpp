@@ -1,0 +1,158 @@
+#pragma once
+
+// What the panel painters share (core/dashboard_art.cpp, the pre-war panel; core/jet_panel.cpp,
+// the jet's): the painter over a canvas and its art, the panel's colours, and the pieces both
+// draw. Internal to the painters.
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <numbers>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "core/canvas.hpp"
+#include "core/dashboard_art.hpp"
+#include "core/hash.hpp"
+#include "core/pixel_font.hpp"
+
+namespace wof {
+
+inline constexpr Colour kInk = rgb(230, 226, 204);
+inline constexpr Colour kAccent = rgb(240, 188, 60);
+inline constexpr Colour kWarn = rgb(232, 60, 44);
+inline constexpr Colour kDark = rgb(18, 19, 16);
+
+class Painter {
+  public:
+    Painter(Canvas& c, const ArtLayout& l, const ArtPictures& art) : c_(c), l_(l), art_(art) {}
+
+    // A part where the layout puts it (or shifted from there), if there is one.
+    void image(std::string_view name, int dx = 0, int dy = 0) {
+        const ArtRect* r = l_.find(name);
+        const auto p = art_.find(name);
+        if (r != nullptr && p != art_.end()) {
+            c_.blit(p->second, r->x + dx, r->y + dy);
+        }
+    }
+
+    // A dial's markings in the plane's units: "_de" for metric if there, else "_us" or plain.
+    void markings(const std::string& dial, UnitSystem units) {
+        if (units == UnitSystem::Metric && l_.find(dial + "_markings_de") != nullptr) {
+            image(dial + "_markings_de");
+        } else if (l_.find(dial + "_markings_us") != nullptr) {
+            image(dial + "_markings_us");
+        } else {
+            image(dial + "_markings");
+        }
+    }
+
+    // The gauge the next needles belong to: cracked, they jitter or cut out; shot down, they
+    // hang at `slump_deg`, twitching.
+    void use(const PanelState& s, Gauge g, float slump_deg = 180.0f) {
+        const auto i = static_cast<std::size_t>(g);
+        fault_ = s.fault[i];
+        slump_.reset();
+        if (s.wrecked) {
+            const auto spell = static_cast<int>(s.shake / 6u);
+            const auto twitch =
+                static_cast<float>(hash2(0, static_cast<int>(i), spell, 4) % 7u) - 3.0f;
+            fault_ = {};
+            slump_ = slump_deg + twitch;
+        }
+    }
+    void done() {
+        fault_ = {};
+        slump_.reset();
+    }
+    [[nodiscard]] const GaugeFault& fault() const noexcept { return fault_; }
+
+    // A needle about a dial's middle: as long as its part reaches above it, two pixels wide if
+    // the part is, with a short tail.
+    void needle(std::string_view name, const ArtRect& dial, float angle) {
+        const ArtRect* r = l_.find(name);
+        if (r == nullptr || fault_.blank) {
+            return;
+        }
+        if (slump_) {
+            angle = *slump_;
+            *slump_ -= 65.0f; // a second needle hangs apart from the first
+        } else {
+            angle += fault_.jitter_deg;
+        }
+        const float length = dial.cy() - static_cast<float>(r->y);
+        const Colour colour = l_.colour(name);
+        const Point tip = polar(dial, angle, length);
+        const Point tail = polar(dial, angle + 180.0f, length * 0.2f);
+        c_.line(tail.x, tail.y, tip.x, tip.y, colour);
+        if (r->w >= 2) {
+            const Point side = polar(dial, angle + 90.0f, 1.0f);
+            c_.line(side.x, side.y, tip.x, tip.y, colour);
+        }
+    }
+
+    [[nodiscard]] static Point polar(const ArtRect& dial, float angle, float radius) {
+        const float a = angle * std::numbers::pi_v<float> / 180.0f;
+        return {dial.cx() + std::sin(a) * radius, dial.cy() - std::cos(a) * radius};
+    }
+
+    void text_at(float cx, float cy, std::string_view words, Colour colour) {
+        c_.text_centred(cx, static_cast<int>(std::floor(cy)) - kGlyphH / 2, words, colour);
+    }
+
+    // A picture centred at (cx, cy), leaving alone any pixel inside the `keep` rectangles.
+    void stamp(std::string_view name, int cx, int cy, const std::vector<ArtRect>& keep = {}) {
+        const auto found = art_.find(name);
+        if (found == art_.end()) {
+            return;
+        }
+        const Picture& p = found->second;
+        for (int row = 0; row < p.h; ++row) {
+            for (int col = 0; col < p.w; ++col) {
+                const int x = cx - p.w / 2 + col;
+                const int y = cy - p.h / 2 + row;
+                const bool kept = std::any_of(keep.begin(), keep.end(), [x, y](const ArtRect& r) {
+                    return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
+                });
+                const Colour c =
+                    p.pixels[static_cast<std::size_t>(row) * static_cast<std::size_t>(p.w) +
+                             static_cast<std::size_t>(col)];
+                if (!kept && (c >> 24u) != 0u) {
+                    c_.set(x, y, c);
+                }
+            }
+        }
+    }
+
+    Canvas& canvas() { return c_; }
+    const ArtLayout& layout() const { return l_; }
+    ArtRect rect(std::string_view name) const {
+        const ArtRect* r = l_.find(name);
+        return r != nullptr ? *r : ArtRect{};
+    }
+
+  private:
+    Canvas& c_;
+    const ArtLayout& l_;
+    const ArtPictures& art_;
+    GaugeFault fault_;
+    std::optional<float> slump_;
+};
+
+// The plane's wireframe in "damage_background", each part shaded by what's left of it, and the
+// pilot's light.
+void damage_diagram(const PanelState& s, Painter& p);
+
+// Words as a broken LCD shows them (shot down): jittering, doubled, torn and flickering.
+void broken_words(Canvas& c, const ArtRect& strip, std::string_view words, Colour colour,
+                  std::uint32_t shake);
+
+// The bare panel's damage pictures: a bullet hole or torn metal.
+[[nodiscard]] std::string panel_picture(bool tear, int variant);
+
+// The jet's glass cockpit (core/jet_panel.cpp).
+void paint_jet_panel(Painter& p, const PanelState& s);
+
+} // namespace wof

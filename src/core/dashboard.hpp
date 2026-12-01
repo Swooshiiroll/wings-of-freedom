@@ -10,6 +10,7 @@
 #include "core/colour.hpp"
 #include "core/damage.hpp"
 #include "core/planes.hpp"
+#include "core/radar.hpp"
 #include "core/units.hpp"
 
 namespace wof {
@@ -69,9 +70,10 @@ enum class Gauge : std::uint8_t {
     Clock,
     Ammo,
     Bombs,
-    Runway // the runway timer dial (design/base.md)
+    Runway, // the runway timer dial (design/base.md)
+    Radar   // the jet's scope (design/jet_panel.md)
 };
-inline constexpr int kGauges = 14;
+inline constexpr int kGauges = 15;
 inline constexpr int kCrackVariants = 4;
 
 // How a cracked gauge misbehaves this tick.
@@ -143,7 +145,27 @@ struct PanelState {
     bool sos_used = false;        // closed with no SOS left: red
     bool wrecked = false;         // shot down: everything smashed
     std::uint32_t shake = 0;      // the wreck's twitching, which runs on when the world stops
+    // The jet's panel (design/jet_panel.md).
+    PanelKind panel = PanelKind::PreWar;
+    float bank_deg = 0.0f;
+    std::array<bool, 2> engine_burning{};
+    RadarPicture radar;
 };
+
+// Speed in knots, the jet's tape.
+[[nodiscard]] float knots_of(float mph) noexcept;
+// Speed against sound's at a height: sound does 761 mph at sea level, falling to 660 mph at
+// 36,089 ft and above.
+[[nodiscard]] float mach_of(float mph, float height_ft) noexcept;
+
+// What the jet's warnings screen lists, worst first: Warning (red) or Notice (amber).
+struct Caution {
+    std::string text;
+    Tone tone = Tone::Warning;
+
+    friend bool operator==(const Caution&, const Caution&) = default;
+};
+[[nodiscard]] std::vector<Caution> cautions_of(const PanelState& s);
 
 // The targeting needles' place across the dial, -1..1, for a turn or pitch needed (full at
 // `full_deg`), spread out near the middle where it matters.

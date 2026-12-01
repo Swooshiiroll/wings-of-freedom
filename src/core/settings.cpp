@@ -10,7 +10,7 @@ namespace {
 constexpr std::array<const char*, kActions> kFileNames = {
     "turn_left", "turn_right", "dive",         "climb",      "throttle_up", "throttle_down",
     "guns",      "heavy",      "switch_heavy", "next_wave",  "next_target", "extinguish",
-    "zoom_in",   "zoom_out",   "sos",          "tight_turn",
+    "zoom_in",   "zoom_out",   "sos",          "tight_turn", "radar_range",
 };
 
 constexpr int kMaxScancode = 511;
@@ -220,6 +220,8 @@ const char* action_name(Action a) noexcept {
         return "SOS";
     case Action::TightTurn:
         return "Tight turn";
+    case Action::RadarRange:
+        return "Radar range";
     }
     return "?";
 }
@@ -242,6 +244,7 @@ KeyBindings default_keys() noexcept {
     k[static_cast<std::size_t>(Action::ZoomOut)] = {45, 86};        // - and keypad -
     k[static_cast<std::size_t>(Action::Sos)] = {19, kNoKey};        // P
     k[static_cast<std::size_t>(Action::TightTurn)] = {44, kNoKey};  // Space
+    k[static_cast<std::size_t>(Action::RadarRange)] = {25, kNoKey}; // V
     return k;
 }
 

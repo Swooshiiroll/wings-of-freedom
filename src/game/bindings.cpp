@@ -12,7 +12,7 @@ static_assert(SDL_SCANCODE_LEFT == 80 && SDL_SCANCODE_RIGHT == 79 && SDL_SCANCOD
               SDL_SCANCODE_C == 6 && SDL_SCANCODE_F == 9 && SDL_SCANCODE_LSHIFT == 225 &&
               SDL_SCANCODE_RSHIFT == 229 && SDL_SCANCODE_LCTRL == 224 &&
               SDL_SCANCODE_RCTRL == 228 && SDL_SCANCODE_N == 17 && SDL_SCANCODE_T == 23 &&
-              SDL_SCANCODE_SPACE == 44);
+              SDL_SCANCODE_SPACE == 44 && SDL_SCANCODE_V == 25);
 
 namespace {
 

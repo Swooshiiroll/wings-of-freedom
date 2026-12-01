@@ -52,8 +52,9 @@ class CockpitDamage {
   public:
     explicit CockpitDamage(std::uint64_t seed = 0) noexcept : rng_(seed) {}
 
-    // Adds marks as the damage grows; a mended plane's are cleared.
-    void update(const Body& b, const DamageParams& d, const CockpitParams& p);
+    // Adds marks as the damage grows; a mended plane's are cleared. `panel`: where they can land.
+    void update(const Body& b, const DamageParams& d, const CockpitParams& p,
+                PanelKind panel = PanelKind::PreWar);
 
     // Puts the marks and their faults on the panel's readings (`s.tick` times the faults), or,
     // shot down, wrecks it.
@@ -69,6 +70,7 @@ class CockpitDamage {
     float share_ = 0.0f;
     // Each gauge's last good reading, which it shows while stuck.
     std::array<std::array<float, 3>, kGauges> held_{};
+    RadarPicture held_radar_;
 };
 
 } // namespace wof
