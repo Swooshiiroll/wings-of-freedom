@@ -33,12 +33,12 @@ struct FlightParams {
     float sink_max_deg = 25.0f;
     float turn_rate_deg_s = 100.0f; // at the best turn speed; slower above and below it
     float best_turn_u_s = 110.0f;
-    float throttle_per_s = 0.5f;   // Shift/Ctrl: share of full throttle per second
-    float stall_u_s = 55.0f;       // the stall speed, wings level and flaps up
-    float stall_margin_u_s = 8.0f; // a stall ends this far above it, and hands off holds this
-    float stall_warn_u_s = 6.41f;  // the warning starts this far above it
-    float flap_stall_share = 1.0f; // flaps fitted: the stall speed times this once you're slow
-    float stall_nose_deg = -30.0f; // a stall drops the nose toward this
+    float throttle_per_s = 0.5f;         // Shift/Ctrl: share of full throttle per second
+    float stall_u_s = 55.0f;             // the stall speed, wings level and flaps up
+    float stall_margin_u_s = 8.0f;       // a stall ends this far above it, and hands off holds this
+    float stall_warn_u_s = 6.41f;        // the warning starts this far above it
+    float flap_stall_share = 1.0f;       // flaps fitted: the stall speed times this
+    float stall_nose_deg = -30.0f;       // a stall drops the nose toward this
     float stall_nose_rate_deg_s = 60.0f; // at up to this rate,
     float stall_ease_s = 0.5f;           // easing into it over this long,
     float stall_fall_share = 0.7f;       // and falls at this share of gravity's pull
@@ -84,8 +84,8 @@ struct Aero {
 [[nodiscard]] float drag(const Aero& a, const FlightParams& p, float v) noexcept;
 
 // The stall speed with the wings at this bank at this speed (design/flight.md, Stall speed): a
-// turn's load, 1 / cos(bank), raises it by its square root, and fitted flaps lower it as you slow.
-[[nodiscard]] float stall_speed_at(const FlightParams& p, float bank_deg, float speed) noexcept;
+// turn's load, 1 / cos(bank), raises it by its square root, and fitted flaps lower it.
+[[nodiscard]] float stall_speed_at(const FlightParams& p, float bank_deg) noexcept;
 // A plane's stall speed now.
 [[nodiscard]] float stall_speed(const Body& b, const FlightParams& p) noexcept;
 // Close to stalling: flying, not stalled yet, and within the warning's margin of it.

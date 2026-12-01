@@ -30,7 +30,7 @@ Event down(int who) {
 
 } // namespace
 
-TEST_CASE("Flaps cut the stall speed of the planes that came without them, once you're slow") {
+TEST_CASE("Flaps cut the stall speed of the planes that came without them, at any speed") {
     const Rules r;
     for (const Nation nation : {Nation::US, Nation::Germany}) {
         const FighterTree tree = fighter_tree(nation);
@@ -45,12 +45,11 @@ TEST_CASE("Flaps cut the stall speed of the planes that came without them, once 
             };
             const FlightParams stock = fit(0);
             const FlightParams flapped = fit(upgrade_bit(Upgrade::Flaps));
-            const float fast = stock.max_level_u_s;
-            const float slow = stock.stall_u_s;
             const float share = takes_flaps(id) ? 0.89f : 1.0f;
-            CHECK(stall_speed_at(flapped, 0.0f, slow) == doctest::Approx(stock.stall_u_s * share));
-            // Fast, they're still up.
-            CHECK(stall_speed_at(flapped, 0.0f, fast) == doctest::Approx(stock.stall_u_s));
+            CHECK(stall_speed_at(flapped, 0.0f) == doctest::Approx(stock.stall_u_s * share));
+            // In a turn too.
+            CHECK(stall_speed_at(flapped, 60.0f) ==
+                  doctest::Approx(stall_speed_at(stock, 60.0f) * share));
             CHECK(flapped.stall_u_s == stock.stall_u_s);
         }
     }
@@ -60,8 +59,7 @@ TEST_CASE("Flaps cut the stall speed of the planes that came without them, once 
                                        r.damage, r.scale, r.upgrade)
                                  .flight;
     CHECK(mph_of(p26.stall_u_s, r.scale) == doctest::Approx(79.0f));
-    CHECK(mph_of(stall_speed_at(p26, 0.0f, p26.stall_u_s), r.scale) ==
-          doctest::Approx(70.3f).epsilon(0.005));
+    CHECK(mph_of(stall_speed_at(p26, 0.0f), r.scale) == doctest::Approx(70.3f).epsilon(0.005));
 }
 
 TEST_CASE("Flaps are bought like any upgrade, and a factory plane has nothing to buy") {

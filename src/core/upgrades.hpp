@@ -92,7 +92,7 @@ struct UpgradeParams {
     float armour_pilot = 0.5f;    // the share of hits on the pilot that armour lets through
     float sealed_leak = 0.5f;     // the share of a fuel leak a sealed tank lets through (P-36)
     float ammo_step = 0.5f;       // more rounds for each of your guns, per ammunition upgrade
-    float flap_stall = 0.89f;     // flaps: the stall speed times this once you're slow
+    float flap_stall = 0.89f;     // flaps: the stall speed times this
 
     friend constexpr bool operator==(const UpgradeParams&, const UpgradeParams&) = default;
 };

@@ -83,8 +83,9 @@ pilot fires, the guns upgrade's too) and **Extra ammo boxes** (double in all; ne
 No cost in flight.
 
 **Flaps** (owner, 2026-12-01), for the planes that came without them: the P-12E, P-26A, Ar 65E and
-He 51B. They come down by themselves as you slow (from 1.4 times the stall speed, fully by 1.25)
-and cut the stall speed by **11%** (`upgrade.flap_stall`), with no key and no drag. The P-26A's were
+He 51B. Fitted, they always work (owner, 2026-12-01): the stall speed is **11%** lower
+(`upgrade.flap_stall`) at any speed, turns included, with no key and no drag, and the dial's red arc
+sits lower from the start. The P-26A's were
 a real retrofit (R); on the others they're a field mod (F). The P-36A and Bf 109B had them from the
 factory, already counted in their stall speeds, and show them as **Factory**. That's eleven a plane.
 

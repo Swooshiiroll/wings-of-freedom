@@ -127,22 +127,17 @@ float glide_drag(const Aero& a, const FlightParams& p, float v) noexcept {
     return std::min(resist, most);
 }
 
-float stall_speed_at(const FlightParams& p, float bank_deg, float speed) noexcept {
+float stall_speed_at(const FlightParams& p, float bank_deg) noexcept {
     // A level turn at this bank loads the wings 1 / cos(bank): the stall speed rises by the
-    // square root of that. No turn here is steeper than a tight one's bank.
+    // square root of that. No turn here is steeper than a tight one's bank. Fitted flaps lower it
+    // at any speed.
     const float most = std::clamp(p.tight_bank_deg, 0.0f, 75.0f);
     const float bank = std::min(std::abs(bank_deg), most) * kDegToRad;
-    const float clean = p.stall_u_s / std::sqrt(std::cos(bank));
-    if (p.flap_stall_share >= 1.0f) {
-        return clean;
-    }
-    // Flaps come down by themselves as you slow: from 1.4 times the stall speed, fully by 1.25.
-    const float up = std::clamp((speed / std::max(1.0f, clean) - 1.25f) / 0.15f, 0.0f, 1.0f);
-    return clean * (p.flap_stall_share + (1.0f - p.flap_stall_share) * up);
+    return p.stall_u_s * std::min(1.0f, p.flap_stall_share) / std::sqrt(std::cos(bank));
 }
 
 float stall_speed(const Body& b, const FlightParams& p) noexcept {
-    return stall_speed_at(p, b.bank_deg, b.speed_u_s);
+    return stall_speed_at(p, b.bank_deg);
 }
 
 bool stall_warning(const Body& b, const FlightParams& p) noexcept {

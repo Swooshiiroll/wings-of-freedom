@@ -51,7 +51,7 @@ The lines below are in the order built; later ones replace earlier ones.
 - Turning follows the bank: the plane rolls into a turn and out of it, and reversing passes through level first.
 - Flying is built around stall speed: hands off at low or no power the nose stays level and then sinks gently just above the stall instead of stalling (engine stopped: 7 to 8 forward per 1 down); turns raise the stall speed (7% in a turn, 41% in a tight one); the STALL light flashes and the view shakes from 10 mph above it; and a stall drops more softly. `tuning.txt` is format 20.
 - The airspeed dial marks your stall speed: a red arc up to it and amber just above, moving up in turns.
-- A **Flaps** upgrade (400 points) for the P-12E, P-26A, Ar 65E and He 51B: they drop by themselves as you slow and cut the stall speed by 11%. The P-36A and Bf 109B had them from the factory. The P-26A now stalls at 79 mph without them (70 with).
+- A **Flaps** upgrade (400 points) for the P-12E, P-26A, Ar 65E and He 51B: they cut the stall speed by 11% at any speed, with nothing to press. The P-36A and Bf 109B had them from the factory. The P-26A now stalls at 79 mph without them (70 with).
 - Fixed: Hard auto-targeting takes hold again while you steer onto a target; hold a key away from the target to take the plane back.
 - What's hidden on the plane screen is now shaped like the real thing, with depth to it, at its true size.
 - Planes going down spin more gently, winding up as they go; they arc down under their own momentum and point the way they're seen to travel. A lost wing spirals; a lost tail tumbles and swings round. `tuning.txt` is format 20.
@@ -116,3 +116,4 @@ The lines below are in the order built; later ones replace earlier ones.
 - Board and workflow page links.
 - The Space turn is now called **Maneuver**, and while you hold it the plane rolls twice as fast, so swapping sides is quicker. `tuning.txt` is format 23.
 - A fourth Auto-leveling choice, **Assist + Glide**: like Assisted, and when you're slow or the engine stops it takes the nose from any angle and flies the gentle glide.
+- The airspeed dial's red and amber stall marks are half as thick.

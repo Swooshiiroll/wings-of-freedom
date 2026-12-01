@@ -501,11 +501,11 @@ TEST_CASE("Holding Maneuver rolls twice as fast, so swapping sides takes half as
 
 TEST_CASE("A turn raises the stall speed by the square root of its load") {
     const FlightParams p;
-    const float level = stall_speed_at(p, 0.0f, 100.0f);
+    const float level = stall_speed_at(p, 0.0f);
     CHECK(level == doctest::Approx(p.stall_u_s));
-    CHECK(stall_speed_at(p, 30.0f, 100.0f) == doctest::Approx(level * 1.0746f).epsilon(0.001));
-    CHECK(stall_speed_at(p, -60.0f, 100.0f) == doctest::Approx(level * 1.4142f).epsilon(0.001));
-    CHECK(stall_speed_at(p, 90.0f, 100.0f) == stall_speed_at(p, 60.0f, 100.0f));
+    CHECK(stall_speed_at(p, 30.0f) == doctest::Approx(level * 1.0746f).epsilon(0.001));
+    CHECK(stall_speed_at(p, -60.0f) == doctest::Approx(level * 1.4142f).epsilon(0.001));
+    CHECK(stall_speed_at(p, 90.0f) == stall_speed_at(p, 60.0f));
     // Banked tight and slower than that, a plane that was flying stalls.
     const Aero a = aero_of(p);
     Body b = airborne(level * 1.2f, 0.5f);
