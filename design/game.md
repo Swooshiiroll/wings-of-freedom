@@ -49,8 +49,8 @@ from it: all art, sound and code are original.
   | W / S | Dive / climb |
   | Shift / Ctrl | Throttle up / down |
   | F | Guns |
-  | Space | Release the selected heavy weapon (bombs, rockets, missiles) |
-  | Tab | Switch heavy weapon |
+  | X | Release the selected heavy weapon (bombs, rockets, missiles) |
+  | C | Switch heavy weapon |
   | N | Next wave, once it's offered (a wave still up after 3 minutes) |
   | T | Next target on the targeting gauge |
 
@@ -66,7 +66,7 @@ The details for v0.1 are in `flight.md`.
   - **Strict:** you must match its height closely.
   - **Auto-aim in height:** shots angle up or down toward a target ahead of you.
 - **You judge other planes' heights by their shadows only.** There are no height markers.
-- **Bombs fall** from your height and speed. The **impact marker** (a crosshair where the bomb
+- **Bombs fall** from your height and speed. The **impact marker** (a white ring where the bomb
   would land) is an **upgrade**; without it, you aim by your shadow.
 
 ## Damage
@@ -98,6 +98,9 @@ The plane has four parts that take hits: engine, wings, fuselage and pilot.
 later.
 
 ### Base visits during a round
+
+Escalation has its own version, agreed later and built (`base.md`): landing gives full service,
+and the battle waits. What follows is Strike's, still to be designed in full.
 
 Flying off the south edge mid-round takes you to base. **The battle goes on** while you are there.
 

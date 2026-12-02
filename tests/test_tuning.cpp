@@ -88,16 +88,50 @@ TEST_CASE("An old tuning file's stand-in keys are reported, and the rest still l
 
 TEST_CASE("The file says its format; files from before real planes are format 1") {
     const std::string text = to_tuning(Tuning{});
-    CHECK(text.find("format = 6\n") != std::string::npos);
+    CHECK(text.find("format = 26\n") != std::string::npos);
+    CHECK(text.find("look.fuel_blink_slow_hz = 1\n") != std::string::npos);
+    CHECK(text.find("look.fuel_blink_fast_hz = 6\n") != std::string::npos);
+    CHECK(text.find("look.wag_quiver_px = 1.5\n") != std::string::npos);
+    CHECK(text.find("look.wag_quiver_hz = 1.4\n") != std::string::npos);
+    CHECK(text.find("look.wag_overshoot = 0.25\n") != std::string::npos);
+    CHECK(text.find("look.wag_settle_s = 0.5\n") != std::string::npos);
+    CHECK(text.find("damage.fall_wing_turn_deg_s = 14\n") != std::string::npos);
+    CHECK(text.find("damage.fall_wing_roll_deg_s = 120\n") != std::string::npos);
+    CHECK(text.find("damage.fall_tail_yaw_deg_s = 60\n") != std::string::npos);
+    CHECK(text.find("damage.fall_engine_pitch_deg") == std::string::npos);
+    CHECK(text.find("upgrade.engine_speed = 1.1\n") != std::string::npos);
+    CHECK(text.find("upgrade.ammo_step = 0.5\n") != std::string::npos);
+    CHECK(text.find("base.closed_s = 120\n") != std::string::npos);
+    CHECK(text.find("score.tier_untouched = 0.5\n") != std::string::npos);
+    CHECK(text.find("cockpit.mark_step = 0.08\n") != std::string::npos);
+    CHECK(text.find("autotarget.slight_strength = 0.25\n") != std::string::npos);
     CHECK(tuning_format(text) == kTuningFormat);
     CHECK(tuning_format("# old\ncamera.lead_u = 40\nflight.ceiling_u = 240\n") == 1);
     CHECK(tuning_format("") == 1);
     // alpha.5's file (format 2) is older too, so it's set aside.
     CHECK(tuning_format("format = 2\nscale.tank_s_per_hour = 133.33\n") == 2);
     CHECK(2 < kTuningFormat);
-    CHECK(3 < kTuningFormat); // alpha.9's too
-    CHECK(4 < kTuningFormat); // v0.1.0-pre's too
-    CHECK(5 < kTuningFormat); // and pre.3's
+    CHECK(3 < kTuningFormat);  // alpha.9's too
+    CHECK(4 < kTuningFormat);  // v0.1.0-pre's too
+    CHECK(5 < kTuningFormat);  // and pre.3's
+    CHECK(6 < kTuningFormat);  // and pre.4's to pre.9's
+    CHECK(7 < kTuningFormat);  // and pre.10's to pre.18's
+    CHECK(8 < kTuningFormat);  // and pre.19's to pre.25's
+    CHECK(10 < kTuningFormat); // and pre.28's to pre.33's (the smaller ammunition tiers)
+    CHECK(11 < kTuningFormat); // and pre.34's on (the weaker engine upgrade)
+    CHECK(12 < kTuningFormat); // and pre.42's (the old hit table)
+    CHECK(13 < kTuningFormat); // and pre.43's (the surer fires)
+    CHECK(14 < kTuningFormat); // and pre.46's (the weaker limp mode)
+    CHECK(15 < kTuningFormat); // and pre.48's (the later gauge faults)
+    CHECK(17 < kTuningFormat); // and pre.52's (the slower stall nose drop)
+    CHECK(18 < kTuningFormat); // and pre.53's (the draggier planes)
+    CHECK(19 < kTuningFormat); // and pre.55's (the old crash falls)
+    CHECK(20 < kTuningFormat); // and pre.56's (the old stall rules)
+    CHECK(21 < kTuningFormat); // and pre.57's (the tight wing spiral)
+    CHECK(22 < kTuningFormat); // and pre.58's (no Maneuver roll)
+    CHECK(text.find("flight.level_power = ") != std::string::npos);
+    CHECK(text.find("damage.enemy_engine_share = 0.625\n") != std::string::npos);
+    CHECK(text.find("hit.behind.tail = 25\n") != std::string::npos);
     CHECK(text.find("flight.height_share = ") != std::string::npos);
     Tuning t;
     std::string errors;
@@ -107,8 +141,9 @@ TEST_CASE("The file says its format; files from before real planes are format 1"
 
 TEST_CASE("Each plane's own flight numbers aren't in the file: they come from its real stats") {
     const std::string text = to_tuning(Tuning{});
-    for (const char* gone : {"flight.max_level_u_s", "flight.turn_rate_deg_s", "flight.stall_u_s",
-                             "flight.tank_s", "flight.best_glide_u_s", "weapon.rounds"}) {
+    for (const char* gone :
+         {"flight.max_level_u_s", "flight.turn_rate_deg_s", "flight.stall_u_s", "flight.tank_s",
+          "flight.best_glide_u_s", "flight.glide_ratio", "flight.glide_drag", "weapon.rounds"}) {
         CAPTURE(gone);
         CHECK(text.find(gone) == std::string::npos);
     }

@@ -152,6 +152,27 @@ TEST_CASE("German planes get the German markings") {
     CHECK(corner(p.paint(s), "airspeed_markings_de") == p.own["airspeed_markings_de"]);
 }
 
+TEST_CASE("The airspeed dial marks the stall speed: red up to it, amber above") {
+    const Painted p;
+    const ArtRect face = *p.layout.find("airspeed_face");
+    const Colour red = rgb(232, 60, 44);
+    const Colour amber = rgb(240, 188, 60);
+    PanelState s;
+    const Canvas none = p.paint(s);
+    CHECK(count(none, red, face) == 0);
+    CHECK(count(none, amber, face) == 0);
+    s.stall_mph = 100.0f;
+    s.stall_warn_mph = 60.0f;
+    const Canvas slow = p.paint(s);
+    CHECK(count(slow, red, face) > 0);
+    CHECK(count(slow, amber, face) > 0);
+    s.stall_mph = 200.0f; // a tighter turn, a longer red arc
+    CHECK(count(p.paint(s), red, face) > count(slow, red, face));
+    // It's on the left of the dial, where the low speeds are.
+    const ArtRect right{face.x + face.w / 2, face.y, face.w / 2, face.h};
+    CHECK(count(slow, red, right) == 0);
+}
+
 TEST_CASE("Warning lights go on with their warnings") {
     const Painted p;
     PanelState s;
@@ -171,6 +192,57 @@ TEST_CASE("Warning lights go on with their warnings") {
     CHECK(shows("lamp_engine", "_on"));
     CHECK(shows("lamp_edge", "_on"));
     CHECK(shows("lamp_fuel", "_off"));
+
+    // Close to a stall, its light flashes: on and off every 8 ticks.
+    s.stall = false;
+    s.stall_warning = true;
+    s.tick = 0;
+    CHECK(shows("lamp_stall", "_on"));
+    s.tick = 8;
+    CHECK(shows("lamp_stall", "_off"));
+
+    // Low fuel keeps the FUEL light on; a leak blinks it, once a second at the least.
+    s.stall_warning = false;
+    s.low_fuel = true;
+    s.tick = 30;
+    CHECK(shows("lamp_fuel", "_on"));
+    s.leak_blink_hz = 1.0f;
+    s.tick = 0;
+    CHECK(shows("lamp_fuel", "_on"));
+    s.tick = 30;
+    CHECK(shows("lamp_fuel", "_off"));
+    s.tick = 60;
+    CHECK(shows("lamp_fuel", "_on"));
+}
+
+TEST_CASE(
+    "The status lamps are flat bars and the runway lamp a bigger bulb, all clear of the dials") {
+    const ArtLayout l = shipped();
+    for (const char* name : {"stall", "engine", "fuel", "edge", "down", "blast"}) {
+        for (const char* state : {"_on", "_off"}) {
+            const std::string part = std::string("lamp_") + name + state;
+            CAPTURE(part);
+            REQUIRE(l.find(part) != nullptr);
+            CHECK(l.find(part)->w == 15);
+            CHECK(l.find(part)->h == 6);
+        }
+    }
+    const auto apart = [](const ArtRect& a, const ArtRect& b) {
+        return a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y;
+    };
+    for (const char* colour : {"green", "yellow", "red"}) {
+        const std::string part = std::string("runway_lamp_") + colour;
+        CAPTURE(part);
+        REQUIRE(l.find(part) != nullptr);
+        const ArtRect bulb = *l.find(part);
+        CHECK(bulb.w == 12);
+        CHECK(bulb.h == 12);
+        for (const char* other :
+             {"target_face", "tach_face", "runway_face", "message_background"}) {
+            CAPTURE(other);
+            CHECK(apart(bulb, *l.find(other)));
+        }
+    }
 }
 
 TEST_CASE("Six bomb lights fit in their box, lit while the bomb is aboard") {
@@ -218,7 +290,31 @@ TEST_CASE("The targeting dial shows its range and green rim only with a target")
     const Painted p;
     const ArtRect dial = *p.layout.find("target_face");
     PanelState s;
-    CHECK(count(p.paint(s), p.own.at("target_face"), dial) == 0); // gauge off: nothing there
+    // Aid off: the dial and its ring stay, with LEAD above the ring and OFF below it.
+    const ArtRect ring = *p.layout.find("target_ring");
+    const Colour words = rgb(230, 226, 204);
+    const ArtRect above{ring.x - 16, ring.y - 8, ring.w + 32, 7};
+    const ArtRect below{ring.x - 4, ring.y + ring.h + 1, ring.w + 8, 7};
+    const Canvas off = p.paint(s);
+    CHECK(count(off, p.own.at("target_face"), dial) > 0);
+    CHECK(p.middle(off, "target_ring") == p.own.at("target_ring"));
+    CHECK(count(off, words, above) > 30);
+    CHECK(count(off, words, below) > 12);
+    // No needles or range, whatever the lock says: the same dial with an enemy as without.
+    PanelState with_enemy;
+    with_enemy.locked = true;
+    with_enemy.aim_turn_deg = 20.0f;
+    with_enemy.target_ft = 480.0f;
+    with_enemy.on_target = true;
+    const Canvas same = p.paint(with_enemy);
+    int differ = 0;
+    for (int y = dial.y; y < dial.y + dial.h; ++y) {
+        for (int x = dial.x; x < dial.x + dial.w; ++x) {
+            differ += same.at(x, y) == off.at(x, y) ? 0 : 1;
+        }
+    }
+    CHECK(differ == 0);
+    CHECK(count(off, p.layout.colour("target_needle_pitch"), dial) == 0);
     s.targeting = true;
     const ArtRect under{static_cast<int>(dial.cx()) - 6, static_cast<int>(dial.cy()) + 9, 12, 7};
     const Colour ink = rgb(230, 226, 204);
@@ -231,25 +327,59 @@ TEST_CASE("The targeting dial shows its range and green rim only with a target")
     CHECK(count(p.paint(s), p.own.at("target_hit_rim"), dial) > 0);
 }
 
+TEST_CASE("The targeting dial's LEAD reads AUTO while auto-targeting holds") {
+    Painted p;
+    p.without({"target_face", "target_ring"});
+    const ArtRect lead = *p.layout.find("target_lead");
+    const Colour amber = p.layout.colour("target_lead");
+    PanelState s;
+    s.targeting = true;
+    s.locked = true;
+    s.lead = true;
+    CHECK(count(p.paint(s), p.own.at("target_lead"), lead) > 0);
+    s.auto_holding = true;
+    const Canvas c = p.paint(s);
+    CHECK(count(c, p.own.at("target_lead"), lead) == 0); // AUTO in its place,
+    CHECK(count(c, amber, lead) > 20);                   // in its amber
+}
+
 TEST_CASE("The damage diagram fills the body with the fuselage's colour; the pilot has a light") {
     const Painted p;
     const ArtRect box = *p.layout.find("damage_background");
     const ArtRect light = *p.layout.find("damage_pilot_light");
     PanelState s;
-    const auto pixels = [&](Stage stage) { return count(p.paint(s), stage_tint(stage), box); };
-    const int whole = pixels(Stage::Ok);
+    const auto pixels = [&](float health) { return count(p.paint(s), damage_tint(health), box); };
+    const auto set = [&s](Part part, float h) { s.health[static_cast<std::size_t>(part)] = h; };
+    const int whole = pixels(1.0f);
     CHECK(whole > 150); // a filled body, not just outlines
-    s.stages[static_cast<std::size_t>(Part::Fuselage)] = Stage::Critical;
-    const int body = pixels(Stage::Critical);
-    CHECK(body > 60);
-    CHECK(pixels(Stage::Ok) < whole - 60);
-    s.stages[static_cast<std::size_t>(Part::Fuselage)] = Stage::Destroyed;
-    CHECK(pixels(Stage::Critical) == 0);
-    s.stages = {};
-    s.stages[static_cast<std::size_t>(Part::Cockpit)] = Stage::Danger;
+    set(Part::Fuselage, 0.1f);
+    CHECK(pixels(0.1f) > 60);
+    CHECK(pixels(1.0f) < whole - 60);
+    set(Part::Fuselage, 0.0f);
+    CHECK(pixels(0.1f) == 0);
+    CHECK(pixels(0.0f) > 60); // gone: the body turns grey, still there
+    set(Part::Fuselage, 1.0f);
+    set(Part::LeftWing, 0.0f);
+    CHECK(pixels(0.0f) > 20); // so does a lost wing
+    set(Part::LeftWing, 1.0f);
+    set(Part::Cockpit, 0.4f);
     const Canvas c = p.paint(s);
-    CHECK(count(c, stage_tint(Stage::Danger), box) == (light.w - 2) * (light.h - 2));
-    CHECK(p.middle(c, "damage_pilot_light") == stage_tint(Stage::Danger));
+    CHECK(count(c, damage_tint(0.4f), box) == (light.w - 2) * (light.h - 2));
+    CHECK(p.middle(c, "damage_pilot_light") == damage_tint(0.4f));
+}
+
+TEST_CASE("Damage shades smoothly from green through yellow and orange to red") {
+    CHECK(damage_tint(1.0f) == rgb(100, 206, 96));
+    CHECK(damage_tint(2.0f / 3.0f) == rgb(236, 214, 70));
+    CHECK(damage_tint(1.0f / 3.0f) == rgb(242, 138, 46));
+    CHECK(damage_tint(0.001f) == rgb(234, 62, 46));
+    CHECK(damage_tint(0.0f) == rgb(112, 112, 112));
+    // Every rifle round on a 40 HP part (5%) changes the colour.
+    for (int hits = 0; hits < 19; ++hits) {
+        CAPTURE(hits);
+        CHECK(damage_tint(1.0f - 0.05f * static_cast<float>(hits)) !=
+              damage_tint(1.0f - 0.05f * static_cast<float>(hits + 1)));
+    }
 }
 
 TEST_CASE("Painting with no art at all still works") {
@@ -257,4 +387,32 @@ TEST_CASE("Painting with no art at all still works") {
     Canvas c(kPanelW, kPanelH);
     paint_panel(c, l, {}, PanelState{});
     CHECK(c.at(10, 10) == l.fill);
+}
+
+TEST_CASE("Needle wag turns the needle and slides the ball; a wreck ignores it") {
+    Painted p;
+    p.without({"airspeed_hub", "turnbank_tube", "turnbank_hub"});
+    const ArtRect dial = *p.layout.find("airspeed_face");
+    const Colour needle = p.layout.colour("airspeed_needle");
+    PanelState s;
+    s.speed_mph = 300.0f; // straight up
+    CHECK(points(p.paint(s), dial, 0.0f, 15.0f, needle));
+    s.wag_deg[static_cast<std::size_t>(Gauge::Airspeed)] = 60.0f;
+    CHECK(points(p.paint(s), dial, 60.0f, 15.0f, needle));
+    CHECK_FALSE(points(p.paint(s), dial, 0.0f, 15.0f, needle));
+
+    const ArtRect tube = *p.layout.find("turnbank_ball");
+    const Colour ball = p.own["turnbank_ball"];
+    const int run = (p.layout.find("turnbank_tube")->w - tube.w) / 2;
+    const Canvas centred = p.paint(PanelState{});
+    CHECK(centred.at(tube.x, tube.y) == ball);
+    PanelState slid;
+    slid.ball_wag = 1.0f;
+    CHECK(p.paint(slid).at(tube.x + run + tube.w - 1, tube.y) == ball);
+    CHECK(p.paint(slid).at(tube.x, tube.y) != ball);
+
+    s.wrecked = true;
+    const Canvas wreck = p.paint(s);
+    s.wag_deg = {};
+    CHECK(p.paint(s).pixels() == wreck.pixels());
 }

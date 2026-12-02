@@ -17,6 +17,8 @@ namespace wof {
 // isometric.
 
 inline constexpr float kHeightPxPerU = 0.4f;
+// A plane's own height is drawn taller than altitude (core/raster.hpp), so it looks solid.
+inline constexpr float kModelHeightPxPerU = 1.2247449f; // sqrt(2) x cos(30°)
 inline constexpr int kHeadings = 32; // plane sprites are drawn at one heading every 11.25 degrees
 
 struct ScreenPt {

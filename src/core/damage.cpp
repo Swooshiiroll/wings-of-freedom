@@ -2,10 +2,13 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <numbers>
 
+#include "core/hash.hpp"
 #include "core/iso.hpp"
 
 namespace wof {
@@ -15,20 +18,72 @@ namespace {
     return max_hp > 0.0f ? std::clamp(hp / max_hp, 0.0f, 1.0f) : 0.0f;
 }
 
-void go_down(Body& b, Outcome cause, float spin) noexcept {
-    if (b.damage.going_down) {
+// The share of a full tank a holed fuselage leaks each second.
+[[nodiscard]] float fuel_leak_per_s(const Damage& m, const DamageParams& d) noexcept {
+    if (m.fuselage <= 0.0f) {
+        return 0.0f;
+    }
+    return (1.0f - share(m.fuselage, d.fuselage_hp)) / std::max(1.0f, d.leak_tank_s);
+}
+
+// How violent a fall is: worse damage takes over; between a wing and the tail the first stays.
+[[nodiscard]] int severity(Fall f) noexcept {
+    switch (f) {
+    case Fall::None:
+        return 0;
+    case Fall::Engine:
+        return 1;
+    case Fall::Pilot:
+        return 2;
+    case Fall::Wing:
+    case Fall::Tail:
+        return 3;
+    }
+    return 0;
+}
+
+void go_down(Body& b, Fall fall, Outcome cause, float spin) noexcept {
+    Damage& m = b.damage;
+    if (severity(fall) <= severity(m.fall)) {
         return;
     }
-    b.damage.going_down = true;
-    b.damage.cause = cause;
-    b.damage.spin = spin;
+    if (!m.going_down) {
+        m.going_down = true;
+        m.cause = cause;
+        m.course_deg = b.heading_deg;
+        m.dive_deg = b.pitch_deg;
+        m.nose_deg = b.pitch_deg;
+    } else if (m.cause != Outcome::PilotKilled) {
+        m.cause = cause; // a killed pilot stays killed
+    }
+    if (fall == Fall::Tail) {
+        b.pitch_deg = m.nose_deg; // the tumble starts from the attitude it's drawn at
+    }
+    m.fall = fall;
+    m.fall_s = 0.0f; // each fall winds up afresh
+    m.spin = spin;
+    if (fall != Fall::Engine) { // (an engine's fall follows from whatever stopped it)
+        m.burned = false;
+        m.rammed = false;
+    }
     b.engine_on = false;
+}
+
+// Which way a tail-less plane twists, left or right evenly. Drawn from exactly where it was when
+// the tail went, so it needs no generator and the same flight always falls the same way.
+[[nodiscard]] float tail_spin(const Body& b) noexcept {
+    const auto bits = [](float v) {
+        return static_cast<std::uint64_t>(std::bit_cast<std::uint32_t>(v));
+    };
+    const std::uint64_t h = splitmix64(splitmix64(bits(b.x) << 32u | bits(b.y)) ^
+                                       (bits(b.z) << 32u | bits(b.heading_deg)));
+    return (h >> 63u) != 0u ? 1.0f : -1.0f;
 }
 
 void hit_tail(Body& b, float damage) noexcept {
     b.damage.tail = std::max(0.0f, b.damage.tail - damage);
     if (b.damage.tail <= 0.0f) {
-        go_down(b, Outcome::ShotDown, b.damage.spin);
+        go_down(b, Fall::Tail, Outcome::ShotDown, tail_spin(b));
     }
 }
 
@@ -101,6 +156,36 @@ float part_hp(const Body& b, Part p) noexcept {
     return 0.0f;
 }
 
+float part_health(const Body& b, Part p, const DamageParams& d) noexcept {
+    const Damage& m = b.damage;
+    switch (p) {
+    case Part::Engine:
+        return share(m.engine, d.engine_hp);
+    case Part::Engine2:
+        return m.engines > 1 ? share(m.engine2, d.engine_hp) : 1.0f;
+    case Part::LeftWing:
+        return share(m.left_wing, d.wing_hp);
+    case Part::RightWing:
+        return share(m.right_wing, d.wing_hp);
+    case Part::Fuselage:
+        return share(m.fuselage, d.fuselage_hp);
+    case Part::Tail:
+        return share(m.tail, d.tail_hp);
+    case Part::Cockpit: {
+        if (m.wounds >= d.pilot_wounds) {
+            return 0.0f;
+        }
+        const float whole = static_cast<float>(d.pilot_wounds) * d.wound_damage;
+        return 1.0f - share(m.pilot, whole);
+    }
+    case Part::NoseGunner:
+    case Part::DorsalGunner:
+    case Part::VentralGunner:
+        break; // not drawn on any diagram
+    }
+    return 1.0f;
+}
+
 Stage part_stage(const Body& b, Part p, const DamageParams& d) noexcept {
     switch (p) {
     case Part::Engine:
@@ -135,6 +220,31 @@ float total_hp(const Body& b) noexcept {
     return m.engine + m.engine2 + m.left_wing + m.right_wing + m.fuselage + m.tail;
 }
 
+float smoke_strength(const Body& b, Part engine, const DamageParams& d) noexcept {
+    const float health = part_health(b, engine, d);
+    const float from = d.fire.smoke_share;
+    if (health > from || from <= 0.0f) {
+        return 0.0f;
+    }
+    // Something shows as soon as it starts.
+    return 0.2f + 0.8f * std::clamp((from - health) / from, 0.0f, 1.0f);
+}
+
+float leak_strength(const Body& b, const DamageParams& d) noexcept {
+    const float health = part_health(b, Part::Fuselage, d);
+    if (b.fuel <= 0.0f || health <= 0.0f || health >= 1.0f) {
+        return 0.0f;
+    }
+    return 0.15f + 0.85f * (1.0f - health);
+}
+
+float leak_share(const Body& b, const DamageParams& d, float worst_tank_s) noexcept {
+    if (b.fuel <= 0.0f) {
+        return 0.0f;
+    }
+    return std::clamp(fuel_leak_per_s(b.damage, d) * std::max(1.0f, worst_tank_s), 0.0f, 1.0f);
+}
+
 std::uint32_t missing_parts(const Body& b) noexcept {
     std::uint32_t missing = 0;
     if (b.damage.left_wing <= 0.0f) {
@@ -151,6 +261,7 @@ std::uint32_t missing_parts(const Body& b) noexcept {
 
 void repair(Body& b, const DamageParams& d) noexcept {
     b.damage = Damage{};
+    b.damage.bottles = d.bottles;
     b.damage.engines = std::clamp(d.engines, 1, 2);
     b.damage.engine = d.engine_hp;
     b.damage.engine2 = b.damage.engines > 1 ? d.engine_hp : 0.0f;
@@ -176,73 +287,117 @@ HitFrom hit_from(const Body& b, float toward_x, float toward_y) noexcept {
     return off > 0.0f ? HitFrom::Right : HitFrom::Left;
 }
 
-Part pick_part(const Body& b, HitFrom from, const DamageParams& d, Rng& rng) noexcept {
-    const std::size_t row = from == HitFrom::Ahead    ? 0
-                            : from == HitFrom::Behind ? 1
-                            : from == HitFrom::Burst  ? 3
-                                                      : 2;
-    std::array<int, 4> w = d.table[row];
-    // A bomber's gunners still in action take their share first: the nose one out of the engines'
-    // hits from ahead, the dorsal and ventral out of the fuselage's from behind.
-    std::array<int, kGunners> share{};
-    if (d.gunners > 0) {
-        if (from == HitFrom::Ahead && !gunner_out(b, 0, d)) {
-            share[0] = std::min(d.nose_gunner_pct, std::max(0, w[0]));
-            w[0] -= share[0];
-        }
-        if (from == HitFrom::Behind) {
-            for (std::size_t g = 1; g < share.size(); ++g) {
-                if (!gunner_out(b, static_cast<int>(g), d)) {
-                    share[g] = std::min(d.rear_gunner_pct, std::max(0, w[3]));
-                    w[3] -= share[g];
-                }
-            }
-        }
-    }
-    int total = share[0] + share[1] + share[2];
+namespace {
+
+// The fuselage's hits go to the tail once it's gone.
+[[nodiscard]] Part fuselage_or_tail(const Body& b) noexcept {
+    return b.damage.fuselage > 0.0f ? Part::Fuselage : Part::Tail;
+}
+
+// The engine on a side: a single-engined plane's only one.
+[[nodiscard]] Part engine_on_side(const Body& b, bool right) noexcept {
+    return right && b.damage.engines > 1 ? Part::Engine2 : Part::Engine;
+}
+
+// Which of the weights a number below their total falls in.
+template <std::size_t N>
+[[nodiscard]] std::size_t drawn(const std::array<int, N>& w, Rng& rng) noexcept {
+    int total = 0;
     for (const int x : w) {
         total += std::max(0, x);
     }
     int r = static_cast<int>(rng.next_below(static_cast<std::uint32_t>(std::max(1, total))));
-    for (std::size_t g = 0; g < share.size(); ++g) {
-        r -= share[g];
+    for (std::size_t i = 0; i < N; ++i) {
+        r -= std::max(0, w[i]);
         if (r < 0) {
-            return static_cast<Part>(static_cast<std::size_t>(Part::NoseGunner) + g);
+            return i;
         }
     }
-    std::size_t column = 3;
-    for (std::size_t c = 0; c < 4; ++c) {
-        r -= std::max(0, w[c]);
-        if (r < 0) {
-            column = c;
-            break;
+    return N - 1;
+}
+
+} // namespace
+
+Part strike_part(const Body& b, HitSpot s, HitFrom from, const DamageParams& d, Rng& rng) noexcept {
+    switch (s.zone) {
+    case Zone::Wing:
+        switch (drawn(d.wing, rng)) {
+        case 0:
+            return s.right ? Part::RightWing : Part::LeftWing;
+        case 1:
+            return fuselage_or_tail(b);
+        default:
+            return engine_on_side(b, s.right);
+        }
+    case Zone::Engine:
+        return engine_on_side(b, s.right);
+    case Zone::Nose:
+        return engine_on_side(b, s.right && d.engines_inboard);
+    case Zone::Cockpit:
+        return static_cast<int>(rng.next_below(100)) < d.side_cockpit_pilot_pct
+                   ? Part::Cockpit
+                   : fuselage_or_tail(b);
+    case Zone::Middle:
+        return fuselage_or_tail(b);
+    case Zone::Rear:
+        return Part::Tail;
+    case Zone::Body:
+        break;
+    }
+
+    // Along the body: engine, pilot, fuselage, tail, and then the three gunners' shares.
+    const bool ahead = from == HitFrom::Ahead;
+    const std::array<int, 4>& row = ahead ? d.ahead : d.astern;
+    std::array<int, 4 + kGunners> w{row[0], row[1], row[2], row[3]};
+    // A twin's engines are out on its wings, so what would be the nose's is fuselage.
+    const bool twin = b.damage.engines > 1 && !d.engines_inboard;
+    if (twin) {
+        w[2] += w[0];
+        w[0] = 0;
+    }
+    // A bomber's gunners still in action take their share first: the nose one out of the nose's
+    // hits from ahead, the dorsal and ventral out of the fuselage's from astern.
+    if (d.gunners > 0) {
+        if (ahead && !gunner_out(b, 0, d)) {
+            const std::size_t nose = twin ? 2 : 0;
+            w[4] = std::min(d.nose_gunner_pct, std::max(0, w[nose]));
+            w[nose] -= w[4];
+        }
+        if (!ahead) {
+            for (int g = 1; g < kGunners; ++g) {
+                if (!gunner_out(b, g, d)) {
+                    const auto at = static_cast<std::size_t>(4 + g);
+                    w[at] = std::min(d.rear_gunner_pct, std::max(0, w[2]));
+                    w[2] -= w[at];
+                }
+            }
         }
     }
-    switch (column) {
-    case 0:
-        if (b.damage.engines < 2) {
-            return Part::Engine;
-        }
-        // A twin: the engine on the hit's side, or either one.
-        if (from == HitFrom::Left) {
-            return Part::Engine;
-        }
-        if (from == HitFrom::Right) {
-            return Part::Engine2;
-        }
-        return rng.next_below(2) == 0 ? Part::Engine : Part::Engine2;
+    const std::size_t at = drawn(w, rng);
+    switch (at) {
+    case 0: // engines side by side in the body: either
+        return engine_on_side(b, d.engines_inboard && rng.next_below(2) != 0);
     case 1:
         return Part::Cockpit;
     case 2:
-        if (from == HitFrom::Left) {
-            return Part::LeftWing;
-        }
-        if (from == HitFrom::Right) {
-            return Part::RightWing;
-        }
+        return fuselage_or_tail(b);
+    case 3:
+        return Part::Tail;
+    default:
+        return static_cast<Part>(static_cast<std::size_t>(Part::NoseGunner) + at - 4);
+    }
+}
+
+Part burst_part(const Body& b, const DamageParams& d, Rng& rng) noexcept {
+    switch (drawn(d.burst, rng)) {
+    case 0:
+        return engine_on_side(b, b.damage.engines > 1 && rng.next_below(2) != 0);
+    case 1:
+        return Part::Cockpit;
+    case 2:
         return rng.next_below(2) == 0 ? Part::LeftWing : Part::RightWing;
     default:
-        return b.damage.fuselage > 0.0f ? Part::Fuselage : Part::Tail;
+        return fuselage_or_tail(b);
     }
 }
 
@@ -253,12 +408,14 @@ void apply_hit(Body& b, Part p, float damage, const DamageParams& d) noexcept {
     Damage& m = b.damage;
     switch (p) {
     case Part::Engine:
+        m.struck[0] = true;
         m.engine = std::max(0.0f, m.engine - damage);
         if (m.engine <= 0.0f && (m.engines < 2 || m.engine2 <= 0.0f)) {
             b.engine_on = false; // no engine left
         }
         break;
     case Part::Engine2:
+        m.struck[1] = true;
         m.engine2 = std::max(0.0f, m.engine2 - damage);
         if (m.engine2 <= 0.0f && m.engine <= 0.0f) {
             b.engine_on = false;
@@ -267,13 +424,13 @@ void apply_hit(Body& b, Part p, float damage, const DamageParams& d) noexcept {
     case Part::LeftWing:
         m.left_wing = std::max(0.0f, m.left_wing - damage);
         if (m.left_wing <= 0.0f) {
-            go_down(b, Outcome::ShotDown, -1.0f);
+            go_down(b, Fall::Wing, Outcome::ShotDown, -1.0f);
         }
         break;
     case Part::RightWing:
         m.right_wing = std::max(0.0f, m.right_wing - damage);
         if (m.right_wing <= 0.0f) {
-            go_down(b, Outcome::ShotDown, 1.0f);
+            go_down(b, Fall::Wing, Outcome::ShotDown, 1.0f);
         }
         break;
     case Part::Fuselage:
@@ -306,10 +463,112 @@ void apply_hit(Body& b, Part p, float damage, const DamageParams& d) noexcept {
         m.wounds = std::min(d.pilot_wounds,
                             static_cast<int>(std::floor(m.pilot / std::max(0.1f, d.wound_damage))));
         if (m.wounds >= d.pilot_wounds) {
-            go_down(b, Outcome::PilotKilled, b.heading_deg < 180.0f ? 1.0f : -1.0f);
+            go_down(b, Fall::Pilot, Outcome::PilotKilled, b.heading_deg < 180.0f ? 1.0f : -1.0f);
         }
         break;
     }
+}
+
+void start_engine_fall(Body& b) noexcept {
+    const Damage& m = b.damage;
+    if (m.engine <= 0.0f && (m.engines < 2 || m.engine2 <= 0.0f)) {
+        go_down(b, Fall::Engine, Outcome::ShotDown, b.damage.spin);
+    }
+}
+
+float damage_share(const Body& b, const DamageParams& d) noexcept {
+    const bool twin = b.damage.engines > 1;
+    const float pilot = d.wound_damage * static_cast<float>(d.pilot_wounds);
+    const float whole =
+        d.engine_hp * (twin ? 2.0f : 1.0f) + d.wing_hp * 2.0f + d.fuselage_hp + d.tail_hp + pilot;
+    if (whole <= 0.0f) {
+        return 0.0f;
+    }
+    const auto left = [](float hp, float max) { return std::clamp(hp, 0.0f, max); };
+    float have = left(b.damage.engine, d.engine_hp) + left(b.damage.left_wing, d.wing_hp) +
+                 left(b.damage.right_wing, d.wing_hp) + left(b.damage.fuselage, d.fuselage_hp) +
+                 left(b.damage.tail, d.tail_hp) + left(pilot - b.damage.pilot, pilot);
+    if (twin) {
+        have += left(b.damage.engine2, d.engine_hp);
+    }
+    return std::clamp((whole - have) / whole, 0.0f, 1.0f);
+}
+
+float bonus_share(const Body& b, const DamageParams& d) noexcept {
+    return std::max(0.0f, damage_share(b, d) - b.damage.self_share);
+}
+
+void apply_own_hit(Body& b, Part p, float damage, const DamageParams& d) noexcept {
+    const float before = damage_share(b, d);
+    const std::array<bool, 2> struck = b.damage.struck;
+    apply_hit(b, p, damage, d);
+    b.damage.self_share += damage_share(b, d) - before;
+    for (std::size_t e = 0; e < struck.size(); ++e) {
+        b.damage.own_strike[e] = b.damage.own_strike[e] || (!struck[e] && b.damage.struck[e]);
+    }
+}
+
+void note_engine_stop(Body& b) noexcept {
+    Damage& m = b.damage;
+    if (b.engine_on) {
+        m.stopped = EngineStop::None;
+        return;
+    }
+    if (m.stopped != EngineStop::None || m.going_down) {
+        return;
+    }
+    if (m.engine <= 0.0f && (m.engines < 2 || m.engine2 <= 0.0f)) {
+        m.stopped = m.burned ? EngineStop::BurnedOut : EngineStop::ShotOut;
+    } else if (b.fuel <= 0.0f) {
+        m.stopped = m.fuselage <= 0.0f ? EngineStop::TankRuptured : EngineStop::OutOfFuel;
+    }
+}
+
+const char* stop_reason(const Body& b) noexcept {
+    const bool twin = b.damage.engines > 1;
+    switch (b.damage.stopped) {
+    case EngineStop::TankRuptured:
+        return "FUEL TANK RUPTURED";
+    case EngineStop::OutOfFuel:
+        return "OUT OF FUEL";
+    case EngineStop::ShotOut:
+        return twin ? "ENGINES DESTROYED" : "ENGINE DESTROYED";
+    case EngineStop::BurnedOut:
+        return twin ? "ENGINES BURNED OUT" : "ENGINE BURNED OUT";
+    case EngineStop::None:
+        break;
+    }
+    return "";
+}
+
+std::string loss_report(const Body& b) {
+    if (b.outcome == Outcome::Crashed && !b.damage.burned && !b.damage.rammed &&
+        b.damage.stopped != EngineStop::None) {
+        return std::string("CRASHED: ") + stop_reason(b);
+    }
+    return downed_by(b);
+}
+
+const char* downed_by(const Body& b) noexcept {
+    if (b.damage.rammed && (b.damage.fall != Fall::None || b.outcome == Outcome::Crashed)) {
+        return "COLLISION";
+    }
+    if (b.damage.burned && (b.damage.fall != Fall::None || b.outcome == Outcome::Crashed)) {
+        return "PLANE BURNED DOWN";
+    }
+    switch (b.damage.fall) {
+    case Fall::Engine:
+        return b.damage.engines > 1 ? "ENGINES DESTROYED" : "ENGINE DESTROYED";
+    case Fall::Pilot:
+        return "PILOT KILLED";
+    case Fall::Wing:
+        return b.damage.spin < 0.0f ? "LEFT WING CUT OFF" : "RIGHT WING CUT OFF";
+    case Fall::Tail:
+        return "TAIL CUT LOOSE";
+    case Fall::None:
+        break;
+    }
+    return b.outcome == Outcome::Crashed ? "CRASHED" : "COLLISION";
 }
 
 Handling handling_of(const Body& b, const DamageParams& d) noexcept {
@@ -334,13 +593,8 @@ Handling handling_of(const Body& b, const DamageParams& d) noexcept {
     }
     const float weaker = std::min(share(m.left_wing, d.wing_hp), share(m.right_wing, d.wing_hp));
     h.turn_share = d.wing_min_share + (1.0f - d.wing_min_share) * weaker;
-    if (m.fuselage > 0.0f) {
-        h.leak_per_s = (1.0f - share(m.fuselage, d.fuselage_hp)) / std::max(1.0f, d.leak_tank_s);
-    }
-    if (m.going_down) {
-        h.spin_deg_s = d.spin_rate_deg_s * m.spin;
-        h.spin_pitch_deg = d.spin_pitch_deg;
-    }
+    h.leak_per_s = fuel_leak_per_s(m, d);
+    h.fall = d.fall;
     return h;
 }
 

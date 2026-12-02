@@ -13,9 +13,85 @@ ViewFit fit_view(int out_w, int out_h) noexcept {
     return {scale, (w + scale - 1) / scale, (h + scale - 1) / scale};
 }
 
+const char* zoom_name(Zoom z) noexcept {
+    return z == Zoom::Close ? "close" : z == Zoom::Far ? "far" : "medium";
+}
+
+bool parse_zoom(std::string_view text, Zoom& out) noexcept {
+    for (int i = 0; i < kZooms; ++i) {
+        const auto z = static_cast<Zoom>(i);
+        if (text == zoom_name(z)) {
+            out = z;
+            return true;
+        }
+    }
+    return false;
+}
+
+Zoom zoom_step(Zoom z, int dir) noexcept {
+    return static_cast<Zoom>(std::clamp(static_cast<int>(z) + dir, 0, kZooms - 1));
+}
+
+ViewFit fit_world(const ViewFit& view, int out_w, int panel_h, Zoom z) noexcept {
+    const int scale = std::max(1, view.scale - static_cast<int>(z));
+    const int pixels_w = std::max(1, out_w);
+    const int pixels_h = std::max(1, view.h - panel_h) * view.scale;
+    return {scale, (pixels_w + scale - 1) / scale, std::max(60, (pixels_h + scale - 1) / scale)};
+}
+
 WindowSize start_window(int usable_w, int usable_h, int decor_h) noexcept {
     const int k = std::max(1, std::min(usable_w / kBaseViewW, (usable_h - decor_h) / kBaseViewH));
     return {kBaseViewW * k, kBaseViewH * k};
+}
+
+RingSize ground_ring_size(float radius_u, float ground_scale, int least_half_w) noexcept {
+    // On screen a circle of radius r on the ground is sqrt(2) r each side across, half that
+    // up and down.
+    const float across = std::numbers::sqrt2_v<float> * radius_u * ground_scale;
+    const int w = std::max(least_half_w, static_cast<int>(std::lround(across)));
+    return {w, std::max(1, (w + 1) / 2)};
+}
+
+std::vector<std::array<int, 2>> ellipse_outline(int half_w, int half_h) {
+    const int a = std::max(0, half_w);
+    const int b = std::max(0, half_h);
+    std::vector<std::array<int, 2>> out;
+    const auto plot = [&out](int x, int y) {
+        for (const std::array<int, 2> p :
+             {std::array{x, y}, std::array{-x, y}, std::array{x, -y}, std::array{-x, -y}}) {
+            if (std::find(out.begin(), out.end(), p) == out.end()) {
+                out.push_back(p);
+            }
+        }
+    };
+    // The midpoint method: step across while the curve is flat, then down where it's steep.
+    const double a2 = static_cast<double>(a) * a;
+    const double b2 = static_cast<double>(b) * b;
+    int x = 0;
+    int y = b;
+    double d = b2 - a2 * b + 0.25 * a2;
+    while (b2 * x < a2 * y) {
+        plot(x, y);
+        ++x;
+        if (d < 0.0) {
+            d += b2 * (2 * x + 1);
+        } else {
+            --y;
+            d += b2 * (2 * x + 1) - a2 * 2 * y;
+        }
+    }
+    d = b2 * (x + 0.5) * (x + 0.5) + a2 * (y - 1.0) * (y - 1.0) - a2 * b2;
+    while (y >= 0) {
+        plot(x, y);
+        --y;
+        if (d > 0.0) {
+            d += a2 * (1 - 2 * y);
+        } else {
+            ++x;
+            d += b2 * 2 * x + a2 * (1 - 2 * y);
+        }
+    }
+    return out;
 }
 
 EdgeArrow edge_arrow(float px, float py, int view_w, int view_h, float margin) noexcept {

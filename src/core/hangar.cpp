@@ -10,10 +10,14 @@ namespace wof {
 namespace {
 
 // The left column, top to bottom (training has no Reset).
-[[nodiscard]] int left_rows(bool training, std::array<int, kTreeSteps + 3>& out) noexcept {
+[[nodiscard]] int left_rows(bool training, bool secret,
+                            std::array<int, kTreeSteps + 4>& out) noexcept {
     int n = 0;
     for (int step = 0; step < kTreeSteps; ++step) {
         out[static_cast<std::size_t>(n++)] = step;
+    }
+    if (secret) {
+        out[static_cast<std::size_t>(n++)] = kHangarSecret;
     }
     out[static_cast<std::size_t>(n++)] = kHangarFly;
     if (!training) {
@@ -25,6 +29,11 @@ namespace {
 
 [[nodiscard]] bool on_right(int row) noexcept {
     return hangar_row(row).kind == HangarKind::Upgrade;
+}
+
+// A plane is chosen: the cursor goes on to Fly. Its upgrades stay the ones shown.
+void chosen(Hangar& h) noexcept {
+    hangar_point(h, kHangarFly);
 }
 
 } // namespace
@@ -41,6 +50,9 @@ HangarRow hangar_row(int row) noexcept {
     }
     if (row == kHangarReset) {
         return {HangarKind::Reset, 0};
+    }
+    if (row == kHangarSecret) {
+        return {HangarKind::Secret, 0};
     }
     return {row == kHangarQuit ? HangarKind::Quit : HangarKind::Nation, 0};
 }
@@ -69,9 +81,25 @@ Hangar open_training_hangar(Nation nation, const RangeSetup& s) noexcept {
     return h;
 }
 
+void hangar_secret(Hangar& h, bool shown, bool chosen) noexcept {
+    h.secret = shown;
+    h.secret_flying = shown && chosen;
+    if (!shown) {
+        h.showing_secret = false;
+    } else if (chosen) {
+        h.row = kHangarSecret;
+        h.left = kHangarSecret;
+        h.showing_secret = true;
+    }
+}
+
 void hangar_point(Hangar& h, int row) noexcept {
     row = std::clamp(row, 0, kHangarRows - 1);
-    if (h.training && row == kHangarReset) {
+    if ((h.training && row == kHangarReset) || (!h.secret && row == kHangarSecret)) {
+        return;
+    }
+    // The secret plane has no upgrades to point at.
+    if (h.showing_secret && on_right(row)) {
         return;
     }
     if (row == h.row) {
@@ -81,6 +109,9 @@ void hangar_point(Hangar& h, int row) noexcept {
     h.confirm = false;
     if (row < kTreeSteps) {
         h.step = row;
+        h.showing_secret = false;
+    } else if (row == kHangarSecret) {
+        h.showing_secret = true;
     }
     if (row == kHangarNation) {
         return;
@@ -90,12 +121,12 @@ void hangar_point(Hangar& h, int row) noexcept {
 
 void hangar_move(Hangar& h, int by) noexcept {
     // The column the cursor is in, or came from, with the nation tab above it.
-    std::array<int, kTreeSteps + 3> left{};
-    const int left_n = left_rows(h.training, left);
+    std::array<int, kTreeSteps + 4> left{};
+    const int left_n = left_rows(h.training, h.secret, left);
     for (int i = by < 0 ? -by : by; i > 0; --i) {
         const int dir = by < 0 ? -1 : 1;
         const bool right = h.row == kHangarNation ? false : on_right(h.row);
-        const int count = right ? kUpgrades : left_n;
+        const int count = right ? kUpgradeRows : left_n;
         const auto row_at = [&](int k) {
             return right ? kTreeSteps + k : left[static_cast<std::size_t>(k)];
         };
@@ -138,6 +169,8 @@ HangarAction hangar_select(Hangar& h, NationProgress& n, const Prices& p) noexce
     case HangarKind::Plane:
         h.step = row.index;
         if (plane_state(n, row.index, p) == BuyState::Owned) {
+            h.secret_flying = false;
+            chosen(h);
             if (n.flying == row.index) {
                 return HangarAction::None;
             }
@@ -147,11 +180,18 @@ HangarAction hangar_select(Hangar& h, NationProgress& n, const Prices& p) noexce
         if (plane_state(n, row.index, p) == BuyState::Open && confirmed()) {
             buy_plane(n, row.index, p);
             n.flying = row.index;
+            h.secret_flying = false;
+            chosen(h);
             return HangarAction::Changed;
         }
         return HangarAction::None;
+    case HangarKind::Secret: // free, and nothing to save
+        h.secret_flying = true;
+        chosen(h);
+        return HangarAction::None;
     case HangarKind::Upgrade: {
-        const auto u = static_cast<Upgrade>(row.index);
+        // The row's next tier.
+        const Upgrade u = next_tier(n.planes[static_cast<std::size_t>(h.step)].upgrades, row.index);
         if (upgrade_state(n, h.step, u, p) == BuyState::Open && confirmed()) {
             buy_upgrade(n, h.step, u, p);
             return HangarAction::Changed;
@@ -163,9 +203,13 @@ HangarAction hangar_select(Hangar& h, NationProgress& n, const Prices& p) noexce
     case HangarKind::Reset:
         if (confirmed()) {
             n = NationProgress{};
+            const Hangar was = h;
             h = Hangar{};
             h.row = kHangarReset;
             h.left = kHangarReset;
+            // The secret plane was never part of the progress.
+            h.secret = was.secret;
+            h.secret_flying = was.secret_flying;
             return HangarAction::Changed;
         }
         return HangarAction::None;
@@ -183,10 +227,16 @@ HangarAction hangar_select_training(Hangar& h, Nation nation, RangeSetup& s) noe
     case HangarKind::Plane:
         h.step = row.index;
         s.plane = static_cast<int>(fighter_tree(nation)[static_cast<std::size_t>(row.index)]);
+        h.secret_flying = false;
+        chosen(h);
+        return HangarAction::Changed;
+    case HangarKind::Secret:
+        s.plane = static_cast<int>(PlaneId::F22A);
+        h.secret_flying = true;
+        chosen(h);
         return HangarAction::Changed;
     case HangarKind::Upgrade:
-        s.upgrades =
-            static_cast<UpgradeSet>(s.upgrades ^ upgrade_bit(static_cast<Upgrade>(row.index)));
+        s.upgrades = cycle_row(s.upgrades, row.index, 1);
         return HangarAction::Changed;
     case HangarKind::Fly:
         return HangarAction::Fly;

@@ -6,10 +6,13 @@
 #include <string>
 #include <string_view>
 
+#include "core/cockpit_damage.hpp"
 #include "core/dashboard.hpp"
 #include "core/input.hpp"
 #include "core/range_setup.hpp"
+#include "core/targeting.hpp"
 #include "core/units.hpp"
+#include "core/view.hpp"
 #include "core/weapons.hpp"
 
 namespace wof {
@@ -29,8 +32,14 @@ enum class Action : std::uint8_t {
     SwitchHeavy,
     NextWave,   // call the next wave, once it can be
     NextTarget, // move the targeting gauge's lock on
+    Extinguish, // the fire extinguisher (design/damage.md)
+    ZoomIn,     // the play area closer
+    ZoomOut,
+    Sos,        // open a closed runway and call the escort (design/base.md)
+    TightTurn,  // held with a turn: turn tighter
+    RadarRange, // the jet's radar: its next range (design/jet_panel.md)
 };
-inline constexpr std::size_t kActions = 11;
+inline constexpr std::size_t kActions = 17;
 [[nodiscard]] const char* action_name(Action a) noexcept; // "Turn left"
 
 inline constexpr int kNoKey = 0;
@@ -48,10 +57,13 @@ struct KeyPair {
     friend constexpr bool operator==(const KeyPair&, const KeyPair&) = default;
 };
 using KeyBindings = std::array<KeyPair, kActions>;
+// The key scheme: saved keys of an older one are replaced by the defaults (2: arrows, Z, X, C).
+inline constexpr int kKeysVersion = 2;
 inline constexpr int kKeySlots = 2;
 
-// A/D turn, W dive, S climb, Shift/Ctrl throttle (left and right), F guns, Space heavy, Tab switch,
-// N next wave, T next target.
+// Left/Right turn, Up dive, Down climb, Shift/Ctrl throttle (left and right), Z guns, X heavy,
+// C switch heavy, F extinguisher, N next wave, T next target, = and - (and the keypad's + and -)
+// zoom, V the radar's range.
 [[nodiscard]] KeyBindings default_keys() noexcept;
 
 // Esc and F1-F12 belong to the menus and developer tools.
@@ -62,23 +74,41 @@ inline constexpr int kKeySlots = 2;
 bool bind_key(KeyBindings& keys, Action a, int slot, int key) noexcept;
 void clear_key(KeyBindings& keys, Action a, int slot) noexcept;
 
-[[nodiscard]] const char* auto_level_name(AutoLevel level) noexcept; // "on", "assisted", "off"
+[[nodiscard]] const char*
+auto_level_name(AutoLevel level) noexcept; // "on", "assisted", "assist_glide", "off"
 bool parse_auto_level(std::string_view text, AutoLevel& out) noexcept;
 [[nodiscard]] const char* units_name(Units u) noexcept; // "nation", "imperial", "metric"
+[[nodiscard]] const char* auto_targeting_name(AutoTargeting a) noexcept; // "off", "slight", "hard"
+bool parse_auto_targeting(std::string_view text, AutoTargeting& out) noexcept;
+[[nodiscard]] const char* cockpit_mode_name(CockpitMode m) noexcept; // "full", "looks", "off"
+bool parse_cockpit_mode(std::string_view text, CockpitMode& out) noexcept;
 
 struct Settings {
     AutoLevel auto_level = AutoLevel::On;
     HeightRule your_aim = HeightRule::Forgiving;
     HeightRule enemy_aim = HeightRule::Forgiving;
-    bool collisions = true;      // whether planes can collide with yours in mid-air
-    bool targeting = true;       // the targeting gauge and its bracket
-    RangeSetup range;            // what the training range has on it
-    Units units = Units::Nation; // for arrows and banners
-    Nation nation = Nation::US;  // last chosen on the plane screen
+    bool collisions = true; // whether planes can collide with yours in mid-air
+    bool targeting = true;  // the targeting gauge and its bracket
+    AutoTargeting auto_targeting = AutoTargeting::Off; // your choice; needs the gauge
+    CockpitMode cockpit = CockpitMode::Full;           // cockpit damage in flight
+    RangeSetup range;                                  // what the training range has on it
+    Units units = Units::Nation;                       // for arrows and banners
+    Nation nation = Nation::US;                        // last chosen on the plane screen
+    // Options, Display (design/menus.md).
+    Zoom zoom = Zoom::Medium; // the play area
+    bool fullscreen = false;
+    bool show_fps = false;
+    bool vsync = true;
+    bool needle_wag = true; // the dashboard's needles wag (design/dashboard.md)
     KeyBindings keys = default_keys();
 
     friend constexpr bool operator==(const Settings&, const Settings&) = default;
 };
+
+// The auto-targeting that flies: your choice, or Off while the targeting gauge is off.
+[[nodiscard]] constexpr AutoTargeting auto_targeting_in_use(const Settings& s) noexcept {
+    return s.targeting ? s.auto_targeting : AutoTargeting::Off;
+}
 
 // settings.txt: `key = value` lines.
 [[nodiscard]] std::string to_settings(const Settings& s);

@@ -38,6 +38,7 @@ enum class Phase : std::uint8_t {
     Return,  // turning back inside the battle area
     Course,  // a bomber holding its course
     Guard,   // an escort with its bombers
+    Douse,   // diving to blow out its engine fire
 };
 
 // What a pilot is for.
@@ -45,7 +46,16 @@ enum class Duty : std::uint8_t {
     Hunt,   // a wave's fighter, after you
     Bomb,   // a bomber making for your base
     Escort, // a fighter guarding bombers
+    Cover,  // your escort after an SOS, on your side (design/base.md)
 };
+
+// Whose side a plane is on: a player's (no AI pilot), a player's escort, or the enemy.
+enum class Team : std::uint8_t { Player, Escort, Enemy };
+// Body `body`'s team; a shooter that's no plane (flak: negative) is the enemy's.
+[[nodiscard]] Team team_of(const World& w, int body) noexcept;
+// Whether `shooter`'s fire passes harmlessly by `body`: your escort can't hurt you or itself, and
+// your own fire passes through it (design/base.md).
+[[nodiscard]] bool spared(const World& w, int shooter, int body) noexcept;
 [[nodiscard]] const char* phase_name(Phase p) noexcept;
 
 // The pilots' numbers (tuning.txt `ai.*`), all (start) values.
@@ -119,6 +129,9 @@ struct Pilot {
     bool hold_fire = false; // training: its guns stay cold
     bool hurt = false;      // the player has damaged or rammed it
     bool counted = false;   // already counted as a kill
+    bool friendly = false;  // your escort, not an enemy
+    bool leaving = false;   // the escort heading home
+    int escort_by = -1;     // an escort plane that has damaged or rammed it
 };
 
 // A new pilot for the body, hunting body 0 (the player), starting its style's first phase.

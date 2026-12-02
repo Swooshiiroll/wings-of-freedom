@@ -75,7 +75,9 @@ TEST_CASE("Each plane flies by its real stats, scaled: top speed, climb, stall, 
         CHECK(pr.flight.turn_rate_deg_s == doctest::Approx(360.0f / t.turn_s * s.turn_factor));
         CHECK(pr.flight.dive_limit_u_s == doctest::Approx(pr.flight.max_level_u_s * 1.6f));
         CHECK(pr.flight.tank_s == doctest::Approx(t.endurance_h * s.tank_s_per_hour));
-        CHECK(pr.flight.ceiling_u == doctest::Approx(600.0f)); // 30,000 ft for every plane
+        // 30,000 ft for every plane but the secret one, which has its own.
+        CHECK(pr.flight.ceiling_u ==
+              doctest::Approx(t.ceiling_ft > 0.0f ? t.ceiling_ft / 50.0f : 600.0f));
     }
     // The design's game values (design/planes.md).
     CHECK(rules.planes[0].flight.max_level_u_s == doctest::Approx(150.0f).epsilon(0.01));
@@ -128,27 +130,32 @@ TEST_CASE("A twin keeps flying on one engine, at about 79% of its top speed") {
     CHECK_FALSE(b.engine_on); // both gone: it glides
 }
 
-TEST_CASE("A twin's engine hits go to the engine on the hit's side, or either") {
+TEST_CASE("A twin's engines are hit on their own wing, not along its body") {
     const Rules rules;
-    Body b = new_plane(rules, PlaneId::B10B, 0.0f, 0.0f, 0.0f);
+    const Body b = new_plane(rules, PlaneId::B10B, 0.0f, 0.0f, 0.0f);
     const DamageParams& d = plane_of(rules, b).damage;
     Rng rng(9);
     std::array<int, kParts> ahead{};
-    std::array<int, kParts> left{};
+    std::array<int, kParts> wing{};
     for (int i = 0; i < 20000; ++i) {
-        ++ahead[static_cast<std::size_t>(pick_part(b, HitFrom::Ahead, d, rng))];
-        ++left[static_cast<std::size_t>(pick_part(b, HitFrom::Left, d, rng))];
+        ++ahead[static_cast<std::size_t>(
+            strike_part(b, {Zone::Body, false}, HitFrom::Ahead, d, rng))];
+        ++wing[static_cast<std::size_t>(
+            strike_part(b, {Zone::Wing, true}, HitFrom::Behind, d, rng))];
     }
     const auto at = [](const std::array<int, kParts>& c, Part p) {
         return static_cast<float>(c[static_cast<std::size_t>(p)]) / 200.0f; // percent
     };
-    // The nose gunner takes 10% of hits from ahead, out of the engines' 45.
-    CHECK(at(ahead, Part::Engine) + at(ahead, Part::Engine2) ==
-          doctest::Approx(35.0f).epsilon(0.04));
+    // What would be a nose engine's is fuselage, and the nose gunner takes his 10% out of it.
+    CHECK(ahead[static_cast<std::size_t>(Part::Engine)] == 0);
+    CHECK(ahead[static_cast<std::size_t>(Part::Engine2)] == 0);
     CHECK(at(ahead, Part::NoseGunner) == doctest::Approx(10.0f).epsilon(0.08));
-    CHECK(std::abs(at(ahead, Part::Engine) - at(ahead, Part::Engine2)) < 1.5f);
-    CHECK(left[static_cast<std::size_t>(Part::Engine2)] == 0);
-    CHECK(at(left, Part::Engine) == doctest::Approx(10.0f).epsilon(0.15));
+    CHECK(at(ahead, Part::Fuselage) == doctest::Approx(70.0f).epsilon(0.03));
+    // A miss of the right wing may find the right engine.
+    CHECK(wing[static_cast<std::size_t>(Part::Engine)] == 0);
+    CHECK(at(wing, Part::Engine2) == doctest::Approx(20.0f).epsilon(0.08));
+    CHECK(strike_part(b, {Zone::Engine, false}, HitFrom::Behind, d, rng) == Part::Engine);
+    CHECK(strike_part(b, {Zone::Engine, true}, HitFrom::Behind, d, rng) == Part::Engine2);
 }
 
 TEST_CASE("The ground zooms out as you climb: full size on the deck, half at 30,000 ft") {
@@ -169,12 +176,14 @@ TEST_CASE("Changing the scale in the tuning file re-derives every plane") {
 }
 
 namespace {
-// Seconds to climb from the deck to the ceiling at the plane's best climbing speed.
+// Seconds to climb from the deck to the ceiling at the plane's best climbing speed, kept clear of
+// the stall: a stall loses height (design/flight.md).
 float climb_seconds(const PlaneRules& pr) {
     const FlightParams& f = pr.flight;
-    float best_v = f.stall_u_s;
+    const float flying = f.stall_u_s + f.stall_margin_u_s;
+    float best_v = flying;
     float best = 0.0f;
-    for (float v = f.stall_u_s; v <= f.max_level_u_s; v += 0.5f) {
+    for (float v = flying; v <= f.max_level_u_s; v += 0.5f) {
         const float climb = v * (thrust(pr.aero, v, 1.0f) - drag(pr.aero, f, v)) / f.gravity;
         if (climb > best) {
             best = climb;
@@ -256,8 +265,31 @@ TEST_CASE("Stalled with no power, every plane falls, picks up speed and recovers
                 recovered = recovered || (i > kTicksPerSecond && !w.bodies[0].stalled);
             }
             CHECK(recovered);
-            CHECK(fastest > f.stall_recover_u_s);
+            CHECK(fastest > f.stall_u_s + f.stall_margin_u_s);
             CHECK(w.bodies[0].z < 300.0f - 20.0f);
         }
+    }
+}
+
+TEST_CASE("Every propeller plane stays level on a third of full power, and no less") {
+    const Rules rules;
+    for (int i = 0; i < kPlaneTypes; ++i) {
+        const PlaneType& t = plane_type(i);
+        if (t.jet) {
+            continue;
+        }
+        const PlaneRules& pr = rules.planes[static_cast<std::size_t>(i)];
+        CAPTURE(std::string(t.id));
+        float least = 1.0f;
+        for (float v = pr.flight.stall_u_s; v <= pr.flight.max_level_u_s; v += 0.25f) {
+            least = std::min(least, drag(pr.aero, pr.flight, v) / thrust(pr.aero, v, 1.0f));
+        }
+        CHECK(least == doctest::Approx(1.0f / 3.0f).epsilon(0.02));
+        // Engine stopped, it glides 12 forward for 1 down at its best glide speed.
+        const float sink =
+            pr.flight.glide_drag * drag(pr.aero, pr.flight, pr.flight.best_glide_u_s);
+        const float sin_glide = sink / pr.flight.gravity;
+        CHECK(std::sqrt(1.0f - sin_glide * sin_glide) / sin_glide ==
+              doctest::Approx(12.0f).epsilon(0.02));
     }
 }

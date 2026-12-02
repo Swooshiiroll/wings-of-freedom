@@ -39,9 +39,11 @@ TEST_CASE("Options: values change with left, right and select, and Back returns"
     press(m, s, MenuInput::Down, 2);
     press(m, s, MenuInput::Select);
     REQUIRE(m.page == MenuPage::Options);
-    press(m, s, MenuInput::Down); // auto-leveling
+    press(m, s, MenuInput::Down, 2); // past Display, to auto-leveling
     CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::SettingsChanged);
     CHECK(s.auto_level == AutoLevel::Assisted);
+    press(m, s, MenuInput::Right);
+    CHECK(s.auto_level == AutoLevel::AssistGlide);
     press(m, s, MenuInput::Right);
     CHECK(s.auto_level == AutoLevel::Off);
     press(m, s, MenuInput::Right); // round again
@@ -61,9 +63,27 @@ TEST_CASE("Options: values change with left, right and select, and Back returns"
     press(m, s, MenuInput::Down); // the targeting gauge
     press(m, s, MenuInput::Right);
     CHECK_FALSE(s.targeting);
-    press(m, s, MenuInput::Down); // units
-    press(m, s, MenuInput::Left);
-    CHECK(s.units == Units::Metric);
+    press(m, s, MenuInput::Down); // auto-targeting: it needs the gauge, so it stays put
+    CHECK(menu_input(m, MenuInput::Right, s) == MenuAction::None);
+    CHECK(s.auto_targeting == AutoTargeting::Off);
+    press(m, s, MenuInput::Up);
+    press(m, s, MenuInput::Right); // the gauge back on
+    press(m, s, MenuInput::Down);
+    press(m, s, MenuInput::Right);
+    CHECK(s.auto_targeting == AutoTargeting::Slight);
+    press(m, s, MenuInput::Right);
+    CHECK(s.auto_targeting == AutoTargeting::Hard);
+    press(m, s, MenuInput::Up);
+    press(m, s, MenuInput::Right); // gauge off: the choice is kept, but nothing steers
+    CHECK(s.auto_targeting == AutoTargeting::Hard);
+    CHECK(auto_targeting_in_use(s) == AutoTargeting::Off);
+    press(m, s, MenuInput::Down, 2); // cockpit damage
+    press(m, s, MenuInput::Right);
+    CHECK(s.cockpit == CockpitMode::LooksOnly);
+    press(m, s, MenuInput::Right);
+    CHECK(s.cockpit == CockpitMode::Off);
+    press(m, s, MenuInput::Right); // round again
+    CHECK(s.cockpit == CockpitMode::Full);
     press(m, s, MenuInput::Back);
     CHECK(m.page == MenuPage::Pause);
     CHECK(m.row == kPauseOptions);
@@ -82,7 +102,7 @@ TEST_CASE("Controls: select captures a key; Esc cancels, Delete clears, reserved
     CHECK(m.capturing);
     CHECK(menu_key(m, 13, s) == MenuAction::SettingsChanged);
     CHECK_FALSE(m.capturing);
-    CHECK(s.keys[static_cast<std::size_t>(Action::Guns)] == KeyPair{9, 13});
+    CHECK(s.keys[static_cast<std::size_t>(Action::Guns)] == KeyPair{29, 13});
     press(m, s, MenuInput::Select);
     CHECK(menu_key(m, kScanEscape, s) == MenuAction::None);
     CHECK_FALSE(m.capturing);
@@ -266,5 +286,53 @@ TEST_CASE("Clicking a value's < steps back; anywhere else on the row steps on") 
     CHECK(menu_click(m, kOptionsAutoLevel, 0, s, -1) == MenuAction::SettingsChanged);
     CHECK(s.auto_level == start);
     CHECK(menu_click(m, kOptionsAutoLevel, 0, s, -1) == MenuAction::SettingsChanged);
-    CHECK(s.auto_level != next); // three choices: back is not on
+    CHECK(s.auto_level != next); // more than two choices: back is not on
+}
+
+TEST_CASE("Options, Display: zoom, fullscreen, units, frame rate, VSync, needle wag, and back") {
+    Menu m;
+    Settings s;
+    open_options(m);
+    press(m, s, MenuInput::Down);
+    REQUIRE(m.row == kOptionsDisplay);
+    CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::None);
+    REQUIRE(m.page == MenuPage::Display);
+    CHECK(menu_rows(m.page) == kDisplayRows);
+
+    CHECK(s.zoom == Zoom::Medium);
+    CHECK(menu_input(m, MenuInput::Right, s) == MenuAction::SettingsChanged);
+    CHECK(s.zoom == Zoom::Far);
+    press(m, s, MenuInput::Right); // round again
+    CHECK(s.zoom == Zoom::Close);
+    press(m, s, MenuInput::Left);
+    CHECK(s.zoom == Zoom::Far);
+
+    press(m, s, MenuInput::Down);
+    CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::SettingsChanged);
+    CHECK(s.fullscreen);
+    press(m, s, MenuInput::Down);
+    press(m, s, MenuInput::Left);
+    CHECK(s.units == Units::Metric);
+    press(m, s, MenuInput::Down);
+    press(m, s, MenuInput::Right);
+    CHECK(s.show_fps);
+    press(m, s, MenuInput::Down);
+    press(m, s, MenuInput::Right);
+    CHECK_FALSE(s.vsync);
+    press(m, s, MenuInput::Down);
+    REQUIRE(m.row == kDisplayWag);
+    CHECK(s.needle_wag);
+    CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::SettingsChanged);
+    CHECK_FALSE(s.needle_wag);
+    // The mouse on a "<" steps back.
+    CHECK(menu_click(m, kDisplayZoom, 0, s, -1) == MenuAction::SettingsChanged);
+    CHECK(s.zoom == Zoom::Medium);
+
+    CHECK(menu_click(m, kDisplayBack, 0, s) == MenuAction::None);
+    CHECK(m.page == MenuPage::Options);
+    CHECK(m.row == kOptionsDisplay);
+    press(m, s, MenuInput::Select);
+    press(m, s, MenuInput::Back);
+    CHECK(m.page == MenuPage::Options);
+    CHECK(m.row == kOptionsDisplay);
 }

@@ -8,8 +8,9 @@ namespace {
 
 // The actions' names in the file, in Action order.
 constexpr std::array<const char*, kActions> kFileNames = {
-    "turn_left", "turn_right", "dive",         "climb",     "throttle_up", "throttle_down",
-    "guns",      "heavy",      "switch_heavy", "next_wave", "next_target",
+    "turn_left", "turn_right", "dive",         "climb",      "throttle_up", "throttle_down",
+    "guns",      "heavy",      "switch_heavy", "next_wave",  "next_target", "extinguish",
+    "zoom_in",   "zoom_out",   "sos",          "tight_turn", "radar_range",
 };
 
 constexpr int kMaxScancode = 511;
@@ -26,8 +27,9 @@ constexpr std::array<const char*, kRangeFlakKinds> kFlakWords = {"off", "mg", "c
 // The training range's choices, one `training.name = value` line each.
 [[nodiscard]] std::string range_lines(const RangeSetup& r) {
     std::string out = "training.plane = ";
-    out += r.plane < 0 ? std::string("first")
-                       : std::string(plane_type(static_cast<PlaneId>(r.plane)).id);
+    // The secret plane is never saved: it isn't unlocked when the game next starts.
+    out += r.plane < 0 || plane_type(r.plane).secret ? std::string("first")
+                                                     : std::string(plane_type(r.plane).id);
     out += "\ntraining.upgrades =";
     for (int u = 0; u < kUpgrades; ++u) {
         if (has_upgrade(r.upgrades, static_cast<Upgrade>(u))) {
@@ -89,7 +91,8 @@ template <std::size_t N>
             return true;
         }
         PlaneId id{};
-        if (!find_plane(value, id) || plane_type(id).role != Role::Fighter) {
+        if (!find_plane(value, id) || plane_type(id).role != Role::Fighter ||
+            plane_type(id).secret) {
             return false;
         }
         r.plane = static_cast<int>(id);
@@ -207,23 +210,41 @@ const char* action_name(Action a) noexcept {
         return "Next wave";
     case Action::NextTarget:
         return "Next target";
+    case Action::Extinguish:
+        return "Extinguisher";
+    case Action::ZoomIn:
+        return "Zoom in";
+    case Action::ZoomOut:
+        return "Zoom out";
+    case Action::Sos:
+        return "SOS";
+    case Action::TightTurn:
+        return "Maneuver";
+    case Action::RadarRange:
+        return "Radar range";
     }
     return "?";
 }
 
 KeyBindings default_keys() noexcept {
     KeyBindings k{};
-    k[static_cast<std::size_t>(Action::TurnLeft)] = {4, kNoKey};     // A
-    k[static_cast<std::size_t>(Action::TurnRight)] = {7, kNoKey};    // D
-    k[static_cast<std::size_t>(Action::Dive)] = {26, kNoKey};        // W
-    k[static_cast<std::size_t>(Action::Climb)] = {22, kNoKey};       // S
-    k[static_cast<std::size_t>(Action::ThrottleUp)] = {225, 229};    // the Shifts
-    k[static_cast<std::size_t>(Action::ThrottleDown)] = {224, 228};  // the Ctrls
-    k[static_cast<std::size_t>(Action::Guns)] = {9, kNoKey};         // F
-    k[static_cast<std::size_t>(Action::Heavy)] = {44, kNoKey};       // Space
-    k[static_cast<std::size_t>(Action::SwitchHeavy)] = {43, kNoKey}; // Tab
-    k[static_cast<std::size_t>(Action::NextWave)] = {17, kNoKey};    // N
-    k[static_cast<std::size_t>(Action::NextTarget)] = {23, kNoKey};  // T
+    k[static_cast<std::size_t>(Action::TurnLeft)] = {80, kNoKey};   // Left
+    k[static_cast<std::size_t>(Action::TurnRight)] = {79, kNoKey};  // Right
+    k[static_cast<std::size_t>(Action::Dive)] = {82, kNoKey};       // Up: stick forward
+    k[static_cast<std::size_t>(Action::Climb)] = {81, kNoKey};      // Down
+    k[static_cast<std::size_t>(Action::ThrottleUp)] = {225, 229};   // the Shifts
+    k[static_cast<std::size_t>(Action::ThrottleDown)] = {224, 228}; // the Ctrls
+    k[static_cast<std::size_t>(Action::Guns)] = {29, kNoKey};       // Z
+    k[static_cast<std::size_t>(Action::Heavy)] = {27, kNoKey};      // X
+    k[static_cast<std::size_t>(Action::SwitchHeavy)] = {6, kNoKey}; // C
+    k[static_cast<std::size_t>(Action::NextWave)] = {17, kNoKey};   // N
+    k[static_cast<std::size_t>(Action::NextTarget)] = {23, kNoKey}; // T
+    k[static_cast<std::size_t>(Action::Extinguish)] = {9, kNoKey};  // F
+    k[static_cast<std::size_t>(Action::ZoomIn)] = {46, 87};         // = (+) and keypad +
+    k[static_cast<std::size_t>(Action::ZoomOut)] = {45, 86};        // - and keypad -
+    k[static_cast<std::size_t>(Action::Sos)] = {19, kNoKey};        // P
+    k[static_cast<std::size_t>(Action::TightTurn)] = {44, kNoKey};  // Space
+    k[static_cast<std::size_t>(Action::RadarRange)] = {25, kNoKey}; // V
     return k;
 }
 
@@ -257,6 +278,8 @@ const char* auto_level_name(AutoLevel level) noexcept {
         return "on";
     case AutoLevel::Assisted:
         return "assisted";
+    case AutoLevel::AssistGlide:
+        return "assist_glide";
     case AutoLevel::Off:
         return "off";
     }
@@ -286,6 +309,52 @@ const char* units_name(Units u) noexcept {
     return "?";
 }
 
+const char* auto_targeting_name(AutoTargeting a) noexcept {
+    switch (a) {
+    case AutoTargeting::Off:
+        return "off";
+    case AutoTargeting::Slight:
+        return "slight";
+    case AutoTargeting::Hard:
+        return "hard";
+    }
+    return "?";
+}
+
+bool parse_auto_targeting(std::string_view text, AutoTargeting& out) noexcept {
+    for (int i = 0; i < kAutoTargetings; ++i) {
+        const auto a = static_cast<AutoTargeting>(i);
+        if (text == auto_targeting_name(a)) {
+            out = a;
+            return true;
+        }
+    }
+    return false;
+}
+
+const char* cockpit_mode_name(CockpitMode m) noexcept {
+    switch (m) {
+    case CockpitMode::Full:
+        return "full";
+    case CockpitMode::LooksOnly:
+        return "looks";
+    case CockpitMode::Off:
+        return "off";
+    }
+    return "?";
+}
+
+bool parse_cockpit_mode(std::string_view text, CockpitMode& out) noexcept {
+    for (int i = 0; i < kCockpitModes; ++i) {
+        const auto m = static_cast<CockpitMode>(i);
+        if (text == cockpit_mode_name(m)) {
+            out = m;
+            return true;
+        }
+    }
+    return false;
+}
+
 std::string to_settings(const Settings& s) {
     std::string out = "# Wings of Freedom settings: written by the options menu.\n";
     out += std::string("auto_level = ") + auto_level_name(s.auto_level) + "\n";
@@ -293,9 +362,17 @@ std::string to_settings(const Settings& s) {
     out += std::string("enemy_aim = ") + height_rule_name(s.enemy_aim) + "\n";
     out += std::string("mid_air_collisions = ") + (s.collisions ? "on" : "off") + "\n";
     out += std::string("targeting_gauge = ") + (s.targeting ? "on" : "off") + "\n";
+    out += std::string("auto_targeting = ") + auto_targeting_name(s.auto_targeting) + "\n";
+    out += std::string("cockpit_damage = ") + cockpit_mode_name(s.cockpit) + "\n";
     out += std::string("units = ") + units_name(s.units) + "\n";
+    out += std::string("zoom = ") + zoom_name(s.zoom) + "\n";
+    out += std::string("fullscreen = ") + (s.fullscreen ? "on" : "off") + "\n";
+    out += std::string("frame_rate = ") + (s.show_fps ? "on" : "off") + "\n";
+    out += std::string("vsync = ") + (s.vsync ? "on" : "off") + "\n";
+    out += std::string("needle_wag = ") + (s.needle_wag ? "on" : "off") + "\n";
     out += std::string("nation = ") + (s.nation == Nation::Germany ? "de" : "us") + "\n";
     out += range_lines(s.range);
+    out += "keys_version = " + std::to_string(kKeysVersion) + "\n";
     out += "# Keys: SDL scancode numbers, main and second (0 = none)\n";
     for (std::size_t i = 0; i < kActions; ++i) {
         out += std::string("key.") + kFileNames[i] + " = " + std::to_string(s.keys[i].main) + " " +
@@ -307,6 +384,14 @@ std::string to_settings(const Settings& s) {
 bool from_settings(std::string_view text, Settings& s, std::string& errors) {
     const std::size_t errors_before = errors.size();
     std::array<bool, kActions> given{}; // actions the text sets
+    // Keys saved under an older scheme are left behind, once: everyone gets the new ones.
+    bool old_keys = true;
+    for (KeyValueLines look(text); look.next();) {
+        if (!look.bad() && look.key() == "keys_version") {
+            int v = 0;
+            old_keys = !parse_int(look.value(), v) || v < kKeysVersion;
+        }
+    }
     KeyValueLines lines(text);
     while (lines.next()) {
         if (lines.bad()) {
@@ -329,12 +414,28 @@ bool from_settings(std::string_view text, Settings& s, std::string& errors) {
             }
         } else if (key == "targeting_gauge") {
             ok = parse_switch(value, s.targeting);
+        } else if (key == "auto_targeting") {
+            ok = parse_auto_targeting(value, s.auto_targeting);
+        } else if (key == "cockpit_damage") {
+            ok = parse_cockpit_mode(value, s.cockpit);
+        } else if (key == "needle_wag") {
+            ok = parse_switch(value, s.needle_wag);
         } else if (key == "panel_size") {
             ok = true; // the size option of before the pixel dashboard: ignored
         } else if (key == "nation") {
             ok = value == "us" || value == "de";
             if (ok) {
                 s.nation = value == "de" ? Nation::Germany : Nation::US;
+            }
+        } else if (key == "zoom") {
+            ok = parse_zoom(value, s.zoom);
+        } else if (key == "fullscreen" || key == "frame_rate" || key == "vsync") {
+            ok = value == "on" || value == "off";
+            if (ok) {
+                bool& set = key == "fullscreen"   ? s.fullscreen
+                            : key == "frame_rate" ? s.show_fps
+                                                  : s.vsync;
+                set = value == "on";
             }
         } else if (key == "units") {
             for (int i = 0; i < kUnits; ++i) {
@@ -351,6 +452,11 @@ bool from_settings(std::string_view text, Settings& s, std::string& errors) {
                 report_line(errors, lines.line(), "unknown key " + std::string(key));
                 continue;
             }
+        } else if (key == "keys_version") {
+            int v = 0;
+            ok = parse_int(value, v);
+        } else if (key.substr(0, 4) == "key." && old_keys) {
+            continue;
         } else if (key.substr(0, 4) == "key.") {
             std::size_t i = 0;
             while (i < kActions && key.substr(4) != kFileNames[i]) {

@@ -127,7 +127,7 @@ void GroundView::bake(SDL_Texture* texture, int tx, int ty) {
         std::uint32_t last_colour = 0;
         for (int px = 0; px < kTile; ++px) {
             // Neighbouring pixels are often over the same ground unit: reuse its colour.
-            const GroundCell c = ground_of_pixel(sx0 + px, sy0 + py);
+            const GroundCell c = ground_of_pixel((sx0 + px) * step_, (sy0 + py) * step_);
             if (!(c == last)) {
                 last = c;
                 last_colour = colour(sample_ground(params_, seed_, c.x, c.y), c.x, c.y);
@@ -166,6 +166,26 @@ SDL_Texture* GroundView::tile(int tx, int ty) {
     bake(texture, tx, ty);
     tiles_.emplace(key, Tile{texture, frame_});
     return texture;
+}
+
+void GroundView::warm(PixelPt origin, int view_w, int view_h, int budget) {
+    const int tx0 = floor_div(origin.x, kTile);
+    const int ty0 = floor_div(origin.y, kTile);
+    const int tx1 = floor_div(origin.x + view_w - 1, kTile);
+    const int ty1 = floor_div(origin.y + view_h - 1, kTile);
+    capacity_ =
+        std::max(capacity_, static_cast<std::size_t>((tx1 - tx0 + 3) * (ty1 - ty0 + 3)) * 2);
+    ++frame_;
+    for (int ty = ty0; ty <= ty1; ++ty) {
+        for (int tx = tx0; tx <= tx1; ++tx) {
+            if (const auto found = tiles_.find(key_of(tx, ty)); found != tiles_.end()) {
+                found->second.used = frame_; // keep it
+            } else if (budget > 0) {
+                (void)tile(tx, ty);
+                --budget;
+            }
+        }
+    }
 }
 
 void GroundView::draw(PixelPt origin, int view_w, int view_h) {

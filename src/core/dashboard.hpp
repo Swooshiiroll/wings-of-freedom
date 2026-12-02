@@ -4,11 +4,13 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 #include "core/body.hpp"
 #include "core/colour.hpp"
 #include "core/damage.hpp"
 #include "core/planes.hpp"
+#include "core/radar.hpp"
 #include "core/units.hpp"
 
 namespace wof {
@@ -33,13 +35,19 @@ struct AltimeterAngles {
 // wide at the ends, stopping there (160,000 ft/min or 800 m/s).
 [[nodiscard]] float climb_angle(float vz_u_s, UnitSystem units) noexcept;
 [[nodiscard]] float pitch_gauge_angle(float pitch_deg) noexcept; // level at 3 o'clock
-// The throttle sweeps the whole tachometer: closed 0, wide open 3,000; 0 with the engine out.
+// A running engine idles at the dial's first notch up and the throttle takes it to 3,000; with the
+// engine out it reads 0, at the bottom.
+inline constexpr float kIdleRpm = 500.0f;
 [[nodiscard]] float engine_rpm(float throttle, bool running) noexcept;
 [[nodiscard]] float rpm_angle(float rpm) noexcept;     // 0 to 3,000
 [[nodiscard]] float gauge_angle(float share) noexcept; // fuel and oil: empty to full
+// Below this share of a full tank the FUEL lamp (and the jet's FUEL LOW) is on: where the fuel
+// gauge's red mark ends (owner, 2026-12-01).
+inline constexpr float kLowFuelShare = 0.2f;
 
-// What the damage wireframe and the lamps colour a stage.
-[[nodiscard]] Colour stage_tint(Stage s) noexcept;
+// The damage diagram's colour for a part with `health` left (1 whole, 0 gone): shading from
+// green through yellow and orange to red, so every hit shows; grey once gone.
+[[nodiscard]] Colour damage_tint(float health) noexcept;
 
 struct AmmoCounter {
     std::string label; // ".30"
@@ -49,10 +57,48 @@ struct AmmoCounter {
 // How loud the message strip is.
 enum class Tone : std::uint8_t { Status, Notice, Warning };
 
+// The instruments damage can crack (core/cockpit_damage.hpp). The message strip, the damage
+// diagram and the warning lamps aren't among them: in flight they're never touched.
+enum class Gauge : std::uint8_t {
+    Airspeed,
+    Altimeter,
+    Compass,
+    TurnBank,
+    Climb,
+    Pitch,
+    Target,
+    Tach,
+    Fuel,
+    Oil,
+    Clock,
+    Ammo,
+    Bombs,
+    Runway, // the runway timer dial (design/base.md)
+    Radar   // the jet's scope (design/jet_panel.md)
+};
+inline constexpr int kGauges = 15;
+inline constexpr int kCrackVariants = 4;
+
+// How a cracked gauge misbehaves this tick.
+struct GaugeFault {
+    float jitter_deg = 0.0f; // its needle thrown this far off
+    bool blank = false;      // its needle or digits gone for a moment
+};
+
+// A bullet hole or torn metal on the panel, at its middle (panel pixels).
+struct PanelMark {
+    std::int16_t x = 0;
+    std::int16_t y = 0;
+    bool tear = false;
+    std::uint8_t variant = 0;
+};
+
 // Everything the panel shows.
 struct PanelState {
     Nation nation = Nation::US;
     float speed_mph = 0.0f;
+    float stall_mph = 0.0f;       // the stall speed now, the dial's red arc up to it; 0: none
+    float stall_warn_mph = 10.0f; // and amber this much above it
     float height_u = 0.0f;
     float heading_deg = 0.0f;
     float turn_deg_s = 0.0f;
@@ -72,14 +118,18 @@ struct PanelState {
     int ammo_count = 0;
     int bombs = 0;
     int bombs_full = 0;
+    bool engine_fire = false; // the ENG light flashes
     bool stall = false;
+    bool stall_warning = false; // close to it: the STALL lamp flashes
     bool low_fuel = false;
+    float leak_blink_hz = 0.0f; // a fuel leak: the FUEL lamp blinks this often (0: none)
     bool edge = false;
     bool going_down = false;
     bool own_blast = false;
     std::string message;
     Tone tone = Tone::Status;
-    std::array<Stage, kParts> stages{}; // by Part
+    // What's left of each part (by Part), 1 whole to 0 gone.
+    std::array<float, kParts> health{1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
     ModelId model = ModelId::P26;
     std::uint32_t tick = 0; // for the lamps' flash and the oil needle's flutter
     // The targeting gauge (core/targeting.hpp).
@@ -90,22 +140,82 @@ struct PanelState {
     float target_ft = 0.0f;     // the range, across the ground
     bool lead = false;
     bool on_target = false;
+    bool auto_holding = false; // auto-targeting is steering: AUTO in LEAD's place
+    // Cockpit damage (core/cockpit_damage.hpp).
+    std::array<std::uint8_t, kGauges> crack{}; // each gauge's glass: 0 whole, else which crack
+    std::array<GaugeFault, kGauges> fault{};
+    std::vector<PanelMark> panel_marks;
+    int diagram_cracks = 0; // on the damage diagram's glass, 0 to 2
+    // Needle wag (core/needle_wag.hpp): how far each gauge's needle (the compass: its card) is off
+    // its reading, in degrees, and its quiver, in pixels at the tip; and the slip ball's, in shares
+    // of its run and in pixels. All zero for steady needles.
+    std::array<float, kGauges> wag_deg{};
+    std::array<float, kGauges> quiver_px{};
+    float ball_wag = 0.0f;
+    float ball_quiver_px = 0.0f;
+    // The runway (design/base.md): the timer dial's needle and the lamp.
+    float runway_closed_s = 0.0f; // 0: open
+    float runway_full_s = 120.0f; // the needle's whole turn
+    bool sos_used = false;        // closed with no SOS left: red
+    bool wrecked = false;         // shot down: everything smashed
+    std::uint32_t shake = 0;      // the wreck's twitching, which runs on when the world stops
+    // The jet's panel (design/jet_panel.md).
+    PanelKind panel = PanelKind::PreWar;
+    float bank_deg = 0.0f;
+    std::array<bool, 2> engine_burning{};
+    RadarPicture radar;
 };
+
+// Where the slip ball rests in its tube, -1..1: centred, thrown to one side going down, sloshing
+// in a stall.
+[[nodiscard]] float ball_place(const PanelState& s) noexcept;
+
+// How often the FUEL lamp blinks for a fuel leak (core/damage.hpp's leak_share, 0 none to 1 the
+// worst): `slow_hz` at the least leak, `fast_hz` at the worst; 0 with no leak.
+[[nodiscard]] float leak_blink_hz(float leak, float slow_hz, float fast_hz) noexcept;
+// Whether the FUEL lamp is lit this tick: blinking half on, half off at `blink_hz` for a leak, else
+// steady while the fuel is low.
+[[nodiscard]] bool fuel_lamp_lit(float blink_hz, bool low_fuel, std::uint32_t tick) noexcept;
+
+// Speed in knots, the jet's tape.
+[[nodiscard]] float knots_of(float mph) noexcept;
+// Speed against sound's at a height: sound does 761 mph at sea level, falling to 660 mph at
+// 36,089 ft and above.
+[[nodiscard]] float mach_of(float mph, float height_ft) noexcept;
+
+// What the jet's warnings screen lists, worst first: Warning (red) or Notice (amber).
+struct Caution {
+    std::string text;
+    Tone tone = Tone::Warning;
+
+    friend bool operator==(const Caution&, const Caution&) = default;
+};
+[[nodiscard]] std::vector<Caution> cautions_of(const PanelState& s);
 
 // The targeting needles' place across the dial, -1..1, for a turn or pitch needed (full at
 // `full_deg`), spread out near the middle where it matters.
 [[nodiscard]] float aim_needle(float deg, float full_deg) noexcept;
 
-// What the message strip says, loudest first: the edge countdown, an own blast, going down, the
-// area edge, a notice (a wave, an enemy down) while it lasts, else the status line.
+// What the message strip says, loudest first: the edge countdown, an own blast, going down, a
+// fire, the runway, a stopped engine, the area edge, a notice (a wave, an enemy down) while it
+// lasts, else the status line.
 struct MessageInput {
     float edge_countdown_s = -1.0f;
     float own_blast_s = 0.0f;
     float own_blast_damage = 0.0f;
     bool going_down = false;
+    std::string downed_by;  // what brought you down (core/damage.hpp)
+    std::string engine_out; // why your engine stopped, while you glide (core/damage.hpp)
+    bool fire = false;      // your engine is burning
+    int bottles = 0;        // extinguisher uses left
+    std::string extinguish_key;
     bool edge_warning = false;
     std::string notice;
     float notice_s = 0.0f;
+    std::string offer;           // the next wave, yours to call
+    bool turning_back = false;   // over a closed runway
+    float runway_warn_s = -1.0f; // near the edge with it closed: for this much longer
+    std::string sos_key;         // when the SOS can be called: its key
     std::string status;
 };
 struct Message {

@@ -1,11 +1,14 @@
 #include "core/weapons.hpp"
 
+#include <optional>
+
 #include <algorithm>
 #include <cmath>
 #include <numbers>
 #include <utility>
 #include <vector>
 
+#include "core/hitbox.hpp"
 #include "core/iso.hpp"
 #include "core/world.hpp"
 
@@ -99,7 +102,8 @@ void auto_aim(const World& w, std::size_t shooter, const WeaponParams& p, Round&
     };
     for (std::size_t j = 0; j < w.bodies.size(); ++j) {
         const Body& o = w.bodies[j];
-        if (j != shooter && o.outcome == Outcome::Flying) {
+        if (j != shooter && o.outcome == Outcome::Flying &&
+            !spared(w, static_cast<int>(shooter), static_cast<int>(j))) {
             consider(o.x, o.y, o.z);
         }
     }
@@ -117,7 +121,7 @@ void burst(World& w, const Rules& rules, float gx, float gy, int owner, const Bl
     w.events.push_back(Event{EventKind::Blast, -1, owner, gx, gy, 0.0f, blast.radius_u});
     for (std::size_t j = 0; j < w.bodies.size(); ++j) {
         Body& b = w.bodies[j];
-        if (b.outcome != Outcome::Flying) {
+        if (b.outcome != Outcome::Flying || spared(w, owner, static_cast<int>(j))) {
             continue;
         }
         const float d = std::sqrt((b.x - gx) * (b.x - gx) + (b.y - gy) * (b.y - gy) + b.z * b.z);
@@ -125,8 +129,12 @@ void burst(World& w, const Rules& rules, float gx, float gy, int owner, const Bl
         if (damage > 0.0f) {
             // Blasts land like a flak burst's hits (design/flight.md, Where hits land).
             const DamageParams& dp = plane_of(rules, b).damage;
-            const Part part = pick_part(b, HitFrom::Burst, dp, w.rng);
-            apply_hit(b, part, damage, dp);
+            const Part part = burst_part(b, dp, w.rng);
+            if (owner == static_cast<int>(j)) {
+                apply_own_hit(b, part, damage, dp);
+            } else {
+                apply_hit(b, part, damage, dp);
+            }
             Event e{EventKind::BlastHitPlane, static_cast<int>(j), owner, b.x, b.y, b.z, damage};
             e.part = static_cast<std::int8_t>(part);
             w.events.push_back(e);
@@ -282,29 +290,33 @@ void fire_weapons(World& w, std::size_t body, const InputCommand& cmd, const Rul
             gun.wait_s = std::max(0.0f, gun.wait_s);
             continue;
         }
-        if (gun.wait_s > 0.0f) {
-            continue;
-        }
         const CalibreParams& cal = p.calibres[static_cast<std::size_t>(spec.calibre)];
         const float speed = cal.speed_u_s + b.speed_u_s;
-        Round r;
-        r.x = b.x + nose.x * p.muzzle_u + std::cos(h) * spec.side_u;
-        r.y = b.y + nose.y * p.muzzle_u - std::sin(h) * spec.side_u;
-        r.z = b.z + nose.z * p.muzzle_u;
-        r.vx = nose.x * speed;
-        r.vy = nose.y * speed;
-        r.vz = nose.z * speed;
-        r.life_s = cal.life_s;
-        r.owner = static_cast<int>(body);
-        r.tracer = p.tracer_every > 0 && gun.fired % p.tracer_every == 0;
-        r.damage = cal.damage;
-        if (rule_of(w, rules, r.owner) == HeightRule::AutoAim) {
-            auto_aim(w, body, p, r);
+        // A rotary cannon fires more than once a tick: each further round starts further along.
+        float ahead = 0.0f;
+        while (gun.wait_s <= 0.0f && gun.rounds > 0) {
+            Round r;
+            const float out = p.muzzle_u + ahead;
+            r.x = b.x + nose.x * out + std::cos(h) * spec.side_u;
+            r.y = b.y + nose.y * out - std::sin(h) * spec.side_u;
+            r.z = b.z + nose.z * out;
+            r.vx = nose.x * speed;
+            r.vy = nose.y * speed;
+            r.vz = nose.z * speed;
+            r.life_s = cal.life_s;
+            r.owner = static_cast<int>(body);
+            r.tracer = p.tracer_every > 0 && gun.fired % p.tracer_every == 0;
+            r.damage = cal.damage;
+            if (rule_of(w, rules, r.owner) == HeightRule::AutoAim) {
+                auto_aim(w, body, p, r);
+            }
+            w.rounds.push_back(r);
+            --gun.rounds;
+            ++gun.fired;
+            const float gap = 60.0f / std::max(1.0f, spec.rpm);
+            gun.wait_s += gap;
+            ahead += speed * gap;
         }
-        w.rounds.push_back(r);
-        --gun.rounds;
-        ++gun.fired;
-        gun.wait_s += 60.0f / std::max(1.0f, spec.rpm);
     }
 
     // Bombs: one now, then one every bomb_interval_s while Space is held (a ripple). Each bomb's
@@ -334,26 +346,30 @@ void move_projectiles(World& w, const Rules& rules) {
         const float z1 = r.z + r.vz * kTickSeconds;
         r.life_s -= kTickSeconds;
 
-        // The first plane or drone along this tick's path, within the hit radius on the ground
-        // and the height band there.
+        // The first plane (body or wing, core/hitbox.hpp) or drone (the hit radius) along this
+        // tick's path across the ground, within the height band there.
         float best_t = 2.0f;
         int hit_body = -1;
         int hit_drone = -1;
-        const auto test = [&](float tx, float ty, float tz, float size = 1.0f) {
+        HitSpot struck; // where on a plane it hit
+        const auto test = [&](float tx, float ty, float tz) {
             const Approach a = closest(r.x, r.y, x1, y1, tx, ty);
             const float z_there = r.z + (z1 - r.z) * a.t;
-            return a.dist <= p.hit_radius_u * size && std::abs(z_there - tz) <= band && a.t < best_t
+            return a.dist <= p.hit_radius_u && std::abs(z_there - tz) <= band && a.t < best_t
                        ? a.t
                        : -1.0f;
         };
         for (std::size_t j = 0; j < w.bodies.size(); ++j) {
             const Body& o = w.bodies[j];
-            if (static_cast<int>(j) == r.owner || o.outcome != Outcome::Flying) {
-                continue; // a plane's own rounds never hit it
+            if (static_cast<int>(j) == r.owner || o.outcome != Outcome::Flying ||
+                spared(w, r.owner, static_cast<int>(j))) {
+                continue; // a plane's own rounds never hit it, nor an escort's its own side
             }
-            if (const float t = test(o.x, o.y, o.z, plane_type(o.type).size); t >= 0.0f) {
-                best_t = t;
+            const auto hit = plane_hit(o, p, r.x, r.y, x1, y1);
+            if (hit && std::abs(r.z + (z1 - r.z) * hit->t - o.z) <= band && hit->t < best_t) {
+                best_t = hit->t;
                 hit_body = static_cast<int>(j);
+                struck = hit->strike;
                 hit_drone = -1;
             }
         }
@@ -372,11 +388,13 @@ void move_projectiles(World& w, const Rules& rules) {
         const float hy = r.y + (y1 - r.y) * best_t;
         const float hz = r.z + (z1 - r.z) * best_t;
         if (hit_body >= 0) {
-            // The part it lands on depends on where it came from: back along its path.
+            // The part it lands on is by where it struck and where it came from: back along its
+            // path.
             Body& target = w.bodies[static_cast<std::size_t>(hit_body)];
             const float damage = r.damage;
             const DamageParams& dp = plane_of(rules, target).damage;
-            const Part part = pick_part(target, hit_from(target, -r.vx, -r.vy), dp, w.rng);
+            const Part part =
+                strike_part(target, struck, hit_from(target, -r.vx, -r.vy), dp, w.rng);
             apply_hit(target, part, damage, dp);
             Event e{EventKind::RoundHitPlane, hit_body, r.owner, hx, hy, hz, damage};
             e.part = static_cast<std::int8_t>(part);

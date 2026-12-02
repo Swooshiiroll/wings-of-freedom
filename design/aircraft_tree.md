@@ -38,17 +38,18 @@ A starter is much slower than the types it meets from wave 5.
   chains. Light and heavy plane types get their own values later.
 - **Chains:** a kill within **20 s** of the last raises the multiplier by **0.5** (x1, x1.5, x2 …
   up to **x4**). 20 s without a kill resets it.
-- **Banking:** points count **only if you get home** off the south edge. Otherwise that run's points
-  are lost. Quitting or restarting loses them too. A plane going down isn't "home".
-- **Home bonus**, added together:
-  - up to **+50%** for your plane's condition;
-  - **+10%** for each wave you were still flying in.
+- **Banking:** points are banked **each time you land** at base (`base.md`). Dying loses what you
+  earned since your last landing; quitting or restarting does too. A plane going down isn't "home".
+- **Landing bonus**, added together:
+  - by how damaged you are: **+50%** untouched, else **+10%** to **+100%** (the tiers, `base.md`);
+  - **+10%** for each wave that arrived since you took off.
+- An **SOS landing** banks half.
 - **Separate** US and German points.
-- **Condition** is the share of the airframe's HP left, times the share of the pilot unhurt.
 - **Waves flown** are the waves that arrived while you were flying.
 - The dashboard shows this run's points and the chain.
 - **Prices (start):** a step 2 fighter **3,000** (2-3 good runs), step 3 **8,000**. Upgrades: guns
-  and engine 800, fuel and bombs 500, armour 400, bomb sight 300.
+  and engine 800, fuel and bombs 500, armour 400, bomb sight 300, fire suppression 500, second
+  bottle 400, larger ammunition boxes 500, extra ammunition boxes 800, flaps 400.
 
 ## Upgrades
 
@@ -72,10 +73,30 @@ Per plane, bought once. **R** is a real fit of that type or a close variant, **F
 | Bombs | 6 × 10 kg magazine, Ar 65a (R) | 4 × 50 kg, C-1 (R) | 4 × 50 kg belly rack (F) |
 
 Every plane also has a **bomb sight**: the impact marker. Without it there is no marker (F4 stays
-a developer switch).
+a developer switch, in Training only).
 
-**Effects (start):** engine about +6% speed and +10% climb; fuel +40-50% endurance; armour halves
-damage to your pilot (the P-36's also halves fuel leaks). Tanks can't be dropped.
+And two for engine fire (`damage.md`): **Fire suppression** (the extinguisher no longer leaves the
+engine in limp mode) and **Second bottle** (a second use; needs the first).
+
+And two for ammunition (owner, 2026-11-29): **Larger ammo boxes** (+50% rounds for every gun the
+pilot fires, the guns upgrade's too) and **Extra ammo boxes** (double in all; needs the first).
+No cost in flight.
+
+**Flaps** (owner, 2026-12-01), for the planes that came without them: the P-12E, P-26A, Ar 65E and
+He 51B. Fitted, they always work (owner, 2026-12-01): the stall speed is **11%** lower
+(`upgrade.flap_stall`) at any speed, turns included, with no key and no drag, and the dial's red arc
+sits lower from the start. The P-26A's were
+a real retrofit (R); on the others they're a field mod (F). The P-36A and Bf 109B had them from the
+factory, already counted in their stall speeds, and show them as **Factory**. That's eleven a plane.
+
+**Tiers share a row** (owner, 2026-11-29): fire suppression with its second bottle, and the two
+ammunition upgrades, are one row each, **Fire suppression** and **Ammo boxes**, with a mark per
+tier (`[x][ ]`) and the next tier's price. Nine rows in the hangar, the shop at base and
+training's list. In training, Enter or Right goes none, tier 1, tier 2, none; Left the other way.
+
+**Effects (start):** engine about +10% speed and +13% climb (owner, 2026-11-29); fuel +40-50%
+endurance; armour halves damage to your pilot (the P-36's also halves fuel leaks). Tanks can't be
+dropped.
 
 ## Screens
 
@@ -86,8 +107,11 @@ damage to your pilot (the P-36's also halves fuel leaks). Tanks can't be dropped
   - Buying and resetting take **two presses**; moving away cancels.
   - **Reset progress** erases the nation shown, not the other.
   - Choosing a plane you own makes it the one you fly.
-- **Run summary:** how it ended, time, kills, points and bonus, then **banked** or **lost**. Enter
-  goes to the hangar; R flies again.
+  - Choosing or buying a plane moves the cursor on to **Fly** (owner, 2026-11-29).
+- **At base** (`base.md`): the sortie's report and what it banked, then Take off, Shop or Stand
+  down.
+- **Run summary:** how it ended, time, kills, what was lost, your landings and the total banked.
+  Enter goes to the hangar; R flies again.
 - The **dashboard strip** shows the wave, kills, this run's points and the chain. (The gun aim and
   auto-leveling words left it to make room; F3 shows the new aim for a moment.)
 - Progress is saved in `progress.txt` next to the game, which the updater keeps. It's saved after
@@ -101,3 +125,17 @@ damage to your pilot (the P-36's also halves fuel leaks). Tanks can't be dropped
 ## Not in this
 
 Flying the bombers (the enemy raids are in `flight.md`), pilots and the campaign (v0.2), and later eras.
+
+## The secret plane
+
+(owner, 2026-11-30) A hidden **Lockheed Martin F-22A Raptor**, for fun: its real stats at the usual
+scale (`planes.md`), far beyond anything else, and kept out of the campaign's economy.
+
+- **Unlocking:** type **RAPTOR** on the plane screen, in the campaign or training (`menus.md`).
+  Nothing announces it: the plane just appears.
+- **Until the game closes.** Nothing about it is saved, in `progress.txt` or `settings.txt`.
+- **A fourth row under the US planes**, marked FREE. Germany never gets it. Reset progress leaves it.
+- **No points** are earned or banked in it. Kills still count.
+- **No upgrades**, in the hangar, at base or in training.
+- It's outside both trees, so no enemy flies it.
+- Its dashboard is its own glass-cockpit **jet panel**, with a radar (`jet_panel.md`).

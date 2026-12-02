@@ -13,13 +13,18 @@ inline constexpr float kMaxGrowth = 1.5f;
 // How big something at height `z` is drawn when the player's plane (the camera's eye) is at
 // `eye_z` (design/planes.md, Height): full size at the player's height, shrinking the further
 // below it is, down to `at_ceiling` for the ground seen from the ceiling, and growing the further
-// above, up to kMaxGrowth.
-[[nodiscard]] constexpr float depth_scale(float z, float eye_z, float ceiling,
-                                          float at_ceiling) noexcept {
+// above, up to kMaxGrowth. Further below than a ceiling it goes on shrinking, to `at_top` for
+// something `top` below (design/planes.md, Above 30,000 ft); with no `top`, it stops.
+[[nodiscard]] constexpr float depth_scale(float z, float eye_z, float ceiling, float at_ceiling,
+                                          float top = 0.0f, float at_top = 0.0f) noexcept {
     if (ceiling <= 0.0f) {
         return 1.0f;
     }
     const float below = (eye_z - z) / ceiling; // in ceilings; negative when above
+    if (below > 1.0f && top > ceiling) {
+        const float further = std::min(1.0f, (eye_z - z - ceiling) / (top - ceiling));
+        return at_ceiling + (std::min(at_top, at_ceiling) - at_ceiling) * further;
+    }
     const float k =
         below >= 0.0f ? 1.0f - (1.0f - at_ceiling) * below : 1.0f - (kMaxGrowth - 1.0f) * below;
     return std::clamp(k, at_ceiling, kMaxGrowth);
@@ -46,9 +51,11 @@ struct ViewXf {
     float at_ceiling = 0.25f; // the ground's size seen from the ceiling
     float cx = 0.0f;          // where the focus is drawn, in view pixels: the view's middle,
     float cy = 0.0f;          // or a little above or below it (core/camera.hpp, framing_of)
+    float top = 0.0f;         // the highest any plane goes, and the ground's size from there
+    float at_top = 0.0f;
 
     [[nodiscard]] float scale_at(float z) const noexcept {
-        return depth_scale(z, eye_z, ceiling, at_ceiling);
+        return depth_scale(z, eye_z, ceiling, at_ceiling, top, at_top);
     }
 
     // A world point (x east, y north, z up, in u) in view pixels.
@@ -62,7 +69,8 @@ struct ViewXf {
 // The view for a focus, the player's height and a view size. The focus is snapped so that the
 // player's height lands on whole pixels (crisp pixel art at full size).
 [[nodiscard]] inline ViewXf make_view(ScreenPt focus, float eye_z, float ceiling, float at_ceiling,
-                                      int view_w, int view_h, float drop = 0.0f) noexcept {
+                                      int view_w, int view_h, float drop = 0.0f, float top = 0.0f,
+                                      float at_top = 0.0f) noexcept {
     ViewXf v;
     v.cx = static_cast<float>(view_w) * 0.5f;
     v.cy = static_cast<float>(view_h) * 0.5f + drop;
@@ -70,6 +78,8 @@ struct ViewXf {
     v.eye_z = eye_z;
     v.ceiling = ceiling;
     v.at_ceiling = at_ceiling;
+    v.top = top;
+    v.at_top = at_top;
     return v;
 }
 

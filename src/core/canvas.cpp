@@ -41,6 +41,14 @@ void Canvas::set(int x, int y, Colour c) noexcept {
             (mix((c >> 8u) & 0xffu, (under >> 8u) & 0xffu) << 8u) | mix(c & 0xffu, under & 0xffu);
 }
 
+void Canvas::put(int x, int y, Colour c) noexcept {
+    if (x < 0 || y < 0 || x >= w_ || y >= h_) {
+        return;
+    }
+    pixels_[static_cast<std::size_t>(y) * static_cast<std::size_t>(w_) +
+            static_cast<std::size_t>(x)] = c;
+}
+
 void Canvas::fill(Rect r, Colour c) noexcept {
     for (int y = r.y; y < r.y + r.h; ++y) {
         for (int x = r.x; x < r.x + r.w; ++x) {

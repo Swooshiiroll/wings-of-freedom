@@ -2,6 +2,8 @@
 
 #include <array>
 #include <cstdint>
+#include <string>
+#include <vector>
 
 #include "core/planes.hpp"
 #include "core/settings.hpp"
@@ -12,7 +14,17 @@ namespace wof {
 // (design/training.md): which page, which row is highlighted, and what keys and the mouse do. No
 // SDL; the front end draws it (game/menu_view.hpp).
 
-enum class MenuPage : std::uint8_t { Closed, Pause, Options, Controls, Training, Upgrades };
+enum class MenuPage : std::uint8_t {
+    Closed,
+    Pause,
+    Options,
+    Controls,
+    Training,
+    Upgrades,
+    Display,
+    Base, // landed: take off, shop or stand down (design/base.md)
+    Shop  // upgrades for the plane you're flying
+};
 
 enum class MenuInput : std::uint8_t {
     Up,
@@ -34,6 +46,9 @@ enum class MenuAction : std::uint8_t {
     StartTraining, // fly the range
     LeaveTraining, // back to the plane screen
     MainMenu,      // to the title screen
+    TakeOff,       // fly out again from base
+    StandDown,     // end the run at base
+    Buy,           // the Shop row: buy that upgrade
 };
 
 // The rows of each page. The pause page's are for a mission; in training it has more (PauseItem).
@@ -68,20 +83,38 @@ enum TrainingRow : int {
     kTrainBack,
     kTrainRows
 };
-// The upgrades page: one row per upgrade, then Back.
-inline constexpr int kUpgradesBack = kUpgrades;
-inline constexpr int kUpgradesRows = kUpgrades + 1;
+// The upgrades page: one row per upgrade (tiers stacked), then Back.
+inline constexpr int kUpgradesBack = kUpgradeRows;
+inline constexpr int kUpgradesRows = kUpgradeRows + 1;
+// Options, Display (design/menus.md).
+enum DisplayRow : int {
+    kDisplayZoom,
+    kDisplayFullscreen,
+    kDisplayUnits,
+    kDisplayFps,
+    kDisplayVsync,
+    kDisplayWag,
+    kDisplayBack,
+    kDisplayRows
+};
 enum OptionsRow : int {
     kOptionsControls,
+    kOptionsDisplay,
     kOptionsAutoLevel,
     kOptionsYourAim,
     kOptionsEnemyAim,
     kOptionsCollisions,
     kOptionsTargeting,
-    kOptionsUnits,
+    kOptionsAutoTargeting,
+    kOptionsCockpit,
     kOptionsBack,
     kOptionsRows
 };
+// At base: a campaign run's rows. In training: Take off, then Leave training.
+enum BaseRow : int { kBaseTakeOff, kBaseShop, kBaseStandDown, kBaseRows };
+// The shop: one row per upgrade (tiers stacked), then Back.
+inline constexpr int kShopBack = kUpgradeRows;
+inline constexpr int kShopRows = kUpgradeRows + 1;
 // Controls: one row per action, then reset and back.
 inline constexpr int kControlsReset = static_cast<int>(kActions);
 inline constexpr int kControlsBack = static_cast<int>(kActions) + 1;
@@ -99,6 +132,13 @@ struct Menu {
     bool from_title = false;   // the options, opened from the title screen
     bool confirm_main = false; // Main menu pressed once in a campaign run: its points are lost
     Nation home = Nation::US;  // the hangar's nation: whose first fighter training starts with
+    bool sos_landing = false;  // at base after an SOS: no shop
+    int shop_confirm = -1;     // the shop row pressed once
+    std::vector<std::string> report;      // at base: what the sortie earned
+    std::vector<std::string> shop_labels; // the shop's rows, filled by the front end
+    std::vector<std::string> shop_values;
+    std::vector<char> shop_open; // 1: you can buy it now; the rest are dimmed
+    std::string shop_note;       // under the shop: your points
 };
 
 // What a pause row does, and the row of an item.
@@ -107,6 +147,8 @@ struct Menu {
 
 // The pause page.
 void open_menu(Menu& m) noexcept;
+// The base panel, after landing.
+void open_base(Menu& m, bool sos_landing);
 // Training Options, before flying.
 void open_training(Menu& m, Nation home) noexcept;
 // The options, from the title screen: Back closes them.

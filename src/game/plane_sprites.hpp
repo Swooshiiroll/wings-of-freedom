@@ -13,6 +13,7 @@
 
 #include "core/body.hpp"
 #include "core/planes.hpp"
+#include "core/raster.hpp"
 #include "core/view_xf.hpp"
 
 namespace wof::game {
@@ -56,9 +57,10 @@ class PlaneSprites {
 
     // Draws a body's plane (its type's model) at its height, sized by its depth, or its shadow on
     // the ground below it, sized with the ground. Anchored to whole art pixels. `tint` multiplies
-    // the colours (the practice drones are orange-red); `flash` makes it glow (a hit).
+    // the colours (the practice drones are orange-red); `flash` makes it glow (a hit); `wear` is
+    // the holes in its wings, `burn` the fire on it (not on shadows).
     void draw(const Body& b, const ViewXf& xf, bool shadow, SDL_Color tint = {255, 255, 255, 255},
-              bool flash = false);
+              bool flash = false, WingWear wear = {}, const BurnLook& burn = {});
 
     // The atlas cell for a body: heading, pitch to the nearest 10°, and bank past ±15°.
     struct Cell {
@@ -111,6 +113,11 @@ class PlaneSprites {
     }
     static Pixels bake_pixels(ModelId id, std::uint32_t parts, int step);
 
+    // One pose drawn by itself, on first use, and kept: a falling plane, posed as it tumbles, or
+    // one with holes in its wings or on fire, posed as the atlas would be (or its shadow).
+    [[nodiscard]] SDL_Texture* posed(ModelId id, std::uint32_t parts, int step, const Body& b,
+                                     bool shadow, WingWear wear, const BurnLook& burn);
+    void clear_tumbles() noexcept;
     Atlas upload_atlas(const Pixels& pixels, ModelId id, int step) const;
     // Bakes and uploads on this thread, now.
     Atlas bake_now(const Job& job);
@@ -129,6 +136,7 @@ class PlaneSprites {
     double bake_ms_ = 0.0;
     std::map<std::uint32_t, Atlas> atlases_; // ready, by model, parts and step
     std::set<std::uint32_t> queued_;         // asked of the background thread, not yet uploaded
+    std::map<std::uint64_t, SDL_Texture*> tumbles_; // single poses, by what they show
 
     // Shared with the background thread.
     std::mutex mutex_;

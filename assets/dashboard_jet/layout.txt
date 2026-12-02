@@ -1,0 +1,19 @@
+# Made by tools/dashboard-art from jet-dashboard.psd: name x y w h (game pixels), main colour r g b.
+fill 78 82 55
+alt_face 273 14 35 53 18 19 16
+caution_face 2 2 55 65 18 19 16
+clocks_face 355 2 45 65 52 55 37
+damage_background 402 2 76 76 18 19 16
+damage_pilot_label 434 70 19 5 230 226 204
+damage_pilot_light 426 69 6 6 152 139 97
+engine_face 59 2 44 65 52 55 37
+heading_face 172 2 136 11 18 19 16
+horizon_face 311 2 42 65 18 19 16
+message_background 2 69 398 10 18 19 16
+panel_background 0 0 480 80 78 82 55
+radar_face 105 2 65 65 18 19 16
+runway_lamp_green 388 42 6 6 26 26 20
+runway_lamp_red 388 42 6 6 26 26 20
+runway_lamp_yellow 388 42 6 6 26 26 20
+speed_face 172 14 35 53 18 19 16
+target_face 208 14 64 53 18 19 16

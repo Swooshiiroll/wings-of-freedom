@@ -8,3 +8,5 @@ Specialist agents). The reference images and drawings stay out of the repo.
 
 Each doc has: purpose, rules and numbers, interactions, UI, edge cases, scope, acceptance, and an
 **Open questions** section. Small features get their spec in the issue instead.
+
+`base.md`: base visits, the runway and SOS in Escalation.

@@ -105,11 +105,18 @@ void raid(World& w, const Rules& rules, int n) {
         Event{EventKind::RaidArrived, n, escorts, x, y, z, static_cast<float>(count)});
 }
 
+// An enemy's plane, with its weaker engines.
+void make_enemy(Body& b, const Rules& rules) noexcept {
+    b.enemy = true;
+    repair(b, plane_of(rules, b).damage);
+}
+
 } // namespace
 
 void spawn_fighter(World& w, const Rules& rules, PlaneId type, Style style, Skill skill, float x,
                    float y, float z, float heading_deg) {
     Body b = new_plane(rules, type, x, y, heading_deg);
+    make_enemy(b, rules);
     const PlaneRules& plane = plane_of(rules, b);
     b.z = std::clamp(z, rules.ai.floor_u + 20.0f, plane.flight.ceiling_u - 20.0f);
     b.speed_u_s = plane.flight.max_level_u_s * 0.8f;
@@ -146,6 +153,7 @@ void spawn_raid(World& w, const Rules& rules, PlaneId bomber, int count,
         const float ahead = count == 2 ? 0.0f : -static_cast<float>(rank) * p.raid_back_u;
         const auto [bx, by] = place(right, ahead);
         Body b = new_plane(rules, bomber, bx, by, heading_deg);
+        make_enemy(b, rules);
         b.z = z;
         b.speed_u_s = cruise;
         b.throttle = 0.8f;
@@ -163,6 +171,7 @@ void spawn_raid(World& w, const Rules& rules, PlaneId bomber, int count,
         const float right = side * (static_cast<float>(count / 2 + 1) * p.raid_spacing_u);
         const auto [ex, ey] = place(right, 60.0f);
         Body b = new_plane(rules, escorts[e], ex, ey, heading_deg);
+        make_enemy(b, rules);
         b.z = z + 20.0f;
         b.speed_u_s = cruise;
         b.throttle = 0.8f;
@@ -202,7 +211,7 @@ bool wave_up(const World& w) noexcept {
     }
     return std::any_of(w.pilots.begin(), w.pilots.end(), [&w](const Pilot& p) {
         const Body& b = w.bodies[static_cast<std::size_t>(p.body)];
-        return b.outcome == Outcome::Flying && !b.damage.going_down;
+        return !p.friendly && b.outcome == Outcome::Flying && !b.damage.going_down;
     });
 }
 
@@ -239,6 +248,7 @@ void update_waves(World& w, const Rules& rules, bool called) {
         s.waiting += wave_size(s.current);
         s.since_s = 0.0f;
         s.cleared = false;
+        w.base.sos_used = false; // an SOS for each wave (design/base.md)
     }
     int arrived = 0;
     float height = w.bodies.front().z;

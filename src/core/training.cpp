@@ -150,6 +150,8 @@ void range_start(Range& range, World& w, const Rules& rules, const RangeSetup& s
     w.rounds.clear();
     w.bombs.clear();
     w.waves = WaveState{}; // no waves of its own
+    w.base = BaseState{};
+    w.bodies[0].turning_back = false;
     w.bodies[0].unhurt = !s.damage;
     w.bodies[0].endless = s.unlimited;
     w.targets.clear();
@@ -183,7 +185,7 @@ void range_tick(Range& range, World& w, const Rules& rules, const RangeSetup& s,
             st.taken += e.who == 0 ? 1 : 0;
             break;
         case EventKind::EnemyDown:
-            ++st.downed;
+            st.downed += e.by == 0 ? 1 : 0; // your escort's kills aren't yours
             break;
         case EventKind::Blast:
             if (e.by == 0) {

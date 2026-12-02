@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <initializer_list>
 #include <string>
 #include <vector>
@@ -55,9 +56,10 @@ TEST_CASE("Needles: the readings sit where the dial faces mark them, and stop at
     CHECK(pitch_gauge_angle(0.0f) == doctest::Approx(90.0f));
     CHECK(pitch_gauge_angle(40.0f) == doctest::Approx(40.0f));
     CHECK(engine_rpm(1.0f, true) == doctest::Approx(3000.0f));
-    CHECK(engine_rpm(0.0f, true) == doctest::Approx(0.0f));
+    CHECK(engine_rpm(0.0f, true) == doctest::Approx(500.0f)); // idle
     // Closed and wide open throttle sit on the dial's first and last ticks.
-    CHECK(rpm_angle(engine_rpm(0.0f, true)) == doctest::Approx(-135.0f));
+    CHECK(rpm_angle(engine_rpm(0.0f, true)) == doctest::Approx(-90.0f)); // the first notch up
+    CHECK(rpm_angle(engine_rpm(0.0f, false)) == doctest::Approx(-135.0f));
     CHECK(rpm_angle(engine_rpm(1.0f, true)) == doctest::Approx(135.0f));
     CHECK(engine_rpm(1.0f, false) == doctest::Approx(0.0f));
     CHECK(rpm_angle(1500.0f) == doctest::Approx(0.0f));
@@ -73,6 +75,19 @@ TEST_CASE("The targeting needles move out from the middle, spread near it, stopp
     CHECK(aim_needle(-5.0f, 45.0f) == doctest::Approx(-aim_needle(5.0f, 45.0f)));
 }
 
+TEST_CASE("The next wave is offered on the strip, under warnings and notices") {
+    MessageInput in;
+    in.status = "WAVE 2";
+    in.offer = "PRESS N FOR THE NEXT WAVE";
+    CHECK(panel_message(in).text == in.offer);
+    CHECK(panel_message(in).tone == Tone::Notice);
+    in.notice = "ENEMY DOWN";
+    in.notice_s = 1.0f;
+    CHECK(panel_message(in).text == "ENEMY DOWN");
+    in.edge_warning = true;
+    CHECK(panel_message(in).text == "EDGE OF THE BATTLE AREA");
+}
+
 TEST_CASE("The message strip says the loudest thing first") {
     MessageInput in;
     in.status = "WAVE 1";
@@ -85,6 +100,8 @@ TEST_CASE("The message strip says the loudest thing first") {
     CHECK(panel_message(in).text == "EDGE OF THE BATTLE AREA");
     in.going_down = true;
     CHECK(panel_message(in).text == "GOING DOWN");
+    in.downed_by = "TAIL CUT LOOSE";
+    CHECK(panel_message(in).text == "GOING DOWN: TAIL CUT LOOSE");
     in.own_blast_s = 1.0f;
     in.own_blast_damage = 12.4f;
     CHECK(panel_message(in).text == "OWN BLAST -12");
@@ -135,4 +152,63 @@ TEST_CASE("A model's wireframe stays near its middle") {
         CHECK(std::abs(line.x0) < 14.0f);
         CHECK(std::abs(line.y0) < 14.0f);
     }
+}
+
+TEST_CASE("A stopped engine says why while you glide, under fire and runway warnings") {
+    MessageInput in;
+    in.status = "WAVE 1";
+    in.notice = "ENEMY DOWN";
+    in.notice_s = 1.0f;
+    in.edge_warning = true;
+    in.engine_out = "FUEL TANK RUPTURED";
+    CHECK(panel_message(in).text == "FUEL TANK RUPTURED: GLIDE");
+    CHECK(panel_message(in).tone == Tone::Warning);
+    in.turning_back = true;
+    CHECK(panel_message(in).text == "RUNWAY CLOSED: TURNING BACK");
+    in.fire = true;
+    CHECK(panel_message(in).text == "ENGINE FIRE! DIVE FAST TO PUT IT OUT");
+}
+
+TEST_CASE("A fuel leak blinks the FUEL lamp: once a second at the least, faster as it worsens") {
+    CHECK(leak_blink_hz(0.0f, 1.0f, 6.0f) == 0.0f);
+    CHECK(leak_blink_hz(0.01f, 1.0f, 6.0f) == doctest::Approx(1.05f));
+    CHECK(leak_blink_hz(0.5f, 1.0f, 6.0f) == doctest::Approx(3.5f));
+    CHECK(leak_blink_hz(1.0f, 1.0f, 6.0f) == doctest::Approx(6.0f));
+    CHECK(leak_blink_hz(3.0f, 1.0f, 6.0f) == doctest::Approx(6.0f)); // never past the worst
+
+    // No leak: dark, or steady while the fuel is low.
+    for (std::uint32_t tick = 0; tick < 120; ++tick) {
+        CHECK_FALSE(fuel_lamp_lit(0.0f, false, tick));
+        CHECK(fuel_lamp_lit(0.0f, true, tick));
+    }
+    // At 1 Hz it's half a second on, half a second off.
+    int lit = 0;
+    for (std::uint32_t tick = 0; tick < 60; ++tick) {
+        lit += fuel_lamp_lit(1.0f, false, tick) ? 1 : 0;
+    }
+    CHECK(lit == 30);
+    CHECK(fuel_lamp_lit(1.0f, false, 0));
+    CHECK(fuel_lamp_lit(1.0f, false, 29));
+    CHECK_FALSE(fuel_lamp_lit(1.0f, false, 30));
+    CHECK_FALSE(fuel_lamp_lit(1.0f, false, 59));
+    CHECK(fuel_lamp_lit(1.0f, false, 60));
+    // At 6 Hz, 5 ticks on and 5 off.
+    for (std::uint32_t tick = 0; tick < 60; ++tick) {
+        CHECK(fuel_lamp_lit(6.0f, false, tick) == (tick % 10 < 5));
+    }
+    // A leak blinks it even when the fuel is low.
+    CHECK_FALSE(fuel_lamp_lit(1.0f, true, 30));
+}
+
+TEST_CASE("The slip ball rests centred, thrown off going down and sloshing in a stall") {
+    PanelState s;
+    CHECK(ball_place(s) == 0.0f);
+    s.stall = true;
+    s.tick = 4; // sin(1.0)
+    CHECK(ball_place(s) == doctest::Approx(0.8415f).epsilon(0.001));
+    s.going_down = true;
+    s.turn_deg_s = -10.0f;
+    CHECK(ball_place(s) == 1.0f);
+    s.turn_deg_s = 10.0f;
+    CHECK(ball_place(s) == -1.0f);
 }

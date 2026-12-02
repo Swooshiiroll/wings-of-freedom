@@ -1,6 +1,8 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
+#include <string>
 #include <string_view>
 
 #include "core/damage.hpp"
@@ -10,15 +12,27 @@
 
 namespace wof {
 
-// The upgrades of the aircraft tree (design/aircraft_tree.md): six per plane, each bought once and
-// then always fitted.
+// The upgrades of the aircraft tree (design/aircraft_tree.md): ten per plane, each bought once
+// and then always fitted.
 
-enum class Upgrade : std::uint8_t { Guns, Engine, Fuel, Armour, Bombs, Sight };
-inline constexpr int kUpgrades = 6;
+enum class Upgrade : std::uint8_t {
+    Guns,
+    Engine,
+    Fuel,
+    Armour,
+    Bombs,
+    Sight,
+    Suppression,
+    Bottle,
+    Ammo,  // larger ammunition boxes: more rounds for the pilot's guns
+    Ammo2, // and more again, with them
+    Flaps, // wing flaps: a lower stall speed once slow
+};
+inline constexpr int kUpgrades = 11;
 
 // A set of upgrades: upgrade_bit()s.
-using UpgradeSet = std::uint8_t;
-inline constexpr UpgradeSet kAllUpgrades = 0x3f;
+using UpgradeSet = std::uint16_t;
+inline constexpr UpgradeSet kAllUpgrades = 0x7ff;
 
 [[nodiscard]] constexpr UpgradeSet upgrade_bit(Upgrade u) noexcept {
     return static_cast<UpgradeSet>(1u << static_cast<unsigned>(u));
@@ -27,7 +41,38 @@ inline constexpr UpgradeSet kAllUpgrades = 0x3f;
     return (set & upgrade_bit(u)) != 0;
 }
 
-// The short name used in files and on the command line: guns, engine, fuel, armour, bombs, sight.
+// Which fighters left the factory with flaps (their stall speeds count them), and which can have
+// them fitted: the others, but for the secret plane (design/aircraft_tree.md).
+[[nodiscard]] bool factory_flaps(PlaneId plane) noexcept;
+[[nodiscard]] bool takes_flaps(PlaneId plane) noexcept;
+
+// Some go on top of another (the second bottle on fire suppression, the extra ammunition boxes
+// on the larger ones): sets `first` to it and returns true.
+[[nodiscard]] bool upgrade_needs(Upgrade u, Upgrade& first) noexcept;
+
+// The rows of the upgrade lists (the hangar, the shop at base and training's): one each, with a
+// tiered upgrade's tiers stacked on one row (design/aircraft_tree.md).
+struct UpgradeRow {
+    std::array<Upgrade, 2> tiers{};
+    int count = 1;
+    const char* name = nullptr; // a tiered row's own; else the upgrade's name for the plane
+};
+inline constexpr int kUpgradeRows = 9;
+[[nodiscard]] UpgradeRow upgrade_row(int row) noexcept;
+[[nodiscard]] const char* upgrade_row_name(PlaneId plane, int row) noexcept;
+// How many of a row's tiers are fitted, in order.
+[[nodiscard]] int tiers_fitted(UpgradeSet set, int row) noexcept;
+// The tier to buy or fit next; the last once all are.
+[[nodiscard]] Upgrade next_tier(UpgradeSet set, int row) noexcept;
+// A mark per tier, "[x][ ]"; nothing for a row with one.
+[[nodiscard]] std::string tier_marks(UpgradeSet set, int row);
+// Training, free: one tier up (dir 1) or down (-1), going round through none.
+[[nodiscard]] UpgradeSet cycle_row(UpgradeSet set, int row, int dir) noexcept;
+// What a tier of a tiered row gives, for the line under the hangar; empty for the others.
+[[nodiscard]] std::string tier_text(Upgrade u, float ammo_step);
+
+// The short name used in files and on the command line: guns, engine, fuel, armour, bombs, sight,
+// suppression, bottle, ammo, ammo2, flaps.
 [[nodiscard]] const char* upgrade_key(Upgrade u) noexcept;
 bool parse_upgrade(std::string_view text, Upgrade& out) noexcept;
 
@@ -41,11 +86,13 @@ struct UpgradeInfo {
 
 // What the upgrades are worth (tuning.txt `upgrade.*`), all (start) values.
 struct UpgradeParams {
-    float engine_speed = 1.06f;   // top speed with the engine, times this
-    float engine_climb = 1.10f;   // and climb
+    float engine_speed = 1.10f;   // top speed with the engine, times this
+    float engine_climb = 1.13f;   // and climb
     float fuel_endurance = 1.45f; // endurance with the extra tank
     float armour_pilot = 0.5f;    // the share of hits on the pilot that armour lets through
     float sealed_leak = 0.5f;     // the share of a fuel leak a sealed tank lets through (P-36)
+    float ammo_step = 0.5f;       // more rounds for each of your guns, per ammunition upgrade
+    float flap_stall = 0.89f;     // flaps: the stall speed times this
 
     friend constexpr bool operator==(const UpgradeParams&, const UpgradeParams&) = default;
 };

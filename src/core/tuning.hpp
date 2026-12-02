@@ -4,15 +4,21 @@
 #include <string_view>
 
 #include "core/camera.hpp"
+#include "core/cockpit_damage.hpp"
 #include "core/ground.hpp"
+#include "core/needle_wag.hpp"
 #include "core/world.hpp"
 
 namespace wof {
 
 // Numbers for how things look rather than how they play (tuning.txt, `look.*`).
 struct LookParams {
-    float scorch_fade_s = 30.0f;   // a bomb's scorch mark fades out over this long
-    float zoom_at_ceiling = 0.25f; // the ground's size seen from the ceiling (design/planes.md)
+    float scorch_fade_s = 30.0f;     // a bomb's scorch mark fades out over this long
+    float zoom_at_ceiling = 0.25f;   // the ground's size seen from the ceiling (design/planes.md)
+    float zoom_at_top = 0.1f;        // and from the highest any plane goes (the F-22's 65,000 ft)
+    WagParams wag;                   // the dashboard's needle wag (look.wag_*)
+    float fuel_blink_slow_hz = 1.0f; // the FUEL lamp blinks this often for the smallest fuel leak
+    float fuel_blink_fast_hz = 6.0f; // and this often for the worst
 
     friend constexpr bool operator==(const LookParams&, const LookParams&) = default;
 };
@@ -24,6 +30,7 @@ struct Tuning {
     Rules rules; // flight, edges, weapons, practice targets (the height rule isn't in the file)
     GroundParams ground;
     LookParams look;
+    CockpitParams cockpit;
 
     friend bool operator==(const Tuning&, const Tuning&) = default;
 };
@@ -35,8 +42,26 @@ struct Tuning {
 // cleared (wave.every_s and along_u replaced), a higher start and a steadier camera. 6
 // (v0.1.0-pre.4): enemy pilots dodge and stay in the fight (ai.break_range_u replaced, a shorter
 // extend_s). A file of an older format is set aside rather than read, so its old numbers don't
-// quietly win.
-inline constexpr int kTuningFormat = 6;
+// quietly win. 7 (v0.1.0-pre.10): the crash styles (damage.fall_* replaces damage.spin_*). 8
+// (v0.1.0-pre.19): auto-targeting's numbers (autotarget.*). 9 (v0.1.0-pre.26): cockpit damage
+// (cockpit.*). 10 (v0.1.0-pre.28): base visits (base.*), and damage tiers in place of
+// score.condition_bonus. 11: bigger ammunition tiers (upgrade.ammo_step). 12: a stronger engine
+// upgrade (upgrade.engine_speed, engine_climb). 13: hits by where they strike (hit.*, with
+// damage.enemy_engine_share). 14: engines catch by chance, fires reach the wings, a stronger limp
+// mode and more wing damage from wing hits (damage.fire_*, hit.wing.*). 15: limp mode at half
+// power (damage.fire_limp_power). 16: gauge faults start earlier (cockpit.second_share,
+// third_share). 17: the ground's size from 65,000 ft (look.zoom_at_top). 18: a stall tips the nose
+// forward twice as fast (flight.stall_nose_rate_deg_s). 19: less drag (flight.level_power and
+// engine_off_glide replace glide_ratio and glide_drag) and a limp mode of the healthy engine. 20:
+// crash falls arc under their own momentum and spin up gently (damage.fall_*). 21: flying built
+// around stall speed (flight.sink_hold_deg and sink_max_deg replace glide_hold_deg and
+// glide_max_deg), and a softer stall (stall_nose_rate_deg_s, stall_ease_s, stall_fall_share)
+// with a warning (scale.stall_warn_mph). 22: a lost wing drifts instead of spiralling
+// (damage.fall_wing_turn_deg_s).
+// 23: Maneuver rolls faster (flight.maneuver_roll). 24: the dashboard's needles wag
+// (look.wag_*). 25: the FUEL lamp blinks for a fuel leak (look.fuel_blink_*). 26: a calmer needle
+// sway (look.wag_quiver_hz, and a smaller look.wag_quiver_px).
+inline constexpr int kTuningFormat = 26;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.

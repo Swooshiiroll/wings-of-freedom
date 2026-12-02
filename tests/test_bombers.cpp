@@ -64,6 +64,7 @@ World gunnery_world(const Rules& r, float dx, float dy, float dz) {
     Body player = new_plane(r, PlaneId::P26A, 5000.0f + dx, 5000.0f + dy, 0.0f);
     player.z = 200.0f + dz;
     player.speed_u_s = 84.0f;
+    player.throttle = 0.36f; // holds that speed, so you stay where you start
     Body bomber = new_plane(r, PlaneId::He111B2, 5000.0f, 5000.0f, 0.0f);
     bomber.z = 200.0f;
     bomber.speed_u_s = 84.0f;
@@ -237,14 +238,15 @@ TEST_CASE("A gunner takes three wounds, and its share of hits goes back once it'
     Rng rng(3);
     std::array<int, kParts> behind{};
     for (int i = 0; i < 20000; ++i) {
-        ++behind[static_cast<std::size_t>(pick_part(b, HitFrom::Behind, d, rng))];
+        ++behind[static_cast<std::size_t>(
+            strike_part(b, {Zone::Body, false}, HitFrom::Behind, d, rng))];
     }
     const auto share = [&behind](Part p) {
         return static_cast<float>(behind[static_cast<std::size_t>(p)]) / 200.0f;
     };
     CHECK(share(Part::DorsalGunner) == doctest::Approx(8.0f).epsilon(0.1));
     CHECK(share(Part::VentralGunner) == doctest::Approx(8.0f).epsilon(0.1));
-    CHECK(share(Part::Fuselage) == doctest::Approx(34.0f).epsilon(0.05));
+    CHECK(share(Part::Fuselage) == doctest::Approx(49.0f).epsilon(0.05));
     for (int i = 0; i < 3; ++i) {
         CHECK_FALSE(gunner_out(b, 1, d));
         apply_hit(b, Part::DorsalGunner, 5.0f, d);
@@ -252,7 +254,7 @@ TEST_CASE("A gunner takes three wounds, and its share of hits goes back once it'
     CHECK(gunner_out(b, 1, d));
     CHECK(part_stage(b, Part::DorsalGunner, d) == Stage::Destroyed);
     for (int i = 0; i < 2000; ++i) {
-        CHECK(pick_part(b, HitFrom::Behind, d, rng) != Part::DorsalGunner);
+        CHECK(strike_part(b, {Zone::Body, false}, HitFrom::Behind, d, rng) != Part::DorsalGunner);
     }
 }
 

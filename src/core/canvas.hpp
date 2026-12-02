@@ -44,6 +44,7 @@ class Canvas {
 
     void clear(Colour c) noexcept;
     void set(int x, int y, Colour c) noexcept; // blends by c's alpha; clipped
+    void put(int x, int y, Colour c) noexcept; // replaces, so it can clear a hole; clipped
     void fill(Rect r, Colour c) noexcept;
     void frame(Rect r, Colour c) noexcept; // a 1 px outline
     void line(float x0, float y0, float x1, float y1, Colour c) noexcept;
