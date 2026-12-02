@@ -303,10 +303,6 @@ void ammunition(const PanelState& s, Painter& p) {
         for (int place = 0; place < 4; ++place) {
             const int x = drum.x + place * (drum.w + 1);
             p.canvas().fill({x, top, drum.w, tall}, p.layout().colour("ammo_drum"));
-            // A cracked counter has drums that have stopped working: dark.
-            if (((s.fault[static_cast<std::size_t>(Gauge::Ammo)].dead >> place) & 1u) != 0u) {
-                continue;
-            }
             p.canvas().text(x + (drum.w - kGlyphW) / 2, text_y,
                             digits.substr(static_cast<std::size_t>(place), 1),
                             a.rounds > 0 ? kInk : kWarn);
@@ -387,7 +383,8 @@ void runway(const PanelState& s, Painter& p) {
                                                  : "runway_lamp_yellow";
     p.image("runway_lamp_label");
     p.image(lamp);
-    if (s.wrecked) {
+    if (s.wrecked) { // shot down: it goes out, under cracked glass like the status lamps
+        p.put_out(lamp);
         const ArtRect at = p.rect(lamp);
         p.stamp("lamp_broken_bar", at.x + at.w / 2, at.y + at.h / 2);
     }

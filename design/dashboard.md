@@ -184,10 +184,11 @@ star-shaped impacts, angular shards, jagged torn metal.
   50% damage (owner, 2026-11-30). The pre-war gauges, compass card and clock are physical dials
   and never go black (owner, 2026-12-02: they used to cut out from level 2). The bomb lamps blink
   instead, from the first level, and the jet's glass screens cut out from the second. A cracked
-  **ammunition counter** loses some of its four drums rather than blinking as a whole (owner,
-  2026-12-02: "one or more numbers stop working, random"): one or more of them, picked at random
-  and changing every two seconds, go dark, more of them the worse the crack, never all four. Whole
-  gauges always read true.
+  **ammunition counter** freezes some of its four drums rather than blinking as a whole (owner,
+  2026-12-02: "some numbers stay fixed on the number it was at before it was damaged and never
+  change"): when it cracks, one drum, picked at random each run, sticks on the digit it showed
+  and never changes again until you're mended; a worse crack freezes a second and a third, never
+  all four, and the others keep counting. Whole gauges always read true.
 - The targeting dial can crack too. The brackets and auto-targeting carry on as before.
 - A new run, and a mend (training's F7), clear the marks.
 
@@ -199,7 +200,8 @@ getting home), whatever that setting:
 - The **canopy** over the play area is shattered: impacts with see-through holes and long cracks.
   It's drawn at the dashboard's scale, whatever the zoom.
 - The **dashboard** is wrecked: every instrument cracked, needles hanging and twitching, lamps
-  smashed, the diagram cracked. The message strip is cracked and behaves like a broken LCD (owner,
+  out and smashed (the runway lamp too, owner 2026-12-02: its glass and glint go dull like an
+  unlit status lamp's, under cracked glass; the jet's runway lamp the same), the diagram cracked. The message strip is cracked and behaves like a broken LCD (owner,
   2026-11-30): its words jitter left and right, leave faint copies to the sides, tear between rows
   and flicker, and still say what happened. The run summary and menus are drawn clean on top.
 

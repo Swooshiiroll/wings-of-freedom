@@ -457,6 +457,9 @@ void clocks(const PanelState& s, Painter& p) {
                        : s.sos_used ? "runway_lamp_red"
                                     : "runway_lamp_yellow";
     p.image(lamp);
+    if (s.wrecked) {
+        p.put_out(lamp); // shot down: it goes out (the cracked glass goes over it in wear)
+    }
     const int left = static_cast<int>(std::ceil(s.runway_closed_s));
     const std::string words =
         open ? std::string("OPEN") : std::to_string(left / 60) + ":" + two(left % 60);

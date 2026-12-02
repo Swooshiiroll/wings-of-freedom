@@ -1,4 +1,5 @@
 #include "core/dashboard_art.hpp"
+#include "core/panel_painter.hpp"
 
 #include <cmath>
 #include <cstddef>
@@ -417,28 +418,36 @@ TEST_CASE("Needle wag turns the needle and slides the ball; a wreck ignores it")
     CHECK(p.paint(s).pixels() == wreck.pixels());
 }
 
-TEST_CASE("A cracked ammunition counter's stopped drums show nothing, the others still read") {
-    const Painted p;
-    const Colour ink = rgb(230, 226, 204);
-    const ArtRect drum = *p.layout.find("ammo_drum");
-    PanelState s;
-    s.ammo = {AmmoCounter{".30", 1234}};
-    s.ammo_count = 1;
-    const auto read = [&](const Canvas& c, int place) {
-        const ArtRect at{drum.x + place * (drum.w + 1), drum.y, drum.w, drum.h};
-        return count(c, ink, at) > 0;
+TEST_CASE("Shot down, the runway lamp goes out: its glass and glint dull, its rim left") {
+    Painted p;
+    const Colour rim = rgb(152, 139, 97);
+    const Colour glass = rgb(110, 220, 90);
+    const ArtRect at = *p.layout.find("runway_lamp_green");
+    Picture lamp{
+        at.w, at.h,
+        std::vector<Colour>(static_cast<std::size_t>(at.w) * static_cast<std::size_t>(at.h), rim)};
+    const auto cell = [&](int x, int y) -> Colour& {
+        return lamp.pixels[static_cast<std::size_t>(y) * static_cast<std::size_t>(at.w) +
+                           static_cast<std::size_t>(x)];
     };
-    const Canvas whole = p.paint(s);
-    for (int place = 0; place < 4; ++place) {
-        CAPTURE(place);
-        CHECK(read(whole, place));
+    for (int y = 2; y <= 3; ++y) {
+        for (int x = 2; x < at.w - 2; ++x) {
+            cell(x, y) = glass;
+        }
     }
-    s.fault[static_cast<std::size_t>(Gauge::Ammo)].dead = 0b0101;
-    const Canvas hurt = p.paint(s);
-    CHECK_FALSE(read(hurt, 0));
-    CHECK(read(hurt, 1));
-    CHECK_FALSE(read(hurt, 2));
-    CHECK(read(hurt, 3));
+    cell(2, 2) = kLitGlint;
+    p.art["runway_lamp_green"] = lamp;
+
+    PanelState s; // the runway is open: green
+    const Canvas lit = p.paint(s);
+    CHECK(lit.at(at.x + 7, at.y + 3) == glass);
+    CHECK(lit.at(at.x + 2, at.y + 2) == kLitGlint);
+
+    s.wrecked = true;
+    const Canvas out = p.paint(s);
+    CHECK(out.at(at.x + 7, at.y + 3) == kOutGlass);
+    CHECK(out.at(at.x + 2, at.y + 2) == kOutGlint);
+    CHECK(out.at(at.x, at.y) == rim);
 }
 
 TEST_CASE("The runway lamp has the word SOS under it, clear of the dials and the strip") {

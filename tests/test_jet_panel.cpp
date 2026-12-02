@@ -1,5 +1,6 @@
 #include "core/dashboard_art.hpp"
 
+#include <array>
 #include <cstddef>
 #include <cstdlib>
 #include <filesystem>
@@ -121,7 +122,7 @@ TEST_CASE("The pre-war panel is drawn exactly as before the jet panel came") {
     // the word SOS under it (the only changes to the picture since).
     CHECK(print_of(flying) == 11884903408897549961ull);
     CHECK(print_of(damaged) == 17430334641269544421ull);
-    CHECK(print_of(wreck) == 8382960428096769020ull);
+    CHECK(print_of(wreck) == 4602173260806623436ull);
 }
 
 namespace {
@@ -400,4 +401,39 @@ TEST_CASE("The speed and altitude tapes always show a number beside the readout"
         CHECK(lettering(c, "speed_face", 4, 22) > 0);
         CHECK(lettering(c, "alt_face", 14, 33) > 0);
     }
+}
+
+TEST_CASE("Shot down, the jet's runway lamp goes out: green, yellow and red alike") {
+    const ArtLayout layout = jet_layout();
+    ArtPictures art = stand_in(layout);
+    art.erase("lamp_broken"); // so the cracked glass doesn't hide the lamp
+    const ArtRect lamp = *layout.find("runway_lamp_green");
+    const auto lamp_pixels = [&](const PanelState& t) {
+        const Canvas c = jet_painted(t, art);
+        std::vector<Colour> px;
+        for (int y = lamp.y; y < lamp.y + lamp.h; ++y) {
+            for (int x = lamp.x; x < lamp.x + lamp.w; ++x) {
+                px.push_back(c.at(x, y));
+            }
+        }
+        return px;
+    };
+    const auto states = [&](PanelState t) {
+        t.runway_closed_s = 0.0f;
+        auto open = lamp_pixels(t);
+        t.runway_closed_s = 60.0f;
+        auto closed = lamp_pixels(t);
+        t.sos_used = true;
+        auto used = lamp_pixels(t);
+        return std::array{open, closed, used};
+    };
+    PanelState s = jet_state();
+    const auto lit = states(s);
+    CHECK(lit[0] != lit[1]); // lit, the colour says which
+    CHECK(lit[1] != lit[2]);
+    s.wrecked = true;
+    s.shake = 100;
+    const auto out = states(s);
+    CHECK(out[0] == out[1]); // shot down, all three are the same dull lamp
+    CHECK(out[1] == out[2]);
 }
