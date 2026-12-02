@@ -128,10 +128,6 @@ coordinates, integer-only ground), `src/game/CLAUDE.md` (pixel-perfect drawing, 
   use the default settings, not `settings.txt`. `--units nation|imperial|metric`
   sets the dashboard's units; `--zoom close|medium|far` the play area (a shot is composed as at
   1080p); the cockpit clock reads 10:10 in a shot.
-- **Depth and pixel-perfect:** everything is sized by its depth from the player's plane
-  (`core/view_xf.hpp`). The ground below is drawn at full size into its own target and shrunk
-  smoothly (the one exception to pixel-perfect). Planes are never stretched: each size step is
-  baked as pixel art, in the background, and only until it's ready is the nearest one stretched.
 
 ## Specialist agents
 
@@ -182,7 +178,7 @@ the owner.
 - **Looks at its work:** visual changes are checked with `--shot` and `--sprite-sheet` PNGs (see
   Smoke run) saved in `out/agents/<area>/` (`plane`, `dashboard`, …), then looked at, and redone
   until right. `--damage engine=10,lwing=0,rwing=,fuselage=,tail=,pilot=` sets up damage for a
-  shot (and `--burn S` where it's on the branch).
+  shot (and `--burn S` sets a fire).
 - **Never** runs git or `gh`, edits the owner's PSD art or the PNGs converted from it, or copies
   anything from Ultimate Air Combat.
 - **Reports:** files changed; which spec points are done and which are left; checks run and their

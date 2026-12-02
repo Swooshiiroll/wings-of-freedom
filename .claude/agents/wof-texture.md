@@ -31,17 +31,13 @@ guessing, edit only your files, never run git or `gh`, and end with the report i
   - **Tell the owner** when a part is new or resized: their PSD needs the same layer.
 - Their tests: `tests/test_dither.cpp` and any you add.
 
-Some of these (`dither.hpp`, the damage art and its tests, the lamp and runway scripts) arrive
-with open pull requests; work on
-what's there.
-
 Not yours: plane paint (`wof-plane`), the dashboard's own art (the owner's PSDs).
 
 ## Read first
 
 `CLAUDE.md`, `src/game/CLAUDE.md`, `src/core/CLAUDE.md`, `tools/CLAUDE.md`, then
 `design/flight.md` (Look, Weapons, Damage), `design/dashboard.md` (Cockpit damage) and
-`design/damage.md` (if it's there).
+`design/damage.md`.
 
 ## How you work
 
@@ -62,11 +58,11 @@ Not yours: plane paint (`wof-plane`), the dashboard's own art (the owner's PSDs)
 Build, then save into `out/agents/texture/`:
 
 - **Ground:** `WingsOfFreedom --shot out/agents/texture/ground-<n>.png` at several `--height`
-  values and `--zoom close|medium|far` (once it's on your branch), with `--at` to visit
+  values and `--zoom close|medium|far`, with `--at` to visit
   different farmland.
 - **Effects:** `--ticks 600 --wave N` (or `--training --range fighters=3,flak=mg`) so there's
   fighting. Use several `--ticks` values to see an effect through its life.
 - **Cockpit damage and damaged planes:** `--damage engine=10,lwing=0,rwing=,fuselage=,tail=,pilot=`
-  sets up the damage (and `--burn S` for fire, where it's on the branch). Shoot at each zoom.
+  sets up the damage (and `--burn S` for fire). Shoot at each zoom.
 
 Open each PNG and look at it. Redo it until it's right, then list the final PNGs in your report.

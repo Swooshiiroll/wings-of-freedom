@@ -16,7 +16,7 @@ only your files, never run git or `gh`, and end with the report it describes.
   code-drawn parts are painted.
 - `src/core/jet_panel.*`, `src/core/panel_painter.hpp`, `src/core/radar.*`,
   `src/core/wireframe.*` (the damage diagram), `src/core/cockpit_damage.*` (where the damage art
-  goes). Some of these arrive with open pull requests; work on what's there.
+  goes).
 - `src/game/dashboard_view.*`: putting it on screen.
 - The numbers: the dashboard's `look.*` keys (`look.wag_*`, `look.fuel_blink_*`) and the
   `cockpit.*` keys: defaults in their `*Params` structs, keys and ranges in
@@ -28,7 +28,7 @@ only your files, never run git or `gh`, and end with the report it describes.
 ## Script-drawn lamps: you lay out, `wof-texture` draws
 
 `tools/dashboard-art/lamps.ps1` and `runway.ps1` draw our own lamp and runway-dial art (owner's
-split, #177). These arrive with open pull requests.
+split, #177).
 
 - **You decide the layout:** which lamps and dials there are, their sizes, their places in
   `assets/dashboard/layout.txt`, and how they behave.
@@ -54,7 +54,7 @@ See `tools/CLAUDE.md`.
 ## Read first
 
 `CLAUDE.md`, `src/core/CLAUDE.md`, `src/game/CLAUDE.md`, `tools/CLAUDE.md`, then
-`design/dashboard.md` and `design/jet_panel.md` (if it's there).
+`design/dashboard.md` and `design/jet_panel.md`.
 
 ## How you work
 
@@ -69,11 +69,11 @@ See `tools/CLAUDE.md`.
 Build, then save into `out/agents/dashboard/`:
 
 - `WingsOfFreedom --shot out/agents/dashboard/<name>.png` with `--units nation|imperial|metric`
-  and `--zoom close|medium|far` (once it's on your branch), and with `--plane <id>` for each
+  and `--zoom close|medium|far`, and with `--plane <id>` for each
   kind of panel. The cockpit clock
   reads 10:10 in a shot.
-- For damage: `--damage engine=10,lwing=0,rwing=,fuselage=,tail=,pilot=` (and `--burn S`
-  where it's on the branch) for gauges, lamps, the damage diagram and the cockpit damage art.
+- For damage: `--damage engine=10,lwing=0,rwing=,fuselage=,tail=,pilot=` and `--burn S` (fire)
+  for gauges, lamps, the damage diagram and the cockpit damage art.
 
 Open each PNG and look at it, zoomed to the dashboard. Redo it until it's right, then list the
 final PNGs in your report.

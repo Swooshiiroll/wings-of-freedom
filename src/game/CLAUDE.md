@@ -6,7 +6,9 @@ Rules for this directory, on top of the root CLAUDE.md.
   into per-tick input commands (`core/input.hpp`) and draws what `src/core` gives it.
 - **Pixel-perfect view:** the world is drawn 1:1 in art pixels into a render target the size of the
   view, and shown at a whole-number scale (`core/view.hpp`). Never draw at a fractional scale.
-- **Depth and pixel-perfect:** see the root CLAUDE.md. That rule moves here once the open pull
-  request stack has landed, as it sits next to lines the stack still changes (#179).
+- **Depth and pixel-perfect:** everything is sized by its depth from the player's plane
+  (`core/view_xf.hpp`). The ground below is drawn at full size into its own target and shrunk
+  smoothly (the one exception to pixel-perfect). Planes are never stretched: each size step is
+  baked as pixel art, in the background, and only until it's ready is the nearest one stretched.
 - **`std::thread` (the sprite baker) uses only the pure core functions;** SDL textures are made
   on the main thread.

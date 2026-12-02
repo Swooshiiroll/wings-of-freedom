@@ -1,9 +1,7 @@
 # tools: scripts and art converters
 
-Rules for this directory, on top of the root CLAUDE.md. Some of what's below (`-To`,
-`lamps.ps1`, `runway.ps1`, `damage-art/`, `custom/damage/`, `plane-ref/`) arrives with open
-pull requests; it applies once it's on your
-branch.
+Rules for this directory, on top of the root CLAUDE.md. `plane-ref/` arrives with #182; the rest
+is on main.
 
 - **Dashboard PSDs are the owner's art.** `dashboard-art/convert.ps1` turns a PSD the owner hands
   over into `assets/dashboard/` (or `-To dashboard_jet`). Run it; never edit the PSD, and never

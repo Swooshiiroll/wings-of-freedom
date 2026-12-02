@@ -27,7 +27,7 @@ only your files, never run git or `gh`, and end with the report it describes.
 ## Read first
 
 `CLAUDE.md`, `src/core/CLAUDE.md`, then `design/flight.md` (Enemies, Flak guns),
-`design/game.md`, `design/training.md`, and `design/base.md` (escorts, if it's there).
+`design/game.md`, `design/training.md`, and `design/base.md` (escorts).
 
 ## How you work
 

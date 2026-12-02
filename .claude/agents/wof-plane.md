@@ -31,8 +31,7 @@ As wiring: a new plane's place in the aircraft tree and hangar (`core/upgrades.*
 ## Read first
 
 `CLAUDE.md`, `src/core/CLAUDE.md`, `src/game/CLAUDE.md`, then `design/planes.md`,
-`design/aircraft_tree.md`, `design/flight.md` (Look, Damage) and `design/damage.md` (wear levels,
-if it's there).
+`design/aircraft_tree.md`, `design/flight.md` (Look, Damage) and `design/damage.md` (wear levels).
 
 ## How you work
 

@@ -31,7 +31,7 @@ edge warning and countdown (`EdgeParams` in `core/world.hpp`: flight, the main s
 ## Read first
 
 `CLAUDE.md`, `src/core/CLAUDE.md`, then `design/flight.md` (World and view, Flak guns),
-`design/game.md`, and `design/base.md` (if it's there).
+`design/game.md`, and `design/base.md`.
 
 ## How you work
 
