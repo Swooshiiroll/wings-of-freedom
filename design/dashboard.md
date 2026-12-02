@@ -186,9 +186,11 @@ star-shaped impacts, angular shards, jagged torn metal.
   instead, from the first level, and the jet's glass screens cut out from the second. A cracked
   **ammunition counter** freezes some of its four drums rather than blinking as a whole (owner,
   2026-12-02: "some numbers stay fixed on the number it was at before it was damaged and never
-  change"): when it cracks, one drum, picked at random each run, sticks on the digit it showed
-  and never changes again until you're mended; a worse crack freezes a second and a third, never
-  all four, and the others keep counting. Whole gauges always read true.
+  change"): when it cracks, one drum sticks on the digit it showed and never changes again until
+  you're mended; a worse crack freezes a second and a third, never all four, and the others keep
+  counting. Which drums is random (owner, 2026-12-02: "it should be random what number breaks"):
+  a different pick each run and each time it cracks afresh after a repair, not always the same
+  one. Whole gauges always read true.
 - The targeting dial can crack too. The brackets and auto-targeting carry on as before.
 - A new run, and a mend (training's F7), clear the marks.
 
