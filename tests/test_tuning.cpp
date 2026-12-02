@@ -88,7 +88,13 @@ TEST_CASE("An old tuning file's stand-in keys are reported, and the rest still l
 
 TEST_CASE("The file says its format; files from before real planes are format 1") {
     const std::string text = to_tuning(Tuning{});
-    CHECK(text.find("format = 26\n") != std::string::npos);
+    CHECK(text.find("format = 27\n") != std::string::npos);
+    CHECK(text.find("ai.avoid_s = 1.5\n") != std::string::npos);
+    CHECK(text.find("ai.avoid_u = 60\n") != std::string::npos);
+    CHECK(text.find("ai.avoid_first_frac = 0.5\n") != std::string::npos);
+    CHECK(text.find("ai.avoid_best_frac = 1\n") != std::string::npos);
+    CHECK(text.find("ai.avoid_step_frac = 0.1\n") != std::string::npos);
+    CHECK(text.find("ai.escape_pitch_deg = 30\n") != std::string::npos);
     CHECK(text.find("look.fuel_blink_slow_hz = 1\n") != std::string::npos);
     CHECK(text.find("look.fuel_blink_fast_hz = 6\n") != std::string::npos);
     CHECK(text.find("look.wag_quiver_px = 1.5\n") != std::string::npos);
@@ -129,6 +135,7 @@ TEST_CASE("The file says its format; files from before real planes are format 1"
     CHECK(20 < kTuningFormat); // and pre.56's (the old stall rules)
     CHECK(21 < kTuningFormat); // and pre.57's (the tight wing spiral)
     CHECK(22 < kTuningFormat); // and pre.58's (no Maneuver roll)
+    CHECK(26 < kTuningFormat); // and format 26's (the shorter collision look-ahead)
     CHECK(text.find("flight.level_power = ") != std::string::npos);
     CHECK(text.find("damage.enemy_engine_share = 0.625\n") != std::string::npos);
     CHECK(text.find("hit.behind.tail = 25\n") != std::string::npos);

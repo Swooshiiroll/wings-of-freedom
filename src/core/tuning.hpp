@@ -60,8 +60,10 @@ struct Tuning {
 // (damage.fall_wing_turn_deg_s).
 // 23: Maneuver rolls faster (flight.maneuver_roll). 24: the dashboard's needles wag
 // (look.wag_*). 25: the FUEL lamp blinks for a fuel leak (look.fuel_blink_*). 26: a calmer needle
-// sway (look.wag_quiver_hz, and a smaller look.wag_quiver_px).
-inline constexpr int kTuningFormat = 26;
+// sway (look.wag_quiver_hz, and a smaller look.wag_quiver_px). 27 (#198): enemies look 1.5 s
+// ahead within 60 u, rookies see half of it (ai.avoid_s, ai.avoid_u, ai.avoid_*_frac), and they
+// climb or dive 30° out of the way (ai.escape_pitch_deg).
+inline constexpr int kTuningFormat = 27;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.
