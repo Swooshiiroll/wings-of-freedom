@@ -140,8 +140,8 @@ the owner.
 |---|---|
 | `wof-plane` | Everything on a plane: its block model, paint, damage wear; new and redone planes, researched and drawn as a reference first |
 | `wof-dashboard` | The dashboard's code-drawn parts and its layout; converts a PSD the owner hands over |
-| `wof-texture` | How the ground looks, the cockpit damage art, effects, the script-drawn lamps' look |
-| `wof-map` | The ground generator, the battle area's layout, mission maps, new theatres |
+| `wof-texture` | How the ground looks (every map-layout feature), the raised buildings, the cockpit damage art, effects, the script-drawn lamps' look |
+| `wof-map` | Map layouts (designed and generated, as annotated maps), the ground generator, the battle area, mission maps, new theatres |
 | `wof-npc` | Enemy and escort pilots, waves, gunners, flak: behaviour, new types, tuning, balance |
 | `wof-reviewer` | Read-only: checks a diff against this file's rules |
 
@@ -162,8 +162,15 @@ the owner.
    - **The second dispatch** goes only after the owner approves, with their decisions on each
      stat, and on `size` and the gun offsets.
    - **The same decisions go to `wof-reviewer`** for that pull request.
-6. Runs `wof-reviewer` on the diff before every pull request, and fixes or reports what it finds.
-7. Keeps the work outside the five areas itself: flight, damage, weapons, the base, menus, the
+6. **A map layout** (`design/map_layout.md`) goes `wof-map` first, then `wof-texture`.
+   - **`wof-map`** designs the layout, or the generator's rules, and stops with its annotated
+     preview.
+   - **The main session** sends the owner the preview with `SendUserFile`, along with anything
+     `wof-map` left for them to decide.
+   - **`wof-texture`** is dispatched only after the owner approves, with the approved layout
+     named in its spec.
+7. Runs `wof-reviewer` on the diff before every pull request, and fixes or reports what it finds.
+8. Keeps the work outside the five areas itself: flight, damage, weapons, the base, menus, the
    hangar, settings.
 
 **Every area agent:**

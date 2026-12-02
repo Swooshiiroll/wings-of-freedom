@@ -10,3 +10,4 @@ Each doc has: purpose, rules and numbers, interactions, UI, edge cases, scope, a
 **Open questions** section. Small features get their spec in the issue instead.
 
 `base.md`: base visits, the runway and SOS in Escalation.
+`map_layout.md`: map layouts: what is where, designed or generated, drawn from an annotated map (#201).
