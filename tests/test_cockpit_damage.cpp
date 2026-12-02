@@ -513,11 +513,53 @@ TEST_CASE("Physical dials never go black; the counters blink and the jet's scree
             const bool cracked = cockpit.fault_level(g, p) > 0;
             CAPTURE(i);
             if (panel == PanelKind::PreWar) {
-                CHECK(blanked[at] == (counter && cracked));   // only the counters, never a dial
+                CHECK(blanked[at] == (g == Gauge::Bombs && cracked)); // only the bomb lamps
                 CHECK(jittered[at] == (cracked && !counter)); // a cracked dial still jitters
             } else {
                 CHECK(blanked[at] == cracked); // every cracked glass screen cuts out
             }
         }
+    }
+}
+
+TEST_CASE("A cracked ammunition counter loses some drums at random: one or more, never all four") {
+    const DamageParams d;
+    CockpitParams p;
+    p.gauge_share = 1.0f;
+    p.mark_step = 0.02f;
+    Body b;
+    repair(b, d);
+    b.damage.fuselage = 0.0f;
+    b.damage.left_wing = 0.0f;
+    b.damage.right_wing = 0.0f;
+    CockpitDamage cockpit(1);
+    for (std::uint64_t seed = 1; seed <= 40 && cockpit.fault_level(Gauge::Ammo, p) == 0; ++seed) {
+        cockpit = CockpitDamage(seed);
+        cockpit.update(b, d, p);
+    }
+    REQUIRE(cockpit.fault_level(Gauge::Ammo, p) > 0);
+
+    std::array<int, 4> stopped{};
+    std::array<int, 4> working{};
+    std::set<int> masks;
+    int some = 0;
+    for (std::uint32_t tick = 0; tick < 3000; ++tick) {
+        PanelState s;
+        s.tick = tick;
+        cockpit.apply(s, p, CockpitMode::Full, false);
+        const GaugeFault& f = s.fault[static_cast<std::size_t>(Gauge::Ammo)];
+        CHECK_FALSE(f.blank);  // it never blinks as a whole
+        CHECK(f.dead != 0x0f); // never all four
+        some += f.dead != 0 ? 1 : 0;
+        masks.insert(f.dead);
+        for (std::size_t drum = 0; drum < 4; ++drum) {
+            (((f.dead >> drum) & 1) != 0 ? stopped : working)[drum] += 1;
+        }
+    }
+    CHECK(some > 1500);       // one or more stopped most of the time (a held, stuck reading: none)
+    CHECK(masks.size() >= 4); // and which ones changes
+    for (std::size_t drum = 0; drum < 4; ++drum) {
+        CHECK(stopped[drum] > 100); // each drum fails sometimes
+        CHECK(working[drum] > 100); // and works sometimes
     }
 }

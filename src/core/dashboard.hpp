@@ -83,6 +83,7 @@ inline constexpr int kCrackVariants = 4;
 struct GaugeFault {
     float jitter_deg = 0.0f; // its needle thrown this far off
     bool blank = false;      // its needle or digits gone for a moment
+    std::uint8_t dead = 0; // an ammunition counter's drums that have stopped (bit 0: the left one)
 };
 
 // A bullet hole or torn metal on the panel, at its middle (panel pixels).

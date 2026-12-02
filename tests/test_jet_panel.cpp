@@ -117,10 +117,11 @@ TEST_CASE("The pre-war panel is drawn exactly as before the jet panel came") {
 
     // Fingerprints taken before the jet panel was built (2026-11-30), and again on 2026-12-01 when
     // the status lamps became 15x6 bars (the only changes since), and again on 2026-12-02 when the
-    // runway lamp became a bar like them and the cockpit-damage faults no longer blank the dials.
-    CHECK(print_of(flying) == 12654874679702249890ull);
-    CHECK(print_of(damaged) == 3101418830940570571ull);
-    CHECK(print_of(wreck) == 8027438395955656716ull);
+    // runway lamp became a bar like them, and once more when it moved up three pixels and gained
+    // the word SOS under it (the only changes to the picture since).
+    CHECK(print_of(flying) == 11884903408897549961ull);
+    CHECK(print_of(damaged) == 17430334641269544421ull);
+    CHECK(print_of(wreck) == 8382960428096769020ull);
 }
 
 namespace {

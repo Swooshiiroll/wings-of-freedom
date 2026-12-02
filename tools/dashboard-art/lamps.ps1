@@ -3,7 +3,7 @@
 #   * the six status lamps (STL, ENG, FUEL, EDGE, DWN, BLST) as flat 15x6 bars with the corners
 #     cut and a brass rim: assets/dashboard/lamp_<name>_on.png and _off.png;
 #   * the runway (SOS) lamp as the same bar, always lit, in green, yellow or red:
-#     assets/dashboard/runway_lamp_<colour>.png;
+#     assets/dashboard/runway_lamp_<colour>.png, and its word SOS under it, runway_lamp_label.png;
 #   * the broken glass shown over a bar once you are shot down: assets/damage/lamp_broken_bar.png
 #     (the jet panel's own round runway lamp keeps assets/damage/lamp_broken.png).
 #
@@ -75,6 +75,22 @@ foreach ($lamp in @(@('green', (Rgb 0x6e 0xdc 0x5a)), @('yellow', $amber), @('re
     }
     Save $b $dash ("runway_lamp_" + $lamp[0])
 }
+
+# The word under it, like the status lamps' labels: the game's 3x5 letters, one pixel apart.
+$sos = @(
+    '.XX..X...XX',
+    'X...X.X.X..',
+    '.X..X.X..X.',
+    '..X.X.X...X',
+    'XX...X..XX.')
+$ink = Rgb 0xe6 0xe2 0xcc
+$b = New-Object System.Drawing.Bitmap 11, 5
+for ($y = 0; $y -lt 5; $y++) {
+    for ($x = 0; $x -lt 11; $x++) {
+        if ($sos[$y][$x] -eq 'X') { $b.SetPixel($x, $y, $ink) }
+    }
+}
+Save $b $dash 'runway_lamp_label'
 
 # --- Broken glass over a bar: dark cracks with grey and white glints --------------------------
 $crack = @(

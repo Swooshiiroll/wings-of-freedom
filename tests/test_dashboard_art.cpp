@@ -416,3 +416,45 @@ TEST_CASE("Needle wag turns the needle and slides the ball; a wreck ignores it")
     s.wag_deg = {};
     CHECK(p.paint(s).pixels() == wreck.pixels());
 }
+
+TEST_CASE("A cracked ammunition counter's stopped drums show nothing, the others still read") {
+    const Painted p;
+    const Colour ink = rgb(230, 226, 204);
+    const ArtRect drum = *p.layout.find("ammo_drum");
+    PanelState s;
+    s.ammo = {AmmoCounter{".30", 1234}};
+    s.ammo_count = 1;
+    const auto read = [&](const Canvas& c, int place) {
+        const ArtRect at{drum.x + place * (drum.w + 1), drum.y, drum.w, drum.h};
+        return count(c, ink, at) > 0;
+    };
+    const Canvas whole = p.paint(s);
+    for (int place = 0; place < 4; ++place) {
+        CAPTURE(place);
+        CHECK(read(whole, place));
+    }
+    s.fault[static_cast<std::size_t>(Gauge::Ammo)].dead = 0b0101;
+    const Canvas hurt = p.paint(s);
+    CHECK_FALSE(read(hurt, 0));
+    CHECK(read(hurt, 1));
+    CHECK_FALSE(read(hurt, 2));
+    CHECK(read(hurt, 3));
+}
+
+TEST_CASE("The runway lamp has the word SOS under it, clear of the dials and the strip") {
+    const ArtLayout l = shipped();
+    REQUIRE(l.find("runway_lamp_label") != nullptr);
+    const ArtRect word = *l.find("runway_lamp_label");
+    const ArtRect lamp = *l.find("runway_lamp_green");
+    CHECK(word.w == 11);
+    CHECK(word.h == 5);
+    CHECK(word.y > lamp.y + lamp.h);                          // under it
+    CHECK(word.x + word.w / 2 == lamp.x + lamp.w / 2);        // centred on it
+    CHECK(word.y + word.h < l.find("message_background")->y); // above the strip
+    for (const char* other : {"tach_face", "runway_face", "target_face"}) {
+        const ArtRect o = *l.find(other);
+        CAPTURE(other);
+        CHECK((word.x + word.w <= o.x || o.x + o.w <= word.x || word.y + word.h <= o.y ||
+               o.y + o.h <= word.y));
+    }
+}

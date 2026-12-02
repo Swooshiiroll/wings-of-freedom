@@ -51,11 +51,34 @@ constexpr int kPanelVariants = 3;
 constexpr int kNeedleStick = 180; // ticks: a stuck gauge's spells
 constexpr int kCutSpell = 12;     // ticks: a cut-out's
 constexpr int kJitterSpell = 3;
+constexpr int kDrums = 4;       // an ammunition counter's digits
+constexpr int kDrumSpell = 120; // ticks: which drums have stopped changes this often
 
 // A repeatable roll for a gauge in one spell of time.
 [[nodiscard]] std::uint32_t roll(Gauge g, std::uint32_t spell, std::uint64_t salt) noexcept {
     return static_cast<std::uint32_t>(
         hash2(0, static_cast<int>(g), static_cast<int>(spell), salt) >> 32u);
+}
+
+// The drums of a cracked ammunition counter that have stopped working (bit 0 the left one), picked
+// at random and changing every spell: one or more, never all four (owner, 2026-12-02), and more of
+// them the worse the crack.
+[[nodiscard]] std::uint8_t dead_drums(Gauge g, int level, std::uint32_t tick) noexcept {
+    const std::uint32_t spell = tick / static_cast<std::uint32_t>(kDrumSpell);
+    const std::uint32_t one_in = level >= 3 ? 2u : level == 2 ? 3u : 4u;
+    std::uint8_t dead = 0;
+    for (int d = 0; d < kDrums; ++d) {
+        if (roll(g, spell, 10u + static_cast<std::uint64_t>(d)) % one_in == 0u) {
+            dead = static_cast<std::uint8_t>(dead | (1u << d));
+        }
+    }
+    if (dead == 0) {
+        dead = static_cast<std::uint8_t>(1u << (roll(g, spell, 20) % kDrums));
+    }
+    if (dead == (1u << kDrums) - 1u) {
+        dead = static_cast<std::uint8_t>(dead & ~(1u << (roll(g, spell, 21) % kDrums)));
+    }
+    return dead;
 }
 
 // Gauges that are digits or lamps: they blank rather than jitter.
@@ -284,6 +307,10 @@ void CockpitDamage::apply(PanelState& s, const CockpitParams& p, CockpitMode mod
             continue;
         }
         GaugeFault& fault = s.fault[at];
+        if (g == Gauge::Ammo) { // some of its drums stop, rather than the whole counter blinking
+            fault.dead = dead_drums(g, level, s.tick);
+            continue;
+        }
         if (!digits(g)) {
             const float amplitude = 3.0f * static_cast<float>(level);
             const auto spread = static_cast<float>(roll(g, s.tick / kJitterSpell, 2) % 2001u);
