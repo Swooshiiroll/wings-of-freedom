@@ -31,6 +31,7 @@ The lines below are in the order built; later ones replace earlier ones.
 - `design/game.md`: the game overview, rules agreed so far, and open questions.
 - `design/flight.md`: the v0.1 Fly and fight spec.
 - `design/planes.md`: real planes, nations and eras; the v0.1 roster (P-26A, He 51B, B-10B, He 111B-2) with sources and the scale; `game.md` and `flight.md` reworked to match (30,000 ft ceiling with the ground zooming out, guns by calibre, twin engines, choosing your nation).
+- `design/map_layout.md`: map layouts: settlements, water, roads and railways, military sites; designed files and generated layouts, an annotated map the owner approves, raised buildings; in three phases (#201).
 
 ### Added
 - Hits go where you aim: from a side, a round hits what it crosses (engine, cockpit, fuselage or tail); from ahead or astern it can hit the tail and finds the engine far more often; a round on a wing may miss it for the fuselage or engine. Enemy engines are weaker (25 on fighters) and tails tougher (30 on fighters).

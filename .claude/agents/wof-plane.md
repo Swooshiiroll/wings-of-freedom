@@ -18,6 +18,8 @@ only your files, never run git or `gh`, and end with the report it describes.
 - `src/core/plane_rules.*`: per-plane rules.
 - `src/core/raster.*`: the software baker that turns a model into pixel-art sprites, and the
   wear marks it draws on damaged parts.
+  From phase 1c the raised buildings (`wof-texture`, `core/buildings.*`) use the baker, `Block`
+  and `box` too, so check them after a change to any of those (design/map_layout.md).
 - `src/game/plane_sprites.*`: baking each size step in the background and turning it into
   textures.
 - Their tests: `tests/test_fighter.cpp`, `tests/test_planes.cpp`, `tests/test_tree.cpp`.
