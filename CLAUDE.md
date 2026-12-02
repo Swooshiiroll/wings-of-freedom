@@ -119,7 +119,9 @@ Logs go to `out/`.
   `--heading`, `--height`, `--pitch`, `--throttle`, `--at`, `--overlay`, `--wave N` and
   `--targets` set up the shot (the first wave arrives at 10 s, so `--ticks 600` or more shows
   enemies). `--sprite-sheet out/sheet.png` saves every baked pose of your plane, at
-  `--sprite-scale PCT`. Shots and sheets skip the title and the hangar, and never save
+  `--sprite-scale PCT`; `--model-views out/views.png` saves its model from the side, top and
+  front on a u grid (`--views-scale N`, `--views-half U`), the layout `tools/plane-ref/draw.ps1`
+  draws reference drawings in. Shots and sheets skip the title and the hangar, and never save
   progress. `--menu pause|options|display|controls|base|shop` shows a menu page over the shot (base and shop
   land you first), `--runway S` closes the runway and `--sos` calls the SOS; `--menu hangar`
   (with `--points N` or `--unlock-all`) shows the hangar (`--raptor` with the secret plane

@@ -618,6 +618,10 @@ The enemy nation's real guns (`planes.md`; owner, 2026-11-27).
   - `--auto-target off|slight|hard`: auto-targeting for the shot.
 - `--sprite-sheet FILE`: saves every baked plane pose to a PNG and exits (your plane's);
   `--sprite-scale PCT` picks the size (25-150, in eighth steps).
+- `--model-views FILE`: saves your plane's model seen straight from the side, top and front on a
+  u grid, and exits; `--views-scale N` (px per u, 8) and `--views-half U` (40) set the layout.
+  `tools/plane-ref/draw.ps1` draws a reference drawing in the same layout, and lays these views
+  over it to check a model (#181).
 - `--plane ID` (p12e, p26a, p36a, ar65, he51b, bf109b) flies it at once, without the hangar;
   `--nation us|de` sets the nation.
 - `--upgrades LIST`, `--points N`, `--unlock-all`: see `aircraft_tree.md`. Nothing is saved.
