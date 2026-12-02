@@ -188,7 +188,8 @@ How the code is shaped for this from the start:
 1. **Runway grace period and service times** (start values), and whether each service takes time
    at base.
 2. **The Strike map:** terrain, objectives, and where the base sits (v0.1's test field is in
-   `flight.md`).
+   `flight.md`). Terrain and where your home airfield sits are now map layouts
+   (`map_layout.md`); objectives are still open.
 3. **The plane roster beyond v0.1** (an open list in `planes.md`), and what jets add (missiles,
    radar?). Jets are 2-3 times faster, so the maps or the scale will need to grow for them.
 4. **Points:** values per kill, the kill-chain rule, and prices of upgrades, planes and pilots.

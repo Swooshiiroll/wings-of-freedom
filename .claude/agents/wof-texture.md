@@ -15,9 +15,14 @@ guessing, edit only your files, never run git or `gh`, and end with the report i
 - `src/game/ground_view.*`: how the ground is drawn. **What** is where (fields, roads, rivers,
   towns, the layout and its lookups) is `wof-map`'s, in `src/core/layout.*` and
   `src/core/ground.*`; you decide how it looks.
-- `src/core/buildings.*` (from phase 1c, #204): the raised building models, their seeded
-  placement inside settlements and military sites, and drawing them by depth. Planes are
-  `wof-plane`'s; the baker itself (`core/raster`) too, so ask before changing it.
+- From phase 1c (#204), the raised buildings:
+  - `src/core/buildings.*` holds the models, their seeded placement inside settlements and
+    military sites, and their order by depth. It is pure core: no SDL.
+  - `src/game/building_sprites.*` bakes them and draws them. Baking runs on the baker thread
+    using only pure core functions, and textures are made on the main thread
+    (`src/game/CLAUDE.md`).
+- **Not yours:** planes and the baker itself (`core/raster`) are `wof-plane`'s. Don't change the
+  baker. If the buildings need a change to it, stop and report it for `wof-plane`.
 - `src/game/effects.*`: explosions, smoke and fuel trails, dust, sparks, scorch marks.
 - `src/core/colour.hpp` and `src/core/dither.hpp`: shared colour and dither helpers. A change
   here touches every area's look, so check the planes and the dashboard too.
@@ -58,10 +63,16 @@ layout, which the main session names in your spec.
 2. **Ground looks** go in `ground_view`, from the kinds `sample_ground` reports. If a look needs
    something the layout or the lookups don't give, stop and report it for `wof-map`.
 3. **Buildings are raised blocks** (#204): small blocky 3D models with height and shadows.
-   - **The set:** houses, a church, factories, hangars, barracks, water towers, bridge spans.
-     Confirm the set with the owner before building it.
-   - **Building them:** make them with the plane models' `Block` and `box`/taper helpers, bake
-     them with `core/raster` at the ground's size steps, and draw them by depth, like the planes.
+   - **The set:** for example houses, a church, factories, hangars, barracks, water towers and
+     bridge spans. Start only when your spec lists the set the owner confirmed. Otherwise stop
+     and report.
+   - **The models:** use `Block` and `box` from `core/fighter.hpp`. Write your own taper and
+     roof helpers in `buildings.cpp`: the plane models' tapers are private to `fighter.cpp`,
+     which is `wof-plane`'s.
+   - **Baking and drawing:** bake with `core/raster` in `building_sprites` and draw by depth,
+     like the planes. Planes use baked size steps, but the ground is drawn full size and shrunk
+     smoothly, to a tenth above 30,000 ft. How buildings stay in step with it is an open question
+     in the design doc, settled in your spec. If it isn't, stop and report.
    - **Placement:** generated from the seed and the layout, using integers only, so co-op
      clients place them the same.
 4. **Look at it:** fly over the layout with `--layout <path>` (from #203) at several heights and

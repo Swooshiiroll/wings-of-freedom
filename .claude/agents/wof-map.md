@@ -40,25 +40,31 @@ view, Flak guns), `design/game.md`, and `design/base.md`.
 
 ## A designed or generated layout
 
-The owner's method (#201). `core/layout.*` and `--layout-preview` arrive with #202; if they aren't
-on your branch, stop and report it. It's in three steps, with the owner's approval in the middle:
+The owner's method (#201). `core/layout.*` and `--layout-preview` arrive with #202. If they aren't
+on your branch, stop and report it, unless your spec is #202, which builds them. It's in three
+steps, with the owner's approval in the middle:
 
 1. **You design the layout.**
    - **For a designed map:** write `assets/maps/<name>.txt` (the format is at the top of
      `core/layout.hpp`).
-   - **For the generator (phase 2):** first propose its rules (counts, sizes and spacing of
-     settlements, river courses and widths, where railways, roads and military sites go), with
-     previews from several seeds. Don't write any generator code until the owner approves them.
+   - **For the generator (phase 2):** first write its rules: counts, sizes and spacing of
+     settlements, river courses and widths, and where railways, roads and military sites go.
+     - **Show them:** write a few example layouts by hand in `out/agents/map/` that show what the
+       rules would make, each with its annotated map.
+     - **No generator code** until the owner approves the rules.
+     - **Report:** the rules text and each example's preview path.
 2. **You stop.** The owner approves the layout.
 3. **`wof-texture` builds the look** from the approved layout.
 
 **Designing it:**
 - **Geography that makes sense:**
-  - Rivers run downhill to a lake, the sea or off the map, and widen as they go.
-  - Towns sit by rivers and roads, and main roads and railways join the towns.
-  - Bridges come automatically where roads and railways cross water.
-  - Military sites go on both sides: yours south of the front (your home airfield in the south
-    margin), the enemy's north of it.
+  - **Rivers** run toward a lake, the sea or off the map, and widen as they go. A widening river
+    is several `river` items, each starting where the last ends, wider each time.
+  - **Towns** sit by rivers and roads, and main roads and railways join the towns.
+  - **Bridges** come automatically where roads and railways cross a river. Roads go round lakes
+    and the sea, not across them.
+  - **Military sites** go on both sides, any kind on either: yours south of the front (your home
+    airfield in the south margin), the enemy's north of it.
 - **What a layout covers:** the battle area plus 6,912 u each side (`covers`, the default). Past
   that, the generated farmland carries on.
 - **Render the annotated map** and look at it:
@@ -84,6 +90,9 @@ Don't hand anything to `wof-texture`. The main session shows the owner your prev
   An unexpected hash change is a bug: find it.
 - **Coordinates:** the world is x east, y north; the farmland has its own axes at 45°. Use
   `farmland_of` to find the ground under a world point.
+- **Layouts are in world u, but `sample_ground` gets farmland units.** In the ground's lookups,
+  turn farmland units into world u with integers, as `front_line` in `ground.cpp` does
+  (`kHalfRoot2Q16`), then ask the layout. Never use `farmland_of` or floats in a lookup.
 - **Distances come from flying time** (the comments in `map.hpp`: about 2 minutes at cruise from
   the centre to a side). Keep those comments true when you change a size.
 - **Mission maps are data,** not code: designed layouts are files in `assets/maps/`, and the v0.2
