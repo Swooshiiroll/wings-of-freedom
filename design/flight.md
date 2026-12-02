@@ -622,6 +622,9 @@ The enemy nation's real guns (`planes.md`; owner, 2026-11-27).
   u grid, and exits; `--views-scale N` (px per u, 8) and `--views-half U` (40) set the layout.
   `tools/plane-ref/draw.ps1` draws a reference drawing in the same layout, and lays these views
   over it to check a model (#181).
+- `--layout-preview FILE --layout PATH`: saves a map layout's annotated map (`map_layout.md`) and
+  exits, or lists the layout file's mistakes by line; `--preview-scale U` sets its u per pixel (32)
+  (#202).
 - `--plane ID` (p12e, p26a, p36a, ar65, he51b, bf109b) flies it at once, without the hangar;
   `--nation us|de` sets the nation.
 - `--upgrades LIST`, `--points N`, `--unlock-all`: see `aircraft_tree.md`. Nothing is saved.

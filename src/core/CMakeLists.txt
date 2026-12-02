@@ -19,6 +19,7 @@ add_library(wof_core STATIC
   gunners.cpp
   front.cpp
   hangar.cpp
+  layout.cpp
   menu.cpp
   needle_wag.cpp
   pixel_font.cpp
