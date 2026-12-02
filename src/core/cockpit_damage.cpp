@@ -289,9 +289,12 @@ void CockpitDamage::apply(PanelState& s, const CockpitParams& p, CockpitMode mod
             const auto spread = static_cast<float>(roll(g, s.tick / kJitterSpell, 2) % 2001u);
             fault.jitter_deg = (spread / 1000.0f - 1.0f) * amplitude;
         }
-        // Needles cut out from the second level; digits and lamps blink from the first.
+        // Digits and lamps blink from the first level, and the jet's glass screens cut out from the
+        // second. The pre-war panel's gauges, compass and clock are physical dials and never go
+        // black (owner, 2026-12-02): they jitter, and can stick.
+        const bool can_cut = digits(g) || s.panel == PanelKind::Jet;
         const std::uint32_t one_in = level >= 3 ? 5u : 8u;
-        if ((level >= 2 || digits(g)) && roll(g, s.tick / kCutSpell, 3) % one_in == 0) {
+        if (can_cut && (level >= 2 || digits(g)) && roll(g, s.tick / kCutSpell, 3) % one_in == 0) {
             fault.blank = true;
         }
     }
