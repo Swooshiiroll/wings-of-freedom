@@ -142,7 +142,7 @@ talk to the owner.
 |---|---|
 | `wof-plane` | Everything on a plane: its block model, paint, damage wear; new and redone planes, researched and drawn as a reference first |
 | `wof-dashboard` | The dashboard's code-drawn parts and its layout; converts a PSD the owner hands over |
-| `wof-texture` | How the ground looks (every map-layout feature), the raised buildings, the cockpit damage art, effects, the script-drawn lamps' look |
+| `wof-texture` | How the ground looks (every map-layout feature), the raised buildings, the cockpit damage art, visual effects, the script-drawn lamps' look |
 | `wof-map` | Map layouts (designed and generated, as annotated maps), the ground generator, the battle area, mission maps, new theatres |
 | `wof-npc` | Enemy and escort pilots, waves, gunners, flak: behaviour, new types, tuning, balance |
 | `wof-sound` | The audio engine and every sound effect, synthesized from recipes; the sound board (from v0.3) |
@@ -174,7 +174,7 @@ talk to the owner.
    - **`wof-texture`** is dispatched only after the owner approves, with the approved layout
      named in its spec.
 7. Runs `wof-reviewer` on the diff before every pull request, and fixes or reports what it finds.
-8. Keeps the work outside the five areas itself: flight, damage, weapons, the base, menus, the
+8. Keeps the work outside the seven areas itself: flight, damage, weapons, the base, menus, the
    hangar, settings.
 
 **Sound and music** (`design/sound.md`): the agents can't hear.
