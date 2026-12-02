@@ -376,6 +376,24 @@ void PlaneSprites::draw(const Body& b, const ViewXf& xf, bool shadow, SDL_Color 
     SDL_SetTextureColorMod(f.texture, 255, 255, 255);
 }
 
+bool PlaneSprites::save_views(const char* path, ModelId id, const ViewsLayout& layout) {
+    Sprite sheet = model_views(plane_model(id), layout);
+    SDL_Surface* s = SDL_CreateSurfaceFrom(sheet.w, sheet.h, SDL_PIXELFORMAT_ARGB8888,
+                                           sheet.pixels.data(), sheet.w * 4);
+    if (s == nullptr) {
+        SDL_Log("model views surface failed: %s", SDL_GetError());
+        return false;
+    }
+    const bool ok = SDL_SavePNG(s, path);
+    if (ok) {
+        SDL_Log("saved %s (%dx%d, %d px per u)", path, sheet.w, sheet.h, layout.px_per_u);
+    } else {
+        SDL_Log("saving %s failed: %s", path, SDL_GetError());
+    }
+    SDL_DestroySurface(s);
+    return ok;
+}
+
 bool PlaneSprites::save_sheet(const char* path, ModelId id, int step) {
     const int s_step = std::clamp(step, kMinSizeStep, kMaxSizeStep);
     std::vector<std::uint32_t> sheet = bake_pixels(id, kAllParts, s_step).plane;

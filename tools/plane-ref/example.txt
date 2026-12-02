@@ -1,0 +1,32 @@
+# A format example for draw.ps1 (the format is at the top of Draw.cs). This is the current P-26A
+# placeholder model's own outline, not a reference traced from real profiles: it shows the items,
+# and that a drawing lines up with the game's views:
+#   WingsOfFreedom --model-views out/p26a-views.png --plane p26a
+#   powershell -ExecutionPolicy Bypass -File tools/plane-ref/draw.ps1 tools/plane-ref/example.txt out/p26a-check.png -Overlay out/p26a-views.png
+scale 8
+half 40
+title P-26A (format example)
+
+view side            # y toward the nose (drawn to the left), z up
+outline 9.2,0.75 8.25,1.8 8.0,2.25 5.4,1.7 5.4,1.3 0.2,2.4 -3.6,1.45 -6.4,1.3 -6.4,3.3 -9.2,3.3 -9.2,0.4 -9.0,-0.1 -2.0,-1.1 5.4,-1.75 8.0,-1.75 8.25,-1.3 9.2,-0.25
+block Engine 5.4,-1.75 8.0,2.25 cowling
+block Fuselage -2.0,-1.1 5.4,1.3 fuselage
+block Cockpit 0.4,1.3 1.2,2.35 pilot
+block Fuselage 0.8,-3.0 3.6,-1.0 spat
+dim 9.2,-4.5 -9.2,-4.5 length 18.4 u (23 ft 11 in at 1.3 ft per u)
+
+view top             # x toward the right wingtip, y toward the nose (up)
+outline -1.2,4.0 -11,3.2 -11,0.4 -1.2,-0.6 -1.2,-2.0 -0.4,-6.8 -4.0,-6.8 -4.0,-9.0 4.0,-9.0 4.0,-6.8 0.4,-6.8 1.2,-2.0 1.2,-0.6 11,0.4 11,3.2 1.2,4.0 1.2,5.4 1.9,5.4 1.9,8.0 0.5,8.25 0.5,9.2 -0.5,9.2 -0.5,8.25 -1.9,8.0 -1.9,5.4 -1.2,5.4
+block LeftWing -11,0.4 -1.2,3.2 left wing
+block RightWing 1.2,0.4 11,3.2 right wing
+block Tail -4.0,-9.0 4.0,-6.8 tailplane
+dim -11,-12 11,-12 span 22 u (28 ft 7 in)
+note -11,-14 a format example, not a trace
+
+view front           # seen from ahead: x toward the right wingtip, drawn to the left; z up
+outline -1.9,-1.75 1.9,-1.75 1.9,2.25 -1.9,2.25
+line -11,-0.1 -1.2,-1.0
+line 11,-0.1 1.2,-1.0
+block Fuselage -3.1,-3.0 -2.2,-1.0 spat
+block Fuselage 2.2,-3.0 3.1,-1.0 spat
+dim -1.9,-5 1.9,-5 cowling 3.8 u

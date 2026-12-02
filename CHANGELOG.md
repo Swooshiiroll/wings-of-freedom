@@ -114,6 +114,7 @@ The lines below are in the order built; later ones replace earlier ones.
 - v0.1 window and camera: 480x270 pixel art at whole-number scales (more world on uneven screens), the isometric farmland, and a camera that follows a stand-in plane; live tuning file and screenshot tools.
 - Project set up: CI (check, unit tests, test build), tag releases, issue and pull request templates.
 - Board and workflow page links.
+- Development: specialist Claude agents for planes, the dashboard, textures and effects, maps, and enemy pilots, plus a rules reviewer run before every pull request; area rules now live in `src/core`, `src/game` and `tools` CLAUDE.md files.
 - The Space turn is now called **Maneuver**, and while you hold it the plane rolls twice as fast, so swapping sides is quicker. `tuning.txt` is format 23.
 - A fourth Auto-leveling choice, **Assist + Glide**: like Assisted, and when you're slow or the engine stops it takes the nose from any angle and flies the gentle glide.
 - The airspeed dial's red and amber stall marks are half as thick.
@@ -123,3 +124,4 @@ The lines below are in the order built; later ones replace earlier ones.
 - The FUEL lamp blinks while the fuel is leaking: once a second at the smallest leak, up to six a second at the worst (a sealed tank leaks, and blinks, slower). Low fuel without a leak keeps it on steadily. The jet's warnings list FUEL LEAK. `tuning.txt` is format 26 (`look.fuel_blink_*`).
 - The dashboard's needle sway is random and smooth rather than a regular wave, and the altimeter's needles sway too. The pre-war gauges, compass card and clock no longer cut out to black when cracked (they jitter and can stick); the ammunition counters still blink and the jet's screens still cut out. The runway (SOS) lamp is a 15x6 bar like the status lamps.
 - The runway lamp sits three pixels higher with the word SOS under it. A cracked ammunition counter loses some of its digits at random (one or more of the four, changing every couple of seconds, never all four) instead of blinking as a whole.
+- Developer tools for building planes from a reference: `--model-views` saves a plane's model seen from the side, top and front on a u grid, and `tools/plane-ref/draw.ps1` draws a reference drawing in the same layout, with the model laid over it to compare.

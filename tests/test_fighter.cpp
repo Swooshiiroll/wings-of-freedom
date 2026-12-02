@@ -575,3 +575,130 @@ TEST_CASE("Every plane's wings get holes, then more, then pieces torn out, on th
               wing_pixels(model, whole, Part::LeftWing).drawn);
     }
 }
+
+namespace {
+struct Extent {
+    int x0 = 1 << 20;
+    int y0 = 1 << 20;
+    int x1 = -1;
+    int y1 = -1;
+};
+
+// Where block `b` shows in the sprite.
+Extent extent_of(const Sprite& s, int b) {
+    Extent e;
+    for (int y = 0; y < s.h; ++y) {
+        for (int x = 0; x < s.w; ++x) {
+            if (s.block_at(x, y) == b) {
+                e.x0 = std::min(e.x0, x);
+                e.y0 = std::min(e.y0, y);
+                e.x1 = std::max(e.x1, x);
+                e.y1 = std::max(e.y1, y);
+            }
+        }
+    }
+    return e;
+}
+
+constexpr Rgb8 kGrey{150, 150, 150};
+} // namespace
+
+TEST_CASE("Seen straight on, a block shows at its true size from the side, top and front") {
+    // 4 u across, 8 u long (nose at y = 5), 1 u tall, at 4 px per u, origin at (50, 50).
+    const std::vector<Block> model{
+        box(-2.0f, 2.0f, -3.0f, 5.0f, 0.0f, 1.0f, kGrey, Part::Fuselage)};
+    const auto at = [&model](OrthoView v) { return render_ortho(model, v, 100, 100, 50, 50, 4); };
+
+    const Extent top = extent_of(at(OrthoView::Top), 0); // nose up
+    CHECK(top.x0 == 42);
+    CHECK(top.x1 == 57);
+    CHECK(top.y0 == 30);
+    CHECK(top.y1 == 61);
+
+    const Extent side = extent_of(at(OrthoView::Side), 0); // from the left: nose to the left
+    CHECK(side.x0 == 30);
+    CHECK(side.x1 == 61);
+    CHECK(side.y0 == 46);
+    CHECK(side.y1 == 49);
+
+    const Extent front = extent_of(at(OrthoView::Front), 0);
+    CHECK(front.x0 == 42);
+    CHECK(front.x1 == 57);
+    CHECK(front.y0 == 46);
+    CHECK(front.y1 == 49);
+
+    // The 1 px outline goes round it.
+    CHECK(at(OrthoView::Top).block_at(41, 40) == -2);
+}
+
+TEST_CASE("Seen straight on, the nearer block hides the one behind it") {
+    // From above, the upper block.
+    const std::vector<Block> stacked{
+        box(-1.0f, 1.0f, -1.0f, 1.0f, 0.0f, 1.0f, kGrey, Part::Fuselage),
+        box(-1.0f, 1.0f, -1.0f, 1.0f, 1.0f, 2.0f, kGrey, Part::Fuselage)};
+    CHECK(render_ortho(stacked, OrthoView::Top, 100, 100, 50, 50, 4).block_at(50, 50) == 1);
+    // From the left, the left one.
+    const std::vector<Block> sides{
+        box(2.0f, 4.0f, -1.0f, 1.0f, 0.0f, 1.0f, kGrey, Part::RightWing),
+        box(-4.0f, -2.0f, -1.0f, 1.0f, 0.0f, 1.0f, kGrey, Part::LeftWing)};
+    CHECK(render_ortho(sides, OrthoView::Side, 100, 100, 50, 50, 4).block_at(50, 48) == 1);
+    // From ahead, the front one; and the right wing shows on the viewer's left.
+    const std::vector<Block> ends{box(-1.0f, 1.0f, 2.0f, 4.0f, 0.0f, 1.0f, kGrey, Part::Engine),
+                                  box(-1.0f, 1.0f, -4.0f, -2.0f, 0.0f, 1.0f, kGrey, Part::Tail)};
+    CHECK(render_ortho(ends, OrthoView::Front, 100, 100, 50, 50, 4).block_at(50, 48) == 0);
+    CHECK(extent_of(render_ortho(sides, OrthoView::Front, 100, 100, 50, 50, 4), 0).x1 < 50);
+}
+
+TEST_CASE(
+    "Every plane's straight-on views are drawn, mirrored left to right from above and ahead") {
+    for (int i = 0; i < kModels; ++i) {
+        const auto id = static_cast<ModelId>(i);
+        CAPTURE(i);
+        const std::vector<Block> model = plane_model(id);
+        for (const OrthoView view : kOrthoViews) {
+            CAPTURE(static_cast<int>(view));
+            const Sprite s = render_ortho(model, view, 400, 400, 200, 200, 4);
+            int drawn = 0;
+            int mirrored = 0;
+            for (int y = 0; y < s.h; ++y) {
+                for (int x = 0; x < s.w; ++x) {
+                    if (s.block_at(x, y) >= 0) {
+                        ++drawn;
+                        mirrored += s.block_at(399 - x, y) >= 0 ? 1 : 0;
+                    }
+                }
+            }
+            CHECK(drawn > 200);
+            // Nothing reaches the edge: the plane fits its 100 u panel.
+            CHECK(extent_of(s, -2).x0 > 0);
+            if (view != OrthoView::Side) {
+                CHECK(mirrored * 100 >= drawn * 97);
+            }
+        }
+    }
+}
+
+TEST_CASE("The model views sheet lays out its panels and grid as tools/plane-ref draws them") {
+    const ViewsLayout layout; // 8 px per u, 40 u each way, 16 px margins
+    const Sprite empty = model_views({}, layout);
+    CHECK(empty.w == 3 * 640 + 4 * 16);
+    CHECK(empty.h == 640 + 2 * 16);
+    CHECK(views_origin(OrthoView::Side, layout) == std::array<int, 2>{336, 336});
+    CHECK(views_origin(OrthoView::Top, layout) == std::array<int, 2>{992, 336});
+    CHECK(views_origin(OrthoView::Front, layout) == std::array<int, 2>{1648, 336});
+    CHECK(empty.at(5, 5) == kViewsMargin);
+    CHECK(empty.at(336, 336) == kViewsAxis);
+    CHECK(empty.at(336 + 8, 336 - 8) == kViewsMinor);  // u = 1, 1
+    CHECK(empty.at(336 + 80, 336 - 4) == kViewsMajor); // the line at u = 10
+    CHECK(empty.at(336 + 4, 336 - 4) == kViewsPaper);
+    CHECK(empty.at(992 - 80, 336 + 4) == kViewsMajor); // u = -10 in the top view
+
+    // Two blocks side by side: their meeting edge is drawn darker.
+    const std::vector<Block> pair{box(-2.0f, 0.0f, -2.0f, 2.0f, 0.0f, 1.0f, kGrey, Part::LeftWing),
+                                  box(0.0f, 2.0f, -2.0f, 2.0f, 0.0f, 1.0f, kGrey, Part::RightWing)};
+    const Sprite sheet = model_views(pair, layout);
+    const auto [ox, oy] = views_origin(OrthoView::Top, layout);
+    CHECK(sheet.block_at(ox - 1, oy) == 0);
+    CHECK(sheet.block_at(ox, oy) == 1);
+    CHECK((sheet.at(ox - 1, oy) & 0xffu) < (sheet.at(ox - 3, oy) & 0xffu));
+}

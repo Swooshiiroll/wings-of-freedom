@@ -117,6 +117,47 @@ inline constexpr std::uint32_t kSoot = 0xff261f1au;     // charred skin
                                    float ox, float oy, std::uint32_t parts = kAllParts,
                                    WingWear wear = {});
 
+// Straight-on views of a model, for checking it against a reference drawing (tools/plane-ref), in
+// the model's frame (x toward the right wingtip, y toward the nose, z up): from the left with the
+// nose to the left, from above with the nose up, and from ahead.
+enum class OrthoView : std::uint8_t { Side, Top, Front };
+inline constexpr std::array<OrthoView, 3> kOrthoViews{OrthoView::Side, OrthoView::Top,
+                                                      OrthoView::Front};
+
+// The model seen straight on at `px_per_u` pixels to the u, its origin at pixel (ox, oy) of a
+// w x h sprite: z-buffered, flat-shaded by a light from the viewer's upper left, with the 1 px dark
+// outline.
+[[nodiscard]] Sprite render_ortho(const std::vector<Block>& model, OrthoView view, int w, int h,
+                                  float ox, float oy, float px_per_u);
+
+// The three views side by side, left to right side, top, front (--model-views). Each is a square
+// panel 2 * half_u across with the model's origin at its centre, on a grid: a line every u (when
+// it's at least 4 px), a heavier one every 10 u, and the axes through the origin. The line for
+// u = k is pixel column ox + k * px_per_u, and pixel row oy - k * px_per_u. Where two blocks meet,
+// the edge is drawn darker, so the blocks can be told apart. tools/plane-ref/draw.ps1 draws
+// references in exactly this layout.
+struct ViewsLayout {
+    int px_per_u = 8;
+    int half_u = 40;
+    int margin = 16; // pixels around and between the panels
+};
+[[nodiscard]] constexpr int views_panel_px(const ViewsLayout& l) noexcept {
+    return 2 * l.half_u * l.px_per_u;
+}
+// Panel `view`'s origin, in the sheet's pixels.
+[[nodiscard]] constexpr std::array<int, 2> views_origin(OrthoView view,
+                                                        const ViewsLayout& l) noexcept {
+    const int i = static_cast<int>(view);
+    return {l.margin + i * (views_panel_px(l) + l.margin) + l.half_u * l.px_per_u,
+            l.margin + l.half_u * l.px_per_u};
+}
+inline constexpr std::uint32_t kViewsMargin = 0xff57534au;
+inline constexpr std::uint32_t kViewsPaper = 0xffe9e4d6u;
+inline constexpr std::uint32_t kViewsMinor = 0xffd3cbb6u;
+inline constexpr std::uint32_t kViewsMajor = 0xffa99e84u;
+inline constexpr std::uint32_t kViewsAxis = 0xff6b6150u;
+[[nodiscard]] Sprite model_views(const std::vector<Block>& model, const ViewsLayout& layout);
+
 // A falling plane tumbles through every attitude, far past the poses baked in advance, so those
 // are drawn as they're first needed: to the nearest of 32 headings, 5 degrees of pitch (so a nose
 // going slowly over is smooth) and 15 of bank.
