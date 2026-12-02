@@ -137,7 +137,7 @@ the owner.
 
 | Agent | Area |
 |---|---|
-| `wof-plane` | Everything on a plane: its block model, paint, markings, damage wear; new planes |
+| `wof-plane` | Everything on a plane: its block model, paint, damage wear; new and redone planes, researched and drawn as a reference first |
 | `wof-dashboard` | The dashboard's code-drawn parts and its layout; converts a PSD the owner hands over |
 | `wof-texture` | How the ground looks, the cockpit damage art, effects, the script-drawn lamps' look |
 | `wof-map` | The ground generator, the battle area's layout, mission maps, new theatres |
@@ -152,8 +152,14 @@ the owner.
    Two agents run at once only when their files don't overlap.
 4. Takes an agent's open questions to the owner, and sends the answers back. It never answers
    them itself.
-5. Runs `wof-reviewer` on the diff before every pull request, and fixes or reports what it finds.
-6. Keeps the work outside the five areas itself: flight, damage, weapons, the base, menus, the
+5. **A new or redone plane** takes two `wof-plane` dispatches (its file, "A new or redone
+   plane").
+   - **Between them,** the main session shows the owner the reference drawing: it sends
+     `reference.png` with `SendUserFile`, or opens it, along with the stat differences.
+   - **The second dispatch** goes only after the owner approves, with their decisions on each
+     stat.
+6. Runs `wof-reviewer` on the diff before every pull request, and fixes or reports what it finds.
+7. Keeps the work outside the five areas itself: flight, damage, weapons, the base, menus, the
    hangar, settings.
 
 **Every area agent:**

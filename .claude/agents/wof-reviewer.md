@@ -31,6 +31,7 @@ You review one change to Wings of Freedom against its own rules. You are **read-
 | No platform-specific code | `#ifdef _WIN32` and the like, OS APIs, paths with backslashes outside SDL |
 | Gameplay numbers in tuning | new magic numbers for gameplay that belong in the tuning file as (start) values |
 | Original art | anything copied from Ultimate Air Combat; edits to the owner's PSD-converted PNGs |
+| A new or redone plane | it has its `design/planes/<id>.md` with sources; no reference images or drawings are committed; stats changed only where the owner approved; its PR states the size and hitbox change |
 | The baker thread | anything on the `std::thread` path that isn't a pure core function; SDL textures off the main thread |
 | Tests | a behaviour change with no added or updated unit test |
 | Spec | parts of the spec not done, and not listed as left for later; things done that the spec didn't ask for |
