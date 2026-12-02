@@ -58,7 +58,7 @@ are separate parts.
 | Tachometer | idles at the first notch up (500 rpm) and the throttle takes it to the last (3,000); 0, at the bottom, with the engine out; a second needle on twins |
 | Fuel | empty to full |
 | Oil pressure | falls with engine damage, flutters when critical; a needle per engine |
-| Runway timer | the dial opposite the tachometer, the same size: how long the runway stays closed (`base.md`), with a lamp between the two, a 15x6 bar like the six status lamps (owner, 2026-12-02; it began as a round 8 px bulb, then 12 px): green open, yellow closed with an SOS to call, red closed with it used |
+| Runway timer | the dial opposite the tachometer, the same size: how long the runway stays closed (`base.md`), with a lamp between the two, a 15x6 bar like the six status lamps (owner, 2026-12-02; it began as a round 8 px bulb, then 12 px): green open, yellow closed with an SOS to call, red closed with it used, and the word SOS under it, the lamp three pixels higher than first drawn (owner, 2026-12-02) |
 | Clock | main hands: the computer's time of day; inner dial: time since the run started (owner) |
 | Ammunition | drum counters per gun type (owner) |
 | Bombs | a lamp per bomb still on the rack |
@@ -182,9 +182,13 @@ star-shaped impacts, angular shards, jagged torn metal.
 - **A cracked gauge reads badly:** its needle jitters, more at each level; at the worst it can
   stick at an old reading for a few seconds. The level rises with each crack on it, and at 25% and
   50% damage (owner, 2026-11-30). The pre-war gauges, compass card and clock are physical dials
-  and never go black (owner, 2026-12-02: they used to cut out from level 2). Ammunition figures
-  and bomb lamps blink instead, from the first level, and the jet's glass screens cut out from the
-  second. Whole gauges always read true.
+  and never go black (owner, 2026-12-02: they used to cut out from level 2). The bomb lamps blink
+  instead, from the first level, and the jet's glass screens cut out from the second. A cracked
+  **ammunition counter** freezes some of its four drums rather than blinking as a whole (owner,
+  2026-12-02: "some numbers stay fixed on the number it was at before it was damaged and never
+  change"): when it cracks, one drum, picked at random each run, sticks on the digit it showed
+  and never changes again until you're mended; a worse crack freezes a second and a third, never
+  all four, and the others keep counting. Whole gauges always read true.
 - The targeting dial can crack too. The brackets and auto-targeting carry on as before.
 - A new run, and a mend (training's F7), clear the marks.
 
@@ -196,7 +200,8 @@ getting home), whatever that setting:
 - The **canopy** over the play area is shattered: impacts with see-through holes and long cracks.
   It's drawn at the dashboard's scale, whatever the zoom.
 - The **dashboard** is wrecked: every instrument cracked, needles hanging and twitching, lamps
-  smashed, the diagram cracked. The message strip is cracked and behaves like a broken LCD (owner,
+  out and smashed (the runway lamp too, owner 2026-12-02: its glass and glint go dull like an
+  unlit status lamp's, under cracked glass; the jet's runway lamp the same), the diagram cracked. The message strip is cracked and behaves like a broken LCD (owner,
   2026-11-30): its words jitter left and right, leave faint copies to the sides, tear between rows
   and flicker, and still say what happened. The run summary and menus are drawn clean on top.
 

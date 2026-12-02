@@ -51,11 +51,18 @@ constexpr int kPanelVariants = 3;
 constexpr int kNeedleStick = 180; // ticks: a stuck gauge's spells
 constexpr int kCutSpell = 12;     // ticks: a cut-out's
 constexpr int kJitterSpell = 3;
+constexpr int kDrums = 4; // an ammunition counter's digits
 
 // A repeatable roll for a gauge in one spell of time.
 [[nodiscard]] std::uint32_t roll(Gauge g, std::uint32_t spell, std::uint64_t salt) noexcept {
     return static_cast<std::uint32_t>(
         hash2(0, static_cast<int>(g), static_cast<int>(spell), salt) >> 32u);
+}
+
+// The digit on a counter's drum (0 the left, thousands) for so many rounds.
+[[nodiscard]] int digit_of(int rounds, int drum) noexcept {
+    constexpr std::array<int, kDrums> kPlace = {1000, 100, 10, 1};
+    return (std::clamp(rounds, 0, 9999) / kPlace[static_cast<std::size_t>(drum)]) % 10;
 }
 
 // Gauges that are digits or lamps: they blank rather than jitter.
@@ -228,6 +235,41 @@ int CockpitDamage::fault_level(Gauge g, const CockpitParams& p) const noexcept {
     return std::min(3, static_cast<int>(cracks) + worse);
 }
 
+void CockpitDamage::freeze_drums(PanelState& s, int level) {
+    if (level <= 0) {
+        frozen_ = 0; // whole, or mended: every drum turns again
+        return;
+    }
+    // The worse the crack, the more drums freeze (one, two, three, never all four), in an order
+    // this run picked at random. A drum freezes on the digit it showed when it froze, and never
+    // changes again (owner, 2026-12-02).
+    const int want = std::min(level, kDrums - 1);
+    std::array<int, kDrums> order = {0, 1, 2, 3};
+    std::sort(order.begin(), order.end(), [this](int a, int b) {
+        return splitmix64(salt_ + static_cast<std::uint64_t>(a)) <
+               splitmix64(salt_ + static_cast<std::uint64_t>(b));
+    });
+    for (int i = 0; i < want; ++i) {
+        const int drum = order[static_cast<std::size_t>(i)];
+        if (((frozen_ >> drum) & 1u) == 0u) {
+            frozen_ = static_cast<std::uint8_t>(frozen_ | (1u << drum));
+            for (std::size_t row = 0; row < s.ammo.size(); ++row) {
+                frozen_digit_[row][static_cast<std::size_t>(drum)] =
+                    static_cast<std::uint8_t>(digit_of(s.ammo[row].rounds, drum));
+            }
+        }
+    }
+    for (std::size_t row = 0; row < s.ammo.size(); ++row) {
+        int shown = 0;
+        for (int drum = 0; drum < kDrums; ++drum) {
+            const bool stuck = ((frozen_ >> drum) & 1u) != 0u;
+            shown = shown * 10 + (stuck ? frozen_digit_[row][static_cast<std::size_t>(drum)]
+                                        : digit_of(s.ammo[row].rounds, drum));
+        }
+        s.ammo[row].rounds = shown;
+    }
+}
+
 void CockpitDamage::apply(PanelState& s, const CockpitParams& p, CockpitMode mode, bool shot_down) {
     if (shot_down) {
         s.wrecked = true; // the wreck has its own twitching: no wag on top
@@ -279,6 +321,9 @@ void CockpitDamage::apply(PanelState& s, const CockpitParams& p, CockpitMode mod
                 held_radar_ = s.radar;
             }
         }
+        if (g == Gauge::Ammo) { // some of its drums stick on the digits they showed
+            freeze_drums(s, level);
+        }
         // A stuck gauge holds still: no jitter, no cutting out.
         if (level == 0 || stuck) {
             continue;
@@ -289,10 +334,11 @@ void CockpitDamage::apply(PanelState& s, const CockpitParams& p, CockpitMode mod
             const auto spread = static_cast<float>(roll(g, s.tick / kJitterSpell, 2) % 2001u);
             fault.jitter_deg = (spread / 1000.0f - 1.0f) * amplitude;
         }
-        // Digits and lamps blink from the first level, and the jet's glass screens cut out from the
+        // The bomb lamps blink from the first level, and the jet's glass screens cut out from the
         // second. The pre-war panel's gauges, compass and clock are physical dials and never go
-        // black (owner, 2026-12-02): they jitter, and can stick.
-        const bool can_cut = digits(g) || s.panel == PanelKind::Jet;
+        // black (owner, 2026-12-02): they jitter, and can stick. The ammunition counter's drums
+        // stick on a digit instead (freeze_drums).
+        const bool can_cut = g == Gauge::Bombs || s.panel == PanelKind::Jet;
         const std::uint32_t one_in = level >= 3 ? 5u : 8u;
         if (can_cut && (level >= 2 || digits(g)) && roll(g, s.tick / kCutSpell, 3) % one_in == 0) {
             fault.blank = true;

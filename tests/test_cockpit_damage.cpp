@@ -513,11 +513,122 @@ TEST_CASE("Physical dials never go black; the counters blink and the jet's scree
             const bool cracked = cockpit.fault_level(g, p) > 0;
             CAPTURE(i);
             if (panel == PanelKind::PreWar) {
-                CHECK(blanked[at] == (counter && cracked));   // only the counters, never a dial
+                CHECK(blanked[at] == (g == Gauge::Bombs && cracked)); // only the bomb lamps
                 CHECK(jittered[at] == (cracked && !counter)); // a cracked dial still jitters
             } else {
                 CHECK(blanked[at] == cracked); // every cracked glass screen cuts out
             }
         }
     }
+}
+
+namespace {
+
+// The digits an ammunition counter shows for so many rounds, from the left.
+[[nodiscard]] std::array<int, 4> digits_of(int rounds) {
+    return {rounds / 1000 % 10, rounds / 100 % 10, rounds / 10 % 10, rounds % 10};
+}
+
+[[nodiscard]] PanelState counter(std::uint32_t tick, int rounds) {
+    PanelState s;
+    s.tick = tick;
+    s.ammo[0] = AmmoCounter{".30", rounds};
+    s.ammo_count = 1;
+    return s;
+}
+
+} // namespace
+
+TEST_CASE("A cracked ammunition counter freezes a drum on the digit it showed, for good") {
+    CockpitParams p;
+    p.gauge_share = 1.0f;
+    p.mark_step = 0.3f; // one mark from a little damage
+    p.second_share = 0.9f;
+    p.third_share = 0.9f; // out of reach: the one crack alone is the first level
+    Plane plane;
+    plane.hurt(0.31f);
+    CockpitDamage cockpit(1);
+    for (std::uint64_t seed = 1; seed <= 200 && cockpit.fault_level(Gauge::Ammo, p) == 0; ++seed) {
+        cockpit = CockpitDamage(seed);
+        cockpit.update(plane.b, plane.d(), p);
+    }
+    REQUIRE(cockpit.fault_level(Gauge::Ammo, p) == 1);
+
+    // The first time it's cracked it reads 1234: that is what a drum freezes on.
+    PanelState first = counter(0, 1234);
+    cockpit.apply(first, p, CockpitMode::Full, false);
+    CHECK(first.ammo[0].rounds == 1234); // nothing changes at the moment of the crack
+    // Later it reads 8765, every digit different: one drum has stuck, the rest follow.
+    for (std::uint32_t tick = 1; tick < 2000; tick += 37) {
+        PanelState s = counter(tick, 8765);
+        cockpit.apply(s, p, CockpitMode::Full, false);
+        const std::array<int, 4> shown = digits_of(s.ammo[0].rounds);
+        const std::array<int, 4> old = digits_of(1234);
+        const std::array<int, 4> live = digits_of(8765);
+        int stuck = 0;
+        for (std::size_t drum = 0; drum < 4; ++drum) {
+            stuck += shown[drum] == old[drum] ? 1 : 0;
+            CHECK((shown[drum] == old[drum] || shown[drum] == live[drum]));
+        }
+        CHECK(stuck == 1); // exactly one at the first level, and always the same one
+    }
+
+    // Mended, every drum turns again.
+    Plane whole;
+    cockpit.update(whole.b, whole.d(), p);
+    PanelState mended = counter(5000, 8765);
+    cockpit.apply(mended, p, CockpitMode::Full, false);
+    CHECK(mended.ammo[0].rounds == 8765);
+}
+
+TEST_CASE("The worse the crack, the more drums freeze, but never all four") {
+    const DamageParams d;
+    CockpitParams p;
+    p.gauge_share = 1.0f;
+    p.mark_step = 0.02f;
+    Body b;
+    repair(b, d);
+    b.damage.fuselage = 0.0f;
+    b.damage.left_wing = 0.0f;
+    b.damage.right_wing = 0.0f; // past the worst level
+    CockpitDamage cockpit(1);
+    for (std::uint64_t seed = 1; seed <= 60 && cockpit.fault_level(Gauge::Ammo, p) < 3; ++seed) {
+        cockpit = CockpitDamage(seed);
+        cockpit.update(b, d, p);
+    }
+    REQUIRE(cockpit.fault_level(Gauge::Ammo, p) == 3);
+    PanelState first = counter(0, 1234);
+    cockpit.apply(first, p, CockpitMode::Full, false);
+    std::set<std::array<int, 4>> seen;
+    for (std::uint32_t tick = 1; tick < 3000; tick += 11) {
+        PanelState s = counter(tick, 8765); // held spells show the old reading: still frozen
+        cockpit.apply(s, p, CockpitMode::Full, false);
+        const std::array<int, 4> shown = digits_of(s.ammo[0].rounds);
+        int stuck = 0;
+        for (std::size_t drum = 0; drum < 4; ++drum) {
+            stuck += shown[drum] == digits_of(1234)[drum] ? 1 : 0;
+        }
+        seen.insert(shown);
+        CHECK(stuck == 3); // three frozen, one still turning (8765's digit, or its held old one)
+    }
+    CHECK_FALSE(seen.empty());
+    // Different runs freeze different drums.
+    std::set<int> frozen_sets;
+    for (std::uint64_t seed = 1; seed <= 30; ++seed) {
+        CockpitDamage other(seed);
+        other.update(b, d, p);
+        if (other.fault_level(Gauge::Ammo, p) < 3) {
+            continue;
+        }
+        PanelState a = counter(0, 1234);
+        other.apply(a, p, CockpitMode::Full, false);
+        PanelState c = counter(1, 8765);
+        other.apply(c, p, CockpitMode::Full, false);
+        int mask = 0;
+        for (std::size_t drum = 0; drum < 4; ++drum) {
+            mask |= digits_of(c.ammo[0].rounds)[drum] == digits_of(1234)[drum] ? 1 << drum : 0;
+        }
+        frozen_sets.insert(mask);
+    }
+    CHECK(frozen_sets.size() >= 2);
 }

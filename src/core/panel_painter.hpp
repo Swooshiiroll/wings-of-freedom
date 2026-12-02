@@ -24,6 +24,11 @@ inline constexpr Colour kInk = rgb(230, 226, 204);
 inline constexpr Colour kAccent = rgb(240, 188, 60);
 inline constexpr Colour kWarn = rgb(232, 60, 44);
 inline constexpr Colour kDark = rgb(18, 19, 16);
+// A lamp's glint when lit and when out, and the dull glass of one that's out (the status lamps'
+// unlit amber).
+inline constexpr Colour kLitGlint = rgb(255, 255, 235);
+inline constexpr Colour kOutGlint = rgb(128, 124, 104);
+inline constexpr Colour kOutGlass = rgb(80, 62, 20);
 
 class Painter {
   public:
@@ -35,6 +40,26 @@ class Painter {
         const auto p = art_.find(name);
         if (r != nullptr && p != art_.end()) {
             c_.blit(p->second, r->x + dx, r->y + dy);
+        }
+    }
+
+    // Puts a lamp that's just been drawn out: its glass (the colour at its middle) goes dull and
+    // its glint dim, like an unlit lamp's, and the rim stays.
+    void put_out(std::string_view name) {
+        const ArtRect* r = l_.find(name);
+        if (r == nullptr || r->w <= 0 || r->h <= 0) {
+            return;
+        }
+        const Colour glass = c_.at(r->x + r->w / 2, r->y + r->h / 2);
+        for (int y = r->y; y < r->y + r->h; ++y) {
+            for (int x = r->x; x < r->x + r->w; ++x) {
+                const Colour now = c_.at(x, y);
+                if (now == glass) {
+                    c_.set(x, y, kOutGlass);
+                } else if (now == kLitGlint) {
+                    c_.set(x, y, kOutGlint);
+                }
+            }
         }
     }
 

@@ -1,4 +1,5 @@
 #include "core/dashboard_art.hpp"
+#include "core/panel_painter.hpp"
 
 #include <cmath>
 #include <cstddef>
@@ -415,4 +416,54 @@ TEST_CASE("Needle wag turns the needle and slides the ball; a wreck ignores it")
     const Canvas wreck = p.paint(s);
     s.wag_deg = {};
     CHECK(p.paint(s).pixels() == wreck.pixels());
+}
+
+TEST_CASE("Shot down, the runway lamp goes out: its glass and glint dull, its rim left") {
+    Painted p;
+    const Colour rim = rgb(152, 139, 97);
+    const Colour glass = rgb(110, 220, 90);
+    const ArtRect at = *p.layout.find("runway_lamp_green");
+    Picture lamp{
+        at.w, at.h,
+        std::vector<Colour>(static_cast<std::size_t>(at.w) * static_cast<std::size_t>(at.h), rim)};
+    const auto cell = [&](int x, int y) -> Colour& {
+        return lamp.pixels[static_cast<std::size_t>(y) * static_cast<std::size_t>(at.w) +
+                           static_cast<std::size_t>(x)];
+    };
+    for (int y = 2; y <= 3; ++y) {
+        for (int x = 2; x < at.w - 2; ++x) {
+            cell(x, y) = glass;
+        }
+    }
+    cell(2, 2) = kLitGlint;
+    p.art["runway_lamp_green"] = lamp;
+
+    PanelState s; // the runway is open: green
+    const Canvas lit = p.paint(s);
+    CHECK(lit.at(at.x + 7, at.y + 3) == glass);
+    CHECK(lit.at(at.x + 2, at.y + 2) == kLitGlint);
+
+    s.wrecked = true;
+    const Canvas out = p.paint(s);
+    CHECK(out.at(at.x + 7, at.y + 3) == kOutGlass);
+    CHECK(out.at(at.x + 2, at.y + 2) == kOutGlint);
+    CHECK(out.at(at.x, at.y) == rim);
+}
+
+TEST_CASE("The runway lamp has the word SOS under it, clear of the dials and the strip") {
+    const ArtLayout l = shipped();
+    REQUIRE(l.find("runway_lamp_label") != nullptr);
+    const ArtRect word = *l.find("runway_lamp_label");
+    const ArtRect lamp = *l.find("runway_lamp_green");
+    CHECK(word.w == 11);
+    CHECK(word.h == 5);
+    CHECK(word.y > lamp.y + lamp.h);                          // under it
+    CHECK(word.x + word.w / 2 == lamp.x + lamp.w / 2);        // centred on it
+    CHECK(word.y + word.h < l.find("message_background")->y); // above the strip
+    for (const char* other : {"tach_face", "runway_face", "target_face"}) {
+        const ArtRect o = *l.find(other);
+        CAPTURE(other);
+        CHECK((word.x + word.w <= o.x || o.x + o.w <= word.x || word.y + word.h <= o.y ||
+               o.y + o.h <= word.y));
+    }
 }

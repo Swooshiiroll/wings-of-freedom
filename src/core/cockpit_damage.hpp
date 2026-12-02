@@ -50,7 +50,8 @@ struct CockpitMark {
 
 class CockpitDamage {
   public:
-    explicit CockpitDamage(std::uint64_t seed = 0) noexcept : rng_(seed) {}
+    explicit CockpitDamage(std::uint64_t seed = 0) noexcept
+        : rng_(seed), salt_(seed ^ 0xd1b54a32d192ed03ull) {}
 
     // Adds marks as the damage grows; a mended plane's are cleared. `panel`: where they can land.
     void update(const Body& b, const DamageParams& d, const CockpitParams& p,
@@ -65,12 +66,19 @@ class CockpitDamage {
     [[nodiscard]] int fault_level(Gauge g, const CockpitParams& p) const noexcept;
 
   private:
+    // A cracked ammunition counter's drums freeze on the digit they showed, one more the worse the
+    // crack, for good until it's mended (owner, 2026-12-02): rewrites the rounds it shows.
+    void freeze_drums(PanelState& s, int level);
+
     std::vector<CockpitMark> marks_;
     Rng rng_;
+    std::uint64_t salt_; // picks which drums freeze, a different order each run
     float share_ = 0.0f;
     // Each gauge's last good reading, which it shows while stuck.
     std::array<std::array<float, 3>, kGauges> held_{};
     RadarPicture held_radar_;
+    std::uint8_t frozen_ = 0; // the frozen drums, bit 0 the left one
+    std::array<std::array<std::uint8_t, 4>, 3> frozen_digit_{}; // and the digit each froze on
 };
 
 } // namespace wof
