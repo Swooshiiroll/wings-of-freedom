@@ -39,6 +39,10 @@
 //     --fire, --bomb  developer tool: with --shot, hold the guns or the bomb release throughout
 //     --sprite-sheet F  developer tool: save every baked pose of your fighter to F (PNG) and exit
 //     --sprite-scale PCT  developer tool: the sprite sheet's size, 25-150 (in steps of 1/8)
+//     --model-views F developer tool: save your plane's model from the side, top and front on a
+//                     u grid to F (PNG) and exit, to check against a reference (tools/plane-ref)
+//     --views-scale N, --views-half U  developer tool: its px per u (1-32, 8) and how many u
+//                     each panel reaches from the model's origin (10-200, 40)
 //     --nation us|de  skip the nation screen
 //     --plane ID      fly that fighter at once, without the hangar: p12e, p26a, p36a (US), ar65,
 //                     he51b, bf109b (Germany)
@@ -163,8 +167,10 @@ struct Options {
     Nation nation = Nation::US;
     const char* sprite_sheet = nullptr;
     int sheet_step = kFullSizeStep; // --sprite-scale
-    bool has_units = false;         // --units: for arrows and banners
-    bool has_zoom = false;          // --zoom: the play area
+    const char* model_views = nullptr;
+    ViewsLayout views;      // --views-scale, --views-half
+    bool has_units = false; // --units: for arrows and banners
+    bool has_zoom = false;  // --zoom: the play area
     Zoom zoom = Zoom::Medium;
     Units units = Units::Nation;
     bool training = false;     // --training: straight to the range
@@ -231,6 +237,20 @@ int parse_options(int argc, char** argv, Options& out) {
                 return 2;
             }
             out.sheet_step = size_step(pct / 100.0f);
+        } else if (std::strcmp(argv[i], "--model-views") == 0 && has_value) {
+            out.model_views = argv[++i];
+        } else if (std::strcmp(argv[i], "--views-scale") == 0 && has_value) {
+            out.views.px_per_u = static_cast<int>(std::strtol(argv[++i], nullptr, 10));
+            if (out.views.px_per_u < 1 || out.views.px_per_u > 32) {
+                std::fprintf(stderr, "--views-scale takes pixels per u, 1-32\n");
+                return 2;
+            }
+        } else if (std::strcmp(argv[i], "--views-half") == 0 && has_value) {
+            out.views.half_u = static_cast<int>(std::strtol(argv[++i], nullptr, 10));
+            if (out.views.half_u < 10 || out.views.half_u > 200) {
+                std::fprintf(stderr, "--views-half takes u, 10-200\n");
+                return 2;
+            }
         } else if (std::strcmp(argv[i], "--ticks") == 0 && has_value) {
             out.ticks = std::strtol(argv[++i], nullptr, 10);
             if (out.ticks < 1) {
@@ -402,6 +422,7 @@ int parse_options(int argc, char** argv, Options& out) {
                          "[--auto-target off|slight|hard] "
                          "[--sprite-sheet FILE.png] "
                          "[--sprite-scale PCT] "
+                         "[--model-views FILE.png] [--views-scale N] [--views-half U] "
                          "[--version]\n");
             return 2;
         }
@@ -1438,11 +1459,12 @@ int main(int argc, char** argv) {
         return parsed == 1 ? 0 : 2;
     }
     const bool shot_mode = opts.shot != nullptr;
-    const bool tool_mode = shot_mode || opts.sprite_sheet != nullptr;
-    // Bombers can only be looked at (--sprite-sheet), not flown yet.
-    if (opts.has_plane && opts.sprite_sheet == nullptr &&
+    const bool tool_mode = shot_mode || opts.sprite_sheet != nullptr || opts.model_views != nullptr;
+    // Bombers can only be looked at (--sprite-sheet, --model-views), not flown yet.
+    if (opts.has_plane && opts.sprite_sheet == nullptr && opts.model_views == nullptr &&
         plane_type(opts.plane).role != Role::Fighter) {
-        std::fprintf(stderr, "--plane takes a fighter (bombers only with --sprite-sheet)\n");
+        std::fprintf(stderr, "--plane takes a fighter (bombers only with --sprite-sheet or "
+                             "--model-views)\n");
         return 2;
     }
 
@@ -1495,9 +1517,12 @@ int main(int argc, char** argv) {
         Nation enemy_nation = nation == Nation::US ? Nation::Germany : Nation::US;
         PlaneId player_type = opts.has_plane ? opts.plane : fighter_tree(nation).front();
         UpgradeSet player_upgrades = opts.upgrades;
-        if (opts.sprite_sheet != nullptr) {
-            const bool ok = game::PlaneSprites::save_sheet(
-                opts.sprite_sheet, plane_type(player_type).model, opts.sheet_step);
+        if (opts.sprite_sheet != nullptr || opts.model_views != nullptr) {
+            const ModelId model = plane_type(player_type).model;
+            const bool ok =
+                opts.sprite_sheet != nullptr
+                    ? game::PlaneSprites::save_sheet(opts.sprite_sheet, model, opts.sheet_step)
+                    : game::PlaneSprites::save_views(opts.model_views, model, opts.views);
             SDL_DestroyRenderer(renderer);
             SDL_DestroyWindow(window);
             SDL_Quit();

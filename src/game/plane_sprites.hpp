@@ -71,6 +71,9 @@ class PlaneSprites {
 
     // Developer tool: saves a model's atlas at a size step over a grass-green background as a PNG.
     static bool save_sheet(const char* path, ModelId id, int step);
+    // Developer tool (--model-views): saves a model seen from the side, top and front on a u grid
+    // (core/raster.hpp, model_views) as a PNG, for checking it against a reference drawing.
+    static bool save_views(const char* path, ModelId id, const ViewsLayout& layout);
 
     [[nodiscard]] double bake_ms() const noexcept { return bake_ms_; } // the last full-size bake
     [[nodiscard]] int ready() const noexcept { return static_cast<int>(atlases_.size()); }
