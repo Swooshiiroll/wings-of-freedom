@@ -43,6 +43,9 @@
 //                     u grid to F (PNG) and exit, to check against a reference (tools/plane-ref)
 //     --views-scale N, --views-half U  developer tool: its px per u (1-32, 8) and how many u
 //                     each panel reaches from the model's origin (10-200, 40)
+//     --layout-preview F  developer tool: save the annotated map of the layout --layout PATH
+//                     names to F (PNG) and exit (design/map_layout.md); --preview-scale U sets
+//                     its u per pixel (4-256, 32)
 //     --nation us|de  skip the nation screen
 //     --plane ID      fly that fighter at once, without the hangar: p12e, p26a, p36a (US), ar65,
 //                     he51b, bf109b (Germany)
@@ -83,6 +86,7 @@
 #include "core/hangar.hpp"
 #include "core/hash.hpp"
 #include "core/iso.hpp"
+#include "core/layout.hpp"
 #include "core/map.hpp"
 #include "core/menu.hpp"
 #include "core/progress.hpp"
@@ -168,9 +172,12 @@ struct Options {
     const char* sprite_sheet = nullptr;
     int sheet_step = kFullSizeStep; // --sprite-scale
     const char* model_views = nullptr;
-    ViewsLayout views;      // --views-scale, --views-half
-    bool has_units = false; // --units: for arrows and banners
-    bool has_zoom = false;  // --zoom: the play area
+    ViewsLayout views;                    // --views-scale, --views-half
+    const char* layout_preview = nullptr; // --layout-preview
+    const char* layout = nullptr;         // --layout: a layout file
+    int preview_scale = 32;               // --preview-scale: u per pixel
+    bool has_units = false;               // --units: for arrows and banners
+    bool has_zoom = false;                // --zoom: the play area
     Zoom zoom = Zoom::Medium;
     Units units = Units::Nation;
     bool training = false;     // --training: straight to the range
@@ -249,6 +256,16 @@ int parse_options(int argc, char** argv, Options& out) {
             out.views.half_u = static_cast<int>(std::strtol(argv[++i], nullptr, 10));
             if (out.views.half_u < 10 || out.views.half_u > 200) {
                 std::fprintf(stderr, "--views-half takes u, 10-200\n");
+                return 2;
+            }
+        } else if (std::strcmp(argv[i], "--layout-preview") == 0 && has_value) {
+            out.layout_preview = argv[++i];
+        } else if (std::strcmp(argv[i], "--layout") == 0 && has_value) {
+            out.layout = argv[++i];
+        } else if (std::strcmp(argv[i], "--preview-scale") == 0 && has_value) {
+            out.preview_scale = static_cast<int>(std::strtol(argv[++i], nullptr, 10));
+            if (out.preview_scale < 4 || out.preview_scale > 256) {
+                std::fprintf(stderr, "--preview-scale takes u per pixel, 4-256\n");
                 return 2;
             }
         } else if (std::strcmp(argv[i], "--ticks") == 0 && has_value) {
@@ -423,6 +440,7 @@ int parse_options(int argc, char** argv, Options& out) {
                          "[--sprite-sheet FILE.png] "
                          "[--sprite-scale PCT] "
                          "[--model-views FILE.png] [--views-scale N] [--views-half U] "
+                         "[--layout-preview FILE.png --layout PATH] [--preview-scale U] "
                          "[--version]\n");
             return 2;
         }
@@ -602,6 +620,45 @@ bool save_png(SDL_Renderer* r, const char* path) {
     }
     SDL_DestroySurface(shot);
     return ok;
+}
+
+// --layout-preview: reads the layout file, lists its mistakes (refusing it if it has any), and
+// saves its annotated map (core/layout.hpp) as a PNG. 0 on success, as the process's exit code.
+int save_layout_preview(const char* out_path, const char* layout_path, int u_per_px) {
+    if (layout_path == nullptr) {
+        std::fprintf(stderr, "--layout-preview needs --layout PATH, the layout file to draw\n");
+        return 2;
+    }
+    std::size_t size = 0;
+    void* data = SDL_LoadFile(layout_path, &size);
+    if (data == nullptr) {
+        std::fprintf(stderr, "can't read %s: %s\n", layout_path, SDL_GetError());
+        return 1;
+    }
+    const LayoutParse parsed = parse_layout(std::string_view(static_cast<const char*>(data), size));
+    SDL_free(data);
+    for (const LayoutError& e : parsed.errors) {
+        std::fprintf(stderr, "%s:%d: %s\n", layout_path, e.line, e.message.c_str());
+    }
+    if (!parsed.ok()) {
+        return 1;
+    }
+    Canvas map = layout_preview(parsed.layout, u_per_px);
+    std::vector<Colour> pixels = map.pixels();
+    SDL_Surface* s = SDL_CreateSurfaceFrom(map.width(), map.height(), SDL_PIXELFORMAT_ARGB8888,
+                                           pixels.data(), map.width() * 4);
+    if (s == nullptr) {
+        SDL_Log("layout preview surface failed: %s", SDL_GetError());
+        return 1;
+    }
+    const bool ok = SDL_SavePNG(s, out_path);
+    if (ok) {
+        SDL_Log("saved %s (%dx%d, %d u a pixel)", out_path, map.width(), map.height(), u_per_px);
+    } else {
+        SDL_Log("saving %s failed: %s", out_path, SDL_GetError());
+    }
+    SDL_DestroySurface(s);
+    return ok ? 0 : 1;
 }
 
 // The live-tuning file: every Tuning value, next to the executable.
@@ -1465,6 +1522,15 @@ int main(int argc, char** argv) {
         plane_type(opts.plane).role != Role::Fighter) {
         std::fprintf(stderr, "--plane takes a fighter (bombers only with --sprite-sheet or "
                              "--model-views)\n");
+        return 2;
+    }
+    // The annotated map needs no window: draw it and stop.
+    if (opts.layout_preview != nullptr) {
+        return save_layout_preview(opts.layout_preview, opts.layout, opts.preview_scale);
+    }
+    if (opts.layout != nullptr) {
+        std::fprintf(stderr, "--layout only draws an annotated map (--layout-preview) so far; "
+                             "flying over one comes with #203\n");
         return 2;
     }
 
