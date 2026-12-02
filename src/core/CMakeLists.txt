@@ -2,6 +2,7 @@
 add_library(wof_core STATIC
   ai.cpp
   base.cpp
+  blast_fx.cpp
   bomb_model.cpp
   bomb_sheet.cpp
   camera.cpp
