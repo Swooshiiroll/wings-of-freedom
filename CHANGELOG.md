@@ -114,6 +114,7 @@ The lines below are in the order built; later ones replace earlier ones.
 - v0.1 window and camera: 480x270 pixel art at whole-number scales (more world on uneven screens), the isometric farmland, and a camera that follows a stand-in plane; live tuning file and screenshot tools.
 - Project set up: CI (check, unit tests, test build), tag releases, issue and pull request templates.
 - Board and workflow page links.
+- Development: specialist Claude agents for planes, the dashboard, textures and effects, maps, and enemy pilots, plus a rules reviewer run before every pull request; area rules now live in `src/core`, `src/game` and `tools` CLAUDE.md files.
 - The Space turn is now called **Maneuver**, and while you hold it the plane rolls twice as fast, so swapping sides is quicker. `tuning.txt` is format 23.
 - A fourth Auto-leveling choice, **Assist + Glide**: like Assisted, and when you're slow or the engine stops it takes the nose from any angle and flies the gentle glide.
 - The airspeed dial's red and amber stall marks are half as thick.
