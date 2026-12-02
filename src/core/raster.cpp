@@ -468,7 +468,146 @@ void tongues(Sprite& s, const std::vector<float>& depth, const Fire& f, const Po
     }
 }
 
+// A straight-on view's axes in the model's frame: the screen's right and up, and toward the eye.
+struct ViewAxes {
+    Vec3 right;
+    Vec3 up;
+    Vec3 eye;
+};
+
+[[nodiscard]] ViewAxes axes_of(OrthoView view) noexcept {
+    switch (view) {
+    case OrthoView::Side: // from the left: the nose (+y) to the left
+        return {{0.0f, -1.0f, 0.0f}, {0.0f, 0.0f, 1.0f}, {-1.0f, 0.0f, 0.0f}};
+    case OrthoView::Top: // from above: the nose up
+        return {{1.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f}, {0.0f, 0.0f, 1.0f}};
+    case OrthoView::Front: // from ahead: the right wing (+x) on the viewer's left
+        return {{-1.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 1.0f}, {0.0f, 1.0f, 0.0f}};
+    }
+    return {{1.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f}, {0.0f, 0.0f, 1.0f}};
+}
+
+// How heavy the grid line at `offset` pixels into a panel is: 0 none, 1 a u, 2 ten u, 3 an axis.
+// `toward`: +1 when u grows with the pixel (columns), -1 when it shrinks (rows).
+[[nodiscard]] int grid_rank(int offset, int toward, const ViewsLayout& l) noexcept {
+    if (offset % l.px_per_u != 0) {
+        return 0;
+    }
+    const int k = toward * (offset / l.px_per_u - l.half_u);
+    if (k == 0) {
+        return 3;
+    }
+    if (k % 10 == 0) {
+        return 2;
+    }
+    return l.px_per_u >= 4 ? 1 : 0;
+}
+
+[[nodiscard]] std::uint32_t darker(std::uint32_t c) noexcept {
+    const auto ch = [c](unsigned shift) { return ((c >> shift) & 0xffu) * 7u / 10u; };
+    return (c & 0xff000000u) | (ch(16u) << 16u) | (ch(8u) << 8u) | ch(0u);
+}
+
 } // namespace
+
+Sprite render_ortho(const std::vector<Block>& model, OrthoView view, int w, int h, float ox,
+                    float oy, float px_per_u) {
+    Sprite s;
+    s.w = w;
+    s.h = h;
+    const auto n = static_cast<std::size_t>(w) * static_cast<std::size_t>(h);
+    s.pixels.assign(n, 0u);
+    s.block.assign(n, static_cast<std::int16_t>(-1));
+    std::vector<float> depth(n, -std::numeric_limits<float>::infinity());
+    const ViewAxes ax = axes_of(view);
+    // The light comes from the viewer's upper left, as the sun does in the game's view.
+    const Vec3 light{-0.45f * ax.right.x + 0.35f * ax.up.x + 0.82f * ax.eye.x,
+                     -0.45f * ax.right.y + 0.35f * ax.up.y + 0.82f * ax.eye.y,
+                     -0.45f * ax.right.z + 0.35f * ax.up.z + 0.82f * ax.eye.z};
+    const float light_len = std::sqrt(dot(light, light));
+    const BlockWear whole{};
+    const std::array<Fire, 2> no_fire{};
+    for (std::size_t bi = 0; bi < model.size(); ++bi) {
+        const Block& blk = model[bi];
+        const auto& m = blk.corners;
+        std::array<Projected, 8> pr{};
+        Vec3 centre{};
+        for (std::size_t k = 0; k < 8; ++k) {
+            pr[k] = {ox + px_per_u * dot(m[k], ax.right), oy - px_per_u * dot(m[k], ax.up),
+                     dot(m[k], ax.eye)};
+            centre = {centre.x + m[k].x / 8.0f, centre.y + m[k].y / 8.0f, centre.z + m[k].z / 8.0f};
+        }
+        for (const auto& f : kFaces) {
+            const auto c0 = static_cast<std::size_t>(f[0]);
+            const auto c1 = static_cast<std::size_t>(f[1]);
+            const auto c2 = static_cast<std::size_t>(f[2]);
+            const auto c3 = static_cast<std::size_t>(f[3]);
+            Vec3 normal = cross(sub(m[c1], m[c0]), sub(m[c3], m[c0]));
+            const Vec3 face_mid{(m[c0].x + m[c2].x) * 0.5f, (m[c0].y + m[c2].y) * 0.5f,
+                                (m[c0].z + m[c2].z) * 0.5f};
+            if (dot(normal, sub(face_mid, centre)) < 0.0f) {
+                normal = {-normal.x, -normal.y, -normal.z};
+            }
+            const float len = std::sqrt(dot(normal, normal));
+            const float lit =
+                len > 0.0f ? std::max(0.0f, dot(normal, light) / (len * light_len)) : 0.0f;
+            const std::uint32_t colour = shaded(blk.colour, kAmbient + (1.0f - kAmbient) * lit);
+            const auto id = static_cast<std::int16_t>(bi);
+            fill(pr[c0], pr[c1], pr[c2], m[c0], m[c1], m[c2], whole, no_fire, colour, id, s, depth);
+            fill(pr[c0], pr[c2], pr[c3], m[c0], m[c2], m[c3], whole, no_fire, colour, id, s, depth);
+        }
+    }
+    outline(s);
+    return s;
+}
+
+Sprite model_views(const std::vector<Block>& model, const ViewsLayout& layout) {
+    const int p = views_panel_px(layout);
+    const int half_px = layout.half_u * layout.px_per_u;
+    Sprite out;
+    out.w = 3 * p + 4 * layout.margin;
+    out.h = p + 2 * layout.margin;
+    const auto n = static_cast<std::size_t>(out.w) * static_cast<std::size_t>(out.h);
+    out.pixels.assign(n, kViewsMargin);
+    out.block.assign(n, static_cast<std::int16_t>(-1));
+    const auto index = [&out](int x, int y) {
+        return static_cast<std::size_t>(y) * static_cast<std::size_t>(out.w) +
+               static_cast<std::size_t>(x);
+    };
+    constexpr std::array<std::uint32_t, 4> kLine{kViewsPaper, kViewsMinor, kViewsMajor, kViewsAxis};
+    for (const OrthoView view : kOrthoViews) {
+        const auto [ox, oy] = views_origin(view, layout);
+        const int left = ox - half_px;
+        const int top = oy - half_px;
+        for (int y = 0; y < p; ++y) {
+            for (int x = 0; x < p; ++x) {
+                const int rank = std::max(grid_rank(x, 1, layout), grid_rank(y, -1, layout));
+                out.pixels[index(left + x, top + y)] = kLine[static_cast<std::size_t>(rank)];
+            }
+        }
+        const Sprite v =
+            render_ortho(model, view, p, p, static_cast<float>(half_px),
+                         static_cast<float>(half_px), static_cast<float>(layout.px_per_u));
+        for (int y = 0; y < p; ++y) {
+            for (int x = 0; x < p; ++x) {
+                const int b = v.block_at(x, y);
+                if (b == -1) {
+                    continue;
+                }
+                std::uint32_t colour = v.at(x, y);
+                // Where another block starts to the right or below: a seam.
+                const int right = x + 1 < p ? v.block_at(x + 1, y) : -1;
+                const int below = y + 1 < p ? v.block_at(x, y + 1) : -1;
+                if (b >= 0 && ((right >= 0 && right != b) || (below >= 0 && below != b))) {
+                    colour = darker(colour);
+                }
+                out.pixels[index(left + x, top + y)] = colour;
+                out.block[index(left + x, top + y)] = static_cast<std::int16_t>(b);
+            }
+        }
+    }
+    return out;
+}
 
 TumbleKey tumble_key(const Pose& pose, float pitch_step_deg) noexcept {
     const auto step = [](float deg, float size) {
