@@ -43,6 +43,9 @@
 //                     u grid to F (PNG) and exit, to check against a reference (tools/plane-ref)
 //     --views-scale N, --views-half U  developer tool: its px per u (1-32, 8) and how many u
 //                     each panel reaches from the model's origin (10-200, 40)
+//     --bomb-sheet F  developer tool: save the mock-up picture of the bomb look (each nation's
+//                     bomb, its blast and its crater, design/bomb_effects.md) to F (PNG) and
+//                     exit; needs no window
 //     --layout-preview F  developer tool: save the annotated map of the layout --layout PATH
 //                     names to F (PNG) and exit (design/map_layout.md); --preview-scale U sets
 //                     its u per pixel (4-256, 32)
@@ -75,6 +78,7 @@
 #include <vector>
 
 #include "core/body.hpp"
+#include "core/bomb_sheet.hpp"
 #include "core/camera.hpp"
 #include "core/cockpit_damage.hpp"
 #include "core/damage.hpp"
@@ -173,6 +177,7 @@ struct Options {
     int sheet_step = kFullSizeStep; // --sprite-scale
     const char* model_views = nullptr;
     ViewsLayout views;                    // --views-scale, --views-half
+    const char* bomb_sheet = nullptr;     // --bomb-sheet
     const char* layout_preview = nullptr; // --layout-preview
     const char* layout = nullptr;         // --layout: a layout file
     int preview_scale = 32;               // --preview-scale: u per pixel
@@ -258,6 +263,8 @@ int parse_options(int argc, char** argv, Options& out) {
                 std::fprintf(stderr, "--views-half takes u, 10-200\n");
                 return 2;
             }
+        } else if (std::strcmp(argv[i], "--bomb-sheet") == 0 && has_value) {
+            out.bomb_sheet = argv[++i];
         } else if (std::strcmp(argv[i], "--layout-preview") == 0 && has_value) {
             out.layout_preview = argv[++i];
         } else if (std::strcmp(argv[i], "--layout") == 0 && has_value) {
@@ -440,6 +447,7 @@ int parse_options(int argc, char** argv, Options& out) {
                          "[--sprite-sheet FILE.png] "
                          "[--sprite-scale PCT] "
                          "[--model-views FILE.png] [--views-scale N] [--views-half U] "
+                         "[--bomb-sheet FILE.png] "
                          "[--layout-preview FILE.png --layout PATH] [--preview-scale U] "
                          "[--version]\n");
             return 2;
@@ -620,6 +628,27 @@ bool save_png(SDL_Renderer* r, const char* path) {
     }
     SDL_DestroySurface(shot);
     return ok;
+}
+
+// --bomb-sheet: saves the mock-up picture of the bomb look (core/bomb_sheet.hpp) as a PNG. 0 on
+// success, as the process's exit code.
+int save_bomb_sheet(const char* out_path) {
+    const Canvas sheet = bomb_sheet();
+    std::vector<Colour> pixels = sheet.pixels();
+    SDL_Surface* s = SDL_CreateSurfaceFrom(sheet.width(), sheet.height(), SDL_PIXELFORMAT_ARGB8888,
+                                           pixels.data(), sheet.width() * 4);
+    if (s == nullptr) {
+        SDL_Log("bomb sheet surface failed: %s", SDL_GetError());
+        return 1;
+    }
+    const bool ok = SDL_SavePNG(s, out_path);
+    if (ok) {
+        SDL_Log("saved %s (%dx%d)", out_path, sheet.width(), sheet.height());
+    } else {
+        SDL_Log("saving %s failed: %s", out_path, SDL_GetError());
+    }
+    SDL_DestroySurface(s);
+    return ok ? 0 : 1;
 }
 
 // --layout-preview: reads the layout file, lists its mistakes (refusing it if it has any), and
@@ -1523,6 +1552,10 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "--plane takes a fighter (bombers only with --sprite-sheet or "
                              "--model-views)\n");
         return 2;
+    }
+    // The bomb sheet needs no window either.
+    if (opts.bomb_sheet != nullptr) {
+        return save_bomb_sheet(opts.bomb_sheet);
     }
     // The annotated map needs no window: draw it and stop.
     if (opts.layout_preview != nullptr) {
