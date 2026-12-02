@@ -35,7 +35,7 @@ Some of these (`dither.hpp`, the damage art and its tests, the lamp and runway s
 with open pull requests; work on
 what's there.
 
-Not yours: plane paint and markings (`wof-plane`), the dashboard's own art (the owner's PSDs).
+Not yours: plane paint (`wof-plane`), the dashboard's own art (the owner's PSDs).
 
 ## Read first
 

@@ -27,7 +27,7 @@ them. Every game value is a **(start)** value in `tuning.txt`.
 | Dive limit | **1.6 ×** the plane's top speed | |
 | Endurance | the P-26A's tank lasts **8 minutes** (480 s) at full throttle; others in proportion to their real endurance | doubled (owner, 2026-11-27), as climbing takes longer |
 | Guns | the **real rounds per minute and ammunition**, in real time | |
-| Model scale | **about 1.3 ft (0.39 m) per u** for the planes' models | every model the right size next to the others: the P-26A's real 27 ft 11 in span is 22 u (measured from the existing models, 2026-12-01; the plane pipeline, #177) |
+| Model scale | **1.3 ft (0.39 m) per u** for the planes' models, exactly for new and redone ones | every model the right size next to the others: the P-26A's real 27 ft 11.5 in span is 21.5 u (the old models are within 2% of it: today's P-26A is 22 u; measured 2026-12-01, the plane pipeline #177) |
 
 - Gravity (90 u/s²) and the pitch rate stay game values. The pitch rate is 60°/s for fighters
   and 30°/s for bombers.

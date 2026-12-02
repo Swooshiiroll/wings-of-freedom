@@ -154,10 +154,13 @@ the owner.
    them itself.
 5. **A new or redone plane** takes two `wof-plane` dispatches (its file, "A new or redone
    plane").
-   - **Between them,** the main session shows the owner the reference drawing: it sends
-     `reference.png` with `SendUserFile`, or opens it, along with the stat differences.
+   - **Between them,** the main session shows the owner the reference drawing and the stat
+     differences. It sends `reference.png` with `SendUserFile`, or offers to open it, since
+     nothing pops up on the owner's desktop unasked. For a redo it also sends
+     `reference-old.png` and the size change.
    - **The second dispatch** goes only after the owner approves, with their decisions on each
-     stat.
+     stat, and on `size` and the gun offsets.
+   - **The same decisions go to `wof-reviewer`** for that pull request.
 6. Runs `wof-reviewer` on the diff before every pull request, and fixes or reports what it finds.
 7. Keeps the work outside the five areas itself: flight, damage, weapons, the base, menus, the
    hangar, settings.
