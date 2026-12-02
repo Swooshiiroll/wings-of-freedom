@@ -480,3 +480,44 @@ TEST_CASE("A cracked gauge cuts out from a quarter damage and sticks from half")
     CHECK(p.second_share == doctest::Approx(0.25f));
     CHECK(p.third_share == doctest::Approx(0.5f));
 }
+
+TEST_CASE("Physical dials never go black; the counters blink and the jet's screens cut out") {
+    const DamageParams d;
+    CockpitParams p;
+    p.gauge_share = 1.0f; // every mark cracks a gauge, so most of them are cracked
+    p.mark_step = 0.02f;
+    Body b;
+    repair(b, d);
+    b.damage.fuselage = 0.0f;
+    b.damage.left_wing = 0.0f;
+    b.damage.right_wing = 0.0f; // past the worst level
+    for (const PanelKind panel : {PanelKind::PreWar, PanelKind::Jet}) {
+        CockpitDamage cockpit(3);
+        cockpit.update(b, d, p, panel);
+        std::array<bool, kGauges> blanked{};
+        std::array<bool, kGauges> jittered{};
+        for (std::uint32_t tick = 0; tick < 3000; ++tick) {
+            PanelState s;
+            s.panel = panel;
+            s.tick = tick;
+            cockpit.apply(s, p, CockpitMode::Full, false);
+            for (std::size_t i = 0; i < blanked.size(); ++i) {
+                blanked[i] = blanked[i] || s.fault[i].blank;
+                jittered[i] = jittered[i] || s.fault[i].jitter_deg != 0.0f;
+            }
+        }
+        for (int i = 0; i < kGauges; ++i) {
+            const auto g = static_cast<Gauge>(i);
+            const auto at = static_cast<std::size_t>(i);
+            const bool counter = g == Gauge::Ammo || g == Gauge::Bombs;
+            const bool cracked = cockpit.fault_level(g, p) > 0;
+            CAPTURE(i);
+            if (panel == PanelKind::PreWar) {
+                CHECK(blanked[at] == (counter && cracked));   // only the counters, never a dial
+                CHECK(jittered[at] == (cracked && !counter)); // a cracked dial still jitters
+            } else {
+                CHECK(blanked[at] == cracked); // every cracked glass screen cuts out
+            }
+        }
+    }
+}
