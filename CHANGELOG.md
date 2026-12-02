@@ -129,3 +129,4 @@ The lines below are in the order built; later ones replace earlier ones.
 - Developer tools for building planes from a reference: `--model-views` saves a plane's model seen from the side, top and front on a u grid, and `tools/plane-ref/draw.ps1` draws a reference drawing in the same layout, with the model laid over it to compare.
 - Map layouts, phase 1a: the layout file format (`core/layout.hpp`) and `--layout-preview`, which draws a layout as an annotated map; `assets/maps/test.txt` has every kind of feature. Nothing changes in play yet.
 - Which ammunition drum freezes is random each time the counter cracks: after a repair it picks afresh, where before the same drum froze every time.
+- The bomb box shows a bomb symbol (a sideways aerial bomb) in place of the word BOMBS, with a small brass-rimmed lamp for each bomb aboard instead of the flat amber chips. Shot down, the bomb lamps go out like the others.

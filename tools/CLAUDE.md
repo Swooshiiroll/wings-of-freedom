@@ -8,7 +8,8 @@ is on main.
   hand-edit the PNGs it makes: a fix to the art goes back to the owner. The exception is the
   script-drawn parts below.
 - **`dashboard-art/lamps.ps1` and `runway.ps1` draw our own dashboard art:** the status lamps,
-  the SOS bulb, the runway timer dial, and a broken-bar overlay in `assets/damage/`.
+  the SOS lamp, the bomb symbol and bomb lamps, the runway timer dial, and a broken-bar overlay in
+  `assets/damage/`.
   `wof-dashboard` sets their layout (which parts, sizes, places in `assets/dashboard/layout.txt`)
   and `wof-texture` draws how they look (owner, #177). The same layers must go into the owner's
   `pixel-dashboard.psd` before it is reconverted, or the converter's `layout.txt` drops them, so

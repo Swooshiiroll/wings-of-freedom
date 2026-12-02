@@ -26,7 +26,7 @@ are separate parts.
 ```
  [clock]   STL  ENG  FUEL   [ .30 0500 ]                         (climb) (pitch)  [        ]
            EDGE DWN  BLST                  (AIRSPD)(TARGET)(ALTIM)                [ damage ]
- [compass]  (oil)  (fuel)   [BOMBS ......]         (rpm)           (turnbank)     [  PILOT ]
+ [compass]  (oil)  (fuel)   [bomb o o o]         (rpm)           (turnbank)     [  PILOT ]
  [____________________________________ message strip ___________________________________]
 ```
 
@@ -61,7 +61,7 @@ are separate parts.
 | Runway timer | the dial opposite the tachometer, the same size: how long the runway stays closed (`base.md`), with a lamp between the two, a 15x6 bar like the six status lamps (owner, 2026-12-02; it began as a round 8 px bulb, then 12 px): green open, yellow closed with an SOS to call, red closed with it used, and the word SOS under it, the lamp three pixels higher than first drawn (owner, 2026-12-02) |
 | Clock | main hands: the computer's time of day; inner dial: time since the run started (owner) |
 | Ammunition | drum counters per gun type (owner) |
-| Bombs | a lamp per bomb still on the rack |
+| Bombs | a bomb symbol (a sideways aerial bomb, in place of the word BOMBS) and a small physical lamp per bomb on the rack (owner, 2026-12-02): the status lamps' style, amber glass lit while the bomb is aboard, dull when gone; shot down they are all out |
 | Lamps | six flat bars, 15x6 pixels with the corners cut and a brass rim (owner, 2026-12-01: first 15x5), each with its label: STL (stalled; flashing from 10 mph above the stall speed), ENG (an engine stopped), FUEL (below 20%, where the fuel gauge's red mark ends, steady; **blinking for a fuel leak**, see below), EDGE (near or past the battle area's edge), DWN (going down), BLST (your own bomb caught you) |
 | Damage | a top-view wireframe of your plane, from its model: parts shading with what's left of them from green through yellow and orange to red (owner, 2026-11-29), destroyed parts turned grey, the body filled with the fuselage's colour; a PILOT light shows your wounds |
 

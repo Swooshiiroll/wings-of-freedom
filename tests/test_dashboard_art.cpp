@@ -246,19 +246,42 @@ TEST_CASE(
     }
 }
 
-TEST_CASE("Six bomb lights fit in their box, lit while the bomb is aboard") {
+TEST_CASE(
+    "The bomb box: a symbol and six lamps fit inside, lit while aboard, all out when shot down") {
     const Painted p;
     const ArtRect box = *p.layout.find("bombs_background");
+    const ArtRect symbol = *p.layout.find("bombs_symbol");
     const ArtRect on = *p.layout.find("bombs_lamp_on");
     const ArtRect off = *p.layout.find("bombs_lamp_off");
+    // The symbol and all six lamps sit inside the box, none over another.
+    const int apart = off.x - on.x;
+    CHECK(apart >= on.w);
+    CHECK(symbol.x >= box.x);
+    CHECK(symbol.x + symbol.w <= on.x);
+    CHECK(on.x + 5 * apart + on.w <= box.x + box.w);
+    for (const ArtRect& r : {symbol, on, off}) {
+        CHECK(r.y >= box.y);
+        CHECK(r.y + r.h <= box.y + box.h);
+    }
+
     PanelState s;
     s.bombs_full = 6;
     s.bombs = 2;
     const Canvas c = p.paint(s);
     CHECK(count(c, p.own.at("bombs_lamp_on"), box) == 2 * on.w * on.h);
     CHECK(count(c, p.own.at("bombs_lamp_off"), box) == 4 * off.w * off.h);
+    CHECK(count(c, p.own.at("bombs_symbol"), box) == symbol.w * symbol.h); // in place of the word
+
+    // Shot down every lamp the rack holds is out, none lit.
+    s.wrecked = true;
+    const Canvas wreck = p.paint(s);
+    CHECK(count(wreck, p.own.at("bombs_lamp_on"), box) == 0);
+    CHECK(count(wreck, p.own.at("bombs_lamp_off"), box) == 6 * off.w * off.h);
+
+    // A plane with no bombs: an empty box.
+    s.wrecked = false;
     s.bombs_full = 0;
-    CHECK(count(p.paint(s), p.own.at("bombs_title"), box) == 0);
+    CHECK(count(p.paint(s), p.own.at("bombs_symbol"), box) == 0);
 }
 
 TEST_CASE("Up to three ammunition counters are stacked inside their box") {

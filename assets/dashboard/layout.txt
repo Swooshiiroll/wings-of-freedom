@@ -15,9 +15,9 @@ ammo_background 96 5 60 24 52 55 37
 ammo_drum 120 12 6 11 18 19 16
 ammo_label 106 15 10 5 230 226 204
 bombs_background 96 43 60 24 52 55 37
-bombs_lamp_off 125 53 6 5 26 26 20
-bombs_lamp_on 119 53 6 5 26 26 20
-bombs_title 98 53 19 5 230 226 204
+bombs_symbol 98 52 11 7 230 226 204
+bombs_lamp_off 119 52 6 6 152 139 97
+bombs_lamp_on 112 52 6 6 152 139 97
 climb_face 320 2 38 38 18 19 16
 climb_hub 336 18 6 6 152 139 97
 climb_markings_de 323 5 25 32 230 226 204

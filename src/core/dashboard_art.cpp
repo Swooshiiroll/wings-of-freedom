@@ -310,14 +310,14 @@ void ammunition(const PanelState& s, Painter& p) {
     }
 }
 
-// A light per bomb on the rack, in a row; the two lamp parts set where it starts and how far
-// apart they are.
+// The bomb symbol, and a physical lamp per bomb on the rack, in a row; the two lamp parts set where
+// it starts and how far apart they are. Shot down, they're all out.
 void bombs(const PanelState& s, Painter& p) {
     p.image("bombs_background");
     if (s.bombs_full <= 0) {
         return;
     }
-    p.image("bombs_title");
+    p.image("bombs_symbol");
     if (s.fault[static_cast<std::size_t>(Gauge::Bombs)].blank) {
         return;
     }
@@ -325,7 +325,7 @@ void bombs(const PanelState& s, Painter& p) {
     const ArtRect off = p.rect("bombs_lamp_off");
     const int apart = off.x - on.x;
     for (int i = 0; i < std::min(s.bombs_full, 6); ++i) {
-        if (i < s.bombs) {
+        if (i < s.bombs && !s.wrecked) {
             p.image("bombs_lamp_on", apart * i);
         } else {
             p.image("bombs_lamp_off", apart * i - apart);

@@ -4,6 +4,8 @@
 #     cut and a brass rim: assets/dashboard/lamp_<name>_on.png and _off.png;
 #   * the runway (SOS) lamp as the same bar, always lit, in green, yellow or red:
 #     assets/dashboard/runway_lamp_<colour>.png, and its word SOS under it, runway_lamp_label.png;
+#   * the bomb box: a sideways aerial bomb in place of the word BOMBS, bombs_symbol.png, and a 6x6
+#     lamp for each bomb aboard, bombs_lamp_on.png and bombs_lamp_off.png;
 #   * the broken glass shown over a bar once you are shot down: assets/damage/lamp_broken_bar.png
 #     (the jet panel's own round runway lamp keeps assets/damage/lamp_broken.png).
 #
@@ -91,6 +93,47 @@ for ($y = 0; $y -lt 5; $y++) {
     }
 }
 Save $b $dash 'runway_lamp_label'
+
+# --- The bomb box: the symbol for the word, and a small physical lamp per bomb aboard ---------
+# An aerial bomb on its side, nose to the right: tail fins at the left, a teardrop body.
+$bombArt = @(
+    '#.#........',
+    '####.......',
+    '.########..',
+    '###########',
+    '.########..',
+    '####.......',
+    '#.#........')
+$b = New-Object System.Drawing.Bitmap 11, 7
+for ($y = 0; $y -lt 7; $y++) {
+    for ($x = 0; $x -lt 11; $x++) {
+        if ($bombArt[$y][$x] -eq '#') { $b.SetPixel($x, $y, $ink) }
+    }
+}
+Save $b $dash 'bombs_symbol'
+
+# The lamp: the status lamps' style, 6x6 (the jet's lamp is the same size).
+$bombLamp = @(
+    ' #### ',
+    '#====#',
+    '#=*o=#',
+    '#=oo=#',
+    '#====#',
+    ' #### ')
+foreach ($lit in $true, $false) {
+    $glass = if ($lit) { $amber } else { Dark $amber }
+    $glint = if ($lit) { $litGlint } else { $dimGlint }
+    $b = New-Object System.Drawing.Bitmap 6, 6
+    for ($y = 0; $y -lt 6; $y++) {
+        for ($x = 0; $x -lt 6; $x++) {
+            $c = switch ($bombLamp[$y][$x]) {
+                '#' { $outline } '=' { $rim } 'o' { $glass } '*' { $glint } default { $null }
+            }
+            if ($c -ne $null) { $b.SetPixel($x, $y, $c) }
+        }
+    }
+    Save $b $dash ("bombs_lamp_" + $(if ($lit) { 'on' } else { 'off' }))
+}
 
 # --- Broken glass over a bar: dark cracks with grey and white glints --------------------------
 $crack = @(
