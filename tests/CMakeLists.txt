@@ -15,6 +15,7 @@ add_executable(wof_tests
   test_planes.cpp
   test_camera.cpp
   test_cockpit_damage.cpp
+  test_crater.cpp
   test_dashboard.cpp
   test_dashboard_art.cpp
   test_damage.cpp

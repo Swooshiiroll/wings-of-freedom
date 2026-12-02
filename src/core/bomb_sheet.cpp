@@ -7,6 +7,7 @@
 #include <string>
 
 #include "core/blast_fx.hpp"
+#include "core/crater.hpp"
 #include "core/pixel_font.hpp"
 #include "core/raster.hpp"
 
@@ -83,9 +84,10 @@ Canvas bomb_sheet(float px_100lb) {
     const int w = kMargin * 3 + block_w * 2;
     const int rows = static_cast<int>(kWeights.size());
     const int bombs_h = kMargin * 2 + 16 + rows * (kCell + kLabel);
-    constexpr int kBlastA = 16 + 64 * 3 + kLabel;  // a 100 lb blast, frame by frame
-    constexpr int kBlastB = 16 + 100 * 2 + kLabel; // a 10 kg blast and a 500 lb one
-    const int h = bombs_h + kBlastA + kBlastB + kMargin;
+    constexpr int kBlastA = 16 + 64 * 3 + kLabel;    // a 100 lb blast, frame by frame
+    constexpr int kBlastB = 16 + 100 * 2 + kLabel;   // a 10 kg blast and a 500 lb one
+    constexpr int kCraterRow = 16 + 40 * 4 + kLabel; // the crater at three sizes, and others
+    const int h = bombs_h + kBlastA + kBlastB + kCraterRow + kMargin;
     Canvas c(w, h);
     c.clear(kBack);
 
@@ -141,6 +143,35 @@ Canvas bomb_sheet(float px_100lb) {
                     12.1f, kOthers[i]);
         blast_frame(c, kMargin + 3 * (44 * 3 + 8) + 24 + static_cast<int>(i) * (100 * 2 + 8),
                     top + 16, 100, 96, 50, 76, 2, 34.2f, kOthers[i]);
+    }
+
+    // The crater: a dug pit with a raised rim lit from the upper left, scorch and flecks; 10 kg,
+    // 100 lb, 500 lb, then two more 100 lb and 500 lb ones to show they differ.
+    top += kBlastB;
+    c.text(kMargin, top,
+           "CRATER: 10 KG, 100 LB, 500 LB, THEN OTHER SEEDS (THEY STAY FOR THE SORTIE)", kInk);
+    struct CraterSpec {
+        float radius_u;
+        std::uint32_t seed;
+    };
+    constexpr std::array<CraterSpec, 5> kCraters5 = {
+        {{12.1f, 4}, {20.0f, 4}, {34.2f, 4}, {20.0f, 9}, {34.2f, 9}}};
+    for (std::size_t i = 0; i < kCraters5.size(); ++i) {
+        const int x = kMargin + static_cast<int>(i) * (70 * 4 + 6);
+        c.fill({x, top + 16, 70 * 4, 40 * 4}, kGround);
+        const Picture pic = crater_picture(kCraters5[i].radius_u, kCraters5[i].seed);
+        for (int py = 0; py < pic.h; ++py) {
+            for (int px = 0; px < pic.w; ++px) {
+                const Colour px_c =
+                    pic.pixels[static_cast<std::size_t>(py) * static_cast<std::size_t>(pic.w) +
+                               static_cast<std::size_t>(px)];
+                if ((px_c >> 24u) == 0u) {
+                    continue;
+                }
+                c.fill({x + (35 - pic.w / 2 + px) * 4, top + 16 + (20 - pic.h / 2 + py) * 4, 4, 4},
+                       px_c);
+            }
+        }
     }
     return c;
 }
