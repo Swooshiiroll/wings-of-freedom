@@ -116,10 +116,11 @@ TEST_CASE("The pre-war panel is drawn exactly as before the jet panel came") {
     wreck.message = "TAIL CUT LOOSE";
 
     // Fingerprints taken before the jet panel was built (2026-11-30), and again on 2026-12-01 when
-    // the status lamps became 15x6 bars and the runway lamp a bigger bulb (the only changes since).
-    CHECK(print_of(flying) == 11129022905391922686ull);
-    CHECK(print_of(damaged) == 11012824807647359931ull);
-    CHECK(print_of(wreck) == 10086673395401171695ull);
+    // the status lamps became 15x6 bars (the only changes since), and again on 2026-12-02 when the
+    // runway lamp became a bar like them and the cockpit-damage faults no longer blank the dials.
+    CHECK(print_of(flying) == 12654874679702249890ull);
+    CHECK(print_of(damaged) == 3101418830940570571ull);
+    CHECK(print_of(wreck) == 8027438395955656716ull);
 }
 
 namespace {

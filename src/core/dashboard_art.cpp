@@ -387,7 +387,7 @@ void runway(const PanelState& s, Painter& p) {
     p.image(lamp);
     if (s.wrecked) {
         const ArtRect at = p.rect(lamp);
-        p.stamp("lamp_broken", at.x + at.w / 2, at.y + at.h / 2);
+        p.stamp("lamp_broken_bar", at.x + at.w / 2, at.y + at.h / 2);
     }
 }
 
