@@ -170,11 +170,14 @@ talk to the owner.
 
 **Sound and music** (`design/sound.md`): the agents can't hear.
 - **After a `wof-sound` or `wof-music` dispatch,** the main session tells the owner what to listen
-  to and where: the sound board (`--menu sounds`) in a local build or the PR's test build, or the
+  to and where: the sound board (`--sound-board`) in a local build or the PR's test build, or the
   WAVs from `--sound-sheet`, which it sends with `SendUserFile`.
 - **Approval:** the owner's approval of every new or changed sound and tune goes to
   `wof-reviewer`, and nothing merges before it.
-- **Menus and settings:** the Options > Sound page and its settings stay the main session's.
+- **Menus and settings:** the Options > Sound page, its settings, the menu hooks for menu sounds,
+  and any new simulation event a sound needs (weapons) stay the main session's.
+- **A new plane** (from v0.3): after `wof-plane`'s second dispatch, dispatch `wof-sound` for
+  its engine recipe (`assets/sound/engine-<id>.txt`), and the owner listens to it.
 
 **Every area agent:**
 

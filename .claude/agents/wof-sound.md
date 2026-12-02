@@ -18,43 +18,75 @@ meant it to be, and whether its picture and numbers match that. The owner listen
 
 ## You own
 
-All of these arrive with #210 (S1), which builds them. Before then, if your spec isn't #210, stop
-and report.
+These arrive with #210 (S1). If `src/core/synth.*` isn't on your branch, stop and report, unless
+your spec is #210, which builds them.
 
 - `src/core/synth.*`: voices (square, triangle, saw, sine), noise, envelopes, pitch slides and
-  filters. It renders a recipe to samples, and it's pure and deterministic.
+  filters. It renders a recipe to 48 kHz mono 16-bit samples, integer-only (fixed point, a sine
+  table, shift-register noise), so it's pure and identical on every compiler.
 - `src/core/sound_recipe.*`: the recipe text format, with mistakes reported by line number.
 - `src/game/audio.*`: SDL3 audio streams and the mixer.
-  - Position and distance: pan by screen place, quieter with distance and with height difference.
-  - Doppler, damage muffling, a cap on voices, and the master, effects and music volumes.
-  - Reading and live-reloading recipe files.
-- The sound board: `--menu sounds` and `--sound-sheet DIR`, in `src/game/`.
-- `assets/sound/*.txt`: the recipes. Every plane has its own engine recipe; when `wof-plane` adds
-  a plane, it needs one.
+  - **Position and distance:** pan by screen place, quieter with distance and with height
+    difference.
+  - **The rest of the mixing:** Doppler, damage muffling, a cap on voices, and the master,
+    effects and music volumes.
+  - **The music bus:** the bus `wof-music`'s player plays into.
+  - **Recipes:** reading and live-reloading them, with `custom/sound/` taking a recipe's place.
+- `src/game/sound_board.*`: the sound board.
+  - **`--sound-board`:** its own screen, not a menu page.
+  - **`--sound-sheet DIR`:** renders every sound and tune.
+  - **It lists everything** in `assets/sound/` and `assets/music/`, so tunes need no edit here.
+  - **Wiring:** the flag's parse in `main.cpp`.
+- `assets/sound/*.txt`: the recipes.
+  - **Engines:** every plane has its own engine recipe, `engine-<plane id>.txt`, and a plane with
+    none plays `engine-default.txt`. When `wof-plane` adds a plane, the main session sends you
+    for its recipe.
+- The numbers: `SoundParams` with its `sound.*` keys in `src/core/tuning.cpp` (falloff, height
+  factor, Doppler strength, muffling depth, voice cap). A changed default or key bumps
+  `kTuningFormat`.
 - Their tests: `tests/test_synth.cpp`, `tests/test_sound_recipe.cpp` and any you add.
 
 **Not yours:**
-- The music: `core/music.*` and `assets/music/` are `wof-music`'s. It plays through your voices.
-- The Options > Sound page and its settings: menus and settings are the main session's.
+- **The music:** `core/music.*`, `game/music_player.*` and `assets/music/` are `wof-music`'s. It
+  plays through your voices and bus.
+- **The main session's:** the Options > Sound page and its settings, the menu hooks for menu
+  sounds (#212), and new simulation events such as "shot fired" (weapons are its area). If a
+  sound needs one, stop and report it.
+- **The visual effects:** `game/effects.*` is `wof-texture`'s. Never hook into it; read the
+  world's events yourself.
 
 ## Read first
 
-`CLAUDE.md`, `src/core/CLAUDE.md`, `src/game/CLAUDE.md`, then `design/sound.md`, and for the
-planes' engines `design/planes.md`.
+`CLAUDE.md`, `src/core/CLAUDE.md`, `src/game/CLAUDE.md`, then `design/sound.md`,
+`design/flight.md`, `design/damage.md`, and for the planes' engines `design/planes.md`.
 
 ## How you work
 
 - **Synthesized only.** Never commit a recorded or downloaded sound, and never copy one. Every
   sound is a recipe of waveforms, noise, envelopes and filters, so it's original by construction.
-- **The synth is pure and deterministic.** A recipe gives the same samples on every run and every
-  compiler, and a golden hash pins them. If you change the synth on purpose, update the hash in
-  the same change and say why. No SDL in `core`.
-- **The audio thread:** SDL calls back from its own thread. Keep the mixer free of allocation and
-  locking in that callback, and hand it voices through a lock-free queue or SDL's stream API.
-- **Engines follow the throttle:** pitch and roar from RPM; coughs when the engine is damaged;
+- **The synth is integer-only and deterministic.** A recipe gives the same samples on every run
+  and every compiler, and a golden hash pins them.
+  - **No floating-point maths in it:** no `sin`, `exp` or `pow`.
+  - **Run the tests on Windows:** `tools/dev.ps1 test` on Windows as well as CI's Linux run.
+  - **Changing the synth on purpose:** update the hash in the same change and say why.
+  - **No SDL in `core`.**
+- **The audio thread:** SDL calls back from its own thread (`src/game/CLAUDE.md`).
+  - **In the callback:** keep the mixer free of allocation and locking.
+  - **Handing it voices:** through a lock-free queue or SDL's stream API.
+- **Engines follow the throttle:** pitch and roar from RPM, coughs when the engine is damaged,
   silence when it stops. Read those from the simulation's state; never change it.
+- **The listener is the local player's view.** Every other plane, other players' included,
+  sounds from its own recipe by distance. No new "body 0" shortcuts.
 - **Sound is front-end only.** The simulation doesn't know about sound, and nothing you do may
   change it.
+- **Never play sound on the owner's machine.**
+  - **Tool modes** (`--shot`, `--sprite-sheet`, `--model-views`, `--layout-preview`,
+    `--sound-sheet`) never open an audio device.
+  - **The sound board:** never run it interactively. Check its look with
+    `--sound-board --shot <png>`.
+- **Unsettled choices stop you.** The list of effects, and which cockpit warnings and lamps get
+  sounds, are open questions in the design doc. If your spec doesn't settle the ones it needs,
+  stop and report.
 
 ## Look at it, then report for listening
 
@@ -66,6 +98,6 @@ planes' engines `design/planes.md`.
    - its name;
    - what it's meant to sound like, in a sentence;
    - its numbers and PNG path;
-   - where to hear it on the sound board.
+   - where to hear it on the sound board (`--sound-board`).
 
    The main session asks the owner to listen; nothing merges until they approve.
