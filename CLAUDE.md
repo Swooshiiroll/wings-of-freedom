@@ -133,8 +133,8 @@ coordinates, integer-only ground), `src/game/CLAUDE.md` (pixel-perfect drawing, 
 
 ## Specialist agents
 
-Six subagents in `.claude/agents/` (#177). The main session dispatches them; they never talk to
-the owner.
+Eight subagents in `.claude/agents/` (#177, #209). The main session dispatches them; they never
+talk to the owner.
 
 | Agent | Area |
 |---|---|
@@ -143,6 +143,8 @@ the owner.
 | `wof-texture` | How the ground looks, the cockpit damage art, effects, the script-drawn lamps' look |
 | `wof-map` | The ground generator, the battle area's layout, mission maps, new theatres |
 | `wof-npc` | Enemy and escort pilots, waves, gunners, flak: behaviour, new types, tuning, balance |
+| `wof-sound` | The audio engine and every sound effect, synthesized from recipes; the sound board (from v0.3) |
+| `wof-music` | The music: score format, sequencer, menu and hangar tunes, in-flight intensity (from v0.3) |
 | `wof-reviewer` | Read-only: checks a diff against this file's rules |
 
 **The main session:**
@@ -165,6 +167,14 @@ the owner.
 6. Runs `wof-reviewer` on the diff before every pull request, and fixes or reports what it finds.
 7. Keeps the work outside the five areas itself: flight, damage, weapons, the base, menus, the
    hangar, settings.
+
+**Sound and music** (`design/sound.md`): the agents can't hear.
+- **After a `wof-sound` or `wof-music` dispatch,** the main session tells the owner what to listen
+  to and where: the sound board (`--menu sounds`) in a local build or the PR's test build, or the
+  WAVs from `--sound-sheet`, which it sends with `SendUserFile`.
+- **Approval:** the owner's approval of every new or changed sound and tune goes to
+  `wof-reviewer`, and nothing merges before it.
+- **Menus and settings:** the Options > Sound page and its settings stay the main session's.
 
 **Every area agent:**
 

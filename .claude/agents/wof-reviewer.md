@@ -31,6 +31,7 @@ You review one change to Wings of Freedom against its own rules. You are **read-
 | No platform-specific code | `#ifdef _WIN32` and the like, OS APIs, paths with backslashes outside SDL |
 | Gameplay numbers in tuning | new magic numbers for gameplay that belong in the tuning file as (start) values |
 | Original art | anything copied from Ultimate Air Combat; edits to the owner's PSD-converted PNGs |
+| Sound and music | every sound and tune comes from a recipe or score in `assets/sound/` or `assets/music/`; no recorded or downloaded audio is committed; melodies are new (no real songs, nothing from Nazi-era Germany); the synth stays pure in `core` with its golden hash changed only with a reason; the owner has listened and approved (the main session gives you that) |
 | A new or redone plane | it has its `design/planes/<id>.md` with sources; no reference images or drawings are committed; stats, `size` and gun offsets changed only as the owner decided (the main session gives you those decisions); `design/planes.md` agrees with `planes.cpp`; the agent's report or the PR draft states the size and hitbox change |
 | The baker thread | anything on the `std::thread` path that isn't a pure core function; SDL textures off the main thread |
 | Tests | a behaviour change with no added or updated unit test |

@@ -179,7 +179,7 @@ How the code is shaped for this from the start:
 |---|---|
 | v0.1 Fly and fight | The pre-war US and Germany with real stats; the aircraft tree (three fighters each) with points, hangar and upgrades; bombers with gunners (early types first); flight to 30,000 ft, fuel, guns by calibre, bombs, the damage model; enemy fighters, bombers and real flak; HUD; controls menu; the height-rule option. Crashing or flying home restarts. |
 | v0.2 Strike loop | Objectives, base visits and services, runway grace period, SOS and escort, pilots and the campaign |
-| v0.3 Pre-war nations and art | The UK, Italy, Japan and the USSR's pre-war planes, the Pacific map, real art replacing the placeholders, sound |
+| v0.3 Pre-war nations and art | The UK, Italy, Japan and the USSR's pre-war planes, the Pacific map, real art replacing the placeholders, sound and music (`sound.md`) |
 | v0.4 Co-op | Two or more players, friendly fire, direct IP and a hosted server |
 | Backlog | WWII, Korea, Vietnam and Cold War eras; one-monitor-per-player, gamepad, Android, Steam |
 
