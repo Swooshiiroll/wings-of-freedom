@@ -1,12 +1,17 @@
 # Pure C++20 simulation core: no SDL, no I/O. Unit tests link only this.
 add_library(wof_core STATIC
   ai.cpp
+  base.cpp
   camera.cpp
+  canopy.cpp
+  cockpit_damage.cpp
   damage.cpp
   canvas.cpp
   dashboard.cpp
   dashboard_art.cpp
+  jet_panel.cpp
   fighter.cpp
+  fire.cpp
   fixed_step.cpp
   flak.cpp
   flight.cpp
@@ -15,13 +20,17 @@ add_library(wof_core STATIC
   front.cpp
   hangar.cpp
   menu.cpp
+  needle_wag.cpp
   pixel_font.cpp
   plane_rules.cpp
   planes.cpp
+  radar.cpp
   progress.cpp
   raster.cpp
   score.cpp
+  secret.cpp
   settings.cpp
+  hitbox.cpp
   targeting.cpp
   targets.cpp
   training.cpp

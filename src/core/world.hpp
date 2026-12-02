@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "core/ai.hpp"
+#include "core/base.hpp"
 #include "core/body.hpp"
 #include "core/damage.hpp"
 #include "core/flak.hpp"
@@ -16,6 +17,7 @@
 #include "core/progress.hpp"
 #include "core/rng.hpp"
 #include "core/score.hpp"
+#include "core/targeting.hpp"
 #include "core/targets.hpp"
 #include "core/upgrades.hpp"
 #include "core/waves.hpp"
@@ -63,17 +65,22 @@ struct Rules {
     UpgradeParams upgrade;
     ScoreParams score;
     Prices price;
+    AutoTargetParams autotarget;
+    BaseParams base;
     // Game options (settings.txt), not tuning: how the players' and the AI pilots' rounds judge
     // height.
     HeightRule height_rule = HeightRule::Forgiving;
     HeightRule enemy_height_rule = HeightRule::Forgiving;
     bool player_collisions = true; // off: nothing collides with a player's plane in mid-air
     std::vector<PlaneRules> planes = derive_roster(flight, damage, scale);
+    // The same planes as enemies fly them: weaker engines.
+    std::vector<PlaneRules> enemy_planes = weaken_engines(planes, damage.enemy_engine_share);
     std::vector<Fit> fits;
     std::vector<PlaneRules> fitted;
 
     void rederive() {
         planes = derive_roster(flight, damage, scale);
+        enemy_planes = weaken_engines(planes, damage.enemy_engine_share);
         fitted.clear();
         for (const Fit& f : fits) {
             fitted.push_back(fit_plane(f.type, f.upgrades, flight, damage, scale, upgrade));
@@ -89,7 +96,8 @@ struct Rules {
     friend bool operator==(const Rules&, const Rules&) = default;
 };
 
-// A plane's own rules: with its upgrades if it flies a fit of its type, else the stock plane's.
+// A plane's own rules: with its upgrades if it flies a fit of its type, else the stock plane's
+// (an enemy's with its weaker engines).
 [[nodiscard]] const PlaneRules& plane_of(const Rules& rules, const Body& b) noexcept;
 
 // Everything that flies, and what it fires. Any number of planes; nothing here assumes there is
@@ -103,6 +111,7 @@ struct World {
     std::vector<Pilot> pilots;   // the enemy planes' AI pilots
     WaveState waves;             // when enemies arrive, and the kill count
     FlakField flak;              // the enemy's guns on the ground
+    BaseState base;              // the runway, the SOS and the escort (design/base.md)
     Rng rng{0x5eedu};            // where hits land; seed it per run
     std::int64_t tick = 0;
 };
@@ -119,17 +128,22 @@ struct World {
 // pairs with a player's plane in them pass through each other; enemies still collide.
 void collide(World& w, const Rules& rules);
 
-// Developer tool (F5, F6): `count` hits of `damage` on a plane from `from`, placed by the hit
-// table as if they were real.
+// Developer tool (F5, F6): `count` hits of `damage` on a plane from `from`, placed as real ones
+// are: rounds at random points across it, or a blast's pieces for HitFrom::Burst.
 void debug_hits(World& w, std::size_t body, HitFrom from, float damage, int count,
                 const Rules& rules);
 
+// Developer tool (the number pad): one hit on a chosen part, a quarter of its full health, or one
+// wound for the pilot.
+void debug_damage(World& w, std::size_t body, Part part, const Rules& rules);
+
 // The ground and the edges, after a plane has moved:
 // - touching the ground is a crash;
-// - crossing the south edge is a return to base;
+// - crossing the south edge is a landing at base, or, with the runway `closed`, starts the plane
+//   turning itself back;
 // - near the east, west or north edge a warning shows, and past one a countdown runs: flying
 //   back in stops it (it starts from the top next time), and at 0 the plane self-destructs.
-void apply_edges(Body& b, const EdgeParams& e, float dt) noexcept;
+void apply_edges(Body& b, const EdgeParams& e, float dt, bool closed = false) noexcept;
 
 // Advances the world one tick (1/60 s): the targets move, each plane flies and fires, then the
 // rounds and bombs move and hit. commands[i] drives bodies[i]; a body without a command gets no

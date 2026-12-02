@@ -1,5 +1,9 @@
 #include "core/fighter.hpp"
 
+#include <algorithm>
+#include <array>
+#include <cstddef>
+
 namespace wof {
 namespace {
 
@@ -468,8 +472,295 @@ std::vector<Block> he111_model() {
     return m;
 }
 
+namespace {
+
+// The secret jet, shaped from a three-view of the real one at its true size, in the game's own
+// style (owner, 2026-12-01): a few flat, bold colours like the other fighters', a dark belly, a
+// gold canopy, and a red glow in the nozzles like their red spinners.
+constexpr Rgb8 kJetLight{176, 180, 170};  // the wings and tailplanes
+constexpr Rgb8 kJetMid{124, 128, 118};    // the body
+constexpr Rgb8 kJetShade{80, 82, 76};     // the belly and the fins
+constexpr Rgb8 kJetGold{214, 172, 62};    // the canopy
+constexpr Rgb8 kJetGlow = kSpinnerColour; // in the nozzles
+
+// A slice of body with sloped sides, centred on x = `at`, from y0 behind to y1 ahead: at each end
+// half-width `lo` along its underside and `hi` along its top, between heights b and t. The sun
+// lights its two shoulders differently, which gives the body its depth.
+Block bevel(float y0, float lo0, float hi0, float b0, float t0, float y1, float lo1, float hi1,
+            float b1, float t1, Rgb8 colour, Part part, float at = 0.0f) {
+    Block k;
+    k.corners = {{{at - lo0, y0, b0},
+                  {at + lo0, y0, b0},
+                  {at + lo1, y1, b1},
+                  {at - lo1, y1, b1},
+                  {at - hi0, y0, t0},
+                  {at + hi0, y0, t0},
+                  {at + hi1, y1, t1},
+                  {at - hi1, y1, t1}}};
+    k.colour = colour;
+    k.part = part;
+    return k;
+}
+
+// A point of a shape seen from above, with its underside and top there.
+struct PlanPoint {
+    float x = 0.0f;
+    float y = 0.0f;
+    float bottom = 0.0f;
+    float top = 0.0f;
+};
+
+// A block from four such points going round; `side` -1 mirrors it to the left.
+Block plan_block(float side, const std::array<PlanPoint, 4>& p, Rgb8 colour, Part part) {
+    Block k;
+    for (std::size_t i = 0; i < 4; ++i) {
+        k.corners[i] = {side * p[i].x, p[i].y, p[i].bottom};
+        k.corners[i + 4] = {side * p[i].x, p[i].y, p[i].top};
+    }
+    k.colour = colour;
+    k.part = part;
+    return k;
+}
+
+// The slanted face of an intake, `deep` u back from it: its corners as (x, y) pairs, top inner,
+// top outer, bottom outer, bottom inner, between heights `bottom` and `top`.
+Block intake_face(float side, const std::array<float, 8>& at, float top, float bottom, float deep,
+                  Rgb8 colour) {
+    Block k;
+    k.corners = {{{side * at[6], at[7] - deep, bottom},
+                  {side * at[4], at[5] - deep, bottom},
+                  {side * at[4], at[5], bottom},
+                  {side * at[6], at[7], bottom},
+                  {side * at[0], at[1] - deep, top},
+                  {side * at[2], at[3] - deep, top},
+                  {side * at[2], at[3], top},
+                  {side * at[0], at[1], top}}};
+    k.colour = colour;
+    k.part = Part::Fuselage;
+    return k;
+}
+
+// A piece of a fin leaning 28 degrees outward on `side`: its foot from back0 to front0, its head
+// from back1 to front1.
+Block canted_fin(float side, float back0, float front0, float back1, float front1, float thick,
+                 Rgb8 colour) {
+    Block b = box(-thick, thick, back0, front0, 1.2f, 8.4f, colour, Part::Tail);
+    for (std::size_t i = 0; i < 8; ++i) {
+        const bool top = i >= 4;
+        const bool front = i % 4 >= 2;
+        b.corners[i].x += side * (top ? 7.6f : 3.9f);
+        if (top) {
+            b.corners[i].y = front ? front1 : back1;
+        }
+    }
+    return b;
+}
+
+} // namespace
+
+std::vector<Block> f22_model() {
+    std::vector<Block> m;
+    // A block that's only for looks, kept off the damage wireframe.
+    const auto detail = [&m](Block b) {
+        b.detail = true;
+        m.push_back(b);
+    };
+
+    // The nose: a sharp chine along each side, rounded above it and dark below.
+    struct Station {
+        float y = 0.0f;
+        float half = 0.0f;
+        float top = 0.0f;
+        float bottom = 0.0f;
+    };
+    constexpr std::array<Station, 4> kNose{{{24.5f, 0.08f, 0.1f, -0.1f},
+                                            {22.2f, 0.95f, 0.7f, -0.7f},
+                                            {18.3f, 1.77f, 1.9f, -1.25f},
+                                            {12.4f, 2.33f, 2.3f, -1.7f}}};
+    for (std::size_t i = 0; i + 1 < kNose.size(); ++i) {
+        const Station f = kNose[i];
+        const Station a = kNose[i + 1];
+        m.push_back(bevel(a.y, a.half, a.half * 0.45f, 0.0f, a.top, f.y, f.half, f.half * 0.45f,
+                          0.0f, f.top, kJetMid, Part::Fuselage));
+        detail(bevel(a.y, a.half * 0.4f, a.half, a.bottom, 0.0f, f.y, f.half * 0.4f, f.half,
+                     f.bottom, 0.0f, kJetShade, Part::Fuselage));
+        for (const float side : {-1.0f, 1.0f}) {
+            detail(plan_block(side,
+                              {{{a.half - 0.5f, a.y, -0.05f, 0.2f},
+                                {a.half, a.y, -0.05f, 0.1f},
+                                {f.half, f.y, -0.05f, 0.1f},
+                                {std::max(0.0f, f.half - 0.5f), f.y, -0.05f, 0.2f}}},
+                              kJetLight, Part::Fuselage));
+        }
+    }
+
+    // The gold bubble canopy.
+    struct Bubble {
+        float y = 0.0f;
+        float half = 0.0f;
+        float top = 0.0f;
+    };
+    constexpr std::array<Bubble, 5> kCanopy{{{18.9f, 0.35f, 2.1f},
+                                             {16.6f, 1.2f, 3.75f},
+                                             {13.8f, 1.55f, 4.45f},
+                                             {11.0f, 1.4f, 4.2f},
+                                             {8.2f, 0.9f, 3.1f}}};
+    for (std::size_t i = 0; i + 1 < kCanopy.size(); ++i) {
+        const Bubble f = kCanopy[i];
+        const Bubble a = kCanopy[i + 1];
+        m.push_back(bevel(a.y, a.half, a.half * 0.55f, 1.8f, a.top, f.y, f.half, f.half * 0.55f,
+                          1.8f, f.top, kJetGold, Part::Cockpit));
+    }
+
+    // The spine behind it, and the top of the body back to the nozzles.
+    constexpr std::array<Station, 6> kDeck{{{12.4f, 1.1f, 1.8f},
+                                            {9.4f, 1.7f, 2.9f},
+                                            {3.2f, 2.0f, 2.6f},
+                                            {-1.0f, 2.2f, 2.35f},
+                                            {-9.3f, 2.4f, 2.3f},
+                                            {-15.0f, 2.6f, 1.5f}}};
+    for (std::size_t i = 0; i + 1 < kDeck.size(); ++i) {
+        const Station f = kDeck[i];
+        const Station a = kDeck[i + 1];
+        m.push_back(bevel(a.y, a.half + 0.9f, a.half * 0.55f, 0.0f, a.top, f.y, f.half + 0.9f,
+                          f.half * 0.55f, 0.0f, f.top, kJetMid, Part::Fuselage));
+    }
+
+    for (const float side : {-1.0f, 1.0f}) {
+        // The shoulders, sloping from the top of the body out to the edge over each intake.
+        m.push_back(plan_block(side,
+                               {{{1.0f, 12.4f, 0.4f, 1.7f},
+                                 {2.33f, 12.4f, 0.5f, 0.9f},
+                                 {4.85f, 10.05f, 0.5f, 0.95f},
+                                 {1.8f, 10.05f, 0.4f, 2.1f}}},
+                               kJetMid, Part::Fuselage));
+        m.push_back(plan_block(side,
+                               {{{1.8f, 10.05f, 0.4f, 2.1f},
+                                 {4.85f, 10.05f, 0.5f, 0.95f},
+                                 {5.61f, 2.72f, 0.4f, 0.95f},
+                                 {2.2f, 2.72f, 0.4f, 2.4f}}},
+                               kJetMid, Part::Fuselage));
+        m.push_back(plan_block(side,
+                               {{{2.2f, 2.72f, 0.2f, 2.4f},
+                                 {5.61f, 2.72f, 0.3f, 0.95f},
+                                 {5.0f, -9.0f, 0.2f, 0.85f},
+                                 {2.4f, -9.0f, 0.2f, 2.2f}}},
+                               kJetMid, Part::Fuselage));
+        // The intakes: parallelograms leaning in toward the keel, their lips swept back from
+        // inner to outer, dark below.
+        Block upper;
+        upper.corners = {{{side * 1.5f, -2.0f, -0.6f},
+                          {side * 4.5f, -2.0f, -0.6f},
+                          {side * 4.3f, 9.9f, -0.6f},
+                          {side * 1.6f, 11.6f, -0.6f},
+                          {side * 2.0f, -2.0f, 0.8f},
+                          {side * 5.2f, -2.0f, 0.8f},
+                          {side * 4.9f, 10.4f, 0.8f},
+                          {side * 2.15f, 12.2f, 0.8f}}};
+        upper.colour = kJetMid;
+        m.push_back(upper);
+        Block lower;
+        lower.corners = {{{side * 1.0f, -2.0f, -2.1f},
+                          {side * 3.7f, -2.0f, -2.1f},
+                          {side * 3.8f, 9.4f, -2.0f},
+                          {side * 1.2f, 11.0f, -2.0f},
+                          {side * 1.5f, -2.0f, -0.6f},
+                          {side * 4.5f, -2.0f, -0.6f},
+                          {side * 4.3f, 9.9f, -0.6f},
+                          {side * 1.6f, 11.6f, -0.6f}}};
+        lower.colour = kJetShade;
+        detail(lower);
+        // A pale lip over the dark mouth, and the lip's shadow seen from above.
+        detail(intake_face(side, {2.15f, 12.55f, 4.95f, 10.75f, 4.6f, 10.4f, 1.9f, 12.2f}, 1.1f,
+                           0.65f, 0.7f, kJetLight));
+        detail(intake_face(side, {2.3f, 12.8f, 4.98f, 11.0f, 3.9f, 10.05f, 1.35f, 11.7f}, 0.7f,
+                           -1.75f, 1.2f, kDark));
+        detail(plan_block(side,
+                          {{{2.1f, 11.7f, 0.9f, 1.5f},
+                            {4.6f, 9.5f, 0.9f, 1.08f},
+                            {4.9f, 10.15f, 0.9f, 1.08f},
+                            {2.3f, 12.45f, 0.9f, 1.5f}}},
+                          kDark, Part::Fuselage));
+    }
+
+    // The belly: a keel between the intakes, deep back to the nozzles.
+    detail(bevel(-2.0f, 1.0f, 1.2f, -2.1f, 0.0f, 12.4f, 0.7f, 2.2f, -1.7f, 0.0f, kJetShade,
+                 Part::Fuselage));
+    detail(bevel(-9.0f, 3.4f, 4.8f, -2.1f, 0.3f, -2.0f, 3.6f, 5.0f, -2.1f, 0.3f, kJetShade,
+                 Part::Fuselage));
+    detail(bevel(-15.0f, 2.8f, 3.6f, -1.0f, 0.2f, -9.0f, 3.4f, 4.6f, -2.1f, 0.2f, kJetShade,
+                 Part::Fuselage));
+
+    for (const float side : {-1.0f, 1.0f}) {
+        // Two engines side by side in the body, each with a flat nozzle glowing inside, and the
+        // boom outside it that carries the tailplane.
+        const Part engine = side < 0.0f ? Part::Engine : Part::Engine2;
+        m.push_back(box(side * 0.35f, side * 3.1f, -15.0f, -9.0f, -1.0f, 1.4f, kJetShade, engine));
+        m.push_back(box(side * 0.35f, side * 3.1f, -18.2f, -15.0f, -0.8f, 0.8f, kJetShade, engine));
+        detail(box(side * 0.6f, side * 2.85f, -18.8f, -18.2f, -0.55f, 0.55f, kJetGlow, engine));
+        m.push_back(
+            box(side * 3.1f, side * 4.1f, -20.5f, -9.0f, -0.6f, 0.9f, kJetLight, Part::Tail));
+    }
+    // The sting between the nozzles.
+    m.push_back(box(-0.28f, 0.28f, -21.0f, -15.0f, -0.25f, 0.25f, kJetLight, Part::Tail));
+
+    for (const float side : {-1.0f, 1.0f}) {
+        // The wing: swept 42 degrees in front, its trailing edge angling forward toward the
+        // clipped tip, drooping a little.
+        const Part wing = side < 0.0f ? Part::LeftWing : Part::RightWing;
+        struct Rib {
+            float x = 0.0f;
+            float back = 0.0f;
+            float front = 0.0f;
+            float bottom = 0.0f;
+            float top = 0.0f;
+        };
+        constexpr std::array<Rib, 5> kRibs{{{5.0f, -15.35f, 2.9f, 0.2f, 0.95f},
+                                            {9.5f, -14.76f, -0.77f, 0.15f, 0.7f},
+                                            {14.0f, -13.19f, -4.7f, 0.05f, 0.45f},
+                                            {15.4f, -12.71f, -5.92f, 0.0f, 0.4f},
+                                            {17.57f, -10.83f, -7.82f, -0.05f, 0.25f}}};
+        for (std::size_t i = 0; i + 1 < kRibs.size(); ++i) {
+            const Rib r = kRibs[i];
+            const Rib o = kRibs[i + 1];
+            m.push_back(plan_block(side,
+                                   {{{r.x, r.back, r.bottom, r.top},
+                                     {o.x, o.back, o.bottom, o.top},
+                                     {o.x, o.front, o.bottom, o.top},
+                                     {r.x, r.front, r.bottom, r.top}}},
+                                   kJetLight, wing));
+        }
+        // The flaperon and aileron along the trailing edge.
+        detail(plan_block(side,
+                          {{{8.0f, -15.2f, 0.3f, 0.82f},
+                            {15.2f, -12.8f, 0.2f, 0.46f},
+                            {14.6f, -11.0f, 0.2f, 0.5f},
+                            {8.0f, -13.0f, 0.3f, 0.84f}}},
+                          kJetMid, wing));
+        // The six-sided tailplane, reaching aft of the nozzles.
+        m.push_back(plan_block(side,
+                               {{{4.0f, -15.0f, -0.2f, 0.35f},
+                                 {7.79f, -15.98f, -0.2f, 0.35f},
+                                 {7.38f, -24.0f, -0.2f, 0.35f},
+                                 {3.65f, -20.5f, -0.2f, 0.35f}}},
+                               kJetLight, Part::Tail));
+        m.push_back(plan_block(side,
+                               {{{7.79f, -15.98f, -0.2f, 0.35f},
+                                 {11.51f, -19.49f, -0.2f, 0.35f},
+                                 {11.51f, -22.68f, -0.2f, 0.35f},
+                                 {7.38f, -24.0f, -0.2f, 0.35f}}},
+                               kJetLight, Part::Tail));
+        // The canted fin and its rudder.
+        m.push_back(canted_fin(side, -17.2f, -8.8f, -14.9f, -12.4f, 0.32f, kJetShade));
+        detail(canted_fin(side, -19.5f, -17.2f, -16.0f, -14.9f, 0.34f, kJetMid));
+    }
+    return m;
+}
+
 std::vector<Block> plane_model(ModelId id) {
     switch (id) {
+    case ModelId::F22:
+        return f22_model();
     case ModelId::He51:
         return he51_model();
     case ModelId::P12:

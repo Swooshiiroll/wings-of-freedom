@@ -19,7 +19,7 @@ remembered in `settings.txt` (`training.*`).
 | Choice | Options (default first) |
 |---|---|
 | Plane | Any of the six fighters, both nations (your hangar's first) |
-| Upgrades | Each of the six, off or on |
+| Upgrades | Eight rows: off or on, or none, tier 1, tier 2 |
 | Enemy fighters | Off, or 1 to 6; the enemy is the other nation from your plane |
 | Their plane | Mixed, or one of their three |
 | Their style | Mixed, turn-fighter, dive-and-climb, head-on |
@@ -38,7 +38,9 @@ remembered in `settings.txt` (`training.*`).
 - **Flak:** a battery of four guns **2,500 u** north of the start; it comes back 5 s after the last
   gun is destroyed.
 - **Can't be hurt:** hits still count but do nothing, and nothing collides with you. Flying into
-  the ground, flying home or off the map still ends the flight; Enter flies again.
+  the ground or off the map still ends the flight; Enter flies again.
+- **Base** (`base.md`): flying home lands you, and the runway, SOS and escort work as in
+  Escalation.
 - **Feedback** (top left): rounds fired, hits on planes and targets, accuracy; the last and best
   bomb miss from a ground target; enemies downed and how long the last lot took; hits you've
   taken.
@@ -63,6 +65,9 @@ ticks each off. Supplies are unlimited.
 2,000 for Germany). The step numbers are (start) values.
 
 ## Developer options
+
+**F4** (bomb marker), **F5** (a gun burst), **F6** (a flak hit), **F7** (repair) and the number pad (one part at a time; 9 starts an engine fire) work here and not
+in Escalation (owner, 2026-11-29).
 
 `--training` flies the range at once; `--range name=value,...` sets choices over `settings.txt`
 (the `training.*` names, e.g. `fighters=3,flak=mg`); `--menu training|upgrades` shows the setup

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 
 namespace wof {
@@ -83,6 +84,7 @@ void fit_guns(PlaneType& t, PlaneId plane) noexcept {
     case PlaneId::He111B2:
     case PlaneId::B6A:
     case PlaneId::Do23G:
+    case PlaneId::F22A:
         break;
     }
 }
@@ -114,6 +116,7 @@ void fit_bombs(PlaneType& t, PlaneId plane) noexcept {
     case PlaneId::He111B2:
     case PlaneId::B6A:
     case PlaneId::Do23G:
+    case PlaneId::F22A:
         break;
     }
 }
@@ -134,6 +137,16 @@ const char* upgrade_key(Upgrade u) noexcept {
         return "bombs";
     case Upgrade::Sight:
         return "sight";
+    case Upgrade::Suppression:
+        return "suppression";
+    case Upgrade::Bottle:
+        return "bottle";
+    case Upgrade::Ammo:
+        return "ammo";
+    case Upgrade::Ammo2:
+        return "ammo2";
+    case Upgrade::Flaps:
+        return "flaps";
     }
     return "?";
 }
@@ -149,9 +162,122 @@ bool parse_upgrade(std::string_view text, Upgrade& out) noexcept {
     return false;
 }
 
+bool factory_flaps(PlaneId plane) noexcept {
+    return plane == PlaneId::P36A || plane == PlaneId::Bf109B;
+}
+
+bool takes_flaps(PlaneId plane) noexcept {
+    return plane == PlaneId::P12E || plane == PlaneId::P26A || plane == PlaneId::Ar65E ||
+           plane == PlaneId::He51B;
+}
+
+bool upgrade_needs(Upgrade u, Upgrade& first) noexcept {
+    if (u == Upgrade::Bottle) {
+        first = Upgrade::Suppression;
+        return true;
+    }
+    if (u == Upgrade::Ammo2) {
+        first = Upgrade::Ammo;
+        return true;
+    }
+    return false;
+}
+
+UpgradeRow upgrade_row(int row) noexcept {
+    switch (row) {
+    case 6:
+        return {{Upgrade::Suppression, Upgrade::Bottle}, 2, "FIRE SUPPRESSION"};
+    case 7:
+        return {{Upgrade::Ammo, Upgrade::Ammo2}, 2, "AMMO BOXES"};
+    case 8:
+        return {{Upgrade::Flaps, Upgrade::Flaps}, 1, "WING FLAPS"};
+    default:
+        break;
+    }
+    // The first six upgrades are one tier each, in their own order.
+    const auto u = static_cast<Upgrade>(std::clamp(row, 0, static_cast<int>(Upgrade::Sight)));
+    return {{u, u}, 1, nullptr};
+}
+
+const char* upgrade_row_name(PlaneId plane, int row) noexcept {
+    const UpgradeRow r = upgrade_row(row);
+    return r.name != nullptr ? r.name : upgrade_info(plane, r.tiers[0]).label;
+}
+
+int tiers_fitted(UpgradeSet set, int row) noexcept {
+    const UpgradeRow r = upgrade_row(row);
+    int n = 0;
+    while (n < r.count && has_upgrade(set, r.tiers[static_cast<std::size_t>(n)])) {
+        ++n;
+    }
+    return n;
+}
+
+Upgrade next_tier(UpgradeSet set, int row) noexcept {
+    const UpgradeRow r = upgrade_row(row);
+    return r.tiers[static_cast<std::size_t>(std::min(tiers_fitted(set, row), r.count - 1))];
+}
+
+std::string tier_marks(UpgradeSet set, int row) {
+    const UpgradeRow r = upgrade_row(row);
+    std::string out;
+    for (int i = 0; r.count > 1 && i < r.count; ++i) {
+        out += i < tiers_fitted(set, row) ? "[x]" : "[ ]";
+    }
+    return out;
+}
+
+UpgradeSet cycle_row(UpgradeSet set, int row, int dir) noexcept {
+    const UpgradeRow r = upgrade_row(row);
+    const int levels = r.count + 1; // with none
+    const int level = (tiers_fitted(set, row) + (dir < 0 ? -1 : 1) + levels) % levels;
+    auto next = set;
+    for (int i = 0; i < r.count; ++i) {
+        const UpgradeSet bit = upgrade_bit(r.tiers[static_cast<std::size_t>(i)]);
+        next =
+            i < level ? static_cast<UpgradeSet>(next | bit) : static_cast<UpgradeSet>(next & ~bit);
+    }
+    return next;
+}
+
+std::string tier_text(Upgrade u, float ammo_step) {
+    const auto percent = [ammo_step](int tiers) {
+        return std::to_string(
+            static_cast<int>(std::lround(ammo_step * 100.0f * static_cast<float>(tiers))));
+    };
+    switch (u) {
+    case Upgrade::Suppression:
+        return "TIER 1: NO LIMP MODE AFTER A FIRE.";
+    case Upgrade::Bottle:
+        return "TIER 2: A SECOND BOTTLE.";
+    case Upgrade::Ammo:
+        return "TIER 1: +" + percent(1) + "% ROUNDS.";
+    case Upgrade::Ammo2:
+        return "TIER 2: +" + percent(2) + "% ROUNDS IN ALL.";
+    default:
+        return {};
+    }
+}
+
 UpgradeInfo upgrade_info(PlaneId plane, Upgrade u) noexcept {
+    if (u == Upgrade::Ammo) {
+        return {"LARGER AMMO BOXES", false};
+    }
+    if (u == Upgrade::Ammo2) {
+        return {"EXTRA AMMO BOXES", false};
+    }
+    if (u == Upgrade::Suppression) {
+        return {"FIRE SUPPRESSION", false};
+    }
+    if (u == Upgrade::Bottle) {
+        return {"SECOND BOTTLE", false};
+    }
     if (u == Upgrade::Sight) {
         return {"BOMB SIGHT", false};
+    }
+    if (u == Upgrade::Flaps) {
+        // The P-26A's were a real retrofit.
+        return {"WING FLAPS", plane == PlaneId::P26A || factory_flaps(plane)};
     }
     for (const PlaneUpgrades& p : kTable) {
         if (p.plane == plane) {
@@ -165,6 +291,9 @@ PlaneRules fit_plane(PlaneId plane, UpgradeSet set, const FlightParams& base,
                      const DamageParams& damage, const PlaneScale& scale, const UpgradeParams& up) {
     PlaneType t = plane_type(plane);
     DamageParams d = damage;
+    if (t.secret) {
+        set = 0; // the secret plane takes no upgrades
+    }
     if (has_upgrade(set, Upgrade::Guns)) {
         fit_guns(t, plane);
     }
@@ -185,8 +314,26 @@ PlaneRules fit_plane(PlaneId plane, UpgradeSet set, const FlightParams& base,
     if (has_upgrade(set, Upgrade::Bombs)) {
         fit_bombs(t, plane);
     }
+    // Bigger ammunition boxes for every gun the pilot fires, whichever the guns upgrade left.
+    const bool larger = has_upgrade(set, Upgrade::Ammo);
+    const int boxes = larger ? 1 + (has_upgrade(set, Upgrade::Ammo2) ? 1 : 0) : 0;
+    if (boxes > 0) {
+        const float more = 1.0f + up.ammo_step * static_cast<float>(boxes);
+        for (int g = 0; g < std::min(t.gun_count, kMaxGuns); ++g) {
+            GunSpec& gun = t.guns[static_cast<std::size_t>(g)];
+            if (gun.mount == Mount::Fixed) {
+                gun.rounds = static_cast<int>(std::lround(static_cast<float>(gun.rounds) * more));
+            }
+        }
+    }
+    // Fire suppression spares the engine; the second bottle, with it, gives another use.
+    d.clean_extinguish = has_upgrade(set, Upgrade::Suppression);
+    d.bottles = 1 + (d.clean_extinguish && has_upgrade(set, Upgrade::Bottle) ? 1 : 0);
     PlaneRules r = derive_plane(t, base, d, scale);
     r.id = plane;
+    if (has_upgrade(set, Upgrade::Flaps) && takes_flaps(plane)) {
+        r.flight.flap_stall_share = up.flap_stall;
+    }
     return r;
 }
 

@@ -1,4 +1,5 @@
 #include "core/fighter.hpp"
+#include "core/hitbox.hpp"
 #include "core/raster.hpp"
 
 #include <algorithm>
@@ -409,5 +410,168 @@ TEST_CASE("Bombers fit their double cells at every pose and size, and are about 
         }
         CHECK(widest >= 27.0f);
         CHECK(widest <= 33.0f);
+    }
+}
+
+TEST_CASE("The F-22 is its true size and shape, in a few flat colours") {
+    const auto widest = [](ModelId id) {
+        float w = 0.0f;
+        for (const Block& b : plane_model(id)) {
+            for (const Vec3& c : b.corners) {
+                w = std::max(w, std::abs(c.x));
+            }
+        }
+        return w;
+    };
+    float nose = 0.0f;
+    float tail = 0.0f;
+    float belly = 0.0f;
+    for (const Block& b : plane_model(ModelId::F22)) {
+        for (const Vec3& c : b.corners) {
+            nose = std::max(nose, c.y);
+            tail = std::min(tail, c.y);
+            belly = std::min(belly, c.z);
+        }
+    }
+    // The real one is 44 ft 6 in across and 62 ft 1 in long, and the P-36 37 ft 4 in across.
+    CHECK(widest(ModelId::F22) * 2.0f / (nose - tail) == doctest::Approx(0.717).epsilon(0.03));
+    CHECK(widest(ModelId::F22) / widest(ModelId::P36) == doctest::Approx(1.19).epsilon(0.05));
+    CHECK(plane_type(PlaneId::F22A).size == doctest::Approx(1.6f));
+    CHECK(belly < -2.0f); // a deep body, not a flat plate
+    // Hits follow what's drawn: the wing's from its leading root to its trailing edge.
+    const WingShape& wings = wing_shape(ModelId::F22);
+    CHECK(wings.span == doctest::Approx(widest(ModelId::F22)));
+    CHECK(wings.front == doctest::Approx(2.9f));
+    CHECK(wings.back == doctest::Approx(-15.35f));
+    std::vector<Rgb8> colours;
+    bool glow = false;
+    for (const Block& b : plane_model(ModelId::F22)) {
+        if (std::none_of(colours.begin(), colours.end(), [&b](Rgb8 c) { return c == b.colour; })) {
+            colours.push_back(b.colour);
+        }
+        glow = glow || b.colour == kSpinnerColour; // the nozzles', as red as a spinner
+    }
+    CHECK(colours.size() <= 6u);
+    CHECK(glow);
+}
+
+TEST_CASE("The F-22 fits its double cell at every size and attitude") {
+    for (const int step : {2, 8, 12}) {
+        const int cell = 6 * step * model_cells(ModelId::F22);
+        const std::vector<Block> m =
+            scaled_model(plane_model(ModelId::F22), static_cast<float>(step) / 8.0f);
+        const int canvas = cell * 2;
+        const int lo = cell / 2;
+        const int hi = lo + cell;
+        for (int h = 0; h < 32; h += 4) {
+            for (int p = -90; p <= 90; p += 45) {
+                for (const float bank : {-60.0f, 0.0f, 60.0f}) {
+                    const Sprite s = render_model(
+                        m, Pose{static_cast<float>(h) * 11.25f, static_cast<float>(p), bank},
+                        canvas, canvas, static_cast<float>(cell), static_cast<float>(cell));
+                    int outside = 0;
+                    for (int y = 0; y < canvas; ++y) {
+                        for (int x = 0; x < canvas; ++x) {
+                            const bool in = x >= lo && x < hi && y >= lo && y < hi;
+                            outside += !in && s.block_at(x, y) != -1 ? 1 : 0;
+                        }
+                    }
+                    CAPTURE(step);
+                    CAPTURE(h);
+                    CAPTURE(p);
+                    REQUIRE(outside == 0);
+                }
+            }
+        }
+    }
+}
+
+TEST_CASE("A tumbling pose is drawn to the nearest heading, 5 degrees of pitch and 15 of bank") {
+    CHECK(tumble_key({0.0f, 0.0f, 0.0f}) == TumbleKey{0, 0, 0});
+    CHECK(tumble_key({359.0f, -2.0f, 7.0f}) == TumbleKey{0, 0, 0});
+    CHECK(tumble_key({0.0f, -4.0f, 0.0f}) == TumbleKey{0, 71, 0});
+    CHECK(tumble_key({90.0f, -90.0f, 180.0f}) == TumbleKey{8, 54, 12});
+    CHECK(tumble_key({90.0f, 270.0f, -180.0f}) == TumbleKey{8, 54, 12}); // the same attitude
+    CHECK(tumble_key({0.0f, -15.0f, 405.0f}) == TumbleKey{0, 69, 3});
+    // A tail-less flip snaps to 15 degrees: a third as many poses.
+    CHECK(tumble_key({0.0f, -8.0f, 0.0f}, kTumbleFlipStepDeg) == TumbleKey{0, 69, 0});
+    CHECK(tumble_key({0.0f, -7.0f, 0.0f}, kTumbleFlipStepDeg) == TumbleKey{0, 0, 0});
+    CHECK(tumble_key({0.0f, 100.0f, 0.0f}, kTumbleFlipStepDeg) == TumbleKey{0, 21, 0});
+    const Pose p = tumble_pose({8, 54, 12});
+    CHECK(p.heading_deg == 90.0f);
+    CHECK(p.pitch_deg == 270.0f);
+    CHECK(p.bank_deg == 180.0f);
+    // Upside down and nose-first poses are drawn: the sprite isn't empty.
+    for (const Pose& pose : {Pose{45.0f, -75.0f, 120.0f}, Pose{200.0f, 180.0f, 0.0f}}) {
+        const Sprite s = render_model(fighter_model(), pose, 48, 48, 24.0f, 24.0f);
+        int drawn = 0;
+        for (const std::uint32_t px : s.pixels) {
+            drawn += px != 0u ? 1 : 0;
+        }
+        CHECK(drawn > 40);
+    }
+}
+
+namespace {
+// Pixels of the left or right wing in a sprite, and how many of them are holes.
+struct WingPixels {
+    int drawn = 0;
+    int holes = 0;
+};
+WingPixels wing_pixels(const std::vector<Block>& model, const Sprite& s, Part wing) {
+    WingPixels out;
+    for (int y = 0; y < s.h; ++y) {
+        for (int x = 0; x < s.w; ++x) {
+            const int block = s.block_at(x, y);
+            if (block >= 0 && model[static_cast<std::size_t>(block)].part == wing) {
+                ++out.drawn;
+                out.holes += s.at(x, y) == kHole ? 1 : 0;
+            }
+        }
+    }
+    return out;
+}
+} // namespace
+
+TEST_CASE("A wing shows wear from a quarter, half and three quarters damaged") {
+    CHECK(wear_level(1.0f) == 0);
+    CHECK(wear_level(0.76f) == 0);
+    CHECK(wear_level(0.75f) == 1);
+    CHECK(wear_level(0.5f) == 2);
+    CHECK(wear_level(0.25f) == 3);
+    CHECK(wear_level(0.01f) == 3);
+}
+
+TEST_CASE("Every plane's wings get holes, then more, then pieces torn out, on that side only") {
+    for (int m = 0; m < kModels; ++m) {
+        CAPTURE(m);
+        const std::vector<Block> model = plane_model(static_cast<ModelId>(m));
+        const int cell = model_cells(static_cast<ModelId>(m)) * 48;
+        const float mid = static_cast<float>(cell) * 0.5f;
+        std::array<WingPixels, 4> right{};
+        std::array<WingPixels, 4> left{};
+        for (std::uint8_t level = 0; level <= 3; ++level) {
+            const Sprite s =
+                render_model(model, Pose{}, cell, cell, mid, mid, kAllParts, WingWear{0, level});
+            right[level] = wing_pixels(model, s, Part::RightWing);
+            left[level] = wing_pixels(model, s, Part::LeftWing);
+        }
+        CHECK(right[0].holes == 0);
+        CHECK(right[1].holes > 0);
+        CHECK(right[2].holes > right[1].holes);
+        CHECK(right[3].drawn < right[2].drawn * 95 / 100); // pieces gone
+        CHECK(right[3].drawn > right[0].drawn / 2);        // but a wing still
+        for (std::size_t level = 1; level <= 3; ++level) {
+            CHECK(left[level].holes == 0);
+            CHECK(left[level].drawn == left[0].drawn);
+        }
+        // And the left wing the same way, in a bank.
+        const Pose banked{135.0f, 10.0f, 30.0f};
+        const Sprite whole = render_model(model, banked, cell, cell, mid, mid);
+        const Sprite torn =
+            render_model(model, banked, cell, cell, mid, mid, kAllParts, WingWear{3, 0});
+        CHECK(wing_pixels(model, torn, Part::LeftWing).holes > 0);
+        CHECK(wing_pixels(model, torn, Part::LeftWing).drawn <
+              wing_pixels(model, whole, Part::LeftWing).drawn);
     }
 }

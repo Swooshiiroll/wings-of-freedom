@@ -3,6 +3,7 @@
 #include <map>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "core/canvas.hpp"
 #include "core/dashboard.hpp"
@@ -43,9 +44,19 @@ using ArtPictures = std::map<std::string, Picture, std::less<>>;
 // layout.txt: "fill R G B", then "name x y w h R G B" per part; # starts a comment. Each bad
 // line, and each part the panel needs but can't find, adds a line to `errors`. True if there
 // were none.
-bool parse_art_layout(std::string_view text, ArtLayout& layout, std::string& errors);
+bool parse_art_layout(std::string_view text, ArtLayout& layout, std::string& errors,
+                      PanelKind panel = PanelKind::PreWar);
 
-// Paints the whole panel onto a canvas of kPanelW x kPanelH. A part with no picture is left out.
+// Paints the whole panel onto a canvas of kPanelW x kPanelH, the pre-war one or the jet's by
+// `s.panel` (with that panel's layout and art). A part with no picture is left out.
+// Cockpit damage is drawn from the damage art, which shares `art` under its own names.
 void paint_panel(Canvas& c, const ArtLayout& layout, const ArtPictures& art, const PanelState& s);
+
+// The damage art's names (assets/damage/NAME.png).
+[[nodiscard]] std::vector<std::string> damage_art_names();
+
+// The shattered canopy over a play area of the canvas's size, from the damage art: see-through but
+// for the cracks, and wholly clear in each impact's hole (magenta in the art).
+void paint_canopy(Canvas& c, const ArtPictures& art);
 
 } // namespace wof

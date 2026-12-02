@@ -1,0 +1,401 @@
+#include "core/dashboard_art.hpp"
+
+#include <cstddef>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <initializer_list>
+#include <set>
+#include <sstream>
+#include <string>
+#include <vector>
+
+#include "core/cockpit_damage.hpp"
+#include "core/hash.hpp"
+#include "core/panel_painter.hpp"
+#include "core/radar.hpp"
+#include "core/world.hpp"
+
+#include <doctest/doctest.h>
+
+using namespace wof;
+
+namespace {
+
+[[nodiscard]] ArtLayout war_layout() {
+    std::ifstream in(std::filesystem::path(WOF_ASSETS_DIR) / "dashboard" / "layout.txt");
+    std::stringstream text;
+    text << in.rdbuf();
+    ArtLayout l;
+    std::string errors;
+    REQUIRE(parse_art_layout(text.str(), l, errors));
+    return l;
+}
+
+[[nodiscard]] Picture block(int w, int h, Colour c) {
+    return {w, h,
+            std::vector<Colour>(static_cast<std::size_t>(w) * static_cast<std::size_t>(h), c)};
+}
+
+// Stand-in art: every part a solid block of its own colour, so any change in what's drawn shows.
+[[nodiscard]] ArtPictures stand_in(const ArtLayout& layout) {
+    ArtPictures art;
+    std::uint32_t n = 0;
+    for (const auto& [name, rect] : layout.parts) {
+        ++n;
+        art[name] = block(rect.w, rect.h, 0xff000000u | (n * 40503u & 0xffffffu));
+    }
+    for (const std::string& name : damage_art_names()) {
+        ++n;
+        art[name] = block(9, 7, 0xff000000u | (n * 40503u & 0xffffffu));
+    }
+    return art;
+}
+
+[[nodiscard]] std::uint64_t print_of(const PanelState& s) {
+    const ArtLayout layout = war_layout();
+    Canvas c(kPanelW, kPanelH);
+    paint_panel(c, layout, stand_in(layout), s);
+    Fnv1a h;
+    for (const Colour p : c.pixels()) {
+        h.add_u32(p);
+    }
+    return h.value();
+}
+
+[[nodiscard]] PanelState busy() {
+    PanelState s;
+    s.speed_mph = 187.0f;
+    s.height_u = 231.0f;
+    s.heading_deg = 117.0f;
+    s.turn_deg_s = 23.0f;
+    s.vz_u_s = -6.0f;
+    s.pitch_deg = 12.0f;
+    s.assisted = true;
+    s.throttle = 0.8f;
+    s.fuel = 0.61f;
+    s.clock_h = 10;
+    s.clock_m = 10;
+    s.run_s = 205.0f;
+    s.ammo[0] = {".30", 812};
+    s.ammo[1] = {".50", 77};
+    s.ammo_count = 2;
+    s.bombs = 1;
+    s.bombs_full = 2;
+    s.stall = true;
+    s.edge = true;
+    s.message = "WAVE 3   KILLS 5";
+    s.targeting = true;
+    s.locked = true;
+    s.aim_turn_deg = 11.0f;
+    s.aim_pitch_deg = -4.0f;
+    s.target_ft = 1240.0f;
+    s.lead = true;
+    s.health[static_cast<std::size_t>(Part::LeftWing)] = 0.4f;
+    s.tick = 4321;
+    return s;
+}
+
+} // namespace
+
+TEST_CASE("The pre-war panel is drawn exactly as before the jet panel came") {
+    PanelState flying = busy();
+
+    PanelState damaged = busy();
+    damaged.crack[static_cast<std::size_t>(Gauge::Airspeed)] = 2;
+    damaged.crack[static_cast<std::size_t>(Gauge::Ammo)] = 1;
+    damaged.fault[static_cast<std::size_t>(Gauge::Airspeed)] = {7.0f, false};
+    damaged.fault[static_cast<std::size_t>(Gauge::Compass)] = {0.0f, true};
+    damaged.panel_marks.push_back({110, 36, false, 1});
+    damaged.panel_marks.push_back({178, 59, true, 2});
+    damaged.diagram_cracks = 2;
+
+    PanelState wreck = busy();
+    wreck.wrecked = true;
+    wreck.shake = 1234;
+    wreck.message = "TAIL CUT LOOSE";
+
+    // Fingerprints taken before the jet panel was built (2026-11-30), and again on 2026-12-01 when
+    // the status lamps became 15x6 bars and the runway lamp a bigger bulb (the only changes since).
+    CHECK(print_of(flying) == 11129022905391922686ull);
+    CHECK(print_of(damaged) == 11012824807647359931ull);
+    CHECK(print_of(wreck) == 10086673395401171695ull);
+}
+
+namespace {
+
+[[nodiscard]] std::filesystem::path jet_dir() {
+    return std::filesystem::path(WOF_ASSETS_DIR) / "dashboard_jet";
+}
+
+[[nodiscard]] ArtLayout jet_layout() {
+    std::ifstream in(jet_dir() / "layout.txt");
+    std::stringstream text;
+    text << in.rdbuf();
+    ArtLayout l;
+    std::string errors;
+    REQUIRE(parse_art_layout(text.str(), l, errors, PanelKind::Jet));
+    return l;
+}
+
+[[nodiscard]] Canvas jet_painted(const PanelState& s, const ArtPictures& art) {
+    const ArtLayout layout = jet_layout();
+    Canvas c(kPanelW, kPanelH);
+    paint_panel(c, layout, art, s);
+    return c;
+}
+
+[[nodiscard]] PanelState jet_state() {
+    PanelState s = busy();
+    s.panel = PanelKind::Jet;
+    s.model = ModelId::F22;
+    s.engines = 2;
+    s.ammo[0] = {"20mm", 480};
+    s.ammo_count = 1;
+    s.stall = false;
+    s.edge = false;
+    return s;
+}
+
+// The panel pixels that differ between two paintings lie within one of the named parts.
+void only_changes_in(const Canvas& a, const Canvas& b, std::initializer_list<const char*> parts) {
+    const ArtLayout layout = jet_layout();
+    int changed = 0;
+    int outside = 0;
+    for (int y = 0; y < kPanelH; ++y) {
+        for (int x = 0; x < kPanelW; ++x) {
+            if (a.at(x, y) == b.at(x, y)) {
+                continue;
+            }
+            ++changed;
+            bool in = false;
+            for (const char* part : parts) {
+                const ArtRect r = *layout.find(part);
+                in = in || (x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
+            }
+            outside += in ? 0 : 1;
+        }
+    }
+    CHECK(changed > 0);
+    CHECK(outside == 0);
+}
+
+[[nodiscard]] std::vector<std::string> words(const std::vector<Caution>& list) {
+    std::vector<std::string> out;
+    for (const Caution& c : list) {
+        out.push_back(c.text);
+    }
+    return out;
+}
+
+} // namespace
+
+TEST_CASE("Only the secret jet has the jet's panel") {
+    for (int i = 0; i < kPlaneTypes; ++i) {
+        CHECK((plane_type(i).panel == PanelKind::Jet) == plane_type(i).secret);
+    }
+}
+
+TEST_CASE("Knots and Mach: sound is slower up high") {
+    CHECK(knots_of(1000.0f) == doctest::Approx(868.976f));
+    CHECK(mach_of(761.0f, 0.0f) == doctest::Approx(1.0f));
+    CHECK(mach_of(660.0f, 36089.0f) == doctest::Approx(1.0f));
+    CHECK(mach_of(660.0f, 60000.0f) == doctest::Approx(1.0f));
+    CHECK(mach_of(1500.0f, 50000.0f) == doctest::Approx(2.27f).epsilon(0.01));
+}
+
+TEST_CASE("The warnings screen lists what's wrong, worst first, and nothing when all is well") {
+    PanelState s;
+    s.engines = 2;
+    CHECK(cautions_of(s).empty());
+    s.edge = true;
+    s.low_fuel = true;
+    s.leak_blink_hz = 2.0f;
+    s.stall = true;
+    s.own_blast = true;
+    s.going_down = true;
+    s.engine_burning = {true, false};
+    s.engine_running = {true, false};
+    CHECK(words(cautions_of(s)) == std::vector<std::string>{"GOING DOWN", "ENG L FIRE", "ENG R OUT",
+                                                            "STALL", "OWN BLAST", "FUEL LEAK",
+                                                            "FUEL LOW", "EDGE"});
+    CHECK(cautions_of(s).back().tone == Tone::Notice);
+    CHECK(cautions_of(s).front().tone == Tone::Warning);
+}
+
+TEST_CASE("The radar shows what's within its range: enemies, escort, drones and the edges") {
+    const Rules rules;
+    const float mile = u_per_mile(rules.scale);
+    CHECK(mile == doctest::Approx(2308.0f).epsilon(0.01));
+    World w;
+    const float x = 14400.0f;
+    w.bodies.push_back(new_plane(rules, PlaneId::F22A, x, x, 0.0f));
+    w.bodies[0].z = 300.0f;
+    const auto add = [&](PlaneId id, float east, float north, float z, bool friendly) {
+        Body b = new_plane(rules, id, x + east * mile, x + north * mile, 180.0f);
+        b.z = z;
+        w.bodies.push_back(b);
+        Pilot p;
+        p.body = static_cast<int>(w.bodies.size()) - 1;
+        p.friendly = friendly;
+        w.pilots.push_back(p);
+    };
+    add(PlaneId::He51B, 1.0f, 2.0f, 400.0f, false);  // 1: higher
+    add(PlaneId::Do23G, -2.0f, 0.5f, 100.0f, false); // 2: a bomber, lower
+    add(PlaneId::P36A, 0.0f, -1.0f, 305.0f, true);   // 3: your escort, level
+    add(PlaneId::Ar65E, 7.0f, 0.0f, 300.0f, false);  // 4: out of range at 5 miles
+    add(PlaneId::Bf109B, 1.0f, 1.0f, 300.0f, false); // 5: going down
+    w.bodies[5].damage.going_down = true;
+
+    const RadarPicture r = radar_picture(w, 0, 1, 5.0f, rules.scale);
+    REQUIRE(r.blips.size() == 3);
+    CHECK(r.blips[0].x == doctest::Approx(0.2f));
+    CHECK(r.blips[0].y == doctest::Approx(0.4f));
+    CHECK(r.blips[0].height == 1);
+    CHECK(r.blips[0].locked);
+    CHECK(r.blips[0].kind == BlipKind::Fighter);
+    CHECK(r.blips[1].kind == BlipKind::Bomber);
+    CHECK(r.blips[1].height == -1);
+    CHECK_FALSE(r.blips[1].locked);
+    CHECK(r.blips[2].kind == BlipKind::Escort);
+    CHECK(r.blips[2].height == 0);
+    CHECK(r.west == doctest::Approx(-x / (5.0f * mile)));
+    CHECK(r.south == doctest::Approx(-x / (5.0f * mile)));
+    CHECK(radar_picture(w, 0, -1, 12.0f, rules.scale).blips.size() == 4); // the far one too
+
+    w.pilots[2].leaving = true; // your escort heading home drops off
+    CHECK(radar_picture(w, 0, -1, 5.0f, rules.scale).blips.size() == 2);
+    Target drone;
+    drone.kind = TargetKind::Drone;
+    drone.x = x + 100.0f;
+    drone.y = x;
+    drone.z = 300.0f;
+    w.targets.push_back(drone);
+    Target bullseye;
+    bullseye.x = x;
+    bullseye.y = x;
+    w.targets.push_back(bullseye);
+    CHECK(radar_picture(w, 0, -1, 5.0f, rules.scale).blips.size() == 3); // not the bullseye
+}
+
+TEST_CASE("The jet's art is all shipped, and each reading changes only its own screen") {
+    const ArtLayout layout = jet_layout();
+    for (const auto& [name, rect] : layout.parts) {
+        CAPTURE(name);
+        CHECK(std::filesystem::exists(jet_dir() / (name + ".png")));
+        CHECK(rect.x >= 0);
+        CHECK(rect.x + rect.w <= kPanelW);
+        CHECK(rect.y + rect.h <= kPanelH);
+    }
+    const ArtPictures art = stand_in(layout);
+    const PanelState s = jet_state();
+    const Canvas before = jet_painted(s, art);
+    const auto changed = [&](const auto& edit, std::initializer_list<const char*> parts) {
+        PanelState t = s;
+        edit(t);
+        only_changes_in(before, jet_painted(t, art), parts);
+    };
+    changed([](PanelState& t) { t.speed_mph += 300.0f; }, {"speed_face"});
+    changed([](PanelState& t) { t.height_u += 40.0f; }, {"alt_face"});
+    changed([](PanelState& t) { t.fuel = 0.2f; }, {"engine_face"});
+    changed([](PanelState& t) { t.throttle = 0.1f; }, {"engine_face"});
+    changed([](PanelState& t) { t.ammo[0].rounds = 12; }, {"engine_face"});
+    changed([](PanelState& t) { t.bank_deg = 40.0f; }, {"horizon_face"});
+    changed([](PanelState& t) { t.edge = true; }, {"caution_face"});
+    changed([](PanelState& t) { t.clock_m = 59; }, {"clocks_face"});
+    changed([](PanelState& t) { t.aim_turn_deg = -30.0f; }, {"target_face"});
+    changed([](PanelState& t) { t.targeting = false; }, {"target_face"});
+    changed(
+        [](PanelState& t) { t.radar.blips.push_back({0.4f, 0.4f, BlipKind::Fighter, 1, true}); },
+        {"radar_face"});
+    changed([](PanelState& t) { t.runway_closed_s = 60.0f; },
+            {"clocks_face", "runway_lamp_yellow"});
+}
+
+TEST_CASE("Damage upsets only the screen it's on; shot down, every screen breaks and moves") {
+    const ArtLayout layout = jet_layout();
+    const ArtPictures art = stand_in(layout);
+    const PanelState s = jet_state();
+    const Canvas before = jet_painted(s, art);
+    PanelState cracked = s;
+    cracked.crack[static_cast<std::size_t>(Gauge::Radar)] = 1;
+    only_changes_in(before, jet_painted(cracked, art), {"radar_face"});
+    PanelState cut = s;
+    cut.fault[static_cast<std::size_t>(Gauge::Airspeed)] = {0.0f, true};
+    only_changes_in(before, jet_painted(cut, art), {"speed_face"});
+
+    PanelState wreck = s;
+    wreck.wrecked = true;
+    wreck.message = "TAIL CUT LOOSE";
+    wreck.shake = 100;
+    const Canvas a = jet_painted(wreck, art);
+    wreck.shake = 140;
+    const Canvas b = jet_painted(wreck, art);
+    for (const char* screen : {"caution_face", "engine_face", "radar_face", "speed_face",
+                               "target_face", "alt_face", "horizon_face", "clocks_face"}) {
+        CAPTURE(screen);
+        const ArtRect r = *layout.find(screen);
+        int moved = 0;
+        for (int y = r.y; y < r.y + r.h; ++y) {
+            for (int x = r.x; x < r.x + r.w; ++x) {
+                moved += a.at(x, y) != b.at(x, y) ? 1 : 0;
+            }
+        }
+        CHECK(moved > 0);
+    }
+}
+
+TEST_CASE("The jet's cracks land only on its screens; the pre-war panel's never on the radar") {
+    const Rules rules;
+    Body b = new_plane(rules, PlaneId::F22A, 0.0f, 0.0f, 0.0f);
+    const DamageParams& d = plane_of(rules, b).damage;
+    b.damage.fuselage = 0.0f;
+    b.damage.left_wing = 0.0f;
+    b.damage.engine = 0.0f;
+    CockpitParams params;
+    params.gauge_share = 1.0f;
+    std::set<Gauge> jet;
+    std::set<Gauge> war;
+    for (std::uint64_t seed = 1; seed <= 60; ++seed) {
+        CockpitDamage in_jet(seed);
+        in_jet.update(b, d, params, PanelKind::Jet);
+        for (const CockpitMark& m : in_jet.marks()) {
+            jet.insert(m.gauge);
+        }
+        CockpitDamage in_war(seed);
+        in_war.update(b, d, params);
+        for (const CockpitMark& m : in_war.marks()) {
+            war.insert(m.gauge);
+        }
+    }
+    CHECK(jet == std::set<Gauge>{Gauge::Airspeed, Gauge::Altimeter, Gauge::Compass, Gauge::Pitch,
+                                 Gauge::Target, Gauge::Tach, Gauge::Clock, Gauge::Radar});
+    CHECK(war.count(Gauge::Radar) == 0);
+    CHECK(war.size() == 14);
+}
+
+TEST_CASE("The speed and altitude tapes always show a number beside the readout") {
+    const ArtLayout layout = jet_layout();
+    const ArtPictures art = stand_in(layout);
+    // The pixels of lettering in a tape's number column, clear of the boxed value in the middle.
+    const auto lettering = [&layout](const Canvas& c, const char* face, int from_x, int to_x) {
+        const ArtRect r = *layout.find(face);
+        const int mid = r.y + 24;
+        int count = 0;
+        for (int y = r.y + 9; y <= r.y + r.h - 12; ++y) {
+            for (int x = r.x + from_x; x < r.x + to_x; ++x) {
+                count += std::abs(y - mid) > 6 && c.at(x, y) == kInk ? 1 : 0;
+            }
+        }
+        return count;
+    };
+    PanelState s = jet_state();
+    for (int step = 0; step < 200; ++step) {
+        CAPTURE(step);
+        s.speed_mph = 400.0f + static_cast<float>(step) * 1.7f;
+        s.height_u = 200.0f + static_cast<float>(step) * 0.9f;
+        const Canvas c = jet_painted(s, art);
+        CHECK(lettering(c, "speed_face", 4, 22) > 0);
+        CHECK(lettering(c, "alt_face", 14, 33) > 0);
+    }
+}

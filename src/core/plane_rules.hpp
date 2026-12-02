@@ -44,6 +44,10 @@ struct PlaneRules {
 [[nodiscard]] PlaneRules derive_plane(const PlaneType& t, const FlightParams& base,
                                       const DamageParams& damage, const PlaneScale& s);
 
+// The roster as enemies fly it: their engines have `share` of their health.
+[[nodiscard]] std::vector<PlaneRules> weaken_engines(std::vector<PlaneRules> planes,
+                                                     float share) noexcept;
+
 // The whole roster's rules, by PlaneId.
 [[nodiscard]] std::vector<PlaneRules>
 derive_roster(const FlightParams& base, const DamageParams& damage, const PlaneScale& s);

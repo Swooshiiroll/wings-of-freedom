@@ -5,6 +5,7 @@
 #include <cmath>
 #include <numbers>
 
+#include "core/dither.hpp"
 #include "core/iso.hpp"
 
 namespace wof::game {
@@ -83,8 +84,8 @@ void Effects::add(const std::vector<Event>& events, float blast_radius_u) {
     }
 }
 
-void Effects::trail(float x, float y, float z, Trail kind) {
-    smoke_.push_back(Mark{x, y, 0.0f, kind == Trail::Spray ? 0.8f : 1.6f, z, kind});
+void Effects::trail(float x, float y, float z, Trail kind, float strength) {
+    smoke_.push_back(Mark{x, y, 0.0f, 0.0f, z, kind, strength}); // sized as it's drawn
 }
 
 void Effects::explode(float x, float y, float z, float size) {
@@ -127,24 +128,51 @@ void Effects::draw_ground(SDL_Renderer* r, const ViewXf& xf, float scorch_fade_s
     }
 }
 
+void Effects::draw_ribbons(SDL_Renderer* r, const ViewXf& xf) const {
+    // The pattern is fixed to the world as it passes at your height.
+    const ScreenPt anchor = xf.at(0.0f, 0.0f, xf.eye_z);
+    const int ax = static_cast<int>(std::lround(anchor.x));
+    const int ay = static_cast<int>(std::lround(anchor.y));
+    std::vector<SDL_FRect> over;
+    std::vector<SDL_FRect> under;
+    for (const Mark& m : smoke_) { // oldest first, so newer smoke lies on top
+        const bool spray = m.kind == Trail::Spray;
+        const float t = m.age / (spray ? kSprayS : kSmokeS);
+        // Heavier damage makes heavier smoke; the spray's ribbon grows with the leak.
+        const RibbonPuff puff =
+            spray ? spray_puff(t, m.strength) : ribbon_puff(t, 0.7f + 0.4f * m.strength);
+        const ScreenPt c = xf.at(m.x, m.y, m.z + t * 6.0f);
+        SDL_Color light{147, 147, 140, 255}; // grey: a damaged engine
+        SDL_Color dark{105, 106, 100, 255};
+        if (m.kind == Trail::Black) {
+            light = SDL_Color{48, 43, 38, 255};
+            dark = SDL_Color{22, 20, 18, 255};
+        } else if (spray) {
+            light = SDL_Color{222, 228, 238, 255};
+            dark = SDL_Color{180, 190, 206, 255};
+        }
+        over.clear();
+        under.clear();
+        ribbon_pixels(
+            static_cast<int>(std::lround(c.x)), static_cast<int>(std::lround(c.y)),
+            puff.radius * xf.scale_at(m.z), puff.cover, ax, ay, [&](int x, int y, bool low) {
+                (low ? under : over)
+                    .push_back({static_cast<float>(x), static_cast<float>(y), 1.0f, 1.0f});
+            });
+        SDL_SetRenderDrawColor(r, light.r, light.g, light.b, 255);
+        SDL_RenderFillRects(r, over.data(), static_cast<int>(over.size()));
+        SDL_SetRenderDrawColor(r, dark.r, dark.g, dark.b, 255);
+        SDL_RenderFillRects(r, under.data(), static_cast<int>(under.size()));
+    }
+}
+
 void Effects::draw_air(SDL_Renderer* r, const ViewXf& xf) const {
     for (const Mark& m : puffs_) {
         const float left = 1.0f - m.age / kPuffS;
         fill_ground_disc(r, xf, m.x, m.y, m.age * 6.0f, m.size + m.age * 4.0f,
                          SDL_FColor{0.80f, 0.70f, 0.52f, 0.85f * left});
     }
-    // Smoke and fuel spray trailing damaged planes: they swell, rise a little and fade.
-    for (const Mark& m : smoke_) {
-        const float life = m.kind == Trail::Spray ? kSprayS : kSmokeS;
-        const float t = m.age / life;
-        SDL_FColor c{0.58f, 0.58f, 0.56f, 0.55f * (1.0f - t)};
-        if (m.kind == Trail::Black) {
-            c = SDL_FColor{0.12f, 0.11f, 0.10f, 0.7f * (1.0f - t)};
-        } else if (m.kind == Trail::Spray) {
-            c = SDL_FColor{0.86f, 0.89f, 0.93f, 0.45f * (1.0f - t)};
-        }
-        fill_ground_disc(r, xf, m.x, m.y, m.z + t * 6.0f, m.size * (1.0f + 1.5f * t), c);
-    }
+    draw_ribbons(r, xf);
     for (const Mark& m : booms_) {
         const float t = m.age / kBoomS; // 0..1
         if (t < 0.25f) {

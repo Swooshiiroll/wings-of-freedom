@@ -11,9 +11,9 @@ The first playable build. Choose the US or Germany and fly a pre-war fighter ove
 square of farmland, north straight up.
 
 - **Your aircraft tree:** P-12E, P-26A and P-36A (US) or Ar 65E, He 51B and Bf 109B (Germany),
-  with their real stats. You start in the first and earn the others, and six upgrades for each.
-- **Points** from kills and destroyed flak count only if you get home off the south edge, with
-  bonuses for your plane's condition and the waves you flew.
+  with their real stats. You start in the first and earn the others, and ten upgrades for each.
+- **Points** from kills and destroyed flak are banked each time you land (fly off the south edge),
+  with bonuses for how damaged you got home and the waves you flew; then take off again.
 - **Enemy fighters** in waves, growing up their own tree. The next waits until you've dealt with
   the last (or call it after 3 minutes).
 - **Enemy bombers** every 3rd wave, heading for your base, with gunners and later escorts.
@@ -21,8 +21,8 @@ square of farmland, north straight up.
 - **Flying:** throttle, climb and dive, stalls, fuel, a 30,000 ft ceiling, damage part by part.
 - **A cockpit dashboard**, and a pause menu with key rebinding and aim options.
 
-**Keys:** A/D turn, W dive, S climb, Shift/Ctrl throttle, F guns, Space bombs, Tab switch heavy
-weapon, N next wave (when offered), T next target, Esc menu. **Updating:** run `update-game.cmd` (Windows) or `update-game.sh` (Linux, Steam
+**Keys:** Left/Right turn, Up dive, Down climb, Shift/Ctrl throttle, Space maneuver, Z guns, X bombs, C switch
+heavy weapon, F fire extinguisher, N next wave (when offered), T next target, P SOS, + / - zoom, Esc menu. **Updating:** run `update-game.cmd` (Windows) or `update-game.sh` (Linux, Steam
 Deck) in the game's folder.
 
 The lines below are in the order built; later ones replace earlier ones.
@@ -33,6 +33,62 @@ The lines below are in the order built; later ones replace earlier ones.
 - `design/planes.md`: real planes, nations and eras; the v0.1 roster (P-26A, He 51B, B-10B, He 111B-2) with sources and the scale; `game.md` and `flight.md` reworked to match (30,000 ft ceiling with the ground zooming out, guns by calibre, twin engines, choosing your nation).
 
 ### Added
+- Hits go where you aim: from a side, a round hits what it crosses (engine, cockpit, fuselage or tail); from ahead or astern it can hit the tail and finds the engine far more often; a round on a wing may miss it for the fuselage or engine. Enemy engines are weaker (25 on fighters) and tails tougher (30 on fighters).
+- Training developer keys: the number pad damages single parts (8 engine, 4/6 wings, 5 fuselage, 2 tail, 0 pilot).
+- Engines catch fire by chance (50% when first badly hit; a destroyed engine is shot out), fires reach the wings and burn the fuselage faster, limp mode gives 35% power, number pad 9 starts a fire in training, and a hit out on a wing damages the wing 80% of the time. `tuning.txt` is format 14.
+- A stall loses height as soon as the climb rate passes zero, even with the nose still up; rolling shows a pose every 15 degrees at an even pace; and Hard auto-targeting lets go the moment you press away from the target.
+- Cockpit: the damage diagram cracks in flight, stuck gauges hold still, and the RPM gauge idles at its first notch. Training's base panel says only AT BASE, and the runway warning also pops up over the game.
+- New wording: ENGINE DESTROYED, TAIL CUT LOOSE, LEFT or RIGHT WING CUT OFF, and PLANE BURNED DOWN when fire is what brought a plane down.
+- Smoke and fuel spray trail as dithered pixel ribbons, thicker and longer-lasting, in place of soft see-through discs.
+- Fire is painted on the burning plane and animated, creeping back toward the cockpit, with scorch marks left until repaired, in place of discs drawn over every plane.
+- Limp mode gives 50% power.
+- Fixed: the fuel trail starts as a thread and thickens as the fuselage is holed worse. `tuning.txt` is format 15.
+- Gliding is easier: with the engine stopped the plane has half the drag, and hands off it settles into a glide that holds its best gliding speed.
+- Cracked gauges cut out from 25% damage (was 35%) and can stick from 50% (was 60%). `tuning.txt` is format 16.
+- A mid-air collision that brings a plane down says COLLISION, also when you survive the impact and its damage takes your tail or wing off (it read TAIL CUT LOOSE).
+- A stall tips the nose forward twice as fast. `tuning.txt` is format 18.
+- Less drag: level flight needs a third of full power (it took about half), speed bleeds off more slowly, and top speed and climb are unchanged. Limp mode gives 35% of a healthy engine, whatever the damage, enough to hold level. `tuning.txt` is format 19.
+- Turning follows the bank: the plane rolls into a turn and out of it, and reversing passes through level first.
+- Flying is built around stall speed: hands off at low or no power the nose stays level and then sinks gently just above the stall instead of stalling (engine stopped: 7 to 8 forward per 1 down); turns raise the stall speed (7% in a turn, 41% in a tight one); the STALL light flashes and the view shakes from 10 mph above it; and a stall drops more softly. `tuning.txt` is format 20.
+- The airspeed dial marks your stall speed: a red arc up to it and amber just above, moving up in turns.
+- A **Flaps** upgrade (400 points) for the P-12E, P-26A, Ar 65E and He 51B: they cut the stall speed by 11% at any speed, with nothing to press. The P-36A and Bf 109B had them from the factory. The P-26A now stalls at 79 mph without them (70 with).
+- Fixed: Hard auto-targeting takes hold again while you steer onto a target; hold a key away from the target to take the plane back.
+- What's hidden on the plane screen is now shaped like the real thing, with depth to it, at its true size.
+- Planes going down spin more gently, winding up as they go; they arc down under their own momentum and point the way they're seen to travel. A lost wing spirals; a lost tail tumbles and swings round. `tuning.txt` is format 20.
+- A lost wing now drifts toward that side instead of spiralling. A lost tail twists left or right, either way, and its flip has fewer animation steps. `tuning.txt` is format 22.
+- What's hidden on the plane screen now has its own cockpit. The controls menu has a new key for it: Radar range (V).
+- Hold Space while turning for a tighter turn: 50% faster with a harder bank, at the cost of speed.
+- The bomb sight's ring now lies flat on the ground instead of facing the screen.
+- When your locked enemy is shot down, the lock moves to the closest enemy (it used to take the one nearest your nose).
+- Hard auto-targeting lets go while you turn, dive or climb (and takes hold again a second after you stop); your throttle keys take the throttle back. The option is now called Targeting aid, and the dial reads LEAD OFF when it's off.
+- Tiered upgrades share one row (Fire suppression, Ammo boxes) with a mark per tier, and the ammunition tiers now give +50% each (double with both).
+- The engine upgrade is stronger: +10% top speed and +13% climb (was +6% and +10%). `tuning.txt` is format 12.
+- When your engine stops, the message strip says why (tank ruptured, out of fuel, shot out, burned out), and a crash afterwards keeps the reason.
+- In the hangar, choosing or buying a plane moves the cursor straight to Fly.
+- The bomb sight is a white ring instead of a red crosshair.
+- Escalation no longer has the F2 practice targets, and the developer keys F4-F7 (bomb marker, taking hits, repair) now work only in Training.
+- The runway timer dial is as big as the tachometer and sits opposite it, with its lamp between the two.
+- Two ammunition upgrades: Larger ammo boxes (+50% rounds for your guns) and Extra ammo boxes (double in all).
+- Escalation runs go on after you fly home: you land, are fully serviced, shop for upgrades and take off again, and points are banked at every landing with a bonus for how damaged you got home. The runway then closes for 2 minutes (a new timer dial and lamp); P sends an SOS that opens it and calls four fighters to cover you. `tuning.txt` is format 10: an older one is kept as `tuning-format9.txt`.
+- A plane you shoot down loses its arrow straight away, instead of keeping it while it falls.
+- The cockpit shows damage: cracked gauges that jitter, cut out and stick, bullet holes and torn metal on the panel, and when you're shot down a shattered canopy you can see through and a wrecked dashboard. Options: Cockpit damage (Full, Looks only, Off). `tuning.txt` format 9.
+- Shot down, the message strip now behaves like a broken LCD: its words jitter left and right, double, tear and flicker.
+- Something is hidden on the plane screen. The ground also keeps shrinking above 30,000 ft for planes that can go higher. `tuning.txt` format 17.
+- The RPM gauge now swings its whole range with the throttle: closed on the first tick, wide open on the last.
+- Options has a new Display page: zoom (the play area now starts one step further out; + and - change it in flight), fullscreen (remembered), units (moved there), a frame rate counter and VSync.
+- The airspeed dial reads to 600 mph (1,000 km/h), so fast dives no longer peg it at 300 mph.
+- Damage you can see: wings show bullet holes and then torn pieces, a holed fuselage leaks fuel (more as it worsens), engines smoke from a third gone and flame while on fire.
+- Engine fire: a badly hit engine catches, burns out in 20 s and spreads. Dive fast to blow it out, or press F: the standard extinguisher leaves the engine in limp mode. New upgrades: Fire suppression (no limp mode) and Second bottle. Burning enemy fighters dive to put theirs out.
+- New keys: arrows fly (Up dives, Down climbs), Z guns, X bombs, C switch heavy weapon; saved key bindings are replaced once. The next-wave offer is on the message bar, not a pop-up.
+- Auto-targeting (Options: Off, Slight, Hard; off to start): with the targeting gauge's enemy in gun reach and nearly lined up, your plane steers onto the aim point; Hard also works the throttle to follow. The brackets turn amber and the gauge reads AUTO while it holds. With the gauge off, its dial now stays and reads TARGETING OFF. `tuning.txt` format 8.
+- The damage diagram shades each part smoothly from green through yellow and orange to red as it's hit, so every hit shows; the PILOT light too. A destroyed part stays, in grey.
+- Fixed: two enemies that crash into each other now both count as your kills (and the message says how many went down).
+- A title screen: Campaign (Escalation), Multiplayer (in development), Training, Options and Exit. The nation screen is now a tab on the plane screen (remembered), whose columns Left/Right swap. Training starts from the title on the same screen with everything free, then Training Options. The pause menu has Main menu.
+- Wings are part of the target (yours and enemies'): rounds that cross them hit, and a round out to one side strikes that wing (or a twin's engine there), so you can aim to shoot a wing off. The targeting gauge's would-hit light allows for them.
+- Fixed: stalling with the engine off or throttled back could leave a plane hanging in the air (the P-36A and Bf 109B), or never recovering. Every plane now falls, picks up speed and recovers.
+- Fixed: clicking a menu value's < arrow now goes to the previous choice (it went to the next).
+- The message strip says how a plane was downed: yours as you go down, and each enemy as you get it.
+- Planes crash according to what was hit: an enemy with no engine left noses slowly over (your own plane still glides home), a lost wing rolls you into a dive, a lost tail tumbles end over end, a killed pilot dives slowly rolling. An enemy counts as your kill as it starts to fall. `tuning.txt` is format 7: an older one is kept as `tuning-format6.txt`.
 - The dashboard is redrawn in the game's pixel style (480 x 80, the same layout): needles and the compass card drawn as pixel lines, short light names (STL, ENG, FUEL, EDGE, DWN, BLST), the damage diagram's body filled with the fuselage's colour and a PILOT light for wounds. One size: the Dashboard size option is gone. The design file is now a 480 x 80 layered PSD.
 - Fixed the dashboard's needles and compass card smearing off their dials on Linux.
 - A new dashboard design, drawn from art at screen resolution: the targeting dial in the middle, warning lights, the bomb lights in a row after BOMBS, one panel for both nations with each nation's dial numbers. Medium is now the default size (change a saved Large in Options; large cuts off the ends for now). Art lives in `assets/dashboard` (files in `custom/dashboard` take their place); `tools/dashboard-art` makes it from a design file. Screenshots (`--shot`) are 1920 x 1080.
@@ -58,8 +114,10 @@ The lines below are in the order built; later ones replace earlier ones.
 - v0.1 window and camera: 480x270 pixel art at whole-number scales (more world on uneven screens), the isometric farmland, and a camera that follows a stand-in plane; live tuning file and screenshot tools.
 - Project set up: CI (check, unit tests, test build), tag releases, issue and pull request templates.
 - Board and workflow page links.
-- Fixed: clicking a menu value's < arrow now goes to the previous choice (it went to the next).
-- Fixed: stalling with the engine off or throttled back could leave a plane hanging in the air (the P-36A and Bf 109B), or never recovering. Every plane now falls, picks up speed and recovers.
-- A title screen: Campaign (Escalation), Multiplayer (in development), Training, Options and Exit. The nation screen is now a tab on the plane screen (remembered), whose columns Left/Right swap. Training starts from the title on the same screen with everything free, then Training Options. The pause menu has Main menu.
-- The airspeed dial reads to 600 mph (1,000 km/h), so fast dives no longer peg it at 300 mph.
-- The RPM gauge now swings its whole range with the throttle: closed on the first tick, wide open on the last.
+- The Space turn is now called **Maneuver**, and while you hold it the plane rolls twice as fast, so swapping sides is quicker. `tuning.txt` is format 23.
+- A fourth Auto-leveling choice, **Assist + Glide**: like Assisted, and when you're slow or the engine stops it takes the nose from any angle and flies the gentle glide.
+- The airspeed dial's red and amber stall marks are half as thick.
+- Damage from your own bombs, and any fire they start, no longer affects the landing bonus.
+- Needle wag: the airspeed and climb needles, the compass card, the turn needle and the slip ball lag a change, swing past it and settle, and sway slowly and smoothly with the revs and the airspeed. **Options > Display > Needle wag** turns it off. `tuning.txt` is format 26 (`look.wag_*`).
+- The status lamps (STL, ENG, FUEL, EDGE, DWN, BLST) are flat 15x6 bars with a brass rim, and the runway (SOS) lamp is a bigger, 12 px bulb. The FUEL lamp (and the jet's FUEL LOW) comes on below 20% fuel, where the gauge's red mark ends (was 15%).
+- The FUEL lamp blinks while the fuel is leaking: once a second at the smallest leak, up to six a second at the worst (a sealed tank leaks, and blinks, slower). Low fuel without a leak keeps it on steadily. The jet's warnings list FUEL LEAK. `tuning.txt` is format 26 (`look.fuel_blink_*`).

@@ -3,7 +3,12 @@
 #include "core/camera.hpp"
 #include "core/view_xf.hpp"
 
+#include <algorithm>
+#include <array>
+#include <cstdlib>
 #include <numbers>
+#include <string>
+#include <utility>
 #include <vector>
 
 #include <doctest/doctest.h>
@@ -107,4 +112,64 @@ TEST_CASE("Enemies in about the same direction share one arrow, marked higher, l
     CHECK(groups[2].nearest == 2u);
     CHECK(groups[2].mark == HeightMark::Level);
     CHECK(group_arrows({}, 0.45f, 20.0f).empty());
+}
+
+TEST_CASE("The play area zooms out by whole scales below the view's, above the dashboard") {
+    const auto at = [](int w, int h, Zoom z) { return fit_world(fit_view(w, h), w, 80, z); };
+    // 1080p: 4x as before, then 3x and 2x; the 760 px above the dashboard.
+    CHECK(at(1920, 1080, Zoom::Close) == ViewFit{4, 480, 190});
+    CHECK(at(1920, 1080, Zoom::Medium) == ViewFit{3, 640, 254});
+    CHECK(at(1920, 1080, Zoom::Far) == ViewFit{2, 960, 380});
+    CHECK(at(2560, 1440, Zoom::Close) == ViewFit{5, 512, 208});
+    CHECK(at(2560, 1440, Zoom::Medium) == ViewFit{4, 640, 260});
+    CHECK(at(1280, 800, Zoom::Medium) == ViewFit{1, 1280, 640}); // Steam Deck
+    CHECK(at(1280, 800, Zoom::Far) == ViewFit{1, 1280, 640});    // no further out than 1x
+    CHECK(at(480, 270, Zoom::Far) == ViewFit{1, 480, 190});
+    // Close is the view itself above the dashboard, whatever the window.
+    for (const auto& [w, h] : {std::pair{1366, 768}, std::pair{1440, 810}, std::pair{3840, 2160}}) {
+        const ViewFit view = fit_view(w, h);
+        const ViewFit world = at(w, h, Zoom::Close);
+        CHECK(world == ViewFit{view.scale, view.w, view.h - 80});
+    }
+}
+
+TEST_CASE("Zoom steps stop at both ends, and have names") {
+    CHECK(zoom_step(Zoom::Medium, -1) == Zoom::Close);
+    CHECK(zoom_step(Zoom::Close, -1) == Zoom::Close);
+    CHECK(zoom_step(Zoom::Medium, 1) == Zoom::Far);
+    CHECK(zoom_step(Zoom::Far, 1) == Zoom::Far);
+    Zoom z = Zoom::Close;
+    CHECK(parse_zoom("far", z));
+    CHECK(z == Zoom::Far);
+    CHECK(std::string(zoom_name(z)) == "far");
+    CHECK_FALSE(parse_zoom("huge", z));
+}
+
+TEST_CASE("A ring on the ground: half as high as it's wide, shrinking with the ground") {
+    CHECK(ground_ring_size(6.0f, 1.0f, 5) == RingSize{8, 4});
+    CHECK(ground_ring_size(6.0f, 0.8f, 5) == RingSize{7, 4});  // the usual height
+    CHECK(ground_ring_size(6.0f, 0.25f, 5) == RingSize{5, 3}); // from the ceiling: still seen
+    for (const auto& [w, h] : {std::pair{8, 4}, std::pair{7, 4}, std::pair{5, 3}}) {
+        const auto ring = ellipse_outline(w, h);
+        const auto has = [&ring](int x, int y) {
+            return std::find(ring.begin(), ring.end(), std::array{x, y}) != ring.end();
+        };
+        CHECK(has(w, 0));
+        CHECK(has(-w, 0));
+        CHECK(has(0, h));
+        CHECK(has(0, -h));
+        CHECK_FALSE(has(0, 0)); // hollow
+        for (const auto& [x, y] : ring) {
+            CHECK(std::abs(x) <= w);
+            CHECK(std::abs(y) <= h);
+            CHECK(has(-x, y));
+            CHECK(has(x, -y));
+            // Unbroken: each pixel touches at least two others of the ring.
+            int touching = 0;
+            for (const auto& [u, v] : ring) {
+                touching += std::abs(u - x) <= 1 && std::abs(v - y) <= 1 && (u != x || v != y);
+            }
+            CHECK(touching >= 2);
+        }
+    }
 }

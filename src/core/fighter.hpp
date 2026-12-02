@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+
 #include <vector>
 
 #include "core/body.hpp"
@@ -31,6 +32,7 @@ struct Block {
     std::array<Vec3, 8> corners{};
     Rgb8 colour{};
     Part part = Part::Fuselage;
+    bool detail = false; // only for looks: left off the dashboard's damage wireframe
 };
 
 // An upright box.
@@ -56,6 +58,12 @@ struct Block {
 [[nodiscard]] std::vector<Block> p36_model();
 [[nodiscard]] std::vector<Block> bf109_model();
 
+// The Lockheed Martin F-22A (the secret plane), shaped from a three-view of the real one at its
+// true size: swept diamond wings, six-sided tailplanes, canted fins, a chined nose, a gold bubble
+// canopy, a deep body with parallelogram intakes, and two glowing nozzles. Flat greys with a dark
+// belly, like the other fighters. About 35 u across and 49 u long.
+[[nodiscard]] std::vector<Block> f22_model();
+
 // The bombers (design/flight.md, Bombers), twin-engined and about twice a fighter across: the B-6A
 // biplane, the Do 23G with its spatted gear, the B-10B and the He 111B with its rounded wings.
 [[nodiscard]] std::vector<Block> b6_model();
@@ -65,7 +73,8 @@ struct Block {
 
 // A model's sprite cell, in fighter cells: bombers need twice the width.
 [[nodiscard]] constexpr int model_cells(ModelId id) noexcept {
-    return id == ModelId::B6 || id == ModelId::Do23 || id == ModelId::B10 || id == ModelId::He111
+    return id == ModelId::B6 || id == ModelId::Do23 || id == ModelId::B10 || id == ModelId::He111 ||
+                   id == ModelId::F22
                ? 2
                : 1;
 }

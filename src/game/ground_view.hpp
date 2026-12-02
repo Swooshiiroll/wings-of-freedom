@@ -20,7 +20,11 @@ class GroundView {
   public:
     static constexpr int kTile = 128;
 
-    explicit GroundView(SDL_Renderer* renderer) noexcept : renderer_(renderer) {}
+    // With a `step` of 2 or more it takes every step-th iso pixel, for ground seen from very high:
+    // draw() then works in those coarser pixels.
+    explicit GroundView(SDL_Renderer* renderer, int step = 1) noexcept
+        : renderer_(renderer), step_(step) {}
+    [[nodiscard]] int step() const noexcept { return step_; }
     ~GroundView();
     GroundView(const GroundView&) = delete;
     GroundView& operator=(const GroundView&) = delete;
@@ -31,6 +35,8 @@ class GroundView {
     // Draws the ground into the current render target, for a view whose top-left is the iso pixel
     // `origin`, and makes a couple of the tiles just outside it ready for when they scroll in.
     void draw(PixelPt origin, int view_w, int view_h);
+    // Makes up to `budget` of the tiles an area will need, ahead of its first drawing.
+    void warm(PixelPt origin, int view_w, int view_h, int budget);
 
     [[nodiscard]] int cached() const noexcept { return static_cast<int>(tiles_.size()); }
 
@@ -46,6 +52,7 @@ class GroundView {
     void bake(SDL_Texture* texture, int tx, int ty);
 
     SDL_Renderer* renderer_;
+    int step_;
     GroundParams params_;
     std::uint64_t seed_ = 0;
     std::unordered_map<std::uint64_t, Tile> tiles_;

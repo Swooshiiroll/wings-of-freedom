@@ -36,8 +36,18 @@ int upgrade_price(Upgrade u, const Prices& p) noexcept {
         return p.armour;
     case Upgrade::Bombs:
         return p.bombs;
+    case Upgrade::Suppression:
+        return p.suppression;
+    case Upgrade::Bottle:
+        return p.bottle;
+    case Upgrade::Ammo:
+        return p.ammo;
+    case Upgrade::Ammo2:
+        return p.ammo2;
     case Upgrade::Sight:
         return p.sight;
+    case Upgrade::Flaps:
+        return p.flaps;
     }
     return 0;
 }
@@ -60,8 +70,21 @@ BuyState upgrade_state(const NationProgress& n, int step, Upgrade u, const Price
     if (!valid_step(step) || !n.planes[static_cast<std::size_t>(step)].owned) {
         return BuyState::Locked;
     }
+    // A tree's step whose fighters left the factory with flaps has nothing to buy (both nations'
+    // third).
+    const auto factory = [step](Nation nation) {
+        return factory_flaps(fighter_tree(nation)[static_cast<std::size_t>(step)]);
+    };
+    if (u == Upgrade::Flaps && factory(Nation::US) && factory(Nation::Germany)) {
+        return BuyState::Owned;
+    }
     if (has_upgrade(n.planes[static_cast<std::size_t>(step)].upgrades, u)) {
         return BuyState::Owned;
+    }
+    Upgrade first{};
+    if (upgrade_needs(u, first) &&
+        !has_upgrade(n.planes[static_cast<std::size_t>(step)].upgrades, first)) {
+        return BuyState::Locked; // it goes on top of another
     }
     return n.points >= upgrade_price(u, p) ? BuyState::Open : BuyState::TooDear;
 }

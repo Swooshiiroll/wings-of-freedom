@@ -41,12 +41,29 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
     return "?";
 }
 
+[[nodiscard]] const char* auto_targeting_label(const Settings& s) noexcept {
+    if (!s.targeting) {
+        return "Off (needs aid)";
+    }
+    switch (s.auto_targeting) {
+    case AutoTargeting::Off:
+        return "Off";
+    case AutoTargeting::Slight:
+        return "Slight";
+    case AutoTargeting::Hard:
+        return "Hard";
+    }
+    return "?";
+}
+
 [[nodiscard]] const char* level_label(AutoLevel level) noexcept {
     switch (level) {
     case AutoLevel::On:
         return "On";
     case AutoLevel::Assisted:
         return "Assisted";
+    case AutoLevel::AssistGlide:
+        return "Assist + Glide";
     case AutoLevel::Off:
         return "Off";
     }
@@ -76,6 +93,9 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
 
 // A plane's name without its maker: "P-12E", "He 51B".
 [[nodiscard]] std::string short_name(PlaneId id) {
+    if (plane_type(id).secret) {
+        return "F-22A RAPTOR"; // "Lockheed Martin" is two words of maker
+    }
     const std::string_view name = plane_type(id).name;
     const auto space = name.find(' ');
     return std::string(space == std::string_view::npos ? name : name.substr(space + 1));
@@ -198,9 +218,10 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
     if (m.page == MenuPage::Options) {
         switch (m.row) {
         case kOptionsAutoLevel:
-            return s.auto_level == AutoLevel::On         ? "The nose levels when you let go"
-                   : s.auto_level == AutoLevel::Assisted ? "Levels when let go near level"
-                                                         : "The nose stays where you leave it";
+            return s.auto_level == AutoLevel::On            ? "The nose levels when you let go"
+                   : s.auto_level == AutoLevel::Assisted    ? "Levels when let go near level"
+                   : s.auto_level == AutoLevel::AssistGlide ? "Assisted, and glides when slow"
+                                                            : "The nose stays where you leave it";
         case kOptionsYourAim:
             return aim_hint(s.your_aim, w);
         case kOptionsEnemyAim:
@@ -210,8 +231,16 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
                                 : "Enemies pass through you (not each other)";
         case kOptionsTargeting:
             return "A dial to line up on enemies (T: next)";
-        case kOptionsUnits:
-            return "Arrows and banners (gauges keep theirs)";
+        case kOptionsAutoTargeting:
+            return !s.targeting ? "Turn the targeting aid on to use it"
+                   : s.auto_targeting == AutoTargeting::Slight
+                       ? "A gentle pull onto a lined-up enemy"
+                   : s.auto_targeting == AutoTargeting::Hard ? "Holds your aim; steer to take over"
+                                                             : "You do all the aiming";
+        case kOptionsCockpit:
+            return s.cockpit == CockpitMode::Full        ? "Hits mark the panel and upset gauges"
+                   : s.cockpit == CockpitMode::LooksOnly ? "Marks only: gauges read true"
+                                                         : "No marks (shot down still shows)";
         default:
             break;
         }
@@ -220,14 +249,40 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
     if (m.page == MenuPage::Controls) {
         return "Enter: rebind   Delete: clear   Esc: back";
     }
+    if (m.page == MenuPage::Display) {
+        switch (m.row) {
+        case kDisplayZoom:
+            return "The play area (+ and - in flight)";
+        case kDisplayFullscreen:
+            return "F11 does the same";
+        case kDisplayUnits:
+            return "Arrows and banners (gauges keep theirs)";
+        case kDisplayVsync:
+            return "Off: less input lag, may tear";
+        case kDisplayWag:
+            return "Springy, quivering dashboard needles";
+        default:
+            return "Left/Right: change   Esc: back";
+        }
+    }
     if (m.page == MenuPage::Pause && m.confirm_main) {
-        return "This run's points are lost. Press again";
+        return "Unbanked points are lost. Press again";
+    }
+    if (m.page == MenuPage::Base) {
+        return m.training      ? ""
+               : m.sos_landing ? "SOS landing: service only, no shop"
+                               : "The battle waits for you";
+    }
+    if (m.page == MenuPage::Shop) {
+        return m.shop_note;
     }
     if (m.page == MenuPage::Training) {
         return training_hint(training_item(m, m.row));
     }
     if (m.page == MenuPage::Upgrades) {
-        return "Enter: fit or remove   Esc: back";
+        return m.row < kUpgradesBack && upgrade_row(m.row).count > 1
+                   ? "Left/Right: change tier   Esc: back"
+                   : "Enter: fit or remove   Esc: back";
     }
     return "Esc: resume";
 }
@@ -259,32 +314,66 @@ void row_text(const Menu& m, const Settings& s, int i, std::string& label, std::
             label = "Quit game";
             break;
         }
+    } else if (m.page == MenuPage::Base) {
+        label = i == kBaseTakeOff ? "Take off"
+                : m.training      ? "Leave training"
+                : i == kBaseShop  ? (m.sos_landing ? "Shop (closed after an SOS)" : "Shop")
+                                  : "Stand down";
+    } else if (m.page == MenuPage::Shop) {
+        const auto row = static_cast<std::size_t>(i);
+        if (i >= kShopBack) {
+            label = "Back";
+        } else if (row < m.shop_labels.size() && row < m.shop_values.size()) {
+            label = m.shop_labels[row];
+            value = i == m.shop_confirm ? "PRESS AGAIN" : m.shop_values[row];
+        }
     } else if (m.page == MenuPage::Training) {
         training_row(m, s, training_item(m, i), label, value);
     } else if (m.page == MenuPage::Upgrades) {
         if (i < kUpgradesBack) {
-            const auto u = static_cast<Upgrade>(i);
-            label = upgrade_info(range_plane(s.range, m.home), u).label;
-            value = on_off(has_upgrade(s.range.upgrades, u));
+            label = upgrade_row_name(range_plane(s.range, m.home), i);
+            value = upgrade_row(i).tiers[0] == Upgrade::Flaps &&
+                            factory_flaps(range_plane(s.range, m.home))
+                        ? std::string("Factory")
+                    : upgrade_row(i).count > 1
+                        ? tier_marks(s.range.upgrades, i)
+                        : std::string(on_off(tiers_fitted(s.range.upgrades, i) > 0));
         } else {
             label = "Back";
         }
-    } else if (m.page == MenuPage::Options) {
-        label = i == kOptionsControls     ? "Controls"
-                : i == kOptionsAutoLevel  ? "Auto-leveling"
-                : i == kOptionsYourAim    ? "Your gun aim"
-                : i == kOptionsEnemyAim   ? "Enemy gun aim"
-                : i == kOptionsCollisions ? "Mid-air collisions"
-                : i == kOptionsTargeting  ? "Targeting gauge"
-                : i == kOptionsUnits      ? "Units"
-                                          : "Back";
-        value = i == kOptionsAutoLevel    ? level_label(s.auto_level)
-                : i == kOptionsYourAim    ? aim_label(s.your_aim)
-                : i == kOptionsEnemyAim   ? aim_label(s.enemy_aim)
-                : i == kOptionsCollisions ? (s.collisions ? "On" : "Off")
-                : i == kOptionsTargeting  ? (s.targeting ? "On" : "Off")
-                : i == kOptionsUnits      ? units_label(s.units)
+    } else if (m.page == MenuPage::Display) {
+        constexpr std::array<const char*, kDisplayRows> kLabels = {
+            "Zoom", "Fullscreen", "Units", "Frame rate", "VSync", "Needle wag", "Back"};
+        constexpr std::array<const char*, kZooms> kZoomLabels = {"Close", "Medium", "Far"};
+        label = kLabels[static_cast<std::size_t>(i)];
+        value = i == kDisplayZoom         ? kZoomLabels[static_cast<std::size_t>(s.zoom)]
+                : i == kDisplayFullscreen ? on_off(s.fullscreen)
+                : i == kDisplayUnits      ? units_label(s.units)
+                : i == kDisplayFps        ? on_off(s.show_fps)
+                : i == kDisplayVsync      ? on_off(s.vsync)
+                : i == kDisplayWag        ? on_off(s.needle_wag)
                                           : "";
+    } else if (m.page == MenuPage::Options) {
+        label = i == kOptionsControls        ? "Controls"
+                : i == kOptionsCockpit       ? "Cockpit damage"
+                : i == kOptionsDisplay       ? "Display..."
+                : i == kOptionsAutoLevel     ? "Auto-leveling"
+                : i == kOptionsYourAim       ? "Your gun aim"
+                : i == kOptionsEnemyAim      ? "Enemy gun aim"
+                : i == kOptionsCollisions    ? "Mid-air collisions"
+                : i == kOptionsTargeting     ? "Targeting aid"
+                : i == kOptionsAutoTargeting ? "Auto-targeting"
+                                             : "Back";
+        constexpr std::array<const char*, kCockpitModes> kCockpitLabels = {"Full", "Looks only",
+                                                                           "Off"};
+        value = i == kOptionsCockpit         ? kCockpitLabels[static_cast<std::size_t>(s.cockpit)]
+                : i == kOptionsAutoLevel     ? level_label(s.auto_level)
+                : i == kOptionsYourAim       ? aim_label(s.your_aim)
+                : i == kOptionsEnemyAim      ? aim_label(s.enemy_aim)
+                : i == kOptionsCollisions    ? (s.collisions ? "On" : "Off")
+                : i == kOptionsTargeting     ? (s.targeting ? "On" : "Off")
+                : i == kOptionsAutoTargeting ? auto_targeting_label(s)
+                                             : "";
     } else {
         label = action                ? action_name(static_cast<Action>(i))
                 : i == kControlsReset ? "Reset to defaults"
@@ -315,17 +404,6 @@ std::string key_label(int scancode) {
     return name.substr(0, kKeyChars);
 }
 
-void draw_prompt(SDL_Renderer* r, const std::string& line, int view_w) {
-    const float w = static_cast<float>(line.size()) * kGlyph + 16.0f;
-    const SDL_FRect box{std::floor((static_cast<float>(view_w) - w) * 0.5f), 20.0f, w, 18.0f};
-    SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
-    colour(r, SDL_Color{18, 24, 32, 220});
-    SDL_RenderFillRect(r, &box);
-    colour(r, SDL_Color{200, 150, 70, 255});
-    SDL_RenderRect(r, &box);
-    text(r, box.x + 8.0f, box.y + 5.0f, line, SDL_Color{255, 236, 170, 255});
-}
-
 int menu_value_chars(const Menu& m, const Settings& s, int row) {
     if (row < 0 || row >= menu_rows(m.page, m.training, m.preflight)) {
         return 0;
@@ -351,17 +429,30 @@ void draw_menu(SDL_Renderer* r, const Menu& m, const Settings& s, const WeaponPa
     const SDL_FRect shade{0.0f, 0.0f, static_cast<float>(view_w), static_cast<float>(view_h)};
     colour(r, SDL_Color{0, 0, 0, 130});
     SDL_RenderFillRect(r, &shade);
-    const SDL_FRect panel{l.x - 8.0f, l.y - 28.0f, l.w + 16.0f,
-                          static_cast<float>(rows) * l.row_h + 52.0f};
+    // At base the sortie's report sits between the title and the rows.
+    const float above =
+        m.page == MenuPage::Base ? static_cast<float>(m.report.size()) * 10.0f + 4.0f : 0.0f;
+    const SDL_FRect panel{l.x - 8.0f, l.y - 28.0f - above, l.w + 16.0f,
+                          static_cast<float>(rows) * l.row_h + 52.0f + above};
     colour(r, SDL_Color{18, 24, 32, 232});
     SDL_RenderFillRect(r, &panel);
+    if (m.page == MenuPage::Base) {
+        float line = l.y - above;
+        for (const std::string& said : m.report) {
+            centred(r, view_w, line, said, plain);
+            line += 10.0f;
+        }
+    }
 
-    centred(r, view_w, l.y - 20.0f,
+    centred(r, view_w, l.y - 20.0f - above,
             m.page == MenuPage::Pause      ? (m.training ? "TRAINING - PAUSED" : "PAUSED")
             : m.page == MenuPage::Options  ? "OPTIONS"
+            : m.page == MenuPage::Display  ? "DISPLAY"
             : m.page == MenuPage::Training ? "TRAINING OPTIONS"
             : m.page == MenuPage::Upgrades ? "UPGRADES"
-                                           : "CONTROLS",
+            : m.page == MenuPage::Shop     ? "SHOP"
+            : m.page == MenuPage::Base ? (m.sos_landing && !m.training ? "SOS LANDING" : "AT BASE")
+                                       : "CONTROLS",
             title);
 
     for (int i = 0; i < rows; ++i) {
@@ -373,15 +464,26 @@ void draw_menu(SDL_Renderer* r, const Menu& m, const Settings& s, const WeaponPa
             colour(r, SDL_Color{70, 82, 104, 255});
             SDL_RenderFillRect(r, &bar);
         }
-        const SDL_Color c = lit ? title : plain;
-        const float ty = y + 3.0f;
+        const bool shut =
+            m.page == MenuPage::Base && m.sos_landing && !m.training && i == kBaseShop;
+        const SDL_Color c = shut ? dim : lit ? title : plain;
+        const float ty = y + (l.row_h < 12.0f ? 2.0f : 3.0f); // centred in a tight row
         std::string label;
         std::string value;
         row_text(m, s, i, label, value);
         text(r, l.x + 6.0f, ty, label, c);
         if (!value.empty()) {
-            const std::string shown = "< " + value + " >";
-            text(r, l.x + l.w - static_cast<float>(shown.size()) * kGlyph - 6.0f, ty, shown, c);
+            // A row that can't be changed just now has no arrows and is dimmed. The shop's
+            // values are prices and states: no arrows either.
+            const bool fixed =
+                m.page == MenuPage::Options && i == kOptionsAutoTargeting && !s.targeting;
+            const bool plain_value = fixed || m.page == MenuPage::Shop;
+            const auto row = static_cast<std::size_t>(i);
+            const bool dimmed = fixed || (m.page == MenuPage::Shop && row < m.shop_open.size() &&
+                                          !m.shop_open[row]);
+            const std::string shown = plain_value ? value : "< " + value + " >";
+            text(r, l.x + l.w - static_cast<float>(shown.size()) * kGlyph - 6.0f, ty, shown,
+                 dimmed ? dim : c);
         }
         if (action) {
             const KeyPair& keys = s.keys[static_cast<std::size_t>(i)];

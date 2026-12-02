@@ -59,15 +59,26 @@ shop, pilots, saving, other planes and eras, trucks and tanks, sound, gamepad, c
   - Past one of them, a **10 s countdown** starts: "Return to the battle area". Flying back inside
     stops it, and it starts again from 10 s the next time you leave. At 0 the plane
     **self-destructs**, and the run ends as "left the battle area".
-  - South is the way home. Leaving the south edge ends the run as "returned to base".
+  - South is the way home. Leaving the south edge lands you at base (`base.md`), or turns you
+    back while the runway is closed.
   - Enemy AI keeps its planes inside the map, except bombers, which leave by the south edge.
 - **Camera** (owner, 2026-11-27): your plane **stays near the middle** of the view above the
   dashboard. As you climb it rides up, at most **30 px** above the middle, while the shadow gap
   widens. The view looks a little ahead along your heading (**10 u**, at most about 15 px).
+- **Zoom** (owner, 2026-11-29): the play area is drawn at its own whole scale, by default one step
+  below the view's, so a third more of the world shows each way (`menus.md`, Display). The
+  dashboard, menus and text keep the view's scale.
 - **Screens that 270 doesn't divide evenly:** the largest whole-number scale is used. The space
   left over shows more of the world, and the HUD stays pinned to the screen edges.
 - **The window** opens at the largest whole multiple of 480x270 that fits the screen (1440x810 on
-  a 1080p screen). **F11** toggles fullscreen.
+  a 1080p screen). **F11** toggles fullscreen, which is remembered.
+
+**Maneuver** (owner, 2026-11-30; renamed from the tight turn and given quicker rolling,
+2026-12-01): holding Space with a turn turns **50% faster** and banks to **60°**, and bleeds speed
+off (about a quarter over a full circle at full throttle; turning slow you can stall). While it's
+held the plane also **rolls twice as fast**, so hard left to hard right takes about half a second
+(`flight.maneuver_roll`). A stalled wing can't. Without a turn Space only quickens the levelling
+out; climbing and diving are unchanged, and only players do it (`flight.tight_*`).
 
 ## Controls
 
@@ -75,15 +86,22 @@ Keyboard first. Every action can be rebound in the controls menu, and bindings a
 
 | Action | Default key |
 |---|---|
-| Turn left / right | A / D |
-| Dive / climb | W / S |
+| Turn left / right | Left / Right |
+| Maneuver: turn tighter and roll faster (held) | Space |
+| Dive / climb | Up / Down |
 | Throttle up / down | Shift / Ctrl |
-| Fire guns | F |
-| Release the selected heavy weapon (bombs; rockets and missiles on later planes) | Space |
-| Switch heavy weapon | Tab |
+| Fire guns | Z |
+| Release the selected heavy weapon (bombs; rockets and missiles on later planes) | X |
+| Switch heavy weapon | C |
+| Fire extinguisher (`damage.md`) | F |
+| Zoom the play area in / out | + / - |
 | Next wave (once it's offered; see Waves) | N |
 | Next target (the targeting gauge, `dashboard.md`) | T |
+| Radar range (the jet's radar, `jet_panel.md`) | V |
 | Pause menu | Esc |
+
+Arrows, Z, X and C since 2026-11-29 (owner): saved bindings of the old scheme were replaced once.
+The offer of the next wave shows on the dashboard's message strip.
 
 The front end turns keys into one **input command per tick** for the player's plane: turn, pitch,
 throttle change, fire guns, release heavy weapon, switch heavy weapon, call the next wave. AI
@@ -103,14 +121,23 @@ The simulation runs at a fixed **60 ticks per second**.
     can't go faster than that.
   - **How it's worked out** (so all of these numbers hold together):
     - Drag is a parasitic part that grows with speed squared, plus an induced part that shrinks
-      with it. The best glide below fixes both.
+      with it. For a propeller plane both are worked out from its top speed, its climb and the
+      share of full power that level flight needs at its easiest speed: **a third**
+      (`flight.level_power`; owner, 2026-12-01). So a third of the throttle holds level at
+      about 46% of top speed, half the throttle about 73%.
     - The propeller's thrust is full up to **110 u/s**, then falls as 1/speed, scaled by the
       throttle. Its power is set so that full throttle levels off at 150.
-- **Pitch:** W/S changes it at **60°/s** (bombers 30°/s), up to **±40°**. What happens when you let
+- **Pitch:** Up/Down changes it at **60°/s** (bombers 30°/s), up to **±40°**. What happens when you let
   go is your **auto-leveling** setting (owner, 2026-11-27):
-  - **On** (default): the nose eases back to level at the same rate.
-  - **Assisted:** only if you let go within **5°** of level (`flight.assist_zone_deg`); otherwise it
-    stays. A held key passes straight through.
+  - **On** (default): the nose eases back to level at the same rate, or, when slow, to the nose-down
+    angle that keeps off the stall (below).
+  - **Assisted:** only if you let go within **5°** of level (`flight.assist_zone_deg`) or of that
+    angle; otherwise it stays, until you're slow, when it takes hold of a nose left higher. A held
+    key passes straight through.
+  - **Assist + Glide** (owner, 2026-12-01): as Assisted, and when you're slow or the engine stops it
+    takes the nose from **any** angle, even a dive you left it in, and flies the gentle glide,
+    holding on until the nose is home. A fast, powered dive is left alone, and the pitch keys always
+    override.
   - **Off:** the nose stays where you leave it. A stall still drops it.
   Height changes at speed × sin(pitch)
   × **1/3** (`flight.height_share`; owner, 2026-11-27: climbing should take a while), climbing and
@@ -124,13 +151,34 @@ The simulation runs at a fixed **60 ticks per second**.
     150).
   - At best speed, a full circle takes about 3.6 s.
 - **Bank:** the plane banks **30°** into a turn and levels its wings after. It's for looks only.
+  Rolling shows a pose every **15°**, each for the same time (owner, 2026-11-30).
+- **Turning** (owner, 2026-12-01): the turn keys roll the plane, at **120°/s** to **30°** of bank,
+  and it turns as far as it's banked. So a turn starts and stops over about a quarter second, and
+  reversing one passes through level (about half a second). With Maneuver (Space) it rolls on to
+  **60°**, turning up to half as fast again. Auto-targeting leads the aim point to make up for the roll.
 - **Throttle:** 0-100% in steps while Shift/Ctrl is held, at **50% per second**.
-- **Stall:** below each plane's scaled real stall speed (the P-26A's **45 u/s**, about 70 mph)
-  until speed is 8 u/s above it again. Height is the safety margin.
-  - The nose drops on its own toward **-30°**, at **40°/s**.
+- **Stall speed** (owner, 2026-12-01: flying is built around it): each plane's scaled real stall
+  speed (the P-26A's **45 u/s**, about 70 mph), wings level.
+  - **Turns raise it**, by the real formula: times the square root of 1 / cos(bank). A normal turn
+    adds about 7%, a Maneuver (Space) turn 41%.
+  - **Hands off, you don't stall.** The nose stays level while speed bleeds off, then eases down
+    just enough to hold about **12 mph** (8 u/s, `scale.stall_margin_u_s`) above the stall speed, so
+    you sink gently, engine running or stopped. With power to spare you stay level
+    (`flight.sink_hold_deg`, `sink_max_deg`).
+  - **Warning:** from **10 mph** above it (`scale.stall_warn_mph`) the STALL light flashes and the
+    view shakes by a pixel.
+- **Stall:** below the stall speed, until 8 u/s above it again. You get there by holding climb, or by
+  turning hard when slow. Height is the safety margin.
+  - The nose drops on its own toward **-30°**, easing in over half a second to **60°/s**
+    (`flight.stall_nose_rate_deg_s`, `stall_ease_s`). Holding climb only slows that.
   - Turn and pitch control work at **30%**.
+  - **You fall** (owner, 2026-11-30): the climb rate drops at 70% of gravity's pull
+    (`flight.stall_fall_share`) wherever the nose points, so you lose height as soon as it passes
+    zero, nose up or not. It goes as far as a stalled plane with its nose 30° down. Holding climb
+    can't stop it. Flying again, it eases back to the nose.
   - Every plane recovers with no power: low-speed drag never exceeds 80% of gravity's pull along
-    the stalled nose, so it falls, picks up speed and flies again (fix, 2026-11-29).
+    the stalled nose, so it falls, picks up speed and flies again (fix, 2026-11-29). Let go after
+    recovering and you don't stall again.
 - **Ceiling:** above **30,000 ft (600 u)** the plane can't climb any further, and the nose is
   pushed back to level.
 - **A run starts** in the air near the middle of the south edge, heading north at **160 u**
@@ -142,16 +190,21 @@ The simulation runs at a fixed **60 ticks per second**.
 - A full tank lasts **8 minutes** (480 s) at full throttle in the P-26A, others in proportion to
   their real endurance. Burn scales with throttle, down to **30%** at idle. A climb to 30,000 ft
   costs about a quarter of it.
-- **Engine off** (fuel empty or engine destroyed): no thrust, so the plane **glides**. Best glide
-  is about **6 u forward per 1 u of height**, at **90 u/s**. Whether you get home depends on how
-  high you were.
+- **Engine off** (fuel empty or engine destroyed): no thrust, so the plane **glides** (owner,
+  2026-12-01: easy to glide).
+  - Every plane glides **12 u forward per 1 u of height** (`flight.engine_off_glide`) at its best
+    gliding speed, about 60% of top speed. Whether you get home depends on how high you were.
+  - **Hands off** it behaves as any slow plane (Stall speed, above): level while speed bleeds off,
+    then down gently just above the stall, **7 to 8 forward per 1 down** and no plane worse than 7
+    (`flight.engine_off_slow_glide`; owner, 2026-12-01). Dive a little to glide farther. The pitch
+    keys work as ever.
 
 ## Weapons
 
 - **Guns** fire with **F**, at any time.
-- **Heavy weapons** (bombs, rockets, missiles) are released with **Space**. **Tab** cycles through
+- **Heavy weapons** (bombs, rockets, missiles) are released with **X**. **C** cycles through
   the heavy weapons the plane carries.
-- The first fighter carries only bombs, so Tab has nothing to cycle in v0.1.
+- The first fighter carries only bombs, so C has nothing to cycle in v0.1.
 - The HUD shows the selected heavy weapon and what's left of each weapon.
 
 ### Guns
@@ -171,9 +224,11 @@ The simulation runs at a fixed **60 ticks per second**.
   its place.)*
 - **Every 3rd round is a tracer** (owner, 2026-11-26), drawn as a short streak. The others are
   invisible but hit all the same.
-- **Hitting a plane:** a round's path passes within **8 u** of it on the ground, and the round is
-  within the height rule's band there. Hits are tested along the whole path each tick, so fast
-  rounds can't skip through.
+- **Hitting a plane:** a round's path crosses its **body**, a box from its nose to its tail
+  reaching **4 u** either side, or its **wings** out to their tips (as its model has them), and the
+  round is within the height rule's band there (owner, 2026-11-30). Hits are tested along the
+  whole path each tick, so fast rounds can't skip through. Every plane, yours too. A lost wing
+  can't be hit. What it strikes is under "Where hits land".
 - **Strafing:** rounds that reach the ground hit ground targets within **6 u** of their edge.
 
 ### The height rule for gunnery (options menu)
@@ -199,7 +254,7 @@ forgiving|strict|auto` sets it for one run).
   below).
 - Each bomb falls from the plane's height and carries its speed, under g. From 120 u at 150 u/s,
   a bomb lands about 245 u ahead.
-- **Hold Space to ripple** (owner, 2026-11-26). One bomb drops at once, then one every **0.3 s**
+- **Hold X to ripple** (owner, 2026-11-26). One bomb drops at once, then one every **0.3 s**
   until you let go or run out. Tapping faster than that doesn't drop two at once.
 - Each burst leaves a **scorch mark that fades over 30 s** (owner).
 - **Blast radius 20 u**, **40 damage** at the centre, falling to 0 at the edge. The blast reaches
@@ -207,9 +262,11 @@ forgiving|strict|auto` sets it for one run).
 - **Bombing low is dangerous.** A bomb keeps the plane's speed, so a plane flying straight on is
   right above it when it lands. Drop from below 20 u and your own blast hits you: at 10 u, for
   20 damage. Those hits land as a flak burst's do.
+- The marker (the bomb sight upgrade) is a white ring **lying flat on the ground** round where a
+  bomb would land, so it shrinks with the ground as you climb (owner, 2026-11-29).
 - **No impact marker in v0.1** (it's a v0.2 upgrade). You aim by your shadow. A developer switch
-  (**F4**) turns the marker on for testing. It works the fall out with the same steps as the
-  simulation, so it's exact.
+  (**F4**, in Training only) turns the marker on for testing. It works the fall
+  out with the same steps as the simulation, so it's exact.
 
 ### Practice targets
 
@@ -219,7 +276,8 @@ Damage (PR 4) and enemies (PR 6) come after weapons, so there are practice targe
   use the fighter model, tinted orange-red.
 - **8 ground targets** (white and red bullseyes, 10 u across) sit along the way north.
 - Hits don't hurt them. They glow, and their hit count shows for 2 s. The dashboard's message strip shows the total.
-- Off at the start since enemies arrived. **F2** or `--targets` turns them on.
+- Not in play: the F2 switch is gone (owner, 2026-11-29). `--targets` still adds them for screenshots, and
+  Training's range has its own targets (`training.md`).
 
 ## Damage
 
@@ -227,28 +285,56 @@ Damage (PR 4) and enemies (PR 6) come after weapons, so there are practice targe
 
 | Part | HP | Damaged (gradual) | Destroyed |
 |---|---|---|---|
-| Engine | 40 | Top speed and acceleration fall, to **60%** at 1 HP | No thrust: glide home |
+| Engine | 40 (enemies **25**) | Top speed and acceleration fall, to **60%** at 1 HP | No thrust: your plane glides home; an enemy with no engine left falls (below) |
 | Left wing, right wing | 40 each | Turn rate falls, to **60%** at 1 HP; the weaker wing sets it. The plane doesn't pull to one side | The wing breaks off and the plane crashes |
-| Fuselage | 60 | Fuel leaks, growing to a full tank in **60 s** at 1 HP | All fuel is lost (glide home); then a **tail** of **20 HP** takes the hits, and losing it is a crash |
+| Fuselage | 60 | Fuel leaks, growing to a full tank in **60 s** at 1 HP | All fuel is lost (glide home); then the **tail** takes the hits |
+| Tail | 30 | Nothing until it's gone | The tail breaks off and the plane crashes |
 | Pilot | 3 wounds | | The third wound kills the pilot and the plane crashes |
 
 - **A pilot wound is 5 damage reaching the pilot** (owner, 2026-11-26, "parts matter").
-  - With 2-damage rounds, from ahead the engine fails or the pilot dies after about 40 rounds
-    (about 3.5 s on target).
-  - From behind it's about 75 rounds (the fuselage, then the tail).
+  - With 2-damage rounds, from ahead an enemy's engine fails after about 21 rounds, or its
+    pilot dies after about 38.
+  - Enemy engines have **5/8** of yours (owner, 2026-11-30): 25 on a fighter, and about 38 and
+    28 on the bombers. From behind, aiming at the middle, an enemy fighter's engine fails after
+    about 62 rounds, and its tail after about 60.
 - **The effects are gradual:** they grow smoothly as HP falls.
   - **Top speed and acceleration:** 60% + 40% × the engine's share of its HP.
   - **Turn rate:** 60% + 40% × the weaker wing's share.
   - **Leak:** (1 − the fuselage's share) of a full tank per 60 s.
-- **Going down** (owner, 2026-11-26): a lost wing, a lost tail or a killed pilot sends the plane
-  down out of control.
-  - It spins at **180°/s** toward a lost wing, nose at **-35°**, with the engine off and the
-    controls doing nothing.
-  - It trails heavy black smoke and explodes on the ground. The run ends then, as **SHOT DOWN** or
-    **PILOT KILLED**.
+- **Going down** (owner, 2026-11-26; each cause its own way, owner 2026-11-28; the arc, the slower
+  spin and the drawn nose, owner 2026-12-01): the engine off, the controls doing nothing, and the
+  path (course, speed, dive) flown apart from the attitude.
+  - **The path is an arc.** The plane keeps the speed and direction it had, and gravity bends the
+    path down by `(1 − lift) · g · cos(path) / speed`, never steeper than **-85°**. As ever, a
+    third of the dive becomes height (`planes.md`, Height): about 3.5 s from 8,000 ft, 9 s from
+    30,000 ft.
+
+  | Cause | Lift left | The path | The spin | Who |
+  |---|---|---|---|---|
+  | Engines all shot out | 0.75 | -17° at 2 s, -39° at 5 s | wings level | enemies only |
+  | The pilot killed | 0.55 | -15° at 1 s, -30° at 2 s | slowly rolling (**30°/s**) | every plane |
+  | A wing shot off | none | -33° at 1 s, -66° at 3 s, drifting toward the lost wing | rolls toward it (**120°/s**); the path turns at up to **14°/s**, about 35° from 8,000 ft (owner, 2026-12-01: a drift, not a spiral) | every plane |
+  | The tail cut away | none | as the wing, straight on | flips end over end (**90°/s**), its heading swings (**60°/s**) and it rolls (**75°/s**), **left or right 50/50**: no elevator or rudder, the ailerons still there. The flip is drawn every **15°** (other falls step pitch every 5°) | every plane |
+
+  - **The spin winds up:** every rate rises evenly from nothing over **2 s**, and starts again
+    when a worse fall takes over.
+  - **The nose is drawn along the path as seen** (except the tail's tumble, drawn as it is). Only a
+    third of a dive becomes height, and altitude is drawn squeezed next to the plane's own height,
+    so tan(nose) = tan(path) × 1/3 × 0.4 / 1.22: about 4° at a 33° path, 13° at 66°, 51° at 85°.
+    It swings there at **60°/s**. Aiming and fire still use the real path. The match is exact for
+    planes you watch; above about 17,000 ft your own plane's drop shows only as the ground growing.
+  - Worse damage takes over a fall: a wing or the tail over the engine or the pilot, the pilot over
+    the engine; between a wing and the tail the first stays.
+  - An enemy only out of fuel (its engine sound) glides, as you do.
+  - An enemy counts as your kill, and the wave stops waiting for it, as it starts to fall.
+  - It trails heavy black smoke and explodes on the ground. Your run ends then, as **SHOT DOWN** or
+    **PILOT KILLED** (a killed pilot stays that, whatever comes off after).
+  - Numbers in `tuning.txt`: `damage.fall_*`.
 - **How damage shows on the plane** (owner, 2026-11-26):
-  - a DANGER engine trails grey smoke, and a CRITICAL or destroyed one black;
-  - a leaking fuselage trails a thin fuel spray;
+  - an engine smokes from a third gone, thicker as it worsens, and flames while on fire
+    (`damage.md`);
+  - a leaking fuselage trails fuel spray, thicker the worse it's holed;
+  - a damaged wing shows bullet holes, then pieces torn out of it;
   - a lost wing or tail is missing from the sprite. Those sprites are baked the first time they're
     needed.
 
@@ -265,22 +351,40 @@ Damage (PR 4) and enemies (PR 6) come after weapons, so there are practice targe
 
 ### Where hits land
 
-The part that takes a hit depends on where it comes from, relative to the plane's nose:
+Where a round strikes comes from the plane's own shape, seen from above (owner, 2026-11-30:
+"shots at the fuselage hit the fuselage"). Its direction is back along its path, relative to the
+nose.
 
-| Fire from | Engine | Pilot | Wings | Fuselage |
+**From a side** it hits where it crosses the body. No odds, except at the cockpit:
+
+| Crosses | Hits |
+|---|---|
+| The nose engine | engine |
+| The cockpit | pilot 60%, fuselage 40% |
+| Between and behind them | fuselage |
+| The rear, fin and tailplane | tail |
+
+A twin's near engine is in the way where the nacelle is, while that wing stands.
+
+**Along the body, from ahead or astern** (±45° of the nose or tail), passing within 4 u of the
+middle:
+
+| From | Engine | Pilot | Fuselage | Tail |
 |---|---|---|---|---|
-| Ahead (±45° of the nose) | 45% | 20% | 25% | 10% |
-| Behind (±45° of the tail) | 10% | 10% | 30% | 50% |
-| A side | 10% | 15% | 50% (that side's wing) | 25% |
-| Flak burst (below or nearby) | 15% | 10% | 45% | 30% |
+| Astern | 20% | 10% | 45% | 25% |
+| Ahead | 60% | 20% | 20% | 0% |
 
-Flying so the enemy is behind you protects the engine and pilot, at the cost of the fuselage.
+On a twin the engine's share is fuselage, since its engines are out on the wings.
 
-- **How a direction is chosen:** a round's direction is back along its path. Bomb blasts land like
-  flak bursts.
-- **The wings' share:** it goes to a random wing, or to the side's own wing for side hits.
+**Out on a wing** (more than 4 u out): that wing **80%**, engine **20%** (a twin's engine on that
+side). A round over a twin's nacelle hits that engine.
+
+**Flak and bomb bursts** land by their own odds: engine 15%, pilot 10%, wings 45% (either one),
+fuselage 30%.
+
 - **A destroyed fuselage:** hits that land on it go to the tail.
-- **Tuning:** the table is in tuning.txt as `hit.ahead.engine` and so on.
+- **Tuning:** `hit.ahead.*`, `hit.behind.*`, `hit.wing.*`, `hit.side.cockpit_pilot`,
+  `hit.burst.*`, `damage.enemy_engine_share` and `weapon.body_half_u` in tuning.txt.
 
 ### Collisions
 
@@ -335,7 +439,8 @@ then flak.
   - Within **350 u** there's no setting up: every style turns and fights, and doesn't climb or
     line up again until you're **1,050 u** apart.
   - After a pass it flies clear for **1.5 s**, level. A plane on its tail it turns against.
-- **A kill** is an enemy that goes down after you have damaged or rammed it.
+- **A kill** is an enemy that goes down after you have damaged it, or after a collision: rammed by
+  you, or two enemies running into each other, which counts for both (owner, 2026-11-29).
 
 ### Bombers
 
@@ -429,6 +534,8 @@ The enemy nation's real guns (`planes.md`; owner, 2026-11-27).
 - **Off-screen enemies** get an arrow at the screen edge (owner, 2026-11-27). Enemies in about the
   same direction share one. A mark beside it says **higher**, **level** (within about 1,000 ft)
   or **lower**, for the nearest of them. No numbers.
+- A plane **shot down** loses its arrow and bracket at once, while it is still falling (owner,
+  2026-11-29).
 
 ## HUD
 
@@ -443,17 +550,19 @@ The enemy nation's real guns (`planes.md`; owner, 2026-11-27).
 
 ## Run end and menus
 
-- **End of a run:** shot down, crashed, pilot killed, left the battle area, or returned to base.
+- **End of a run:** shot down, crashed, pilot killed, left the battle area, or standing down at
+  base (`base.md`; this spec's first version ended it on reaching home).
   A summary shows the cause, time flown, kills by type, and the points: banked (with the bonuses)
   or lost (`aircraft_tree.md`). Enter goes to the hangar; R flies again. Bombers that reached base
   join it with the bombers.
 - **Pause menu (Esc;** owner, 2026-11-27): also opens when the window loses focus, and from the
   run-end screen. Resume, restart run, options, main menu (`menus.md`), quit.
   - **Options:** controls, auto-leveling, your gun aim, enemy gun aim, mid-air collisions,
-    targeting gauge, units.
+    targeting gauge, auto-targeting, cockpit damage (`dashboard.md`), and **Display** (zoom, fullscreen, units,
+    frame rate, VSync; `menus.md`).
   - **Controls:** two keys per action. Binding a key already in use moves it here; Delete clears
     one; reset to defaults. Esc and F1-F12 are reserved.
-  - Keyboard (arrows or W/S, Enter, Esc) and mouse. The title and plane screens (`menus.md`) work
+  - Menus take arrows (or W/S), Enter and Esc, and the mouse. The title and plane screens (`menus.md`) work
     the same way.
   - Choices are saved in `settings.txt` next to the game, which the updater keeps.
 - **Training** (`training.md`): from the title, to a practice range with nothing at stake.
@@ -506,21 +615,26 @@ The enemy nation's real guns (`planes.md`; owner, 2026-11-27).
   - `--menu pause|options|controls` shows a menu page over the shot (shots use the default
     settings); `--menu title|modes|hangar|training-hangar` saves those screens.
   - `--training`, `--range`, `--menu training|upgrades`: the practice range (`training.md`).
+  - `--auto-target off|slight|hard`: auto-targeting for the shot.
 - `--sprite-sheet FILE`: saves every baked plane pose to a PNG and exits (your plane's);
   `--sprite-scale PCT` picks the size (25-150, in eighth steps).
 - `--plane ID` (p12e, p26a, p36a, ar65, he51b, bf109b) flies it at once, without the hangar;
   `--nation us|de` sets the nation.
 - `--upgrades LIST`, `--points N`, `--unlock-all`: see `aircraft_tree.md`. Nothing is saved.
-- **`tuning.txt` format:** the file starts with `format = 4`. A file of an older format is renamed
+- **`tuning.txt` format:** the file starts with `format = 9`. A file of an older format is renamed
   `tuning-format<N>.txt` (a file with no format line is format 1) and the defaults are written, so
   its old ceiling, tank and zoom numbers don't quietly win. Each plane's speeds, climb, stall, turn, pitch rate and tank
   come from its real stats through the `scale.*` keys, so they're no longer in the file.
-- **F2** practice targets on/off (`--targets` starts with them on), **F3** your gun aim
-  (`--height-rule`), **F4** the bomb marker.
-- **Damage testing** (owner, 2026-11-26, for before enemies; still handy):
-  - **F5** takes a 5-round gun burst from a random side;
+- `--targets` adds the practice targets (there is no key for them), **F3** your gun aim
+  (`--height-rule`), **F4** the bomb marker (Training only).
+- **Damage testing** (owner, 2026-11-26, for before enemies; still handy). F5-F7 work in Training only
+  (owner, 2026-11-29: not in Escalation):
+  - **F5** takes a 5-round gun burst from ahead, astern or a side, placed like real rounds;
   - **F6** takes a flak-sized hit (12 damage);
   - **F7** repairs everything;
+  - the **number pad** damages single parts (owner, 2026-11-30), laid out like the plane: 8
+    engine, 4 and 6 the wings, 5 fuselage, 2 tail, 0 pilot. Each press takes a quarter of the
+    part, or one pilot wound;
   - `--damage engine=10,lwing=0,rwing=,fuselage=,tail=,pilot=` starts with damage, for
     screenshots.
 - **F1:** an overlay of hitboxes, part HP numbers, and AI styles.
@@ -563,7 +677,7 @@ input commands, so tests can replay scripted flights.
   - sizes by depth: a quarter for the ground from the top, up to 1.5x above.
 - **Fuel:**
   - burn follows the throttle;
-  - an empty tank glides at about 6:1.
+  - an empty tank glides, hands off, without stalling;
 - **Damage effects:** each part's effect scales with its HP, and the stage thresholds are right.
 - **Breakage:**
   - a destroyed wing crashes the plane;

@@ -31,7 +31,7 @@ them. Every game value is a **(start)** value in `tuning.txt`.
 - Gravity (90 u/s²) and the pitch rate stay game values. The pitch rate is 60°/s for fighters
   and 30°/s for bombers.
 - The flight model's thrust and drag are worked out per plane so that it hits its scaled top
-  speed and climb.
+  speed and climb, with level flight on a third of full power (flight.md, Flight).
 
 ## Eras
 
@@ -71,7 +71,7 @@ You fly the US or Germany. The other nation is the enemy. Each nation's fighters
 | In service | 1934 | 1935 | 1935 | 1937 |
 | Top speed | 234 mph [1][2] | 205 mph at sea level [3] | 213 mph [5] | 230 mph at 13,000 ft [7] |
 | Climb | 2,360 ft/min [4] | 2,340 ft/min (1,000 m in 1 min 24 s) [3] | 1,380 ft/min [5] | 1,000 ft/min (est.) |
-| Stall | 70 mph (est.) | 62 mph (est.) | 65 mph (est.) | 75 mph (est.) |
+| Stall | 79 mph without flaps, 70 with (est., from its landing speeds [2]) | 62 mph (est.) | 65 mph (est.) | 75 mph (est.) |
 | Full circle (real) | 16 s (est.) | 13 s (est., biplane) | 30 s (est.) | 34 s (est.) |
 | Endurance | 1.8 h (360 mi) [2] | 2.0 h (est.) | 6.4 h (1,240 mi) [6] | 3 h (est.) |
 | Engines | 1 | 1 | 2 | 2 |
@@ -82,6 +82,9 @@ You fly the US or Germany. The other nation is the enemy. Each nation's fighters
 | Colours | olive drab, chrome yellow wings and tail | light grey | true blue fuselage, chrome yellow wings | dark green and brown splinter, pale blue underneath |
 
 Notes:
+- **P-26A stall:** its flaps were a retrofit that cut the landing speed from 82.5 to 73 mph
+  [2]. Here the plane comes without them (stall 79 mph) and flaps are an upgrade (70 mph;
+  `aircraft_tree.md`). Owner, 2026-12-01.
 - **P-26A climb:** some sources give "719 ft/min", which is really **719 m/min (= 2,360 ft/min)**.
 - **He 111B-2 speed:** sources range from 230 to 242 mph. The 242 mph figure is the later
   E-series [7].
@@ -119,7 +122,7 @@ Their game values:
 |---|---|---|---|---|
 | Top speed (u/s) | 150 | 131 | 137 | 147 |
 | Best climb (u/s) | 15.0 | 14.9 | 8.8 | 6.4 |
-| Stall (u/s) | 45 | 40 | 42 | 48 |
+| Stall (u/s) | 51 (45 with flaps) | 40 | 42 | 48 |
 | Turn rate at best turn speed | 100°/s | 123°/s | 53°/s | 47°/s |
 | Best turn speed (0.73 × top) | 110 | 96 | 100 | 108 |
 | Dive limit (u/s) | 240 | 210 | 218 | 236 |
@@ -128,14 +131,17 @@ Their game values:
 
 ### Damage (`flight.md`, Damage, per plane)
 
-- **Fighters:** engine 40, each wing 40, fuselage 60, tail 20 HP. The pilot has 3 wounds of 5
-  damage each, as today.
+- **Fighters:** engine 40, each wing 40, fuselage 60, tail 30 HP (enemies'
+  engines 25). The pilot has 3 wounds of 5 damage each.
 - **Bombers:**
   - **two engines, 60 HP each.** Losing one roughly halves the power (the twin-engine rule). Each
     smokes on its own.
-  - each wing 100, fuselage 160 and tail 40 HP;
+  - each wing 100, fuselage 160 and tail 60 HP (enemy engines 37.5);
   - each of the 3 gunners has 3 wounds, like a pilot.
-- **Hit split:** the engine share of the hit table splits between a twin's two engines.
+  - the early bombers (below): engines 45 (enemies' about 28), each wing 75, fuselage 120 and
+    tail 45 HP.
+- **Hits:** a twin's engines are hit by rounds over their nacelles or missing that wing, not by
+  rounds along its body (`flight.md`, Where hits land).
 
 ### Guns by calibre
 
@@ -185,7 +191,10 @@ Blast radius and damage scale with the cube root of the bomb's weight. A 100 lb 
 ## Height: 30,000 ft for every plane
 
 - **Ceiling 30,000 ft** for every plane (the owner chose one fixed ceiling). That's 600 u at
-  50 ft per u.
+  50 ft per u. The one exception is the secret F-22, which goes to 65,000 ft (owner, 2026-11-30).
+  Above 30,000 ft the ground goes on shrinking, to a tenth at 65,000 ft (`look.zoom_at_top`).
+  Planes below it stay at the smallest size, a quarter. The ground up there is made from every
+  other pixel, a few tiles at a time as you near 30,000 ft.
 - **The sky is tall to climb** (owner, 2026-11-27: "too quick to climb to that altitude"): a third
   of every climb and dive becomes height (`flight.height_share`). The P-26A and He 51 take about
   2 minutes from the deck to the top, the bombers 3.5 to 4.5. A full-speed pull-up gains about
@@ -277,3 +286,35 @@ the **He 111B-2 229 mph** [7] (owner, 2026-11-27).
 26. [Warbirds Resource Group: Do 23G](https://warbirdsresourcegroup.org/LRG/luftwaffe_dornier_do23_specifications.html)
 27. [Lone Sentry: TM-E 30-451, German MG 34](https://lonesentry.com/manuals/tme30/ch7sec2sub6.html)
 28. [NavWeaps: .50 cal M2 machine gun](https://navweaps.com/Weapons/WNUS_50cal-M2_MG.htm)
+
+## The secret plane: F-22A Raptor
+
+(owner, 2026-11-30; `aircraft_tree.md`) Figures marked (est.) are game estimates, for the owner to
+check; the real ones are classified, vary by source, or don't apply at this scale.
+
+| | F-22A |
+|---|---|
+| Year | 2005 |
+| Top speed | 1,500 mph |
+| Climb | 62,000 ft/min (est.) |
+| Stall | 120 mph (est.) |
+| Full circle | 15 s (est.) |
+| Endurance | 3 h (est.) |
+| Ceiling | 65,000 ft |
+| Engines | two, side by side in the body |
+| Gun | one M61A2 20 mm, 6,000 rounds a minute, 480 rounds |
+| Bombs | none |
+| Hit points | twice a fighter's (owner) |
+
+- **A jet:** constant thrust up to its top speed, where a propeller gives constant power.
+- **Its engines** are hit along the body and from either side, not out on the wings. Losing one
+  leaves half the thrust.
+- **The model:** blocky and original, with no national markings, shaped from a three-view of the
+  real aircraft (owner, 2026-12-01: it should show the real likeness): diamond wings swept 42
+  degrees in front, the trailing edge angling forward to clipped tips; six-sided tailplanes;
+  trapezoid fins canted 28 degrees; a chined nose and a rounded bubble canopy; a deep body with
+  parallelogram intakes leaning in toward the keel; two flat nozzles.
+- **True size** (owner, 2026-12-01), so it is a bigger target than the other fighters (size 1.6).
+  Hit zones and the damage diagram follow the shape.
+- **In the game's style** (owner, 2026-11-30): flat colours like the other planes: three greys
+  with a dark belly, a gold canopy and a red glow in the nozzles.

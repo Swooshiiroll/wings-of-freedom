@@ -1,7 +1,8 @@
 # The cockpit dashboard
 
 Gauges and indicators on an instrument panel across the bottom of the screen. Agreed with the owner
-on 2026-11-27; it replaces v0.1's temporary text readout and pitch ladder.
+on 2026-11-27; it replaces v0.1's temporary text readout and pitch ladder. The secret F-22 has its
+own glass-cockpit panel instead (`jet_panel.md`); this page is the pre-war one.
 
 ## Styles follow the era
 
@@ -48,26 +49,70 @@ are separate parts.
 
 | Instrument | Shows |
 |---|---|
-| Airspeed | 0-600 mph, or 0-1,000 km/h |
+| Airspeed | 0-600 mph, or 0-1,000 km/h. A red arc up to the stall speed and amber for the 10 mph above it; both move up in turns |
 | Altimeter | long needle: hundreds (once round per 1,000); short needle: thousands (once round at 30,000 ft or 10,000 m) |
 | Compass | a card turning under the top mark: north (the enemy), south (home) |
 | Turn-and-bank | needle: turn rate (full at 120°/s); ball: centred, thrown off in a stall or a spin |
 | Climb | what the altimeter is doing (owner). Zero at 9 o'clock; tight near zero, wide at the ends, where it stops (160,000 ft/min or 800 m/s), as dives are very fast |
 | Pitch | -40° to +40°, level at 3 o'clock, the Assisted auto-leveling zone marked |
-| Tachometer | follows the throttle over its whole sweep (0-3,000 rpm), first tick to last; 0 with the engine out; a second needle on twins |
+| Tachometer | idles at the first notch up (500 rpm) and the throttle takes it to the last (3,000); 0, at the bottom, with the engine out; a second needle on twins |
 | Fuel | empty to full |
 | Oil pressure | falls with engine damage, flutters when critical; a needle per engine |
+| Runway timer | the dial opposite the tachometer, the same size: how long the runway stays closed (`base.md`), with a 12 px round lamp between the two, two pixels lower than first drawn (owner, 2026-12-01: bigger than the first 8 px one): green open, yellow closed with an SOS to call, red closed with it used |
 | Clock | main hands: the computer's time of day; inner dial: time since the run started (owner) |
 | Ammunition | drum counters per gun type (owner) |
 | Bombs | a lamp per bomb still on the rack |
-| Lamps | STL (stall), ENG (an engine stopped), FUEL (below 15%), EDGE (near or past the battle area's edge), DWN (going down), BLST (your own bomb caught you) |
-| Damage | a top-view wireframe of your plane, from its model: parts coloured by stage (green, yellow, orange, red), destroyed parts gone, the body filled with the fuselage's colour; a PILOT light shows your wounds |
+| Lamps | six flat bars, 15x6 pixels with the corners cut and a brass rim (owner, 2026-12-01: first 15x5), each with its label: STL (stalled; flashing from 10 mph above the stall speed), ENG (an engine stopped), FUEL (below 20%, where the fuel gauge's red mark ends, steady; **blinking for a fuel leak**, see below), EDGE (near or past the battle area's edge), DWN (going down), BLST (your own bomb caught you) |
+| Damage | a top-view wireframe of your plane, from its model: parts shading with what's left of them from green through yellow and orange to red (owner, 2026-11-29), destroyed parts turned grey, the body filled with the fuselage's colour; a PILOT light shows your wounds |
 
 **No radar:** 1930s fighters had none (owner).
 
+**The FUEL lamp and a fuel leak** (owner, 2026-12-01): a holed fuselage leaks fuel
+(`damage.md`), and the FUEL lamp blinks while it does: **once a second at the smallest leak, up
+to six a second at the worst** (`look.fuel_blink_slow_hz`, `look.fuel_blink_fast_hz`), half a
+period lit and half dark, the rate following the fuel really lost each second (`leak_share` in
+`src/core/damage.*`: the worst is the fuselage all but gone on an unsealed tank, so a sealed tank,
+which leaks half as fast, blinks slower). It blinks even when the fuel is low. With no leak the
+lamp is steady below 20% fuel (where the fuel gauge's red mark ends; it was 15%, which read as coming on late, owner 2026-12-01). The jet's warnings screen lists an amber FUEL LEAK for
+the same.
+
+## Needle wag
+
+(owner, 2026-12-01) The needles are alive, not snapped to their readings. Five instruments wag:
+the **airspeed** and **climb** needles, the **compass** card, and the **turn needle and slip
+ball** of the turn-and-bank. The rest (altimeter, pitch, tachometer, fuel, oil, clock, targeting,
+runway timer) stay steady.
+
+- **Springy:** a needle lags a change, swings past the new reading by about a quarter of the
+  change (`look.wag_overshoot` 0.25) and has settled within half a second (`look.wag_settle_s`
+  0.5). The compass card turns the short way round north.
+- **Sway:** a small, slow wander, about 1.5 pixels wide at a needle's tip flat out
+  (`look.wag_quiver_px`). The first try was a 2 pixel shiver at 7 and 12 times a second, and the
+  owner found it shook too much and wanted it more natural and smooth (2026-12-01): now it is two
+  gentle waves, 1.4 and 3.2 times a second (`look.wag_quiver_hz`, the second 2.3 times the first,
+  weaker), each needle at its own phase, and it grows and fades over about half a second as the
+  revs and the speed change instead of jumping. It comes from the engine's revs (60%,
+  `look.wag_rpm_share`) and the airspeed (the rest, full at 250 mph, `look.wag_full_mph`), so a
+  fast glide with the engine out still sways a little, and a stopped plane at idle hardly at all.
+  It is a fixed pattern of the tick, so a screenshot is always the same and a paused game holds
+  still.
+- **Slip ball:** besides its usual places (thrown in a stall or a spin) it slides to the outside
+  while the turn rate is changing, as you roll into or out of a turn, then settles
+  (`look.wag_ball_kick`).
+- **Cockpit damage:** a stuck gauge holds still, wag and all; a cracked one keeps its jitter on top
+  of the wag; shot down, the wreck keeps its own hanging and twitching.
+- **The jet's glass cockpit** has no needles and doesn't wag.
+- **Options > Display > Needle wag:** On (the default) or Off, saved in settings.txt as
+  `needle_wag`. Off is the steady needles of before.
+
+It only reads the panel's readings (`src/core/needle_wag.*`, kept per player like the cockpit
+damage), so the simulation is the same with it or without. All numbers are (start) values in
+`tuning.txt`.
+
 ## The targeting gauge (an aid, not a period instrument)
 
-Unrealistic but helpful (owner, 2026-11-28): **Options → Targeting gauge**, On by default. A
+Unrealistic but helpful (owner, 2026-11-28): **Options → Targeting aid** (renamed from
+"Targeting gauge", owner, 2026-11-29), On by default. A
 big dial in the middle of the panel, under your plane.
 
 - **Needles:** a vertical one says turn left or right, a level one climb or dive; both on the
@@ -78,15 +123,99 @@ big dial in the middle of the panel, under your plane.
   plane will be when a round gets there, allowing for your first gun's speed.
 - **Would hit:** the rim turns green when firing now would hit, under your height rule.
 - **Lock:** the enemy plane (fighter, escort or bomber) nearest your nose, kept until it's down or
-  gone; **T** (rebindable) moves to the next one outwards from your nose.
+  gone; then the **closest** one takes its place (owner, 2026-11-29). **T** (rebindable) moves to
+  the next one outwards from your nose.
 - **On screen:** corner brackets round it; when it's off screen, its edge arrow is white.
-- Off, its place on the panel is left empty and there are no brackets. It never steers your plane.
+- **Off** (owner, 2026-11-29): the dial and its centre ring stay, with LEAD above the ring and
+  OFF below it. No needles, range or brackets.
+- The gauge itself only reads; only auto-targeting, below, steers.
 - `src/core/targeting.*` does the sums; each player will have their own lock in co-op.
+
+## Auto-targeting (an aid)
+
+(owner, 2026-11-29) **Options → Auto-targeting: Off / Slight / Hard**, Off by default. It needs
+the targeting aid on: with it off the row reads "Off (needs aid)" and can't be changed,
+and your choice comes back with the gauge. Players only, in battles and training; points are the
+same. All numbers are (start) values, `tuning.txt` `autotarget.*`.
+
+- **Takes hold** of the locked enemy when it's in gun reach (LEAD) and the aim point is within 15°
+  of turn and 10° of pitch. **Lets go** past 20° (Slight) or 45° (Hard), in turn or pitch, or out
+  of reach; it takes hold again as soon as the enemy is back within 15° and 10°.
+- **Steers** toward the lead point: Slight with up to a quarter of full turn and pitch, Hard with
+  all of it; full strength from 10° off in turn, 5° in pitch. Auto-leveling waits while it holds.
+- **Your keys** (owner, 2026-11-29): with **Slight** they add to it, so you can help or fight it.
+  Steering, it leads how fast the aim point is moving off the nose by 0.3 s
+  (`autotarget.turn_lead_s`), as the plane takes a moment to roll (design/flight.md, Turning).
+  **Hard** takes hold even while you steer onto the target. A key **pressed away** from
+  the target **takes the plane back at once** (owner, 2026-11-30); a key you were already holding
+  that carries you past does after 0.35 s (`autotarget.takeover_s`). It lets go, stays off while
+  you steer, and may take hold again 1 s after you let go (`autotarget.resume_s`). Your
+  throttle keys take just the throttle back.
+- **Hard works the throttle:** it closes to half your first gun's reach and holds that range by
+  matching the enemy's speed, throttling back rather than flying past. Against a plane heading
+  more than 90° from your way it leaves the throttle alone.
+- **Safety:** below 1,000 ft it never pushes the nose down, and it lets go if the aim point is
+  below that. Near the stall it neither climbs nor throttles back, and your auto-leveling applies.
+  It lets go during the area-edge countdown and once you're going down.
+- **While it holds:** the brackets turn amber and the gauge's LEAD reads AUTO.
+- It only adds to your input command (`assist` in `src/core/targeting.*`), so it works the same on a
+  co-op client.
+
+## Cockpit damage
+
+(owner, 2026-11-29) The cockpit shows your damage. The look takes its feel from the cockpit of
+Ultimate Air Combat (NES) when shot down, in our own art: flat colours, sharp straight cracks from
+star-shaped impacts, angular shards, jagged torn metal.
+
+**In flight**, only the dashboard is marked:
+
+- A mark for each **8%** of your hit points lost, the pilot's wounds counted in. Each lands at
+  random: a cracked gauge (a **starburst** or **shattered** glass), or on the bare panel a bullet
+  hole, which from 40% damage is a jagged **torn patch**.
+- Any instrument can be cracked: every dial, the ammunition counters and the bomb lamps. The
+  message strip and the warning lamps are never touched. Holes and tears keep off the damage
+  diagram too, but its glass cracks (owner, 2026-11-30): once at a quarter of your hit points lost
+  and again at half. A stuck gauge holds still.
+- **A cracked gauge reads badly:** its needle jitters; at the next level it also cuts out for a
+  moment; at the worst it can stick at an old reading for a few seconds. The level rises with
+  each crack on it, and at 25% and 50% damage (owner, 2026-11-30). Ammunition figures and bomb
+  lamps blink instead. Whole gauges always read true.
+- The targeting dial can crack too. The brackets and auto-targeting carry on as before.
+- A new run, and a mend (training's F7), clear the marks.
+
+**Options → Cockpit damage:** Full (the default), **Looks only** (marks, gauges read true) or Off.
+
+**Shot down** (the moment you start going down, or at once for a death without a fall; not on
+getting home), whatever that setting:
+
+- The **canopy** over the play area is shattered: impacts with see-through holes and long cracks.
+  It's drawn at the dashboard's scale, whatever the zoom.
+- The **dashboard** is wrecked: every instrument cracked, needles hanging and twitching, lamps
+  smashed, the diagram cracked. The message strip is cracked and behaves like a broken LCD (owner,
+  2026-11-30): its words jitter left and right, leave faint copies to the sides, tear between rows
+  and flicker, and still say what happened. The run summary and menus are drawn clean on top.
+
+All numbers are (start) values, `tuning.txt` `cockpit.*`. The marks only read the plane and have
+their own random numbers (`src/core/cockpit_damage.*`), so the simulation is the same with them.
+The art is `assets/damage/`; files of the same names in `custom/damage/` take its place.
 
 ## The message strip
 
 Loudest first: the edge countdown, your own blast, going down, the area edge, a new wave or "enemy
 down" while it lasts, and otherwise the wave, kills, your aim and auto-leveling.
+
+**A stopped engine** (owner, 2026-11-29), while you glide: FUEL TANK RUPTURED, OUT OF FUEL, ENGINE
+(or ENGINES) DESTROYED or BURNED OUT, each followed by GLIDE. It shows under fire and runway
+warnings and over everything else. The first thing that stopped the engine is the reason, and a
+crash keeps it on the strip and the run summary (CRASHED: FUEL TANK RUPTURED).
+
+Going down and "enemy down" say how (owner, 2026-11-28; wording 2026-11-30): ENGINE DESTROYED, LEFT
+or RIGHT WING CUT OFF, TAIL CUT LOOSE, PILOT KILLED; an enemy lost without falling says COLLISION or
+CRASHED. When **fire** dealt the blow (it burned the engine out, or took a wing, the tail, the
+fuselage or the pilot), it says PLANE BURNED DOWN instead. When a **mid-air collision** dealt the
+blow (owner, 2026-12-01: it destroyed the plane, or its damage stopped the engine or sent it down),
+it says COLLISION; a plane already falling keeps its first cause. The run summary and training's end
+banner use the same words.
 
 ## Open questions
 

@@ -20,14 +20,21 @@
 //                     middle of the battle area's south end, 1440,480)
 //     --overlay       developer tool: start with the F1 overlay shown
 //     --height-rule R your gun aim: forgiving, strict or auto (else settings.txt's)
-//     --menu PAGE     developer tool: start with a menu page open (pause, options, controls), or
+//     --runway S      developer tool: start with the runway closed for S seconds
+//     --sos           developer tool: call the SOS at the start (the escort arrives in 20 s)
+//     --burn S        developer tool: start with the engine on fire, S seconds into the fire
+//     --menu PAGE     developer tool: start with a menu page open (pause, options, display,
+//     controls), or
 //                     with --shot, hangar: the hangar
 //     --upgrades LIST developer tool: fly with upgrades (all, or guns,engine,fuel,armour,bombs,
-//                     sight); nothing is saved
+//                     sight,suppression,bottle,ammo,ammo2); nothing is saved
 //     --points N      developer tool: the hangar with N points; nothing is saved
 //     --unlock-all    developer tool: the hangar with every plane and upgrade; nothing is saved
 //     --units U       arrows and banners in nation, imperial or metric units (else settings.txt)
-//     --targets       developer tool: start with the practice targets (also F2)
+//     --zoom Z        the play area: close, medium or far (else settings.txt); a screenshot is
+//                     composed as on a 1080p screen
+//     --targets       developer tool: start with the practice targets
+//     --auto-target M developer tool: auto-targeting off, slight or hard (else settings.txt)
 //     --wave N        developer tool: the first wave is wave N
 //     --fire, --bomb  developer tool: with --shot, hold the guns or the bomb release throughout
 //     --sprite-sheet F  developer tool: save every baked pose of your fighter to F (PNG) and exit
@@ -37,12 +44,12 @@
 //                     he51b, bf109b (Germany)
 //     --version       print the version and exit
 //
-// Keys (design/flight.md, Controls; rebindable in the menu): A/D turn, W dive, S climb, Shift/Ctrl
-// throttle up/down, F guns, Space bombs (hold to ripple), Tab switch heavy weapon, Esc the pause
-// menu. Developer keys: F1 overlay, F2 practice targets, F3 your gun aim, F4 bomb marker, F11
-// fullscreen. When a run ends, Enter or R
-// starts a new one. The tuning file (tuning.txt next to the executable) is reloaded when it
-// changes.
+// Keys (design/flight.md, Controls; rebindable in the menu): Left/Right turn, Up dive, Down climb,
+// Shift/Ctrl throttle up/down, Z guns, X bombs (hold to ripple), C switch heavy weapon, Esc the
+// pause menu. Developer keys: F1 overlay, F3 your gun aim, F11 fullscreen; in Training
+// only, F4 bomb marker, F5/F6 take hits, F7 repair, the number pad damages single parts (9 starts a
+// fire). When a run ends, Enter or R starts a new one. The tuning file (tuning.txt next to the
+// executable) is reloaded when it changes.
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
@@ -62,8 +69,10 @@
 
 #include "core/body.hpp"
 #include "core/camera.hpp"
+#include "core/cockpit_damage.hpp"
 #include "core/damage.hpp"
 #include "core/dashboard.hpp"
+#include "core/fire.hpp"
 #include "core/fixed_step.hpp"
 #include "core/flight.hpp"
 #include "core/ground.hpp"
@@ -73,8 +82,10 @@
 #include "core/map.hpp"
 #include "core/menu.hpp"
 #include "core/progress.hpp"
+#include "core/radar.hpp"
 #include "core/rng.hpp"
 #include "core/score.hpp"
+#include "core/secret.hpp"
 #include "core/settings.hpp"
 #include "core/targeting.hpp"
 #include "core/targets.hpp"
@@ -129,16 +140,22 @@ struct Options {
     MenuPage menu = MenuPage::Closed; // --menu: start with a menu page open (for screenshots)
     bool targets = false;             // practice targets (off since the enemies came)
     int wave = 1;                     // --wave N: the first wave's number
+    float runway_s = 0.0f;            // --runway S: start with it closed
+    bool sos = false;                 // --sos: call it at the start
     bool hold_fire = false;           // --shot: hold the guns
     bool hold_bomb = false;           // --shot: hold the bomb release
-    const char* damage = nullptr;     // --damage engine=10,lwing=0,...
-    bool has_nation = false;          // --nation us|de: skip the nation screen
-    bool has_plane = false;           // --plane ID: the fighter, without the hangar
-    bool show_hangar = false;         // --menu hangar: --shot the hangar
-    bool show_front = false;          // --menu title|modes: --shot those screens
+    bool has_auto_target = false;     // --auto-target off|slight|hard
+    AutoTargeting auto_target = AutoTargeting::Off;
+    const char* damage = nullptr; // --damage engine=10,lwing=0,...
+    float burn_s = -1.0f;         // --burn S: the engine on fire for S seconds already
+    bool has_nation = false;      // --nation us|de: skip the nation screen
+    bool has_plane = false;       // --plane ID: the fighter, without the hangar
+    bool show_hangar = false;     // --menu hangar: --shot the hangar
+    bool show_front = false;      // --menu title|modes: --shot those screens
     FrontPage front = FrontPage::Title;
     bool show_training_hangar = false; // --menu training-hangar (or training, upgrades)
     bool has_upgrades = false;         // --upgrades LIST
+    bool raptor = false;               // --raptor: the secret plane already unlocked
     UpgradeSet upgrades = 0;
     int points = -1;         // --points N: the hangar's points
     bool unlock_all = false; // --unlock-all
@@ -147,6 +164,8 @@ struct Options {
     const char* sprite_sheet = nullptr;
     int sheet_step = kFullSizeStep; // --sprite-scale
     bool has_units = false;         // --units: for arrows and banners
+    bool has_zoom = false;          // --zoom: the play area
+    Zoom zoom = Zoom::Medium;
     Units units = Units::Nation;
     bool training = false;     // --training: straight to the range
     std::string range_choices; // --range name=value,...: over settings.txt's range
@@ -258,6 +277,10 @@ int parse_options(int argc, char** argv, Options& out) {
             out.has_height_rule = true;
         } else if (std::strcmp(argv[i], "--training") == 0) {
             out.training = true;
+        } else if (std::strcmp(argv[i], "--runway") == 0 && has_value) {
+            out.runway_s = std::strtof(argv[++i], nullptr);
+        } else if (std::strcmp(argv[i], "--sos") == 0) {
+            out.sos = true;
         } else if (std::strcmp(argv[i], "--range") == 0 && has_value) {
             out.range_choices = argv[++i];
         } else if (std::strcmp(argv[i], "--menu") == 0 && has_value) {
@@ -271,12 +294,16 @@ int parse_options(int argc, char** argv, Options& out) {
             out.menu = page == "pause"      ? MenuPage::Pause
                        : page == "options"  ? MenuPage::Options
                        : page == "controls" ? MenuPage::Controls
+                       : page == "display"  ? MenuPage::Display
                        : page == "training" ? MenuPage::Training
                        : page == "upgrades" ? MenuPage::Upgrades
+                       : page == "base"     ? MenuPage::Base
+                       : page == "shop"     ? MenuPage::Shop
                                             : MenuPage::Closed;
             if (out.menu == MenuPage::Closed && !out.show_hangar && !out.show_front) {
-                std::fprintf(stderr, "--menu takes title, modes, pause, options, controls, "
-                                     "hangar, training-hangar, training or upgrades\n");
+                std::fprintf(stderr,
+                             "--menu takes title, modes, pause, options, display, controls, "
+                             "hangar, training-hangar, training, upgrades, base or shop\n");
                 return 2;
             }
         } else if (std::strcmp(argv[i], "--upgrades") == 0 && has_value) {
@@ -292,7 +319,7 @@ int parse_options(int argc, char** argv, Options& out) {
                     out.upgrades = static_cast<UpgradeSet>(out.upgrades | upgrade_bit(u));
                 } else {
                     std::fprintf(stderr, "--upgrades takes all, or guns,engine,fuel,armour,"
-                                         "bombs,sight\n");
+                                         "bombs,sight,suppression,bottle,ammo,ammo2\n");
                     return 2;
                 }
                 rest =
@@ -305,6 +332,8 @@ int parse_options(int argc, char** argv, Options& out) {
             }
         } else if (std::strcmp(argv[i], "--unlock-all") == 0) {
             out.unlock_all = true;
+        } else if (std::strcmp(argv[i], "--raptor") == 0) {
+            out.raptor = true;
         } else if (std::strcmp(argv[i], "--no-targets") == 0) {
             out.targets = false;
         } else if (std::strcmp(argv[i], "--targets") == 0) {
@@ -322,6 +351,8 @@ int parse_options(int argc, char** argv, Options& out) {
             out.hold_bomb = true;
         } else if (std::strcmp(argv[i], "--damage") == 0 && has_value) {
             out.damage = argv[++i];
+        } else if (std::strcmp(argv[i], "--burn") == 0 && has_value) {
+            out.burn_s = std::strtof(argv[++i], nullptr);
         } else if (std::strcmp(argv[i], "--nation") == 0 && has_value) {
             const std::string n = argv[++i];
             out.has_nation = n == "us" || n == "de";
@@ -335,6 +366,18 @@ int parse_options(int argc, char** argv, Options& out) {
             out.has_plane = find_plane(id, out.plane);
             if (!out.has_plane) {
                 std::fprintf(stderr, "--plane takes p12e, p26a, p36a, ar65, he51b or bf109b\n");
+                return 2;
+            }
+        } else if (std::strcmp(argv[i], "--auto-target") == 0 && has_value) {
+            out.has_auto_target = parse_auto_targeting(argv[++i], out.auto_target);
+            if (!out.has_auto_target) {
+                std::fprintf(stderr, "--auto-target takes off, slight or hard\n");
+                return 2;
+            }
+        } else if (std::strcmp(argv[i], "--zoom") == 0 && has_value) {
+            out.has_zoom = parse_zoom(argv[++i], out.zoom);
+            if (!out.has_zoom) {
+                std::fprintf(stderr, "--zoom takes close, medium or far\n");
                 return 2;
             }
         } else if (std::strcmp(argv[i], "--units") == 0 && has_value) {
@@ -355,7 +398,8 @@ int parse_options(int argc, char** argv, Options& out) {
                          "[--targets] [--wave N] [--menu pause|options|controls] [--fire] [--bomb] "
                          "[--nation us|de] [--plane ID] [--upgrades LIST] [--points N] "
                          "[--unlock-all] "
-                         "[--units nation|imperial|metric] "
+                         "[--units nation|imperial|metric] [--zoom close|medium|far] "
+                         "[--auto-target off|slight|hard] "
                          "[--sprite-sheet FILE.png] "
                          "[--sprite-scale PCT] "
                          "[--version]\n");
@@ -370,13 +414,17 @@ std::uint64_t random_seed() {
     return splitmix64(SDL_GetPerformanceCounter() ^ (SDL_GetTicksNS() << 17u));
 }
 
-// The window's view: its scale and size, and the render target the world is drawn into.
-// Recreated whenever the window's pixel size changes the fit.
+// The window's view: its scale and size, and its render targets. The play area (the world, above
+// the dashboard) has its own at its zoom's scale; the dashboard, menus and text are drawn on the
+// view's, see-through over the play area and laid on top. Recreated whenever the window's pixel
+// size or the zoom changes a fit.
 struct Screen {
     int out_w = 0;
     int out_h = 0;
     ViewFit fit{};
     SDL_Texture* target = nullptr;
+    ViewFit world{}; // the play area's
+    SDL_Texture* play = nullptr;
     // The zoomed-out ground is drawn here at full size first (4 times the view, for a quarter size
     // from the ceiling), then shrunk smoothly into the view, by halves below half size.
     SDL_Texture* ground = nullptr;
@@ -385,14 +433,18 @@ struct Screen {
     int ground_h = 0;
 };
 
-bool refresh_screen(SDL_Renderer* r, Screen& s) {
+// `shot_scale`: the scale a screenshot is composed at, standing in for the window's (0: none).
+bool refresh_screen(SDL_Renderer* r, Screen& s, Zoom zoom, int shot_scale) {
     int w = 0;
     int h = 0;
     SDL_GetRenderOutputSize(r, &w, &h);
     s.out_w = w;
     s.out_h = h;
     const ViewFit fit = fit_view(w, h);
-    if (s.target != nullptr && fit.w == s.fit.w && fit.h == s.fit.h) {
+    const int scale = shot_scale > 0 ? shot_scale : fit.scale;
+    const ViewFit world =
+        fit_world({scale, fit.w, fit.h}, shot_scale > 0 ? fit.w * shot_scale : w, kPanelH, zoom);
+    if (s.target != nullptr && fit.w == s.fit.w && fit.h == s.fit.h && world == s.world) {
         s.fit = fit;
         return true;
     }
@@ -400,6 +452,7 @@ bool refresh_screen(SDL_Renderer* r, Screen& s) {
         SDL_DestroyTexture(s.target);
     }
     s.fit = fit;
+    s.world = world;
     s.target =
         SDL_CreateTexture(r, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, fit.w, fit.h);
     if (s.target == nullptr) {
@@ -407,16 +460,31 @@ bool refresh_screen(SDL_Renderer* r, Screen& s) {
         return false;
     }
     SDL_SetTextureScaleMode(s.target, SDL_SCALEMODE_NEAREST);
+    // What's drawn on it over a clear target comes out premultiplied.
+    SDL_SetTextureBlendMode(s.target, SDL_BLENDMODE_BLEND_PREMULTIPLIED);
+    if (s.play != nullptr) {
+        SDL_DestroyTexture(s.play);
+    }
+    s.play =
+        SDL_CreateTexture(r, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, world.w, world.h);
+    if (s.play == nullptr) {
+        SDL_Log("play area target %dx%d failed: %s", world.w, world.h, SDL_GetError());
+        return false;
+    }
+    SDL_SetTextureScaleMode(s.play, SDL_SCALEMODE_NEAREST);
+    SDL_SetTextureBlendMode(s.play, SDL_BLENDMODE_NONE);
     if (s.ground != nullptr) {
         SDL_DestroyTexture(s.ground);
     }
     if (s.ground_half != nullptr) {
         SDL_DestroyTexture(s.ground_half);
     }
-    // Wide enough for the view at a quarter size, with a margin so smoothing never reaches past
-    // what was drawn.
-    s.ground_w = fit.w * 4 + 12;
-    s.ground_h = fit.h * 4 + 12;
+    // Wide enough for the view at a quarter size, or from 65,000 ft at a tenth of it with every
+    // other pixel (five times), with a margin so smoothing never reaches past what was drawn.
+    const auto biggest = static_cast<int>(SDL_GetNumberProperty(
+        SDL_GetRendererProperties(r), SDL_PROP_RENDERER_MAX_TEXTURE_SIZE_NUMBER, 8192));
+    s.ground_w = std::min(world.w * 5 + 12, biggest > 0 ? biggest : 8192);
+    s.ground_h = std::min(world.h * 5 + 12, biggest > 0 ? biggest : 8192);
     s.ground = SDL_CreateTexture(r, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, s.ground_w,
                                  s.ground_h);
     s.ground_half = SDL_CreateTexture(r, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET,
@@ -430,13 +498,40 @@ bool refresh_screen(SDL_Renderer* r, Screen& s) {
     return true;
 }
 
+// The highest any plane goes: the ground goes on shrinking up to here.
+float highest_ceiling(const Rules& rules) {
+    float top = rules.flight.ceiling_u;
+    for (const PlaneRules& p : rules.planes) {
+        top = std::max(top, p.flight.ceiling_u);
+    }
+    return top;
+}
+
 // The ground for a view. At full size it's drawn straight in, pixel for pixel. Zoomed out (up
 // high), it's drawn at full size into the ground target, then shrunk smoothly into the view. Below
 // half size it's halved first (each pixel of the half the average of four), so it doesn't shimmer.
-void draw_ground(SDL_Renderer* r, const Screen& s, game::GroundView& ground, const ViewXf& xf,
-                 int view_w, int view_h) {
-    const float k = xf.scale_at(0.0f);
-    if (k >= 0.999f) {
+// Higher than the ceiling (the secret plane), `far_ground` makes it from every other pixel, which
+// keeps the tiles to make about as many as at the ceiling.
+void draw_ground(SDL_Renderer* r, const Screen& s, game::GroundView& near_ground,
+                 game::GroundView& far_ground, const ViewXf& xf, int view_w, int view_h) {
+    const float seen = xf.scale_at(0.0f);
+    const bool high = seen < xf.at_ceiling - 0.0005f;
+    // Nearing the ceiling in a plane that goes higher: the view from above is made ahead, a few
+    // tiles a frame, so crossing it doesn't stall.
+    if (!high && xf.top > xf.ceiling && xf.eye_z > 0.7f * xf.ceiling) {
+        const float wide = xf.at_ceiling * static_cast<float>(far_ground.step());
+        const float f = 1.0f / static_cast<float>(far_ground.step());
+        far_ground.warm({static_cast<int>(std::floor(xf.focus.x * f - xf.cx / wide)) - 4,
+                         static_cast<int>(std::floor(xf.focus.y * f - xf.cy / wide)) - 4},
+                        static_cast<int>(static_cast<float>(view_w) / wide) + 8,
+                        static_cast<int>(static_cast<float>(view_h) / wide) + 8, 3);
+    }
+    game::GroundView& ground = high ? far_ground : near_ground;
+    // The size one of its pixels is drawn, and the focus in its pixels.
+    const auto step = static_cast<float>(ground.step());
+    const float k = seen * step;
+    const ScreenPt focus{xf.focus.x / step, xf.focus.y / step};
+    if (!high && k >= 0.999f) {
         const PixelPt origin{static_cast<int>(std::lround(xf.focus.x - xf.cx)),
                              static_cast<int>(std::lround(xf.focus.y - xf.cy))};
         ground.draw(origin, view_w, view_h);
@@ -450,8 +545,8 @@ void draw_ground(SDL_Renderer* r, const Screen& s, game::GroundView& ground, con
     const int w = span(view_w, s.ground_w);
     const int h = span(view_h, s.ground_h);
     // From the view's top-left: the focus needn't be drawn in the middle (core/camera.hpp).
-    const PixelPt origin{static_cast<int>(std::floor(xf.focus.x - xf.cx / k)) - 4,
-                         static_cast<int>(std::floor(xf.focus.y - xf.cy / k)) - 4};
+    const PixelPt origin{static_cast<int>(std::floor(focus.x - xf.cx / k)) - 4,
+                         static_cast<int>(std::floor(focus.y - xf.cy / k)) - 4};
     SDL_SetRenderTarget(r, s.ground);
     ground.draw(origin, w, h);
     SDL_Texture* source = s.ground;
@@ -464,9 +559,9 @@ void draw_ground(SDL_Renderer* r, const Screen& s, game::GroundView& ground, con
         source = s.ground_half;
         src = half;
     }
-    SDL_SetRenderTarget(r, s.target);
-    const SDL_FRect dst{(static_cast<float>(origin.x) - xf.focus.x) * k + xf.cx,
-                        (static_cast<float>(origin.y) - xf.focus.y) * k + xf.cy,
+    SDL_SetRenderTarget(r, s.play);
+    const SDL_FRect dst{(static_cast<float>(origin.x) - focus.x) * k + xf.cx,
+                        (static_cast<float>(origin.y) - focus.y) * k + xf.cy,
                         static_cast<float>(w) * k, static_cast<float>(h) * k};
     SDL_RenderTexture(r, source, &src, &dst);
 }
@@ -652,6 +747,27 @@ std::optional<MenuInput> menu_input_of(SDL_Scancode key) {
     }
 }
 
+// The part a number pad key damages (a developer tool in training): the pad laid out like the
+// plane, nose up.
+[[nodiscard]] std::optional<Part> pad_part(SDL_Scancode key) noexcept {
+    switch (key) {
+    case SDL_SCANCODE_KP_8:
+        return Part::Engine;
+    case SDL_SCANCODE_KP_4:
+        return Part::LeftWing;
+    case SDL_SCANCODE_KP_6:
+        return Part::RightWing;
+    case SDL_SCANCODE_KP_5:
+        return Part::Fuselage;
+    case SDL_SCANCODE_KP_2:
+        return Part::Tail;
+    case SDL_SCANCODE_KP_0:
+        return Part::Cockpit;
+    default:
+        return std::nullopt;
+    }
+}
+
 // The shorter way round from angle a to angle b, in degrees.
 float angle_between(float a, float b) {
     float d = b - a;
@@ -670,8 +786,12 @@ Body between(const Body& a, const Body& b, float t) {
     out.y = a.y + (b.y - a.y) * t;
     out.z = a.z + (b.z - a.z) * t;
     out.heading_deg = wrap_heading(a.heading_deg + angle_between(a.heading_deg, b.heading_deg) * t);
-    out.pitch_deg = a.pitch_deg + (b.pitch_deg - a.pitch_deg) * t;
-    out.bank_deg = a.bank_deg + (b.bank_deg - a.bank_deg) * t;
+    // The short way round: a falling plane rolls and tumbles past upside down.
+    out.pitch_deg = a.pitch_deg + angle_between(a.pitch_deg, b.pitch_deg) * t;
+    out.bank_deg = a.bank_deg + angle_between(a.bank_deg, b.bank_deg) * t;
+    // A falling plane's drawn nose; on the tick the fall begins, from the nose it flew with.
+    const float nose = a.damage.going_down ? a.damage.nose_deg : a.pitch_deg;
+    out.damage.nose_deg = nose + angle_between(nose, b.damage.nose_deg) * t;
     return out;
 }
 
@@ -683,6 +803,24 @@ std::string format(const char* fmt, ...) {
     std::vsnprintf(buf, sizeof buf, fmt, args);
     va_end(args);
     return buf;
+}
+
+// What the banner says after such a key: the part and what's left of it.
+[[nodiscard]] std::string part_report(const Body& b, Part part, const Rules& rules) {
+    if (b.unhurt) {
+        return "DEV: TRAINING DAMAGE IS OFF";
+    }
+    const DamageParams& d = plane_of(rules, b).damage;
+    if (part == Part::Cockpit) {
+        return format("DEV: PILOT WOUNDS %d OF %d", b.damage.wounds, d.pilot_wounds);
+    }
+    const char* name = part == Part::Engine      ? "ENGINE"
+                       : part == Part::LeftWing  ? "LEFT WING"
+                       : part == Part::RightWing ? "RIGHT WING"
+                       : part == Part::Fuselage  ? "FUSELAGE"
+                                                 : "TAIL";
+    return format("DEV: %s %d%%", name,
+                  static_cast<int>(std::lround(part_health(b, part, d) * 100.0f)));
 }
 
 // Lines of debug-font text on a dark backing, with the block's top-left at (x, y).
@@ -729,17 +867,19 @@ void draw_text_centred(SDL_Renderer* r, int view_w, float y, const std::vector<s
 
 // Arrows at the view's edge toward the enemies off screen: one per direction, with a mark for
 // higher, level (within about 1,000 ft) or lower than you (design/flight.md, Enemies). `view_h` is
-// the world's rows, above the dashboard.
-void draw_enemy_arrows(SDL_Renderer* r, const ViewXf& xf, const Body& plane,
-                       const std::vector<Body>& enemies, int view_w, int view_h, int locked) {
+// the world's rows, above the dashboard. `friends` marks your escort in `enemies` (1 with you, 2
+// heading home); `escort` draws their green arrows, else the enemy's red ones.
+void draw_edge_arrows(SDL_Renderer* r, const ViewXf& xf, const Body& plane,
+                      const std::vector<Body>& enemies, const std::vector<char>& friends,
+                      bool escort, int view_w, int view_h, int locked) {
     std::vector<Sighting> seen;
     std::vector<EdgeArrow> arrows;
     const float cx = static_cast<float>(view_w) * 0.5f;
     const float cy = static_cast<float>(view_h) * 0.5f;
     for (std::size_t i = 0; i < enemies.size(); ++i) {
         const Body& b = enemies[i];
-        if (b.outcome != Outcome::Flying) {
-            continue;
+        if (!in_the_fight(b) || friends[i] != (escort ? 1 : 0)) {
+            continue; // shot down: no arrow while it falls
         }
         const SDL_FPoint at = on_view(xf, b.x, b.y, b.z);
         const EdgeArrow a = edge_arrow(at.x, at.y, view_w, view_h, 12.0f);
@@ -754,8 +894,10 @@ void draw_enemy_arrows(SDL_Renderer* r, const ViewXf& xf, const Body& plane,
                         b.z - plane.z, bomber, static_cast<int>(i) + 1 == locked});
         arrows.push_back(a);
     }
-    const SDL_FColor red{1.0f, 0.38f, 0.25f, 1.0f};
-    const SDL_FColor mark_colour{1.0f, 0.8f, 0.7f, 1.0f};
+    const SDL_FColor red =
+        escort ? SDL_FColor{0.43f, 0.86f, 0.35f, 1.0f} : SDL_FColor{1.0f, 0.38f, 0.25f, 1.0f};
+    const SDL_FColor mark_colour =
+        escort ? SDL_FColor{0.80f, 1.0f, 0.75f, 1.0f} : SDL_FColor{1.0f, 0.8f, 0.7f, 1.0f};
     const auto triangle = [r](SDL_FPoint a, SDL_FPoint b, SDL_FPoint c, SDL_FColor colour) {
         const std::array<SDL_Vertex, 3> v{
             {{a, colour, {0.0f, 0.0f}}, {b, colour, {0.0f, 0.0f}}, {c, colour, {0.0f, 0.0f}}}};
@@ -783,7 +925,8 @@ void draw_enemy_arrows(SDL_Renderer* r, const ViewXf& xf, const Body& plane,
         } else if (g.mark == HeightMark::Lower) {
             triangle({x, y + 4.0f}, {x - 4.0f, y - 3.0f}, {x + 4.0f, y - 3.0f}, mark_colour);
         } else {
-            SDL_SetRenderDrawColor(r, 255, 204, 178, 255);
+            SDL_SetRenderDrawColor(r, escort ? 204 : 255, escort ? 255 : 204, escort ? 191 : 178,
+                                   255);
             const SDL_FRect upper{x - 4.0f, y - 3.0f, 8.0f, 2.0f};
             const SDL_FRect lower{x - 4.0f, y + 1.0f, 8.0f, 2.0f};
             SDL_RenderFillRect(r, &upper);
@@ -792,12 +935,16 @@ void draw_enemy_arrows(SDL_Renderer* r, const ViewXf& xf, const Body& plane,
     }
 }
 
-// Corner brackets round the targeting gauge's enemy.
-void draw_target_bracket(SDL_Renderer* r, const ViewXf& xf, const Body& b) {
+// Corner brackets round the targeting gauge's enemy: amber while auto-targeting holds it.
+void draw_target_bracket(SDL_Renderer* r, const ViewXf& xf, const Body& b, bool holding) {
     const SDL_FPoint at = on_view(xf, b.x, b.y, b.z);
     const float half = std::max(8.0f, 18.0f * plane_type(b.type).size * xf.scale_at(b.z));
     const float arm = std::max(3.0f, half * 0.4f);
-    SDL_SetRenderDrawColor(r, 255, 255, 255, 220);
+    if (holding) {
+        SDL_SetRenderDrawColor(r, 240, 188, 60, 255); // the gauge's amber
+    } else {
+        SDL_SetRenderDrawColor(r, 255, 255, 255, 220);
+    }
     for (const float sx : {-1.0f, 1.0f}) {
         for (const float sy : {-1.0f, 1.0f}) {
             const float x = std::round(at.x + sx * half);
@@ -820,6 +967,7 @@ void draw_pilot_labels(SDL_Renderer* r, const ViewXf& xf, const World& world,
         const SDL_FPoint at = on_view(xf, b.x, b.y, b.z);
         const char* who = p.duty == Duty::Bomb     ? "bomber"
                           : p.duty == Duty::Escort ? "escort"
+                          : p.duty == Duty::Cover  ? "your escort"
                                                    : style_name(p.style);
         const std::string text = format("%s: %s", who, phase_name(p.doing));
         draw_text_block(r, std::round(at.x - static_cast<float>(text.size()) * kGlyph * 0.5f),
@@ -949,6 +1097,42 @@ void draw_flak(SDL_Renderer* r, const ViewXf& xf, const World& world, const Body
     }
 }
 
+// The holes in a plane's wings, as damaged as they are.
+// The fire on a plane: flames on a burning engine, the scorch of one that's out. The flames
+// change 12 times a second.
+BurnLook burn_on(const Body& b, std::int64_t tick) {
+    BurnLook look;
+    for (std::size_t e = 0; e < look.engine.size(); ++e) {
+        if (b.damage.burning[e]) {
+            look.engine[e].stage = burn_stage(b.damage.burn_s[e]);
+        } else if (b.damage.charred_s[e] > 0.0f) {
+            look.engine[e].scorch = burn_stage(b.damage.charred_s[e]);
+        }
+    }
+    look.frame = static_cast<std::uint8_t>((tick / 5) % kFlameFrames);
+    return look;
+}
+
+WingWear wear_on(const Body& b, const Rules& rules) {
+    const DamageParams& d = plane_of(rules, b).damage;
+    return {wear_level(part_health(b, Part::LeftWing, d)),
+            wear_level(part_health(b, Part::RightWing, d))};
+}
+
+// The bomb sight: a 1 px white ring lying on the ground round where a bomb would land, shrinking
+// with the ground as you climb.
+void draw_bomb_sight(SDL_Renderer* r, SDL_FPoint at, float ground_scale) {
+    constexpr float kRadiusU = 6.0f;
+    constexpr int kLeastHalfW = 5; // still an ellipse from the ceiling
+    const RingSize size = ground_ring_size(kRadiusU, ground_scale, kLeastHalfW);
+    const float cx = std::round(at.x);
+    const float cy = std::round(at.y);
+    SDL_SetRenderDrawColor(r, 255, 255, 255, 255);
+    for (const auto& [x, y] : ellipse_outline(size.half_w, size.half_h)) {
+        SDL_RenderPoint(r, cx + static_cast<float>(x), cy + static_cast<float>(y));
+    }
+}
+
 void draw_scene(SDL_Renderer* r, const ViewXf& xf, const World& world, const Body& plane,
                 const std::vector<Body>& enemies, game::PlaneSprites& sprites,
                 const game::Effects& effects, const Tuning& tuning, bool marker) {
@@ -991,7 +1175,8 @@ void draw_scene(SDL_Renderer* r, const ViewXf& xf, const World& world, const Bod
         }
     }
     for (const Flier& f : fliers) {
-        sprites.draw(f.body, xf, true);
+        sprites.draw(f.body, xf, true, {255, 255, 255, 255}, false,
+                     f.drone ? WingWear{} : wear_on(f.body, tuning.rules));
     }
     for (const Bomb& m : world.bombs) {
         const SDL_FRect shadow =
@@ -1022,10 +1207,7 @@ void draw_scene(SDL_Renderer* r, const ViewXf& xf, const World& world, const Bod
     }
     if (marker && plane.outcome == Outcome::Flying) {
         const GroundSpot spot = bomb_impact(plane, tuning.rules.weapon, tuning.rules.flight);
-        const SDL_FPoint s = on_view(xf, spot.x, spot.y, 0.0f);
-        SDL_SetRenderDrawColor(r, 255, 80, 60, 255);
-        SDL_RenderLine(r, s.x - 4.0f, s.y, s.x + 4.0f, s.y);
-        SDL_RenderLine(r, s.x, s.y - 2.0f, s.x, s.y + 2.0f);
+        draw_bomb_sight(r, on_view(xf, spot.x, spot.y, 0.0f), xf.scale_at(0.0f));
     }
     std::sort(fliers.begin(), fliers.end(), [](const Flier& a, const Flier& b) {
         if (a.body.z != b.body.z) {
@@ -1039,7 +1221,8 @@ void draw_scene(SDL_Renderer* r, const ViewXf& xf, const World& world, const Bod
         }
         sprites.draw(f.body, xf, false,
                      f.drone ? SDL_Color{255, 120, 90, 255} : SDL_Color{255, 255, 255, 255},
-                     f.flash);
+                     f.flash, f.drone ? WingWear{} : wear_on(f.body, tuning.rules),
+                     f.drone ? BurnLook{} : burn_on(f.body, world.tick));
     }
     // A target's hit count, for two seconds after a hit.
     SDL_SetRenderDrawColor(r, 255, 244, 190, 255);
@@ -1124,37 +1307,43 @@ void emit_trails(const World& w, const std::vector<Body>& before, game::Effects&
         // the plane flies on.
         const float h = b.heading_deg * 3.14159265f / 180.0f;
         const float size = plane_type(b.type).size;
-        const float x = b.x + std::sin(h) * 3.0f * size;
-        const float y = b.y + std::cos(h) * 3.0f * size;
-        const std::int64_t t = w.tick;
+        // A jet's trail from its tail, where its engines are.
+        const float ahead = plane_type(b.type).jet ? -7.0f : 3.0f;
+        const float x = b.x + std::sin(h) * ahead * size;
+        const float y = b.y + std::cos(h) * ahead * size;
+        const bool twin = b.damage.engines > 1;
         if (b.damage.going_down) {
-            if (t % 2 == 0) {
-                fx.trail(x, y, b.z, Trail::Black);
+            fx.trail(x, y, b.z, Trail::Black, 0.8f);
+        }
+        for (const Part engine_part : {Part::Engine, Part::Engine2}) {
+            if (engine_part == Part::Engine2 && !twin) {
+                continue;
             }
-        } else {
-            const bool twin = b.damage.engines > 1;
-            for (const Part engine_part : {Part::Engine, Part::Engine2}) {
-                if (engine_part == Part::Engine2 && !twin) {
-                    continue;
-                }
-                // A twin's engines sit out on the wings: left (Engine) and right (Engine2).
-                const float out = 4.0f * size;
-                const float side = !twin ? 0.0f : (engine_part == Part::Engine ? -out : out);
-                const float ex = x + std::cos(h) * side;
-                const float ey = y - std::sin(h) * side;
-                const Stage engine = part_stage(b, engine_part, d);
-                if (engine == Stage::Critical || engine == Stage::Destroyed) {
-                    if (t % 3 == 0) {
-                        fx.trail(ex, ey, b.z, Trail::Black);
-                    }
-                } else if (engine == Stage::Danger && t % 6 == 0) {
-                    fx.trail(ex, ey, b.z, Trail::Grey);
-                }
+            // A twin's engines sit out on the wings, or close together in the body: left
+            // (Engine) and right (Engine2).
+            const float out = (d.engines_inboard ? 1.1f : 4.0f) * size;
+            const float side = !twin ? 0.0f : (engine_part == Part::Engine ? -out : out);
+            const float ex = x + std::cos(h) * side;
+            const float ey = y - std::sin(h) * side;
+            if (b.damage.burning[engine_part == Part::Engine ? 0 : 1]) {
+                // The flames are painted on the plane (burn_on); black smoke trails them.
+                fx.trail(ex - std::sin(h) * 6.0f, ey - std::cos(h) * 6.0f, b.z, Trail::Black, 1.0f);
+                continue;
+            }
+            // A damaged engine smokes: thicker as it worsens, grey and then black.
+            const float smoke = smoke_strength(b, engine_part, d);
+            if (!b.damage.going_down && smoke > 0.0f) {
+                const bool bad = part_health(b, engine_part, d) <= d.fire.ignite_share;
+                fx.trail(ex, ey, b.z, bad ? Trail::Black : Trail::Grey, smoke);
             }
         }
-        if (b.damage.fuselage > 0.0f && b.damage.fuselage < d.fuselage_hp && b.fuel > 0.0f &&
-            t % 4 == 0) {
-            fx.trail(b.x - std::sin(h) * 4.0f, b.y - std::cos(h) * 4.0f, b.z - 1.0f, Trail::Spray);
+        // Fuel leaking from the fuselage, more the worse it's holed: from one side, so it reads
+        // apart from the engine's smoke.
+        const float leak = leak_strength(b, d);
+        if (leak > 0.0f) {
+            const float side = 2.0f * size;
+            fx.trail(b.x - std::sin(h) * 4.0f + std::cos(h) * side,
+                     b.y - std::cos(h) * 4.0f - std::sin(h) * side, b.z - 1.0f, Trail::Spray, leak);
         }
     }
 }
@@ -1182,6 +1371,8 @@ PanelState panel_state(const World& w, const Body& before, const Body& plane, co
     const PlaneRules& pr = plane_of(rules, now);
     s.nation = nation;
     s.speed_mph = mph_of(plane.speed_u_s, rules.scale);
+    s.stall_mph = mph_of(stall_speed(plane, pr.flight), rules.scale);
+    s.stall_warn_mph = rules.scale.stall_warn_mph;
     s.height_u = plane.z;
     s.heading_deg = plane.heading_deg;
     s.turn_deg_s = angle_between(before.heading_deg, now.heading_deg) * kTicksPerSecond;
@@ -1217,14 +1408,25 @@ PanelState panel_state(const World& w, const Body& before, const Body& plane, co
     s.bombs = now.loadout.bombs;
     s.bombs_full = pr.bombs;
     s.stall = now.stalled;
-    s.low_fuel = now.fuel < 0.15f;
+    s.stall_warning = stall_warning(now, pr.flight);
+    s.engine_fire = on_fire(now) && now.outcome == Outcome::Flying;
+    s.low_fuel = now.fuel < kLowFuelShare;
     s.edge = now.edge_warning || now.edge_countdown_s >= 0.0f;
     s.going_down = now.damage.going_down;
     for (int p = 0; p < kParts; ++p) {
-        s.stages[static_cast<std::size_t>(p)] = part_stage(now, static_cast<Part>(p), pr.damage);
+        s.health[static_cast<std::size_t>(p)] = part_health(now, static_cast<Part>(p), pr.damage);
     }
     s.model = plane_type(now.type).model;
+    s.panel = plane_type(now.type).panel;
+    s.bank_deg = plane.bank_deg;
+    for (int e = 0; e < s.engines; ++e) {
+        const auto i = static_cast<std::size_t>(e);
+        s.engine_burning[i] = now.damage.burning[i] && now.outcome == Outcome::Flying;
+    }
     s.tick = static_cast<std::uint32_t>(w.tick);
+    s.runway_closed_s = w.base.closed_s;
+    s.runway_full_s = rules.base.closed_s;
+    s.sos_used = w.base.sos_used;
     return s;
 }
 
@@ -1315,6 +1517,9 @@ int main(int argc, char** argv) {
             for (std::size_t step = 1; step < enemy.size(); ++step) {
                 sprites.queue(plane_type(enemy[step]).model);
             }
+            // Your escort after an SOS: your nation's best (design/base.md).
+            const FighterTree own = fighter_tree(plane_type(player_type).nation);
+            sprites.queue(plane_type(own.back()).model);
             const Bombers raiders = bombers_of(enemy_nation);
             sprites.queue(plane_type(raiders.early).model);
             sprites.queue(plane_type(raiders.later).model);
@@ -1335,6 +1540,8 @@ int main(int argc, char** argv) {
         SDL_Log("ground seed 0x%016llx", static_cast<unsigned long long>(seed));
         game::GroundView ground(renderer);
         ground.reset(tuning.ground, seed);
+        game::GroundView far_ground(renderer, 2); // from above 30,000 ft
+        far_ground.reset(tuning.ground, seed);
 
         // A run: one player for now, in the air near the south edge heading north (or where the
         // options say). The world itself takes any number of planes.
@@ -1387,18 +1594,40 @@ int main(int argc, char** argv) {
         if (opts.has_units) {
             settings.units = opts.units;
         }
+        if (opts.has_zoom) {
+            settings.zoom = opts.zoom;
+        }
+        // The window and screen-sync as chosen (design/menus.md, Display).
+        const auto apply_display = [&]() {
+            if (tool_mode) {
+                return;
+            }
+            const bool full = (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != 0;
+            if (full != settings.fullscreen) {
+                SDL_SetWindowFullscreen(window, settings.fullscreen);
+            }
+            SDL_SetRenderVSync(renderer, settings.vsync ? 1 : 0);
+        };
+        apply_display();
+        if (opts.has_auto_target) {
+            settings.auto_targeting = opts.auto_target;
+        }
         Screen screen;
-        // The rows of the view the world has, above the dashboard.
-        const auto world_height = [&]() { return std::max(60, screen.fit.h - kPanelH); };
+        // The rows of the play area.
+        const auto world_height = [&]() { return screen.world.h; };
+        const auto refresh = [&]() {
+            return refresh_screen(renderer, screen, settings.zoom, shot_mode ? kShotScale : 0);
+        };
         // The ground's size seen from a height, for the camera.
         const auto ground_size = [&](float z) {
-            return ground_zoom(z, tuning.rules.flight.ceiling_u, tuning.look.zoom_at_ceiling);
+            return ground_zoom(z, tuning.rules.flight.ceiling_u, tuning.look.zoom_at_ceiling,
+                               highest_ceiling(tuning.rules), tuning.look.zoom_at_top);
         };
-        int closed_by = 0; // the key that closed the menu: not a flight key until let go
-        bool targets_on = opts.targets;
+        int closed_by = 0;     // the key that closed the menu: not a flight key until let go
         std::string banner;    // a wave arriving, or an enemy down
         float banner_s = 0.0f; // how long it still shows
-        bool marker = false;   // the bomb marker: the bomb sight (F4 for developers)
+        bool marker = false;   // the bomb marker: the bomb sight (F4 in Training)
+        int radar_range = kRadarStart; // the jet's scope (V); each flight starts on 5 miles
         // What you've earned, and this run's score.
         Progress progress;
         const std::string progress_path =
@@ -1426,9 +1655,24 @@ int main(int argc, char** argv) {
         bool training_hangar = opts.show_training_hangar;
         Hangar hangar = training_hangar ? open_training_hangar(nation, settings.range)
                                         : open_hangar(my_progress());
-        RunScore score;
+        // The secret plane: unlocked by typing the code on the plane screen, until the game
+        // closes. Nothing about it is saved (design/aircraft_tree.md).
+        bool raptor_unlocked = opts.raptor;
+        bool raptor_chosen = false; // the campaign flies it
+        CodeEntry secret_code;
+        // The plane screen shows it once unlocked, on the US tab.
+        const auto show_secret = [&]() {
+            const bool chosen = training_hangar
+                                    ? settings.range.plane == static_cast<int>(PlaneId::F22A)
+                                    : raptor_chosen;
+            hangar_secret(hangar, raptor_unlocked && nation == Nation::US, chosen);
+        };
+        show_secret();
+        RunScore score; // this sortie's
+        RunTally tally; // the run's, over every sortie
         game::Summary summary;
         bool run_ended = false;
+        bool at_base = false;     // landed: the battle waits under the base panel
         float own_blast_s = 0.0f; // how long "OWN BLAST" still shows
         float own_blast_damage = 0.0f;
         std::uint64_t runs = 0;
@@ -1436,7 +1680,10 @@ int main(int argc, char** argv) {
         bool training = opts.training;
         Range range;
         RangeSetup flown;
-        TargetLock lock; // the targeting gauge's enemy
+        TargetLock lock;       // the targeting gauge's enemy
+        AssistState steering;  // auto-targeting's hold on it
+        CockpitDamage cockpit; // the damage your panel shows
+        NeedleWag wag;         // its needles' springs
         const auto new_run = [&]() {
             const float x =
                 opts.has_at ? static_cast<float>(opts.at_x) : static_cast<float>(kMapWidthU) * 0.5f;
@@ -1445,6 +1692,9 @@ int main(int argc, char** argv) {
                 player_type = range_plane(settings.range, nation);
                 player_upgrades = settings.range.upgrades;
                 enemy_nation = range_enemy(settings.range, nation);
+            }
+            if (plane_type(player_type).secret) {
+                player_upgrades = 0; // it takes none
             }
             // Your fighter, with its real stats and your upgrades.
             tuning.rules.fits = {Fit{player_type, player_upgrades}};
@@ -1464,14 +1714,27 @@ int main(int argc, char** argv) {
                 SDL_Log("--damage: expected engine=, lwing=, rwing=, fuselage=, tail= or pilot= "
                         "with numbers, separated by commas");
             }
+            if (opts.burn_s >= 0.0f) {
+                b.damage.engine = std::min(b.damage.engine,
+                                           plane.damage.engine_hp * plane.damage.fire.ignite_share);
+                b.damage.burning[0] = true;
+                b.damage.burn_s[0] = opts.burn_s;
+            }
             world = World{};
             world.rng = Rng(splitmix64(seed + runs++)); // where hits land, different each run
             world.bodies.push_back(b);
             banner_s = 0.0f;
             lock = TargetLock{};
+            steering = AssistState{};
+            cockpit = CockpitDamage(splitmix64(seed + runs) ^ 0xc0c4u);
+            wag = NeedleWag{};
             marker = has_upgrade(player_upgrades, Upgrade::Sight);
+            radar_range = kRadarStart;
             score = RunScore{};
+            score.earns = !plane_type(player_type).secret;
+            tally = RunTally{};
             run_ended = false;
+            at_base = false;
             if (training) {
                 range = Range{};
                 range_start(range, world, tuning.rules, settings.range, nation);
@@ -1479,7 +1742,7 @@ int main(int argc, char** argv) {
             } else {
                 world.waves = start_waves(tuning.rules, fighter_tree(enemy_nation), opts.wave);
                 world.flak = place_flak(enemy_nation, tuning.rules.flak, world.rng);
-                if (targets_on) {
+                if (opts.targets) {
                     world.targets = practice_targets(tuning.rules.targets);
                 }
             }
@@ -1489,7 +1752,7 @@ int main(int argc, char** argv) {
             effects.clear();
             own_blast_s = 0.0f;
         };
-        if (exit_code == 0 && !refresh_screen(renderer, screen)) {
+        if (exit_code == 0 && !refresh()) {
             exit_code = 1;
         }
         new_run();
@@ -1504,14 +1767,13 @@ int main(int argc, char** argv) {
         bool switch_pressed = false;
         bool next_pressed = false;   // the next-wave key, until a tick takes it
         bool target_pressed = false; // and the next-target key
+        bool extinguish_pressed = false;
+        bool sos_pressed = false;
         bool overlay = opts.overlay;
         game::DashboardView dashboard(renderer, base_path != nullptr ? base_path : "");
 
         FixedStep step(kTickNs, kMaxTicksPerFrame);
         Uint64 last = SDL_GetTicksNS();
-        Uint64 fps_since = last;
-        int fps_frames = 0;
-        int fps = 0;
         bool running = exit_code == 0;
 
         // Training's planes: yours, the enemy's, and the drones'.
@@ -1534,6 +1796,7 @@ int main(int argc, char** argv) {
             in_hangar = true;
             training_hangar = false;
             hangar = open_hangar(my_progress());
+            show_secret();
         };
         const auto open_training_screen = [&]() {
             at_front = false;
@@ -1544,6 +1807,7 @@ int main(int argc, char** argv) {
             enemy_nation = nation == Nation::US ? Nation::Germany : Nation::US;
             menu.home = nation;
             hangar = open_training_hangar(nation, settings.range);
+            show_secret();
         };
         const auto leave_training = [&]() {
             if (!training) {
@@ -1562,6 +1826,142 @@ int main(int argc, char** argv) {
             menu.home = nation;
             front = Front{};
         };
+        // Base visits (design/base.md). The tree step of the plane you're flying, or -1.
+        const auto flown_step = [&]() {
+            const FighterTree tree = fighter_tree(nation);
+            for (std::size_t i = 0; i < tree.size(); ++i) {
+                if (tree[i] == player_type) {
+                    return static_cast<int>(i);
+                }
+            }
+            return -1;
+        };
+        const auto points_line = [&]() {
+            return std::string(nation == Nation::Germany ? "GERMAN POINTS " : "US POINTS ") +
+                   grouped(static_cast<float>(my_progress().points), 1);
+        };
+        const auto fill_shop = [&]() {
+            menu.shop_labels.clear();
+            menu.shop_values.clear();
+            menu.shop_open.clear();
+            const int at = flown_step();
+            const UpgradeSet fitted =
+                at < 0 ? UpgradeSet{0}
+                       : my_progress().planes[static_cast<std::size_t>(at)].upgrades;
+            for (int i = 0; i < kUpgradeRows; ++i) {
+                const Upgrade u = next_tier(fitted, i);
+                menu.shop_labels.emplace_back(upgrade_row_name(player_type, i));
+                const BuyState state =
+                    at < 0 ? BuyState::Locked
+                           : upgrade_state(my_progress(), at, u, tuning.rules.price);
+                menu.shop_open.push_back(state == BuyState::Open ? 1 : 0);
+                const std::string marks = tier_marks(fitted, i);
+                menu.shop_values.push_back(
+                    (marks.empty() ? std::string() : marks + "  ") +
+                    (u == Upgrade::Flaps && factory_flaps(player_type) ? std::string("FACTORY")
+                     : state == BuyState::Owned                        ? std::string("FITTED")
+                     : state == BuyState::Locked
+                         ? std::string("LOCKED")
+                         : grouped(static_cast<float>(upgrade_price(u, tuning.rules.price)), 1)));
+            }
+            menu.shop_note = plane_type(player_type).secret
+                                 ? std::string("THE F-22 TAKES NO UPGRADES")
+                                 : points_line() + "   ENTER TWICE: BUY";
+        };
+        const auto buy_at_base = [&]() {
+            const int at = flown_step();
+            const Upgrade u =
+                next_tier(at < 0 ? UpgradeSet{0}
+                                 : my_progress().planes[static_cast<std::size_t>(at)].upgrades,
+                          menu.row);
+            if (at < 0 ||
+                upgrade_state(my_progress(), at, u, tuning.rules.price) != BuyState::Open) {
+                menu.shop_confirm = -1;
+            } else if (menu.shop_confirm != menu.row) {
+                menu.shop_confirm = menu.row;
+            } else {
+                buy_upgrade(my_progress(), at, u, tuning.rules.price);
+                menu.shop_confirm = -1;
+                player_upgrades = my_progress().planes[static_cast<std::size_t>(at)].upgrades;
+                if (keep_progress) {
+                    save_progress(progress, progress_path);
+                }
+                fill_shop();
+            }
+        };
+        // Down at base: bank the sortie and show the panel.
+        const auto arrive = [&]() {
+            const bool sos = wof::land(world);
+            const Body& me = world.bodies[0];
+            at_base = true;
+            const Payout got = payout(score, me, plane_of(tuning.rules, me).damage,
+                                      tuning.rules.score, sos && !training);
+            const auto percent = [](float share) {
+                return "+" + std::to_string(static_cast<int>(std::lround(share * 100.0f))) + "%";
+            };
+            std::vector<std::string> report; // training's panel says only AT BASE
+            if (!training) {
+                report.push_back(std::string(tier_name(got.tier)) + "  " + percent(got.tier_share));
+                report.push_back("KILL POINTS " + grouped(static_cast<float>(got.points), 1));
+                report.push_back("WAVES FLOWN " + std::to_string(score.waves) + "  " +
+                                 percent(got.wave_share));
+                if (got.sos) {
+                    report.emplace_back("SOS LANDING: HALF IS BANKED");
+                }
+                report.push_back((hangar_mode ? "BANKED " : "WOULD BANK ") +
+                                 grouped(static_cast<float>(got.total), 1));
+                add_sortie(tally, score, got);
+                if (hangar_mode) {
+                    my_progress().points += got.total;
+                    if (keep_progress) {
+                        save_progress(progress, progress_path);
+                    }
+                    report.push_back(points_line());
+                }
+            }
+            score = RunScore{};
+            score.earns = !plane_type(player_type).secret;
+            open_base(menu, sos);
+            menu.training = training;
+            menu.report = report;
+            fill_shop();
+        };
+        const auto fly_out = [&]() {
+            tuning.rules.fits = {Fit{player_type, player_upgrades}};
+            tuning.rules.rederive();
+            wof::take_off(world, tuning.rules, 0);
+            marker = has_upgrade(player_upgrades, Upgrade::Sight);
+            radar_range = kRadarStart;
+            at_base = false;
+            previous = world.bodies;
+            camera.snap_to(world.bodies[0], tuning.camera, static_cast<float>(world_height()),
+                           ground_size(world.bodies[0].z));
+            effects.clear();
+            lock = TargetLock{};
+            steering = AssistState{};
+            cockpit = CockpitDamage(
+                splitmix64(seed + runs + static_cast<std::uint64_t>(world.tick)) ^ 0xc0c4u);
+            wag = NeedleWag{};
+            own_blast_s = 0.0f;
+            banner = escorts_flying(world) > 0 ? "YOUR ESCORT IS WITH YOU" : "BACK IN THE AIR";
+            banner_s = 3.0f;
+        };
+        const auto stand_down = [&]() {
+            at_base = false;
+            run_ended = true;
+            summary = game::Summary{Outcome::ReturnedHome,
+                                    static_cast<long>(world.tick / kTicksPerSecond),
+                                    world.waves.current,
+                                    tally,
+                                    Payout{},
+                                    nation,
+                                    hangar_mode,
+                                    hangar_mode ? my_progress().points : 0,
+                                    world.waves.through,
+                                    world.flak.destroyed,
+                                    true,
+                                    /*reason=*/{}};
+        };
         // What a menu choice asks of the game.
         const auto apply_menu = [&](MenuAction action) {
             if (action == MenuAction::Restart) {
@@ -1573,12 +1973,19 @@ int main(int argc, char** argv) {
                 running = false;
             } else if (action == MenuAction::SettingsChanged && !shot_mode) {
                 save_settings(settings, settings_path);
+                apply_display();
             } else if (action == MenuAction::StartTraining) {
                 start_training();
             } else if (action == MenuAction::LeaveTraining) {
                 leave_training();
             } else if (action == MenuAction::MainMenu) {
                 to_title();
+            } else if (action == MenuAction::TakeOff) {
+                fly_out();
+            } else if (action == MenuAction::StandDown) {
+                stand_down();
+            } else if (action == MenuAction::Buy) {
+                buy_at_base();
             }
             // Changes to the range take effect as the menu closes: a new plane or upgrades start
             // the flight again.
@@ -1591,6 +1998,7 @@ int main(int argc, char** argv) {
                 } else {
                     range_start(range, world, tuning.rules, settings.range, nation);
                     lock = TargetLock{};
+                    steering = AssistState{};
                     flown = settings.range;
                     previous = world.bodies;
                     effects.clear();
@@ -1604,6 +2012,10 @@ int main(int argc, char** argv) {
             const auto step_index = static_cast<std::size_t>(n.flying);
             player_type = fighter_tree(nation)[step_index];
             player_upgrades = n.planes[step_index].upgrades;
+            if (raptor_unlocked && raptor_chosen && nation == Nation::US) {
+                player_type = PlaneId::F22A;
+                player_upgrades = 0;
+            }
             if (!prepare_sprites()) {
                 exit_code = 1;
                 running = false;
@@ -1626,6 +2038,7 @@ int main(int argc, char** argv) {
             } else {
                 hangar = open_hangar(my_progress());
             }
+            show_secret();
             hangar_point(hangar, kHangarNation);
             if (!shot_mode) {
                 save_settings(settings, settings_path);
@@ -1648,15 +2061,32 @@ int main(int argc, char** argv) {
                 save_progress(progress, progress_path);
             }
         };
+        const auto toggle_fullscreen = [&]() {
+            settings.fullscreen = (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) == 0;
+            apply_display();
+            if (!shot_mode) {
+                save_settings(settings, settings_path);
+            }
+        };
         const auto hangar_press = [&]() {
-            hangar_do(training_hangar ? hangar_select_training(hangar, nation, settings.range)
-                                      : hangar_select(hangar, my_progress(), tuning.rules.price));
+            const HangarAction action =
+                training_hangar ? hangar_select_training(hangar, nation, settings.range)
+                                : hangar_select(hangar, my_progress(), tuning.rules.price);
+            if (!training_hangar && hangar.secret) {
+                raptor_chosen = hangar.secret_flying;
+            }
+            hangar_do(action);
         };
         const auto hangar_event = [&](const SDL_Event& e) {
             if (e.type == SDL_EVENT_MOUSE_MOTION || e.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
                 const SDL_FPoint at = mouse_view(renderer, e, screen.fit);
                 const int row = game::hangar_row_at(screen.fit.w, screen.fit.h, at.x, at.y);
-                if (row >= 0 && !(training_hangar && row == kHangarReset)) {
+                // Rows that aren't there: the hidden plane's, and its missing upgrades'.
+                const bool absent =
+                    row >= 0 &&
+                    ((row == kHangarSecret && !hangar.secret) ||
+                     (hangar.showing_secret && hangar_row(row).kind == HangarKind::Upgrade));
+                if (row >= 0 && !absent && !(training_hangar && row == kHangarReset)) {
                     hangar_point(hangar, row);
                     if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
                         e.button.button == SDL_BUTTON_LEFT) {
@@ -1670,9 +2100,18 @@ int main(int argc, char** argv) {
                 }
             } else if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) {
                 const SDL_Scancode key = e.key.scancode;
+                // The code, typed: the letters keep their usual jobs too.
+                if (e.key.key >= SDLK_A && e.key.key <= SDLK_Z) {
+                    const auto letter = static_cast<char>('a' + (e.key.key - SDLK_A));
+                    if (code_feed(secret_code, letter) && !raptor_unlocked) {
+                        raptor_unlocked = true;
+                        show_secret();
+                    }
+                } else {
+                    secret_code = CodeEntry{};
+                }
                 if (key == SDL_SCANCODE_F11) {
-                    const bool full = (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != 0;
-                    SDL_SetWindowFullscreen(window, !full);
+                    toggle_fullscreen();
                 } else if (key == SDL_SCANCODE_UP || key == SDL_SCANCODE_W) {
                     hangar_move(hangar, -1);
                 } else if (key == SDL_SCANCODE_DOWN || key == SDL_SCANCODE_S) {
@@ -1720,8 +2159,7 @@ int main(int argc, char** argv) {
             } else if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) {
                 const SDL_Scancode key = e.key.scancode;
                 if (key == SDL_SCANCODE_F11) {
-                    const bool full = (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != 0;
-                    SDL_SetWindowFullscreen(window, !full);
+                    toggle_fullscreen();
                 } else if (key == SDL_SCANCODE_UP || key == SDL_SCANCODE_W) {
                     front_move(front, -1);
                 } else if (key == SDL_SCANCODE_DOWN || key == SDL_SCANCODE_S) {
@@ -1735,46 +2173,81 @@ int main(int argc, char** argv) {
                 }
             }
         };
-        // A run's end: what it earned, banked if you got home.
+        // A run's end away from base: what you'd earned since your last landing is lost.
         const auto end_run = [&]() {
             run_ended = true;
             if (training) {
                 return; // nothing earned or lost
             }
             const Body& me = world.bodies[0];
-            summary = game::Summary{
-                me.outcome,
-                static_cast<long>(world.tick / kTicksPerSecond),
-                world.waves.current,
-                score,
-                payout(score, me, plane_of(tuning.rules, me).damage, tuning.rules.score),
-                nation,
-                hangar_mode,
-                0,
-                world.waves.through,
-                world.flak.destroyed};
-            if (hangar_mode) {
-                my_progress().points += summary.payout.total;
-                summary.points_now = my_progress().points;
-                if (keep_progress) {
-                    save_progress(progress, progress_path);
-                }
-            }
+            const Payout lost =
+                payout(score, me, plane_of(tuning.rules, me).damage, tuning.rules.score);
+            add_sortie(tally, score, lost);
+            summary = game::Summary{me.outcome,
+                                    static_cast<long>(world.tick / kTicksPerSecond),
+                                    world.waves.current,
+                                    tally,
+                                    lost,
+                                    nation,
+                                    hangar_mode,
+                                    hangar_mode ? my_progress().points : 0,
+                                    world.waves.through,
+                                    world.flak.destroyed,
+                                    false,
+                                    loss_report(me)};
         };
-        // The view target to the window, at the whole-number scale, from the top-left (the last
-        // partial art pixel is cropped).
-        // The view to the window (or a screenshot) at `scale`.
+        // The view to the window (or a screenshot) at `scale`, from the top-left (the last partial
+        // art pixel is cropped): the play area at its own scale first, when it's showing.
+        bool playing = false;
         const auto compose = [&](SDL_Texture* into, int scale) {
             SDL_SetRenderTarget(renderer, into);
             SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
             SDL_RenderClear(renderer);
+            if (playing) {
+                const SDL_FRect area{0.0f, 0.0f,
+                                     static_cast<float>(screen.world.w * screen.world.scale),
+                                     static_cast<float>(screen.world.h * screen.world.scale)};
+                SDL_RenderTexture(renderer, screen.play, nullptr, &area);
+            }
             const SDL_FRect dst{0.0f, 0.0f, static_cast<float>(screen.fit.w * scale),
                                 static_cast<float>(screen.fit.h * scale)};
             SDL_RenderTexture(renderer, screen.target, nullptr, &dst);
         };
+        // Frames shown in the last second, and the counter at the top right.
+        int fps = 0;
+        int fps_frames = 0;
+        Uint64 fps_since = SDL_GetTicksNS();
+        const auto count_frame = [&]() {
+            const Uint64 at = SDL_GetTicksNS();
+            ++fps_frames;
+            if (at - fps_since >= 1'000'000'000) {
+                fps = fps_frames;
+                fps_frames = 0;
+                fps_since = at;
+            }
+            if (settings.show_fps) {
+                const std::string text = format("%d FPS", fps);
+                SDL_SetRenderTarget(renderer, screen.target);
+                draw_text_block(
+                    renderer,
+                    static_cast<float>(screen.fit.w - 8 * static_cast<int>(text.size()) - 8), 0.0f,
+                    {text}, SDL_Color{236, 232, 200, 255});
+            }
+        };
+        Uint64 presented = 0;
         const auto present = [&]() {
+            count_frame();
             compose(nullptr, screen.fit.scale);
             SDL_RenderPresent(renderer);
+            // Without screen-sync, no faster than 240 a second.
+            if (!settings.vsync) {
+                constexpr Uint64 kFrameNs = 1'000'000'000 / 240;
+                const Uint64 taken = SDL_GetTicksNS() - presented;
+                if (taken < kFrameNs) {
+                    SDL_DelayPrecise(kFrameNs - taken);
+                }
+            }
+            presented = SDL_GetTicksNS();
         };
         // --shot: the same at four times, 1920 x 1080 from the 480 x 270 view.
         const auto save_shot = [&]() {
@@ -1792,6 +2265,17 @@ int main(int argc, char** argv) {
             return ok;
         };
 
+        world.base.closed_s = opts.runway_s;
+        if (opts.sos) {
+            world.base.closed_s = std::max(world.base.closed_s, tuning.rules.base.closed_s);
+            call_sos(world, tuning.rules);
+        }
+        if (opts.menu == MenuPage::Base || opts.menu == MenuPage::Shop) {
+            world.bodies[0].outcome = Outcome::ReturnedHome;
+            arrive();
+            menu.page = opts.menu;
+        }
+
         while (running) {
             const bool run_over = world.bodies[0].outcome != Outcome::Flying;
             const bool paused = menu.page != MenuPage::Closed;
@@ -1800,6 +2284,13 @@ int main(int argc, char** argv) {
                 const bool in_menu = menu.page != MenuPage::Closed;
                 if (e.type == SDL_EVENT_QUIT) {
                     running = false;
+                } else if (e.type == SDL_EVENT_WINDOW_ENTER_FULLSCREEN ||
+                           e.type == SDL_EVENT_WINDOW_LEAVE_FULLSCREEN) {
+                    const bool full = e.type == SDL_EVENT_WINDOW_ENTER_FULLSCREEN;
+                    if (!tool_mode && settings.fullscreen != full) {
+                        settings.fullscreen = full;
+                        save_settings(settings, settings_path);
+                    }
                 } else if (at_front && !in_menu) {
                     front_event(e);
                 } else if (in_hangar && !in_menu) {
@@ -1828,8 +2319,7 @@ int main(int argc, char** argv) {
                     if (e.key.key == SDLK_F1) {
                         overlay = !overlay;
                     } else if (e.key.key == SDLK_F11) {
-                        const bool full = (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != 0;
-                        SDL_SetWindowFullscreen(window, !full);
+                        toggle_fullscreen();
                     } else if (in_menu) {
                         MenuAction action = MenuAction::None;
                         if (menu.capturing) {
@@ -1843,19 +2333,15 @@ int main(int argc, char** argv) {
                         apply_menu(action);
                     } else if (e.key.key == SDLK_ESCAPE) {
                         open_menu(menu);
-                    } else if (e.key.key == SDLK_F2 && !training) {
-                        targets_on = !targets_on;
-                        world.targets = targets_on ? practice_targets(tuning.rules.targets)
-                                                   : std::vector<Target>{};
                     } else if (e.key.key == SDLK_F3) {
                         settings.your_aim = static_cast<HeightRule>(
                             (static_cast<int>(settings.your_aim) + 1) % kHeightRules);
                         apply_menu(MenuAction::SettingsChanged);
                         banner = format("GUN AIM: %s", height_rule_name(settings.your_aim));
                         banner_s = 2.0f;
-                    } else if (e.key.key == SDLK_F4) {
+                    } else if (training && e.key.key == SDLK_F4) {
                         marker = !marker;
-                    } else if (!run_over && e.key.key == SDLK_F5) {
+                    } else if (training && !run_over && e.key.key == SDLK_F5) {
                         // Developer tool: a gun burst from a random side.
                         constexpr std::array<HitFrom, 4> kSides = {HitFrom::Ahead, HitFrom::Behind,
                                                                    HitFrom::Left, HitFrom::Right};
@@ -1863,37 +2349,76 @@ int main(int argc, char** argv) {
                         debug_hits(world, 0, from, tuning.rules.weapon.calibres[0].damage, 5,
                                    tuning.rules);
                         effects.add(world.events, tuning.rules.weapon.blast_radius_u);
-                    } else if (!run_over && e.key.key == SDLK_F6) {
+                    } else if (training && !run_over && e.key.key == SDLK_F6) {
                         // Developer tool: a flak-sized hit (design/flight.md, Flak guns).
                         debug_hits(world, 0, HitFrom::Burst, 12.0f, 1, tuning.rules);
-                    } else if (!run_over && e.key.key == SDLK_F7) {
+                    } else if (training && !run_over && e.key.key == SDLK_F7) {
                         repair(world.bodies[0], plane_of(tuning.rules, world.bodies[0]).damage);
+                    } else if (training && !run_over && e.key.scancode == SDL_SCANCODE_KP_9) {
+                        // Developer tool: set the engine alight.
+                        start_fire(world.bodies[0], plane_of(tuning.rules, world.bodies[0]).damage);
+                        if (on_fire(world.bodies[0])) {
+                            banner = "ENGINE SET ALIGHT";
+                            banner_s = 2.0f;
+                        }
+                    } else if (const auto pad = pad_part(e.key.scancode);
+                               pad && training && !run_over) {
+                        // Developer tool: damage one part, the pad laid out like the plane.
+                        debug_damage(world, 0, *pad, tuning.rules);
+                        effects.add(world.events, tuning.rules.weapon.blast_radius_u);
+                        banner = part_report(world.bodies[0], *pad, tuning.rules);
+                        banner_s = 2.0f;
                     } else if (run_over && hangar_mode && !training &&
                                (e.key.key == SDLK_RETURN || e.key.key == SDLK_KP_ENTER)) {
                         open_campaign_hangar();
                     } else if (run_over && (e.key.key == SDLK_RETURN ||
                                             e.key.key == SDLK_KP_ENTER || e.key.key == SDLK_R)) {
                         new_run();
+                    } else if (game::is_key(settings.keys, Action::ZoomIn, e.key.scancode) ||
+                               game::is_key(settings.keys, Action::ZoomOut, e.key.scancode)) {
+                        const bool in = game::is_key(settings.keys, Action::ZoomIn, e.key.scancode);
+                        settings.zoom = zoom_step(settings.zoom, in ? -1 : 1);
+                        apply_menu(MenuAction::SettingsChanged);
+                        banner = settings.zoom == Zoom::Close ? "ZOOM: CLOSE"
+                                 : settings.zoom == Zoom::Far ? "ZOOM: FAR"
+                                                              : "ZOOM: MEDIUM";
+                        banner_s = 2.0f;
+                    } else if (game::is_key(settings.keys, Action::RadarRange, e.key.scancode)) {
+                        // Only the jet has a radar.
+                        if (plane_type(world.bodies[0].type).panel == PanelKind::Jet) {
+                            radar_range = (radar_range + 1) % static_cast<int>(kRadarMiles.size());
+                            banner =
+                                format("RADAR: %d MILES",
+                                       static_cast<int>(
+                                           kRadarMiles[static_cast<std::size_t>(radar_range)]));
+                            banner_s = 2.0f;
+                        }
                     } else if (game::is_key(settings.keys, Action::SwitchHeavy, e.key.scancode)) {
                         switch_pressed = true;
                     } else if (game::is_key(settings.keys, Action::NextWave, e.key.scancode)) {
                         next_pressed = true;
                     } else if (game::is_key(settings.keys, Action::NextTarget, e.key.scancode)) {
                         target_pressed = true;
+                    } else if (game::is_key(settings.keys, Action::Extinguish, e.key.scancode)) {
+                        extinguish_pressed = true;
+                    } else if (game::is_key(settings.keys, Action::Sos, e.key.scancode)) {
+                        sos_pressed = true;
                     }
                 }
             }
-            if (!refresh_screen(renderer, screen)) {
+            if (!refresh()) {
                 exit_code = 1;
                 break;
             }
             if (watch_tuning(tuning, tuning_file)) {
                 ground.reset(tuning.ground, seed);
+                far_ground.reset(tuning.ground, seed);
                 tuning.rules.fits = {Fit{player_type, player_upgrades}};
                 tuning.rules.rederive();
             }
 
             if (at_front || in_hangar) {
+                playing = false;
                 SDL_SetRenderTarget(renderer, screen.target);
                 if (at_front) {
                     game::draw_front(renderer, front, screen.fit.w, screen.fit.h);
@@ -1941,6 +2466,8 @@ int main(int argc, char** argv) {
                 switch_pressed = false;
                 next_pressed = false;
                 target_pressed = false;
+                extinguish_pressed = false;
+                sos_pressed = false;
             }
             tuning.rules.height_rule = settings.your_aim;
             tuning.rules.enemy_height_rule = settings.enemy_aim;
@@ -1950,12 +2477,17 @@ int main(int argc, char** argv) {
             scripted.heavy = opts.hold_bomb;
             for (int t = 0; t < ticks && world.bodies[0].outcome == Outcome::Flying; ++t) {
                 previous = world.bodies;
+                const InputCommand asked =
+                    shot_mode ? scripted
+                              : game::read_command(settings, keys.data(), switch_pressed,
+                                                   next_pressed, extinguish_pressed, sos_pressed);
                 const std::array<InputCommand, 1> commands = {
-                    shot_mode
-                        ? scripted
-                        : game::read_command(settings, keys.data(), switch_pressed, next_pressed)};
+                    assist(steering, world, tuning.rules, 0, lock.body,
+                           auto_targeting_in_use(settings), asked)};
                 switch_pressed = false;
                 next_pressed = false;
+                extinguish_pressed = false;
+                sos_pressed = false;
                 wof::step(world, commands, tuning.rules);
                 camera.follow(world.bodies[0], tuning.camera, static_cast<float>(world_height()),
                               ground_size(world.bodies[0].z));
@@ -2000,13 +2532,26 @@ int main(int argc, char** argv) {
                         }
                         banner_s = 6.0f;
                     } else if (ev.kind == EventKind::FlakDown && ev.by == 0) {
-                        banner = training ? std::string("FLAK GUN DESTROYED")
-                                          : format("FLAK GUN DESTROYED  +%d",
-                                                   score.points - points_before);
+                        banner = training || !score.earns ? std::string("FLAK GUN DESTROYED")
+                                                          : format("FLAK GUN DESTROYED  +%d",
+                                                                   score.points - points_before);
                         banner_s = 2.0f;
                     } else if (ev.kind == EventKind::BomberThrough && !training) {
                         banner = format("BOMBER REACHED YOUR BASE (%d)", world.waves.through);
+                        if (world.base.closed_s > 0.0f) {
+                            banner += format("   RUNWAY +%.0f S",
+                                             static_cast<double>(tuning.rules.base.bomber_delay_s));
+                        }
                         banner_s = 4.0f;
+                    } else if (ev.kind == EventKind::SosCalled) {
+                        banner = "SOS: RUNWAY OPEN, ESCORT ON THE WAY";
+                        banner_s = 4.0f;
+                    } else if (ev.kind == EventKind::RunwayOpened) {
+                        banner = "RUNWAY OPEN";
+                        banner_s = 3.0f;
+                    } else if (ev.kind == EventKind::EscortArrived) {
+                        banner = "ESCORT ARRIVED";
+                        banner_s = 3.0f;
                     } else if (ev.kind == EventKind::WaveArrived && !raid_now) {
                         const int count = static_cast<int>(ev.damage);
                         banner =
@@ -2015,9 +2560,26 @@ int main(int argc, char** argv) {
                                    height_text(ev.z, units_of(settings.units, nation)).c_str());
                         banner_s = 4.0f;
                     } else if (ev.kind == EventKind::EnemyDown) {
-                        banner = training ? std::string("ENEMY DOWN")
-                                          : format("ENEMY DOWN  +%d", score.points - points_before);
+                        const char* how = downed_by(world.bodies[static_cast<std::size_t>(ev.who)]);
+                        const auto downs = std::count_if(
+                            world.events.begin(), world.events.end(),
+                            [](const Event& x) { return x.kind == EventKind::EnemyDown; });
+                        const std::string what =
+                            downs > 1   ? format("%d ENEMIES DOWN", static_cast<int>(downs))
+                            : ev.by > 0 ? std::string("YOUR ESCORT GOT ONE")
+                                        : std::string("ENEMY DOWN");
+                        banner = training || !score.earns ? format("%s: %s", what.c_str(), how)
+                                                          : format("%s: %s  +%d", what.c_str(), how,
+                                                                   score.points - points_before);
                         banner_s = 2.0f;
+                    } else if (ev.kind == EventKind::Fire && ev.who == 0) {
+                        const auto change = static_cast<FireChange>(std::lround(ev.damage));
+                        if (change != FireChange::Caught) {
+                            banner = change == FireChange::BlownOut ? "FIRE BLOWN OUT"
+                                     : change == FireChange::Limp ? "FIRE OUT: ENGINE IN LIMP MODE"
+                                                                  : "FIRE OUT";
+                            banner_s = 3.0f;
+                        }
                     } else if (ev.kind == EventKind::WaveCleared) {
                         // After whatever finished it off, if that notice is still up.
                         const std::string done = format("WAVE %d CLEARED", ev.who);
@@ -2025,8 +2587,12 @@ int main(int argc, char** argv) {
                         banner_s = 4.0f;
                     }
                 }
-                if (!run_ended && world.bodies[0].outcome != Outcome::Flying) {
-                    end_run();
+                if (!run_ended && !at_base && world.bodies[0].outcome != Outcome::Flying) {
+                    if (got_home(world.bodies[0])) {
+                        arrive();
+                    } else {
+                        end_run();
+                    }
                 }
             }
             if (world.bodies[0].outcome != Outcome::Flying && !shot_mode && !held_still) {
@@ -2035,27 +2601,25 @@ int main(int argc, char** argv) {
             }
             const float alpha = shot_mode ? 1.0f : step.alpha();
 
-            ++fps_frames;
-            if (now - fps_since >= 1'000'000'000) {
-                fps = fps_frames;
-                fps_frames = 0;
-                fps_since = now;
-            }
-
-            // The world into the view target: 1:1 in art pixels at your height, the ground
-            // shrinking as you climb and everything else by its depth (design/planes.md).
-            // The world fills the view above the dashboard.
+            // The world into the play area's target: 1:1 in its art pixels at your height, the
+            // ground shrinking as you climb and everything else by its depth (design/planes.md).
             const ViewFit& fit = screen.fit;
-            const int world_h = world_height();
+            const ViewFit& area = screen.world;
+            const int ui_h = std::max(60, fit.h - kPanelH); // the view above the dashboard
             const Body plane = between(previous[0], world.bodies[0], alpha);
-            const ViewXf xf =
-                make_view(camera.focus(alpha), plane.z, tuning.rules.flight.ceiling_u,
-                          tuning.look.zoom_at_ceiling, fit.w, world_h, camera.drop(alpha));
+            ViewXf xf = make_view(camera.focus(alpha), plane.z, tuning.rules.flight.ceiling_u,
+                                  tuning.look.zoom_at_ceiling, area.w, area.h, camera.drop(alpha),
+                                  highest_ceiling(tuning.rules), tuning.look.zoom_at_top);
+            // Close to stalling, the view shakes by a pixel (design/flight.md, Stall speed).
+            if (stall_warning(world.bodies[0], plane_of(tuning.rules, world.bodies[0]).flight)) {
+                xf.cx += (world.tick / 3) % 2 == 0 ? 1.0f : 0.0f;
+                xf.cy += (world.tick / 4) % 2 == 0 ? 1.0f : 0.0f;
+            }
             sprites.pump();
-            SDL_SetRenderTarget(renderer, screen.target);
+            SDL_SetRenderTarget(renderer, screen.play);
             SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
             SDL_RenderClear(renderer);
-            draw_ground(renderer, screen, ground, xf, fit.w, world_h);
+            draw_ground(renderer, screen, ground, far_ground, xf, area.w, area.h);
             SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
             // The enemies (bodies 1 on), partway between ticks like the player.
             std::vector<Body> enemies;
@@ -2070,23 +2634,55 @@ int main(int argc, char** argv) {
 
             // The targeting aid: a bracket on the locked enemy, and its arrow white.
             const int locked = settings.targeting ? lock.body : -1;
+            const bool auto_holding = steering.holding && steering.target == locked &&
+                                      auto_targeting_in_use(settings) != AutoTargeting::Off &&
+                                      plane.outcome == Outcome::Flying;
             if (locked > 0 && static_cast<std::size_t>(locked) <= enemies.size() &&
                 plane.outcome == Outcome::Flying) {
-                draw_target_bracket(renderer, xf, enemies[static_cast<std::size_t>(locked) - 1]);
+                draw_target_bracket(renderer, xf, enemies[static_cast<std::size_t>(locked) - 1],
+                                    auto_holding);
             }
-            draw_enemy_arrows(renderer, xf, plane, enemies, fit.w, world_h, locked);
+            std::vector<char> friends(enemies.size(), 0);
+            for (const Pilot& p : world.pilots) {
+                const auto i = static_cast<std::size_t>(p.body) - 1;
+                if (p.friendly && i < friends.size()) {
+                    friends[i] = p.leaving ? 2 : 1;
+                }
+            }
+            draw_edge_arrows(renderer, xf, plane, enemies, friends, false, area.w, area.h, locked);
+            draw_edge_arrows(renderer, xf, plane, enemies, friends, true, area.w, area.h, -1);
+
+            // The view over it, clear above the dashboard.
+            playing = true;
+            SDL_SetRenderTarget(renderer, screen.target);
+            SDL_SetRenderDrawColor(renderer, 0, 0, 0, 0);
+            SDL_RenderClear(renderer);
+            SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
 
             // The dashboard: every gauge and warning (design/dashboard.md), in your plane's
             // nation's style (in training that can be the other one).
             const Nation flying_for = training ? plane_type(plane.type).nation : nation;
             PanelState gauges = panel_state(world, previous[0], plane, tuning.rules, flying_for);
-            gauges.assisted = settings.auto_level == AutoLevel::Assisted;
+            gauges.assisted = settings.auto_level == AutoLevel::Assisted ||
+                              settings.auto_level == AutoLevel::AssistGlide;
             gauges.own_blast = own_blast_s > 0.0f;
+            // A fuel leak makes the FUEL lamp blink, faster the worse it is.
+            const Body& leaking = world.bodies.front();
+            gauges.leak_blink_hz =
+                leak_blink_hz(leak_share(leaking, plane_of(tuning.rules, leaking).damage,
+                                         tuning.rules.damage.leak_tank_s),
+                              tuning.look.fuel_blink_slow_hz, tuning.look.fuel_blink_fast_hz);
             // Screenshots always read ten past ten, so they come out the same.
             const ClockTime clock = shot_mode ? ClockTime{10, 10} : local_time();
             gauges.clock_h = clock.hour;
             gauges.clock_m = clock.minute;
             gauges.targeting = settings.targeting;
+            gauges.auto_holding = auto_holding;
+            if (gauges.panel == PanelKind::Jet) {
+                gauges.radar = radar_picture(world, 0, settings.targeting ? lock.body : -1,
+                                             kRadarMiles[static_cast<std::size_t>(radar_range)],
+                                             tuning.rules.scale);
+            }
             if (settings.targeting && plane.outcome == Outcome::Flying) {
                 const AimSolution aim = aim_at(world, tuning.rules, 0, lock.body);
                 gauges.locked = aim.locked;
@@ -2106,7 +2702,35 @@ int main(int argc, char** argv) {
             said.own_blast_s = own_blast_s;
             said.own_blast_damage = own_blast_damage;
             said.going_down = plane.damage.going_down && plane.outcome == Outcome::Flying;
+            if (said.going_down) {
+                said.downed_by = downed_by(plane);
+            }
+            if (plane.outcome == Outcome::Flying) {
+                said.engine_out = stop_reason(plane);
+            }
             said.edge_warning = plane.edge_warning;
+            // The runway: turned back, or flying toward the edge with it closed.
+            const BaseState& base = world.base;
+            if (plane.outcome == Outcome::Flying) {
+                said.turning_back = world.bodies.front().turning_back;
+                const float reach = std::max(plane.speed_u_s, 60.0f) * tuning.rules.base.warning_s;
+                const bool southward = std::cos(plane.heading_deg * 3.14159265f / 180.0f) < 0.0f;
+                if (base.closed_s > 0.0f && southward && plane.y <= reach) {
+                    said.runway_warn_s = base.closed_s;
+                    const KeyPair& call = settings.keys[static_cast<std::size_t>(Action::Sos)];
+                    const int code = call.main != kNoKey ? call.main : call.alt;
+                    if (!base.sos_used && code != kNoKey) {
+                        said.sos_key = game::key_label(code);
+                    }
+                }
+            }
+            if (on_fire(world.bodies.front()) && plane.outcome == Outcome::Flying) {
+                const KeyPair& pull = settings.keys[static_cast<std::size_t>(Action::Extinguish)];
+                const int code = pull.main != kNoKey ? pull.main : pull.alt;
+                said.fire = true;
+                said.bottles = world.bodies.front().damage.bottles;
+                said.extinguish_key = code != kNoKey ? game::key_label(code) : std::string{};
+            }
             said.notice = banner;
             said.notice_s = banner_s;
             said.status =
@@ -2120,20 +2744,50 @@ int main(int argc, char** argv) {
                                                               score.chain, tuning.rules.score)))
                                : std::string{}) +
                           (world.targets.empty() ? std::string{} : format("   HITS %d", hits));
-            const Message message = panel_message(said);
-            gauges.message = message.text;
-            gauges.tone = message.tone;
-            dashboard.draw(gauges, fit.w, fit.h);
-
             // A wave that's gone on too long: the next is yours to call.
             if (can_call_wave(world, tuning.rules)) {
                 const KeyPair& keys_for = settings.keys[static_cast<std::size_t>(Action::NextWave)];
                 const int code = keys_for.main != kNoKey ? keys_for.main : keys_for.alt;
-                game::draw_prompt(renderer,
-                                  code != kNoKey
-                                      ? "PRESS " + game::key_label(code) + " FOR THE NEXT WAVE"
-                                      : std::string("BIND A NEXT WAVE KEY (ESC, CONTROLS)"),
-                                  fit.w);
+                said.offer = code != kNoKey
+                                 ? "PRESS " + game::key_label(code) + " FOR THE NEXT WAVE"
+                                 : std::string("BIND A NEXT WAVE KEY (ESC, CONTROLS)");
+            }
+            const Message message = panel_message(said);
+            gauges.message = message.text;
+            gauges.tone = message.tone;
+            // The needles' wag (design/dashboard.md), before the damage, which holds stuck ones
+            // still.
+            wag.update(gauges, tuning.look.wag);
+            wag.apply(gauges, tuning.look.wag, settings.needle_wag);
+            // Cockpit damage (design/dashboard.md): the marks your damage leaves, and shot down,
+            // the wreck, which keeps twitching under the run's summary.
+            const Body& mine = world.bodies.front();
+            const bool shot_down = wrecked(mine);
+            cockpit.update(mine, plane_of(tuning.rules, mine).damage, tuning.cockpit,
+                           plane_type(mine.type).panel);
+            cockpit.apply(gauges, tuning.cockpit, settings.cockpit, shot_down);
+            gauges.shake = static_cast<std::uint32_t>(
+                shot_mode ? static_cast<std::uint64_t>(world.tick) : SDL_GetTicks() / 16);
+            if (shot_down && mine.outcome != Outcome::Flying) {
+                // The broken strip still says what happened.
+                gauges.message = mine.outcome == Outcome::LeftArea
+                                     ? std::string("LEFT THE BATTLE AREA")
+                                     : loss_report(mine);
+                gauges.tone = Tone::Warning;
+            }
+            if (shot_down) {
+                dashboard.draw_canopy(fit.w, ui_h); // under the dashboard, messages and menus
+            }
+            dashboard.draw(gauges, fit.w, fit.h);
+
+            // The runway warning pops up over the game as well as on the strip.
+            if (!at_base && !run_ended && (said.turning_back || said.runway_warn_s >= 0.0f)) {
+                MessageInput runway;
+                runway.turning_back = said.turning_back;
+                runway.runway_warn_s = said.runway_warn_s;
+                runway.sos_key = said.sos_key;
+                draw_text_centred(renderer, fit.w, static_cast<float>(ui_h) * 0.25f,
+                                  {panel_message(runway).text}, SDL_Color{255, 96, 72, 255});
             }
 
             if (training && !overlay) {
@@ -2146,15 +2800,14 @@ int main(int argc, char** argv) {
 
             if (plane.outcome != Outcome::Flying && run_ended) {
                 if (training) {
-                    std::string how = outcome_name(plane.outcome);
-                    for (char& c : how) {
-                        c = c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c;
-                    }
-                    draw_text_centred(renderer, fit.w, static_cast<float>(world_h) * 0.5f - 16.0f,
+                    const std::string how = plane.outcome == Outcome::LeftArea
+                                                ? std::string("LEFT THE BATTLE AREA")
+                                                : loss_report(plane);
+                    draw_text_centred(renderer, fit.w, static_cast<float>(ui_h) * 0.5f - 16.0f,
                                       {"FLIGHT OVER: " + how, "", "ENTER: FLY AGAIN   ESC: MENU"},
                                       SDL_Color{255, 236, 170, 255});
                 } else {
-                    game::draw_summary(renderer, summary, fit.w, world_h);
+                    game::draw_summary(renderer, summary, fit.w, ui_h);
                 }
             }
 
@@ -2166,8 +2819,8 @@ int main(int argc, char** argv) {
                 draw_text_block(
                     renderer, 0.0f, 0.0f,
                     {format("Wings of Freedom %s  %d fps  %s", WOF_VERSION, fps, backend),
-                     format("window %dx%d  scale %dx  view %dx%d", screen.out_w, screen.out_h,
-                            fit.scale, fit.w, fit.h),
+                     format("window %dx%d  view %dx %dx%d  play %dx %dx%d", screen.out_w,
+                            screen.out_h, fit.scale, fit.w, fit.h, area.scale, area.w, area.h),
                      format("camera %.0f,%.0f  ground %.2f  lead %.0f,%.0f u",
                             static_cast<double>(xf.focus.x), static_cast<double>(xf.focus.y),
                             static_cast<double>(xf.scale_at(0.0f)),
@@ -2213,6 +2866,9 @@ int main(int argc, char** argv) {
         }
         if (screen.target != nullptr) {
             SDL_DestroyTexture(screen.target);
+        }
+        if (screen.play != nullptr) {
+            SDL_DestroyTexture(screen.play);
         }
         if (screen.ground != nullptr) {
             SDL_DestroyTexture(screen.ground);

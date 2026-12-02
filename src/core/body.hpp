@@ -57,6 +57,13 @@ inline constexpr int kGunners = 3;                // nose, dorsal, ventral
     return 1u << static_cast<std::uint32_t>(p);
 }
 
+// How a plane is going down: each cause falls its own way (design/flight.md, Going down). The
+// order is how violent they are; worse damage takes over a fall.
+enum class Fall : std::uint8_t { None, Engine, Pilot, Wing, Tail };
+
+// Why an engine stopped, leaving the plane to glide.
+enum class EngineStop : std::uint8_t { None, TankRuptured, OutOfFuel, ShotOut, BurnedOut };
+
 // A plane's damage: what's left of each part, the pilot's wounds, and whether it's going down
 // (out of control after losing a wing or the tail, or its pilot). The defaults are a new plane's
 // (core/damage.hpp's DamageParams; repair() sets them from the tuning).
@@ -67,12 +74,35 @@ struct Damage {
     float left_wing = 40.0f;
     float right_wing = 40.0f;
     float fuselage = 60.0f;
-    float tail = 20.0f;
+    float tail = 30.0f;
     float pilot = 0.0f;                   // damage taken by the pilot
     int wounds = 0;                       // every wound_damage of it is a wound
     std::array<float, kGunners> gunner{}; // damage each of a bomber's gunners has taken
     bool going_down = false;
-    float spin = 1.0f;                 // going down: 1 spins right, -1 left
+    Fall fall = Fall::None; // going down: which way it falls
+    // Why the engine stopped: the first cause (core/damage.hpp).
+    EngineStop stopped = EngineStop::None;
+    float spin = 1.0f;       // going down: 1 rolls or turns right, -1 left
+    float course_deg = 0.0f; // going down: where it's heading, whatever it faces
+    float dive_deg = 0.0f;   // going down: its flight path's angle (nose may tumble)
+    float nose_deg = 0.0f;   // going down: the pitch it's drawn at (core/flight.hpp)
+    float fall_s = 0.0f;     // going down: how long this fall has lasted, for the wind-up
+    // Engine fire (core/fire.hpp), by engine.
+    std::array<bool, 2> struck{}; // hit since the fire was last looked at
+    std::array<bool, 2> burning{};
+    bool burned = false;              // a fire dealt the blow that stopped or downed it
+    bool rammed = false;              // a mid-air collision did
+    std::array<bool, 2> put_out{};    // has burned and been put out: catching again is chance
+    std::array<bool, 2> spared{};     // got that low and didn't catch: no second first roll
+    std::array<float, 2> burn_s{};    // how long it has burned
+    std::array<float, 2> charred_s{}; // the longest it has: how far the scorch reaches
+    // What your own bombs did, which the landing bonus ignores (design/base.md).
+    float self_share = 0.0f;           // the share of your hit points they, and their fires, took
+    std::array<bool, 2> own_strike{};  // struck by one since the fire was last looked at
+    std::array<bool, 2> own_fire{};    // the engine's fire started from one
+    float dive_s = 0.0f;               // how long you've dived fast enough to blow it out
+    int bottles = 1;                   // extinguisher uses left
+    bool limp = false;                 // the standard extinguisher's price: a quarter power
     Outcome cause = Outcome::ShotDown; // going down: how the flight will end
 
     friend constexpr bool operator==(const Damage&, const Damage&) = default;
@@ -116,6 +146,7 @@ struct Loadout {
 struct Body {
     std::uint8_t type = 0; // which plane it is: core/planes.hpp's PlaneId
     std::int8_t fit = -1;  // its upgrades: Rules::fitted[fit], or the stock plane
+    bool enemy = false;    // an enemy's plane: weaker engines (Rules::enemy_planes)
     float x = 0.0f;
     float y = 0.0f;
     float z = 0.0f;
@@ -127,8 +158,13 @@ struct Body {
     float fuel = 1.0f;        // share of a full tank
     bool engine_on = true;
     bool stalled = false;
+    float stall_s = 0.0f;           // how long this stall has lasted
+    bool nose_taken = false;        // Assist + Glide is bringing the nose home
+    bool sinking = false;           // stalled, or just recovered: not rising where the nose points
+    float climb_u_s = 0.0f;         // then: how fast it's really rising (negative: falling)
     bool edge_warning = false;      // within the warning distance of a soft edge
     float edge_countdown_s = -1.0f; // past a soft edge: time left; negative when not running
+    bool turning_back = false;      // the runway is closed: turning itself back north
     Outcome outcome = Outcome::Flying;
     bool unhurt = false;  // training: hits count but do no harm, and nothing collides with it
     bool endless = false; // training: its ammunition, bombs and fuel never run out
@@ -137,5 +173,11 @@ struct Body {
 
     friend constexpr bool operator==(const Body&, const Body&) = default;
 };
+
+// Still in the fight: flying and not shot down. A plane falling out of it is no longer marked
+// (arrows, target bracket, the targeting gauge).
+[[nodiscard]] constexpr bool in_the_fight(const Body& b) noexcept {
+    return b.outcome == Outcome::Flying && !b.damage.going_down;
+}
 
 } // namespace wof

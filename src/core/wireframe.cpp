@@ -80,7 +80,7 @@ std::vector<WireLine> top_wireframe(const std::vector<Block>& model, float min_a
             corners.push_back({c.x, c.y});
         }
         const std::vector<Pt> outline = hull(std::move(corners));
-        if (outline.size() < 3 || area(outline) < min_area) {
+        if (b.detail || outline.size() < 3 || area(outline) < min_area) {
             continue;
         }
         for (std::size_t i = 0; i < outline.size(); ++i) {
