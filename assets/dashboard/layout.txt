@@ -92,7 +92,7 @@ turnbank_needle 359 41 1 11 230 226 204
 turnbank_tube 350 57 19 5 152 139 97
 runway_face 254 43 24 24 18 19 16
 runway_hub 264 53 4 4 152 139 97
-runway_lamp_green 234 53 12 12 110 220 90
-runway_lamp_red 234 53 12 12 232 60 44
-runway_lamp_yellow 234 53 12 12 240 188 60
+runway_lamp_green 232 56 15 6 110 220 90
+runway_lamp_red 232 56 15 6 232 60 44
+runway_lamp_yellow 232 56 15 6 240 188 60
 runway_needle 266 47 1 8 230 226 204

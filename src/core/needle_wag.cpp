@@ -4,6 +4,7 @@
 #include <cmath>
 #include <numbers>
 
+#include "core/hash.hpp"
 #include "core/units.hpp"
 #include "core/world.hpp"
 
@@ -24,16 +25,33 @@ constexpr float kReachSettleS = 0.4f;     // the sway takes this long to follow 
     return std::remainder(b - a, 360.0f);
 }
 
-// A repeatable sway, -1..1, for one needle: a slow wave and a quicker, weaker one, a different
-// phase for each needle so they don't move in step. A pure function of the tick.
+// A random value, -1..1, for one whole step of a needle's sway: never near zero, so it keeps
+// moving. The same on every compiler (integer maths).
+[[nodiscard]] double lattice(int step, std::size_t which, std::uint64_t octave) noexcept {
+    const std::uint64_t h = hash2(0x5a11u + which, step, 0, octave);
+    const double size = 0.4 + 0.6 * static_cast<double>((h >> 11u) & 0xffffu) / 65535.0;
+    return (h & 1u) != 0u ? size : -size;
+}
+
+// A smooth wander: the lattice's values eased into each other, a new one every 1/x of a second.
+[[nodiscard]] double wander(double x, std::size_t which, std::uint64_t octave) noexcept {
+    const double whole = std::floor(x);
+    const double f = x - whole;
+    const double ease = f * f * f * (f * (f * 6.0 - 15.0) + 10.0); // smootherstep: no kinks
+    const auto step = static_cast<int>(whole);
+    const double a = lattice(step, which, octave);
+    const double b = lattice(step + 1, which, octave);
+    return a + (b - a) * ease;
+}
+
+// A repeatable random sway, -1..1, for one needle (`which` tells them apart, so they don't move in
+// step): a slow wander and a quicker, weaker one on top, never the same twice. A pure function of
+// the tick, so a screenshot is always the same and a paused game holds still.
 [[nodiscard]] float shake(std::uint32_t tick, std::size_t which, float hz) noexcept {
     const double t = static_cast<double>(tick) / static_cast<double>(kTicksPerSecond);
-    const double phase = static_cast<double>(which) * 1.7;
-    const auto wave = [t](double rate, double shift) {
-        return std::sin(2.0 * std::numbers::pi * std::fmod(t * rate, 1.0) + shift);
-    };
     const double rate = static_cast<double>(std::max(0.0f, hz));
-    return static_cast<float>(0.7 * wave(rate, phase) + 0.3 * wave(rate * 2.3, 2.3 * phase));
+    return static_cast<float>(0.7 * wander(t * rate, which, 0) +
+                              0.3 * wander(t * rate * 2.3, which, 1));
 }
 
 // Where each channel is now: the needles' angles, the heading and the ball's resting place.
@@ -119,6 +137,9 @@ void NeedleWag::apply(PanelState& s, const WagParams& p, bool on) const noexcept
     needle(Gauge::Compass, kCompass, short_way(now[kCompass], springs_[kCompass].at));
     needle(Gauge::TurnBank, kTurn, springs_[kTurn].at - now[kTurn]);
     needle(Gauge::Climb, kClimb, springs_[kClimb].at - now[kClimb]);
+    // The altimeter's needles only sway: they spin too fast in a climb or a dive to lag.
+    s.quiver_px[static_cast<std::size_t>(Gauge::Altimeter)] =
+        reach_ * shake(s.tick, kChannelCount, p.quiver_hz);
     s.ball_wag = springs_[kBall].at - now[kBall];
     s.ball_quiver_px = reach_ * shake(s.tick, kBall, p.quiver_hz);
 }

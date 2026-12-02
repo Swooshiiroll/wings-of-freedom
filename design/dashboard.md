@@ -58,7 +58,7 @@ are separate parts.
 | Tachometer | idles at the first notch up (500 rpm) and the throttle takes it to the last (3,000); 0, at the bottom, with the engine out; a second needle on twins |
 | Fuel | empty to full |
 | Oil pressure | falls with engine damage, flutters when critical; a needle per engine |
-| Runway timer | the dial opposite the tachometer, the same size: how long the runway stays closed (`base.md`), with a 12 px round lamp between the two, two pixels lower than first drawn (owner, 2026-12-01: bigger than the first 8 px one): green open, yellow closed with an SOS to call, red closed with it used |
+| Runway timer | the dial opposite the tachometer, the same size: how long the runway stays closed (`base.md`), with a lamp between the two, a 15x6 bar like the six status lamps (owner, 2026-12-02; it began as a round 8 px bulb, then 12 px): green open, yellow closed with an SOS to call, red closed with it used |
 | Clock | main hands: the computer's time of day; inner dial: time since the run started (owner) |
 | Ammunition | drum counters per gun type (owner) |
 | Bombs | a lamp per bomb still on the rack |
@@ -80,17 +80,20 @@ the same.
 
 (owner, 2026-12-01) The needles are alive, not snapped to their readings. Five instruments wag:
 the **airspeed** and **climb** needles, the **compass** card, and the **turn needle and slip
-ball** of the turn-and-bank. The rest (altimeter, pitch, tachometer, fuel, oil, clock, targeting,
-runway timer) stay steady.
+ball** of the turn-and-bank. The **altimeter's** needles sway too, without lagging (owner,
+2026-12-02): they spin too fast in a climb or a dive to follow with a spring. The rest (pitch,
+tachometer, fuel, oil, clock, targeting, runway timer) stay steady.
 
 - **Springy:** a needle lags a change, swings past the new reading by about a quarter of the
   change (`look.wag_overshoot` 0.25) and has settled within half a second (`look.wag_settle_s`
   0.5). The compass card turns the short way round north.
 - **Sway:** a small, slow wander, about 1.5 pixels wide at a needle's tip flat out
   (`look.wag_quiver_px`). The first try was a 2 pixel shiver at 7 and 12 times a second, and the
-  owner found it shook too much and wanted it more natural and smooth (2026-12-01): now it is two
-  gentle waves, 1.4 and 3.2 times a second (`look.wag_quiver_hz`, the second 2.3 times the first,
-  weaker), each needle at its own phase, and it grows and fades over about half a second as the
+  owner found it shook too much and wanted it more natural and smooth (2026-12-01): now it is a
+  smooth random wander (owner, 2026-12-02: more randomness, and the altimeter too): a new random
+  throw about 1.4 times a second eased into the last (`look.wag_quiver_hz`), with a quicker,
+  weaker one on top 2.3 times as often, never the same twice and each needle on its own. It grows
+  and fades over about half a second as the
   revs and the speed change instead of jumping. It comes from the engine's revs (60%,
   `look.wag_rpm_share`) and the airspeed (the rest, full at 250 mph, `look.wag_full_mph`), so a
   fast glide with the engine out still sways a little, and a stopped plane at idle hardly at all.
@@ -176,10 +179,12 @@ star-shaped impacts, angular shards, jagged torn metal.
   message strip and the warning lamps are never touched. Holes and tears keep off the damage
   diagram too, but its glass cracks (owner, 2026-11-30): once at a quarter of your hit points lost
   and again at half. A stuck gauge holds still.
-- **A cracked gauge reads badly:** its needle jitters; at the next level it also cuts out for a
-  moment; at the worst it can stick at an old reading for a few seconds. The level rises with
-  each crack on it, and at 25% and 50% damage (owner, 2026-11-30). Ammunition figures and bomb
-  lamps blink instead. Whole gauges always read true.
+- **A cracked gauge reads badly:** its needle jitters, more at each level; at the worst it can
+  stick at an old reading for a few seconds. The level rises with each crack on it, and at 25% and
+  50% damage (owner, 2026-11-30). The pre-war gauges, compass card and clock are physical dials
+  and never go black (owner, 2026-12-02: they used to cut out from level 2). Ammunition figures
+  and bomb lamps blink instead, from the first level, and the jet's glass screens cut out from the
+  second. Whole gauges always read true.
 - The targeting dial can crack too. The brackets and auto-targeting carry on as before.
 - A new run, and a mend (training's F7), clear the marks.
 

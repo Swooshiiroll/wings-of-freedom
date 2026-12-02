@@ -216,7 +216,7 @@ TEST_CASE("Warning lights go on with their warnings") {
 }
 
 TEST_CASE(
-    "The status lamps are flat bars and the runway lamp a bigger bulb, all clear of the dials") {
+    "The status lamps are flat bars and the runway lamp one of them, all clear of the dials") {
     const ArtLayout l = shipped();
     for (const char* name : {"stall", "engine", "fuel", "edge", "down", "blast"}) {
         for (const char* state : {"_on", "_off"}) {
@@ -234,13 +234,13 @@ TEST_CASE(
         const std::string part = std::string("runway_lamp_") + colour;
         CAPTURE(part);
         REQUIRE(l.find(part) != nullptr);
-        const ArtRect bulb = *l.find(part);
-        CHECK(bulb.w == 12);
-        CHECK(bulb.h == 12);
+        const ArtRect lamp = *l.find(part);
+        CHECK(lamp.w == 15);
+        CHECK(lamp.h == 6);
         for (const char* other :
              {"target_face", "tach_face", "runway_face", "message_background"}) {
             CAPTURE(other);
-            CHECK(apart(bulb, *l.find(other)));
+            CHECK(apart(lamp, *l.find(other)));
         }
     }
 }

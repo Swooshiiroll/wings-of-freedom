@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <vector>
 
 #include <doctest/doctest.h>
 
@@ -170,7 +171,8 @@ TEST_CASE("Needle wag: the sway is slow and smooth, never a shiver, and fades in
     for (std::uint32_t tick = 7; tick <= 400; ++tick) {
         later = std::max(later, std::abs(fly(slow, idle, tick, p).quiver_px[kSpeedo]));
     }
-    CHECK(later > 0.8f * quiver_reach(idle, p)); // and it gets there
+    CHECK(later > 0.6f * quiver_reach(
+                             idle, p)); // and it gets there (a random sway, so not always flat out)
 }
 
 TEST_CASE("Needle wag: none when turned off, on the jet's panel or shot down") {
@@ -204,4 +206,49 @@ TEST_CASE("Needle wag: the slip ball slides out while the turn changes, then cen
         left = fly(wag, s, tick).ball_wag;
     }
     CHECK(std::abs(left) < 0.02f);
+}
+
+TEST_CASE("Needle wag: the sway is random, never a repeating wave, and each needle has its own") {
+    const WagParams p;
+    NeedleWag wag;
+    PanelState flat = cruise();
+    flat.speed_mph = p.full_mph;
+    std::vector<float> speedo;
+    int opposite = 0;
+    for (std::uint32_t tick = 0; tick < 3000; ++tick) {
+        const PanelState shown = fly(wag, flat, tick, p);
+        speedo.push_back(shown.quiver_px[kSpeedo]);
+        const float other = shown.quiver_px[kClimbs];
+        opposite += (shown.quiver_px[kSpeedo] > 0.0f) != (other > 0.0f) ? 1 : 0;
+    }
+    // The peaks differ in height (a plain wave's don't), and there are plenty of them.
+    std::vector<float> peaks;
+    for (std::size_t i = 1; i + 1 < speedo.size(); ++i) {
+        if (speedo[i] > speedo[i - 1] && speedo[i] >= speedo[i + 1] && speedo[i] > 0.0f) {
+            peaks.push_back(speedo[i]);
+        }
+    }
+    REQUIRE(peaks.size() >= 15);
+    const auto [low, high] = std::minmax_element(peaks.begin(), peaks.end());
+    CHECK(*high - *low > 0.15f * p.quiver_px);
+    // Two needles sway apart: they point opposite ways a good share of the time.
+    CHECK(opposite > 600);
+    CHECK(opposite < 2400);
+}
+
+TEST_CASE("Needle wag: the altimeter's needles sway too, without lagging") {
+    const WagParams p;
+    NeedleWag wag;
+    PanelState s = cruise();
+    s.speed_mph = p.full_mph;
+    constexpr auto kAlt = static_cast<std::size_t>(Gauge::Altimeter);
+    float most = 0.0f;
+    for (std::uint32_t tick = 0; tick < 1200; ++tick) {
+        s.height_u = 100.0f + static_cast<float>(tick); // climbing fast: no lag on it
+        const PanelState shown = fly(wag, s, tick, p);
+        most = std::max(most, std::abs(shown.quiver_px[kAlt]));
+        CHECK(shown.wag_deg[kAlt] == 0.0f);
+        CHECK(std::abs(shown.quiver_px[kAlt]) <= 0.5f * p.quiver_px + 0.001f);
+    }
+    CHECK(most > 0.3f * p.quiver_px);
 }
