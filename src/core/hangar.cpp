@@ -9,9 +9,8 @@
 namespace wof {
 namespace {
 
-// The left column, top to bottom (training has no Reset).
-[[nodiscard]] int left_rows(bool training, bool secret,
-                            std::array<int, kTreeSteps + 4>& out) noexcept {
+// The left column, top to bottom (training has Rules in Reset's place).
+[[nodiscard]] int left_rows(bool secret, std::array<int, kTreeSteps + 4>& out) noexcept {
     int n = 0;
     for (int step = 0; step < kTreeSteps; ++step) {
         out[static_cast<std::size_t>(n++)] = step;
@@ -20,9 +19,7 @@ namespace {
         out[static_cast<std::size_t>(n++)] = kHangarSecret;
     }
     out[static_cast<std::size_t>(n++)] = kHangarFly;
-    if (!training) {
-        out[static_cast<std::size_t>(n++)] = kHangarReset;
-    }
+    out[static_cast<std::size_t>(n++)] = kHangarReset; // or Rules
     out[static_cast<std::size_t>(n++)] = kHangarQuit;
     return n;
 }
@@ -95,7 +92,7 @@ void hangar_secret(Hangar& h, bool shown, bool chosen) noexcept {
 
 void hangar_point(Hangar& h, int row) noexcept {
     row = std::clamp(row, 0, kHangarRows - 1);
-    if ((h.training && row == kHangarReset) || (!h.secret && row == kHangarSecret)) {
+    if (!h.secret && row == kHangarSecret) {
         return;
     }
     // The secret plane has no upgrades to point at.
@@ -122,7 +119,7 @@ void hangar_point(Hangar& h, int row) noexcept {
 void hangar_move(Hangar& h, int by) noexcept {
     // The column the cursor is in, or came from, with the nation tab above it.
     std::array<int, kTreeSteps + 4> left{};
-    const int left_n = left_rows(h.training, h.secret, left);
+    const int left_n = left_rows(h.secret, left);
     for (int i = by < 0 ? -by : by; i > 0; --i) {
         const int dir = by < 0 ? -1 : 1;
         const bool right = h.row == kHangarNation ? false : on_right(h.row);
@@ -240,8 +237,8 @@ HangarAction hangar_select_training(Hangar& h, Nation nation, RangeSetup& s) noe
         return HangarAction::Changed;
     case HangarKind::Fly:
         return HangarAction::Fly;
-    case HangarKind::Reset:
-        break;
+    case HangarKind::Reset: // Rules, in training
+        return HangarAction::Rules;
     case HangarKind::Quit:
         return HangarAction::Quit;
     }

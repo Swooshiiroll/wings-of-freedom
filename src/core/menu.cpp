@@ -1,8 +1,10 @@
 #include "core/menu.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 
+#include "core/dashboard.hpp"
 #include "core/training.hpp"
 
 namespace wof {
@@ -149,6 +151,19 @@ void show(Menu& m, MenuPage page, int row) noexcept {
     return action;
 }
 
+// Back from the options: to whatever opened them (the title, the end menu or the pause page).
+[[nodiscard]] MenuAction leave_options(Menu& m) noexcept {
+    if (m.from_title) {
+        return close(m, MenuAction::Resume);
+    }
+    if (m.from_end) {
+        show(m, MenuPage::End, end_row(m.end_hangar, EndItem::Options));
+    } else {
+        show(m, MenuPage::Pause, pause_row(m.training, PauseItem::Options));
+    }
+    return MenuAction::None;
+}
+
 [[nodiscard]] MenuAction select(Menu& m, Settings& s) noexcept {
     switch (m.page) {
     case MenuPage::Pause:
@@ -207,10 +222,7 @@ void show(Menu& m, MenuPage page, int row) noexcept {
         } else if (m.row == kOptionsDisplay) {
             show(m, MenuPage::Display, 0);
         } else if (m.row == kOptionsBack) {
-            if (m.from_title) {
-                return close(m, MenuAction::Resume);
-            }
-            show(m, MenuPage::Pause, pause_row(m.training, PauseItem::Options));
+            return leave_options(m);
         } else if (change(m.row, 1, s)) {
             return MenuAction::SettingsChanged;
         }
@@ -253,6 +265,21 @@ void show(Menu& m, MenuPage page, int row) noexcept {
             m.capturing = true;
         }
         return MenuAction::None;
+    case MenuPage::End:
+        switch (end_item(m.end_hangar, m.row)) {
+        case EndItem::FlyAgain:
+            return close(m, MenuAction::Restart);
+        case EndItem::Hangar:
+            return close(m, MenuAction::Hangar);
+        case EndItem::Options:
+            show(m, MenuPage::Options, 0); // Back comes back here (from_end)
+            return MenuAction::None;
+        case EndItem::MainMenu:
+            return close(m, MenuAction::MainMenu); // the run is over: nothing left to lose
+        case EndItem::Quit:
+            return MenuAction::Quit;
+        }
+        return MenuAction::None;
     case MenuPage::Closed:
         break;
     }
@@ -264,11 +291,7 @@ void show(Menu& m, MenuPage page, int row) noexcept {
     case MenuPage::Pause:
         return close(m, MenuAction::Resume);
     case MenuPage::Options:
-        if (m.from_title) {
-            return close(m, MenuAction::Resume);
-        }
-        show(m, MenuPage::Pause, pause_row(m.training, PauseItem::Options));
-        break;
+        return leave_options(m);
     case MenuPage::Training:
         if (m.preflight) {
             return close(m, MenuAction::LeaveTraining);
@@ -289,6 +312,8 @@ void show(Menu& m, MenuPage page, int row) noexcept {
         break;
     case MenuPage::Base:
         break; // choose one: take off, or end it
+    case MenuPage::End:
+        break; // the end screen itself: Esc does nothing (#234)
     case MenuPage::Closed:
         break;
     }
@@ -320,7 +345,9 @@ int pause_row(bool training, PauseItem item) noexcept {
     return 0;
 }
 
-int menu_rows(MenuPage page, bool training, bool preflight) noexcept {
+namespace {
+
+[[nodiscard]] int rows_of(MenuPage page, bool training, bool preflight, bool end_hangar) noexcept {
     switch (page) {
     case MenuPage::Pause:
         return training ? 7 : static_cast<int>(kPauseRows);
@@ -338,15 +365,103 @@ int menu_rows(MenuPage page, bool training, bool preflight) noexcept {
         return training ? 2 : static_cast<int>(kBaseRows);
     case MenuPage::Shop:
         return kShopRows;
+    case MenuPage::End:
+        return end_hangar ? 5 : 4;
     case MenuPage::Closed:
         break;
     }
     return 0;
 }
 
+// The end menu (#234): as wide as the summary above it, with tighter rows, at the foot of the play
+// area (the view above the dashboard), and its panel 6 px round the rows.
+constexpr float kEndW = 324.0f;
+constexpr float kEndRowH = 12.0f;
+constexpr float kEndPad = 6.0f;
+
+[[nodiscard]] MenuLayout layout_of(MenuPage page, int view_w, int view_h, int rows) noexcept {
+    MenuLayout l;
+    if (page == MenuPage::End) {
+        l.w = kEndW;
+        l.row_h = kEndRowH;
+        l.x = static_cast<float>((view_w - static_cast<int>(l.w)) / 2);
+        const int play_h = std::max(60, view_h - kPanelH);
+        l.y = static_cast<float>(play_h) - static_cast<float>(rows) * l.row_h - kEndPad - 2.0f;
+        return l;
+    }
+    l.w = page == MenuPage::Controls || page == MenuPage::Training || page == MenuPage::Shop
+              ? 340.0f
+              : 280.0f;
+    if (page == MenuPage::Training) {
+        l.row_h = 13.0f; // sixteen rows
+    } else if (page == MenuPage::Controls) {
+        l.row_h = 11.0f; // nineteen
+    }
+    l.x = static_cast<float>((view_w - static_cast<int>(l.w)) / 2);
+    const float rows_h = static_cast<float>(rows) * l.row_h;
+    // Centred, a little low to leave room for the title above (less so for the tall controls).
+    const int low = page == MenuPage::Controls ? 4 : 8;
+    l.y = static_cast<float>((view_h - static_cast<int>(rows_h)) / 2 + low);
+    if (page == MenuPage::Base) {
+        l.y += 30.0f; // room for the sortie's report above
+    }
+    l.slot_w = 90.0f;
+    l.slot_x = {l.x + l.w - 2.0f * l.slot_w - 8.0f, l.x + l.w - l.slot_w - 4.0f};
+    return l;
+}
+
+[[nodiscard]] MenuHit hit_of(MenuPage page, const MenuLayout& l, int rows, float px,
+                             float py) noexcept {
+    MenuHit hit;
+    if (px < l.x || px >= l.x + l.w || py < l.y) {
+        return hit;
+    }
+    const auto row = static_cast<int>((py - l.y) / l.row_h);
+    if (row >= rows) {
+        return hit;
+    }
+    hit.row = row;
+    hit.slot = page == MenuPage::Controls && px >= l.slot_x[1] ? 1 : 0;
+    return hit;
+}
+
+} // namespace
+
+EndItem end_item(bool hangar, int row) noexcept {
+    constexpr std::array<EndItem, 5> kAll = {EndItem::FlyAgain, EndItem::Hangar, EndItem::Options,
+                                             EndItem::MainMenu, EndItem::Quit};
+    constexpr std::array<EndItem, 4> kNoHangar = {EndItem::FlyAgain, EndItem::Options,
+                                                  EndItem::MainMenu, EndItem::Quit};
+    const auto i = static_cast<std::size_t>(row < 0 ? 0 : row);
+    if (hangar) {
+        return kAll[i < kAll.size() ? i : kAll.size() - 1];
+    }
+    return kNoHangar[i < kNoHangar.size() ? i : kNoHangar.size() - 1];
+}
+
+int end_row(bool hangar, EndItem item) noexcept {
+    for (int row = 0; row < rows_of(MenuPage::End, false, false, hangar); ++row) {
+        if (end_item(hangar, row) == item) {
+            return row;
+        }
+    }
+    return 0;
+}
+
+// The end menu's rows depend on the Menu (end_hangar): it takes the Menu overloads below. Asked by
+// page alone, it has Hangar.
+int menu_rows(MenuPage page, bool training, bool preflight) noexcept {
+    return rows_of(page, training, preflight, true);
+}
+
+int menu_rows(const Menu& m) noexcept {
+    return rows_of(m.page, m.training, m.preflight, m.end_hangar);
+}
+
 void open_menu(Menu& m) noexcept {
     m.confirm_main = false;
     m.from_title = false;
+    m.from_end = false;
     show(m, MenuPage::Pause, kPauseResume);
 }
 
@@ -354,16 +469,27 @@ bool can_pause(const Body& me) noexcept {
     return in_the_fight(me); // flying and not going down
 }
 
+void open_end(Menu& m, bool hangar) noexcept {
+    m.end_hangar = hangar;
+    m.from_end = true;
+    m.from_title = false;
+    m.confirm_main = false;
+    m.shop_confirm = -1;
+    show(m, MenuPage::End, 0);
+}
+
 void open_base(Menu& m, bool sos_landing) {
     m.sos_landing = sos_landing;
     m.shop_confirm = -1;
     m.confirm_main = false;
     m.from_title = false;
+    m.from_end = false;
     show(m, MenuPage::Base, kBaseTakeOff);
 }
 
 void open_options(Menu& m) noexcept {
     m.from_title = true;
+    m.from_end = false;
     m.training = false;
     show(m, MenuPage::Options, kOptionsControls);
 }
@@ -376,11 +502,12 @@ void open_training(Menu& m, Nation home) noexcept {
     m.home = home;
     m.preflight = true;
     m.from_title = false;
-    show(m, MenuPage::Training, kTrainFly - 2);
+    m.from_end = false;
+    show(m, MenuPage::Training, 0); // on the first setting: it's the setup, not a step to fly
 }
 
 MenuAction menu_input(Menu& m, MenuInput in, Settings& s) noexcept {
-    const int rows = menu_rows(m.page, m.training, m.preflight);
+    const int rows = menu_rows(m);
     if (rows == 0) {
         return MenuAction::None;
     }
@@ -458,7 +585,7 @@ MenuAction menu_key(Menu& m, int scancode, Settings& s) noexcept {
 }
 
 void menu_hover(Menu& m, int row, int slot) noexcept {
-    if (m.capturing || row < 0 || row >= menu_rows(m.page, m.training, m.preflight)) {
+    if (m.capturing || row < 0 || row >= menu_rows(m)) {
         return;
     }
     if (row != m.row) {
@@ -470,7 +597,7 @@ void menu_hover(Menu& m, int row, int slot) noexcept {
 }
 
 MenuAction menu_click(Menu& m, int row, int slot, Settings& s, int dir) noexcept {
-    if (row < 0 || row >= menu_rows(m.page, m.training, m.preflight)) {
+    if (row < 0 || row >= menu_rows(m)) {
         return MenuAction::None;
     }
     m.capturing = false;
@@ -494,42 +621,27 @@ int arrow_dir(const MenuLayout& l, int value_chars, float px) noexcept {
 
 MenuLayout menu_layout(MenuPage page, int view_w, int view_h, bool training,
                        bool preflight) noexcept {
-    MenuLayout l;
-    l.w = page == MenuPage::Controls || page == MenuPage::Training || page == MenuPage::Shop
-              ? 340.0f
-              : 280.0f;
-    if (page == MenuPage::Training) {
-        l.row_h = 13.0f; // sixteen rows
-    } else if (page == MenuPage::Controls) {
-        l.row_h = 11.0f; // nineteen
-    }
-    l.x = static_cast<float>((view_w - static_cast<int>(l.w)) / 2);
-    const float rows_h = static_cast<float>(menu_rows(page, training, preflight)) * l.row_h;
-    // Centred, a little low to leave room for the title above (less so for the tall controls).
-    const int low = page == MenuPage::Controls ? 4 : 8;
-    l.y = static_cast<float>((view_h - static_cast<int>(rows_h)) / 2 + low);
-    if (page == MenuPage::Base) {
-        l.y += 30.0f; // room for the sortie's report above
-    }
-    l.slot_w = 90.0f;
-    l.slot_x = {l.x + l.w - 2.0f * l.slot_w - 8.0f, l.x + l.w - l.slot_w - 4.0f};
-    return l;
+    return layout_of(page, view_w, view_h, menu_rows(page, training, preflight));
+}
+
+MenuLayout menu_layout(const Menu& m, int view_w, int view_h) noexcept {
+    return layout_of(m.page, view_w, view_h, menu_rows(m));
 }
 
 MenuHit menu_hit(MenuPage page, int view_w, int view_h, float px, float py, bool training,
                  bool preflight) noexcept {
-    const MenuLayout l = menu_layout(page, view_w, view_h, training, preflight);
-    MenuHit hit;
-    if (px < l.x || px >= l.x + l.w || py < l.y) {
-        return hit;
-    }
-    const auto row = static_cast<int>((py - l.y) / l.row_h);
-    if (row >= menu_rows(page, training, preflight)) {
-        return hit;
-    }
-    hit.row = row;
-    hit.slot = page == MenuPage::Controls && px >= l.slot_x[1] ? 1 : 0;
-    return hit;
+    const int rows = menu_rows(page, training, preflight);
+    return hit_of(page, layout_of(page, view_w, view_h, rows), rows, px, py);
+}
+
+MenuHit menu_hit(const Menu& m, int view_w, int view_h, float px, float py) noexcept {
+    const int rows = menu_rows(m);
+    return hit_of(m.page, layout_of(m.page, view_w, view_h, rows), rows, px, py);
+}
+
+float end_menu_top(const Menu& m, int view_h) noexcept {
+    const int rows = rows_of(MenuPage::End, m.training, m.preflight, m.end_hangar);
+    return layout_of(MenuPage::End, 0, view_h, rows).y - kEndPad;
 }
 
 } // namespace wof

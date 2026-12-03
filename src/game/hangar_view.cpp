@@ -242,9 +242,9 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
     case HangarKind::Secret:
         return "ENTER: PRACTISE IN THE F-22A";
     case HangarKind::Fly:
-        return "NEXT: THE RANGE'S OPTIONS";
-    case HangarKind::Reset:
-        break;
+        return "ENTER: FLY THE RANGE";
+    case HangarKind::Reset: // Rules
+        return "ENTER: SET UP THE RANGE";
     case HangarKind::Quit:
         return "BACK TO THE TITLE SCREEN";
     }
@@ -335,13 +335,12 @@ void draw_hangar(SDL_Renderer* r, const Hangar& h, const NationProgress& n, Nati
             h.secret_flying ? (h.training ? "CHOSEN" : "FLYING") : (h.training ? "" : "FREE");
         right(r, rc.x + rc.w - 4.0f, rc.y + 3.0f, s, kGood);
     }
-    constexpr std::array<const char*, 3> kButtons{"FLY", "RESET PROGRESS", "QUIT"};
+    // Training has Rules in Reset's place (#234).
+    const std::array<const char*, 3> buttons{"FLY", h.training ? "RULES" : "RESET PROGRESS",
+                                             "QUIT"};
     for (int i = 0; i < 3; ++i) {
-        if (h.training && kHangarFly + i == kHangarReset) {
-            continue;
-        }
         const SDL_FRect rc = row_rect(view_w, view_h, kHangarFly + i);
-        text(r, rc.x + 10.0f, rc.y + 3.0f, kButtons[static_cast<std::size_t>(i)],
+        text(r, rc.x + 10.0f, rc.y + 3.0f, buttons[static_cast<std::size_t>(i)],
              i == 0 ? kTitle : kText);
     }
 
@@ -392,7 +391,7 @@ void draw_hangar(SDL_Renderer* r, const Hangar& h, const NationProgress& n, Nati
     centred(r, view_w, o.y + kPanelH - 16.0f, "ARROWS OR MOUSE   ENTER: CHOOSE   ESC: BACK", kDim);
 }
 
-void draw_summary(SDL_Renderer* r, const Summary& s, int view_w, int view_h) {
+void draw_summary(SDL_Renderer* r, const Summary& s, int view_w, float bottom) {
     std::string how;
     switch (s.outcome) {
     case Outcome::Crashed:
@@ -439,13 +438,11 @@ void draw_summary(SDL_Renderer* r, const Summary& s, int view_w, int view_h) {
         rows.emplace_back(s.nation == Nation::Germany ? "GERMAN POINTS" : "US POINTS",
                           number(s.points_now));
     }
-    rows.emplace_back("", "");
-    rows.emplace_back(s.kept ? "ENTER: HANGAR   R: FLY AGAIN" : "ENTER OR R: NEW RUN", "");
 
     constexpr float kW = 340.0f;
     const float height = static_cast<float>(rows.size()) * 10.0f + 8.0f;
     const float x = std::floor((static_cast<float>(view_w) - kW) * 0.5f);
-    const float y = std::max(2.0f, std::floor((static_cast<float>(view_h) - height) * 0.5f));
+    const float y = std::max(2.0f, std::floor(bottom - height)); // the end menu is under it
     const SDL_FRect back{x, y, kW, height};
     SDL_SetRenderDrawColor(r, 0, 0, 0, 190);
     SDL_RenderFillRect(r, &back);

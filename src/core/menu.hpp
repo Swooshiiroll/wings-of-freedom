@@ -24,7 +24,8 @@ enum class MenuPage : std::uint8_t {
     Upgrades,
     Display,
     Base, // landed: take off, shop or stand down (design/base.md)
-    Shop  // upgrades for the plane you're flying
+    Shop, // upgrades for the plane you're flying
+    End   // the run's end screen: fly again, the hangar, options, main menu, quit (#234)
 };
 
 enum class MenuInput : std::uint8_t {
@@ -50,6 +51,7 @@ enum class MenuAction : std::uint8_t {
     TakeOff,       // fly out again from base
     StandDown,     // end the run at base
     Buy,           // the Shop row: buy that upgrade
+    Hangar,        // the end menu: back to the plane screen (training's, in training)
 };
 
 // The rows of each page. The pause page's are for a mission; in training it has more (PauseItem).
@@ -62,6 +64,9 @@ enum PauseRow : int {
     kPauseRows
 };
 enum class PauseItem : std::uint8_t { Resume, Restart, Setup, Options, Leave, MainMenu, Quit };
+// The end menu, under the run's summary (#234). Hangar is left out when the run didn't come from
+// the plane screen (a developer's --plane run).
+enum class EndItem : std::uint8_t { FlyAgain, Hangar, Options, MainMenu, Quit };
 // Training Options (design/training.md): the range's choices, then Fly (or Resume mid-flight) and
 // Back. Before flying, your plane and upgrades were picked on the plane screen, so their two rows
 // are left out (training_item).
@@ -131,6 +136,8 @@ struct Menu {
     bool training = false;     // in training: the pause page has Training setup and Leave training
     bool preflight = false;    // the setup page, opened from the plane screen before flying
     bool from_title = false;   // the options, opened from the title screen
+    bool from_end = false;     // the options, opened from the end menu: Back goes back to it
+    bool end_hangar = true;    // the end menu has Hangar: the run came from the plane screen
     bool confirm_main = false; // Main menu pressed once in a campaign run: its points are lost
     Nation home = Nation::US;  // the hangar's nation: whose first fighter training starts with
     bool sos_landing = false;  // at base after an SOS: no shop
@@ -145,16 +152,21 @@ struct Menu {
 // What a pause row does, and the row of an item.
 [[nodiscard]] PauseItem pause_item(bool training, int row) noexcept;
 [[nodiscard]] int pause_row(bool training, PauseItem item) noexcept;
+// The same for the end menu (`hangar`: it has the Hangar row).
+[[nodiscard]] EndItem end_item(bool hangar, int row) noexcept;
+[[nodiscard]] int end_row(bool hangar, EndItem item) noexcept;
 
 // The pause page.
 void open_menu(Menu& m) noexcept;
-// Whether Esc may open the pause page for a player flying `me`: only while it's still flying and
-// not going down. On the death screen and the end screen there's nothing to pause, so Esc does
-// nothing there (owner, 2026-12-03, #234).
+// Whether Esc (or the window losing focus) may open the pause page for a player flying `me`: only
+// while it's flying and not going down. On the death screen there's nothing to pause, so Esc does
+// nothing there; once the run has ended, the end menu is the screen (owner, 2026-12-03, #234).
 [[nodiscard]] bool can_pause(const Body& me) noexcept;
+// The end menu, as the run's end screen comes up. `hangar`: it has the Hangar row.
+void open_end(Menu& m, bool hangar) noexcept;
 // The base panel, after landing.
 void open_base(Menu& m, bool sos_landing);
-// Training Options, before flying.
+// Training Options before flying, from the training hangar's Rules (#234): Back returns there.
 void open_training(Menu& m, Nation home) noexcept;
 // The options, from the title screen: Back closes them.
 void open_options(Menu& m) noexcept;
@@ -193,5 +205,13 @@ struct MenuHit {
 };
 [[nodiscard]] MenuHit menu_hit(MenuPage page, int view_w, int view_h, float px, float py,
                                bool training = false, bool preflight = false) noexcept;
+
+// The same for the menu as it is: its page, with that page's rows (Pause and Base in training, the
+// end menu with or without Hangar).
+[[nodiscard]] int menu_rows(const Menu& m) noexcept;
+[[nodiscard]] MenuLayout menu_layout(const Menu& m, int view_w, int view_h) noexcept;
+[[nodiscard]] MenuHit menu_hit(const Menu& m, int view_w, int view_h, float px, float py) noexcept;
+// The top of the end menu's panel in a view `view_h` tall: the run's summary sits above it.
+[[nodiscard]] float end_menu_top(const Menu& m, int view_h) noexcept;
 
 } // namespace wof

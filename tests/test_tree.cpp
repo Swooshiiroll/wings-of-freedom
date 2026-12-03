@@ -376,7 +376,7 @@ TEST_CASE("The plane screen: two columns under a nation tab") {
     CHECK(h.row == kHangarNation);
 }
 
-TEST_CASE("The training plane screen: everything free, no Reset") {
+TEST_CASE("The training plane screen: everything free, Rules in Reset's place") {
     RangeSetup s;
     s.plane = static_cast<int>(PlaneId::He51B);
     Hangar h = open_training_hangar(Nation::Germany, s);
@@ -392,14 +392,20 @@ TEST_CASE("The training plane screen: everything free, no Reset") {
     CHECK(has_upgrade(s.upgrades, static_cast<Upgrade>(0)));
     hangar_select_training(h, Nation::Germany, s);
     CHECK_FALSE(has_upgrade(s.upgrades, static_cast<Upgrade>(0)));
-    hangar_side(h, -1); // back to Fly; Reset is skipped on the way to Quit
+    hangar_side(h, -1); // back to Fly, which flies the range at once (#234)
     CHECK(h.row == kHangarFly);
     CHECK(hangar_select_training(h, Nation::Germany, s) == HangarAction::Fly);
+    // Rules, between Fly and Quit, opens the range's options; nothing is changed by it.
+    const RangeSetup before = s;
+    hangar_move(h, 1);
+    CHECK(h.row == kHangarRules);
+    CHECK(hangar_select_training(h, Nation::Germany, s) == HangarAction::Rules);
+    CHECK(s == before);
     hangar_move(h, 1);
     CHECK(h.row == kHangarQuit);
     CHECK(hangar_select_training(h, Nation::Germany, s) == HangarAction::Quit);
-    hangar_point(h, kHangarReset);
-    CHECK(h.row == kHangarQuit);
+    hangar_point(h, kHangarRules); // the mouse reaches it too
+    CHECK(h.row == kHangarRules);
 }
 
 TEST_CASE("Points, prices and upgrade strength are in the tuning file") {
