@@ -64,6 +64,14 @@ The cockpit's own damage (cracked gauges, holes, the shot-down canopy) is in `da
   burns: further at 3 s and 6 s, to the cockpit at 10 s (a twin's back across the wing). Out, it
   leaves scorch as far as it reached until the plane is repaired. Looks only.
 
+## Collisions
+
+A plane broken in a mid-air collision loses **the part nearest the other plane** and falls by that
+part's rule (`crash_sites.md`, owner 2026-12-03): a wing spins, the tail flips, the cockpit kills
+the pilot, the fuselage breaks behind the wing (the tail goes, so it flips). A destroyed engine
+alone keeps the engine rules: you glide, an enemy with no engine left falls, a twin with one left
+flies on. It then crashes and leaves a wreck; the loss message stays COLLISION.
+
 ## Open question
 
 From the usual starting height (160 u, 8,000 ft), the dive that blows a fire out costs about
