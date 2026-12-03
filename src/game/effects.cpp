@@ -6,6 +6,7 @@
 #include <numbers>
 
 #include "core/dither.hpp"
+#include "core/hash.hpp"
 #include "core/iso.hpp"
 
 namespace wof::game {
@@ -68,7 +69,10 @@ void Effects::add(const std::vector<Event>& events, float blast_radius_u) {
         case EventKind::Blast: {
             // A blast event carries its radius (bombs differ by weight).
             const float radius = e.damage > 0.0f ? e.damage : blast_radius_u;
-            booms_.push_back(Mark{e.x, e.y, 0.0f, radius});
+            blasts_.push_back(
+                Burst{e.x, e.y, 0.0f, radius,
+                      static_cast<std::uint32_t>(hash2(fired_++, static_cast<int>(std::lround(e.x)),
+                                                       static_cast<int>(std::lround(e.y)), 77))});
             scorches_.push_back(Mark{e.x, e.y, 0.0f, std::max(4.0f, radius * 0.4f)});
             break;
         }
@@ -98,6 +102,7 @@ void Effects::explode(float x, float y, float z, float size) {
 void Effects::tick(float dt, float scorch_fade_s) {
     age(puffs_, dt, kPuffS);
     age(booms_, dt, kBoomS);
+    age(blasts_, dt, kBlastS);
     age(scorches_, dt, scorch_fade_s);
     age(sparks_, dt, kSparkS);
     age(flak_, dt, kFlakS);
@@ -112,6 +117,7 @@ void Effects::tick(float dt, float scorch_fade_s) {
 void Effects::clear() {
     puffs_.clear();
     booms_.clear();
+    blasts_.clear();
     scorches_.clear();
     smoke_.clear();
     sparks_.clear();
@@ -166,6 +172,63 @@ void Effects::draw_ribbons(SDL_Renderer* r, const ViewXf& xf) const {
     }
 }
 
+void Effects::draw_blasts(SDL_Renderer* r, const ViewXf& xf) const {
+    // The dither is fixed to the world as it passes at your height, like the smoke's.
+    const ScreenPt anchor = xf.at(0.0f, 0.0f, xf.eye_z);
+    const int ax = static_cast<int>(std::lround(anchor.x));
+    const int ay = static_cast<int>(std::lround(anchor.y));
+    constexpr int kMidX = 128; // where a blast's ground point lies in the scratch canvas
+    constexpr int kMidY = 192;
+    std::vector<std::pair<Colour, SDL_FRect>> fill;
+    for (const Burst& b : blasts_) {
+        const BlastShape shape = blast_shape(b.radius, b.age, b.seed);
+        if (shape.empty()) {
+            continue;
+        }
+        const ScreenPt at = xf.at(b.x, b.y, 0.0f);
+        const int ox = static_cast<int>(std::lround(at.x)) - kMidX; // the canvas's corner on screen
+        const int oy = static_cast<int>(std::lround(at.y)) - kMidY;
+        scratch_.clear(0);
+        paint_blast(scratch_, shape, kMidX, kMidY, xf.scale_at(0.0f), ax - ox, ay - oy);
+        fill.clear();
+        for (int y = 0; y < scratch_.height(); ++y) {
+            for (int x = 0; x < scratch_.width(); ++x) {
+                const Colour c = scratch_.at(x, y);
+                if ((c >> 24u) != 0u) {
+                    fill.push_back({c, SDL_FRect{static_cast<float>(ox + x),
+                                                 static_cast<float>(oy + y), 1.0f, 1.0f}});
+                }
+            }
+        }
+        std::sort(fill.begin(), fill.end(),
+                  [](const auto& a, const auto& b2) { return a.first < b2.first; });
+        std::vector<SDL_FRect> run;
+        for (std::size_t i = 0; i < fill.size(); ++i) {
+            run.push_back(fill[i].second);
+            if (i + 1 == fill.size() || fill[i + 1].first != fill[i].first) {
+                const Colour c = fill[i].first;
+                SDL_SetRenderDrawColor(r, static_cast<Uint8>((c >> 16u) & 0xffu),
+                                       static_cast<Uint8>((c >> 8u) & 0xffu),
+                                       static_cast<Uint8>(c & 0xffu), 255);
+                SDL_RenderFillRects(r, run.data(), static_cast<int>(run.size()));
+                run.clear();
+            }
+        }
+    }
+}
+
+ShakePx Effects::shake(float x, float y, float z, std::uint32_t tick) const {
+    ShakePx best;
+    for (const Burst& b : blasts_) {
+        const float d = std::sqrt((x - b.x) * (x - b.x) + (y - b.y) * (y - b.y) + z * z);
+        const ShakePx s = blast_shake(d, b.radius, b.age, tick);
+        if (std::abs(s.x) + std::abs(s.y) > std::abs(best.x) + std::abs(best.y)) {
+            best = s;
+        }
+    }
+    return best;
+}
+
 void Effects::draw_air(SDL_Renderer* r, const ViewXf& xf) const {
     for (const Mark& m : puffs_) {
         const float left = 1.0f - m.age / kPuffS;
@@ -173,6 +236,7 @@ void Effects::draw_air(SDL_Renderer* r, const ViewXf& xf) const {
                          SDL_FColor{0.80f, 0.70f, 0.52f, 0.85f * left});
     }
     draw_ribbons(r, xf);
+    draw_blasts(r, xf);
     for (const Mark& m : booms_) {
         const float t = m.age / kBoomS; // 0..1
         if (t < 0.25f) {

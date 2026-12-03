@@ -2749,6 +2749,12 @@ int main(int argc, char** argv) {
                 xf.cx += (world.tick / 3) % 2 == 0 ? 1.0f : 0.0f;
                 xf.cy += (world.tick / 4) % 2 == 0 ? 1.0f : 0.0f;
             }
+            // A bomb going off near you jolts it too, a pixel or two (design/bomb_effects.md).
+            const ShakePx jolt =
+                effects.shake(world.bodies[0].x, world.bodies[0].y, world.bodies[0].z,
+                              static_cast<std::uint32_t>(world.tick / 2));
+            xf.cx += static_cast<float>(jolt.x);
+            xf.cy += static_cast<float>(jolt.y);
             sprites.pump();
             SDL_SetRenderTarget(renderer, screen.play);
             SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
