@@ -254,6 +254,11 @@ forgiving|strict|auto` sets it for one run).
   below).
 - Each bomb falls from the plane's height and carries its speed, under g. From 120 u at 150 u/s,
   a bomb lands about 245 u ahead.
+- **A bomb is drawn as a model**, not a rectangle (`bomb_effects.md`, owner 2026-12-02): one shape
+  per nation (the US's fat olive AN-M style with a yellow nose band and box fins; Germany's slim
+  dark-grey SC style with ringed fins), about **8 px** long for a 100 lb bomb and scaling with the
+  cube root of the weight (`look.bomb_px`). Its nose follows its path as it's drawn, a shallower
+  fall than the real one. Its shadow is the small dark mark it was.
 - **Hold X to ripple** (owner, 2026-11-26). One bomb drops at once, then one every **0.3 s**
   until you let go or run out. Tapping faster than that doesn't drop two at once.
 - Each burst leaves a **scorch mark that fades over 30 s** (owner).

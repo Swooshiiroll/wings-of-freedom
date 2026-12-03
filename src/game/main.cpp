@@ -43,6 +43,9 @@
 //                     u grid to F (PNG) and exit, to check against a reference (tools/plane-ref)
 //     --views-scale N, --views-half U  developer tool: its px per u (1-32, 8) and how many u
 //                     each panel reaches from the model's origin (10-200, 40)
+//     --bomb-sheet F  developer tool: save the mock-up picture of the bomb look (each nation's
+//                     bomb, its blast and its crater, design/bomb_effects.md) to F (PNG) and
+//                     exit; needs no window
 //     --layout-preview F  developer tool: save the annotated map of the layout --layout PATH
 //                     names to F (PNG) and exit (design/map_layout.md); --preview-scale U sets
 //                     its u per pixel (4-256, 32)
@@ -75,6 +78,7 @@
 #include <vector>
 
 #include "core/body.hpp"
+#include "core/bomb_sheet.hpp"
 #include "core/camera.hpp"
 #include "core/cockpit_damage.hpp"
 #include "core/damage.hpp"
@@ -107,6 +111,7 @@
 #include "core/weapons.hpp"
 #include "core/world.hpp"
 #include "game/bindings.hpp"
+#include "game/bomb_sprites.hpp"
 #include "game/dashboard_view.hpp"
 #include "game/effects.hpp"
 #include "game/front_view.hpp"
@@ -173,6 +178,7 @@ struct Options {
     int sheet_step = kFullSizeStep; // --sprite-scale
     const char* model_views = nullptr;
     ViewsLayout views;                    // --views-scale, --views-half
+    const char* bomb_sheet = nullptr;     // --bomb-sheet
     const char* layout_preview = nullptr; // --layout-preview
     const char* layout = nullptr;         // --layout: a layout file
     int preview_scale = 32;               // --preview-scale: u per pixel
@@ -258,6 +264,8 @@ int parse_options(int argc, char** argv, Options& out) {
                 std::fprintf(stderr, "--views-half takes u, 10-200\n");
                 return 2;
             }
+        } else if (std::strcmp(argv[i], "--bomb-sheet") == 0 && has_value) {
+            out.bomb_sheet = argv[++i];
         } else if (std::strcmp(argv[i], "--layout-preview") == 0 && has_value) {
             out.layout_preview = argv[++i];
         } else if (std::strcmp(argv[i], "--layout") == 0 && has_value) {
@@ -440,6 +448,7 @@ int parse_options(int argc, char** argv, Options& out) {
                          "[--sprite-sheet FILE.png] "
                          "[--sprite-scale PCT] "
                          "[--model-views FILE.png] [--views-scale N] [--views-half U] "
+                         "[--bomb-sheet FILE.png] "
                          "[--layout-preview FILE.png --layout PATH] [--preview-scale U] "
                          "[--version]\n");
             return 2;
@@ -620,6 +629,27 @@ bool save_png(SDL_Renderer* r, const char* path) {
     }
     SDL_DestroySurface(shot);
     return ok;
+}
+
+// --bomb-sheet: saves the mock-up picture of the bomb look (core/bomb_sheet.hpp) as a PNG. 0 on
+// success, as the process's exit code.
+int save_bomb_sheet(const char* out_path) {
+    const Canvas sheet = bomb_sheet();
+    std::vector<Colour> pixels = sheet.pixels();
+    SDL_Surface* s = SDL_CreateSurfaceFrom(sheet.width(), sheet.height(), SDL_PIXELFORMAT_ARGB8888,
+                                           pixels.data(), sheet.width() * 4);
+    if (s == nullptr) {
+        SDL_Log("bomb sheet surface failed: %s", SDL_GetError());
+        return 1;
+    }
+    const bool ok = SDL_SavePNG(s, out_path);
+    if (ok) {
+        SDL_Log("saved %s (%dx%d)", out_path, sheet.width(), sheet.height());
+    } else {
+        SDL_Log("saving %s failed: %s", out_path, SDL_GetError());
+    }
+    SDL_DestroySurface(s);
+    return ok ? 0 : 1;
 }
 
 // --layout-preview: reads the layout file, lists its mistakes (refusing it if it has any), and
@@ -1211,9 +1241,18 @@ void draw_bomb_sight(SDL_Renderer* r, SDL_FPoint at, float ground_scale) {
     }
 }
 
+// The nation of the plane that dropped a bomb (the body it names), the US's if it names none.
+Nation bomber_nation(const World& world, int owner) {
+    if (owner < 0 || static_cast<std::size_t>(owner) >= world.bodies.size()) {
+        return Nation::US;
+    }
+    return plane_type(world.bodies[static_cast<std::size_t>(owner)].type).nation;
+}
+
 void draw_scene(SDL_Renderer* r, const ViewXf& xf, const World& world, const Body& plane,
                 const std::vector<Body>& enemies, game::PlaneSprites& sprites,
-                const game::Effects& effects, const Tuning& tuning, bool marker) {
+                game::BombSprites& bomb_sprites, const game::Effects& effects, const Tuning& tuning,
+                bool marker) {
     effects.draw_ground(r, xf, tuning.look.scorch_fade_s);
     draw_flak(r, xf, world, plane, tuning.rules.flak.gun_radius_u);
     for (const Target& t : world.targets) {
@@ -1263,11 +1302,10 @@ void draw_scene(SDL_Renderer* r, const ViewXf& xf, const World& world, const Bod
         SDL_RenderFillRect(r, &shadow);
     }
     effects.draw_air(r, xf);
+    // The bombs: each nation's own model, its nose along its path (design/bomb_effects.md).
     for (const Bomb& m : world.bombs) {
-        const SDL_FRect bomb =
-            scaled_mark(on_view(xf, m.x, m.y, m.z), 3.0f, 2.0f, xf.scale_at(m.z));
-        SDL_SetRenderDrawColor(r, 36, 38, 30, 255);
-        SDL_RenderFillRect(r, &bomb);
+        bomb_sprites.draw(r, m, bomber_nation(world, m.owner), xf,
+                          tuning.rules.weapon.blast_radius_u, tuning.look.bomb_px);
     }
     // Tracers: a short streak behind each one, along its flight.
     SDL_SetRenderDrawColor(r, 255, 238, 150, 255);
@@ -1524,6 +1562,10 @@ int main(int argc, char** argv) {
                              "--model-views)\n");
         return 2;
     }
+    // The bomb sheet needs no window either.
+    if (opts.bomb_sheet != nullptr) {
+        return save_bomb_sheet(opts.bomb_sheet);
+    }
     // The annotated map needs no window: draw it and stop.
     if (opts.layout_preview != nullptr) {
         return save_layout_preview(opts.layout_preview, opts.layout, opts.preview_scale);
@@ -1597,6 +1639,7 @@ int main(int argc, char** argv) {
         // The planes' sprites: full size now, the other sizes in the background (in line for a
         // screenshot, so it's exact).
         game::PlaneSprites sprites(renderer, shot_mode);
+        game::BombSprites bomb_sprites; // baked as first seen
         // Yours and the enemy's first fighter at every size; the enemy's later ones start with
         // their full size, in the background, and bake their other sizes as they're seen.
         const auto prepare_sprites = [&]() {
@@ -2718,7 +2761,8 @@ int main(int argc, char** argv) {
                 enemies.push_back(i < previous.size() ? between(previous[i], world.bodies[i], alpha)
                                                       : world.bodies[i]);
             }
-            draw_scene(renderer, xf, world, plane, enemies, sprites, effects, tuning, marker);
+            draw_scene(renderer, xf, world, plane, enemies, sprites, bomb_sprites, effects, tuning,
+                       marker);
             if (overlay) {
                 draw_pilot_labels(renderer, xf, world, enemies);
             }
@@ -2968,6 +3012,7 @@ int main(int argc, char** argv) {
             SDL_DestroyTexture(screen.ground_half);
         }
         sprites.shutdown();
+        bomb_sprites.clear();
     }
 
     SDL_DestroyRenderer(renderer);

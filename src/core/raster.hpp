@@ -111,6 +111,10 @@ inline constexpr std::uint32_t kSoot = 0xff261f1au;     // charred skin
                                   float ox, float oy, std::uint32_t parts = kAllParts,
                                   WingWear wear = {}, const BurnLook& burn = {});
 
+// The same without the 1 px dark outline, for small things (a bomb) where it would eat the shape.
+[[nodiscard]] Sprite render_model_plain(const std::vector<Block>& model, const Pose& pose, int w,
+                                        int h, float ox, float oy);
+
 // The model's shadow: the posed model flattened onto the ground, as a see-through dark shape with
 // its origin (the point under the plane) at pixel (ox, oy).
 [[nodiscard]] Sprite render_shadow(const std::vector<Block>& model, const Pose& pose, int w, int h,

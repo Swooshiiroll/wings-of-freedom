@@ -8,6 +8,7 @@ add_executable(wof_tests
   test_needle_wag.cpp
   test_ai.cpp
   test_base.cpp
+  test_bomb_model.cpp
   test_bombers.cpp
   test_burn.cpp
   test_planes.cpp
