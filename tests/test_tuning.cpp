@@ -131,7 +131,6 @@ TEST_CASE("The file says its format; files from before real planes are format 1"
     CHECK(21 < kTuningFormat); // and pre.57's (the tight wing spiral)
     CHECK(22 < kTuningFormat); // and pre.58's (no Maneuver roll)
     CHECK(26 < kTuningFormat); // and the 3 x 2 px bomb's (look.bomb_px)
-    CHECK(26 < kTuningFormat); // and the 3 x 2 px bomb's (look.bomb_px)
     CHECK(text.find("flight.level_power = ") != std::string::npos);
     CHECK(text.find("damage.enemy_engine_share = 0.625\n") != std::string::npos);
     CHECK(text.find("hit.behind.tail = 25\n") != std::string::npos);
