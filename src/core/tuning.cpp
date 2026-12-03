@@ -26,7 +26,7 @@ struct IntKey {
 };
 
 // Every value, in the file's order. The int ranges match validate(GroundParams&).
-constexpr std::array<FloatKey, 198> kFloats = {{
+constexpr std::array<FloatKey, 199> kFloats = {{
     {"Camera: how far ahead it looks (u), and how fast that swings round after a turn (per s)",
      "camera.lead_u", [](Tuning& t) -> float& { return t.camera.lead_u; }, 0.0f, 400.0f},
     {nullptr, "camera.lead_ease", [](Tuning& t) -> float& { return t.camera.lead_ease; }, 0.1f,
@@ -193,6 +193,8 @@ constexpr std::array<FloatKey, 198> kFloats = {{
     {"How long a 100 lb bomb is drawn (pixels): bigger than real so its fins and nose can be "
      "read; heavier ones scale with the cube root of their weight",
      "look.bomb_px", [](Tuning& t) -> float& { return t.look.bomb_px; }, 3.0f, 24.0f},
+    {"How many bomb craters a sortie keeps at once; past it the oldest fade away",
+     "look.crater_max", [](Tuning& t) -> float& { return t.look.crater_max; }, 1.0f, 500.0f},
     {"Base visits: the runway closes this long after a take-off (s), longer by this for each "
      "bomber through; the strip warns this many seconds' flying out; the SOS escort arrives "
      "after (s) and stays after an SOS take-off (s), appearing this far south (u), and goes for "

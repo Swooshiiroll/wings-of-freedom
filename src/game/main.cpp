@@ -2483,7 +2483,8 @@ int main(int argc, char** argv) {
                         const HitFrom from = kSides[world.rng.next_below(4)];
                         debug_hits(world, 0, from, tuning.rules.weapon.calibres[0].damage, 5,
                                    tuning.rules);
-                        effects.add(world.events, tuning.rules.weapon.blast_radius_u);
+                        effects.add(world.events, tuning.rules.weapon.blast_radius_u,
+                                    static_cast<int>(std::lround(tuning.look.crater_max)));
                     } else if (training && !run_over && e.key.key == SDLK_F6) {
                         // Developer tool: a flak-sized hit (design/flight.md, Flak guns).
                         debug_hits(world, 0, HitFrom::Burst, 12.0f, 1, tuning.rules);
@@ -2500,7 +2501,8 @@ int main(int argc, char** argv) {
                                pad && training && !run_over) {
                         // Developer tool: damage one part, the pad laid out like the plane.
                         debug_damage(world, 0, *pad, tuning.rules);
-                        effects.add(world.events, tuning.rules.weapon.blast_radius_u);
+                        effects.add(world.events, tuning.rules.weapon.blast_radius_u,
+                                    static_cast<int>(std::lround(tuning.look.crater_max)));
                         banner = part_report(world.bodies[0], *pad, tuning.rules);
                         banner_s = 2.0f;
                     } else if (run_over && hangar_mode && !training &&
@@ -2634,7 +2636,8 @@ int main(int argc, char** argv) {
                 }
                 update_lock(lock, world, 0, target_pressed);
                 target_pressed = false;
-                effects.add(world.events, tuning.rules.weapon.blast_radius_u);
+                effects.add(world.events, tuning.rules.weapon.blast_radius_u,
+                            static_cast<int>(std::lround(tuning.look.crater_max)));
                 effects.tick(kTickSeconds, tuning.look.scorch_fade_s);
                 own_blast_s = std::max(0.0f, own_blast_s - kTickSeconds);
                 for (const Event& ev : world.events) {
@@ -3020,6 +3023,7 @@ int main(int argc, char** argv) {
         }
         sprites.shutdown();
         bomb_sprites.clear();
+        effects.release();
     }
 
     SDL_DestroyRenderer(renderer);

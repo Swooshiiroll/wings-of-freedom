@@ -19,6 +19,7 @@ struct LookParams {
     WagParams wag;                   // the dashboard's needle wag (look.wag_*)
     float fuel_blink_slow_hz = 1.0f; // the FUEL lamp blinks this often for the smallest fuel leak
     float fuel_blink_fast_hz = 6.0f; // and this often for the worst
+    float crater_max = 60.0f;        // craters a sortie keeps at once; past it the oldest fade away
     float bomb_px = 8.0f; // a 100 lb bomb is drawn this many pixels long (bigger than real)
 
     friend constexpr bool operator==(const LookParams&, const LookParams&) = default;
@@ -62,8 +63,8 @@ struct Tuning {
 // 23: Maneuver rolls faster (flight.maneuver_roll). 24: the dashboard's needles wag
 // (look.wag_*). 25: the FUEL lamp blinks for a fuel leak (look.fuel_blink_*). 26: a calmer needle
 // sway (look.wag_quiver_hz, and a smaller look.wag_quiver_px). 27: bombs are drawn as models
-// (look.bomb_px).
-inline constexpr int kTuningFormat = 27;
+// (look.bomb_px). 28: bomb craters stay for the sortie (look.crater_max).
+inline constexpr int kTuningFormat = 28;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.

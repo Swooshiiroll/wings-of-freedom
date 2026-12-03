@@ -267,8 +267,12 @@ forgiving|strict|auto` sets it for one run).
   **3 s** more, all in the game's dithered pixel style and bigger for a heavier bomb. When one goes
   off within four times its radius of your plane (80 u for a 100 lb bomb), the view **shakes a pixel or two for
   about a third of a second**, more for a closer or heavier one.
-- Each burst leaves a **scorch mark that fades over 30 s** (owner). *(The crater of
-  `bomb_effects.md` replaces this for bombs.)*
+- **Each burst leaves a crater** (`bomb_effects.md`, owner 2026-12-02): a dug pit with a raised rim
+  of fresh earth lit from the upper left, scorch streaks and a few dirt flecks round it, sized by
+  the blast radius and different each time. It **stays for the whole sortie** (cleared when you
+  take off again or restart), at most **60** at once (`look.crater_max`): past that the oldest
+  fades away over 2 s. It lies on the ground, so it shrinks with it as you climb. A plane
+  crashing still leaves the old scorch mark, which fades over 30 s (owner).
 - **Blast radius 20 u**, **40 damage** at the centre, falling to 0 at the edge. The blast reaches
   up as well as across: it hurts any plane within 20 u of the burst, yours included.
 - **Bombing low is dangerous.** A bomb keeps the plane's speed, so a plane flying straight on is
