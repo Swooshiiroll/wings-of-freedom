@@ -71,13 +71,14 @@ Lasts **2 minutes** (`look.wreck_fire_s` 120 **(start)**).
 - **Stationary flames:** the in-air flames stream back in the airflow. On a wreck the flames
   **rise straight up** and lick over the broken blocks, in the same painted style, flickering at
   12 frames a second.
-- **Burns fully, then dies down** toward 2 minutes: the flames shrink back toward the engines and
-  go out at the end.
+- **Burns fully, then dies down** toward 2 minutes: **the flames shrink all around**, everywhere
+  at once (owner, 2026-12-03), until the fire fizzles out.
 - **Charring:** the wreck starts in its own paint and **blackens over the 2 minutes**, from where
   the fire reached first (the engine) outward, ending as a burnt shell. It stays that way.
-- **A plane already burning in the air** starts its wreck fire at the stage it had reached.
-  *(Proposed by Claude, not asked: confirm.)*
-- **Dying down** takes the last 30 s or so. *(Also proposed: confirm.)*
+- **A plane already burning in the air** starts its wreck fire at the stage it had reached
+  (owner, 2026-12-03).
+- **Dying down** takes the last 30 s or so (`look.wreck_dying_s` **(start)**, the owner's pick of
+  the shape: shrinking all around; the 30 s is a start value to tune).
 
 ## The smoke
 
@@ -132,8 +133,8 @@ Leaving the battle area, or getting home, doesn't wait.
 - **Bombs:** a bomb's crater and a crash's patch can overlap; both are drawn, the patch under the
   wreck.
 - **Saved data:** none. `tuning.txt` gains keys, and its format number goes up in each pull
-  request (look.wreck_max, wreck_steep_deg, wreck_shallow_deg; look.wreck_fire_s, wreck_smoke_s;
-  look.death_wait_s).
+  request (look.wreck_max, wreck_steep_deg, wreck_shallow_deg; look.wreck_fire_s, wreck_dying_s,
+  wreck_smoke_s; look.death_wait_s).
 - **Co-op:** each client draws sites locally from what happened (the plane's type, position,
   heading, angle, lost parts and fire stage when it landed), with seeds from position and tick, so
   every client sees the same wreck. Only the shake follows your own plane.
@@ -175,6 +176,5 @@ Leaving the battle area, or getting home, doesn't wait.
   designed. The sites are built so a later feature can use them (each knows its plane, position
   and age).
 - **Sound:** an impact, and fire crackling on a wreck, from v0.3 (`sound.md`).
-- **Fire timing:** the two *proposed* points under The fire need the owner's word.
 - **Many sites:** a long Escalation run may want more or fewer than 30 sites, and a shorter
   smoke, if it clutters the view. Tuned by playtest.
