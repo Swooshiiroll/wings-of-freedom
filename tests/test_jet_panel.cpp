@@ -83,6 +83,7 @@ namespace {
     s.ammo_count = 2;
     s.bombs = 1;
     s.bombs_full = 2;
+    s.bomb_lb = 100.0f;
     s.stall = true;
     s.edge = true;
     s.message = "WAVE 3   KILLS 5";
@@ -119,10 +120,11 @@ TEST_CASE("The pre-war panel is drawn exactly as before the jet panel came") {
     // Fingerprints taken before the jet panel was built (2026-11-30), and again on 2026-12-01 when
     // the status lamps became 15x6 bars (the only changes since), and again on 2026-12-02 when the
     // runway lamp became a bar like them, and once more when it moved up three pixels and gained
-    // the word SOS under it (the only changes to the picture since).
-    CHECK(print_of(flying) == 11884903408897549961ull);
-    CHECK(print_of(damaged) == 17430334641269544421ull);
-    CHECK(print_of(wreck) == 4602173260806623436ull);
+    // the word SOS under it, and again on 2026-12-02 when the ammunition counter and the bomb box
+    // became one weapons box (#228; the only changes to the picture since).
+    CHECK(print_of(flying) == 1771387701280663034ull);
+    CHECK(print_of(damaged) == 3841170715758342611ull);
+    CHECK(print_of(wreck) == 17791927293639980796ull);
 }
 
 namespace {

@@ -38,6 +38,7 @@ add_executable(wof_tests
   test_view.cpp
   test_waves.cpp
   test_weapons.cpp
+  test_weapons_box.cpp
   test_world.cpp)
 target_compile_definitions(wof_tests PRIVATE WOF_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets")
 target_link_libraries(wof_tests PRIVATE wof_core doctest::doctest wof_warnings)
