@@ -111,6 +111,7 @@
 #include "core/weapons.hpp"
 #include "core/world.hpp"
 #include "game/bindings.hpp"
+#include "game/bomb_sprites.hpp"
 #include "game/dashboard_view.hpp"
 #include "game/effects.hpp"
 #include "game/front_view.hpp"
@@ -1240,9 +1241,18 @@ void draw_bomb_sight(SDL_Renderer* r, SDL_FPoint at, float ground_scale) {
     }
 }
 
+// The nation of the plane that dropped a bomb (the body it names), the US's if it names none.
+Nation bomber_nation(const World& world, int owner) {
+    if (owner < 0 || static_cast<std::size_t>(owner) >= world.bodies.size()) {
+        return Nation::US;
+    }
+    return plane_type(world.bodies[static_cast<std::size_t>(owner)].type).nation;
+}
+
 void draw_scene(SDL_Renderer* r, const ViewXf& xf, const World& world, const Body& plane,
                 const std::vector<Body>& enemies, game::PlaneSprites& sprites,
-                const game::Effects& effects, const Tuning& tuning, bool marker) {
+                game::BombSprites& bomb_sprites, const game::Effects& effects, const Tuning& tuning,
+                bool marker) {
     effects.draw_ground(r, xf, tuning.look.scorch_fade_s);
     draw_flak(r, xf, world, plane, tuning.rules.flak.gun_radius_u);
     for (const Target& t : world.targets) {
@@ -1292,11 +1302,10 @@ void draw_scene(SDL_Renderer* r, const ViewXf& xf, const World& world, const Bod
         SDL_RenderFillRect(r, &shadow);
     }
     effects.draw_air(r, xf);
+    // The bombs: each nation's own model, its nose along its path (design/bomb_effects.md).
     for (const Bomb& m : world.bombs) {
-        const SDL_FRect bomb =
-            scaled_mark(on_view(xf, m.x, m.y, m.z), 3.0f, 2.0f, xf.scale_at(m.z));
-        SDL_SetRenderDrawColor(r, 36, 38, 30, 255);
-        SDL_RenderFillRect(r, &bomb);
+        bomb_sprites.draw(r, m, bomber_nation(world, m.owner), xf,
+                          tuning.rules.weapon.blast_radius_u, tuning.look.bomb_px);
     }
     // Tracers: a short streak behind each one, along its flight.
     SDL_SetRenderDrawColor(r, 255, 238, 150, 255);
@@ -1630,6 +1639,7 @@ int main(int argc, char** argv) {
         // The planes' sprites: full size now, the other sizes in the background (in line for a
         // screenshot, so it's exact).
         game::PlaneSprites sprites(renderer, shot_mode);
+        game::BombSprites bomb_sprites; // baked as first seen
         // Yours and the enemy's first fighter at every size; the enemy's later ones start with
         // their full size, in the background, and bake their other sizes as they're seen.
         const auto prepare_sprites = [&]() {
@@ -2751,7 +2761,8 @@ int main(int argc, char** argv) {
                 enemies.push_back(i < previous.size() ? between(previous[i], world.bodies[i], alpha)
                                                       : world.bodies[i]);
             }
-            draw_scene(renderer, xf, world, plane, enemies, sprites, effects, tuning, marker);
+            draw_scene(renderer, xf, world, plane, enemies, sprites, bomb_sprites, effects, tuning,
+                       marker);
             if (overlay) {
                 draw_pilot_labels(renderer, xf, world, enemies);
             }
@@ -3001,6 +3012,7 @@ int main(int argc, char** argv) {
             SDL_DestroyTexture(screen.ground_half);
         }
         sprites.shutdown();
+        bomb_sprites.clear();
     }
 
     SDL_DestroyRenderer(renderer);

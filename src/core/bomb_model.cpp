@@ -110,6 +110,32 @@ Pose bomb_pose(float vx, float vy, float vz) noexcept {
     return p;
 }
 
+BombPoseKey bomb_pose_key(const Pose& pose) noexcept {
+    constexpr float kHeadingStep = 360.0f / static_cast<float>(kBombHeadings);
+    BombPoseKey k;
+    k.heading = static_cast<int>(std::lround(wrap_heading(pose.heading_deg) / kHeadingStep)) %
+                kBombHeadings;
+    k.pitch = std::clamp(static_cast<int>(std::lround(pose.pitch_deg / kBombPitchStepDeg)) +
+                             (kBombPitches - 1) / 2,
+                         0, kBombPitches - 1);
+    return k;
+}
+
+Pose bomb_pose_of(const BombPoseKey& key) noexcept {
+    Pose p;
+    p.heading_deg = static_cast<float>(key.heading) * (360.0f / static_cast<float>(kBombHeadings));
+    p.pitch_deg = static_cast<float>(key.pitch - (kBombPitches - 1) / 2) * kBombPitchStepDeg;
+    return p;
+}
+
+float bomb_weight_lb(float blast_radius_u, float radius_100lb_u) noexcept {
+    if (radius_100lb_u <= 0.0f || blast_radius_u <= 0.0f) {
+        return 100.0f;
+    }
+    const float k = blast_radius_u / radius_100lb_u;
+    return 100.0f * k * k * k;
+}
+
 int bomb_cell_px(const std::vector<Block>& model) noexcept {
     float reach = 0.0f;
     for (const Block& b : model) {

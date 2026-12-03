@@ -88,7 +88,8 @@ TEST_CASE("An old tuning file's stand-in keys are reported, and the rest still l
 
 TEST_CASE("The file says its format; files from before real planes are format 1") {
     const std::string text = to_tuning(Tuning{});
-    CHECK(text.find("format = 26\n") != std::string::npos);
+    CHECK(text.find("format = 27\n") != std::string::npos);
+    CHECK(text.find("look.bomb_px = 8\n") != std::string::npos);
     CHECK(text.find("look.fuel_blink_slow_hz = 1\n") != std::string::npos);
     CHECK(text.find("look.fuel_blink_fast_hz = 6\n") != std::string::npos);
     CHECK(text.find("look.wag_quiver_px = 1.5\n") != std::string::npos);
@@ -129,6 +130,8 @@ TEST_CASE("The file says its format; files from before real planes are format 1"
     CHECK(20 < kTuningFormat); // and pre.56's (the old stall rules)
     CHECK(21 < kTuningFormat); // and pre.57's (the tight wing spiral)
     CHECK(22 < kTuningFormat); // and pre.58's (no Maneuver roll)
+    CHECK(26 < kTuningFormat); // and the 3 x 2 px bomb's (look.bomb_px)
+    CHECK(26 < kTuningFormat); // and the 3 x 2 px bomb's (look.bomb_px)
     CHECK(text.find("flight.level_power = ") != std::string::npos);
     CHECK(text.find("damage.enemy_engine_share = 0.625\n") != std::string::npos);
     CHECK(text.find("hit.behind.tail = 25\n") != std::string::npos);
@@ -148,4 +151,16 @@ TEST_CASE("Each plane's own flight numbers aren't in the file: they come from it
         CHECK(text.find(gone) == std::string::npos);
     }
     CHECK(text.find("flight.ceiling_u = 600\n") != std::string::npos);
+}
+
+TEST_CASE("A bomb's drawn size is tuned in look.bomb_px, kept within 3 to 24 pixels") {
+    Tuning t;
+    CHECK(t.look.bomb_px == doctest::Approx(8.0f));
+    std::string errors;
+    CHECK(from_tuning("look.bomb_px = 12\n", t, errors));
+    CHECK(t.look.bomb_px == doctest::Approx(12.0f));
+    errors.clear();
+    CHECK_FALSE(from_tuning("look.bomb_px = 100\n", t, errors));
+    CHECK(t.look.bomb_px <= 24.0f);
+    CHECK_FALSE(errors.empty());
 }

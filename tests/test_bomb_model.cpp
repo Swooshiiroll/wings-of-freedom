@@ -5,6 +5,8 @@
 
 #include <doctest/doctest.h>
 
+#include "core/weapons.hpp"
+
 using namespace wof;
 
 namespace {
@@ -133,4 +135,43 @@ TEST_CASE("A baked bomb fits its cell, and a heavier one draws bigger") {
         CHECK(mid >= 6);
         CHECK(mid <= 12);
     }
+}
+
+TEST_CASE("A pose is snapped to 32 headings and 5 degrees of pitch, and back") {
+    // Level and north is the middle of the pitch range; straight down is the first pitch.
+    const BombPoseKey level = bomb_pose_key({0.0f, 0.0f, 0.0f});
+    CHECK(level.heading == 0);
+    CHECK(level.pitch == 18);
+    CHECK(bomb_pose_key({0.0f, -90.0f, 0.0f}).pitch == 0);
+    CHECK(bomb_pose_key({0.0f, 90.0f, 0.0f}).pitch == kBombPitches - 1);
+    // Past straight down or up clamps, and a heading just short of a full turn wraps to north.
+    CHECK(bomb_pose_key({0.0f, -120.0f, 0.0f}).pitch == 0);
+    CHECK(bomb_pose_key({359.9f, 0.0f, 0.0f}).heading == 0);
+    CHECK(bomb_pose_key({-10.0f, 0.0f, 0.0f}).heading == 31);
+    CHECK(bomb_pose_key({90.0f, 0.0f, 0.0f}).heading == 8);
+    // Snapping never moves a pose further than half a step, and the key's pose is a fixed point.
+    for (float h = 0.0f; h < 360.0f; h += 7.0f) {
+        for (float p = -90.0f; p <= 90.0f; p += 3.0f) {
+            const BombPoseKey k = bomb_pose_key({h, p, 0.0f});
+            const Pose back = bomb_pose_of(k);
+            CHECK(std::abs(back.pitch_deg - p) <= kBombPitchStepDeg * 0.5f + 0.001f);
+            const float dh = std::abs(std::remainder(back.heading_deg - h, 360.0f));
+            CHECK(dh <= 360.0f / static_cast<float>(kBombHeadings) * 0.5f + 0.001f);
+            CHECK(bomb_pose_key(back) == k);
+            CHECK(back.bank_deg == doctest::Approx(0.0f));
+        }
+    }
+}
+
+TEST_CASE("A bomb's weight comes back from its blast radius") {
+    WeaponParams p;
+    for (const float lb : {22.05f, 100.0f, 250.0f, 551.0f, 2000.0f}) {
+        CAPTURE(lb);
+        const Blast blast = blast_of(lb, p);
+        CHECK(bomb_weight_lb(blast.radius_u, p.blast_radius_u) ==
+              doctest::Approx(lb).epsilon(0.001));
+    }
+    // A zero radius anywhere falls back to the 100 lb bomb.
+    CHECK(bomb_weight_lb(0.0f, 20.0f) == doctest::Approx(100.0f));
+    CHECK(bomb_weight_lb(20.0f, 0.0f) == doctest::Approx(100.0f));
 }

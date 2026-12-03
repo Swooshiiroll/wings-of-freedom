@@ -31,4 +31,22 @@ inline constexpr float kBombPx = 8.0f;
 // The side of the square sprite cell a baked pose of `model` needs.
 [[nodiscard]] int bomb_cell_px(const std::vector<Block>& model) noexcept;
 
+// A falling bomb is baked pose by pose as it's first seen, to the nearest of 32 headings and 5
+// degrees of pitch (from straight down to straight up), so the same few sprites are reused.
+inline constexpr int kBombHeadings = 32;
+inline constexpr float kBombPitchStepDeg = 5.0f;
+inline constexpr int kBombPitches = 37; // -90 .. +90 in 5 degree steps
+struct BombPoseKey {
+    int heading = 0; // 0..31, clockwise from north
+    int pitch = 0;   // 0..36; 0 is straight down, 18 level
+
+    friend constexpr bool operator==(const BombPoseKey&, const BombPoseKey&) = default;
+};
+[[nodiscard]] BombPoseKey bomb_pose_key(const Pose& pose) noexcept;
+[[nodiscard]] Pose bomb_pose_of(const BombPoseKey& key) noexcept;
+
+// A bomb's weight from its blast radius: blast_of (core/weapons.hpp) the other way round, given the
+// 100 lb blast's radius.
+[[nodiscard]] float bomb_weight_lb(float blast_radius_u, float radius_100lb_u) noexcept;
+
 } // namespace wof
