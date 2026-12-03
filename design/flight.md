@@ -261,7 +261,14 @@ forgiving|strict|auto` sets it for one run).
   fall than the real one. Its shadow is the small dark mark it was.
 - **Hold X to ripple** (owner, 2026-11-26). One bomb drops at once, then one every **0.3 s**
   until you let go or run out. Tapping faster than that doesn't drop two at once.
-- Each burst leaves a **scorch mark that fades over 30 s** (owner).
+- **A burst is a pixel fireball and a smoke column** (`bomb_effects.md`, owner 2026-12-02): a flash,
+  a fireball cooling through orange and red for about **1 s**, dirt flecks that fly up and fall
+  back, a faint ring running out to the blast radius, and a column of smoke that thins over about
+  **3 s** more, all in the game's dithered pixel style and bigger for a heavier bomb. When one goes
+  off within four times its radius of your plane (80 u for a 100 lb bomb), the view **shakes a pixel or two for
+  about a third of a second**, more for a closer or heavier one.
+- Each burst leaves a **scorch mark that fades over 30 s** (owner). *(The crater of
+  `bomb_effects.md` replaces this for bombs.)*
 - **Blast radius 20 u**, **40 damage** at the centre, falling to 0 at the edge. The blast reaches
   up as well as across: it hurts any plane within 20 u of the burst, yours included.
 - **Bombing low is dangerous.** A bomb keeps the plane's speed, so a plane flying straight on is

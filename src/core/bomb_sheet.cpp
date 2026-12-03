@@ -3,8 +3,10 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <cstdio>
 #include <string>
 
+#include "core/blast_fx.hpp"
 #include "core/pixel_font.hpp"
 #include "core/raster.hpp"
 
@@ -53,6 +55,22 @@ constexpr std::array<WeightSpec, 4> kWeights = {{{"10 KG", 22.05f, true},
                                                  {"500 LB", 500.0f, true},
                                                  {"100 LB, NO OUTLINE", 100.0f, false}}};
 
+// One frame of a blast: a ground-coloured cell `cw` x `ch` px (at 1x) enlarged `k` times, the
+// blast of `radius_u` at `age_s` standing on its ground point (gx, gy), and the age underneath.
+void blast_frame(Canvas& c, int x, int y, int cw, int ch, int gx, int gy, int k, float radius_u,
+                 float age_s) {
+    c.fill({x, y, cw * k, ch * k}, kGround);
+    const BlastShape s = blast_shape(radius_u, age_s, 11);
+    blast_pixels(s, gx, gy, 1.0f, 0, 0, [&](int px, int py, Colour colour) {
+        if (px >= 0 && py >= 0 && px < cw && py < ch) {
+            c.fill({x + px * k, y + py * k, k, k}, colour);
+        }
+    });
+    char label[24];
+    std::snprintf(label, sizeof label, "%.2f S", static_cast<double>(age_s));
+    c.text(x + 3, y + ch * k + 4, label, kDim);
+}
+
 } // namespace
 
 Canvas bomb_sheet(float px_100lb) {
@@ -64,7 +82,10 @@ Canvas bomb_sheet(float px_100lb) {
     const int block_w = columns * kCell;
     const int w = kMargin * 3 + block_w * 2;
     const int rows = static_cast<int>(kWeights.size());
-    const int h = kMargin * 2 + 16 + rows * (kCell + kLabel);
+    const int bombs_h = kMargin * 2 + 16 + rows * (kCell + kLabel);
+    constexpr int kBlastA = 16 + 64 * 3 + kLabel;  // a 100 lb blast, frame by frame
+    constexpr int kBlastB = 16 + 100 * 2 + kLabel; // a 10 kg blast and a 500 lb one
+    const int h = bombs_h + kBlastA + kBlastB + kMargin;
     Canvas c(w, h);
     c.clear(kBack);
 
@@ -101,6 +122,25 @@ Canvas bomb_sheet(float px_100lb) {
             }
             c.text(left + 4, top + 4, kWeights[static_cast<std::size_t>(r)].label, kInk);
         }
+    }
+    // The blast, a 100 lb bomb's (radius 20 u), from the flash to the last wisps of smoke.
+    int top = bombs_h - kMargin;
+    c.text(kMargin, top,
+           "BLAST, 100 LB (RADIUS 20 U): FLASH, FIREBALL, FLECKS AND RING, THEN SMOKE", kInk);
+    constexpr std::array<float, 6> kHundred = {0.05f, 0.20f, 0.50f, 0.90f, 1.50f, 3.00f};
+    for (std::size_t i = 0; i < kHundred.size(); ++i) {
+        blast_frame(c, kMargin + static_cast<int>(i) * (64 * 3 + 8), top + 16, 64, 64, 32, 46, 3,
+                    20.0f, kHundred[i]);
+    }
+    // The same at the other weights: a 10 kg bomb (radius 12 u) and a 500 lb one (34 u).
+    top += kBlastA;
+    c.text(kMargin, top, "10 KG (RADIUS 12 U) AND 500 LB (RADIUS 34 U)", kInk);
+    constexpr std::array<float, 3> kOthers = {0.20f, 0.70f, 2.00f};
+    for (std::size_t i = 0; i < kOthers.size(); ++i) {
+        blast_frame(c, kMargin + static_cast<int>(i) * (44 * 3 + 8), top + 16, 44, 44, 22, 32, 3,
+                    12.1f, kOthers[i]);
+        blast_frame(c, kMargin + 3 * (44 * 3 + 8) + 24 + static_cast<int>(i) * (100 * 2 + 8),
+                    top + 16, 100, 96, 50, 76, 2, 34.2f, kOthers[i]);
     }
     return c;
 }
