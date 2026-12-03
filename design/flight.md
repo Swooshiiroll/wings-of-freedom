@@ -569,13 +569,15 @@ The enemy nation's real guns (`planes.md`; owner, 2026-11-27).
 - **End of a run:** shot down, crashed, pilot killed, left the battle area, or standing down at
   base (`base.md`; this spec's first version ended it on reaching home).
   A summary shows the cause, time flown, kills by type, and the points: banked (with the bonuses)
-  or lost (`aircraft_tree.md`). Enter goes to the hangar; R flies again. Bombers that reached base
-  join it with the bombers.
+  or lost (`aircraft_tree.md`). A menu under it (owner, 2026-12-03, #234; `menus.md`) has Fly
+  again, Hangar, Options, Main menu and Quit game. Bombers that reached base join it with the
+  bombers.
 - **Pause menu (Esc;** owner, 2026-11-27): also opens when the window loses focus. Resume, restart
   run, options, main menu (`menus.md`), quit.
   - **Only while you're flying** (owner, 2026-12-03, #234): on the death screen (from the moment
-    you're shot down, while you fall) and the run-end screen there's nothing to pause, so neither
-    Esc nor losing focus opens it. The end screens show only their own keys (Enter, R).
+    you're shot down, while you fall) there's nothing to pause, so neither Esc nor losing focus
+    opens it. Once the run has ended, the end screen's own menu takes over, and Esc does nothing
+    there either.
   - **Options:** controls, auto-leveling, your gun aim, enemy gun aim, mid-air collisions,
     targeting gauge, auto-targeting, cockpit damage (`dashboard.md`), and **Display** (zoom, fullscreen, units,
     frame rate, VSync; `menus.md`).

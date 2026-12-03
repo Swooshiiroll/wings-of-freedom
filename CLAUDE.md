@@ -123,8 +123,8 @@ coordinates, integer-only ground), `src/game/CLAUDE.md` (pixel-perfect drawing, 
   draws reference drawings in. `--layout-preview out/map.png --layout assets/maps/test.txt`
   saves a map layout's annotated map (`--preview-scale U`, design/map_layout.md) and lists the
   file's mistakes by line. Shots and sheets skip the title and the hangar, and never save
-  progress. `--menu pause|options|display|controls|base|shop` shows a menu page over the shot (base and shop
-  land you first), `--runway S` closes the runway and `--sos` calls the SOS; `--menu hangar`
+  progress. `--menu pause|options|display|controls|base|shop|end` shows a menu page over the shot (base and shop
+  land you first, end ends the run), `--runway S` closes the runway and `--sos` calls the SOS; `--menu hangar`
   (with `--points N` or `--unlock-all`) shows the hangar (`--raptor` with the secret plane
   unlocked), `--menu title|modes|training-hangar`
   those screens. `--training` flies the practice range
