@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstring>
 #include <numbers>
 
 #include "core/dither.hpp"
@@ -60,7 +61,7 @@ void ground_ring(SDL_Renderer* r, const ViewXf& xf, float x, float y, float z, f
     SDL_RenderLines(r, pts.data(), static_cast<int>(pts.size()));
 }
 
-void Effects::add(const std::vector<Event>& events, float blast_radius_u) {
+void Effects::add(const std::vector<Event>& events, float blast_radius_u, int crater_max) {
     for (const Event& e : events) {
         switch (e.kind) {
         case EventKind::RoundGround:
@@ -73,7 +74,8 @@ void Effects::add(const std::vector<Event>& events, float blast_radius_u) {
                 Burst{e.x, e.y, 0.0f, radius,
                       static_cast<std::uint32_t>(hash2(fired_++, static_cast<int>(std::lround(e.x)),
                                                        static_cast<int>(std::lround(e.y)), 77))});
-            scorches_.push_back(Mark{e.x, e.y, 0.0f, std::max(4.0f, radius * 0.4f)});
+            craters_.set_most(crater_max);
+            craters_.add(e.x, e.y, radius, blasts_.back().seed);
             break;
         }
         case EventKind::RoundHitPlane:
@@ -103,6 +105,7 @@ void Effects::tick(float dt, float scorch_fade_s) {
     age(puffs_, dt, kPuffS);
     age(booms_, dt, kBoomS);
     age(blasts_, dt, kBlastS);
+    craters_.tick(dt);
     age(scorches_, dt, scorch_fade_s);
     age(sparks_, dt, kSparkS);
     age(flak_, dt, kFlakS);
@@ -118,13 +121,62 @@ void Effects::clear() {
     puffs_.clear();
     booms_.clear();
     blasts_.clear();
+    craters_.clear();
+    release();
     scorches_.clear();
     smoke_.clear();
     sparks_.clear();
     flak_.clear();
 }
 
+void Effects::release() noexcept {
+    for (auto& [key, t] : crater_textures_) {
+        if (t.texture != nullptr) {
+            SDL_DestroyTexture(t.texture);
+        }
+    }
+    crater_textures_.clear();
+}
+
+const Effects::CraterTexture& Effects::crater_texture(SDL_Renderer* r, const Crater& c) const {
+    std::uint32_t radius_bits = 0;
+    std::memcpy(&radius_bits, &c.radius_u, sizeof radius_bits);
+    const std::uint64_t key = (static_cast<std::uint64_t>(c.seed) << 32u) | radius_bits;
+    const auto found = crater_textures_.find(key);
+    if (found != crater_textures_.end()) {
+        return found->second;
+    }
+    CraterTexture t;
+    const Picture pic = crater_picture(c.radius_u, c.seed);
+    t.w = pic.w;
+    t.h = pic.h;
+    t.texture =
+        SDL_CreateTexture(r, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, pic.w, pic.h);
+    if (t.texture != nullptr) {
+        SDL_UpdateTexture(t.texture, nullptr, pic.pixels.data(), pic.w * 4);
+        // A crater is part of the ground, so it shrinks smoothly with it as you climb.
+        SDL_SetTextureScaleMode(t.texture, SDL_SCALEMODE_LINEAR);
+        SDL_SetTextureBlendMode(t.texture, SDL_BLENDMODE_BLEND);
+    }
+    return crater_textures_.emplace(key, t).first->second;
+}
+
 void Effects::draw_ground(SDL_Renderer* r, const ViewXf& xf, float scorch_fade_s) const {
+    // The craters, as pictures: the pit, the raised rim, the scorch streaks (core/crater.hpp).
+    const float scale = xf.scale_at(0.0f);
+    for (const Crater& c : craters_.craters()) {
+        const CraterTexture& t = crater_texture(r, c);
+        if (t.texture == nullptr) {
+            continue;
+        }
+        const ScreenPt at = xf.at(c.x, c.y, 0.0f);
+        const float w = static_cast<float>(t.w) * scale;
+        const float h = static_cast<float>(t.h) * scale;
+        const SDL_FRect dst{std::round(at.x - w * 0.5f), std::round(at.y - h * 0.5f), w, h};
+        SDL_SetTextureAlphaMod(t.texture,
+                               static_cast<Uint8>(std::lround(255.0f * CraterField::alpha(c))));
+        SDL_RenderTexture(r, t.texture, nullptr, &dst);
+    }
     for (const Mark& m : scorches_) {
         const float left = 1.0f - m.age / std::max(0.1f, scorch_fade_s);
         fill_ground_disc(r, xf, m.x, m.y, 0.0f, m.size,
