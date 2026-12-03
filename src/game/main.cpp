@@ -2430,8 +2430,10 @@ int main(int argc, char** argv) {
                 } else if (in_hangar && !in_menu) {
                     hangar_event(e);
                 } else if (e.type == SDL_EVENT_WINDOW_FOCUS_LOST) {
-                    // Pause when the player looks away.
-                    if (!in_menu && !tool_mode && !in_hangar && !at_front) {
+                    // Pause when the player looks away, unless there's nothing to pause: the death
+                    // and end screens (#234).
+                    if (!in_menu && !tool_mode && !in_hangar && !at_front &&
+                        can_pause(world.bodies.front())) {
                         open_menu(menu);
                     }
                 } else if (in_menu && e.type == SDL_EVENT_MOUSE_MOTION) {
@@ -2466,7 +2468,10 @@ int main(int argc, char** argv) {
                         }
                         apply_menu(action);
                     } else if (e.key.key == SDLK_ESCAPE) {
-                        open_menu(menu);
+                        // Nothing to pause on the death or end screen: Esc does nothing there.
+                        if (can_pause(world.bodies.front())) {
+                            open_menu(menu);
+                        }
                     } else if (e.key.key == SDLK_F3) {
                         settings.your_aim = static_cast<HeightRule>(
                             (static_cast<int>(settings.your_aim) + 1) % kHeightRules);
@@ -2948,7 +2953,7 @@ int main(int argc, char** argv) {
                                                 ? std::string("LEFT THE BATTLE AREA")
                                                 : loss_report(plane);
                     draw_text_centred(renderer, fit.w, static_cast<float>(ui_h) * 0.5f - 16.0f,
-                                      {"FLIGHT OVER: " + how, "", "ENTER: FLY AGAIN   ESC: MENU"},
+                                      {"FLIGHT OVER: " + how, "", "ENTER: FLY AGAIN"},
                                       SDL_Color{255, 236, 170, 255});
                 } else {
                     game::draw_summary(renderer, summary, fit.w, ui_h);

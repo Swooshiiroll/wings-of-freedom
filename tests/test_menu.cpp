@@ -336,3 +336,17 @@ TEST_CASE("Options, Display: zoom, fullscreen, units, frame rate, VSync, needle 
     CHECK(m.page == MenuPage::Options);
     CHECK(m.row == kOptionsDisplay);
 }
+
+TEST_CASE("Esc pauses only while flying: never on the death or end screen (#234)") {
+    Body b;
+    b.outcome = Outcome::Flying;
+    CHECK(can_pause(b));
+    b.damage.going_down = true; // shot down and falling: the death screen is up
+    CHECK_FALSE(can_pause(b));
+    b.damage.going_down = false;
+    for (const Outcome ended : {Outcome::Crashed, Outcome::LeftArea, Outcome::ReturnedHome,
+                                Outcome::ShotDown, Outcome::PilotKilled}) {
+        b.outcome = ended;
+        CHECK_FALSE(can_pause(b));
+    }
+}

@@ -440,9 +440,7 @@ void draw_summary(SDL_Renderer* r, const Summary& s, int view_w, int view_h) {
                           number(s.points_now));
     }
     rows.emplace_back("", "");
-    rows.emplace_back(s.kept ? "ENTER: HANGAR   R: FLY AGAIN   ESC: MENU"
-                             : "ENTER OR R: NEW RUN   ESC: MENU",
-                      "");
+    rows.emplace_back(s.kept ? "ENTER: HANGAR   R: FLY AGAIN" : "ENTER OR R: NEW RUN", "");
 
     constexpr float kW = 340.0f;
     const float height = static_cast<float>(rows.size()) * 10.0f + 8.0f;

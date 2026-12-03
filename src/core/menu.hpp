@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "core/body.hpp"
 #include "core/planes.hpp"
 #include "core/settings.hpp"
 
@@ -147,6 +148,10 @@ struct Menu {
 
 // The pause page.
 void open_menu(Menu& m) noexcept;
+// Whether Esc may open the pause page for a player flying `me`: only while it's still flying and
+// not going down. On the death screen and the end screen there's nothing to pause, so Esc does
+// nothing there (owner, 2026-12-03, #234).
+[[nodiscard]] bool can_pause(const Body& me) noexcept;
 // The base panel, after landing.
 void open_base(Menu& m, bool sos_landing);
 // Training Options, before flying.

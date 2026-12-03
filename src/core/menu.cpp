@@ -350,6 +350,10 @@ void open_menu(Menu& m) noexcept {
     show(m, MenuPage::Pause, kPauseResume);
 }
 
+bool can_pause(const Body& me) noexcept {
+    return in_the_fight(me); // flying and not going down
+}
+
 void open_base(Menu& m, bool sos_landing) {
     m.sos_landing = sos_landing;
     m.shop_confirm = -1;
