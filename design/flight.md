@@ -265,7 +265,7 @@ forgiving|strict|auto` sets it for one run).
   a fireball cooling through orange and red for about **1 s**, dirt flecks that fly up and fall
   back, a faint ring running out to the blast radius, and a column of smoke that thins over about
   **3 s** more, all in the game's dithered pixel style and bigger for a heavier bomb. When one goes
-  off within twice its radius of your plane (bombing low), the view **shakes a pixel or two for
+  off within four times its radius of your plane (80 u for a 100 lb bomb), the view **shakes a pixel or two for
   about a third of a second**, more for a closer or heavier one.
 - Each burst leaves a **scorch mark that fades over 30 s** (owner). *(The crater of
   `bomb_effects.md` replaces this for bombs.)*

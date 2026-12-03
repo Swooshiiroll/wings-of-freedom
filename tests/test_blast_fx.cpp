@@ -206,18 +206,24 @@ TEST_CASE("A blast is painted in whole opaque pixels around its ground point") {
 }
 
 TEST_CASE("A close blast shakes the view a pixel or two for a third of a second") {
-    // Right at it: two pixels or so; beyond twice the radius: nothing.
+    // Right at it: two pixels or so; beyond four times the radius: nothing.
     const ShakePx near = blast_shake(0.0f, kR, 0.0f, 0u);
     CHECK(std::abs(near.x) >= 1);
     CHECK(std::abs(near.x) <= 3);
-    CHECK(blast_shake(2.0f * kR, kR, 0.0f, 0u) == ShakePx{});
-    CHECK(blast_shake(3.0f * kR, kR, 0.0f, 0u) == ShakePx{});
+    CHECK(blast_shake(kBlastShakeRangeR * kR, kR, 0.0f, 0u) == ShakePx{});
+    CHECK(blast_shake(5.0f * kR, kR, 0.0f, 0u) == ShakePx{});
+    // The range is wide: still a pixel at twice the radius and at three times, and just inside it.
+    CHECK(std::abs(blast_shake(2.0f * kR, kR, 0.0f, 0u).x) >= 1);
+    CHECK(std::abs(blast_shake(3.0f * kR, kR, 0.0f, 0u).x) >= 1);
+    CHECK(std::abs(blast_shake(3.9f * kR, kR, 0.0f, 0u).x) >= 1);
     // It dies away, and is over at a third of a second.
     CHECK(std::abs(blast_shake(0.0f, kR, 0.25f, 0u).x) < std::abs(near.x));
     CHECK(blast_shake(0.0f, kR, kBlastShakeS, 0u) == ShakePx{});
     // Closer shakes harder; heavier shakes harder.
     CHECK(std::abs(blast_shake(0.0f, kR, 0.0f, 0u).x) >=
           std::abs(blast_shake(1.6f * kR, kR, 0.0f, 0u).x));
+    CHECK(std::abs(blast_shake(1.0f * kR, kR, 0.0f, 0u).x) >=
+          std::abs(blast_shake(3.0f * kR, kR, 0.0f, 0u).x));
     CHECK(std::abs(blast_shake(0.0f, 34.0f, 0.0f, 0u).x) >=
           std::abs(blast_shake(0.0f, 12.0f, 0.0f, 0u).x));
     // It alternates direction, tick to tick.

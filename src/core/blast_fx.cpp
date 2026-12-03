@@ -162,12 +162,13 @@ void paint_blast(Canvas& c, const BlastShape& shape, int cx, int cy, float scale
 
 ShakePx blast_shake(float distance_u, float radius_u, float age_s, std::uint32_t tick) noexcept {
     if (radius_u <= 0.0f || age_s < 0.0f || age_s >= kBlastShakeS ||
-        distance_u >= 2.0f * radius_u) {
+        distance_u >= kBlastShakeRangeR * radius_u) {
         return {};
     }
-    // Full within 0.7 R, falling to nothing at 2 R; heavier blasts shake harder; it dies away.
-    const float near =
-        1.0f - std::clamp((distance_u - 0.7f * radius_u) / (1.3f * radius_u), 0.0f, 1.0f);
+    // Full within 1.4 R, falling to nothing at 4 R; heavier blasts shake harder; it dies away.
+    const float near = 1.0f - std::clamp((distance_u - kBlastShakeFullR * radius_u) /
+                                             ((kBlastShakeRangeR - kBlastShakeFullR) * radius_u),
+                                         0.0f, 1.0f);
     const float heavy = std::clamp(std::sqrt(radius_u / 20.0f), 0.7f, 1.4f);
     const float amp = (1.0f + near) * heavy * (1.0f - age_s / kBlastShakeS);
     const int ax = static_cast<int>(std::lround(amp));

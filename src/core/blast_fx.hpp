@@ -106,8 +106,8 @@ void paint_blast(Canvas& c, const BlastShape& shape, int cx, int cy, float scale
                  int anchor_y = 0);
 
 // The jolt a blast gives the view of a plane `distance_u` from it (design/bomb_effects.md): a pixel
-// or two for about a third of a second, bigger for a closer or heavier blast, and none beyond twice
-// the radius. `tick` alternates its direction.
+// or two for about a third of a second, bigger for a closer or heavier blast, and none beyond four
+// times the radius (owner, 2026-12-03: twice was too short). `tick` alternates its direction.
 struct ShakePx {
     int x = 0;
     int y = 0;
@@ -115,6 +115,8 @@ struct ShakePx {
     friend constexpr bool operator==(const ShakePx&, const ShakePx&) = default;
 };
 inline constexpr float kBlastShakeS = 0.33f;
+inline constexpr float kBlastShakeFullR = 1.4f;  // full strength within this many blast radii
+inline constexpr float kBlastShakeRangeR = 4.0f; // and none from this many
 [[nodiscard]] ShakePx blast_shake(float distance_u, float radius_u, float age_s,
                                   std::uint32_t tick) noexcept;
 

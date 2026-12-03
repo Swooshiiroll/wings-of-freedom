@@ -54,7 +54,7 @@ see-through. Everything scales with the blast radius R (100 lb: 20 u).
 | 0 to 0.5 s | A faint **ring** on the ground running out to R (the damage radius), dithered, thinning as it goes |
 | 0.15 to 4 s | A **smoke column** of dark puffs rising to about 1.2 R and spreading, from black through grey, thinning to nothing at 4 s |
 
-- **Shake:** when a blast lands within 2 R of the player's plane, the view jolts by 1 to 2 px for
+- **Shake:** when a blast lands within 4 R of the player's plane (owner, 2026-12-03: 2 R was too short), the view jolts by 1 to 2 px for
   about a third of a second, more for a closer or heavier blast. Players only, like the stall
   warning's pixel shake.
 - Effects age with the simulation's ticks, so a screenshot is repeatable.
