@@ -44,6 +44,7 @@ add_library(wof_core STATIC
   view.cpp
   waves.cpp
   weapons.cpp
+  weapons_box.cpp
   wireframe.cpp
   world.cpp)
 target_include_directories(wof_core PUBLIC ${PROJECT_SOURCE_DIR}/src)
