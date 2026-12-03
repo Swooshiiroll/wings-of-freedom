@@ -13,6 +13,7 @@
 #include "core/pixel_font.hpp"
 #include "core/text.hpp"
 #include "core/units.hpp"
+#include "core/weapons_box.hpp"
 #include "core/wireframe.hpp"
 
 namespace wof {
@@ -50,12 +51,15 @@ constexpr std::array kNeeded = {
     "clock_face",
     "clock_hand_hour",
     "clock_hand_minute",
-    "ammo_background",
-    "ammo_drum",
-    "ammo_label",
-    "bombs_background",
-    "bombs_lamp_on",
-    "bombs_lamp_off",
+    "weapons_background",
+    "weapons_drum",
+    "weapons_label",
+    "weapons_lamp_on",
+    "weapons_lamp_off",
+    "weapons_dot_on",
+    "weapons_dot_off",
+    "weapons_pick_on",
+    "weapons_pick_off",
     "lamp_stall_on",
     "lamp_stall_off",
     "lamp_engine_on",
@@ -279,57 +283,50 @@ void target(const PanelState& s, Painter& p) {
     }
 }
 
-// A counter per gun calibre: its label, and four drums of one digit each; more than one are
-// stacked, shorter, to fit the box.
-void ammunition(const PanelState& s, Painter& p) {
-    const ArtRect box = p.rect("ammo_background");
-    const ArtRect drum = p.rect("ammo_drum");
-    const ArtRect label = p.rect("ammo_label");
-    p.image("ammo_background");
-    const int n = std::clamp(s.ammo_count, 0, static_cast<int>(s.ammo.size()));
-    if (n == 0) {
+// The weapons box (issue #228, design/dashboard.md): a row for each gun calibre (its name and four
+// 7x7 drums of one digit each), then, below a divider, a row for each heavy weapon (its name, the
+// selected lamp, and a lamp for each round). The places are weapons_box()'s, from the box's corner.
+void weapons(const PanelState& s, Painter& p) {
+    const ArtRect box = p.rect("weapons_background");
+    p.image("weapons_background");
+    if (box.w <= 0) {
         return;
     }
-    const int apart = n == 1 ? 0 : std::min(drum.h + 1, (box.h - 2) / n);
-    const int tall = n == 1 ? drum.h : apart - 1;
-    const int first = drum.y + drum.h / 2 - (apart * (n - 1)) / 2 - tall / 2;
-    for (int i = 0; i < n; ++i) {
-        const AmmoCounter& a = s.ammo[static_cast<std::size_t>(i)];
-        const int top = first + apart * i;
-        const int text_y = top + (tall - kGlyphH) / 2;
-        p.canvas().text(label.x + label.w - text_width(a.label), text_y, a.label,
-                        p.layout().colour("ammo_label"));
-        const std::string digits = std::to_string(10000 + std::clamp(a.rounds, 0, 9999)).substr(1);
-        for (int place = 0; place < 4; ++place) {
-            const int x = drum.x + place * (drum.w + 1);
-            p.canvas().fill({x, top, drum.w, tall}, p.layout().colour("ammo_drum"));
-            p.canvas().text(x + (drum.w - kGlyphW) / 2, text_y,
-                            digits.substr(static_cast<std::size_t>(place), 1),
-                            a.rounds > 0 ? kInk : kWarn);
+    Canvas& c = p.canvas();
+    const WeaponsBox rows = weapons_box(s);
+    const Colour label = p.layout().colour("weapons_label");
+    const Colour drum = p.layout().colour("weapons_drum");
+    // A cracked heavy-weapons display blinks its lamps; shot down, they all go out.
+    const bool blank = s.fault[static_cast<std::size_t>(Gauge::Bombs)].blank;
+    for (const WeaponRow& row : rows.rows) {
+        const int top = box.y + row.top;
+        c.text(box.x + kWeaponNameX, top + 1, row.name, label);
+        if (row.kind == RowKind::Gun) {
+            const std::string digits =
+                std::to_string(10000 + std::clamp(row.rounds, 0, 9999)).substr(1);
+            for (int cell = 0; cell < kWeaponCells; ++cell) {
+                const int x = box.x + kWeaponCellX + kWeaponCellPitch * cell;
+                c.fill({x, top, kWeaponRowH, kWeaponRowH}, drum);
+                c.text(x + 2, top + 1, digits.substr(static_cast<std::size_t>(cell), 1),
+                       row.rounds > 0 ? kInk : kWarn);
+            }
+            continue;
+        }
+        if (blank) {
+            continue;
+        }
+        p.image_at(row.selected && !s.wrecked ? "weapons_pick_on" : "weapons_pick_off",
+                   box.x + kWeaponPickX, top);
+        for (const LampSpot& lamp : row.lamps) {
+            const bool lit = lamp.lit && !s.wrecked;
+            const char* part = lamp.size == 7 ? (lit ? "weapons_lamp_on" : "weapons_lamp_off")
+                                              : (lit ? "weapons_dot_on" : "weapons_dot_off");
+            p.image_at(part, box.x + lamp.x, box.y + lamp.y);
         }
     }
-}
-
-// A light per bomb on the rack, in a row; the two lamp parts set where it starts and how far
-// apart they are.
-void bombs(const PanelState& s, Painter& p) {
-    p.image("bombs_background");
-    if (s.bombs_full <= 0) {
-        return;
-    }
-    p.image("bombs_title");
-    if (s.fault[static_cast<std::size_t>(Gauge::Bombs)].blank) {
-        return;
-    }
-    const ArtRect on = p.rect("bombs_lamp_on");
-    const ArtRect off = p.rect("bombs_lamp_off");
-    const int apart = off.x - on.x;
-    for (int i = 0; i < std::min(s.bombs_full, 6); ++i) {
-        if (i < s.bombs) {
-            p.image("bombs_lamp_on", apart * i);
-        } else {
-            p.image("bombs_lamp_off", apart * i - apart);
-        }
+    if (rows.divider >= 0) { // between the guns and the heavy weapons: a dark line over a light one
+        c.fill({box.x + kWeaponPickX, box.y + rows.divider, 58, 1}, rgb(26, 26, 20));
+        c.fill({box.x + kWeaponPickX, box.y + rows.divider + 1, 58, 1}, rgb(104, 108, 74));
     }
 }
 
@@ -439,23 +436,28 @@ namespace {
 
 // Each gauge's place on the panel, by Gauge (the radar is only the jet's).
 constexpr std::array<const char*, kGauges> kGaugeParts = {
-    "airspeed_face", "altimeter_face",  "compass_face",     "turnbank_face", "climb_face",
-    "pitch_face",    "target_face",     "tach_face",        "fuel_face",     "oil_face",
-    "clock_face",    "ammo_background", "bombs_background", "runway_face",   ""};
+    "airspeed_face", "altimeter_face",     "compass_face",       "turnbank_face", "climb_face",
+    "pitch_face",    "target_face",        "tach_face",          "fuel_face",     "oil_face",
+    "clock_face",    "weapons_background", "weapons_background", "runway_face",   ""};
 
-// A gauge's crack: by its dial's size, or the box one.
-void crack(Painter& p, Gauge g, int variant) {
+// A gauge's crack: by its dial's size, or the box one. The guns' and the heavy weapons' cracks
+// share the weapons box: each is centred in its own part of it (above or below the divider, or
+// the middle with no heavy weapons), kept inside the box.
+void crack(Painter& p, const PanelState& s, Gauge g, int variant) {
     const ArtRect r = p.rect(kGaugeParts[static_cast<std::size_t>(g)]);
     if (r.w <= 0) {
         return;
     }
     const std::string letter(1, static_cast<char>('a' + variant % kCrackVariants));
-    std::string name = "crack_box_" + letter;
-    if (g != Gauge::Ammo && g != Gauge::Bombs) {
-        const int size = r.w >= 48 ? 48 : r.w >= 38 ? 38 : r.w >= 30 ? 30 : r.w >= 24 ? 24 : 16;
-        name = "crack_" + std::to_string(size) + "_" + letter;
+    if (g == Gauge::Ammo || g == Gauge::Bombs) {
+        const int split = weapons_box(s).split;
+        const int middle = g == Gauge::Ammo ? split / 2 : (split + r.h) / 2;
+        constexpr int kHalf = 12; // the box crack picture is 24 tall
+        p.stamp("crack_box_" + letter, r.x + r.w / 2, r.y + std::clamp(middle, kHalf, r.h - kHalf));
+        return;
     }
-    p.stamp(name, r.x + r.w / 2, r.y + r.h / 2);
+    const int size = r.w >= 48 ? 48 : r.w >= 38 ? 38 : r.w >= 30 ? 30 : r.w >= 24 ? 24 : 16;
+    p.stamp("crack_" + std::to_string(size) + "_" + letter, r.x + r.w / 2, r.y + r.h / 2);
 }
 
 } // namespace
@@ -491,7 +493,7 @@ void wear(const PanelState& s, Painter& p) {
         for (int i = 0; i < kGauges; ++i) {
             const int cracked = s.crack[static_cast<std::size_t>(i)];
             if (cracked > 0) {
-                crack(p, static_cast<Gauge>(i), cracked - 1);
+                crack(p, s, static_cast<Gauge>(i), cracked - 1);
             }
         }
         return;
@@ -516,7 +518,7 @@ void wear(const PanelState& s, Painter& p) {
         p.stamp(panel_picture(w.tear, w.variant), w.x, w.y);
     }
     for (int i = 0; i < kGauges; ++i) {
-        crack(p, static_cast<Gauge>(i), (i * 3 + 2) % kCrackVariants);
+        crack(p, s, static_cast<Gauge>(i), (i * 3 + 2) % kCrackVariants);
     }
     const ArtRect diagram = p.rect("damage_background");
     p.stamp("crack_diagram", diagram.x + diagram.w / 2, diagram.y + diagram.h / 2);
@@ -674,8 +676,7 @@ void paint_panel(Canvas& c, const ArtLayout& layout, const ArtPictures& art, con
         p.text_at(strip.cx(), strip.cy(), s.message, said);
     }
     lamps(s, p);
-    bombs(s, p);
-    ammunition(s, p);
+    weapons(s, p);
     dials(s, p);
     target(s, p);
     runway(s, p);
