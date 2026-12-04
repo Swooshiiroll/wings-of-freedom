@@ -2,7 +2,10 @@
 
 #include <array>
 #include <cstdint>
+#include <span>
 #include <string_view>
+
+#include "core/rng.hpp"
 
 namespace wof {
 
@@ -12,6 +15,8 @@ namespace wof {
 
 enum class Nation : std::uint8_t { US, UK, Germany, Italy, Japan, USSR };
 [[nodiscard]] const char* nation_name(Nation n) noexcept;
+// "US", "GERMAN", "UK": as the screens say it ("GERMAN POINTS").
+[[nodiscard]] const char* nation_adjective(Nation n) noexcept;
 
 enum class Role : std::uint8_t { Fighter, Bomber };
 
@@ -94,12 +99,36 @@ struct PlaneType {
 [[nodiscard]] const PlaneType& plane_type(int index) noexcept; // clamped into the roster
 bool find_plane(std::string_view id, PlaneId& out) noexcept;
 
-// A nation's fighters in order of the aircraft tree (design/aircraft_tree.md), the first the one
-// you start with. US: P-12E, P-26A, P-36A. Germany: Ar 65E, He 51B, Bf 109B. Only those two
-// nations are in v0.1.
-inline constexpr int kTreeSteps = 3;
-using FighterTree = std::array<PlaneId, kTreeSteps>;
-[[nodiscard]] FighterTree fighter_tree(Nation n) noexcept;
+// A nation's fighter line (design/aircraft_roster.md, aircraft_tree.md): its fighters in order,
+// the first the one you start with. The line is data: adding a plane adds an id. US: P-12E, P-26A,
+// P-36A. Germany: Ar 65E, He 51B, Bf 109B. A nation whose planes aren't built yet (the UK) has an
+// empty line: it can't be flown and isn't an enemy.
+using FighterLine = std::span<const PlaneId>;
+inline constexpr int kMaxLine = 16; // the longest a line can be, for fixed-size state
+[[nodiscard]] FighterLine fighter_line(Nation n) noexcept;
+// A fighter's place in its nation's line, from 0; -1 for one that isn't in it.
+[[nodiscard]] int line_step(PlaneId id) noexcept;
+// All of a nation's bombers, oldest first.
+[[nodiscard]] std::span<const PlaneId> bomber_line(Nation n) noexcept;
+
+// The nations in the order of the plane screen's tabs.
+inline constexpr std::array<Nation, 3> kRosterNations{Nation::US, Nation::Germany, Nation::UK};
+// The Allies (US, UK, USSR) against the Axis (Germany, Italy, Japan).
+enum class Alliance : std::uint8_t { Allied, Axis };
+[[nodiscard]] Alliance alliance_of(Nation n) noexcept;
+// Whether a nation can be flown and fought: its line has planes.
+[[nodiscard]] bool playable(Nation n) noexcept;
+// The next playable nation along the tabs from `n`, going `dir` (+1 or -1) round.
+[[nodiscard]] Nation next_playable(Nation n, int dir) noexcept;
+// The playable nations on the other side from `home`, in tab order.
+struct Foes {
+    std::array<Nation, kRosterNations.size()> nations{};
+    int count = 0;
+};
+[[nodiscard]] Foes foes_of(Nation home) noexcept;
+// The enemy of an Escalation run for a pilot of `home` (design/aircraft_roster.md, The enemy): one
+// of foes_of(home) at random, taking nothing from the rng when there's only one.
+[[nodiscard]] Nation pick_enemy(Nation home, Rng& rng) noexcept;
 
 // A nation's bombers: the early one the first raids bring, and the later one that takes over
 // (design/flight.md, Bombers). US: B-6A, then B-10B. Germany: Do 23G, then He 111B-2.

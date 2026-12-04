@@ -1,6 +1,7 @@
 #include "core/progress.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 
 #include "core/text.hpp"
@@ -8,20 +9,24 @@
 namespace wof {
 namespace {
 
-constexpr std::array<Nation, 2> kNations{Nation::US, Nation::Germany};
-
 [[nodiscard]] const char* nation_key(Nation n) noexcept {
-    return n == Nation::Germany ? "de" : "us";
+    return n == Nation::Germany ? "de" : n == Nation::UK ? "uk" : "us";
 }
 
-[[nodiscard]] bool valid_step(int step) noexcept {
-    return step >= 0 && step < kTreeSteps;
+[[nodiscard]] bool valid_step(const NationProgress& n, int step) noexcept {
+    return step >= 0 && step < static_cast<int>(fighter_line(n.nation).size());
 }
 
 } // namespace
 
 int plane_price(int step, const Prices& p) noexcept {
-    return step <= 0 ? 0 : step == 1 ? p.step2 : p.step3;
+    if (step <= 2) {
+        return step <= 0 ? 0 : step == 1 ? p.step2 : p.step3;
+    }
+    // Capped well inside an int, whatever the tuning.
+    const float price = std::min(1e9f, static_cast<float>(p.step3) *
+                                           std::pow(p.step_growth, static_cast<float>(step - 2)));
+    return static_cast<int>(std::lround(price / 500.0f)) * 500;
 }
 
 int upgrade_price(Upgrade u, const Prices& p) noexcept {
@@ -53,29 +58,22 @@ int upgrade_price(Upgrade u, const Prices& p) noexcept {
 }
 
 BuyState plane_state(const NationProgress& n, int step, const Prices& p) noexcept {
-    if (!valid_step(step)) {
+    if (!valid_step(n, step)) {
         return BuyState::Locked;
     }
-    const auto i = static_cast<std::size_t>(step);
-    if (n.planes[i].owned) {
+    if (n.planes[static_cast<std::size_t>(step)].owned) {
         return BuyState::Owned;
-    }
-    if (step > 0 && !n.planes[i - 1].owned) {
-        return BuyState::Locked;
     }
     return n.points >= plane_price(step, p) ? BuyState::Open : BuyState::TooDear;
 }
 
 BuyState upgrade_state(const NationProgress& n, int step, Upgrade u, const Prices& p) noexcept {
-    if (!valid_step(step) || !n.planes[static_cast<std::size_t>(step)].owned) {
+    if (!valid_step(n, step) || !n.planes[static_cast<std::size_t>(step)].owned) {
         return BuyState::Locked;
     }
-    // A tree's step whose fighters left the factory with flaps has nothing to buy (both nations'
-    // third).
-    const auto factory = [step](Nation nation) {
-        return factory_flaps(fighter_tree(nation)[static_cast<std::size_t>(step)]);
-    };
-    if (u == Upgrade::Flaps && factory(Nation::US) && factory(Nation::Germany)) {
+    // A fighter that left the factory with flaps has none to buy.
+    if (u == Upgrade::Flaps &&
+        factory_flaps(fighter_line(n.nation)[static_cast<std::size_t>(step)])) {
         return BuyState::Owned;
     }
     if (has_upgrade(n.planes[static_cast<std::size_t>(step)].upgrades, u)) {
@@ -110,15 +108,18 @@ bool buy_upgrade(NationProgress& n, int step, Upgrade u, const Prices& p) noexce
 
 std::string to_progress(const Progress& g) {
     std::string out = "# Wings of Freedom progress: points, planes and upgrades, per nation.\n";
-    for (const Nation nation : kNations) {
+    for (const Nation nation : kRosterNations) {
         const NationProgress& n = g.nations[static_cast<std::size_t>(nation_slot(nation))];
-        const FighterTree tree = fighter_tree(nation);
+        const FighterLine line = fighter_line(nation);
+        if (line.empty()) {
+            continue; // not yet playable: nothing to keep
+        }
         const std::string who = nation_key(nation);
         out += who + ".points = " + std::to_string(n.points) + "\n";
         out += who + ".flying = ";
-        out.append(plane_type(tree[static_cast<std::size_t>(n.flying)]).id).append("\n");
-        for (std::size_t step = 0; step < tree.size(); ++step) {
-            const std::string id(plane_type(tree[step]).id);
+        out.append(plane_type(line[static_cast<std::size_t>(n.flying)]).id).append("\n");
+        for (std::size_t step = 0; step < line.size(); ++step) {
+            const std::string id(plane_type(line[step]).id);
             out += id + ".owned = " + (n.planes[step].owned ? "1" : "0") + "\n";
             out += id + ".upgrades =";
             for (int u = 0; u < kUpgrades; ++u) {
@@ -147,16 +148,16 @@ bool from_progress(std::string_view text, Progress& g, std::string& errors) {
         const std::string_view what =
             dot == std::string_view::npos ? std::string_view{} : key.substr(dot + 1);
         bool known = false;
-        for (const Nation nation : kNations) {
+        for (const Nation nation : kRosterNations) {
             NationProgress& n = g.nations[static_cast<std::size_t>(nation_slot(nation))];
-            const FighterTree tree = fighter_tree(nation);
+            const FighterLine line = fighter_line(nation);
             if (who == nation_key(nation) && what == "points") {
                 int v = 0;
                 known = parse_int(value, v) && v >= 0;
                 n.points = known ? v : n.points;
             }
-            for (std::size_t step = 0; step < tree.size(); ++step) {
-                const std::string_view id = plane_type(tree[step]).id;
+            for (std::size_t step = 0; step < line.size(); ++step) {
+                const std::string_view id = plane_type(line[step]).id;
                 if (who == nation_key(nation) && what == "flying" && value == id) {
                     n.flying = static_cast<int>(step);
                     known = true;
@@ -192,9 +193,11 @@ bool from_progress(std::string_view text, Progress& g, std::string& errors) {
             report_line(errors, lines.line(), "not understood: " + std::string(key));
         }
     }
-    // The plane chosen to fly has to be one you own.
+    // The plane chosen to fly has to be one you own, and the first is always yours.
     for (NationProgress& n : g.nations) {
-        n.flying = std::clamp(n.flying, 0, kTreeSteps - 1);
+        n.planes[0].owned = true;
+        const int last = std::max(0, static_cast<int>(fighter_line(n.nation).size()) - 1);
+        n.flying = std::clamp(n.flying, 0, last);
         if (!n.planes[static_cast<std::size_t>(n.flying)].owned) {
             n.flying = 0;
         }

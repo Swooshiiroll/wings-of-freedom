@@ -109,7 +109,8 @@ dropped.
 - **Hangar** (the plane screen, `menus.md`): a nation tab, points, your tree (owned, or its
   price), the chosen plane's upgrades, **Fly**, **Reset progress** and **Quit**. Keyboard and
   mouse; Esc goes back.
-  - Planes are bought **in order**: the third needs the second.
+  - Planes are **open by points**, in any order (`aircraft_roster.md`, owner 2026-12-04); before,
+    the third needed the second.
   - Buying and resetting take **two presses**; moving away cancels.
   - **Reset progress** erases the nation shown, not the other.
   - Choosing a plane you own makes it the one you fly.

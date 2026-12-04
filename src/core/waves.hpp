@@ -40,16 +40,16 @@ struct WaveParams {
     friend constexpr bool operator==(const WaveParams&, const WaveParams&) = default;
 };
 
-// The tree steps wave n's fighters are drawn from: the same twice, or two for a mix (each plane
-// either, at random). With `every` 4: waves 1-4 step 1, 5-8 steps 1 and 2, 9-12 steps 2 and 3,
-// 13 on step 3.
+// The line steps wave n's fighters are drawn from, in a line of `size` planes: the same twice, or
+// two for a mix (each plane either, at random). With `every` 4: waves 1-4 step 1, 5-8 steps 1 and
+// 2, 9-12 steps 2 and 3, 13 on step 3; a longer line goes on climbing to its last step.
 struct TierSpan {
     int lo = 0;
     int hi = 0;
 };
-[[nodiscard]] constexpr TierSpan enemy_steps(int n, int every) noexcept {
+[[nodiscard]] constexpr TierSpan enemy_steps(int n, int every, int size) noexcept {
     const int stage = (n > 0 ? n - 1 : 0) / (every > 0 ? every : 1);
-    const int last = kTreeSteps - 1;
+    const int last = size > 0 ? size - 1 : 0;
     const int lo = stage <= 1 ? 0 : stage - 1;
     return {lo > last ? last : lo, stage > last ? last : stage};
 }
@@ -76,9 +76,9 @@ struct TierSpan {
 
 // Where the waves are up to.
 struct WaveState {
-    bool enabled = false; // off: no enemies (practice, tests)
-    FighterTree enemy{PlaneId::Ar65E, PlaneId::He51B, PlaneId::Bf109B};
-    int next = 1;         // the next wave's number
+    bool enabled = false;           // off: no enemies (practice, tests)
+    Nation enemy = Nation::Germany; // whose fighters and bombers come
+    int next = 1;                   // the next wave's number
     float timer_s = 0.0f; // until it sets out: the first wave's delay, or the break once clear
     float since_s = 0.0f; // since the last wave set out, while it's still up
     bool cleared = false; // the last wave is all down: the break is running
@@ -91,9 +91,9 @@ struct WaveState {
     friend constexpr bool operator==(const WaveState&, const WaveState&) = default;
 };
 
-// Waves of fighters from the enemy's tree, starting at wave `first` after the first wave's delay.
-[[nodiscard]] WaveState start_waves(const Rules& rules, const FighterTree& enemy,
-                                    int first) noexcept;
+// Waves of fighters from the enemy's line, starting at wave `first` after the first wave's delay.
+// `enemy` must be playable (core/planes.hpp).
+[[nodiscard]] WaveState start_waves(const Rules& rules, Nation enemy, int first) noexcept;
 
 // A fighter put in the world and flown by a new pilot, at most of its top speed, its height kept
 // within what it can fly: what waves and the training range send.

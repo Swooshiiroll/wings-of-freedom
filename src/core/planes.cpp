@@ -288,6 +288,13 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      PanelKind::Jet},
 }};
 
+// The lines (design/aircraft_roster.md), in order of the year each plane entered service.
+constexpr std::array<PlaneId, 3> kUsLine{PlaneId::P12E, PlaneId::P26A, PlaneId::P36A};
+constexpr std::array<PlaneId, 3> kGermanLine{PlaneId::Ar65E, PlaneId::He51B, PlaneId::Bf109B};
+static_assert(kUsLine.size() <= kMaxLine && kGermanLine.size() <= kMaxLine);
+constexpr std::array<PlaneId, 2> kUsBombers{PlaneId::B6A, PlaneId::B10B};
+constexpr std::array<PlaneId, 2> kGermanBombers{PlaneId::Do23G, PlaneId::He111B2};
+
 } // namespace
 
 const char* nation_name(Nation n) noexcept {
@@ -304,6 +311,24 @@ const char* nation_name(Nation n) noexcept {
         return "Japan";
     case Nation::USSR:
         return "Soviet Union";
+    }
+    return "?";
+}
+
+const char* nation_adjective(Nation n) noexcept {
+    switch (n) {
+    case Nation::US:
+        return "US";
+    case Nation::UK:
+        return "UK";
+    case Nation::Germany:
+        return "GERMAN";
+    case Nation::Italy:
+        return "ITALIAN";
+    case Nation::Japan:
+        return "JAPANESE";
+    case Nation::USSR:
+        return "SOVIET";
     }
     return "?";
 }
@@ -343,9 +368,97 @@ Bombers bombers_of(Nation n) noexcept {
                                 : Bombers{PlaneId::B6A, PlaneId::B10B};
 }
 
-FighterTree fighter_tree(Nation n) noexcept {
-    return n == Nation::Germany ? FighterTree{PlaneId::Ar65E, PlaneId::He51B, PlaneId::Bf109B}
-                                : FighterTree{PlaneId::P12E, PlaneId::P26A, PlaneId::P36A};
+FighterLine fighter_line(Nation n) noexcept {
+    switch (n) {
+    case Nation::US:
+        return kUsLine;
+    case Nation::Germany:
+        return kGermanLine;
+    case Nation::UK: // its planes come with the UK's own phase
+    case Nation::Italy:
+    case Nation::Japan:
+    case Nation::USSR:
+        break;
+    }
+    return {};
+}
+
+int line_step(PlaneId id) noexcept {
+    const FighterLine line = fighter_line(plane_type(id).nation);
+    for (std::size_t i = 0; i < line.size(); ++i) {
+        if (line[i] == id) {
+            return static_cast<int>(i);
+        }
+    }
+    return -1;
+}
+
+std::span<const PlaneId> bomber_line(Nation n) noexcept {
+    switch (n) {
+    case Nation::US:
+        return kUsBombers;
+    case Nation::Germany:
+        return kGermanBombers;
+    case Nation::UK:
+    case Nation::Italy:
+    case Nation::Japan:
+    case Nation::USSR:
+        break;
+    }
+    return {};
+}
+
+Alliance alliance_of(Nation n) noexcept {
+    switch (n) {
+    case Nation::US:
+    case Nation::UK:
+    case Nation::USSR:
+        return Alliance::Allied;
+    case Nation::Germany:
+    case Nation::Italy:
+    case Nation::Japan:
+        break;
+    }
+    return Alliance::Axis;
+}
+
+bool playable(Nation n) noexcept {
+    return !fighter_line(n).empty();
+}
+
+Nation next_playable(Nation n, int dir) noexcept {
+    constexpr auto count = static_cast<int>(kRosterNations.size());
+    int at = 0;
+    for (int i = 0; i < count; ++i) {
+        at = kRosterNations[static_cast<std::size_t>(i)] == n ? i : at;
+    }
+    for (int step = 1; step <= count; ++step) {
+        const int i = ((at + (dir < 0 ? -step : step)) % count + count) % count;
+        if (playable(kRosterNations[static_cast<std::size_t>(i)])) {
+            return kRosterNations[static_cast<std::size_t>(i)];
+        }
+    }
+    return n;
+}
+
+Foes foes_of(Nation home) noexcept {
+    Foes out;
+    for (const Nation n : kRosterNations) {
+        if (playable(n) && alliance_of(n) != alliance_of(home)) {
+            out.nations[static_cast<std::size_t>(out.count++)] = n;
+        }
+    }
+    return out;
+}
+
+Nation pick_enemy(Nation home, Rng& rng) noexcept {
+    const Foes foes = foes_of(home);
+    if (foes.count <= 0) { // nobody to fight: can't happen while the US and Germany are in
+        return alliance_of(home) == Alliance::Axis ? Nation::US : Nation::Germany;
+    }
+    const std::uint32_t i =
+        foes.count > 1 ? rng.next_below(static_cast<std::uint32_t>(foes.count)) : 0u;
+    return foes.nations[static_cast<std::size_t>(i)];
 }
 
 } // namespace wof

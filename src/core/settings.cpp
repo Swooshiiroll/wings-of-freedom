@@ -24,6 +24,47 @@ constexpr std::array<const char*, kRangeFlakKinds> kFlakWords = {"off", "mg", "c
     return v ? "on" : "off";
 }
 
+// A roster nation as the settings spell it.
+[[nodiscard]] const char* nation_word(Nation n) noexcept {
+    return n == Nation::Germany ? "de" : n == Nation::UK ? "uk" : "us";
+}
+
+[[nodiscard]] bool parse_nation(std::string_view value, Nation& out) noexcept {
+    for (const Nation n : kRosterNations) {
+        if (value == nation_word(n)) {
+            out = n;
+            return true;
+        }
+    }
+    return false;
+}
+
+// A chosen plane as the settings spell it: its id, or "mixed" (-1).
+[[nodiscard]] std::string plane_word(int plane) {
+    return plane < 0 || plane_type(plane).secret ? std::string("mixed")
+                                                 : std::string(plane_type(plane).id);
+}
+
+// "mixed", or the id of a plane of `role`. A number is a choice from before the lines (the tree
+// step), which falls back to mixed.
+[[nodiscard]] bool parse_enemy_plane(std::string_view value, Role role, int& out) {
+    if (value == "mixed") {
+        out = -1;
+        return true;
+    }
+    int step = 0;
+    if (parse_int(value, step)) {
+        out = -1;
+        return true;
+    }
+    PlaneId id{};
+    if (!find_plane(value, id) || plane_type(id).role != role || plane_type(id).secret) {
+        return false;
+    }
+    out = static_cast<int>(id);
+    return true;
+}
+
 // The training range's choices, one `training.name = value` line each.
 [[nodiscard]] std::string range_lines(const RangeSetup& r) {
     std::string out = "training.plane = ";
@@ -37,8 +78,11 @@ constexpr std::array<const char*, kRangeFlakKinds> kFlakWords = {"off", "mg", "c
         }
     }
     out += "\ntraining.fighters = " + std::to_string(r.fighters);
-    out += "\ntraining.fighter_plane = " +
-           (r.fighter_step < 0 ? std::string("mixed") : std::to_string(r.fighter_step + 1));
+    out += "\ntraining.enemy_nation = " +
+           std::string(r.enemy_nation < 0 ? "mixed"
+                                          : nation_word(static_cast<Nation>(r.enemy_nation)));
+    out += "\ntraining.fighter_plane = " + plane_word(r.fighter_plane);
+    out += "\ntraining.bomber_plane = " + plane_word(r.bomber_plane);
     out += std::string("\ntraining.style = ") + kStyleWords[static_cast<std::size_t>(r.style + 1)];
     out += std::string("\ntraining.skill = ") + kSkillWords[static_cast<std::size_t>(r.skill)];
     out += std::string("\ntraining.shooting = ") + on_off(r.shooting);
@@ -116,17 +160,23 @@ template <std::size_t N>
     if (name == "fighters") {
         return parse_count(value, kRangeMaxFighters, r.fighters);
     }
-    if (name == "fighter_plane") {
+    if (name == "enemy_nation") {
         if (value == "mixed") {
-            r.fighter_step = -1;
+            r.enemy_nation = -1;
             return true;
         }
-        int step = 0;
-        if (!parse_count(value, kTreeSteps, step) || step < 1) {
+        Nation n{};
+        if (!parse_nation(value, n)) {
             return false;
         }
-        r.fighter_step = step - 1;
+        r.enemy_nation = static_cast<int>(n);
         return true;
+    }
+    if (name == "fighter_plane") {
+        return parse_enemy_plane(value, Role::Fighter, r.fighter_plane);
+    }
+    if (name == "bomber_plane") {
+        return parse_enemy_plane(value, Role::Bomber, r.bomber_plane);
     }
     if (name == "style") {
         int word = 0;
@@ -370,7 +420,7 @@ std::string to_settings(const Settings& s) {
     out += std::string("frame_rate = ") + (s.show_fps ? "on" : "off") + "\n";
     out += std::string("vsync = ") + (s.vsync ? "on" : "off") + "\n";
     out += std::string("needle_wag = ") + (s.needle_wag ? "on" : "off") + "\n";
-    out += std::string("nation = ") + (s.nation == Nation::Germany ? "de" : "us") + "\n";
+    out += std::string("nation = ") + nation_word(s.nation) + "\n";
     out += range_lines(s.range);
     out += "keys_version = " + std::to_string(kKeysVersion) + "\n";
     out += "# Keys: SDL scancode numbers, main and second (0 = none)\n";
@@ -423,9 +473,10 @@ bool from_settings(std::string_view text, Settings& s, std::string& errors) {
         } else if (key == "panel_size") {
             ok = true; // the size option of before the pixel dashboard: ignored
         } else if (key == "nation") {
-            ok = value == "us" || value == "de";
+            Nation n{};
+            ok = parse_nation(value, n);
             if (ok) {
-                s.nation = value == "de" ? Nation::Germany : Nation::US;
+                s.nation = playable(n) ? n : Nation::US; // a nation with no planes yet
             }
         } else if (key == "zoom") {
             ok = parse_zoom(value, s.zoom);

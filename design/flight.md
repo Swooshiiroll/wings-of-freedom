@@ -423,8 +423,9 @@ fuselage 30%.
 
 Enemy planes use the same flight and damage model as the player, driven by AI input commands.
 
-The enemy is the **other nation** (`planes.md`): fly the US and you fight Germany's He 51s and He
-111Bs over German flak; fly Germany and you fight US P-26As and B-10Bs over US flak.
+The enemy is the **other side** (`planes.md`; `aircraft_roster.md`, The enemy): fly the US and
+you fight Germany's He 51s and He 111Bs over German flak; fly Germany and you fight US P-26As and
+B-10Bs over US flak.
 
 **Built in three steps** (owner, 2026-11-27): fighters and waves, then bombers and their gunners,
 then flak.
@@ -583,7 +584,8 @@ The enemy nation's real guns (`planes.md`; owner, 2026-11-27).
   - Choices are saved in `settings.txt` next to the game, which the updater keeps.
 - **Training** (`training.md`): from the title, to a practice range with nothing at stake.
 - **Before a run**, the title leads to the **plane screen** (`menus.md`), where you choose your
-  nation and your plane (`aircraft_tree.md`). The other nation is the enemy (owner, 2026-11-26).
+  nation and your plane (`aircraft_tree.md`). The enemy comes from the other side (owner, 2026-11-26;
+  `aircraft_roster.md`, The enemy).
 
 ## Look (placeholder art)
 
@@ -642,7 +644,7 @@ The enemy nation's real guns (`planes.md`; owner, 2026-11-27).
   exits, or lists the layout file's mistakes by line; `--preview-scale U` sets its u per pixel (32)
   (#202).
 - `--plane ID` (p12e, p26a, p36a, ar65, he51b, bf109b) flies it at once, without the hangar;
-  `--nation us|de` sets the nation.
+  `--nation us|de|uk` sets the nation (the UK once its planes are in).
 - `--upgrades LIST`, `--points N`, `--unlock-all`: see `aircraft_tree.md`. Nothing is saved.
 - **`tuning.txt` format:** the file starts with `format = 9`. A file of an older format is renamed
   `tuning-format<N>.txt` (a file with no format line is format 1) and the defaults are written, so

@@ -42,12 +42,16 @@ TEST_CASE("The roster holds the v0.1 planes, and each nation has its tree of fig
     CHECK(find_plane("he51b", id));
     CHECK(id == PlaneId::He51B);
     CHECK_FALSE(find_plane("spitfire", id));
-    CHECK(fighter_tree(Nation::US) == FighterTree{PlaneId::P12E, PlaneId::P26A, PlaneId::P36A});
-    CHECK(fighter_tree(Nation::Germany) ==
-          FighterTree{PlaneId::Ar65E, PlaneId::He51B, PlaneId::Bf109B});
+    const auto line = [](Nation n) {
+        const FighterLine l = fighter_line(n);
+        return std::vector<PlaneId>(l.begin(), l.end());
+    };
+    CHECK(line(Nation::US) == std::vector<PlaneId>{PlaneId::P12E, PlaneId::P26A, PlaneId::P36A});
+    CHECK(line(Nation::Germany) ==
+          std::vector<PlaneId>{PlaneId::Ar65E, PlaneId::He51B, PlaneId::Bf109B});
     for (const Nation n : {Nation::US, Nation::Germany}) {
         float last = 0.0f;
-        for (const PlaneId step : fighter_tree(n)) {
+        for (const PlaneId step : fighter_line(n)) {
             CHECK(plane_type(step).nation == n);
             CHECK(plane_type(step).role == Role::Fighter);
             CHECK(plane_type(step).top_mph > last); // each step is faster
