@@ -23,10 +23,10 @@ guessing, edit only your files, never run git or `gh`, and end with the report i
     (`src/game/CLAUDE.md`).
 - **Not yours:** planes and the baker itself (`core/raster`) are `wof-plane`'s. Don't change the
   baker. If the buildings need a change to it, stop and report it for `wof-plane`.
-- `src/game/effects.*`: explosions, smoke and fuel trails, dust, sparks, scorch marks.
+- `src/game/effects.*`: explosions, smoke and fuel trails, dust, sparks, craters and crash sites.
 - `src/core/colour.hpp` and `src/core/dither.hpp`: shared colour and dither helpers. A change
   here touches every area's look, so check the planes and the dashboard too.
-- The numbers: `look.scorch_fade_s` and `look.zoom_*` (defaults in `LookParams`,
+- The numbers: `look.zoom_*`, `look.crater_max` and `look.wreck_*` (defaults in `LookParams`,
   `core/tuning.hpp`; keys in `tuning.cpp`). The dashboard's `look.*` keys are `wof-dashboard`'s.
   A changed default or key bumps `kTuningFormat` (root CLAUDE.md, tuning rule).
 - `tools/damage-art/` and `assets/damage/`: the cockpit damage art.

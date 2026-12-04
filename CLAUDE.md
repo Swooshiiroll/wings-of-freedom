@@ -122,8 +122,11 @@ coordinates, integer-only ground), `src/game/CLAUDE.md` (pixel-perfect drawing, 
   front on a u grid (`--views-scale N`, `--views-half U`), the layout `tools/plane-ref/draw.ps1`
   draws reference drawings in. `--layout-preview out/map.png --layout assets/maps/test.txt`
   saves a map layout's annotated map (`--preview-scale U`, design/map_layout.md) and lists the
-  file's mistakes by line. Shots and sheets skip the title and the hangar, and never save
-  progress. `--menu pause|options|display|controls|base|shop` shows a menu page over the shot (base and shop
+  file's mistakes by line. `--crash-sheet out/crash.png` saves the mock-up sheet of the crash-site
+  look (design/crash_sites.md), and `--wrecks AGE` lays a crash site of your plane in each look
+  (steep, middle, shallow) side by side ahead of where the shot ends, landed AGE seconds before
+  (the fire and smoke of #238 will use the age). Shots and sheets skip the title and the hangar,
+  and never save progress. `--menu pause|options|display|controls|base|shop` shows a menu page over the shot (base and shop
   land you first), `--runway S` closes the runway and `--sos` calls the SOS; `--menu hangar`
   (with `--points N` or `--unlock-all`) shows the hangar (`--raptor` with the secret plane
   unlocked), `--menu title|modes|training-hangar`

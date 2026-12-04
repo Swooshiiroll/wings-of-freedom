@@ -26,7 +26,7 @@ struct IntKey {
 };
 
 // Every value, in the file's order. The int ranges match validate(GroundParams&).
-constexpr std::array<FloatKey, 199> kFloats = {{
+constexpr std::array<FloatKey, 201> kFloats = {{
     {"Camera: how far ahead it looks (u), and how fast that swings round after a turn (per s)",
      "camera.lead_u", [](Tuning& t) -> float& { return t.camera.lead_u; }, 0.0f, 400.0f},
     {nullptr, "camera.lead_ease", [](Tuning& t) -> float& { return t.camera.lead_ease; }, 0.1f,
@@ -159,10 +159,9 @@ constexpr std::array<FloatKey, 199> kFloats = {{
      [](Tuning& t) -> float& { return t.rules.targets.drone_speed_u_s; }, 0.0f, 600.0f},
     {nullptr, "targets.ground_radius_u",
      [](Tuning& t) -> float& { return t.rules.targets.ground_radius_u; }, 1.0f, 200.0f},
-    {"Looks: how long a bomb's scorch mark takes to fade (s); the ground's zoom at the ceiling",
-     "look.scorch_fade_s", [](Tuning& t) -> float& { return t.look.scorch_fade_s; }, 0.1f, 3600.0f},
-    {nullptr, "look.zoom_at_ceiling", [](Tuning& t) -> float& { return t.look.zoom_at_ceiling; },
-     0.1f, 1.0f},
+    {"Looks: the ground's zoom at the ceiling, and from the highest any plane goes",
+     "look.zoom_at_ceiling", [](Tuning& t) -> float& { return t.look.zoom_at_ceiling; }, 0.1f,
+     1.0f},
     {nullptr, "look.zoom_at_top", [](Tuning& t) -> float& { return t.look.zoom_at_top; }, 0.1f,
      1.0f},
     {"The dashboard's needle wag: the sway's width at a needle's tip flat out (pixels) and its "
@@ -195,6 +194,15 @@ constexpr std::array<FloatKey, 199> kFloats = {{
      "look.bomb_px", [](Tuning& t) -> float& { return t.look.bomb_px; }, 3.0f, 24.0f},
     {"How many bomb craters a sortie keeps at once; past it the oldest fade away",
      "look.crater_max", [](Tuning& t) -> float& { return t.look.crater_max; }, 1.0f, 500.0f},
+    {"Crash sites: how many a sortie keeps at once (past it the oldest fade away); the crash "
+     "angles (degrees nose-down) that split the wrecks' looks: steeper than the first a scrap "
+     "pile, shallower than the second scratched up, torn up between (the second is kept below "
+     "the first)",
+     "look.wreck_max", [](Tuning& t) -> float& { return t.look.wreck_max; }, 1.0f, 200.0f},
+    {nullptr, "look.wreck_steep_deg", [](Tuning& t) -> float& { return t.look.wreck_steep_deg; },
+     20.0f, 89.0f},
+    {nullptr, "look.wreck_shallow_deg",
+     [](Tuning& t) -> float& { return t.look.wreck_shallow_deg; }, 1.0f, 45.0f},
     {"Base visits: the runway closes this long after a take-off (s), longer by this for each "
      "bomber through; the strip warns this many seconds' flying out; the SOS escort arrives "
      "after (s) and stays after an SOS take-off (s), appearing this far south (u), and goes for "
@@ -692,6 +700,11 @@ bool from_tuning(std::string_view text, Tuning& t, std::string& errors) {
     if (!validate(t.ground)) {
         errors += "ground: adjusted to stay usable (field_max_u at least twice field_min_u, and "
                   "at least one field weight above 0)\n";
+    }
+    if (t.look.wreck_shallow_deg >= t.look.wreck_steep_deg) {
+        t.look.wreck_shallow_deg = std::max(1.0f, t.look.wreck_steep_deg - 1.0f);
+        errors += "look: adjusted wreck_shallow_deg to " + format_float(t.look.wreck_shallow_deg) +
+                  ", below wreck_steep_deg\n";
     }
     t.rules.rederive(); // each plane's rules follow the base and the scale
     return errors.size() == errors_before;
