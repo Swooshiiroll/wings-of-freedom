@@ -58,6 +58,13 @@ struct Block {
 [[nodiscard]] std::vector<Block> p36_model();
 [[nodiscard]] std::vector<Block> bf109_model();
 
+// The UK's first three fighters (#250), each built from its reference drawing at 1.3 ft per u
+// (design/planes/<id>.md): the Hawker Fury I, Gloster Gauntlet II and Gloster Gladiator I
+// biplanes, in silver with their squadrons' bars and no national markings.
+[[nodiscard]] std::vector<Block> fury_model();
+[[nodiscard]] std::vector<Block> gauntlet_model();
+[[nodiscard]] std::vector<Block> gladiator_model();
+
 // The Lockheed Martin F-22A (the secret plane), shaped from a three-view of the real one at its
 // true size: swept diamond wings, six-sided tailplanes, canted fins, a chined nose, a gold bubble
 // canopy, a deep body with parallelogram intakes, and two glowing nozzles. Flat greys with a dark

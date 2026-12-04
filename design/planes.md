@@ -130,6 +130,40 @@ Their game values:
 | Tank at full throttle | 240 s | 267 s | 853 s | 400 s |
 | Pitch rate | 60°/s | 60°/s | 30°/s | 30°/s |
 
+### The UK's first fighters (#250)
+
+The owner approved them on 2026-12-04; each plane's research, sources and decisions are in
+`design/planes/<id>.md`. They join the UK's line when the UK is switched on.
+
+| | Hawker Fury I (`fury1`) | Gloster Gauntlet II (`gauntlet2`) | Gloster Gladiator I (`gladiator1`) |
+|---|---|---|---|
+| Nation, line step | UK, 1 | UK, 2 | UK, 3 |
+| In service | 1931 [34] | 1936 (the Mk II) [36] | 1937 [38] |
+| Top speed | 207 mph at 14,000 ft [35] | 230 mph at 15,800 ft [36] | 253 mph at 14,500 ft [38][39] |
+| Climb | 2,260 ft/min (est. from 10,000 ft in 4 min 25 s [34][35]) | 2,300 ft/min [36] | 2,300 ft/min [38] |
+| Stall | 60 mph (est.) | 55 mph (est., from its landing speeds) | 53 mph, with its flaps [38] |
+| Full circle (real) | 13 s (est., biplane) | 13 s (est., biplane) | 13 s (est., biplane) |
+| Endurance | 1.7 h (est., 305 mi [35]) | 2.3 h (est., 460 mi [36]) | 2.0 h [38] |
+| Guns | 2 × Vickers .303, synchronised, 600 each [35], 850 rounds/min [40] | 2 × Vickers .303, synchronised, 600 each [37], 850 rounds/min [40] | 2 × Vickers .303 (600 each, 850 rounds/min [40]) and 2 × Lewis under the lower wings (one 97-round drum, about 800 rounds/min [41]) [38][39] |
+| Bombs | none (an upgrade) | none (an upgrade) | none (an upgrade) |
+| Flaps | none (an upgrade) | none (an upgrade) | from the factory [38] |
+| Colours | silver, No. 1 Squadron's red bars | silver, No. 74 Squadron's yellow band and black dogteeth | silver, No. 72 Squadron's red and blue bars |
+
+Their game values (from the scale):
+
+| | Fury I | Gauntlet II | Gladiator I |
+|---|---|---|---|
+| Top speed (u/s) | 133 | 147 | 162 |
+| Best climb (u/s) | 14.4 | 14.6 | 14.6 |
+| Stall (u/s) | 38 | 35 | 34 |
+| Turn rate at best turn speed | 123°/s | 123°/s | 123°/s |
+| Tank at full throttle | 453 s | 613 s | 533 s |
+
+- **Hit size 1.0 and fighter HP** for all three (engine 40, each wing 40, fuselage 60, tail 30), and
+  the game's red spinner.
+- **The paint** is picked from pictures (owner, 2026-12-04): the models are built in silver with
+  their squadrons' bars, and the alternatives are shown in `out/agents/plane/paint-<id>.png`.
+
 ### Damage (`flight.md`, Damage, per plane)
 
 - **Fighters:** engine 40, each wing 40, fuselage 60, tail 30 HP (enemies'
@@ -378,6 +412,14 @@ open list for the other nations and the later eras.
 31. [NavWeaps: British 2-pdr Mark VIII](https://navweaps.com/Weapons/WNBR_2pounder_m8.php); [Wikipedia: QF 2-pounder naval gun](https://en.wikipedia.org/wiki/QF_2-pounder_naval_gun)
 32. [Wikipedia: QF 3-inch 20 cwt](https://en.wikipedia.org/wiki/QF_3-inch_20_cwt) (its rate and ceilings from Routledge, *Anti-Aircraft Artillery 1914-55*, 1994, p. 13)
 33. [Royal Artillery 1939-45: 3 inch 20 cwt gun](https://ra39-45.co.uk/guns-equipment/3-inch-20-cwt-gun)
+34. [Wikipedia: Hawker Fury](https://en.wikipedia.org/wiki/Hawker_Fury)
+35. [Aviation History: Hawker Fury](http://www.aviation-history.com/hawker/fury.html) (Fury I specifications)
+36. [Wikipedia: Gloster Gauntlet](https://en.wikipedia.org/wiki/Gloster_Gauntlet)
+37. [HistoryOfWar: Gloster Gauntlet](https://www.historyofwar.org/articles/weapons_gloster_gauntlet.html)
+38. [Wikipedia: Gloster Gladiator](https://en.wikipedia.org/wiki/Gloster_Gladiator)
+39. [HistoryOfWar: Gloster Gladiator](https://www.historyofwar.org/articles/weapons_gloster_gladiator.html)
+40. [Dinger's Aviation Pages: aircraft machine guns](https://dingeraviation.net/machineguns/aircraftmguns.htm) (the Vickers .303's 850 rounds/min with its muzzle booster)
+41. [Wikipedia: Lewis gun](https://en.wikipedia.org/wiki/Lewis_gun)
 
 ## The secret plane: F-22A Raptor
 

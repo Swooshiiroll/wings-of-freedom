@@ -3,6 +3,9 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <initializer_list>
+#include <tuple>
+#include <utility>
 
 namespace wof {
 namespace {
@@ -319,6 +322,352 @@ std::vector<Block> he51_model() {
     m.push_back(box(1.9f, 2.4f, 3.0f, 3.5f, -3.0f, -1.0f, kDark, Part::Fuselage));
     m.push_back(box(-2.6f, -2.0f, 2.4f, 4.1f, -4.0f, -2.6f, kDark, Part::Fuselage));
     m.push_back(box(2.0f, 2.6f, 2.4f, 4.1f, -4.0f, -2.6f, kDark, Part::Fuselage));
+    return m;
+}
+
+namespace {
+
+// The UK's pre-war fighters (#250, design/planes/<id>.md): silver, with one real squadron's bars
+// and no national markings (owner, 2026-12-04). The dope is a little brighter and bluer than the
+// He 51's grey, so the two read apart.
+constexpr Rgb8 kUkSilver{196, 200, 206};
+constexpr Rgb8 kUkMetal{226, 229, 232};   // the Fury's polished nose panels
+constexpr Rgb8 kUkStrut{140, 144, 150};   // silver-grey struts and legs
+constexpr Rgb8 kCollector{150, 104, 64};  // a Mercury's bronze exhaust collector ring
+constexpr Rgb8 kNo1Red{196, 32, 36};      // No. 1 Squadron's bars (the Fury)
+constexpr Rgb8 kNo74Yellow{232, 190, 40}; // No. 74's band (the Gauntlet)
+constexpr Rgb8 kNo72Red{200, 36, 36};     // No. 72's bars (the Gladiator)
+constexpr Rgb8 kNo72Blue{36, 64, 160};
+
+// Paint: a block only for looks, left off the damage wireframe.
+Block paint(Block b) {
+    b.detail = true;
+    return b;
+}
+
+// A box from x `in` to `out` on one side: -1 the left, 1 the right.
+Block side_box(float side, float in, float out, float y0, float y1, float z0, float z1, Rgb8 colour,
+               Part part) {
+    const float a = side * in;
+    const float b = side * out;
+    return box(std::min(a, b), std::max(a, b), y0, y1, z0, z1, colour, part);
+}
+
+// A leaning strut or leg: one end centred on (x0, y0) at height z0, the other on (x1, y1) at z1,
+// `hx` and `hy` either side. Left off the damage wireframe, like the upright struts its area
+// filter drops (a lean gives a strut a bigger footprint, not a bigger part).
+Block lean(float x0, float y0, float z0, float x1, float y1, float z1, float hx, float hy,
+           Rgb8 colour, Part part) {
+    Block k;
+    k.detail = true;
+    k.corners = {{{x0 - hx, y0 - hy, z0},
+                  {x0 + hx, y0 - hy, z0},
+                  {x0 + hx, y0 + hy, z0},
+                  {x0 - hx, y0 + hy, z0},
+                  {x1 - hx, y1 - hy, z1},
+                  {x1 + hx, y1 - hy, z1},
+                  {x1 + hx, y1 + hy, z1},
+                  {x1 - hx, y1 + hy, z1}}};
+    k.colour = colour;
+    k.part = part;
+    return k;
+}
+
+// A blade on the middle line, `half` either side of it, with any four-cornered profile seen from
+// the side: its corners as (y, z), going round.
+Block profile(float half, const std::array<std::array<float, 2>, 4>& yz, Rgb8 colour, Part part) {
+    Block k;
+    for (std::size_t i = 0; i < 4; ++i) {
+        k.corners[i] = {-half, yz[i][0], yz[i][1]};
+        k.corners[i + 4] = {half, yz[i][0], yz[i][1]};
+    }
+    k.colour = colour;
+    k.part = part;
+    return k;
+}
+
+// A wing slab from x a to b on one side whose underside follows `under` (its height at |x|), so the
+// pieces of one wing share its dihedral.
+template <typename Under>
+Block span_slab(float side, float a, float b, float back, float front, float thick,
+                const Under& under, Part part, Rgb8 colour) {
+    return slab(side * a, side * b, back, front, under(a), thick, under(b) - under(a), part,
+                colour);
+}
+
+} // namespace
+
+// The Hawker Fury I (design/planes/fury1.md), from its reference drawing at 1.3 ft per u: a slim
+// biplane with a pointed Kestrel nose in polished metal, a chin radiator between the gear legs, a
+// flat upper wing over a smaller lower one with a little dihedral, joined by N struts. Aluminium
+// dope with No. 1 Squadron's red bars along the fuselage and across the top wing, and A Flight's
+// red wheel discs. 23.1 u across, 20.5 u long, 8.0 u from the wheels to the fin top.
+std::vector<Block> fury_model() {
+    std::vector<Block> m;
+    // The Kestrel's cowl and pointed nose, the spinner, the radiator and the exhaust rows.
+    m.push_back(
+        taper_y(5.3f, 1.22f, -1.37f, 1.35f, 7.6f, 1.08f, -1.06f, 0.95f, kUkMetal, Part::Engine));
+    m.push_back(
+        taper_y(7.6f, 1.08f, -1.06f, 0.95f, 9.4f, 0.45f, -0.42f, 0.42f, kUkMetal, Part::Engine));
+    m.push_back(taper_y(9.4f, 0.42f, -0.42f, 0.42f, 10.24f, 0.08f, -0.08f, 0.08f, kSpinnerColour,
+                        Part::Engine));
+    m.push_back(box(-0.87f, 0.87f, 2.7f, 3.98f, -2.38f, -1.38f, kDark, Part::Engine));
+    // The fuselage, polished to just behind the cockpit, the headrest, and the rear fuselage.
+    m.push_back(box(-1.22f, 1.22f, -0.4f, 5.3f, -1.38f, 1.5f, kUkMetal, Part::Fuselage));
+    m.push_back(
+        taper_y(-0.3f, 0.45f, 1.45f, 1.65f, -2.7f, 0.2f, 1.3f, 1.36f, kUkSilver, Part::Fuselage));
+    m.push_back(
+        taper_y(-0.4f, 1.12f, -1.35f, 1.5f, -8.4f, 0.26f, -0.64f, 0.81f, kUkSilver, Part::Tail));
+    // The fin, the rudder reaching below the fuselage, and the tailplane with its rounded tips.
+    // The fin and rudder are 0.4 u thick, as the other fighters': thinner, the rudder drops out
+    // of the sprite seen from nearly ahead or behind.
+    m.push_back(
+        taper_y(-8.4f, 0.2f, 0.81f, 3.47f, -6.35f, 0.2f, 0.81f, 0.9f, kUkSilver, Part::Tail));
+    m.push_back(
+        taper_y(-10.2f, 0.2f, 0.1f, 1.9f, -8.4f, 0.2f, -0.67f, 3.47f, kUkSilver, Part::Tail));
+    m.push_back(box(-3.2f, 3.2f, -9.38f, -6.34f, 0.72f, 0.9f, kUkSilver, Part::Tail));
+    // The open cockpit: windscreen and the pilot's head.
+    m.push_back(box(-0.5f, 0.5f, 1.2f, 1.6f, 1.5f, 2.12f, kGlass, Part::Cockpit));
+    m.push_back(box(-0.42f, 0.42f, 0.0f, 0.85f, 1.5f, 2.35f, kLeather, Part::Cockpit));
+    for (const float side : {-1.0f, 1.0f}) {
+        const Part wing = side < 0.0f ? Part::LeftWing : Part::RightWing;
+        m.push_back(side_box(side, 1.12f, 1.3f, 5.9f, 7.5f, 0.3f, 0.55f, kDark, Part::Engine));
+        m.back().detail = true; // the exhausts
+        m.push_back(side_box(side, 3.2f, 3.92f, -8.7f, -6.6f, 0.72f, 0.9f, kUkSilver, Part::Tail));
+        // The upper wing, flat, and its rounded tip; the lower wing and its tip, with dihedral;
+        // the N strut's two legs. Each side's wings and struts are one part. The slabs are 0.8 u
+        // thick on the real wings' mid-surfaces (the real 0.44 breaks up edge-on, as on the He 51).
+        m.push_back(slab(0.0f, side * 9.6f, 2.05f, 5.95f, 2.3f, 0.8f, 0.0f, wing, kUkSilver));
+        m.push_back(side_box(side, 9.6f, 11.54f, 2.6f, 5.4f, 2.3f, 3.1f, kUkSilver, wing));
+        m.push_back(
+            slab(side * 1.22f, side * 8.24f, 0.12f, 3.77f, -1.54f, 0.8f, 0.42f, wing, kUkSilver));
+        m.push_back(
+            slab(side * 8.24f, side * 10.05f, 0.6f, 3.3f, -1.12f, 0.8f, 0.11f, wing, kUkSilver));
+        // The N strut's legs lean out and forward, as traced: from x 6.42 on the lower wing to
+        // 7.43 under the upper one.
+        for (const auto& [foot, head] : {std::pair{3.36f, 5.64f}, std::pair{1.59f, 3.46f}}) {
+            m.push_back(lean(side * 6.42f, foot, -0.43f, side * 7.43f, head, 2.3f, 0.15f, 0.15f,
+                             kUkStrut, wing));
+        }
+        // The cabane and the gear legs, leaning out; the wheels with their discs.
+        m.push_back(lean(side * 1.35f, 4.1f, 1.0f, side * 1.8f, 4.1f, 2.3f, 0.15f, 0.2f, kUkStrut,
+                         Part::Fuselage));
+        m.push_back(lean(side * 0.9f, 4.725f, -1.38f, side * 1.85f, 4.725f, -3.76f, 0.2f, 0.225f,
+                         kUkStrut, Part::Fuselage));
+        m.push_back(
+            side_box(side, 2.05f, 2.46f, 3.92f, 5.5f, -4.55f, -2.97f, kDark, Part::Fuselage));
+        m.push_back(paint(
+            side_box(side, 2.46f, 2.5f, 4.22f, 5.2f, -4.25f, -3.27f, kNo1Red, Part::Fuselage)));
+        // No. 1 Squadron's two red bars across the top wing, joined at their ends.
+        m.push_back(paint(side_box(side, 0.0f, 7.44f, 4.55f, 4.82f, 3.1f, 3.15f, kNo1Red, wing)));
+        m.push_back(paint(side_box(side, 0.0f, 7.44f, 3.3f, 3.57f, 3.1f, 3.15f, kNo1Red, wing)));
+        m.push_back(paint(side_box(side, 7.17f, 7.44f, 3.3f, 4.82f, 3.1f, 3.15f, kNo1Red, wing)));
+    }
+    // And along each side of the fuselage: two bars converging aft, joined at the front by a
+    // short upright one. Each is a band through the fuselage a hair proud of its sides.
+    m.push_back(paint(
+        taper_y(0.9f, 1.25f, 0.2f, 0.47f, -0.4f, 1.25f, 0.13f, 0.4f, kNo1Red, Part::Fuselage)));
+    m.push_back(
+        paint(taper_y(-0.4f, 1.15f, 0.13f, 0.4f, -6.5f, 0.5f, -0.2f, 0.07f, kNo1Red, Part::Tail)));
+    m.push_back(paint(
+        taper_y(0.9f, 1.25f, -1.17f, -0.9f, -0.4f, 1.25f, -1.0f, -0.73f, kNo1Red, Part::Fuselage)));
+    m.push_back(paint(
+        taper_y(-0.4f, 1.15f, -1.0f, -0.73f, -6.5f, 0.5f, -0.22f, 0.05f, kNo1Red, Part::Tail)));
+    m.push_back(paint(box(-1.25f, 1.25f, 0.9f, 1.17f, -1.17f, 0.47f, kNo1Red, Part::Fuselage)));
+    return m;
+}
+
+// The Gloster Gauntlet II (design/planes/gauntlet2.md), from its reference drawing at 1.3 ft per
+// u: a two-bay biplane of equal span with rounded tips and a little dihedral on both wings, a
+// Mercury radial in a ringed cowling with its bronze collector ring, an open cockpit and split
+// gear. Aluminium with No. 74 Squadron's yellow band and black dogteeth along the fuselage and
+// across the top wing. 25.1 u across, 20.3 u long, 8.5 u from the wheels to the top wing.
+std::vector<Block> gauntlet_model() {
+    std::vector<Block> m;
+    // The hub, the engine face, the collector ring and the cowling (crossed boxes read round),
+    // and the nose panels behind it.
+    m.push_back(box(-0.4f, 0.4f, 9.05f, 10.16f, -0.4f, 0.4f, kSpinnerColour, Part::Engine));
+    m.push_back(box(-1.4f, 1.4f, 8.91f, 9.05f, -1.4f, 1.4f, kDark, Part::Engine));
+    m.push_back(box(-1.7f, 1.7f, 8.65f, 8.91f, -1.19f, 1.19f, kCollector, Part::Engine));
+    m.push_back(box(-1.19f, 1.19f, 8.65f, 8.91f, -1.7f, 1.7f, kCollector, Part::Engine));
+    m.push_back(box(-1.78f, 1.78f, 7.56f, 8.65f, -1.25f, 1.25f, kSilverDark, Part::Engine));
+    m.push_back(box(-1.25f, 1.25f, 7.56f, 8.65f, -1.78f, 1.78f, kSilverDark, Part::Engine));
+    m.push_back(box(-1.3f, 1.3f, 6.5f, 7.56f, -1.6f, 1.6f, kSilverDark, Part::Engine));
+    m.push_back(box(-1.27f, 1.27f, 0.6f, 6.5f, -1.78f, 1.66f, kUkSilver, Part::Fuselage));
+    // The open cockpit: windscreen and the pilot's head.
+    m.push_back(box(-0.55f, 0.55f, 2.62f, 3.0f, 1.66f, 2.2f, kGlass, Part::Cockpit));
+    m.push_back(box(-0.42f, 0.42f, 1.5f, 2.3f, 1.42f, 2.55f, kLeather, Part::Cockpit));
+    // The tail cone tapers from the fuselage to the rudder. As far back as the squadron's band it
+    // is three layers, silver, the band, silver; then whole.
+    constexpr float kConeFront = 0.6f;
+    constexpr float kBandBack = -5.5f;
+    constexpr float kBandLow = -0.8f;
+    constexpr float kBandHigh = 0.65f;
+    // Its section at y: from y 0.6 to -7.8 it narrows from 1.27 to 0.3 u either side, its
+    // underside rises from -1.75 to -0.95 and its top falls from 1.64 to 0.6.
+    const auto at = [](float from, float to, float y) {
+        return from + (to - from) * (0.6f - y) / 8.4f;
+    };
+    const auto half = [&at](float y) { return at(1.27f, 0.3f, y); };
+    const auto bottom = [&at](float y) { return at(-1.75f, -0.95f, y); };
+    const auto top = [&at](float y) { return at(1.64f, 0.6f, y); };
+    m.push_back(taper_y(kConeFront, half(kConeFront), bottom(kConeFront), kBandLow, kBandBack,
+                        half(kBandBack), bottom(kBandBack), kBandLow, kUkSilver, Part::Tail));
+    m.push_back(taper_y(kConeFront, half(kConeFront), kBandHigh, top(kConeFront), kBandBack,
+                        half(kBandBack), kBandHigh, top(kBandBack), kUkSilver, Part::Tail));
+    constexpr float kConeBack = -7.8f;
+    m.push_back(taper_y(kBandBack, half(kBandBack), bottom(kBandBack), top(kBandBack), kConeBack,
+                        half(kConeBack), bottom(kConeBack), top(kConeBack), kUkSilver, Part::Tail));
+    // No. 74 Squadron's band, its dogteeth as alternating yellow and black blocks.
+    constexpr int kTeeth = 8;
+    const float tooth = (kBandBack - kConeFront) / static_cast<float>(kTeeth);
+    for (int i = 0; i < kTeeth; ++i) {
+        const float y0 = kConeFront + tooth * static_cast<float>(i);
+        const float y1 = kConeFront + tooth * static_cast<float>(i + 1);
+        m.push_back(paint(taper_y(y0, half(y0), kBandLow, kBandHigh, y1, half(y1), kBandLow,
+                                  kBandHigh, i % 2 == 0 ? kNo74Yellow : kDark, Part::Tail)));
+    }
+    // The fin, the rudder with its rounded top and the foot below the fuselage, the tailplane.
+    m.push_back(taper_y(-7.6f, 0.2f, 0.6f, 3.3f, -5.7f, 0.2f, 0.6f, 0.9f, kUkSilver, Part::Tail));
+    m.push_back(box(-0.2f, 0.2f, -10.1f, -7.6f, -0.5f, 2.6f, kUkSilver, Part::Tail));
+    m.push_back(box(-0.2f, 0.2f, -9.5f, -7.6f, 2.6f, 3.5f, kUkSilver, Part::Tail));
+    m.push_back(box(-0.2f, 0.2f, -9.2f, -7.6f, -0.95f, -0.5f, kUkSilver, Part::Tail));
+    m.push_back(box(-2.0f, 2.0f, -9.0f, -5.8f, -0.32f, -0.02f, kUkSilver, Part::Tail));
+    m.push_back(box(-0.15f, 0.15f, -7.13f, -6.47f, -1.98f, -1.32f, kDark, Part::Fuselage));
+    // Both wings rise 0.47-0.48 u to their tips.
+    const auto upper = [](float x) { return 2.22f + 0.48f * x / 12.56f; };
+    const auto lower = [](float x) { return -1.79f + 0.47f * (x - 1.27f) / 11.29f; };
+    for (const float side : {-1.0f, 1.0f}) {
+        const Part wing = side < 0.0f ? Part::LeftWing : Part::RightWing;
+        m.push_back(
+            side_box(side, 2.0f, 4.28f, -8.6f, -6.4f, -0.32f, -0.02f, kUkSilver, Part::Tail));
+        // The upper wing: its centre with the cut-out over the cockpit, the panel out to the
+        // tip, and the rounded tip. The lower wing and its tip. A strut at each bay.
+        m.push_back(span_slab(side, 0.0f, 2.6f, 3.3f, 6.79f, 0.8f, upper, wing, kUkSilver));
+        m.push_back(span_slab(side, 2.6f, 11.0f, 2.54f, 6.79f, 0.8f, upper, wing, kUkSilver));
+        m.push_back(span_slab(side, 11.0f, 12.56f, 3.2f, 6.2f, 0.8f, upper, wing, kUkSilver));
+        m.push_back(span_slab(side, 1.27f, 11.0f, 1.0f, 5.28f, 0.7f, lower, wing, kUkSilver));
+        m.push_back(span_slab(side, 11.0f, 12.56f, 1.9f, 4.6f, 0.7f, lower, wing, kUkSilver));
+        m.push_back(side_box(side, 4.75f, 5.05f, 4.45f, 4.75f, -0.94f, 2.41f, kUkStrut, wing));
+        m.push_back(side_box(side, 9.35f, 9.65f, 4.45f, 4.75f, -0.75f, 2.58f, kUkStrut, wing));
+        // The cabane, the gear legs and the wheels.
+        m.push_back(
+            side_box(side, 0.85f, 1.15f, 5.25f, 5.55f, 1.66f, 2.25f, kUkStrut, Part::Fuselage));
+        // The legs run up from the hubs to the fuselage's underside, as traced from ahead.
+        m.push_back(lean(side * 1.05f, 6.15f, -1.74f, side * 2.45f, 6.15f, -3.9f, 0.13f, 0.2f,
+                         kUkStrut, Part::Fuselage));
+        m.push_back(
+            side_box(side, 2.25f, 2.75f, 5.11f, 7.19f, -5.0f, -2.92f, kDark, Part::Fuselage));
+        // The band across the top wing, out to where the roundels were: a thin plate on its top.
+        constexpr int kWingTeeth = 12;
+        constexpr float kWingTooth = 9.6f / static_cast<float>(kWingTeeth);
+        const auto on_top = [&upper](float x) { return upper(x) + 0.8f; };
+        for (int i = 0; i < kWingTeeth; ++i) {
+            const float a = kWingTooth * static_cast<float>(i);
+            const float b = kWingTooth * static_cast<float>(i + 1);
+            m.push_back(paint(span_slab(side, a, b, 4.4f, 5.9f, 0.05f, on_top, wing,
+                                        i % 2 == 0 ? kNo74Yellow : kDark)));
+        }
+    }
+    return m;
+}
+
+// The Gloster Gladiator I (design/planes/gladiator1.md), from its reference drawing at 1.3 ft per
+// u: a single-bay biplane of equal span with rounded tips, a Mercury in a ringed cowling, the
+// RAF's first enclosed cockpit, cantilever legs and a Lewis gun fairing under each lower wing.
+// Aluminium with No. 72 Squadron's bars, red with a blue centre, along the fuselage and across the
+// top wing, and A Flight's red wheel discs. 24.7 u across, 21.1 u long, 8.6 u from the wheels to
+// the fin top.
+std::vector<Block> gladiator_model() {
+    std::vector<Block> m;
+    // The cowling (crossed boxes read round) with the collector ring at its front, the engine
+    // face and the spinner.
+    m.push_back(box(-1.65f, 1.65f, 7.4f, 9.0f, -1.15f, 1.15f, kSilverDark, Part::Engine));
+    m.push_back(box(-1.15f, 1.15f, 7.4f, 9.0f, -1.65f, 1.65f, kSilverDark, Part::Engine));
+    m.push_back(box(-1.65f, 1.65f, 9.0f, 9.22f, -1.15f, 1.15f, kCollector, Part::Engine));
+    m.push_back(box(-1.15f, 1.15f, 9.0f, 9.22f, -1.65f, 1.65f, kCollector, Part::Engine));
+    m.push_back(box(-1.35f, 1.35f, 9.22f, 9.42f, -1.35f, 1.35f, kDark, Part::Engine));
+    m.push_back(box(-0.55f, 0.55f, 9.42f, 10.55f, -0.55f, 0.55f, kSpinnerColour, Part::Engine));
+    // The fuselage, the rear fuselage and the tail cone.
+    m.push_back(taper_y(-1.0f, 1.22f, -1.55f, 1.67f, 7.4f, 1.37f, -1.55f, 1.45f, kUkSilver,
+                        Part::Fuselage));
+    m.push_back(
+        taper_y(-1.0f, 1.2f, -1.45f, 1.62f, -6.2f, 0.76f, -0.76f, 1.02f, kUkSilver, Part::Tail));
+    m.push_back(
+        taper_y(-6.2f, 0.76f, -0.76f, 1.02f, -9.0f, 0.2f, -0.45f, 0.8f, kUkSilver, Part::Tail));
+    // The canopy, the windscreen sloping down to the deck, and the pilot's head just above.
+    m.push_back(box(-0.72f, 0.72f, -0.15f, 2.57f, 1.67f, 2.59f, kGlass, Part::Cockpit));
+    m.push_back(
+        taper_y(2.57f, 0.72f, 1.67f, 2.59f, 2.97f, 0.72f, 1.67f, 1.75f, kGlass, Part::Cockpit));
+    m.push_back(box(-0.4f, 0.4f, 0.4f, 1.2f, 1.67f, 2.7f, kLeather, Part::Cockpit));
+    // The tailplane and its rounded tips, the fin, the rudder reaching below the fuselage with its
+    // rounded back and top, and the tail wheel.
+    m.push_back(box(-2.6f, 2.6f, -9.4f, -6.0f, -0.1f, 0.2f, kUkSilver, Part::Tail));
+    m.push_back(taper_y(-8.3f, 0.2f, 0.8f, 3.69f, -6.2f, 0.2f, 0.8f, 1.0f, kUkSilver, Part::Tail));
+    m.push_back(box(-0.2f, 0.2f, -10.2f, -8.3f, -0.55f, 3.0f, kUkSilver, Part::Tail));
+    // Its rounded back, run forward through the rudder so it's long enough to show side-on, and
+    // its rounded top, flat at z 3.69 from y -9.7 to the hinge, capping the rudder and the fin's
+    // top from the rudder's back to the fin's leading edge (big enough to show from any side).
+    // A hair thinner than the rudder, so their sides don't share a plane.
+    m.push_back(box(-0.19f, 0.19f, -10.55f, -8.3f, 0.1f, 2.3f, kUkSilver, Part::Tail));
+    m.push_back(profile(0.19f, {{{-10.2f, 2.4f}, {-9.7f, 3.69f}, {-8.3f, 3.69f}, {-7.6f, 2.79f}}},
+                        kUkSilver, Part::Tail));
+    m.push_back(box(-0.15f, 0.15f, -7.5f, -6.84f, -1.79f, -0.75f, kDark, Part::Fuselage));
+    // The upper wing rises 0.42 u to its tips, the lower 0.47 u.
+    const auto upper = [](float x) { return 2.23f + 0.42f * x / 12.35f; };
+    const auto lower = [](float x) { return -1.65f + 0.47f * (x - 1.25f) / 11.1f; };
+    const auto on_top = [&upper](float x) { return upper(x) + 0.8f; };
+    for (const float side : {-1.0f, 1.0f}) {
+        const Part wing = side < 0.0f ? Part::LeftWing : Part::RightWing;
+        m.push_back(side_box(side, 2.6f, 4.3f, -8.7f, -6.7f, -0.1f, 0.2f, kUkSilver, Part::Tail));
+        // The upper wing: its centre with the cut-out over the cockpit, the panel, and two steps
+        // for the rounded tip. The lower wing and its tip. The front and rear struts, leaning
+        // forward with the stagger, and the Lewis gun's fairing under the lower wing.
+        m.push_back(span_slab(side, 0.0f, 3.65f, 3.4f, 7.12f, 0.8f, upper, wing, kUkSilver));
+        m.push_back(span_slab(side, 3.65f, 10.5f, 2.79f, 7.12f, 0.8f, upper, wing, kUkSilver));
+        m.push_back(span_slab(side, 10.5f, 11.6f, 3.1f, 6.95f, 0.8f, upper, wing, kUkSilver));
+        m.push_back(span_slab(side, 11.6f, 12.35f, 3.8f, 6.3f, 0.8f, upper, wing, kUkSilver));
+        m.push_back(span_slab(side, 1.25f, 10.0f, 0.94f, 5.4f, 0.8f, lower, wing, kUkSilver));
+        m.push_back(span_slab(side, 10.0f, 11.6f, 1.25f, 5.1f, 0.8f, lower, wing, kUkSilver));
+        m.push_back(span_slab(side, 11.6f, 12.35f, 2.0f, 4.6f, 0.8f, lower, wing, kUkSilver));
+        constexpr float kStrutX = 9.12f;
+        for (const auto& [foot, head] : {std::pair{4.72f, 6.43f}, std::pair{2.57f, 4.39f}}) {
+            m.push_back(lean(side * kStrutX, foot, lower(kStrutX) + 0.8f, side * kStrutX, head,
+                             upper(kStrutX), 0.15f, 0.15f, kDark, wing));
+        }
+        m.push_back(side_box(side, 4.61f, 5.05f, 1.84f, 4.92f, -1.9f, -1.3f, kUkSilver, wing));
+        // The cabane and the main legs leaning out, the wheels with their red discs.
+        m.push_back(lean(side * 1.43f, 4.55f, 1.0f, side * 2.55f, 4.55f, 2.3f, 0.15f, 0.25f, kDark,
+                         Part::Fuselage));
+        m.push_back(lean(side * 1.32f, 6.1f, -1.55f, side * 2.25f, 6.1f, -3.6f, 0.2f, 0.2f, kDark,
+                         Part::Fuselage));
+        m.push_back(
+            side_box(side, 2.5f, 3.08f, 5.17f, 7.05f, -4.89f, -3.01f, kDark, Part::Fuselage));
+        m.push_back(paint(
+            side_box(side, 3.08f, 3.12f, 5.47f, 6.75f, -4.59f, -3.31f, kNo72Red, Part::Fuselage)));
+        // No. 72 Squadron's bar across the top wing: red, a blue centre, red.
+        for (const auto& [back, front, colour] :
+             {std::tuple{4.4f, 4.8f, kNo72Red}, std::tuple{4.8f, 5.2f, kNo72Blue},
+              std::tuple{5.2f, 5.6f, kNo72Red}}) {
+            m.push_back(
+                paint(span_slab(side, 0.0f, 7.5f, back, front, 0.05f, on_top, wing, colour)));
+        }
+    }
+    // And along each side of the fuselage, a hair proud of it: the bar from behind the cowling to
+    // where the roundel was, then narrowing to a point.
+    const auto fuselage = [](float y) { return 1.22f + 0.15f * (y + 1.0f) / 8.4f + 0.03f; };
+    const auto rear = [](float y) { return 1.2f - 0.44f * (-1.0f - y) / 5.2f + 0.03f; };
+    for (const auto& [low, high, colour] :
+         {std::tuple{-0.4f, -0.05f, kNo72Red}, std::tuple{-0.05f, 0.25f, kNo72Blue},
+          std::tuple{0.25f, 0.6f, kNo72Red}}) {
+        m.push_back(paint(taper_y(-1.0f, fuselage(-1.0f), low, high, 4.1f, fuselage(4.1f), low,
+                                  high, colour, Part::Fuselage)));
+        // The narrowing part: the bar half as deep at its start, to a point at y -4.
+        constexpr float kMid = 0.1f;
+        m.push_back(paint(taper_y(-1.0f, rear(-1.0f), kMid + (low - kMid) * 0.5f,
+                                  kMid + (high - kMid) * 0.5f, -4.0f, rear(-4.0f), kMid, kMid,
+                                  colour, Part::Tail)));
+    }
     return m;
 }
 
@@ -779,6 +1128,12 @@ std::vector<Block> plane_model(ModelId id) {
         return b10_model();
     case ModelId::He111:
         return he111_model();
+    case ModelId::Fury:
+        return fury_model();
+    case ModelId::Gauntlet:
+        return gauntlet_model();
+    case ModelId::Gladiator:
+        return gladiator_model();
     case ModelId::P26:
         break;
     }

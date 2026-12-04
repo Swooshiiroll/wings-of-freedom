@@ -2,7 +2,68 @@
 
 Researched for #250 (the UK arrives), step 2 of the UK line (`aircraft_roster.md`). This is
 dispatch 1 of the `wof-plane` flow: the specs and their sources, the proposed game values and
-upgrades, and the reference drawing. Nothing here is approved yet; the owner decides every figure.
+upgrades, and the reference drawing. The owner approved it on 2026-12-04 (Owner's decisions,
+below); the model was built from it in the second dispatch.
+
+## Owner's decisions (2026-12-04)
+
+Approved in #250: the game values and upgrade tables below with every recommended pick, and:
+
+- **Stats:** year **1936**; top 230 mph; climb 2,300 ft/min; stall 55 mph (est.); full circle 13 s
+  (est.); endurance 2.3 h (est.); one engine; HP engine 40, each wing 40, fuselage 60, tail 30; hit
+  size (`size`) 1.0.
+- **Guns:** 2 × Vickers .303 (Rifle) in the fuselage sides, synchronised, **850 rounds/min**, 600
+  rounds each, side ±1.0 u. The dashboard reads ".303" (the main session's `gun_label`).
+- **No bombs and no factory flaps.**
+- **Upgrades:** Guns **2 WING BROWNINGS** (F): two Rifle guns at **±4.9 u** (the inner struts),
+  400 rounds, 1,140 rounds/min [13]; Engine **MERCURY IX ENGINE** (F); Fuel **BELLY TANK** (F);
+  Armour **SEAT ARMOUR PLATE** (F); Bombs **4 x 20 LB BOMBS** (R); Flaps **WING FLAPS** (F).
+- **The hub** is the game's red (`kSpinnerColour`).
+- **Paint:** picked from pictures (`out/agents/plane/paint-gauntlet2.png`). The model is built in
+  the default: silver with No. 74 Squadron's yellow band and black dogteeth along the fuselage and
+  across the top wing, the dogteeth as alternating yellow and black blocks, the fuselage band
+  running straight through where the roundel was; no roundels, fin flashes, serials or codes.
+  Dope {196, 200, 206}, cowling and nose `kSilverDark`, collector ring {150, 104, 64}, yellow
+  {232, 190, 40}, struts {140, 144, 150}.
+- **Heights and outlines** follow the reference drawing.
+
+### The model as built
+
+Transcribed from the planned blocks below at 1.3 ft per u and checked against `reference.png`
+(`--model-views`, scale 24, half 14): the outlines agree in all three views. **25.1 u across,
+20.3 u long, 8.5 u from the wheels to the top wing.** Hits follow the blocks: the wings reach 12.56
+u a side, from y 1.0 to 6.79; the body runs from the rudder (y -10.1) to the hub (10.16). `size`
+(1.0) and the gun offsets (±1.0) are as approved.
+
+One change from the plan: **the gear legs run from the hubs up to the fuselage's underside**,
+along the traced front-view lines (x 2.45 at the hub, 1.05 at the fuselage). The planned upright
+legs at x 2.32-2.58 stood ahead of the lower wing's leading edge, hanging in the air beside the
+fuselage.
+
+At the game's sizes the band reads: the fuselage band (1.45 u deep) and the wing band (1.5 u) are a
+pixel or two, the dogteeth a yellow and black dashed band.
+
+### Camouflage (for the paint picture)
+
+- At the Munich crisis (September 1938) the RAF's all-silver Gauntlets, with the Furies,
+  Gladiators and Demons, "had their upper surfaces quickly camouflaged in brown and green" (Dark
+  Earth and Dark Green), and the black and white undersides were applied: **the port wing's
+  underside black, the starboard's white** [28]; half the fuselage's underside each colour from
+  AMO A154/39, 27 April 1939 [28].
+- Dark Green and Dark Earth stayed the day fighters' upper colours from 1938 until August 1941
+  [29].
+- No drawing of a Gauntlet's own pattern was found (the article on it, Howley's in *Air
+  Enthusiast*, 2005, showed only as a catalogue record): the picture's pattern is a blocky
+  two-colour approximation, Dark Earth {104, 84, 58} and Dark Green {64, 76, 46}.
+
+### Still open after the model
+
+1. **The paint scheme,** from the picture: the default dogteeth, the plain yellow band with black
+   edges (row a2), camouflage, or silver with red, white and blue bands (rows c and c2 show two
+   readings of "across the top wing": chordwise where the roundels were, or spanwise in the band's
+   place).
+2. **`aircraft_roster.md`** still gives the Gauntlet II as 1935; the approved year is 1936 (the
+   main session's file).
 
 - **The plane:** a single-seat, two-bay biplane fighter of equal span with rounded tips, a Bristol
   Mercury VI S2 radial in a ringed cowling, an open cockpit, fixed split-axle gear and two
@@ -197,6 +258,9 @@ fire suppression and ammo boxes are the same on every plane.
 
 ## Open questions
 
+Dispatch 1's questions, answered on 2026-12-04 (Owner's decisions, above); what is still open
+after the model is listed there.
+
 1. **The squadron:** No. 74's yellow and black (proposed), or No. 19's sky blue and white checks
    (the owner's example; a real Mk II unit, but no photo of one of its Mk IIs found), or No. 111's
    black bar (the other example; not a bright colour).
@@ -246,3 +310,5 @@ fire suppression and ammo boxes are the same on every plane.
 25. [Aviation Safety Network: Gauntlet Mk II K7808](https://aviation-safety.net/wikibase/68849) (a No. 19 Squadron Mk II, lost 4 May 1938; from a search summary)
 26. [the-blueprints.com: Gloster Gauntlet three-view](https://www.the-blueprints.com/blueprints/ww2planes/ww2-gloster/46355/view/gloster_gauntlet/) (traced for the reference drawing)
 27. [Wikipedia: No. 111 Squadron RAF](https://en.wikipedia.org/wiki/No._111_Squadron_RAF) (Gauntlet Mk II May 1936 to February 1938)
+28. [Dinger's Aviation Pages: the black and white undersurfaces](https://dingeraviation.net/articles/blackandwhite.htm) (the Munich crisis camouflage of the silver biplane fighters; AMO A154/39)
+29. [Frontline Games: WWII RAF Temperate Land Scheme](https://www.frontlinegames.de/WWII-RAF-Temperate-Land-Scheme) (a paint maker's notes: Dark Green and Dark Earth from 1938 to August 1941; secondary)

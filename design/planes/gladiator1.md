@@ -2,7 +2,70 @@
 
 Researched for #250 (the UK arrives), step 3 of the UK line (`aircraft_roster.md`). This is
 dispatch 1 of the `wof-plane` flow: the specs and their sources, the proposed game values and
-upgrades, and the reference drawing. Nothing here is approved yet; the owner decides every figure.
+upgrades, and the reference drawing. The owner approved it on 2026-12-04 (Owner's decisions,
+below); the model was built from it in the second dispatch.
+
+## Owner's decisions (2026-12-04)
+
+Approved in #250: the game values and upgrade tables below with every recommended pick, and:
+
+- **Stats:** year 1937; top 253 mph; climb 2,300 ft/min; stall 53 mph (with its flaps); full
+  circle 13 s (est.); endurance 2.0 h; one engine; HP engine 40, each wing 40, fuselage 60, tail
+  30; hit size (`size`) 1.0. **Flaps from the factory** (`factory_flaps`).
+- **Guns, option B** (the early fit, as No. 72 Squadron got its first): 2 × Vickers .303 in the
+  fuselage sides (Rifle, synchronised, **850 rounds/min**, 600 rounds, side ±1.1 u) and 2 × Lewis
+  under the lower wings (Rifle, 800 rounds/min [10], **97 rounds**, one drum, side ±4.84 u). The
+  dashboard reads ".303" (the main session's `gun_label`).
+- **Upgrades:** Guns **BROWNING GUNS (MK I)** (R): four Brownings in place of the Vickers and the
+  Lewis guns, the fuselage pair at 1,000 rounds/min (est., synchronised) with 600 rounds at ±1.1,
+  the wing pair at 1,150 [9] with 400 rounds at ±4.84; Engine **MERCURY VIIIA (MK II)** (R); Fuel
+  **BELLY TANK** (F); Armour **SEAT ARMOUR PLATE** (F); Bombs **4 x 12 KG BOMBS (F 19)** (R);
+  Flaps: from the factory.
+- **The spinner** is the game's red (`kSpinnerColour`).
+- **Paint:** picked from pictures (`out/agents/plane/paint-gladiator1.png`). The model is built in
+  the default: silver with No. 72 Squadron's bars along the fuselage and across the top wing, red
+  outside with a blue centre, on a plain 'A' Flight aircraft (red wheel discs, no red fin); no
+  roundels, fin flashes, serials or codes. Dope {196, 200, 206}, cowling `kSilverDark`, collector
+  ring {150, 104, 64}, red {200, 36, 36}, blue {36, 64, 160}, struts and tyres `kDark`.
+- **Heights and outlines** follow the reference drawing.
+
+### The model as built
+
+Transcribed from the planned blocks below at 1.3 ft per u and checked against `reference.png`
+(`--model-views`, scale 20, half 16): the outlines agree in all three views. **24.7 u across,
+21.1 u long, 8.6 u from the wheels to the fin top.** Hits follow the blocks: the wings reach 12.35
+u a side, from y 0.94 to 7.12; the body runs from the rudder (y -10.55) to the spinner's tip
+(10.55). `size` (1.0) and the gun offsets (±1.1, ±4.84) are as approved.
+
+One change from the plan, so the sprite reads: **the rudder's rounded back and top.** T5b (y
+-10.55 to -10.2) runs forward through the rudder to the hinge (y -8.3), and T6 is one
+four-cornered cap from the rudder's back (y -10.2, z 2.4) up to its flat top (z 3.69 from y -9.7
+to -8.3) and down the fin's leading edge to y -7.6. The planned blocks, 0.35 and 1.4 u long and
+0.4 u thick, dropped out of the sprite at some headings. The outline is the same, with the top's
+back corner sloped as the traced one is.
+
+At the game's sizes the three bands (0.3-0.4 u each) are thinner than a pixel: a heading shows
+mostly one of the two colours (the bar reads red from the side, a blue line with a red middle from
+behind). The other order looks much the same, with the colours swapped.
+
+### Camouflage (for the paint picture)
+
+- At the Munich crisis (September 1938) older all-silver Gladiators, with the Gauntlets, Furies and
+  Demons, "had their upper surfaces quickly camouflaged in brown and green" (Dark Earth and Dark
+  Green), and the black and white undersides were applied: **the port wing's underside black, the
+  starboard's white** [24]; half the fuselage's underside each colour from AMO A154/39, 27 April
+  1939 [24]. Many Gladiators left the factory silver and were camouflaged in service.
+- Dark Green and Dark Earth stayed the day fighters' upper colours from 1938 until August 1941
+  [25].
+- No drawing of a Gladiator's own 1938 pattern was found (Rick Kent's article [17] refused to load):
+  the picture's pattern is a blocky two-colour approximation, Dark Earth {104, 84, 58} and Dark
+  Green {64, 76, 46}.
+
+### Still open after the model
+
+1. **The paint scheme,** from the picture: the default (red outside, blue centre), the other order
+   (row a2), camouflage, or silver with red, white and blue bands (rows c and c2 show two readings
+   of "across the top wing": chordwise where the roundels were, or spanwise in the bars' place).
 
 - **The plane:** the RAF's last biplane fighter and its first with an enclosed cockpit. A
   single-bay biplane of equal span with rounded tips, a Bristol Mercury radial in a ringed cowling,
@@ -210,6 +273,9 @@ edge-on), centred on the real wing's mid-surface.
 
 ## Open questions
 
+Dispatch 1's questions, answered on 2026-12-04 (Owner's decisions, above); what is still open
+after the model is listed there.
+
 1. **Guns, option A or B.** B (recommended): the early fit as 72 Squadron received it (two Vickers,
    two Lewis with one 97-round drum each), the four Brownings its R upgrade; fits `kMaxGuns` 4.
    A: four Brownings from the start, as nearly every Mk I fought, and K8042's six-gun trial as the
@@ -256,3 +322,5 @@ edge-on), centred on the real wing's mid-surface.
 21. [Wikimedia Commons: Gloster Gladiator 3-view line drawing](https://commons.wikimedia.org/wiki/File:Gloster_Gladiator_3-view_line_drawing.svg) (Emoscopes, CC BY-SA 3.0)
 22. [Wikipedia: Heinkel He 51](https://en.wikipedia.org/wiki/Heinkel_He_51) (for the turn estimate's comparison)
 23. [CBFS forum: Gladiator Mk I pre-war paint](https://cbfsim.co.uk/cbfs_bb/viewtopic.php?p=87869) (72 Sqn repaint; red and blue reversed in a first version)
+24. [Dinger's Aviation Pages: the black and white undersurfaces](https://dingeraviation.net/articles/blackandwhite.htm) (the Munich crisis camouflage of the silver biplane fighters; AMO A154/39)
+25. [Frontline Games: WWII RAF Temperate Land Scheme](https://www.frontlinegames.de/WWII-RAF-Temperate-Land-Scheme) (a paint maker's notes: Dark Green and Dark Earth from 1938 to August 1941; secondary)

@@ -2,8 +2,72 @@
 
 Researched for #250 (`aircraft_roster.md`, phase 2: the UK arrives) by the `wof-plane` research
 dispatch, 2026-12-04. **Step 1 of the UK line:** the plane a UK pilot starts in, as the P-12E and
-Ar 65E are for the US and Germany. Nothing here is approved yet: every figure, the colours, the
-upgrades, `size` and the gun offsets are the owner's to decide. **(est.)** marks an estimate.
+Ar 65E are for the US and Germany. The owner approved it on 2026-12-04 (Owner's decisions, below);
+the model was built from it in the second dispatch. **(est.)** marks an estimate.
+
+## Owner's decisions (2026-12-04)
+
+Approved in #250: the game values and upgrade tables below with every recommended pick, and:
+
+- **Stats:** year 1931; top 207 mph; climb 2,260 ft/min (est.); stall 60 mph (est.); full circle
+  **13 s** (est.); endurance 1.7 h (est.); one engine; HP engine 40, each wing 40, fuselage 60,
+  tail 30; hit size (`size`) 1.0.
+- **Guns:** 2 × Vickers .303 (Rifle), synchronised, **850 rounds/min**, 600 rounds each, side
+  ±0.5 u. The dashboard reads ".303" (the main session's `gun_label`).
+- **No bombs and no factory flaps.**
+- **Upgrades:** Guns **2 WING .303S (YUGOSLAV)** (R): two more Rifle guns at ±4.0 u, 500 rounds,
+  1,000 rounds/min (est.); Engine **640 HP KESTREL VI (FURY II)** (R); Fuel **BELLY TANK** (F);
+  Armour **SEAT ARMOUR PLATE** (F); Bombs **4 x 20 LB BOMBS (NIMROD)**, counted **R**; Flaps
+  **WING FLAPS** (F).
+- **The spinner** is the game's red (`kSpinnerColour`), not a flight colour.
+- **Paint:** picked from pictures (`out/agents/plane/paint-fury1.png`). The model is built in the
+  default: silver with No. 1 Squadron's red bars and A Flight's red wheel discs, no roundels, fin
+  flashes, serials or codes; dope {196, 200, 206}, polished metal {226, 229, 232}, red
+  {196, 32, 36}, struts {140, 144, 150}.
+- **Heights and outlines** follow the reference drawing.
+
+### The model as built
+
+Transcribed from the reference's block plan at 1.3 ft per u and checked against `reference.png`
+(`--model-views`, scale 20, half 14): the outlines agree in all three views. **23.1 u across,
+20.4 u long, 8.0 u from the wheels to the fin top.** Hits follow the blocks: the wings reach 11.54
+u a side, from y 0.12 to 5.95; the body runs from the rudder (y -10.2) to the spinner's tip
+(10.24). `size` (1.0) and the gun offsets (±0.5) are as approved.
+
+Three changes from the plan, each so the sprite reads (no figure changes):
+
+- **The wing slabs are 0.8 u thick** (planned 0.44 and 0.42), on the real wings' mid-surfaces: the
+  thin ones broke up edge-on in banked poses, which is why the other biplanes use 0.8. The bars
+  sit on the new top surface (z 3.1).
+- **The fin and rudder are 0.4 u thick** (planned 0.22), as on the other fighters: the thin rudder
+  dropped out of the sprite seen from nearly ahead or behind.
+- **The N struts lean** out and forward along the traced lines (from x 6.42 on the lower wing to
+  7.43 under the upper), where the plan had upright blocks at their mean place.
+
+**The bars at their real width** (about 0.27 u, 4 in) are thinner than a pixel at the game's
+sizes: in the sprites they show as broken red dots, not bars. The paint picture also shows them
+widened to about a pixel (0.75 u, closer together), as No. 1 Squadron's later bars were "closer
+together and thicker" [M]; open question below.
+
+### Camouflage (for the paint picture)
+
+- At the Munich crisis (September 1938) the RAF's all-silver Furies, Gauntlets, Gladiators and
+  Demons "had their upper surfaces quickly camouflaged in brown and green" (Dark Earth and Dark
+  Green), and the black and white undersides were applied: **the port wing's underside black, the
+  starboard's white** [U]. Air Ministry Order A154/39 (27 April 1939) made it the rule for all RAF
+  aircraft, with half the fuselage's underside in each colour [U].
+- Dark Green and Dark Earth stayed the day fighters' upper colours from 1938 until August 1941
+  [V].
+- No drawing of a Fury's own pattern was found: the picture's pattern is a blocky two-colour
+  approximation of the scheme, with Dark Earth {104, 84, 58} and Dark Green {64, 76, 46}.
+
+### Still open after the model
+
+1. **The bars' width:** their real 4 in (the default, broken dots in the sprites) or widened to
+   about a pixel (row a2 of the picture)?
+2. **The paint scheme** itself, from the picture: the default, the widened bars, camouflage, or
+   silver with red, white and blue bands (rows c and c2 show two readings of "across the top wing":
+   chordwise where the roundels were, or spanwise in the bars' place).
 
 ## The variant
 
@@ -171,6 +235,9 @@ fire suppression and ammo boxes are the same on every plane.
 
 ## Open questions
 
+Dispatch 1's questions, answered on 2026-12-04 (Owner's decisions, above); what is still open
+after the model is listed there.
+
 1. **The (est.) stats:** the climb (2,260), stall (60), turn (13 s) and endurance (1.7 h). No
    source found gives a stall or landing speed, an endurance or an initial climb rate for the Mk I.
 2. **Rate of fire:** 850 rounds/min (the Vickers aircraft gun's rate [H]) or the game's 1,000
@@ -224,3 +291,7 @@ fire suppression and ammo boxes are the same on every plane.
   (the Historic Aircraft Collection's Fury I, in 43 Squadron's colours)
 - [S] [Aviastar: Hawker Fury three-view](http://www.aviastar.org/air/england/hawker_fury.php)
 - [T] [Wikimedia Commons: Hawker Hornet three-view, *Aero Digest*, December 1930](https://commons.wikimedia.org/wiki/File:Hawker_Hornet_3-view_Aero_Digest_December,1930.jpg)
+- [U] [Dinger's Aviation Pages: the black and white undersurfaces](https://dingeraviation.net/articles/blackandwhite.htm)
+  (the Munich crisis camouflage of the silver biplane fighters; AMO A154/39)
+- [V] [Frontline Games: WWII RAF Temperate Land Scheme](https://www.frontlinegames.de/WWII-RAF-Temperate-Land-Scheme)
+  (a paint maker's notes: Dark Green and Dark Earth from 1938 to August 1941; secondary)

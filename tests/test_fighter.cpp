@@ -1,6 +1,7 @@
 #include "core/fighter.hpp"
 #include "core/hitbox.hpp"
 #include "core/raster.hpp"
+#include "core/wireframe.hpp"
 
 #include <algorithm>
 #include <array>
@@ -16,8 +17,9 @@ using namespace wof;
 namespace {
 constexpr int kCell = 48;
 constexpr float kOrigin = 24.0f;
-constexpr std::array<ModelId, 6> kFighterModels{ModelId::P26,  ModelId::He51, ModelId::P12,
-                                                ModelId::Ar65, ModelId::P36,  ModelId::Bf109};
+constexpr std::array<ModelId, 9> kFighterModels{
+    ModelId::P26,   ModelId::He51, ModelId::P12,      ModelId::Ar65,     ModelId::P36,
+    ModelId::Bf109, ModelId::Fury, ModelId::Gauntlet, ModelId::Gladiator};
 
 struct Centre {
     float x = 0.0f;
@@ -296,10 +298,13 @@ TEST_CASE("Seen from any heading, every part of the tail is drawn") {
     for (const ModelId id : kFighterModels) {
         const std::vector<Block> model = plane_model(id);
         CAPTURE(static_cast<int>(id));
-        for (const Block& b : model) {
-            if (b.part != Part::Tail) {
+        for (std::size_t i = 0; i < model.size(); ++i) {
+            const Block& b = model[i];
+            // Paint (a squadron's bar) is only for looks, and may be thinner than a pixel.
+            if (b.part != Part::Tail || b.detail) {
                 continue;
             }
+            CAPTURE(i);
             const std::vector<Block> one{b};
             for (int step = 0; step < 32; ++step) {
                 const float heading = static_cast<float>(step) * 11.25f;
@@ -701,4 +706,129 @@ TEST_CASE("The model views sheet lays out its panels and grid as tools/plane-ref
     CHECK(sheet.block_at(ox - 1, oy) == 0);
     CHECK(sheet.block_at(ox, oy) == 1);
     CHECK((sheet.at(ox - 1, oy) & 0xffu) < (sheet.at(ox - 3, oy) & 0xffu));
+}
+
+namespace {
+constexpr std::array<ModelId, 3> kUkModels{ModelId::Fury, ModelId::Gauntlet, ModelId::Gladiator};
+
+// How far a model reaches: out to either side, forward, back, up and down.
+struct Reach {
+    float span = 0.0f;
+    float nose = -100.0f;
+    float tail = 100.0f;
+    float top = -100.0f;
+    float bottom = 100.0f;
+};
+Reach reach_of(const std::vector<Block>& m) {
+    Reach r;
+    for (const Block& b : m) {
+        for (const Vec3& c : b.corners) {
+            r.span = std::max(r.span, std::abs(c.x));
+            r.nose = std::max(r.nose, c.y);
+            r.tail = std::min(r.tail, c.y);
+            r.top = std::max(r.top, c.z);
+            r.bottom = std::min(r.bottom, c.z);
+        }
+    }
+    return r;
+}
+
+// A squadron's colour, not the silver, the dark parts or the glass.
+bool bright(Rgb8 c) {
+    const int hi = std::max({c.r, c.g, c.b});
+    const int lo = std::min({c.r, c.g, c.b});
+    return hi - lo > 80;
+}
+} // namespace
+
+TEST_CASE("The UK's biplanes are their real size at 1.3 ft per u") {
+    struct Real {
+        ModelId id;
+        float span_ft;
+        float length_ft;
+        float height_u; // level, wheels to the top, as their reference drawings have it
+    };
+    // design/planes/<id>.md
+    for (const Real& real :
+         {Real{ModelId::Fury, 30.0f, 26.0f + 8.0f / 12.0f, 8.0f},
+          Real{ModelId::Gauntlet, 32.0f + 9.5f / 12.0f, 26.0f + 5.0f / 12.0f, 8.45f},
+          Real{ModelId::Gladiator, 32.0f + 3.0f / 12.0f, 27.0f + 5.0f / 12.0f, 8.6f}}) {
+        CAPTURE(static_cast<int>(real.id));
+        const Reach r = reach_of(plane_model(real.id));
+        CHECK(r.span * 2.0f * 1.3f == doctest::Approx(real.span_ft).epsilon(0.01));
+        CHECK((r.nose - r.tail) * 1.3f == doctest::Approx(real.length_ft).epsilon(0.01));
+        CHECK(r.top - r.bottom == doctest::Approx(real.height_u).epsilon(0.03));
+    }
+}
+
+TEST_CASE("The UK's biplanes: each side's two wings and struts are one part, mirrored") {
+    for (const ModelId id : kUkModels) {
+        CAPTURE(static_cast<int>(id));
+        const auto m = plane_model(id);
+        int left = 0;
+        int right = 0;
+        float top = -100.0f;
+        float bottom = 100.0f;
+        for (const Block& b : m) {
+            left += b.part == Part::LeftWing ? 1 : 0;
+            right += b.part == Part::RightWing ? 1 : 0;
+            if (b.part == Part::LeftWing) {
+                for (const Vec3& c : b.corners) {
+                    top = std::max(top, c.z);
+                    bottom = std::min(bottom, c.z);
+                }
+            }
+        }
+        CHECK(left == right);
+        CHECK(top - bottom > 4.0f); // an upper and a lower wing
+        const auto lw = [](const Block& b) { return b.part == Part::LeftWing; };
+        const Sprite broken = render_model(m, Pose{}, kCell, kCell, kOrigin, kOrigin,
+                                           kAllParts & ~part_bit(Part::LeftWing));
+        CHECK(centre_of(broken, m, lw).count == 0); // both go together
+    }
+}
+
+TEST_CASE("The UK's squadron bars are paint: off the damage wireframe, and seen in flight") {
+    for (const ModelId id : kUkModels) {
+        CAPTURE(static_cast<int>(id));
+        const auto m = plane_model(id);
+        std::vector<Block> structure;
+        int bars = 0;
+        for (const Block& b : m) {
+            if (!b.detail) {
+                structure.push_back(b);
+            }
+            bars += b.detail && bright(b.colour) ? 1 : 0;
+        }
+        CHECK(bars >= 5);
+        CHECK(top_wireframe(m).size() == top_wireframe(structure).size());
+        // Some of the bars show, from every side.
+        int shown = 0;
+        for (int h = 0; h < 8; ++h) {
+            const Sprite s = plane(m, static_cast<float>(h) * 45.0f, 0.0f, 0.0f);
+            for (const auto block : s.block) {
+                shown += block >= 0 && m[static_cast<std::size_t>(block)].detail &&
+                                 bright(m[static_cast<std::size_t>(block)].colour)
+                             ? 1
+                             : 0;
+            }
+        }
+        CHECK(shown > 16);
+    }
+}
+
+TEST_CASE("Hits on the UK's biplanes follow their models: span, wings and nose") {
+    for (const ModelId id : kUkModels) {
+        CAPTURE(static_cast<int>(id));
+        const auto m = plane_model(id);
+        const Reach r = reach_of(m);
+        const WingShape& wings = wing_shape(id);
+        CHECK(wings.span == doctest::Approx(r.span));     // the tips are the widest
+        CHECK(wings.engine_out == doctest::Approx(0.0f)); // one engine, in the nose
+        const BodyShape& body = body_shape(id);
+        CHECK(body.nose == doctest::Approx(r.nose)); // the spinner's tip
+        CHECK(body.rear == doctest::Approx(r.tail));
+        REQUIRE_FALSE(body.engine.empty());
+        REQUIRE_FALSE(body.cockpit.empty());
+    }
 }

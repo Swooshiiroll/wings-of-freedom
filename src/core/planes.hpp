@@ -46,8 +46,23 @@ struct GunSpec {
 inline constexpr int kMaxGuns = 4;
 
 // Which blocky model a plane is drawn with (core/fighter.hpp).
-enum class ModelId : std::uint8_t { P26, He51, P12, Ar65, P36, Bf109, B6, Do23, B10, He111, F22 };
-inline constexpr int kModels = 11;
+enum class ModelId : std::uint8_t {
+    P26,
+    He51,
+    P12,
+    Ar65,
+    P36,
+    Bf109,
+    B6,
+    Do23,
+    B10,
+    He111,
+    F22,
+    Fury,
+    Gauntlet,
+    Gladiator
+};
+inline constexpr int kModels = 14;
 
 // The planes in the roster, in order (Body::type).
 enum class PlaneId : std::uint8_t {
@@ -61,13 +76,17 @@ enum class PlaneId : std::uint8_t {
     Bf109B,
     B6A,
     Do23G,
-    F22A // the secret plane (design/aircraft_tree.md)
+    F22A, // the secret plane (design/aircraft_tree.md)
+    // The UK's first three fighters (#250); not in its line until the UK is switched on.
+    Fury1,
+    Gauntlet2,
+    Gladiator1
 };
-inline constexpr int kPlaneTypes = 11;
+inline constexpr int kPlaneTypes = 14;
 
 // One real aircraft: its real stats, and how it's armed, built and drawn.
 struct PlaneType {
-    std::string_view id;   // for the command line: p26a, he51b, b10b, he111b
+    std::string_view id;   // for the command line: p26a, he51b, b10b, he111b, fury1
     std::string_view name; // as shown
     Nation nation = Nation::US;
     Role role = Role::Fighter;
