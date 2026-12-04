@@ -18,14 +18,16 @@ remembered in `settings.txt` (`training.*`).
 
 | Choice | Options (default first) |
 |---|---|
-| Plane | Any of the six fighters, both nations (your hangar's first) |
+| Plane | Any fighter of any nation's line (your hangar's first) |
 | Upgrades | Eight rows: off or on, or none, tier 1, tier 2 |
-| Enemy fighters | Off, or 1 to 6; the enemy is the other nation from your plane |
-| Their plane | Mixed, or one of their three |
+| Enemy fighters | Off, or 1 to 6 |
+| Their nation | Shown only when there's more than one to fight (a German plane, once the UK is in): Mixed, US, UK |
+| Their plane | Mixed, or any plane of the enemy line by name |
 | Their style | Mixed, turn-fighter, dive-and-climb, head-on |
 | Their skill | Rookie, regular, veteran, ace (pilots of waves 1, 4, 7, 12) |
 | They shoot | On, off |
 | Bombers | Off, or a formation of 1 to 5; escorts off or on |
+| Their bomber | Mixed, or any of the enemy's bombers by name |
 | Flak | Off, machine guns, cannon, heavy |
 | Drones, ground targets | On, on |
 | Damage | **Off** (can't be hurt), on |
@@ -33,8 +35,8 @@ remembered in `settings.txt` (`training.*`).
 
 - **Start:** as a mission (south edge, 8,000 ft, heading north).
 - **Enemies** appear about **2,000 u ahead** of you (about 10 s), fighters coming at you, bombers
-  flying your way (the later bomber types at veteran and ace). They come back **5 s** after the
-  last of them is gone, bombers and escorts too.
+  flying your way. Mixed picks each at random (`aircraft_roster.md`). They come back **5 s** after
+  the last of them is gone, bombers and escorts too.
 - **Flak:** a battery of four guns **2,500 u** north of the start; it comes back 5 s after the last
   gun is destroyed.
 - **Can't be hurt:** hits still count but do nothing, and nothing collides with you. Flying into

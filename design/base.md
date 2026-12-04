@@ -62,8 +62,9 @@ going home a choice. Numbers are (start) values in `tuning.txt` (`base.*`, `scor
 
 ## The escort
 
-- **Four fighters** of your nation's third type (two steps up, capped at the top of the tree), as
-  skilled as the current wave's enemies, flying in from the south. They can be shot down.
+- **Four fighters** two steps above yours in your nation's line, the line's last past its end
+  (`aircraft_roster.md`; with today's three planes, always the third), as skilled as the current
+  wave's enemies, flying in from the south. They can be shot down.
 - Enemy fighters go for whoever is nearer, you or an escort; bomber gunners and flak shoot at
   either.
 - They **can't hurt you**, you can't hurt them (rounds and blasts pass), and you can't collide.
