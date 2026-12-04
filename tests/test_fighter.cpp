@@ -17,9 +17,10 @@ using namespace wof;
 namespace {
 constexpr int kCell = 48;
 constexpr float kOrigin = 24.0f;
-constexpr std::array<ModelId, 9> kFighterModels{
-    ModelId::P26,   ModelId::He51, ModelId::P12,      ModelId::Ar65,     ModelId::P36,
-    ModelId::Bf109, ModelId::Fury, ModelId::Gauntlet, ModelId::Gladiator};
+constexpr std::array<ModelId, 11> kFighterModels{
+    ModelId::P26,       ModelId::He51,      ModelId::P12,     ModelId::Ar65,
+    ModelId::P36,       ModelId::Bf109,     ModelId::Fury,    ModelId::Gauntlet,
+    ModelId::Gladiator, ModelId::Hurricane, ModelId::Spitfire};
 
 struct Centre {
     float x = 0.0f;
@@ -263,7 +264,7 @@ TEST_CASE("The He 51 fits its 48 px cell at every pose") {
 TEST_CASE("A scaled model fits its cell at the smallest and largest sprite sizes") {
     for (const ModelId id : kFighterModels) {
         for (const int step : {2, 4, 8, 12}) {
-            const int cell = 6 * step;
+            const int cell = 6 * step * model_cells(id);
             const std::vector<Block> m =
                 scaled_model(plane_model(id), static_cast<float>(step) / 8.0f);
             const int canvas = cell * 3; // drawn on a bigger canvas, nothing may fall outside
@@ -356,16 +357,20 @@ TEST_CASE("Every fighter points its nose along its heading, shows its pitch and 
         CHECK(nose(180.0f, 0.0f).y > kOrigin + 3.0f);
         CHECK(nose(0.0f, 40.0f).y < nose(0.0f, 0.0f).y - 3.0f);
         CHECK(nose(0.0f, -40.0f).y > nose(0.0f, 0.0f).y + 3.0f);
+        // Its own cell: a fighter's, or two for one at its true size past that (the Hurricane).
+        const int cell = kCell * model_cells(id);
+        const float mid = static_cast<float>(cell) * 0.5f;
         for (int h = 0; h < 32; ++h) {
             for (int p = -40; p <= 40; p += 20) {
                 for (const float bank : {-30.0f, 0.0f, 30.0f}) {
-                    const Sprite s =
-                        plane(m, static_cast<float>(h) * 11.25f, static_cast<float>(p), bank);
-                    for (int i = 0; i < kCell; ++i) {
+                    const Sprite s = render_model(
+                        m, Pose{static_cast<float>(h) * 11.25f, static_cast<float>(p), bank}, cell,
+                        cell, mid, mid);
+                    for (int i = 0; i < cell; ++i) {
                         REQUIRE(s.block_at(i, 0) == -1);
-                        REQUIRE(s.block_at(i, kCell - 1) == -1);
+                        REQUIRE(s.block_at(i, cell - 1) == -1);
                         REQUIRE(s.block_at(0, i) == -1);
-                        REQUIRE(s.block_at(kCell - 1, i) == -1);
+                        REQUIRE(s.block_at(cell - 1, i) == -1);
                     }
                 }
             }
@@ -676,8 +681,11 @@ TEST_CASE(
             CHECK(drawn > 200);
             // Nothing reaches the edge: the plane fits its 100 u panel.
             CHECK(extent_of(s, -2).x0 > 0);
+            // The Spitfire's radiator hangs under its starboard wing alone, and its smaller oil
+            // cooler under the port: seen from ahead it's a little lopsided, as the real one.
+            const bool lopsided = id == ModelId::Spitfire && view == OrthoView::Front;
             if (view != OrthoView::Side) {
-                CHECK(mirrored * 100 >= drawn * 97);
+                CHECK(mirrored * 100 >= drawn * (lopsided ? 92 : 97));
             }
         }
     }
@@ -788,19 +796,30 @@ TEST_CASE("The UK's biplanes: each side's two wings and struts are one part, mir
     }
 }
 
-TEST_CASE("The UK's squadron bars are paint: off the damage wireframe, and seen in flight") {
+TEST_CASE("The UK biplanes' red, white and blue bands are paint: off the damage wireframe, and "
+          "seen in flight") {
     for (const ModelId id : kUkModels) {
         CAPTURE(static_cast<int>(id));
         const auto m = plane_model(id);
         std::vector<Block> structure;
+        std::vector<Rgb8> colours;
         int bars = 0;
         for (const Block& b : m) {
             if (!b.detail) {
                 structure.push_back(b);
             }
-            bars += b.detail && bright(b.colour) ? 1 : 0;
+            if (b.detail && bright(b.colour)) {
+                ++bars;
+                if (std::none_of(colours.begin(), colours.end(),
+                                 [&b](Rgb8 c) { return c == b.colour; })) {
+                    colours.push_back(b.colour);
+                }
+            }
         }
-        CHECK(bars >= 5);
+        // Three bands round the body and three stripes along each side of the top wing, the
+        // red and the blue bright (owner, 2026-12-04: no squadron's colours any more).
+        CHECK(bars == 6);
+        CHECK(colours.size() == 2u);
         CHECK(top_wireframe(m).size() == top_wireframe(structure).size());
         // Some of the bars show, from every side.
         int shown = 0;
@@ -830,5 +849,151 @@ TEST_CASE("Hits on the UK's biplanes follow their models: span, wings and nose")
         CHECK(body.rear == doctest::Approx(r.tail));
         REQUIRE_FALSE(body.engine.empty());
         REQUIRE_FALSE(body.cockpit.empty());
+    }
+}
+
+namespace {
+constexpr std::array<ModelId, 2> kUkMonoplanes{ModelId::Hurricane, ModelId::Spitfire};
+
+float x_middle(const Block& b) {
+    float sum = 0.0f;
+    for (const Vec3& c : b.corners) {
+        sum += c.x / static_cast<float>(b.corners.size());
+    }
+    return sum;
+}
+
+// How thick a block is between its two ends (corners 0-3 and 4-7): a plate's underside to its
+// top, a profile's one side to the other.
+float thickness(const Block& b) {
+    float most = 0.0f;
+    for (std::size_t i = 0; i < 4; ++i) {
+        const Vec3 a = b.corners[i];
+        const Vec3 o = b.corners[i + 4];
+        most = std::max(most, std::hypot(o.x - a.x, o.y - a.y, o.z - a.z));
+    }
+    return most;
+}
+
+// The undersides' colours: Night and White, far darker and lighter than the camouflage.
+bool night(Rgb8 c) {
+    return std::max({c.r, c.g, c.b}) < 60;
+}
+bool white(Rgb8 c) {
+    return std::min({c.r, c.g, c.b}) > 200;
+}
+// A coat of paint under a wing or the fuselage: a plate a hair thick in one of those.
+bool underside_coat(const Block& b) {
+    return b.detail && thickness(b) < 0.1f && (night(b.colour) || white(b.colour));
+}
+} // namespace
+
+TEST_CASE("The Hurricane and Spitfire are their real size at 1.3 ft per u") {
+    struct Real {
+        ModelId id;
+        float span_ft;
+        float length_ft;
+        float height_u; // in flight with the gear up, radiator to fin top, as their references
+    };
+    // design/planes/<id>.md
+    for (const Real& real :
+         {Real{ModelId::Hurricane, 40.0f, 31.0f + 5.0f / 12.0f, 6.6f},
+          Real{ModelId::Spitfire, 36.0f + 10.0f / 12.0f, 29.0f + 11.0f / 12.0f, 6.3f}}) {
+        CAPTURE(static_cast<int>(real.id));
+        const Reach r = reach_of(plane_model(real.id));
+        CHECK(r.span * 2.0f * 1.3f == doctest::Approx(real.span_ft).epsilon(0.01));
+        CHECK((r.nose - r.tail) * 1.3f == doctest::Approx(real.length_ft).epsilon(0.01));
+        CHECK(r.top - r.bottom == doctest::Approx(real.height_u).epsilon(0.03));
+    }
+}
+
+TEST_CASE("The Hurricane and Spitfire: camouflage above, Night under the port side and White "
+          "under the starboard") {
+    for (const ModelId id : kUkMonoplanes) {
+        CAPTURE(static_cast<int>(id));
+        const auto m = plane_model(id);
+        // The coats under the wings and the belly: Night on the port side, White on the
+        // starboard, as many of each.
+        int port = 0;
+        int starboard = 0;
+        std::vector<Block> structure;
+        for (const Block& b : m) {
+            if (underside_coat(b)) {
+                CHECK((night(b.colour) ? x_middle(b) < 0.0f : x_middle(b) > 0.0f));
+                port += night(b.colour) ? 1 : 0;
+                starboard += white(b.colour) ? 1 : 0;
+            }
+            if (!b.detail) {
+                structure.push_back(b);
+            }
+        }
+        CHECK(port >= 8);
+        CHECK(port == starboard);
+        // They and the camouflage's patches are paint, off the damage wireframe.
+        CHECK(top_wireframe(m).size() == top_wireframe(structure).size());
+        // Seen from above in level flight they never show, not even as a stray pixel at an edge.
+        int coats = 0;
+        for (int h = 0; h < 32; ++h) {
+            const Sprite s = plane(m, static_cast<float>(h) * 11.25f, 0.0f, 0.0f);
+            for (const auto block : s.block) {
+                coats += block >= 0 && underside_coat(m[static_cast<std::size_t>(block)]) ? 1 : 0;
+            }
+        }
+        CHECK(coats == 0);
+        // From above, each wing shows the two camouflage colours (and maybe a glimpse of the
+        // Spitfire's radiator behind it); from below, upside down, the starboard wing is White and
+        // the port Night.
+        const Sprite above = plane(m, 0.0f, 0.0f, 0.0f);
+        const Sprite below = plane(m, 0.0f, 0.0f, 180.0f);
+        for (const Part wing : {Part::LeftWing, Part::RightWing}) {
+            CAPTURE(static_cast<int>(wing));
+            std::vector<Rgb8> camo;
+            for (const auto block : above.block) {
+                if (block < 0) {
+                    continue;
+                }
+                const Block& b = m[static_cast<std::size_t>(block)];
+                if (b.part == wing && !night(b.colour) && !white(b.colour) &&
+                    std::none_of(camo.begin(), camo.end(),
+                                 [&b](Rgb8 c) { return c == b.colour; })) {
+                    camo.push_back(b.colour);
+                }
+            }
+            CHECK(camo.size() == 2u);
+            int drawn = 0;
+            int under = 0;
+            for (const auto block : below.block) {
+                if (block >= 0 && m[static_cast<std::size_t>(block)].part == wing) {
+                    const Rgb8 c = m[static_cast<std::size_t>(block)].colour;
+                    ++drawn;
+                    under += (wing == Part::RightWing ? white(c) : night(c)) ? 1 : 0;
+                }
+            }
+            CHECK(under * 3 > drawn * 2);
+        }
+    }
+}
+
+TEST_CASE("Hits on the Hurricane and Spitfire follow their models, and their radiators aren't "
+          "engine hits") {
+    for (const ModelId id : kUkMonoplanes) {
+        CAPTURE(static_cast<int>(id));
+        const auto m = plane_model(id);
+        const Reach r = reach_of(m);
+        const WingShape& wings = wing_shape(id);
+        CHECK(wings.span == doctest::Approx(r.span));     // the tips are the widest
+        CHECK(wings.engine_out == doctest::Approx(0.0f)); // one engine, in the nose
+        const BodyShape& body = body_shape(id);
+        CHECK(body.nose == doctest::Approx(r.nose)); // the spinner's tip
+        CHECK(body.rear == doctest::Approx(r.tail));
+        REQUIRE_FALSE(body.engine.empty());
+        REQUIRE_FALSE(body.cockpit.empty());
+        // The engine is all ahead of the cockpit: the radiator under the Hurricane's centre
+        // section and the Spitfire's under its wing are the fuselage's and the wing's.
+        for (const Stretch& e : body.engine) {
+            for (const Stretch& c : body.cockpit) {
+                CHECK(e.back > c.front);
+            }
+        }
     }
 }

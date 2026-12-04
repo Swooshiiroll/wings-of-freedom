@@ -361,6 +361,62 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      60.0f,
      30.0f,
      ModelId::Gladiator},
+    // Hawker Hurricane I, UK fighter, 1938, as flown in 1940 (metal wings, the Rotol
+    // constant-speed propeller): eight Browning .303s in the wings as four pairs, each pair twice
+    // one gun's 1,150 rounds a minute and 334 rounds; no bombs; flaps from the factory
+    // (design/planes/hurricane1.md, owner 2026-12-04).
+    {"hurricane1",
+     "Hawker Hurricane I",
+     Nation::UK,
+     Role::Fighter,
+     1938,
+     316.0f,
+     2610.0f,
+     70.0f, // with its factory flaps
+     17.0f,
+     2.8f,
+     60.0f,
+     1,
+     {{{Calibre::Rifle, 2300.0f, 668, -5.0f, Mount::Fixed, 2},
+       {Calibre::Rifle, 2300.0f, 668, 5.0f, Mount::Fixed, 2},
+       {Calibre::Rifle, 2300.0f, 668, -5.9f, Mount::Fixed, 2},
+       {Calibre::Rifle, 2300.0f, 668, 5.9f, Mount::Fixed, 2}}},
+     4,
+     0.0f,
+     0,
+     40.0f,
+     40.0f,
+     60.0f,
+     30.0f,
+     ModelId::Hurricane},
+    // Supermarine Spitfire I, UK fighter, 1939, as flown in early 1940 (Merlin III, a
+    // constant-speed propeller, 87 octane, no back armour): eight Browning .303s as four pairs,
+    // each pair twice one gun's 1,150 rounds a minute and 300 rounds, the inner pairs first; no
+    // bombs; flaps from the factory (design/planes/spitfire1.md, owner 2026-12-04).
+    {"spitfire1",
+     "Supermarine Spitfire I",
+     Nation::UK,
+     Role::Fighter,
+     1939,
+     354.0f,
+     2895.0f,
+     64.0f, // with its factory flaps
+     17.0f,
+     1.5f,
+     60.0f,
+     1,
+     {{{Calibre::Rifle, 2300.0f, 600, -6.1f, Mount::Fixed, 2},
+       {Calibre::Rifle, 2300.0f, 600, 6.1f, Mount::Fixed, 2},
+       {Calibre::Rifle, 2300.0f, 600, -8.7f, Mount::Fixed, 2},
+       {Calibre::Rifle, 2300.0f, 600, 8.7f, Mount::Fixed, 2}}},
+     4,
+     0.0f,
+     0,
+     40.0f,
+     40.0f,
+     60.0f,
+     30.0f,
+     ModelId::Spitfire},
 }};
 
 // The lines (design/aircraft_roster.md), in order of the year each plane entered service.

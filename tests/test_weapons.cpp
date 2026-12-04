@@ -493,9 +493,9 @@ TEST_CASE("A round fired at a wingtip hits and damages that wing") {
 
 TEST_CASE("From a side, a fighter is hit where the round crosses it: engine, pilot, tail") {
     const Rules r;
-    for (const PlaneId id :
-         {PlaneId::P12E, PlaneId::P26A, PlaneId::P36A, PlaneId::Ar65E, PlaneId::He51B,
-          PlaneId::Bf109B, PlaneId::Fury1, PlaneId::Gauntlet2, PlaneId::Gladiator1}) {
+    for (const PlaneId id : {PlaneId::P12E, PlaneId::P26A, PlaneId::P36A, PlaneId::Ar65E,
+                             PlaneId::He51B, PlaneId::Bf109B, PlaneId::Fury1, PlaneId::Gauntlet2,
+                             PlaneId::Gladiator1, PlaneId::Hurricane1, PlaneId::Spitfire1}) {
         CAPTURE(plane_type(id).name);
         const Body b = new_plane(r, id, 1000.0f, 1000.0f, 0.0f); // heading north
         const BodyShape& s = body_shape(plane_type(id).model);

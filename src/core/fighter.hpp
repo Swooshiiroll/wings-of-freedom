@@ -58,12 +58,15 @@ struct Block {
 [[nodiscard]] std::vector<Block> p36_model();
 [[nodiscard]] std::vector<Block> bf109_model();
 
-// The UK's first three fighters (#250), each built from its reference drawing at 1.3 ft per u
-// (design/planes/<id>.md): the Hawker Fury I, Gloster Gauntlet II and Gloster Gladiator I
-// biplanes, in silver with their squadrons' bars and no national markings.
+// The UK's first fighters (#250), each built from its reference drawing at 1.3 ft per u
+// (design/planes/<id>.md), with no national markings: the Hawker Fury I, Gloster Gauntlet II and
+// Gloster Gladiator I biplanes in silver with red, white and blue bands; the Hawker Hurricane I and
+// Supermarine Spitfire I in the RAF's camouflage of 1940, black and white underneath.
 [[nodiscard]] std::vector<Block> fury_model();
 [[nodiscard]] std::vector<Block> gauntlet_model();
 [[nodiscard]] std::vector<Block> gladiator_model();
+[[nodiscard]] std::vector<Block> hurricane_model();
+[[nodiscard]] std::vector<Block> spitfire_model();
 
 // The Lockheed Martin F-22A (the secret plane), shaped from a three-view of the real one at its
 // true size: swept diamond wings, six-sided tailplanes, canted fins, a chined nose, a gold bubble
@@ -78,10 +81,12 @@ struct Block {
 [[nodiscard]] std::vector<Block> b10_model();
 [[nodiscard]] std::vector<Block> he111_model();
 
-// A model's sprite cell, in fighter cells: bombers need twice the width.
+// A model's sprite cell, in fighter cells: bombers need twice the width, and so do the F-22 and the
+// Hurricane at their true sizes (the Hurricane's rounded wingtips reach 16.1 u from its middle,
+// past what a fighter's cell holds at the smallest sizes, a quarter and 3/8).
 [[nodiscard]] constexpr int model_cells(ModelId id) noexcept {
     return id == ModelId::B6 || id == ModelId::Do23 || id == ModelId::B10 || id == ModelId::He111 ||
-                   id == ModelId::F22
+                   id == ModelId::F22 || id == ModelId::Hurricane
                ? 2
                : 1;
 }

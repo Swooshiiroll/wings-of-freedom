@@ -20,10 +20,13 @@ Approved in #250: the game values and upgrade tables below with every recommende
   Armour **SEAT ARMOUR PLATE** (F); Bombs **4 x 20 LB BOMBS (NIMROD)**, counted **R**; Flaps
   **WING FLAPS** (F).
 - **The spinner** is the game's red (`kSpinnerColour`), not a flight colour.
-- **Paint:** picked from pictures (`out/agents/plane/paint-fury1.png`). The model is built in the
-  default: silver with No. 1 Squadron's red bars and A Flight's red wheel discs, no roundels, fin
-  flashes, serials or codes; dope {196, 200, 206}, polished metal {226, 229, 232}, red
-  {196, 32, 36}, struts {140, 144, 150}.
+- **Paint,** picked from the pictures (`out/agents/plane/paint-fury1.png`, row c2), the same for
+  all three biplanes: **silver, with red, white and blue bands** round the rear fuselage and
+  spanwise along the top wing in the bars' place, red in front; no squadron bars, wheel discs,
+  roundels, fin flashes, serials or codes. Three bands 0.8 u long from y -2.8 back, a hair proud of
+  the fuselage; three stripes 0.8 u wide from y 5.2 back to 2.8, out to x 7.44 each side. Dope
+  {196, 200, 206}, polished metal {226, 229, 232}, struts {140, 144, 150}, red {196, 36, 40}, white
+  {236, 236, 232}, blue {40, 62, 152}.
 - **Heights and outlines** follow the reference drawing.
 
 ### The model as built
@@ -37,17 +40,16 @@ u a side, from y 0.12 to 5.95; the body runs from the rudder (y -10.2) to the sp
 Three changes from the plan, each so the sprite reads (no figure changes):
 
 - **The wing slabs are 0.8 u thick** (planned 0.44 and 0.42), on the real wings' mid-surfaces: the
-  thin ones broke up edge-on in banked poses, which is why the other biplanes use 0.8. The bars
-  sit on the new top surface (z 3.1).
+  thin ones broke up edge-on in banked poses, which is why the other biplanes use 0.8. The
+  stripes sit on the new top surface (z 3.1).
 - **The fin and rudder are 0.4 u thick** (planned 0.22), as on the other fighters: the thin rudder
   dropped out of the sprite seen from nearly ahead or behind.
 - **The N struts lean** out and forward along the traced lines (from x 6.42 on the lower wing to
   7.43 under the upper), where the plan had upright blocks at their mean place.
 
-**The bars at their real width** (about 0.27 u, 4 in) are thinner than a pixel at the game's
-sizes: in the sprites they show as broken red dots, not bars. The paint picture also shows them
-widened to about a pixel (0.75 u, closer together), as No. 1 Squadron's later bars were "closer
-together and thicker" [M]; open question below.
+The model was first built with No. 1 Squadron's red bars at their real width (about 0.27 u, 4 in),
+thinner than a pixel at the game's sizes, so they showed as broken red dots; the owner then picked
+the bands (above), which read at every size.
 
 ### Camouflage (for the paint picture)
 
@@ -61,13 +63,10 @@ together and thicker" [M]; open question below.
 - No drawing of a Fury's own pattern was found: the picture's pattern is a blocky two-colour
   approximation of the scheme, with Dark Earth {104, 84, 58} and Dark Green {64, 76, 46}.
 
-### Still open after the model
+### Answered after the model
 
-1. **The bars' width:** their real 4 in (the default, broken dots in the sprites) or widened to
-   about a pixel (row a2 of the picture)?
-2. **The paint scheme** itself, from the picture: the default, the widened bars, camouflage, or
-   silver with red, white and blue bands (rows c and c2 show two readings of "across the top wing":
-   chordwise where the roundels were, or spanwise in the bars' place).
+1. ~~The bars' width~~ and 2. ~~the paint scheme~~: silver with the red, white and blue bands
+   spanwise in the bars' place (row c2), owner 2026-12-04 (Paint, above).
 
 ## The variant
 

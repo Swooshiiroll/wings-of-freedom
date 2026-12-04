@@ -147,7 +147,7 @@ The owner approved them on 2026-12-04; each plane's research, sources and decisi
 | Guns | 2 × Vickers .303, synchronised, 600 each [35], 850 rounds/min [40] | 2 × Vickers .303, synchronised, 600 each [37], 850 rounds/min [40] | 2 × Vickers .303 (600 each, 850 rounds/min [40]) and 2 × Lewis under the lower wings (one 97-round drum, about 800 rounds/min [41]) [38][39] |
 | Bombs | none (an upgrade) | none (an upgrade) | none (an upgrade) |
 | Flaps | none (an upgrade) | none (an upgrade) | from the factory [38] |
-| Colours | silver, No. 1 Squadron's red bars | silver, No. 74 Squadron's yellow band and black dogteeth | silver, No. 72 Squadron's red and blue bars |
+| Colours | silver, red, white and blue bands | silver, red, white and blue bands | silver, red, white and blue bands |
 
 Their game values (from the scale):
 
@@ -161,8 +161,45 @@ Their game values (from the scale):
 
 - **Hit size 1.0 and fighter HP** for all three (engine 40, each wing 40, fuselage 60, tail 30), and
   the game's red spinner.
-- **The paint** is picked from pictures (owner, 2026-12-04): the models are built in silver with
-  their squadrons' bars, and the alternatives are shown in `out/agents/plane/paint-<id>.png`.
+- **The paint**, picked from pictures (owner, 2026-12-04, row c2 of
+  `out/agents/plane/paint-<id>.png`): silver with red, white and blue bands round the rear fuselage
+  and spanwise along the top wing, where the squadrons' bars were. No national markings.
+
+Then the monoplanes, each flown to the standard its research recommends:
+
+| | Hawker Hurricane I (`hurricane1`) | Supermarine Spitfire I (`spitfire1`) |
+|---|---|---|
+| Nation, line step | UK, 4 | UK, 5 |
+| In service | 1938 (No. 111 Squadron from December 1937 [44]); flown to its 1940 standard: metal wings, Rotol constant-speed propeller, Merlin III, 87 octane | 1939 (No. 19 Squadron from August 1938 [45]); flown as in early 1940: Merlin III, constant-speed propeller, 87 octane, no back armour |
+| Top speed | 316 mph at 18,000-20,000 ft [42][43] | 354 mph at 18,900 ft [46] |
+| Climb | 2,610 ft/min [43] | 2,895 ft/min at 10,000 ft [45][46] |
+| Stall | 70 mph, with its flaps (est., from the prototype's 77 and 57 mph [43] at the Mk I's weight [42]) | 64 mph, flaps and wheels down [48] |
+| Full circle (real) | 17 s (est.) | 17 s (est., from RAE's 19 s at 12,000 ft [46]) |
+| Endurance | 2.8 h (est., 585 mi at 212 mph [42]) | 1.5 h (est., 395 mi [47]) |
+| Guns | 8 × Browning .303 in the wings, 334 rounds each [42], 1,150 rounds/min [49] | 8 × Browning .303 in the wings, 300 rounds each [45], 1,150 rounds/min [49] |
+| Bombs | none (an upgrade) | none (an upgrade) |
+| Flaps | from the factory [44] | from the factory [45] |
+| Colours | Dark Earth and Dark Green, Night under the port side and White under the starboard | the same |
+
+Their game values (from the scale):
+
+| | Hurricane I | Spitfire I |
+|---|---|---|
+| Top speed (u/s) | 203 | 227 |
+| Best climb (u/s) | 16.6 | 18.4 |
+| Stall (u/s) | 45 | 41 |
+| Turn rate at best turn speed | 94°/s | 94°/s |
+| Tank at full throttle | 747 s | 400 s |
+
+- **The eight guns are four entries, each a pair** at twice one gun's rate and rounds (owner,
+  2026-12-04): 2,300 rounds/min each; the Hurricane's 668 rounds a pair at ±5.0 and ±5.9 u, the
+  Spitfire's 600 at ±6.1 and ±8.7 u (their real places). The hangar counts the barrels.
+- **Hit size 1.0 and fighter HP**, the red spinner, as the biplanes.
+- **The Hurricane is the widest fighter** (30.8 u, its real 40 ft): its sprites take a double cell,
+  as the F-22's do.
+- **The paint** is picked from pictures (owner, 2026-12-04): the models are built in the period
+  camouflage, and the alternatives (Sky undersides, the camouflage lightened, the red, white and
+  blue bands on it, or silver with them) are shown in `out/agents/plane/paint-<id>.png`.
 
 ### Damage (`flight.md`, Damage, per plane)
 
@@ -420,6 +457,14 @@ open list for the other nations and the later eras.
 39. [HistoryOfWar: Gloster Gladiator](https://www.historyofwar.org/articles/weapons_gloster_gladiator.html)
 40. [Dinger's Aviation Pages: aircraft machine guns](https://dingeraviation.net/machineguns/aircraftmguns.htm) (the Vickers .303's 850 rounds/min with its muzzle booster)
 41. [Wikipedia: Lewis gun](https://en.wikipedia.org/wiki/Lewis_gun)
+42. [Air Ministry data sheet, Hurricane I, Merlin III, via WWII Aircraft Performance](http://www.wwiiaircraftperformance.org/hurricane/hurricane-I-ads.jpg)
+43. [WWII Aircraft Performance: Hurricane I](http://www.wwiiaircraftperformance.org/hurricane/hurricane-I.html) (A&AEE's trial of L2026, Rotol, June 1940); [A&AEE: the prototype K5083](http://www.wwiiaircraftperformance.org/hurricane/k5083.html) (its stalling speeds)
+44. [Wikipedia: Hawker Hurricane](https://en.wikipedia.org/wiki/Hawker_Hurricane); [Hawker Hurricane variants](https://en.wikipedia.org/wiki/Hawker_Hurricane_variants)
+45. [Wikipedia: Supermarine Spitfire (early Merlin-powered variants)](https://en.wikipedia.org/wiki/Supermarine_Spitfire_(early_Merlin-powered_variants))
+46. [Mike Williams: Spitfire Mk I Performance Testing](https://web.archive.org/web/2021/http://www.spitfireperformance.com/spitfire-I.html) (A&AEE's trial of N3171, March 1940; RAE's turning trials)
+47. [Warbirds Resource Group: Supermarine Spitfire](https://warbirdsresourcegroup.org/BARC/spitfire.html)
+48. [RAF Jever: Spitfire Mk II Pilot's Notes, stalling speeds](https://www.rafjever.org/spitfirepic047.htm)
+49. [Wikipedia: M1919 Browning machine gun](https://en.wikipedia.org/wiki/M1919_Browning_machine_gun) (the British .303 Mk II: 1,150 rounds/min)
 
 ## The secret plane: F-22A Raptor
 

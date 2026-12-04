@@ -22,11 +22,13 @@ Approved in #250: the game values and upgrade tables below with every recommende
   **BELLY TANK** (F); Armour **SEAT ARMOUR PLATE** (F); Bombs **4 x 12 KG BOMBS (F 19)** (R);
   Flaps: from the factory.
 - **The spinner** is the game's red (`kSpinnerColour`).
-- **Paint:** picked from pictures (`out/agents/plane/paint-gladiator1.png`). The model is built in
-  the default: silver with No. 72 Squadron's bars along the fuselage and across the top wing, red
-  outside with a blue centre, on a plain 'A' Flight aircraft (red wheel discs, no red fin); no
-  roundels, fin flashes, serials or codes. Dope {196, 200, 206}, cowling `kSilverDark`, collector
-  ring {150, 104, 64}, red {200, 36, 36}, blue {36, 64, 160}, struts and tyres `kDark`.
+- **Paint,** picked from the pictures (`out/agents/plane/paint-gladiator1.png`, row c2), the same
+  for all three biplanes: **silver, with red, white and blue bands** round the rear fuselage and
+  spanwise along the top wing in the bars' place, red in front; no squadron bars, wheel discs,
+  roundels, fin flashes, serials or codes. Three bands 0.8 u long from y -1.2 back, a hair proud of
+  the fuselage; three stripes 0.8 u wide from y 6.46 back to 4.06, out to x 7.5 each side. Dope
+  {196, 200, 206}, cowling `kSilverDark`, collector ring {150, 104, 64}, struts and tyres `kDark`,
+  red {196, 36, 40}, white {236, 236, 232}, blue {40, 62, 152}.
 - **Heights and outlines** follow the reference drawing.
 
 ### The model as built
@@ -44,9 +46,9 @@ to -8.3) and down the fin's leading edge to y -7.6. The planned blocks, 0.35 and
 0.4 u thick, dropped out of the sprite at some headings. The outline is the same, with the top's
 back corner sloped as the traced one is.
 
-At the game's sizes the three bands (0.3-0.4 u each) are thinner than a pixel: a heading shows
-mostly one of the two colours (the bar reads red from the side, a blue line with a red middle from
-behind). The other order looks much the same, with the colours swapped.
+The model was first built with No. 72 Squadron's bars (blocks P1-P3 below), whose 0.3-0.4 u bands
+were thinner than a pixel; the owner then picked the red, white and blue bands (above), 0.8 u
+each.
 
 ### Camouflage (for the paint picture)
 
@@ -61,11 +63,10 @@ behind). The other order looks much the same, with the colours swapped.
   the picture's pattern is a blocky two-colour approximation, Dark Earth {104, 84, 58} and Dark
   Green {64, 76, 46}.
 
-### Still open after the model
+### Answered after the model
 
-1. **The paint scheme,** from the picture: the default (red outside, blue centre), the other order
-   (row a2), camouflage, or silver with red, white and blue bands (rows c and c2 show two readings
-   of "across the top wing": chordwise where the roundels were, or spanwise in the bars' place).
+1. ~~The paint scheme~~: silver with the red, white and blue bands spanwise in the bars' place (row
+   c2), owner 2026-12-04 (Paint, above). The red wheel discs (D4) went with it: row c2 had none.
 
 - **The plane:** the RAF's last biplane fighter and its first with an enclosed cockpit. A
   single-bay biplane of equal span with rounded tips, a Bristol Mercury radial in a ringed cowling,
@@ -256,15 +257,15 @@ edge-on), centred on the real wing's mid-surface.
 | W7 wing gun | Left/RightWing | 4.61..5.05 | 1.84..4.92 | -1.9..-1.3 | the gun fairing under the lower wing |
 | F3 cabane | Fuselage | 1.4..2.7 | 4.3..4.8 | 1.0..2.3 | leans out from x 1.43 at the fuselage to 2.67 at the wing |
 | F4 main leg | Fuselage | 2.0..2.45 | 5.9..6.3 | -3.6..-1.55 | leans out from x 1.19 to 2.50 at the hub |
-| F5 main wheel | Fuselage | 2.5..3.08 | 5.17..7.05 | -4.89..-3.01 | dark tyre, red disc ('A' Flight) |
+| F5 main wheel | Fuselage | 2.5..3.08 | 5.17..7.05 | -4.89..-3.01 | dark tyre (its red disc went with the bars, 2026-12-04) |
 | F6 tail wheel | Fuselage | ±0.15 | -7.5..-6.84 | -1.79..-0.75 | leg and wheel |
 | T3, T3b tailplane | Tail | ±2.6; 2.6..4.3 | -9.4..-6.0; -8.7..-6.7 | -0.1..0.2 | steps for the elliptical tailplane |
 | T4 fin | Tail | ±0.2 | -8.3..-6.2 | 0.8..3.69 | taper: z 0.8..3.69 at -8.3, 0.8..1.0 at -6.2 |
 | T5, T5b rudder | Tail | ±0.2 | -10.2..-8.3; -10.55..-10.2 | -0.55..3.0; 0.1..2.3 | the rudder reaches below the fuselage |
 | T6 rudder top | Tail | ±0.2 | -9.7..-8.3 | 3.0..3.69 | |
-| P1 squadron bar | Fuselage | on F1's side | -1.0..4.1 | -0.4..0.6 | paint, three bands (see Colours) |
-| P2 bar tail | Tail | on T1's side | -4.0..-1.0 | -0.15..0.35 | paint, the narrowing aft part |
-| P3 top-wing bar | Left/RightWing | -7.5..7.5 | 4.4..5.6 | on W1/W2's top | paint, three spanwise bands |
+| P1 squadron bar | Fuselage | on F1's side | -1.0..4.1 | -0.4..0.6 | paint, three bands (see Colours); replaced by the red, white and blue bands (owner, 2026-12-04) |
+| P2 bar tail | Tail | on T1's side | -4.0..-1.0 | -0.15..0.35 | paint, the narrowing aft part; replaced, as P1 |
+| P3 top-wing bar | Left/RightWing | -7.5..7.5 | 4.4..5.6 | on W1/W2's top | paint, three spanwise bands; now red, white and blue, 4.06..6.46 |
 
 - **Dihedral:** the upper wing's tips are about 0.42 u higher than its root, the lower wing's 0.47 u
   (about 2° each), traced from the front view.

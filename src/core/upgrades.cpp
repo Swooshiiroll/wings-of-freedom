@@ -14,7 +14,7 @@ struct PlaneUpgrades {
     PlaneId plane;
     std::array<UpgradeInfo, kUpgrades - 1> list; // Guns to Bombs
 };
-constexpr std::array<PlaneUpgrades, 9> kTable = {{
+constexpr std::array<PlaneUpgrades, 11> kTable = {{
     {PlaneId::P12E,
      {{{".50 FOR A .30", true},
        {"600 HP ENGINE (P-12F)", true},
@@ -70,6 +70,18 @@ constexpr std::array<PlaneUpgrades, 9> kTable = {{
        {"BELLY TANK", false},
        {"SEAT ARMOUR PLATE", false},
        {"4 x 12 KG BOMBS (F 19)", true}}}},
+    {PlaneId::Hurricane1,
+     {{{"12 BROWNINGS (IIB)", true},
+       {"100 OCTANE, 12 LB BOOST", true},
+       {"2 x 40 GAL WING TANKS", true},
+       {"ARMOUR, ARMOURED SCREEN", true},
+       {"2 x 250 LB BOMBS (IIB)", true}}}},
+    {PlaneId::Spitfire1,
+     {{{"20 MM CANNON (MK IB)", true},
+       {"+12 LB BOOST (100 OCT)", true},
+       {"40 GAL TANK (MK II LR)", true},
+       {"SEAT AND HEAD ARMOUR", true},
+       {"2 x 250 LB WING BOMBS", false}}}},
 }};
 
 constexpr float kWingGunU = 4.0f; // wing guns sit this far out from the nose
@@ -84,6 +96,18 @@ constexpr float kGauntletBrowningRpm = 1140.0f;
 constexpr float kGladiatorBrowningRpm = 1150.0f;
 constexpr float kGauntletWingGunU = 4.9f;   // at the inner interplane struts (owner, #250)
 constexpr float kGladiatorWingGunU = 4.84f; // under the lower wings, traced
+
+// The Hurricane IIB's twelve-gun wing (design/planes/hurricane1.md): each of the four entries,
+// a pair as built, becomes three Brownings in the same place, at three times one gun's rate and
+// rounds.
+constexpr float kBrowningRpm = 1150.0f;
+constexpr int kHurricaneRoundsAGun = 334;
+constexpr int kIibBarrels = 3;
+
+// The Spitfire IB (design/planes/spitfire1.md): a 20 mm Hispano with its 60-round drum in place
+// of each inner pair, and the "b" wing's 350 rounds a gun for the outer pairs (est.).
+constexpr GunSpec kHispano{Calibre::Cannon20, 650.0f, 60, 5.4f, Mount::Fixed, 1}; // rate est.
+constexpr int kBWingRoundsAPair = 700;
 
 void fit_guns(PlaneType& t, PlaneId plane) noexcept {
     switch (plane) {
@@ -122,6 +146,20 @@ void fit_guns(PlaneType& t, PlaneId plane) noexcept {
         t.guns[2] = rifle(400, -kGladiatorWingGunU, kGladiatorBrowningRpm);
         t.guns[3] = rifle(400, kGladiatorWingGunU, kGladiatorBrowningRpm);
         t.gun_count = 4;
+        break;
+    case PlaneId::Hurricane1: // twelve Brownings: each pair a three, in the same places
+        for (GunSpec& g : t.guns) {
+            g.rpm = kBrowningRpm * static_cast<float>(kIibBarrels);
+            g.rounds = kHurricaneRoundsAGun * kIibBarrels;
+            g.barrels = kIibBarrels;
+        }
+        break;
+    case PlaneId::Spitfire1: // two cannon for the inner pairs; the outer pairs stay
+        t.guns[0] = kHispano;
+        t.guns[0].side_u = -kHispano.side_u;
+        t.guns[1] = kHispano;
+        t.guns[2].rounds = kBWingRoundsAPair;
+        t.guns[3].rounds = kBWingRoundsAPair;
         break;
     case PlaneId::B10B:
     case PlaneId::He111B2:
@@ -163,6 +201,11 @@ void fit_bombs(PlaneType& t, PlaneId plane) noexcept {
     case PlaneId::Gladiator1: // the Swedish J 8's
         t.bomb_lb = 26.46f;   // 12 kg
         t.bombs = 4;
+        break;
+    case PlaneId::Hurricane1: // the Mk IIB fighter-bomber's
+    case PlaneId::Spitfire1:  // a field fit, as on Malta's Spitfire Vcs
+        t.bomb_lb = 250.0f;
+        t.bombs = 2;
         break;
     case PlaneId::B10B:
     case PlaneId::He111B2:
@@ -215,7 +258,8 @@ bool parse_upgrade(std::string_view text, Upgrade& out) noexcept {
 }
 
 bool factory_flaps(PlaneId plane) noexcept {
-    return plane == PlaneId::P36A || plane == PlaneId::Bf109B || plane == PlaneId::Gladiator1;
+    return plane == PlaneId::P36A || plane == PlaneId::Bf109B || plane == PlaneId::Gladiator1 ||
+           plane == PlaneId::Hurricane1 || plane == PlaneId::Spitfire1;
 }
 
 bool takes_flaps(PlaneId plane) noexcept {

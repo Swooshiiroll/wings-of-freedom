@@ -60,9 +60,11 @@ enum class ModelId : std::uint8_t {
     F22,
     Fury,
     Gauntlet,
-    Gladiator
+    Gladiator,
+    Hurricane,
+    Spitfire
 };
-inline constexpr int kModels = 14;
+inline constexpr int kModels = 16;
 
 // The planes in the roster, in order (Body::type).
 enum class PlaneId : std::uint8_t {
@@ -77,16 +79,18 @@ enum class PlaneId : std::uint8_t {
     B6A,
     Do23G,
     F22A, // the secret plane (design/aircraft_tree.md)
-    // The UK's first three fighters (#250); not in its line until the UK is switched on.
+    // The UK's first fighters (#250); not in its line until the UK is switched on.
     Fury1,
     Gauntlet2,
-    Gladiator1
+    Gladiator1,
+    Hurricane1,
+    Spitfire1
 };
-inline constexpr int kPlaneTypes = 14;
+inline constexpr int kPlaneTypes = 16;
 
 // One real aircraft: its real stats, and how it's armed, built and drawn.
 struct PlaneType {
-    std::string_view id;   // for the command line: p26a, he51b, b10b, he111b, fury1
+    std::string_view id;   // for the command line: p26a, he51b, b10b, he111b, fury1, spitfire1
     std::string_view name; // as shown
     Nation nation = Nation::US;
     Role role = Role::Fighter;

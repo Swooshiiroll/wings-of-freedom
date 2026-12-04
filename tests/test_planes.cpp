@@ -224,8 +224,9 @@ TEST_CASE("Climbing to 30,000 ft takes about two minutes in a fighter, longer in
     const float b10 = climb_seconds(rules.planes[2]);
     const float he111 = climb_seconds(rules.planes[3]);
     // The tree's others: every fighter climbs the whole way in a couple of minutes or so.
-    for (const PlaneId id : {PlaneId::P12E, PlaneId::Ar65E, PlaneId::P36A, PlaneId::Bf109B,
-                             PlaneId::Fury1, PlaneId::Gauntlet2, PlaneId::Gladiator1}) {
+    for (const PlaneId id :
+         {PlaneId::P12E, PlaneId::Ar65E, PlaneId::P36A, PlaneId::Bf109B, PlaneId::Fury1,
+          PlaneId::Gauntlet2, PlaneId::Gladiator1, PlaneId::Hurricane1, PlaneId::Spitfire1}) {
         const float s = climb_seconds(rules.planes[static_cast<std::size_t>(id)]);
         CAPTURE(static_cast<int>(id));
         CAPTURE(s);
@@ -248,9 +249,9 @@ TEST_CASE("Climbing to 30,000 ft takes about two minutes in a fighter, longer in
 
 TEST_CASE("Stalled with no power, every plane falls, picks up speed and recovers") {
     const Rules r;
-    for (const PlaneId id :
-         {PlaneId::P12E, PlaneId::P26A, PlaneId::P36A, PlaneId::Ar65E, PlaneId::He51B,
-          PlaneId::Bf109B, PlaneId::Fury1, PlaneId::Gauntlet2, PlaneId::Gladiator1}) {
+    for (const PlaneId id : {PlaneId::P12E, PlaneId::P26A, PlaneId::P36A, PlaneId::Ar65E,
+                             PlaneId::He51B, PlaneId::Bf109B, PlaneId::Fury1, PlaneId::Gauntlet2,
+                             PlaneId::Gladiator1, PlaneId::Hurricane1, PlaneId::Spitfire1}) {
         for (const bool dead : {true, false}) { // engine off, or throttled right back
             CAPTURE(static_cast<int>(id));
             CAPTURE(dead);
@@ -404,4 +405,99 @@ TEST_CASE("The UK's first three fighters carry the owner's approved figures (#25
         CHECK(f.max_level_u_s == doctest::Approx(top).epsilon(0.01));
         CHECK(f.turn_rate_deg_s == doctest::Approx(123.0f).epsilon(0.01));
     }
+}
+
+TEST_CASE("The Hurricane and Spitfire carry the owner's approved figures (#250)") {
+    struct Approved {
+        PlaneId id;
+        const char* key;
+        const char* name;
+        ModelId model;
+        int year;
+        float top_mph;
+        float climb_fpm;
+        float stall_mph;
+        float endurance_h;
+        int rounds; // each pair's
+        std::array<float, 4> sides;
+    };
+    // The Hurricane flown to its 1940 standard, the Spitfire to early 1940's
+    // (design/planes/<id>.md, owner 2026-12-04).
+    for (const Approved& a : {Approved{PlaneId::Hurricane1,
+                                       "hurricane1",
+                                       "Hawker Hurricane I",
+                                       ModelId::Hurricane,
+                                       1938,
+                                       316.0f,
+                                       2610.0f,
+                                       70.0f,
+                                       2.8f,
+                                       668,
+                                       {-5.0f, 5.0f, -5.9f, 5.9f}},
+                              Approved{PlaneId::Spitfire1,
+                                       "spitfire1",
+                                       "Supermarine Spitfire I",
+                                       ModelId::Spitfire,
+                                       1939,
+                                       354.0f,
+                                       2895.0f,
+                                       64.0f,
+                                       1.5f,
+                                       600,
+                                       {-6.1f, 6.1f, -8.7f, 8.7f}}}) {
+        const PlaneType& t = plane_type(a.id);
+        CAPTURE(a.key);
+        PlaneId found = PlaneId::P26A;
+        CHECK(find_plane(a.key, found));
+        CHECK(found == a.id);
+        CHECK(std::string(t.name) == a.name);
+        CHECK(t.nation == Nation::UK);
+        CHECK(t.role == Role::Fighter);
+        CHECK(t.model == a.model);
+        CHECK(t.year == a.year);
+        CHECK(t.top_mph == doctest::Approx(a.top_mph));
+        CHECK(t.climb_fpm == doctest::Approx(a.climb_fpm));
+        CHECK(t.stall_mph == doctest::Approx(a.stall_mph)); // with their factory flaps
+        CHECK(t.turn_s == doctest::Approx(17.0f));
+        CHECK(t.endurance_h == doctest::Approx(a.endurance_h));
+        CHECK(t.engines == 1);
+        CHECK(t.size == doctest::Approx(1.0f));
+        CHECK(t.ceiling_ft == doctest::Approx(0.0f)); // the game's 30,000 ft
+        CHECK(t.engine_hp == doctest::Approx(40.0f));
+        CHECK(t.wing_hp == doctest::Approx(40.0f));
+        CHECK(t.fuselage_hp == doctest::Approx(60.0f));
+        CHECK(t.tail_hp == doctest::Approx(30.0f));
+        CHECK(t.bombs == 0); // bombs are their upgrade
+        CHECK_FALSE(t.jet);
+        CHECK_FALSE(t.secret);
+        // Eight Browning .303s as four pairs, each twice one gun's 1,150 rounds a minute and
+        // rounds; the hangar counts the barrels.
+        REQUIRE(t.gun_count == 4);
+        int barrels = 0;
+        for (int g = 0; g < t.gun_count; ++g) {
+            const GunSpec& gun = t.guns[static_cast<std::size_t>(g)];
+            CAPTURE(g);
+            CHECK(gun.calibre == Calibre::Rifle);
+            CHECK(gun.rpm == doctest::Approx(2300.0f));
+            CHECK(gun.rounds == a.rounds);
+            CHECK(gun.mount == Mount::Fixed);
+            CHECK(gun.barrels == 2);
+            CHECK(gun.side_u == doctest::Approx(a.sides[static_cast<std::size_t>(g)]));
+            barrels += gun.barrels;
+        }
+        CHECK(barrels == 8);
+        // In the air: every round of the eight, no bombs, one engine; and their game values
+        // from the scale, each turning at 94 degrees a second.
+        const Rules rules;
+        const Body b = new_plane(rules, a.id, 0.0f, 0.0f, 0.0f);
+        CHECK(rounds_left(b, plane_of(rules, b), Calibre::Rifle) == 4 * a.rounds);
+        CHECK(b.loadout.bombs == 0);
+        CHECK(b.damage.engines == 1);
+        const FlightParams& f = rules.planes[static_cast<std::size_t>(a.id)].flight;
+        CHECK(f.max_level_u_s == doctest::Approx(a.top_mph * 0.641f).epsilon(0.01));
+        CHECK(f.turn_rate_deg_s == doctest::Approx(94.0f).epsilon(0.01));
+    }
+    // Neither is in the UK's line yet: the main session switches the UK on.
+    CHECK(line_step(PlaneId::Hurricane1) == -1);
+    CHECK(line_step(PlaneId::Spitfire1) == -1);
 }

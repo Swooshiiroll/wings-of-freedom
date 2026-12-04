@@ -642,3 +642,106 @@ TEST_CASE("The UK's first fighters take the owner's approved upgrades (#250)") {
         CHECK(rounds <= 9999);
     }
 }
+
+TEST_CASE("The Hurricane and Spitfire take the owner's approved upgrades (#250)") {
+    const Rules r;
+    const auto fit = [&r](PlaneId id, UpgradeSet set) {
+        return fit_plane(id, set, r.flight, r.damage, r.scale, r.upgrade);
+    };
+    struct Row {
+        Upgrade u;
+        const char* label;
+        bool real;
+    };
+    const auto rows = [](PlaneId id, std::initializer_list<Row> want) {
+        for (const Row& row : want) {
+            CAPTURE(row.label);
+            CHECK(std::string(upgrade_info(id, row.u).label) == row.label);
+            CHECK(upgrade_info(id, row.u).real == row.real);
+        }
+    };
+    rows(PlaneId::Hurricane1, {{Upgrade::Guns, "12 BROWNINGS (IIB)", true},
+                               {Upgrade::Engine, "100 OCTANE, 12 LB BOOST", true},
+                               {Upgrade::Fuel, "2 x 40 GAL WING TANKS", true},
+                               {Upgrade::Armour, "ARMOUR, ARMOURED SCREEN", true},
+                               {Upgrade::Bombs, "2 x 250 LB BOMBS (IIB)", true},
+                               {Upgrade::Flaps, "WING FLAPS", true}}); // from the factory
+    rows(PlaneId::Spitfire1, {{Upgrade::Guns, "20 MM CANNON (MK IB)", true},
+                              {Upgrade::Engine, "+12 LB BOOST (100 OCT)", true},
+                              {Upgrade::Fuel, "40 GAL TANK (MK II LR)", true},
+                              {Upgrade::Armour, "SEAT AND HEAD ARMOUR", true},
+                              {Upgrade::Bombs, "2 x 250 LB WING BOMBS", false},
+                              {Upgrade::Flaps, "WING FLAPS", true}}); // from the factory
+
+    // The Hurricane IIB's twelve-gun wing: each pair becomes three Brownings in its place, at
+    // three times one gun's 1,150 rounds a minute and 334 rounds.
+    const PlaneRules iib = fit(PlaneId::Hurricane1, upgrade_bit(Upgrade::Guns));
+    REQUIRE(iib.gun_count == 4);
+    int barrels = 0;
+    for (int g = 0; g < iib.gun_count; ++g) {
+        CAPTURE(g);
+        const GunSpec& gun = iib.guns[static_cast<std::size_t>(g)];
+        CHECK(gun.calibre == Calibre::Rifle);
+        CHECK(gun.mount == Mount::Fixed);
+        CHECK(gun.rpm == doctest::Approx(3450.0f));
+        CHECK(gun.rounds == 1002);
+        CHECK(gun.barrels == 3);
+        CHECK(gun.side_u ==
+              doctest::Approx(
+                  plane_type(PlaneId::Hurricane1).guns[static_cast<std::size_t>(g)].side_u));
+        barrels += gun.barrels;
+    }
+    CHECK(barrels == 12);
+    // The Spitfire IB: a 20 mm cannon with its 60-round drum for each inner pair; the outer pairs
+    // stay, with the "b" wing's 350 rounds a gun.
+    const PlaneRules ib = fit(PlaneId::Spitfire1, upgrade_bit(Upgrade::Guns));
+    REQUIRE(ib.gun_count == 4);
+    for (int g = 0; g < 2; ++g) {
+        CAPTURE(g);
+        const GunSpec& cannon = ib.guns[static_cast<std::size_t>(g)];
+        CHECK(cannon.calibre == Calibre::Cannon20);
+        CHECK(cannon.mount == Mount::Fixed);
+        CHECK(cannon.rpm == doctest::Approx(650.0f));
+        CHECK(cannon.rounds == 60);
+        CHECK(cannon.barrels == 1);
+        CHECK(cannon.side_u == doctest::Approx(g == 0 ? -5.4f : 5.4f));
+        const GunSpec& outer = ib.guns[static_cast<std::size_t>(g + 2)];
+        CHECK(outer.calibre == Calibre::Rifle);
+        CHECK(outer.rpm == doctest::Approx(2300.0f));
+        CHECK(outer.rounds == 700);
+        CHECK(outer.barrels == 2);
+        CHECK(outer.side_u == doctest::Approx(g == 0 ? -8.7f : 8.7f));
+    }
+
+    for (const PlaneId id : {PlaneId::Hurricane1, PlaneId::Spitfire1}) {
+        CAPTURE(std::string(plane_type(id).id));
+        const PlaneRules stock = fit(id, 0);
+        CHECK(stock.flight == r.planes[static_cast<std::size_t>(id)].flight);
+        const PlaneRules engine = fit(id, upgrade_bit(Upgrade::Engine));
+        CHECK(engine.flight.max_level_u_s == doctest::Approx(stock.flight.max_level_u_s * 1.10f));
+        CHECK(best_climb(engine.flight) ==
+              doctest::Approx(best_climb(stock.flight) * 1.13f).epsilon(0.03));
+        CHECK(fit(id, upgrade_bit(Upgrade::Fuel)).flight.tank_s ==
+              doctest::Approx(stock.flight.tank_s * 1.45f));
+        const PlaneRules armour = fit(id, upgrade_bit(Upgrade::Armour));
+        CHECK(armour.damage.wound_damage == doctest::Approx(stock.damage.wound_damage * 2.0f));
+        CHECK(armour.damage.leak_tank_s == doctest::Approx(stock.damage.leak_tank_s));
+        // Two 250 lb bombs.
+        const PlaneRules bombs = fit(id, upgrade_bit(Upgrade::Bombs));
+        CHECK(stock.bombs == 0);
+        CHECK(bombs.bombs == 2);
+        CHECK(bombs.bomb_lb == doctest::Approx(250.0f));
+        // Flaps from the factory, counted in their stall speeds: fitting them changes nothing.
+        CHECK(factory_flaps(id));
+        CHECK_FALSE(takes_flaps(id));
+        CHECK(stall_speed_at(fit(id, upgrade_bit(Upgrade::Flaps)).flight, 0.0f) ==
+              doctest::Approx(stock.flight.stall_u_s));
+        // The four-digit counter holds every round, with all the upgrades.
+        const PlaneRules all = fit(id, kAllUpgrades);
+        int rounds = 0;
+        for (int g = 0; g < all.gun_count; ++g) {
+            rounds += all.guns[static_cast<std::size_t>(g)].rounds;
+        }
+        CHECK(rounds <= 9999);
+    }
+}

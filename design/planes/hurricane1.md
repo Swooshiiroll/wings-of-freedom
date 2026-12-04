@@ -1,13 +1,77 @@
 # Hawker Hurricane I (`hurricane1`)
 
 Researched by `wof-plane`, dispatch 1, 2026-12-04, for #250 (`aircraft_roster.md`, the UK line,
-step 4). **Nothing here is in the game yet:** every figure, the upgrades, the colours, `size` and the
-gun offsets are proposals for the owner to approve. Numbers marked **(est.)** are estimates.
-Bracketed numbers are the sources at the end.
+step 4). The owner approved it on 2026-12-04 (Owner's decisions, below); the model was built from
+it in the second dispatch. Numbers marked **(est.)** are estimates. Bracketed numbers are the
+sources at the end.
 
 The reference drawing (not committed, `wof-plane.md`): `../WingsOfFreedom-references/hurricane1/`
 `reference.txt` and `reference.png`, at exactly 1.3 ft per u, `scale 20`, `half 16` (so dispatch 2
 uses `--views-scale 20 --views-half 16`).
+
+## Owner's decisions (2026-12-04)
+
+Approved in #250: the game values and upgrade tables below with every recommended pick, and:
+
+- **The standard:** the 1940 one (metal wings, Rotol three-blade constant-speed propeller, Merlin
+  III, 87 octane), without its back armour; **year 1938**.
+- **Stats:** top 316 mph; climb 2,610 ft/min; stall **70 mph** (counting its factory flaps); full
+  circle 17 s (est.); endurance 2.8 h (est.); one engine; HP engine 40, each wing 40, fuselage 60,
+  tail 30; hit size (`size`) **1.0** (every UK fighter, C5); no bombs as built; flaps from the
+  factory (`factory_flaps`).
+- **Guns:** the eight Brownings as **four entries, each a pair** (C1): Rifle, 2,300 rounds/min, 668
+  rounds, `barrels = 2`, at side **±5.0 u** (entries 0 and 1, the inner pairs) and **±5.9 u**
+  (entries 2 and 3). The hangar counts the barrels ("8 x .303"), the readout says ".303" (C3).
+- **Upgrades:** Guns **12 BROWNINGS (IIB)** (R): each entry three Brownings in the same place, 3,450
+  rounds/min, 1,002 rounds, `barrels = 3`; Engine **100 OCTANE, 12 LB BOOST** (R); Fuel **2 x 40 GAL
+  WING TANKS** (R); Armour **ARMOUR, ARMOURED SCREEN** (R); Bombs **2 x 250 LB BOMBS (IIB)** (R, two
+  250 lb); Flaps: from the factory.
+- **The radiator is Fuselage,** not Engine (hit zones, below).
+- **The spinner** is the game's red (`kSpinnerColour`, C4), not the period black.
+- **Paint:** the period camouflage as the default, the alternatives pictured (below) for the owner
+  to pick from.
+- **Heights and outlines** follow the reference drawing.
+
+### The model as built
+
+Transcribed from the reference's block plan at 1.3 ft per u and checked against it (`--model-views`,
+scale 20, half 16, overlaid with `tools/plane-ref/draw.ps1`): the outlines agree in all three views.
+**30.8 u across (40 ft 0 in), 24.1 u long (31 ft 4 in) and 6.6 u from the radiator to the fin top**,
+in flight with the gear up. Hits follow the blocks: the wings reach 15.38 u a side, from y 0.33 to
+6.83; the body runs from the rudder (y -12.03) to the spinner's tip (12.05), its engine zone from the
+firewall (y 7.3) forward, all of it ahead of the cockpit. `size` 1.0 and the gun offsets are as
+approved; at its true size against the P-36A's 29 x 22 u the area rule would give 1.08, for the
+owner if wanted.
+
+Changes from the plan, none of them a figure:
+
+- **The fin** is three pieces shaped to the traced outline (the plan's four boxes), the cap reaching
+  down into the piece below so it shows at every heading; **the rudder's foot** under the tail cone
+  (y -12.03 to -10.9, down to z -0.9) is added, as the outline has it. 0.44 u thick, as planned.
+- **The cowling** tapers to the nose as the outline does (planned as a box); **the spinner** is a
+  taper to a 0.25 u tip; **the keel and the radiator** are side profiles with the traced slopes;
+  **the canopy** is a sloping windscreen and a hood.
+- **The aerial mast** is left out (optional in the plan): it stood above the fin as a stray pixel.
+- **The sprite cell is double** (`model_cells` 2, as the F-22's and the bombers'): the rounded
+  wingtips reach 16.1 u from the middle, past what a fighter's 48 px cell holds at the smallest
+  sizes (a quarter and 3/8). The plane is drawn the same size; only its texture is bigger.
+
+**The paint as built** (each block one colour): Dark Earth {116, 95, 70} and Dark Green {72, 72,
+55} (BS 381C 641, the Spitfire research's value; this file's {79, 82, 65} was given as BS 381C 241)
+alternate block by block, green inboard on the starboard wing and earth on the port, with a
+patch of the other colour painted across each inner and outer panel; the cowling and nose green,
+the centre fuselage earth, the decking, rear body and fin green, the tail cone earth, the tailplane
+earth to port and green to starboard. **Underneath,** Night {40, 43, 47} under the port wing and
+the port half of the fuselage, White {230, 230, 225} under the starboard, as plates a hair under
+the blocks that stop 0.15 u short of every edge, so they never show from above; the radiator bath
+is split the same way. 51 blocks: 27 for the shape and 24 of paint (the undersides, the patches,
+the exhausts), left off the damage wireframe.
+
+**The paint pictures:** `out/agents/plane/paint-hurricane1.png` (not committed), rows (a) the
+default, (a2) Sky undersides, (b) the camouflage lightened about a third ({156, 128, 94} and {106,
+106, 82}), (c) the camouflage with the biplanes' red, white and blue bands round the body and
+spanwise along the wings, (d) silver with the bands; `paint-hurricane1-banked.png` shows (a) and
+(a2) banked, as the undersides only show in steep banks and rolls.
 
 ## Which Hurricane I to fly
 
@@ -170,6 +234,10 @@ enemy fighter's 25 HP engine fails in a fraction of a second on target.
   side hits there count as engine hits before cockpit hits (`core/hitbox.cpp`, `zone_at`).
 
 ## Open questions
+
+Dispatch 1's questions, answered on 2026-12-04 (Owner's decisions, above): the 1940 standard, 1938,
+four pairs with the ".303" label, stall 70, the estimates as proposed but `size` 1.0, the red spinner,
+12 Brownings and 100 octane. The undersides (6) and readability (8) went to the paint pictures.
 
 1. **The standard:** the 1940 Rotol Hurricane (recommended), the 1939 two-pitch one, or the early
    fabric-wing one?

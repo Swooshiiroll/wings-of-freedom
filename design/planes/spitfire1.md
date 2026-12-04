@@ -1,12 +1,80 @@
 # Supermarine Spitfire Mk I (`spitfire1`)
 
 Researched for #250 (the UK arrives, `aircraft_roster.md` phase 2): the UK line's step 5, the last
-plane of the 1931-39 page. This is `wof-plane`'s first dispatch: the specs and their sources, the
-proposed game values and upgrades, and the open questions. Nothing here is approved yet; the owner
-decides every figure. Figures marked **(est.)** are estimates, with the method given.
+plane of the 1931-39 page. `wof-plane`'s first dispatch gave the specs and their sources, the
+proposed game values and upgrades, and the open questions; the owner approved them on 2026-12-04
+(Owner's decisions, below), and the model was built in the second dispatch. Figures marked
+**(est.)** are estimates, with the method given.
 
 The reference drawing (1.3 ft per u) is local only, in
 `../WingsOfFreedom-references/spitfire1/reference.png`, with its sources listed beside it.
+
+## Owner's decisions (2026-12-04)
+
+Approved in #250: the game values and upgrade tables below with every recommended pick, and:
+
+- **The standard:** early 1940 (Merlin III, a constant-speed propeller, 87 octane, no back armour);
+  **year 1939**.
+- **Stats:** top 354 mph; climb 2,895 ft/min; stall **64 mph** (counting its factory flaps); full
+  circle **17 s** (est.); endurance 1.5 h (est.); one engine; HP engine 40, each wing 40, fuselage
+  60, tail 30; hit size (`size`) **1.0** (every UK fighter, C5); no bombs as built; flaps from the
+  factory (`factory_flaps`).
+- **Guns:** the eight Brownings as **four entries, each a pair** (C1): Rifle, 2,300 rounds/min, 600
+  rounds, `barrels = 2`; entries 0 and 1 the inner pairs at **±6.1 u**, entries 2 and 3 the outer
+  pairs at **±8.7 u**, the real places (S5). The hangar counts the barrels ("8 x .303"), the readout
+  says ".303" (C3).
+- **Upgrades:** Guns **20 MM CANNON (MK IB)** (R): entries 0 and 1 become single 20 mm cannon
+  (`Calibre::Cannon20`) at ±5.4 u, 650 rounds/min (est.), 60 rounds each, `barrels = 1`; the outer
+  pairs stay, with the "b" wing's 700 rounds a pair (est., the table below); Engine **+12 LB BOOST
+  (100 OCT)** (R); Fuel **40 GAL TANK (MK II LR)** (R); Armour **SEAT AND HEAD ARMOUR** (R); Bombs
+  **2 x 250 LB WING BOMBS** (F, kept, S6); Flaps: from the factory.
+- **The spinner** is the game's red (`kSpinnerColour`, C4).
+- **The model:** about 37 blocks for the elliptical wing (S7).
+- **Paint:** the period camouflage as the default, the alternatives pictured (below) for the owner
+  to pick from.
+- **Heights and outlines** follow the reference drawing.
+
+### The model as built
+
+Transcribed from the reference's block plan at 1.3 ft per u and checked against it (`--model-views`,
+scale 24, half 15, overlaid with `tools/plane-ref/draw.ps1`): the outlines agree in all three views.
+**28.3 u across (36 ft 10 in), 23.0 u long (29 ft 11 in) and 6.3 u from the radiator to the fin
+top**, in flight with the gear up. Hits follow the blocks: the wings reach 14.15 u a side, from y
+0.55 to 6.85 (the radiator and the oil cooler inside them); the body runs from the rudder (y -11.51)
+to the spinner's tip (11.51), its engine zone from the firewall (y 6.76) forward, all of it ahead of
+the cockpit. `size` 1.0 and the gun offsets are as approved (the area rule against the P-36A would
+give 1.01).
+
+Changes from the plan, none of them a figure:
+
+- **The chin** is two tapers following its curve (one in the plan); the front one, steep enough to
+  face you from ahead, stays in camouflage.
+- **The fin** is three pieces shaped to the traced outline, the top one reaching down to z 3.0 so it
+  shows at every heading, and **the rudder's foot** runs down to the tail cone's end (z -0.43) as
+  the outline does; all **0.4 u thick** (planned 0.3), as the other fighters' fins.
+- **The spinner** is a taper to a 0.25 u tip; **the cowling** narrows from 1.01 to 0.88 u as the top
+  view does; **the hood** rises from 2.12 at its back to 2.28 at its front.
+- **The tailwheel** is paint: too small to show at every heading, it still goes with the tail.
+- **The tailplane's root** starts at x 0.3 (0.5 planned), to meet the tail cone.
+
+**The paint as built** (each block one colour): Dark Earth {116, 95, 70} and Dark Green {72, 72,
+55} alternate block by block, green inboard on the starboard wing and earth on the port, swapping at
+each panel, with a patch of the other colour painted across the two inner panels; the cowling and
+chin green, the tank bay earth, the cockpit green, the decking earth, the tail cone green then
+earth, the fin green, the tailplane earth to port and green to starboard. **Underneath,** Night {40,
+43, 47} under the port wing and the port half of the fuselage, White {230, 230, 225} under the
+starboard, as plates a hair under the blocks that stop 0.15 u short of every edge, so they never
+show from above; the radiator is White, the oil cooler Night, the carburettor intake split. From
+above and behind a pixel of the white radiator can show beside the starboard wing root, as the real
+one hangs below the wing. **61 blocks:** 30 for the shape (the approved "about 37" was the plan's,
+which split the fuselage blocks for the undersides) and 31 of paint (the undersides, the patches,
+the exhausts, the coolers, the tailwheel), left off the damage wireframe.
+
+**The paint pictures:** `out/agents/plane/paint-spitfire1.png` (not committed), rows (a) the
+default, (a2) Sky undersides, (b) the camouflage lightened about a third ({156, 128, 94} and {106,
+106, 82}), (c) the camouflage with the biplanes' red, white and blue bands round the body and
+spanwise along the wings, (d) silver with the bands; `paint-spitfire1-banked.png` shows (a) and (a2)
+banked, as the undersides only show in steep banks and rolls.
 
 ## Which Spitfire I
 
@@ -162,6 +230,11 @@ The block plan is in the reference drawing, with every block's Part:
   and Dark Green from block to block in the "A" pattern.
 
 ## Open questions
+
+Dispatch 1's questions, answered on 2026-12-04 (Owner's decisions, above): four pairs (C1), the
+real gun places, early 1940, 1939, stall 64, turn 17 s, the cannon upgrade and the field-mod bombs
+kept, the red spinner, about 37 blocks. The undersides (9) and the colours over the farmland (11)
+went to the paint pictures.
 
 1. **The eight guns.** `kMaxGuns` is 4 and each `GunSpec` is one gun. Proposed: four entries,
    each standing for a pair, at twice the rate (2,300 rounds/min) and twice the rounds (600). The

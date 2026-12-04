@@ -19,12 +19,13 @@ Approved in #250: the game values and upgrade tables below with every recommende
   400 rounds, 1,140 rounds/min [13]; Engine **MERCURY IX ENGINE** (F); Fuel **BELLY TANK** (F);
   Armour **SEAT ARMOUR PLATE** (F); Bombs **4 x 20 LB BOMBS** (R); Flaps **WING FLAPS** (F).
 - **The hub** is the game's red (`kSpinnerColour`).
-- **Paint:** picked from pictures (`out/agents/plane/paint-gauntlet2.png`). The model is built in
-  the default: silver with No. 74 Squadron's yellow band and black dogteeth along the fuselage and
-  across the top wing, the dogteeth as alternating yellow and black blocks, the fuselage band
-  running straight through where the roundel was; no roundels, fin flashes, serials or codes.
-  Dope {196, 200, 206}, cowling and nose `kSilverDark`, collector ring {150, 104, 64}, yellow
-  {232, 190, 40}, struts {140, 144, 150}.
+- **Paint,** picked from the pictures (`out/agents/plane/paint-gauntlet2.png`, row c2), the same
+  for all three biplanes: **silver, with red, white and blue bands** round the rear fuselage and
+  spanwise along the top wing in the band's place, red in front; no squadron band, dogteeth,
+  roundels, fin flashes, serials or codes. Three bands 0.8 u long from y -0.4 back, a hair proud of
+  the fuselage; three stripes 0.8 u wide from y 6.25 back to 3.85, out to x 9.6 each side. Dope
+  {196, 200, 206}, cowling and nose `kSilverDark`, collector ring {150, 104, 64}, struts
+  {140, 144, 150}, red {196, 36, 40}, white {236, 236, 232}, blue {40, 62, 152}.
 - **Heights and outlines** follow the reference drawing.
 
 ### The model as built
@@ -40,8 +41,8 @@ along the traced front-view lines (x 2.45 at the hub, 1.05 at the fuselage). The
 legs at x 2.32-2.58 stood ahead of the lower wing's leading edge, hanging in the air beside the
 fuselage.
 
-At the game's sizes the band reads: the fuselage band (1.45 u deep) and the wing band (1.5 u) are a
-pixel or two, the dogteeth a yellow and black dashed band.
+The model was first built with No. 74 Squadron's yellow band and black dogteeth; with the bands
+(above) the tail cone is one block again, as the dogteeth no longer split it.
 
 ### Camouflage (for the paint picture)
 
@@ -58,10 +59,8 @@ pixel or two, the dogteeth a yellow and black dashed band.
 
 ### Still open after the model
 
-1. **The paint scheme,** from the picture: the default dogteeth, the plain yellow band with black
-   edges (row a2), camouflage, or silver with red, white and blue bands (rows c and c2 show two
-   readings of "across the top wing": chordwise where the roundels were, or spanwise in the band's
-   place).
+1. ~~The paint scheme~~: silver with the red, white and blue bands spanwise in the band's place
+   (row c2), owner 2026-12-04 (Paint, above).
 2. **`aircraft_roster.md`** still gives the Gauntlet II as 1935; the approved year is 1936 (the
    main session's file).
 
