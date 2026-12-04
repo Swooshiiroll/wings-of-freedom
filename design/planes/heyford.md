@@ -2,9 +2,74 @@
 
 The UK's early raider (`aircraft_roster.md`, Bombers; issue #250), researched for the `wof-plane`
 flow's first dispatch on 2026-12-04. It raids; it isn't flown by the player. Figures marked
-**(est.)** are estimates where no source gives one; every figure here is the owner's to approve.
-The reference drawing and the images it was traced from are local, in
-`../WingsOfFreedom-references/heyford/` (not committed).
+**(est.)** are estimates where no source gives one. The owner approved them on 2026-12-04 (Owner's
+decisions, below), and the model was built from the reference in the second dispatch. The reference
+drawing and the images it was traced from are local, in `../WingsOfFreedom-references/heyford/`
+(not committed).
+
+## Owner's decisions (2026-12-04)
+
+Approved in #250: the game values below, with these picks (Y1-Y7):
+
+- **The mark:** the **Mk IA**, **year 1933** (Y1); the name "Handley Page Heyford".
+- **Stats:** top 142 mph; cruise 115; climb 700 ft/min; stall 55 (est.); full circle **28 s**
+  (Y6); endurance 8.0 h (est.); pitch rate 30, as every bomber; 2 engines; hit size (`size`)
+  **2.0**; raids **up to 12,000 ft** (Y4); HP engine 45, each wing 75, fuselage 120, tail 45 (the
+  early bombers'); no upgrades.
+- **Guns:** **three gunners firing** (Y3): Lewis .303 (`Calibre::Rifle`) in the Nose, Dorsal and
+  Ventral mounts, **700 rounds/min** (Y5), 582 rounds each (est., six 97-round drums).
+- **Bombs:** **10 × 250 lb** (Y2), the UK's 250 lb GP bomb.
+- **The model:** the dustbin turret drawn **lowered** (Y7); the gunners' heads as `Cockpit` blocks
+  and their rings as `Fuselage`, as on the B-6A (gunners aren't model parts); the game's red spinner
+  on each engine (C4), not bare hubs.
+- **Paint:** NIVO dark grey-green overall, no markings (Colours, below); its alternatives pictured
+  for the owner (The paint pictures, below).
+- **Not yet in the UK's bombers:** the main session switches the UK on (`bombers_of`,
+  `bomber_line`).
+
+### The model as built
+
+`heyford_model()` in `core/fighter.cpp`, transcribed from the reference's block plan at exactly
+1.3 ft per u and checked against it (`--model-views --plane heyford --views-scale 14 --views-half
+32`, overlaid with `tools/plane-ref/draw.ps1`; `R/views.png`, `R/check.png`): the outlines agree in
+all three views. **57.7 u across (75 ft 0 in), 44.6 u long (58 ft 0 in) and 15.9 u from the wheels
+to the fin tops**, level. Two sprite cells wide (`model_cells`), as every bomber.
+
+- **The blocks (56):** the fuselage in five pieces (the nose tapering to the gunner's ring, the
+  cockpit section, the section under the wing reaching up to its underside, the middle, the rear
+  fuselage tapering to the tail); the upper wing and its rounded tip each side (0.5 u of dihedral),
+  the lower wing from the bomb cells out and its tip (1.0 u); one interplane strut pair a side at x
+  ±20.7, sloping back with the stagger; each Kestrel nacelle (a box, its nose, the red spinner, the
+  tail tapering up and in) with its radiator under it; the leg, the spat (two side profiles, rounded
+  at the front) and the wheel under each engine; the thick centre section of the lower wing (the
+  bomb cells, deeper at the front) on a V of keel struts; the windscreen and the pilot's head; the
+  nose and dorsal gun rings with the gunners' heads; the dustbin, lowered; the tailplane (its middle,
+  outer panels and rounded tips), the twin fins with their lower fins, and the tail wheel on its
+  strut.
+- **Changes from the plan,** none of them a figure: **the fins and lower fins are 0.6 u thick**
+  (0.5 planned, the same middle at x ±4.85): at 0.5 they drop out of the sprite seen from straight
+  ahead or behind. The nose's windscreen, the pilot's head and the nose gunner's head start a little
+  lower (z 1.6 and 1.3) to sit on the tapering nose; **the tail wheel and its strut are paint** (too
+  small to show at every heading), and the struts, legs and keel struts lean as traced (paint, off
+  the damage wireframe, like the biplanes' struts).
+- **The paint as built:** NIVO {64, 71, 53} on everything painted; a darker shade {48, 54, 40} on the
+  radiators and the gun rings; the game's dark {44, 44, 42} on the struts, legs and tyres; glass on
+  the windscreen; leather on the heads; the red spinners (`kSpinnerColour`).
+- **Hits follow the blocks:** the wings reach 28.85 u a side, from y 1.65 (the lower wing's
+  trailing edge) to 11.35; the engines are out on the wings, from x 5.85 to 7.95 (so
+  `engines_inboard` is false: a round over a nacelle hits that engine); the body runs from the
+  tailplane's trailing edge (y -22.3) to the nose (22.3), with crew places (`Cockpit`, pilot hits
+  from the side) at the pilot (y 15.2-17.9), the nose gunner (20.0-21.8) and the dorsal gunner (-2.5
+  to -0.6), as the B-6A has for its rear gunner; it has no engine zone in the nose.
+- **`size` 2.0** as approved; its span (57.7 u) is the B-6A's (58 u). Its guns have no side
+  offsets (gunners).
+
+**The paint pictures:** `out/agents/plane/paint-heyford.png` (not committed): headings 0, 56, 90,
+135 and 225 at the 1080p medium zoom over the farmland, beside the Do 23G, He 111B, He 51B, Ar 65E
+and Bf 109B, in rows (a) NIVO as built, (b) NIVO lightened about a third ({90, 100, 75}), (c) NIVO
+with the UK's red, white and blue bands across each upper wing (chordwise, x 22.35 to 25.65,
+outboard of the interplane struts) and round the rear fuselage (from y -7.0 back). Nothing of (b)
+or (c) is in the source.
 
 **The plane:** a twin-engined biplane night bomber with two Rolls-Royce Kestrel V-12s. Its
 fuselage hangs from the underside of the upper wing, and the engines are slung under the upper
@@ -112,7 +177,9 @@ markings.
 
 ## Game values (proposed)
 
-A new plane: `planes.cpp` has nothing for it yet, so every value is the owner's to approve.
+A new plane: `planes.cpp` had nothing for it, so every value was the owner's to approve. All
+approved as proposed (Owner's decisions, above), the name as "Handley Page Heyford"; they are in
+`planes.cpp` now.
 
 | `PlaneType` field | Game today | Proposed | Source or how |
 |---|---|---|---|
@@ -155,6 +222,10 @@ the upper wing 13.1 u, and wheels to the fin tops 15.9 u (level). The B-6A is ab
 origin is on the centreline at the middle of the length, with z 0 at the middle of the fuselage.
 
 ## Open questions
+
+Dispatch 1's questions, answered on 2026-12-04 (Owner's decisions, above): the Mk IA, 1933, six
+drums (582 rounds), 700 rounds/min, ten 250 lb bombs, three gunners, up to 12,000 ft, 28 s, the
+dustbin lowered, NIVO as given (10: its lightened shade is pictured), the heads as `Cockpit`.
 
 1. **The mark:** the Mk IA (recommended: its performance is published) or the Mk III (the most
    numerous; about 150 mph, est.)?

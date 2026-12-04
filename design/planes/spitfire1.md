@@ -30,8 +30,12 @@ Approved in #250: the game values and upgrade tables below with every recommende
   **2 x 250 LB WING BOMBS** (F, kept, S6); Flaps: from the factory.
 - **The spinner** is the game's red (`kSpinnerColour`, C4).
 - **The model:** about 37 blocks for the elliptical wing (S7).
-- **Paint:** the period camouflage as the default, the alternatives pictured (below) for the owner
-  to pick from.
+- **Paint** (picked from the paint pictures, 2026-12-04): the **true 1940 camouflage**, Dark Earth
+  and Dark Green as built (not lightened), one Dark Green {72, 72, 55} (BS 381C 641) for the
+  Spitfire and the Hurricane; **Sky undersides** (not black and white); and the UK's **red, white
+  and blue bands**: across each wing, running front to back (chordwise, so they look vertical when
+  the plane flies up the screen), where the roundels would be, and round the rear fuselage like the
+  biplanes'. The red spinner stays.
 - **Heights and outlines** follow the reference drawing.
 
 ### The model as built
@@ -61,20 +65,26 @@ Changes from the plan, none of them a figure:
 55} alternate block by block, green inboard on the starboard wing and earth on the port, swapping at
 each panel, with a patch of the other colour painted across the two inner panels; the cowling and
 chin green, the tank bay earth, the cockpit green, the decking earth, the tail cone green then
-earth, the fin green, the tailplane earth to port and green to starboard. **Underneath,** Night {40,
-43, 47} under the port wing and the port half of the fuselage, White {230, 230, 225} under the
-starboard, as plates a hair under the blocks that stop 0.15 u short of every edge, so they never
-show from above; the radiator is White, the oil cooler Night, the carburettor intake split. From
-above and behind a pixel of the white radiator can show beside the starboard wing root, as the real
-one hangs below the wing. **61 blocks:** 30 for the shape (the approved "about 37" was the plan's,
-which split the fuselage blocks for the undersides) and 31 of paint (the undersides, the patches,
-the exhausts, the coolers, the tailwheel), left off the damage wireframe.
+earth, the fin green, the tailplane earth to port and green to starboard. **Underneath, Sky** {187,
+201, 165} (BS 381C 210) under both wings and the fuselage, as plates a hair under the blocks that
+stop 0.15 u short of every edge, so they never show from above; the radiator, the oil cooler and
+the carburettor intake Sky too. From above and behind a pixel of the radiator can show beside the
+starboard wing root, as the real one hangs below the wing. **The bands** (the biplanes' red, white
+and blue): three round the tail cone from y -2.8 back, red in front, each 0.8 u long, reaching 0.08
+u under it so the Sky plate doesn't cut them; and three across the top of each wing's second panel,
+red inboard, each 1.1 u wide (3.3 u together, about a 49-56 in roundel's width), from x 7.2 to 10.5,
+over the outer guns where the roundel would be (its exact place wasn't researched: a little past
+halfway out). At the full sprite size, level, all three wing-band colours show at every one of the
+32 headings (a unit test checks it). **63 blocks:** 30 for the shape (the approved "about 37" was
+the plan's, which split the fuselage blocks for the undersides) and 33 of paint (the undersides, the
+patches, the exhausts, the coolers, the tailwheel, the bands), left off the damage wireframe.
 
 **The paint pictures:** `out/agents/plane/paint-spitfire1.png` (not committed), rows (a) the
-default, (a2) Sky undersides, (b) the camouflage lightened about a third ({156, 128, 94} and {106,
-106, 82}), (c) the camouflage with the biplanes' red, white and blue bands round the body and
-spanwise along the wings, (d) silver with the bands; `paint-spitfire1-banked.png` shows (a) and (a2)
-banked, as the undersides only show in steep banks and rolls.
+period default as first built (Night and White undersides), (a2) Sky undersides, (b) the camouflage
+lightened about a third ({156, 128, 94} and {106, 106, 82}), (c) the camouflage with the biplanes'
+red, white and blue bands round the body and spanwise along the wings, (d) silver with the bands;
+`paint-spitfire1-banked.png` shows (a) and (a2) banked. The owner's pick combines (a), (a2) and the
+bands, with the wing bands chordwise.
 
 ## Which Spitfire I
 
@@ -234,7 +244,8 @@ The block plan is in the reference drawing, with every block's Part:
 Dispatch 1's questions, answered on 2026-12-04 (Owner's decisions, above): four pairs (C1), the
 real gun places, early 1940, 1939, stall 64, turn 17 s, the cannon upgrade and the field-mod bombs
 kept, the red spinner, about 37 blocks. The undersides (9) and the colours over the farmland (11)
-went to the paint pictures.
+went to the paint pictures, and the owner picked from them on 2026-12-04: Sky undersides, the
+camouflage true, and the red, white and blue bands.
 
 1. **The eight guns.** `kMaxGuns` is 4 and each `GunSpec` is one gun. Proposed: four entries,
    each standing for a pair, at twice the rate (2,300 rounds/min) and twice the rounds (600). The

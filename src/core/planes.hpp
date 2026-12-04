@@ -62,9 +62,11 @@ enum class ModelId : std::uint8_t {
     Gauntlet,
     Gladiator,
     Hurricane,
-    Spitfire
+    Spitfire,
+    Heyford,
+    Blenheim
 };
-inline constexpr int kModels = 16;
+inline constexpr int kModels = 18;
 
 // The planes in the roster, in order (Body::type).
 enum class PlaneId : std::uint8_t {
@@ -84,9 +86,12 @@ enum class PlaneId : std::uint8_t {
     Gauntlet2,
     Gladiator1,
     Hurricane1,
-    Spitfire1
+    Spitfire1,
+    // The UK's bombers (#250); not in its bombers until the UK is switched on.
+    Heyford,
+    Blenheim1
 };
-inline constexpr int kPlaneTypes = 16;
+inline constexpr int kPlaneTypes = 18;
 
 // One real aircraft: its real stats, and how it's armed, built and drawn.
 struct PlaneType {

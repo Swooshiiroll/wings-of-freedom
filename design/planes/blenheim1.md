@@ -2,11 +2,81 @@
 
 The UK's later raider (#250, `aircraft_roster.md` phase 2): it takes over from the Heyford as the
 B-10B and the He 111B-2 take over from the B-6A and the Do 23G (`flight.md`, Bombers). It raids;
-it isn't flown. Researched by `wof-plane`, dispatch 1 (2026-12-04). **Nothing here is approved
-yet:** every figure in "Game values (proposed)" is the owner's to decide.
+it isn't flown. Researched by `wof-plane`, dispatch 1 (2026-12-04); the owner approved it on
+2026-12-04 (Owner's decisions, below), and the model was built in the second dispatch.
 
 The reference drawing is local, not committed: `../WingsOfFreedom-references/blenheim1/reference.png`
 (drawn from `reference.txt` there, at `--views-scale 12 --views-half 26`).
+
+## Owner's decisions (2026-12-04)
+
+Approved in #250: the game values below, with these picks (B1-B6):
+
+- **Stats:** year 1937; top **285 mph** (B3); cruise 200; climb 1,540 ft/min; stall **85 mph**
+  (B4, the measured true stall); full circle 30 s (est.); endurance 5.6 h (est.); pitch rate 30, as
+  every bomber; 2 engines; hit size (`size`) **2.0** (B5); raids up to 15,000 ft; HP engine 60,
+  each wing 100, fuselage 160, tail 60 (the later bombers', the code's 60 for the tail); no
+  upgrades.
+- **The gunner:** a **Vickers K** (`Calibre::Rifle`) in the Dorsal mount, 950 rounds/min, 400
+  rounds (B2). Hits go only to the gunners a plane carries (`DamageParams::gunner_at`, the main
+  session's change): the Blenheim's nose and ventral places take none.
+- **The fixed gun:** the pilot's Browning in the port wing **in its data only** (B1):
+  `Mount::Fixed`, Rifle, 1,140 rounds/min, 400 rounds (est.), side -9.5 u (est.). Raiders never fire
+  fixed guns (a raider's pilot holds its course and never presses fire), so it changes nothing.
+- **Bombs:** **4 × 250 lb** (B6), the UK's 250 lb GP bomb.
+- **The model:** the game's red hub on each engine (C4), not bare hubs.
+- **Paint:** Dark Earth and Dark Green above, Night below and a third of the way up the fuselage
+  sides, no markings (Colours, below); its alternatives pictured for the owner.
+- **Not yet in the UK's bombers:** the main session switches the UK on (open question 10).
+
+### The model as built
+
+`blenheim_model()` in `core/fighter.cpp`, transcribed from the reference's block plan at exactly
+1.3 ft per u and checked against it (`--model-views --plane blenheim1 --views-scale 12
+--views-half 26`, overlaid with `tools/plane-ref/draw.ps1`; `R/views.png`, `R/check.png`): the
+outlines agree in all three views. **43.3 u across (56 ft 4 in), 30.6 u long (39 ft 9 in) and 8.6 u
+from the belly to the fin top**, level. Two sprite cells wide (`model_cells`), as every bomber.
+
+- **The blocks (51):** the glazed nose and its tip; the fuselage in three pieces (ahead of the wing,
+  behind it, and the rear fuselage with its belly rising to the tail), each split a third of the way
+  up its sides; the turret's dome (two crossed boxes read round) and its gun; the fin with its sloped
+  leading edge, the rudder and its rounded top, and the lobe under the tail; each wing as three
+  tapered panels (the centre section, the outer wing with its dihedral, the tip) with a Night plate
+  under each and a patch of the other colour on the two inner ones; each Mercury as a ringed cowling
+  (two crossed boxes), the dark engine face and the red hub, the fairing over the wing narrowing to a
+  point at mid-chord, and the gear bay under the wing back to the trailing edge; the tailplane and
+  its rounded tip each side.
+- **Changes from the plan,** none of them a figure:
+  - **The turret's dome is `Cockpit`** (glass), and its gun `Fuselage`, not the plan's
+    `DorsalGunner`: gunners aren't model parts (`core/body.hpp`; a block of a gunner's part would
+    never be drawn). The B-10B's rear glazing is `Cockpit` too.
+  - **The fuselage** is three pieces, not a box and a belly: its underside rises from y 3 to the tail
+    as the outline does.
+  - **The nacelle** is four pieces (the fairing in two, narrowing to its point, and the gear bay in
+    two); **the rudder** is three (its rounded top a hair thinner where it overlaps the piece below,
+    so their sides don't share a plane); **the rear fuselage** ends 0.55 u either side at the rudder,
+    as the top view's outline (0.4 planned).
+  - **The hubs** sit in front of a dark engine face, inside the cowling's front.
+- **The paint as built** (each block one colour): Dark Earth {116, 95, 70} and Dark Green {72, 72,
+  55}, the fighters' values: the fuselage earth ahead of the wing, green behind it, earth again on
+  the rear fuselage; the fin and rudder green; the cowlings earth and the fairings over the wing
+  green; the centre section earth to port and green to starboard, swapping at each panel; the
+  tailplane earth to port and green to starboard. **Night** {40, 43, 47} on the lower third of the
+  fuselage all along (paint: its outline from above is the upper piece's), under every wing panel
+  (plates stopping 0.15 u short of the edges) and on the gear bays. Glass on the nose and the dome.
+- **Hits follow the blocks:** the wings reach 21.67 u a side, from y 1.5 to 10.35; the engines are
+  out on the wings, from x 4.3 to 7.7 (`engines_inboard` false); the body runs from the rudder (y
+  -15.28) to the nose (15.29), with crew places (`Cockpit`, pilot hits from the side) in the glazed
+  nose (y 10.0-15.8) and at the turret (-1.8 to 1.4); it has no engine zone in the nose.
+- **`size` 2.0** as approved (the md's alternative by span was 1.6). The fixed gun's -9.5 u sits on
+  the port wing's leading edge, outboard of the engine (x -7.7), as the research placed it.
+
+**The paint pictures:** `out/agents/plane/paint-blenheim1.png` (not committed): headings 0, 56, 90,
+135 and 225 at the 1080p medium zoom over the farmland, beside the Do 23G, He 111B, He 51B, Ar 65E
+and Bf 109B, in rows (a) the camouflage as built, (b) lightened about a third ({156, 128, 94} and
+{106, 106, 82}, as the fighters' pictures), (c) as built with the UK's red, white and blue bands
+across each wing (chordwise, on the outer wing from x 11.35 to 14.65) and round the rear fuselage
+(from y -4.0 back). Nothing of (b) or (c) is in the source.
 
 ## The variant
 
@@ -72,8 +142,8 @@ the green vanishes over the fields in a `--shot`, lift it a little, as the Bf 10
 
 ## Game values (proposed)
 
-A new plane: `planes.cpp` has no entry for it yet, so the game's column is empty and every row is
-the owner's to approve. Game units from the scale (`planes.md`): 0.641 u/s per mph, turn × 4.44,
+A new plane: `planes.cpp` had no entry for it, so every row was the owner's to approve. All were
+approved as proposed (Owner's decisions, above), and they are in `planes.cpp` now. Game units from the scale (`planes.md`): 0.641 u/s per mph, turn × 4.44,
 0.00636 u/s per ft/min, 266.67 s of tank per hour.
 
 | `PlaneType` field | Proposed | In game units | Basis |
@@ -158,6 +228,11 @@ The fixed gun sits in the port wing's leading edge at about x -9.5 (est.: "outbo
 engine" [7]; no drawing shows its exact place).
 
 ## Open questions
+
+Dispatch 1's questions, answered on 2026-12-04 (Owner's decisions, above): the fixed gun in its
+data only (1), the main session's gunner hits (2), the Vickers K (3), 285 mph (4), stall 85 (5),
+size 2.0 (6), the tail's 60 HP (7), 4 × 250 lb (8), the red hubs (9). The wiring (10) is the main
+session's.
 
 1. **The fixed forward gun.** The game's bombers have only gunners. A `Mount::Fixed` gun on a raider
    would never fire: `fire_gunners` skips fixed guns, and a raider's AI holds its course and never

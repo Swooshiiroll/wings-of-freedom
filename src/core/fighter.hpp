@@ -61,7 +61,7 @@ struct Block {
 // The UK's first fighters (#250), each built from its reference drawing at 1.3 ft per u
 // (design/planes/<id>.md), with no national markings: the Hawker Fury I, Gloster Gauntlet II and
 // Gloster Gladiator I biplanes in silver with red, white and blue bands; the Hawker Hurricane I and
-// Supermarine Spitfire I in the RAF's camouflage of 1940, black and white underneath.
+// Supermarine Spitfire I in the RAF's camouflage of 1940 over Sky, with the same bands.
 [[nodiscard]] std::vector<Block> fury_model();
 [[nodiscard]] std::vector<Block> gauntlet_model();
 [[nodiscard]] std::vector<Block> gladiator_model();
@@ -81,12 +81,19 @@ struct Block {
 [[nodiscard]] std::vector<Block> b10_model();
 [[nodiscard]] std::vector<Block> he111_model();
 
+// The UK's bombers (#250), each built from its reference drawing at 1.3 ft per u
+// (design/planes/<id>.md), with no national markings: the Handley Page Heyford biplane in NIVO
+// dark grey-green, and the Bristol Blenheim I in Dark Earth and Dark Green over Night.
+[[nodiscard]] std::vector<Block> heyford_model();
+[[nodiscard]] std::vector<Block> blenheim_model();
+
 // A model's sprite cell, in fighter cells: bombers need twice the width, and so do the F-22 and the
 // Hurricane at their true sizes (the Hurricane's rounded wingtips reach 16.1 u from its middle,
 // past what a fighter's cell holds at the smallest sizes, a quarter and 3/8).
 [[nodiscard]] constexpr int model_cells(ModelId id) noexcept {
     return id == ModelId::B6 || id == ModelId::Do23 || id == ModelId::B10 || id == ModelId::He111 ||
-                   id == ModelId::F22 || id == ModelId::Hurricane
+                   id == ModelId::Heyford || id == ModelId::Blenheim || id == ModelId::F22 ||
+                   id == ModelId::Hurricane
                ? 2
                : 1;
 }

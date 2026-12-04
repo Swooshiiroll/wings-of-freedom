@@ -179,7 +179,7 @@ Then the monoplanes, each flown to the standard its research recommends:
 | Guns | 8 × Browning .303 in the wings, 334 rounds each [42], 1,150 rounds/min [49] | 8 × Browning .303 in the wings, 300 rounds each [45], 1,150 rounds/min [49] |
 | Bombs | none (an upgrade) | none (an upgrade) |
 | Flaps | from the factory [44] | from the factory [45] |
-| Colours | Dark Earth and Dark Green, Night under the port side and White under the starboard | the same |
+| Colours | Dark Earth and Dark Green over Sky, with red, white and blue bands | the same |
 
 Their game values (from the scale):
 
@@ -197,9 +197,59 @@ Their game values (from the scale):
 - **Hit size 1.0 and fighter HP**, the red spinner, as the biplanes.
 - **The Hurricane is the widest fighter** (30.8 u, its real 40 ft): its sprites take a double cell,
   as the F-22's do.
-- **The paint** is picked from pictures (owner, 2026-12-04): the models are built in the period
-  camouflage, and the alternatives (Sky undersides, the camouflage lightened, the red, white and
-  blue bands on it, or silver with them) are shown in `out/agents/plane/paint-<id>.png`.
+- **The paint**, picked from pictures (owner, 2026-12-04): the **true 1940 camouflage**, Dark Earth
+  {116, 95, 70} and Dark Green {72, 72, 55} (BS 381C 641, one green for both) as built, not
+  lightened; **Sky** {187, 201, 165} underneath (BS 381C 210, from June 1940 [62]); and the UK's
+  **red, white and blue bands**: three across each wing, running front to back where the roundel
+  would be (red inboard, 1.1 u each), and three round the rear fuselage like the biplanes'. No
+  national markings; the red spinner stays.
+
+### The UK's bombers (#250)
+
+The owner approved them on 2026-12-04; each plane's research, sources and decisions are in
+`design/planes/<id>.md`. They join the UK's bombers (`bombers_of`, `bomber_line`) when the UK is
+switched on: the Heyford flies the first raids, the Blenheim I takes over from wave 9.
+
+| | Handley Page Heyford IA (`heyford`) | Bristol Blenheim I (`blenheim1`) |
+|---|---|---|
+| Nation, role | UK, early bomber | UK, later bomber |
+| In service | 1933 (No. 99 Squadron, November 1933) [50][51] | 1937 (No. 114 Squadron, March 1937) [57] |
+| Top speed | 142 mph at 13,000 ft [50][53] | 285 mph at 15,000 ft [56][58] |
+| Cruise | 115 mph [51][53] | 200 mph [58] |
+| Climb | 700 ft/min [52] | 1,540 ft/min [58] |
+| Stall | 55 mph (est., from the B-6A's wing loading) | 85 mph, flaps up (84.5 mph measured at 11,400 lb [60]) |
+| Full circle (real) | 28 s (est.) | 30 s (est.) |
+| Endurance | 8.0 h (est., 920 mi at 115 mph [51]) | 5.6 h (est., 1,125 mi [56][58] at 200 mph) |
+| Engines | 2 | 2 |
+| Guns | 3 × Lewis .303: nose, dorsal and the ventral "dustbin" [50][51], 700 rounds/min [54], 582 rounds each (est., six 97-round drums) | 1 × Vickers K .303 in the dorsal turret, 950 rounds/min, 400 rounds [61]; the pilot's fixed Browning in the port wing (1,140 rounds/min, 400 rounds est.) in its data only: raiders never fire fixed guns |
+| Bombs | 10 × 250 lb (2,500 lb [50]) | 4 × 250 lb (1,000 lb [56][57][61]) |
+| Raid height | up to 12,000 ft (ceiling 21,000 ft [50]) | up to 15,000 ft (ceiling 27,280 ft [59]) |
+| Crew | pilot, 3 gunners | pilot, 1 gunner |
+| Colours | NIVO dark grey-green overall [55] | Dark Earth and Dark Green over Night |
+
+Their game values (from the scale):
+
+| | Heyford | Blenheim I |
+|---|---|---|
+| Top speed (u/s) | 91 | 183 |
+| Cruise (u/s) | 74 | 128 |
+| Best climb (u/s) | 4.5 | 9.8 |
+| Stall (u/s) | 35 | 54 |
+| Turn rate at best turn speed | 57°/s | 53°/s |
+| Tank at full throttle | 2,133 s | 1,493 s |
+| Pitch rate | 30°/s | 30°/s |
+
+- **Hit size 2.0**, as every bomber; the Heyford the early bombers' HP (engines 45, each wing 75,
+  fuselage 120, tail 45), the Blenheim I the later ones' (60, 100, 160, 60). No upgrades.
+- **Gunners:** hits go only to the gunners a plane carries: the Blenheim I's nose and ventral places
+  take none.
+- **The models,** at exactly 1.3 ft per u, two sprite cells wide: the Heyford 57.7 × 44.6 u (its
+  dustbin lowered, the gunners' heads as `Cockpit` blocks, as on the B-6A), the Blenheim I 43.3 ×
+  30.6 u. The game's red spinner on each engine.
+- **The paint:** the Heyford NIVO {64, 71, 53} overall, the Blenheim I Dark Earth and Dark Green over
+  Night {40, 43, 47}, Night a third of the way up its fuselage sides; no markings. The alternatives
+  (lightened about a third, or with the red, white and blue bands) are pictured in
+  `out/agents/plane/paint-<id>.png` for the owner.
 
 ### Damage (`flight.md`, Damage, per plane)
 
@@ -465,6 +515,19 @@ open list for the other nations and the later eras.
 47. [Warbirds Resource Group: Supermarine Spitfire](https://warbirdsresourcegroup.org/BARC/spitfire.html)
 48. [RAF Jever: Spitfire Mk II Pilot's Notes, stalling speeds](https://www.rafjever.org/spitfirepic047.htm)
 49. [Wikipedia: M1919 Browning machine gun](https://en.wikipedia.org/wiki/M1919_Browning_machine_gun) (the British .303 Mk II: 1,150 rounds/min)
+50. [Wikipedia: Handley Page Heyford](https://en.wikipedia.org/wiki/Handley_Page_Heyford) (Mk IA data from Thetford, *Aircraft of the Royal Air Force 1918-57*)
+51. [HistoryOfWar: Handley Page Heyford](https://www.historyofwar.org/articles/weapons_heyford.html)
+52. [Aviation History: The Handley Page Heyford](https://www.aviation-history.com/handleypage/heyford.htm)
+53. [Aviadejavu: Handley Page Heyford](https://aviadejavu.ru/Site/Crafts/Craft21858.htm) (extracts from Flight, 1933-1941)
+54. [British Empire: RAF Lewis Mk III machine gun](https://www.britishempire.co.uk/forces/rafarmaments/machineguns/rafmachinegunlewis3.htm)
+55. [Wikipedia: NIVO](https://en.wikipedia.org/wiki/NIVO)
+56. [BAE Systems Heritage: Bristol 142M Blenheim I](https://www.baesystems.com/heritage/page/bristol-142m-blenheim-i)
+57. [Wikipedia: Bristol Blenheim](https://en.wikipedia.org/wiki/Bristol_Blenheim)
+58. [Aviation of World War II: Bristol Blenheim Mk I](https://airpages.ru/eng/uk/blenh1.shtml)
+59. [HistoryOfWar: Bristol Blenheim, production and performance figures](https://www.historyofwar.org/articles/weapons_bristol_blenheim_stats.html)
+60. [G. E. Pringle, Stalling Tests on a Blenheim, ARC R&M 1966 (1939), Cranfield AERADE](https://aerade.cranfield.ac.uk/handle/1826.2/1443)
+61. [211 Squadron: Blenheim armament](https://211squadron.org/blenheim_armament.html) (from AP 1530A Vol I, 1937)
+62. [Dinger's Aviation Pages: black and white undersides](https://dingeraviation.net/articles/blackandwhite.htm) (Sky ordered for the fighters' undersides on 6 June 1940)
 
 ## The secret plane: F-22A Raptor
 

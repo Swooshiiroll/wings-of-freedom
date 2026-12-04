@@ -466,7 +466,7 @@ fighters can catch them (owner, 2026-11-27).
 
 | | Waves 3 and 6 | Wave 9 on | Toughness (engine / wing / fuselage / tail) |
 |---|---|---|---|
-| US | Keystone B-6A (cruise 103 mph) | Martin B-10B (193 mph) | 45 / 75 / 120 / 30, then 60 / 100 / 160 / 60 |
+| US | Keystone B-6A (cruise 103 mph) | Martin B-10B (193 mph) | 45 / 75 / 120 / 45, then 60 / 100 / 160 / 60 |
 | Germany | Dornier Do 23G (130 mph) | Heinkel He 111B-2 (229 mph) | the same |
 
 - **Every 3rd wave** brings a formation: **a pair** at wave 3, **a V of three** at wave 6, **five**

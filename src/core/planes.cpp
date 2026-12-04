@@ -417,6 +417,63 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      60.0f,
      30.0f,
      ModelId::Spitfire},
+    // Handley Page Heyford IA, UK bomber, 1933 (biplane): three Lewis .303s at 700 rounds a minute
+    // in the nose, dorsal and ventral "dustbin" places, six 97-round drums each (est.); ten 250 lb
+    // bombs; the early bombers' toughness (design/planes/heyford.md, owner 2026-12-04).
+    {"heyford",
+     "Handley Page Heyford",
+     Nation::UK,
+     Role::Bomber,
+     1933,
+     142.0f,
+     700.0f,
+     55.0f, // est., from the B-6A's wing loading
+     28.0f,
+     8.0f,
+     30.0f,
+     2,
+     {{{Calibre::Rifle, 700.0f, 582, 0.0f, Mount::Nose},
+       {Calibre::Rifle, 700.0f, 582, 0.0f, Mount::Dorsal},
+       {Calibre::Rifle, 700.0f, 582, 0.0f, Mount::Ventral}}},
+     3,
+     250.0f,
+     10,
+     45.0f,
+     75.0f,
+     120.0f,
+     45.0f,
+     ModelId::Heyford,
+     115.0f,
+     2.0f,
+     12000.0f},
+    // Bristol Blenheim I, UK bomber, 1937: one gunner, a Vickers K at 950 rounds a minute in the
+    // dorsal turret; the pilot's fixed Browning in the port wing is carried as data only (raiders
+    // never fire fixed guns); four 250 lb bombs (design/planes/blenheim1.md, owner 2026-12-04).
+    {"blenheim1",
+     "Bristol Blenheim I",
+     Nation::UK,
+     Role::Bomber,
+     1937,
+     285.0f,
+     1540.0f,
+     85.0f, // the measured true stall, flaps up
+     30.0f,
+     5.6f,
+     30.0f,
+     2,
+     {{{Calibre::Rifle, 1140.0f, 400, -9.5f, Mount::Fixed},
+       {Calibre::Rifle, 950.0f, 400, 0.0f, Mount::Dorsal}}},
+     2,
+     250.0f,
+     4,
+     60.0f,
+     100.0f,
+     160.0f,
+     60.0f,
+     ModelId::Blenheim,
+     200.0f,
+     2.0f,
+     15000.0f},
 }};
 
 // The lines (design/aircraft_roster.md), in order of the year each plane entered service.

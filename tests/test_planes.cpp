@@ -501,3 +501,218 @@ TEST_CASE("The Hurricane and Spitfire carry the owner's approved figures (#250)"
     CHECK(line_step(PlaneId::Hurricane1) == -1);
     CHECK(line_step(PlaneId::Spitfire1) == -1);
 }
+
+TEST_CASE("The UK's bombers carry the owner's approved figures (#250)") {
+    struct Approved {
+        PlaneId id;
+        const char* key;
+        const char* name;
+        ModelId model;
+        int year;
+        float top_mph;
+        float cruise_mph;
+        float climb_fpm;
+        float stall_mph;
+        float turn_s;
+        float endurance_h;
+        float raid_top_ft;
+        std::array<float, 4> hp; // engine, each wing, fuselage, tail
+        int bombs;               // of 250 lb
+        int gunners;
+        int gunner_at; // which: bit 0 nose, 1 dorsal, 2 ventral
+    };
+    // design/planes/heyford.md and blenheim1.md, owner 2026-12-04: the Heyford IA of 1933 with the
+    // early bombers' toughness, the Blenheim I with the later ones'.
+    for (const Approved& a : {Approved{PlaneId::Heyford,
+                                       "heyford",
+                                       "Handley Page Heyford",
+                                       ModelId::Heyford,
+                                       1933,
+                                       142.0f,
+                                       115.0f,
+                                       700.0f,
+                                       55.0f,
+                                       28.0f,
+                                       8.0f,
+                                       12000.0f,
+                                       {45.0f, 75.0f, 120.0f, 45.0f},
+                                       10,
+                                       3,
+                                       0b111},
+                              Approved{PlaneId::Blenheim1,
+                                       "blenheim1",
+                                       "Bristol Blenheim I",
+                                       ModelId::Blenheim,
+                                       1937,
+                                       285.0f,
+                                       200.0f,
+                                       1540.0f,
+                                       85.0f,
+                                       30.0f,
+                                       5.6f,
+                                       15000.0f,
+                                       {60.0f, 100.0f, 160.0f, 60.0f},
+                                       4,
+                                       1,
+                                       0b010}}) {
+        const PlaneType& t = plane_type(a.id);
+        CAPTURE(a.key);
+        PlaneId found = PlaneId::P26A;
+        CHECK(find_plane(a.key, found));
+        CHECK(found == a.id);
+        CHECK(std::string(t.name) == a.name);
+        CHECK(t.nation == Nation::UK);
+        CHECK(t.role == Role::Bomber);
+        CHECK(t.model == a.model);
+        CHECK(t.year == a.year);
+        CHECK(t.top_mph == doctest::Approx(a.top_mph));
+        CHECK(t.cruise_mph == doctest::Approx(a.cruise_mph));
+        CHECK(t.climb_fpm == doctest::Approx(a.climb_fpm));
+        CHECK(t.stall_mph == doctest::Approx(a.stall_mph));
+        CHECK(t.turn_s == doctest::Approx(a.turn_s));
+        CHECK(t.endurance_h == doctest::Approx(a.endurance_h));
+        CHECK(t.pitch_rate_deg_s == doctest::Approx(30.0f)); // every bomber's
+        CHECK(t.engines == 2);
+        CHECK(t.size == doctest::Approx(2.0f));
+        CHECK(t.raid_top_ft == doctest::Approx(a.raid_top_ft));
+        CHECK(t.ceiling_ft == doctest::Approx(0.0f));
+        CHECK(t.engine_hp == doctest::Approx(a.hp[0]));
+        CHECK(t.wing_hp == doctest::Approx(a.hp[1]));
+        CHECK(t.fuselage_hp == doctest::Approx(a.hp[2]));
+        CHECK(t.tail_hp == doctest::Approx(a.hp[3]));
+        CHECK(t.bomb_lb == doctest::Approx(250.0f));
+        CHECK(t.bombs == a.bombs);
+        CHECK_FALSE(t.jet);
+        CHECK_FALSE(t.secret);
+        CHECK(t.panel == PanelKind::PreWar);
+        // In the air: both engines, its HP and bombs, and only the gunners it carries.
+        const Rules rules;
+        const Body b = new_plane(rules, a.id, 0.0f, 0.0f, 0.0f);
+        const DamageParams& d = plane_of(rules, b).damage;
+        CHECK(b.damage.engines == 2);
+        CHECK(b.damage.engine == doctest::Approx(a.hp[0]));
+        CHECK(b.damage.engine2 == doctest::Approx(a.hp[0]));
+        CHECK(b.damage.fuselage == doctest::Approx(a.hp[2]));
+        CHECK(b.loadout.bombs == a.bombs);
+        CHECK(d.gunners == a.gunners);
+        CHECK(d.gunner_at == a.gunner_at);
+        CHECK_FALSE(d.engines_inboard); // out on the wings
+        // Its game values from the scale.
+        const FlightParams& f = rules.planes[static_cast<std::size_t>(a.id)].flight;
+        CHECK(f.max_level_u_s == doctest::Approx(a.top_mph * 0.641f).epsilon(0.01));
+        CHECK(f.turn_rate_deg_s == doctest::Approx(360.0f / a.turn_s * 4.44f).epsilon(0.01));
+        CHECK(f.pitch_rate_deg_s == doctest::Approx(30.0f));
+    }
+    // The Heyford's three Lewis guns, 700 rounds a minute, six 97-round drums each (est.).
+    const PlaneType& heyford = plane_type(PlaneId::Heyford);
+    REQUIRE(heyford.gun_count == 3);
+    const std::array<Mount, 3> mounts{Mount::Nose, Mount::Dorsal, Mount::Ventral};
+    for (int g = 0; g < 3; ++g) {
+        CHECK(heyford.guns[static_cast<std::size_t>(g)] ==
+              GunSpec{Calibre::Rifle, 700.0f, 582, 0.0f, mounts[static_cast<std::size_t>(g)], 1});
+    }
+    // The Blenheim I's Vickers K in the dorsal turret, and the pilot's fixed Browning in the port
+    // wing, carried as data only.
+    const PlaneType& blenheim = plane_type(PlaneId::Blenheim1);
+    REQUIRE(blenheim.gun_count == 2);
+    CHECK(blenheim.guns[0] == GunSpec{Calibre::Rifle, 1140.0f, 400, -9.5f, Mount::Fixed, 1});
+    CHECK(blenheim.guns[1] == GunSpec{Calibre::Rifle, 950.0f, 400, 0.0f, Mount::Dorsal, 1});
+    // Neither is among the UK's bombers yet: the main session switches the UK on.
+    CHECK(bomber_line(Nation::UK).empty());
+    CHECK(bombers_of(Nation::UK).early != PlaneId::Heyford);
+    CHECK(bombers_of(Nation::UK).later != PlaneId::Blenheim1);
+}
+
+namespace {
+// A raider heading north, holding its course, with a player beside it at (dx, dy, dz).
+World raid_with(const Rules& r, PlaneId bomber, float dx, float dy, float dz) {
+    World w;
+    Body player = new_plane(r, PlaneId::P26A, 5000.0f + dx, 5000.0f + dy, 0.0f);
+    player.z = 200.0f + dz;
+    player.speed_u_s = 84.0f;
+    player.throttle = 0.36f;
+    Body raider = new_plane(r, bomber, 5000.0f, 5000.0f, 0.0f);
+    raider.z = 200.0f;
+    raider.speed_u_s = 84.0f;
+    w.bodies = {player, raider};
+    Pilot pilot = new_pilot(1, Style::Turn, Skill{0.0f, 0.15f}, w.rng);
+    pilot.duty = Duty::Bomb;
+    pilot.course_deg = 0.0f;
+    pilot.height_u = 200.0f;
+    pilot.cruise_u_s = 84.0f;
+    w.pilots = {pilot};
+    return w;
+}
+
+std::array<int, 3> fired_after(World& w, const Rules& r, float seconds) {
+    for (int i = 0; i < static_cast<int>(std::lround(seconds * kTicksPerSecond)); ++i) {
+        step(w, std::vector<InputCommand>{InputCommand{}}, r);
+    }
+    const auto& g = w.bodies[1].loadout.guns;
+    return {g[0].fired, g[1].fired, g[2].fired};
+}
+} // namespace
+
+TEST_CASE("The Heyford's three gunners each fire in their own arc") {
+    const Rules r;
+    {
+        World w = raid_with(r, PlaneId::Heyford, 0.0f, 80.0f, 0.0f); // ahead: the nose gun
+        const auto f = fired_after(w, r, 1.0f);
+        CHECK(f[0] > 0);
+        CHECK(f[1] == 0);
+        CHECK(f[2] == 0);
+    }
+    {
+        World w = raid_with(r, PlaneId::Heyford, 0.0f, -80.0f, 30.0f); // behind, above: dorsal
+        const auto f = fired_after(w, r, 2.0f);
+        CHECK(f[0] == 0);
+        CHECK(f[1] > 0);
+        CHECK(f[2] == 0);
+    }
+    {
+        World w = raid_with(r, PlaneId::Heyford, 0.0f, -80.0f, -30.0f); // behind, below: ventral
+        const auto f = fired_after(w, r, 2.0f);
+        CHECK(f[0] == 0);
+        CHECK(f[1] == 0);
+        CHECK(f[2] > 0);
+    }
+}
+
+TEST_CASE("A Blenheim I raider never fires its fixed wing gun; its one gunner fires aft") {
+    const Rules r;
+    for (const float dz : {0.0f, 30.0f}) {
+        // Dead ahead and in range of the fixed gun, level or a little above: nothing fires, as a
+        // raider holds its course and never presses fire, and it has no nose gunner.
+        CAPTURE(dz);
+        World w = raid_with(r, PlaneId::Blenheim1, -9.5f, 60.0f, dz); // in line with it
+        const auto f = fired_after(w, r, 3.0f);
+        CHECK(f[0] == 0);
+        CHECK(f[1] == 0);
+        CHECK(w.bodies[1].loadout.guns[0].rounds == 400);
+        CHECK(std::none_of(w.rounds.begin(), w.rounds.end(),
+                           [](const Round& round) { return round.owner == 1; }));
+    }
+    // Behind and above: the dorsal gunner's Vickers K, and still never the fixed gun.
+    World w = raid_with(r, PlaneId::Blenheim1, 0.0f, -80.0f, 30.0f);
+    const auto f = fired_after(w, r, 2.0f);
+    CHECK(f[0] == 0);
+    CHECK(f[1] > 0);
+}
+
+TEST_CASE("Hits on a Blenheim I go to its dorsal gunner only, never a nose or ventral one") {
+    const Rules r;
+    const Body b = new_plane(r, PlaneId::Blenheim1, 0.0f, 0.0f, 0.0f);
+    const DamageParams& d = plane_of(r, b).damage;
+    REQUIRE(d.gunners == 1);
+    Rng rng(11);
+    std::array<int, kParts> hits{};
+    for (int i = 0; i < 20000; ++i) {
+        for (const HitFrom from : {HitFrom::Ahead, HitFrom::Behind}) {
+            ++hits[static_cast<std::size_t>(strike_part(b, {Zone::Body, false}, from, d, rng))];
+        }
+    }
+    CHECK(hits[static_cast<std::size_t>(Part::NoseGunner)] == 0);
+    CHECK(hits[static_cast<std::size_t>(Part::VentralGunner)] == 0);
+    CHECK(static_cast<float>(hits[static_cast<std::size_t>(Part::DorsalGunner)]) / 200.0f ==
+          doctest::Approx(8.0f).epsilon(0.1)); // of the hits from behind
+}
