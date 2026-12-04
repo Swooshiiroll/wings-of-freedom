@@ -23,9 +23,10 @@ Approved in #250: the game values below, with these picks (Y1-Y7):
   and their rings as `Fuselage`, as on the B-6A (gunners aren't model parts); the game's red spinner
   on each engine (C4), not bare hubs.
 - **Paint: row (c) of the paint pictures** (picked after they were made): NIVO dark grey-green
-  overall as built (Colours, below), with the UK's **red, white and blue bands** across each upper
-  wing, running front to back where the roundels would be, and round the rear fuselage, as the
-  Hurricane and Spitfire wear them. No national markings; the red spinners stay.
+  overall as built (Colours, below), with the UK's **red, white and blue bands** round the rear
+  fuselage. No national markings; the red spinners stay. **Bands on the fuselage only** (owner,
+  2026-12-04, for all seven UK planes): row (c)'s bands across the upper wings are gone, the wings
+  plain NIVO again.
 - **The UK's early raider** (`bombers_of`, `bomber_line`): it flies the first raids; the Blenheim I
   takes over from wave 9.
 
@@ -37,7 +38,7 @@ Approved in #250: the game values below, with these picks (Y1-Y7):
 all three views. **57.7 u across (75 ft 0 in), 44.6 u long (58 ft 0 in) and 15.9 u from the wheels
 to the fin tops**, level. Two sprite cells wide (`model_cells`), as every bomber.
 
-- **The blocks (65: 56 for the shape and its details, 9 of bands):** the fuselage in five pieces (the nose tapering to the gunner's ring, the
+- **The blocks (59: 56 for the shape and its details, 3 of bands):** the fuselage in five pieces (the nose tapering to the gunner's ring, the
   cockpit section, the section under the wing reaching up to its underside, the middle, the rear
   fuselage tapering to the tail); the upper wing and its rounded tip each side (0.5 u of dihedral),
   the lower wing from the bomb cells out and its tip (1.0 u); one interplane strut pair a side at x
@@ -57,12 +58,11 @@ to the fin tops**, level. Two sprite cells wide (`model_cells`), as every bomber
 - **The paint as built:** NIVO {64, 71, 53} on everything painted; a darker shade {48, 54, 40} on the
   radiators and the gun rings; the game's dark {44, 44, 42} on the struts, legs and tyres; glass on
   the windscreen; leather on the heads; the red spinners (`kSpinnerColour`). **The bands** (the
-  fighters' red {196, 36, 40}, white {236, 236, 232} and blue {40, 62, 152}), all paint, off the
-  damage wireframe: three stripes across the top of each upper wing, red inboard, each 1.1 u wide,
-  from x 22.35 to 25.65 (outboard of the interplane struts; the roundel's real place wasn't
-  researched), and three rings round the rear fuselage from y -7.0 back, red in front, each 0.8 u
-  long. At the full sprite size, level, all three wing-band colours show at every one of the 32
-  headings (a unit test checks it).
+  fighters' red {196, 36, 40}, white {236, 236, 232} and blue {40, 62, 152}), paint, off the
+  damage wireframe: three rings round the rear fuselage from y -7.0 back, red in front, each 0.8 u
+  long. Nothing on the wings (row (c)'s stripes across the upper wings, x 22.35 to 25.65, were taken
+  off on 2026-12-04). At the full sprite size, level, all three ring colours show whenever the
+  plane flies across the screen; flying up or down it one drops out (white at north, red at south).
 - **Hits follow the blocks:** the wings reach 28.85 u a side, from y 1.65 (the lower wing's
   trailing edge) to 11.35; the engines are out on the wings, from x 5.85 to 7.95 (so
   `engines_inboard` is false: a round over a nacelle hits that engine); the body runs from the
@@ -77,7 +77,8 @@ to the fin tops**, level. Two sprite cells wide (`model_cells`), as every bomber
 and Bf 109B, in rows (a) NIVO as built, (b) NIVO lightened about a third ({90, 100, 75}), (c) NIVO
 with the UK's red, white and blue bands across each upper wing (chordwise, x 22.35 to 25.65,
 outboard of the interplane struts) and round the rear fuselage (from y -7.0 back). The owner picked
-(c), now the model's paint; nothing of (b) is in the source.
+(c), then kept only its bands round the fuselage; nothing of (b) is in the source. All seven UK
+planes in their final paint: `out/agents/plane/paint-uk-fuselage.png`.
 
 **The plane:** a twin-engined biplane night bomber with two Rolls-Royce Kestrel V-12s. Its
 fuselage hangs from the underside of the upper wing, and the engines are slung under the upper

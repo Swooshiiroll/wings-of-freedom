@@ -60,8 +60,8 @@ struct Block {
 
 // The UK's first fighters (#250), each built from its reference drawing at 1.3 ft per u
 // (design/planes/<id>.md), with no national markings: the Hawker Fury I, Gloster Gauntlet II and
-// Gloster Gladiator I biplanes in silver with red, white and blue bands; the Hawker Hurricane I and
-// Supermarine Spitfire I in the RAF's camouflage of 1940 over Sky, with the same bands.
+// Gloster Gladiator I biplanes in silver; the Hawker Hurricane I and Supermarine Spitfire I in the
+// RAF's camouflage of 1940 over Sky; each with red, white and blue bands round the rear fuselage.
 [[nodiscard]] std::vector<Block> fury_model();
 [[nodiscard]] std::vector<Block> gauntlet_model();
 [[nodiscard]] std::vector<Block> gladiator_model();
@@ -84,7 +84,7 @@ struct Block {
 // The UK's bombers (#250), each built from its reference drawing at 1.3 ft per u
 // (design/planes/<id>.md), with no national markings: the Handley Page Heyford biplane in NIVO
 // dark grey-green, and the Bristol Blenheim I in Dark Earth and Dark Green over Night, both with
-// the UK's red, white and blue bands across the wings and round the rear fuselage.
+// the UK's red, white and blue bands round the rear fuselage.
 [[nodiscard]] std::vector<Block> heyford_model();
 [[nodiscard]] std::vector<Block> blenheim_model();
 

@@ -803,46 +803,6 @@ TEST_CASE("The UK's biplanes: each side's two wings and struts are one part, mir
     }
 }
 
-TEST_CASE("The UK biplanes' red, white and blue bands are paint: off the damage wireframe, and "
-          "seen in flight") {
-    for (const ModelId id : kUkModels) {
-        CAPTURE(static_cast<int>(id));
-        const auto m = plane_model(id);
-        std::vector<Block> structure;
-        std::vector<Rgb8> colours;
-        int bars = 0;
-        for (const Block& b : m) {
-            if (!b.detail) {
-                structure.push_back(b);
-            }
-            if (b.detail && bright(b.colour)) {
-                ++bars;
-                if (std::none_of(colours.begin(), colours.end(),
-                                 [&b](Rgb8 c) { return c == b.colour; })) {
-                    colours.push_back(b.colour);
-                }
-            }
-        }
-        // Three bands round the body and three stripes along each side of the top wing, the
-        // red and the blue bright (owner, 2026-12-04: no squadron's colours any more).
-        CHECK(bars == 6);
-        CHECK(colours.size() == 2u);
-        CHECK(top_wireframe(m).size() == top_wireframe(structure).size());
-        // Some of the bars show, from every side.
-        int shown = 0;
-        for (int h = 0; h < 8; ++h) {
-            const Sprite s = plane(m, static_cast<float>(h) * 45.0f, 0.0f, 0.0f);
-            for (const auto block : s.block) {
-                shown += block >= 0 && m[static_cast<std::size_t>(block)].detail &&
-                                 bright(m[static_cast<std::size_t>(block)].colour)
-                             ? 1
-                             : 0;
-            }
-        }
-        CHECK(shown > 16);
-    }
-}
-
 TEST_CASE("Hits on the UK's biplanes follow their models: span, wings and nose") {
     for (const ModelId id : kUkModels) {
         CAPTURE(static_cast<int>(id));
@@ -979,65 +939,6 @@ TEST_CASE("The Hurricane and Spitfire: the true 1940 camouflage above, Sky under
     }
 }
 
-TEST_CASE("The Hurricane and Spitfire wear the UK's bands round the rear fuselage and across each "
-          "wing, and the wing bands show at every heading") {
-    for (const ModelId id : kUkMonoplanes) {
-        CAPTURE(static_cast<int>(id));
-        const auto m = plane_model(id);
-        int rings = 0;
-        int stripes = 0;
-        for (const Block& b : m) {
-            if (!band(b)) {
-                continue;
-            }
-            if (!on_wing(b)) {
-                CHECK(b.part == Part::Tail); // they go with the tail
-                ++rings;
-                continue;
-            }
-            // Running front to back, where the roundel would be: across the chord, narrow
-            // along the span.
-            float x0 = 100.0f;
-            float x1 = -100.0f;
-            float y0 = 100.0f;
-            float y1 = -100.0f;
-            for (const Vec3& c : b.corners) {
-                x0 = std::min(x0, std::abs(c.x));
-                x1 = std::max(x1, std::abs(c.x));
-                y0 = std::min(y0, c.y);
-                y1 = std::max(y1, c.y);
-            }
-            CHECK(x1 - x0 == doctest::Approx(1.1f));
-            CHECK(y1 - y0 > 3.0f);
-            ++stripes;
-        }
-        CHECK(rings == 3);
-        CHECK(stripes == 6);
-        // Level, at full size (the 1080p medium zoom's art), the wings show all three colours of
-        // their bands at every one of the 32 headings.
-        for (int h = 0; h < 32; ++h) {
-            CAPTURE(h);
-            const Sprite s = plane(m, static_cast<float>(h) * 11.25f, 0.0f, 0.0f);
-            std::array<int, 3> seen{};
-            for (const auto block : s.block) {
-                if (block < 0) {
-                    continue;
-                }
-                const Block& b = m[static_cast<std::size_t>(block)];
-                if (band(b) && on_wing(b)) {
-                    const std::size_t colour = white(b.colour)           ? 1u
-                                               : b.colour.r > b.colour.b ? 0u
-                                                                         : 2u;
-                    ++seen[colour];
-                }
-            }
-            CHECK(seen[0] > 0);
-            CHECK(seen[1] > 0);
-            CHECK(seen[2] > 0);
-        }
-    }
-}
-
 TEST_CASE("Hits on the Hurricane and Spitfire follow their models, and their radiators aren't "
           "engine hits") {
     for (const ModelId id : kUkMonoplanes) {
@@ -1148,71 +1049,6 @@ TEST_CASE("The UK's bombers: their engines are out on the wings, and hits follow
     }
 }
 
-TEST_CASE("The UK's bombers wear the UK's bands round the rear fuselage and across each wing, and "
-          "the wing bands show at every heading") {
-    for (const ModelId id : kUkBombers) {
-        CAPTURE(static_cast<int>(id));
-        const auto m = plane_model(id);
-        int rings = 0;
-        int stripes = 0;
-        float lowest = 100.0f; // the stripes' lowest point: on the Heyford's upper wing
-        for (const Block& b : m) {
-            if (!band(b)) {
-                continue;
-            }
-            if (!on_wing(b)) {
-                CHECK(b.part == Part::Tail); // they go with the tail
-                ++rings;
-                continue;
-            }
-            // Running front to back, where the roundel would be: across the chord, narrow along
-            // the span.
-            float x0 = 100.0f;
-            float x1 = -100.0f;
-            float y0 = 100.0f;
-            float y1 = -100.0f;
-            for (const Vec3& c : b.corners) {
-                x0 = std::min(x0, std::abs(c.x));
-                x1 = std::max(x1, std::abs(c.x));
-                y0 = std::min(y0, c.y);
-                y1 = std::max(y1, c.y);
-                lowest = std::min(lowest, c.z);
-            }
-            CHECK(x1 - x0 == doctest::Approx(1.1f));
-            CHECK(y1 - y0 > 3.0f);
-            ++stripes;
-        }
-        CHECK(rings == 3);
-        CHECK(stripes == 6);
-        if (id == ModelId::Heyford) {
-            CHECK(lowest > 3.0f); // on the upper wing, not the lower
-        }
-        // Level, at full size, the wings show all three colours of their bands at every one of the
-        // 32 headings.
-        for (int h = 0; h < 32; ++h) {
-            CAPTURE(h);
-            const Sprite s = render_model(m, Pose{static_cast<float>(h) * 11.25f, 0.0f, 0.0f},
-                                          kBomberCell, kBomberCell, 48.0f, 48.0f);
-            std::array<int, 3> seen{};
-            for (const auto block : s.block) {
-                if (block < 0) {
-                    continue;
-                }
-                const Block& b = m[static_cast<std::size_t>(block)];
-                if (band(b) && on_wing(b)) {
-                    const std::size_t colour = white(b.colour)           ? 1u
-                                               : b.colour.r > b.colour.b ? 0u
-                                                                         : 2u;
-                    ++seen[colour];
-                }
-            }
-            CHECK(seen[0] > 0);
-            CHECK(seen[1] > 0);
-            CHECK(seen[2] > 0);
-        }
-    }
-}
-
 TEST_CASE("The Heyford is NIVO all over, with the UK's bands and the game's red spinners") {
     const auto m = plane_model(ModelId::Heyford);
     std::vector<Block> structure;
@@ -1296,4 +1132,67 @@ TEST_CASE("The Blenheim I: Dark Earth and Dark Green above, Night below and a th
     };
     CHECK(night(colour_at(-7.5f, -0.35f)));
     CHECK(colour_at(-7.5f, 1.2f) == kDarkEarth);
+}
+
+namespace {
+constexpr std::array<ModelId, 7> kUkPlanes{
+    ModelId::Fury,     ModelId::Gauntlet, ModelId::Gladiator, ModelId::Hurricane,
+    ModelId::Spitfire, ModelId::Heyford,  ModelId::Blenheim};
+constexpr Rgb8 kUkRed{196, 36, 40};
+constexpr Rgb8 kUkWhite{236, 236, 232};
+constexpr Rgb8 kUkBlue{40, 62, 152};
+} // namespace
+
+TEST_CASE(
+    "Every UK plane wears its red, white and blue bands on the fuselage only, and they show at "
+    "every heading") {
+    for (const ModelId id : kUkPlanes) {
+        CAPTURE(static_cast<int>(id));
+        const auto m = plane_model(id);
+        // Three rings round the rear fuselage, red in front, paint that goes with the tail (owner,
+        // 2026-12-04: the British colours on the fuselage only).
+        std::vector<Rgb8> rings;
+        std::vector<Block> structure;
+        for (const Block& b : m) {
+            const bool rwb = b.colour == kUkRed || b.colour == kUkWhite || b.colour == kUkBlue;
+            if (rwb) {
+                CHECK(b.detail);
+                CHECK(b.part == Part::Tail);
+                rings.push_back(b.colour);
+            }
+            CHECK_FALSE((on_wing(b) && (rwb || band(b)))); // nothing of them on the wings
+            if (!b.detail) {
+                structure.push_back(b);
+            }
+        }
+        CHECK(rings == std::vector<Rgb8>{kUkRed, kUkWhite, kUkBlue});
+        CHECK(top_wireframe(m).size() == top_wireframe(structure).size());
+        // Level, at full size (the 1080p medium zoom's art), some of them show at every one of the
+        // 32 headings, and all three whenever the plane flies across the screen (22.5 to 135
+        // degrees, and 225 to 337.5). Flying up or down the screen each 0.8 u ring is under a
+        // pixel tall, and one or two colours drop out (an open question for the owner).
+        const int cell = kCell * model_cells(id);
+        const float mid = static_cast<float>(cell) * 0.5f;
+        for (int h = 0; h < 32; ++h) {
+            CAPTURE(h);
+            const Sprite s = render_model(m, Pose{static_cast<float>(h) * 11.25f, 0.0f, 0.0f}, cell,
+                                          cell, mid, mid);
+            std::array<int, 3> seen{};
+            for (const auto block : s.block) {
+                if (block < 0) {
+                    continue;
+                }
+                const Rgb8 c = m[static_cast<std::size_t>(block)].colour;
+                seen[0] += c == kUkRed ? 1 : 0;
+                seen[1] += c == kUkWhite ? 1 : 0;
+                seen[2] += c == kUkBlue ? 1 : 0;
+            }
+            CHECK(seen[0] + seen[1] + seen[2] > 0);
+            if ((h >= 2 && h <= 12) || (h >= 20 && h <= 30)) {
+                CHECK(seen[0] > 0);
+                CHECK(seen[1] > 0);
+                CHECK(seen[2] > 0);
+            }
+        }
+    }
 }

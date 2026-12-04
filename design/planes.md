@@ -147,7 +147,7 @@ The owner approved them on 2026-12-04; each plane's research, sources and decisi
 | Guns | 2 × Vickers .303, synchronised, 600 each [35], 850 rounds/min [40] | 2 × Vickers .303, synchronised, 600 each [37], 850 rounds/min [40] | 2 × Vickers .303 (600 each, 850 rounds/min [40]) and 2 × Lewis under the lower wings (one 97-round drum, about 800 rounds/min [41]) [38][39] |
 | Bombs | none (an upgrade) | none (an upgrade) | none (an upgrade) |
 | Flaps | none (an upgrade) | none (an upgrade) | from the factory [38] |
-| Colours | silver, red, white and blue bands | silver, red, white and blue bands | silver, red, white and blue bands |
+| Colours | silver, red, white and blue bands round the fuselage | the same | the same |
 
 Their game values (from the scale):
 
@@ -163,7 +163,8 @@ Their game values (from the scale):
   the game's red spinner.
 - **The paint**, picked from pictures (owner, 2026-12-04, row c2 of
   `out/agents/plane/paint-<id>.png`): silver with red, white and blue bands round the rear fuselage
-  and spanwise along the top wing, where the squadrons' bars were. No national markings.
+  (three, red in front, 0.8 u each). **On the fuselage only** (owner, 2026-12-04, for all seven UK
+  planes): the stripes first put along the top wing are gone. No national markings.
 
 Then the monoplanes, each flown to the standard its research recommends:
 
@@ -179,7 +180,7 @@ Then the monoplanes, each flown to the standard its research recommends:
 | Guns | 8 × Browning .303 in the wings, 334 rounds each [42], 1,150 rounds/min [49] | 8 × Browning .303 in the wings, 300 rounds each [45], 1,150 rounds/min [49] |
 | Bombs | none (an upgrade) | none (an upgrade) |
 | Flaps | from the factory [44] | from the factory [45] |
-| Colours | Dark Earth and Dark Green over Sky, with red, white and blue bands | the same |
+| Colours | Dark Earth and Dark Green over Sky, red, white and blue bands round the fuselage | the same |
 
 Their game values (from the scale):
 
@@ -200,8 +201,8 @@ Their game values (from the scale):
 - **The paint**, picked from pictures (owner, 2026-12-04): the **true 1940 camouflage**, Dark Earth
   {116, 95, 70} and Dark Green {72, 72, 55} (BS 381C 641, one green for both) as built, not
   lightened; **Sky** {187, 201, 165} underneath (BS 381C 210, from June 1940 [62]); and the UK's
-  **red, white and blue bands**: three across each wing, running front to back where the roundel
-  would be (red inboard, 1.1 u each), and three round the rear fuselage like the biplanes'. No
+  **red, white and blue bands round the rear fuselage**, three like the biplanes', **on the
+  fuselage only** (owner, 2026-12-04: the chordwise bands first put across the wings are gone). No
   national markings; the red spinner stays.
 
 ### The UK's bombers (#250)
@@ -225,7 +226,7 @@ the Heyford flies the first raids, the Blenheim I takes over from wave 9.
 | Bombs | 10 × 250 lb (2,500 lb [50]) | 4 × 250 lb (1,000 lb [56][57][61]) |
 | Raid height | up to 12,000 ft (ceiling 21,000 ft [50]) | up to 15,000 ft (ceiling 27,280 ft [59]) |
 | Crew | pilot, 3 gunners | pilot, 1 gunner |
-| Colours | NIVO dark grey-green overall [55], with red, white and blue bands | Dark Earth and Dark Green over Night, with red, white and blue bands |
+| Colours | NIVO dark grey-green overall [55], red, white and blue bands round the fuselage | Dark Earth and Dark Green over Night, red, white and blue bands round the fuselage |
 
 Their game values (from the scale):
 
@@ -249,10 +250,9 @@ Their game values (from the scale):
 - **The paint**, picked from pictures (owner, 2026-12-04, row c of
   `out/agents/plane/paint-<id>.png`): the true period colours, the Heyford NIVO {64, 71, 53}
   overall and the Blenheim I Dark Earth and Dark Green over Night {40, 43, 47} (Night a third of
-  the way up its fuselage sides), each with the UK's **red, white and blue bands**: three across
-  each (upper) wing, running front to back where the roundel would be (red inboard, 1.1 u each:
-  the Heyford's outboard of its interplane struts, the Blenheim's mid-way along its outer wing),
-  and three round the rear fuselage. No national markings; the red spinners and hubs stay.
+  the way up its fuselage sides), each with the UK's **red, white and blue bands** round the rear
+  fuselage, three like the fighters', **on the fuselage only** (owner, 2026-12-04: row c's bands
+  across the wings are gone). No national markings; the red spinners and hubs stay.
 
 ### Damage (`flight.md`, Damage, per plane)
 

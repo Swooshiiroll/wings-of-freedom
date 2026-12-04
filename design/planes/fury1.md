@@ -21,10 +21,11 @@ Approved in #250: the game values and upgrade tables below with every recommende
   **WING FLAPS** (F).
 - **The spinner** is the game's red (`kSpinnerColour`), not a flight colour.
 - **Paint,** picked from the pictures (`out/agents/plane/paint-fury1.png`, row c2), the same for
-  all three biplanes: **silver, with red, white and blue bands** round the rear fuselage and
-  spanwise along the top wing in the bars' place, red in front; no squadron bars, wheel discs,
+  all three biplanes: **silver, with red, white and blue bands** round the rear fuselage (and at
+  first spanwise along the top wing in the bars' place), red in front; no squadron bars, wheel discs,
   roundels, fin flashes, serials or codes. Three bands 0.8 u long from y -2.8 back, a hair proud of
-  the fuselage; three stripes 0.8 u wide from y 5.2 back to 2.8, out to x 7.44 each side. Dope
+  the fuselage. **Bands on the fuselage only** (owner, 2026-12-04, for all seven UK planes): the
+  stripes along the top wing are gone, the wing plain silver again. Dope
   {196, 200, 206}, polished metal {226, 229, 232}, struts {140, 144, 150}, red {196, 36, 40}, white
   {236, 236, 232}, blue {40, 62, 152}.
 - **Heights and outlines** follow the reference drawing.
@@ -40,8 +41,7 @@ u a side, from y 0.12 to 5.95; the body runs from the rudder (y -10.2) to the sp
 Three changes from the plan, each so the sprite reads (no figure changes):
 
 - **The wing slabs are 0.8 u thick** (planned 0.44 and 0.42), on the real wings' mid-surfaces: the
-  thin ones broke up edge-on in banked poses, which is why the other biplanes use 0.8. The
-  stripes sit on the new top surface (z 3.1).
+  thin ones broke up edge-on in banked poses, which is why the other biplanes use 0.8.
 - **The fin and rudder are 0.4 u thick** (planned 0.22), as on the other fighters: the thin rudder
   dropped out of the sprite seen from nearly ahead or behind.
 - **The N struts lean** out and forward along the traced lines (from x 6.42 on the lower wing to

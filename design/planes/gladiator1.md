@@ -23,10 +23,11 @@ Approved in #250: the game values and upgrade tables below with every recommende
   Flaps: from the factory.
 - **The spinner** is the game's red (`kSpinnerColour`).
 - **Paint,** picked from the pictures (`out/agents/plane/paint-gladiator1.png`, row c2), the same
-  for all three biplanes: **silver, with red, white and blue bands** round the rear fuselage and
-  spanwise along the top wing in the bars' place, red in front; no squadron bars, wheel discs,
+  for all three biplanes: **silver, with red, white and blue bands** round the rear fuselage (and at
+  first spanwise along the top wing in the bars' place), red in front; no squadron bars, wheel discs,
   roundels, fin flashes, serials or codes. Three bands 0.8 u long from y -1.2 back, a hair proud of
-  the fuselage; three stripes 0.8 u wide from y 6.46 back to 4.06, out to x 7.5 each side. Dope
+  the fuselage. **Bands on the fuselage only** (owner, 2026-12-04, for all seven UK planes): the
+  stripes along the top wing are gone, the wing plain silver again. Dope
   {196, 200, 206}, cowling `kSilverDark`, collector ring {150, 104, 64}, struts and tyres `kDark`,
   red {196, 36, 40}, white {236, 236, 232}, blue {40, 62, 152}.
 - **Heights and outlines** follow the reference drawing.
@@ -265,7 +266,7 @@ edge-on), centred on the real wing's mid-surface.
 | T6 rudder top | Tail | ±0.2 | -9.7..-8.3 | 3.0..3.69 | |
 | P1 squadron bar | Fuselage | on F1's side | -1.0..4.1 | -0.4..0.6 | paint, three bands (see Colours); replaced by the red, white and blue bands (owner, 2026-12-04) |
 | P2 bar tail | Tail | on T1's side | -4.0..-1.0 | -0.15..0.35 | paint, the narrowing aft part; replaced, as P1 |
-| P3 top-wing bar | Left/RightWing | -7.5..7.5 | 4.4..5.6 | on W1/W2's top | paint, three spanwise bands; now red, white and blue, 4.06..6.46 |
+| P3 top-wing bar | Left/RightWing | -7.5..7.5 | 4.4..5.6 | on W1/W2's top | paint, three spanwise bands; red, white and blue at 4.06..6.46, then left off (owner, 2026-12-04: the bands on the fuselage only) |
 
 - **Dihedral:** the upper wing's tips are about 0.42 u higher than its root, the lower wing's 0.47 u
   (about 2° each), traced from the front view.

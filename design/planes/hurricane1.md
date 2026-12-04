@@ -31,9 +31,9 @@ Approved in #250: the game values and upgrade tables below with every recommende
 - **Paint** (picked from the paint pictures, 2026-12-04): the **true 1940 camouflage**, Dark Earth
   and Dark Green as built (not lightened), one Dark Green {72, 72, 55} (BS 381C 641) for the
   Hurricane and the Spitfire; **Sky undersides** (not black and white); and the UK's **red, white
-  and blue bands**: across each wing, running front to back (chordwise, so they look vertical when
-  the plane flies up the screen), where the roundels would be, and round the rear fuselage like the
-  biplanes'. The red spinner stays.
+  and blue bands round the rear fuselage**, like the biplanes'. The red spinner stays. **Bands on
+  the fuselage only** (owner, 2026-12-04, for all seven UK planes): the chordwise bands first put
+  across each wing are gone, the wings plain camouflage again.
 - **Heights and outlines** follow the reference drawing.
 
 ### The model as built
@@ -69,20 +69,19 @@ earth to port and green to starboard. **Underneath, Sky** {187, 201, 165} (BS 38
 wings, the fuselage and the radiator bath, as plates a hair under the blocks that stop 0.15 u short
 of every edge, so they never show from above. **The bands** (red {196, 36, 40}, white {236, 236,
 232}, blue {40, 62, 152}, the biplanes'): three round the rear body from y -2.6 back, red in front,
-each 0.8 u long, reaching 0.08 u under it so the Sky plate doesn't cut them; and three across the
-top of each outer wing panel, red inboard, each 1.1 u wide (3.3 u together, about a 49-56 in
-roundel's width), from x 8.6 to 11.9, outboard of the guns where the roundel would be (its exact
-place wasn't researched: about two-thirds of the way out). At the full sprite size, level, all
-three wing-band colours show at every one of the 32 headings (a unit test checks it). 54 blocks: 27
-for the shape and 27 of paint (the undersides, the patches, the exhausts, the bands), left off the
-damage wireframe.
+each 0.8 u long, reaching 0.08 u under it so the Sky plate doesn't cut them. Nothing on the wings
+(the chordwise wing bands, x 8.6 to 11.9, were taken off on 2026-12-04). At the full sprite size,
+level, all three ring colours show whenever the plane flies across the screen; flying up or down
+it (within about 35 degrees of north or south) one or two drop out, each 0.8 u ring being under a
+pixel tall there. 48 blocks: 27 for the shape and 21 of paint (the undersides, the patches, the
+exhausts, the bands), left off the damage wireframe.
 
 **The paint pictures:** `out/agents/plane/paint-hurricane1.png` (not committed), rows (a) the
 period default as first built (Night and White undersides), (a2) Sky undersides, (b) the camouflage
 lightened about a third ({156, 128, 94} and {106, 106, 82}), (c) the camouflage with the biplanes'
 red, white and blue bands round the body and spanwise along the wings, (d) silver with the bands;
 `paint-hurricane1-banked.png` shows (a) and (a2) banked. The owner's pick combines (a), (a2) and the
-bands, with the wing bands chordwise.
+bands, with the wing bands chordwise; then the bands on the fuselage only.
 
 ## Which Hurricane I to fly
 

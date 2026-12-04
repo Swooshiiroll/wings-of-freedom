@@ -328,8 +328,8 @@ std::vector<Block> he51_model() {
 namespace {
 
 // The UK's pre-war fighters (#250, design/planes/<id>.md): silver, with red, white and blue bands
-// and no national markings (owner, 2026-12-04, picked from the paint pictures). The dope is a
-// little brighter and bluer than the He 51's grey, so the two read apart.
+// round the rear fuselage and no national markings (owner, 2026-12-04). The dope is a little
+// brighter and bluer than the He 51's grey, so the two read apart.
 constexpr Rgb8 kUkSilver{196, 200, 206};
 constexpr Rgb8 kUkMetal{226, 229, 232};  // the Fury's polished nose panels
 constexpr Rgb8 kUkStrut{140, 144, 150};  // silver-grey struts and legs
@@ -408,10 +408,10 @@ Section section_at(float y0, Section s0, float y1, Section s1, float y) {
             s0.top + (s1.top - s0.top) * f};
 }
 
-// The UK's red, white and blue bands (owner, 2026-12-04, picked from the paint pictures): three
-// round the rear fuselage from `ring_y` back, red in front, each 0.8 u long and a hair proud of it
-// (`section(y)` gives the fuselage there), reaching `below` under it. Paint, and they go with the
-// tail.
+// The UK's red, white and blue bands, on every UK plane and on the fuselage only (owner,
+// 2026-12-04): three round the rear fuselage from `ring_y` back, red in front, each 0.8 u long and
+// a hair proud of it (`section(y)` gives the fuselage there), reaching `below` under it. Paint, and
+// they go with the tail.
 template <typename SectionAt>
 void uk_rings(std::vector<Block>& m, const SectionAt& section, float ring_y, float below) {
     constexpr float kBand = 0.8f;
@@ -428,32 +428,13 @@ void uk_rings(std::vector<Block>& m, const SectionAt& section, float ring_y, flo
     }
 }
 
-// The biplanes' bands: the rings round the rear fuselage, and three stripes spanwise along the top
-// of each upper wing, red in front, from the middle out to `span_out`, the blue's back edge at
-// `span_y` (`top(x)` gives the wing's top surface).
-template <typename SectionAt, typename TopAt>
-void uk_bands(std::vector<Block>& m, const SectionAt& section, float ring_y, const TopAt& top,
-              float span_y, float span_out) {
-    constexpr float kBand = 0.8f;
-    constexpr std::array<Rgb8, 3> kColours{kUkRed, kUkWhite, kUkBlue};
-    uk_rings(m, section, ring_y, 0.04f);
-    for (const float side : {-1.0f, 1.0f}) {
-        const Part wing = side < 0.0f ? Part::LeftWing : Part::RightWing;
-        for (std::size_t i = 0; i < kColours.size(); ++i) {
-            const float lead = span_y + kBand * static_cast<float>(kColours.size() - i);
-            m.push_back(paint(span_slab(side, 0.0f, span_out, lead - kBand, lead, 0.05f, top, wing,
-                                        kColours[i])));
-        }
-    }
-}
-
 } // namespace
 
 // The Hawker Fury I (design/planes/fury1.md), from its reference drawing at 1.3 ft per u: a slim
 // biplane with a pointed Kestrel nose in polished metal, a chin radiator between the gear legs, a
 // flat upper wing over a smaller lower one with a little dihedral, joined by N struts. Aluminium
-// dope with red, white and blue bands round the rear fuselage and spanwise along the top wing.
-// 23.1 u across, 20.5 u long, 8.0 u from the wheels to the fin top.
+// dope with red, white and blue bands round the rear fuselage. 23.1 u across, 20.5 u long, 8.0 u
+// from the wheels to the fin top.
 std::vector<Block> fury_model() {
     std::vector<Block> m;
     // The Kestrel's cowl and pointed nose, the spinner, the radiator and the exhaust rows.
@@ -509,19 +490,19 @@ std::vector<Block> fury_model() {
         m.push_back(
             side_box(side, 2.05f, 2.46f, 3.92f, 5.5f, -4.55f, -2.97f, kDark, Part::Fuselage));
     }
-    // The bands round the rear fuselage behind the cockpit and along the top wing.
+    // The bands round the rear fuselage behind the cockpit.
     const auto rear = [](float y) {
         return section_at(-0.4f, {1.12f, -1.35f, 1.5f}, -8.4f, {0.26f, -0.64f, 0.81f}, y);
     };
-    uk_bands(m, rear, -2.8f, [](float) { return 3.1f; }, 2.8f, 7.44f);
+    uk_rings(m, rear, -2.8f, 0.04f);
     return m;
 }
 
 // The Gloster Gauntlet II (design/planes/gauntlet2.md), from its reference drawing at 1.3 ft per
 // u: a two-bay biplane of equal span with rounded tips and a little dihedral on both wings, a
 // Mercury radial in a ringed cowling with its bronze collector ring, an open cockpit and split
-// gear. Aluminium with red, white and blue bands round the rear fuselage and spanwise along the top
-// wing. 25.1 u across, 20.3 u long, 8.5 u from the wheels to the top wing.
+// gear. Aluminium with red, white and blue bands round the rear fuselage. 25.1 u across, 20.3 u
+// long, 8.5 u from the wheels to the top wing.
 std::vector<Block> gauntlet_model() {
     std::vector<Block> m;
     // The hub, the engine face, the collector ring and the cowling (crossed boxes read round),
@@ -574,20 +555,19 @@ std::vector<Block> gauntlet_model() {
         m.push_back(
             side_box(side, 2.25f, 2.75f, 5.11f, 7.19f, -5.0f, -2.92f, kDark, Part::Fuselage));
     }
-    // The bands round the rear fuselage behind the cockpit and along the top wing.
+    // The bands round the rear fuselage behind the cockpit.
     const auto cone = [](float y) {
         return section_at(0.6f, {1.27f, -1.75f, 1.64f}, -7.8f, {0.3f, -0.95f, 0.6f}, y);
     };
-    const auto on_top = [&upper](float x) { return upper(x) + 0.8f; };
-    uk_bands(m, cone, -0.4f, on_top, 3.85f, 9.6f);
+    uk_rings(m, cone, -0.4f, 0.04f);
     return m;
 }
 
 // The Gloster Gladiator I (design/planes/gladiator1.md), from its reference drawing at 1.3 ft per
 // u: a single-bay biplane of equal span with rounded tips, a Mercury in a ringed cowling, the
 // RAF's first enclosed cockpit, cantilever legs and a Lewis gun fairing under each lower wing.
-// Aluminium with red, white and blue bands round the rear fuselage and spanwise along the top wing.
-// 24.7 u across, 21.1 u long, 8.6 u from the wheels to the fin top.
+// Aluminium with red, white and blue bands round the rear fuselage. 24.7 u across, 21.1 u long, 8.6
+// u from the wheels to the fin top.
 std::vector<Block> gladiator_model() {
     std::vector<Block> m;
     // The cowling (crossed boxes read round) with the collector ring at its front, the engine
@@ -626,7 +606,6 @@ std::vector<Block> gladiator_model() {
     // The upper wing rises 0.42 u to its tips, the lower 0.47 u.
     const auto upper = [](float x) { return 2.23f + 0.42f * x / 12.35f; };
     const auto lower = [](float x) { return -1.65f + 0.47f * (x - 1.25f) / 11.1f; };
-    const auto on_top = [&upper](float x) { return upper(x) + 0.8f; };
     for (const float side : {-1.0f, 1.0f}) {
         const Part wing = side < 0.0f ? Part::LeftWing : Part::RightWing;
         m.push_back(side_box(side, 2.6f, 4.3f, -8.7f, -6.7f, -0.1f, 0.2f, kUkSilver, Part::Tail));
@@ -654,11 +633,11 @@ std::vector<Block> gladiator_model() {
         m.push_back(
             side_box(side, 2.5f, 3.08f, 5.17f, 7.05f, -4.89f, -3.01f, kDark, Part::Fuselage));
     }
-    // The bands round the rear fuselage behind the cockpit and along the top wing.
+    // The bands round the rear fuselage behind the cockpit.
     const auto rear = [](float y) {
         return section_at(-1.0f, {1.2f, -1.45f, 1.62f}, -6.2f, {0.76f, -0.76f, 1.02f}, y);
     };
-    uk_bands(m, rear, -1.2f, on_top, 4.06f, 7.5f);
+    uk_rings(m, rear, -1.2f, 0.04f);
     return m;
 }
 
@@ -1111,10 +1090,6 @@ constexpr float kCoat = 0.05f;          // a coat of paint as a block: a plate a
 // The undersides' plates stop this far inside the edges, so seen from above (30 degrees) their
 // edges hide behind the wing or fuselage and never show as a stray pixel.
 constexpr float kUnderInset = 0.15f;
-// The red, white and blue bands across a wing, where its roundel would be (owner, 2026-12-04):
-// each this wide, so the three together are about a roundel's 49-56 in.
-constexpr float kWingBand = 1.1f;
-
 constexpr Part wing_part(float side) {
     return side < 0.0f ? Part::LeftWing : Part::RightWing;
 }
@@ -1199,26 +1174,6 @@ void wing_panel(std::vector<Block>& m, float side, const WingStation& a, const W
                          under_colour, wing_part(side))));
 }
 
-// The UK's red, white and blue bands across a wing where its roundel would be (owner, 2026-12-04,
-// picked from the paint pictures): three stripes running front to back, red inboard, from x
-// `from` out, each kWingBand wide. Coats on the top of the panel from station a to b, over its
-// camouflage patch; paint, all of them.
-void wing_bands(std::vector<Block>& m, float side, const WingStation& a, const WingStation& b,
-                float from) {
-    constexpr std::array<Rgb8, 3> kColours{kUkRed, kUkWhite, kUkBlue};
-    const auto at = [&a, &b](float x, bool front) {
-        const WingStation s = station_between(a, b, (x - a.x) / (b.x - a.x));
-        return PlanPoint{s.x, front ? s.front : s.back, s.top + kCoat, s.top + 2.0f * kCoat};
-    };
-    for (std::size_t i = 0; i < kColours.size(); ++i) {
-        const float x0 = from + kWingBand * static_cast<float>(i);
-        const float x1 = x0 + kWingBand;
-        m.push_back(
-            paint(plan_block(side, {{at(x0, false), at(x1, false), at(x1, true), at(x0, true)}},
-                             kColours[i], wing_part(side))));
-    }
-}
-
 // A patch of the other camouflage colour painted on a panel's top: from the trailing edge between
 // shares `back0` and `back1` of the way out to the leading edge between `front0` and `front1`.
 void wing_patch(std::vector<Block>& m, float side, const WingStation& a, const WingStation& b,
@@ -1245,8 +1200,8 @@ constexpr Rgb8 other_camo(Rgb8 c) {
 // a deep rear fuselage with its humped decking, the radiator bath under the centre section, a
 // thick wing with rounded tips and its gear up, and a tall rounded fin, the rudder reaching under
 // the tail. Dark Earth and Dark Green above and Sky underneath, with the UK's red, white and blue
-// bands round the rear fuselage and across each wing where the roundels would be, no national
-// markings. 30.8 u across, 24.1 u long, 6.6 u from the radiator to the fin top.
+// bands round the rear fuselage, no national markings. 30.8 u across, 24.1 u long, 6.6 u from the
+// radiator to the fin top.
 std::vector<Block> hurricane_model() {
     std::vector<Block> m;
     // The spinner, the nose tapering to it, the cowling, and the exhaust stacks.
@@ -1320,8 +1275,6 @@ std::vector<Block> hurricane_model() {
         wing_panel(m, side, kJointOut, kTipRoot, outer, kSky);
         wing_patch(m, side, kJointOut, kTipRoot, {0.2f, 0.6f, 0.5f, 0.9f}, inner);
         wing_panel(m, side, kTipRoot, kTip, inner, kSky);
-        // The bands on the outer panel, outboard of the guns, where the roundel would be.
-        wing_bands(m, side, kJointOut, kTipRoot, 8.6f);
         // The tailplane and its rounded tip, one colour a side.
         const Rgb8 tail = side < 0.0f ? kDarkEarth : kDarkGreen;
         m.push_back(plan_block(side,
@@ -1345,9 +1298,8 @@ std::vector<Block> hurricane_model() {
 // blown hood, the thin elliptical wing in four tapered panels a side with 6 degrees of dihedral,
 // the radiator under the starboard wing and the oil cooler under the port, a rounded fin and
 // tailplane, and the fixed tailwheel. Dark Earth and Dark Green above and Sky underneath, with the
-// UK's red, white and blue bands round the rear fuselage and across each wing where the roundels
-// would be, no national markings. 28.3 u across, 23.0 u long, 6.3 u from the radiator to the fin
-// top.
+// UK's red, white and blue bands round the rear fuselage, no national markings. 28.3 u across,
+// 23.0 u long, 6.3 u from the radiator to the fin top.
 std::vector<Block> spitfire_model() {
     std::vector<Block> m;
     // The spinner, the cowling over the chin (in two tapers, to follow its curve), and the exhaust
@@ -1429,8 +1381,6 @@ std::vector<Block> spitfire_model() {
             }
             camo = other_camo(camo);
         }
-        // The bands on the second panel, over the outer guns, where the roundel would be.
-        wing_bands(m, side, kWing[1], kWing[2], 7.2f);
         // The tailplane, inner and outer, one colour a side.
         const Rgb8 tail = side < 0.0f ? kDarkEarth : kDarkGreen;
         m.push_back(plan_block(side,
@@ -1490,9 +1440,9 @@ void two_tone(std::vector<Block>& m, float y0, float w0, float b0, float t0, flo
 // lower wing carrying the bombs far below on keel struts, spatted wheels under the engines, one
 // interplane strut pair a side, open gun rings in the nose and the back, the "dustbin" turret
 // lowered under the fuselage, and a tailplane with twin fins. NIVO dark grey-green overall, with
-// the UK's red, white and blue bands across each upper wing where the roundels would be and round
-// the rear fuselage (owner, 2026-12-04, row c of the paint pictures), no national markings; the
-// game's red spinners. 57.7 u across, 44.6 u long, 15.9 u from the wheels to the fin tops.
+// the UK's red, white and blue bands round the rear fuselage (owner, 2026-12-04), no national
+// markings; the game's red spinners. 57.7 u across, 44.6 u long, 15.9 u from the wheels to the fin
+// tops.
 std::vector<Block> heyford_model() {
     std::vector<Block> m;
     // The fuselage: the nose tapering to the gunner's ring, the cockpit section, the section under
@@ -1599,10 +1549,6 @@ std::vector<Block> heyford_model() {
             side_profile(fin_in, fin_in + 0.6f,
                          {{{-21.55f, -0.6f}, {-19.3f, -0.98f}, {-18.9f, 1.05f}, {-21.55f, 1.05f}}},
                          kNivo, Part::Tail));
-        // The bands across the top of the upper wing, outboard of the interplane struts, where the
-        // roundel would be.
-        wing_bands(m, side, {0.0f, 3.5f, 11.35f, upper(0.0f), upper(0.0f) + kUpperThick},
-                   {26.8f, 3.5f, 11.35f, upper(26.8f), upper(26.8f) + kUpperThick}, 22.35f);
     }
     // The bands round the rear fuselage, from y -7.0 back.
     const auto rear_at = [](float y) {
@@ -1618,9 +1564,8 @@ std::vector<Block> heyford_model() {
 // tapered wing with about 5 degrees of dihedral outboard of the engines, the dorsal turret, a
 // flat-topped rear fuselage, and a sloped fin with a rounded rudder reaching under the tail. Dark
 // Earth and Dark Green above, Night below and a third of the way up the fuselage sides, with the
-// UK's red, white and blue bands across each wing where the roundels would be and round the rear
-// fuselage (owner, 2026-12-04, row c of the paint pictures), no national markings; the game's red
-// hubs. 43.3 u across, 30.6 u long, 8.6 u from the belly to the fin top.
+// UK's red, white and blue bands round the rear fuselage (owner, 2026-12-04), no national markings;
+// the game's red hubs. 43.3 u across, 30.6 u long, 8.6 u from the belly to the fin top.
 std::vector<Block> blenheim_model() {
     std::vector<Block> m;
     // The glazed nose and its tip.
@@ -1673,9 +1618,6 @@ std::vector<Block> blenheim_model() {
             }
             camo = other_camo(camo);
         }
-        // The bands across the middle of the outer wing, where the roundel would be: from x 11.6,
-        // as at 11.35 (the paint picture's) the blue fell between pixel rows flying east or west.
-        wing_bands(m, side, kWing[1], kWing[2], 11.6f);
         // The Mercury: its ringed cowling (crossed boxes read round), the dark engine face and the
         // red hub. The fairing over the wing, narrowing to a point at mid-chord, and the gear bay
         // under it back to the trailing edge, Night.
