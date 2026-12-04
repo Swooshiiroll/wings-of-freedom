@@ -1139,10 +1139,9 @@ void draw_bullseye(SDL_Renderer* r, const ViewXf& xf, const Target& t, float rad
 }
 
 // Everything above the ground, in order: craters and crash sites, ground targets, shadows, dust and
-// blasts,
-// bombs, tracers, then the drones and planes from the lowest (the farthest) up. Everything is sized
-// by its depth (core/view_xf.hpp). `plane` is the player's and `enemies` the others (bodies 1 on),
-// as drawn this frame.
+// blasts, bombs, tracers, then the drones and planes from the lowest (the farthest) up. Everything
+// is sized by its depth (core/view_xf.hpp). `plane` is the player's and `enemies` the others
+// (bodies 1 on), as drawn this frame.
 // The overlay's flak line: how many guns, and the nearest one still working.
 std::string flak_line(const World& world, const Body& plane) {
     int alive = 0;
@@ -1408,8 +1407,9 @@ SDL_FPoint mouse_view(SDL_Renderer* r, const SDL_Event& e, const ViewFit& fit) {
 // path, shallow (5 degrees) on the left, middle (35) and steep (70) on the right, as on the crash
 // sheet, round where you'll be looking when a --shot of `ticks` ends. Each came in heading 120
 // degrees round from yours (the sheet's east-south-east, flying north), so the furrows run back
-// clear of each other; what you've lost in the air (--damage) is missing; they landed `age_s`
-// seconds before. No impact.
+// clear of each other; what you've lost in the air (--damage) is missing. They are `age_s` seconds
+// old when the shot is saved, so the shot's own ticks count towards it (an age shorter than the
+// shot starts them at 0). No impact.
 void place_wrecks(game::Effects& fx, const Body& plane, long ticks, float age_s,
                   const LookParams& look) {
     constexpr float kDegToRad = 3.14159265f / 180.0f;
@@ -1433,7 +1433,7 @@ void place_wrecks(game::Effects& fx, const Body& plane, long ticks, float age_s,
         s.parts = kAllParts & ~lost_parts_mask(plane.damage);
         s.seed = crash_seed(s.x, s.y, 0);
         s.look = wreck_look(s.angle_deg, look.wreck_steep_deg, look.wreck_shallow_deg);
-        s.age_s = age_s;
+        s.age_s = std::max(0.0f, age_s - static_cast<float>(ticks) * kTickSeconds);
         fx.place_wreck(s, static_cast<int>(std::lround(look.wreck_max)));
     }
 }

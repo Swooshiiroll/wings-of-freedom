@@ -70,8 +70,10 @@ inline constexpr float kOnGroundU = 1.0f;
 // would make every landing look shallow. Nor is it the angle the fall is drawn at: altitude is
 // drawn squeezed (that third of a dive, at 0.4 px a u against a model's 1.22), so a fall drawn 30
 // degrees nose-down is really diving at about 80, and to be drawn past 50 it would have to dive
-// steeper than any fall does (85). A plane that has all but stopped (under kStillUps) is judged by
-// where its nose points.
+// steeper than any fall does (85). A falling plane always goes by its fall's dive. A flying one
+// whose climb and speed across the ground are both all but nil (under kStillUps) is judged by where
+// its nose points; one that has stopped across the ground but is still dropping (a stall) goes by
+// its drop, so it isn't taken for a gentle landing.
 inline constexpr float kStillUps = 1.0f;
 [[nodiscard]] float crash_angle_deg(const Body& b) noexcept;
 

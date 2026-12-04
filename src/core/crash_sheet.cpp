@@ -111,27 +111,6 @@ Picture wreck_picture(const std::vector<Block>& blocks, const std::vector<WreckB
     Picture pic = clear_picture(2 * half_w, 2 * half_h);
     const auto ox = static_cast<float>(half_w);
     const auto oy = static_cast<float>(half_h);
-    // The path's centreline, a pixel wide, under everything (a check, not the furrow's look).
-    if (kShowPathGuide && path != nullptr && path->points.size() > 1) {
-        for (std::size_t i = 1; i < path->points.size(); ++i) {
-            const GroundPt a = path->points[i - 1];
-            const GroundPt b = path->points[i];
-            const ScreenPt sa = to_screen(a.x, a.y);
-            const ScreenPt sb = to_screen(b.x, b.y);
-            const int steps =
-                1 +
-                static_cast<int>(std::ceil(std::max(std::abs(sb.x - sa.x), std::abs(sb.y - sa.y))));
-            for (int k = 0; k <= steps; ++k) {
-                const float t = static_cast<float>(k) / static_cast<float>(steps);
-                const int x = static_cast<int>(std::floor(ox + sa.x + (sb.x - sa.x) * t));
-                const int y = static_cast<int>(std::floor(oy + sa.y + (sb.y - sa.y) * t));
-                if (x >= 0 && y >= 0 && x < pic.w && y < pic.h) {
-                    pic.pixels[static_cast<std::size_t>(y) * static_cast<std::size_t>(pic.w) +
-                               static_cast<std::size_t>(x)] = kPathGuide;
-                }
-            }
-        }
-    }
     // The bits lie on the ground: each baked in a cell of its own (big enough for a bomber's torn
     // tail), put where it lies.
     for (const WreckBit& bit : bits) {
@@ -490,7 +469,7 @@ std::vector<CrashSection> wreck_sections() {
 
 std::vector<CrashSection> crash_sheet_sections() {
     std::vector<CrashSection> out = wreck_sections();
-    // Further sections go here (wof-texture: the burnt patch, the fire, the smoke, the impact).
+    // Then what goes on around the wrecks: the patch, the furrow, the fire, the smoke, the impact.
     for (CrashSection& s : wreck_fx_sections()) {
         out.push_back(std::move(s));
     }

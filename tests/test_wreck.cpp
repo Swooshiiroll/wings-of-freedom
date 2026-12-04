@@ -920,6 +920,4 @@ TEST_CASE("The crash sheet builds, with every plane but the secret one, and isn'
     }
     CHECK(ground > 10000);
     CHECK(drawn > 10000);
-    // The path guide is a check only: off on the owner's sheet.
-    CHECK(!kShowPathGuide);
 }

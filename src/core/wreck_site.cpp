@@ -106,15 +106,15 @@ struct BitSprite {
 } // namespace
 
 float crash_angle_deg(const Body& b) noexcept {
-    if (b.speed_u_s < kStillUps) {
-        return below_level(-b.pitch_deg); // all but stopped: where its nose points
-    }
     if (b.damage.going_down) {
         return below_level(-b.damage.dive_deg);
     }
     const float pitch = b.pitch_deg * kDegToRad;
     const float climb = b.sinking ? b.climb_u_s : b.speed_u_s * std::sin(pitch);
     const float across = b.speed_u_s * std::cos(pitch);
+    if (std::hypot(climb, across) < kStillUps) {
+        return below_level(-b.pitch_deg); // all but stopped: where its nose points
+    }
     return below_level(std::atan2(-climb, across) * kRadToDeg);
 }
 

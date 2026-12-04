@@ -13,10 +13,10 @@ namespace wof {
 // pasture green, drawn at 1x by the real baker and enlarged so the pixels can be judged. No SDL.
 //
 // The sheet is a stack of sections, top to bottom, each a titled picture of its own:
-// crash_sheet() lays out crash_sheet_sections() with compose_crash_sheet(). To add sections (the
-// burnt patch, the fire, the smoke, the impact frames), write a function returning them, using the
-// helpers below (a section is usually a cell_grid of 1x pictures), and append its sections in
-// crash_sheet_sections(), after wreck_sections(). Nothing else needs to change.
+// crash_sheet() lays out crash_sheet_sections() with compose_crash_sheet(). To add sections, write
+// a function returning them, using the helpers below (a section is usually a cell_grid of 1x
+// pictures), and append its sections in crash_sheet_sections(), after wreck_fx_sections(). Nothing
+// else needs to change.
 
 struct CrashSection {
     std::string title; // drawn above it, in the pixel font
@@ -30,10 +30,11 @@ struct CrashSection {
 // look; and a fighter in each look at four headings.
 [[nodiscard]] std::vector<CrashSection> wreck_sections();
 
-// What goes on around a wreck (#238, core/wreck_fx.hpp; in crash_sheet_fx.cpp): the burnt patch
-// under a fighter's and a bomber's wreck in the three looks; the drag path's furrow alone and
-// under its wreck and bits; the fire over its two minutes (and a plane that burned in the air
-// first); the smoke over its five; the impact frame by frame; and the whole site at several ages.
+// What goes on around a wreck (core/wreck_fx.hpp; in crash_sheet_fx.cpp): the burnt patch under a
+// fighter's and a bomber's wreck in the three looks, the drag path's furrow alone and under its
+// wreck and bits, and the impact frame by frame (#237); the fire over its two minutes (and a plane
+// that burned in the air first), the smoke over its five, and the whole site at several ages
+// (#238).
 [[nodiscard]] std::vector<CrashSection> wreck_fx_sections();
 
 // Every section, in order.
@@ -62,15 +63,9 @@ void paste(Picture& onto, const Sprite& s, int x, int y);
 // A 1x picture enlarged k times with its top-left at (x, y); its clear pixels leave what's there.
 void blit_enlarged(Canvas& c, const Picture& p, int x, int y, int k);
 
-// Whether wreck_picture draws a thin dark guide along a drag path's centreline, to check that the
-// path, the torn-off parts and the bits line up. Off on the owner's sheet: the furrow itself is
-// wof-texture's to draw on the ground.
-inline constexpr bool kShowPathGuide = false;
-inline constexpr Colour kPathGuide = rgb(52, 70, 38);
-
 // A wreck at 1x, cropped: its bits first (outlined_bit says which get the outline), then
 // the wreck drawn from `blocks` (its own, or char_model's), turned to `heading_deg`. With `path`,
-// the picture has room for all of it, and with kShowPathGuide its centreline is drawn under all.
+// the picture has room for all of it.
 [[nodiscard]] Picture wreck_picture(const std::vector<Block>& blocks,
                                     const std::vector<WreckBit>& bits, float heading_deg,
                                     const DragPath* path = nullptr);

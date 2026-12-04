@@ -180,6 +180,59 @@ TEST_CASE("The crash angle: straight down is 90, a shallow glide a few degrees, 
     CHECK(crash_angle_deg(still) == doctest::Approx(60.0f));
     still.pitch_deg = -120.0f; // past the vertical
     CHECK(crash_angle_deg(still) == doctest::Approx(60.0f));
+    // Stopped across the ground but still dropping (a zoom climb stalled near the ground, nose
+    // up): it fell almost straight down, whatever its nose says.
+    Body dropped = flying(30.0f, 0.2f);
+    dropped.sinking = true;
+    dropped.climb_u_s = -12.0f;
+    CHECK(crash_angle_deg(dropped) > 85.0f);
+    // A tumbling fall that has all but stopped still goes by its dive, not its tumbling nose.
+    Body tumble = flying(170.0f, 0.2f);
+    tumble.damage.going_down = true;
+    tumble.damage.dive_deg = -70.0f;
+    CHECK(crash_angle_deg(tumble) == doctest::Approx(70.0f));
+}
+
+TEST_CASE("A crash site is for a plane lost on the ground, not in the air or on the way out") {
+    const Body before = flying(-30.0f, 140.0f);
+    Body after = before;
+    after.z = 0.0f;
+    for (const Outcome lost : {Outcome::Crashed, Outcome::ShotDown, Outcome::PilotKilled}) {
+        after.outcome = lost;
+        CHECK(lost_plane(lost));
+        CHECK(crashed_on_ground(after));
+        CHECK(hit_the_ground(before, after));
+    }
+    // Left the battle area or got home: not lost, so no site, even down at z = 0.
+    for (const Outcome out : {Outcome::LeftArea, Outcome::ReturnedHome, Outcome::Flying}) {
+        after.outcome = out;
+        CHECK(!lost_plane(out));
+        CHECK(!crashed_on_ground(after));
+        CHECK(!hit_the_ground(before, after));
+    }
+    // Destroyed in the air (a collision): lost, but above the ground, so the old fireball and no
+    // site.
+    after.outcome = Outcome::ShotDown;
+    after.z = 80.0f;
+    CHECK(lost_plane(after.outcome));
+    CHECK(!crashed_on_ground(after));
+    CHECK(!hit_the_ground(before, after));
+    // The height that counts as the ground.
+    after.z = kOnGroundU;
+    CHECK(crashed_on_ground(after));
+    after.z = kOnGroundU + 0.01f;
+    CHECK(!crashed_on_ground(after));
+    // One site per crash: a plane already lost last tick doesn't start another.
+    Body down = before;
+    down.z = 0.0f;
+    down.outcome = Outcome::Crashed;
+    CHECK(!hit_the_ground(down, down));
+    // Still falling (going down but still flying): not on the ground, so not hidden.
+    Body falling = before;
+    falling.damage.going_down = true;
+    falling.z = 0.5f;
+    CHECK(!crashed_on_ground(falling));
+    CHECK(!hit_the_ground(before, falling));
 }
 
 TEST_CASE("The crash angle is the motion's, in the flight code's units (height share out)") {
