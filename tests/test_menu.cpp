@@ -145,7 +145,7 @@ TEST_CASE("Training Options before flying leaves out your plane, and flies the r
     open_training(m, Nation::Germany);
     REQUIRE(m.page == MenuPage::Training);
     CHECK(m.preflight);
-    CHECK(menu_rows(m.page, false, true) == kTrainRows - 2);
+    CHECK(menu_rows(m.page, false, true) == kTrainRows - 3); // no "their nation" row
     CHECK(training_item(m, m.row) == kTrainFly);
     CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::StartTraining);
 
@@ -173,10 +173,10 @@ TEST_CASE("Mid-flight, Training Options changes everything and goes back to the 
     CHECK(s.range.plane == static_cast<int>(PlaneId::He51B));
     press(m, s, MenuInput::Left, 4);
     CHECK(s.range.plane == static_cast<int>(PlaneId::P12E));
-    m.row = kTrainStyle;
+    m.row = training_line(m, kTrainStyle);
     press(m, s, MenuInput::Right);
     CHECK(s.range.style == 0);
-    m.row = kTrainDamage;
+    m.row = training_line(m, kTrainDamage);
     press(m, s, MenuInput::Select);
     CHECK(s.range.damage);
     m.row = kTrainUpgrades;
@@ -189,7 +189,7 @@ TEST_CASE("Mid-flight, Training Options changes everything and goes back to the 
     CHECK_FALSE(has_upgrade(s.range.upgrades, Upgrade::Sight));
     press(m, s, MenuInput::Back);
     CHECK(m.page == MenuPage::Training);
-    m.row = kTrainFly;
+    m.row = training_line(m, kTrainFly);
     CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::Resume);
 }
 

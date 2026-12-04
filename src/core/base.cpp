@@ -8,14 +8,22 @@
 #include "core/world.hpp"
 
 namespace wof {
+
+PlaneId escort_type(PlaneId mine) noexcept {
+    const FighterLine line = fighter_line(plane_type(mine).nation);
+    const auto last = static_cast<int>(line.size()) - 1;
+    const int step = line_step(mine);
+    return line[static_cast<std::size_t>(step < 0 ? last : std::min(step + 2, last))];
+}
+
 namespace {
 
 constexpr float kSpacingU = 60.0f; // between the escort's places
 
-// Four of your nation's top fighter: two tiers up from yours, and a tree has three.
+// Four escorts (design/base.md, design/aircraft_roster.md).
 void spawn_escort(World& w, const Rules& rules) {
     const Body me = w.bodies.front(); // a copy: the vector grows
-    const PlaneId type = fighter_tree(plane_type(me.type).nation)[kTreeSteps - 1];
+    const PlaneId type = escort_type(static_cast<PlaneId>(me.type));
     const Skill skill = skill_of(rules.ai, std::max(1, w.waves.current));
     const BaseParams& p = rules.base;
     const float y = std::max(50.0f, me.y - p.escort_behind_u); // from the south

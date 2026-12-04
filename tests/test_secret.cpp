@@ -51,7 +51,7 @@ TEST_CASE("The F-22 is outside both trees, so no enemy flies it") {
     CHECK(t.secret);
     CHECK(t.nation == Nation::US);
     for (const Nation n : {Nation::US, Nation::Germany}) {
-        for (const PlaneId id : fighter_tree(n)) {
+        for (const PlaneId id : fighter_line(n)) {
             CHECK_FALSE(plane_type(id).secret);
         }
     }
@@ -151,7 +151,7 @@ TEST_CASE("The plane screen shows its row only when told to, and picks it withou
     hangar_secret(h, true, false);
     CHECK(h.row == 0); // it just appears
     // Down from the third plane is the secret one, then Fly.
-    hangar_point(h, kTreeSteps - 1);
+    hangar_point(h, 2);
     hangar_move(h, 1);
     CHECK(h.row == kHangarSecret);
     CHECK(h.showing_secret);
@@ -185,7 +185,7 @@ TEST_CASE("Training can fly it, takes no upgrades for it and never saves it") {
     Hangar h = open_training_hangar(Nation::US, s.range);
     hangar_secret(h, true, false);
     hangar_point(h, kHangarSecret);
-    CHECK(hangar_select_training(h, Nation::US, s.range) == HangarAction::Changed);
+    CHECK(hangar_select_training(h, s.range) == HangarAction::Changed);
     CHECK(s.range.plane == static_cast<int>(PlaneId::F22A));
 
     const std::string text = to_settings(s);

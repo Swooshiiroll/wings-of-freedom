@@ -133,7 +133,7 @@ TEST_CASE("The next wave recharges the SOS") {
     const Rules r;
     World w = you(r);
     w.bodies[0].unhurt = true;
-    w.waves = start_waves(r, fighter_tree(Nation::Germany), 1);
+    w.waves = start_waves(r, Nation::Germany, 1);
     w.base.sos_used = true;
     for (int t = 0; t < 60 * kTicksPerSecond && w.waves.current == 0; ++t) {
         update_waves(w, r);
@@ -156,7 +156,7 @@ TEST_CASE("The escort is four of your nation's best, from the south, after a wai
         const Body& b = w.bodies[static_cast<std::size_t>(p.body)];
         CHECK(p.friendly);
         CHECK(p.duty == Duty::Cover);
-        CHECK(b.type == static_cast<std::uint8_t>(fighter_tree(Nation::US).back()));
+        CHECK(b.type == static_cast<std::uint8_t>(fighter_line(Nation::US).back()));
         CHECK(b.y < w.bodies[0].y);
     }
 }
@@ -317,7 +317,7 @@ TEST_CASE("With no waves, as in training, each take-off recharges the SOS") {
     for (const bool waves : {false, true}) {
         World w = you(r);
         if (waves) {
-            w.waves = start_waves(r, fighter_tree(Nation::Germany), 1);
+            w.waves = start_waves(r, Nation::Germany, 1);
         }
         w.base.sos_used = true;
         w.bodies[0].outcome = Outcome::ReturnedHome;

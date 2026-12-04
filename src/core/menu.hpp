@@ -63,16 +63,19 @@ enum PauseRow : int {
 enum class PauseItem : std::uint8_t { Resume, Restart, Setup, Options, Leave, MainMenu, Quit };
 // Training Options (design/training.md): the range's choices, then Fly (or Resume mid-flight) and
 // Back. Before flying, your plane and upgrades were picked on the plane screen, so their two rows
-// are left out (training_item).
+// are left out, and "their nation" shows only when there's more than one to fight
+// (training_item).
 enum TrainingRow : int {
     kTrainPlane,
     kTrainUpgrades,
     kTrainFighters,
+    kTrainEnemyNation,
     kTrainFighterPlane,
     kTrainStyle,
     kTrainSkill,
     kTrainShooting,
     kTrainBombers,
+    kTrainBomberPlane,
     kTrainEscorts,
     kTrainFlak,
     kTrainDrones,
@@ -120,7 +123,8 @@ inline constexpr int kControlsReset = static_cast<int>(kActions);
 inline constexpr int kControlsBack = static_cast<int>(kActions) + 1;
 inline constexpr int kControlsRows = static_cast<int>(kActions) + 2;
 
-[[nodiscard]] int menu_rows(MenuPage page, bool training = false, bool preflight = false) noexcept;
+[[nodiscard]] int menu_rows(MenuPage page, bool training = false, bool preflight = false,
+                            bool foe_choice = false) noexcept;
 
 struct Menu {
     MenuPage page = MenuPage::Closed;
@@ -129,6 +133,7 @@ struct Menu {
     bool capturing = false;    // Controls: waiting for the key to bind
     bool training = false;     // in training: the pause page has Training setup and Leave training
     bool preflight = false;    // the setup page, opened from the plane screen before flying
+    bool foe_choice = false;   // training: more than one nation to fight, so you may choose
     bool from_title = false;   // the options, opened from the title screen
     bool confirm_main = false; // Main menu pressed once in a campaign run: its points are lost
     Nation home = Nation::US;  // the hangar's nation: whose first fighter training starts with
@@ -150,11 +155,12 @@ void open_menu(Menu& m) noexcept;
 // The base panel, after landing.
 void open_base(Menu& m, bool sos_landing);
 // Training Options, before flying.
-void open_training(Menu& m, Nation home) noexcept;
+void open_training(Menu& m, Nation home, const RangeSetup& range = {}) noexcept;
 // The options, from the title screen: Back closes them.
 void open_options(Menu& m) noexcept;
-// The Training Options row (TrainingRow) shown on line `row`.
+// The Training Options row (TrainingRow) shown on line `row`, and the line a row is shown on.
 [[nodiscard]] int training_item(const Menu& m, int row) noexcept;
+[[nodiscard]] int training_line(const Menu& m, int item) noexcept;
 
 MenuAction menu_input(Menu& m, MenuInput in, Settings& s) noexcept;
 // A key pressed while capturing: it's bound (Esc cancels, Delete clears, reserved keys are
@@ -174,7 +180,7 @@ struct MenuLayout {
     float slot_w = 0.0f;
 };
 [[nodiscard]] MenuLayout menu_layout(MenuPage page, int view_w, int view_h, bool training = false,
-                                     bool preflight = false) noexcept;
+                                     bool preflight = false, bool foe_choice = false) noexcept;
 
 // A row's value is shown as "< value >" at its right end, in 8 px characters. The way a click at
 // `px` steps it: back (-1) on the "<", else on (1). `value_chars` is the value's length, 0 for a
@@ -187,6 +193,7 @@ struct MenuHit {
     int slot = 0;
 };
 [[nodiscard]] MenuHit menu_hit(MenuPage page, int view_w, int view_h, float px, float py,
-                               bool training = false, bool preflight = false) noexcept;
+                               bool training = false, bool preflight = false,
+                               bool foe_choice = false) noexcept;
 
 } // namespace wof

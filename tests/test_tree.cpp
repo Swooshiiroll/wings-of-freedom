@@ -33,7 +33,7 @@ Event down(int who) {
 TEST_CASE("Flaps cut the stall speed of the planes that came without them, at any speed") {
     const Rules r;
     for (const Nation nation : {Nation::US, Nation::Germany}) {
-        const FighterTree tree = fighter_tree(nation);
+        const FighterLine tree = fighter_line(nation);
         for (std::size_t step = 0; step < tree.size(); ++step) {
             const PlaneId id = tree[step];
             CAPTURE(std::string(plane_type(id).id));
@@ -201,7 +201,7 @@ TEST_CASE("A plane falling over the south edge isn't home") {
 TEST_CASE("Each upgrade changes what it says, on every fighter") {
     const Rules r;
     for (const Nation nation : {Nation::US, Nation::Germany}) {
-        for (const PlaneId id : fighter_tree(nation)) {
+        for (const PlaneId id : fighter_line(nation)) {
             CAPTURE(std::string(plane_type(id).id));
             const auto fit = [&](UpgradeSet set) {
                 return fit_plane(id, set, r.flight, r.damage, r.scale, r.upgrade);
@@ -256,13 +256,14 @@ TEST_CASE("A body with a fit flies the upgraded plane") {
     CHECK(plane_of(r, mine).guns[1].calibre == Calibre::Heavy);
 }
 
-TEST_CASE("Planes are bought in order, upgrades only for planes you own") {
+TEST_CASE("Planes are open by points in any order, upgrades only for planes you own") {
     const Prices p;
     NationProgress n;
     CHECK(n.planes[0].owned);
     CHECK(plane_state(n, 1, p) == BuyState::TooDear);
     n.points = 20000;
-    CHECK(plane_state(n, 2, p) == BuyState::Locked); // step 2 first
+    CHECK(plane_state(n, 2, p) == BuyState::Open);   // no need for step 1 first
+    CHECK(plane_state(n, 3, p) == BuyState::Locked); // past the end of the line
     CHECK(upgrade_state(n, 1, Upgrade::Guns, p) == BuyState::Locked);
     CHECK(buy_plane(n, 1, p));
     CHECK(n.points == 17000);
@@ -318,7 +319,7 @@ TEST_CASE("The hangar buys with two presses, and moving cancels") {
     CHECK(h.step == 1);         // still showing its upgrades
     CHECK(n.points == 500);
     // An upgrade of the shown plane: the sight (300).
-    hangar_point(h, kTreeSteps + static_cast<int>(Upgrade::Sight));
+    hangar_point(h, kHangarUpgrades + static_cast<int>(Upgrade::Sight));
     CHECK(hangar_select(h, n, p) == HangarAction::None);
     CHECK(hangar_select(h, n, p) == HangarAction::Changed);
     CHECK(n.points == 200);
@@ -359,16 +360,16 @@ TEST_CASE("The plane screen: two columns under a nation tab") {
     hangar_move(h, 4); // down the left column: planes, Fly, Reset
     CHECK(h.row == kHangarReset);
     CHECK(hangar_side(h, 1) == HangarAction::None); // over to the upgrades
-    CHECK(h.row == kTreeSteps);
+    CHECK(h.row == kHangarUpgrades);
     hangar_move(h, 2);
-    CHECK(h.row == kTreeSteps + 2);
+    CHECK(h.row == kHangarUpgrades + 2);
     hangar_side(h, 1); // already on the right: stays
-    CHECK(h.row == kTreeSteps + 2);
+    CHECK(h.row == kHangarUpgrades + 2);
     hangar_side(h, -1); // back where you were on the left
     CHECK(h.row == kHangarReset);
     hangar_side(h, 1);
-    CHECK(h.row == kTreeSteps + 2); // and where you were on the right
-    hangar_move(h, -3);             // up past the top of the upgrades: the tab
+    CHECK(h.row == kHangarUpgrades + 2); // and where you were on the right
+    hangar_move(h, -3);                  // up past the top of the upgrades: the tab
     CHECK(h.row == kHangarNation);
     hangar_move(h, -1); // and round to the bottom of the left column
     CHECK(h.row == kHangarQuit);
@@ -383,21 +384,21 @@ TEST_CASE("The training plane screen: everything free, no Reset") {
     CHECK(h.training);
     CHECK(h.row == 1); // on the plane you practise in
     hangar_point(h, 2);
-    CHECK(hangar_select_training(h, Nation::Germany, s) == HangarAction::Changed);
+    CHECK(hangar_select_training(h, s) == HangarAction::Changed);
     CHECK(s.plane == static_cast<int>(PlaneId::Bf109B));
     CHECK(h.row == kHangarFly); // picked: on to Fly
     CHECK(h.step == 2);
     hangar_side(h, 1);
-    CHECK(hangar_select_training(h, Nation::Germany, s) == HangarAction::Changed);
+    CHECK(hangar_select_training(h, s) == HangarAction::Changed);
     CHECK(has_upgrade(s.upgrades, static_cast<Upgrade>(0)));
-    hangar_select_training(h, Nation::Germany, s);
+    hangar_select_training(h, s);
     CHECK_FALSE(has_upgrade(s.upgrades, static_cast<Upgrade>(0)));
     hangar_side(h, -1); // back to Fly; Reset is skipped on the way to Quit
     CHECK(h.row == kHangarFly);
-    CHECK(hangar_select_training(h, Nation::Germany, s) == HangarAction::Fly);
+    CHECK(hangar_select_training(h, s) == HangarAction::Fly);
     hangar_move(h, 1);
     CHECK(h.row == kHangarQuit);
-    CHECK(hangar_select_training(h, Nation::Germany, s) == HangarAction::Quit);
+    CHECK(hangar_select_training(h, s) == HangarAction::Quit);
     hangar_point(h, kHangarReset);
     CHECK(h.row == kHangarQuit);
 }
@@ -436,7 +437,7 @@ TEST_CASE("Ammunition boxes: half as many rounds again a tier, for every gun the
     // The second does nothing by itself, and the counter's four digits hold the most there is.
     CHECK(total(PlaneId::P12E, upgrade_bit(Upgrade::Ammo2)) == 1200);
     for (const Nation nation : {Nation::US, Nation::Germany}) {
-        for (const PlaneId id : fighter_tree(nation)) {
+        for (const PlaneId id : fighter_line(nation)) {
             CHECK(total(id, kAllUpgrades) <= 9999);
         }
     }
@@ -519,7 +520,7 @@ TEST_CASE("In the hangar one row buys its tiers in turn") {
     n.points = 5000;
     const Prices p;
     Hangar h = open_hangar(n);
-    hangar_point(h, kTreeSteps + 7);
+    hangar_point(h, kHangarUpgrades + 7);
     CHECK(hangar_select(h, n, p) == HangarAction::None); // asks first
     CHECK(hangar_select(h, n, p) == HangarAction::Changed);
     CHECK(tiers_fitted(n.planes[0].upgrades, 7) == 1);
@@ -530,5 +531,5 @@ TEST_CASE("In the hangar one row buys its tiers in turn") {
     CHECK(n.points == 3700);
     CHECK(hangar_select(h, n, p) == HangarAction::None); // nothing left on the row
     CHECK(n.points == 3700);
-    CHECK(kHangarFly == kTreeSteps + kUpgradeRows);
+    CHECK(kHangarFly == kHangarUpgrades + kUpgradeRows);
 }

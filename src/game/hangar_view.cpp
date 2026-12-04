@@ -53,25 +53,57 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
             std::floor((static_cast<float>(view_h) - kPanelH) * 0.5f)};
 }
 
-[[nodiscard]] SDL_FRect row_rect(int view_w, int view_h, int row) noexcept {
+// Where the left column's planes start: lower when the page tabs are above them.
+[[nodiscard]] float list_top(const Hangar& h) {
+    return line_pages(h.line).size() > 1 ? 53.0f : 48.0f;
+}
+
+// The page tabs, side by side under the nation tab, over the left column.
+[[nodiscard]] SDL_FRect page_tab_rect(int view_w, int view_h, int i) noexcept {
     const SDL_FPoint o = panel_origin(view_w, view_h);
-    const HangarRow h = hangar_row(row);
-    switch (h.kind) {
+    return {o.x + 8.0f + static_cast<float>(i) * 63.0f, o.y + 38.0f, 62.0f, 13.0f};
+}
+
+// Where a row is; empty for one that isn't shown (a plane on another page, a lone page's tab).
+[[nodiscard]] SDL_FRect row_rect(int view_w, int view_h, const Hangar& h, int row) {
+    const SDL_FPoint o = panel_origin(view_w, view_h);
+    const HangarRow kind = hangar_row(row);
+    const std::vector<int> planes = page_steps(h.line, h.page);
+    const auto count = static_cast<float>(planes.size());
+    const float top = o.y + list_top(h);
+    switch (kind.kind) {
     case HangarKind::Nation: // the tab, above both columns
         return {o.x + 8.0f, o.y + 22.0f, kPanelW - 16.0f, kRowH};
+    case HangarKind::Page: {
+        const auto tabs = static_cast<int>(line_pages(h.line).size());
+        if (tabs < 2) {
+            return {};
+        }
+        const SDL_FRect first = page_tab_rect(view_w, view_h, 0);
+        const SDL_FRect last = page_tab_rect(view_w, view_h, tabs - 1);
+        return {first.x, first.y, last.x + last.w - first.x, first.h};
+    }
     case HangarKind::Plane:
-        return {o.x + 8.0f, o.y + 48.0f + static_cast<float>(h.index) * kRowH, kLeftW, kRowH};
-    case HangarKind::Secret: // under the three planes
-        return {o.x + 8.0f, o.y + 48.0f + static_cast<float>(kTreeSteps) * kRowH, kLeftW, kRowH};
+        for (std::size_t i = 0; i < planes.size(); ++i) {
+            if (planes[i] == kind.index) {
+                return {o.x + 8.0f, top + static_cast<float>(i) * kRowH, kLeftW, kRowH};
+            }
+        }
+        return {};
+    case HangarKind::Secret: // under the page's planes
+        return {o.x + 8.0f, top + count * kRowH, kLeftW, kRowH};
     case HangarKind::Upgrade:
-        return {o.x + kRightX, o.y + 80.0f + static_cast<float>(h.index) * kUpgradeRowH, kRightW,
+        return {o.x + kRightX, o.y + 80.0f + static_cast<float>(kind.index) * kUpgradeRowH, kRightW,
                 kUpgradeRowH};
     case HangarKind::Fly:
     case HangarKind::Reset:
     case HangarKind::Quit:
         break;
     }
-    return {o.x + 8.0f, o.y + 106.0f + static_cast<float>(row - kHangarFly) * kRowH, kLeftW, kRowH};
+    const float rows = count + (h.secret ? 1.0f : 0.0f);
+    const float buttons = std::max(106.0f, list_top(h) + rows * kRowH + 2.0f);
+    return {o.x + 8.0f, o.y + buttons + static_cast<float>(row - kHangarFly) * kRowH, kLeftW,
+            kRowH};
 }
 
 [[nodiscard]] std::string upper(std::string_view s) {
@@ -158,10 +190,10 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
 }
 
 // What the highlighted row does.
-[[nodiscard]] std::string hint(const Hangar& h, const NationProgress& n, Nation nation,
-                               const Prices& p, float ammo_step) {
+[[nodiscard]] std::string hint(const Hangar& h, const NationProgress& n, const Prices& p,
+                               float ammo_step) {
     const HangarRow row = hangar_row(h.row);
-    const FighterTree tree = fighter_tree(nation);
+    const FighterLine tree = h.line;
     const auto need = [&](int price) {
         return "NEED " + grouped(static_cast<float>(price - n.points), 1) + " MORE POINTS";
     };
@@ -171,9 +203,8 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
         switch (plane_state(n, row.index, p)) {
         case BuyState::Owned:
             return n.flying == row.index ? "YOUR PLANE" : "ENTER: FLY THIS PLANE";
-        case BuyState::Locked:
-            return "BUY THE " + short_name(tree[static_cast<std::size_t>(row.index - 1)]) +
-                   " FIRST";
+        case BuyState::Locked: // not in the line: can't happen
+            return "";
         case BuyState::TooDear:
             return need(price);
         case BuyState::Open:
@@ -211,6 +242,8 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
     }
     case HangarKind::Nation:
         return "LEFT/RIGHT: CHOOSE YOUR NATION";
+    case HangarKind::Page:
+        return "LEFT/RIGHT: CHOOSE THE YEARS";
     case HangarKind::Secret:
         return "FREE. NO POINTS ARE EARNED IN IT";
     case HangarKind::Fly:
@@ -226,10 +259,13 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
 }
 
 // What the highlighted row does in training.
-[[nodiscard]] std::string training_hangar_hint(const Hangar& h, const FighterTree& tree) {
+[[nodiscard]] std::string training_hangar_hint(const Hangar& h) {
+    const FighterLine tree = h.line;
     switch (hangar_row(h.row).kind) {
     case HangarKind::Nation:
         return "LEFT/RIGHT: CHOOSE THE NATION";
+    case HangarKind::Page:
+        return "LEFT/RIGHT: CHOOSE THE YEARS";
     case HangarKind::Plane:
         return "ENTER: PRACTISE IN THE " + short_name(tree[static_cast<std::size_t>(h.step)]);
     case HangarKind::Upgrade:
@@ -257,11 +293,28 @@ int hangar_tab_dir(int view_w, float x) noexcept {
     return x < static_cast<float>(view_w) * 0.5f ? -1 : 1; // the < half, or the > half
 }
 
-int hangar_row_at(int view_w, int view_h, float x, float y) noexcept {
+namespace {
+
+[[nodiscard]] bool inside(const SDL_FRect& rc, float x, float y) noexcept {
+    return x >= rc.x && x < rc.x + rc.w && y >= rc.y && y < rc.y + rc.h;
+}
+
+} // namespace
+
+int hangar_row_at(int view_w, int view_h, const Hangar& h, float x, float y) {
     for (int row = 0; row < kHangarRows; ++row) {
-        const SDL_FRect rc = row_rect(view_w, view_h, row);
-        if (x >= rc.x && x < rc.x + rc.w && y >= rc.y && y < rc.y + rc.h) {
+        if (inside(row_rect(view_w, view_h, h, row), x, y)) {
             return row;
+        }
+    }
+    return -1;
+}
+
+int hangar_page_at(int view_w, int view_h, const Hangar& h, float x, float y) {
+    const std::vector<int> pages = line_pages(h.line);
+    for (std::size_t i = 0; pages.size() > 1 && i < pages.size(); ++i) {
+        if (inside(page_tab_rect(view_w, view_h, static_cast<int>(i)), x, y)) {
+            return pages[i];
         }
     }
     return -1;
@@ -284,27 +337,36 @@ void draw_hangar(SDL_Renderer* r, const Hangar& h, const NationProgress& n, Nati
           kTitle);
 
     // The cursor (the tab is drawn lit by its own colour too).
-    const SDL_FRect at = row_rect(view_w, view_h, h.row);
+    const SDL_FRect at = row_rect(view_w, view_h, h, h.row);
     SDL_SetRenderDrawColor(r, 255, 220, 120, 60);
     SDL_RenderFillRect(r, &at);
-    const SDL_FRect tab = row_rect(view_w, view_h, kHangarNation);
+    const SDL_FRect tab = row_rect(view_w, view_h, h, kHangarNation);
     SDL_SetRenderDrawColor(r, 80, 90, 104, 255);
     SDL_RenderRect(r, &tab);
-    centred(r, view_w, tab.y + 3.0f,
-            std::string("<   ") + (nation == Nation::Germany ? "GERMANY" : "UNITED STATES") +
-                "   >",
+    centred(r, view_w, tab.y + 3.0f, "<   " + upper(nation_name(nation)) + "   >",
             h.row == kHangarNation ? kTitle : kText);
+    // The page tabs, when the line spans more than one: the page shown lit.
+    const std::vector<int> pages = line_pages(h.line);
+    for (std::size_t i = 0; pages.size() > 1 && i < pages.size(); ++i) {
+        const SDL_FRect rc = page_tab_rect(view_w, view_h, static_cast<int>(i));
+        const bool on = pages[i] == h.page;
+        if (on) {
+            SDL_SetRenderDrawColor(r, 80, 90, 104, 255);
+            SDL_RenderRect(r, &rc);
+        }
+        text(r, rc.x + 3.0f, rc.y + 3.0f, page_name(pages[i]), on ? kTitle : kDim);
+    }
 
-    const FighterTree tree = fighter_tree(nation);
+    const FighterLine tree = h.line;
     // Training: the plane the range flies, or the first until one is picked.
     int chosen = 0;
-    for (int step = 0; step < kTreeSteps; ++step) {
-        if (static_cast<int>(tree[static_cast<std::size_t>(step)]) == range.plane) {
-            chosen = step;
+    for (std::size_t step = 0; step < tree.size(); ++step) {
+        if (static_cast<int>(tree[step]) == range.plane) {
+            chosen = static_cast<int>(step);
         }
     }
-    for (int step = 0; step < kTreeSteps; ++step) {
-        const SDL_FRect rc = row_rect(view_w, view_h, step);
+    for (const int step : page_steps(tree, h.page)) {
+        const SDL_FRect rc = row_rect(view_w, view_h, h, step);
         const PlaneId id = tree[static_cast<std::size_t>(step)];
         const bool owned = h.training || n.planes[static_cast<std::size_t>(step)].owned;
         // The plane whose upgrades show, marked.
@@ -326,7 +388,7 @@ void draw_hangar(SDL_Renderer* r, const Hangar& h, const NationProgress& n, Nati
         right(r, rc.x + rc.w - 4.0f, rc.y + 3.0f, s, c);
     }
     if (h.secret) {
-        const SDL_FRect rc = row_rect(view_w, view_h, kHangarSecret);
+        const SDL_FRect rc = row_rect(view_w, view_h, h, kHangarSecret);
         if (h.showing_secret) {
             text(r, rc.x, rc.y + 3.0f, ">", kTitle);
         }
@@ -340,7 +402,7 @@ void draw_hangar(SDL_Renderer* r, const Hangar& h, const NationProgress& n, Nati
         if (h.training && kHangarFly + i == kHangarReset) {
             continue;
         }
-        const SDL_FRect rc = row_rect(view_w, view_h, kHangarFly + i);
+        const SDL_FRect rc = row_rect(view_w, view_h, h, kHangarFly + i);
         text(r, rc.x + 10.0f, rc.y + 3.0f, kButtons[static_cast<std::size_t>(i)],
              i == 0 ? kTitle : kText);
     }
@@ -358,12 +420,12 @@ void draw_hangar(SDL_Renderer* r, const Hangar& h, const NationProgress& n, Nati
          speed_text(pr, rules.scale, units) + "  " + climb_text(pr, rules.scale, units), kText);
     text(r, rx, o.y + 64.0f, guns_text(pr, units) + "  BOMBS " + bombs_text(pr, units), kText);
     if (h.showing_secret) {
-        const SDL_FRect first = row_rect(view_w, view_h, kTreeSteps);
+        const SDL_FRect first = row_rect(view_w, view_h, h, kHangarUpgrades);
         text(r, first.x + 2.0f, first.y + 3.0f, "NO UPGRADES", kDim);
     }
     for (int i = 0; !h.showing_secret && i < kUpgradeRows; ++i) {
         const Upgrade u = next_tier(fitted, i);
-        const SDL_FRect rc = row_rect(view_w, view_h, kTreeSteps + i);
+        const SDL_FRect rc = row_rect(view_w, view_h, h, kHangarUpgrades + i);
         const bool all = tiers_fitted(fitted, i) == upgrade_row(i).count;
         const BuyState state = h.training ? (all ? BuyState::Owned : BuyState::Open)
                                           : upgrade_state(n, h.step, u, rules.price);
@@ -386,8 +448,7 @@ void draw_hangar(SDL_Renderer* r, const Hangar& h, const NationProgress& n, Nati
         right(r, rc.x + rc.w - 2.0f, rc.y + 3.0f, s, c);
     }
     centred(r, view_w, o.y + kPanelH - 36.0f,
-            h.training ? training_hangar_hint(h, tree)
-                       : hint(h, n, nation, rules.price, rules.upgrade.ammo_step),
+            h.training ? training_hangar_hint(h) : hint(h, n, rules.price, rules.upgrade.ammo_step),
             h.confirm ? kWarn : kText);
     centred(r, view_w, o.y + kPanelH - 16.0f, "ARROWS OR MOUSE   ENTER: CHOOSE   ESC: BACK", kDim);
 }
@@ -436,7 +497,7 @@ void draw_summary(SDL_Renderer* r, const Summary& s, int view_w, int view_h) {
     rows.emplace_back("LANDINGS", number(s.tally.landings));
     rows.emplace_back(s.kept ? "BANKED" : "WOULD BANK", number(s.tally.banked));
     if (s.kept) {
-        rows.emplace_back(s.nation == Nation::Germany ? "GERMAN POINTS" : "US POINTS",
+        rows.emplace_back(std::string(nation_adjective(s.nation)) + " POINTS",
                           number(s.points_now));
     }
     rows.emplace_back("", "");

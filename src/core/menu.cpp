@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstddef>
+#include <vector>
 
 #include "core/training.hpp"
 
@@ -13,9 +14,50 @@ template <typename E> [[nodiscard]] E cycled(E value, int count, int dir) noexce
     return static_cast<E>((static_cast<int>(value) + dir + count) % count);
 }
 
-// The planes training offers, in order.
-constexpr std::array<PlaneId, 6> kTrainingPlanes = {
-    PlaneId::P12E, PlaneId::P26A, PlaneId::P36A, PlaneId::Ar65E, PlaneId::He51B, PlaneId::Bf109B};
+// The planes training offers you, in order: every playable nation's line.
+[[nodiscard]] std::vector<int> training_planes() {
+    std::vector<int> out;
+    for (const Nation n : kRosterNations) {
+        for (const PlaneId id : fighter_line(n)) {
+            out.push_back(static_cast<int>(id));
+        }
+    }
+    return out;
+}
+
+// The value one step along `values` from `now` (from the first if it isn't there), going round.
+[[nodiscard]] int stepped(const std::vector<int>& values, int now, int dir) noexcept {
+    const auto n = static_cast<int>(values.size());
+    if (n == 0) {
+        return now;
+    }
+    int at = 0;
+    for (int i = 0; i < n; ++i) {
+        at = values[static_cast<std::size_t>(i)] == now ? i : at;
+    }
+    return values[static_cast<std::size_t>(((at + dir) % n + n) % n)];
+}
+
+// "Mixed" (-1) and then each of these planes.
+[[nodiscard]] std::vector<int> mixed_or(const std::vector<PlaneId>& planes) {
+    std::vector<int> out{-1};
+    for (const PlaneId id : planes) {
+        out.push_back(static_cast<int>(id));
+    }
+    return out;
+}
+
+void refresh_foes(Menu& m, const Settings& s) noexcept {
+    m.foe_choice = range_foes(s.range, m.home).count > 1;
+}
+
+// Whether a Training Options row shows.
+[[nodiscard]] bool training_shown(const Menu& m, int item) noexcept {
+    if (m.preflight && item <= kTrainUpgrades) {
+        return false; // your plane and its upgrades were picked on the plane screen
+    }
+    return item != kTrainEnemyNation || m.foe_choice;
+}
 
 // A number from `lo` to `hi`, one step along, going round.
 [[nodiscard]] int wrapped(int v, int lo, int hi, int dir) noexcept {
@@ -24,26 +66,39 @@ constexpr std::array<PlaneId, 6> kTrainingPlanes = {
 }
 
 // Changes a training row's value, if it has one.
-[[nodiscard]] bool change_training(const Menu& m, int row, int dir, Settings& s) noexcept {
+[[nodiscard]] bool change_training(Menu& m, int row, int dir, Settings& s) noexcept {
     RangeSetup& r = s.range;
     const auto flip = [](bool& v) { v = !v; };
     switch (row) {
-    case kTrainPlane: {
-        const PlaneId now = range_plane(r, m.home);
-        int at = 0;
-        for (int i = 0; i < static_cast<int>(kTrainingPlanes.size()); ++i) {
-            at = kTrainingPlanes[static_cast<std::size_t>(i)] == now ? i : at;
-        }
-        const int next = wrapped(at, 0, static_cast<int>(kTrainingPlanes.size()) - 1, dir);
-        r.plane = static_cast<int>(kTrainingPlanes[static_cast<std::size_t>(next)]);
+    case kTrainPlane:
+        r.plane = stepped(training_planes(), static_cast<int>(range_plane(r, m.home)), dir);
+        refresh_foes(m, s);
         return true;
-    }
     case kTrainFighters:
         r.fighters = wrapped(r.fighters, 0, kRangeMaxFighters, dir);
         return true;
-    case kTrainFighterPlane:
-        r.fighter_step = wrapped(r.fighter_step, -1, kTreeSteps - 1, dir);
+    case kTrainEnemyNation: {
+        const Foes foes = range_foes(r, m.home);
+        std::vector<int> values{-1};
+        for (int i = 0; i < foes.count; ++i) {
+            values.push_back(static_cast<int>(foes.nations[static_cast<std::size_t>(i)]));
+        }
+        r.enemy_nation = stepped(values, r.enemy_nation, dir);
+        // Their planes stay chosen only if the nation chosen has them.
+        r.fighter_plane = range_choice(r.fighter_plane, range_fighters(r, m.home));
+        r.bomber_plane = range_choice(r.bomber_plane, range_bombers(r, m.home));
         return true;
+    }
+    case kTrainFighterPlane: {
+        const std::vector<PlaneId> offered = range_fighters(r, m.home);
+        r.fighter_plane = stepped(mixed_or(offered), range_choice(r.fighter_plane, offered), dir);
+        return true;
+    }
+    case kTrainBomberPlane: {
+        const std::vector<PlaneId> offered = range_bombers(r, m.home);
+        r.bomber_plane = stepped(mixed_or(offered), range_choice(r.bomber_plane, offered), dir);
+        return true;
+    }
     case kTrainStyle:
         r.style = wrapped(r.style, -1, 2, dir);
         return true;
@@ -320,12 +375,12 @@ int pause_row(bool training, PauseItem item) noexcept {
     return 0;
 }
 
-int menu_rows(MenuPage page, bool training, bool preflight) noexcept {
+int menu_rows(MenuPage page, bool training, bool preflight, bool foe_choice) noexcept {
     switch (page) {
     case MenuPage::Pause:
         return training ? 7 : static_cast<int>(kPauseRows);
     case MenuPage::Training:
-        return preflight ? kTrainRows - 2 : static_cast<int>(kTrainRows);
+        return static_cast<int>(kTrainRows) - (preflight ? 2 : 0) - (foe_choice ? 0 : 1);
     case MenuPage::Upgrades:
         return kUpgradesRows;
     case MenuPage::Options:
@@ -365,18 +420,34 @@ void open_options(Menu& m) noexcept {
 }
 
 int training_item(const Menu& m, int row) noexcept {
-    return m.preflight ? row + 2 : row; // past the plane and upgrade rows
+    int line = -1;
+    for (int item = 0; item < kTrainRows; ++item) {
+        if (training_shown(m, item) && ++line == row) {
+            return item;
+        }
+    }
+    return kTrainBack;
 }
 
-void open_training(Menu& m, Nation home) noexcept {
+int training_line(const Menu& m, int item) noexcept {
+    int line = 0;
+    for (int i = 0; i < item; ++i) {
+        line += training_shown(m, i) ? 1 : 0;
+    }
+    return line;
+}
+
+void open_training(Menu& m, Nation home, const RangeSetup& range) noexcept {
     m.home = home;
     m.preflight = true;
     m.from_title = false;
-    show(m, MenuPage::Training, kTrainFly - 2);
+    m.foe_choice = range_foes(range, home).count > 1;
+    show(m, MenuPage::Training, training_line(m, kTrainFly));
 }
 
 MenuAction menu_input(Menu& m, MenuInput in, Settings& s) noexcept {
-    const int rows = menu_rows(m.page, m.training, m.preflight);
+    refresh_foes(m, s);
+    const int rows = menu_rows(m.page, m.training, m.preflight, m.foe_choice);
     if (rows == 0) {
         return MenuAction::None;
     }
@@ -454,7 +525,7 @@ MenuAction menu_key(Menu& m, int scancode, Settings& s) noexcept {
 }
 
 void menu_hover(Menu& m, int row, int slot) noexcept {
-    if (m.capturing || row < 0 || row >= menu_rows(m.page, m.training, m.preflight)) {
+    if (m.capturing || row < 0 || row >= menu_rows(m.page, m.training, m.preflight, m.foe_choice)) {
         return;
     }
     if (row != m.row) {
@@ -466,7 +537,8 @@ void menu_hover(Menu& m, int row, int slot) noexcept {
 }
 
 MenuAction menu_click(Menu& m, int row, int slot, Settings& s, int dir) noexcept {
-    if (row < 0 || row >= menu_rows(m.page, m.training, m.preflight)) {
+    refresh_foes(m, s);
+    if (row < 0 || row >= menu_rows(m.page, m.training, m.preflight, m.foe_choice)) {
         return MenuAction::None;
     }
     m.capturing = false;
@@ -488,19 +560,20 @@ int arrow_dir(const MenuLayout& l, int value_chars, float px) noexcept {
     return px >= left - kChar && px < left + 2.0f * kChar ? -1 : 1;
 }
 
-MenuLayout menu_layout(MenuPage page, int view_w, int view_h, bool training,
-                       bool preflight) noexcept {
+MenuLayout menu_layout(MenuPage page, int view_w, int view_h, bool training, bool preflight,
+                       bool foe_choice) noexcept {
     MenuLayout l;
     l.w = page == MenuPage::Controls || page == MenuPage::Training || page == MenuPage::Shop
               ? 340.0f
               : 280.0f;
     if (page == MenuPage::Training) {
-        l.row_h = 13.0f; // sixteen rows
+        l.row_h = 12.0f; // up to eighteen rows
     } else if (page == MenuPage::Controls) {
         l.row_h = 11.0f; // nineteen
     }
     l.x = static_cast<float>((view_w - static_cast<int>(l.w)) / 2);
-    const float rows_h = static_cast<float>(menu_rows(page, training, preflight)) * l.row_h;
+    const float rows_h =
+        static_cast<float>(menu_rows(page, training, preflight, foe_choice)) * l.row_h;
     // Centred, a little low to leave room for the title above (less so for the tall controls).
     const int low = page == MenuPage::Controls ? 4 : 8;
     l.y = static_cast<float>((view_h - static_cast<int>(rows_h)) / 2 + low);
@@ -513,14 +586,14 @@ MenuLayout menu_layout(MenuPage page, int view_w, int view_h, bool training,
 }
 
 MenuHit menu_hit(MenuPage page, int view_w, int view_h, float px, float py, bool training,
-                 bool preflight) noexcept {
-    const MenuLayout l = menu_layout(page, view_w, view_h, training, preflight);
+                 bool preflight, bool foe_choice) noexcept {
+    const MenuLayout l = menu_layout(page, view_w, view_h, training, preflight, foe_choice);
     MenuHit hit;
     if (px < l.x || px >= l.x + l.w || py < l.y) {
         return hit;
     }
     const auto row = static_cast<int>((py - l.y) / l.row_h);
-    if (row >= menu_rows(page, training, preflight)) {
+    if (row >= menu_rows(page, training, preflight, foe_choice)) {
         return hit;
     }
     hit.row = row;

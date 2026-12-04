@@ -133,12 +133,18 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
         label = "Enemy fighters";
         value = r.fighters == 0 ? "Off" : std::to_string(r.fighters);
         break;
-    case kTrainFighterPlane:
-        label = "  their plane";
-        value = r.fighter_step < 0 ? "Mixed"
-                                   : short_name(fighter_tree(range_enemy(
-                                         r, m.home))[static_cast<std::size_t>(r.fighter_step)]);
+    case kTrainEnemyNation: {
+        const Nation n = range_enemy(r, m.home);
+        label = "  their nation";
+        value = r.enemy_nation == static_cast<int>(n) ? nation_name(n) : "Mixed";
         break;
+    }
+    case kTrainFighterPlane: {
+        const int one = range_choice(r.fighter_plane, range_fighters(r, m.home));
+        label = "  their plane";
+        value = one < 0 ? "Mixed" : short_name(static_cast<PlaneId>(one));
+        break;
+    }
     case kTrainStyle:
         label = "  their style";
         value = kStyleLabels[static_cast<std::size_t>(r.style + 1)];
@@ -155,6 +161,12 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
         label = "Bombers";
         value = r.bombers == 0 ? "Off" : std::to_string(r.bombers);
         break;
+    case kTrainBomberPlane: {
+        const int one = range_choice(r.bomber_plane, range_bombers(r, m.home));
+        label = "  their bomber";
+        value = one < 0 ? "Mixed" : short_name(static_cast<PlaneId>(one));
+        break;
+    }
     case kTrainEscorts:
         label = "  with escorts";
         value = on_off(r.escorts);
@@ -193,7 +205,7 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
 [[nodiscard]] const char* training_hint(int row) noexcept {
     switch (row) {
     case kTrainPlane:
-        return "Any fighter, either nation";
+        return "Any fighter, any nation";
     case kTrainUpgrades:
         return "Try upgrades before buying them";
     case kTrainBombers:
@@ -405,7 +417,7 @@ std::string key_label(int scancode) {
 }
 
 int menu_value_chars(const Menu& m, const Settings& s, int row) {
-    if (row < 0 || row >= menu_rows(m.page, m.training, m.preflight)) {
+    if (row < 0 || row >= menu_rows(m.page, m.training, m.preflight, m.foe_choice)) {
         return 0;
     }
     std::string label;
@@ -422,8 +434,8 @@ void draw_menu(SDL_Renderer* r, const Menu& m, const Settings& s, const WeaponPa
     const SDL_Color title{255, 236, 170, 255};
     const SDL_Color plain{236, 232, 200, 255};
     const SDL_Color dim{150, 150, 135, 255};
-    const MenuLayout l = menu_layout(m.page, view_w, view_h, m.training, m.preflight);
-    const int rows = menu_rows(m.page, m.training, m.preflight);
+    const MenuLayout l = menu_layout(m.page, view_w, view_h, m.training, m.preflight, m.foe_choice);
+    const int rows = menu_rows(m.page, m.training, m.preflight, m.foe_choice);
 
     SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
     const SDL_FRect shade{0.0f, 0.0f, static_cast<float>(view_w), static_cast<float>(view_h)};

@@ -31,7 +31,7 @@ Rules quiet_rules() {
 World raid_world(const Rules& r, int n) {
     World w;
     w.bodies.push_back(new_plane(r, PlaneId::P12E, 3000.0f, 8000.0f, 0.0f));
-    w.waves = start_waves(r, fighter_tree(Nation::Germany), n);
+    w.waves = start_waves(r, Nation::Germany, n);
     return w;
 }
 

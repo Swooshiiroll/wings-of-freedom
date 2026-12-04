@@ -63,8 +63,9 @@ struct Tuning {
 // 23: Maneuver rolls faster (flight.maneuver_roll). 24: the dashboard's needles wag
 // (look.wag_*). 25: the FUEL lamp blinks for a fuel leak (look.fuel_blink_*). 26: a calmer needle
 // sway (look.wag_quiver_hz, and a smaller look.wag_quiver_px). 27: bombs are drawn as models
-// (look.bomb_px). 28: bomb craters stay for the sortie (look.crater_max).
-inline constexpr int kTuningFormat = 28;
+// (look.bomb_px). 28: bomb craters stay for the sortie (look.crater_max). 29 and 30 are the crash
+// sites', on their own branches. 31: long lines of planes (price.step_growth).
+inline constexpr int kTuningFormat = 31;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.

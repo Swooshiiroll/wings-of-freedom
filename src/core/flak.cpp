@@ -15,7 +15,8 @@ namespace {
 constexpr float kToDeg = 180.0f / std::numbers::pi_v<float>;
 constexpr float kToRad = std::numbers::pi_v<float> / 180.0f;
 
-// By nation_slot: the US, then Germany. Rates and reaches from design/planes.md.
+// The US's guns, then Germany's (flak_slot). Rates and reaches from design/planes.md. The UK uses
+// the US's until its own come with its planes (design/aircraft_roster.md).
 constexpr std::array<std::array<FlakStats, kFlakKinds>, 2> kStats = {{
     {{{".50 cal AA", 500.0f, 2.5f, 100.0f, 180.0f, 20.0f, 380.0f, 0.0f},
       {"37 mm M1", 90.0f, 14.0f, 210.0f, 240.0f, 30.0f, 340.0f, 0.0f},
@@ -214,7 +215,8 @@ void burst(World& w, const Rules& rules, const FlakShell& shell) {
 } // namespace
 
 const FlakStats& flak_stats(Nation n, FlakKind k) noexcept {
-    return kStats[static_cast<std::size_t>(nation_slot(n))][static_cast<std::size_t>(k)];
+    const std::size_t slot = n == Nation::Germany ? 1 : 0;
+    return kStats[slot][static_cast<std::size_t>(k)];
 }
 
 FlakField place_flak(Nation enemy, const FlakParams& p, Rng& rng) {

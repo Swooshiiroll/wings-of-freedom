@@ -26,7 +26,7 @@ struct IntKey {
 };
 
 // Every value, in the file's order. The int ranges match validate(GroundParams&).
-constexpr std::array<FloatKey, 199> kFloats = {{
+constexpr std::array<FloatKey, 200> kFloats = {{
     {"Camera: how far ahead it looks (u), and how fast that swings round after a turn (per s)",
      "camera.lead_u", [](Tuning& t) -> float& { return t.camera.lead_u; }, 0.0f, 400.0f},
     {nullptr, "camera.lead_ease", [](Tuning& t) -> float& { return t.camera.lead_ease; }, 0.1f,
@@ -477,6 +477,9 @@ constexpr std::array<FloatKey, 199> kFloats = {{
      [](Tuning& t) -> float& { return t.rules.autotarget.takeover_s; }, 0.0f, 5.0f},
     {nullptr, "autotarget.resume_s",
      [](Tuning& t) -> float& { return t.rules.autotarget.resume_s; }, 0.0f, 10.0f},
+    {"Prices: from the fourth fighter of a line, each step costs the one before's times this",
+     "price.step_growth", [](Tuning& t) -> float& { return t.rules.price.step_growth; }, 1.0f,
+     3.0f},
 }};
 
 constexpr std::array<IntKey, 70> kInts = {{
@@ -554,7 +557,7 @@ constexpr std::array<IntKey, 70> kInts = {{
      [](Tuning& t) -> int& { return t.rules.score.fighter_points; }, 0, 100000},
     {nullptr, "score.bomber_points", [](Tuning& t) -> int& { return t.rules.score.bomber_points; },
      0, 100000},
-    {"Prices: the second and third fighters of a tree, then the upgrades", "price.step2",
+    {"Prices: the second and third fighters of a line, then the upgrades", "price.step2",
      [](Tuning& t) -> int& { return t.rules.price.step2; }, 0, 1000000},
     {nullptr, "price.step3", [](Tuning& t) -> int& { return t.rules.price.step3; }, 0, 1000000},
     {nullptr, "price.suppression", [](Tuning& t) -> int& { return t.rules.price.suppression; }, 0,
