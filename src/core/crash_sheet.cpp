@@ -89,7 +89,7 @@ void blit_enlarged(Canvas& c, const Picture& p, int x, int y, int k) {
 }
 
 Picture wreck_picture(const std::vector<Block>& blocks, const std::vector<WreckBit>& bits,
-                      float heading_deg) {
+                      float heading_deg, const DragPath* path) {
     // Room for the longest trail (three lengths and a bit behind) on every side of the origin.
     float reach = 1.0f;
     for (const Block& b : blocks) {
@@ -100,23 +100,55 @@ Picture wreck_picture(const std::vector<Block>& blocks, const std::vector<WreckB
     for (const WreckBit& bit : bits) {
         reach = std::max({reach, std::abs(bit.dx), std::abs(bit.dy)});
     }
+    if (path != nullptr) {
+        for (const GroundPt& p : path->points) {
+            reach = std::max({reach, std::abs(p.x), std::abs(p.y)});
+        }
+    }
     constexpr float kRoot2 = std::numbers::sqrt2_v<float>;
-    const int half_w = static_cast<int>(std::ceil(kRoot2 * reach)) + 16;
-    const int half_h = static_cast<int>(std::ceil(1.6f * reach)) + 16;
+    const int half_w = static_cast<int>(std::ceil(kRoot2 * reach)) + 24;
+    const int half_h = static_cast<int>(std::ceil(1.6f * reach)) + 24;
     Picture pic = clear_picture(2 * half_w, 2 * half_h);
     const auto ox = static_cast<float>(half_w);
     const auto oy = static_cast<float>(half_h);
-    // The bits lie on the ground: each baked in a small cell of its own, put where it lies.
-    constexpr int kBitCell = 40;
-    constexpr float kBitMid = 20.0f;
+    // The path's centreline, a pixel wide, under everything (a check, not the furrow's look).
+    if (kShowPathGuide && path != nullptr && path->points.size() > 1) {
+        for (std::size_t i = 1; i < path->points.size(); ++i) {
+            const GroundPt a = path->points[i - 1];
+            const GroundPt b = path->points[i];
+            const ScreenPt sa = to_screen(a.x, a.y);
+            const ScreenPt sb = to_screen(b.x, b.y);
+            const int steps =
+                1 +
+                static_cast<int>(std::ceil(std::max(std::abs(sb.x - sa.x), std::abs(sb.y - sa.y))));
+            for (int k = 0; k <= steps; ++k) {
+                const float t = static_cast<float>(k) / static_cast<float>(steps);
+                const int x = static_cast<int>(std::floor(ox + sa.x + (sb.x - sa.x) * t));
+                const int y = static_cast<int>(std::floor(oy + sa.y + (sb.y - sa.y) * t));
+                if (x >= 0 && y >= 0 && x < pic.w && y < pic.h) {
+                    pic.pixels[static_cast<std::size_t>(y) * static_cast<std::size_t>(pic.w) +
+                               static_cast<std::size_t>(x)] = kPathGuide;
+                }
+            }
+        }
+    }
+    // The bits lie on the ground: each baked in a cell of its own (big enough for a bomber's torn
+    // tail), put where it lies.
     for (const WreckBit& bit : bits) {
-        const Sprite s =
-            outlined_bit(bit.kind)
-                ? render_model(bit.blocks, bit.pose, kBitCell, kBitCell, kBitMid, kBitMid)
-                : render_model_plain(bit.blocks, bit.pose, kBitCell, kBitCell, kBitMid, kBitMid);
+        float bit_reach = 1.0f;
+        for (const Block& b : bit.blocks) {
+            for (const Vec3& c : b.corners) {
+                bit_reach = std::max({bit_reach, std::abs(c.x), std::abs(c.y), c.z});
+            }
+        }
+        const int cell = std::max(40, 2 * static_cast<int>(std::ceil(1.8f * bit_reach)) + 8);
+        const auto mid = static_cast<float>(cell / 2);
+        const Sprite s = outlined_bit(bit.kind)
+                             ? render_model(bit.blocks, bit.pose, cell, cell, mid, mid)
+                             : render_model_plain(bit.blocks, bit.pose, cell, cell, mid, mid);
         const int gx = static_cast<int>(std::lround(ox + kRoot2 * bit.dx));
         const int gy = static_cast<int>(std::lround(oy - 0.5f * kRoot2 * bit.dy));
-        paste(pic, s, gx - kBitCell / 2, gy - kBitCell / 2);
+        paste(pic, s, gx - cell / 2, gy - cell / 2);
     }
     paste(pic, render_model(blocks, wreck_pose(heading_deg), pic.w, pic.h, ox, oy), 0, 0);
     return cropped(pic, 3);
@@ -173,31 +205,83 @@ struct LookSpec {
     float angle_deg;
     const char* caption;
 };
-constexpr std::array<LookSpec, 3> kLooks{{{WreckLook::Steep, 70.0f, "STEEP, 70 DEG"},
-                                          {WreckLook::Middle, 35.0f, "MIDDLE, 35 DEG"},
-                                          {WreckLook::Shallow, 5.0f, "SHALLOW, 5 DEG"}}};
+constexpr std::array<LookSpec, 3> kLooks{{{WreckLook::Steep, 70.0f, "STEEP 70: SCRAP PILE"},
+                                          {WreckLook::Middle, 35.0f, "MIDDLE 35: TORN UP"},
+                                          {WreckLook::Shallow, 5.0f, "SHALLOW 5: SCRATCHED UP"}}};
 
 [[nodiscard]] std::uint32_t seed_of(PlaneId id, int salt) noexcept {
     return 7919u * (static_cast<std::uint32_t>(id) + 1u) + static_cast<std::uint32_t>(salt);
 }
 
-// A plane's wreck as it crashed at `angle_deg` (its look from wreck_look), with its bits.
-[[nodiscard]] Picture crash_of(PlaneId id, float angle_deg, std::uint32_t parts, std::uint32_t seed,
-                               float heading_deg = kHeading, float char01 = 0.0f) {
-    const PlaneType& t = plane_type(id);
-    const std::vector<Block> model = plane_model(t.model);
-    const WreckLook look = wreck_look(angle_deg);
-    const Wreck w = crumple(model, look, parts, seed, t.jet);
-    const std::vector<WreckBit> bits = wreck_bits(model, t.jet, look, angle_deg, heading_deg, seed);
-    return wreck_picture(char01 > 0.0f ? char_model(w, char01) : w.blocks, bits, heading_deg);
+// A picture widened with clear columns on both sides to at least `w` pixels, so a small wreck's
+// caption fits under it.
+[[nodiscard]] Picture widened(const Picture& p, int w) {
+    if (p.w >= w) {
+        return p;
+    }
+    Picture out = clear_picture(w, p.h);
+    const int left = (w - p.w) / 2;
+    for (int y = 0; y < p.h; ++y) {
+        for (int x = 0; x < p.w; ++x) {
+            out.pixels[static_cast<std::size_t>(y) * static_cast<std::size_t>(w) +
+                       static_cast<std::size_t>(x + left)] =
+                p.pixels[static_cast<std::size_t>(y) * static_cast<std::size_t>(p.w) +
+                         static_cast<std::size_t>(x)];
+        }
+    }
+    return out;
 }
 
-[[nodiscard]] CrashRow looks_row(PlaneId id, std::uint32_t parts, const std::string& label) {
+// A plane's wreck as it crashed at `angle_deg` (its look from wreck_look), with what tore off and
+// its bits along its drag path.
+[[nodiscard]] Picture crash_of(PlaneId id, float angle_deg, std::uint32_t parts, std::uint32_t seed,
+                               float heading_deg = kHeading, float char01 = 0.0f) {
+    const CrashWreck c = crash_wreck(id, angle_deg, heading_deg, parts, seed);
+    return widened(wreck_picture(char01 > 0.0f ? char_model(c.wreck, char01) : c.wreck.blocks,
+                                 c.bits, heading_deg, &c.path),
+                   36);
+}
+
+// What a Shallow crash tore off, for a caption: "TAIL, PROP" and the like.
+[[nodiscard]] std::string torn_caption(PlaneId id, std::uint32_t parts, std::uint32_t seed) {
+    const PlaneType& t = plane_type(id);
+    std::string out;
+    for (const Torn& torn :
+         torn_parts(plane_model(t.model), t.jet, WreckLook::Shallow, parts, seed)) {
+        const char* side = torn.part == Part::LeftWing ? "L " : "R ";
+        std::string name;
+        switch (torn.what) {
+        case TornPart::Wing:
+            name = std::string(side) + "WING";
+            break;
+        case TornPart::Wingtip:
+            name = std::string(side) + "TIP";
+            break;
+        case TornPart::Wheels:
+            name = "WHEELS";
+            break;
+        case TornPart::Propeller:
+            name = "PROP";
+            break;
+        case TornPart::Tail:
+            name = "TAIL";
+            break;
+        }
+        out += (out.empty() ? "" : ", ") + name;
+    }
+    return out;
+}
+
+[[nodiscard]] CrashRow looks_row(PlaneId id, std::uint32_t parts, const std::string& label,
+                                 int salt = 0) {
     CrashRow row{label, {}};
     for (std::size_t i = 0; i < kLooks.size(); ++i) {
-        row.cells.push_back(
-            {crash_of(id, kLooks[i].angle_deg, parts, seed_of(id, static_cast<int>(i))),
-             kLooks[i].caption});
+        const std::uint32_t seed = seed_of(id, salt + static_cast<int>(i));
+        std::string caption = kLooks[i].caption;
+        if (kLooks[i].look == WreckLook::Shallow) {
+            caption += ", OFF: " + torn_caption(id, parts, seed);
+        }
+        row.cells.push_back({crash_of(id, kLooks[i].angle_deg, parts, seed), caption});
     }
     return row;
 }
@@ -216,42 +300,103 @@ constexpr std::array<LookSpec, 3> kLooks{{{WreckLook::Steep, 70.0f, "STEEP, 70 D
 
 std::vector<CrashSection> wreck_sections() {
     std::vector<CrashSection> out;
-    // (a) Every plane in the three looks (the secret F-22 stays off).
+    // Every plane in the three looks (the secret F-22 stays off).
     constexpr std::array<PlaneId, 6> kFighters{PlaneId::P12E,  PlaneId::P26A,  PlaneId::P36A,
                                                PlaneId::Ar65E, PlaneId::He51B, PlaneId::Bf109B};
     constexpr std::array<PlaneId, 4> kBombers{PlaneId::B6A, PlaneId::Do23G, PlaneId::B10B,
                                               PlaneId::He111B2};
+    const auto blades_label = [](PlaneId id) {
+        char text[64];
+        std::snprintf(text, sizeof text, "%s, %d BLADES", upper(plane_type(id).name).c_str(),
+                      propeller_blades(id));
+        return std::string(text);
+    };
     std::vector<CrashRow> fighters;
     for (const PlaneId id : kFighters) {
-        fighters.push_back(looks_row(id, kAllParts, upper(plane_type(id).name)));
+        fighters.push_back(looks_row(id, kAllParts, blades_label(id)));
     }
-    out.push_back({"WRECKS: EACH FIGHTER IN THE THREE LOOKS, HEADING 120 DEG, WITH ITS BITS",
+    out.push_back({"WRECKS: THE HARDER IT HIT, THE LESS PLANE IS LEFT. EACH FIGHTER IN THE THREE "
+                   "LOOKS, HEADING 120, WITH WHAT TORE OFF AND ITS BITS ALONG ITS DRAG PATH",
                    cell_grid(fighters)});
     std::vector<CrashRow> bombers;
     for (const PlaneId id : kBombers) {
-        bombers.push_back(looks_row(id, kAllParts, upper(plane_type(id).name)));
+        bombers.push_back(looks_row(id, kAllParts, blades_label(id)));
     }
-    out.push_back({"WRECKS: EACH BOMBER IN THE THREE LOOKS", cell_grid(bombers)});
+    out.push_back({"WRECKS: EACH BOMBER IN THE THREE LOOKS (A TWIN KEEPS BOTH ENGINES: ON ITS "
+                   "TORN-OFF WINGS WHEN MIDDLE)",
+                   cell_grid(bombers)});
 
-    // The bits by crash angle: more and farther the shallower.
+    // Each wreck is different: the same plane and look from other seeds.
+    {
+        constexpr std::array<int, 4> kSalts{100, 101, 102, 103};
+        std::vector<CrashRow> rows;
+        struct SeedSpec {
+            PlaneId id;
+            float angle_deg;
+            const char* label;
+        };
+        constexpr std::array<SeedSpec, 5> kSeeded{
+            {{PlaneId::P26A, 70.0f, "BOEING P-26A, STEEP"},
+             {PlaneId::P26A, 35.0f, "BOEING P-26A, MIDDLE"},
+             {PlaneId::P26A, 5.0f, "BOEING P-26A, SHALLOW"},
+             {PlaneId::He51B, 5.0f, "HEINKEL HE 51B, SHALLOW"},
+             {PlaneId::He111B2, 5.0f, "HEINKEL HE 111B-2, SHALLOW"}}};
+        for (const SeedSpec& spec : kSeeded) {
+            CrashRow row{spec.label, {}};
+            for (const int salt : kSalts) {
+                const std::uint32_t seed = seed_of(spec.id, salt);
+                char caption[64];
+                std::snprintf(caption, sizeof caption, "SEED %u", static_cast<unsigned>(seed));
+                std::string text = caption;
+                if (wreck_look(spec.angle_deg) == WreckLook::Shallow) {
+                    text += ", OFF: " + torn_caption(spec.id, kAllParts, seed);
+                }
+                row.cells.push_back({crash_of(spec.id, spec.angle_deg, kAllParts, seed), text});
+            }
+            rows.push_back(std::move(row));
+        }
+        out.push_back(
+            {"EVERY WRECK DIFFERENT: THE SAME PLANE AND LOOK FROM FOUR SEEDS (SHALLOW: 1 TO "
+             "3 PARTS TORN OFF, PICKED FROM THE SEED)",
+             cell_grid(rows)});
+    }
+
+    // The bits and the drag path by crash angle: more, farther and longer the shallower.
     {
         constexpr std::array<float, 6> kAngles{2.0f, 10.0f, 18.0f, 25.0f, 45.0f, 60.0f};
         std::vector<CrashRow> rows;
         for (const PlaneId id : {PlaneId::P26A, PlaneId::B10B}) {
             CrashRow row{upper(plane_type(id).name), {}};
+            const float length = model_length(plane_model(plane_type(id).model));
             for (const float a : kAngles) {
-                char caption[24];
-                std::snprintf(caption, sizeof caption, "%d DEG", static_cast<int>(a));
+                const WreckLook look = wreck_look(a);
+                const CrashWreck c = crash_wreck(id, a, kHeading, kAllParts, seed_of(id, 20));
+                int strewn = 0;
+                for (const WreckBit& bit : c.bits) {
+                    strewn += bit.torn ? 0 : 1;
+                }
+                char caption[64];
+                if (look == WreckLook::Steep) {
+                    std::snprintf(caption, sizeof caption, "%d DEG: NO PATH, NO BITS",
+                                  static_cast<int>(a));
+                } else {
+                    std::snprintf(caption, sizeof caption, "%d DEG: PATH %.1f LENGTHS, %d BITS",
+                                  static_cast<int>(a),
+                                  static_cast<double>(drag_path_length(look, a, length) / length),
+                                  strewn);
+                }
                 row.cells.push_back({crash_of(id, a, kAllParts, seed_of(id, 20)), caption});
             }
             rows.push_back(std::move(row));
         }
-        out.push_back({"STREWN BITS BY CRASH ANGLE: A TRAIL WHEN SHALLOW, A FEW CLOSE WHEN MIDDLE, "
-                       "NONE WHEN STEEP",
-                       cell_grid(rows)});
+        out.push_back(
+            {"STREWN BITS AND THE DRAG PATH BY CRASH ANGLE: 1 PLANE LENGTH AT 50 DEG TO 3 "
+             "AT 0, THE BITS ALONG AND BESIDE IT. NONE WHEN STEEP. (THE FURROW ITSELF "
+             "IS DRAWN ON THE GROUND NEXT)",
+             cell_grid(rows)});
     }
 
-    // (b) Parts lost in the air stay missing.
+    // Parts lost in the air stay missing.
     {
         const std::uint32_t no_left = kAllParts & ~part_bit(Part::LeftWing);
         const std::uint32_t no_right = kAllParts & ~part_bit(Part::RightWing);
@@ -261,10 +406,13 @@ std::vector<CrashSection> wreck_sections() {
         rows.push_back(looks_row(PlaneId::P26A, no_tail, "BOEING P-26A, TAIL CUT LOOSE"));
         rows.push_back(looks_row(PlaneId::B10B, no_right, "MARTIN B-10B, RIGHT WING SHOT OFF"));
         rows.push_back(looks_row(PlaneId::B10B, no_tail, "MARTIN B-10B, TAIL CUT LOOSE"));
-        out.push_back({"LOST IN THE AIR, MISSING ON THE WRECK", cell_grid(rows)});
+        out.push_back(
+            {"LOST IN THE AIR, MISSING ON THE WRECK: LESS SCRAP, AND NOTHING THERE TO TEAR "
+             "OFF",
+             cell_grid(rows)});
     }
 
-    // (c) Charring, from the engines outward.
+    // Charring, from the engines outward.
     {
         constexpr std::array<float, 5> kChar{0.0f, 0.25f, 0.5f, 0.75f, 1.0f};
         struct CharSpec {
@@ -272,9 +420,10 @@ std::vector<CrashSection> wreck_sections() {
             float angle_deg;
             const char* label;
         };
-        constexpr std::array<CharSpec, 2> kCharred{
-            {{PlaneId::P36A, 5.0f, "CURTISS P-36A, SHALLOW: FROM THE ENGINE"},
-             {PlaneId::B10B, 35.0f, "MARTIN B-10B, MIDDLE: FROM BOTH ENGINES"}}};
+        constexpr std::array<CharSpec, 3> kCharred{
+            {{PlaneId::He51B, 70.0f, "HEINKEL HE 51B, STEEP: FROM THE ENGINE CHUNKS AT THE FRONT"},
+             {PlaneId::B10B, 35.0f, "MARTIN B-10B, MIDDLE: FROM BOTH ENGINES, ON THE TORN WINGS"},
+             {PlaneId::P36A, 5.0f, "CURTISS P-36A, SHALLOW: FROM THE ENGINE"}}};
         std::vector<CrashRow> rows;
         for (const CharSpec& spec : kCharred) {
             CrashRow row{spec.label, {}};
@@ -288,15 +437,16 @@ std::vector<CrashSection> wreck_sections() {
             }
             rows.push_back(std::move(row));
         }
-        out.push_back({"CHARRING OVER THE FIRE'S 2 MINUTES, TO A BURNT SHELL (BITS DON'T BURN)",
+        out.push_back({"CHARRING OVER THE 2 MINUTE FIRE, TO A BURNT SHELL (THE BITS AND TORN-OFF "
+                       "PARTS KEEP THEIR PAINT)",
                        cell_grid(rows)});
     }
 
-    // One wreck at four headings, steep and shallow, to check every way reads.
+    // A fighter in each look at four headings, to check every way reads.
     {
         constexpr std::array<float, 4> kHeadingsShown{0.0f, 90.0f, 180.0f, 270.0f};
         std::vector<CrashRow> rows;
-        for (const LookSpec& look : {kLooks[0], kLooks[2]}) {
+        for (const LookSpec& look : kLooks) {
             CrashRow row{std::string("BOEING P-26A, ") + look.caption, {}};
             for (const float hd : kHeadingsShown) {
                 char caption[24];
