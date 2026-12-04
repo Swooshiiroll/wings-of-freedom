@@ -81,13 +81,13 @@ enum class PlaneId : std::uint8_t {
     B6A,
     Do23G,
     F22A, // the secret plane (design/aircraft_tree.md)
-    // The UK's first fighters (#250); not in its line until the UK is switched on.
+    // The UK's first fighters (#250), its line from the Fury I to the Spitfire I.
     Fury1,
     Gauntlet2,
     Gladiator1,
     Hurricane1,
     Spitfire1,
-    // The UK's bombers (#250); not in its bombers until the UK is switched on.
+    // The UK's bombers (#250): the Heyford, then the Blenheim I.
     Heyford,
     Blenheim1
 };
@@ -129,11 +129,14 @@ struct PlaneType {
 [[nodiscard]] const PlaneType& plane_type(PlaneId id) noexcept;
 [[nodiscard]] const PlaneType& plane_type(int index) noexcept; // clamped into the roster
 bool find_plane(std::string_view id, PlaneId& out) noexcept;
+// Its name without the maker: "P-12E", "He 51B", "Heyford" (some makers are two words).
+[[nodiscard]] std::string_view model_name(PlaneId id) noexcept;
 
 // A nation's fighter line (design/aircraft_roster.md, aircraft_tree.md): its fighters in order,
 // the first the one you start with. The line is data: adding a plane adds an id. US: P-12E, P-26A,
-// P-36A. Germany: Ar 65E, He 51B, Bf 109B. A nation whose planes aren't built yet (the UK) has an
-// empty line: it can't be flown and isn't an enemy.
+// P-36A. Germany: Ar 65E, He 51B, Bf 109B. UK: Fury I, Gauntlet II, Gladiator I, Hurricane I,
+// Spitfire I. A nation whose planes aren't built yet has an empty line: it can't be flown and isn't
+// an enemy.
 using FighterLine = std::span<const PlaneId>;
 inline constexpr int kMaxLine = 16; // the longest a line can be, for fixed-size state
 [[nodiscard]] FighterLine fighter_line(Nation n) noexcept;
@@ -162,7 +165,8 @@ struct Foes {
 [[nodiscard]] Nation pick_enemy(Nation home, Rng& rng) noexcept;
 
 // A nation's bombers: the early one the first raids bring, and the later one that takes over
-// (design/flight.md, Bombers). US: B-6A, then B-10B. Germany: Do 23G, then He 111B-2.
+// (design/flight.md, Bombers). US: B-6A, then B-10B. Germany: Do 23G, then He 111B-2. UK: Heyford,
+// then Blenheim I.
 struct Bombers {
     PlaneId early = PlaneId::Do23G;
     PlaneId later = PlaneId::He111B2;

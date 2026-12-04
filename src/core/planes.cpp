@@ -545,6 +545,18 @@ const PlaneType& plane_type(int index) noexcept {
     return kRoster[static_cast<std::size_t>(std::clamp(index, 0, kPlaneTypes - 1))];
 }
 
+std::string_view model_name(PlaneId id) noexcept {
+    const std::string_view name = plane_type(id).name;
+    for (const std::string_view maker :
+         {std::string_view{"Handley Page "}, std::string_view{"Lockheed Martin "}}) {
+        if (name.starts_with(maker)) {
+            return name.substr(maker.size());
+        }
+    }
+    const auto space = name.find(' ');
+    return space == std::string_view::npos ? name : name.substr(space + 1);
+}
+
 bool find_plane(std::string_view id, PlaneId& out) noexcept {
     for (int i = 0; i < kPlaneTypes; ++i) {
         if (kRoster[static_cast<std::size_t>(i)].id == id) {

@@ -1,7 +1,7 @@
 # Fly and fight (v0.1)
 
-The spec for the first playable build. You fly a real pre-war fighter of the US or Germany, from
-its aircraft tree (`aircraft_tree.md`), with full altitude control, burning fuel. You fight the other nation's
+The spec for the first playable build. You fly a real pre-war fighter of the US, Germany or the UK, from
+its aircraft tree (`aircraft_tree.md`), with full altitude control, burning fuel. You fight the other side's
 fighters, bombers and flak with guns and bombs, and take damage part by part. Written from the
 owner's answers of 2026-11-26 (flight rounds 1-5, the first draft's open questions, and the
 real-planes rounds).
@@ -461,13 +461,14 @@ then flak.
 
 ### Bombers
 
-Four, with their real stats (`planes.md`). The early ones fly the first raids so the early
+Two a nation, with their real stats (`planes.md`). The early ones fly the first raids so the early
 fighters can catch them (owner, 2026-11-27).
 
 | | Waves 3 and 6 | Wave 9 on | Toughness (engine / wing / fuselage / tail) |
 |---|---|---|---|
 | US | Keystone B-6A (cruise 103 mph) | Martin B-10B (193 mph) | 45 / 75 / 120 / 45, then 60 / 100 / 160 / 60 |
 | Germany | Dornier Do 23G (130 mph) | Heinkel He 111B-2 (229 mph) | the same |
+| UK (#250) | Handley Page Heyford (115 mph) | Bristol Blenheim I (200 mph) | the same |
 
 - **Every 3rd wave** brings a formation: **a pair** at wave 3, **a V of three** at wave 6, **five**
   from wave 9, spaced **80 u** across and **50 u** back (`wave.*`, start values).
@@ -477,13 +478,15 @@ fighters can catch them (owner, 2026-11-27).
   bombers nor escorts count toward the 6 fighters in the air at most.
 - They come in at the **north edge** within **3,000 u** of your base's line and fly **straight to
   your base**, **holding course** under fire, at their real cruising speed: the early ones at
-  **8,000-12,000 ft** (their real ceiling), the later ones at **8,000-15,000 ft**. Escorted
+  **8,000-12,000 ft** (their real ceiling, or for the Heyford its raiding band), the later ones at
+  **8,000-15,000 ft**. Escorted
   formations slow to **90%** of their slowest escort's top speed.
 - They're **announced as they enter**: how many, their height, their direction from you, and any
   escorts.
 - **Two engines** (losing one halves the power). They're **bigger marks**: rounds and rams reach
   twice a fighter's distance.
-- **Three gunners** (nose, dorsal, ventral), with the bomber's real guns and rate, fire at any
+- **Up to three gunners** (nose, dorsal, ventral: the Blenheim I has only the dorsal one), with the
+  bomber's real guns and rate, fire at any
   player within **160 u** in their arcs, in **short bursts** (0.6 s on, 0.6 s off). They follow
   your enemy aim setting and sharpen with later waves. They hold fire rather than hit their own
   side.
@@ -494,7 +497,9 @@ fighters can catch them (owner, 2026-11-27).
   pilot, and then stops firing; the bomber flies on.
   - The nose gunner takes **10%** of hits from ahead, out of the engines' share.
   - The dorsal and ventral gunners each take **8%** of hits from behind, out of the fuselage's
-    share. A knocked-out gunner's share goes back.
+    share. A knocked-out gunner's share goes back, and a bomber without one of them has no share
+    for it (#250).
+  - A fixed forward gun (the Blenheim I's) is kept in its data only: raiders never fire it.
 - A bomber reaching the south edge shows **"Bomber reached your base"**, counted in the run
   summary. It costs nothing until v0.2. A falling bomber crossing the edge doesn't count.
 - Shooting one down is worth **250 points** (`aircraft_tree.md`). Their off-screen arrows are drawn
@@ -643,7 +648,8 @@ The enemy nation's real guns (`planes.md`; owner, 2026-11-27).
 - `--layout-preview FILE --layout PATH`: saves a map layout's annotated map (`map_layout.md`) and
   exits, or lists the layout file's mistakes by line; `--preview-scale U` sets its u per pixel (32)
   (#202).
-- `--plane ID` (p12e, p26a, p36a, ar65, he51b, bf109b) flies it at once, without the hangar;
+- `--plane ID` (p12e, p26a, p36a, ar65, he51b, bf109b, fury1, gauntlet2, gladiator1, hurricane1,
+  spitfire1) flies it at once, without the hangar;
   `--nation us|de|uk` sets the nation.
 - `--upgrades LIST`, `--points N`, `--unlock-all`: see `aircraft_tree.md`. Nothing is saved.
 - **`tuning.txt` format:** the file starts with `format = 9`. A file of an older format is renamed

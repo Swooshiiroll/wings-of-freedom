@@ -13,6 +13,7 @@ Every era of aircraft gets its own panel style and its own set of instruments (o
 |---|---|---|
 | US | olive drab, brass-rimmed black dials | mph, feet, thousands of ft/min |
 | Germany | the same art with German dial numbers; the rifle guns labelled 7.9 | km/h, metres, m/s |
+| UK (#250) | the same art as the US; the rifle guns labelled .303 | mph, feet, thousands of ft/min |
 
 A plane's gauges always read its nation's units. The **Units** setting only changes the enemy
 arrows, wave banners and other text: **Nation** (default), **Imperial** or **Metric**.

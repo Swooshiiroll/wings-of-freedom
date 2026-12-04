@@ -61,7 +61,7 @@ The campaign moves through them, each unlocking the next.
 
 ## v0.1: the US against Germany, pre-war
 
-You fly the US or Germany. The other side is the enemy (`aircraft_roster.md`, The enemy). Each
+You fly the US, Germany or the UK. The other side is the enemy (`aircraft_roster.md`, The enemy). Each
 nation's fighters form its **aircraft tree** (`aircraft_tree.md`).
 
 ### The planes
@@ -133,7 +133,7 @@ Their game values:
 ### The UK's first fighters (#250)
 
 The owner approved them on 2026-12-04; each plane's research, sources and decisions are in
-`design/planes/<id>.md`. They join the UK's line when the UK is switched on.
+`design/planes/<id>.md`. They are the UK's line.
 
 | | Hawker Fury I (`fury1`) | Gloster Gauntlet II (`gauntlet2`) | Gloster Gladiator I (`gladiator1`) |
 |---|---|---|---|
@@ -207,8 +207,8 @@ Their game values (from the scale):
 ### The UK's bombers (#250)
 
 The owner approved them on 2026-12-04; each plane's research, sources and decisions are in
-`design/planes/<id>.md`. They join the UK's bombers (`bombers_of`, `bomber_line`) when the UK is
-switched on: the Heyford flies the first raids, the Blenheim I takes over from wave 9.
+`design/planes/<id>.md`. They are the UK's bombers (`bombers_of`, `bomber_line`):
+the Heyford flies the first raids, the Blenheim I takes over from wave 9.
 
 | | Handley Page Heyford IA (`heyford`) | Bristol Blenheim I (`blenheim1`) |
 |---|---|---|
@@ -262,7 +262,7 @@ Their game values (from the scale):
   - **two engines, 60 HP each.** Losing one roughly halves the power (the twin-engine rule). Each
     smokes on its own.
   - each wing 100, fuselage 160 and tail 60 HP (enemy engines 37.5);
-  - each of the 3 gunners has 3 wounds, like a pilot.
+  - each of its gunners (up to 3) has 3 wounds, like a pilot.
   - the early bombers (below): engines 45 (enemies' about 28), each wing 75, fuselage 120 and
     tail 45 HP.
 - **Hits:** a twin's engines are hit by rounds over their nacelles or missing that wing, not by
@@ -316,10 +316,10 @@ Blast radius and damage scale with the cube root of the bomb's weight. A 100 lb 
 - **Light guns** fire aimed streams: deadly low, useless above their reach.
 - **Heavy guns** fire timed bursts that scatter more the higher you are (`flight.md`).
 
-#### The UK's guns (proposed)
+#### The UK's guns
 
-The owner chose the three guns on 2026-12-04 (#250). **These numbers wait for the owner's
-approval** before they go into `flak.cpp`, which gives the UK the US's guns until then.
+The owner chose the three guns on 2026-12-04 (#250) and approved these numbers the same day; they
+are the UK's row in `flak.cpp`.
 
 Their game values (`FlakStats`, `core/flak.hpp`):
 
@@ -381,19 +381,17 @@ Against the others:
   and the M3's 560) and fires the slowest (17 a minute, against 18 and 25): above 16,000 ft the
   UK's heavy flak can't touch you.
 
-Open for the owner:
+The owner's answers (2026-12-04):
 
-1. **The pom-pom's round:** the high-velocity one (1938, above), or the 1930s low-velocity one
-   (1,200 yd: about 3,600 ft, 72 u, and 16 a hit)?
-2. **The 20 cwt's reach:** its effective ceiling (16,000 ft, 320 u, proposed) or its maximum
-   (22,000 ft, 440 u)? The US M3's 28,000 ft may be a maximum too: [12]'s Wikipedia page gives it
-   21,000 ft effective, so the US row may want the same check.
-3. **The 20 cwt's rate:** 17 from [32] (Routledge's history of the Royal Artillery), or 20-25 from
-   [33] (a page that cites nothing)?
-4. **Its slow shell:** 2,000 ft/s against the 8.8's and the M3's 2,700-2,800. The rows so far keep
-   one shell speed per kind (400 u/s). Scaled, it would be about 290 u/s, so its shells would take
-   longer to arrive and miss more often against a turning plane. Kept at 400 here.
-5. **The Vickers' rate:** 475, the middle of 450-500 (the .50 used 500 of 450-600).
+1. **The pom-pom's round:** the 1938 high-velocity one (not the 1930s low-velocity one: 1,200 yd,
+   about 3,600 ft, 72 u, 16 a hit).
+2. **The 20 cwt's reach:** its effective ceiling, 16,000 ft (320 u), not its maximum (22,000 ft).
+   The US M3's 28,000 ft may be a maximum ([12]'s Wikipedia page gives 21,000 ft effective): checked
+   in its own issue, #252.
+3. **The 20 cwt's rate:** 17 a minute from [32] (Routledge), not the 20-25 of [33].
+4. **Its slow shell:** kept at the heavy guns' 400 u/s, not scaled to its real 2,000 ft/s (about
+   290 u/s).
+5. **The Vickers' rate:** 475, the middle of 450-500.
 
 ## Height: 30,000 ft for every plane
 

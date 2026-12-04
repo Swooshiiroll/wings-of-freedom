@@ -96,9 +96,7 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
     if (plane_type(id).secret) {
         return "F-22A RAPTOR"; // "Lockheed Martin" is two words of maker
     }
-    const std::string_view name = plane_type(id).name;
-    const auto space = name.find(' ');
-    return std::string(space == std::string_view::npos ? name : name.substr(space + 1));
+    return std::string(model_name(id));
 }
 
 [[nodiscard]] const char* on_off(bool v) noexcept {

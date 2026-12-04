@@ -1939,6 +1939,14 @@ int main(int argc, char** argv) {
                 exit_code = 1;
                 running = false;
             }
+            // With their nation on Mixed, any of several nations' planes may come: have each one
+            // baking in the background, not first baked when it appears.
+            for (const PlaneId id : range_fighters(settings.range, nation)) {
+                sprites.queue(plane_type(id).model);
+            }
+            for (const PlaneId id : range_bombers(settings.range, nation)) {
+                sprites.queue(plane_type(id).model);
+            }
         };
         const auto start_training = [&]() {
             training = true;

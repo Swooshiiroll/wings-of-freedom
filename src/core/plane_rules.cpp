@@ -7,6 +7,17 @@
 
 namespace wof {
 
+std::array<int, kCalibres> pilot_guns(const PlaneRules& p) noexcept {
+    std::array<int, kCalibres> count{};
+    for (int g = 0; g < p.gun_count; ++g) {
+        const GunSpec& spec = p.guns[static_cast<std::size_t>(g)];
+        if (spec.mount == Mount::Fixed) {
+            count[static_cast<std::size_t>(spec.calibre)] += spec.barrels;
+        }
+    }
+    return count;
+}
+
 float best_climb(const FlightParams& f) noexcept {
     const Aero a = aero_of(f);
     float best = 0.0f;

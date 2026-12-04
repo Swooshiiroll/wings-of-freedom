@@ -15,7 +15,9 @@
 #include "core/progress.hpp"
 #include "core/settings.hpp"
 #include "core/training.hpp"
+#include "core/upgrades.hpp"
 #include "core/waves.hpp"
+#include "core/world.hpp"
 
 using namespace wof;
 
@@ -293,4 +295,66 @@ TEST_CASE("A German pilot's training chooses the nation it fights, and Mixed off
     Menu uk;
     open_training(uk, Nation::UK);
     CHECK_FALSE(uk.foe_choice);
+}
+
+TEST_CASE("Names lose their maker, two-word makers too: the Heyford isn't 'Page Heyford'") {
+    CHECK(std::string(model_name(PlaneId::P12E)) == "P-12E");
+    CHECK(std::string(model_name(PlaneId::He51B)) == "He 51B");
+    CHECK(std::string(model_name(PlaneId::Heyford)) == "Heyford");
+    CHECK(std::string(model_name(PlaneId::Spitfire1)) == "Spitfire I");
+    CHECK(std::string(model_name(PlaneId::F22A)) == "F-22A Raptor");
+}
+
+TEST_CASE("The hangar counts every gun an entry stands for: 8 x .303, then 12") {
+    const Rules r;
+    const auto fit = [&r](PlaneId id, UpgradeSet set) {
+        return pilot_guns(fit_plane(id, set, r.flight, r.damage, r.scale, r.upgrade));
+    };
+    const auto rifle = static_cast<std::size_t>(Calibre::Rifle);
+    const auto cannon = static_cast<std::size_t>(Calibre::Cannon20);
+    CHECK(fit(PlaneId::Hurricane1, 0)[rifle] == 8);
+    CHECK(fit(PlaneId::Hurricane1, upgrade_bit(Upgrade::Guns))[rifle] == 12);
+    CHECK(fit(PlaneId::Spitfire1, 0)[rifle] == 8);
+    const auto ib = fit(PlaneId::Spitfire1, upgrade_bit(Upgrade::Guns));
+    CHECK(ib[rifle] == 4);
+    CHECK(ib[cannon] == 2);
+    CHECK(fit(PlaneId::Fury1, 0)[rifle] == 2);
+    CHECK(fit(PlaneId::Heyford, 0)[rifle] == 0); // gunners aren't the pilot's
+}
+
+TEST_CASE("The UK's flak has the owner's approved figures") {
+    const auto same = [](const FlakStats& s, float rpm, float damage, float reach, float range,
+                         float hp, float speed, float burst) {
+        CHECK(s.rpm == rpm);
+        CHECK(s.damage == damage);
+        CHECK(s.reach_u == reach);
+        CHECK(s.range_u == range);
+        CHECK(s.hp == hp);
+        CHECK(s.speed_u_s == speed);
+        CHECK(s.burst_u == burst);
+    };
+    same(flak_stats(Nation::UK, FlakKind::MachineGun), 475.0f, 1.0f, 60.0f, 180.0f, 20.0f, 360.0f,
+         0.0f);
+    same(flak_stats(Nation::UK, FlakKind::Cannon), 96.0f, 15.0f, 102.0f, 240.0f, 30.0f, 340.0f,
+         0.0f);
+    same(flak_stats(Nation::UK, FlakKind::Heavy), 17.0f, 13.0f, 320.0f, 400.0f, 45.0f, 400.0f,
+         15.0f);
+}
+
+TEST_CASE("A UK pilot, and a German pilot's UK training enemy, are saved and read back") {
+    Settings s;
+    s.nation = Nation::UK;
+    s.range.enemy_nation = static_cast<int>(Nation::UK);
+    s.range.fighter_plane = static_cast<int>(PlaneId::Spitfire1);
+    s.range.bomber_plane = static_cast<int>(PlaneId::Heyford);
+    const std::string text = to_settings(s);
+    CHECK(text.find("nation = uk") != std::string::npos);
+    Settings back;
+    std::string errors;
+    CHECK(from_settings(text, back, errors));
+    CAPTURE(errors);
+    CHECK(back.nation == Nation::UK);
+    CHECK(back.range.enemy_nation == static_cast<int>(Nation::UK));
+    CHECK(back.range.fighter_plane == static_cast<int>(PlaneId::Spitfire1));
+    CHECK(back.range.bomber_plane == static_cast<int>(PlaneId::Heyford));
 }

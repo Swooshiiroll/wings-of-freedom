@@ -26,8 +26,8 @@ Approved in #250: the game values below, with these picks (Y1-Y7):
   overall as built (Colours, below), with the UK's **red, white and blue bands** across each upper
   wing, running front to back where the roundels would be, and round the rear fuselage, as the
   Hurricane and Spitfire wear them. No national markings; the red spinners stay.
-- **Not yet in the UK's bombers:** the main session switches the UK on (`bombers_of`,
-  `bomber_line`).
+- **The UK's early raider** (`bombers_of`, `bomber_line`): it flies the first raids; the Blenheim I
+  takes over from wave 9.
 
 ### The model as built
 

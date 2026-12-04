@@ -30,7 +30,7 @@ Approved in #250: the game values below, with these picks (B1-B6):
   the UK's **red, white and blue bands** across each wing, running front to back where the roundels
   would be, and round the rear fuselage, as the Hurricane and Spitfire wear them. No national
   markings; the red hubs stay.
-- **Not yet in the UK's bombers:** the main session switches the UK on (open question 10).
+- **The UK's later raider** (`bombers_of`, `bomber_line`): it takes over from the Heyford at wave 9.
 
 ### The model as built
 

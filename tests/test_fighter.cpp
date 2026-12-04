@@ -301,7 +301,7 @@ TEST_CASE("Seen from any heading, every part of the tail is drawn") {
         CAPTURE(static_cast<int>(id));
         for (std::size_t i = 0; i < model.size(); ++i) {
             const Block& b = model[i];
-            // Paint (a squadron's bar) is only for looks, and may be thinner than a pixel.
+            // Paint (the UK's bands) is only for looks, and may be thinner than a pixel.
             if (b.part != Part::Tail || b.detail) {
                 continue;
             }
@@ -748,7 +748,7 @@ Reach reach_of(const std::vector<Block>& m) {
     return r;
 }
 
-// A squadron's colour, not the silver, the dark parts or the glass.
+// A band's colour, not the silver, the dark parts or the glass.
 bool bright(Rgb8 c) {
     const int hi = std::max({c.r, c.g, c.b});
     const int lo = std::min({c.r, c.g, c.b});
