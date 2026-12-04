@@ -73,26 +73,34 @@ line too, mixed in by date.
 - **Open by points** (owner, 2026-12-04): any plane is open to buy once you have banked its price.
   Today's "own the one before" rule goes. Planes already owned stay owned.
 - **Prices (start):** the line sets the price, not the order you buy in. Step 2 stays 3,000 and step
-  3 stays 8,000; from step 4 each costs about **1.3 times** the one before (about 10,000 at step 4
-  to about 85,000 at step 12), `price.step_growth`. A formula, so a longer line needs no table.
+  3 stays 8,000; from step 4 it is step 3's price times **1.3** (`price.step_growth`) for each
+  further step, rounded to the nearest 500 (about 10,500 at step 4 to about 85,000 at step 12). A
+  formula, so a longer line needs no table.
 - Choosing a plane you own makes it the one you fly; buying and resetting still take two presses;
   **Reset progress** erases the nation shown, not the others (`aircraft_tree.md`).
 
 ## The hangar: pages by era
 
 The plane list is split into **pages by the year the plane entered service** (owner, 2026-12-04):
-**1931-39, 1940-42 and 1943-45**, flipped with the keys and the mouse, the chosen plane's upgrades
-beside the page. There is a **nation tab** for each of the US, Germany and the UK
-(`menus.md`). Page sizes differ by nation (the UK's first page is five planes, its last two).
+**1931-39, 1940-42 and 1943-45**, the chosen plane's upgrades beside the page. There is a **nation
+tab** for each of the US, Germany and the UK (`menus.md`). Page sizes differ by nation (the UK's
+first page is five planes, its last two).
+
+- **A page tab row under the nation tabs** (owner, 2026-12-04): up and down move between the nation
+  row, the page row and the list; left and right on a tab row flip it; the mouse clicks a tab. The
+  screen opens on the page of the plane you fly.
+- **Pages with no planes yet are hidden** (owner, 2026-12-04); with only one page the row isn't
+  shown.
 
 ## The enemy
 
 - **Enemy planes climb their own nation's line by wave number**, whatever you fly (today's rule,
   extended): early waves bring its early planes, later waves its later ones, mixed between the two
   nearest steps. `wave.tier_every` (4, start) was set for three steps and is retuned for twelve.
-- **Enemy nation: random from the other side** (owner, 2026-12-04). A US or UK pilot meets
-  Germany; a German pilot meets the US or the UK, chosen at random each mission. This follows the
-  Allies against the Axis (`planes.md`).
+- **Escalation's enemy nation: random from the other side** (owner, 2026-12-04). A US or UK pilot
+  meets Germany; a German pilot meets the US or the UK (once the UK is in), picked at random when a
+  run starts and kept for that run. This follows the Allies against the Axis (`planes.md`).
+  **Missions** (later) set their own enemy; only Escalation is in scope now (owner).
 - **A pilot sees planes of any year**, as before: a P-51D can meet an Ar 65 in wave 1. Matching the
   enemy to your plane's year was offered and not chosen.
 
@@ -113,14 +121,15 @@ beside the page. There is a **nation tab** for each of the US, Germany and the U
 - **SOS escort** (owner, 2026-12-04): four fighters of your nation, **two steps above yours** in
   its line; flying step 11 or 12, they fly the last one (step 12). Today they fly the tree's last
   step.
-- **Training's enemy plane** (owner, 2026-12-04): **Their plane** offers **any plane of the enemy
-  nation's line by name**, or **Mixed** (random from the whole line), where today it offers one of
-  their three.
-- **Training's enemy nation:** a new **Their nation** row (owner, 2026-12-04). Flying a German
-  plane you pick the US, the UK or Mixed; flying a US or UK plane it is always Germany. (Today the
-  enemy is simply the other nation from your plane: `training.md`.)
-- **Training's bombers** (owner, 2026-12-04): a **Their bomber** row, like the fighters': any of
-  that nation's bombers by name, or **Mixed**. (Today skill picks the early or the later type.)
+- **Training's enemy plane** (owner, 2026-12-04): **Their plane** offers **Mixed** (default,
+  random from the whole line) or **any plane of the enemy nation's line by name**, where today it
+  offers one of their three.
+- **Training's enemy nation:** a new **Their nation** row (owner, 2026-12-04), shown only to a
+  German pilot once the UK is in: the US, the UK or Mixed. Flying a US or UK plane it is always
+  Germany. (Today the enemy is simply the other nation from your plane: `training.md`.)
+- **Training's bombers** (owner, 2026-12-04): a **Their bomber** row, like the fighters': **Mixed**
+  (default) or any of that nation's bombers by name. (Today skill picks the early or the later
+  type.)
 
 ## Interactions
 
@@ -134,7 +143,7 @@ What assumes three steps today, and changes:
 - **`progress.txt`** is keyed by plane id, so old files stay valid. A step that is no longer in a
   line is ignored; new planes read as not owned. The version of the file moves if its layout does.
 - **The UK:** `Nation::UK` exists. It needs a hangar tab, its planes' colour schemes (no markings;
-  each nation's planes have their own colours), its bomber line, and the mission setup that picks a
+  each nation's planes have their own colours), its bomber line, and an Escalation run that picks a
   random enemy.
 - **Upgrades:** each plane keeps its rows. A plane that came with an upgrade already counts it as
   **Factory**, as the P-36A's flaps do (a P-40E's six .50s, a Spitfire's flaps).
@@ -147,16 +156,36 @@ What assumes three steps today, and changes:
 
 ## Built in phases
 
-1. **Groundwork:** the data-driven tree, the UK nation and hangar tab, the pages, open-by-points
-   unlocking and the price formula, the random enemy nation, retuned enemy tiers, the SOS escort's
-   plane and the training range's new rows. With the planes that exist (the three steps and the
-   UK's first planes as they arrive).
-2. **Fighters 1940-42** for all three nations, then **fighters 1943-45**, each plane by the
-   two-dispatch `wof-plane` flow (research and a reference drawing, the owner approves the stats,
-   then the model) and then `wof-sound`'s engine from v0.3.
-3. **Bombers**, the six a nation, after the fighters.
+1. **Groundwork** (#245): the mechanics, with the planes that exist (see below).
+2. **The UK arrives** (owner, 2026-12-04, its own phase): its 1930s fighters (Fury I, Gauntlet II,
+   Gladiator I, Hurricane I, Spitfire I), the Heyford and the Blenheim I so that UK waves have
+   raids from the start, and UK flak and bombs.
+3. **Fighters 1940-42** for all three nations.
+4. **Fighters 1943-45**.
+5. **Bombers**, the rest of the six a nation.
 
-Each phase is its own issue, made once the owner confirms this doc.
+Each fighter and bomber is built by the two-dispatch `wof-plane` flow (research and a reference
+drawing, the owner approves the stats, then the model), then `wof-sound`'s engine from v0.3. Each
+phase is its own issue.
+
+## Phase 1: the groundwork
+
+Settled with the owner on 2026-12-04 (two rounds).
+
+- **Lines as data:** each nation's fighter line is a list, so adding a plane adds data. The US and
+  Germany keep their three; **the UK's line is empty until phase 2, so its tab and its being an
+  enemy stay hidden.**
+- **Hangar:** the page row and hidden empty pages (above): with three planes each, today's screen
+  looks as it does now.
+- **Open by points** and the price formula (above).
+- **Escalation's enemy** picked at random from the playable nations of the other side (today
+  always Germany, or the US).
+- **SOS escort** two steps above yours, the last step past the end.
+- **Training:** the three rows above.
+- **Saved files:** `progress.txt` is keyed by plane id, so old files read unchanged (owned planes
+  kept, unknown ids ignored). `settings.txt` gains `uk` for the nation and the new training keys;
+  an old `training.*` plane choice that no longer reads falls back to the default.
+- **Enemy tiers** keep `wave.tier_every` until the lines are longer.
 
 ## Acceptance
 
@@ -165,7 +194,7 @@ Each phase is its own issue, made once the owner confirms this doc.
   the old format reads back (owned planes kept, unknown ids ignored); unlocking by points: any
   plane is open at its price, a bought plane stays; prices follow the formula; the pages split the
   line by year; enemy tiers use the enemy's line at each wave; the random enemy nation is one of
-  the other side's nations and is repeatable from the mission's seed; the SOS escort flies two
+  the other side's nations and is repeatable from the run's seed; the SOS escort flies two
   steps above yours, the last step from 11 up; training's **Their plane** offers every plane of the
   enemy's line, **Their nation** offers the US and UK to a German pilot only, and **Their bomber**
   offers every bomber of that nation or Mixed.
