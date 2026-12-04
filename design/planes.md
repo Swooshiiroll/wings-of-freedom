@@ -61,7 +61,7 @@ The campaign moves through them, each unlocking the next.
 
 ## v0.1: the US against Germany, pre-war
 
-You fly the US or Germany. The other side is the enemy (`aircraft_roster.md`, The enemy). Each
+You fly the US, Germany or the UK. The other side is the enemy (`aircraft_roster.md`, The enemy). Each
 nation's fighters form its **aircraft tree** (`aircraft_tree.md`).
 
 ### The planes
@@ -130,6 +130,130 @@ Their game values:
 | Tank at full throttle | 240 s | 267 s | 853 s | 400 s |
 | Pitch rate | 60°/s | 60°/s | 30°/s | 30°/s |
 
+### The UK's first fighters (#250)
+
+The owner approved them on 2026-12-04; each plane's research, sources and decisions are in
+`design/planes/<id>.md`. They are the UK's line.
+
+| | Hawker Fury I (`fury1`) | Gloster Gauntlet II (`gauntlet2`) | Gloster Gladiator I (`gladiator1`) |
+|---|---|---|---|
+| Nation, line step | UK, 1 | UK, 2 | UK, 3 |
+| In service | 1931 [34] | 1936 (the Mk II) [36] | 1937 [38] |
+| Top speed | 207 mph at 14,000 ft [35] | 230 mph at 15,800 ft [36] | 253 mph at 14,500 ft [38][39] |
+| Climb | 2,260 ft/min (est. from 10,000 ft in 4 min 25 s [34][35]) | 2,300 ft/min [36] | 2,300 ft/min [38] |
+| Stall | 60 mph (est.) | 55 mph (est., from its landing speeds) | 53 mph, with its flaps [38] |
+| Full circle (real) | 13 s (est., biplane) | 13 s (est., biplane) | 13 s (est., biplane) |
+| Endurance | 1.7 h (est., 305 mi [35]) | 2.3 h (est., 460 mi [36]) | 2.0 h [38] |
+| Guns | 2 × Vickers .303, synchronised, 600 each [35], 850 rounds/min [40] | 2 × Vickers .303, synchronised, 600 each [37], 850 rounds/min [40] | 2 × Vickers .303 (600 each, 850 rounds/min [40]) and 2 × Lewis under the lower wings (one 97-round drum, about 800 rounds/min [41]) [38][39] |
+| Bombs | none (an upgrade) | none (an upgrade) | none (an upgrade) |
+| Flaps | none (an upgrade) | none (an upgrade) | from the factory [38] |
+| Colours | silver, red, white and blue bands round the fuselage | the same | the same |
+
+Their game values (from the scale):
+
+| | Fury I | Gauntlet II | Gladiator I |
+|---|---|---|---|
+| Top speed (u/s) | 133 | 147 | 162 |
+| Best climb (u/s) | 14.4 | 14.6 | 14.6 |
+| Stall (u/s) | 38 | 35 | 34 |
+| Turn rate at best turn speed | 123°/s | 123°/s | 123°/s |
+| Tank at full throttle | 453 s | 613 s | 533 s |
+
+- **Hit size 1.0 and fighter HP** for all three (engine 40, each wing 40, fuselage 60, tail 30), and
+  the game's red spinner.
+- **The paint**, picked from pictures (owner, 2026-12-04, row c2 of
+  `out/agents/plane/paint-<id>.png`): silver with red, white and blue bands round the rear fuselage
+  (three, red in front, **1.2 u each**, owner 2026-12-04; first 0.8 u). **On the fuselage only** (owner, 2026-12-04, for all seven UK
+  planes): the stripes first put along the top wing are gone. No national markings.
+
+Then the monoplanes, each flown to the standard its research recommends:
+
+| | Hawker Hurricane I (`hurricane1`) | Supermarine Spitfire I (`spitfire1`) |
+|---|---|---|
+| Nation, line step | UK, 4 | UK, 5 |
+| In service | 1938 (No. 111 Squadron from December 1937 [44]); flown to its 1940 standard: metal wings, Rotol constant-speed propeller, Merlin III, 87 octane | 1939 (No. 19 Squadron from August 1938 [45]); flown as in early 1940: Merlin III, constant-speed propeller, 87 octane, no back armour |
+| Top speed | 316 mph at 18,000-20,000 ft [42][43] | 354 mph at 18,900 ft [46] |
+| Climb | 2,610 ft/min [43] | 2,895 ft/min at 10,000 ft [45][46] |
+| Stall | 70 mph, with its flaps (est., from the prototype's 77 and 57 mph [43] at the Mk I's weight [42]) | 64 mph, flaps and wheels down [48] |
+| Full circle (real) | 17 s (est.) | 17 s (est., from RAE's 19 s at 12,000 ft [46]) |
+| Endurance | 2.8 h (est., 585 mi at 212 mph [42]) | 1.5 h (est., 395 mi [47]) |
+| Guns | 8 × Browning .303 in the wings, 334 rounds each [42], 1,150 rounds/min [49] | 8 × Browning .303 in the wings, 300 rounds each [45], 1,150 rounds/min [49] |
+| Bombs | none (an upgrade) | none (an upgrade) |
+| Flaps | from the factory [44] | from the factory [45] |
+| Colours | Dark Earth and Dark Green over Sky, red, white and blue bands round the fuselage | the same |
+
+Their game values (from the scale):
+
+| | Hurricane I | Spitfire I |
+|---|---|---|
+| Top speed (u/s) | 203 | 227 |
+| Best climb (u/s) | 16.6 | 18.4 |
+| Stall (u/s) | 45 | 41 |
+| Turn rate at best turn speed | 94°/s | 94°/s |
+| Tank at full throttle | 747 s | 400 s |
+
+- **The eight guns are four entries, each a pair** at twice one gun's rate and rounds (owner,
+  2026-12-04): 2,300 rounds/min each; the Hurricane's 668 rounds a pair at ±5.0 and ±5.9 u, the
+  Spitfire's 600 at ±6.1 and ±8.7 u (their real places). The hangar counts the barrels.
+- **Hit size 1.0 and fighter HP**, the red spinner, as the biplanes.
+- **The Hurricane is the widest fighter** (30.8 u, its real 40 ft): its sprites take a double cell,
+  as the F-22's do.
+- **The paint**, picked from pictures (owner, 2026-12-04): the **true 1940 camouflage**, Dark Earth
+  {116, 95, 70} and Dark Green {72, 72, 55} (BS 381C 641, one green for both) as built, not
+  lightened; **Sky** {187, 201, 165} underneath (BS 381C 210, from June 1940 [62]); and the UK's
+  **red, white and blue bands round the rear fuselage**, three like the biplanes' (1.2 u each), **on the
+  fuselage only** (owner, 2026-12-04: the chordwise bands first put across the wings are gone). No
+  national markings; the red spinner stays.
+
+### The UK's bombers (#250)
+
+The owner approved them on 2026-12-04; each plane's research, sources and decisions are in
+`design/planes/<id>.md`. They are the UK's bombers (`bombers_of`, `bomber_line`):
+the Heyford flies the first raids, the Blenheim I takes over from wave 9.
+
+| | Handley Page Heyford IA (`heyford`) | Bristol Blenheim I (`blenheim1`) |
+|---|---|---|
+| Nation, role | UK, early bomber | UK, later bomber |
+| In service | 1933 (No. 99 Squadron, November 1933) [50][51] | 1937 (No. 114 Squadron, March 1937) [57] |
+| Top speed | 142 mph at 13,000 ft [50][53] | 285 mph at 15,000 ft [56][58] |
+| Cruise | 115 mph [51][53] | 200 mph [58] |
+| Climb | 700 ft/min [52] | 1,540 ft/min [58] |
+| Stall | 55 mph (est., from the B-6A's wing loading) | 85 mph, flaps up (84.5 mph measured at 11,400 lb [60]) |
+| Full circle (real) | 28 s (est.) | 30 s (est.) |
+| Endurance | 8.0 h (est., 920 mi at 115 mph [51]) | 5.6 h (est., 1,125 mi [56][58] at 200 mph) |
+| Engines | 2 | 2 |
+| Guns | 3 × Lewis .303: nose, dorsal and the ventral "dustbin" [50][51], 700 rounds/min [54], 582 rounds each (est., six 97-round drums) | 1 × Vickers K .303 in the dorsal turret, 950 rounds/min, 400 rounds [61]; the pilot's fixed Browning in the port wing (1,140 rounds/min, 400 rounds est.) in its data only: raiders never fire fixed guns |
+| Bombs | 10 × 250 lb (2,500 lb [50]) | 4 × 250 lb (1,000 lb [56][57][61]) |
+| Raid height | up to 12,000 ft (ceiling 21,000 ft [50]) | up to 15,000 ft (ceiling 27,280 ft [59]) |
+| Crew | pilot, 3 gunners | pilot, 1 gunner |
+| Colours | NIVO dark grey-green overall [55], red, white and blue bands round the fuselage | Dark Earth and Dark Green over Night, red, white and blue bands round the fuselage |
+
+Their game values (from the scale):
+
+| | Heyford | Blenheim I |
+|---|---|---|
+| Top speed (u/s) | 91 | 183 |
+| Cruise (u/s) | 74 | 128 |
+| Best climb (u/s) | 4.5 | 9.8 |
+| Stall (u/s) | 35 | 54 |
+| Turn rate at best turn speed | 57°/s | 53°/s |
+| Tank at full throttle | 2,133 s | 1,493 s |
+| Pitch rate | 30°/s | 30°/s |
+
+- **Hit size 2.0**, as every bomber; the Heyford the early bombers' HP (engines 45, each wing 75,
+  fuselage 120, tail 45), the Blenheim I the later ones' (60, 100, 160, 60). No upgrades.
+- **Gunners:** hits go only to the gunners a plane carries: the Blenheim I's nose and ventral places
+  take none.
+- **The models,** at exactly 1.3 ft per u, two sprite cells wide: the Heyford 57.7 × 44.6 u (its
+  dustbin lowered, the gunners' heads as `Cockpit` blocks, as on the B-6A), the Blenheim I 43.3 ×
+  30.6 u. The game's red spinner on each engine.
+- **The paint**, picked from pictures (owner, 2026-12-04, row c of
+  `out/agents/plane/paint-<id>.png`): the true period colours, the Heyford NIVO {64, 71, 53}
+  overall and the Blenheim I Dark Earth and Dark Green over Night {40, 43, 47} (Night a third of
+  the way up its fuselage sides), each with the UK's **red, white and blue bands** round the rear
+  fuselage, three like the fighters' (1.2 u each), **on the fuselage only** (owner, 2026-12-04: row c's bands
+  across the wings are gone). No national markings; the red spinners and hubs stay.
+
 ### Damage (`flight.md`, Damage, per plane)
 
 - **Fighters:** engine 40, each wing 40, fuselage 60, tail 30 HP (enemies'
@@ -138,7 +262,7 @@ Their game values:
   - **two engines, 60 HP each.** Losing one roughly halves the power (the twin-engine rule). Each
     smokes on its own.
   - each wing 100, fuselage 160 and tail 60 HP (enemy engines 37.5);
-  - each of the 3 gunners has 3 wounds, like a pilot.
+  - each of its gunners (up to 3) has 3 wounds, like a pilot.
   - the early bombers (below): engines 45 (enemies' about 28), each wing 75, fuselage 120 and
     tail 45 HP.
 - **Hits:** a twin's engines are hit by rounds over their nacelles or missing that wing, not by
@@ -185,9 +309,89 @@ Blast radius and damage scale with the cube root of the bomb's weight. A 100 lb 
 | **US machine gun:** water-cooled .50 | 450-600 rounds/min [28], 500 used | 5,000 ft (est. from [28]); 180 u | .50 rounds, 2.5 | 20 |
 | **US light:** 37 mm M1 | ~90 practical [11] | ~10,500 ft (est.); 240 u | 14 a hit | 30 |
 | **US heavy:** 3-inch M3 | ~25 rounds/min (est.) | ~28,000 ft [12]; 400 u | timed bursts: 15 u, 13 damage | 45 |
+| **UK machine gun:** Vickers .303 on an AA mounting [30] | 450-500 rounds/min [29], 475 used | 3,000 ft (est., as the MG 34); 180 u | rifle rounds, 1 | 20 |
+| **UK light:** QF 2-pounder pom-pom (40 mm), high-velocity round | 96-98 rounds/min on controlled fire, 115 automatic [31], 96 used | ~5,100 ft (1,700 yd effective [31]); 240 u | 15 a hit (est.) | 30 |
+| **UK heavy:** QF 3-inch 20 cwt | 16-18 rounds/min [32], 17 used | 16,000 ft effective [32]; 400 u | timed bursts: 15 u, 13 damage (est.) | 45 |
 
 - **Light guns** fire aimed streams: deadly low, useless above their reach.
 - **Heavy guns** fire timed bursts that scatter more the higher you are (`flight.md`).
+
+#### The UK's guns
+
+The owner chose the three guns on 2026-12-04 (#250) and approved these numbers the same day; they
+are the UK's row in `flak.cpp`.
+
+Their game values (`FlakStats`, `core/flak.hpp`):
+
+| | Vickers .303 | 2-pounder pom-pom | 3-inch 20 cwt |
+|---|---|---|---|
+| `name` | `Vickers .303 AA` | `2-pdr pom-pom` | `3-inch 20 cwt` |
+| `rpm` | 475 | 96 | 17 |
+| `damage` | 1 | 15 | 13 (at the burst's centre) |
+| `reach_u` (height) | 60 | 102 | 320 |
+| `range_u` (across) | 180 | 240 | 400 |
+| `hp` | 20 | 30 | 45 |
+| `speed_u_s` | 360 | 340 | 400 |
+| `burst_u` | 0 | 0 | 15 |
+
+**How they were made,** the same way as the US and German rows:
+
+- **Reach:** the gun's effective AA ceiling (or effective range), at 50 ft a u.
+- **Range across and HP:** by kind, the same for every nation.
+- **Round speed:** by kind and calibre (rifle rounds 360, cannon 340, heavy shells 400), not the
+  real muzzle velocity.
+- **Machine-gun hits:** by calibre (Guns by calibre). The .303 is rifle calibre: 1.
+- **Light-cannon hits (est.):** the 37 mm's 14 is the 20 mm's 8 scaled by the cube root of the
+  shell's weight (0.61 kg against about 0.12 kg), the rule the bombs use. That is inferred: the
+  table doesn't say how 14 was made. The pom-pom's 0.82 kg high-velocity shell gives
+  14 × (0.82 / 0.61)^⅓ = 15.4, so **15**.
+- **Heavy bursts (est.):** the two existing rows don't follow one rule (the 8.8's shell weighs 1.6
+  times the M3's, its burst is 1.07 times wider). The 20 cwt's 16 lb shell lies between the M3's
+  12.8 lb and the 8.8's 20 lb, nearer the M3's, and it is the same 3-inch calibre, so it takes the
+  **M3's 15 u and 13**. The cube-root rule would give 14.8 u and 13.0 from the 8.8, or 16.2 u and
+  14.0 from the M3.
+
+The real guns:
+
+- **Vickers .303:** the Army's water-cooled medium machine gun. It fired .303 Mk VII ball at
+  2,440 ft/s, 450-500 rounds/min (the article's text says 450-600), effective to 2,000 m against
+  ground targets [29]. For AA it was reversed on its Mk IV tripod for more elevation, or carried on
+  the "Mountings, Seat, A.A." in the back of a 15-cwt truck (Army Council Instruction 66 of 1939)
+  [30]. No source gives an AA ceiling, so its reach is the MG 34's: the same class of rifle round
+  at about the same speed.
+- **2-pounder pom-pom:** the Navy's 40 mm automatic AA gun; the Mk VIII from 1930, on single, quad
+  and eight-barrel mountings, and 57 twin mountings were made for the Army. 96-98 rounds/min a
+  barrel on controlled fire, 115 automatic. The high-velocity round (1938) is a 1.81 lb shell at
+  2,400 ft/s, effective to 1,700 yd, with an AA ceiling of 13,300 ft. The older low-velocity round
+  is 2.0 lb at 1,920 ft/s, effective to 1,200 yd. It was obsolescent by 1939: a low velocity, a
+  small burster, and no tracer until 1941 [31].
+- **3-inch 20 cwt:** the Army's heavy AA gun from 1914 until the 3.7-inch came from 1938; Britain
+  had about 500 when the war began. A 16 lb HE shell (from 1916) at 2,000 ft/s, 16-18 rounds/min,
+  an effective ceiling of 16,000 ft and a maximum of 22,000 ft [32]. Another page gives 20-25
+  rounds/min and ceilings of 15,700 and 25,200 ft [33].
+
+Against the others:
+
+- **Machine gun:** the Vickers fires about half the MG 34's rate with the same rifle round and
+  reach (8 damage a second against 15), and the .50 out-hits it (21 a second) and out-reaches it
+  (100 u): the UK's is the weakest of the three.
+- **Light:** the pom-pom does the most damage of the three (24 a second, against the 2 cm's 16 and
+  the 37 mm's 21) and reaches between them (102 u, against 70 and 210).
+- **Heavy:** the 20 cwt has the M3's burst but reaches only 16,000 ft (320 u, against the 8.8's 520
+  and the M3's 560) and fires the slowest (17 a minute, against 18 and 25): above 16,000 ft the
+  UK's heavy flak can't touch you.
+
+The owner's answers (2026-12-04):
+
+1. **The pom-pom's round:** the 1938 high-velocity one (not the 1930s low-velocity one: 1,200 yd,
+   about 3,600 ft, 72 u, 16 a hit).
+2. **The 20 cwt's reach:** its effective ceiling, 16,000 ft (320 u), not its maximum (22,000 ft).
+   The US M3's 28,000 ft may be a maximum ([12]'s Wikipedia page gives 21,000 ft effective): checked
+   in its own issue, #252.
+3. **The 20 cwt's rate:** 17 a minute from [32] (Routledge), not the 20-25 of [33].
+4. **Its slow shell:** kept at the heavy guns' 400 u/s, not scaled to its real 2,000 ft/s (about
+   290 u/s).
+5. **The Vickers' rate:** 475, the middle of 450-500.
 
 ## Height: 30,000 ft for every plane
 
@@ -291,6 +495,40 @@ open list for the other nations and the later eras.
 26. [Warbirds Resource Group: Do 23G](https://warbirdsresourcegroup.org/LRG/luftwaffe_dornier_do23_specifications.html)
 27. [Lone Sentry: TM-E 30-451, German MG 34](https://lonesentry.com/manuals/tme30/ch7sec2sub6.html)
 28. [NavWeaps: .50 cal M2 machine gun](https://navweaps.com/Weapons/WNUS_50cal-M2_MG.htm)
+29. [Wikipedia: Vickers machine gun](https://en.wikipedia.org/wiki/Vickers_machine_gun)
+30. [Vickers MG Collection & Research Association: Mountings, tripods and stands](https://vickersmg.blog/in-use/accessories/mountings-and-stands/)
+31. [NavWeaps: British 2-pdr Mark VIII](https://navweaps.com/Weapons/WNBR_2pounder_m8.php); [Wikipedia: QF 2-pounder naval gun](https://en.wikipedia.org/wiki/QF_2-pounder_naval_gun)
+32. [Wikipedia: QF 3-inch 20 cwt](https://en.wikipedia.org/wiki/QF_3-inch_20_cwt) (its rate and ceilings from Routledge, *Anti-Aircraft Artillery 1914-55*, 1994, p. 13)
+33. [Royal Artillery 1939-45: 3 inch 20 cwt gun](https://ra39-45.co.uk/guns-equipment/3-inch-20-cwt-gun)
+34. [Wikipedia: Hawker Fury](https://en.wikipedia.org/wiki/Hawker_Fury)
+35. [Aviation History: Hawker Fury](http://www.aviation-history.com/hawker/fury.html) (Fury I specifications)
+36. [Wikipedia: Gloster Gauntlet](https://en.wikipedia.org/wiki/Gloster_Gauntlet)
+37. [HistoryOfWar: Gloster Gauntlet](https://www.historyofwar.org/articles/weapons_gloster_gauntlet.html)
+38. [Wikipedia: Gloster Gladiator](https://en.wikipedia.org/wiki/Gloster_Gladiator)
+39. [HistoryOfWar: Gloster Gladiator](https://www.historyofwar.org/articles/weapons_gloster_gladiator.html)
+40. [Dinger's Aviation Pages: aircraft machine guns](https://dingeraviation.net/machineguns/aircraftmguns.htm) (the Vickers .303's 850 rounds/min with its muzzle booster)
+41. [Wikipedia: Lewis gun](https://en.wikipedia.org/wiki/Lewis_gun)
+42. [Air Ministry data sheet, Hurricane I, Merlin III, via WWII Aircraft Performance](http://www.wwiiaircraftperformance.org/hurricane/hurricane-I-ads.jpg)
+43. [WWII Aircraft Performance: Hurricane I](http://www.wwiiaircraftperformance.org/hurricane/hurricane-I.html) (A&AEE's trial of L2026, Rotol, June 1940); [A&AEE: the prototype K5083](http://www.wwiiaircraftperformance.org/hurricane/k5083.html) (its stalling speeds)
+44. [Wikipedia: Hawker Hurricane](https://en.wikipedia.org/wiki/Hawker_Hurricane); [Hawker Hurricane variants](https://en.wikipedia.org/wiki/Hawker_Hurricane_variants)
+45. [Wikipedia: Supermarine Spitfire (early Merlin-powered variants)](https://en.wikipedia.org/wiki/Supermarine_Spitfire_(early_Merlin-powered_variants))
+46. [Mike Williams: Spitfire Mk I Performance Testing](https://web.archive.org/web/2021/http://www.spitfireperformance.com/spitfire-I.html) (A&AEE's trial of N3171, March 1940; RAE's turning trials)
+47. [Warbirds Resource Group: Supermarine Spitfire](https://warbirdsresourcegroup.org/BARC/spitfire.html)
+48. [RAF Jever: Spitfire Mk II Pilot's Notes, stalling speeds](https://www.rafjever.org/spitfirepic047.htm)
+49. [Wikipedia: M1919 Browning machine gun](https://en.wikipedia.org/wiki/M1919_Browning_machine_gun) (the British .303 Mk II: 1,150 rounds/min)
+50. [Wikipedia: Handley Page Heyford](https://en.wikipedia.org/wiki/Handley_Page_Heyford) (Mk IA data from Thetford, *Aircraft of the Royal Air Force 1918-57*)
+51. [HistoryOfWar: Handley Page Heyford](https://www.historyofwar.org/articles/weapons_heyford.html)
+52. [Aviation History: The Handley Page Heyford](https://www.aviation-history.com/handleypage/heyford.htm)
+53. [Aviadejavu: Handley Page Heyford](https://aviadejavu.ru/Site/Crafts/Craft21858.htm) (extracts from Flight, 1933-1941)
+54. [British Empire: RAF Lewis Mk III machine gun](https://www.britishempire.co.uk/forces/rafarmaments/machineguns/rafmachinegunlewis3.htm)
+55. [Wikipedia: NIVO](https://en.wikipedia.org/wiki/NIVO)
+56. [BAE Systems Heritage: Bristol 142M Blenheim I](https://www.baesystems.com/heritage/page/bristol-142m-blenheim-i)
+57. [Wikipedia: Bristol Blenheim](https://en.wikipedia.org/wiki/Bristol_Blenheim)
+58. [Aviation of World War II: Bristol Blenheim Mk I](https://airpages.ru/eng/uk/blenh1.shtml)
+59. [HistoryOfWar: Bristol Blenheim, production and performance figures](https://www.historyofwar.org/articles/weapons_bristol_blenheim_stats.html)
+60. [G. E. Pringle, Stalling Tests on a Blenheim, ARC R&M 1966 (1939), Cranfield AERADE](https://aerade.cranfield.ac.uk/handle/1826.2/1443)
+61. [211 Squadron: Blenheim armament](https://211squadron.org/blenheim_armament.html) (from AP 1530A Vol I, 1937)
+62. [Dinger's Aviation Pages: black and white undersides](https://dingeraviation.net/articles/blackandwhite.htm) (Sky ordered for the fighters' undersides on 6 June 1940)
 
 ## The secret plane: F-22A Raptor
 

@@ -53,6 +53,27 @@ bool has_colour(const std::vector<Block>& model, Rgb8 colour) {
                        [colour](const Block& b) { return b.colour == colour; });
 }
 
+// How far across (x) the model's blocks of `part` reach; with `behind_middle`, only their corners
+// at or behind the middle (y <= 0).
+float reach_x(const std::vector<Block>& model, Part part, bool behind_middle = false) {
+    float w = 0.0f;
+    for (const Block& b : model) {
+        if (b.part != part) {
+            continue;
+        }
+        for (const Vec3& c : b.corners) {
+            if (!behind_middle || c.y <= 0.0f) {
+                w = std::max(w, std::abs(c.x));
+            }
+        }
+    }
+    return w;
+}
+
+constexpr Rgb8 kUsBand{224, 186, 50}; // the US bomb's yellow nose band
+constexpr Rgb8 kUkBuff{198, 160, 84}; // the UK bomb's buff yellow body
+constexpr Rgb8 kUkBand{96, 170, 108}; // and its light green body band
+
 } // namespace
 
 TEST_CASE("Each nation has its own bomb: a fat US one with a yellow band, a slim German one") {
@@ -60,15 +81,40 @@ TEST_CASE("Each nation has its own bomb: a fat US one with a yellow band, a slim
     const auto de = bomb_model(Nation::Germany, 100.0f);
     CHECK_FALSE(us.empty());
     CHECK_FALSE(de.empty());
-    CHECK(has_colour(us, Rgb8{224, 186, 50}));       // the yellow nose band
-    CHECK_FALSE(has_colour(de, Rgb8{224, 186, 50})); // none on the German bomb
+    CHECK(has_colour(us, kUsBand));       // the yellow nose band
+    CHECK_FALSE(has_colour(de, kUsBand)); // none on the German bomb
     CHECK(body_half_width(us) > body_half_width(de) * 1.2f);
-    // Any other nation takes the US style.
-    CHECK(bomb_model(Nation::UK, 100.0f).size() == us.size());
+    // A nation without its own bomb takes the US style.
+    for (const Nation n : {Nation::Italy, Nation::Japan, Nation::USSR}) {
+        const auto other = bomb_model(n, 100.0f);
+        CHECK(other.size() == us.size());
+        CHECK(has_colour(other, kUsBand));
+    }
+}
+
+TEST_CASE("The UK's bomb is the British GP one: buff, a teardrop, a drum no wider than its body") {
+    const auto us = bomb_model(Nation::US, 100.0f);
+    const auto de = bomb_model(Nation::Germany, 100.0f);
+    const auto uk = bomb_model(Nation::UK, 100.0f);
+    CHECK_FALSE(uk.empty());
+    // Its own colours: buff yellow with a light green band, and no US yellow band.
+    CHECK(has_colour(uk, kUkBuff));
+    CHECK(has_colour(uk, kUkBand));
+    CHECK_FALSE(has_colour(uk, kUsBand));
+    CHECK_FALSE(has_colour(us, kUkBuff));
+    CHECK_FALSE(has_colour(de, kUkBuff));
+    // The tail's drum is as wide as the body, where the US box fin and the German ring stick out.
+    CHECK(reach_x(uk, Part::Tail) <= reach_x(uk, Part::Fuselage) * 1.05f);
+    CHECK(reach_x(us, Part::Tail) > reach_x(us, Part::Fuselage) * 1.3f);
+    CHECK(reach_x(de, Part::Tail) > reach_x(de, Part::Fuselage) * 1.3f);
+    // A teardrop: fattest ahead of the middle, narrower behind it; the other two are cylinders.
+    CHECK(reach_x(uk, Part::Fuselage, true) < reach_x(uk, Part::Fuselage) * 0.9f);
+    CHECK(reach_x(us, Part::Fuselage, true) > reach_x(us, Part::Fuselage) * 0.95f);
+    CHECK(reach_x(de, Part::Fuselage, true) > reach_x(de, Part::Fuselage) * 0.95f);
 }
 
 TEST_CASE("A bomb is 6 u long at 100 lb and grows with the cube root of its weight") {
-    for (const Nation n : {Nation::US, Nation::Germany}) {
+    for (const Nation n : {Nation::US, Nation::Germany, Nation::UK}) {
         const float at100 = along_y(bomb_model(n, 100.0f)).span();
         CHECK(at100 == doctest::Approx(kBombLengthU));
         CHECK(along_y(bomb_model(n, 22.05f)).span() ==
@@ -123,7 +169,7 @@ TEST_CASE("A baked bomb fits its cell, and a heavier one draws bigger") {
         }
         return hi - lo + 1;
     };
-    for (const Nation n : {Nation::US, Nation::Germany}) {
+    for (const Nation n : {Nation::US, Nation::Germany, Nation::UK}) {
         const int small = painted_width(n, 22.05f);
         const int mid = painted_width(n, 100.0f);
         const int large = painted_width(n, 551.0f);

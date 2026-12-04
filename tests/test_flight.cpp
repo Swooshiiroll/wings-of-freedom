@@ -387,7 +387,8 @@ TEST_CASE("A stall loses height as soon as the climb rate passes zero, nose up o
 TEST_CASE("Engine stopped and hands off, every fighter glides without stalling") {
     const Rules r;
     for (const PlaneId id : {PlaneId::P12E, PlaneId::P26A, PlaneId::P36A, PlaneId::Ar65E,
-                             PlaneId::He51B, PlaneId::Bf109B}) {
+                             PlaneId::He51B, PlaneId::Bf109B, PlaneId::Fury1, PlaneId::Gauntlet2,
+                             PlaneId::Gladiator1, PlaneId::Hurricane1, PlaneId::Spitfire1}) {
         CAPTURE(static_cast<int>(id));
         const Body flown = new_plane(r, id, 0.0f, 0.0f, 0.0f);
         const PlaneRules& plane = plane_of(r, flown);
@@ -533,7 +534,8 @@ TEST_CASE("The warning comes within its margin of the stall, and only before it"
 TEST_CASE("Hands off at low or no power, every fighter sinks gently instead of stalling") {
     const Rules r;
     for (const PlaneId id : {PlaneId::P12E, PlaneId::P26A, PlaneId::P36A, PlaneId::Ar65E,
-                             PlaneId::He51B, PlaneId::Bf109B}) {
+                             PlaneId::He51B, PlaneId::Bf109B, PlaneId::Fury1, PlaneId::Gauntlet2,
+                             PlaneId::Gladiator1, PlaneId::Hurricane1, PlaneId::Spitfire1}) {
         const PlaneRules& plane = r.planes[static_cast<std::size_t>(id)];
         const FlightParams& p = plane.flight;
         for (const float throttle : {0.0f, 0.2f}) {
@@ -636,7 +638,8 @@ TEST_CASE("Assist + Glide takes the nose from a left dive when slow or the engin
 TEST_CASE("A forced stall recovers on its own once you let go, and doesn't come back") {
     const Rules r;
     for (const PlaneId id : {PlaneId::P12E, PlaneId::P26A, PlaneId::P36A, PlaneId::Ar65E,
-                             PlaneId::He51B, PlaneId::Bf109B}) {
+                             PlaneId::He51B, PlaneId::Bf109B, PlaneId::Fury1, PlaneId::Gauntlet2,
+                             PlaneId::Gladiator1, PlaneId::Hurricane1, PlaneId::Spitfire1}) {
         CAPTURE(static_cast<int>(id));
         const PlaneRules& plane = r.planes[static_cast<std::size_t>(id)];
         const FlightParams& p = plane.flight;

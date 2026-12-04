@@ -49,9 +49,10 @@
 //     --layout-preview F  developer tool: save the annotated map of the layout --layout PATH
 //                     names to F (PNG) and exit (design/map_layout.md); --preview-scale U sets
 //                     its u per pixel (4-256, 32)
-//     --nation us|de|uk  skip the nation screen (the UK once its planes are in)
+//     --nation us|de|uk  skip the nation screen
 //     --plane ID      fly that fighter at once, without the hangar: p12e, p26a, p36a (US), ar65,
-//                     he51b, bf109b (Germany)
+//                     he51b, bf109b (Germany), fury1, gauntlet2, gladiator1, hurricane1,
+//                     spitfire1 (UK)
 //     --version       print the version and exit
 //
 // Keys (design/flight.md, Controls; rebindable in the menu): Left/Right turn, Up dive, Down climb,
@@ -414,7 +415,8 @@ int parse_options(int argc, char** argv, Options& out) {
             const char* id = argv[++i];
             out.has_plane = find_plane(id, out.plane);
             if (!out.has_plane) {
-                std::fprintf(stderr, "--plane takes p12e, p26a, p36a, ar65, he51b or bf109b\n");
+                std::fprintf(stderr, "--plane takes p12e, p26a, p36a, ar65, he51b, bf109b, "
+                                     "fury1, gauntlet2, gladiator1, hurricane1 or spitfire1\n");
                 return 2;
             }
         } else if (std::strcmp(argv[i], "--auto-target") == 0 && has_value) {
@@ -1519,10 +1521,9 @@ PanelState panel_state(const World& w, const Body& before, const Body& plane, co
             carried = carried || (gun.mount == Mount::Fixed && gun.calibre == cal);
         }
         if (carried) {
-            // German panels name the rifle calibre in millimetres.
-            const bool mm = cal == Calibre::Rifle && nation_units(nation) == UnitSystem::Metric;
-            s.ammo[static_cast<std::size_t>(s.ammo_count++)] = {mm ? "7.9" : calibre_name(cal),
-                                                                rounds_left(now, pr, cal)};
+            // German panels name the rifle calibre in millimetres, British ones ".303".
+            s.ammo[static_cast<std::size_t>(s.ammo_count++)] = {
+                gun_label(cal, nation, nation_units(nation)), rounds_left(now, pr, cal)};
         }
     }
     s.bombs = now.loadout.bombs;
@@ -1937,6 +1938,14 @@ int main(int argc, char** argv) {
             if (!prepare_sprites() || !sprites.bake(ModelId::P26)) {
                 exit_code = 1;
                 running = false;
+            }
+            // With their nation on Mixed, any of several nations' planes may come: have each one
+            // baking in the background, not first baked when it appears.
+            for (const PlaneId id : range_fighters(settings.range, nation)) {
+                sprites.queue(plane_type(id).model);
+            }
+            for (const PlaneId id : range_bombers(settings.range, nation)) {
+                sprites.queue(plane_type(id).model);
             }
         };
         const auto start_training = [&]() {

@@ -15,7 +15,9 @@
 #include "core/progress.hpp"
 #include "core/settings.hpp"
 #include "core/training.hpp"
+#include "core/upgrades.hpp"
 #include "core/waves.hpp"
+#include "core/world.hpp"
 
 using namespace wof;
 
@@ -31,31 +33,54 @@ std::vector<PlaneId> planes_of(FighterLine line) {
 
 } // namespace
 
-TEST_CASE("The UK is on the roster but can't be played or fought until its planes are built") {
-    CHECK_FALSE(playable(Nation::UK));
-    CHECK(fighter_line(Nation::UK).empty());
-    CHECK(bomber_line(Nation::UK).empty());
-    CHECK(playable(Nation::US));
-    CHECK(playable(Nation::Germany));
+TEST_CASE("The UK flies: five fighters from the Fury to the Spitfire, and two raiders") {
+    CHECK(playable(Nation::UK));
+    CHECK(planes_of(fighter_line(Nation::UK)) ==
+          std::vector<PlaneId>{PlaneId::Fury1, PlaneId::Gauntlet2, PlaneId::Gladiator1,
+                               PlaneId::Hurricane1, PlaneId::Spitfire1});
+    int year = 0;
+    for (const PlaneId id : fighter_line(Nation::UK)) {
+        CHECK(plane_type(id).nation == Nation::UK);
+        CHECK(plane_type(id).year > year); // in service order
+        year = plane_type(id).year;
+    }
+    CHECK(line_pages(fighter_line(Nation::UK)) == std::vector<int>{0}); // all 1931-39: no page row
+    CHECK(planes_of(bomber_line(Nation::UK)) ==
+          std::vector<PlaneId>{PlaneId::Heyford, PlaneId::Blenheim1});
     CHECK(alliance_of(Nation::UK) == Alliance::Allied);
     CHECK(alliance_of(Nation::USSR) == Alliance::Allied);
     CHECK(alliance_of(Nation::Japan) == Alliance::Axis);
-    // The plane screen's tabs go round the playable ones.
+    // The plane screen's tabs go round all three.
     CHECK(next_playable(Nation::US, 1) == Nation::Germany);
-    CHECK(next_playable(Nation::Germany, 1) == Nation::US);
-    CHECK(next_playable(Nation::US, -1) == Nation::Germany);
+    CHECK(next_playable(Nation::Germany, 1) == Nation::UK);
+    CHECK(next_playable(Nation::UK, 1) == Nation::US);
+    CHECK(next_playable(Nation::US, -1) == Nation::UK);
 }
 
 TEST_CASE("The enemy is picked from the playable nations of the other side") {
     const Foes german = foes_of(Nation::Germany);
-    REQUIRE(german.count == 1); // the UK joins with its planes
+    REQUIRE(german.count == 2);
     CHECK(german.nations[0] == Nation::US);
-    CHECK(foes_of(Nation::US).nations[0] == Nation::Germany);
+    CHECK(german.nations[1] == Nation::UK);
+    CHECK(foes_of(Nation::US).count == 1);
+    CHECK(foes_of(Nation::UK).nations[0] == Nation::Germany);
     Rng a{7};
     Rng b{7};
     CHECK(pick_enemy(Nation::US, a) == Nation::Germany);
-    CHECK(pick_enemy(Nation::Germany, a) == Nation::US);
+    CHECK(pick_enemy(Nation::UK, a) == Nation::Germany);
     CHECK(a.next_u32() == b.next_u32()); // one foe: nothing taken from the rng
+    // A German pilot meets either, the same one for the same seed.
+    int us = 0;
+    int uk = 0;
+    for (std::uint64_t seed = 1; seed <= 64; ++seed) {
+        Rng r{seed};
+        Rng again{seed};
+        const Nation n = pick_enemy(Nation::Germany, r);
+        CHECK(pick_enemy(Nation::Germany, again) == n);
+        (n == Nation::US ? us : uk) += 1;
+    }
+    CHECK(us > 10);
+    CHECK(uk > 10);
 }
 
 TEST_CASE("A line is split into pages by year, and only pages with planes show") {
@@ -145,8 +170,18 @@ TEST_CASE("An old progress file reads as before") {
     CHECK_FALSE(us.planes[1].owned);
     CHECK(has_upgrade(us.planes[2].upgrades, Upgrade::Sight));
     CHECK(g.nations[static_cast<std::size_t>(nation_slot(Nation::Germany))].points == 5);
-    // A nation with no planes isn't written.
-    CHECK(to_progress(g).find("uk.") == std::string::npos);
+    // The UK's progress is kept the same way, by plane id.
+    NationProgress& uk = g.nations[static_cast<std::size_t>(nation_slot(Nation::UK))];
+    uk.points = 42;
+    uk.planes[4].owned = true;
+    uk.planes[4].upgrades = upgrade_bit(Upgrade::Engine);
+    uk.flying = 4;
+    const std::string kept = to_progress(g);
+    CHECK(kept.find("uk.flying = spitfire1") != std::string::npos);
+    Progress back;
+    std::string none;
+    CHECK(from_progress(kept, back, none));
+    CHECK(back == g);
     // A plane that isn't in any line is reported and passed over; the rest still reads.
     Progress odd;
     std::string complaints;
@@ -166,10 +201,16 @@ TEST_CASE("Reset progress keeps the nation: a German tab stays German") {
     CHECK(planes_of(open_hangar(n).line) == planes_of(fighter_line(Nation::Germany)));
 }
 
-TEST_CASE("The UK's flak is the US's until its own comes with its planes") {
-    for (const FlakKind k : {FlakKind::MachineGun, FlakKind::Cannon, FlakKind::Heavy}) {
-        CHECK(&flak_stats(Nation::UK, k) == &flak_stats(Nation::US, k));
-    }
+TEST_CASE("The UK's flak is its own: the Vickers, the pom-pom and the 3-inch 20 cwt") {
+    CHECK(std::string(flak_stats(Nation::UK, FlakKind::MachineGun).name) == "Vickers .303 AA");
+    CHECK(std::string(flak_stats(Nation::UK, FlakKind::Cannon).name) == "2-pdr pom-pom");
+    const FlakStats& heavy = flak_stats(Nation::UK, FlakKind::Heavy);
+    CHECK(std::string(heavy.name) == "3-inch 20 cwt");
+    // Its heavy gun reaches 16,000 ft, well short of the US and German ones.
+    CHECK(heavy.reach_u < flak_stats(Nation::US, FlakKind::Heavy).reach_u);
+    CHECK(heavy.reach_u < flak_stats(Nation::Germany, FlakKind::Heavy).reach_u);
+    CHECK(flak_stats(Nation::UK, FlakKind::MachineGun).rpm <
+          flak_stats(Nation::Germany, FlakKind::MachineGun).rpm);
 }
 
 TEST_CASE("The SOS escort flies two steps above yours, the line's last past its end") {
@@ -177,6 +218,9 @@ TEST_CASE("The SOS escort flies two steps above yours, the line's last past its 
     CHECK(escort_type(PlaneId::P26A) == PlaneId::P36A);
     CHECK(escort_type(PlaneId::P36A) == PlaneId::P36A);
     CHECK(escort_type(PlaneId::Ar65E) == PlaneId::Bf109B);
+    CHECK(escort_type(PlaneId::Fury1) == PlaneId::Gladiator1);
+    CHECK(escort_type(PlaneId::Gladiator1) == PlaneId::Spitfire1);
+    CHECK(escort_type(PlaneId::Hurricane1) == PlaneId::Spitfire1);
     CHECK(escort_type(PlaneId::F22A) == PlaneId::P36A); // outside the line: the last
 }
 
@@ -225,6 +269,92 @@ TEST_CASE("The settings keep the training planes by id, and drop an old numbered
     CHECK(s.range.fighter_plane == -1); // the old tree step: mixed
     CHECK(s.range.bomber_plane == static_cast<int>(PlaneId::Do23G));
     CHECK(s.range.enemy_nation == static_cast<int>(Nation::Germany));
-    CHECK(s.nation == Nation::US); // the UK has no planes yet
+    CHECK(s.nation == Nation::UK);
     CHECK_FALSE(from_settings("training.bomber_plane = p12e\n", s, errors)); // not a bomber
+}
+
+TEST_CASE("A German pilot's training chooses the nation it fights, and Mixed offers both lines") {
+    Menu m;
+    open_training(m, Nation::Germany);
+    CHECK(m.foe_choice);
+    bool has_nation_row = false;
+    for (int row = 0; row < menu_rows(m.page, false, true); ++row) {
+        has_nation_row = has_nation_row || training_item(m, row) == kTrainEnemyNation;
+    }
+    CHECK(has_nation_row);
+    RangeSetup s; // their nation Mixed
+    std::vector<PlaneId> both = planes_of(fighter_line(Nation::US));
+    for (const PlaneId id : fighter_line(Nation::UK)) {
+        both.push_back(id);
+    }
+    CHECK(range_fighters(s, Nation::Germany) == both);
+    s.enemy_nation = static_cast<int>(Nation::UK);
+    CHECK(range_fighters(s, Nation::Germany) == planes_of(fighter_line(Nation::UK)));
+    CHECK(range_bombers(s, Nation::Germany) == planes_of(bomber_line(Nation::UK)));
+    // A UK pilot fights Germany only, so there's no row to choose.
+    Menu uk;
+    open_training(uk, Nation::UK);
+    CHECK_FALSE(uk.foe_choice);
+}
+
+TEST_CASE("Names lose their maker, two-word makers too: the Heyford isn't 'Page Heyford'") {
+    CHECK(std::string(model_name(PlaneId::P12E)) == "P-12E");
+    CHECK(std::string(model_name(PlaneId::He51B)) == "He 51B");
+    CHECK(std::string(model_name(PlaneId::Heyford)) == "Heyford");
+    CHECK(std::string(model_name(PlaneId::Spitfire1)) == "Spitfire I");
+    CHECK(std::string(model_name(PlaneId::F22A)) == "F-22A Raptor");
+}
+
+TEST_CASE("The hangar counts every gun an entry stands for: 8 x .303, then 12") {
+    const Rules r;
+    const auto fit = [&r](PlaneId id, UpgradeSet set) {
+        return pilot_guns(fit_plane(id, set, r.flight, r.damage, r.scale, r.upgrade));
+    };
+    const auto rifle = static_cast<std::size_t>(Calibre::Rifle);
+    const auto cannon = static_cast<std::size_t>(Calibre::Cannon20);
+    CHECK(fit(PlaneId::Hurricane1, 0)[rifle] == 8);
+    CHECK(fit(PlaneId::Hurricane1, upgrade_bit(Upgrade::Guns))[rifle] == 12);
+    CHECK(fit(PlaneId::Spitfire1, 0)[rifle] == 8);
+    const auto ib = fit(PlaneId::Spitfire1, upgrade_bit(Upgrade::Guns));
+    CHECK(ib[rifle] == 4);
+    CHECK(ib[cannon] == 2);
+    CHECK(fit(PlaneId::Fury1, 0)[rifle] == 2);
+    CHECK(fit(PlaneId::Heyford, 0)[rifle] == 0); // gunners aren't the pilot's
+}
+
+TEST_CASE("The UK's flak has the owner's approved figures") {
+    const auto same = [](const FlakStats& s, float rpm, float damage, float reach, float range,
+                         float hp, float speed, float burst) {
+        CHECK(s.rpm == rpm);
+        CHECK(s.damage == damage);
+        CHECK(s.reach_u == reach);
+        CHECK(s.range_u == range);
+        CHECK(s.hp == hp);
+        CHECK(s.speed_u_s == speed);
+        CHECK(s.burst_u == burst);
+    };
+    same(flak_stats(Nation::UK, FlakKind::MachineGun), 475.0f, 1.0f, 60.0f, 180.0f, 20.0f, 360.0f,
+         0.0f);
+    same(flak_stats(Nation::UK, FlakKind::Cannon), 96.0f, 15.0f, 102.0f, 240.0f, 30.0f, 340.0f,
+         0.0f);
+    same(flak_stats(Nation::UK, FlakKind::Heavy), 17.0f, 13.0f, 320.0f, 400.0f, 45.0f, 400.0f,
+         15.0f);
+}
+
+TEST_CASE("A UK pilot, and a German pilot's UK training enemy, are saved and read back") {
+    Settings s;
+    s.nation = Nation::UK;
+    s.range.enemy_nation = static_cast<int>(Nation::UK);
+    s.range.fighter_plane = static_cast<int>(PlaneId::Spitfire1);
+    s.range.bomber_plane = static_cast<int>(PlaneId::Heyford);
+    const std::string text = to_settings(s);
+    CHECK(text.find("nation = uk") != std::string::npos);
+    Settings back;
+    std::string errors;
+    CHECK(from_settings(text, back, errors));
+    CAPTURE(errors);
+    CHECK(back.nation == Nation::UK);
+    CHECK(back.range.enemy_nation == static_cast<int>(Nation::UK));
+    CHECK(back.range.fighter_plane == static_cast<int>(PlaneId::Spitfire1));
+    CHECK(back.range.bomber_plane == static_cast<int>(PlaneId::Heyford));
 }

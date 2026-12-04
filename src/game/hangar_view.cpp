@@ -119,29 +119,20 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
     if (plane_type(id).secret) {
         return "F-22A RAPTOR"; // "Lockheed Martin" is two words of maker
     }
-    const std::string_view name = plane_type(id).name;
-    const auto space = name.find(' ');
-    return upper(space == std::string_view::npos ? name : name.substr(space + 1));
+    return upper(model_name(id));
 }
 
-// "2 x .30 + 1 x .50" (7.9 for the German rifle calibre).
-[[nodiscard]] std::string guns_text(const PlaneRules& pr, UnitSystem units) {
-    std::array<int, kCalibres> count{};
-    for (int g = 0; g < pr.gun_count; ++g) {
-        const GunSpec& spec = pr.guns[static_cast<std::size_t>(g)];
-        if (spec.mount == Mount::Fixed) {
-            ++count[static_cast<std::size_t>(spec.calibre)];
-        }
-    }
+// "2 x .30 + 1 x .50" (7.9 for the German rifle calibre, .303 for the British), counting each
+// gun an entry stands for.
+[[nodiscard]] std::string guns_text(const PlaneRules& pr, Nation nation, UnitSystem units) {
+    const std::array<int, kCalibres> count = pilot_guns(pr);
     std::string out;
     for (int c = 0; c < kCalibres; ++c) {
         const int n = count[static_cast<std::size_t>(c)];
         if (n == 0) {
             continue;
         }
-        const auto cal = static_cast<Calibre>(c);
-        const char* name =
-            cal == Calibre::Rifle && units == UnitSystem::Metric ? "7.9" : calibre_name(cal);
+        const char* name = gun_label(static_cast<Calibre>(c), nation, units);
         out += (out.empty() ? "" : " + ") + std::to_string(n) + " x " + name;
     }
     return out;
@@ -418,7 +409,9 @@ void draw_hangar(SDL_Renderer* r, const Hangar& h, const NationProgress& n, Nati
     text(r, rx, o.y + 40.0f, upper(plane_type(shown).name), kTitle);
     text(r, rx, o.y + 52.0f,
          speed_text(pr, rules.scale, units) + "  " + climb_text(pr, rules.scale, units), kText);
-    text(r, rx, o.y + 64.0f, guns_text(pr, units) + "  BOMBS " + bombs_text(pr, units), kText);
+    text(r, rx, o.y + 64.0f,
+         guns_text(pr, plane_type(shown).nation, units) + "  BOMBS " + bombs_text(pr, units),
+         kText);
     if (h.showing_secret) {
         const SDL_FRect first = row_rect(view_w, view_h, h, kHangarUpgrades);
         text(r, first.x + 2.0f, first.y + 3.0f, "NO UPGRADES", kDim);
