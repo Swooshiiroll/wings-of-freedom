@@ -23,8 +23,9 @@ int plane_price(int step, const Prices& p) noexcept {
     if (step <= 2) {
         return step <= 0 ? 0 : step == 1 ? p.step2 : p.step3;
     }
-    const float price =
-        static_cast<float>(p.step3) * std::pow(p.step_growth, static_cast<float>(step - 2));
+    // Capped well inside an int, whatever the tuning.
+    const float price = std::min(1e9f, static_cast<float>(p.step3) *
+                                           std::pow(p.step_growth, static_cast<float>(step - 2)));
     return static_cast<int>(std::lround(price / 500.0f)) * 500;
 }
 

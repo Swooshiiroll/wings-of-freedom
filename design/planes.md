@@ -61,8 +61,8 @@ The campaign moves through them, each unlocking the next.
 
 ## v0.1: the US against Germany, pre-war
 
-You fly the US or Germany. The other nation is the enemy. Each nation's fighters form its
-**aircraft tree** (`aircraft_tree.md`).
+You fly the US or Germany. The other side is the enemy (`aircraft_roster.md`, The enemy). Each
+nation's fighters form its **aircraft tree** (`aircraft_tree.md`).
 
 ### The planes
 

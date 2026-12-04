@@ -55,14 +55,21 @@ struct NationProgress {
 };
 
 struct Progress {
-    // By nation_slot(): the roster's nations (kRosterNations).
-    std::array<NationProgress, 3> nations{{{Nation::US}, {Nation::Germany}, {Nation::UK}}};
+    // By nation_slot(): the roster's nations, in kRosterNations' order.
+    std::array<NationProgress, kRosterNations.size()> nations{
+        {{Nation::US}, {Nation::Germany}, {Nation::UK}}};
 
     friend constexpr bool operator==(const Progress&, const Progress&) = default;
 };
-// The roster's nations: the US is 0, Germany 1, the UK 2.
+// Where a roster nation's progress is kept: its place in kRosterNations (the US for a nation not
+// on the roster).
 [[nodiscard]] constexpr int nation_slot(Nation n) noexcept {
-    return n == Nation::Germany ? 1 : n == Nation::UK ? 2 : 0;
+    for (std::size_t i = 0; i < kRosterNations.size(); ++i) {
+        if (kRosterNations[i] == n) {
+            return static_cast<int>(i);
+        }
+    }
+    return 0;
 }
 
 // Why a purchase can or can't happen.

@@ -59,7 +59,7 @@ namespace {
 }
 
 // A plane is chosen: the cursor goes on to Fly. Its upgrades stay the ones shown.
-void chosen(Hangar& h) noexcept {
+void chosen(Hangar& h) {
     hangar_point(h, kHangarFly);
 }
 
@@ -150,7 +150,7 @@ void hangar_secret(Hangar& h, bool shown, bool chosen) noexcept {
     }
 }
 
-void hangar_point(Hangar& h, int row) noexcept {
+void hangar_point(Hangar& h, int row) {
     row = std::clamp(row, 0, kHangarRows - 1);
     if ((h.training && row == kHangarReset) || (!h.secret && row == kHangarSecret)) {
         return;

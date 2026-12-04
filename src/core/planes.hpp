@@ -122,7 +122,7 @@ enum class Alliance : std::uint8_t { Allied, Axis };
 [[nodiscard]] Nation next_playable(Nation n, int dir) noexcept;
 // The playable nations on the other side from `home`, in tab order.
 struct Foes {
-    std::array<Nation, 3> nations{};
+    std::array<Nation, kRosterNations.size()> nations{};
     int count = 0;
 };
 [[nodiscard]] Foes foes_of(Nation home) noexcept;

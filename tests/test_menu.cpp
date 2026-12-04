@@ -235,6 +235,12 @@ TEST_CASE("Both training pages fit the view") {
         CHECK(l.y - 20.0f >= 0.0f);
         CHECK(l.y + static_cast<float>(menu_rows(page)) * l.row_h + 18.0f <= 270.0f);
     }
+    // With "their nation", the longest: its whole panel (28 above the rows, 24 below).
+    const MenuLayout full = menu_layout(MenuPage::Training, 480, 270, true, false, true);
+    const int rows = menu_rows(MenuPage::Training, true, false, true);
+    CHECK(rows == kTrainRows);
+    CHECK(full.y - 28.0f >= 0.0f);
+    CHECK(full.y + static_cast<float>(rows) * full.row_h + 24.0f <= 270.0f);
 }
 
 TEST_CASE("The mouse: pointing highlights a row and key column, clicking selects it") {

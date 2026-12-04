@@ -11,6 +11,9 @@ namespace wof {
 
 PlaneId escort_type(PlaneId mine) noexcept {
     const FighterLine line = fighter_line(plane_type(mine).nation);
+    if (line.empty()) {
+        return mine; // a nation with no line sends its own (none can be flown yet)
+    }
     const auto last = static_cast<int>(line.size()) - 1;
     const int step = line_step(mine);
     return line[static_cast<std::size_t>(step < 0 ? last : std::min(step + 2, last))];

@@ -8,6 +8,7 @@
 #include <doctest/doctest.h>
 
 #include "core/base.hpp"
+#include "core/flak.hpp"
 #include "core/hangar.hpp"
 #include "core/menu.hpp"
 #include "core/planes.hpp"
@@ -146,6 +147,29 @@ TEST_CASE("An old progress file reads as before") {
     CHECK(g.nations[static_cast<std::size_t>(nation_slot(Nation::Germany))].points == 5);
     // A nation with no planes isn't written.
     CHECK(to_progress(g).find("uk.") == std::string::npos);
+    // A plane that isn't in any line is reported and passed over; the rest still reads.
+    Progress odd;
+    std::string complaints;
+    CHECK_FALSE(from_progress("spit9.owned = 1\np26a.owned = 1\n", odd, complaints));
+    CHECK(odd.nations[0].planes[1].owned);
+    CHECK(complaints.find("spit9") != std::string::npos);
+}
+
+TEST_CASE("Reset progress keeps the nation: a German tab stays German") {
+    NationProgress n{Nation::Germany};
+    n.points = 100;
+    Hangar h = open_hangar(n);
+    hangar_point(h, kHangarReset);
+    CHECK(hangar_select(h, n, Prices{}) == HangarAction::None); // asks first
+    CHECK(hangar_select(h, n, Prices{}) == HangarAction::Changed);
+    CHECK(n == NationProgress{Nation::Germany});
+    CHECK(planes_of(open_hangar(n).line) == planes_of(fighter_line(Nation::Germany)));
+}
+
+TEST_CASE("The UK's flak is the US's until its own comes with its planes") {
+    for (const FlakKind k : {FlakKind::MachineGun, FlakKind::Cannon, FlakKind::Heavy}) {
+        CHECK(&flak_stats(Nation::UK, k) == &flak_stats(Nation::US, k));
+    }
 }
 
 TEST_CASE("The SOS escort flies two steps above yours, the line's last past its end") {

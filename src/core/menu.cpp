@@ -66,7 +66,7 @@ void refresh_foes(Menu& m, const Settings& s) noexcept {
 }
 
 // Changes a training row's value, if it has one.
-[[nodiscard]] bool change_training(Menu& m, int row, int dir, Settings& s) noexcept {
+[[nodiscard]] bool change_training(Menu& m, int row, int dir, Settings& s) {
     RangeSetup& r = s.range;
     const auto flip = [](bool& v) { v = !v; };
     switch (row) {
@@ -204,7 +204,7 @@ void show(Menu& m, MenuPage page, int row) noexcept {
     return action;
 }
 
-[[nodiscard]] MenuAction select(Menu& m, Settings& s) noexcept {
+[[nodiscard]] MenuAction select(Menu& m, Settings& s) {
     switch (m.page) {
     case MenuPage::Pause:
         switch (pause_item(m.training, m.row)) {
@@ -445,7 +445,7 @@ void open_training(Menu& m, Nation home, const RangeSetup& range) noexcept {
     show(m, MenuPage::Training, training_line(m, kTrainFly));
 }
 
-MenuAction menu_input(Menu& m, MenuInput in, Settings& s) noexcept {
+MenuAction menu_input(Menu& m, MenuInput in, Settings& s) {
     refresh_foes(m, s);
     const int rows = menu_rows(m.page, m.training, m.preflight, m.foe_choice);
     if (rows == 0) {
@@ -507,7 +507,7 @@ MenuAction menu_input(Menu& m, MenuInput in, Settings& s) noexcept {
     return MenuAction::None;
 }
 
-MenuAction menu_key(Menu& m, int scancode, Settings& s) noexcept {
+MenuAction menu_key(Menu& m, int scancode, Settings& s) {
     if (!m.capturing) {
         return MenuAction::None;
     }
@@ -536,7 +536,7 @@ void menu_hover(Menu& m, int row, int slot) noexcept {
     m.slot = slot;
 }
 
-MenuAction menu_click(Menu& m, int row, int slot, Settings& s, int dir) noexcept {
+MenuAction menu_click(Menu& m, int row, int slot, Settings& s, int dir) {
     refresh_foes(m, s);
     if (row < 0 || row >= menu_rows(m.page, m.training, m.preflight, m.foe_choice)) {
         return MenuAction::None;
@@ -574,8 +574,8 @@ MenuLayout menu_layout(MenuPage page, int view_w, int view_h, bool training, boo
     l.x = static_cast<float>((view_w - static_cast<int>(l.w)) / 2);
     const float rows_h =
         static_cast<float>(menu_rows(page, training, preflight, foe_choice)) * l.row_h;
-    // Centred, a little low to leave room for the title above (less so for the tall controls).
-    const int low = page == MenuPage::Controls ? 4 : 8;
+    // Centred, a little low to leave room for the title above (less so for the tall pages).
+    const int low = page == MenuPage::Controls ? 4 : page == MenuPage::Training ? 3 : 8;
     l.y = static_cast<float>((view_h - static_cast<int>(rows_h)) / 2 + low);
     if (page == MenuPage::Base) {
         l.y += 30.0f; // room for the sortie's report above

@@ -72,7 +72,7 @@ void hangar_secret(Hangar& h, bool shown, bool chosen) noexcept;
 
 // Moves the cursor with the mouse. Moving cancels a confirmation, and onto a plane shows that
 // plane's upgrades.
-void hangar_point(Hangar& h, int row) noexcept;
+void hangar_point(Hangar& h, int row);
 // Shows `page` (a click on its tab), if it has planes: on the page row, the page's first plane's
 // upgrades beside it.
 void hangar_page(Hangar& h, int page);

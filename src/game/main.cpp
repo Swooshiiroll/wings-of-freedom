@@ -1729,6 +1729,8 @@ int main(int argc, char** argv) {
                 SDL_Log("--range: %s", errors.c_str());
             }
         }
+        // For a menu shot opened straight onto Training Options.
+        menu.foe_choice = range_foes(settings.range, nation).count > 1;
         if (opts.has_units) {
             settings.units = opts.units;
         }
@@ -1822,6 +1824,12 @@ int main(int argc, char** argv) {
         AssistState steering;  // auto-targeting's hold on it
         CockpitDamage cockpit; // the damage your panel shows
         NeedleWag wag;         // its needles' springs
+        // The next Escalation run's enemy, picked at random from your other side
+        // (design/aircraft_roster.md), from the run's seed so it repeats.
+        const auto run_enemy = [&]() {
+            Rng pick(splitmix64(seed + runs) ^ 0x3e17u);
+            return pick_enemy(plane_type(player_type).nation, pick);
+        };
         const auto new_run = [&]() {
             const float x =
                 opts.has_at ? static_cast<float>(opts.at_x) : static_cast<float>(kMapWidthU) * 0.5f;
@@ -1858,11 +1866,9 @@ int main(int argc, char** argv) {
                 b.damage.burning[0] = true;
                 b.damage.burn_s[0] = opts.burn_s;
             }
-            // An Escalation run's enemy, picked at random from your other side and kept for the
-            // run (design/aircraft_roster.md), from the run's seed so it repeats.
+            // An Escalation run's enemy is kept for the run.
             if (!training) {
-                Rng pick(splitmix64(seed + runs) ^ 0x3e17u);
-                const Nation against = pick_enemy(plane_type(player_type).nation, pick);
+                const Nation against = run_enemy();
                 if (against != enemy_nation) {
                     enemy_nation = against;
                     if (!prepare_sprites()) {
@@ -2146,6 +2152,10 @@ int main(int argc, char** argv) {
                     flown = settings.range;
                     previous = world.bodies;
                     effects.clear();
+                    if (range_enemy(settings.range, nation) != enemy_nation) {
+                        enemy_nation = range_enemy(settings.range, nation);
+                        training_sprites();
+                    }
                 }
             }
         };
@@ -2160,6 +2170,7 @@ int main(int argc, char** argv) {
                 player_type = PlaneId::F22A;
                 player_upgrades = 0;
             }
+            enemy_nation = run_enemy(); // so only this run's enemy is baked up front
             if (!prepare_sprites()) {
                 exit_code = 1;
                 running = false;

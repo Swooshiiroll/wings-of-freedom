@@ -162,13 +162,13 @@ void open_options(Menu& m) noexcept;
 [[nodiscard]] int training_item(const Menu& m, int row) noexcept;
 [[nodiscard]] int training_line(const Menu& m, int item) noexcept;
 
-MenuAction menu_input(Menu& m, MenuInput in, Settings& s) noexcept;
+MenuAction menu_input(Menu& m, MenuInput in, Settings& s);
 // A key pressed while capturing: it's bound (Esc cancels, Delete clears, reserved keys are
 // ignored).
-MenuAction menu_key(Menu& m, int scancode, Settings& s) noexcept;
+MenuAction menu_key(Menu& m, int scancode, Settings& s);
 // The mouse: pointing highlights, clicking selects.
 void menu_hover(Menu& m, int row, int slot) noexcept;
-MenuAction menu_click(Menu& m, int row, int slot, Settings& s, int dir = 1) noexcept;
+MenuAction menu_click(Menu& m, int row, int slot, Settings& s, int dir = 1);
 
 // Where a page's rows are in the view, in art pixels.
 struct MenuLayout {
