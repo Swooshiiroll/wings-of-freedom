@@ -6,6 +6,12 @@ You start in an early fighter and earn better ones. Written from the owner's ans
 Built in two pull requests: **the planes**, then **points, the hangar and upgrades**.
 The bombers (`flight.md`, Bombers) come after both. Numbers marked **(start)** are tuning values.
 
+**This three-step tree is being extended** (owner, 2026-12-04, #242): `aircraft_roster.md` makes it
+a line of about 12 fighters a nation for the US, Germany and the UK, 1931 to 1945, with notable
+sub-versions as planes, open by points (not in order) and shown in pages by era in the hangar. The
+steps below are the first of them for the US and Germany. Where the two docs differ on unlocking,
+prices and the hangar, the roster is the newer.
+
 ## The tree
 
 | Step | US | Germany |

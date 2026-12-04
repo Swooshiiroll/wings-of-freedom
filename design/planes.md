@@ -239,6 +239,10 @@ the **He 111B-2 229 mph** [7] (owner, 2026-11-27).
 
 ## The later roster (names only; an open list)
 
+For the US, Germany and the UK from 1931 to 1945 the lines are now chosen (12 fighters a nation to
+start, then about 6 bombers): `aircraft_roster.md` (owner, 2026-12-04). The table below stays the
+open list for the other nations and the later eras.
+
 | Era | US | UK | Germany | Italy | Japan | USSR |
 |---|---|---|---|---|---|---|
 | Pre-war | P-12E, P-26A, P-36A, B-10B, B-17B | Gladiator, Hurricane I, Blenheim I | Ar 65, He 51, Bf 109B/D, He 111B, Do 17 | CR.32, CR.42, SM.79 | Ki-27, A5M, G3M, Ki-21 | I-15, I-16, SB |
