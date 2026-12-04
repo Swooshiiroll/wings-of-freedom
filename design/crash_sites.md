@@ -40,7 +40,16 @@ is left.)*
 | Shallow | under 20° | **Scratched up**: lies on its belly mostly whole, its skin scratched and sooty, **1 to 3 parts torn off** (picked from the seed: a wingtip or wing, the wheels, the propeller, the tail) and some skin panels, lying along the drag path | yes, the longest |
 
 - **Parts lost in the air stay missing.** A wing shot off, or a tail cut loose, is not on the
-  wreck either, and there is less scrap or fewer parts to tear off. A twin has both engines.
+  wreck either, and there is less scrap or fewer parts to tear off. A twin has both engines,
+  except that a **shallow** crash may tear a **whole wing off a twin, with its engine** (owner,
+  2026-12-03), leaving one engine on the body; the wing lies along the drag path.
+- **Twins in a middle crash:** both engines stay on the torn-off wings, so the fire starts out on
+  the wings lying beside the body (owner, 2026-12-03). The "some paneling" on a shallow wreck is
+  loose skin panels torn off and lying along the path, with the gap showing on the body (owner
+  approved the sheet, 2026-12-03).
+- **What burns and chars:** everything that is part of the wreck, including a middle crash's torn
+  wings. The parts torn off a **shallow** wreck, and every strewn bit, count as bits: they lie
+  along the path and stay in their paint (owner, 2026-12-03).
 - **Propellers:** as many blades as the real plane had: three on the P-36A, B-10B and He 111B, two
   on the rest, drawn a little longer than real so a bend shows at 1x (owner, 2026-12-03). A jet
   has none.
@@ -99,9 +108,10 @@ wreck and drifting a little, for **5 minutes** (`look.wreck_smoke_s` 300 **(star
 only near the end. Visible from a distance, so you can see where wrecks are across the map.
 
 **Tall while the fire burns, then shorter** (owner, 2026-12-03): the column is full height (about
-55 u for a fighter, 80 u for a bomber) for the fire's 2 minutes, then lowers over about 10 s to
-**about half** that height for the last 3 minutes (`look.wreck_smoke_late_share` 0.5 **(start)**),
-so a long run isn't crowded with tall columns.
+55 u for a fighter, 80 u for a bomber, set by the plane's size so a plane has the same column
+whatever its look) for the fire's 2 minutes, then lowers over about 10 s
+(`look.wreck_smoke_lower_s` 10 **(start)**) to **about half** that height for the last 3 minutes
+(`look.wreck_smoke_late_share` 0.5 **(start)**), so a long run isn't crowded with tall columns.
 
 ## Lasting and the cap
 
@@ -151,7 +161,7 @@ Leaving the battle area, or getting home, doesn't wait.
   wreck.
 - **Saved data:** none. `tuning.txt` gains keys, and its format number goes up in each pull
   request (look.wreck_max, wreck_steep_deg, wreck_shallow_deg; look.wreck_fire_s, wreck_dying_s,
-  wreck_smoke_s, wreck_smoke_late_share; look.death_wait_s).
+  wreck_smoke_s, wreck_smoke_late_share, wreck_smoke_lower_s; look.death_wait_s).
 - **Co-op:** each client draws sites locally from what happened (the plane's type, position,
   heading, angle, lost parts and fire stage when it landed), with seeds from position and tick, so
   every client sees the same wreck. Only the shake follows your own plane.
@@ -200,5 +210,3 @@ Leaving the battle area, or getting home, doesn't wait.
 - **Sound:** an impact, and fire crackling on a wreck, from v0.3 (`sound.md`).
 - **Many sites:** a long Escalation run may want more or fewer than 30 sites, and a shorter
   smoke, if it clutters the view. Tuned by playtest.
-- **"Some paneling" on a shallow wreck** (the owner's words): read as loose skin panels torn off
-  and lying along the drag path, with the gap showing on the body. Confirm on the next sheet.
