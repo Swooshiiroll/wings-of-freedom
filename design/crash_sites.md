@@ -29,9 +29,16 @@ battlefield shows where the fights were.
 
 The wreck is the plane's own model in its own paint (the planes' blocks, `core/raster`), turned to
 the heading it crashed on, and **how much of it is left depends on the crash angle**, how steeply
-the nose pointed down at impact. *(The first mock-up drew a crumpled whole plane at every angle;
-after seeing it the owner changed the three looks, 2026-12-03: the harder it hit, the less plane
-is left.)*
+it came down at impact. *(The first mock-up drew a crumpled whole plane at every angle; after
+seeing it the owner changed the three looks, 2026-12-03: the harder it hit, the less plane is
+left.)*
+
+**The crash angle is the real flight path on the last tick**, in the simulation's own units (a
+falling plane's dive; a flying plane's climb and speed across the ground), not the angle the fall
+is drawn at (owner kept this, 2026-12-03). Altitude is drawn squeezed, so a fall drawn 30° nose-down
+is really diving about 80°: planes shot down from about 2,000 ft or higher come down at 55° to 82°
+(scrap piles), your own powered dive at up to about 40° (torn up), and an engine-out glide at 6° to
+7° (scratched up). `look.wreck_steep_deg` moves the line if playtesting wants more torn-up wrecks.
 
 | Look | Angle **(start)** | What is left | Drag path |
 |---|---|---|---|
@@ -115,8 +122,11 @@ whatever its look) for the fire's 2 minutes, then lowers over about 10 s
 
 ## Lasting and the cap
 
-- The wreck, its bits and its patch **stay for the sortie**: cleared when you land, restart or
-  start a run, like bomb craters.
+- The wreck, its bits and its patch **stay for the sortie**: cleared **at take-off**, on a restart
+  or at the start of a run, like bomb craters, so they stay on screen while you're at the base
+  (owner, 2026-12-03; the first draft said "when you land").
+- **Your own plane** is hidden once it's down on the ground, however you lost it: the wreck is what
+  you see where you crashed (owner, 2026-12-03).
 - Fire and smoke burn out on their own timers (2 and 5 minutes).
 - At most **30** sites at once (`look.wreck_max` **(start)**). A new one over the limit starts the
   oldest fading, away over about 2 s.
@@ -166,6 +176,9 @@ Leaving the battle area, or getting home, doesn't wait.
   heading, angle, lost parts and fire stage when it landed), with seeds from position and tick, so
   every client sees the same wreck. Only the shake follows your own plane.
 - **Settings:** none. The view shake isn't switchable, as a bomb's isn't.
+- **Developer tools:** `--crash-sheet FILE.png` (the mock-up sheet), `--wrecks AGE` (one site of
+  each look ahead of you, AGE seconds old when the shot is saved) and, from PR B, `--wreck-plane
+  ID` so those shots can show any plane's wrecks, bombers included (owner, 2026-12-03).
 - **The secret F-22** leaves wrecks like any plane, and stays off the mock-up sheet.
 
 ## Built in three steps, after a mock-up
