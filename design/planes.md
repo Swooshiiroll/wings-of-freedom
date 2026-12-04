@@ -185,9 +185,91 @@ Blast radius and damage scale with the cube root of the bomb's weight. A 100 lb 
 | **US machine gun:** water-cooled .50 | 450-600 rounds/min [28], 500 used | 5,000 ft (est. from [28]); 180 u | .50 rounds, 2.5 | 20 |
 | **US light:** 37 mm M1 | ~90 practical [11] | ~10,500 ft (est.); 240 u | 14 a hit | 30 |
 | **US heavy:** 3-inch M3 | ~25 rounds/min (est.) | ~28,000 ft [12]; 400 u | timed bursts: 15 u, 13 damage | 45 |
+| **UK machine gun:** Vickers .303 on an AA mounting [30] | 450-500 rounds/min [29], 475 used | 3,000 ft (est., as the MG 34); 180 u | rifle rounds, 1 | 20 |
+| **UK light:** QF 2-pounder pom-pom (40 mm), high-velocity round | 96-98 rounds/min on controlled fire, 115 automatic [31], 96 used | ~5,100 ft (1,700 yd effective [31]); 240 u | 15 a hit (est.) | 30 |
+| **UK heavy:** QF 3-inch 20 cwt | 16-18 rounds/min [32], 17 used | 16,000 ft effective [32]; 400 u | timed bursts: 15 u, 13 damage (est.) | 45 |
 
 - **Light guns** fire aimed streams: deadly low, useless above their reach.
 - **Heavy guns** fire timed bursts that scatter more the higher you are (`flight.md`).
+
+#### The UK's guns (proposed)
+
+The owner chose the three guns on 2026-12-04 (#250). **These numbers wait for the owner's
+approval** before they go into `flak.cpp`, which gives the UK the US's guns until then.
+
+Their game values (`FlakStats`, `core/flak.hpp`):
+
+| | Vickers .303 | 2-pounder pom-pom | 3-inch 20 cwt |
+|---|---|---|---|
+| `name` | `Vickers .303 AA` | `2-pdr pom-pom` | `3-inch 20 cwt` |
+| `rpm` | 475 | 96 | 17 |
+| `damage` | 1 | 15 | 13 (at the burst's centre) |
+| `reach_u` (height) | 60 | 102 | 320 |
+| `range_u` (across) | 180 | 240 | 400 |
+| `hp` | 20 | 30 | 45 |
+| `speed_u_s` | 360 | 340 | 400 |
+| `burst_u` | 0 | 0 | 15 |
+
+**How they were made,** the same way as the US and German rows:
+
+- **Reach:** the gun's effective AA ceiling (or effective range), at 50 ft a u.
+- **Range across and HP:** by kind, the same for every nation.
+- **Round speed:** by kind and calibre (rifle rounds 360, cannon 340, heavy shells 400), not the
+  real muzzle velocity.
+- **Machine-gun hits:** by calibre (Guns by calibre). The .303 is rifle calibre: 1.
+- **Light-cannon hits (est.):** the 37 mm's 14 is the 20 mm's 8 scaled by the cube root of the
+  shell's weight (0.61 kg against about 0.12 kg), the rule the bombs use. That is inferred: the
+  table doesn't say how 14 was made. The pom-pom's 0.82 kg high-velocity shell gives
+  14 × (0.82 / 0.61)^⅓ = 15.4, so **15**.
+- **Heavy bursts (est.):** the two existing rows don't follow one rule (the 8.8's shell weighs 1.6
+  times the M3's, its burst is 1.07 times wider). The 20 cwt's 16 lb shell lies between the M3's
+  12.8 lb and the 8.8's 20 lb, nearer the M3's, and it is the same 3-inch calibre, so it takes the
+  **M3's 15 u and 13**. The cube-root rule would give 14.8 u and 13.0 from the 8.8, or 16.2 u and
+  14.0 from the M3.
+
+The real guns:
+
+- **Vickers .303:** the Army's water-cooled medium machine gun. It fired .303 Mk VII ball at
+  2,440 ft/s, 450-500 rounds/min (the article's text says 450-600), effective to 2,000 m against
+  ground targets [29]. For AA it was reversed on its Mk IV tripod for more elevation, or carried on
+  the "Mountings, Seat, A.A." in the back of a 15-cwt truck (Army Council Instruction 66 of 1939)
+  [30]. No source gives an AA ceiling, so its reach is the MG 34's: the same class of rifle round
+  at about the same speed.
+- **2-pounder pom-pom:** the Navy's 40 mm automatic AA gun; the Mk VIII from 1930, on single, quad
+  and eight-barrel mountings, and 57 twin mountings were made for the Army. 96-98 rounds/min a
+  barrel on controlled fire, 115 automatic. The high-velocity round (1938) is a 1.81 lb shell at
+  2,400 ft/s, effective to 1,700 yd, with an AA ceiling of 13,300 ft. The older low-velocity round
+  is 2.0 lb at 1,920 ft/s, effective to 1,200 yd. It was obsolescent by 1939: a low velocity, a
+  small burster, and no tracer until 1941 [31].
+- **3-inch 20 cwt:** the Army's heavy AA gun from 1914 until the 3.7-inch came from 1938; Britain
+  had about 500 when the war began. A 16 lb HE shell (from 1916) at 2,000 ft/s, 16-18 rounds/min,
+  an effective ceiling of 16,000 ft and a maximum of 22,000 ft [32]. Another page gives 20-25
+  rounds/min and ceilings of 15,700 and 25,200 ft [33].
+
+Against the others:
+
+- **Machine gun:** the Vickers fires about half the MG 34's rate with the same rifle round and
+  reach (8 damage a second against 15), and the .50 out-hits it (21 a second) and out-reaches it
+  (100 u): the UK's is the weakest of the three.
+- **Light:** the pom-pom does the most damage of the three (24 a second, against the 2 cm's 16 and
+  the 37 mm's 21) and reaches between them (102 u, against 70 and 210).
+- **Heavy:** the 20 cwt has the M3's burst but reaches only 16,000 ft (320 u, against the 8.8's 520
+  and the M3's 560) and fires the slowest (17 a minute, against 18 and 25): above 16,000 ft the
+  UK's heavy flak can't touch you.
+
+Open for the owner:
+
+1. **The pom-pom's round:** the high-velocity one (1938, above), or the 1930s low-velocity one
+   (1,200 yd: about 3,600 ft, 72 u, and 16 a hit)?
+2. **The 20 cwt's reach:** its effective ceiling (16,000 ft, 320 u, proposed) or its maximum
+   (22,000 ft, 440 u)? The US M3's 28,000 ft may be a maximum too: [12]'s Wikipedia page gives it
+   21,000 ft effective, so the US row may want the same check.
+3. **The 20 cwt's rate:** 17 from [32] (Routledge's history of the Royal Artillery), or 20-25 from
+   [33] (a page that cites nothing)?
+4. **Its slow shell:** 2,000 ft/s against the 8.8's and the M3's 2,700-2,800. The rows so far keep
+   one shell speed per kind (400 u/s). Scaled, it would be about 290 u/s, so its shells would take
+   longer to arrive and miss more often against a turning plane. Kept at 400 here.
+5. **The Vickers' rate:** 475, the middle of 450-500 (the .50 used 500 of 450-600).
 
 ## Height: 30,000 ft for every plane
 
@@ -291,6 +373,11 @@ open list for the other nations and the later eras.
 26. [Warbirds Resource Group: Do 23G](https://warbirdsresourcegroup.org/LRG/luftwaffe_dornier_do23_specifications.html)
 27. [Lone Sentry: TM-E 30-451, German MG 34](https://lonesentry.com/manuals/tme30/ch7sec2sub6.html)
 28. [NavWeaps: .50 cal M2 machine gun](https://navweaps.com/Weapons/WNUS_50cal-M2_MG.htm)
+29. [Wikipedia: Vickers machine gun](https://en.wikipedia.org/wiki/Vickers_machine_gun)
+30. [Vickers MG Collection & Research Association: Mountings, tripods and stands](https://vickersmg.blog/in-use/accessories/mountings-and-stands/)
+31. [NavWeaps: British 2-pdr Mark VIII](https://navweaps.com/Weapons/WNBR_2pounder_m8.php); [Wikipedia: QF 2-pounder naval gun](https://en.wikipedia.org/wiki/QF_2-pounder_naval_gun)
+32. [Wikipedia: QF 3-inch 20 cwt](https://en.wikipedia.org/wiki/QF_3-inch_20_cwt) (its rate and ceilings from Routledge, *Anti-Aircraft Artillery 1914-55*, 1994, p. 13)
+33. [Royal Artillery 1939-45: 3 inch 20 cwt gun](https://ra39-45.co.uk/guns-equipment/3-inch-20-cwt-gun)
 
 ## The secret plane: F-22A Raptor
 
