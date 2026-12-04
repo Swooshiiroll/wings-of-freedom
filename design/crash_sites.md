@@ -17,7 +17,7 @@ battlefield shows where the fights were.
 
 ## Scope
 
-- **In:** the wreck, its burnt patch and strewn bits, the impact (reusing the bombs' pixel blast
+- **In:** the wreck (a scrap pile, torn up or scratched up by crash angle), its drag path, burnt patch and strewn bits, the impact (reusing the bombs' pixel blast
   and shake), the wreck's fire and charring, the black smoke column, collisions that make the
   broken plane fall instead of vanish, and the death screen waiting a moment.
 - **Out for now (see Open questions):** water, roads, towns and buildings, wrecks as gameplay,
@@ -27,23 +27,35 @@ battlefield shows where the fights were.
 
 ## The wreck
 
-A **crumpled whole plane**: its own model in its own paint (the planes' blocks, `core/raster`),
-turned to the heading it crashed on, bent and smashed. The wreck's look depends on the **crash
-angle**, how steeply the nose pointed down at impact:
+The wreck is the plane's own model in its own paint (the planes' blocks, `core/raster`), turned to
+the heading it crashed on, and **how much of it is left depends on the crash angle**, how steeply
+the nose pointed down at impact. *(The first mock-up drew a crumpled whole plane at every angle;
+after seeing it the owner changed the three looks, 2026-12-03: the harder it hit, the less plane
+is left.)*
 
-| Look | Angle **(start)** | Pose | Behind it |
+| Look | Angle **(start)** | What is left | Drag path |
 |---|---|---|---|
-| Steep | over 50° | nose buried, tail sticking up, wings crumpled | nothing |
-| Middle | 20° to 50° | nose dug in, tail low, wings bent | a few bits, close |
-| Shallow | under 20° | flat on its belly, propeller bent, wings bent | a trail of bits |
+| Steep | over 50° | **A pile of scrap**: a heap of broken chunks in the plane's colours, with a few parts sticking out of it (a tail fin, a wing stub, a bent propeller) so you can tell roughly what it was | none |
+| Middle | 20° to 50° | **Torn up**: snapped in two behind the wing, a front half (nose, engine) and a tail half a little apart, both wings ripped off and lying beside, some flipped | yes |
+| Shallow | under 20° | **Scratched up**: lies on its belly mostly whole, its skin scratched and sooty, **1 to 3 parts torn off** (picked from the seed: a wingtip or wing, the wheels, the propeller, the tail) and some skin panels, lying along the drag path | yes, the longest |
 
 - **Parts lost in the air stay missing.** A wing shot off, or a tail cut loose, is not on the
-  wreck either. A twin has both engines.
-- **Strewn bits:** the shallower the crash, the more bits and the farther they lie: 6 to 10 over
-  two to three plane lengths for a very shallow one, fewer and closer as it steepens, none for a
-  steep one. One or two may be big (a wheel, a propeller, a piece of wing); the rest are small
-  panels and fragments in the plane's colours. A jet has no propeller: its bits are panels, a
-  tail fin and an intake lip.
+  wreck either, and there is less scrap or fewer parts to tear off. A twin has both engines.
+- **Propellers:** as many blades as the real plane had: three on the P-36A, B-10B and He 111B, two
+  on the rest, drawn a little longer than real so a bend shows at 1x (owner, 2026-12-03). A jet
+  has none.
+- **Strewn bits:** the shallower the crash, the more bits and the farther they lie, along and
+  beside the drag path: 6 to 10 over two to three plane lengths for a very shallow one, fewer and
+  closer as it steepens. A steep crash has none: its scrap is the heap. One or two may be big (a
+  wheel, a propeller, a piece of wing); the rest are small panels and fragments in the plane's
+  colours. A jet has no propeller: its bits are panels, a tail fin and an intake lip. **Bits stay
+  in their paint**: they don't char (owner, 2026-12-03).
+- **The drag path** (owner, 2026-12-03): middle and shallow impacts, which aren't sharp, leave a
+  **dark furrow of scraped soil with lighter raised dirt along both edges**, a little wavy,
+  running back from the wreck, opposite the heading it came in on. Its length grows as the angle
+  gets shallower: about **one plane length at 50° to about three at 0°**, the same rule as the
+  bits. A steep crash has none. It is drawn on the ground like the patch and stays as long as the
+  wreck.
 - **Burnt patch:** scorched ground under and around the wreck, stays as long as the wreck does.
   The bits lie on clean ground. **No crater** (this isn't a bomb).
 - **Size and look:** each plane's wreck is its own model, so a B-10B's is bigger than a P-26A's.
@@ -85,6 +97,11 @@ Lasts **2 minutes** (`look.wreck_fire_s` 120 **(start)**).
 A thick **black column**, dithered like the bombs' smoke (`core/dither.hpp`), rising from the
 wreck and drifting a little, for **5 minutes** (`look.wreck_smoke_s` 300 **(start)**), thinning
 only near the end. Visible from a distance, so you can see where wrecks are across the map.
+
+**Tall while the fire burns, then shorter** (owner, 2026-12-03): the column is full height (about
+55 u for a fighter, 80 u for a bomber) for the fire's 2 minutes, then lowers over about 10 s to
+**about half** that height for the last 3 minutes (`look.wreck_smoke_late_share` 0.5 **(start)**),
+so a long run isn't crowded with tall columns.
 
 ## Lasting and the cap
 
@@ -134,7 +151,7 @@ Leaving the battle area, or getting home, doesn't wait.
   wreck.
 - **Saved data:** none. `tuning.txt` gains keys, and its format number goes up in each pull
   request (look.wreck_max, wreck_steep_deg, wreck_shallow_deg; look.wreck_fire_s, wreck_dying_s,
-  wreck_smoke_s; look.death_wait_s).
+  wreck_smoke_s, wreck_smoke_late_share; look.death_wait_s).
 - **Co-op:** each client draws sites locally from what happened (the plane's type, position,
   heading, angle, lost parts and fire stage when it landed), with seeds from position and tick, so
   every client sees the same wreck. Only the shake follows your own plane.
@@ -144,9 +161,11 @@ Leaving the battle area, or getting home, doesn't wait.
 ## Built in three steps, after a mock-up
 
 1. **A mock-up first** (the owner's choice): a `--crash-sheet out/crash.png` tool that saves each
-   plane's wreck in the three looks, one with a lost wing, the burnt patch and bits, the fire and
-   charring at several ages, the smoke at several ages and the impact frame by frame. The owner
-   approves the look. Nothing is in the game yet.
+   plane's wreck in the three looks, one with a lost wing, the drag path, the burnt patch and bits,
+   the fire and charring at several ages, the smoke at several ages and the impact frame by frame.
+   The owner approves the look. Nothing is in the game yet. **Round 1 of the mock-up (2026-12-03)
+   drew a crumpled whole plane at every angle; the owner asked for the three looks above (scrap
+   pile, torn up, scratched up) and a drag path, so it's redone.**
 2. **Then the game,** as three stacked pull requests, so one test build carries all of them:
    - **A (#237):** the wreck, its patch and bits, the pixel blast and shake, the cap of 30.
    - **B (#238):** the fire, the charring and the smoke column.
@@ -155,14 +174,17 @@ Leaving the battle area, or getting home, doesn't wait.
 ## Acceptance
 
 - The owner approves the mock-up sheet.
-- **Tests:** the angle picks the look at 20° and 50°; a crumpled wreck has its nose lowest in
-  Steep and its tail highest, and lost parts are missing; bits are repeatable, none in Steep and
-  more and farther as it gets shallower; the patch is repeatable; the field caps at 30 and fades
-  the oldest; the fire starts at the engines and covers the wreck by 10 s and is out at 120 s;
-  the char darkens over time; the smoke is black and gone at 300 s; the blast scales with the
-  plane; a collision breaks the nearest part and the fall follows the table; engine-only keeps the
-  glide rules; equal totals break both; a kill is counted once; the death screen waits for
-  `death_wait_s`.
+- **Tests:** the angle picks the look at 20° and 50°; a Steep wreck is a heap lying within a small
+  footprint of the plane's blocks with no drag path, a Middle wreck is in two halves with both
+  wings off, a Shallow wreck keeps its body and has 1 to 3 parts torn off (and none that were
+  already lost); lost parts are missing; bits are repeatable, none in Steep and more and farther
+  as it gets shallower; the drag path is none for Steep and runs back from the wreck, longer as it
+  gets shallower; the patch is repeatable; three-blade planes have three propeller blades; the
+  field caps at 30 and fades the oldest; the fire starts at the engines and covers the wreck by 10
+  s and is out at 120 s; the char darkens over time; the smoke is black, full height to 120 s,
+  about half after, and gone at 300 s; the blast scales with the plane; a collision breaks the
+  nearest part and the fall follows the table; engine-only keeps the glide rules; equal totals
+  break both; a kill is counted once; the death screen waits for `death_wait_s`.
 - Looked at in a `--shot` at close, medium and far zoom, for a steep and a shallow crash, and
   with the CI Linux build run offscreen on LX.
 
@@ -178,3 +200,5 @@ Leaving the battle area, or getting home, doesn't wait.
 - **Sound:** an impact, and fire crackling on a wreck, from v0.3 (`sound.md`).
 - **Many sites:** a long Escalation run may want more or fewer than 30 sites, and a shorter
   smoke, if it clutters the view. Tuned by playtest.
+- **"Some paneling" on a shallow wreck** (the owner's words): read as loose skin panels torn off
+  and lying along the drag path, with the gap showing on the body. Confirm on the next sheet.
