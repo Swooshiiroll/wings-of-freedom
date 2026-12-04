@@ -80,6 +80,18 @@ held the plane also **rolls twice as fast**, so hard left to hard right takes ab
 (`flight.maneuver_roll`). A stalled wing can't. Without a turn Space only quickens the levelling
 out; climbing and diving are unchanged, and only players do it (`flight.tight_*`).
 
+**Dive brakes** (owner, 2026-12-04, #246; the Ju 87D and any later plane that had them): with the
+nose **20° or more down**, holding Space **locks the dive angle** and opens the brakes, which hold
+the plane's **real brake-limited dive speed** instead of building to the dive limit. You can still
+**bank and turn** to line up on a target; letting go of Space gives the nose back and closes the
+brakes. With the nose less than 20° down Space is the usual Maneuver. There's no lamp: the held
+nose and the steady speed show it.
+
+**Your rear gunner** (owner, 2026-12-04, #246; the Bf 110C and Ju 87D): fires on its own like a
+bomber's dorsal gunner (Bombers, below): its arc behind, short bursts, wounds and knock-out, its
+share of hits from behind. It aims at a fixed middling skill, whatever the enemy-aim setting or the
+wave, and its kills are yours, with their points.
+
 ## Controls
 
 Keyboard first. Every action can be rebound in the controls menu, and bindings are saved.
