@@ -63,8 +63,10 @@ line too, mixed in by date.
 - **Reserve list** (candidates for later, not in the first 12): P-61 Black Widow, P-39, P-63, F8F
   Bearcat, Me 410, Bf 109K-4 and the other Bf 109 and Fw 190 marks, Defiant, Whirlwind, Seafire,
   Sea Hurricane, Firefly, and each family's other sub-versions.
-- **Attack planes** (Ju 87D, Fw 190F-8, Typhoon Ib) fly as fighters with a bomb or rocket load as
-  their strength. Whether the Ju 87D, a dive bomber, is a good plane to fly is an Open question.
+- **Attack planes** (Ju 87D, Fw 190F-8, Typhoon Ib) fly like fighters, slow or not, with a bomb or
+  rocket load as their strength; the Ju 87D, a dive bomber, is one of them (owner, 2026-12-04).
+- **Navy types** are in the line with the Army's (owner, 2026-12-04). Naval missions may come
+  later.
 
 ## Unlocking and prices
 
@@ -79,8 +81,8 @@ line too, mixed in by date.
 ## The hangar: pages by era
 
 The plane list is split into **pages by the year the plane entered service** (owner, 2026-12-04):
-**1931-39, 1940-42 and 1943-45** (start), flipped with the keys and the mouse, the chosen plane's
-upgrades beside the page. There is a **nation tab** for each of the US, Germany and the UK
+**1931-39, 1940-42 and 1943-45**, flipped with the keys and the mouse, the chosen plane's upgrades
+beside the page. There is a **nation tab** for each of the US, Germany and the UK
 (`menus.md`). Page sizes differ by nation (the UK's first page is five planes, its last two).
 
 ## The enemy
@@ -99,11 +101,24 @@ upgrades beside the page. There is a **nation tab** for each of the US, Germany 
 - **A bomber line matched to the fighters, about 6 a nation to start**, spread over the years.
   They are the enemy's raiders and climb with the waves, as the early and later bombers do today
   (`flight.md`, Bombers; every 3rd wave).
-- **Starting lists** (to be confirmed, with sources, when they are built): US B-6A, B-10B, B-17E,
-  B-24D, B-25C, B-17G; Germany Do 23G, He 111B-2, Ju 88A, He 111H, Do 217, Ju 88C; the UK Heyford
-  or Hendon, Blenheim I, Wellington, Hampden, Halifax, Lancaster. The B-6A, B-10B, Do 23G and
+- **Starting lists** (each confirmed with sources when it is built): US B-6A, B-10B, B-17E,
+  B-24D, B-25C, B-17G; Germany Do 23G, He 111B-2, Ju 88A, He 111H, Do 217, Ju 88C; **the UK**
+  (owner, 2026-12-04) Handley Page Heyford (1933), Bristol Blenheim I, Handley Page Hampden,
+  Vickers Wellington, Handley Page Halifax and Avro Lancaster. The B-6A, B-10B, Do 23G and
   He 111B-2 are built.
 - **Built after the fighters** (owner, 2026-12-04). Flying them stays out of scope.
+
+## The SOS escort and the training range
+
+- **SOS escort** (owner, 2026-12-04): four fighters of your nation, **two steps above yours** in
+  its line; flying step 11 or 12, they fly the last one (step 12). Today they fly the tree's last
+  step.
+- **Training's enemy plane** (owner, 2026-12-04): **Their plane** offers **any plane of the enemy
+  nation's line by name**, or **Mixed** (random from the whole line), where today it offers one of
+  their three.
+- **Training's enemy nation:** a new **Their nation** row (owner, 2026-12-04). Flying a German
+  plane you pick the US, the UK or Mixed; flying a US or UK plane it is always Germany. (Today the
+  enemy is simply the other nation from your plane: `training.md`.)
 
 ## Interactions
 
@@ -112,8 +127,8 @@ What assumes three steps today, and changes:
 - **`kTreeSteps` and `FighterTree`** (`core/planes.hpp`): the tree becomes a per-nation list, so
   adding a plane is data, not a new constant. Used by the hangar's rows (`core/hangar.cpp`), prices
   and unlocking (`core/progress.cpp`: `valid_step`, `plane_price`, `plane_state`, `upgrade_state`),
-  the enemy tiers (`core/waves.cpp`, `enemy_steps`), the SOS escort (`core/base.cpp`, which takes
-  the tree's last step), and the training range (`core/training.cpp`).
+  the enemy tiers (`core/waves.cpp`, `enemy_steps`), the SOS escort (`core/base.cpp`) and the
+  training range (`core/training.cpp`, its setup page and `training.*` settings).
 - **`progress.txt`** is keyed by plane id, so old files stay valid. A step that is no longer in a
   line is ignored; new planes read as not owned. The version of the file moves if its layout does.
 - **The UK:** `Nation::UK` exists. It needs a hangar tab, its planes' colour schemes (no markings;
@@ -131,8 +146,9 @@ What assumes three steps today, and changes:
 ## Built in phases
 
 1. **Groundwork:** the data-driven tree, the UK nation and hangar tab, the pages, open-by-points
-   unlocking and the price formula, the random enemy nation, retuned enemy tiers. With the planes
-   that exist (the three steps and the UK's first planes as they arrive).
+   unlocking and the price formula, the random enemy nation, retuned enemy tiers, the SOS escort's
+   plane and the training range's two rows. With the planes that exist (the three steps and the
+   UK's first planes as they arrive).
 2. **Fighters 1940-42** for all three nations, then **fighters 1943-45**, each plane by the
    two-dispatch `wof-plane` flow (research and a reference drawing, the owner approves the stats,
    then the model) and then `wof-sound`'s engine from v0.3.
@@ -147,19 +163,17 @@ Each phase is its own issue, made once the owner confirms this doc.
   the old format reads back (owned planes kept, unknown ids ignored); unlocking by points: any
   plane is open at its price, a bought plane stays; prices follow the formula; the pages split the
   line by year; enemy tiers use the enemy's line at each wave; the random enemy nation is one of
-  the other side's nations and is repeatable from the mission's seed.
+  the other side's nations and is repeatable from the mission's seed; the SOS escort flies two
+  steps above yours, the last step from 11 up; training's **Their plane** offers every plane of the
+  enemy's line and **Their nation** offers the US and UK to a German pilot only.
 - **Looked at:** the hangar pages for each nation at the three zooms.
 
 ## Open questions
 
-- **The price curve and the enemy tier pacing** are start values to tune by playtest (`price.step_growth`,
-  `wave.tier_every`).
-- **Navy types** (F4F, F6F, F4U) next to Army planes, with no carrier mission: odd, or fine?
-- **The UK's bomber list** is not chosen.
-- **The Ju 87D** and the other attack planes: do they fly like fighters (slow, bomb-focused)?
-- **The pages' year boundaries** (1939/1940, 1942/1943).
-- **The SOS escort** takes the tree's last step today; with twelve steps, which plane does it fly?
-- **The training range's enemies** (`core/training.cpp`) read a three-step tree today; which of the
-  line do they use?
+- **The price curve and the enemy tier pacing** are start values to tune by playtest
+  (`price.step_growth`, `wave.tier_every`).
+- **Naval missions** may be planned later (owner, 2026-12-04); nothing is designed.
+- **Training's bombers:** the range sends a nation's later bomber type at veteran and ace today
+  (`training.md`); with about six bombers a nation, which does it send?
 - **Jets and the Korea era:** the Me 262, Meteor, P-59, F-80 and F-86 and the scale and map they
-  need (`planes.md`).
+  need (`planes.md`). To be discussed at a later date (owner).
