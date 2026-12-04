@@ -201,10 +201,13 @@ Settled with the owner on 2026-12-04 (four rounds), after the UK arrived (#253).
   **Germany** a yellow nose and rudder (its 1940-41 ID marks), **the US** white nose and tail bands
   (its 1943 marks, used early), **the UK** its fuselage rings. The owner picks from pictures of each
   plane with and without its marks, beside the other side's planes over the farmland.
-- **Your rear gunner** (the Bf 110C and Ju 87D): fires on its own like a bomber's dorsal gunner
-  (`flight.md`, Bombers): its arc behind, short bursts, wounds and knock-out, its share of hits from
-  behind. It aims at a **fixed middling** skill whatever the enemy-aim setting or wave, and **its
-  kills are yours**, with their points.
+- **Your rear gunner** (the Bf 110C and Ju 87D): **an upgrade** (owner, 2026-12-04): its own
+  **REAR GUNNER** row in the hangar, the shop and training's list, shown only on planes that carried
+  one, at **its own price** (a tuning value, starting at the guns upgrade's). Without it the rear gun
+  stays silent. Bought, it fires on its own like a bomber's dorsal gunner (`flight.md`, Bombers): its
+  arc behind, short bursts, wounds and knock-out, its share of hits from behind. It aims at a
+  **fixed middling** skill whatever the enemy-aim setting or wave, and **its kills are yours**, with
+  their points.
 - **Dive brakes** (the Ju 87D, and later any plane that had them): see `flight.md`, Maneuver.
 - **Enemy pace:** the enemy climbs its line **every 3 waves** (was 4), now the lines are long.
 - **Navy planes** (the F4F-4) fly from the same land base until naval missions.

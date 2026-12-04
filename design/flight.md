@@ -87,10 +87,11 @@ the plane's **real brake-limited dive speed** instead of building to the dive li
 brakes. With the nose less than 20° down Space is the usual Maneuver. There's no lamp: the held
 nose and the steady speed show it.
 
-**Your rear gunner** (owner, 2026-12-04, #246; the Bf 110C and Ju 87D): fires on its own like a
-bomber's dorsal gunner (Bombers, below): its arc behind, short bursts, wounds and knock-out, its
-share of hits from behind. It aims at a fixed middling skill, whatever the enemy-aim setting or the
-wave, and its kills are yours, with their points.
+**Your rear gunner** (owner, 2026-12-04, #246; the Bf 110C and Ju 87D): an upgrade, its own
+REAR GUNNER row on planes that carried one, at its own price; without it the rear gun stays silent.
+Bought, it fires on its own like a bomber's dorsal gunner (Bombers, below): its arc behind, short
+bursts, wounds and knock-out, its share of hits from behind. It aims at a fixed middling skill,
+whatever the enemy-aim setting or the wave, and its kills are yours, with their points.
 
 ## Controls
 
