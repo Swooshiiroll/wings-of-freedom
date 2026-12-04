@@ -54,7 +54,7 @@ constexpr std::array<PlaneUpgrades, 11> kTable = {{
     // The UK's (#250, design/planes/<id>.md, owner 2026-12-04).
     {PlaneId::Fury1,
      {{{"2 WING .303S (YUGOSLAV)", true},
-       {"640 HP KESTREL VI (FURY II)", true},
+       {"640 HP ENGINE (FURY II)", true},
        {"BELLY TANK", false},
        {"SEAT ARMOUR PLATE", false},
        {"4 x 20 LB BOMBS (NIMROD)", true}}}},

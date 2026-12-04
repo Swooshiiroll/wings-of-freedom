@@ -497,9 +497,9 @@ TEST_CASE("The Hurricane and Spitfire carry the owner's approved figures (#250)"
         CHECK(f.max_level_u_s == doctest::Approx(a.top_mph * 0.641f).epsilon(0.01));
         CHECK(f.turn_rate_deg_s == doctest::Approx(94.0f).epsilon(0.01));
     }
-    // Neither is in the UK's line yet: the main session switches the UK on.
-    CHECK(line_step(PlaneId::Hurricane1) == -1);
-    CHECK(line_step(PlaneId::Spitfire1) == -1);
+    // The fourth and fifth steps of the UK's line.
+    CHECK(line_step(PlaneId::Hurricane1) == 3);
+    CHECK(line_step(PlaneId::Spitfire1) == 4);
 }
 
 TEST_CASE("The UK's bombers carry the owner's approved figures (#250)") {
@@ -617,10 +617,9 @@ TEST_CASE("The UK's bombers carry the owner's approved figures (#250)") {
     REQUIRE(blenheim.gun_count == 2);
     CHECK(blenheim.guns[0] == GunSpec{Calibre::Rifle, 1140.0f, 400, -9.5f, Mount::Fixed, 1});
     CHECK(blenheim.guns[1] == GunSpec{Calibre::Rifle, 950.0f, 400, 0.0f, Mount::Dorsal, 1});
-    // Neither is among the UK's bombers yet: the main session switches the UK on.
-    CHECK(bomber_line(Nation::UK).empty());
-    CHECK(bombers_of(Nation::UK).early != PlaneId::Heyford);
-    CHECK(bombers_of(Nation::UK).later != PlaneId::Blenheim1);
+    // The UK's raiders: the Heyford first, the Blenheim I later.
+    CHECK(bombers_of(Nation::UK) == Bombers{PlaneId::Heyford, PlaneId::Blenheim1});
+    CHECK(bomber_line(Nation::UK).size() == 2);
 }
 
 namespace {

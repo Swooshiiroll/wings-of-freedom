@@ -479,9 +479,13 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
 // The lines (design/aircraft_roster.md), in order of the year each plane entered service.
 constexpr std::array<PlaneId, 3> kUsLine{PlaneId::P12E, PlaneId::P26A, PlaneId::P36A};
 constexpr std::array<PlaneId, 3> kGermanLine{PlaneId::Ar65E, PlaneId::He51B, PlaneId::Bf109B};
-static_assert(kUsLine.size() <= kMaxLine && kGermanLine.size() <= kMaxLine);
+constexpr std::array<PlaneId, 5> kUkLine{PlaneId::Fury1, PlaneId::Gauntlet2, PlaneId::Gladiator1,
+                                         PlaneId::Hurricane1, PlaneId::Spitfire1};
+static_assert(kUsLine.size() <= kMaxLine && kGermanLine.size() <= kMaxLine &&
+              kUkLine.size() <= kMaxLine);
 constexpr std::array<PlaneId, 2> kUsBombers{PlaneId::B6A, PlaneId::B10B};
 constexpr std::array<PlaneId, 2> kGermanBombers{PlaneId::Do23G, PlaneId::He111B2};
+constexpr std::array<PlaneId, 2> kUkBombers{PlaneId::Heyford, PlaneId::Blenheim1};
 
 } // namespace
 
@@ -553,6 +557,7 @@ bool find_plane(std::string_view id, PlaneId& out) noexcept {
 
 Bombers bombers_of(Nation n) noexcept {
     return n == Nation::Germany ? Bombers{PlaneId::Do23G, PlaneId::He111B2}
+           : n == Nation::UK    ? Bombers{PlaneId::Heyford, PlaneId::Blenheim1}
                                 : Bombers{PlaneId::B6A, PlaneId::B10B};
 }
 
@@ -562,7 +567,8 @@ FighterLine fighter_line(Nation n) noexcept {
         return kUsLine;
     case Nation::Germany:
         return kGermanLine;
-    case Nation::UK: // its planes come with the UK's own phase
+    case Nation::UK:
+        return kUkLine;
     case Nation::Italy:
     case Nation::Japan:
     case Nation::USSR:
@@ -588,6 +594,7 @@ std::span<const PlaneId> bomber_line(Nation n) noexcept {
     case Nation::Germany:
         return kGermanBombers;
     case Nation::UK:
+        return kUkBombers;
     case Nation::Italy:
     case Nation::Japan:
     case Nation::USSR:

@@ -14,11 +14,13 @@ prices and the hangar, the roster is the newer.
 
 ## The tree
 
-| Step | US | Germany |
-|---|---|---|
-| 1 (you start here) | Boeing P-12E (1931) | Arado Ar 65E (1933) |
-| 2 | Boeing P-26A (1934) | Heinkel He 51B (1935) |
-| 3 | Curtiss P-36A (1938) | Messerschmitt Bf 109B (1937) |
+| Step | US | Germany | UK (#250) |
+|---|---|---|---|
+| 1 (you start here) | Boeing P-12E (1931) | Arado Ar 65E (1933) | Hawker Fury I (1931) |
+| 2 | Boeing P-26A (1934) | Heinkel He 51B (1935) | Gloster Gauntlet II (1936) |
+| 3 | Curtiss P-36A (1938) | Messerschmitt Bf 109B (1937) | Gloster Gladiator I (1937) |
+| 4 | | | Hawker Hurricane I (1938) |
+| 5 | | | Supermarine Spitfire I (1939) |
 
 Their real stats, looks and sources are in `planes.md`.
 
@@ -78,6 +80,20 @@ Per plane, bought once. **R** is a real fit of that type or a close variant, **F
 | Armour | seat plate (F) | seat plate (F) | seat plate (F) |
 | Bombs | 6 × 10 kg magazine, Ar 65a (R) | 4 × 50 kg, C-1 (R) | 4 × 50 kg belly rack (F) |
 
+The UK's (owner, 2026-12-04, #250; sources in `planes/<id>.md`):
+
+| UK | Fury I | Gauntlet II | Gladiator I | Hurricane I | Spitfire I |
+|---|---|---|---|---|---|
+| Guns | two wing .303s, Yugoslav (R) | two wing Brownings (F) | four Brownings replace the Vickers and Lewis (R) | 12 Brownings, IIB (R) | two 20 mm in the inner pairs' place, Mk IB (R) |
+| Engine | 640 hp Kestrel VI, Fury II (R) | Mercury IX (F) | Mercury VIIIA, Mk II (R) | 100 octane, +12 lb boost (R) | 100 octane, +12 lb boost (R) |
+| Fuel | belly tank (F) | belly tank (F) | belly tank (F) | 2 × 40 gal wing tanks (R) | 40 gal tank, Mk II LR (R) |
+| Armour | seat plate (F) | seat plate (F) | seat plate (F) | armour and armoured screen (R) | seat and head armour (R) |
+| Bombs | 4 × 20 lb, Nimrod (R) | 4 × 20 lb (R) | 4 × 12 kg, F 19 (R) | 2 × 250 lb, IIB (R) | 2 × 250 lb (F) |
+
+The Hurricane's and Spitfire's eight guns are four entries of a pair each (the IIB's twelve, four of
+three): each at the rate and rounds of its guns together, so their real fire is kept within four
+gun entries; the hangar counts every gun (owner, #250).
+
 Every plane also has a **bomb sight**: the impact marker. Without it there is no marker (F4 stays
 a developer switch, in Training only).
 
@@ -88,8 +104,9 @@ And two for ammunition (owner, 2026-11-29): **Larger ammo boxes** (+50% rounds f
 pilot fires, the guns upgrade's too) and **Extra ammo boxes** (double in all; needs the first).
 No cost in flight.
 
-**Flaps** (owner, 2026-12-01), for the planes that came without them: the P-12E, P-26A, Ar 65E and
-He 51B. Fitted, they always work (owner, 2026-12-01): the stall speed is **11%** lower
+**Flaps** (owner, 2026-12-01), for the planes that came without them: the P-12E, P-26A, Ar 65E,
+He 51B, Fury I and Gauntlet II (the Gladiator I, Hurricane I and Spitfire I had them from the
+factory). Fitted, they always work (owner, 2026-12-01): the stall speed is **11%** lower
 (`upgrade.flap_stall`) at any speed, turns included, with no key and no drag, and the dial's red arc
 sits lower from the start. The P-26A's were
 a real retrofit (R); on the others they're a field mod (F). The P-36A and Bf 109B had them from the

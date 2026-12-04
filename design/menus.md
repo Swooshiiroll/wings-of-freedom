@@ -23,7 +23,7 @@ upgrades.
 
 - **Nation tab:** Up from the top of either column reaches it (through the page tabs, when shown).
   There, Left/Right (or a click on its `<` or `>` half) go through the playable nations (United
-  States and Germany so far; the UK once its planes are in). The enemy comes from the other side
+  States, Germany and the United Kingdom). The enemy comes from the other side
   (`aircraft_roster.md`). The game remembers the choice (`settings.txt`).
 - **Page tabs** (`aircraft_roster.md`): under the nation tab, when the nation's planes span more
   than one of 1931-39, 1940-42 and 1943-45 (none does yet). Up/Down move between the nation row,

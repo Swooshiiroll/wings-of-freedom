@@ -15,15 +15,18 @@ namespace {
 constexpr float kToDeg = 180.0f / std::numbers::pi_v<float>;
 constexpr float kToRad = std::numbers::pi_v<float> / 180.0f;
 
-// The US's guns, then Germany's (flak_slot). Rates and reaches from design/planes.md. The UK uses
-// the US's until its own come with its planes (design/aircraft_roster.md).
-constexpr std::array<std::array<FlakStats, kFlakKinds>, 2> kStats = {{
+// The US's guns, Germany's, then the UK's (flak_stats). Rates and reaches from design/planes.md;
+// the UK's approved by the owner (#250).
+constexpr std::array<std::array<FlakStats, kFlakKinds>, 3> kStats = {{
     {{{".50 cal AA", 500.0f, 2.5f, 100.0f, 180.0f, 20.0f, 380.0f, 0.0f},
       {"37 mm M1", 90.0f, 14.0f, 210.0f, 240.0f, 30.0f, 340.0f, 0.0f},
       {"3-inch M3", 25.0f, 13.0f, 560.0f, 400.0f, 45.0f, 400.0f, 15.0f}}},
     {{{"MG 34", 900.0f, 1.0f, 60.0f, 180.0f, 20.0f, 360.0f, 0.0f},
       {"2 cm Flak 30", 120.0f, 8.0f, 70.0f, 240.0f, 30.0f, 340.0f, 0.0f},
       {"8.8 cm Flak 18", 18.0f, 14.0f, 520.0f, 400.0f, 45.0f, 400.0f, 16.0f}}},
+    {{{"Vickers .303 AA", 475.0f, 1.0f, 60.0f, 180.0f, 20.0f, 360.0f, 0.0f},
+      {"2-pdr pom-pom", 96.0f, 15.0f, 102.0f, 240.0f, 30.0f, 340.0f, 0.0f},
+      {"3-inch 20 cwt", 17.0f, 13.0f, 320.0f, 400.0f, 45.0f, 400.0f, 15.0f}}},
 }};
 
 void add_gun(FlakField& f, FlakKind kind, const FlakPlace& at, float spread, Rng& rng) {
@@ -215,7 +218,7 @@ void burst(World& w, const Rules& rules, const FlakShell& shell) {
 } // namespace
 
 const FlakStats& flak_stats(Nation n, FlakKind k) noexcept {
-    const std::size_t slot = n == Nation::Germany ? 1 : 0;
+    const std::size_t slot = n == Nation::Germany ? 1 : n == Nation::UK ? 2 : 0;
     return kStats[slot][static_cast<std::size_t>(k)];
 }
 

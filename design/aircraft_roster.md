@@ -44,7 +44,7 @@ line too, mixed in by date.
 | # | US | Germany | UK |
 |---|---|---|---|
 | 1 | Boeing P-12E (1931) | Arado Ar 65E (1933) | Hawker Fury I (1931) |
-| 2 | Boeing P-26A (1934) | Heinkel He 51B (1935) | Gloster Gauntlet II (1935) |
+| 2 | Boeing P-26A (1934) | Heinkel He 51B (1935) | Gloster Gauntlet II (1936) |
 | 3 | Curtiss P-36A (1938) | Messerschmitt Bf 109B (1937) | Gloster Gladiator I (1937) |
 | 4 | Curtiss P-40B (1940) | Bf 109E-3 (1939) | Hawker Hurricane I (1938) |
 | 5 | Curtiss P-40E (1941) | Bf 110C (1940), twin | Supermarine Spitfire I (1939) |
@@ -157,7 +157,7 @@ What assumes three steps today, and changes:
 ## Built in phases
 
 1. **Groundwork** (#245): the mechanics, with the planes that exist (see below).
-2. **The UK arrives** (owner, 2026-12-04, its own phase): its 1930s fighters (Fury I, Gauntlet II,
+2. **The UK arrives** (#250, built 2026-12-04): its 1930s fighters (Fury I, Gauntlet II,
    Gladiator I, Hurricane I, Spitfire I), the Heyford and the Blenheim I so that UK waves have
    raids from the start, and UK flak and bombs.
 3. **Fighters 1940-42** for all three nations.

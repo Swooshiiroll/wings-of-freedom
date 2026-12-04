@@ -3,6 +3,7 @@
 #include "core/score.hpp"
 #include "core/upgrades.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <initializer_list>
 #include <string>
@@ -202,7 +203,16 @@ TEST_CASE("A plane falling over the south edge isn't home") {
 
 TEST_CASE("Each upgrade changes what it says, on every fighter") {
     const Rules r;
-    for (const Nation nation : {Nation::US, Nation::Germany}) {
+    // The pilot's rounds a minute, every gun an entry stands for counted in its rate.
+    const auto fire = [](const PlaneRules& p) {
+        float rpm = 0.0f;
+        for (int g = 0; g < p.gun_count; ++g) {
+            const GunSpec& gun = p.guns[static_cast<std::size_t>(g)];
+            rpm += gun.mount == Mount::Fixed ? gun.rpm : 0.0f;
+        }
+        return rpm;
+    };
+    for (const Nation nation : {Nation::US, Nation::Germany, Nation::UK}) {
         for (const PlaneId id : fighter_line(nation)) {
             CAPTURE(std::string(plane_type(id).id));
             const auto fit = [&](UpgradeSet set) {
@@ -211,10 +221,16 @@ TEST_CASE("Each upgrade changes what it says, on every fighter") {
             const PlaneRules stock = fit(0);
             CHECK(stock.flight == r.planes[static_cast<std::size_t>(id)].flight);
 
+            // More guns, a heavier one (a .50 or a cannon in a gun's place), or more fire.
             const PlaneRules guns = fit(upgrade_bit(Upgrade::Guns));
-            const bool new_fifty =
-                guns.guns[1].calibre == Calibre::Heavy && stock.guns[1].calibre == Calibre::Rifle;
-            const bool better_gun = guns.gun_count > stock.gun_count || new_fifty;
+            bool heavier = false;
+            for (int g = 0; g < std::min(guns.gun_count, stock.gun_count); ++g) {
+                heavier = heavier ||
+                          static_cast<int>(guns.guns[static_cast<std::size_t>(g)].calibre) >
+                              static_cast<int>(stock.guns[static_cast<std::size_t>(g)].calibre);
+            }
+            const bool better_gun =
+                guns.gun_count > stock.gun_count || heavier || fire(guns) > fire(stock);
             CHECK(better_gun);
 
             const PlaneRules engine = fit(upgrade_bit(Upgrade::Engine));
@@ -239,7 +255,10 @@ TEST_CASE("Each upgrade changes what it says, on every fighter") {
             CHECK(sight.flight == stock.flight);
             CHECK(std::string(upgrade_info(id, Upgrade::Sight).label) == "BOMB SIGHT");
             for (int u = 0; u < kUpgrades; ++u) {
-                CHECK(std::string(upgrade_info(id, static_cast<Upgrade>(u)).label).size() > 0u);
+                const std::string label = upgrade_info(id, static_cast<Upgrade>(u)).label;
+                CAPTURE(label);
+                CHECK(label.size() > 0u);
+                CHECK(label.size() <= 24u); // the most the hangar's row has room for
             }
         }
     }
@@ -554,7 +573,7 @@ TEST_CASE("The UK's first fighters take the owner's approved upgrades (#250)") {
         }
     };
     rows(PlaneId::Fury1, {{Upgrade::Guns, "2 WING .303S (YUGOSLAV)", true},
-                          {Upgrade::Engine, "640 HP KESTREL VI (FURY II)", true},
+                          {Upgrade::Engine, "640 HP ENGINE (FURY II)", true},
                           {Upgrade::Fuel, "BELLY TANK", false},
                           {Upgrade::Armour, "SEAT ARMOUR PLATE", false},
                           {Upgrade::Bombs, "4 x 20 LB BOMBS (NIMROD)", true},

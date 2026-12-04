@@ -49,7 +49,7 @@
 //     --layout-preview F  developer tool: save the annotated map of the layout --layout PATH
 //                     names to F (PNG) and exit (design/map_layout.md); --preview-scale U sets
 //                     its u per pixel (4-256, 32)
-//     --nation us|de|uk  skip the nation screen (the UK once its planes are in)
+//     --nation us|de|uk  skip the nation screen
 //     --plane ID      fly that fighter at once, without the hangar: p12e, p26a, p36a (US), ar65,
 //                     he51b, bf109b (Germany), fury1, gauntlet2, gladiator1, hurricane1,
 //                     spitfire1 (UK)

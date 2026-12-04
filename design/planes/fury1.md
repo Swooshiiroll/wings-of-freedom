@@ -16,7 +16,7 @@ Approved in #250: the game values and upgrade tables below with every recommende
   ±0.5 u. The dashboard reads ".303" (the main session's `gun_label`).
 - **No bombs and no factory flaps.**
 - **Upgrades:** Guns **2 WING .303S (YUGOSLAV)** (R): two more Rifle guns at ±4.0 u, 500 rounds,
-  1,000 rounds/min (est.); Engine **640 HP KESTREL VI (FURY II)** (R); Fuel **BELLY TANK** (F);
+  1,000 rounds/min (est.); Engine **640 HP ENGINE (FURY II)** (the Kestrel VI; shortened to fit the hangar row) (R); Fuel **BELLY TANK** (F);
   Armour **SEAT ARMOUR PLATE** (F); Bombs **4 x 20 LB BOMBS (NIMROD)**, counted **R**; Flaps
   **WING FLAPS** (F).
 - **The spinner** is the game's red (`kSpinnerColour`), not a flight colour.
@@ -193,7 +193,7 @@ fire suppression and ammo boxes are the same on every plane.
 |---|---|---|---|
 | Guns | **2 WING .303S (YUGOSLAV)** | R | The Yugoslav Fury had provision for two more guns under the lower wings [A]; one version was illustrated with four guns [D]. In the game: two Rifle guns at ±4.0 u (`kWingGunU`, as the P-36C's), 500 rounds (est.), 1,000 rpm (est.). |
 | | or **2 x 13.2 MM (SPANISH)** | R | The Spanish Fury: "two 13.2-mm. Hispano guns" in place of the Vickers [D]. Two Heavy guns at ±0.5, 200 rounds (est.), 600 rpm (est., as the game's .50): a bigger step than the other planes' gun upgrades. |
-| Engine | **640 HP KESTREL VI (FURY II)** | R | The Fury II: 223 mph at 16,500 ft and 10,000 ft in 3 min 50 s [A], +8% speed and +15% climb; the game's upgrade gives +10% and +13%. |
+| Engine | **640 HP ENGINE (FURY II)** | R | The Fury II: 223 mph at 16,500 ft and 10,000 ft in 3 min 50 s [A], +8% speed and +15% climb; the game's upgrade gives +10% and +13%. |
 | Fuel | **BELLY TANK** | F | No extra tank found for any Fury; the Fury II's range was shorter, not longer [A]. A field mod, as on the other biplanes. |
 | Armour | **SEAT ARMOUR PLATE** | F | None fitted to the type; as on the others. |
 | Bombs | **4 x 20 LB BOMBS (NIMROD)** | R (close variant) | The Hawker Nimrod, the Fury's naval sister (Camm's, with "an overall similarity to the Fury"), carried 4 × 20 lb bombs on underwing racks [J]. No RAF Fury bomb fit was found, so if only the Fury itself counts, the same load is F. A 20 lb bomb is a 12 u blast, as the Ar 65E's 10 kg ones. |
