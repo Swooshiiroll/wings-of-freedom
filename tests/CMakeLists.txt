@@ -40,7 +40,8 @@ add_executable(wof_tests
   test_weapons.cpp
   test_world.cpp
   test_wreck.cpp
-  test_wreck_fx.cpp)
+  test_wreck_fx.cpp
+  test_wreck_site.cpp)
 target_compile_definitions(wof_tests PRIVATE WOF_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets")
 target_link_libraries(wof_tests PRIVATE wof_core doctest::doctest wof_warnings)
 add_test(NAME core COMMAND wof_tests)

@@ -20,8 +20,9 @@ namespace wof {
 
 // The crash angle (how steeply the nose pointed down at impact, in degrees) picks the look: Steep
 // over kWreckSteepDeg, Shallow under kWreckShallowDeg, Middle between them with both ends
-// included (exactly 50 and exactly 20 are Middle).
-inline constexpr float kWreckSteepDeg = 50.0f; // (start); the tuning keys come with the game wiring
+// included (exactly 50 and exactly 20 are Middle). These are the defaults of the tuning keys
+// look.wreck_steep_deg and look.wreck_shallow_deg (core/tuning.hpp, LookParams).
+inline constexpr float kWreckSteepDeg = 50.0f;   // (start)
 inline constexpr float kWreckShallowDeg = 20.0f; // (start)
 
 enum class WreckLook : std::uint8_t {
@@ -30,11 +31,19 @@ enum class WreckLook : std::uint8_t {
     Shallow, // scratched up: on its belly mostly whole, 1 to 3 parts torn off
 };
 
-[[nodiscard]] constexpr WreckLook wreck_look(float angle_deg) noexcept {
-    if (angle_deg > kWreckSteepDeg) {
+// The look for a crash angle with the split tuned: Steep over `steep_deg`, Shallow under
+// `shallow_deg`, Middle between them, both ends included.
+[[nodiscard]] constexpr WreckLook wreck_look(float angle_deg, float steep_deg,
+                                             float shallow_deg) noexcept {
+    if (angle_deg > steep_deg) {
         return WreckLook::Steep;
     }
-    return angle_deg < kWreckShallowDeg ? WreckLook::Shallow : WreckLook::Middle;
+    return angle_deg < shallow_deg ? WreckLook::Shallow : WreckLook::Middle;
+}
+
+// The same with the default split.
+[[nodiscard]] constexpr WreckLook wreck_look(float angle_deg) noexcept {
+    return wreck_look(angle_deg, kWreckSteepDeg, kWreckShallowDeg);
 }
 
 // How many blades a plane's propeller has, as on the real one (owner, 2026-12-03): three on the
@@ -260,6 +269,10 @@ struct CrashWreck {
     std::vector<WreckBit> bits;
 };
 [[nodiscard]] CrashWreck crash_wreck(PlaneId id, float angle_deg, float heading_deg,
+                                     std::uint32_t parts, std::uint32_t seed);
+// The same with the look already picked (the game's, from the tuned split: wreck_look's three
+// numbers).
+[[nodiscard]] CrashWreck crash_wreck(PlaneId id, WreckLook look, float angle_deg, float heading_deg,
                                      std::uint32_t parts, std::uint32_t seed);
 
 } // namespace wof

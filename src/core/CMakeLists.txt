@@ -49,7 +49,8 @@ add_library(wof_core STATIC
   wireframe.cpp
   world.cpp
   wreck.cpp
-  wreck_fx.cpp)
+  wreck_fx.cpp
+  wreck_site.cpp)
 target_include_directories(wof_core PUBLIC ${PROJECT_SOURCE_DIR}/src)
 target_compile_features(wof_core PUBLIC cxx_std_20)
 target_link_libraries(wof_core PRIVATE wof_warnings)

@@ -2250,9 +2250,13 @@ std::vector<WreckBit> wreck_bits(const std::vector<Block>& model, bool jet, Wrec
 
 CrashWreck crash_wreck(PlaneId id, float angle_deg, float heading_deg, std::uint32_t parts,
                        std::uint32_t seed) {
+    return crash_wreck(id, wreck_look(angle_deg), angle_deg, heading_deg, parts, seed);
+}
+
+CrashWreck crash_wreck(PlaneId id, WreckLook look, float angle_deg, float heading_deg,
+                       std::uint32_t parts, std::uint32_t seed) {
     const PlaneType& t = plane_type(id);
     const std::vector<Block> model = plane_model(t.model);
-    const WreckLook look = wreck_look(angle_deg);
     const int blades = propeller_blades(id);
     CrashWreck c;
     c.wreck = crumple(model, look, parts, seed, t.jet, blades);

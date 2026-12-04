@@ -23,6 +23,9 @@
 //     --runway S      developer tool: start with the runway closed for S seconds
 //     --sos           developer tool: call the SOS at the start (the escort arrives in 20 s)
 //     --burn S        developer tool: start with the engine on fire, S seconds into the fire
+//     --wrecks AGE    developer tool: lay a crash site of your plane in each look (steep,
+//                     middle, shallow) side by side across your path, ahead of where a --shot
+//                     ends, landed AGE seconds before (design/crash_sites.md)
 //     --menu PAGE     developer tool: start with a menu page open (pause, options, display,
 //     controls), or
 //                     with --shot, hangar: the hangar
@@ -114,6 +117,9 @@
 #include "core/view_xf.hpp"
 #include "core/weapons.hpp"
 #include "core/world.hpp"
+#include "core/wreck.hpp"
+#include "core/wreck_fx.hpp"
+#include "core/wreck_site.hpp"
 #include "game/bindings.hpp"
 #include "game/bomb_sprites.hpp"
 #include "game/dashboard_view.hpp"
@@ -165,6 +171,7 @@ struct Options {
     AutoTargeting auto_target = AutoTargeting::Off;
     const char* damage = nullptr; // --damage engine=10,lwing=0,...
     float burn_s = -1.0f;         // --burn S: the engine on fire for S seconds already
+    float wrecks_s = -1.0f;       // --wrecks AGE: a crash site in each look, AGE seconds old
     bool has_nation = false;      // --nation us|de: skip the nation screen
     bool has_plane = false;       // --plane ID: the fighter, without the hangar
     bool show_hangar = false;     // --menu hangar: --shot the hangar
@@ -405,6 +412,11 @@ int parse_options(int argc, char** argv, Options& out) {
             out.damage = argv[++i];
         } else if (std::strcmp(argv[i], "--burn") == 0 && has_value) {
             out.burn_s = std::strtof(argv[++i], nullptr);
+        } else if (std::strcmp(argv[i], "--wrecks") == 0 && has_value) {
+            if (!parse_number(argv[++i], out.wrecks_s) || out.wrecks_s < 0.0f) {
+                std::fprintf(stderr, "--wrecks takes their age in seconds, 0 or more\n");
+                return 2;
+            }
         } else if (std::strcmp(argv[i], "--nation") == 0 && has_value) {
             const std::string n = argv[++i];
             out.has_nation = n == "us" || n == "de";
@@ -448,6 +460,7 @@ int parse_options(int argc, char** argv, Options& out) {
                          "[--ticks N] [--heading DEG] [--height U] [--pitch DEG] [--throttle PCT] "
                          "[--at X,Y] [--overlay] [--height-rule forgiving|strict|auto] "
                          "[--targets] [--wave N] [--menu pause|options|controls] [--fire] [--bomb] "
+                         "[--wrecks AGE] "
                          "[--nation us|de] [--plane ID] [--upgrades LIST] [--points N] "
                          "[--unlock-all] "
                          "[--units nation|imperial|metric] [--zoom close|medium|far] "
@@ -1125,7 +1138,8 @@ void draw_bullseye(SDL_Renderer* r, const ViewXf& xf, const Target& t, float rad
     }
 }
 
-// Everything above the ground, in order: scorch marks, ground targets, shadows, dust and blasts,
+// Everything above the ground, in order: craters and crash sites, ground targets, shadows, dust and
+// blasts,
 // bombs, tracers, then the drones and planes from the lowest (the farthest) up. Everything is sized
 // by its depth (core/view_xf.hpp). `plane` is the player's and `enemies` the others (bodies 1 on),
 // as drawn this frame.
@@ -1281,7 +1295,7 @@ void draw_scene(SDL_Renderer* r, const ViewXf& xf, const World& world, const Bod
                 const std::vector<Body>& enemies, game::PlaneSprites& sprites,
                 game::BombSprites& bomb_sprites, const game::Effects& effects, const Tuning& tuning,
                 bool marker) {
-    effects.draw_ground(r, xf, tuning.look.scorch_fade_s);
+    effects.draw_ground(r, xf);
     draw_flak(r, xf, world, plane, tuning.rules.flak.gun_radius_u);
     for (const Target& t : world.targets) {
         if (t.kind == TargetKind::Ground) {
@@ -1308,7 +1322,10 @@ void draw_scene(SDL_Renderer* r, const ViewXf& xf, const World& world, const Bod
         d.bank_deg = t.clockwise ? 30.0f : -30.0f;
         fliers.push_back(Flier{d, true, t.since_hit_s < 0.12f});
     }
-    fliers.push_back(Flier{plane, false, false});
+    // Yours, unless it has crashed into the ground: then it's the wreck there.
+    if (!crashed_on_ground(world.bodies.front())) {
+        fliers.push_back(Flier{plane, false, false});
+    }
     for (const Body& b : enemies) {
         // A hit this tick: the plane flashes.
         const auto index = static_cast<int>(&b - enemies.data()) + 1;
@@ -1360,9 +1377,6 @@ void draw_scene(SDL_Renderer* r, const ViewXf& xf, const World& world, const Bod
         return to_screen(a.body.x, a.body.y).y < to_screen(b.body.x, b.body.y).y;
     });
     for (const Flier& f : fliers) {
-        if (!f.drone && f.body.outcome == Outcome::Crashed) {
-            continue;
-        }
         sprites.draw(f.body, xf, false,
                      f.drone ? SDL_Color{255, 120, 90, 255} : SDL_Color{255, 255, 255, 255},
                      f.flash, f.drone ? WingWear{} : wear_on(f.body, tuning.rules),
@@ -1388,6 +1402,40 @@ SDL_FPoint mouse_view(SDL_Renderer* r, const SDL_Event& e, const ViewFit& fit) {
     const float y = c.type == SDL_EVENT_MOUSE_MOTION ? c.motion.y : c.button.y;
     const auto scale = static_cast<float>(fit.scale);
     return {x / scale, y / scale};
+}
+
+// Developer tool (--wrecks AGE): a crash site of your plane in each look, side by side across your
+// path, shallow (5 degrees) on the left, middle (35) and steep (70) on the right, as on the crash
+// sheet, round where you'll be looking when a --shot of `ticks` ends. Each came in heading 120
+// degrees round from yours (the sheet's east-south-east, flying north), so the furrows run back
+// clear of each other; what you've lost in the air (--damage) is missing; they landed `age_s`
+// seconds before. No impact.
+void place_wrecks(game::Effects& fx, const Body& plane, long ticks, float age_s,
+                  const LookParams& look) {
+    constexpr float kDegToRad = 3.14159265f / 180.0f;
+    constexpr std::array<float, 3> kAngles{5.0f, 35.0f, 70.0f};
+    const auto id = static_cast<PlaneId>(plane.type);
+    const float length = plane_length_u(id);
+    const float h = plane.heading_deg * kDegToRad;
+    // Where you'll be (flying on as you started), and a little way ahead of that.
+    const float ahead = plane.speed_u_s * std::cos(plane.pitch_deg * kDegToRad) *
+                            static_cast<float>(ticks) * kTickSeconds +
+                        1.5f * length + 40.0f;
+    const float apart = 3.0f * length; // past each one's furrow and bits
+    for (std::size_t i = 0; i < kAngles.size(); ++i) {
+        const float side = (static_cast<float>(i) - 1.0f) * apart; // to your right
+        CrashSite s;
+        s.plane = id;
+        s.x = plane.x + std::sin(h) * ahead + std::cos(h) * side;
+        s.y = plane.y + std::cos(h) * ahead - std::sin(h) * side;
+        s.heading_deg = wrap_heading(plane.heading_deg + 120.0f);
+        s.angle_deg = kAngles[i];
+        s.parts = kAllParts & ~lost_parts_mask(plane.damage);
+        s.seed = crash_seed(s.x, s.y, 0);
+        s.look = wreck_look(s.angle_deg, look.wreck_steep_deg, look.wreck_shallow_deg);
+        s.age_s = age_s;
+        fx.place_wreck(s, static_cast<int>(std::lround(look.wreck_max)));
+    }
 }
 
 // Developer tool (--damage): sets parts' HP (and the pilot's damage) from "engine=10,lwing=0,...",
@@ -1431,16 +1479,19 @@ bool apply_damage_spec(const char* spec, Body& b, const DamageParams& d) {
 }
 
 // What damaged planes leave behind each tick: engine smoke (grey at DANGER, black at CRITICAL or
-// when it's gone), a fuel spray while the fuselage leaks, heavy black smoke while going down, and a
-// fireball where a plane's flight ends in a crash or in the air.
+// when it's gone), a fuel spray while the fuselage leaks, heavy black smoke while going down; a
+// crash site where a plane hits the ground (design/crash_sites.md: every plane, yours too), and a
+// fireball where one is destroyed in the air.
 void emit_trails(const World& w, const std::vector<Body>& before, game::Effects& fx,
-                 const Rules& rules) {
+                 const Rules& rules, const LookParams& look) {
     using Trail = game::Effects::Trail;
     for (std::size_t i = 0; i < w.bodies.size(); ++i) {
         const Body& b = w.bodies[i];
-        const bool ended_badly = b.outcome == Outcome::Crashed || b.outcome == Outcome::ShotDown ||
-                                 b.outcome == Outcome::PilotKilled;
-        if (i < before.size() && before[i].outcome == Outcome::Flying && ended_badly) {
+        if (i < before.size() && hit_the_ground(before[i], b)) {
+            fx.crash(crash_site(before[i], b, w.tick, look.wreck_steep_deg, look.wreck_shallow_deg),
+                     static_cast<int>(std::lround(look.wreck_max)));
+        } else if (i < before.size() && before[i].outcome == Outcome::Flying &&
+                   lost_plane(b.outcome)) {
             fx.explode(b.x, b.y, b.z, 16.0f * plane_type(b.type).size);
         }
         if (b.outcome != Outcome::Flying) {
@@ -2432,6 +2483,9 @@ int main(int argc, char** argv) {
         };
 
         world.base.closed_s = opts.runway_s;
+        if (opts.wrecks_s >= 0.0f) {
+            place_wrecks(effects, world.bodies[0], opts.ticks, opts.wrecks_s, tuning.look);
+        }
         if (opts.sos) {
             world.base.closed_s = std::max(world.base.closed_s, tuning.rules.base.closed_s);
             call_sos(world, tuning.rules);
@@ -2669,7 +2723,7 @@ int main(int argc, char** argv) {
                 target_pressed = false;
                 effects.add(world.events, tuning.rules.weapon.blast_radius_u,
                             static_cast<int>(std::lround(tuning.look.crater_max)));
-                effects.tick(kTickSeconds, tuning.look.scorch_fade_s);
+                effects.tick(kTickSeconds);
                 own_blast_s = std::max(0.0f, own_blast_s - kTickSeconds);
                 for (const Event& ev : world.events) {
                     if (ev.kind == EventKind::BlastHitPlane && ev.who == 0 && ev.by == 0) {
@@ -2677,7 +2731,7 @@ int main(int argc, char** argv) {
                         own_blast_damage = ev.damage;
                     }
                 }
-                emit_trails(world, previous, effects, tuning.rules);
+                emit_trails(world, previous, effects, tuning.rules, tuning.look);
                 banner_s = std::max(0.0f, banner_s - kTickSeconds);
                 bool raid_now = false; // a raid's warning outranks its wave's
                 for (const Event& ev : world.events) {
@@ -2766,7 +2820,7 @@ int main(int argc, char** argv) {
             }
             if (world.bodies[0].outcome != Outcome::Flying && !shot_mode && !held_still) {
                 // The run is over and the world waits, but the fire and smoke play out.
-                effects.tick(frame_s, tuning.look.scorch_fade_s);
+                effects.tick(frame_s);
             }
             const float alpha = shot_mode ? 1.0f : step.alpha();
 
