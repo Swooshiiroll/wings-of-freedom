@@ -749,6 +749,127 @@ TEST_CASE("The smoke is a black column, there until near five minutes, thinning 
     CHECK(c.puffs.front().dx != a.puffs.front().dx);
 }
 
+TEST_CASE("The charring: even over the fire's time, then a shell; the game's steps follow it") {
+    CHECK(wreck_char(0.0f) == 0.0f);
+    CHECK(wreck_char(60.0f) == doctest::Approx(0.5f));
+    CHECK(wreck_char(kWreckFireS) == 1.0f);
+    CHECK(wreck_char(500.0f) == 1.0f);
+    CHECK(wreck_char(-3.0f) == 0.0f);
+    CHECK(wreck_char(30.0f, 60.0f) == doctest::Approx(0.5f)); // a tuned fire
+    CHECK(kWreckCharSteps == 48);
+    CHECK(wreck_char_at_step(0) == 0.0f);
+    CHECK(wreck_char_at_step(kWreckCharSteps) == 1.0f);
+    CHECK(wreck_char_at_step(24) == doctest::Approx(0.5f));
+    CHECK(wreck_char_at_step(99) == 1.0f);
+    CHECK(wreck_char_at_step(-1) == 0.0f);
+    // 0 at the start, 1 from the end of the fire on, never going back, and never ahead of the
+    // smooth char.
+    CHECK(wreck_char_step(0.0f) == 0);
+    CHECK(wreck_char_step(kWreckFireS) == kWreckCharSteps);
+    CHECK(wreck_char_step(kWreckFireS + 0.01f) == kWreckCharSteps);
+    CHECK(wreck_char_step(10000.0f) == kWreckCharSteps);
+    CHECK(wreck_char_step(-1.0f) == 0);
+    CHECK(wreck_char_step(2.4f) == 0);
+    CHECK(wreck_char_step(2.51f) == 1); // a step every 2.5 s
+    CHECK(wreck_char_step(5.01f) == 2);
+    CHECK(wreck_char_step(119.9f) == kWreckCharSteps - 1);
+    int last = 0;
+    int changes = 0;
+    for (int tick = 0; tick <= 130 * 60; ++tick) {
+        const float age = static_cast<float>(tick) / 60.0f;
+        const int step = wreck_char_step(age);
+        CHECK(step >= last);
+        CHECK(step <= last + 1); // one at a time
+        CHECK(wreck_char_at_step(step) <= wreck_char(age) + 1e-5f);
+        CHECK(wreck_char(age) - wreck_char_at_step(step) < 1.0f / kWreckCharSteps + 1e-5f);
+        CHECK(step == wreck_char_step(age)); // the same age, the same step
+        changes += step != last ? 1 : 0;
+        last = step;
+    }
+    CHECK(changes == kWreckCharSteps);
+    // A tuned fire chars on its own time.
+    CHECK(wreck_char_step(30.0f, 60.0f) == kWreckCharSteps / 2);
+    CHECK(wreck_char_step(60.0f, 60.0f) == kWreckCharSteps);
+    CHECK(wreck_char_step(60.0f, 240.0f) == kWreckCharSteps / 4);
+}
+
+TEST_CASE("The tuned timings move the fire and the smoke; the defaults are the start values") {
+    const WreckFxParams defaults;
+    CHECK(defaults.fire_s == kWreckFireS);
+    CHECK(defaults.dying_s == kWreckDyingS);
+    CHECK(defaults.smoke_s == kWreckSmokeS);
+    CHECK(defaults.smoke_late_share == kWreckSmokeLateShare);
+    CHECK(defaults.smoke_lower_s == kWreckSmokeLowerS);
+    CHECK(kWreckSmokeS == 300.0f);
+    CHECK(kWreckSmokeLateShare == 0.5f);
+    CHECK(kWreckSmokeLowerS == 10.0f);
+    // A shorter fire dying down over less.
+    WreckFxParams p;
+    p.fire_s = 60.0f;
+    p.dying_s = 10.0f;
+    CHECK(wreck_fire_strength(49.0f, p) == 1.0f);
+    CHECK(wreck_fire_strength(55.0f, p) == doctest::Approx(0.5f));
+    CHECK(wreck_fire_strength(60.0f, p) == 0.0f);
+    CHECK(wreck_fire_strength(55.0f) == 1.0f); // the defaults still burn fully then
+    const Burning b = burning(PlaneId::P26A, WreckLook::Shallow, 8);
+    CHECK(!wreck_fire(b.sites, 0.0f, 59.0f, 0.0f, 8, p).empty());
+    CHECK(wreck_fire(b.sites, 0.0f, 60.0f, 0.0f, 8, p).empty());
+    CHECK(!wreck_fire(b.sites, 0.0f, 60.0f, 0.0f, 8).empty());
+    // The default arguments are the defaults.
+    const WreckFire a = wreck_fire(b.sites, 30.0f, 100.0f, 2.0f, 8);
+    const WreckFire a2 = wreck_fire(b.sites, 30.0f, 100.0f, 2.0f, 8, defaults);
+    REQUIRE(a.flames.size() == a2.flames.size());
+    for (std::size_t i = 0; i < a.flames.size(); ++i) {
+        CHECK(a.flames[i].height_u == a2.flames[i].height_u);
+    }
+    // The smoke: lowering from the tuned fire's end, over the tuned time, to the tuned share.
+    p.smoke_lower_s = 20.0f;
+    p.smoke_late_share = 0.3f;
+    p.smoke_s = 200.0f;
+    CHECK(wreck_smoke_share(60.0f, p) == 1.0f);
+    CHECK(wreck_smoke_share(70.0f, p) == doctest::Approx(0.65f));
+    CHECK(wreck_smoke_share(80.0f, p) == doctest::Approx(0.3f));
+    CHECK(wreck_smoke_share(150.0f, p) == doctest::Approx(0.3f));
+    CHECK(wreck_smoke_share(80.0f) == 1.0f); // the default fire still burns
+    CHECK(wreck_smoke_top_u(1.0f, 150.0f, p) == doctest::Approx(55.0f * 0.3f));
+    const float top = 5.0f;
+    CHECK(!wreck_smoke(1.0f, top, 195.0f, 9, p).empty()); // thin by now, nearly gone
+    CHECK(wreck_smoke(1.0f, top, 200.0f, 9, p).empty());
+    CHECK(!wreck_smoke(1.0f, top, 200.0f, 9).empty());
+    for (const float age : {100.0f, 150.0f}) {
+        CAPTURE(age);
+        const BlastShape s = wreck_smoke(1.0f, top, age, 9, p);
+        REQUIRE(!s.empty());
+        CHECK(highest_puff(s) <= 0.3f * 55.0f + 0.01f);
+        CHECK(highest_puff(s) > 0.2f * 55.0f);
+    }
+    // Thinning over the last fifth of the tuned life: fewer pixels at 190 s than at 120 s.
+    CHECK(smoke_pixel_count(wreck_smoke(1.0f, top, 190.0f, 9, p)) <
+          smoke_pixel_count(wreck_smoke(1.0f, top, 120.0f, 9, p)) / 2);
+    // And the default arguments are the defaults.
+    const BlastShape d1 = wreck_smoke(2.0f, top, 140.0f, 4);
+    const BlastShape d2 = wreck_smoke(2.0f, top, 140.0f, 4, defaults);
+    REQUIRE(d1.puffs.size() == d2.puffs.size());
+    for (std::size_t i = 0; i < d1.puffs.size(); ++i) {
+        CHECK(d1.puffs[i].dz == d2.puffs[i].dz);
+        CHECK(d1.puffs[i].cover == d2.puffs[i].cover);
+    }
+    // Even an extreme tuning stays drawable.
+    WreckFxParams odd;
+    odd.smoke_late_share = 0.1f;
+    odd.smoke_lower_s = 0.5f;
+    odd.dying_s = 600.0f; // longer than the burn: it dies down all the way
+    odd.fire_s = 10.0f;
+    CHECK(wreck_fire_strength(5.0f, odd) < 1.0f);
+    CHECK(wreck_fire_strength(5.0f, odd) > 0.0f);
+    const BlastShape low = wreck_smoke(2.0f, 12.0f, 100.0f, 3, odd);
+    for (const BlastPuff& puff : low.puffs) {
+        CHECK(std::isfinite(puff.dz));
+        CHECK(std::isfinite(puff.radius_u));
+        CHECK(puff.dz <= 0.1f * 80.0f + 0.01f);
+    }
+}
+
 TEST_CASE("The crash sheet's site sections build, with furrows, fire and smoke on them") {
     const std::vector<CrashSection> sections = wreck_fx_sections();
     REQUIRE(sections.size() == 6u);

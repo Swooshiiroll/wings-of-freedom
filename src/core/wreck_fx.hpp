@@ -104,10 +104,49 @@ inline constexpr float kCrashBlastPerSize = 16.0f;
     return kCrashBlastPerSize * plane_size;
 }
 
+// --- How long the fire and smoke last ------------------------------------------------------------
+
+inline constexpr float kWreckFireS = 120.0f;  // (start) how long a wreck burns
+inline constexpr float kWreckDyingS = 30.0f;  // (start) the last of it, as the flames die down
+inline constexpr float kWreckSmokeS = 300.0f; // (start) how long the column stands
+inline constexpr float kWreckSmokeLateShare = 0.5f; // (start) its height once the fire is out
+inline constexpr float kWreckSmokeLowerS = 10.0f;   // (start) how long it takes to come down
+
+// The tuned timings (look.wreck_fire_s, wreck_dying_s, wreck_smoke_s, wreck_smoke_late_share and
+// wreck_smoke_lower_s, core/tuning.hpp's LookParams), the constants above by default: the crash
+// sheet draws with the defaults, the game with the tuning file's.
+struct WreckFxParams {
+    float fire_s = kWreckFireS;
+    float dying_s = kWreckDyingS;
+    float smoke_s = kWreckSmokeS;
+    float smoke_late_share = kWreckSmokeLateShare;
+    float smoke_lower_s = kWreckSmokeLowerS;
+
+    friend constexpr bool operator==(const WreckFxParams&, const WreckFxParams&) = default;
+};
+
+// --- The charring --------------------------------------------------------------------------------
+
+// How charred the wreck is `age_s` after it landed (char_model's char01, core/wreck.hpp): it
+// blackens evenly over the fire's `fire_s`, from 0 (its paint) to 1 (a burnt shell), and stays a
+// shell. The crash sheet draws this.
+[[nodiscard]] float wreck_char(float age_s, float fire_s = kWreckFireS) noexcept;
+
+// The game bakes the charred wreck as a picture, so it chars in kWreckCharSteps steps rather than
+// every frame: a step every 2.5 s over the fire's 2 minutes, each moving a block's blend at most
+// 3.5 / 48 (about 7%, 8 colour levels from its paint to soot) at the char's front, so it reads as
+// a smooth blackening. The step for `age_s`: 0 at the start, rising by one every fire_s /
+// kWreckCharSteps, never ahead of wreck_char (floored), and kWreckCharSteps from fire_s on.
+inline constexpr int kWreckCharSteps = 48;
+[[nodiscard]] int wreck_char_step(float age_s, float fire_s = kWreckFireS) noexcept;
+// The char level a step is baked at: step / kWreckCharSteps.
+[[nodiscard]] constexpr float wreck_char_at_step(int step) noexcept {
+    return static_cast<float>(std::clamp(step, 0, kWreckCharSteps)) /
+           static_cast<float>(kWreckCharSteps);
+}
+
 // --- The fire ------------------------------------------------------------------------------------
 
-inline constexpr float kWreckFireS = 120.0f;   // (start) how long a wreck burns
-inline constexpr float kWreckDyingS = 30.0f;   // (start) the last of it, as the flames die down
 inline constexpr float kWreckFlameFps = 12.0f; // kFlameFrames frames, as the planes' fires flicker
 
 // Where flames stand on a wreck: spots on the tops of its blocks (and at each engine, where the
@@ -146,20 +185,22 @@ struct WreckFire {
     [[nodiscard]] bool empty() const noexcept { return flames.empty(); }
 };
 
-// 1 while it burns fully, then shrinking evenly to 0 over the last kWreckDyingS: the flames shrink
-// all around, everywhere at once, until the fire fizzles out at kWreckFireS (owner, 2026-12-03).
-[[nodiscard]] float wreck_fire_strength(float age_s) noexcept;
+// 1 while it burns fully, then shrinking evenly to 0 over the last `p.dying_s` (kWreckDyingS): the
+// flames shrink all around, everywhere at once, until the fire fizzles out at `p.fire_s`
+// (kWreckFireS) (owner, 2026-12-03).
+[[nodiscard]] float wreck_fire_strength(float age_s, const WreckFxParams& p = {}) noexcept;
 
 // The fire of a wreck that crashed on `heading_deg` and landed `age_s` seconds ago. It starts at
 // the engines (Wreck::fire) and spreads over the whole wreck in a burning plane's stages
 // (burn_stage: further at 3 s and 6 s, everywhere at 10 s), counted from `head_start_s` (how long
 // it had already burned in the air: a plane that burned for 8 s lands at the 6 s stage). It burns
-// fully, then dies down, and is out at kWreckFireS. Unlike a flying plane's flames, which stream
-// back in the airflow, these rise straight up and lick over the broken blocks, in the same colours
-// (kFlameHot at the root, kFlameMid, kFlameLow at the tips), flickering through kFlameFrames frames
-// at kWreckFlameFps. Empty once it's out.
+// fully, then dies down, and is out at `p.fire_s` (wreck_fire_strength). Unlike a flying plane's
+// flames, which stream back in the airflow, these rise straight up and lick over the broken
+// blocks, in the same colours (kFlameHot at the root, kFlameMid, kFlameLow at the tips),
+// flickering through kFlameFrames frames at kWreckFlameFps. Empty once it's out.
 [[nodiscard]] WreckFire wreck_fire(const std::vector<FlameSite>& sites, float heading_deg,
-                                   float age_s, float head_start_s, std::uint32_t seed);
+                                   float age_s, float head_start_s, std::uint32_t seed,
+                                   const WreckFxParams& p = {});
 
 // Calls `pixel(x, y, colour)` for each pixel of one tongue drawn with the wreck's origin at screen
 // (cx, cy), `scale` px per u (the depth scale at the ground). Its height is drawn at the model
@@ -210,10 +251,7 @@ void paint_wreck_fire(Canvas& c, const WreckFire& fire, int cx, int cy, float sc
 
 // --- The smoke -----------------------------------------------------------------------------------
 
-inline constexpr float kWreckSmokeS = 300.0f;       // (start) how long the column stands
 inline constexpr float kWreckSmokeThinning = 0.2f;  // the share of it at the end that thins out
-inline constexpr float kWreckSmokeLateShare = 0.5f; // (start) its height once the fire is out
-inline constexpr float kWreckSmokeLowerS = 10.0f;   // (start) how long it takes to come down
 inline constexpr float kWreckSmokeBaseU = 30.0f;    // its full height: this much,
 inline constexpr float kWreckSmokePerSizeU = 25.0f; // and this much per unit of the plane's size
 
@@ -225,22 +263,24 @@ inline constexpr float kWreckSmokePerSizeU = 25.0f; // and this much per unit of
     return kWreckSmokeBaseU + kWreckSmokePerSizeU * plane_size;
 }
 
-// The share of its full height the column stands at `age_s`: 1 while the fire burns (kWreckFireS),
-// then coming down evenly over kWreckSmokeLowerS to kWreckSmokeLateShare for the rest of its five
-// minutes, so a long run isn't crowded with tall columns (owner, 2026-12-03).
-[[nodiscard]] constexpr float wreck_smoke_share(float age_s) noexcept {
-    if (age_s <= kWreckFireS) {
+// The share of its full height the column stands at `age_s`: 1 while the fire burns (`p.fire_s`,
+// kWreckFireS), then coming down evenly over `p.smoke_lower_s` (kWreckSmokeLowerS) to
+// `p.smoke_late_share` (kWreckSmokeLateShare) for the rest of its five minutes, so a long run
+// isn't crowded with tall columns (owner, 2026-12-03).
+[[nodiscard]] constexpr float wreck_smoke_share(float age_s, const WreckFxParams& p = {}) noexcept {
+    if (age_s <= p.fire_s) {
         return 1.0f;
     }
-    if (age_s >= kWreckFireS + kWreckSmokeLowerS) {
-        return kWreckSmokeLateShare;
+    if (age_s >= p.fire_s + p.smoke_lower_s) {
+        return p.smoke_late_share;
     }
-    return 1.0f + (kWreckSmokeLateShare - 1.0f) * (age_s - kWreckFireS) / kWreckSmokeLowerS;
+    return 1.0f + (p.smoke_late_share - 1.0f) * (age_s - p.fire_s) / p.smoke_lower_s;
 }
 
 // How tall the column stands at `age_s`.
-[[nodiscard]] constexpr float wreck_smoke_top_u(float plane_size, float age_s) noexcept {
-    return wreck_smoke_full_u(plane_size) * wreck_smoke_share(age_s);
+[[nodiscard]] constexpr float wreck_smoke_top_u(float plane_size, float age_s,
+                                                const WreckFxParams& p = {}) noexcept {
+    return wreck_smoke_full_u(plane_size) * wreck_smoke_share(age_s, p);
 }
 
 // The wreck's smoke column `age_s` seconds after it landed, as puffs (drawn with blast_pixels or
@@ -250,9 +290,9 @@ inline constexpr float kWreckSmokePerSizeU = 25.0f; // and this much per unit of
 // the same way at every wreck. It builds up over its first seconds as the first puffs climb (7 u a
 // second), stands full height while the fire burns, comes down to half (the puffs above fading
 // out) and thins out over the last share of its life (kWreckSmokeThinning). Its puffs are sized by
-// the plane too. Empty from kWreckSmokeS on. Drawn after the wreck and before its fire, so the
-// flames show in front of the column's foot.
+// the plane too. Empty from `p.smoke_s` (kWreckSmokeS) on. Drawn after the wreck and before its
+// fire, so the flames show in front of the column's foot.
 [[nodiscard]] BlastShape wreck_smoke(float plane_size, float wreck_top_u, float age_s,
-                                     std::uint32_t seed);
+                                     std::uint32_t seed, const WreckFxParams& p = {});
 
 } // namespace wof
