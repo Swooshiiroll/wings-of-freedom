@@ -163,7 +163,7 @@ Their game values (from the scale):
   the game's red spinner.
 - **The paint**, picked from pictures (owner, 2026-12-04, row c2 of
   `out/agents/plane/paint-<id>.png`): silver with red, white and blue bands round the rear fuselage
-  (three, red in front, 0.8 u each). **On the fuselage only** (owner, 2026-12-04, for all seven UK
+  (three, red in front, **1.2 u each**, owner 2026-12-04; first 0.8 u). **On the fuselage only** (owner, 2026-12-04, for all seven UK
   planes): the stripes first put along the top wing are gone. No national markings.
 
 Then the monoplanes, each flown to the standard its research recommends:
@@ -201,7 +201,7 @@ Their game values (from the scale):
 - **The paint**, picked from pictures (owner, 2026-12-04): the **true 1940 camouflage**, Dark Earth
   {116, 95, 70} and Dark Green {72, 72, 55} (BS 381C 641, one green for both) as built, not
   lightened; **Sky** {187, 201, 165} underneath (BS 381C 210, from June 1940 [62]); and the UK's
-  **red, white and blue bands round the rear fuselage**, three like the biplanes', **on the
+  **red, white and blue bands round the rear fuselage**, three like the biplanes' (1.2 u each), **on the
   fuselage only** (owner, 2026-12-04: the chordwise bands first put across the wings are gone). No
   national markings; the red spinner stays.
 
@@ -251,7 +251,7 @@ Their game values (from the scale):
   `out/agents/plane/paint-<id>.png`): the true period colours, the Heyford NIVO {64, 71, 53}
   overall and the Blenheim I Dark Earth and Dark Green over Night {40, 43, 47} (Night a third of
   the way up its fuselage sides), each with the UK's **red, white and blue bands** round the rear
-  fuselage, three like the fighters', **on the fuselage only** (owner, 2026-12-04: row c's bands
+  fuselage, three like the fighters' (1.2 u each), **on the fuselage only** (owner, 2026-12-04: row c's bands
   across the wings are gone). No national markings; the red spinners and hubs stay.
 
 ### Damage (`flight.md`, Damage, per plane)

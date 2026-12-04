@@ -22,9 +22,11 @@ Approved in #250: the game values and upgrade tables below with every recommende
 - **Paint,** picked from the pictures (`out/agents/plane/paint-gauntlet2.png`, row c2), the same
   for all three biplanes: **silver, with red, white and blue bands** round the rear fuselage (and at
   first spanwise along the top wing in the band's place), red in front; no squadron band, dogteeth,
-  roundels, fin flashes, serials or codes. Three bands 0.8 u long from y -0.4 back, a hair proud of
-  the fuselage. **Bands on the fuselage only** (owner, 2026-12-04, for all seven UK planes): the
-  stripes along the top wing are gone, the wing plain silver again. Dope
+  roundels, fin flashes, serials or codes. Three bands from y -0.4 back, a hair proud of the fuselage,
+  **1.2 u long each** (owner, 2026-12-04; first 0.8 u, under a pixel tall flying up or down the
+  screen). **Bands on the fuselage only** (owner, 2026-12-04, for all seven UK planes): the stripes
+  along the top wing are gone, the wing plain silver again. At full size, level, all three show at
+  every heading but 180 degrees, where the blue drops out. Dope
   {196, 200, 206}, cowling and nose `kSilverDark`, collector ring {150, 104, 64}, struts
   {140, 144, 150}, red {196, 36, 40}, white {236, 236, 232}, blue {40, 62, 152}.
 - **Heights and outlines** follow the reference drawing.

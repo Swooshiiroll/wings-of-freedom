@@ -70,11 +70,12 @@ earth, the fin green, the tailplane earth to port and green to starboard. **Unde
 stop 0.15 u short of every edge, so they never show from above; the radiator, the oil cooler and
 the carburettor intake Sky too. From above and behind a pixel of the radiator can show beside the
 starboard wing root, as the real one hangs below the wing. **The bands** (the biplanes' red, white
-and blue): three round the tail cone from y -2.8 back, red in front, each 0.8 u long, reaching 0.08
-u under it so the Sky plate doesn't cut them. Nothing on the wings (the chordwise wing bands, x 7.2
-to 10.5, were taken off on 2026-12-04). At the full sprite size, level, all three ring colours show
-whenever the plane flies across the screen; flying up or down it (within about 35 degrees of north
-or south) one or two drop out, each 0.8 u ring being under a pixel tall there. **57 blocks:** 30
+and blue): three round the tail cone from y -2.8 back, red in front, each **1.2 u long** (owner,
+2026-12-04; first 0.8 u, under a pixel tall flying up or down the screen), the last running onto the
+tail cone's aft taper, reaching 0.08 u under it so the Sky plate doesn't cut them. Nothing on the
+wings (the chordwise wing bands, x 7.2 to 10.5, were taken off on 2026-12-04). At the full sprite
+size, level, all three ring colours show at every heading but 168.75, 180 and 191.25 degrees, where
+the blue drops out. **57 blocks:** 30
 for the shape (the approved "about 37" was the plan's, which split the fuselage blocks for the
 undersides) and 27 of paint (the undersides, the patches, the exhausts, the coolers, the tailwheel,
 the bands), left off the damage wireframe.

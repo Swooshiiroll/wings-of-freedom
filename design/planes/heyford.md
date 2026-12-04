@@ -59,10 +59,10 @@ to the fin tops**, level. Two sprite cells wide (`model_cells`), as every bomber
   radiators and the gun rings; the game's dark {44, 44, 42} on the struts, legs and tyres; glass on
   the windscreen; leather on the heads; the red spinners (`kSpinnerColour`). **The bands** (the
   fighters' red {196, 36, 40}, white {236, 236, 232} and blue {40, 62, 152}), paint, off the
-  damage wireframe: three rings round the rear fuselage from y -7.0 back, red in front, each 0.8 u
-  long. Nothing on the wings (row (c)'s stripes across the upper wings, x 22.35 to 25.65, were taken
-  off on 2026-12-04). At the full sprite size, level, all three ring colours show whenever the
-  plane flies across the screen; flying up or down it one drops out (white at north, red at south).
+  damage wireframe: three rings round the rear fuselage from y -7.0 back, red in front, each **1.2 u
+  long** (owner, 2026-12-04; first 0.8 u). Nothing on the wings (row (c)'s stripes across the upper
+  wings, x 22.35 to 25.65, were taken off on 2026-12-04). At the full sprite size, level, all three
+  ring colours show at every heading but 180 degrees, where the blue drops out.
 - **Hits follow the blocks:** the wings reach 28.85 u a side, from y 1.65 (the lower wing's
   trailing edge) to 11.35; the engines are out on the wings, from x 5.85 to 7.95 (so
   `engines_inboard` is false: a round over a nacelle hits that engine); the body runs from the

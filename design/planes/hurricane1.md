@@ -69,11 +69,10 @@ earth to port and green to starboard. **Underneath, Sky** {187, 201, 165} (BS 38
 wings, the fuselage and the radiator bath, as plates a hair under the blocks that stop 0.15 u short
 of every edge, so they never show from above. **The bands** (red {196, 36, 40}, white {236, 236,
 232}, blue {40, 62, 152}, the biplanes'): three round the rear body from y -2.6 back, red in front,
-each 0.8 u long, reaching 0.08 u under it so the Sky plate doesn't cut them. Nothing on the wings
-(the chordwise wing bands, x 8.6 to 11.9, were taken off on 2026-12-04). At the full sprite size,
-level, all three ring colours show whenever the plane flies across the screen; flying up or down
-it (within about 35 degrees of north or south) one or two drop out, each 0.8 u ring being under a
-pixel tall there. 48 blocks: 27 for the shape and 21 of paint (the undersides, the patches, the
+each **1.2 u long** (owner, 2026-12-04; first 0.8 u, under a pixel tall flying up or down the
+screen), reaching 0.08 u under it so the Sky plate doesn't cut them. Nothing on the wings (the
+chordwise wing bands, x 8.6 to 11.9, were taken off on 2026-12-04). At the full sprite size, level,
+all three ring colours show at every heading but 180 degrees, where the white drops out. 48 blocks: 27 for the shape and 21 of paint (the undersides, the patches, the
 exhausts, the bands), left off the damage wireframe.
 
 **The paint pictures:** `out/agents/plane/paint-hurricane1.png` (not committed), rows (a) the

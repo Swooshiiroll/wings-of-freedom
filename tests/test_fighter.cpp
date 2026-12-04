@@ -1121,7 +1121,7 @@ TEST_CASE("The Blenheim I: Dark Earth and Dark Green above, Night below and a th
         // (Its wing is thick: from 30 degrees its edges show too.)
         CHECK(under * 5 > drawn * 3);
     }
-    // From the side, at y -7.5 on the rear fuselage behind the bands (its belly at z -0.6, its top
+    // From the side, at y -8.3 on the rear fuselage behind the bands (its belly at z -0.48, its top
     // at 2.1): Night low down, Dark Earth higher up.
     const Sprite side = render_ortho(m, OrthoView::Side, 400, 200, 200, 100, 8);
     const auto colour_at = [&](float y, float z) {
@@ -1130,8 +1130,8 @@ TEST_CASE("The Blenheim I: Dark Earth and Dark Green above, Night below and a th
         REQUIRE(block >= 0);
         return m[static_cast<std::size_t>(block)].colour;
     };
-    CHECK(night(colour_at(-7.5f, -0.35f)));
-    CHECK(colour_at(-7.5f, 1.2f) == kDarkEarth);
+    CHECK(night(colour_at(-8.3f, -0.25f)));
+    CHECK(colour_at(-8.3f, 1.2f) == kDarkEarth);
 }
 
 namespace {
@@ -1141,6 +1141,23 @@ constexpr std::array<ModelId, 7> kUkPlanes{
 constexpr Rgb8 kUkRed{196, 36, 40};
 constexpr Rgb8 kUkWhite{236, 236, 232};
 constexpr Rgb8 kUkBlue{40, 62, 152};
+// Where one of the three 1.2 u rings still drops out of the full-size sprite, level: the heading
+// steps (of 11.25 degrees) per plane, nearly all flying straight down the screen (step 16).
+struct RingGap {
+    ModelId id;
+    int step;
+};
+constexpr std::array<RingGap, 11> kRingGaps{{{ModelId::Fury, 1},
+                                             {ModelId::Fury, 14},
+                                             {ModelId::Fury, 16},
+                                             {ModelId::Fury, 18},
+                                             {ModelId::Gauntlet, 16},
+                                             {ModelId::Gladiator, 16},
+                                             {ModelId::Hurricane, 16},
+                                             {ModelId::Spitfire, 15},
+                                             {ModelId::Spitfire, 16},
+                                             {ModelId::Spitfire, 17},
+                                             {ModelId::Heyford, 16}}};
 } // namespace
 
 TEST_CASE(
@@ -1167,10 +1184,9 @@ TEST_CASE(
         }
         CHECK(rings == std::vector<Rgb8>{kUkRed, kUkWhite, kUkBlue});
         CHECK(top_wireframe(m).size() == top_wireframe(structure).size());
-        // Level, at full size (the 1080p medium zoom's art), some of them show at every one of the
-        // 32 headings, and all three whenever the plane flies across the screen (22.5 to 135
-        // degrees, and 225 to 337.5). Flying up or down the screen each 0.8 u ring is under a
-        // pixel tall, and one or two colours drop out (an open question for the owner).
+        // Level, at full size (the 1080p medium zoom's art), all three show at every one of the 32
+        // headings, but for the few gaps above, where two of them do (owner, 2026-12-04: the
+        // rings made 1.2 u long so they show flying up and down the screen too).
         const int cell = kCell * model_cells(id);
         const float mid = static_cast<float>(cell) * 0.5f;
         for (int h = 0; h < 32; ++h) {
@@ -1187,12 +1203,10 @@ TEST_CASE(
                 seen[1] += c == kUkWhite ? 1 : 0;
                 seen[2] += c == kUkBlue ? 1 : 0;
             }
-            CHECK(seen[0] + seen[1] + seen[2] > 0);
-            if ((h >= 2 && h <= 12) || (h >= 20 && h <= 30)) {
-                CHECK(seen[0] > 0);
-                CHECK(seen[1] > 0);
-                CHECK(seen[2] > 0);
-            }
+            const int shown = (seen[0] > 0 ? 1 : 0) + (seen[1] > 0 ? 1 : 0) + (seen[2] > 0 ? 1 : 0);
+            const bool gap = std::any_of(kRingGaps.begin(), kRingGaps.end(),
+                                         [id, h](RingGap g) { return g.id == id && g.step == h; });
+            CHECK(shown >= (gap ? 2 : 3));
         }
     }
 }

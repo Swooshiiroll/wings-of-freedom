@@ -69,10 +69,9 @@ from the belly to the fin top**, level. Two sprite cells wide (`model_cells`), a
   (plates stopping 0.15 u short of the edges) and on the gear bays. Glass on the nose and the dome.
   **The bands** (the fighters' red {196, 36, 40}, white {236, 236, 232} and blue {40, 62, 152}),
   paint, off the damage wireframe: three rings round the rear fuselage, over its Night third too,
-  from y -4.0 back, red in front, each 0.8 u long. Nothing on the wings (row (c)'s stripes across
-  the outer wings were taken off on 2026-12-04). At the full sprite size, level, all three ring
-  colours show whenever the plane flies across the screen; flying up or down it one drops out
-  (white at north, blue at south).
+  from y -4.0 back, red in front, each **1.2 u long** (owner, 2026-12-04; first 0.8 u). Nothing on
+  the wings (row (c)'s stripes across the outer wings were taken off on 2026-12-04). At the full
+  sprite size, level, all three ring colours show at every one of the 32 headings.
 - **Hits follow the blocks:** the wings reach 21.67 u a side, from y 1.5 to 10.35; the engines are
   out on the wings, from x 4.3 to 7.7 (`engines_inboard` false); the body runs from the rudder (y
   -15.28) to the nose (15.29), with crew places (`Cockpit`, pilot hits from the side) in the glazed

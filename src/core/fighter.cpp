@@ -409,12 +409,13 @@ Section section_at(float y0, Section s0, float y1, Section s1, float y) {
 }
 
 // The UK's red, white and blue bands, on every UK plane and on the fuselage only (owner,
-// 2026-12-04): three round the rear fuselage from `ring_y` back, red in front, each 0.8 u long and
-// a hair proud of it (`section(y)` gives the fuselage there), reaching `below` under it. Paint, and
-// they go with the tail.
+// 2026-12-04): three round the rear fuselage from `ring_y` back, red in front, each 1.2 u long
+// (owner, 2026-12-04: 0.8 u ones were under a pixel tall flying up or down the screen) and a hair
+// proud of it (`section(y)` gives the fuselage there), reaching `below` under it. Paint, and they
+// go with the tail.
 template <typename SectionAt>
 void uk_rings(std::vector<Block>& m, const SectionAt& section, float ring_y, float below) {
-    constexpr float kBand = 0.8f;
+    constexpr float kBand = 1.2f;
     constexpr float kProud = 0.04f;
     constexpr std::array<Rgb8, 3> kColours{kUkRed, kUkWhite, kUkBlue};
     for (std::size_t i = 0; i < kColours.size(); ++i) {
@@ -1332,8 +1333,11 @@ std::vector<Block> spitfire_model() {
     // The carburettor intake under the nose, in Sky.
     m.push_back(paint(box(-0.35f, 0.35f, 4.6f, 6.6f, -2.08f, -1.65f, kSky, Part::Fuselage)));
     // The bands round the tail cone, reaching under its Sky plate.
+    // (They run from the tail cone onto its aft taper, past y -6.2.)
     const auto cone_at = [](float y) {
-        return section_at(-2.0f, {1.0f, -1.5f, 1.89f}, -6.2f, {0.67f, -0.95f, 1.52f}, y);
+        return y >= -6.2f
+                   ? section_at(-2.0f, {1.0f, -1.5f, 1.89f}, -6.2f, {0.67f, -0.95f, 1.52f}, y)
+                   : section_at(-6.2f, {0.67f, -0.95f, 1.52f}, -10.4f, {0.25f, -0.43f, 1.3f}, y);
     };
     uk_rings(m, cone_at, -2.8f, 0.08f);
     // The windscreen, the blown hood and the pilot's head.
