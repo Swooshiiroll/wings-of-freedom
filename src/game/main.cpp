@@ -2849,11 +2849,9 @@ int main(int argc, char** argv) {
                     }
                 }
             }
-            if (world.bodies[0].outcome != Outcome::Flying && !shot_mode &&
-                (!held_still || at_base)) {
-                // The run is over and the world waits, but the fire and smoke play out: on the
-                // death screen, and at the base behind its menu, where the sites stay until
-                // take-off (a pause menu holds them still).
+            if (world.bodies[0].outcome != Outcome::Flying && !shot_mode && !held_still) {
+                // The run is over and the world waits, but the fire and smoke play out on the
+                // death screen. A menu, the base's too, holds them still (owner, 2026-12-04).
                 effects.tick(frame_s);
             }
             const float alpha = shot_mode ? 1.0f : step.alpha();

@@ -124,7 +124,8 @@ whatever its look) for the fire's 2 minutes, then lowers over about 10 s
 
 - The wreck, its bits and its patch **stay for the sortie**: cleared **at take-off**, on a restart
   or at the start of a run, like bomb craters, so they stay on screen while you're at the base
-  (owner, 2026-12-03; the first draft said "when you land").
+  (owner, 2026-12-03; the first draft said "when you land"). Their fire and smoke **hold still at
+  the base**, as under any menu (owner, 2026-12-04); on the death screen they keep playing.
 - **Your own plane** is hidden once it's down on the ground, however you lost it: the wreck is what
   you see where you crashed (owner, 2026-12-03).
 - Fire and smoke burn out on their own timers (2 and 5 minutes).
