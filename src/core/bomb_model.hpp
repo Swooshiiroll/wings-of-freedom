@@ -17,7 +17,9 @@ inline constexpr float kBombPx = 8.0f;
 
 // The model for a bomb of `weight_lb` dropped by a plane of `nation`, with its nose along +y and
 // its middle at the origin. Germany's is the slim SC bomb (dark grey, cross fins inside a ring);
-// every other nation's is the fat AN-M style one (olive drab, yellow nose band, a square box fin).
+// the UK's the British GP one (a buff yellow teardrop, red nose band and light green body band, a
+// long tail cone and a round drum fin no wider than the body); every other nation's is the fat
+// AN-M style one (olive drab, yellow nose band, a square box fin).
 // It scales with the cube root of the weight, like its blast, and with `px_100lb`, how many
 // pixels long a 100 lb bomb is drawn (the model is drawn bigger than real so it can be read).
 [[nodiscard]] std::vector<Block> bomb_model(Nation nation, float weight_lb,
