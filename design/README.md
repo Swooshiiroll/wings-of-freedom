@@ -13,3 +13,4 @@ Each doc has: purpose, rules and numbers, interactions, UI, edge cases, scope, a
 `map_layout.md`: map layouts: what is where, designed or generated, drawn from an annotated map (#201).
 `sound.md`: sound and music, all synthesized by code, and how the owner listens (#209).
 `bomb_effects.md`: the bomb model, its blast and its crater, in the game's pixel style (#220).
+`crash_sites.md`: the wreck, fire and smoke a crash leaves, collisions that fall, the death-screen wait (#236).

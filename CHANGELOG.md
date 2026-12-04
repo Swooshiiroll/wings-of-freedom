@@ -33,6 +33,7 @@ The lines below are in the order built; later ones replace earlier ones.
 - `design/planes.md`: real planes, nations and eras; the v0.1 roster (P-26A, He 51B, B-10B, He 111B-2) with sources and the scale; `game.md` and `flight.md` reworked to match (30,000 ft ceiling with the ground zooming out, guns by calibre, twin engines, choosing your nation).
 - `design/map_layout.md`: map layouts: settlements, water, roads and railways, military sites; designed files and generated layouts, an annotated map the owner approves, raised buildings; in three phases (#201).
 - `design/sound.md`: sound and music, all synthesized by code: effects with position, Doppler and damage muffling, each plane its own engine, period-feel chiptune music by intensity, a sound board for listening; the wof-sound and wof-music agents (#209).
+- `design/crash_sites.md`: crash sites: a wreck where a plane hits the ground (a scrap pile, torn up or scratched up by crash angle) with a drag path, burnt patch and strewn bits, the bombs' pixel blast and shake, a 2-minute fire that blackens the wreck, a 5-minute black smoke column; collisions that break the nearest part and fall; the death screen waiting a moment (#236).
 
 ### Added
 - Hits go where you aim: from a side, a round hits what it crosses (engine, cockpit, fuselage or tail); from ahead or astern it can hit the tail and finds the engine far more often; a round on a wing may miss it for the fuselage or engine. Enemy engines are weaker (25 on fighters) and tails tougher (30 on fighters).

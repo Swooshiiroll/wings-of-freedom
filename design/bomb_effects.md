@@ -13,9 +13,9 @@ explosion animation, and a new crater.
 ## Scope
 
 - **In:** the falling bomb, its explosion, and the crater it leaves.
-- **Out for now ("planes later"):** plane crashes and flak bursts keep their look. The new blast is
-  written so a crash can use it later: it takes a radius, a position and a seed, nothing about
-  bombs.
+- **Out for now ("planes later"):** flak bursts keep their look. Plane crashes were left out too,
+  and now use the new blast: see `crash_sites.md` (#236). The blast is written so a crash can use
+  it: it takes a radius, a position and a seed, nothing about bombs.
 - **Not changed:** what a bomb does. The fall, the blast radius and damage (`flight.md`, Bombs),
   the impact marker and the bomb's shadow stay as they are.
 
@@ -73,7 +73,8 @@ Size: the pit is about 0.3 R across its radius, the rim reaches 0.4 R and the sc
 - **Lasting:** a crater stays for the whole sortie: it is cleared when you land, restart or start
   a run. At most **60** at once (`look.crater_max`, **(start)**): past that, the oldest fades away
   over about 2 s. A ripple of bombs makes a line of craters.
-- **Crashes** still leave today's fading scorch mark (`look.scorch_fade_s`).
+- **Crashes** leave a crash site instead of a scorch mark (`crash_sites.md`), a wreck and a burnt
+  patch rather than a crater, so `look.scorch_fade_s` goes.
 
 ## Interactions
 
@@ -107,5 +108,6 @@ Size: the pit is about 0.3 R across its radius, the rim reaches 0.4 R and the sc
   to draw water (#203); until then every bomb cratering is harmless.
 - **Roads, towns and buildings:** whether a crater should look different on them, and whether a
   building is damaged, waits for the raised buildings (#204).
-- **Plane crashes and flak** adopting the new blast.
+- **Plane crashes** adopt the new blast: answered in `crash_sites.md`. **Flak** adopting it is
+  still open.
 - **Sound:** a bomb's whistle and its blast, from v0.3 (`sound.md`).
