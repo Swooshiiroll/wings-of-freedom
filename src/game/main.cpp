@@ -25,7 +25,10 @@
 //     --burn S        developer tool: start with the engine on fire, S seconds into the fire
 //     --wrecks AGE    developer tool: lay a crash site of your plane in each look (steep,
 //                     middle, shallow) side by side across your path, ahead of where a --shot
-//                     ends, landed AGE seconds before (design/crash_sites.md)
+//                     ends, landed AGE seconds before, its fire, charring and smoke that age's
+//                     (design/crash_sites.md)
+//     --wreck-plane ID  developer tool: --wrecks lays that plane's crash sites, any plane by
+//                     its --plane id, bombers too (b10b, he111b, b6a, do23g)
 //     --menu PAGE     developer tool: start with a menu page open (pause, options, display,
 //     controls), or
 //                     with --shot, hangar: the hangar
@@ -172,10 +175,12 @@ struct Options {
     const char* damage = nullptr; // --damage engine=10,lwing=0,...
     float burn_s = -1.0f;         // --burn S: the engine on fire for S seconds already
     float wrecks_s = -1.0f;       // --wrecks AGE: a crash site in each look, AGE seconds old
-    bool has_nation = false;      // --nation us|de: skip the nation screen
-    bool has_plane = false;       // --plane ID: the fighter, without the hangar
-    bool show_hangar = false;     // --menu hangar: --shot the hangar
-    bool show_front = false;      // --menu title|modes: --shot those screens
+    bool has_wreck_plane = false; // --wreck-plane ID: whose crash sites --wrecks lays
+    PlaneId wreck_plane = PlaneId::P26A;
+    bool has_nation = false;  // --nation us|de: skip the nation screen
+    bool has_plane = false;   // --plane ID: the fighter, without the hangar
+    bool show_hangar = false; // --menu hangar: --shot the hangar
+    bool show_front = false;  // --menu title|modes: --shot those screens
     FrontPage front = FrontPage::Title;
     bool show_training_hangar = false; // --menu training-hangar (or training, upgrades)
     bool has_upgrades = false;         // --upgrades LIST
@@ -227,6 +232,21 @@ bool parse_number(const char* text, float& out) {
     }
     out = static_cast<float>(v);
     return true;
+}
+
+// Every plane's command-line id (find_plane's), fighters and bombers in the roster's order; the
+// secret plane's works too but isn't listed, as with --plane.
+std::string plane_ids() {
+    std::string out;
+    for (int i = 0; i < kPlaneTypes; ++i) {
+        const PlaneType& t = plane_type(i);
+        if (t.secret) {
+            continue;
+        }
+        out += out.empty() ? "" : ", ";
+        out += t.id;
+    }
+    return out;
 }
 
 // 0: carry on; 1: exit with success (--version); 2: bad arguments.
@@ -417,6 +437,13 @@ int parse_options(int argc, char** argv, Options& out) {
                 std::fprintf(stderr, "--wrecks takes their age in seconds, 0 or more\n");
                 return 2;
             }
+        } else if (std::strcmp(argv[i], "--wreck-plane") == 0 && has_value) {
+            // Any plane, bombers too, by the ids --plane reads.
+            out.has_wreck_plane = find_plane(argv[++i], out.wreck_plane);
+            if (!out.has_wreck_plane) {
+                std::fprintf(stderr, "--wreck-plane takes a plane: %s\n", plane_ids().c_str());
+                return 2;
+            }
         } else if (std::strcmp(argv[i], "--nation") == 0 && has_value) {
             const std::string n = argv[++i];
             out.has_nation = n == "us" || n == "de";
@@ -460,7 +487,7 @@ int parse_options(int argc, char** argv, Options& out) {
                          "[--ticks N] [--heading DEG] [--height U] [--pitch DEG] [--throttle PCT] "
                          "[--at X,Y] [--overlay] [--height-rule forgiving|strict|auto] "
                          "[--targets] [--wave N] [--menu pause|options|controls] [--fire] [--bomb] "
-                         "[--wrecks AGE] "
+                         "[--wrecks AGE] [--wreck-plane ID] "
                          "[--nation us|de] [--plane ID] [--upgrades LIST] [--points N] "
                          "[--unlock-all] "
                          "[--units nation|imperial|metric] [--zoom close|medium|far] "
@@ -1294,7 +1321,7 @@ void draw_scene(SDL_Renderer* r, const ViewXf& xf, const World& world, const Bod
                 const std::vector<Body>& enemies, game::PlaneSprites& sprites,
                 game::BombSprites& bomb_sprites, const game::Effects& effects, const Tuning& tuning,
                 bool marker) {
-    effects.draw_ground(r, xf);
+    effects.draw_ground(r, xf, tuning.look.wreck_fx);
     draw_flak(r, xf, world, plane, tuning.rules.flak.gun_radius_u);
     for (const Target& t : world.targets) {
         if (t.kind == TargetKind::Ground) {
@@ -1345,7 +1372,7 @@ void draw_scene(SDL_Renderer* r, const ViewXf& xf, const World& world, const Bod
         SDL_SetRenderDrawColor(r, 0, 0, 0, 90);
         SDL_RenderFillRect(r, &shadow);
     }
-    effects.draw_air(r, xf);
+    effects.draw_air(r, xf, tuning.look.wreck_fx);
     // The bombs: each nation's own model, its nose along its path (design/bomb_effects.md).
     for (const Bomb& m : world.bombs) {
         bomb_sprites.draw(r, m, bomber_nation(world, m.owner), xf,
@@ -1403,18 +1430,18 @@ SDL_FPoint mouse_view(SDL_Renderer* r, const SDL_Event& e, const ViewFit& fit) {
     return {x / scale, y / scale};
 }
 
-// Developer tool (--wrecks AGE): a crash site of your plane in each look, side by side across your
-// path, shallow (5 degrees) on the left, middle (35) and steep (70) on the right, as on the crash
-// sheet, round where you'll be looking when a --shot of `ticks` ends. Each came in heading 120
-// degrees round from yours (the sheet's east-south-east, flying north), so the furrows run back
-// clear of each other; what you've lost in the air (--damage) is missing. They are `age_s` seconds
-// old when the shot is saved, so the shot's own ticks count towards it (an age shorter than the
-// shot starts them at 0). No impact.
-void place_wrecks(game::Effects& fx, const Body& plane, long ticks, float age_s,
+// Developer tool (--wrecks AGE): a crash site of plane `id` (--wreck-plane, else yours) in each
+// look, side by side across your path, shallow (5 degrees) on the left, middle (35) and steep (70)
+// on the right, as on the crash sheet, round where you'll be looking when a --shot of `ticks`
+// ends. Each came in heading 120 degrees round from yours (the sheet's east-south-east, flying
+// north), so the furrows run back clear of each other; what you've lost in the air (--damage) is
+// missing, and a fire you started with (--burn S) gives theirs its head start. They are `age_s`
+// seconds old when the shot is saved, so the shot's own ticks count towards it (an age shorter
+// than the shot starts them at 0): their fire, charring and smoke are that age's. No impact.
+void place_wrecks(game::Effects& fx, const Body& plane, PlaneId id, long ticks, float age_s,
                   const LookParams& look) {
     constexpr float kDegToRad = 3.14159265f / 180.0f;
     constexpr std::array<float, 3> kAngles{5.0f, 35.0f, 70.0f};
-    const auto id = static_cast<PlaneId>(plane.type);
     const float length = plane_length_u(id);
     const float h = plane.heading_deg * kDegToRad;
     // Where you'll be (flying on as you started), and a little way ahead of that.
@@ -1434,6 +1461,7 @@ void place_wrecks(game::Effects& fx, const Body& plane, long ticks, float age_s,
         s.seed = crash_seed(s.x, s.y, 0);
         s.look = wreck_look(s.angle_deg, look.wreck_steep_deg, look.wreck_shallow_deg);
         s.age_s = std::max(0.0f, age_s - static_cast<float>(ticks) * kTickSeconds);
+        s.fire_head_start_s = crash_fire_head_start_s(plane.damage);
         fx.place_wreck(s, static_cast<int>(std::lround(look.wreck_max)));
     }
 }
@@ -2484,7 +2512,10 @@ int main(int argc, char** argv) {
 
         world.base.closed_s = opts.runway_s;
         if (opts.wrecks_s >= 0.0f) {
-            place_wrecks(effects, world.bodies[0], opts.ticks, opts.wrecks_s, tuning.look);
+            place_wrecks(effects, world.bodies[0],
+                         opts.has_wreck_plane ? opts.wreck_plane
+                                              : static_cast<PlaneId>(world.bodies[0].type),
+                         opts.ticks, opts.wrecks_s, tuning.look);
         }
         if (opts.sos) {
             world.base.closed_s = std::max(world.base.closed_s, tuning.rules.base.closed_s);
@@ -2819,7 +2850,8 @@ int main(int argc, char** argv) {
                 }
             }
             if (world.bodies[0].outcome != Outcome::Flying && !shot_mode && !held_still) {
-                // The run is over and the world waits, but the fire and smoke play out.
+                // The run is over and the world waits, but the fire and smoke play out on the
+                // death screen. A menu, the base's too, holds them still (owner, 2026-12-04).
                 effects.tick(frame_s);
             }
             const float alpha = shot_mode ? 1.0f : step.alpha();

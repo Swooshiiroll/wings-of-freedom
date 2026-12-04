@@ -12,6 +12,7 @@
 #include "core/crater.hpp"
 #include "core/view_xf.hpp"
 #include "core/weapons.hpp"
+#include "core/wreck_fx.hpp"
 #include "core/wreck_site.hpp"
 
 namespace wof::game {
@@ -19,10 +20,11 @@ namespace wof::game {
 // Things drawn from the simulation's events (design/flight.md, Weapons and Damage): dust puffs
 // where rounds hit the ground, bomb blasts (a pixel fireball and smoke column,
 // design/bomb_effects.md) and the craters they leave, crash sites (a wreck, its drag path, burnt
-// patch and bits, design/crash_sites.md) and their impact, fireballs where planes are destroyed in
-// the air, sparks where rounds strike a plane, and the smoke and fuel spray trailing a damaged one.
-// They age with the simulation's ticks, so screenshots are repeatable. Craters and crash sites stay
-// for the sortie; the rest is short-lived.
+// patch and bits, its fire, charring and smoke column, design/crash_sites.md) and their impact,
+// fireballs where planes are destroyed in the air, sparks where rounds strike a plane, and the
+// smoke and fuel spray trailing a damaged one. They age with the simulation's ticks, so
+// screenshots are repeatable. Craters and crash sites stay for the sortie; the rest is
+// short-lived.
 class Effects {
   public:
     static constexpr float kPuffS = 0.25f;
@@ -71,14 +73,22 @@ class Effects {
 
     // What lies on the ground, under everything else: the crash sites' burnt patches and furrows,
     // the craters, then the wrecks and their bits, back to front. It all shrinks with the ground as
-    // you climb (the one smooth-scaling exception, design/planes.md).
-    void draw_ground(SDL_Renderer* r, const ViewXf& xf) const;
+    // you climb (the one smooth-scaling exception, design/planes.md). Each wreck blackens with its
+    // age over the fire's `fx.fire_s` (look.wreck_*): its picture is baked again a step at a time
+    // (wreck_char_step), at most kCharBakesPerFrame of them a frame, and only for sites on screen.
+    void draw_ground(SDL_Renderer* r, const ViewXf& xf, const WreckFxParams& fx) const;
 
     // The sortie's crash sites.
     [[nodiscard]] const WreckField& wrecks() const noexcept { return wrecks_; }
 
-    // Dust puffs, the smoke and spray ribbons, sparks and explosions.
-    void draw_air(SDL_Renderer* r, const ViewXf& xf) const;
+    // Dust puffs, the crash sites' smoke columns and fires (timed by `fx`), the smoke and spray
+    // ribbons, then the blasts, sparks and explosions.
+    void draw_air(SDL_Renderer* r, const ViewXf& xf, const WreckFxParams& fx) const;
+
+    // How many charred wreck pictures draw_ground bakes at most in a frame: a step every 2.5 s for
+    // up to 30 sites is 12 a second, so two a frame keep up at 60 frames a second with room to
+    // spare, and no frame bakes many when several sites step at once.
+    static constexpr int kCharBakesPerFrame = 2;
 
   private:
     struct Mark {
@@ -107,8 +117,9 @@ class Effects {
 
     WreckField wrecks_; // a sortie's crash sites, which stay
     // A site's two layers (core/wreck_site.hpp, SitePictures): worked out when it lands, made into
-    // textures when it's first drawn (and the pictures let go), by its id. Both are w x h with
-    // the wreck's origin at (origin_x, origin_y), drawn at the same place and scale.
+    // textures when it's first drawn (and the two pictures let go, keeping what it burns from), by
+    // its id. Both are w x h with the wreck's origin at (origin_x, origin_y), drawn at the same
+    // place and scale. The wreck layer is baked at char step `char_step` (the pictures' is 0).
     struct SiteArt {
         SitePictures pictures;
         SDL_Texture* ground = nullptr;
@@ -117,14 +128,30 @@ class Effects {
         int h = 0;
         int origin_x = 0;
         int origin_y = 0;
+        int char_step = 0;
     };
     mutable std::unordered_map<std::uint32_t, SiteArt> site_art_;
     // The site's art with its textures made (from its pictures, worked out again if they've gone).
-    const SiteArt& site_art(SDL_Renderer* r, const CrashSite& s) const;
+    // Textures made now come already charred to char step `step`, so no site is shown in its paint
+    // while it waits its turn for a bake.
+    SiteArt& site_art(SDL_Renderer* r, const CrashSite& s, int step) const;
+    // Bakes the site's wreck layer again at char step `step` (wreck_char_at_step) into its texture.
+    void char_site(SiteArt& art, const CrashSite& s, int step) const;
+    // Where a site's layers lie on screen this frame: their top-left on a whole pixel like a
+    // crater's, so they line up at every scale; `scale` is the ground's.
+    [[nodiscard]] static SDL_FRect site_rect(const SiteArt& art, const CrashSite& s,
+                                             const ViewXf& xf, float scale) noexcept;
     // Adds a site and its art; with `blast`, its impact too.
     void add_site(const CrashSite& site, int most, bool blast);
     // Frees the art of the sites the field has dropped.
     void drop_gone_sites() noexcept;
+    // The crash sites' smoke and fire (core/wreck_fx.hpp), as the crash sheet draws them: each
+    // site's column, then its flames, from the back forward, painted into one canvas the size of
+    // the view and drawn over in one go. A volume, at the model height scale like the blasts, its
+    // dither fixed to the site's own ground point so it doesn't shimmer as the view moves.
+    void draw_site_air(SDL_Renderer* r, const ViewXf& xf, const WreckFxParams& fx) const;
+    mutable Canvas site_air_{1, 1};
+    mutable SDL_Texture* site_air_texture_ = nullptr;
 
     // A bomb's blast, drawn from core/blast_fx by its age.
     struct Burst {

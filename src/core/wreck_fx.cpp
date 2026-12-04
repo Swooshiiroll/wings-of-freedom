@@ -147,6 +147,11 @@ constexpr float kFizzle = 0.3f;       // below this strength the flames go out o
 // How fast the smoke's puffs climb.
 constexpr float kSmokeRiseUps = 7.0f;
 
+// Tuned timings are kept from dividing by nothing, and the late column from vanishing under its
+// own foot (tuning.cpp's ranges keep them well clear of these anyway).
+constexpr float kLeastS = 0.01f;
+constexpr float kLeastSmokeShare = 0.05f;
+
 // How big a wreck's flames are against a fighter's, by the plane's length: a bomber's are bigger.
 [[nodiscard]] float size_of(float plane_length_u) noexcept {
     return std::clamp(std::sqrt(plane_length_u / 20.0f), 0.85f, 1.35f);
@@ -589,18 +594,32 @@ std::vector<FlameSite> wreck_flame_sites(const Wreck& wreck, float plane_length_
     return out;
 }
 
-float wreck_fire_strength(float age_s) noexcept {
-    if (age_s < 0.0f || age_s >= kWreckFireS) {
+float wreck_char(float age_s, float fire_s) noexcept {
+    return std::clamp(age_s / std::max(kLeastS, fire_s), 0.0f, 1.0f);
+}
+
+int wreck_char_step(float age_s, float fire_s) noexcept {
+    const float steps = age_s / std::max(kLeastS, fire_s) * static_cast<float>(kWreckCharSteps);
+    if (!(steps > 0.0f)) {
+        return 0; // and a NaN
+    }
+    return steps >= static_cast<float>(kWreckCharSteps) ? kWreckCharSteps
+                                                        : static_cast<int>(std::floor(steps));
+}
+
+float wreck_fire_strength(float age_s, const WreckFxParams& p) noexcept {
+    if (age_s < 0.0f || age_s >= p.fire_s) {
         return 0.0f;
     }
-    const float dying_from = kWreckFireS - kWreckDyingS;
-    return age_s <= dying_from ? 1.0f : (kWreckFireS - age_s) / kWreckDyingS;
+    const float dying = std::max(kLeastS, p.dying_s);
+    const float dying_from = p.fire_s - dying;
+    return age_s <= dying_from ? 1.0f : (p.fire_s - age_s) / dying;
 }
 
 WreckFire wreck_fire(const std::vector<FlameSite>& sites, float heading_deg, float age_s,
-                     float head_start_s, std::uint32_t seed) {
+                     float head_start_s, std::uint32_t seed, const WreckFxParams& p) {
     WreckFire fire;
-    const float strength = wreck_fire_strength(age_s);
+    const float strength = wreck_fire_strength(age_s, p);
     if (strength <= 0.0f || sites.empty()) {
         return fire;
     }
@@ -647,26 +666,30 @@ void paint_wreck_fire(Canvas& c, const WreckFire& fire, int cx, int cy, float sc
                       [&c](int x, int y, Colour colour) { c.set(x, y, colour); });
 }
 
-BlastShape wreck_smoke(float plane_size, float wreck_top_u, float age_s, std::uint32_t seed) {
+BlastShape wreck_smoke(float plane_size, float wreck_top_u, float age_s, std::uint32_t seed,
+                       const WreckFxParams& tuned) {
     BlastShape out;
-    if (plane_size <= 0.0f || age_s < 0.0f || age_s >= kWreckSmokeS) {
+    if (plane_size <= 0.0f || age_s < 0.0f || age_s >= tuned.smoke_s) {
         return out;
     }
     // Full height while the fire burns, then down to half: the column's shape stays the full
     // one's (how wide its puffs are and how far they've drifted by their height), and its puffs
     // fade out at its new, lower top, so it's the foot of the tall column.
+    WreckFxParams q = tuned;
+    q.smoke_lower_s = std::max(kLeastS, tuned.smoke_lower_s);
+    q.smoke_late_share = std::clamp(tuned.smoke_late_share, kLeastSmokeShare, 1.0f);
     const float full = wreck_smoke_full_u(plane_size);
-    const float top = wreck_smoke_top_u(plane_size, age_s);
+    const float top = wreck_smoke_top_u(plane_size, age_s, q);
     // It rises out of the fire, above the wreck's body, from the same height all its life.
-    const float base =
-        std::clamp(0.5f * wreck_top_u + 3.0f, 2.0f, 0.4f * kWreckSmokeLateShare * full);
-    const float climb = top - base;
+    const float base = std::clamp(0.5f * wreck_top_u + 3.0f, 2.0f,
+                                  std::max(2.0f, 0.4f * q.smoke_late_share * full));
+    const float climb = std::max(1.0f, top - base);
     const float full_climb = full - base;
     const float r0 =
         1.2f + 2.6f * plane_size; // a puff's radius as it leaves: 3.8 u, a bomber's 6.4
     const float every = 0.55f * r0 / kSmokeRiseUps; // seconds between puffs leaving the wreck
     const float fade =
-        std::clamp((kWreckSmokeS - age_s) / (kWreckSmokeThinning * kWreckSmokeS), 0.0f, 1.0f);
+        std::clamp((q.smoke_s - age_s) / (kWreckSmokeThinning * q.smoke_s), 0.0f, 1.0f);
     const float sway_phase = kTwoPi * unit(seed, 0, 0, 41);
     // The puffs still climbing, each left at k * every; the lowest (the newest) first, so the
     // higher lie over the lower, as the bombs' smoke does.

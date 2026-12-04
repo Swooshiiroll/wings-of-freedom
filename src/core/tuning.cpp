@@ -26,7 +26,7 @@ struct IntKey {
 };
 
 // Every value, in the file's order. The int ranges match validate(GroundParams&).
-constexpr std::array<FloatKey, 201> kFloats = {{
+constexpr std::array<FloatKey, 206> kFloats = {{
     {"Camera: how far ahead it looks (u), and how fast that swings round after a turn (per s)",
      "camera.lead_u", [](Tuning& t) -> float& { return t.camera.lead_u; }, 0.0f, 400.0f},
     {nullptr, "camera.lead_ease", [](Tuning& t) -> float& { return t.camera.lead_ease; }, 0.1f,
@@ -203,6 +203,20 @@ constexpr std::array<FloatKey, 201> kFloats = {{
      20.0f, 89.0f},
     {nullptr, "look.wreck_shallow_deg",
      [](Tuning& t) -> float& { return t.look.wreck_shallow_deg; }, 1.0f, 45.0f},
+    {"A wreck's fire and smoke: how long it burns (s, charring to a burnt shell meanwhile), the "
+     "last part of that in which the flames die down (s, kept within the burn); how long its "
+     "smoke column stands (s), the share of its height it lowers to once the fire is out, and "
+     "how long it takes to come down (s)",
+     "look.wreck_fire_s", [](Tuning& t) -> float& { return t.look.wreck_fx.fire_s; }, 10.0f,
+     900.0f},
+    {nullptr, "look.wreck_dying_s", [](Tuning& t) -> float& { return t.look.wreck_fx.dying_s; },
+     1.0f, 600.0f},
+    {nullptr, "look.wreck_smoke_s", [](Tuning& t) -> float& { return t.look.wreck_fx.smoke_s; },
+     10.0f, 1800.0f},
+    {nullptr, "look.wreck_smoke_late_share",
+     [](Tuning& t) -> float& { return t.look.wreck_fx.smoke_late_share; }, 0.1f, 1.0f},
+    {nullptr, "look.wreck_smoke_lower_s",
+     [](Tuning& t) -> float& { return t.look.wreck_fx.smoke_lower_s; }, 0.5f, 120.0f},
     {"Base visits: the runway closes this long after a take-off (s), longer by this for each "
      "bomber through; the strip warns this many seconds' flying out; the SOS escort arrives "
      "after (s) and stays after an SOS take-off (s), appearing this far south (u), and goes for "
@@ -705,6 +719,11 @@ bool from_tuning(std::string_view text, Tuning& t, std::string& errors) {
         t.look.wreck_shallow_deg = std::max(1.0f, t.look.wreck_steep_deg - 1.0f);
         errors += "look: adjusted wreck_shallow_deg to " + format_float(t.look.wreck_shallow_deg) +
                   ", below wreck_steep_deg\n";
+    }
+    if (t.look.wreck_fx.dying_s > t.look.wreck_fx.fire_s) {
+        t.look.wreck_fx.dying_s = t.look.wreck_fx.fire_s;
+        errors += "look: adjusted wreck_dying_s to " + format_float(t.look.wreck_fx.dying_s) +
+                  ", within wreck_fire_s\n";
     }
     t.rules.rederive(); // each plane's rules follow the base and the scale
     return errors.size() == errors_before;

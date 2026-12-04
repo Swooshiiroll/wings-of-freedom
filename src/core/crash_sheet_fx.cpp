@@ -65,8 +65,8 @@ struct Site {
     return s;
 }
 
-// What's drawn of a site, at what age: the wreck charred by its age (char_model of age over the
-// fire's 2 minutes); the rest as asked.
+// What's drawn of a site, at what age: the wreck charred by its age (char_model of wreck_char, its
+// age over the fire's 2 minutes); the rest as asked.
 struct Layers {
     float age_s = 0.0f;
     bool patch = true;
@@ -135,7 +135,7 @@ void blit_into(Picture& onto, const Picture& p, int x, int y) {
         }
     }
     if (l.wreck) {
-        const float char01 = std::min(1.0f, l.age_s / kWreckFireS);
+        const float char01 = wreck_char(l.age_s);
         paste(pic,
               render_model(char01 > 0.0f ? char_model(s.crash.wreck, char01) : s.crash.wreck.blocks,
                            wreck_pose(s.heading_deg), kSiteW, kSiteH, static_cast<float>(kSiteX),
