@@ -119,6 +119,8 @@ beside the page. There is a **nation tab** for each of the US, Germany and the U
 - **Training's enemy nation:** a new **Their nation** row (owner, 2026-12-04). Flying a German
   plane you pick the US, the UK or Mixed; flying a US or UK plane it is always Germany. (Today the
   enemy is simply the other nation from your plane: `training.md`.)
+- **Training's bombers** (owner, 2026-12-04): a **Their bomber** row, like the fighters': any of
+  that nation's bombers by name, or **Mixed**. (Today skill picks the early or the later type.)
 
 ## Interactions
 
@@ -147,7 +149,7 @@ What assumes three steps today, and changes:
 
 1. **Groundwork:** the data-driven tree, the UK nation and hangar tab, the pages, open-by-points
    unlocking and the price formula, the random enemy nation, retuned enemy tiers, the SOS escort's
-   plane and the training range's two rows. With the planes that exist (the three steps and the
+   plane and the training range's new rows. With the planes that exist (the three steps and the
    UK's first planes as they arrive).
 2. **Fighters 1940-42** for all three nations, then **fighters 1943-45**, each plane by the
    two-dispatch `wof-plane` flow (research and a reference drawing, the owner approves the stats,
@@ -165,7 +167,8 @@ Each phase is its own issue, made once the owner confirms this doc.
   line by year; enemy tiers use the enemy's line at each wave; the random enemy nation is one of
   the other side's nations and is repeatable from the mission's seed; the SOS escort flies two
   steps above yours, the last step from 11 up; training's **Their plane** offers every plane of the
-  enemy's line and **Their nation** offers the US and UK to a German pilot only.
+  enemy's line, **Their nation** offers the US and UK to a German pilot only, and **Their bomber**
+  offers every bomber of that nation or Mixed.
 - **Looked at:** the hangar pages for each nation at the three zooms.
 
 ## Open questions
@@ -173,7 +176,5 @@ Each phase is its own issue, made once the owner confirms this doc.
 - **The price curve and the enemy tier pacing** are start values to tune by playtest
   (`price.step_growth`, `wave.tier_every`).
 - **Naval missions** may be planned later (owner, 2026-12-04); nothing is designed.
-- **Training's bombers:** the range sends a nation's later bomber type at veteran and ace today
-  (`training.md`); with about six bombers a nation, which does it send?
 - **Jets and the Korea era:** the Me 262, Meteor, P-59, F-80 and F-86 and the scale and map they
   need (`planes.md`). To be discussed at a later date (owner).
