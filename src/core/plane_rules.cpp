@@ -100,8 +100,13 @@ PlaneRules derive_plane(const PlaneType& t, const FlightParams& base, const Dama
     // A twin whose model has no engines out on the wings carries them in its body.
     r.damage.engines_inboard = t.engines > 1 && wing_shape(t.model).engine_out <= 0.0f;
     r.damage.gunners = 0;
+    r.damage.gunner_at = 0;
     for (int g = 0; g < t.gun_count; ++g) {
-        r.damage.gunners += t.guns[static_cast<std::size_t>(g)].mount != Mount::Fixed ? 1 : 0;
+        const Mount mount = t.guns[static_cast<std::size_t>(g)].mount;
+        if (mount != Mount::Fixed) {
+            ++r.damage.gunners;
+            r.damage.gunner_at |= 1 << (static_cast<int>(mount) - static_cast<int>(Mount::Nose));
+        }
     }
     r.damage.engine_hp = t.engine_hp;
     r.damage.wing_hp = t.wing_hp;

@@ -10,6 +10,7 @@
 #include "core/camera.hpp"
 #include "core/plane_rules.hpp"
 #include "core/tuning.hpp"
+#include "core/units.hpp"
 #include "core/world.hpp"
 
 #include <doctest/doctest.h>
@@ -296,4 +297,13 @@ TEST_CASE("Every propeller plane stays level on a third of full power, and no le
         CHECK(std::sqrt(1.0f - sin_glide * sin_glide) / sin_glide ==
               doctest::Approx(12.0f).epsilon(0.02));
     }
+}
+
+TEST_CASE("Guns are named by nation and units: .303 on British planes, 7.9 in metric") {
+    CHECK(std::string(gun_label(Calibre::Rifle, Nation::US, UnitSystem::Imperial)) == ".30");
+    CHECK(std::string(gun_label(Calibre::Rifle, Nation::UK, UnitSystem::Imperial)) == ".303");
+    CHECK(std::string(gun_label(Calibre::Rifle, Nation::Germany, UnitSystem::Metric)) == "7.9");
+    CHECK(std::string(gun_label(Calibre::Rifle, Nation::UK, UnitSystem::Metric)) == "7.7");
+    CHECK(std::string(gun_label(Calibre::Heavy, Nation::UK, UnitSystem::Imperial)) == ".50");
+    CHECK(GunSpec{}.barrels == 1); // one gun an entry, unless it stands for a pair
 }

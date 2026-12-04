@@ -1519,10 +1519,9 @@ PanelState panel_state(const World& w, const Body& before, const Body& plane, co
             carried = carried || (gun.mount == Mount::Fixed && gun.calibre == cal);
         }
         if (carried) {
-            // German panels name the rifle calibre in millimetres.
-            const bool mm = cal == Calibre::Rifle && nation_units(nation) == UnitSystem::Metric;
-            s.ammo[static_cast<std::size_t>(s.ammo_count++)] = {mm ? "7.9" : calibre_name(cal),
-                                                                rounds_left(now, pr, cal)};
+            // German panels name the rifle calibre in millimetres, British ones ".303".
+            s.ammo[static_cast<std::size_t>(s.ammo_count++)] = {
+                gun_label(cal, nation, nation_units(nation)), rounds_left(now, pr, cal)};
         }
     }
     s.bombs = now.loadout.bombs;

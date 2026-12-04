@@ -37,6 +37,9 @@ struct GunSpec {
     int rounds = 500;    // real ammunition
     float side_u = 0.0f; // fixed guns: offset from the nose, toward the right wing
     Mount mount = Mount::Fixed;
+    // The real guns this entry stands for: an eight-gun fighter is four pairs, each at twice the
+    // rate and rounds of one gun (owner, #250). Only the hangar's count reads it.
+    int barrels = 1;
 
     friend constexpr bool operator==(const GunSpec&, const GunSpec&) = default;
 };
