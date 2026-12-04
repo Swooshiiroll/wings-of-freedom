@@ -68,7 +68,9 @@ struct Wreck {
     // same frame: both on a twin, the tail on a jet. Steep: the middle of the chunks the engine
     // broke into, at the front of the heap (a twin's to the left and right). Middle: a single's in
     // the front half's dug-in nose; a twin's engines stay on their wings, so its fires start on the
-    // two wings lying beside the body. Shallow: in the nose (a twin's in its nacelles). A buried
+    // two wings lying beside the body. Shallow: in the nose (a twin's in its nacelles); a twin
+    // whose whole wing tore off took that engine with it (it lies on the drag path, a bit, and
+    // doesn't burn), so only the engine left on the wreck has a fire (fires is 1). A buried
     // engine's can be a little below the ground.
     std::array<Vec3, 2> fire{};
     int fires = 0;
@@ -76,9 +78,10 @@ struct Wreck {
 };
 
 // What a Shallow crash tears off the plane in one piece (design/crash_sites.md, The wreck): 1 to 3
-// of these, picked from the seed, among what it still has (never a part lost in the air). A twin
-// only loses a wingtip, outboard of its engine, so it keeps both engines; a jet has no propeller
-// or wheels to lose.
+// of these, picked from the seed, among what it still has (never a part lost in the air). A twin's
+// whole Wing takes the engine on it along (owner, 2026-12-03): the wreck keeps the other one, and
+// that engine's propeller isn't also torn off on its own; a Wingtip tears off outboard of a twin's
+// engine. A jet has no propeller or wheels to lose.
 enum class TornPart : std::uint8_t { Wing, Wingtip, Wheels, Propeller, Tail };
 struct Torn {
     TornPart what = TornPart::Tail;
@@ -92,7 +95,8 @@ struct Torn {
 
 // `model` (core/fighter.hpp) broken up into a wreck of `look`. Parts not in `parts` (part_bit),
 // lost in the air, stay missing, so there is less scrap or fewer parts to tear off; a twin keeps
-// both engines. `jet`: no propeller, and the fire starts at the tail. `blades`: the propeller's
+// both engines, unless a Shallow crash tore a whole wing off with its engine. `jet`: no
+// propeller, and the fire starts at the tail. `blades`: the propeller's
 // (propeller_blades), drawn a little longer than real so a bend shows at 1x.
 //
 // Steep: a low heap of chunks in the plane's colours (each block cut into 1 to 6 pieces each way,
@@ -193,7 +197,8 @@ enum class BitKind : std::uint8_t {
     WingPiece,
     TailFin,
     IntakeLip,
-    Wing, // a wing or a wingtip torn off, its own blocks
+    Wing, // a wing or a wingtip torn off, its own blocks (a twin's whole wing with its engine and
+          // bent propeller)
     Tail  // the tail torn off: tail cone, tailplane and fin
 };
 

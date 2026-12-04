@@ -821,12 +821,17 @@ void split_wing(const Piece& m, Part wing, float at, Piece& keep, Piece& off) {
     }
 }
 
-// The blocks a torn part takes with it from `m` (`off`), and what's left (`keep`).
-void tear(const Piece& m, const Torn& t, Piece& keep, Piece& off) {
+// The blocks a torn part takes with it from `m` (`off`), and what's left (`keep`). A twin's whole
+// wing (`wing_engines`) takes the engine on it too, and the gear under that engine.
+void tear(const Piece& m, const Torn& t, bool wing_engines, Piece& keep, Piece& off) {
     switch (t.what) {
     case TornPart::Wing:
         for (const Block& b : m) {
-            (b.part == t.part ? off : keep).push_back(b);
+            const bool same_side = (bounds_of(b).mid().x < 0.0f) == (side_of(t.part) < 0.0f);
+            const bool its_engine =
+                wing_engines && ((is_engine(b.part) && side_of(b.part) == side_of(t.part)) ||
+                                 (is_gear(b) && same_side));
+            (b.part == t.part || its_engine ? off : keep).push_back(b);
         }
         return;
     case TornPart::Wingtip:
@@ -1488,7 +1493,7 @@ Wreck scratched(Piece m, const Kit& kit, const std::vector<Block>& model,
     for (const Torn& t : torn) {
         Piece keep;
         Piece off;
-        tear(m, t, keep, off);
+        tear(m, t, kit.wing_engines, keep, off);
         m = std::move(keep);
     }
     for (Block& b : m) {
@@ -1610,7 +1615,10 @@ std::vector<Torn> torn_parts(const std::vector<Block>& model, bool jet, WreckLoo
         const std::size_t s = wing[0] && wing[1] ? pick(rng, 2) : wing[0] ? 0u : 1u;
         Torn t;
         t.part = s == 0 ? Part::LeftWing : Part::RightWing;
-        t.what = !twin && chance(rng, 0.45f) ? TornPart::Wing : TornPart::Wingtip;
+        t.what = chance(rng, 0.45f) ? TornPart::Wing : TornPart::Wingtip;
+        if (t.what == TornPart::Wing && twin) {
+            spinner[s] = false; // its propeller goes with the wing and its engine
+        }
         if (t.what == TornPart::Wingtip) {
             // Past the middle of the span, and outboard of a twin's engine.
             float least = 0.5f;
@@ -1954,13 +1962,28 @@ void put_on_path(WreckBit& bit, const DragPath& path, float d, float aside) {
     bit.dy = at.y + across.y * aside;
 }
 
+// Whether a piece holds a biplane's wing panels, at two heights.
+[[nodiscard]] bool biplane_piece(const Piece& p) noexcept {
+    float lo = 1e9f;
+    float hi = -1e9f;
+    for (const Block& b : p) {
+        if (is_panel(b)) {
+            lo = std::min(lo, bounds_of(b).mid().z);
+            hi = std::max(hi, bounds_of(b).mid().z);
+        }
+    }
+    return hi - lo > 2.0f;
+}
+
 // The parts torn off a Shallow wreck, as bits: the plane's own blocks, centred and laid on the
-// ground. The wheels come as one bit for each side's gear.
-void torn_bits(const Piece& m, const Torn& t, int blades, float heading_deg, Rng& rng,
-               std::vector<WreckBit>& out) {
+// ground. The wheels come as one bit for each side's gear, but for a side whose whole wing tore
+// off (`wing_gone`, left and right) with the gear under its engine; a twin's whole wing brings its
+// engine, its propeller's blades bent, and that gear folded up under it.
+void torn_bits(const Piece& m, const Torn& t, bool wing_engines, std::array<bool, 2> wing_gone,
+               int blades, float heading_deg, Rng& rng, std::vector<WreckBit>& out) {
     Piece keep;
     Piece off;
-    tear(m, t, keep, off);
+    tear(m, t, wing_engines, keep, off);
     if (off.empty()) {
         return;
     }
@@ -1972,10 +1995,27 @@ void torn_bits(const Piece& m, const Torn& t, int blades, float heading_deg, Rng
     case TornPart::Wingtip: {
         bit.kind = BitKind::Wing;
         Piece p = centred(std::move(off));
-        Bounds bb;
-        if (solid_bounds(p, bb) && bb.size().z > 2.2f) {
-            squash_piece(p, 0.3f); // a biplane's panels and struts fold together
+        const bool engine =
+            std::any_of(p.begin(), p.end(), [](const Block& b) { return is_engine(b.part); });
+        // The gear under a twin's engine folds up under the wing.
+        float under = 1e9f;
+        for (const Block& b : p) {
+            if (is_panel(b)) {
+                under = std::min(under, bounds_of(b).lo.z);
+            }
         }
+        for (Block& b : p) {
+            if (is_gear(b) && under < 1e8f) {
+                for (Vec3& c : b.corners) {
+                    c.z = under + (c.z - under) * 0.25f;
+                }
+            }
+        }
+        if (biplane_piece(p)) {
+            // A biplane's panels and struts fold together, less over an engine between them.
+            squash_piece(p, engine ? 0.5f : 0.3f);
+        }
+        blades_on(p, blades, [](Rng& r) { return between(r, 0.0f, 360.0f); }, rng);
         const bool flipped = chance(rng, 0.4f);
         bit.blocks = laid(std::move(p), (flipped ? 180.0f : 0.0f) + between(rng, -5.0f, 5.0f),
                           between(rng, -6.0f, 6.0f));
@@ -1986,6 +2026,9 @@ void torn_bits(const Piece& m, const Torn& t, int blades, float heading_deg, Rng
     case TornPart::Wheels:
         bit.kind = BitKind::Wheel;
         for (const float side : {-1.0f, 1.0f}) {
+            if (wing_gone[side_index(side)]) {
+                continue; // that gear went with its wing
+            }
             Piece p;
             for (const Block& b : off) {
                 if ((bounds_of(b).mid().x < 0.0f) == (side < 0.0f)) {
@@ -2061,11 +2104,19 @@ std::vector<WreckBit> wreck_bits(const std::vector<Block>& model, bool jet, Wrec
     const float reach = std::max(start + 0.1f * length, path.length_u);
     const float wide = path.width_u;
 
-    // The torn-off parts first, on the path, from just behind the wreck.
+    // The torn-off parts first, on the path, from just behind the wreck. A twin's whole wing takes
+    // its engine and the gear under it.
+    const bool twin = wing_engines(m, jet);
+    std::array<bool, 2> wing_gone{false, false};
+    for (const Torn& t : torn) {
+        if (twin && t.what == TornPart::Wing) {
+            wing_gone[side_index(side_of(t.part))] = true;
+        }
+    }
     const std::size_t torn_n = torn.size();
     for (std::size_t i = 0; i < torn_n; ++i) {
         const std::size_t before = bits.size();
-        torn_bits(m, torn[i], jet ? 0 : blades, heading_deg, rng, bits);
+        torn_bits(m, torn[i], twin, wing_gone, jet ? 0 : blades, heading_deg, rng, bits);
         const float slot =
             (static_cast<float>(i) + between(rng, 0.2f, 0.8f)) / static_cast<float>(torn_n);
         const float d = start + (0.85f * reach - start) * slot;

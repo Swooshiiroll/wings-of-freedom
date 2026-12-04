@@ -252,7 +252,7 @@ constexpr std::array<LookSpec, 3> kLooks{{{WreckLook::Steep, 70.0f, "STEEP 70: S
         std::string name;
         switch (torn.what) {
         case TornPart::Wing:
-            name = std::string(side) + "WING";
+            name = std::string(side) + (t.engines == 2 ? "WING+ENGINE" : "WING");
             break;
         case TornPart::Wingtip:
             name = std::string(side) + "TIP";
@@ -359,6 +359,32 @@ std::vector<CrashSection> wreck_sections() {
             {"EVERY WRECK DIFFERENT: THE SAME PLANE AND LOOK FROM FOUR SEEDS (SHALLOW: 1 TO "
              "3 PARTS TORN OFF, PICKED FROM THE SEED)",
              cell_grid(rows)});
+    }
+
+    // A Shallow twin can lose a whole wing with its engine (owner, 2026-12-03): the first three
+    // seeds from 500 that tear one off, for each twin.
+    {
+        std::vector<CrashRow> rows;
+        for (const PlaneId id : kBombers) {
+            CrashRow row{upper(plane_type(id).name), {}};
+            const std::vector<Block> model = plane_model(plane_type(id).model);
+            for (std::uint32_t seed = 500; seed < 900 && row.cells.size() < 3; ++seed) {
+                const auto torn = torn_parts(model, false, WreckLook::Shallow, kAllParts, seed);
+                if (std::none_of(torn.begin(), torn.end(),
+                                 [](const Torn& t) { return t.what == TornPart::Wing; })) {
+                    continue;
+                }
+                char caption[24];
+                std::snprintf(caption, sizeof caption,
+                              "SEED %u, OFF: ", static_cast<unsigned>(seed));
+                row.cells.push_back({crash_of(id, 5.0f, kAllParts, seed),
+                                     caption + torn_caption(id, kAllParts, seed)});
+            }
+            rows.push_back(std::move(row));
+        }
+        out.push_back({"TWINS, SHALLOW: A WHOLE WING TORN OFF WITH ITS ENGINE AND PROPELLER, LYING "
+                       "ALONG THE PATH. THE WRECK KEEPS ONE ENGINE, WHERE ITS FIRE STARTS",
+                       cell_grid(rows)});
     }
 
     // The bits and the drag path by crash angle: more, farther and longer the shallower.

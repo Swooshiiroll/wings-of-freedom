@@ -343,20 +343,24 @@ TEST_CASE("Shallow: scratched up, mostly whole on its belly, 1 to 3 parts torn o
                       return tp.what == TornPart::Wing || tp.what == TornPart::Wingtip;
                   }) <= 1);
             const Wreck w = wreck_of(id, WreckLook::Shallow, kAllParts, seed);
-            // The body and its engines are all there.
-            CHECK(has_part(w, Part::Fuselage));
-            CHECK(has_part(w, Part::Cockpit));
-            CHECK(w.fires == t.engines);
             const auto torn_off = [&](TornPart what) {
                 return std::any_of(torn.begin(), torn.end(),
                                    [what](const Torn& tp) { return tp.what == what; });
             };
+            // The body is all there, and its engines, but for a twin's on a whole torn-off wing.
+            CHECK(has_part(w, Part::Fuselage));
+            CHECK(has_part(w, Part::Cockpit));
+            const bool engine_gone = t.engines == 2 && torn_off(TornPart::Wing);
+            CHECK(w.fires == t.engines - (engine_gone ? 1 : 0));
             CHECK(has_part(w, Part::Tail) == !torn_off(TornPart::Tail));
             for (const Torn& tp : torn) {
                 switch (tp.what) {
                 case TornPart::Wing:
                     CHECK(!has_part(w, tp.part));
-                    CHECK(t.engines == 1); // a twin only loses a wingtip
+                    if (t.engines == 2) { // its engine went with it
+                        CHECK(
+                            !has_part(w, tp.part == Part::LeftWing ? Part::Engine : Part::Engine2));
+                    }
                     break;
                 case TornPart::Wingtip: {
                     // What's left of that wing is shorter than the whole one.
@@ -423,10 +427,109 @@ TEST_CASE("Nothing torn off a Shallow wreck was already lost in the air") {
     }
 }
 
+TEST_CASE("A Shallow twin can lose a whole wing, its engine and propeller going with it") {
+    // The middle of an engine's blocks, not its blades: where its fire starts.
+    const auto engine_middle = [](const std::vector<Block>& blocks, Part engine) {
+        Vec3 sum{};
+        int n = 0;
+        for (const Block& b : blocks) {
+            if (b.part == engine && !b.detail) {
+                const Vec3 c = centre_of(b);
+                sum = {sum.x + c.x, sum.y + c.y, sum.z + c.z};
+                ++n;
+            }
+        }
+        REQUIRE(n > 0);
+        return Vec3{sum.x / static_cast<float>(n), sum.y / static_cast<float>(n),
+                    sum.z / static_cast<float>(n)};
+    };
+    for (const PlaneId id : {PlaneId::B6A, PlaneId::Do23G, PlaneId::B10B, PlaneId::He111B2}) {
+        CAPTURE(static_cast<int>(id));
+        const std::vector<Block> model = model_of(id);
+        const int n = propeller_blades(id);
+        for (const std::uint32_t parts : {kAllParts, kNoLeft}) {
+            int found = 0;
+            for (std::uint32_t seed = 1; seed <= 300 && found < 4; ++seed) {
+                const auto torn = torn_parts(model, false, WreckLook::Shallow, parts, seed);
+                const auto wing = std::find_if(torn.begin(), torn.end(), [](const Torn& t) {
+                    return t.what == TornPart::Wing;
+                });
+                if (wing == torn.end()) {
+                    continue;
+                }
+                CAPTURE(seed);
+                ++found;
+                // A wing already lost in the air can't tear off again.
+                CHECK((part_bit(wing->part) & parts) != 0u);
+                const Part gone = wing->part == Part::LeftWing ? Part::Engine : Part::Engine2;
+                const Part kept = gone == Part::Engine ? Part::Engine2 : Part::Engine;
+                // That engine's propeller isn't torn off on its own as well.
+                for (const Torn& t : torn) {
+                    CHECK(!(t.what == TornPart::Propeller && t.part == gone));
+                }
+                // The wreck keeps the other engine (lying on the ground if its wing was lost in
+                // the air), and its fire starts there only.
+                const Wreck w = wreck_of(id, WreckLook::Shallow, parts, seed);
+                CHECK(!has_part(w, wing->part));
+                CHECK(!has_part(w, gone));
+                REQUIRE(has_part(w, kept));
+                REQUIRE(w.fires == 1);
+                const Vec3 at = engine_middle(w.blocks, kept);
+                CHECK(std::hypot(w.fire[0].x - at.x, w.fire[0].y - at.y) < 0.5f);
+                // The wing lies along the drag path in one piece, with its engine and its bent
+                // propeller: a torn-off bit, so it doesn't burn.
+                int with_engine = 0;
+                for (const WreckBit& b : bits_at(id, 5.0f, seed, 120.0f, parts)) {
+                    if (!has_part(b.blocks, gone)) {
+                        continue;
+                    }
+                    ++with_engine;
+                    CHECK(b.torn);
+                    CHECK(b.kind == BitKind::Wing);
+                    CHECK(b.part == wing->part);
+                    CHECK(has_part(b.blocks, wing->part));
+                    CHECK(blade_blocks(b.blocks) == 2 * n);
+                    CHECK(lowest(b.blocks) == doctest::Approx(0.0f).epsilon(0.001));
+                }
+                CHECK(with_engine == 1);
+                // The gear under that engine went with the wing: torn-off wheels are only the
+                // other side's.
+                if (std::any_of(torn.begin(), torn.end(),
+                                [](const Torn& t) { return t.what == TornPart::Wheels; })) {
+                    int wheels = 0;
+                    for (const WreckBit& b : bits_at(id, 5.0f, seed, 120.0f, parts)) {
+                        wheels += b.torn && b.kind == BitKind::Wheel ? 1 : 0;
+                    }
+                    CHECK(wheels == 1);
+                }
+            }
+            CHECK(found >= 1);
+        }
+    }
+    // A single is unchanged: its whole wing goes alone, the engine stays in the nose.
+    for (std::uint32_t seed = 1; seed <= 60; ++seed) {
+        const auto torn =
+            torn_parts(model_of(PlaneId::P26A), false, WreckLook::Shallow, kAllParts, seed);
+        if (std::any_of(torn.begin(), torn.end(),
+                        [](const Torn& t) { return t.what == TornPart::Wing; })) {
+            const Wreck w = wreck_of(PlaneId::P26A, WreckLook::Shallow, kAllParts, seed);
+            CHECK(has_part(w, Part::Engine));
+            CHECK(w.fires == 1);
+        }
+    }
+}
+
 TEST_CASE("Parts lost in the air are missing from the wreck; a twin keeps both engines") {
     for (const PlaneId id : kShown) {
         CAPTURE(static_cast<int>(id));
         const bool twin = plane_type(id).engines == 2;
+        const std::vector<Block> model = model_of(id);
+        // Whether a Shallow crash of this seed tears off a whole wing (and a twin's engine on it).
+        const auto loses_wing = [&](std::uint32_t parts) {
+            const auto torn = torn_parts(model, false, WreckLook::Shallow, parts, 8);
+            return std::any_of(torn.begin(), torn.end(),
+                               [](const Torn& t) { return t.what == TornPart::Wing; });
+        };
         for (const WreckLook look : kAllLooks) {
             CAPTURE(static_cast<int>(look));
             if (look != WreckLook::Shallow) { // a Shallow wreck may tear one off
@@ -442,16 +545,23 @@ TEST_CASE("Parts lost in the air are missing from the wreck; a twin keeps both e
             const Wreck tail = wreck_of(id, look, kNoTail, 8);
             CHECK(!has_part(tail, Part::Tail));
             if (twin) {
-                for (const Wreck* w : {&left, &right, &tail}) {
-                    CHECK(has_part(*w, Part::Engine));
-                    CHECK(has_part(*w, Part::Engine2));
-                    CHECK(w->fires == 2);
+                const std::array<std::uint32_t, 3> masks{kNoLeft, kNoRight, kNoTail};
+                const std::array<const Wreck*, 3> wrecks{&left, &right, &tail};
+                for (std::size_t i = 0; i < masks.size(); ++i) {
+                    if (look == WreckLook::Shallow && loses_wing(masks[i])) {
+                        CHECK(wrecks[i]->fires == 1);
+                        continue;
+                    }
+                    CHECK(has_part(*wrecks[i], Part::Engine));
+                    CHECK(has_part(*wrecks[i], Part::Engine2));
+                    CHECK(wrecks[i]->fires == 2);
                 }
             }
         }
     }
     // A twin's engine stays even with its wing gone, lying on the ground.
     const Wreck w = wreck_of(PlaneId::B10B, WreckLook::Shallow, kNoRight, 4);
+    REQUIRE(has_part(w, Part::Engine2));
     float low = 1e9f;
     for (const Block& b : w.blocks) {
         if (b.part == Part::Engine2) {
@@ -688,10 +798,12 @@ TEST_CASE(
                     }
                 }
             } else if (!prop_off && !seen_on) {
-                // Still on the nose (or each nacelle): the blades' inner halves at least.
+                // Still on the nose (or each nacelle left on it): the blades' inner halves at
+                // least.
                 const Wreck w = wreck_of(id, WreckLook::Shallow, kAllParts, seed);
                 const int props = spinners(w.blocks);
-                CHECK(props == plane_type(id).engines);
+                CHECK(props == w.fires); // one on each engine still on the wreck
+                CHECK(props >= 1);
                 CHECK(blade_blocks(w.blocks) >= n * props);
                 CHECK(blade_blocks(w.blocks) <= 2 * n * props);
                 seen_on = true;
