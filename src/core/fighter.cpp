@@ -1489,9 +1489,10 @@ void two_tone(std::vector<Block>& m, float y0, float w0, float b0, float t0, flo
 // nacelles slung under the upper wing with their radiators below, the thick centre section of the
 // lower wing carrying the bombs far below on keel struts, spatted wheels under the engines, one
 // interplane strut pair a side, open gun rings in the nose and the back, the "dustbin" turret
-// lowered under the fuselage, and a tailplane with twin fins. NIVO dark grey-green overall, no
-// national markings; the game's red spinners. 57.7 u across, 44.6 u long, 15.9 u from the wheels
-// to the fin tops.
+// lowered under the fuselage, and a tailplane with twin fins. NIVO dark grey-green overall, with
+// the UK's red, white and blue bands across each upper wing where the roundels would be and round
+// the rear fuselage (owner, 2026-12-04, row c of the paint pictures), no national markings; the
+// game's red spinners. 57.7 u across, 44.6 u long, 15.9 u from the wheels to the fin tops.
 std::vector<Block> heyford_model() {
     std::vector<Block> m;
     // The fuselage: the nose tapering to the gunner's ring, the cockpit section, the section under
@@ -1598,7 +1599,16 @@ std::vector<Block> heyford_model() {
             side_profile(fin_in, fin_in + 0.6f,
                          {{{-21.55f, -0.6f}, {-19.3f, -0.98f}, {-18.9f, 1.05f}, {-21.55f, 1.05f}}},
                          kNivo, Part::Tail));
+        // The bands across the top of the upper wing, outboard of the interplane struts, where the
+        // roundel would be.
+        wing_bands(m, side, {0.0f, 3.5f, 11.35f, upper(0.0f), upper(0.0f) + kUpperThick},
+                   {26.8f, 3.5f, 11.35f, upper(26.8f), upper(26.8f) + kUpperThick}, 22.35f);
     }
+    // The bands round the rear fuselage, from y -7.0 back.
+    const auto rear_at = [](float y) {
+        return section_at(-4.5f, {1.2f, -1.6f, 1.65f}, -17.3f, {1.0f, -1.0f, 1.3f}, y);
+    };
+    uk_rings(m, rear_at, -7.0f, 0.04f);
     return m;
 }
 
@@ -1607,9 +1617,10 @@ std::vector<Block> heyford_model() {
 // ringed cowlings with their fairings running back over the wing and the gear bays under it, the
 // tapered wing with about 5 degrees of dihedral outboard of the engines, the dorsal turret, a
 // flat-topped rear fuselage, and a sloped fin with a rounded rudder reaching under the tail. Dark
-// Earth and Dark Green above, Night below and a third of the way up the fuselage sides, no
-// national markings; the game's red hubs. 43.3 u across, 30.6 u long, 8.6 u from the belly to the
-// fin top.
+// Earth and Dark Green above, Night below and a third of the way up the fuselage sides, with the
+// UK's red, white and blue bands across each wing where the roundels would be and round the rear
+// fuselage (owner, 2026-12-04, row c of the paint pictures), no national markings; the game's red
+// hubs. 43.3 u across, 30.6 u long, 8.6 u from the belly to the fin top.
 std::vector<Block> blenheim_model() {
     std::vector<Block> m;
     // The glazed nose and its tip.
@@ -1662,6 +1673,9 @@ std::vector<Block> blenheim_model() {
             }
             camo = other_camo(camo);
         }
+        // The bands across the middle of the outer wing, where the roundel would be: from x 11.6,
+        // as at 11.35 (the paint picture's) the blue fell between pixel rows flying east or west.
+        wing_bands(m, side, kWing[1], kWing[2], 11.6f);
         // The Mercury: its ringed cowling (crossed boxes read round), the dark engine face and the
         // red hub. The fairing over the wing, narrowing to a point at mid-chord, and the gear bay
         // under it back to the trailing edge, Night.
@@ -1694,6 +1708,11 @@ std::vector<Block> blenheim_model() {
                                  {5.0f, -9.95f, 1.55f, 1.85f}}},
                                tail, Part::Tail));
     }
+    // The bands round the rear fuselage (over its Night third too), from y -4.0 back.
+    const auto rear_at = [](float y) {
+        return section_at(-3.0f, {1.5f, -1.2f, 2.1f}, -12.6f, {0.55f, 0.1f, 2.1f}, y);
+    };
+    uk_rings(m, rear_at, -4.0f, 0.04f);
     return m;
 }
 

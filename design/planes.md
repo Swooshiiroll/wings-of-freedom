@@ -225,7 +225,7 @@ switched on: the Heyford flies the first raids, the Blenheim I takes over from w
 | Bombs | 10 × 250 lb (2,500 lb [50]) | 4 × 250 lb (1,000 lb [56][57][61]) |
 | Raid height | up to 12,000 ft (ceiling 21,000 ft [50]) | up to 15,000 ft (ceiling 27,280 ft [59]) |
 | Crew | pilot, 3 gunners | pilot, 1 gunner |
-| Colours | NIVO dark grey-green overall [55] | Dark Earth and Dark Green over Night |
+| Colours | NIVO dark grey-green overall [55], with red, white and blue bands | Dark Earth and Dark Green over Night, with red, white and blue bands |
 
 Their game values (from the scale):
 
@@ -246,10 +246,13 @@ Their game values (from the scale):
 - **The models,** at exactly 1.3 ft per u, two sprite cells wide: the Heyford 57.7 × 44.6 u (its
   dustbin lowered, the gunners' heads as `Cockpit` blocks, as on the B-6A), the Blenheim I 43.3 ×
   30.6 u. The game's red spinner on each engine.
-- **The paint:** the Heyford NIVO {64, 71, 53} overall, the Blenheim I Dark Earth and Dark Green over
-  Night {40, 43, 47}, Night a third of the way up its fuselage sides; no markings. The alternatives
-  (lightened about a third, or with the red, white and blue bands) are pictured in
-  `out/agents/plane/paint-<id>.png` for the owner.
+- **The paint**, picked from pictures (owner, 2026-12-04, row c of
+  `out/agents/plane/paint-<id>.png`): the true period colours, the Heyford NIVO {64, 71, 53}
+  overall and the Blenheim I Dark Earth and Dark Green over Night {40, 43, 47} (Night a third of
+  the way up its fuselage sides), each with the UK's **red, white and blue bands**: three across
+  each (upper) wing, running front to back where the roundel would be (red inboard, 1.1 u each:
+  the Heyford's outboard of its interplane struts, the Blenheim's mid-way along its outer wing),
+  and three round the rear fuselage. No national markings; the red spinners and hubs stay.
 
 ### Damage (`flight.md`, Damage, per plane)
 

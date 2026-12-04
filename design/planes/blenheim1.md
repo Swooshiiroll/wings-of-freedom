@@ -25,8 +25,11 @@ Approved in #250: the game values below, with these picks (B1-B6):
   fixed guns (a raider's pilot holds its course and never presses fire), so it changes nothing.
 - **Bombs:** **4 × 250 lb** (B6), the UK's 250 lb GP bomb.
 - **The model:** the game's red hub on each engine (C4), not bare hubs.
-- **Paint:** Dark Earth and Dark Green above, Night below and a third of the way up the fuselage
-  sides, no markings (Colours, below); its alternatives pictured for the owner.
+- **Paint: row (c) of the paint pictures** (picked after they were made): Dark Earth and Dark Green
+  above, Night below and a third of the way up the fuselage sides, as built (Colours, below), with
+  the UK's **red, white and blue bands** across each wing, running front to back where the roundels
+  would be, and round the rear fuselage, as the Hurricane and Spitfire wear them. No national
+  markings; the red hubs stay.
 - **Not yet in the UK's bombers:** the main session switches the UK on (open question 10).
 
 ### The model as built
@@ -37,7 +40,7 @@ Approved in #250: the game values below, with these picks (B1-B6):
 outlines agree in all three views. **43.3 u across (56 ft 4 in), 30.6 u long (39 ft 9 in) and 8.6 u
 from the belly to the fin top**, level. Two sprite cells wide (`model_cells`), as every bomber.
 
-- **The blocks (51):** the glazed nose and its tip; the fuselage in three pieces (ahead of the wing,
+- **The blocks (60: 51 for the shape and its paint, 9 of bands):** the glazed nose and its tip; the fuselage in three pieces (ahead of the wing,
   behind it, and the rear fuselage with its belly rising to the tail), each split a third of the way
   up its sides; the turret's dome (two crossed boxes read round) and its gun; the fin with its sloped
   leading edge, the rudder and its rounded top, and the lobe under the tail; each wing as three
@@ -64,6 +67,14 @@ from the belly to the fin top**, level. Two sprite cells wide (`model_cells`), a
   tailplane earth to port and green to starboard. **Night** {40, 43, 47} on the lower third of the
   fuselage all along (paint: its outline from above is the upper piece's), under every wing panel
   (plates stopping 0.15 u short of the edges) and on the gear bays. Glass on the nose and the dome.
+  **The bands** (the fighters' red {196, 36, 40}, white {236, 236, 232} and blue {40, 62, 152}),
+  all paint, off the damage wireframe: three stripes across the top of each outer wing, red
+  inboard, each 1.1 u wide, from x 11.6 to 14.9 (the middle of the outer wing; the roundel's real
+  place wasn't researched), and three rings round the rear fuselage, over its Night third too, from
+  y -4.0 back, red in front, each 0.8 u long. The wing bands start 0.25 u further out than in the
+  paint picture (x 11.35 there): at 11.35 the blue stripe fell between pixel rows when flying east
+  or west. Now all three wing-band colours show at every one of the 32 headings at the full sprite
+  size, level (a unit test checks it).
 - **Hits follow the blocks:** the wings reach 21.67 u a side, from y 1.5 to 10.35; the engines are
   out on the wings, from x 4.3 to 7.7 (`engines_inboard` false); the body runs from the rudder (y
   -15.28) to the nose (15.29), with crew places (`Cockpit`, pilot hits from the side) in the glazed
@@ -76,7 +87,8 @@ from the belly to the fin top**, level. Two sprite cells wide (`model_cells`), a
 and Bf 109B, in rows (a) the camouflage as built, (b) lightened about a third ({156, 128, 94} and
 {106, 106, 82}, as the fighters' pictures), (c) as built with the UK's red, white and blue bands
 across each wing (chordwise, on the outer wing from x 11.35 to 14.65) and round the rear fuselage
-(from y -4.0 back). Nothing of (b) or (c) is in the source.
+(from y -4.0 back). The owner picked (c), now the model's paint (its wing bands from x 11.6, above);
+nothing of (b) is in the source.
 
 ## The variant
 

@@ -1148,16 +1148,88 @@ TEST_CASE("The UK's bombers: their engines are out on the wings, and hits follow
     }
 }
 
-TEST_CASE("The Heyford is NIVO all over, no markings, with the game's red spinners") {
+TEST_CASE("The UK's bombers wear the UK's bands round the rear fuselage and across each wing, and "
+          "the wing bands show at every heading") {
+    for (const ModelId id : kUkBombers) {
+        CAPTURE(static_cast<int>(id));
+        const auto m = plane_model(id);
+        int rings = 0;
+        int stripes = 0;
+        float lowest = 100.0f; // the stripes' lowest point: on the Heyford's upper wing
+        for (const Block& b : m) {
+            if (!band(b)) {
+                continue;
+            }
+            if (!on_wing(b)) {
+                CHECK(b.part == Part::Tail); // they go with the tail
+                ++rings;
+                continue;
+            }
+            // Running front to back, where the roundel would be: across the chord, narrow along
+            // the span.
+            float x0 = 100.0f;
+            float x1 = -100.0f;
+            float y0 = 100.0f;
+            float y1 = -100.0f;
+            for (const Vec3& c : b.corners) {
+                x0 = std::min(x0, std::abs(c.x));
+                x1 = std::max(x1, std::abs(c.x));
+                y0 = std::min(y0, c.y);
+                y1 = std::max(y1, c.y);
+                lowest = std::min(lowest, c.z);
+            }
+            CHECK(x1 - x0 == doctest::Approx(1.1f));
+            CHECK(y1 - y0 > 3.0f);
+            ++stripes;
+        }
+        CHECK(rings == 3);
+        CHECK(stripes == 6);
+        if (id == ModelId::Heyford) {
+            CHECK(lowest > 3.0f); // on the upper wing, not the lower
+        }
+        // Level, at full size, the wings show all three colours of their bands at every one of the
+        // 32 headings.
+        for (int h = 0; h < 32; ++h) {
+            CAPTURE(h);
+            const Sprite s = render_model(m, Pose{static_cast<float>(h) * 11.25f, 0.0f, 0.0f},
+                                          kBomberCell, kBomberCell, 48.0f, 48.0f);
+            std::array<int, 3> seen{};
+            for (const auto block : s.block) {
+                if (block < 0) {
+                    continue;
+                }
+                const Block& b = m[static_cast<std::size_t>(block)];
+                if (band(b) && on_wing(b)) {
+                    const std::size_t colour = white(b.colour)           ? 1u
+                                               : b.colour.r > b.colour.b ? 0u
+                                                                         : 2u;
+                    ++seen[colour];
+                }
+            }
+            CHECK(seen[0] > 0);
+            CHECK(seen[1] > 0);
+            CHECK(seen[2] > 0);
+        }
+    }
+}
+
+TEST_CASE("The Heyford is NIVO all over, with the UK's bands and the game's red spinners") {
     const auto m = plane_model(ModelId::Heyford);
+    std::vector<Block> structure;
     for (const Block& b : m) {
-        // NIVO, its darker shade, the struts and tyres, the windscreen, the heads, the spinners.
+        // NIVO, its darker shade, the struts and tyres, the windscreen, the heads, the spinners,
+        // and the bands.
         const bool known = b.colour == kNivo || b.colour == Rgb8{48, 54, 40} ||
                            b.colour == Rgb8{44, 44, 42} || b.colour == Rgb8{52, 66, 76} ||
-                           b.colour == Rgb8{98, 68, 42} || b.colour == kSpinnerColour;
+                           b.colour == Rgb8{98, 68, 42} || b.colour == kSpinnerColour || band(b);
         CHECK(known);
+        if (!b.detail) {
+            structure.push_back(b);
+        }
     }
-    // From above, nearly all of it is NIVO.
+    // The bands are paint, off the damage wireframe.
+    CHECK(top_wireframe(m).size() == top_wireframe(structure).size());
+    // From above, most of it is NIVO.
     const Sprite s =
         render_model(m, Pose{30.0f, 0.0f, 0.0f}, kBomberCell, kBomberCell, 48.0f, 48.0f);
     int drawn = 0;
@@ -1168,22 +1240,23 @@ TEST_CASE("The Heyford is NIVO all over, no markings, with the game's red spinne
             nivo += m[static_cast<std::size_t>(block)].colour == kNivo ? 1 : 0;
         }
     }
-    CHECK(nivo * 10 > drawn * 8);
+    CHECK(nivo * 10 > drawn * 7);
 }
 
 TEST_CASE("The Blenheim I: Dark Earth and Dark Green above, Night below and a third of the way up "
-          "its sides, no markings") {
+          "its sides, with the UK's bands") {
     const auto m = plane_model(ModelId::Blenheim);
     std::vector<Block> structure;
     for (const Block& b : m) {
-        CHECK((!bright(b.colour) || b.colour == kSpinnerColour));
+        CHECK((!bright(b.colour) || b.colour == kSpinnerColour || band(b)));
         if (!b.detail) {
             structure.push_back(b);
         }
     }
-    // The undersides' plates and the lower third are paint, off the damage wireframe.
+    // The undersides' plates, the lower third and the bands are paint, off the damage wireframe.
     CHECK(top_wireframe(m).size() == top_wireframe(structure).size());
-    // From above each wing shows the two colours; upside down, each is mostly Night.
+    // From above each wing shows the two colours besides its bands; upside down, each is mostly
+    // Night.
     const Sprite above = render_model(m, Pose{}, kBomberCell, kBomberCell, 48.0f, 48.0f);
     const Sprite below =
         render_model(m, Pose{0.0f, 0.0f, 180.0f}, kBomberCell, kBomberCell, 48.0f, 48.0f);
@@ -1193,8 +1266,9 @@ TEST_CASE("The Blenheim I: Dark Earth and Dark Green above, Night below and a th
         int under = 0;
         int drawn = 0;
         for (const auto block : above.block) {
-            if (block >= 0 && m[static_cast<std::size_t>(block)].part == wing) {
-                const Rgb8 c = m[static_cast<std::size_t>(block)].colour;
+            const Block* b = block >= 0 ? &m[static_cast<std::size_t>(block)] : nullptr;
+            if (b != nullptr && b->part == wing && !band(*b)) {
+                const Rgb8 c = b->colour;
                 CHECK_FALSE(night(c));
                 if (std::none_of(camo.begin(), camo.end(), [c](Rgb8 k) { return k == c; })) {
                     camo.push_back(c);
@@ -1211,8 +1285,8 @@ TEST_CASE("The Blenheim I: Dark Earth and Dark Green above, Night below and a th
         // (Its wing is thick: from 30 degrees its edges show too.)
         CHECK(under * 5 > drawn * 3);
     }
-    // From the side, at y -6 on the rear fuselage (its belly at z -0.8, its top at 2.1): Night
-    // low down, Dark Earth higher up.
+    // From the side, at y -7.5 on the rear fuselage behind the bands (its belly at z -0.6, its top
+    // at 2.1): Night low down, Dark Earth higher up.
     const Sprite side = render_ortho(m, OrthoView::Side, 400, 200, 200, 100, 8);
     const auto colour_at = [&](float y, float z) {
         const int block = side.block_at(200 - static_cast<int>(std::lround(y * 8.0f)),
@@ -1220,6 +1294,6 @@ TEST_CASE("The Blenheim I: Dark Earth and Dark Green above, Night below and a th
         REQUIRE(block >= 0);
         return m[static_cast<std::size_t>(block)].colour;
     };
-    CHECK(night(colour_at(-6.0f, -0.5f)));
-    CHECK(colour_at(-6.0f, 1.2f) == kDarkEarth);
+    CHECK(night(colour_at(-7.5f, -0.35f)));
+    CHECK(colour_at(-7.5f, 1.2f) == kDarkEarth);
 }

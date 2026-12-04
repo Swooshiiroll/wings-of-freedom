@@ -83,7 +83,8 @@ struct Block {
 
 // The UK's bombers (#250), each built from its reference drawing at 1.3 ft per u
 // (design/planes/<id>.md), with no national markings: the Handley Page Heyford biplane in NIVO
-// dark grey-green, and the Bristol Blenheim I in Dark Earth and Dark Green over Night.
+// dark grey-green, and the Bristol Blenheim I in Dark Earth and Dark Green over Night, both with
+// the UK's red, white and blue bands across the wings and round the rear fuselage.
 [[nodiscard]] std::vector<Block> heyford_model();
 [[nodiscard]] std::vector<Block> blenheim_model();
 
