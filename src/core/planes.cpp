@@ -474,13 +474,382 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      200.0f,
      2.0f,
      15000.0f},
+    // Messerschmitt Bf 109E-3, German fighter, 1939 (the hangar's 1931-39 page), as flown in the
+    // summer of 1940 (DB 601A, no armour plate): two synchronised 7.92 mm MG 17s over the engine,
+    // 1,000 rounds each, and a 20 mm MG FF in each wing with its 60-round drum; no bombs; flaps
+    // from the factory (design/planes/bf109e3.md, owner 2026-12-04).
+    {"bf109e3",
+     "Messerschmitt Bf 109E-3",
+     Nation::Germany,
+     Role::Fighter,
+     1939,
+     345.0f,
+     2840.0f,
+     72.0f, // est.: the measured 81 mph clean less the game's 11% for its factory flaps
+     21.0f,
+     1.5f,
+     60.0f,
+     1,
+     {{{Calibre::Rifle, 1000.0f, 1000, -0.27f, Mount::Fixed},
+       {Calibre::Rifle, 1000.0f, 1000, 0.27f, Mount::Fixed},
+       {Calibre::Cannon20, 520.0f, 60, -5.38f, Mount::Fixed},
+       {Calibre::Cannon20, 520.0f, 60, 5.38f, Mount::Fixed}}},
+     4,
+     0.0f,
+     0,
+     40.0f,
+     40.0f,
+     60.0f,
+     30.0f,
+     ModelId::Bf109E},
+    // Messerschmitt Bf 109F-4, German fighter, 1941, as delivered in 1941 (DB 601E held to 1.3 ata;
+    // the 1942 full rating is its engine upgrade): a 20 mm MG 151/20 through the propeller hub,
+    // 200 rounds, and two synchronised MG 17s, 500 rounds each; no bombs; flaps from the factory
+    // (design/planes/bf109f4.md, owner 2026-12-04).
+    {"bf109f4",
+     "Messerschmitt Bf 109F-4",
+     Nation::Germany,
+     Role::Fighter,
+     1941,
+     395.0f,
+     3650.0f,
+     77.0f, // est.: the E-3's method, with its factory flaps
+     21.0f,
+     1.5f,
+     60.0f,
+     1,
+     {{{Calibre::Cannon20, 700.0f, 200, 0.0f, Mount::Fixed},
+       {Calibre::Rifle, 1000.0f, 500, -0.28f, Mount::Fixed},
+       {Calibre::Rifle, 1000.0f, 500, 0.28f, Mount::Fixed}}},
+     3,
+     0.0f,
+     0,
+     40.0f,
+     40.0f,
+     60.0f,
+     30.0f,
+     ModelId::Bf109F},
+    // Focke-Wulf Fw 190A-3, German fighter, 1942, de-rated as measured in mid-1942 (full power is
+    // its engine upgrade): six guns in four entries, each gun type at its own rate and rounds: the
+    // two synchronised MG 17s as a pair (900 rounds each), the two MG 151/20s in the wing roots as
+    // a pair (250 each), and each outer MG FF alone with its 60-round drum; no bombs; flaps from
+    // the factory (design/planes/fw190a3.md, owner 2026-12-04).
+    {"fw190a3",
+     "Focke-Wulf Fw 190A-3",
+     Nation::Germany,
+     Role::Fighter,
+     1942,
+     375.0f,
+     3050.0f,
+     105.0f, // measured, gear and flaps down
+     21.0f,
+     1.7f,
+     60.0f,
+     1,
+     {{{Calibre::Rifle, 2000.0f, 1800, 0.0f, Mount::Fixed, 2},
+       {Calibre::Cannon20, 1400.0f, 500, 0.0f, Mount::Fixed, 2},
+       {Calibre::Cannon20, 520.0f, 60, -6.2f, Mount::Fixed},
+       {Calibre::Cannon20, 520.0f, 60, 6.2f, Mount::Fixed}}},
+     4,
+     0.0f,
+     0,
+     40.0f,
+     40.0f,
+     60.0f,
+     30.0f,
+     ModelId::Fw190},
+    // Germany's fighters of 1940-42, the second batch (#246, design/planes/<id>.md, owner
+    // 2026-12-04).
+    // Messerschmitt Bf 110C, German twin fighter, 1940, as the C-4 of summer 1940 without its crew
+    // armour (its upgrade): two DB 601A; four MG 17s in the upper nose as two pairs, each twice one
+    // gun's 1,200 rounds a minute and 1,000 rounds; the two MG FF under them as one pair, 2 x 530
+    // rounds a minute and 2 x 180 rounds; the radio operator's MG 15 aft. No bombs; flaps from the
+    // factory. Hit size by its area against the P-36A, and a fighter's HP times that, each engine
+    // a fighter's.
+    {"bf110c",
+     "Messerschmitt Bf 110C",
+     Nation::Germany,
+     Role::Fighter,
+     1940,
+     336.0f,
+     2165.0f,
+     80.0f, // est., with its factory flaps
+     22.0f, // est.
+     3.1f,  // est.
+     60.0f,
+     2,
+     {{{Calibre::Rifle, 2400.0f, 2000, -0.4f, Mount::Fixed, 2},
+       {Calibre::Rifle, 2400.0f, 2000, 0.4f, Mount::Fixed, 2},
+       {Calibre::Cannon20, 1060.0f, 360, 0.0f, Mount::Fixed, 2},
+       {Calibre::Rifle, 1000.0f, 750, 0.0f, Mount::Dorsal, 1}}},
+     4,
+     0.0f,
+     0,
+     40.0f,
+     56.0f,
+     84.0f,
+     42.0f,
+     ModelId::Bf110,
+     0.0f,
+     1.4f,
+     0.0f,
+     0.0f,
+     false,
+     false,
+     PanelKind::PreWar,
+     0.0f,
+     60.0f, // its MG 15's arc, est. (no source; the twin fins block it), level or above
+     90.0f,
+     0.0f},
+    // Junkers Ju 87D-1, German attack plane, 1942, flown as a fighter: an MG 17 in each wing at
+    // 1,200 rounds a minute, 1,000 rounds each (est.); the radio operator's MG 81Z twin gun aft,
+    // 3,000 rounds a minute for the pair, 2,000 rounds; one SC 500 (500 kg); flaps from the
+    // factory; a fighter's hit size and HP; the game's ceiling.
+    {"ju87d",
+     "Junkers Ju 87D",
+     Nation::Germany,
+     Role::Fighter,
+     1942,
+     255.0f,
+     1500.0f, // est.
+     76.0f,   // est., with its factory flaps
+     22.0f,   // est.
+     2.25f,
+     60.0f,
+     1,
+     {{{Calibre::Rifle, 1200.0f, 1000, -5.0f, Mount::Fixed, 1},
+       {Calibre::Rifle, 1200.0f, 1000, 5.0f, Mount::Fixed, 1},
+       {Calibre::Rifle, 3000.0f, 2000, 0.0f, Mount::Dorsal, 2}}},
+     3,
+     1102.0f, // 500 kg
+     1,
+     40.0f,
+     40.0f,
+     60.0f,
+     30.0f,
+     ModelId::Ju87,
+     0.0f,
+     1.0f,
+     0.0f,
+     0.0f,
+     false,
+     false,
+     PanelKind::PreWar,
+     335.0f, // the speed its dive brakes hold (Eric Brown; owner, J1)
+     45.0f,  // the GSL-K 81's arc each side, up 60 and down 15 (NII VVS)
+     60.0f,
+     15.0f,
+     true},
+    // The US fighters of 1940-42 (#246, design/planes/<id>.md, owner 2026-12-04), each with flaps
+    // from the factory.
+    // Curtiss P-40B, US fighter, 1941: two synchronised .50s in the cowling, 380 rounds each, and
+    // two .30s in each wing as a pair, each pair twice one gun's 1,200 rounds a minute and 500
+    // rounds; no bombs.
+    {"p40b",
+     "Curtiss P-40B",
+     Nation::US,
+     Role::Fighter,
+     1941,
+     352.0f,
+     2860.0f,
+     73.0f, // with its factory flaps
+     18.0f,
+     2.7f,
+     60.0f,
+     1,
+     {{{Calibre::Heavy, 600.0f, 380, -0.35f, Mount::Fixed, 1},
+       {Calibre::Heavy, 600.0f, 380, 0.35f, Mount::Fixed, 1},
+       {Calibre::Rifle, 2400.0f, 1000, -5.3f, Mount::Fixed, 2},
+       {Calibre::Rifle, 2400.0f, 1000, 5.3f, Mount::Fixed, 2}}},
+     4,
+     0.0f,
+     0,
+     40.0f,
+     40.0f,
+     60.0f,
+     30.0f,
+     ModelId::P40},
+    // Curtiss P-40E Warhawk, US fighter, 1941: six .50s in the wings, 235 rounds each at 800 a
+    // minute, as each wing's inner pair and its outer gun; no bombs. Its armour came from the
+    // factory too.
+    {"p40e",
+     "Curtiss P-40E Warhawk",
+     Nation::US,
+     Role::Fighter,
+     1941,
+     362.0f,
+     2400.0f,
+     80.0f, // with its factory flaps
+     20.0f,
+     2.3f,
+     60.0f,
+     1,
+     {{{Calibre::Heavy, 1600.0f, 470, -5.18f, Mount::Fixed, 2},
+       {Calibre::Heavy, 1600.0f, 470, 5.18f, Mount::Fixed, 2},
+       {Calibre::Heavy, 800.0f, 235, -6.09f, Mount::Fixed, 1},
+       {Calibre::Heavy, 800.0f, 235, 6.09f, Mount::Fixed, 1}}},
+     4,
+     0.0f,
+     0,
+     40.0f,
+     40.0f,
+     60.0f,
+     30.0f,
+     ModelId::P40E},
+    // Grumman F4F-4 Wildcat, US Navy fighter, 1942, flown from the land base like every fighter
+    // until naval missions: six .50s in the outer wings, 240 rounds each at 800 a minute, as each
+    // wing's inner pair and its outer gun; no bombs. Its armour came from the factory too.
+    {"f4f4",
+     "Grumman F4F-4 Wildcat",
+     Nation::US,
+     Role::Fighter,
+     1942,
+     318.0f,
+     1820.0f,
+     81.0f, // with its factory flaps
+     18.0f,
+     4.8f,
+     60.0f,
+     1,
+     {{{Calibre::Heavy, 1600.0f, 480, -5.3f, Mount::Fixed, 2},
+       {Calibre::Heavy, 1600.0f, 480, 5.3f, Mount::Fixed, 2},
+       {Calibre::Heavy, 800.0f, 240, -7.8f, Mount::Fixed, 1},
+       {Calibre::Heavy, 800.0f, 240, 7.8f, Mount::Fixed, 1}}},
+     4,
+     0.0f,
+     0,
+     40.0f,
+     40.0f,
+     60.0f,
+     30.0f,
+     ModelId::Wildcat},
+    // Lockheed P-38F Lightning, US twin-engined fighter, 1942, the P-38F-1 standard: one 20 mm
+    // Hispano (150 rounds, 650 a minute) and four .50s (500 rounds each, 850 a minute) as two
+    // pairs, all in the nose; no bombs. Hit size and HP by area (owner, C1): 1.35 times a fighter's
+    // airframe, a fighter's engine each. Its armour came from the factory too.
+    {"p38f",
+     "Lockheed P-38F Lightning",
+     Nation::US,
+     Role::Fighter,
+     1942,
+     395.0f,
+     3000.0f,
+     100.0f, // the clean 112 less the factory flaps' 11%
+     21.0f,
+     4.1f,
+     60.0f,
+     2,
+     {{{Calibre::Cannon20, 650.0f, 150, 0.0f, Mount::Fixed, 1},
+       {Calibre::Heavy, 1700.0f, 1000, -0.56f, Mount::Fixed, 2},
+       {Calibre::Heavy, 1700.0f, 1000, 0.56f, Mount::Fixed, 2}}},
+     3,
+     0.0f,
+     0,
+     40.0f,
+     54.0f,
+     81.0f,
+     40.5f,
+     ModelId::P38,
+     0.0f,
+     1.35f},
+    // The UK's fighters of 1940-42 (#246, design/planes/<id>.md, owner 2026-12-04).
+    // Bristol Beaufighter IF, UK twin fighter, 1940, the day fighter without radar: four 20 mm
+    // Hispanos in the nose with their 60-round drums (two pairs), six Brownings in the wings, four
+    // in the starboard wing and two in the port; no rear gun, no bombs; flaps from the factory. A
+    // fighter's HP times 1.5 (its hit size), each engine a fighter's.
+    {"beaufighter1",
+     "Bristol Beaufighter I",
+     Nation::UK,
+     Role::Fighter,
+     1940,
+     323.0f,
+     1850.0f,
+     78.0f, // with its factory flaps (est.)
+     24.0f,
+     6.4f,
+     60.0f,
+     2,
+     {{{Calibre::Cannon20, 1300.0f, 120, -1.13f, Mount::Fixed, 2},
+       {Calibre::Cannon20, 1300.0f, 120, 1.13f, Mount::Fixed, 2},
+       {Calibre::Rifle, 4600.0f, 4000, 13.74f, Mount::Fixed, 4},
+       {Calibre::Rifle, 2300.0f, 2000, -13.36f, Mount::Fixed, 2}}},
+     4,
+     0.0f,
+     0,
+     40.0f,
+     60.0f,
+     90.0f,
+     45.0f,
+     ModelId::Beaufighter,
+     0.0f,
+     1.5f},
+    // Hawker Hurricane IIc, UK fighter, 1941, as its data sheet of August 1941 has it (Merlin XX):
+    // four 20 mm Hispanos in the wings, one an entry, 90 rounds each; no bombs; flaps from the
+    // factory.
+    {"hurricane2c",
+     "Hawker Hurricane IIc",
+     Nation::UK,
+     Role::Fighter,
+     1941,
+     327.0f,
+     2490.0f,
+     71.0f, // with its factory flaps (est.)
+     18.0f,
+     2.2f,
+     60.0f,
+     1,
+     {{{Calibre::Cannon20, 650.0f, 90, -4.7f, Mount::Fixed, 1},
+       {Calibre::Cannon20, 650.0f, 90, 4.7f, Mount::Fixed, 1},
+       {Calibre::Cannon20, 650.0f, 90, -6.3f, Mount::Fixed, 1},
+       {Calibre::Cannon20, 650.0f, 90, 6.3f, Mount::Fixed, 1}}},
+     4,
+     0.0f,
+     0,
+     40.0f,
+     40.0f,
+     60.0f,
+     30.0f,
+     ModelId::Hurricane2c},
+    // Supermarine Spitfire Vb, UK fighter, 1941, as A&AEE tried W3134 (Merlin 45, +9 lb): the B
+    // wing's two 20 mm Hispanos with their 60-round drums and four Brownings as two pairs, 350
+    // rounds a gun; no bombs; flaps from the factory.
+    {"spitfire5b",
+     "Supermarine Spitfire Vb",
+     Nation::UK,
+     Role::Fighter,
+     1941,
+     371.0f,
+     3250.0f,
+     65.0f, // with its factory flaps (est.)
+     17.0f,
+     1.5f,
+     60.0f,
+     1,
+     {{{Calibre::Cannon20, 650.0f, 60, -5.2f, Mount::Fixed, 1},
+       {Calibre::Cannon20, 650.0f, 60, 5.2f, Mount::Fixed, 1},
+       {Calibre::Rifle, 2300.0f, 700, -8.7f, Mount::Fixed, 2},
+       {Calibre::Rifle, 2300.0f, 700, 8.7f, Mount::Fixed, 2}}},
+     4,
+     0.0f,
+     0,
+     40.0f,
+     40.0f,
+     60.0f,
+     30.0f,
+     ModelId::Spitfire5b},
 }};
 
 // The lines (design/aircraft_roster.md), in order of the year each plane entered service.
-constexpr std::array<PlaneId, 3> kUsLine{PlaneId::P12E, PlaneId::P26A, PlaneId::P36A};
-constexpr std::array<PlaneId, 3> kGermanLine{PlaneId::Ar65E, PlaneId::He51B, PlaneId::Bf109B};
-constexpr std::array<PlaneId, 5> kUkLine{PlaneId::Fury1, PlaneId::Gauntlet2, PlaneId::Gladiator1,
-                                         PlaneId::Hurricane1, PlaneId::Spitfire1};
+// With the fighters of 1940-42 (#246): the US's P-40B, P-40E, F4F-4 and P-38F; Germany's Bf 109E-3,
+// Bf 110C, Bf 109F-4, Fw 190A-3 and Ju 87D; the UK's Beaufighter I, Hurricane IIc and Spitfire Vb.
+constexpr std::array<PlaneId, 7> kUsLine{PlaneId::P12E, PlaneId::P26A, PlaneId::P36A, PlaneId::P40B,
+                                         PlaneId::P40E, PlaneId::F4F4, PlaneId::P38F};
+constexpr std::array<PlaneId, 8> kGermanLine{PlaneId::Ar65E,   PlaneId::He51B,  PlaneId::Bf109B,
+                                             PlaneId::Bf109E3, PlaneId::Bf110C, PlaneId::Bf109F4,
+                                             PlaneId::Fw190A3, PlaneId::Ju87D};
+constexpr std::array<PlaneId, 8> kUkLine{
+    PlaneId::Fury1,     PlaneId::Gauntlet2,    PlaneId::Gladiator1,  PlaneId::Hurricane1,
+    PlaneId::Spitfire1, PlaneId::Beaufighter1, PlaneId::Hurricane2c, PlaneId::Spitfire5b};
 static_assert(kUsLine.size() <= kMaxLine && kGermanLine.size() <= kMaxLine &&
               kUkLine.size() <= kMaxLine);
 constexpr std::array<PlaneId, 2> kUsBombers{PlaneId::B6A, PlaneId::B10B};
@@ -533,6 +902,8 @@ const char* calibre_name(Calibre c) noexcept {
         return ".50";
     case Calibre::Cannon20:
         return "20mm";
+    case Calibre::Cannon40:
+        return "40mm";
     }
     return "?";
 }
@@ -546,7 +917,15 @@ const PlaneType& plane_type(int index) noexcept {
 }
 
 std::string_view model_name(PlaneId id) noexcept {
-    const std::string_view name = plane_type(id).name;
+    std::string_view name = plane_type(id).name;
+    // Nicknames the short name leaves off (#246): "P-40E", not "P-40E Warhawk".
+    for (const std::string_view nickname :
+         {std::string_view{" Warhawk"}, std::string_view{" Wildcat"},
+          std::string_view{" Lightning"}}) {
+        if (name.ends_with(nickname)) {
+            name.remove_suffix(nickname.size());
+        }
+    }
     for (const std::string_view maker :
          {std::string_view{"Handley Page "}, std::string_view{"Lockheed Martin "}}) {
         if (name.starts_with(maker)) {

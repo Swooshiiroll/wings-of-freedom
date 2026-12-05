@@ -80,6 +80,38 @@ held the plane also **rolls twice as fast**, so hard left to hard right takes ab
 (`flight.maneuver_roll`). A stalled wing can't. Without a turn Space only quickens the levelling
 out; climbing and diving are unchanged, and only players do it (`flight.tight_*`).
 
+**Dive brakes** (owner, 2026-12-04, #246; the Ju 87D and any later plane that had them): with the
+nose **20° or more down**, holding Space **locks the dive angle** and opens the brakes, which hold
+the plane's **real brake-limited dive speed** instead of building to the dive limit. You can still
+**bank and turn** to line up on a target; letting go of Space gives the nose back and closes the
+brakes. With the nose less than 20° down Space is the usual Maneuver. There's no lamp: the held
+nose and the steady speed show it.
+
+**Your rear gunner** (owner, 2026-12-04, #246; the Bf 110C and Ju 87D): an upgrade, its own
+REAR GUNNER row on planes that carried one, at its own price; without it the rear gun stays silent.
+Bought, it fires on its own like a bomber's dorsal gunner (Bombers, below): its arc behind, short
+bursts, wounds and knock-out, its share of hits from behind. It aims at a fixed middling skill,
+whatever the enemy-aim setting or the wave, and its kills are yours, with their points.
+
+- **Its arc is its plane's real one** (owner, C3; `PlaneType::gunner_arc_deg`, up and down):
+  the **Ju 87D** fires within **45°** either side of the tail, from **15°** below level to **60°**
+  above; the **Bf 110C** within **60°** either side (est., its twin fins block the rest), level or
+  above. Within 5 u above or below counts as level (`gunner.level_u`), as for the bombers. The
+  same arc serves an enemy's or an escort's Bf 110C and Ju 87D.
+- **What it fires at:** the nearest **enemy** plane in its arc within **160 u**
+  (`gunner.range_u`), in the bombers' bursts (`gunner.burst_s`, `gunner.pause_s`). Never your
+  side: your escort's planes and other players' (co-op). It holds fire rather than hit another
+  player in the way; your escort is no reason to, as your rounds pass through it.
+- **Aim:** halfway between the enemy's first and best (`ai.aim_error_first_deg` and
+  `aim_error_best_deg`, `ai.reaction_first_s` and `reaction_best_s`): off by up to **5°**, looking
+  again every **0.325 s**. Worked out from those keys, with no key of its own. It leads its target
+  as every gunner does (Bombers, below).
+- **Kills:** its rounds are yours, so what it shoots down counts as your kill, with its points,
+  in your chain, as if your own guns had fired.
+- **Wounds:** it takes **8%** of hits from behind, out of the fuselage's share, as a bomber's
+  dorsal gunner does, and **3 wounds** (5 damage each) knock it out; then it stops firing.
+- Each player's plane keeps its own gunner, so co-op players each have theirs.
+
 ## Controls
 
 Keyboard first. Every action can be rebound in the controls menu, and bindings are saved.
@@ -477,6 +509,10 @@ then flak.
   - After a pass it flies clear for **1.5 s**, level. A plane on its tail it turns against.
 - **A kill** is an enemy that goes down after you have damaged it, or after a collision: rammed by
   you, or two enemies running into each other, which counts for both (owner, 2026-11-29).
+- **Their rear gunners** (owner, C4, 2026-12-05): an enemy Bf 110C's or Ju 87D's rear gunner
+  fires at you, or your escort, as a bomber's gunner does, in its plane's own arc (Your rear
+  gunner, above), aiming as well as **its own pilot**: sharper wave by wave, and cold on the
+  practice range when the enemy holds fire. Your escort's rear gunners fire only at the enemy.
 
 ### Bombers
 
@@ -505,10 +541,18 @@ fighters can catch them (owner, 2026-11-27).
 - **Two engines** (losing one halves the power). They're **bigger marks**: rounds and rams reach
   twice a fighter's distance.
 - **Up to three gunners** (nose, dorsal, ventral: the Blenheim I has only the dorsal one), with the
-  bomber's real guns and rate, fire at any
-  player within **160 u** in their arcs, in **short bursts** (0.6 s on, 0.6 s off). They follow
+  bomber's real guns and rate, fire at the nearest
+  plane of the other side (you, or your escort) within **160 u** in their arcs, in **short bursts**
+  (0.6 s on, 0.6 s off). They follow
   your enemy aim setting and sharpen with later waves. They hold fire rather than hit their own
   side.
+  - **They lead properly** (owner, 2026-12-05; every gunner, a fighter's rear gunner too, on both
+    sides): their rounds carry their own plane's motion, as the pilot's rounds do, and they aim
+    where the target will be when a round gets there, from its seen motion, climb or dive
+    included, and the round's real time of flight to that point. With no aim error a steady
+    target behind and above, below, crossing, climbing or diving is hit under the Strict height
+    rule as well as Forgiving; their misses come from their aim error and from looking again only
+    every so often.
   - **Nose:** forward, ±60° of the nose.
   - **Dorsal:** behind and level or above, ±120° of the tail.
   - **Ventral:** behind and level or below, ±60° of the tail.
@@ -577,6 +621,40 @@ The enemy nation's real guns (`planes.md`; owner, 2026-11-27).
   or **lower**, for the nearest of them. No numbers.
 - A plane **shot down** loses its arrow and bracket at once, while it is still falling (owner,
   2026-11-29).
+
+### Enemy attack planes
+
+The Ju 87D, and any later plane marked as an attack plane (`PlaneType::attacker`; owner,
+2026-12-05, #246). It comes as one of a wave's fighters, from the same sides and in the same
+count, taking one of the 6 places.
+
+- **It makes for your base**, as a raiding bomber does: straight for the middle of the south edge,
+  at the speed it came in at (80% of its top speed), evading what it could run into as every enemy
+  does (#227). Its rear gunner fires as any enemy's (Fighters, above).
+- **At its real bombing height** (owner, 2026-12-05): it climbs or dives on the way to its run
+  height, **10,000 ft** (200 u, `ai.attack_height_u`), the height Ju 87s came in at before their
+  dive, not where they released (`planes/ju87d.md`, Approach height). Alfred Price, from three
+  Stuka pilots' accounts: "On the way to the target these aircraft typically flew at altitudes
+  around 3,000 metres (about 10,000 feet)", then an 80° dive of about 15 s to a release about
+  700 m above the ground (*Air Power Review* vol. 3 no. 4). Other figures: 12,000 ft (Ju 87Bs in
+  a 1939 exercise), 4,000 m, 13,100 ft (StG 2 at Stalingrad, 1942, in Hozzel's account), and
+  4,600 m, 15,100 ft (Wikipedia's dive procedure). A climb eases off rather than slow it below 85%
+  of its run speed.
+- **Provoked, it breaks off to dogfight:** when a round of yours or your escort's hits it (not a
+  bomb's blast; owner, 2026-12-05), or you or your escort come within **350 u**
+  (`ai.attack_break_u`, the distance inside which every enemy fighter turns and fights, and inside
+  your guns' reach, so a careful approach from behind still gets the first burst). Flak's and the
+  enemy's own rounds don't count.
+- **Once provoked it fights to the end**, like any of the wave's fighters, and never goes back to
+  its run.
+- **One that reaches your base counts exactly as a bomber reaching it:** the same "Bomber reached
+  your base" notice, the same count in the run summary, and the same time added to a closed
+  runway. Then it's gone, as a bomber is.
+- **Shooting one down is worth a bomber's 250 points**, wherever kills are scored: in your chain,
+  and your escort's share. It counts as a **bomber** in the run summary's tally too (owner,
+  2026-12-05).
+- **Only as a wave's fighter:** escorting a raid, or as your escort, it escorts as any fighter
+  does; on the practice range it fights like the range's other fighters (there is no base there).
 
 ## HUD
 
@@ -672,8 +750,9 @@ The enemy nation's real guns (`planes.md`; owner, 2026-11-27).
 - `--layout-preview FILE --layout PATH`: saves a map layout's annotated map (`map_layout.md`) and
   exits, or lists the layout file's mistakes by line; `--preview-scale U` sets its u per pixel (32)
   (#202).
-- `--plane ID` (p12e, p26a, p36a, ar65, he51b, bf109b, fury1, gauntlet2, gladiator1, hurricane1,
-  spitfire1) flies it at once, without the hangar;
+- `--plane ID` (p12e, p26a, p36a, p40b, p40e, f4f4, p38f, ar65, he51b, bf109b, bf109e3, bf110c,
+  bf109f4, fw190a3, ju87d, fury1, gauntlet2, gladiator1, hurricane1, spitfire1, beaufighter1,
+  hurricane2c, spitfire5b) flies it at once, without the hangar;
   `--nation us|de|uk` sets the nation.
 - `--upgrades LIST`, `--points N`, `--unlock-all`: see `aircraft_tree.md`. Nothing is saved.
 - **`tuning.txt` format:** the file starts with `format = 9`. A file of an older format is renamed

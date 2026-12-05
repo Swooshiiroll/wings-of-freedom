@@ -67,7 +67,11 @@ struct Tuning {
 // sites', on their own branches. 31: long lines of planes (price.step_growth). 32 (#198): enemies
 // look 1.5 s ahead within 60 u, rookies see half of it (ai.avoid_s, ai.avoid_u, ai.avoid_*_frac),
 // and they climb or dive 30° out of the way (ai.escape_pitch_deg).
-inline constexpr int kTuningFormat = 32;
+// 33: the fighters of 1940-42 (#246): the enemy climbs its line every 3 waves (wave.tier_every),
+// dive brakes (flight.dive_brake_*), the rear gunner's price (price.gunner), the 40 mm calibre
+// (calibre.cannon40.*), and enemy attack planes, which break off their run to fight within
+// ai.attack_break_u and fly it at ai.attack_height_u (ai.attack_climb_*).
+inline constexpr int kTuningFormat = 33;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.

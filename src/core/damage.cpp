@@ -299,6 +299,22 @@ namespace {
     return right && b.damage.engines > 1 ? Part::Engine2 : Part::Engine;
 }
 
+// A lost wing takes its engine with it, on a twin whose engines are out on the wings (owner,
+// 2026-12-05): that engine is gone, its fire and smoke with it, and it can't catch again.
+void lose_wing_engine(Body& b, bool right, const DamageParams& d) noexcept {
+    Damage& m = b.damage;
+    if (m.engines < 2 || d.engines_inboard) {
+        return;
+    }
+    const std::size_t i = right ? 1 : 0;
+    (right ? m.engine2 : m.engine) = 0.0f;
+    m.burning[i] = false;
+    m.burn_s[i] = 0.0f;
+    if (m.engine <= 0.0f && m.engine2 <= 0.0f) {
+        b.engine_on = false;
+    }
+}
+
 // Which of the weights a number below their total falls in.
 template <std::size_t N>
 [[nodiscard]] std::size_t drawn(const std::array<int, N>& w, Rng& rng) noexcept {
@@ -426,12 +442,14 @@ void apply_hit(Body& b, Part p, float damage, const DamageParams& d) noexcept {
     case Part::LeftWing:
         m.left_wing = std::max(0.0f, m.left_wing - damage);
         if (m.left_wing <= 0.0f) {
+            lose_wing_engine(b, false, d);
             go_down(b, Fall::Wing, Outcome::ShotDown, -1.0f);
         }
         break;
     case Part::RightWing:
         m.right_wing = std::max(0.0f, m.right_wing - damage);
         if (m.right_wing <= 0.0f) {
+            lose_wing_engine(b, true, d);
             go_down(b, Fall::Wing, Outcome::ShotDown, 1.0f);
         }
         break;

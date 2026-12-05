@@ -24,9 +24,10 @@ enum class Role : std::uint8_t { Fighter, Bomber };
 enum class PanelKind : std::uint8_t { PreWar, Jet };
 
 // Gun calibres, which set the damage a hit does (WeaponParams::calibres).
-enum class Calibre : std::uint8_t { Rifle, Heavy, Cannon20 }; // .30 / 7.92 mm, .50 / 12.7 mm, 20 mm
-inline constexpr int kCalibres = 3;
-[[nodiscard]] const char* calibre_name(Calibre c) noexcept; // ".30", ".50", "20mm"
+// .30 / 7.92 mm, .50 / 12.7 mm, 20 mm, and the Hurricane IID's 40 mm (#246).
+enum class Calibre : std::uint8_t { Rifle, Heavy, Cannon20, Cannon40 };
+inline constexpr int kCalibres = 4;
+[[nodiscard]] const char* calibre_name(Calibre c) noexcept; // ".30", ".50", "20mm", "40mm"
 
 // Where a gun is: fixed, firing along the nose (the pilot's), or a gunner's position.
 enum class Mount : std::uint8_t { Fixed, Nose, Dorsal, Ventral };
@@ -40,6 +41,7 @@ struct GunSpec {
     // The real guns this entry stands for: an eight-gun fighter is four pairs, each at twice the
     // rate and rounds of one gun (owner, #250). Only the hangar's count reads it.
     int barrels = 1;
+    bool tracer = false; // every round a tracer (the Hurricane IID's aiming Brownings)
 
     friend constexpr bool operator==(const GunSpec&, const GunSpec&) = default;
 };
@@ -64,9 +66,25 @@ enum class ModelId : std::uint8_t {
     Hurricane,
     Spitfire,
     Heyford,
-    Blenheim
+    Blenheim,
+    // Germany's fighters of 1939-42 (#246).
+    Bf109E,
+    Bf109F,
+    Fw190,
+    // Germany's fighters of 1940-42, the second batch (#246): the Bf 110C and the Ju 87D.
+    Bf110,
+    Ju87,
+    // The US fighters of 1940-42 (#246).
+    P40,
+    P40E,
+    Wildcat,
+    P38,
+    // The UK's fighters of 1940-42 (#246).
+    Beaufighter,
+    Hurricane2c,
+    Spitfire5b
 };
-inline constexpr int kModels = 18;
+inline constexpr int kModels = 30;
 
 // The planes in the roster, in order (Body::type).
 enum class PlaneId : std::uint8_t {
@@ -89,9 +107,26 @@ enum class PlaneId : std::uint8_t {
     Spitfire1,
     // The UK's bombers (#250): the Heyford, then the Blenheim I.
     Heyford,
-    Blenheim1
+    Blenheim1,
+    // Germany's fighters of 1939-42 (#246): the Bf 109E-3, Bf 109F-4 and Fw 190A-3.
+    Bf109E3,
+    Bf109F4,
+    Fw190A3,
+    // Germany's fighters of 1940-42, the second batch (#246): the Bf 110C (a twin) and the Ju 87D
+    // (an attack plane).
+    Bf110C,
+    Ju87D,
+    // The US fighters of 1940-42 (#246).
+    P40B,
+    P40E,
+    F4F4,
+    P38F,
+    // The UK's fighters of 1940-42 (#246): the Beaufighter I, Hurricane IIc and Spitfire Vb.
+    Beaufighter1,
+    Hurricane2c,
+    Spitfire5b
 };
-inline constexpr int kPlaneTypes = 18;
+inline constexpr int kPlaneTypes = 30;
 
 // One real aircraft: its real stats, and how it's armed, built and drawn.
 struct PlaneType {
@@ -123,6 +158,17 @@ struct PlaneType {
     bool jet = false;         // constant thrust, and no propeller
     bool secret = false;      // outside the tree and the saved files, unlocked by a code
     PanelKind panel = PanelKind::PreWar;
+    // Dive brakes (design/flight.md, Dive brakes): the dive speed they hold, mph; 0: it had none.
+    float dive_brake_mph = 0.0f;
+    // A fighter's rear gunner (design/flight.md, Your rear gunner): its real arc, each side of the
+    // tail, and how far above and below level it can fire, degrees (0 arc: a bomber's dorsal
+    // gunner's, gunner.dorsal_arc_deg, level or above).
+    float gunner_arc_deg = 0.0f;
+    float gunner_up_deg = 90.0f;
+    float gunner_down_deg = 0.0f;
+    // An attack plane (the Ju 87D): as an enemy it makes for your base and is worth a bomber's
+    // points (design/aircraft_roster.md, Phase 3).
+    bool attacker = false;
 };
 
 // The roster: every plane in the game, by PlaneId.

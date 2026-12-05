@@ -142,7 +142,8 @@ TEST_CASE("The next wave recharges the SOS") {
     CHECK_FALSE(w.base.sos_used);
 }
 
-TEST_CASE("The escort is four of your nation's best, from the south, after a wait") {
+TEST_CASE(
+    "The escort is four of your nation's, two steps above yours, from the south, after a wait") {
     const Rules r;
     World w = you(r);
     w.base.closed_s = 60.0f;
@@ -156,7 +157,7 @@ TEST_CASE("The escort is four of your nation's best, from the south, after a wai
         const Body& b = w.bodies[static_cast<std::size_t>(p.body)];
         CHECK(p.friendly);
         CHECK(p.duty == Duty::Cover);
-        CHECK(b.type == static_cast<std::uint8_t>(fighter_line(Nation::US).back()));
+        CHECK(b.type == static_cast<std::uint8_t>(escort_type(PlaneId::P12E))); // the P-36A
         CHECK(b.y < w.bodies[0].y);
     }
 }
@@ -403,8 +404,11 @@ TEST_CASE("Rearming at base fills the bigger ammunition boxes you've fitted") {
 }
 
 TEST_CASE("The Upgrades page and the shop have a row each; Left and Right cycle tiers") {
-    CHECK(menu_rows(MenuPage::Upgrades) == kUpgradeRows + 1);
-    CHECK(menu_rows(MenuPage::Shop) == kUpgradeRows + 1);
+    // REAR GUNNER only for a plane with a rear gunner (#246).
+    CHECK(menu_rows(MenuPage::Upgrades) == kUpgradeRows);
+    CHECK(menu_rows(MenuPage::Shop) == kUpgradeRows);
+    CHECK(menu_rows(MenuPage::Upgrades, false, false, false, true) == kUpgradeRows + 1);
+    CHECK(menu_rows(MenuPage::Shop, false, false, false, true) == kUpgradeRows + 1);
     Menu m;
     Settings s;
     m.page = MenuPage::Upgrades;
@@ -417,4 +421,37 @@ TEST_CASE("The Upgrades page and the shop have a row each; Left and Right cycle 
     CHECK(tiers_fitted(s.range.upgrades, 6) == 1);
     CHECK(menu_click(m, 6, 0, s, -1) == MenuAction::SettingsChanged); // the "<"
     CHECK(tiers_fitted(s.range.upgrades, 6) == 0);
+}
+
+TEST_CASE("At base the shop lists your plane's rows: REAR GUNNER only on a plane with one (#246)") {
+    for (const bool gunner : {false, true}) {
+        CAPTURE(gunner);
+        Menu m;
+        Settings s;
+        // The range plane is the other kind: the base pages must not take their rows from it.
+        s.range.plane = static_cast<int>(gunner ? PlaneId::Bf109E3 : PlaneId::Bf110C);
+        m.home = Nation::Germany;
+        open_base(m, false);
+        m.rear_gunner = gunner; // as fill_shop sets it for the plane you fly
+        menu_input(m, MenuInput::Down, s);
+        REQUIRE(m.row == kBaseShop);
+        menu_input(m, MenuInput::Select, s);
+        REQUIRE(m.page == MenuPage::Shop);
+        CHECK(m.rear_gunner == gunner);
+        CHECK(menu_rows(m.page, m.training, m.preflight, m.foe_choice, m.rear_gunner) ==
+              kUpgradeRows + (gunner ? 1 : 0));
+    }
+    // And nothing can sell a rear gunner to a plane that never had one.
+    NationProgress n{Nation::Germany};
+    n.points = 100000;
+    for (std::size_t i = 0; i < n.planes.size(); ++i) {
+        n.planes[i].owned = true;
+    }
+    const FighterLine line = fighter_line(Nation::Germany);
+    for (std::size_t step = 0; step < line.size(); ++step) {
+        CAPTURE(std::string(plane_type(line[step]).id));
+        const BuyState state =
+            upgrade_state(n, static_cast<int>(step), Upgrade::RearGunner, Prices{});
+        CHECK((state == BuyState::Locked) == !takes_rear_gunner(line[step]));
+    }
 }

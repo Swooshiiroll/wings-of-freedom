@@ -87,6 +87,25 @@ red, white and blue bands round the body and spanwise along the wings, (d) silve
 `paint-spitfire1-banked.png` shows (a) and (a2) banked. The owner's pick combines (a), (a2) and the
 bands, with the wing bands chordwise; then the bands on the fuselage only.
 
+### The wing lowered (#246, owner 2026-12-04, C7)
+
+The reference drawing put the wing **0.6 u too high** on the fuselage: its root's top (-0.22) is the
+root fillet's top line (-0.20). NACA WR L-334's front view and head-on photograph put the wing's
+mid-plane 0.5-0.7 u lower across the whole span, its root's underside at the fuselage's bottom, and
+Marek Cel's side view agrees (`spitfire5b.md`, A correction to the Mk I's drawing). So the wing is
+now **0.6 u lower across the whole span**, the drawing's numbers kept otherwise: the panels from
+-1.63..-0.82 at the root to -0.11..0.39 at the tip (were -1.03..-0.22 and 0.49..0.99), the same
+thickness, outlines and 6° dihedral. The radiator and the oil cooler under it keep their bottoms (z
+-2.47 and, lowered with the wing, -2.05), their tops inside the wing (-1.40 and -1.45). Checked
+against the Vb's reference (the same airframe with the corrected wing) with `--model-views` (scale
+24, half 15): the outlines agree in all three views.
+
+- **The height,** radiator to fin top, stays 6.3 u: the radiator's bottom is the lowest point.
+- **The hit zones and the damage diagram** are worked out from the model seen from above
+  (`core/hitbox.cpp`, `core/wireframe.cpp`), so they follow it and don't change: the wings still
+  reach 14.15 u a side, from y 0.55 to 6.85. Only the sprites change.
+- **The `20 MM CANNON (MK IB)` upgrade stays** (owner, V2).
+
 ## Which Spitfire I
 
 The Mk I changed a lot between its first squadron, No. 19 in August 1938, and the Battle of

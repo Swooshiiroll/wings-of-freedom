@@ -1,6 +1,8 @@
 #include "core/dashboard_art.hpp"
 #include "core/panel_painter.hpp"
+#include "core/pixel_font.hpp"
 
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <filesystem>
@@ -8,6 +10,8 @@
 #include <map>
 #include <sstream>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include <doctest/doctest.h>
 
@@ -287,6 +291,89 @@ TEST_CASE("Up to three ammunition counters are stacked inside their box") {
     }
 }
 
+namespace {
+
+// The tops and heights of the rows of drums down the first drum's left edge.
+std::vector<std::pair<int, int>> drum_rows(const Canvas& c, int x, Colour drum) {
+    std::vector<std::pair<int, int>> rows;
+    for (int y = 0; y < kPanelH / 2; ++y) {
+        if (c.at(x, y) != drum) {
+            continue;
+        }
+        if (rows.empty() || c.at(x, y - 1) != drum) {
+            rows.emplace_back(y, 0);
+        }
+        ++rows.back().second;
+    }
+    return rows;
+}
+
+// What a row of drums reads from the left: each drum's digit matched against the font ('?' for
+// none), on along the row while there is a drum.
+std::string reads(const Canvas& c, const ArtRect& drum, Colour colour, int top, int tall) {
+    std::string out;
+    for (int x = drum.x; c.at(x, top) == colour; x += drum.w + 1) {
+        const int gx = x + (drum.w - kGlyphW) / 2;
+        const int gy = top + (tall - kGlyphH) / 2;
+        char found = '?';
+        for (char d = '0'; d <= '9' && found == '?'; ++d) {
+            bool same = true;
+            for (int row = 0; row < kGlyphH; ++row) {
+                for (int col = 0; col < kGlyphW; ++col) {
+                    const bool ink = c.at(gx + col, gy + row) != colour;
+                    same = same && ink == glyph_pixel(glyph_of(d), col, row);
+                }
+            }
+            found = same ? d : '?';
+        }
+        out += found;
+    }
+    return out;
+}
+
+} // namespace
+
+TEST_CASE("Each ammunition counter reads its rounds on five drums, all inside the box") {
+    Painted p;
+    const Colour drum_colour = p.layout.colour("ammo_drum");
+    const ArtRect box = *p.layout.find("ammo_background");
+    const ArtRect drum = *p.layout.find("ammo_drum");
+    const ArtRect label = *p.layout.find("ammo_label");
+    // The labels end before the first drum; the fifth ends inside the box's rim.
+    CHECK(label.x + label.w <= drum.x);
+    CHECK(drum.x + (kAmmoDrums - 1) * (drum.w + 1) + drum.w <= box.x + box.w - 1);
+    PanelState s;
+    s.ammo = {AmmoCounter{".303", 12000}, AmmoCounter{"20MM", 480}, AmmoCounter{".50", 0}};
+    const std::array<const char*, 3> want = {"12000", "00480", "00000"};
+    for (int n = 1; n <= 3; ++n) {
+        CAPTURE(n);
+        s.ammo_count = n;
+        const Canvas c = p.paint(s);
+        const auto rows = drum_rows(c, drum.x, drum_colour);
+        REQUIRE(rows.size() == static_cast<std::size_t>(n));
+        for (int i = 0; i < n; ++i) {
+            CAPTURE(i);
+            const auto [top, tall] = rows[static_cast<std::size_t>(i)];
+            CHECK(reads(c, drum, drum_colour, top, tall) == want[static_cast<std::size_t>(i)]);
+            // Nothing of the drums on the rim or past it.
+            for (int x = box.x + box.w - 1; x < box.x + box.w + 8; ++x) {
+                CHECK(count(c, drum_colour, {x, top, 1, tall}) == 0);
+            }
+        }
+    }
+    // The most it shows is 99,999; more stays there, and fewer than none reads nought.
+    s.ammo_count = 1;
+    for (const auto& [rounds, shown] : {std::pair{99999, "99999"}, std::pair{9999, "09999"},
+                                        std::pair{123456, "99999"}, std::pair{-3, "00000"}}) {
+        CAPTURE(rounds);
+        s.ammo[0].rounds = rounds;
+        const Canvas c = p.paint(s);
+        const auto rows = drum_rows(c, drum.x, drum_colour);
+        REQUIRE(rows.size() == 1u);
+        CHECK(reads(c, drum, drum_colour, rows[0].first, rows[0].second) == shown);
+    }
+}
+
 TEST_CASE("The targeting dial shows its range and green rim only with a target") {
     const Painted p;
     const ArtRect dial = *p.layout.find("target_face");
@@ -367,6 +454,50 @@ TEST_CASE("The damage diagram fills the body with the fuselage's colour; the pil
     const Canvas c = p.paint(s);
     CHECK(count(c, damage_tint(0.4f), box) == (light.w - 2) * (light.h - 2));
     CHECK(p.middle(c, "damage_pilot_light") == damage_tint(0.4f));
+}
+
+TEST_CASE("On a twin with its engines out on its wings, the diagram's engine goes with its wing") {
+    // A lost wing is drawn grey, as gone; its engine goes with it (owner, 2026-12-05), whatever
+    // its own health. Each engine here has a health, and so a colour, of its own.
+    const Painted p;
+    const ArtRect box = *p.layout.find("damage_background");
+    const auto pixels = [&](const PanelState& s, float health) {
+        return count(p.paint(s), damage_tint(health), box);
+    };
+    const auto set = [](PanelState& s, Part part, float h) {
+        s.health[static_cast<std::size_t>(part)] = h;
+    };
+    constexpr float kLeft = 0.5f;
+    constexpr float kRight = 0.8f;
+    for (const ModelId model :
+         {ModelId::B6, ModelId::Do23, ModelId::B10, ModelId::He111, ModelId::Heyford,
+          ModelId::Blenheim, ModelId::Bf110, ModelId::P38, ModelId::Beaufighter}) {
+        CAPTURE(static_cast<int>(model));
+        PanelState s;
+        s.model = model;
+        set(s, Part::Engine, kLeft);
+        set(s, Part::Engine2, kRight);
+        CHECK(pixels(s, kLeft) > 10);
+        CHECK(pixels(s, kRight) > 10);
+        set(s, Part::LeftWing, 0.0f);
+        CHECK(pixels(s, kLeft) == 0); // gone with the left wing
+        CHECK(pixels(s, kRight) > 10);
+        set(s, Part::LeftWing, 1.0f);
+        set(s, Part::RightWing, 0.0f);
+        CHECK(pixels(s, kLeft) > 10);
+        CHECK(pixels(s, kRight) == 0); // and the right
+    }
+    // A single-engined fighter's engine is in its nose, and the F-22's two are in its body: they
+    // stay, both wings lost.
+    for (const ModelId model : {ModelId::P26, ModelId::Bf109E, ModelId::Spitfire5b, ModelId::F22}) {
+        CAPTURE(static_cast<int>(model));
+        PanelState s;
+        s.model = model;
+        set(s, Part::Engine, kLeft);
+        set(s, Part::LeftWing, 0.0f);
+        set(s, Part::RightWing, 0.0f);
+        CHECK(pixels(s, kLeft) > 10);
+    }
 }
 
 TEST_CASE("Damage shades smoothly from green through yellow and orange to red") {

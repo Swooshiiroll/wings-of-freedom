@@ -29,16 +29,18 @@ Their real stats, looks and sources are in `planes.md`.
 
 ## Enemy fighters grow with the waves
 
-The enemy's fighters come from its own tree, whatever you fly (`wave.tier_every`, 4 (start)):
+The enemy's fighters come from its own tree, whatever you fly (`wave.tier_every`, 3 (start); it
+was 4 while the lines had three steps, #246):
 
 | Waves | Enemy fighters |
 |---|---|
-| 1-4 | step 1 |
-| 5-8 | steps 1 and 2, mixed |
-| 9-12 | steps 2 and 3, mixed |
-| 13 on | step 3 |
+| 1-3 | step 1 |
+| 4-6 | steps 1 and 2, mixed |
+| 7-9 | steps 2 and 3, mixed |
+| 10-12 | steps 3 and 4, mixed |
+| and so on | one step more every 3 waves, to the line's last |
 
-A starter is much slower than the types it meets from wave 5.
+A starter is much slower than the types it meets from wave 4.
 
 ## Points
 
@@ -110,12 +112,23 @@ factory). Fitted, they always work (owner, 2026-12-01): the stall speed is **11%
 (`upgrade.flap_stall`) at any speed, turns included, with no key and no drag, and the dial's red arc
 sits lower from the start. The P-26A's were
 a real retrofit (R); on the others they're a field mod (F). The P-36A and Bf 109B had them from the
-factory, already counted in their stall speeds, and show them as **Factory**. That's eleven a plane.
+factory, already counted in their stall speeds, and show them as **Factory**, as does every
+fighter from each line's third on. That's eleven a plane.
+
+**What a plane came with** (owner, 2026-12-04, #246: C6 and E3) shows as **Factory** too, already
+in effect, with nothing to buy (`factory_fit`): the armour and sealed tanks of the P-40E, F4F-4
+and P-38F (`ARMOUR, SEALED TANKS`, the wound and leak effects in force from the start), and the
+P-40E's six .50s, its guns row.
+
+**The rear gunner** (owner, 2026-12-04, #246) is a twelfth upgrade, **REAR GUNNER**, on its own
+row shown only on the planes that carried one (the Bf 110C, and the Ju 87D's `REAR GUNNER (MG
+81Z)`), at its own price (`price.gunner`, the guns' 800 to start). Without it the gun isn't
+carried: silent, and no gunner to hit. The ammunition boxes add to its rounds too (C5).
 
 **Tiers share a row** (owner, 2026-11-29): fire suppression with its second bottle, and the two
 ammunition upgrades, are one row each, **Fire suppression** and **Ammo boxes**, with a mark per
 tier (`[x][ ]`) and the next tier's price. Nine rows in the hangar, the shop at base and
-training's list. In training, Enter or Right goes none, tier 1, tier 2, none; Left the other way.
+training's list, ten on a plane with a rear gunner. In training, Enter or Right goes none, tier 1, tier 2, none; Left the other way.
 
 **Effects (start):** engine about +10% speed and +13% climb (owner, 2026-11-29); fuel +40-50%
 endurance; armour halves damage to your pilot (the P-36's also halves fuel leaks). Tanks can't be

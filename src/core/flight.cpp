@@ -227,6 +227,12 @@ void fly(Body& b, const InputCommand& in, const FlightParams& p, const Aero& a, 
     }
     const float control = b.stalled ? p.stall_control : 1.0f;
 
+    // Dive brakes (design/flight.md): on a plane that had them, Maneuver held with the nose
+    // dive_brake_pitch_deg or more down locks the dive angle and holds the plane's dive speed. It
+    // still banks and turns; letting go gives the nose back. Above that angle Space is Maneuver.
+    const bool braking = p.dive_brake_u_s > 0.0f && cmd.tight && !b.stalled &&
+                         b.pitch_deg <= -p.dive_brake_pitch_deg;
+
     // Pitch: Up/Down move it. Let go, and by the player's auto-leveling it eases to where it
     // rests: level, or when slow the nose-down angle that keeps off the stall. Assisted does that
     // near level or near that angle, and takes hold of a nose left higher once you're slow.
@@ -248,7 +254,9 @@ void fly(Body& b, const InputCommand& in, const FlightParams& p, const Aero& a, 
     const bool levels =
         cmd.level == AutoLevel::On || (assisted && (near_rest || left_high)) || b.nose_taken;
     const float pitch_step = p.pitch_rate_deg_s * dt;
-    if (pitch_in != 0.0f) {
+    if (braking) {
+        // The dive angle is locked: neither the stick nor the leveling moves the nose.
+    } else if (pitch_in != 0.0f) {
         b.pitch_deg += pitch_in * pitch_step;
     } else if (!b.stalled && levels) {
         b.pitch_deg = approach(b.pitch_deg, rest_deg, pitch_step);
@@ -271,10 +279,12 @@ void fly(Body& b, const InputCommand& in, const FlightParams& p, const Aero& a, 
     // damaged wing), so reversing a turn passes through level first. Held tight, it banks harder
     // and turns sharper, and the wing's drag bleeds speed off; a stalled wing can't do it.
     const float turn_in = axis(cmd.turn) * control;
-    const bool tight = cmd.tight && cmd.turn != 0 && !b.stalled;
+    // With the dive brakes out, Space is the brakes, not a tight turn: it turns as usual.
+    const bool tight = cmd.tight && cmd.turn != 0 && !b.stalled && !braking;
     const float bank = tight ? p.tight_bank_deg : p.bank_deg;
     // Held, Maneuver rolls faster too, turning or levelling out.
-    const float roll = p.bank_rate_deg_s * (cmd.tight && !b.stalled ? p.maneuver_roll : 1.0f);
+    const float roll =
+        p.bank_rate_deg_s * (cmd.tight && !b.stalled && !braking ? p.maneuver_roll : 1.0f);
     b.bank_deg = approach(b.bank_deg, axis(cmd.turn) * bank, roll * dt);
     b.heading_deg = wrap_heading(b.heading_deg + turn_lean(b.bank_deg, p) * control *
                                                      turn_rate(p, b.speed_u_s) * h.turn_share * dt);
@@ -286,7 +296,12 @@ void fly(Body& b, const InputCommand& in, const FlightParams& p, const Aero& a, 
     // A stopped engine's plane is given less drag, so it glides.
     const float resist = b.engine_on ? drag(a, p, b.speed_u_s) : glide_drag(a, p, b.speed_u_s);
     const float accel = push - resist - p.gravity * std::sin(pitch) - bleed;
-    b.speed_u_s = std::clamp(b.speed_u_s + accel * dt, 0.0f, p.dive_limit_u_s);
+    float speed = std::clamp(b.speed_u_s + accel * dt, 0.0f, p.dive_limit_u_s);
+    if (braking && speed > p.dive_brake_u_s) {
+        // The brakes hold the dive speed, shedding any speed above it at dive_brake_decel.
+        speed = std::max(p.dive_brake_u_s, std::min(speed, b.speed_u_s - p.dive_brake_decel * dt));
+    }
+    b.speed_u_s = speed;
 
     // The climb rate is where the nose points, except in a stall: then it falls, at a share of
     // gravity's pull, wherever the nose is, as far as a stalled plane's with its nose

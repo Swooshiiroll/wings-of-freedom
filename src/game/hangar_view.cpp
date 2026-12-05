@@ -19,7 +19,7 @@ constexpr float kGlyph = 8.0f; // the debug font's character size
 constexpr float kPanelW = 464.0f;
 constexpr float kPanelH = 254.0f;
 constexpr float kRowH = 14.0f;
-constexpr float kUpgradeRowH = 13.0f; // nine rows of them
+constexpr float kUpgradeRowH = 13.0f; // up to ten rows of them (REAR GUNNER the tenth, #246)
 constexpr float kLeftW = 188.0f;      // the planes' and buttons' column
 constexpr float kRightX = 204.0f;
 constexpr float kRightW = 252.0f; // the upgrades' column
@@ -205,8 +205,7 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
         return "";
     }
     case HangarKind::Upgrade: {
-        if (upgrade_row(row.index).tiers[0] == Upgrade::Flaps &&
-            factory_flaps(tree[static_cast<std::size_t>(h.step)])) {
+        if (factory_fit(tree[static_cast<std::size_t>(h.step)], upgrade_row(row.index).tiers[0])) {
             return "FITTED AT THE FACTORY";
         }
         const Upgrade u = next_tier(n.planes[static_cast<std::size_t>(h.step)].upgrades, row.index);
@@ -260,8 +259,8 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
     case HangarKind::Plane:
         return "ENTER: PRACTISE IN THE " + short_name(tree[static_cast<std::size_t>(h.step)]);
     case HangarKind::Upgrade:
-        if (upgrade_row(hangar_row(h.row).index).tiers[0] == Upgrade::Flaps &&
-            factory_flaps(tree[static_cast<std::size_t>(h.step)])) {
+        if (factory_fit(tree[static_cast<std::size_t>(h.step)],
+                        upgrade_row(hangar_row(h.row).index).tiers[0])) {
             return "FITTED AT THE FACTORY";
         }
         return upgrade_row(hangar_row(h.row).index).count > 1 ? "ENTER: NONE, TIER 1, TIER 2"
@@ -415,7 +414,7 @@ void draw_hangar(SDL_Renderer* r, const Hangar& h, const NationProgress& n, Nati
         const SDL_FRect first = row_rect(view_w, view_h, h, kHangarUpgrades);
         text(r, first.x + 2.0f, first.y + 3.0f, "NO UPGRADES", kDim);
     }
-    for (int i = 0; !h.showing_secret && i < kUpgradeRows; ++i) {
+    for (int i = 0; !h.showing_secret && i < upgrade_rows(shown); ++i) {
         const Upgrade u = next_tier(fitted, i);
         const SDL_FRect rc = row_rect(view_w, view_h, h, kHangarUpgrades + i);
         const bool all = tiers_fitted(fitted, i) == upgrade_row(i).count;
@@ -433,7 +432,7 @@ void draw_hangar(SDL_Renderer* r, const Hangar& h, const NationProgress& n, Nati
             s = "FITTED";
             c = kGood;
         }
-        if (u == Upgrade::Flaps && factory_flaps(shown)) {
+        if (factory_fit(shown, u)) {
             s = "FACTORY";
             c = kGood;
         }

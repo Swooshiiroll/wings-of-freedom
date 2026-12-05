@@ -96,7 +96,7 @@ first page is five planes, its last two).
 
 - **Enemy planes climb their own nation's line by wave number**, whatever you fly (today's rule,
   extended): early waves bring its early planes, later waves its later ones, mixed between the two
-  nearest steps. `wave.tier_every` (4, start) was set for three steps and is retuned for twelve.
+  nearest steps. `wave.tier_every` was set to 4 for three steps, and is 3 (start) since the lines grew (#246).
 - **Escalation's enemy nation: random from the other side** (owner, 2026-12-04). A US or UK pilot
   meets Germany; a German pilot meets the US or the UK (once the UK is in), picked at random when a
   run starts and kept for that run. This follows the Allies against the Axis (`planes.md`).
@@ -160,7 +160,7 @@ What assumes three steps today, and changes:
 2. **The UK arrives** (#250, built 2026-12-04): its 1930s fighters (Fury I, Gauntlet II,
    Gladiator I, Hurricane I, Spitfire I), the Heyford and the Blenheim I so that UK waves have
    raids from the start, and UK flak and bombs.
-3. **Fighters 1940-42** for all three nations.
+3. **Fighters 1940-42** for all three nations (#246, built 2026-12-05; its spec below).
 4. **Fighters 1943-45**.
 5. **Bombers**, the rest of the six a nation.
 
@@ -186,6 +186,34 @@ Settled with the owner on 2026-12-04 (two rounds).
   kept, unknown ids ignored). `settings.txt` gains `uk` for the nation and the new training keys;
   an old `training.*` plane choice that no longer reads falls back to the default.
 - **Enemy tiers** keep `wave.tier_every` until the lines are longer.
+
+## Phase 3: the fighters of 1940-42
+
+Settled with the owner on 2026-12-04 (four rounds), after the UK arrived (#253). Issue #246.
+
+- **The planes (12):** US P-40B, P-40E, F4F-4 (Navy), P-38F (twin); Germany Bf 109E-3, Bf 110C
+  (twin), Bf 109F-4, Fw 190A-3, Ju 87D (attack); UK Beaufighter I (twin), Hurricane IIc, Spitfire
+  Vb (the table's steps 4-7, 4-8 and 6-8). The lines become 7, 8 and 8 long, and each nation's
+  plane screen shows the 1931-39 and 1940-42 page row. Variants may move with the research.
+- **Approvals as the UK's:** all twelve researched and drawn first, one approval page, then the
+  models in batches.
+- **Paint:** each plane's period colours plus its nation's real ID marks, never national insignia:
+  **Germany** a yellow nose and rudder (its 1940-41 ID marks), **the US** white nose and tail bands
+  (its 1943 marks, used early), **the UK** its fuselage rings. The owner picks from pictures of each
+  plane with and without its marks, beside the other side's planes over the farmland.
+- **Your rear gunner** (the Bf 110C and Ju 87D): **an upgrade** (owner, 2026-12-04): its own
+  **REAR GUNNER** row in the hangar, the shop and training's list, shown only on planes that carried
+  one, at **its own price** (a tuning value, starting at the guns upgrade's). Without it the rear gun
+  stays silent. Bought, it fires on its own like a bomber's dorsal gunner (`flight.md`, Bombers): its
+  arc behind, short bursts, wounds and knock-out, its share of hits from behind. It aims at a
+  **fixed middling** skill whatever the enemy-aim setting or wave, and **its kills are yours**, with
+  their points.
+- **Dive brakes** (the Ju 87D, and later any plane that had them): see `flight.md`, Maneuver.
+- **Enemy pace:** the enemy climbs its line **every 3 waves** (was 4), now the lines are long.
+- **Navy planes** (the F4F-4) fly from the same land base until naval missions.
+- **Twins you fly** (P-38F, Bf 110C, Beaufighter): one engine out halves the power, as on the
+  bombers; the panel shows both engines' tach and oil needles.
+- **Not in this:** sound, the 1943-45 fighters (#247), the bombers (#248), naval missions.
 
 ## Acceptance
 

@@ -21,9 +21,17 @@ namespace {
     return out;
 }
 
-[[nodiscard]] std::vector<int> right_rows() {
+// The upgrade rows of the plane shown: REAR GUNNER only on a plane that carried one (#246).
+[[nodiscard]] int shown_rows(const Hangar& h) noexcept {
+    if (h.showing_secret || h.step < 0 || static_cast<std::size_t>(h.step) >= h.line.size()) {
+        return upgrade_rows(false);
+    }
+    return upgrade_rows(h.line[static_cast<std::size_t>(h.step)]);
+}
+
+[[nodiscard]] std::vector<int> right_rows(const Hangar& h) {
     std::vector<int> out;
-    for (int i = 0; i < kUpgradeRows; ++i) {
+    for (int i = 0; i < shown_rows(h); ++i) {
         out.push_back(kHangarUpgrades + i);
     }
     return out;
@@ -159,8 +167,9 @@ void hangar_point(Hangar& h, int row) {
         (row == kHangarPage && !paged(h))) {
         return;
     }
-    // The secret plane has no upgrades to point at.
-    if (h.showing_secret && on_right(row)) {
+    // The secret plane has no upgrades to point at, and a plane without a rear gunner no REAR
+    // GUNNER row.
+    if (on_right(row) && (h.showing_secret || hangar_row(row).index >= shown_rows(h))) {
         return;
     }
     if (row == h.row) {
@@ -203,7 +212,7 @@ void hangar_move(Hangar& h, int by) {
         const bool tabs = paged(h);
         // The column the cursor is in, or came from, with the tabs above both.
         const bool right = h.row != kHangarNation && h.row != kHangarPage && on_right(h.row);
-        const std::vector<int> rows = right ? right_rows() : left_rows(h);
+        const std::vector<int> rows = right ? right_rows(h) : left_rows(h);
         if (h.row == kHangarNation) {
             hangar_point(h, dir < 0 ? rows.back() : tabs ? kHangarPage : rows.front());
             continue;
@@ -233,7 +242,10 @@ HangarAction hangar_side(Hangar& h, int dir) {
         return HangarAction::None;
     }
     if (dir > 0 && !on_right(h.row)) {
-        hangar_point(h, h.right);
+        // Where the cursor last was on the right, unless this plane hasn't that row.
+        const std::vector<int> rows = right_rows(h);
+        const bool there = std::find(rows.begin(), rows.end(), h.right) != rows.end();
+        hangar_point(h, there ? h.right : rows.back());
     } else if (dir < 0 && on_right(h.row)) {
         // Back to the left column, on the page shown.
         const std::vector<int> rows = left_rows(h);

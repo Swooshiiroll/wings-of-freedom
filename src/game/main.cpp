@@ -37,7 +37,8 @@
 //     --auto-target M developer tool: auto-targeting off, slight or hard (else settings.txt)
 //     --wave N        developer tool: the first wave is wave N
 //     --fire, --bomb  developer tool: with --shot, hold the guns or the bomb release throughout
-//     --sprite-sheet F  developer tool: save every baked pose of your fighter to F (PNG) and exit
+//     --sprite-sheet F  developer tool: save every baked pose of your fighter to F (PNG) and exit;
+//                     with --damage, a lost wing or tail is left off
 //     --sprite-scale PCT  developer tool: the sprite sheet's size, 25-150 (in steps of 1/8)
 //     --model-views F developer tool: save your plane's model from the side, top and front on a
 //                     u grid to F (PNG) and exit, to check against a reference (tools/plane-ref)
@@ -50,9 +51,10 @@
 //                     names to F (PNG) and exit (design/map_layout.md); --preview-scale U sets
 //                     its u per pixel (4-256, 32)
 //     --nation us|de|uk  skip the nation screen
-//     --plane ID      fly that fighter at once, without the hangar: p12e, p26a, p36a (US), ar65,
-//                     he51b, bf109b (Germany), fury1, gauntlet2, gladiator1, hurricane1,
-//                     spitfire1 (UK)
+//     --plane ID      fly that fighter at once, without the hangar: p12e, p26a, p36a, p40b,
+//                     p40e, f4f4, p38f (US), ar65, he51b, bf109b, bf109e3, bf110c, bf109f4,
+//                     fw190a3, ju87d (Germany), fury1, gauntlet2, gladiator1, hurricane1,
+//                     spitfire1, beaufighter1, hurricane2c, spitfire5b (UK)
 //     --version       print the version and exit
 //
 // Keys (design/flight.md, Controls; rebindable in the menu): Left/Right turn, Up dive, Down climb,
@@ -416,8 +418,10 @@ int parse_options(int argc, char** argv, Options& out) {
             const char* id = argv[++i];
             out.has_plane = find_plane(id, out.plane);
             if (!out.has_plane) {
-                std::fprintf(stderr, "--plane takes p12e, p26a, p36a, ar65, he51b, bf109b, "
-                                     "fury1, gauntlet2, gladiator1, hurricane1 or spitfire1\n");
+                std::fprintf(stderr, "--plane takes p12e, p26a, p36a, p40b, p40e, f4f4, p38f, "
+                                     "ar65, he51b, bf109b, bf109e3, bf110c, bf109f4, fw190a3, "
+                                     "ju87d, fury1, gauntlet2, gladiator1, hurricane1, "
+                                     "spitfire1, beaufighter1, hurricane2c or spitfire5b\n");
                 return 2;
             }
         } else if (std::strcmp(argv[i], "--auto-target") == 0 && has_value) {
@@ -1083,6 +1087,7 @@ void draw_pilot_labels(SDL_Renderer* r, const ViewXf& xf, const World& world,
         const char* who = p.duty == Duty::Bomb     ? "bomber"
                           : p.duty == Duty::Escort ? "escort"
                           : p.duty == Duty::Cover  ? "your escort"
+                          : p.duty == Duty::Attack ? "attack plane"
                                                    : style_name(p.style);
         const std::string text = format("%s: %s", who, phase_name(p.doing));
         draw_text_block(r, std::round(at.x - static_cast<float>(text.size()) * kGlyph * 0.5f),
@@ -1634,9 +1639,21 @@ int main(int argc, char** argv) {
         UpgradeSet player_upgrades = opts.upgrades;
         if (opts.sprite_sheet != nullptr || opts.model_views != nullptr) {
             const ModelId model = plane_type(player_type).model;
+            // --damage leaves a lost wing or tail off the sheet (and what goes with it).
+            std::uint32_t parts = kAllParts;
+            if (opts.damage != nullptr) {
+                const Rules rules;
+                Body b = new_plane(rules, player_type, 0.0f, 0.0f, 0.0f);
+                if (!apply_damage_spec(opts.damage, b, plane_of(rules, b).damage)) {
+                    SDL_Log("--damage: expected engine=, lwing=, rwing=, fuselage=, tail= or "
+                            "pilot= with numbers, separated by commas");
+                }
+                parts &= ~missing_parts(b);
+            }
             const bool ok =
                 opts.sprite_sheet != nullptr
-                    ? game::PlaneSprites::save_sheet(opts.sprite_sheet, model, opts.sheet_step)
+                    ? game::PlaneSprites::save_sheet(opts.sprite_sheet, model, opts.sheet_step,
+                                                     parts)
                     : game::PlaneSprites::save_views(opts.model_views, model, opts.views);
             SDL_DestroyRenderer(renderer);
             SDL_DestroyWindow(window);
@@ -1733,6 +1750,8 @@ int main(int argc, char** argv) {
         }
         // For a menu shot opened straight onto Training Options.
         menu.foe_choice = range_foes(settings.range, nation).count > 1;
+        // And onto its upgrades page: REAR GUNNER on a range plane with a rear gunner (#246).
+        menu.rear_gunner = takes_rear_gunner(range_plane(settings.range, nation));
         if (opts.has_units) {
             settings.units = opts.units;
         }
@@ -2008,7 +2027,9 @@ int main(int argc, char** argv) {
             const UpgradeSet fitted =
                 at < 0 ? UpgradeSet{0}
                        : my_progress().planes[static_cast<std::size_t>(at)].upgrades;
-            for (int i = 0; i < kUpgradeRows; ++i) {
+            // REAR GUNNER only on a plane that carried one (#246).
+            menu.rear_gunner = takes_rear_gunner(player_type);
+            for (int i = 0; i < upgrade_rows(player_type); ++i) {
                 const Upgrade u = next_tier(fitted, i);
                 menu.shop_labels.emplace_back(upgrade_row_name(player_type, i));
                 const BuyState state =
@@ -2018,8 +2039,8 @@ int main(int argc, char** argv) {
                 const std::string marks = tier_marks(fitted, i);
                 menu.shop_values.push_back(
                     (marks.empty() ? std::string() : marks + "  ") +
-                    (u == Upgrade::Flaps && factory_flaps(player_type) ? std::string("FACTORY")
-                     : state == BuyState::Owned                        ? std::string("FITTED")
+                    (factory_fit(player_type, u) ? std::string("FACTORY")
+                     : state == BuyState::Owned  ? std::string("FITTED")
                      : state == BuyState::Locked
                          ? std::string("LOCKED")
                          : grouped(static_cast<float>(upgrade_price(u, tuning.rules.price)), 1)));
@@ -2272,7 +2293,9 @@ int main(int argc, char** argv) {
                             if (page >= 0) {
                                 hangar_page(hangar, page);
                             }
-                        } else {
+                        } else if (hangar.row == row) {
+                            // Only a row that's there: the cursor didn't move to one that isn't
+                            // (a REAR GUNNER row on a plane without one, #246).
                             hangar_press();
                         }
                     }

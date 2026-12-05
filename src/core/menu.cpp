@@ -51,6 +51,11 @@ template <typename E> [[nodiscard]] E cycled(E value, int count, int dir) noexce
 
 void refresh_foes(Menu& m, const Settings& s) noexcept {
     m.foe_choice = range_foes(s.range, m.home).count > 1;
+    // Training's upgrades page shows the range plane's rows; the shop's come with its labels
+    // (fill_shop), for the plane you fly, so the base pages leave them be.
+    if (m.page == MenuPage::Training || m.page == MenuPage::Upgrades) {
+        m.rear_gunner = takes_rear_gunner(range_plane(s.range, m.home));
+    }
 }
 
 // Whether a Training Options row shows.
@@ -265,7 +270,7 @@ void show(Menu& m, MenuPage page, int row) noexcept {
         return MenuAction::None;
     }
     case MenuPage::Upgrades:
-        if (m.row == kUpgradesBack) {
+        if (m.row == upgrades_back(m.rear_gunner)) {
             show(m, MenuPage::Training, kTrainUpgrades);
             return MenuAction::None;
         }
@@ -304,7 +309,7 @@ void show(Menu& m, MenuPage page, int row) noexcept {
         }
         return close(m, MenuAction::StandDown);
     case MenuPage::Shop:
-        if (m.row == kShopBack) {
+        if (m.row == upgrades_back(m.rear_gunner)) {
             show(m, MenuPage::Base, kBaseShop);
             return MenuAction::None;
         }
@@ -403,14 +408,14 @@ int pause_row(bool training, PauseItem item) noexcept {
 namespace {
 
 [[nodiscard]] int rows_of(MenuPage page, bool training, bool preflight, bool foe_choice,
-                          bool end_hangar) noexcept {
+                          bool end_hangar, bool rear_gunner) noexcept {
     switch (page) {
     case MenuPage::Pause:
         return training ? 7 : static_cast<int>(kPauseRows);
     case MenuPage::Training:
         return static_cast<int>(kTrainRows) - (preflight ? 2 : 0) - (foe_choice ? 0 : 1);
     case MenuPage::Upgrades:
-        return kUpgradesRows;
+        return upgrades_back(rear_gunner) + 1;
     case MenuPage::Options:
         return kOptionsRows;
     case MenuPage::Controls:
@@ -420,7 +425,7 @@ namespace {
     case MenuPage::Base:
         return training ? 2 : static_cast<int>(kBaseRows);
     case MenuPage::Shop:
-        return kShopRows;
+        return upgrades_back(rear_gunner) + 1;
     case MenuPage::End:
         return end_hangar ? 5 : 4;
     case MenuPage::Closed:
@@ -496,7 +501,7 @@ EndItem end_item(bool hangar, int row) noexcept {
 }
 
 int end_row(bool hangar, EndItem item) noexcept {
-    for (int row = 0; row < rows_of(MenuPage::End, false, false, false, hangar); ++row) {
+    for (int row = 0; row < rows_of(MenuPage::End, false, false, false, hangar, false); ++row) {
         if (end_item(hangar, row) == item) {
             return row;
         }
@@ -506,12 +511,13 @@ int end_row(bool hangar, EndItem item) noexcept {
 
 // The end menu's rows depend on the Menu (end_hangar): it takes the Menu overloads below. Asked by
 // page alone, it has Hangar.
-int menu_rows(MenuPage page, bool training, bool preflight, bool foe_choice) noexcept {
-    return rows_of(page, training, preflight, foe_choice, true);
+int menu_rows(MenuPage page, bool training, bool preflight, bool foe_choice,
+              bool rear_gunner) noexcept {
+    return rows_of(page, training, preflight, foe_choice, true, rear_gunner);
 }
 
 int menu_rows(const Menu& m) noexcept {
-    return rows_of(m.page, m.training, m.preflight, m.foe_choice, m.end_hangar);
+    return rows_of(m.page, m.training, m.preflight, m.foe_choice, m.end_hangar, m.rear_gunner);
 }
 
 void open_menu(Menu& m) noexcept {
@@ -619,7 +625,7 @@ MenuAction menu_input(Menu& m, MenuInput in, Settings& s) {
         } else if (m.page == MenuPage::Training &&
                    change_training(m, training_item(m, m.row), in == MenuInput::Left ? -1 : 1, s)) {
             return MenuAction::SettingsChanged;
-        } else if (m.page == MenuPage::Upgrades && m.row < kUpgradesBack) {
+        } else if (m.page == MenuPage::Upgrades && m.row < upgrades_back(m.rear_gunner)) {
             s.range.upgrades = cycle_row(s.range.upgrades, m.row, in == MenuInput::Left ? -1 : 1);
             return MenuAction::SettingsChanged;
         }
@@ -693,8 +699,9 @@ int arrow_dir(const MenuLayout& l, int value_chars, float px) noexcept {
 }
 
 MenuLayout menu_layout(MenuPage page, int view_w, int view_h, bool training, bool preflight,
-                       bool foe_choice) noexcept {
-    return layout_of(page, view_w, view_h, menu_rows(page, training, preflight, foe_choice));
+                       bool foe_choice, bool rear_gunner) noexcept {
+    return layout_of(page, view_w, view_h,
+                     menu_rows(page, training, preflight, foe_choice, rear_gunner));
 }
 
 MenuLayout menu_layout(const Menu& m, int view_w, int view_h) noexcept {
@@ -702,8 +709,8 @@ MenuLayout menu_layout(const Menu& m, int view_w, int view_h) noexcept {
 }
 
 MenuHit menu_hit(MenuPage page, int view_w, int view_h, float px, float py, bool training,
-                 bool preflight, bool foe_choice) noexcept {
-    const int rows = menu_rows(page, training, preflight, foe_choice);
+                 bool preflight, bool foe_choice, bool rear_gunner) noexcept {
+    const int rows = menu_rows(page, training, preflight, foe_choice, rear_gunner);
     return hit_of(page, layout_of(page, view_w, view_h, rows), rows, px, py);
 }
 
@@ -713,7 +720,8 @@ MenuHit menu_hit(const Menu& m, int view_w, int view_h, float px, float py) noex
 }
 
 float end_menu_top(const Menu& m, int view_h) noexcept {
-    const int rows = rows_of(MenuPage::End, m.training, m.preflight, m.foe_choice, m.end_hangar);
+    const int rows =
+        rows_of(MenuPage::End, m.training, m.preflight, m.foe_choice, m.end_hangar, false);
     return layout_of(MenuPage::End, 0, view_h, rows).y - kEndPad;
 }
 

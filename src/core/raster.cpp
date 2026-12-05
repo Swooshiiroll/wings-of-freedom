@@ -217,8 +217,10 @@ struct Fire {
     }
 };
 
-// Where an engine's fire lies on this model.
-[[nodiscard]] Fire fire_of(const std::vector<Block>& model, int engine, const BurnLook& burn) {
+// Where an engine's fire lies on this model, drawn with `parts`: none on an engine that isn't
+// drawn (a twin's, gone with its wing).
+[[nodiscard]] Fire fire_of(const std::vector<Block>& model, int engine, const BurnLook& burn,
+                           std::uint32_t parts) {
     Fire f;
     const EngineBurn& e = burn.engine[static_cast<std::size_t>(engine)];
     const int stage = e.stage > 0 ? e.stage : e.scorch;
@@ -236,7 +238,7 @@ struct Fire {
     float cockpit = 0.0f; // the pilot's seat: the back of the cockpit
     for (const Block& b : model) {
         for (const Vec3& c : b.corners) {
-            if (b.part == part) {
+            if (b.part == part && shows(b, parts)) {
                 lo_x = first ? c.x : std::min(lo_x, c.x);
                 hi_x = first ? c.x : std::max(hi_x, c.x);
                 lo_y = first ? c.y : std::min(lo_y, c.y);
@@ -344,7 +346,7 @@ Sprite render(const std::vector<Block>& model, const Pose& pose, int w, int h, f
     const float sun_len = std::sqrt(dot(kSun, kSun));
     for (std::size_t bi = 0; bi < model.size(); ++bi) {
         const Block& blk = model[bi];
-        if ((part_bit(blk.part) & parts) == 0) {
+        if (!shows(blk, parts)) {
             continue;
         }
         std::array<Vec3, 8> world{};
@@ -644,7 +646,8 @@ Vec3 pose_point(Vec3 p, const Pose& pose) noexcept {
 
 Sprite render_model(const std::vector<Block>& model, const Pose& pose, int w, int h, float ox,
                     float oy, std::uint32_t parts, WingWear wear, const BurnLook& burn) {
-    const std::array<Fire, 2> fires = {fire_of(model, 0, burn), fire_of(model, 1, burn)};
+    const std::array<Fire, 2> fires = {fire_of(model, 0, burn, parts),
+                                       fire_of(model, 1, burn, parts)};
     std::vector<float> depth;
     Sprite s = render(model, pose, w, h, ox, oy, parts, false, wear, fires, depth);
     outline(s);
@@ -656,8 +659,8 @@ Sprite render_model(const std::vector<Block>& model, const Pose& pose, int w, in
 
 Sprite render_model_plain(const std::vector<Block>& model, const Pose& pose, int w, int h, float ox,
                           float oy) {
-    const std::array<Fire, 2> fires = {fire_of(model, 0, BurnLook{}),
-                                       fire_of(model, 1, BurnLook{})};
+    const std::array<Fire, 2> fires = {fire_of(model, 0, BurnLook{}, kAllParts),
+                                       fire_of(model, 1, BurnLook{}, kAllParts)};
     std::vector<float> depth;
     return render(model, pose, w, h, ox, oy, kAllParts, false, WingWear{}, fires, depth);
 }

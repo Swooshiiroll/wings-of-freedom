@@ -47,7 +47,7 @@ remembered in `settings.txt` (`training.*`).
   Escalation.
 - **Feedback** (top left): rounds fired, hits on planes and targets, accuracy; the last and best
   bomb miss from a ground target; enemies downed and how long the last lot took; hits you've
-  taken.
+  taken. A rear gunner's rounds, hits and kills count with yours (owner, 2026-12-05, #246).
 - **Nothing is earned or lost:** no points, no progress.
 
 ## Lessons (step 2, not built yet)
