@@ -1,6 +1,7 @@
 #include "core/cockpit_damage.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <cstddef>
 #include <numeric>
@@ -57,6 +58,18 @@ constexpr int kJitterSpell = 3;
 [[nodiscard]] std::uint32_t roll(Gauge g, std::uint32_t spell, std::uint64_t salt) noexcept {
     return static_cast<std::uint32_t>(
         hash2(0, static_cast<int>(g), static_cast<int>(spell), salt) >> 32u);
+}
+
+// Whether an ammunition counter's drum (0 the left) shows a digit of so many rounds rather than a
+// leading zero. A count of 0 shows one digit, on the right drum.
+[[nodiscard]] bool shows_digit(int rounds, int drum) noexcept {
+    int left = std::clamp(rounds, 0, kAmmoCounterMax);
+    int shown = 1;
+    while (left >= 10) {
+        left /= 10;
+        ++shown;
+    }
+    return drum >= kAmmoDrums - shown;
 }
 
 // Gauges that are digits or lamps: they blank rather than jitter.
@@ -231,12 +244,15 @@ int CockpitDamage::fault_level(Gauge g, const CockpitParams& p) const noexcept {
 
 void CockpitDamage::freeze_drums(PanelState& s, int level) {
     if (level <= 0) {
-        frozen_ = 0; // whole, or mended: every drum turns again
+        frozen_ = {}; // whole, or mended: every drum turns again
         return;
     }
     // The worse the crack, the more drums freeze (one, two, three, never all five), in an order
-    // this run picked at random from all five. A drum freezes on the digit it showed when it
-    // froze, and never changes again (owner, 2026-12-02).
+    // this run picked at random. Only a drum showing a digit freezes, never one showing a leading
+    // zero, so every crack sticks a number you can see; a count with fewer such drums than the
+    // crack wants freezes all it has (owner, 2026-12-05). Each counter picks from its own count's
+    // drums. A drum freezes on the digit it showed when it froze, and never changes again (owner,
+    // 2026-12-02).
     const int want = std::min(level, kAmmoDrums - 1);
     std::array<int, kAmmoDrums> order{};
     std::iota(order.begin(), order.end(), 0);
@@ -244,22 +260,24 @@ void CockpitDamage::freeze_drums(PanelState& s, int level) {
         return splitmix64(salt_ + static_cast<std::uint64_t>(a)) <
                splitmix64(salt_ + static_cast<std::uint64_t>(b));
     });
-    for (int i = 0; i < want; ++i) {
-        const int drum = order[static_cast<std::size_t>(i)];
-        if (((frozen_ >> drum) & 1u) == 0u) {
-            frozen_ = static_cast<std::uint8_t>(frozen_ | (1u << drum));
-            for (std::size_t row = 0; row < s.ammo.size(); ++row) {
+    for (std::size_t row = 0; row < s.ammo.size(); ++row) {
+        const int rounds = s.ammo[row].rounds;
+        std::uint8_t& frozen = frozen_[row];
+        int stuck = std::popcount(static_cast<unsigned>(frozen));
+        for (std::size_t i = 0; i < order.size() && stuck < want; ++i) {
+            const int drum = order[i];
+            if (((frozen >> drum) & 1u) == 0u && shows_digit(rounds, drum)) {
+                frozen = static_cast<std::uint8_t>(frozen | (1u << drum));
                 frozen_digit_[row][static_cast<std::size_t>(drum)] =
-                    static_cast<std::uint8_t>(ammo_digit(s.ammo[row].rounds, drum));
+                    static_cast<std::uint8_t>(ammo_digit(rounds, drum));
+                ++stuck;
             }
         }
-    }
-    for (std::size_t row = 0; row < s.ammo.size(); ++row) {
         int shown = 0;
         for (int drum = 0; drum < kAmmoDrums; ++drum) {
-            const bool stuck = ((frozen_ >> drum) & 1u) != 0u;
-            shown = shown * 10 + (stuck ? frozen_digit_[row][static_cast<std::size_t>(drum)]
-                                        : ammo_digit(s.ammo[row].rounds, drum));
+            shown = shown * 10 + (((frozen >> drum) & 1u) != 0u
+                                      ? frozen_digit_[row][static_cast<std::size_t>(drum)]
+                                      : ammo_digit(rounds, drum));
         }
         s.ammo[row].rounds = shown;
     }
