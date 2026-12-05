@@ -14,7 +14,7 @@ struct PlaneUpgrades {
     PlaneId plane;
     std::array<UpgradeInfo, kUpgrades - 1> list; // Guns to Bombs
 };
-constexpr std::array<PlaneUpgrades, 6> kTable = {{
+constexpr std::array<PlaneUpgrades, 11> kTable = {{
     {PlaneId::P12E,
      {{{".50 FOR A .30", true},
        {"600 HP ENGINE (P-12F)", true},
@@ -51,13 +51,63 @@ constexpr std::array<PlaneUpgrades, 6> kTable = {{
        {"DROP TANK", false},
        {"SEAT ARMOUR PLATE", false},
        {"4 x 50 KG BELLY RACK", false}}}},
+    // The UK's (#250, design/planes/<id>.md, owner 2026-12-04).
+    {PlaneId::Fury1,
+     {{{"2 WING .303S (YUGOSLAV)", true},
+       {"640 HP ENGINE (FURY II)", true},
+       {"BELLY TANK", false},
+       {"SEAT ARMOUR PLATE", false},
+       {"4 x 20 LB BOMBS (NIMROD)", true}}}},
+    {PlaneId::Gauntlet2,
+     {{{"2 WING BROWNINGS", false},
+       {"MERCURY IX ENGINE", false},
+       {"BELLY TANK", false},
+       {"SEAT ARMOUR PLATE", false},
+       {"4 x 20 LB BOMBS", true}}}},
+    {PlaneId::Gladiator1,
+     {{{"BROWNING GUNS (MK I)", true},
+       {"MERCURY VIIIA (MK II)", true},
+       {"BELLY TANK", false},
+       {"SEAT ARMOUR PLATE", false},
+       {"4 x 12 KG BOMBS (F 19)", true}}}},
+    {PlaneId::Hurricane1,
+     {{{"12 BROWNINGS (IIB)", true},
+       {"100 OCTANE, 12 LB BOOST", true},
+       {"2 x 40 GAL WING TANKS", true},
+       {"ARMOUR, ARMOURED SCREEN", true},
+       {"2 x 250 LB BOMBS (IIB)", true}}}},
+    {PlaneId::Spitfire1,
+     {{{"20 MM CANNON (MK IB)", true},
+       {"+12 LB BOOST (100 OCT)", true},
+       {"40 GAL TANK (MK II LR)", true},
+       {"SEAT AND HEAD ARMOUR", true},
+       {"2 x 250 LB WING BOMBS", false}}}},
 }};
 
 constexpr float kWingGunU = 4.0f; // wing guns sit this far out from the nose
 
-GunSpec rifle(int rounds, float side) noexcept {
-    return {Calibre::Rifle, 1000.0f, rounds, side, Mount::Fixed};
+GunSpec rifle(int rounds, float side, float rpm = 1000.0f) noexcept {
+    return {Calibre::Rifle, rpm, rounds, side, Mount::Fixed};
 }
+
+// The Browning .303's rate (design/planes/gauntlet2.md, gladiator1.md): 1,140 in the Gauntlet's
+// research, 1,150 in the Gladiator's, each as its own source gives it.
+constexpr float kGauntletBrowningRpm = 1140.0f;
+constexpr float kGladiatorBrowningRpm = 1150.0f;
+constexpr float kGauntletWingGunU = 4.9f;   // at the inner interplane struts (owner, #250)
+constexpr float kGladiatorWingGunU = 4.84f; // under the lower wings, traced
+
+// The Hurricane IIB's twelve-gun wing (design/planes/hurricane1.md): each of the four entries,
+// a pair as built, becomes three Brownings in the same place, at three times one gun's rate and
+// rounds.
+constexpr float kBrowningRpm = 1150.0f;
+constexpr int kHurricaneRoundsAGun = 334;
+constexpr int kIibBarrels = 3;
+
+// The Spitfire IB (design/planes/spitfire1.md): a 20 mm Hispano with its 60-round drum in place
+// of each inner pair, and the "b" wing's 350 rounds a gun for the outer pairs (est.).
+constexpr GunSpec kHispano{Calibre::Cannon20, 650.0f, 60, 5.4f, Mount::Fixed, 1}; // rate est.
+constexpr int kBWingRoundsAPair = 700;
 
 void fit_guns(PlaneType& t, PlaneId plane) noexcept {
     switch (plane) {
@@ -80,11 +130,44 @@ void fit_guns(PlaneType& t, PlaneId plane) noexcept {
         t.guns[3] = rifle(420, kWingGunU);
         t.gun_count = 4;
         break;
+    case PlaneId::Fury1: // the Yugoslav Fury's underwing pair (est. rounds and rate)
+        t.guns[2] = rifle(500, -kWingGunU);
+        t.guns[3] = rifle(500, kWingGunU);
+        t.gun_count = 4;
+        break;
+    case PlaneId::Gauntlet2: // the Gladiator's wing Brownings, as a field mod
+        t.guns[2] = rifle(400, -kGauntletWingGunU, kGauntletBrowningRpm);
+        t.guns[3] = rifle(400, kGauntletWingGunU, kGauntletBrowningRpm);
+        t.gun_count = 4;
+        break;
+    case PlaneId::Gladiator1:          // four Brownings in place of the Vickers and the Lewis guns
+        t.guns[0] = rifle(600, -1.1f); // synchronised: 1,000 (est.)
+        t.guns[1] = rifle(600, 1.1f);
+        t.guns[2] = rifle(400, -kGladiatorWingGunU, kGladiatorBrowningRpm);
+        t.guns[3] = rifle(400, kGladiatorWingGunU, kGladiatorBrowningRpm);
+        t.gun_count = 4;
+        break;
+    case PlaneId::Hurricane1: // twelve Brownings: each pair a three, in the same places
+        for (GunSpec& g : t.guns) {
+            g.rpm = kBrowningRpm * static_cast<float>(kIibBarrels);
+            g.rounds = kHurricaneRoundsAGun * kIibBarrels;
+            g.barrels = kIibBarrels;
+        }
+        break;
+    case PlaneId::Spitfire1: // two cannon for the inner pairs; the outer pairs stay
+        t.guns[0] = kHispano;
+        t.guns[0].side_u = -kHispano.side_u;
+        t.guns[1] = kHispano;
+        t.guns[2].rounds = kBWingRoundsAPair;
+        t.guns[3].rounds = kBWingRoundsAPair;
+        break;
     case PlaneId::B10B:
     case PlaneId::He111B2:
     case PlaneId::B6A:
     case PlaneId::Do23G:
     case PlaneId::F22A:
+    case PlaneId::Heyford:
+    case PlaneId::Blenheim1:
         break;
     }
 }
@@ -112,11 +195,27 @@ void fit_bombs(PlaneType& t, PlaneId plane) noexcept {
         t.bomb_lb = 110.2f; // 50 kg
         t.bombs = 4;
         break;
+    case PlaneId::Fury1: // the Nimrod's racks
+    case PlaneId::Gauntlet2:
+        t.bomb_lb = 20.0f;
+        t.bombs = 4;
+        break;
+    case PlaneId::Gladiator1: // the Swedish J 8's
+        t.bomb_lb = 26.46f;   // 12 kg
+        t.bombs = 4;
+        break;
+    case PlaneId::Hurricane1: // the Mk IIB fighter-bomber's
+    case PlaneId::Spitfire1:  // a field fit, as on Malta's Spitfire Vcs
+        t.bomb_lb = 250.0f;
+        t.bombs = 2;
+        break;
     case PlaneId::B10B:
     case PlaneId::He111B2:
     case PlaneId::B6A:
     case PlaneId::Do23G:
     case PlaneId::F22A:
+    case PlaneId::Heyford:
+    case PlaneId::Blenheim1:
         break;
     }
 }
@@ -163,12 +262,13 @@ bool parse_upgrade(std::string_view text, Upgrade& out) noexcept {
 }
 
 bool factory_flaps(PlaneId plane) noexcept {
-    return plane == PlaneId::P36A || plane == PlaneId::Bf109B;
+    return plane == PlaneId::P36A || plane == PlaneId::Bf109B || plane == PlaneId::Gladiator1 ||
+           plane == PlaneId::Hurricane1 || plane == PlaneId::Spitfire1;
 }
 
 bool takes_flaps(PlaneId plane) noexcept {
     return plane == PlaneId::P12E || plane == PlaneId::P26A || plane == PlaneId::Ar65E ||
-           plane == PlaneId::He51B;
+           plane == PlaneId::He51B || plane == PlaneId::Fury1 || plane == PlaneId::Gauntlet2;
 }
 
 bool upgrade_needs(Upgrade u, Upgrade& first) noexcept {

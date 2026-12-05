@@ -96,9 +96,7 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
     if (plane_type(id).secret) {
         return "F-22A RAPTOR"; // "Lockheed Martin" is two words of maker
     }
-    const std::string_view name = plane_type(id).name;
-    const auto space = name.find(' ');
-    return std::string(space == std::string_view::npos ? name : name.substr(space + 1));
+    return std::string(model_name(id));
 }
 
 [[nodiscard]] const char* on_off(bool v) noexcept {
@@ -133,12 +131,18 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
         label = "Enemy fighters";
         value = r.fighters == 0 ? "Off" : std::to_string(r.fighters);
         break;
-    case kTrainFighterPlane:
-        label = "  their plane";
-        value = r.fighter_step < 0 ? "Mixed"
-                                   : short_name(fighter_tree(range_enemy(
-                                         r, m.home))[static_cast<std::size_t>(r.fighter_step)]);
+    case kTrainEnemyNation: {
+        const Nation n = range_enemy(r, m.home);
+        label = "  their nation";
+        value = r.enemy_nation == static_cast<int>(n) ? nation_name(n) : "Mixed";
         break;
+    }
+    case kTrainFighterPlane: {
+        const int one = range_choice(r.fighter_plane, range_fighters(r, m.home));
+        label = "  their plane";
+        value = one < 0 ? "Mixed" : short_name(static_cast<PlaneId>(one));
+        break;
+    }
     case kTrainStyle:
         label = "  their style";
         value = kStyleLabels[static_cast<std::size_t>(r.style + 1)];
@@ -155,6 +159,12 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
         label = "Bombers";
         value = r.bombers == 0 ? "Off" : std::to_string(r.bombers);
         break;
+    case kTrainBomberPlane: {
+        const int one = range_choice(r.bomber_plane, range_bombers(r, m.home));
+        label = "  their bomber";
+        value = one < 0 ? "Mixed" : short_name(static_cast<PlaneId>(one));
+        break;
+    }
     case kTrainEscorts:
         label = "  with escorts";
         value = on_off(r.escorts);
@@ -193,7 +203,7 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
 [[nodiscard]] const char* training_hint(int row) noexcept {
     switch (row) {
     case kTrainPlane:
-        return "Any fighter, either nation";
+        return "Any fighter, any nation";
     case kTrainUpgrades:
         return "Try upgrades before buying them";
     case kTrainBombers:

@@ -6,7 +6,7 @@
 //   WingsOfFreedom [--seed N] [--window WxH] [--shot FILE.png] [--ticks N] [--heading DEG]
 //                  [--height U] [--pitch DEG] [--throttle PCT] [--at X,Y] [--overlay]
 //                  [--height-rule forgiving|strict|auto] [--targets] [--wave N] [--fire] [--bomb]
-//                  [--nation us|de] [--plane ID] [--sprite-sheet FILE.png] [--sprite-scale PCT]
+//                  [--nation us|de|uk] [--plane ID] [--sprite-sheet FILE.png] [--sprite-scale PCT]
 //                  [--version]
 //     --seed N        developer tool: the ground from seed N (decimal, or 0x hex)
 //     --window WxH    developer tool: open the window at W x H
@@ -49,9 +49,10 @@
 //     --layout-preview F  developer tool: save the annotated map of the layout --layout PATH
 //                     names to F (PNG) and exit (design/map_layout.md); --preview-scale U sets
 //                     its u per pixel (4-256, 32)
-//     --nation us|de  skip the nation screen
+//     --nation us|de|uk  skip the nation screen
 //     --plane ID      fly that fighter at once, without the hangar: p12e, p26a, p36a (US), ar65,
-//                     he51b, bf109b (Germany)
+//                     he51b, bf109b (Germany), fury1, gauntlet2, gladiator1, hurricane1,
+//                     spitfire1 (UK)
 //     --version       print the version and exit
 //
 // Keys (design/flight.md, Controls; rebindable in the menu): Left/Right turn, Up dive, Down climb,
@@ -161,7 +162,7 @@ struct Options {
     AutoTargeting auto_target = AutoTargeting::Off;
     const char* damage = nullptr; // --damage engine=10,lwing=0,...
     float burn_s = -1.0f;         // --burn S: the engine on fire for S seconds already
-    bool has_nation = false;      // --nation us|de: skip the nation screen
+    bool has_nation = false;      // --nation us|de|uk: skip the nation screen
     bool has_plane = false;       // --plane ID: the fighter, without the hangar
     bool show_hangar = false;     // --menu hangar: --shot the hangar
     bool show_front = false;      // --menu title|modes: --shot those screens
@@ -401,17 +402,22 @@ int parse_options(int argc, char** argv, Options& out) {
             out.burn_s = std::strtof(argv[++i], nullptr);
         } else if (std::strcmp(argv[i], "--nation") == 0 && has_value) {
             const std::string n = argv[++i];
-            out.has_nation = n == "us" || n == "de";
-            out.nation = n == "de" ? Nation::Germany : Nation::US;
+            out.has_nation = n == "us" || n == "de" || n == "uk";
+            out.nation = n == "de" ? Nation::Germany : n == "uk" ? Nation::UK : Nation::US;
             if (!out.has_nation) {
-                std::fprintf(stderr, "--nation takes us or de\n");
+                std::fprintf(stderr, "--nation takes us, de or uk\n");
+                return 2;
+            }
+            if (!playable(out.nation)) {
+                std::fprintf(stderr, "--nation %s: its planes aren't built yet\n", n.c_str());
                 return 2;
             }
         } else if (std::strcmp(argv[i], "--plane") == 0 && has_value) {
             const char* id = argv[++i];
             out.has_plane = find_plane(id, out.plane);
             if (!out.has_plane) {
-                std::fprintf(stderr, "--plane takes p12e, p26a, p36a, ar65, he51b or bf109b\n");
+                std::fprintf(stderr, "--plane takes p12e, p26a, p36a, ar65, he51b, bf109b, "
+                                     "fury1, gauntlet2, gladiator1, hurricane1 or spitfire1\n");
                 return 2;
             }
         } else if (std::strcmp(argv[i], "--auto-target") == 0 && has_value) {
@@ -442,7 +448,7 @@ int parse_options(int argc, char** argv, Options& out) {
                          "[--ticks N] [--heading DEG] [--height U] [--pitch DEG] [--throttle PCT] "
                          "[--at X,Y] [--overlay] [--height-rule forgiving|strict|auto] "
                          "[--targets] [--wave N] [--menu pause|options|controls] [--fire] [--bomb] "
-                         "[--nation us|de] [--plane ID] [--upgrades LIST] [--points N] "
+                         "[--nation us|de|uk] [--plane ID] [--upgrades LIST] [--points N] "
                          "[--unlock-all] "
                          "[--units nation|imperial|metric] [--zoom close|medium|far] "
                          "[--auto-target off|slight|hard] "
@@ -1516,10 +1522,9 @@ PanelState panel_state(const World& w, const Body& before, const Body& plane, co
             carried = carried || (gun.mount == Mount::Fixed && gun.calibre == cal);
         }
         if (carried) {
-            // German panels name the rifle calibre in millimetres.
-            const bool mm = cal == Calibre::Rifle && nation_units(nation) == UnitSystem::Metric;
-            s.ammo[static_cast<std::size_t>(s.ammo_count++)] = {mm ? "7.9" : calibre_name(cal),
-                                                                rounds_left(now, pr, cal)};
+            // German panels name the rifle calibre in millimetres, British ones ".303".
+            s.ammo[static_cast<std::size_t>(s.ammo_count++)] = {
+                gun_label(cal, nation, nation_units(nation)), rounds_left(now, pr, cal)};
         }
     }
     s.bombs = now.loadout.bombs;
@@ -1623,8 +1628,9 @@ int main(int argc, char** argv) {
         Nation nation = opts.has_plane    ? plane_type(opts.plane).nation
                         : opts.has_nation ? opts.nation
                                           : Nation::US;
-        Nation enemy_nation = nation == Nation::US ? Nation::Germany : Nation::US;
-        PlaneId player_type = opts.has_plane ? opts.plane : fighter_tree(nation).front();
+        // Who you're up against; an Escalation run picks it afresh (new_run).
+        Nation enemy_nation = foes_of(nation).nations[0];
+        PlaneId player_type = opts.has_plane ? opts.plane : fighter_line(nation).front();
         UpgradeSet player_upgrades = opts.upgrades;
         if (opts.sprite_sheet != nullptr || opts.model_views != nullptr) {
             const ModelId model = plane_type(player_type).model;
@@ -1644,7 +1650,7 @@ int main(int argc, char** argv) {
         // Yours and the enemy's first fighter at every size; the enemy's later ones start with
         // their full size, in the background, and bake their other sizes as they're seen.
         const auto prepare_sprites = [&]() {
-            const FighterTree enemy = fighter_tree(enemy_nation);
+            const FighterLine enemy = fighter_line(enemy_nation);
             if (!sprites.bake(plane_type(player_type).model) ||
                 !sprites.bake(plane_type(enemy.front()).model)) {
                 return false;
@@ -1652,9 +1658,8 @@ int main(int argc, char** argv) {
             for (std::size_t step = 1; step < enemy.size(); ++step) {
                 sprites.queue(plane_type(enemy[step]).model);
             }
-            // Your escort after an SOS: your nation's best (design/base.md).
-            const FighterTree own = fighter_tree(plane_type(player_type).nation);
-            sprites.queue(plane_type(own.back()).model);
+            // Your escort after an SOS (design/base.md).
+            sprites.queue(plane_type(escort_type(player_type)).model);
             const Bombers raiders = bombers_of(enemy_nation);
             sprites.queue(plane_type(raiders.early).model);
             sprites.queue(plane_type(raiders.later).model);
@@ -1693,8 +1698,8 @@ int main(int argc, char** argv) {
         }
         if (hangar_mode && !opts.has_nation) {
             nation = settings.nation;
-            enemy_nation = nation == Nation::US ? Nation::Germany : Nation::US;
-            player_type = fighter_tree(nation).front();
+            enemy_nation = foes_of(nation).nations[0];
+            player_type = fighter_line(nation).front();
         }
         if (opts.has_height_rule) {
             settings.your_aim = opts.height_rule;
@@ -1726,6 +1731,8 @@ int main(int argc, char** argv) {
                 SDL_Log("--range: %s", errors.c_str());
             }
         }
+        // For a menu shot opened straight onto Training Options.
+        menu.foe_choice = range_foes(settings.range, nation).count > 1;
         if (opts.has_units) {
             settings.units = opts.units;
         }
@@ -1819,6 +1826,12 @@ int main(int argc, char** argv) {
         AssistState steering;  // auto-targeting's hold on it
         CockpitDamage cockpit; // the damage your panel shows
         NeedleWag wag;         // its needles' springs
+        // The next Escalation run's enemy, picked at random from your other side
+        // (design/aircraft_roster.md), from the run's seed so it repeats.
+        const auto run_enemy = [&]() {
+            Rng pick(splitmix64(seed + runs) ^ 0x3e17u);
+            return pick_enemy(plane_type(player_type).nation, pick);
+        };
         const auto new_run = [&]() {
             const float x =
                 opts.has_at ? static_cast<float>(opts.at_x) : static_cast<float>(kMapWidthU) * 0.5f;
@@ -1855,6 +1868,16 @@ int main(int argc, char** argv) {
                 b.damage.burning[0] = true;
                 b.damage.burn_s[0] = opts.burn_s;
             }
+            // An Escalation run's enemy is kept for the run.
+            if (!training) {
+                const Nation against = run_enemy();
+                if (against != enemy_nation) {
+                    enemy_nation = against;
+                    if (!prepare_sprites()) {
+                        exit_code = 1;
+                    }
+                }
+            }
             world = World{};
             world.rng = Rng(splitmix64(seed + runs++)); // where hits land, different each run
             world.bodies.push_back(b);
@@ -1875,7 +1898,7 @@ int main(int argc, char** argv) {
                 range_start(range, world, tuning.rules, settings.range, nation);
                 flown = settings.range;
             } else {
-                world.waves = start_waves(tuning.rules, fighter_tree(enemy_nation), opts.wave);
+                world.waves = start_waves(tuning.rules, enemy_nation, opts.wave);
                 world.flak = place_flak(enemy_nation, tuning.rules.flak, world.rng);
                 if (opts.targets) {
                     world.targets = practice_targets(tuning.rules.targets);
@@ -1917,6 +1940,14 @@ int main(int argc, char** argv) {
                 exit_code = 1;
                 running = false;
             }
+            // With their nation on Mixed, any of several nations' planes may come: have each one
+            // baking in the background, not first baked when it appears.
+            for (const PlaneId id : range_fighters(settings.range, nation)) {
+                sprites.queue(plane_type(id).model);
+            }
+            for (const PlaneId id : range_bombers(settings.range, nation)) {
+                sprites.queue(plane_type(id).model);
+            }
         };
         const auto start_training = [&]() {
             training = true;
@@ -1939,7 +1970,7 @@ int main(int argc, char** argv) {
             training_hangar = true;
             // It shows the nation of the plane you practise in.
             nation = plane_type(range_plane(settings.range, nation)).nation;
-            enemy_nation = nation == Nation::US ? Nation::Germany : Nation::US;
+            enemy_nation = range_enemy(settings.range, nation);
             menu.home = nation;
             hangar = open_training_hangar(nation, settings.range);
             show_secret();
@@ -1961,18 +1992,12 @@ int main(int argc, char** argv) {
             menu.home = nation;
             front = Front{};
         };
-        // Base visits (design/base.md). The tree step of the plane you're flying, or -1.
+        // Base visits (design/base.md). The line step of the plane you're flying, or -1.
         const auto flown_step = [&]() {
-            const FighterTree tree = fighter_tree(nation);
-            for (std::size_t i = 0; i < tree.size(); ++i) {
-                if (tree[i] == player_type) {
-                    return static_cast<int>(i);
-                }
-            }
-            return -1;
+            return plane_type(player_type).nation == nation ? line_step(player_type) : -1;
         };
         const auto points_line = [&]() {
-            return std::string(nation == Nation::Germany ? "GERMAN POINTS " : "US POINTS ") +
+            return std::string(nation_adjective(nation)) + " POINTS " +
                    grouped(static_cast<float>(my_progress().points), 1);
         };
         const auto fill_shop = [&]() {
@@ -2144,6 +2169,10 @@ int main(int argc, char** argv) {
                     flown = settings.range;
                     previous = world.bodies;
                     effects.clear();
+                    if (range_enemy(settings.range, nation) != enemy_nation) {
+                        enemy_nation = range_enemy(settings.range, nation);
+                        training_sprites();
+                    }
                 }
             }
         };
@@ -2152,12 +2181,13 @@ int main(int argc, char** argv) {
         const auto fly_from_hangar = [&]() {
             const NationProgress& n = my_progress();
             const auto step_index = static_cast<std::size_t>(n.flying);
-            player_type = fighter_tree(nation)[step_index];
+            player_type = fighter_line(nation)[step_index];
             player_upgrades = n.planes[step_index].upgrades;
             if (raptor_unlocked && raptor_chosen && nation == Nation::US) {
                 player_type = PlaneId::F22A;
                 player_upgrades = 0;
             }
+            enemy_nation = run_enemy(); // so only this run's enemy is baked up front
             if (!prepare_sprites()) {
                 exit_code = 1;
                 running = false;
@@ -2166,16 +2196,15 @@ int main(int argc, char** argv) {
             in_hangar = false;
             last = SDL_GetTicksNS();
         };
-        const auto switch_nation = [&]() {
-            // Two nations so far: either arrow takes you to the other.
-            nation = nation == Nation::US ? Nation::Germany : Nation::US;
-            enemy_nation = nation == Nation::US ? Nation::Germany : Nation::US;
+        const auto switch_nation = [&](int dir) {
+            nation = next_playable(nation, dir);
+            enemy_nation = foes_of(nation).nations[0];
             menu.home = nation;
             settings.nation = nation;
-            const int tree_step = hangar.step;
             if (training_hangar) {
-                settings.range.plane =
-                    static_cast<int>(fighter_tree(nation)[static_cast<std::size_t>(tree_step)]);
+                const FighterLine line = fighter_line(nation);
+                const int at = std::min(hangar.step, static_cast<int>(line.size()) - 1);
+                settings.range.plane = static_cast<int>(line[static_cast<std::size_t>(at)]);
                 hangar = open_training_hangar(nation, settings.range);
             } else {
                 hangar = open_hangar(my_progress());
@@ -2194,11 +2223,11 @@ int main(int argc, char** argv) {
                     fly_from_hangar();
                 }
             } else if (action == HangarAction::Rules) {
-                open_training(menu, nation); // the range's options; Back returns here
+                open_training(menu, nation, settings.range); // the range's options; Back returns
             } else if (action == HangarAction::Quit) {
                 to_title();
             } else if (action == HangarAction::NextNation || action == HangarAction::PrevNation) {
-                switch_nation();
+                switch_nation(action == HangarAction::NextNation ? 1 : -1);
             } else if (action == HangarAction::Changed && training_hangar && !shot_mode) {
                 save_settings(settings, settings_path);
             } else if (action == HangarAction::Changed && !training_hangar && keep_progress) {
@@ -2214,7 +2243,7 @@ int main(int argc, char** argv) {
         };
         const auto hangar_press = [&]() {
             const HangarAction action =
-                training_hangar ? hangar_select_training(hangar, nation, settings.range)
+                training_hangar ? hangar_select_training(hangar, settings.range)
                                 : hangar_select(hangar, my_progress(), tuning.rules.price);
             if (!training_hangar && hangar.secret) {
                 raptor_chosen = hangar.secret_flying;
@@ -2224,7 +2253,7 @@ int main(int argc, char** argv) {
         const auto hangar_event = [&](const SDL_Event& e) {
             if (e.type == SDL_EVENT_MOUSE_MOTION || e.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
                 const SDL_FPoint at = mouse_view(renderer, e, screen.fit);
-                const int row = game::hangar_row_at(screen.fit.w, screen.fit.h, at.x, at.y);
+                const int row = game::hangar_row_at(screen.fit.w, screen.fit.h, hangar, at.x, at.y);
                 // Rows that aren't there: the hidden plane's, and its missing upgrades'.
                 const bool absent =
                     row >= 0 &&
@@ -2237,6 +2266,12 @@ int main(int argc, char** argv) {
                         if (row == kHangarNation) {
                             hangar_do(
                                 hangar_side(hangar, game::hangar_tab_dir(screen.fit.w, at.x)));
+                        } else if (row == kHangarPage) {
+                            const int page = game::hangar_page_at(screen.fit.w, screen.fit.h,
+                                                                  hangar, at.x, at.y);
+                            if (page >= 0) {
+                                hangar_page(hangar, page);
+                            }
                         } else {
                             hangar_press();
                         }

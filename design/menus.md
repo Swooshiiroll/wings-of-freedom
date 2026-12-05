@@ -21,9 +21,13 @@ TITLE ──► Campaign ──► CAMPAIGN (Escalation) ──► PLANE SCREEN 
 The hangar (`aircraft_tree.md`), with a **nation tab** across the top, above the planes and the
 upgrades.
 
-- **Nation tab:** Up from the top of either column reaches it. There, Left/Right (or a click on its
-  `<` or `>` half) go through the nations (United States and Germany so far). The other nation is
-  the enemy. The game remembers the choice (`settings.txt`).
+- **Nation tab:** Up from the top of either column reaches it (through the page tabs, when shown).
+  There, Left/Right (or a click on its `<` or `>` half) go through the playable nations (United
+  States, Germany and the United Kingdom). The enemy comes from the other side
+  (`aircraft_roster.md`). The game remembers the choice (`settings.txt`).
+- **Page tabs** (`aircraft_roster.md`): under the nation tab, when the nation's planes span more
+  than one of 1931-39, 1940-42 and 1943-45 (none does yet). Up/Down move between the nation row,
+  the page row and the list; Left/Right or a click flip pages. Empty pages are hidden.
 - **A code** (owner, 2026-11-30): typing **RAPTOR** here, in either case and with no time limit,
   unlocks the secret plane (`aircraft_tree.md`). A wrong letter or any other key starts over. The
   letters keep their usual jobs while you type (A moves left).

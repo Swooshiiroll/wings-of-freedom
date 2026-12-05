@@ -31,7 +31,7 @@ Rules quiet_rules() {
 World raid_world(const Rules& r, int n) {
     World w;
     w.bodies.push_back(new_plane(r, PlaneId::P12E, 3000.0f, 8000.0f, 0.0f));
-    w.waves = start_waves(r, fighter_tree(Nation::Germany), n);
+    w.waves = start_waves(r, Nation::Germany, n);
     return w;
 }
 
@@ -256,6 +256,25 @@ TEST_CASE("A gunner takes three wounds, and its share of hits goes back once it'
     for (int i = 0; i < 2000; ++i) {
         CHECK(strike_part(b, {Zone::Body, false}, HitFrom::Behind, d, rng) != Part::DorsalGunner);
     }
+}
+
+TEST_CASE("Hits go only to the gunners a bomber carries") {
+    const Rules r;
+    Body b = new_plane(r, PlaneId::He111B2, 0.0f, 0.0f, 0.0f);
+    DamageParams d = plane_of(r, b).damage;
+    CHECK(d.gunner_at == 0b111);
+    d.gunners = 1;
+    d.gunner_at = 0b010; // a dorsal gunner only, as on the Blenheim I
+    Rng rng(5);
+    std::array<int, kParts> hits{};
+    for (int i = 0; i < 4000; ++i) {
+        for (const HitFrom from : {HitFrom::Ahead, HitFrom::Behind}) {
+            ++hits[static_cast<std::size_t>(strike_part(b, {Zone::Body, false}, from, d, rng))];
+        }
+    }
+    CHECK(hits[static_cast<std::size_t>(Part::NoseGunner)] == 0);
+    CHECK(hits[static_cast<std::size_t>(Part::VentralGunner)] == 0);
+    CHECK(hits[static_cast<std::size_t>(Part::DorsalGunner)] > 0);
 }
 
 TEST_CASE("A bomber is a bigger mark: rounds hit it where they'd miss a fighter") {

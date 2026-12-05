@@ -24,13 +24,13 @@ explosion animation, and a new crater.
 A blocky original model, baked by the same baker as the planes and the raised buildings
 (`core/raster`), one shape per nation, scaled by the bomb's weight.
 
-| | US | Germany |
-|---|---|---|
-| Style | AN-M general purpose | SC (Sprengbombe, cylindrical) |
-| Body | fat teardrop, length about 3.2 times its width | slimmer, about 4.2 times |
-| Nose | rounded | long and pointed |
-| Tail | short cone inside a square box fin | longer cone, cross fins inside a ring |
-| Colour | olive drab, yellow nose band | dark grey, lighter grey fins |
+| | US | Germany | UK (#250, mock-up) |
+|---|---|---|---|
+| Style | AN-M general purpose | SC (Sprengbombe, cylindrical) | 250 lb GP (Mk IV, late 1930s) |
+| Body | fat teardrop, length about 3.2 times its width | slimmer, about 4.2 times | a teardrop, fattest just behind the nose, about 3.7 times |
+| Nose | rounded | long and pointed | bluntly rounded |
+| Tail | short cone inside a square box fin | longer cone, cross fins inside a ring | long cone, four fins in a round drum no wider than the body |
+| Colour | olive drab, yellow nose band | dark grey, lighter grey fins | buff yellow, red nose band, light green body band |
 
 - **Size:** drawn bigger than real so it can be read: **6 u** long for a 100 lb bomb, about 8 px
   across the view (`look.bomb_px`, 8 **(start)**). It scales with the cube root of the weight, like
@@ -39,7 +39,47 @@ A blocky original model, baked by the same baker as the planes and the raised bu
   own height is drawn taller than altitude, so the seen angle is shallower than the real one: a
   bomb falling at 44 degrees shows about 18 degrees nose-down. It leaves the plane nose-forward and
   tips over as gravity bends its path. Poses are baked on first use and cached.
-- **Nation:** the dropping plane's. Heavier bombs are bigger, not different.
+- **Nation:** the dropping plane's. Heavier bombs are bigger, not different. A nation without its
+  own bomb yet (Italy, Japan, the USSR) drops the US one.
+
+### The UK's bomb (#250)
+
+The British 250 lb GP bomb of the late 1930s, the one the Heyford and the Blenheim I carried. A
+mock-up on `--bomb-sheet` for the owner's approval, in the same sizes and poses as the other two.
+
+- **Shape:** British bombs were "highly streamlined" (OP 1665): a cast body fattest just behind a
+  blunt rounded nose, tapering into a sheet-steel tail cone nearly as long as the body, with four
+  fins held by a **cylindrical strut** (a drum) at the back. The drum is as wide as the body (tail
+  width 10.2 in, body 10.2 in), so unlike the US box fin and the German ring nothing sticks out.
+  Real figures (Mk IV): 56.0 in overall, body 25.6 in, tail 27.7 in, 10.2 in across, 230 lb; the
+  Mk I-III were 54.2 in overall, body 28 in, 10.3 in across.
+- **Model:** 6 u long at 100 lb like the others; 1.64 u across at its fattest (a quarter back from
+  the nose), so about 3.7 times as long as wide where the real bomb is about 5.5: drawn fatter
+  so it reads, as the US one is. The drum is an eight-sided ring 1.05 u long, flush with the body;
+  the cone starts at the middle.
+- **Colour:** **buff yellow** overall, a red band round the nose and a light green band round the
+  body (drawn wider than real so they show). British HE bombs were painted yellow until the
+  change to dark green "at about the same time that the United States changed to olive drab"
+  (OP 1665): late 1940 by forum accounts, gradually, with yellow stocks used up after. The 1930s
+  roster's bombs were yellow. The wartime scheme (OP 1665's Mk IV: dark green, 1/2 in red band
+  1 in from the nose, 1 in light green band 6 in from it) would read almost like the US olive at
+  these sizes.
+- **Sources:**
+  - US Navy Bureau of Ordnance, *British Explosive Ordnance*, OP 1665 (1946), pp. 2-4 (tails,
+    colour markings) and 17-19 (G.P. 250-lb Mks I-III and IV-VI):
+    https://stephentaylorhistorian.com/wp-content/uploads/2020/02/op-1665-british-explosive-ordnance.pdf
+  - The G.P. 250-lb Mk I drawing from OP 1665 (public domain):
+    https://commons.wikimedia.org/wiki/File:British_250lb_General_Purpose_Bomb.png
+  - IWM C 337, 250 lb GP bombs beside an AASF Blenheim IV in France, winter 1939-40:
+    https://commons.wikimedia.org/wiki/File:Royal_Air_Force-_France,_1939-1940._C337.jpg
+  - RAF Museum, Colindale, GP bombs 1937-1945 (a buff one with its green body band, red nose
+    band and drum tail): https://commons.wikimedia.org/wiki/File:RAF_Museum,_Colindale,_London_-_DSC06036.JPG
+  - The tail's construction: https://bulletpicker.com/bomb_-250-lb-gp_-mk-4_-mk-5_-m.html
+  - A summary of OP 1665 (it gives the Mk IV as 66 in overall and the Mk I as 10.8 in across,
+    against OP 1665's 56.0 and 10.3):
+    https://ww2data.blogspot.com/2016/12/british-explosive-ordnance-general.html
+  - Yellow to green in late 1940 (a collectors' forum, not official):
+    https://www.bocn.co.uk/threads/what-colour-raf-bombs-in-1940-1942.109632/
 
 ## The blast
 
@@ -95,10 +135,11 @@ Size: the pit is about 0.3 R across its radius, the rim reaches 0.4 R and the sc
 ## Acceptance
 
 - The owner approves the mock-up sheet.
-- Tests: the two models differ and scale with weight; the nose follows the seen path; the fireball
-  grows, cools and ends in about a second; the smoke is gone by 4 s; flecks are repeatable and land
-  inside the radius; the shake falls off with distance; the crater is repeatable and its rim is
-  lighter on the lit side; the crater list caps at 60 and fades the oldest.
+- Tests: the models differ (the UK's from both others, #250) and scale with weight; the nose
+  follows the seen path; the fireball grows, cools and ends in about a second; the smoke is gone
+  by 4 s; flecks are repeatable and land inside the radius; the shake falls off with distance; the
+  crater is repeatable and its rim is lighter on the lit side; the crater list caps at 60 and
+  fades the oldest.
 - A bombing run is checked at the three zoom levels, and a low drop for the ring and the shake.
 
 ## Open questions

@@ -5,11 +5,13 @@
 #include <cmath>
 #include <cstddef>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "core/camera.hpp"
 #include "core/plane_rules.hpp"
 #include "core/tuning.hpp"
+#include "core/units.hpp"
 #include "core/world.hpp"
 
 #include <doctest/doctest.h>
@@ -42,12 +44,16 @@ TEST_CASE("The roster holds the v0.1 planes, and each nation has its tree of fig
     CHECK(find_plane("he51b", id));
     CHECK(id == PlaneId::He51B);
     CHECK_FALSE(find_plane("spitfire", id));
-    CHECK(fighter_tree(Nation::US) == FighterTree{PlaneId::P12E, PlaneId::P26A, PlaneId::P36A});
-    CHECK(fighter_tree(Nation::Germany) ==
-          FighterTree{PlaneId::Ar65E, PlaneId::He51B, PlaneId::Bf109B});
+    const auto line = [](Nation n) {
+        const FighterLine l = fighter_line(n);
+        return std::vector<PlaneId>(l.begin(), l.end());
+    };
+    CHECK(line(Nation::US) == std::vector<PlaneId>{PlaneId::P12E, PlaneId::P26A, PlaneId::P36A});
+    CHECK(line(Nation::Germany) ==
+          std::vector<PlaneId>{PlaneId::Ar65E, PlaneId::He51B, PlaneId::Bf109B});
     for (const Nation n : {Nation::US, Nation::Germany}) {
         float last = 0.0f;
-        for (const PlaneId step : fighter_tree(n)) {
+        for (const PlaneId step : fighter_line(n)) {
             CHECK(plane_type(step).nation == n);
             CHECK(plane_type(step).role == Role::Fighter);
             CHECK(plane_type(step).top_mph > last); // each step is faster
@@ -218,7 +224,9 @@ TEST_CASE("Climbing to 30,000 ft takes about two minutes in a fighter, longer in
     const float b10 = climb_seconds(rules.planes[2]);
     const float he111 = climb_seconds(rules.planes[3]);
     // The tree's others: every fighter climbs the whole way in a couple of minutes or so.
-    for (const PlaneId id : {PlaneId::P12E, PlaneId::Ar65E, PlaneId::P36A, PlaneId::Bf109B}) {
+    for (const PlaneId id :
+         {PlaneId::P12E, PlaneId::Ar65E, PlaneId::P36A, PlaneId::Bf109B, PlaneId::Fury1,
+          PlaneId::Gauntlet2, PlaneId::Gladiator1, PlaneId::Hurricane1, PlaneId::Spitfire1}) {
         const float s = climb_seconds(rules.planes[static_cast<std::size_t>(id)]);
         CAPTURE(static_cast<int>(id));
         CAPTURE(s);
@@ -242,7 +250,8 @@ TEST_CASE("Climbing to 30,000 ft takes about two minutes in a fighter, longer in
 TEST_CASE("Stalled with no power, every plane falls, picks up speed and recovers") {
     const Rules r;
     for (const PlaneId id : {PlaneId::P12E, PlaneId::P26A, PlaneId::P36A, PlaneId::Ar65E,
-                             PlaneId::He51B, PlaneId::Bf109B}) {
+                             PlaneId::He51B, PlaneId::Bf109B, PlaneId::Fury1, PlaneId::Gauntlet2,
+                             PlaneId::Gladiator1, PlaneId::Hurricane1, PlaneId::Spitfire1}) {
         for (const bool dead : {true, false}) { // engine off, or throttled right back
             CAPTURE(static_cast<int>(id));
             CAPTURE(dead);
@@ -292,4 +301,417 @@ TEST_CASE("Every propeller plane stays level on a third of full power, and no le
         CHECK(std::sqrt(1.0f - sin_glide * sin_glide) / sin_glide ==
               doctest::Approx(12.0f).epsilon(0.02));
     }
+}
+
+TEST_CASE("Guns are named by nation and units: .303 on British planes, 7.9 in metric") {
+    CHECK(std::string(gun_label(Calibre::Rifle, Nation::US, UnitSystem::Imperial)) == ".30");
+    CHECK(std::string(gun_label(Calibre::Rifle, Nation::UK, UnitSystem::Imperial)) == ".303");
+    CHECK(std::string(gun_label(Calibre::Rifle, Nation::Germany, UnitSystem::Metric)) == "7.9");
+    CHECK(std::string(gun_label(Calibre::Rifle, Nation::UK, UnitSystem::Metric)) == "7.7");
+    CHECK(std::string(gun_label(Calibre::Heavy, Nation::UK, UnitSystem::Imperial)) == ".50");
+    CHECK(GunSpec{}.barrels == 1); // one gun an entry, unless it stands for a pair
+}
+
+TEST_CASE("The UK's first three fighters carry the owner's approved figures (#250)") {
+    struct Approved {
+        PlaneId id;
+        const char* key;
+        const char* name;
+        ModelId model;
+        int year;
+        float top_mph;
+        float climb_fpm;
+        float stall_mph;
+        float endurance_h;
+    };
+    for (const Approved& a : {Approved{PlaneId::Fury1, "fury1", "Hawker Fury I", ModelId::Fury,
+                                       1931, 207.0f, 2260.0f, 60.0f, 1.7f},
+                              Approved{PlaneId::Gauntlet2, "gauntlet2", "Gloster Gauntlet II",
+                                       ModelId::Gauntlet, 1936, 230.0f, 2300.0f, 55.0f, 2.3f},
+                              Approved{PlaneId::Gladiator1, "gladiator1", "Gloster Gladiator I",
+                                       ModelId::Gladiator, 1937, 253.0f, 2300.0f, 53.0f, 2.0f}}) {
+        const PlaneType& t = plane_type(a.id);
+        CAPTURE(a.key);
+        PlaneId found = PlaneId::P26A;
+        CHECK(find_plane(a.key, found));
+        CHECK(found == a.id);
+        CHECK(std::string(t.name) == a.name);
+        CHECK(t.nation == Nation::UK);
+        CHECK(t.role == Role::Fighter);
+        CHECK(t.model == a.model);
+        CHECK(t.year == a.year);
+        CHECK(t.top_mph == doctest::Approx(a.top_mph));
+        CHECK(t.climb_fpm == doctest::Approx(a.climb_fpm));
+        CHECK(t.stall_mph == doctest::Approx(a.stall_mph));
+        CHECK(t.turn_s == doctest::Approx(13.0f)); // every one: a full circle in 13 s
+        CHECK(t.endurance_h == doctest::Approx(a.endurance_h));
+        CHECK(t.engines == 1);
+        CHECK(t.size == doctest::Approx(1.0f));
+        CHECK(t.ceiling_ft == doctest::Approx(0.0f)); // the game's 30,000 ft
+        CHECK(t.engine_hp == doctest::Approx(40.0f));
+        CHECK(t.wing_hp == doctest::Approx(40.0f));
+        CHECK(t.fuselage_hp == doctest::Approx(60.0f));
+        CHECK(t.tail_hp == doctest::Approx(30.0f));
+        CHECK(t.bombs == 0); // bombs are their upgrade
+        CHECK_FALSE(t.jet);
+        CHECK_FALSE(t.secret);
+        // Two synchronised Vickers .303s at 850 rounds a minute, 600 rounds each.
+        REQUIRE(t.gun_count >= 2);
+        for (int g = 0; g < 2; ++g) {
+            const GunSpec& gun = t.guns[static_cast<std::size_t>(g)];
+            CHECK(gun.calibre == Calibre::Rifle);
+            CHECK(gun.rpm == doctest::Approx(850.0f));
+            CHECK(gun.rounds == 600);
+            CHECK(gun.mount == Mount::Fixed);
+            CHECK(gun.barrels == 1);
+        }
+    }
+    const auto sides = [](PlaneId id, int g) {
+        return plane_type(id).guns[static_cast<std::size_t>(g)].side_u;
+    };
+    CHECK(plane_type(PlaneId::Fury1).gun_count == 2);
+    CHECK(sides(PlaneId::Fury1, 0) == doctest::Approx(-0.5f));
+    CHECK(sides(PlaneId::Fury1, 1) == doctest::Approx(0.5f));
+    CHECK(plane_type(PlaneId::Gauntlet2).gun_count == 2);
+    CHECK(sides(PlaneId::Gauntlet2, 0) == doctest::Approx(-1.0f));
+    CHECK(sides(PlaneId::Gauntlet2, 1) == doctest::Approx(1.0f));
+    // The Gladiator as No. 72 Squadron got its first: the Vickers in the fuselage sides and a
+    // Lewis under each lower wing with one 97-round drum.
+    const PlaneType& glad = plane_type(PlaneId::Gladiator1);
+    REQUIRE(glad.gun_count == 4);
+    CHECK(sides(PlaneId::Gladiator1, 0) == doctest::Approx(-1.1f));
+    CHECK(sides(PlaneId::Gladiator1, 1) == doctest::Approx(1.1f));
+    for (int g = 2; g < 4; ++g) {
+        const GunSpec& lewis = glad.guns[static_cast<std::size_t>(g)];
+        CHECK(lewis.calibre == Calibre::Rifle);
+        CHECK(lewis.rpm == doctest::Approx(800.0f));
+        CHECK(lewis.rounds == 97);
+        CHECK(std::abs(lewis.side_u) == doctest::Approx(4.84f));
+    }
+    // In the air: two .303s on the Fury and Gauntlet, four on the Gladiator.
+    const Rules rules;
+    const Body fury = new_plane(rules, PlaneId::Fury1, 0.0f, 0.0f, 0.0f);
+    CHECK(rounds_left(fury, plane_of(rules, fury), Calibre::Rifle) == 1200);
+    CHECK(fury.loadout.bombs == 0);
+    CHECK(fury.damage.engines == 1);
+    const Body glad_body = new_plane(rules, PlaneId::Gladiator1, 0.0f, 0.0f, 0.0f);
+    CHECK(rounds_left(glad_body, plane_of(rules, glad_body), Calibre::Rifle) == 1394);
+    // Their game values (design/planes/<id>.md, from the scale): the Fury's 133 u/s, the
+    // Gauntlet's 147 and the Gladiator's 162; each turns at 123 degrees a second.
+    for (const auto& [id, top] :
+         {std::pair{PlaneId::Fury1, 133.0f}, std::pair{PlaneId::Gauntlet2, 147.0f},
+          std::pair{PlaneId::Gladiator1, 162.0f}}) {
+        const FlightParams& f = rules.planes[static_cast<std::size_t>(id)].flight;
+        CHECK(f.max_level_u_s == doctest::Approx(top).epsilon(0.01));
+        CHECK(f.turn_rate_deg_s == doctest::Approx(123.0f).epsilon(0.01));
+    }
+}
+
+TEST_CASE("The Hurricane and Spitfire carry the owner's approved figures (#250)") {
+    struct Approved {
+        PlaneId id;
+        const char* key;
+        const char* name;
+        ModelId model;
+        int year;
+        float top_mph;
+        float climb_fpm;
+        float stall_mph;
+        float endurance_h;
+        int rounds; // each pair's
+        std::array<float, 4> sides;
+    };
+    // The Hurricane flown to its 1940 standard, the Spitfire to early 1940's
+    // (design/planes/<id>.md, owner 2026-12-04).
+    for (const Approved& a : {Approved{PlaneId::Hurricane1,
+                                       "hurricane1",
+                                       "Hawker Hurricane I",
+                                       ModelId::Hurricane,
+                                       1938,
+                                       316.0f,
+                                       2610.0f,
+                                       70.0f,
+                                       2.8f,
+                                       668,
+                                       {-5.0f, 5.0f, -5.9f, 5.9f}},
+                              Approved{PlaneId::Spitfire1,
+                                       "spitfire1",
+                                       "Supermarine Spitfire I",
+                                       ModelId::Spitfire,
+                                       1939,
+                                       354.0f,
+                                       2895.0f,
+                                       64.0f,
+                                       1.5f,
+                                       600,
+                                       {-6.1f, 6.1f, -8.7f, 8.7f}}}) {
+        const PlaneType& t = plane_type(a.id);
+        CAPTURE(a.key);
+        PlaneId found = PlaneId::P26A;
+        CHECK(find_plane(a.key, found));
+        CHECK(found == a.id);
+        CHECK(std::string(t.name) == a.name);
+        CHECK(t.nation == Nation::UK);
+        CHECK(t.role == Role::Fighter);
+        CHECK(t.model == a.model);
+        CHECK(t.year == a.year);
+        CHECK(t.top_mph == doctest::Approx(a.top_mph));
+        CHECK(t.climb_fpm == doctest::Approx(a.climb_fpm));
+        CHECK(t.stall_mph == doctest::Approx(a.stall_mph)); // with their factory flaps
+        CHECK(t.turn_s == doctest::Approx(17.0f));
+        CHECK(t.endurance_h == doctest::Approx(a.endurance_h));
+        CHECK(t.engines == 1);
+        CHECK(t.size == doctest::Approx(1.0f));
+        CHECK(t.ceiling_ft == doctest::Approx(0.0f)); // the game's 30,000 ft
+        CHECK(t.engine_hp == doctest::Approx(40.0f));
+        CHECK(t.wing_hp == doctest::Approx(40.0f));
+        CHECK(t.fuselage_hp == doctest::Approx(60.0f));
+        CHECK(t.tail_hp == doctest::Approx(30.0f));
+        CHECK(t.bombs == 0); // bombs are their upgrade
+        CHECK_FALSE(t.jet);
+        CHECK_FALSE(t.secret);
+        // Eight Browning .303s as four pairs, each twice one gun's 1,150 rounds a minute and
+        // rounds; the hangar counts the barrels.
+        REQUIRE(t.gun_count == 4);
+        int barrels = 0;
+        for (int g = 0; g < t.gun_count; ++g) {
+            const GunSpec& gun = t.guns[static_cast<std::size_t>(g)];
+            CAPTURE(g);
+            CHECK(gun.calibre == Calibre::Rifle);
+            CHECK(gun.rpm == doctest::Approx(2300.0f));
+            CHECK(gun.rounds == a.rounds);
+            CHECK(gun.mount == Mount::Fixed);
+            CHECK(gun.barrels == 2);
+            CHECK(gun.side_u == doctest::Approx(a.sides[static_cast<std::size_t>(g)]));
+            barrels += gun.barrels;
+        }
+        CHECK(barrels == 8);
+        // In the air: every round of the eight, no bombs, one engine; and their game values
+        // from the scale, each turning at 94 degrees a second.
+        const Rules rules;
+        const Body b = new_plane(rules, a.id, 0.0f, 0.0f, 0.0f);
+        CHECK(rounds_left(b, plane_of(rules, b), Calibre::Rifle) == 4 * a.rounds);
+        CHECK(b.loadout.bombs == 0);
+        CHECK(b.damage.engines == 1);
+        const FlightParams& f = rules.planes[static_cast<std::size_t>(a.id)].flight;
+        CHECK(f.max_level_u_s == doctest::Approx(a.top_mph * 0.641f).epsilon(0.01));
+        CHECK(f.turn_rate_deg_s == doctest::Approx(94.0f).epsilon(0.01));
+    }
+    // The fourth and fifth steps of the UK's line.
+    CHECK(line_step(PlaneId::Hurricane1) == 3);
+    CHECK(line_step(PlaneId::Spitfire1) == 4);
+}
+
+TEST_CASE("The UK's bombers carry the owner's approved figures (#250)") {
+    struct Approved {
+        PlaneId id;
+        const char* key;
+        const char* name;
+        ModelId model;
+        int year;
+        float top_mph;
+        float cruise_mph;
+        float climb_fpm;
+        float stall_mph;
+        float turn_s;
+        float endurance_h;
+        float raid_top_ft;
+        std::array<float, 4> hp; // engine, each wing, fuselage, tail
+        int bombs;               // of 250 lb
+        int gunners;
+        int gunner_at; // which: bit 0 nose, 1 dorsal, 2 ventral
+    };
+    // design/planes/heyford.md and blenheim1.md, owner 2026-12-04: the Heyford IA of 1933 with the
+    // early bombers' toughness, the Blenheim I with the later ones'.
+    for (const Approved& a : {Approved{PlaneId::Heyford,
+                                       "heyford",
+                                       "Handley Page Heyford",
+                                       ModelId::Heyford,
+                                       1933,
+                                       142.0f,
+                                       115.0f,
+                                       700.0f,
+                                       55.0f,
+                                       28.0f,
+                                       8.0f,
+                                       12000.0f,
+                                       {45.0f, 75.0f, 120.0f, 45.0f},
+                                       10,
+                                       3,
+                                       0b111},
+                              Approved{PlaneId::Blenheim1,
+                                       "blenheim1",
+                                       "Bristol Blenheim I",
+                                       ModelId::Blenheim,
+                                       1937,
+                                       285.0f,
+                                       200.0f,
+                                       1540.0f,
+                                       85.0f,
+                                       30.0f,
+                                       5.6f,
+                                       15000.0f,
+                                       {60.0f, 100.0f, 160.0f, 60.0f},
+                                       4,
+                                       1,
+                                       0b010}}) {
+        const PlaneType& t = plane_type(a.id);
+        CAPTURE(a.key);
+        PlaneId found = PlaneId::P26A;
+        CHECK(find_plane(a.key, found));
+        CHECK(found == a.id);
+        CHECK(std::string(t.name) == a.name);
+        CHECK(t.nation == Nation::UK);
+        CHECK(t.role == Role::Bomber);
+        CHECK(t.model == a.model);
+        CHECK(t.year == a.year);
+        CHECK(t.top_mph == doctest::Approx(a.top_mph));
+        CHECK(t.cruise_mph == doctest::Approx(a.cruise_mph));
+        CHECK(t.climb_fpm == doctest::Approx(a.climb_fpm));
+        CHECK(t.stall_mph == doctest::Approx(a.stall_mph));
+        CHECK(t.turn_s == doctest::Approx(a.turn_s));
+        CHECK(t.endurance_h == doctest::Approx(a.endurance_h));
+        CHECK(t.pitch_rate_deg_s == doctest::Approx(30.0f)); // every bomber's
+        CHECK(t.engines == 2);
+        CHECK(t.size == doctest::Approx(2.0f));
+        CHECK(t.raid_top_ft == doctest::Approx(a.raid_top_ft));
+        CHECK(t.ceiling_ft == doctest::Approx(0.0f));
+        CHECK(t.engine_hp == doctest::Approx(a.hp[0]));
+        CHECK(t.wing_hp == doctest::Approx(a.hp[1]));
+        CHECK(t.fuselage_hp == doctest::Approx(a.hp[2]));
+        CHECK(t.tail_hp == doctest::Approx(a.hp[3]));
+        CHECK(t.bomb_lb == doctest::Approx(250.0f));
+        CHECK(t.bombs == a.bombs);
+        CHECK_FALSE(t.jet);
+        CHECK_FALSE(t.secret);
+        CHECK(t.panel == PanelKind::PreWar);
+        // In the air: both engines, its HP and bombs, and only the gunners it carries.
+        const Rules rules;
+        const Body b = new_plane(rules, a.id, 0.0f, 0.0f, 0.0f);
+        const DamageParams& d = plane_of(rules, b).damage;
+        CHECK(b.damage.engines == 2);
+        CHECK(b.damage.engine == doctest::Approx(a.hp[0]));
+        CHECK(b.damage.engine2 == doctest::Approx(a.hp[0]));
+        CHECK(b.damage.fuselage == doctest::Approx(a.hp[2]));
+        CHECK(b.loadout.bombs == a.bombs);
+        CHECK(d.gunners == a.gunners);
+        CHECK(d.gunner_at == a.gunner_at);
+        CHECK_FALSE(d.engines_inboard); // out on the wings
+        // Its game values from the scale.
+        const FlightParams& f = rules.planes[static_cast<std::size_t>(a.id)].flight;
+        CHECK(f.max_level_u_s == doctest::Approx(a.top_mph * 0.641f).epsilon(0.01));
+        CHECK(f.turn_rate_deg_s == doctest::Approx(360.0f / a.turn_s * 4.44f).epsilon(0.01));
+        CHECK(f.pitch_rate_deg_s == doctest::Approx(30.0f));
+    }
+    // The Heyford's three Lewis guns, 700 rounds a minute, six 97-round drums each (est.).
+    const PlaneType& heyford = plane_type(PlaneId::Heyford);
+    REQUIRE(heyford.gun_count == 3);
+    const std::array<Mount, 3> mounts{Mount::Nose, Mount::Dorsal, Mount::Ventral};
+    for (int g = 0; g < 3; ++g) {
+        CHECK(heyford.guns[static_cast<std::size_t>(g)] ==
+              GunSpec{Calibre::Rifle, 700.0f, 582, 0.0f, mounts[static_cast<std::size_t>(g)], 1});
+    }
+    // The Blenheim I's Vickers K in the dorsal turret, and the pilot's fixed Browning in the port
+    // wing, carried as data only.
+    const PlaneType& blenheim = plane_type(PlaneId::Blenheim1);
+    REQUIRE(blenheim.gun_count == 2);
+    CHECK(blenheim.guns[0] == GunSpec{Calibre::Rifle, 1140.0f, 400, -9.5f, Mount::Fixed, 1});
+    CHECK(blenheim.guns[1] == GunSpec{Calibre::Rifle, 950.0f, 400, 0.0f, Mount::Dorsal, 1});
+    // The UK's raiders: the Heyford first, the Blenheim I later.
+    CHECK(bombers_of(Nation::UK) == Bombers{PlaneId::Heyford, PlaneId::Blenheim1});
+    CHECK(bomber_line(Nation::UK).size() == 2);
+}
+
+namespace {
+// A raider heading north, holding its course, with a player beside it at (dx, dy, dz).
+World raid_with(const Rules& r, PlaneId bomber, float dx, float dy, float dz) {
+    World w;
+    Body player = new_plane(r, PlaneId::P26A, 5000.0f + dx, 5000.0f + dy, 0.0f);
+    player.z = 200.0f + dz;
+    player.speed_u_s = 84.0f;
+    player.throttle = 0.36f;
+    Body raider = new_plane(r, bomber, 5000.0f, 5000.0f, 0.0f);
+    raider.z = 200.0f;
+    raider.speed_u_s = 84.0f;
+    w.bodies = {player, raider};
+    Pilot pilot = new_pilot(1, Style::Turn, Skill{0.0f, 0.15f}, w.rng);
+    pilot.duty = Duty::Bomb;
+    pilot.course_deg = 0.0f;
+    pilot.height_u = 200.0f;
+    pilot.cruise_u_s = 84.0f;
+    w.pilots = {pilot};
+    return w;
+}
+
+std::array<int, 3> fired_after(World& w, const Rules& r, float seconds) {
+    for (int i = 0; i < static_cast<int>(std::lround(seconds * kTicksPerSecond)); ++i) {
+        step(w, std::vector<InputCommand>{InputCommand{}}, r);
+    }
+    const auto& g = w.bodies[1].loadout.guns;
+    return {g[0].fired, g[1].fired, g[2].fired};
+}
+} // namespace
+
+TEST_CASE("The Heyford's three gunners each fire in their own arc") {
+    const Rules r;
+    {
+        World w = raid_with(r, PlaneId::Heyford, 0.0f, 80.0f, 0.0f); // ahead: the nose gun
+        const auto f = fired_after(w, r, 1.0f);
+        CHECK(f[0] > 0);
+        CHECK(f[1] == 0);
+        CHECK(f[2] == 0);
+    }
+    {
+        World w = raid_with(r, PlaneId::Heyford, 0.0f, -80.0f, 30.0f); // behind, above: dorsal
+        const auto f = fired_after(w, r, 2.0f);
+        CHECK(f[0] == 0);
+        CHECK(f[1] > 0);
+        CHECK(f[2] == 0);
+    }
+    {
+        World w = raid_with(r, PlaneId::Heyford, 0.0f, -80.0f, -30.0f); // behind, below: ventral
+        const auto f = fired_after(w, r, 2.0f);
+        CHECK(f[0] == 0);
+        CHECK(f[1] == 0);
+        CHECK(f[2] > 0);
+    }
+}
+
+TEST_CASE("A Blenheim I raider never fires its fixed wing gun; its one gunner fires aft") {
+    const Rules r;
+    for (const float dz : {0.0f, 30.0f}) {
+        // Dead ahead and in range of the fixed gun, level or a little above: nothing fires, as a
+        // raider holds its course and never presses fire, and it has no nose gunner.
+        CAPTURE(dz);
+        World w = raid_with(r, PlaneId::Blenheim1, -9.5f, 60.0f, dz); // in line with it
+        const auto f = fired_after(w, r, 3.0f);
+        CHECK(f[0] == 0);
+        CHECK(f[1] == 0);
+        CHECK(w.bodies[1].loadout.guns[0].rounds == 400);
+        CHECK(std::none_of(w.rounds.begin(), w.rounds.end(),
+                           [](const Round& round) { return round.owner == 1; }));
+    }
+    // Behind and above: the dorsal gunner's Vickers K, and still never the fixed gun.
+    World w = raid_with(r, PlaneId::Blenheim1, 0.0f, -80.0f, 30.0f);
+    const auto f = fired_after(w, r, 2.0f);
+    CHECK(f[0] == 0);
+    CHECK(f[1] > 0);
+}
+
+TEST_CASE("Hits on a Blenheim I go to its dorsal gunner only, never a nose or ventral one") {
+    const Rules r;
+    const Body b = new_plane(r, PlaneId::Blenheim1, 0.0f, 0.0f, 0.0f);
+    const DamageParams& d = plane_of(r, b).damage;
+    REQUIRE(d.gunners == 1);
+    Rng rng(11);
+    std::array<int, kParts> hits{};
+    for (int i = 0; i < 20000; ++i) {
+        for (const HitFrom from : {HitFrom::Ahead, HitFrom::Behind}) {
+            ++hits[static_cast<std::size_t>(strike_part(b, {Zone::Body, false}, from, d, rng))];
+        }
+    }
+    CHECK(hits[static_cast<std::size_t>(Part::NoseGunner)] == 0);
+    CHECK(hits[static_cast<std::size_t>(Part::VentralGunner)] == 0);
+    CHECK(static_cast<float>(hits[static_cast<std::size_t>(Part::DorsalGunner)]) / 200.0f ==
+          doctest::Approx(8.0f).epsilon(0.1)); // of the hits from behind
 }

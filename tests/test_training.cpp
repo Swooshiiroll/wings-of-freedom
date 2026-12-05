@@ -63,7 +63,8 @@ TEST_CASE("Each choice shapes the range") {
     const Rules r;
     RangeSetup s;
     s.fighters = 3;
-    s.fighter_step = 1;
+    s.fighter_plane = static_cast<int>(PlaneId::He51B);
+    s.bomber_plane = static_cast<int>(PlaneId::He111B2);
     s.style = static_cast<int>(Style::HeadOn);
     s.skill = 3;
     s.bombers = 3;
@@ -81,7 +82,7 @@ TEST_CASE("Each choice shapes the range") {
         if (p.duty != Duty::Bomb) {
             CHECK(b.type == static_cast<std::uint8_t>(PlaneId::He51B));
         } else {
-            CHECK(b.type == static_cast<std::uint8_t>(bombers_of(Nation::Germany).later));
+            CHECK(b.type == static_cast<std::uint8_t>(PlaneId::He111B2));
         }
         if (p.duty == Duty::Hunt) {
             CHECK(p.style == Style::HeadOn);
@@ -247,7 +248,9 @@ TEST_CASE("The range's choices are saved in the settings, and bad ones reported"
     s.range.plane = static_cast<int>(PlaneId::He51B);
     s.range.upgrades = upgrade_bit(Upgrade::Guns) | upgrade_bit(Upgrade::Sight);
     s.range.fighters = 5;
-    s.range.fighter_step = 2;
+    s.range.enemy_nation = static_cast<int>(Nation::Germany);
+    s.range.fighter_plane = static_cast<int>(PlaneId::Bf109B);
+    s.range.bomber_plane = static_cast<int>(PlaneId::Do23G);
     s.range.style = 1;
     s.range.skill = 2;
     s.range.shooting = false;

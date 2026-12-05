@@ -2,7 +2,10 @@
 
 #include <array>
 #include <cstdint>
+#include <span>
 #include <string_view>
+
+#include "core/rng.hpp"
 
 namespace wof {
 
@@ -12,6 +15,8 @@ namespace wof {
 
 enum class Nation : std::uint8_t { US, UK, Germany, Italy, Japan, USSR };
 [[nodiscard]] const char* nation_name(Nation n) noexcept;
+// "US", "GERMAN", "UK": as the screens say it ("GERMAN POINTS").
+[[nodiscard]] const char* nation_adjective(Nation n) noexcept;
 
 enum class Role : std::uint8_t { Fighter, Bomber };
 
@@ -32,14 +37,36 @@ struct GunSpec {
     int rounds = 500;    // real ammunition
     float side_u = 0.0f; // fixed guns: offset from the nose, toward the right wing
     Mount mount = Mount::Fixed;
+    // The real guns this entry stands for: an eight-gun fighter is four pairs, each at twice the
+    // rate and rounds of one gun (owner, #250). Only the hangar's count reads it.
+    int barrels = 1;
 
     friend constexpr bool operator==(const GunSpec&, const GunSpec&) = default;
 };
 inline constexpr int kMaxGuns = 4;
 
 // Which blocky model a plane is drawn with (core/fighter.hpp).
-enum class ModelId : std::uint8_t { P26, He51, P12, Ar65, P36, Bf109, B6, Do23, B10, He111, F22 };
-inline constexpr int kModels = 11;
+enum class ModelId : std::uint8_t {
+    P26,
+    He51,
+    P12,
+    Ar65,
+    P36,
+    Bf109,
+    B6,
+    Do23,
+    B10,
+    He111,
+    F22,
+    Fury,
+    Gauntlet,
+    Gladiator,
+    Hurricane,
+    Spitfire,
+    Heyford,
+    Blenheim
+};
+inline constexpr int kModels = 18;
 
 // The planes in the roster, in order (Body::type).
 enum class PlaneId : std::uint8_t {
@@ -53,13 +80,22 @@ enum class PlaneId : std::uint8_t {
     Bf109B,
     B6A,
     Do23G,
-    F22A // the secret plane (design/aircraft_tree.md)
+    F22A, // the secret plane (design/aircraft_tree.md)
+    // The UK's first fighters (#250), its line from the Fury I to the Spitfire I.
+    Fury1,
+    Gauntlet2,
+    Gladiator1,
+    Hurricane1,
+    Spitfire1,
+    // The UK's bombers (#250): the Heyford, then the Blenheim I.
+    Heyford,
+    Blenheim1
 };
-inline constexpr int kPlaneTypes = 11;
+inline constexpr int kPlaneTypes = 18;
 
 // One real aircraft: its real stats, and how it's armed, built and drawn.
 struct PlaneType {
-    std::string_view id;   // for the command line: p26a, he51b, b10b, he111b
+    std::string_view id;   // for the command line: p26a, he51b, b10b, he111b, fury1, spitfire1
     std::string_view name; // as shown
     Nation nation = Nation::US;
     Role role = Role::Fighter;
@@ -93,16 +129,44 @@ struct PlaneType {
 [[nodiscard]] const PlaneType& plane_type(PlaneId id) noexcept;
 [[nodiscard]] const PlaneType& plane_type(int index) noexcept; // clamped into the roster
 bool find_plane(std::string_view id, PlaneId& out) noexcept;
+// Its name without the maker: "P-12E", "He 51B", "Heyford" (some makers are two words).
+[[nodiscard]] std::string_view model_name(PlaneId id) noexcept;
 
-// A nation's fighters in order of the aircraft tree (design/aircraft_tree.md), the first the one
-// you start with. US: P-12E, P-26A, P-36A. Germany: Ar 65E, He 51B, Bf 109B. Only those two
-// nations are in v0.1.
-inline constexpr int kTreeSteps = 3;
-using FighterTree = std::array<PlaneId, kTreeSteps>;
-[[nodiscard]] FighterTree fighter_tree(Nation n) noexcept;
+// A nation's fighter line (design/aircraft_roster.md, aircraft_tree.md): its fighters in order,
+// the first the one you start with. The line is data: adding a plane adds an id. US: P-12E, P-26A,
+// P-36A. Germany: Ar 65E, He 51B, Bf 109B. UK: Fury I, Gauntlet II, Gladiator I, Hurricane I,
+// Spitfire I. A nation whose planes aren't built yet has an empty line: it can't be flown and isn't
+// an enemy.
+using FighterLine = std::span<const PlaneId>;
+inline constexpr int kMaxLine = 16; // the longest a line can be, for fixed-size state
+[[nodiscard]] FighterLine fighter_line(Nation n) noexcept;
+// A fighter's place in its nation's line, from 0; -1 for one that isn't in it.
+[[nodiscard]] int line_step(PlaneId id) noexcept;
+// All of a nation's bombers, oldest first.
+[[nodiscard]] std::span<const PlaneId> bomber_line(Nation n) noexcept;
+
+// The nations in the order of the plane screen's tabs.
+inline constexpr std::array<Nation, 3> kRosterNations{Nation::US, Nation::Germany, Nation::UK};
+// The Allies (US, UK, USSR) against the Axis (Germany, Italy, Japan).
+enum class Alliance : std::uint8_t { Allied, Axis };
+[[nodiscard]] Alliance alliance_of(Nation n) noexcept;
+// Whether a nation can be flown and fought: its line has planes.
+[[nodiscard]] bool playable(Nation n) noexcept;
+// The next playable nation along the tabs from `n`, going `dir` (+1 or -1) round.
+[[nodiscard]] Nation next_playable(Nation n, int dir) noexcept;
+// The playable nations on the other side from `home`, in tab order.
+struct Foes {
+    std::array<Nation, kRosterNations.size()> nations{};
+    int count = 0;
+};
+[[nodiscard]] Foes foes_of(Nation home) noexcept;
+// The enemy of an Escalation run for a pilot of `home` (design/aircraft_roster.md, The enemy): one
+// of foes_of(home) at random, taking nothing from the rng when there's only one.
+[[nodiscard]] Nation pick_enemy(Nation home, Rng& rng) noexcept;
 
 // A nation's bombers: the early one the first raids bring, and the later one that takes over
-// (design/flight.md, Bombers). US: B-6A, then B-10B. Germany: Do 23G, then He 111B-2.
+// (design/flight.md, Bombers). US: B-6A, then B-10B. Germany: Do 23G, then He 111B-2. UK: Heyford,
+// then Blenheim I.
 struct Bombers {
     PlaneId early = PlaneId::Do23G;
     PlaneId later = PlaneId::He111B2;

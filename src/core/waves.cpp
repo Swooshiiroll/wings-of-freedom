@@ -21,11 +21,13 @@ constexpr std::uint32_t kSides = 3;
 
 constexpr float kToRad = std::numbers::pi_v<float> / 180.0f;
 
-// The type a fighter of wave n flies: from the tree steps for it, either when there are two.
+// The type a fighter of wave n flies: from the enemy line's steps for it, either when there are
+// two.
 PlaneId fighter_for(World& w, const Rules& rules, int n) {
-    const TierSpan span = enemy_steps(n, rules.wave.tier_every);
+    const FighterLine line = fighter_line(w.waves.enemy);
+    const TierSpan span = enemy_steps(n, rules.wave.tier_every, static_cast<int>(line.size()));
     const int step = span.lo == span.hi || w.rng.next_below(2) == 0 ? span.lo : span.hi;
-    return w.waves.enemy[static_cast<std::size_t>(step)];
+    return line[static_cast<std::size_t>(step)];
 }
 
 // A side with room on the map for fighters to appear out_u from the player, at random.
@@ -80,7 +82,7 @@ void raid(World& w, const Rules& rules, int n) {
     const WaveParams& p = rules.wave;
     const int count = raid_size(n, p.raid_every);
     const int escorts = raid_escorts(n, p.raid_every);
-    const Bombers fleet = bombers_of(plane_type(w.waves.enemy.front()).nation);
+    const Bombers fleet = bombers_of(w.waves.enemy);
     const PlaneId type = n >= p.raid_later ? fleet.later : fleet.early;
     const PlaneType& t = plane_type(type);
 
@@ -187,7 +189,7 @@ void spawn_raid(World& w, const Rules& rules, PlaneId bomber, int count,
     }
 }
 
-WaveState start_waves(const Rules& rules, const FighterTree& enemy, int first) noexcept {
+WaveState start_waves(const Rules& rules, Nation enemy, int first) noexcept {
     WaveState s;
     s.enabled = true;
     s.enemy = enemy;
