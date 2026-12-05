@@ -12,7 +12,8 @@ time. Your `tuning.txt` is kept.
   double-click `update-game.cmd`. After that they're in the game folder: run it again to update.
   Options: `-Launch` starts the game, `-Force` reinstalls, `-Dir <folder>` installs elsewhere.
 - **Linux / Steam Deck:** `./update-game.sh` (needs `curl` and `tar`). Options: `--launch`,
-  `--force`, `--dir <folder>`.
+  `--force`, `--dir <folder>`. To have the game among your applications, with its icon, run
+  `./install-desktop.sh` once from the game folder (`--remove` takes it away again).
 
 The scripts are in `tools/` here, and inside every build from v0.1.0-alpha.5 on. It won't update
 while the game is running.
