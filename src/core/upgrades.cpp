@@ -221,6 +221,12 @@ constexpr int kBeltFedRoundsAPair = 480;
 // inner pair where the Vb's are, the outer in the C wing's second cannon bay (est.).
 constexpr int kVcRoundsAGun = 120;
 constexpr float kVcOuterCannonU = 5.9f;
+// The Hurricane IID's guns (design/planes/hurricane2c.md, owner 2026-12-05): a 40 mm Vickers S
+// under each wing at the Mk IV drawing's ±4.72 u, 15 rounds at 100 a minute; and one .303
+// Browning a wing kept for aiming, in the Mk I's gun bay (its middle, ±5.45 u), the Hurricane I's
+// 334 rounds at 1,150 a minute, every round a tracer.
+constexpr GunSpec kIidVickers{Calibre::Cannon40, 100.0f, 15, 4.72f, Mount::Fixed, 1};
+constexpr GunSpec kIidBrowning{Calibre::Rifle, 1150.0f, 334, 5.45f, Mount::Fixed, 1, true};
 
 void fit_guns(PlaneType& t, PlaneId plane) noexcept {
     switch (plane) {
@@ -329,7 +335,15 @@ void fit_guns(PlaneType& t, PlaneId plane) noexcept {
             g.rounds = kVcRoundsAGun;
         }
         break;
-    case PlaneId::Hurricane2c: // the IID's 40 mm guns need a new calibre: the main session's
+    case PlaneId::Hurricane2c: // the IID's two 40 mm guns and two aiming Brownings (I1)
+        t.guns[0] = kIidVickers;
+        t.guns[0].side_u = -kIidVickers.side_u;
+        t.guns[1] = kIidVickers;
+        t.guns[2] = kIidBrowning;
+        t.guns[2].side_u = -kIidBrowning.side_u;
+        t.guns[3] = kIidBrowning;
+        t.gun_count = 4;
+        break;
     case PlaneId::B10B:
     case PlaneId::He111B2:
     case PlaneId::B6A:

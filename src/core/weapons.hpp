@@ -40,11 +40,15 @@ struct CalibreParams {
 // The weapons' numbers that aren't a plane's own (tuning.txt `weapon.*`, `calibre.*`), all (start)
 // values. Each plane's guns and bombs are its real ones (core/planes.hpp).
 struct WeaponParams {
-    // Rifle calibre (.30 / 7.92 mm), heavy machine gun (.50 / 12.7 mm), 20 mm cannon.
-    std::array<CalibreParams, 3> calibres{{
+    // Rifle calibre (.30 / 7.92 mm), heavy machine gun (.50 / 12.7 mm), 20 mm cannon, and the
+    // Hurricane IID's 40 mm (#246): about 18 a hit, the 20 mm's scaled by the cube root of the 3 lb
+    // shot's weight; a slow round (1,870 ft/s against the Hispano's 2,880), strong against the
+    // ground, hard to hit a plane with.
+    std::array<CalibreParams, kCalibres> calibres{{
         {1.0f, 360.0f, 0.8f},
         {2.5f, 380.0f, 0.9f},
         {8.0f, 340.0f, 0.8f},
+        {18.0f, 230.0f, 1.0f},
     }};
     int tracer_every = 3;         // one round in this many, per gun, is a tracer
     float muzzle_u = 9.0f;        // rounds start this far ahead of the plane's centre

@@ -897,6 +897,8 @@ const char* calibre_name(Calibre c) noexcept {
         return ".50";
     case Calibre::Cannon20:
         return "20mm";
+    case Calibre::Cannon40:
+        return "40mm";
     }
     return "?";
 }

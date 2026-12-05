@@ -629,3 +629,33 @@ TEST_CASE(
     CHECK_FALSE(w.bodies.back().enemy);
     CHECK(engine(w.bodies.back()) == doctest::Approx(40.0f));
 }
+
+TEST_CASE("The 40 mm hits hardest and flies slowest; the IID's aiming guns fire only tracer") {
+    // Owner, 2026-12-05: about 18 a hit, from the 3 lb shot; a slow round, hard to hit a plane
+    // with.
+    const WeaponParams p;
+    const auto& c40 = p.calibres[static_cast<std::size_t>(Calibre::Cannon40)];
+    const auto& c20 = p.calibres[static_cast<std::size_t>(Calibre::Cannon20)];
+    CHECK(c40.damage == doctest::Approx(18.0f));
+    CHECK(c40.damage > c20.damage);
+    CHECK(c40.speed_u_s < c20.speed_u_s);
+    // Every round from a tracer gun is a tracer; from any other, one in tracer_every.
+    Rules r;
+    r.fits = {Fit{PlaneId::Hurricane2c, upgrade_bit(Upgrade::Guns)}};
+    r.rederive();
+    World w;
+    w.bodies.push_back(new_plane(r, PlaneId::Hurricane2c, 1000.0f, 1000.0f, 0.0f, 0));
+    run(w, fire(true), kTicksPerSecond, r);
+    int browning = 0;
+    int tracers = 0;
+    int big = 0;
+    for (const Round& round : w.rounds) {
+        const bool rifle = round.damage == doctest::Approx(r.weapon.calibres[0].damage);
+        browning += rifle ? 1 : 0;
+        tracers += rifle && round.tracer ? 1 : 0;
+        big += round.damage == doctest::Approx(c40.damage) ? 1 : 0;
+    }
+    CHECK(browning > 0);
+    CHECK(tracers == browning);
+    CHECK(big > 0);
+}

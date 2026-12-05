@@ -24,9 +24,10 @@ enum class Role : std::uint8_t { Fighter, Bomber };
 enum class PanelKind : std::uint8_t { PreWar, Jet };
 
 // Gun calibres, which set the damage a hit does (WeaponParams::calibres).
-enum class Calibre : std::uint8_t { Rifle, Heavy, Cannon20 }; // .30 / 7.92 mm, .50 / 12.7 mm, 20 mm
-inline constexpr int kCalibres = 3;
-[[nodiscard]] const char* calibre_name(Calibre c) noexcept; // ".30", ".50", "20mm"
+// .30 / 7.92 mm, .50 / 12.7 mm, 20 mm, and the Hurricane IID's 40 mm (#246).
+enum class Calibre : std::uint8_t { Rifle, Heavy, Cannon20, Cannon40 };
+inline constexpr int kCalibres = 4;
+[[nodiscard]] const char* calibre_name(Calibre c) noexcept; // ".30", ".50", "20mm", "40mm"
 
 // Where a gun is: fixed, firing along the nose (the pilot's), or a gunner's position.
 enum class Mount : std::uint8_t { Fixed, Nose, Dorsal, Ventral };
@@ -40,6 +41,7 @@ struct GunSpec {
     // The real guns this entry stands for: an eight-gun fighter is four pairs, each at twice the
     // rate and rounds of one gun (owner, #250). Only the hangar's count reads it.
     int barrels = 1;
+    bool tracer = false; // every round a tracer (the Hurricane IID's aiming Brownings)
 
     friend constexpr bool operator==(const GunSpec&, const GunSpec&) = default;
 };

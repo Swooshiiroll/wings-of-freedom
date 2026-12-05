@@ -1186,10 +1186,16 @@ TEST_CASE("The Beaufighter I, Hurricane IIc and Spitfire Vb take the owner's app
                                                               Mount::Fixed, 1});
     }
     CHECK(pilot_guns(vc) == std::array<int, kCalibres>{0, 0, 4});
-    // The IIc's IID guns need a 40 mm calibre (the main session's, #246): until then its guns
-    // row leaves the four Hispanos as they are.
-    CHECK(fit(PlaneId::Hurricane2c, upgrade_bit(Upgrade::Guns)).guns ==
-          plane_type(PlaneId::Hurricane2c).guns);
+    // The IIc's guns row is the IID's (owner, I1, and its fit 2026-12-05): a 40 mm Vickers S under
+    // each wing, 15 rounds at 100 a minute, and one aiming .303 a wing, every round a tracer.
+    const PlaneRules iid = fit(PlaneId::Hurricane2c, upgrade_bit(Upgrade::Guns));
+    REQUIRE(iid.gun_count == 4);
+    CHECK(iid.guns[0] == GunSpec{Calibre::Cannon40, 100.0f, 15, -4.72f, Mount::Fixed, 1});
+    CHECK(iid.guns[1] == GunSpec{Calibre::Cannon40, 100.0f, 15, 4.72f, Mount::Fixed, 1});
+    CHECK(iid.guns[2] == GunSpec{Calibre::Rifle, 1150.0f, 334, -5.45f, Mount::Fixed, 1, true});
+    CHECK(iid.guns[3] == GunSpec{Calibre::Rifle, 1150.0f, 334, 5.45f, Mount::Fixed, 1, true});
+    CHECK(pilot_guns(iid) == std::array<int, kCalibres>{2, 0, 0, 2});
+    CHECK(std::string(calibre_name(Calibre::Cannon40)) == "40mm");
 
     for (const auto& [id, bomb_lb, bombs] :
          {std::tuple{PlaneId::Beaufighter1, 250.0f, 2}, std::tuple{PlaneId::Hurricane2c, 500.0f, 2},
