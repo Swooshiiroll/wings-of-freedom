@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <numeric>
 
 #include "core/hash.hpp"
 
@@ -51,18 +52,11 @@ constexpr int kPanelVariants = 3;
 constexpr int kNeedleStick = 180; // ticks: a stuck gauge's spells
 constexpr int kCutSpell = 12;     // ticks: a cut-out's
 constexpr int kJitterSpell = 3;
-constexpr int kDrums = 4; // an ammunition counter's digits
 
 // A repeatable roll for a gauge in one spell of time.
 [[nodiscard]] std::uint32_t roll(Gauge g, std::uint32_t spell, std::uint64_t salt) noexcept {
     return static_cast<std::uint32_t>(
         hash2(0, static_cast<int>(g), static_cast<int>(spell), salt) >> 32u);
-}
-
-// The digit on a counter's drum (0 the left, thousands) for so many rounds.
-[[nodiscard]] int digit_of(int rounds, int drum) noexcept {
-    constexpr std::array<int, kDrums> kPlace = {1000, 100, 10, 1};
-    return (std::clamp(rounds, 0, 9999) / kPlace[static_cast<std::size_t>(drum)]) % 10;
 }
 
 // Gauges that are digits or lamps: they blank rather than jitter.
@@ -240,11 +234,12 @@ void CockpitDamage::freeze_drums(PanelState& s, int level) {
         frozen_ = 0; // whole, or mended: every drum turns again
         return;
     }
-    // The worse the crack, the more drums freeze (one, two, three, never all four), in an order
-    // this run picked at random. A drum freezes on the digit it showed when it froze, and never
-    // changes again (owner, 2026-12-02).
-    const int want = std::min(level, kDrums - 1);
-    std::array<int, kDrums> order = {0, 1, 2, 3};
+    // The worse the crack, the more drums freeze (one, two, three, never all five), in an order
+    // this run picked at random from all five. A drum freezes on the digit it showed when it
+    // froze, and never changes again (owner, 2026-12-02).
+    const int want = std::min(level, kAmmoDrums - 1);
+    std::array<int, kAmmoDrums> order{};
+    std::iota(order.begin(), order.end(), 0);
     std::sort(order.begin(), order.end(), [this](int a, int b) {
         return splitmix64(salt_ + static_cast<std::uint64_t>(a)) <
                splitmix64(salt_ + static_cast<std::uint64_t>(b));
@@ -255,16 +250,16 @@ void CockpitDamage::freeze_drums(PanelState& s, int level) {
             frozen_ = static_cast<std::uint8_t>(frozen_ | (1u << drum));
             for (std::size_t row = 0; row < s.ammo.size(); ++row) {
                 frozen_digit_[row][static_cast<std::size_t>(drum)] =
-                    static_cast<std::uint8_t>(digit_of(s.ammo[row].rounds, drum));
+                    static_cast<std::uint8_t>(ammo_digit(s.ammo[row].rounds, drum));
             }
         }
     }
     for (std::size_t row = 0; row < s.ammo.size(); ++row) {
         int shown = 0;
-        for (int drum = 0; drum < kDrums; ++drum) {
+        for (int drum = 0; drum < kAmmoDrums; ++drum) {
             const bool stuck = ((frozen_ >> drum) & 1u) != 0u;
             shown = shown * 10 + (stuck ? frozen_digit_[row][static_cast<std::size_t>(drum)]
-                                        : digit_of(s.ammo[row].rounds, drum));
+                                        : ammo_digit(s.ammo[row].rounds, drum));
         }
         s.ammo[row].rounds = shown;
     }

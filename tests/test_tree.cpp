@@ -460,11 +460,11 @@ TEST_CASE("Ammunition boxes: half as many rounds again a tier, for every gun the
     CHECK(total(PlaneId::Bf109B, guns) == 1840);
     CHECK(total(PlaneId::Bf109B, static_cast<UpgradeSet>(guns | larger)) == 2760);
     CHECK(total(PlaneId::Bf109B, static_cast<UpgradeSet>(guns | both)) == 3680);
-    // The second does nothing by itself, and the counter's four digits hold the most there is.
+    // The second does nothing by itself, and the counter's five digits hold the most there is.
     CHECK(total(PlaneId::P12E, upgrade_bit(Upgrade::Ammo2)) == 1200);
     for (const Nation nation : {Nation::US, Nation::Germany}) {
         for (const PlaneId id : fighter_line(nation)) {
-            CHECK(total(id, kAllUpgrades) <= 9999);
+            CHECK(total(id, kAllUpgrades) <= 99999);
         }
     }
 }
@@ -657,13 +657,13 @@ TEST_CASE("The UK's first fighters take the owner's approved upgrades (#250)") {
         const FlightParams flapped = fit(id, upgrade_bit(Upgrade::Flaps)).flight;
         CHECK(stall_speed_at(flapped, 0.0f) ==
               doctest::Approx(stock.flight.stall_u_s * (factory ? 1.0f : 0.89f)));
-        // The four-digit counter holds every round, with all the upgrades.
+        // The five-digit counter holds every round, with all the upgrades.
         const PlaneRules all = fit(id, kAllUpgrades);
         int rounds = 0;
         for (int g = 0; g < all.gun_count; ++g) {
             rounds += all.guns[static_cast<std::size_t>(g)].rounds;
         }
-        CHECK(rounds <= 9999);
+        CHECK(rounds <= 99999);
     }
 }
 
@@ -760,13 +760,13 @@ TEST_CASE("The Hurricane and Spitfire take the owner's approved upgrades (#250)"
         CHECK_FALSE(takes_flaps(id));
         CHECK(stall_speed_at(fit(id, upgrade_bit(Upgrade::Flaps)).flight, 0.0f) ==
               doctest::Approx(stock.flight.stall_u_s));
-        // The four-digit counter holds every round, with all the upgrades.
+        // The five-digit counter holds every round, with all the upgrades.
         const PlaneRules all = fit(id, kAllUpgrades);
         int rounds = 0;
         for (int g = 0; g < all.gun_count; ++g) {
             rounds += all.guns[static_cast<std::size_t>(g)].rounds;
         }
-        CHECK(rounds <= 9999);
+        CHECK(rounds <= 99999);
     }
 }
 
@@ -870,13 +870,13 @@ TEST_CASE("Germany's fighters of 1939-42 take the owner's approved upgrades (#24
         CHECK_FALSE(takes_flaps(id));
         CHECK(stall_speed_at(fit(id, upgrade_bit(Upgrade::Flaps)).flight, 0.0f) ==
               doctest::Approx(stock.flight.stall_u_s));
-        // The four-digit counter holds every round, with all the upgrades.
+        // The five-digit counter holds every round, with all the upgrades.
         const PlaneRules all = fit(id, kAllUpgrades);
         int rounds = 0;
         for (int g = 0; g < all.gun_count; ++g) {
             rounds += all.guns[static_cast<std::size_t>(g)].rounds;
         }
-        CHECK(rounds <= 9999);
+        CHECK(rounds <= 99999);
     }
     // The Fw 190A-3 at full power: about 412 mph.
     CHECK(mph_of(fit(PlaneId::Fw190A3, upgrade_bit(Upgrade::Engine)).flight.max_level_u_s,
@@ -962,7 +962,7 @@ TEST_CASE("The Bf 110C and Ju 87D take the owner's approved upgrades (#246)") {
         CHECK_FALSE(takes_flaps(id));
         CHECK(stall_speed_at(fit(id, upgrade_bit(Upgrade::Flaps)).flight, 0.0f) ==
               doctest::Approx(stock.flight.stall_u_s));
-        // Each of the dashboard's four-digit counters (one a calibre, the pilot's guns) holds
+        // Each of the dashboard's five-digit counters (one a calibre, the pilot's guns) holds
         // every round, with all the upgrades.
         const PlaneRules all = fit(id, kAllUpgrades);
         std::array<int, kCalibres> rounds{};
@@ -973,7 +973,7 @@ TEST_CASE("The Bf 110C and Ju 87D take the owner's approved upgrades (#246)") {
             }
         }
         for (const int n : rounds) {
-            CHECK(n <= 9999);
+            CHECK(n <= 99999);
         }
     }
 }
@@ -1090,7 +1090,7 @@ TEST_CASE("The US fighters of 1940-42 take the owner's approved upgrades (#246)"
         CHECK_FALSE(takes_flaps(l.id));
         CHECK(stall_speed_at(fit(l.id, upgrade_bit(Upgrade::Flaps)).flight, 0.0f) ==
               doctest::Approx(stock.flight.stall_u_s));
-        // Every label fits the hangar's row; the four-digit counter holds every round.
+        // Every label fits the hangar's row; the five-digit counter holds every round.
         for (int u = 0; u < kUpgrades; ++u) {
             CHECK(std::string(upgrade_info(l.id, static_cast<Upgrade>(u)).label).size() <= 24u);
         }
@@ -1099,7 +1099,7 @@ TEST_CASE("The US fighters of 1940-42 take the owner's approved upgrades (#246)"
         for (int g = 0; g < all.gun_count; ++g) {
             rounds += all.guns[static_cast<std::size_t>(g)].rounds;
         }
-        CHECK(rounds <= 9999);
+        CHECK(rounds <= 99999);
     }
 
     // The P-40B's sealed tanks (the P-40C's): the pilot's armour, and a leak halved as on the
@@ -1208,17 +1208,15 @@ TEST_CASE("The Beaufighter I, Hurricane IIc and Spitfire Vb take the owner's app
             CHECK(label.size() > 0u);
             CHECK(label.size() <= 24u);
         }
-        // The four-digit counters hold every round of a calibre with all the upgrades, but for
-        // the Beaufighter's .303s (an open question, #246: 6,000 rounds, 12,000 with both boxes).
+        // The five-digit counters hold every round of a calibre with all the upgrades, the
+        // Beaufighter's .303s too (6,000 rounds, 12,000 with both boxes; owner, 2026-12-05, #246).
         const PlaneRules all = fit(id, kAllUpgrades);
         std::array<int, kCalibres> rounds{};
         for (int g = 0; g < all.gun_count; ++g) {
             const GunSpec& gun = all.guns[static_cast<std::size_t>(g)];
             rounds[static_cast<std::size_t>(gun.calibre)] += gun.rounds;
         }
-        CHECK(rounds[static_cast<std::size_t>(Calibre::Cannon20)] <= 9999);
-        if (id != PlaneId::Beaufighter1) {
-            CHECK(rounds[static_cast<std::size_t>(Calibre::Rifle)] <= 9999);
-        }
+        CHECK(rounds[static_cast<std::size_t>(Calibre::Cannon20)] <= 99999);
+        CHECK(rounds[static_cast<std::size_t>(Calibre::Rifle)] <= 99999);
     }
 }
