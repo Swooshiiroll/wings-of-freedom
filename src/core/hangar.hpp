@@ -32,11 +32,13 @@ struct HangarRow {
     HangarKind kind = HangarKind::Plane;
     int index = 0; // the line step, or the upgrade row (core/upgrades.hpp)
 };
-// The rows: the planes by their line step, the upgrade rows, Fly, Reset progress, Quit, the nation
-// tab, the secret plane and the page tab.
+// The rows: the planes by their line step, the upgrade rows, Fly, Reset progress (in training:
+// Rules), Quit, the nation tab, the secret plane and the page tab.
 inline constexpr int kHangarUpgrades = kMaxLine; // the first upgrade row
 inline constexpr int kHangarFly = kHangarUpgrades + kUpgradeRows;
-inline constexpr int kHangarReset = kHangarFly + 1; // not in training
+inline constexpr int kHangarReset = kHangarFly + 1;
+// Training's Rules button, in Reset's place: the range's options (#234).
+inline constexpr int kHangarRules = kHangarReset;
 inline constexpr int kHangarQuit = kHangarFly + 2;
 inline constexpr int kHangarNation = kHangarFly + 3;
 // The secret plane's row, under the page's planes once it's unlocked (design/aircraft_tree.md).
@@ -83,6 +85,7 @@ enum class HangarAction : std::uint8_t {
     None,
     Fly,
     Quit,       // to the title screen
+    Rules,      // training: the range's options (Training Options)
     NextNation, // the nation tab
     PrevNation,
     Changed, // the progress (campaign) or the range setup (training) changed: save it
@@ -93,7 +96,8 @@ HangarAction hangar_side(Hangar& h, int dir);
 // Enter or a click on the cursor's row. In the campaign, buying and resetting take two presses.
 // Choosing or buying a plane moves the cursor on to Fly.
 HangarAction hangar_select(Hangar& h, NationProgress& n, const Prices& p);
-// The same in training: pick a plane, fit or remove a modification, at no cost.
+// The same in training: pick a plane, fit or remove a modification, at no cost. Rules opens the
+// range's options; Fly flies the range.
 HangarAction hangar_select_training(Hangar& h, RangeSetup& s);
 
 } // namespace wof

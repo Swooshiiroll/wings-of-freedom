@@ -43,7 +43,7 @@ struct Summary {
     std::string reason;      // how the plane was lost, as the message strip says it
 };
 
-// `view_h` is the world's rows, above the dashboard.
-void draw_summary(SDL_Renderer* r, const Summary& s, int view_w, int view_h);
+// Centred across the view, ending just above `bottom`: the end menu is under it (#234).
+void draw_summary(SDL_Renderer* r, const Summary& s, int view_w, float bottom);
 
 } // namespace wof::game

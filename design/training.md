@@ -6,8 +6,9 @@ Somewhere to get the feel of the planes, the controls and combat without a missi
 ## Getting in
 
 **Training** on the title screen (owner, 2026-11-29) opens the plane screen with everything free
-(`menus.md`): pick a plane and its upgrades, then **Fly** opens **Training Options** (the enemy and
-range settings), and you fly. In training, the pause menu has **Training Options** (everything,
+(`menus.md`): pick a plane and its upgrades, set up the range with **Rules** (**Training Options**:
+the enemy and range settings) if you like, and **Fly** (owner, 2026-12-03, #234: Fly no longer
+stops at Training Options first). In training, the pause menu has **Training Options** (everything,
 the plane and upgrades included) and **Leave training** (back to the plane screen).
 
 ## The range (built)
@@ -40,7 +41,8 @@ remembered in `settings.txt` (`training.*`).
 - **Flak:** a battery of four guns **2,500 u** north of the start; it comes back 5 s after the last
   gun is destroyed.
 - **Can't be hurt:** hits still count but do nothing, and nothing collides with you. Flying into
-  the ground or off the map still ends the flight; Enter flies again.
+  the ground or off the map still ends the flight. Its end screen's menu (`menus.md`) flies again,
+  goes back to the training hangar, or opens Options, the main menu or Quit.
 - **Base** (`base.md`): flying home lands you, and the runway, SOS and escort work as in
   Escalation.
 - **Feedback** (top left): rounds fired, hits on planes and targets, accuracy; the last and best

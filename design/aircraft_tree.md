@@ -135,7 +135,8 @@ dropped.
 - **At base** (`base.md`): the sortie's report and what it banked, then Take off, Shop or Stand
   down.
 - **Run summary:** how it ended, time, kills, what was lost, your landings and the total banked.
-  Enter goes to the hangar; R flies again.
+  The end menu under it (`menus.md`, #234) flies again or goes to the hangar, Options, the main
+  menu or Quit.
 - The **dashboard strip** shows the wave, kills, this run's points and the chain. (The gun aim and
   auto-leveling words left it to make room; F3 shows the new aim for a moment.)
 - Progress is saved in `progress.txt` next to the game, which the updater keeps. It's saved after
