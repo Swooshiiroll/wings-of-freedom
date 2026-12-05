@@ -16,6 +16,8 @@ is on main.
 - **`damage-art/make.ps1` draws the cockpit damage art** into `assets/damage/` (flat colours, our
   own art). Don't run it over art the owner has repainted; their versions go in `custom/damage/`
   beside the game, which updates leave alone.
+- **`icon/make.ps1` draws the app icon** into `assets/icon/` (our own art, #249). Change its maps
+  and run it again; don't hand-edit the PNGs or the `.ico`.
 - **`plane-ref/draw.ps1` draws a plane's reference drawing** from a plain-text reference, in the
   layout of the game's `--model-views`. `-Overlay` lays a model's views over it. Its reference
   files and images live in `../WingsOfFreedom-references/<id>/` and are never committed

@@ -1,7 +1,7 @@
 # The app icon
 
-The wing of a Hawker Hurricane Mk IIC seen from above, its roundel in the middle, before a
-sunburst. Our own art (#249).
+The wing of a Supermarine Spitfire Mk Vb seen from above, its roundel in the middle, before a
+gold sunburst. Our own art (#249).
 
 Everything here is drawn by `tools/icon/make.ps1`. Change the maps in that script and run it again;
 don't edit these files by hand, or the next run replaces them.
