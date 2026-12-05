@@ -93,6 +93,24 @@ Bought, it fires on its own like a bomber's dorsal gunner (Bombers, below): its 
 bursts, wounds and knock-out, its share of hits from behind. It aims at a fixed middling skill,
 whatever the enemy-aim setting or the wave, and its kills are yours, with their points.
 
+- **Its arc is its plane's real one** (owner, C3; `PlaneType::gunner_arc_deg`, up and down):
+  the **Ju 87D** fires within **45°** either side of the tail, from **15°** below level to **60°**
+  above; the **Bf 110C** within **60°** either side (est., its twin fins block the rest), level or
+  above. Within 5 u above or below counts as level (`gunner.level_u`), as for the bombers. The
+  same arc serves an enemy's or an escort's Bf 110C and Ju 87D.
+- **What it fires at:** the nearest **enemy** plane in its arc within **160 u**
+  (`gunner.range_u`), in the bombers' bursts (`gunner.burst_s`, `gunner.pause_s`). Never your
+  side: your escort's planes and other players' (co-op). It holds fire rather than hit another
+  player in the way; your escort is no reason to, as your rounds pass through it.
+- **Aim:** halfway between the enemy's first and best (`ai.aim_error_first_deg` and
+  `aim_error_best_deg`, `ai.reaction_first_s` and `reaction_best_s`): off by up to **5°**, looking
+  again every **0.325 s**. Worked out from those keys, with no key of its own.
+- **Kills:** its rounds are yours, so what it shoots down counts as your kill, with its points,
+  in your chain, as if your own guns had fired.
+- **Wounds:** it takes **8%** of hits from behind, out of the fuselage's share, as a bomber's
+  dorsal gunner does, and **3 wounds** (5 damage each) knock it out; then it stops firing.
+- Each player's plane keeps its own gunner, so co-op players each have theirs.
+
 ## Controls
 
 Keyboard first. Every action can be rebound in the controls menu, and bindings are saved.
@@ -471,6 +489,10 @@ then flak.
   - After a pass it flies clear for **1.5 s**, level. A plane on its tail it turns against.
 - **A kill** is an enemy that goes down after you have damaged it, or after a collision: rammed by
   you, or two enemies running into each other, which counts for both (owner, 2026-11-29).
+- **Their rear gunners** (owner, C4, 2026-12-05): an enemy Bf 110C's or Ju 87D's rear gunner
+  fires at you, or your escort, as a bomber's gunner does, in its plane's own arc (Your rear
+  gunner, above), aiming as well as **its own pilot**: sharper wave by wave, and cold on the
+  practice range when the enemy holds fire. Your escort's rear gunners fire only at the enemy.
 
 ### Bombers
 
@@ -499,8 +521,9 @@ fighters can catch them (owner, 2026-11-27).
 - **Two engines** (losing one halves the power). They're **bigger marks**: rounds and rams reach
   twice a fighter's distance.
 - **Up to three gunners** (nose, dorsal, ventral: the Blenheim I has only the dorsal one), with the
-  bomber's real guns and rate, fire at any
-  player within **160 u** in their arcs, in **short bursts** (0.6 s on, 0.6 s off). They follow
+  bomber's real guns and rate, fire at the nearest
+  plane of the other side (you, or your escort) within **160 u** in their arcs, in **short bursts**
+  (0.6 s on, 0.6 s off). They follow
   your enemy aim setting and sharpen with later waves. They hold fire rather than hit their own
   side.
   - **Nose:** forward, ±60° of the nose.
@@ -571,6 +594,29 @@ The enemy nation's real guns (`planes.md`; owner, 2026-11-27).
   or **lower**, for the nearest of them. No numbers.
 - A plane **shot down** loses its arrow and bracket at once, while it is still falling (owner,
   2026-11-29).
+
+### Enemy attack planes
+
+The Ju 87D, and any later plane marked as an attack plane (`PlaneType::attacker`; owner,
+2026-12-05, #246). It comes as one of a wave's fighters, from the same sides and in the same
+count, taking one of the 6 places.
+
+- **It makes for your base**, as a raiding bomber does: straight for the middle of the south edge,
+  holding the height and speed it came in at (80% of its top speed), keeping clear of the other
+  enemies. Its rear gunner fires as any enemy's (Fighters, above).
+- **Provoked, it breaks off to dogfight:** when a round or bomb of yours or your escort's hits it,
+  or you or your escort come within **350 u** (`ai.attack_break_u`, the distance inside which
+  every enemy fighter turns and fights, and inside your guns' reach, so a careful approach from
+  behind still gets the first burst). Flak's and the enemy's own rounds don't count.
+- **Once provoked it fights to the end**, like any of the wave's fighters, and never goes back to
+  its run.
+- **One that reaches your base counts exactly as a bomber reaching it:** the same "Bomber reached
+  your base" notice, the same count in the run summary, and the same time added to a closed
+  runway. Then it's gone, as a bomber is.
+- **Shooting one down is worth a bomber's 250 points**, wherever kills are scored: in your chain,
+  and your escort's share.
+- **Only as a wave's fighter:** escorting a raid, or as your escort, it escorts as any fighter
+  does; on the practice range it fights like the range's other fighters (there is no base there).
 
 ## HUD
 

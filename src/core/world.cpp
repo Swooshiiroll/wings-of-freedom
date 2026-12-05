@@ -326,12 +326,13 @@ void credit_kills(World& w) {
     }
 }
 
-// A bomber that leaves by the south edge has reached your base, and keeps a closed runway closed
-// longer.
+// A bomber, or an attack plane still on its run, that leaves by the south edge has reached your
+// base, and keeps a closed runway closed longer.
 void count_through(World& w, const Rules& rules) {
     for (Pilot& p : w.pilots) {
         const Body& b = w.bodies[static_cast<std::size_t>(p.body)];
-        if (p.duty == Duty::Bomb && !p.through && b.outcome == Outcome::ReturnedHome) {
+        const bool raider = p.duty == Duty::Bomb || p.duty == Duty::Attack;
+        if (raider && !p.through && b.outcome == Outcome::ReturnedHome) {
             p.through = true;
             ++w.waves.through;
             if (w.base.closed_s > 0.0f) {
@@ -390,8 +391,8 @@ void step(World& world, std::span<const InputCommand> commands, const Rules& rul
         fly(b, cmd, plane.flight, aero, kTickSeconds, h);
         if (!b.damage.going_down) {
             fire_weapons(world, i, cmd, rules);
-            if (pilot != nullptr && plane.damage.gunners > 0) {
-                fire_gunners(world, i, *pilot, rules);
+            if (plane.damage.gunners > 0) { // a bomber's, or a fighter's rear gunner (yours too)
+                fire_gunners(world, i, rules);
             }
         }
         if (pilot != nullptr || world.bodies[i].endless) {
@@ -410,6 +411,7 @@ void step(World& world, std::span<const InputCommand> commands, const Rules& rul
     }
     move_projectiles(world, rules);
     collide(world, rules);
+    provoke_attackers(world, rules);
     // Engine fires, after this tick's hits: players' extinguishers come in with their commands.
     for (std::size_t i = 0; i < world.bodies.size(); ++i) {
         Body& b = world.bodies[i];

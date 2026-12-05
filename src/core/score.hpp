@@ -54,6 +54,12 @@ struct RunScore {
 
 // A kill of a plane in a role.
 void score_kill(RunScore& s, Role role, const ScoreParams& p) noexcept;
+// What shooting down a plane of type `t` is worth before the chain: a bomber's points for a
+// bomber or an attack plane (PlaneType::attacker, the Ju 87D: it makes for your base), a
+// fighter's for any other.
+[[nodiscard]] int kill_points(const PlaneType& t, const ScoreParams& p) noexcept;
+// A kill of a plane of type `t`: its kill_points into the chain, and one more of its role.
+void score_kill(RunScore& s, const PlaneType& t, const ScoreParams& p) noexcept;
 // A flak gun destroyed: in the chain like a kill.
 void score_gun(RunScore& s, bool heavy, const ScoreParams& p) noexcept;
 

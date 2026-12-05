@@ -65,7 +65,8 @@ struct Tuning {
 // sway (look.wag_quiver_hz, and a smaller look.wag_quiver_px). 27: bombs are drawn as models
 // (look.bomb_px). 28: bomb craters stay for the sortie (look.crater_max). 29 and 30 are the crash
 // sites', on their own branches. 31: long lines of planes (price.step_growth). 32: the enemy
-// climbs its line every 3 waves (wave.tier_every), now the lines are long (#246).
+// climbs its line every 3 waves (wave.tier_every), now the lines are long (#246); enemy attack
+// planes break off their run to fight within ai.attack_break_u (#246).
 inline constexpr int kTuningFormat = 32;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from

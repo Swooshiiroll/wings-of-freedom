@@ -21,17 +21,22 @@ constexpr float kToRad = std::numbers::pi_v<float> / 180.0f;
     return w - 180.0f;
 }
 
-// Another enemy plane between the gun and the target: a gunner holds fire rather than hit it.
+// A plane of the gunner's own side between the gun and the target: it holds fire rather than hit
+// it. (Not one its rounds would pass through, as a player's do their escort.)
 [[nodiscard]] bool friend_in_way(const World& w, const Rules& rules, std::size_t self, float tx,
                                  float ty, float tz) noexcept {
     const Body& b = w.bodies[self];
     const float dx = tx - b.x;
     const float dy = ty - b.y;
     const float len2 = dx * dx + dy * dy;
-    for (const Pilot& other : w.pilots) {
-        const auto i = static_cast<std::size_t>(other.body);
+    if (len2 <= 0.0f) {
+        return false;
+    }
+    for (std::size_t i = 0; i < w.bodies.size(); ++i) {
         const Body& o = w.bodies[i];
-        if (i == self || other.friendly || o.outcome != Outcome::Flying || len2 <= 0.0f) {
+        if (i == self || o.outcome != Outcome::Flying ||
+            opposed(w, static_cast<int>(self), static_cast<int>(i)) ||
+            spared(w, static_cast<int>(self), static_cast<int>(i))) {
             continue;
         }
         const float t = ((o.x - b.x) * dx + (o.y - b.y) * dy) / len2;
@@ -47,29 +52,11 @@ constexpr float kToRad = std::numbers::pi_v<float> / 180.0f;
     return false;
 }
 
-} // namespace
-
-bool in_gunner_arc(int gunner, float heading_deg, float dx, float dy, float dz,
-                   const GunnerParams& p) noexcept {
-    if (dx * dx + dy * dy + dz * dz > p.range_u * p.range_u) {
-        return false;
-    }
-    const float off = std::abs(wrap180(std::atan2(dx, dy) * kToDeg - heading_deg));
-    const float off_tail = 180.0f - off;
-    switch (gunner) {
-    case 0:
-        return off <= p.nose_arc_deg;
-    case 1:
-        return off_tail <= p.dorsal_arc_deg && dz >= -p.level_u;
-    case 2:
-        return off_tail <= p.ventral_arc_deg && dz <= p.level_u;
-    default:
-        return false;
-    }
-}
-
-void fire_gunners(World& w, std::size_t body, Pilot& pilot, const Rules& rules) {
+// One tick of body `body`'s gunners, kept in `crew`, aiming with `skill`.
+void fire_crew(World& w, std::size_t body, std::array<GunnerState, kGunners>& crew,
+               const Skill& skill, const Rules& rules) {
     const PlaneRules& plane = plane_of(rules, w.bodies[body]);
+    const PlaneType& type = plane_type(w.bodies[body].type);
     const GunnerParams& p = rules.gunner;
     for (int g = 0; g < std::min(plane.gun_count, kGunSlots); ++g) {
         const GunSpec& spec = plane.guns[static_cast<std::size_t>(g)];
@@ -79,7 +66,7 @@ void fire_gunners(World& w, std::size_t body, Pilot& pilot, const Rules& rules) 
         Body& self = w.bodies[body];
         GunState& gun = self.loadout.guns[static_cast<std::size_t>(g)];
         const int slot = static_cast<int>(spec.mount) - static_cast<int>(Mount::Nose);
-        GunnerState& s = pilot.gunners[static_cast<std::size_t>(slot)];
+        GunnerState& s = crew[static_cast<std::size_t>(slot)];
         if (gunner_out(self, slot, plane.damage)) {
             continue;
         }
@@ -90,20 +77,20 @@ void fire_gunners(World& w, std::size_t body, Pilot& pilot, const Rules& rules) 
             s.burst_s += std::max(kTickSeconds, s.firing ? p.burst_s : p.pause_s);
         }
 
-        // The nearest player or escort in the arc.
+        // The nearest plane of the other side in the arc.
         int target = -1;
         float nearest = 0.0f;
         for (std::size_t j = 0; j < w.bodies.size(); ++j) {
             const Body& o = w.bodies[j];
             if (j == body || o.outcome != Outcome::Flying ||
-                team_of(w, static_cast<int>(j)) == Team::Enemy) {
+                !opposed(w, static_cast<int>(body), static_cast<int>(j))) {
                 continue;
             }
             const float dx = o.x - self.x;
             const float dy = o.y - self.y;
             const float dz = o.z - self.z;
             const float d = dx * dx + dy * dy + dz * dz;
-            if (in_gunner_arc(slot, self.heading_deg, dx, dy, dz, p) &&
+            if (in_gunner_arc(slot, type, self.heading_deg, dx, dy, dz, p) &&
                 (target < 0 || d < nearest)) {
                 target = static_cast<int>(j);
                 nearest = d;
@@ -120,7 +107,7 @@ void fire_gunners(World& w, std::size_t body, Pilot& pilot, const Rules& rules) 
         s.look_s -= kTickSeconds;
         s.seen_age_s += kTickSeconds;
         if (s.look_s <= 0.0f) {
-            s.look_s = pilot.skill.reaction_s;
+            s.look_s = skill.reaction_s;
             s.seen_age_s = 0.0f;
             const float h = o.heading_deg * kToRad;
             const float pitch = o.pitch_deg * kToRad;
@@ -130,8 +117,8 @@ void fire_gunners(World& w, std::size_t body, Pilot& pilot, const Rules& rules) 
             s.seen_vx = std::sin(h) * std::cos(pitch) * o.speed_u_s;
             s.seen_vy = std::cos(h) * std::cos(pitch) * o.speed_u_s;
             s.seen_vz = o.speed_u_s * std::sin(pitch) * plane_of(rules, o).flight.height_share;
-            s.off_deg = (w.rng.next_float() * 2.0f - 1.0f) * pilot.skill.aim_error_deg;
-            s.off_pitch_deg = (w.rng.next_float() * 2.0f - 1.0f) * pilot.skill.aim_error_deg * 0.5f;
+            s.off_deg = (w.rng.next_float() * 2.0f - 1.0f) * skill.aim_error_deg;
+            s.off_pitch_deg = (w.rng.next_float() * 2.0f - 1.0f) * skill.aim_error_deg * 0.5f;
         }
         if (!s.firing || gun.wait_s > 0.0f || gun.rounds <= 0) {
             gun.wait_s = std::max(0.0f, gun.wait_s);
@@ -168,7 +155,7 @@ void fire_gunners(World& w, std::size_t body, Pilot& pilot, const Rules& rules) 
         r.vy = vy * speed;
         r.vz = vz * speed;
         r.life_s = cal.life_s;
-        r.owner = static_cast<int>(body);
+        r.owner = static_cast<int>(body); // a player's gunner's rounds are that player's
         r.tracer = rules.weapon.tracer_every > 0 && gun.fired % rules.weapon.tracer_every == 0;
         r.damage = cal.damage;
         w.rounds.push_back(r);
@@ -176,6 +163,69 @@ void fire_gunners(World& w, std::size_t body, Pilot& pilot, const Rules& rules) 
         ++gun.fired;
         gun.wait_s += 60.0f / std::max(1.0f, spec.rpm);
     }
+}
+
+} // namespace
+
+bool in_gunner_arc(int gunner, float heading_deg, float dx, float dy, float dz,
+                   const GunnerParams& p) noexcept {
+    if (dx * dx + dy * dy + dz * dz > p.range_u * p.range_u) {
+        return false;
+    }
+    const float off = std::abs(wrap180(std::atan2(dx, dy) * kToDeg - heading_deg));
+    const float off_tail = 180.0f - off;
+    switch (gunner) {
+    case 0:
+        return off <= p.nose_arc_deg;
+    case 1:
+        return off_tail <= p.dorsal_arc_deg && dz >= -p.level_u;
+    case 2:
+        return off_tail <= p.ventral_arc_deg && dz <= p.level_u;
+    default:
+        return false;
+    }
+}
+
+bool in_gunner_arc(int gunner, const PlaneType& t, float heading_deg, float dx, float dy, float dz,
+                   const GunnerParams& p) noexcept {
+    if (t.gunner_arc_deg <= 0.0f || (gunner != 1 && gunner != 2)) {
+        return in_gunner_arc(gunner, heading_deg, dx, dy, dz, p);
+    }
+    if (dx * dx + dy * dy + dz * dz > p.range_u * p.range_u) {
+        return false;
+    }
+    const float off_tail = 180.0f - std::abs(wrap180(std::atan2(dx, dy) * kToDeg - heading_deg));
+    if (off_tail > t.gunner_arc_deg) {
+        return false;
+    }
+    // Up and down from level, as the bombers' gunners judge level.
+    const float elevation = std::atan2(dz, std::hypot(dx, dy)) * kToDeg;
+    const bool under_top = dz <= p.level_u || elevation <= t.gunner_up_deg;
+    const bool over_bottom = dz >= -p.level_u || elevation >= -t.gunner_down_deg;
+    return under_top && over_bottom;
+}
+
+Crew& crew_of(World& w, std::size_t body) {
+    for (Crew& c : w.crews) {
+        if (c.body == static_cast<int>(body)) {
+            return c;
+        }
+    }
+    w.crews.push_back(Crew{static_cast<int>(body), {}});
+    return w.crews.back();
+}
+
+void fire_gunners(World& w, std::size_t body, const Rules& rules) {
+    for (Pilot& pilot : w.pilots) {
+        if (pilot.body == static_cast<int>(body)) {
+            if (!pilot.hold_fire) {
+                fire_crew(w, body, pilot.gunners, pilot.skill, rules);
+            }
+            return;
+        }
+    }
+    // A player's plane: its own crew, at the gunners' fixed skill.
+    fire_crew(w, body, crew_of(w, body).gunners, gunner_skill(rules.ai), rules);
 }
 
 } // namespace wof
