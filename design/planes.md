@@ -273,7 +273,7 @@ The owner approved them on 2026-12-04 (#246); each plane's research, sources and
 | Guns | 4 × MG 17 in the upper nose, 1,000 rounds each, 1,200 rounds/min [A1][A3]; 2 × MG FF, 180 rounds each [A1][A2], 530 rounds/min [A4]; the radio operator's MG 15 aft, 750 rounds [A2], 1,000 rounds/min | 2 × MG 17 in the wings, 1,200 rounds/min [A3], 1,000 rounds each (est.); the radio operator's MG 81Z twin gun aft, 3,000 rounds/min for the pair [B5], 2,000 rounds |
 | Bombs | none (an upgrade: the C-4/B's 2 × 250 kg) | 1 × SC 500 (500 kg) |
 | Flaps | from the factory [A1] | from the factory [B1] |
-| Colours | RLM 71 and 02 over 65, high up the sides; the yellow ID marks on the upper nose and both rudders | RLM 70 and 71 over 65; the yellow ID marks on the cowling, all round, and the rudder |
+| Colours | RLM 71 and 02 over 65, high up the sides; the yellow ID marks on the upper nose and the whole fins and rudders | RLM 70 and 71 over 65; the yellow ID marks on the cowling, all round, and the rudder |
 
 Their game values (from the scale):
 
@@ -296,12 +296,16 @@ Their game values (from the scale):
   from its gear bays to its fin tops, gear up), the Ju 87D 34.8 × 28.1 u (10.8 u from its fixed
   wheels to its fin top), its dive brakes under the outer wings as fixed blocks. The game's red
   spinners (C8).
-- **The paint:** Germany's period colours with its real ID marks, no national insignia (no crosses,
-  swastikas, codes or numbers), each plane's as its research gives them: the Bf 110C's from
-  Marshall's chart [A5], RLM 71 {82, 88, 66}, 02 {122, 117, 97}, 65 {198, 219, 226}; the Ju 87D's
-  estimates, RLM 70 {40, 50, 38}, 71 {64, 76, 52}, 65 the game's pale blue {146, 172, 196}. The ID
-  marks in the German line's one RLM 04 yellow, {232, 172, 32} (owner, 2026-12-05). The owner picks
-  the marks from the paint pictures (`out/agents/plane/paint-<id>.png`).
+- **The paint** (owner, 2026-12-05, picked from the paint pictures,
+  `out/agents/plane/paint-<id>.png`): Germany's period colours with its real ID marks, no national
+  insignia (no crosses, swastikas, codes or numbers). The Bf 110C's **row (c)**: the whole fins and
+  rudders yellow, with the yellow upper nose. The Ju 87D's **row (a)**: the cowling yellow all round
+  and the rudder. **The German line's one set of colours, the Bf 109E-3's 1940 values,** shared by
+  both: RLM 71 {76, 86, 62}, 02 {118, 128, 104}, 65 {146, 172, 196}, RLM 04 yellow {232, 172, 32};
+  and the Ju 87D's RLM 70 {40, 50, 38} (its research's estimate; the Bf 109E-3 has none). The
+  research's own values (Marshall's chart [A5] for the Bf 110C) are in each plane's md.
+- **Enemy rear gunners** (C4) fire, aiming as their own pilot does, like a bomber's gunners (owner,
+  2026-12-05).
 
 Sources for this section (each plane's md has the full list):
 [A1] [Wikipedia: Messerschmitt Bf 110](https://en.wikipedia.org/wiki/Messerschmitt_Bf_110);

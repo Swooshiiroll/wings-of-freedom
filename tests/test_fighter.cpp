@@ -1214,26 +1214,20 @@ TEST_CASE(
 
 namespace {
 // Germany's second batch of 1940-42 (#246, design/planes/<id>.md): the Bf 110C twin and the
-// Ju 87D, and their paints as each one's research gives them, with the German line's one yellow
+// Ju 87D, in the German line's one set of paints, the Bf 109E-3's 1940 values, and its yellow
 // (owner, 2026-12-05).
 constexpr std::array<ModelId, 2> kGermanBatch2{ModelId::Bf110, ModelId::Ju87};
-constexpr Rgb8 kGelb{232, 172, 32}; // RLM 04, the ID marks
-constexpr Rgb8 kBf110Rlm71{82, 88, 66};
-constexpr Rgb8 kBf110Rlm02{122, 117, 97};
-constexpr Rgb8 kBf110Rlm65{198, 219, 226};
-constexpr Rgb8 kJu87Rlm70{40, 50, 38};
-constexpr Rgb8 kJu87Rlm71{64, 76, 52};
-constexpr Rgb8 kJu87Rlm65{146, 172, 196};
+constexpr Rgb8 kGelb{232, 172, 32};       // RLM 04, the ID marks
+constexpr Rgb8 kSchwarzgruen{40, 50, 38}; // RLM 70
+constexpr Rgb8 kDunkelgruen{76, 86, 62};  // RLM 71
+constexpr Rgb8 kGrau02{118, 128, 104};    // RLM 02
+constexpr Rgb8 kHellblau{146, 172, 196};  // RLM 65
 constexpr Rgb8 kGlassColour{52, 66, 76};
 constexpr Rgb8 kLeatherColour{98, 68, 42};
 constexpr Rgb8 kDarkColour{44, 44, 42};
-// The plane's RLM 65.
-Rgb8 rlm65_of(ModelId id) {
-    return id == ModelId::Bf110 ? kBf110Rlm65 : kJu87Rlm65;
-}
 // A coat of RLM 65 under a wing or the body: a plate a hair thick.
-bool rlm65_coat(const Block& b, ModelId id) {
-    return b.detail && thickness(b) < 0.1f && b.colour == rlm65_of(id);
+bool rlm65_coat(const Block& b) {
+    return b.detail && thickness(b) < 0.1f && b.colour == kHellblau;
 }
 // The lowest and highest x, y and z of a block.
 struct Box3 {
@@ -1411,8 +1405,8 @@ TEST_CASE("The Bf 110C and Ju 87D wear their period colours, Germany's yellow ID
         const bool bf110 = id == ModelId::Bf110;
         const auto m = plane_model(id);
         // Two camouflage colours above: the Bf 110C's RLM 71 and 02, the Ju 87D's 70 and 71.
-        const std::array<Rgb8, 2> camo = bf110 ? std::array<Rgb8, 2>{kBf110Rlm71, kBf110Rlm02}
-                                               : std::array<Rgb8, 2>{kJu87Rlm70, kJu87Rlm71};
+        const std::array<Rgb8, 2> camo = bf110 ? std::array<Rgb8, 2>{kDunkelgruen, kGrau02}
+                                               : std::array<Rgb8, 2>{kSchwarzgruen, kDunkelgruen};
         int coats = 0;
         std::vector<Block> structure;
         for (const Block& b : m) {
@@ -1420,22 +1414,24 @@ TEST_CASE("The Bf 110C and Ju 87D wear their period colours, Germany's yellow ID
             CAPTURE(b.colour.g);
             CAPTURE(b.colour.b);
             const bool known = b.colour == camo[0] || b.colour == camo[1] ||
-                               b.colour == rlm65_of(id) || b.colour == kGelb ||
+                               b.colour == kHellblau || b.colour == kGelb ||
                                b.colour == kGlassColour || b.colour == kLeatherColour ||
                                b.colour == kDarkColour || b.colour == kSpinnerColour;
             CHECK(known); // nothing else: no insignia
-            // The yellow only where the ID marks went (design/planes/<id>.md): the Bf 110C's upper
-            // nose ahead of the windscreen and its two rudders; the Ju 87D's cowling, all round
-            // with its scoop, and its rudder.
+            // The yellow only where the ID marks went (owner, 2026-12-05): the Bf 110C's upper nose
+            // ahead of the windscreen and its whole fins and rudders, at the tailplane's tips; the
+            // Ju 87D's cowling, all round with its scoop, and its rudder.
             if (b.colour == kGelb) {
                 const Box3 e = extent3(b);
                 const bool nose = bf110 ? b.part == Part::Fuselage && e.lo.y >= 10.6f - 0.01f &&
                                               e.lo.z >= -0.11f - 0.01f
                                         : b.part == Part::Engine;
-                const bool rudder = b.part == Part::Tail && e.hi.y <= (bf110 ? -13.85f : -12.3f);
-                CHECK((nose || rudder));
+                const bool tail = b.part == Part::Tail &&
+                                  (bf110 ? std::min(std::abs(e.lo.x), std::abs(e.hi.x)) > 5.3f
+                                         : e.hi.y <= -12.3f);
+                CHECK((nose || tail));
             }
-            coats += rlm65_coat(b, id) ? 1 : 0;
+            coats += rlm65_coat(b) ? 1 : 0;
             if (!b.detail) {
                 structure.push_back(b);
             }
@@ -1449,7 +1445,7 @@ TEST_CASE("The Bf 110C and Ju 87D wear their period colours, Germany's yellow ID
             const Sprite s = render_model(m, Pose{static_cast<float>(h) * 11.25f, 0.0f, 0.0f},
                                           kBomberCell, kBomberCell, 48.0f, 48.0f);
             for (const auto block : s.block) {
-                shown += block >= 0 && rlm65_coat(m[static_cast<std::size_t>(block)], id) ? 1 : 0;
+                shown += block >= 0 && rlm65_coat(m[static_cast<std::size_t>(block)]) ? 1 : 0;
             }
         }
         CHECK(shown == 0);
@@ -1479,15 +1475,15 @@ TEST_CASE("The Bf 110C and Ju 87D wear their period colours, Germany's yellow ID
             for (const auto block : below.block) {
                 if (block >= 0 && m[static_cast<std::size_t>(block)].part == wing) {
                     ++drawn;
-                    under += m[static_cast<std::size_t>(block)].colour == rlm65_of(id) ? 1 : 0;
+                    under += m[static_cast<std::size_t>(block)].colour == kHellblau ? 1 : 0;
                 }
             }
             CHECK(under * 3 > drawn * 2);
         }
     }
-    // Seen from the side: the Bf 110C's yellow upper nose over 65, its rudder, 65 high up the rear
-    // fuselage's side under a spine of 71, and the 02 patch on its fin; the Ju 87D's yellow
-    // cowling and under-pan, its rudder, and its fin and body in the splinter.
+    // Seen from the side: the Bf 110C's yellow upper nose over 65, its yellow fin and rudder, 65
+    // high up the rear fuselage's side under a spine of 71, and the decking in 02; the Ju 87D's
+    // yellow cowling and under-pan, its rudder, and its fin and body in the splinter.
     const auto side_colour = [](ModelId id, float y, float z) {
         const auto m = plane_model(id);
         const Sprite side = render_ortho(m, OrthoView::Side, 400, 200, 200, 100, 8);
@@ -1497,15 +1493,16 @@ TEST_CASE("The Bf 110C and Ju 87D wear their period colours, Germany's yellow ID
         return m[static_cast<std::size_t>(block)].colour;
     };
     CHECK(side_colour(ModelId::Bf110, 13.0f, 0.4f) == kGelb);
-    CHECK(side_colour(ModelId::Bf110, 13.0f, -1.0f) == kBf110Rlm65);
+    CHECK(side_colour(ModelId::Bf110, 13.0f, -1.0f) == kHellblau);
     CHECK(side_colour(ModelId::Bf110, -14.3f, 1.5f) == kGelb);
-    CHECK(side_colour(ModelId::Bf110, -5.0f, -0.5f) == kBf110Rlm65);
-    CHECK(side_colour(ModelId::Bf110, -5.0f, 1.1f) == kBf110Rlm71);
-    CHECK(side_colour(ModelId::Bf110, -13.0f, 0.5f) == kBf110Rlm02);
-    CHECK(side_colour(ModelId::Bf110, -13.4f, 2.4f) == kBf110Rlm65);
+    CHECK(side_colour(ModelId::Bf110, -5.0f, -0.5f) == kHellblau);
+    CHECK(side_colour(ModelId::Bf110, -5.0f, 1.1f) == kDunkelgruen);
+    CHECK(side_colour(ModelId::Bf110, -13.0f, 0.5f) == kGelb);
+    CHECK(side_colour(ModelId::Bf110, -13.4f, 2.4f) == kGelb);
+    CHECK(side_colour(ModelId::Bf110, 0.0f, 1.45f) == kGrau02);
     CHECK(side_colour(ModelId::Ju87, 9.0f, 0.5f) == kGelb);
     CHECK(side_colour(ModelId::Ju87, 9.0f, -0.8f) == kGelb);
     CHECK(side_colour(ModelId::Ju87, -13.2f, 3.0f) == kGelb);
-    CHECK(side_colour(ModelId::Ju87, -11.0f, 3.5f) == kJu87Rlm71);
-    CHECK(side_colour(ModelId::Ju87, -4.0f, 0.5f) == kJu87Rlm70);
+    CHECK(side_colour(ModelId::Ju87, -11.0f, 3.5f) == kDunkelgruen);
+    CHECK(side_colour(ModelId::Ju87, -4.0f, 0.5f) == kSchwarzgruen);
 }

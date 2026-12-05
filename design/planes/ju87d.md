@@ -37,10 +37,12 @@ recommended pick, and these, which win where they differ from the tables:
   moves.
 - **The length:** the traced 11.1 m (28.1 u), the approved reference drawing's (Open questions 2).
 - **The spinner:** the game's red (C8, `kSpinnerColour`).
-- **Paint** (Open questions 13, settled by the paint pictures): RLM 70 and 71 over 65, the D-1's
-  1942 standard, with Germany's real ID marks and no national insignia. Built as the default: the
-  cowling yellow all round and the rudder; the pictures show it beside the variants for the owner's
-  pick (The model as built, below).
+- **Paint** (Open questions 13; owner, 2026-12-05, picked from the paint pictures): RLM 70 and 71
+  over 65, the D-1's 1942 standard, with Germany's real ID marks and no national insignia, **row
+  (a): the cowling yellow all round and the rudder**, and the game's red spinner. **The colours are
+  the German line's one set, the Bf 109E-3's 1940 values** (not this research's estimates): RLM 71
+  {76, 86, 62}, 65 {146, 172, 196}, RLM 04 yellow {232, 172, 32}; RLM 70, which the Bf 109E-3
+  doesn't wear, stays this research's {40, 50, 38}.
 - **The main session's, after the model** (not built here): the REAR GUNNER row and its price, the
   gate that keeps the MG 81Z silent until it is bought, its fixed middling aim, its real arc (C3),
   enemy Ju 87Ds' rear gunners firing (C4), the ammo boxes covering the rear gun (C5, Open questions
@@ -56,9 +58,10 @@ recommended pick, and these, which win where they differ from the tables:
   dead astern).
 - **The dive brakes (J1, J2):** they hold **335 mph (215 u/s)** in a braked dive, at the game's 40°
   dive angle; unbraked it keeps the game's dive limit, 1.6 x top speed (408 mph, 262 u/s).
-- **Open for the main session** (Open questions 14, which the approvals don't answer): C4 has enemy
-  Ju 87Ds' rear gunners fire, but not whether an enemy Ju 87D dive-bombs or fights as a fighter
-  (`wof-npc`), nor which aim its gunner uses.
+- **Enemy rear gunners' aim** (Open questions 14; owner, 2026-12-05): an enemy Ju 87D's rear gunner
+  aims as its own pilot does, like a bomber's gunners (the main session's code).
+- **Open for the main session** (the rest of Open questions 14, which the approvals don't answer):
+  whether an enemy Ju 87D dive-bombs or fights as a fighter (`wof-npc`).
 
 ### The model as built
 
@@ -105,9 +108,8 @@ Hurricane's 16.1 u that already needed a double cell.
   RLM 70 and 71 over 65 with the cowling yellow all round and the rudder; (b) the same without the ID
   marks; (c) the yellow only underneath (the under-pan and scoop) and the rudder; (d) the default
   with the 1942 yellow fuselage band (y -7.6 to -8.4) and yellow under the wingtips (x 15.5 out).
-  The screen colours are this research's estimates (Colours and ID marks): RLM 70 {40, 50, 38}, 71
-  {64, 76, 52}, 65 the game's pale blue {146, 172, 196}; and the German line's one RLM 04 yellow,
-  **{232, 172, 32}** (owner, 2026-12-05: the Bf 109E-3's).
+  They were drawn in this research's estimates (RLM 71 {64, 76, 52}). **The owner picked (a)**
+  (2026-12-05), the model's paint, in the German line's colours (Paint, above).
 
 ## Already decided (owner, 2026-12-04)
 
