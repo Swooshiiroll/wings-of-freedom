@@ -303,6 +303,8 @@ TEST_CASE("Names lose their maker, two-word makers too: the Heyford isn't 'Page 
     CHECK(std::string(model_name(PlaneId::Heyford)) == "Heyford");
     CHECK(std::string(model_name(PlaneId::Spitfire1)) == "Spitfire I");
     CHECK(std::string(model_name(PlaneId::F22A)) == "F-22A Raptor");
+    CHECK(std::string(model_name(PlaneId::Bf110C)) == "Bf 110C");
+    CHECK(std::string(model_name(PlaneId::Ju87D)) == "Ju 87D");
 }
 
 TEST_CASE("The hangar counts every gun an entry stands for: 8 x .303, then 12") {
@@ -320,6 +322,15 @@ TEST_CASE("The hangar counts every gun an entry stands for: 8 x .303, then 12") 
     CHECK(ib[cannon] == 2);
     CHECK(fit(PlaneId::Fury1, 0)[rifle] == 2);
     CHECK(fit(PlaneId::Heyford, 0)[rifle] == 0); // gunners aren't the pilot's
+    // The Bf 110C's 4 x 7.92 mm and 2 x 20 mm (its rear MG 15 is the gunner's), the G-2's cannon
+    // pair the same count; the Ju 87D's two wing MG 17s, or the D-5's two cannon.
+    CHECK(fit(PlaneId::Bf110C, 0)[rifle] == 4);
+    CHECK(fit(PlaneId::Bf110C, 0)[cannon] == 2);
+    CHECK(fit(PlaneId::Bf110C, upgrade_bit(Upgrade::Guns))[cannon] == 2);
+    CHECK(fit(PlaneId::Ju87D, 0)[rifle] == 2);
+    const auto d5 = fit(PlaneId::Ju87D, upgrade_bit(Upgrade::Guns));
+    CHECK(d5[rifle] == 0);
+    CHECK(d5[cannon] == 2);
 }
 
 TEST_CASE("The UK's flak has the owner's approved figures") {

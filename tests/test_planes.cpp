@@ -224,15 +224,21 @@ TEST_CASE("Climbing to 30,000 ft takes about two minutes in a fighter, longer in
     const float b10 = climb_seconds(rules.planes[2]);
     const float he111 = climb_seconds(rules.planes[3]);
     // The tree's others: every fighter climbs the whole way in a couple of minutes or so.
-    for (const PlaneId id :
-         {PlaneId::P12E, PlaneId::Ar65E, PlaneId::P36A, PlaneId::Bf109B, PlaneId::Fury1,
-          PlaneId::Gauntlet2, PlaneId::Gladiator1, PlaneId::Hurricane1, PlaneId::Spitfire1}) {
+    for (const PlaneId id : {PlaneId::P12E, PlaneId::Ar65E, PlaneId::P36A, PlaneId::Bf109B,
+                             PlaneId::Fury1, PlaneId::Gauntlet2, PlaneId::Gladiator1,
+                             PlaneId::Hurricane1, PlaneId::Spitfire1, PlaneId::Bf110C}) {
         const float s = climb_seconds(rules.planes[static_cast<std::size_t>(id)]);
         CAPTURE(static_cast<int>(id));
         CAPTURE(s);
         CHECK(s > 70.0f);
         CHECK(s < 170.0f);
     }
+    // The Ju 87D, an attack plane at its real 1,500 ft/min, takes longer than the fighters and
+    // less than a bomber.
+    const float ju87 = climb_seconds(rules.planes[static_cast<std::size_t>(PlaneId::Ju87D)]);
+    CAPTURE(ju87);
+    CHECK(ju87 > 170.0f);
+    CHECK(ju87 < 240.0f);
     CAPTURE(p26);
     CAPTURE(he51);
     CAPTURE(b10);
@@ -249,9 +255,10 @@ TEST_CASE("Climbing to 30,000 ft takes about two minutes in a fighter, longer in
 
 TEST_CASE("Stalled with no power, every plane falls, picks up speed and recovers") {
     const Rules r;
-    for (const PlaneId id : {PlaneId::P12E, PlaneId::P26A, PlaneId::P36A, PlaneId::Ar65E,
-                             PlaneId::He51B, PlaneId::Bf109B, PlaneId::Fury1, PlaneId::Gauntlet2,
-                             PlaneId::Gladiator1, PlaneId::Hurricane1, PlaneId::Spitfire1}) {
+    for (const PlaneId id :
+         {PlaneId::P12E, PlaneId::P26A, PlaneId::P36A, PlaneId::Ar65E, PlaneId::He51B,
+          PlaneId::Bf109B, PlaneId::Fury1, PlaneId::Gauntlet2, PlaneId::Gladiator1,
+          PlaneId::Hurricane1, PlaneId::Spitfire1, PlaneId::Bf110C, PlaneId::Ju87D}) {
         for (const bool dead : {true, false}) { // engine off, or throttled right back
             CAPTURE(static_cast<int>(id));
             CAPTURE(dead);
@@ -620,6 +627,143 @@ TEST_CASE("The UK's bombers carry the owner's approved figures (#250)") {
     // The UK's raiders: the Heyford first, the Blenheim I later.
     CHECK(bombers_of(Nation::UK) == Bombers{PlaneId::Heyford, PlaneId::Blenheim1});
     CHECK(bomber_line(Nation::UK).size() == 2);
+}
+
+TEST_CASE("The Bf 110C and Ju 87D carry the owner's approved figures (#246)") {
+    struct Approved {
+        PlaneId id;
+        const char* key;
+        const char* name;
+        const char* short_name;
+        ModelId model;
+        int year;
+        float top_mph;
+        float climb_fpm;
+        float stall_mph;
+        float endurance_h;
+        int engines;
+        float size;
+        std::array<float, 4> hp; // each engine, each wing, fuselage, tail
+        float bomb_lb;
+        int bombs;
+    };
+    // design/planes/<id>.md, owner 2026-12-04: the Bf 110C as the C-4 of summer 1940 without its
+    // crew armour, with the DB 601A; hit size by its area against the P-36A, and a fighter's HP
+    // times that, each engine a fighter's. The Ju 87D-1 with one SC 500, a fighter's hit size and
+    // HP.
+    for (const Approved& a : {Approved{PlaneId::Bf110C,
+                                       "bf110c",
+                                       "Messerschmitt Bf 110C",
+                                       "Bf 110C",
+                                       ModelId::Bf110,
+                                       1940,
+                                       336.0f,
+                                       2165.0f,
+                                       80.0f,
+                                       3.1f,
+                                       2,
+                                       1.4f,
+                                       {40.0f, 56.0f, 84.0f, 42.0f},
+                                       0.0f,
+                                       0},
+                              Approved{PlaneId::Ju87D,
+                                       "ju87d",
+                                       "Junkers Ju 87D",
+                                       "Ju 87D",
+                                       ModelId::Ju87,
+                                       1942,
+                                       255.0f,
+                                       1500.0f,
+                                       76.0f,
+                                       2.25f,
+                                       1,
+                                       1.0f,
+                                       {40.0f, 40.0f, 60.0f, 30.0f},
+                                       1102.0f,
+                                       1}}) {
+        const PlaneType& t = plane_type(a.id);
+        CAPTURE(a.key);
+        PlaneId found = PlaneId::P26A;
+        CHECK(find_plane(a.key, found));
+        CHECK(found == a.id);
+        CHECK(std::string(t.name) == a.name);
+        CHECK(std::string(model_name(a.id)) == a.short_name);
+        CHECK(t.nation == Nation::Germany);
+        CHECK(t.role == Role::Fighter); // the Ju 87D, an attack plane, flies like a fighter
+        CHECK(t.model == a.model);
+        CHECK(t.year == a.year);
+        CHECK(t.top_mph == doctest::Approx(a.top_mph));
+        CHECK(t.climb_fpm == doctest::Approx(a.climb_fpm));
+        CHECK(t.stall_mph == doctest::Approx(a.stall_mph)); // with their factory flaps
+        CHECK(t.turn_s == doctest::Approx(22.0f));
+        CHECK(t.endurance_h == doctest::Approx(a.endurance_h));
+        CHECK(t.pitch_rate_deg_s == doctest::Approx(60.0f)); // a fighter's
+        CHECK(t.engines == a.engines);
+        CHECK(t.size == doctest::Approx(a.size));
+        CHECK(t.ceiling_ft == doctest::Approx(0.0f)); // the game's 30,000 ft
+        CHECK(t.engine_hp == doctest::Approx(a.hp[0]));
+        CHECK(t.wing_hp == doctest::Approx(a.hp[1]));
+        CHECK(t.fuselage_hp == doctest::Approx(a.hp[2]));
+        CHECK(t.tail_hp == doctest::Approx(a.hp[3]));
+        CHECK(t.bomb_lb == doctest::Approx(a.bomb_lb));
+        CHECK(t.bombs == a.bombs);
+        CHECK_FALSE(t.jet);
+        CHECK_FALSE(t.secret);
+        CHECK(t.panel == PanelKind::PreWar);
+        // Not in the German line yet (the main session switches it on).
+        CHECK(line_step(a.id) == -1);
+        // In the air: its engines and HP, its bombs, its rear gunner's place; its game values
+        // from the scale, a full circle of 22 s at 73 degrees a second.
+        const Rules rules;
+        const Body b = new_plane(rules, a.id, 0.0f, 0.0f, 0.0f);
+        const DamageParams& d = plane_of(rules, b).damage;
+        CHECK(b.damage.engines == a.engines);
+        CHECK(b.damage.engine == doctest::Approx(a.hp[0]));
+        CHECK(b.damage.left_wing == doctest::Approx(a.hp[1]));
+        CHECK(b.damage.fuselage == doctest::Approx(a.hp[2]));
+        CHECK(b.damage.tail == doctest::Approx(a.hp[3]));
+        CHECK(b.loadout.bombs == a.bombs);
+        CHECK(d.gunners == 1);
+        CHECK(d.gunner_at == 0b010); // the dorsal place
+        const FlightParams& f = rules.planes[static_cast<std::size_t>(a.id)].flight;
+        CHECK(f.max_level_u_s == doctest::Approx(a.top_mph * 0.641f).epsilon(0.01));
+        CHECK(f.turn_rate_deg_s == doctest::Approx(72.65f).epsilon(0.01));
+        CHECK(f.pitch_rate_deg_s == doctest::Approx(60.0f));
+    }
+
+    // The Bf 110C's guns: the four MG 17s as two pairs, each twice one gun's 1,200 rounds a minute
+    // and 1,000 rounds; the MG FF pair, 2 x 530 rounds a minute and 2 x 180 rounds; the radio
+    // operator's MG 15 aft. The hangar counts 4 x 7.92 mm and 2 x 20 mm.
+    const PlaneType& bf110 = plane_type(PlaneId::Bf110C);
+    REQUIRE(bf110.gun_count == 4);
+    CHECK(bf110.guns[0] == GunSpec{Calibre::Rifle, 2400.0f, 2000, -0.4f, Mount::Fixed, 2});
+    CHECK(bf110.guns[1] == GunSpec{Calibre::Rifle, 2400.0f, 2000, 0.4f, Mount::Fixed, 2});
+    CHECK(bf110.guns[2] == GunSpec{Calibre::Cannon20, 1060.0f, 360, 0.0f, Mount::Fixed, 2});
+    CHECK(bf110.guns[3] == GunSpec{Calibre::Rifle, 1000.0f, 750, 0.0f, Mount::Dorsal, 1});
+    const Rules rules;
+    const PlaneRules& bf110_rules = rules.planes[static_cast<std::size_t>(PlaneId::Bf110C)];
+    const auto rifle = static_cast<std::size_t>(Calibre::Rifle);
+    const auto cannon = static_cast<std::size_t>(Calibre::Cannon20);
+    CHECK(pilot_guns(bf110_rules)[rifle] == 4);
+    CHECK(pilot_guns(bf110_rules)[cannon] == 2);
+    const Body bf = new_plane(rules, PlaneId::Bf110C, 0.0f, 0.0f, 0.0f);
+    CHECK(rounds_left(bf, bf110_rules, Calibre::Rifle) == 4000); // the pilot's, not the MG 15's
+    CHECK(rounds_left(bf, bf110_rules, Calibre::Cannon20) == 360);
+    // Two engines out on the wings, each a fighter's 40 HP.
+    CHECK(bf.damage.engine2 == doctest::Approx(40.0f));
+    CHECK_FALSE(bf110_rules.damage.engines_inboard);
+
+    // The Ju 87D's: an MG 17 in each wing at 1,200 rounds a minute, 1,000 rounds each, and the
+    // radio operator's MG 81Z, a twin gun, 3,000 rounds a minute for the pair and 2,000 rounds.
+    const PlaneType& ju87 = plane_type(PlaneId::Ju87D);
+    REQUIRE(ju87.gun_count == 3);
+    CHECK(ju87.guns[0] == GunSpec{Calibre::Rifle, 1200.0f, 1000, -5.0f, Mount::Fixed, 1});
+    CHECK(ju87.guns[1] == GunSpec{Calibre::Rifle, 1200.0f, 1000, 5.0f, Mount::Fixed, 1});
+    CHECK(ju87.guns[2] == GunSpec{Calibre::Rifle, 3000.0f, 2000, 0.0f, Mount::Dorsal, 2});
+    const PlaneRules& ju87_rules = rules.planes[static_cast<std::size_t>(PlaneId::Ju87D)];
+    CHECK(pilot_guns(ju87_rules)[rifle] == 2);
+    const Body ju = new_plane(rules, PlaneId::Ju87D, 0.0f, 0.0f, 0.0f);
+    CHECK(rounds_left(ju, ju87_rules, Calibre::Rifle) == 2000);
 }
 
 namespace {

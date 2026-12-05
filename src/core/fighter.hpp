@@ -88,13 +88,21 @@ struct Block {
 [[nodiscard]] std::vector<Block> heyford_model();
 [[nodiscard]] std::vector<Block> blenheim_model();
 
-// A model's sprite cell, in fighter cells: bombers need twice the width, and so do the F-22 and the
-// Hurricane at their true sizes (the Hurricane's rounded wingtips reach 16.1 u from its middle,
-// past what a fighter's cell holds at the smallest sizes, a quarter and 3/8).
+// Germany's fighters of 1940-42, the second batch (#246), each built from its reference drawing at
+// 1.3 ft per u (design/planes/<id>.md), with Germany's yellow ID marks and no national insignia:
+// the Messerschmitt Bf 110C twin in RLM 71 and 02 over 65, and the Junkers Ju 87D in RLM 70 and
+// 71 over 65.
+[[nodiscard]] std::vector<Block> bf110_model();
+[[nodiscard]] std::vector<Block> ju87_model();
+
+// A model's sprite cell, in fighter cells: bombers need twice the width, and so do the F-22, the
+// Hurricane, the Bf 110C and the Ju 87D at their true sizes (the Hurricane's rounded wingtips reach
+// 16.1 u from its middle, past what a fighter's cell holds at the smallest sizes, a quarter and
+// 3/8; the Ju 87D's 17.4 u and the Bf 110C's 20.5 u).
 [[nodiscard]] constexpr int model_cells(ModelId id) noexcept {
     return id == ModelId::B6 || id == ModelId::Do23 || id == ModelId::B10 || id == ModelId::He111 ||
                    id == ModelId::Heyford || id == ModelId::Blenheim || id == ModelId::F22 ||
-                   id == ModelId::Hurricane
+                   id == ModelId::Hurricane || id == ModelId::Bf110 || id == ModelId::Ju87
                ? 2
                : 1;
 }

@@ -1,14 +1,113 @@
 # Junkers Ju 87D-1 (`ju87d`)
 
 Researched by `wof-plane`, dispatch 1, 2026-12-04, for #246 (`aircraft_roster.md`, Phase 3: the
-fighters of 1940-42; Germany's line, **step 8**, an attack plane that flies like a fighter). Nothing
-here is approved yet: every value is the owner's to decide. Numbers marked **(est.)** are estimates.
-Bracketed numbers are the sources at the end.
+fighters of 1940-42; Germany's line, **step 8**, an attack plane that flies like a fighter). The
+owner approved it on 2026-12-04 (Owner's decisions, below); the model was built from it in the
+second dispatch. Numbers marked **(est.)** are estimates. Bracketed numbers are the sources at the
+end.
 
 The reference drawing (not committed, `wof-plane.md`): `../WingsOfFreedom-references/ju87d/`
 `reference.txt` and `reference.png`, at exactly 1.3 ft per u, `scale 20`, `half 19` (so dispatch 2
 uses `--views-scale 20 --views-half 19`). `reference-over-b2.png` lays the traced Ju 87B-2
 three-view over it (magenta), `reference-over-d.png` the wartime Ju 87D silhouette (green).
+
+## Owner's decisions (2026-12-04)
+
+Approved in #246 ("everything as recommended"): the game values and upgrade tables below with every
+recommended pick, and these, which win where they differ from the tables:
+
+- **The variant:** the **D-1** (Open questions 1); **year 1942**; its name in the game **"Junkers Ju
+  87D"** (`model_name` "Ju 87D").
+- **Stats:** top **255 mph**; climb **1,500** ft/min (est.); stall **76 mph** (est., counting its
+  factory flaps); full circle **22 s** (est.); endurance **2.25 h**; pitch rate 60, a fighter's; one
+  engine; flaps from the factory (`factory_flaps`); **the game's ceiling** (`ceiling_ft` 0, Open
+  questions 12).
+- **Hit size 1.0** (C2, like every single-engined plane; the table's proposed 1.2 is replaced) and
+  **a fighter's HP:** engine 40, each wing 40, fuselage 60, tail 30.
+- **Guns** (Open questions 7, 8 and 10): `guns[0]`, `guns[1]` the wing MG 17s (Rifle, **1,200**
+  rounds/min, 1,000 rounds (est.), side ±5.0 u); `guns[2]` the radio operator's MG 81Z (Rifle,
+  3,000 rounds/min, **2,000** rounds, `Mount::Dorsal`, `barrels` 2).
+- **Bombs as built: one SC 500** (J3, Open questions 9): `bomb_lb` 1,102, `bombs` 1; the four 50 kg
+  wing bombs left off.
+- **Upgrades,** all R: Guns **`2 x 20 MM MG 151 (D-5)`** (entries 0 and 1 Cannon20, 700 rounds/min,
+  500 rounds a gun (est.), the same places); Engine **`JUMO 211P ENGINE`**; Fuel **`2 x 300 L DROP
+  TANKS`**; Armour **`EXTRA ARMOUR (D-3)`**; Bombs **`1 x 1000 KG BOMB`** (1 x 2,205 lb); Flaps from
+  the factory.
+- **The dive brakes** are modelled under the outer wings as the drawing shows, fixed blocks; nothing
+  moves.
+- **The length:** the traced 11.1 m (28.1 u), the approved reference drawing's (Open questions 2).
+- **The spinner:** the game's red (C8, `kSpinnerColour`).
+- **Paint** (Open questions 13, settled by the paint pictures): RLM 70 and 71 over 65, the D-1's
+  1942 standard, with Germany's real ID marks and no national insignia. Built as the default: the
+  cowling yellow all round and the rudder; the pictures show it beside the variants for the owner's
+  pick (The model as built, below).
+- **The main session's, after the model** (not built here): the REAR GUNNER row and its price, the
+  gate that keeps the MG 81Z silent until it is bought, its fixed middling aim, its real arc (C3),
+  enemy Ju 87Ds' rear gunners firing (C4), the ammo boxes covering the rear gun (C5, Open questions
+  11), and the dive brakes on Space (J1, J2).
+
+**Figures for the main session:**
+
+- **The rear gunner's mount:** the MG 81Z in the GSL-K 81 lens mount at the back of the gunner's
+  hood, in the model's frame **x 0, y -1.3, z 2.45** (its barrels reaching back and up to y -2.9, z
+  2.75); the gunner sits under the hood at y -0.6 to 0.3.
+- **Its arc (C3):** **45° either side of dead astern, up to 60° above level and down to 15° below**
+  (NII VVS, via [2]; the same for the D-3), not counting the tail's shadow (the fin and rudder stand
+  dead astern).
+- **The dive brakes (J1, J2):** they hold **335 mph (215 u/s)** in a braked dive, at the game's 40°
+  dive angle; unbraked it keeps the game's dive limit, 1.6 x top speed (408 mph, 262 u/s).
+- **Open for the main session** (Open questions 14, which the approvals don't answer): C4 has enemy
+  Ju 87Ds' rear gunners fire, but not whether an enemy Ju 87D dive-bombs or fights as a fighter
+  (`wof-npc`), nor which aim its gunner uses.
+
+### The model as built
+
+`ju87_model()` in `core/fighter.cpp`, transcribed from the reference's block plan at exactly 1.3 ft
+per u and checked against it (`--model-views out/agents/plane/ju87d-views.png --plane ju87d
+--views-scale 20 --views-half 19`, overlaid by `tools/plane-ref/draw.ps1` as
+`out/agents/plane/ju87d-check.png`): the outlines agree in all three views. **34.8 u across (45 ft 3
+in), 28.1 u long (36 ft 6 in) and 10.8 u from the wheels to the fin top** (14 ft 1 in), in flight.
+**Two sprite cells wide** (`model_cells`): its wingtips reach 17.4 u from the middle, past the
+Hurricane's 16.1 u that already needed a double cell.
+
+- **The blocks:** the pointed spinner; the nose cowl and the cowling to the firewall, each cut 30% of
+  the way up into the upper cowling and the under-pan, all yellow; the oil-cooler scoop under them;
+  the exhausts; the fuselage in three pieces (its belly rising behind the wing), the rear body and
+  the tail cone, in a splinter of 70 and 71 with 65 plates under them; the decking ahead of the
+  windscreen; the windscreen, the pilot's hood and the gunner's hood in two pieces curving down to
+  the decking, with the pilot and the gunner inside; the MG 81Z; the fin, the yellow rudder (a hair
+  thinner than the fin, so their sides don't share a plane) and the tailwheel; each wing as five
+  tapered panels (the drooping centre section, three outer panels rising 8.5°, and the tip) in a
+  splinter of 70 and 71 with a 65 plate under each and a patch of the other colour on the three
+  inner ones; the dive brake under the outer wing; the coolant radiator under the centre section;
+  the leg in its fairing, the spat and the wheel; the tailplane, one colour a side.
+- **Changes from the plan,** none of them a figure:
+  - **The fuselage is three pieces,** not a box, so its belly rises behind the wing as the outline
+    does; and **a decking block** fills the outline between the cowling's top (2.45) and the
+    windscreen (2.55) from y 5.1 to 6.9, where the plan's fuselage stops at 1.85.
+  - **The oil-cooler scoop** reaches back to the firewall (the plan's 7.6), filling the outline under
+    the cowling there.
+  - **The tip panel** ends in a short chord at x 17.42 (y 4.4 to 5.85), for the rounded tip.
+  - **The tail cone** is one taper to y -12.6, its belly rising to the rudder; its 65 plate stops at
+    y -11 (on the narrow end a plate showed past its edges from above).
+  - **The radiators and the dive brakes are paint,** inside the wing's outline seen from above, in
+    65: the radiators the fuselage's (not Engine, so hits under the wings aren't engine hits), the
+    brakes the wings'. The aerial mast and the tailplane struts are left off (stray pixels at sprite
+    sizes, as the plan says).
+  - **The pilot and the gunner** are `Cockpit` blocks inside the hoods (the gunner isn't a model part,
+    as on the Blenheim I); the MG 81Z is `Fuselage`.
+- **Hit zones** (they follow the blocks): wings out to 17.42 u, from y -1.45 to 7.02; one engine in
+  the nose (y 6.9 to 14.08), all ahead of the cockpit; the body from y -14.0 to 14.08.
+- **`size` and `side_u`** as approved (1.0; ±5.0) fit the model: the MG 17 fairings are traced at
+  ±5.0 u, just outboard of the legs (x 3.38 to 4.2).
+- **The paint pictures** (`out/agents/plane/paint-ju87d.png`, beside the Hurricane I, Spitfire I and
+  P-36A over the farmland, headings 0, 56, 90, 135 and 225 at the 1080p medium zoom): (a) the default,
+  RLM 70 and 71 over 65 with the cowling yellow all round and the rudder; (b) the same without the ID
+  marks; (c) the yellow only underneath (the under-pan and scoop) and the rudder; (d) the default
+  with the 1942 yellow fuselage band (y -7.6 to -8.4) and yellow under the wingtips (x 15.5 out).
+  The screen colours are this research's estimates (Colours and ID marks): RLM 70 {40, 50, 38}, 71
+  {64, 76, 52}, 65 the game's pale blue {146, 172, 196}; and the German line's one RLM 04 yellow,
+  **{232, 172, 32}** (owner, 2026-12-05: the Bf 109E-3's).
 
 ## Already decided (owner, 2026-12-04)
 

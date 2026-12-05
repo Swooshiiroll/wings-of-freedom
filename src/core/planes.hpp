@@ -64,9 +64,12 @@ enum class ModelId : std::uint8_t {
     Hurricane,
     Spitfire,
     Heyford,
-    Blenheim
+    Blenheim,
+    // Germany's fighters of 1940-42, the second batch (#246): the Bf 110C and the Ju 87D.
+    Bf110,
+    Ju87
 };
-inline constexpr int kModels = 18;
+inline constexpr int kModels = 20;
 
 // The planes in the roster, in order (Body::type).
 enum class PlaneId : std::uint8_t {
@@ -89,9 +92,13 @@ enum class PlaneId : std::uint8_t {
     Spitfire1,
     // The UK's bombers (#250): the Heyford, then the Blenheim I.
     Heyford,
-    Blenheim1
+    Blenheim1,
+    // Germany's fighters of 1940-42, the second batch (#246): the Bf 110C (a twin) and the Ju 87D
+    // (an attack plane). Not in the German line yet.
+    Bf110C,
+    Ju87D
 };
-inline constexpr int kPlaneTypes = 18;
+inline constexpr int kPlaneTypes = 20;
 
 // One real aircraft: its real stats, and how it's armed, built and drawn.
 struct PlaneType {

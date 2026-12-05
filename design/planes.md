@@ -254,6 +254,67 @@ Their game values (from the scale):
   fuselage, three like the fighters' (1.2 u each), **on the fuselage only** (owner, 2026-12-04: row c's bands
   across the wings are gone). No national markings; the red spinners and hubs stay.
 
+### Germany's fighters of 1940-42: the Bf 110C and the Ju 87D (#246)
+
+The owner approved them on 2026-12-04 (#246); each plane's research, sources and decisions are in
+`design/planes/bf110c.md` and `ju87d.md`. Built; **not yet in the German line** (its steps 5 and 8,
+`aircraft_roster.md`), which the main session switches on.
+
+| | Messerschmitt Bf 110C (`bf110c`) | Junkers Ju 87D (`ju87d`) |
+|---|---|---|
+| Nation, role | Germany, twin fighter (step 5) | Germany, attack plane flown as a fighter (step 8) |
+| In service | 1940; flown as the C-4 of summer 1940 without its crew armour (its upgrade), two DB 601A | 1942; the D-1, a Jumo 211J |
+| Top speed | 336 mph at 6,000 m ([A1][A2]; the DB 601N's 349 mph is its engine upgrade) | 255 mph at 4,100 m [B1][B2] |
+| Climb | 2,165 ft/min (11 m/s [A1][A2]) | 1,500 ft/min (est., between [B4]'s 1,575 at sea level and [B3]'s 1,350 average) |
+| Stall | 80 mph, with its flaps (est., from its 93 mph landing approach [A1][A2]) | 76 mph, with its flaps (est., [B4]) |
+| Full circle (real) | 22 s (est.) | 22 s (est.) |
+| Endurance | 3.1 h (est., 680 mi at 217 mph [A1][A2]) | 2.25 h (Rechlin's 2 h 15 min [B1]) |
+| Engines | 2 | 1 |
+| Guns | 4 × MG 17 in the upper nose, 1,000 rounds each, 1,200 rounds/min [A1][A3]; 2 × MG FF, 180 rounds each [A1][A2], 530 rounds/min [A4]; the radio operator's MG 15 aft, 750 rounds [A2], 1,000 rounds/min | 2 × MG 17 in the wings, 1,200 rounds/min [A3], 1,000 rounds each (est.); the radio operator's MG 81Z twin gun aft, 3,000 rounds/min for the pair [B5], 2,000 rounds |
+| Bombs | none (an upgrade: the C-4/B's 2 × 250 kg) | 1 × SC 500 (500 kg) |
+| Flaps | from the factory [A1] | from the factory [B1] |
+| Colours | RLM 71 and 02 over 65, high up the sides; the yellow ID marks on the upper nose and both rudders | RLM 70 and 71 over 65; the yellow ID marks on the cowling, all round, and the rudder |
+
+Their game values (from the scale):
+
+| | Bf 110C | Ju 87D |
+|---|---|---|
+| Top speed (u/s) | 215 | 163 |
+| Best climb (u/s) | 13.8 | 9.5 |
+| Stall (u/s) | 51 | 49 |
+| Turn rate at best turn speed | 73°/s | 73°/s |
+| Tank at full throttle | 827 s | 600 s |
+
+- **Hit size and HP:** the Bf 110C by its area against the P-36A (owner, C1): `size` **1.4**, each
+  wing 56, fuselage 84, tail 42 (a fighter's times 1.4), each engine a fighter's 40; the Ju 87D a
+  fighter's 1.0 and 40, 40, 60, 30 (C2). The game's ceiling for both.
+- **Guns as entries** (the owner's rule for more guns than entries, #250): the Bf 110C's four MG 17s
+  as two pairs (2,400 rounds/min, 2,000 rounds, ±0.4 u) and its MG FF as one pair (1,060 rounds/min,
+  360 rounds); the rear guns `Mount::Dorsal`, silent until the REAR GUNNER upgrade (the main
+  session's).
+- **The models,** at exactly 1.3 ft per u, two sprite cells wide: the Bf 110C 41.0 × 30.6 u (5.65 u
+  from its gear bays to its fin tops, gear up), the Ju 87D 34.8 × 28.1 u (10.8 u from its fixed
+  wheels to its fin top), its dive brakes under the outer wings as fixed blocks. The game's red
+  spinners (C8).
+- **The paint:** Germany's period colours with its real ID marks, no national insignia (no crosses,
+  swastikas, codes or numbers), each plane's as its research gives them: the Bf 110C's from
+  Marshall's chart [A5], RLM 71 {82, 88, 66}, 02 {122, 117, 97}, 65 {198, 219, 226}; the Ju 87D's
+  estimates, RLM 70 {40, 50, 38}, 71 {64, 76, 52}, 65 the game's pale blue {146, 172, 196}. The ID
+  marks in the German line's one RLM 04 yellow, {232, 172, 32} (owner, 2026-12-05). The owner picks
+  the marks from the paint pictures (`out/agents/plane/paint-<id>.png`).
+
+Sources for this section (each plane's md has the full list):
+[A1] [Wikipedia: Messerschmitt Bf 110](https://en.wikipedia.org/wiki/Messerschmitt_Bf_110);
+[A2] [Warbirds Resource Group: Bf 110C-1](https://warbirdsresourcegroup.org/LRG/luftwaffe_messerschmitt_bf110_specifications_bf110c-1.html) and [C-4](https://warbirdsresourcegroup.org/LRG/luftwaffe_messerschmitt_bf110_specifications_bf110c-4.html);
+[A3] [Wikipedia: MG 17](https://en.wikipedia.org/wiki/MG_17_machine_gun);
+[A4] [Wikipedia: MG FF](https://en.wikipedia.org/wiki/MG_FF_cannon);
+[A5] [W. S. Marshall: Digital Luftwaffe WW2 Colours (PDF)](https://www.gyges.dk/Digital%20Luftwaffe%20WW2%20colours.pdf);
+[B1] [Wikipedia: Junkers Ju 87](https://en.wikipedia.org/wiki/Junkers_Ju_87);
+[B2] [HistoryOfWar: Junkers Ju 87](https://www.historyofwar.org/articles/weapons_ju87.html);
+[B3] [Ju 87B and D technical information](https://www.geocities.ws/pentagon/2833/luftwaffe/closesupport/ju87/ju87data.html);
+[B4] [IL-2 Sturmovik: Great Battles, Ju 87 D-3](https://il2sturmovik.com/museum/sturmoviks/ju-87-d-3/) (a game's figures: estimates only);
+[B5] [Wikipedia: MG 81](https://en.wikipedia.org/wiki/MG_81_machine_gun).
+
 ### Damage (`flight.md`, Damage, per plane)
 
 - **Fighters:** engine 40, each wing 40, fuselage 60, tail 30 HP (enemies'
