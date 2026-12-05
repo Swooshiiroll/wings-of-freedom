@@ -1664,19 +1664,17 @@ std::vector<Block> blenheim_model() {
 
 namespace {
 
-// The US's colours of 1940-42 (design/planes/p40b.md, p40e.md, f4f4.md, p38f.md), each plane's as
-// its research gives them: screen approximations of the Army's Specification 24114, olive drab
-// above and neutral grey underneath, and of the Navy's Blue Gray over Light Gray from October 1941.
-// No national insignia.
-constexpr Rgb8 kOliveDrab41{81, 76, 64};        // FS 34087's match (the P-40B's and P-38F's)
-constexpr Rgb8 kP40bNeutralGrey{112, 120, 127}; // FS 36173 (p40b.md)
-constexpr Rgb8 kP40eOliveDrab{89, 81, 66};      // FS 33070 (p40e.md)
-constexpr Rgb8 kP40eNeutralGrey{118, 118, 118}; // without FS 36173's blue cast (p40e.md)
-constexpr Rgb8 kNavyBlueGray{99, 125, 139};     // FS 35189 (f4f4.md)
-constexpr Rgb8 kNavyLightGray{176, 174, 170};   // FS 36440, the pink taken out (f4f4.md)
-constexpr Rgb8 kP38NeutralGrey{116, 118, 131};  // FS 36173 (p38f.md)
+// The US's colours of 1940-42 (design/planes/p40b.md, p40e.md, f4f4.md, p38f.md): screen
+// approximations of the Army's Specification 24114, olive drab above and neutral grey underneath,
+// one of each for every Army plane (owner, 2026-12-05); and of the Navy's Blue Gray over Light Gray
+// from October 1941. No national insignia.
+constexpr Rgb8 kOliveDrab41{81, 76, 64};      // FS 34087's match
+constexpr Rgb8 kNeutralGrey43{112, 120, 127}; // FS 36173
+constexpr Rgb8 kNavyBlueGray{99, 125, 139};   // FS 35189 (f4f4.md)
+constexpr Rgb8 kNavyLightGray{176, 174, 170}; // FS 36440, the pink taken out (f4f4.md)
 // The US's ID marks (owner, 2026-12-04, #246): white bands round the nose and across the fin and
-// tailplane, its 1943 marks used early, in the UK bands' white, so the game has one white.
+// tailplane, its 1943 marks used early, in the UK bands' white, so the game has one white. The fin
+// and tailplane bands are 1.2 u wide on every US plane, as the UK's rings (owner, 2026-12-05).
 constexpr Rgb8 kIdWhite = kUkWhite;
 // A band is a hair proud of what it's painted on, as the UK's rings, and reaches far enough under
 // to cover a belly's coat.
@@ -1765,7 +1763,7 @@ void two_colour(std::vector<Block>& m, float at, float y0, Section s0, float cut
 std::vector<Block> p40b_model() {
     std::vector<Block> m;
     constexpr Rgb8 kTop = kOliveDrab41;
-    constexpr Rgb8 kUnder = kP40bNeutralGrey;
+    constexpr Rgb8 kUnder = kNeutralGrey43;
     // The spinner, the nose tapering to it, the cowling back to the firewall, the chin radiator
     // under them, and the decking ahead of the windscreen.
     m.push_back(taper_y(10.85f, 0.72f, -0.72f, 0.72f, 12.2f, 0.22f, -0.22f, 0.22f, kSpinnerColour,
@@ -1843,19 +1841,24 @@ std::vector<Block> p40b_model() {
         }
         plated_panel(m, side, kTailRoot, kTailJoint, kTop, kUnder, Part::Tail);
         plated_panel(m, side, kTailTipRoot, kTailTip, kTop, kUnder, Part::Tail);
-        // The white bands across each tailplane half, 24 in, about its middle.
-        band_across(m, side, kTailRoot, kTailJoint, 2.0f, 3.54f);
+        // The white band across each tailplane half, 1.2 u wide, about its middle.
+        band_across(m, side, kTailRoot, kTailJoint, 2.17f, 3.37f);
     }
     // The white nose band, 24 in from the cowling's front back, round the nose and the chin's
-    // front; and the 12 in band across the fin and rudder.
+    // front; and the 1.2 u band across the fin and rudder, about the fin's middle, in two pieces
+    // to follow its outline either side of the step at z 2.53.
     m.push_back(band_round(9.3f, section_at(8.6f, kNoseBack, 10.85f, kNoseFront, 9.3f), 10.87f,
                            kNoseFront, Part::Engine));
     m.push_back(paint(profile(0.95f + kBandProud,
                               {{{9.3f, -1.78f}, {9.86f, -1.42f}, {9.95f, -0.86f}, {9.3f, -0.86f}}},
                               kIdWhite, Part::Engine)));
-    m.push_back(paint(profile(0.2f + kBandProud,
-                              {{{-11.9f, 2.2f}, {-8.82f, 2.2f}, {-9.43f, 2.97f}, {-11.48f, 2.97f}}},
-                              kIdWhite, Part::Tail)));
+    for (const auto& yz :
+         {std::array<std::array<float, 2>, 4>{
+              {{-11.94f, 1.985f}, {-8.66f, 1.985f}, {-9.07f, 2.53f}, {-11.84f, 2.53f}}},
+          std::array<std::array<float, 2>, 4>{
+              {{-11.84f, 2.53f}, {-9.07f, 2.53f}, {-9.61f, 3.185f}, {-11.3f, 3.185f}}}}) {
+        m.push_back(paint(profile(0.2f + kBandProud, yz, kIdWhite, Part::Tail)));
+    }
     return m;
 }
 
@@ -1868,8 +1871,8 @@ std::vector<Block> p40b_model() {
 // insignia; the game's red spinner. 28.7 u across, 24.4 u long, 6.6 u from the chin to the fin top.
 std::vector<Block> p40e_model() {
     std::vector<Block> m;
-    constexpr Rgb8 kTop = kP40eOliveDrab;
-    constexpr Rgb8 kUnder = kP40eNeutralGrey;
+    constexpr Rgb8 kTop = kOliveDrab41;
+    constexpr Rgb8 kUnder = kNeutralGrey43;
     // The spinner, the cowling back to the firewall, and the carburettor scoop on top.
     m.push_back(taper_y(10.29f, 1.0f, -1.03f, 1.0f, 12.2f, 0.25f, -0.25f, 0.25f, kSpinnerColour,
                         Part::Engine));
@@ -1970,11 +1973,12 @@ std::vector<Block> p40e_model() {
         }
         plated_panel(m, side, kTailRoot, kTailJoint, kTop, kUnder, Part::Tail);
         plated_panel(m, side, kTailTipRoot, kTailTip, kTop, kUnder, Part::Tail);
-        // The 18 in white stripes fore and aft across each tailplane, about halfway out.
-        band_across(m, side, kTailRoot, kTailJoint, 2.12f, 3.27f);
+        // The white stripe fore and aft across each tailplane, 1.2 u wide, about halfway out.
+        band_across(m, side, kTailRoot, kTailJoint, 2.095f, 3.295f);
     }
     // The 24 in white nose band from the spinner back, round the cowling, the chin and the scoop;
-    // the 12 in band across the fin and rudder, about two-thirds up.
+    // the 1.2 u band across the fin and rudder, about two-thirds up, in two pieces to follow the
+    // fin's two steps.
     m.push_back(band_round(8.75f, section_at(4.5f, kCowlBack, 10.29f, kCowlFront, 8.75f), 10.31f,
                            kCowlFront, Part::Engine));
     m.push_back(band_round(8.75f, section_at(7.6f, kChinDeep, 9.2f, kChinRise, 8.75f), 9.2f,
@@ -1983,9 +1987,13 @@ std::vector<Block> p40e_model() {
     m.push_back(paint(profile(0.38f + kBandProud,
                               {{{8.75f, 1.2f}, {10.06f, 1.17f}, {10.06f, 1.32f}, {8.75f, 1.38f}}},
                               kIdWhite, Part::Engine)));
-    m.push_back(paint(profile(
-        0.2f + kBandProud, {{{-11.75f, 2.45f}, {-8.81f, 2.45f}, {-9.47f, 3.22f}, {-11.33f, 3.22f}}},
-        kIdWhite, Part::Tail)));
+    for (const auto& yz :
+         {std::array<std::array<float, 2>, 4>{
+              {{-11.83f, 2.235f}, {-8.64f, 2.235f}, {-8.94f, 2.61f}, {-11.77f, 2.61f}}},
+          std::array<std::array<float, 2>, 4>{
+              {{-11.77f, 2.61f}, {-8.94f, 2.61f}, {-9.65f, 3.435f}, {-11.17f, 3.435f}}}}) {
+        m.push_back(paint(profile(0.2f + kBandProud, yz, kIdWhite, Part::Tail)));
+    }
     return m;
 }
 
@@ -2068,19 +2076,36 @@ std::vector<Block> f4f4_model() {
         }
         plated_panel(m, side, kTailRoot, kTailMid, kTop, kUnder, Part::Tail);
         plated_panel(m, side, kTailMid, kTailTip, kTop, kUnder, Part::Tail);
-        // The 16 in white band across each tailplane, centred 33 in from its tip.
-        band_across(m, side, kTailRoot, kTailMid, 2.63f, 3.0f);
-        band_across(m, side, kTailMid, kTailTip, 3.0f, 3.66f);
+        // The white band across each tailplane, 1.2 u wide (owner, 2026-12-05), centred 33 in
+        // from its tip.
+        band_across(m, side, kTailRoot, kTailMid, 2.545f, 3.0f);
+        band_across(m, side, kTailMid, kTailTip, 3.0f, 3.745f);
     }
-    // The 24 in white nose band, most of the short cowling from its lip back; the 12 in band
-    // across the fin and rudder, centred 26 in below the fin's top.
+    // The 24 in white nose band, most of the short cowling from its lip back; the 1.2 u band
+    // across the fin and rudder, centred 26 in below the fin's top, in two pieces to follow the
+    // fin's steps.
     m.push_back(band_round(7.89f, section_at(7.45f, kCowlBack, 9.43f, kLip, 7.89f), 9.45f, kLip,
                            Part::Engine));
-    m.push_back(paint(profile(
-        0.2f + kBandProud, {{{-10.89f, 2.74f}, {-7.62f, 2.74f}, {-8.04f, 3.51f}, {-10.8f, 3.51f}}},
-        kIdWhite, Part::Tail)));
+    for (const auto& yz :
+         {std::array<std::array<float, 2>, 4>{
+              {{-10.9f, 2.525f}, {-7.68f, 2.525f}, {-7.7f, 2.9f}, {-10.88f, 2.9f}}},
+          std::array<std::array<float, 2>, 4>{
+              {{-10.88f, 2.9f}, {-7.7f, 2.9f}, {-8.165f, 3.725f}, {-10.775f, 3.725f}}}}) {
+        m.push_back(paint(profile(0.2f + kBandProud, yz, kIdWhite, Part::Tail)));
+    }
     return m;
 }
+
+namespace {
+
+// A P-38F body taper `at` out along x: olive drab, grey on its lower half.
+void p38_body(std::vector<Block>& m, float at, float y0, Section s0, float y1, Section s1,
+              Part part) {
+    two_colour(m, at, y0, s0, (s0.bottom + s0.top) * 0.5f, y1, s1, (s1.bottom + s1.top) * 0.5f,
+               kOliveDrab41, kNeutralGrey43, part);
+}
+
+} // namespace
 
 // The Lockheed P-38F Lightning (design/planes/p38f.md), the P-38F-1 of 1942, from its reference
 // drawing at 1.3 ft per u: the gondola with the guns in its nose and the canopy; the two Allisons'
@@ -2091,21 +2116,10 @@ std::vector<Block> f4f4_model() {
 // US's white ID marks on the gondola's nose cone and across both fins and the tailplane (owner,
 // 2026-12-04), no national insignia; the game's red spinners. 40.0 u across, 29.1 u long, 6.7 u
 // from the gondola's belly to the fin tops.
-namespace {
-
-// A P-38F body taper `at` out along x: olive drab, grey on its lower half.
-void p38_body(std::vector<Block>& m, float at, float y0, Section s0, float y1, Section s1,
-              Part part) {
-    two_colour(m, at, y0, s0, (s0.bottom + s0.top) * 0.5f, y1, s1, (s1.bottom + s1.top) * 0.5f,
-               kOliveDrab41, kP38NeutralGrey, part);
-}
-
-} // namespace
-
 std::vector<Block> p38f_model() {
     std::vector<Block> m;
     constexpr Rgb8 kTop = kOliveDrab41;
-    constexpr Rgb8 kUnder = kP38NeutralGrey;
+    constexpr Rgb8 kUnder = kNeutralGrey43;
     // The gondola: the nose cone and the nose with the guns, the gun bay and the cockpit, and its
     // rear tapering to a point at the wing's trailing edge.
     constexpr Section kNoseTip{0.15f, -0.3f, 0.1f};
@@ -2181,12 +2195,13 @@ std::vector<Block> p38f_model() {
                   {{-14.2f, 0.3f}, {-13.1f, -0.57f}, {-10.5f, 0.78f}, {-14.5f, 1.1f}}}}) {
             m.push_back(moved(profile(0.2f, yz, kTop, Part::Tail), at));
         }
-        // The white 12 in band round each fin and rudder, at mid-height.
-        m.push_back(moved(
-            paint(profile(0.2f + kBandProud,
-                          {{{-14.38f, 2.6f}, {-10.91f, 2.6f}, {-11.12f, 3.37f}, {-14.27f, 3.37f}}},
-                          kIdWhite, Part::Tail)),
-            at));
+        // The white band round each fin and rudder, 1.2 u wide, at mid-height.
+        m.push_back(
+            moved(paint(profile(
+                      0.2f + kBandProud,
+                      {{{-14.41f, 2.385f}, {-10.85f, 2.385f}, {-11.23f, 3.585f}, {-14.2f, 3.585f}}},
+                      kIdWhite, Part::Tail)),
+                  at));
     }
     // The wing: the centre section from the middle to the booms, the outer wing in two panels
     // rising with the 5 deg 40 min dihedral, and the rounded tip in two, grey underneath. Each runs
@@ -2213,9 +2228,9 @@ std::vector<Block> p38f_model() {
         plated_panel(m, side, {6.8f, -13.82f, -10.94f, 1.35f, 1.51f},
                      {8.37f, -13.0f, -11.75f, 1.35f, 1.51f}, kTop, kUnder, Part::Tail);
     }
-    // The white 18 in band fore and aft across the tailplane's middle, and the gondola's nose cone
-    // white, its front 24 in.
-    band_across(m, 1.0f, kTailLeft, kTailRight, -0.58f, 0.58f);
+    // The white band fore and aft across the tailplane's middle, 1.2 u wide, and the gondola's nose
+    // cone white, its front 24 in.
+    band_across(m, 1.0f, kTailLeft, kTailRight, -0.6f, 0.6f);
     m.push_back(band_round(13.0f, section_at(11.5f, kNose, 13.3f, kNoseCone, 13.0f), 13.3f,
                            kNoseCone, Part::Fuselage));
     m.push_back(band_round(13.3f, kNoseCone, 14.55f, kNoseTip, Part::Fuselage));

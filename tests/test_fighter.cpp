@@ -1217,16 +1217,19 @@ namespace {
 constexpr std::array<ModelId, 3> kUsSingles{ModelId::P40, ModelId::P40E, ModelId::Wildcat};
 // Their ID bands' white: the UK bands', so the game has one.
 constexpr Rgb8 kIdWhite{236, 236, 232};
-// The colours each wears above and underneath (design/planes/<id>.md).
+// The colours each wears above and underneath (design/planes/<id>.md): one olive drab and one
+// neutral grey for every Army plane (owner, 2026-12-05), the Navy's Blue Gray and Light Gray.
 struct UsPaint {
     ModelId id;
     Rgb8 top;
     Rgb8 under;
 };
-constexpr std::array<UsPaint, 4> kUsPaint{{{ModelId::P40, {81, 76, 64}, {112, 120, 127}},
-                                           {ModelId::P40E, {89, 81, 66}, {118, 118, 118}},
+constexpr Rgb8 kOliveDrab{81, 76, 64};
+constexpr Rgb8 kNeutralGrey{112, 120, 127};
+constexpr std::array<UsPaint, 4> kUsPaint{{{ModelId::P40, kOliveDrab, kNeutralGrey},
+                                           {ModelId::P40E, kOliveDrab, kNeutralGrey},
                                            {ModelId::Wildcat, {99, 125, 139}, {176, 174, 170}},
-                                           {ModelId::P38, {81, 76, 64}, {116, 118, 131}}}};
+                                           {ModelId::P38, kOliveDrab, kNeutralGrey}}};
 } // namespace
 
 TEST_CASE("The US fighters of 1940-42 are their real size at 1.3 ft per u") {
@@ -1317,6 +1320,58 @@ TEST_CASE("The US fighters of 1940-42 wear their period colours and white ID ban
             }
             CHECK(under * 3 > drawn * 2);
         }
+    }
+}
+
+TEST_CASE("The US fighters' fin and tailplane ID bands are 1.2 u wide, as the UK's rings") {
+    // Owner, 2026-12-05: one width for every US plane's tail bands; the nose bands as built.
+    constexpr float kBand = 1.2f;
+    for (const UsPaint& p : kUsPaint) {
+        CAPTURE(static_cast<int>(p.id));
+        // The fin bands (profiles, one or two pieces a fin) from their lowest to their highest
+        // point; the tailplane's (plates over and under it) across, a side at a time, or across
+        // the P-38F's middle.
+        float fin_lo = 100.0f;
+        float fin_hi = -100.0f;
+        std::array<float, 3> lo{100.0f, 100.0f, 100.0f}; // left, middle, right
+        std::array<float, 3> hi{-100.0f, -100.0f, -100.0f};
+        int fins = 0;
+        int plates = 0;
+        for (const Block& b : plane_model(p.id)) {
+            if (b.colour != kIdWhite || b.part != Part::Tail) {
+                continue;
+            }
+            const Reach r = reach_of({b});
+            float x_lo = 100.0f;
+            float x_hi = -100.0f;
+            for (const Vec3& c : b.corners) {
+                x_lo = std::min(x_lo, c.x);
+                x_hi = std::max(x_hi, c.x);
+            }
+            if (thickness(b) >= 0.1f) {
+                ++fins;
+                fin_lo = std::min(fin_lo, r.bottom);
+                fin_hi = std::max(fin_hi, r.top);
+                continue;
+            }
+            ++plates;
+            const std::size_t at = x_hi < 0.0f ? 0u : x_lo > 0.0f ? 2u : 1u;
+            lo[at] = std::min(lo[at], at == 0u ? -x_hi : x_lo);
+            hi[at] = std::max(hi[at], at == 0u ? -x_lo : x_hi);
+        }
+        REQUIRE(fins > 0);
+        REQUIRE(plates > 0);
+        CHECK(fin_hi - fin_lo == doctest::Approx(kBand).epsilon(0.01));
+        for (std::size_t at = 0; at < 3; ++at) {
+            CAPTURE(at);
+            if (hi[at] > lo[at]) {
+                CHECK(hi[at] - lo[at] == doctest::Approx(kBand).epsilon(0.01));
+            }
+        }
+        // The middle band only on the P-38F; a band on each side of the others'.
+        CHECK((hi[1] > lo[1]) == (p.id == ModelId::P38));
+        CHECK((hi[0] > lo[0]) == (p.id != ModelId::P38));
+        CHECK((hi[2] > lo[2]) == (p.id != ModelId::P38));
     }
 }
 

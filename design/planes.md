@@ -299,10 +299,17 @@ Their game values (from the scale):
 - **The models,** at exactly 1.3 ft per u: the P-40B 28.6 × 24.4 u, the P-40E 28.7 × 24.4 u, the F4F-4
   29.2 × 22.0 u (wings spread), all in a fighter's cell; the P-38F 40.0 × 29.1 u in a double cell. The
   game's red spinners (C8).
-- **The paint** (owner, 2026-12-04): the period colours, olive drab over neutral grey for the Army's,
-  Blue Gray over Light Gray for the Navy's F4F-4, plus the US's real ID marks, **white nose and tail
-  bands** (its 1943 marks, used early), and no national insignia. Each plane's choices go to the paint
-  pictures, `out/agents/plane/paint-<id>.png`.
+- **The paint** (owner, 2026-12-04): the period colours plus the US's real ID marks, **white nose and
+  tail bands** (its 1943 marks, used early), and no national insignia. Picked from the paint pictures
+  (owner, 2026-12-05, `out/agents/plane/paint-<id>.png`): row (a) for the P-40B, P-40E and P-38F,
+  row (d) for the F4F-4.
+  - **One US Army colour set** for the three Army planes: olive drab {81, 76, 64} (FS 34087's match)
+    above, neutral grey {112, 120, 127} (FS 36173) underneath (on the P-40E low on the chin and
+    fuselage, on the P-38F the lower half of the gondola and booms). The F4F-4 the Navy's Blue Gray
+    {99, 125, 139} over Light Gray {176, 174, 170}.
+  - **The fin and tailplane bands are 1.2 u wide** on all four, as the UK's rings, each centred where
+    its research placed it; the nose bands as built (24 in; the P-38F's gondola nose cone, its front
+    24 in). White {236, 236, 232}, the UK bands'. The F4F-4's hub kept at 0.7 u.
 
 ### Damage (`flight.md`, Damage, per plane)
 
