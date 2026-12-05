@@ -88,13 +88,23 @@ struct Block {
 [[nodiscard]] std::vector<Block> heyford_model();
 [[nodiscard]] std::vector<Block> blenheim_model();
 
-// A model's sprite cell, in fighter cells: bombers need twice the width, and so do the F-22 and the
-// Hurricane at their true sizes (the Hurricane's rounded wingtips reach 16.1 u from its middle,
-// past what a fighter's cell holds at the smallest sizes, a quarter and 3/8).
+// The UK's fighters of 1940-42 (#246), each built from its reference drawing at 1.3 ft per u
+// (design/planes/<id>.md), with no national markings and the UK's red, white and blue bands round
+// the rear fuselage: the Bristol Beaufighter IF twin in the 1940 camouflage over Sky, and the
+// Hawker Hurricane IIc and Supermarine Spitfire Vb in the 1941 day fighters' grey and green over
+// Medium Sea Grey.
+[[nodiscard]] std::vector<Block> beaufighter_model();
+[[nodiscard]] std::vector<Block> hurricane2c_model();
+[[nodiscard]] std::vector<Block> spitfire5b_model();
+
+// A model's sprite cell, in fighter cells: bombers need twice the width, and so do the F-22, the
+// Hurricanes and the Beaufighter at their true sizes (the Hurricane's rounded wingtips reach 16.1 u
+// from its middle, past what a fighter's cell holds at the smallest sizes, a quarter and 3/8).
 [[nodiscard]] constexpr int model_cells(ModelId id) noexcept {
     return id == ModelId::B6 || id == ModelId::Do23 || id == ModelId::B10 || id == ModelId::He111 ||
                    id == ModelId::Heyford || id == ModelId::Blenheim || id == ModelId::F22 ||
-                   id == ModelId::Hurricane
+                   id == ModelId::Hurricane || id == ModelId::Beaufighter ||
+                   id == ModelId::Hurricane2c
                ? 2
                : 1;
 }

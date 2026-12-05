@@ -52,7 +52,7 @@
 //     --nation us|de|uk  skip the nation screen
 //     --plane ID      fly that fighter at once, without the hangar: p12e, p26a, p36a (US), ar65,
 //                     he51b, bf109b (Germany), fury1, gauntlet2, gladiator1, hurricane1,
-//                     spitfire1 (UK)
+//                     spitfire1, beaufighter1, hurricane2c, spitfire5b (UK)
 //     --version       print the version and exit
 //
 // Keys (design/flight.md, Controls; rebindable in the menu): Left/Right turn, Up dive, Down climb,
@@ -416,7 +416,8 @@ int parse_options(int argc, char** argv, Options& out) {
             out.has_plane = find_plane(id, out.plane);
             if (!out.has_plane) {
                 std::fprintf(stderr, "--plane takes p12e, p26a, p36a, ar65, he51b, bf109b, "
-                                     "fury1, gauntlet2, gladiator1, hurricane1 or spitfire1\n");
+                                     "fury1, gauntlet2, gladiator1, hurricane1, spitfire1, "
+                                     "beaufighter1, hurricane2c or spitfire5b\n");
                 return 2;
             }
         } else if (std::strcmp(argv[i], "--auto-target") == 0 && has_value) {

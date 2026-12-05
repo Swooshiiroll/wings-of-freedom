@@ -14,7 +14,7 @@ struct PlaneUpgrades {
     PlaneId plane;
     std::array<UpgradeInfo, kUpgrades - 1> list; // Guns to Bombs
 };
-constexpr std::array<PlaneUpgrades, 11> kTable = {{
+constexpr std::array<PlaneUpgrades, 14> kTable = {{
     {PlaneId::P12E,
      {{{".50 FOR A .30", true},
        {"600 HP ENGINE (P-12F)", true},
@@ -82,6 +82,25 @@ constexpr std::array<PlaneUpgrades, 11> kTable = {{
        {"40 GAL TANK (MK II LR)", true},
        {"SEAT AND HEAD ARMOUR", true},
        {"2 x 250 LB WING BOMBS", false}}}},
+    // The UK's fighters of 1940-42 (#246, design/planes/<id>.md, owner 2026-12-04).
+    {PlaneId::Beaufighter1,
+     {{{"BELT-FED HISPANOS", true},
+       {"HERCULES VI (MK VIF)", true},
+       {"SLIPPER TANKS (MK IC)", true},
+       {"SEAT ARMOUR PLATE", false},
+       {"2 x 250 LB BOMBS (VIF)", true}}}},
+    {PlaneId::Hurricane2c,
+     {{{"2 x 40 MM CANNON (IID)", true},
+       {"+14 LB COMBAT BOOST", true},
+       {"2 x 44 GAL DROP TANKS", true},
+       {"350 LB ARMOUR (MK IV)", true},
+       {"2 x 500 LB BOMBS", true}}}},
+    {PlaneId::Spitfire5b,
+     {{{"4 x 20 MM CANNON (VC)", true},
+       {"+16 LB BOOST (COMBAT)", true},
+       {"45 GAL SLIPPER TANK", true},
+       {"UNDER-SEAT ARMOUR (VC)", true},
+       {"1 x 500 LB BELLY BOMB", true}}}},
 }};
 
 constexpr float kWingGunU = 4.0f; // wing guns sit this far out from the nose
@@ -108,6 +127,14 @@ constexpr int kIibBarrels = 3;
 // of each inner pair, and the "b" wing's 350 rounds a gun for the outer pairs (est.).
 constexpr GunSpec kHispano{Calibre::Cannon20, 650.0f, 60, 5.4f, Mount::Fixed, 1}; // rate est.
 constexpr int kBWingRoundsAPair = 700;
+
+// The Beaufighter's belt-fed Hispano Mk IIs (design/planes/beaufighter1.md): 240 rounds a gun, so
+// each pair's 480, at the same rate and places.
+constexpr int kBeltFedRoundsAPair = 480;
+// The Spitfire Vc's four belt-fed Hispanos (design/planes/spitfire5b.md): 120 rounds a gun, the
+// inner pair where the Vb's are, the outer in the C wing's second cannon bay (est.).
+constexpr int kVcRoundsAGun = 120;
+constexpr float kVcOuterCannonU = 5.9f;
 
 void fit_guns(PlaneType& t, PlaneId plane) noexcept {
     switch (plane) {
@@ -161,6 +188,20 @@ void fit_guns(PlaneType& t, PlaneId plane) noexcept {
         t.guns[2].rounds = kBWingRoundsAPair;
         t.guns[3].rounds = kBWingRoundsAPair;
         break;
+    case PlaneId::Beaufighter1: // belt feed for the cannon; the Brownings stay
+        t.guns[0].rounds = kBeltFedRoundsAPair;
+        t.guns[1].rounds = kBeltFedRoundsAPair;
+        break;
+    case PlaneId::Spitfire5b: // four cannon, no Brownings
+        t.guns[2] = t.guns[0];
+        t.guns[3] = t.guns[1];
+        t.guns[2].side_u = -kVcOuterCannonU;
+        t.guns[3].side_u = kVcOuterCannonU;
+        for (GunSpec& g : t.guns) {
+            g.rounds = kVcRoundsAGun;
+        }
+        break;
+    case PlaneId::Hurricane2c: // the IID's 40 mm guns need a new calibre: the main session's
     case PlaneId::B10B:
     case PlaneId::He111B2:
     case PlaneId::B6A:
@@ -208,6 +249,18 @@ void fit_bombs(PlaneType& t, PlaneId plane) noexcept {
     case PlaneId::Spitfire1:  // a field fit, as on Malta's Spitfire Vcs
         t.bomb_lb = 250.0f;
         t.bombs = 2;
+        break;
+    case PlaneId::Beaufighter1: // the Mk VIF's racks
+        t.bomb_lb = 250.0f;
+        t.bombs = 2;
+        break;
+    case PlaneId::Hurricane2c: // the IIC fighter-bomber's wing racks
+        t.bomb_lb = 500.0f;
+        t.bombs = 2;
+        break;
+    case PlaneId::Spitfire5b: // under the fuselage, as the Vb fighter-bombers carried it
+        t.bomb_lb = 500.0f;
+        t.bombs = 1;
         break;
     case PlaneId::B10B:
     case PlaneId::He111B2:
@@ -263,7 +316,9 @@ bool parse_upgrade(std::string_view text, Upgrade& out) noexcept {
 
 bool factory_flaps(PlaneId plane) noexcept {
     return plane == PlaneId::P36A || plane == PlaneId::Bf109B || plane == PlaneId::Gladiator1 ||
-           plane == PlaneId::Hurricane1 || plane == PlaneId::Spitfire1;
+           plane == PlaneId::Hurricane1 || plane == PlaneId::Spitfire1 ||
+           plane == PlaneId::Beaufighter1 || plane == PlaneId::Hurricane2c ||
+           plane == PlaneId::Spitfire5b;
 }
 
 bool takes_flaps(PlaneId plane) noexcept {

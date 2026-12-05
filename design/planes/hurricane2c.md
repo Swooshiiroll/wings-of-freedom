@@ -2,9 +2,10 @@
 
 Researched by `wof-plane`, dispatch 1, 2026-12-04, for #246 (`aircraft_roster.md`, phase 3: the UK
 line's **step 7**, after the Beaufighter I, on the 1940-42 page). Built on the Hurricane I's approved
-research (`hurricane1.md`): what still holds is kept, and this file gives what the IIc changes. Nothing
-here is approved yet; every game value is the owner's to decide. Numbers marked **(est.)** are
-estimates, with the method given. Bracketed numbers are the sources at the end.
+research (`hurricane1.md`): what still holds is kept, and this file gives what the IIc changes. The
+owner approved it on 2026-12-04 (Owner's decisions, below), and the model was built in the second
+dispatch. Numbers marked **(est.)** are estimates, with the method given. Bracketed numbers are the
+sources at the end.
 
 The reference drawing (not committed, `wof-plane.md`): `../WingsOfFreedom-references/hurricane2c/`
 `reference.txt` and `reference.png`, at exactly 1.3 ft per u, `scale 20`, `half 16` (the Mk I's, so
@@ -19,6 +20,88 @@ outlines (orange) over the IIc, and `check-source.png` the traced IIc 3-view (ma
 - **Hit size 1.0.** Factory flaps, as the Mk I.
 - **A real fit (R) or field mod (F)** for the guns, engine, fuel, armour and bombs rows, not
   repeating what the IIc already has (Upgrades, below).
+
+## Owner's decisions (2026-12-04)
+
+Approved in #246 ("everything is good"): the Game values and Upgrades tables below with every
+recommended pick, and:
+
+- **The 1941 day fighter** of the data sheet of August 1941 (Merlin XX, four belt-fed Hispano Mk II,
+  97 gallons), **year 1941**, built on the Hurricane I's approved drawing as this file describes.
+- **Stats:** top **327 mph** (I2, RAE's chart, not the data sheet's 339); climb **2,490 ft/min**
+  (RAE at sea level); stall **71 mph** (est., counting its factory flaps); full circle **18 s**
+  (est.); endurance **2.2 h** (est.); one engine; hit size (`size`) **1.0** and a fighter's HP
+  (engine 40, each wing 40, fuselage 60, tail 30); no bombs as built; flaps from the factory.
+- **Guns:** four Hispanos, one an entry, `{Cannon20, 650 rounds/min (est.), 90 rounds, barrels 1}`,
+  the inner pair (entries 0 and 1) at **±4.7 u**, the outer (2 and 3) at **±6.3 u**: the hangar's
+  "4 x 20mm".
+- **Upgrades:** Guns **`2 x 40 MM CANNON (IID)`** (I1, R: a new 40 mm calibre, strong against ground
+  targets, weak against planes; its fit below); Engine `+14 LB COMBAT BOOST` (R); Fuel `2 x 44 GAL
+  DROP TANKS` (R); Armour `350 LB ARMOUR (MK IV)` (R: the game's armour, halving hits on the pilot;
+  fuel leaks are not halved, as only the P-36A's and P-40B's sealed tanks do); Bombs `2 x 500 LB
+  BOMBS` (R: two 500 lb); Flaps: Factory.
+- **C8, the game's red spinner** (`kSpinnerColour`), not the period Sky.
+- **The smaller questions** take the recommended values: the length 24.5 u (31 ft 10.5 in), the
+  barrels 0.3 u square, the Day Fighter Scheme as the default (Colours, below), gun-metal barrels.
+  Questions of paint are settled by the paint pictures.
+
+### The guns upgrade's fit (the IID's 40 mm guns): the main session's
+
+The label is in (`2 x 40 MM CANNON (IID)`, real), but not its fit: it needs a new `Calibre` (40 mm),
+its damage, its tuning keys and its readout label, which are weapons code (#246). Until then the
+guns row leaves the four Hispanos as they are (`fit_guns` has the IIc with the planes it changes
+nothing on, and a test pins that). What the fit must be, from this file's research:
+
+| Entry | Stands for | `calibre` | `rpm` | `rounds` | `side_u` | `barrels` |
+|---|---|---|---|---|---|---|
+| 0 | the port Vickers S 40 mm, under the wing [5][15] | 40 mm (new) | 100 [15] | 15 [5][15] | -x (not researched) | 1 |
+| 1 | the starboard Vickers S | 40 mm | 100 | 15 | +x | 1 |
+| 2 | the port Browning .303, kept for aiming, loaded with tracer [5] | `Rifle` | 1,150 [hurricane1.md] | not researched | not researched | 1 |
+| 3 | the starboard Browning | `Rifle` | 1,150 | not researched | not researched | 1 |
+
+- **The hit:** about **18** (est.): the 20 mm's 8 scaled by the cube root of the shot's weight (3 lb
+  against about 0.29 lb), the flak's rule; "strong against ground targets, weak against planes"
+  (owner, I1) is the main session's weapons design (30 rounds in all against planes).
+- **Not settled by the research (open questions):** the 40 mm guns' places (the sources say "under
+  the wings"; the inner Hispanos' ±4.7 u would be an estimate), the Brownings' places and rounds
+  (the Hurricane I's 334 a gun would be an estimate), and whether "loaded with tracer" makes every
+  round a tracer (the game makes every third one).
+- **The hangar:** "2 x 40mm, 2 x .303" once the calibre has a label.
+
+### The model as built
+
+Built from the Hurricane I's model (one builder, `hurricane_build`, the same blocks with the IIc's
+changes) and checked against the IIc's reference (`--model-views`, scale 20, half 16, overlaid with
+`tools/plane-ref/draw.ps1`): the outlines agree in all three views. **30.8 u across (40 ft), 24.5 u
+long (31 ft 10.5 in), 6.6 u from the radiator to the fin top**; two sprite cells, as the Mk I.
+**55 blocks:** 35 for the shape and 20 of paint.
+
+- **The nose:** the firewall, cowling, nose and exhausts 0.26 u further forward (firewall y 7.56);
+  **the spinner** one red taper from y 10.80 (0.79 u either side) to a 0.12 u tip at 12.47 (the
+  traced ogive's base and tip; one block, as every fighter's, so the nose is found by its red).
+- **The nose's underside** stays in camouflage: it slopes up to the spinner steeply enough to face
+  you from ahead, and the slimmer spinner no longer hides it, so its Medium Sea Grey plate showed
+  as a stray pixel from ahead (as the Spitfire's chin front).
+- **The cannon:** each a fairing (0.4 u square) round the gun's front at the leading edge and its
+  barrel (0.3 u square) to y 9.00 (inner) and 9.08 (outer), gun metal {44, 44, 42}, the wings'
+  blocks (they go with a lost wing). At the full sprite size the barrels show as a pixel or two at
+  the leading edge from ahead and astern, and little from the side.
+- **The paint:** the Mk I's block for block, Ocean Grey {109, 113, 105} for Dark Earth and Medium Sea
+  Grey {142, 155, 156} for Sky (the radiator bath too), Dark Green {72, 72, 55}; the UK's rings from y
+  -2.6 back, the Mk I's. At the full sprite size, level, all three show at every heading but 180°.
+
+**Hits** follow the blocks. Against the Mk I: the body is 0.42 u longer at the nose (to y 12.47), its
+engine zone from the firewall at 7.56; the wings' zone now reaches forward to the barrels' tips (y
+9.08, the Mk I's 6.83), as every wing block counts in `core/hitbox.cpp`'s wing box. A round along the
+body passes through the wing box either way, so that changes only where along its path a round
+meets the wing (and corner clips just ahead of the leading edge). `size` 1.0 and the gun offsets
+are as approved. The dashboard's damage diagram draws the barrels as stubs ahead of the wings (each
+0.56 u², over the wireframe's 0.5 u² floor).
+
+**The paint pictures:** `out/agents/plane/paint-hurricane2c.png` (not committed): (a) the default,
+(b) without the rings, (c) the Mk I's 1940 scheme with the rings, (d) the cannon in the wing's
+colour, (e) the Spitfire Vb research's Ocean Grey {97, 106, 110}, each at headings 0, 56, 90, 135 and
+225 over the farmland beside the He 51B, Ar 65E and Bf 109B.
 
 ## What changed from the Hurricane I
 
