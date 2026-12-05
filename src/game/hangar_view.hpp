@@ -18,7 +18,10 @@ namespace wof::game {
 [[nodiscard]] int hangar_tab_dir(int view_w, float x) noexcept;
 
 // The hangar's row under a view position, or -1.
-[[nodiscard]] int hangar_row_at(int view_w, int view_h, float x, float y) noexcept;
+[[nodiscard]] int hangar_row_at(int view_w, int view_h, const Hangar& h, float x, float y);
+
+// The page whose tab is under a view position, or -1.
+[[nodiscard]] int hangar_page_at(int view_w, int view_h, const Hangar& h, float x, float y);
 
 // In training (h.training) the planes and upgrades are all free, and `range` says what's picked.
 void draw_hangar(SDL_Renderer* r, const Hangar& h, const NationProgress& n, Nation nation,
@@ -40,7 +43,7 @@ struct Summary {
     std::string reason;      // how the plane was lost, as the message strip says it
 };
 
-// `view_h` is the world's rows, above the dashboard.
-void draw_summary(SDL_Renderer* r, const Summary& s, int view_w, int view_h);
+// Centred across the view, ending just above `bottom`: the end menu is under it (#234).
+void draw_summary(SDL_Renderer* r, const Summary& s, int view_w, float bottom);
 
 } // namespace wof::game

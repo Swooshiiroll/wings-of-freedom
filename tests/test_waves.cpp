@@ -33,8 +33,8 @@ World fresh(const Rules& r, int first = 1) {
     World w;
     Body b = new_plane(r, PlaneId::P26A, 1440.0f, 1500.0f, 0.0f);
     w.bodies.push_back(b);
-    // He 51s at every step, unless a test says otherwise.
-    w.waves = start_waves(r, {PlaneId::He51B, PlaneId::He51B, PlaneId::He51B}, first);
+    // The German line, as in a run against Germany.
+    w.waves = start_waves(r, Nation::Germany, first);
     return w;
 }
 
@@ -59,7 +59,7 @@ TEST_CASE("Wave n brings 1 + n/2 fighters") {
 
 TEST_CASE("Enemy fighters move up their tree every four waves, mixing as they go") {
     const auto span = [](int n) {
-        const TierSpan s = enemy_steps(n, 4);
+        const TierSpan s = enemy_steps(n, 4, 3);
         return std::pair{s.lo, s.hi};
     };
     CHECK(span(1) == std::pair{0, 0});
@@ -74,13 +74,13 @@ TEST_CASE("Enemy fighters move up their tree every four waves, mixing as they go
 
 TEST_CASE("The waves send the enemy's tree: first types early, both in a mix, the last later") {
     const Rules r = quiet_rules();
-    const FighterTree german = fighter_tree(Nation::Germany);
+    const FighterLine german = fighter_line(Nation::Germany);
     const auto types_at = [&](int first) {
         std::array<int, 3> seen{};
         for (std::uint64_t seed = 1; seed <= 20; ++seed) {
             World w = fresh(r, first);
             w.rng = Rng{seed};
-            w.waves = start_waves(r, german, first);
+            w.waves = start_waves(r, Nation::Germany, first);
             run(w, r, 10.0f + kTickSeconds);
             for (const Pilot& p : w.pilots) {
                 const auto type =
@@ -237,7 +237,8 @@ TEST_CASE("Fighters appear about a minute out, from the north, east or west, nev
                 CAPTURE(dx);
                 CAPTURE(dy);
                 CHECK(std::abs(b.z - w.bodies[0].z) <= 65.0f);
-                CHECK(b.type == static_cast<std::uint8_t>(PlaneId::He51B));
+                CHECK((b.type == static_cast<std::uint8_t>(PlaneId::Ar65E) ||
+                       b.type == static_cast<std::uint8_t>(PlaneId::He51B)));
                 CHECK(std::hypot(dx, dy) > 4800.0f);
                 CHECK(std::hypot(dx, dy) < 6500.0f);
                 CHECK(dy >= -10.0f);

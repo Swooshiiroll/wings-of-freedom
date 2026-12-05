@@ -150,7 +150,7 @@ Melee wave_pass(int wave, std::uint64_t seed, float seconds, Fly how) {
     r.rederive();
     World w = with_player(r, 14400.0f, 3000.0f);
     w.rng = Rng{seed};
-    w.waves = start_waves(r, fighter_tree(Nation::Germany), wave);
+    w.waves = start_waves(r, Nation::Germany, wave);
     Melee m;
     std::vector<char> touching;
     const int ticks = static_cast<int>(seconds * kTicksPerSecond);

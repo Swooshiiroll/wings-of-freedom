@@ -19,6 +19,8 @@ struct LookParams {
     WagParams wag;                   // the dashboard's needle wag (look.wag_*)
     float fuel_blink_slow_hz = 1.0f; // the FUEL lamp blinks this often for the smallest fuel leak
     float fuel_blink_fast_hz = 6.0f; // and this often for the worst
+    float crater_max = 60.0f;        // craters a sortie keeps at once; past it the oldest fade away
+    float bomb_px = 8.0f; // a 100 lb bomb is drawn this many pixels long (bigger than real)
 
     friend constexpr bool operator==(const LookParams&, const LookParams&) = default;
 };
@@ -60,10 +62,12 @@ struct Tuning {
 // (damage.fall_wing_turn_deg_s).
 // 23: Maneuver rolls faster (flight.maneuver_roll). 24: the dashboard's needles wag
 // (look.wag_*). 25: the FUEL lamp blinks for a fuel leak (look.fuel_blink_*). 26: a calmer needle
-// sway (look.wag_quiver_hz, and a smaller look.wag_quiver_px). 27 (#198): enemies look 1.5 s
-// ahead within 60 u, rookies see half of it (ai.avoid_s, ai.avoid_u, ai.avoid_*_frac), and they
-// climb or dive 30° out of the way (ai.escape_pitch_deg).
-inline constexpr int kTuningFormat = 27;
+// sway (look.wag_quiver_hz, and a smaller look.wag_quiver_px). 27: bombs are drawn as models
+// (look.bomb_px). 28: bomb craters stay for the sortie (look.crater_max). 29 and 30 are the crash
+// sites', on their own branches. 31: long lines of planes (price.step_growth). 32 (#198): enemies
+// look 1.5 s ahead within 60 u, rookies see half of it (ai.avoid_s, ai.avoid_u, ai.avoid_*_frac),
+// and they climb or dive 30° out of the way (ai.escape_pitch_deg).
+inline constexpr int kTuningFormat = 32;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.

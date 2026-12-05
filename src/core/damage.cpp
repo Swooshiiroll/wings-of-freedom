@@ -356,16 +356,18 @@ Part strike_part(const Body& b, HitSpot s, HitFrom from, const DamageParams& d, 
         w[0] = 0;
     }
     // A bomber's gunners still in action take their share first: the nose one out of the nose's
-    // hits from ahead, the dorsal and ventral out of the fuselage's from astern.
+    // hits from ahead, the dorsal and ventral out of the fuselage's from astern. Only the gunners
+    // it carries (a Blenheim has just the dorsal one).
+    const auto carries = [&d](int g) { return ((d.gunner_at >> g) & 1) != 0; };
     if (d.gunners > 0) {
-        if (ahead && !gunner_out(b, 0, d)) {
+        if (ahead && carries(0) && !gunner_out(b, 0, d)) {
             const std::size_t nose = twin ? 2 : 0;
             w[4] = std::min(d.nose_gunner_pct, std::max(0, w[nose]));
             w[nose] -= w[4];
         }
         if (!ahead) {
             for (int g = 1; g < kGunners; ++g) {
-                if (!gunner_out(b, g, d)) {
+                if (carries(g) && !gunner_out(b, g, d)) {
                     const auto at = static_cast<std::size_t>(4 + g);
                     w[at] = std::min(d.rear_gunner_pct, std::max(0, w[2]));
                     w[2] -= w[at];

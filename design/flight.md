@@ -1,7 +1,7 @@
 # Fly and fight (v0.1)
 
-The spec for the first playable build. You fly a real pre-war fighter of the US or Germany, from
-its aircraft tree (`aircraft_tree.md`), with full altitude control, burning fuel. You fight the other nation's
+The spec for the first playable build. You fly a real pre-war fighter of the US, Germany or the UK, from
+its aircraft tree (`aircraft_tree.md`), with full altitude control, burning fuel. You fight the other side's
 fighters, bombers and flak with guns and bombs, and take damage part by part. Written from the
 owner's answers of 2026-11-26 (flight rounds 1-5, the first draft's open questions, and the
 real-planes rounds).
@@ -254,9 +254,25 @@ forgiving|strict|auto` sets it for one run).
   below).
 - Each bomb falls from the plane's height and carries its speed, under g. From 120 u at 150 u/s,
   a bomb lands about 245 u ahead.
+- **A bomb is drawn as a model**, not a rectangle (`bomb_effects.md`, owner 2026-12-02): one shape
+  per nation (the US's fat olive AN-M style with a yellow nose band and box fins; Germany's slim
+  dark-grey SC style with ringed fins), about **8 px** long for a 100 lb bomb and scaling with the
+  cube root of the weight (`look.bomb_px`). Its nose follows its path as it's drawn, a shallower
+  fall than the real one. Its shadow is the small dark mark it was.
 - **Hold X to ripple** (owner, 2026-11-26). One bomb drops at once, then one every **0.3 s**
   until you let go or run out. Tapping faster than that doesn't drop two at once.
-- Each burst leaves a **scorch mark that fades over 30 s** (owner).
+- **A burst is a pixel fireball and a smoke column** (`bomb_effects.md`, owner 2026-12-02): a flash,
+  a fireball cooling through orange and red for about **1 s**, dirt flecks that fly up and fall
+  back, a faint ring running out to the blast radius, and a column of smoke that thins over about
+  **3 s** more, all in the game's dithered pixel style and bigger for a heavier bomb. When one goes
+  off within four times its radius of your plane (80 u for a 100 lb bomb), the view **shakes a pixel or two for
+  about a third of a second**, more for a closer or heavier one.
+- **Each burst leaves a crater** (`bomb_effects.md`, owner 2026-12-02): a dug pit with a raised rim
+  of fresh earth lit from the upper left, scorch streaks and a few dirt flecks round it, sized by
+  the blast radius and different each time. It **stays for the whole sortie** (cleared when you
+  take off again or restart), at most **60** at once (`look.crater_max`): past that the oldest
+  fades away over 2 s. It lies on the ground, so it shrinks with it as you climb. A plane
+  crashing still leaves the old scorch mark, which fades over 30 s (owner).
 - **Blast radius 20 u**, **40 damage** at the centre, falling to 0 at the edge. The blast reaches
   up as well as across: it hurts any plane within 20 u of the burst, yours included.
 - **Bombing low is dangerous.** A bomb keeps the plane's speed, so a plane flying straight on is
@@ -407,8 +423,9 @@ fuselage 30%.
 
 Enemy planes use the same flight and damage model as the player, driven by AI input commands.
 
-The enemy is the **other nation** (`planes.md`): fly the US and you fight Germany's He 51s and He
-111Bs over German flak; fly Germany and you fight US P-26As and B-10Bs over US flak.
+The enemy is the **other side** (`planes.md`; `aircraft_roster.md`, The enemy): fly the US and
+you fight Germany's He 51s and He 111Bs over German flak; fly Germany and you fight US P-26As and
+B-10Bs over US flak.
 
 **Built in three steps** (owner, 2026-11-27): fighters and waves, then bombers and their gunners,
 then flak.
@@ -463,13 +480,14 @@ then flak.
 
 ### Bombers
 
-Four, with their real stats (`planes.md`). The early ones fly the first raids so the early
+Two a nation, with their real stats (`planes.md`). The early ones fly the first raids so the early
 fighters can catch them (owner, 2026-11-27).
 
 | | Waves 3 and 6 | Wave 9 on | Toughness (engine / wing / fuselage / tail) |
 |---|---|---|---|
-| US | Keystone B-6A (cruise 103 mph) | Martin B-10B (193 mph) | 45 / 75 / 120 / 30, then 60 / 100 / 160 / 40 |
+| US | Keystone B-6A (cruise 103 mph) | Martin B-10B (193 mph) | 45 / 75 / 120 / 45, then 60 / 100 / 160 / 60 |
 | Germany | Dornier Do 23G (130 mph) | Heinkel He 111B-2 (229 mph) | the same |
+| UK (#250) | Handley Page Heyford (115 mph) | Bristol Blenheim I (200 mph) | the same |
 
 - **Every 3rd wave** brings a formation: **a pair** at wave 3, **a V of three** at wave 6, **five**
   from wave 9, spaced **80 u** across and **50 u** back (`wave.*`, start values).
@@ -479,13 +497,15 @@ fighters can catch them (owner, 2026-11-27).
   bombers nor escorts count toward the 6 fighters in the air at most.
 - They come in at the **north edge** within **3,000 u** of your base's line and fly **straight to
   your base**, **holding course** under fire, at their real cruising speed: the early ones at
-  **8,000-12,000 ft** (their real ceiling), the later ones at **8,000-15,000 ft**. Escorted
+  **8,000-12,000 ft** (their real ceiling, or for the Heyford its raiding band), the later ones at
+  **8,000-15,000 ft**. Escorted
   formations slow to **90%** of their slowest escort's top speed.
 - They're **announced as they enter**: how many, their height, their direction from you, and any
   escorts.
 - **Two engines** (losing one halves the power). They're **bigger marks**: rounds and rams reach
   twice a fighter's distance.
-- **Three gunners** (nose, dorsal, ventral), with the bomber's real guns and rate, fire at any
+- **Up to three gunners** (nose, dorsal, ventral: the Blenheim I has only the dorsal one), with the
+  bomber's real guns and rate, fire at any
   player within **160 u** in their arcs, in **short bursts** (0.6 s on, 0.6 s off). They follow
   your enemy aim setting and sharpen with later waves. They hold fire rather than hit their own
   side.
@@ -496,7 +516,9 @@ fighters can catch them (owner, 2026-11-27).
   pilot, and then stops firing; the bomber flies on.
   - The nose gunner takes **10%** of hits from ahead, out of the engines' share.
   - The dorsal and ventral gunners each take **8%** of hits from behind, out of the fuselage's
-    share. A knocked-out gunner's share goes back.
+    share. A knocked-out gunner's share goes back, and a bomber without one of them has no share
+    for it (#250).
+  - A fixed forward gun (the Blenheim I's) is kept in its data only: raiders never fire it.
 - A bomber reaching the south edge shows **"Bomber reached your base"**, counted in the run
   summary. It costs nothing until v0.2. A falling bomber crossing the edge doesn't count.
 - Shooting one down is worth **250 points** (`aircraft_tree.md`). Their off-screen arrows are drawn
@@ -572,10 +594,15 @@ The enemy nation's real guns (`planes.md`; owner, 2026-11-27).
 - **End of a run:** shot down, crashed, pilot killed, left the battle area, or standing down at
   base (`base.md`; this spec's first version ended it on reaching home).
   A summary shows the cause, time flown, kills by type, and the points: banked (with the bonuses)
-  or lost (`aircraft_tree.md`). Enter goes to the hangar; R flies again. Bombers that reached base
-  join it with the bombers.
-- **Pause menu (Esc;** owner, 2026-11-27): also opens when the window loses focus, and from the
-  run-end screen. Resume, restart run, options, main menu (`menus.md`), quit.
+  or lost (`aircraft_tree.md`). A menu under it (owner, 2026-12-03, #234; `menus.md`) has Fly
+  again, Hangar, Options, Main menu and Quit game. Bombers that reached base join it with the
+  bombers.
+- **Pause menu (Esc;** owner, 2026-11-27): also opens when the window loses focus. Resume, restart
+  run, options, main menu (`menus.md`), quit.
+  - **Only while you're flying** (owner, 2026-12-03, #234): on the death screen (from the moment
+    you're shot down, while you fall) there's nothing to pause, so neither Esc nor losing focus
+    opens it. Once the run has ended, the end screen's own menu takes over, and Esc does nothing
+    there either.
   - **Options:** controls, auto-leveling, your gun aim, enemy gun aim, mid-air collisions,
     targeting gauge, auto-targeting, cockpit damage (`dashboard.md`), and **Display** (zoom, fullscreen, units,
     frame rate, VSync; `menus.md`).
@@ -586,7 +613,8 @@ The enemy nation's real guns (`planes.md`; owner, 2026-11-27).
   - Choices are saved in `settings.txt` next to the game, which the updater keeps.
 - **Training** (`training.md`): from the title, to a practice range with nothing at stake.
 - **Before a run**, the title leads to the **plane screen** (`menus.md`), where you choose your
-  nation and your plane (`aircraft_tree.md`). The other nation is the enemy (owner, 2026-11-26).
+  nation and your plane (`aircraft_tree.md`). The enemy comes from the other side (owner, 2026-11-26;
+  `aircraft_roster.md`, The enemy).
 
 ## Look (placeholder art)
 
@@ -644,8 +672,9 @@ The enemy nation's real guns (`planes.md`; owner, 2026-11-27).
 - `--layout-preview FILE --layout PATH`: saves a map layout's annotated map (`map_layout.md`) and
   exits, or lists the layout file's mistakes by line; `--preview-scale U` sets its u per pixel (32)
   (#202).
-- `--plane ID` (p12e, p26a, p36a, ar65, he51b, bf109b) flies it at once, without the hangar;
-  `--nation us|de` sets the nation.
+- `--plane ID` (p12e, p26a, p36a, ar65, he51b, bf109b, fury1, gauntlet2, gladiator1, hurricane1,
+  spitfire1) flies it at once, without the hangar;
+  `--nation us|de|uk` sets the nation.
 - `--upgrades LIST`, `--points N`, `--unlock-all`: see `aircraft_tree.md`. Nothing is saved.
 - **`tuning.txt` format:** the file starts with `format = 9`. A file of an older format is renamed
   `tuning-format<N>.txt` (a file with no format line is format 1) and the defaults are written, so

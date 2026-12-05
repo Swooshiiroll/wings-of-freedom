@@ -2,9 +2,13 @@
 add_library(wof_core STATIC
   ai.cpp
   base.cpp
+  blast_fx.cpp
+  bomb_model.cpp
+  bomb_sheet.cpp
   camera.cpp
   canopy.cpp
   cockpit_damage.cpp
+  crater.cpp
   damage.cpp
   canvas.cpp
   dashboard.cpp

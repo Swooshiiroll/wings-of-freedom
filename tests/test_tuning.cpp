@@ -88,7 +88,10 @@ TEST_CASE("An old tuning file's stand-in keys are reported, and the rest still l
 
 TEST_CASE("The file says its format; files from before real planes are format 1") {
     const std::string text = to_tuning(Tuning{});
-    CHECK(text.find("format = 27\n") != std::string::npos);
+    CHECK(text.find("format = 32\n") != std::string::npos);
+    CHECK(text.find("price.step_growth = 1.3\n") != std::string::npos);
+    CHECK(text.find("look.bomb_px = 8\n") != std::string::npos);
+    CHECK(text.find("look.crater_max = 60\n") != std::string::npos);
     CHECK(text.find("ai.avoid_s = 1.5\n") != std::string::npos);
     CHECK(text.find("ai.avoid_u = 60\n") != std::string::npos);
     CHECK(text.find("ai.avoid_first_frac = 0.5\n") != std::string::npos);
@@ -135,7 +138,9 @@ TEST_CASE("The file says its format; files from before real planes are format 1"
     CHECK(20 < kTuningFormat); // and pre.56's (the old stall rules)
     CHECK(21 < kTuningFormat); // and pre.57's (the tight wing spiral)
     CHECK(22 < kTuningFormat); // and pre.58's (no Maneuver roll)
-    CHECK(26 < kTuningFormat); // and format 26's (the shorter collision look-ahead)
+    CHECK(26 < kTuningFormat); // and the 3 x 2 px bomb's (look.bomb_px)
+    CHECK(27 < kTuningFormat); // and the scorch-disc bomb craters' (look.crater_max)
+    CHECK(31 < kTuningFormat); // and format 31's (the shorter collision look-ahead)
     CHECK(text.find("flight.level_power = ") != std::string::npos);
     CHECK(text.find("damage.enemy_engine_share = 0.625\n") != std::string::npos);
     CHECK(text.find("hit.behind.tail = 25\n") != std::string::npos);
@@ -155,4 +160,28 @@ TEST_CASE("Each plane's own flight numbers aren't in the file: they come from it
         CHECK(text.find(gone) == std::string::npos);
     }
     CHECK(text.find("flight.ceiling_u = 600\n") != std::string::npos);
+}
+
+TEST_CASE("A bomb's drawn size is tuned in look.bomb_px, kept within 3 to 24 pixels") {
+    Tuning t;
+    CHECK(t.look.bomb_px == doctest::Approx(8.0f));
+    std::string errors;
+    CHECK(from_tuning("look.bomb_px = 12\n", t, errors));
+    CHECK(t.look.bomb_px == doctest::Approx(12.0f));
+    errors.clear();
+    CHECK_FALSE(from_tuning("look.bomb_px = 100\n", t, errors));
+    CHECK(t.look.bomb_px <= 24.0f);
+    CHECK_FALSE(errors.empty());
+}
+
+TEST_CASE("How many craters a sortie keeps is look.crater_max, from 1 to 500") {
+    Tuning t;
+    CHECK(t.look.crater_max == doctest::Approx(60.0f));
+    std::string errors;
+    CHECK(from_tuning("look.crater_max = 100\n", t, errors));
+    CHECK(t.look.crater_max == doctest::Approx(100.0f));
+    errors.clear();
+    CHECK_FALSE(from_tuning("look.crater_max = 0\n", t, errors));
+    CHECK(t.look.crater_max >= 1.0f);
+    CHECK_FALSE(errors.empty());
 }

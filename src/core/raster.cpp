@@ -654,6 +654,14 @@ Sprite render_model(const std::vector<Block>& model, const Pose& pose, int w, in
     return s;
 }
 
+Sprite render_model_plain(const std::vector<Block>& model, const Pose& pose, int w, int h, float ox,
+                          float oy) {
+    const std::array<Fire, 2> fires = {fire_of(model, 0, BurnLook{}),
+                                       fire_of(model, 1, BurnLook{})};
+    std::vector<float> depth;
+    return render(model, pose, w, h, ox, oy, kAllParts, false, WingWear{}, fires, depth);
+}
+
 Sprite render_shadow(const std::vector<Block>& model, const Pose& pose, int w, int h, float ox,
                      float oy, std::uint32_t parts, WingWear wear) {
     std::vector<float> depth;

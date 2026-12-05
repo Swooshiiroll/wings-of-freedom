@@ -24,6 +24,10 @@ struct PlaneRules {
     friend bool operator==(const PlaneRules&, const PlaneRules&) = default;
 };
 
+// The pilot's guns by calibre, counting every real gun an entry stands for: the Hurricane's four
+// pairs are eight (the hangar's "8 x .303").
+[[nodiscard]] std::array<int, kCalibres> pilot_guns(const PlaneRules& p) noexcept;
+
 // The best sustained climb a flight model gives at full throttle (u/s): the most of
 // speed x (thrust - drag) / g over its speeds.
 [[nodiscard]] float best_climb(const FlightParams& f) noexcept;

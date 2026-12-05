@@ -27,6 +27,18 @@ enum class UnitSystem : std::uint8_t { Imperial, Metric };
     return n == Nation::US || n == Nation::UK ? UnitSystem::Imperial : UnitSystem::Metric;
 }
 
+// A gun's calibre as the dashboard and hangar name it: the rifle calibre is ".303" on British
+// guns (owner, #250) and in millimetres in metric; the others as calibre_name.
+[[nodiscard]] inline const char* gun_label(Calibre c, Nation n, UnitSystem s) noexcept {
+    if (c != Calibre::Rifle) {
+        return calibre_name(c);
+    }
+    if (s == UnitSystem::Metric) {
+        return n == Nation::UK ? "7.7" : "7.9";
+    }
+    return n == Nation::UK ? ".303" : ".30";
+}
+
 // What the setting means for a player of `n`.
 [[nodiscard]] constexpr UnitSystem units_of(Units setting, Nation n) noexcept {
     return setting == Units::Imperial ? UnitSystem::Imperial

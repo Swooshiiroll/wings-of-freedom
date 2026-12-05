@@ -286,7 +286,206 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      true,
      true,
      PanelKind::Jet},
+    // Hawker Fury I, UK fighter, 1931 (biplane): two synchronised Vickers .303s at 850 rounds a
+    // minute, no bombs, no flaps (design/planes/fury1.md, owner 2026-12-04).
+    {"fury1",
+     "Hawker Fury I",
+     Nation::UK,
+     Role::Fighter,
+     1931,
+     207.0f,
+     2260.0f,
+     60.0f,
+     13.0f,
+     1.7f,
+     60.0f,
+     1,
+     {{{Calibre::Rifle, 850.0f, 600, -0.5f, Mount::Fixed},
+       {Calibre::Rifle, 850.0f, 600, 0.5f, Mount::Fixed}}},
+     2,
+     0.0f,
+     0,
+     40.0f,
+     40.0f,
+     60.0f,
+     30.0f,
+     ModelId::Fury},
+    // Gloster Gauntlet II, UK fighter, 1936 (biplane): two Vickers .303s in the fuselage sides,
+    // no bombs, no flaps (design/planes/gauntlet2.md).
+    {"gauntlet2",
+     "Gloster Gauntlet II",
+     Nation::UK,
+     Role::Fighter,
+     1936,
+     230.0f,
+     2300.0f,
+     55.0f,
+     13.0f,
+     2.3f,
+     60.0f,
+     1,
+     {{{Calibre::Rifle, 850.0f, 600, -1.0f, Mount::Fixed},
+       {Calibre::Rifle, 850.0f, 600, 1.0f, Mount::Fixed}}},
+     2,
+     0.0f,
+     0,
+     40.0f,
+     40.0f,
+     60.0f,
+     30.0f,
+     ModelId::Gauntlet},
+    // Gloster Gladiator I, UK fighter, 1937 (biplane), as No. 72 Squadron got its first: two
+    // Vickers .303s in the fuselage sides and a Lewis under each lower wing with one 97-round
+    // drum; flaps from the factory (design/planes/gladiator1.md).
+    {"gladiator1",
+     "Gloster Gladiator I",
+     Nation::UK,
+     Role::Fighter,
+     1937,
+     253.0f,
+     2300.0f,
+     53.0f, // with its factory flaps
+     13.0f,
+     2.0f,
+     60.0f,
+     1,
+     {{{Calibre::Rifle, 850.0f, 600, -1.1f, Mount::Fixed},
+       {Calibre::Rifle, 850.0f, 600, 1.1f, Mount::Fixed},
+       {Calibre::Rifle, 800.0f, 97, -4.84f, Mount::Fixed},
+       {Calibre::Rifle, 800.0f, 97, 4.84f, Mount::Fixed}}},
+     4,
+     0.0f,
+     0,
+     40.0f,
+     40.0f,
+     60.0f,
+     30.0f,
+     ModelId::Gladiator},
+    // Hawker Hurricane I, UK fighter, 1938, as flown in 1940 (metal wings, the Rotol
+    // constant-speed propeller): eight Browning .303s in the wings as four pairs, each pair twice
+    // one gun's 1,150 rounds a minute and 334 rounds; no bombs; flaps from the factory
+    // (design/planes/hurricane1.md, owner 2026-12-04).
+    {"hurricane1",
+     "Hawker Hurricane I",
+     Nation::UK,
+     Role::Fighter,
+     1938,
+     316.0f,
+     2610.0f,
+     70.0f, // with its factory flaps
+     17.0f,
+     2.8f,
+     60.0f,
+     1,
+     {{{Calibre::Rifle, 2300.0f, 668, -5.0f, Mount::Fixed, 2},
+       {Calibre::Rifle, 2300.0f, 668, 5.0f, Mount::Fixed, 2},
+       {Calibre::Rifle, 2300.0f, 668, -5.9f, Mount::Fixed, 2},
+       {Calibre::Rifle, 2300.0f, 668, 5.9f, Mount::Fixed, 2}}},
+     4,
+     0.0f,
+     0,
+     40.0f,
+     40.0f,
+     60.0f,
+     30.0f,
+     ModelId::Hurricane},
+    // Supermarine Spitfire I, UK fighter, 1939, as flown in early 1940 (Merlin III, a
+    // constant-speed propeller, 87 octane, no back armour): eight Browning .303s as four pairs,
+    // each pair twice one gun's 1,150 rounds a minute and 300 rounds, the inner pairs first; no
+    // bombs; flaps from the factory (design/planes/spitfire1.md, owner 2026-12-04).
+    {"spitfire1",
+     "Supermarine Spitfire I",
+     Nation::UK,
+     Role::Fighter,
+     1939,
+     354.0f,
+     2895.0f,
+     64.0f, // with its factory flaps
+     17.0f,
+     1.5f,
+     60.0f,
+     1,
+     {{{Calibre::Rifle, 2300.0f, 600, -6.1f, Mount::Fixed, 2},
+       {Calibre::Rifle, 2300.0f, 600, 6.1f, Mount::Fixed, 2},
+       {Calibre::Rifle, 2300.0f, 600, -8.7f, Mount::Fixed, 2},
+       {Calibre::Rifle, 2300.0f, 600, 8.7f, Mount::Fixed, 2}}},
+     4,
+     0.0f,
+     0,
+     40.0f,
+     40.0f,
+     60.0f,
+     30.0f,
+     ModelId::Spitfire},
+    // Handley Page Heyford IA, UK bomber, 1933 (biplane): three Lewis .303s at 700 rounds a minute
+    // in the nose, dorsal and ventral "dustbin" places, six 97-round drums each (est.); ten 250 lb
+    // bombs; the early bombers' toughness (design/planes/heyford.md, owner 2026-12-04).
+    {"heyford",
+     "Handley Page Heyford",
+     Nation::UK,
+     Role::Bomber,
+     1933,
+     142.0f,
+     700.0f,
+     55.0f, // est., from the B-6A's wing loading
+     28.0f,
+     8.0f,
+     30.0f,
+     2,
+     {{{Calibre::Rifle, 700.0f, 582, 0.0f, Mount::Nose},
+       {Calibre::Rifle, 700.0f, 582, 0.0f, Mount::Dorsal},
+       {Calibre::Rifle, 700.0f, 582, 0.0f, Mount::Ventral}}},
+     3,
+     250.0f,
+     10,
+     45.0f,
+     75.0f,
+     120.0f,
+     45.0f,
+     ModelId::Heyford,
+     115.0f,
+     2.0f,
+     12000.0f},
+    // Bristol Blenheim I, UK bomber, 1937: one gunner, a Vickers K at 950 rounds a minute in the
+    // dorsal turret; the pilot's fixed Browning in the port wing is carried as data only (raiders
+    // never fire fixed guns); four 250 lb bombs (design/planes/blenheim1.md, owner 2026-12-04).
+    {"blenheim1",
+     "Bristol Blenheim I",
+     Nation::UK,
+     Role::Bomber,
+     1937,
+     285.0f,
+     1540.0f,
+     85.0f, // the measured true stall, flaps up
+     30.0f,
+     5.6f,
+     30.0f,
+     2,
+     {{{Calibre::Rifle, 1140.0f, 400, -9.5f, Mount::Fixed},
+       {Calibre::Rifle, 950.0f, 400, 0.0f, Mount::Dorsal}}},
+     2,
+     250.0f,
+     4,
+     60.0f,
+     100.0f,
+     160.0f,
+     60.0f,
+     ModelId::Blenheim,
+     200.0f,
+     2.0f,
+     15000.0f},
 }};
+
+// The lines (design/aircraft_roster.md), in order of the year each plane entered service.
+constexpr std::array<PlaneId, 3> kUsLine{PlaneId::P12E, PlaneId::P26A, PlaneId::P36A};
+constexpr std::array<PlaneId, 3> kGermanLine{PlaneId::Ar65E, PlaneId::He51B, PlaneId::Bf109B};
+constexpr std::array<PlaneId, 5> kUkLine{PlaneId::Fury1, PlaneId::Gauntlet2, PlaneId::Gladiator1,
+                                         PlaneId::Hurricane1, PlaneId::Spitfire1};
+static_assert(kUsLine.size() <= kMaxLine && kGermanLine.size() <= kMaxLine &&
+              kUkLine.size() <= kMaxLine);
+constexpr std::array<PlaneId, 2> kUsBombers{PlaneId::B6A, PlaneId::B10B};
+constexpr std::array<PlaneId, 2> kGermanBombers{PlaneId::Do23G, PlaneId::He111B2};
+constexpr std::array<PlaneId, 2> kUkBombers{PlaneId::Heyford, PlaneId::Blenheim1};
 
 } // namespace
 
@@ -304,6 +503,24 @@ const char* nation_name(Nation n) noexcept {
         return "Japan";
     case Nation::USSR:
         return "Soviet Union";
+    }
+    return "?";
+}
+
+const char* nation_adjective(Nation n) noexcept {
+    switch (n) {
+    case Nation::US:
+        return "US";
+    case Nation::UK:
+        return "UK";
+    case Nation::Germany:
+        return "GERMAN";
+    case Nation::Italy:
+        return "ITALIAN";
+    case Nation::Japan:
+        return "JAPANESE";
+    case Nation::USSR:
+        return "SOVIET";
     }
     return "?";
 }
@@ -328,6 +545,18 @@ const PlaneType& plane_type(int index) noexcept {
     return kRoster[static_cast<std::size_t>(std::clamp(index, 0, kPlaneTypes - 1))];
 }
 
+std::string_view model_name(PlaneId id) noexcept {
+    const std::string_view name = plane_type(id).name;
+    for (const std::string_view maker :
+         {std::string_view{"Handley Page "}, std::string_view{"Lockheed Martin "}}) {
+        if (name.starts_with(maker)) {
+            return name.substr(maker.size());
+        }
+    }
+    const auto space = name.find(' ');
+    return space == std::string_view::npos ? name : name.substr(space + 1);
+}
+
 bool find_plane(std::string_view id, PlaneId& out) noexcept {
     for (int i = 0; i < kPlaneTypes; ++i) {
         if (kRoster[static_cast<std::size_t>(i)].id == id) {
@@ -340,12 +569,103 @@ bool find_plane(std::string_view id, PlaneId& out) noexcept {
 
 Bombers bombers_of(Nation n) noexcept {
     return n == Nation::Germany ? Bombers{PlaneId::Do23G, PlaneId::He111B2}
+           : n == Nation::UK    ? Bombers{PlaneId::Heyford, PlaneId::Blenheim1}
                                 : Bombers{PlaneId::B6A, PlaneId::B10B};
 }
 
-FighterTree fighter_tree(Nation n) noexcept {
-    return n == Nation::Germany ? FighterTree{PlaneId::Ar65E, PlaneId::He51B, PlaneId::Bf109B}
-                                : FighterTree{PlaneId::P12E, PlaneId::P26A, PlaneId::P36A};
+FighterLine fighter_line(Nation n) noexcept {
+    switch (n) {
+    case Nation::US:
+        return kUsLine;
+    case Nation::Germany:
+        return kGermanLine;
+    case Nation::UK:
+        return kUkLine;
+    case Nation::Italy:
+    case Nation::Japan:
+    case Nation::USSR:
+        break;
+    }
+    return {};
+}
+
+int line_step(PlaneId id) noexcept {
+    const FighterLine line = fighter_line(plane_type(id).nation);
+    for (std::size_t i = 0; i < line.size(); ++i) {
+        if (line[i] == id) {
+            return static_cast<int>(i);
+        }
+    }
+    return -1;
+}
+
+std::span<const PlaneId> bomber_line(Nation n) noexcept {
+    switch (n) {
+    case Nation::US:
+        return kUsBombers;
+    case Nation::Germany:
+        return kGermanBombers;
+    case Nation::UK:
+        return kUkBombers;
+    case Nation::Italy:
+    case Nation::Japan:
+    case Nation::USSR:
+        break;
+    }
+    return {};
+}
+
+Alliance alliance_of(Nation n) noexcept {
+    switch (n) {
+    case Nation::US:
+    case Nation::UK:
+    case Nation::USSR:
+        return Alliance::Allied;
+    case Nation::Germany:
+    case Nation::Italy:
+    case Nation::Japan:
+        break;
+    }
+    return Alliance::Axis;
+}
+
+bool playable(Nation n) noexcept {
+    return !fighter_line(n).empty();
+}
+
+Nation next_playable(Nation n, int dir) noexcept {
+    constexpr auto count = static_cast<int>(kRosterNations.size());
+    int at = 0;
+    for (int i = 0; i < count; ++i) {
+        at = kRosterNations[static_cast<std::size_t>(i)] == n ? i : at;
+    }
+    for (int step = 1; step <= count; ++step) {
+        const int i = ((at + (dir < 0 ? -step : step)) % count + count) % count;
+        if (playable(kRosterNations[static_cast<std::size_t>(i)])) {
+            return kRosterNations[static_cast<std::size_t>(i)];
+        }
+    }
+    return n;
+}
+
+Foes foes_of(Nation home) noexcept {
+    Foes out;
+    for (const Nation n : kRosterNations) {
+        if (playable(n) && alliance_of(n) != alliance_of(home)) {
+            out.nations[static_cast<std::size_t>(out.count++)] = n;
+        }
+    }
+    return out;
+}
+
+Nation pick_enemy(Nation home, Rng& rng) noexcept {
+    const Foes foes = foes_of(home);
+    if (foes.count <= 0) { // nobody to fight: can't happen while the US and Germany are in
+        return alliance_of(home) == Alliance::Axis ? Nation::US : Nation::Germany;
+    }
+    const std::uint32_t i =
+        foes.count > 1 ? rng.next_below(static_cast<std::uint32_t>(foes.count)) : 0u;
+    return foes.nations[static_cast<std::size_t>(i)];
 }
 
 } // namespace wof
