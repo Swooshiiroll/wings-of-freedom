@@ -630,8 +630,7 @@ count, taking one of the 6 places.
 
 - **It makes for your base**, as a raiding bomber does: straight for the middle of the south edge,
   at the speed it came in at (80% of its top speed), evading what it could run into as every enemy
-  does (#227). Its rear
-  gunner fires as any enemy's (Fighters, above).
+  does (#227). Its rear gunner fires as any enemy's (Fighters, above).
 - **At its real bombing height** (owner, 2026-12-05): it climbs or dives on the way to its run
   height, **10,000 ft** (200 u, `ai.attack_height_u`), the height Ju 87s came in at before their
   dive, not where they released (`planes/ju87d.md`, Approach height). Alfred Price, from three
