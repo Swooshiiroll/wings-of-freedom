@@ -661,8 +661,9 @@ The enemy nation's real guns (`planes.md`; owner, 2026-11-27).
 - `--layout-preview FILE --layout PATH`: saves a map layout's annotated map (`map_layout.md`) and
   exits, or lists the layout file's mistakes by line; `--preview-scale U` sets its u per pixel (32)
   (#202).
-- `--plane ID` (p12e, p26a, p36a, ar65, he51b, bf109b, fury1, gauntlet2, gladiator1, hurricane1,
-  spitfire1) flies it at once, without the hangar;
+- `--plane ID` (p12e, p26a, p36a, p40b, p40e, f4f4, p38f, ar65, he51b, bf109b, bf109e3, bf110c,
+  bf109f4, fw190a3, ju87d, fury1, gauntlet2, gladiator1, hurricane1, spitfire1, beaufighter1,
+  hurricane2c, spitfire5b) flies it at once, without the hangar;
   `--nation us|de|uk` sets the nation.
 - `--upgrades LIST`, `--points N`, `--unlock-all`: see `aircraft_tree.md`. Nothing is saved.
 - **`tuning.txt` format:** the file starts with `format = 9`. A file of an older format is renamed

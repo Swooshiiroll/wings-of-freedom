@@ -160,7 +160,7 @@ What assumes three steps today, and changes:
 2. **The UK arrives** (#250, built 2026-12-04): its 1930s fighters (Fury I, Gauntlet II,
    Gladiator I, Hurricane I, Spitfire I), the Heyford and the Blenheim I so that UK waves have
    raids from the start, and UK flak and bombs.
-3. **Fighters 1940-42** for all three nations (#246; its spec below).
+3. **Fighters 1940-42** for all three nations (#246, built 2026-12-05; its spec below).
 4. **Fighters 1943-45**.
 5. **Bombers**, the rest of the six a nation.
 

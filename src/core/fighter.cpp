@@ -2206,9 +2206,9 @@ namespace {
 // 2026-12-05), each shared by the two planes; RLM 70, which the Bf 109E-3 doesn't wear, from the
 // Ju 87D's research. RLM 04's yellow for Germany's ID marks. No national insignia: no crosses,
 // swastikas, codes or numbers.
-constexpr Rgb8 kGelb{232, 172, 32};       // RLM 04, the ID marks
+constexpr Rgb8 kGelb = kRlm04;            // RLM 04 {232, 172, 32}, the ID marks
 constexpr Rgb8 kSchwarzgruen{40, 50, 38}; // RLM 70
-constexpr Rgb8 kDunkelgruen{76, 86, 62};  // RLM 71
+constexpr Rgb8 kDunkelgruen = kRlm71;     // RLM 71 {76, 86, 62}
 constexpr Rgb8 kGrau02 = kRlm02;          // RLM 02 {118, 128, 104}
 constexpr Rgb8 kHellblau = kRlmBlue;      // RLM 65 {146, 172, 196}
 
