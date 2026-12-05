@@ -14,6 +14,15 @@ target_compile_definitions(wof PRIVATE WOF_VERSION="${PROJECT_VERSION}")
 find_package(Threads REQUIRED) # the sprites bake on a background thread
 target_link_libraries(wof PRIVATE wof_core SDL3::SDL3-static Threads::Threads wof_warnings)
 
+# The app icon (assets/icon). A Windows .exe carries it as a resource, which SDL also gives the
+# window and the taskbar; WOF_EXE_ICON tells the game not to replace that with a single picture.
+if(WIN32)
+  target_sources(wof PRIVATE wof.rc)
+  set_source_files_properties(wof.rc PROPERTIES
+    OBJECT_DEPENDS ${PROJECT_SOURCE_DIR}/assets/icon/wings-of-freedom.ico)
+  target_compile_definitions(wof PRIVATE WOF_EXE_ICON)
+endif()
+
 # The art beside the built game, as installed.
 add_custom_command(TARGET wof POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E copy_directory ${PROJECT_SOURCE_DIR}/assets $<TARGET_FILE_DIR:wof>/assets)

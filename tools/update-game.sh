@@ -61,7 +61,12 @@ main() {
     local source="$work/x"
     [ -f "$work/x/wings-of-freedom/$exe" ] && source="$work/x/wings-of-freedom"
     cp -Rf "$source"/. "$dir"/
-    chmod +x "$dir/$exe" "$dir/update-game.sh" 2>/dev/null || true
+    chmod +x "$dir/$exe" "$dir/update-game.sh" "$dir/install-desktop.sh" 2>/dev/null || true
+    # A launcher made with install-desktop.sh is refreshed, so it points at this install.
+    if [ -x "$dir/install-desktop.sh" ] &&
+      [ -f "${XDG_DATA_HOME:-$HOME/.local/share}/applications/io.github.swooshiiroll.wingsoffreedom.desktop" ]; then
+      "$dir/install-desktop.sh" --quiet || echo "Couldn't refresh the desktop launcher." >&2
+    fi
     printf '%s\n' "$tag" > "$dir/$stamp"
     echo "Done: $tag$([ "$prerelease" = true ] && echo ' (pre-release)')"
     echo "Notes: https://github.com/$repo/releases/tag/$tag"

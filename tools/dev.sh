@@ -90,7 +90,8 @@ stack_build() {
   if is_windows; then
     cp tools/update-game.ps1 tools/update-game.cmd "$stage/$name/"
   else
-    cp tools/update-game.sh "$stage/$name/" && chmod +x "$stage/$name/update-game.sh"
+    cp tools/update-game.sh tools/install-desktop.sh "$stage/$name/" \
+      && chmod +x "$stage/$name/update-game.sh" "$stage/$name/install-desktop.sh"
   fi
   rm -f build/*
   if is_windows; then
