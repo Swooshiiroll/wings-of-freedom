@@ -700,3 +700,140 @@ TEST_CASE("A pilot holding fire (training) holds its rear gunner's too") {
         CHECK((held_fire(w, r, enemy, {off_tail(0, 0.0f, 15.0f, 90.0f)}, 2.0f) > 0) == !hold);
     }
 }
+
+namespace {
+
+// A straight line flown at a steady speed, from (x, y, z) at time 0 moving (vx, vy, vz) u/s.
+struct Line {
+    float x = 0.0f;
+    float y = 0.0f;
+    float z = 0.0f;
+    float vx = 0.0f;
+    float vy = 0.0f;
+    float vz = 0.0f;
+};
+
+// Puts body `b` on its line at time t, facing and flying along it (its climb at the height share).
+void on_line(Body& b, const Rules& r, const Line& l, float t) {
+    b.x = l.x + l.vx * t;
+    b.y = l.y + l.vy * t;
+    b.z = l.z + l.vz * t;
+    const float across = std::hypot(l.vx, l.vy);
+    const float climb = l.vz / plane_of(r, b).flight.height_share;
+    const float heading = std::atan2(l.vx, l.vy) * 180.0f / 3.14159265f;
+    b.heading_deg = heading < 0.0f ? heading + 360.0f : heading;
+    b.pitch_deg = std::atan2(climb, across) * 180.0f / 3.14159265f;
+    b.speed_u_s = std::hypot(across, climb);
+    b.stalled = false;
+    b.sinking = false;
+    b.climb_u_s = 0.0f;
+}
+
+// Body `shooter` flying `from`, its gunners firing for `seconds` at body `target` flying `to`:
+// the share of their rounds that hit. Then the gunners are put out of action, and the rounds still
+// on their way are flown in.
+float share_hit(World& w, const Rules& r, std::size_t shooter, std::size_t target, const Line& from,
+                const Line& to, float seconds) {
+    const auto fired_by = [&w, shooter] {
+        int n = 0;
+        for (const GunState& g : w.bodies[shooter].loadout.guns) {
+            n += g.fired;
+        }
+        return n;
+    };
+    const int before = fired_by();
+    int hits = 0;
+    int fired = 0;
+    const int ticks = static_cast<int>(std::lround(seconds * kTicksPerSecond));
+    for (int i = 0; i < ticks + kTicksPerSecond; ++i) {
+        if (i == ticks) {
+            fired = fired_by() - before;
+            w.bodies[shooter].damage.gunner = {15.0f, 15.0f, 15.0f}; // out: no more rounds
+        }
+        const float t = static_cast<float>(i) * kTickSeconds;
+        on_line(w.bodies[shooter], r, from, t);
+        on_line(w.bodies[target], r, to, t);
+        step(w, std::vector<InputCommand>(w.bodies.size()), r);
+        for (const Event& e : w.events) {
+            hits += e.kind == EventKind::RoundHitPlane && e.by == static_cast<int>(shooter) &&
+                            e.who == static_cast<int>(target)
+                        ? 1
+                        : 0;
+        }
+    }
+    REQUIRE(fired > 0);
+    return static_cast<float>(hits) / static_cast<float>(fired);
+}
+
+// Rules for judging the gunners' lead: the Strict height rule for every round, and no aim error
+// at the middling skill.
+Rules strict_rules() {
+    Rules r = rear_rules();
+    r.height_rule = HeightRule::Strict;
+    r.enemy_height_rule = HeightRule::Strict;
+    r.ai.aim_error_first_deg = 0.0f;
+    r.ai.aim_error_best_deg = 0.0f;
+    return r;
+}
+
+} // namespace
+
+TEST_CASE("A bomber's gunners lead a steady target well enough to hit under the Strict rule") {
+    const Rules r = strict_rules();
+    // An He 111B-2 at its 229 mph cruise, and you closing on it.
+    const Line bomber{5000.0f, 5000.0f, 200.0f, 0.0f, 147.0f, 0.0f};
+    struct Case {
+        Line target;
+        float seconds;
+    };
+    const std::array<Case, 5> cases{{
+        {{5000.0f, 4900.0f, 235.0f, 0.0f, 160.0f, 0.0f}, 3.0f},   // behind and above
+        {{5000.0f, 4900.0f, 165.0f, 0.0f, 160.0f, 0.0f}, 3.0f},   // behind and below
+        {{4890.0f, 4910.0f, 220.0f, 130.0f, 147.0f, 0.0f}, 1.6f}, // crossing behind
+        {{5000.0f, 4890.0f, 150.0f, 0.0f, 160.0f, 15.0f}, 3.0f},  // climbing behind
+        {{5000.0f, 4890.0f, 250.0f, 0.0f, 160.0f, -15.0f}, 3.0f}, // diving behind
+    }};
+    for (std::size_t i = 0; i < cases.size(); ++i) {
+        const Case& c = cases[i];
+        CAPTURE(i);
+        World w;
+        add_plane(w, r, PlaneId::P36A, false); // you
+        w.bodies[0].unhurt = true;
+        const std::size_t he = add_plane(w, r, PlaneId::He111B2, true, false,
+                                         Skill{0.0f, gunner_skill(r.ai).reaction_s});
+        const float share = share_hit(w, r, he, 0, bomber, c.target, c.seconds);
+        CHECK(share > 0.8f);
+    }
+}
+
+TEST_CASE("Your rear gunner leads a steady target well enough to hit under the Strict rule") {
+    Rules r = strict_rules();
+    struct Case {
+        PlaneId mine;
+        Line me;
+        Line target;
+        float seconds;
+    };
+    const Line bf{5000.0f, 5000.0f, 200.0f, 0.0f, 170.0f, 0.0f};
+    const Line ju{5000.0f, 5000.0f, 200.0f, 0.0f, 131.0f, 0.0f};
+    const std::array<Case, 5> cases{{
+        // Behind and above, crossing behind, climbing behind (the Bf 110C: level or above).
+        {PlaneId::Bf110C, bf, {5000.0f, 4880.0f, 230.0f, 0.0f, 185.0f, 0.0f}, 3.0f},
+        {PlaneId::Bf110C, bf, {4920.0f, 4900.0f, 215.0f, 110.0f, 170.0f, 0.0f}, 1.4f},
+        {PlaneId::Bf110C, bf, {5000.0f, 4880.0f, 205.0f, 0.0f, 180.0f, 12.0f}, 3.0f},
+        // Behind and below, diving behind (the Ju 87D: down to 15 degrees).
+        {PlaneId::Ju87D, ju, {5000.0f, 4900.0f, 180.0f, 0.0f, 145.0f, 0.0f}, 3.0f},
+        {PlaneId::Ju87D, ju, {5000.0f, 4900.0f, 245.0f, 0.0f, 145.0f, -15.0f}, 3.0f},
+    }};
+    for (std::size_t i = 0; i < cases.size(); ++i) {
+        const Case& c = cases[i];
+        CAPTURE(i);
+        World w;
+        add_plane(w, r, c.mine, false, false, {}, gunner_fit(r, c.mine));
+        const std::size_t enemy = add_plane(w, r, PlaneId::He51B, true);
+        w.bodies[enemy].unhurt = true;
+        CHECK(gunner_skill(r.ai).reaction_s == doctest::Approx(0.325f)); // the middling skill
+        const float share = share_hit(w, r, 0, enemy, c.me, c.target, c.seconds);
+        CHECK(share > 0.8f);
+    }
+}

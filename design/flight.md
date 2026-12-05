@@ -104,7 +104,8 @@ whatever the enemy-aim setting or the wave, and its kills are yours, with their 
   player in the way; your escort is no reason to, as your rounds pass through it.
 - **Aim:** halfway between the enemy's first and best (`ai.aim_error_first_deg` and
   `aim_error_best_deg`, `ai.reaction_first_s` and `reaction_best_s`): off by up to **5°**, looking
-  again every **0.325 s**. Worked out from those keys, with no key of its own.
+  again every **0.325 s**. Worked out from those keys, with no key of its own. It leads its target
+  as every gunner does (Bombers, below).
 - **Kills:** its rounds are yours, so what it shoots down counts as your kill, with its points,
   in your chain, as if your own guns had fired.
 - **Wounds:** it takes **8%** of hits from behind, out of the fuselage's share, as a bomber's
@@ -526,6 +527,13 @@ fighters can catch them (owner, 2026-11-27).
   (0.6 s on, 0.6 s off). They follow
   your enemy aim setting and sharpen with later waves. They hold fire rather than hit their own
   side.
+  - **They lead properly** (owner, 2026-12-05; every gunner, a fighter's rear gunner too, on both
+    sides): their rounds carry their own plane's motion, as the pilot's rounds do, and they aim
+    where the target will be when a round gets there, from its seen motion, climb or dive
+    included, and the round's real time of flight to that point. With no aim error a steady
+    target behind and above, below, crossing, climbing or diving is hit under the Strict height
+    rule as well as Forgiving; their misses come from their aim error and from looking again only
+    every so often.
   - **Nose:** forward, ±60° of the nose.
   - **Dorsal:** behind and level or above, ±120° of the tail.
   - **Ventral:** behind and level or below, ±60° of the tail.
@@ -602,19 +610,30 @@ The Ju 87D, and any later plane marked as an attack plane (`PlaneType::attacker`
 count, taking one of the 6 places.
 
 - **It makes for your base**, as a raiding bomber does: straight for the middle of the south edge,
-  holding the height and speed it came in at (80% of its top speed), keeping clear of the other
-  enemies. Its rear gunner fires as any enemy's (Fighters, above).
-- **Provoked, it breaks off to dogfight:** when a round or bomb of yours or your escort's hits it,
-  or you or your escort come within **350 u** (`ai.attack_break_u`, the distance inside which
-  every enemy fighter turns and fights, and inside your guns' reach, so a careful approach from
-  behind still gets the first burst). Flak's and the enemy's own rounds don't count.
+  at the speed it came in at (80% of its top speed), keeping clear of the other enemies. Its rear
+  gunner fires as any enemy's (Fighters, above).
+- **At its real bombing height** (owner, 2026-12-05): it climbs or dives on the way to its run
+  height, **10,000 ft** (200 u, `ai.attack_height_u`), the height Ju 87s came in at before their
+  dive, not where they released (`planes/ju87d.md`, Approach height). Alfred Price, from three
+  Stuka pilots' accounts: "On the way to the target these aircraft typically flew at altitudes
+  around 3,000 metres (about 10,000 feet)", then an 80° dive of about 15 s to a release about
+  700 m above the ground (*Air Power Review* vol. 3 no. 4). Other figures: 12,000 ft (Ju 87Bs in
+  a 1939 exercise), 4,000 m, 13,100 ft (StG 2 at Stalingrad, 1942, in Hozzel's account), and
+  4,600 m, 15,100 ft (Wikipedia's dive procedure). A climb eases off rather than slow it below 85%
+  of its run speed.
+- **Provoked, it breaks off to dogfight:** when a round of yours or your escort's hits it (not a
+  bomb's blast; owner, 2026-12-05), or you or your escort come within **350 u**
+  (`ai.attack_break_u`, the distance inside which every enemy fighter turns and fights, and inside
+  your guns' reach, so a careful approach from behind still gets the first burst). Flak's and the
+  enemy's own rounds don't count.
 - **Once provoked it fights to the end**, like any of the wave's fighters, and never goes back to
   its run.
 - **One that reaches your base counts exactly as a bomber reaching it:** the same "Bomber reached
   your base" notice, the same count in the run summary, and the same time added to a closed
   runway. Then it's gone, as a bomber is.
 - **Shooting one down is worth a bomber's 250 points**, wherever kills are scored: in your chain,
-  and your escort's share.
+  and your escort's share. It counts as a **bomber** in the run summary's tally too (owner,
+  2026-12-05).
 - **Only as a wave's fighter:** escorting a raid, or as your escort, it escorts as any fighter
   does; on the practice range it fights like the range's other fighters (there is no base there).
 

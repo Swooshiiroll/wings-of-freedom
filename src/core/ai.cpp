@@ -431,11 +431,16 @@ InputCommand ai_command(Pilot& p, const World& world, const Rules& rules, Rng& r
         }
     }
 
-    // An attack plane makes for your base as a raiding bomber does, at its own height and speed,
-    // until provoked (provoke_attackers); it keeps clear of the other enemies on the way.
+    // An attack plane makes for your base as a raiding bomber does, at its run speed, climbing or
+    // diving to its run height on the way, until provoked (provoke_attackers); it keeps clear of
+    // the other enemies. A climb eases off rather than slow it below 85% of its run speed.
     if (p.duty == Duty::Attack) {
-        Wish w{bearing(kBaseX - self.x, kBaseY - self.y),
-               std::clamp(climb_pitch(p.height_u - self.z), -15.0f, 15.0f), false, false};
+        float pitch = std::clamp(climb_pitch(p.height_u - self.z), -15.0f, 15.0f);
+        if (pitch > 0.0f && p.cruise_u_s > 0.0f) {
+            pitch *= std::clamp((self.speed_u_s - p.cruise_u_s * 0.85f) / (p.cruise_u_s * 0.15f),
+                                0.0f, 1.0f);
+        }
+        Wish w{bearing(kBaseX - self.x, kBaseY - self.y), pitch, false, false};
         p.doing = Phase::Course;
         keep_clear(p, world, self, w);
         keep_flying(p, self, plane, a, w);
@@ -660,10 +665,10 @@ void provoke_attackers(World& w, const Rules& rules) noexcept {
             continue; // one already over your base has reached it
         }
         bool provoked = false;
-        // Hit this tick by a player's or an escort's round or bomb.
+        // Hit this tick by a player's or an escort's round (a bomb's blast doesn't count).
         for (const Event& e : w.events) {
-            if ((e.kind == EventKind::RoundHitPlane || e.kind == EventKind::BlastHitPlane) &&
-                e.who == p.body && e.by >= 0 && team_of(w, e.by) != Team::Enemy) {
+            if (e.kind == EventKind::RoundHitPlane && e.who == p.body && e.by >= 0 &&
+                team_of(w, e.by) != Team::Enemy) {
                 provoked = true;
                 break;
             }

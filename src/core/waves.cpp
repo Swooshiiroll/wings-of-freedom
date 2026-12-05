@@ -136,7 +136,8 @@ void spawn_wave_fighter(World& w, const Rules& rules, PlaneId type, Style style,
     const Body& b = w.bodies.back();
     Pilot& pilot = w.pilots.back();
     pilot.duty = Duty::Attack;
-    pilot.height_u = b.z;
+    pilot.height_u = std::clamp(rules.ai.attack_height_u, rules.ai.floor_u + 20.0f,
+                                plane_of(rules, b).flight.ceiling_u - 20.0f);
     pilot.cruise_u_s = b.speed_u_s;
 }
 

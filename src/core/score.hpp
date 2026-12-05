@@ -58,7 +58,8 @@ void score_kill(RunScore& s, Role role, const ScoreParams& p) noexcept;
 // bomber or an attack plane (PlaneType::attacker, the Ju 87D: it makes for your base), a
 // fighter's for any other.
 [[nodiscard]] int kill_points(const PlaneType& t, const ScoreParams& p) noexcept;
-// A kill of a plane of type `t`: its kill_points into the chain, and one more of its role.
+// A kill of a plane of type `t`: its kill_points into the chain, and one more of its role in the
+// tally, an attack plane's counted as a bomber's (owner, 2026-12-05).
 void score_kill(RunScore& s, const PlaneType& t, const ScoreParams& p) noexcept;
 // A flak gun destroyed: in the chain like a kill.
 void score_gun(RunScore& s, bool heavy, const ScoreParams& p) noexcept;

@@ -198,6 +198,25 @@ Two things for the main session (flight is not this agent's):
   373 mph limit, so diving without the brakes it could go faster than the real airframe was allowed.
   See Open questions.
 
+### Approach height: where it came in before its dive
+
+For the enemy's attack run (`flight.md`, Enemy attack planes; owner, 2026-12-05: the height it came
+in at before its dive, not the release height). Researched by `wof-npc`.
+
+| What | Figure | Sources |
+|---|---|---|
+| **A typical Ju 87 attack** | "On the way to the target these aircraft typically flew at altitudes around **3,000 metres (about 10,000 feet)**"; then an 80° dive of about 15 s, the bombs released at the set height, "typically 700 metres (2,300 feet) above the ground", bottoming out about 300 m (1,000 ft) above the target. From interviews with the Ju 87 pilots Helmut Bode, Helmut Mahlke and Otto Schmidt | [25] |
+| The dive procedure | "Flying at **4,600 m (15,100 ft)**, the pilot located his target through a bombsight window in the cockpit floor", then dived at 60-90°; release usually at least 450 m (1,480 ft) | [1] |
+| StG 2 "Immelmann" at Stalingrad, 1942 (the Ju 87D's time) | each sortie's timing included "the climb to an altitude of **4,000 meters**" (13,100 ft) before picking up the target and diving | [26] (a forum transcription of the 1978 talk; the original not opened) |
+| Ju 87Bs at Neuhammer, 15 August 1939 (an exercise) | "Flying in at **12,000 feet**, the Stukas approached their objective" | [27] |
+| 1942 onward | "Increasingly, the Ju 87s were used in shallow dive or low altitude attacks which were less risky but also less accurate" (no height given) | [25] |
+
+**Proposed run height: 10,000 ft (200 u)**, [25]'s typical approach, the best sourced (an aviation
+historian from three Stuka pilots' accounts), and consistent with its 15 s, 80° dive to a 700 m
+release. The alternatives: 12,000 ft (240 u, [27], a 1939 Ju 87B exercise), 13,100 ft (262 u,
+[26], the D's own year and front, but one account through a forum), or 15,100 ft (302 u, [1]). A
+tuning value either way: `ai.attack_height_u`.
+
 ### Guns
 
 | Gun | Rate | Rounds | Place | Sources |
@@ -381,7 +400,9 @@ Scaled values use `PlaneScale` (`planes.md`, The scale).
     round or only underneath; the rudder; the 1942 band and underwing tips; the spinner red, yellow
     or RLM 70?
 14. **Enemy Ju 87Ds:** when the enemy flies it, does its rear gunner fire, and does it dive-bomb or
-    fight as a fighter (AI, `wof-npc`)?
+    fight as a fighter (AI, `wof-npc`)? *Settled (owner, 2026-12-04/05): its rear gunner fires; it
+    makes for your base at its approach height (above) and fights once provoked (`flight.md`, Enemy
+    attack planes).*
 
 ## Sources
 
@@ -409,3 +430,6 @@ Scaled values use `PlaneScale` (`planes.md`, The scale).
 22. [IL-2 forum: Ju 87D question](https://forum.il2sturmovik.com/topic/469-ju-87d-question/) (quoting Robert Jackson, *Legend Ju 87 Stuka*, p. 14: 12 and 8 degrees)
 23. [Modeling Madness: Ju 87D decal review](https://modelingmadness.com/scott/decals/ss48719.htm) (a D-1 of StG 2, Russia, 1942; "the typical yellow bands")
 24. [Wikimedia Commons: Bundesarchiv Bild 101I-646-5188-17, Ju 87s over Russia](https://commons.wikimedia.org/wiki/File:Bundesarchiv_Bild_101I-646-5188-17,_Flugzeuge_Junkers_Ju_87.jpg) (CC BY-SA 3.0 DE)
+25. [Alfred Price, "The Rise and Demise of the Stuka", *Air Power Review* vol. 3 no. 4 (RAF Centre for Air and Space Power Studies)](https://www.raf.mod.uk/what-we-do/centre-for-air-and-space-power-studies/aspr/apr-vol3-iss4-3-pdf/) (The Attack Dive; its notes 3-7: interviews with Helmut Bode, Helmut Mahlke and Otto Schmidt)
+26. [IL-2 forum: Conversations with a Stuka pilot](https://forum.il2sturmovik.com/topic/10768-conversations-with-a-stuka-pilot/) (a transcription of Paul-Werner Hozzel's 1978 talk at the National War College; StG 2 at Stalingrad, 1942)
+27. [Thomas Hajewski, "The Stuka Story", *Air Force Magazine*, May 1987](https://www.airandspaceforces.com/article/0587stuka/) (the Neuhammer exercise, 15 August 1939)

@@ -86,6 +86,8 @@ struct AiParams {
     float escort_return_u = 1200.0f; // and go back to them beyond this
     float attack_break_u = 350.0f;   // an attack plane breaks off its run for a player or escort
                                      // this close (or when hit)
+    float attack_height_u = 200.0f;  // and flies its run at this height: 10,000 ft, the Ju 87's
+                                     // approach before its dive (design/planes/ju87d.md)
 
     friend constexpr bool operator==(const AiParams&, const AiParams&) = default;
 };
@@ -152,8 +154,8 @@ struct Pilot {
                                       Rng& rng) noexcept;
 
 // After a tick's moves and hits: an attack plane on its run that a player's or an escort's round
-// or bomb hit this tick, or with a player or escort within attack_break_u of it, is provoked: it
-// breaks off for good and hunts like any wave fighter.
+// hit this tick (not a bomb's blast), or with a player or escort within attack_break_u of it, is
+// provoked: it breaks off for good and hunts like any wave fighter.
 void provoke_attackers(World& w, const Rules& rules) noexcept;
 
 } // namespace wof

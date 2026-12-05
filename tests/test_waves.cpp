@@ -349,14 +349,15 @@ namespace {
 
 constexpr float kBaseX = static_cast<float>(kMapWidthU) * 0.5f;
 
-// You (a P-26A) at (x, y), and a wave's Ju 87D on its run from (ax, ay) heading `heading`.
-World attack_world(const Rules& r, float x, float y, float ax, float ay, float heading = 0.0f) {
+// You (a P-26A) at (x, y), and a wave's Ju 87D on its run from (ax, ay) heading `heading`, coming
+// in at height `az`.
+World attack_world(const Rules& r, float x, float y, float ax, float ay, float heading = 0.0f,
+                   float az = 200.0f) {
     World w;
     Body me = new_plane(r, PlaneId::P26A, x, y, 0.0f);
     me.z = 200.0f;
     w.bodies.push_back(me);
-    spawn_wave_fighter(w, r, PlaneId::Ju87D, Style::Turn, skill_of(r.ai, 5), ax, ay, 250.0f,
-                       heading);
+    spawn_wave_fighter(w, r, PlaneId::Ju87D, Style::Turn, skill_of(r.ai, 5), ax, ay, az, heading);
     return w;
 }
 
@@ -379,25 +380,44 @@ float to_base(const Body& b) {
 
 } // namespace
 
-TEST_CASE("A wave's Ju 87D makes for your base at the height and speed it came in at") {
-    const Rules r = quiet_rules();
+TEST_CASE("A wave's Ju 87D makes for your base at its run height and the speed it came in at") {
+    Rules r = quiet_rules();
+    CHECK(r.ai.attack_height_u == doctest::Approx(200.0f)); // 10,000 ft
+    // Coming in below its run height, and above it: it climbs or dives to it on the way.
+    for (const float from : {120.0f, 320.0f}) {
+        CAPTURE(from);
+        World w = attack_world(r, 2000.0f, 20000.0f, 20000.0f, 20000.0f, 0.0f, from);
+        REQUIRE(w.pilots.size() == 1u);
+        const Pilot& p = w.pilots[0];
+        const Body& b = w.bodies[1];
+        CHECK(p.duty == Duty::Attack);
+        CHECK(b.z == doctest::Approx(from));
+        CHECK(p.height_u == doctest::Approx(r.ai.attack_height_u));
+        CHECK(p.cruise_u_s == doctest::Approx(plane_of(r, b).flight.max_level_u_s * 0.8f));
+        CHECK(enemies_alive(w) == 1); // one of its wave's places
+        const float start = to_base(b);
+        float slowest = b.speed_u_s;
+        for (int i = 0; i < 60 * kTicksPerSecond; ++i) {
+            run(w, r, kTickSeconds);
+            slowest = std::min(slowest, b.speed_u_s);
+        }
+        CHECK(p.duty == Duty::Attack);
+        CHECK(p.doing == Phase::Course);
+        const float bearing = std::atan2(kBaseX - b.x, -b.y) * 57.2958f;
+        CHECK(std::abs(std::remainder(b.heading_deg - bearing, 360.0f)) < 3.0f);
+        CHECK(std::abs(b.z - r.ai.attack_height_u) < 5.0f);
+        CHECK(std::abs(b.speed_u_s - p.cruise_u_s) < 3.0f);
+        CHECK(slowest > p.cruise_u_s * 0.8f); // a climb never slows it much
+        CHECK(start - to_base(b) > p.cruise_u_s * 50.0f);
+    }
+    // The run height and the provoking range are tuning values.
+    Tuning t;
+    std::string errors;
+    CHECK(from_tuning("ai.attack_height_u = 300\nai.attack_break_u = 500\n", t, errors));
+    CHECK(t.rules.ai.attack_break_u == doctest::Approx(500.0f));
+    r.ai.attack_height_u = t.rules.ai.attack_height_u;
     World w = attack_world(r, 2000.0f, 20000.0f, 20000.0f, 20000.0f);
-    REQUIRE(w.pilots.size() == 1u);
-    const Pilot& p = w.pilots[0];
-    const Body& b = w.bodies[1];
-    CHECK(p.duty == Duty::Attack);
-    CHECK(p.height_u == doctest::Approx(b.z));
-    CHECK(p.cruise_u_s == doctest::Approx(plane_of(r, b).flight.max_level_u_s * 0.8f));
-    CHECK(enemies_alive(w) == 1); // one of its wave's places
-    const float start = to_base(b);
-    run(w, r, 30.0f);
-    CHECK(p.duty == Duty::Attack);
-    CHECK(p.doing == Phase::Course);
-    const float bearing = std::atan2(kBaseX - b.x, -b.y) * 57.2958f;
-    CHECK(std::abs(std::remainder(b.heading_deg - bearing, 360.0f)) < 3.0f);
-    CHECK(std::abs(b.z - 250.0f) < 10.0f);
-    CHECK(std::abs(b.speed_u_s - p.cruise_u_s) < 3.0f);
-    CHECK(start - to_base(b) > p.cruise_u_s * 25.0f);
+    CHECK(w.pilots[0].height_u == doctest::Approx(300.0f));
 }
 
 TEST_CASE("A Ju 87D that reaches your base counts as a bomber through") {
@@ -482,6 +502,17 @@ TEST_CASE("Hit by you or your escort, a Ju 87D breaks off for good and hunts") {
               }) == 2);
         CHECK(w.pilots[0].duty == Duty::Attack);
     }
+    {
+        // Only rounds: your bomb's blast catching it doesn't (owner, 2026-12-05).
+        World w = attack_world(r, kBaseX, 12000.0f, kBaseX + 2000.0f, 8000.0f, 180.0f);
+        const Body& b = w.bodies[1];
+        w.events = {Event{EventKind::BlastHitPlane, 1, 0, b.x, b.y, b.z, 10.0f}};
+        provoke_attackers(w, r);
+        CHECK(w.pilots[0].duty == Duty::Attack);
+        w.events = {Event{EventKind::RoundHitPlane, 1, 0, b.x, b.y, b.z, 1.0f}};
+        provoke_attackers(w, r);
+        CHECK(w.pilots[0].duty == Duty::Hunt);
+    }
 }
 
 TEST_CASE("A player or escort coming close provokes a Ju 87D; an enemy doesn't") {
@@ -516,7 +547,7 @@ TEST_CASE("A player or escort coming close provokes a Ju 87D; an enemy doesn't")
     }
 }
 
-TEST_CASE("Shooting down a Ju 87D is worth a bomber's 250 points, in the chain as any kill") {
+TEST_CASE("Shooting down a Ju 87D is worth a bomber's 250 points, and counts as a bomber") {
     const ScoreParams p;
     CHECK(kill_points(plane_type(PlaneId::Ju87D), p) == 250);
     CHECK(kill_points(plane_type(PlaneId::He111B2), p) == 250);
@@ -541,6 +572,18 @@ TEST_CASE("Shooting down a Ju 87D is worth a bomber's 250 points, in the chain a
     down(3, 4); // your escort's: half, outside the chain
     CHECK(s.points == 250 + 375 + 125);
     CHECK(s.chain == 2);
+    // Your two are bombers in the run's tally, as their points are (owner, 2026-12-05).
+    CHECK(s.bombers == 2);
+    CHECK(s.fighters == 0);
+    RunTally tally;
+    add_sortie(tally, s, Payout{});
+    CHECK(tally.bombers == 2);
+    CHECK(tally.fighters == 0);
+    // A fighter's kill still counts as a fighter.
+    RunScore f;
+    score_kill(f, plane_type(PlaneId::Bf109E3), p);
+    CHECK(f.fighters == 1);
+    CHECK(f.bombers == 0);
 }
 
 TEST_CASE("Only a wave sends a Ju 87D on its run: escorts and the range's fight as before") {

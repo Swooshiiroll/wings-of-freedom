@@ -52,6 +52,49 @@ constexpr float kToRad = std::numbers::pi_v<float> / 180.0f;
     return false;
 }
 
+// How a body moves: along its heading at v cos(pitch), and up or down at its climb rate (where the
+// nose points, or a stall's sink) times the height share, as core/flight moves it.
+struct Motion {
+    float x = 0.0f;
+    float y = 0.0f;
+    float z = 0.0f;
+};
+[[nodiscard]] Motion motion_of(const Body& b, const Rules& rules) noexcept {
+    const float h = b.heading_deg * kToRad;
+    const float pitch = b.pitch_deg * kToRad;
+    const float across = b.speed_u_s * std::cos(pitch);
+    const float climb = b.sinking ? b.climb_u_s : b.speed_u_s * std::sin(pitch);
+    return {std::sin(h) * across, std::cos(h) * across,
+            climb * plane_of(rules, b).flight.height_share};
+}
+
+// How long a round fired now takes to meet a target at (rx, ry, rz) from the gun moving at
+// (vx, vy, vz), both relative to the gunner's plane. The round starts `muzzle` out and carries the
+// plane's own motion, as the pilot's rounds do, so relative to the plane it flies straight out at
+// `speed`: the soonest t with |r + v t| = muzzle + speed t. Negative if it can't catch the target.
+[[nodiscard]] float intercept_s(float rx, float ry, float rz, float vx, float vy, float vz,
+                                float muzzle, float speed) noexcept {
+    const float a = vx * vx + vy * vy + vz * vz - speed * speed;
+    const float b = 2.0f * (rx * vx + ry * vy + rz * vz - muzzle * speed);
+    const float c = rx * rx + ry * ry + rz * rz - muzzle * muzzle;
+    if (c <= 0.0f) {
+        return 0.0f; // inside the muzzle's reach already
+    }
+    if (std::abs(a) < 1e-3f) {
+        return b < 0.0f ? -c / b : -1.0f;
+    }
+    const float disc = b * b - 4.0f * a * c;
+    if (disc < 0.0f) {
+        return -1.0f;
+    }
+    const float root = std::sqrt(disc);
+    const float t1 = (-b - root) / (2.0f * a);
+    const float t2 = (-b + root) / (2.0f * a);
+    const float soon = std::min(t1, t2);
+    const float late = std::max(t1, t2);
+    return soon >= 0.0f ? soon : late;
+}
+
 // One tick of body `body`'s gunners, kept in `crew`, aiming with `skill`.
 void fire_crew(World& w, std::size_t body, std::array<GunnerState, kGunners>& crew,
                const Skill& skill, const Rules& rules) {
@@ -109,14 +152,13 @@ void fire_crew(World& w, std::size_t body, std::array<GunnerState, kGunners>& cr
         if (s.look_s <= 0.0f) {
             s.look_s = skill.reaction_s;
             s.seen_age_s = 0.0f;
-            const float h = o.heading_deg * kToRad;
-            const float pitch = o.pitch_deg * kToRad;
+            const Motion seen = motion_of(o, rules);
             s.seen_x = o.x;
             s.seen_y = o.y;
             s.seen_z = o.z;
-            s.seen_vx = std::sin(h) * std::cos(pitch) * o.speed_u_s;
-            s.seen_vy = std::cos(h) * std::cos(pitch) * o.speed_u_s;
-            s.seen_vz = o.speed_u_s * std::sin(pitch) * plane_of(rules, o).flight.height_share;
+            s.seen_vx = seen.x;
+            s.seen_vy = seen.y;
+            s.seen_vz = seen.z;
             s.off_deg = (w.rng.next_float() * 2.0f - 1.0f) * skill.aim_error_deg;
             s.off_pitch_deg = (w.rng.next_float() * 2.0f - 1.0f) * skill.aim_error_deg * 0.5f;
         }
@@ -125,35 +167,42 @@ void fire_crew(World& w, std::size_t body, std::array<GunnerState, kGunners>& cr
             continue;
         }
 
+        // Where the target will be when a round gets there: from where it was seen, along its
+        // seen motion, met by a round that carries this plane's motion. A plane earlier in the
+        // world has already moved this tick, and the round only moves after everything has, so
+        // it is a tick ahead of the round.
         const CalibreParams& cal = rules.weapon.calibres[static_cast<std::size_t>(spec.calibre)];
         const float speed = std::max(1.0f, cal.speed_u_s);
-        // Where the target will be when a round gets there.
-        const float now_x = s.seen_x + s.seen_vx * s.seen_age_s;
-        const float now_y = s.seen_y + s.seen_vy * s.seen_age_s;
-        const float now_z = s.seen_z + s.seen_vz * s.seen_age_s;
-        const float flight =
-            std::sqrt((now_x - self.x) * (now_x - self.x) + (now_y - self.y) * (now_y - self.y) +
-                      (now_z - self.z) * (now_z - self.z)) /
-            speed;
-        const float ax = now_x + s.seen_vx * flight;
-        const float ay = now_y + s.seen_vy * flight;
-        const float az = now_z + s.seen_vz * flight;
-        if (friend_in_way(w, rules, body, ax, ay, az)) {
+        const Motion mine = motion_of(self, rules);
+        const float ahead_s =
+            s.seen_age_s - (target < static_cast<int>(body) ? kTickSeconds : 0.0f);
+        const float rx = s.seen_x + s.seen_vx * ahead_s - self.x;
+        const float ry = s.seen_y + s.seen_vy * ahead_s - self.y;
+        const float rz = s.seen_z + s.seen_vz * ahead_s - self.z;
+        const float vx = s.seen_vx - mine.x;
+        const float vy = s.seen_vy - mine.y;
+        const float vz = s.seen_vz - mine.z;
+        const float t =
+            std::max(0.0f, intercept_s(rx, ry, rz, vx, vy, vz, rules.weapon.muzzle_u, speed));
+        const float ax = rx + vx * t; // the aim, from this plane
+        const float ay = ry + vy * t;
+        const float az = rz + vz * t;
+        if (friend_in_way(w, rules, body, self.x + ax, self.y + ay, self.z + az)) {
             continue;
         }
-        const float across = std::max(1.0f, std::hypot(ax - self.x, ay - self.y));
-        const float heading = (std::atan2(ax - self.x, ay - self.y) * kToDeg + s.off_deg) * kToRad;
-        const float elevation = std::atan2(az - self.z, across) + s.off_pitch_deg * kToRad;
-        const float vx = std::sin(heading) * std::cos(elevation);
-        const float vy = std::cos(heading) * std::cos(elevation);
-        const float vz = std::sin(elevation);
+        const float across = std::max(1.0f, std::hypot(ax, ay));
+        const float heading = (std::atan2(ax, ay) * kToDeg + s.off_deg) * kToRad;
+        const float elevation = std::atan2(az, across) + s.off_pitch_deg * kToRad;
+        const float dx = std::sin(heading) * std::cos(elevation);
+        const float dy = std::cos(heading) * std::cos(elevation);
+        const float dz = std::sin(elevation);
         Round r;
-        r.x = self.x + vx * rules.weapon.muzzle_u;
-        r.y = self.y + vy * rules.weapon.muzzle_u;
-        r.z = self.z + vz * rules.weapon.muzzle_u;
-        r.vx = vx * speed;
-        r.vy = vy * speed;
-        r.vz = vz * speed;
+        r.x = self.x + dx * rules.weapon.muzzle_u;
+        r.y = self.y + dy * rules.weapon.muzzle_u;
+        r.z = self.z + dz * rules.weapon.muzzle_u;
+        r.vx = mine.x + dx * speed;
+        r.vy = mine.y + dy * speed;
+        r.vz = mine.z + dz * speed;
         r.life_s = cal.life_s;
         r.owner = static_cast<int>(body); // a player's gunner's rounds are that player's
         r.tracer = rules.weapon.tracer_every > 0 && gun.fired % rules.weapon.tracer_every == 0;

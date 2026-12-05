@@ -14,7 +14,9 @@ struct PlaneType;
 // Gunners (design/flight.md, Bombers; Your rear gunner): a bomber's nose, dorsal and ventral ones,
 // and a fighter's rear gunner (the Bf 110C's, the Ju 87D's), each firing the real gun at its real
 // rate in short bursts at the nearest plane of the other side within range in its arc. An AI
-// pilot's aim as well as their pilot; a player's at a fixed middling skill.
+// pilot's aim as well as their pilot; a player's at a fixed middling skill. Their rounds carry the
+// plane's own motion, as the pilot's do, and they lead the target for the round's real flight:
+// where its seen motion, climb or dive included, takes it by the time the round gets there.
 
 // The gunners' numbers (tuning.txt `gunner.*`), all (start) values.
 struct GunnerParams {

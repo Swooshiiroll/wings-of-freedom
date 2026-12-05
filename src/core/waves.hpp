@@ -103,9 +103,9 @@ void spawn_fighter(World& w, const Rules& rules, PlaneId type, Style style, Skil
                    float y, float z, float heading_deg);
 
 // A wave's fighter (spawn_fighter): an attack plane (PlaneType::attacker) makes for your base at
-// the height and speed it arrives at, until provoked (Duty::Attack; design/flight.md, Enemy attack
-// planes); any other hunts. Only the waves send attack planes on their run: the training range
-// and raids' escorts use spawn_fighter.
+// the speed it arrives at, climbing or diving to its run height (ai.attack_height_u), until
+// provoked (Duty::Attack; design/flight.md, Enemy attack planes); any other hunts. Only the waves
+// send attack planes on their run: the training range and raids' escorts use spawn_fighter.
 void spawn_wave_fighter(World& w, const Rules& rules, PlaneId type, Style style, Skill skill,
                         float x, float y, float z, float heading_deg);
 

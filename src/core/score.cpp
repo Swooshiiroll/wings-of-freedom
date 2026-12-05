@@ -41,7 +41,7 @@ int kill_points(const PlaneType& t, const ScoreParams& p) noexcept {
 
 void score_kill(RunScore& s, const PlaneType& t, const ScoreParams& p) noexcept {
     chain_add(s, kill_points(t, p), p);
-    ++(t.role == Role::Bomber ? s.bombers : s.fighters);
+    ++(t.role == Role::Bomber || t.attacker ? s.bombers : s.fighters);
 }
 
 void score_gun(RunScore& s, bool heavy, const ScoreParams& p) noexcept {
