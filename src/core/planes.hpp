@@ -158,6 +158,15 @@ struct PlaneType {
     PanelKind panel = PanelKind::PreWar;
     // Dive brakes (design/flight.md, Dive brakes): the dive speed they hold, mph; 0: it had none.
     float dive_brake_mph = 0.0f;
+    // A fighter's rear gunner (design/flight.md, Your rear gunner): its real arc, each side of the
+    // tail, and how far above and below level it can fire, degrees (0 arc: a bomber's dorsal
+    // gunner's, gunner.dorsal_arc_deg, level or above).
+    float gunner_arc_deg = 0.0f;
+    float gunner_up_deg = 90.0f;
+    float gunner_down_deg = 0.0f;
+    // An attack plane (the Ju 87D): as an enemy it makes for your base and is worth a bomber's
+    // points (design/aircraft_roster.md, Phase 3).
+    bool attacker = false;
 };
 
 // The roster: every plane in the game, by PlaneId.

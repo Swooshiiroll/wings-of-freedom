@@ -808,3 +808,16 @@ TEST_CASE("Dive brakes hold the plane's own dive speed, from its real figure") {
     CHECK(derive_flight(t, r.flight, r.scale).dive_brake_u_s ==
           doctest::Approx(335.0f * r.scale.u_per_mph));
 }
+
+TEST_CASE("Of the roster, only the Ju 87D has dive brakes, holding its real 335 mph (#246)") {
+    const Rules r;
+    for (int i = 0; i < kPlaneTypes; ++i) {
+        const auto id = static_cast<PlaneId>(i);
+        CAPTURE(std::string(plane_type(id).id));
+        const float want = id == PlaneId::Ju87D ? 335.0f * r.scale.u_per_mph : 0.0f;
+        CHECK(r.planes[static_cast<std::size_t>(i)].flight.dive_brake_u_s == doctest::Approx(want));
+        // Its brakes hold below the dive limit the game gives it, as the real ones did.
+        CHECK(r.planes[static_cast<std::size_t>(i)].flight.dive_brake_u_s <=
+              r.planes[static_cast<std::size_t>(i)].flight.dive_limit_u_s);
+    }
+}

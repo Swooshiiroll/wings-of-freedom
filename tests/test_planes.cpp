@@ -1363,3 +1363,33 @@ TEST_CASE("The P-38F's two engines are in its booms: hit over them from a side o
     REQUIRE(from_east());
     CHECK(from_east()->strike.zone != Zone::Engine);
 }
+
+TEST_CASE("The fighters' rear gunners have their real arcs; the Ju 87D is an attack plane (#246)") {
+    // design/planes/<id>.md, owner C3: the Ju 87D's GSL-K 81 45 degrees each side of the tail, up
+    // to 60 and down to 15; the Bf 110C's MG 15 about 60 each side, level or above (est.).
+    const PlaneType& ju = plane_type(PlaneId::Ju87D);
+    CHECK(ju.gunner_arc_deg == doctest::Approx(45.0f));
+    CHECK(ju.gunner_up_deg == doctest::Approx(60.0f));
+    CHECK(ju.gunner_down_deg == doctest::Approx(15.0f));
+    CHECK(ju.attacker);
+    const PlaneType& bf = plane_type(PlaneId::Bf110C);
+    CHECK(bf.gunner_arc_deg == doctest::Approx(60.0f));
+    CHECK(bf.gunner_up_deg == doctest::Approx(90.0f));
+    CHECK(bf.gunner_down_deg == doctest::Approx(0.0f));
+    CHECK_FALSE(bf.attacker);
+    // No other plane is an attack plane, and only the two carry a fighter's rear gunner.
+    for (int i = 0; i < kPlaneTypes; ++i) {
+        const auto id = static_cast<PlaneId>(i);
+        const PlaneType& t = plane_type(id);
+        CAPTURE(std::string(t.id));
+        CHECK(t.attacker == (id == PlaneId::Ju87D));
+        bool rear = false;
+        for (int g = 0; g < t.gun_count; ++g) {
+            rear = rear || t.guns[static_cast<std::size_t>(g)].mount != Mount::Fixed;
+        }
+        if (t.role == Role::Fighter) {
+            CHECK(rear == (id == PlaneId::Ju87D || id == PlaneId::Bf110C));
+            CHECK((t.gunner_arc_deg > 0.0f) == rear);
+        }
+    }
+}

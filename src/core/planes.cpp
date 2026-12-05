@@ -591,7 +591,16 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      42.0f,
      ModelId::Bf110,
      0.0f,
-     1.4f},
+     1.4f,
+     0.0f,
+     0.0f,
+     false,
+     false,
+     PanelKind::PreWar,
+     0.0f,
+     60.0f, // its MG 15's arc, est. (no source; the twin fins block it), level or above
+     90.0f,
+     0.0f},
     // Junkers Ju 87D-1, German attack plane, 1942, flown as a fighter: an MG 17 in each wing at
     // 1,200 rounds a minute, 1,000 rounds each (est.); the radio operator's MG 81Z twin gun aft,
     // 3,000 rounds a minute for the pair, 2,000 rounds; one SC 500 (500 kg); flaps from the
@@ -618,7 +627,19 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      40.0f,
      60.0f,
      30.0f,
-     ModelId::Ju87},
+     ModelId::Ju87,
+     0.0f,
+     1.0f,
+     0.0f,
+     0.0f,
+     false,
+     false,
+     PanelKind::PreWar,
+     335.0f, // the speed its dive brakes hold (Eric Brown; owner, J1)
+     45.0f,  // the GSL-K 81's arc each side, up 60 and down 15 (NII VVS)
+     60.0f,
+     15.0f,
+     true},
     // The US fighters of 1940-42 (#246, design/planes/<id>.md, owner 2026-12-04), each with flaps
     // from the factory; not in the US line until the main session switches them on.
     // Curtiss P-40B, US fighter, 1941: two synchronised .50s in the cowling, 380 rounds each, and
