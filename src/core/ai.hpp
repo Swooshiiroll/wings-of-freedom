@@ -72,22 +72,24 @@ struct AiParams {
     float reaction_best_s = 0.15f;
     float reaction_step_s = 0.07f;
     float fire_range_u = 220.0f;
-    float fire_cone_deg = 5.0f;      // fires with its nose this close to where it's aiming
-    float avoid_s = 0.9f;            // looks this far ahead for a collision with you
-    float avoid_u = 45.0f;           // and dodges if its path would pass this close
-    float dogfight_u = 350.0f;       // closer than this there's no setting up: it fights
-    float climb_max_s = 8.0f;        // a climb or a head-on line-up lasts at most this long
-    float floor_u = 40.0f;           // pulls up so as never to go below this
-    float edge_margin_u = 250.0f;    // turns back this far inside the soft edges
-    float dive_height_u = 80.0f;     // dive-and-climb: climbs to this far above you first
-    float head_on_run_u = 400.0f;    // head-on: lines up from this far in front
-    float extend_s = 1.5f;           // flies clear this long after a pass
-    float escort_break_u = 600.0f;   // escorts fight you within this of their bombers
-    float escort_return_u = 1200.0f; // and go back to them beyond this
-    float attack_break_u = 350.0f;   // an attack plane breaks off its run for a player or escort
-                                     // this close (or when hit)
-    float attack_height_u = 200.0f;  // and flies its run at this height: 10,000 ft, the Ju 87's
-                                     // approach before its dive (design/planes/ju87d.md)
+    float fire_cone_deg = 5.0f;       // fires with its nose this close to where it's aiming
+    float avoid_s = 0.9f;             // looks this far ahead for a collision with you
+    float avoid_u = 45.0f;            // and dodges if its path would pass this close
+    float dogfight_u = 350.0f;        // closer than this there's no setting up: it fights
+    float climb_max_s = 8.0f;         // a climb or a head-on line-up lasts at most this long
+    float floor_u = 40.0f;            // pulls up so as never to go below this
+    float edge_margin_u = 250.0f;     // turns back this far inside the soft edges
+    float dive_height_u = 80.0f;      // dive-and-climb: climbs to this far above you first
+    float head_on_run_u = 400.0f;     // head-on: lines up from this far in front
+    float extend_s = 1.5f;            // flies clear this long after a pass
+    float escort_break_u = 600.0f;    // escorts fight you within this of their bombers
+    float escort_return_u = 1200.0f;  // and go back to them beyond this
+    float attack_break_u = 350.0f;    // an attack plane breaks off its run for a player or escort
+                                      // this close (or when hit)
+    float attack_height_u = 200.0f;   // and flies its run at this height: 10,000 ft, the Ju 87's
+                                      // approach before its dive (design/planes/ju87d.md)
+    float attack_climb_floor = 0.85f; // a climb on its run eases off nearing this share of its
+    float attack_climb_ease = 0.15f;  // run speed, over this share above it
 
     friend constexpr bool operator==(const AiParams&, const AiParams&) = default;
 };

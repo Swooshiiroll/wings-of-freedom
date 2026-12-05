@@ -52,14 +52,12 @@ recommended pick, and:
   file's {109, 113, 105} (Colours, below).
 - **The barrels** stay as built (0.3 u, the true-to-scale look), and so does the small shift of the
   wing's hit zone they bring (The model as built, below).
-- **The guns upgrade's fit:** researched (below); the fit itself is still the main session's.
+- **The guns upgrade's fit:** researched (below) and built (owner, 2026-12-05; see "The fit as built").
 
-### The guns upgrade's fit (the IID's 40 mm guns): the main session's
+### The guns upgrade's fit (the IID's 40 mm guns)
 
-The label is in (`2 x 40 MM CANNON (IID)`, real), but not its fit: it needs a new `Calibre` (40 mm),
-its damage, its tuning keys and its readout label, which are weapons code (#246). Until then the
-guns row leaves the four Hispanos as they are (`fit_guns` has the IIc with the planes it changes
-nothing on, and a test pins that). Researched on 2026-12-05 (the owner's request); bracketed letters
+The label is `2 x 40 MM CANNON (IID)`, real; the fit needed a new `Calibre` (40 mm), its damage, its
+tuning keys and its readout label, which the main session built (#246). Researched on 2026-12-05 (the owner's request); bracketed letters
 are this section's sources, listed at its end.
 
 **What the sources settle:**
@@ -108,16 +106,22 @@ are this section's sources, listed at its end.
    [C]: about 16. "Strong against ground targets, weak against planes" (owner, I1) is the main
    session's weapons design either way (30 or 32 rounds in all).
 
-**The fit, once those are answered** (the places and Browning rounds left open):
+**The owner's answers (2026-12-05):** Q1 (a) the Mk IV drawing's placement, ±4.72 u; Q2 (a) the Mk I's
+gun bays, the main session taking the bay's middle, ±5.45 u; Q3 (a) the Hurricane I's 334 rounds;
+Q4 (a) every round a tracer; Q5 (a) 15 rounds; Q6 (a) about 18 damage a hit. The 40 mm round's
+speed is the Hispano's scaled by 1,870 against 2,880 ft/s (221 u/s, `calibre.cannon40.speed_u_s`),
+so it is hard to hit a plane with.
+
+**The fit as built** (`fit_guns`, `kIidVickers` and `kIidBrowning` in `upgrades.cpp`):
 
 | Entry | Stands for | `calibre` | `rpm` | `rounds` | `side_u` | `barrels` |
 |---|---|---|---|---|---|---|
-| 0 | the port Vickers S | 40 mm (new) | 100 | 15 (Q5) | -4.72 or -4.87 (Q1) | 1 |
-| 1 | the starboard Vickers S | 40 mm | 100 | 15 | +4.72 or +4.87 | 1 |
-| 2 | the port Browning, tracer (Q4) | `Rifle` | 1,150 | Q3 | Q2 | 1 |
-| 3 | the starboard Browning | `Rifle` | 1,150 | Q3 | Q2 | 1 |
+| 0 | the port Vickers S | `Cannon40` | 100 | 15 | -4.72 | 1 |
+| 1 | the starboard Vickers S | `Cannon40` | 100 | 15 | +4.72 | 1 |
+| 2 | the port Browning, every round a tracer (`GunSpec::tracer`) | `Rifle` | 1,150 | 334 | -5.45 | 1 |
+| 3 | the starboard Browning, the same | `Rifle` | 1,150 | 334 | +5.45 | 1 |
 
-The hangar would read "2 x 40mm, 2 x .303" once the calibre has a label. The pods themselves aren't
+The hangar reads "2 x .303, 2 x 40mm"; the dashboard counts .303 and 40MM rounds. The pods themselves aren't
 modelled: no upgrade changes a model.
 
 Sources for this section:

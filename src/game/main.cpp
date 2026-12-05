@@ -1749,6 +1749,8 @@ int main(int argc, char** argv) {
         }
         // For a menu shot opened straight onto Training Options.
         menu.foe_choice = range_foes(settings.range, nation).count > 1;
+        // And onto its upgrades page: REAR GUNNER on a range plane with a rear gunner (#246).
+        menu.rear_gunner = takes_rear_gunner(range_plane(settings.range, nation));
         if (opts.has_units) {
             settings.units = opts.units;
         }
@@ -2281,7 +2283,9 @@ int main(int argc, char** argv) {
                             if (page >= 0) {
                                 hangar_page(hangar, page);
                             }
-                        } else {
+                        } else if (hangar.row == row) {
+                            // Only a row that's there: the cursor didn't move to one that isn't
+                            // (a REAR GUNNER row on a plane without one, #246).
                             hangar_press();
                         }
                     }

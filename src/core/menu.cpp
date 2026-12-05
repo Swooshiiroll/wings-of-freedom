@@ -49,8 +49,9 @@ template <typename E> [[nodiscard]] E cycled(E value, int count, int dir) noexce
 
 void refresh_foes(Menu& m, const Settings& s) noexcept {
     m.foe_choice = range_foes(s.range, m.home).count > 1;
-    // Training's upgrades page shows the range plane's rows; the shop's are set with its labels.
-    if (m.page != MenuPage::Shop) {
+    // Training's upgrades page shows the range plane's rows; the shop's come with its labels
+    // (fill_shop), for the plane you fly, so the base pages leave them be.
+    if (m.page == MenuPage::Training || m.page == MenuPage::Upgrades) {
         m.rear_gunner = takes_rear_gunner(range_plane(s.range, m.home));
     }
 }

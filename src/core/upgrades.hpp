@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "core/damage.hpp"
 #include "core/flight.hpp"
@@ -110,6 +111,14 @@ struct UpgradeParams {
 
     friend constexpr bool operator==(const UpgradeParams&, const UpgradeParams&) = default;
 };
+
+// What a plane's armour does, bought or from the factory: a wound takes more hitting, and sealed
+// tanks (the P-36A's, P-40B's and the factory armour's) halve a leak.
+void armour_effect(PlaneId plane, DamageParams& d, const UpgradeParams& up) noexcept;
+// The stock roster as everyone flies it, enemies and escorts too: with the armour each plane came
+// with (owner, 2026-12-05: as factory flaps are).
+[[nodiscard]] std::vector<PlaneRules> with_factory_fits(std::vector<PlaneRules> roster,
+                                                        const UpgradeParams& up);
 
 // A plane's rules with a set of upgrades fitted.
 [[nodiscard]] PlaneRules fit_plane(PlaneId plane, UpgradeSet set, const FlightParams& base,

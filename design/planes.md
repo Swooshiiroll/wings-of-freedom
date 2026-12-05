@@ -257,8 +257,8 @@ Their game values (from the scale):
 ### Germany's fighters of 1939-42 (#246)
 
 The owner approved them on 2026-12-04; each plane's research, sources and decisions are in
-`design/planes/<id>.md`. They are Germany's steps 4, 6 and 7 in `aircraft_roster.md` (Phase 3); the
-line takes them when the main session switches it on.
+`design/planes/<id>.md`. They are Germany's steps 4, 6 and 7 in `aircraft_roster.md` (Phase 3), in the
+line since 2026-12-05.
 
 | | Messerschmitt Bf 109E-3 (`bf109e3`) | Messerschmitt Bf 109F-4 (`bf109f4`) | Focke-Wulf Fw 190A-3 (`fw190a3`) |
 |---|---|---|---|
@@ -314,8 +314,8 @@ Their game values (from the scale):
 ### Germany's fighters of 1940-42: the Bf 110C and the Ju 87D (#246)
 
 The owner approved them on 2026-12-04 (#246); each plane's research, sources and decisions are in
-`design/planes/bf110c.md` and `ju87d.md`. Built; **not yet in the German line** (its steps 5 and 8,
-`aircraft_roster.md`), which the main session switches on.
+`design/planes/bf110c.md` and `ju87d.md`. In the German line since 2026-12-05 (its steps 5 and 8,
+`aircraft_roster.md`).
 
 | | Messerschmitt Bf 110C (`bf110c`) | Junkers Ju 87D (`ju87d`) |
 |---|---|---|
@@ -379,7 +379,7 @@ Sources for this section (each plane's md has the full list):
 ### The US fighters of 1940-42 (#246)
 
 The owner approved them on 2026-12-04; each plane's research, sources and decisions are in
-`design/planes/<id>.md`. Built, but not yet in the US line (the main session switches them on).
+`design/planes/<id>.md`. In the US line since 2026-12-05 (its steps 4 to 7).
 
 | | Curtiss P-40B (`p40b`) | Curtiss P-40E Warhawk (`p40e`) | Grumman F4F-4 Wildcat (`f4f4`) | Lockheed P-38F Lightning (`p38f`) |
 |---|---|---|---|---|
@@ -436,8 +436,8 @@ Their game values (from the scale):
 ### The UK's fighters of 1940-42 (#246)
 
 The owner approved them on 2026-12-04; each plane's research, sources and decisions are in
-`design/planes/<id>.md`. They become the UK line's steps 6 to 8 on the hangar's 1940-42 page when
-the main session puts them in the line (`kUkLine`).
+`design/planes/<id>.md`. They are the UK line's steps 6 to 8, on the hangar's 1940-42 page, since
+2026-12-05.
 
 | | Bristol Beaufighter IF (`beaufighter1`) | Hawker Hurricane IIc (`hurricane2c`) | Supermarine Spitfire Vb (`spitfire5b`) |
 |---|---|---|---|
@@ -491,9 +491,12 @@ Their game values (from the scale):
   the whole span, its root's underside at the fuselage's bottom. The Spitfire I's model has it now
   (`spitfire1.md`, The wing lowered); its hit zones and damage diagram, both from above, are
   unchanged. It keeps its `20 MM CANNON (MK IB)` upgrade (V2).
-- **Still to come (the main session's):** the IIc's guns upgrade, `2 x 40 MM CANNON (IID)`, needs a
-  40 mm calibre (its fit in `hurricane2c.md`); one engine out halving the Beaufighter's power, and
-  its two engine needles; the three in the UK's line.
+- **The IIc's guns upgrade,** `2 x 40 MM CANNON (IID)` (owner, I1 and its fit's answers 2026-12-05):
+  a 40 mm Vickers S under each wing at the Mk IV drawing's ±4.72 u, 15 rounds at 100 a minute, about
+  18 damage a hit (the new 40 mm calibre, `calibre.cannon40.*`, a slow round); and one aiming .303
+  Browning a wing in the Mk I's gun bay (its middle, ±5.45 u), the Hurricane I's 334 rounds at 1,150
+  a minute, every round a tracer. The Beaufighter, as every twin, loses half its power with an
+  engine out, its two engine needles on the panel.
 
 ### Damage (`flight.md`, Damage, per plane)
 

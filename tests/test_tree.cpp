@@ -1400,3 +1400,21 @@ TEST_CASE("Armour the plane came with shows as Factory and is in effect; so are 
     CHECK(factory_fit(PlaneId::P36A, Upgrade::Flaps));
     CHECK_FALSE(factory_fit(PlaneId::P36A, Upgrade::Armour));
 }
+
+TEST_CASE("Factory armour is part of the plane whoever flies it, enemies and escorts too") {
+    // Owner, 2026-12-05: as factory flaps are.
+    const Rules r;
+    for (const PlaneId id : {PlaneId::P40E, PlaneId::F4F4, PlaneId::P38F}) {
+        CAPTURE(std::string(plane_type(id).id));
+        const auto i = static_cast<std::size_t>(id);
+        CHECK(r.planes[i].damage.wound_damage ==
+              doctest::Approx(r.damage.wound_damage / r.upgrade.armour_pilot));
+        CHECK(r.enemy_planes[i].damage.wound_damage ==
+              doctest::Approx(r.damage.wound_damage / r.upgrade.armour_pilot));
+        CHECK(r.planes[i].damage.leak_tank_s ==
+              doctest::Approx(r.damage.leak_tank_s / r.upgrade.sealed_leak));
+    }
+    // Every other plane flies its stock damage.
+    CHECK(r.planes[static_cast<std::size_t>(PlaneId::P40B)].damage.wound_damage ==
+          doctest::Approx(r.damage.wound_damage));
+}

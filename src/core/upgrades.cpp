@@ -500,6 +500,25 @@ bool factory_armour(PlaneId plane) noexcept {
     return plane == PlaneId::P40E || plane == PlaneId::F4F4 || plane == PlaneId::P38F;
 }
 
+void armour_effect(PlaneId plane, DamageParams& d, const UpgradeParams& up) noexcept {
+    // A wound takes more hitting.
+    d.wound_damage /= std::max(0.1f, up.armour_pilot);
+    // Sealed tanks halve a leak too (the P-36A's and P-40B's, owner 2026-12-04; the factory armour
+    // of the P-40E, F4F-4 and P-38F came with them, owner 2026-12-05).
+    if (plane == PlaneId::P36A || plane == PlaneId::P40B || factory_armour(plane)) {
+        d.leak_tank_s /= std::max(0.1f, up.sealed_leak);
+    }
+}
+
+std::vector<PlaneRules> with_factory_fits(std::vector<PlaneRules> roster, const UpgradeParams& up) {
+    for (PlaneRules& r : roster) {
+        if (factory_armour(r.id)) {
+            armour_effect(r.id, r.damage, up);
+        }
+    }
+    return roster;
+}
+
 bool factory_fit(PlaneId plane, Upgrade u) noexcept {
     switch (u) {
     case Upgrade::Flaps:
@@ -679,13 +698,7 @@ PlaneRules fit_plane(PlaneId plane, UpgradeSet set, const FlightParams& base,
     }
     // Armour bought, or fitted at the factory (owner, C6): it's in effect either way.
     if (has_upgrade(set, Upgrade::Armour) || factory_armour(plane)) {
-        // A wound takes more hitting.
-        d.wound_damage /= std::max(0.1f, up.armour_pilot);
-        // Sealed tanks halve a leak too (the P-40B's, owner 2026-12-04; the factory armour of the
-        // P-40E, F4F-4 and P-38F came with them).
-        if (plane == PlaneId::P36A || plane == PlaneId::P40B || factory_armour(plane)) {
-            d.leak_tank_s /= std::max(0.1f, up.sealed_leak);
-        }
+        armour_effect(plane, d, up);
     }
     if (has_upgrade(set, Upgrade::Bombs)) {
         fit_bombs(t, plane);

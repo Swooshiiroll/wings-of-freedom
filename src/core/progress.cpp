@@ -73,9 +73,14 @@ BuyState upgrade_state(const NationProgress& n, int step, Upgrade u, const Price
     if (!valid_step(n, step) || !n.planes[static_cast<std::size_t>(step)].owned) {
         return BuyState::Locked;
     }
+    const PlaneId plane = fighter_line(n.nation)[static_cast<std::size_t>(step)];
     // What a fighter left the factory with (flaps, armour, the P-40E's guns) has none to buy.
-    if (factory_fit(fighter_line(n.nation)[static_cast<std::size_t>(step)], u)) {
+    if (factory_fit(plane, u)) {
         return BuyState::Owned;
+    }
+    // A rear gunner only for a plane that carried one (#246).
+    if (u == Upgrade::RearGunner && !takes_rear_gunner(plane)) {
+        return BuyState::Locked;
     }
     if (has_upgrade(n.planes[static_cast<std::size_t>(step)].upgrades, u)) {
         return BuyState::Owned;

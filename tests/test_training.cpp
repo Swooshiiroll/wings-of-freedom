@@ -273,3 +273,22 @@ TEST_CASE("The range's choices are saved in the settings, and bad ones reported"
     CHECK(errors.find("line 1: training.fighters: bad value 9") != std::string::npos);
     CHECK(errors.find("line 3: unknown key training.moon") != std::string::npos);
 }
+
+TEST_CASE("The range's stats count your rear gunner's rounds too (owner, 2026-12-05)") {
+    Rules r;
+    const int fit = r.add_fit(Fit{PlaneId::Bf110C, upgrade_bit(Upgrade::RearGunner)});
+    RangeSetup s;
+    s.fighters = 0;
+    Range range;
+    World w;
+    w.bodies.push_back(new_plane(r, PlaneId::Bf110C, static_cast<float>(kMapWidthU) * 0.5f,
+                                 kRangeStartY, 0.0f, fit));
+    range_start(range, w, r, s, Nation::Germany);
+    // The gunner's gun is the last: say it has fired a burst, and the pilot's guns some too.
+    const PlaneRules& plane = plane_of(r, w.bodies[0]);
+    REQUIRE(plane.guns[static_cast<std::size_t>(plane.gun_count - 1)].mount == Mount::Dorsal);
+    w.bodies[0].loadout.guns[static_cast<std::size_t>(plane.gun_count - 1)].fired = 7;
+    w.bodies[0].loadout.guns[0].fired = 5;
+    range_tick(range, w, r, s, Nation::Germany);
+    CHECK(range.stats.fired == 12);
+}

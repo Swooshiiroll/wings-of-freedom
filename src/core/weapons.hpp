@@ -48,7 +48,7 @@ struct WeaponParams {
         {1.0f, 360.0f, 0.8f},
         {2.5f, 380.0f, 0.9f},
         {8.0f, 340.0f, 0.8f},
-        {18.0f, 230.0f, 1.0f},
+        {18.0f, 221.0f, 1.0f},
     }};
     int tracer_every = 3;         // one round in this many, per gun, is a tracer
     float muzzle_u = 9.0f;        // rounds start this far ahead of the plane's centre

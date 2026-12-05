@@ -725,8 +725,7 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      ModelId::Wildcat},
     // Lockheed P-38F Lightning, US twin-engined fighter, 1942, the P-38F-1 standard: one 20 mm
     // Hispano (150 rounds, 650 a minute) and four .50s (500 rounds each, 850 a minute) as two
-    // pairs,
-    // all in the nose; no bombs. Hit size and HP by area (owner, C1): 1.35 times a fighter's
+    // pairs, all in the nose; no bombs. Hit size and HP by area (owner, C1): 1.35 times a fighter's
     // airframe, a fighter's engine each. Its armour came from the factory too.
     {"p38f",
      "Lockheed P-38F Lightning",
