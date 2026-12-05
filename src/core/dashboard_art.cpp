@@ -279,8 +279,8 @@ void target(const PanelState& s, Painter& p) {
     }
 }
 
-// A counter per gun calibre: its label, and four drums of one digit each; more than one are
-// stacked, shorter, to fit the box.
+// A counter per gun calibre: its label, and five drums of one digit each (kAmmoDrums), from the
+// layout's drum rightwards; more than one are stacked, shorter, to fit the box.
 void ammunition(const PanelState& s, Painter& p) {
     const ArtRect box = p.rect("ammo_background");
     const ArtRect drum = p.rect("ammo_drum");
@@ -299,8 +299,8 @@ void ammunition(const PanelState& s, Painter& p) {
         const int text_y = top + (tall - kGlyphH) / 2;
         p.canvas().text(label.x + label.w - text_width(a.label), text_y, a.label,
                         p.layout().colour("ammo_label"));
-        const std::string digits = std::to_string(10000 + std::clamp(a.rounds, 0, 9999)).substr(1);
-        for (int place = 0; place < 4; ++place) {
+        const std::string digits = ammo_digits(a.rounds);
+        for (int place = 0; place < kAmmoDrums; ++place) {
             const int x = drum.x + place * (drum.w + 1);
             p.canvas().fill({x, top, drum.w, tall}, p.layout().colour("ammo_drum"));
             p.canvas().text(x + (drum.w - kGlyphW) / 2, text_y,

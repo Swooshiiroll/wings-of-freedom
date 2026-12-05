@@ -78,7 +78,7 @@ class CockpitDamage {
     std::array<std::array<float, 3>, kGauges> held_{};
     RadarPicture held_radar_;
     std::uint8_t frozen_ = 0; // the frozen drums, bit 0 the left one
-    std::array<std::array<std::uint8_t, 4>, 3> frozen_digit_{}; // and the digit each froze on
+    std::array<std::array<std::uint8_t, kAmmoDrums>, 3> frozen_digit_{}; // the digit each froze on
 };
 
 } // namespace wof

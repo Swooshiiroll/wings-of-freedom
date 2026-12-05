@@ -54,6 +54,16 @@ struct AmmoCounter {
     int rounds = 0;
 };
 
+// An ammunition counter's drums, a digit each, so it shows up to 99,999 rounds (owner,
+// 2026-12-05: five, for the Beaufighter's 12,000 .303s with both ammo boxes; it was four).
+inline constexpr int kAmmoDrums = 5;
+inline constexpr int kAmmoCounterMax = 99'999;
+// The digit on a counter's drum (0 the left, the ten thousands) for so many rounds, which are
+// held to 0..kAmmoCounterMax.
+[[nodiscard]] int ammo_digit(int rounds, int drum) noexcept;
+// All its drums' digits from the left, with the leading zeros: "00507".
+[[nodiscard]] std::string ammo_digits(int rounds);
+
 // How loud the message strip is.
 enum class Tone : std::uint8_t { Status, Notice, Warning };
 

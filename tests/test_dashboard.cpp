@@ -30,6 +30,32 @@ TEST_CASE("Units: gauges read the nation's, and the setting rules arrows and ban
     CHECK(grouped(1005.0f, 1) == "1,005");
 }
 
+TEST_CASE("An ammunition counter has five drums, up to 99,999 rounds, and holds there") {
+    CHECK(kAmmoDrums == 5);
+    CHECK(kAmmoCounterMax == 99999);
+    CHECK(ammo_digits(0) == "00000");
+    CHECK(ammo_digits(60) == "00060");
+    CHECK(ammo_digits(9999) == "09999");  // the old four drums' most
+    CHECK(ammo_digits(12000) == "12000"); // the Beaufighter's .303s with both ammo boxes
+    CHECK(ammo_digits(99999) == "99999");
+    // Past what it can show it stops at 99,999; it never reads below nought.
+    CHECK(ammo_digits(100000) == "99999");
+    CHECK(ammo_digits(123456) == "99999");
+    CHECK(ammo_digits(-5) == "00000");
+    // Each drum on its own reads the same digit, the left one the ten thousands.
+    for (const int rounds : {0, 507, 9999, 12000, 54321, 99999, 250000, -1}) {
+        CAPTURE(rounds);
+        const std::string digits = ammo_digits(rounds);
+        REQUIRE(digits.size() == static_cast<std::size_t>(kAmmoDrums));
+        for (int drum = 0; drum < kAmmoDrums; ++drum) {
+            CHECK(ammo_digit(rounds, drum) == digits[static_cast<std::size_t>(drum)] - '0');
+        }
+    }
+    CHECK(ammo_digit(12000, 0) == 1);
+    CHECK(ammo_digit(12000, 1) == 2);
+    CHECK(ammo_digit(54321, 4) == 1);
+}
+
 TEST_CASE("Needles: the readings sit where the dial faces mark them, and stop at the ends") {
     const UnitSystem us = UnitSystem::Imperial;
     const UnitSystem de = UnitSystem::Metric;
