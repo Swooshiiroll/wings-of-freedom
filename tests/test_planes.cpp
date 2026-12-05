@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstddef>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -230,7 +231,9 @@ TEST_CASE("Climbing to 30,000 ft takes about two minutes in a fighter, longer in
           PlaneId::Gauntlet2, PlaneId::Gladiator1, PlaneId::Hurricane1, PlaneId::Spitfire1,
           PlaneId::Bf109E3, PlaneId::Bf109F4, PlaneId::Fw190A3, PlaneId::Bf110C,
           // The US fighters of 1940-42 (#246).
-          PlaneId::P40B, PlaneId::P40E, PlaneId::F4F4, PlaneId::P38F}) {
+          PlaneId::P40B, PlaneId::P40E, PlaneId::F4F4, PlaneId::P38F,
+          // The UK's (#246).
+          PlaneId::Beaufighter1, PlaneId::Hurricane2c, PlaneId::Spitfire5b}) {
         const float s = climb_seconds(rules.planes[static_cast<std::size_t>(id)]);
         CAPTURE(static_cast<int>(id));
         CAPTURE(s);
@@ -260,11 +263,12 @@ TEST_CASE("Climbing to 30,000 ft takes about two minutes in a fighter, longer in
 TEST_CASE("Stalled with no power, every plane falls, picks up speed and recovers") {
     const Rules r;
     for (const PlaneId id :
-         {PlaneId::P12E,       PlaneId::P26A,       PlaneId::P36A,      PlaneId::Ar65E,
-          PlaneId::He51B,      PlaneId::Bf109B,     PlaneId::Fury1,     PlaneId::Gauntlet2,
-          PlaneId::Gladiator1, PlaneId::Hurricane1, PlaneId::Spitfire1, PlaneId::Bf109E3,
-          PlaneId::Bf109F4,    PlaneId::Fw190A3,    PlaneId::Bf110C,    PlaneId::Ju87D,
-          PlaneId::P40B,       PlaneId::P40E,       PlaneId::F4F4,      PlaneId::P38F}) {
+         {PlaneId::P12E,         PlaneId::P26A,        PlaneId::P36A,      PlaneId::Ar65E,
+          PlaneId::He51B,        PlaneId::Bf109B,      PlaneId::Fury1,     PlaneId::Gauntlet2,
+          PlaneId::Gladiator1,   PlaneId::Hurricane1,  PlaneId::Spitfire1, PlaneId::Bf109E3,
+          PlaneId::Bf109F4,      PlaneId::Fw190A3,     PlaneId::Bf110C,    PlaneId::Ju87D,
+          PlaneId::P40B,         PlaneId::P40E,        PlaneId::F4F4,      PlaneId::P38F,
+          PlaneId::Beaufighter1, PlaneId::Hurricane2c, PlaneId::Spitfire5b}) {
         for (const bool dead : {true, false}) { // engine off, or throttled right back
             CAPTURE(static_cast<int>(id));
             CAPTURE(dead);
@@ -641,6 +645,163 @@ TEST_CASE("Germany's fighters of 1939-42 carry the owner's approved figures (#24
     const Rules rules;
     CHECK(rules.planes[static_cast<std::size_t>(PlaneId::Fw190A3)].flight.stall_u_s ==
           doctest::Approx(67.3f).epsilon(0.01));
+}
+
+TEST_CASE("The Beaufighter I, Hurricane IIc and Spitfire Vb carry the owner's approved figures "
+          "(#246)") {
+    struct Approved {
+        PlaneId id;
+        const char* key;
+        const char* name;
+        const char* short_name;
+        ModelId model;
+        int year;
+        float top_mph;
+        float climb_fpm;
+        float stall_mph;
+        float turn_s;
+        float endurance_h;
+        int engines;
+        float size;
+        std::array<float, 4> hp; // each engine, each wing, fuselage, tail
+        std::array<GunSpec, 4> guns;
+        std::array<int, kCalibres> barrels; // the hangar's count: .303s, .50s, 20 mm
+    };
+    constexpr auto kFixed = Mount::Fixed;
+    // design/planes/<id>.md, owner 2026-12-04: the Beaufighter IF the day fighter without radar,
+    // its HP a fighter's times its 1.5 hit size but each engine a fighter's (C1); the Hurricane
+    // IIc as its 1941 data sheet; the Spitfire Vb as A&AEE tried W3134.
+    for (const Approved& a : {Approved{PlaneId::Beaufighter1,
+                                       "beaufighter1",
+                                       "Bristol Beaufighter I",
+                                       "Beaufighter I",
+                                       ModelId::Beaufighter,
+                                       1940,
+                                       323.0f,
+                                       1850.0f,
+                                       78.0f,
+                                       24.0f,
+                                       6.4f,
+                                       2,
+                                       1.5f,
+                                       {40.0f, 60.0f, 90.0f, 45.0f},
+                                       {{{Calibre::Cannon20, 1300.0f, 120, -1.13f, kFixed, 2},
+                                         {Calibre::Cannon20, 1300.0f, 120, 1.13f, kFixed, 2},
+                                         {Calibre::Rifle, 4600.0f, 4000, 13.74f, kFixed, 4},
+                                         {Calibre::Rifle, 2300.0f, 2000, -13.36f, kFixed, 2}}},
+                                       {6, 0, 4}},
+                              Approved{PlaneId::Hurricane2c,
+                                       "hurricane2c",
+                                       "Hawker Hurricane IIc",
+                                       "Hurricane IIc",
+                                       ModelId::Hurricane2c,
+                                       1941,
+                                       327.0f,
+                                       2490.0f,
+                                       71.0f,
+                                       18.0f,
+                                       2.2f,
+                                       1,
+                                       1.0f,
+                                       {40.0f, 40.0f, 60.0f, 30.0f},
+                                       {{{Calibre::Cannon20, 650.0f, 90, -4.7f, kFixed, 1},
+                                         {Calibre::Cannon20, 650.0f, 90, 4.7f, kFixed, 1},
+                                         {Calibre::Cannon20, 650.0f, 90, -6.3f, kFixed, 1},
+                                         {Calibre::Cannon20, 650.0f, 90, 6.3f, kFixed, 1}}},
+                                       {0, 0, 4}},
+                              Approved{PlaneId::Spitfire5b,
+                                       "spitfire5b",
+                                       "Supermarine Spitfire Vb",
+                                       "Spitfire Vb",
+                                       ModelId::Spitfire5b,
+                                       1941,
+                                       371.0f,
+                                       3250.0f,
+                                       65.0f,
+                                       17.0f,
+                                       1.5f,
+                                       1,
+                                       1.0f,
+                                       {40.0f, 40.0f, 60.0f, 30.0f},
+                                       {{{Calibre::Cannon20, 650.0f, 60, -5.2f, kFixed, 1},
+                                         {Calibre::Cannon20, 650.0f, 60, 5.2f, kFixed, 1},
+                                         {Calibre::Rifle, 2300.0f, 700, -8.7f, kFixed, 2},
+                                         {Calibre::Rifle, 2300.0f, 700, 8.7f, kFixed, 2}}},
+                                       {4, 0, 2}}}) {
+        const PlaneType& t = plane_type(a.id);
+        CAPTURE(a.key);
+        PlaneId found = PlaneId::P26A;
+        CHECK(find_plane(a.key, found));
+        CHECK(found == a.id);
+        CHECK(std::string(t.name) == a.name);
+        CHECK(std::string(model_name(a.id)) == a.short_name);
+        CHECK(t.nation == Nation::UK);
+        CHECK(t.role == Role::Fighter);
+        CHECK(t.model == a.model);
+        CHECK(t.year == a.year);
+        CHECK(t.top_mph == doctest::Approx(a.top_mph));
+        CHECK(t.climb_fpm == doctest::Approx(a.climb_fpm));
+        CHECK(t.stall_mph == doctest::Approx(a.stall_mph)); // with their factory flaps
+        CHECK(t.turn_s == doctest::Approx(a.turn_s));
+        CHECK(t.endurance_h == doctest::Approx(a.endurance_h));
+        CHECK(t.pitch_rate_deg_s == doctest::Approx(60.0f)); // a fighter's, the twin's too
+        CHECK(t.engines == a.engines);
+        CHECK(t.size == doctest::Approx(a.size));
+        CHECK(t.ceiling_ft == doctest::Approx(0.0f)); // the game's 30,000 ft
+        CHECK(t.engine_hp == doctest::Approx(a.hp[0]));
+        CHECK(t.wing_hp == doctest::Approx(a.hp[1]));
+        CHECK(t.fuselage_hp == doctest::Approx(a.hp[2]));
+        CHECK(t.tail_hp == doctest::Approx(a.hp[3]));
+        CHECK(t.bombs == 0); // bombs are their upgrade
+        CHECK_FALSE(t.jet);
+        CHECK_FALSE(t.secret);
+        CHECK(t.panel == PanelKind::PreWar);
+        // Four entries, each standing for its guns at their combined rate and rounds; none a
+        // gunner's (the Beaufighter IF's observer had no gun).
+        REQUIRE(t.gun_count == 4);
+        for (int g = 0; g < t.gun_count; ++g) {
+            CAPTURE(g);
+            CHECK(t.guns[static_cast<std::size_t>(g)] == a.guns[static_cast<std::size_t>(g)]);
+        }
+        // In the air: every round, no bombs, its engines and HP, no gunners; the hangar counts
+        // every barrel.
+        const Rules rules;
+        const Body b = new_plane(rules, a.id, 0.0f, 0.0f, 0.0f);
+        const PlaneRules& pr = plane_of(rules, b);
+        CHECK(pilot_guns(pr) == a.barrels);
+        for (const Calibre c : {Calibre::Rifle, Calibre::Cannon20}) {
+            int rounds = 0;
+            for (const GunSpec& g : a.guns) {
+                rounds += g.calibre == c ? g.rounds : 0;
+            }
+            CHECK(rounds_left(b, pr, c) == rounds);
+        }
+        CHECK(b.loadout.bombs == 0);
+        CHECK(b.damage.engines == a.engines);
+        CHECK(b.damage.engine == doctest::Approx(a.hp[0]));
+        CHECK(b.damage.engine2 == doctest::Approx(a.engines > 1 ? a.hp[0] : 0.0f));
+        CHECK(b.damage.left_wing == doctest::Approx(a.hp[1]));
+        CHECK(b.damage.fuselage == doctest::Approx(a.hp[2]));
+        CHECK(pr.damage.gunners == 0);
+        CHECK_FALSE(pr.damage.engines_inboard); // the twin's are out on its wings
+        // Its game values from the scale.
+        CHECK(pr.flight.max_level_u_s == doctest::Approx(a.top_mph * 0.641f).epsilon(0.01));
+        CHECK(pr.flight.turn_rate_deg_s ==
+              doctest::Approx(360.0f / a.turn_s * 4.44f).epsilon(0.01));
+        CHECK(pr.flight.pitch_rate_deg_s == doctest::Approx(60.0f));
+        // Not in the UK's line yet: the main session switches them on (#246).
+        CHECK(line_step(a.id) == -1);
+    }
+    // The design's game values: the Beaufighter 207 u/s and a 1,707 s tank, the Hurricane IIc 210
+    // u/s and 587 s, the Spitfire Vb 238 u/s and 400 s.
+    const Rules rules;
+    for (const auto& [id, top, tank] : {std::tuple{PlaneId::Beaufighter1, 207.0f, 1707.0f},
+                                        std::tuple{PlaneId::Hurricane2c, 210.0f, 587.0f},
+                                        std::tuple{PlaneId::Spitfire5b, 238.0f, 400.0f}}) {
+        const FlightParams& f = rules.planes[static_cast<std::size_t>(id)].flight;
+        CHECK(f.max_level_u_s == doctest::Approx(top).epsilon(0.005));
+        CHECK(f.tank_s == doctest::Approx(tank).epsilon(0.005));
+    }
 }
 
 TEST_CASE("The UK's bombers carry the owner's approved figures (#250)") {

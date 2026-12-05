@@ -1109,3 +1109,116 @@ TEST_CASE("The US fighters of 1940-42 take the owner's approved upgrades (#246)"
     CHECK(sealed.damage.wound_damage == doctest::Approx(stock.damage.wound_damage * 2.0f));
     CHECK(sealed.damage.leak_tank_s == doctest::Approx(stock.damage.leak_tank_s * 2.0f));
 }
+
+TEST_CASE("The Beaufighter I, Hurricane IIc and Spitfire Vb take the owner's approved upgrades "
+          "(#246)") {
+    const Rules r;
+    const auto fit = [&r](PlaneId id, UpgradeSet set) {
+        return fit_plane(id, set, r.flight, r.damage, r.scale, r.upgrade);
+    };
+    struct Row {
+        Upgrade u;
+        const char* label;
+        bool real;
+    };
+    const auto rows = [](PlaneId id, std::initializer_list<Row> want) {
+        for (const Row& row : want) {
+            CAPTURE(row.label);
+            CHECK(std::string(upgrade_info(id, row.u).label) == row.label);
+            CHECK(upgrade_info(id, row.u).real == row.real);
+        }
+    };
+    // design/planes/<id>.md, owner 2026-12-04 (the IIc's guns row I1).
+    rows(PlaneId::Beaufighter1, {{Upgrade::Guns, "BELT-FED HISPANOS", true},
+                                 {Upgrade::Engine, "HERCULES VI (MK VIF)", true},
+                                 {Upgrade::Fuel, "SLIPPER TANKS (MK IC)", true},
+                                 {Upgrade::Armour, "SEAT ARMOUR PLATE", false},
+                                 {Upgrade::Bombs, "2 x 250 LB BOMBS (VIF)", true},
+                                 {Upgrade::Flaps, "WING FLAPS", true}}); // from the factory
+    rows(PlaneId::Hurricane2c, {{Upgrade::Guns, "2 x 40 MM CANNON (IID)", true},
+                                {Upgrade::Engine, "+14 LB COMBAT BOOST", true},
+                                {Upgrade::Fuel, "2 x 44 GAL DROP TANKS", true},
+                                {Upgrade::Armour, "350 LB ARMOUR (MK IV)", true},
+                                {Upgrade::Bombs, "2 x 500 LB BOMBS", true},
+                                {Upgrade::Flaps, "WING FLAPS", true}});
+    rows(PlaneId::Spitfire5b, {{Upgrade::Guns, "4 x 20 MM CANNON (VC)", true},
+                               {Upgrade::Engine, "+16 LB BOOST (COMBAT)", true},
+                               {Upgrade::Fuel, "45 GAL SLIPPER TANK", true},
+                               {Upgrade::Armour, "UNDER-SEAT ARMOUR (VC)", true},
+                               {Upgrade::Bombs, "1 x 500 LB BELLY BOMB", true},
+                               {Upgrade::Flaps, "WING FLAPS", true}});
+
+    // The Beaufighter's belt-fed Hispanos: 240 rounds a gun, so 480 a pair, at the same rate and
+    // places; the Brownings as they were.
+    const PlaneRules belt = fit(PlaneId::Beaufighter1, upgrade_bit(Upgrade::Guns));
+    const PlaneType& beau = plane_type(PlaneId::Beaufighter1);
+    REQUIRE(belt.gun_count == 4);
+    for (int g = 0; g < 4; ++g) {
+        CAPTURE(g);
+        GunSpec want = beau.guns[static_cast<std::size_t>(g)];
+        want.rounds = g < 2 ? 480 : want.rounds;
+        CHECK(belt.guns[static_cast<std::size_t>(g)] == want);
+    }
+    // The Spitfire Vc's four belt-fed cannon, 120 rounds each and no Brownings: the inner pair
+    // where the Vb's are, the outer in the C wing's second bay; the hangar's 4 x 20mm.
+    const PlaneRules vc = fit(PlaneId::Spitfire5b, upgrade_bit(Upgrade::Guns));
+    REQUIRE(vc.gun_count == 4);
+    const std::array<float, 4> sides{-5.2f, 5.2f, -5.9f, 5.9f};
+    for (int g = 0; g < 4; ++g) {
+        CAPTURE(g);
+        CHECK(vc.guns[static_cast<std::size_t>(g)] == GunSpec{Calibre::Cannon20, 650.0f, 120,
+                                                              sides[static_cast<std::size_t>(g)],
+                                                              Mount::Fixed, 1});
+    }
+    CHECK(pilot_guns(vc) == std::array<int, kCalibres>{0, 0, 4});
+    // The IIc's IID guns need a 40 mm calibre (the main session's, #246): until then its guns
+    // row leaves the four Hispanos as they are.
+    CHECK(fit(PlaneId::Hurricane2c, upgrade_bit(Upgrade::Guns)).guns ==
+          plane_type(PlaneId::Hurricane2c).guns);
+
+    for (const auto& [id, bomb_lb, bombs] :
+         {std::tuple{PlaneId::Beaufighter1, 250.0f, 2}, std::tuple{PlaneId::Hurricane2c, 500.0f, 2},
+          std::tuple{PlaneId::Spitfire5b, 500.0f, 1}}) {
+        CAPTURE(std::string(plane_type(id).id));
+        const PlaneRules stock = fit(id, 0);
+        CHECK(stock.flight == r.planes[static_cast<std::size_t>(id)].flight);
+        const PlaneRules engine = fit(id, upgrade_bit(Upgrade::Engine));
+        CHECK(engine.flight.max_level_u_s == doctest::Approx(stock.flight.max_level_u_s * 1.10f));
+        CHECK(best_climb(engine.flight) ==
+              doctest::Approx(best_climb(stock.flight) * 1.13f).epsilon(0.03));
+        CHECK(fit(id, upgrade_bit(Upgrade::Fuel)).flight.tank_s ==
+              doctest::Approx(stock.flight.tank_s * 1.45f));
+        const PlaneRules armour = fit(id, upgrade_bit(Upgrade::Armour));
+        CHECK(armour.damage.wound_damage == doctest::Approx(stock.damage.wound_damage * 2.0f));
+        CHECK(armour.damage.leak_tank_s == doctest::Approx(stock.damage.leak_tank_s));
+        const PlaneRules loaded = fit(id, upgrade_bit(Upgrade::Bombs));
+        CHECK(stock.bombs == 0);
+        CHECK(loaded.bombs == bombs);
+        CHECK(loaded.bomb_lb == doctest::Approx(bomb_lb));
+        // Flaps from the factory, counted in their stall speeds: fitting them changes nothing.
+        CHECK(factory_flaps(id));
+        CHECK_FALSE(takes_flaps(id));
+        CHECK(stall_speed_at(fit(id, upgrade_bit(Upgrade::Flaps)).flight, 0.0f) ==
+              doctest::Approx(stock.flight.stall_u_s));
+        // The sight is every plane's, and every label fits the hangar's row.
+        CHECK(fit(id, upgrade_bit(Upgrade::Sight)).flight == stock.flight);
+        for (int u = 0; u < kUpgrades; ++u) {
+            const std::string label = upgrade_info(id, static_cast<Upgrade>(u)).label;
+            CAPTURE(label);
+            CHECK(label.size() > 0u);
+            CHECK(label.size() <= 24u);
+        }
+        // The four-digit counters hold every round of a calibre with all the upgrades, but for
+        // the Beaufighter's .303s (an open question, #246: 6,000 rounds, 12,000 with both boxes).
+        const PlaneRules all = fit(id, kAllUpgrades);
+        std::array<int, kCalibres> rounds{};
+        for (int g = 0; g < all.gun_count; ++g) {
+            const GunSpec& gun = all.guns[static_cast<std::size_t>(g)];
+            rounds[static_cast<std::size_t>(gun.calibre)] += gun.rounds;
+        }
+        CHECK(rounds[static_cast<std::size_t>(Calibre::Cannon20)] <= 9999);
+        if (id != PlaneId::Beaufighter1) {
+            CHECK(rounds[static_cast<std::size_t>(Calibre::Rifle)] <= 9999);
+        }
+    }
+}

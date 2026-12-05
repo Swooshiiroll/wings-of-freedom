@@ -732,6 +732,91 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      ModelId::P38,
      0.0f,
      1.35f},
+    // The UK's fighters of 1940-42 (#246, design/planes/<id>.md, owner 2026-12-04).
+    // Bristol Beaufighter IF, UK twin fighter, 1940, the day fighter without radar: four 20 mm
+    // Hispanos in the nose with their 60-round drums (two pairs), six Brownings in the wings, four
+    // in the starboard wing and two in the port; no rear gun, no bombs; flaps from the factory. A
+    // fighter's HP times 1.5 (its hit size), each engine a fighter's.
+    {"beaufighter1",
+     "Bristol Beaufighter I",
+     Nation::UK,
+     Role::Fighter,
+     1940,
+     323.0f,
+     1850.0f,
+     78.0f, // with its factory flaps (est.)
+     24.0f,
+     6.4f,
+     60.0f,
+     2,
+     {{{Calibre::Cannon20, 1300.0f, 120, -1.13f, Mount::Fixed, 2},
+       {Calibre::Cannon20, 1300.0f, 120, 1.13f, Mount::Fixed, 2},
+       {Calibre::Rifle, 4600.0f, 4000, 13.74f, Mount::Fixed, 4},
+       {Calibre::Rifle, 2300.0f, 2000, -13.36f, Mount::Fixed, 2}}},
+     4,
+     0.0f,
+     0,
+     40.0f,
+     60.0f,
+     90.0f,
+     45.0f,
+     ModelId::Beaufighter,
+     0.0f,
+     1.5f},
+    // Hawker Hurricane IIc, UK fighter, 1941, as its data sheet of August 1941 has it (Merlin XX):
+    // four 20 mm Hispanos in the wings, one an entry, 90 rounds each; no bombs; flaps from the
+    // factory.
+    {"hurricane2c",
+     "Hawker Hurricane IIc",
+     Nation::UK,
+     Role::Fighter,
+     1941,
+     327.0f,
+     2490.0f,
+     71.0f, // with its factory flaps (est.)
+     18.0f,
+     2.2f,
+     60.0f,
+     1,
+     {{{Calibre::Cannon20, 650.0f, 90, -4.7f, Mount::Fixed, 1},
+       {Calibre::Cannon20, 650.0f, 90, 4.7f, Mount::Fixed, 1},
+       {Calibre::Cannon20, 650.0f, 90, -6.3f, Mount::Fixed, 1},
+       {Calibre::Cannon20, 650.0f, 90, 6.3f, Mount::Fixed, 1}}},
+     4,
+     0.0f,
+     0,
+     40.0f,
+     40.0f,
+     60.0f,
+     30.0f,
+     ModelId::Hurricane2c},
+    // Supermarine Spitfire Vb, UK fighter, 1941, as A&AEE tried W3134 (Merlin 45, +9 lb): the B
+    // wing's two 20 mm Hispanos with their 60-round drums and four Brownings as two pairs, 350
+    // rounds a gun; no bombs; flaps from the factory.
+    {"spitfire5b",
+     "Supermarine Spitfire Vb",
+     Nation::UK,
+     Role::Fighter,
+     1941,
+     371.0f,
+     3250.0f,
+     65.0f, // with its factory flaps (est.)
+     17.0f,
+     1.5f,
+     60.0f,
+     1,
+     {{{Calibre::Cannon20, 650.0f, 60, -5.2f, Mount::Fixed, 1},
+       {Calibre::Cannon20, 650.0f, 60, 5.2f, Mount::Fixed, 1},
+       {Calibre::Rifle, 2300.0f, 700, -8.7f, Mount::Fixed, 2},
+       {Calibre::Rifle, 2300.0f, 700, 8.7f, Mount::Fixed, 2}}},
+     4,
+     0.0f,
+     0,
+     40.0f,
+     40.0f,
+     60.0f,
+     30.0f,
+     ModelId::Spitfire5b},
 }};
 
 // The lines (design/aircraft_roster.md), in order of the year each plane entered service.

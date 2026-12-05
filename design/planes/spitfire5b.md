@@ -1,10 +1,10 @@
 # Supermarine Spitfire Mk Vb (`spitfire5b`)
 
 Researched for #246 (`aircraft_roster.md`, phase 3: the fighters of 1940-42): the UK line's step 8,
-after the Hurricane IIc. This is `wof-plane`'s first dispatch: the specs and their sources, the
-proposed game values and upgrades, what changes from the Spitfire I, and the open questions. Nothing
-here is approved yet; every figure is the owner's to decide. Figures marked **(est.)** are
-estimates, with the method given.
+after the Hurricane IIc. `wof-plane`'s first dispatch gave the specs and their sources, the proposed
+game values and upgrades, what changes from the Spitfire I, and the open questions; the owner
+approved them on 2026-12-04 (Owner's decisions, below), and the model was built in the second
+dispatch. Figures marked **(est.)** are estimates, with the method given.
 
 It starts from the Spitfire I (`spitfire1.md`): the same airframe, so its traced outlines, origin
 and block plan carry over, and only what the Vb changes is new research.
@@ -22,6 +22,69 @@ The reference drawing (1.3 ft per u) is local only, in
 - **Hit size (`size`) 1.0.** Factory flaps, as the Spitfire I.
 - **Upgrades:** a real fit (R) or field mod (F) proposed for the guns, engine, fuel, armour and
   bombs rows, not repeating what the Vb already has (below).
+
+## Owner's decisions (2026-12-04)
+
+Approved in #246 ("everything is good"): the Game values and Upgrades tables below with every
+recommended pick, and:
+
+- **The 1941 standard,** as A&AEE tried W3134 (Merlin 45, +9 lb, a standard Spitfire I airscrew);
+  **year 1941**.
+- **Stats:** top **371 mph**; climb **3,250 ft/min**; stall **65 mph** (est., counting its factory
+  flaps); full circle **17 s** (est.); endurance **1.5 h** (est.); one engine; hit size (`size`)
+  **1.0** and a fighter's HP; no bombs as built; flaps from the factory.
+- **Guns:** the B wing, four entries: the Hispanos `{Cannon20, 650 rounds/min (est.), 60 rounds,
+  ±5.2 u, barrels 1}` (entries 0 and 1), the Browning pairs `{Rifle, 2,300, 700, ±8.7 u, barrels 2}`
+  (2 and 3): the hangar's "2 x 20mm, 4 x .303".
+- **Upgrades:** Guns `4 x 20 MM CANNON (VC)` (R: all four entries Hispanos, 650 rounds/min, 120
+  rounds each, the inner pair at ±5.2 u, the outer at ±5.9 u (est.), no Brownings); Engine `+16 LB
+  BOOST (COMBAT)` (R); Fuel `45 GAL SLIPPER TANK` (R); Armour `UNDER-SEAT ARMOUR (VC)` (R); Bombs `1 x
+  500 LB BELLY BOMB` (R: one 500 lb); Flaps: Factory.
+- **V1, no Sky tail band:** the UK's rings alone, in the Mk I's place.
+- **V2, the Spitfire I keeps its `20 MM CANNON (MK IB)` upgrade**, though it fires as the Vb.
+- **C7, the wing 0.6 u lower:** this model has it, and **the Spitfire I's was fixed the same way**
+  in this work (`spitfire1.md`, The wing lowered).
+- **C8, the game's red spinner** (`kSpinnerColour`), not the period Sky.
+- **The smaller questions** take the recommended values: the Mk I's spinner shape, the oil cooler's
+  estimated size, the turn and stall above. Questions of paint are settled by the paint pictures.
+
+**2026-12-05,** from the paint pictures and the report: the paint is **row (a)**, and this file's
+bluer **Ocean Grey {97, 106, 110} is the one colour for both planes in the scheme** (the Hurricane
+IIc takes it too). **The barrels stay as built** (0.2 u, true to scale), with the small shift of
+the wing's hit zone they bring.
+
+### The model as built
+
+Built from the Spitfire I's model (one builder, `spitfire_build`, the same blocks with the Vb's
+changes) and checked against this file's reference (`--model-views`, scale 24, half 15, overlaid with
+`tools/plane-ref/draw.ps1`): the outlines agree in all three views, the wing at the NACA front
+view's height. **28.3 u across (36 ft 10 in), 23.0 u long (29 ft 11 in), 6.3 u from the radiator to
+the fin top**; one sprite cell. **64 blocks:** 34 for the shape and 30 of paint.
+
+- **The wing** as the plan: the Mk I's four panels a side, 0.6 u lower (root -1.63..-0.82, tip
+  -0.11..0.39); the radiator's top (now inside the wing) at -1.40.
+- **The cannon:** the plan's barrel (0.2 u square, y 6.69 to 8.63, z -1.15..-0.95) and sleeve, gun
+  metal {44, 44, 42}, the wings' blocks. At that thickness they're under a pixel at the full sprite
+  size from most headings: the Vb reads apart from the Mk I by its paint, not its guns, in the game.
+- **The drum blisters:** paint teardrops 0.2 u over the inner panel, in its colour; they don't show
+  at sprite size.
+- **The oil cooler:** the larger housing under the port wing (x -2.60..-1.85, y 4.40..6.40, z
+  -2.05..-1.45), Medium Sea Grey, with its round entry a dark plate on its front.
+- **The paint:** the Mk I's block for block, Ocean Grey {97, 106, 110} for Dark Earth and Medium Sea
+  Grey {142, 155, 156} for Sky (the radiator, the coolers and the intake too), Dark Green {72, 72,
+  55}; the rings from y -2.8 back. At the full sprite size, level, all three show at every heading
+  but 168.75, 180 and 191.25 degrees, as the Mk I's.
+
+**Hits** follow the blocks: as the Mk I's, but the wings' zone reaches forward to the barrels' tips
+(y 8.63, the Mk I's 6.85), as every wing block counts in `core/hitbox.cpp`'s wing box (a round
+along the body passes through it either way; only where it meets the wing, and corner clips just
+ahead of the leading edge, change). `size` 1.0 and the gun offsets are as approved. The
+dashboard's damage diagram is the Mk I's (the barrels are under its 0.5 u² floor).
+
+**The paint pictures:** `out/agents/plane/paint-spitfire5b.png` (not committed): (a) the default,
+(b) without the rings, (c) the Mk I's 1940 scheme with the rings, (d) the Hurricane IIc research's
+Ocean Grey {109, 113, 105}, each at headings 0, 56, 90, 135 and 225 over the farmland beside the He
+51B, Ar 65E and Bf 109B. The owner picked (a) on 2026-12-05.
 
 ## Which Spitfire Vb
 

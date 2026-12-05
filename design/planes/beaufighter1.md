@@ -2,8 +2,119 @@
 
 Researched by `wof-plane`, dispatch 1, 2026-12-04, for #246 (`aircraft_roster.md`, Phase 3: the
 fighters of 1940-42). **Step 6 of the UK line, a twin you fly:** one engine out halves the power
-(owner). Nothing here is approved yet: every game value is the owner's to decide. Numbers marked
-**(est.)** are estimates. Bracketed numbers are the sources at the end.
+(owner). The owner approved it on 2026-12-04 (Owner's decisions, below), and the model was built in
+the second dispatch. Numbers marked **(est.)** are estimates. Bracketed numbers are the sources at
+the end.
+
+## Owner's decisions (2026-12-04)
+
+Approved in #246 ("everything is good"): the Game values and Upgrades tables below with every
+recommended pick, and:
+
+- **Z1, the day fighter without radar,** in the 1940 camouflage of the Hurricane I and Spitfire I
+  (No. 252 Squadron): Dark Earth and Dark Green over Sky. Not the night fighter's black.
+- **Stats:** top **323 mph**; climb **1,850 ft/min**; stall **78 mph** (Z2, the flaps-down figure,
+  counting its factory flaps); full circle **24 s** (est.); endurance **6.4 h** (est.); **2
+  engines**; pitch rate 60°/s (a fighter's); year **1940**; no bombs as built; flaps from the
+  factory (`factory_flaps`).
+- **Hit size and HP by area (C1):** `size` **1.5**; each wing **60**, fuselage **90**, tail **45**
+  (a fighter's 40 / 60 / 30 times 1.5); each engine **40** (a fighter's), not the proposed 50 / 70 /
+  100 / 45.
+- **Guns** as proposed, ten in four entries: the Hispanos as two pairs, `{Cannon20, 1,300
+  rounds/min, 120 rounds, ±1.13 u, barrels 2}`; the four starboard Brownings `{Rifle, 4,600, 4,000
+  (est.), +13.74 u (est.), barrels 4}`; the two port Brownings `{Rifle, 2,300, 2,000 (est.), -13.36
+  u (est.), barrels 2}`. The 60-round drums only (no spare drums), 1,000 rounds a Browning (est.).
+  **No rear gun** (the Mk IF's observer had none), so no REAR GUNNER row.
+- **Upgrades:** Guns `BELT-FED HISPANOS` (R: entries 0 and 1 from 120 to 480 rounds a pair, rate
+  and places unchanged); Engine `HERCULES VI (MK VIF)` (R); Fuel `SLIPPER TANKS (MK IC)` (R);
+  Armour `SEAT ARMOUR PLATE` (F); Bombs `2 x 250 LB BOMBS (VIF)` (R: two 250 lb); Flaps: Factory.
+- **C8, the game's red spinners** (`kSpinnerColour`), not the real dark ones.
+- **The smaller questions** take the recommended values: 323 mph (not 321), the length 41 ft 4 in,
+  the Emoscopes tailplane (15.5 u), pitch rate 60°/s.
+- **Not in this dispatch (the main session's):** one engine out halving a twin fighter's power, and
+  the panel's two tach and oil needles.
+
+**2026-12-05,** from the paint pictures and the report: the paint is **row (a)**, with the rings.
+The owner asked for more images to settle **the nose** (round, or the flat cap the two traced outlines
+first gave): they settle it, and the nose is now built to them (The nose, below).
+
+### The nose (settled 2026-12-05)
+
+The two traced outlines disagreed: the plan's nose ran out to y 15.82, past the spinners, while the
+Mk.I(F) side profile kept everything ahead of the cowlings within the spinners' height. **The plan's
+nose is the TF X's AI Mk VIII "thimble" radome:** the Emoscopes drawing's main views are the TF X
+(this file, The reference drawing), and its own nose insets show both noses, the thimble and the Mk IF
+night fighter's plain round nose with the AI Mk IV arrowhead aerial [19]. The Mk IF has the plain nose
+(the day fighter without the aerial).
+
+- **Where it ends:** the plain-nose inset, laid on the Mk.I(F) profile by its canopy frames and side
+  window (they fall within 0.2 u of each other), puts the round cap's **tip at y 14.2, z -0.77, about
+  level with the cowlings' fronts** (y 14.25-14.3), its joint line at y 13.15, z -1.81 to 0.37 (2.2 u
+  deep, the plan's ±1.18 u wide). Behind the near cowling, it stays inside the side outline.
+- **The photographs agree:** a Mk Ic at the National Museum of the USAF, from ahead and the front
+  three-quarters (2009, 2017), and the same aircraft as A19-43 (2022) [23][24]; an RAAF Mk IC in flight
+  [25]; No. 252 Squadron's R2198 (IWM CH 3149) [17]; and a museum nose section from the side [26]: the
+  nose is a **round, blunt dome**, about as deep as the cowlings, ending about level with their fronts,
+  the propellers well ahead of it.
+- **One drawing differs:** the aviastar three-view [20] has the nose 1.3 ft behind the spinners (y
+  about 14.9); the Emoscopes inset and the photographs are taken over it.
+- **The reference** is changed to match (`reference.txt`: the plan's nose outline and the nose blocks,
+  a line for the cap hidden behind the cowling, and a header note); the earlier one is
+  `reference-old.txt` and `reference-old.png`, beside it.
+
+### The model as built
+
+Transcribed from the reference's block plan at 1.3 ft per u and checked against it
+(`--model-views`, scale 12, half 26, overlaid with `tools/plane-ref/draw.ps1`): the outlines agree
+in all three views. **44.5 u across (57 ft 10 in), 31.8 u long (41 ft 4 in), 8.5 u from the
+nacelles' bottoms to the fin top**, level, gear up; **two sprite cells** (`model_cells`), as the
+Blenheim I. **80 blocks:** 52 for the shape and 28 of paint (the Sky plates, the patches, the
+bands), left off the damage wireframe.
+
+- **The fuselage** is the plan's sections, each sloping in from its full width at the bottom to a
+  narrower top (the front view's oval, in the game's blocks): the forward fuselage full width to
+  z 0.75 and a sloped deck to 1.73 under the canopy, the nose rising from its rounded cap to the
+  foot of the windscreen (1.0 at y 12.4, so it stays under the cowlings' line seen from the side),
+  the fuselage behind the canopy as tall as it, its belly rising aft, and the rear fuselage tapering
+  to the tail.
+- **The nose cap** is round (The nose, above): from the nose's joint at y 13.15 (±1.18 u, z -1.82
+  to 0.38) in two tapers to its tip at y 14.2 (z about -0.72), about level with the cowlings' fronts.
+  (Built first, on 2026-12-04, as a flat cap out to y 15.82, before the two outlines' disagreement
+  was settled.)
+- **The canopy** (`Cockpit`) is the hood and the windscreen sloping to the nose; **the observer's
+  cupola** is three crossed glass blocks, the fuselage's (Fuselage), so side hits there aren't the
+  pilot's.
+- **The engines:** the left one `Engine`, the right `Engine2`. Each Hercules is the plan's round
+  cowling as crossed boxes (as the Blenheim's), a dark engine face, the red spinner, the nacelle's
+  fairing over the wing in three tapers to its point at y 3.61, and the gear bay under the wing in
+  two, narrower below (the front view's), its end rounded at y 3.9.
+- **The wing:** the flat centre section, the outer wing with its 6.3° dihedral (0.45 u thick at the
+  tip, as thin as a wing slab may go and still show), the rounded tip in two steps, and the root
+  fillet (Fuselage) blending into the fuselage at the trailing edge. The oil-cooler intakes in the
+  outer wings' leading edges (0.37 u) are left off: under a pixel at any size.
+- **The tail:** the flat tailplane and its rounded tips; the fin and rudder in five pieces (0.4 u
+  thick) up the curved leading edge to the rounded top, and the rudder's lobe under the tail.
+- **The paint:** Dark Earth {116, 95, 70} and Dark Green {72, 72, 55} block by block (the nose
+  green, the forward fuselage earth, the fuselage behind the canopy green, then earth, the rear
+  fuselage green, the fin green; the cowlings green, the nacelles earth; the wings earth inboard to
+  port and green to starboard, swapping at each panel, with a patch across the centre section and
+  the outer wing; the tailplane earth to port, green to starboard); **Sky** {187, 201, 165} as plates
+  under the wings, the fuselage, the cowlings and the gear bays, stopping 0.15 u short of every edge
+  so they never show from above; glass canopy and cupola; the UK's **three rings round the rear
+  fuselage from y -4.0 back** (red, white, blue, 1.2 u each), following its sloped sides, reaching
+  0.08 u under it. At the full sprite size, level, all three show at every heading but 180°.
+
+**Hits** follow the blocks: the wings reach 22.25 u a side, from y 1.24 to 10.15; the engines are
+out on the wings, from 5.13 to 8.66 u from the middle, along y 3.61 to 15.9 (a round from a side
+meets the near nacelle there while that wing stands); the body runs from the rudder (y -15.9) to the
+nose cap (14.2), with no engine in it; the pilot from y 5.19 to 11.7 (his canopy with the margin);
+behind y -4.0 the tail. `size` 1.5 and the gun offsets are as approved (the area rule gave 1.49).
+The dashboard's damage diagram draws both nacelles, each shaded by its own engine.
+
+**The paint pictures:** `out/agents/plane/paint-beaufighter1.png` (not committed): (a) the default
+with the rings (the owner's pick), (b) without them, each at headings 0, 56, 90, 135 and 225 over the
+farmland beside the He 51B, Ar 65E and Bf 109B, every plane at its own size; redrawn on 2026-12-05
+with the round nose.
 
 The reference drawing (not committed, `wof-plane.md`): `../WingsOfFreedom-references/beaufighter1/`
 `reference.txt` and `reference.png`, at exactly 1.3 ft per u, `scale 12`, `half 26` (so dispatch 2
@@ -178,7 +289,8 @@ ft per u. For dispatch 2: `--views-scale 12 --views-half 26`.
   documented length. Heights and widths are at the drawing's own scale.
 - **Its plan and front view are the TF X** (the drawing's main subject): its dihedral tailplane is
   drawn flat for the Mk I, and its front view, drawn on the wheels, gives no heights (the side view
-  does).
+  does). Its plan's nose is the TF X's thimble radome too: since 2026-12-05 the reference has the Mk
+  IF's round nose instead (The nose, above).
 - **Checked** by laying the three traced views back over the reference (`reference-over-sources.png`):
   the outlines agree. Photos of No. 252 Squadron's Mk IFs [15][16][17] back up the shape (the flat
   tailplane, the cupola, no radar).
@@ -192,7 +304,7 @@ ft per u. For dispatch 2: `--views-scale 12 --views-half 26`.
 | spinner | Engine (left), Engine2 (right) | ±6.84 ± 0.5 | 14.25 to 15.9 | -1.24 to -0.24 | |
 | cowling | Engine, Engine2 | ±6.84 ± 1.71 (5.13 to 8.56) | 10.34 to 14.25 | -2.42 to 1.01 | the Hercules face in front, gills at the back (y 11.84 to 10.34) |
 | nacelle | Engine, Engine2 | 5.13 to 8.66 | 3.8 to 10.34 | -2.98 to 1.16 | the fairing over the wing narrows to a point at y 3.61 (plan); the gear bay under it ends rounded at y 3.9 |
-| nose | Fuselage | ±1.16 | 12.4 to 15.82 | -1.92 to 0.43 | a round nose cap (Ø 2.35, the cannon ports under it), rising aft to the windscreen (top 1.56 at y 12.4) |
+| nose | Fuselage | ±1.18 | 12.4 to 14.2 | -2.2 to 1.0 | a round nose cap (2.2 u deep at its joint, y 13.15; the cannon ports under it), its tip about level with the cowlings' fronts; it was 12.4 to 15.82, the TF X's radome, until 2026-12-05 (The nose) |
 | forward fuselage | Fuselage | ±1.82 | 4.3 to 12.4 | -2.70 to 1.73 | |
 | canopy | Cockpit | ±0.9 | 5.69 to 11.2 | 1.73 to 2.75 | glass; the windscreen slopes from y 11.2 (z 1.61) to 10.4 |
 | centre fuselage | Fuselage | ±1.82 | -4.0 to 4.3 | -2.67 → -1.87 to 2.55 | the belly rises aft |
@@ -263,3 +375,7 @@ light outboard of them.
 20. [Aviastar: Bristol Beaufighter](http://www.aviastar.org/air/england/bristol_beaufighter.php) (its three-view; the gun places read from its front view)
 21. [W3Schools: British Standard colours (BS 381C)](https://www.w3schools.com/colors/colors_british.asp) (approximate screen values)
 22. [Weapons and Warfare: the Beaufighter](https://weaponsandwarfare.com/?p=20153) (seen only as a search result: the pre-production aircraft's bullet-proof windscreen and armoured bulkhead)
+23. Wikimedia Commons, the Mk Ic at the National Museum of the USAF: [2017, front three-quarters (CC BY-SA 4.0)](https://commons.wikimedia.org/wiki/File:2017-12-07_15-18-47.D200.Wright-Patterson_USAF_Musem.4.hdr.jpg); 2009, [from ahead](https://commons.wikimedia.org/wiki/File:Bristol_Beaufighter_Mk.1c_Front_Airpower_NMUSAF_25Sep09_(14599818535).jpg) and [the left front](https://commons.wikimedia.org/wiki/File:Bristol_Beaufighter_Mk.1c_LFront_Airpower_NMUSAF_25Sep09_(14597872904).jpg) (the nose's shape)
+24. [Wikimedia Commons: Mk Ic 'Night Mare', RAAF A19-43, cn T5049, 2022 (CC BY-SA 4.0)](https://commons.wikimedia.org/wiki/File:Bristol_156_Beaufighter_Mk.Ic_%27Night_Mare%27_(RAAF_sn_A19-43,_cn_T5049)_(5-19-2022).jpg)
+25. [Wikimedia Commons: an RAAF Mk IC in flight, 1944 (CC BY-SA 3.0)](https://commons.wikimedia.org/wiki/File:Bristol_Beaufighter_Mk.IC_1944.jpg)
+26. [Wikimedia Commons: a Beaufighter nose section, mark unknown](https://commons.wikimedia.org/wiki/File:Nose_of_Bristol_156_Beaufighter_(ID_unknown)_(50454414347).jpg) (the round cap from the side)

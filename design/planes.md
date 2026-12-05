@@ -433,6 +433,68 @@ Their game values (from the scale):
     its research placed it; the nose bands as built (24 in; the P-38F's gondola nose cone, its front
     24 in). White {236, 236, 232}, the UK bands'. The F4F-4's hub kept at 0.7 u.
 
+### The UK's fighters of 1940-42 (#246)
+
+The owner approved them on 2026-12-04; each plane's research, sources and decisions are in
+`design/planes/<id>.md`. They become the UK line's steps 6 to 8 on the hangar's 1940-42 page when
+the main session puts them in the line (`kUkLine`).
+
+| | Bristol Beaufighter IF (`beaufighter1`) | Hawker Hurricane IIc (`hurricane2c`) | Supermarine Spitfire Vb (`spitfire5b`) |
+|---|---|---|---|
+| Nation, line step | UK, 6 (a twin you fly) | UK, 7 | UK, 8 |
+| In service | 1940 (the first deliveries in July and August 1940 [104][106]), flown as the day fighter without radar, as No. 252 Squadron flew it | 1941 (its data sheet of August 1941 [111]) | 1941 (A&AEE tried W3134 in June 1941 [117][118]) |
+| Top speed | 323 mph at 15,000 ft [106][107] | 327 mph at 20,000 ft (RAE [112]) | 371 mph at 20,100 ft [117] |
+| Climb | 1,850 ft/min [107] | 2,490 ft/min (RAE, at sea level [112]) | 3,250 ft/min at 15,200 ft [117] |
+| Stall | 78 mph, with its flaps (est., the TF X's 80 mph [108] at the IF's weight) | 71 mph, with its flaps (est., the pilot's notes' 80 mph clean [113] less the game's 11%) | 65 mph, with its flaps (est., the pilot's notes' 64 mph [48] at the Vb's weight) |
+| Full circle (real) | 24 s (est.) | 18 s (est.) | 17 s (est.) |
+| Endurance | 6.4 h (est., 1,170 mi at 182 mph [105]) | 2.2 h (est., 460 mi at 212 mph [111]) | 1.5 h (est., the Mk I's fuel and range [120]) |
+| Engines | 2 | 1 | 1 |
+| Guns | 4 × 20 mm Hispano in the nose, 60-round drums [104][106], about 650 rounds/min (est. [109]); 6 × Browning .303 in the wings, four starboard and two port [104][105], 1,150 rounds/min [49], 1,000 rounds each (est.); no rear gun | 4 × 20 mm Hispano Mk II in the wings, 90 rounds each [111], 650 rounds/min (est. [109]) | 2 × 20 mm Hispano, 60-round drums, 650 rounds/min (est.), and 4 × Browning .303, 350 rounds each [120][122], 1,150 rounds/min [49] |
+| Bombs | none (an upgrade) | none (an upgrade) | none (an upgrade) |
+| Flaps | from the factory [104] | from the factory | from the factory |
+| Colours | Dark Earth and Dark Green over Sky [110], red, white and blue bands round the fuselage | Ocean Grey and Dark Green over Medium Sea Grey (the Day Fighter Scheme from August 1941 [114][121]), the bands | the same, the bands (no Sky band) |
+
+Their game values (from the scale):
+
+| | Beaufighter IF | Hurricane IIc | Spitfire Vb |
+|---|---|---|---|
+| Top speed (u/s) | 207 | 210 | 238 |
+| Best climb (u/s) | 11.8 | 15.8 | 20.7 |
+| Stall (u/s) | 50 | 46 | 42 |
+| Turn rate at best turn speed | 67°/s | 89°/s | 94°/s |
+| Tank at full throttle | 1,707 s | 587 s | 400 s |
+
+- **Guns as four entries** (the owner's rule, #250), the hangar counting the barrels: the
+  Beaufighter's cannon as two pairs (1,300 rounds/min and 120 rounds a pair, ±1.13 u) and its
+  Brownings as a four (4,600 rounds/min, 4,000 rounds, +13.74 u) and a two (2,300, 2,000, -13.36 u);
+  the IIc's cannon one an entry (±4.7 and ±6.3 u); the Vb's cannon one an entry (±5.2 u) and its
+  Brownings as pairs (±8.7 u).
+- **Hit size and HP:** the Beaufighter by its area against the P-36A (owner, C1): `size` 1.5, each
+  wing 60, fuselage 90, tail 45 (a fighter's times 1.5), each engine 40; the IIc and Vb 1.0 and a
+  fighter's HP. The game's red spinners on all three (C8).
+- **The models,** at exactly 1.3 ft per u: the Beaufighter 44.5 × 31.8 u and the IIc 30.8 × 24.5 u,
+  each two sprite cells wide; the Vb 28.3 × 23.0 u. The IIc is built on the Hurricane I's model and
+  the Vb on the Spitfire I's.
+- **The paint**, picked from pictures (owner, 2026-12-05, row a of
+  `out/agents/plane/paint-<id>.png`): the Beaufighter in the 1940 camouflage of the Hurricane I and
+  Spitfire I (owner, Z1), Dark Earth {116, 95, 70} and Dark Green {72, 72, 55} over Sky {187, 201,
+  165}; the IIc and Vb in the 1941 Day Fighter Scheme, Ocean Grey and Dark Green over Medium Sea Grey
+  {142, 155, 156} (BS 381C 637 [116]), with **one Ocean Grey for both, {97, 106, 110}** (the Vb
+  research's bluer screen match; not a BS 381C colour; the IIc research's {109, 113, 105} [115] read too
+  close to the German grey-greens); each with the UK's **red, white and blue bands** round the rear
+  fuselage (1.2 u each, from y -4.0, -2.6 and -2.8). No national markings.
+- **The Beaufighter's nose** is the Mk IF's round cap, its tip about level with the cowlings' fronts
+  (y 14.2): the traced plan's nose, out past the spinners, was the TF X's radome (`beaufighter1.md`,
+  The nose, 2026-12-05).
+- **The Spitfire I's wing lowered** (owner, C7): its reference drawing put the wing 0.6 u too high
+  (the root fillet's line taken for the wing's top); NACA's front view [119] puts it 0.6 u lower across
+  the whole span, its root's underside at the fuselage's bottom. The Spitfire I's model has it now
+  (`spitfire1.md`, The wing lowered); its hit zones and damage diagram, both from above, are
+  unchanged. It keeps its `20 MM CANNON (MK IB)` upgrade (V2).
+- **Still to come (the main session's):** the IIc's guns upgrade, `2 x 40 MM CANNON (IID)`, needs a
+  40 mm calibre (its fit in `hurricane2c.md`); one engine out halving the Beaufighter's power, and
+  its two engine needles; the three in the UK's line.
+
 ### Damage (`flight.md`, Damage, per plane)
 
 - **Fighters:** engine 40, each wing 40, fuselage 60, tail 30 HP (enemies'
@@ -749,6 +811,25 @@ open list for the other nations and the later eras.
 101. [Wikipedia: Lockheed P-38 Lightning](https://en.wikipedia.org/wiki/Lockheed_P-38_Lightning) (its armament and rates)
 102. [Wikipedia: M2 Browning](https://en.wikipedia.org/wiki/M2_Browning) (the AN/M2 aircraft gun: 750-850 rounds a minute)
 103. [AAF Official Summary of Characteristics, P-40E, via WWII Aircraft Performance (archived)](https://web.archive.org/web/20231202054516/http://www.wwiiaircraftperformance.org/P-40/P-40E_Official_Summary_of_Characteristics.jpg)
+104. [Wikipedia: Bristol Beaufighter](https://en.wikipedia.org/wiki/Bristol_Beaufighter)
+105. [HistoryOfWar: Bristol Beaufighter, variants and stats](https://www.historyofwar.org/articles/weapons_beaufighter_variants.html)
+106. [Aviation of World War II: Bristol Beaufighter Mk IF](https://airpages.ru/eng/uk/boif.shtml)
+107. [Pilotfriend: Bristol Beaufighter](https://pilotfriend.com/photo_albums/timeline/ww2/Bristol%20Beaufighter.htm) (the Mk IF figures)
+108. [211 Squadron: Bristol Beaufighter](http://www.211squadron.org/bristol_beaufighter.html) (the TF X's stalling speeds and weights)
+109. [Wikipedia: Hispano-Suiza HS.404](https://en.wikipedia.org/wiki/Hispano-Suiza_HS.404) (the 60-round drum; 600-750 rounds/min)
+110. IWM photographs of No. 252 Squadron's Mk IFs on Wikimedia Commons: [CH 2736](https://commons.wikimedia.org/wiki/File:Aircraft_of_the_Royal_Air_Force_1939-1945-_Bristol_Beaufighter._CH2736.jpg), [CH 2739](https://commons.wikimedia.org/wiki/File:Aircraft_of_the_Royal_Air_Force_1939-1945-_Bristol_Beaufighter._CH2739.jpg)
+111. [Air Ministry data sheet, Hurricane IIC, Merlin XX (6.8.41), via WWII Aircraft Performance](http://www.wwiiaircraftperformance.org/hurricane/Hurricane-IIC-ADS.jpg)
+112. [RAE chart, Hurricane IIc at 7,560 lb, speed and climb against height (4.12.41)](http://www.wwiiaircraftperformance.org/hurricane/hurricane-IIc-raechart-level.jpg)
+113. [Pilot's Notes, Hurricane IIA, IIB, IIC, IID and IV (AP 1564B), via Aviation of WWII](https://airpages.ru/eng/uk/hur_08.shtml) (the stalling speeds)
+114. [Air of Authority: RAF camouflage and markings (AP 2656)](https://www.rafweb.org/Squadrons/Sqn%20Markings/sqn_codes2.htm) (the day fighters' Dark Green and Ocean Grey over Medium Sea Grey)
+115. [Scalemates: Humbrol 106 Ocean Grey](https://www.scalemates.com/colors/humbrol--652/106-ocean-grey-enamel-matt--88) (a paint maker's match)
+116. [W3Schools: British Standard (BS 381C) colours](https://www.w3schools.com/colors/colors_british.asp) (approximate screen values)
+117. [A&AEE: Spitfire Mk VB W.3134, brief performance trials, 18 June 1941 (archived)](https://web.archive.org/web/2021/http://www.spitfireperformance.com/w3134.html)
+118. [Air Ministry: Aircraft Types, Spitfire V, Merlin 45, July 1941, via WWII Aircraft Performance](https://web.archive.org/web/2021id_/http://www.wwiiaircraftperformance.org/Spitfire_V_Merlin_45_July1941)
+119. [NACA WR L-334: Measurements of the flying qualities of a Supermarine Spitfire VA airplane (1942)](https://ntrs.nasa.gov/citations/19930092582) (its three-view with the front view, and photographs)
+120. [Wikipedia: Supermarine Spitfire variants: specifications, performance and armament](https://en.wikipedia.org/wiki/Supermarine_Spitfire_variants:_specifications,_performance_and_armament)
+121. [Dinger's Aviation Pages: Spitfire markings and camouflage](https://www.dingeraviation.net/spitfire/spitmark.htm)
+122. [HistoryOfWar: Supermarine Spitfire, the gun wings](https://www.historyofwar.org/articles/weapons_spitfire_wings.html)
 
 ## The secret plane: F-22A Raptor
 
