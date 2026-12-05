@@ -15,7 +15,9 @@ struct Rules;
 // call_after_s after it set out can be followed by the next when a player calls it. Each wave
 // brings 1 + n/2 fighters in from the north, east or west, out_u from the player and near their
 // height. At most max_alive are in the air; the rest of a wave waits for a place. Their fighters
-// grow with the waves up the enemy's aircraft tree (design/aircraft_tree.md). Every raid_every-th
+// grow with the waves up the enemy's aircraft tree (design/aircraft_tree.md); an attack plane among
+// them (the Ju 87D) makes for your base until provoked, and counts as a bomber reaching it
+// (design/flight.md, Enemy attack planes). Every raid_every-th
 // wave also brings a formation of bombers for your base, with escorts from the second; neither
 // counts toward max_alive (design/flight.md, Bombers).
 
@@ -86,7 +88,7 @@ struct WaveState {
     int waiting = 0;      // planes of the waves so far still to arrive
     int kills = 0;
     int raids = 0;   // raids so far
-    int through = 0; // bombers that reached your base
+    int through = 0; // bombers (and attack planes) that reached your base
 
     friend constexpr bool operator==(const WaveState&, const WaveState&) = default;
 };
@@ -99,6 +101,13 @@ struct WaveState {
 // within what it can fly: what waves and the training range send.
 void spawn_fighter(World& w, const Rules& rules, PlaneId type, Style style, Skill skill, float x,
                    float y, float z, float heading_deg);
+
+// A wave's fighter (spawn_fighter): an attack plane (PlaneType::attacker) makes for your base at
+// the speed it arrives at, climbing or diving to its run height (ai.attack_height_u), until
+// provoked (Duty::Attack; design/flight.md, Enemy attack planes); any other hunts. Only the waves
+// send attack planes on their run: the training range and raids' escorts use spawn_fighter.
+void spawn_wave_fighter(World& w, const Rules& rules, PlaneId type, Style style, Skill skill,
+                        float x, float y, float z, float heading_deg);
 
 // A formation of `count` bombers flying `heading_deg` from (x, y) at height z, with an escort of
 // each type in `escorts`.
@@ -118,8 +127,8 @@ void update_waves(World& w, const Rules& rules, bool called = false);
 // True once the next wave can be called: the last one is still up, call_after_s after it set out.
 [[nodiscard]] bool can_call_wave(const World& w, const Rules& rules) noexcept;
 
-// Enemy wave fighters in the air and not going down: what max_alive limits (not bombers or their
-// escorts).
+// Enemy wave fighters in the air and not going down, attack planes on their run included: what
+// max_alive limits (not bombers or their escorts).
 [[nodiscard]] int enemies_alive(const World& w) noexcept;
 
 } // namespace wof

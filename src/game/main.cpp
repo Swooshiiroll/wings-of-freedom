@@ -1086,6 +1086,7 @@ void draw_pilot_labels(SDL_Renderer* r, const ViewXf& xf, const World& world,
         const char* who = p.duty == Duty::Bomb     ? "bomber"
                           : p.duty == Duty::Escort ? "escort"
                           : p.duty == Duty::Cover  ? "your escort"
+                          : p.duty == Duty::Attack ? "attack plane"
                                                    : style_name(p.style);
         const std::string text = format("%s: %s", who, phase_name(p.doing));
         draw_text_block(r, std::round(at.x - static_cast<float>(text.size()) * kGlyph * 0.5f),

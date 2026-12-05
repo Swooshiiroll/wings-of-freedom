@@ -26,7 +26,7 @@ struct IntKey {
 };
 
 // Every value, in the file's order. The int ranges match validate(GroundParams&).
-constexpr std::array<FloatKey, 205> kFloats = {{
+constexpr std::array<FloatKey, 207> kFloats = {{
     {"Camera: how far ahead it looks (u), and how fast that swings round after a turn (per s)",
      "camera.lead_u", [](Tuning& t) -> float& { return t.camera.lead_u; }, 0.0f, 400.0f},
     {nullptr, "camera.lead_ease", [](Tuning& t) -> float& { return t.camera.lead_ease; }, 0.1f,
@@ -435,6 +435,13 @@ constexpr std::array<FloatKey, 205> kFloats = {{
      30000.0f},
     {nullptr, "ai.escort_return_u", [](Tuning& t) -> float& { return t.rules.ai.escort_return_u; },
      0.0f, 30000.0f},
+    {"Attack planes: an enemy's on its run to your base breaks off to fight a player or escort "
+     "within this (u), or once your rounds hit it; it flies its run at this height (u, 200 is "
+     "10,000 ft)",
+     "ai.attack_break_u", [](Tuning& t) -> float& { return t.rules.ai.attack_break_u; }, 0.0f,
+     30000.0f},
+    {nullptr, "ai.attack_height_u", [](Tuning& t) -> float& { return t.rules.ai.attack_height_u; },
+     20.0f, 2000.0f},
     {"Flak: guns spread round their group's middle (u); sites between these far beyond the front "
      "line (u); a gun's size for strafing and bombs (u); heavy bursts scatter this (u), plus this "
      "per u of your height",

@@ -109,6 +109,7 @@ struct World {
     std::vector<Target> targets; // practice targets
     std::vector<Event> events;   // what happened in the last tick
     std::vector<Pilot> pilots;   // the enemy planes' AI pilots
+    std::vector<Crew> crews;     // players' planes' gunners, by body (a pilot keeps its own)
     WaveState waves;             // when enemies arrive, and the kill count
     FlakField flak;              // the enemy's guns on the ground
     BaseState base;              // the runway, the SOS and the escort (design/base.md)

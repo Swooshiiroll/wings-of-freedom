@@ -47,6 +47,8 @@ enum class Duty : std::uint8_t {
     Bomb,   // a bomber making for your base
     Escort, // a fighter guarding bombers
     Cover,  // your escort after an SOS, on your side (design/base.md)
+    Attack, // a wave's attack plane (the Ju 87D) making for your base until provoked; then it
+            // hunts for good (design/flight.md, Enemy attack planes)
 };
 
 // Whose side a plane is on: a player's (no AI pilot), a player's escort, or the enemy.
@@ -56,6 +58,9 @@ enum class Team : std::uint8_t { Player, Escort, Enemy };
 // Whether `shooter`'s fire passes harmlessly by `body`: your escort can't hurt you or itself, and
 // your own fire passes through it (design/base.md).
 [[nodiscard]] bool spared(const World& w, int shooter, int body) noexcept;
+// Whether bodies `a` and `b` are on opposite sides: the enemy's against the players' and their
+// escorts'. Gunners fire only at the other side.
+[[nodiscard]] bool opposed(const World& w, int a, int b) noexcept;
 [[nodiscard]] const char* phase_name(Phase p) noexcept;
 
 // The pilots' numbers (tuning.txt `ai.*`), all (start) values.
@@ -79,6 +84,10 @@ struct AiParams {
     float extend_s = 1.5f;           // flies clear this long after a pass
     float escort_break_u = 600.0f;   // escorts fight you within this of their bombers
     float escort_return_u = 1200.0f; // and go back to them beyond this
+    float attack_break_u = 350.0f;   // an attack plane breaks off its run for a player or escort
+                                     // this close (or when hit)
+    float attack_height_u = 200.0f;  // and flies its run at this height: 10,000 ft, the Ju 87's
+                                     // approach before its dive (design/planes/ju87d.md)
 
     friend constexpr bool operator==(const AiParams&, const AiParams&) = default;
 };
@@ -89,6 +98,9 @@ struct Skill {
     float reaction_s = 0.5f;    // between looks at its target
 };
 [[nodiscard]] Skill skill_of(const AiParams& p, int wave) noexcept;
+// How well a player's rear gunner aims, whatever the wave or settings: halfway between the
+// enemy's first and best aim, and the same for reaction (design/flight.md, Your rear gunner).
+[[nodiscard]] Skill gunner_skill(const AiParams& p) noexcept;
 
 // One enemy pilot.
 struct Pilot {
@@ -97,12 +109,12 @@ struct Pilot {
     Duty duty = Duty::Hunt;
     int raid = 0;                 // a bomber's or escort's raid
     float course_deg = 180.0f;    // a bomber's heading, held
-    float height_u = 0.0f;        // and height
-    float cruise_u_s = 0.0f;      // and speed (escorts keep station at it)
+    float height_u = 0.0f;        // and height (an attack plane's on its run too)
+    float cruise_u_s = 0.0f;      // and speed (escorts keep station at it; attack planes run at it)
     float station_right_u = 0.0f; // an escort's place, from the formation
     float station_ahead_u = 0.0f;
     bool engaged = false; // an escort that has broken off to fight
-    bool through = false; // a bomber counted as reaching your base
+    bool through = false; // a bomber or attack plane counted as reaching your base
     std::array<GunnerState, kGunners> gunners{};
     Style style = Style::Turn;
     Phase phase = Phase::Pursue; // its style's own step
@@ -140,5 +152,10 @@ struct Pilot {
 // What the pilot asks of its plane this tick.
 [[nodiscard]] InputCommand ai_command(Pilot& p, const World& world, const Rules& rules,
                                       Rng& rng) noexcept;
+
+// After a tick's moves and hits: an attack plane on its run that a player's or an escort's round
+// hit this tick (not a bomb's blast), or with a player or escort within attack_break_u of it, is
+// provoked: it breaks off for good and hunts like any wave fighter.
+void provoke_attackers(World& w, const Rules& rules) noexcept;
 
 } // namespace wof

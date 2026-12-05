@@ -66,8 +66,9 @@ struct Tuning {
 // (look.bomb_px). 28: bomb craters stay for the sortie (look.crater_max). 29 and 30 are the crash
 // sites', on their own branches. 31: long lines of planes (price.step_growth). 32: the fighters of
 // 1940-42 (#246): the enemy climbs its line every 3 waves (wave.tier_every), dive brakes
-// (flight.dive_brake_*), the rear gunner's price (price.gunner) and the 40 mm calibre
-// (calibre.cannon40.*).
+// (flight.dive_brake_*), the rear gunner's price (price.gunner), the 40 mm calibre
+// (calibre.cannon40.*), and enemy attack planes, which break off their run to fight within
+// ai.attack_break_u and fly it at ai.attack_height_u.
 inline constexpr int kTuningFormat = 32;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from

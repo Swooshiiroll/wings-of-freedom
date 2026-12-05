@@ -356,3 +356,262 @@ TEST_CASE("The ai and wave numbers are in the tuning file") {
     CHECK(from_tuning(to_tuning(t), back, errors));
     CHECK(back == t);
 }
+
+// --- Enemy attack planes (design/flight.md, Enemy attack planes) ---
+
+namespace {
+
+constexpr float kBaseX = static_cast<float>(kMapWidthU) * 0.5f;
+
+// You (a P-26A) at (x, y), and a wave's Ju 87D on its run from (ax, ay) heading `heading`, coming
+// in at height `az`.
+World attack_world(const Rules& r, float x, float y, float ax, float ay, float heading = 0.0f,
+                   float az = 200.0f) {
+    World w;
+    Body me = new_plane(r, PlaneId::P26A, x, y, 0.0f);
+    me.z = 200.0f;
+    w.bodies.push_back(me);
+    spawn_wave_fighter(w, r, PlaneId::Ju87D, Style::Turn, skill_of(r.ai, 5), ax, ay, az, heading);
+    return w;
+}
+
+// Your round, or another plane's (`owner`), striking body `body` this tick.
+void strike(World& w, std::size_t body, int owner) {
+    Round round;
+    const Body& b = w.bodies[body];
+    round.x = b.x;
+    round.y = b.y - 4.0f;
+    round.z = b.z;
+    round.vy = 500.0f + b.speed_u_s;
+    round.life_s = 0.5f;
+    round.owner = owner;
+    w.rounds.push_back(round);
+}
+
+float to_base(const Body& b) {
+    return std::hypot(kBaseX - b.x, b.y);
+}
+
+} // namespace
+
+TEST_CASE("A wave's Ju 87D makes for your base at its run height and the speed it came in at") {
+    Rules r = quiet_rules();
+    CHECK(r.ai.attack_height_u == doctest::Approx(200.0f)); // 10,000 ft
+    // Coming in below its run height, and above it: it climbs or dives to it on the way.
+    for (const float from : {120.0f, 320.0f}) {
+        CAPTURE(from);
+        World w = attack_world(r, 2000.0f, 20000.0f, 20000.0f, 20000.0f, 0.0f, from);
+        REQUIRE(w.pilots.size() == 1u);
+        const Pilot& p = w.pilots[0];
+        const Body& b = w.bodies[1];
+        CHECK(p.duty == Duty::Attack);
+        CHECK(b.z == doctest::Approx(from));
+        CHECK(p.height_u == doctest::Approx(r.ai.attack_height_u));
+        CHECK(p.cruise_u_s == doctest::Approx(plane_of(r, b).flight.max_level_u_s * 0.8f));
+        CHECK(enemies_alive(w) == 1); // one of its wave's places
+        const float start = to_base(b);
+        float slowest = b.speed_u_s;
+        for (int i = 0; i < 60 * kTicksPerSecond; ++i) {
+            run(w, r, kTickSeconds);
+            slowest = std::min(slowest, b.speed_u_s);
+        }
+        CHECK(p.duty == Duty::Attack);
+        CHECK(p.doing == Phase::Course);
+        const float bearing = std::atan2(kBaseX - b.x, -b.y) * 57.2958f;
+        CHECK(std::abs(std::remainder(b.heading_deg - bearing, 360.0f)) < 3.0f);
+        CHECK(std::abs(b.z - r.ai.attack_height_u) < 5.0f);
+        CHECK(std::abs(b.speed_u_s - p.cruise_u_s) < 3.0f);
+        CHECK(slowest > p.cruise_u_s * 0.8f); // a climb never slows it much
+        CHECK(start - to_base(b) > p.cruise_u_s * 50.0f);
+    }
+    // The run height and the provoking range are tuning values.
+    Tuning t;
+    std::string errors;
+    CHECK(from_tuning("ai.attack_height_u = 300\nai.attack_break_u = 500\n", t, errors));
+    CHECK(t.rules.ai.attack_break_u == doctest::Approx(500.0f));
+    r.ai.attack_height_u = t.rules.ai.attack_height_u;
+    World w = attack_world(r, 2000.0f, 20000.0f, 20000.0f, 20000.0f);
+    CHECK(w.pilots[0].height_u == doctest::Approx(300.0f));
+}
+
+TEST_CASE("A Ju 87D that reaches your base counts as a bomber through") {
+    const Rules r = quiet_rules();
+    World w = attack_world(r, 3000.0f, 10000.0f, kBaseX + 200.0f, 500.0f, 180.0f);
+    w.base.closed_s = 100.0f;
+    int reached = 0;
+    float closed_before = 0.0f;
+    float closed_after = 0.0f;
+    for (int i = 0; i < 30 * kTicksPerSecond && w.waves.through == 0; ++i) {
+        const float before = w.base.closed_s;
+        run(w, r, kTickSeconds);
+        for (const Event& e : w.events) {
+            if (e.kind == EventKind::BomberThrough) {
+                ++reached;
+                CHECK(e.who == 1);
+                closed_before = before;
+                closed_after = w.base.closed_s;
+            }
+        }
+    }
+    CHECK(reached == 1);
+    CHECK(w.waves.through == 1);
+    CHECK(w.bodies[1].outcome == Outcome::ReturnedHome);
+    CHECK(w.pilots[0].through);
+    // A closed runway stays closed longer, as for a bomber.
+    CHECK(closed_after == doctest::Approx(closed_before - kTickSeconds + r.base.bomber_delay_s));
+    CHECK_FALSE(wave_up(w)); // gone
+    run(w, r, 1.0f);
+    CHECK(w.waves.through == 1); // counted once
+}
+
+TEST_CASE("Hit by you or your escort, a Ju 87D breaks off for good and hunts") {
+    const Rules r = quiet_rules();
+    {
+        World w = attack_world(r, kBaseX, 12000.0f, kBaseX + 2000.0f, 8000.0f, 180.0f);
+        strike(w, 1, 0);
+        run(w, r, kTickSeconds);
+        CHECK(w.pilots[0].duty == Duty::Hunt);
+        // Far from you, it never goes back to its run: it comes for you.
+        const auto apart = [&w] {
+            return std::hypot(w.bodies[1].x - w.bodies[0].x, w.bodies[1].y - w.bodies[0].y);
+        };
+        const float start = apart();
+        bool on_course = false;
+        float nearest = start;
+        for (int i = 0; i < 45 * kTicksPerSecond; ++i) {
+            run(w, r, kTickSeconds);
+            on_course = on_course || w.pilots[0].doing == Phase::Course;
+            nearest = std::min(nearest, apart());
+        }
+        CHECK(w.pilots[0].duty == Duty::Hunt);
+        CHECK_FALSE(on_course);
+        CHECK(w.pilots[0].target == 0);
+        CHECK(nearest < r.ai.dogfight_u);
+        CHECK(w.waves.through == 0);
+    }
+    {
+        // Your escort's round.
+        World w = attack_world(r, kBaseX, 12000.0f, kBaseX + 2000.0f, 8000.0f, 180.0f);
+        Body escort = new_plane(r, PlaneId::P36A, kBaseX - 3000.0f, 12000.0f, 0.0f);
+        escort.z = 200.0f;
+        w.bodies.push_back(escort);
+        Pilot cover = new_pilot(2, Style::Turn, Skill{}, w.rng);
+        cover.friendly = true;
+        cover.duty = Duty::Cover;
+        w.pilots.push_back(cover);
+        strike(w, 1, 2);
+        run(w, r, kTickSeconds);
+        CHECK(w.pilots[0].duty == Duty::Hunt);
+    }
+    {
+        // Flak's, or another enemy's, don't provoke it.
+        World w = attack_world(r, kBaseX, 12000.0f, kBaseX + 2000.0f, 8000.0f, 180.0f);
+        spawn_fighter(w, r, PlaneId::He51B, Style::Turn, Skill{}, kBaseX + 6000.0f, 15000.0f,
+                      200.0f, 0.0f);
+        strike(w, 1, -1);
+        strike(w, 1, 2);
+        run(w, r, kTickSeconds);
+        CHECK(std::count_if(w.events.begin(), w.events.end(), [](const Event& e) {
+                  return e.kind == EventKind::RoundHitPlane && e.who == 1;
+              }) == 2);
+        CHECK(w.pilots[0].duty == Duty::Attack);
+    }
+    {
+        // Only rounds: your bomb's blast catching it doesn't (owner, 2026-12-05).
+        World w = attack_world(r, kBaseX, 12000.0f, kBaseX + 2000.0f, 8000.0f, 180.0f);
+        const Body& b = w.bodies[1];
+        w.events = {Event{EventKind::BlastHitPlane, 1, 0, b.x, b.y, b.z, 10.0f}};
+        provoke_attackers(w, r);
+        CHECK(w.pilots[0].duty == Duty::Attack);
+        w.events = {Event{EventKind::RoundHitPlane, 1, 0, b.x, b.y, b.z, 1.0f}};
+        provoke_attackers(w, r);
+        CHECK(w.pilots[0].duty == Duty::Hunt);
+    }
+}
+
+TEST_CASE("A player or escort coming close provokes a Ju 87D; an enemy doesn't") {
+    const Rules r = quiet_rules();
+    const float inside = r.ai.attack_break_u - 20.0f;
+    const float outside = r.ai.attack_break_u + 20.0f;
+    for (const float d : {inside, outside}) {
+        World w = attack_world(r, kBaseX + 2000.0f + d, 8000.0f, kBaseX + 2000.0f, 8000.0f, 180.0f);
+        run(w, r, kTickSeconds);
+        CHECK((w.pilots[0].duty == Duty::Hunt) == (d < r.ai.attack_break_u));
+    }
+    {
+        // Your escort.
+        World w = attack_world(r, 2000.0f, 20000.0f, kBaseX + 2000.0f, 8000.0f, 180.0f);
+        Body escort = new_plane(r, PlaneId::P36A, kBaseX + 2000.0f + inside, 8000.0f, 0.0f);
+        escort.z = 200.0f;
+        w.bodies.push_back(escort);
+        Pilot cover = new_pilot(2, Style::Turn, Skill{}, w.rng);
+        cover.friendly = true;
+        cover.duty = Duty::Cover;
+        w.pilots.push_back(cover);
+        run(w, r, kTickSeconds);
+        CHECK(w.pilots[0].duty == Duty::Hunt);
+    }
+    {
+        // An enemy fighter alongside.
+        World w = attack_world(r, 2000.0f, 20000.0f, kBaseX + 2000.0f, 8000.0f, 180.0f);
+        spawn_fighter(w, r, PlaneId::He51B, Style::Turn, Skill{}, kBaseX + 2000.0f + inside,
+                      8000.0f, 300.0f, 180.0f);
+        run(w, r, kTickSeconds);
+        CHECK(w.pilots[0].duty == Duty::Attack);
+    }
+}
+
+TEST_CASE("Shooting down a Ju 87D is worth a bomber's 250 points, and counts as a bomber") {
+    const ScoreParams p;
+    CHECK(kill_points(plane_type(PlaneId::Ju87D), p) == 250);
+    CHECK(kill_points(plane_type(PlaneId::He111B2), p) == 250);
+    CHECK(kill_points(plane_type(PlaneId::Bf110C), p) == 100);
+    CHECK(kill_points(plane_type(PlaneId::Bf109E3), p) == 100);
+
+    const Rules r = quiet_rules();
+    World w = attack_world(r, 2000.0f, 20000.0f, kBaseX, 8000.0f);
+    spawn_wave_fighter(w, r, PlaneId::Ju87D, Style::Turn, Skill{}, kBaseX + 500.0f, 8000.0f, 250.0f,
+                       0.0f);
+    spawn_wave_fighter(w, r, PlaneId::Ju87D, Style::Turn, Skill{}, kBaseX + 1000.0f, 8000.0f,
+                       250.0f, 0.0f);
+    RunScore s;
+    const auto down = [&](int who, int by) {
+        w.events = {Event{EventKind::EnemyDown, who, by, 0.0f, 0.0f, 0.0f, 0.0f}};
+        score_tick(s, w, r.score, kTickSeconds);
+    };
+    down(1, 0);
+    CHECK(s.points == 250);
+    down(2, 0); // the chain's second: x1.5
+    CHECK(s.points == 250 + 375);
+    down(3, 4); // your escort's: half, outside the chain
+    CHECK(s.points == 250 + 375 + 125);
+    CHECK(s.chain == 2);
+    // Your two are bombers in the run's tally, as their points are (owner, 2026-12-05).
+    CHECK(s.bombers == 2);
+    CHECK(s.fighters == 0);
+    RunTally tally;
+    add_sortie(tally, s, Payout{});
+    CHECK(tally.bombers == 2);
+    CHECK(tally.fighters == 0);
+    // A fighter's kill still counts as a fighter.
+    RunScore f;
+    score_kill(f, plane_type(PlaneId::Bf109E3), p);
+    CHECK(f.fighters == 1);
+    CHECK(f.bombers == 0);
+}
+
+TEST_CASE("Only a wave sends a Ju 87D on its run: escorts and the range's fight as before") {
+    const Rules r = quiet_rules();
+    World w;
+    w.bodies.push_back(new_plane(r, PlaneId::P26A, 2000.0f, 2000.0f, 0.0f));
+    const std::array<PlaneId, 1> guard{PlaneId::Ju87D};
+    spawn_raid(w, r, PlaneId::Do23G, 2, guard, Skill{}, 14000.0f, 26000.0f, 200.0f, 180.0f);
+    spawn_fighter(w, r, PlaneId::Ju87D, Style::Turn, Skill{}, 8000.0f, 8000.0f, 200.0f, 0.0f);
+    REQUIRE(w.pilots.size() == 4u);
+    CHECK(w.pilots[2].duty == Duty::Escort);
+    CHECK(w.pilots[3].duty == Duty::Hunt);
+    // And a wave's other fighters hunt.
+    spawn_wave_fighter(w, r, PlaneId::Bf109E3, Style::Turn, Skill{}, 9000.0f, 9000.0f, 200.0f,
+                       0.0f);
+    CHECK(w.pilots.back().duty == Duty::Hunt);
+}
