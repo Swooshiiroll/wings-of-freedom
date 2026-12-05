@@ -1215,7 +1215,8 @@ TEST_CASE(
 
 namespace {
 // Germany's fighters of 1939-42 (#246, design/planes/<id>.md): each one's camouflage above, its
-// underside colour (RLM 65 on the 1940 Bf 109E-3, 76 on the others), and its rudder's hinge.
+// underside colour (RLM 65 on the 1940 Bf 109E-3, 76 on the others), and its rudder's hinge; one
+// set of RLM colours for all of them (owner, 2026-12-05).
 struct GermanPaint {
     ModelId id;
     Rgb8 first; // the starboard wing's inner panel
@@ -1226,10 +1227,11 @@ struct GermanPaint {
 constexpr std::array<GermanPaint, 3> kGermanFighters{
     {{ModelId::Bf109E, {76, 86, 62}, {118, 128, 104}, {146, 172, 196}, -9.27f},
      {ModelId::Bf109F, {72, 80, 76}, {112, 110, 120}, {178, 192, 198}, -9.63f},
-     {ModelId::Fw190, {72, 80, 78}, {101, 104, 108}, {124, 155, 171}, -9.62f}}};
-// RLM 04, the yellow of Germany's ID marks, as each plane's research estimates it.
+     {ModelId::Fw190, {72, 80, 76}, {112, 110, 120}, {178, 192, 198}, -9.62f}}};
+// RLM 04, the yellow of Germany's ID marks, the same on every German plane.
+constexpr Rgb8 kRlm04{232, 172, 32};
 bool yellow(Rgb8 c) {
-    return c.r > 220 && c.g > 160 && c.g < 190 && c.b < 80;
+    return c.r > 200 && c.g > 150 && c.b < 100; // any yellow, to catch one that isn't RLM 04
 }
 // A coat of the underside colour: a plate a hair thick.
 bool coat(const Block& b, Rgb8 under) {
@@ -1331,8 +1333,8 @@ TEST_CASE("Germany's fighters of 1939-42: a splinter of two colours above, their
     }
 }
 
-TEST_CASE("Germany's fighters of 1939-42 wear the yellow ID marks on the nose and the rudder only, "
-          "and the game's red spinner") {
+TEST_CASE("Germany's fighters of 1939-42 wear the yellow ID marks, the whole nose and the rudder "
+          "only, and the game's red spinner") {
     for (const GermanPaint& p : kGermanFighters) {
         CAPTURE(static_cast<int>(p.id));
         const auto m = plane_model(p.id);
@@ -1341,10 +1343,18 @@ TEST_CASE("Germany's fighters of 1939-42 wear the yellow ID marks on the nose an
         int rudder = 0;
         for (const Block& b : m) {
             spinners += b.colour == kSpinnerColour ? 1 : 0;
+            // The whole nose yellow (owner, 2026-12-05: the Bf 109F-4's and Fw 190A-3's picked from
+            // the paint pictures): every engine block but the spinner and the dark exhausts and
+            // engine face.
+            if (b.part == Part::Engine) {
+                CHECK((b.colour == kRlm04 || b.colour == kSpinnerColour ||
+                       std::max({b.colour.r, b.colour.g, b.colour.b}) < 60));
+            }
             if (!yellow(b.colour)) {
                 continue;
             }
             // Never on the wings or the body: the nose (the engine's) or behind the hinge.
+            CHECK(b.colour == kRlm04);
             const auto [back, front] = along(b);
             const bool on_nose = b.part == Part::Engine;
             const bool on_rudder = b.part == Part::Tail && front <= p.hinge + 1.0f;
@@ -1355,6 +1365,15 @@ TEST_CASE("Germany's fighters of 1939-42 wear the yellow ID marks on the nose an
         CHECK(spinners == 1);
         CHECK(nose > 0);
         CHECK(rudder > 0);
+        // From above the yellow nose shows at every heading.
+        for (int h = 0; h < 32; ++h) {
+            CAPTURE(h);
+            const Sprite s = plane(m, static_cast<float>(h) * 11.25f, 0.0f, 0.0f);
+            CHECK(std::any_of(s.block.begin(), s.block.end(), [&m](auto block) {
+                return block >= 0 && m[static_cast<std::size_t>(block)].colour == kRlm04 &&
+                       m[static_cast<std::size_t>(block)].part == Part::Engine;
+            }));
+        }
         // Flying across the screen, both show.
         for (const float heading : {90.0f, 270.0f}) {
             const Sprite s = plane(m, heading, 0.0f, 0.0f);
@@ -1371,16 +1390,6 @@ TEST_CASE("Germany's fighters of 1939-42 wear the yellow ID marks on the nose an
             CHECK(seen_nose > 0);
             CHECK(seen_rudder > 0);
         }
-    }
-    // The Bf 109E-3's whole cowling is yellow: from above it shows at every heading.
-    const auto e3 = plane_model(ModelId::Bf109E);
-    for (int h = 0; h < 32; ++h) {
-        CAPTURE(h);
-        const Sprite s = plane(e3, static_cast<float>(h) * 11.25f, 0.0f, 0.0f);
-        CHECK(std::any_of(s.block.begin(), s.block.end(), [&e3](auto block) {
-            return block >= 0 && yellow(e3[static_cast<std::size_t>(block)].colour) &&
-                   e3[static_cast<std::size_t>(block)].part == Part::Engine;
-        }));
     }
 }
 

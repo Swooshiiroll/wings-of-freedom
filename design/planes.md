@@ -271,7 +271,7 @@ line takes them when the main session switches it on.
 | Guns | 2 × MG 17 over the engine, 1,000 rounds each, and 2 × 20 mm MG FF in the wings, a 60-round drum each [66], 520 rounds/min [68] | 1 × MG 151/20 through the hub, 200 rounds, 700 rounds/min (est.) [69][71], and 2 × MG 17, 500 each [69] | 2 × MG 17 (900 each), 2 × MG 151/20 in the wing roots (250 each), 2 × MG FF outboard (60 each) [73][78][68] |
 | Bombs | none (an upgrade) | none (an upgrade) | none (an upgrade) |
 | Flaps | from the factory [65] | from the factory [67] | from the factory [73] |
-| Colours | RLM 71 and 02 over 65, mottled sides; yellow nose and rudder [79][80] | RLM 74 and 75 over 76, mottled sides; yellow lower cowling and rudder [79][81] | RLM 74 and 75 over 76, 76 sides with patches of 75; the cowling's lower third and the rudder yellow [82] |
+| Colours | RLM 71 and 02 over 65, mottled sides; yellow nose and rudder [79][80] | RLM 74 and 75 over 76, mottled sides; the whole nose yellow (the 1940 "yellow motor-nose") and the rudder [79][81] | RLM 74 and 75 over 76, 76 sides with patches of 75; the whole cowling yellow and the rudder [79][82] |
 
 The synchronised MG 17s fire 1,000 rounds/min (est.), as the game's other MG 17s.
 
@@ -298,10 +298,18 @@ Their game values (from the scale):
   A-3/U3's extra armour, SC 250. Each bomb upgrade is one 250 kg (551 lb) bomb.
 - **The models,** at exactly 1.3 ft per u, one fighter cell each: the E-3 24.9 × 21.8 u, the F-4
   25.0 × 22.55 u, the Fw 190A-3 26.5 × 22.1 u.
-- **The paint:** the period colours with Germany's real ID marks, a yellow nose and rudder (owner,
-  2026-12-04), as each plane wore them; no national insignia (no crosses, swastikas, codes or
-  numbers). Screen estimates of the RLM colours, as each plane's research gives them. Variants to
-  pick from are in each plane's paint pictures.
+- **The paint,** picked from pictures (owner, 2026-12-05, `out/agents/plane/paint-<id>.png`): the
+  period colours with Germany's ID marks, a yellow nose and rudder; no national insignia (no
+  crosses, swastikas, codes or numbers). **The Bf 109E-3** as built (row a): the whole cowling and
+  the rudder yellow, the mottled sides. **The Bf 109F-4** with the whole nose yellow (row d, the 1940
+  "yellow motor-nose", where its real 1941 marks, the lower cowling, hardly showed from above) and
+  the rudder, the mottled sides. **The Fw 190A-3** with the whole cowling yellow (row c) and the
+  rudder. The game's red spinner on all three.
+- **One set of RLM colours for every German plane** (owner, 2026-12-05; screen estimates, no source
+  gives sRGB values): 1940's RLM 71 {76, 86, 62}, 02 {118, 128, 104} and 65 {146, 172, 196}, the
+  sides' mottled 65 {124, 138, 136}; 1941-42's RLM 74 {72, 80, 76}, 75 {112, 110, 120} and 76 {178,
+  192, 198} (the Bf 109F-4's research), the sides' mottled 76 {150, 160, 164}; and the ID marks' RLM
+  04 yellow {232, 172, 32} (the Bf 109E-3's research).
 
 ### Damage (`flight.md`, Damage, per plane)
 
