@@ -37,7 +37,8 @@
 //     --auto-target M developer tool: auto-targeting off, slight or hard (else settings.txt)
 //     --wave N        developer tool: the first wave is wave N
 //     --fire, --bomb  developer tool: with --shot, hold the guns or the bomb release throughout
-//     --sprite-sheet F  developer tool: save every baked pose of your fighter to F (PNG) and exit
+//     --sprite-sheet F  developer tool: save every baked pose of your fighter to F (PNG) and exit;
+//                     with --damage, a lost wing or tail is left off
 //     --sprite-scale PCT  developer tool: the sprite sheet's size, 25-150 (in steps of 1/8)
 //     --model-views F developer tool: save your plane's model from the side, top and front on a
 //                     u grid to F (PNG) and exit, to check against a reference (tools/plane-ref)
@@ -1636,9 +1637,21 @@ int main(int argc, char** argv) {
         UpgradeSet player_upgrades = opts.upgrades;
         if (opts.sprite_sheet != nullptr || opts.model_views != nullptr) {
             const ModelId model = plane_type(player_type).model;
+            // --damage leaves a lost wing or tail off the sheet (and what goes with it).
+            std::uint32_t parts = kAllParts;
+            if (opts.damage != nullptr) {
+                const Rules rules;
+                Body b = new_plane(rules, player_type, 0.0f, 0.0f, 0.0f);
+                if (!apply_damage_spec(opts.damage, b, plane_of(rules, b).damage)) {
+                    SDL_Log("--damage: expected engine=, lwing=, rwing=, fuselage=, tail= or "
+                            "pilot= with numbers, separated by commas");
+                }
+                parts &= ~missing_parts(b);
+            }
             const bool ok =
                 opts.sprite_sheet != nullptr
-                    ? game::PlaneSprites::save_sheet(opts.sprite_sheet, model, opts.sheet_step)
+                    ? game::PlaneSprites::save_sheet(opts.sprite_sheet, model, opts.sheet_step,
+                                                     parts)
                     : game::PlaneSprites::save_views(opts.model_views, model, opts.views);
             SDL_DestroyRenderer(renderer);
             SDL_DestroyWindow(window);

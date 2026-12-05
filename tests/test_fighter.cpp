@@ -2354,3 +2354,249 @@ TEST_CASE("The Beaufighter: Dark Earth and Dark Green above, Sky underneath, wit
         CHECK(under * 3 > drawn * 2);
     }
 }
+
+namespace {
+// The twins with their engines out on their wings: a lost wing takes its engine with it (owner,
+// 2026-12-05). The F-22's are in its body.
+constexpr std::array<ModelId, 9> kWingEngineTwins{
+    ModelId::B6,       ModelId::Do23,  ModelId::B10, ModelId::He111,      ModelId::Heyford,
+    ModelId::Blenheim, ModelId::Bf110, ModelId::P38, ModelId::Beaufighter};
+
+[[nodiscard]] bool wing_engines(ModelId id) noexcept {
+    return std::find(kWingEngineTwins.begin(), kWingEngineTwins.end(), id) !=
+           kWingEngineTwins.end();
+}
+
+// The engine out on a wing: Engine on the left, Engine2 on the right.
+[[nodiscard]] constexpr Part engine_on(Part wing) noexcept {
+    return wing == Part::LeftWing ? Part::Engine : Part::Engine2;
+}
+
+// How many pixels show blocks that pass `pick`.
+template <typename Pick> int pixels_of(const Sprite& s, const std::vector<Block>& m, Pick pick) {
+    return centre_of(s, m, pick).count;
+}
+
+// Poses that show both sides: level at every quarter, banked, nose up and down, and upside down.
+constexpr std::array<Pose, 8> kLostWingPoses{{{0.0f, 0.0f, 0.0f},
+                                              {90.0f, 0.0f, 0.0f},
+                                              {180.0f, 0.0f, 0.0f},
+                                              {270.0f, 0.0f, 0.0f},
+                                              {45.0f, 0.0f, 30.0f},
+                                              {225.0f, 20.0f, -30.0f},
+                                              {135.0f, -40.0f, 0.0f},
+                                              {315.0f, 0.0f, 180.0f}}};
+} // namespace
+
+TEST_CASE("Only the twins with engines out on their wings hang their engines from them") {
+    for (int i = 0; i < kModels; ++i) {
+        const auto id = static_cast<ModelId>(i);
+        CAPTURE(i);
+        // The same twins the damage model finds out on the wings (engines_inboard).
+        CHECK(wing_engines(id) == (wing_shape(id).engine_out > 0.0f));
+        int engines = 0;
+        for (const Block& b : plane_model(id)) {
+            if (!wing_engines(id)) {
+                CHECK(b.mount == Part::Fuselage); // nothing changes
+                continue;
+            }
+            if (b.part == Part::Engine || b.part == Part::Engine2) {
+                CHECK(b.mount == (b.part == Part::Engine ? Part::LeftWing : Part::RightWing));
+                ++engines;
+            }
+            // Only a wing is ever hung from, and only by what's on its own side.
+            CHECK((b.mount == Part::Fuselage || b.mount == Part::LeftWing ||
+                   b.mount == Part::RightWing));
+            if (b.mount != Part::Fuselage) {
+                float x = 0.0f;
+                for (const Vec3& c : b.corners) {
+                    x += c.x / 8.0f;
+                }
+                CHECK((b.mount == Part::LeftWing ? x < -3.0f : x > 3.0f));
+            }
+        }
+        CHECK((engines > 0) == wing_engines(id));
+    }
+}
+
+TEST_CASE("The gear under a twin's engines goes with its wing too") {
+    // The B-6A, Do 23G and Heyford have fixed gear under their engines: every block under a
+    // nacelle hangs from that wing, so nothing is left in the air.
+    for (const ModelId id : {ModelId::B6, ModelId::Do23, ModelId::Heyford}) {
+        CAPTURE(static_cast<int>(id));
+        const auto m = plane_model(id);
+        for (const Part engine : {Part::Engine, Part::Engine2}) {
+            float lo = 1e9f;
+            float hi = -1e9f;
+            float bottom = 1e9f;
+            for (const Block& b : m) {
+                if (b.part == engine) {
+                    for (const Vec3& c : b.corners) {
+                        lo = std::min(lo, c.x);
+                        hi = std::max(hi, c.x);
+                        bottom = std::min(bottom, c.z);
+                    }
+                }
+            }
+            int gear = 0;
+            for (const Block& b : m) {
+                float x = 0.0f;
+                float low = 1e9f;
+                for (const Vec3& c : b.corners) {
+                    x += c.x / 8.0f;
+                    low = std::min(low, c.z);
+                }
+                // Under the nacelle, reaching down below its belly, and not a wing.
+                const bool under = x > lo && x < hi && low < bottom - 0.01f &&
+                                   b.part != Part::LeftWing && b.part != Part::RightWing;
+                if (under) {
+                    CHECK(b.mount == (engine == Part::Engine ? Part::LeftWing : Part::RightWing));
+                    ++gear;
+                }
+            }
+            CHECK(gear >= 2); // a leg and a wheel or spat at least
+        }
+    }
+}
+
+TEST_CASE("A lost wing takes its engine with it, in the sprite and its shadow") {
+    constexpr float kMid = static_cast<float>(kBomberCell) * 0.5f;
+    for (const ModelId id : kWingEngineTwins) {
+        CAPTURE(static_cast<int>(id));
+        const auto m = plane_model(id);
+        for (const Part lost : {Part::LeftWing, Part::RightWing}) {
+            CAPTURE(static_cast<int>(lost));
+            const Part gone = engine_on(lost);
+            const Part kept = engine_on(lost == Part::LeftWing ? Part::RightWing : Part::LeftWing);
+            const std::uint32_t parts = kAllParts & ~part_bit(lost);
+            const auto with_it = [lost](const Block& b) { return b.mount == lost; };
+            int whole_px = 0;
+            int whole_shadow_px = 0;
+            int kept_px = 0;
+            for (const Pose& pose : kLostWingPoses) {
+                CAPTURE(pose.heading_deg);
+                CAPTURE(pose.bank_deg);
+                const Sprite whole = render_model(m, pose, kBomberCell, kBomberCell, kMid, kMid);
+                const Sprite whole_shadow =
+                    render_shadow(m, pose, kBomberCell, kBomberCell, kMid, kMid);
+                const Sprite s = render_model(m, pose, kBomberCell, kBomberCell, kMid, kMid, parts);
+                const Sprite shadow =
+                    render_shadow(m, pose, kBomberCell, kBomberCell, kMid, kMid, parts);
+                whole_px += pixels_of(whole, m, [gone](const Block& b) { return b.part == gone; });
+                whole_shadow_px += pixels_of(whole_shadow, m, with_it);
+                // With the wing lost, nothing of that engine (or anything else hanging from the
+                // wing) shows.
+                CHECK(pixels_of(s, m, [gone](const Block& b) { return b.part == gone; }) == 0);
+                CHECK(pixels_of(s, m, with_it) == 0);
+                CHECK(pixels_of(shadow, m, with_it) == 0);
+                kept_px += pixels_of(s, m, [kept](const Block& b) { return b.part == kept; });
+            }
+            CHECK(whole_px > 50); // whole, it shows
+            CHECK(whole_shadow_px > 50);
+            CHECK(kept_px > 50); // the other engine stays
+        }
+    }
+}
+
+TEST_CASE("An engine gone with its wing takes its fire with it") {
+    constexpr float kMid = static_cast<float>(kBomberCell) * 0.5f;
+    const auto flames = [](const Sprite& s) {
+        int n = 0;
+        for (std::size_t i = 0; i < s.pixels.size(); ++i) {
+            const std::uint32_t p = s.pixels[i];
+            n += p == kFlameHot || p == kFlameMid || p == kFlameLow || s.block[i] == -3 ? 1 : 0;
+        }
+        return n;
+    };
+    for (const ModelId id : kWingEngineTwins) {
+        CAPTURE(static_cast<int>(id));
+        const auto m = plane_model(id);
+        for (const int engine : {0, 1}) {
+            CAPTURE(engine);
+            BurnLook burn;
+            burn.engine[static_cast<std::size_t>(engine)].stage = 3;
+            const Part own = engine == 0 ? Part::LeftWing : Part::RightWing;
+            const Part other = engine == 0 ? Part::RightWing : Part::LeftWing;
+            const Pose pose{90.0f, 0.0f, 0.0f};
+            CHECK(flames(render_model(m, pose, kBomberCell, kBomberCell, kMid, kMid, kAllParts, {},
+                                      burn)) > 10);
+            CHECK(flames(render_model(m, pose, kBomberCell, kBomberCell, kMid, kMid,
+                                      kAllParts & ~part_bit(own), {}, burn)) == 0);
+            // Its scorch goes too.
+            BurnLook scorched;
+            scorched.engine[static_cast<std::size_t>(engine)].scorch = 4;
+            CHECK(render_model(m, pose, kBomberCell, kBomberCell, kMid, kMid,
+                               kAllParts & ~part_bit(own), {}, scorched)
+                      .pixels == render_model(m, pose, kBomberCell, kBomberCell, kMid, kMid,
+                                              kAllParts & ~part_bit(own))
+                                     .pixels);
+            // The other wing lost, it burns on.
+            CHECK(flames(render_model(m, pose, kBomberCell, kBomberCell, kMid, kMid,
+                                      kAllParts & ~part_bit(other), {}, burn)) > 10);
+        }
+    }
+}
+
+TEST_CASE("Engines in the nose or the body stay when a wing is lost") {
+    // Every single-engined fighter, and the F-22 with its two side by side in the body: a lost
+    // wing is drawn as before, with the engine still there and still able to burn.
+    std::vector<ModelId> ids(kFighterModels.begin(), kFighterModels.end());
+    ids.push_back(ModelId::F22);
+    for (const ModelId id : ids) {
+        CAPTURE(static_cast<int>(id));
+        const auto m = plane_model(id);
+        const int cell = kCell * model_cells(id);
+        const float mid = static_cast<float>(cell) * 0.5f;
+        for (const Part lost : {Part::LeftWing, Part::RightWing}) {
+            CAPTURE(static_cast<int>(lost));
+            // The old rule exactly: the lost wing's blocks left out, and nothing else.
+            std::vector<Block> without;
+            for (const Block& b : m) {
+                if (b.part != lost) {
+                    without.push_back(b);
+                }
+            }
+            BurnLook burn;
+            burn.engine[0].stage = 2;
+            for (const Pose& pose : kLostWingPoses) {
+                CAPTURE(pose.heading_deg);
+                const Sprite s =
+                    render_model(m, pose, cell, cell, mid, mid, kAllParts & ~part_bit(lost));
+                CHECK(s.pixels == render_model(without, pose, cell, cell, mid, mid).pixels);
+                CHECK(
+                    render_model(m, pose, cell, cell, mid, mid, kAllParts & ~part_bit(lost), {},
+                                 burn)
+                        .pixels ==
+                    render_model(without, pose, cell, cell, mid, mid, kAllParts, {}, burn).pixels);
+            }
+            // Side on, the engine shows.
+            const Sprite side = render_model(m, Pose{90.0f, 0.0f, 0.0f}, cell, cell, mid, mid,
+                                             kAllParts & ~part_bit(lost));
+            CHECK(pixels_of(side, m, [](const Block& b) {
+                      return b.part == Part::Engine || b.part == Part::Engine2;
+                  }) > 0);
+        }
+    }
+}
+
+TEST_CASE("The damage wireframe knows what each line's block hangs from") {
+    for (const ModelId id : kWingEngineTwins) {
+        CAPTURE(static_cast<int>(id));
+        int left = 0;
+        int right = 0;
+        for (const WireLine& w : top_wireframe(plane_model(id))) {
+            if (w.part == Part::Engine) {
+                CHECK(w.mount == Part::LeftWing);
+                ++left;
+            } else if (w.part == Part::Engine2) {
+                CHECK(w.mount == Part::RightWing);
+                ++right;
+            }
+        }
+        CHECK(left > 0);
+        CHECK(right == left);
+    }
+    for (const WireLine& w : top_wireframe(plane_model(ModelId::F22))) {
+        CHECK(w.mount == Part::Fuselage);
+    }
+}

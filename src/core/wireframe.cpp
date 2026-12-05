@@ -86,7 +86,7 @@ std::vector<WireLine> top_wireframe(const std::vector<Block>& model, float min_a
         for (std::size_t i = 0; i < outline.size(); ++i) {
             const Pt& a = outline[i];
             const Pt& z = outline[(i + 1) % outline.size()];
-            lines.push_back({a.x, a.y, z.x, z.y, b.part});
+            lines.push_back({a.x, a.y, z.x, z.y, b.part, b.mount});
         }
     }
     return lines;

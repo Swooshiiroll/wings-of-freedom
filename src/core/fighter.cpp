@@ -678,6 +678,26 @@ constexpr Part engine_of(float side) {
     return side < 0.0f ? Part::Engine : Part::Engine2;
 }
 
+// A twin's engines out on its wings hang from them (owner, 2026-12-05): a lost wing takes its
+// engine with it, nacelle, spinner and all, Engine with the left wing and Engine2 with the right.
+// Called once the model is built.
+void hang_engines(std::vector<Block>& m) {
+    for (Block& b : m) {
+        if (b.part == Part::Engine) {
+            b.mount = Part::LeftWing;
+        } else if (b.part == Part::Engine2) {
+            b.mount = Part::RightWing;
+        }
+    }
+}
+
+// A block hanging from the wing on `side` (-1 the left), such as the gear under a twin's engine:
+// it goes with that wing.
+Block hung(float side, Block b) {
+    b.mount = wing_of(side);
+    return b;
+}
+
 } // namespace
 
 // The Keystone B-6A: a big twin-engined biplane, radials between the wings, open cockpits, olive
@@ -700,16 +720,18 @@ std::vector<Block> b6_model() {
         m.push_back(
             box(side * 23.0f - 0.2f, side * 23.0f + 0.2f, 1.0f, 1.6f, -0.3f, 6.6f, kDark, wing));
         radial(m, side * 8.0f, 2.0f, 7.0f, 2.2f, kArmyOliveDark, engine_of(side));
-        m.push_back(box(side * 8.0f - 0.5f, side * 8.0f + 0.5f, 2.5f, 3.5f, -4.0f, 0.4f, kDark,
-                        Part::Fuselage));
-        m.push_back(box(side * 8.0f - 0.8f, side * 8.0f + 0.8f, 1.5f, 4.5f, -5.8f, -3.6f, kDark,
-                        Part::Fuselage));
+        // The gear under the engine, its leg and wheel: they go with the wing and its engine.
+        m.push_back(hung(side, box(side * 8.0f - 0.5f, side * 8.0f + 0.5f, 2.5f, 3.5f, -4.0f, 0.4f,
+                                   kDark, Part::Fuselage)));
+        m.push_back(hung(side, box(side * 8.0f - 0.8f, side * 8.0f + 0.8f, 1.5f, 4.5f, -5.8f, -3.6f,
+                                   kDark, Part::Fuselage)));
     }
     m.push_back(box(-8.0f, 8.0f, -20.0f, -15.5f, 0.4f, 0.9f, kArmyYellow, Part::Tail));
     m.push_back(fin_blade(-21.0f, -15.5f, 7.0f, kArmyYellow));
     m.push_back(box(-0.9f, 0.9f, 8.0f, 9.0f, 2.0f, 2.9f, kGlass, Part::Cockpit));
     m.push_back(box(-0.45f, 0.45f, 6.2f, 7.2f, 2.0f, 3.2f, kLeather, Part::Cockpit));
     m.push_back(box(-0.45f, 0.45f, -4.5f, -3.5f, 2.0f, 3.0f, kLeather, Part::Cockpit));
+    hang_engines(m);
     return m;
 }
 
@@ -727,15 +749,17 @@ std::vector<Block> do23_model() {
         m.push_back(low_wing(side * 26.0f, side * 32.0f, -2.0f, 5.5f, -0.5f, 3.5f, 2.4f, 3.2f, 0.2f,
                              wing, kRlm63));
         inline_engine(m, side * 9.0f, 1.0f, 11.0f, 1.2f, kGreyMetal, engine_of(side));
-        m.push_back(box(side * 9.0f - 0.5f, side * 9.0f + 0.5f, 4.0f, 5.0f, -4.0f, 0.0f, kDark,
-                        Part::Fuselage));
-        m.push_back(box(side * 9.0f - 1.2f, side * 9.0f + 1.2f, 2.5f, 7.0f, -6.0f, -3.6f, kRlm63,
-                        Part::Fuselage));
+        // The gear under the engine, its leg and spat: they go with the wing and its engine.
+        m.push_back(hung(side, box(side * 9.0f - 0.5f, side * 9.0f + 0.5f, 4.0f, 5.0f, -4.0f, 0.0f,
+                                   kDark, Part::Fuselage)));
+        m.push_back(hung(side, box(side * 9.0f - 1.2f, side * 9.0f + 1.2f, 2.5f, 7.0f, -6.0f, -3.6f,
+                                   kRlm63, Part::Fuselage)));
     }
     m.push_back(box(-9.0f, 9.0f, -25.0f, -20.0f, 0.6f, 1.1f, kRlm63, Part::Tail));
     m.push_back(fin_blade(-26.5f, -19.0f, 8.0f, kRlm63));
     m.push_back(box(-1.0f, 1.0f, 9.0f, 12.0f, 1.8f, 3.0f, kGlass, Part::Cockpit));
     m.push_back(box(-0.45f, 0.45f, -3.0f, -2.0f, 1.8f, 2.8f, kLeather, Part::Cockpit));
+    hang_engines(m);
     return m;
 }
 
@@ -758,6 +782,7 @@ std::vector<Block> b10_model() {
     m.push_back(fin_blade(-19.0f, -13.5f, 6.5f, kArmyYellow));
     m.push_back(box(-0.9f, 0.9f, 4.0f, 9.0f, 2.0f, 3.2f, kGlass, Part::Cockpit));
     m.push_back(box(-0.9f, 0.9f, -4.0f, -1.0f, 2.0f, 3.0f, kGlass, Part::Cockpit));
+    hang_engines(m);
     return m;
 }
 
@@ -789,6 +814,7 @@ std::vector<Block> he111_model() {
     m.push_back(box(-1.2f, 1.2f, 9.0f, 14.0f, 1.8f, 2.9f, kGlass, Part::Cockpit));
     m.push_back(box(-0.9f, 0.9f, -4.0f, -1.5f, 1.8f, 2.8f, kGlass, Part::Cockpit));
     m.push_back(box(-1.1f, 1.1f, -4.0f, -1.0f, -3.8f, -2.2f, kDark, Part::Fuselage));
+    hang_engines(m);
     return m;
 }
 
@@ -2023,18 +2049,20 @@ std::vector<Block> heyford_model() {
             moved(taper_y(3.15f, 0.7f, 0.1f, 2.65f, 8.0f, 1.05f, -1.3f, 2.65f, kNivo, engine), at));
         m.push_back(box(at - 0.75f, at + 0.75f, 10.6f, 12.75f, -2.15f, -1.3f, kNivoDark, engine));
         // The undercarriage leg, sloping back from the radiator; the spat, rounded at the front;
-        // the wheel; the keel strut from the fuselage down to the bomb cells.
-        m.push_back(lean(at, 10.1f, -2.15f, at, 9.75f, -5.2f, 0.3f, 0.35f, kDark, Part::Fuselage));
-        m.push_back(
-            side_profile(at - 0.75f, at + 0.75f,
-                         {{{6.75f, -8.35f}, {12.6f, -8.35f}, {12.6f, -7.0f}, {6.75f, -7.0f}}},
-                         kNivo, Part::Fuselage));
-        m.push_back(
-            side_profile(at - 0.75f, at + 0.75f,
-                         {{{6.75f, -7.0f}, {12.6f, -7.0f}, {10.6f, -5.15f}, {6.75f, -6.1f}}}, kNivo,
-                         Part::Fuselage));
-        m.push_back(
-            box(at - 0.45f, at + 0.45f, 8.5f, 11.8f, -9.55f, -8.35f, kDark, Part::Fuselage));
+        // the wheel (all three hang from the engine, so they go with the wing); the keel strut
+        // from the fuselage down to the bomb cells.
+        m.push_back(hung(
+            side, lean(at, 10.1f, -2.15f, at, 9.75f, -5.2f, 0.3f, 0.35f, kDark, Part::Fuselage)));
+        m.push_back(hung(
+            side, side_profile(at - 0.75f, at + 0.75f,
+                               {{{6.75f, -8.35f}, {12.6f, -8.35f}, {12.6f, -7.0f}, {6.75f, -7.0f}}},
+                               kNivo, Part::Fuselage)));
+        m.push_back(hung(
+            side, side_profile(at - 0.75f, at + 0.75f,
+                               {{{6.75f, -7.0f}, {12.6f, -7.0f}, {10.6f, -5.15f}, {6.75f, -6.1f}}},
+                               kNivo, Part::Fuselage)));
+        m.push_back(hung(
+            side, box(at - 0.45f, at + 0.45f, 8.5f, 11.8f, -9.55f, -8.35f, kDark, Part::Fuselage)));
         m.push_back(lean(side * 1.4f, 7.6f, -1.85f, side * 0.45f, 7.6f, -4.6f, 0.15f, 0.2f, kDark,
                          Part::Fuselage));
         // The tailplane's outer panel and rounded tip; the fin and the lower fin at its tip.
@@ -2066,6 +2094,7 @@ std::vector<Block> heyford_model() {
         return section_at(-4.5f, {1.2f, -1.6f, 1.65f}, -17.3f, {1.0f, -1.0f, 1.3f}, y);
     };
     uk_rings(m, rear_at, -7.0f, 0.04f);
+    hang_engines(m);
     return m;
 }
 
@@ -2166,6 +2195,7 @@ std::vector<Block> blenheim_model() {
         return section_at(-3.0f, {1.5f, -1.2f, 2.1f}, -12.6f, {0.55f, 0.1f, 2.1f}, y);
     };
     uk_rings(m, rear_at, -4.0f, 0.04f);
+    hang_engines(m);
     return m;
 }
 
@@ -2356,6 +2386,7 @@ std::vector<Block> bf110_model() {
                          {{{-14.88f, 0.95f}, {-13.85f, 0.95f}, {-13.85f, 2.96f}, {-14.42f, 2.41f}}},
                          kBf110Fins, Part::Tail));
     }
+    hang_engines(m);
     return m;
 }
 
@@ -3062,6 +3093,9 @@ std::vector<Block> p38f_model() {
     m.push_back(band_round(13.0f, section_at(11.5f, kNose, 13.3f, kNoseCone, 13.0f), 13.3f,
                            kNoseCone, Part::Fuselage));
     m.push_back(band_round(13.3f, kNoseCone, 14.55f, kNoseTip, Part::Fuselage));
+    // The booms ahead of the trailing edge, the engines, go with their wings; the rear booms are
+    // the tail's, and stay with it.
+    hang_engines(m);
     return m;
 }
 
@@ -3231,6 +3265,7 @@ std::vector<Block> beaufighter_model() {
                                  {6.43f, -9.63f, 0.98f, 1.46f}}},
                                tail, Part::Tail));
     }
+    hang_engines(m);
     return m;
 }
 
