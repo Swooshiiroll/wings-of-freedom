@@ -29,7 +29,7 @@ struct WaveParams {
     float spread_u = 120.0f;       // between the planes of a wave
     float out_u = 6000.0f;         // how far from the player fighters appear (about a minute)
     float edge_inset_u = 300.0f;   // how far inside the north edge raids come in
-    int tier_every = 4;            // the enemy moves a stage up its tree every this many waves
+    int tier_every = 3;            // the enemy moves a stage up its line every this many waves
     int raid_every = 3;            // a bomber raid every this many waves (0: none)
     int raid_later = 9;            // the later bombers raid from this wave
     float raid_low_u = 160.0f;     // raids fly from this height (8,000 ft) up to the plane's top
@@ -41,8 +41,8 @@ struct WaveParams {
 };
 
 // The line steps wave n's fighters are drawn from, in a line of `size` planes: the same twice, or
-// two for a mix (each plane either, at random). With `every` 4: waves 1-4 step 1, 5-8 steps 1 and
-// 2, 9-12 steps 2 and 3, 13 on step 3; a longer line goes on climbing to its last step.
+// two for a mix (each plane either, at random). With `every` 3: waves 1-3 step 1, 4-6 steps 1 and
+// 2, 7-9 steps 2 and 3, and so on, until the line's last step.
 struct TierSpan {
     int lo = 0;
     int hi = 0;

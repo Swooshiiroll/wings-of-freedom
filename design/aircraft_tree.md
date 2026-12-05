@@ -29,16 +29,18 @@ Their real stats, looks and sources are in `planes.md`.
 
 ## Enemy fighters grow with the waves
 
-The enemy's fighters come from its own tree, whatever you fly (`wave.tier_every`, 4 (start)):
+The enemy's fighters come from its own tree, whatever you fly (`wave.tier_every`, 3 (start); it
+was 4 while the lines had three steps, #246):
 
 | Waves | Enemy fighters |
 |---|---|
-| 1-4 | step 1 |
-| 5-8 | steps 1 and 2, mixed |
-| 9-12 | steps 2 and 3, mixed |
-| 13 on | step 3 |
+| 1-3 | step 1 |
+| 4-6 | steps 1 and 2, mixed |
+| 7-9 | steps 2 and 3, mixed |
+| 10-12 | steps 3 and 4, mixed |
+| and so on | one step more every 3 waves, to the line's last |
 
-A starter is much slower than the types it meets from wave 5.
+A starter is much slower than the types it meets from wave 4.
 
 ## Points
 

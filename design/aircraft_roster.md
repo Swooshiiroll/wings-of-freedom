@@ -96,7 +96,7 @@ first page is five planes, its last two).
 
 - **Enemy planes climb their own nation's line by wave number**, whatever you fly (today's rule,
   extended): early waves bring its early planes, later waves its later ones, mixed between the two
-  nearest steps. `wave.tier_every` (4, start) was set for three steps and is retuned for twelve.
+  nearest steps. `wave.tier_every` was set to 4 for three steps, and is 3 (start) since the lines grew (#246).
 - **Escalation's enemy nation: random from the other side** (owner, 2026-12-04). A US or UK pilot
   meets Germany; a German pilot meets the US or the UK (once the UK is in), picked at random when a
   run starts and kept for that run. This follows the Allies against the Axis (`planes.md`).

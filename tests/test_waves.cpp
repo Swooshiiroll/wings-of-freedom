@@ -72,6 +72,21 @@ TEST_CASE("Enemy fighters move up their tree every four waves, mixing as they go
     CHECK(span(40) == std::pair{2, 2});
 }
 
+TEST_CASE("Since the lines grew, the enemy climbs its line every three waves (#246)") {
+    const int every = WaveParams{}.tier_every;
+    CHECK(every == 3);
+    const auto span = [every](int n) {
+        const TierSpan s = enemy_steps(n, every, 8);
+        return std::pair{s.lo, s.hi};
+    };
+    CHECK(span(3) == std::pair{0, 0});
+    CHECK(span(4) == std::pair{0, 1});
+    CHECK(span(7) == std::pair{1, 2});
+    CHECK(span(10) == std::pair{2, 3});
+    CHECK(span(22) == std::pair{6, 7});
+    CHECK(span(25) == std::pair{7, 7});
+}
+
 TEST_CASE("The waves send the enemy's tree: first types early, both in a mix, the last later") {
     const Rules r = quiet_rules();
     const FighterLine german = fighter_line(Nation::Germany);
