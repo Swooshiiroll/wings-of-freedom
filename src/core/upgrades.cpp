@@ -115,8 +115,8 @@ constexpr std::array<PlaneUpgrades, 23> kTable = {{
        {"EXTRA ARMOUR (D-3)", true},
        {"1 x 1000 KG BOMB", true}}}},
     // The US fighters of 1940-42 (#246, design/planes/<id>.md, owner 2026-12-04). What a plane
-    // came with shows as Factory (owner, C6 and E3): until the hangar can show that, its row has no
-    // label and nothing to fit (the P-40E's guns; the P-40E's, F4F-4's and P-38F's armour).
+    // came with shows as Factory (owner, C6 and E3, factory_fit): the P-40E's guns; the P-40E's,
+    // F4F-4's and P-38F's armour.
     {PlaneId::P40B,
      {{{"4 WING .50S FOR .30S", false},
        {"1150 HP ALLISON (P-40D)", true},
@@ -124,22 +124,22 @@ constexpr std::array<PlaneUpgrades, 23> kTable = {{
        {"SEALED TANKS (P-40C)", true},
        {"1 x 500 LB BOMB (P-40C)", true}}}},
     {PlaneId::P40E,
-     {{{"", false},
+     {{{"6 x .50 WING GUNS", true}, // the factory fit (E3)
        {"1325 HP ALLISON (P-40K)", true},
        {"52 GAL BELLY TANK", true},
-       {"", false},
+       {"ARMOUR, SEALED TANKS", true}, // from the factory (C6)
        {"1 x 500 LB BELLY BOMB", true}}}},
     {PlaneId::F4F4,
      {{{"4 x .50, 430 RDS (FM-1)", true},
        {"1350 HP CYCLONE (FM-2)", true},
        {"2 x 58 GAL DROP TANKS", true},
-       {"", false},
+       {"ARMOUR, SEALED TANKS", true}, // from the factory (C6)
        {"2 x 100 LB BOMBS", true}}}},
     {PlaneId::P38F,
      {{{"2ND 20 MM (XP-49 TRIAL)", true},
        {"V-1710-89/91 (P-38H)", true},
        {"2 x 165 GAL DROP TANKS", true},
-       {"", false},
+       {"ARMOUR, SEALED TANKS", true}, // from the factory (C6)
        {"2 x 1000 LB BOMBS", true}}}},
     // The UK's fighters of 1940-42 (#246, design/planes/<id>.md, owner 2026-12-04).
     {PlaneId::Beaufighter1,
@@ -482,6 +482,23 @@ bool factory_flaps(PlaneId plane) noexcept {
            plane == PlaneId::Hurricane2c || plane == PlaneId::Spitfire5b;
 }
 
+bool factory_armour(PlaneId plane) noexcept {
+    return plane == PlaneId::P40E || plane == PlaneId::F4F4 || plane == PlaneId::P38F;
+}
+
+bool factory_fit(PlaneId plane, Upgrade u) noexcept {
+    switch (u) {
+    case Upgrade::Flaps:
+        return factory_flaps(plane);
+    case Upgrade::Armour:
+        return factory_armour(plane);
+    case Upgrade::Guns:
+        return plane == PlaneId::P40E; // its six .50s are the fit (owner, E3)
+    default:
+        return false;
+    }
+}
+
 bool takes_flaps(PlaneId plane) noexcept {
     return plane == PlaneId::P12E || plane == PlaneId::P26A || plane == PlaneId::Ar65E ||
            plane == PlaneId::He51B || plane == PlaneId::Fury1 || plane == PlaneId::Gauntlet2;
@@ -646,11 +663,13 @@ PlaneRules fit_plane(PlaneId plane, UpgradeSet set, const FlightParams& base,
     if (has_upgrade(set, Upgrade::Fuel)) {
         t.endurance_h *= up.fuel_endurance;
     }
-    if (has_upgrade(set, Upgrade::Armour)) {
+    // Armour bought, or fitted at the factory (owner, C6): it's in effect either way.
+    if (has_upgrade(set, Upgrade::Armour) || factory_armour(plane)) {
         // A wound takes more hitting.
         d.wound_damage /= std::max(0.1f, up.armour_pilot);
-        // Sealed tanks halve a leak too (the P-40B's, owner 2026-12-04).
-        if (plane == PlaneId::P36A || plane == PlaneId::P40B) {
+        // Sealed tanks halve a leak too (the P-40B's, owner 2026-12-04; the factory armour of the
+        // P-40E, F4F-4 and P-38F came with them).
+        if (plane == PlaneId::P36A || plane == PlaneId::P40B || factory_armour(plane)) {
             d.leak_tank_s /= std::max(0.1f, up.sealed_leak);
         }
     }

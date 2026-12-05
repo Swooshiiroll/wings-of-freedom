@@ -46,6 +46,11 @@ inline constexpr UpgradeSet kAllUpgrades = 0xfff;
 // them fitted: the others, but for the secret plane (design/aircraft_tree.md).
 [[nodiscard]] bool factory_flaps(PlaneId plane) noexcept;
 [[nodiscard]] bool takes_flaps(PlaneId plane) noexcept;
+// What a plane left the factory with: shown as FACTORY, already in effect, nothing to buy. Flaps,
+// the armour and sealed tanks of the P-40E, F4F-4 and P-38F (owner, C6) and the P-40E's six .50s
+// (its guns row, E3).
+[[nodiscard]] bool factory_armour(PlaneId plane) noexcept;
+[[nodiscard]] bool factory_fit(PlaneId plane, Upgrade u) noexcept;
 // Whether a fighter carried a rear gunner (a gun not fixed to fire ahead), so takes the REAR GUNNER
 // upgrade (owner, #246: its own row, shown only on such planes; silent until bought).
 [[nodiscard]] bool takes_rear_gunner(PlaneId plane) noexcept;

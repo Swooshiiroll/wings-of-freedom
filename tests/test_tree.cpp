@@ -1017,25 +1017,24 @@ TEST_CASE("The US fighters of 1940-42 take the owner's approved upgrades (#246)"
                          {Upgrade::Armour, "SEALED TANKS (P-40C)", true},
                          {Upgrade::Bombs, "1 x 500 LB BOMB (P-40C)", true},
                          {Upgrade::Flaps, "WING FLAPS", true}}); // from the factory
-    // What the P-40E came with, its six .50s and its armour, shows as Factory (owner, C6 and E3):
-    // the main session's, so those rows have no label yet.
-    rows(PlaneId::P40E, {{Upgrade::Guns, "", false},
+    // What the P-40E came with, its six .50s and its armour, shows as Factory (owner, C6 and E3).
+    rows(PlaneId::P40E, {{Upgrade::Guns, "6 x .50 WING GUNS", true},
                          {Upgrade::Engine, "1325 HP ALLISON (P-40K)", true},
                          {Upgrade::Fuel, "52 GAL BELLY TANK", true},
-                         {Upgrade::Armour, "", false},
+                         {Upgrade::Armour, "ARMOUR, SEALED TANKS", true},
                          {Upgrade::Bombs, "1 x 500 LB BELLY BOMB", true},
                          {Upgrade::Flaps, "WING FLAPS", true}});
     // And the F4F-4's and P-38F's armour.
     rows(PlaneId::F4F4, {{Upgrade::Guns, "4 x .50, 430 RDS (FM-1)", true},
                          {Upgrade::Engine, "1350 HP CYCLONE (FM-2)", true},
                          {Upgrade::Fuel, "2 x 58 GAL DROP TANKS", true},
-                         {Upgrade::Armour, "", false},
+                         {Upgrade::Armour, "ARMOUR, SEALED TANKS", true},
                          {Upgrade::Bombs, "2 x 100 LB BOMBS", true},
                          {Upgrade::Flaps, "WING FLAPS", true}});
     rows(PlaneId::P38F, {{Upgrade::Guns, "2ND 20 MM (XP-49 TRIAL)", true},
                          {Upgrade::Engine, "V-1710-89/91 (P-38H)", true},
                          {Upgrade::Fuel, "2 x 165 GAL DROP TANKS", true},
-                         {Upgrade::Armour, "", false},
+                         {Upgrade::Armour, "ARMOUR, SEALED TANKS", true},
                          {Upgrade::Bombs, "2 x 1000 LB BOMBS", true},
                          {Upgrade::Flaps, "WING FLAPS", true}});
     const auto gun = [](const PlaneRules& p, int g) { return p.guns[static_cast<std::size_t>(g)]; };
@@ -1341,4 +1340,40 @@ TEST_CASE("A bought rear gunner is kept in the saved progress (#246)") {
     CHECK(has_upgrade(
         again.nations[static_cast<std::size_t>(nation_slot(Nation::Germany))].planes[0].upgrades,
         Upgrade::RearGunner));
+}
+
+TEST_CASE("Armour the plane came with shows as Factory and is in effect; so are the P-40E's guns") {
+    const Rules r;
+    const auto fit = [&r](PlaneId id, UpgradeSet set) {
+        return fit_plane(id, set, r.flight, r.damage, r.scale, r.upgrade);
+    };
+    // Owner, C6: the P-40E's, F4F-4's and P-38F's armour and sealed tanks; E3: the P-40E's guns.
+    for (const PlaneId id : {PlaneId::P40E, PlaneId::F4F4, PlaneId::P38F}) {
+        CAPTURE(std::string(plane_type(id).id));
+        CHECK(factory_armour(id));
+        CHECK(factory_fit(id, Upgrade::Armour));
+        const PlaneRules stock = fit(id, 0);
+        // In effect without buying: a wound takes more hitting, a leak runs slower.
+        CHECK(stock.damage.wound_damage ==
+              doctest::Approx(r.damage.wound_damage / r.upgrade.armour_pilot));
+        CHECK(stock.damage.leak_tank_s ==
+              doctest::Approx(r.damage.leak_tank_s / r.upgrade.sealed_leak));
+        CHECK(fit(id, upgrade_bit(Upgrade::Armour)).damage == stock.damage);
+        // Nothing to buy.
+        NationProgress n;
+        n.nation = Nation::US;
+        n.points = 100000;
+        for (std::size_t s = 0; s < n.planes.size(); ++s) {
+            n.planes[s].owned = true;
+        }
+        const int step = line_step(id);
+        if (step >= 0) {
+            CHECK(upgrade_state(n, step, Upgrade::Armour, Prices{}) == BuyState::Owned);
+        }
+    }
+    CHECK(factory_fit(PlaneId::P40E, Upgrade::Guns));
+    CHECK_FALSE(factory_fit(PlaneId::P40B, Upgrade::Guns));
+    CHECK_FALSE(factory_armour(PlaneId::P40B)); // its sealed tanks are an upgrade
+    CHECK(factory_fit(PlaneId::P36A, Upgrade::Flaps));
+    CHECK_FALSE(factory_fit(PlaneId::P36A, Upgrade::Armour));
 }

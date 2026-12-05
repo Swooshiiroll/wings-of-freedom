@@ -205,8 +205,7 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
         return "";
     }
     case HangarKind::Upgrade: {
-        if (upgrade_row(row.index).tiers[0] == Upgrade::Flaps &&
-            factory_flaps(tree[static_cast<std::size_t>(h.step)])) {
+        if (factory_fit(tree[static_cast<std::size_t>(h.step)], upgrade_row(row.index).tiers[0])) {
             return "FITTED AT THE FACTORY";
         }
         const Upgrade u = next_tier(n.planes[static_cast<std::size_t>(h.step)].upgrades, row.index);
@@ -260,8 +259,8 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
     case HangarKind::Plane:
         return "ENTER: PRACTISE IN THE " + short_name(tree[static_cast<std::size_t>(h.step)]);
     case HangarKind::Upgrade:
-        if (upgrade_row(hangar_row(h.row).index).tiers[0] == Upgrade::Flaps &&
-            factory_flaps(tree[static_cast<std::size_t>(h.step)])) {
+        if (factory_fit(tree[static_cast<std::size_t>(h.step)],
+                        upgrade_row(hangar_row(h.row).index).tiers[0])) {
             return "FITTED AT THE FACTORY";
         }
         return upgrade_row(hangar_row(h.row).index).count > 1 ? "ENTER: NONE, TIER 1, TIER 2"
@@ -434,7 +433,7 @@ void draw_hangar(SDL_Renderer* r, const Hangar& h, const NationProgress& n, Nati
             s = "FITTED";
             c = kGood;
         }
-        if (u == Upgrade::Flaps && factory_flaps(shown)) {
+        if (factory_fit(shown, u)) {
             s = "FACTORY";
             c = kGood;
         }

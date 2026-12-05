@@ -350,8 +350,7 @@ void row_text(const Menu& m, const Settings& s, int i, std::string& label, std::
     } else if (m.page == MenuPage::Upgrades) {
         if (i < upgrades_back(m.rear_gunner)) {
             label = upgrade_row_name(range_plane(s.range, m.home), i);
-            value = upgrade_row(i).tiers[0] == Upgrade::Flaps &&
-                            factory_flaps(range_plane(s.range, m.home))
+            value = factory_fit(range_plane(s.range, m.home), upgrade_row(i).tiers[0])
                         ? std::string("Factory")
                     : upgrade_row(i).count > 1
                         ? tier_marks(s.range.upgrades, i)
