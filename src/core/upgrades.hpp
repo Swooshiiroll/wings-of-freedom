@@ -24,15 +24,16 @@ enum class Upgrade : std::uint8_t {
     Sight,
     Suppression,
     Bottle,
-    Ammo,  // larger ammunition boxes: more rounds for the pilot's guns
-    Ammo2, // and more again, with them
-    Flaps, // wing flaps: a lower stall speed once slow
+    Ammo,       // larger ammunition boxes: more rounds for every gun, the rear gunner's too
+    Ammo2,      // and more again, with them
+    Flaps,      // wing flaps: a lower stall speed once slow
+    RearGunner, // a fighter's rear gunner, on planes that carried one (#246)
 };
-inline constexpr int kUpgrades = 11;
+inline constexpr int kUpgrades = 12;
 
 // A set of upgrades: upgrade_bit()s.
 using UpgradeSet = std::uint16_t;
-inline constexpr UpgradeSet kAllUpgrades = 0x7ff;
+inline constexpr UpgradeSet kAllUpgrades = 0xfff;
 
 [[nodiscard]] constexpr UpgradeSet upgrade_bit(Upgrade u) noexcept {
     return static_cast<UpgradeSet>(1u << static_cast<unsigned>(u));
@@ -45,6 +46,9 @@ inline constexpr UpgradeSet kAllUpgrades = 0x7ff;
 // them fitted: the others, but for the secret plane (design/aircraft_tree.md).
 [[nodiscard]] bool factory_flaps(PlaneId plane) noexcept;
 [[nodiscard]] bool takes_flaps(PlaneId plane) noexcept;
+// Whether a fighter carried a rear gunner (a gun not fixed to fire ahead), so takes the REAR GUNNER
+// upgrade (owner, #246: its own row, shown only on such planes; silent until bought).
+[[nodiscard]] bool takes_rear_gunner(PlaneId plane) noexcept;
 
 // Some go on top of another (the second bottle on fire suppression, the extra ammunition boxes
 // on the larger ones): sets `first` to it and returns true.
@@ -57,8 +61,13 @@ struct UpgradeRow {
     int count = 1;
     const char* name = nullptr; // a tiered row's own; else the upgrade's name for the plane
 };
-inline constexpr int kUpgradeRows = 9;
+inline constexpr int kUpgradeRows = 10; // the most a plane shows: REAR GUNNER is the last
 [[nodiscard]] UpgradeRow upgrade_row(int row) noexcept;
+// The rows a plane shows: all of them on a plane with a rear gunner, else all but REAR GUNNER.
+[[nodiscard]] constexpr int upgrade_rows(bool rear_gunner) noexcept {
+    return rear_gunner ? kUpgradeRows : kUpgradeRows - 1;
+}
+[[nodiscard]] int upgrade_rows(PlaneId plane) noexcept;
 [[nodiscard]] const char* upgrade_row_name(PlaneId plane, int row) noexcept;
 // How many of a row's tiers are fitted, in order.
 [[nodiscard]] int tiers_fitted(UpgradeSet set, int row) noexcept;
@@ -72,7 +81,7 @@ inline constexpr int kUpgradeRows = 9;
 [[nodiscard]] std::string tier_text(Upgrade u, float ammo_step);
 
 // The short name used in files and on the command line: guns, engine, fuel, armour, bombs, sight,
-// suppression, bottle, ammo, ammo2, flaps.
+// suppression, bottle, ammo, ammo2, flaps, gunner.
 [[nodiscard]] const char* upgrade_key(Upgrade u) noexcept;
 bool parse_upgrade(std::string_view text, Upgrade& out) noexcept;
 

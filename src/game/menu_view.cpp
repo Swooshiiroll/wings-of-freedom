@@ -120,11 +120,19 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
         break;
     case kTrainUpgrades: {
         label = "Upgrades...";
+        // Out of the ones this plane can take: the rear gunner only on a plane with one (#246).
+        const bool gunner = takes_rear_gunner(range_plane(r, m.home));
         int n = 0;
+        int of = 0;
         for (int u = 0; u < kUpgrades; ++u) {
-            n += has_upgrade(r.upgrades, static_cast<Upgrade>(u)) ? 1 : 0;
+            const auto up = static_cast<Upgrade>(u);
+            if (up == Upgrade::RearGunner && !gunner) {
+                continue;
+            }
+            ++of;
+            n += has_upgrade(r.upgrades, up) ? 1 : 0;
         }
-        value = std::to_string(n) + " of " + std::to_string(kUpgrades);
+        value = std::to_string(n) + " of " + std::to_string(of);
         break;
     }
     case kTrainFighters:
@@ -290,7 +298,7 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
         return training_hint(training_item(m, m.row));
     }
     if (m.page == MenuPage::Upgrades) {
-        return m.row < kUpgradesBack && upgrade_row(m.row).count > 1
+        return m.row < upgrades_back(m.rear_gunner) && upgrade_row(m.row).count > 1
                    ? "Left/Right: change tier   Esc: back"
                    : "Enter: fit or remove   Esc: back";
     }
@@ -331,7 +339,7 @@ void row_text(const Menu& m, const Settings& s, int i, std::string& label, std::
                                   : "Stand down";
     } else if (m.page == MenuPage::Shop) {
         const auto row = static_cast<std::size_t>(i);
-        if (i >= kShopBack) {
+        if (i >= upgrades_back(m.rear_gunner)) {
             label = "Back";
         } else if (row < m.shop_labels.size() && row < m.shop_values.size()) {
             label = m.shop_labels[row];
@@ -340,7 +348,7 @@ void row_text(const Menu& m, const Settings& s, int i, std::string& label, std::
     } else if (m.page == MenuPage::Training) {
         training_row(m, s, training_item(m, i), label, value);
     } else if (m.page == MenuPage::Upgrades) {
-        if (i < kUpgradesBack) {
+        if (i < upgrades_back(m.rear_gunner)) {
             label = upgrade_row_name(range_plane(s.range, m.home), i);
             value = upgrade_row(i).tiers[0] == Upgrade::Flaps &&
                             factory_flaps(range_plane(s.range, m.home))
@@ -415,7 +423,7 @@ std::string key_label(int scancode) {
 }
 
 int menu_value_chars(const Menu& m, const Settings& s, int row) {
-    if (row < 0 || row >= menu_rows(m.page, m.training, m.preflight, m.foe_choice)) {
+    if (row < 0 || row >= menu_rows(m.page, m.training, m.preflight, m.foe_choice, m.rear_gunner)) {
         return 0;
     }
     std::string label;
@@ -432,8 +440,9 @@ void draw_menu(SDL_Renderer* r, const Menu& m, const Settings& s, const WeaponPa
     const SDL_Color title{255, 236, 170, 255};
     const SDL_Color plain{236, 232, 200, 255};
     const SDL_Color dim{150, 150, 135, 255};
-    const MenuLayout l = menu_layout(m.page, view_w, view_h, m.training, m.preflight, m.foe_choice);
-    const int rows = menu_rows(m.page, m.training, m.preflight, m.foe_choice);
+    const MenuLayout l =
+        menu_layout(m.page, view_w, view_h, m.training, m.preflight, m.foe_choice, m.rear_gunner);
+    const int rows = menu_rows(m.page, m.training, m.preflight, m.foe_choice, m.rear_gunner);
 
     SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
     const SDL_FRect shade{0.0f, 0.0f, static_cast<float>(view_w), static_cast<float>(view_h)};

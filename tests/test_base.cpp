@@ -403,8 +403,11 @@ TEST_CASE("Rearming at base fills the bigger ammunition boxes you've fitted") {
 }
 
 TEST_CASE("The Upgrades page and the shop have a row each; Left and Right cycle tiers") {
-    CHECK(menu_rows(MenuPage::Upgrades) == kUpgradeRows + 1);
-    CHECK(menu_rows(MenuPage::Shop) == kUpgradeRows + 1);
+    // REAR GUNNER only for a plane with a rear gunner (#246).
+    CHECK(menu_rows(MenuPage::Upgrades) == kUpgradeRows);
+    CHECK(menu_rows(MenuPage::Shop) == kUpgradeRows);
+    CHECK(menu_rows(MenuPage::Upgrades, false, false, false, true) == kUpgradeRows + 1);
+    CHECK(menu_rows(MenuPage::Shop, false, false, false, true) == kUpgradeRows + 1);
     Menu m;
     Settings s;
     m.page = MenuPage::Upgrades;

@@ -53,6 +53,8 @@ int upgrade_price(Upgrade u, const Prices& p) noexcept {
         return p.sight;
     case Upgrade::Flaps:
         return p.flaps;
+    case Upgrade::RearGunner:
+        return p.gunner;
     }
     return 0;
 }

@@ -28,6 +28,7 @@ struct Prices {
     int ammo = 500;
     int ammo2 = 800;
     int flaps = 400;
+    int gunner = 800; // a fighter's rear gunner (#246): the guns' price to start
 
     friend constexpr bool operator==(const Prices&, const Prices&) = default;
 };

@@ -2010,7 +2010,9 @@ int main(int argc, char** argv) {
             const UpgradeSet fitted =
                 at < 0 ? UpgradeSet{0}
                        : my_progress().planes[static_cast<std::size_t>(at)].upgrades;
-            for (int i = 0; i < kUpgradeRows; ++i) {
+            // REAR GUNNER only on a plane that carried one (#246).
+            menu.rear_gunner = takes_rear_gunner(player_type);
+            for (int i = 0; i < upgrade_rows(player_type); ++i) {
                 const Upgrade u = next_tier(fitted, i);
                 menu.shop_labels.emplace_back(upgrade_row_name(player_type, i));
                 const BuyState state =
@@ -2474,17 +2476,19 @@ int main(int argc, char** argv) {
                     }
                 } else if (in_menu && e.type == SDL_EVENT_MOUSE_MOTION) {
                     const SDL_FPoint at = mouse_view(renderer, e, screen.fit);
-                    const MenuHit hit = menu_hit(menu.page, screen.fit.w, screen.fit.h, at.x, at.y,
-                                                 menu.training, menu.preflight, menu.foe_choice);
+                    const MenuHit hit =
+                        menu_hit(menu.page, screen.fit.w, screen.fit.h, at.x, at.y, menu.training,
+                                 menu.preflight, menu.foe_choice, menu.rear_gunner);
                     menu_hover(menu, hit.row, hit.slot);
                 } else if (in_menu && e.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
                            e.button.button == SDL_BUTTON_LEFT) {
                     const SDL_FPoint at = mouse_view(renderer, e, screen.fit);
-                    const MenuHit hit = menu_hit(menu.page, screen.fit.w, screen.fit.h, at.x, at.y,
-                                                 menu.training, menu.preflight, menu.foe_choice);
+                    const MenuHit hit =
+                        menu_hit(menu.page, screen.fit.w, screen.fit.h, at.x, at.y, menu.training,
+                                 menu.preflight, menu.foe_choice, menu.rear_gunner);
                     const int dir =
                         arrow_dir(menu_layout(menu.page, screen.fit.w, screen.fit.h, menu.training,
-                                              menu.preflight, menu.foe_choice),
+                                              menu.preflight, menu.foe_choice, menu.rear_gunner),
                                   game::menu_value_chars(menu, settings, hit.row), at.x);
                     apply_menu(menu_click(menu, hit.row, hit.slot, settings, dir));
                 } else if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) {

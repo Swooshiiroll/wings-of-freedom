@@ -488,7 +488,7 @@ constexpr std::array<FloatKey, 202> kFloats = {{
      3.0f},
 }};
 
-constexpr std::array<IntKey, 70> kInts = {{
+constexpr std::array<IntKey, 71> kInts = {{
     {"The SOS escort's fighters", "base.escorts",
      [](Tuning& t) -> int& { return t.rules.base.escorts; }, 0, 8},
     {"Waves: enemy fighters in the air at once, at most", "wave.max_alive",
@@ -572,6 +572,7 @@ constexpr std::array<IntKey, 70> kInts = {{
     {nullptr, "price.ammo", [](Tuning& t) -> int& { return t.rules.price.ammo; }, 0, 1000000},
     {nullptr, "price.ammo2", [](Tuning& t) -> int& { return t.rules.price.ammo2; }, 0, 1000000},
     {nullptr, "price.flaps", [](Tuning& t) -> int& { return t.rules.price.flaps; }, 0, 1000000},
+    {nullptr, "price.gunner", [](Tuning& t) -> int& { return t.rules.price.gunner; }, 0, 1000000},
     {nullptr, "price.guns", [](Tuning& t) -> int& { return t.rules.price.guns; }, 0, 1000000},
     {nullptr, "price.engine", [](Tuning& t) -> int& { return t.rules.price.engine; }, 0, 1000000},
     {nullptr, "price.fuel", [](Tuning& t) -> int& { return t.rules.price.fuel; }, 0, 1000000},

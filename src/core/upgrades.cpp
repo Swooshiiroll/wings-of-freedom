@@ -454,6 +454,8 @@ const char* upgrade_key(Upgrade u) noexcept {
         return "ammo2";
     case Upgrade::Flaps:
         return "flaps";
+    case Upgrade::RearGunner:
+        return "gunner";
     }
     return "?";
 }
@@ -485,6 +487,23 @@ bool takes_flaps(PlaneId plane) noexcept {
            plane == PlaneId::He51B || plane == PlaneId::Fury1 || plane == PlaneId::Gauntlet2;
 }
 
+bool takes_rear_gunner(PlaneId plane) noexcept {
+    const PlaneType& t = plane_type(plane);
+    if (t.role != Role::Fighter || t.secret) {
+        return false;
+    }
+    for (int g = 0; g < std::min(t.gun_count, kMaxGuns); ++g) {
+        if (t.guns[static_cast<std::size_t>(g)].mount != Mount::Fixed) {
+            return true;
+        }
+    }
+    return false;
+}
+
+int upgrade_rows(PlaneId plane) noexcept {
+    return upgrade_rows(takes_rear_gunner(plane));
+}
+
 bool upgrade_needs(Upgrade u, Upgrade& first) noexcept {
     if (u == Upgrade::Bottle) {
         first = Upgrade::Suppression;
@@ -505,6 +524,8 @@ UpgradeRow upgrade_row(int row) noexcept {
         return {{Upgrade::Ammo, Upgrade::Ammo2}, 2, "AMMO BOXES"};
     case 8:
         return {{Upgrade::Flaps, Upgrade::Flaps}, 1, "WING FLAPS"};
+    case 9: // shown only on planes with a rear gunner (upgrade_rows)
+        return {{Upgrade::RearGunner, Upgrade::RearGunner}, 1, nullptr};
     default:
         break;
     }
@@ -593,6 +614,13 @@ UpgradeInfo upgrade_info(PlaneId plane, Upgrade u) noexcept {
         // The P-26A's were a real retrofit.
         return {"WING FLAPS", plane == PlaneId::P26A || factory_flaps(plane)};
     }
+    if (u == Upgrade::RearGunner) {
+        // The real radio operator's gun (design/planes/<id>.md, owner 2026-12-04).
+        if (!takes_rear_gunner(plane)) {
+            return {};
+        }
+        return {plane == PlaneId::Ju87D ? "REAR GUNNER (MG 81Z)" : "REAR GUNNER", true};
+    }
     for (const PlaneUpgrades& p : kTable) {
         if (p.plane == plane) {
             return p.list[static_cast<std::size_t>(u)];
@@ -629,17 +657,31 @@ PlaneRules fit_plane(PlaneId plane, UpgradeSet set, const FlightParams& base,
     if (has_upgrade(set, Upgrade::Bombs)) {
         fit_bombs(t, plane);
     }
-    // Bigger ammunition boxes for every gun the pilot fires, whichever the guns upgrade left.
+    // Bigger ammunition boxes for every gun, whichever the guns upgrade left: the rear gunner's
+    // too (owner, C5).
     const bool larger = has_upgrade(set, Upgrade::Ammo);
     const int boxes = larger ? 1 + (has_upgrade(set, Upgrade::Ammo2) ? 1 : 0) : 0;
     if (boxes > 0) {
         const float more = 1.0f + up.ammo_step * static_cast<float>(boxes);
         for (int g = 0; g < std::min(t.gun_count, kMaxGuns); ++g) {
             GunSpec& gun = t.guns[static_cast<std::size_t>(g)];
+            gun.rounds = static_cast<int>(std::lround(static_cast<float>(gun.rounds) * more));
+        }
+    }
+    // A rear gunner flies only once bought (owner, #246): without the upgrade its gun isn't
+    // carried, so it never fires and takes no hits.
+    if (!has_upgrade(set, Upgrade::RearGunner)) {
+        int kept = 0;
+        for (int g = 0; g < std::min(t.gun_count, kMaxGuns); ++g) {
+            const GunSpec gun = t.guns[static_cast<std::size_t>(g)];
             if (gun.mount == Mount::Fixed) {
-                gun.rounds = static_cast<int>(std::lround(static_cast<float>(gun.rounds) * more));
+                t.guns[static_cast<std::size_t>(kept++)] = gun;
             }
         }
+        for (int g = kept; g < kMaxGuns; ++g) {
+            t.guns[static_cast<std::size_t>(g)] = GunSpec{};
+        }
+        t.gun_count = kept;
     }
     // Fire suppression spares the engine; the second bottle, with it, gives another use.
     d.clean_extinguish = has_upgrade(set, Upgrade::Suppression);

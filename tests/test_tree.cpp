@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <initializer_list>
 #include <string>
@@ -88,9 +89,10 @@ TEST_CASE("Flaps are bought like any upgrade, and a factory plane has nothing to
     std::string errors;
     CHECK(from_progress(to_progress(g), again, errors));
     CHECK(has_upgrade(again.nations[0].planes[0].upgrades, Upgrade::Flaps));
-    // Its row in the lists is the ninth.
-    CHECK(upgrade_row(kUpgradeRows - 1).tiers[0] == Upgrade::Flaps);
-    CHECK(std::string(upgrade_row_name(PlaneId::P26A, kUpgradeRows - 1)) == "WING FLAPS");
+    // Its row in the lists is the ninth, the last on a plane without a rear gunner.
+    CHECK(upgrade_row(8).tiers[0] == Upgrade::Flaps);
+    CHECK(std::string(upgrade_row_name(PlaneId::P26A, 8)) == "WING FLAPS");
+    CHECK(upgrade_rows(PlaneId::P26A) == 9);
 }
 
 TEST_CASE("A chain raises the multiplier by a half each kill, up to x4") {
@@ -260,6 +262,9 @@ TEST_CASE("Each upgrade changes what it says, on every fighter") {
             CHECK(sight.flight == stock.flight);
             CHECK(std::string(upgrade_info(id, Upgrade::Sight).label) == "BOMB SIGHT");
             for (int u = 0; u < kUpgrades; ++u) {
+                if (static_cast<Upgrade>(u) == Upgrade::RearGunner && !takes_rear_gunner(id)) {
+                    continue; // the row isn't shown (#246)
+                }
                 const std::string label = upgrade_info(id, static_cast<Upgrade>(u)).label;
                 CAPTURE(label);
                 CHECK(label.size() > 0u);
@@ -494,8 +499,12 @@ TEST_CASE("The extra ammunition boxes go on the larger ones: bought, fitted and 
     CHECK(u == Upgrade::Ammo2);
 }
 
-TEST_CASE("The upgrade lists have nine rows: tiers stack on one, with a mark each") {
-    CHECK(kUpgradeRows == 9);
+TEST_CASE("The upgrade lists have up to ten rows: tiers stack on one, with a mark each") {
+    CHECK(kUpgradeRows == 10);
+    // The tenth, REAR GUNNER, shows only on a plane that carried one (#246).
+    CHECK(upgrade_row(9).tiers[0] == Upgrade::RearGunner);
+    CHECK(upgrade_rows(false) == 9);
+    CHECK(upgrade_rows(true) == 10);
     int tiers = 0;
     UpgradeSet seen = 0;
     for (int row = 0; row < kUpgradeRows; ++row) {
@@ -788,6 +797,9 @@ TEST_CASE("Germany's fighters of 1939-42 take the owner's approved upgrades (#24
             CHECK(upgrade_info(id, row.u).real);
         }
         for (int u = 0; u < kUpgrades; ++u) {
+            if (static_cast<Upgrade>(u) == Upgrade::RearGunner && !takes_rear_gunner(id)) {
+                continue; // the row isn't shown (#246)
+            }
             const std::string label = upgrade_info(id, static_cast<Upgrade>(u)).label;
             CAPTURE(label);
             CHECK(label.size() > 0u);
@@ -919,7 +931,9 @@ TEST_CASE("The Bf 110C and Ju 87D take the owner's approved upgrades (#246)") {
     // The Bf 110G-2's two MG 151/20 in place of the MG FF pair, 2 x 700 rounds a minute (est.) and
     // 750 rounds; the MG 17 pairs and the rear MG 15 stay.
     const PlaneType& bf110 = plane_type(PlaneId::Bf110C);
-    const PlaneRules g2 = fit(PlaneId::Bf110C, upgrade_bit(Upgrade::Guns));
+    const PlaneRules g2 =
+        fit(PlaneId::Bf110C,
+            static_cast<UpgradeSet>(upgrade_bit(Upgrade::Guns) | upgrade_bit(Upgrade::RearGunner)));
     REQUIRE(g2.gun_count == 4);
     CHECK(g2.guns[2] == GunSpec{Calibre::Cannon20, 1400.0f, 750, 0.0f, Mount::Fixed, 2});
     for (const std::size_t g : {std::size_t{0}, std::size_t{1}, std::size_t{3}}) {
@@ -928,7 +942,9 @@ TEST_CASE("The Bf 110C and Ju 87D take the owner's approved upgrades (#246)") {
     // The Ju 87D-5's two MG 151/20, one in place of each wing MG 17, 700 rounds a minute and 500
     // rounds a gun (est.); the rear MG 81Z stays.
     const PlaneType& ju87 = plane_type(PlaneId::Ju87D);
-    const PlaneRules d5 = fit(PlaneId::Ju87D, upgrade_bit(Upgrade::Guns));
+    const PlaneRules d5 =
+        fit(PlaneId::Ju87D,
+            static_cast<UpgradeSet>(upgrade_bit(Upgrade::Guns) | upgrade_bit(Upgrade::RearGunner)));
     REQUIRE(d5.gun_count == 3);
     for (const std::size_t g : {std::size_t{0}, std::size_t{1}}) {
         CHECK(d5.guns[g] ==
@@ -1203,6 +1219,9 @@ TEST_CASE("The Beaufighter I, Hurricane IIc and Spitfire Vb take the owner's app
         // The sight is every plane's, and every label fits the hangar's row.
         CHECK(fit(id, upgrade_bit(Upgrade::Sight)).flight == stock.flight);
         for (int u = 0; u < kUpgrades; ++u) {
+            if (static_cast<Upgrade>(u) == Upgrade::RearGunner && !takes_rear_gunner(id)) {
+                continue; // the row isn't shown (#246)
+            }
             const std::string label = upgrade_info(id, static_cast<Upgrade>(u)).label;
             CAPTURE(label);
             CHECK(label.size() > 0u);
@@ -1221,4 +1240,105 @@ TEST_CASE("The Beaufighter I, Hurricane IIc and Spitfire Vb take the owner's app
             CHECK(rounds[static_cast<std::size_t>(Calibre::Rifle)] <= 9999);
         }
     }
+}
+
+TEST_CASE("The rear gunner is an upgrade, on the planes that carried one (#246)") {
+    const Rules r;
+    const auto fit = [&r](PlaneId id, UpgradeSet set) {
+        return fit_plane(id, set, r.flight, r.damage, r.scale, r.upgrade);
+    };
+    const auto with = [](std::initializer_list<Upgrade> ups) {
+        UpgradeSet set = 0;
+        for (const Upgrade u : ups) {
+            set = static_cast<UpgradeSet>(set | upgrade_bit(u));
+        }
+        return set;
+    };
+    // Its own row, shown only on planes that carried a rear gunner: the Bf 110C and the Ju 87D.
+    for (int i = 0; i < kPlaneTypes; ++i) {
+        const auto id = static_cast<PlaneId>(i);
+        CAPTURE(std::string(plane_type(id).id));
+        const bool carried = id == PlaneId::Bf110C || id == PlaneId::Ju87D;
+        CHECK(takes_rear_gunner(id) == carried);
+        CHECK(upgrade_rows(id) == (carried ? 10 : 9));
+        CHECK(std::string(upgrade_info(id, Upgrade::RearGunner).label).empty() == !carried);
+    }
+    CHECK(std::string(upgrade_row_name(PlaneId::Bf110C, 9)) == "REAR GUNNER");
+    CHECK(std::string(upgrade_row_name(PlaneId::Ju87D, 9)) == "REAR GUNNER (MG 81Z)");
+    CHECK(upgrade_info(PlaneId::Bf110C, Upgrade::RearGunner).real);
+    // Its own price, the guns' to start (price.gunner).
+    const Prices p;
+    CHECK(upgrade_price(Upgrade::RearGunner, p) == p.guns);
+    CHECK(std::string(upgrade_key(Upgrade::RearGunner)) == "gunner");
+    Upgrade parsed = Upgrade::Guns;
+    CHECK(parse_upgrade("gunner", parsed));
+    CHECK(parsed == Upgrade::RearGunner);
+
+    for (const PlaneId id : {PlaneId::Bf110C, PlaneId::Ju87D}) {
+        CAPTURE(std::string(plane_type(id).id));
+        const PlaneType& t = plane_type(id);
+        // Silent without it: its gun isn't carried, so it never fires and takes no hits.
+        const PlaneRules none = fit(id, 0);
+        CHECK(none.gun_count == t.gun_count - 1);
+        for (int g = 0; g < none.gun_count; ++g) {
+            CHECK(none.guns[static_cast<std::size_t>(g)].mount == Mount::Fixed);
+        }
+        CHECK(none.damage.gunners == 0);
+        CHECK(none.damage.gunner_at == 0);
+        CHECK(pilot_guns(none) == pilot_guns(fit(id, with({Upgrade::RearGunner}))));
+        // Bought, it flies: the real gun at the real rate, a dorsal gunner to hit.
+        const PlaneRules gunner = fit(id, with({Upgrade::RearGunner}));
+        REQUIRE(gunner.gun_count == t.gun_count);
+        const GunSpec& rear = gunner.guns[static_cast<std::size_t>(t.gun_count - 1)];
+        CHECK(rear == t.guns[static_cast<std::size_t>(t.gun_count - 1)]);
+        CHECK(rear.mount == Mount::Dorsal);
+        CHECK(gunner.damage.gunners == 1);
+        // The ammo boxes add to its rounds too (owner, C5).
+        const PlaneRules boxes = fit(id, with({Upgrade::RearGunner, Upgrade::Ammo}));
+        CHECK(boxes.guns[static_cast<std::size_t>(t.gun_count - 1)].rounds ==
+              static_cast<int>(
+                  std::lround(static_cast<float>(rear.rounds) * (1.0f + r.upgrade.ammo_step))));
+    }
+    // On a plane without one the upgrade changes nothing.
+    CHECK(fit(PlaneId::Bf109E3, with({Upgrade::RearGunner})).guns == fit(PlaneId::Bf109E3, 0).guns);
+}
+
+TEST_CASE("The hangar's REAR GUNNER row is there only for a plane with a rear gunner (#246)") {
+    constexpr std::array<PlaneId, 2> line{PlaneId::Bf109E3, PlaneId::Bf110C};
+    Hangar h = hangar_on(line, 1); // the Bf 110C
+    hangar_point(h, kHangarUpgrades + 9);
+    CHECK(h.row == kHangarUpgrades + 9);
+    hangar_point(h, 0); // the Bf 109E-3 has no REAR GUNNER row
+    hangar_point(h, kHangarUpgrades + 9);
+    CHECK(h.row == 0);
+    // Across to the right column from a plane without it: the last row it has.
+    hangar_point(h, 1);
+    hangar_point(h, kHangarUpgrades + 9);
+    hangar_point(h, 0);
+    hangar_side(h, 1);
+    CHECK(h.row == kHangarUpgrades + 8);
+    // Down the column: the Bf 110C's goes on to REAR GUNNER, the Bf 109E-3's stops at the flaps.
+    hangar_point(h, 1);
+    hangar_point(h, kHangarUpgrades + 8);
+    hangar_move(h, 1);
+    CHECK(h.row == kHangarUpgrades + 9);
+    hangar_point(h, 0);
+    hangar_point(h, kHangarUpgrades + 8);
+    hangar_move(h, 1);
+    CHECK(h.row != kHangarUpgrades + 9);
+}
+
+TEST_CASE("A bought rear gunner is kept in the saved progress (#246)") {
+    Progress g;
+    NationProgress n;
+    n.nation = Nation::Germany;
+    n.planes[0].owned = true;
+    n.planes[0].upgrades = upgrade_bit(Upgrade::RearGunner);
+    g.nations[static_cast<std::size_t>(nation_slot(Nation::Germany))] = n;
+    Progress again;
+    std::string errors;
+    CHECK(from_progress(to_progress(g), again, errors));
+    CHECK(has_upgrade(
+        again.nations[static_cast<std::size_t>(nation_slot(Nation::Germany))].planes[0].upgrades,
+        Upgrade::RearGunner));
 }

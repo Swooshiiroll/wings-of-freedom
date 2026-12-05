@@ -49,6 +49,10 @@ template <typename E> [[nodiscard]] E cycled(E value, int count, int dir) noexce
 
 void refresh_foes(Menu& m, const Settings& s) noexcept {
     m.foe_choice = range_foes(s.range, m.home).count > 1;
+    // Training's upgrades page shows the range plane's rows; the shop's are set with its labels.
+    if (m.page != MenuPage::Shop) {
+        m.rear_gunner = takes_rear_gunner(range_plane(s.range, m.home));
+    }
 }
 
 // Whether a Training Options row shows.
@@ -250,7 +254,7 @@ void show(Menu& m, MenuPage page, int row) noexcept {
         return MenuAction::None;
     }
     case MenuPage::Upgrades:
-        if (m.row == kUpgradesBack) {
+        if (m.row == upgrades_back(m.rear_gunner)) {
             show(m, MenuPage::Training, kTrainUpgrades);
             return MenuAction::None;
         }
@@ -292,7 +296,7 @@ void show(Menu& m, MenuPage page, int row) noexcept {
         }
         return close(m, MenuAction::StandDown);
     case MenuPage::Shop:
-        if (m.row == kShopBack) {
+        if (m.row == upgrades_back(m.rear_gunner)) {
             show(m, MenuPage::Base, kBaseShop);
             return MenuAction::None;
         }
@@ -375,14 +379,15 @@ int pause_row(bool training, PauseItem item) noexcept {
     return 0;
 }
 
-int menu_rows(MenuPage page, bool training, bool preflight, bool foe_choice) noexcept {
+int menu_rows(MenuPage page, bool training, bool preflight, bool foe_choice,
+              bool rear_gunner) noexcept {
     switch (page) {
     case MenuPage::Pause:
         return training ? 7 : static_cast<int>(kPauseRows);
     case MenuPage::Training:
         return static_cast<int>(kTrainRows) - (preflight ? 2 : 0) - (foe_choice ? 0 : 1);
     case MenuPage::Upgrades:
-        return kUpgradesRows;
+        return upgrades_back(rear_gunner) + 1;
     case MenuPage::Options:
         return kOptionsRows;
     case MenuPage::Controls:
@@ -392,7 +397,7 @@ int menu_rows(MenuPage page, bool training, bool preflight, bool foe_choice) noe
     case MenuPage::Base:
         return training ? 2 : static_cast<int>(kBaseRows);
     case MenuPage::Shop:
-        return kShopRows;
+        return upgrades_back(rear_gunner) + 1;
     case MenuPage::Closed:
         break;
     }
@@ -447,7 +452,7 @@ void open_training(Menu& m, Nation home, const RangeSetup& range) noexcept {
 
 MenuAction menu_input(Menu& m, MenuInput in, Settings& s) {
     refresh_foes(m, s);
-    const int rows = menu_rows(m.page, m.training, m.preflight, m.foe_choice);
+    const int rows = menu_rows(m.page, m.training, m.preflight, m.foe_choice, m.rear_gunner);
     if (rows == 0) {
         return MenuAction::None;
     }
@@ -487,7 +492,7 @@ MenuAction menu_input(Menu& m, MenuInput in, Settings& s) {
         } else if (m.page == MenuPage::Training &&
                    change_training(m, training_item(m, m.row), in == MenuInput::Left ? -1 : 1, s)) {
             return MenuAction::SettingsChanged;
-        } else if (m.page == MenuPage::Upgrades && m.row < kUpgradesBack) {
+        } else if (m.page == MenuPage::Upgrades && m.row < upgrades_back(m.rear_gunner)) {
             s.range.upgrades = cycle_row(s.range.upgrades, m.row, in == MenuInput::Left ? -1 : 1);
             return MenuAction::SettingsChanged;
         }
@@ -525,7 +530,8 @@ MenuAction menu_key(Menu& m, int scancode, Settings& s) {
 }
 
 void menu_hover(Menu& m, int row, int slot) noexcept {
-    if (m.capturing || row < 0 || row >= menu_rows(m.page, m.training, m.preflight, m.foe_choice)) {
+    if (m.capturing || row < 0 ||
+        row >= menu_rows(m.page, m.training, m.preflight, m.foe_choice, m.rear_gunner)) {
         return;
     }
     if (row != m.row) {
@@ -538,7 +544,7 @@ void menu_hover(Menu& m, int row, int slot) noexcept {
 
 MenuAction menu_click(Menu& m, int row, int slot, Settings& s, int dir) {
     refresh_foes(m, s);
-    if (row < 0 || row >= menu_rows(m.page, m.training, m.preflight, m.foe_choice)) {
+    if (row < 0 || row >= menu_rows(m.page, m.training, m.preflight, m.foe_choice, m.rear_gunner)) {
         return MenuAction::None;
     }
     m.capturing = false;
@@ -561,7 +567,7 @@ int arrow_dir(const MenuLayout& l, int value_chars, float px) noexcept {
 }
 
 MenuLayout menu_layout(MenuPage page, int view_w, int view_h, bool training, bool preflight,
-                       bool foe_choice) noexcept {
+                       bool foe_choice, bool rear_gunner) noexcept {
     MenuLayout l;
     l.w = page == MenuPage::Controls || page == MenuPage::Training || page == MenuPage::Shop
               ? 340.0f
@@ -573,7 +579,7 @@ MenuLayout menu_layout(MenuPage page, int view_w, int view_h, bool training, boo
     }
     l.x = static_cast<float>((view_w - static_cast<int>(l.w)) / 2);
     const float rows_h =
-        static_cast<float>(menu_rows(page, training, preflight, foe_choice)) * l.row_h;
+        static_cast<float>(menu_rows(page, training, preflight, foe_choice, rear_gunner)) * l.row_h;
     // Centred, a little low to leave room for the title above (less so for the tall pages).
     const int low = page == MenuPage::Controls ? 4 : page == MenuPage::Training ? 3 : 8;
     l.y = static_cast<float>((view_h - static_cast<int>(rows_h)) / 2 + low);
@@ -586,14 +592,15 @@ MenuLayout menu_layout(MenuPage page, int view_w, int view_h, bool training, boo
 }
 
 MenuHit menu_hit(MenuPage page, int view_w, int view_h, float px, float py, bool training,
-                 bool preflight, bool foe_choice) noexcept {
-    const MenuLayout l = menu_layout(page, view_w, view_h, training, preflight, foe_choice);
+                 bool preflight, bool foe_choice, bool rear_gunner) noexcept {
+    const MenuLayout l =
+        menu_layout(page, view_w, view_h, training, preflight, foe_choice, rear_gunner);
     MenuHit hit;
     if (px < l.x || px >= l.x + l.w || py < l.y) {
         return hit;
     }
     const auto row = static_cast<int>((py - l.y) / l.row_h);
-    if (row >= menu_rows(page, training, preflight, foe_choice)) {
+    if (row >= menu_rows(page, training, preflight, foe_choice, rear_gunner)) {
         return hit;
     }
     hit.row = row;

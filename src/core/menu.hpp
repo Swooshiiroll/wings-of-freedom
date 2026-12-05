@@ -86,9 +86,11 @@ enum TrainingRow : int {
     kTrainBack,
     kTrainRows
 };
-// The upgrades page: one row per upgrade (tiers stacked), then Back.
-inline constexpr int kUpgradesBack = kUpgradeRows;
-inline constexpr int kUpgradesRows = kUpgradeRows + 1;
+// The upgrades page and the shop: one row per upgrade the plane shows (tiers stacked; REAR GUNNER
+// only on a plane with a rear gunner, #246), then Back.
+[[nodiscard]] constexpr int upgrades_back(bool rear_gunner) noexcept {
+    return upgrade_rows(rear_gunner);
+}
 // Options, Display (design/menus.md).
 enum DisplayRow : int {
     kDisplayZoom,
@@ -115,26 +117,24 @@ enum OptionsRow : int {
 };
 // At base: a campaign run's rows. In training: Take off, then Leave training.
 enum BaseRow : int { kBaseTakeOff, kBaseShop, kBaseStandDown, kBaseRows };
-// The shop: one row per upgrade (tiers stacked), then Back.
-inline constexpr int kShopBack = kUpgradeRows;
-inline constexpr int kShopRows = kUpgradeRows + 1;
 // Controls: one row per action, then reset and back.
 inline constexpr int kControlsReset = static_cast<int>(kActions);
 inline constexpr int kControlsBack = static_cast<int>(kActions) + 1;
 inline constexpr int kControlsRows = static_cast<int>(kActions) + 2;
 
 [[nodiscard]] int menu_rows(MenuPage page, bool training = false, bool preflight = false,
-                            bool foe_choice = false) noexcept;
+                            bool foe_choice = false, bool rear_gunner = false) noexcept;
 
 struct Menu {
     MenuPage page = MenuPage::Closed;
     int row = 0;
-    int slot = 0;              // Controls: the main key (0) or the second (1)
-    bool capturing = false;    // Controls: waiting for the key to bind
-    bool training = false;     // in training: the pause page has Training setup and Leave training
-    bool preflight = false;    // the setup page, opened from the plane screen before flying
-    bool foe_choice = false;   // training: more than one nation to fight, so you may choose
-    bool from_title = false;   // the options, opened from the title screen
+    int slot = 0;             // Controls: the main key (0) or the second (1)
+    bool capturing = false;   // Controls: waiting for the key to bind
+    bool training = false;    // in training: the pause page has Training setup and Leave training
+    bool preflight = false;   // the setup page, opened from the plane screen before flying
+    bool foe_choice = false;  // training: more than one nation to fight, so you may choose
+    bool rear_gunner = false; // the upgrades page or shop's plane has a rear gunner (its row shows)
+    bool from_title = false;  // the options, opened from the title screen
     bool confirm_main = false; // Main menu pressed once in a campaign run: its points are lost
     Nation home = Nation::US;  // the hangar's nation: whose first fighter training starts with
     bool sos_landing = false;  // at base after an SOS: no shop
@@ -180,7 +180,8 @@ struct MenuLayout {
     float slot_w = 0.0f;
 };
 [[nodiscard]] MenuLayout menu_layout(MenuPage page, int view_w, int view_h, bool training = false,
-                                     bool preflight = false, bool foe_choice = false) noexcept;
+                                     bool preflight = false, bool foe_choice = false,
+                                     bool rear_gunner = false) noexcept;
 
 // A row's value is shown as "< value >" at its right end, in 8 px characters. The way a click at
 // `px` steps it: back (-1) on the "<", else on (1). `value_chars` is the value's length, 0 for a
@@ -194,6 +195,6 @@ struct MenuHit {
 };
 [[nodiscard]] MenuHit menu_hit(MenuPage page, int view_w, int view_h, float px, float py,
                                bool training = false, bool preflight = false,
-                               bool foe_choice = false) noexcept;
+                               bool foe_choice = false, bool rear_gunner = false) noexcept;
 
 } // namespace wof
