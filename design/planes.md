@@ -254,6 +254,55 @@ Their game values (from the scale):
   fuselage, three like the fighters' (1.2 u each), **on the fuselage only** (owner, 2026-12-04: row c's bands
   across the wings are gone). No national markings; the red spinners and hubs stay.
 
+### Germany's fighters of 1939-42 (#246)
+
+The owner approved them on 2026-12-04; each plane's research, sources and decisions are in
+`design/planes/<id>.md`. They are Germany's steps 4, 6 and 7 in `aircraft_roster.md` (Phase 3); the
+line takes them when the main session switches it on.
+
+| | Messerschmitt Bf 109E-3 (`bf109e3`) | Messerschmitt Bf 109F-4 (`bf109f4`) | Focke-Wulf Fw 190A-3 (`fw190a3`) |
+|---|---|---|---|
+| In service | 1939 (the hangar's 1931-39 page) [67]; flown as in summer 1940: DB 601A, no armour plate | 1941 [67]; as delivered in 1941, the DB 601E at 1.3 ata | 1942 (the Channel units from March 1942) [77]; de-rated, as measured in mid-1942 |
+| Top speed | 345 mph at 5,000-6,000 m [63] | 395 mph at 6,000 m [70] | 375 mph at 18,000 ft (measured) [73][74] |
+| Climb | 2,840 ft/min [64] | 3,650 ft/min (2 km in 1.8 min) [69][70] | 3,050 ft/min [73][74] |
+| Stall | 72 mph (est.: the measured 81 mph clean [65] less 11% for its factory flaps) | 77 mph (est., the E-3's method) | 105 mph, gear and flaps down (measured) [75] |
+| Full circle (real) | 21 s (est.) | 21 s (est.) | 21 s (est.) |
+| Endurance | 1.5 h (est., 410 mi at about 270 mph [63][67]) | 1.5 h (est., 440 mi [72]) | 1.7 h (est., 1 h 40 min at the recommended cruise [76]) |
+| Guns | 2 × MG 17 over the engine, 1,000 rounds each, and 2 × 20 mm MG FF in the wings, a 60-round drum each [66], 520 rounds/min [68] | 1 × MG 151/20 through the hub, 200 rounds, 700 rounds/min (est.) [69][71], and 2 × MG 17, 500 each [69] | 2 × MG 17 (900 each), 2 × MG 151/20 in the wing roots (250 each), 2 × MG FF outboard (60 each) [73][78][68] |
+| Bombs | none (an upgrade) | none (an upgrade) | none (an upgrade) |
+| Flaps | from the factory [65] | from the factory [67] | from the factory [73] |
+| Colours | RLM 71 and 02 over 65, mottled sides; yellow nose and rudder [79][80] | RLM 74 and 75 over 76, mottled sides; yellow lower cowling and rudder [79][81] | RLM 74 and 75 over 76, 76 sides with patches of 75; the cowling's lower third and the rudder yellow [82] |
+
+The synchronised MG 17s fire 1,000 rounds/min (est.), as the game's other MG 17s.
+
+Their game values (from the scale):
+
+| | Bf 109E-3 | Bf 109F-4 | Fw 190A-3 |
+|---|---|---|---|
+| Top speed (u/s) | 221 | 253 | 240 |
+| Best climb (u/s) | 18.1 | 23.2 | 19.4 |
+| Stall (u/s) | 46 | 49 | 67 |
+| Turn rate at best turn speed | 76°/s | 76°/s | 76°/s |
+| Tank at full throttle | 400 s | 400 s | 453 s |
+
+- **Hit size 1.0 and fighter HP** (engine 40, each wing 40, fuselage 60, tail 30) for all three, and
+  the game's red spinner.
+- **The guns:** the E-3's four, one gun an entry, the MG 17s at ±0.27 u and the MG FFs at ±5.38 u;
+  the F-4's three, the cannon on the middle line and the MG 17s at ±0.28 u; **the Fw 190A-3's six in
+  four entries** (owner, 2026-12-04), each gun type at its own rate, rounds and burst: the MG 17 pair
+  and the MG 151/20 pair on the middle line (2,000 and 1,400 rounds/min, 1,800 and 500 rounds,
+  `barrels` 2), each MG FF alone at ±6.2 u. The hangar counts the barrels.
+- **Upgrades,** every one a real fit: the E-3's E-2 motor cannon, DB 601N, 300 l drop tank, head
+  and back armour and SC 250; the F-4's R1 gondolas, 1.42 ata, drop tank, armour glass and tank
+  plate, SC 250; the Fw 190A-3's A-6 outer MG 151/20s, full power (about 412 mph), drop tank, the
+  A-3/U3's extra armour, SC 250. Each bomb upgrade is one 250 kg (551 lb) bomb.
+- **The models,** at exactly 1.3 ft per u, one fighter cell each: the E-3 24.9 × 21.8 u, the F-4
+  25.0 × 22.55 u, the Fw 190A-3 26.5 × 22.1 u.
+- **The paint:** the period colours with Germany's real ID marks, a yellow nose and rudder (owner,
+  2026-12-04), as each plane wore them; no national insignia (no crosses, swastikas, codes or
+  numbers). Screen estimates of the RLM colours, as each plane's research gives them. Variants to
+  pick from are in each plane's paint pictures.
+
 ### Damage (`flight.md`, Damage, per plane)
 
 - **Fighters:** engine 40, each wing 40, fuselage 60, tail 30 HP (enemies'
@@ -529,6 +578,26 @@ open list for the other nations and the later eras.
 60. [G. E. Pringle, Stalling Tests on a Blenheim, ARC R&M 1966 (1939), Cranfield AERADE](https://aerade.cranfield.ac.uk/handle/1826.2/1443)
 61. [211 Squadron: Blenheim armament](https://211squadron.org/blenheim_armament.html) (from AP 1530A Vol I, 1937)
 62. [Dinger's Aviation Pages: black and white undersides](https://dingeraviation.net/articles/blackandwhite.htm) (Sky ordered for the fighters' undersides on 6 June 1940)
+63. [Flugzeugdatenblatt, 109 E-1 and E-3 (Flugzeughandbuch, Anlage 4), via WWII Aircraft Performance](http://www.wwiiaircraftperformance.org/me109/Me-109e-flugzeugdatenblatt.jpg)
+64. [Bf 109 E Flugzeughandbuch, flight performance curves, 16 December 1939](http://www.wwiiaircraftperformance.org/me109/me109e-handbookcurve.jpg)
+65. [A&AEE report /755: Messerschmitt 109 Fighter, Brief Handling Trials (June 1940)](http://www.wwiiaircraftperformance.org/me109/me109e-aaee.pdf) (its stalling speeds)
+66. [Muster eines Ladeplanes BF 109 E-3 (sample loading plan)](http://www.wwiiaircraftperformance.org/me109/Me109e3-ladeplanes.jpg)
+67. [Wikipedia: Messerschmitt Bf 109 variants](https://en.wikipedia.org/wiki/Messerschmitt_Bf_109_variants)
+68. [Wikipedia: MG FF cannon](https://en.wikipedia.org/wiki/MG_FF_cannon)
+69. [Messerschmitt AG, Datenblatt 109 F 4, flown (29.11.41), via Kurfürst](http://www.kurfurst.org/Performance_tests/109F4_Datenblatts/109F4_dblatt_flown.html)
+70. [Messerschmitt AG, Datenblatt 109 F 4, calculated (1.7.42), via Kurfürst](http://www.kurfurst.org/Performance_tests/109F4_Datenblatts/109F4_dblatt_calculated.html)
+71. [Wikipedia: MG 151 cannon](https://en.wikipedia.org/wiki/MG_151_cannon)
+72. [Warbirds Resource Group: Bf 109F specifications](https://warbirdsresourcegroup.org/LRG/luftwaffe_messerschmitt_bf109f_specifications.html)
+73. [Report No. 234, Air Ministry and M.A.P., 5 August 1942: Focke-Wulf 190A-3, M.P.499](http://www.wwiiaircraftperformance.org/fw190/fw-190-rep234.pdf)
+74. [Air Ministry A.I.2(g) Report No. 2092, 11 August 1942: Performance of Fw 190 Fighter](http://www.wwiiaircraftperformance.org/fw190/fw-190-rep2092.pdf)
+75. [*Flying to the Limit*, chapter 9, "Focke-Wulf Fw 190A"](https://erenow.org/ww/flying-limit-testing-world-war-ii-single-engined-fighter-aircraft/9.php) (the AFDU trial of MP499: its stalling speeds)
+76. [RLM Technisches Amt, 30 July 1942: Vorläufige Flugstrecken Fw 190 A-3](http://www.wwiiaircraftperformance.org/fw190/fw-190-a3-glctt-30july42.pdf)
+77. [WWII Aircraft Performance: Fw 190 A-3 Performance](http://www.wwiiaircraftperformance.org/fw190/fw190a3.html) (the units' strength returns, 1942)
+78. [Wikimedia Commons: Fw 190 weapons arrangement](https://commons.wikimedia.org/wiki/File:Fw_190_weapons_arrangement.jpg) (from the Fw 190 A-2 armament manual)
+79. [Ghost Bombers: miscellaneous markings, page 2](https://ghostbombers.com/markings/misc2.html) (the orders for a yellow nose and rudder, September 1940)
+80. [Eduard Info 08/2024: markings for the Bf 109E-4](https://info.eduard.com/en/08-2024-1/markings-for-bf-109e-4-1-32) (1940 camouflage and ID marks)
+81. [Eduard Info 10/2025: markings for the Bf 109F-4](https://info.eduard.com/en/10-2025-1/markings-for-bf-109f-4-1-48)
+82. [Eduard Info 02/2025: markings for the Fw 190A-3](https://info.eduard.com/en/02-2025-1/markings-for-fw-190a-3-1-48)
 
 ## The secret plane: F-22A Raptor
 

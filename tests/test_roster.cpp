@@ -302,6 +302,9 @@ TEST_CASE("Names lose their maker, two-word makers too: the Heyford isn't 'Page 
     CHECK(std::string(model_name(PlaneId::He51B)) == "He 51B");
     CHECK(std::string(model_name(PlaneId::Heyford)) == "Heyford");
     CHECK(std::string(model_name(PlaneId::Spitfire1)) == "Spitfire I");
+    CHECK(std::string(model_name(PlaneId::Bf109E3)) == "Bf 109E-3");
+    CHECK(std::string(model_name(PlaneId::Bf109F4)) == "Bf 109F-4");
+    CHECK(std::string(model_name(PlaneId::Fw190A3)) == "Fw 190A-3"); // Focke-Wulf is one word
     CHECK(std::string(model_name(PlaneId::F22A)) == "F-22A Raptor");
 }
 
@@ -320,6 +323,19 @@ TEST_CASE("The hangar counts every gun an entry stands for: 8 x .303, then 12") 
     CHECK(ib[cannon] == 2);
     CHECK(fit(PlaneId::Fury1, 0)[rifle] == 2);
     CHECK(fit(PlaneId::Heyford, 0)[rifle] == 0); // gunners aren't the pilot's
+    // Germany's of 1939-42 (#246): the E-3's 2 + 2, then the motor cannon's 2 + 3; the F-4's 2 + 1,
+    // then the R1's 2 + 3; the Fw 190A-3's six, 2 + 4, its four entries counting their pairs.
+    CHECK(fit(PlaneId::Bf109E3, 0)[rifle] == 2);
+    CHECK(fit(PlaneId::Bf109E3, 0)[cannon] == 2);
+    CHECK(fit(PlaneId::Bf109E3, upgrade_bit(Upgrade::Guns))[rifle] == 2);
+    CHECK(fit(PlaneId::Bf109E3, upgrade_bit(Upgrade::Guns))[cannon] == 3);
+    CHECK(fit(PlaneId::Bf109F4, 0)[rifle] == 2);
+    CHECK(fit(PlaneId::Bf109F4, 0)[cannon] == 1);
+    CHECK(fit(PlaneId::Bf109F4, upgrade_bit(Upgrade::Guns))[rifle] == 2);
+    CHECK(fit(PlaneId::Bf109F4, upgrade_bit(Upgrade::Guns))[cannon] == 3);
+    CHECK(fit(PlaneId::Fw190A3, 0)[rifle] == 2);
+    CHECK(fit(PlaneId::Fw190A3, 0)[cannon] == 4);
+    CHECK(fit(PlaneId::Fw190A3, upgrade_bit(Upgrade::Guns))[cannon] == 4);
 }
 
 TEST_CASE("The UK's flak has the owner's approved figures") {

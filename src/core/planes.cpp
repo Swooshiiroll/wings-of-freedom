@@ -474,6 +474,90 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      200.0f,
      2.0f,
      15000.0f},
+    // Messerschmitt Bf 109E-3, German fighter, 1939 (the hangar's 1931-39 page), as flown in the
+    // summer of 1940 (DB 601A, no armour plate): two synchronised 7.92 mm MG 17s over the engine,
+    // 1,000 rounds each, and a 20 mm MG FF in each wing with its 60-round drum; no bombs; flaps
+    // from the factory (design/planes/bf109e3.md, owner 2026-12-04).
+    {"bf109e3",
+     "Messerschmitt Bf 109E-3",
+     Nation::Germany,
+     Role::Fighter,
+     1939,
+     345.0f,
+     2840.0f,
+     72.0f, // est.: the measured 81 mph clean less the game's 11% for its factory flaps
+     21.0f,
+     1.5f,
+     60.0f,
+     1,
+     {{{Calibre::Rifle, 1000.0f, 1000, -0.27f, Mount::Fixed},
+       {Calibre::Rifle, 1000.0f, 1000, 0.27f, Mount::Fixed},
+       {Calibre::Cannon20, 520.0f, 60, -5.38f, Mount::Fixed},
+       {Calibre::Cannon20, 520.0f, 60, 5.38f, Mount::Fixed}}},
+     4,
+     0.0f,
+     0,
+     40.0f,
+     40.0f,
+     60.0f,
+     30.0f,
+     ModelId::Bf109E},
+    // Messerschmitt Bf 109F-4, German fighter, 1941, as delivered in 1941 (DB 601E held to 1.3 ata;
+    // the 1942 full rating is its engine upgrade): a 20 mm MG 151/20 through the propeller hub,
+    // 200 rounds, and two synchronised MG 17s, 500 rounds each; no bombs; flaps from the factory
+    // (design/planes/bf109f4.md, owner 2026-12-04).
+    {"bf109f4",
+     "Messerschmitt Bf 109F-4",
+     Nation::Germany,
+     Role::Fighter,
+     1941,
+     395.0f,
+     3650.0f,
+     77.0f, // est.: the E-3's method, with its factory flaps
+     21.0f,
+     1.5f,
+     60.0f,
+     1,
+     {{{Calibre::Cannon20, 700.0f, 200, 0.0f, Mount::Fixed},
+       {Calibre::Rifle, 1000.0f, 500, -0.28f, Mount::Fixed},
+       {Calibre::Rifle, 1000.0f, 500, 0.28f, Mount::Fixed}}},
+     3,
+     0.0f,
+     0,
+     40.0f,
+     40.0f,
+     60.0f,
+     30.0f,
+     ModelId::Bf109F},
+    // Focke-Wulf Fw 190A-3, German fighter, 1942, de-rated as measured in mid-1942 (full power is
+    // its engine upgrade): six guns in four entries, each gun type at its own rate and rounds: the
+    // two synchronised MG 17s as a pair (900 rounds each), the two MG 151/20s in the wing roots as
+    // a pair (250 each), and each outer MG FF alone with its 60-round drum; no bombs; flaps from
+    // the factory (design/planes/fw190a3.md, owner 2026-12-04).
+    {"fw190a3",
+     "Focke-Wulf Fw 190A-3",
+     Nation::Germany,
+     Role::Fighter,
+     1942,
+     375.0f,
+     3050.0f,
+     105.0f, // measured, gear and flaps down
+     21.0f,
+     1.7f,
+     60.0f,
+     1,
+     {{{Calibre::Rifle, 2000.0f, 1800, 0.0f, Mount::Fixed, 2},
+       {Calibre::Cannon20, 1400.0f, 500, 0.0f, Mount::Fixed, 2},
+       {Calibre::Cannon20, 520.0f, 60, -6.2f, Mount::Fixed},
+       {Calibre::Cannon20, 520.0f, 60, 6.2f, Mount::Fixed}}},
+     4,
+     0.0f,
+     0,
+     40.0f,
+     40.0f,
+     60.0f,
+     30.0f,
+     ModelId::Fw190},
 }};
 
 // The lines (design/aircraft_roster.md), in order of the year each plane entered service.

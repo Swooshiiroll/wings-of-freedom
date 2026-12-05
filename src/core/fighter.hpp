@@ -68,6 +68,14 @@ struct Block {
 [[nodiscard]] std::vector<Block> hurricane_model();
 [[nodiscard]] std::vector<Block> spitfire_model();
 
+// Germany's fighters of 1939-42 (#246), each built from its reference drawing at 1.3 ft per u
+// (design/planes/<id>.md), in its period camouflage with Germany's real ID marks, a yellow nose and
+// rudder, and no national insignia: the Messerschmitt Bf 109E-3 (RLM 71 and 02 over 65), the Bf
+// 109F-4 and the Focke-Wulf Fw 190A-3 (RLM 74 and 75 over 76).
+[[nodiscard]] std::vector<Block> bf109e_model();
+[[nodiscard]] std::vector<Block> bf109f_model();
+[[nodiscard]] std::vector<Block> fw190_model();
+
 // The Lockheed Martin F-22A (the secret plane), shaped from a three-view of the real one at its
 // true size: swept diamond wings, six-sided tailplanes, canted fins, a chined nose, a gold bubble
 // canopy, a deep body with parallelogram intakes, and two glowing nozzles. Flat greys with a dark

@@ -764,3 +764,116 @@ TEST_CASE("The Hurricane and Spitfire take the owner's approved upgrades (#250)"
         CHECK(rounds <= 9999);
     }
 }
+
+TEST_CASE("Germany's fighters of 1939-42 take the owner's approved upgrades (#246)") {
+    const Rules r;
+    const auto fit = [&r](PlaneId id, UpgradeSet set) {
+        return fit_plane(id, set, r.flight, r.damage, r.scale, r.upgrade);
+    };
+    struct Row {
+        Upgrade u;
+        const char* label;
+    };
+    // Every row a real fit of the type or a close variant (design/planes/<id>.md, owner
+    // 2026-12-04), and the flaps from the factory.
+    const auto rows = [](PlaneId id, std::initializer_list<Row> want) {
+        for (const Row& row : want) {
+            CAPTURE(row.label);
+            CHECK(std::string(upgrade_info(id, row.u).label) == row.label);
+            CHECK(upgrade_info(id, row.u).real);
+        }
+        for (int u = 0; u < kUpgrades; ++u) {
+            const std::string label = upgrade_info(id, static_cast<Upgrade>(u)).label;
+            CAPTURE(label);
+            CHECK(label.size() > 0u);
+            CHECK(label.size() <= 24u); // the most the hangar's row has room for
+        }
+    };
+    rows(PlaneId::Bf109E3, {{Upgrade::Guns, "MOTOR CANNON MG FF (E-2)"},
+                            {Upgrade::Engine, "DB 601N ENGINE (E-4/N)"},
+                            {Upgrade::Fuel, "300 L DROP TANK (E-7)"},
+                            {Upgrade::Armour, "HEAD AND BACK ARMOUR"},
+                            {Upgrade::Bombs, "SC 250 BOMB (E-4/B)"},
+                            {Upgrade::Flaps, "WING FLAPS"}});
+    rows(PlaneId::Bf109F4, {{Upgrade::Guns, "2 MG 151 GONDOLAS (R1)"},
+                            {Upgrade::Engine, "1.42 ATA, 1350 PS"},
+                            {Upgrade::Fuel, "300 L DROP TANK"},
+                            {Upgrade::Armour, "ARMOUR GLASS, TANK PLATE"},
+                            {Upgrade::Bombs, "SC 250 BOMB (F-4/B)"},
+                            {Upgrade::Flaps, "WING FLAPS"}});
+    rows(PlaneId::Fw190A3, {{Upgrade::Guns, "MG 151/20 OUTBOARD (A-6)"},
+                            {Upgrade::Engine, "FULL POWER (1.42 ATA)"},
+                            {Upgrade::Fuel, "300 L DROP TANK"},
+                            {Upgrade::Armour, "EXTRA ARMOUR (A-3/U3)"},
+                            {Upgrade::Bombs, "SC 250 BOMB (ETC 501)"},
+                            {Upgrade::Flaps, "WING FLAPS"}});
+
+    const auto gun = [](const PlaneRules& p, int g) { return p.guns[static_cast<std::size_t>(g)]; };
+    // The E-2's motor cannon: five guns in four entries, the MG 17s as one pair on the middle line,
+    // the hub MG FF, the wing MG FFs as they were.
+    const PlaneRules e2 = fit(PlaneId::Bf109E3, upgrade_bit(Upgrade::Guns));
+    REQUIRE(e2.gun_count == 4);
+    CHECK(gun(e2, 0) == GunSpec{Calibre::Rifle, 2000.0f, 2000, 0.0f, Mount::Fixed, 2});
+    CHECK(gun(e2, 1) == GunSpec{Calibre::Cannon20, 520.0f, 60, 0.0f, Mount::Fixed, 1});
+    CHECK(gun(e2, 2) == plane_type(PlaneId::Bf109E3).guns[2]);
+    CHECK(gun(e2, 3) == plane_type(PlaneId::Bf109E3).guns[3]);
+    // The F-4/R1: the hub cannon stays, the MG 17s become one pair, a gondola under each wing.
+    const PlaneRules r1 = fit(PlaneId::Bf109F4, upgrade_bit(Upgrade::Guns));
+    REQUIRE(r1.gun_count == 4);
+    CHECK(gun(r1, 0) == plane_type(PlaneId::Bf109F4).guns[0]);
+    CHECK(gun(r1, 1) == GunSpec{Calibre::Rifle, 2000.0f, 1000, 0.0f, Mount::Fixed, 2});
+    CHECK(gun(r1, 2) == GunSpec{Calibre::Cannon20, 700.0f, 135, -4.8f, Mount::Fixed, 1});
+    CHECK(gun(r1, 3) == GunSpec{Calibre::Cannon20, 700.0f, 135, 4.8f, Mount::Fixed, 1});
+    // The A-6's outer MG 151/20s in the MG FFs' places.
+    const PlaneRules a6 = fit(PlaneId::Fw190A3, upgrade_bit(Upgrade::Guns));
+    REQUIRE(a6.gun_count == 4);
+    CHECK(gun(a6, 0) == plane_type(PlaneId::Fw190A3).guns[0]);
+    CHECK(gun(a6, 1) == plane_type(PlaneId::Fw190A3).guns[1]);
+    CHECK(gun(a6, 2) == GunSpec{Calibre::Cannon20, 700.0f, 140, -6.2f, Mount::Fixed, 1});
+    CHECK(gun(a6, 3) == GunSpec{Calibre::Cannon20, 700.0f, 140, 6.2f, Mount::Fixed, 1});
+
+    // The pilot's rounds a minute, every gun an entry stands for counted in its rate.
+    const auto fire = [](const PlaneRules& p) {
+        float rpm = 0.0f;
+        for (int g = 0; g < p.gun_count; ++g) {
+            rpm += p.guns[static_cast<std::size_t>(g)].rpm;
+        }
+        return rpm;
+    };
+    for (const PlaneId id : {PlaneId::Bf109E3, PlaneId::Bf109F4, PlaneId::Fw190A3}) {
+        CAPTURE(std::string(plane_type(id).id));
+        const PlaneRules stock = fit(id, 0);
+        CHECK(stock.flight == r.planes[static_cast<std::size_t>(id)].flight);
+        CHECK(fire(fit(id, upgrade_bit(Upgrade::Guns))) > fire(stock));
+        // The engine upgrade: the F-4's 1.42 ata and the Fw 190's full power (about 412 mph).
+        const PlaneRules engine = fit(id, upgrade_bit(Upgrade::Engine));
+        CHECK(engine.flight.max_level_u_s == doctest::Approx(stock.flight.max_level_u_s * 1.10f));
+        CHECK(best_climb(engine.flight) ==
+              doctest::Approx(best_climb(stock.flight) * 1.13f).epsilon(0.03));
+        CHECK(fit(id, upgrade_bit(Upgrade::Fuel)).flight.tank_s ==
+              doctest::Approx(stock.flight.tank_s * 1.45f));
+        const PlaneRules armour = fit(id, upgrade_bit(Upgrade::Armour));
+        CHECK(armour.damage.wound_damage == doctest::Approx(stock.damage.wound_damage * 2.0f));
+        CHECK(armour.damage.leak_tank_s == doctest::Approx(stock.damage.leak_tank_s));
+        // One SC 250, 250 kg.
+        const PlaneRules bombs = fit(id, upgrade_bit(Upgrade::Bombs));
+        CHECK(stock.bombs == 0);
+        CHECK(bombs.bombs == 1);
+        CHECK(bombs.bomb_lb == doctest::Approx(551.0f));
+        // Flaps from the factory, counted in their stall speeds: fitting them changes nothing.
+        CHECK(factory_flaps(id));
+        CHECK_FALSE(takes_flaps(id));
+        CHECK(stall_speed_at(fit(id, upgrade_bit(Upgrade::Flaps)).flight, 0.0f) ==
+              doctest::Approx(stock.flight.stall_u_s));
+        // The four-digit counter holds every round, with all the upgrades.
+        const PlaneRules all = fit(id, kAllUpgrades);
+        int rounds = 0;
+        for (int g = 0; g < all.gun_count; ++g) {
+            rounds += all.guns[static_cast<std::size_t>(g)].rounds;
+        }
+        CHECK(rounds <= 9999);
+    }
+    // The Fw 190A-3 at full power: about 412 mph.
+    CHECK(mph_of(fit(PlaneId::Fw190A3, upgrade_bit(Upgrade::Engine)).flight.max_level_u_s,
+                 r.scale) == doctest::Approx(412.5f).epsilon(0.01));
+}

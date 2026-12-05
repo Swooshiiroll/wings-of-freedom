@@ -226,7 +226,8 @@ TEST_CASE("Climbing to 30,000 ft takes about two minutes in a fighter, longer in
     // The tree's others: every fighter climbs the whole way in a couple of minutes or so.
     for (const PlaneId id :
          {PlaneId::P12E, PlaneId::Ar65E, PlaneId::P36A, PlaneId::Bf109B, PlaneId::Fury1,
-          PlaneId::Gauntlet2, PlaneId::Gladiator1, PlaneId::Hurricane1, PlaneId::Spitfire1}) {
+          PlaneId::Gauntlet2, PlaneId::Gladiator1, PlaneId::Hurricane1, PlaneId::Spitfire1,
+          PlaneId::Bf109E3, PlaneId::Bf109F4, PlaneId::Fw190A3}) {
         const float s = climb_seconds(rules.planes[static_cast<std::size_t>(id)]);
         CAPTURE(static_cast<int>(id));
         CAPTURE(s);
@@ -251,7 +252,8 @@ TEST_CASE("Stalled with no power, every plane falls, picks up speed and recovers
     const Rules r;
     for (const PlaneId id : {PlaneId::P12E, PlaneId::P26A, PlaneId::P36A, PlaneId::Ar65E,
                              PlaneId::He51B, PlaneId::Bf109B, PlaneId::Fury1, PlaneId::Gauntlet2,
-                             PlaneId::Gladiator1, PlaneId::Hurricane1, PlaneId::Spitfire1}) {
+                             PlaneId::Gladiator1, PlaneId::Hurricane1, PlaneId::Spitfire1,
+                             PlaneId::Bf109E3, PlaneId::Bf109F4, PlaneId::Fw190A3}) {
         for (const bool dead : {true, false}) { // engine off, or throttled right back
             CAPTURE(static_cast<int>(id));
             CAPTURE(dead);
@@ -500,6 +502,134 @@ TEST_CASE("The Hurricane and Spitfire carry the owner's approved figures (#250)"
     // The fourth and fifth steps of the UK's line.
     CHECK(line_step(PlaneId::Hurricane1) == 3);
     CHECK(line_step(PlaneId::Spitfire1) == 4);
+}
+
+TEST_CASE("Germany's fighters of 1939-42 carry the owner's approved figures (#246)") {
+    struct Approved {
+        PlaneId id;
+        const char* key;
+        const char* name;
+        const char* model_name;
+        ModelId model;
+        int year;
+        float top_mph;
+        float climb_fpm;
+        float stall_mph;
+        float endurance_h;
+        int gun_count;
+        std::array<GunSpec, kMaxGuns> guns;
+        int barrels; // the real guns, as the hangar counts them
+        int rifle_rounds;
+        int cannon_rounds;
+    };
+    using C = Calibre;
+    constexpr Mount kFixed = Mount::Fixed;
+    // design/planes/<id>.md, owner 2026-12-04: the Bf 109E-3 of 1940 (on the 1931-39 page), the
+    // Bf 109F-4 at 1.3 ata as delivered in 1941, the Fw 190A-3 de-rated as measured in mid-1942;
+    // its six guns in four entries, each gun type at its own rate and rounds.
+    for (const Approved& a : {Approved{PlaneId::Bf109E3,
+                                       "bf109e3",
+                                       "Messerschmitt Bf 109E-3",
+                                       "Bf 109E-3",
+                                       ModelId::Bf109E,
+                                       1939,
+                                       345.0f,
+                                       2840.0f,
+                                       72.0f,
+                                       1.5f,
+                                       4,
+                                       {{{C::Rifle, 1000.0f, 1000, -0.27f, kFixed, 1},
+                                         {C::Rifle, 1000.0f, 1000, 0.27f, kFixed, 1},
+                                         {C::Cannon20, 520.0f, 60, -5.38f, kFixed, 1},
+                                         {C::Cannon20, 520.0f, 60, 5.38f, kFixed, 1}}},
+                                       4,
+                                       2000,
+                                       120},
+                              Approved{PlaneId::Bf109F4,
+                                       "bf109f4",
+                                       "Messerschmitt Bf 109F-4",
+                                       "Bf 109F-4",
+                                       ModelId::Bf109F,
+                                       1941,
+                                       395.0f,
+                                       3650.0f,
+                                       77.0f,
+                                       1.5f,
+                                       3,
+                                       {{{C::Cannon20, 700.0f, 200, 0.0f, kFixed, 1},
+                                         {C::Rifle, 1000.0f, 500, -0.28f, kFixed, 1},
+                                         {C::Rifle, 1000.0f, 500, 0.28f, kFixed, 1}}},
+                                       3,
+                                       1000,
+                                       200},
+                              Approved{PlaneId::Fw190A3,
+                                       "fw190a3",
+                                       "Focke-Wulf Fw 190A-3",
+                                       "Fw 190A-3",
+                                       ModelId::Fw190,
+                                       1942,
+                                       375.0f,
+                                       3050.0f,
+                                       105.0f,
+                                       1.7f,
+                                       4,
+                                       {{{C::Rifle, 2000.0f, 1800, 0.0f, kFixed, 2},
+                                         {C::Cannon20, 1400.0f, 500, 0.0f, kFixed, 2},
+                                         {C::Cannon20, 520.0f, 60, -6.2f, kFixed, 1},
+                                         {C::Cannon20, 520.0f, 60, 6.2f, kFixed, 1}}},
+                                       6,
+                                       1800,
+                                       620}}) {
+        const PlaneType& t = plane_type(a.id);
+        CAPTURE(a.key);
+        PlaneId found = PlaneId::P26A;
+        CHECK(find_plane(a.key, found));
+        CHECK(found == a.id);
+        CHECK(std::string(t.name) == a.name);
+        CHECK(std::string(model_name(a.id)) == a.model_name);
+        CHECK(t.nation == Nation::Germany);
+        CHECK(t.role == Role::Fighter);
+        CHECK(t.model == a.model);
+        CHECK(t.year == a.year);
+        CHECK(t.top_mph == doctest::Approx(a.top_mph));
+        CHECK(t.climb_fpm == doctest::Approx(a.climb_fpm));
+        CHECK(t.stall_mph == doctest::Approx(a.stall_mph)); // with their factory flaps
+        CHECK(t.turn_s == doctest::Approx(21.0f));
+        CHECK(t.endurance_h == doctest::Approx(a.endurance_h));
+        CHECK(t.engines == 1);
+        CHECK(t.size == doctest::Approx(1.0f));
+        CHECK(t.ceiling_ft == doctest::Approx(0.0f)); // the game's 30,000 ft
+        CHECK(t.engine_hp == doctest::Approx(40.0f));
+        CHECK(t.wing_hp == doctest::Approx(40.0f));
+        CHECK(t.fuselage_hp == doctest::Approx(60.0f));
+        CHECK(t.tail_hp == doctest::Approx(30.0f));
+        CHECK(t.bombs == 0); // the bomb is their upgrade
+        CHECK_FALSE(t.jet);
+        CHECK_FALSE(t.secret);
+        REQUIRE(t.gun_count == a.gun_count);
+        int barrels = 0;
+        for (int g = 0; g < t.gun_count; ++g) {
+            CAPTURE(g);
+            CHECK(t.guns[static_cast<std::size_t>(g)] == a.guns[static_cast<std::size_t>(g)]);
+            barrels += t.guns[static_cast<std::size_t>(g)].barrels;
+        }
+        CHECK(barrels == a.barrels);
+        // In the air: every round, no bombs, one engine; and their game values from the scale,
+        // each turning at 76 degrees a second.
+        const Rules rules;
+        const Body b = new_plane(rules, a.id, 0.0f, 0.0f, 0.0f);
+        CHECK(rounds_left(b, plane_of(rules, b), Calibre::Rifle) == a.rifle_rounds);
+        CHECK(rounds_left(b, plane_of(rules, b), Calibre::Cannon20) == a.cannon_rounds);
+        CHECK(b.loadout.bombs == 0);
+        CHECK(b.damage.engines == 1);
+        const FlightParams& f = rules.planes[static_cast<std::size_t>(a.id)].flight;
+        CHECK(f.max_level_u_s == doctest::Approx(a.top_mph * 0.641f).epsilon(0.01));
+        CHECK(f.turn_rate_deg_s == doctest::Approx(76.0f).epsilon(0.01));
+    }
+    // The Fw 190A-3 stalls highest of the fighters: its measured 105 mph is 67 u/s.
+    const Rules rules;
+    CHECK(rules.planes[static_cast<std::size_t>(PlaneId::Fw190A3)].flight.stall_u_s ==
+          doctest::Approx(67.3f).epsilon(0.01));
 }
 
 TEST_CASE("The UK's bombers carry the owner's approved figures (#250)") {

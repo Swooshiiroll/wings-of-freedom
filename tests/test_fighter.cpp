@@ -8,6 +8,7 @@
 #include <cmath>
 #include <cstddef>
 #include <initializer_list>
+#include <utility>
 #include <vector>
 
 #include <doctest/doctest.h>
@@ -17,10 +18,11 @@ using namespace wof;
 namespace {
 constexpr int kCell = 48;
 constexpr float kOrigin = 24.0f;
-constexpr std::array<ModelId, 11> kFighterModels{
-    ModelId::P26,       ModelId::He51,      ModelId::P12,     ModelId::Ar65,
-    ModelId::P36,       ModelId::Bf109,     ModelId::Fury,    ModelId::Gauntlet,
-    ModelId::Gladiator, ModelId::Hurricane, ModelId::Spitfire};
+constexpr std::array<ModelId, 14> kFighterModels{
+    ModelId::P26, ModelId::He51, ModelId::P12, ModelId::Ar65, ModelId::P36, ModelId::Bf109,
+    ModelId::Fury, ModelId::Gauntlet, ModelId::Gladiator, ModelId::Hurricane, ModelId::Spitfire,
+    // Germany's of 1939-42 (#246).
+    ModelId::Bf109E, ModelId::Bf109F, ModelId::Fw190};
 
 struct Centre {
     float x = 0.0f;
@@ -1207,6 +1209,201 @@ TEST_CASE(
             const bool gap = std::any_of(kRingGaps.begin(), kRingGaps.end(),
                                          [id, h](RingGap g) { return g.id == id && g.step == h; });
             CHECK(shown >= (gap ? 2 : 3));
+        }
+    }
+}
+
+namespace {
+// Germany's fighters of 1939-42 (#246, design/planes/<id>.md): each one's camouflage above, its
+// underside colour (RLM 65 on the 1940 Bf 109E-3, 76 on the others), and its rudder's hinge.
+struct GermanPaint {
+    ModelId id;
+    Rgb8 first; // the starboard wing's inner panel
+    Rgb8 second;
+    Rgb8 under;
+    float hinge;
+};
+constexpr std::array<GermanPaint, 3> kGermanFighters{
+    {{ModelId::Bf109E, {76, 86, 62}, {118, 128, 104}, {146, 172, 196}, -9.27f},
+     {ModelId::Bf109F, {72, 80, 76}, {112, 110, 120}, {178, 192, 198}, -9.63f},
+     {ModelId::Fw190, {72, 80, 78}, {101, 104, 108}, {124, 155, 171}, -9.62f}}};
+// RLM 04, the yellow of Germany's ID marks, as each plane's research estimates it.
+bool yellow(Rgb8 c) {
+    return c.r > 220 && c.g > 160 && c.g < 190 && c.b < 80;
+}
+// A coat of the underside colour: a plate a hair thick.
+bool coat(const Block& b, Rgb8 under) {
+    return b.detail && thickness(b) < 0.1f && b.colour == under;
+}
+// How far forward and back a block reaches.
+std::pair<float, float> along(const Block& b) {
+    float back = 100.0f;
+    float front = -100.0f;
+    for (const Vec3& c : b.corners) {
+        back = std::min(back, c.y);
+        front = std::max(front, c.y);
+    }
+    return {back, front};
+}
+} // namespace
+
+TEST_CASE("Germany's fighters of 1939-42 are their real size at 1.3 ft per u") {
+    struct Real {
+        ModelId id;
+        float span_ft;
+        float length_ft;
+        float height_u; // in flight with the gear up, as their references
+    };
+    // design/planes/<id>.md: the E-3's and F-4's real span and length; the Fw 190A-3's real span
+    // and its traced length, 8.75 m, as its approved drawing.
+    for (const Real& real :
+         {Real{ModelId::Bf109E, 32.0f + 4.6f / 12.0f, 28.0f + 4.0f / 12.0f, 5.2f},
+          Real{ModelId::Bf109F, 32.0f + 6.5f / 12.0f, 29.0f + 4.0f / 12.0f, 5.06f},
+          Real{ModelId::Fw190, 34.0f + 5.6f / 12.0f, 28.0f + 8.0f / 12.0f, 5.4f}}) {
+        CAPTURE(static_cast<int>(real.id));
+        const Reach r = reach_of(plane_model(real.id));
+        CHECK(r.span * 2.0f * 1.3f == doctest::Approx(real.span_ft).epsilon(0.01));
+        CHECK((r.nose - r.tail) * 1.3f == doctest::Approx(real.length_ft).epsilon(0.01));
+        CHECK(r.top - r.bottom == doctest::Approx(real.height_u).epsilon(0.03));
+        CHECK(model_cells(real.id) == 1); // a fighter's cell holds each
+    }
+}
+
+TEST_CASE("Germany's fighters of 1939-42: a splinter of two colours above, their underside colour "
+          "below") {
+    for (const GermanPaint& p : kGermanFighters) {
+        CAPTURE(static_cast<int>(p.id));
+        const auto m = plane_model(p.id);
+        int coats = 0;
+        std::vector<Block> structure;
+        for (const Block& b : m) {
+            coats += coat(b, p.under) ? 1 : 0;
+            if (!b.detail) {
+                structure.push_back(b);
+            }
+        }
+        CHECK(coats >= 8);
+        // The coats, the camouflage's patches and the upper coats of the body are paint, off the
+        // damage wireframe.
+        CHECK(top_wireframe(m).size() == top_wireframe(structure).size());
+        // Seen from above in level flight the underside never shows, not even a stray pixel.
+        int shown = 0;
+        for (int h = 0; h < 32; ++h) {
+            const Sprite s = plane(m, static_cast<float>(h) * 11.25f, 0.0f, 0.0f);
+            for (const auto block : s.block) {
+                shown += block >= 0 && coat(m[static_cast<std::size_t>(block)], p.under) ? 1 : 0;
+            }
+        }
+        CHECK(shown == 0);
+        // From above each wing shows the two colours of its splinter; upside down, it's mostly
+        // the underside colour.
+        const Sprite above = plane(m, 0.0f, 0.0f, 0.0f);
+        const Sprite below = plane(m, 0.0f, 0.0f, 180.0f);
+        for (const Part wing : {Part::LeftWing, Part::RightWing}) {
+            CAPTURE(static_cast<int>(wing));
+            std::vector<Rgb8> camo;
+            for (const auto block : above.block) {
+                if (block < 0) {
+                    continue;
+                }
+                const Block& b = m[static_cast<std::size_t>(block)];
+                if (b.part == wing && std::none_of(camo.begin(), camo.end(),
+                                                   [&b](Rgb8 c) { return c == b.colour; })) {
+                    camo.push_back(b.colour);
+                }
+            }
+            CHECK(camo.size() == 2u);
+            for (const Rgb8 c : camo) {
+                CHECK((c == p.first || c == p.second));
+            }
+            int drawn = 0;
+            int under = 0;
+            for (const auto block : below.block) {
+                if (block >= 0 && m[static_cast<std::size_t>(block)].part == wing) {
+                    ++drawn;
+                    under += m[static_cast<std::size_t>(block)].colour == p.under ? 1 : 0;
+                }
+            }
+            // (Their wings are small for their thickness at the root: from 30 degrees the edges
+            // show more than on the Hurricane's or Spitfire's.)
+            CHECK(under * 2 > drawn);
+        }
+    }
+}
+
+TEST_CASE("Germany's fighters of 1939-42 wear the yellow ID marks on the nose and the rudder only, "
+          "and the game's red spinner") {
+    for (const GermanPaint& p : kGermanFighters) {
+        CAPTURE(static_cast<int>(p.id));
+        const auto m = plane_model(p.id);
+        int spinners = 0;
+        int nose = 0;
+        int rudder = 0;
+        for (const Block& b : m) {
+            spinners += b.colour == kSpinnerColour ? 1 : 0;
+            if (!yellow(b.colour)) {
+                continue;
+            }
+            // Never on the wings or the body: the nose (the engine's) or behind the hinge.
+            const auto [back, front] = along(b);
+            const bool on_nose = b.part == Part::Engine;
+            const bool on_rudder = b.part == Part::Tail && front <= p.hinge + 1.0f;
+            CHECK((on_nose || on_rudder));
+            nose += on_nose ? 1 : 0;
+            rudder += on_rudder && back < p.hinge ? 1 : 0;
+        }
+        CHECK(spinners == 1);
+        CHECK(nose > 0);
+        CHECK(rudder > 0);
+        // Flying across the screen, both show.
+        for (const float heading : {90.0f, 270.0f}) {
+            const Sprite s = plane(m, heading, 0.0f, 0.0f);
+            int seen_nose = 0;
+            int seen_rudder = 0;
+            for (const auto block : s.block) {
+                if (block < 0 || !yellow(m[static_cast<std::size_t>(block)].colour)) {
+                    continue;
+                }
+                const bool engine = m[static_cast<std::size_t>(block)].part == Part::Engine;
+                seen_nose += engine ? 1 : 0;
+                seen_rudder += engine ? 0 : 1;
+            }
+            CHECK(seen_nose > 0);
+            CHECK(seen_rudder > 0);
+        }
+    }
+    // The Bf 109E-3's whole cowling is yellow: from above it shows at every heading.
+    const auto e3 = plane_model(ModelId::Bf109E);
+    for (int h = 0; h < 32; ++h) {
+        CAPTURE(h);
+        const Sprite s = plane(e3, static_cast<float>(h) * 11.25f, 0.0f, 0.0f);
+        CHECK(std::any_of(s.block.begin(), s.block.end(), [&e3](auto block) {
+            return block >= 0 && yellow(e3[static_cast<std::size_t>(block)].colour) &&
+                   e3[static_cast<std::size_t>(block)].part == Part::Engine;
+        }));
+    }
+}
+
+TEST_CASE("Hits on Germany's fighters of 1939-42 follow their models, and their radiators and "
+          "exhausts aren't engine hits") {
+    for (const GermanPaint& p : kGermanFighters) {
+        CAPTURE(static_cast<int>(p.id));
+        const auto m = plane_model(p.id);
+        const Reach r = reach_of(m);
+        const WingShape& wings = wing_shape(p.id);
+        CHECK(wings.span == doctest::Approx(r.span));     // the tips are the widest
+        CHECK(wings.engine_out == doctest::Approx(0.0f)); // one engine, in the nose
+        const BodyShape& body = body_shape(p.id);
+        CHECK(body.nose == doctest::Approx(r.nose)); // the spinner's tip
+        CHECK(body.rear == doctest::Approx(r.tail));
+        REQUIRE_FALSE(body.engine.empty());
+        REQUIRE_FALSE(body.cockpit.empty());
+        // The engine is all ahead of the cockpit: the Bf 109s' radiators are the wings', the Fw
+        // 190's exhaust slots the fuselage's.
+        for (const Stretch& e : body.engine) {
+            for (const Stretch& c : body.cockpit) {
+                CHECK(e.back > c.front);
+            }
         }
     }
 }
