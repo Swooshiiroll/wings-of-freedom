@@ -131,6 +131,8 @@ struct PlaneType {
     bool jet = false;         // constant thrust, and no propeller
     bool secret = false;      // outside the tree and the saved files, unlocked by a code
     PanelKind panel = PanelKind::PreWar;
+    // Dive brakes (design/flight.md, Dive brakes): the dive speed they hold, mph; 0: it had none.
+    float dive_brake_mph = 0.0f;
 };
 
 // The roster: every plane in the game, by PlaneId.

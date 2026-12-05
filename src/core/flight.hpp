@@ -57,6 +57,13 @@ struct FlightParams {
     float tight_bank_deg = 60.0f; // the bank of a full tight turn
     float tight_drag = 0.14f;
     float maneuver_roll = 2.0f;
+    // Dive brakes (design/flight.md): on a plane that had them, Maneuver held with the nose this
+    // far down or more locks the dive angle, and the brakes hold the plane's own dive speed
+    // (dive_brake_u_s, from its PlaneType), shedding any speed above it at dive_brake_decel u/s
+    // each second. It still banks and turns.
+    float dive_brake_pitch_deg = 20.0f;
+    float dive_brake_decel = 60.0f;
+    float dive_brake_u_s = 0.0f;   // the plane's own (0: none), set by derive_flight
     float start_height_u = 160.0f; // a new run starts in the air at this height and speed,
     float start_speed_u_s = 110.0f;
     float start_throttle = 0.8f; // with this throttle
