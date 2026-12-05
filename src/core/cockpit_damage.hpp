@@ -67,7 +67,8 @@ class CockpitDamage {
 
   private:
     // A cracked ammunition counter's drums freeze on the digit they showed, one more the worse the
-    // crack, for good until it's mended (owner, 2026-12-02): rewrites the rounds it shows.
+    // crack, for good until it's mended (owner, 2026-12-02); only drums showing a digit, never a
+    // leading zero (owner, 2026-12-05): rewrites the rounds it shows.
     void freeze_drums(PanelState& s, int level);
 
     std::vector<CockpitMark> marks_;
@@ -77,8 +78,9 @@ class CockpitDamage {
     // Each gauge's last good reading, which it shows while stuck.
     std::array<std::array<float, 3>, kGauges> held_{};
     RadarPicture held_radar_;
-    std::uint8_t frozen_ = 0; // the frozen drums, bit 0 the left one
-    std::array<std::array<std::uint8_t, 4>, 3> frozen_digit_{}; // and the digit each froze on
+    // Each counter's frozen drums (bit 0 the left one), and the digit each froze on.
+    std::array<std::uint8_t, 3> frozen_{};
+    std::array<std::array<std::uint8_t, kAmmoDrums>, 3> frozen_digit_{};
 };
 
 } // namespace wof

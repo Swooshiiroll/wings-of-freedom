@@ -279,8 +279,8 @@ void target(const PanelState& s, Painter& p) {
     }
 }
 
-// A counter per gun calibre: its label, and four drums of one digit each; more than one are
-// stacked, shorter, to fit the box.
+// A counter per gun calibre: its label, and five drums of one digit each (kAmmoDrums), from the
+// layout's drum rightwards; more than one are stacked, shorter, to fit the box.
 void ammunition(const PanelState& s, Painter& p) {
     const ArtRect box = p.rect("ammo_background");
     const ArtRect drum = p.rect("ammo_drum");
@@ -299,8 +299,8 @@ void ammunition(const PanelState& s, Painter& p) {
         const int text_y = top + (tall - kGlyphH) / 2;
         p.canvas().text(label.x + label.w - text_width(a.label), text_y, a.label,
                         p.layout().colour("ammo_label"));
-        const std::string digits = std::to_string(10000 + std::clamp(a.rounds, 0, 9999)).substr(1);
-        for (int place = 0; place < 4; ++place) {
+        const std::string digits = ammo_digits(a.rounds);
+        for (int place = 0; place < kAmmoDrums; ++place) {
             const int x = drum.x + place * (drum.w + 1);
             p.canvas().fill({x, top, drum.w, tall}, p.layout().colour("ammo_drum"));
             p.canvas().text(x + (drum.w - kGlyphW) / 2, text_y,
@@ -409,13 +409,18 @@ void damage_diagram(const PanelState& s, Painter& p) {
     const float across = reach > 16.0f ? reach * 2.4f : 28.0f;
     const float scale = static_cast<float>(std::min(box.w, box.h) - 8) / across;
     const std::vector<WireLine> lines = top_wireframe(model);
+    // What a line shows: its part's health, or gone with what it hangs from (a twin's engine with
+    // its lost wing, drawn as the wing is).
+    const auto shown = [&](const WireLine& w) {
+        return w.mount != Part::Fuselage && health(w.mount) <= 0.0f ? 0.0f : health(w.part);
+    };
     // The parts that are gone (grey) or those still there.
     const auto draw_lines = [&](bool gone) {
         for (const WireLine& w : lines) {
-            if (w.part != Part::Cockpit && (health(w.part) <= 0.0f) == gone) {
+            if (w.part != Part::Cockpit && (shown(w) <= 0.0f) == gone) {
                 p.canvas().line(box.cx() + w.x0 * scale, box.cy() - w.y0 * scale,
                                 box.cx() + w.x1 * scale, box.cy() - w.y1 * scale,
-                                damage_tint(health(w.part)));
+                                damage_tint(shown(w)));
             }
         }
     };

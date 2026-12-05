@@ -67,6 +67,7 @@ FlightParams derive_flight(const PlaneType& t, const FlightParams& base,
     const float top = t.top_mph * s.u_per_mph;
     f.max_level_u_s = top;
     f.dive_limit_u_s = top * s.dive_factor;
+    f.dive_brake_u_s = t.dive_brake_mph * s.u_per_mph;
     f.stall_u_s = t.stall_mph * s.u_per_mph;
     f.stall_margin_u_s = s.stall_margin_u_s;
     f.stall_warn_u_s = s.stall_warn_mph * s.u_per_mph;

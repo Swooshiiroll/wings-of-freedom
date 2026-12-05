@@ -493,9 +493,12 @@ TEST_CASE("A round fired at a wingtip hits and damages that wing") {
 
 TEST_CASE("From a side, a fighter is hit where the round crosses it: engine, pilot, tail") {
     const Rules r;
-    for (const PlaneId id : {PlaneId::P12E, PlaneId::P26A, PlaneId::P36A, PlaneId::Ar65E,
-                             PlaneId::He51B, PlaneId::Bf109B, PlaneId::Fury1, PlaneId::Gauntlet2,
-                             PlaneId::Gladiator1, PlaneId::Hurricane1, PlaneId::Spitfire1}) {
+    for (const PlaneId id :
+         {PlaneId::P12E,       PlaneId::P26A,       PlaneId::P36A,        PlaneId::Ar65E,
+          PlaneId::He51B,      PlaneId::Bf109B,     PlaneId::Fury1,       PlaneId::Gauntlet2,
+          PlaneId::Gladiator1, PlaneId::Hurricane1, PlaneId::Spitfire1,   PlaneId::Bf109E3,
+          PlaneId::Bf109F4,    PlaneId::Fw190A3,    PlaneId::Ju87D,       PlaneId::P40B,
+          PlaneId::P40E,       PlaneId::F4F4,       PlaneId::Hurricane2c, PlaneId::Spitfire5b}) {
         CAPTURE(plane_type(id).name);
         const Body b = new_plane(r, id, 1000.0f, 1000.0f, 0.0f); // heading north
         const BodyShape& s = body_shape(plane_type(id).model);
@@ -523,18 +526,22 @@ TEST_CASE("From a side, a fighter is hit where the round crosses it: engine, pil
 
 TEST_CASE("From a side, a twin's near engine is in the way while that wing stands") {
     const Rules r;
-    Body b = new_plane(r, PlaneId::He111B2, 1000.0f, 1000.0f, 0.0f);
-    const BodyShape& s = body_shape(plane_type(b.type).model);
-    const float v = (s.nacelle.back + s.nacelle.front) * 0.5f;
-    const auto from_east = [&] {
-        return plane_hit(b, r.weapon, 1060.0f, 1000.0f + v, 940.0f, 1000.0f + v);
-    };
-    REQUIRE(from_east());
-    CHECK(from_east()->strike.zone == Zone::Engine);
-    CHECK(from_east()->strike.right);
-    b.damage.right_wing = 0.0f; // its engine went with it
-    REQUIRE(from_east());
-    CHECK(from_east()->strike.zone != Zone::Engine);
+    // A bomber, and the Bf 110C twin fighter (#246).
+    for (const PlaneId id : {PlaneId::He111B2, PlaneId::Bf110C}) {
+        CAPTURE(plane_type(id).name);
+        Body b = new_plane(r, id, 1000.0f, 1000.0f, 0.0f);
+        const BodyShape& s = body_shape(plane_type(b.type).model);
+        const float v = (s.nacelle.back + s.nacelle.front) * 0.5f;
+        const auto from_east = [&] {
+            return plane_hit(b, r.weapon, 1060.0f, 1000.0f + v, 940.0f, 1000.0f + v);
+        };
+        REQUIRE(from_east());
+        CHECK(from_east()->strike.zone == Zone::Engine);
+        CHECK(from_east()->strike.right);
+        b.damage.right_wing = 0.0f; // its engine went with it
+        REQUIRE(from_east());
+        CHECK(from_east()->strike.zone != Zone::Engine);
+    }
 }
 
 TEST_CASE("A stern chase spread across a fighter finds its engine and tail") {
@@ -621,4 +628,34 @@ TEST_CASE(
     REQUIRE(escorts_flying(w) > 0);
     CHECK_FALSE(w.bodies.back().enemy);
     CHECK(engine(w.bodies.back()) == doctest::Approx(40.0f));
+}
+
+TEST_CASE("The 40 mm hits hardest and flies slowest; the IID's aiming guns fire only tracer") {
+    // Owner, 2026-12-05: about 18 a hit, from the 3 lb shot; a slow round, hard to hit a plane
+    // with.
+    const WeaponParams p;
+    const auto& c40 = p.calibres[static_cast<std::size_t>(Calibre::Cannon40)];
+    const auto& c20 = p.calibres[static_cast<std::size_t>(Calibre::Cannon20)];
+    CHECK(c40.damage == doctest::Approx(18.0f));
+    CHECK(c40.damage > c20.damage);
+    CHECK(c40.speed_u_s < c20.speed_u_s);
+    // Every round from a tracer gun is a tracer; from any other, one in tracer_every.
+    Rules r;
+    r.fits = {Fit{PlaneId::Hurricane2c, upgrade_bit(Upgrade::Guns)}};
+    r.rederive();
+    World w;
+    w.bodies.push_back(new_plane(r, PlaneId::Hurricane2c, 1000.0f, 1000.0f, 0.0f, 0));
+    run(w, fire(true), kTicksPerSecond, r);
+    int browning = 0;
+    int tracers = 0;
+    int big = 0;
+    for (const Round& round : w.rounds) {
+        const bool rifle = round.damage == doctest::Approx(r.weapon.calibres[0].damage);
+        browning += rifle ? 1 : 0;
+        tracers += rifle && round.tracer ? 1 : 0;
+        big += round.damage == doctest::Approx(c40.damage) ? 1 : 0;
+    }
+    CHECK(browning > 0);
+    CHECK(tracers == browning);
+    CHECK(big > 0);
 }

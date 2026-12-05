@@ -172,10 +172,10 @@ TEST_CASE("Mid-flight, Training Options changes everything and goes back to the 
     press(m, s, MenuInput::Select);
     REQUIRE(m.page == MenuPage::Training);
     CHECK_FALSE(m.preflight);
-    m.row = kTrainPlane; // from your hangar's first, the Ar 65E, on round the six
+    m.row = kTrainPlane; // from your hangar's first, the Ar 65E, on round every line
     CHECK(menu_input(m, MenuInput::Right, s) == MenuAction::SettingsChanged);
     CHECK(s.range.plane == static_cast<int>(PlaneId::He51B));
-    press(m, s, MenuInput::Left, 4);
+    press(m, s, MenuInput::Left, 8); // back past the Ar 65E to the US line's first
     CHECK(s.range.plane == static_cast<int>(PlaneId::P12E));
     m.row = training_line(m, kTrainStyle);
     press(m, s, MenuInput::Right);

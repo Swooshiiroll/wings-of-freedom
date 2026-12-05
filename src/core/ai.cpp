@@ -571,6 +571,10 @@ bool evade(Pilot& p, const World& world, const Rules& rules, const Body& self, W
     return true;
 }
 
+// Your base: the middle of the south edge, where raids make for.
+constexpr float kBaseX = static_cast<float>(kMapWidthU) * 0.5f;
+constexpr float kBaseY = 0.0f;
+
 // The middle of a raid's bombers still flying, and their course. False if none are.
 [[nodiscard]] bool formation_of(const World& world, int raid, float& x, float& y, float& z,
                                 float& course) noexcept {
@@ -686,6 +690,10 @@ bool spared(const World& w, int shooter, int body) noexcept {
            (from == Team::Player && to == Team::Escort);
 }
 
+bool opposed(const World& w, int a, int b) noexcept {
+    return (team_of(w, a) == Team::Enemy) != (team_of(w, b) == Team::Enemy);
+}
+
 bool can_collide(const World& w, const Rules& rules, int a, int b) noexcept {
     const Body& one = w.bodies[static_cast<std::size_t>(a)];
     const Body& two = w.bodies[static_cast<std::size_t>(b)];
@@ -748,6 +756,11 @@ Skill skill_of(const AiParams& p, int wave) noexcept {
             std::min(p.avoid_best_frac, p.avoid_first_frac + p.avoid_step_frac * steps)};
 }
 
+Skill gunner_skill(const AiParams& p) noexcept {
+    return {(p.aim_error_first_deg + p.aim_error_best_deg) * 0.5f,
+            (p.reaction_first_s + p.reaction_best_s) * 0.5f};
+}
+
 Pilot new_pilot(int body, Style style, Skill skill, Rng& rng) noexcept {
     Pilot p;
     p.body = body;
@@ -773,7 +786,7 @@ InputCommand ai_command(Pilot& p, const World& world, const Rules& rules, Rng& r
     if (p.duty == Duty::Cover) {
         threat = threat_to(world, world.bodies.front(), rules.base.cover_range_u);
         p.target = threat >= 0 ? threat : 0;
-    } else if (p.duty != Duty::Bomb && p.look_s <= kTickSeconds) {
+    } else if (p.duty != Duty::Bomb && p.duty != Duty::Attack && p.look_s <= kTickSeconds) {
         p.target = nearest_foe(world, self);
     }
     const Body& target = world.bodies[static_cast<std::size_t>(p.target)];
@@ -832,6 +845,25 @@ InputCommand ai_command(Pilot& p, const World& world, const Rules& rules, Rng& r
         }
     }
 
+    // An attack plane makes for your base as a raiding bomber does, at its run speed, climbing or
+    // diving to its run height on the way, until provoked (provoke_attackers); it keeps clear of
+    // the other enemies. A climb eases off rather than slow it below attack_climb_floor of its
+    // run speed.
+    if (p.duty == Duty::Attack) {
+        float pitch = std::clamp(climb_pitch(p.height_u - self.z), -15.0f, 15.0f);
+        if (pitch > 0.0f && p.cruise_u_s > 0.0f) {
+            const AiParams& ai = rules.ai;
+            pitch *= std::clamp((self.speed_u_s - p.cruise_u_s * ai.attack_climb_floor) /
+                                    std::max(0.01f, p.cruise_u_s * ai.attack_climb_ease),
+                                0.0f, 1.0f);
+        }
+        Wish w{bearing(kBaseX - self.x, kBaseY - self.y), pitch, false, false};
+        p.doing = Phase::Course;
+        evade(p, world, rules, self, w);
+        keep_flying(p, self, plane, a, w);
+        command(w, throttle_for(self.speed_u_s, p.cruise_u_s));
+        return c;
+    }
     // A bomber holds its course, height and speed whatever happens (design/flight.md, Bombers).
     if (p.duty == Duty::Bomb) {
         Wish w{p.course_deg, std::clamp(climb_pitch(p.height_u - self.z), -15.0f, 15.0f), false,
@@ -1043,6 +1075,34 @@ InputCommand ai_command(Pilot& p, const World& world, const Rules& rules, Rng& r
              std::abs(aim_pitch - self.pitch_deg) < a.fire_cone_deg &&
              !friend_in_line(world, p, self, d);
     return c;
+}
+
+void provoke_attackers(World& w, const Rules& rules) noexcept {
+    for (Pilot& p : w.pilots) {
+        const Body& self = w.bodies[static_cast<std::size_t>(p.body)];
+        if (p.duty != Duty::Attack || !in_the_fight(self)) {
+            continue; // one already over your base has reached it
+        }
+        bool provoked = false;
+        // Hit this tick by a player's or an escort's round (a bomb's blast doesn't count).
+        for (const Event& e : w.events) {
+            if (e.kind == EventKind::RoundHitPlane && e.who == p.body && e.by >= 0 &&
+                team_of(w, e.by) != Team::Enemy) {
+                provoked = true;
+                break;
+            }
+        }
+        // Or a player or escort close by.
+        for (std::size_t i = 0; i < w.bodies.size() && !provoked; ++i) {
+            const Body& o = w.bodies[i];
+            provoked = in_the_fight(o) && team_of(w, static_cast<int>(i)) != Team::Enemy &&
+                       std::hypot(o.x - self.x, o.y - self.y) < rules.ai.attack_break_u;
+        }
+        if (provoked) {
+            p.duty = Duty::Hunt; // for good: it fights to the end
+            p.look_s = 0.0f;     // and looks for its target at once
+        }
+    }
 }
 
 } // namespace wof

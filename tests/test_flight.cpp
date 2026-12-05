@@ -386,9 +386,13 @@ TEST_CASE("A stall loses height as soon as the climb rate passes zero, nose up o
 
 TEST_CASE("Engine stopped and hands off, every fighter glides without stalling") {
     const Rules r;
-    for (const PlaneId id : {PlaneId::P12E, PlaneId::P26A, PlaneId::P36A, PlaneId::Ar65E,
-                             PlaneId::He51B, PlaneId::Bf109B, PlaneId::Fury1, PlaneId::Gauntlet2,
-                             PlaneId::Gladiator1, PlaneId::Hurricane1, PlaneId::Spitfire1}) {
+    for (const PlaneId id :
+         {PlaneId::P12E,         PlaneId::P26A,        PlaneId::P36A,      PlaneId::Ar65E,
+          PlaneId::He51B,        PlaneId::Bf109B,      PlaneId::Fury1,     PlaneId::Gauntlet2,
+          PlaneId::Gladiator1,   PlaneId::Hurricane1,  PlaneId::Spitfire1, PlaneId::Bf109E3,
+          PlaneId::Bf109F4,      PlaneId::Fw190A3,     PlaneId::Bf110C,    PlaneId::Ju87D,
+          PlaneId::P40B,         PlaneId::P40E,        PlaneId::F4F4,      PlaneId::P38F,
+          PlaneId::Beaufighter1, PlaneId::Hurricane2c, PlaneId::Spitfire5b}) {
         CAPTURE(static_cast<int>(id));
         const Body flown = new_plane(r, id, 0.0f, 0.0f, 0.0f);
         const PlaneRules& plane = plane_of(r, flown);
@@ -533,9 +537,13 @@ TEST_CASE("The warning comes within its margin of the stall, and only before it"
 
 TEST_CASE("Hands off at low or no power, every fighter sinks gently instead of stalling") {
     const Rules r;
-    for (const PlaneId id : {PlaneId::P12E, PlaneId::P26A, PlaneId::P36A, PlaneId::Ar65E,
-                             PlaneId::He51B, PlaneId::Bf109B, PlaneId::Fury1, PlaneId::Gauntlet2,
-                             PlaneId::Gladiator1, PlaneId::Hurricane1, PlaneId::Spitfire1}) {
+    for (const PlaneId id :
+         {PlaneId::P12E,         PlaneId::P26A,        PlaneId::P36A,      PlaneId::Ar65E,
+          PlaneId::He51B,        PlaneId::Bf109B,      PlaneId::Fury1,     PlaneId::Gauntlet2,
+          PlaneId::Gladiator1,   PlaneId::Hurricane1,  PlaneId::Spitfire1, PlaneId::Bf109E3,
+          PlaneId::Bf109F4,      PlaneId::Fw190A3,     PlaneId::Bf110C,    PlaneId::Ju87D,
+          PlaneId::P40B,         PlaneId::P40E,        PlaneId::F4F4,      PlaneId::P38F,
+          PlaneId::Beaufighter1, PlaneId::Hurricane2c, PlaneId::Spitfire5b}) {
         const PlaneRules& plane = r.planes[static_cast<std::size_t>(id)];
         const FlightParams& p = plane.flight;
         for (const float throttle : {0.0f, 0.2f}) {
@@ -637,9 +645,13 @@ TEST_CASE("Assist + Glide takes the nose from a left dive when slow or the engin
 
 TEST_CASE("A forced stall recovers on its own once you let go, and doesn't come back") {
     const Rules r;
-    for (const PlaneId id : {PlaneId::P12E, PlaneId::P26A, PlaneId::P36A, PlaneId::Ar65E,
-                             PlaneId::He51B, PlaneId::Bf109B, PlaneId::Fury1, PlaneId::Gauntlet2,
-                             PlaneId::Gladiator1, PlaneId::Hurricane1, PlaneId::Spitfire1}) {
+    for (const PlaneId id :
+         {PlaneId::P12E,         PlaneId::P26A,        PlaneId::P36A,      PlaneId::Ar65E,
+          PlaneId::He51B,        PlaneId::Bf109B,      PlaneId::Fury1,     PlaneId::Gauntlet2,
+          PlaneId::Gladiator1,   PlaneId::Hurricane1,  PlaneId::Spitfire1, PlaneId::Bf109E3,
+          PlaneId::Bf109F4,      PlaneId::Fw190A3,     PlaneId::Bf110C,    PlaneId::Ju87D,
+          PlaneId::P40B,         PlaneId::P40E,        PlaneId::F4F4,      PlaneId::P38F,
+          PlaneId::Beaufighter1, PlaneId::Hurricane2c, PlaneId::Spitfire5b}) {
         CAPTURE(static_cast<int>(id));
         const PlaneRules& plane = r.planes[static_cast<std::size_t>(id)];
         const FlightParams& p = plane.flight;
@@ -714,4 +726,98 @@ TEST_CASE("Letting go, the plane turns on a little as it rolls level") {
     // About half the full rate over the quarter second it takes to roll level.
     const float on = std::fmod(b.heading_deg - from + 540.0f, 360.0f) - 180.0f;
     CHECK(on == doctest::Approx(0.5f * rate * p.bank_deg / p.bank_rate_deg_s).epsilon(0.1));
+}
+
+namespace {
+// A plane with dive brakes (design/flight.md, Dive brakes): the P-26A's flight with brakes that
+// hold 140 u/s, and a body diving at `pitch` degrees.
+FlightParams braked() {
+    const Rules r;
+    FlightParams p = r.planes[static_cast<std::size_t>(PlaneId::P26A)].flight;
+    p.dive_brake_u_s = 140.0f;
+    return p;
+}
+Body diving(const FlightParams& p, float pitch, float speed) {
+    Body b = start_body(p, 1000.0f, 1000.0f, 0.0f);
+    b.z = 400.0f;
+    b.pitch_deg = pitch;
+    b.speed_u_s = speed;
+    b.throttle = 1.0f;
+    return b;
+}
+} // namespace
+
+TEST_CASE("Dive brakes: Space with the nose 20 degrees down locks the dive and holds its speed") {
+    const FlightParams p = braked();
+    const Aero a = aero_of(p);
+    InputCommand brakes = cmd(0, kAxisFull); // pulling up: the brakes hold the nose anyway
+    brakes.tight = true;
+    Body b = diving(p, -30.0f, 120.0f);
+    for (int i = 0; i < 10 * kTicksPerSecond; ++i) {
+        fly(b, brakes, p, a, kTickSeconds);
+        REQUIRE(b.speed_u_s <= p.dive_brake_u_s + 0.001f);
+    }
+    CHECK(b.pitch_deg == doctest::Approx(-30.0f));
+    CHECK(b.speed_u_s == doctest::Approx(p.dive_brake_u_s)); // full throttle downhill: held there
+
+    // Faster than the brakes hold: they shed the extra at dive_brake_decel, then hold.
+    Body fast = diving(p, -35.0f, 200.0f);
+    fly(fast, brakes, p, a, kTickSeconds);
+    CHECK(fast.speed_u_s == doctest::Approx(200.0f - p.dive_brake_decel * kTickSeconds));
+    fly_for(fast, brakes, 3.0f, p);
+    CHECK(fast.speed_u_s == doctest::Approx(p.dive_brake_u_s));
+
+    // Letting go gives the nose back.
+    fly_for(b, cmd(0, kAxisFull), 0.25f, p);
+    CHECK(b.pitch_deg > -30.0f + 5.0f);
+}
+
+TEST_CASE("Dive brakes: it still banks and turns, as a plain turn, not Maneuver's") {
+    const FlightParams p = braked();
+    InputCommand brakes = cmd(kAxisFull, 0);
+    brakes.tight = true;
+    Body b = diving(p, -25.0f, 130.0f);
+    const float from = b.heading_deg;
+    fly_for(b, brakes, 1.0f, p);
+    CHECK(b.bank_deg == doctest::Approx(p.bank_deg)); // the plain bank, not the tight one
+    CHECK(std::fmod(b.heading_deg - from + 360.0f, 360.0f) > 5.0f);
+    CHECK(b.pitch_deg == doctest::Approx(-25.0f));
+}
+
+TEST_CASE("Dive brakes: above 20 degrees down, or on a plane without them, Space is Maneuver") {
+    InputCommand pull = cmd(0, kAxisFull);
+    pull.tight = true;
+    // Above the angle: the stick moves the nose.
+    const FlightParams p = braked();
+    Body shallow = diving(p, -10.0f, 130.0f);
+    fly_for(shallow, pull, 0.1f, p);
+    CHECK(shallow.pitch_deg > -10.0f);
+    // No brakes: the same steep dive answers the stick.
+    FlightParams none = p;
+    none.dive_brake_u_s = 0.0f;
+    Body steep = diving(none, -30.0f, 130.0f);
+    fly_for(steep, pull, 0.1f, none);
+    CHECK(steep.pitch_deg > -30.0f);
+}
+
+TEST_CASE("Dive brakes hold the plane's own dive speed, from its real figure") {
+    const Rules r;
+    PlaneType t = plane_type(PlaneId::P26A);
+    CHECK(derive_flight(t, r.flight, r.scale).dive_brake_u_s == 0.0f); // it had none
+    t.dive_brake_mph = 335.0f;
+    CHECK(derive_flight(t, r.flight, r.scale).dive_brake_u_s ==
+          doctest::Approx(335.0f * r.scale.u_per_mph));
+}
+
+TEST_CASE("Of the roster, only the Ju 87D has dive brakes, holding its real 335 mph (#246)") {
+    const Rules r;
+    for (int i = 0; i < kPlaneTypes; ++i) {
+        const auto id = static_cast<PlaneId>(i);
+        CAPTURE(std::string(plane_type(id).id));
+        const float want = id == PlaneId::Ju87D ? 335.0f * r.scale.u_per_mph : 0.0f;
+        CHECK(r.planes[static_cast<std::size_t>(i)].flight.dive_brake_u_s == doctest::Approx(want));
+        // Its brakes hold below the dive limit the game gives it, as the real ones did.
+        CHECK(r.planes[static_cast<std::size_t>(i)].flight.dive_brake_u_s <=
+              r.planes[static_cast<std::size_t>(i)].flight.dive_limit_u_s);
+    }
 }

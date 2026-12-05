@@ -83,6 +83,107 @@ std::array<int, 3> fired(const World& w) {
     return {g[0].fired, g[1].fired, g[2].fired};
 }
 
+// --- A fighter's rear gunner (design/flight.md, Your rear gunner) ---
+
+// A player's fit of `type` that carries its rear gun: with the REAR GUNNER upgrade.
+int gunner_fit(Rules& r, PlaneId type) {
+    // The REAR GUNNER upgrade bought: without it the gun isn't carried (#246).
+    return r.add_fit(Fit{type, upgrade_bit(Upgrade::RearGunner)});
+}
+
+// Rules where nothing rams, so planes can be held close together.
+Rules rear_rules() {
+    Rules r;
+    r.damage.collision_radius_u = 0.0f;
+    r.rederive();
+    return r;
+}
+
+// A plane at (5000, 5000, 200) heading north at 80% of its top speed: a player's (no pilot), or
+// one flown by a pilot of `duty` (an enemy's, or `friendly` your escort). Returns its body.
+std::size_t add_plane(World& w, const Rules& r, PlaneId type, bool piloted, bool friendly = false,
+                      Skill skill = Skill{0.0f, 0.15f}, int fit = -1) {
+    Body b = new_plane(r, type, 5000.0f, 5000.0f, 0.0f, fit);
+    b.enemy = piloted && !friendly;
+    repair(b, plane_of(r, b).damage);
+    b.z = 200.0f;
+    b.speed_u_s = plane_of(r, b).flight.max_level_u_s * 0.8f;
+    b.throttle = 1.0f;
+    const std::size_t i = w.bodies.size();
+    if (piloted) {
+        Pilot p = new_pilot(static_cast<int>(i), Style::Turn, skill, w.rng);
+        p.duty = friendly ? Duty::Cover : Duty::Bomb; // a bomber's duty: it holds its course
+        p.friendly = friendly;
+        p.course_deg = 0.0f;
+        p.height_u = 200.0f;
+        p.cruise_u_s = b.speed_u_s;
+        w.pilots.push_back(p);
+    }
+    w.bodies.push_back(b);
+    return i;
+}
+
+// A plane held at an offset from another: right, ahead and up of it (u).
+struct Placed {
+    std::size_t body = 0;
+    float right = 0.0f;
+    float ahead = 0.0f;
+    float up = 0.0f;
+};
+
+// Puts each placed plane at its offset from body `from`, flying as it does.
+void place(World& w, std::size_t from, const std::vector<Placed>& placed) {
+    const Body& s = w.bodies[from];
+    const float h = s.heading_deg * 3.14159265f / 180.0f;
+    for (const Placed& p : placed) {
+        Body& o = w.bodies[p.body];
+        o.x = s.x + std::sin(h) * p.ahead + std::cos(h) * p.right;
+        o.y = s.y + std::cos(h) * p.ahead - std::sin(h) * p.right;
+        o.z = s.z + p.up;
+        o.heading_deg = s.heading_deg;
+        o.pitch_deg = s.pitch_deg;
+        o.speed_u_s = s.speed_u_s;
+    }
+}
+
+// Flies the world for `seconds` with the placed planes held at their offsets from `from` each
+// tick, so a gunnery test's geometry stays put whatever the planes do. Returns the rounds fired
+// by `from`'s rear gun (its first gunner's gun).
+int held_fire(World& w, const Rules& r, std::size_t from, const std::vector<Placed>& placed,
+              float seconds) {
+    const PlaneRules& plane = plane_of(r, w.bodies[from]);
+    std::size_t gun = 0;
+    while (gun + 1 < static_cast<std::size_t>(plane.gun_count) &&
+           plane.guns[gun].mount == Mount::Fixed) {
+        ++gun;
+    }
+    REQUIRE(plane.guns[gun].mount != Mount::Fixed);
+    const int before = w.bodies[from].loadout.guns[gun].fired;
+    const int ticks = static_cast<int>(std::lround(seconds * kTicksPerSecond));
+    for (int i = 0; i < ticks; ++i) {
+        place(w, from, placed);
+        step(w, std::vector<InputCommand>(w.bodies.size()), r);
+    }
+    return w.bodies[from].loadout.guns[gun].fired - before;
+}
+
+// The rounds your rear gunner (body 0, flying `mine`) fires at an enemy He 51 held at an offset.
+int yours_at(PlaneId mine, float right, float ahead, float up, float seconds = 2.0f) {
+    Rules r = rear_rules();
+    World w;
+    add_plane(w, r, mine, false, false, {}, gunner_fit(r, mine));
+    const std::size_t enemy = add_plane(w, r, PlaneId::He51B, true);
+    return held_fire(w, r, 0, {{enemy, right, ahead, up}}, seconds);
+}
+
+// Where a target `deg` off the tail and `elev` above level lies, at `dist` u.
+Placed off_tail(std::size_t body, float deg, float elev, float dist) {
+    const float a = deg * 3.14159265f / 180.0f;
+    const float e = elev * 3.14159265f / 180.0f;
+    const float across = dist * std::cos(e);
+    return {body, across * std::sin(a), -across * std::cos(a), dist * std::sin(e)};
+}
+
 } // namespace
 
 TEST_CASE("Raids come every third wave: a pair, then three, then five, escorted from the second") {
@@ -312,4 +413,427 @@ TEST_CASE("Raids, gunners and escorts are in the tuning file") {
     CHECK(t.rules.gunner.range_u == doctest::Approx(200.0f));
     CHECK(t.rules.ai.escort_break_u == doctest::Approx(700.0f));
     CHECK(t.rules.damage.nose_gunner_pct == 12);
+}
+
+TEST_CASE("A fighter's rear gunner has its plane's real arc: the Ju 87D's and the Bf 110C's") {
+    const GunnerParams p;
+    const PlaneType& ju = plane_type(PlaneId::Ju87D);
+    const PlaneType& bf = plane_type(PlaneId::Bf110C);
+    const auto in = [&p](const PlaneType& t, float deg, float elev, float dist) {
+        const Placed at = off_tail(0, deg, elev, dist);
+        return in_gunner_arc(1, t, 0.0f, at.right, at.ahead, at.up, p);
+    };
+    // The Ju 87D: 45 degrees either side of the tail, up to 60 above level and 15 below.
+    CHECK(in(ju, 0.0f, 0.0f, 100.0f));
+    CHECK(in(ju, 40.0f, 0.0f, 100.0f));
+    CHECK(in(ju, -40.0f, 0.0f, 100.0f));
+    CHECK_FALSE(in(ju, 50.0f, 0.0f, 100.0f));
+    CHECK_FALSE(in(ju, -50.0f, 0.0f, 100.0f));
+    CHECK(in(ju, 0.0f, 55.0f, 100.0f));
+    CHECK_FALSE(in(ju, 0.0f, 65.0f, 100.0f));
+    CHECK(in(ju, 0.0f, -10.0f, 100.0f));
+    CHECK_FALSE(in(ju, 0.0f, -20.0f, 100.0f));
+    CHECK_FALSE(in(ju, 0.0f, 0.0f, 170.0f)); // beyond the gunners' 160 u
+    // The Bf 110C: 60 degrees either side, level or above (within level_u counts as level).
+    CHECK(in(bf, 55.0f, 10.0f, 100.0f));
+    CHECK_FALSE(in(bf, 65.0f, 10.0f, 100.0f));
+    CHECK(in(bf, 0.0f, 80.0f, 100.0f));
+    CHECK_FALSE(in(bf, 0.0f, -10.0f, 100.0f));
+    CHECK(in_gunner_arc(1, bf, 0.0f, 0.0f, -100.0f, -4.0f, p)); // a touch low is still level
+    CHECK_FALSE(in(bf, 90.0f, 10.0f, 100.0f)); // abeam: a bomber's dorsal gunner's 120, not its
+    CHECK(in_gunner_arc(1, 0.0f, 100.0f, 0.0f, 17.0f, p));
+}
+
+TEST_CASE("Bombers keep their gunners' arcs") {
+    const GunnerParams p;
+    for (int i = 0; i < kPlaneTypes; ++i) {
+        const PlaneType& t = plane_type(i);
+        if (t.role != Role::Bomber) {
+            continue;
+        }
+        CAPTURE(i);
+        CHECK(t.gunner_arc_deg == 0.0f);
+        for (int g = 0; g < kGunners; ++g) {
+            for (float deg = -180.0f; deg < 180.0f; deg += 15.0f) {
+                for (const float elev : {-60.0f, -20.0f, -2.0f, 0.0f, 2.0f, 20.0f, 60.0f}) {
+                    const Placed at = off_tail(0, deg, elev, 120.0f);
+                    CHECK(in_gunner_arc(g, t, 30.0f, at.right, at.ahead, at.up, p) ==
+                          in_gunner_arc(g, 30.0f, at.right, at.ahead, at.up, p));
+                }
+            }
+        }
+    }
+}
+
+TEST_CASE("Your rear gunner fires on its own at an enemy in its arc, in bursts, never outside it") {
+    const auto at = [](PlaneId mine, float deg, float elev, float seconds = 2.0f) {
+        const Placed o = off_tail(1, deg, elev, 90.0f);
+        return yours_at(mine, o.right, o.ahead, o.up, seconds);
+    };
+    // The Bf 110C's MG 15, 1,000 rounds a minute: in 6 s about half of 100, in bursts.
+    const int bursts = at(PlaneId::Bf110C, 0.0f, 15.0f, 6.0f);
+    CHECK(bursts > 30);
+    CHECK(bursts < 70);
+    CHECK(at(PlaneId::Bf110C, 50.0f, 15.0f) > 0);
+    CHECK(at(PlaneId::Bf110C, 70.0f, 15.0f) == 0); // past its 60
+    CHECK(at(PlaneId::Bf110C, 0.0f, -15.0f) == 0); // below level
+    CHECK(at(PlaneId::Bf110C, 180.0f, 0.0f) == 0); // ahead
+    CHECK(at(PlaneId::Ju87D, 0.0f, -10.0f) > 0);   // the Ju 87D's 15 below
+    CHECK(at(PlaneId::Ju87D, 0.0f, -25.0f) == 0);  // but not 25
+    CHECK(at(PlaneId::Ju87D, 0.0f, 50.0f) > 0);    // its 60 above
+    CHECK(at(PlaneId::Ju87D, 0.0f, 70.0f) == 0);   // but not 70
+    CHECK(at(PlaneId::Ju87D, -40.0f, 0.0f) > 0);   // its 45 either side
+    CHECK(at(PlaneId::Ju87D, -50.0f, 0.0f) == 0);  // but not 50
+    // Fighters without a rear gunner have no crew to fire.
+    Rules r = rear_rules();
+    World w;
+    add_plane(w, r, PlaneId::Bf109E3, false);
+    const std::size_t enemy = add_plane(w, r, PlaneId::He51B, true);
+    for (int i = 0; i < 60; ++i) {
+        place(w, 0, {off_tail(enemy, 0.0f, 10.0f, 90.0f)});
+        step(w, std::vector<InputCommand>(w.bodies.size()), r);
+    }
+    CHECK(w.rounds.empty());
+    CHECK(w.crews.empty());
+}
+
+TEST_CASE("Your rear gunner never fires at your side, and holds fire for another player") {
+    Rules r = rear_rules();
+    const int fit = gunner_fit(r, PlaneId::Bf110C);
+    {
+        // Your escort behind you, in the arc.
+        World w;
+        add_plane(w, r, PlaneId::Bf110C, false, false, {}, fit);
+        const std::size_t escort = add_plane(w, r, PlaneId::P36A, true, true);
+        CHECK(held_fire(w, r, 0, {off_tail(escort, 0.0f, 15.0f, 80.0f)}, 2.0f) == 0);
+    }
+    {
+        // Another player behind you (co-op).
+        World w;
+        add_plane(w, r, PlaneId::Bf110C, false, false, {}, fit);
+        const std::size_t other = add_plane(w, r, PlaneId::P36A, false);
+        CHECK(held_fire(w, r, 0, {off_tail(other, 0.0f, 15.0f, 80.0f)}, 2.0f) == 0);
+    }
+    {
+        // An enemy behind, and another player between: it holds fire rather than hit them.
+        World w;
+        add_plane(w, r, PlaneId::Bf110C, false, false, {}, fit);
+        const std::size_t enemy = add_plane(w, r, PlaneId::He51B, true);
+        const std::size_t other = add_plane(w, r, PlaneId::P36A, false);
+        CHECK(held_fire(w, r, 0, {{enemy, 0.0f, -130.0f, 20.0f}, {other, 0.0f, -60.0f, 10.0f}},
+                        2.0f) == 0);
+    }
+    {
+        // Your escort between: your rounds pass through it, so it fires.
+        World w;
+        add_plane(w, r, PlaneId::Bf110C, false, false, {}, fit);
+        const std::size_t enemy = add_plane(w, r, PlaneId::He51B, true);
+        const std::size_t escort = add_plane(w, r, PlaneId::P36A, true, true);
+        CHECK(held_fire(w, r, 0, {{enemy, 0.0f, -130.0f, 20.0f}, {escort, 0.0f, -60.0f, 10.0f}},
+                        2.0f) > 0);
+    }
+}
+
+TEST_CASE("Your rear gunner aims at a fixed middling skill, whatever the wave") {
+    const AiParams a;
+    const Skill s = gunner_skill(a);
+    CHECK(s.aim_error_deg == doctest::Approx(5.0f)); // halfway from 8 to 2 degrees
+    CHECK(s.reaction_s == doctest::Approx(0.325f));  // and from 0.5 to 0.15 s
+    AiParams b;
+    b.aim_error_first_deg = 10.0f;
+    b.aim_error_best_deg = 4.0f;
+    b.reaction_first_s = 0.9f;
+    b.reaction_best_s = 0.3f;
+    CHECK(gunner_skill(b).aim_error_deg == doctest::Approx(7.0f));
+    CHECK(gunner_skill(b).reaction_s == doctest::Approx(0.6f));
+
+    // In flight: at wave 1 and at wave 20 alike, its aim is off by up to 5 degrees, and it looks
+    // again every 0.325 s.
+    std::vector<GunnerState> seen[2];
+    for (int k = 0; k < 2; ++k) {
+        Rules r = rear_rules();
+        World w;
+        w.waves.current = k == 0 ? 1 : 20;
+        add_plane(w, r, PlaneId::Bf110C, false, false, {}, gunner_fit(r, PlaneId::Bf110C));
+        const std::size_t enemy = add_plane(w, r, PlaneId::He51B, true);
+        w.bodies[enemy].unhurt = true; // it stays to be aimed at
+        float worst = 0.0f;
+        float longest = 0.0f;
+        for (int i = 0; i < 20 * kTicksPerSecond; ++i) {
+            place(w, 0, {off_tail(enemy, 0.0f, 15.0f, 90.0f)});
+            step(w, std::vector<InputCommand>(w.bodies.size()), r);
+            REQUIRE(w.crews.size() == 1u);
+            const GunnerState& g = w.crews[0].gunners[1];
+            worst = std::max(worst, std::abs(g.off_deg));
+            longest = std::max(longest, g.look_s);
+            seen[k].push_back(g);
+        }
+        CHECK(w.crews[0].body == 0);
+        CHECK(worst <= 5.0f + 1e-4f);
+        CHECK(worst > 3.0f); // not the best pilots' 2 degrees
+        CHECK(longest == doctest::Approx(0.325f));
+    }
+    CHECK(seen[0] == seen[1]);
+}
+
+TEST_CASE("Your rear gunner's kills are yours, with their points") {
+    Rules r = rear_rules();
+    World w;
+    add_plane(w, r, PlaneId::Bf110C, false, false, {}, gunner_fit(r, PlaneId::Bf110C));
+    const std::size_t enemy = add_plane(w, r, PlaneId::He51B, true);
+    // One that any hit sends down.
+    Damage& d = w.bodies[enemy].damage;
+    d.engine = d.left_wing = d.right_wing = d.fuselage = d.tail = 0.1f;
+    d.pilot = 14.9f;
+    RunScore score;
+    bool down = false;
+    for (int i = 0; i < 6 * kTicksPerSecond && !down; ++i) {
+        place(w, 0, {off_tail(enemy, 0.0f, 15.0f, 90.0f)});
+        step(w, std::vector<InputCommand>(w.bodies.size()), r);
+        CHECK(std::all_of(w.rounds.begin(), w.rounds.end(),
+                          [](const Round& round) { return round.owner == 0; }));
+        score_tick(score, w, r.score, kTickSeconds);
+        for (const Event& e : w.events) {
+            if (e.kind == EventKind::EnemyDown) {
+                down = true;
+                CHECK(e.who == static_cast<int>(enemy));
+                CHECK(e.by == 0); // yours
+            }
+        }
+    }
+    REQUIRE(down);
+    CHECK(w.waves.kills == 1);
+    CHECK(score.fighters == 1);
+    CHECK(score.points == r.score.fighter_points);
+}
+
+TEST_CASE("Your rear gunner can be wounded and knocked out, and then stops firing") {
+    Rules r = rear_rules();
+    const int fit = gunner_fit(r, PlaneId::Bf110C);
+    // Its share of hits from behind, out of the fuselage's, as a bomber's dorsal gunner's.
+    Body b = new_plane(r, PlaneId::Bf110C, 0.0f, 0.0f, 0.0f, fit);
+    const DamageParams& d = plane_of(r, b).damage;
+    REQUIRE(d.gunners == 1);
+    REQUIRE(d.gunner_at == 0b010);
+    Rng rng(7);
+    int hits = 0;
+    for (int i = 0; i < 20000; ++i) {
+        hits += strike_part(b, {Zone::Body, false}, HitFrom::Behind, d, rng) == Part::DorsalGunner
+                    ? 1
+                    : 0;
+    }
+    CHECK(static_cast<float>(hits) / 200.0f == doctest::Approx(8.0f).epsilon(0.1));
+    for (int i = 0; i < 3; ++i) {
+        CHECK_FALSE(gunner_out(b, 1, d));
+        apply_hit(b, Part::DorsalGunner, 5.0f, d);
+    }
+    CHECK(gunner_out(b, 1, d));
+    CHECK(part_stage(b, Part::DorsalGunner, d) == Stage::Destroyed);
+
+    // In the air: two wounds and it still fires; the third and it's silent.
+    for (const float taken : {10.0f, 15.0f}) {
+        World w;
+        add_plane(w, r, PlaneId::Bf110C, false, false, {}, fit);
+        w.bodies[0].damage.gunner[1] = taken;
+        const std::size_t enemy = add_plane(w, r, PlaneId::He51B, true);
+        const int f = held_fire(w, r, 0, {off_tail(enemy, 0.0f, 15.0f, 90.0f)}, 2.0f);
+        CHECK((f > 0) == (taken < 15.0f));
+    }
+}
+
+TEST_CASE("Enemy Bf 110C and Ju 87D rear gunners fire at you, aiming as well as their pilot") {
+    for (const PlaneId type : {PlaneId::Bf110C, PlaneId::Ju87D}) {
+        for (const float error : {3.0f, 30.0f}) {
+            CAPTURE(static_cast<int>(type));
+            CAPTURE(error);
+            const Rules r = rear_rules();
+            World w;
+            add_plane(w, r, PlaneId::P36A, false); // you
+            const std::size_t enemy = add_plane(w, r, type, true, false, Skill{error, 0.2f});
+            w.pilots[0].duty = Duty::Hunt; // a wave's fighter, after you
+            w.bodies[0].unhurt = true;
+            float worst = 0.0f;
+            float longest = 0.0f;
+            int shots = 0;
+            for (int i = 0; i < 10; ++i) {
+                shots += held_fire(w, r, enemy, {off_tail(0, 0.0f, 15.0f, 90.0f)}, 1.0f);
+                const GunnerState& g = w.pilots[0].gunners[1];
+                worst = std::max(worst, std::abs(g.off_deg));
+                longest = std::max(longest, g.look_s);
+            }
+            CHECK(shots > 0);
+            CHECK(worst <= error + 1e-4f);
+            CHECK(longest <= 0.2f + 1e-4f);
+            if (error > 10.0f) {
+                CHECK(worst > 5.0f); // its pilot's aim, not your gunner's fixed one
+            }
+            CHECK(w.crews.empty()); // nothing kept for you: a P-36A has no gunner
+        }
+    }
+}
+
+TEST_CASE("An escort's Bf 110C gunner fires at the enemy, never at you") {
+    const Rules r = rear_rules();
+    {
+        World w;
+        add_plane(w, r, PlaneId::P36A, false); // you
+        const std::size_t escort = add_plane(w, r, PlaneId::Bf110C, true, true);
+        CHECK(held_fire(w, r, escort, {off_tail(0, 0.0f, 15.0f, 90.0f)}, 3.0f) == 0);
+    }
+    {
+        World w;
+        add_plane(w, r, PlaneId::P36A, false);
+        w.bodies[0].x = 9000.0f; // you, far away
+        const std::size_t escort = add_plane(w, r, PlaneId::Bf110C, true, true);
+        const std::size_t enemy = add_plane(w, r, PlaneId::He51B, true);
+        CHECK(held_fire(w, r, escort, {off_tail(enemy, 0.0f, 15.0f, 90.0f)}, 3.0f) > 0);
+    }
+}
+
+TEST_CASE("A pilot holding fire (training) holds its rear gunner's too") {
+    const Rules r = rear_rules();
+    for (const bool hold : {false, true}) {
+        World w;
+        add_plane(w, r, PlaneId::P36A, false);
+        const std::size_t enemy = add_plane(w, r, PlaneId::Bf110C, true);
+        w.pilots[0].hold_fire = hold;
+        CHECK((held_fire(w, r, enemy, {off_tail(0, 0.0f, 15.0f, 90.0f)}, 2.0f) > 0) == !hold);
+    }
+}
+
+namespace {
+
+// A straight line flown at a steady speed, from (x, y, z) at time 0 moving (vx, vy, vz) u/s.
+struct Line {
+    float x = 0.0f;
+    float y = 0.0f;
+    float z = 0.0f;
+    float vx = 0.0f;
+    float vy = 0.0f;
+    float vz = 0.0f;
+};
+
+// Puts body `b` on its line at time t, facing and flying along it (its climb at the height share).
+void on_line(Body& b, const Rules& r, const Line& l, float t) {
+    b.x = l.x + l.vx * t;
+    b.y = l.y + l.vy * t;
+    b.z = l.z + l.vz * t;
+    const float across = std::hypot(l.vx, l.vy);
+    const float climb = l.vz / plane_of(r, b).flight.height_share;
+    const float heading = std::atan2(l.vx, l.vy) * 180.0f / 3.14159265f;
+    b.heading_deg = heading < 0.0f ? heading + 360.0f : heading;
+    b.pitch_deg = std::atan2(climb, across) * 180.0f / 3.14159265f;
+    b.speed_u_s = std::hypot(across, climb);
+    b.stalled = false;
+    b.sinking = false;
+    b.climb_u_s = 0.0f;
+}
+
+// Body `shooter` flying `from`, its gunners firing for `seconds` at body `target` flying `to`:
+// the share of their rounds that hit. Then the gunners are put out of action, and the rounds still
+// on their way are flown in.
+float share_hit(World& w, const Rules& r, std::size_t shooter, std::size_t target, const Line& from,
+                const Line& to, float seconds) {
+    const auto fired_by = [&w, shooter] {
+        int n = 0;
+        for (const GunState& g : w.bodies[shooter].loadout.guns) {
+            n += g.fired;
+        }
+        return n;
+    };
+    const int before = fired_by();
+    int hits = 0;
+    int fired = 0;
+    const int ticks = static_cast<int>(std::lround(seconds * kTicksPerSecond));
+    for (int i = 0; i < ticks + kTicksPerSecond; ++i) {
+        if (i == ticks) {
+            fired = fired_by() - before;
+            w.bodies[shooter].damage.gunner = {15.0f, 15.0f, 15.0f}; // out: no more rounds
+        }
+        const float t = static_cast<float>(i) * kTickSeconds;
+        on_line(w.bodies[shooter], r, from, t);
+        on_line(w.bodies[target], r, to, t);
+        step(w, std::vector<InputCommand>(w.bodies.size()), r);
+        for (const Event& e : w.events) {
+            hits += e.kind == EventKind::RoundHitPlane && e.by == static_cast<int>(shooter) &&
+                            e.who == static_cast<int>(target)
+                        ? 1
+                        : 0;
+        }
+    }
+    REQUIRE(fired > 0);
+    return static_cast<float>(hits) / static_cast<float>(fired);
+}
+
+// Rules for judging the gunners' lead: the Strict height rule for every round, and no aim error
+// at the middling skill.
+Rules strict_rules() {
+    Rules r = rear_rules();
+    r.height_rule = HeightRule::Strict;
+    r.enemy_height_rule = HeightRule::Strict;
+    r.ai.aim_error_first_deg = 0.0f;
+    r.ai.aim_error_best_deg = 0.0f;
+    return r;
+}
+
+} // namespace
+
+TEST_CASE("A bomber's gunners lead a steady target well enough to hit under the Strict rule") {
+    const Rules r = strict_rules();
+    // An He 111B-2 at its 229 mph cruise, and you closing on it.
+    const Line bomber{5000.0f, 5000.0f, 200.0f, 0.0f, 147.0f, 0.0f};
+    struct Case {
+        Line target;
+        float seconds;
+    };
+    const std::array<Case, 5> cases{{
+        {{5000.0f, 4900.0f, 235.0f, 0.0f, 160.0f, 0.0f}, 3.0f},   // behind and above
+        {{5000.0f, 4900.0f, 165.0f, 0.0f, 160.0f, 0.0f}, 3.0f},   // behind and below
+        {{4890.0f, 4910.0f, 220.0f, 130.0f, 147.0f, 0.0f}, 1.6f}, // crossing behind
+        {{5000.0f, 4890.0f, 150.0f, 0.0f, 160.0f, 15.0f}, 3.0f},  // climbing behind
+        {{5000.0f, 4890.0f, 250.0f, 0.0f, 160.0f, -15.0f}, 3.0f}, // diving behind
+    }};
+    for (std::size_t i = 0; i < cases.size(); ++i) {
+        const Case& c = cases[i];
+        CAPTURE(i);
+        World w;
+        add_plane(w, r, PlaneId::P36A, false); // you
+        w.bodies[0].unhurt = true;
+        const std::size_t he = add_plane(w, r, PlaneId::He111B2, true, false,
+                                         Skill{0.0f, gunner_skill(r.ai).reaction_s});
+        const float share = share_hit(w, r, he, 0, bomber, c.target, c.seconds);
+        CHECK(share > 0.8f);
+    }
+}
+
+TEST_CASE("Your rear gunner leads a steady target well enough to hit under the Strict rule") {
+    Rules r = strict_rules();
+    struct Case {
+        PlaneId mine;
+        Line me;
+        Line target;
+        float seconds;
+    };
+    const Line bf{5000.0f, 5000.0f, 200.0f, 0.0f, 170.0f, 0.0f};
+    const Line ju{5000.0f, 5000.0f, 200.0f, 0.0f, 131.0f, 0.0f};
+    const std::array<Case, 5> cases{{
+        // Behind and above, crossing behind, climbing behind (the Bf 110C: level or above).
+        {PlaneId::Bf110C, bf, {5000.0f, 4880.0f, 230.0f, 0.0f, 185.0f, 0.0f}, 3.0f},
+        {PlaneId::Bf110C, bf, {4920.0f, 4900.0f, 215.0f, 110.0f, 170.0f, 0.0f}, 1.4f},
+        {PlaneId::Bf110C, bf, {5000.0f, 4880.0f, 205.0f, 0.0f, 180.0f, 12.0f}, 3.0f},
+        // Behind and below, diving behind (the Ju 87D: down to 15 degrees).
+        {PlaneId::Ju87D, ju, {5000.0f, 4900.0f, 180.0f, 0.0f, 145.0f, 0.0f}, 3.0f},
+        {PlaneId::Ju87D, ju, {5000.0f, 4900.0f, 245.0f, 0.0f, 145.0f, -15.0f}, 3.0f},
+    }};
+    for (std::size_t i = 0; i < cases.size(); ++i) {
+        const Case& c = cases[i];
+        CAPTURE(i);
+        World w;
+        add_plane(w, r, c.mine, false, false, {}, gunner_fit(r, c.mine));
+        const std::size_t enemy = add_plane(w, r, PlaneId::He51B, true);
+        w.bodies[enemy].unhurt = true;
+        CHECK(gunner_skill(r.ai).reaction_s == doctest::Approx(0.325f)); // the middling skill
+        const float share = share_hit(w, r, 0, enemy, c.me, c.target, c.seconds);
+        CHECK(share > 0.8f);
+    }
 }

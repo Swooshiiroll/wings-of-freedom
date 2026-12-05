@@ -110,6 +110,22 @@ Colour damage_tint(float health) noexcept {
     return rgb(mix(lo.r, hi.r), mix(lo.g, hi.g), mix(lo.b, hi.b));
 }
 
+int ammo_digit(int rounds, int drum) noexcept {
+    int left = std::clamp(rounds, 0, kAmmoCounterMax);
+    for (int place = kAmmoDrums - 1; place > drum; --place) {
+        left /= 10;
+    }
+    return left % 10;
+}
+
+std::string ammo_digits(int rounds) {
+    std::string digits(static_cast<std::size_t>(kAmmoDrums), '0');
+    for (int drum = 0; drum < kAmmoDrums; ++drum) {
+        digits[static_cast<std::size_t>(drum)] = static_cast<char>('0' + ammo_digit(rounds, drum));
+    }
+    return digits;
+}
+
 float knots_of(float mph) noexcept {
     return mph * 0.868976f;
 }

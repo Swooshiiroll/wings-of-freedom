@@ -26,7 +26,7 @@ struct IntKey {
 };
 
 // Every value, in the file's order. The int ranges match validate(GroundParams&).
-constexpr std::array<FloatKey, 204> kFloats = {{
+constexpr std::array<FloatKey, 213> kFloats = {{
     {"Camera: how far ahead it looks (u), and how fast that swings round after a turn (per s)",
      "camera.lead_u", [](Tuning& t) -> float& { return t.camera.lead_u; }, 0.0f, 400.0f},
     {nullptr, "camera.lead_ease", [](Tuning& t) -> float& { return t.camera.lead_ease; }, 0.1f,
@@ -80,6 +80,12 @@ constexpr std::array<FloatKey, 204> kFloats = {{
      0.0f, 2.0f},
     {nullptr, "flight.maneuver_roll",
      [](Tuning& t) -> float& { return t.rules.flight.maneuver_roll; }, 1.0f, 6.0f},
+    {"Dive brakes (planes that had them): Maneuver held this far nose down locks the dive, and "
+     "speed above the brakes' hold is shed at this rate",
+     "flight.dive_brake_pitch_deg",
+     [](Tuning& t) -> float& { return t.rules.flight.dive_brake_pitch_deg; }, 5.0f, 40.0f},
+    {nullptr, "flight.dive_brake_decel",
+     [](Tuning& t) -> float& { return t.rules.flight.dive_brake_decel; }, 1.0f, 500.0f},
     {"A new run starts in the air: height (u), speed (u/s), throttle (0-1)",
      "flight.start_height_u", [](Tuning& t) -> float& { return t.rules.flight.start_height_u; },
      0.0f, 2000.0f},
@@ -129,6 +135,12 @@ constexpr std::array<FloatKey, 204> kFloats = {{
      [](Tuning& t) -> float& { return t.rules.weapon.calibres[2].speed_u_s; }, 1.0f, 3000.0f},
     {nullptr, "calibre.cannon.life_s",
      [](Tuning& t) -> float& { return t.rules.weapon.calibres[2].life_s; }, 0.05f, 10.0f},
+    {nullptr, "calibre.cannon40.damage",
+     [](Tuning& t) -> float& { return t.rules.weapon.calibres[3].damage; }, 0.0f, 1000.0f},
+    {nullptr, "calibre.cannon40.speed_u_s",
+     [](Tuning& t) -> float& { return t.rules.weapon.calibres[3].speed_u_s; }, 1.0f, 3000.0f},
+    {nullptr, "calibre.cannon40.life_s",
+     [](Tuning& t) -> float& { return t.rules.weapon.calibres[3].life_s; }, 0.05f, 10.0f},
     {"Weapons: where rounds start (u), plane size for hits (u), strafing reach (u), height bands "
      "(u, degrees), bombs (ripple s, drop u), a 100 lb bomb's blast (u, damage); body_half_u: a "
      "round passing further out than this strikes a wing",
@@ -433,6 +445,17 @@ constexpr std::array<FloatKey, 204> kFloats = {{
      30000.0f},
     {nullptr, "ai.escort_return_u", [](Tuning& t) -> float& { return t.rules.ai.escort_return_u; },
      0.0f, 30000.0f},
+    {"Attack planes: an enemy's on its run to your base breaks off to fight a player or escort "
+     "within this (u), or once your rounds hit it; it flies its run at this height (u, 200 is "
+     "10,000 ft)",
+     "ai.attack_break_u", [](Tuning& t) -> float& { return t.rules.ai.attack_break_u; }, 0.0f,
+     30000.0f},
+    {nullptr, "ai.attack_height_u", [](Tuning& t) -> float& { return t.rules.ai.attack_height_u; },
+     20.0f, 2000.0f},
+    {nullptr, "ai.attack_climb_floor",
+     [](Tuning& t) -> float& { return t.rules.ai.attack_climb_floor; }, 0.0f, 1.0f},
+    {nullptr, "ai.attack_climb_ease",
+     [](Tuning& t) -> float& { return t.rules.ai.attack_climb_ease; }, 0.01f, 1.0f},
     {"Flak: guns spread round their group's middle (u); sites between these far beyond the front "
      "line (u); a gun's size for strafing and bombs (u); heavy bursts scatter this (u), plus this "
      "per u of your height",
@@ -492,7 +515,7 @@ constexpr std::array<FloatKey, 204> kFloats = {{
      3.0f},
 }};
 
-constexpr std::array<IntKey, 70> kInts = {{
+constexpr std::array<IntKey, 71> kInts = {{
     {"The SOS escort's fighters", "base.escorts",
      [](Tuning& t) -> int& { return t.rules.base.escorts; }, 0, 8},
     {"Waves: enemy fighters in the air at once, at most", "wave.max_alive",
@@ -576,6 +599,7 @@ constexpr std::array<IntKey, 70> kInts = {{
     {nullptr, "price.ammo", [](Tuning& t) -> int& { return t.rules.price.ammo; }, 0, 1000000},
     {nullptr, "price.ammo2", [](Tuning& t) -> int& { return t.rules.price.ammo2; }, 0, 1000000},
     {nullptr, "price.flaps", [](Tuning& t) -> int& { return t.rules.price.flaps; }, 0, 1000000},
+    {nullptr, "price.gunner", [](Tuning& t) -> int& { return t.rules.price.gunner; }, 0, 1000000},
     {nullptr, "price.guns", [](Tuning& t) -> int& { return t.rules.price.guns; }, 0, 1000000},
     {nullptr, "price.engine", [](Tuning& t) -> int& { return t.rules.price.engine; }, 0, 1000000},
     {nullptr, "price.fuel", [](Tuning& t) -> int& { return t.rules.price.fuel; }, 0, 1000000},

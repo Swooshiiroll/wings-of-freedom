@@ -72,14 +72,15 @@ struct Rules {
     HeightRule height_rule = HeightRule::Forgiving;
     HeightRule enemy_height_rule = HeightRule::Forgiving;
     bool player_collisions = true; // off: nothing collides with a player's plane in mid-air
-    std::vector<PlaneRules> planes = derive_roster(flight, damage, scale);
+    std::vector<PlaneRules> planes =
+        with_factory_fits(derive_roster(flight, damage, scale), upgrade);
     // The same planes as enemies fly them: weaker engines.
     std::vector<PlaneRules> enemy_planes = weaken_engines(planes, damage.enemy_engine_share);
     std::vector<Fit> fits;
     std::vector<PlaneRules> fitted;
 
     void rederive() {
-        planes = derive_roster(flight, damage, scale);
+        planes = with_factory_fits(derive_roster(flight, damage, scale), upgrade);
         enemy_planes = weaken_engines(planes, damage.enemy_engine_share);
         fitted.clear();
         for (const Fit& f : fits) {
@@ -114,6 +115,7 @@ struct World {
     std::vector<Target> targets; // practice targets
     std::vector<Event> events;   // what happened in the last tick
     std::vector<Pilot> pilots;   // the enemy planes' AI pilots
+    std::vector<Crew> crews;     // players' planes' gunners, by body (a pilot keeps its own)
     WaveState waves;             // when enemies arrive, and the kill count
     FlakField flak;              // the enemy's guns on the ground
     BaseState base;              // the runway, the SOS and the escort (design/base.md)

@@ -254,6 +254,250 @@ Their game values (from the scale):
   fuselage, three like the fighters' (1.2 u each), **on the fuselage only** (owner, 2026-12-04: row c's bands
   across the wings are gone). No national markings; the red spinners and hubs stay.
 
+### Germany's fighters of 1939-42 (#246)
+
+The owner approved them on 2026-12-04; each plane's research, sources and decisions are in
+`design/planes/<id>.md`. They are Germany's steps 4, 6 and 7 in `aircraft_roster.md` (Phase 3), in the
+line since 2026-12-05.
+
+| | Messerschmitt Bf 109E-3 (`bf109e3`) | Messerschmitt Bf 109F-4 (`bf109f4`) | Focke-Wulf Fw 190A-3 (`fw190a3`) |
+|---|---|---|---|
+| In service | 1939 (the hangar's 1931-39 page) [67]; flown as in summer 1940: DB 601A, no armour plate | 1941 [67]; as delivered in 1941, the DB 601E at 1.3 ata | 1942 (the Channel units from March 1942) [77]; de-rated, as measured in mid-1942 |
+| Top speed | 345 mph at 5,000-6,000 m [63] | 395 mph at 6,000 m [70] | 375 mph at 18,000 ft (measured) [73][74] |
+| Climb | 2,840 ft/min [64] | 3,650 ft/min (2 km in 1.8 min) [69][70] | 3,050 ft/min [73][74] |
+| Stall | 72 mph (est.: the measured 81 mph clean [65] less 11% for its factory flaps) | 77 mph (est., the E-3's method) | 105 mph, gear and flaps down (measured) [75] |
+| Full circle (real) | 21 s (est.) | 21 s (est.) | 21 s (est.) |
+| Endurance | 1.5 h (est., 410 mi at about 270 mph [63][67]) | 1.5 h (est., 440 mi [72]) | 1.7 h (est., 1 h 40 min at the recommended cruise [76]) |
+| Guns | 2 × MG 17 over the engine, 1,000 rounds each, and 2 × 20 mm MG FF in the wings, a 60-round drum each [66], 520 rounds/min [68] | 1 × MG 151/20 through the hub, 200 rounds, 700 rounds/min (est.) [69][71], and 2 × MG 17, 500 each [69] | 2 × MG 17 (900 each), 2 × MG 151/20 in the wing roots (250 each), 2 × MG FF outboard (60 each) [73][78][68] |
+| Bombs | none (an upgrade) | none (an upgrade) | none (an upgrade) |
+| Flaps | from the factory [65] | from the factory [67] | from the factory [73] |
+| Colours | RLM 71 and 02 over 65, mottled sides; yellow nose and rudder [79][80] | RLM 74 and 75 over 76, mottled sides; the whole nose yellow (the 1940 "yellow motor-nose") and the rudder [79][81] | RLM 74 and 75 over 76, 76 sides with patches of 75; the whole cowling yellow and the rudder [79][82] |
+
+The synchronised MG 17s fire 1,000 rounds/min (est.), as the game's other MG 17s.
+
+Their game values (from the scale):
+
+| | Bf 109E-3 | Bf 109F-4 | Fw 190A-3 |
+|---|---|---|---|
+| Top speed (u/s) | 221 | 253 | 240 |
+| Best climb (u/s) | 18.1 | 23.2 | 19.4 |
+| Stall (u/s) | 46 | 49 | 67 |
+| Turn rate at best turn speed | 76°/s | 76°/s | 76°/s |
+| Tank at full throttle | 400 s | 400 s | 453 s |
+
+- **Hit size 1.0 and fighter HP** (engine 40, each wing 40, fuselage 60, tail 30) for all three, and
+  the game's red spinner.
+- **The guns:** the E-3's four, one gun an entry, the MG 17s at ±0.27 u and the MG FFs at ±5.38 u;
+  the F-4's three, the cannon on the middle line and the MG 17s at ±0.28 u; **the Fw 190A-3's six in
+  four entries** (owner, 2026-12-04), each gun type at its own rate, rounds and burst: the MG 17 pair
+  and the MG 151/20 pair on the middle line (2,000 and 1,400 rounds/min, 1,800 and 500 rounds,
+  `barrels` 2), each MG FF alone at ±6.2 u. The hangar counts the barrels.
+- **Upgrades,** every one a real fit: the E-3's E-2 motor cannon, DB 601N, 300 l drop tank, head
+  and back armour and SC 250; the F-4's R1 gondolas, 1.42 ata, drop tank, armour glass and tank
+  plate, SC 250; the Fw 190A-3's A-6 outer MG 151/20s, full power (about 412 mph), drop tank, the
+  A-3/U3's extra armour, SC 250. Each bomb upgrade is one 250 kg (551 lb) bomb.
+- **The models,** at exactly 1.3 ft per u, one fighter cell each: the E-3 24.9 × 21.8 u, the F-4
+  25.0 × 22.55 u, the Fw 190A-3 26.5 × 22.1 u.
+- **The paint,** picked from pictures (owner, 2026-12-05, `out/agents/plane/paint-<id>.png`): the
+  period colours with Germany's ID marks, a yellow nose and rudder; no national insignia (no
+  crosses, swastikas, codes or numbers). **The Bf 109E-3** as built (row a): the whole cowling and
+  the rudder yellow, the mottled sides. **The Bf 109F-4** with the whole nose yellow (row d, the 1940
+  "yellow motor-nose", where its real 1941 marks, the lower cowling, hardly showed from above) and
+  the rudder, the mottled sides. **The Fw 190A-3** with the whole cowling yellow (row c) and the
+  rudder. The game's red spinner on all three.
+- **One set of RLM colours for every German plane** (owner, 2026-12-05; screen estimates, no source
+  gives sRGB values): 1940's RLM 71 {76, 86, 62}, 02 {118, 128, 104} and 65 {146, 172, 196}, the
+  sides' mottled 65 {124, 138, 136}; 1941-42's RLM 74 {72, 80, 76}, 75 {112, 110, 120} and 76 {178,
+  192, 198} (the Bf 109F-4's research), the sides' mottled 76 {150, 160, 164}; and the ID marks' RLM
+  04 yellow {232, 172, 32} (the Bf 109E-3's research).
+
+### Germany's fighters of 1940-42: the Bf 110C and the Ju 87D (#246)
+
+The owner approved them on 2026-12-04 (#246); each plane's research, sources and decisions are in
+`design/planes/bf110c.md` and `ju87d.md`. In the German line since 2026-12-05 (its steps 5 and 8,
+`aircraft_roster.md`).
+
+| | Messerschmitt Bf 110C (`bf110c`) | Junkers Ju 87D (`ju87d`) |
+|---|---|---|
+| Nation, role | Germany, twin fighter (step 5) | Germany, attack plane flown as a fighter (step 8) |
+| In service | 1940; flown as the C-4 of summer 1940 without its crew armour (its upgrade), two DB 601A | 1942; the D-1, a Jumo 211J |
+| Top speed | 336 mph at 6,000 m ([A1][A2]; the DB 601N's 349 mph is its engine upgrade) | 255 mph at 4,100 m [B1][B2] |
+| Climb | 2,165 ft/min (11 m/s [A1][A2]) | 1,500 ft/min (est., between [B4]'s 1,575 at sea level and [B3]'s 1,350 average) |
+| Stall | 80 mph, with its flaps (est., from its 93 mph landing approach [A1][A2]) | 76 mph, with its flaps (est., [B4]) |
+| Full circle (real) | 22 s (est.) | 22 s (est.) |
+| Endurance | 3.1 h (est., 680 mi at 217 mph [A1][A2]) | 2.25 h (Rechlin's 2 h 15 min [B1]) |
+| Engines | 2 | 1 |
+| Guns | 4 × MG 17 in the upper nose, 1,000 rounds each, 1,200 rounds/min [A1][A3]; 2 × MG FF, 180 rounds each [A1][A2], 530 rounds/min [A4]; the radio operator's MG 15 aft, 750 rounds [A2], 1,000 rounds/min | 2 × MG 17 in the wings, 1,200 rounds/min [A3], 1,000 rounds each (est.); the radio operator's MG 81Z twin gun aft, 3,000 rounds/min for the pair [B5], 2,000 rounds |
+| Bombs | none (an upgrade: the C-4/B's 2 × 250 kg) | 1 × SC 500 (500 kg) |
+| Flaps | from the factory [A1] | from the factory [B1] |
+| Colours | RLM 71 and 02 over 65, high up the sides; the yellow ID marks on the upper nose and the whole fins and rudders | RLM 70 and 71 over 65; the yellow ID marks on the cowling, all round, and the rudder |
+
+Their game values (from the scale):
+
+| | Bf 110C | Ju 87D |
+|---|---|---|
+| Top speed (u/s) | 215 | 163 |
+| Best climb (u/s) | 13.8 | 9.5 |
+| Stall (u/s) | 51 | 49 |
+| Turn rate at best turn speed | 73°/s | 73°/s |
+| Tank at full throttle | 827 s | 600 s |
+
+- **Hit size and HP:** the Bf 110C by its area against the P-36A (owner, C1): `size` **1.4**, each
+  wing 56, fuselage 84, tail 42 (a fighter's times 1.4), each engine a fighter's 40; the Ju 87D a
+  fighter's 1.0 and 40, 40, 60, 30 (C2). The game's ceiling for both.
+- **Guns as entries** (the owner's rule for more guns than entries, #250): the Bf 110C's four MG 17s
+  as two pairs (2,400 rounds/min, 2,000 rounds, ±0.4 u) and its MG FF as one pair (1,060 rounds/min,
+  360 rounds); the rear guns `Mount::Dorsal`, silent until the REAR GUNNER upgrade (the main
+  session's).
+- **The models,** at exactly 1.3 ft per u, two sprite cells wide: the Bf 110C 41.0 × 30.6 u (5.65 u
+  from its gear bays to its fin tops, gear up), the Ju 87D 34.8 × 28.1 u (10.8 u from its fixed
+  wheels to its fin top), its dive brakes under the outer wings as fixed blocks. The game's red
+  spinners (C8).
+- **The paint** (owner, 2026-12-05, picked from the paint pictures,
+  `out/agents/plane/paint-<id>.png`): Germany's period colours with its real ID marks, no national
+  insignia (no crosses, swastikas, codes or numbers). The Bf 110C's **row (c)**: the whole fins and
+  rudders yellow, with the yellow upper nose. The Ju 87D's **row (a)**: the cowling yellow all round
+  and the rudder. **The German line's one set of colours, the Bf 109E-3's 1940 values,** shared by
+  both: RLM 71 {76, 86, 62}, 02 {118, 128, 104}, 65 {146, 172, 196}, RLM 04 yellow {232, 172, 32};
+  and the Ju 87D's RLM 70 {40, 50, 38} (its research's estimate; the Bf 109E-3 has none). The
+  research's own values (Marshall's chart [A5] for the Bf 110C) are in each plane's md.
+- **Enemy rear gunners** (C4) fire, aiming as their own pilot does, like a bomber's gunners (owner,
+  2026-12-05).
+
+Sources for this section (each plane's md has the full list):
+[A1] [Wikipedia: Messerschmitt Bf 110](https://en.wikipedia.org/wiki/Messerschmitt_Bf_110);
+[A2] [Warbirds Resource Group: Bf 110C-1](https://warbirdsresourcegroup.org/LRG/luftwaffe_messerschmitt_bf110_specifications_bf110c-1.html) and [C-4](https://warbirdsresourcegroup.org/LRG/luftwaffe_messerschmitt_bf110_specifications_bf110c-4.html);
+[A3] [Wikipedia: MG 17](https://en.wikipedia.org/wiki/MG_17_machine_gun);
+[A4] [Wikipedia: MG FF](https://en.wikipedia.org/wiki/MG_FF_cannon);
+[A5] [W. S. Marshall: Digital Luftwaffe WW2 Colours (PDF)](https://www.gyges.dk/Digital%20Luftwaffe%20WW2%20colours.pdf);
+[B1] [Wikipedia: Junkers Ju 87](https://en.wikipedia.org/wiki/Junkers_Ju_87);
+[B2] [HistoryOfWar: Junkers Ju 87](https://www.historyofwar.org/articles/weapons_ju87.html);
+[B3] [Ju 87B and D technical information](https://www.geocities.ws/pentagon/2833/luftwaffe/closesupport/ju87/ju87data.html);
+[B4] [IL-2 Sturmovik: Great Battles, Ju 87 D-3](https://il2sturmovik.com/museum/sturmoviks/ju-87-d-3/) (a game's figures: estimates only);
+[B5] [Wikipedia: MG 81](https://en.wikipedia.org/wiki/MG_81_machine_gun).
+
+### The US fighters of 1940-42 (#246)
+
+The owner approved them on 2026-12-04; each plane's research, sources and decisions are in
+`design/planes/<id>.md`. In the US line since 2026-12-05 (its steps 4 to 7).
+
+| | Curtiss P-40B (`p40b`) | Curtiss P-40E Warhawk (`p40e`) | Grumman F4F-4 Wildcat (`f4f4`) | Lockheed P-38F Lightning (`p38f`) |
+|---|---|---|---|---|
+| Nation, role | US fighter | US fighter | US Navy fighter, flown from the land base | US twin-engined fighter, the P-38F-1 |
+| In service | 1941 (first flight 13 March 1941 [83]) | 1941 [86][88] | 1942 [95] | 1942 [96][97] |
+| Top speed | 352 mph at 15,000 ft [83][84] | 362 mph at 15,000 ft (the maker's test [88]; [86][89]) | 318 mph at 19,400 ft [93][95] | 395 mph at 25,000 ft [96][97][98] |
+| Climb | 2,860 ft/min [83][84] | 2,400 ft/min, its best, at 10,000 ft [87] | 1,820 ft/min (six guns, 7,933 lb [94]) | 3,000 ft/min at sea level [99] |
+| Stall | 73 mph, with its flaps [85] | 80 mph (the clean 90 less the factory flaps' 11%; 80 measured flaps down [91]) | 81 mph, with its flaps, at 7,975 lb [92][93] | 100 mph (the clean 112 [100] less the factory flaps' 11%) |
+| Full circle (real) | 18 s (est.) | 20 s (est.) | 18 s (est.) | 21 s (est.) |
+| Endurance | 2.7 h (est., 730 mi at 273 mph [83][84]) | 2.3 h (est., 716 mi at 308 mph) | 4.8 h (est., 925 mi at 192 mph [93]) | 4.1 h (est., 900 mi at 219 mph [98]) |
+| Engines | 1 | 1 | 1 | 2 |
+| Guns | 2 × .50 in the cowling, synchronised, 380 rounds each, 600 rounds/min (est.); 4 × .30 in the wings, 500 each [83][85], 1,200 rounds/min [49] | 6 × .50 in the wings, 235 rounds each [90], 800 rounds/min [102] | 6 × .50 in the wings, 240 rounds each [92][93], 800 rounds/min [102] | 1 × 20 mm, 150 rounds, 650 rounds/min, and 4 × .50, 500 each, 850 rounds/min, in the nose [101] |
+| Bombs | none (an upgrade) | none (an upgrade) | none (an upgrade) | none (an upgrade) |
+| Flaps | from the factory [85] | from the factory [103] | from the factory [93] | from the factory (Fowler) [98] |
+| Armour | an upgrade | from the factory [90] | from the factory [92] | from the factory [98] |
+| Colours | olive drab over neutral grey, the US's white ID bands | the same | Blue Gray over Light Gray, the white ID bands | olive drab over neutral grey, the white ID marks |
+
+Their game values (from the scale):
+
+| | P-40B | P-40E | F4F-4 | P-38F |
+|---|---|---|---|---|
+| Top speed (u/s) | 226 | 232 | 204 | 253 |
+| Best climb (u/s) | 18.2 | 15.3 | 11.6 | 19.1 |
+| Stall (u/s) | 47 | 51 | 52 | 64 |
+| Turn rate at best turn speed | 89°/s | 80°/s | 89°/s | 76°/s |
+| Tank at full throttle | 720 s | 613 s | 1,280 s | 1,093 s |
+
+- **More guns than entries** stand as pairs at twice one gun's rate and rounds (the owner's rule,
+  #250), and the hangar counts the barrels: the P-40B's cowl .50s at ±0.35 u and wing pairs of .30s
+  at ±5.3 u; the P-40E's inner pairs at ±5.18 and outer .50s at ±6.09 u; the F4F-4's at ±5.3 and ±7.8
+  u; the P-38F's 20 mm on the centreline and its .50s as two pairs at ±0.56 u.
+- **Hit size 1.0 and fighter HP** for the single-engined three (engine 40, each wing 40, fuselage 60,
+  tail 30). **The P-38F by area** (owner, C1): `size` 1.35, each wing 54, fuselage 81, tail 40.5,
+  each engine 40.
+- **Upgrades** (each plane's file): the P-40B's guns `4 WING .50S FOR .30S` (a field mod) and its
+  sealed tanks halving a leak as the P-36A's; the F4F-4's guns `4 x .50, 430 RDS (FM-1)`, a trade;
+  the P-38F's second 20 mm and two 1,000 lb bombs. What a plane came with shows as Factory (C6, E3):
+  the P-40E's guns, and the armour of the P-40E, F4F-4 and P-38F.
+- **The models,** at exactly 1.3 ft per u: the P-40B 28.6 × 24.4 u, the P-40E 28.7 × 24.4 u, the F4F-4
+  29.2 × 22.0 u (wings spread), all in a fighter's cell; the P-38F 40.0 × 29.1 u in a double cell. The
+  game's red spinners (C8).
+- **The paint** (owner, 2026-12-04): the period colours plus the US's real ID marks, **white nose and
+  tail bands** (its 1943 marks, used early), and no national insignia. Picked from the paint pictures
+  (owner, 2026-12-05, `out/agents/plane/paint-<id>.png`): row (a) for the P-40B, P-40E and P-38F,
+  row (d) for the F4F-4.
+  - **One US Army colour set** for the three Army planes: olive drab {81, 76, 64} (FS 34087's match)
+    above, neutral grey {112, 120, 127} (FS 36173) underneath (on the P-40E low on the chin and
+    fuselage, on the P-38F the lower half of the gondola and booms). The F4F-4 the Navy's Blue Gray
+    {99, 125, 139} over Light Gray {176, 174, 170}.
+  - **The fin and tailplane bands are 1.2 u wide** on all four, as the UK's rings, each centred where
+    its research placed it; the nose bands as built (24 in; the P-38F's gondola nose cone, its front
+    24 in). White {236, 236, 232}, the UK bands'. The F4F-4's hub kept at 0.7 u.
+
+### The UK's fighters of 1940-42 (#246)
+
+The owner approved them on 2026-12-04; each plane's research, sources and decisions are in
+`design/planes/<id>.md`. They are the UK line's steps 6 to 8, on the hangar's 1940-42 page, since
+2026-12-05.
+
+| | Bristol Beaufighter IF (`beaufighter1`) | Hawker Hurricane IIc (`hurricane2c`) | Supermarine Spitfire Vb (`spitfire5b`) |
+|---|---|---|---|
+| Nation, line step | UK, 6 (a twin you fly) | UK, 7 | UK, 8 |
+| In service | 1940 (the first deliveries in July and August 1940 [104][106]), flown as the day fighter without radar, as No. 252 Squadron flew it | 1941 (its data sheet of August 1941 [111]) | 1941 (A&AEE tried W3134 in June 1941 [117][118]) |
+| Top speed | 323 mph at 15,000 ft [106][107] | 327 mph at 20,000 ft (RAE [112]) | 371 mph at 20,100 ft [117] |
+| Climb | 1,850 ft/min [107] | 2,490 ft/min (RAE, at sea level [112]) | 3,250 ft/min at 15,200 ft [117] |
+| Stall | 78 mph, with its flaps (est., the TF X's 80 mph [108] at the IF's weight) | 71 mph, with its flaps (est., the pilot's notes' 80 mph clean [113] less the game's 11%) | 65 mph, with its flaps (est., the pilot's notes' 64 mph [48] at the Vb's weight) |
+| Full circle (real) | 24 s (est.) | 18 s (est.) | 17 s (est.) |
+| Endurance | 6.4 h (est., 1,170 mi at 182 mph [105]) | 2.2 h (est., 460 mi at 212 mph [111]) | 1.5 h (est., the Mk I's fuel and range [120]) |
+| Engines | 2 | 1 | 1 |
+| Guns | 4 × 20 mm Hispano in the nose, 60-round drums [104][106], about 650 rounds/min (est. [109]); 6 × Browning .303 in the wings, four starboard and two port [104][105], 1,150 rounds/min [49], 1,000 rounds each (est.); no rear gun | 4 × 20 mm Hispano Mk II in the wings, 90 rounds each [111], 650 rounds/min (est. [109]) | 2 × 20 mm Hispano, 60-round drums, 650 rounds/min (est.), and 4 × Browning .303, 350 rounds each [120][122], 1,150 rounds/min [49] |
+| Bombs | none (an upgrade) | none (an upgrade) | none (an upgrade) |
+| Flaps | from the factory [104] | from the factory | from the factory |
+| Colours | Dark Earth and Dark Green over Sky [110], red, white and blue bands round the fuselage | Ocean Grey and Dark Green over Medium Sea Grey (the Day Fighter Scheme from August 1941 [114][121]), the bands | the same, the bands (no Sky band) |
+
+Their game values (from the scale):
+
+| | Beaufighter IF | Hurricane IIc | Spitfire Vb |
+|---|---|---|---|
+| Top speed (u/s) | 207 | 210 | 238 |
+| Best climb (u/s) | 11.8 | 15.8 | 20.7 |
+| Stall (u/s) | 50 | 46 | 42 |
+| Turn rate at best turn speed | 67°/s | 89°/s | 94°/s |
+| Tank at full throttle | 1,707 s | 587 s | 400 s |
+
+- **Guns as four entries** (the owner's rule, #250), the hangar counting the barrels: the
+  Beaufighter's cannon as two pairs (1,300 rounds/min and 120 rounds a pair, ±1.13 u) and its
+  Brownings as a four (4,600 rounds/min, 4,000 rounds, +13.74 u) and a two (2,300, 2,000, -13.36 u);
+  the IIc's cannon one an entry (±4.7 and ±6.3 u); the Vb's cannon one an entry (±5.2 u) and its
+  Brownings as pairs (±8.7 u).
+- **Hit size and HP:** the Beaufighter by its area against the P-36A (owner, C1): `size` 1.5, each
+  wing 60, fuselage 90, tail 45 (a fighter's times 1.5), each engine 40; the IIc and Vb 1.0 and a
+  fighter's HP. The game's red spinners on all three (C8).
+- **The models,** at exactly 1.3 ft per u: the Beaufighter 44.5 × 31.8 u and the IIc 30.8 × 24.5 u,
+  each two sprite cells wide; the Vb 28.3 × 23.0 u. The IIc is built on the Hurricane I's model and
+  the Vb on the Spitfire I's.
+- **The paint**, picked from pictures (owner, 2026-12-05, row a of
+  `out/agents/plane/paint-<id>.png`): the Beaufighter in the 1940 camouflage of the Hurricane I and
+  Spitfire I (owner, Z1), Dark Earth {116, 95, 70} and Dark Green {72, 72, 55} over Sky {187, 201,
+  165}; the IIc and Vb in the 1941 Day Fighter Scheme, Ocean Grey and Dark Green over Medium Sea Grey
+  {142, 155, 156} (BS 381C 637 [116]), with **one Ocean Grey for both, {97, 106, 110}** (the Vb
+  research's bluer screen match; not a BS 381C colour; the IIc research's {109, 113, 105} [115] read too
+  close to the German grey-greens); each with the UK's **red, white and blue bands** round the rear
+  fuselage (1.2 u each, from y -4.0, -2.6 and -2.8). No national markings.
+- **The Beaufighter's nose** is the Mk IF's round cap, its tip about level with the cowlings' fronts
+  (y 14.2): the traced plan's nose, out past the spinners, was the TF X's radome (`beaufighter1.md`,
+  The nose, 2026-12-05).
+- **The Spitfire I's wing lowered** (owner, C7): its reference drawing put the wing 0.6 u too high
+  (the root fillet's line taken for the wing's top); NACA's front view [119] puts it 0.6 u lower across
+  the whole span, its root's underside at the fuselage's bottom. The Spitfire I's model has it now
+  (`spitfire1.md`, The wing lowered); its hit zones and damage diagram, both from above, are
+  unchanged. It keeps its `20 MM CANNON (MK IB)` upgrade (V2).
+- **The IIc's guns upgrade,** `2 x 40 MM CANNON (IID)` (owner, I1 and its fit's answers 2026-12-05):
+  a 40 mm Vickers S under each wing at the Mk IV drawing's ±4.72 u, 15 rounds at 100 a minute, about
+  18 damage a hit (the new 40 mm calibre, `calibre.cannon40.*`, a slow round); and one aiming .303
+  Browning a wing in the Mk I's gun bay (its middle, ±5.45 u), the Hurricane I's 334 rounds at 1,150
+  a minute, every round a tracer. The Beaufighter, as every twin, loses half its power with an
+  engine out, its two engine needles on the panel.
+
 ### Damage (`flight.md`, Damage, per plane)
 
 - **Fighters:** engine 40, each wing 40, fuselage 60, tail 30 HP (enemies'
@@ -529,6 +773,66 @@ open list for the other nations and the later eras.
 60. [G. E. Pringle, Stalling Tests on a Blenheim, ARC R&M 1966 (1939), Cranfield AERADE](https://aerade.cranfield.ac.uk/handle/1826.2/1443)
 61. [211 Squadron: Blenheim armament](https://211squadron.org/blenheim_armament.html) (from AP 1530A Vol I, 1937)
 62. [Dinger's Aviation Pages: black and white undersides](https://dingeraviation.net/articles/blackandwhite.htm) (Sky ordered for the fighters' undersides on 6 June 1940)
+63. [Flugzeugdatenblatt, 109 E-1 and E-3 (Flugzeughandbuch, Anlage 4), via WWII Aircraft Performance](http://www.wwiiaircraftperformance.org/me109/Me-109e-flugzeugdatenblatt.jpg)
+64. [Bf 109 E Flugzeughandbuch, flight performance curves, 16 December 1939](http://www.wwiiaircraftperformance.org/me109/me109e-handbookcurve.jpg)
+65. [A&AEE report /755: Messerschmitt 109 Fighter, Brief Handling Trials (June 1940)](http://www.wwiiaircraftperformance.org/me109/me109e-aaee.pdf) (its stalling speeds)
+66. [Muster eines Ladeplanes BF 109 E-3 (sample loading plan)](http://www.wwiiaircraftperformance.org/me109/Me109e3-ladeplanes.jpg)
+67. [Wikipedia: Messerschmitt Bf 109 variants](https://en.wikipedia.org/wiki/Messerschmitt_Bf_109_variants)
+68. [Wikipedia: MG FF cannon](https://en.wikipedia.org/wiki/MG_FF_cannon)
+69. [Messerschmitt AG, Datenblatt 109 F 4, flown (29.11.41), via Kurfürst](http://www.kurfurst.org/Performance_tests/109F4_Datenblatts/109F4_dblatt_flown.html)
+70. [Messerschmitt AG, Datenblatt 109 F 4, calculated (1.7.42), via Kurfürst](http://www.kurfurst.org/Performance_tests/109F4_Datenblatts/109F4_dblatt_calculated.html)
+71. [Wikipedia: MG 151 cannon](https://en.wikipedia.org/wiki/MG_151_cannon)
+72. [Warbirds Resource Group: Bf 109F specifications](https://warbirdsresourcegroup.org/LRG/luftwaffe_messerschmitt_bf109f_specifications.html)
+73. [Report No. 234, Air Ministry and M.A.P., 5 August 1942: Focke-Wulf 190A-3, M.P.499](http://www.wwiiaircraftperformance.org/fw190/fw-190-rep234.pdf)
+74. [Air Ministry A.I.2(g) Report No. 2092, 11 August 1942: Performance of Fw 190 Fighter](http://www.wwiiaircraftperformance.org/fw190/fw-190-rep2092.pdf)
+75. [*Flying to the Limit*, chapter 9, "Focke-Wulf Fw 190A"](https://erenow.org/ww/flying-limit-testing-world-war-ii-single-engined-fighter-aircraft/9.php) (the AFDU trial of MP499: its stalling speeds)
+76. [RLM Technisches Amt, 30 July 1942: Vorläufige Flugstrecken Fw 190 A-3](http://www.wwiiaircraftperformance.org/fw190/fw-190-a3-glctt-30july42.pdf)
+77. [WWII Aircraft Performance: Fw 190 A-3 Performance](http://www.wwiiaircraftperformance.org/fw190/fw190a3.html) (the units' strength returns, 1942)
+78. [Wikimedia Commons: Fw 190 weapons arrangement](https://commons.wikimedia.org/wiki/File:Fw_190_weapons_arrangement.jpg) (from the Fw 190 A-2 armament manual)
+79. [Ghost Bombers: miscellaneous markings, page 2](https://ghostbombers.com/markings/misc2.html) (the orders for a yellow nose and rudder, September 1940)
+80. [Eduard Info 08/2024: markings for the Bf 109E-4](https://info.eduard.com/en/08-2024-1/markings-for-bf-109e-4-1-32) (1940 camouflage and ID marks)
+81. [Eduard Info 10/2025: markings for the Bf 109F-4](https://info.eduard.com/en/10-2025-1/markings-for-bf-109f-4-1-48)
+82. [Eduard Info 02/2025: markings for the Fw 190A-3](https://info.eduard.com/en/02-2025-1/markings-for-fw-190a-3-1-48)
+83. [Joe Baugher: Curtiss P-40B](http://www.joebaugher.com/usaf_fighters/p40_4.html)
+84. [HistoryOfWar: Curtiss P-40 Warhawk performance figures](https://www.historyofwar.org/articles/weapons_P-40_stats.html)
+85. [Air Publication 2013A, Pilot's Notes, Tomahawk I (transcribed by Daniel Ford), Warbird's Forum](https://warbirdforum.com/manual.htm)
+86. [Joe Baugher: Curtiss P-40E](http://www.joebaugher.com/usaf_fighters/p40_8.html)
+87. [AAF Official Performance Summary, P-40E, via WWII Aircraft Performance (archived)](https://web.archive.org/web/20231202054516/http://www.wwiiaircraftperformance.org/P-40/P-40E_Official_Performance_Summary.jpg)
+88. [Memorandum report, P-40E A.C. 40-405, 1 December 1941 (archived)](https://web.archive.org/web/20231202054516/http://www.wwiiaircraftperformance.org/P-40/P-40E_40-405_PHQ-M-19-1320-A.jpg)
+89. [National Museum of the USAF: Curtiss P-40E Warhawk (archived)](https://web.archive.org/web/20231205125454/https://www.nationalmuseum.af.mil/Visit/Museum-Exhibits/Fact-Sheets/Display/Article/196309/curtiss-p-40e-warhawk/)
+90. [AFDIS data sheet, P-40E "Kittyhawk I", 16 June 1943 (archived)](https://web.archive.org/web/2022/http://www.wwiiaircraftperformance.org/P-40/P-40E-Specifications_Performance.jpg)
+91. [IL-2 Sturmovik forum: P-40 turn rate / flight model check, page 4](https://forum.il2sturmovik.com/topic/25323-p-40-turn-rateflight-model-check/page/4) (quoting the Kittyhawk I Pilot's Notes and an A&AEE report; secondary)
+92. [Bureau of Aeronautics: Airplane Characteristics & Performance, Model F4F-4, 1 July 1943, via WWII Aircraft Performance](http://www.wwiiaircraftperformance.org/f4f/f4f-4.pdf)
+93. [Grumman Report 1471C: Detail Specification for Model F4F-4 Airplane, via WWII Aircraft Performance](http://www.wwiiaircraftperformance.org/f4f/f4f-4-detail-specification.pdf)
+94. [NAS Anacostia: F4F-4 No. 02135, miscellaneous tests at military power (September 1942), via WWII Aircraft Performance](http://www.wwiiaircraftperformance.org/f4f/f4f-4-02135.pdf)
+95. [Wikipedia: Grumman F4F Wildcat](https://en.wikipedia.org/wiki/Grumman_F4F_Wildcat)
+96. [Joe Baugher: Lockheed P-38F Lightning](https://www.joebaugher.com/usaf_fighters/p38_10.html)
+97. [HistoryOfWar: Lockheed P-38F Lightning](https://www.historyofwar.org/articles/weapons_P-38F.html)
+98. [Warbirds Resource Group: P-38 specifications](https://warbirdsresourcegroup.org/URG/p38_specifications.html); [P-38 variants](https://warbirdsresourcegroup.org/URG/p38_variants.html)
+99. [Wright Field: performance chart, P-38F, 23 May 1942 (archived)](https://web.archive.org/web/20211215182350if_/http://www.wwiiaircraftperformance.org/p-38/P-38F-chart-1400.jpg)
+100. [Wright Field: P-38G 42-12690, stall tests, 22 October 1942 (archived)](https://web.archive.org/web/20211215182350if_/http://www.wwiiaircraftperformance.org/p-38/P-38G_42-12690_FS-M-19-1492-A.pdf)
+101. [Wikipedia: Lockheed P-38 Lightning](https://en.wikipedia.org/wiki/Lockheed_P-38_Lightning) (its armament and rates)
+102. [Wikipedia: M2 Browning](https://en.wikipedia.org/wiki/M2_Browning) (the AN/M2 aircraft gun: 750-850 rounds a minute)
+103. [AAF Official Summary of Characteristics, P-40E, via WWII Aircraft Performance (archived)](https://web.archive.org/web/20231202054516/http://www.wwiiaircraftperformance.org/P-40/P-40E_Official_Summary_of_Characteristics.jpg)
+104. [Wikipedia: Bristol Beaufighter](https://en.wikipedia.org/wiki/Bristol_Beaufighter)
+105. [HistoryOfWar: Bristol Beaufighter, variants and stats](https://www.historyofwar.org/articles/weapons_beaufighter_variants.html)
+106. [Aviation of World War II: Bristol Beaufighter Mk IF](https://airpages.ru/eng/uk/boif.shtml)
+107. [Pilotfriend: Bristol Beaufighter](https://pilotfriend.com/photo_albums/timeline/ww2/Bristol%20Beaufighter.htm) (the Mk IF figures)
+108. [211 Squadron: Bristol Beaufighter](http://www.211squadron.org/bristol_beaufighter.html) (the TF X's stalling speeds and weights)
+109. [Wikipedia: Hispano-Suiza HS.404](https://en.wikipedia.org/wiki/Hispano-Suiza_HS.404) (the 60-round drum; 600-750 rounds/min)
+110. IWM photographs of No. 252 Squadron's Mk IFs on Wikimedia Commons: [CH 2736](https://commons.wikimedia.org/wiki/File:Aircraft_of_the_Royal_Air_Force_1939-1945-_Bristol_Beaufighter._CH2736.jpg), [CH 2739](https://commons.wikimedia.org/wiki/File:Aircraft_of_the_Royal_Air_Force_1939-1945-_Bristol_Beaufighter._CH2739.jpg)
+111. [Air Ministry data sheet, Hurricane IIC, Merlin XX (6.8.41), via WWII Aircraft Performance](http://www.wwiiaircraftperformance.org/hurricane/Hurricane-IIC-ADS.jpg)
+112. [RAE chart, Hurricane IIc at 7,560 lb, speed and climb against height (4.12.41)](http://www.wwiiaircraftperformance.org/hurricane/hurricane-IIc-raechart-level.jpg)
+113. [Pilot's Notes, Hurricane IIA, IIB, IIC, IID and IV (AP 1564B), via Aviation of WWII](https://airpages.ru/eng/uk/hur_08.shtml) (the stalling speeds)
+114. [Air of Authority: RAF camouflage and markings (AP 2656)](https://www.rafweb.org/Squadrons/Sqn%20Markings/sqn_codes2.htm) (the day fighters' Dark Green and Ocean Grey over Medium Sea Grey)
+115. [Scalemates: Humbrol 106 Ocean Grey](https://www.scalemates.com/colors/humbrol--652/106-ocean-grey-enamel-matt--88) (a paint maker's match)
+116. [W3Schools: British Standard (BS 381C) colours](https://www.w3schools.com/colors/colors_british.asp) (approximate screen values)
+117. [A&AEE: Spitfire Mk VB W.3134, brief performance trials, 18 June 1941 (archived)](https://web.archive.org/web/2021/http://www.spitfireperformance.com/w3134.html)
+118. [Air Ministry: Aircraft Types, Spitfire V, Merlin 45, July 1941, via WWII Aircraft Performance](https://web.archive.org/web/2021id_/http://www.wwiiaircraftperformance.org/Spitfire_V_Merlin_45_July1941)
+119. [NACA WR L-334: Measurements of the flying qualities of a Supermarine Spitfire VA airplane (1942)](https://ntrs.nasa.gov/citations/19930092582) (its three-view with the front view, and photographs)
+120. [Wikipedia: Supermarine Spitfire variants: specifications, performance and armament](https://en.wikipedia.org/wiki/Supermarine_Spitfire_variants:_specifications,_performance_and_armament)
+121. [Dinger's Aviation Pages: Spitfire markings and camouflage](https://www.dingeraviation.net/spitfire/spitmark.htm)
+122. [HistoryOfWar: Supermarine Spitfire, the gun wings](https://www.historyofwar.org/articles/weapons_spitfire_wings.html)
 
 ## The secret plane: F-22A Raptor
 
