@@ -74,6 +74,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <initializer_list>
 #include <optional>
 #include <string>
 #include <vector>
@@ -1552,6 +1553,39 @@ PanelState panel_state(const World& w, const Body& before, const Body& plane, co
     return s;
 }
 
+// Whether the executable itself carries the app icon (set by CMake where it embeds one). SDL then
+// shows it, with the right picture for each size.
+#ifdef WOF_EXE_ICON
+constexpr bool kExeCarriesIcon = true;
+#else
+constexpr bool kExeCarriesIcon = false;
+#endif
+
+// The window's icon, for a build whose executable carries none (assets/icon, drawn by
+// tools/icon/make.ps1). Every size goes along for desktops that pick one. Never fatal: without it
+// the window keeps the default icon.
+void set_window_icon(SDL_Window* window) {
+    const char* base = SDL_GetBasePath();
+    const std::string folder = std::string(base != nullptr ? base : "") + "assets/icon/";
+    SDL_Surface* icon = SDL_LoadPNG((folder + "icon-64.png").c_str());
+    if (icon == nullptr) {
+        SDL_Log("no window icon: %s", SDL_GetError());
+        return;
+    }
+    for (const char* name :
+         {"icon-16.png", "icon-32.png", "icon-48.png", "icon-128.png", "icon-256.png"}) {
+        SDL_Surface* other = SDL_LoadPNG((folder + name).c_str());
+        if (other != nullptr) {
+            SDL_AddSurfaceAlternateImage(icon, other); // the icon keeps its own reference
+            SDL_DestroySurface(other);
+        }
+    }
+    if (!SDL_SetWindowIcon(window, icon)) {
+        SDL_Log("window icon not set: %s", SDL_GetError());
+    }
+    SDL_DestroySurface(icon);
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -1611,6 +1645,11 @@ int main(int argc, char** argv) {
     }
     if (!tool_mode) {
         SDL_SetRenderVSync(renderer, 1);
+    }
+    if constexpr (!kExeCarriesIcon) {
+        if (!tool_mode) {
+            set_window_icon(window);
+        }
     }
     const char* backend = SDL_GetRendererName(renderer);
     SDL_Log("Wings of Freedom %s, SDL %d.%d.%d, renderer: %s", WOF_VERSION,
