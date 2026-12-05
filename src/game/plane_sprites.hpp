@@ -69,8 +69,9 @@ class PlaneSprites {
     };
     [[nodiscard]] static Cell cell_of(const Body& b) noexcept;
 
-    // Developer tool: saves a model's atlas at a size step over a grass-green background as a PNG.
-    static bool save_sheet(const char* path, ModelId id, int step);
+    // Developer tool: saves a model's atlas at a size step over a grass-green background as a PNG,
+    // drawn with `parts` (a lost wing or tail left off, as --damage sets it).
+    static bool save_sheet(const char* path, ModelId id, int step, std::uint32_t parts = kAllParts);
     // Developer tool (--model-views): saves a model seen from the side, top and front on a u grid
     // (core/raster.hpp, model_views) as a PNG, for checking it against a reference drawing.
     static bool save_views(const char* path, ModelId id, const ViewsLayout& layout);

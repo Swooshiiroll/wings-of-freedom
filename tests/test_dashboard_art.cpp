@@ -456,6 +456,50 @@ TEST_CASE("The damage diagram fills the body with the fuselage's colour; the pil
     CHECK(p.middle(c, "damage_pilot_light") == damage_tint(0.4f));
 }
 
+TEST_CASE("On a twin with its engines out on its wings, the diagram's engine goes with its wing") {
+    // A lost wing is drawn grey, as gone; its engine goes with it (owner, 2026-12-05), whatever
+    // its own health. Each engine here has a health, and so a colour, of its own.
+    const Painted p;
+    const ArtRect box = *p.layout.find("damage_background");
+    const auto pixels = [&](const PanelState& s, float health) {
+        return count(p.paint(s), damage_tint(health), box);
+    };
+    const auto set = [](PanelState& s, Part part, float h) {
+        s.health[static_cast<std::size_t>(part)] = h;
+    };
+    constexpr float kLeft = 0.5f;
+    constexpr float kRight = 0.8f;
+    for (const ModelId model :
+         {ModelId::B6, ModelId::Do23, ModelId::B10, ModelId::He111, ModelId::Heyford,
+          ModelId::Blenheim, ModelId::Bf110, ModelId::P38, ModelId::Beaufighter}) {
+        CAPTURE(static_cast<int>(model));
+        PanelState s;
+        s.model = model;
+        set(s, Part::Engine, kLeft);
+        set(s, Part::Engine2, kRight);
+        CHECK(pixels(s, kLeft) > 10);
+        CHECK(pixels(s, kRight) > 10);
+        set(s, Part::LeftWing, 0.0f);
+        CHECK(pixels(s, kLeft) == 0); // gone with the left wing
+        CHECK(pixels(s, kRight) > 10);
+        set(s, Part::LeftWing, 1.0f);
+        set(s, Part::RightWing, 0.0f);
+        CHECK(pixels(s, kLeft) > 10);
+        CHECK(pixels(s, kRight) == 0); // and the right
+    }
+    // A single-engined fighter's engine is in its nose, and the F-22's two are in its body: they
+    // stay, both wings lost.
+    for (const ModelId model : {ModelId::P26, ModelId::Bf109E, ModelId::Spitfire5b, ModelId::F22}) {
+        CAPTURE(static_cast<int>(model));
+        PanelState s;
+        s.model = model;
+        set(s, Part::Engine, kLeft);
+        set(s, Part::LeftWing, 0.0f);
+        set(s, Part::RightWing, 0.0f);
+        CHECK(pixels(s, kLeft) > 10);
+    }
+}
+
 TEST_CASE("Damage shades smoothly from green through yellow and orange to red") {
     CHECK(damage_tint(1.0f) == rgb(100, 206, 96));
     CHECK(damage_tint(2.0f / 3.0f) == rgb(236, 214, 70));

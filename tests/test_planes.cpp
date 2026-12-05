@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "core/camera.hpp"
+#include "core/fighter.hpp"
 #include "core/hitbox.hpp"
 #include "core/plane_rules.hpp"
 #include "core/tuning.hpp"
@@ -1392,4 +1393,30 @@ TEST_CASE("The fighters' rear gunners have their real arcs; the Ju 87D is an att
             CHECK((t.gunner_arc_deg > 0.0f) == rear);
         }
     }
+}
+
+TEST_CASE("Every plane with its engines out on its wings loses an engine with a wing") {
+    // The owner's rule (2026-12-05): on every twin whose engines are out on its wings, each engine
+    // hangs from its wing in the model (Engine the left, Engine2 the right), so a lost wing takes
+    // it; single-engined planes and the twins with their engines in the body hang nothing.
+    const Rules rules;
+    int twins = 0;
+    for (int i = 0; i < kPlaneTypes; ++i) {
+        const PlaneType& t = plane_type(i);
+        const PlaneRules& pr = rules.planes[static_cast<std::size_t>(i)];
+        CAPTURE(std::string(t.id));
+        const bool out_on_wings = t.engines > 1 && !pr.damage.engines_inboard;
+        twins += out_on_wings ? 1 : 0;
+        bool hung = false;
+        for (const Block& b : plane_model(t.model)) {
+            if (b.part == Part::Engine || b.part == Part::Engine2) {
+                const Part wing = b.part == Part::Engine ? Part::LeftWing : Part::RightWing;
+                CHECK(b.mount == (out_on_wings ? wing : Part::Fuselage));
+            }
+            hung = hung || b.mount != Part::Fuselage;
+        }
+        CHECK(hung == out_on_wings);
+    }
+    // The B-10B, He 111B-2, B-6A, Do 23G, Heyford, Blenheim I, Bf 110C, P-38F and Beaufighter I.
+    CHECK(twins == 9);
 }

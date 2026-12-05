@@ -409,13 +409,18 @@ void damage_diagram(const PanelState& s, Painter& p) {
     const float across = reach > 16.0f ? reach * 2.4f : 28.0f;
     const float scale = static_cast<float>(std::min(box.w, box.h) - 8) / across;
     const std::vector<WireLine> lines = top_wireframe(model);
+    // What a line shows: its part's health, or gone with what it hangs from (a twin's engine with
+    // its lost wing, drawn as the wing is).
+    const auto shown = [&](const WireLine& w) {
+        return w.mount != Part::Fuselage && health(w.mount) <= 0.0f ? 0.0f : health(w.part);
+    };
     // The parts that are gone (grey) or those still there.
     const auto draw_lines = [&](bool gone) {
         for (const WireLine& w : lines) {
-            if (w.part != Part::Cockpit && (health(w.part) <= 0.0f) == gone) {
+            if (w.part != Part::Cockpit && (shown(w) <= 0.0f) == gone) {
                 p.canvas().line(box.cx() + w.x0 * scale, box.cy() - w.y0 * scale,
                                 box.cx() + w.x1 * scale, box.cy() - w.y1 * scale,
-                                damage_tint(health(w.part)));
+                                damage_tint(shown(w)));
             }
         }
     };

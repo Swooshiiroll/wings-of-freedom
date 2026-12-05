@@ -33,7 +33,18 @@ struct Block {
     Rgb8 colour{};
     Part part = Part::Fuselage;
     bool detail = false; // only for looks: left off the dashboard's damage wireframe
+    // What it hangs from, and goes with when that's lost: the body, which never is, or a wing. A
+    // twin's engine out on a wing, and the gear under it, hang from that wing, so a lost wing takes
+    // them with it (owner, 2026-12-05).
+    Part mount = Part::Fuselage;
 };
+
+// Whether a block shows on a plane drawn with `parts` (part_bit()s): its own part is there, and so
+// is what it hangs from.
+[[nodiscard]] constexpr bool shows(const Block& b, std::uint32_t parts) noexcept {
+    return (part_bit(b.part) & parts) != 0 &&
+           (b.mount == Part::Fuselage || (part_bit(b.mount) & parts) != 0);
+}
 
 // An upright box.
 [[nodiscard]] Block box(float x0, float x1, float y0, float y1, float z0, float z1, Rgb8 colour,
@@ -84,6 +95,8 @@ struct Block {
 
 // The bombers (design/flight.md, Bombers), twin-engined and about twice a fighter across: the B-6A
 // biplane, the Do 23G with its spatted gear, the B-10B and the He 111B with its rounded wings.
+// Every twin here, and the Bf 110C, P-38F and Beaufighter below, has its engines out on its wings:
+// each engine (Engine the left, Engine2 the right) hangs from its wing, and goes with it.
 [[nodiscard]] std::vector<Block> b6_model();
 [[nodiscard]] std::vector<Block> do23_model();
 [[nodiscard]] std::vector<Block> b10_model();

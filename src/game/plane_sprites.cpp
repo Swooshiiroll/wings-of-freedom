@@ -394,9 +394,9 @@ bool PlaneSprites::save_views(const char* path, ModelId id, const ViewsLayout& l
     return ok;
 }
 
-bool PlaneSprites::save_sheet(const char* path, ModelId id, int step) {
+bool PlaneSprites::save_sheet(const char* path, ModelId id, int step, std::uint32_t parts) {
     const int s_step = std::clamp(step, kMinSizeStep, kMaxSizeStep);
-    std::vector<std::uint32_t> sheet = bake_pixels(id, kAllParts, s_step).plane;
+    std::vector<std::uint32_t> sheet = bake_pixels(id, parts, s_step).plane;
     for (std::uint32_t& px : sheet) {
         if ((px >> 24u) == 0u) {
             px = 0xff628c46u; // pasture green, to judge how the plane reads on the ground
