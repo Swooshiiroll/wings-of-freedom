@@ -4,9 +4,11 @@
 #include "core/upgrades.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <initializer_list>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -876,4 +878,99 @@ TEST_CASE("Germany's fighters of 1939-42 take the owner's approved upgrades (#24
     // The Fw 190A-3 at full power: about 412 mph.
     CHECK(mph_of(fit(PlaneId::Fw190A3, upgrade_bit(Upgrade::Engine)).flight.max_level_u_s,
                  r.scale) == doctest::Approx(412.5f).epsilon(0.01));
+}
+
+TEST_CASE("The Bf 110C and Ju 87D take the owner's approved upgrades (#246)") {
+    const Rules r;
+    const auto fit = [&r](PlaneId id, UpgradeSet set) {
+        return fit_plane(id, set, r.flight, r.damage, r.scale, r.upgrade);
+    };
+    struct Row {
+        Upgrade u;
+        const char* label;
+        bool real;
+    };
+    const auto rows = [](PlaneId id, std::initializer_list<Row> want) {
+        for (const Row& row : want) {
+            CAPTURE(row.label);
+            CHECK(std::string(upgrade_info(id, row.u).label) == row.label);
+            CHECK(upgrade_info(id, row.u).real == row.real);
+        }
+        for (int u = 0; u < kUpgrades; ++u) {
+            CHECK(std::string(upgrade_info(id, static_cast<Upgrade>(u)).label).size() <= 24u);
+        }
+    };
+    rows(PlaneId::Bf110C, {{Upgrade::Guns, "2 x MG 151/20 (G-2)", true},
+                           {Upgrade::Engine, "DB 601N ENGINES", true},
+                           {Upgrade::Fuel, "2 x 300 L TANKS (D-3)", true},
+                           {Upgrade::Armour, "CREW ARMOUR (C-4)", true},
+                           {Upgrade::Bombs, "2 x 250 KG BOMBS (C-4/B)", true},
+                           {Upgrade::Flaps, "WING FLAPS", true}}); // from the factory
+    rows(PlaneId::Ju87D, {{Upgrade::Guns, "2 x 20 MM MG 151 (D-5)", true},
+                          {Upgrade::Engine, "JUMO 211P ENGINE", true},
+                          {Upgrade::Fuel, "2 x 300 L DROP TANKS", true},
+                          {Upgrade::Armour, "EXTRA ARMOUR (D-3)", true},
+                          {Upgrade::Bombs, "1 x 1000 KG BOMB", true},
+                          {Upgrade::Flaps, "WING FLAPS", true}}); // from the factory
+
+    // The Bf 110G-2's two MG 151/20 in place of the MG FF pair, 2 x 700 rounds a minute (est.) and
+    // 750 rounds; the MG 17 pairs and the rear MG 15 stay.
+    const PlaneType& bf110 = plane_type(PlaneId::Bf110C);
+    const PlaneRules g2 = fit(PlaneId::Bf110C, upgrade_bit(Upgrade::Guns));
+    REQUIRE(g2.gun_count == 4);
+    CHECK(g2.guns[2] == GunSpec{Calibre::Cannon20, 1400.0f, 750, 0.0f, Mount::Fixed, 2});
+    for (const std::size_t g : {std::size_t{0}, std::size_t{1}, std::size_t{3}}) {
+        CHECK(g2.guns[g] == bf110.guns[g]);
+    }
+    // The Ju 87D-5's two MG 151/20, one in place of each wing MG 17, 700 rounds a minute and 500
+    // rounds a gun (est.); the rear MG 81Z stays.
+    const PlaneType& ju87 = plane_type(PlaneId::Ju87D);
+    const PlaneRules d5 = fit(PlaneId::Ju87D, upgrade_bit(Upgrade::Guns));
+    REQUIRE(d5.gun_count == 3);
+    for (const std::size_t g : {std::size_t{0}, std::size_t{1}}) {
+        CHECK(d5.guns[g] ==
+              GunSpec{Calibre::Cannon20, 700.0f, 500, ju87.guns[g].side_u, Mount::Fixed, 1});
+    }
+    CHECK(d5.guns[2] == ju87.guns[2]);
+
+    // Their bombs: the C-4/B's two 250 kg, and the SC 1000 for the Ju 87D's SC 500.
+    for (const auto& [id, bombs, bomb_lb] :
+         {std::tuple{PlaneId::Bf110C, 2, 551.0f}, std::tuple{PlaneId::Ju87D, 1, 2205.0f}}) {
+        CAPTURE(std::string(plane_type(id).id));
+        const PlaneRules stock = fit(id, 0);
+        CHECK(stock.flight == r.planes[static_cast<std::size_t>(id)].flight);
+        const PlaneRules bombed = fit(id, upgrade_bit(Upgrade::Bombs));
+        CHECK(bombed.bombs == bombs);
+        CHECK(bombed.bomb_lb == doctest::Approx(bomb_lb));
+        CHECK(static_cast<float>(bombed.bombs) * bombed.bomb_lb >
+              static_cast<float>(stock.bombs) * stock.bomb_lb);
+        // The game's engine, tank and armour upgrades.
+        const PlaneRules engine = fit(id, upgrade_bit(Upgrade::Engine));
+        CHECK(engine.flight.max_level_u_s == doctest::Approx(stock.flight.max_level_u_s * 1.10f));
+        CHECK(best_climb(engine.flight) ==
+              doctest::Approx(best_climb(stock.flight) * 1.13f).epsilon(0.03));
+        CHECK(fit(id, upgrade_bit(Upgrade::Fuel)).flight.tank_s ==
+              doctest::Approx(stock.flight.tank_s * 1.45f));
+        const PlaneRules armour = fit(id, upgrade_bit(Upgrade::Armour));
+        CHECK(armour.damage.wound_damage == doctest::Approx(stock.damage.wound_damage * 2.0f));
+        CHECK(armour.damage.leak_tank_s == doctest::Approx(stock.damage.leak_tank_s));
+        // Flaps from the factory, counted in their stall speeds: fitting them changes nothing.
+        CHECK(factory_flaps(id));
+        CHECK_FALSE(takes_flaps(id));
+        CHECK(stall_speed_at(fit(id, upgrade_bit(Upgrade::Flaps)).flight, 0.0f) ==
+              doctest::Approx(stock.flight.stall_u_s));
+        // Each of the dashboard's four-digit counters (one a calibre, the pilot's guns) holds
+        // every round, with all the upgrades.
+        const PlaneRules all = fit(id, kAllUpgrades);
+        std::array<int, kCalibres> rounds{};
+        for (int g = 0; g < all.gun_count; ++g) {
+            const GunSpec& gun = all.guns[static_cast<std::size_t>(g)];
+            if (gun.mount == Mount::Fixed) {
+                rounds[static_cast<std::size_t>(gun.calibre)] += gun.rounds;
+            }
+        }
+        for (const int n : rounds) {
+            CHECK(n <= 9999);
+        }
+    }
 }

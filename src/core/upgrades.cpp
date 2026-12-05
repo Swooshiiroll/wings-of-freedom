@@ -14,7 +14,7 @@ struct PlaneUpgrades {
     PlaneId plane;
     std::array<UpgradeInfo, kUpgrades - 1> list; // Guns to Bombs
 };
-constexpr std::array<PlaneUpgrades, 14> kTable = {{
+constexpr std::array<PlaneUpgrades, 16> kTable = {{
     {PlaneId::P12E,
      {{{".50 FOR A .30", true},
        {"600 HP ENGINE (P-12F)", true},
@@ -101,6 +101,19 @@ constexpr std::array<PlaneUpgrades, 14> kTable = {{
        {"300 L DROP TANK", true},
        {"EXTRA ARMOUR (A-3/U3)", true},
        {"SC 250 BOMB (ETC 501)", true}}}},
+    // Germany's second batch of 1940-42 (#246, design/planes/<id>.md, owner 2026-12-04).
+    {PlaneId::Bf110C,
+     {{{"2 x MG 151/20 (G-2)", true},
+       {"DB 601N ENGINES", true},
+       {"2 x 300 L TANKS (D-3)", true},
+       {"CREW ARMOUR (C-4)", true},
+       {"2 x 250 KG BOMBS (C-4/B)", true}}}},
+    {PlaneId::Ju87D,
+     {{{"2 x 20 MM MG 151 (D-5)", true},
+       {"JUMO 211P ENGINE", true},
+       {"2 x 300 L DROP TANKS", true},
+       {"EXTRA ARMOUR (D-3)", true},
+       {"1 x 1000 KG BOMB", true}}}},
 }};
 
 constexpr float kWingGunU = 4.0f; // wing guns sit this far out from the nose
@@ -141,6 +154,12 @@ constexpr GunSpec kF4Gondola{Calibre::Cannon20, 700.0f, 135, 4.8f, Mount::Fixed,
 // at 700 a minute (est.), in the same places.
 constexpr float kA6OuterRpm = 700.0f;
 constexpr int kA6OuterRounds = 140;
+// The Bf 110G-2's two MG 151/20 in place of the MG FF pair (design/planes/bf110c.md): 2 x 700
+// rounds a minute (est.), its 400 and 350 rounds; and the Ju 87D-5's, one in place of each wing
+// MG 17, 700 rounds a minute and 500 rounds a gun (est., design/planes/ju87d.md).
+constexpr GunSpec kG2Cannon{Calibre::Cannon20, 1400.0f, 750, 0.0f, Mount::Fixed, 2};
+constexpr float kMg151Rpm = 700.0f;
+constexpr int kD5RoundsAGun = 500;
 
 void fit_guns(PlaneType& t, PlaneId plane) noexcept {
     switch (plane) {
@@ -211,6 +230,15 @@ void fit_guns(PlaneType& t, PlaneId plane) noexcept {
         t.guns[3].rpm = kA6OuterRpm;
         t.guns[3].rounds = kA6OuterRounds;
         break;
+    case PlaneId::Bf110C: // the MG 151/20 pair for the MG FF pair; the MG 17s stay
+        t.guns[2] = kG2Cannon;
+        break;
+    case PlaneId::Ju87D: // a cannon for each wing MG 17, in its place; the rear gun stays
+        for (int g = 0; g < 2; ++g) {
+            GunSpec& gun = t.guns[static_cast<std::size_t>(g)];
+            gun = {Calibre::Cannon20, kMg151Rpm, kD5RoundsAGun, gun.side_u, Mount::Fixed, 1};
+        }
+        break;
     case PlaneId::B10B:
     case PlaneId::He111B2:
     case PlaneId::B6A:
@@ -263,6 +291,14 @@ void fit_bombs(PlaneType& t, PlaneId plane) noexcept {
     case PlaneId::Bf109F4:  // the F-4/B's ETC 250
     case PlaneId::Fw190A3:  // the ETC 501
         t.bomb_lb = 551.0f; // one SC 250, 250 kg
+        t.bombs = 1;
+        break;
+    case PlaneId::Bf110C:   // the C-4/B's two ETC 250 racks
+        t.bomb_lb = 551.0f; // 250 kg
+        t.bombs = 2;
+        break;
+    case PlaneId::Ju87D:     // the SC 1000, the D-1's usual centre bomb
+        t.bomb_lb = 2205.0f; // 1,000 kg
         t.bombs = 1;
         break;
     case PlaneId::B10B:
@@ -320,7 +356,8 @@ bool parse_upgrade(std::string_view text, Upgrade& out) noexcept {
 bool factory_flaps(PlaneId plane) noexcept {
     return plane == PlaneId::P36A || plane == PlaneId::Bf109B || plane == PlaneId::Gladiator1 ||
            plane == PlaneId::Hurricane1 || plane == PlaneId::Spitfire1 ||
-           plane == PlaneId::Bf109E3 || plane == PlaneId::Bf109F4 || plane == PlaneId::Fw190A3;
+           plane == PlaneId::Bf109E3 || plane == PlaneId::Bf109F4 || plane == PlaneId::Fw190A3 ||
+           plane == PlaneId::Bf110C || plane == PlaneId::Ju87D;
 }
 
 bool takes_flaps(PlaneId plane) noexcept {

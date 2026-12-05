@@ -493,10 +493,11 @@ TEST_CASE("A round fired at a wingtip hits and damages that wing") {
 
 TEST_CASE("From a side, a fighter is hit where the round crosses it: engine, pilot, tail") {
     const Rules r;
-    for (const PlaneId id : {PlaneId::P12E, PlaneId::P26A, PlaneId::P36A, PlaneId::Ar65E,
-                             PlaneId::He51B, PlaneId::Bf109B, PlaneId::Fury1, PlaneId::Gauntlet2,
-                             PlaneId::Gladiator1, PlaneId::Hurricane1, PlaneId::Spitfire1,
-                             PlaneId::Bf109E3, PlaneId::Bf109F4, PlaneId::Fw190A3}) {
+    for (const PlaneId id :
+         {PlaneId::P12E, PlaneId::P26A, PlaneId::P36A, PlaneId::Ar65E, PlaneId::He51B,
+          PlaneId::Bf109B, PlaneId::Fury1, PlaneId::Gauntlet2, PlaneId::Gladiator1,
+          PlaneId::Hurricane1, PlaneId::Spitfire1, PlaneId::Bf109E3, PlaneId::Bf109F4,
+          PlaneId::Fw190A3, PlaneId::Ju87D}) {
         CAPTURE(plane_type(id).name);
         const Body b = new_plane(r, id, 1000.0f, 1000.0f, 0.0f); // heading north
         const BodyShape& s = body_shape(plane_type(id).model);
@@ -524,18 +525,22 @@ TEST_CASE("From a side, a fighter is hit where the round crosses it: engine, pil
 
 TEST_CASE("From a side, a twin's near engine is in the way while that wing stands") {
     const Rules r;
-    Body b = new_plane(r, PlaneId::He111B2, 1000.0f, 1000.0f, 0.0f);
-    const BodyShape& s = body_shape(plane_type(b.type).model);
-    const float v = (s.nacelle.back + s.nacelle.front) * 0.5f;
-    const auto from_east = [&] {
-        return plane_hit(b, r.weapon, 1060.0f, 1000.0f + v, 940.0f, 1000.0f + v);
-    };
-    REQUIRE(from_east());
-    CHECK(from_east()->strike.zone == Zone::Engine);
-    CHECK(from_east()->strike.right);
-    b.damage.right_wing = 0.0f; // its engine went with it
-    REQUIRE(from_east());
-    CHECK(from_east()->strike.zone != Zone::Engine);
+    // A bomber, and the Bf 110C twin fighter (#246).
+    for (const PlaneId id : {PlaneId::He111B2, PlaneId::Bf110C}) {
+        CAPTURE(plane_type(id).name);
+        Body b = new_plane(r, id, 1000.0f, 1000.0f, 0.0f);
+        const BodyShape& s = body_shape(plane_type(b.type).model);
+        const float v = (s.nacelle.back + s.nacelle.front) * 0.5f;
+        const auto from_east = [&] {
+            return plane_hit(b, r.weapon, 1060.0f, 1000.0f + v, 940.0f, 1000.0f + v);
+        };
+        REQUIRE(from_east());
+        CHECK(from_east()->strike.zone == Zone::Engine);
+        CHECK(from_east()->strike.right);
+        b.damage.right_wing = 0.0f; // its engine went with it
+        REQUIRE(from_east());
+        CHECK(from_east()->strike.zone != Zone::Engine);
+    }
 }
 
 TEST_CASE("A stern chase spread across a fighter finds its engine and tail") {

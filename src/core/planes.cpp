@@ -558,6 +558,67 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      60.0f,
      30.0f,
      ModelId::Fw190},
+    // Germany's fighters of 1940-42, the second batch (#246, design/planes/<id>.md, owner
+    // 2026-12-04).
+    // Messerschmitt Bf 110C, German twin fighter, 1940, as the C-4 of summer 1940 without its crew
+    // armour (its upgrade): two DB 601A; four MG 17s in the upper nose as two pairs, each twice one
+    // gun's 1,200 rounds a minute and 1,000 rounds; the two MG FF under them as one pair, 2 x 530
+    // rounds a minute and 2 x 180 rounds; the radio operator's MG 15 aft. No bombs; flaps from the
+    // factory. Hit size by its area against the P-36A, and a fighter's HP times that, each engine
+    // a fighter's.
+    {"bf110c",
+     "Messerschmitt Bf 110C",
+     Nation::Germany,
+     Role::Fighter,
+     1940,
+     336.0f,
+     2165.0f,
+     80.0f, // est., with its factory flaps
+     22.0f, // est.
+     3.1f,  // est.
+     60.0f,
+     2,
+     {{{Calibre::Rifle, 2400.0f, 2000, -0.4f, Mount::Fixed, 2},
+       {Calibre::Rifle, 2400.0f, 2000, 0.4f, Mount::Fixed, 2},
+       {Calibre::Cannon20, 1060.0f, 360, 0.0f, Mount::Fixed, 2},
+       {Calibre::Rifle, 1000.0f, 750, 0.0f, Mount::Dorsal, 1}}},
+     4,
+     0.0f,
+     0,
+     40.0f,
+     56.0f,
+     84.0f,
+     42.0f,
+     ModelId::Bf110,
+     0.0f,
+     1.4f},
+    // Junkers Ju 87D-1, German attack plane, 1942, flown as a fighter: an MG 17 in each wing at
+    // 1,200 rounds a minute, 1,000 rounds each (est.); the radio operator's MG 81Z twin gun aft,
+    // 3,000 rounds a minute for the pair, 2,000 rounds; one SC 500 (500 kg); flaps from the
+    // factory; a fighter's hit size and HP; the game's ceiling.
+    {"ju87d",
+     "Junkers Ju 87D",
+     Nation::Germany,
+     Role::Fighter,
+     1942,
+     255.0f,
+     1500.0f, // est.
+     76.0f,   // est., with its factory flaps
+     22.0f,   // est.
+     2.25f,
+     60.0f,
+     1,
+     {{{Calibre::Rifle, 1200.0f, 1000, -5.0f, Mount::Fixed, 1},
+       {Calibre::Rifle, 1200.0f, 1000, 5.0f, Mount::Fixed, 1},
+       {Calibre::Rifle, 3000.0f, 2000, 0.0f, Mount::Dorsal, 2}}},
+     3,
+     1102.0f, // 500 kg
+     1,
+     40.0f,
+     40.0f,
+     60.0f,
+     30.0f,
+     ModelId::Ju87},
 }};
 
 // The lines (design/aircraft_roster.md), in order of the year each plane entered service.

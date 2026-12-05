@@ -68,9 +68,12 @@ enum class ModelId : std::uint8_t {
     // Germany's fighters of 1939-42 (#246).
     Bf109E,
     Bf109F,
-    Fw190
+    Fw190,
+    // Germany's fighters of 1940-42, the second batch (#246): the Bf 110C and the Ju 87D.
+    Bf110,
+    Ju87
 };
-inline constexpr int kModels = 21;
+inline constexpr int kModels = 23;
 
 // The planes in the roster, in order (Body::type).
 enum class PlaneId : std::uint8_t {
@@ -97,9 +100,13 @@ enum class PlaneId : std::uint8_t {
     // Germany's fighters of 1939-42 (#246): the Bf 109E-3, Bf 109F-4 and Fw 190A-3.
     Bf109E3,
     Bf109F4,
-    Fw190A3
+    Fw190A3,
+    // Germany's fighters of 1940-42, the second batch (#246): the Bf 110C (a twin) and the Ju 87D
+    // (an attack plane). Not in the German line yet.
+    Bf110C,
+    Ju87D
 };
-inline constexpr int kPlaneTypes = 21;
+inline constexpr int kPlaneTypes = 23;
 
 // One real aircraft: its real stats, and how it's armed, built and drawn.
 struct PlaneType {
