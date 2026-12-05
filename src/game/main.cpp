@@ -25,7 +25,7 @@
 //     --burn S        developer tool: start with the engine on fire, S seconds into the fire
 //     --menu PAGE     developer tool: start with a menu page open (pause, options, display,
 //     controls), or
-//                     with --shot, hangar: the hangar
+//                     with --shot, hangar: the hangar; end: a run just ended (#234)
 //     --upgrades LIST developer tool: fly with upgrades (all, or guns,engine,fuel,armour,bombs,
 //                     sight,suppression,bottle,ammo,ammo2); nothing is saved
 //     --points N      developer tool: the hangar with N points; nothing is saved
@@ -347,11 +347,12 @@ int parse_options(int argc, char** argv, Options& out) {
                        : page == "upgrades" ? MenuPage::Upgrades
                        : page == "base"     ? MenuPage::Base
                        : page == "shop"     ? MenuPage::Shop
+                       : page == "end"      ? MenuPage::End
                                             : MenuPage::Closed;
             if (out.menu == MenuPage::Closed && !out.show_hangar && !out.show_front) {
                 std::fprintf(stderr,
                              "--menu takes title, modes, pause, options, display, controls, "
-                             "hangar, training-hangar, training, upgrades, base or shop\n");
+                             "hangar, training-hangar, training, upgrades, base, shop or end\n");
                 return 2;
             }
         } else if (std::strcmp(argv[i], "--upgrades") == 0 && has_value) {
@@ -2141,6 +2142,7 @@ int main(int argc, char** argv) {
                                     world.flak.destroyed,
                                     true,
                                     /*reason=*/{}};
+            open_end(menu, hangar_mode);
         };
         // What a menu choice asks of the game.
         const auto apply_menu = [&](MenuAction action) {
@@ -2160,6 +2162,12 @@ int main(int argc, char** argv) {
                 leave_training();
             } else if (action == MenuAction::MainMenu) {
                 to_title();
+            } else if (action == MenuAction::Hangar) { // from the end menu
+                if (training) {
+                    leave_training();
+                } else {
+                    open_campaign_hangar();
+                }
             } else if (action == MenuAction::TakeOff) {
                 fly_out();
             } else if (action == MenuAction::StandDown) {
@@ -2231,10 +2239,12 @@ int main(int argc, char** argv) {
         const auto hangar_do = [&](HangarAction action) {
             if (action == HangarAction::Fly) {
                 if (training_hangar) {
-                    open_training(menu, nation, settings.range);
+                    start_training(); // set up from Rules, if at all
                 } else {
                     fly_from_hangar();
                 }
+            } else if (action == HangarAction::Rules) {
+                open_training(menu, nation, settings.range); // the range's options; Back returns
             } else if (action == HangarAction::Quit) {
                 to_title();
             } else if (action == HangarAction::NextNation || action == HangarAction::PrevNation) {
@@ -2270,7 +2280,7 @@ int main(int argc, char** argv) {
                     row >= 0 &&
                     ((row == kHangarSecret && !hangar.secret) ||
                      (hangar.showing_secret && hangar_row(row).kind == HangarKind::Upgrade));
-                if (row >= 0 && !absent && !(training_hangar && row == kHangarReset)) {
+                if (row >= 0 && !absent) {
                     hangar_point(hangar, row);
                     if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
                         e.button.button == SDL_BUTTON_LEFT) {
@@ -2368,6 +2378,9 @@ int main(int argc, char** argv) {
         // A run's end away from base: what you'd earned since your last landing is lost.
         const auto end_run = [&]() {
             run_ended = true;
+            // The end screen's menu (#234). Training's hangar is always there to go back to.
+            // A --menu end shot shows the whole menu.
+            open_end(menu, training || hangar_mode || opts.menu == MenuPage::End);
             if (training) {
                 return; // nothing earned or lost
             }
@@ -2466,6 +2479,9 @@ int main(int argc, char** argv) {
             world.bodies[0].outcome = Outcome::ReturnedHome;
             arrive();
             menu.page = opts.menu;
+        } else if (opts.menu == MenuPage::End) {
+            world.bodies[0].outcome = Outcome::ShotDown; // a run that's just ended
+            end_run();
         }
 
         while (running) {
@@ -2488,25 +2504,22 @@ int main(int argc, char** argv) {
                 } else if (in_hangar && !in_menu) {
                     hangar_event(e);
                 } else if (e.type == SDL_EVENT_WINDOW_FOCUS_LOST) {
-                    // Pause when the player looks away.
-                    if (!in_menu && !tool_mode && !in_hangar && !at_front) {
+                    // Pause when the player looks away, unless there's nothing to pause: the death
+                    // and end screens (#234).
+                    if (!in_menu && !tool_mode && !in_hangar && !at_front &&
+                        can_pause(world.bodies.front())) {
                         open_menu(menu);
                     }
                 } else if (in_menu && e.type == SDL_EVENT_MOUSE_MOTION) {
                     const SDL_FPoint at = mouse_view(renderer, e, screen.fit);
-                    const MenuHit hit =
-                        menu_hit(menu.page, screen.fit.w, screen.fit.h, at.x, at.y, menu.training,
-                                 menu.preflight, menu.foe_choice, menu.rear_gunner);
+                    const MenuHit hit = menu_hit(menu, screen.fit.w, screen.fit.h, at.x, at.y);
                     menu_hover(menu, hit.row, hit.slot);
                 } else if (in_menu && e.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
                            e.button.button == SDL_BUTTON_LEFT) {
                     const SDL_FPoint at = mouse_view(renderer, e, screen.fit);
-                    const MenuHit hit =
-                        menu_hit(menu.page, screen.fit.w, screen.fit.h, at.x, at.y, menu.training,
-                                 menu.preflight, menu.foe_choice, menu.rear_gunner);
+                    const MenuHit hit = menu_hit(menu, screen.fit.w, screen.fit.h, at.x, at.y);
                     const int dir =
-                        arrow_dir(menu_layout(menu.page, screen.fit.w, screen.fit.h, menu.training,
-                                              menu.preflight, menu.foe_choice, menu.rear_gunner),
+                        arrow_dir(menu_layout(menu, screen.fit.w, screen.fit.h),
                                   game::menu_value_chars(menu, settings, hit.row), at.x);
                     apply_menu(menu_click(menu, hit.row, hit.slot, settings, dir));
                 } else if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) {
@@ -2526,7 +2539,11 @@ int main(int argc, char** argv) {
                         }
                         apply_menu(action);
                     } else if (e.key.key == SDLK_ESCAPE) {
-                        open_menu(menu);
+                        // Nothing to pause on the death screen: Esc does nothing there. (Once the
+                        // run has ended, the end menu is open and takes the keys.)
+                        if (can_pause(world.bodies.front())) {
+                            open_menu(menu);
+                        }
                     } else if (e.key.key == SDLK_F3) {
                         settings.your_aim = static_cast<HeightRule>(
                             (static_cast<int>(settings.your_aim) + 1) % kHeightRules);
@@ -2564,12 +2581,6 @@ int main(int argc, char** argv) {
                                     static_cast<int>(std::lround(tuning.look.crater_max)));
                         banner = part_report(world.bodies[0], *pad, tuning.rules);
                         banner_s = 2.0f;
-                    } else if (run_over && hangar_mode && !training &&
-                               (e.key.key == SDLK_RETURN || e.key.key == SDLK_KP_ENTER)) {
-                        open_campaign_hangar();
-                    } else if (run_over && (e.key.key == SDLK_RETURN ||
-                                            e.key.key == SDLK_KP_ENTER || e.key.key == SDLK_R)) {
-                        new_run();
                     } else if (game::is_key(settings.keys, Action::ZoomIn, e.key.scancode) ||
                                game::is_key(settings.keys, Action::ZoomOut, e.key.scancode)) {
                         const bool in = game::is_key(settings.keys, Action::ZoomIn, e.key.scancode);
@@ -2638,7 +2649,8 @@ int main(int argc, char** argv) {
             // no input), so a screenshot is the same every time. When the run is over, it waits,
             // and while a menu is open (a screenshot flies on under one).
             const Uint64 now = SDL_GetTicksNS();
-            const bool held_still = menu.page != MenuPage::Closed && !shot_mode;
+            // The end menu doesn't hold it: the fire and smoke play out under it.
+            const bool held_still = menu.page != MenuPage::Closed && !run_ended && !shot_mode;
             const int ticks = shot_mode    ? 1
                               : held_still ? 0
                                            : step.advance(static_cast<std::int64_t>(now - last));
@@ -3007,11 +3019,10 @@ int main(int argc, char** argv) {
                     const std::string how = plane.outcome == Outcome::LeftArea
                                                 ? std::string("LEFT THE BATTLE AREA")
                                                 : loss_report(plane);
-                    draw_text_centred(renderer, fit.w, static_cast<float>(ui_h) * 0.5f - 16.0f,
-                                      {"FLIGHT OVER: " + how, "", "ENTER: FLY AGAIN   ESC: MENU"},
-                                      SDL_Color{255, 236, 170, 255});
+                    draw_text_centred(renderer, fit.w, end_menu_top(menu, fit.h) - 14.0f,
+                                      {"FLIGHT OVER: " + how}, SDL_Color{255, 236, 170, 255});
                 } else {
-                    game::draw_summary(renderer, summary, fit.w, ui_h);
+                    game::draw_summary(renderer, summary, fit.w, end_menu_top(menu, fit.h) - 4.0f);
                 }
             }
 

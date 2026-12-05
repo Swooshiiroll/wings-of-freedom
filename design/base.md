@@ -68,6 +68,8 @@ going home a choice. Numbers are (start) values in `tuning.txt` (`base.*`, `scor
 - Enemy fighters go for whoever is nearer, you or an escort; bomber gunners and flak shoot at
   either.
 - They **can't hurt you**, you can't hurt them (rounds and blasts pass), and you can't collide.
+- They keep station **20 u** above you (owner, 2026-12-02, #198), above the height at which
+  pilots evade you, so they don't break away from you while forming up.
 - Their kills pay **half**, outside your chain and your "shot down" tally.
 - They cover you until you land. Land before they arrive and they meet you at take-off. After an
   SOS landing they stay **30 s** past take-off, then head home.

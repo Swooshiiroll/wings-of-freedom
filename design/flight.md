@@ -476,11 +476,30 @@ then flak.
   looks at you every **0.5 s**; each wave sharpens that, down to **2°** and **0.15 s**.
 - **Unlimited ammunition and fuel** (owner).
 - Every pilot leads its shots, fires whenever it has one (within **220 u**, its nose within **5°**
-  of its aim), pulls up before **40 u** (2,000 ft), turns back **250 u** inside the edges, and
-  keeps clear of the other enemies.
-- **Never ramming you** (owner, 2026-11-27): a pilot looks **0.9 s** ahead, and if it would pass
-  within **45 u** of your plane it turns hard away, level, then comes back. Escorts too; bombers
-  hold their course. A collision should only happen if you steer into one.
+  of its aim), pulls up before **40 u** (2,000 ft) and turns back **250 u** inside the edges.
+- **Evading collisions** (owner, 2026-12-02, #198; replaces "never ramming you" of 2026-11-27):
+  - **Who:** fighters and escorts evade; bombers hold their course, so the others avoid them.
+  - **What:** any plane they could collide with: other fighters, escorts and bombers. **You are
+    always evaded,** even when nothing can collide with you (Mid-air collisions Off, or the
+    practice range with Damage off), as before.
+  - **When:** a pilot looks **1.5 s** ahead, and evades if its path would pass within **60 u**
+    across (scaled by the two planes' size) and **15 u** in height (2.5 times the collision
+    height). It expects a turning plane to keep turning, and a damaged engine to climb less.
+  - **How:** it tries a hard turn left, a hard turn right, a climb and a dive (**30°**, full
+    throttle). It drops any that would take it below the floor, above its ceiling, near a stall,
+    out of the battle area, or into a third plane. Of the rest, it takes one that never comes within the zone if it can,
+    else the one that clears soonest. If none is safe it takes the least bad. It keeps that
+    choice until clear. It chooses again only if another plane becomes clearly the graver
+    danger (sooner, or nearer at about the same time), if its way out doesn't clear a new
+    danger, or if the same plane turns into it. It keeps shooting if its target is in its cone.
+  - **Always:** evading beats turning back at the edges (which resumes after), and a fighter
+    diving to blow out a fire, or your escort heading home, evades too.
+  - **Rookies slip, veterans don't:** a wave-1 pilot sees only **half** the look-ahead, a tenth
+    more each wave, and the full look-ahead from wave 6. So the odd collision still happens early
+    on, and two enemies colliding is still a kill for you.
+  - **Tuning:** `ai.avoid_s`, `ai.avoid_u`, `ai.avoid_first_frac`, `ai.avoid_best_frac`,
+    `ai.avoid_step_frac` and `ai.escape_pitch_deg` in tuning.txt. `ai.avoid_u = 0` switches
+    evading off.
 - **Attacking before evading** (owner, 2026-11-27: no constant climbing in a dogfight):
   - **Dive-and-climb** climbs only on the way in, toward you, to **80 u** (4,000 ft) above where
     you were when it started, for **8 s** at most. **Head-on** gets **400 u** in front first, also
@@ -610,7 +629,8 @@ The Ju 87D, and any later plane marked as an attack plane (`PlaneType::attacker`
 count, taking one of the 6 places.
 
 - **It makes for your base**, as a raiding bomber does: straight for the middle of the south edge,
-  at the speed it came in at (80% of its top speed), keeping clear of the other enemies. Its rear
+  at the speed it came in at (80% of its top speed), evading what it could run into as every enemy
+  does (#227). Its rear
   gunner fires as any enemy's (Fighters, above).
 - **At its real bombing height** (owner, 2026-12-05): it climbs or dives on the way to its run
   height, **10,000 ft** (200 u, `ai.attack_height_u`), the height Ju 87s came in at before their
@@ -653,10 +673,15 @@ count, taking one of the 6 places.
 - **End of a run:** shot down, crashed, pilot killed, left the battle area, or standing down at
   base (`base.md`; this spec's first version ended it on reaching home).
   A summary shows the cause, time flown, kills by type, and the points: banked (with the bonuses)
-  or lost (`aircraft_tree.md`). Enter goes to the hangar; R flies again. Bombers that reached base
-  join it with the bombers.
-- **Pause menu (Esc;** owner, 2026-11-27): also opens when the window loses focus, and from the
-  run-end screen. Resume, restart run, options, main menu (`menus.md`), quit.
+  or lost (`aircraft_tree.md`). A menu under it (owner, 2026-12-03, #234; `menus.md`) has Fly
+  again, Hangar, Options, Main menu and Quit game. Bombers that reached base join it with the
+  bombers.
+- **Pause menu (Esc;** owner, 2026-11-27): also opens when the window loses focus. Resume, restart
+  run, options, main menu (`menus.md`), quit.
+  - **Only while you're flying** (owner, 2026-12-03, #234): on the death screen (from the moment
+    you're shot down, while you fall) there's nothing to pause, so neither Esc nor losing focus
+    opens it. Once the run has ended, the end screen's own menu takes over, and Esc does nothing
+    there either.
   - **Options:** controls, auto-leveling, your gun aim, enemy gun aim, mid-air collisions,
     targeting gauge, auto-targeting, cockpit damage (`dashboard.md`), and **Display** (zoom, fullscreen, units,
     frame rate, VSync; `menus.md`).

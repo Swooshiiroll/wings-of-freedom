@@ -5,7 +5,7 @@ Agreed with the owner on 2026-11-29.
 ```
 TITLE ──► Campaign ──► CAMPAIGN (Escalation) ──► PLANE SCREEN ──► flight
       ├─► Multiplayer (in-development): darkened, can't be chosen
-      ├─► Training ──► PLANE SCREEN (all free) ──► TRAINING OPTIONS ──► range
+      ├─► Training ──► PLANE SCREEN (all free; Rules: TRAINING OPTIONS) ──► range
       ├─► Options ──► the options and controls pages
       └─► Exit
 ```
@@ -36,8 +36,11 @@ upgrades.
 - **Campaign:** buying and flying as in `aircraft_tree.md`. Buttons: **Fly**, **Reset progress**,
   **Quit** (to the title). Esc goes back to the campaign modes.
 - **Training** (`training.md`): every plane and upgrade free. Enter on a plane picks it and moves the
-  cursor to Fly, as in the campaign; Enter on an upgrade fits or removes it. Buttons: **Fly** (to
-  Training Options), **Quit**. Esc goes to the title.
+  cursor to Fly, as in the campaign; Enter on an upgrade fits or removes it. Buttons: **Fly** (flies
+  the range at once), **Rules** (Training Options, the range's set-up; Back returns here), **Quit**
+  (owner, 2026-12-03, #234: Rules sits where the campaign has Reset progress, and replaced the
+  Training Options step before every flight; it opens on the first setting, and its Fly row still
+  flies). Esc goes to the title.
 
 ## Getting back
 
@@ -45,12 +48,18 @@ upgrades.
   unbanked
   points are lost. **Quit game** stays.
 - **At base** (`base.md`) the panel has Take off, Shop and Stand down. Esc doesn't close it.
-- After a run, Enter goes to the plane screen; R flies again.
+- **After a run** (owner, 2026-12-03, #234), the end screen has a menu under the summary (or
+  under FLIGHT OVER in training): **Fly again**, **Hangar** (the plane screen; training's, in
+  training), **Options**, **Main menu** and **Quit game**. Up/Down (or W/S), Enter and the mouse;
+  the first row is lit as it comes up. No shortcut keys: Esc and R do nothing there, and the window
+  losing focus doesn't pause it. Main menu and Quit act at once, as the run is already over.
+  Options' Back returns to it. Hangar is left out of a developer's `--plane` run, which didn't come
+  from the plane screen. `--menu end` shoots it (always with Hangar, to show the whole menu).
 
 ## Options, Display
 
-Agreed with the owner on 2026-11-29. **Options** has **Display...**, from the title and the pause
-menu.
+Agreed with the owner on 2026-11-29. **Options** has **Display...**, from the title, the pause
+menu and the end menu.
 
 | Row | Choices (default first) |
 |---|---|

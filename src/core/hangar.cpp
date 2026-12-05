@@ -8,16 +8,15 @@
 namespace wof {
 namespace {
 
-// The left column, top to bottom (training has no Reset): the page's planes and the buttons.
+// The left column, top to bottom (training has Rules in Reset's place): the page's planes and the
+// buttons.
 [[nodiscard]] std::vector<int> left_rows(const Hangar& h) {
     std::vector<int> out = page_steps(h.line, h.page);
     if (h.secret) {
         out.push_back(kHangarSecret);
     }
     out.push_back(kHangarFly);
-    if (!h.training) {
-        out.push_back(kHangarReset);
-    }
+    out.push_back(kHangarReset); // Rules, in training
     out.push_back(kHangarQuit);
     return out;
 }
@@ -160,7 +159,7 @@ void hangar_secret(Hangar& h, bool shown, bool chosen) noexcept {
 
 void hangar_point(Hangar& h, int row) {
     row = std::clamp(row, 0, kHangarRows - 1);
-    if ((h.training && row == kHangarReset) || (!h.secret && row == kHangarSecret)) {
+    if (!h.secret && row == kHangarSecret) {
         return;
     }
     // A step past the line's end, or the page tab with only one page, isn't there.
@@ -347,8 +346,8 @@ HangarAction hangar_select_training(Hangar& h, RangeSetup& s) {
         return HangarAction::Changed;
     case HangarKind::Fly:
         return HangarAction::Fly;
-    case HangarKind::Reset:
-        break;
+    case HangarKind::Reset: // Rules, in training
+        return HangarAction::Rules;
     case HangarKind::Quit:
         return HangarAction::Quit;
     }

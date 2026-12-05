@@ -33,7 +33,7 @@ enum class Phase : std::uint8_t {
     Line,    // head-on: getting out in front
     Attack,  // diving or head-on at the target
     Extend,  // flying clear before coming back
-    Break,   // dodging so as not to ram
+    Break,   // evading a collision with another plane
     Recover, // pulling up from the ground
     Return,  // turning back inside the battle area
     Course,  // a bomber holding its course
@@ -61,6 +61,11 @@ enum class Team : std::uint8_t { Player, Escort, Enemy };
 // Whether bodies `a` and `b` are on opposite sides: the enemy's against the players' and their
 // escorts'. Gunners fire only at the other side.
 [[nodiscard]] bool opposed(const World& w, int a, int b) noexcept;
+
+// Whether planes `a` and `b` can run into each other at all, by who they are: not your escort and
+// you or itself, nothing training keeps unhurt, and with the Mid-air collisions option off nothing
+// with a player. collide() (core/world.cpp) uses it too, so pilots evade exactly what can hit them.
+[[nodiscard]] bool can_collide(const World& w, const Rules& rules, int a, int b) noexcept;
 [[nodiscard]] const char* phase_name(Phase p) noexcept;
 
 // The pilots' numbers (tuning.txt `ai.*`), all (start) values.
@@ -72,9 +77,15 @@ struct AiParams {
     float reaction_best_s = 0.15f;
     float reaction_step_s = 0.07f;
     float fire_range_u = 220.0f;
-    float fire_cone_deg = 5.0f;       // fires with its nose this close to where it's aiming
-    float avoid_s = 0.9f;             // looks this far ahead for a collision with you
-    float avoid_u = 45.0f;            // and dodges if its path would pass this close
+    float fire_cone_deg = 5.0f; // fires with its nose this close to where it's aiming
+    // Evading collisions. avoid_u = 0 switches it off; avoid_s = 0 (or a pilot's share at 0)
+    // leaves only a plane already inside the zone to evade, with no look ahead.
+    float avoid_s = 1.5f;             // looks this far ahead for a collision with any plane
+    float avoid_u = 60.0f;            // and evades if their paths would pass this close (x size)
+    float avoid_first_frac = 0.5f;    // the share of avoid_s wave 1's rookies see,
+    float avoid_best_frac = 1.0f;     // never more than this,
+    float avoid_step_frac = 0.1f;     // more by this each wave
+    float escape_pitch_deg = 30.0f;   // an evading climb or dive, as steep as a pull-up
     float dogfight_u = 350.0f;        // closer than this there's no setting up: it fights
     float climb_max_s = 8.0f;         // a climb or a head-on line-up lasts at most this long
     float floor_u = 40.0f;            // pulls up so as never to go below this
@@ -94,15 +105,24 @@ struct AiParams {
     friend constexpr bool operator==(const AiParams&, const AiParams&) = default;
 };
 
-// How good a pilot is.
+// How good a pilot is (the defaults are wave 1's).
 struct Skill {
     float aim_error_deg = 8.0f; // the most its aim is off, each way
     float reaction_s = 0.5f;    // between looks at its target
+    float avoid_frac = 0.5f;    // the share of the look-ahead (ai.avoid_s) it sees a collision in
 };
 [[nodiscard]] Skill skill_of(const AiParams& p, int wave) noexcept;
 // How well a player's rear gunner aims, whatever the wave or settings: halfway between the
 // enemy's first and best aim, and the same for reaction (design/flight.md, Your rear gunner).
 [[nodiscard]] Skill gunner_skill(const AiParams& p) noexcept;
+
+// The ways out of a collision a pilot tries (design/flight.md, Enemies: Evading collisions).
+enum class Escape : std::uint8_t {
+    Left,  // a hard turn left, level
+    Right, // a hard turn right, level
+    Climb,
+    Dive,
+};
 
 // One enemy pilot.
 struct Pilot {
@@ -126,9 +146,11 @@ struct Pilot {
     bool fighting = false;   // it has closed with its target: no setting up until they've parted
     bool set_up = false;     // this climb or line-up has started (its timer and height are set)
     float climb_to_u = 0.0f; // dive-and-climb: the height this climb is for, fixed at its start
-    float dodge_s = 0.0f;    // still dodging for this long,
-    float dodge_turn = 0.0f; // this way (-1 left, 1 right)
-    float look_s = 0.0f;     // until it looks at its target again
+    float dodge_s = 0.0f;    // still evading a collision for this long,
+    Escape escape = Escape::Left; // this way,
+    int dodge_from = -1;          // from this plane,
+    float dodge_apart = 0.0f;     // whose pass looked this near (a share of the zone) then
+    float look_s = 0.0f;          // until it looks at its target again
     // What it saw last: its target's position and velocity.
     float seen_x = 0.0f;
     float seen_y = 0.0f;
