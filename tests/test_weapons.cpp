@@ -495,7 +495,9 @@ TEST_CASE("From a side, a fighter is hit where the round crosses it: engine, pil
     const Rules r;
     for (const PlaneId id : {PlaneId::P12E, PlaneId::P26A, PlaneId::P36A, PlaneId::Ar65E,
                              PlaneId::He51B, PlaneId::Bf109B, PlaneId::Fury1, PlaneId::Gauntlet2,
-                             PlaneId::Gladiator1, PlaneId::Hurricane1, PlaneId::Spitfire1}) {
+                             PlaneId::Gladiator1, PlaneId::Hurricane1, PlaneId::Spitfire1,
+                             // The US fighters of 1940-42 (#246).
+                             PlaneId::P40B, PlaneId::P40E, PlaneId::F4F4}) {
         CAPTURE(plane_type(id).name);
         const Body b = new_plane(r, id, 1000.0f, 1000.0f, 0.0f); // heading north
         const BodyShape& s = body_shape(plane_type(id).model);

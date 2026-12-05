@@ -254,6 +254,56 @@ Their game values (from the scale):
   fuselage, three like the fighters' (1.2 u each), **on the fuselage only** (owner, 2026-12-04: row c's bands
   across the wings are gone). No national markings; the red spinners and hubs stay.
 
+### The US fighters of 1940-42 (#246)
+
+The owner approved them on 2026-12-04; each plane's research, sources and decisions are in
+`design/planes/<id>.md`. Built, but not yet in the US line (the main session switches them on).
+
+| | Curtiss P-40B (`p40b`) | Curtiss P-40E Warhawk (`p40e`) | Grumman F4F-4 Wildcat (`f4f4`) | Lockheed P-38F Lightning (`p38f`) |
+|---|---|---|---|---|
+| Nation, role | US fighter | US fighter | US Navy fighter, flown from the land base | US twin-engined fighter, the P-38F-1 |
+| In service | 1941 (first flight 13 March 1941 [63]) | 1941 [66][68] | 1942 [75] | 1942 [76][77] |
+| Top speed | 352 mph at 15,000 ft [63][64] | 362 mph at 15,000 ft (the maker's test [68]; [66][69]) | 318 mph at 19,400 ft [73][75] | 395 mph at 25,000 ft [76][77][78] |
+| Climb | 2,860 ft/min [63][64] | 2,400 ft/min, its best, at 10,000 ft [67] | 1,820 ft/min (six guns, 7,933 lb [74]) | 3,000 ft/min at sea level [79] |
+| Stall | 73 mph, with its flaps [65] | 80 mph (the clean 90 less the factory flaps' 11%; 80 measured flaps down [71]) | 81 mph, with its flaps, at 7,975 lb [72][73] | 100 mph (the clean 112 [80] less the factory flaps' 11%) |
+| Full circle (real) | 18 s (est.) | 20 s (est.) | 18 s (est.) | 21 s (est.) |
+| Endurance | 2.7 h (est., 730 mi at 273 mph [63][64]) | 2.3 h (est., 716 mi at 308 mph) | 4.8 h (est., 925 mi at 192 mph [73]) | 4.1 h (est., 900 mi at 219 mph [78]) |
+| Engines | 1 | 1 | 1 | 2 |
+| Guns | 2 × .50 in the cowling, synchronised, 380 rounds each, 600 rounds/min (est.); 4 × .30 in the wings, 500 each [63][65], 1,200 rounds/min [49] | 6 × .50 in the wings, 235 rounds each [70], 800 rounds/min [82] | 6 × .50 in the wings, 240 rounds each [72][73], 800 rounds/min [82] | 1 × 20 mm, 150 rounds, 650 rounds/min, and 4 × .50, 500 each, 850 rounds/min, in the nose [81] |
+| Bombs | none (an upgrade) | none (an upgrade) | none (an upgrade) | none (an upgrade) |
+| Flaps | from the factory [65] | from the factory [83] | from the factory [73] | from the factory (Fowler) [78] |
+| Armour | an upgrade | from the factory [70] | from the factory [72] | from the factory [78] |
+| Colours | olive drab over neutral grey, the US's white ID bands | the same | Blue Gray over Light Gray, the white ID bands | olive drab over neutral grey, the white ID marks |
+
+Their game values (from the scale):
+
+| | P-40B | P-40E | F4F-4 | P-38F |
+|---|---|---|---|---|
+| Top speed (u/s) | 226 | 232 | 204 | 253 |
+| Best climb (u/s) | 18.2 | 15.3 | 11.6 | 19.1 |
+| Stall (u/s) | 47 | 51 | 52 | 64 |
+| Turn rate at best turn speed | 89°/s | 80°/s | 89°/s | 76°/s |
+| Tank at full throttle | 720 s | 613 s | 1,280 s | 1,093 s |
+
+- **More guns than entries** stand as pairs at twice one gun's rate and rounds (the owner's rule,
+  #250), and the hangar counts the barrels: the P-40B's cowl .50s at ±0.35 u and wing pairs of .30s
+  at ±5.3 u; the P-40E's inner pairs at ±5.18 and outer .50s at ±6.09 u; the F4F-4's at ±5.3 and ±7.8
+  u; the P-38F's 20 mm on the centreline and its .50s as two pairs at ±0.56 u.
+- **Hit size 1.0 and fighter HP** for the single-engined three (engine 40, each wing 40, fuselage 60,
+  tail 30). **The P-38F by area** (owner, C1): `size` 1.35, each wing 54, fuselage 81, tail 40.5,
+  each engine 40.
+- **Upgrades** (each plane's file): the P-40B's guns `4 WING .50S FOR .30S` (a field mod) and its
+  sealed tanks halving a leak as the P-36A's; the F4F-4's guns `4 x .50, 430 RDS (FM-1)`, a trade;
+  the P-38F's second 20 mm and two 1,000 lb bombs. What a plane came with shows as Factory (C6, E3):
+  the P-40E's guns, and the armour of the P-40E, F4F-4 and P-38F.
+- **The models,** at exactly 1.3 ft per u: the P-40B 28.6 × 24.4 u, the P-40E 28.7 × 24.4 u, the F4F-4
+  29.2 × 22.0 u (wings spread), all in a fighter's cell; the P-38F 40.0 × 29.1 u in a double cell. The
+  game's red spinners (C8).
+- **The paint** (owner, 2026-12-04): the period colours, olive drab over neutral grey for the Army's,
+  Blue Gray over Light Gray for the Navy's F4F-4, plus the US's real ID marks, **white nose and tail
+  bands** (its 1943 marks, used early), and no national insignia. Each plane's choices go to the paint
+  pictures, `out/agents/plane/paint-<id>.png`.
+
 ### Damage (`flight.md`, Damage, per plane)
 
 - **Fighters:** engine 40, each wing 40, fuselage 60, tail 30 HP (enemies'
@@ -529,6 +579,27 @@ open list for the other nations and the later eras.
 60. [G. E. Pringle, Stalling Tests on a Blenheim, ARC R&M 1966 (1939), Cranfield AERADE](https://aerade.cranfield.ac.uk/handle/1826.2/1443)
 61. [211 Squadron: Blenheim armament](https://211squadron.org/blenheim_armament.html) (from AP 1530A Vol I, 1937)
 62. [Dinger's Aviation Pages: black and white undersides](https://dingeraviation.net/articles/blackandwhite.htm) (Sky ordered for the fighters' undersides on 6 June 1940)
+63. [Joe Baugher: Curtiss P-40B](http://www.joebaugher.com/usaf_fighters/p40_4.html)
+64. [HistoryOfWar: Curtiss P-40 Warhawk performance figures](https://www.historyofwar.org/articles/weapons_P-40_stats.html)
+65. [Air Publication 2013A, Pilot's Notes, Tomahawk I (transcribed by Daniel Ford), Warbird's Forum](https://warbirdforum.com/manual.htm)
+66. [Joe Baugher: Curtiss P-40E](http://www.joebaugher.com/usaf_fighters/p40_8.html)
+67. [AAF Official Performance Summary, P-40E, via WWII Aircraft Performance (archived)](https://web.archive.org/web/20231202054516/http://www.wwiiaircraftperformance.org/P-40/P-40E_Official_Performance_Summary.jpg)
+68. [Memorandum report, P-40E A.C. 40-405, 1 December 1941 (archived)](https://web.archive.org/web/20231202054516/http://www.wwiiaircraftperformance.org/P-40/P-40E_40-405_PHQ-M-19-1320-A.jpg)
+69. [National Museum of the USAF: Curtiss P-40E Warhawk (archived)](https://web.archive.org/web/20231205125454/https://www.nationalmuseum.af.mil/Visit/Museum-Exhibits/Fact-Sheets/Display/Article/196309/curtiss-p-40e-warhawk/)
+70. [AFDIS data sheet, P-40E "Kittyhawk I", 16 June 1943 (archived)](https://web.archive.org/web/2022/http://www.wwiiaircraftperformance.org/P-40/P-40E-Specifications_Performance.jpg)
+71. [IL-2 Sturmovik forum: P-40 turn rate / flight model check, page 4](https://forum.il2sturmovik.com/topic/25323-p-40-turn-rateflight-model-check/page/4) (quoting the Kittyhawk I Pilot's Notes and an A&AEE report; secondary)
+72. [Bureau of Aeronautics: Airplane Characteristics & Performance, Model F4F-4, 1 July 1943, via WWII Aircraft Performance](http://www.wwiiaircraftperformance.org/f4f/f4f-4.pdf)
+73. [Grumman Report 1471C: Detail Specification for Model F4F-4 Airplane, via WWII Aircraft Performance](http://www.wwiiaircraftperformance.org/f4f/f4f-4-detail-specification.pdf)
+74. [NAS Anacostia: F4F-4 No. 02135, miscellaneous tests at military power (September 1942), via WWII Aircraft Performance](http://www.wwiiaircraftperformance.org/f4f/f4f-4-02135.pdf)
+75. [Wikipedia: Grumman F4F Wildcat](https://en.wikipedia.org/wiki/Grumman_F4F_Wildcat)
+76. [Joe Baugher: Lockheed P-38F Lightning](https://www.joebaugher.com/usaf_fighters/p38_10.html)
+77. [HistoryOfWar: Lockheed P-38F Lightning](https://www.historyofwar.org/articles/weapons_P-38F.html)
+78. [Warbirds Resource Group: P-38 specifications](https://warbirdsresourcegroup.org/URG/p38_specifications.html); [P-38 variants](https://warbirdsresourcegroup.org/URG/p38_variants.html)
+79. [Wright Field: performance chart, P-38F, 23 May 1942 (archived)](https://web.archive.org/web/20211215182350if_/http://www.wwiiaircraftperformance.org/p-38/P-38F-chart-1400.jpg)
+80. [Wright Field: P-38G 42-12690, stall tests, 22 October 1942 (archived)](https://web.archive.org/web/20211215182350if_/http://www.wwiiaircraftperformance.org/p-38/P-38G_42-12690_FS-M-19-1492-A.pdf)
+81. [Wikipedia: Lockheed P-38 Lightning](https://en.wikipedia.org/wiki/Lockheed_P-38_Lightning) (its armament and rates)
+82. [Wikipedia: M2 Browning](https://en.wikipedia.org/wiki/M2_Browning) (the AN/M2 aircraft gun: 750-850 rounds a minute)
+83. [AAF Official Summary of Characteristics, P-40E, via WWII Aircraft Performance (archived)](https://web.archive.org/web/20231202054516/http://www.wwiiaircraftperformance.org/P-40/P-40E_Official_Summary_of_Characteristics.jpg)
 
 ## The secret plane: F-22A Raptor
 

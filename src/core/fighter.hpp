@@ -88,13 +88,27 @@ struct Block {
 [[nodiscard]] std::vector<Block> heyford_model();
 [[nodiscard]] std::vector<Block> blenheim_model();
 
-// A model's sprite cell, in fighter cells: bombers need twice the width, and so do the F-22 and the
-// Hurricane at their true sizes (the Hurricane's rounded wingtips reach 16.1 u from its middle,
-// past what a fighter's cell holds at the smallest sizes, a quarter and 3/8).
+// The US fighters of 1940-42 (#246), each built from its reference drawing at 1.3 ft per u
+// (design/planes/<id>.md), with no national insignia: the Curtiss P-40B and P-40E in olive drab
+// over neutral grey and the Navy's Grumman F4F-4 Wildcat in Blue Gray over Light Gray, each with
+// the US's white ID bands round the nose and across the fin and tailplane.
+[[nodiscard]] std::vector<Block> p40b_model();
+[[nodiscard]] std::vector<Block> p40e_model();
+[[nodiscard]] std::vector<Block> f4f4_model();
+// The Lockheed P-38F Lightning, a twin: its gondola, two booms and twin fins in olive drab over
+// neutral grey, with the white ID marks on the gondola's nose and across the fins and tailplane.
+[[nodiscard]] std::vector<Block> p38f_model();
+
+// A model's sprite cell, in fighter cells: bombers need twice the width, and so do the F-22, the
+// Hurricane and the P-38F at their true sizes (the Hurricane's rounded wingtips reach 16.1 u from
+// its middle, past what a fighter's cell holds at the smallest sizes, a quarter and 3/8; the P-38F
+// is 40 u across).
 [[nodiscard]] constexpr int model_cells(ModelId id) noexcept {
     return id == ModelId::B6 || id == ModelId::Do23 || id == ModelId::B10 || id == ModelId::He111 ||
                    id == ModelId::Heyford || id == ModelId::Blenheim || id == ModelId::F22 ||
-                   id == ModelId::Hurricane
+                   id == ModelId::Hurricane ||
+                   // The US fighters of 1940-42 (#246).
+                   id == ModelId::P38
                ? 2
                : 1;
 }
