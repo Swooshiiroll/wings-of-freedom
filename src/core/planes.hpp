@@ -113,7 +113,7 @@ enum class PlaneId : std::uint8_t {
     Bf109F4,
     Fw190A3,
     // Germany's fighters of 1940-42, the second batch (#246): the Bf 110C (a twin) and the Ju 87D
-    // (an attack plane). Not in the German line yet.
+    // (an attack plane).
     Bf110C,
     Ju87D,
     // The US fighters of 1940-42 (#246).

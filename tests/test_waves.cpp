@@ -91,7 +91,7 @@ TEST_CASE("The waves send the enemy's tree: first types early, both in a mix, th
     const Rules r = quiet_rules();
     const FighterLine german = fighter_line(Nation::Germany);
     const auto types_at = [&](int first) {
-        std::array<int, 3> seen{};
+        std::array<int, kMaxLine> seen{};
         for (std::uint64_t seed = 1; seed <= 20; ++seed) {
             World w = fresh(r, first);
             w.rng = Rng{seed};
@@ -107,16 +107,30 @@ TEST_CASE("The waves send the enemy's tree: first types early, both in a mix, th
         }
         return seen;
     };
+    // Every 3 waves a step up the line (#246): waves 1-3 the first, 4-6 the first two mixed,
+    // and on to the line's last.
+    const auto from = [](const std::array<int, kMaxLine>& seen, std::size_t lo, std::size_t hi) {
+        int n = 0;
+        for (std::size_t i = lo; i <= hi && i < seen.size(); ++i) {
+            n += seen[i];
+        }
+        return n;
+    };
+    const std::size_t last = german.size() - 1;
     const auto early = types_at(2);
     CHECK(early[0] > 0);
-    CHECK(early[1] + early[2] == 0);
+    CHECK(from(early, 1, last) == 0);
     const auto mixed = types_at(6);
     CHECK(mixed[0] > 0);
     CHECK(mixed[1] > 0);
-    CHECK(mixed[2] == 0);
-    const auto late = types_at(14);
-    CHECK(late[0] + late[1] == 0);
-    CHECK(late[2] > 0);
+    CHECK(from(mixed, 2, last) == 0);
+    const auto middle = types_at(14); // steps 4 and 5 (the 4th and 5th from nought)
+    CHECK(from(middle, 0, 2) == 0);
+    CHECK(middle[3] + middle[4] > 0);
+    CHECK(from(middle, 5, last) == 0);
+    const auto late = types_at(40);
+    CHECK(from(late, 0, last - 1) == 0);
+    CHECK(late[last] > 0);
 }
 
 // Everything the waves have sent goes down at once.

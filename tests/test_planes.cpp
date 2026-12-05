@@ -1,3 +1,4 @@
+#include "core/hangar.hpp"
 #include "core/planes.hpp"
 
 #include <algorithm>
@@ -51,16 +52,29 @@ TEST_CASE("The roster holds the v0.1 planes, and each nation has its tree of fig
         const FighterLine l = fighter_line(n);
         return std::vector<PlaneId>(l.begin(), l.end());
     };
-    CHECK(line(Nation::US) == std::vector<PlaneId>{PlaneId::P12E, PlaneId::P26A, PlaneId::P36A});
-    CHECK(line(Nation::Germany) ==
-          std::vector<PlaneId>{PlaneId::Ar65E, PlaneId::He51B, PlaneId::Bf109B});
-    for (const Nation n : {Nation::US, Nation::Germany}) {
-        float last = 0.0f;
-        for (const PlaneId step : fighter_line(n)) {
+    // With the fighters of 1940-42 (#246, design/aircraft_roster.md).
+    CHECK(line(Nation::US) == std::vector<PlaneId>{PlaneId::P12E, PlaneId::P26A, PlaneId::P36A,
+                                                   PlaneId::P40B, PlaneId::P40E, PlaneId::F4F4,
+                                                   PlaneId::P38F});
+    CHECK(line(Nation::Germany) == std::vector<PlaneId>{PlaneId::Ar65E, PlaneId::He51B,
+                                                        PlaneId::Bf109B, PlaneId::Bf109E3,
+                                                        PlaneId::Bf110C, PlaneId::Bf109F4,
+                                                        PlaneId::Fw190A3, PlaneId::Ju87D});
+    for (const Nation n : kRosterNations) {
+        const FighterLine l = fighter_line(n);
+        int year = 0;
+        for (const PlaneId step : l) {
             CHECK(plane_type(step).nation == n);
             CHECK(plane_type(step).role == Role::Fighter);
-            CHECK(plane_type(step).top_mph > last); // each step is faster
-            last = plane_type(step).top_mph;
+            CHECK(plane_type(step).year >= year); // in service order
+            year = plane_type(step).year;
+        }
+        // Not each step faster any more (the twins, the Navy's F4F-4 and the Ju 87D aren't), but
+        // every plane of 1940-42 is faster than the line's first.
+        for (const PlaneId step : l) {
+            if (line_page(plane_type(step).year) > 0) {
+                CHECK(plane_type(step).top_mph > plane_type(l.front()).top_mph);
+            }
         }
     }
     // The P-26A starts with two .30s (owner, 2026-11-27); the .50 is an upgrade.
@@ -790,8 +804,8 @@ TEST_CASE("The Beaufighter I, Hurricane IIc and Spitfire Vb carry the owner's ap
         CHECK(pr.flight.turn_rate_deg_s ==
               doctest::Approx(360.0f / a.turn_s * 4.44f).epsilon(0.01));
         CHECK(pr.flight.pitch_rate_deg_s == doctest::Approx(60.0f));
-        // Not in the UK's line yet: the main session switches them on (#246).
-        CHECK(line_step(a.id) == -1);
+        // In the UK's line, after the Spitfire I (#246).
+        CHECK(line_step(a.id) >= 5);
     }
     // The design's game values: the Beaufighter 207 u/s and a 1,707 s tank, the Hurricane IIc 210
     // u/s and 587 s, the Spitfire Vb 238 u/s and 400 s.
@@ -1006,8 +1020,8 @@ TEST_CASE("The Bf 110C and Ju 87D carry the owner's approved figures (#246)") {
         CHECK_FALSE(t.jet);
         CHECK_FALSE(t.secret);
         CHECK(t.panel == PanelKind::PreWar);
-        // Not in the German line yet (the main session switches it on).
-        CHECK(line_step(a.id) == -1);
+        // In the German line (#246): the Bf 110C its fifth step, the Ju 87D its eighth.
+        CHECK(line_step(a.id) == (a.id == PlaneId::Bf110C ? 4 : 7));
         // In the air: its engines and HP, its bombs, its rear gunner's place; its game values
         // from the scale, a full circle of 22 s at 73 degrees a second.
         const Rules rules;

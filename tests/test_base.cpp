@@ -142,7 +142,8 @@ TEST_CASE("The next wave recharges the SOS") {
     CHECK_FALSE(w.base.sos_used);
 }
 
-TEST_CASE("The escort is four of your nation's best, from the south, after a wait") {
+TEST_CASE(
+    "The escort is four of your nation's, two steps above yours, from the south, after a wait") {
     const Rules r;
     World w = you(r);
     w.base.closed_s = 60.0f;
@@ -156,7 +157,7 @@ TEST_CASE("The escort is four of your nation's best, from the south, after a wai
         const Body& b = w.bodies[static_cast<std::size_t>(p.body)];
         CHECK(p.friendly);
         CHECK(p.duty == Duty::Cover);
-        CHECK(b.type == static_cast<std::uint8_t>(fighter_line(Nation::US).back()));
+        CHECK(b.type == static_cast<std::uint8_t>(escort_type(PlaneId::P12E))); // the P-36A
         CHECK(b.y < w.bodies[0].y);
     }
 }

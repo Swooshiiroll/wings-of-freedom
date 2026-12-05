@@ -641,7 +641,7 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      15.0f,
      true},
     // The US fighters of 1940-42 (#246, design/planes/<id>.md, owner 2026-12-04), each with flaps
-    // from the factory; not in the US line until the main session switches them on.
+    // from the factory.
     // Curtiss P-40B, US fighter, 1941: two synchronised .50s in the cowling, 380 rounds each, and
     // two .30s in each wing as a pair, each pair twice one gun's 1,200 rounds a minute and 500
     // rounds; no bombs.
@@ -841,10 +841,16 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
 }};
 
 // The lines (design/aircraft_roster.md), in order of the year each plane entered service.
-constexpr std::array<PlaneId, 3> kUsLine{PlaneId::P12E, PlaneId::P26A, PlaneId::P36A};
-constexpr std::array<PlaneId, 3> kGermanLine{PlaneId::Ar65E, PlaneId::He51B, PlaneId::Bf109B};
-constexpr std::array<PlaneId, 5> kUkLine{PlaneId::Fury1, PlaneId::Gauntlet2, PlaneId::Gladiator1,
-                                         PlaneId::Hurricane1, PlaneId::Spitfire1};
+// With the fighters of 1940-42 (#246): the US's P-40B, P-40E, F4F-4 and P-38F; Germany's Bf 109E-3,
+// Bf 110C, Bf 109F-4, Fw 190A-3 and Ju 87D; the UK's Beaufighter I, Hurricane IIc and Spitfire Vb.
+constexpr std::array<PlaneId, 7> kUsLine{PlaneId::P12E, PlaneId::P26A, PlaneId::P36A, PlaneId::P40B,
+                                         PlaneId::P40E, PlaneId::F4F4, PlaneId::P38F};
+constexpr std::array<PlaneId, 8> kGermanLine{PlaneId::Ar65E,   PlaneId::He51B,  PlaneId::Bf109B,
+                                             PlaneId::Bf109E3, PlaneId::Bf110C, PlaneId::Bf109F4,
+                                             PlaneId::Fw190A3, PlaneId::Ju87D};
+constexpr std::array<PlaneId, 8> kUkLine{
+    PlaneId::Fury1,     PlaneId::Gauntlet2,    PlaneId::Gladiator1,  PlaneId::Hurricane1,
+    PlaneId::Spitfire1, PlaneId::Beaufighter1, PlaneId::Hurricane2c, PlaneId::Spitfire5b};
 static_assert(kUsLine.size() <= kMaxLine && kGermanLine.size() <= kMaxLine &&
               kUkLine.size() <= kMaxLine);
 constexpr std::array<PlaneId, 2> kUsBombers{PlaneId::B6A, PlaneId::B10B};

@@ -26,6 +26,8 @@ namespace {
 // A made-up line spanning two pages: two pre-war planes and one far past 1945 (the secret one,
 // standing in for a late plane).
 constexpr std::array<PlaneId, 3> kTwoPages{PlaneId::P12E, PlaneId::P26A, PlaneId::F22A};
+// And one all on the 1931-39 page.
+constexpr std::array<PlaneId, 3> kOnePage{PlaneId::P12E, PlaneId::P26A, PlaneId::P36A};
 
 std::vector<PlaneId> planes_of(FighterLine line) {
     return {line.begin(), line.end()};
@@ -33,18 +35,19 @@ std::vector<PlaneId> planes_of(FighterLine line) {
 
 } // namespace
 
-TEST_CASE("The UK flies: five fighters from the Fury to the Spitfire, and two raiders") {
+TEST_CASE("The UK flies: eight fighters from the Fury to the Spitfire Vb, and two raiders") {
     CHECK(playable(Nation::UK));
     CHECK(planes_of(fighter_line(Nation::UK)) ==
           std::vector<PlaneId>{PlaneId::Fury1, PlaneId::Gauntlet2, PlaneId::Gladiator1,
-                               PlaneId::Hurricane1, PlaneId::Spitfire1});
+                               PlaneId::Hurricane1, PlaneId::Spitfire1, PlaneId::Beaufighter1,
+                               PlaneId::Hurricane2c, PlaneId::Spitfire5b});
     int year = 0;
     for (const PlaneId id : fighter_line(Nation::UK)) {
         CHECK(plane_type(id).nation == Nation::UK);
-        CHECK(plane_type(id).year > year); // in service order
+        CHECK(plane_type(id).year >= year); // in service order
         year = plane_type(id).year;
     }
-    CHECK(line_pages(fighter_line(Nation::UK)) == std::vector<int>{0}); // all 1931-39: no page row
+    CHECK(line_pages(fighter_line(Nation::UK)) == std::vector<int>{0, 1}); // 1931-39 and 1940-42
     CHECK(planes_of(bomber_line(Nation::UK)) ==
           std::vector<PlaneId>{PlaneId::Heyford, PlaneId::Blenheim1});
     CHECK(alliance_of(Nation::UK) == Alliance::Allied);
@@ -90,7 +93,7 @@ TEST_CASE("A line is split into pages by year, and only pages with planes show")
     CHECK(line_page(1942) == 1);
     CHECK(line_page(1943) == 2);
     CHECK(std::string(page_name(1)) == "1940-42");
-    CHECK(line_pages(fighter_line(Nation::US)) == std::vector<int>{0});
+    CHECK(line_pages(fighter_line(Nation::US)) == std::vector<int>{0, 1}); // with 1940-42 (#246)
     CHECK(line_pages(kTwoPages) == std::vector<int>{0, 2});
     CHECK(page_steps(kTwoPages, 0) == std::vector<int>{0, 1});
     CHECK(page_steps(kTwoPages, 2) == std::vector<int>{2});
@@ -98,8 +101,7 @@ TEST_CASE("A line is split into pages by year, and only pages with planes show")
 }
 
 TEST_CASE("With one page there's no page row; with more, it sits under the nation tab") {
-    NationProgress n;
-    Hangar h = open_hangar(n);
+    Hangar h = hangar_on(kOnePage, 0);
     hangar_point(h, kHangarPage);
     CHECK(h.row != kHangarPage); // one page: no row
     hangar_move(h, -1);
@@ -151,7 +153,8 @@ TEST_CASE("Any plane is open to buy at its price, whatever else you own") {
     // The Bf 109B came with flaps: nothing to buy.
     CHECK(upgrade_state(n, 2, Upgrade::Flaps, p) == BuyState::Owned);
     CHECK(upgrade_state(n, 0, Upgrade::Flaps, p) == BuyState::TooDear);
-    CHECK(plane_state(n, 3, p) == BuyState::Locked); // past the end of the line
+    CHECK(plane_state(n, static_cast<int>(fighter_line(Nation::Germany).size()), p) ==
+          BuyState::Locked); // past the end of the line
 }
 
 TEST_CASE("An old progress file reads as before") {
@@ -215,13 +218,17 @@ TEST_CASE("The UK's flak is its own: the Vickers, the pom-pom and the 3-inch 20 
 
 TEST_CASE("The SOS escort flies two steps above yours, the line's last past its end") {
     CHECK(escort_type(PlaneId::P12E) == PlaneId::P36A);
-    CHECK(escort_type(PlaneId::P26A) == PlaneId::P36A);
-    CHECK(escort_type(PlaneId::P36A) == PlaneId::P36A);
+    CHECK(escort_type(PlaneId::P26A) == PlaneId::P40B);
+    CHECK(escort_type(PlaneId::P36A) == PlaneId::P40E);
+    CHECK(escort_type(PlaneId::F4F4) == PlaneId::P38F);
+    CHECK(escort_type(PlaneId::P38F) == PlaneId::P38F);
     CHECK(escort_type(PlaneId::Ar65E) == PlaneId::Bf109B);
+    CHECK(escort_type(PlaneId::Bf109E3) == PlaneId::Bf109F4);
     CHECK(escort_type(PlaneId::Fury1) == PlaneId::Gladiator1);
     CHECK(escort_type(PlaneId::Gladiator1) == PlaneId::Spitfire1);
-    CHECK(escort_type(PlaneId::Hurricane1) == PlaneId::Spitfire1);
-    CHECK(escort_type(PlaneId::F22A) == PlaneId::P36A); // outside the line: the last
+    CHECK(escort_type(PlaneId::Hurricane1) == PlaneId::Beaufighter1);
+    CHECK(escort_type(PlaneId::Hurricane2c) == PlaneId::Spitfire5b);
+    CHECK(escort_type(PlaneId::F22A) == PlaneId::P38F); // outside the line: the last
 }
 
 TEST_CASE("Enemy tiers climb a long line to its end") {
