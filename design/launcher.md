@@ -119,8 +119,8 @@ Proposed layout, to be drawn as that picture:
   before them drop off the list. The cut-off is a tag set in the launcher's code.
 - Each row shows the tag, stable or TEST, and **installed**, **new** (newer than anything
   installed) or nothing.
-- **Installed versions are listed even if their release is gone from GitHub**, or the launcher is
-  offline (marked "not on GitHub" or "offline").
+- **Installed versions are always listed:** even when older than the cut-off, gone from GitHub,
+  or the launcher is offline (marked "not on GitHub" or "offline").
 - The list comes from GitHub's releases API, read once when the launcher opens (one request; the
   repository is public, so no account), and is kept in `releases.json` so the launcher still shows
   the list and notes offline.
@@ -233,6 +233,22 @@ Windows it can only remove the game directory of the user who uninstalls.
 - **Releases stay as they are otherwise:** test builds are tagged pre-releases, stable releases
   `vX.Y.Z` (CLAUDE.md, Releasing).
 
+## Interactions
+
+- **The game:** it learns its exact build tag (above) and shows it on the title screen
+  (`saves.md`); otherwise it runs as today, from its own folder. It doesn't need the launcher to
+  run.
+- **Saves and settings** (`saves.md`): the launcher lists no slots; its Saves page (step 3)
+  restores backups. `launcher.txt` is the launcher's own and separate from the game's
+  `settings.txt`.
+- **Controller support** (`controller.md`, step 1): the launcher's controller input reuses it.
+- **The update scripts:** they keep working until step 4 retires them.
+- **Releases:** the launcher has no releases of its own; it ships with the game's, so a launcher
+  fix reaches players with the next release.
+- **The release workflow** (`.github/workflows/release.yml`) and `tools/dev.sh build`: build and
+  attach the launcher, pass the tag into the game build, and (step 4) make the installers.
+- **The app icon** (#249): the launcher and its installers use the game's icon (proposed).
+
 ## How it's built
 
 - **A second program in the repo:** `src/launcher/` (SDL front end) with a CMake target
@@ -299,6 +315,6 @@ Windows it can only remove the game directory of the user who uninstalls.
    patch (`v0.1.1-pre.N`)?
 4. **Proposed, to confirm:** Install from the update banner makes the new version the one Play
    starts; Not now hides the banner until next start; `logs/` keeps the last 5 runs; the controls
-   table (until `controller.md`).
+   table (until `controller.md`); the launcher uses the game's icon.
 5. **Code signing** the Windows installer would remove the SmartScreen warning, but needs a paid
    certificate. Leave it out?

@@ -134,6 +134,8 @@ choose a slot:
 - **The launcher:** lists no slots (the slot list is in the game); its Saves page restores backups.
 - **Older versions installed by the launcher** (from its first release until step 3) keep their
   saves beside their exe, as today, and never see the slots.
+- **Other docs** updated when slots are built: `menus.md` (the slot list in the title flow) and
+  `aircraft_tree.md` (progress in a slot, not `progress.txt` beside the game).
 
 ## Edge cases
 
