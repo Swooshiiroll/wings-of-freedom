@@ -233,7 +233,9 @@ TEST_CASE("Each upgrade changes what it says, on every fighter") {
             }
             const bool better_gun =
                 guns.gun_count > stock.gun_count || heavier || fire(guns) > fire(stock);
-            CHECK(better_gun);
+            // The F4F-4's is a trade the owner chose (#246, F3): the FM-1's four guns, firing
+            // for longer.
+            CHECK((better_gun || id == PlaneId::F4F4));
 
             const PlaneRules engine = fit(upgrade_bit(Upgrade::Engine));
             CHECK(engine.flight.max_level_u_s ==
@@ -246,8 +248,9 @@ TEST_CASE("Each upgrade changes what it says, on every fighter") {
 
             const PlaneRules armour = fit(upgrade_bit(Upgrade::Armour));
             CHECK(armour.damage.wound_damage == doctest::Approx(stock.damage.wound_damage * 2.0f));
+            const bool sealed = id == PlaneId::P36A || id == PlaneId::P40B;
             CHECK(armour.damage.leak_tank_s ==
-                  doctest::Approx(stock.damage.leak_tank_s * (id == PlaneId::P36A ? 2.0f : 1.0f)));
+                  doctest::Approx(stock.damage.leak_tank_s * (sealed ? 2.0f : 1.0f)));
 
             const PlaneRules bombs = fit(upgrade_bit(Upgrade::Bombs));
             CHECK(static_cast<float>(bombs.bombs) * bombs.bomb_lb >
@@ -973,4 +976,136 @@ TEST_CASE("The Bf 110C and Ju 87D take the owner's approved upgrades (#246)") {
             CHECK(n <= 9999);
         }
     }
+}
+
+TEST_CASE("The US fighters of 1940-42 take the owner's approved upgrades (#246)") {
+    const Rules r;
+    const auto fit = [&r](PlaneId id, UpgradeSet set) {
+        return fit_plane(id, set, r.flight, r.damage, r.scale, r.upgrade);
+    };
+    struct Row {
+        Upgrade u;
+        const char* label;
+        bool real;
+    };
+    const auto rows = [](PlaneId id, std::initializer_list<Row> want) {
+        for (const Row& row : want) {
+            CAPTURE(row.label);
+            CHECK(std::string(upgrade_info(id, row.u).label) == row.label);
+            CHECK(upgrade_info(id, row.u).real == row.real);
+        }
+    };
+    rows(PlaneId::P40B, {{Upgrade::Guns, "4 WING .50S FOR .30S", false},
+                         {Upgrade::Engine, "1150 HP ALLISON (P-40D)", true},
+                         {Upgrade::Fuel, "52 GAL DROP TANK (P-40C)", true},
+                         {Upgrade::Armour, "SEALED TANKS (P-40C)", true},
+                         {Upgrade::Bombs, "1 x 500 LB BOMB (P-40C)", true},
+                         {Upgrade::Flaps, "WING FLAPS", true}}); // from the factory
+    // What the P-40E came with, its six .50s and its armour, shows as Factory (owner, C6 and E3):
+    // the main session's, so those rows have no label yet.
+    rows(PlaneId::P40E, {{Upgrade::Guns, "", false},
+                         {Upgrade::Engine, "1325 HP ALLISON (P-40K)", true},
+                         {Upgrade::Fuel, "52 GAL BELLY TANK", true},
+                         {Upgrade::Armour, "", false},
+                         {Upgrade::Bombs, "1 x 500 LB BELLY BOMB", true},
+                         {Upgrade::Flaps, "WING FLAPS", true}});
+    // And the F4F-4's and P-38F's armour.
+    rows(PlaneId::F4F4, {{Upgrade::Guns, "4 x .50, 430 RDS (FM-1)", true},
+                         {Upgrade::Engine, "1350 HP CYCLONE (FM-2)", true},
+                         {Upgrade::Fuel, "2 x 58 GAL DROP TANKS", true},
+                         {Upgrade::Armour, "", false},
+                         {Upgrade::Bombs, "2 x 100 LB BOMBS", true},
+                         {Upgrade::Flaps, "WING FLAPS", true}});
+    rows(PlaneId::P38F, {{Upgrade::Guns, "2ND 20 MM (XP-49 TRIAL)", true},
+                         {Upgrade::Engine, "V-1710-89/91 (P-38H)", true},
+                         {Upgrade::Fuel, "2 x 165 GAL DROP TANKS", true},
+                         {Upgrade::Armour, "", false},
+                         {Upgrade::Bombs, "2 x 1000 LB BOMBS", true},
+                         {Upgrade::Flaps, "WING FLAPS", true}});
+    const auto gun = [](const PlaneRules& p, int g) { return p.guns[static_cast<std::size_t>(g)]; };
+
+    // The P-40E's six .50s are its fit: the guns row changes nothing.
+    CHECK(fit(PlaneId::P40E, upgrade_bit(Upgrade::Guns)).guns == fit(PlaneId::P40E, 0).guns);
+    CHECK(pilot_guns(fit(PlaneId::P40E, 0)) == std::array<int, kCalibres>{0, 6, 0});
+
+    // The F4F-4's FM-1 guns, a trade (owner, F3): its inner pairs with 430 rounds a gun, the outer
+    // guns gone; two-thirds of the fire for 32 s on the trigger instead of 18.
+    const PlaneRules six = fit(PlaneId::F4F4, 0);
+    const PlaneRules fm1 = fit(PlaneId::F4F4, upgrade_bit(Upgrade::Guns));
+    REQUIRE(fm1.gun_count == 2);
+    for (int g = 0; g < 2; ++g) {
+        CAPTURE(g);
+        GunSpec want = plane_type(PlaneId::F4F4).guns[static_cast<std::size_t>(g)];
+        want.rounds = 860;
+        CHECK(gun(fm1, g) == want);
+    }
+    CHECK(pilot_guns(fm1) == std::array<int, kCalibres>{0, 4, 0});
+    const auto trigger_s = [](const GunSpec& g) {
+        return static_cast<float>(g.rounds) / g.rpm * 60.0f;
+    };
+    CHECK(trigger_s(gun(six, 0)) == doctest::Approx(18.0f));
+    CHECK(trigger_s(gun(fm1, 0)) == doctest::Approx(32.25f));
+
+    // The P-38F: the XP-49 test-bed's second 20 mm in its free entry, beside the first.
+    const PlaneRules p38f = fit(PlaneId::P38F, upgrade_bit(Upgrade::Guns));
+    REQUIRE(p38f.gun_count == 4);
+    for (int g = 0; g < 3; ++g) {
+        CHECK(gun(p38f, g) == plane_type(PlaneId::P38F).guns[static_cast<std::size_t>(g)]);
+    }
+    CHECK(gun(p38f, 3) == GunSpec{Calibre::Cannon20, 650.0f, 150, 0.0f, Mount::Fixed, 1});
+    CHECK(pilot_guns(p38f) == std::array<int, kCalibres>{0, 4, 2});
+
+    // The P-40B: each wing pair of .30s becomes two .50s in its place, at twice one gun's 800
+    // rounds a minute and 250 rounds; the cowl pair stays. Six .50s in all.
+    const PlaneRules p40b = fit(PlaneId::P40B, upgrade_bit(Upgrade::Guns));
+    REQUIRE(p40b.gun_count == 4);
+    CHECK(gun(p40b, 0) == plane_type(PlaneId::P40B).guns[0]);
+    CHECK(gun(p40b, 1) == plane_type(PlaneId::P40B).guns[1]);
+    CHECK(gun(p40b, 2) == GunSpec{Calibre::Heavy, 1600.0f, 500, -5.3f, Mount::Fixed, 2});
+    CHECK(gun(p40b, 3) == GunSpec{Calibre::Heavy, 1600.0f, 500, 5.3f, Mount::Fixed, 2});
+    CHECK(pilot_guns(p40b) == std::array<int, kCalibres>{0, 6, 0});
+
+    // Each plane's engine, fuel and bombs; the factory flaps counted in its stall speed.
+    struct Load {
+        PlaneId id;
+        float bomb_lb;
+        int bombs;
+    };
+    for (const Load& l : {Load{PlaneId::P40B, 500.0f, 1}, Load{PlaneId::P40E, 500.0f, 1},
+                          Load{PlaneId::F4F4, 100.0f, 2}, Load{PlaneId::P38F, 1000.0f, 2}}) {
+        CAPTURE(std::string(plane_type(l.id).id));
+        const PlaneRules stock = fit(l.id, 0);
+        CHECK(stock.flight == r.planes[static_cast<std::size_t>(l.id)].flight);
+        const PlaneRules engine = fit(l.id, upgrade_bit(Upgrade::Engine));
+        CHECK(engine.flight.max_level_u_s == doctest::Approx(stock.flight.max_level_u_s * 1.10f));
+        CHECK(best_climb(engine.flight) ==
+              doctest::Approx(best_climb(stock.flight) * 1.13f).epsilon(0.03));
+        CHECK(fit(l.id, upgrade_bit(Upgrade::Fuel)).flight.tank_s ==
+              doctest::Approx(stock.flight.tank_s * 1.45f));
+        const PlaneRules bombs = fit(l.id, upgrade_bit(Upgrade::Bombs));
+        CHECK(stock.bombs == 0);
+        CHECK(bombs.bombs == l.bombs);
+        CHECK(bombs.bomb_lb == doctest::Approx(l.bomb_lb));
+        CHECK(factory_flaps(l.id));
+        CHECK_FALSE(takes_flaps(l.id));
+        CHECK(stall_speed_at(fit(l.id, upgrade_bit(Upgrade::Flaps)).flight, 0.0f) ==
+              doctest::Approx(stock.flight.stall_u_s));
+        // Every label fits the hangar's row; the four-digit counter holds every round.
+        for (int u = 0; u < kUpgrades; ++u) {
+            CHECK(std::string(upgrade_info(l.id, static_cast<Upgrade>(u)).label).size() <= 24u);
+        }
+        const PlaneRules all = fit(l.id, kAllUpgrades);
+        int rounds = 0;
+        for (int g = 0; g < all.gun_count; ++g) {
+            rounds += all.guns[static_cast<std::size_t>(g)].rounds;
+        }
+        CHECK(rounds <= 9999);
+    }
+
+    // The P-40B's sealed tanks (the P-40C's): the pilot's armour, and a leak halved as on the
+    // P-36A (owner, 2026-12-04).
+    const PlaneRules stock = fit(PlaneId::P40B, 0);
+    const PlaneRules sealed = fit(PlaneId::P40B, upgrade_bit(Upgrade::Armour));
+    CHECK(sealed.damage.wound_damage == doctest::Approx(stock.damage.wound_damage * 2.0f));
+    CHECK(sealed.damage.leak_tank_s == doctest::Approx(stock.damage.leak_tank_s * 2.0f));
 }

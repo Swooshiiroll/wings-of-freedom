@@ -90,7 +90,7 @@ struct UpgradeParams {
     float engine_climb = 1.13f;   // and climb
     float fuel_endurance = 1.45f; // endurance with the extra tank
     float armour_pilot = 0.5f;    // the share of hits on the pilot that armour lets through
-    float sealed_leak = 0.5f;     // the share of a fuel leak a sealed tank lets through (P-36)
+    float sealed_leak = 0.5f;     // the share of a leak a sealed tank lets through (P-36, P-40B)
     float ammo_step = 0.5f;       // more rounds for each of your guns, per ammunition upgrade
     float flap_stall = 0.89f;     // flaps: the stall speed times this
 

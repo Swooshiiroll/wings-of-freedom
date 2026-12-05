@@ -619,6 +619,119 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      60.0f,
      30.0f,
      ModelId::Ju87},
+    // The US fighters of 1940-42 (#246, design/planes/<id>.md, owner 2026-12-04), each with flaps
+    // from the factory; not in the US line until the main session switches them on.
+    // Curtiss P-40B, US fighter, 1941: two synchronised .50s in the cowling, 380 rounds each, and
+    // two .30s in each wing as a pair, each pair twice one gun's 1,200 rounds a minute and 500
+    // rounds; no bombs.
+    {"p40b",
+     "Curtiss P-40B",
+     Nation::US,
+     Role::Fighter,
+     1941,
+     352.0f,
+     2860.0f,
+     73.0f, // with its factory flaps
+     18.0f,
+     2.7f,
+     60.0f,
+     1,
+     {{{Calibre::Heavy, 600.0f, 380, -0.35f, Mount::Fixed, 1},
+       {Calibre::Heavy, 600.0f, 380, 0.35f, Mount::Fixed, 1},
+       {Calibre::Rifle, 2400.0f, 1000, -5.3f, Mount::Fixed, 2},
+       {Calibre::Rifle, 2400.0f, 1000, 5.3f, Mount::Fixed, 2}}},
+     4,
+     0.0f,
+     0,
+     40.0f,
+     40.0f,
+     60.0f,
+     30.0f,
+     ModelId::P40},
+    // Curtiss P-40E Warhawk, US fighter, 1941: six .50s in the wings, 235 rounds each at 800 a
+    // minute, as each wing's inner pair and its outer gun; no bombs. Its armour came from the
+    // factory too.
+    {"p40e",
+     "Curtiss P-40E Warhawk",
+     Nation::US,
+     Role::Fighter,
+     1941,
+     362.0f,
+     2400.0f,
+     80.0f, // with its factory flaps
+     20.0f,
+     2.3f,
+     60.0f,
+     1,
+     {{{Calibre::Heavy, 1600.0f, 470, -5.18f, Mount::Fixed, 2},
+       {Calibre::Heavy, 1600.0f, 470, 5.18f, Mount::Fixed, 2},
+       {Calibre::Heavy, 800.0f, 235, -6.09f, Mount::Fixed, 1},
+       {Calibre::Heavy, 800.0f, 235, 6.09f, Mount::Fixed, 1}}},
+     4,
+     0.0f,
+     0,
+     40.0f,
+     40.0f,
+     60.0f,
+     30.0f,
+     ModelId::P40E},
+    // Grumman F4F-4 Wildcat, US Navy fighter, 1942, flown from the land base like every fighter
+    // until naval missions: six .50s in the outer wings, 240 rounds each at 800 a minute, as each
+    // wing's inner pair and its outer gun; no bombs. Its armour came from the factory too.
+    {"f4f4",
+     "Grumman F4F-4 Wildcat",
+     Nation::US,
+     Role::Fighter,
+     1942,
+     318.0f,
+     1820.0f,
+     81.0f, // with its factory flaps
+     18.0f,
+     4.8f,
+     60.0f,
+     1,
+     {{{Calibre::Heavy, 1600.0f, 480, -5.3f, Mount::Fixed, 2},
+       {Calibre::Heavy, 1600.0f, 480, 5.3f, Mount::Fixed, 2},
+       {Calibre::Heavy, 800.0f, 240, -7.8f, Mount::Fixed, 1},
+       {Calibre::Heavy, 800.0f, 240, 7.8f, Mount::Fixed, 1}}},
+     4,
+     0.0f,
+     0,
+     40.0f,
+     40.0f,
+     60.0f,
+     30.0f,
+     ModelId::Wildcat},
+    // Lockheed P-38F Lightning, US twin-engined fighter, 1942, the P-38F-1 standard: one 20 mm
+    // Hispano (150 rounds, 650 a minute) and four .50s (500 rounds each, 850 a minute) as two
+    // pairs,
+    // all in the nose; no bombs. Hit size and HP by area (owner, C1): 1.35 times a fighter's
+    // airframe, a fighter's engine each. Its armour came from the factory too.
+    {"p38f",
+     "Lockheed P-38F Lightning",
+     Nation::US,
+     Role::Fighter,
+     1942,
+     395.0f,
+     3000.0f,
+     100.0f, // the clean 112 less the factory flaps' 11%
+     21.0f,
+     4.1f,
+     60.0f,
+     2,
+     {{{Calibre::Cannon20, 650.0f, 150, 0.0f, Mount::Fixed, 1},
+       {Calibre::Heavy, 1700.0f, 1000, -0.56f, Mount::Fixed, 2},
+       {Calibre::Heavy, 1700.0f, 1000, 0.56f, Mount::Fixed, 2}}},
+     3,
+     0.0f,
+     0,
+     40.0f,
+     54.0f,
+     81.0f,
+     40.5f,
+     ModelId::P38,
+     0.0f,
+     1.35f},
 }};
 
 // The lines (design/aircraft_roster.md), in order of the year each plane entered service.
@@ -691,7 +804,15 @@ const PlaneType& plane_type(int index) noexcept {
 }
 
 std::string_view model_name(PlaneId id) noexcept {
-    const std::string_view name = plane_type(id).name;
+    std::string_view name = plane_type(id).name;
+    // Nicknames the short name leaves off (#246): "P-40E", not "P-40E Warhawk".
+    for (const std::string_view nickname :
+         {std::string_view{" Warhawk"}, std::string_view{" Wildcat"},
+          std::string_view{" Lightning"}}) {
+        if (name.ends_with(nickname)) {
+            name.remove_suffix(nickname.size());
+        }
+    }
     for (const std::string_view maker :
          {std::string_view{"Handley Page "}, std::string_view{"Lockheed Martin "}}) {
         if (name.starts_with(maker)) {

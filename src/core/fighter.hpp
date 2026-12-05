@@ -103,14 +103,26 @@ struct Block {
 [[nodiscard]] std::vector<Block> bf110_model();
 [[nodiscard]] std::vector<Block> ju87_model();
 
+// The US fighters of 1940-42 (#246), each built from its reference drawing at 1.3 ft per u
+// (design/planes/<id>.md), with no national insignia: the Curtiss P-40B and P-40E in olive drab
+// over neutral grey and the Navy's Grumman F4F-4 Wildcat in Blue Gray over Light Gray, each with
+// the US's white ID bands round the nose and across the fin and tailplane.
+[[nodiscard]] std::vector<Block> p40b_model();
+[[nodiscard]] std::vector<Block> p40e_model();
+[[nodiscard]] std::vector<Block> f4f4_model();
+// The Lockheed P-38F Lightning, a twin: its gondola, two booms and twin fins in olive drab over
+// neutral grey, with the white ID marks on the gondola's nose and across the fins and tailplane.
+[[nodiscard]] std::vector<Block> p38f_model();
+
 // A model's sprite cell, in fighter cells: bombers need twice the width, and so do the F-22, the
-// Hurricane, the Bf 110C and the Ju 87D at their true sizes (the Hurricane's rounded wingtips reach
-// 16.1 u from its middle, past what a fighter's cell holds at the smallest sizes, a quarter and
-// 3/8; the Ju 87D's 17.4 u and the Bf 110C's 20.5 u).
+// Hurricane, the Bf 110C, the Ju 87D and the P-38F at their true sizes (the Hurricane's rounded
+// wingtips reach 16.1 u from its middle, past what a fighter's cell holds at the smallest sizes, a
+// quarter and 3/8; the Ju 87D's 17.4 u, the Bf 110C's 20.5 u and the P-38F's 20 u).
 [[nodiscard]] constexpr int model_cells(ModelId id) noexcept {
     return id == ModelId::B6 || id == ModelId::Do23 || id == ModelId::B10 || id == ModelId::He111 ||
                    id == ModelId::Heyford || id == ModelId::Blenheim || id == ModelId::F22 ||
-                   id == ModelId::Hurricane || id == ModelId::Bf110 || id == ModelId::Ju87
+                   id == ModelId::Hurricane || id == ModelId::Bf110 || id == ModelId::Ju87 ||
+                   id == ModelId::P38
                ? 2
                : 1;
 }

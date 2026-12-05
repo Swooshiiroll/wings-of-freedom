@@ -14,7 +14,7 @@ struct PlaneUpgrades {
     PlaneId plane;
     std::array<UpgradeInfo, kUpgrades - 1> list; // Guns to Bombs
 };
-constexpr std::array<PlaneUpgrades, 16> kTable = {{
+constexpr std::array<PlaneUpgrades, 20> kTable = {{
     {PlaneId::P12E,
      {{{".50 FOR A .30", true},
        {"600 HP ENGINE (P-12F)", true},
@@ -114,6 +114,33 @@ constexpr std::array<PlaneUpgrades, 16> kTable = {{
        {"2 x 300 L DROP TANKS", true},
        {"EXTRA ARMOUR (D-3)", true},
        {"1 x 1000 KG BOMB", true}}}},
+    // The US fighters of 1940-42 (#246, design/planes/<id>.md, owner 2026-12-04). What a plane
+    // came with shows as Factory (owner, C6 and E3): until the hangar can show that, its row has no
+    // label and nothing to fit (the P-40E's guns; the P-40E's, F4F-4's and P-38F's armour).
+    {PlaneId::P40B,
+     {{{"4 WING .50S FOR .30S", false},
+       {"1150 HP ALLISON (P-40D)", true},
+       {"52 GAL DROP TANK (P-40C)", true},
+       {"SEALED TANKS (P-40C)", true},
+       {"1 x 500 LB BOMB (P-40C)", true}}}},
+    {PlaneId::P40E,
+     {{{"", false},
+       {"1325 HP ALLISON (P-40K)", true},
+       {"52 GAL BELLY TANK", true},
+       {"", false},
+       {"1 x 500 LB BELLY BOMB", true}}}},
+    {PlaneId::F4F4,
+     {{{"4 x .50, 430 RDS (FM-1)", true},
+       {"1350 HP CYCLONE (FM-2)", true},
+       {"2 x 58 GAL DROP TANKS", true},
+       {"", false},
+       {"2 x 100 LB BOMBS", true}}}},
+    {PlaneId::P38F,
+     {{{"2ND 20 MM (XP-49 TRIAL)", true},
+       {"V-1710-89/91 (P-38H)", true},
+       {"2 x 165 GAL DROP TANKS", true},
+       {"", false},
+       {"2 x 1000 LB BOMBS", true}}}},
 }};
 
 constexpr float kWingGunU = 4.0f; // wing guns sit this far out from the nose
@@ -160,6 +187,14 @@ constexpr int kA6OuterRounds = 140;
 constexpr GunSpec kG2Cannon{Calibre::Cannon20, 1400.0f, 750, 0.0f, Mount::Fixed, 2};
 constexpr float kMg151Rpm = 700.0f;
 constexpr int kD5RoundsAGun = 500;
+// The P-40B's wing .50s, a field mod (design/planes/p40b.md): each wing's pair of .30s becomes two
+// .50s in the same place, unsynchronised, at twice one gun's 800 rounds a minute and 250 rounds
+// (both est.).
+constexpr GunSpec kP40bWingFifties{Calibre::Heavy, 1600.0f, 500, 5.3f, Mount::Fixed, 2};
+
+// The FM-1's four .50s with 430 rounds each (design/planes/f4f4.md): the F4F-4's inner pairs
+// keep their places with the rounds; the outer guns go (which guns the FM-1 kept is an estimate).
+constexpr int kFm1RoundsAPair = 860;
 
 void fit_guns(PlaneType& t, PlaneId plane) noexcept {
     switch (plane) {
@@ -239,6 +274,22 @@ void fit_guns(PlaneType& t, PlaneId plane) noexcept {
             gun = {Calibre::Cannon20, kMg151Rpm, kD5RoundsAGun, gun.side_u, Mount::Fixed, 1};
         }
         break;
+    case PlaneId::P40B: // the wing pairs become .50s; the cowl pair stays
+        t.guns[2] = kP40bWingFifties;
+        t.guns[2].side_u = -kP40bWingFifties.side_u;
+        t.guns[3] = kP40bWingFifties;
+        break;
+    case PlaneId::P40E: // its six .50s are the factory fit: no guns upgrade (owner, E3)
+        break;
+    case PlaneId::F4F4: // a trade: fewer guns for 32 s on the trigger instead of 18 (owner, F3)
+        t.guns[0].rounds = kFm1RoundsAPair;
+        t.guns[1].rounds = kFm1RoundsAPair;
+        t.gun_count = 2;
+        break;
+    case PlaneId::P38F: // the XP-49 test-bed's second 20 mm, in the free entry beside the first
+        t.guns[3] = t.guns[0];
+        t.gun_count = 4;
+        break;
     case PlaneId::B10B:
     case PlaneId::He111B2:
     case PlaneId::B6A:
@@ -301,6 +352,19 @@ void fit_bombs(PlaneType& t, PlaneId plane) noexcept {
         t.bomb_lb = 2205.0f; // 1,000 kg
         t.bombs = 1;
         break;
+    case PlaneId::P40B: // the P-40C's belly shackle
+    case PlaneId::P40E: // and the P-40E's
+        t.bomb_lb = 500.0f;
+        t.bombs = 1;
+        break;
+    case PlaneId::F4F4: // Grumman's bomber loading, under the wings
+        t.bomb_lb = 100.0f;
+        t.bombs = 2;
+        break;
+    case PlaneId::P38F: // the F-1's racks under the centre section
+        t.bomb_lb = 1000.0f;
+        t.bombs = 2;
+        break;
     case PlaneId::B10B:
     case PlaneId::He111B2:
     case PlaneId::B6A:
@@ -357,7 +421,10 @@ bool factory_flaps(PlaneId plane) noexcept {
     return plane == PlaneId::P36A || plane == PlaneId::Bf109B || plane == PlaneId::Gladiator1 ||
            plane == PlaneId::Hurricane1 || plane == PlaneId::Spitfire1 ||
            plane == PlaneId::Bf109E3 || plane == PlaneId::Bf109F4 || plane == PlaneId::Fw190A3 ||
-           plane == PlaneId::Bf110C || plane == PlaneId::Ju87D;
+           plane == PlaneId::Bf110C || plane == PlaneId::Ju87D ||
+           // The US fighters of 1940-42 (#246).
+           plane == PlaneId::P40B || plane == PlaneId::P40E || plane == PlaneId::F4F4 ||
+           plane == PlaneId::P38F;
 }
 
 bool takes_flaps(PlaneId plane) noexcept {
@@ -501,7 +568,8 @@ PlaneRules fit_plane(PlaneId plane, UpgradeSet set, const FlightParams& base,
     if (has_upgrade(set, Upgrade::Armour)) {
         // A wound takes more hitting.
         d.wound_damage /= std::max(0.1f, up.armour_pilot);
-        if (plane == PlaneId::P36A) {
+        // Sealed tanks halve a leak too (the P-40B's, owner 2026-12-04).
+        if (plane == PlaneId::P36A || plane == PlaneId::P40B) {
             d.leak_tank_s /= std::max(0.1f, up.sealed_leak);
         }
     }
