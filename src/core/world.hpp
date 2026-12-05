@@ -100,6 +100,11 @@ struct Rules {
 // (an enemy's with its weaker engines).
 [[nodiscard]] const PlaneRules& plane_of(const Rules& rules, const Body& b) noexcept;
 
+// The engine a plane flies on now: limp mode's share of the healthy power, or a damaged engine's
+// lower top speed and thrust, else its own. step() flies with it, and so do the pilots' looks
+// ahead (core/ai), so a damaged plane isn't expected to climb like a healthy one.
+[[nodiscard]] Aero aero_now(const Body& b, const PlaneRules& plane, const Handling& h) noexcept;
+
 // Everything that flies, and what it fires. Any number of planes; nothing here assumes there is
 // only one player.
 struct World {

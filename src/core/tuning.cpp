@@ -26,7 +26,7 @@ struct IntKey {
 };
 
 // Every value, in the file's order. The int ranges match validate(GroundParams&).
-constexpr std::array<FloatKey, 200> kFloats = {{
+constexpr std::array<FloatKey, 204> kFloats = {{
     {"Camera: how far ahead it looks (u), and how fast that swings round after a turn (per s)",
      "camera.lead_u", [](Tuning& t) -> float& { return t.camera.lead_u; }, 0.0f, 400.0f},
     {nullptr, "camera.lead_ease", [](Tuning& t) -> float& { return t.camera.lead_ease; }, 0.1f,
@@ -302,9 +302,11 @@ constexpr std::array<FloatKey, 200> kFloats = {{
     {nullptr, "damage.fall_tail_yaw_deg_s",
      [](Tuning& t) -> float& { return t.rules.damage.fall.tail_yaw_deg_s; }, 0.0f, 360.0f},
     {"Enemy pilots: aim error (degrees, wave 1, the best, sharper each wave), reaction (s, "
-     "same), firing range (u) and cone (deg), the dodge look-ahead (s) and width (u), the dogfight "
-     "range (u), the longest climb or line-up (s), the floor they keep above, how far inside the "
-     "edges they turn back, the dive-and-climb height, the head-on run, extend time (s)",
+     "same), firing range (u) and cone (deg), the collision look-ahead (s) and width (u, times "
+     "size), the dogfight range (u), the longest climb or line-up (s), the floor they keep above, "
+     "how far inside the edges they turn back, the dive-and-climb height, the head-on run, extend "
+     "time (s); the share of the look-ahead pilots see (wave 1, the best, more each wave); the "
+     "evading climb or dive (deg)",
      "ai.aim_error_first_deg", [](Tuning& t) -> float& { return t.rules.ai.aim_error_first_deg; },
      0.0f, 45.0f},
     {nullptr, "ai.aim_error_best_deg",
@@ -335,6 +337,14 @@ constexpr std::array<FloatKey, 200> kFloats = {{
     {nullptr, "ai.head_on_run_u", [](Tuning& t) -> float& { return t.rules.ai.head_on_run_u; },
      50.0f, 2000.0f},
     {nullptr, "ai.extend_s", [](Tuning& t) -> float& { return t.rules.ai.extend_s; }, 0.1f, 30.0f},
+    {nullptr, "ai.avoid_first_frac",
+     [](Tuning& t) -> float& { return t.rules.ai.avoid_first_frac; }, 0.0f, 1.0f},
+    {nullptr, "ai.avoid_best_frac", [](Tuning& t) -> float& { return t.rules.ai.avoid_best_frac; },
+     0.0f, 1.0f},
+    {nullptr, "ai.avoid_step_frac", [](Tuning& t) -> float& { return t.rules.ai.avoid_step_frac; },
+     0.0f, 1.0f},
+    {nullptr, "ai.escape_pitch_deg",
+     [](Tuning& t) -> float& { return t.rules.ai.escape_pitch_deg; }, 10.0f, 60.0f},
     {"Waves: the first after (s); once everything's down the next after a break (s), or call it "
      "once a wave has been up this long (s). Fighters appear this far from you (u), within this of "
      "your height (u), this far apart (u); raids come in this far inside the north edge (u); at "
