@@ -1196,10 +1196,10 @@ constexpr Rgb8 other_camo(Rgb8 c) {
 
 // The day fighters' scheme from August 1941 (design/planes/hurricane2c.md, spitfire5b.md): Ocean
 // Grey in Dark Earth's place, the same Dark Green, and Medium Sea Grey underneath. Ocean Grey isn't
-// a BS 381C colour, and each plane's research gives its own screen match for it.
+// a BS 381C colour: one screen match for every plane in it, the Spitfire Vb research's bluer one
+// (owner, 2026-12-05, picked from the paint pictures).
 constexpr Rgb8 kMediumSeaGrey{142, 155, 156}; // BS 381C 637
-constexpr Rgb8 kOceanGreyIIc{109, 113, 105};  // a paint maker's match (hurricane2c.md)
-constexpr Rgb8 kOceanGreyVb{97, 106, 110};    // est., between BS 381C 638 and 640 (spitfire5b.md)
+constexpr Rgb8 kOceanGrey{97, 106, 110};      // est., between BS 381C 638 and 640
 
 // A day fighter's camouflage: the colour in Dark Earth's place, Dark Green, and the undersides'.
 struct RafScheme {
@@ -1368,7 +1368,7 @@ std::vector<Block> hurricane_model() {
 // bands round the rear fuselage, no national markings; the game's red spinner. 30.8 u across,
 // 24.5 u long, 6.6 u from the radiator to the fin top.
 std::vector<Block> hurricane2c_model() {
-    return hurricane_build({kOceanGreyIIc, kDarkGreen, kMediumSeaGrey}, true);
+    return hurricane_build({kOceanGrey, kDarkGreen, kMediumSeaGrey}, true);
 }
 
 namespace {
@@ -1529,7 +1529,7 @@ std::vector<Block> spitfire_model() {
 // bands round the rear fuselage (no Sky band), no national markings; the game's red spinner. 28.3
 // u across, 23.0 u long, 6.3 u from the radiator to the fin top.
 std::vector<Block> spitfire5b_model() {
-    return spitfire_build({kOceanGreyVb, kDarkGreen, kMediumSeaGrey}, true);
+    return spitfire_build({kOceanGrey, kDarkGreen, kMediumSeaGrey}, true);
 }
 
 namespace {
@@ -1792,11 +1792,15 @@ std::vector<Block> beaufighter_model() {
         m.push_back(b);
         belly(m, b, kSky);
     };
-    // The nose, rising aft to the foot of the windscreen, and its rounded cap, which reaches as far
-    // as the spinners in plan but no higher or lower than them from the side (the Mk IF's profile).
-    with_belly(taper_y(12.4f, 1.37f, -2.2f, 1.0f, 14.31f, 1.16f, -1.36f, -0.12f, kDarkGreen,
-                       Part::Fuselage));
-    m.push_back(taper_y(14.31f, 1.16f, -1.36f, -0.12f, 15.82f, 0.4f, -0.94f, -0.54f, kDarkGreen,
+    // The nose, from the foot of the windscreen to its round cap, which ends about level with the
+    // cowlings' fronts (the Mk IF's plain nose, with no radome), in two tapers to its tip. All of
+    // it stays in camouflage underneath: its underside curves up steeply enough to face you from
+    // ahead.
+    m.push_back(taper_y(12.4f, 1.37f, -2.2f, 1.0f, 13.15f, 1.18f, -1.82f, 0.38f, kDarkGreen,
+                        Part::Fuselage));
+    m.push_back(taper_y(13.15f, 1.18f, -1.82f, 0.38f, 13.8f, 0.93f, -1.58f, 0.14f, kDarkGreen,
+                        Part::Fuselage));
+    m.push_back(taper_y(13.8f, 0.93f, -1.58f, 0.14f, 14.2f, 0.36f, -1.06f, -0.38f, kDarkGreen,
                         Part::Fuselage));
     // The forward fuselage under the canopy, narrowing to the nose: full width to its waist, then
     // sloping in to its top.

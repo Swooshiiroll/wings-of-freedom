@@ -48,6 +48,11 @@ recommended pick, and:
 - **The smaller questions** take the recommended values: the Mk I's spinner shape, the oil cooler's
   estimated size, the turn and stall above. Questions of paint are settled by the paint pictures.
 
+**2026-12-05,** from the paint pictures and the report: the paint is **row (a)**, and this file's
+bluer **Ocean Grey {97, 106, 110} is the one colour for both planes in the scheme** (the Hurricane
+IIc takes it too). **The barrels stay as built** (0.2 u, true to scale), with the small shift of
+the wing's hit zone they bring.
+
 ### The model as built
 
 Built from the Spitfire I's model (one builder, `spitfire_build`, the same blocks with the Vb's
@@ -79,7 +84,7 @@ dashboard's damage diagram is the Mk I's (the barrels are under its 0.5 u² floo
 **The paint pictures:** `out/agents/plane/paint-spitfire5b.png` (not committed): (a) the default,
 (b) without the rings, (c) the Mk I's 1940 scheme with the rings, (d) the Hurricane IIc research's
 Ocean Grey {109, 113, 105}, each at headings 0, 56, 90, 135 and 225 over the farmland beside the He
-51B, Ar 65E and Bf 109B.
+51B, Ar 65E and Bf 109B. The owner picked (a) on 2026-12-05.
 
 ## Which Spitfire Vb
 

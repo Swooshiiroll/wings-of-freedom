@@ -296,13 +296,17 @@ Their game values (from the scale):
 - **The models,** at exactly 1.3 ft per u: the Beaufighter 44.5 × 31.8 u and the IIc 30.8 × 24.5 u,
   each two sprite cells wide; the Vb 28.3 × 23.0 u. The IIc is built on the Hurricane I's model and
   the Vb on the Spitfire I's.
-- **The paint** (to be picked from `out/agents/plane/paint-<id>.png`): the Beaufighter in the 1940
-  camouflage of the Hurricane I and Spitfire I (owner, Z1), Dark Earth {116, 95, 70} and Dark Green
-  {72, 72, 55} over Sky {187, 201, 165}; the IIc and Vb in the 1941 Day Fighter Scheme, Ocean Grey and
-  Dark Green over Medium Sea Grey {142, 155, 156} (BS 381C 637 [75]), each with its research's Ocean Grey
-  (the IIc's {109, 113, 105} [74], the Vb's {97, 106, 110}: not a BS 381C colour); each with the UK's
-  **red, white and blue bands** round the rear fuselage (1.2 u each, from y -4.0, -2.6 and -2.8). No
-  national markings.
+- **The paint**, picked from pictures (owner, 2026-12-05, row a of
+  `out/agents/plane/paint-<id>.png`): the Beaufighter in the 1940 camouflage of the Hurricane I and
+  Spitfire I (owner, Z1), Dark Earth {116, 95, 70} and Dark Green {72, 72, 55} over Sky {187, 201,
+  165}; the IIc and Vb in the 1941 Day Fighter Scheme, Ocean Grey and Dark Green over Medium Sea Grey
+  {142, 155, 156} (BS 381C 637 [75]), with **one Ocean Grey for both, {97, 106, 110}** (the Vb
+  research's bluer screen match; not a BS 381C colour; the IIc research's {109, 113, 105} [74] read too
+  close to the German grey-greens); each with the UK's **red, white and blue bands** round the rear
+  fuselage (1.2 u each, from y -4.0, -2.6 and -2.8). No national markings.
+- **The Beaufighter's nose** is the Mk IF's round cap, its tip about level with the cowlings' fronts
+  (y 14.2): the traced plan's nose, out past the spinners, was the TF X's radome (`beaufighter1.md`,
+  The nose, 2026-12-05).
 - **The Spitfire I's wing lowered** (owner, C7): its reference drawing put the wing 0.6 u too high
   (the root fillet's line taken for the wing's top); NACA's front view [78] puts it 0.6 u lower across
   the whole span, its root's underside at the fuselage's bottom. The Spitfire I's model has it now

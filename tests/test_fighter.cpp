@@ -1226,12 +1226,12 @@ namespace {
 constexpr Rgb8 kMediumSeaGrey{142, 155, 156};
 constexpr Rgb8 kGunMetal{44, 44, 42};
 constexpr Rgb8 kGlassColour{52, 66, 76};
+// One Ocean Grey for both, the Spitfire Vb research's bluer one (owner, 2026-12-05).
+constexpr Rgb8 kOceanGrey{97, 106, 110};
 struct DayFighter {
     ModelId id;
-    Rgb8 ocean_grey; // each plane's research gives its own screen match
 };
-constexpr std::array<DayFighter, 2> kDayFighters{
-    {{ModelId::Hurricane2c, {109, 113, 105}}, {ModelId::Spitfire5b, {97, 106, 110}}}};
+constexpr std::array<DayFighter, 2> kDayFighters{{{ModelId::Hurricane2c}, {ModelId::Spitfire5b}}};
 
 // A coat of `colour` under a wing or the fuselage: a plate a hair thick.
 bool coat_of(const Block& b, Rgb8 colour) {
@@ -1310,6 +1310,7 @@ TEST_CASE("The Hurricane IIc and Spitfire Vb: Ocean Grey and Dark Green above, M
             coats += coat_of(b, kMediumSeaGrey) ? 1 : 0;
             CHECK(b.colour != kSky);
             CHECK(b.colour != kDarkEarth);
+            CHECK(b.colour != Rgb8{109, 113, 105}); // the IIc research's greener Ocean Grey
             if (!b.detail) {
                 structure.push_back(b);
             }
@@ -1353,7 +1354,7 @@ TEST_CASE("The Hurricane IIc and Spitfire Vb: Ocean Grey and Dark Green above, M
             }
             CHECK(camo.size() == 2u);
             for (const Rgb8 c : camo) {
-                CHECK((c == df.ocean_grey || c == kDarkGreen));
+                CHECK((c == kOceanGrey || c == kDarkGreen));
             }
             int drawn = 0;
             int under = 0;
@@ -1486,7 +1487,8 @@ TEST_CASE("The Beaufighter's engines are out on its wings, its observer's cupola
     }
     const BodyShape& body = body_shape(ModelId::Beaufighter);
     CHECK(body.engine.empty());
-    CHECK(body.nose == doctest::Approx(15.82f)); // the nose cap (the spinners are on the wings)
+    // The round nose cap, about level with the cowlings' fronts (the spinners are on the wings).
+    CHECK(body.nose == doctest::Approx(14.2f));
     CHECK(body.rear == doctest::Approx(r.tail));
     CHECK(body.nacelle.front > body.nacelle.back);
     // The pilot under his canopy; the cupola aft (y -1.49 to 1.05) is glass but the fuselage's.

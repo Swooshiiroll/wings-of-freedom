@@ -34,6 +34,34 @@ recommended pick, and:
 - **Not in this dispatch (the main session's):** one engine out halving a twin fighter's power, and
   the panel's two tach and oil needles.
 
+**2026-12-05,** from the paint pictures and the report: the paint is **row (a)**, with the rings.
+The owner asked for more images to settle **the nose** (round, or the flat cap the two traced outlines
+first gave): they settle it, and the nose is now built to them (The nose, below).
+
+### The nose (settled 2026-12-05)
+
+The two traced outlines disagreed: the plan's nose ran out to y 15.82, past the spinners, while the
+Mk.I(F) side profile kept everything ahead of the cowlings within the spinners' height. **The plan's
+nose is the TF X's AI Mk VIII "thimble" radome:** the Emoscopes drawing's main views are the TF X
+(this file, The reference drawing), and its own nose insets show both noses, the thimble and the Mk IF
+night fighter's plain round nose with the AI Mk IV arrowhead aerial [19]. The Mk IF has the plain nose
+(the day fighter without the aerial).
+
+- **Where it ends:** the plain-nose inset, laid on the Mk.I(F) profile by its canopy frames and side
+  window (they fall within 0.2 u of each other), puts the round cap's **tip at y 14.2, z -0.77, about
+  level with the cowlings' fronts** (y 14.25-14.3), its joint line at y 13.15, z -1.81 to 0.37 (2.2 u
+  deep, the plan's ±1.18 u wide). Behind the near cowling, it stays inside the side outline.
+- **The photographs agree:** a Mk Ic at the National Museum of the USAF, from ahead and the front
+  three-quarters (2009, 2017), and the same aircraft as A19-43 (2022) [23][24]; an RAAF Mk IC in flight
+  [25]; No. 252 Squadron's R2198 (IWM CH 3149) [17]; and a museum nose section from the side [26]: the
+  nose is a **round, blunt dome**, about as deep as the cowlings, ending about level with their fronts,
+  the propellers well ahead of it.
+- **One drawing differs:** the aviastar three-view [20] has the nose 1.3 ft behind the spinners (y
+  about 14.9); the Emoscopes inset and the photographs are taken over it.
+- **The reference** is changed to match (`reference.txt`: the plan's nose outline and the nose blocks,
+  a line for the cap hidden behind the cowling, and a header note); the earlier one is
+  `reference-old.txt` and `reference-old.png`, beside it.
+
 ### The model as built
 
 Transcribed from the reference's block plan at 1.3 ft per u and checked against it
@@ -49,11 +77,10 @@ bands), left off the damage wireframe.
   foot of the windscreen (1.0 at y 12.4, so it stays under the cowlings' line seen from the side),
   the fuselage behind the canopy as tall as it, its belly rising aft, and the rear fuselage tapering
   to the tail.
-- **The nose cap** reaches y 15.82 as the plan's outline does (the TF X's plan), but ahead of the
-  cowlings (y 14.31) it stays within the spinners' height, z -1.36..-0.12 narrowing to -0.94..-0.54,
-  as the Mk IF's side outline has it: the plan's "round cap, Ø 2.35, z -1.92 to 0.43" would stand
-  0.4 u above and below the side outline there. So it is 2.3 u wide but only 1.2 u deep at the
-  cowlings, flatter than round. (The two traced outlines disagree there; both are kept.)
+- **The nose cap** is round (The nose, above): from the nose's joint at y 13.15 (±1.18 u, z -1.82
+  to 0.38) in two tapers to its tip at y 14.2 (z about -0.72), about level with the cowlings' fronts.
+  (Built first, on 2026-12-04, as a flat cap out to y 15.82, before the two outlines' disagreement
+  was settled.)
 - **The canopy** (`Cockpit`) is the hood and the windscreen sloping to the nose; **the observer's
   cupola** is three crossed glass blocks, the fuselage's (Fuselage), so side hits there aren't the
   pilot's.
@@ -80,13 +107,14 @@ bands), left off the damage wireframe.
 **Hits** follow the blocks: the wings reach 22.25 u a side, from y 1.24 to 10.15; the engines are
 out on the wings, from 5.13 to 8.66 u from the middle, along y 3.61 to 15.9 (a round from a side
 meets the near nacelle there while that wing stands); the body runs from the rudder (y -15.9) to the
-nose cap (15.82), with no engine in it; the pilot from y 5.19 to 11.7 (his canopy with the margin);
+nose cap (14.2), with no engine in it; the pilot from y 5.19 to 11.7 (his canopy with the margin);
 behind y -4.0 the tail. `size` 1.5 and the gun offsets are as approved (the area rule gave 1.49).
 The dashboard's damage diagram draws both nacelles, each shaded by its own engine.
 
 **The paint pictures:** `out/agents/plane/paint-beaufighter1.png` (not committed): (a) the default
-with the rings, (b) without them, each at headings 0, 56, 90, 135 and 225 over the farmland beside
-the He 51B, Ar 65E and Bf 109B, every plane at its own size.
+with the rings (the owner's pick), (b) without them, each at headings 0, 56, 90, 135 and 225 over the
+farmland beside the He 51B, Ar 65E and Bf 109B, every plane at its own size; redrawn on 2026-12-05
+with the round nose.
 
 The reference drawing (not committed, `wof-plane.md`): `../WingsOfFreedom-references/beaufighter1/`
 `reference.txt` and `reference.png`, at exactly 1.3 ft per u, `scale 12`, `half 26` (so dispatch 2
@@ -261,7 +289,8 @@ ft per u. For dispatch 2: `--views-scale 12 --views-half 26`.
   documented length. Heights and widths are at the drawing's own scale.
 - **Its plan and front view are the TF X** (the drawing's main subject): its dihedral tailplane is
   drawn flat for the Mk I, and its front view, drawn on the wheels, gives no heights (the side view
-  does).
+  does). Its plan's nose is the TF X's thimble radome too: since 2026-12-05 the reference has the Mk
+  IF's round nose instead (The nose, above).
 - **Checked** by laying the three traced views back over the reference (`reference-over-sources.png`):
   the outlines agree. Photos of No. 252 Squadron's Mk IFs [15][16][17] back up the shape (the flat
   tailplane, the cupola, no radar).
@@ -275,7 +304,7 @@ ft per u. For dispatch 2: `--views-scale 12 --views-half 26`.
 | spinner | Engine (left), Engine2 (right) | ±6.84 ± 0.5 | 14.25 to 15.9 | -1.24 to -0.24 | |
 | cowling | Engine, Engine2 | ±6.84 ± 1.71 (5.13 to 8.56) | 10.34 to 14.25 | -2.42 to 1.01 | the Hercules face in front, gills at the back (y 11.84 to 10.34) |
 | nacelle | Engine, Engine2 | 5.13 to 8.66 | 3.8 to 10.34 | -2.98 to 1.16 | the fairing over the wing narrows to a point at y 3.61 (plan); the gear bay under it ends rounded at y 3.9 |
-| nose | Fuselage | ±1.16 | 12.4 to 15.82 | -1.92 to 0.43 | a round nose cap (Ø 2.35, the cannon ports under it), rising aft to the windscreen (top 1.56 at y 12.4) |
+| nose | Fuselage | ±1.18 | 12.4 to 14.2 | -2.2 to 1.0 | a round nose cap (2.2 u deep at its joint, y 13.15; the cannon ports under it), its tip about level with the cowlings' fronts; it was 12.4 to 15.82, the TF X's radome, until 2026-12-05 (The nose) |
 | forward fuselage | Fuselage | ±1.82 | 4.3 to 12.4 | -2.70 to 1.73 | |
 | canopy | Cockpit | ±0.9 | 5.69 to 11.2 | 1.73 to 2.75 | glass; the windscreen slopes from y 11.2 (z 1.61) to 10.4 |
 | centre fuselage | Fuselage | ±1.82 | -4.0 to 4.3 | -2.67 → -1.87 to 2.55 | the belly rises aft |
@@ -346,3 +375,7 @@ light outboard of them.
 20. [Aviastar: Bristol Beaufighter](http://www.aviastar.org/air/england/bristol_beaufighter.php) (its three-view; the gun places read from its front view)
 21. [W3Schools: British Standard colours (BS 381C)](https://www.w3schools.com/colors/colors_british.asp) (approximate screen values)
 22. [Weapons and Warfare: the Beaufighter](https://weaponsandwarfare.com/?p=20153) (seen only as a search result: the pre-production aircraft's bullet-proof windscreen and armoured bulkhead)
+23. Wikimedia Commons, the Mk Ic at the National Museum of the USAF: [2017, front three-quarters (CC BY-SA 4.0)](https://commons.wikimedia.org/wiki/File:2017-12-07_15-18-47.D200.Wright-Patterson_USAF_Musem.4.hdr.jpg); 2009, [from ahead](https://commons.wikimedia.org/wiki/File:Bristol_Beaufighter_Mk.1c_Front_Airpower_NMUSAF_25Sep09_(14599818535).jpg) and [the left front](https://commons.wikimedia.org/wiki/File:Bristol_Beaufighter_Mk.1c_LFront_Airpower_NMUSAF_25Sep09_(14597872904).jpg) (the nose's shape)
+24. [Wikimedia Commons: Mk Ic 'Night Mare', RAAF A19-43, cn T5049, 2022 (CC BY-SA 4.0)](https://commons.wikimedia.org/wiki/File:Bristol_156_Beaufighter_Mk.Ic_%27Night_Mare%27_(RAAF_sn_A19-43,_cn_T5049)_(5-19-2022).jpg)
+25. [Wikimedia Commons: an RAAF Mk IC in flight, 1944 (CC BY-SA 3.0)](https://commons.wikimedia.org/wiki/File:Bristol_Beaufighter_Mk.IC_1944.jpg)
+26. [Wikimedia Commons: a Beaufighter nose section, mark unknown](https://commons.wikimedia.org/wiki/File:Nose_of_Bristol_156_Beaufighter_(ID_unknown)_(50454414347).jpg) (the round cap from the side)
