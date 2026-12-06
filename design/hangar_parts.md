@@ -17,8 +17,9 @@ a short ladder of the fits that plane really had.
 - **No pictures of the plane** (owner, 2026-12-06: "Drop the images"): the screen is its name and figures, its parts and their fits.
 - **Its parts listed**, and the selected part's **ladder of fits**.
 - **Each fit shows** (owner): its real name and year (`MERLIN XII (SPITFIRE II)`, 1940); what it
-  changes, in numbers (+15 mph, +300 ft/min, damage a second 250 → 310); its price, and whether it's
-  owned or fitted; and one line of history.
+  improves over the fit before it, in numbers (+15 mph, +300 ft/min, damage a second 250 → 310); its
+  price, and whether it's owned or fitted; and **why it came in: what it fixed or bettered on the
+  fit before** (owner, 2026-12-06), a sentence or two from the research.
 - **The same screen everywhere** (owner): the hangar, the base shop (landing mid-run) and
   training's setup. Training fits anything free, as today.
 - **Layout and controls** are settled on a mock-up the owner approves before any code (below).
@@ -87,7 +88,7 @@ a short ladder of the fits that plane really had.
 2. **A mock-up of the fitting screen** for one real plane, in the game's pixel style, for the owner
    to approve. Layout and control questions it raises go back to the owner.
 3. **Ladder research** (`wof-plane`, research only) for all 43 planes, a few at a time: each part's
-   real fits by the own-variants rule, with sources, year, figures, one line, and whether it shows
+   real fits by the own-variants rule, with sources, year, figures, why it came in and what it bettered, and whether it shows
    on the model. One approval page per batch, as for the planes.
 4. **The code**, possibly in two pull requests: first the system and the screen with today's
    one-step data, then the researched ladders and the visible fits.
