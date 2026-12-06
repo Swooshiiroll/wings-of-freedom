@@ -533,14 +533,6 @@ TEST_CASE("The upgrade rows: ten, tiers stacked on one, every upgrade on exactly
     CHECK(tiers_fitted(one, 7) == 1);
     CHECK(tiers_fitted(kAllUpgrades, 7) == 2);
     CHECK(tiers_fitted(upgrade_bit(Upgrade::Ammo2), 7) == 0); // in order: tier 2 alone is none
-
-    CHECK(tier_text(Upgrade::Ammo, 0.5f) == "TIER 1: +50% ROUNDS.");
-    CHECK(tier_text(Upgrade::Ammo2, 0.5f) == "TIER 2: +100% ROUNDS IN ALL.");
-    CHECK(tier_text(Upgrade::Guns, 0.5f).empty());
-    // The line under the hangar holds the longest of them.
-    for (const Upgrade u : {Upgrade::Suppression, Upgrade::Bottle, Upgrade::Ammo, Upgrade::Ammo2}) {
-        CHECK((tier_text(u, 0.5f) + " NEED 9,999 MORE POINTS").size() <= 60u);
-    }
 }
 
 TEST_CASE("The UK's first fighters take the owner's approved upgrades (#250)") {
@@ -787,7 +779,7 @@ TEST_CASE("Germany's fighters of 1939-42 take the owner's approved upgrades (#24
                             {Upgrade::Bombs, "SC 250 BOMB (E-4/B)"},
                             {Upgrade::Flaps, "WING FLAPS"}});
     rows(PlaneId::Bf109F4, {{Upgrade::Guns, "2 MG 151 GONDOLAS (R1)"},
-                            {Upgrade::Engine, "1.42 ATA, 1350 PS"},
+                            {Upgrade::Engine, "1.42 ATA, 1,330 HP"},
                             {Upgrade::Fuel, "300 L DROP TANK"},
                             {Upgrade::Armour, "ARMOUR GLASS, TANK PLATE"},
                             {Upgrade::Bombs, "SC 250 BOMB (F-4/B)"},
@@ -899,7 +891,7 @@ TEST_CASE("The Bf 110C and Ju 87D take the owner's approved upgrades (#246)") {
                           {Upgrade::Engine, "JUMO 211P ENGINE", true},
                           {Upgrade::Fuel, "2 x 300 L DROP TANKS", true},
                           {Upgrade::Armour, "EXTRA ARMOUR (D-3)", true},
-                          {Upgrade::Bombs, "1 x 1000 KG BOMB", true},
+                          {Upgrade::Bombs, "1 x 1,000 KG BOMB", true},
                           {Upgrade::Flaps, "WING FLAPS", true}}); // from the factory
 
     // The Bf 110G-2's two MG 151/20 in place of the MG FF pair, 2 x 700 rounds a minute (est.) and
@@ -986,21 +978,21 @@ TEST_CASE("The US fighters of 1940-42 take the owner's approved upgrades (#246)"
         }
     };
     rows(PlaneId::P40B, {{Upgrade::Guns, "4 WING .50S FOR .30S", false},
-                         {Upgrade::Engine, "1150 HP ALLISON (P-40D)", true},
+                         {Upgrade::Engine, "1,150 HP V-1710 (P-40D)", true},
                          {Upgrade::Fuel, "52 GAL DROP TANK (P-40C)", true},
                          {Upgrade::Armour, "SEALED TANKS (P-40C)", true},
                          {Upgrade::Bombs, "1 x 500 LB BOMB (P-40C)", true},
                          {Upgrade::Flaps, "WING FLAPS", true}}); // from the factory
     // What the P-40E came with, its six .50s and its armour, shows as Factory (owner, C6 and E3).
-    rows(PlaneId::P40E, {{Upgrade::Guns, "6 x .50 WING GUNS", true},
-                         {Upgrade::Engine, "1325 HP ALLISON (P-40K)", true},
+    rows(PlaneId::P40E, {{Upgrade::Guns, "6 x .50 BROWNING", true},
+                         {Upgrade::Engine, "1,325 HP V-1710 (P-40K)", true},
                          {Upgrade::Fuel, "52 GAL BELLY TANK", true},
                          {Upgrade::Armour, "ARMOUR, SEALED TANKS", true},
                          {Upgrade::Bombs, "1 x 500 LB BELLY BOMB", true},
                          {Upgrade::Flaps, "WING FLAPS", true}});
     // And the F4F-4's and P-38F's armour.
     rows(PlaneId::F4F4, {{Upgrade::Guns, "4 x .50, 430 RDS (FM-1)", true},
-                         {Upgrade::Engine, "1350 HP CYCLONE (FM-2)", true},
+                         {Upgrade::Engine, "1,350 HP CYCLONE (FM-2)", true},
                          {Upgrade::Fuel, "2 x 58 GAL DROP TANKS", true},
                          {Upgrade::Armour, "ARMOUR, SEALED TANKS", true},
                          {Upgrade::Bombs, "2 x 100 LB BOMBS", true},
@@ -1009,7 +1001,7 @@ TEST_CASE("The US fighters of 1940-42 take the owner's approved upgrades (#246)"
                          {Upgrade::Engine, "V-1710-89/91 (P-38H)", true},
                          {Upgrade::Fuel, "2 x 165 GAL DROP TANKS", true},
                          {Upgrade::Armour, "ARMOUR, SEALED TANKS", true},
-                         {Upgrade::Bombs, "2 x 1000 LB BOMBS", true},
+                         {Upgrade::Bombs, "2 x 1,000 LB BOMBS", true},
                          {Upgrade::Flaps, "WING FLAPS", true}});
     const auto gun = [](const PlaneRules& p, int g) { return p.guns[static_cast<std::size_t>(g)]; };
 

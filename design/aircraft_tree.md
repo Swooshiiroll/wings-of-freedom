@@ -73,9 +73,9 @@ Per plane, bought once. **R** is a real fit of that type or a close variant, **F
 |---|---|---|---|
 | Guns | .50 replaces a .30 (R) | .50 replaces a .30 (R) | two wing .30s, P-36C (R) |
 | Engine | 600 hp, P-12F (R) | fuel-injected, P-26B, tuned (R) | 1,200 hp, P-36C (R) |
-| Fuel | belly tank (F) | belly tank (F) | auxiliary tank (F) |
+| Fuel | belly tank (R; owner, 2026-12-06) | belly tank (F) | auxiliary tank (R; owner, 2026-12-06) |
 | Armour | seat plate (F) | seat plate (F) | plate and sealed tank, P-36G (R, est.) |
-| Bombs | 4 × 116 lb (F) | 4 × 100 lb (F) | 2 × 100 lb wing racks (R, est.) |
+| Bombs | 4 × 122 lb (F) | 4 × 100 lb (F) | 2 × 100 lb wing racks (R, est.) |
 
 | Germany | Ar 65E | He 51B | Bf 109B |
 |---|---|---|---|

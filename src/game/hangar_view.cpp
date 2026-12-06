@@ -593,10 +593,8 @@ void draw_fitting(SDL_Renderer* r, const Fitting& f, const PlaneProgress& plane,
             const std::string label = part_name(part);
             const bool on = part == f.part;
             text(r, rc.x + 2.0f, rc.y + 3.0f, label, on ? kTitle : kText);
-            const std::string fit =
-                factory_part(f.plane, part)
-                    ? std::string("FACTORY")
-                    : fit_name(f.plane, part, fitted_step(f.plane, fitted, part));
+            // What is on it, by name: the factory part, or the fit chosen (owner, 2026-12-06).
+            const std::string fit = fit_name(f.plane, part, fitted_step(f.plane, fitted, part));
             const std::size_t room =
                 static_cast<std::size_t>(kFitLeftW / kGlyph) - label.size() - 2;
             right(r, rc.x + rc.w - 2.0f, rc.y + 3.0f, fit_to(fit, room), on ? kText : kDim);
@@ -655,8 +653,7 @@ void draw_fitting(SDL_Renderer* r, const Fitting& f, const PlaneProgress& plane,
     for (const std::string& l : wrapped(fit_name(f.plane, f.part, f.fit), chars)) {
         lines.emplace_back(l, kTitle);
     }
-    for (const std::string& l :
-         wrapped(fit_note(f.plane, f.part, f.fit, rules.upgrade.ammo_step), chars)) {
+    for (const std::string& l : wrapped(fit_note(f.plane, f.part, f.fit), chars)) {
         lines.emplace_back(l, kDim);
     }
     for (const std::string& l :

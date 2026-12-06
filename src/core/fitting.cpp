@@ -4,6 +4,7 @@
 #include <array>
 #include <cstddef>
 
+#include "core/fit_text.hpp"
 #include "core/upgrades.hpp"
 
 namespace wof {
@@ -54,43 +55,21 @@ std::string fit_name(PlaneId plane, int part, int step) {
     if (step >= 1) {
         return upgrade_info(plane, step_upgrade(part, step)).label;
     }
-    // The plane as it left the factory: what it carried, or nothing.
-    switch (step_upgrade(part, 1)) {
-    case Upgrade::Engine:
-    case Upgrade::Guns:
-    case Upgrade::Fuel:
-    case Upgrade::Bombs:
-        return "AS BUILT";
-    case Upgrade::Ammo:
-        return "STANDARD";
-    default:
-        return "NONE";
-    }
+    // The plane as it left the factory: the real part it carried (owner, 2026-12-06), or nothing.
+    const char* name = factory_part_name(plane, part);
+    return name != nullptr ? name : "NONE";
 }
 
-std::string fit_note(PlaneId plane, int part, int step, float ammo_step) {
+std::string fit_note(PlaneId plane, int part, int step) {
+    const int at = factory_part(plane, part) ? 0 : step;
+    if (const char* note = fit_text_note(plane, part, at)) {
+        return note;
+    }
     if (factory_part(plane, part)) {
-        return "FITTED AT THE FACTORY.";
+        return step_upgrade(part, 1) == Upgrade::Flaps ? factory_flaps_note()
+                                                       : "FITTED AT THE FACTORY.";
     }
-    if (step <= 0) {
-        return "THE PLANE AS IT LEFT THE FACTORY.";
-    }
-    const Upgrade u = step_upgrade(part, step);
-    std::string tier = tier_text(u, ammo_step);
-    if (!tier.empty()) {
-        return tier.substr(tier.find(':') + 2); // "+50% ROUNDS.", without its "TIER 1: "
-    }
-    if (u == Upgrade::Sight) {
-        return "SHOWS WHERE BOMBS LAND.";
-    }
-    if (u == Upgrade::Flaps) {
-        return "STALLS SLOWER.";
-    }
-    if (u == Upgrade::RearGunner) {
-        return "A REAR GUN MANNED TO FIRE ON ITS OWN AT ANYTHING BEHIND.";
-    }
-    return upgrade_info(plane, u).real ? "A REAL FIT OF THE TYPE OR A CLOSE VARIANT."
-                                       : "A FIELD MOD: PILOTS REFITTED THEIR OWN PLANES.";
+    return step <= 0 ? "LEFT THE FACTORY WITHOUT ONE." : "";
 }
 
 int fitted_step(PlaneId plane, UpgradeSet fitted, int part) noexcept {

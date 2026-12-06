@@ -130,7 +130,7 @@ TEST_CASE("Each plane carries its real guns and bombs, and its own HP") {
     CHECK(rounds_left(bf, plane_of(rules, bf), Calibre::Rifle) == 1000);
     CHECK(bf.loadout.bombs == 0);
     const Body he51 = new_plane(rules, PlaneId::He51B, 0.0f, 0.0f, 0.0f);
-    CHECK(he51.loadout.bombs == 6);
+    CHECK(he51.loadout.bombs == 0); // none as built: the 10 kg bombs were the C-1's
     CHECK(rounds_left(he51, plane_of(rules, he51), Calibre::Rifle) == 1000);
     const Body b10 = new_plane(rules, PlaneId::B10B, 0.0f, 0.0f, 0.0f);
     CHECK(b10.damage.engines == 2);

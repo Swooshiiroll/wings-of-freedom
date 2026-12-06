@@ -22,15 +22,15 @@ inline constexpr int kFitParts = 10;
 [[nodiscard]] int fit_parts(PlaneId plane) noexcept;
 [[nodiscard]] const char* part_name(int part) noexcept; // "ENGINE"
 
-// A part's ladder: its steps, the first the plane as built (or its factory fit).
+// A part's ladder: its steps, the first what the plane left the factory with.
 [[nodiscard]] int ladder_steps(PlaneId plane, int part) noexcept;
 [[nodiscard]] bool factory_part(PlaneId plane, int part) noexcept;
 // The upgrade a step adds (step 1 and up).
 [[nodiscard]] Upgrade step_upgrade(int part, int step) noexcept;
 [[nodiscard]] std::string fit_name(PlaneId plane, int part, int step);
-// A sentence on what a step gives, for its details (the researched "what it bettered and why"
-// comes in the second pass).
-[[nodiscard]] std::string fit_note(PlaneId plane, int part, int step, float ammo_step);
+// A step's note for its details: what it fixed or bettered on the fit before, and why it came in
+// (core/fit_text.hpp); the factory step's, a line about the part it left the factory with.
+[[nodiscard]] std::string fit_note(PlaneId plane, int part, int step);
 
 // Which step of a part is on, given the upgrades fitted; how many are owned, given those bought.
 [[nodiscard]] int fitted_step(PlaneId plane, UpgradeSet fitted, int part) noexcept;

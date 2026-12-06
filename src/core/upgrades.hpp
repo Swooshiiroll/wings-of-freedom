@@ -72,8 +72,6 @@ inline constexpr int kUpgradeRows = 10; // the most a plane shows: REAR GUNNER i
 [[nodiscard]] const char* upgrade_row_name(PlaneId plane, int row) noexcept;
 // How many of a row's tiers are fitted, in order.
 [[nodiscard]] int tiers_fitted(UpgradeSet set, int row) noexcept;
-// What a tier of a tiered row gives, for the fitting screen's note; empty for the others.
-[[nodiscard]] std::string tier_text(Upgrade u, float ammo_step);
 
 // The short name used in files and on the command line: guns, engine, fuel, armour, bombs, sight,
 // suppression, bottle, ammo, ammo2, flaps, gunner.

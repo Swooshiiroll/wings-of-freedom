@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <string>
 
+#include "core/fit_text.hpp"
 #include "core/planes.hpp"
 #include "core/upgrades.hpp"
 #include "core/world.hpp"
@@ -45,15 +46,18 @@ TEST_CASE("The parts come in the mock-up's order, the rear gunner only where it 
     CHECK(std::string(part_name(kFitParts - 1)) == "REAR GUNNER");
 }
 
-TEST_CASE("A part's ladder: the plane as built, then each tier; a factory fit is a ladder of one") {
+TEST_CASE("A part's ladder: the factory part, then each tier; a factory fit is a ladder of one") {
     CHECK(ladder_steps(PlaneId::P12E, kEngine) == 2);
-    CHECK(fit_name(PlaneId::P12E, kEngine, 0) == "AS BUILT");
+    // Step 0 names the real part the plane left the factory with (owner, 2026-12-06).
+    CHECK(fit_name(PlaneId::P12E, kEngine, 0) == "500 HP WASP");
     CHECK(fit_name(PlaneId::P12E, kEngine, 1) ==
           std::string(upgrade_info(PlaneId::P12E, Upgrade::Engine).label));
     CHECK(ladder_steps(PlaneId::P12E, kAmmo) == 3);
-    CHECK(fit_name(PlaneId::P12E, kAmmo, 0) == "STANDARD");
+    CHECK(fit_name(PlaneId::P12E, kAmmo, 0) == "600 ROUNDS A GUN");
     CHECK(fit_name(PlaneId::P12E, kAmmo, 2) == "EXTRA AMMO BOXES");
-    CHECK(fit_note(PlaneId::P12E, kAmmo, 1, 0.5f) == "+50% ROUNDS.");
+    CHECK(fit_name(PlaneId::P12E, 3, 0) == "NONE"); // no armour from the factory
+    CHECK(fit_name(PlaneId::P12E, 4, 0) == "2 x 122 LB BOMBS");
+    CHECK(fit_name(PlaneId::He51B, 4, 0) == "NONE"); // its bombs were the C-1's
     // The P-40E's six .50s came from the factory: its guns are one fit, already on.
     CHECK(factory_part(PlaneId::P40E, kGuns));
     CHECK(ladder_steps(PlaneId::P40E, kGuns) == 1);
@@ -257,14 +261,43 @@ TEST_CASE("The screen opens on the engine at its fitted step") {
     CHECK_FALSE(f.in_fits);
 }
 
-TEST_CASE("Each fit's note says what it gives") {
+TEST_CASE("Each fit's note: what it bettered on the fit before, and why it came in") {
     constexpr int kFlaps = 5;
     constexpr int kSight = 7;
     constexpr int kGunner = 9;
-    CHECK(fit_note(PlaneId::P12E, kSight, 1, 0.5f) == "SHOWS WHERE BOMBS LAND.");
-    CHECK(fit_note(PlaneId::P12E, kFlaps, 1, 0.5f) == "STALLS SLOWER.");
-    CHECK(fit_note(PlaneId::Bf110C, kGunner, 1, 0.5f).find("REAR GUN") != std::string::npos);
-    CHECK(fit_note(PlaneId::P12E, kAmmo, 1, 0.5f) == "+50% ROUNDS.");
-    CHECK(fit_note(PlaneId::P12E, kEngine, 0, 0.5f) == "THE PLANE AS IT LEFT THE FACTORY.");
-    CHECK(fit_note(PlaneId::P40E, kGuns, 0, 0.5f) == "FITTED AT THE FACTORY.");
+    CHECK(fit_note(PlaneId::Fury1, kEngine, 1).find("FURY II") != std::string::npos);
+    CHECK(fit_note(PlaneId::Fury1, kEngine, 0).find("KESTREL IIS") != std::string::npos);
+    CHECK(fit_note(PlaneId::Bf110C, kGunner, 1).find("MG 15") != std::string::npos);
+    // The fits every plane shares have one note each.
+    CHECK(fit_note(PlaneId::P12E, kSight, 1) == fit_note(PlaneId::Spitfire1, kSight, 1));
+    CHECK(fit_note(PlaneId::P12E, kAmmo, 2) == fit_note(PlaneId::Bf109E3, kAmmo, 2));
+    // A factory row: its own note (the P-40E's guns and armour), or the factory flaps' line.
+    CHECK(fit_name(PlaneId::P40E, kGuns, 0) == "6 x .50 BROWNING");
+    CHECK(fit_note(PlaneId::P40E, kGuns, 0).find("BROWNINGS") != std::string::npos);
+    CHECK(fit_note(PlaneId::P40E, 3, 0).find("ARMOUR") != std::string::npos);
+    CHECK(fit_note(PlaneId::P36A, kFlaps, 0) == std::string(factory_flaps_note()));
+    // A part the factory left empty.
+    CHECK(fit_note(PlaneId::P12E, 3, 0) == "LEFT THE FACTORY WITHOUT ONE.");
+}
+
+TEST_CASE("Every fighter's every fit has a name and a note that fit the screen") {
+    for (const Nation nation : kRosterNations) {
+        for (const PlaneId plane : fighter_line(nation)) {
+            CAPTURE(std::string(plane_type(plane).id));
+            for (int part = 0; part < fit_parts(plane); ++part) {
+                CAPTURE(part);
+                for (int step = 0; step < ladder_steps(plane, part); ++step) {
+                    CAPTURE(step);
+                    const std::string name = fit_name(plane, part, step);
+                    const std::string note = fit_note(plane, part, step);
+                    CHECK_FALSE(name.empty());
+                    CHECK_FALSE(note.empty());
+                    CHECK(note.size() <= 140u);
+                    if (step == 0 && !factory_part(plane, part)) {
+                        CHECK(name.size() <= 21u); // its row holds 21 beside FITTED
+                    }
+                }
+            }
+        }
+    }
 }

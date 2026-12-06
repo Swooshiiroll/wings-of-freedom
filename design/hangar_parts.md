@@ -132,3 +132,23 @@ everyone's.
 
 - None. The mock-up (https://claude.ai/artifact/QDm59ft9j3C63qaS7FCtY5) was approved by the owner on
   2026-12-06 ("Mockup is good"), settling the layout and controls.
+
+## Factory names and fit notes (owner, 2026-12-06)
+
+Seen on the first test build (v0.1.0-pre.75), two changes came in with the first code pass:
+
+- **Step 0 names the real factory part**, not AS BUILT or STANDARD: the engine (`525 HP KESTREL IIS`),
+  guns (`2 x VICKERS .303`), fuel tanks (`55 GAL TANK`, `400 L TANK`; TANK for a plane with one),
+  bombs when carried, and ammunition (`600 ROUNDS A GUN`). A part the factory left empty says NONE.
+  Names read like the upgrade labels, at most 21 characters, with commas in thousands and every
+  engine in HP (German figures from the sources in hp, else converted from PS). The parts list
+  names what is on each part, factory rows included.
+- **Each fit's note** (the approved "what it bettered and why", which the first build lacked): a
+  sentence or two for every step of every ladder, the factory part's a line of its history.
+- Researched in `factory_fits.md` (wof-plane, sources there) and approved on its page. Owner's
+  choices: commas and HP everywhere (today's upgrade labels too, the two Allisons as
+  `1,150 HP V-1710 (P-40D)` and `1,325 HP V-1710 (P-40K)`); the P-40E's guns `6 x .50 BROWNING`; the
+  P-12E's bombs 2 x 122 lb (244 lb, as the sources); the He 51B leaves the factory without bombs (they
+  were the C-1/C-2's); the P-12E's belly tank and the P-36A's auxiliary tank are real fits; the Bf
+  109B 670 HP, Bf 110C 2 x 1,085 HP and Ju 87D 1,380 HP where sources disagree.
+- In the code: `core/fit_text`, generated from `factory_fits.md` section 3.
