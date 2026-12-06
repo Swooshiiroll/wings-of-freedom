@@ -2114,9 +2114,9 @@ int main(int argc, char** argv) {
             if (at < 0 || (from == FitFrom::Base && plane_type(player_type).secret)) {
                 return;
             }
-            const auto step = static_cast<std::size_t>(at);
-            fitting = open_fitting(fighter_line(nation)[step], at,
-                                   fitted_upgrades(my_progress().planes[step]), false);
+            const auto slot = static_cast<std::size_t>(at);
+            fitting = open_fitting(fighter_line(nation)[slot], at,
+                                   fitted_upgrades(my_progress().planes[slot]), false);
             fitting->at_base = from == FitFrom::Base;
         };
         const auto close_fit = [&]() {
