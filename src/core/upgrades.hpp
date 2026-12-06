@@ -13,8 +13,8 @@
 
 namespace wof {
 
-// The upgrades of the aircraft tree (design/aircraft_tree.md): ten per plane, each bought once
-// and then always fitted.
+// The upgrades of the aircraft tree (design/aircraft_tree.md): each bought once, then fitted or
+// taken off on the fitting screen (core/fitting.hpp, #262).
 
 enum class Upgrade : std::uint8_t {
     Guns,
@@ -60,8 +60,8 @@ inline constexpr UpgradeSet kAllUpgrades = 0xfff;
 // on the larger ones): sets `first` to it and returns true.
 [[nodiscard]] bool upgrade_needs(Upgrade u, Upgrade& first) noexcept;
 
-// The rows of the upgrade lists (the hangar, the shop at base and training's): one each, with a
-// tiered upgrade's tiers stacked on one row (design/aircraft_tree.md).
+// The upgrade rows: one each, with a tiered upgrade's tiers stacked on one row. The fitting
+// screen's parts are built on them (core/fitting.hpp, #262).
 struct UpgradeRow {
     std::array<Upgrade, 2> tiers{};
     int count = 1;
@@ -69,21 +69,10 @@ struct UpgradeRow {
 };
 inline constexpr int kUpgradeRows = 10; // the most a plane shows: REAR GUNNER is the last
 [[nodiscard]] UpgradeRow upgrade_row(int row) noexcept;
-// The rows a plane shows: all of them on a plane with a rear gunner, else all but REAR GUNNER.
-[[nodiscard]] constexpr int upgrade_rows(bool rear_gunner) noexcept {
-    return rear_gunner ? kUpgradeRows : kUpgradeRows - 1;
-}
-[[nodiscard]] int upgrade_rows(PlaneId plane) noexcept;
 [[nodiscard]] const char* upgrade_row_name(PlaneId plane, int row) noexcept;
 // How many of a row's tiers are fitted, in order.
 [[nodiscard]] int tiers_fitted(UpgradeSet set, int row) noexcept;
-// The tier to buy or fit next; the last once all are.
-[[nodiscard]] Upgrade next_tier(UpgradeSet set, int row) noexcept;
-// A mark per tier, "[x][ ]"; nothing for a row with one.
-[[nodiscard]] std::string tier_marks(UpgradeSet set, int row);
-// Training, free: one tier up (dir 1) or down (-1), going round through none.
-[[nodiscard]] UpgradeSet cycle_row(UpgradeSet set, int row, int dir) noexcept;
-// What a tier of a tiered row gives, for the line under the hangar; empty for the others.
+// What a tier of a tiered row gives, for the fitting screen's note; empty for the others.
 [[nodiscard]] std::string tier_text(Upgrade u, float ammo_step);
 
 // The short name used in files and on the command line: guns, engine, fuel, armour, bombs, sight,

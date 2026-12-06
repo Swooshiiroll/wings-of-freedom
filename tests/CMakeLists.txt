@@ -25,6 +25,7 @@ add_executable(wof_tests
   test_fighter.cpp
   test_fire.cpp
   test_front.cpp
+  test_fitting.cpp
   test_flak.cpp
   test_fixed_step.cpp
   test_flight.cpp

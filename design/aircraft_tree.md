@@ -129,9 +129,9 @@ row shown only on the planes that carried one (the Bf 110C, and the Ju 87D's `RE
 carried: silent, and no gunner to hit. The ammunition boxes add to its rounds too (C5).
 
 **Tiers share a row** (owner, 2026-11-29): fire suppression with its second bottle, and the two
-ammunition upgrades, are one row each, **Fire suppression** and **Ammo boxes**, with a mark per
-tier (`[x][ ]`) and the next tier's price. Nine rows in the hangar, the shop at base and
-training's list, ten on a plane with a rear gunner. In training, Enter or Right goes none, tier 1, tier 2, none; Left the other way.
+ammunition upgrades, are one row each, **Fire suppression** and **Ammo boxes**. On the fitting
+screen (`hangar_parts.md`, #262) each row is a part, its tiers the steps of its ladder: nine parts,
+ten on a plane with a rear gunner.
 
 **Effects (start):** engine about +10% speed and +13% climb (owner, 2026-11-29); fuel +40-50%
 endurance; armour halves damage to your pilot (the P-36's also halves fuel leaks). Tanks can't be
@@ -140,14 +140,16 @@ dropped.
 ## Screens
 
 - **Hangar** (the plane screen, `menus.md`): a nation tab, points, your tree (owned, or its
-  price), the chosen plane's upgrades, **Fly**, **Reset progress** and **Quit**. Keyboard and
+  price), the highlighted plane's stats as fitted, **Fly**, **Reset progress** and **Quit**. Its
+  upgrades are on its fitting screen (`hangar_parts.md`, #262). Keyboard and
   mouse; Esc goes back.
   - Planes are **open by points**, in any order (`aircraft_roster.md`, owner 2026-12-04); before,
     the third needed the second.
   - Buying and resetting take **two presses**; moving away cancels.
   - **Reset progress** erases the nation shown, not the other.
   - Choosing a plane you own makes it the one you fly.
-  - Choosing or buying a plane moves the cursor on to **Fly** (owner, 2026-11-29).
+  - Choosing or buying a plane makes it the one you fly and opens its fitting screen; back from
+    it, the cursor is on **Fly** (owner, 2026-12-06; before, it went straight to Fly).
 - **At base** (`base.md`): the sortie's report and what it banked, then Take off, Shop or Stand
   down.
 - **Run summary:** how it ended, time, kills, what was lost, your landings and the total banked.

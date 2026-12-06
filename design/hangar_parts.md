@@ -27,7 +27,9 @@ a short ladder of the fits that plane really had.
   The screen opens on the engine.
 - **While you pick a fit, the left panel shows the plane's stats** (owner, 2026-12-06): top speed,
   climb, stall, turn, endurance, guns, fire, armour and bombs, as they would be with the highlighted
-  fit, its changes from what is fitted now marked in green (e.g. 354 → 362 MPH). While you pick a part it
+  fit, its changes from what is fitted now marked in green, on one line with the unit dropped
+  (owner, 2026-12-06: `CLIMB 2,260 > 2,550`; the unchanged lines keep their units). Fire is two
+  lines, FIRE (damage a second) and FIRING TIME. While you pick a part it
   shows the parts, each with its fit. The fit's numbers live there, so its details box keeps its
   name, what it bettered and why, its price and what Enter does.
 - **Each fit shows** (owner): its real name and year (`MERLIN XII (SPITFIRE II)`, 1940); its price,
@@ -41,7 +43,8 @@ a short ladder of the fits that plane really had.
   right the highlighted part's ladder, one fit a line with its year and its price or OWNED or
   FITTED, and the highlighted fit's details under it. Up and down move through a list, left and right between the parts and the
   ladder; Enter buys (two presses, as today) or fits an owned one; Esc goes back to the plane list.
-  The mouse clicks any of it.
+  The parts list ends in a **BACK** row (owner, 2026-12-06), which Esc matches and the mouse
+  clicks; the mouse clicks any of it.
 
 ## Parts and ladders
 
@@ -106,7 +109,9 @@ a short ladder of the fits that plane really had.
    real fits by the own-variants rule, with sources, year, figures, why it came in and what it bettered, and whether it shows
    on the model. One approval page per batch, as for the planes.
 4. **The code**, possibly in two pull requests: first the system and the screen with today's
-   one-step data, then the researched ladders and the visible fits.
+   one-step data, then the researched ladders and the visible fits. The first is built (2026-12-06):
+   the fitting screen in the hangar, base and Training Options, with each plane's upgrade rows as
+   one-step ladders, and the save keeping what's taken off (`unfitted`).
 
 The fighters of 1943-45 (#247) carry on meanwhile, three planes a batch; their ladders come with
 everyone's.
