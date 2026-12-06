@@ -234,7 +234,8 @@ Settled with the owner on 2026-12-05 (three rounds), after phase 3 merged (#256)
   spinner, the Typhoon's underwing stripes), and **plain**; the owner picks per batch. Never
   national insignia.
 - **Enemy attack planes** (owner, 2026-12-05): the Fw 190F-8 and Typhoon Ib make base runs like the
-  Ju 87D, **each at its own researched attack height** (`flight.md`, Enemy attack planes).
+  Ju 87D, **each at its own researched attack height** (`flight.md`, Enemy attack planes), set at
+  the approval.
 - **The ceiling** rises to 65,000 ft for every plane, each plane's climb fading at its real ceiling
   (#259, built first in its own PR). Each new plane's service ceiling is researched, and the
   approval page carries every plane's ceiling pick.

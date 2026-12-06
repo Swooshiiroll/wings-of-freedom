@@ -633,7 +633,7 @@ from the same sides and in the same count, taking one of the 6 places.
   does (#227). Its rear gunner fires as any enemy's (Fighters, above).
 - **At its real attack height** (owner, 2026-12-05): it climbs or dives on the way to its run
   height. **Each attack plane has its own** (`PlaneType::attack_ft`, researched in its
-  `planes/<id>.md`; #247): the Fw 190F-8 and Typhoon Ib attacked low, in shallow dives. The
+  `planes/<id>.md`; #247; the Fw 190F-8's and Typhoon Ib's are set at their approval). The
   Ju 87D's is **10,000 ft** (200 u; it was `ai.attack_height_u` until #247), the height Ju 87s came
   in at before their dive, not where they released (`planes/ju87d.md`, Approach height). Alfred Price, from three
   Stuka pilots' accounts: "On the way to the target these aircraft typically flew at altitudes
