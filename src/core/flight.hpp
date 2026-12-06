@@ -47,11 +47,11 @@ struct FlightParams {
     // ceiling, never above this (design/planes.md, Height).
     float ceiling_u = 1300.0f;
     float climb_fade_from = 0.8f; // from this share of its ceiling up, a climb gains less height
-    float height_share = 1.0f / 3.0f;    // share of a climb or dive that becomes height: the
-                                         // sky is tall to climb (owner, 2026-11-27)
-    float tank_s = 240.0f;               // a full tank lasts this long at full throttle
-    float idle_burn = 0.3f;              // fuel burn at idle, as a share of full-throttle burn
-    float bank_deg = 30.0f;              // the bank of a full turn: it turns as far as it's banked
+    float height_share = 1.0f / 3.0f; // share of a climb or dive that becomes height: the
+                                      // sky is tall to climb (owner, 2026-11-27)
+    float tank_s = 240.0f;            // a full tank lasts this long at full throttle
+    float idle_burn = 0.3f;           // fuel burn at idle, as a share of full-throttle burn
+    float bank_deg = 30.0f;           // the bank of a full turn: it turns as far as it's banked
     float bank_rate_deg_s = 120.0f;
     // Maneuver (a tight turn, held): the turn rate times this, the deeper bank that shows it, the
     // roll rate times this so it swaps sides sooner, and the share

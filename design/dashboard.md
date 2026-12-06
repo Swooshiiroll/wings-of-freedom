@@ -51,7 +51,7 @@ are separate parts.
 | Instrument | Shows |
 |---|---|
 | Airspeed | 0-600 mph, or 0-1,000 km/h. A red arc up to the stall speed and amber for the 10 mph above it; both move up in turns |
-| Altimeter | a three-pointer (owner, 2026-12-05, #259): long needle hundreds (once round per 1,000), short needle thousands (once round per 10,000), a small third needle tens of thousands (once round per 100,000); feet, or metres in metric. The face is kept. (Until #259 the short needle went once round at 30,000 ft or 10,000 m, so above that height it started round again.) |
+| Altimeter | a three-pointer (owner, 2026-12-05, #259): long needle hundreds (once round per 1,000), short needle thousands (once round per 10,000), a small third needle tens of thousands (once round per 100,000), thin with a triangle tip; feet, or metres in metric. The metric face already read 0-9; the imperial face, a 0-30 dial in thousands of feet, is redrawn 0-9 like it (owner, 2026-12-05: "Agent redraws it 0-9"; `tools/dashboard-art/altimeter.ps1`, a layer to add to the PSD before its next reconvert). (Until #259 the short needle went once round at 30,000 ft or 10,000 m, so above that height it started round again.) |
 | Compass | a card turning under the top mark: north (the enemy), south (home) |
 | Turn-and-bank | needle: turn rate (full at 120°/s); ball: centred, thrown off in a stall or a spin |
 | Climb | what the altimeter is doing (owner). Zero at 9 o'clock; tight near zero, wide at the ends, where it stops (160,000 ft/min or 800 m/s), as dives are very fast |

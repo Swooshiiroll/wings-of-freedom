@@ -178,8 +178,8 @@ constexpr std::array<FloatKey, 215> kFloats = {{
      "look.scorch_fade_s", [](Tuning& t) -> float& { return t.look.scorch_fade_s; }, 0.1f, 3600.0f},
     {nullptr, "look.zoom_at_ceiling", [](Tuning& t) -> float& { return t.look.zoom_at_ceiling; },
      0.1f, 1.0f},
-    {nullptr, "look.zoom_height_u", [](Tuning& t) -> float& { return t.look.zoom_height_u; },
-     1.0f, 2000.0f},
+    {nullptr, "look.zoom_height_u", [](Tuning& t) -> float& { return t.look.zoom_height_u; }, 1.0f,
+     2000.0f},
     {nullptr, "look.zoom_at_top", [](Tuning& t) -> float& { return t.look.zoom_at_top; }, 0.1f,
      1.0f},
     {"The dashboard's needle wag: the sway's width at a needle's tip flat out (pixels) and its "
