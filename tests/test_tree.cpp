@@ -1340,3 +1340,17 @@ TEST_CASE("Factory armour is part of the plane whoever flies it, enemies and esc
     CHECK(r.planes[static_cast<std::size_t>(PlaneId::P40B)].damage.wound_damage ==
           doctest::Approx(r.damage.wound_damage));
 }
+
+TEST_CASE("The P-12E's and He 51B's bombs, as the sources have them (owner, 2026-12-06)") {
+    const Rules r;
+    const auto fit = [&r](PlaneId id, UpgradeSet set) {
+        return fit_plane(id, set, r.flight, r.damage, r.scale, r.upgrade);
+    };
+    const PlaneRules p12 = fit(PlaneId::P12E, upgrade_bit(Upgrade::Bombs));
+    CHECK(p12.bombs == 4);
+    CHECK(p12.bomb_lb == doctest::Approx(122.0f));
+    CHECK(fit(PlaneId::He51B, 0).bombs == 0); // none from the factory
+    const PlaneRules he51 = fit(PlaneId::He51B, upgrade_bit(Upgrade::Bombs));
+    CHECK(he51.bombs == 4); // the C-1's 50 kg bombs
+    CHECK(he51.bomb_lb == doctest::Approx(110.2f));
+}

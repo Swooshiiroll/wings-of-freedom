@@ -69,7 +69,7 @@ std::string fit_note(PlaneId plane, int part, int step) {
         return step_upgrade(part, 1) == Upgrade::Flaps ? factory_flaps_note()
                                                        : "FITTED AT THE FACTORY.";
     }
-    return step <= 0 ? "LEFT THE FACTORY WITHOUT ONE." : "";
+    return {}; // a part the factory left empty: its name says NONE, and no note claims more
 }
 
 int fitted_step(PlaneId plane, UpgradeSet fitted, int part) noexcept {

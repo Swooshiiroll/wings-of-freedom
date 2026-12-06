@@ -1,4 +1,8 @@
-# Factory fits and fit insights (#262 follow-up, research only)
+# Factory fits and fit insights (#262)
+
+**Approved by the owner on 2026-12-06 and built** (`src/core/fit_text.cpp`, generated from section 3
+by `tools/fit-text/gen.pl`). Section 2 describes the game as it was before the owner's decisions
+(section 4), which are now in the game.
 
 `wof-plane`, 2026-12-06. Two jobs for the fitting screen (`design/hangar_parts.md`, `src/core/fitting.cpp`):
 
@@ -380,7 +384,7 @@ as the screen shows them: the new factory names, and the labels from `upgrade_in
 | P-40B | FUEL | 0 | 156 GAL TANKS | THREE TANKS, 130 IMPERIAL (156 US) GALLONS, BUT ONLY PARTLY PROTECTED AGAINST LEAKS. | p40b [1][9] |
 | P-40B | AMMUNITION | 0 | 380 + 500 ROUNDS | 380 ROUNDS FOR EACH COWL .50 AND 500 FOR EACH WING .30, AS THE TOMAHAWK'S NOTES GIVE THEM. | p40b [1][2] |
 | P-40B | GUNS | 1 | 4 WING .50S FOR .30S | A FIELD MOD: .50S IN PLACE OF THE WING .30S, AS LATER P-40D AND E WINGS CARRIED. FAR HARDER HITS. | p40b [5] |
-| P-40B | ENGINE | 1 | 1,150 HP ALLISON (P-40D) | A CLOSE VARIANT'S FIT: THE P-40D'S V-1710-39, 1,150 HP, 110 HP MORE THAN THE B'S ALLISON. | p40b [5] |
+| P-40B | ENGINE | 1 | 1,150 HP V-1710 (P-40D) | A CLOSE VARIANT'S FIT: THE P-40D'S V-1710-39, 1,150 HP, 110 HP MORE THAN THE B'S ALLISON. | p40b [5] |
 | P-40B | FUEL | 1 | 52 GAL DROP TANK (P-40C) | A CLOSE VARIANT'S FIT: THE P-40C ADDED A 52 GAL TANK UNDER THE BELLY, ABOUT A THIRD MORE FUEL. | p40b [3] |
 | P-40B | ARMOUR | 1 | SEALED TANKS (P-40C) | A CLOSE VARIANT'S FIT: THE P-40C'S TANKS SEALED THEMSELVES BETTER; THE B'S WERE ONLY PARTLY PROTECTED. | p40b [3][9] |
 | P-40B | BOMBS | 1 | 1 x 500 LB BOMB (P-40C) | A CLOSE VARIANT'S FIT: THE P-40C'S BELLY SHACKLE COULD TAKE A 500 LB BOMB INSTEAD OF A TANK. | p40b [5][9] |
@@ -389,7 +393,7 @@ as the screen shows them: the new factory names, and the labels from `upgrade_in
 | P-40E | FUEL | 0 | 120 GAL TANKS | A NORMAL LOAD OF 120 GALLONS, IN TWO WING TANKS AND A FUSELAGE TANK THAT HOLD 146 WHEN FULL. | p40e [5][6] |
 | P-40E | ARMOUR | 0 | ARMOUR, SEALED TANKS | 109 LB OF ARMOUR, BULLET-PROOF GLASS AND LEAK-PROOF TANKS CAME FROM THE FACTORY ON THE P-40E. | p40e [1][6] |
 | P-40E | AMMUNITION | 0 | 235 ROUNDS A GUN | 235 ROUNDS A GUN, 1,410 IN ALL: SIX GUNS ON SHORT BELTS, ABOUT 18 SECONDS OF FIRE. | p40e [6] |
-| P-40E | ENGINE | 1 | 1,325 HP ALLISON (P-40K) | A REAL FIT OF THE P-40K: THE 1,325 HP V-1710-73, NOTICEABLY BETTER THAN THE E LOW DOWN. | p40e [13] |
+| P-40E | ENGINE | 1 | 1,325 HP V-1710 (P-40K) | A REAL FIT OF THE P-40K: THE 1,325 HP V-1710-73, NOTICEABLY BETTER THAN THE E LOW DOWN. | p40e [13] |
 | P-40E | FUEL | 1 | 52 GAL BELLY TANK | A REAL P-40E FIT: A 52 GAL TANK ON THE BELLY SHACKLE, 43% MORE FUEL THAN THE 120 GAL INSIDE. | p40e [1][5] |
 | P-40E | BOMBS | 1 | 1 x 500 LB BELLY BOMB | A REAL P-40E FIT: ONE 500 LB BOMB ON THE BELLY SHACKLE, WHERE THE DROP TANK OTHERWISE HUNG. | p40e [11] |
 | F4F-4 | ENGINE | 0 | 1,200 HP TWIN WASP | THE R-1830-86 TWIN WASP GAVE 1,200 HP FOR TAKE-OFF AND STILL 1,150 HP AT 11,500 FT. | f4f4 [1] |
@@ -648,17 +652,14 @@ The ammunition entries give no percentages on purpose: the stats panel shows the
      insight is reworded.
    - The P-12E's `BELLY TANK` and P-36A's `AUXILIARY TANK` are real fits, and both insights say so.
 
-### Still open
+### Settled after the research (owner, 2026-12-06)
 
-- **Engine figures to check** (notes in section 2): the Bf 109B's 670 hp (alternatives 635, 660,
-  720), the Bf 110C's 1,085 hp (alternatives 1,100 or 1,050), and the Ju 87D's 1,380 hp
-  (alternative 1,300).
-- **Two new labels are 24 characters**, one over the 23 asked for: `1,150 HP ALLISON (P-40D)` and
-  `1,325 HP ALLISON (P-40K)`. Six of today's labels are already 24 (section 5).
+- **Engine figures:** the Bf 109B 670 HP, Bf 110C 2 x 1,085 HP and Ju 87D 1,380 HP, as shown.
+- **The two Allison labels:** `1,150 HP V-1710 (P-40D)` and `1,325 HP V-1710 (P-40K)`.
 - **The Gladiator I's armour:** its doc proposed `ARMOURED WINDSCREEN`, but the game has `SEAT ARMOUR
   PLATE` (F). The insight follows the game.
 
-### Code to change for the decisions (not done: research only)
+### Code changed for the decisions (done, 2026-12-06)
 
 - `src/core/planes.cpp`:
   - P-12E `bomb_lb` 116 → 122.
@@ -688,8 +689,8 @@ BOMBS (NIMROD)` and `2 x 250 KG BOMBS (C-4/B)`.
 | Plane | Row | Today | New | Length | Source |
 |---|---|---|---|---|---|
 | P-36A | Engine | `1200 HP ENGINE (P-36C)` | `1,200 HP ENGINE (P-36C)` | 23 | comma only |
-| P-40B | Engine | `1150 HP ALLISON (P-40D)` | `1,150 HP ALLISON (P-40D)` | **24, over** | comma only |
-| P-40E | Engine | `1325 HP ALLISON (P-40K)` | `1,325 HP ALLISON (P-40K)` | **24, over** | comma only |
+| P-40B | Engine | `1150 HP ALLISON (P-40D)` | `1,150 HP V-1710 (P-40D)` | 23 (owner: V-1710) | comma only |
+| P-40E | Engine | `1325 HP ALLISON (P-40K)` | `1,325 HP V-1710 (P-40K)` | 23 (owner: V-1710) | comma only |
 | F4F-4 | Engine | `1350 HP CYCLONE (FM-2)` | `1,350 HP CYCLONE (FM-2)` | 23 | comma only |
 | P-38F | Bombs | `2 x 1000 LB BOMBS` | `2 x 1,000 LB BOMBS` | 18 | comma only |
 | Ju 87D | Bombs | `1 x 1000 KG BOMB` | `1 x 1,000 KG BOMB` | 17 | comma only |

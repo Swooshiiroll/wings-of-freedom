@@ -281,8 +281,8 @@ forgiving|strict|auto` sets it for one run).
 
 ### Bombs
 
-- **Each plane carries its real bombs** (`planes.md`): the P-26A **2 × 100 lb**, the He 51
-  **6 × 10 kg**. The blast scales with the bomb's weight (a 100 lb bomb is the 20 u / 40 damage
+- **Each plane carries its real bombs** (`planes.md`): the P-26A **2 × 100 lb**, the P-12E
+  **2 × 122 lb**; the He 51B none from the factory (its 6 × 10 kg were the C-1's; owner, 2026-12-06). The blast scales with the bomb's weight (a 100 lb bomb is the 20 u / 40 damage
   below).
 - Each bomb falls from the plane's height and carries its speed, under g. From 120 u at 150 u/s,
   a bomb lands about 245 u ahead.

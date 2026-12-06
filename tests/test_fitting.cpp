@@ -276,8 +276,8 @@ TEST_CASE("Each fit's note: what it bettered on the fit before, and why it came 
     CHECK(fit_note(PlaneId::P40E, kGuns, 0).find("BROWNINGS") != std::string::npos);
     CHECK(fit_note(PlaneId::P40E, 3, 0).find("ARMOUR") != std::string::npos);
     CHECK(fit_note(PlaneId::P36A, kFlaps, 0) == std::string(factory_flaps_note()));
-    // A part the factory left empty.
-    CHECK(fit_note(PlaneId::P12E, 3, 0) == "LEFT THE FACTORY WITHOUT ONE.");
+    // A part the factory left empty: NONE, and no note that would claim history.
+    CHECK(fit_note(PlaneId::P12E, 3, 0).empty());
 }
 
 TEST_CASE("Every fighter's every fit has a name and a note that fit the screen") {
@@ -291,7 +291,8 @@ TEST_CASE("Every fighter's every fit has a name and a note that fit the screen")
                     const std::string name = fit_name(plane, part, step);
                     const std::string note = fit_note(plane, part, step);
                     CHECK_FALSE(name.empty());
-                    CHECK_FALSE(note.empty());
+                    // Only a part the factory left empty has no note.
+                    CHECK(note.empty() == (step == 0 && name == "NONE"));
                     CHECK(note.size() <= 140u);
                     if (step == 0 && !factory_part(plane, part)) {
                         CHECK(name.size() <= 21u); // its row holds 21 beside FITTED
