@@ -665,7 +665,8 @@ count, taking one of the 6 places.
 - **The cockpit dashboard** (owner, 2026-11-27): an instrument panel across the bottom, with every
   gauge and warning. See `dashboard.md`.
 - **Height and speed** read in the nation's units on the gauges:
-  - Height at **50 ft per u**; the ceiling reads 30,000 ft. The simulation itself works in u.
+  - Height at **50 ft per u**; the game's ceiling reads 65,000 ft (#259). The simulation itself
+    works in u.
   - Speed as **real mph**, at **1.56 mph per u/s** (`planes.md`'s scale): the P-26A's top level
     speed reads its real 234 mph, the He 51's 205 mph.
 - **Radar / minimap:** nearby enemy planes, flak guns, and an arrow toward the base (south), for
@@ -806,12 +807,13 @@ input commands, so tests can replay scripted flights.
 **Unit tests** (core only):
 - **Real planes:** each plane's worked-out flight hits its scaled top speed, best climb and stall
   (within 3%), and its turn rate; guns fire at their real rates with their real ammo; damage
-  follows calibre; a twin loses half its power with one engine; the ceiling is 30,000 ft.
+  follows calibre; a twin loses half its power with one engine; each plane's ceiling is its own
+  real one, never above the game's 65,000 ft (#259; it was 30,000 ft for every plane).
 - **Flight:**
   - climbing loses speed and diving gains it, up to the dive limit;
   - stall below 55 u/s drops the nose;
-  - the ceiling holds;
-  - a fighter takes about 2 minutes from the deck to 30,000 ft, a bomber longer;
+  - the ceiling holds, and a climb fades out from 80% of a plane's ceiling (#259);
+  - a fighter climbs 30,000 ft in about 2 minutes, a bomber longer;
   - sizes by depth: a quarter for the ground from the top, up to 1.5x above.
 - **Fuel:**
   - burn follows the throttle;

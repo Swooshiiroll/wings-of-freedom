@@ -661,8 +661,9 @@ The owner's answers (2026-12-04):
   the smallest size, a quarter. The ground up there is made from every other pixel, a few tiles at a
   time as you near 30,000 ft.
 - **The sky is tall to climb** (owner, 2026-11-27: "too quick to climb to that altitude"): a third
-  of every climb and dive becomes height (`flight.height_share`). The P-26A and He 51 take about
-  2 minutes from the deck to the top, the bombers 3.5 to 4.5. A full-speed pull-up gains about
+  of every climb and dive becomes height (`flight.height_share`). The P-26A and He 51 climb about
+  30,000 ft in 2 minutes, the bombers in 3.5 to 4.5, until their climb starts to fade near their
+  own ceiling (#259). A full-speed pull-up gains about
   2,000 ft, and a full dive from the top takes about 12 s. Speeds, turning, aim bands and the
   altimeter are unchanged; bombs leave with the plane's real up or down speed, and guns still fire
   where the nose points.
@@ -679,6 +680,53 @@ The owner's answers (2026-12-04):
   2026-11-27: it was about 130 px at 30,000 ft, with the plane riding high up the screen). The
   plane now stays near the middle, at most 30 px above it; the world is scaled about a point below
   the plane to keep the gap (`core/camera.hpp`, `framing_of`).
+
+### Each plane's ceiling (picks for the owner)
+
+One figure a plane for `PlaneType::ceiling_ft`: its real **service ceiling** (where its best climb
+has fallen to about 100 ft/min; not the absolute ceiling, where it stops), at a normal weight, for
+the version the game flies. Where the plane's research doc already chose, the pick is the figure it
+cites first. The owner confirms each pick on #247's approval page. In the Sources column,
+`planes/<id>.md [n]` is source n of that plane's research doc, and the numbers in that row's Other
+figures are the doc's too; in the other rows they are this file's list (Sources, below).
+
+| Plane | Ceiling picked (ft) | Other figures | Sources |
+|---|---|---|---|
+| Boeing P-12E (`p12e`) | **26,300** | none found | [14] (from Angelucci), [124] |
+| Boeing P-26A (`p26a`) | **27,400** | none found | [4] (HistoryOfWar and Planes of Fame), [123] |
+| Curtiss P-36A (`p36a`) | **32,700** | 33,000 ft [18] | [21] (from Dean and Hagedorn; Swanborough and Bowers) |
+| Curtiss P-40B (`p40b`) | **32,400** | 32,000 ft [6]; 9,906 m (32,500 ft) [8]; "effective ceiling about 25,000 ft", from its single-stage supercharger [9] | `planes/p40b.md` [2] (Baugher) |
+| Curtiss P-40E (`p40e`) | **30,000** | 31,350 ft absolute [2]; 29,000 ft [10]; 29,100 ft [12]; 28,000 ft [6]; 30,000 ft [9] | `planes/p40e.md` [2] (the AAF's performance summary) |
+| Grumman F4F-4 (`f4f4`) | **34,000** | 33,600 ft with six guns, 34,800 with four [2]; 35,000 ft (No. 4058) [3]; 33,100 ft (No. 02135 at 7,933 lb, whose climb the game uses) [5]; 33,700 ft [8] | `planes/f4f4.md` [1] (BuAer) |
+| Lockheed P-38F (`p38f`) | **39,000** | Eglin: service about 38,000 ft, operational about 30,000 ft (coolant and carburettor air temperatures) [8] | `planes/p38f.md` [5][6] |
+| Arado Ar 65E (`ar65`) | **24,935** (7,600 m) | none found | [16] (from Green), [17] |
+| Heinkel He 51B (`he51b`) | **25,300** (7,700 m) | 7,400 m (24,280 ft) for the B-2, the floatplane [125] | [3] (from Donald), [125] |
+| Messerschmitt Bf 109B (`bf109b`) | **26,575** (8,100 m) | 9,000 m (29,530 ft) for the B-1 [126] | [20] (the source of its speed and climb) |
+| Messerschmitt Bf 109E-3 (`bf109e3`) | **34,100** (10,400 m) | 11,000 m (36,100 ft) "service ceiling" [6]; 10,500 m (34,450 ft) [15]; 36,000 ft [16]; 32,000 ft absolute, measured in the French trial of No. 1304 [8] | `planes/bf109e3.md` [5] (Messerschmitt, 1942) |
+| Messerschmitt Bf 110C (`bf110c`) | **32,810** (10,000 m) | none: its six sources agree | `planes/bf110c.md` [1][2][3][4][6][7] |
+| Messerschmitt Bf 109F-4 (`bf109f4`) | **38,060** (11,600 m) | 11,800 m (38,710 ft) [2]; 11,000 m (36,090 ft) [5]; 37,000 ft (the F-2) [6] | `planes/bf109f4.md` [1] (Messerschmitt, flown, 1941), [4] |
+| Focke-Wulf Fw 190A-3 (`fw190a3`) | **34,450** (10,500 m) | 32,800 ft de-rated, to 500 ft/min, a stricter mark [4]; 35,000 ft de-rated, 36,500 ft at full rating (est.) [5]; 34,775 ft [9]; 10,600 m (34,780 ft) [12] | `planes/fw190a3.md` [1] (Focke-Wulf, 1942) |
+| Junkers Ju 87D (`ju87d`) | **24,000** (7,300 m) | 7,320 m (24,020 ft) [4][5]; 7,000 m (22,970 ft) [6] (a game's figure) | `planes/ju87d.md` [1] |
+| Hawker Fury I (`fury1`) | **28,000** | 29,200 ft in a trial [D] | `planes/fury1.md` [B][C][G] |
+| Gloster Gauntlet II (`gauntlet2`) | **33,500** | 33,497 ft [3]; 10,200 m [6] | `planes/gauntlet2.md` [1][2][4] |
+| Gloster Gladiator I (`gladiator1`) | **32,800** | 33,000 ft [3][5] | `planes/gladiator1.md` [1][2][4] |
+| Hawker Hurricane I (`hurricane1`) | **33,500**, at mean weight (6,440 lb) | 32,500 ft at maximum weight [1]; 33,750 ft (est., L2026 on trial at 6,316 lb) [6]; the prototype 34,500 ft (est.) [10] | `planes/hurricane1.md` [1] (the Air Ministry data sheet) |
+| Supermarine Spitfire I (`spitfire1`) | **34,700** (N3171, the standard flown) | 34,400 ft (est., K9793, two-pitch) [3]; 31,900 ft (K9787, wooden fixed pitch) [3a] | `planes/spitfire1.md` [3] (A&AEE) |
+| Bristol Beaufighter IF (`beaufighter1`) | **28,900** | 26,500 ft [3][8]; 9,382 m (30,780 ft) [5] | `planes/beaufighter1.md` [6][7] |
+| Hawker Hurricane IIc (`hurricane2c`) | **35,600**, at maximum weight (7,640 lb, nearest the RAE's 7,560 lb the game's speed and climb are from) | 35,900 ft at mean weight (7,290 lb) [1]; 36,000 ft [4] | `planes/hurricane2c.md` [1] (the Air Ministry data sheet) |
+| Supermarine Spitfire Vb (`spitfire5b`) | **37,500** (est. by A&AEE on W3134, the trial the game's figures are from) | 35,000 ft [2]; 37,000 ft [9] | `planes/spitfire5b.md` [3a] |
+| Keystone B-6A (`b6a`) | **14,100** | none found | [23], [24] |
+| Martin B-10B (`b10b`) | **24,200** | none found | [5] (from Swanborough and Bowers), [6] (HistoryOfWar) |
+| Dornier Do 23G (`do23g`) | **13,800** (4,200 m) | none found | [25] (from Green; Donald), [26] |
+| Heinkel He 111B-2 (`he111b`) | **22,965** (7,000 m) | none found | [7] (its figures are the B-2's: DB 600CG, 229.9 mph), [127] |
+| Handley Page Heyford IA (`heyford`) | **21,000** | none: its five sources agree | `planes/heyford.md` [1][2][3][4][5] |
+| Bristol Blenheim I (`blenheim1`) | **27,280** | 32,000 ft [3] (its text); 7,500 m (24,600 ft) [3] (its table) | `planes/blenheim1.md` [4] |
+| Lockheed Martin F-22A Raptor (`f22`) | **65,000** | | the owner's (2026-12-05, #259) |
+
+Every bomber's ceiling is above the height it raids at (`raid_top_ft`). The B-6A and the Do 23G
+raid up to 12,000 ft, though, above where their climb starts to fade (80% of their ceilings: 11,280
+and 11,040 ft), so near the top of their band a climb gains only about three quarters and two
+thirds of its height.
 
 ### The early bombers (the first raids)
 
@@ -849,6 +897,11 @@ open list for the other nations and the later eras.
 120. [Wikipedia: Supermarine Spitfire variants: specifications, performance and armament](https://en.wikipedia.org/wiki/Supermarine_Spitfire_variants:_specifications,_performance_and_armament)
 121. [Dinger's Aviation Pages: Spitfire markings and camouflage](https://www.dingeraviation.net/spitfire/spitmark.htm)
 122. [HistoryOfWar: Supermarine Spitfire, the gun wings](https://www.historyofwar.org/articles/weapons_spitfire_wings.html)
+123. [Wikipedia: Boeing P-26 Peashooter](https://en.wikipedia.org/wiki/Boeing_P-26_Peashooter) (its P-26A specifications, from Aviation-history.com)
+124. [Planes of Fame: P-12E (F4B-3)](https://planesoffame.org/aircraft/plane-P-12E-F4B-3)
+125. [Aviation of World War II: Heinkel He 51](https://airpages.ru/eng/lw/he51.shtml) (its He 51B-1 and B-2 columns)
+126. [Wikipedia (German): Messerschmitt Bf 109](https://de.wikipedia.org/wiki/Messerschmitt_Bf_109) (its technical data, the B-1 column)
+127. [Classic Warbirds: Heinkel He 111](https://www.classicwarbirds.co.uk/german-aircraft/heinkel-he-111.php)
 
 ## The secret plane: F-22A Raptor
 

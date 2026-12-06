@@ -65,7 +65,7 @@ TEST_CASE("The F-22: 65,000 ft, a jet's thrust, twice the HP, one cannon, no bom
     const PlaneRules& f22 = rules.planes[static_cast<std::size_t>(PlaneId::F22A)];
     const PlaneRules& p26 = rules.planes[static_cast<std::size_t>(PlaneId::P26A)];
     CHECK(f22.flight.ceiling_u == doctest::Approx(1300.0f));
-    CHECK(p26.flight.ceiling_u == doctest::Approx(600.0f));
+    CHECK(p26.flight.ceiling_u == doctest::Approx(548.0f)); // its own 27,400 ft (#259)
     // The same thrust standing still as at half and full speed.
     const float top = f22.flight.max_level_u_s;
     CHECK(thrust(f22.aero, 10.0f, 1.0f) == doctest::Approx(thrust(f22.aero, top * 0.5f, 1.0f)));
@@ -198,7 +198,7 @@ TEST_CASE("Training can fly it, takes no upgrades for it and never saves it") {
     CHECK(read.range.plane == -1);
 }
 
-TEST_CASE("The ground stops shrinking at 30,000 ft, except under a plane that goes higher") {
+TEST_CASE("Above 30,000 ft the ground goes on shrinking, to a tenth at the 65,000 ft ceiling") {
     // As before, up to the ceiling.
     CHECK(ground_zoom(0.0f, 600.0f, 0.25f, 1300.0f, 0.1f) == doctest::Approx(1.0f));
     CHECK(ground_zoom(300.0f, 600.0f, 0.25f, 1300.0f, 0.1f) == doctest::Approx(0.625f));

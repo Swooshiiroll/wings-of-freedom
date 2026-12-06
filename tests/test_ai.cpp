@@ -883,7 +883,11 @@ TEST_CASE("In close there's no setting up, and a climb gives up after a while") 
     add_enemy(w, r, Style::DiveClimb, 14400.0f, 17400.0f, 100.0f, 180.0f);
     run(w, r, 1.0f);
     CHECK(w.pilots[0].phase == Phase::Climb);
-    CHECK(w.pilots[0].climb_to_u == doctest::Approx(580.0f).epsilon(0.02));
+    // Up to the target's height and the dive's, below its own ceiling (#259): the He 51B's
+    // 25,300 ft is the lower.
+    const float ceiling = plane_of(r, w.bodies[1]).flight.ceiling_u;
+    CHECK(w.pilots[0].climb_to_u ==
+          doctest::Approx(std::min(ceiling - 10.0f, 580.0f)).epsilon(0.02));
     run(w, r, r.ai.climb_max_s);
     CHECK(w.pilots[0].phase != Phase::Climb);
 }

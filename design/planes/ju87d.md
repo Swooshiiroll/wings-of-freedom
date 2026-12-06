@@ -20,8 +20,8 @@ recommended pick, and these, which win where they differ from the tables:
   87D"** (`model_name` "Ju 87D").
 - **Stats:** top **255 mph**; climb **1,500** ft/min (est.); stall **76 mph** (est., counting its
   factory flaps); full circle **22 s** (est.); endurance **2.25 h**; pitch rate 60, a fighter's; one
-  engine; flaps from the factory (`factory_flaps`); **the game's ceiling** (`ceiling_ft` 0, Open
-  questions 12).
+  engine; flaps from the factory (`factory_flaps`); **its real ceiling, 24,000 ft** (`ceiling_ft`;
+  owner, 2026-12-05, #259: every plane's climb fades out at its own ceiling, Open questions 12).
 - **Hit size 1.0** (C2, like every single-engined plane; the table's proposed 1.2 is replaced) and
   **a fighter's HP:** engine 40, each wing 40, fuselage 60, tail 30.
 - **Guns** (Open questions 7, 8 and 10): `guns[0]`, `guns[1]` the wing MG 17s (Rifle, **1,200**
@@ -395,7 +395,7 @@ Scaled values use `PlaneScale` (`planes.md`, The scale).
     1,000, gun offsets ±5.0 u.
 11. **Ammo boxes and the rear gun:** do the ammunition upgrades (+50%, double) cover the MG 81Z?
 12. **The ceiling:** the game's 30,000 ft, or its real 24,000 ft (`ceiling_ft`, as the F-22 has its
-    own)?
+    own)? *Answered by #259 (owner, 2026-12-05): its own real ceiling, as every plane's.*
 13. **The paint:** RLM 70/71 over 65 (recommended), winter white, or desert; the yellow nose all
     round or only underneath; the rudder; the 1942 band and underwing tips; the spinner red, yellow
     or RLM 70?
