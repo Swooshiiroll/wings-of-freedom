@@ -14,7 +14,7 @@ a short ladder of the fits that plane really had.
 
 - **Selecting a plane opens its fitting screen** (owner). The hangar's plane list stays as it is;
   the plane's upgrade column becomes this screen.
-- **The plane in profile** (owner): a side view of its model, with the selected part marked on it.
+- **The plane in three views** (owner): its model painted, from the top, the front and the side, with the selected part marked on it.
 - **Its parts listed**, and the selected part's **ladder of fits**.
 - **Each fit shows** (owner): its real name and year (`MERLIN XII (SPITFIRE II)`, 1940); what it
   changes, in numbers (+15 mph, +300 ft/min, damage a second 250 → 310); its price, and whether it's
@@ -30,8 +30,13 @@ a short ladder of the fits that plane really had.
 
 ## Parts and ladders
 
-- **Every part has a ladder** (owner): engine, guns, fuel, armour, bombs, flaps, ammunition, and
-  the rear gunner on planes that carried one. A ladder has as many real steps as the plane had; some
+- **Every part has a ladder** (owner): engine, guns, fuel, armour, bombs, flaps, ammunition, the
+  bomb sight, fire suppression, and the rear gunner on planes that carried one.
+- **The bomb sight and fire suppression are parts of their own** (owner, 2026-12-06): BOMB SIGHT
+  (none, then the sight) and FIRE SUPPRESSION (none, the extinguisher, the second bottle), on every
+  plane.
+- **Ammunition keeps the generic boxes** (owner, 2026-12-06): none, +50%, then double, the same on
+  every plane, as today. A ladder has as many real steps as the plane had; some
   have only one.
 - **The first step is the factory fit**, owned from the start. What a plane came with (today's
   FACTORY rows) is simply its first step.
@@ -59,7 +64,8 @@ a short ladder of the fits that plane really had.
   | Fuel | endurance |
   | Armour | protection |
   | Bombs | weight carried |
-  | Flaps, ammunition, rear gunner | (open question) |
+  | Flaps, ammunition, bomb sight, fire suppression, rear gunner | a set price each (owner,
+  2026-12-06: tuning values, as today) |
 
   A fit that gives twice the gain costs twice as much. The factory fit costs nothing.
 
@@ -103,10 +109,4 @@ everyone's.
 
 ## Open questions
 
-- **Bomb sight and fire suppression,** today's two other upgrade rows: parts of their own with
-  ladders, or something else?
-- **The price measure** for flaps, ammunition and the rear gunner, which have no clear gain figure.
-- **Today's ammunition boxes** (+50% and double, for every plane): kept as a generic ladder, or
-  replaced by each plane's real ammunition loads?
-- **The profile's art:** drawn from the model's side view (as `--model-views` does), at what size,
-  and painted or plain.
+- Settled in the mock-up: the screen's layout and controls, and the three views' size.
