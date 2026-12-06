@@ -129,9 +129,9 @@ row shown only on the planes that carried one (the Bf 110C, and the Ju 87D's `RE
 carried: silent, and no gunner to hit. The ammunition boxes add to its rounds too (C5).
 
 **Tiers share a row** (owner, 2026-11-29): fire suppression with its second bottle, and the two
-ammunition upgrades, are one row each, **Fire suppression** and **Ammo boxes**, with a mark per
-tier (`[x][ ]`) and the next tier's price. Nine rows in the hangar, the shop at base and
-training's list, ten on a plane with a rear gunner. In training, Enter or Right goes none, tier 1, tier 2, none; Left the other way.
+ammunition upgrades, are one row each, **Fire suppression** and **Ammo boxes**. On the fitting
+screen (`hangar_parts.md`, #262) each row is a part, its tiers the steps of its ladder: nine parts,
+ten on a plane with a rear gunner.
 
 **Effects (start):** engine about +10% speed and +13% climb (owner, 2026-11-29); fuel +40-50%
 endurance; armour halves damage to your pilot (the P-36's also halves fuel leaks). Tanks can't be

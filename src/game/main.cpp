@@ -1851,6 +1851,23 @@ int main(int argc, char** argv) {
                 }
             }
         }
+        // A shot with --plane: that plane is owned and flown, with --upgrades bought and fitted,
+        // so the fitting screen shows it (a shot never saves).
+        if (shot_mode && opts.has_plane) {
+            NationProgress& n =
+                progress
+                    .nations[static_cast<std::size_t>(nation_slot(plane_type(opts.plane).nation))];
+            const FighterLine line = fighter_line(n.nation);
+            for (std::size_t step = 0; step < line.size(); ++step) {
+                if (line[step] == opts.plane) {
+                    n.planes[step].owned = true;
+                    if (opts.has_upgrades) {
+                        n.planes[step].upgrades = opts.upgrades;
+                    }
+                    n.flying = static_cast<int>(step);
+                }
+            }
+        }
         const auto my_progress = [&]() -> NationProgress& {
             return progress.nations[static_cast<std::size_t>(nation_slot(nation))];
         };
@@ -2112,15 +2129,20 @@ int main(int argc, char** argv) {
             if (!fitting) {
                 return;
             }
+            const FitAction did = fit_free()
+                                      ? fitting_select_training(*fitting, settings.range.upgrades)
+                                      : fitting_select(*fitting, my_progress(), tuning.rules.price);
+            if (did == FitAction::Back) {
+                close_fit();
+                return;
+            }
             if (fit_free()) {
-                if (fitting_select_training(*fitting, settings.range.upgrades) ==
-                        FitAction::Changed &&
-                    !shot_mode) {
+                if (did == FitAction::Changed && !shot_mode) {
                     save_settings(settings, settings_path);
                 }
                 return;
             }
-            if (fitting_select(*fitting, my_progress(), tuning.rules.price) == FitAction::Changed) {
+            if (did == FitAction::Changed) {
                 if (fit_from == FitFrom::Base) {
                     player_upgrades = fit_fitted(); // it takes off with them
                 }
@@ -2161,7 +2183,7 @@ int main(int argc, char** argv) {
             }
             score = RunScore{};
             score.earns = !plane_type(player_type).secret;
-            open_base(menu, sos);
+            open_base(menu, sos, plane_type(player_type).secret);
             menu.training = training;
             menu.report = report;
         };
@@ -2412,8 +2434,8 @@ int main(int argc, char** argv) {
                     return;
                 }
                 fitting_point(*fitting, fits, index, fit_fitted());
-                if (click && fits) {
-                    fit_press();
+                if (click && (fits || fitting_on_back(*fitting))) {
+                    fit_press(); // a fit is bought or fitted; BACK closes
                 }
             } else if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) {
                 const SDL_Scancode key = e.key.scancode;

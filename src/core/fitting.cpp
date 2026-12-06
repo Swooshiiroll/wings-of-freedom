@@ -130,6 +130,10 @@ int fit_price(int part, int step, const Prices& prices) noexcept {
     return step <= 0 ? 0 : upgrade_price(step_upgrade(part, step), prices);
 }
 
+bool fitting_on_back(const Fitting& f) noexcept {
+    return !f.in_fits && f.part >= fit_parts(f.plane);
+}
+
 Fitting open_fitting(PlaneId plane, int line_step, UpgradeSet fitted, bool training) noexcept {
     Fitting f;
     f.plane = plane;
@@ -145,16 +149,18 @@ void fitting_move(Fitting& f, int by, UpgradeSet fitted) noexcept {
         f.fit = std::clamp(f.fit + by, 0, ladder_steps(f.plane, f.part) - 1);
         return;
     }
-    const int part = std::clamp(f.part + by, 0, fit_parts(f.plane) - 1);
+    const int part = std::clamp(f.part + by, 0, fit_parts(f.plane)); // the last is BACK
     if (part != f.part) {
         f.part = part;
-        f.fit = fitted_step(f.plane, fitted, part);
+        f.fit = fitting_on_back(f) ? 0 : fitted_step(f.plane, fitted, part);
     }
 }
 
 void fitting_side(Fitting& f, int dir) noexcept {
     f.confirm = false;
-    f.in_fits = dir > 0;
+    if (!fitting_on_back(f)) {
+        f.in_fits = dir > 0;
+    }
 }
 
 void fitting_point(Fitting& f, bool in_fits, int index, UpgradeSet fitted) noexcept {
@@ -169,7 +175,7 @@ void fitting_point(Fitting& f, bool in_fits, int index, UpgradeSet fitted) noexc
         f.fit = index;
         return;
     }
-    if (index < 0 || index >= fit_parts(f.plane)) {
+    if (index < 0 || index > fit_parts(f.plane)) {
         return;
     }
     if (f.in_fits || index != f.part) {
@@ -178,11 +184,14 @@ void fitting_point(Fitting& f, bool in_fits, int index, UpgradeSet fitted) noexc
     f.in_fits = false;
     if (index != f.part) {
         f.part = index;
-        f.fit = fitted_step(f.plane, fitted, index);
+        f.fit = fitting_on_back(f) ? 0 : fitted_step(f.plane, fitted, index);
     }
 }
 
 FitAction fitting_select(Fitting& f, NationProgress& n, const Prices& prices) {
+    if (fitting_on_back(f)) {
+        return FitAction::Back;
+    }
     if (!f.in_fits) {
         fitting_side(f, 1);
         return FitAction::None;
@@ -216,8 +225,15 @@ FitAction fitting_select(Fitting& f, NationProgress& n, const Prices& prices) {
 }
 
 FitAction fitting_select_training(Fitting& f, UpgradeSet& fitted) {
+    if (fitting_on_back(f)) {
+        return FitAction::Back;
+    }
     if (!f.in_fits) {
         fitting_side(f, 1);
+        return FitAction::None;
+    }
+    // A factory fit is there already; the range's one set mustn't lose another plane's row.
+    if (factory_part(f.plane, f.part)) {
         return FitAction::None;
     }
     const UpgradeSet next = with_step(fitted, f.part, f.fit);

@@ -140,6 +140,7 @@ struct Menu {
     bool confirm_main = false; // Main menu pressed once in a campaign run: its points are lost
     Nation home = Nation::US;  // the hangar's nation: whose first fighter training starts with
     bool sos_landing = false;  // at base after an SOS: no shop
+    bool secret_plane = false; // at base in the secret F-22: it takes no upgrades, so no shop
     std::vector<std::string> report; // at base: what the sortie earned
 };
 
@@ -158,8 +159,8 @@ void open_menu(Menu& m) noexcept;
 [[nodiscard]] bool can_pause(const Body& me) noexcept;
 // The end menu, as the run's end screen comes up. `hangar`: it has the Hangar row.
 void open_end(Menu& m, bool hangar) noexcept;
-// The base panel, after landing.
-void open_base(Menu& m, bool sos_landing);
+// The base panel, after landing (in the secret plane, `secret`: no shop).
+void open_base(Menu& m, bool sos_landing, bool secret = false);
 // Training Options before flying, from the training hangar's Rules (#234): Back returns there.
 void open_training(Menu& m, Nation home, const RangeSetup& range = {}) noexcept;
 // The options, from the title screen: Back closes them.

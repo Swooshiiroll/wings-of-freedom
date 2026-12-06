@@ -290,9 +290,10 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
         return "Unbanked points are lost. Press again";
     }
     if (m.page == MenuPage::Base) {
-        return m.training      ? ""
-               : m.sos_landing ? "SOS landing: service only, no shop"
-                               : "The battle waits for you";
+        return m.training       ? ""
+               : m.sos_landing  ? "SOS landing: service only, no shop"
+               : m.secret_plane ? "The F-22 takes no upgrades"
+                                : "The battle waits for you";
     }
     if (m.page == MenuPage::Training) {
         return training_hint(training_item(m, m.row));
@@ -348,7 +349,9 @@ void row_text(const Menu& m, const Settings& s, int i, std::string& label, std::
     } else if (m.page == MenuPage::Base) {
         label = i == kBaseTakeOff ? "Take off"
                 : m.training      ? "Leave training"
-                : i == kBaseShop  ? (m.sos_landing ? "Shop (closed after an SOS)" : "Shop")
+                : i == kBaseShop  ? (m.sos_landing    ? "Shop (closed after an SOS)"
+                                     : m.secret_plane ? "Shop (none for the F-22)"
+                                                      : "Shop")
                                   : "Stand down";
     } else if (m.page == MenuPage::Training) {
         training_row(m, s, training_item(m, i), label, value);
@@ -483,8 +486,8 @@ void draw_menu(SDL_Renderer* r, const Menu& m, const Settings& s, const WeaponPa
             colour(r, SDL_Color{70, 82, 104, 255});
             SDL_RenderFillRect(r, &bar);
         }
-        const bool shut =
-            m.page == MenuPage::Base && m.sos_landing && !m.training && i == kBaseShop;
+        const bool shut = m.page == MenuPage::Base && (m.sos_landing || m.secret_plane) &&
+                          !m.training && i == kBaseShop;
         const SDL_Color c = shut ? dim : lit ? title : plain;
         const float ty = y + (l.row_h < 12.0f ? 2.0f : 3.0f); // centred in a tight row
         std::string label;

@@ -54,7 +54,6 @@ struct Hangar {
     int page = 0;         // the page of planes shown (line_page)
     bool confirm = false; // pressed once on a purchase or reset: press again to do it
     bool training = false;
-    int left = 0; // where the cursor last was below the tabs, to come back to
     // The secret plane: whether its row shows (the front end says: unlocked, and on the US tab),
     // whether it's the plane being looked at (it has no fitting screen), and whether it's the one
     // picked.

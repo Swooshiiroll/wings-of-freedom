@@ -187,7 +187,8 @@ using StatLines = std::vector<std::pair<std::string, std::string>>;
         {"TURN", std::to_string(std::lround(s.turn_s)) + " S"},
         {"ENDURANCE", tenths(s.endurance_h) + " H"},
         {"GUNS", guns.empty() ? std::string("NONE") : guns},
-        {"FIRE", grouped(s.fire, 1) + " A SECOND, " + std::to_string(std::lround(s.fire_s)) + " S"},
+        {"FIRE", grouped(s.fire, 1) + " A SECOND"},
+        {"FIRING TIME", std::to_string(std::lround(s.fire_s)) + " S"},
         {"ARMOUR", s.armour ? "FITTED" : "NONE"},
         {"BOMBS", bombs_text(pr, units)},
     };
@@ -358,7 +359,7 @@ void draw_hangar(SDL_Renderer* r, const Hangar& h, const NationProgress& n, Nati
         const SDL_FRect rc = row_rect(view_w, view_h, h, step);
         const PlaneId id = tree[static_cast<std::size_t>(step)];
         const bool owned = h.training || n.planes[static_cast<std::size_t>(step)].owned;
-        // The plane whose upgrades show, marked.
+        // The plane whose stats show, marked.
         if (step == h.step && !h.showing_secret) {
             text(r, rc.x, rc.y + 3.0f, ">", kTitle);
         }
@@ -432,18 +433,44 @@ namespace {
             kFitRowH};
 }
 
+// BACK, under the last part (owner, 2026-12-06).
+[[nodiscard]] SDL_FRect back_rect(int view_w, int view_h, const Fitting& f) noexcept {
+    SDL_FRect rc = part_rect(view_w, view_h, fit_parts(f.plane));
+    rc.y += 4.0f;
+    return rc;
+}
+
 [[nodiscard]] SDL_FRect fit_rect(int view_w, int view_h, int step) noexcept {
     const SDL_FPoint o = panel_origin(view_w, view_h);
     return {o.x + kFitRightX, o.y + kFitTop + 12.0f + static_cast<float>(step) * kFitRowH,
             kFitRightW, kFitRowH};
 }
 
-// `s` cut to `chars` characters, a "." marking the cut.
+// `s` cut to `chars` characters, a "." marking the cut (no space before it).
 [[nodiscard]] std::string fit_to(const std::string& s, std::size_t chars) {
     if (s.size() <= chars || chars == 0) {
         return s.size() <= chars ? s : std::string();
     }
-    return s.substr(0, chars - 1) + ".";
+    std::string cut = s.substr(0, chars - 1);
+    while (!cut.empty() && cut.back() == ' ') {
+        cut.pop_back();
+    }
+    return cut + ".";
+}
+
+// A changed stat on one line, its unit dropped (owner, 2026-12-06): "207 MPH" to "228 MPH" reads
+// "207 > 228". The words both end in are the unit; what's left of each is shown.
+[[nodiscard]] std::string change_text(const std::string& was, const std::string& now) {
+    std::size_t same = 0; // the shared ending, from a space
+    for (std::size_t i = 1; i <= std::min(was.size(), now.size()); ++i) {
+        if (was[was.size() - i] != now[now.size() - i]) {
+            break;
+        }
+        if (was[was.size() - i] == ' ') {
+            same = i;
+        }
+    }
+    return was.substr(0, was.size() - same) + " > " + now.substr(0, now.size() - same);
 }
 
 // A sentence broken into lines of at most `chars`, at spaces.
@@ -509,11 +536,13 @@ namespace {
                          : "ENTER TWICE: BUY " + grouped(static_cast<float>(price), 1) +
                                ", THEN ENTER: FIT";
     case FitState::TooDear:
-        return f.training
-                   ? "ENTER: FIT, FREE"
-                   : "NEED " + grouped(static_cast<float>(price - points), 1) + " MORE POINTS";
+        return f.training ? "ENTER: FIT, FREE"
+                          : "COSTS " + grouped(static_cast<float>(price), 1) + ": NEED " +
+                                grouped(static_cast<float>(price - points), 1) + " MORE POINTS";
     case FitState::Locked:
-        return f.training ? "ENTER: FIT, FREE" : "BUY THE ONE BEFORE IT FIRST";
+        return f.training ? "ENTER: FIT, FREE"
+                          : "COSTS " + grouped(static_cast<float>(price), 1) +
+                                ": BUY THE ONE BEFORE IT FIRST";
     }
     return "";
 }
@@ -549,8 +578,9 @@ void draw_fitting(SDL_Renderer* r, const Fitting& f, const PlaneProgress& plane,
     text(r, o.x + 8.0f, o.y + 22.0f, name, kText);
 
     // The cursor.
-    const SDL_FRect at =
-        f.in_fits ? fit_rect(view_w, view_h, f.fit) : part_rect(view_w, view_h, f.part);
+    const SDL_FRect at = f.in_fits            ? fit_rect(view_w, view_h, f.fit)
+                         : fitting_on_back(f) ? back_rect(view_w, view_h, f)
+                                              : part_rect(view_w, view_h, f.part);
     SDL_SetRenderDrawColor(r, 255, 220, 120, 60);
     SDL_RenderFillRect(r, &at);
 
@@ -571,6 +601,8 @@ void draw_fitting(SDL_Renderer* r, const Fitting& f, const PlaneProgress& plane,
                 static_cast<std::size_t>(kFitLeftW / kGlyph) - label.size() - 2;
             right(r, rc.x + rc.w - 2.0f, rc.y + 3.0f, fit_to(fit, room), on ? kText : kDim);
         }
+        const SDL_FRect back = back_rect(view_w, view_h, f);
+        text(r, back.x + 2.0f, back.y + 3.0f, "BACK", fitting_on_back(f) ? kTitle : kText);
     } else {
         text(r, lx + 2.0f, o.y + kFitTop, "WITH THIS FIT", kDim);
         const StatLines was = stat_lines(f.plane, fitted, rules, units);
@@ -579,15 +611,22 @@ void draw_fitting(SDL_Renderer* r, const Fitting& f, const PlaneProgress& plane,
         for (std::size_t i = 0; i < with.size(); ++i) {
             const bool changed = with[i].second != was[i].second;
             text(r, lx + 2.0f, y, with[i].first, kDim);
-            right(r, lx + kFitLeftW - 2.0f, y, with[i].second, changed ? kGood : kText);
-            y += kStatRowH - 1.0f;
-            if (changed) { // what's fitted now, under it
-                right(r, lx + kFitLeftW - 2.0f, y, "WAS " + was[i].second, kDim);
-                y += kStatRowH - 1.0f;
-            }
+            // A change on one line, units dropped: what's fitted now > with this fit. Too long
+            // for the line, the new figure alone.
+            const std::string change = change_text(was[i].second, with[i].second);
+            const std::size_t room =
+                static_cast<std::size_t>(kFitLeftW / kGlyph) - with[i].first.size() - 1;
+            right(r, lx + kFitLeftW - 2.0f, y,
+                  changed && change.size() <= room ? change : with[i].second,
+                  changed ? kGood : kText);
+            y += kStatRowH;
         }
     }
 
+    if (fitting_on_back(f)) {
+        centred(r, view_w, o.y + kPanelH - 16.0f, "UP: PARTS  ENTER OR ESC: BACK", kDim);
+        return;
+    }
     // Right: the part's fits, then the highlighted fit's details.
     const float rx = o.x + kFitRightX;
     text(r, rx + 2.0f, o.y + kFitTop, std::string(part_name(f.part)) + ": ITS FITS", kDim);
@@ -646,6 +685,11 @@ bool fitting_hit(int view_w, int view_h, const Fitting& f, float x, float y, boo
             index = step;
             return true;
         }
+    }
+    if (inside(back_rect(view_w, view_h, f), x, y)) {
+        in_fits = false;
+        index = f.in_fits ? f.part : fit_parts(f.plane);
+        return true;
     }
     for (int part = 0; part < fit_parts(f.plane); ++part) {
         if (inside(part_rect(view_w, view_h, part), x, y)) {

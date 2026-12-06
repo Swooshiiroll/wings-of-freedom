@@ -211,3 +211,60 @@ TEST_CASE("A plane's stats come from its rules as fitted") {
     CHECK(armoured(plane, upgrade_bit(Upgrade::Armour)));
     CHECK(armoured(PlaneId::P40E, 0));
 }
+
+TEST_CASE("The parts list ends in BACK: Enter or a click there closes, and it has no fits") {
+    const UpgradeSet fitted = 0;
+    Fitting f = open_fitting(PlaneId::P12E, 0, fitted, false);
+    const int back = fit_parts(PlaneId::P12E);
+    fitting_move(f, 99, fitted);
+    CHECK(f.part == back); // past the last part, and no further
+    CHECK(fitting_on_back(f));
+    fitting_side(f, 1); // BACK has no fits to go over to
+    CHECK_FALSE(f.in_fits);
+    NationProgress n;
+    const Prices prices;
+    CHECK(fitting_select(f, n, prices) == FitAction::Back);
+    UpgradeSet range = 0;
+    CHECK(fitting_select_training(f, range) == FitAction::Back);
+    fitting_move(f, -1, fitted); // up to the last part
+    CHECK_FALSE(fitting_on_back(f));
+    fitting_point(f, false, back, fitted); // the mouse
+    CHECK(fitting_on_back(f));
+    // A plane with a rear gunner has a part more, so BACK is one lower.
+    CHECK(fit_parts(PlaneId::Bf110C) == back + 1);
+}
+
+TEST_CASE("Training: Enter on a part goes to its fits; a factory fit changes nothing") {
+    constexpr int kArmour = 3;
+    // The P-40E's armour came from the factory. The range's one set keeps another plane's armour.
+    UpgradeSet range = upgrade_bit(Upgrade::Armour);
+    Fitting f = open_fitting(PlaneId::P40E, 0, range, true);
+    fitting_point(f, false, kArmour, range);
+    CHECK(fitting_select_training(f, range) == FitAction::None);
+    CHECK(f.in_fits);
+    CHECK(fitting_select_training(f, range) == FitAction::None);
+    CHECK(has_upgrade(range, Upgrade::Armour));
+    // In the campaign it's Fitted, and Enter does nothing either.
+    NationProgress n = NationProgress{Nation::US};
+    CHECK(fit_state(PlaneId::P40E, n.planes[0], 0, kArmour, 0, Prices{}) == FitState::Fitted);
+}
+
+TEST_CASE("The screen opens on the engine at its fitted step") {
+    const UpgradeSet fitted = upgrade_bit(Upgrade::Engine);
+    const Fitting f = open_fitting(PlaneId::P12E, 0, fitted, false);
+    CHECK(f.part == kEngine);
+    CHECK(f.fit == 1);
+    CHECK_FALSE(f.in_fits);
+}
+
+TEST_CASE("Each fit's note says what it gives") {
+    constexpr int kFlaps = 5;
+    constexpr int kSight = 7;
+    constexpr int kGunner = 9;
+    CHECK(fit_note(PlaneId::P12E, kSight, 1, 0.5f) == "SHOWS WHERE BOMBS LAND.");
+    CHECK(fit_note(PlaneId::P12E, kFlaps, 1, 0.5f) == "STALLS SLOWER.");
+    CHECK(fit_note(PlaneId::Bf110C, kGunner, 1, 0.5f).find("REAR GUN") != std::string::npos);
+    CHECK(fit_note(PlaneId::P12E, kAmmo, 1, 0.5f) == "+50% ROUNDS.");
+    CHECK(fit_note(PlaneId::P12E, kEngine, 0, 0.5f) == "THE PLANE AS IT LEFT THE FACTORY.");
+    CHECK(fit_note(PlaneId::P40E, kGuns, 0, 0.5f) == "FITTED AT THE FACTORY.");
+}

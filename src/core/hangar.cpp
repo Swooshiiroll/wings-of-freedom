@@ -8,9 +8,9 @@
 namespace wof {
 namespace {
 
-// The left column, top to bottom (training has Rules in Reset's place): the page's planes and the
+// The list, top to bottom (training has Rules in Reset's place): the page's planes and the
 // buttons.
-[[nodiscard]] std::vector<int> left_rows(const Hangar& h) {
+[[nodiscard]] std::vector<int> list_rows(const Hangar& h) {
     std::vector<int> out = page_steps(h.line, h.page);
     if (h.secret) {
         out.push_back(kHangarSecret);
@@ -100,7 +100,6 @@ Hangar hangar_on(FighterLine line, int step) noexcept {
     h.line = line;
     h.row = step;
     h.step = step;
-    h.left = step;
     h.page = page_of(line, step);
     return h;
 }
@@ -129,7 +128,6 @@ void hangar_secret(Hangar& h, bool shown, bool chosen) noexcept {
         h.showing_secret = false;
     } else if (chosen) {
         h.row = kHangarSecret;
-        h.left = kHangarSecret;
         h.showing_secret = true;
     }
 }
@@ -156,10 +154,6 @@ void hangar_point(Hangar& h, int row) {
     } else if (row == kHangarSecret) {
         h.showing_secret = true;
     }
-    if (row == kHangarNation || row == kHangarPage) {
-        return;
-    }
-    h.left = row;
 }
 
 void hangar_page(Hangar& h, int page) {
@@ -174,7 +168,6 @@ void hangar_page(Hangar& h, int page) {
     }
     h.page = page;
     h.step = steps.front();
-    h.left = steps.front();
     h.showing_secret = false;
 }
 
@@ -182,7 +175,7 @@ void hangar_move(Hangar& h, int by) {
     for (int i = by < 0 ? -by : by; i > 0; --i) {
         const int dir = by < 0 ? -1 : 1;
         const bool tabs = paged(h);
-        const std::vector<int> rows = left_rows(h);
+        const std::vector<int> rows = list_rows(h);
         if (h.row == kHangarNation) {
             hangar_point(h, dir < 0 ? rows.back() : tabs ? kHangarPage : rows.front());
             continue;
@@ -252,7 +245,6 @@ HangarAction hangar_select(Hangar& h, NationProgress& n, const Prices& p) {
             const Hangar was = h;
             h = hangar_on(was.line, 0);
             h.row = kHangarReset;
-            h.left = kHangarReset;
             // The secret plane was never part of the progress.
             h.secret = was.secret;
             h.secret_flying = was.secret_flying;

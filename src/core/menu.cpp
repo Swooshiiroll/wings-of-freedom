@@ -290,7 +290,7 @@ void show(Menu& m, MenuPage page, int row) noexcept {
             return close(m, MenuAction::LeaveTraining);
         }
         if (m.row == kBaseShop) {
-            return m.sos_landing ? MenuAction::None : MenuAction::Fit;
+            return m.sos_landing || m.secret_plane ? MenuAction::None : MenuAction::Fit;
         }
         return close(m, MenuAction::StandDown);
     case MenuPage::Controls:
@@ -505,8 +505,9 @@ void open_end(Menu& m, bool hangar) noexcept {
     show(m, MenuPage::End, 0);
 }
 
-void open_base(Menu& m, bool sos_landing) {
+void open_base(Menu& m, bool sos_landing, bool secret) {
     m.sos_landing = sos_landing;
+    m.secret_plane = secret;
     m.confirm_main = false;
     m.from_title = false;
     m.from_end = false;

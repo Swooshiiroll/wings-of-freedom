@@ -59,23 +59,26 @@ struct Fitting {
     bool training = false; // everything free
     bool at_base = false;  // opened from the base's Shop row
 };
+// The parts list ends in BACK (owner, 2026-12-06): the part index after the plane's last part.
+[[nodiscard]] bool fitting_on_back(const Fitting& f) noexcept;
 // Opens on the engine, its fitted step highlighted.
 [[nodiscard]] Fitting open_fitting(PlaneId plane, int line_step, UpgradeSet fitted,
                                    bool training) noexcept;
-// Up (-1) or down (1) within the column. Moving among the parts shows each part's ladder, its
-// fitted step highlighted.
+// Up (-1) or down (1) within the column (the parts' ends in BACK). Moving among the parts shows
+// each part's ladder, its fitted step highlighted.
 void fitting_move(Fitting& f, int by, UpgradeSet fitted) noexcept;
-// Left (-1) to the parts, right (1) to the fits.
+// Left (-1) to the parts, right (1) to the fits (not from BACK, which has none).
 void fitting_side(Fitting& f, int dir) noexcept;
-// The mouse: onto a part, or a step of the shown ladder.
+// The mouse: onto a part (or BACK, index fit_parts), or a step of the shown ladder.
 void fitting_point(Fitting& f, bool in_fits, int index, UpgradeSet fitted) noexcept;
 
 enum class FitAction : std::uint8_t {
     None,
     Changed, // the progress (campaign) or the range setup (training) changed: save it
+    Back,    // Enter on BACK: close the screen, as Esc does
 };
-// Enter. On a part, over to its fits. On a fit: an owned one is fitted; one to buy takes two
-// presses, and is then owned, to fit with another press (the approved mock-up).
+// Enter. On BACK, Back. On a part, over to its fits. On a fit: an owned one is fitted; one to buy
+// takes two presses, and is then owned, to fit with another press (the approved mock-up).
 FitAction fitting_select(Fitting& f, NationProgress& n, const Prices& prices);
 // Training: any fit, free, at once.
 FitAction fitting_select_training(Fitting& f, UpgradeSet& fitted);

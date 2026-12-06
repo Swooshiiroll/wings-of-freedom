@@ -550,10 +550,6 @@ bool takes_rear_gunner(PlaneId plane) noexcept {
     return false;
 }
 
-int upgrade_rows(PlaneId plane) noexcept {
-    return upgrade_rows(takes_rear_gunner(plane));
-}
-
 bool upgrade_needs(Upgrade u, Upgrade& first) noexcept {
     if (u == Upgrade::Bottle) {
         first = Upgrade::Suppression;
@@ -574,7 +570,7 @@ UpgradeRow upgrade_row(int row) noexcept {
         return {{Upgrade::Ammo, Upgrade::Ammo2}, 2, "AMMO BOXES"};
     case 8:
         return {{Upgrade::Flaps, Upgrade::Flaps}, 1, "WING FLAPS"};
-    case 9: // shown only on planes with a rear gunner (upgrade_rows)
+    case 9: // shown only on planes with a rear gunner (fit_parts)
         return {{Upgrade::RearGunner, Upgrade::RearGunner}, 1, nullptr};
     default:
         break;
@@ -596,33 +592,6 @@ int tiers_fitted(UpgradeSet set, int row) noexcept {
         ++n;
     }
     return n;
-}
-
-Upgrade next_tier(UpgradeSet set, int row) noexcept {
-    const UpgradeRow r = upgrade_row(row);
-    return r.tiers[static_cast<std::size_t>(std::min(tiers_fitted(set, row), r.count - 1))];
-}
-
-std::string tier_marks(UpgradeSet set, int row) {
-    const UpgradeRow r = upgrade_row(row);
-    std::string out;
-    for (int i = 0; r.count > 1 && i < r.count; ++i) {
-        out += i < tiers_fitted(set, row) ? "[x]" : "[ ]";
-    }
-    return out;
-}
-
-UpgradeSet cycle_row(UpgradeSet set, int row, int dir) noexcept {
-    const UpgradeRow r = upgrade_row(row);
-    const int levels = r.count + 1; // with none
-    const int level = (tiers_fitted(set, row) + (dir < 0 ? -1 : 1) + levels) % levels;
-    auto next = set;
-    for (int i = 0; i < r.count; ++i) {
-        const UpgradeSet bit = upgrade_bit(r.tiers[static_cast<std::size_t>(i)]);
-        next =
-            i < level ? static_cast<UpgradeSet>(next | bit) : static_cast<UpgradeSet>(next & ~bit);
-    }
-    return next;
 }
 
 std::string tier_text(Upgrade u, float ammo_step) {

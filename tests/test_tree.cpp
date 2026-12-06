@@ -1,3 +1,4 @@
+#include "core/fitting.hpp"
 #include "core/hangar.hpp"
 #include "core/progress.hpp"
 #include "core/score.hpp"
@@ -93,7 +94,6 @@ TEST_CASE("Flaps are bought like any upgrade, and a factory plane has nothing to
     // Its row in the lists is the ninth, the last on a plane without a rear gunner.
     CHECK(upgrade_row(8).tiers[0] == Upgrade::Flaps);
     CHECK(std::string(upgrade_row_name(PlaneId::P26A, 8)) == "WING FLAPS");
-    CHECK(upgrade_rows(PlaneId::P26A) == 9);
 }
 
 TEST_CASE("A chain raises the multiplier by a half each kill, up to x4") {
@@ -508,12 +508,10 @@ TEST_CASE("The extra ammunition boxes go on the larger ones: bought, fitted and 
     CHECK(u == Upgrade::Ammo2);
 }
 
-TEST_CASE("The upgrade lists have up to ten rows: tiers stack on one, with a mark each") {
+TEST_CASE("The upgrade rows: ten, tiers stacked on one, every upgrade on exactly one") {
     CHECK(kUpgradeRows == 10);
     // The tenth, REAR GUNNER, shows only on a plane that carried one (#246).
     CHECK(upgrade_row(9).tiers[0] == Upgrade::RearGunner);
-    CHECK(upgrade_rows(false) == 9);
-    CHECK(upgrade_rows(true) == 10);
     int tiers = 0;
     UpgradeSet seen = 0;
     for (int row = 0; row < kUpgradeRows; ++row) {
@@ -531,23 +529,10 @@ TEST_CASE("The upgrade lists have up to ten rows: tiers stack on one, with a mar
     CHECK(std::string(upgrade_row_name(PlaneId::P12E, 5)) == "BOMB SIGHT");
 
     const UpgradeSet one = upgrade_bit(Upgrade::Ammo);
-    CHECK(tier_marks(0, 7) == "[ ][ ]");
-    CHECK(tier_marks(one, 7) == "[x][ ]");
-    CHECK(tier_marks(kAllUpgrades, 7) == "[x][x]");
-    CHECK(tier_marks(kAllUpgrades, 0).empty());
-    CHECK(next_tier(0, 7) == Upgrade::Ammo);
-    CHECK(next_tier(one, 7) == Upgrade::Ammo2);
-    CHECK(next_tier(kAllUpgrades, 7) == Upgrade::Ammo2);
-
-    // Training: none, tier 1, tier 2, none; and the other way. Other rows are left alone.
-    const UpgradeSet guns = upgrade_bit(Upgrade::Guns);
-    UpgradeSet s = cycle_row(guns, 7, 1);
-    CHECK(s == (guns | one));
-    s = cycle_row(s, 7, 1);
-    CHECK(tiers_fitted(s, 7) == 2);
-    CHECK(cycle_row(s, 7, 1) == guns);
-    CHECK(tiers_fitted(cycle_row(guns, 7, -1), 7) == 2);
-    CHECK(cycle_row(guns, 0, 1) == 0); // one tier: on and off
+    CHECK(tiers_fitted(0, 7) == 0);
+    CHECK(tiers_fitted(one, 7) == 1);
+    CHECK(tiers_fitted(kAllUpgrades, 7) == 2);
+    CHECK(tiers_fitted(upgrade_bit(Upgrade::Ammo2), 7) == 0); // in order: tier 2 alone is none
 
     CHECK(tier_text(Upgrade::Ammo, 0.5f) == "TIER 1: +50% ROUNDS.");
     CHECK(tier_text(Upgrade::Ammo2, 0.5f) == "TIER 2: +100% ROUNDS IN ALL.");
@@ -1252,7 +1237,7 @@ TEST_CASE("The rear gunner is an upgrade, on the planes that carried one (#246)"
         CAPTURE(std::string(plane_type(id).id));
         const bool carried = id == PlaneId::Bf110C || id == PlaneId::Ju87D;
         CHECK(takes_rear_gunner(id) == carried);
-        CHECK(upgrade_rows(id) == (carried ? 10 : 9));
+        CHECK(fit_parts(id) == (carried ? 10 : 9)); // the fitting screen's parts (#262)
         CHECK(std::string(upgrade_info(id, Upgrade::RearGunner).label).empty() == !carried);
     }
     CHECK(std::string(upgrade_row_name(PlaneId::Bf110C, 9)) == "REAR GUNNER");

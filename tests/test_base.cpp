@@ -370,6 +370,12 @@ TEST_CASE("The base panel: take off, shop or stand down; no shop after an SOS") 
     CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::Fit);
     CHECK(m.page == MenuPage::Base);
 
+    // The secret F-22 takes no upgrades, so its Shop does nothing either.
+    open_base(m, false, true);
+    m.row = kBaseShop;
+    CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::None);
+    CHECK(m.page == MenuPage::Base);
+
     open_base(m, true);
     m.row = kBaseShop;
     CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::None);
