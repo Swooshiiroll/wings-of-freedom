@@ -21,13 +21,13 @@ a short ladder of the fits that plane really had.
   The screen opens on the engine.
 - **While you pick a fit, the left panel shows the plane's stats** (owner, 2026-12-06): top speed,
   climb, stall, turn, endurance, guns, fire, armour and bombs, as they would be with the highlighted
-  fit, its changes from what is fitted now marked (e.g. 358 → 362 MPH). While you pick a part it
+  fit, its changes from what is fitted now marked in green (e.g. 354 → 362 MPH). While you pick a part it
   shows the parts, each with its fit. The fit's numbers live there, so its details box keeps its
   name, what it bettered and why, its price and what Enter does.
-- **Each fit shows** (owner): its real name and year (`MERLIN XII (SPITFIRE II)`, 1940); what it
-  improves over the fit before it, in numbers (+15 mph, +300 ft/min, damage a second 250 → 310); its
-  price, and whether it's owned or fitted; and **why it came in: what it fixed or bettered on the
-  fit before** (owner, 2026-12-06), a sentence or two from the research.
+- **Each fit shows** (owner): its real name and year (`MERLIN XII (SPITFIRE II)`, 1940); its price,
+  or whether it's owned or fitted; and, highlighted, **what it fixed or bettered on the fit before**
+  (owner, 2026-12-06), a sentence or two from the research, with no label in front. Its numbers
+  are in the stats on the left.
 - **The same screen everywhere** (owner): the hangar, the base shop (landing mid-run) and
   training's setup. Training fits anything free, as today.
 - **Layout and controls** are settled on a mock-up the owner approves before any code (below).
