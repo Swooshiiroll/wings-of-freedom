@@ -31,7 +31,7 @@ a short ladder of the fits that plane really had.
 - **The same screen everywhere** (owner): the hangar, the base shop (landing mid-run) and
   training's setup. Training fits anything free, as today.
 - **Layout and controls** are settled on a mock-up the owner approves before any code (below).
-  Proposed for the mock-up: the profile across the top; the parts down the left; the selected
+  As the approved mock-up (owner, 2026-12-06): the profile across the top; the parts down the left; the selected
   part's ladder on the right, one fit a line with its price or OWNED or FITTED; the chosen fit's
   details under them. Up and down move through a list, left and right between the parts and the
   ladder; Enter buys (two presses, as today) or fits an owned one; Esc goes back to the plane list.
@@ -118,4 +118,5 @@ everyone's.
 
 ## Open questions
 
-- Settled in the mock-up: the screen's layout and controls.
+- None. The mock-up (https://claude.ai/artifact/QDm59ft9j3C63qaS7FCtY5) was approved by the owner on
+  2026-12-06 ("Mockup is good"), settling the layout and controls.
