@@ -28,8 +28,8 @@ from it: all art, sound and code are original.
 - **Height** shows as the gap between a plane and its shadow on the ground. Each plane climbs to
   **its own real ceiling**, up to the game's **65,000 ft** (#259; about 2 minutes of climbing per
   30,000 ft for a fighter). Everything is sized by how far
-  below or above you it is, down to a **quarter size** for the ground from the top (owner,
-  2026-11-27).
+  below or above you it is, down to a **quarter size** for the ground from 30,000 ft (owner,
+  2026-11-27) and a tenth from 65,000 ft.
 
 ## Flying
 

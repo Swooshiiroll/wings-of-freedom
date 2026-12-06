@@ -215,8 +215,9 @@ The simulation runs at a fixed **60 ticks per second**.
     recovering and you don't stall again.
 - **Ceiling:** each plane has its own, its real service ceiling, never above the game's
   **65,000 ft (1300 u)** (#259). From 80% of it (`flight.climb_fade_from`) a climb gains less and
-  less height, and none at the ceiling. At its ceiling the plane can't climb any further, and the
-  nose is pushed back to level (design/planes.md, Height).
+  less height, so a climb never quite reaches it: a plane held nose-up there bleeds speed toward
+  a stall (owner, 2026-12-05). A plane placed at its ceiling can't climb, and the nose is pushed
+  back to level (design/planes.md, Height).
 - **A run starts** in the air near the middle of the south edge, heading north at **160 u**
   (8,000 ft; owner, 2026-11-27) and **110 u/s**, with **80%** throttle.
 - **The ground:** touching it is a crash, and the run ends.
@@ -814,7 +815,8 @@ input commands, so tests can replay scripted flights.
   - stall below 55 u/s drops the nose;
   - the ceiling holds, and a climb fades out from 80% of a plane's ceiling (#259);
   - a fighter climbs 30,000 ft in about 2 minutes, a bomber longer;
-  - sizes by depth: a quarter for the ground from the top, up to 1.5x above.
+  - sizes by depth: a quarter for the ground from 30,000 ft and a tenth from 65,000 ft, up to
+    1.5x above.
 - **Fuel:**
   - burn follows the throttle;
   - an empty tank glides, hands off, without stalling;

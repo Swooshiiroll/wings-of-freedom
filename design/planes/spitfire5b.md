@@ -247,7 +247,7 @@ values beside it.
 | `engine_hp`, `wing_hp`, `fuselage_hp`, `tail_hp` | 40, 40, 60, 30 | | the same | as the other fighters (`planes.md`, Damage) |
 | `model` | a new `ModelId` (dispatch 2) | | `Spitfire` | |
 | `size` | **1.0** | | 1.0 | the owner, 2026-12-04 |
-| `ceiling_ft` | 0 (the game's 30,000 ft) | | 0 | real 37,500 ft [3a] |
+| `ceiling_ft` | 0 (was the game's 30,000 ft; its own since #259) | | 0 | real 37,500 ft [3a] |
 | flaps | factory (`factory_flaps`) | **Factory** | factory | split flaps, as the Mk I [6] |
 
 **The guns, as four entries** (the owner's rule: at most four entries; more guns become entries

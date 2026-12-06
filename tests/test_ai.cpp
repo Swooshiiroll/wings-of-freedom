@@ -864,7 +864,7 @@ TEST_CASE("Chased in a dogfight, enemies don't climb away") {
             const Fight f = dogfight(style, Fly::Chase, seed, 90.0f);
             CAPTURE(static_cast<int>(style));
             CAPTURE(seed);
-            CHECK(f.top < 200.0f + 220.0f); // from 200 u: never off toward the 600 u ceiling
+            CHECK(f.top < 200.0f + 220.0f); // from 200 u: never off toward the ceiling
         }
     }
 }

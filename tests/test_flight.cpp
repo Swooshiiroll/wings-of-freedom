@@ -175,7 +175,7 @@ TEST_CASE("With the engine stopped the plane has no thrust and comes down") {
     CHECK(thrust(aero_of(p), 100.0f, 0.0f) == doctest::Approx(0.0f));
 }
 
-TEST_CASE("The plane can't climb above the ceiling, and the nose is pushed back to level") {
+TEST_CASE("A plane placed at its ceiling can't climb, and the nose is pushed back to level") {
     const FlightParams p;
     Body b = airborne(150.0f, 1.0f);
     b.z = p.ceiling_u;

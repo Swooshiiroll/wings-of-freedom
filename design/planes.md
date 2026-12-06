@@ -344,7 +344,8 @@ Their game values (from the scale):
 
 - **Hit size and HP:** the Bf 110C by its area against the P-36A (owner, C1): `size` **1.4**, each
   wing 56, fuselage 84, tail 42 (a fighter's times 1.4), each engine a fighter's 40; the Ju 87D a
-  fighter's 1.0 and 40, 40, 60, 30 (C2). The game's ceiling for both.
+  fighter's 1.0 and 40, 40, 60, 30 (C2). Each its own real ceiling since #259 (Each plane's
+  ceiling, below).
 - **Guns as entries** (the owner's rule for more guns than entries, #250): the Bf 110C's four MG 17s
   as two pairs (2,400 rounds/min, 2,000 rounds, ±0.4 u) and its MG FF as one pair (1,060 rounds/min,
   360 rounds); the rear guns `Mount::Dorsal`, silent until the REAR GUNNER upgrade (the main
@@ -652,8 +653,18 @@ The owner's answers (2026-12-04):
     (start, `flight.climb_fade_from`)** of the plane's ceiling to nothing at the ceiling. The
     speed a climb costs doesn't fade, so a plane nosing up near its ceiling bleeds speed and
     barely rises, as real planes did.
-  - **At its ceiling** the plane can't climb any further, and the nose is pushed back to level.
+  - **The fade does the work near the top** (owner, 2026-12-05). A climb closes in on the
+    ceiling more and more slowly and never quite reaches it, so a plane held nose-up there bleeds
+    speed toward a stall, as real planes mushed near their ceiling. Only a plane placed at its
+    ceiling (by `--height` or a spawn) meets the old rule: it can't climb, and the nose is pushed
+    back to level.
   - Dives and level flight are unchanged.
+  - **Enemies follow the same rule** (owner, 2026-12-05: left as it is). One chasing you above its
+    own ceiling noses up into its fade and loses speed; a high enough player is safe from it.
+  - **Known simplifications:** the aim and lead predictions (enemy pilots, gunners, flak,
+    auto-targeting), a bomb's release speed and a falling plane's arc use the full climb rate,
+    not the faded one. They differ only within the top fifth of a plane's ceiling, where rounds
+    fly well under a second and flak scatter is far bigger than the error.
 - **The ground and planes look as before at every height.** The ground is a quarter size at
   30,000 ft (`look.zoom_at_ceiling`) and goes on shrinking to a tenth at 65,000 ft
   (`look.zoom_at_top`). The height these sizes are measured from is its own value
@@ -664,9 +675,10 @@ The owner's answers (2026-12-04):
   of every climb and dive becomes height (`flight.height_share`). The P-26A and He 51 climb about
   30,000 ft in 2 minutes, the bombers in 3.5 to 4.5, until their climb starts to fade near their
   own ceiling (#259). A full-speed pull-up gains about
-  2,000 ft, and a full dive from the top takes about 12 s. Speeds, turning, aim bands and the
-  altimeter are unchanged; bombs leave with the plane's real up or down speed, and guns still fire
-  where the nose points.
+  2,000 ft, and a full dive from 30,000 ft takes about 12 s. Speeds, turning and aim bands are
+  unchanged by the height share; bombs leave with the plane's real up or down speed, and guns
+  still fire where the nose points. (The altimeter reads the real height, and since #259 it has a
+  third needle: `dashboard.md`.)
 - **Depth** (owner, 2026-11-27): everything in the air is sized by how far below or above your
   plane it is, like perspective. Your height is full size; below you things shrink, down to the
   ground's size; above you they grow, up to **1.5×** at 30,000 ft above (`look.zoom_height_u`).

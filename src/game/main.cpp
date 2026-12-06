@@ -486,7 +486,7 @@ struct Screen {
     ViewFit world{}; // the play area's
     SDL_Texture* play = nullptr;
     // The zoomed-out ground is drawn here at full size first (4 times the view, for a quarter size
-    // from the ceiling), then shrunk smoothly into the view, by halves below half size.
+    // from 30,000 ft), then shrunk smoothly into the view, by halves below half size.
     SDL_Texture* ground = nullptr;
     SDL_Texture* ground_half = nullptr;
     int ground_w = 0;

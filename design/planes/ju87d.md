@@ -165,7 +165,7 @@ would need a new outer panel.
 | Top speed | **410 km/h (255 mph) at 4,100 m** [1]; 255 mph at 12,600 ft (3,840 m) [3]; 408 km/h [4][5]; 255 mph at 13,780 ft [13]; D-3 at climb power 367 km/h at sea level, 389 at 2,000 m, 422 at 6,000 m [6] (a game's figures); D-8 400 km/h [2] | [1][3][4][5][6][13] |
 | Cruise | 319 km/h (198 mph) at 5,100 m [1]; 320 km/h at 5,090 m [3] | [1][3] |
 | Climb | **sources disagree, and few give the load:** 8 m/s (1,575 ft/min) at sea level, 7 m/s at 3,000 m (D-3 at 4,835 kg [6], a game's figure); 1,180 ft/min [13] (load not given); 4,115 m (13,500 ft) in 10 min, about 1,350 ft/min on average [5]; 5,000 m (16,400 ft) in 20 min, about 820 ft/min on average [1] (likely at full load); the D-8 250 m/min (820 ft/min) [2] | [1][2][5][6][13] |
-| Ceiling | 7,300 m (24,000 ft) [1]; 7,320 m [4][5]; 7,000 m [6]. The game's is 30,000 ft for every plane (`planes.md`) | [1][4][5][6] |
+| Ceiling | 7,300 m (24,000 ft) [1]; 7,320 m [4][5]; 7,000 m [6]. Since #259 the game uses each plane's own ceiling (it was 30,000 ft for every plane) (`planes.md`) | [1][4][5][6] |
 | Stall | **no primary figure found:** stall 137-176 km/h IAS clean, 123-155 km/h IAS with flaps and gear for landing, by weight (85-109 and 76-96 mph) [6]; landing 125-145 km/h [6] (a game's figures, from manuals it doesn't name) | [6] |
 | Fuel and endurance | 800 L internal (780 L usable) with the D's new wing tanks: **2 h 15 min** in Rechlin's tests; 4 h with two 300 L drop tanks [1]; 3.4 h at 3,000 m and 300 km/h IAS [6] | [1][6] |
 | Range | 1,535 km (954 mi) at 5,100 m, the most [1][3]; 1,000 km (620 mi) with the bomb load [4][5] | [1][3][4][5] |
@@ -319,7 +319,7 @@ Scaled values use `PlaneScale` (`planes.md`, The scale).
 | `bomb_lb`, `bombs` | | **1,102, 1** (one SC 500) | Bombs above; the mixed load is an open question | blast 44.5 u, 89 damage |
 | HP | | engine 40, each wing 40, fuselage 60, tail 30 (as the other fighters); the rear gunner 3 wounds once bought | the brief: HP as the fighters | |
 | `size` | | **1.2 (est.)** | its model is 34.8 x 28.1 u against the P-36A's 29 x 22 u (size 1.0): the square root of the area ratio is 1.24; the owner kept the Hurricane at 1.0 where the same rule gave 1.08 | |
-| `ceiling_ft` | | 0 | the game's 30,000 ft (its real 24,000 ft is an open question) | |
+| `ceiling_ft` | | 0 | its real 24,000 ft since #259 (it was the game's 30,000 ft) | |
 | `model` | | a new `ModelId` (Ju87) | | |
 | Flaps | | **Factory** | the Junkers double wing [1]: `ju87d` joins `factory_flaps()` | |
 

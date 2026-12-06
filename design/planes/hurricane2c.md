@@ -216,7 +216,7 @@ fighter-bomber with its racks and tanks (they are the bombs and fuel upgrades).
 | Top speed | **sources disagree:** **about 327 mph at 20,000 ft** (RAE chart, 7,560 lb [2]); 339 mph at 22,000 ft and 319 at 13,500 (data sheet, mean weight [1]); 340 mph at 21,000 ft (Jane's [4]); 327 mph at 18,000 ft [7]. A&AEE measured the IIB Z3564 (12 Brownings) at 330 mph at 20,800 ft [8], and RAE notes the 12-gun aircraft is "about 3-4 mph faster" than the IIc [2]: about 326-327 for the IIc. The data sheets run high: the IIB's card says 342 [9a] where the trial gave 330 | [1][2][4][7][8] |
 | Low down | about 260 mph at sea level on +9 lb, about 272 with +12 lb (RAE chart [2]) | [2] |
 | Climb | **about 2,490 ft/min at sea level**, about 2,400 at 9,500 ft (RAE charts, 7,560 lb [2][3]); 2,780 ft/min (Jane's [4]); 20,000 ft in 9.1 min at maximum weight [1], about 9.2 min (RAE [3]); 15,000 ft in 6 min [7]; the IIB 2,710 ft/min at 7,397 lb [8] | [1][2][3][4][7][8] |
-| Ceiling | 35,600 ft at maximum weight, 35,900 at mean [1]; 36,000 ft [4]. The game's is 30,000 ft for every plane | [1][4] |
+| Ceiling | 35,600 ft at maximum weight, 35,900 at mean [1]; 36,000 ft [4]. Since #259 the game uses each plane's own ceiling (it was 30,000 ft for every plane) | [1][4] |
 | Stall | **80-90 mph flaps and wheels up, 60-75 down**, over 7,600-9,200 lb, for all the Hurricane IIs (pilot's notes [12]); at the IIc's 7,290-7,640 lb that is **78-80 mph clean (est.)** (stall goes with the square root of weight) | [12] |
 | Landing | approach 95-105 mph with power, 105-115 gliding [12]; landing run 605 yd over 50 ft [1] | [1][12] |
 | Fuel and range | 97 gal internal, 29 gal allowance, **range 460 mi** at the most economical 212 mph at 20,000 ft [1]; 600 mi (Jane's [4]); 460 mi [16]; drop tanks 2 x 44 or 45 gal, or 2 x 90 gal [12] | [1][4][12][16] |
@@ -281,7 +281,7 @@ approve. Scaled values use `PlaneScale` (`planes.md`, The scale).
 | `bomb_lb`, `bombs` | | 0, 0 | [1] | the bombs are an upgrade |
 | HP | | engine 40, wings 40, fuselage 60, tail 30 | the other fighters' split (`planes.md`, Damage) | |
 | `size` | | **1.0** | the owner, 2026-12-04 (the area rule would give 1.09 at 30.8 x 24.5 u) | |
-| `ceiling_ft` | | 0 | the game's 30,000 ft | |
+| `ceiling_ft` | | 0 | was the game's 30,000 ft; its own since #259 | |
 | `model` | | a new `ModelId` (Hurricane2c) | the Mk I's builder with the longer nose and spinner, the cannon and the new paint could be shared | |
 | Flaps | | **Factory** | split flaps, as the Mk I: `hurricane2c` joins `factory_flaps()` | |
 

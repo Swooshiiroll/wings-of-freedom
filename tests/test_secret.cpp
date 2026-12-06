@@ -12,6 +12,7 @@
 #include "core/planes.hpp"
 #include "core/score.hpp"
 #include "core/settings.hpp"
+#include "core/tuning.hpp"
 #include "core/upgrades.hpp"
 #include "core/view_xf.hpp"
 #include "core/world.hpp"
@@ -198,8 +199,27 @@ TEST_CASE("Training can fly it, takes no upgrades for it and never saves it") {
     CHECK(read.range.plane == -1);
 }
 
+TEST_CASE("The default tuning keeps every size as it was: the zoom is measured from 30,000 ft") {
+    // What the view is given (main.cpp: ground_zoom and make_view): look.zoom_height_u, not the
+    // ceiling, as the height the ground is a quarter at (#259).
+    const Tuning t;
+    const auto zoom = [&](float z) {
+        return ground_zoom(z, t.look.zoom_height_u, t.look.zoom_at_ceiling,
+                           t.rules.flight.ceiling_u, t.look.zoom_at_top);
+    };
+    CHECK(t.look.zoom_height_u == doctest::Approx(600.0f));
+    CHECK(t.rules.flight.ceiling_u == doctest::Approx(1300.0f));
+    CHECK(zoom(0.0f) == doctest::Approx(1.0f));
+    CHECK(zoom(600.0f) == doctest::Approx(0.25f)); // 30,000 ft: a quarter, as before
+    CHECK(zoom(1300.0f) == doctest::Approx(0.1f)); // 65,000 ft: a tenth, as the F-22 saw it
+    // And a plane 30,000 ft above you is drawn its biggest, 1.5x.
+    CHECK(depth_scale(700.0f, 100.0f, t.look.zoom_height_u, t.look.zoom_at_ceiling,
+                      t.rules.flight.ceiling_u, t.look.zoom_at_top) == doctest::Approx(kMaxGrowth));
+    CHECK(kMaxGrowth == doctest::Approx(1.5f));
+}
+
 TEST_CASE("Above 30,000 ft the ground goes on shrinking, to a tenth at the 65,000 ft ceiling") {
-    // As before, up to the ceiling.
+    // Up to 30,000 ft, as before.
     CHECK(ground_zoom(0.0f, 600.0f, 0.25f, 1300.0f, 0.1f) == doctest::Approx(1.0f));
     CHECK(ground_zoom(300.0f, 600.0f, 0.25f, 1300.0f, 0.1f) == doctest::Approx(0.625f));
     CHECK(ground_zoom(600.0f, 600.0f, 0.25f, 1300.0f, 0.1f) == doctest::Approx(0.25f));

@@ -30,9 +30,9 @@ guessing, edit only your files, never run git or `gh`, and end with the report i
   `core/tuning.hpp`; keys in `tuning.cpp`). The dashboard's `look.*` keys are `wof-dashboard`'s.
   A changed default or key bumps `kTuningFormat` (root CLAUDE.md, tuning rule).
 - `tools/damage-art/` and `assets/damage/`: the cockpit damage art.
-- How the script-drawn dashboard parts look: `tools/dashboard-art/lamps.ps1` and `runway.ps1`
-  (status lamps, the SOS bulb, the runway timer dial, the broken-bar overlay), and the PNGs they
-  write.
+- How the script-drawn dashboard parts look: `tools/dashboard-art/lamps.ps1`, `runway.ps1` and
+  `altimeter.ps1` (status lamps, the SOS bulb, the runway timer dial, the broken-bar overlay, the
+  altimeter's third needle and imperial 0-9 face), and the PNGs they write.
   - **Draw them in the dashboard's own colours**, to the sizes and places `wof-dashboard` sets in
     `layout.txt`.
   - **Never change the layout yourself.** A part that needs a different size goes back as a
