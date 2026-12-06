@@ -16,6 +16,9 @@ a short ladder of the fits that plane really had.
   the plane's upgrade column becomes this screen.
 - **No pictures of the plane** (owner, 2026-12-06: "Drop the images"): the screen is its name and figures, its parts and their fits.
 - **Its parts listed**, and the selected part's **ladder of fits**.
+- **The right panel follows the cursor** (owner, 2026-12-06): it always shows the highlighted
+  part's ladder, so moving up and down the parts previews each part's fits; Right steps into it.
+  The screen opens on the engine.
 - **Each fit shows** (owner): its real name and year (`MERLIN XII (SPITFIRE II)`, 1940); what it
   improves over the fit before it, in numbers (+15 mph, +300 ft/min, damage a second 250 → 310); its
   price, and whether it's owned or fitted; and **why it came in: what it fixed or bettered on the
