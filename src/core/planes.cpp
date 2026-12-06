@@ -32,7 +32,11 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      40.0f,
      60.0f,
      30.0f,
-     ModelId::P26},
+     ModelId::P26,
+     0.0f,
+     1.0f,
+     0.0f,
+     27400.0f}, // its service ceiling, ft: a pick to confirm (#259)
     // Heinkel He 51B, German fighter, 1935 (biplane): two 7.92 mm MG 17s.
     {"he51b",
      "Heinkel He 51B",
@@ -55,7 +59,11 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      40.0f,
      60.0f,
      30.0f,
-     ModelId::He51},
+     ModelId::He51,
+     0.0f,
+     1.0f,
+     0.0f,
+     25300.0f}, // its service ceiling, ft: a pick to confirm (#259)
     // Martin B-10B, US bomber, 1935: three .30s (nose, dorsal, ventral).
     {"b10b",
      "Martin B-10B",
@@ -82,7 +90,8 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      ModelId::B10,
      193.0f,
      2.0f,
-     15000.0f},
+     15000.0f,
+     24200.0f}, // its service ceiling, ft: a pick to confirm (#259)
     // Heinkel He 111B-2, German bomber, 1937: three 7.92 mm MG 15s.
     {"he111b",
      "Heinkel He 111B-2",
@@ -109,7 +118,8 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      ModelId::He111,
      229.0f,
      2.0f,
-     15000.0f},
+     15000.0f,
+     22965.0f}, // its service ceiling, ft: a pick to confirm (#259)
     // Boeing P-12E, US fighter, 1931 (biplane): two .30s. 244 lb of bombs.
     {"p12e",
      "Boeing P-12E",
@@ -132,7 +142,11 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      40.0f,
      60.0f,
      30.0f,
-     ModelId::P12},
+     ModelId::P12,
+     0.0f,
+     1.0f,
+     0.0f,
+     26300.0f}, // its service ceiling, ft: a pick to confirm (#259)
     // Arado Ar 65E, German fighter, 1933 (biplane): two 7.92 mm MG 17s, no bombs.
     {"ar65",
      "Arado Ar 65E",
@@ -155,7 +169,11 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      40.0f,
      60.0f,
      30.0f,
-     ModelId::Ar65},
+     ModelId::Ar65,
+     0.0f,
+     1.0f,
+     0.0f,
+     24935.0f}, // its service ceiling, ft: a pick to confirm (#259)
     // Curtiss P-36A Hawk, US fighter, 1938: one .30 and one .50, no bombs.
     {"p36a",
      "Curtiss P-36A",
@@ -178,7 +196,11 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      40.0f,
      60.0f,
      30.0f,
-     ModelId::P36},
+     ModelId::P36,
+     0.0f,
+     1.0f,
+     0.0f,
+     32700.0f}, // its service ceiling, ft: a pick to confirm (#259)
     // Messerschmitt Bf 109B-1, German fighter, 1937: two 7.92 mm MG 17s, no bombs.
     {"bf109b",
      "Messerschmitt Bf 109B",
@@ -201,7 +223,11 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      40.0f,
      60.0f,
      30.0f,
-     ModelId::Bf109},
+     ModelId::Bf109,
+     0.0f,
+     1.0f,
+     0.0f,
+     26575.0f}, // its service ceiling, ft: a pick to confirm (#259)
     // Keystone B-6A, US bomber, 1931 (biplane): three .30s; the first raids' US bomber.
     {"b6a",
      "Keystone B-6A",
@@ -228,7 +254,8 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      ModelId::B6,
      103.0f,
      2.0f,
-     12000.0f},
+     12000.0f,
+     14100.0f}, // its service ceiling, ft: a pick to confirm (#259)
     // Dornier Do 23G, German bomber, 1934: three MG 15s; the first raids' German bomber.
     {"do23g",
      "Dornier Do 23G",
@@ -255,7 +282,8 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      ModelId::Do23,
      130.0f,
      2.0f,
-     12000.0f},
+     12000.0f,
+     13800.0f}, // its service ceiling, ft: a pick to confirm (#259)
     // Lockheed Martin F-22A Raptor, US, 2005: the secret plane. One M61A2 20 mm cannon, twin
     // engines side by side in the fuselage, twice a fighter's HP (owner, 2026-11-30).
     {"f22",
@@ -309,7 +337,11 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      40.0f,
      60.0f,
      30.0f,
-     ModelId::Fury},
+     ModelId::Fury,
+     0.0f,
+     1.0f,
+     0.0f,
+     28000.0f}, // its service ceiling, ft: a pick to confirm (#259)
     // Gloster Gauntlet II, UK fighter, 1936 (biplane): two Vickers .303s in the fuselage sides,
     // no bombs, no flaps (design/planes/gauntlet2.md).
     {"gauntlet2",
@@ -333,7 +365,11 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      40.0f,
      60.0f,
      30.0f,
-     ModelId::Gauntlet},
+     ModelId::Gauntlet,
+     0.0f,
+     1.0f,
+     0.0f,
+     33500.0f}, // its service ceiling, ft: a pick to confirm (#259)
     // Gloster Gladiator I, UK fighter, 1937 (biplane), as No. 72 Squadron got its first: two
     // Vickers .303s in the fuselage sides and a Lewis under each lower wing with one 97-round
     // drum; flaps from the factory (design/planes/gladiator1.md).
@@ -360,7 +396,11 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      40.0f,
      60.0f,
      30.0f,
-     ModelId::Gladiator},
+     ModelId::Gladiator,
+     0.0f,
+     1.0f,
+     0.0f,
+     32800.0f}, // its service ceiling, ft: a pick to confirm (#259)
     // Hawker Hurricane I, UK fighter, 1938, as flown in 1940 (metal wings, the Rotol
     // constant-speed propeller): eight Browning .303s in the wings as four pairs, each pair twice
     // one gun's 1,150 rounds a minute and 334 rounds; no bombs; flaps from the factory
@@ -388,7 +428,11 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      40.0f,
      60.0f,
      30.0f,
-     ModelId::Hurricane},
+     ModelId::Hurricane,
+     0.0f,
+     1.0f,
+     0.0f,
+     33500.0f}, // its service ceiling, ft: a pick to confirm (#259)
     // Supermarine Spitfire I, UK fighter, 1939, as flown in early 1940 (Merlin III, a
     // constant-speed propeller, 87 octane, no back armour): eight Browning .303s as four pairs,
     // each pair twice one gun's 1,150 rounds a minute and 300 rounds, the inner pairs first; no
@@ -416,7 +460,11 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      40.0f,
      60.0f,
      30.0f,
-     ModelId::Spitfire},
+     ModelId::Spitfire,
+     0.0f,
+     1.0f,
+     0.0f,
+     34700.0f}, // its service ceiling, ft: a pick to confirm (#259)
     // Handley Page Heyford IA, UK bomber, 1933 (biplane): three Lewis .303s at 700 rounds a minute
     // in the nose, dorsal and ventral "dustbin" places, six 97-round drums each (est.); ten 250 lb
     // bombs; the early bombers' toughness (design/planes/heyford.md, owner 2026-12-04).
@@ -445,7 +493,8 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      ModelId::Heyford,
      115.0f,
      2.0f,
-     12000.0f},
+     12000.0f,
+     21000.0f}, // its service ceiling, ft: a pick to confirm (#259)
     // Bristol Blenheim I, UK bomber, 1937: one gunner, a Vickers K at 950 rounds a minute in the
     // dorsal turret; the pilot's fixed Browning in the port wing is carried as data only (raiders
     // never fire fixed guns); four 250 lb bombs (design/planes/blenheim1.md, owner 2026-12-04).
@@ -473,7 +522,8 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      ModelId::Blenheim,
      200.0f,
      2.0f,
-     15000.0f},
+     15000.0f,
+     27280.0f}, // its service ceiling, ft: a pick to confirm (#259)
     // Messerschmitt Bf 109E-3, German fighter, 1939 (the hangar's 1931-39 page), as flown in the
     // summer of 1940 (DB 601A, no armour plate): two synchronised 7.92 mm MG 17s over the engine,
     // 1,000 rounds each, and a 20 mm MG FF in each wing with its 60-round drum; no bombs; flaps
@@ -501,7 +551,11 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      40.0f,
      60.0f,
      30.0f,
-     ModelId::Bf109E},
+     ModelId::Bf109E,
+     0.0f,
+     1.0f,
+     0.0f,
+     34100.0f}, // its service ceiling, ft: a pick to confirm (#259)
     // Messerschmitt Bf 109F-4, German fighter, 1941, as delivered in 1941 (DB 601E held to 1.3 ata;
     // the 1942 full rating is its engine upgrade): a 20 mm MG 151/20 through the propeller hub,
     // 200 rounds, and two synchronised MG 17s, 500 rounds each; no bombs; flaps from the factory
@@ -528,7 +582,11 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      40.0f,
      60.0f,
      30.0f,
-     ModelId::Bf109F},
+     ModelId::Bf109F,
+     0.0f,
+     1.0f,
+     0.0f,
+     38060.0f}, // its service ceiling, ft: a pick to confirm (#259)
     // Focke-Wulf Fw 190A-3, German fighter, 1942, de-rated as measured in mid-1942 (full power is
     // its engine upgrade): six guns in four entries, each gun type at its own rate and rounds: the
     // two synchronised MG 17s as a pair (900 rounds each), the two MG 151/20s in the wing roots as
@@ -557,7 +615,11 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      40.0f,
      60.0f,
      30.0f,
-     ModelId::Fw190},
+     ModelId::Fw190,
+     0.0f,
+     1.0f,
+     0.0f,
+     34450.0f}, // its service ceiling, ft: a pick to confirm (#259)
     // Germany's fighters of 1940-42, the second batch (#246, design/planes/<id>.md, owner
     // 2026-12-04).
     // Messerschmitt Bf 110C, German twin fighter, 1940, as the C-4 of summer 1940 without its crew
@@ -593,7 +655,7 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      0.0f,
      1.4f,
      0.0f,
-     0.0f,
+     32810.0f, // its service ceiling, ft: a pick to confirm (#259)
      false,
      false,
      PanelKind::PreWar,
@@ -604,7 +666,7 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
     // Junkers Ju 87D-1, German attack plane, 1942, flown as a fighter: an MG 17 in each wing at
     // 1,200 rounds a minute, 1,000 rounds each (est.); the radio operator's MG 81Z twin gun aft,
     // 3,000 rounds a minute for the pair, 2,000 rounds; one SC 500 (500 kg); flaps from the
-    // factory; a fighter's hit size and HP; the game's ceiling.
+    // factory; a fighter's hit size and HP; its real ceiling (#259).
     {"ju87d",
      "Junkers Ju 87D",
      Nation::Germany,
@@ -631,7 +693,7 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      0.0f,
      1.0f,
      0.0f,
-     0.0f,
+     24000.0f, // its service ceiling, ft: a pick to confirm (#259)
      false,
      false,
      PanelKind::PreWar,
@@ -668,7 +730,11 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      40.0f,
      60.0f,
      30.0f,
-     ModelId::P40},
+     ModelId::P40,
+     0.0f,
+     1.0f,
+     0.0f,
+     32400.0f}, // its service ceiling, ft: a pick to confirm (#259)
     // Curtiss P-40E Warhawk, US fighter, 1941: six .50s in the wings, 235 rounds each at 800 a
     // minute, as each wing's inner pair and its outer gun; no bombs. Its armour came from the
     // factory too.
@@ -695,7 +761,11 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      40.0f,
      60.0f,
      30.0f,
-     ModelId::P40E},
+     ModelId::P40E,
+     0.0f,
+     1.0f,
+     0.0f,
+     30000.0f}, // its service ceiling, ft: a pick to confirm (#259)
     // Grumman F4F-4 Wildcat, US Navy fighter, 1942, flown from the land base like every fighter
     // until naval missions: six .50s in the outer wings, 240 rounds each at 800 a minute, as each
     // wing's inner pair and its outer gun; no bombs. Its armour came from the factory too.
@@ -722,7 +792,11 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      40.0f,
      60.0f,
      30.0f,
-     ModelId::Wildcat},
+     ModelId::Wildcat,
+     0.0f,
+     1.0f,
+     0.0f,
+     34000.0f}, // its service ceiling, ft: a pick to confirm (#259)
     // Lockheed P-38F Lightning, US twin-engined fighter, 1942, the P-38F-1 standard: one 20 mm
     // Hispano (150 rounds, 650 a minute) and four .50s (500 rounds each, 850 a minute) as two
     // pairs, all in the nose; no bombs. Hit size and HP by area (owner, C1): 1.35 times a fighter's
@@ -751,7 +825,9 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      40.5f,
      ModelId::P38,
      0.0f,
-     1.35f},
+     1.35f,
+     0.0f,
+     39000.0f}, // its service ceiling, ft: a pick to confirm (#259)
     // The UK's fighters of 1940-42 (#246, design/planes/<id>.md, owner 2026-12-04).
     // Bristol Beaufighter IF, UK twin fighter, 1940, the day fighter without radar: four 20 mm
     // Hispanos in the nose with their 60-round drums (two pairs), six Brownings in the wings, four
@@ -782,7 +858,9 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      45.0f,
      ModelId::Beaufighter,
      0.0f,
-     1.5f},
+     1.5f,
+     0.0f,
+     28900.0f}, // its service ceiling, ft: a pick to confirm (#259)
     // Hawker Hurricane IIc, UK fighter, 1941, as its data sheet of August 1941 has it (Merlin XX):
     // four 20 mm Hispanos in the wings, one an entry, 90 rounds each; no bombs; flaps from the
     // factory.
@@ -809,7 +887,11 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      40.0f,
      60.0f,
      30.0f,
-     ModelId::Hurricane2c},
+     ModelId::Hurricane2c,
+     0.0f,
+     1.0f,
+     0.0f,
+     35600.0f}, // its service ceiling, ft: a pick to confirm (#259)
     // Supermarine Spitfire Vb, UK fighter, 1941, as A&AEE tried W3134 (Merlin 45, +9 lb): the B
     // wing's two 20 mm Hispanos with their 60-round drums and four Brownings as two pairs, 350
     // rounds a gun; no bombs; flaps from the factory.
@@ -836,7 +918,11 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      40.0f,
      60.0f,
      30.0f,
-     ModelId::Spitfire5b},
+     ModelId::Spitfire5b,
+     0.0f,
+     1.0f,
+     0.0f,
+     37500.0f}, // its service ceiling, ft: a pick to confirm (#259)
 }};
 
 // The lines (design/aircraft_roster.md), in order of the year each plane entered service.

@@ -26,7 +26,7 @@ struct IntKey {
 };
 
 // Every value, in the file's order. The int ranges match validate(GroundParams&).
-constexpr std::array<FloatKey, 213> kFloats = {{
+constexpr std::array<FloatKey, 215> kFloats = {{
     {"Camera: how far ahead it looks (u), and how fast that swings round after a turn (per s)",
      "camera.lead_u", [](Tuning& t) -> float& { return t.camera.lead_u; }, 0.0f, 400.0f},
     {nullptr, "camera.lead_ease", [](Tuning& t) -> float& { return t.camera.lead_ease; }, 0.1f,
@@ -62,6 +62,8 @@ constexpr std::array<FloatKey, 213> kFloats = {{
      [](Tuning& t) -> float& { return t.rules.flight.stall_control; }, 0.0f, 1.0f},
     {nullptr, "flight.ceiling_u", [](Tuning& t) -> float& { return t.rules.flight.ceiling_u; },
      1.0f, 2000.0f},
+    {nullptr, "flight.climb_fade_from",
+     [](Tuning& t) -> float& { return t.rules.flight.climb_fade_from; }, 0.1f, 1.0f},
     {nullptr, "flight.height_share",
      [](Tuning& t) -> float& { return t.rules.flight.height_share; }, 0.05f, 2.0f},
     {nullptr, "flight.idle_burn", [](Tuning& t) -> float& { return t.rules.flight.idle_burn; },
@@ -171,10 +173,13 @@ constexpr std::array<FloatKey, 213> kFloats = {{
      [](Tuning& t) -> float& { return t.rules.targets.drone_speed_u_s; }, 0.0f, 600.0f},
     {nullptr, "targets.ground_radius_u",
      [](Tuning& t) -> float& { return t.rules.targets.ground_radius_u; }, 1.0f, 200.0f},
-    {"Looks: how long a bomb's scorch mark takes to fade (s); the ground's zoom at the ceiling",
+    {"Looks: how long a bomb's scorch mark takes to fade (s); the ground's zoom at 30,000 ft "
+     "(look.zoom_height_u) and at the top",
      "look.scorch_fade_s", [](Tuning& t) -> float& { return t.look.scorch_fade_s; }, 0.1f, 3600.0f},
     {nullptr, "look.zoom_at_ceiling", [](Tuning& t) -> float& { return t.look.zoom_at_ceiling; },
      0.1f, 1.0f},
+    {nullptr, "look.zoom_height_u", [](Tuning& t) -> float& { return t.look.zoom_height_u; }, 1.0f,
+     2000.0f},
     {nullptr, "look.zoom_at_top", [](Tuning& t) -> float& { return t.look.zoom_at_top; }, 0.1f,
      1.0f},
     {"The dashboard's needle wag: the sway's width at a needle's tip flat out (pixels) and its "

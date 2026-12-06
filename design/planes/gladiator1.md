@@ -180,7 +180,7 @@ climb 0.00636 u/s per ft/min, tank 266.67 s per hour). The game column is empty:
 | HP | | | engine 40, each wing 40, fuselage 60, tail 30 (as the other fighters) | |
 | `model` | | | a new `ModelId::Gladiator` (dispatch 2) | |
 | `size` | | span 32 ft 3 in | **1.0** (as every single-seat fighter; it is 24.8 u across, the P-36A's model 29 u, the Bf 109B's 25 u) | |
-| `ceiling_ft` | | 32,800-33,000 ft | 0 (the game's 30,000 ft) | |
+| `ceiling_ft` | | 32,800-33,000 ft | 0 (was the game's 30,000 ft; its own since #259) | |
 | `cruise_mph`, `raid_top_ft` | | 210 mph cruise [1] | 0 (fighter) | |
 
 - **Turn (est.):** no source gives a sustained turn time. 13 s is the He 51B's estimate: a biplane

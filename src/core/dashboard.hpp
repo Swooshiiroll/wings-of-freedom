@@ -25,9 +25,12 @@ inline constexpr int kPanelH = 80;
 
 // Needle angles in degrees, 0 straight up, clockwise.
 [[nodiscard]] float airspeed_angle(float mph, UnitSystem units) noexcept; // 600 mph / 1,000 km/h
+// The altimeter is a three-pointer (owner, 2026-12-05, #259), in feet, or metres in metric, on a
+// 0-9 face.
 struct AltimeterAngles {
-    float thousands = 0.0f; // once round: 30,000 ft or 10,000 m
-    float hundreds = 0.0f;  // once round: 1,000 ft or 1,000 m
+    float hundreds = 0.0f;      // the long needle: once round per 1,000
+    float thousands = 0.0f;     // the short needle: once round per 10,000
+    float ten_thousands = 0.0f; // the small third needle: once round per 100,000
 };
 [[nodiscard]] AltimeterAngles altimeter_angles(float height_u, UnitSystem units) noexcept;
 [[nodiscard]] float turn_angle(float turn_deg_s) noexcept; // 120°/s is full needle

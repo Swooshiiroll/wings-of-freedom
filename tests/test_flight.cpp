@@ -1,9 +1,11 @@
 #include "core/flight.hpp"
 #include "core/planes.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <string>
+#include <utility>
 
 #include "core/waves.hpp"
 #include "core/world.hpp"
@@ -173,13 +175,63 @@ TEST_CASE("With the engine stopped the plane has no thrust and comes down") {
     CHECK(thrust(aero_of(p), 100.0f, 0.0f) == doctest::Approx(0.0f));
 }
 
-TEST_CASE("The plane can't climb above the ceiling") {
+TEST_CASE("A plane placed at its ceiling can't climb, and the nose is pushed back to level") {
     const FlightParams p;
     Body b = airborne(150.0f, 1.0f);
-    b.z = p.ceiling_u - 1.0f;
-    fly_for(b, cmd(0, 127), 2.0f, p);
+    b.z = p.ceiling_u;
+    b.pitch_deg = 20.0f;
+    fly_for(b, cmd(0, 1), 2.0f, p); // the smallest hold: the nose would stay put below it
     CHECK(b.z <= p.ceiling_u);
-    CHECK(b.z == doctest::Approx(p.ceiling_u));
+    CHECK(b.pitch_deg < 20.0f);
+}
+
+TEST_CASE("The game's ceiling is 65,000 ft, and a climb fades out from 80% of a plane's ceiling") {
+    const FlightParams p;
+    CHECK(p.ceiling_u == doctest::Approx(1300.0f)); // 65,000 ft at 50 ft a u (#259)
+    CHECK(p.climb_fade_from == doctest::Approx(0.8f));
+    CHECK(ceiling_fade(0.0f, p) == doctest::Approx(1.0f));
+    CHECK(ceiling_fade(0.8f * 1300.0f, p) == doctest::Approx(1.0f));
+    CHECK(ceiling_fade(0.9f * 1300.0f, p) == doctest::Approx(0.5f));
+    CHECK(ceiling_fade(1300.0f, p) == doctest::Approx(0.0f));
+    CHECK(ceiling_fade(1400.0f, p) == doctest::Approx(0.0f));
+    // A plane's own, lower ceiling fades its climb the same way.
+    FlightParams low = p;
+    low.ceiling_u = 500.0f;
+    CHECK(ceiling_fade(400.0f, low) == doctest::Approx(1.0f));
+    CHECK(ceiling_fade(475.0f, low) == doctest::Approx(0.25f));
+}
+
+TEST_CASE("Near its ceiling a climb gains less height for the same speed; dives don't fade") {
+    FlightParams p;
+    p.ceiling_u = 500.0f;
+    const auto climb_from = [&](float z, float pitch_deg) {
+        Body b = airborne(150.0f, 1.0f);
+        b.z = z;
+        b.pitch_deg = pitch_deg;
+        fly_for(b, cmd(0, 1), 0.5f, p); // the smallest hold, so the nose stays put
+        return std::pair{b.z - z, b.speed_u_s};
+    };
+    const auto [low_gain, low_speed] = climb_from(100.0f, 15.0f);
+    const auto [high_gain, high_speed] = climb_from(450.0f, 15.0f); // the fade's middle
+    CHECK(low_gain > 0.0f);
+    CHECK(high_gain == doctest::Approx(low_gain * 0.5f).epsilon(0.1));
+    CHECK(high_speed == doctest::Approx(low_speed).epsilon(0.001));
+    // Diving from near the ceiling loses height as fast as anywhere.
+    const auto [low_drop, low_dive] = climb_from(200.0f, -15.0f);
+    const auto [high_drop, high_dive] = climb_from(490.0f, -15.0f);
+    CHECK(high_drop == doctest::Approx(low_drop).epsilon(0.001));
+    // And a plane holding a climb into the fade never passes its ceiling.
+    Body b = airborne(150.0f, 1.0f);
+    b.z = 390.0f;
+    b.pitch_deg = 10.0f;
+    const Aero a = aero_of(p);
+    float top = b.z;
+    for (int i = 0; i < 60 * kTicksPerSecond; ++i) {
+        fly(b, cmd(0, 1), p, a, kTickSeconds);
+        top = std::max(top, b.z);
+    }
+    CHECK(top > 400.0f);
+    CHECK(top < p.ceiling_u);
 }
 
 TEST_CASE("The plane banks into turns and levels its wings after") {

@@ -176,7 +176,7 @@ approved as proposed (Owner's decisions, above), and they are in `planes.cpp` no
 | `cruise_mph` | **200** | 128 u/s | [3] |
 | `size` | **2.0** | | as every bomber; its span is about twice the P-26A's (56 ft 4 in against 27 ft 11.5 in). Or 1.6, scaled from the B-10B's 2.0 by span (56 ft against 70 ft) |
 | `raid_top_ft` | 15,000 | | as the B-10B and He 111B-2 (its real ceiling is 27,280 ft [4]) |
-| `ceiling_ft` | 0 (the game's 30,000 ft) | | as every other plane |
+| `ceiling_ft` | 0 (was the game's 30,000 ft; its own since #259) | | as every other plane |
 
 **Beside the other later raiders:**
 

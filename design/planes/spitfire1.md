@@ -215,7 +215,7 @@ tank per hour).
 | `engine_hp`, `wing_hp`, `fuselage_hp`, `tail_hp` | 40, 40, 60, 30 | | as the other fighters (`planes.md`, Damage) |
 | `model` | a new `ModelId::Spitfire` | | dispatch 2 |
 | `size` | **1.0** | | every fighter but the F-22 is 1.0; the P-36A (37 ft 4 in span) is the same size as the Spitfire. True to the P-26A it would be about 1.3 |
-| `ceiling_ft` | 0 (the game's 30,000 ft) | | real 34,700 ft [3] |
+| `ceiling_ft` | 0 (was the game's 30,000 ft; its own since #259) | | real 34,700 ft [3] |
 | flaps | factory (`factory_flaps`) | shown as **Factory** | split flaps, 85° [4] |
 
 - **The gun offsets** are the pairs' middles: guns 1 and 2 at 7.0 and 8.9 ft (5.4 and 6.9 u),

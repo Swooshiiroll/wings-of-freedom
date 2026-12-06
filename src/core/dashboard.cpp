@@ -25,8 +25,8 @@ float airspeed_angle(float mph, UnitSystem units) noexcept {
 
 AltimeterAngles altimeter_angles(float height_u, UnitSystem units) noexcept {
     const float h = std::max(0.0f, height_in(height_u, units));
-    const float once = units == UnitSystem::Imperial ? 30000.0f : 10000.0f;
-    return {std::min(h / once, 1.0f) * 360.0f, std::fmod(h, 1000.0f) / 1000.0f * 360.0f};
+    const auto round_per = [h](float once) { return std::fmod(h, once) / once * 360.0f; };
+    return {round_per(1000.0f), round_per(10000.0f), round_per(100000.0f)};
 }
 
 float turn_angle(float turn_deg_s) noexcept {

@@ -164,7 +164,7 @@ The alternative, **the night fighter in overall black**, is the famous Blitz Bea
 | Propellers | de Havilland three-blade constant speed, **12 ft 9 in** | [9] |
 | Top speed | **323 mph at 15,000 ft** | [6][7]; 520 km/h (323 mph) [5]. Also **321 mph at 15,800 ft** [3]; 320 mph [2]; "312 mph typical, 330 mph fighter marks" [8]. Lower: 309 mph at 15,000 ft, a loaded Hercules III aircraft [1]. Higher: the first prototype's 335 mph at 16,800 ft "without much of its equipment" [1][4] |
 | Climb | **1,850 ft/min** (initial) | [6][7]; [8] (no mark given). 10.1 m/s (1,988 ft/min) [5] |
-| Ceiling | **28,900 ft** | [6][7]; 26,500 ft [3][8]; 9,382 m (30,780 ft) [5]. The game's is 30,000 ft for every plane |
+| Ceiling | **28,900 ft** | [6][7]; 26,500 ft [3][8]; 9,382 m (30,780 ft) [5]. Since #259 the game uses each plane's own ceiling (it was 30,000 ft for every plane) |
 | Stall | **no Mk IF figure found.** The TF X's: **104 mph** flaps and wheels up, **80 mph** down [10] (its all-up weight given there: 22,100 lb). Scaled to the Mk IF's 20,800 lb (stall goes with the square root of weight): **101 mph clean, 78 mph flaps down (est.)** | [10] |
 | Range | **1,170 miles at 182 mph** at 5,000 ft [3]; **1,500 miles at 194 mph** [6][7]; 1,830 km (1,137 miles) [5]; 1,500-1,750 miles "with additional wing tanks" [2]; 1,540 miles [8] | |
 | Endurance | **6.4 h (est.):** 1,170 miles at 182 mph [3]. Or 7.7 h from [6][7] | |
@@ -234,7 +234,7 @@ per hour.
 | `bomb_lb`, `bombs` | | 0, 0 | | none as built; the bombs are an upgrade |
 | HP | | **engines 50 each, each wing 70, fuselage 100, tail 45 (est.)** | enemies' engines 31 | Open questions 8 |
 | `size` | | **1.5 (est.)** | | its model is 44.5 × 31.8 u against the P-36A's 29 × 22 u (size 1.0): the square root of the area ratio is 1.49 (the rule that gives the F-22's 1.6). Open questions 9 |
-| `ceiling_ft` | | 0 | | the game's 30,000 ft |
+| `ceiling_ft` | | 0 | | was the game's 30,000 ft; its own since #259 |
 | `model` | | a new `ModelId` (Beaufighter) | **two sprite cells** (`model_cells`) | 44.5 u across, wider than the Blenheim I (43.3 u) |
 | Flaps | | **Factory** | `factory_flaps()` | [1][9] |
 

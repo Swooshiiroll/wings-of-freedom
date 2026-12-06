@@ -11,6 +11,7 @@ altimeter_markings_de 271 5 42 42 230 226 204
 altimeter_markings_us 271 5 42 42 230 226 204
 altimeter_needle_long 292 7 1 19 230 226 204
 altimeter_needle_short 291 15 2 11 240 188 60
+altimeter_needle_third 291 11 3 15 230 226 204
 ammo_background 96 5 60 24 52 55 37
 ammo_drum 120 12 6 11 18 19 16
 ammo_label 106 15 10 5 230 226 204

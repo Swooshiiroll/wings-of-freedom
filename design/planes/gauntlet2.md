@@ -169,7 +169,7 @@ climb 0.00636 u/s per ft/min, tank 266.67 s per hour). The game column is empty:
 | HP | | | engine 40, each wing 40, fuselage 60, tail 30 (as the other fighters) | |
 | `model` | | | a new `ModelId::Gauntlet` (dispatch 2) | |
 | `size` | | span 32 ft 9.5 in | **1.0** (as every single-seat fighter) | |
-| `ceiling_ft` | | 33,500 ft [1][2][4] | 0 (the game's 30,000 ft) | |
+| `ceiling_ft` | | 33,500 ft [1][2][4] | 0 (was the game's 30,000 ft; its own since #259) | |
 | `cruise_mph`, `raid_top_ft` | | | 0 (fighter) | |
 
 - **Stall (est.):** the two landing speeds (50 and 55 mph [10][11]) are thin sources. The wing

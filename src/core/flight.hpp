@@ -43,12 +43,15 @@ struct FlightParams {
     float stall_ease_s = 0.5f;           // easing into it over this long,
     float stall_fall_share = 0.7f;       // and falls at this share of gravity's pull
     float stall_control = 0.3f;          // share of turn and pitch control while stalled
-    float ceiling_u = 600.0f;            // 30,000 ft for every plane (owner, 2026-11-26)
-    float height_share = 1.0f / 3.0f;    // share of a climb or dive that becomes height: the
-                                         // sky is tall to climb (owner, 2026-11-27)
-    float tank_s = 240.0f;               // a full tank lasts this long at full throttle
-    float idle_burn = 0.3f;              // fuel burn at idle, as a share of full-throttle burn
-    float bank_deg = 30.0f;              // the bank of a full turn: it turns as far as it's banked
+    // The game's: 65,000 ft (owner, 2026-12-05, #259). Each plane's is its own real service
+    // ceiling, never above this (design/planes.md, Height).
+    float ceiling_u = 1300.0f;
+    float climb_fade_from = 0.8f; // from this share of its ceiling up, a climb gains less height
+    float height_share = 1.0f / 3.0f; // share of a climb or dive that becomes height: the
+                                      // sky is tall to climb (owner, 2026-11-27)
+    float tank_s = 240.0f;            // a full tank lasts this long at full throttle
+    float idle_burn = 0.3f;           // fuel burn at idle, as a share of full-throttle burn
+    float bank_deg = 30.0f;           // the bank of a full turn: it turns as far as it's banked
     float bank_rate_deg_s = 120.0f;
     // Maneuver (a tight turn, held): the turn rate times this, the deeper bank that shows it, the
     // roll rate times this so it swaps sides sooner, and the share
@@ -117,6 +120,10 @@ struct Aero {
 // The turn rate at speed v with full input, degrees per second: best at best_turn_u_s, in
 // proportion to v below it and to 1/v above it.
 [[nodiscard]] float turn_rate(const FlightParams& p, float v) noexcept;
+
+// The share of a climb that still becomes height at height z (design/planes.md, Height): 1 up to
+// climb_fade_from of the plane's ceiling, then falling in a straight line to 0 at the ceiling.
+[[nodiscard]] float ceiling_fade(float z, const FlightParams& p) noexcept;
 
 // The nose's pitch that matches a falling plane's path as it's drawn (design/flight.md, Going
 // down). Only `height_share` of a dive becomes height, and altitude is drawn squeezed next to the

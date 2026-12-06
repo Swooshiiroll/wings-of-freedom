@@ -177,6 +177,15 @@ float turn_rate(const FlightParams& p, float v) noexcept {
     return p.turn_rate_deg_s * std::max(0.0f, share);
 }
 
+float ceiling_fade(float z, const FlightParams& p) noexcept {
+    const float from = p.climb_fade_from * p.ceiling_u;
+    if (z <= from) {
+        return 1.0f;
+    }
+    const float band = p.ceiling_u - from;
+    return band > 0.0f ? std::clamp((p.ceiling_u - z) / band, 0.0f, 1.0f) : 0.0f;
+}
+
 Body start_body(const FlightParams& p, float x, float y, float heading_deg) noexcept {
     Body b;
     b.x = x;
@@ -320,11 +329,13 @@ void fly(Body& b, const InputCommand& in, const FlightParams& p, const Aero& a, 
 
     // Position: along the heading at v·cos(pitch), up or down at the climb rate times the height
     // share (design/planes.md, Height). Speeds and energy are as they are; only height is slower.
+    // Near its ceiling a climb gains less and less height, though it costs the speed it did.
     const float heading = b.heading_deg * kDegToRad;
     const float across = b.speed_u_s * std::cos(pitch) * dt;
     b.x += std::sin(heading) * across;
     b.y += std::cos(heading) * across;
-    b.z = std::min(b.z + climb * p.height_share * dt, p.ceiling_u);
+    const float rise = climb * p.height_share * (climb > 0.0f ? ceiling_fade(b.z, p) : 1.0f);
+    b.z = std::min(b.z + rise * dt, p.ceiling_u);
 }
 
 } // namespace wof
