@@ -637,13 +637,29 @@ The owner's answers (2026-12-04):
    290 u/s).
 5. **The Vickers' rate:** 475, the middle of 450-500.
 
-## Height: 30,000 ft for every plane
+## Height: the 65,000 ft ceiling and each plane's own
 
-- **Ceiling 30,000 ft** for every plane (the owner chose one fixed ceiling). That's 600 u at
-  50 ft per u. The one exception is the secret F-22, which goes to 65,000 ft (owner, 2026-11-30).
-  Above 30,000 ft the ground goes on shrinking, to a tenth at 65,000 ft (`look.zoom_at_top`).
-  Planes below it stay at the smallest size, a quarter. The ground up there is made from every
-  other pixel, a few tiles at a time as you near 30,000 ft.
+- **The game's ceiling is 65,000 ft** (1300 u at 50 ft per u, `flight.ceiling_u`; owner,
+  2026-12-05, #259: "Raise it to 65,000, the flight ceiling of the F-22. High enough for all jets
+  later on"). It was 30,000 ft for every plane (owner, 2026-11-26), with only the secret F-22
+  above it.
+- **Each plane's climb fades toward its own real service ceiling and stops there** (owner,
+  2026-12-05). A 1931 Fury I tops out about 28,000 ft and a Spitfire IX about 43,000 ft, while the
+  F-22 still reaches 65,000 ft. Enemy planes follow the same rule.
+  - Each plane's ceiling is its researched **service ceiling** (`PlaneType::ceiling_ft`, in the
+    table below), never above the game's 65,000 ft.
+  - **The fade:** the height a climb gains falls off in a straight line, from full at **80%
+    (start, `flight.climb_fade_from`)** of the plane's ceiling to nothing at the ceiling. The
+    speed a climb costs doesn't fade, so a plane nosing up near its ceiling bleeds speed and
+    barely rises, as real planes did.
+  - **At its ceiling** the plane can't climb any further, and the nose is pushed back to level.
+  - Dives and level flight are unchanged.
+- **The ground and planes look as before at every height.** The ground is a quarter size at
+  30,000 ft (`look.zoom_at_ceiling`) and goes on shrinking to a tenth at 65,000 ft
+  (`look.zoom_at_top`). The height these sizes are measured from is its own value
+  (`look.zoom_height_u`, 600 u = 30,000 ft), no longer the ceiling. Planes below 30,000 ft stay at
+  the smallest size, a quarter. The ground up there is made from every other pixel, a few tiles at a
+  time as you near 30,000 ft.
 - **The sky is tall to climb** (owner, 2026-11-27: "too quick to climb to that altitude"): a third
   of every climb and dive becomes height (`flight.height_share`). The P-26A and He 51 take about
   2 minutes from the deck to the top, the bombers 3.5 to 4.5. A full-speed pull-up gains about
@@ -652,7 +668,7 @@ The owner's answers (2026-12-04):
   where the nose points.
 - **Depth** (owner, 2026-11-27): everything in the air is sized by how far below or above your
   plane it is, like perspective. Your height is full size; below you things shrink, down to the
-  ground's size; above you they grow, up to **1.5×** at a full ceiling above.
+  ground's size; above you they grow, up to **1.5×** at 30,000 ft above (`look.zoom_height_u`).
   - **From 30,000 ft the ground is drawn a quarter size** (`look.zoom_at_ceiling`), so you see
     much more of the map.
   - **Planes shrink and grow in crisp steps** of an eighth (a quarter to 1.5×), each baked as

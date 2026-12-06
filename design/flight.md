@@ -38,7 +38,9 @@ shop, pilots, saving, other planes and eras, trucks and tanks, sound, gamepad, c
   fields still look isometric. One unit of ground is about one art pixel.
 - **Height:** 0 is the ground. It is drawn as the gap between a plane and its shadow, **0.4 px per
   u**, sized by depth (design/planes.md, Height).
-  - The ceiling is **30,000 ft (600 u) for every plane** (owner, 2026-11-26).
+  - The game's ceiling is **65,000 ft (1300 u)**, and **each plane's climb fades out at its own
+    real service ceiling** (owner, 2026-12-05, #259; design/planes.md, Height). It was 30,000 ft
+    for every plane (owner, 2026-11-26).
   - **Everything is sized by its depth** from your plane: full size at your height, down to a
     quarter for the ground from 30,000 ft, up to 1.5× above you. Planes change size in crisp
     eighth steps; the ground is drawn smooth (the one exception to pixel-perfect).
@@ -211,8 +213,10 @@ The simulation runs at a fixed **60 ticks per second**.
   - Every plane recovers with no power: low-speed drag never exceeds 80% of gravity's pull along
     the stalled nose, so it falls, picks up speed and flies again (fix, 2026-11-29). Let go after
     recovering and you don't stall again.
-- **Ceiling:** above **30,000 ft (600 u)** the plane can't climb any further, and the nose is
-  pushed back to level.
+- **Ceiling:** each plane has its own, its real service ceiling, never above the game's
+  **65,000 ft (1300 u)** (#259). From 80% of it (`flight.climb_fade_from`) a climb gains less and
+  less height, and none at the ceiling. At its ceiling the plane can't climb any further, and the
+  nose is pushed back to level (design/planes.md, Height).
 - **A run starts** in the air near the middle of the south edge, heading north at **160 u**
   (8,000 ft; owner, 2026-11-27) and **110 u/s**, with **80%** throttle.
 - **The ground:** touching it is a crash, and the run ends.
