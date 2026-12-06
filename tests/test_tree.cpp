@@ -360,26 +360,21 @@ TEST_CASE("The hangar buys with two presses, and moving cancels") {
     hangar_move(h, -1); // moved: the question is gone
     CHECK_FALSE(h.confirm);
     CHECK(hangar_select(h, n, p) == HangarAction::None);
-    CHECK(hangar_select(h, n, p) == HangarAction::Changed);
+    // Bought, it's the plane to fly, and its fitting screen opens (#262).
+    CHECK(hangar_select(h, n, p) == HangarAction::Fit);
     CHECK(n.planes[1].owned);
     CHECK(n.flying == 1);
-    CHECK(h.row == kHangarFly); // bought: on to Fly
-    CHECK(h.step == 1);         // still showing its upgrades
+    CHECK(h.step == 1); // its stats show
     CHECK(n.points == 500);
-    // An upgrade of the shown plane: the sight (300).
-    hangar_point(h, kHangarUpgrades + static_cast<int>(Upgrade::Sight));
-    CHECK(hangar_select(h, n, p) == HangarAction::None);
-    CHECK(hangar_select(h, n, p) == HangarAction::Changed);
-    CHECK(n.points == 200);
-    // Back to the first plane: choosing it just selects it.
+    hangar_fitted(h); // back from fitting: on to Fly
+    CHECK(h.row == kHangarFly);
+    // Back to the first plane: choosing it makes it the one to fly and fits it out.
     hangar_point(h, 0);
-    CHECK(hangar_select(h, n, p) == HangarAction::Changed);
+    CHECK(hangar_select(h, n, p) == HangarAction::Fit);
     CHECK(n.flying == 0);
-    CHECK(h.row == kHangarFly);
-    // The one already chosen: nothing changes, and the cursor still goes to Fly.
-    hangar_point(h, 0);
-    CHECK(hangar_select(h, n, p) == HangarAction::None);
-    CHECK(h.row == kHangarFly);
+    // The one already chosen opens its fitting screen as well.
+    CHECK(hangar_select(h, n, p) == HangarAction::Fit);
+    CHECK(n.flying == 0);
     // One you can't have yet leaves the cursor where it is.
     hangar_point(h, 2);
     CHECK(hangar_select(h, n, p) == HangarAction::None);
@@ -394,7 +389,7 @@ TEST_CASE("The hangar buys with two presses, and moving cancels") {
     CHECK(hangar_select(h, n, p) == HangarAction::Quit);
 }
 
-TEST_CASE("The plane screen: two columns under a nation tab") {
+TEST_CASE("The plane screen: one column under a nation tab") {
     NationProgress n;
     // A line all on one page, so no page row sits under the tab.
     constexpr std::array<PlaneId, 3> one_page{PlaneId::P12E, PlaneId::P26A, PlaneId::P36A};
@@ -409,17 +404,12 @@ TEST_CASE("The plane screen: two columns under a nation tab") {
     CHECK(h.row == 0);
     hangar_move(h, 4); // down the left column: planes, Fly, Reset
     CHECK(h.row == kHangarReset);
-    CHECK(hangar_side(h, 1) == HangarAction::None); // over to the upgrades
-    CHECK(h.row == kHangarUpgrades);
-    hangar_move(h, 2);
-    CHECK(h.row == kHangarUpgrades + 2);
-    hangar_side(h, 1); // already on the right: stays
-    CHECK(h.row == kHangarUpgrades + 2);
-    hangar_side(h, -1); // back where you were on the left
+    // One column now: the upgrades are on the fitting screen (#262), so left and right stay put.
+    CHECK(hangar_side(h, 1) == HangarAction::None);
     CHECK(h.row == kHangarReset);
-    hangar_side(h, 1);
-    CHECK(h.row == kHangarUpgrades + 2); // and where you were on the right
-    hangar_move(h, -3);                  // up past the top of the upgrades: the tab
+    CHECK(hangar_side(h, -1) == HangarAction::None);
+    CHECK(h.row == kHangarReset);
+    hangar_move(h, -5); // up past the top of the planes: the tab
     CHECK(h.row == kHangarNation);
     hangar_move(h, -1); // and round to the bottom of the left column
     CHECK(h.row == kHangarQuit);
@@ -434,18 +424,12 @@ TEST_CASE("The training plane screen: everything free, Rules in Reset's place") 
     CHECK(h.training);
     CHECK(h.row == 1); // on the plane you practise in
     hangar_point(h, 2);
-    CHECK(hangar_select_training(h, s) == HangarAction::Changed);
+    CHECK(hangar_select_training(h, s) == HangarAction::Fit); // its fitting screen (#262)
     CHECK(s.plane == static_cast<int>(PlaneId::Bf109B));
-    CHECK(h.row == kHangarFly); // picked: on to Fly
+    hangar_fitted(h);
+    CHECK(h.row == kHangarFly); // back from fitting: on to Fly
     CHECK(h.step == 2);
-    hangar_side(h, 1);
-    CHECK(hangar_select_training(h, s) == HangarAction::Changed);
-    CHECK(has_upgrade(s.upgrades, static_cast<Upgrade>(0)));
-    hangar_select_training(h, s);
-    CHECK_FALSE(has_upgrade(s.upgrades, static_cast<Upgrade>(0)));
-    hangar_side(h, -1); // back to Fly, which flies the range at once (#234)
-    CHECK(h.row == kHangarFly);
-    CHECK(hangar_select_training(h, s) == HangarAction::Fly);
+    CHECK(hangar_select_training(h, s) == HangarAction::Fly); // flies the range at once (#234)
     // Rules, between Fly and Quit, opens the range's options; nothing is changed by it.
     const RangeSetup before = s;
     hangar_move(h, 1);
@@ -572,26 +556,6 @@ TEST_CASE("The upgrade lists have up to ten rows: tiers stack on one, with a mar
     for (const Upgrade u : {Upgrade::Suppression, Upgrade::Bottle, Upgrade::Ammo, Upgrade::Ammo2}) {
         CHECK((tier_text(u, 0.5f) + " NEED 9,999 MORE POINTS").size() <= 60u);
     }
-}
-
-TEST_CASE("In the hangar one row buys its tiers in turn") {
-    NationProgress n;
-    n.planes[0].owned = true;
-    n.points = 5000;
-    const Prices p;
-    Hangar h = open_hangar(n);
-    hangar_point(h, kHangarUpgrades + 7);
-    CHECK(hangar_select(h, n, p) == HangarAction::None); // asks first
-    CHECK(hangar_select(h, n, p) == HangarAction::Changed);
-    CHECK(tiers_fitted(n.planes[0].upgrades, 7) == 1);
-    CHECK(n.points == 4500);
-    CHECK(hangar_select(h, n, p) == HangarAction::None);
-    CHECK(hangar_select(h, n, p) == HangarAction::Changed);
-    CHECK(tiers_fitted(n.planes[0].upgrades, 7) == 2);
-    CHECK(n.points == 3700);
-    CHECK(hangar_select(h, n, p) == HangarAction::None); // nothing left on the row
-    CHECK(n.points == 3700);
-    CHECK(kHangarFly == kHangarUpgrades + kUpgradeRows);
 }
 
 TEST_CASE("The UK's first fighters take the owner's approved upgrades (#250)") {
@@ -1329,31 +1293,6 @@ TEST_CASE("The rear gunner is an upgrade, on the planes that carried one (#246)"
     }
     // On a plane without one the upgrade changes nothing.
     CHECK(fit(PlaneId::Bf109E3, with({Upgrade::RearGunner})).guns == fit(PlaneId::Bf109E3, 0).guns);
-}
-
-TEST_CASE("The hangar's REAR GUNNER row is there only for a plane with a rear gunner (#246)") {
-    constexpr std::array<PlaneId, 2> line{PlaneId::Bf109E3, PlaneId::Bf110C};
-    Hangar h = hangar_on(line, 1); // the Bf 110C
-    hangar_point(h, kHangarUpgrades + 9);
-    CHECK(h.row == kHangarUpgrades + 9);
-    hangar_point(h, 0); // the Bf 109E-3 has no REAR GUNNER row
-    hangar_point(h, kHangarUpgrades + 9);
-    CHECK(h.row == 0);
-    // Across to the right column from a plane without it: the last row it has.
-    hangar_point(h, 1);
-    hangar_point(h, kHangarUpgrades + 9);
-    hangar_point(h, 0);
-    hangar_side(h, 1);
-    CHECK(h.row == kHangarUpgrades + 8);
-    // Down the column: the Bf 110C's goes on to REAR GUNNER, the Bf 109E-3's stops at the flaps.
-    hangar_point(h, 1);
-    hangar_point(h, kHangarUpgrades + 8);
-    hangar_move(h, 1);
-    CHECK(h.row == kHangarUpgrades + 9);
-    hangar_point(h, 0);
-    hangar_point(h, kHangarUpgrades + 8);
-    hangar_move(h, 1);
-    CHECK(h.row != kHangarUpgrades + 9);
 }
 
 TEST_CASE("A bought rear gunner is kept in the saved progress (#246)") {

@@ -21,26 +21,6 @@ namespace {
     return out;
 }
 
-// The upgrade rows of the plane shown: REAR GUNNER only on a plane that carried one (#246).
-[[nodiscard]] int shown_rows(const Hangar& h) noexcept {
-    if (h.showing_secret || h.step < 0 || static_cast<std::size_t>(h.step) >= h.line.size()) {
-        return upgrade_rows(false);
-    }
-    return upgrade_rows(h.line[static_cast<std::size_t>(h.step)]);
-}
-
-[[nodiscard]] std::vector<int> right_rows(const Hangar& h) {
-    std::vector<int> out;
-    for (int i = 0; i < shown_rows(h); ++i) {
-        out.push_back(kHangarUpgrades + i);
-    }
-    return out;
-}
-
-[[nodiscard]] bool on_right(int row) noexcept {
-    return hangar_row(row).kind == HangarKind::Upgrade;
-}
-
 [[nodiscard]] bool paged(const Hangar& h) {
     return line_pages(h.line).size() > 1;
 }
@@ -65,7 +45,7 @@ namespace {
     return pages[static_cast<std::size_t>(((at + (dir < 0 ? -1 : 1)) % n + n) % n)];
 }
 
-// A plane is chosen: the cursor goes on to Fly. Its upgrades stay the ones shown.
+// A plane is chosen: the cursor goes on to Fly. Its stats stay the ones shown.
 void chosen(Hangar& h) {
     hangar_point(h, kHangarFly);
 }
@@ -97,11 +77,8 @@ std::vector<int> page_steps(FighterLine line, int page) {
 }
 
 HangarRow hangar_row(int row) noexcept {
-    if (row < kHangarUpgrades) {
-        return {HangarKind::Plane, std::max(0, row)};
-    }
     if (row < kHangarFly) {
-        return {HangarKind::Upgrade, row - kHangarUpgrades};
+        return {HangarKind::Plane, std::max(0, row)};
     }
     if (row == kHangarFly) {
         return {HangarKind::Fly, 0};
@@ -163,13 +140,8 @@ void hangar_point(Hangar& h, int row) {
         return;
     }
     // A step past the line's end, or the page tab with only one page, isn't there.
-    if ((row < kHangarUpgrades && static_cast<std::size_t>(row) >= h.line.size()) ||
+    if ((row < kHangarFly && static_cast<std::size_t>(row) >= h.line.size()) ||
         (row == kHangarPage && !paged(h))) {
-        return;
-    }
-    // The secret plane has no upgrades to point at, and a plane without a rear gunner no REAR
-    // GUNNER row.
-    if (on_right(row) && (h.showing_secret || hangar_row(row).index >= shown_rows(h))) {
         return;
     }
     if (row == h.row) {
@@ -177,7 +149,7 @@ void hangar_point(Hangar& h, int row) {
     }
     h.row = row;
     h.confirm = false;
-    if (row < kHangarUpgrades) {
+    if (row < kHangarFly) {
         h.step = row;
         h.page = page_of(h.line, row);
         h.showing_secret = false;
@@ -187,7 +159,7 @@ void hangar_point(Hangar& h, int row) {
     if (row == kHangarNation || row == kHangarPage) {
         return;
     }
-    (on_right(row) ? h.right : h.left) = row;
+    h.left = row;
 }
 
 void hangar_page(Hangar& h, int page) {
@@ -210,9 +182,7 @@ void hangar_move(Hangar& h, int by) {
     for (int i = by < 0 ? -by : by; i > 0; --i) {
         const int dir = by < 0 ? -1 : 1;
         const bool tabs = paged(h);
-        // The column the cursor is in, or came from, with the tabs above both.
-        const bool right = h.row != kHangarNation && h.row != kHangarPage && on_right(h.row);
-        const std::vector<int> rows = right ? right_rows(h) : left_rows(h);
+        const std::vector<int> rows = left_rows(h);
         if (h.row == kHangarNation) {
             hangar_point(h, dir < 0 ? rows.back() : tabs ? kHangarPage : rows.front());
             continue;
@@ -241,18 +211,7 @@ HangarAction hangar_side(Hangar& h, int dir) {
         hangar_page(h, next_page(h, dir));
         return HangarAction::None;
     }
-    if (dir > 0 && !on_right(h.row)) {
-        // Where the cursor last was on the right, unless this plane hasn't that row.
-        const std::vector<int> rows = right_rows(h);
-        const bool there = std::find(rows.begin(), rows.end(), h.right) != rows.end();
-        hangar_point(h, there ? h.right : rows.back());
-    } else if (dir < 0 && on_right(h.row)) {
-        // Back to the left column, on the page shown.
-        const std::vector<int> rows = left_rows(h);
-        const bool there = std::find(rows.begin(), rows.end(), h.left) != rows.end();
-        hangar_point(h, there ? h.left : rows.front());
-    }
-    return HangarAction::None;
+    return HangarAction::None; // the planes and buttons are one column (#262)
 }
 
 HangarAction hangar_select(Hangar& h, NationProgress& n, const Prices& p) {
@@ -271,36 +230,20 @@ HangarAction hangar_select(Hangar& h, NationProgress& n, const Prices& p) {
         return HangarAction::None;
     case HangarKind::Plane:
         h.step = row.index;
-        if (plane_state(n, row.index, p) == BuyState::Owned) {
-            h.secret_flying = false;
-            chosen(h);
-            if (n.flying == row.index) {
-                return HangarAction::None;
-            }
-            n.flying = row.index;
-            return HangarAction::Changed;
-        }
-        if (plane_state(n, row.index, p) == BuyState::Open && confirmed()) {
-            buy_plane(n, row.index, p);
+        // Chosen or bought, it's the plane to fly, and its fitting screen opens (#262).
+        if (plane_state(n, row.index, p) == BuyState::Owned ||
+            (plane_state(n, row.index, p) == BuyState::Open && confirmed() &&
+             buy_plane(n, row.index, p))) {
             n.flying = row.index;
             h.secret_flying = false;
-            chosen(h);
-            return HangarAction::Changed;
+            h.confirm = false;
+            return HangarAction::Fit;
         }
         return HangarAction::None;
     case HangarKind::Secret: // free, and nothing to save
         h.secret_flying = true;
         chosen(h);
         return HangarAction::None;
-    case HangarKind::Upgrade: {
-        // The row's next tier.
-        const Upgrade u = next_tier(n.planes[static_cast<std::size_t>(h.step)].upgrades, row.index);
-        if (upgrade_state(n, h.step, u, p) == BuyState::Open && confirmed()) {
-            buy_upgrade(n, h.step, u, p);
-            return HangarAction::Changed;
-        }
-        return HangarAction::None;
-    }
     case HangarKind::Fly:
         return HangarAction::Fly;
     case HangarKind::Reset:
@@ -322,6 +265,10 @@ HangarAction hangar_select(Hangar& h, NationProgress& n, const Prices& p) {
     return HangarAction::None;
 }
 
+void hangar_fitted(Hangar& h) {
+    chosen(h);
+}
+
 HangarAction hangar_select_training(Hangar& h, RangeSetup& s) {
     const HangarRow row = hangar_row(h.row);
     switch (row.kind) {
@@ -334,15 +281,11 @@ HangarAction hangar_select_training(Hangar& h, RangeSetup& s) {
         h.step = row.index;
         s.plane = static_cast<int>(h.line[static_cast<std::size_t>(row.index)]);
         h.secret_flying = false;
-        chosen(h);
-        return HangarAction::Changed;
+        return HangarAction::Fit;
     case HangarKind::Secret:
         s.plane = static_cast<int>(PlaneId::F22A);
         h.secret_flying = true;
         chosen(h);
-        return HangarAction::Changed;
-    case HangarKind::Upgrade:
-        s.upgrades = cycle_row(s.upgrades, row.index, 1);
         return HangarAction::Changed;
     case HangarKind::Fly:
         return HangarAction::Fly;

@@ -21,10 +21,8 @@ enum class MenuPage : std::uint8_t {
     Options,
     Controls,
     Training,
-    Upgrades,
     Display,
-    Base, // landed: take off, shop or stand down (design/base.md)
-    Shop, // upgrades for the plane you're flying
+    Base, // landed: take off, shop (the fitting screen, #262) or stand down (design/base.md)
     End   // the run's end screen: fly again, the hangar, options, main menu, quit (#234)
 };
 
@@ -50,8 +48,10 @@ enum class MenuAction : std::uint8_t {
     MainMenu,      // to the title screen
     TakeOff,       // fly out again from base
     StandDown,     // end the run at base
-    Buy,           // the Shop row: buy that upgrade
     Hangar,        // the end menu: back to the plane screen (training's, in training)
+    // Open the fitting screen for the plane (#262): the Shop row at base, or training's Upgrades
+    // row. The menu stays on its page, to come back to.
+    Fit,
 };
 
 // The rows of each page. The pause page's are for a mission; in training it has more (PauseItem).
@@ -92,11 +92,6 @@ enum TrainingRow : int {
     kTrainBack,
     kTrainRows
 };
-// The upgrades page and the shop: one row per upgrade the plane shows (tiers stacked; REAR GUNNER
-// only on a plane with a rear gunner, #246), then Back.
-[[nodiscard]] constexpr int upgrades_back(bool rear_gunner) noexcept {
-    return upgrade_rows(rear_gunner);
-}
 // Options, Display (design/menus.md).
 enum DisplayRow : int {
     kDisplayZoom,
@@ -129,29 +124,23 @@ inline constexpr int kControlsBack = static_cast<int>(kActions) + 1;
 inline constexpr int kControlsRows = static_cast<int>(kActions) + 2;
 
 [[nodiscard]] int menu_rows(MenuPage page, bool training = false, bool preflight = false,
-                            bool foe_choice = false, bool rear_gunner = false) noexcept;
+                            bool foe_choice = false) noexcept;
 
 struct Menu {
     MenuPage page = MenuPage::Closed;
     int row = 0;
-    int slot = 0;             // Controls: the main key (0) or the second (1)
-    bool capturing = false;   // Controls: waiting for the key to bind
-    bool training = false;    // in training: the pause page has Training setup and Leave training
-    bool preflight = false;   // the setup page, opened from the plane screen before flying
-    bool foe_choice = false;  // training: more than one nation to fight, so you may choose
-    bool rear_gunner = false; // the upgrades page or shop's plane has a rear gunner (its row shows)
-    bool from_title = false;  // the options, opened from the title screen
-    bool from_end = false;    // the options, opened from the end menu: Back goes back to it
-    bool end_hangar = true;   // the end menu has Hangar: the run came from the plane screen
+    int slot = 0;              // Controls: the main key (0) or the second (1)
+    bool capturing = false;    // Controls: waiting for the key to bind
+    bool training = false;     // in training: the pause page has Training setup and Leave training
+    bool preflight = false;    // the setup page, opened from the plane screen before flying
+    bool foe_choice = false;   // training: more than one nation to fight, so you may choose
+    bool from_title = false;   // the options, opened from the title screen
+    bool from_end = false;     // the options, opened from the end menu: Back goes back to it
+    bool end_hangar = true;    // the end menu has Hangar: the run came from the plane screen
     bool confirm_main = false; // Main menu pressed once in a campaign run: its points are lost
     Nation home = Nation::US;  // the hangar's nation: whose first fighter training starts with
     bool sos_landing = false;  // at base after an SOS: no shop
-    int shop_confirm = -1;     // the shop row pressed once
-    std::vector<std::string> report;      // at base: what the sortie earned
-    std::vector<std::string> shop_labels; // the shop's rows, filled by the front end
-    std::vector<std::string> shop_values;
-    std::vector<char> shop_open; // 1: you can buy it now; the rest are dimmed
-    std::string shop_note;       // under the shop: your points
+    std::vector<std::string> report; // at base: what the sortie earned
 };
 
 // What a pause row does, and the row of an item.
@@ -197,8 +186,7 @@ struct MenuLayout {
     float slot_w = 0.0f;
 };
 [[nodiscard]] MenuLayout menu_layout(MenuPage page, int view_w, int view_h, bool training = false,
-                                     bool preflight = false, bool foe_choice = false,
-                                     bool rear_gunner = false) noexcept;
+                                     bool preflight = false, bool foe_choice = false) noexcept;
 
 // A row's value is shown as "< value >" at its right end, in 8 px characters. The way a click at
 // `px` steps it: back (-1) on the "<", else on (1). `value_chars` is the value's length, 0 for a
@@ -212,7 +200,7 @@ struct MenuHit {
 };
 [[nodiscard]] MenuHit menu_hit(MenuPage page, int view_w, int view_h, float px, float py,
                                bool training = false, bool preflight = false,
-                               bool foe_choice = false, bool rear_gunner = false) noexcept;
+                               bool foe_choice = false) noexcept;
 
 // The same for the menu as it is: its page, with that page's rows (Pause and Base in training, the
 // end menu with or without Hangar).

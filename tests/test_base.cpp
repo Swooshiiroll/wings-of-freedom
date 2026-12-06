@@ -364,15 +364,10 @@ TEST_CASE("The base panel: take off, shop or stand down; no shop after an SOS") 
     CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::TakeOff);
     CHECK(m.page == MenuPage::Closed);
 
+    // The shop is the fitting screen (#262): the menu stays at base, to come back to.
     open_base(m, false);
     m.row = kBaseShop;
-    CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::None);
-    CHECK(m.page == MenuPage::Shop);
-    CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::Buy);
-    m.shop_confirm = 0;
-    menu_input(m, MenuInput::Down, s);
-    CHECK(m.shop_confirm == -1); // moving off a row forgets the first press
-    CHECK(menu_input(m, MenuInput::Back, s) == MenuAction::None);
+    CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::Fit);
     CHECK(m.page == MenuPage::Base);
 
     open_base(m, true);
@@ -403,45 +398,22 @@ TEST_CASE("Rearming at base fills the bigger ammunition boxes you've fitted") {
     CHECK(w.bodies[0].loadout.guns[0].rounds == 1200);
 }
 
-TEST_CASE("The Upgrades page and the shop have a row each; Left and Right cycle tiers") {
-    // REAR GUNNER only for a plane with a rear gunner (#246).
-    CHECK(menu_rows(MenuPage::Upgrades) == kUpgradeRows);
-    CHECK(menu_rows(MenuPage::Shop) == kUpgradeRows);
-    CHECK(menu_rows(MenuPage::Upgrades, false, false, false, true) == kUpgradeRows + 1);
-    CHECK(menu_rows(MenuPage::Shop, false, false, false, true) == kUpgradeRows + 1);
+TEST_CASE("Training's Upgrades row opens the fitting screen; the F-22 takes none (#262)") {
     Menu m;
     Settings s;
-    m.page = MenuPage::Upgrades;
-    m.row = 6; // fire suppression
-    CHECK(menu_input(m, MenuInput::Right, s) == MenuAction::SettingsChanged);
-    CHECK(s.range.upgrades == upgrade_bit(Upgrade::Suppression));
-    (void)menu_input(m, MenuInput::Select, s);
-    CHECK(tiers_fitted(s.range.upgrades, 6) == 2);
-    (void)menu_input(m, MenuInput::Left, s);
-    CHECK(tiers_fitted(s.range.upgrades, 6) == 1);
-    CHECK(menu_click(m, 6, 0, s, -1) == MenuAction::SettingsChanged); // the "<"
-    CHECK(tiers_fitted(s.range.upgrades, 6) == 0);
+    m.training = true; // mid-flight: before flying, the plane screen fits it (no Upgrades row)
+    m.home = Nation::US;
+    m.page = MenuPage::Training;
+    m.row = training_line(m, kTrainUpgrades);
+    REQUIRE(training_item(m, m.row) == kTrainUpgrades);
+    CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::Fit);
+    CHECK(m.page == MenuPage::Training); // to come back to
+    s.range.plane = static_cast<int>(PlaneId::F22A);
+    CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::None);
 }
 
-TEST_CASE("At base the shop lists your plane's rows: REAR GUNNER only on a plane with one (#246)") {
-    for (const bool gunner : {false, true}) {
-        CAPTURE(gunner);
-        Menu m;
-        Settings s;
-        // The range plane is the other kind: the base pages must not take their rows from it.
-        s.range.plane = static_cast<int>(gunner ? PlaneId::Bf109E3 : PlaneId::Bf110C);
-        m.home = Nation::Germany;
-        open_base(m, false);
-        m.rear_gunner = gunner; // as fill_shop sets it for the plane you fly
-        menu_input(m, MenuInput::Down, s);
-        REQUIRE(m.row == kBaseShop);
-        menu_input(m, MenuInput::Select, s);
-        REQUIRE(m.page == MenuPage::Shop);
-        CHECK(m.rear_gunner == gunner);
-        CHECK(menu_rows(m.page, m.training, m.preflight, m.foe_choice, m.rear_gunner) ==
-              kUpgradeRows + (gunner ? 1 : 0));
-    }
-    // And nothing can sell a rear gunner to a plane that never had one.
+TEST_CASE("Nothing can sell a rear gunner to a plane that never had one (#246)") {
+    // The fitting screen shows the part only on planes that carried one (test_fitting.cpp).
     NationProgress n{Nation::Germany};
     n.points = 100000;
     for (std::size_t i = 0; i < n.planes.size(); ++i) {

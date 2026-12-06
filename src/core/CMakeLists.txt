@@ -16,6 +16,7 @@ add_library(wof_core STATIC
   jet_panel.cpp
   fighter.cpp
   fire.cpp
+  fitting.cpp
   fixed_step.cpp
   flak.cpp
   flight.cpp
