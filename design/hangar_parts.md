@@ -16,6 +16,12 @@ a short ladder of the fits that plane really had.
   the plane's upgrade column becomes this screen.
 - **No pictures of the plane** (owner, 2026-12-06: "Drop the images"): the screen is its name and figures, its parts and their fits.
 - **Its parts listed**, and the selected part's **ladder of fits**.
+- **Into and out of fitting** (owner, 2026-12-06): Enter on a plane you own makes it the one you fly
+  and opens its fitting screen; buying one does the same. Left and right move between the parts and
+  the fits. Esc goes back to the plane list, the cursor on Fly.
+- **The plane list's right side** (owner, 2026-12-06) shows the highlighted plane's stats as fitted
+  (factory for a plane you don't own): top speed, climb, stall, turn, endurance, guns, fire, armour
+  and bombs, and its price if you don't own it.
 - **The right panel follows the cursor** (owner, 2026-12-06): it always shows the highlighted
   part's ladder, so moving up and down the parts previews each part's fits; Right steps into it.
   The screen opens on the engine.
@@ -87,8 +93,9 @@ a short ladder of the fits that plane really had.
 
 - `progress.txt` keeps, a plane at a time, the fits owned and the one fitted on each part. Its
   format moves on.
-- **Old saves** (owner): every owned upgrade is **refunded as points**, at the price paid. The
-  planes stay owned.
+- **Old saves** (owner): every owned upgrade is **refunded as points**, at the price paid, when
+  the researched ladders replace them (the second pass; owner, 2026-12-06). In the first pass the
+  fits are today's upgrades, so they stay owned and fitted. The planes stay owned.
 
 ## Built in steps
 
