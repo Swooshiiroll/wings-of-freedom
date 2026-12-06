@@ -30,10 +30,10 @@ a short ladder of the fits that plane really had.
   are in the stats on the left.
 - **The same screen everywhere** (owner): the hangar, the base shop (landing mid-run) and
   training's setup. Training fits anything free, as today.
-- **Layout and controls** are settled on a mock-up the owner approves before any code (below).
-  As the approved mock-up (owner, 2026-12-06): the profile across the top; the parts down the left; the selected
-  part's ladder on the right, one fit a line with its price or OWNED or FITTED; the chosen fit's
-  details under them. Up and down move through a list, left and right between the parts and the
+- **Layout and controls,** as the approved mock-up (owner, 2026-12-06): the plane's name and key
+  figures across the top; down the left the parts (or, while picking a fit, the stats); on the
+  right the highlighted part's ladder, one fit a line with its year and its price or OWNED or
+  FITTED, and the highlighted fit's details under it. Up and down move through a list, left and right between the parts and the
   ladder; Enter buys (two presses, as today) or fits an owned one; Esc goes back to the plane list.
   The mouse clicks any of it.
 
