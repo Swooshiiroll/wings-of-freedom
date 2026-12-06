@@ -14,7 +14,7 @@ a short ladder of the fits that plane really had.
 
 - **Selecting a plane opens its fitting screen** (owner). The hangar's plane list stays as it is;
   the plane's upgrade column becomes this screen.
-- **The plane in three views** (owner): its model painted, from the top, the front and the side, with the selected part marked on it.
+- **No pictures of the plane** (owner, 2026-12-06: "Drop the images"): the screen is its name and figures, its parts and their fits.
 - **Its parts listed**, and the selected part's **ladder of fits**.
 - **Each fit shows** (owner): its real name and year (`MERLIN XII (SPITFIRE II)`, 1940); what it
   changes, in numbers (+15 mph, +300 ft/min, damage a second 250 → 310); its price, and whether it's
@@ -109,4 +109,4 @@ everyone's.
 
 ## Open questions
 
-- Settled in the mock-up: the screen's layout and controls, and the three views' size.
+- Settled in the mock-up: the screen's layout and controls.
