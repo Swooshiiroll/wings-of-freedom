@@ -73,10 +73,12 @@ struct Tuning {
 // dive brakes (flight.dive_brake_*), the rear gunner's price (price.gunner), the 40 mm calibre
 // (calibre.cannon40.*), and enemy attack planes, which break off their run to fight within
 // ai.attack_break_u and fly it at ai.attack_height_u (ai.attack_climb_*).
-// 34 (#259): the game's ceiling is 65,000 ft (flight.ceiling_u 1300), each plane's climb fading
-// out at its own real ceiling from flight.climb_fade_from of it, and the ground's zoom measured
-// from 30,000 ft (look.zoom_height_u) rather than the ceiling.
-inline constexpr int kTuningFormat = 34;
+// 34 was the higher ceiling's on its own branch, before the calibres took 35. 35: the 23, 30 (MK
+// 108, MK 101), 37 and 57 mm calibres (calibre.cannon23/30/30l/37/57.*, #265). 36 (#259): the
+// game's ceiling is 65,000 ft (flight.ceiling_u 1300), each plane's climb fading out at its own
+// real ceiling from flight.climb_fade_from of it, and the ground's zoom measured from 30,000 ft
+// (look.zoom_height_u) rather than the ceiling.
+inline constexpr int kTuningFormat = 36;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.

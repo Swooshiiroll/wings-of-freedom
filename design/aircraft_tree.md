@@ -63,6 +63,9 @@ A starter is much slower than the types it meets from wave 4.
 
 ## Upgrades
 
+*To be replaced by part-by-part fitting (`hangar_parts.md`, #262): each part a ladder of the
+plane's real fits, chosen on a fitting screen. The rows below are how it works until that is built.*
+
 Per plane, bought once. **R** is a real fit of that type or a close variant, **F** a field mod
 (pilots did refit their own planes).
 
