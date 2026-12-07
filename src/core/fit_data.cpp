@@ -988,8 +988,8 @@ constexpr std::array<LadderStep, 268> kFits{{
      "FOR LONG PATROLS.",
      0.0f, 0.0f, 0.0f, 0.0f, 7.0f, 1.0f, 1.0f, -1, 0.0f, 0, 0},
     {PlaneId::Beaufighter1, 2, 2, "74 GAL WING TANKS", 1942, true,
-     "A CLOSE VARIANT'S FIT: THE MK VIC'S 50 AND 24 GAL WING TANKS IN THE BROWNINGS' BAYS: MORE "
-     "RANGE, FEWER GUNS.",
+     "A CLOSE VARIANT'S FIT: THE MK VIC'S 50 AND 24 GAL WING TANKS, 13% MORE FUEL FOR LONGER "
+     "PATROLS OVER THE SEA.",
      0.0f, 0.0f, 0.0f, 0.0f, 7.3f, 1.0f, 1.0f, -1, 0.0f, 0, 0},
     {PlaneId::Beaufighter1, 2, 3, "2 x 29 GAL DROP TANKS", 1943, true,
      "A CLOSE VARIANT'S FIT: THE TF X'S TWO 29 GAL TANKS OUTSIDE, MORE RANGE WITHOUT GIVING UP THE "

@@ -14,8 +14,13 @@ constexpr std::array<const char*, kFitParts> kPartNames{
     "ENGINE",     "GUNS",       "FUEL",       "ARMOUR",           "BOMBS",
     "WING FLAPS", "AMMUNITION", "BOMB SIGHT", "FIRE SUPPRESSION", "REAR GUNNER"};
 
-[[nodiscard]] int fitted_at(const Outfit& l, int part) noexcept {
-    return part >= 0 && part < kFitParts ? l.step[static_cast<std::size_t>(part)] : 0;
+// The row of the screen's ladder the fitted step of `part` is on.
+[[nodiscard]] int fitted_row(PlaneId plane, const Outfit& l, int part) noexcept {
+    if (part < 0 || part >= kFitParts) {
+        return 0;
+    }
+    const auto pt = static_cast<FitPart>(part);
+    return fit_row_of(plane, pt, l.at(pt));
 }
 
 // An outfit with one part on `step`, the rest at the factory's.
@@ -139,6 +144,51 @@ int fit_price(PlaneId plane, FitPart part, int step, const Prices& p,
     return 0;
 }
 
+LadderOrder ladder_order(PlaneId plane, FitPart part) noexcept {
+    LadderOrder o;
+    o.count = std::clamp(ladder_steps(plane, part), 1, kMaxSteps);
+    for (int s = 0; s < o.count; ++s) {
+        o.step[static_cast<std::size_t>(s)] = s;
+    }
+    if (find_step(plane, part, 1) == nullptr) {
+        return o; // a generic part: its steps already go up
+    }
+    // Least to most benefit (owner, 2026-12-07), at the default calibres so the order never moves
+    // with the tuning; a tie goes to the higher ceiling, then the research's order.
+    const WeaponParams standard;
+    std::array<float, kMaxSteps> gain{};
+    std::array<float, kMaxSteps> ceiling{};
+    for (int s = 1; s < o.count; ++s) {
+        gain[static_cast<std::size_t>(s)] = fit_gain(plane, part, s, standard);
+        ceiling[static_cast<std::size_t>(s)] = fitted_type(plane, only(part, s)).ceiling_ft;
+    }
+    std::stable_sort(o.step.begin() + 1, o.step.begin() + o.count, [&](int a, int b) {
+        const auto i = static_cast<std::size_t>(a);
+        const auto j = static_cast<std::size_t>(b);
+        return gain[i] != gain[j] ? gain[i] < gain[j] : ceiling[i] < ceiling[j];
+    });
+    return o;
+}
+
+int fit_step_at(PlaneId plane, FitPart part, int row) noexcept {
+    const LadderOrder o = ladder_order(plane, part);
+    return o.step[static_cast<std::size_t>(std::clamp(row, 0, o.count - 1))];
+}
+
+int fit_row_of(PlaneId plane, FitPart part, int step) noexcept {
+    const LadderOrder o = ladder_order(plane, part);
+    for (int r = 0; r < o.count; ++r) {
+        if (o.step[static_cast<std::size_t>(r)] == step) {
+            return r;
+        }
+    }
+    return 0;
+}
+
+int fitting_step(const Fitting& f) noexcept {
+    return fit_step_at(f.plane, fitting_part(f), f.fit);
+}
+
 FitState fit_state(const NationProgress& n, int line_step, FitPart part, int step,
                    int price) noexcept {
     if (line_step < 0 || line_step >= kMaxLine) {
@@ -170,7 +220,7 @@ Fitting open_fitting(PlaneId plane, int line_step, const Outfit& fitted, bool tr
     f.plane = plane;
     f.line_step = line_step;
     f.training = training;
-    f.fit = fitted_at(fitted, 0);
+    f.fit = fitted_row(plane, fitted, 0);
     return f;
 }
 
@@ -183,7 +233,7 @@ void fitting_move(Fitting& f, int by, const Outfit& fitted) noexcept {
     const int part = std::clamp(f.part + by, 0, fit_parts(f.plane)); // the last is BACK
     if (part != f.part) {
         f.part = part;
-        f.fit = fitting_on_back(f) ? 0 : fitted_at(fitted, part);
+        f.fit = fitting_on_back(f) ? 0 : fitted_row(f.plane, fitted, part);
     }
 }
 
@@ -215,7 +265,7 @@ void fitting_point(Fitting& f, bool in_fits, int index, const Outfit& fitted) no
     f.in_fits = false;
     if (index != f.part) {
         f.part = index;
-        f.fit = fitting_on_back(f) ? 0 : fitted_at(fitted, index);
+        f.fit = fitting_on_back(f) ? 0 : fitted_row(f.plane, fitted, index);
     }
 }
 
@@ -229,11 +279,12 @@ FitAction fitting_select(Fitting& f, NationProgress& n, const Prices& prices,
         return FitAction::None;
     }
     const FitPart part = fitting_part(f);
-    const int price = fit_price(f.plane, part, f.fit, prices, w);
+    const int step = fitting_step(f);
+    const int price = fit_price(f.plane, part, step, prices, w);
     PlaneProgress& p = n.planes[static_cast<std::size_t>(f.line_step)];
-    switch (fit_state(n, f.line_step, part, f.fit, price)) {
+    switch (fit_state(n, f.line_step, part, step, price)) {
     case FitState::Owned:
-        p.fitted.set(part, f.fit);
+        p.fitted.set(part, step);
         f.confirm = false;
         return FitAction::Changed;
     case FitState::Open:
@@ -243,7 +294,7 @@ FitAction fitting_select(Fitting& f, NationProgress& n, const Prices& prices,
         }
         f.confirm = false;
         // Bought, not yet on: another press fits it (the approved mock-up).
-        return buy_fit(n, f.line_step, part, f.fit, price) ? FitAction::Changed : FitAction::None;
+        return buy_fit(n, f.line_step, part, step, price) ? FitAction::Changed : FitAction::None;
     case FitState::Fitted:
     case FitState::TooDear:
     case FitState::Locked:
@@ -261,10 +312,11 @@ FitAction fitting_select_training(Fitting& f, Outfit& fitted) {
         return FitAction::None;
     }
     const FitPart part = fitting_part(f);
-    if (fitted.at(part) == f.fit) {
+    const int step = fitting_step(f);
+    if (fitted.at(part) == step) {
         return FitAction::None;
     }
-    fitted.set(part, f.fit);
+    fitted.set(part, step);
     return FitAction::Changed;
 }
 

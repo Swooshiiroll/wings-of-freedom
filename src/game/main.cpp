@@ -1864,6 +1864,12 @@ int main(int argc, char** argv) {
             std::string(base_path != nullptr ? base_path : "") + "progress.txt";
         if (keep_progress) {
             load_progress(progress, progress_path, tuning.rules.price);
+            // An old file refunded is saved as format 2 at once (its copy kept as .v1), so the
+            // refund and its notice come once.
+            if (std::any_of(progress.nations.begin(), progress.nations.end(),
+                            [](const NationProgress& n) { return n.refunded > 0; })) {
+                save_progress(progress, progress_path);
+            }
         }
         for (NationProgress& n : progress.nations) {
             if (opts.points >= 0) {

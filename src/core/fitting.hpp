@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <string>
 
@@ -32,6 +33,19 @@ namespace wof {
 [[nodiscard]] int fit_price(PlaneId plane, FitPart part, int step, const Prices& prices,
                             const WeaponParams& w) noexcept;
 
+// A ladder in the screen's order (owner, 2026-12-07): the factory fit first, then the fits from
+// least to most beneficial on the part's own measure, which is their price order (a tie: the
+// higher ceiling last). The steps keep their research numbers, which progress.txt saves; only
+// the rows move.
+struct LadderOrder {
+    std::array<int, kMaxSteps> step{};
+    int count = 1;
+};
+[[nodiscard]] LadderOrder ladder_order(PlaneId plane, FitPart part) noexcept;
+// The step shown on a row of the ladder, and the row a step is shown on.
+[[nodiscard]] int fit_step_at(PlaneId plane, FitPart part, int row) noexcept;
+[[nodiscard]] int fit_row_of(PlaneId plane, FitPart part, int step) noexcept;
+
 enum class FitState : std::uint8_t {
     Fitted,  // on the plane now
     Owned,   // bought, not on
@@ -46,7 +60,7 @@ struct Fitting {
     PlaneId plane = PlaneId::P26A;
     int line_step = 0;     // the plane's step in its line (the campaign's progress is kept by it)
     int part = 0;          // the highlighted part (a FitPart; fit_parts() is BACK)
-    int fit = 0;           // the highlighted step of its ladder
+    int fit = 0;           // the highlighted row of its ladder (fitting_step: its step)
     bool in_fits = false;  // the cursor is in the right column
     bool confirm = false;  // pressed once on a purchase: press again to buy
     bool training = false; // everything free
@@ -55,6 +69,8 @@ struct Fitting {
 [[nodiscard]] constexpr FitPart fitting_part(const Fitting& f) noexcept {
     return static_cast<FitPart>(f.part < kFitParts ? f.part : 0);
 }
+// The step on the highlighted row.
+[[nodiscard]] int fitting_step(const Fitting& f) noexcept;
 // The parts list ends in BACK (owner, 2026-12-06): the part index after the plane's last part.
 [[nodiscard]] bool fitting_on_back(const Fitting& f) noexcept;
 // Opens on the engine, its fitted step highlighted.
@@ -83,8 +99,6 @@ FitAction fitting_select_training(Fitting& f, Outfit& fitted);
 // A plane's figures as the screens show them (the stats beside the plane list, and while picking
 // a fit).
 struct PlaneStats {
-    float hp = 0.0f; // each engine's power (the POWER line); 0 for none researched
-    int engines = 1;
     float mph = 0.0f;
     float climb_fpm = 0.0f;
     float stall_mph = 0.0f;

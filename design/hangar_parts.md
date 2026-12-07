@@ -280,9 +280,16 @@ question rounds on 2026-12-07.
   | Bombs | 500 (`price.bombs`) | 500 lb | the weight carried, all bombs together |
   | Floor | | | a quarter of the base price (`price.fit_floor`) |
 
-  A fit with no gain on its measure (the F4F-4's four guns with more rounds, a ceiling-only
-  engine step) costs the floor. The generic parts keep today's set prices. Prices round to the
-  nearest 100 (owner, 2026-12-07), the floor too.
+  A fit with little or no gain on its measure (the F4F-4's four guns with more rounds, the P-40N's
+  Allison) costs the floor. A GM-1 step is priced by its engine's speed and climb over the
+  factory fit, so it costs as much as the engine it goes on; its higher ceiling isn't counted. The
+  generic parts keep today's set prices. Prices round to the nearest 100 (owner, 2026-12-07), the
+  floor too.
+- **Each ladder is in order of benefit** (owner, 2026-12-07: "from least beneficial to most
+  beneficial, which also aligns with cost"): the factory fit first, then the fits by their gain
+  on the part's measure, so by price; a tie (a GM-1 step and its engine) puts the higher ceiling
+  last. The order is worked out at the default calibres, so tuning never reshuffles it, and the
+  steps keep their research numbers in `progress.txt`: only the rows move.
 - **Stacked generic fits are bought in order** (owner, 2026-12-07): double ammunition needs the
   +50% boxes first, the second bottle the extinguisher, at today's prices.
 - **Training** fits anything free, as today, and keeps what you fit on each plane.
@@ -313,10 +320,15 @@ question rounds on 2026-12-07.
   characters and are cut with a `.` (`ARMOUR GLASS, TANK PLATE`, `ARMOUR, ARMOURED SCREEN`,
   `UNDER-SEAT ARMOUR (VC)`).
 
-### Open questions (2026-12-07)
+### Answered while building (owner, 2026-12-07)
 
-- **Changes marked green:** the stats while picking a fit mark every change in green, as the
-  mock-up did when every fit was better. A researched fit can be worse on one figure (the
-  V-1710-81's climb, the Merlin 50M's speed): green for better and another colour for worse?
-- **A ceiling line:** a fit's higher ceiling (GM-1, the P-40N's Allison) isn't among the stats, so
-  it shows nothing. Add CEILING to the stats?
+- **Green for better, red for worse:** while picking a fit, a changed stat is green when it
+  improves and red when it gets worse (a lower stall speed or turn time is better).
+- **A CEILING line** after CLIMB, on the plane list and while picking a fit (feet, or metres in
+  metric units), so a GM-1 step shows what it does.
+- **The Beaufighter's 74 gal wing tanks** keep the Brownings until "fits that change two parts"
+  (Later) is built; their note no longer says the guns go.
+
+### Open questions
+
+- None.

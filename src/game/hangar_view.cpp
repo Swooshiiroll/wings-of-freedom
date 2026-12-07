@@ -35,6 +35,7 @@ constexpr SDL_Color kText{236, 232, 200, 255};
 constexpr SDL_Color kDim{140, 140, 128, 255};
 constexpr SDL_Color kGood{160, 220, 140, 255};
 constexpr SDL_Color kWarn{240, 170, 90, 255};
+constexpr SDL_Color kWorse{235, 110, 95, 255}; // a stat a fit makes worse (owner, 2026-12-07)
 
 void colour(SDL_Renderer* r, SDL_Color c) {
     SDL_SetRenderDrawColor(r, c.r, c.g, c.b, c.a);
@@ -171,7 +172,22 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
 
 // A plane's stats as the screens list them, label and value (#262): the hangar beside its list,
 // and the fitting screen while picking a fit.
-using StatLines = std::vector<std::pair<std::string, std::string>>;
+// Each line has a score, higher for better (a lower stall speed or turn time scores higher), so a
+// change can be shown green for better and red for worse (owner, 2026-12-07).
+struct StatLine {
+    std::string label;
+    std::string value;
+    float score = 0.0f;
+};
+using StatLines = std::vector<StatLine>;
+
+// "34,100 FT", or in metres.
+[[nodiscard]] std::string ceiling_text(const PlaneRules& pr, UnitSystem units) {
+    const float ft = pr.flight.ceiling_u * kFeetPerU;
+    return units == UnitSystem::Imperial ? grouped(ft, 100) + " FT"
+                                         : grouped(ft * kMetresPerFoot, 10) + " M";
+}
+
 [[nodiscard]] StatLines stat_lines(PlaneId id, const Outfit& fitted, const Rules& rules,
                                    UnitSystem units) {
     const PlaneRules pr =
@@ -181,24 +197,33 @@ using StatLines = std::vector<std::pair<std::string, std::string>>;
     const std::string guns = guns_text(pr, plane_type(id).nation, units);
     StatLines out;
     // Each engine's power, as researched (owner, 2026-12-07): POWER 1,150 HP, a twin's
-    // POWER 2 x 1,085 HP.
-    if (const float hp = fitted_hp(id, fitted); hp > 0.0f) {
+    // POWER 2 x 1,085 HP. Shown for every plane with researched engines, whatever is fitted, so
+    // the lists with and without a fit always line up.
+    if (find_step(id, FitPart::Engine, 0) != nullptr) {
+        const float hp = fitted_hp(id, fitted);
         const int engines = plane_type(id).engines;
-        out.emplace_back("POWER", (engines > 1 ? std::to_string(engines) + " x " : std::string()) +
-                                      grouped(hp, 1) + " HP");
+        out.push_back({"POWER",
+                       (engines > 1 ? std::to_string(engines) + " x " : std::string()) +
+                           grouped(hp, 1) + " HP",
+                       hp});
     }
+    const float bombs = static_cast<float>(pr.bombs) * pr.bomb_lb;
     StatLines rest{
-        {"SPEED", speed_text(pr, rules.scale, units)},
-        {"CLIMB", climb_text(pr, rules.scale, units)},
-        {"STALL", imperial ? grouped(s.stall_mph, 1) + " MPH"
-                           : grouped(s.stall_mph * kKmhPerMph, 1) + " KM/H"},
-        {"TURN", std::to_string(std::lround(s.turn_s)) + " S"},
-        {"ENDURANCE", tenths(s.endurance_h) + " H"},
-        {"GUNS", guns.empty() ? std::string("NONE") : guns},
-        {"FIRE", grouped(s.fire, 1) + " A SECOND"},
-        {"FIRING TIME", std::to_string(std::lround(s.fire_s)) + " S"},
-        {"ARMOUR", s.armour ? "FITTED" : "NONE"},
-        {"BOMBS", bombs_text(pr, units)},
+        {"SPEED", speed_text(pr, rules.scale, units), s.mph},
+        {"CLIMB", climb_text(pr, rules.scale, units), s.climb_fpm},
+        // Its own ceiling, which an engine fit can raise (owner, 2026-12-07).
+        {"CEILING", ceiling_text(pr, units), pr.flight.ceiling_u},
+        {"STALL",
+         imperial ? grouped(s.stall_mph, 1) + " MPH"
+                  : grouped(s.stall_mph * kKmhPerMph, 1) + " KM/H",
+         -s.stall_mph},
+        {"TURN", std::to_string(std::lround(s.turn_s)) + " S", -s.turn_s},
+        {"ENDURANCE", tenths(s.endurance_h) + " H", s.endurance_h},
+        {"GUNS", guns.empty() ? std::string("NONE") : guns, s.fire},
+        {"FIRE", grouped(s.fire, 1) + " A SECOND", s.fire},
+        {"FIRING TIME", std::to_string(std::lround(s.fire_s)) + " S", s.fire_s},
+        {"ARMOUR", s.armour ? "FITTED" : "NONE", s.armour ? 1.0f : 0.0f},
+        {"BOMBS", bombs_text(pr, units), bombs},
     };
     out.insert(out.end(), rest.begin(), rest.end());
     return out;
@@ -417,9 +442,9 @@ void draw_hangar(SDL_Renderer* r, const Hangar& h, const NationProgress& n, Nati
     const float rx = o.x + kRightX;
     text(r, rx, o.y + 40.0f, upper(plane_type(shown).name), kTitle);
     float y = o.y + 56.0f;
-    for (const auto& [label, value] : stat_lines(shown, fitted, rules, units)) {
-        text(r, rx, y, label, kDim);
-        right(r, rx + kRightW, y, value, kText);
+    for (const StatLine& line : stat_lines(shown, fitted, rules, units)) {
+        text(r, rx, y, line.label, kDim);
+        right(r, rx + kRightW, y, line.value, kText);
         y += kStatRowH;
     }
     if (!h.training && !h.showing_secret && !mine.owned) {
@@ -511,12 +536,12 @@ namespace {
     return out;
 }
 
-// What a fit's state says after its name.
 // A fit's price on the shown part.
 [[nodiscard]] int price_of(const Fitting& f, int step, const Rules& rules) noexcept {
     return fit_price(f.plane, fitting_part(f), step, rules.price, rules.weapon);
 }
 
+// What a fit's state says after its name.
 [[nodiscard]] std::string fit_status(const Fitting& f, FitState state, int price, SDL_Color& c) {
     if (factory_part(f.plane, fitting_part(f))) {
         c = kGood;
@@ -637,20 +662,24 @@ void draw_fitting(SDL_Renderer* r, const Fitting& f, const NationProgress& n, co
         text(r, lx + 2.0f, o.y + kFitTop, "WITH THIS FIT", kDim);
         const StatLines was = stat_lines(f.plane, fitted, rules, units);
         Outfit next = fitted;
-        next.set(shown, f.fit);
+        next.set(shown, fitting_step(f));
         const StatLines with = stat_lines(f.plane, next, rules, units);
         float y = o.y + kFitTop + 14.0f;
-        for (std::size_t i = 0; i < with.size(); ++i) {
-            const bool changed = with[i].second != was[i].second;
-            text(r, lx + 2.0f, y, with[i].first, kDim);
+        for (std::size_t i = 0; i < with.size() && i < was.size(); ++i) {
+            const bool changed = with[i].value != was[i].value;
+            text(r, lx + 2.0f, y, with[i].label, kDim);
             // A change on one line, units dropped: what's fitted now > with this fit. Too long
-            // for the line, the new figure alone.
-            const std::string change = change_text(was[i].second, with[i].second);
+            // for the line, the new figure alone. Green if it's better, red if it's worse (owner,
+            // 2026-12-07); a change that's neither (the same fire from other guns) stays plain.
+            const std::string change = change_text(was[i].value, with[i].value);
             const std::size_t room =
-                static_cast<std::size_t>(kFitLeftW / kGlyph) - with[i].first.size() - 1;
+                static_cast<std::size_t>(kFitLeftW / kGlyph) - with[i].label.size() - 1;
+            const SDL_Color c = !changed                       ? kText
+                                : with[i].score > was[i].score ? kGood
+                                : with[i].score < was[i].score ? kWorse
+                                                               : kText;
             right(r, lx + kFitLeftW - 2.0f, y,
-                  changed && change.size() <= room ? change : with[i].second,
-                  changed ? kGood : kText);
+                  changed && change.size() <= room ? change : with[i].value, c);
             y += kStatRowH;
         }
     }
@@ -663,8 +692,10 @@ void draw_fitting(SDL_Renderer* r, const Fitting& f, const NationProgress& n, co
     const float rx = o.x + kFitRightX;
     text(r, rx + 2.0f, o.y + kFitTop, std::string(part_name(shown)) + ": ITS FITS", kDim);
     const int steps = ladder_steps(f.plane, shown);
-    for (int step = 0; step < steps; ++step) {
-        const SDL_FRect rc = fit_rect(view_w, view_h, step);
+    // Least to most beneficial, the factory fit first (owner, 2026-12-07).
+    for (int row = 0; row < steps; ++row) {
+        const SDL_FRect rc = fit_rect(view_w, view_h, row);
+        const int step = fit_step_at(f.plane, shown, row);
         const FitState state = state_of(step);
         SDL_Color c = kText;
         const std::string s = fit_status(f, state, price_of(f, step, rules), c);
@@ -675,17 +706,18 @@ void draw_fitting(SDL_Renderer* r, const Fitting& f, const NationProgress& n, co
     }
     const SDL_FRect last = fit_rect(view_w, view_h, steps - 1);
     const SDL_FRect box{rx, last.y + last.h + 6.0f, kFitRightW, 0.0f};
-    const FitState state = state_of(f.fit);
+    const int picked = fitting_step(f);
+    const FitState state = state_of(picked);
     const auto chars = static_cast<std::size_t>((kFitRightW - 12.0f) / kGlyph);
     std::vector<std::pair<std::string, SDL_Color>> lines;
-    for (const std::string& l : wrapped(fit_name(f.plane, shown, f.fit), chars)) {
+    for (const std::string& l : wrapped(fit_name(f.plane, shown, picked), chars)) {
         lines.emplace_back(l, kTitle);
     }
-    for (const std::string& l : wrapped(fit_note(f.plane, shown, f.fit), chars)) {
+    for (const std::string& l : wrapped(fit_note(f.plane, shown, picked), chars)) {
         lines.emplace_back(l, kDim);
     }
     for (const std::string& l :
-         wrapped(fit_action(f, state, price_of(f, f.fit, rules), points), chars)) {
+         wrapped(fit_action(f, state, price_of(f, picked, rules), points), chars)) {
         lines.emplace_back(l, f.confirm ? kWarn : kText);
     }
     const SDL_FRect frame{box.x, box.y, box.w, 8.0f + static_cast<float>(lines.size()) * 10.0f};
@@ -704,10 +736,10 @@ void draw_fitting(SDL_Renderer* r, const Fitting& f, const NationProgress& n, co
 
 bool fitting_hit(int view_w, int view_h, const Fitting& f, float x, float y, bool& in_fits,
                  int& index) {
-    for (int step = 0; step < ladder_steps(f.plane, fitting_part(f)); ++step) {
-        if (inside(fit_rect(view_w, view_h, step), x, y)) {
+    for (int row = 0; row < ladder_steps(f.plane, fitting_part(f)); ++row) {
+        if (inside(fit_rect(view_w, view_h, row), x, y)) {
             in_fits = true;
-            index = step;
+            index = row;
             return true;
         }
     }

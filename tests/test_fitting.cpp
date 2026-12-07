@@ -129,7 +129,8 @@ TEST_CASE("Prices follow the gain over the factory fit, never under the floor (o
     CHECK(fit_gain(PlaneId::P40E, FitPart::Engine, 4, r.weapon) == doctest::Approx(gain));
     const int xp40q = fit_price(PlaneId::P40E, FitPart::Engine, 4, p, r.weapon);
     CHECK(xp40q == static_cast<int>(std::lround(800.0f * gain / 0.1f / 100.0f)) * 100);
-    // A ceiling-only step (GM-1 on the Bf 109E): no gain, the floor.
+    // A GM-1 step: priced by its engine's speed and climb, as the step it goes on (its ceiling
+    // isn't counted), and shown after it.
     CHECK(fit_gain(PlaneId::Bf109E3, FitPart::Engine, 3, r.weapon) ==
           doctest::Approx(fit_gain(PlaneId::Bf109E3, FitPart::Engine, 2, r.weapon)));
     CHECK(fit_price(PlaneId::P40B, FitPart::Engine, 0, p, r.weapon) == 0); // the factory's
@@ -287,4 +288,62 @@ TEST_CASE("Every fighter's every fit has a name and a note that fit the screen")
             }
         }
     }
+}
+
+TEST_CASE("Each ladder goes from least to most beneficial, so its prices go up (owner, #267)") {
+    const Rules r;
+    for (const Nation nation : kRosterNations) {
+        for (const PlaneId plane : fighter_line(nation)) {
+            CAPTURE(std::string(plane_type(plane).id));
+            for (int p = 0; p < kFitParts; ++p) {
+                const auto part = static_cast<FitPart>(p);
+                CAPTURE(p);
+                const LadderOrder o = ladder_order(plane, part);
+                CHECK(o.count == ladder_steps(plane, part));
+                CHECK(o.step[0] == 0); // the factory fit first
+                int last_price = 0;
+                float last_gain = -1e9f;
+                for (int row = 0; row < o.count; ++row) {
+                    const int step = o.step[static_cast<std::size_t>(row)];
+                    CHECK(fit_step_at(plane, part, row) == step);
+                    CHECK(fit_row_of(plane, part, step) == row);
+                    if (row == 0) {
+                        continue;
+                    }
+                    // Stacked generic fits keep their bought-in-order steps and set prices
+                    // (fire suppression's bottle costs less than the sealing before it), so
+                    // only the researched fits are ordered and priced by gain.
+                    if (find_step(plane, part, step) != nullptr) {
+                        const int price = fit_price(plane, part, step, r.price, r.weapon);
+                        CHECK(price >= last_price);
+                        last_price = price;
+                        const float gain = fit_gain(plane, part, step, r.weapon);
+                        CHECK(gain >= last_gain);
+                        last_gain = gain;
+                    }
+                }
+            }
+        }
+    }
+    // The P-40E's engines: the P-40N's Allison (the floor) first, the XP-40Q's last. Saved by
+    // their research steps, shown by benefit.
+    CHECK(fit_step_at(PlaneId::P40E, FitPart::Engine, 1) == 3);
+    CHECK(fit_step_at(PlaneId::P40E, FitPart::Engine, 4) == 4);
+    // The screen's row is the shown order; what it buys is that row's step.
+    NationProgress n{Nation::US};
+    n.points = 100000;
+    const int p40e = line_step(PlaneId::P40E);
+    const auto at = static_cast<std::size_t>(p40e);
+    n.planes[at].owned = true;
+    Fitting f = open_fitting(PlaneId::P40E, p40e, Outfit{}, false);
+    fitting_side(f, 1);
+    fitting_move(f, 1, Outfit{});
+    CHECK(fitting_step(f) == 3);
+    CHECK(fitting_select(f, n, r.price, r.weapon) == FitAction::None);
+    CHECK(fitting_select(f, n, r.price, r.weapon) == FitAction::Changed);
+    CHECK(owns_fit(n.planes[at], FitPart::Engine, 3));
+    CHECK(fitting_select(f, n, r.price, r.weapon) == FitAction::Changed);
+    CHECK(n.planes[at].fitted.at(FitPart::Engine) == 3);
+    // Reopened, the cursor finds the fitted step's row.
+    CHECK(open_fitting(PlaneId::P40E, p40e, n.planes[at].fitted, false).fit == 1);
 }
