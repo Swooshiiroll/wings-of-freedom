@@ -1,6 +1,7 @@
 // Wings of Freedom Launcher (design/launcher.md): lists the game's versions, installs the ones you
-// want side by side in the game directory, shows their notes, and plays them. Drawn like the game:
-// a 480 x 270 view (or larger) scaled up in whole steps, with the 8 x 8 font.
+// want side by side in the game directory, shows their notes, and plays them. Drawn like the game,
+// with the 8 x 8 font scaled up in whole steps: aimed at a 640 x 360 view, so its text is about
+// 3/4 of the game's (core/launcher_ui.hpp, launcher_view_fit), and Ctrl + / - change it.
 //
 //   WingsOfFreedomLauncher [--game-dir DIR] [--releases FILE] [--all-builds] [--window WxH]
 //                          [--shot FILE.png [--page PAGE]] [--list] [--install TAG]
@@ -11,9 +12,10 @@
 //                      GitHub
 //     --all-builds     developer tool: list releases from before the launcher too
 //     --window WxH     developer tool: open the window at W x H
-//     --shot FILE      developer tool: draw the screen, save it to FILE (PNG, 1920 x 1080 from
-//                      the 480 x 270 view) and exit. Sample versions and notes, unless --game-dir
-//                      or --releases is given (then those, without reading GitHub).
+//     --shot FILE      developer tool: draw the screen as a 1920 x 1080 window shows it, save it to
+//                      FILE (PNG) and exit. Sample versions and notes, unless --game-dir or
+//                      --releases is given (then those, and that launcher.txt's text size,
+//                      without reading GitHub).
 //     --page PAGE      with --shot and the samples: main, delete, busy, message, saves, restore
 //     --list           print the version list (and the update on offer) and exit, no window
 //     --install TAG    install a version and exit, no window
@@ -22,7 +24,8 @@
 //     --version        print the launcher's version and exit
 //
 // Keys: arrows and Tab move, Enter presses, Esc goes back, Page Up / Page Down scroll the notes,
-// T shows test builds, F11 fullscreen.
+// T shows test builds, F11 fullscreen, Ctrl + / Ctrl - (or Ctrl and the wheel) the text size,
+// Ctrl 0 back to the window's own.
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
@@ -54,7 +57,8 @@ namespace {
 using namespace wof;
 using namespace wof::launcher;
 
-constexpr int kShotScale = 4;          // --shot: 1920 x 1080 from 480 x 270
+constexpr int kShotW = 1920; // --shot: drawn as a window this size shows it
+constexpr int kShotH = 1080;
 constexpr Uint32 kGamePollMs = 100;    // while the game runs
 constexpr Uint32 kHeadlessPollMs = 50; // --list, --install, --play
 
@@ -874,13 +878,43 @@ int main(int argc, char** argv) {
     int exit_code = 0;
     ViewFit fit{};
     SDL_Texture* view = nullptr;
+    // The text size: steps from the window's own (launcher.txt's text_size). `by` 0 resets it.
+    int text_step = launcher ? launcher->state.text_size : 0;
+    const auto change_text = [&](int by) {
+        int w = 0;
+        int h = 0;
+        SDL_GetRenderOutputSize(renderer, &w, &h);
+        text_step = by == 0 ? 0 : launcher_text_step(w, h, text_step, by);
+        if (launcher && launcher->state.text_size != text_step) {
+            launcher->state.text_size = text_step;
+            save_state(*launcher);
+        }
+    };
     bool running = true;
     while (running) {
         SDL_Event e;
         while (SDL_PollEvent(&e)) {
             LauncherAction a;
+            const bool ctrl = (SDL_GetModState() & SDL_KMOD_CTRL) != 0;
             if (e.type == SDL_EVENT_QUIT) {
                 running = false;
+            } else if (e.type == SDL_EVENT_KEY_DOWN && ctrl &&
+                       (e.key.scancode == SDL_SCANCODE_EQUALS ||
+                        e.key.scancode == SDL_SCANCODE_KP_PLUS)) {
+                change_text(1);
+            } else if (e.type == SDL_EVENT_KEY_DOWN && ctrl &&
+                       (e.key.scancode == SDL_SCANCODE_MINUS ||
+                        e.key.scancode == SDL_SCANCODE_KP_MINUS)) {
+                change_text(-1);
+            } else if (e.type == SDL_EVENT_KEY_DOWN && ctrl &&
+                       (e.key.scancode == SDL_SCANCODE_0 || e.key.scancode == SDL_SCANCODE_KP_0)) {
+                change_text(0);
+            } else if (e.type == SDL_EVENT_MOUSE_WHEEL && ctrl) {
+                const int flip = e.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -1 : 1;
+                const int notches = flip * e.wheel.integer_y;
+                if (notches != 0) {
+                    change_text(notches > 0 ? 1 : -1);
+                }
             } else if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat &&
                        e.key.scancode == SDL_SCANCODE_F11) {
                 const bool full = (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != 0;
@@ -922,12 +956,13 @@ int main(int argc, char** argv) {
             }
         }
 
-        // The view: the window's pixels over the largest whole scale (a shot: 480 x 270).
-        int out_w = 0;
-        int out_h = 0;
-        SDL_GetRenderOutputSize(renderer, &out_w, &out_h);
-        const ViewFit want = opts.shot != nullptr ? ViewFit{kShotScale, kBaseViewW, kBaseViewH}
-                                                  : fit_view(out_w, out_h);
+        // The view: the window's pixels over the text size's whole scale (a shot: as 1080p).
+        int out_w = kShotW;
+        int out_h = kShotH;
+        if (opts.shot == nullptr) {
+            SDL_GetRenderOutputSize(renderer, &out_w, &out_h);
+        }
+        const ViewFit want = launcher_view_fit(out_w, out_h, text_step);
         if (view == nullptr || want.w != fit.w || want.h != fit.h) {
             if (view != nullptr) {
                 SDL_DestroyTexture(view);
@@ -953,7 +988,7 @@ int main(int argc, char** argv) {
         SDL_Texture* out = nullptr;
         if (opts.shot != nullptr) {
             out = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET,
-                                    fit.w * kShotScale, fit.h * kShotScale);
+                                    fit.w * fit.scale, fit.h * fit.scale);
         }
         SDL_SetRenderTarget(renderer, out);
         game::ui::colour(renderer, {0, 0, 0, 255});

@@ -83,11 +83,22 @@ Wings of Freedom/
 | `show_test` | `0` or `1`: test builds shown in the list |
 | `last_played` | the tag of the version Play starts |
 | `fullscreen` | `0` or `1`, as the game's F11 |
+| `text_size` | whole steps bigger (`1`, `2`) or smaller (`-1`, ...) than the window's own text size: Ctrl + / Ctrl - |
 
 ## Look and window
 
-- **The game's pixel style:** drawn at the game's 480 x 270 and scaled up in whole steps, with
-  the game's 8 x 8 font, so it feels part of the game.
+- **The game's pixel style:** the game's 8 x 8 font scaled up in whole steps, so it feels part of
+  the game.
+- **Text a size smaller than the game's** (owner, 2026-12-07, after the first build's text was
+  huge on a 1440p screen): the scale is aimed at a 640 x 360 view instead of 480 x 270, so 1080p
+  draws at 3x, 1440p at 4x and the Steam Deck at 2x. It still follows the window in whole
+  steps, the panels grow with the view, and it's never larger than what shows 480 x 270.
+- **Ctrl + / Ctrl - (and Ctrl with the mouse wheel)** make the text a step bigger or smaller,
+  from 1x up to that largest; Ctrl 0 goes back to the window's own. The choice is kept in
+  `launcher.txt` as steps from the window's own size, so it carries over to other windows.
+- **The notes' heading fits a narrow panel:** if the status (INSTALLED, NOT INSTALLED) doesn't
+  fit beside the version, it moves down beside the date (which drops "RELEASED" if need be),
+  unless a remark such as NO LINUX BUILD is there, which says enough.
 - **Window like the game's:** resizable, scaled in whole steps; F11 toggles fullscreen and is
   remembered; fullscreen by default on the Steam Deck.
 - **Its name:** **Wings of Freedom Launcher** (owner), in the window title, the Start menu and the

@@ -407,6 +407,22 @@ LauncherLayout launcher_layout(int view_w, int view_h) noexcept {
     return l;
 }
 
+ViewFit launcher_view_fit(int out_w, int out_h, int step) noexcept {
+    const int w = std::max(1, out_w);
+    const int h = std::max(1, out_h);
+    const int aim = std::max(1, std::min(w / kLauncherAimW, h / kLauncherAimH));
+    const int most = std::max(1, std::min(w / kBaseViewW, h / kBaseViewH));
+    const int scale = std::clamp(aim + step, 1, most);
+    return {scale, (w + scale - 1) / scale, (h + scale - 1) / scale};
+}
+
+int launcher_text_step(int out_w, int out_h, int step, int by) noexcept {
+    const int aim = launcher_view_fit(out_w, out_h, 0).scale;
+    const int now = launcher_view_fit(out_w, out_h, step).scale;
+    const int next = launcher_view_fit(out_w, out_h, now - aim + by).scale;
+    return next - aim;
+}
+
 void launcher_fit(LauncherScreen& s, int view_w, int view_h) {
     s.view_w = view_w;
     s.view_h = view_h;

@@ -363,3 +363,29 @@ TEST_CASE("A new view size wraps the notes again") {
     launcher_fit(s, 960, 540);
     CHECK(s.notes.size() < narrow);
 }
+
+TEST_CASE("The text follows the window in whole steps, about 3/4 of the game's") {
+    // 1080p: 3x at 640 x 360 (the game is 4x at 480 x 270).
+    CHECK(launcher_view_fit(1920, 1080, 0) == ViewFit{3, 640, 360});
+    CHECK(launcher_view_fit(2560, 1440, 0) == ViewFit{4, 640, 360});
+    CHECK(launcher_view_fit(1280, 800, 0) == ViewFit{2, 640, 400}); // the Steam Deck
+    // Apollyon's window, which opened at 5x: now 3x.
+    CHECK(launcher_view_fit(2400, 1350, 0).scale == 3);
+    // Small windows never go under 1x; the view is the window, rounded up.
+    CHECK(launcher_view_fit(600, 300, 0) == ViewFit{1, 600, 300});
+    CHECK(launcher_view_fit(0, 0, 0) == ViewFit{1, 1, 1});
+}
+
+TEST_CASE("Ctrl + and - step the text, stopping at 1x and at what shows 480 x 270") {
+    // 1080p: 3x by default, 4x is the most (480 x 270), 1x the least.
+    CHECK(launcher_view_fit(1920, 1080, 1).scale == 4);
+    CHECK(launcher_view_fit(1920, 1080, 5).scale == 4);
+    CHECK(launcher_view_fit(1920, 1080, -1) == ViewFit{2, 960, 540});
+    CHECK(launcher_view_fit(1920, 1080, -9).scale == 1);
+    CHECK(launcher_text_step(1920, 1080, 0, 1) == 1);
+    CHECK(launcher_text_step(1920, 1080, 1, 1) == 1); // already the most: stays
+    CHECK(launcher_text_step(1920, 1080, 0, -1) == -1);
+    CHECK(launcher_text_step(1920, 1080, -2, -1) == -2); // already 1x: stays
+    // A step remembered past the end counts from what's shown.
+    CHECK(launcher_text_step(1920, 1080, 6, -1) == 0);
+}
