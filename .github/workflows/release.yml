@@ -87,6 +87,9 @@ jobs:
       - name: Build
         run: |
           tools/dev.sh version "${{ needs.verify.outputs.base }}"
+          # The game calls itself by the tag (design/saves.md, Versions): save slots are stamped
+          # with it, and the launcher lists it by it. Other builds are <VERSION>-dev.
+          export WOF_CMAKE_ARGS="-DWOF_BUILD_TAG=${GITHUB_REF_NAME#v}"
           tools/dev.sh setup
           tools/dev.sh build
       - uses: actions/upload-artifact@v4

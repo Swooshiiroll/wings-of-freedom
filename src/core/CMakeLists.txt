@@ -37,12 +37,15 @@ add_library(wof_core STATIC
   score.cpp
   secret.cpp
   settings.cpp
+  slot_list.cpp
+  slots.cpp
   hitbox.cpp
   targeting.cpp
   targets.cpp
   training.cpp
   tuning.cpp
   upgrades.cpp
+  version.cpp
   view.cpp
   waves.cpp
   weapons.cpp
