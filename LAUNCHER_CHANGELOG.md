@@ -11,6 +11,14 @@ installed, the launcher updates itself.
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-07
+
+- **A larger icon in the header** (#278): the 32 x 32 app icon, as on the splash, with the title
+  beside it.
+- **Buttons light only under the mouse** (#278): moving the mouse off a button unlights it, instead
+  of leaving it lit. A key shows where the keys are again.
+- **"LAUNCH v0.1.0-pre.81"** (#278) on the big button, instead of "PLAY ...".
+
 ## [1.0.2] - 2026-12-07
 
 - **Checks for its update before opening** (#276): an installed launcher first opens a small

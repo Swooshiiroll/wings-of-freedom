@@ -564,6 +564,7 @@ void launcher_open_saves(LauncherScreen& s, std::vector<BackupRow> backups) {
 }
 
 LauncherAction launcher_key(LauncherScreen& s, LauncherKey k) {
+    s.unlit = false; // a key shows the keys' place again
     const LauncherLayout l = launcher_layout(s.view_w, s.view_h);
     switch (s.mode) {
     case LauncherMode::Busy:
@@ -592,16 +593,24 @@ LauncherAction launcher_key(LauncherScreen& s, LauncherKey k) {
 
 void launcher_point(LauncherScreen& s, float x, float y) {
     const Hit h = hit(s, launcher_layout(s.view_w, s.view_h), x, y);
+    // Off every button, or over a greyed-out one: none is lit until it's over one again (#278).
+    s.unlit = true;
     if (h.spot == Spot::Choice) {
         s.choice = h.index;
+        s.unlit = false;
     } else if (h.spot == Spot::Banner) {
         s.focus = LauncherFocus::Banner;
         s.banner_button = h.index;
+        s.unlit = false;
     } else if (h.spot == Spot::Button && s.mode == LauncherMode::Saves) {
-        s.saves_button = h.index;
+        if (h.index != kSavesRestore || !s.backups.empty()) {
+            s.saves_button = h.index;
+            s.unlit = false;
+        }
     } else if (h.spot == Spot::Button && launcher_button_enabled(s, h.index)) {
         s.focus = LauncherFocus::Buttons;
         s.button = h.index;
+        s.unlit = false;
     }
 }
 

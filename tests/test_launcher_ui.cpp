@@ -307,6 +307,59 @@ TEST_CASE("The mouse: a click lights a version, a double click plays it; buttons
     CHECK(s.show_test);
 }
 
+TEST_CASE("A button is lit only while the mouse is over it; a key shows the focus again") {
+    LauncherScreen s = screen();
+    const int row = s.row;
+    Point p = button_at(s, kLauncherPlay);
+    launcher_point(s, p.x, p.y);
+    CHECK(s.focus == LauncherFocus::Buttons);
+    CHECK(s.button == kLauncherPlay);
+    CHECK_FALSE(s.unlit);
+
+    const LauncherLayout l = launcher_layout(s.view_w, s.view_h);
+    launcher_point(s, l.notes_x + 20.0f, l.notes_y + 20.0f); // off every button
+    CHECK(s.unlit);
+    CHECK(s.focus == LauncherFocus::Buttons); // the keys' place is kept, not shown
+    CHECK(s.row == row);                      // the lit version is the selection: kept
+
+    p = button_at(s, kLauncherDelete); // greyed out for pre.80? Then it lights nothing either
+    launcher_point(s, p.x, p.y);
+    CHECK(s.unlit == !launcher_button_enabled(s, kLauncherDelete));
+
+    launcher_point(s, l.notes_x + 20.0f, l.notes_y + 20.0f);
+    CHECK(s.unlit);
+    launcher_key(s, LauncherKey::Left);
+    CHECK_FALSE(s.unlit);
+    CHECK(s.focus == LauncherFocus::Buttons);
+
+    // A dialog's buttons, and the banner's, work the same.
+    launcher_point(s, l.notes_x + 20.0f, l.notes_y + 20.0f);
+    s.button = kLauncherDelete;
+    launcher_key(s, LauncherKey::Enter);
+    REQUIRE(s.mode == LauncherMode::ConfirmDelete);
+    CHECK_FALSE(s.unlit);
+    launcher_point(s, l.choice_x1 + 4.0f, l.choice_y + 4.0f);
+    CHECK(s.choice == 1);
+    CHECK_FALSE(s.unlit);
+    launcher_point(s, 2.0f, 2.0f);
+    CHECK(s.unlit);
+    CHECK(s.choice == 1); // Enter still presses the last one
+}
+
+TEST_CASE("The header fits the 32 x 32 icon, and LAUNCH fits its button") {
+    for (const auto& [w, h] : {std::pair{480, 270}, std::pair{640, 360}}) {
+        const LauncherLayout l = launcher_layout(w, h);
+        CHECK(l.icon_y + l.icon_size <= l.banner_y);
+        CHECK(l.title_y + 16.0f <= l.icon_y + l.icon_size); // the 2x title beside the icon
+        CHECK(l.banner_y + l.banner_h < l.panel_y);
+        // The longest label, a margin each side, and clear of SAVES on the left.
+        CHECK(static_cast<float>(std::string("LAUNCH v0.1.0-pre.100").size() * 8) + 8.0f <=
+              l.play_w);
+        CHECK(l.margin + 3.0f * l.button_w + 2.0f * l.button_gap + l.button_gap <=
+              static_cast<float>(w) - l.margin - l.play_w);
+    }
+}
+
 TEST_CASE("The mouse in dialogs presses their choices; the wheel scrolls what it's over") {
     LauncherScreen s = screen();
     s.focus = LauncherFocus::Buttons;

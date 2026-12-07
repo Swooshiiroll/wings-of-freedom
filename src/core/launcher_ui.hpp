@@ -88,6 +88,11 @@ struct LauncherScreen {
 
     LauncherFocus focus = LauncherFocus::List;
     int button = kLauncherPlay;
+    // The mouse lights only the button it's over (#278): once it moves off every button, none is
+    // drawn lit (the bottom buttons, the banner's, a dialog's, the Saves page's) until it's over
+    // one again or a key is pressed, which shows the keys' place again. The lit version in the
+    // list is the selection, not a button: it stays lit.
+    bool unlit = false;
 
     // Dialogs.
     LauncherMode mode = LauncherMode::Main;
@@ -145,10 +150,13 @@ enum class LauncherKey : std::uint8_t {
 // buttons keep their size.
 struct LauncherLayout {
     float margin = 8.0f;
-    float banner_y = 28.0f;
+    float icon_y = 4.0f; // the header: the 32 x 32 app icon (#278), the title centred beside it
+    float icon_size = 32.0f;
+    float title_y = 12.0f;
+    float banner_y = 40.0f;
     float banner_h = 18.0f;
     float banner_button_w = 64.0f;
-    float panel_y = 52.0f;
+    float panel_y = 64.0f;
     float panel_h = 0.0f;
     float list_x = 8.0f;
     float list_w = 200.0f;
@@ -166,9 +174,9 @@ struct LauncherLayout {
     float button_h = 18.0f;
     float button_w = 64.0f;
     float button_gap = 6.0f;
-    float play_w = 160.0f;
-    int backup_rows = 0; // Saves page rows that fit (the panel is full width, a note under them)
-    float box_x = 0.0f;  // a dialog's box
+    float play_w = 184.0f; // "LAUNCH v0.1.0-pre.100" with room each side
+    int backup_rows = 0;   // Saves page rows that fit (the panel is full width, a note under them)
+    float box_x = 0.0f;    // a dialog's box
     float box_y = 0.0f;
     float box_w = 320.0f;
     float box_h = 92.0f;
