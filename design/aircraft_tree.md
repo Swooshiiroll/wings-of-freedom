@@ -146,7 +146,7 @@ dropped.
   - Planes are **open by points**, in any order (`aircraft_roster.md`, owner 2026-12-04); before,
     the third needed the second.
   - Buying and resetting take **two presses**; moving away cancels.
-  - **Reset progress** erases the nation shown, not the other.
+  - **Reset progress** erases the nation shown, not the others, in the slot being played.
   - Choosing a plane you own makes it the one you fly.
   - Choosing or buying a plane makes it the one you fly and opens its fitting screen; back from
     it, the cursor is on **Fly** (owner, 2026-12-06; before, it went straight to Fly).
@@ -157,8 +157,10 @@ dropped.
   menu or Quit.
 - The **dashboard strip** shows the wave, kills, this run's points and the chain. (The gun aim and
   auto-leveling words left it to make room; F3 shows the new aim for a moment.)
-- Progress is saved in `progress.txt` next to the game, which the updater keeps. It's saved after
-  every purchase and banked run. The developer options below never save.
+- Progress is saved in the save slot chosen from the title (`saves.md`): `saves/<name>.txt` in the
+  game directory, shared by every installed version. It's saved after every purchase and banked
+  run, and when the slot is opened. The developer options below never save. (Before slots, it
+  was `progress.txt` next to the game; that file is no longer read.)
 
 ## Developer options
 

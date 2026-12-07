@@ -111,7 +111,12 @@ choose a slot:
   launcher, `launcher.md`, How it's built).
 - **Builds that aren't released** (local builds, pull request test builds) call themselves
   `<VERSION>-dev`. Proposed: they warn but are never blocked, so a test build can open real slots.
-- The title screen shows the game's full version (`v0.1.1-pre.3`), proposed.
+  A slot one of them saved never counts as newer either (built in #268): a dev build's version
+  says nothing about which release it was built after, so released versions open it with the
+  older warning, and its backup.
+- The title screen shows the game's full version (`v0.1.1-pre.3`), in its bottom left corner.
+  Release builds take it from their tag (the release workflow passes it to CMake as
+  `WOF_BUILD_TAG`).
 
 ## Backups
 
