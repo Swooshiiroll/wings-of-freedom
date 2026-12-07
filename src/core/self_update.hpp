@@ -9,7 +9,7 @@
 
 namespace wof {
 
-// The launcher updating itself (design/launcher.md, The launcher updates itself): only an
+// The launcher updating itself (design/launcher.md, The update check at start): only an
 // installed launcher does, from its installer; a portable copy (unpacked from a zip, or run from
 // the build) leaves that to whoever put it there.
 

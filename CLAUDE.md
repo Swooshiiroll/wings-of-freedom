@@ -146,11 +146,13 @@ coordinates, integer-only ground), `src/game/CLAUDE.md` (pixel-perfect drawing, 
   sets the dashboard's units; `--zoom close|medium|far` the play area (a shot is composed as at
   1080p); the cockpit clock reads 10:10 in a shot.
 - **The launcher** (`src/launcher`, design/launcher.md): `WingsOfFreedomLauncher --shot out/l.png`
-  draws its screen as a 1080p window shows it, from samples (`--page main|delete|busy|message|saves|restore`;
-  with `--game-dir`, that `launcher.txt`'s `text_size`). With
+  draws its screen as a 1080p window shows it, from samples (`--page main|delete|busy|message|saves|restore`,
+  or `splash-check|splash-download|splash-install` for the update splash an installed launcher opens
+  with; with `--game-dir`, that `launcher.txt`'s `text_size`). With
   `--game-dir DIR` (never the real game directory in tests) it uses DIR; `--releases FILE` reads
-  a saved copy of GitHub's list instead of GitHub, `--latest FILE` a saved Latest launcher release
-  (an installed launcher updates from it), `--all-builds` lists game builds from before
+  a saved copy of GitHub's list instead of GitHub, `--latest FILE` (or a URL) a saved Latest launcher
+  release (an installed launcher's splash updates from it; to test one, put `installed.txt` with
+  `mode = user` beside a copy of the build), `--all-builds` lists game builds from before
   v0.1.0-pre.77, and `--list`, `--install TAG` and `--play TAG [-- GAME ARGS]` work without a window.
 
 ## Specialist agents

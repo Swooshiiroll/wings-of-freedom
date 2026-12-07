@@ -26,6 +26,7 @@ add_executable(wof_tests
   test_fire.cpp
   test_front.cpp
   test_json.cpp
+  test_launcher_splash.cpp
   test_launcher_state.cpp
   test_launcher_ui.cpp
   test_notes_text.cpp

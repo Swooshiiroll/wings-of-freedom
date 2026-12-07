@@ -7,8 +7,11 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${PROJECT_SOURCE_
 add_executable(wof_launcher
   main.cpp
   files.cpp
+  icon.cpp
   install.cpp
   launcher_view.cpp
+  splash.cpp
+  splash_view.cpp
   play.cpp
   proc.cpp
   ${PROJECT_SOURCE_DIR}/src/game/game_dir.cpp
