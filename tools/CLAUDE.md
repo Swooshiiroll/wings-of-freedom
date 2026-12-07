@@ -24,9 +24,14 @@ is on main.
   layout of the game's `--model-views`. `-Overlay` lays a model's views over it. Its reference
   files and images live in `../WingsOfFreedom-references/<id>/` and are never committed
   (`wof-plane`, "A new or redone plane").
-- **`fit-text/gen.pl` writes the fitting screen's words** (#262): the factory parts' names and every
-  fit's note in `src/core/fit_text.cpp`, between its `BEGIN GENERATED` and `END GENERATED` lines,
-  from `design/factory_fits.md` section 3 (the owner-approved research). Edit the doc, never the
-  table: `perl tools/fit-text/gen.pl`, then clang-format the file.
+- **`fit-data/gen.pl` writes the researched fits** (#267): every built fighter's engine, guns, fuel,
+  bombs and flaps ladders in `src/core/fit_data.cpp`, between its `BEGIN GENERATED` and
+  `END GENERATED` lines: each fit's name, year and note from `design/ladders/<id>.md` (the
+  owner-approved research) and its numbers from `design/fit_figures.md`. Edit the docs, never the
+  table: `perl tools/fit-data/gen.pl`, then clang-format the file.
+- **`fit-text/gen.pl` writes the other parts' words** (#262): the factory armour and ammunition
+  names and the notes of armour, ammunition and the parts every plane shares, in
+  `src/core/fit_text.cpp`, from `design/factory_fits.md` section 3. The same way:
+  `perl tools/fit-text/gen.pl`, then clang-format the file.
 - **`ci-scope.sh` decides whether CI runs the unit tests** (only when a system or object changed).
   Anything under `tools/` counts as one, so a change here runs the full tests.
