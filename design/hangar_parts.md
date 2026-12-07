@@ -226,3 +226,75 @@ velocity against the Hispano's 2,880 ft/s.
 | Cannon30L | MK 101 | 11 | 356 | 0.8 | one in three |
 | Cannon37 | BK 3,7 (HE/AP) | 14 | 314 | 0.8 | every round |
 | Cannon57 | Molins 6-pdr | 23 | 346 | 0.8 | every round |
+
+## The second pass in code (owner, 2026-12-07, #267)
+
+The researched ladders (`design/ladders/<id>.md`) become the 23 built fighters' fits. Settled in two
+question rounds on 2026-12-07.
+
+### Scope
+
+- **One pull request** (owner): the real fits, owning any fit in any order, `progress.txt` format 2
+  and the refund. Then armour by zone and weight, then the visible fits on the models, each a pull
+  request of its own.
+- **Researched parts in this pass:** ENGINE, GUNS, FUEL, BOMBS and WING FLAPS take their ladders
+  from the research. ARMOUR keeps today's one step until the armour pull request, which brings its
+  researched ladder with the zones and weights.
+- **Generic parts** stay as today, as ladders: BOMB SIGHT (none, the sight), FIRE SUPPRESSION
+  (none, the extinguisher, the second bottle), AMMUNITION (factory, +50%, double), REAR GUNNER
+  (none, the gunner).
+- **The fighters of 1943-45 (#247)** get their fits with their models. The F-22 takes none.
+- **Enemies fly factory fits**, as today.
+
+### What a fit sets
+
+- **ENGINE:** power (`hp`, shown, each engine on a twin), top speed, climb and, where the research
+  gives one, the ceiling (owner: the fit's ceiling becomes the plane's; #259 fades each plane's climb
+  at its own). The figures are those in each fit's row (speed at best height, climb counted fully,
+  marked est. where estimated).
+- **GUNS:** the pilot's guns, as the row lists them (calibre, rate, rounds, place, barrels); a rear
+  gunner's gun is kept as it is.
+- **FUEL:** endurance. A cost applies **only where the research measured one** (owner): the
+  Spitfire I's 40 gal wing tank 26 mph slower; the Spitfire Vb's 90 gal slipper tank 337.5 mph
+  against 354 and 2,145 ft/min against 2,660, each taken as a share of the plane's speed and climb.
+- **BOMBS:** the number and weight of bombs.
+- **AMMUNITION** multiplies the rounds of whichever guns are fitted, the rear gunner's too, as
+  today.
+- **The figures** come from one hand-checked table, `design/fit_figures.md`, read off each row's
+  Figures column (the game's speeds and climbs match every factory row's), and a generator turns it
+  and the ladders' names, years and notes into the code, as `tools/fit-text/gen.pl` does now.
+
+### Owning and fitting
+
+- **Each part keeps the fits you own and the one fitted.** The factory fit is owned from the start.
+  Any fit can be bought at any time (owner, 2026-12-07); buying takes two presses, fitting an owned
+  one one press.
+- **Prices** (owner): each part's base price buys a set gain over the factory fit, and a fit costs
+  in proportion, never under a quarter of the base price. All (start) values in `tuning.txt`:
+
+  | Part | Base price | Buys | Measure |
+  |---|---|---|---|
+  | Engine | 800 (`price.engine`) | +10% | top speed and climb, the two gains averaged |
+  | Guns | 800 (`price.guns`) | +25% | fire (damage a second) |
+  | Fuel | 500 (`price.fuel`) | +45% | endurance |
+  | Bombs | 500 (`price.bombs`) | 500 lb | the weight carried, all bombs together |
+  | Floor | | | a quarter of the base price (`price.fit_floor`) |
+
+  A fit with no gain on its measure (the F4F-4's four guns with more rounds, a ceiling-only
+  engine step) costs the floor. The generic parts keep today's set prices. Prices round to the
+  nearest 100 (owner, 2026-12-07), the floor too.
+- **Stacked generic fits are bought in order** (owner, 2026-12-07): double ammunition needs the
+  +50% boxes first, the second bottle the extinguisher, at today's prices.
+- **Training** fits anything free, as today, and keeps what you fit on each plane.
+
+### The stats
+
+- **A POWER line** (owner) heads the stats on the plane list and while picking a fit:
+  `POWER 1,150 HP`, a twin `POWER 2 x 1,085 HP`; a change reads `POWER 1,150 > 1,300`.
+
+### Saved data
+
+- **`progress.txt` format 2:** a plane's line for each part lists the fits owned and the one
+  fitted.
+- **Old saves** (owner, 2026-12-07): every plane goes back to its factory fits on every part, the
+  unchanged ones too, and the points paid for all its upgrades come back, at today's prices. Planes stay owned. The hangar says so once.
