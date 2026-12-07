@@ -211,12 +211,18 @@ TEST_CASE("Installing: a bar, Esc cancels; the end goes back to the main screen"
     LauncherScreen s = screen();
     launcher_busy(s, "v0.1.0-pre.82");
     CHECK(s.mode == LauncherMode::Busy);
+    CHECK(s.busy_title == "INSTALLING v0.1.0-pre.82");
     launcher_progress(s, 1.7f, "1.2 OF 1.8 MB");
     CHECK(s.busy_progress == 1.0f);
     CHECK(launcher_key(s, LauncherKey::Down).what == LauncherDo::None);
     CHECK(launcher_key(s, LauncherKey::Back).what == LauncherDo::Cancel);
     launcher_done(s);
     CHECK(s.mode == LauncherMode::Main);
+
+    // The launcher's own update says so instead.
+    launcher_busy(s, "", "UPDATING THE LAUNCHER TO 1.0.1");
+    CHECK(s.busy_title == "UPDATING THE LAUNCHER TO 1.0.1");
+    CHECK(launcher_key(s, LauncherKey::Back).what == LauncherDo::Cancel);
 }
 
 TEST_CASE("A message after the game failed offers its logs") {

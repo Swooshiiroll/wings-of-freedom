@@ -92,6 +92,7 @@ struct LauncherScreen {
     int choice = 0;             // a dialog's lit button: 0 the first, 1 the second
     std::string message;        // Message's text, ConfirmDelete's and Busy's tag
     bool message_logs = false;  // Message offers Open logs
+    std::string busy_title;     // "INSTALLING v0.1.0-pre.82"
     std::string busy_detail;    // "1.2 OF 1.8 MB", "UNPACKING"
     float busy_progress = 0.0f; // 0 to 1
 
@@ -195,8 +196,9 @@ void launcher_refresh(LauncherScreen& s);
 [[nodiscard]] bool launcher_button_enabled(const LauncherScreen& s, int button) noexcept;
 [[nodiscard]] bool launcher_banner_shown(const LauncherScreen& s) noexcept;
 
-// An install has started (Busy, with the version's tag), moved on, or finished.
-void launcher_busy(LauncherScreen& s, std::string tag);
+// An install has started (Busy, with the version's tag), moved on, or finished. `title` is
+// what the dialog says: "INSTALLING <tag>" unless another is given (the launcher's own update).
+void launcher_busy(LauncherScreen& s, std::string tag, std::string title = {});
 void launcher_progress(LauncherScreen& s, float done, std::string detail);
 void launcher_done(LauncherScreen& s);
 // A message over the main screen (with Open logs if `logs`), dismissed with OK.

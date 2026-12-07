@@ -76,14 +76,14 @@ std::int64_t Download::bytes() const {
 }
 
 bool Install::start(const std::string& versions, const std::string& tag, const ReleaseAsset& asset,
-                    Platform p, std::string& error) {
+                    const std::string& program, std::string& error) {
     versions_ = versions;
     tag_ = tag;
     archive_ = versions + tag + ".download.part";
     part_ = versions + tag + ".part";
     gzip_ = asset.name.ends_with(".tar.gz");
     size_ = asset.size;
-    platform_ = p;
+    program_ = program;
     error_.clear();
     clean();
     if (!download_.start(asset.url, archive_, error)) {
@@ -125,8 +125,8 @@ void Install::poll() {
         return;
     }
     SDL_RemovePath(archive_.c_str());
-    if (file_size(part_ + "/" + game_program(platform_)) < 0) {
-        fail("THE DOWNLOAD HELD NO GAME FOR THIS COMPUTER.");
+    if (file_size(part_ + "/" + program_) < 0) {
+        fail("THE DOWNLOAD DIDN'T HOLD " + upper(program_) + ".");
         return;
     }
     const std::string folder = versions_ + tag_;
@@ -171,6 +171,100 @@ void Install::fail(std::string why) {
 void Install::clean() {
     SDL_RemovePath(archive_.c_str());
     remove_tree(part_);
+}
+
+bool LauncherUpdate::start(const std::string& folder, const ReleaseAsset& asset, Platform p,
+                           std::string& error) {
+    error_.clear();
+    remove_tree(folder); // an earlier update's leftovers
+    if (!SDL_CreateDirectory(folder.c_str())) {
+        error = "CAN'T MAKE " + folder + ": " + upper(SDL_GetError());
+        step_ = Step::Failed;
+        return false;
+    }
+    size_ = asset.size;
+    archive_ = p == Platform::Linux;
+    if (archive_) {
+        unpacked_ = folder + "new/";
+        if (!install_.start(folder, "new", asset, launcher_program(p), error)) {
+            step_ = Step::Failed;
+            return false;
+        }
+    } else {
+        file_ = folder + asset.name;
+        if (!download_.start(asset.url, file_, error)) {
+            step_ = Step::Failed;
+            return false;
+        }
+    }
+    step_ = Step::Downloading;
+    return true;
+}
+
+void LauncherUpdate::poll() {
+    if (step_ != Step::Downloading && step_ != Step::Unpacking) {
+        return;
+    }
+    if (archive_) {
+        install_.poll();
+        switch (install_.step()) {
+        case Install::Step::Downloading:
+            return;
+        case Install::Step::Unpacking:
+            step_ = Step::Unpacking;
+            return;
+        case Install::Step::Done:
+            step_ = Step::Ready;
+            return;
+        case Install::Step::Failed:
+            error_ = install_.error();
+            step_ = Step::Failed;
+            return;
+        }
+        return;
+    }
+    const int done = download_.poll();
+    if (done < 0) {
+        error_ = "THE DOWNLOAD FAILED: " + upper(download_.error());
+        step_ = Step::Failed;
+    } else if (done > 0 && size_ > 0 && file_size(file_) != size_) {
+        error_ = "THE DOWNLOAD WAS CUT SHORT.";
+        SDL_RemovePath(file_.c_str());
+        step_ = Step::Failed;
+    } else if (done > 0) {
+        step_ = Step::Ready;
+    }
+}
+
+void LauncherUpdate::cancel() {
+    if (archive_) {
+        install_.cancel();
+    } else {
+        download_.cancel();
+    }
+    step_ = Step::Failed;
+    error_ = "CANCELLED";
+}
+
+float LauncherUpdate::progress() const {
+    if (archive_) {
+        return install_.progress();
+    }
+    if (step_ == Step::Ready) {
+        return 1.0f;
+    }
+    return size_ > 0
+               ? std::min(1.0f, static_cast<float>(download_.bytes()) / static_cast<float>(size_))
+               : 0.0f;
+}
+
+std::string LauncherUpdate::detail() const {
+    if (archive_) {
+        return install_.detail();
+    }
+    return step_ == Step::Downloading
+               ? "DOWNLOADING " + megabytes(download_.bytes()) + " OF " + megabytes(size_) + " MB"
+               : std::string{};
 }
 
 } // namespace wof::launcher

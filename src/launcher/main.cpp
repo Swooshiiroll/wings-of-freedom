@@ -39,6 +39,7 @@
 #include "core/launcher_state.hpp"
 #include "core/launcher_ui.hpp"
 #include "core/releases.hpp"
+#include "core/self_update.hpp"
 #include "core/slots.hpp"
 #include "core/view.hpp"
 #include "game/game_dir.hpp"
@@ -158,6 +159,11 @@ struct Launcher {
     Install install;
     bool installing = false;
     bool install_banner = false;
+    // The launcher's own update (design/launcher.md, The launcher updates itself).
+    InstallMode install_mode = InstallMode::Portable; // from installed.txt beside it
+    bool self_checked = false;                        // looked for one this start
+    LauncherUpdate self;
+    bool updating = false;
     LauncherScreen screen;
 };
 
@@ -285,6 +291,83 @@ bool poll_check(Launcher& L) {
     return true;
 }
 
+// --- The launcher's own update ---------------------------------------------------------------
+
+// How the launcher was installed: installed.txt, which the installers put beside it. None
+// (portable: unpacked from a zip, or a build) means it never updates itself.
+InstallMode read_install_mode() {
+    const char* base = SDL_GetBasePath();
+    std::string text;
+    if (base == nullptr || !read_file(std::string(base) + "installed.txt", text)) {
+        return InstallMode::Portable;
+    }
+    return install_mode_of(text);
+}
+
+std::string update_folder(const Launcher& L) {
+    return L.dir.root() + "launcher-update/";
+}
+
+// Once a start, with a fresh list: a newer launcher is downloaded at once, then installed as the
+// launcher closes. Anything that goes wrong leaves it to start as it is and try again next time.
+void maybe_self_update(Launcher& L) {
+    if (L.self_checked || L.install_mode == InstallMode::Portable || L.installing) {
+        return;
+    }
+    L.self_checked = true;
+    Version current;
+    if (!parse_version(WOF_LAUNCHER_VERSION, current)) {
+        return;
+    }
+    const Release* r = launcher_update(L.releases, L.platform, current);
+    const ReleaseAsset* asset = r != nullptr ? self_update_download(*r, L.platform) : nullptr;
+    Version next;
+    if (asset == nullptr || !launcher_version_of(asset->name, next)) {
+        return;
+    }
+    std::string error;
+    if (!L.self.start(update_folder(L), *asset, L.platform, error)) {
+        SDL_Log("the launcher's update didn't start (%s): it starts as it is", error.c_str());
+        return;
+    }
+    SDL_Log("updating the launcher to %s from %s", version_text(next).c_str(), r->tag.c_str());
+    L.updating = true;
+    launcher_busy(L.screen, r->tag, "UPDATING THE LAUNCHER TO " + version_text(next));
+}
+
+// True once the update is installing: the launcher then closes for it.
+bool poll_self_update(Launcher& L) {
+    if (!L.updating) {
+        return false;
+    }
+    L.self.poll();
+    switch (L.self.step()) {
+    case LauncherUpdate::Step::Downloading:
+    case LauncherUpdate::Step::Unpacking:
+        launcher_progress(L.screen, L.self.progress(), L.self.detail());
+        return false;
+    case LauncherUpdate::Step::Ready: {
+        L.updating = false;
+        std::string error;
+        const std::vector<std::string> command =
+            self_update_command(L.platform, L.install_mode, L.self.download(), L.self.unpacked());
+        if (start_detached(command, error)) {
+            SDL_Log("the launcher's update is installing: closing for it");
+            return true;
+        }
+        SDL_Log("the launcher's update didn't start (%s): it starts as it is", error.c_str());
+        launcher_done(L.screen);
+        return false;
+    }
+    case LauncherUpdate::Step::Failed:
+        L.updating = false;
+        SDL_Log("the launcher's update failed (%s): it starts as it is", L.self.error().c_str());
+        launcher_done(L.screen);
+        return false;
+    }
+    return false;
+}
+
 // --- What the screen asks for ----------------------------------------------------------------
 
 const Release* find_release(const Launcher& L, std::string_view tag) {
@@ -304,7 +387,7 @@ void start_install(Launcher& L, const std::string& tag, bool banner) {
         return;
     }
     std::string error;
-    if (!L.install.start(L.versions, tag, *asset, L.platform, error)) {
+    if (!L.install.start(L.versions, tag, *asset, game_program(L.platform), error)) {
         launcher_message(L.screen, error);
         return;
     }
@@ -425,6 +508,12 @@ void act(Launcher& L, SDL_Window* window, const LauncherAction& a) {
         start_install(L, a.tag, a.banner);
         return;
     case LauncherDo::Cancel:
+        if (L.updating) {
+            L.self.cancel(); // it starts as it is, and tries again next time
+            L.updating = false;
+            launcher_done(s);
+            return;
+        }
         L.install.cancel();
         L.installing = false;
         launcher_done(s);
@@ -689,6 +778,7 @@ bool save_png(SDL_Renderer* r, const char* path) {
 } // namespace
 
 int main(int argc, char** argv) {
+    use_parent_console();
     Options opts;
     if (const int parsed = parse_options(argc, argv, opts); parsed != 0) {
         return parsed == 1 ? 0 : 2;
@@ -720,6 +810,7 @@ int main(int argc, char** argv) {
         }
         L.screen.launcher_version = WOF_LAUNCHER_VERSION;
         clean_parts(L.versions);
+        remove_tree(update_folder(L)); // an update that has been installed (or was cut short)
         load_state(L);
         if (opts.list || opts.install != nullptr || opts.play != nullptr) {
             return run_headless(L);
@@ -730,8 +821,12 @@ int main(int argc, char** argv) {
             L.state.fullscreen = true;
         }
         // The list as last seen first; GitHub's replaces it when it comes (not in a shot).
+        L.install_mode = read_install_mode();
         if (opts.releases != nullptr) {
             L.offline = !read_releases(L, opts.releases);
+            if (!L.offline && opts.shot == nullptr) {
+                maybe_self_update(L);
+            }
         } else {
             read_releases(L, releases_path(L));
             if (opts.shot == nullptr) {
@@ -817,8 +912,14 @@ int main(int argc, char** argv) {
         if (launcher) {
             if (poll_check(*launcher)) {
                 rebuild(*launcher, lit_tag(screen));
+                if (!launcher->offline) {
+                    maybe_self_update(*launcher);
+                }
             }
             poll_install(*launcher);
+            if (poll_self_update(*launcher)) {
+                running = false;
+            }
         }
 
         // The view: the window's pixels over the largest whole scale (a shot: 480 x 270).

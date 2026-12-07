@@ -85,13 +85,28 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo tools/linux-deps.sh
       - name: Build
+        env:
+          # The launcher's code-signing certificate, "Anode Softworks" from the domain CA
+          # (design/launcher.md, Installers): a base64 .pfx and its password. Without them the
+          # release is unsigned.
+          WOF_SIGN_PFX_BASE64: ${{ secrets.WOF_SIGN_PFX_BASE64 }}
+          WOF_SIGN_PASSWORD: ${{ secrets.WOF_SIGN_PASSWORD }}
         run: |
           tools/dev.sh version "${{ needs.verify.outputs.base }}"
           # The game calls itself by the tag (design/saves.md, Versions): save slots are stamped
           # with it, and the launcher lists it by it. Other builds are <VERSION>-dev.
           export WOF_CMAKE_ARGS="-DWOF_BUILD_TAG=${GITHUB_REF_NAME#v}"
+          if [ "$RUNNER_OS" = Windows ] && [ -n "$WOF_SIGN_PFX_BASE64" ]; then
+            export WOF_SIGN_PFX="$RUNNER_TEMP/wof-sign.pfx"
+            printf '%s' "$WOF_SIGN_PFX_BASE64" | base64 -d > "$WOF_SIGN_PFX"
+          elif [ "$RUNNER_OS" = Windows ]; then
+            echo "::warning::No signing certificate: the launcher and its setup are unsigned."
+          fi
           tools/dev.sh setup
           tools/dev.sh build
+          rm -f "$RUNNER_TEMP/wof-sign.pfx"
+          # A Windows release carries the launcher's setup (the runner image has Inno Setup).
+          [ "$RUNNER_OS" != Windows ] || ls build/*-setup.exe
       - uses: actions/upload-artifact@v4
         with:
           name: release-${{ matrix.platform }}

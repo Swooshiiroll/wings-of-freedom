@@ -26,6 +26,10 @@ const char* game_program(Platform p) noexcept {
     return p == Platform::Windows ? "WingsOfFreedom.exe" : "WingsOfFreedom";
 }
 
+const char* launcher_program(Platform p) noexcept {
+    return p == Platform::Windows ? "WingsOfFreedomLauncher.exe" : "WingsOfFreedomLauncher";
+}
+
 bool path_exists(const std::string& path) {
     return SDL_GetPathInfo(path.c_str(), nullptr);
 }

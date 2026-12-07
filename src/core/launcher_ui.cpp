@@ -502,8 +502,9 @@ bool launcher_banner_shown(const LauncherScreen& s) noexcept {
     return !s.update.empty() && !s.not_now;
 }
 
-void launcher_busy(LauncherScreen& s, std::string tag) {
+void launcher_busy(LauncherScreen& s, std::string tag, std::string title) {
     s.mode = LauncherMode::Busy;
+    s.busy_title = title.empty() ? "INSTALLING " + tag : std::move(title);
     s.message = std::move(tag);
     s.busy_progress = 0.0f;
     s.busy_detail = "STARTING";

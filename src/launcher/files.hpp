@@ -15,6 +15,8 @@ namespace wof::launcher {
 [[nodiscard]] Platform this_platform();
 // The game's program in a version's folder.
 [[nodiscard]] const char* game_program(Platform p) noexcept;
+// The launcher's own program.
+[[nodiscard]] const char* launcher_program(Platform p) noexcept;
 
 [[nodiscard]] bool path_exists(const std::string& path);
 // A file's size in bytes, -1 if there's none.

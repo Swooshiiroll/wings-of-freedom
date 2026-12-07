@@ -38,6 +38,7 @@ add_library(wof_core STATIC
   releases.cpp
   score.cpp
   secret.cpp
+  self_update.cpp
   settings.cpp
   slot_list.cpp
   slots.cpp

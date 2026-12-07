@@ -275,7 +275,7 @@ void draw_dialog(SDL_Renderer* r, const LauncherScreen& s, const LauncherLayout&
         second = s.message_logs ? "OPEN LOGS" : "";
         break;
     case LauncherMode::Busy:
-        lines = {"INSTALLING " + s.message};
+        lines = {s.busy_title};
         first = "CANCEL";
         break;
     case LauncherMode::Main:

@@ -4,19 +4,20 @@ A pixel-art isometric air-combat game: fly strike missions behind enemy lines, s
 
 ## Getting the latest build
 
-Every test build is published on the [releases page](https://github.com/Swooshiiroll/wings-of-freedom/releases)
-(pre-releases included). The updater installs the newest one, and updates it in place the next
-time. Your `tuning.txt` is kept.
+Install **Wings of Freedom Launcher** from the [releases page](https://github.com/Swooshiiroll/wings-of-freedom/releases)
+(the newest pre-release, until v0.1.0 is out). It lists the game's versions, installs the ones you
+choose side by side, shows their notes and plays them; it offers newer builds when it opens, and
+keeps itself up to date.
 
-- **Windows:** put `update-game.cmd` and `update-game.ps1` in the folder you want the game in, and
-  double-click `update-game.cmd`. After that they're in the game folder: run it again to update.
-  Options: `-Launch` starts the game, `-Force` reinstalls, `-Dir <folder>` installs elsewhere.
-- **Linux / Steam Deck:** `./update-game.sh` (needs `curl` and `tar`). Options: `--launch`,
-  `--force`, `--dir <folder>`. To have the game among your applications, with its icon, run
-  `./install-desktop.sh` once from the game folder (`--remove` takes it away again).
+- **Windows:** `wings-of-freedom-launcher-<version>-setup.exe`. It asks whether to install for you
+  only or for everyone, and adds a Start menu entry. Uninstall it from Windows' apps list.
+- **Linux / Steam Deck:** unpack `wings-of-freedom-launcher-<version>-linux-x86_64.tar.gz` and run
+  `./install.sh` (no root; it needs `curl` and `tar`). It's then in the applications menu; on the
+  Deck add it to Steam from there to play in Game Mode. `uninstall.sh` beside it takes it away.
 
-The scripts are in `tools/` here, and inside every build from v0.1.0-alpha.5 on. It won't update
-while the game is running.
+Saves and installed versions live in the game directory (`%APPDATA%\Wings of Freedom\` or
+`~/.local/share/Wings of Freedom/`), shared by every version. The game's own downloads are still on
+each release, to unpack and run by hand.
 
 ## Development
 

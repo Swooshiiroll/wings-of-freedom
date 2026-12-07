@@ -37,4 +37,14 @@ class Proc {
     std::string out_;
 };
 
+// Starts `args` and lets it go: it outlives the launcher (the launcher's own update, which
+// replaces the launcher and starts it again). No window, no output. False, with the reason, if
+// it can't start.
+bool start_detached(const std::vector<std::string>& args, std::string& error,
+                    const std::string& folder = {});
+
+// On Windows the launcher is a windowed program, which has no console: started from one (the
+// developer tools, --list and the rest) it prints there all the same. Elsewhere it does nothing.
+void use_parent_console();
+
 } // namespace wof::launcher

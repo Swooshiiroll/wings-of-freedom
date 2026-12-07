@@ -90,16 +90,20 @@ TEST_CASE("the .ico for the Windows exe holds those same pictures") {
     }
 }
 
-TEST_CASE("the Linux launcher is named for the app ID the game gives SDL") {
+TEST_CASE("the Linux menu entries are named for the app IDs the game and launcher give SDL") {
     const std::string id = "io.github.swooshiiroll.wingsoffreedom";
     const std::string game = text_of(project_dir() / "src" / "game" / "main.cpp");
-    const std::string launcher = text_of(project_dir() / "tools" / "install-desktop.sh");
-    const std::string updater = text_of(project_dir() / "tools" / "update-game.sh");
+    const std::string game_entry = text_of(project_dir() / "tools" / "install-desktop.sh");
+    const std::string launcher = text_of(project_dir() / "src" / "launcher" / "main.cpp");
+    const std::string launcher_entry =
+        text_of(project_dir() / "tools" / "installer" / "install.sh");
     CHECK(game.find('"' + id + '"') != std::string::npos);
-    CHECK(launcher.find("APP_ID=" + id + "\n") != std::string::npos);
-    CHECK(updater.find("applications/" + id + ".desktop") != std::string::npos);
+    CHECK(game_entry.find("APP_ID=" + id + "\n") != std::string::npos);
+    CHECK(launcher.find('"' + id + ".launcher\"") != std::string::npos);
+    CHECK(launcher_entry.find("APP_ID=" + id + ".launcher\n") != std::string::npos);
     for (const std::uint32_t size : kSizes) {
         CAPTURE(size);
-        CHECK(launcher.find(std::to_string(size)) != std::string::npos);
+        CHECK(game_entry.find(std::to_string(size)) != std::string::npos);
+        CHECK(launcher_entry.find(std::to_string(size)) != std::string::npos);
     }
 }

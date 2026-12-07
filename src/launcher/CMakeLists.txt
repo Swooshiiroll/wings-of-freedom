@@ -2,6 +2,8 @@
 # own version, separate from the game's, is in LAUNCHER_VERSION at the top of the repo, and
 # changes only when the launcher does.
 file(STRINGS ${PROJECT_SOURCE_DIR}/LAUNCHER_VERSION WOF_LAUNCHER_VERSION LIMIT_COUNT 1)
+# A new version in the file reconfigures the build.
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/LAUNCHER_VERSION)
 add_executable(wof_launcher
   main.cpp
   files.cpp
@@ -11,7 +13,10 @@ add_executable(wof_launcher
   proc.cpp
   ${PROJECT_SOURCE_DIR}/src/game/game_dir.cpp
   ${PROJECT_SOURCE_DIR}/src/game/ui_draw.cpp)
-set_target_properties(wof_launcher PROPERTIES OUTPUT_NAME "WingsOfFreedomLauncher")
+set_target_properties(wof_launcher PROPERTIES OUTPUT_NAME "WingsOfFreedomLauncher"
+  # A windowed program on Windows: no console window when it's started from the Start menu
+  # (its children run without one too: launcher/proc.cpp).
+  WIN32_EXECUTABLE TRUE)
 target_compile_definitions(wof_launcher PRIVATE WOF_LAUNCHER_VERSION="${WOF_LAUNCHER_VERSION}")
 target_link_libraries(wof_launcher PRIVATE wof_core SDL3::SDL3-static wof_warnings)
 
