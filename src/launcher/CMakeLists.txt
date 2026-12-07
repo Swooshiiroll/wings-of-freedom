@@ -9,6 +9,7 @@ add_executable(wof_launcher
   files.cpp
   install.cpp
   launcher_view.cpp
+  splash_view.cpp
   play.cpp
   proc.cpp
   ${PROJECT_SOURCE_DIR}/src/game/game_dir.cpp

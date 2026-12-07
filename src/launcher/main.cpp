@@ -19,7 +19,8 @@
 //                      FILE (PNG) and exit. Sample versions and notes, unless --game-dir or
 //                      --releases is given (then those, and that launcher.txt's text size,
 //                      without reading GitHub).
-//     --page PAGE      with --shot and the samples: main, delete, busy, message, saves, restore
+//     --page PAGE      with --shot and the samples: main, delete, busy, message, saves, restore;
+//                      splash-check, splash-download, splash-install: the update check's splash
 //     --list           print the version list (and the update on offer) and exit, no window
 //     --install TAG    install a version and exit, no window
 //     --play TAG       play an installed version, wait for it to close and exit, no window
@@ -42,6 +43,7 @@
 #include <string_view>
 #include <vector>
 
+#include "core/launcher_splash.hpp"
 #include "core/launcher_state.hpp"
 #include "core/launcher_ui.hpp"
 #include "core/releases.hpp"
@@ -54,6 +56,7 @@
 #include "launcher/install.hpp"
 #include "launcher/launcher_view.hpp"
 #include "launcher/play.hpp"
+#include "launcher/splash_view.hpp"
 
 namespace {
 
@@ -65,7 +68,9 @@ constexpr int kShotH = 1080;
 constexpr Uint32 kGamePollMs = 100;    // while the game runs
 constexpr Uint32 kHeadlessPollMs = 50; // --list, --install, --play
 
-constexpr std::string_view kPages[] = {"main", "delete", "busy", "message", "saves", "restore"};
+constexpr std::string_view kPages[] = {"main",         "delete",          "busy",
+                                       "message",      "saves",           "restore",
+                                       "splash-check", "splash-download", "splash-install"};
 
 struct Options {
     const char* shot = nullptr;
@@ -107,8 +112,8 @@ int parse_options(int argc, char** argv, Options& out) {
         } else if (a == "--page" && has_value) {
             out.page = argv[++i];
             if (std::find(std::begin(kPages), std::end(kPages), out.page) == std::end(kPages)) {
-                std::fprintf(stderr,
-                             "--page takes main, delete, busy, message, saves or restore\n");
+                std::fprintf(stderr, "--page takes main, delete, busy, message, saves, restore, "
+                                     "splash-check, splash-download or splash-install\n");
                 return 2;
             }
         } else if (a == "--game-dir" && has_value) {
@@ -691,11 +696,11 @@ void set_window_icon(SDL_Window* window, const std::string& folder) {
     SDL_DestroySurface(icon);
 }
 
-// The 16 x 16 icon for the header, drawn 1:1.
-SDL_Texture* load_header_icon(SDL_Renderer* r, const std::string& folder) {
-    SDL_Surface* s = SDL_LoadPNG((folder + "icon-16.png").c_str());
+// One of the app icon's PNGs (icon-16.png for the header, icon-32.png for the splash), drawn 1:1.
+SDL_Texture* load_icon(SDL_Renderer* r, const std::string& file) {
+    SDL_Surface* s = SDL_LoadPNG(file.c_str());
     if (s == nullptr) {
-        SDL_Log("no header icon: %s", SDL_GetError());
+        SDL_Log("no icon %s: %s", file.c_str(), SDL_GetError());
         return nullptr;
     }
     SDL_Texture* t = SDL_CreateTextureFromSurface(r, s);
@@ -832,6 +837,61 @@ bool save_png(SDL_Renderer* r, const char* path) {
     return ok;
 }
 
+// --shot with a splash page: the update check's splash from a sample, at the scale a 1080p
+// screen gives it.
+int shoot_splash(const Options& opts) {
+    LauncherSplash s;
+    s.version = WOF_LAUNCHER_VERSION;
+    const std::string_view page = opts.page;
+    if (page == "splash-check") {
+        s.seconds = 0.5f; // the block partway along
+    } else {
+        splash_download(s, "1.0.2");
+        splash_progress(s, 0.4f, "1.2 OF 3.1 MB");
+        if (page == "splash-install") {
+            splash_install(s);
+        }
+    }
+    if (!SDL_Init(SDL_INIT_VIDEO)) {
+        SDL_Log("SDL_Init failed: %s", SDL_GetError());
+        return 1;
+    }
+    const int scale = launcher_view_fit(kShotW, kShotH, 0).scale;
+    SDL_Window* window = nullptr;
+    SDL_Renderer* renderer = nullptr;
+    int code = 1;
+    if (SDL_CreateWindowAndRenderer("Wings of Freedom Launcher", kSplashW * scale, kSplashH * scale,
+                                    SDL_WINDOW_HIDDEN, &window, &renderer)) {
+        const char* base = SDL_GetBasePath();
+        SDL_Texture* icon = load_icon(renderer, std::string(base != nullptr ? base : "") +
+                                                    "assets/icon/icon-32.png");
+        SDL_Texture* view = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA8888,
+                                              SDL_TEXTUREACCESS_TARGET, kSplashW, kSplashH);
+        SDL_Texture* out =
+            SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET,
+                              kSplashW * scale, kSplashH * scale);
+        if (view != nullptr && out != nullptr) {
+            SDL_SetTextureScaleMode(view, SDL_SCALEMODE_NEAREST);
+            SDL_SetRenderTarget(renderer, view);
+            draw_splash(renderer, s, icon);
+            SDL_SetRenderTarget(renderer, out);
+            SDL_RenderTexture(renderer, view, nullptr, nullptr);
+            code = save_png(renderer, opts.shot) ? 0 : 1;
+        }
+        for (SDL_Texture* t : {icon, view, out}) {
+            if (t != nullptr) {
+                SDL_DestroyTexture(t);
+            }
+        }
+        SDL_DestroyRenderer(renderer);
+        SDL_DestroyWindow(window);
+    } else {
+        SDL_Log("window/renderer failed: %s", SDL_GetError());
+    }
+    SDL_Quit();
+    return code;
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -839,6 +899,9 @@ int main(int argc, char** argv) {
     Options opts;
     if (const int parsed = parse_options(argc, argv, opts); parsed != 0) {
         return parsed == 1 ? 0 : 2;
+    }
+    if (opts.shot != nullptr && std::string_view(opts.page).starts_with("splash")) {
+        return shoot_splash(opts);
     }
     SDL_SetAppMetadata("Wings of Freedom Launcher", WOF_LAUNCHER_VERSION,
                        "io.github.swooshiiroll.wingsoffreedom.launcher");
@@ -921,7 +984,7 @@ int main(int argc, char** argv) {
     const char* base = SDL_GetBasePath();
     const std::string icons = std::string(base != nullptr ? base : "") + "assets/icon/";
     set_window_icon(window, icons);
-    SDL_Texture* icon = load_header_icon(renderer, icons);
+    SDL_Texture* icon = load_icon(renderer, icons + "icon-16.png");
     if (launcher && launcher->state.fullscreen && opts.shot == nullptr) {
         SDL_SetWindowFullscreen(window, true);
     }

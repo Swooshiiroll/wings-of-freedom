@@ -44,6 +44,7 @@ add_library(wof_core STATIC
   slots.cpp
   hitbox.cpp
   json.cpp
+  launcher_splash.cpp
   launcher_state.cpp
   launcher_ui.cpp
   targeting.cpp
