@@ -30,6 +30,12 @@ class GameDir {
 
     // Every slot, as the list shows it (unsorted).
     [[nodiscard]] std::vector<SlotInfo> list_slots() const;
+    // Every backup in saves/backups/, read the same way (the launcher's Saves page).
+    [[nodiscard]] std::vector<SlotInfo> list_backups() const;
+    [[nodiscard]] bool has_slot(const std::string& name) const;
+    // Swaps a slot and its backup, so restoring again undoes it (design/saves.md, Backups); a
+    // backup whose slot is gone becomes the slot.
+    bool restore(const std::string& name) const;
     // Reads a slot. Problems are logged, and a copy of a slot that wasn't fully understood is
     // kept beside it (<name>.txt.bad), as the next save would drop what wasn't.
     bool load(const std::string& name, Progress& g) const;
@@ -44,6 +50,9 @@ class GameDir {
     bool backup(const std::string& name) const; // replaces the slot's backup with it
 
   private:
+    // The slot files in `folder` (ending in a separator).
+    [[nodiscard]] std::vector<SlotInfo> list_in(const std::string& folder) const;
+
     std::string root_;
     bool ok_ = false;
 };

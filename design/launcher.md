@@ -119,7 +119,8 @@ Proposed layout, to be drawn as that picture:
 - **Test builds** (pre-releases, `vX.Y.Z-pre.N`) are listed too when **Show test builds** is on
   (off to start, remembered in `launcher.txt`), marked TEST.
 - **Which builds:** from the launcher's first release on (which has save slots too). The cut-off
-  is a tag set in the launcher's code.
+  is the releases that carry the launcher's own download, so nothing has to be set in its code,
+  and builds that other branches release without it stay off the list.
 - Each row shows the tag, stable or TEST, and **installed**, **new** (newer than anything
   installed) or nothing.
 - **Installed versions are always listed:** even when older than the cut-off, gone from GitHub,
@@ -275,6 +276,14 @@ Windows it can only remove the game directory of the user who uninstalls.
   (`SDL_GetPlatform`) picks the Windows or Linux download.
 - **Starting the game:** SDL's process functions, with its own folder as the working folder,
   waiting for it to close.
+- **A console program on Windows, like the game:** curl, tar and the game share its console
+  instead of each opening one of its own (SDL hides a child's console only for programs whose
+  exit code is then lost).
+- **Developer tools** (`WingsOfFreedomLauncher`): `--game-dir DIR` keeps everything in DIR and
+  hands it to the game; `--releases FILE` reads the list from a file instead of GitHub;
+  `--all-builds` ignores the cut-off; `--list`, `--install TAG` and `--play TAG [-- GAME ARGS]`
+  do the same as the window without one (for Linux checks); `--shot FILE [--page PAGE]` draws
+  the screen, from samples unless a game directory or list is given.
 
 ## Edge cases
 

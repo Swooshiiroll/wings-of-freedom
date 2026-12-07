@@ -1,97 +1,25 @@
 #include "game/slots_view.hpp"
 
 #include <array>
-#include <cmath>
 #include <string>
-#include <vector>
 
 #include "core/units.hpp"
+#include "game/ui_draw.hpp"
 
 namespace wof::game {
 namespace {
 
-constexpr float kGlyph = 8.0f; // the debug font's character size
-
-constexpr SDL_Color kTitle{255, 236, 170, 255};
-constexpr SDL_Color kText{236, 232, 200, 255};
-constexpr SDL_Color kDim{140, 140, 128, 255};
-constexpr SDL_Color kOff{84, 88, 90, 255};
-constexpr SDL_Color kWarn{240, 180, 90, 255};
-constexpr SDL_Color kBad{235, 110, 90, 255};
-
-void colour(SDL_Renderer* r, SDL_Color c) {
-    SDL_SetRenderDrawColor(r, c.r, c.g, c.b, c.a);
-}
-
-void text(SDL_Renderer* r, float x, float y, const std::string& s, SDL_Color c) {
-    colour(r, c);
-    SDL_RenderDebugText(r, std::floor(x), std::floor(y), s.c_str());
-}
-
-float width_of(const std::string& s) {
-    return static_cast<float>(s.size()) * kGlyph;
-}
-
-void centred(SDL_Renderer* r, float left, float w, float y, const std::string& s, SDL_Color c,
-             float size = 1.0f) {
-    const float x = std::floor(left + (w - width_of(s) * size) * 0.5f);
-    float sx = 1.0f;
-    float sy = 1.0f;
-    SDL_GetRenderScale(r, &sx, &sy);
-    SDL_SetRenderScale(r, sx * size, sy * size);
-    colour(r, c);
-    SDL_RenderDebugText(r, std::floor(x / size), std::floor(y / size), s.c_str());
-    SDL_SetRenderScale(r, sx, sy);
-}
-
-// Words wrapped to `chars` a line.
-std::vector<std::string> wrap(const std::string& s, std::size_t chars) {
-    std::vector<std::string> lines;
-    std::string line;
-    std::size_t at = 0;
-    while (at < s.size()) {
-        const std::size_t space = s.find(' ', at);
-        const std::string word =
-            s.substr(at, space == std::string::npos ? std::string::npos : space - at);
-        at = space == std::string::npos ? s.size() : space + 1;
-        if (!line.empty() && line.size() + 1 + word.size() > chars) {
-            lines.push_back(line);
-            line.clear();
-        }
-        line += (line.empty() ? "" : " ") + word;
-    }
-    if (!line.empty()) {
-        lines.push_back(line);
-    }
-    return lines;
-}
+using namespace ui;
 
 const char* nation_tag(std::size_t i) noexcept {
     const Nation n = kRosterNations[i];
     return n == Nation::Germany ? "DE" : n == Nation::UK ? "UK" : "US";
 }
 
-void fill(SDL_Renderer* r, SDL_FRect box, SDL_Color c) {
-    colour(r, c);
-    SDL_RenderFillRect(r, &box);
-}
-
-void frame(SDL_Renderer* r, SDL_FRect box, SDL_Color c) {
-    colour(r, c);
-    SDL_RenderRect(r, &box);
-}
-
-// A button: its box, lit or not, and its label.
-void button(SDL_Renderer* r, SDL_FRect box, const char* label, bool lit, bool enabled) {
-    fill(r, box, lit ? SDL_Color{255, 220, 120, 70} : SDL_Color{255, 255, 255, 14});
-    frame(r, box, lit ? kTitle : enabled ? kDim : kOff);
-    centred(r, box.x, box.w, box.y + 3.0f, label, lit ? kTitle : enabled ? kText : kOff);
-}
-
 void draw_row(SDL_Renderer* r, const SlotList& l, const SlotLayout& s, int row, float y) {
     const bool lit = row == l.row;
     if (lit) {
-        fill(r, {s.list_x, y, s.list_w, s.row_h - 2.0f}, {255, 220, 120, 60});
+        fill(r, {s.list_x, y, s.list_w, s.row_h - 2.0f}, kLitFill);
     }
     const float left = s.list_x + 6.0f;
     const float right = s.list_x + s.list_w - 6.0f;
@@ -140,7 +68,7 @@ void draw_dialog(SDL_Renderer* r, const SlotList& l, const SlotLayout& s, bool c
     // Darken what's behind, then the box.
     fill(r, {0.0f, 0.0f, 10000.0f, 10000.0f}, {0, 0, 0, 140});
     const SDL_FRect box{s.box_x, s.box_y, s.box_w, s.box_h};
-    fill(r, box, {28, 36, 48, 255});
+    fill(r, box, kPanel);
     frame(r, box, kTitle);
     const SlotInfo* lit = slot_lit(l);
     const std::string name = lit != nullptr ? lit->name : "";
@@ -205,7 +133,7 @@ void draw_dialog(SDL_Renderer* r, const SlotList& l, const SlotLayout& s, bool c
 } // namespace
 
 void draw_slots(SDL_Renderer* r, const SlotList& l, int view_w, int view_h, bool caret) {
-    SDL_SetRenderDrawColor(r, 22, 30, 40, 255);
+    colour(r, kBackground);
     SDL_RenderClear(r);
     SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
     const SlotLayout s = slot_layout(view_w, view_h);
