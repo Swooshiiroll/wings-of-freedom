@@ -184,14 +184,7 @@ TEST_CASE("Mid-flight, Training Options changes everything and goes back to the 
     press(m, s, MenuInput::Select);
     CHECK(s.range.damage);
     m.row = kTrainUpgrades;
-    press(m, s, MenuInput::Select);
-    REQUIRE(m.page == MenuPage::Upgrades);
-    m.row = static_cast<int>(Upgrade::Sight);
-    press(m, s, MenuInput::Select);
-    CHECK(has_upgrade(s.range.upgrades, Upgrade::Sight));
-    press(m, s, MenuInput::Right);
-    CHECK_FALSE(has_upgrade(s.range.upgrades, Upgrade::Sight));
-    press(m, s, MenuInput::Back);
+    CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::Fit); // the fitting screen (#262)
     CHECK(m.page == MenuPage::Training);
     m.row = training_line(m, kTrainFly);
     CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::Resume);
@@ -233,12 +226,10 @@ TEST_CASE("The options opened from the title close back to it") {
     CHECK(m.page == MenuPage::Pause);
 }
 
-TEST_CASE("Both training pages fit the view") {
-    for (const MenuPage page : {MenuPage::Training, MenuPage::Upgrades}) {
-        const MenuLayout l = menu_layout(page, 480, 270);
-        CHECK(l.y - 20.0f >= 0.0f);
-        CHECK(l.y + static_cast<float>(menu_rows(page)) * l.row_h + 18.0f <= 270.0f);
-    }
+TEST_CASE("Training Options fits the view") {
+    const MenuLayout l = menu_layout(MenuPage::Training, 480, 270);
+    CHECK(l.y - 20.0f >= 0.0f);
+    CHECK(l.y + static_cast<float>(menu_rows(MenuPage::Training)) * l.row_h + 18.0f <= 270.0f);
     // With "their nation", the longest: its whole panel (28 above the rows, 24 below).
     const MenuLayout full = menu_layout(MenuPage::Training, 480, 270, true, false, true);
     const int rows = menu_rows(MenuPage::Training, true, false, true);

@@ -290,20 +290,13 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
         return "Unbanked points are lost. Press again";
     }
     if (m.page == MenuPage::Base) {
-        return m.training      ? ""
-               : m.sos_landing ? "SOS landing: service only, no shop"
-                               : "The battle waits for you";
-    }
-    if (m.page == MenuPage::Shop) {
-        return m.shop_note;
+        return m.training       ? ""
+               : m.sos_landing  ? "SOS landing: service only, no shop"
+               : m.secret_plane ? "The F-22 takes no upgrades"
+                                : "The battle waits for you";
     }
     if (m.page == MenuPage::Training) {
         return training_hint(training_item(m, m.row));
-    }
-    if (m.page == MenuPage::Upgrades) {
-        return m.row < upgrades_back(m.rear_gunner) && upgrade_row(m.row).count > 1
-                   ? "Left/Right: change tier   Esc: back"
-                   : "Enter: fit or remove   Esc: back";
     }
     return "Esc: resume";
 }
@@ -356,29 +349,12 @@ void row_text(const Menu& m, const Settings& s, int i, std::string& label, std::
     } else if (m.page == MenuPage::Base) {
         label = i == kBaseTakeOff ? "Take off"
                 : m.training      ? "Leave training"
-                : i == kBaseShop  ? (m.sos_landing ? "Shop (closed after an SOS)" : "Shop")
+                : i == kBaseShop  ? (m.sos_landing    ? "Shop (closed after an SOS)"
+                                     : m.secret_plane ? "Shop (none for the F-22)"
+                                                      : "Shop")
                                   : "Stand down";
-    } else if (m.page == MenuPage::Shop) {
-        const auto row = static_cast<std::size_t>(i);
-        if (i >= upgrades_back(m.rear_gunner)) {
-            label = "Back";
-        } else if (row < m.shop_labels.size() && row < m.shop_values.size()) {
-            label = m.shop_labels[row];
-            value = i == m.shop_confirm ? "PRESS AGAIN" : m.shop_values[row];
-        }
     } else if (m.page == MenuPage::Training) {
         training_row(m, s, training_item(m, i), label, value);
-    } else if (m.page == MenuPage::Upgrades) {
-        if (i < upgrades_back(m.rear_gunner)) {
-            label = upgrade_row_name(range_plane(s.range, m.home), i);
-            value = factory_fit(range_plane(s.range, m.home), upgrade_row(i).tiers[0])
-                        ? std::string("Factory")
-                    : upgrade_row(i).count > 1
-                        ? tier_marks(s.range.upgrades, i)
-                        : std::string(on_off(tiers_fitted(s.range.upgrades, i) > 0));
-        } else {
-            label = "Back";
-        }
     } else if (m.page == MenuPage::Display) {
         constexpr std::array<const char*, kDisplayRows> kLabels = {
             "Zoom", "Fullscreen", "Units", "Frame rate", "VSync", "Needle wag", "Back"};
@@ -495,8 +471,6 @@ void draw_menu(SDL_Renderer* r, const Menu& m, const Settings& s, const WeaponPa
                 : m.page == MenuPage::Options  ? "OPTIONS"
                 : m.page == MenuPage::Display  ? "DISPLAY"
                 : m.page == MenuPage::Training ? "TRAINING OPTIONS"
-                : m.page == MenuPage::Upgrades ? "UPGRADES"
-                : m.page == MenuPage::Shop     ? "SHOP"
                 : m.page == MenuPage::Base
                     ? (m.sos_landing && !m.training ? "SOS LANDING" : "AT BASE")
                     : "CONTROLS",
@@ -512,8 +486,8 @@ void draw_menu(SDL_Renderer* r, const Menu& m, const Settings& s, const WeaponPa
             colour(r, SDL_Color{70, 82, 104, 255});
             SDL_RenderFillRect(r, &bar);
         }
-        const bool shut =
-            m.page == MenuPage::Base && m.sos_landing && !m.training && i == kBaseShop;
+        const bool shut = m.page == MenuPage::Base && (m.sos_landing || m.secret_plane) &&
+                          !m.training && i == kBaseShop;
         const SDL_Color c = shut ? dim : lit ? title : plain;
         const float ty = y + (l.row_h < 12.0f ? 2.0f : 3.0f); // centred in a tight row
         std::string label;
@@ -521,17 +495,12 @@ void draw_menu(SDL_Renderer* r, const Menu& m, const Settings& s, const WeaponPa
         row_text(m, s, i, label, value);
         text(r, l.x + 6.0f, ty, label, c);
         if (!value.empty()) {
-            // A row that can't be changed just now has no arrows and is dimmed. The shop's
-            // values are prices and states: no arrows either.
+            // A row that can't be changed just now has no arrows and is dimmed.
             const bool fixed =
                 m.page == MenuPage::Options && i == kOptionsAutoTargeting && !s.targeting;
-            const bool plain_value = fixed || m.page == MenuPage::Shop;
-            const auto row = static_cast<std::size_t>(i);
-            const bool dimmed = fixed || (m.page == MenuPage::Shop && row < m.shop_open.size() &&
-                                          !m.shop_open[row]);
-            const std::string shown = plain_value ? value : "< " + value + " >";
+            const std::string shown = fixed ? value : "< " + value + " >";
             text(r, l.x + l.w - static_cast<float>(shown.size()) * kGlyph - 6.0f, ty, shown,
-                 dimmed ? dim : c);
+                 fixed ? dim : c);
         }
         if (action) {
             const KeyPair& keys = s.keys[static_cast<std::size_t>(i)];

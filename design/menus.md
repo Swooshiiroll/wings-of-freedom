@@ -18,10 +18,11 @@ TITLE ──► Campaign ──► CAMPAIGN (Escalation) ──► PLANE SCREEN 
 
 ## The plane screen
 
-The hangar (`aircraft_tree.md`), with a **nation tab** across the top, above the planes and the
-upgrades.
+The hangar (`aircraft_tree.md`), with a **nation tab** across the top, above the planes; the
+highlighted plane's stats beside them. A plane's upgrades are on its **fitting screen**
+(`hangar_parts.md`, #262).
 
-- **Nation tab:** Up from the top of either column reaches it (through the page tabs, when shown).
+- **Nation tab:** Up from the top of the list reaches it (through the page tabs, when shown).
   There, Left/Right (or a click on its `<` or `>` half) go through the playable nations (United
   States, Germany and the United Kingdom). The enemy comes from the other side
   (`aircraft_roster.md`). The game remembers the choice (`settings.txt`).
@@ -31,12 +32,17 @@ upgrades.
 - **A code** (owner, 2026-11-30): typing **RAPTOR** here, in either case and with no time limit,
   unlocks the secret plane (`aircraft_tree.md`). A wrong letter or any other key starts over. The
   letters keep their usual jobs while you type (A moves left).
-- **Below it:** Up/Down move within a column; Left/Right swap between the left column (planes,
-  buttons) and the upgrades, returning to where you were in each.
+- **Below it:** Up/Down move through the list (planes, then buttons). Enter on a plane you own, or
+  buying one, makes it the one you fly and opens its fitting screen (owner, 2026-12-06); back from
+  it, the cursor is on Fly.
+- **The fitting screen:** the plane's parts down the left, ending in **Back**; the highlighted
+  part's fits on the right. Up/Down move within a column, Left/Right between the parts and the
+  fits, Enter buys or fits (`hangar_parts.md`). Esc, or Back, returns to where it was opened: the
+  plane screen, the base panel or Training Options. The mouse reaches all of it.
 - **Campaign:** buying and flying as in `aircraft_tree.md`. Buttons: **Fly**, **Reset progress**,
   **Quit** (to the title). Esc goes back to the campaign modes.
-- **Training** (`training.md`): every plane and upgrade free. Enter on a plane picks it and moves the
-  cursor to Fly, as in the campaign; Enter on an upgrade fits or removes it. Buttons: **Fly** (flies
+- **Training** (`training.md`): every plane and fit free. Enter on a plane picks it and opens its
+  fitting screen, as in the campaign. Buttons: **Fly** (flies
   the range at once), **Rules** (Training Options, the range's set-up; Back returns here), **Quit**
   (owner, 2026-12-03, #234: Rules sits where the campaign has Reset progress, and replaced the
   Training Options step before every flight; it opens on the first setting, and its Fly row still

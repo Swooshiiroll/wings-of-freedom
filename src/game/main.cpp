@@ -171,8 +171,10 @@ struct Options {
     bool show_front = false;      // --menu title|modes: --shot those screens
     FrontPage front = FrontPage::Title;
     bool show_training_hangar = false; // --menu training-hangar (or training, upgrades)
-    bool has_upgrades = false;         // --upgrades LIST
-    bool raptor = false;               // --raptor: the secret plane already unlocked
+    bool show_fitting = false; // --menu fitting, upgrades or shop: the fitting screen open (#262)
+    bool fitting_fits = false; // --menu fits: and the cursor on the engine's next fit
+    bool has_upgrades = false; // --upgrades LIST
+    bool raptor = false;       // --raptor: the secret plane already unlocked
     UpgradeSet upgrades = 0;
     int points = -1;         // --points N: the hangar's points
     bool unlock_all = false; // --unlock-all
@@ -337,7 +339,12 @@ int parse_options(int argc, char** argv, Options& out) {
             // The training setup opens over the hangar.
             out.show_training_hangar =
                 page == "training-hangar" || page == "training" || page == "upgrades";
-            out.show_hangar = page == "hangar" || out.show_training_hangar;
+            out.fitting_fits = page == "fits";
+            out.show_hangar = page == "hangar" || page == "fitting" || out.fitting_fits ||
+                              out.show_training_hangar;
+            // The fitting screen: over the hangar, Training Options or the base (#262).
+            out.show_fitting =
+                page == "fitting" || out.fitting_fits || page == "upgrades" || page == "shop";
             out.show_front = page == "title" || page == "modes";
             out.front = page == "modes" ? FrontPage::Modes : FrontPage::Title;
             out.menu = page == "pause"      ? MenuPage::Pause
@@ -345,15 +352,16 @@ int parse_options(int argc, char** argv, Options& out) {
                        : page == "controls" ? MenuPage::Controls
                        : page == "display"  ? MenuPage::Display
                        : page == "training" ? MenuPage::Training
-                       : page == "upgrades" ? MenuPage::Upgrades
+                       : page == "upgrades" ? MenuPage::Training
                        : page == "base"     ? MenuPage::Base
-                       : page == "shop"     ? MenuPage::Shop
+                       : page == "shop"     ? MenuPage::Base
                        : page == "end"      ? MenuPage::End
                                             : MenuPage::Closed;
             if (out.menu == MenuPage::Closed && !out.show_hangar && !out.show_front) {
                 std::fprintf(stderr,
                              "--menu takes title, modes, pause, options, display, controls, "
-                             "hangar, training-hangar, training, upgrades, base, shop or end\n");
+                             "hangar, fitting, fits, training-hangar, training, upgrades, base, "
+                             "shop or end\n");
                 return 2;
             }
         } else if (std::strcmp(argv[i], "--upgrades") == 0 && has_value) {
@@ -1789,8 +1797,6 @@ int main(int argc, char** argv) {
         }
         // For a menu shot opened straight onto Training Options.
         menu.foe_choice = range_foes(settings.range, nation).count > 1;
-        // And onto its upgrades page: REAR GUNNER on a range plane with a rear gunner (#246).
-        menu.rear_gunner = takes_rear_gunner(range_plane(settings.range, nation));
         if (opts.has_units) {
             settings.units = opts.units;
         }
@@ -1845,6 +1851,23 @@ int main(int argc, char** argv) {
                 }
             }
         }
+        // A shot with --plane: that plane is owned and flown, with --upgrades bought and fitted,
+        // so the fitting screen shows it (a shot never saves).
+        if (shot_mode && opts.has_plane) {
+            NationProgress& n =
+                progress
+                    .nations[static_cast<std::size_t>(nation_slot(plane_type(opts.plane).nation))];
+            const FighterLine line = fighter_line(n.nation);
+            for (std::size_t step = 0; step < line.size(); ++step) {
+                if (line[step] == opts.plane) {
+                    n.planes[step].owned = true;
+                    if (opts.has_upgrades) {
+                        n.planes[step].upgrades = opts.upgrades;
+                    }
+                    n.flying = static_cast<int>(step);
+                }
+            }
+        }
         const auto my_progress = [&]() -> NationProgress& {
             return progress.nations[static_cast<std::size_t>(nation_slot(nation))];
         };
@@ -1855,6 +1878,10 @@ int main(int argc, char** argv) {
         bool training_hangar = opts.show_training_hangar;
         Hangar hangar = training_hangar ? open_training_hangar(nation, settings.range)
                                         : open_hangar(my_progress());
+        // The fitting screen (#262): open over the hangar, the base, or Training Options.
+        enum class FitFrom : std::uint8_t { Hangar, Base, Training };
+        std::optional<Fitting> fitting;
+        FitFrom fit_from = FitFrom::Hangar;
         // The secret plane: unlocked by typing the code on the plane screen, until the game
         // closes. Nothing about it is saved (design/aircraft_tree.md).
         bool raptor_unlocked = opts.raptor;
@@ -2058,55 +2085,70 @@ int main(int argc, char** argv) {
             return std::string(nation_adjective(nation)) + " POINTS " +
                    grouped(static_cast<float>(my_progress().points), 1);
         };
-        const auto fill_shop = [&]() {
-            menu.shop_labels.clear();
-            menu.shop_values.clear();
-            menu.shop_open.clear();
-            const int at = flown_step();
-            const UpgradeSet fitted =
-                at < 0 ? UpgradeSet{0}
-                       : my_progress().planes[static_cast<std::size_t>(at)].upgrades;
-            // REAR GUNNER only on a plane that carried one (#246).
-            menu.rear_gunner = takes_rear_gunner(player_type);
-            for (int i = 0; i < upgrade_rows(player_type); ++i) {
-                const Upgrade u = next_tier(fitted, i);
-                menu.shop_labels.emplace_back(upgrade_row_name(player_type, i));
-                const BuyState state =
-                    at < 0 ? BuyState::Locked
-                           : upgrade_state(my_progress(), at, u, tuning.rules.price);
-                menu.shop_open.push_back(state == BuyState::Open ? 1 : 0);
-                const std::string marks = tier_marks(fitted, i);
-                menu.shop_values.push_back(
-                    (marks.empty() ? std::string() : marks + "  ") +
-                    (factory_fit(player_type, u) ? std::string("FACTORY")
-                     : state == BuyState::Owned  ? std::string("FITTED")
-                     : state == BuyState::Locked
-                         ? std::string("LOCKED")
-                         : grouped(static_cast<float>(upgrade_price(u, tuning.rules.price)), 1)));
-            }
-            menu.shop_note = plane_type(player_type).secret
-                                 ? std::string("THE F-22 TAKES NO UPGRADES")
-                                 : points_line() + "   ENTER TWICE: BUY";
+        // The fitting screen (#262). In training (its hangar, or Training Options) it fits the
+        // range's plane for free; in the campaign the plane's own progress, at its prices.
+        const auto fit_free = [&]() {
+            return fit_from == FitFrom::Training ||
+                   (fit_from == FitFrom::Hangar && training_hangar);
         };
-        const auto buy_at_base = [&]() {
-            const int at = flown_step();
-            const Upgrade u =
-                next_tier(at < 0 ? UpgradeSet{0}
-                                 : my_progress().planes[static_cast<std::size_t>(at)].upgrades,
-                          menu.row);
-            if (at < 0 ||
-                upgrade_state(my_progress(), at, u, tuning.rules.price) != BuyState::Open) {
-                menu.shop_confirm = -1;
-            } else if (menu.shop_confirm != menu.row) {
-                menu.shop_confirm = menu.row;
-            } else {
-                buy_upgrade(my_progress(), at, u, tuning.rules.price);
-                menu.shop_confirm = -1;
-                player_upgrades = my_progress().planes[static_cast<std::size_t>(at)].upgrades;
+        const auto fit_fitted = [&]() -> UpgradeSet {
+            if (!fitting) {
+                return 0;
+            }
+            return fit_free()
+                       ? settings.range.upgrades
+                       : fitted_upgrades(
+                             my_progress().planes[static_cast<std::size_t>(fitting->line_step)]);
+        };
+        const auto open_fit = [&](FitFrom from) {
+            fit_from = from;
+            if (fit_free()) {
+                const PlaneId plane = range_plane(settings.range, nation);
+                if (!plane_type(plane).secret) { // the F-22 takes none
+                    fitting = open_fitting(plane, hangar.step, settings.range.upgrades, true);
+                }
+                return;
+            }
+            // The plane you fly: at base the one in the air, from the hangar the one just chosen.
+            const int at = from == FitFrom::Base ? flown_step() : my_progress().flying;
+            if (at < 0 || (from == FitFrom::Base && plane_type(player_type).secret)) {
+                return;
+            }
+            const auto slot = static_cast<std::size_t>(at);
+            fitting = open_fitting(fighter_line(nation)[slot], at,
+                                   fitted_upgrades(my_progress().planes[slot]), false);
+            fitting->at_base = from == FitFrom::Base;
+        };
+        const auto close_fit = [&]() {
+            fitting.reset();
+            if (fit_from == FitFrom::Hangar) {
+                hangar_fitted(hangar); // the cursor on Fly
+            }
+        };
+        const auto fit_press = [&]() {
+            if (!fitting) {
+                return;
+            }
+            const FitAction did = fit_free()
+                                      ? fitting_select_training(*fitting, settings.range.upgrades)
+                                      : fitting_select(*fitting, my_progress(), tuning.rules.price);
+            if (did == FitAction::Back) {
+                close_fit();
+                return;
+            }
+            if (fit_free()) {
+                if (did == FitAction::Changed && !shot_mode) {
+                    save_settings(settings, settings_path);
+                }
+                return;
+            }
+            if (did == FitAction::Changed) {
+                if (fit_from == FitFrom::Base) {
+                    player_upgrades = fit_fitted(); // it takes off with them
+                }
                 if (keep_progress) {
                     save_progress(progress, progress_path);
                 }
-                fill_shop();
             }
         };
         // Down at base: bank the sortie and show the panel.
@@ -2141,10 +2183,9 @@ int main(int argc, char** argv) {
             }
             score = RunScore{};
             score.earns = !plane_type(player_type).secret;
-            open_base(menu, sos);
+            open_base(menu, sos, plane_type(player_type).secret);
             menu.training = training;
             menu.report = report;
-            fill_shop();
         };
         const auto fly_out = [&]() {
             tuning.rules.fits = {Fit{player_type, player_upgrades}};
@@ -2211,8 +2252,8 @@ int main(int argc, char** argv) {
                 fly_out();
             } else if (action == MenuAction::StandDown) {
                 stand_down();
-            } else if (action == MenuAction::Buy) {
-                buy_at_base();
+            } else if (action == MenuAction::Fit) {
+                open_fit(menu.page == MenuPage::Base ? FitFrom::Base : FitFrom::Training);
             }
             // Changes to the range take effect as the menu closes: a new plane or upgrades start
             // the flight again.
@@ -2242,7 +2283,7 @@ int main(int argc, char** argv) {
             const NationProgress& n = my_progress();
             const auto step_index = static_cast<std::size_t>(n.flying);
             player_type = fighter_line(nation)[step_index];
-            player_upgrades = n.planes[step_index].upgrades;
+            player_upgrades = fitted_upgrades(n.planes[step_index]);
             if (raptor_unlocked && raptor_chosen && nation == Nation::US) {
                 player_type = PlaneId::F22A;
                 player_upgrades = 0;
@@ -2288,10 +2329,15 @@ int main(int argc, char** argv) {
                 to_title();
             } else if (action == HangarAction::NextNation || action == HangarAction::PrevNation) {
                 switch_nation(action == HangarAction::NextNation ? 1 : -1);
-            } else if (action == HangarAction::Changed && training_hangar && !shot_mode) {
-                save_settings(settings, settings_path);
-            } else if (action == HangarAction::Changed && !training_hangar && keep_progress) {
-                save_progress(progress, progress_path);
+            } else if (action == HangarAction::Changed || action == HangarAction::Fit) {
+                if (training_hangar && !shot_mode) {
+                    save_settings(settings, settings_path);
+                } else if (!training_hangar && keep_progress) {
+                    save_progress(progress, progress_path);
+                }
+                if (action == HangarAction::Fit) {
+                    open_fit(FitFrom::Hangar);
+                }
             }
         };
         const auto toggle_fullscreen = [&]() {
@@ -2314,11 +2360,8 @@ int main(int argc, char** argv) {
             if (e.type == SDL_EVENT_MOUSE_MOTION || e.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
                 const SDL_FPoint at = mouse_view(renderer, e, screen.fit);
                 const int row = game::hangar_row_at(screen.fit.w, screen.fit.h, hangar, at.x, at.y);
-                // Rows that aren't there: the hidden plane's, and its missing upgrades'.
-                const bool absent =
-                    row >= 0 &&
-                    ((row == kHangarSecret && !hangar.secret) ||
-                     (hangar.showing_secret && hangar_row(row).kind == HangarKind::Upgrade));
+                // A row that isn't there: the hidden plane's.
+                const bool absent = row == kHangarSecret && !hangar.secret;
                 if (row >= 0 && !absent) {
                     hangar_point(hangar, row);
                     if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
@@ -2333,8 +2376,6 @@ int main(int argc, char** argv) {
                                 hangar_page(hangar, page);
                             }
                         } else if (hangar.row == row) {
-                            // Only a row that's there: the cursor didn't move to one that isn't
-                            // (a REAR GUNNER row on a plane without one, #246).
                             hangar_press();
                         }
                     }
@@ -2374,6 +2415,60 @@ int main(int argc, char** argv) {
                     }
                 }
             }
+        };
+        // The fitting screen's keys and mouse (#262): up and down within a column, left and right
+        // between the parts and the fits, Enter buys or fits, Esc goes back.
+        const auto fitting_event = [&](const SDL_Event& e) {
+            if (e.type == SDL_EVENT_MOUSE_MOTION || e.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
+                const SDL_FPoint at = mouse_view(renderer, e, screen.fit);
+                bool fits = false;
+                int index = 0;
+                if (!game::fitting_hit(screen.fit.w, screen.fit.h, *fitting, at.x, at.y, fits,
+                                       index)) {
+                    return;
+                }
+                const bool click =
+                    e.type == SDL_EVENT_MOUSE_BUTTON_DOWN && e.button.button == SDL_BUTTON_LEFT;
+                // Picking a fit, the left side is the stats: only a click there goes back.
+                if (!click && fitting->in_fits && !fits) {
+                    return;
+                }
+                fitting_point(*fitting, fits, index, fit_fitted());
+                if (click && (fits || fitting_on_back(*fitting))) {
+                    fit_press(); // a fit is bought or fitted; BACK closes
+                }
+            } else if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) {
+                const SDL_Scancode key = e.key.scancode;
+                if (key == SDL_SCANCODE_F11) {
+                    toggle_fullscreen();
+                } else if (key == SDL_SCANCODE_UP || key == SDL_SCANCODE_W) {
+                    fitting_move(*fitting, -1, fit_fitted());
+                } else if (key == SDL_SCANCODE_DOWN || key == SDL_SCANCODE_S) {
+                    fitting_move(*fitting, 1, fit_fitted());
+                } else if (key == SDL_SCANCODE_RIGHT || key == SDL_SCANCODE_D) {
+                    fitting_side(*fitting, 1);
+                } else if (key == SDL_SCANCODE_LEFT || key == SDL_SCANCODE_A) {
+                    fitting_side(*fitting, -1);
+                } else if (key == SDL_SCANCODE_RETURN || key == SDL_SCANCODE_KP_ENTER ||
+                           key == SDL_SCANCODE_SPACE) {
+                    closed_by = static_cast<int>(key); // not a flight key until let go
+                    fit_press();
+                } else if (key == SDL_SCANCODE_ESCAPE) {
+                    close_fit();
+                }
+            }
+        };
+        // Draws the fitting screen over whatever is behind it, when it's open.
+        const auto draw_fit = [&](int view_w, int view_h) {
+            if (!fitting) {
+                return;
+            }
+            const PlaneProgress free_plane; // training: everything free, nothing bought
+            const PlaneProgress& plane =
+                fit_free() ? free_plane
+                           : my_progress().planes[static_cast<std::size_t>(fitting->line_step)];
+            game::draw_fitting(renderer, *fitting, plane, fit_fitted(), my_progress().points,
+                               tuning.rules, units_of(settings.units, nation), view_w, view_h);
         };
         const auto front_do = [&](FrontAction action) {
             if (action == FrontAction::Escalation) {
@@ -2514,10 +2609,21 @@ int main(int argc, char** argv) {
             world.base.closed_s = std::max(world.base.closed_s, tuning.rules.base.closed_s);
             call_sos(world, tuning.rules);
         }
-        if (opts.menu == MenuPage::Base || opts.menu == MenuPage::Shop) {
+        // --menu fitting or upgrades: the fitting screen over the hangar or Training Options.
+        if (opts.show_fitting && in_hangar) {
+            open_fit(opts.menu == MenuPage::Training ? FitFrom::Training : FitFrom::Hangar);
+            if (fitting && opts.fitting_fits) {
+                fitting_side(*fitting, 1);
+                fitting_move(*fitting, 1, fit_fitted());
+            }
+        }
+        if (opts.menu == MenuPage::Base) {
             world.bodies[0].outcome = Outcome::ReturnedHome;
             arrive();
             menu.page = opts.menu;
+            if (opts.show_fitting) {
+                open_fit(FitFrom::Base);
+            }
         } else if (opts.menu == MenuPage::End) {
             world.bodies[0].outcome = Outcome::ShotDown; // a run that's just ended
             end_run();
@@ -2538,6 +2644,8 @@ int main(int argc, char** argv) {
                         settings.fullscreen = full;
                         save_settings(settings, settings_path);
                     }
+                } else if (fitting) {
+                    fitting_event(e); // over the hangar, the base or Training Options (#262)
                 } else if (at_front && !in_menu) {
                     front_event(e);
                 } else if (in_hangar && !in_menu) {
@@ -2675,6 +2783,7 @@ int main(int argc, char** argv) {
                 }
                 game::draw_menu(renderer, menu, settings, tuning.rules.weapon, screen.fit.w,
                                 screen.fit.h); // the options, or Training Options
+                draw_fit(screen.fit.w, screen.fit.h);
                 if (shot_mode) {
                     exit_code = save_shot() ? exit_code : 1;
                     break;
@@ -3109,6 +3218,7 @@ int main(int argc, char** argv) {
                     SDL_Color{236, 232, 200, 255});
             }
             game::draw_menu(renderer, menu, settings, tuning.rules.weapon, fit.w, fit.h);
+            draw_fit(fit.w, fit.h); // the shop at base, or training's upgrades (#262)
             if (shot_mode && (world.tick >= opts.ticks || plane.outcome != Outcome::Flying)) {
                 if (!save_shot()) {
                     exit_code = 1;

@@ -18,9 +18,9 @@ constexpr std::array<PlaneUpgrades, 23> kTable = {{
     {PlaneId::P12E,
      {{{".50 FOR A .30", true},
        {"600 HP ENGINE (P-12F)", true},
-       {"BELLY TANK", false},
+       {"BELLY TANK", true},
        {"SEAT ARMOUR PLATE", false},
-       {"4 x 116 LB BOMBS", false}}}},
+       {"4 x 122 LB BOMBS", false}}}},
     {PlaneId::P26A,
      {{{".50 FOR A .30", true},
        {"INJECTED ENGINE (P-26B)", true},
@@ -29,8 +29,8 @@ constexpr std::array<PlaneUpgrades, 23> kTable = {{
        {"4 x 100 LB BOMBS", false}}}},
     {PlaneId::P36A,
      {{{"2 WING .30S (P-36C)", true},
-       {"1200 HP ENGINE (P-36C)", true},
-       {"AUXILIARY TANK", false},
+       {"1,200 HP ENGINE (P-36C)", true},
+       {"AUXILIARY TANK", true},
        {"ARMOUR, SEALED TANK", true},
        {"2 x 100 LB BOMB RACKS", true}}}},
     {PlaneId::Ar65E,
@@ -91,7 +91,7 @@ constexpr std::array<PlaneUpgrades, 23> kTable = {{
        {"SC 250 BOMB (E-4/B)", true}}}},
     {PlaneId::Bf109F4,
      {{{"2 MG 151 GONDOLAS (R1)", true},
-       {"1.42 ATA, 1350 PS", true},
+       {"1.42 ATA, 1,330 HP", true},
        {"300 L DROP TANK", true},
        {"ARMOUR GLASS, TANK PLATE", true},
        {"SC 250 BOMB (F-4/B)", true}}}},
@@ -113,25 +113,25 @@ constexpr std::array<PlaneUpgrades, 23> kTable = {{
        {"JUMO 211P ENGINE", true},
        {"2 x 300 L DROP TANKS", true},
        {"EXTRA ARMOUR (D-3)", true},
-       {"1 x 1000 KG BOMB", true}}}},
+       {"1 x 1,000 KG BOMB", true}}}},
     // The US fighters of 1940-42 (#246, design/planes/<id>.md, owner 2026-12-04). What a plane
     // came with shows as Factory (owner, C6 and E3, factory_fit): the P-40E's guns; the P-40E's,
     // F4F-4's and P-38F's armour.
     {PlaneId::P40B,
      {{{"4 WING .50S FOR .30S", false},
-       {"1150 HP ALLISON (P-40D)", true},
+       {"1,150 HP V-1710 (P-40D)", true},
        {"52 GAL DROP TANK (P-40C)", true},
        {"SEALED TANKS (P-40C)", true},
        {"1 x 500 LB BOMB (P-40C)", true}}}},
     {PlaneId::P40E,
-     {{{"6 x .50 WING GUNS", true}, // the factory fit (E3)
-       {"1325 HP ALLISON (P-40K)", true},
+     {{{"6 x .50 BROWNING", true}, // the factory fit (E3)
+       {"1,325 HP V-1710 (P-40K)", true},
        {"52 GAL BELLY TANK", true},
        {"ARMOUR, SEALED TANKS", true}, // from the factory (C6)
        {"1 x 500 LB BELLY BOMB", true}}}},
     {PlaneId::F4F4,
      {{{"4 x .50, 430 RDS (FM-1)", true},
-       {"1350 HP CYCLONE (FM-2)", true},
+       {"1,350 HP CYCLONE (FM-2)", true},
        {"2 x 58 GAL DROP TANKS", true},
        {"ARMOUR, SEALED TANKS", true}, // from the factory (C6)
        {"2 x 100 LB BOMBS", true}}}},
@@ -140,7 +140,7 @@ constexpr std::array<PlaneUpgrades, 23> kTable = {{
        {"V-1710-89/91 (P-38H)", true},
        {"2 x 165 GAL DROP TANKS", true},
        {"ARMOUR, SEALED TANKS", true}, // from the factory (C6)
-       {"2 x 1000 LB BOMBS", true}}}},
+       {"2 x 1,000 LB BOMBS", true}}}},
     // The UK's fighters of 1940-42 (#246, design/planes/<id>.md, owner 2026-12-04).
     {PlaneId::Beaufighter1,
      {{{"BELT-FED HISPANOS", true},
@@ -358,7 +358,7 @@ void fit_guns(PlaneType& t, PlaneId plane) noexcept {
 void fit_bombs(PlaneType& t, PlaneId plane) noexcept {
     switch (plane) {
     case PlaneId::P12E:
-        t.bomb_lb = 116.0f;
+        t.bomb_lb = 122.0f;
         t.bombs = 4;
         break;
     case PlaneId::P26A:
@@ -550,10 +550,6 @@ bool takes_rear_gunner(PlaneId plane) noexcept {
     return false;
 }
 
-int upgrade_rows(PlaneId plane) noexcept {
-    return upgrade_rows(takes_rear_gunner(plane));
-}
-
 bool upgrade_needs(Upgrade u, Upgrade& first) noexcept {
     if (u == Upgrade::Bottle) {
         first = Upgrade::Suppression;
@@ -574,7 +570,7 @@ UpgradeRow upgrade_row(int row) noexcept {
         return {{Upgrade::Ammo, Upgrade::Ammo2}, 2, "AMMO BOXES"};
     case 8:
         return {{Upgrade::Flaps, Upgrade::Flaps}, 1, "WING FLAPS"};
-    case 9: // shown only on planes with a rear gunner (upgrade_rows)
+    case 9: // shown only on planes with a rear gunner (fit_parts)
         return {{Upgrade::RearGunner, Upgrade::RearGunner}, 1, nullptr};
     default:
         break;
@@ -596,52 +592,6 @@ int tiers_fitted(UpgradeSet set, int row) noexcept {
         ++n;
     }
     return n;
-}
-
-Upgrade next_tier(UpgradeSet set, int row) noexcept {
-    const UpgradeRow r = upgrade_row(row);
-    return r.tiers[static_cast<std::size_t>(std::min(tiers_fitted(set, row), r.count - 1))];
-}
-
-std::string tier_marks(UpgradeSet set, int row) {
-    const UpgradeRow r = upgrade_row(row);
-    std::string out;
-    for (int i = 0; r.count > 1 && i < r.count; ++i) {
-        out += i < tiers_fitted(set, row) ? "[x]" : "[ ]";
-    }
-    return out;
-}
-
-UpgradeSet cycle_row(UpgradeSet set, int row, int dir) noexcept {
-    const UpgradeRow r = upgrade_row(row);
-    const int levels = r.count + 1; // with none
-    const int level = (tiers_fitted(set, row) + (dir < 0 ? -1 : 1) + levels) % levels;
-    auto next = set;
-    for (int i = 0; i < r.count; ++i) {
-        const UpgradeSet bit = upgrade_bit(r.tiers[static_cast<std::size_t>(i)]);
-        next =
-            i < level ? static_cast<UpgradeSet>(next | bit) : static_cast<UpgradeSet>(next & ~bit);
-    }
-    return next;
-}
-
-std::string tier_text(Upgrade u, float ammo_step) {
-    const auto percent = [ammo_step](int tiers) {
-        return std::to_string(
-            static_cast<int>(std::lround(ammo_step * 100.0f * static_cast<float>(tiers))));
-    };
-    switch (u) {
-    case Upgrade::Suppression:
-        return "TIER 1: NO LIMP MODE AFTER A FIRE.";
-    case Upgrade::Bottle:
-        return "TIER 2: A SECOND BOTTLE.";
-    case Upgrade::Ammo:
-        return "TIER 1: +" + percent(1) + "% ROUNDS.";
-    case Upgrade::Ammo2:
-        return "TIER 2: +" + percent(2) + "% ROUNDS IN ALL.";
-    default:
-        return {};
-    }
 }
 
 UpgradeInfo upgrade_info(PlaneId plane, Upgrade u) noexcept {

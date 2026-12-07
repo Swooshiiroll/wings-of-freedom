@@ -40,10 +40,17 @@ struct Prices {
 
 struct PlaneProgress {
     bool owned = false;
-    UpgradeSet upgrades = 0;
+    UpgradeSet upgrades = 0; // bought
+    // Bought but not fitted (design/hangar_parts.md, #262): you choose which of a part's fits is
+    // on. Empty in a file from before, so everything bought stays fitted.
+    UpgradeSet unfitted = 0;
 
     friend constexpr bool operator==(const PlaneProgress&, const PlaneProgress&) = default;
 };
+// The upgrades a plane flies with: those bought, less those you've taken off.
+[[nodiscard]] constexpr UpgradeSet fitted_upgrades(const PlaneProgress& p) noexcept {
+    return static_cast<UpgradeSet>(p.upgrades & ~p.unfitted);
+}
 
 // One nation's points and planes, by their step in its line. You always own the first fighter.
 struct NationProgress {

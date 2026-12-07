@@ -9,6 +9,7 @@
 
 #include "core/ai.hpp"
 #include "core/dashboard.hpp"
+#include "core/fitting.hpp"
 #include "core/menu.hpp"
 #include "core/progress.hpp"
 #include "core/settings.hpp"
@@ -275,10 +276,11 @@ TEST_CASE("The upgrades: suppression, then the second bottle") {
     const UpgradeSet one = upgrade_bit(Upgrade::Suppression);
     CHECK(fit(one).clean_extinguish);
     CHECK(fit(one).bottles == 1);
-    const UpgradeSet two = cycle_row(one, 6, 1); // the row's second tier
+    // FIRE SUPPRESSION, the fitting screen's ninth part: its second step adds the bottle.
+    const UpgradeSet two = with_step(one, 8, 2);
     CHECK(has_upgrade(two, Upgrade::Bottle));
     CHECK(fit(two).bottles == 2);
-    CHECK(cycle_row(two, 6, 1) == 0); // and round to none
+    CHECK(with_step(two, 8, 0) == 0); // and none
     Upgrade u = Upgrade::Guns;
     CHECK(parse_upgrade("suppression", u));
     CHECK(u == Upgrade::Suppression);

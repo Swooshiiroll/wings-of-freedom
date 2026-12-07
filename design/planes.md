@@ -78,7 +78,7 @@ nation's fighters form its **aircraft tree** (`aircraft_tree.md`).
 | Engines | 1 | 1 | 2 | 2 |
 | Guns | 2 × .30 cal, synchronised (owner, 2026-11-27; the .50 is an upgrade) | 2 × 7.92 mm MG 17, synchronised, 500 rounds each [3] | 3 × .30 cal: nose, dorsal, ventral [5][6] | 3 × 7.92 mm MG 15: nose, dorsal, ventral [7] |
 | Rate and ammo | ~1,000 rounds/min each, 500 rounds each (est.) | ~1,000 rounds/min each (est.) | ~1,000 rounds/min each (est.); 500 rounds each (est.) | ~1,000 rounds/min each (est.); 750 rounds each (ten 75-round drums, est.) |
-| Bombs | 2 × 100 lb (200 lb max [2]) | 6 × 10 kg [3] | 4 × 500 lb (2,260 lb max [5]) | 6 × 250 kg (1,500 kg max [7]) |
+| Bombs | 2 × 100 lb (200 lb max [2]) | none as built (the 6 × 10 kg were the C-1/C-2's; owner, 2026-12-06, `factory_fits.md`) | 4 × 500 lb (2,260 lb max [5]) | 6 × 250 kg (1,500 kg max [7]) |
 | Crew | pilot | pilot | pilot, 3 gunners (the B-10B's crew of 4) | pilot, 3 gunners |
 | Colours | olive drab, chrome yellow wings and tail | light grey | true blue fuselage, chrome yellow wings | dark green and brown splinter, pale blue underneath |
 
@@ -104,7 +104,7 @@ Notes:
 | Full circle (real) | 12 s (est., biplane) | 13 s (est., biplane) | 16 s (est.) | 18 s (est.) |
 | Endurance | 3.5 h (570 mi) [14] | 2.3 h (350 mi) [16] | 2.3 h (est.) | 1.5 h (est.) |
 | Guns | 2 × .30 cal, 600 rounds each [14] | 2 × 7.92 mm MG 17, 500 each [16][17] | 1 × .50 (200, est.) + 1 × .30 (500, est.) [18] | 2 × 7.92 mm MG 17, 500 each (est.) [19][22] |
-| Bombs | 2 × 116 lb (244 lb [14]) | none (its 10 kg magazine was dropped from the 65E [16]) | none [18] | none |
+| Bombs | 2 × 122 lb (244 lb [14]; 116 lb each until 2026-12-06) | none (its 10 kg magazine was dropped from the 65E [16]) | none [18] | none |
 | Colours | olive drab, chrome yellow wings and tail | grey-green | bare metal, yellow wings and tail | dark grey-green over pale blue |
 
 Their game values:

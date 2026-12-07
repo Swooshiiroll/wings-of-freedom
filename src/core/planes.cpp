@@ -53,8 +53,8 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      {{{Calibre::Rifle, 1000.0f, 500, -1.0f, Mount::Fixed},
        {Calibre::Rifle, 1000.0f, 500, 1.0f, Mount::Fixed}}},
      2,
-     22.05f, // 10 kg
-     6,
+     0.0f, // none as built: the 10 kg bombs were the C-1/C-2's (owner, 2026-12-06)
+     0,
      40.0f,
      40.0f,
      60.0f,
@@ -136,7 +136,7 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      {{{Calibre::Rifle, 1000.0f, 600, -1.0f, Mount::Fixed},
        {Calibre::Rifle, 1000.0f, 600, 1.0f, Mount::Fixed}}},
      2,
-     116.0f,
+     122.0f, // 244 lb in all, the sources' load (owner, 2026-12-06)
      2,
      40.0f,
      40.0f,

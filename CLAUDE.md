@@ -124,11 +124,12 @@ coordinates, integer-only ground), `src/game/CLAUDE.md` (pixel-perfect drawing, 
   saves a map layout's annotated map (`--preview-scale U`, design/map_layout.md) and lists the
   file's mistakes by line. Shots and sheets skip the title and the hangar, and never save
   progress. `--menu pause|options|display|controls|base|shop|end` shows a menu page over the shot (base and shop
-  land you first, end ends the run), `--runway S` closes the runway and `--sos` calls the SOS; `--menu hangar`
+  land you first, shop with the fitting screen open; end ends the run), `--runway S` closes the runway and `--sos` calls the SOS; `--menu hangar`
   (with `--points N` or `--unlock-all`) shows the hangar (`--raptor` with the secret plane
-  unlocked), `--menu title|modes|training-hangar`
+  unlocked), `--menu fitting` its fitting screen (`--menu fits` with the cursor on the engine's next
+  fit; with `--plane ID` that plane, owned and flown, `--upgrades` bought and fitted), `--menu title|modes|training-hangar`
   those screens. `--training` flies the practice range
-  (`--range fighters=3,flak=mg` sets it up; `--menu training|upgrades` shows its setup). Shots
+  (`--range fighters=3,flak=mg` sets it up; `--menu training|upgrades` shows its setup, upgrades with the fitting screen open). Shots
   use the default settings, not `settings.txt`. `--units nation|imperial|metric`
   sets the dashboard's units; `--zoom close|medium|far` the play area (a shot is composed as at
   1080p); the cockpit clock reads 10:10 in a shot.
