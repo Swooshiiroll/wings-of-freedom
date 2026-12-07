@@ -519,6 +519,17 @@ Their game values (from the scale):
 | Rifle calibre (.30 cal, 7.62, 7.7, 7.92 mm) | 1 | 360 u/s + the plane's | 0.8 s |
 | Heavy machine gun (.50 cal, 12.7 mm) | 2.5 | 380 u/s + the plane's | 0.9 s |
 | 20 mm cannon | 8 | 340 u/s + the plane's | 0.8 s |
+| 40 mm (Vickers S, #246) | 18 | 221 u/s + the plane's | 1.0 s |
+| 23 mm (Madsen, #265, est.) | 9 | 283 u/s + the plane's | 0.8 s |
+| 30 mm MK 108 (#265) | 13 | 196 u/s + the plane's | 1.0 s |
+| 30 mm MK 101 (#265) | 11 | 356 u/s + the plane's | 0.8 s |
+| 37 mm BK 3,7 (#265) | 14 | 314 u/s + the plane's | 0.8 s |
+| 57 mm Molins (#265) | 23 | 346 u/s + the plane's | 0.8 s |
+
+The four calibres of #265 came with the researched fit ladders (`calibres.md`, owner
+2026-12-06): damage by the cube root of the shell's weight against the 20 mm's 8 at 0.12 kg (the
+MK 108 by its mine shell's explosive), speed by muzzle velocity against the Hispano's. The 37 and
+57 mm fire every round as a tracer. No plane carries them until the ladders' fit data comes in.
 
 - **Round speed and range stay game values,** because real muzzle velocities would make rounds
   almost instant.

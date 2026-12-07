@@ -904,6 +904,15 @@ const char* calibre_name(Calibre c) noexcept {
         return "20mm";
     case Calibre::Cannon40:
         return "40mm";
+    case Calibre::Cannon23:
+        return "23mm";
+    case Calibre::Cannon30:
+    case Calibre::Cannon30L:
+        return "30mm";
+    case Calibre::Cannon37:
+        return "37mm";
+    case Calibre::Cannon57:
+        return "57mm";
     }
     return "?";
 }

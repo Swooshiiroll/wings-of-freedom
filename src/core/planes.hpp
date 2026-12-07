@@ -25,9 +25,22 @@ enum class PanelKind : std::uint8_t { PreWar, Jet };
 
 // Gun calibres, which set the damage a hit does (WeaponParams::calibres).
 // .30 / 7.92 mm, .50 / 12.7 mm, 20 mm, and the Hurricane IID's 40 mm (#246).
-enum class Calibre : std::uint8_t { Rifle, Heavy, Cannon20, Cannon40 };
-inline constexpr int kCalibres = 4;
-[[nodiscard]] const char* calibre_name(Calibre c) noexcept; // ".30", ".50", "20mm", "40mm"
+// The guns' calibres. The four after Cannon40 came with the researched fit ladders (#265,
+// design/calibres.md): the 23 mm Madsen, the slow 30 mm MK 108 and the fast 30 mm MK 101 (two
+// calibres, both "30mm"), the 37 mm BK 3,7 and the 57 mm Molins gun.
+enum class Calibre : std::uint8_t {
+    Rifle,
+    Heavy,
+    Cannon20,
+    Cannon40,
+    Cannon23,
+    Cannon30,
+    Cannon30L,
+    Cannon37,
+    Cannon57,
+};
+inline constexpr int kCalibres = 9;
+[[nodiscard]] const char* calibre_name(Calibre c) noexcept; // ".30", ".50", "20mm" ... "57mm"
 
 // Where a gun is: fixed, firing along the nose (the pilot's), or a gunner's position.
 enum class Mount : std::uint8_t { Fixed, Nose, Dorsal, Ventral };

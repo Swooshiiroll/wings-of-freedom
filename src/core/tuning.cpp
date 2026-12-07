@@ -26,7 +26,7 @@ struct IntKey {
 };
 
 // Every value, in the file's order. The int ranges match validate(GroundParams&).
-constexpr std::array<FloatKey, 213> kFloats = {{
+constexpr std::array<FloatKey, 228> kFloats = {{
     {"Camera: how far ahead it looks (u), and how fast that swings round after a turn (per s)",
      "camera.lead_u", [](Tuning& t) -> float& { return t.camera.lead_u; }, 0.0f, 400.0f},
     {nullptr, "camera.lead_ease", [](Tuning& t) -> float& { return t.camera.lead_ease; }, 0.1f,
@@ -141,6 +141,36 @@ constexpr std::array<FloatKey, 213> kFloats = {{
      [](Tuning& t) -> float& { return t.rules.weapon.calibres[3].speed_u_s; }, 1.0f, 3000.0f},
     {nullptr, "calibre.cannon40.life_s",
      [](Tuning& t) -> float& { return t.rules.weapon.calibres[3].life_s; }, 0.05f, 10.0f},
+    {nullptr, "calibre.cannon23.damage",
+     [](Tuning& t) -> float& { return t.rules.weapon.calibres[4].damage; }, 0.0f, 1000.0f},
+    {nullptr, "calibre.cannon23.speed_u_s",
+     [](Tuning& t) -> float& { return t.rules.weapon.calibres[4].speed_u_s; }, 1.0f, 3000.0f},
+    {nullptr, "calibre.cannon23.life_s",
+     [](Tuning& t) -> float& { return t.rules.weapon.calibres[4].life_s; }, 0.05f, 10.0f},
+    {nullptr, "calibre.cannon30.damage",
+     [](Tuning& t) -> float& { return t.rules.weapon.calibres[5].damage; }, 0.0f, 1000.0f},
+    {nullptr, "calibre.cannon30.speed_u_s",
+     [](Tuning& t) -> float& { return t.rules.weapon.calibres[5].speed_u_s; }, 1.0f, 3000.0f},
+    {nullptr, "calibre.cannon30.life_s",
+     [](Tuning& t) -> float& { return t.rules.weapon.calibres[5].life_s; }, 0.05f, 10.0f},
+    {nullptr, "calibre.cannon30l.damage",
+     [](Tuning& t) -> float& { return t.rules.weapon.calibres[6].damage; }, 0.0f, 1000.0f},
+    {nullptr, "calibre.cannon30l.speed_u_s",
+     [](Tuning& t) -> float& { return t.rules.weapon.calibres[6].speed_u_s; }, 1.0f, 3000.0f},
+    {nullptr, "calibre.cannon30l.life_s",
+     [](Tuning& t) -> float& { return t.rules.weapon.calibres[6].life_s; }, 0.05f, 10.0f},
+    {nullptr, "calibre.cannon37.damage",
+     [](Tuning& t) -> float& { return t.rules.weapon.calibres[7].damage; }, 0.0f, 1000.0f},
+    {nullptr, "calibre.cannon37.speed_u_s",
+     [](Tuning& t) -> float& { return t.rules.weapon.calibres[7].speed_u_s; }, 1.0f, 3000.0f},
+    {nullptr, "calibre.cannon37.life_s",
+     [](Tuning& t) -> float& { return t.rules.weapon.calibres[7].life_s; }, 0.05f, 10.0f},
+    {nullptr, "calibre.cannon57.damage",
+     [](Tuning& t) -> float& { return t.rules.weapon.calibres[8].damage; }, 0.0f, 1000.0f},
+    {nullptr, "calibre.cannon57.speed_u_s",
+     [](Tuning& t) -> float& { return t.rules.weapon.calibres[8].speed_u_s; }, 1.0f, 3000.0f},
+    {nullptr, "calibre.cannon57.life_s",
+     [](Tuning& t) -> float& { return t.rules.weapon.calibres[8].life_s; }, 0.05f, 10.0f},
     {"Weapons: where rounds start (u), plane size for hits (u), strafing reach (u), height bands "
      "(u, degrees), bombs (ripple s, drop u), a 100 lb bomb's blast (u, damage); body_half_u: a "
      "round passing further out than this strikes a wing",

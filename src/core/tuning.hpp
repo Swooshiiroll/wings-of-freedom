@@ -71,7 +71,8 @@ struct Tuning {
 // dive brakes (flight.dive_brake_*), the rear gunner's price (price.gunner), the 40 mm calibre
 // (calibre.cannon40.*), and enemy attack planes, which break off their run to fight within
 // ai.attack_break_u and fly it at ai.attack_height_u (ai.attack_climb_*).
-inline constexpr int kTuningFormat = 33;
+// 34: the 23, 30 (MK 108, MK 101), 37 and 57 mm calibres (calibre.cannon23/30/30l/37/57.*, #265).
+inline constexpr int kTuningFormat = 34;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.
