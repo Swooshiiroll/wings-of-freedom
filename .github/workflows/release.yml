@@ -1,8 +1,10 @@
 name: Release
 
-# Pushing a tag vX.Y.Z publishes that version: checks, tests, Linux and Windows builds, and a GitHub
-# release whose notes are the version's CHANGELOG.md section. A tag with a suffix (v1.2.0-rc1)
-# becomes a pre-release with the Unreleased notes; it's for trying the release pipeline.
+# Pushing a tag vX.Y.Z publishes that version of the game: checks, tests, Linux and Windows builds,
+# and a GitHub release whose notes are the version's CHANGELOG.md section. A tag with a suffix
+# (v0.1.0-pre.81) becomes a pre-release (a test build) with the Unreleased notes. The launcher is
+# released apart (launcher-release.yml): game releases carry only the game and are never GitHub's
+# "Latest", which is always the launcher (design/launcher.md, The launcher's own releases).
 on:
   push:
     tags: ["v*"]
@@ -85,28 +87,17 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo tools/linux-deps.sh
       - name: Build
-        env:
-          # The launcher's code-signing certificate, "Anode Softworks" from the domain CA
-          # (design/launcher.md, Installers): a base64 .pfx and its password. Without them the
-          # release is unsigned.
-          WOF_SIGN_PFX_BASE64: ${{ secrets.WOF_SIGN_PFX_BASE64 }}
-          WOF_SIGN_PASSWORD: ${{ secrets.WOF_SIGN_PASSWORD }}
         run: |
           tools/dev.sh version "${{ needs.verify.outputs.base }}"
           # The game calls itself by the tag (design/saves.md, Versions): save slots are stamped
           # with it, and the launcher lists it by it. Other builds are <VERSION>-dev.
           export WOF_CMAKE_ARGS="-DWOF_BUILD_TAG=${GITHUB_REF_NAME#v}"
-          if [ "$RUNNER_OS" = Windows ] && [ -n "$WOF_SIGN_PFX_BASE64" ]; then
-            export WOF_SIGN_PFX="$RUNNER_TEMP/wof-sign.pfx"
-            printf '%s' "$WOF_SIGN_PFX_BASE64" | base64 -d > "$WOF_SIGN_PFX"
-          elif [ "$RUNNER_OS" = Windows ]; then
-            echo "::warning::No signing certificate: the launcher and its setup are unsigned."
-          fi
           tools/dev.sh setup
-          tools/dev.sh build
-          rm -f "$RUNNER_TEMP/wof-sign.pfx"
-          # A Windows release carries the launcher's setup (the runner image has Inno Setup).
-          [ "$RUNNER_OS" != Windows ] || ls build/*-setup.exe
+          tools/dev.sh build game
+          # Only the game: the launcher has its own releases.
+          if ls build/wings-of-freedom-launcher-* >/dev/null 2>&1; then
+            echo "::error::A game release must not carry the launcher."; exit 1
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: release-${{ matrix.platform }}
@@ -128,4 +119,4 @@ jobs:
           shopt -s nullglob
           files=(dist/release-*/*)
           gh release create "$GITHUB_REF_NAME" "${files[@]}" \
-            --title "Wings of Freedom $GITHUB_REF_NAME" --notes-file dist/notes/out-notes.md --verify-tag $flags
+            --title "Wings of Freedom $GITHUB_REF_NAME" --notes-file dist/notes/out-notes.md --verify-tag --latest=false $flags

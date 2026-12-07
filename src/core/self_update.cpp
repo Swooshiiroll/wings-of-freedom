@@ -46,6 +46,19 @@ const ReleaseAsset* self_update_download(const Release& r, Platform p) noexcept 
     return fits ? a : nullptr;
 }
 
+const ReleaseAsset* launcher_update(const Release& latest, Platform p,
+                                    const Version& current) noexcept {
+    if (!latest.tag.starts_with(kLauncherTagPrefix)) {
+        return nullptr;
+    }
+    const ReleaseAsset* a = self_update_download(latest, p);
+    Version v;
+    if (a == nullptr || !launcher_version_of(a->name, v) || compare_versions(v, current) <= 0) {
+        return nullptr;
+    }
+    return a;
+}
+
 std::vector<std::string> self_update_command(Platform p, InstallMode m, const std::string& download,
                                              const std::string& unpacked) {
     if (p == Platform::Windows) {

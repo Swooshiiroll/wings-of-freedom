@@ -3,14 +3,17 @@
 // with the 8 x 8 font scaled up in whole steps: aimed at a 640 x 360 view, so its text is about
 // 3/4 of the game's (core/launcher_ui.hpp, launcher_view_fit), and Ctrl + / - change it.
 //
-//   WingsOfFreedomLauncher [--game-dir DIR] [--releases FILE] [--all-builds] [--window WxH]
+//   WingsOfFreedomLauncher [--game-dir DIR] [--releases FILE] [--latest FILE] [--all-builds]
+//                          [--window WxH]
 //                          [--shot FILE.png [--page PAGE]] [--list] [--install TAG]
 //                          [--play TAG] [-- GAME ARGS] [--version]
 //     --game-dir DIR   developer tool: keep versions, saves and logs in DIR, not the real game
 //                      directory (passed on to the game)
 //     --releases FILE  developer tool: read the release list from FILE (GitHub's JSON), not
 //                      GitHub
-//     --all-builds     developer tool: list releases from before the launcher too
+//     --latest FILE    developer tool: read the launcher's own Latest release from FILE (GitHub's
+//                      /releases/latest JSON), not GitHub, and update from it if installed
+//     --all-builds     developer tool: list game builds from before pre.77 too
 //     --window WxH     developer tool: open the window at W x H
 //     --shot FILE      developer tool: draw the screen as a 1920 x 1080 window shows it, save it to
 //                      FILE (PNG) and exit. Sample versions and notes, unless --game-dir or
@@ -69,6 +72,7 @@ struct Options {
     const char* page = "main";
     const char* game_dir = nullptr;
     const char* releases = nullptr;
+    const char* latest = nullptr; // the launcher's own Latest release, from a file
     const char* install = nullptr;
     const char* play = nullptr;
     std::vector<std::string> game_args; // after --
@@ -109,6 +113,8 @@ int parse_options(int argc, char** argv, Options& out) {
             }
         } else if (a == "--game-dir" && has_value) {
             out.game_dir = argv[++i];
+        } else if (a == "--latest" && has_value) {
+            out.latest = argv[++i];
         } else if (a == "--releases" && has_value) {
             out.releases = argv[++i];
         } else if (a == "--install" && has_value) {
@@ -166,6 +172,8 @@ struct Launcher {
     // The launcher's own update (design/launcher.md, The launcher updates itself).
     InstallMode install_mode = InstallMode::Portable; // from installed.txt beside it
     bool self_checked = false;                        // looked for one this start
+    Download self_check;                              // reading GitHub's Latest release
+    bool self_checking = false;
     LauncherUpdate self;
     bool updating = false;
     LauncherScreen screen;
@@ -312,31 +320,76 @@ std::string update_folder(const Launcher& L) {
     return L.dir.root() + "launcher-update/";
 }
 
-// Once a start, with a fresh list: a newer launcher is downloaded at once, then installed as the
-// launcher closes. Anything that goes wrong leaves it to start as it is and try again next time.
+std::string latest_path(const Launcher& L) {
+    return L.dir.root() + "launcher-latest.json.part";
+}
+
+// GitHub's Latest release (the launcher's own) has been read: a newer launcher is downloaded at
+// once, then installed as the launcher closes.
+void offer_self_update(Launcher& L, const std::string& path) {
+    std::string text;
+    std::string error;
+    Release latest;
+    if (!read_file(path, text) || !parse_release(text, latest, error)) {
+        SDL_Log("no launcher release to update from (%s)", error.c_str());
+        return;
+    }
+    Version current;
+    if (!parse_version(WOF_LAUNCHER_VERSION, current) || L.installing) {
+        return;
+    }
+    const ReleaseAsset* asset = launcher_update(latest, L.platform, current);
+    Version next;
+    if (asset == nullptr || !launcher_version_of(asset->name, next)) {
+        return;
+    }
+    if (!L.self.start(update_folder(L), *asset, L.platform, error)) {
+        SDL_Log("the launcher's update didn't start (%s): it starts as it is", error.c_str());
+        return;
+    }
+    SDL_Log("updating the launcher to %s from %s", version_text(next).c_str(), latest.tag.c_str());
+    L.updating = true;
+    launcher_busy(L.screen, latest.tag, "UPDATING THE LAUNCHER TO " + version_text(next));
+}
+
+// Once a start, after the game's list is read: GitHub's Latest release is read (or --latest's
+// file) to see whether a newer launcher is out. Only an installed launcher looks. Anything that
+// goes wrong leaves it to start as it is and try again next time.
 void maybe_self_update(Launcher& L) {
     if (L.self_checked || L.install_mode == InstallMode::Portable || L.installing) {
         return;
     }
     L.self_checked = true;
-    Version current;
-    if (!parse_version(WOF_LAUNCHER_VERSION, current)) {
+    if (L.opts.latest != nullptr) {
+        offer_self_update(L, L.opts.latest);
         return;
     }
-    const Release* r = launcher_update(L.releases, L.platform, current);
-    const ReleaseAsset* asset = r != nullptr ? self_update_download(*r, L.platform) : nullptr;
-    Version next;
-    if (asset == nullptr || !launcher_version_of(asset->name, next)) {
-        return;
+    if (L.opts.releases != nullptr) {
+        return; // a release list from a file: GitHub isn't read
     }
     std::string error;
-    if (!L.self.start(update_folder(L), *asset, L.platform, error)) {
-        SDL_Log("the launcher's update didn't start (%s): it starts as it is", error.c_str());
+    if (L.self_check.start(kLatestUrl, latest_path(L), error)) {
+        L.self_checking = true;
+    } else {
+        SDL_Log("can't look for a launcher update: %s", error.c_str());
+    }
+}
+
+void poll_self_check(Launcher& L) {
+    if (!L.self_checking) {
         return;
     }
-    SDL_Log("updating the launcher to %s from %s", version_text(next).c_str(), r->tag.c_str());
-    L.updating = true;
-    launcher_busy(L.screen, r->tag, "UPDATING THE LAUNCHER TO " + version_text(next));
+    const int done = L.self_check.poll();
+    if (done == 0) {
+        return;
+    }
+    L.self_checking = false;
+    if (done > 0) {
+        offer_self_update(L, latest_path(L));
+    } else {
+        SDL_Log("can't look for a launcher update: %s", L.self_check.error().c_str());
+    }
+    SDL_RemovePath(latest_path(L).c_str());
 }
 
 // True once the update is installing: the launcher then closes for it.
@@ -951,6 +1004,7 @@ int main(int argc, char** argv) {
                 }
             }
             poll_install(*launcher);
+            poll_self_check(*launcher);
             if (poll_self_update(*launcher)) {
                 running = false;
             }

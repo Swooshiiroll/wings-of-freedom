@@ -11,6 +11,10 @@ namespace wof::launcher {
 // The releases on GitHub (the repository is public: no account), read once a start.
 inline constexpr const char* kReleasesUrl =
     "https://api.github.com/repos/Swooshiiroll/wings-of-freedom/releases?per_page=100";
+// GitHub's Latest release: always the launcher's own (launcher-vX.Y.Z), as game releases are
+// published "not latest" (design/launcher.md, The launcher's own releases).
+inline constexpr const char* kLatestUrl =
+    "https://api.github.com/repos/Swooshiiroll/wings-of-freedom/releases/latest";
 inline constexpr const char* kUserAgent = "wings-of-freedom-launcher";
 
 // A download with the curl program (design/launcher.md, How it's built) into a file.

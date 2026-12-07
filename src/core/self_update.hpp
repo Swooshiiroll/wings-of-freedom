@@ -27,6 +27,13 @@ enum class InstallMode : std::uint8_t {
 // Linux. nullptr if the release has none (a portable zip can't update an installed launcher).
 [[nodiscard]] const ReleaseAsset* self_update_download(const Release& r, Platform p) noexcept;
 
+// The update to install, if any (design/launcher.md, The launcher's own releases): `latest` is
+// GitHub's Latest release, which is always the launcher's. Its download (above) when it's a
+// launcher release (launcher-vX.Y.Z) whose launcher is newer than `current`; nullptr when it
+// isn't one, isn't newer, or has none for the platform.
+[[nodiscard]] const ReleaseAsset* launcher_update(const Release& latest, Platform p,
+                                                  const Version& current) noexcept;
+
 // The command that installs the update and starts the new launcher, run detached while the
 // launcher closes. `download` is the setup (Windows); `unpacked` is the folder the tar.gz went
 // into, ending in a separator (Linux).

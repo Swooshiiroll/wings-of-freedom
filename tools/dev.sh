@@ -5,7 +5,8 @@
 #   setup               install or fetch what the project needs (once on a fresh checkout)
 #   check               static checks: lint/format, version consistent, warnings-as-errors build
 #   test [args]         unit tests (CI runs them inside the check job)
-#   build               build into build/ (CI uploads it as the test-build artifact)
+#   build [game|launcher]  build into build/ (CI uploads both as the test-build artifact;
+#                       each release workflow builds its own part)
 #   version <x.y.z>     set the version everywhere (VERSION and CMakeLists.txt's project() line)
 #
 # Logs go to out/. Exit code 0 = pass.
@@ -77,35 +78,52 @@ stack_test() {
 }
 
 # Leave release-ready FILES directly in build/ (an archive, a jar, an exe), not folders: the
-# release workflow attaches build/* to the GitHub release.
-stack_build() {
+# release workflows attach build/* to the GitHub release. The game and the launcher are released
+# apart (design/launcher.md, The launcher's own releases): `build game` or `build launcher` makes
+# one; plain `build` makes both (CI's test build).
+stack_build() { # $1 = game, launcher or nothing (both)
+  local part=${1:-both}
+  case "$part" in both|game|launcher) ;; *) echo "usage: tools/dev.sh build [game|launcher]"; return 2 ;; esac
+  local game=false launcher=false targets=()
+  [ "$part" != launcher ] && game=true && targets+=(wof)
+  [ "$part" != game ] && launcher=true && targets+=(wof_launcher)
   configured || stack_setup || return 1
-  "$CMAKE" --build "$CMAKE_DIR" --config Release --parallel --target wof wof_launcher || return 1
+  "$CMAKE" --build "$CMAKE_DIR" --config Release --parallel --target "${targets[@]}" || return 1
   local v lv stage=out/stage name=wings-of-freedom lname=wings-of-freedom-launcher
   v=$(tr -d '[:space:]' < VERSION)
   lv=$(tr -d '[:space:]' < LAUNCHER_VERSION)
   rm -rf "$stage" && mkdir -p "$stage"
-  "$CMAKE" --install "$CMAKE_DIR" --config Release --component game --prefix "$stage/$name" || return 1
-  cp README.md CHANGELOG.md "$stage/$name/"
-  # Linux: the game can still be added to the applications menu by itself. Updates come through
-  # the launcher (design/launcher.md); the old update-game scripts are gone.
-  if ! is_windows; then
-    cp tools/install-desktop.sh "$stage/$name/" && chmod +x "$stage/$name/install-desktop.sh"
+  if $game; then
+    "$CMAKE" --install "$CMAKE_DIR" --config Release --component game --prefix "$stage/$name" || return 1
+    cp README.md CHANGELOG.md "$stage/$name/"
+    # Linux: the game can still be added to the applications menu by itself. Updates come
+    # through the launcher (design/launcher.md); the old update-game scripts are gone.
+    if ! is_windows; then
+      cp tools/install-desktop.sh "$stage/$name/" && chmod +x "$stage/$name/install-desktop.sh"
+    fi
   fi
-  # The launcher (design/launcher.md) is its own download beside the game's, named by its own
-  # version. The launcher lists only releases that carry it.
-  "$CMAKE" --install "$CMAKE_DIR" --config Release --component launcher --prefix "$stage/$lname" || return 1
+  # The launcher (design/launcher.md) is its own download, named by its own version.
+  if $launcher; then
+    "$CMAKE" --install "$CMAKE_DIR" --config Release --component launcher --prefix "$stage/$lname" || return 1
+    cp LAUNCHER_CHANGELOG.md "$stage/$lname/"
+  fi
   rm -f build/*
   if is_windows; then
-    (cd "$stage" && "$CMAKE" -E tar cf "../../build/$name-$v-windows-x64.zip" --format=zip "$name") || return 1
-    launcher_setup "$stage/$lname" "$lv" || return 1
+    if $game; then
+      (cd "$stage" && "$CMAKE" -E tar cf "../../build/$name-$v-windows-x64.zip" --format=zip "$name") || return 1
+    fi
+    if $launcher; then launcher_setup "$stage/$lname" "$lv" || return 1; fi
   else
-    cp tools/installer/install.sh tools/installer/uninstall.sh "$stage/$lname/" \
-      && chmod +x "$stage/$lname/install.sh" "$stage/$lname/uninstall.sh"
-    tar -czf "build/$name-$v-linux-$(uname -m).tar.gz" -C "$stage" "$name" || return 1
-    tar -czf "build/$lname-$lv-linux-$(uname -m).tar.gz" -C "$stage" "$lname" || return 1
+    if $game; then
+      tar -czf "build/$name-$v-linux-$(uname -m).tar.gz" -C "$stage" "$name" || return 1
+    fi
+    if $launcher; then
+      cp tools/installer/install.sh tools/installer/uninstall.sh "$stage/$lname/" \
+        && chmod +x "$stage/$lname/install.sh" "$stage/$lname/uninstall.sh"
+      tar -czf "build/$lname-$lv-linux-$(uname -m).tar.gz" -C "$stage" "$lname" || return 1
+    fi
   fi
-  echo "staged: $stage/$name $stage/$lname"; ls -l build/
+  echo "staged ($part) in $stage"; ls -l build/
 }
 
 # Windows: the launcher's setup (tools/installer/launcher.iss, Inno Setup 6), signed when
@@ -193,5 +211,5 @@ case "$cmd" in
     echo "version $v" ;;
 
   help|*)
-    sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//' ;;
+    sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//' ;;
 esac
