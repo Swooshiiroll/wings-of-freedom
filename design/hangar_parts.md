@@ -65,6 +65,9 @@ a short ladder of the fits that plane really had.
   always stays better.
 - **Bought fits stay owned, and you choose which is fitted** (owner), one a part. So trade-offs
   work: the F4F-4's four guns with more rounds, or the Hurricane IIc's 40 mm against its four 20 mm.
+- **Any fit can be bought at any time** (assumed 2026-12-06, the owner not answering; to confirm):
+  each priced by its gain over the factory fit, so alternatives sit side by side on one ladder.
+  The first pass still buys tiers in order, as today's upgrades did.
 - **Each fit sets real figures** (its speed, climb, guns, rounds, endurance, armour, bomb load),
   researched with sources, in place of the flat `upgrade.*` steps.
 - **Fits you can see from outside show on the model** (owner): gun gondolas, drop tanks, bombs on
@@ -152,3 +155,60 @@ Seen on the first test build (v0.1.0-pre.75), two changes came in with the first
   were the C-1/C-2's); the P-12E's belly tank and the P-36A's auxiliary tank are real fits; the Bf
   109B 670 HP, Bf 110C 2 x 1,085 HP and Ju 87D 1,380 HP where sources disagree.
 - In the code: `core/fit_text`, generated from `factory_fits.md` section 3.
+
+## Ladder research, first answers (owner, 2026-12-06)
+
+The second pass's research came back in six batches (`out/agents/plane/ladders/<id>.md`, one
+approval page each). Answers that cover every plane:
+
+- **Factory armour stays NONE where the game has it so** (the Bf 109F-4, Fw 190A-3, P-40B,
+  Hurricane IIc, Spitfire Vb, and the Bf 110C's tanks), even where the real plane had armour from
+  the factory: armour stays something to buy.
+- **A step may pass the next plane in the line** when it comes from the plane's own variant outside
+  the line (the P-47M engine, the F4U-4 engine, the P-51B's boost steps, the Fury I's Kestrel XVI):
+  real is real.
+- **New calibres: 30 mm, 37 mm and 57 mm** (the MK 101 and MK 108, the BK 3.7, the Molins gun), so
+  those fits become steps.
+- **Names lose their horsepower and their variant** to free up room: `1,150 HP V-1710 (P-40D)`
+  becomes the engine's own name, and `(P-40D)` goes from every fit's name (the note says where a
+  fit came from). The horsepower moves to the stats, as its own line.
+- **Prototypes and trial fits count** (owner, 2026-12-06) when they have valid data (figures a
+  source measured or printed, not our estimate) and outperform the fit before them on the part's own
+  measure. The first pass left them out; each ladder is checked again for them. The lending rule
+  still holds: a prototype lends only to the line plane of its own type.
+
+## Ladder rules from the question rounds (owner, 2026-12-06)
+
+- **Stripped machines don't count.** A record or unarmed machine's figures (the Speed Spitfire, the
+  XF4F-5 as flown, MP469) give no step. A light but armed prototype counts with a like-for-like
+  estimate for the armed plane.
+- **Engine gains count at the plane's best height**, with the climb counted fully (the +12 and +16 lb
+  boosts, the Merlin 50M): no low-level speed stat.
+- **A later engine from a heavier variant** gets an engine-alone estimate for the lighter plane
+  (power at height, scaled; marked est.), so each step is a real gain.
+- **The lending rule applies within a type only:** a Spitfire may carry the Merlin XX although it is
+  the Hurricane IIc's factory engine.
+- **Steps that help only high up** (GM-1, the DB 605AS, the D-9's boost kit, the HF IX's Merlin 70)
+  count by a higher ceiling.
+- **Unrecorded field mods kept from today's upgrades stay**, marked FIELD MOD.
+- **Estimated rounds may stand in** where everything else about a gun fit is sourced (marked est.).
+- **Armour by zone.** The ARMOUR part's fits protect zones of the damage model: the pilot, the
+  engine(s), the wings, the tail and the fuselage. A fit covers the zones it really covered (the
+  Typhoon's 780 lb: the engine and the pilot) and halves damage there; sealed tanks still halve
+  leaks. One fitted at a time. Real kits first, researched per plane, with field-mod plates filling
+  the zones a plane never had armour for. Armour costs speed and climb by its weight.
+- **More lenders:** the Bf 109K lends to the G-6 (by type and date), and the production two-stage
+  Mosquitoes (B.IX, B.XVI, NF.30) to the FB.VI.
+- **Calibres:** 23 mm joins the 30, 37 and 57 mm (the XP-36F's Madsens).
+- **Per-plane answers** from the rounds are kept with the research (`out/agents/plane/ladders/`,
+  applied in the final revision): among them the Fw 190A-3's V16 DB 603A, the Tempest V's Sabre IV,
+  the P-36A's XP-37 and the Typhoon's Sabre IV (on Napier's claim) are in; the Hurricane I's IIB
+  fits go to the IIc; the Spitfire IX's Merlin 63 and the Tempest's 150-grade step go.
+
+## Later (owner, 2026-12-06)
+
+Raised by the ladder research, to design after the second pass:
+- **Mixed bomb loads** (two bomb weights at once: the Spitfire IX's 500 lb and 2 x 250 lb).
+- **Griffon Spitfires** (the Mk XII and XIV) as lenders to the Spitfire IX.
+- **Fits that change two parts** (the Beaufighter's wing tanks that took its wing guns' place).
+- **A gun-sight part:** ring and bead, reflector, then a gyro sight with a lead marker.
