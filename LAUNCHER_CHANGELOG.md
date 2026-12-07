@@ -11,6 +11,8 @@ installed, the launcher updates itself.
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-07
+
 - **Checks for its update before opening** (#276): an installed launcher first opens a small
   splash, "CHECKING FOR UPDATES...". A newer launcher is downloaded with a progress bar and
   installed straight away, then the launcher starts again. SKIP (or Esc, or closing the splash)
