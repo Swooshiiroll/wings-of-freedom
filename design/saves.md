@@ -3,7 +3,7 @@
 Written from the owner's design rounds (2026-12-05). Issue: #257 (this doc and `launcher.md`).
 It comes with the launcher: once several versions are installed side by side, saves move out of
 each version's folder into the shared game directory, split into slots, and remember which version
-wrote them. Built as step 3 of the launcher's order (`launcher.md`, Scope).
+wrote them. Built as step 1 of the launcher's order (`launcher.md`, Scope).
 
 ## Purpose
 
@@ -49,7 +49,7 @@ started without the launcher uses the same saves.
 - **A slot holds progress only:** banked points, owned planes and fitted upgrades, for each nation
   (today's `progress.txt`). Options and keys stay shared in `settings.txt`.
 - **The format:** today's `key = value` lines, plus:
-  - `version = 0.2.0-pre.3`: the version that last saved it;
+  - `version = 0.1.1-pre.3`: the version that last saved it;
   - `saved = 2026-12-05 14:32`: when (local time).
 - **Names** (proposed): 1 to 24 characters of letters, digits, spaces and `- _ ' ( ) . !`; not
   starting or ending with a space or dot; no two the same ignoring case (Windows can't tell them
@@ -107,18 +107,18 @@ choose a slot:
 - **The block** (newer): "My campaign was saved by v0.2.1, newer than this version (v0.2.0). Play
   it in v0.2.1 or later." with **Back** only. Nothing is written to the slot.
 - **The warnings are in the game only**, not the launcher (owner).
-- **Ordering:** `0.1.0` < `0.2.0-pre.1` < `0.2.0-pre.2` < `0.2.0` < `0.2.1` (shared with the
+- **Ordering:** `0.1.0` < `0.1.1-pre.1` < `0.1.1-pre.2` < `0.2.0` < `0.2.1` (shared with the
   launcher, `launcher.md`, How it's built).
 - **Builds that aren't released** (local builds, pull request test builds) call themselves
   `<VERSION>-dev`. Proposed: they warn but are never blocked, so a test build can open real slots.
-- The title screen shows the game's full version (`v0.2.0-pre.3`), proposed.
+- The title screen shows the game's full version (`v0.1.1-pre.3`), proposed.
 
 ## Backups
 
 - **One backup per slot:** `saves/backups/<name>.txt`, the slot as it was when it was loaded by a
   different version. The owner chose "just the save being loaded": each version change replaces it.
 - **Made** when you press Play on the older-version warning, before anything is written.
-- **Restored from the launcher:** its **Saves** page (step 3) lists the slots that have a backup,
+- **Restored from the launcher:** its **Saves** page (step 2) lists the slots that have a backup,
   with the backup's version and date. **Restore** asks first, then swaps the slot and its backup
   (proposed), so a mistaken restore can be undone by restoring again.
 - **Renaming a slot** renames its backup with it.
@@ -132,8 +132,7 @@ choose a slot:
 - **The nation tab** stays remembered in `settings.txt`, so it's shared by every slot.
 - **Training** reads and writes no slot.
 - **The launcher:** lists no slots (the slot list is in the game); its Saves page restores backups.
-- **Older versions installed by the launcher** (from its first release until step 3) keep their
-  saves beside their exe, as today, and never see the slots.
+- **Older builds** (before slots) aren't listed by the launcher, and their saves are obsolete.
 - **Other docs** updated when slots are built: `menus.md` (the slot list in the title flow) and
   `aircraft_tree.md` (progress in a slot, not `progress.txt` beside the game).
 
@@ -169,9 +168,6 @@ choose a slot:
 
 ## Open questions
 
-1. **Settings carry-over:** copied once only from beside the exe, so a launcher-installed version
-   starts with default options. Is that right, or should something else be copied (or the
-   launcher ask once)?
-2. **Proposed, to confirm:** the name rules; the list order and starting cursor; the default new
-   slot name; Delete also deletes the backup; Restore swaps; dev builds warn but aren't blocked;
-   the full version on the title screen.
+None left. On 2026-12-07 the owner confirmed the doc as written, including settings copied once
+only from beside the exe and every detail marked proposed. Until controller support comes, names
+are typed with the keyboard.

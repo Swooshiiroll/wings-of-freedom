@@ -33,15 +33,16 @@ launcher, like Minecraft Java Edition's:
     settings (Minecraft's profiles): not asked for.
   - Adding the launcher to Steam automatically on the Deck (a documented manual step).
   - Code signing the Windows installer (Open questions).
-- **Built in steps** (owner's order, each its own pull requests and test build):
-  1. **Controller support for the whole game** (`controller.md`, its own design rounds; the
-     launcher's controller input reuses it).
-  2. **The launcher** (this doc, except installers and self-update): a portable download for
-     testing.
-  3. **The game directory's saves, slots and version stamps** (`saves.md`), and the launcher's
-     Saves page for restoring backups.
-  4. **Installers, the launcher's self-update, retiring the update scripts.**
-  5. **Release v0.1.0** (CLAUDE.md, Releasing).
+- **Built in steps** (owner, 2026-12-07: "get the launcher out" first, controller support after;
+  each its own pull request and test build):
+  1. **The game directory's saves, slots and version stamps** (`saves.md`).
+  2. **The launcher** (this doc, except installers and self-update), with its Saves page for
+     restoring backups; keyboard and mouse.
+  3. **Installers, signing, the launcher's self-update, retiring the update scripts.**
+  4. Then **controller support for the whole game** (`controller.md`, its own design rounds),
+     which brings the launcher's controller input with it.
+  5. **Release v0.1.0** on the owner's word. Until then everything goes out as test builds
+     (`v0.1.0-pre.N`); after it, test builds are `v0.1.1-pre.N` (owner).
 
 ## The game directory
 
@@ -55,7 +56,7 @@ plain name in the standard places:
 Wings of Freedom/
   versions/
     v0.1.0/            a build as released: the exe, assets, and that build's tuning.txt
-    v0.2.0-pre.3/
+    v0.1.1-pre.3/
   saves/               save slots and their backups (saves.md)
     My campaign.txt
     backups/
@@ -72,8 +73,8 @@ Wings of Freedom/
 - With the launcher installed for all users on Windows, the game directory is still per user:
   each Windows account has its own versions and saves.
 - A game started directly (without the launcher) finds the same game directory (`saves.md`).
-- Until step 3, versions keep `progress.txt` and `settings.txt` beside their exe, as today; step 3
-  moves them into `saves/` and the game directory.
+- Save slots come first (step 1), so every version the launcher lists already keeps its saves and
+  settings in the game directory, not beside its exe.
 
 `launcher.txt`, `key = value` lines like the game's files:
 
@@ -89,8 +90,10 @@ Wings of Freedom/
   the game's 8 x 8 font, so it feels part of the game.
 - **Window like the game's:** resizable, scaled in whole steps; F11 toggles fullscreen and is
   remembered; fullscreen by default on the Steam Deck.
-- **Background art, palette and title:** Open questions (the owner's call). A picture of the
-  launcher is made for the owner's approval before it's built, as for the dashboard.
+- **Its name:** **Wings of Freedom Launcher** (owner), in the window title, the Start menu and the
+  installer.
+- **Plain dark background with the game's app icon** (owner), like the title screen. A picture
+  of the launcher is made for the owner's approval before the rest of it is built.
 
 Proposed layout, to be drawn as that picture:
 
@@ -102,7 +105,7 @@ Proposed layout, to be drawn as that picture:
 | VERSIONS               | v0.1.0   stable   installed         |
 |   v0.2.0      new      | released 2026-12-20                 |
 | > v0.1.0      installed|                                     |
-|   v0.2.0-pre.3  test   | release notes, scrolling            |
+|   v0.1.1-pre.3  test   | release notes, scrolling            |
 |                        | ...                                 |
 | [x] SHOW TEST BUILDS   |                                     |
 +------------------------+-------------------------------------+
@@ -115,8 +118,8 @@ Proposed layout, to be drawn as that picture:
 - **Stable releases** (tags `vX.Y.Z`) are always listed, newest first.
 - **Test builds** (pre-releases, `vX.Y.Z-pre.N`) are listed too when **Show test builds** is on
   (off to start, remembered in `launcher.txt`), marked TEST.
-- **Which builds:** from the launcher's first release on. Once save slots land (step 3), builds
-  before them drop off the list. The cut-off is a tag set in the launcher's code.
+- **Which builds:** from the launcher's first release on (which has save slots too). The cut-off
+  is a tag set in the launcher's code.
 - Each row shows the tag, stable or TEST, and **installed**, **new** (newer than anything
   installed) or nothing.
 - **Installed versions are always listed:** even when older than the cut-off, gone from GitHub,
@@ -131,8 +134,7 @@ Proposed layout, to be drawn as that picture:
   the download; the version is unpacked into `versions/<tag>.part/` and renamed to
   `versions/<tag>/` only once complete, so a failed or cancelled install leaves nothing behind.
 - **Installed versions stay until you delete them.** Delete asks first ("Delete v0.1.0? Your saves
-  are kept."), and isn't offered for a version that is running. Until step 3 the message says the
-  version's own saves go with it.
+  are kept."), and isn't offered for a version that is running.
 - Only one download at a time.
 
 ## Release notes
@@ -165,10 +167,12 @@ Proposed layout, to be drawn as that picture:
 - With nothing installed yet, the banner offers the newest version in the shown channels as
   "Install the game".
 
-## The launcher updates itself (step 4)
+## The launcher updates itself (step 3)
 
 - When it opens, before the main screen, the launcher checks the **newest stable release** for a
   newer launcher (test builds never update the launcher, even with Show test builds on).
+- **Until the first stable release exists** (during 0.1.0-pre), it checks the newest test build
+  instead (owner, 2026-12-07); from v0.1.0 on, stable only.
 - If there is one, it updates at once ("Updating the launcher to 1.0.1...") and restarts:
   - **installed just for you:** silently;
   - **installed for all users:** Windows asks for admin once, to install the update;
@@ -180,8 +184,8 @@ Proposed layout, to be drawn as that picture:
 
 ## Controls
 
-Keyboard, mouse and controller all work everywhere. Proposed (to match `controller.md` once it is
-designed):
+Keyboard and mouse work everywhere. The controller column comes with the game's controller
+support (step 4, matched to `controller.md` then):
 
 | Action | Keyboard | Mouse | Controller |
 |---|---|---|---|
@@ -193,7 +197,7 @@ designed):
 | Play | Enter on Play | click | Start |
 | Fullscreen | F11 | | |
 
-## Installers (step 4)
+## Installers (step 3)
 
 **Windows: a setup program** (`wings-of-freedom-launcher-<launcher version>-setup.exe`, made with
 Inno Setup):
@@ -202,8 +206,10 @@ Inno Setup):
   `%LOCALAPPDATA%\Programs\Wings of Freedom Launcher` with no admin prompt; all users installs to
   Program Files, with an admin prompt.
 - A Start menu entry, and a desktop shortcut if ticked.
-- It's unsigned, so Windows SmartScreen warns on first run ("More info, Run anyway") until the
-  installer is code-signed (Open questions).
+- **Self-signed** (owner, 2026-12-07): the release workflow signs the launcher and its installer
+  with a self-made code-signing certificate, kept as a GitHub secret. The owner's Anode.local PCs
+  are set to trust it. Everywhere else Windows SmartScreen still warns on first run ("More info,
+  Run anyway"), as it would unsigned.
 
 **Linux and the Steam Deck: a tar.gz with `install.sh`**
 (`wings-of-freedom-launcher-<launcher version>-linux-x86_64.tar.gz`), the owner's "whatever is
@@ -223,12 +229,12 @@ Windows it can only remove the game directory of the user who uninstalls.
 
 - **Every release attaches the launcher** beside the two game downloads: in step 2 as portable
   downloads (`wings-of-freedom-launcher-<launcher version>-windows-x64.zip`, `-linux-x86_64.tar.gz`),
-  from step 4 as the installers above.
-- **The game knows its exact build:** the release workflow passes the full tag (`v0.2.0-pre.3`)
+  from step 3 as the installers above.
+- **The game knows its exact build:** the release workflow passes the full tag (`v0.1.1-pre.3`)
   into the build, so the title screen and save stamps can tell test builds apart (today every test
   build calls itself 0.1.0). Builds that aren't released (local, pull request test builds) call
   themselves `<VERSION>-dev`.
-- **The update scripts are retired** in step 4: `tools/update-game.*` are deleted, builds stop
+- **The update scripts are retired** in step 3: `tools/update-game.*` are deleted, builds stop
   shipping them, and the "Updating" line in the release notes points to the launcher.
 - **Releases stay as they are otherwise:** test builds are tagged pre-releases, stable releases
   `vX.Y.Z` (CLAUDE.md, Releasing).
@@ -238,15 +244,15 @@ Windows it can only remove the game directory of the user who uninstalls.
 - **The game:** it learns its exact build tag (above) and shows it on the title screen
   (`saves.md`); otherwise it runs as today, from its own folder. It doesn't need the launcher to
   run.
-- **Saves and settings** (`saves.md`): the launcher lists no slots; its Saves page (step 3)
+- **Saves and settings** (`saves.md`): the launcher lists no slots; its Saves page (step 2)
   restores backups. `launcher.txt` is the launcher's own and separate from the game's
   `settings.txt`.
-- **Controller support** (`controller.md`, step 1): the launcher's controller input reuses it.
-- **The update scripts:** they keep working until step 4 retires them.
+- **Controller support** (`controller.md`, step 4): brings the launcher's controller input.
+- **The update scripts:** they keep working until step 3 retires them.
 - **Releases:** the launcher has no releases of its own; it ships with the game's, so a launcher
   fix reaches players with the next release.
 - **The release workflow** (`.github/workflows/release.yml`) and `tools/dev.sh build`: build and
-  attach the launcher, pass the tag into the game build, and (step 4) make the installers.
+  attach the launcher, pass the tag into the game build, and (step 3) make the installers.
 - **The app icon** (#249): the launcher and its installers use the game's icon (proposed).
 
 ## How it's built
@@ -255,7 +261,7 @@ Windows it can only remove the game directory of the user who uninstalls.
   `WingsOfFreedomLauncher`, built by `tools/dev.sh build` and CI beside the game. It shares the
   game's drawing basics (pixel scaling, the font).
 - **Logic in `src/core`** (no SDL or I/O, unit-tested):
-  - **version tags:** reading and ordering them (`0.1.0-pre.72` < `0.1.0` < `0.2.0-pre.1` <
+  - **version tags:** reading and ordering them (`0.1.0-pre.72` < `0.1.0` < `0.1.1-pre.1` <
     `0.2.0`, `-dev` handled), shared with the save stamps;
   - **the release list:** reading GitHub's JSON (a small reader), stable and test filtering, the
     cut-off, picking the download for the platform;
@@ -308,13 +314,13 @@ Windows it can only remove the game directory of the user who uninstalls.
 
 ## Open questions
 
-1. **The launcher's name** (the owner's call): "Wings of Freedom Launcher" is a placeholder.
-2. **Its look:** background art (the farmland with planes going over? a hangar? an airfield?),
-   palette (the dashboard's olive and brass?), title. Then a picture to approve.
-3. **Test-build numbering after v0.1.0:** toward the next milestone (`v0.2.0-pre.N`) or the next
-   patch (`v0.1.1-pre.N`)?
-4. **Proposed, to confirm:** Install from the update banner makes the new version the one Play
-   starts; Not now hides the banner until next start; `logs/` keeps the last 5 runs; the controls
-   table (until `controller.md`); the launcher uses the game's icon.
-5. **Code signing** the Windows installer would remove the SmartScreen warning, but needs a paid
-   certificate. Leave it out?
+None left. The owner answered them on 2026-12-07:
+
+- **Name:** Wings of Freedom Launcher.
+- **Look:** plain dark with the game's app icon.
+- **Test builds after v0.1.0:** `v0.1.1-pre.N`.
+- **Signing:** self-signed, trusted on the owner's domain PCs.
+- **The proposed details** (the update banner, `logs/`, the controls, the icon) are confirmed as
+  written.
+- **Self-update:** from test builds until the first stable release.
+- **The launcher's controller support** comes with the game's.
