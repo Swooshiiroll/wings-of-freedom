@@ -205,7 +205,8 @@ void fire_crew(World& w, std::size_t body, std::array<GunnerState, kGunners>& cr
         r.vz = mine.z + dz * speed;
         r.life_s = cal.life_s;
         r.owner = static_cast<int>(body); // a player's gunner's rounds are that player's
-        r.tracer = rules.weapon.tracer_every > 0 && gun.fired % rules.weapon.tracer_every == 0;
+        r.tracer = cal.all_tracers ||
+                   (rules.weapon.tracer_every > 0 && gun.fired % rules.weapon.tracer_every == 0);
         r.damage = cal.damage;
         w.rounds.push_back(r);
         --gun.rounds;

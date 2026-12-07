@@ -88,7 +88,11 @@ TEST_CASE("An old tuning file's stand-in keys are reported, and the rest still l
 
 TEST_CASE("The file says its format; files from before real planes are format 1") {
     const std::string text = to_tuning(Tuning{});
-    CHECK(text.find("format = 33\n") != std::string::npos);
+    CHECK(text.find("format = 35\n") != std::string::npos);
+    // The new calibres' keys read their own calibre (#265).
+    CHECK(text.find("calibre.cannon30l.speed_u_s = 356\n") != std::string::npos);
+    CHECK(text.find("calibre.cannon57.damage = 23\n") != std::string::npos);
+    CHECK(text.find("calibre.cannon30.life_s = 1\n") != std::string::npos);
     CHECK(text.find("price.step_growth = 1.3\n") != std::string::npos);
     CHECK(text.find("look.bomb_px = 8\n") != std::string::npos);
     CHECK(text.find("look.crater_max = 60\n") != std::string::npos);
