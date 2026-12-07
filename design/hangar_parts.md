@@ -212,3 +212,17 @@ Raised by the ladder research, to design after the second pass:
 - **Griffon Spitfires** (the Mk XII and XIV) as lenders to the Spitfire IX.
 - **Fits that change two parts** (the Beaufighter's wing tanks that took its wing guns' place).
 - **A gun-sight part:** ring and bead, reflector, then a gyro sight with a lead marker.
+
+## New calibres (owner, 2026-12-06, #265)
+
+Approved from wof-plane's research (`design/calibres.md`): damage by the cube root of shell
+weight against the 20 mm's 8 at 0.12 kg (the MK 108 by its explosive content), speed by muzzle
+velocity against the Hispano's 2,880 ft/s.
+
+| Calibre | Gun | Damage a hit | Speed (u/s) | Life (s) | Tracers |
+|---|---|---|---|---|---|
+| Cannon23 | Madsen 23 mm (est.: forum figures) | 9 | 283 | 0.8 | one in three |
+| Cannon30 | MK 108 | 13 | 196 | 1.0 | one in three |
+| Cannon30L | MK 101 | 11 | 356 | 0.8 | one in three |
+| Cannon37 | BK 3,7 (HE/AP) | 14 | 314 | 0.8 | every round |
+| Cannon57 | Molins 6-pdr | 23 | 346 | 0.8 | every round |
