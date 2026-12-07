@@ -14,8 +14,10 @@ namespace wof {
 // Numbers for how things look rather than how they play (tuning.txt, `look.*`).
 struct LookParams {
     float scorch_fade_s = 30.0f;     // a bomb's scorch mark fades out over this long
-    float zoom_at_ceiling = 0.25f;   // the ground's size seen from the ceiling (design/planes.md)
-    float zoom_at_top = 0.1f;        // and from the highest any plane goes (the F-22's 65,000 ft)
+    float zoom_at_ceiling = 0.25f;   // the ground's size seen from zoom_height_u (design/planes.md)
+    float zoom_at_top = 0.1f;        // and from the game's ceiling, 65,000 ft
+    float zoom_height_u = 600.0f;    // 30,000 ft: where the ground is zoom_at_ceiling, and how far
+                                     // above you a plane is drawn its biggest (#259)
     WagParams wag;                   // the dashboard's needle wag (look.wag_*)
     float fuel_blink_slow_hz = 1.0f; // the FUEL lamp blinks this often for the smallest fuel leak
     float fuel_blink_fast_hz = 6.0f; // and this often for the worst
@@ -71,9 +73,12 @@ struct Tuning {
 // dive brakes (flight.dive_brake_*), the rear gunner's price (price.gunner), the 40 mm calibre
 // (calibre.cannon40.*), and enemy attack planes, which break off their run to fight within
 // ai.attack_break_u and fly it at ai.attack_height_u (ai.attack_climb_*).
-// 34 is the higher ceiling's (#259), on its own branch. 35: the 23, 30 (MK 108, MK 101), 37 and
-// 57 mm calibres (calibre.cannon23/30/30l/37/57.*, #265).
-inline constexpr int kTuningFormat = 35;
+// 34 was the higher ceiling's on its own branch, before the calibres took 35. 35: the 23, 30 (MK
+// 108, MK 101), 37 and 57 mm calibres (calibre.cannon23/30/30l/37/57.*, #265). 36 (#259): the
+// game's ceiling is 65,000 ft (flight.ceiling_u 1300), each plane's climb fading out at its own
+// real ceiling from flight.climb_fade_from of it, and the ground's zoom measured from 30,000 ft
+// (look.zoom_height_u) rather than the ceiling.
+inline constexpr int kTuningFormat = 36;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.

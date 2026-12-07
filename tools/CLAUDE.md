@@ -7,8 +7,10 @@ is on main.
   over into `assets/dashboard/` (or `-To dashboard_jet`). Run it; never edit the PSD, and never
   hand-edit the PNGs it makes: a fix to the art goes back to the owner. The exception is the
   script-drawn parts below.
-- **`dashboard-art/lamps.ps1` and `runway.ps1` draw our own dashboard art:** the status lamps,
-  the SOS bulb, the runway timer dial, and a broken-bar overlay in `assets/damage/`.
+- **`dashboard-art/lamps.ps1`, `runway.ps1` and `altimeter.ps1` draw our own dashboard art:** the
+  status lamps, the SOS bulb, the runway timer dial, a broken-bar overlay in `assets/damage/`, and
+  the altimeter's third needle and its imperial 0-9 face (the owner asked for that one layer to be
+  redrawn, #259).
   `wof-dashboard` sets their layout (which parts, sizes, places in `assets/dashboard/layout.txt`)
   and `wof-texture` draws how they look (owner, #177). The same layers must go into the owner's
   `pixel-dashboard.psd` before it is reconverted, or the converter's `layout.txt` drops them, so

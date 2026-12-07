@@ -167,7 +167,7 @@ struct PlaneType {
     float cruise_mph = 0.0f;  // bombers: the speed they raid at
     float size = 1.0f;        // how big a mark for rounds and rams, fighters 1
     float raid_top_ft = 0.0f; // bombers: the most height they raid at
-    float ceiling_ft = 0.0f;  // its own ceiling; 0: the game's (flight.ceiling_u)
+    float ceiling_ft = 0.0f;  // its real service ceiling (design/planes.md, Height); 0: the game's
     bool jet = false;         // constant thrust, and no propeller
     bool secret = false;      // outside the tree and the saved files, unlocked by a code
     PanelKind panel = PanelKind::PreWar;

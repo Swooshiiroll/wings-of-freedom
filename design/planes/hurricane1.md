@@ -127,7 +127,7 @@ Squadron, from December 1937 [3][4]). It is the roster's date and keeps the plan
 | Top speed | **316 mph** at 18,000-20,000 ft (L2026, Rotol, +6¼ lb [6]; the report gives both heights); 316 mph at 17,750 ft (data sheet, mean weight [1]); 320 mph at 17,500 ft (L1547, DH two-pitch, 6,363 lb [5]); 314 mph at 20,000 ft and 261 mph at sea level (RAE chart, 1941 [7]); 324 mph at 15,600 ft [4]; the prototype 314 mph at 15,000 ft [6] | [1][4][5][6][7] |
 | With +12 lb boost | 25-35 mph more below 15,000 ft [2] | [2][6] |
 | Climb | **2,610 ft/min at sea level**, 2,640 at 10,000 ft; 20,000 ft in 8.35 min (L2026 [6]); 20,000 ft in 9.7 min at maximum weight [1]; the prototype 2,810 ft/min at 5,000 ft at 5,672 lb [10]; two-pitch P5170: 1,800 ft/min at 2,000 ft (forum, unverified [9]) | [1][6][9][10] |
-| Ceiling | 33,500 ft at mean weight, 32,500 at maximum [1]; 33,750 ft (L2026, est. [6]); prototype 34,500 (est. [10]). The game's is 30,000 ft for every plane (`planes.md`) | [1][6][10] |
+| Ceiling | 33,500 ft at mean weight, 32,500 at maximum [1]; 33,750 ft (L2026, est. [6]); prototype 34,500 (est. [10]). Since #259 the game uses each plane's own ceiling (it was 30,000 ft for every plane) (`planes.md`) | [1][6][10] |
 | Stall | **sources differ by weight:** prototype 77 mph flaps up, 57 mph flaps down at 5,672 lb [10]; Mk II pilot's notes 80-90 up, 60-75 down at 7,600-9,200 lb [11]; scaled to the Mk I's mean 6,440 lb (stall goes with the square root of weight): **74-82 mph clean, 55-61 mph flaps down (est.)** | [10][11] |
 | Landing | 59 mph touchdown, 70 mph best approach (prototype [10]) | [10] |
 | Fuel and range | 97 gal: two 34.5 gal wing tanks and a 28 gal reserve ahead of the cockpit [3]; range 585 mi at the most economical 212 mph at 20,000 ft, with a 20 gal allowance [1]; prototype 525 mi [4] | [1][3][4] |
@@ -182,7 +182,7 @@ approve. Scaled values use `PlaneScale` (`planes.md`, The scale).
 | `bomb_lb`, `bombs` | | 0, 0 | [1] | the bombs are an upgrade |
 | HP | | engine 40, wings 40, fuselage 60, tail 30 | the other fighters' split (`planes.md`, Damage) | |
 | `size` | | **1.1 (est.)** | its model is 30.8 × 24.2 u against the P-36A's 29 × 22 u (size 1.0): the square root of the area ratio is 1.08 (the same rule gives the F-22's 1.6) | |
-| `ceiling_ft` | | 0 | the game's 30,000 ft | |
+| `ceiling_ft` | | 0 | was the game's 30,000 ft; its own since #259 | |
 | `model` | | a new `ModelId` (Hurricane) | | |
 | Flaps | | **Factory** | split flaps [2]: `hurricane1` joins `factory_flaps()` | |
 

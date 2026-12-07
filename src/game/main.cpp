@@ -494,7 +494,7 @@ struct Screen {
     ViewFit world{}; // the play area's
     SDL_Texture* play = nullptr;
     // The zoomed-out ground is drawn here at full size first (4 times the view, for a quarter size
-    // from the ceiling), then shrunk smoothly into the view, by halves below half size.
+    // from 30,000 ft), then shrunk smoothly into the view, by halves below half size.
     SDL_Texture* ground = nullptr;
     SDL_Texture* ground_half = nullptr;
     int ground_w = 0;
@@ -578,14 +578,14 @@ float highest_ceiling(const Rules& rules) {
 // The ground for a view. At full size it's drawn straight in, pixel for pixel. Zoomed out (up
 // high), it's drawn at full size into the ground target, then shrunk smoothly into the view. Below
 // half size it's halved first (each pixel of the half the average of four), so it doesn't shimmer.
-// Higher than the ceiling (the secret plane), `far_ground` makes it from every other pixel, which
-// keeps the tiles to make about as many as at the ceiling.
+// Higher than 30,000 ft (`look.zoom_height_u`), `far_ground` makes it from every other pixel, which
+// keeps the tiles to make about as many as at 30,000 ft.
 void draw_ground(SDL_Renderer* r, const Screen& s, game::GroundView& near_ground,
                  game::GroundView& far_ground, const ViewXf& xf, int view_w, int view_h) {
     const float seen = xf.scale_at(0.0f);
     const bool high = seen < xf.at_ceiling - 0.0005f;
-    // Nearing the ceiling in a plane that goes higher: the view from above is made ahead, a few
-    // tiles a frame, so crossing it doesn't stall.
+    // Nearing 30,000 ft: the view from above is made ahead, a few tiles a frame, so crossing it
+    // doesn't stall.
     if (!high && xf.top > xf.ceiling && xf.eye_z > 0.7f * xf.ceiling) {
         const float wide = xf.at_ceiling * static_cast<float>(far_ground.step());
         const float f = 1.0f / static_cast<float>(far_ground.step());
@@ -1826,7 +1826,7 @@ int main(int argc, char** argv) {
         };
         // The ground's size seen from a height, for the camera.
         const auto ground_size = [&](float z) {
-            return ground_zoom(z, tuning.rules.flight.ceiling_u, tuning.look.zoom_at_ceiling,
+            return ground_zoom(z, tuning.look.zoom_height_u, tuning.look.zoom_at_ceiling,
                                highest_ceiling(tuning.rules), tuning.look.zoom_at_top);
         };
         int closed_by = 0;     // the key that closed the menu: not a flight key until let go
@@ -2964,7 +2964,7 @@ int main(int argc, char** argv) {
             const ViewFit& area = screen.world;
             const int ui_h = std::max(60, fit.h - kPanelH); // the view above the dashboard
             const Body plane = between(previous[0], world.bodies[0], alpha);
-            ViewXf xf = make_view(camera.focus(alpha), plane.z, tuning.rules.flight.ceiling_u,
+            ViewXf xf = make_view(camera.focus(alpha), plane.z, tuning.look.zoom_height_u,
                                   tuning.look.zoom_at_ceiling, area.w, area.h, camera.drop(alpha),
                                   highest_ceiling(tuning.rules), tuning.look.zoom_at_top);
             // Close to stalling, the view shakes by a pixel (design/flight.md, Stall speed).

@@ -149,6 +149,8 @@ void dials(const PanelState& s, Painter& p) {
     const AltimeterAngles heights = altimeter_angles(s.height_u, units);
     face(p, "altimeter", units);
     p.use(s, Gauge::Altimeter, 205.0f);
+    // A three-pointer: the small third needle (tens of thousands) under the other two.
+    p.needle("altimeter_needle_third", alt, heights.ten_thousands, Painter::Tip::Triangle);
     p.needle("altimeter_needle_short", alt, heights.thousands);
     p.needle("altimeter_needle_long", alt, heights.hundreds);
     p.image("altimeter_hub");

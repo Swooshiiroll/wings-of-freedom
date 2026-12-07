@@ -77,8 +77,9 @@ FlightParams derive_flight(const PlaneType& t, const FlightParams& base,
     f.tank_s = t.endurance_h * s.tank_s_per_hour;
     // A propeller gives constant power above the stall; a jet constant thrust up to its top speed.
     f.full_thrust_below_u_s = std::max(1.0f, t.jet ? top : f.stall_u_s);
+    // Its own real service ceiling, never above the game's (design/planes.md, Height).
     if (t.ceiling_ft > 0.0f) {
-        f.ceiling_u = t.ceiling_ft / kFeetPerU;
+        f.ceiling_u = std::min(t.ceiling_ft / kFeetPerU, base.ceiling_u);
     }
 
     const float target = t.climb_fpm * s.u_per_fpm;

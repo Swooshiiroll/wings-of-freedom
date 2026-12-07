@@ -98,9 +98,10 @@ TEST_CASE("Each plane flies by its real stats, scaled: top speed, climb, stall, 
         CHECK(pr.flight.turn_rate_deg_s == doctest::Approx(360.0f / t.turn_s * s.turn_factor));
         CHECK(pr.flight.dive_limit_u_s == doctest::Approx(pr.flight.max_level_u_s * 1.6f));
         CHECK(pr.flight.tank_s == doctest::Approx(t.endurance_h * s.tank_s_per_hour));
-        // 30,000 ft for every plane but the secret one, which has its own.
-        CHECK(pr.flight.ceiling_u ==
-              doctest::Approx(t.ceiling_ft > 0.0f ? t.ceiling_ft / 50.0f : 600.0f));
+        // Each plane its own real ceiling, none above the game's 65,000 ft (#259).
+        CHECK(t.ceiling_ft > 0.0f);
+        CHECK(t.ceiling_ft <= 65000.0f);
+        CHECK(pr.flight.ceiling_u == doctest::Approx(t.ceiling_ft / 50.0f));
     }
     // The design's game values (design/planes.md).
     CHECK(rules.planes[0].flight.max_level_u_s == doctest::Approx(150.0f).epsilon(0.01));
@@ -200,8 +201,10 @@ TEST_CASE("Changing the scale in the tuning file re-derives every plane") {
 }
 
 namespace {
-// Seconds to climb from the deck to the ceiling at the plane's best climbing speed, kept clear of
-// the stall: a stall loses height (design/flight.md).
+// Seconds of climbing a 30,000 ft climb takes from the deck at the plane's best climbing speed,
+// kept clear of the stall (a stall loses height: design/flight.md). Each plane climbs up to where
+// its climb starts to fade (#259), and the time is scaled to 30,000 ft, so every plane's pace
+// compares on one footing whatever its ceiling.
 float climb_seconds(const PlaneRules& pr) {
     const FlightParams& f = pr.flight;
     const float flying = f.stall_u_s + f.stall_margin_u_s;
@@ -223,7 +226,8 @@ float climb_seconds(const PlaneRules& pr) {
     InputCommand nudge;
     nudge.pitch = 1; // the smallest hold, so the nose doesn't ease back
     int ticks = 0;
-    while (b.z < f.ceiling_u - 0.5f && ticks < 1000 * kTicksPerSecond) {
+    const float to_u = f.climb_fade_from * f.ceiling_u;
+    while (b.z < to_u - 0.5f && ticks < 1000 * kTicksPerSecond) {
         // Hold the steady climb angle for the current speed.
         const float excess = thrust(pr.aero, b.speed_u_s, 1.0f) - drag(pr.aero, f, b.speed_u_s);
         const float held = std::asin(std::clamp(excess / f.gravity, 0.0f, 0.9f));
@@ -231,11 +235,43 @@ float climb_seconds(const PlaneRules& pr) {
         fly(b, nudge, long_tank, pr.aero, kTickSeconds);
         ++ticks;
     }
-    return static_cast<float>(ticks) / static_cast<float>(kTicksPerSecond);
+    return static_cast<float>(ticks) / static_cast<float>(kTicksPerSecond) * 600.0f / to_u;
 }
 } // namespace
 
-TEST_CASE("Climbing to 30,000 ft takes about two minutes in a fighter, longer in a bomber") {
+TEST_CASE(
+    "Each plane climbs to its own real service ceiling, the picks in design/planes.md (#259)") {
+    const Rules rules;
+    for (const auto& [id, feet] : std::initializer_list<std::pair<PlaneId, float>>{
+             {PlaneId::P12E, 26300.0f},         {PlaneId::P26A, 27400.0f},
+             {PlaneId::P36A, 32700.0f},         {PlaneId::P40B, 32400.0f},
+             {PlaneId::P40E, 30000.0f},         {PlaneId::F4F4, 34000.0f},
+             {PlaneId::P38F, 39000.0f},         {PlaneId::Ar65E, 24935.0f},
+             {PlaneId::He51B, 25300.0f},        {PlaneId::Bf109B, 26575.0f},
+             {PlaneId::Bf109E3, 34100.0f},      {PlaneId::Bf110C, 32810.0f},
+             {PlaneId::Bf109F4, 38060.0f},      {PlaneId::Fw190A3, 34450.0f},
+             {PlaneId::Ju87D, 24000.0f},        {PlaneId::Fury1, 28000.0f},
+             {PlaneId::Gauntlet2, 33500.0f},    {PlaneId::Gladiator1, 32800.0f},
+             {PlaneId::Hurricane1, 33500.0f},   {PlaneId::Spitfire1, 34700.0f},
+             {PlaneId::Beaufighter1, 28900.0f}, {PlaneId::Hurricane2c, 35600.0f},
+             {PlaneId::Spitfire5b, 37500.0f},   {PlaneId::B6A, 14100.0f},
+             {PlaneId::B10B, 24200.0f},         {PlaneId::Do23G, 13800.0f},
+             {PlaneId::He111B2, 22965.0f},      {PlaneId::Heyford, 21000.0f},
+             {PlaneId::Blenheim1, 27280.0f},    {PlaneId::F22A, 65000.0f}}) {
+        const std::string key(plane_type(id).id);
+        CAPTURE(key);
+        CHECK(plane_type(id).ceiling_ft == doctest::Approx(feet));
+        CHECK(rules.planes[static_cast<std::size_t>(id)].flight.ceiling_u ==
+              doctest::Approx(feet / 50.0f));
+    }
+    // A plane's own ceiling never passes the game's, whatever its data says.
+    PlaneType high = plane_type(PlaneId::P26A);
+    high.ceiling_ft = 90000.0f;
+    CHECK(derive_flight(high, rules.flight, rules.scale).ceiling_u ==
+          doctest::Approx(rules.flight.ceiling_u));
+}
+
+TEST_CASE("Climbing 30,000 ft takes about two minutes in a fighter, longer in a bomber") {
     const Rules rules;
     const float p26 = climb_seconds(rules.planes[0]);
     const float he51 = climb_seconds(rules.planes[1]);
@@ -380,7 +416,7 @@ TEST_CASE("The UK's first three fighters carry the owner's approved figures (#25
         CHECK(t.endurance_h == doctest::Approx(a.endurance_h));
         CHECK(t.engines == 1);
         CHECK(t.size == doctest::Approx(1.0f));
-        CHECK(t.ceiling_ft == doctest::Approx(0.0f)); // the game's 30,000 ft
+        CHECK(t.ceiling_ft > 0.0f); // its own real ceiling (#259; every one is pinned below)
         CHECK(t.engine_hp == doctest::Approx(40.0f));
         CHECK(t.wing_hp == doctest::Approx(40.0f));
         CHECK(t.fuselage_hp == doctest::Approx(60.0f));
@@ -495,7 +531,7 @@ TEST_CASE("The Hurricane and Spitfire carry the owner's approved figures (#250)"
         CHECK(t.endurance_h == doctest::Approx(a.endurance_h));
         CHECK(t.engines == 1);
         CHECK(t.size == doctest::Approx(1.0f));
-        CHECK(t.ceiling_ft == doctest::Approx(0.0f)); // the game's 30,000 ft
+        CHECK(t.ceiling_ft > 0.0f); // its own real ceiling (#259; every one is pinned below)
         CHECK(t.engine_hp == doctest::Approx(40.0f));
         CHECK(t.wing_hp == doctest::Approx(40.0f));
         CHECK(t.fuselage_hp == doctest::Approx(60.0f));
@@ -629,7 +665,7 @@ TEST_CASE("Germany's fighters of 1939-42 carry the owner's approved figures (#24
         CHECK(t.endurance_h == doctest::Approx(a.endurance_h));
         CHECK(t.engines == 1);
         CHECK(t.size == doctest::Approx(1.0f));
-        CHECK(t.ceiling_ft == doctest::Approx(0.0f)); // the game's 30,000 ft
+        CHECK(t.ceiling_ft > 0.0f); // its own real ceiling (#259; every one is pinned below)
         CHECK(t.engine_hp == doctest::Approx(40.0f));
         CHECK(t.wing_hp == doctest::Approx(40.0f));
         CHECK(t.fuselage_hp == doctest::Approx(60.0f));
@@ -763,7 +799,7 @@ TEST_CASE("The Beaufighter I, Hurricane IIc and Spitfire Vb carry the owner's ap
         CHECK(t.pitch_rate_deg_s == doctest::Approx(60.0f)); // a fighter's, the twin's too
         CHECK(t.engines == a.engines);
         CHECK(t.size == doctest::Approx(a.size));
-        CHECK(t.ceiling_ft == doctest::Approx(0.0f)); // the game's 30,000 ft
+        CHECK(t.ceiling_ft > 0.0f); // its own real ceiling (#259; every one is pinned below)
         CHECK(t.engine_hp == doctest::Approx(a.hp[0]));
         CHECK(t.wing_hp == doctest::Approx(a.hp[1]));
         CHECK(t.fuselage_hp == doctest::Approx(a.hp[2]));
@@ -893,7 +929,7 @@ TEST_CASE("The UK's bombers carry the owner's approved figures (#250)") {
         CHECK(t.engines == 2);
         CHECK(t.size == doctest::Approx(2.0f));
         CHECK(t.raid_top_ft == doctest::Approx(a.raid_top_ft));
-        CHECK(t.ceiling_ft == doctest::Approx(0.0f));
+        CHECK(t.ceiling_ft > 0.0f); // its own real ceiling (#259; every one is pinned below)
         CHECK(t.engine_hp == doctest::Approx(a.hp[0]));
         CHECK(t.wing_hp == doctest::Approx(a.hp[1]));
         CHECK(t.fuselage_hp == doctest::Approx(a.hp[2]));
@@ -1011,7 +1047,7 @@ TEST_CASE("The Bf 110C and Ju 87D carry the owner's approved figures (#246)") {
         CHECK(t.pitch_rate_deg_s == doctest::Approx(60.0f)); // a fighter's
         CHECK(t.engines == a.engines);
         CHECK(t.size == doctest::Approx(a.size));
-        CHECK(t.ceiling_ft == doctest::Approx(0.0f)); // the game's 30,000 ft
+        CHECK(t.ceiling_ft > 0.0f); // its own real ceiling (#259; every one is pinned below)
         CHECK(t.engine_hp == doctest::Approx(a.hp[0]));
         CHECK(t.wing_hp == doctest::Approx(a.hp[1]));
         CHECK(t.fuselage_hp == doctest::Approx(a.hp[2]));
@@ -1301,7 +1337,7 @@ TEST_CASE("The US fighters of 1940-42 carry the owner's approved figures (#246)"
         CHECK(t.pitch_rate_deg_s == doctest::Approx(60.0f));
         CHECK(t.engines == a.engines);
         CHECK(t.size == doctest::Approx(a.size));
-        CHECK(t.ceiling_ft == doctest::Approx(0.0f)); // the game's 30,000 ft
+        CHECK(t.ceiling_ft > 0.0f); // its own real ceiling (#259; every one is pinned below)
         CHECK(t.engine_hp == doctest::Approx(a.hp[0]));
         CHECK(t.wing_hp == doctest::Approx(a.hp[1]));
         CHECK(t.fuselage_hp == doctest::Approx(a.hp[2]));

@@ -144,6 +144,63 @@ TEST_CASE("Needles are lines in their part's colour, pointing at the reading") {
     }
 }
 
+TEST_CASE("The altimeter's small third needle: a thin line with a triangle tip, under the others") {
+    Painted p;
+    p.without({"altimeter_hub"});
+    const ArtRect dial = *p.layout.find("altimeter_face");
+    const ArtRect* third = p.layout.find("altimeter_needle_third");
+    REQUIRE(third != nullptr);
+    // Between the short needle and the long one in reach, in the long one's colour; its picture
+    // is three pixels wide for the triangle.
+    const float reach = dial.cy() - static_cast<float>(third->y);
+    CHECK(reach == doctest::Approx(15.0f));
+    CHECK(reach > dial.cy() - static_cast<float>(p.layout.find("altimeter_needle_short")->y));
+    CHECK(reach < dial.cy() - static_cast<float>(p.layout.find("altimeter_needle_long")->y));
+    CHECK(third->w == 3);
+    CHECK(p.layout.colour("altimeter_needle_third") == p.layout.colour("altimeter_needle_long"));
+
+    // Each needle in a colour of its own here, so a pixel says which is on top.
+    const Colour tens = rgb(1, 2, 3);
+    const Colour thousands = rgb(4, 5, 6);
+    const Colour hundreds = rgb(7, 8, 9);
+    p.layout.colours["altimeter_needle_third"] = tens;
+    p.layout.colours["altimeter_needle_short"] = thousands;
+    p.layout.colours["altimeter_needle_long"] = hundreds;
+    const int cx = static_cast<int>(dial.cx());
+    const int cy = static_cast<int>(dial.cy());
+
+    // 25,000 ft: the third needle at 2.5 of 10, straight right (the short one down, the long up).
+    PanelState s;
+    s.height_u = 25000.0f / kFeetPerU;
+    const Canvas c = p.paint(s);
+    CHECK(points(c, dial, 90.0f, reach * 0.6f, tens));
+    const auto across = [&](int x) { return count(c, tens, {x, cy - 3, 1, 7}); };
+    const int tip = cx + 15;
+    CHECK(across(tip) == 1);     // its point,
+    CHECK(across(tip - 1) == 3); // the triangle three pixels across behind it,
+    CHECK(across(tip - 6) == 1); // a line one pixel wide,
+    CHECK(across(tip + 1) == 0); // and no further
+
+    // It sways with the altimeter's other needles (the needle wag, without lag), the same
+    // pixels at its tip.
+    s.quiver_px[static_cast<std::size_t>(Gauge::Altimeter)] = 6.0f;
+    const Canvas swayed = p.paint(s);
+    CHECK(points(swayed, dial, 90.0f + Painter::arc_deg(6.0f, reach), reach * 0.6f, tens));
+    CHECK_FALSE(points(swayed, dial, 90.0f, reach * 0.6f, tens));
+    s.quiver_px = {};
+
+    // At 0 all three point up: the long needle covers the third's line, and its triangle shows
+    // either side of it.
+    s.height_u = 0.0f;
+    const Canvas up = p.paint(s);
+    CHECK(up.at(cx, cy - 14) == hundreds);
+    CHECK(up.at(cx - 1, cy - 14) == tens);
+    CHECK(up.at(cx + 1, cy - 14) == tens);
+    // The short needle covers it too.
+    p.layout.parts.erase("altimeter_needle_long");
+    CHECK(p.paint(s).at(cx, cy - 6) == thousands);
+}
+
 TEST_CASE("German planes get the German markings") {
     Painted p;
     p.without({"airspeed_needle", "airspeed_hub"});
