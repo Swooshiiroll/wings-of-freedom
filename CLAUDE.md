@@ -114,7 +114,7 @@ coordinates, integer-only ground), `src/game/CLAUDE.md` (pixel-perfect drawing, 
   line in its history comment: otherwise a kept `tuning.txt` quietly wins over the new numbers.
 - **Original art only.** Ultimate Air Combat is a style reference; nothing is copied from it.
 - **Smoke run:** `WingsOfFreedom --shot out/shot.png` flies 120 ticks with no input, saves the view
-  as a 1920 x 1080 PNG and exits. `--window`, `--plane ID` (or `--nation us|de|uk`), `--upgrades LIST`,
+  as a 1920 x 1080 PNG and exits. `--window`, `--plane ID` (or `--nation us|de|uk`), `--fits LIST` (`engine=2,guns=1`, or `all`),
   `--heading`, `--height`, `--pitch`, `--throttle`, `--at`, `--overlay`, `--wave N` and
   `--targets` set up the shot (the first wave arrives at 10 s, so `--ticks 600` or more shows
   enemies). `--sprite-sheet out/sheet.png` saves every baked pose of your plane, at
@@ -127,7 +127,7 @@ coordinates, integer-only ground), `src/game/CLAUDE.md` (pixel-perfect drawing, 
   land you first, shop with the fitting screen open; end ends the run), `--runway S` closes the runway and `--sos` calls the SOS; `--menu hangar`
   (with `--points N` or `--unlock-all`) shows the hangar (`--raptor` with the secret plane
   unlocked), `--menu fitting` its fitting screen (`--menu fits` with the cursor on the engine's next
-  fit; with `--plane ID` that plane, owned and flown, `--upgrades` bought and fitted), `--menu title|modes|training-hangar`
+  fit; with `--plane ID` that plane, owned and flown, `--fits` bought and fitted), `--menu title|modes|training-hangar`
   those screens. `--training` flies the practice range
   (`--range fighters=3,flak=mg` sets it up; `--menu training|upgrades` shows its setup, upgrades with the fitting screen open). Shots
   use the default settings, not `settings.txt`. `--units nation|imperial|metric`

@@ -370,7 +370,7 @@ TEST_CASE("The base panel: take off, shop or stand down; no shop after an SOS") 
     CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::Fit);
     CHECK(m.page == MenuPage::Base);
 
-    // The secret F-22 takes no upgrades, so its Shop does nothing either.
+    // The secret F-22 takes no fits, so its Shop does nothing either.
     open_base(m, false, true);
     m.row = kBaseShop;
     CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::None);
@@ -392,9 +392,7 @@ TEST_CASE("The base panel: take off, shop or stand down; no shop after an SOS") 
 
 TEST_CASE("Rearming at base fills the bigger ammunition boxes you've fitted") {
     Rules r;
-    const int fit =
-        r.add_fit({PlaneId::P12E, static_cast<UpgradeSet>(upgrade_bit(Upgrade::Ammo) |
-                                                          upgrade_bit(Upgrade::Ammo2))});
+    const int fit = r.add_fit({PlaneId::P12E, outfit_with(FitPart::Ammo, 2)});
     World w;
     w.bodies.push_back(new_plane(r, PlaneId::P12E, 1440.0f, 100.0f, 180.0f, fit));
     CHECK(w.bodies[0].loadout.guns[0].rounds == 1200);
@@ -429,7 +427,7 @@ TEST_CASE("Nothing can sell a rear gunner to a plane that never had one (#246)")
     for (std::size_t step = 0; step < line.size(); ++step) {
         CAPTURE(std::string(plane_type(line[step]).id));
         const BuyState state =
-            upgrade_state(n, static_cast<int>(step), Upgrade::RearGunner, Prices{});
+            fit_buy_state(n, static_cast<int>(step), FitPart::Gunner, 1, Prices{}.gunner);
         CHECK((state == BuyState::Locked) == !takes_rear_gunner(line[step]));
     }
 }

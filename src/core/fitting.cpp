@@ -2,136 +2,188 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 
 #include "core/fit_text.hpp"
-#include "core/upgrades.hpp"
 
 namespace wof {
 namespace {
 
-// The parts' upgrade rows, in the screen's order (the approved mock-up): engine, guns, fuel,
-// armour, bombs, flaps, ammunition, bomb sight, fire suppression, rear gunner.
-constexpr std::array<int, kFitParts> kPartRows{1, 0, 2, 3, 4, 8, 7, 5, 6, 9};
 constexpr std::array<const char*, kFitParts> kPartNames{
     "ENGINE",     "GUNS",       "FUEL",       "ARMOUR",           "BOMBS",
     "WING FLAPS", "AMMUNITION", "BOMB SIGHT", "FIRE SUPPRESSION", "REAR GUNNER"};
 
-[[nodiscard]] int clamp_part(int part) noexcept {
-    return std::clamp(part, 0, kFitParts - 1);
+[[nodiscard]] int fitted_at(const Outfit& l, int part) noexcept {
+    return part >= 0 && part < kFitParts ? l.step[static_cast<std::size_t>(part)] : 0;
+}
+
+// An outfit with one part on `step`, the rest at the factory's.
+[[nodiscard]] Outfit only(FitPart part, int step) noexcept {
+    Outfit l;
+    l.set(part, step);
+    return l;
+}
+
+// A share of more: 0.1 for 10% above `was` (0 when there's nothing to compare).
+[[nodiscard]] float more(float now, float was) noexcept {
+    return was > 0.0f ? now / was - 1.0f : 0.0f;
+}
+
+// The nearest 100 (owner, 2026-12-07).
+[[nodiscard]] int hundreds(float price) noexcept {
+    return static_cast<int>(std::lround(std::min(1e9f, price) / 100.0f)) * 100;
 }
 
 } // namespace
-
-int part_row(int part) noexcept {
-    return kPartRows[static_cast<std::size_t>(clamp_part(part))];
-}
 
 int fit_parts(PlaneId plane) noexcept {
     return takes_rear_gunner(plane) ? kFitParts : kFitParts - 1;
 }
 
-const char* part_name(int part) noexcept {
-    return kPartNames[static_cast<std::size_t>(clamp_part(part))];
+const char* part_name(FitPart part) noexcept {
+    return kPartNames[static_cast<std::size_t>(std::clamp(part_index(part), 0, kFitParts - 1))];
 }
 
-bool factory_part(PlaneId plane, int part) noexcept {
-    return factory_fit(plane, upgrade_row(part_row(part)).tiers[0]);
+bool factory_part(PlaneId plane, FitPart part) noexcept {
+    return ladder_steps(plane, part) <= 1;
 }
 
-int ladder_steps(PlaneId plane, int part) noexcept {
-    return factory_part(plane, part) ? 1 : 1 + upgrade_row(part_row(part)).count;
-}
-
-Upgrade step_upgrade(int part, int step) noexcept {
-    const UpgradeRow r = upgrade_row(part_row(part));
-    return r.tiers[static_cast<std::size_t>(std::clamp(step - 1, 0, r.count - 1))];
-}
-
-std::string fit_name(PlaneId plane, int part, int step) {
-    if (factory_part(plane, part)) {
-        return upgrade_row_name(plane, part_row(part));
+std::string fit_note(PlaneId plane, FitPart part, int step) {
+    if (const LadderStep* f = find_step(plane, part, step)) {
+        return f->note;
     }
-    if (step >= 1) {
-        return upgrade_info(plane, step_upgrade(part, step)).label;
-    }
-    // The plane as it left the factory: the real part it carried (owner, 2026-12-06), or nothing.
-    const char* name = factory_part_name(plane, part);
-    return name != nullptr ? name : "NONE";
-}
-
-std::string fit_note(PlaneId plane, int part, int step) {
-    const int at = factory_part(plane, part) ? 0 : step;
-    if (const char* note = fit_text_note(plane, part, at)) {
+    if (const char* note = fit_text_note(plane, part_index(part), step)) {
         return note;
     }
-    if (factory_part(plane, part)) {
-        return step_upgrade(part, 1) == Upgrade::Flaps ? factory_flaps_note()
-                                                       : "FITTED AT THE FACTORY.";
+    if (part == FitPart::Flaps && factory_flaps(plane)) {
+        return factory_flaps_note();
+    }
+    if (part == FitPart::Armour && factory_armour(plane)) {
+        return "FITTED AT THE FACTORY.";
     }
     return {}; // a part the factory left empty: its name says NONE, and no note claims more
 }
 
-int fitted_step(PlaneId plane, UpgradeSet fitted, int part) noexcept {
-    return factory_part(plane, part) ? 0 : tiers_fitted(fitted, part_row(part));
-}
-
-int owned_steps(PlaneId plane, UpgradeSet bought, int part) noexcept {
-    return factory_part(plane, part) ? 1 : 1 + tiers_fitted(bought, part_row(part));
-}
-
-UpgradeSet with_step(UpgradeSet fitted, int part, int step) noexcept {
-    const UpgradeRow r = upgrade_row(part_row(part));
-    auto out = static_cast<unsigned>(fitted);
-    for (int i = 0; i < r.count; ++i) {
-        const unsigned bit = upgrade_bit(r.tiers[static_cast<std::size_t>(i)]);
-        out = i < step ? (out | bit) : (out & ~bit);
+float pilot_fire(const PlaneType& t, const WeaponParams& w) noexcept {
+    float fire = 0.0f;
+    for (int g = 0; g < std::min(t.gun_count, kMaxGuns); ++g) {
+        const GunSpec& gun = t.guns[static_cast<std::size_t>(g)];
+        if (gun.mount == Mount::Fixed && gun.rpm > 0.0f) {
+            fire += gun.rpm / 60.0f * w.calibres[static_cast<std::size_t>(gun.calibre)].damage;
+        }
     }
-    return static_cast<UpgradeSet>(out);
+    return fire;
 }
 
-FitState fit_state(PlaneId plane, const PlaneProgress& p, int points, int part, int step,
-                   const Prices& prices) noexcept {
-    if (fitted_step(plane, fitted_upgrades(p), part) == step) {
+float fit_gain(PlaneId plane, FitPart part, int step, const WeaponParams& w) noexcept {
+    if (step <= 0 || find_step(plane, part, step) == nullptr) {
+        return 0.0f;
+    }
+    const PlaneType& was = plane_type(plane);
+    // The fit alone: a measured cost on its speed or climb isn't counted against its gain.
+    const PlaneType now = fitted_type(plane, only(part, step));
+    switch (part) {
+    case FitPart::Engine: {
+        const LadderStep* f = find_step(plane, part, step);
+        const float mph = f->mph > 0.0f ? f->mph : was.top_mph;
+        const float fpm = f->climb_fpm > 0.0f ? f->climb_fpm : was.climb_fpm;
+        return 0.5f * (more(mph, was.top_mph) + more(fpm, was.climb_fpm));
+    }
+    case FitPart::Guns:
+        return more(pilot_fire(now, w), pilot_fire(was, w));
+    case FitPart::Fuel:
+        return more(now.endurance_h, was.endurance_h);
+    case FitPart::Bombs:
+        return static_cast<float>(now.bombs) * now.bomb_lb -
+               static_cast<float>(was.bombs) * was.bomb_lb;
+    default:
+        return 0.0f;
+    }
+}
+
+int fit_price(PlaneId plane, FitPart part, int step, const Prices& p,
+              const WeaponParams& w) noexcept {
+    if (step <= 0) {
+        return 0;
+    }
+    // A researched part (owner, 2026-12-07): its base price for each of its set gains, never
+    // under the floor.
+    const auto by_gain = [&](int base, float unit) {
+        const float gain = fit_gain(plane, part, step, w);
+        const float raw = unit > 0.0f ? static_cast<float>(base) * gain / unit : 0.0f;
+        return hundreds(std::max(raw, static_cast<float>(base) * p.fit_floor));
+    };
+    switch (part) {
+    case FitPart::Engine:
+        return by_gain(p.engine, p.gain_engine);
+    case FitPart::Guns:
+        return by_gain(p.guns, p.gain_guns);
+    case FitPart::Fuel:
+        return by_gain(p.fuel, p.gain_fuel);
+    case FitPart::Bombs:
+        return by_gain(p.bombs, p.gain_bombs_lb);
+    case FitPart::Armour:
+        return p.armour;
+    case FitPart::Flaps:
+        return p.flaps;
+    case FitPart::Ammo:
+        return step == 1 ? p.ammo : p.ammo2;
+    case FitPart::Sight:
+        return p.sight;
+    case FitPart::Suppression:
+        return step == 1 ? p.suppression : p.bottle;
+    case FitPart::Gunner:
+        return p.gunner;
+    }
+    return 0;
+}
+
+FitState fit_state(const NationProgress& n, int line_step, FitPart part, int step,
+                   int price) noexcept {
+    if (line_step < 0 || line_step >= kMaxLine) {
+        return FitState::Locked;
+    }
+    const PlaneProgress& p = n.planes[static_cast<std::size_t>(line_step)];
+    if (p.owned && p.fitted.at(part) == step) {
         return FitState::Fitted;
     }
-    const int owned = owned_steps(plane, p.upgrades, part);
-    if (step < owned) {
+    switch (fit_buy_state(n, line_step, part, step, price)) {
+    case BuyState::Owned:
         return FitState::Owned;
+    case BuyState::Open:
+        return FitState::Open;
+    case BuyState::TooDear:
+        return FitState::TooDear;
+    case BuyState::Locked:
+        break;
     }
-    if (!p.owned || step > owned) {
-        return FitState::Locked; // buy the plane, or the step below, first
-    }
-    return points >= fit_price(part, step, prices) ? FitState::Open : FitState::TooDear;
-}
-
-int fit_price(int part, int step, const Prices& prices) noexcept {
-    return step <= 0 ? 0 : upgrade_price(step_upgrade(part, step), prices);
+    return FitState::Locked;
 }
 
 bool fitting_on_back(const Fitting& f) noexcept {
     return !f.in_fits && f.part >= fit_parts(f.plane);
 }
 
-Fitting open_fitting(PlaneId plane, int line_step, UpgradeSet fitted, bool training) noexcept {
+Fitting open_fitting(PlaneId plane, int line_step, const Outfit& fitted, bool training) noexcept {
     Fitting f;
     f.plane = plane;
     f.line_step = line_step;
     f.training = training;
-    f.fit = fitted_step(plane, fitted, 0);
+    f.fit = fitted_at(fitted, 0);
     return f;
 }
 
-void fitting_move(Fitting& f, int by, UpgradeSet fitted) noexcept {
+void fitting_move(Fitting& f, int by, const Outfit& fitted) noexcept {
     f.confirm = false;
     if (f.in_fits) {
-        f.fit = std::clamp(f.fit + by, 0, ladder_steps(f.plane, f.part) - 1);
+        f.fit = std::clamp(f.fit + by, 0, ladder_steps(f.plane, fitting_part(f)) - 1);
         return;
     }
     const int part = std::clamp(f.part + by, 0, fit_parts(f.plane)); // the last is BACK
     if (part != f.part) {
         f.part = part;
-        f.fit = fitting_on_back(f) ? 0 : fitted_step(f.plane, fitted, part);
+        f.fit = fitting_on_back(f) ? 0 : fitted_at(fitted, part);
     }
 }
 
@@ -142,9 +194,9 @@ void fitting_side(Fitting& f, int dir) noexcept {
     }
 }
 
-void fitting_point(Fitting& f, bool in_fits, int index, UpgradeSet fitted) noexcept {
+void fitting_point(Fitting& f, bool in_fits, int index, const Outfit& fitted) noexcept {
     if (in_fits) {
-        if (index < 0 || index >= ladder_steps(f.plane, f.part)) {
+        if (index < 0 || index >= ladder_steps(f.plane, fitting_part(f))) {
             return;
         }
         if (!f.in_fits || index != f.fit) {
@@ -163,11 +215,12 @@ void fitting_point(Fitting& f, bool in_fits, int index, UpgradeSet fitted) noexc
     f.in_fits = false;
     if (index != f.part) {
         f.part = index;
-        f.fit = fitting_on_back(f) ? 0 : fitted_step(f.plane, fitted, index);
+        f.fit = fitting_on_back(f) ? 0 : fitted_at(fitted, index);
     }
 }
 
-FitAction fitting_select(Fitting& f, NationProgress& n, const Prices& prices) {
+FitAction fitting_select(Fitting& f, NationProgress& n, const Prices& prices,
+                         const WeaponParams& w) {
     if (fitting_on_back(f)) {
         return FitAction::Back;
     }
@@ -175,26 +228,22 @@ FitAction fitting_select(Fitting& f, NationProgress& n, const Prices& prices) {
         fitting_side(f, 1);
         return FitAction::None;
     }
+    const FitPart part = fitting_part(f);
+    const int price = fit_price(f.plane, part, f.fit, prices, w);
     PlaneProgress& p = n.planes[static_cast<std::size_t>(f.line_step)];
-    switch (fit_state(f.plane, p, n.points, f.part, f.fit, prices)) {
-    case FitState::Owned: {
-        const UpgradeSet fitted = with_step(fitted_upgrades(p), f.part, f.fit);
-        p.unfitted = static_cast<UpgradeSet>(p.upgrades & ~fitted);
+    switch (fit_state(n, f.line_step, part, f.fit, price)) {
+    case FitState::Owned:
+        p.fitted.set(part, f.fit);
         f.confirm = false;
         return FitAction::Changed;
-    }
     case FitState::Open:
         if (!f.confirm) {
             f.confirm = true;
             return FitAction::None;
         }
         f.confirm = false;
-        if (!buy_upgrade(n, f.line_step, step_upgrade(f.part, f.fit), prices)) {
-            return FitAction::None;
-        }
         // Bought, not yet on: another press fits it (the approved mock-up).
-        p.unfitted = static_cast<UpgradeSet>(p.unfitted | upgrade_bit(step_upgrade(f.part, f.fit)));
-        return FitAction::Changed;
+        return buy_fit(n, f.line_step, part, f.fit, price) ? FitAction::Changed : FitAction::None;
     case FitState::Fitted:
     case FitState::TooDear:
     case FitState::Locked:
@@ -203,7 +252,7 @@ FitAction fitting_select(Fitting& f, NationProgress& n, const Prices& prices) {
     return FitAction::None;
 }
 
-FitAction fitting_select_training(Fitting& f, UpgradeSet& fitted) {
+FitAction fitting_select_training(Fitting& f, Outfit& fitted) {
     if (fitting_on_back(f)) {
         return FitAction::Back;
     }
@@ -211,15 +260,11 @@ FitAction fitting_select_training(Fitting& f, UpgradeSet& fitted) {
         fitting_side(f, 1);
         return FitAction::None;
     }
-    // A factory fit is there already; the range's one set mustn't lose another plane's row.
-    if (factory_part(f.plane, f.part)) {
+    const FitPart part = fitting_part(f);
+    if (fitted.at(part) == f.fit) {
         return FitAction::None;
     }
-    const UpgradeSet next = with_step(fitted, f.part, f.fit);
-    if (next == fitted) {
-        return FitAction::None;
-    }
-    fitted = next;
+    fitted.set(part, f.fit);
     return FitAction::Changed;
 }
 
@@ -246,10 +291,6 @@ PlaneStats plane_stats(const PlaneRules& pr, bool armour, const PlaneScale& s,
     out.bombs = pr.bombs;
     out.bomb_lb = pr.bomb_lb;
     return out;
-}
-
-bool armoured(PlaneId plane, UpgradeSet fitted) noexcept {
-    return has_upgrade(fitted, Upgrade::Armour) || factory_armour(plane);
 }
 
 } // namespace wof

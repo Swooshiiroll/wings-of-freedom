@@ -120,17 +120,17 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
         break;
     case kTrainUpgrades: {
         label = "Upgrades...";
-        // Out of the ones this plane can take: the rear gunner only on a plane with one (#246).
-        const bool gunner = takes_rear_gunner(range_plane(r, m.home));
+        // The parts off their factory fit, out of those with a choice (#267).
+        const PlaneId plane = range_plane(r, m.home);
+        const Outfit& fits = r.fits[static_cast<std::size_t>(plane)];
         int n = 0;
         int of = 0;
-        for (int u = 0; u < kUpgrades; ++u) {
-            const auto up = static_cast<Upgrade>(u);
-            if (up == Upgrade::RearGunner && !gunner) {
-                continue;
+        for (int p = 0; p < kFitParts; ++p) {
+            const auto part = static_cast<FitPart>(p);
+            if (ladder_steps(plane, part) > 1) {
+                ++of;
+                n += fits.at(part) > 0 ? 1 : 0;
             }
-            ++of;
-            n += has_upgrade(r.upgrades, up) ? 1 : 0;
         }
         value = std::to_string(n) + " of " + std::to_string(of);
         break;

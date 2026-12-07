@@ -36,10 +36,10 @@ struct EdgeParams {
     friend constexpr bool operator==(const EdgeParams&, const EdgeParams&) = default;
 };
 
-// A plane with upgrades: a type and what's fitted to it (design/aircraft_tree.md).
+// A fitted plane: a type and what's on each of its parts (design/hangar_parts.md).
 struct Fit {
     PlaneId type = PlaneId::P12E;
-    UpgradeSet upgrades = 0;
+    Outfit outfit{};
 
     friend constexpr bool operator==(const Fit&, const Fit&) = default;
 };
@@ -84,13 +84,13 @@ struct Rules {
         enemy_planes = weaken_engines(planes, damage.enemy_engine_share);
         fitted.clear();
         for (const Fit& f : fits) {
-            fitted.push_back(fit_plane(f.type, f.upgrades, flight, damage, scale, upgrade));
+            fitted.push_back(fit_plane(f.type, f.outfit, flight, damage, scale, upgrade));
         }
     }
     // Adds a fitted plane; returns the index bodies fly it by.
     int add_fit(const Fit& f) {
         fits.push_back(f);
-        fitted.push_back(fit_plane(f.type, f.upgrades, flight, damage, scale, upgrade));
+        fitted.push_back(fit_plane(f.type, f.outfit, flight, damage, scale, upgrade));
         return static_cast<int>(fits.size()) - 1;
     }
 

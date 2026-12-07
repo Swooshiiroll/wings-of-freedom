@@ -17,27 +17,46 @@ namespace {
     return step >= 0 && step < static_cast<int>(fighter_line(n.nation).size());
 }
 
-// " guns engine ammo": a set's keys, each after a space.
-[[nodiscard]] std::string upgrade_list(UpgradeSet set) {
+// " 1 3": the steps of a part owned past the factory's, each after a space.
+[[nodiscard]] std::string owned_list(const PlaneProgress& p, FitPart part) {
     std::string out;
-    for (int u = 0; u < kUpgrades; ++u) {
-        if (has_upgrade(set, static_cast<Upgrade>(u))) {
-            out.append(" ").append(upgrade_key(static_cast<Upgrade>(u)));
+    for (int s = 1; s < kMaxSteps; ++s) {
+        if (owns_fit(p, part, s)) {
+            out += " " + std::to_string(s);
         }
     }
     return out;
 }
 
-// Reads a list of keys into `set`; false if one isn't an upgrade (the rest still count).
-bool parse_upgrade_list(std::string_view value, UpgradeSet& set) {
+// Reads a part's owned steps; false if one isn't a step of the plane's ladder (the rest count).
+bool parse_owned_list(std::string_view value, PlaneId plane, FitPart part, PlaneProgress& p) {
     bool ok = true;
-    set = 0;
+    std::uint16_t set = 0;
+    std::string_view rest = value;
+    while (!(rest = trim(rest)).empty()) {
+        const auto space = rest.find(' ');
+        int s = 0;
+        if (parse_int(rest.substr(0, space), s) && s >= 1 && s < ladder_steps(plane, part)) {
+            set = static_cast<std::uint16_t>(set | (1u << static_cast<unsigned>(s)));
+        } else {
+            ok = false;
+        }
+        rest = space == std::string_view::npos ? std::string_view{} : rest.substr(space);
+    }
+    p.fits[static_cast<std::size_t>(part_index(part))] = set;
+    return ok;
+}
+
+// What a format-1 list of upgrades cost; false if one isn't an upgrade (the rest still count).
+bool upgrade_list_price(std::string_view value, const Prices& prices, int& paid) {
+    bool ok = true;
+    paid = 0;
     std::string_view rest = value;
     while (!(rest = trim(rest)).empty()) {
         const auto space = rest.find(' ');
         Upgrade u{};
         if (parse_upgrade(rest.substr(0, space), u)) {
-            set = static_cast<UpgradeSet>(set | upgrade_bit(u));
+            paid += upgrade_price(u, prices);
         } else {
             ok = false;
         }
@@ -45,7 +64,6 @@ bool parse_upgrade_list(std::string_view value, UpgradeSet& set) {
     }
     return ok;
 }
-
 } // namespace
 
 int plane_price(int step, const Prices& p) noexcept {
@@ -98,30 +116,6 @@ BuyState plane_state(const NationProgress& n, int step, const Prices& p) noexcep
     return n.points >= plane_price(step, p) ? BuyState::Open : BuyState::TooDear;
 }
 
-BuyState upgrade_state(const NationProgress& n, int step, Upgrade u, const Prices& p) noexcept {
-    if (!valid_step(n, step) || !n.planes[static_cast<std::size_t>(step)].owned) {
-        return BuyState::Locked;
-    }
-    const PlaneId plane = fighter_line(n.nation)[static_cast<std::size_t>(step)];
-    // What a fighter left the factory with (flaps, armour, the P-40E's guns) has none to buy.
-    if (factory_fit(plane, u)) {
-        return BuyState::Owned;
-    }
-    // A rear gunner only for a plane that carried one (#246).
-    if (u == Upgrade::RearGunner && !takes_rear_gunner(plane)) {
-        return BuyState::Locked;
-    }
-    if (has_upgrade(n.planes[static_cast<std::size_t>(step)].upgrades, u)) {
-        return BuyState::Owned;
-    }
-    Upgrade first{};
-    if (upgrade_needs(u, first) &&
-        !has_upgrade(n.planes[static_cast<std::size_t>(step)].upgrades, first)) {
-        return BuyState::Locked; // it goes on top of another
-    }
-    return n.points >= upgrade_price(u, p) ? BuyState::Open : BuyState::TooDear;
-}
-
 bool buy_plane(NationProgress& n, int step, const Prices& p) noexcept {
     if (plane_state(n, step, p) != BuyState::Open) {
         return false;
@@ -131,18 +125,50 @@ bool buy_plane(NationProgress& n, int step, const Prices& p) noexcept {
     return true;
 }
 
-bool buy_upgrade(NationProgress& n, int step, Upgrade u, const Prices& p) noexcept {
-    if (upgrade_state(n, step, u, p) != BuyState::Open) {
+bool owns_fit(const PlaneProgress& p, FitPart part, int step) noexcept {
+    if (step == 0) {
+        return true;
+    }
+    if (step < 0 || step >= kMaxSteps) {
         return false;
     }
-    n.points -= upgrade_price(u, p);
-    PlaneProgress& plane = n.planes[static_cast<std::size_t>(step)];
-    plane.upgrades = static_cast<UpgradeSet>(plane.upgrades | upgrade_bit(u));
+    return (p.fits[static_cast<std::size_t>(part_index(part))] &
+            (1u << static_cast<unsigned>(step))) != 0;
+}
+
+BuyState fit_buy_state(const NationProgress& n, int step, FitPart part, int fit,
+                       int price) noexcept {
+    if (!valid_step(n, step) || !n.planes[static_cast<std::size_t>(step)].owned) {
+        return BuyState::Locked;
+    }
+    const PlaneProgress& p = n.planes[static_cast<std::size_t>(step)];
+    const PlaneId plane = fighter_line(n.nation)[static_cast<std::size_t>(step)];
+    if (fit < 0 || fit >= ladder_steps(plane, part)) {
+        return BuyState::Locked;
+    }
+    if (owns_fit(p, part, fit)) {
+        return BuyState::Owned;
+    }
+    if (fit_stacks(part) && !owns_fit(p, part, fit - 1)) {
+        return BuyState::Locked; // it goes on top of the step below
+    }
+    return n.points >= price ? BuyState::Open : BuyState::TooDear;
+}
+
+bool buy_fit(NationProgress& n, int step, FitPart part, int fit, int price) noexcept {
+    if (fit_buy_state(n, step, part, fit, price) != BuyState::Open) {
+        return false;
+    }
+    n.points -= price;
+    std::uint16_t& owned =
+        n.planes[static_cast<std::size_t>(step)].fits[static_cast<std::size_t>(part_index(part))];
+    owned = static_cast<std::uint16_t>(owned | (1u << static_cast<unsigned>(fit)));
     return true;
 }
 
 std::string to_progress(const Progress& g) {
-    std::string out = "# Wings of Freedom progress: points, planes and upgrades, per nation.\n";
+    std::string out = "# Wings of Freedom progress: points, planes and their fits, per nation.\n"
+                      "format = 2\n";
     for (const Nation nation : kRosterNations) {
         const NationProgress& n = g.nations[static_cast<std::size_t>(nation_slot(nation))];
         const FighterLine line = fighter_line(nation);
@@ -154,20 +180,28 @@ std::string to_progress(const Progress& g) {
         out += who + ".flying = ";
         out.append(plane_type(line[static_cast<std::size_t>(n.flying)]).id).append("\n");
         for (std::size_t step = 0; step < line.size(); ++step) {
+            const PlaneProgress& p = n.planes[step];
             const std::string id(plane_type(line[step]).id);
-            out += id + ".owned = " + (n.planes[step].owned ? "1" : "0") + "\n";
-            out += id + ".upgrades =" + upgrade_list(n.planes[step].upgrades) + "\n";
-            // Only a plane with something taken off says so (#262).
-            if (n.planes[step].unfitted != 0) {
-                out += id + ".unfitted =" + upgrade_list(n.planes[step].unfitted) + "\n";
+            out += id + ".owned = " + (p.owned ? "1" : "0") + "\n";
+            // The fits bought, a part at a time; then the ones on (#267).
+            for (int part = 0; part < kFitParts; ++part) {
+                const std::string steps = owned_list(p, static_cast<FitPart>(part));
+                if (!steps.empty()) {
+                    out += id + "." + part_key(static_cast<FitPart>(part)) + " =" + steps + "\n";
+                }
+            }
+            const std::string fitted = outfit_text(p.fitted);
+            if (!fitted.empty()) {
+                out += id + ".fitted = " + fitted + "\n";
             }
         }
     }
     return out;
 }
 
-bool from_progress(std::string_view text, Progress& g, std::string& errors) {
+bool from_progress(std::string_view text, Progress& g, std::string& errors, const Prices& prices) {
     const std::size_t errors_before = errors.size();
+    std::array<int, kRosterNations.size()> refund{};
     KeyValueLines lines(text);
     while (lines.next()) {
         if (lines.bad()) {
@@ -176,13 +210,17 @@ bool from_progress(std::string_view text, Progress& g, std::string& errors) {
         }
         const std::string_view key = lines.key();
         const std::string_view value = lines.value();
+        if (key == "format") {
+            continue; // format 2's line; a file without one is format 1, its upgrades refunded
+        }
         const auto dot = key.find('.');
         const std::string_view who = key.substr(0, dot);
         const std::string_view what =
             dot == std::string_view::npos ? std::string_view{} : key.substr(dot + 1);
         bool known = false;
         for (const Nation nation : kRosterNations) {
-            NationProgress& n = g.nations[static_cast<std::size_t>(nation_slot(nation))];
+            const auto slot = static_cast<std::size_t>(nation_slot(nation));
+            NationProgress& n = g.nations[slot];
             const FighterLine line = fighter_line(nation);
             if (who == nation_key(nation) && what == "points") {
                 int v = 0;
@@ -198,15 +236,27 @@ bool from_progress(std::string_view text, Progress& g, std::string& errors) {
                 if (who != id) {
                     continue;
                 }
+                PlaneProgress& p = n.planes[step];
+                FitPart part{};
                 if (what == "owned") {
                     known = value == "0" || value == "1";
                     if (known) {
-                        n.planes[step].owned = step == 0 || value == "1";
+                        p.owned = step == 0 || value == "1";
                     }
                 } else if (what == "upgrades") {
-                    known = parse_upgrade_list(value, n.planes[step].upgrades);
+                    // Format 1's upgrades: refunded at their price (owner, 2026-12-07), every
+                    // part back to its factory fit.
+                    int paid = 0;
+                    known = upgrade_list_price(value, prices, paid);
+                    refund[slot] += paid;
+                    p.fits = {};
+                    p.fitted = {};
                 } else if (what == "unfitted") {
-                    known = parse_upgrade_list(value, n.planes[step].unfitted);
+                    known = true; // format 1's, refunded with its upgrades
+                } else if (what == "fitted") {
+                    known = parse_outfit(value, line[step], p.fitted);
+                } else if (parse_part(what, part)) {
+                    known = parse_owned_list(value, line[step], part, p);
                 }
             }
         }
@@ -214,12 +264,20 @@ bool from_progress(std::string_view text, Progress& g, std::string& errors) {
             report_line(errors, lines.line(), "not understood: " + std::string(key));
         }
     }
-    // The plane chosen to fly has to be one you own, and the first is always yours.
-    for (NationProgress& n : g.nations) {
+    // The plane chosen to fly has to be one you own, and the first is always yours; a fit on has
+    // to be one you own.
+    for (std::size_t slot = 0; slot < g.nations.size(); ++slot) {
+        NationProgress& n = g.nations[slot];
+        n.points += refund[slot];
+        n.refunded += refund[slot];
         n.planes[0].owned = true;
-        for (PlaneProgress& plane : n.planes) {
-            plane.unfitted =
-                static_cast<UpgradeSet>(plane.unfitted & plane.upgrades); // only bought
+        for (PlaneProgress& p : n.planes) {
+            for (int part = 0; part < kFitParts; ++part) {
+                const auto pt = static_cast<FitPart>(part);
+                if (!owns_fit(p, pt, p.fitted.at(pt))) {
+                    p.fitted.set(pt, 0);
+                }
+            }
         }
         const int last = std::max(0, static_cast<int>(fighter_line(n.nation).size()) - 1);
         n.flying = std::clamp(n.flying, 0, last);

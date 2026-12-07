@@ -1,6 +1,7 @@
 #!/usr/bin/env perl
 # Regenerates the fitting screen's words (src/core/fit_text.cpp) from design/factory_fits.md,
-# section 3 (#262): the text between the "BEGIN GENERATED" and "END GENERATED" lines is replaced.
+# section 3 (#262), for the parts the ladders don't cover yet (armour, ammunition and the shared
+# ones): the text between the "BEGIN GENERATED" and "END GENERATED" lines is replaced.
 # Run from the repo root, then clang-format the file:
 #   perl tools/fit-text/gen.pl && clang-format -i src/core/fit_text.cpp
 use strict;
@@ -47,6 +48,9 @@ while (my $l = <$in>) {
         next;
     }
     die "unknown plane: $p\n" unless $id{$p};
+    # The researched parts (engine, guns, fuel, bombs, flaps) take their words from the ladders
+    # (tools/fit-data/gen.pl, #267).
+    next if $part{$pt} =~ /^[01245]$/;
     push @plane, "    {PlaneId::$id{$p}, $part{$pt}, $st, " . cq($name) . ",\n     " . cq($note) . "},";
 }
 close $in;

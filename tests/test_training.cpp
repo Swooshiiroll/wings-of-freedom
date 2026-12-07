@@ -246,7 +246,9 @@ TEST_CASE("Applying a new setup mid-flight keeps your plane and counts, and repl
 TEST_CASE("The range's choices are saved in the settings, and bad ones reported") {
     Settings s;
     s.range.plane = static_cast<int>(PlaneId::He51B);
-    s.range.upgrades = upgrade_bit(Upgrade::Guns) | upgrade_bit(Upgrade::Sight);
+    s.range.fits[static_cast<std::size_t>(PlaneId::He51B)] =
+        outfit_with(FitPart::Guns, 1, outfit_with(FitPart::Sight, 1));
+    s.range.fits[static_cast<std::size_t>(PlaneId::P40E)] = outfit_with(FitPart::Engine, 4);
     s.range.fighters = 5;
     s.range.enemy_nation = static_cast<int>(Nation::Germany);
     s.range.fighter_plane = static_cast<int>(PlaneId::Bf109B);
@@ -266,6 +268,13 @@ TEST_CASE("The range's choices are saved in the settings, and bad ones reported"
     CHECK(from_settings(to_settings(s), back, errors));
     CHECK(errors.empty());
     CHECK(back == s);
+    CHECK(to_settings(s).find("training.fits.p40e = engine=4") != std::string::npos);
+    // An old file's upgrades line is dropped quietly: the fits replaced them (#267).
+    Settings old;
+    errors.clear();
+    CHECK(from_settings("training.upgrades = guns sight\n", old, errors));
+    CHECK(errors.empty());
+    CHECK(old.range == RangeSetup{});
     Settings bad;
     CHECK_FALSE(from_settings("training.fighters = 9\ntraining.flak = lots\ntraining.moon = on\n",
                               bad, errors));
@@ -276,7 +285,7 @@ TEST_CASE("The range's choices are saved in the settings, and bad ones reported"
 
 TEST_CASE("The range's stats count your rear gunner's rounds too (owner, 2026-12-05)") {
     Rules r;
-    const int fit = r.add_fit(Fit{PlaneId::Bf110C, upgrade_bit(Upgrade::RearGunner)});
+    const int fit = r.add_fit(Fit{PlaneId::Bf110C, outfit_with(FitPart::Gunner, 1)});
     RangeSetup s;
     s.fighters = 0;
     Range range;
