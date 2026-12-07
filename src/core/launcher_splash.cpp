@@ -36,6 +36,10 @@ bool splash_gives_up(const LauncherSplash& s) noexcept {
     return s.step == SplashStep::Checking && s.seconds >= kSplashCheckSeconds;
 }
 
+bool splash_install_ready(const LauncherSplash& s) noexcept {
+    return s.step == SplashStep::Installing && s.seconds >= kSplashInstallSeconds;
+}
+
 void splash_download(LauncherSplash& s, std::string next) {
     s.step = SplashStep::Downloading;
     s.next = std::move(next);

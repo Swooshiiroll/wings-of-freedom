@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <string_view>
 
 #include "launcher/files.hpp"
 
@@ -260,10 +261,16 @@ float LauncherUpdate::progress() const {
 
 std::string LauncherUpdate::detail() const {
     if (archive_) {
-        return install_.detail();
+        // The splash already says what's downloading: "1.2 OF 3.1 MB", not "DOWNLOADING ...".
+        std::string d = install_.detail();
+        constexpr std::string_view kWord = "DOWNLOADING ";
+        if (d.starts_with(kWord)) {
+            d.erase(0, kWord.size());
+        }
+        return d;
     }
     return step_ == Step::Downloading
-               ? "DOWNLOADING " + megabytes(download_.bytes()) + " OF " + megabytes(size_) + " MB"
+               ? megabytes(download_.bytes()) + " OF " + megabytes(size_) + " MB"
                : std::string{};
 }
 

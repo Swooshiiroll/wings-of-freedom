@@ -31,10 +31,26 @@ TEST_CASE("The splash's steps: checking, downloading, installing") {
     splash_progress(s, 1.7f, "");
     CHECK(s.progress == 1.0f); // kept in range
 
+    splash_tick(s, 30.0f);
     splash_install(s);
     CHECK(s.step == SplashStep::Installing);
     CHECK(splash_status(s) == "INSTALLING 1.0.2...");
     CHECK_FALSE(splash_can_skip(s)); // the installer is running
+}
+
+TEST_CASE("INSTALLING is shown for a moment before the installer starts") {
+    LauncherSplash s;
+    splash_tick(s, 5.0f);
+    CHECK_FALSE(splash_install_ready(s)); // still checking
+    splash_download(s, "1.0.2");
+    splash_tick(s, 5.0f);
+    CHECK_FALSE(splash_install_ready(s)); // still downloading
+    splash_install(s);
+    CHECK_FALSE(splash_install_ready(s)); // its own time starts again
+    splash_tick(s, kSplashInstallSeconds - 0.25f);
+    CHECK_FALSE(splash_install_ready(s));
+    splash_tick(s, 0.25f);
+    CHECK(splash_install_ready(s));
 }
 
 TEST_CASE("The check gives up after 10 seconds without an answer, not the download") {
@@ -73,8 +89,8 @@ TEST_CASE("SKIP lights under the mouse and skips with a click, until the install
 }
 
 TEST_CASE("The splash fits its view") {
-    CHECK(kSplashSkip.x + kSplashSkip.w <= kSplashW - kSplashMargin + 0.5f);
-    CHECK(kSplashSkip.y + kSplashSkip.h <= kSplashH);
+    CHECK(kSplashSkip.x + kSplashSkip.w <= static_cast<float>(kSplashW) - kSplashMargin + 0.5f);
+    CHECK(kSplashSkip.y + kSplashSkip.h <= static_cast<float>(kSplashH));
     CHECK(kSplashBar.y + kSplashBar.h < kSplashSkip.y);
     // The longest status line across the bar; the download's detail under it, left of SKIP.
     CHECK(static_cast<float>(std::string("UPDATING TO 10.10.10").size() * 8) <= kSplashBar.w);

@@ -2,6 +2,8 @@
 // want side by side in the game directory, shows their notes, and plays them. Drawn like the game,
 // with the 8 x 8 font scaled up in whole steps: aimed at a 640 x 360 view, so its text is about
 // 3/4 of the game's (core/launcher_ui.hpp, launcher_view_fit), and Ctrl + / - change it.
+// An installed launcher first shows a small splash while it looks for its own update, and installs
+// it before opening (launcher/splash.hpp, #276).
 //
 //   WingsOfFreedomLauncher [--game-dir DIR] [--releases FILE] [--latest FILE] [--all-builds]
 //                          [--window WxH]
@@ -11,8 +13,9 @@
 //                      directory (passed on to the game)
 //     --releases FILE  developer tool: read the release list from FILE (GitHub's JSON), not
 //                      GitHub
-//     --latest FILE    developer tool: read the launcher's own Latest release from FILE (GitHub's
-//                      /releases/latest JSON), not GitHub, and update from it if installed
+//     --latest FILE    developer tool: read the launcher's own Latest release (GitHub's
+//                      /releases/latest JSON) from FILE, or from a URL (http, https or file), not
+//                      GitHub: an installed launcher's splash updates from it
 //     --all-builds     developer tool: list game builds from before pre.77 too
 //     --window WxH     developer tool: open the window at W x H
 //     --shot FILE      developer tool: draw the screen as a 1920 x 1080 window shows it, save it to
@@ -53,9 +56,11 @@
 #include "game/game_dir.hpp"
 #include "game/ui_draw.hpp"
 #include "launcher/files.hpp"
+#include "launcher/icon.hpp"
 #include "launcher/install.hpp"
 #include "launcher/launcher_view.hpp"
 #include "launcher/play.hpp"
+#include "launcher/splash.hpp"
 #include "launcher/splash_view.hpp"
 
 namespace {
@@ -77,7 +82,7 @@ struct Options {
     const char* page = "main";
     const char* game_dir = nullptr;
     const char* releases = nullptr;
-    const char* latest = nullptr; // the launcher's own Latest release, from a file
+    const char* latest = nullptr; // the launcher's own Latest release: a file or a URL
     const char* install = nullptr;
     const char* play = nullptr;
     std::vector<std::string> game_args; // after --
@@ -174,13 +179,9 @@ struct Launcher {
     Install install;
     bool installing = false;
     bool install_banner = false;
-    // The launcher's own update (design/launcher.md, The launcher updates itself).
-    InstallMode install_mode = InstallMode::Portable; // from installed.txt beside it
-    bool self_checked = false;                        // looked for one this start
-    Download self_check;                              // reading GitHub's Latest release
-    bool self_checking = false;
-    LauncherUpdate self;
-    bool updating = false;
+    // From installed.txt beside it: only an installed launcher checks for its own update, in the
+    // splash before this (launcher/splash.hpp).
+    InstallMode install_mode = InstallMode::Portable;
     LauncherScreen screen;
 };
 
@@ -329,107 +330,6 @@ std::string latest_path(const Launcher& L) {
     return L.dir.root() + "launcher-latest.json.part";
 }
 
-// GitHub's Latest release (the launcher's own) has been read: a newer launcher is downloaded at
-// once, then installed as the launcher closes.
-void offer_self_update(Launcher& L, const std::string& path) {
-    std::string text;
-    std::string error;
-    Release latest;
-    if (!read_file(path, text) || !parse_release(text, latest, error)) {
-        SDL_Log("no launcher release to update from (%s)", error.c_str());
-        return;
-    }
-    Version current;
-    if (!parse_version(WOF_LAUNCHER_VERSION, current) || L.installing) {
-        return;
-    }
-    const ReleaseAsset* asset = launcher_update(latest, L.platform, current);
-    Version next;
-    if (asset == nullptr || !launcher_version_of(asset->name, next)) {
-        return;
-    }
-    if (!L.self.start(update_folder(L), *asset, L.platform, error)) {
-        SDL_Log("the launcher's update didn't start (%s): it starts as it is", error.c_str());
-        return;
-    }
-    SDL_Log("updating the launcher to %s from %s", version_text(next).c_str(), latest.tag.c_str());
-    L.updating = true;
-    launcher_busy(L.screen, latest.tag, "UPDATING THE LAUNCHER TO " + version_text(next));
-}
-
-// Once a start, after the game's list is read: GitHub's Latest release is read (or --latest's
-// file) to see whether a newer launcher is out. Only an installed launcher looks. Anything that
-// goes wrong leaves it to start as it is and try again next time.
-void maybe_self_update(Launcher& L) {
-    if (L.self_checked || L.install_mode == InstallMode::Portable || L.installing) {
-        return;
-    }
-    L.self_checked = true;
-    if (L.opts.latest != nullptr) {
-        offer_self_update(L, L.opts.latest);
-        return;
-    }
-    if (L.opts.releases != nullptr) {
-        return; // a release list from a file: GitHub isn't read
-    }
-    std::string error;
-    if (L.self_check.start(kLatestUrl, latest_path(L), error)) {
-        L.self_checking = true;
-    } else {
-        SDL_Log("can't look for a launcher update: %s", error.c_str());
-    }
-}
-
-void poll_self_check(Launcher& L) {
-    if (!L.self_checking) {
-        return;
-    }
-    const int done = L.self_check.poll();
-    if (done == 0) {
-        return;
-    }
-    L.self_checking = false;
-    if (done > 0) {
-        offer_self_update(L, latest_path(L));
-    } else {
-        SDL_Log("can't look for a launcher update: %s", L.self_check.error().c_str());
-    }
-    SDL_RemovePath(latest_path(L).c_str());
-}
-
-// True once the update is installing: the launcher then closes for it.
-bool poll_self_update(Launcher& L) {
-    if (!L.updating) {
-        return false;
-    }
-    L.self.poll();
-    switch (L.self.step()) {
-    case LauncherUpdate::Step::Downloading:
-    case LauncherUpdate::Step::Unpacking:
-        launcher_progress(L.screen, L.self.progress(), L.self.detail());
-        return false;
-    case LauncherUpdate::Step::Ready: {
-        L.updating = false;
-        std::string error;
-        const std::vector<std::string> command =
-            self_update_command(L.platform, L.install_mode, L.self.download(), L.self.unpacked());
-        if (start_detached(command, error)) {
-            SDL_Log("the launcher's update is installing: closing for it");
-            return true;
-        }
-        SDL_Log("the launcher's update didn't start (%s): it starts as it is", error.c_str());
-        launcher_done(L.screen);
-        return false;
-    }
-    case LauncherUpdate::Step::Failed:
-        L.updating = false;
-        SDL_Log("the launcher's update failed (%s): it starts as it is", L.self.error().c_str());
-        launcher_done(L.screen);
-        return false;
-    }
-    return false;
-}
-
 // --- What the screen asks for ----------------------------------------------------------------
 
 const Release* find_release(const Launcher& L, std::string_view tag) {
@@ -570,12 +470,6 @@ void act(Launcher& L, SDL_Window* window, const LauncherAction& a) {
         start_install(L, a.tag, a.banner);
         return;
     case LauncherDo::Cancel:
-        if (L.updating) {
-            L.self.cancel(); // it starts as it is, and tries again next time
-            L.updating = false;
-            launcher_done(s);
-            return;
-        }
         L.install.cancel();
         L.installing = false;
         launcher_done(s);
@@ -674,42 +568,6 @@ int run_headless(Launcher& L) {
 }
 
 // --- The window ------------------------------------------------------------------------------
-
-// The game's app icon (assets/icon, #249) for the window and the taskbar.
-void set_window_icon(SDL_Window* window, const std::string& folder) {
-    SDL_Surface* icon = SDL_LoadPNG((folder + "icon-64.png").c_str());
-    if (icon == nullptr) {
-        SDL_Log("no window icon: %s", SDL_GetError());
-        return;
-    }
-    for (const char* name :
-         {"icon-16.png", "icon-32.png", "icon-48.png", "icon-128.png", "icon-256.png"}) {
-        SDL_Surface* other = SDL_LoadPNG((folder + name).c_str());
-        if (other != nullptr) {
-            SDL_AddSurfaceAlternateImage(icon, other); // the icon keeps its own reference
-            SDL_DestroySurface(other);
-        }
-    }
-    if (!SDL_SetWindowIcon(window, icon)) {
-        SDL_Log("window icon not set: %s", SDL_GetError());
-    }
-    SDL_DestroySurface(icon);
-}
-
-// One of the app icon's PNGs (icon-16.png for the header, icon-32.png for the splash), drawn 1:1.
-SDL_Texture* load_icon(SDL_Renderer* r, const std::string& file) {
-    SDL_Surface* s = SDL_LoadPNG(file.c_str());
-    if (s == nullptr) {
-        SDL_Log("no icon %s: %s", file.c_str(), SDL_GetError());
-        return nullptr;
-    }
-    SDL_Texture* t = SDL_CreateTextureFromSurface(r, s);
-    SDL_DestroySurface(s);
-    if (t != nullptr) {
-        SDL_SetTextureScaleMode(t, SDL_SCALEMODE_NEAREST);
-    }
-    return t;
-}
 
 // The sample screen --shot draws without real data: test builds shown, two installed, a newer
 // one offered; --page opens a dialog or the Saves page over it.
@@ -940,13 +798,32 @@ int main(int argc, char** argv) {
         if (!L.state_file && deck != nullptr && std::string_view(deck) == "1") {
             L.state.fullscreen = true;
         }
-        // The list as last seen first; GitHub's replaces it when it comes (not in a shot).
+        // An installed launcher first looks for its own update, in the splash (#276); with
+        // --releases only with --latest too, as GitHub isn't read then.
         L.install_mode = read_install_mode();
+        if (opts.shot == nullptr && splash_shown(L.install_mode) &&
+            (opts.latest != nullptr || opts.releases == nullptr)) {
+            if (!SDL_Init(SDL_INIT_VIDEO)) {
+                SDL_Log("SDL_Init failed: %s", SDL_GetError());
+                return 1;
+            }
+            SplashRun run;
+            run.latest = opts.latest != nullptr ? opts.latest : kLatestUrl;
+            run.json_part = latest_path(L);
+            run.update = update_folder(L);
+            run.platform = L.platform;
+            run.mode = L.install_mode;
+            run.text_step = L.state.text_size;
+            if (!run_splash(run)) {
+                SDL_Quit();
+                return 0; // the update's installer replaces the launcher and starts it again
+            }
+            // Closing the splash skipped the update: it doesn't close the main window.
+            SDL_FlushEvents(SDL_EVENT_FIRST, SDL_EVENT_LAST);
+        }
+        // The list as last seen first; GitHub's replaces it when it comes (not in a shot).
         if (opts.releases != nullptr) {
             L.offline = !read_releases(L, opts.releases);
-            if (!L.offline && opts.shot == nullptr) {
-                maybe_self_update(L);
-            }
         } else {
             read_releases(L, releases_path(L));
             if (opts.shot == nullptr) {
@@ -1062,15 +939,8 @@ int main(int argc, char** argv) {
         if (launcher) {
             if (poll_check(*launcher)) {
                 rebuild(*launcher, lit_tag(screen));
-                if (!launcher->offline) {
-                    maybe_self_update(*launcher);
-                }
             }
             poll_install(*launcher);
-            poll_self_check(*launcher);
-            if (poll_self_update(*launcher)) {
-                running = false;
-            }
         }
 
         // The view: the window's pixels over the text size's whole scale (a shot: as 1080p).

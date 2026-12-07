@@ -10,7 +10,7 @@ namespace wof {
 // The update check at start (design/launcher.md, The update check at start, #276): an installed
 // launcher first opens a small splash window, looks for its own update (GitHub's Latest release),
 // installs it straight away if there is one, and only then opens its main window. What the splash
-// shows and what its keys and mouse do; no SDL and no files (src/launcher/splash.cpp runs it).
+// shows and what its keys and mouse do; no SDL and no files (launcher/splash.cpp runs it).
 
 enum class SplashStep : std::uint8_t {
     Checking,    // reading GitHub's Latest release
@@ -20,6 +20,9 @@ enum class SplashStep : std::uint8_t {
 
 // No answer from GitHub by then: the launcher opens as it is and tries again next start (owner).
 inline constexpr float kSplashCheckSeconds = 10.0f;
+// "INSTALLING 1.0.2..." stays up this long before the installer starts and the launcher closes,
+// so it can be read.
+inline constexpr float kSplashInstallSeconds = 0.75f;
 
 // The splash's view, in view pixels: shown at the whole scale the main window would use on the
 // same screen (launcher_view_fit), so the text is the same size.
@@ -47,6 +50,8 @@ struct LauncherSplash {
 [[nodiscard]] bool splash_can_skip(const LauncherSplash& s) noexcept;
 // The check has had its time: open the launcher as it is.
 [[nodiscard]] bool splash_gives_up(const LauncherSplash& s) noexcept;
+// "INSTALLING" has been shown: start the installer.
+[[nodiscard]] bool splash_install_ready(const LauncherSplash& s) noexcept;
 
 // The next step, its time starting again.
 void splash_download(LauncherSplash& s, std::string next);
@@ -66,8 +71,10 @@ inline constexpr SplashBox kSplashIcon{kSplashMargin, 12.0f, 32.0f, 32.0f};
 inline constexpr float kSplashTitleX = 52.0f;
 inline constexpr float kSplashTitleY = 17.0f;
 inline constexpr float kSplashStatusY = 54.0f;
-inline constexpr SplashBox kSplashBar{kSplashMargin, 66.0f, kSplashW - 2.0f * kSplashMargin, 8.0f};
-inline constexpr SplashBox kSplashSkip{kSplashW - kSplashMargin - 56.0f, 78.0f, 56.0f, 14.0f};
+inline constexpr SplashBox kSplashBar{kSplashMargin, 66.0f,
+                                      static_cast<float>(kSplashW) - 2.0f * kSplashMargin, 8.0f};
+inline constexpr SplashBox kSplashSkip{static_cast<float>(kSplashW) - kSplashMargin - 56.0f, 78.0f,
+                                       56.0f, 14.0f};
 inline constexpr float kSplashDetailY = kSplashSkip.y + 3.0f; // under the bar, left of SKIP
 
 // The mouse over SKIP (lights it), and a click: true when it skips.

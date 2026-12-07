@@ -11,6 +11,13 @@ installed, the launcher updates itself.
 
 ## [Unreleased]
 
+- **Checks for its update before opening** (#276): an installed launcher first opens a small
+  splash, "CHECKING FOR UPDATES...". A newer launcher is downloaded with a progress bar and
+  installed straight away, then the launcher starts again. SKIP (or Esc, or closing the splash)
+  opens this one just this time, until the installer runs. If GitHub can't be reached, or gives no
+  answer within 10 seconds, it opens as it is and checks again next start. A portable copy has no
+  splash. This replaces 1.0.1's update from the main screen.
+
 ## [1.0.1]
 
 - **Released on its own** (#274): `launcher-vX.Y.Z` tags, always GitHub's Latest release. An

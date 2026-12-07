@@ -52,7 +52,7 @@ class Install {
     [[nodiscard]] Step step() const noexcept { return step_; }
     [[nodiscard]] const std::string& tag() const noexcept { return tag_; }
     [[nodiscard]] float progress() const;
-    [[nodiscard]] std::string detail() const; // "1.2 OF 1.8 MB", "UNPACKING"
+    [[nodiscard]] std::string detail() const; // "DOWNLOADING 1.2 OF 1.8 MB", "UNPACKING"
     [[nodiscard]] const std::string& error() const noexcept { return error_; }
 
   private:
@@ -72,7 +72,7 @@ class Install {
     std::string error_;
 };
 
-// The launcher's own update (design/launcher.md, The launcher updates itself), into
+// The launcher's own update (design/launcher.md, The update check at start), into
 // launcher-update/ in the game directory: the setup on Windows; on Linux the tar.gz, unpacked
 // (with an Install) into launcher-update/new/.
 class LauncherUpdate {
@@ -86,7 +86,7 @@ class LauncherUpdate {
     void cancel();
     [[nodiscard]] Step step() const noexcept { return step_; }
     [[nodiscard]] float progress() const;
-    [[nodiscard]] std::string detail() const;
+    [[nodiscard]] std::string detail() const; // "1.2 OF 3.1 MB" (Linux: then "UNPACKING")
     [[nodiscard]] const std::string& error() const noexcept { return error_; }
     // Once Ready: the setup (Windows), and the unpacked folder ending in a separator (Linux).
     [[nodiscard]] const std::string& download() const noexcept { return file_; }

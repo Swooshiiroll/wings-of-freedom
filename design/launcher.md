@@ -180,25 +180,50 @@ Proposed layout, to be drawn as that picture:
 - With nothing installed yet, the banner offers the newest version in the shown channels as
   "Install the game".
 
-## The launcher updates itself (step 3)
+## The update check at start (#276)
 
-- When it opens, as soon as it has read the game's release list, the launcher reads **GitHub's
-  Latest release** (`/releases/latest`, one small request), which is always the launcher's own
-  (below), and updates if that launcher is newer. Game builds never update the launcher. The
-  main screen shows meanwhile, so being offline never holds it up.
-- (Until #274 the launcher rode on the game's releases and updated from their newest, test
-  builds included while no stable release existed. A launcher 1.0.0 from those builds can't see
-  the launcher's own releases: it is reinstalled once by hand.)
-- If there is one, it updates at once ("Updating the launcher to 1.0.1...", with a bar and
-  Cancel, which starts it as it is) and restarts. Only an installed launcher does; the update is
-  its setup (Windows) or its tar.gz (Linux):
+An installed launcher checks for its own update **before** it opens (owner, 2026-12-07), so a new
+launcher is in use from that start on, not the next one.
+
+- **A small splash first:** a normal window titled "Wings of Freedom Launcher", in the middle of
+  the screen, not resizable and never fullscreen. It's part of the launcher itself, not a separate
+  program.
+  - **Look:** the pixel style, at the whole scale the main window would have on that screen (with
+    `launcher.txt`'s text size), so its text is the same size: a 256 x 96 view, 768 x 288 at
+    1080p.
+  - **What it shows:** the app icon, WINGS OF FREEDOM, LAUNCHER and its version, a status line, a
+    bar and SKIP.
+- **Checking:** "CHECKING FOR UPDATES...", with a block sliding along the bar. Meanwhile it reads
+  **GitHub's Latest release** (`/releases/latest`, one small request), which is always the
+  launcher's own (below). Game builds never update the launcher.
+  - **Up to date** (the Latest release isn't a newer launcher): the splash closes and the main
+    window opens.
+  - **No connection,** or GitHub fails: it opens at once, as it is.
+  - **No answer within 10 seconds:** it gives up, opens as it is, and checks again next start.
+- **A newer launcher** is updated straight away, without asking: "UPDATING TO 1.0.2", with a bar
+  and "1.2 OF 3.1 MB" under it. SKIP cancels the download and opens this launcher, just this time;
+  the next start checks again.
+- **Installing:** "INSTALLING 1.0.2..." for a moment, then the installer starts and the launcher
+  closes for it. The installer starts the new launcher at the end. There's no SKIP from here on.
+  The update is the release's setup (Windows) or its tar.gz (Linux):
   - **installed just for you:** silently;
   - **installed for all users:** Windows asks for admin once, to install the update;
   - **Linux:** silently (it runs the new download's `install.sh --quiet --relaunch`).
-- If the check or the download fails (offline, GitHub down), the launcher starts as it is and
-  tries again next time.
+- **Anything else that fails** (a broken answer, a failed download, an installer that won't
+  start): it opens as it is and tries again next start.
+- **SKIP:** the button, Esc, or closing the splash, while checking or downloading.
+- **Only an installed launcher** (one with `installed.txt`) has the splash. A portable copy opens
+  at once and never updates itself.
+- **Game updates stay on the main screen** (the banner above). The splash is for the launcher
+  only.
 - The launcher has **its own version number** (`LAUNCHER_VERSION`, from 1.0.0), separate from the
   game's, in its download names. It changes only when the launcher does.
+- **History:**
+  - **1.0.0** (game builds pre.78 to pre.80) updated from the game's releases. It can't see the
+    launcher's own releases, so it's reinstalled once by hand.
+  - **1.0.1** read GitHub's Latest release after its main screen had opened, and updated from a
+    dialog there. 1.0.2's splash replaces that; an installed 1.0.1 updates to 1.0.2 that old way,
+    once.
 
 ## The launcher's own releases (#274)
 
@@ -316,7 +341,10 @@ Windows it can only remove the game directory of the user who uninstalls.
     `0.2.0`, `-dev` handled), shared with the save stamps;
   - **the release list:** reading GitHub's JSON (a small reader), stable and test filtering, the
     cut-off, picking the download for the platform;
-  - **`launcher.txt`**, and cleaning the notes text for the panel.
+  - **`launcher.txt`**, and cleaning the notes text for the panel;
+  - **the splash** (`core/launcher_splash`): its steps and text, SKIP, the 10-second limit, and
+    which launchers have it. `launcher/splash.cpp` runs it before the main window opens, and
+    `launcher/splash_view.cpp` draws it.
 - **Downloading and unpacking** use the `curl` and `tar` programs that come with Windows 10 and
   later and with SteamOS and other Linux systems, run through SDL's process functions. That keeps
   the code free of platform-specific parts and adds no libraries. (The alternative, linking libcurl
@@ -335,10 +363,11 @@ Windows it can only remove the game directory of the user who uninstalls.
   when `WOF_SIGN_PFX` and `WOF_SIGN_PASSWORD` are set; without Inno Setup, a portable zip.
 - **Developer tools** (`WingsOfFreedomLauncher`): `--game-dir DIR` keeps everything in DIR and
   hands it to the game; `--releases FILE` reads the list from a file instead of GitHub;
-  `--latest FILE` reads the launcher's Latest release from a file (and an installed launcher
-  updates from it); `--all-builds` ignores the cut-off; `--list`, `--install TAG` and `--play TAG [-- GAME ARGS]`
+  `--latest FILE` reads the launcher's Latest release from a file, or from a URL (`http`, `https` or
+  `file`), instead of GitHub (an installed launcher's splash updates from it); `--all-builds` ignores the cut-off; `--list`, `--install TAG` and `--play TAG [-- GAME ARGS]`
   do the same as the window without one (for Linux checks); `--shot FILE [--page PAGE]` draws
-  the screen, from samples unless a game directory or list is given.
+  the screen, from samples unless a game directory or list is given (`--page splash-check`,
+  `splash-download` or `splash-install` draws the splash).
 
 ## Edge cases
 
@@ -368,13 +397,15 @@ Windows it can only remove the game directory of the user who uninstalls.
 - **Linux and the Deck:** `install.sh` adds an app-menu entry. Everything above works. On the Deck
   in Game Mode, the launcher is fully usable with the controller.
 - **Updates:** a newer build in the shown channels is offered on start, and Install puts it beside
-  the others and selects it. A newer launcher in a stable release updates itself on start (just
-  me: silently; all users: one admin prompt).
+  the others and selects it. An installed launcher shows its splash on start: a newer launcher (GitHub's
+  Latest release) is installed before it opens (just me: silently; all users: one admin prompt),
+  and no connection or no answer within 10 seconds opens it as it is.
 - **Offline:** installed versions play; nothing breaks.
 - **Uninstall** asks about the game directory and keeps it by default.
 - **Unit tests:** version ordering (stable, test, dev); reading a release list (filtering, cut-off,
   the platform's download, a missing one); `launcher.txt` round trip; notes cleanup (Markdown marks,
-  characters, wrapping); "update available" (newer than every installed version, by channel).
+  characters, wrapping); "update available" (newer than every installed version, by channel); the
+  splash's steps, SKIP in each, the 10-second limit, and no splash for a portable copy.
 
 ## Open questions
 
