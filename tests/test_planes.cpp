@@ -120,6 +120,7 @@ TEST_CASE("Each plane carries its real guns and bombs, and its own HP") {
     const Body p12 = new_plane(rules, PlaneId::P12E, 0.0f, 0.0f, 0.0f);
     CHECK(rounds_left(p12, plane_of(rules, p12), Calibre::Rifle) == 1200);
     CHECK(p12.loadout.bombs == 2);
+    CHECK(plane_type(PlaneId::P12E).bomb_lb == doctest::Approx(122.0f)); // 244 lb in all
     const Body ar65 = new_plane(rules, PlaneId::Ar65E, 0.0f, 0.0f, 0.0f);
     CHECK(rounds_left(ar65, plane_of(rules, ar65), Calibre::Rifle) == 1000);
     CHECK(ar65.loadout.bombs == 0);
@@ -130,7 +131,7 @@ TEST_CASE("Each plane carries its real guns and bombs, and its own HP") {
     CHECK(rounds_left(bf, plane_of(rules, bf), Calibre::Rifle) == 1000);
     CHECK(bf.loadout.bombs == 0);
     const Body he51 = new_plane(rules, PlaneId::He51B, 0.0f, 0.0f, 0.0f);
-    CHECK(he51.loadout.bombs == 6);
+    CHECK(he51.loadout.bombs == 0); // none as built: the 10 kg bombs were the C-1's
     CHECK(rounds_left(he51, plane_of(rules, he51), Calibre::Rifle) == 1000);
     const Body b10 = new_plane(rules, PlaneId::B10B, 0.0f, 0.0f, 0.0f);
     CHECK(b10.damage.engines == 2);

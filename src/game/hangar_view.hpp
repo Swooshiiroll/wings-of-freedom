@@ -3,6 +3,7 @@
 #include <SDL3/SDL.h>
 
 #include "core/body.hpp"
+#include "core/fitting.hpp"
 #include "core/hangar.hpp"
 #include "core/progress.hpp"
 #include "core/score.hpp"
@@ -23,10 +24,23 @@ namespace wof::game {
 // The page whose tab is under a view position, or -1.
 [[nodiscard]] int hangar_page_at(int view_w, int view_h, const Hangar& h, float x, float y);
 
-// In training (h.training) the planes and upgrades are all free, and `range` says what's picked.
+// In training (h.training) the planes are all free, and `range` says what's picked. Beside the
+// list, the highlighted plane's stats as fitted (#262).
 void draw_hangar(SDL_Renderer* r, const Hangar& h, const NationProgress& n, Nation nation,
                  const RangeSetup& range, const Rules& rules, UnitSystem units, int view_w,
                  int view_h);
+
+// The fitting screen (core/fitting.hpp, #262): the plane's name and figures across the top, its
+// parts (or, while picking a fit, its stats) on the left, the highlighted part's fits and the
+// highlighted fit's details on the right. `plane` is the plane's progress (in training, `fitted`
+// says what's on and everything is free); `points` what there is to spend.
+void draw_fitting(SDL_Renderer* r, const Fitting& f, const PlaneProgress& plane, UpgradeSet fitted,
+                  int points, const Rules& rules, UnitSystem units, int view_w, int view_h);
+
+// What a click on the fitting screen hits: a part (in_fits false) or a fit of the shown ladder,
+// its index; false for neither.
+[[nodiscard]] bool fitting_hit(int view_w, int view_h, const Fitting& f, float x, float y,
+                               bool& in_fits, int& index);
 
 struct Summary {
     Outcome outcome = Outcome::Flying;
