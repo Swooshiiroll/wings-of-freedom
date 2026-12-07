@@ -40,6 +40,7 @@ add_library(wof_core STATIC
   slot_list.cpp
   slots.cpp
   hitbox.cpp
+  launcher_ui.cpp
   targeting.cpp
   targets.cpp
   training.cpp

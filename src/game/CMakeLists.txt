@@ -10,7 +10,8 @@ add_executable(wof
   plane_sprites.cpp
   main.cpp
   menu_view.cpp
-  slots_view.cpp)
+  slots_view.cpp
+  ui_draw.cpp)
 set_target_properties(wof PROPERTIES OUTPUT_NAME "WingsOfFreedom")
 # The build's full version (design/saves.md, Versions), which save slots are stamped with and the
 # title shows. The release workflow gives the tag without its v (-DWOF_BUILD_TAG=0.1.0-pre.80);
