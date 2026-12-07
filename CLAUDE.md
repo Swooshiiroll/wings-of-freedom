@@ -135,7 +135,8 @@ coordinates, integer-only ground), `src/game/CLAUDE.md` (pixel-perfect drawing, 
   sets the dashboard's units; `--zoom close|medium|far` the play area (a shot is composed as at
   1080p); the cockpit clock reads 10:10 in a shot.
 - **The launcher** (`src/launcher`, design/launcher.md): `WingsOfFreedomLauncher --shot out/l.png`
-  draws its screen from samples (`--page main|delete|busy|message|saves|restore`). With
+  draws its screen as a 1080p window shows it, from samples (`--page main|delete|busy|message|saves|restore`;
+  with `--game-dir`, that `launcher.txt`'s `text_size`). With
   `--game-dir DIR` (never the real game directory in tests) it uses DIR; `--releases FILE` reads
   a saved copy of GitHub's list instead of GitHub, `--all-builds` lists builds from before the
   launcher, and `--list`, `--install TAG` and `--play TAG [-- GAME ARGS]` work without a window.

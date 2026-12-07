@@ -37,9 +37,10 @@ class Install {
   public:
     enum class Step : std::uint8_t { Downloading, Unpacking, Done, Failed };
 
-    // `versions` ends in a separator.
+    // `versions` ends in a separator. `program`: the file the unpacked download must hold (the
+    // game's program, or the launcher's for its own update).
     bool start(const std::string& versions, const std::string& tag, const ReleaseAsset& asset,
-               Platform p, std::string& error);
+               const std::string& program, std::string& error);
     // Moves it on: call it every frame.
     void poll();
     void cancel();
@@ -61,9 +62,40 @@ class Install {
     std::string part_;    // the folder it's unpacked into
     bool gzip_ = false;
     std::int64_t size_ = 0;
-    Platform platform_ = Platform::Windows;
+    std::string program_;
     Download download_;
     Proc unpack_;
+    std::string error_;
+};
+
+// The launcher's own update (design/launcher.md, The launcher updates itself), into
+// launcher-update/ in the game directory: the setup on Windows; on Linux the tar.gz, unpacked
+// (with an Install) into launcher-update/new/.
+class LauncherUpdate {
+  public:
+    enum class Step : std::uint8_t { Downloading, Unpacking, Ready, Failed };
+    // `folder` ends in a separator; it's emptied first.
+    bool start(const std::string& folder, const ReleaseAsset& asset, Platform p,
+               std::string& error);
+    // Moves it on: call it every frame.
+    void poll();
+    void cancel();
+    [[nodiscard]] Step step() const noexcept { return step_; }
+    [[nodiscard]] float progress() const;
+    [[nodiscard]] std::string detail() const;
+    [[nodiscard]] const std::string& error() const noexcept { return error_; }
+    // Once Ready: the setup (Windows), and the unpacked folder ending in a separator (Linux).
+    [[nodiscard]] const std::string& download() const noexcept { return file_; }
+    [[nodiscard]] const std::string& unpacked() const noexcept { return unpacked_; }
+
+  private:
+    Step step_ = Step::Failed;
+    bool archive_ = false; // Linux: unpacked by install_
+    std::string file_;
+    std::string unpacked_;
+    std::int64_t size_ = 0;
+    Download download_;
+    Install install_;
     std::string error_;
 };
 

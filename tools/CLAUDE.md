@@ -30,3 +30,8 @@ is on main.
   table: `perl tools/fit-text/gen.pl`, then clang-format the file.
 - **`ci-scope.sh` decides whether CI runs the unit tests** (only when a system or object changed).
   Anything under `tools/` counts as one, so a change here runs the full tests.
+- **`installer/` makes the launcher's installers** (#270): `launcher.iss` (Inno Setup 6, the
+  Windows setup) and `install.sh` / `uninstall.sh` (Linux, in its tar.gz); `dev.sh build` uses
+  them and signs when `WOF_SIGN_PFX` is set. Never change `launcher.iss`'s `AppId`: Windows tells
+  an update from a second install by it. Test installs with `/DIR=` into `out/`, silently, and
+  uninstall them again.

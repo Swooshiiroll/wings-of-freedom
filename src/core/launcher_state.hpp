@@ -7,10 +7,13 @@ namespace wof {
 
 // launcher.txt in the game directory (design/launcher.md, The game directory): the launcher's own
 // choices, `key = value` lines like the game's files. Pure: the front end reads and writes it.
+inline constexpr int kLauncherTextSteps = 8; // text_size is kept within +/- this
+
 struct LauncherState {
     bool show_test = false;  // test builds shown in the list
     std::string last_played; // the tag of the version Play starts ("v0.1.0-pre.81")
     bool fullscreen = false; // as the game's F11
+    int text_size = 0;       // steps bigger (+) or smaller (-) than the window's own (Ctrl + / -)
 
     friend bool operator==(const LauncherState&, const LauncherState&) = default;
 };

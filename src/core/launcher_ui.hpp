@@ -5,6 +5,8 @@
 #include <string_view>
 #include <vector>
 
+#include "core/view.hpp"
+
 namespace wof {
 
 // The launcher's screens (design/launcher.md): the main screen, its dialogs and the Saves page.
@@ -92,6 +94,7 @@ struct LauncherScreen {
     int choice = 0;             // a dialog's lit button: 0 the first, 1 the second
     std::string message;        // Message's text, ConfirmDelete's and Busy's tag
     bool message_logs = false;  // Message offers Open logs
+    std::string busy_title;     // "INSTALLING v0.1.0-pre.82"
     std::string busy_detail;    // "1.2 OF 1.8 MB", "UNPACKING"
     float busy_progress = 0.0f; // 0 to 1
 
@@ -178,6 +181,22 @@ struct LauncherLayout {
 };
 [[nodiscard]] LauncherLayout launcher_layout(int view_w, int view_h) noexcept;
 
+// --- The text size (design/launcher.md, Look and window) -----------------------------------------
+
+// The launcher's text is sized for a 640 x 360 view: about 3/4 of the game's (480 x 270), in the
+// same whole steps, so it grows and shrinks with the window and stays pixel-sharp.
+inline constexpr int kLauncherAimW = 640;
+inline constexpr int kLauncherAimH = 360;
+
+// For a window of out_w x out_h real pixels: the whole scale aimed at above, `step` steps bigger
+// (+) or smaller (-) (launcher.txt's text_size), never under 1 nor over the largest that still
+// shows 480 x 270; the view is the window divided by it, rounded up. 1080p gives 3x at 640x360,
+// 1440p 4x at 640x360, the Steam Deck 2x at 640x400.
+[[nodiscard]] ViewFit launcher_view_fit(int out_w, int out_h, int step) noexcept;
+// `step` moved by `by` (+1 bigger, -1 smaller) from what this window shows now, so it stops where
+// launcher_view_fit stops instead of counting on past the end.
+[[nodiscard]] int launcher_text_step(int out_w, int out_h, int step, int by) noexcept;
+
 // --- Setting it up -------------------------------------------------------------------------------
 
 // A new view size: the notes are wrapped again and the scrolls kept in range.
@@ -195,8 +214,9 @@ void launcher_refresh(LauncherScreen& s);
 [[nodiscard]] bool launcher_button_enabled(const LauncherScreen& s, int button) noexcept;
 [[nodiscard]] bool launcher_banner_shown(const LauncherScreen& s) noexcept;
 
-// An install has started (Busy, with the version's tag), moved on, or finished.
-void launcher_busy(LauncherScreen& s, std::string tag);
+// An install has started (Busy, with the version's tag), moved on, or finished. `title` is
+// what the dialog says: "INSTALLING <tag>" unless another is given (the launcher's own update).
+void launcher_busy(LauncherScreen& s, std::string tag, std::string title = {});
 void launcher_progress(LauncherScreen& s, float done, std::string detail);
 void launcher_done(LauncherScreen& s);
 // A message over the main screen (with Open logs if `logs`), dismissed with OK.

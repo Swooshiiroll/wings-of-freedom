@@ -21,6 +21,7 @@ std::string to_launcher_state(const LauncherState& s) {
     out += std::string("show_test = ") + (s.show_test ? "1" : "0") + "\n";
     out += "last_played = " + s.last_played + "\n";
     out += std::string("fullscreen = ") + (s.fullscreen ? "1" : "0") + "\n";
+    out += "text_size = " + std::to_string(s.text_size) + "\n";
     return out;
 }
 
@@ -39,6 +40,13 @@ bool from_launcher_state(std::string_view text, LauncherState& s, std::string& e
             ok = parse_flag(value, s.show_test);
         } else if (key == "fullscreen") {
             ok = parse_flag(value, s.fullscreen);
+        } else if (key == "text_size") {
+            int steps = 0;
+            ok = parse_int(value, steps) && steps >= -kLauncherTextSteps &&
+                 steps <= kLauncherTextSteps;
+            if (ok) {
+                s.text_size = steps;
+            }
         } else if (key == "last_played") {
             Version v;
             ok = value.empty() || parse_version(value, v); // empty: nothing played yet

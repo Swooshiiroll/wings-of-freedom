@@ -83,11 +83,22 @@ Wings of Freedom/
 | `show_test` | `0` or `1`: test builds shown in the list |
 | `last_played` | the tag of the version Play starts |
 | `fullscreen` | `0` or `1`, as the game's F11 |
+| `text_size` | whole steps bigger (`1`, `2`) or smaller (`-1`, ...) than the window's own text size: Ctrl + / Ctrl - |
 
 ## Look and window
 
-- **The game's pixel style:** drawn at the game's 480 x 270 and scaled up in whole steps, with
-  the game's 8 x 8 font, so it feels part of the game.
+- **The game's pixel style:** the game's 8 x 8 font scaled up in whole steps, so it feels part of
+  the game.
+- **Text a size smaller than the game's** (owner, 2026-12-07, after the first build's text was
+  huge on a 1440p screen): the scale is aimed at a 640 x 360 view instead of 480 x 270, so 1080p
+  draws at 3x, 1440p at 4x and the Steam Deck at 2x. It still follows the window in whole
+  steps, the panels grow with the view, and it's never larger than what shows 480 x 270.
+- **Ctrl + / Ctrl - (and Ctrl with the mouse wheel)** make the text a step bigger or smaller,
+  from 1x up to that largest; Ctrl 0 goes back to the window's own. The choice is kept in
+  `launcher.txt` as steps from the window's own size, so it carries over to other windows.
+- **The notes' heading fits a narrow panel:** if the status (INSTALLED, NOT INSTALLED) doesn't
+  fit beside the version, it moves down beside the date (which drops "RELEASED" if need be),
+  unless a remark such as NO LINUX BUILD is there, which says enough.
 - **Window like the game's:** resizable, scaled in whole steps; F11 toggles fullscreen and is
   remembered; fullscreen by default on the Steam Deck.
 - **Its name:** **Wings of Freedom Launcher** (owner), in the window title, the Start menu and the
@@ -170,14 +181,17 @@ Proposed layout, to be drawn as that picture:
 
 ## The launcher updates itself (step 3)
 
-- When it opens, before the main screen, the launcher checks the **newest stable release** for a
-  newer launcher (test builds never update the launcher, even with Show test builds on).
+- When it opens, as soon as it has read the release list, the launcher checks the **newest stable
+  release** for a newer launcher (test builds never update the launcher, even with Show test
+  builds on). The main screen shows meanwhile, so being offline never holds it up.
 - **Until the first stable release exists** (during 0.1.0-pre), it checks the newest test build
   instead (owner, 2026-12-07); from v0.1.0 on, stable only.
-- If there is one, it updates at once ("Updating the launcher to 1.0.1...") and restarts:
+- If there is one, it updates at once ("Updating the launcher to 1.0.1...", with a bar and
+  Cancel, which starts it as it is) and restarts. Only an installed launcher does; the update is
+  its setup (Windows) or its tar.gz (Linux):
   - **installed just for you:** silently;
   - **installed for all users:** Windows asks for admin once, to install the update;
-  - **Linux:** silently (it runs the new installer's `install.sh`).
+  - **Linux:** silently (it runs the new download's `install.sh --quiet --relaunch`).
 - If the check or the download fails (offline, GitHub down), the launcher starts as it is and
   tries again next time.
 - The launcher has **its own version number** (`LAUNCHER_VERSION`, from 1.0.0), separate from the
@@ -207,10 +221,16 @@ Inno Setup):
   `%LOCALAPPDATA%\Programs\Wings of Freedom Launcher` with no admin prompt; all users installs to
   Program Files, with an admin prompt.
 - A Start menu entry, and a desktop shortcut if ticked.
-- **Self-signed** (owner, 2026-12-07): the release workflow signs the launcher and its installer
-  with a self-made code-signing certificate, kept as a GitHub secret. The owner's Anode.local PCs
-  are set to trust it. Everywhere else Windows SmartScreen still warns on first run ("More info,
-  Run anyway"), as it would unsigned.
+- **Signed as "Anode Softworks"** (owner, 2026-12-07, in place of a self-made certificate): a
+  Code Signing certificate issued by the domain's certificate authority on ANODE-FS. The release
+  workflow signs the launcher, its setup and its uninstaller with it (a GitHub secret; a backup
+  is kept in an admin-only folder on ANODE-FS). A GPO on ANODE-DC makes the domain's PCs trust it
+  as a Trusted Publisher. Everywhere else Windows SmartScreen still warns on first run ("More
+  info, Run anyway"), as it would unsigned. Builds without the secret (pull requests) are
+  unsigned.
+- **`installed.txt`** beside the launcher says how it was installed (`mode = user` or
+  `mode = all`), so its own update installs the same way. A launcher without one (unpacked by
+  hand, or a build) is portable and never updates itself.
 
 **Linux and the Steam Deck: a tar.gz with `install.sh`**
 (`wings-of-freedom-launcher-<launcher version>-linux-x86_64.tar.gz`), the owner's "whatever is
@@ -276,9 +296,13 @@ Windows it can only remove the game directory of the user who uninstalls.
   (`SDL_GetPlatform`) picks the Windows or Linux download.
 - **Starting the game:** SDL's process functions, with its own folder as the working folder,
   waiting for it to close.
-- **A console program on Windows, like the game:** curl, tar and the game share its console
-  instead of each opening one of its own (SDL hides a child's console only for programs whose
-  exit code is then lost).
+- **A windowed program on Windows:** no console window, from the Start menu or anywhere. curl,
+  tar and the game run in SDL's background mode, which starts them without one; SDL then
+  reports their exit codes as 0, so the launcher reads the real one from the process
+  (`launcher/proc.cpp`). Started from a console, the developer tools still print there.
+- **Installers:** `tools/installer/launcher.iss` (Inno Setup 6) and `install.sh` / `uninstall.sh`,
+  built by `tools/dev.sh build`: the setup when Inno Setup is installed (CI installs it), signed
+  when `WOF_SIGN_PFX` and `WOF_SIGN_PASSWORD` are set; without Inno Setup, a portable zip.
 - **Developer tools** (`WingsOfFreedomLauncher`): `--game-dir DIR` keeps everything in DIR and
   hands it to the game; `--releases FILE` reads the list from a file instead of GitHub;
   `--all-builds` ignores the cut-off; `--list`, `--install TAG` and `--play TAG [-- GAME ARGS]`
@@ -328,7 +352,8 @@ None left. The owner answered them on 2026-12-07:
 - **Name:** Wings of Freedom Launcher.
 - **Look:** plain dark with the game's app icon.
 - **Test builds after v0.1.0:** `v0.1.1-pre.N`.
-- **Signing:** self-signed, trusted on the owner's domain PCs.
+- **Signing:** a certificate from the domain's CA on ANODE-FS, as "Anode Softworks", trusted on
+  the owner's domain PCs by a GPO (changed from self-signed the same day).
 - **The proposed details** (the update banner, `logs/`, the controls, the icon) are confirmed as
   written.
 - **Self-update:** from test builds until the first stable release.

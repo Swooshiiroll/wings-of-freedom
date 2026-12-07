@@ -1,6 +1,7 @@
 // Wings of Freedom Launcher (design/launcher.md): lists the game's versions, installs the ones you
-// want side by side in the game directory, shows their notes, and plays them. Drawn like the game:
-// a 480 x 270 view (or larger) scaled up in whole steps, with the 8 x 8 font.
+// want side by side in the game directory, shows their notes, and plays them. Drawn like the game,
+// with the 8 x 8 font scaled up in whole steps: aimed at a 640 x 360 view, so its text is about
+// 3/4 of the game's (core/launcher_ui.hpp, launcher_view_fit), and Ctrl + / - change it.
 //
 //   WingsOfFreedomLauncher [--game-dir DIR] [--releases FILE] [--all-builds] [--window WxH]
 //                          [--shot FILE.png [--page PAGE]] [--list] [--install TAG]
@@ -11,9 +12,10 @@
 //                      GitHub
 //     --all-builds     developer tool: list releases from before the launcher too
 //     --window WxH     developer tool: open the window at W x H
-//     --shot FILE      developer tool: draw the screen, save it to FILE (PNG, 1920 x 1080 from
-//                      the 480 x 270 view) and exit. Sample versions and notes, unless --game-dir
-//                      or --releases is given (then those, without reading GitHub).
+//     --shot FILE      developer tool: draw the screen as a 1920 x 1080 window shows it, save it to
+//                      FILE (PNG) and exit. Sample versions and notes, unless --game-dir or
+//                      --releases is given (then those, and that launcher.txt's text size,
+//                      without reading GitHub).
 //     --page PAGE      with --shot and the samples: main, delete, busy, message, saves, restore
 //     --list           print the version list (and the update on offer) and exit, no window
 //     --install TAG    install a version and exit, no window
@@ -22,7 +24,8 @@
 //     --version        print the launcher's version and exit
 //
 // Keys: arrows and Tab move, Enter presses, Esc goes back, Page Up / Page Down scroll the notes,
-// T shows test builds, F11 fullscreen.
+// T shows test builds, F11 fullscreen, Ctrl + / Ctrl - (or Ctrl and the wheel) the text size,
+// Ctrl 0 back to the window's own.
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
@@ -39,6 +42,7 @@
 #include "core/launcher_state.hpp"
 #include "core/launcher_ui.hpp"
 #include "core/releases.hpp"
+#include "core/self_update.hpp"
 #include "core/slots.hpp"
 #include "core/view.hpp"
 #include "game/game_dir.hpp"
@@ -53,7 +57,8 @@ namespace {
 using namespace wof;
 using namespace wof::launcher;
 
-constexpr int kShotScale = 4;          // --shot: 1920 x 1080 from 480 x 270
+constexpr int kShotW = 1920; // --shot: drawn as a window this size shows it
+constexpr int kShotH = 1080;
 constexpr Uint32 kGamePollMs = 100;    // while the game runs
 constexpr Uint32 kHeadlessPollMs = 50; // --list, --install, --play
 
@@ -158,6 +163,11 @@ struct Launcher {
     Install install;
     bool installing = false;
     bool install_banner = false;
+    // The launcher's own update (design/launcher.md, The launcher updates itself).
+    InstallMode install_mode = InstallMode::Portable; // from installed.txt beside it
+    bool self_checked = false;                        // looked for one this start
+    LauncherUpdate self;
+    bool updating = false;
     LauncherScreen screen;
 };
 
@@ -285,6 +295,83 @@ bool poll_check(Launcher& L) {
     return true;
 }
 
+// --- The launcher's own update ---------------------------------------------------------------
+
+// How the launcher was installed: installed.txt, which the installers put beside it. None
+// (portable: unpacked from a zip, or a build) means it never updates itself.
+InstallMode read_install_mode() {
+    const char* base = SDL_GetBasePath();
+    std::string text;
+    if (base == nullptr || !read_file(std::string(base) + "installed.txt", text)) {
+        return InstallMode::Portable;
+    }
+    return install_mode_of(text);
+}
+
+std::string update_folder(const Launcher& L) {
+    return L.dir.root() + "launcher-update/";
+}
+
+// Once a start, with a fresh list: a newer launcher is downloaded at once, then installed as the
+// launcher closes. Anything that goes wrong leaves it to start as it is and try again next time.
+void maybe_self_update(Launcher& L) {
+    if (L.self_checked || L.install_mode == InstallMode::Portable || L.installing) {
+        return;
+    }
+    L.self_checked = true;
+    Version current;
+    if (!parse_version(WOF_LAUNCHER_VERSION, current)) {
+        return;
+    }
+    const Release* r = launcher_update(L.releases, L.platform, current);
+    const ReleaseAsset* asset = r != nullptr ? self_update_download(*r, L.platform) : nullptr;
+    Version next;
+    if (asset == nullptr || !launcher_version_of(asset->name, next)) {
+        return;
+    }
+    std::string error;
+    if (!L.self.start(update_folder(L), *asset, L.platform, error)) {
+        SDL_Log("the launcher's update didn't start (%s): it starts as it is", error.c_str());
+        return;
+    }
+    SDL_Log("updating the launcher to %s from %s", version_text(next).c_str(), r->tag.c_str());
+    L.updating = true;
+    launcher_busy(L.screen, r->tag, "UPDATING THE LAUNCHER TO " + version_text(next));
+}
+
+// True once the update is installing: the launcher then closes for it.
+bool poll_self_update(Launcher& L) {
+    if (!L.updating) {
+        return false;
+    }
+    L.self.poll();
+    switch (L.self.step()) {
+    case LauncherUpdate::Step::Downloading:
+    case LauncherUpdate::Step::Unpacking:
+        launcher_progress(L.screen, L.self.progress(), L.self.detail());
+        return false;
+    case LauncherUpdate::Step::Ready: {
+        L.updating = false;
+        std::string error;
+        const std::vector<std::string> command =
+            self_update_command(L.platform, L.install_mode, L.self.download(), L.self.unpacked());
+        if (start_detached(command, error)) {
+            SDL_Log("the launcher's update is installing: closing for it");
+            return true;
+        }
+        SDL_Log("the launcher's update didn't start (%s): it starts as it is", error.c_str());
+        launcher_done(L.screen);
+        return false;
+    }
+    case LauncherUpdate::Step::Failed:
+        L.updating = false;
+        SDL_Log("the launcher's update failed (%s): it starts as it is", L.self.error().c_str());
+        launcher_done(L.screen);
+        return false;
+    }
+    return false;
+}
+
 // --- What the screen asks for ----------------------------------------------------------------
 
 const Release* find_release(const Launcher& L, std::string_view tag) {
@@ -304,7 +391,7 @@ void start_install(Launcher& L, const std::string& tag, bool banner) {
         return;
     }
     std::string error;
-    if (!L.install.start(L.versions, tag, *asset, L.platform, error)) {
+    if (!L.install.start(L.versions, tag, *asset, game_program(L.platform), error)) {
         launcher_message(L.screen, error);
         return;
     }
@@ -425,6 +512,12 @@ void act(Launcher& L, SDL_Window* window, const LauncherAction& a) {
         start_install(L, a.tag, a.banner);
         return;
     case LauncherDo::Cancel:
+        if (L.updating) {
+            L.self.cancel(); // it starts as it is, and tries again next time
+            L.updating = false;
+            launcher_done(s);
+            return;
+        }
         L.install.cancel();
         L.installing = false;
         launcher_done(s);
@@ -689,6 +782,7 @@ bool save_png(SDL_Renderer* r, const char* path) {
 } // namespace
 
 int main(int argc, char** argv) {
+    use_parent_console();
     Options opts;
     if (const int parsed = parse_options(argc, argv, opts); parsed != 0) {
         return parsed == 1 ? 0 : 2;
@@ -720,6 +814,7 @@ int main(int argc, char** argv) {
         }
         L.screen.launcher_version = WOF_LAUNCHER_VERSION;
         clean_parts(L.versions);
+        remove_tree(update_folder(L)); // an update that has been installed (or was cut short)
         load_state(L);
         if (opts.list || opts.install != nullptr || opts.play != nullptr) {
             return run_headless(L);
@@ -730,8 +825,12 @@ int main(int argc, char** argv) {
             L.state.fullscreen = true;
         }
         // The list as last seen first; GitHub's replaces it when it comes (not in a shot).
+        L.install_mode = read_install_mode();
         if (opts.releases != nullptr) {
             L.offline = !read_releases(L, opts.releases);
+            if (!L.offline && opts.shot == nullptr) {
+                maybe_self_update(L);
+            }
         } else {
             read_releases(L, releases_path(L));
             if (opts.shot == nullptr) {
@@ -779,13 +878,43 @@ int main(int argc, char** argv) {
     int exit_code = 0;
     ViewFit fit{};
     SDL_Texture* view = nullptr;
+    // The text size: steps from the window's own (launcher.txt's text_size). `by` 0 resets it.
+    int text_step = launcher ? launcher->state.text_size : 0;
+    const auto change_text = [&](int by) {
+        int w = 0;
+        int h = 0;
+        SDL_GetRenderOutputSize(renderer, &w, &h);
+        text_step = by == 0 ? 0 : launcher_text_step(w, h, text_step, by);
+        if (launcher && launcher->state.text_size != text_step) {
+            launcher->state.text_size = text_step;
+            save_state(*launcher);
+        }
+    };
     bool running = true;
     while (running) {
         SDL_Event e;
         while (SDL_PollEvent(&e)) {
             LauncherAction a;
+            const bool ctrl = (SDL_GetModState() & SDL_KMOD_CTRL) != 0;
             if (e.type == SDL_EVENT_QUIT) {
                 running = false;
+            } else if (e.type == SDL_EVENT_KEY_DOWN && ctrl &&
+                       (e.key.scancode == SDL_SCANCODE_EQUALS ||
+                        e.key.scancode == SDL_SCANCODE_KP_PLUS)) {
+                change_text(1);
+            } else if (e.type == SDL_EVENT_KEY_DOWN && ctrl &&
+                       (e.key.scancode == SDL_SCANCODE_MINUS ||
+                        e.key.scancode == SDL_SCANCODE_KP_MINUS)) {
+                change_text(-1);
+            } else if (e.type == SDL_EVENT_KEY_DOWN && ctrl &&
+                       (e.key.scancode == SDL_SCANCODE_0 || e.key.scancode == SDL_SCANCODE_KP_0)) {
+                change_text(0);
+            } else if (e.type == SDL_EVENT_MOUSE_WHEEL && ctrl) {
+                const int flip = e.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -1 : 1;
+                const int notches = flip * e.wheel.integer_y;
+                if (notches != 0) {
+                    change_text(notches > 0 ? 1 : -1);
+                }
             } else if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat &&
                        e.key.scancode == SDL_SCANCODE_F11) {
                 const bool full = (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != 0;
@@ -817,16 +946,23 @@ int main(int argc, char** argv) {
         if (launcher) {
             if (poll_check(*launcher)) {
                 rebuild(*launcher, lit_tag(screen));
+                if (!launcher->offline) {
+                    maybe_self_update(*launcher);
+                }
             }
             poll_install(*launcher);
+            if (poll_self_update(*launcher)) {
+                running = false;
+            }
         }
 
-        // The view: the window's pixels over the largest whole scale (a shot: 480 x 270).
-        int out_w = 0;
-        int out_h = 0;
-        SDL_GetRenderOutputSize(renderer, &out_w, &out_h);
-        const ViewFit want = opts.shot != nullptr ? ViewFit{kShotScale, kBaseViewW, kBaseViewH}
-                                                  : fit_view(out_w, out_h);
+        // The view: the window's pixels over the text size's whole scale (a shot: as 1080p).
+        int out_w = kShotW;
+        int out_h = kShotH;
+        if (opts.shot == nullptr) {
+            SDL_GetRenderOutputSize(renderer, &out_w, &out_h);
+        }
+        const ViewFit want = launcher_view_fit(out_w, out_h, text_step);
         if (view == nullptr || want.w != fit.w || want.h != fit.h) {
             if (view != nullptr) {
                 SDL_DestroyTexture(view);
@@ -852,7 +988,7 @@ int main(int argc, char** argv) {
         SDL_Texture* out = nullptr;
         if (opts.shot != nullptr) {
             out = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET,
-                                    fit.w * kShotScale, fit.h * kShotScale);
+                                    fit.w * fit.scale, fit.h * fit.scale);
         }
         SDL_SetRenderTarget(renderer, out);
         game::ui::colour(renderer, {0, 0, 0, 255});

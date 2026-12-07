@@ -98,7 +98,7 @@ void draw_list(SDL_Renderer* r, const LauncherScreen& s, const LauncherLayout& l
         text_right(r, right, l.rows_y - 10.0f, "^", kDim);
     }
     if (s.top + l.rows < static_cast<int>(s.rows.size())) {
-        text_right(r, right - 10.0f, l.check_y, "V", kDim);
+        text_right(r, right, l.check_y, "V", kDim); // under the "^", clear of the box's words
     }
     // The Show test builds box.
     const SDL_FRect tickbox{left, l.check_y, 8.0f, 8.0f};
@@ -132,17 +132,38 @@ void draw_notes(SDL_Renderer* r, const LauncherScreen& s, const LauncherLayout& 
     }
     const float left = box.x + 6.0f;
     const float right = box.x + box.w - 6.0f;
+    const float room = right - left;
+    constexpr float kGap = 8.0f;
     text(r, left, box.y + 5.0f, v->tag, kTitle);
+    float title_w = width_of(v->tag);
     if (v->test) {
-        text(r, left + width_of(v->tag) + 8.0f, box.y + 5.0f, "TEST", kWarn);
+        text(r, left + title_w + kGap, box.y + 5.0f, "TEST", kWarn);
+        title_w += kGap + width_of("TEST");
     }
-    text_right(r, right, box.y + 5.0f, v->installed ? "INSTALLED" : "NOT INSTALLED",
-               v->installed ? kGood : kDim);
+    // The status sits right of the title. On a narrow panel it moves down beside the date, unless
+    // a remark is there ("NO LINUX BUILD" says enough); the date then drops "RELEASED" if need be.
+    const std::string status = v->installed ? "INSTALLED" : "NOT INSTALLED";
+    const SDL_Color status_c = v->installed ? kGood : kDim;
+    std::string below = s.remark;
+    SDL_Color below_c = kWarn;
+    if (title_w + kGap + width_of(status) <= room) {
+        text_right(r, right, box.y + 5.0f, status, status_c);
+    } else if (below.empty()) {
+        below = status;
+        below_c = status_c;
+    }
     if (!s.released.empty()) {
-        text(r, left, box.y + 16.0f, "RELEASED " + s.released, kDim);
+        std::string date = "RELEASED " + s.released;
+        const float below_w = below.empty() ? 0.0f : kGap + width_of(below);
+        if (width_of(date) + below_w > room) {
+            date = s.released;
+        }
+        if (width_of(date) + below_w <= room) {
+            text(r, left, box.y + 16.0f, date, kDim);
+        }
     }
-    if (!s.remark.empty()) {
-        text_right(r, right, box.y + 16.0f, s.remark, kWarn);
+    if (!below.empty()) {
+        text_right(r, right, box.y + 16.0f, below, below_c);
     }
     colour(r, kOff);
     SDL_RenderLine(r, box.x + 4.0f, box.y + 27.0f, box.x + box.w - 5.0f, box.y + 27.0f);
@@ -275,7 +296,7 @@ void draw_dialog(SDL_Renderer* r, const LauncherScreen& s, const LauncherLayout&
         second = s.message_logs ? "OPEN LOGS" : "";
         break;
     case LauncherMode::Busy:
-        lines = {"INSTALLING " + s.message};
+        lines = {s.busy_title};
         first = "CANCEL";
         break;
     case LauncherMode::Main:
