@@ -534,7 +534,8 @@ MK 108 by its mine shell's explosive), speed by muzzle velocity against the Hisp
 - **Round speed and range stay game values,** because real muzzle velocities would make rounds
   almost instant.
 - **Each gun keeps its real rate and ammo.**
-- **Tracers:** every 3rd round per gun is a tracer.
+- **Tracers:** every 3rd round per gun is a tracer; the 37 and 57 mm, and the IID's aiming
+  Brownings, fire nothing but tracer.
 - **The readout** shows rounds left per gun type.
 - **How fast that kills:**
   - **The He 51's** two rifle-calibre guns fire about 33 rounds and 33 damage a second. From

@@ -53,8 +53,9 @@ struct WeaponParams {
         // #265 (design/calibres.md): damage by the cube root of the shell's weight against the 20
         // mm's 8 at 0.12 kg (the MK 108 by its mine shell's explosive), speed by muzzle velocity
         // against the Hispano's 2,880 ft/s.
-        {9.0f, 283.0f, 0.8f},        // Madsen 23 mm (est.: 175 g, 730 m/s)
-        {13.0f, 196.0f, 1.0f},       // MK 108: 330 g mine shell, 505 m/s
+        {9.0f, 283.0f, 0.8f}, // Madsen 23 mm (est.: 175 g, 730 m/s)
+        {13.0f, 196.0f,
+         1.0f}, // MK 108: by its mine shell's 85 g of explosive (the weight rule gives 11); 505 m/s
         {11.0f, 356.0f, 0.8f},       // MK 101: 330 g, 920 m/s
         {14.0f, 314.0f, 0.8f, true}, // BK 3,7 (HE/AP)
         {23.0f, 346.0f, 0.8f, true}, // Molins 6-pdr: 2.86 kg shot, 2,930 ft/s

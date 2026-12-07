@@ -700,4 +700,7 @@ TEST_CASE("A 57 mm fires every round as a tracer, at its own damage") {
         }
     }
     CHECK(seen > 0);
+    // Three rounds left the gun in 3 s, so rounds after the first (always a tracer) were tracers
+    // too.
+    CHECK(w.bodies[0].loadout.guns[0].rounds <= 22);
 }

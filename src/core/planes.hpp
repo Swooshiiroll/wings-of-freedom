@@ -23,11 +23,11 @@ enum class Role : std::uint8_t { Fighter, Bomber };
 // Which dashboard a plane flies with (design/dashboard.md, design/jet_panel.md).
 enum class PanelKind : std::uint8_t { PreWar, Jet };
 
-// Gun calibres, which set the damage a hit does (WeaponParams::calibres).
-// .30 / 7.92 mm, .50 / 12.7 mm, 20 mm, and the Hurricane IID's 40 mm (#246).
-// The guns' calibres. The four after Cannon40 came with the researched fit ladders (#265,
-// design/calibres.md): the 23 mm Madsen, the slow 30 mm MK 108 and the fast 30 mm MK 101 (two
-// calibres, both "30mm"), the 37 mm BK 3,7 and the 57 mm Molins gun.
+// Gun calibres, which set the damage a hit does (WeaponParams::calibres): .30 / 7.92 mm,
+// .50 / 12.7 mm, 20 mm, the Hurricane IID's 40 mm (#246), and the five after it that came with the
+// researched fit ladders (#265, design/calibres.md): the 23 mm Madsen, the slow 30 mm MK 108 and
+// the fast 30 mm MK 101 (two entries, both "30mm"), the 37 mm BK 3,7 and the 57 mm Molins gun. The
+// order is the order they came in, not their size: compare damage, never the enum.
 enum class Calibre : std::uint8_t {
     Rifle,
     Heavy,
