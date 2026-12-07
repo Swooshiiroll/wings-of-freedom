@@ -1,8 +1,23 @@
 # New gun calibres: 23, 30, 37 and 57 mm (issue #265)
 
-Research by `wof-plane`, 2026-12-06. Nothing is built: every value below is a proposal for the owner.
+Research by `wof-plane`, 2026-12-06. **Approved and built** (PR #266): the owner's decisions
+below replace the proposals where they differ; the rest of the file is the research behind them.
 Bracketed numbers are the sources at the end. "Est." means estimated, and "weak" means the figure comes
 from a forum, a blog or a game's page.
+
+## Owner's decisions (2026-12-06)
+
+| Calibre | Gun | Damage a hit | Speed (u/s) | Life (s) | Tracers |
+|---|---|---|---|---|---|
+| Cannon23 | Madsen 23 mm (est.: forum figures) | 9 | 283 | 0.8 | one in three |
+| Cannon30 | MK 108 | 13 (by its explosive, not the weight rule's 11) | 196 | 1.0 | one in three |
+| Cannon30L | MK 101 | 11 | 356 | 0.8 | one in three |
+| Cannon37 | BK 3,7 (HE/AP) | 14 | 314 | 0.8 | every round |
+| Cannon57 | Molins 6-pdr | 23 | 346 | 0.8 | every round |
+
+- The 30 mm is two calibres, both reading "30mm".
+- The 37 and 57 mm fire every round as a tracer (`CalibreParams::all_tracers`, new), which settles
+  the tracer and "For the owner to decide" questions below.
 
 ## How today's calibres are set
 
@@ -43,7 +58,7 @@ from a forum, a blog or a game's page.
     - Fw 190A-8 GUNS 2: 13 mm, 20 mm and 30 mm.
   - **Tracers:** one round in `weapon.tracer_every` (3) per gun is a tracer, or every round when the
     fit sets `GunSpec::tracer` (`core/weapons.cpp`). Every calibre's tracer is drawn the same way, as a
-    7 u streak (`game/main.cpp`). No calibre has its own tracer setting.
+    7 u streak (`game/main.cpp`). (Before #266 no calibre had its own tracer setting; `CalibreParams::all_tracers` is it now.)
   - **Lead:** the enemy pilots (`core/ai.cpp`) and auto-targeting (`core/targeting.cpp`) lead with
     the speed of the calibre of `guns[0]` only.
   - **Sound:** there are no gun sounds yet (v0.3, #211; design/sound.md). The sound notes below are for

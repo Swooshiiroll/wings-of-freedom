@@ -630,7 +630,8 @@ TEST_CASE(
     CHECK(engine(w.bodies.back()) == doctest::Approx(40.0f));
 }
 
-TEST_CASE("The 40 mm hits hardest and flies slowest; the IID's aiming guns fire only tracer") {
+TEST_CASE("The 40 mm hits harder than the 20 mm and flies slower; the IID's aiming guns fire only "
+          "tracer") {
     // Owner, 2026-12-05: about 18 a hit, from the 3 lb shot; a slow round, hard to hit a plane
     // with.
     const WeaponParams p;
@@ -658,4 +659,48 @@ TEST_CASE("The 40 mm hits hardest and flies slowest; the IID's aiming guns fire 
     CHECK(browning > 0);
     CHECK(tracers == browning);
     CHECK(big > 0);
+}
+
+TEST_CASE("The new calibres (#265): their hits, speeds and names, as approved") {
+    const WeaponParams p;
+    const auto cal = [&p](Calibre c) { return p.calibres[static_cast<std::size_t>(c)]; };
+    CHECK(cal(Calibre::Cannon23).damage == doctest::Approx(9.0f));
+    CHECK(cal(Calibre::Cannon30).damage == doctest::Approx(13.0f)); // the MK 108's mine shell
+    CHECK(cal(Calibre::Cannon30L).damage == doctest::Approx(11.0f));
+    CHECK(cal(Calibre::Cannon37).damage == doctest::Approx(14.0f));
+    CHECK(cal(Calibre::Cannon57).damage == doctest::Approx(23.0f));
+    // The MK 108 is the slow 30 mm, the MK 101 the fast one; the MK 108's round lives longer.
+    CHECK(cal(Calibre::Cannon30).speed_u_s < cal(Calibre::Cannon30L).speed_u_s);
+    CHECK(cal(Calibre::Cannon30).life_s == doctest::Approx(1.0f));
+    // The slow-firing 37 and 57 mm fire nothing but tracer; the rest one in tracer_every.
+    CHECK(cal(Calibre::Cannon37).all_tracers);
+    CHECK(cal(Calibre::Cannon57).all_tracers);
+    CHECK_FALSE(cal(Calibre::Cannon30).all_tracers);
+    CHECK(std::string(calibre_name(Calibre::Cannon23)) == "23mm");
+    CHECK(std::string(calibre_name(Calibre::Cannon30)) == "30mm");
+    CHECK(std::string(calibre_name(Calibre::Cannon30L)) == "30mm"); // both 30 mm read alike
+    CHECK(std::string(calibre_name(Calibre::Cannon37)) == "37mm");
+    CHECK(std::string(calibre_name(Calibre::Cannon57)) == "57mm");
+}
+
+TEST_CASE("A 57 mm fires every round as a tracer, at its own damage") {
+    Rules r;
+    r.planes[0].guns[0] = {Calibre::Cannon57, 55.0f, 25, 0.0f, Mount::Fixed};
+    r.planes[0].gun_count = 1;
+    World w;
+    w.bodies.push_back(new_plane(r, PlaneId::P26A, 1000.0f, 1000.0f, 0.0f, 0));
+    // At 55 a minute a round lives shorter than the gap between rounds: look at every tick.
+    int seen = 0;
+    for (int tick = 0; tick < 3 * kTicksPerSecond; ++tick) {
+        run(w, fire(true), 1, r);
+        for (const Round& round : w.rounds) {
+            CHECK(round.tracer);
+            CHECK(round.damage == doctest::Approx(23.0f));
+            ++seen;
+        }
+    }
+    CHECK(seen > 0);
+    // Three rounds left the gun in 3 s, so rounds after the first (always a tracer) were tracers
+    // too.
+    CHECK(w.bodies[0].loadout.guns[0].rounds <= 22);
 }

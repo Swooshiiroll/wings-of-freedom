@@ -231,9 +231,14 @@ TEST_CASE("Each upgrade changes what it says, on every fighter") {
             const PlaneRules guns = fit(upgrade_bit(Upgrade::Guns));
             bool heavier = false;
             for (int g = 0; g < std::min(guns.gun_count, stock.gun_count); ++g) {
-                heavier = heavier ||
-                          static_cast<int>(guns.guns[static_cast<std::size_t>(g)].calibre) >
-                              static_cast<int>(stock.guns[static_cast<std::size_t>(g)].calibre);
+                // By the damage a hit does: the enum's order isn't size order (#265).
+                const auto hit = [&r](const PlaneRules& p, int gun) {
+                    return r.weapon
+                        .calibres[static_cast<std::size_t>(
+                            p.guns[static_cast<std::size_t>(gun)].calibre)]
+                        .damage;
+                };
+                heavier = heavier || hit(guns, g) > hit(stock, g);
             }
             const auto rounds = [](const PlaneRules& p) {
                 int n = 0;
