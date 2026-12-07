@@ -923,6 +923,111 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      1.0f,
      0.0f,
      37500.0f}, // its service ceiling, ft: a pick to confirm (#259)
+    // The UK's fighters of 1942-43, batch 1 (#247, design/planes/<id>.md, owner 2026-12-07).
+    // Hawker Typhoon Ib, UK attack fighter, 1942, as A&AEE tried R.7700 in 1942 (Sabre II, the
+    // car-door canopy): four 20 mm Hispanos in the wings, one an entry, 140 rounds each; two 500 lb
+    // bombs on its wing racks as built (from October 1942), as the Ju 87D carries its bomb; flaps
+    // and armour from the factory. A fighter's hit size and HP (X1).
+    {"typhoon1b",
+     "Hawker Typhoon Ib",
+     Nation::UK,
+     Role::Fighter,
+     1942,
+     394.0f,
+     2790.0f,
+     78.0f, // est.: Mason's clean 88 less the factory flaps' 11%
+     21.0f, // est.
+     2.4f,  // est.: 610 mi at 254 mph
+     60.0f,
+     1,
+     {{{Calibre::Cannon20, 650.0f, 140, -6.4f, Mount::Fixed, 1},
+       {Calibre::Cannon20, 650.0f, 140, 6.4f, Mount::Fixed, 1},
+       {Calibre::Cannon20, 650.0f, 140, -8.4f, Mount::Fixed, 1},
+       {Calibre::Cannon20, 650.0f, 140, 8.4f, Mount::Fixed, 1}}},
+     4,
+     500.0f,
+     2,
+     40.0f,
+     40.0f,
+     60.0f,
+     30.0f,
+     ModelId::Typhoon,
+     0.0f,
+     1.0f,
+     0.0f,
+     32200.0f, // its service ceiling, ft (A&AEE, R.7700)
+     false,
+     false,
+     PanelKind::PreWar,
+     0.0f, // no dive brakes
+     0.0f,
+     90.0f,
+     0.0f,
+     true},
+    // Supermarine Spitfire IX, UK fighter, 1942, the F IX as A&AEE tried BF274 (Merlin 61, +15 lb
+    // combat rating): the C wing's two belt-fed 20 mm Hispanos, 120 rounds each, and four Brownings
+    // as two pairs, 350 rounds a gun; no bombs; flaps from the factory.
+    {"spitfire9",
+     "Supermarine Spitfire IX",
+     Nation::UK,
+     Role::Fighter,
+     1942,
+     403.0f,
+     3860.0f,
+     70.0f, // with its factory flaps (est.)
+     17.0f, // est.
+     1.6f,  // est.
+     60.0f,
+     1,
+     {{{Calibre::Cannon20, 650.0f, 120, -5.2f, Mount::Fixed, 1},
+       {Calibre::Cannon20, 650.0f, 120, 5.2f, Mount::Fixed, 1},
+       {Calibre::Rifle, 2300.0f, 700, -9.1f, Mount::Fixed, 2},
+       {Calibre::Rifle, 2300.0f, 700, 9.1f, Mount::Fixed, 2}}},
+     4,
+     0.0f,
+     0,
+     40.0f,
+     40.0f,
+     60.0f,
+     30.0f,
+     ModelId::Spitfire9,
+     0.0f,
+     1.0f,
+     0.0f,
+     43400.0f}, // its service ceiling, ft (A&AEE, BF274, combat rating)
+    // de Havilland Mosquito FB.VI, UK twin fighter-bomber, 1943, the Series 2 with Merlin 25s at
+    // +18 lb: four 20 mm Hispanos under the cockpit floor as two pairs, 150 rounds a gun, and four
+    // Brownings in the nose as two pairs, 500 rounds a gun; two 500 lb bombs in its bay as built;
+    // two crew side by side, no rear gun; flaps from the factory. Hit size 1.4 (the Bf 110C's) and
+    // a fighter's HP times that, each engine a fighter's (Q2).
+    {"mosquito6",
+     "de Havilland Mosquito FB.VI",
+     Nation::UK,
+     Role::Fighter,
+     1943,
+     378.0f,
+     2850.0f, // est., at the combat rating
+     121.0f,  // est., flaps and wheels down at its service load
+     24.0f,   // est.
+     4.3f,    // est.: 452 gal at 105 gal an hour
+     60.0f,
+     2,
+     {{{Calibre::Cannon20, 1300.0f, 300, -0.55f, Mount::Fixed, 2},
+       {Calibre::Cannon20, 1300.0f, 300, 0.55f, Mount::Fixed, 2},
+       {Calibre::Rifle, 2300.0f, 1000, -0.48f, Mount::Fixed, 2},
+       {Calibre::Rifle, 2300.0f, 1000, 0.48f, Mount::Fixed, 2}}},
+     4,
+     500.0f,
+     2,
+     40.0f,
+     56.0f,
+     84.0f,
+     42.0f,
+     ModelId::Mosquito,
+     0.0f,
+     1.4f,
+     0.0f,
+     33000.0f}, // its service ceiling, ft
 }};
 
 // The lines (design/aircraft_roster.md), in order of the year each plane entered service.
@@ -1022,7 +1127,8 @@ std::string_view model_name(PlaneId id) noexcept {
         }
     }
     for (const std::string_view maker :
-         {std::string_view{"Handley Page "}, std::string_view{"Lockheed Martin "}}) {
+         {std::string_view{"Handley Page "}, std::string_view{"Lockheed Martin "},
+          std::string_view{"de Havilland "}}) {
         if (name.starts_with(maker)) {
             return name.substr(maker.size());
         }

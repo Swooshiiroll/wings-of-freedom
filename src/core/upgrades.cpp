@@ -344,6 +344,11 @@ void fit_guns(PlaneType& t, PlaneId plane) noexcept {
         t.guns[3] = kIidBrowning;
         t.gun_count = 4;
         break;
+    // The UK's fighters of 1942-43 (#247): their fits come with the new fitting system (#280).
+    case PlaneId::Typhoon1b:
+    case PlaneId::Spitfire9:
+    case PlaneId::Mosquito6:
+        break;
     case PlaneId::B10B:
     case PlaneId::He111B2:
     case PlaneId::B6A:
@@ -430,6 +435,11 @@ void fit_bombs(PlaneType& t, PlaneId plane) noexcept {
     case PlaneId::Spitfire5b: // under the fuselage, as the Vb fighter-bombers carried it
         t.bomb_lb = 500.0f;
         t.bombs = 1;
+        break;
+    // The UK's fighters of 1942-43 (#247): their fits come with the new fitting system (#280).
+    case PlaneId::Typhoon1b:
+    case PlaneId::Spitfire9:
+    case PlaneId::Mosquito6:
         break;
     case PlaneId::B10B:
     case PlaneId::He111B2:
