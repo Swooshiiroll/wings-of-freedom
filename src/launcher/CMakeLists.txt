@@ -4,7 +4,12 @@
 file(STRINGS ${PROJECT_SOURCE_DIR}/LAUNCHER_VERSION WOF_LAUNCHER_VERSION LIMIT_COUNT 1)
 add_executable(wof_launcher
   main.cpp
+  files.cpp
+  install.cpp
   launcher_view.cpp
+  play.cpp
+  proc.cpp
+  ${PROJECT_SOURCE_DIR}/src/game/game_dir.cpp
   ${PROJECT_SOURCE_DIR}/src/game/ui_draw.cpp)
 set_target_properties(wof_launcher PROPERTIES OUTPUT_NAME "WingsOfFreedomLauncher")
 target_compile_definitions(wof_launcher PRIVATE WOF_LAUNCHER_VERSION="${WOF_LAUNCHER_VERSION}")

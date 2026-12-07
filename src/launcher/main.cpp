@@ -2,51 +2,118 @@
 // want side by side in the game directory, shows their notes, and plays them. Drawn like the game:
 // a 480 x 270 view (or larger) scaled up in whole steps, with the 8 x 8 font.
 //
-//   WingsOfFreedomLauncher [--window WxH] [--shot FILE.png] [--version]
-//     --window WxH    developer tool: open the window at W x H
-//     --shot FILE     developer tool: draw the screen with sample versions and notes, save it to
-//                     FILE (PNG, 1920 x 1080 from the 480 x 270 view) and exit
-//     --version       print the launcher's version and exit
+//   WingsOfFreedomLauncher [--game-dir DIR] [--releases FILE] [--all-builds] [--window WxH]
+//                          [--shot FILE.png [--page PAGE]] [--list] [--install TAG]
+//                          [--play TAG] [-- GAME ARGS] [--version]
+//     --game-dir DIR   developer tool: keep versions, saves and logs in DIR, not the real game
+//                      directory (passed on to the game)
+//     --releases FILE  developer tool: read the release list from FILE (GitHub's JSON), not
+//                      GitHub
+//     --all-builds     developer tool: list releases from before the launcher too
+//     --window WxH     developer tool: open the window at W x H
+//     --shot FILE      developer tool: draw the screen, save it to FILE (PNG, 1920 x 1080 from
+//                      the 480 x 270 view) and exit. Sample versions and notes, unless --game-dir
+//                      or --releases is given (then those, without reading GitHub).
+//     --page PAGE      with --shot and the samples: main, delete, busy, message, saves, restore
+//     --list           print the version list (and the update on offer) and exit, no window
+//     --install TAG    install a version and exit, no window
+//     --play TAG       play an installed version, wait for it to close and exit, no window
+//     -- GAME ARGS     developer tool: what follows goes to the game when it's played
+//     --version        print the launcher's version and exit
 //
-// Keys: F11 fullscreen.
+// Keys: arrows and Tab move, Enter presses, Esc goes back, Page Up / Page Down scroll the notes,
+// T shows test builds, F11 fullscreen.
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
+#include "core/launcher_state.hpp"
 #include "core/launcher_ui.hpp"
+#include "core/releases.hpp"
+#include "core/slots.hpp"
 #include "core/view.hpp"
+#include "game/game_dir.hpp"
 #include "game/ui_draw.hpp"
+#include "launcher/files.hpp"
+#include "launcher/install.hpp"
 #include "launcher/launcher_view.hpp"
+#include "launcher/play.hpp"
 
 namespace {
 
 using namespace wof;
+using namespace wof::launcher;
 
-constexpr int kShotScale = 4; // --shot: 1920 x 1080 from 480 x 270
+constexpr int kShotScale = 4;          // --shot: 1920 x 1080 from 480 x 270
+constexpr Uint32 kGamePollMs = 100;    // while the game runs
+constexpr Uint32 kHeadlessPollMs = 50; // --list, --install, --play
+
+constexpr std::string_view kPages[] = {"main", "delete", "busy", "message", "saves", "restore"};
 
 struct Options {
     const char* shot = nullptr;
+    const char* page = "main";
+    const char* game_dir = nullptr;
+    const char* releases = nullptr;
+    const char* install = nullptr;
+    const char* play = nullptr;
+    std::vector<std::string> game_args; // after --
+    bool all_builds = false;
+    bool list = false;
     int window_w = 0;
     int window_h = 0;
 };
+
+void usage() {
+    std::fprintf(stderr,
+                 "usage: WingsOfFreedomLauncher [--game-dir DIR] [--releases FILE] [--all-builds] "
+                 "[--window WxH] [--shot FILE.png [--page PAGE]] [--list] [--install TAG] "
+                 "[--play TAG] [-- GAME ARGS] [--version]\n");
+}
 
 // 0: carry on; 1: exit with success (--version); 2: bad arguments.
 int parse_options(int argc, char** argv, Options& out) {
     for (int i = 1; i < argc; ++i) {
         const bool has_value = i + 1 < argc;
-        if (std::strcmp(argv[i], "--version") == 0) {
+        const std::string_view a = argv[i];
+        if (a == "--version") {
             std::printf("Wings of Freedom Launcher %s\n", WOF_LAUNCHER_VERSION);
             return 1;
         }
-        if (std::strcmp(argv[i], "--shot") == 0 && has_value) {
+        if (a == "--all-builds") {
+            out.all_builds = true;
+        } else if (a == "--list") {
+            out.list = true;
+        } else if (a == "--shot" && has_value) {
             out.shot = argv[++i];
-        } else if (std::strcmp(argv[i], "--window") == 0 && has_value) {
+        } else if (a == "--page" && has_value) {
+            out.page = argv[++i];
+            if (std::find(std::begin(kPages), std::end(kPages), out.page) == std::end(kPages)) {
+                std::fprintf(stderr,
+                             "--page takes main, delete, busy, message, saves or restore\n");
+                return 2;
+            }
+        } else if (a == "--game-dir" && has_value) {
+            out.game_dir = argv[++i];
+        } else if (a == "--releases" && has_value) {
+            out.releases = argv[++i];
+        } else if (a == "--install" && has_value) {
+            out.install = argv[++i];
+        } else if (a == "--play" && has_value) {
+            out.play = argv[++i];
+        } else if (a == "--") {
+            out.game_args.assign(argv + i + 1, argv + argc); // the rest go to the game
+            break;
+        } else if (a == "--window" && has_value) {
             char* end = nullptr;
             out.window_w = static_cast<int>(std::strtol(argv[++i], &end, 10));
             const bool by = end != nullptr && *end == 'x';
@@ -56,13 +123,406 @@ int parse_options(int argc, char** argv, Options& out) {
                 return 2;
             }
         } else {
-            std::fprintf(stderr, "usage: WingsOfFreedomLauncher [--window WxH] [--shot FILE.png] "
-                                 "[--version]\n");
+            usage();
             return 2;
         }
     }
     return 0;
 }
+
+std::string upper(std::string s) {
+    std::transform(s.begin(), s.end(), s.begin(),
+                   [](char c) { return c >= 'a' && c <= 'z' ? static_cast<char>(c - 32) : c; });
+    return s;
+}
+
+// --- The launcher's state --------------------------------------------------------------------
+
+struct Launcher {
+    explicit Launcher(const Options& o)
+        : opts(o), dir(o.game_dir != nullptr ? o.game_dir : ""), versions(dir.root() + "versions/"),
+          logs(dir.root() + "logs/") {}
+
+    Options opts;
+    Platform platform = this_platform();
+    game::GameDir dir;
+    std::string versions;
+    std::string logs;
+    LauncherState state;
+    bool state_file = false;       // launcher.txt was there
+    std::vector<Release> releases; // newest first
+    bool list_read = false;        // a list was read (GitHub's, or the copy kept from it)
+    bool checking = false;         // reading GitHub's list now
+    bool offline = false;          // reading it failed
+    Download check;
+    Install install;
+    bool installing = false;
+    bool install_banner = false;
+    LauncherScreen screen;
+};
+
+std::string releases_path(const Launcher& L) {
+    return L.dir.root() + "releases.json";
+}
+
+bool read_releases(Launcher& L, const std::string& path) {
+    std::string text;
+    std::string error;
+    std::vector<Release> found;
+    if (!read_file(path, text)) {
+        return false;
+    }
+    if (!parse_releases(text, found, error)) {
+        SDL_Log("%s isn't a release list: %s", path.c_str(), error.c_str());
+        return false;
+    }
+    L.releases = std::move(found);
+    L.list_read = true;
+    return true;
+}
+
+void load_state(Launcher& L) {
+    std::string text;
+    std::string errors;
+    if (read_file(L.dir.root() + "launcher.txt", text)) {
+        L.state_file = true;
+        if (!from_launcher_state(text, L.state, errors)) {
+            SDL_Log("launcher.txt has problems (they're skipped):\n%s", errors.c_str());
+        }
+    }
+}
+
+void save_state(const Launcher& L) {
+    write_file(L.dir.root() + "launcher.txt", to_launcher_state(L.state));
+}
+
+std::string lit_tag(const LauncherScreen& s) {
+    const LauncherRow* r = launcher_lit(s);
+    return r != nullptr ? r->tag : std::string{};
+}
+
+// The list again, from the releases and the version folders; `keep` stays lit if it's there.
+void rebuild(Launcher& L, std::string_view keep) {
+    LauncherScreen& s = L.screen;
+    const std::vector<std::string> installed = installed_versions(L.versions, L.platform);
+    std::vector<LauncherRow> rows;
+    for (const VersionEntry& e :
+         version_list(L.releases, installed, L.state.show_test, L.opts.all_builds)) {
+        LauncherRow r;
+        r.tag = e.tag;
+        r.test = e.test;
+        r.installed = e.installed;
+        r.fresh = e.fresh;
+        if (e.release != nullptr) {
+            r.released = e.release->date;
+            r.notes = e.release->notes;
+            r.installable = game_download(*e.release, L.platform) != nullptr;
+            if (!r.installable) {
+                r.remark = L.platform == Platform::Windows ? "NO WINDOWS BUILD" : "NO LINUX BUILD";
+            }
+        } else {
+            r.remark = L.list_read ? "NOT ON GITHUB" : "OFFLINE";
+        }
+        rows.push_back(std::move(r));
+    }
+    s.show_test = L.state.show_test;
+    s.last_played = L.state.last_played;
+    s.online = L.list_read && !L.checking && !L.offline;
+    const Release* update =
+        s.online ? update_available(L.releases, installed, L.state.show_test, L.opts.all_builds)
+                 : nullptr;
+    s.update = update != nullptr ? update->tag : std::string{};
+    s.first_install = installed.empty();
+    launcher_set_rows(s, std::move(rows), keep);
+    if (L.checking) {
+        s.line = "CHECKING FOR NEW VERSIONS...";
+    } else if (L.offline) {
+        s.line = L.list_read ? "OFFLINE: THE VERSIONS AS LAST SEEN. INSTALLING IS OFF."
+                             : "OFFLINE: ONLY INSTALLED VERSIONS ARE SHOWN.";
+    } else if (s.rows.empty() && !L.state.show_test) {
+        s.line = "NO STABLE RELEASE YET: PRESS T TO SHOW TEST BUILDS.";
+    } else if (s.rows.empty()) {
+        s.line = "NO VERSIONS TO SHOW YET.";
+    } else {
+        s.line.clear();
+    }
+}
+
+// --- Reading GitHub's list -------------------------------------------------------------------
+
+void start_check(Launcher& L) {
+    std::string error;
+    if (L.check.start(kReleasesUrl, releases_path(L) + ".part", error)) {
+        L.checking = true;
+    } else {
+        SDL_Log("no release list: %s", error.c_str());
+        L.offline = true;
+    }
+}
+
+// True once the check has ended (it's then in the list).
+bool poll_check(Launcher& L) {
+    if (!L.checking) {
+        return false;
+    }
+    const int done = L.check.poll();
+    if (done == 0) {
+        return false;
+    }
+    L.checking = false;
+    const std::string part = releases_path(L) + ".part";
+    if (done > 0 && read_releases(L, part)) {
+        // Kept for offline use.
+        if (!SDL_RenamePath(part.c_str(), releases_path(L).c_str())) {
+            SDL_Log("can't keep the release list: %s", SDL_GetError());
+        }
+        L.offline = false;
+    } else {
+        SDL_Log("offline (%s): showing the list as last seen", L.check.error().c_str());
+        SDL_RemovePath(part.c_str());
+        L.offline = true;
+    }
+    return true;
+}
+
+// --- What the screen asks for ----------------------------------------------------------------
+
+const Release* find_release(const Launcher& L, std::string_view tag) {
+    for (const Release& r : L.releases) {
+        if (r.tag == tag) {
+            return &r;
+        }
+    }
+    return nullptr;
+}
+
+void start_install(Launcher& L, const std::string& tag, bool banner) {
+    const Release* release = find_release(L, tag);
+    const ReleaseAsset* asset = release != nullptr ? game_download(*release, L.platform) : nullptr;
+    if (asset == nullptr) {
+        launcher_message(L.screen, tag + " HAS NO DOWNLOAD FOR THIS COMPUTER.");
+        return;
+    }
+    std::string error;
+    if (!L.install.start(L.versions, tag, *asset, L.platform, error)) {
+        launcher_message(L.screen, error);
+        return;
+    }
+    L.installing = true;
+    L.install_banner = banner;
+    launcher_busy(L.screen, tag);
+}
+
+void poll_install(Launcher& L) {
+    if (!L.installing) {
+        return;
+    }
+    L.install.poll();
+    switch (L.install.step()) {
+    case Install::Step::Downloading:
+    case Install::Step::Unpacking:
+        launcher_progress(L.screen, L.install.progress(), L.install.detail());
+        return;
+    case Install::Step::Done:
+        L.installing = false;
+        launcher_done(L.screen);
+        if (L.install_banner) {
+            // The update the banner offered is now the version Play starts.
+            L.state.last_played = L.install.tag();
+            save_state(L);
+        }
+        rebuild(L, L.install.tag());
+        return;
+    case Install::Step::Failed:
+        L.installing = false;
+        launcher_done(L.screen);
+        rebuild(L, L.install.tag());
+        launcher_message(L.screen, L.install.error());
+        return;
+    }
+}
+
+void delete_version(Launcher& L, const std::string& tag) {
+    Version v;
+    const std::string folder = L.versions + tag;
+    const std::string doomed = folder + ".delete.part"; // cleaned on the next start if cut short
+    if (!parse_version(tag, v) || !SDL_RenamePath(folder.c_str(), doomed.c_str())) {
+        launcher_message(L.screen, "CAN'T DELETE " + tag + ": " + upper(SDL_GetError()));
+        return;
+    }
+    if (!remove_tree(doomed)) {
+        launcher_message(L.screen, "SOME OF " + tag + " COULDN'T BE DELETED: SEE THE LOG.");
+    }
+    rebuild(L, tag);
+}
+
+std::vector<BackupRow> backups(const Launcher& L) {
+    std::vector<SlotInfo> found = L.dir.list_backups();
+    sort_slots(found); // the newest first
+    std::vector<BackupRow> rows;
+    for (const SlotInfo& b : found) {
+        rows.push_back({b.name, b.version, b.saved, L.dir.has_slot(b.name)});
+    }
+    return rows;
+}
+
+// The game, with the launcher hidden until it closes (design/launcher.md, Play). `window` is
+// nullptr in --play, which has none.
+void play(Launcher& L, SDL_Window* window, const std::string& tag) {
+    L.state.last_played = tag;
+    save_state(L);
+    std::vector<std::string> args;
+    if (L.opts.game_dir != nullptr) {
+        args = {"--game-dir", L.dir.root()};
+    }
+    args.insert(args.end(), L.opts.game_args.begin(), L.opts.game_args.end());
+    GameRun run;
+    std::string error;
+    if (!run.start(L.versions + tag + "/", game_program(L.platform), args, L.logs, error)) {
+        launcher_message(L.screen, "THE GAME COULDN'T START: " + upper(error));
+        return;
+    }
+    SDL_Log("playing %s", tag.c_str());
+    if (window != nullptr) {
+        SDL_HideWindow(window);
+    }
+    int code = 0;
+    for (;;) {
+        SDL_Event e;
+        while (window != nullptr && SDL_PollEvent(&e)) {
+            // Nothing to do while the game runs.
+        }
+        if (run.finished(code)) {
+            break;
+        }
+        SDL_Delay(kGamePollMs);
+    }
+    if (window != nullptr) {
+        SDL_ShowWindow(window);
+        SDL_RaiseWindow(window);
+    }
+    SDL_Log("the game closed (code %d)", code);
+    rebuild(L, tag);
+    if (code != 0) {
+        launcher_message(L.screen,
+                         "THE GAME CLOSED UNEXPECTEDLY.\nCODE " + std::to_string(code) +
+                             ": ITS LOG MAY SAY WHY.",
+                         true);
+    }
+}
+
+void act(Launcher& L, SDL_Window* window, const LauncherAction& a) {
+    LauncherScreen& s = L.screen;
+    switch (a.what) {
+    case LauncherDo::None:
+        return;
+    case LauncherDo::ToggleTest:
+        L.state.show_test = s.show_test;
+        save_state(L);
+        rebuild(L, lit_tag(s));
+        return;
+    case LauncherDo::Install:
+        start_install(L, a.tag, a.banner);
+        return;
+    case LauncherDo::Cancel:
+        L.install.cancel();
+        L.installing = false;
+        launcher_done(s);
+        rebuild(L, lit_tag(s));
+        return;
+    case LauncherDo::Delete:
+        delete_version(L, a.tag);
+        return;
+    case LauncherDo::Play:
+        play(L, window, a.tag);
+        return;
+    case LauncherDo::OpenSaves:
+        launcher_open_saves(s, backups(L));
+        return;
+    case LauncherDo::Restore:
+        if (L.dir.restore(a.tag)) {
+            launcher_open_saves(s, backups(L));
+        } else {
+            launcher_message(s, "CAN'T RESTORE THE BACKUP OF " + a.tag + ": SEE THE LOG.");
+        }
+        return;
+    case LauncherDo::OpenLogs:
+        SDL_CreateDirectory(L.logs.c_str());
+        if (!SDL_OpenURL(file_url(L.logs).c_str())) {
+            launcher_message(s, "CAN'T OPEN THE LOGS FOLDER: " + L.logs);
+        }
+        return;
+    }
+}
+
+// --- No window: --list, --install and --play ------------------------------------------------
+
+// The list for the headless modes: the file given, else GitHub's (waited for), else the copy.
+void read_list_now(Launcher& L) {
+    if (L.opts.releases != nullptr) {
+        L.offline = !read_releases(L, L.opts.releases);
+        return;
+    }
+    read_releases(L, releases_path(L));
+    start_check(L);
+    while (L.checking && !poll_check(L)) {
+        SDL_Delay(kHeadlessPollMs);
+    }
+}
+
+int run_headless(Launcher& L) {
+    read_list_now(L);
+    rebuild(L, {});
+    const LauncherScreen& s = L.screen;
+    if (L.opts.list) {
+        std::printf("%s\n", L.offline ? "offline" : "online");
+        for (const LauncherRow& r : s.rows) {
+            std::printf("%-16s %-4s %-9s %s\n", r.tag.c_str(), r.test ? "test" : "",
+                        r.installed ? "installed"
+                        : r.fresh   ? "new"
+                                    : "",
+                        r.remark.c_str());
+        }
+        if (launcher_banner_shown(s)) {
+            std::printf("update: %s\n", s.update.c_str());
+        }
+        if (!s.line.empty()) {
+            std::printf("%s\n", s.line.c_str());
+        }
+        return 0;
+    }
+    // --install and --play go through what the window's buttons do; a message is a failure.
+    if (L.opts.play != nullptr) {
+        const std::string tag = L.opts.play;
+        play(L, nullptr, tag);
+        if (s.mode == LauncherMode::Message) {
+            std::fprintf(stderr, "%s\n", s.message.c_str());
+            return 1;
+        }
+        std::printf("played %s; its output is in %slatest.txt\n", tag.c_str(), L.logs.c_str());
+        return 0;
+    }
+    const std::string tag = L.opts.install;
+    start_install(L, tag, false);
+    Uint64 said = 0;
+    while (L.installing) {
+        poll_install(L);
+        if (SDL_GetTicks() - said >= 1000) {
+            said = SDL_GetTicks();
+            std::printf("%s\n", s.busy_detail.c_str());
+            std::fflush(stdout);
+        }
+        SDL_Delay(kHeadlessPollMs);
+    }
+    if (s.mode == LauncherMode::Message) {
+        std::fprintf(stderr, "%s\n", s.message.c_str());
+        return 1;
+    }
+    std::printf("installed %s in %s%s\n", tag.c_str(), L.versions.c_str(), tag.c_str());
+    return 0;
+}
+
+// --- The window ------------------------------------------------------------------------------
 
 // The game's app icon (assets/icon, #249) for the window and the taskbar.
 void set_window_icon(SDL_Window* window, const std::string& folder) {
@@ -100,51 +560,114 @@ SDL_Texture* load_header_icon(SDL_Renderer* r, const std::string& folder) {
     return t;
 }
 
-// Notes wrapped to the panel, bullets hanging. (The launcher's real notes come from each
-// release, cleaned of Markdown: core/notes_text.hpp.)
-std::vector<std::string> wrap_notes(const std::vector<std::string>& paragraphs, int chars) {
-    std::vector<std::string> out;
-    for (const std::string& p : paragraphs) {
-        const bool bullet = p.starts_with("- ");
-        const auto width = static_cast<std::size_t>(bullet ? chars - 2 : chars);
-        const std::vector<std::string> lines = game::ui::wrap(bullet ? p.substr(2) : p, width);
-        for (std::size_t i = 0; i < lines.size(); ++i) {
-            out.push_back((bullet ? (i == 0 ? "- " : "  ") : "") + lines[i]);
-        }
-        if (lines.empty()) {
-            out.emplace_back();
-        }
-    }
-    return out;
-}
-
-// The sample screen --shot draws: test builds shown, two installed, a newer one offered.
-LauncherScreen sample_screen(const LauncherLayout& l) {
-    LauncherScreen s;
+// The sample screen --shot draws without real data: test builds shown, two installed, a newer
+// one offered; --page opens a dialog or the Saves page over it.
+void sample_screen(LauncherScreen& s, std::string_view page) {
     s.launcher_version = WOF_LAUNCHER_VERSION;
     s.show_test = true;
-    s.rows = {{"v0.1.0-pre.82", true, false, true},
-              {"v0.1.0-pre.81", true, true, false},
-              {"v0.1.0-pre.80", true, true, false},
-              {"v0.1.0-pre.79", true, false, false},
-              {"v0.1.0-pre.78", true, false, false}};
-    s.row = 1;
+    s.online = true;
+    s.last_played = "v0.1.0-pre.81";
     s.update = "v0.1.0-pre.82";
-    s.play = "v0.1.0-pre.81";
-    s.released = "2026-12-07";
-    s.notes = wrap_notes(
-        {"FLY AND FIGHT (V0.1)", "",
-         "The first playable build. Choose the US, Germany or the UK and fly a pre-war fighter "
-         "over a 12.5-mile square of farmland.",
-         "",
-         "- Save slots: Campaign on the title opens a list of named saves, as many as you like, "
-         "shared by every version.",
-         "- The launcher: install any version beside the others, read its notes, and play it.",
-         "- The ceiling is 65,000 ft: each plane climbs to its own real service ceiling.",
-         "- Four new gun calibres: 23, 30, 37 and 57 mm.",
-         "- The fitting screen: buy and fit a plane's parts one by one."},
-        l.chars);
-    return s;
+    const auto row = [](const char* tag, bool installed, bool fresh, const char* notes) {
+        LauncherRow r;
+        r.tag = tag;
+        r.test = true;
+        r.installed = installed;
+        r.fresh = fresh;
+        r.installable = true;
+        r.released = "2026-12-07";
+        r.notes = notes;
+        return r;
+    };
+    constexpr const char* kNotes =
+        "### Fly and fight (v0.1)\n\n"
+        "The first playable build. Choose the US, Germany or the UK and fly a pre-war fighter "
+        "over a 12.5-mile square of farmland.\n\n"
+        "- **Save slots:** Campaign on the title opens a list of named saves, as many as you "
+        "like, shared by every version.\n"
+        "- **The launcher:** install any version beside the others, read its notes, and play "
+        "it.\n"
+        "- The ceiling is 65,000 ft: each plane climbs to its own real service ceiling.\n"
+        "- Four new gun calibres: 23, 30, 37 and 57 mm.\n"
+        "- The fitting screen: buy and fit a plane's parts one by one.\n";
+    launcher_set_rows(
+        s,
+        {row("v0.1.0-pre.82", false, true, kNotes), row("v0.1.0-pre.81", true, false, kNotes),
+         row("v0.1.0-pre.80", true, false, kNotes), row("v0.1.0-pre.79", false, false, kNotes),
+         row("v0.1.0-pre.78", false, false, kNotes)},
+        {});
+    const std::vector<BackupRow> backups = {
+        {"Battle of Britain", "0.1.0-pre.80", "2026-12-07 14:32", true},
+        {"Campaign 2", "0.1.0-pre.79", "2026-12-06 21:05", true},
+        {"Old test", "0.1.0-pre.78", "2026-12-05 18:40", false}};
+    if (page == "delete") {
+        s.focus = LauncherFocus::Buttons;
+        s.button = kLauncherDelete;
+        launcher_key(s, LauncherKey::Enter);
+    } else if (page == "busy") {
+        launcher_busy(s, "v0.1.0-pre.82");
+        launcher_progress(s, 0.42f, "DOWNLOADING 0.8 OF 1.8 MB");
+    } else if (page == "message") {
+        launcher_message(s, "THE GAME CLOSED UNEXPECTEDLY.\nCODE 3: ITS LOG MAY SAY WHY.", true);
+    } else if (page == "saves" || page == "restore") {
+        launcher_open_saves(s, backups);
+        if (page == "restore") {
+            launcher_key(s, LauncherKey::Enter);
+        }
+    }
+}
+
+std::optional<LauncherKey> key_of(const SDL_KeyboardEvent& k) {
+    const bool repeat = k.repeat;
+    switch (k.scancode) {
+    case SDL_SCANCODE_UP:
+        return LauncherKey::Up;
+    case SDL_SCANCODE_DOWN:
+        return LauncherKey::Down;
+    case SDL_SCANCODE_LEFT:
+        return LauncherKey::Left;
+    case SDL_SCANCODE_RIGHT:
+        return LauncherKey::Right;
+    case SDL_SCANCODE_PAGEUP:
+        return LauncherKey::PageUp;
+    case SDL_SCANCODE_PAGEDOWN:
+        return LauncherKey::PageDown;
+    default:
+        break;
+    }
+    if (repeat) {
+        return std::nullopt; // only moving repeats
+    }
+    switch (k.scancode) {
+    case SDL_SCANCODE_TAB:
+        return (k.mod & SDL_KMOD_SHIFT) != 0 ? LauncherKey::BackTab : LauncherKey::Tab;
+    case SDL_SCANCODE_RETURN:
+    case SDL_SCANCODE_KP_ENTER:
+        return LauncherKey::Enter;
+    case SDL_SCANCODE_ESCAPE:
+        return LauncherKey::Back;
+    case SDL_SCANCODE_T:
+        return LauncherKey::ToggleTest;
+    default:
+        return std::nullopt;
+    }
+}
+
+// A mouse event's position in view pixels (the view is shown at fit.scale from the corner).
+SDL_FPoint mouse_view(SDL_Renderer* r, const SDL_Event& e, const ViewFit& fit) {
+    SDL_Event c = e;
+    SDL_ConvertEventToRenderCoordinates(r, &c);
+    float x = c.button.x;
+    float y = c.button.y;
+    if (c.type == SDL_EVENT_MOUSE_MOTION) {
+        x = c.motion.x;
+        y = c.motion.y;
+    } else if (c.type == SDL_EVENT_MOUSE_WHEEL) {
+        x = c.wheel.mouse_x;
+        y = c.wheel.mouse_y;
+    }
+    const auto scale = static_cast<float>(std::max(1, fit.scale));
+    return {x / scale, y / scale};
 }
 
 bool save_png(SDL_Renderer* r, const char* path) {
@@ -172,6 +695,52 @@ int main(int argc, char** argv) {
     }
     SDL_SetAppMetadata("Wings of Freedom Launcher", WOF_LAUNCHER_VERSION,
                        "io.github.swooshiiroll.wingsoffreedom.launcher");
+    // The game runs from its own folder, so a relative --game-dir is made absolute first.
+    const std::string game_dir = opts.game_dir != nullptr ? absolute_path(opts.game_dir) : "";
+    if (opts.game_dir != nullptr) {
+        opts.game_dir = game_dir.c_str();
+    }
+    const bool samples =
+        opts.shot != nullptr && opts.game_dir == nullptr && opts.releases == nullptr;
+    std::optional<Launcher> launcher;
+    if (!samples) {
+        launcher.emplace(opts);
+        Launcher& L = *launcher;
+        if (!L.dir.ok() || !SDL_CreateDirectory(L.versions.c_str())) {
+            const std::string why =
+                "Can't make the game directory" +
+                (L.dir.root().empty() ? std::string(".") : std::string(": ") + L.dir.root());
+            SDL_Log("%s", why.c_str());
+            if (!opts.list && opts.install == nullptr && opts.play == nullptr &&
+                opts.shot == nullptr) {
+                SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Wings of Freedom Launcher",
+                                         why.c_str(), nullptr);
+            }
+            return 1;
+        }
+        L.screen.launcher_version = WOF_LAUNCHER_VERSION;
+        clean_parts(L.versions);
+        load_state(L);
+        if (opts.list || opts.install != nullptr || opts.play != nullptr) {
+            return run_headless(L);
+        }
+        // The Steam Deck starts fullscreen, until F11 says otherwise.
+        const char* deck = SDL_getenv("SteamDeck");
+        if (!L.state_file && deck != nullptr && std::string_view(deck) == "1") {
+            L.state.fullscreen = true;
+        }
+        // The list as last seen first; GitHub's replaces it when it comes (not in a shot).
+        if (opts.releases != nullptr) {
+            L.offline = !read_releases(L, opts.releases);
+        } else {
+            read_releases(L, releases_path(L));
+            if (opts.shot == nullptr) {
+                start_check(L);
+            }
+        }
+        rebuild(L, {});
+    }
+
     if (!SDL_Init(SDL_INIT_VIDEO)) {
         SDL_Log("SDL_Init failed: %s", SDL_GetError());
         return 1;
@@ -201,7 +770,12 @@ int main(int argc, char** argv) {
     const std::string icons = std::string(base != nullptr ? base : "") + "assets/icon/";
     set_window_icon(window, icons);
     SDL_Texture* icon = load_header_icon(renderer, icons);
+    if (launcher && launcher->state.fullscreen && opts.shot == nullptr) {
+        SDL_SetWindowFullscreen(window, true);
+    }
 
+    LauncherScreen sample;
+    LauncherScreen& screen = launcher ? launcher->screen : sample;
     int exit_code = 0;
     ViewFit fit{};
     SDL_Texture* view = nullptr;
@@ -209,14 +783,44 @@ int main(int argc, char** argv) {
     while (running) {
         SDL_Event e;
         while (SDL_PollEvent(&e)) {
+            LauncherAction a;
             if (e.type == SDL_EVENT_QUIT) {
                 running = false;
             } else if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat &&
                        e.key.scancode == SDL_SCANCODE_F11) {
                 const bool full = (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != 0;
                 SDL_SetWindowFullscreen(window, !full);
+                if (launcher) {
+                    launcher->state.fullscreen = !full;
+                    save_state(*launcher);
+                }
+            } else if (e.type == SDL_EVENT_KEY_DOWN) {
+                if (const std::optional<LauncherKey> k = key_of(e.key)) {
+                    a = launcher_key(screen, *k);
+                }
+            } else if (e.type == SDL_EVENT_MOUSE_MOTION) {
+                const SDL_FPoint p = mouse_view(renderer, e, fit);
+                launcher_point(screen, p.x, p.y);
+            } else if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
+                       e.button.button == SDL_BUTTON_LEFT) {
+                const SDL_FPoint p = mouse_view(renderer, e, fit);
+                a = launcher_click(screen, p.x, p.y, e.button.clicks >= 2);
+            } else if (e.type == SDL_EVENT_MOUSE_WHEEL) {
+                const SDL_FPoint p = mouse_view(renderer, e, fit);
+                const int flip = e.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -1 : 1;
+                launcher_wheel(screen, p.x, p.y, flip * e.wheel.integer_y);
+            }
+            if (launcher) {
+                act(*launcher, window, a);
             }
         }
+        if (launcher) {
+            if (poll_check(*launcher)) {
+                rebuild(*launcher, lit_tag(screen));
+            }
+            poll_install(*launcher);
+        }
+
         // The view: the window's pixels over the largest whole scale (a shot: 480 x 270).
         int out_w = 0;
         int out_h = 0;
@@ -235,9 +839,12 @@ int main(int argc, char** argv) {
                 break;
             }
             SDL_SetTextureScaleMode(view, SDL_SCALEMODE_NEAREST);
+            launcher_fit(screen, want.w, want.h);
+            if (samples && sample.rows.empty()) {
+                sample_screen(sample, opts.page);
+            }
         }
         fit = want;
-        const LauncherScreen screen = sample_screen(launcher_layout(fit.w, fit.h));
         SDL_SetRenderTarget(renderer, view);
         launcher::draw_launcher(renderer, screen, icon, fit.w, fit.h);
 
@@ -260,6 +867,9 @@ int main(int argc, char** argv) {
         }
         SDL_RenderPresent(renderer);
         SDL_Delay(16);
+    }
+    if (launcher && launcher->installing) {
+        launcher->install.cancel(); // closing mid-install leaves nothing behind
     }
     if (view != nullptr) {
         SDL_DestroyTexture(view);

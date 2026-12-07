@@ -80,11 +80,15 @@ stack_test() {
 # release workflow attaches build/* to the GitHub release.
 stack_build() {
   configured || stack_setup || return 1
-  "$CMAKE" --build "$CMAKE_DIR" --config Release --parallel --target wof || return 1
-  local v stage=out/stage name=wings-of-freedom
+  "$CMAKE" --build "$CMAKE_DIR" --config Release --parallel --target wof wof_launcher || return 1
+  local v lv stage=out/stage name=wings-of-freedom lname=wings-of-freedom-launcher
   v=$(tr -d '[:space:]' < VERSION)
+  lv=$(tr -d '[:space:]' < LAUNCHER_VERSION)
   rm -rf "$stage" && mkdir -p "$stage"
   "$CMAKE" --install "$CMAKE_DIR" --config Release --component game --prefix "$stage/$name" || return 1
+  # The launcher (design/launcher.md) is its own download beside the game's, named by its own
+  # version. The launcher lists only releases that carry it.
+  "$CMAKE" --install "$CMAKE_DIR" --config Release --component launcher --prefix "$stage/$lname" || return 1
   cp README.md CHANGELOG.md "$stage/$name/"
   # The updater ships inside every build, so players can pull in the next one from the game folder.
   if is_windows; then
@@ -96,10 +100,12 @@ stack_build() {
   rm -f build/*
   if is_windows; then
     (cd "$stage" && "$CMAKE" -E tar cf "../../build/$name-$v-windows-x64.zip" --format=zip "$name") || return 1
+    (cd "$stage" && "$CMAKE" -E tar cf "../../build/$lname-$lv-windows-x64.zip" --format=zip "$lname") || return 1
   else
     tar -czf "build/$name-$v-linux-$(uname -m).tar.gz" -C "$stage" "$name" || return 1
+    tar -czf "build/$lname-$lv-linux-$(uname -m).tar.gz" -C "$stage" "$lname" || return 1
   fi
-  echo "staged: $stage/$name"; ls -l build/
+  echo "staged: $stage/$name $stage/$lname"; ls -l build/
 }
 
 # Write version $1 into the stack's own files (package.json, *.csproj, gradle.properties...).

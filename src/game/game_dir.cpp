@@ -73,12 +73,54 @@ void GameDir::copy_settings_once(const std::string& exe_dir) const {
 }
 
 std::vector<SlotInfo> GameDir::list_slots() const {
+    return list_in(root_ + "saves/");
+}
+
+std::vector<SlotInfo> GameDir::list_backups() const {
+    return list_in(root_ + "saves/backups/");
+}
+
+bool GameDir::has_slot(const std::string& name) const {
+    return exists(slot_path(name));
+}
+
+bool GameDir::restore(const std::string& name) const {
+    const std::string slot = slot_path(name);
+    const std::string kept = backup_path(name);
+    if (!exists(slot)) {
+        // The slot is gone: the backup brings it back.
+        if (!SDL_RenamePath(kept.c_str(), slot.c_str())) {
+            SDL_Log("can't restore slot %s: %s", name.c_str(), SDL_GetError());
+            return false;
+        }
+        return true;
+    }
+    // A swap, so restoring again undoes it: the slot steps aside, the backup takes its place, and
+    // the slot becomes the backup.
+    const std::string aside = slot + ".swap";
+    if (!SDL_RenamePath(slot.c_str(), aside.c_str())) {
+        SDL_Log("can't restore slot %s: %s", name.c_str(), SDL_GetError());
+        return false;
+    }
+    if (!SDL_RenamePath(kept.c_str(), slot.c_str())) {
+        SDL_Log("can't restore slot %s: %s", name.c_str(), SDL_GetError());
+        SDL_RenamePath(aside.c_str(), slot.c_str()); // put it back
+        return false;
+    }
+    if (!SDL_RenamePath(aside.c_str(), kept.c_str())) {
+        SDL_Log("slot %s restored, but its old state couldn't become the backup: %s", name.c_str(),
+                SDL_GetError());
+    }
+    return true;
+}
+
+std::vector<SlotInfo> GameDir::list_in(const std::string& folder) const {
     std::vector<SlotInfo> slots;
     if (!ok_) {
         return slots;
     }
     int count = 0;
-    char** files = SDL_GlobDirectory((root_ + "saves").c_str(), "*.txt", 0, &count);
+    char** files = SDL_GlobDirectory(folder.c_str(), "*.txt", 0, &count);
     if (files == nullptr) {
         return slots;
     }
@@ -90,7 +132,7 @@ std::vector<SlotInfo> GameDir::list_slots() const {
         SlotInfo info;
         info.name = std::string(file.substr(0, file.size() - 4));
         std::string text;
-        info.readable = read_text(slot_path(info.name), text);
+        info.readable = read_text(folder + std::string(file), text);
         if (info.readable) {
             Progress g;
             SlotStamp stamp;
