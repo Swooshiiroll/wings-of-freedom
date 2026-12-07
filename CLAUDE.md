@@ -74,7 +74,18 @@ with the owner before writing any code.
 2. Run `tools/dev.sh version x.y.z`.
 3. Merge that pull request, then tag: `git tag vx.y.z && git push origin vx.y.z`.
 4. The release workflow checks, tests, builds and publishes it, with that changelog section as the
-   notes.
+   notes. Game releases carry only the game, and are never GitHub's "Latest".
+
+**Releasing the launcher** (its own releases, design/launcher.md; stable only, from main only):
+1. A pull request that changes the launcher adds a line under Unreleased in
+   `LAUNCHER_CHANGELOG.md` and bumps `LAUNCHER_VERSION`, so installed launchers see a newer one.
+2. To release: move those notes under `## [x.y.z] - date` (x.y.z = `LAUNCHER_VERSION`) and merge.
+3. Tag main: `git tag launcher-vx.y.z && git push origin launcher-vx.y.z`.
+4. `launcher-release.yml` refuses a tag off main or unlike `LAUNCHER_VERSION`. Otherwise it checks,
+   tests, builds the signed setup and the Linux tar.gz, and publishes them as GitHub's Latest
+   release, which installed launchers update from.
+5. A launcher change never takes a game test-build tag (`v0.1.0-pre.N`). Try it from its pull
+   request's CI artifact instead.
 
 ## Commands (`tools/dev.sh`, or `tools/dev.ps1` from PowerShell)
 
@@ -83,7 +94,7 @@ with the owner before writing any code.
 | `setup` | First run on a fresh checkout (CI runs it too) |
 | `check` | Format, version consistency, warnings-as-errors build (CI check `check`) |
 | `test` | Unit tests (CI runs them inside `check`, see below) |
-| `build` | Builds into `build/` (CI check `build`; uploaded as the test build) |
+| `build [game\|launcher]` | Builds into `build/` (CI check `build`; uploaded as the test build). Plain `build` makes both; each release workflow builds its own part |
 | `version x.y.z` | Sets the version everywhere (`VERSION` is the source) |
 
 Logs go to `out/`.
@@ -138,8 +149,9 @@ coordinates, integer-only ground), `src/game/CLAUDE.md` (pixel-perfect drawing, 
   draws its screen as a 1080p window shows it, from samples (`--page main|delete|busy|message|saves|restore`;
   with `--game-dir`, that `launcher.txt`'s `text_size`). With
   `--game-dir DIR` (never the real game directory in tests) it uses DIR; `--releases FILE` reads
-  a saved copy of GitHub's list instead of GitHub, `--all-builds` lists builds from before the
-  launcher, and `--list`, `--install TAG` and `--play TAG [-- GAME ARGS]` work without a window.
+  a saved copy of GitHub's list instead of GitHub, `--latest FILE` a saved Latest launcher release
+  (an installed launcher updates from it), `--all-builds` lists game builds from before
+  v0.1.0-pre.77, and `--list`, `--install TAG` and `--play TAG [-- GAME ARGS]` work without a window.
 
 ## Specialist agents
 

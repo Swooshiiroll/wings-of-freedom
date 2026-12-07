@@ -31,21 +31,31 @@ struct Release {
 enum class Platform : std::uint8_t { Windows, Linux };
 
 // GitHub's JSON (an array of releases) into releases, newest version first. Drafts and tags that
-// aren't versions are left out. False, with a reason, if it isn't such a list.
+// aren't game versions are left out: the launcher's own releases (launcher-vX.Y.Z) among them.
+// False, with a reason, if it isn't such a list.
 [[nodiscard]] bool parse_releases(std::string_view json, std::vector<Release>& out,
                                   std::string& error);
+
+// The launcher's own releases are tagged launcher-vX.Y.Z (design/launcher.md, The launcher's own
+// releases), apart from the game's.
+inline constexpr std::string_view kLauncherTagPrefix = "launcher-v";
+// One release, as GitHub's /releases/latest gives it (an object): the launcher's, as GitHub's
+// Latest release is always the launcher. Its version is the tag's, without "launcher-" if it
+// has that. False, with a reason, if it isn't a release, is a draft, or its tag isn't a version.
+[[nodiscard]] bool parse_release(std::string_view json, Release& out, std::string& error);
 
 // The game's download for the platform: wings-of-freedom-<version>-windows-x64.zip or
 // -linux-x86_64.tar.gz. nullptr if the release has none ("No Linux build").
 [[nodiscard]] const ReleaseAsset* game_download(const Release& r, Platform p) noexcept;
-// The launcher's: wings-of-freedom-launcher-<launcher version>-setup.exe (from step 3) or
-// -windows-x64.zip on Windows, -linux-x86_64.tar.gz on Linux. nullptr if none.
+// The launcher's: wings-of-freedom-launcher-<launcher version>-setup.exe or -windows-x64.zip on
+// Windows, -linux-x86_64.tar.gz on Linux. nullptr if none.
 [[nodiscard]] const ReleaseAsset* launcher_download(const Release& r, Platform p) noexcept;
 // The launcher version in a launcher download's name; false if it isn't one.
 [[nodiscard]] bool launcher_version_of(std::string_view asset_name, Version& out) noexcept;
-// The cut-off (design/launcher.md, The version list): the releases the launcher lists are the
-// ones that carry a launcher download, for any platform. Older builds have no save slots.
-[[nodiscard]] bool has_launcher(const Release& r) noexcept;
+// The cut-off (design/launcher.md, The version list): the oldest game version the list shows,
+// v0.1.0-pre.77, the first with save slots. Older builds are listed only when installed, or
+// with --all-builds.
+inline constexpr Version kOldestListed{0, 1, 0, BuildStage::Pre, 77};
 
 // A row of the version list.
 struct VersionEntry {
@@ -69,12 +79,5 @@ struct VersionEntry {
 [[nodiscard]] const Release* update_available(const std::vector<Release>& releases,
                                               const std::vector<std::string>& installed,
                                               bool show_test, bool all_builds);
-
-// The launcher's own update (step 3): the release with the newest launcher among the stable
-// releases, or, while there is no stable release at all, among the test builds (owner,
-// 2026-12-07). nullptr unless that launcher is newer than `current` and has a download for the
-// platform.
-[[nodiscard]] const Release* launcher_update(const std::vector<Release>& releases, Platform p,
-                                             const Version& current);
 
 } // namespace wof

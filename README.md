@@ -4,10 +4,11 @@ A pixel-art isometric air-combat game: fly strike missions behind enemy lines, s
 
 ## Getting the latest build
 
-Install **Wings of Freedom Launcher** from the [releases page](https://github.com/Swooshiiroll/wings-of-freedom/releases)
-(the newest pre-release, until v0.1.0 is out). It lists the game's versions, installs the ones you
-choose side by side, shows their notes and plays them; it offers newer builds when it opens, and
-keeps itself up to date.
+Install **Wings of Freedom Launcher** from the
+[Latest release](https://github.com/Swooshiiroll/wings-of-freedom/releases/latest), which is
+always the launcher's (`launcher-vX.Y.Z`; its changes are in `LAUNCHER_CHANGELOG.md`). It lists the
+game's versions, installs the ones you choose side by side, shows their notes and plays them; it
+offers newer builds when it opens, and keeps itself up to date.
 
 - **Windows:** `wings-of-freedom-launcher-<version>-setup.exe`. It asks whether to install for you
   only or for everyone, and adds a Start menu entry. Uninstall it from Windows' apps list.
@@ -17,7 +18,7 @@ keeps itself up to date.
 
 Saves and installed versions live in the game directory (`%APPDATA%\Wings of Freedom\` or
 `~/.local/share/Wings of Freedom/`), shared by every version. The game's own downloads are still on
-each release, to unpack and run by hand.
+each of the game's releases (`vX.Y.Z`, test builds `vX.Y.Z-pre.N`), to unpack and run by hand.
 
 ## Development
 

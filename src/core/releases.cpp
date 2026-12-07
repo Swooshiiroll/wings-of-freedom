@@ -1,6 +1,7 @@
 #include "core/releases.hpp"
 
 #include <algorithm>
+#include <utility>
 
 #include "core/json.hpp"
 
@@ -53,10 +54,56 @@ bool newest_installed(const std::vector<std::string>& installed, Version& out) {
 }
 
 bool listed(const Release& r, bool show_test, bool all_builds) noexcept {
-    return (show_test || !r.test) && (all_builds || has_launcher(r));
+    return (show_test || !r.test) &&
+           (all_builds || compare_versions(r.version, kOldestListed) >= 0);
+}
+
+// One release object, whatever its tag (the version is left to the caller). False for a draft.
+bool read_release(const Json& item, Release& r) {
+    if (item.kind != Json::Kind::Object || item.flag("draft")) {
+        return false;
+    }
+    r.tag = std::string(item.text("tag_name"));
+    r.test = item.flag("prerelease");
+    r.date = std::string(item.text("published_at").substr(0, 10));
+    r.notes = std::string(item.text("body"));
+    if (const Json* assets = item.get("assets");
+        assets != nullptr && assets->kind == Json::Kind::Array) {
+        for (const Json& a : assets->items) {
+            if (a.kind == Json::Kind::Object) {
+                r.assets.push_back({std::string(a.text("name")),
+                                    std::string(a.text("browser_download_url")),
+                                    static_cast<std::int64_t>(a.num("size"))});
+            }
+        }
+    }
+    return true;
 }
 
 } // namespace
+
+bool parse_release(std::string_view json, Release& out, std::string& error) {
+    Json doc;
+    if (!parse_json(json, doc, error)) {
+        return false;
+    }
+    Release r;
+    if (doc.kind != Json::Kind::Object || !read_release(doc, r)) {
+        error = "not a release";
+        return false;
+    }
+    std::string_view tag = r.tag;
+    if (tag.starts_with(kLauncherTagPrefix)) {
+        tag.remove_prefix(kLauncherTagPrefix.size() - 1); // keep the "v"
+    }
+    if (!parse_version(tag, r.version)) {
+        error = "the release's tag isn't a version: " + r.tag;
+        return false;
+    }
+    out = std::move(r);
+    error.clear();
+    return true;
+}
 
 bool parse_releases(std::string_view json, std::vector<Release>& out, std::string& error) {
     Json doc;
@@ -69,26 +116,9 @@ bool parse_releases(std::string_view json, std::vector<Release>& out, std::strin
     }
     std::vector<Release> releases;
     for (const Json& item : doc.items) {
-        if (item.kind != Json::Kind::Object || item.flag("draft")) {
-            continue;
-        }
         Release r;
-        r.tag = std::string(item.text("tag_name"));
-        if (!parse_version(r.tag, r.version)) {
+        if (!read_release(item, r) || !parse_version(r.tag, r.version)) {
             continue;
-        }
-        r.test = item.flag("prerelease");
-        r.date = std::string(item.text("published_at").substr(0, 10));
-        r.notes = std::string(item.text("body"));
-        if (const Json* assets = item.get("assets");
-            assets != nullptr && assets->kind == Json::Kind::Array) {
-            for (const Json& a : assets->items) {
-                if (a.kind == Json::Kind::Object) {
-                    r.assets.push_back({std::string(a.text("name")),
-                                        std::string(a.text("browser_download_url")),
-                                        static_cast<std::int64_t>(a.num("size"))});
-                }
-            }
         }
         releases.push_back(std::move(r));
     }
@@ -128,11 +158,6 @@ bool launcher_version_of(std::string_view asset_name, Version& out) noexcept {
         }
     }
     return false;
-}
-
-bool has_launcher(const Release& r) noexcept {
-    return launcher_download(r, Platform::Windows) != nullptr ||
-           launcher_download(r, Platform::Linux) != nullptr;
 }
 
 std::vector<VersionEntry> version_list(const std::vector<Release>& releases,
@@ -189,29 +214,6 @@ const Release* update_available(const std::vector<Release>& releases,
         }
         if (best == nullptr || compare_versions(r.version, best->version) > 0) {
             best = &r;
-        }
-    }
-    return best;
-}
-
-const Release* launcher_update(const std::vector<Release>& releases, Platform p,
-                               const Version& current) {
-    const bool any_stable =
-        std::any_of(releases.begin(), releases.end(), [](const Release& r) { return !r.test; });
-    const Release* best = nullptr;
-    Version best_version{};
-    for (const Release& r : releases) {
-        if (r.test && any_stable) {
-            continue; // test builds never update the launcher once a stable release exists
-        }
-        const ReleaseAsset* a = launcher_download(r, p);
-        Version v;
-        if (a == nullptr || !launcher_version_of(a->name, v) || compare_versions(v, current) <= 0) {
-            continue;
-        }
-        if (best == nullptr || compare_versions(v, best_version) > 0) {
-            best = &r;
-            best_version = v;
         }
     }
     return best;

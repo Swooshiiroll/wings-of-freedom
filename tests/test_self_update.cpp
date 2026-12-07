@@ -60,3 +60,52 @@ TEST_CASE("the update runs the installer silently and starts the launcher again"
         std::vector<std::string>{"/bin/sh", "/g/launcher-update/new/install.sh", "--quiet",
                                  "--relaunch"});
 }
+
+TEST_CASE("the launcher updates from GitHub's Latest release when it's a newer launcher") {
+    // /releases/latest: one object, the launcher's own release.
+    constexpr const char* kLatest = R"({
+      "tag_name": "launcher-v1.0.2", "draft": false, "prerelease": false,
+      "published_at": "2026-12-10T10:00:00Z", "body": "### Fixed\n- Things.",
+      "assets": [
+        {"name": "wings-of-freedom-launcher-1.0.2-setup.exe", "size": 1500000,
+         "browser_download_url": "https://example.test/l102-setup.exe"},
+        {"name": "wings-of-freedom-launcher-1.0.2-linux-x86_64.tar.gz", "size": 950000,
+         "browser_download_url": "https://example.test/l102-linux.tar.gz"}]})";
+    Release latest;
+    std::string error;
+    REQUIRE_MESSAGE(parse_release(kLatest, latest, error), error);
+    CHECK(latest.tag == "launcher-v1.0.2");
+    CHECK(latest.version == Version{1, 0, 2, BuildStage::Release, 0});
+    CHECK_FALSE(latest.test);
+    CHECK(latest.date == "2026-12-10");
+
+    const Version v101{1, 0, 1, BuildStage::Release, 0};
+    REQUIRE(launcher_update(latest, Platform::Windows, v101) != nullptr);
+    CHECK(launcher_update(latest, Platform::Windows, v101)->url ==
+          "https://example.test/l102-setup.exe");
+    CHECK(launcher_update(latest, Platform::Linux, v101)->url ==
+          "https://example.test/l102-linux.tar.gz");
+    // The same or newer already: nothing to do.
+    CHECK(launcher_update(latest, Platform::Windows, latest.version) == nullptr);
+    CHECK(launcher_update(latest, Platform::Windows, {1, 1, 0, BuildStage::Release, 0}) == nullptr);
+    // None for this platform.
+    Release no_linux = latest;
+    no_linux.assets.pop_back();
+    CHECK(launcher_update(no_linux, Platform::Linux, v101) == nullptr);
+    // Only a launcher release counts, even if a game release carrying a launcher is Latest.
+    Release game = latest;
+    game.tag = "v0.1.0";
+    CHECK(launcher_update(game, Platform::Windows, v101) == nullptr);
+}
+
+TEST_CASE("GitHub's Latest release: what isn't a release is refused") {
+    Release r;
+    std::string error;
+    CHECK_FALSE(parse_release("[]", r, error)); // a list, not one release
+    CHECK_FALSE(error.empty());
+    CHECK_FALSE(parse_release(R"({"message": "Not Found"})", r, error)); // no Latest yet
+    CHECK_FALSE(parse_release(R"({"tag_name": "launcher-v1.0.3", "draft": true})", r, error));
+    CHECK_FALSE(parse_release(R"({"tag_name": "launcher-nightly"})", r, error));
+    CHECK(parse_release(R"({"tag_name": "v0.2.0"})", r, error)); // a game's: read, never used
+    CHECK(r.version == Version{0, 2, 0, BuildStage::Release, 0});
+}

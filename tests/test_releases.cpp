@@ -39,6 +39,16 @@ constexpr const char* kReleases = R"([
       "browser_download_url": "https://example.test/pre77-linux.tar.gz"},
      {"name": "wings-of-freedom-0.1.0-windows-x64.zip", "size": 1874776,
       "browser_download_url": "https://example.test/pre77-win.zip"}]},
+  {"tag_name": "launcher-v1.0.1", "draft": false, "prerelease": false,
+   "published_at": "2026-12-08T12:00:00Z", "body": "The launcher's own release.",
+   "assets": [
+     {"name": "wings-of-freedom-launcher-1.0.1-setup.exe", "size": 3,
+      "browser_download_url": "https://example.test/l101-setup.exe"}]},
+  {"tag_name": "v0.1.0-pre.76", "draft": false, "prerelease": true,
+   "published_at": "2026-12-06T10:00:00Z", "body": "Before save slots.",
+   "assets": [
+     {"name": "wings-of-freedom-0.1.0-windows-x64.zip", "size": 1874000,
+      "browser_download_url": "https://example.test/pre76-win.zip"}]},
   {"tag_name": "nightly", "draft": false, "prerelease": true, "published_at": "", "assets": []}
 ])";
 
@@ -71,11 +81,13 @@ Release stable(const char* tag, const char* launcher_asset) {
 } // namespace
 
 TEST_CASE("GitHub's list reads into releases, newest first, without drafts or odd tags") {
+    // The launcher's own release (launcher-v1.0.1) isn't a game version: left out too.
     const std::vector<Release> r = releases();
-    REQUIRE(r.size() == 3);
+    REQUIRE(r.size() == 4);
     CHECK(r[0].tag == "v0.1.0-pre.80");
     CHECK(r[1].tag == "v0.1.0-pre.78");
     CHECK(r[2].tag == "v0.1.0-pre.77");
+    CHECK(r[3].tag == "v0.1.0-pre.76");
     CHECK(r[0].test);
     CHECK(r[0].date == "2026-12-09");
     CHECK(r[0].notes == "### Fly and fight\n- More.");
@@ -115,20 +127,22 @@ TEST_CASE("Setup programs are preferred to the portable zip on Windows") {
           "wings-of-freedom-launcher-1.1.0-setup.exe");
 }
 
-TEST_CASE("The list: past the cut-off, test builds when shown, installed ones always") {
+TEST_CASE("The list: from pre.77 on, test builds when shown, installed ones always") {
     const std::vector<Release> r = releases();
     // No stable releases yet: nothing until test builds are shown.
     CHECK(version_list(r, {}, false, false).empty());
+    // pre.77 has no launcher files but is listed (the first with save slots); pre.76 isn't.
     CHECK(tags(version_list(r, {}, true, false)) ==
-          std::vector<std::string>{"v0.1.0-pre.80", "v0.1.0-pre.78"}); // pre.77 has no launcher
-    CHECK(tags(version_list(r, {}, true, true)) ==
           std::vector<std::string>{"v0.1.0-pre.80", "v0.1.0-pre.78", "v0.1.0-pre.77"});
+    CHECK(tags(version_list(r, {}, true, true)) ==
+          std::vector<std::string>{"v0.1.0-pre.80", "v0.1.0-pre.78", "v0.1.0-pre.77",
+                                   "v0.1.0-pre.76"});
 
     // Installed: always listed, even before the cut-off, hidden channels or gone from GitHub.
     const std::vector<VersionEntry> rows =
-        version_list(r, {"v0.1.0-pre.77", "v0.1.0-pre.78", "v0.1.0-pre.60"}, false, false);
+        version_list(r, {"v0.1.0-pre.76", "v0.1.0-pre.78", "v0.1.0-pre.60"}, false, false);
     CHECK(tags(rows) ==
-          std::vector<std::string>{"v0.1.0-pre.78", "v0.1.0-pre.77", "v0.1.0-pre.60"});
+          std::vector<std::string>{"v0.1.0-pre.78", "v0.1.0-pre.76", "v0.1.0-pre.60"});
     CHECK(rows[0].installed);
     CHECK(rows[0].test);
     CHECK(rows[2].release == nullptr); // not on GitHub's list
@@ -138,10 +152,11 @@ TEST_CASE("The list: past the cut-off, test builds when shown, installed ones al
 TEST_CASE("NEW marks what's newer than every installed version") {
     const std::vector<Release> r = releases();
     const std::vector<VersionEntry> rows = version_list(r, {"v0.1.0-pre.78"}, true, false);
-    REQUIRE(rows.size() == 2);
+    REQUIRE(rows.size() == 3);
     CHECK(rows[0].fresh);
     CHECK_FALSE(rows[1].fresh);
     CHECK(rows[1].installed);
+    CHECK_FALSE(rows[2].fresh); // older
     // Nothing installed: nothing is marked; the banner offers the game.
     for (const VersionEntry& e : version_list(r, {}, true, false)) {
         CHECK_FALSE(e.fresh);
@@ -163,22 +178,4 @@ TEST_CASE("Update available: newer than every installed version, in the channels
                        stable("v0.1.0", "wings-of-freedom-launcher-1.0.1-windows-x64.zip"));
     REQUIRE(update_available(with_stable, {"v0.1.0-pre.80"}, false, false) != nullptr);
     CHECK(update_available(with_stable, {"v0.1.0-pre.80"}, false, false)->tag == "v0.1.0");
-}
-
-TEST_CASE("The launcher updates from test builds until a stable release exists, then stable only") {
-    const std::vector<Release> r = releases();
-    const Version current{1, 0, 0, BuildStage::Release, 0};
-    const Release* u = launcher_update(r, Platform::Windows, current);
-    REQUIRE(u != nullptr);
-    CHECK(u->tag == "v0.1.0-pre.80");
-    CHECK(launcher_update(r, Platform::Windows, {1, 0, 1, BuildStage::Release, 0}) == nullptr);
-
-    std::vector<Release> with_stable = r;
-    with_stable.push_back(stable("v0.0.9", "wings-of-freedom-launcher-1.0.0-windows-x64.zip"));
-    // A stable release exists (with an older launcher): test builds no longer count.
-    CHECK(launcher_update(with_stable, Platform::Windows, current) == nullptr);
-    with_stable.push_back(stable("v0.1.0", "wings-of-freedom-launcher-1.0.2-windows-x64.zip"));
-    REQUIRE(launcher_update(with_stable, Platform::Windows, current) != nullptr);
-    CHECK(launcher_update(with_stable, Platform::Windows, current)->tag == "v0.1.0");
-    CHECK(launcher_update(with_stable, Platform::Linux, current) == nullptr); // none for Linux
 }

@@ -129,9 +129,10 @@ Proposed layout, to be drawn as that picture:
 - **Stable releases** (tags `vX.Y.Z`) are always listed, newest first.
 - **Test builds** (pre-releases, `vX.Y.Z-pre.N`) are listed too when **Show test builds** is on
   (off to start, remembered in `launcher.txt`), marked TEST.
-- **Which builds:** from the launcher's first release on (which has save slots too). The cut-off
-  is the releases that carry the launcher's own download, so nothing has to be set in its code,
-  and builds that other branches release without it stay off the list.
+- **Which builds:** from **v0.1.0-pre.77** on, the first with save slots (`kOldestListed` in
+  `core/releases.hpp`; owner, 2026-12-07, #274). This replaced the first cut-off, "the releases
+  that carry the launcher's download", when game releases stopped carrying it. The launcher's
+  own releases (`launcher-vX.Y.Z`) are never listed as game versions.
 - Each row shows the tag, stable or TEST, and **installed**, **new** (newer than anything
   installed) or nothing.
 - **Installed versions are always listed:** even when older than the cut-off, gone from GitHub,
@@ -181,11 +182,13 @@ Proposed layout, to be drawn as that picture:
 
 ## The launcher updates itself (step 3)
 
-- When it opens, as soon as it has read the release list, the launcher checks the **newest stable
-  release** for a newer launcher (test builds never update the launcher, even with Show test
-  builds on). The main screen shows meanwhile, so being offline never holds it up.
-- **Until the first stable release exists** (during 0.1.0-pre), it checks the newest test build
-  instead (owner, 2026-12-07); from v0.1.0 on, stable only.
+- When it opens, as soon as it has read the game's release list, the launcher reads **GitHub's
+  Latest release** (`/releases/latest`, one small request), which is always the launcher's own
+  (below), and updates if that launcher is newer. Game builds never update the launcher. The
+  main screen shows meanwhile, so being offline never holds it up.
+- (Until #274 the launcher rode on the game's releases and updated from their newest, test
+  builds included while no stable release existed. A launcher 1.0.0 from those builds can't see
+  the launcher's own releases: it is reinstalled once by hand.)
 - If there is one, it updates at once ("Updating the launcher to 1.0.1...", with a bar and
   Cancel, which starts it as it is) and restarts. Only an installed launcher does; the update is
   its setup (Windows) or its tar.gz (Linux):
@@ -196,6 +199,31 @@ Proposed layout, to be drawn as that picture:
   tries again next time.
 - The launcher has **its own version number** (`LAUNCHER_VERSION`, from 1.0.0), separate from the
   game's, in its download names. It changes only when the launcher does.
+
+## The launcher's own releases (#274)
+
+The launcher is its own product, released apart from the game (owner, 2026-12-07): a
+launcher-only change no longer costs a game test build.
+
+- **Same repository,** sharing the game's core code and pixel font, but with its own tags
+  (`launcher-vX.Y.Z`), its own GitHub releases ("Wings of Freedom Launcher X.Y.Z"), its own notes
+  (`LAUNCHER_CHANGELOG.md`) and its own workflow (`.github/workflows/launcher-release.yml`).
+- **Stable only:** no launcher test builds. A launcher change is tried from its pull request's CI
+  artifact, which holds the launcher's setup and tar.gz beside the game.
+- **From main only:** merge, then tag. The workflow refuses a tag that isn't on main or doesn't
+  match `LAUNCHER_VERSION`, and takes the notes from the version's `LAUNCHER_CHANGELOG.md`
+  section.
+- **GitHub's "Latest" release is always the launcher:** launcher releases are published as
+  Latest, and every game release, test build or stable, as "not latest". The repository page's
+  download button always offers the launcher, which installs the game. The launcher finds its
+  updates at `/releases/latest`, so it never loses them among the game's builds (the version list
+  reads the newest 100 releases).
+- **Game releases carry only the game** (`tools/dev.sh build game`); the launcher's workflow
+  builds only the launcher (`build launcher`). Plain `build` makes both, for CI's test builds.
+- **The bridge from 1.0.0:** the launcher that went out with game builds pre.78 to pre.80 only
+  looked in game releases, so test installs (the owner's included) install the first launcher
+  release over it once, by hand. Settings, `launcher.txt` and the game directory are kept. There
+  is no bridge game build (owner).
 
 ## Controls
 
@@ -248,9 +276,10 @@ Windows it can only remove the game directory of the user who uninstalls.
 
 ## Releases and the build
 
-- **Every release attaches the launcher** beside the two game downloads: in step 2 as portable
-  downloads (`wings-of-freedom-launcher-<launcher version>-windows-x64.zip`, `-linux-x86_64.tar.gz`),
-  from step 3 as the installers above.
+- **The launcher's downloads:** first attached to the game's releases (pre.78 to pre.80), as
+  portable downloads and then the installers above. Since #274 they are on the launcher's own
+  releases only (above): `wings-of-freedom-launcher-<launcher version>-setup.exe` and
+  `-linux-x86_64.tar.gz`.
 - **The game knows its exact build:** the release workflow passes the full tag (`v0.1.1-pre.3`)
   into the build, so the title screen and save stamps can tell test builds apart (today every test
   build calls itself 0.1.0). Builds that aren't released (local, pull request test builds) call
@@ -270,10 +299,11 @@ Windows it can only remove the game directory of the user who uninstalls.
   `settings.txt`.
 - **Controller support** (`controller.md`, step 4): brings the launcher's controller input.
 - **The update scripts:** they keep working until step 3 retires them.
-- **Releases:** the launcher has no releases of its own; it ships with the game's, so a launcher
-  fix reaches players with the next release.
-- **The release workflow** (`.github/workflows/release.yml`) and `tools/dev.sh build`: build and
-  attach the launcher, pass the tag into the game build, and (step 3) make the installers.
+- **Releases:** the launcher has its own (above, #274); a launcher fix reaches players with the
+  next launcher release, and installed launchers take it by themselves.
+- **The release workflows:** `release.yml` builds and publishes the game (`tools/dev.sh build
+  game`), passing the tag into the game build; `launcher-release.yml` builds, signs and publishes
+  the launcher's installers (`build launcher`).
 - **The app icon** (#249): the launcher and its installers use the game's icon (proposed).
 
 ## How it's built
@@ -305,7 +335,8 @@ Windows it can only remove the game directory of the user who uninstalls.
   when `WOF_SIGN_PFX` and `WOF_SIGN_PASSWORD` are set; without Inno Setup, a portable zip.
 - **Developer tools** (`WingsOfFreedomLauncher`): `--game-dir DIR` keeps everything in DIR and
   hands it to the game; `--releases FILE` reads the list from a file instead of GitHub;
-  `--all-builds` ignores the cut-off; `--list`, `--install TAG` and `--play TAG [-- GAME ARGS]`
+  `--latest FILE` reads the launcher's Latest release from a file (and an installed launcher
+  updates from it); `--all-builds` ignores the cut-off; `--list`, `--install TAG` and `--play TAG [-- GAME ARGS]`
   do the same as the window without one (for Linux checks); `--shot FILE [--page PAGE]` draws
   the screen, from samples unless a game directory or list is given.
 
@@ -356,5 +387,6 @@ None left. The owner answered them on 2026-12-07:
   the owner's domain PCs by a GPO (changed from self-signed the same day).
 - **The proposed details** (the update banner, `logs/`, the controls, the icon) are confirmed as
   written.
-- **Self-update:** from test builds until the first stable release.
+- **Self-update:** from test builds until the first stable release. Replaced the same day by the
+  launcher's own releases (#274): it updates from GitHub's Latest release, always the launcher's.
 - **The launcher's controller support** comes with the game's.
