@@ -615,3 +615,20 @@ TEST_CASE("Only a wave sends a Ju 87D on its run: escorts and the range's fight 
                        0.0f);
     CHECK(w.pilots.back().duty == Duty::Hunt);
 }
+
+TEST_CASE("Spawn and attack heights stay under the plane's own ceiling (#259)") {
+    Rules r = quiet_rules();
+    World w;
+    // A He 51B asked to arrive at 1,000 u (50,000 ft) comes in just under its own 25,300 ft.
+    spawn_fighter(w, r, PlaneId::He51B, Style::Turn, Skill{}, kBaseX, 15000.0f, 1000.0f, 180.0f);
+    const float he51 = plane_of(r, w.bodies.back()).flight.ceiling_u;
+    CHECK(he51 == doctest::Approx(25300.0f / 50.0f));
+    CHECK(w.bodies.back().z == doctest::Approx(he51 - 20.0f));
+    // A Ju 87D's run height tuned above its 24,000 ft is held under it.
+    r.ai.attack_height_u = 600.0f;
+    spawn_wave_fighter(w, r, PlaneId::Ju87D, Style::Turn, Skill{}, kBaseX, 15000.0f, 250.0f,
+                       180.0f);
+    const float ju87 = plane_of(r, w.bodies.back()).flight.ceiling_u;
+    CHECK(ju87 == doctest::Approx(24000.0f / 50.0f));
+    CHECK(w.pilots.back().height_u == doctest::Approx(ju87 - 20.0f));
+}

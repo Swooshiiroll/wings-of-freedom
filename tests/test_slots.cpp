@@ -1,0 +1,113 @@
+#include <doctest/doctest.h>
+
+#include "core/slots.hpp"
+
+using namespace wof;
+
+TEST_CASE("A slot file keeps its stamp and its progress") {
+    Progress g;
+    g.nations[0].points = 4500;
+    g.nations[1].points = 1200;
+    const std::string text = to_slot(g, {"0.1.0-pre.80", "2026-12-07 14:32"});
+    CHECK(text.find("version = 0.1.0-pre.80\n") != std::string::npos);
+    CHECK(text.find("saved = 2026-12-07 14:32\n") != std::string::npos);
+
+    Progress back;
+    SlotStamp stamp;
+    std::string errors;
+    CHECK(from_slot(text, back, stamp, errors));
+    CHECK(errors.empty());
+    CHECK(stamp.version == "0.1.0-pre.80");
+    CHECK(stamp.saved == "2026-12-07 14:32");
+    CHECK(back.nations[0].points == 4500);
+    CHECK(back.nations[1].points == 1200);
+}
+
+TEST_CASE("A slot with no stamp reads, and its problems keep the file's line numbers") {
+    Progress g;
+    SlotStamp stamp;
+    std::string errors;
+    CHECK(from_slot("us.points = 300\n", g, stamp, errors));
+    CHECK(stamp.version.empty());
+    CHECK(g.nations[0].points == 300);
+
+    CHECK_FALSE(from_slot("version = 0.1.0\nsaved = x\nnonsense = 1\n", g, stamp, errors));
+    CHECK(errors.find("line 3") != std::string::npos);
+    CHECK(stamp.version == "0.1.0"); // what was understood is kept
+}
+
+TEST_CASE("Slot names: letters, digits, spaces and a little punctuation, 1 to 24 of them") {
+    const std::vector<std::string> none;
+    CHECK(check_slot_name("My campaign", none) == NameProblem::None);
+    CHECK(check_slot_name("Hardcore UK (2)!", none) == NameProblem::None);
+    CHECK(check_slot_name("o'Brien_1.5-a", none) == NameProblem::None);
+    CHECK(check_slot_name("", none) == NameProblem::Empty);
+    CHECK(check_slot_name(std::string(24, 'a'), none) == NameProblem::None);
+    CHECK(check_slot_name(std::string(25, 'a'), none) == NameProblem::TooLong);
+    for (const char* bad :
+         {"a/b", "a\\b", "a:b", "a*b", "a?b", "a\"b", "a<b", "a>b", "a|b", "a\tb", "caf\xc3\xa9"}) {
+        CAPTURE(bad);
+        CHECK(check_slot_name(bad, none) == NameProblem::BadChar);
+    }
+    CHECK(check_slot_name(" lead", none) == NameProblem::Edges);
+    CHECK(check_slot_name("trail ", none) == NameProblem::Edges);
+    CHECK(check_slot_name(".hidden", none) == NameProblem::Edges);
+    CHECK(check_slot_name("dots.", none) == NameProblem::Edges);
+}
+
+TEST_CASE("Windows' device names, and names taken in any case, are refused") {
+    const std::vector<std::string> none;
+    for (const char* bad : {"CON", "con", "Nul", "aux", "PRN", "COM1", "lpt9", "con.backup"}) {
+        CAPTURE(bad);
+        CHECK(check_slot_name(bad, none) == NameProblem::Reserved);
+    }
+    CHECK(check_slot_name("Console", none) == NameProblem::None);
+    CHECK(check_slot_name("COM10", none) == NameProblem::None);
+    const std::vector<std::string> taken{"My campaign"};
+    CHECK(check_slot_name("my CAMPAIGN", taken) == NameProblem::Taken);
+    CHECK(check_slot_name("My campaign 2", taken) == NameProblem::None);
+    CHECK_FALSE(name_problem_text(NameProblem::Taken).empty());
+    CHECK(name_problem_text(NameProblem::None).empty());
+}
+
+TEST_CASE("A new slot is called Campaign N, the first number free; a copy says so") {
+    CHECK(next_slot_name({}) == "Campaign 1");
+    CHECK(next_slot_name({"campaign 1", "Campaign 3"}) == "Campaign 2");
+    CHECK(copy_slot_name("My campaign") == "My campaign (copy)");
+    const std::string copy = copy_slot_name("Twenty four characters!");
+    CHECK(copy.size() <= kSlotNameMax);
+    CHECK(check_slot_name(copy, {}) == NameProblem::None);
+    CHECK(copy_slot_name("Seventeen chars. a") == "Seventeen chars (copy)"); // no dot or space
+}
+
+TEST_CASE("Choosing a slot: the same version opens, an older one warns, a newer one is blocked") {
+    CHECK(slot_open("0.1.0-pre.80", "0.1.0-pre.80") == SlotOpen::Open);
+    CHECK(slot_open("0.1.0-pre.80", "0.1.0-pre.79") == SlotOpen::WarnOlder);
+    CHECK(slot_open("0.1.1", "0.1.0") == SlotOpen::WarnOlder);
+    CHECK(slot_open("0.1.0-pre.80", "0.1.0-pre.81") == SlotOpen::Block);
+    CHECK(slot_open("0.1.0-pre.80", "0.1.0") == SlotOpen::Block);
+    CHECK(slot_open("0.1.0-pre.80", "") == SlotOpen::WarnOlder); // no stamp: older
+    CHECK(slot_open("0.1.0-pre.80", "made by hand") == SlotOpen::WarnOlder);
+    CHECK(slot_open("v0.1.0-pre.80", "0.1.0-pre.80") == SlotOpen::Open); // a v is the same
+}
+
+TEST_CASE("Builds that were never released are never blocked, nor do they block") {
+    CHECK(slot_open("0.1.0-dev", "0.1.0-dev") == SlotOpen::Open);
+    CHECK(slot_open("0.1.0-dev", "0.2.0") == SlotOpen::WarnOlder);        // a test build opens it
+    CHECK(slot_open("0.1.0-pre.80", "0.1.0-dev") == SlotOpen::WarnOlder); // dev saves: never newer
+    CHECK(slot_open("0.1.0-pre.80", "9.9.9-dev") == SlotOpen::WarnOlder);
+}
+
+TEST_CASE("The list puts the slot played last first, then by name") {
+    std::vector<SlotInfo> slots{{"b", "", "2026-12-01 10:00", {}, true},
+                                {"Never", "", "", {}, true},
+                                {"a", "", "2026-12-05 09:00", {}, true},
+                                {"apple", "", "", {}, true},
+                                {"c", "", "2026-12-01 10:00", {}, true}};
+    sort_slots(slots);
+    CHECK(slots[0].name == "a");
+    CHECK(slots[1].name == "b");
+    CHECK(slots[2].name == "c");
+    CHECK(slots[3].name == "apple");
+    CHECK(slots[4].name == "Never");
+}

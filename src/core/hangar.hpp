@@ -12,8 +12,9 @@ namespace wof {
 // The plane screen's cursor and what pressing does (design/menus.md, design/aircraft_tree.md,
 // design/aircraft_roster.md): the campaign's hangar, and training's, where everything is free. A
 // nation tab sits at the top; under it a page tab row, when the nation's line has planes on more
-// than one page; then two columns: the planes of the page and the buttons on the left, the
-// upgrades on the right. No SDL; the front end draws it (game/hangar_view.hpp).
+// than one page; then the planes of the page and the buttons, with the highlighted plane's stats
+// beside them. Choosing a plane opens its fitting screen (core/fitting.hpp, #262). No SDL; the
+// front end draws it (game/hangar_view.hpp).
 
 // The pages a line is split into by the year each plane entered service: 1931-39, 1940-42 and
 // 1943-45.
@@ -27,15 +28,14 @@ inline constexpr int kHangarPages = 3;
 // The line steps on a page, in order.
 [[nodiscard]] std::vector<int> page_steps(FighterLine line, int page);
 
-enum class HangarKind : std::uint8_t { Nation, Page, Plane, Upgrade, Fly, Reset, Quit, Secret };
+enum class HangarKind : std::uint8_t { Nation, Page, Plane, Fly, Reset, Quit, Secret };
 struct HangarRow {
     HangarKind kind = HangarKind::Plane;
-    int index = 0; // the line step, or the upgrade row (core/upgrades.hpp)
+    int index = 0; // the line step
 };
-// The rows: the planes by their line step, the upgrade rows, Fly, Reset progress (in training:
-// Rules), Quit, the nation tab, the secret plane and the page tab.
-inline constexpr int kHangarUpgrades = kMaxLine; // the first upgrade row
-inline constexpr int kHangarFly = kHangarUpgrades + kUpgradeRows;
+// The rows: the planes by their line step, Fly, Reset progress (in training: Rules), Quit, the
+// nation tab, the secret plane and the page tab.
+inline constexpr int kHangarFly = kMaxLine;
 inline constexpr int kHangarReset = kHangarFly + 1;
 // Training's Rules button, in Reset's place: the range's options (#234).
 inline constexpr int kHangarRules = kHangarReset;
@@ -50,15 +50,13 @@ inline constexpr int kHangarRows = kHangarFly + 6;
 struct Hangar {
     FighterLine line = fighter_line(Nation::US); // the nation tab's planes
     int row = 0;
-    int step = 0;         // the plane whose upgrades show
+    int step = 0;         // the plane whose stats show
     int page = 0;         // the page of planes shown (line_page)
     bool confirm = false; // pressed once on a purchase or reset: press again to do it
     bool training = false;
-    // Where the cursor last was in each column, to come back to.
-    int left = 0;
-    int right = kHangarUpgrades;
     // The secret plane: whether its row shows (the front end says: unlocked, and on the US tab),
-    // whether it's the plane being looked at (it has no upgrades), and whether it's the one picked.
+    // whether it's the plane being looked at (it has no fitting screen), and whether it's the one
+    // picked.
     bool secret = false;
     bool showing_secret = false;
     bool secret_flying = false;
@@ -73,12 +71,12 @@ void hangar_secret(Hangar& h, bool shown, bool chosen) noexcept;
 [[nodiscard]] Hangar open_training_hangar(Nation nation, const RangeSetup& s) noexcept;
 
 // Moves the cursor with the mouse. Moving cancels a confirmation, and onto a plane shows that
-// plane's upgrades.
+// plane's stats.
 void hangar_point(Hangar& h, int row);
 // Shows `page` (a click on its tab), if it has planes: on the page row, the page's first plane's
-// upgrades beside it.
+// stats beside it.
 void hangar_page(Hangar& h, int page);
-// Up (-1) or down (1) within a column; the page tab and above it the nation tab are above both.
+// Up (-1) or down (1); the page tab, and above it the nation tab, are at the top.
 void hangar_move(Hangar& h, int by);
 
 enum class HangarAction : std::uint8_t {
@@ -89,15 +87,20 @@ enum class HangarAction : std::uint8_t {
     NextNation, // the nation tab
     PrevNation,
     Changed, // the progress (campaign) or the range setup (training) changed: save it
+    // A plane was chosen (or bought): it's the one to fly, so save, then open its fitting screen
+    // (#262). Leaving it, the cursor goes on to Fly (hangar_fitted).
+    Fit,
 };
 // Left (-1) or right (1): on the nation tab, the next nation that way; on the page tab, the next
-// page; else over to the other column.
+// page.
 HangarAction hangar_side(Hangar& h, int dir);
 // Enter or a click on the cursor's row. In the campaign, buying and resetting take two presses.
-// Choosing or buying a plane moves the cursor on to Fly.
+// Choosing or buying a plane opens its fitting screen (HangarAction::Fit).
 HangarAction hangar_select(Hangar& h, NationProgress& n, const Prices& p);
-// The same in training: pick a plane, fit or remove a modification, at no cost. Rules opens the
-// range's options; Fly flies the range.
+// The same in training: picking a plane opens its fitting screen, where everything is free. Rules
+// opens the range's options; Fly flies the range.
 HangarAction hangar_select_training(Hangar& h, RangeSetup& s);
+// Back from a plane's fitting screen: the cursor goes on to Fly.
+void hangar_fitted(Hangar& h);
 
 } // namespace wof

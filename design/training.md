@@ -20,7 +20,7 @@ remembered in `settings.txt` (`training.*`).
 | Choice | Options (default first) |
 |---|---|
 | Plane | Any fighter of any nation's line (your hangar's first) |
-| Upgrades | Eight rows: off or on, or none, tier 1, tier 2 |
+| Upgrades | Opens the fitting screen for the range's plane, everything free (`hangar_parts.md`, #262) |
 | Enemy fighters | Off, or 1 to 6 |
 | Their nation | Shown only when there's more than one to fight (a German plane, once the UK is in): Mixed, US, UK |
 | Their plane | Mixed, or any plane of the enemy line by name |

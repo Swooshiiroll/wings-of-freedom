@@ -25,6 +25,17 @@ add_executable(wof_tests
   test_fighter.cpp
   test_fire.cpp
   test_front.cpp
+  test_json.cpp
+  test_launcher_splash.cpp
+  test_launcher_state.cpp
+  test_launcher_ui.cpp
+  test_notes_text.cpp
+  test_releases.cpp
+  test_self_update.cpp
+  test_slot_list.cpp
+  test_slots.cpp
+  test_version.cpp
+  test_fitting.cpp
   test_flak.cpp
   test_fixed_step.cpp
   test_flight.cpp

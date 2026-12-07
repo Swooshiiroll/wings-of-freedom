@@ -120,10 +120,12 @@ TEST_CASE("The pre-war panel is drawn exactly as before the jet panel came") {
     // the status lamps became 15x6 bars (the only changes since), and again on 2026-12-02 when the
     // runway lamp became a bar like them, once more when it moved up three pixels and gained the
     // word SOS under it, and on 2026-12-05 when the ammunition counters went from four drums to
-    // five (the only changes to the picture since: with four drums the old prints still match).
-    CHECK(print_of(flying) == 1699633877148367865ull);
-    CHECK(print_of(damaged) == 5454244442718660737ull);
-    CHECK(print_of(wreck) == 14075418684706219552ull);
+    // five (the only changes to the picture since: with four drums the old prints still match),
+    // and again that day when the altimeter became a three-pointer (#259: new angles, and a third
+    // needle, whose new layout line also gives every later part a new stand-in colour).
+    CHECK(print_of(flying) == 9322625776394042695ull);
+    CHECK(print_of(damaged) == 11853647673388521943ull);
+    CHECK(print_of(wreck) == 12856386737250044396ull);
 }
 
 namespace {

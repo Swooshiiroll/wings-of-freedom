@@ -1,0 +1,134 @@
+name: Launcher release
+
+# Pushing a tag launcher-vX.Y.Z publishes the launcher on its own (design/launcher.md, The
+# launcher's own releases): checks, tests, its signed Windows setup and its Linux tar.gz, and a
+# GitHub release marked "Latest" (installed launchers update from GitHub's Latest release) whose
+# notes are the version's LAUNCHER_CHANGELOG.md section. Stable only, from main only, and only
+# when LAUNCHER_VERSION says the same.
+on:
+  push:
+    tags: ["launcher-v*"]
+
+permissions:
+  contents: write
+
+env:
+  CI: "true"
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # to see whether the tag is on main
+      - name: Toolchain (C++20, CMake, Ninja, SDL3 libraries, clang-format 22.1.3)
+        run: |
+          sudo tools/linux-deps.sh
+          pipx install clang-format==22.1.3
+
+      - name: Version, and from main
+        id: v
+        run: |
+          version=${GITHUB_REF_NAME#launcher-v}
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::$GITHUB_REF_NAME isn't launcher-vX.Y.Z: launcher releases are stable only."
+            exit 1
+          fi
+          have=$(tr -d '[:space:]' < LAUNCHER_VERSION)
+          if [ "$have" != "$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME but LAUNCHER_VERSION says $have."
+            exit 1
+          fi
+          git fetch --quiet origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$GITHUB_REF_NAME isn't on main: launcher releases are cut from main only."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Release notes
+        run: |
+          heading="## [${{ steps.v.outputs.version }}]"
+          awk -v h="$heading" 'index($0, h) == 1 {on=1; next} on && index($0, "## [") == 1 {exit} on' LAUNCHER_CHANGELOG.md > out-notes.md
+          if [ ! -s out-notes.md ]; then
+            echo "::error::LAUNCHER_CHANGELOG.md has no section for ${{ steps.v.outputs.version }}"
+            exit 1
+          fi
+          cat out-notes.md
+
+      - name: Notes artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: notes # not release-*: those are the builds the publish step attaches
+          path: out-notes.md
+
+      - name: Checks and tests
+        run: |
+          tools/dev.sh setup
+          tools/dev.sh check
+          tools/dev.sh test
+
+  build:
+    needs: [verify]
+    strategy:
+      matrix:
+        include:
+          - platform: linux
+            os: ubuntu-latest
+          - platform: windows
+            os: windows-latest
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain (C++20, CMake, Ninja, SDL3 libraries)
+        if: runner.os == 'Linux'
+        run: sudo tools/linux-deps.sh
+      - name: Build
+        env:
+          # The code-signing certificate, "Anode Softworks" from the domain CA (design/launcher.md,
+          # Installers): a base64 .pfx and its password. Without them the release is unsigned.
+          WOF_SIGN_PFX_BASE64: ${{ secrets.WOF_SIGN_PFX_BASE64 }}
+          WOF_SIGN_PASSWORD: ${{ secrets.WOF_SIGN_PASSWORD }}
+        run: |
+          if [ "$RUNNER_OS" = Windows ] && [ -n "$WOF_SIGN_PFX_BASE64" ]; then
+            export WOF_SIGN_PFX="$RUNNER_TEMP/wof-sign.pfx"
+            printf '%s' "$WOF_SIGN_PFX_BASE64" | base64 -d > "$WOF_SIGN_PFX"
+          elif [ "$RUNNER_OS" = Windows ]; then
+            echo "::warning::No signing certificate: the launcher and its setup are unsigned."
+          fi
+          tools/dev.sh setup
+          tools/dev.sh build launcher
+          rm -f "$RUNNER_TEMP/wof-sign.pfx"
+          # Windows: the setup (the runner image has Inno Setup); Linux: the tar.gz with install.sh.
+          if [ "$RUNNER_OS" = Windows ]; then ls build/*-setup.exe; else ls build/*.tar.gz; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.platform }}
+          path: build/
+
+  publish:
+    needs: [verify, build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shopt -s nullglob
+          files=(dist/release-*/*)
+          gh release create "$GITHUB_REF_NAME" "${files[@]}" \
+            --title "Wings of Freedom Launcher ${{ needs.verify.outputs.version }}" \
+            --notes-file dist/notes/out-notes.md --verify-tag --latest

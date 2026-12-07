@@ -7,14 +7,16 @@
 
 namespace wof {
 
-// Something a full ceiling above you is drawn this much bigger (design/planes.md, Height).
+// Something 30,000 ft (look.zoom_height_u) above you is drawn this much bigger (design/planes.md,
+// Height).
 inline constexpr float kMaxGrowth = 1.5f;
 
 // How big something at height `z` is drawn when the player's plane (the camera's eye) is at
 // `eye_z` (design/planes.md, Height): full size at the player's height, shrinking the further
-// below it is, down to `at_ceiling` for the ground seen from the ceiling, and growing the further
-// above, up to kMaxGrowth. Further below than a ceiling it goes on shrinking, to `at_top` for
-// something `top` below (design/planes.md, Above 30,000 ft); with no `top`, it stops.
+// below it is, down to `at_ceiling` for the ground seen from `ceiling` (30,000 ft,
+// look.zoom_height_u), and growing the further above, up to kMaxGrowth. Further below than that it
+// goes on shrinking, to `at_top` for something `top` below (the game's 65,000 ft ceiling); with no
+// `top`, it stops.
 [[nodiscard]] constexpr float depth_scale(float z, float eye_z, float ceiling, float at_ceiling,
                                           float top = 0.0f, float at_top = 0.0f) noexcept {
     if (ceiling <= 0.0f) {
@@ -47,8 +49,8 @@ inline constexpr int kMaxSizeStep = 12;
 struct ViewXf {
     ScreenPt focus;           // the iso pixel the world is scaled about
     float eye_z = 0.0f;       // the player's height: drawn full size
-    float ceiling = 600.0f;   // where the ground is smallest
-    float at_ceiling = 0.25f; // the ground's size seen from the ceiling
+    float ceiling = 600.0f;   // 30,000 ft (look.zoom_height_u): the ground's size there
+    float at_ceiling = 0.25f; // is at_ceiling
     float cx = 0.0f;          // where the focus is drawn, in view pixels: the view's middle,
     float cy = 0.0f;          // or a little above or below it (core/camera.hpp, framing_of)
     float top = 0.0f;         // the highest any plane goes, and the ground's size from there

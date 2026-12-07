@@ -28,7 +28,9 @@ only your files, never run git or `gh`, and end with the report it describes.
 ## Script-drawn lamps: you lay out, `wof-texture` draws
 
 `tools/dashboard-art/lamps.ps1` and `runway.ps1` draw our own lamp and runway-dial art (owner's
-split, #177).
+split, #177). `altimeter.ps1` draws the altimeter's third needle and its imperial 0-9 face: the
+owner asked for that one layer of their art to be redrawn (#259, 2026-12-05), so those two PNGs
+are script-drawn too.
 
 - **You decide the layout:** which lamps and dials there are, their sizes, their places in
   `assets/dashboard/layout.txt`, and how they behave.

@@ -11,7 +11,7 @@ namespace wof {
 
 // What the HUD shows the simulation's units as (design/flight.md, HUD). The battle area is squeezed
 // to fit the screen, so these are set for the feel of a WWII fighter, not from ground distances.
-inline constexpr float kFeetPerU = 50.0f; // height: the 600 u ceiling reads 30,000 ft
+inline constexpr float kFeetPerU = 50.0f; // height: the 1300 u ceiling reads 65,000 ft
 inline constexpr float kMetresPerFoot = 0.3048f;
 inline constexpr float kKmhPerMph = 1.609344f;
 

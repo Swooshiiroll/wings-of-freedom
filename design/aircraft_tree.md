@@ -63,6 +63,9 @@ A starter is much slower than the types it meets from wave 4.
 
 ## Upgrades
 
+*To be replaced by part-by-part fitting (`hangar_parts.md`, #262): each part a ladder of the
+plane's real fits, chosen on a fitting screen. The rows below are how it works until that is built.*
+
 Per plane, bought once. **R** is a real fit of that type or a close variant, **F** a field mod
 (pilots did refit their own planes).
 
@@ -70,9 +73,9 @@ Per plane, bought once. **R** is a real fit of that type or a close variant, **F
 |---|---|---|---|
 | Guns | .50 replaces a .30 (R) | .50 replaces a .30 (R) | two wing .30s, P-36C (R) |
 | Engine | 600 hp, P-12F (R) | fuel-injected, P-26B, tuned (R) | 1,200 hp, P-36C (R) |
-| Fuel | belly tank (F) | belly tank (F) | auxiliary tank (F) |
+| Fuel | belly tank (R; owner, 2026-12-06) | belly tank (F) | auxiliary tank (R; owner, 2026-12-06) |
 | Armour | seat plate (F) | seat plate (F) | plate and sealed tank, P-36G (R, est.) |
-| Bombs | 4 × 116 lb (F) | 4 × 100 lb (F) | 2 × 100 lb wing racks (R, est.) |
+| Bombs | 4 × 122 lb (F) | 4 × 100 lb (F) | 2 × 100 lb wing racks (R, est.) |
 
 | Germany | Ar 65E | He 51B | Bf 109B |
 |---|---|---|---|
@@ -126,9 +129,9 @@ row shown only on the planes that carried one (the Bf 110C, and the Ju 87D's `RE
 carried: silent, and no gunner to hit. The ammunition boxes add to its rounds too (C5).
 
 **Tiers share a row** (owner, 2026-11-29): fire suppression with its second bottle, and the two
-ammunition upgrades, are one row each, **Fire suppression** and **Ammo boxes**, with a mark per
-tier (`[x][ ]`) and the next tier's price. Nine rows in the hangar, the shop at base and
-training's list, ten on a plane with a rear gunner. In training, Enter or Right goes none, tier 1, tier 2, none; Left the other way.
+ammunition upgrades, are one row each, **Fire suppression** and **Ammo boxes**. On the fitting
+screen (`hangar_parts.md`, #262) each row is a part, its tiers the steps of its ladder: nine parts,
+ten on a plane with a rear gunner.
 
 **Effects (start):** engine about +10% speed and +13% climb (owner, 2026-11-29); fuel +40-50%
 endurance; armour halves damage to your pilot (the P-36's also halves fuel leaks). Tanks can't be
@@ -137,14 +140,16 @@ dropped.
 ## Screens
 
 - **Hangar** (the plane screen, `menus.md`): a nation tab, points, your tree (owned, or its
-  price), the chosen plane's upgrades, **Fly**, **Reset progress** and **Quit**. Keyboard and
+  price), the highlighted plane's stats as fitted, **Fly**, **Reset progress** and **Quit**. Its
+  upgrades are on its fitting screen (`hangar_parts.md`, #262). Keyboard and
   mouse; Esc goes back.
   - Planes are **open by points**, in any order (`aircraft_roster.md`, owner 2026-12-04); before,
     the third needed the second.
   - Buying and resetting take **two presses**; moving away cancels.
-  - **Reset progress** erases the nation shown, not the other.
+  - **Reset progress** erases the nation shown, not the others, in the slot being played.
   - Choosing a plane you own makes it the one you fly.
-  - Choosing or buying a plane moves the cursor on to **Fly** (owner, 2026-11-29).
+  - Choosing or buying a plane makes it the one you fly and opens its fitting screen; back from
+    it, the cursor is on **Fly** (owner, 2026-12-06; before, it went straight to Fly).
 - **At base** (`base.md`): the sortie's report and what it banked, then Take off, Shop or Stand
   down.
 - **Run summary:** how it ended, time, kills, what was lost, your landings and the total banked.
@@ -152,8 +157,10 @@ dropped.
   menu or Quit.
 - The **dashboard strip** shows the wave, kills, this run's points and the chain. (The gun aim and
   auto-leveling words left it to make room; F3 shows the new aim for a moment.)
-- Progress is saved in `progress.txt` next to the game, which the updater keeps. It's saved after
-  every purchase and banked run. The developer options below never save.
+- Progress is saved in the save slot chosen from the title (`saves.md`): `saves/<name>.txt` in the
+  game directory, shared by every installed version. It's saved after every purchase and banked
+  run, and when the slot is opened. The developer options below never save. (Before slots, it
+  was `progress.txt` next to the game; that file is no longer read.)
 
 ## Developer options
 

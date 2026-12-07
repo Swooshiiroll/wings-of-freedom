@@ -161,7 +161,7 @@ climb 0.00636 u/s per ft/min, tank 266.67 s per hour). The game column is empty:
 | HP | | | engine 40, each wing 40, fuselage 60, tail 30 (as the other fighters) | |
 | `model` | | | a new `ModelId` for the Fury (dispatch 2) | |
 | `size` | | span 30 ft | **1.0** (as every single-seat fighter; the model is 23.1 u across, the P-12E's 23 u) | |
-| `ceiling_ft` | | 28,000-29,200 ft | 0 (the game's 30,000 ft) | |
+| `ceiling_ft` | | 28,000-29,200 ft | 0 (was the game's 30,000 ft; its own since #259) | |
 
 - **Climb (est.):** the only figures are times to height. The Kestrel IIS was fully supercharged,
   holding its power up to its rated height (top speed at 14,000 ft), so the climb rate near the

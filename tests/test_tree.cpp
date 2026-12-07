@@ -1,3 +1,4 @@
+#include "core/fitting.hpp"
 #include "core/hangar.hpp"
 #include "core/progress.hpp"
 #include "core/score.hpp"
@@ -93,7 +94,6 @@ TEST_CASE("Flaps are bought like any upgrade, and a factory plane has nothing to
     // Its row in the lists is the ninth, the last on a plane without a rear gunner.
     CHECK(upgrade_row(8).tiers[0] == Upgrade::Flaps);
     CHECK(std::string(upgrade_row_name(PlaneId::P26A, 8)) == "WING FLAPS");
-    CHECK(upgrade_rows(PlaneId::P26A) == 9);
 }
 
 TEST_CASE("A chain raises the multiplier by a half each kill, up to x4") {
@@ -231,9 +231,14 @@ TEST_CASE("Each upgrade changes what it says, on every fighter") {
             const PlaneRules guns = fit(upgrade_bit(Upgrade::Guns));
             bool heavier = false;
             for (int g = 0; g < std::min(guns.gun_count, stock.gun_count); ++g) {
-                heavier = heavier ||
-                          static_cast<int>(guns.guns[static_cast<std::size_t>(g)].calibre) >
-                              static_cast<int>(stock.guns[static_cast<std::size_t>(g)].calibre);
+                // By the damage a hit does: the enum's order isn't size order (#265).
+                const auto hit = [&r](const PlaneRules& p, int gun) {
+                    return r.weapon
+                        .calibres[static_cast<std::size_t>(
+                            p.guns[static_cast<std::size_t>(gun)].calibre)]
+                        .damage;
+                };
+                heavier = heavier || hit(guns, g) > hit(stock, g);
             }
             const auto rounds = [](const PlaneRules& p) {
                 int n = 0;
@@ -360,26 +365,21 @@ TEST_CASE("The hangar buys with two presses, and moving cancels") {
     hangar_move(h, -1); // moved: the question is gone
     CHECK_FALSE(h.confirm);
     CHECK(hangar_select(h, n, p) == HangarAction::None);
-    CHECK(hangar_select(h, n, p) == HangarAction::Changed);
+    // Bought, it's the plane to fly, and its fitting screen opens (#262).
+    CHECK(hangar_select(h, n, p) == HangarAction::Fit);
     CHECK(n.planes[1].owned);
     CHECK(n.flying == 1);
-    CHECK(h.row == kHangarFly); // bought: on to Fly
-    CHECK(h.step == 1);         // still showing its upgrades
+    CHECK(h.step == 1); // its stats show
     CHECK(n.points == 500);
-    // An upgrade of the shown plane: the sight (300).
-    hangar_point(h, kHangarUpgrades + static_cast<int>(Upgrade::Sight));
-    CHECK(hangar_select(h, n, p) == HangarAction::None);
-    CHECK(hangar_select(h, n, p) == HangarAction::Changed);
-    CHECK(n.points == 200);
-    // Back to the first plane: choosing it just selects it.
+    hangar_fitted(h); // back from fitting: on to Fly
+    CHECK(h.row == kHangarFly);
+    // Back to the first plane: choosing it makes it the one to fly and fits it out.
     hangar_point(h, 0);
-    CHECK(hangar_select(h, n, p) == HangarAction::Changed);
+    CHECK(hangar_select(h, n, p) == HangarAction::Fit);
     CHECK(n.flying == 0);
-    CHECK(h.row == kHangarFly);
-    // The one already chosen: nothing changes, and the cursor still goes to Fly.
-    hangar_point(h, 0);
-    CHECK(hangar_select(h, n, p) == HangarAction::None);
-    CHECK(h.row == kHangarFly);
+    // The one already chosen opens its fitting screen as well.
+    CHECK(hangar_select(h, n, p) == HangarAction::Fit);
+    CHECK(n.flying == 0);
     // One you can't have yet leaves the cursor where it is.
     hangar_point(h, 2);
     CHECK(hangar_select(h, n, p) == HangarAction::None);
@@ -394,7 +394,7 @@ TEST_CASE("The hangar buys with two presses, and moving cancels") {
     CHECK(hangar_select(h, n, p) == HangarAction::Quit);
 }
 
-TEST_CASE("The plane screen: two columns under a nation tab") {
+TEST_CASE("The plane screen: one column under a nation tab") {
     NationProgress n;
     // A line all on one page, so no page row sits under the tab.
     constexpr std::array<PlaneId, 3> one_page{PlaneId::P12E, PlaneId::P26A, PlaneId::P36A};
@@ -409,17 +409,12 @@ TEST_CASE("The plane screen: two columns under a nation tab") {
     CHECK(h.row == 0);
     hangar_move(h, 4); // down the left column: planes, Fly, Reset
     CHECK(h.row == kHangarReset);
-    CHECK(hangar_side(h, 1) == HangarAction::None); // over to the upgrades
-    CHECK(h.row == kHangarUpgrades);
-    hangar_move(h, 2);
-    CHECK(h.row == kHangarUpgrades + 2);
-    hangar_side(h, 1); // already on the right: stays
-    CHECK(h.row == kHangarUpgrades + 2);
-    hangar_side(h, -1); // back where you were on the left
+    // One column now: the upgrades are on the fitting screen (#262), so left and right stay put.
+    CHECK(hangar_side(h, 1) == HangarAction::None);
     CHECK(h.row == kHangarReset);
-    hangar_side(h, 1);
-    CHECK(h.row == kHangarUpgrades + 2); // and where you were on the right
-    hangar_move(h, -3);                  // up past the top of the upgrades: the tab
+    CHECK(hangar_side(h, -1) == HangarAction::None);
+    CHECK(h.row == kHangarReset);
+    hangar_move(h, -5); // up past the top of the planes: the tab
     CHECK(h.row == kHangarNation);
     hangar_move(h, -1); // and round to the bottom of the left column
     CHECK(h.row == kHangarQuit);
@@ -434,18 +429,12 @@ TEST_CASE("The training plane screen: everything free, Rules in Reset's place") 
     CHECK(h.training);
     CHECK(h.row == 1); // on the plane you practise in
     hangar_point(h, 2);
-    CHECK(hangar_select_training(h, s) == HangarAction::Changed);
+    CHECK(hangar_select_training(h, s) == HangarAction::Fit); // its fitting screen (#262)
     CHECK(s.plane == static_cast<int>(PlaneId::Bf109B));
-    CHECK(h.row == kHangarFly); // picked: on to Fly
+    hangar_fitted(h);
+    CHECK(h.row == kHangarFly); // back from fitting: on to Fly
     CHECK(h.step == 2);
-    hangar_side(h, 1);
-    CHECK(hangar_select_training(h, s) == HangarAction::Changed);
-    CHECK(has_upgrade(s.upgrades, static_cast<Upgrade>(0)));
-    hangar_select_training(h, s);
-    CHECK_FALSE(has_upgrade(s.upgrades, static_cast<Upgrade>(0)));
-    hangar_side(h, -1); // back to Fly, which flies the range at once (#234)
-    CHECK(h.row == kHangarFly);
-    CHECK(hangar_select_training(h, s) == HangarAction::Fly);
+    CHECK(hangar_select_training(h, s) == HangarAction::Fly); // flies the range at once (#234)
     // Rules, between Fly and Quit, opens the range's options; nothing is changed by it.
     const RangeSetup before = s;
     hangar_move(h, 1);
@@ -524,12 +513,10 @@ TEST_CASE("The extra ammunition boxes go on the larger ones: bought, fitted and 
     CHECK(u == Upgrade::Ammo2);
 }
 
-TEST_CASE("The upgrade lists have up to ten rows: tiers stack on one, with a mark each") {
+TEST_CASE("The upgrade rows: ten, tiers stacked on one, every upgrade on exactly one") {
     CHECK(kUpgradeRows == 10);
     // The tenth, REAR GUNNER, shows only on a plane that carried one (#246).
     CHECK(upgrade_row(9).tiers[0] == Upgrade::RearGunner);
-    CHECK(upgrade_rows(false) == 9);
-    CHECK(upgrade_rows(true) == 10);
     int tiers = 0;
     UpgradeSet seen = 0;
     for (int row = 0; row < kUpgradeRows; ++row) {
@@ -547,51 +534,10 @@ TEST_CASE("The upgrade lists have up to ten rows: tiers stack on one, with a mar
     CHECK(std::string(upgrade_row_name(PlaneId::P12E, 5)) == "BOMB SIGHT");
 
     const UpgradeSet one = upgrade_bit(Upgrade::Ammo);
-    CHECK(tier_marks(0, 7) == "[ ][ ]");
-    CHECK(tier_marks(one, 7) == "[x][ ]");
-    CHECK(tier_marks(kAllUpgrades, 7) == "[x][x]");
-    CHECK(tier_marks(kAllUpgrades, 0).empty());
-    CHECK(next_tier(0, 7) == Upgrade::Ammo);
-    CHECK(next_tier(one, 7) == Upgrade::Ammo2);
-    CHECK(next_tier(kAllUpgrades, 7) == Upgrade::Ammo2);
-
-    // Training: none, tier 1, tier 2, none; and the other way. Other rows are left alone.
-    const UpgradeSet guns = upgrade_bit(Upgrade::Guns);
-    UpgradeSet s = cycle_row(guns, 7, 1);
-    CHECK(s == (guns | one));
-    s = cycle_row(s, 7, 1);
-    CHECK(tiers_fitted(s, 7) == 2);
-    CHECK(cycle_row(s, 7, 1) == guns);
-    CHECK(tiers_fitted(cycle_row(guns, 7, -1), 7) == 2);
-    CHECK(cycle_row(guns, 0, 1) == 0); // one tier: on and off
-
-    CHECK(tier_text(Upgrade::Ammo, 0.5f) == "TIER 1: +50% ROUNDS.");
-    CHECK(tier_text(Upgrade::Ammo2, 0.5f) == "TIER 2: +100% ROUNDS IN ALL.");
-    CHECK(tier_text(Upgrade::Guns, 0.5f).empty());
-    // The line under the hangar holds the longest of them.
-    for (const Upgrade u : {Upgrade::Suppression, Upgrade::Bottle, Upgrade::Ammo, Upgrade::Ammo2}) {
-        CHECK((tier_text(u, 0.5f) + " NEED 9,999 MORE POINTS").size() <= 60u);
-    }
-}
-
-TEST_CASE("In the hangar one row buys its tiers in turn") {
-    NationProgress n;
-    n.planes[0].owned = true;
-    n.points = 5000;
-    const Prices p;
-    Hangar h = open_hangar(n);
-    hangar_point(h, kHangarUpgrades + 7);
-    CHECK(hangar_select(h, n, p) == HangarAction::None); // asks first
-    CHECK(hangar_select(h, n, p) == HangarAction::Changed);
-    CHECK(tiers_fitted(n.planes[0].upgrades, 7) == 1);
-    CHECK(n.points == 4500);
-    CHECK(hangar_select(h, n, p) == HangarAction::None);
-    CHECK(hangar_select(h, n, p) == HangarAction::Changed);
-    CHECK(tiers_fitted(n.planes[0].upgrades, 7) == 2);
-    CHECK(n.points == 3700);
-    CHECK(hangar_select(h, n, p) == HangarAction::None); // nothing left on the row
-    CHECK(n.points == 3700);
-    CHECK(kHangarFly == kHangarUpgrades + kUpgradeRows);
+    CHECK(tiers_fitted(0, 7) == 0);
+    CHECK(tiers_fitted(one, 7) == 1);
+    CHECK(tiers_fitted(kAllUpgrades, 7) == 2);
+    CHECK(tiers_fitted(upgrade_bit(Upgrade::Ammo2), 7) == 0); // in order: tier 2 alone is none
 }
 
 TEST_CASE("The UK's first fighters take the owner's approved upgrades (#250)") {
@@ -838,7 +784,7 @@ TEST_CASE("Germany's fighters of 1939-42 take the owner's approved upgrades (#24
                             {Upgrade::Bombs, "SC 250 BOMB (E-4/B)"},
                             {Upgrade::Flaps, "WING FLAPS"}});
     rows(PlaneId::Bf109F4, {{Upgrade::Guns, "2 MG 151 GONDOLAS (R1)"},
-                            {Upgrade::Engine, "1.42 ATA, 1350 PS"},
+                            {Upgrade::Engine, "1.42 ATA, 1,330 HP"},
                             {Upgrade::Fuel, "300 L DROP TANK"},
                             {Upgrade::Armour, "ARMOUR GLASS, TANK PLATE"},
                             {Upgrade::Bombs, "SC 250 BOMB (F-4/B)"},
@@ -950,7 +896,7 @@ TEST_CASE("The Bf 110C and Ju 87D take the owner's approved upgrades (#246)") {
                           {Upgrade::Engine, "JUMO 211P ENGINE", true},
                           {Upgrade::Fuel, "2 x 300 L DROP TANKS", true},
                           {Upgrade::Armour, "EXTRA ARMOUR (D-3)", true},
-                          {Upgrade::Bombs, "1 x 1000 KG BOMB", true},
+                          {Upgrade::Bombs, "1 x 1,000 KG BOMB", true},
                           {Upgrade::Flaps, "WING FLAPS", true}}); // from the factory
 
     // The Bf 110G-2's two MG 151/20 in place of the MG FF pair, 2 x 700 rounds a minute (est.) and
@@ -1037,21 +983,21 @@ TEST_CASE("The US fighters of 1940-42 take the owner's approved upgrades (#246)"
         }
     };
     rows(PlaneId::P40B, {{Upgrade::Guns, "4 WING .50S FOR .30S", false},
-                         {Upgrade::Engine, "1150 HP ALLISON (P-40D)", true},
+                         {Upgrade::Engine, "1,150 HP V-1710 (P-40D)", true},
                          {Upgrade::Fuel, "52 GAL DROP TANK (P-40C)", true},
                          {Upgrade::Armour, "SEALED TANKS (P-40C)", true},
                          {Upgrade::Bombs, "1 x 500 LB BOMB (P-40C)", true},
                          {Upgrade::Flaps, "WING FLAPS", true}}); // from the factory
     // What the P-40E came with, its six .50s and its armour, shows as Factory (owner, C6 and E3).
-    rows(PlaneId::P40E, {{Upgrade::Guns, "6 x .50 WING GUNS", true},
-                         {Upgrade::Engine, "1325 HP ALLISON (P-40K)", true},
+    rows(PlaneId::P40E, {{Upgrade::Guns, "6 x .50 BROWNING", true},
+                         {Upgrade::Engine, "1,325 HP V-1710 (P-40K)", true},
                          {Upgrade::Fuel, "52 GAL BELLY TANK", true},
                          {Upgrade::Armour, "ARMOUR, SEALED TANKS", true},
                          {Upgrade::Bombs, "1 x 500 LB BELLY BOMB", true},
                          {Upgrade::Flaps, "WING FLAPS", true}});
     // And the F4F-4's and P-38F's armour.
     rows(PlaneId::F4F4, {{Upgrade::Guns, "4 x .50, 430 RDS (FM-1)", true},
-                         {Upgrade::Engine, "1350 HP CYCLONE (FM-2)", true},
+                         {Upgrade::Engine, "1,350 HP CYCLONE (FM-2)", true},
                          {Upgrade::Fuel, "2 x 58 GAL DROP TANKS", true},
                          {Upgrade::Armour, "ARMOUR, SEALED TANKS", true},
                          {Upgrade::Bombs, "2 x 100 LB BOMBS", true},
@@ -1060,7 +1006,7 @@ TEST_CASE("The US fighters of 1940-42 take the owner's approved upgrades (#246)"
                          {Upgrade::Engine, "V-1710-89/91 (P-38H)", true},
                          {Upgrade::Fuel, "2 x 165 GAL DROP TANKS", true},
                          {Upgrade::Armour, "ARMOUR, SEALED TANKS", true},
-                         {Upgrade::Bombs, "2 x 1000 LB BOMBS", true},
+                         {Upgrade::Bombs, "2 x 1,000 LB BOMBS", true},
                          {Upgrade::Flaps, "WING FLAPS", true}});
     const auto gun = [](const PlaneRules& p, int g) { return p.guns[static_cast<std::size_t>(g)]; };
 
@@ -1288,7 +1234,7 @@ TEST_CASE("The rear gunner is an upgrade, on the planes that carried one (#246)"
         CAPTURE(std::string(plane_type(id).id));
         const bool carried = id == PlaneId::Bf110C || id == PlaneId::Ju87D;
         CHECK(takes_rear_gunner(id) == carried);
-        CHECK(upgrade_rows(id) == (carried ? 10 : 9));
+        CHECK(fit_parts(id) == (carried ? 10 : 9)); // the fitting screen's parts (#262)
         CHECK(std::string(upgrade_info(id, Upgrade::RearGunner).label).empty() == !carried);
     }
     CHECK(std::string(upgrade_row_name(PlaneId::Bf110C, 9)) == "REAR GUNNER");
@@ -1329,31 +1275,6 @@ TEST_CASE("The rear gunner is an upgrade, on the planes that carried one (#246)"
     }
     // On a plane without one the upgrade changes nothing.
     CHECK(fit(PlaneId::Bf109E3, with({Upgrade::RearGunner})).guns == fit(PlaneId::Bf109E3, 0).guns);
-}
-
-TEST_CASE("The hangar's REAR GUNNER row is there only for a plane with a rear gunner (#246)") {
-    constexpr std::array<PlaneId, 2> line{PlaneId::Bf109E3, PlaneId::Bf110C};
-    Hangar h = hangar_on(line, 1); // the Bf 110C
-    hangar_point(h, kHangarUpgrades + 9);
-    CHECK(h.row == kHangarUpgrades + 9);
-    hangar_point(h, 0); // the Bf 109E-3 has no REAR GUNNER row
-    hangar_point(h, kHangarUpgrades + 9);
-    CHECK(h.row == 0);
-    // Across to the right column from a plane without it: the last row it has.
-    hangar_point(h, 1);
-    hangar_point(h, kHangarUpgrades + 9);
-    hangar_point(h, 0);
-    hangar_side(h, 1);
-    CHECK(h.row == kHangarUpgrades + 8);
-    // Down the column: the Bf 110C's goes on to REAR GUNNER, the Bf 109E-3's stops at the flaps.
-    hangar_point(h, 1);
-    hangar_point(h, kHangarUpgrades + 8);
-    hangar_move(h, 1);
-    CHECK(h.row == kHangarUpgrades + 9);
-    hangar_point(h, 0);
-    hangar_point(h, kHangarUpgrades + 8);
-    hangar_move(h, 1);
-    CHECK(h.row != kHangarUpgrades + 9);
 }
 
 TEST_CASE("A bought rear gunner is kept in the saved progress (#246)") {
@@ -1423,4 +1344,18 @@ TEST_CASE("Factory armour is part of the plane whoever flies it, enemies and esc
     // Every other plane flies its stock damage.
     CHECK(r.planes[static_cast<std::size_t>(PlaneId::P40B)].damage.wound_damage ==
           doctest::Approx(r.damage.wound_damage));
+}
+
+TEST_CASE("The P-12E's and He 51B's bombs, as the sources have them (owner, 2026-12-06)") {
+    const Rules r;
+    const auto fit = [&r](PlaneId id, UpgradeSet set) {
+        return fit_plane(id, set, r.flight, r.damage, r.scale, r.upgrade);
+    };
+    const PlaneRules p12 = fit(PlaneId::P12E, upgrade_bit(Upgrade::Bombs));
+    CHECK(p12.bombs == 4);
+    CHECK(p12.bomb_lb == doctest::Approx(122.0f));
+    CHECK(fit(PlaneId::He51B, 0).bombs == 0); // none from the factory
+    const PlaneRules he51 = fit(PlaneId::He51B, upgrade_bit(Upgrade::Bombs));
+    CHECK(he51.bombs == 4); // the C-1's 50 kg bombs
+    CHECK(he51.bomb_lb == doctest::Approx(110.2f));
 }

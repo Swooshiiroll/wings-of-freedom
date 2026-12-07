@@ -202,7 +202,7 @@ Settled with the owner on 2026-12-04 (four rounds), after the UK arrived (#253).
   (its 1943 marks, used early), **the UK** its fuselage rings. The owner picks from pictures of each
   plane with and without its marks, beside the other side's planes over the farmland.
 - **Your rear gunner** (the Bf 110C and Ju 87D): **an upgrade** (owner, 2026-12-04): its own
-  **REAR GUNNER** row in the hangar, the shop and training's list, shown only on planes that carried
+  **REAR GUNNER** part on the fitting screen (`hangar_parts.md`, #262), shown only on planes that carried
   one, at **its own price** (a tuning value, starting at the guns upgrade's). Without it the rear gun
   stays silent. Bought, it fires on its own like a bomber's dorsal gunner (`flight.md`, Bombers): its
   arc behind, short bursts, wounds and knock-out, its share of hits from behind. It aims at a

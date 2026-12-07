@@ -23,11 +23,24 @@ enum class Role : std::uint8_t { Fighter, Bomber };
 // Which dashboard a plane flies with (design/dashboard.md, design/jet_panel.md).
 enum class PanelKind : std::uint8_t { PreWar, Jet };
 
-// Gun calibres, which set the damage a hit does (WeaponParams::calibres).
-// .30 / 7.92 mm, .50 / 12.7 mm, 20 mm, and the Hurricane IID's 40 mm (#246).
-enum class Calibre : std::uint8_t { Rifle, Heavy, Cannon20, Cannon40 };
-inline constexpr int kCalibres = 4;
-[[nodiscard]] const char* calibre_name(Calibre c) noexcept; // ".30", ".50", "20mm", "40mm"
+// Gun calibres, which set the damage a hit does (WeaponParams::calibres): .30 / 7.92 mm,
+// .50 / 12.7 mm, 20 mm, the Hurricane IID's 40 mm (#246), and the five after it that came with the
+// researched fit ladders (#265, design/calibres.md): the 23 mm Madsen, the slow 30 mm MK 108 and
+// the fast 30 mm MK 101 (two entries, both "30mm"), the 37 mm BK 3,7 and the 57 mm Molins gun. The
+// order is the order they came in, not their size: compare damage, never the enum.
+enum class Calibre : std::uint8_t {
+    Rifle,
+    Heavy,
+    Cannon20,
+    Cannon40,
+    Cannon23,
+    Cannon30,
+    Cannon30L,
+    Cannon37,
+    Cannon57,
+};
+inline constexpr int kCalibres = 9;
+[[nodiscard]] const char* calibre_name(Calibre c) noexcept; // ".30", ".50", "20mm" ... "57mm"
 
 // Where a gun is: fixed, firing along the nose (the pilot's), or a gunner's position.
 enum class Mount : std::uint8_t { Fixed, Nose, Dorsal, Ventral };
@@ -154,7 +167,7 @@ struct PlaneType {
     float cruise_mph = 0.0f;  // bombers: the speed they raid at
     float size = 1.0f;        // how big a mark for rounds and rams, fighters 1
     float raid_top_ft = 0.0f; // bombers: the most height they raid at
-    float ceiling_ft = 0.0f;  // its own ceiling; 0: the game's (flight.ceiling_u)
+    float ceiling_ft = 0.0f;  // its real service ceiling (design/planes.md, Height); 0: the game's
     bool jet = false;         // constant thrust, and no propeller
     bool secret = false;      // outside the tree and the saved files, unlocked by a code
     PanelKind panel = PanelKind::PreWar;

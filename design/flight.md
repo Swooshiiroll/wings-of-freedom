@@ -38,7 +38,9 @@ shop, pilots, saving, other planes and eras, trucks and tanks, sound, gamepad, c
   fields still look isometric. One unit of ground is about one art pixel.
 - **Height:** 0 is the ground. It is drawn as the gap between a plane and its shadow, **0.4 px per
   u**, sized by depth (design/planes.md, Height).
-  - The ceiling is **30,000 ft (600 u) for every plane** (owner, 2026-11-26).
+  - The game's ceiling is **65,000 ft (1300 u)**, and **each plane's climb fades out at its own
+    real service ceiling** (owner, 2026-12-05, #259; design/planes.md, Height). It was 30,000 ft
+    for every plane (owner, 2026-11-26).
   - **Everything is sized by its depth** from your plane: full size at your height, down to a
     quarter for the ground from 30,000 ft, up to 1.5× above you. Planes change size in crisp
     eighth steps; the ground is drawn smooth (the one exception to pixel-perfect).
@@ -211,8 +213,11 @@ The simulation runs at a fixed **60 ticks per second**.
   - Every plane recovers with no power: low-speed drag never exceeds 80% of gravity's pull along
     the stalled nose, so it falls, picks up speed and flies again (fix, 2026-11-29). Let go after
     recovering and you don't stall again.
-- **Ceiling:** above **30,000 ft (600 u)** the plane can't climb any further, and the nose is
-  pushed back to level.
+- **Ceiling:** each plane has its own, its real service ceiling, never above the game's
+  **65,000 ft (1300 u)** (#259). From 80% of it (`flight.climb_fade_from`) a climb gains less and
+  less height, so a climb never quite reaches it: a plane held nose-up there bleeds speed toward
+  a stall (owner, 2026-12-05). A plane placed at its ceiling can't climb, and the nose is pushed
+  back to level (design/planes.md, Height).
 - **A run starts** in the air near the middle of the south edge, heading north at **160 u**
   (8,000 ft; owner, 2026-11-27) and **110 u/s**, with **80%** throttle.
 - **The ground:** touching it is a crash, and the run ends.
@@ -281,8 +286,8 @@ forgiving|strict|auto` sets it for one run).
 
 ### Bombs
 
-- **Each plane carries its real bombs** (`planes.md`): the P-26A **2 × 100 lb**, the He 51
-  **6 × 10 kg**. The blast scales with the bomb's weight (a 100 lb bomb is the 20 u / 40 damage
+- **Each plane carries its real bombs** (`planes.md`): the P-26A **2 × 100 lb**, the P-12E
+  **2 × 122 lb**; the He 51B none from the factory (its 6 × 10 kg were the C-1's; owner, 2026-12-06). The blast scales with the bomb's weight (a 100 lb bomb is the 20 u / 40 damage
   below).
 - Each bomb falls from the plane's height and carries its speed, under g. From 120 u at 150 u/s,
   a bomb lands about 245 u ahead.
@@ -663,7 +668,8 @@ from the same sides and in the same count, taking one of the 6 places.
 - **The cockpit dashboard** (owner, 2026-11-27): an instrument panel across the bottom, with every
   gauge and warning. See `dashboard.md`.
 - **Height and speed** read in the nation's units on the gauges:
-  - Height at **50 ft per u**; the ceiling reads 30,000 ft. The simulation itself works in u.
+  - Height at **50 ft per u**; the game's ceiling reads 65,000 ft (#259). The simulation itself
+    works in u.
   - Speed as **real mph**, at **1.56 mph per u/s** (`planes.md`'s scale): the P-26A's top level
     speed reads its real 234 mph, the He 51's 205 mph.
 - **Radar / minimap:** nearby enemy planes, flak guns, and an arrow toward the base (south), for
@@ -690,7 +696,8 @@ from the same sides and in the same count, taking one of the 6 places.
     one; reset to defaults. Esc and F1-F12 are reserved.
   - Menus take arrows (or W/S), Enter and Esc, and the mouse. The title and plane screens (`menus.md`) work
     the same way.
-  - Choices are saved in `settings.txt` next to the game, which the updater keeps.
+  - Choices are saved in `settings.txt` in the game directory (`saves.md`), shared by every
+    installed version; one beside the game from before is copied in once.
 - **Training** (`training.md`): from the title, to a practice range with nothing at stake.
 - **Before a run**, the title leads to the **plane screen** (`menus.md`), where you choose your
   nation and your plane (`aircraft_tree.md`). The enemy comes from the other side (owner, 2026-11-26;
@@ -804,13 +811,15 @@ input commands, so tests can replay scripted flights.
 **Unit tests** (core only):
 - **Real planes:** each plane's worked-out flight hits its scaled top speed, best climb and stall
   (within 3%), and its turn rate; guns fire at their real rates with their real ammo; damage
-  follows calibre; a twin loses half its power with one engine; the ceiling is 30,000 ft.
+  follows calibre; a twin loses half its power with one engine; each plane's ceiling is its own
+  real one, never above the game's 65,000 ft (#259; it was 30,000 ft for every plane).
 - **Flight:**
   - climbing loses speed and diving gains it, up to the dive limit;
   - stall below 55 u/s drops the nose;
-  - the ceiling holds;
-  - a fighter takes about 2 minutes from the deck to 30,000 ft, a bomber longer;
-  - sizes by depth: a quarter for the ground from the top, up to 1.5x above.
+  - the ceiling holds, and a climb fades out from 80% of a plane's ceiling (#259);
+  - a fighter climbs 30,000 ft in about 2 minutes, a bomber longer;
+  - sizes by depth: a quarter for the ground from 30,000 ft and a tenth from 65,000 ft, up to
+    1.5x above.
 - **Fuel:**
   - burn follows the throttle;
   - an empty tank glides, hands off, without stalling;
