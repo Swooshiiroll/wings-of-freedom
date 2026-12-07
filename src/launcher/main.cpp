@@ -861,7 +861,7 @@ int main(int argc, char** argv) {
     const char* base = SDL_GetBasePath();
     const std::string icons = std::string(base != nullptr ? base : "") + "assets/icon/";
     set_window_icon(window, icons);
-    SDL_Texture* icon = load_icon(renderer, icons + "icon-16.png");
+    SDL_Texture* icon = load_icon(renderer, icons + "icon-32.png");
     if (launcher && launcher->state.fullscreen && opts.shot == nullptr) {
         SDL_SetWindowFullscreen(window, true);
     }

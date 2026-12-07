@@ -33,13 +33,13 @@ void draw_header(SDL_Renderer* r, const LauncherScreen& s, SDL_Texture* icon,
                  const LauncherLayout& l, float w) {
     float title_x = l.margin;
     if (icon != nullptr) {
-        const SDL_FRect at{l.margin, 6.0f, 16.0f, 16.0f};
+        const SDL_FRect at{l.margin, l.icon_y, l.icon_size, l.icon_size};
         SDL_RenderTexture(r, icon, nullptr, &at);
-        title_x += 22.0f;
+        title_x += l.icon_size + 8.0f;
     }
-    centred(r, title_x, width_of("WINGS OF FREEDOM") * 2.0f, 6.0f, "WINGS OF FREEDOM", kTitle,
+    centred(r, title_x, width_of("WINGS OF FREEDOM") * 2.0f, l.title_y, "WINGS OF FREEDOM", kTitle,
             2.0f);
-    text_right(r, w - l.margin, 10.0f, "LAUNCHER " + s.launcher_version, kDim);
+    text_right(r, w - l.margin, l.title_y + 4.0f, "LAUNCHER " + s.launcher_version, kDim);
 }
 
 void draw_banner(SDL_Renderer* r, const LauncherScreen& s, const LauncherLayout& l, float w) {
@@ -50,7 +50,8 @@ void draw_banner(SDL_Renderer* r, const LauncherScreen& s, const LauncherLayout&
         }
         return;
     }
-    const bool focused = s.focus == LauncherFocus::Banner && s.mode == LauncherMode::Main;
+    const bool focused =
+        !s.unlit && s.focus == LauncherFocus::Banner && s.mode == LauncherMode::Main;
     fill(r, box, {90, 70, 30, 255});
     frame(r, box, kTitle);
     text(r, box.x + 6.0f, box.y + 5.0f,
@@ -181,23 +182,24 @@ void draw_notes(SDL_Renderer* r, const LauncherScreen& s, const LauncherLayout& 
 }
 
 void draw_buttons(SDL_Renderer* r, const LauncherScreen& s, const LauncherLayout& l, float w) {
-    const bool focused = s.focus == LauncherFocus::Buttons && s.mode == LauncherMode::Main;
+    const bool focused =
+        !s.unlit && s.focus == LauncherFocus::Buttons && s.mode == LauncherMode::Main;
     constexpr std::array<const char*, 3> kLabels = {"INSTALL", "DELETE", "SAVES"};
     for (int b = 0; b < 3; ++b) {
         const float x = l.margin + static_cast<float>(b) * (l.button_w + l.button_gap);
         button(r, {x, l.buttons_y, l.button_w, l.button_h}, kLabels[static_cast<std::size_t>(b)],
                focused && s.button == b, launcher_button_enabled(s, b));
     }
-    // Play: bigger, on the right, gold so it reads as the main thing to do.
+    // Play, labelled LAUNCH (#278): bigger, on the right, gold so it reads as the main thing to do.
     const SDL_FRect play{w - l.margin - l.play_w, l.buttons_y, l.play_w, l.button_h};
     if (!launcher_button_enabled(s, kLauncherPlay)) {
-        button(r, play, "PLAY", false, false);
+        button(r, play, "LAUNCH", false, false);
         return;
     }
     const bool play_lit = focused && s.button == kLauncherPlay;
     fill(r, play, play_lit ? SDL_Color{255, 220, 120, 110} : SDL_Color{255, 220, 120, 50});
     frame(r, play, kTitle);
-    centred(r, play.x, play.w, play.y + 5.0f, "PLAY " + s.play, kTitle);
+    centred(r, play.x, play.w, play.y + 5.0f, "LAUNCH " + s.play, kTitle);
 }
 
 // The Saves page: the slots' backups, full width, with Restore and Back.
@@ -245,10 +247,11 @@ void draw_saves(SDL_Renderer* r, const LauncherScreen& s, const LauncherLayout& 
              kWarn);
     }
     const bool restore = !s.backups.empty();
+    const bool lit = !s.unlit && s.mode == LauncherMode::Saves;
     button(r, {l.margin, l.buttons_y, l.button_w, l.button_h}, "RESTORE",
-           restore && s.saves_button == kSavesRestore && s.mode == LauncherMode::Saves, restore);
+           lit && restore && s.saves_button == kSavesRestore, restore);
     button(r, {l.margin + l.button_w + l.button_gap, l.buttons_y, l.button_w, l.button_h}, "BACK",
-           s.saves_button == kSavesBack && s.mode == LauncherMode::Saves, true);
+           lit && s.saves_button == kSavesBack, true);
 }
 
 // A dialog over the screen: its lines, then one or two buttons.
@@ -319,11 +322,13 @@ void draw_dialog(SDL_Renderer* r, const LauncherScreen& s, const LauncherLayout&
         centred(r, box.x, box.w, box.y + 44.0f, s.busy_detail, kDim);
     }
     if (second.empty()) {
-        button(r, {l.choice_mid, l.choice_y, l.choice_w, l.choice_h}, first, true, true);
+        button(r, {l.choice_mid, l.choice_y, l.choice_w, l.choice_h}, first, !s.unlit, true);
         return;
     }
-    button(r, {l.choice_x0, l.choice_y, l.choice_w, l.choice_h}, first, s.choice == 0, true);
-    button(r, {l.choice_x1, l.choice_y, l.choice_w, l.choice_h}, second, s.choice == 1, true);
+    button(r, {l.choice_x0, l.choice_y, l.choice_w, l.choice_h}, first, !s.unlit && s.choice == 0,
+           true);
+    button(r, {l.choice_x1, l.choice_y, l.choice_w, l.choice_h}, second, !s.unlit && s.choice == 1,
+           true);
 }
 
 } // namespace

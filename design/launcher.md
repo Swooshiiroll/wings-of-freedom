@@ -105,6 +105,9 @@ Wings of Freedom/
   installer.
 - **Plain dark background with the game's app icon** (owner), like the title screen. A picture
   of the launcher is made for the owner's approval before the rest of it is built.
+- **The header's icon is the 32 x 32 one** (owner, #278; the splash's), with the title centred
+  beside it.
+- **The Play button reads "LAUNCH v0.1.0"** (owner, #278). This doc still calls it Play.
 
 Proposed layout, to be drawn as that picture:
 
@@ -120,7 +123,7 @@ Proposed layout, to be drawn as that picture:
 |                        | ...                                 |
 | [x] SHOW TEST BUILDS   |                                     |
 +------------------------+-------------------------------------+
-| [ INSTALL ]  [ DELETE ]  [ SAVES ]          [  PLAY v0.1.0  ] |
+| [ INSTALL ]  [ DELETE ]  [ SAVES ]          [ LAUNCH v0.1.0 ] |
 +--------------------------------------------------------------+
 ```
 
@@ -264,6 +267,11 @@ support (step 4, matched to `controller.md` then):
 | Show test builds | T | click the box | Y |
 | Play | Enter on Play | click | Start |
 | Fullscreen | F11 | | |
+
+**The mouse lights only the button it's over** (owner, #278). Once it moves off every button,
+none is lit until it's over one again or a key is pressed, which shows the keys' place again. This
+covers the bottom buttons, the banner's, a dialog's and the Saves page's. The lit version in the
+list is the selection, so it stays lit.
 
 ## Installers (step 3)
 
