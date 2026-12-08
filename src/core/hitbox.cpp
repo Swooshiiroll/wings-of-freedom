@@ -223,4 +223,53 @@ std::optional<PlaneHit> plane_hit(const Body& b, const WeaponParams& p, float x0
     return hit;
 }
 
+std::optional<HitSpot> plane_touch(const Body& b, const WeaponParams& p, float x0, float y0,
+                                   float x1, float y1) noexcept {
+    const PlaneType& type = plane_type(b.type);
+    const WingShape& wings = wing_shape(type.model);
+    const BodyShape& body = body_shape(type.model);
+    const float h = b.heading_deg * std::numbers::pi_v<float> / 180.0f;
+    const float s = std::sin(h);
+    const float c = std::cos(h);
+    const auto u_of = [&](float x, float y) { return (x - b.x) * c - (y - b.y) * s; };
+    const auto v_of = [&](float x, float y) { return (x - b.x) * s + (y - b.y) * c; };
+    const float u0 = u_of(x0, y0);
+    const float v0 = v_of(x0, y0);
+    const float u1 = u_of(x1, y1);
+    const float v1 = v_of(x1, y1);
+    const std::optional<float> in_body =
+        enters(u0, v0, u1, v1, -p.body_half_u, p.body_half_u, body.rear, body.nose);
+    const bool left = b.damage.left_wing > 0.0f;
+    const bool right = b.damage.right_wing > 0.0f;
+    std::optional<float> in_wings;
+    if (left || right) {
+        in_wings = enters(u0, v0, u1, v1, left ? -wings.span : 0.0f, right ? wings.span : 0.0f,
+                          wings.back, wings.front);
+    }
+    if (!in_body && !in_wings) {
+        return std::nullopt;
+    }
+    // Out on a wing first: that wing, or the engine on it (a twin's).
+    if (in_wings && (!in_body || *in_wings < *in_body)) {
+        const float u = u0 + (u1 - u0) * *in_wings;
+        const float out = std::abs(u);
+        if (out > p.body_half_u) {
+            const bool engine =
+                wings.engine_out > 0.0f && out >= wings.engine_in && out <= wings.engine_out;
+            return HitSpot{engine ? Zone::Engine : Zone::Wing, u > 0.0f};
+        }
+    }
+    // The body first: what's there along it.
+    const float t = in_body ? *in_body : *in_wings;
+    const float u = u0 + (u1 - u0) * t;
+    const float v = v0 + (v1 - v0) * t;
+    // In through the nose's face (the spinner is ahead of the engine itself): the nose, or a
+    // twin's body if its engines are out on the wings; through the tail's face, the tail.
+    constexpr float kFace = 1e-3f;
+    const Zone zone = v >= body.nose - kFace && !body.engine.empty() ? Zone::Nose
+                      : v <= body.rear + kFace                       ? Zone::Rear
+                                                                     : zone_at(body, v);
+    return HitSpot{zone, zone == Zone::Nose && type.engines > 1 && u > 0.0f};
+}
+
 } // namespace wof

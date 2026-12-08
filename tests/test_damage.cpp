@@ -11,6 +11,8 @@
 
 #include "core/fire.hpp"
 #include "core/flight.hpp"
+#include "core/score.hpp"
+#include "core/tuning.hpp"
 #include "core/waves.hpp"
 #include "core/world.hpp"
 
@@ -565,7 +567,7 @@ TEST_CASE("Your own low bomb takes about 20 from you") {
     CHECK(before - everything(w.bodies[0]) == doctest::Approx(20.0f).epsilon(0.15));
 }
 
-TEST_CASE("Collisions: the weaker plane is destroyed, the other takes what it had left") {
+TEST_CASE("Collisions: the weaker plane breaks and falls, the other takes what it had left") {
     const Rules r;
     World w = with_plane(r, 100.0f);
     Body other = w.bodies[0];
@@ -578,8 +580,14 @@ TEST_CASE("Collisions: the weaker plane is destroyed, the other takes what it ha
     other.damage.tail = 20.0f; // 60 in all
     w.bodies.push_back(other);
     collide(w, r);
-    CHECK(w.bodies[1].outcome == Outcome::ShotDown);
+    // It no longer vanishes: it loses the part nearest you (its left wing, you being west of it)
+    // and spins down (#239).
+    CHECK(w.bodies[1].outcome == Outcome::Flying);
+    CHECK(w.bodies[1].damage.going_down);
+    CHECK(w.bodies[1].damage.fall == Fall::Wing);
+    CHECK(w.bodies[1].damage.left_wing == doctest::Approx(0.0f));
     CHECK(w.bodies[0].outcome == Outcome::Flying);
+    CHECK_FALSE(w.bodies[0].damage.going_down);
     CHECK(total_hp(w.bodies[0]) == doctest::Approx(210.0f - 60.0f));
     CHECK(w.bodies[0].damage.engine == doctest::Approx(28.0f)); // 12 on each part
     REQUIRE(w.events.size() == 1u);
@@ -587,14 +595,16 @@ TEST_CASE("Collisions: the weaker plane is destroyed, the other takes what it ha
     CHECK(w.events[0].who == 1);
 }
 
-TEST_CASE("Equal planes destroy each other; planes apart in height or across don't touch") {
+TEST_CASE("Equal planes break each other; planes apart in height or across don't touch") {
     const Rules r;
     World same = with_plane(r, 100.0f);
     same.bodies.push_back(same.bodies[0]);
     same.bodies[1].x += 3.0f;
     collide(same, r);
-    CHECK(same.bodies[0].outcome == Outcome::ShotDown);
-    CHECK(same.bodies[1].outcome == Outcome::ShotDown);
+    CHECK(same.bodies[0].damage.going_down);
+    CHECK(same.bodies[1].damage.going_down);
+    CHECK(same.bodies[0].damage.right_wing == doctest::Approx(0.0f)); // each the wing nearest
+    CHECK(same.bodies[1].damage.left_wing == doctest::Approx(0.0f));
 
     World high = with_plane(r, 100.0f);
     high.bodies.push_back(high.bodies[0]);
@@ -621,14 +631,14 @@ TEST_CASE("With your collisions off, nothing collides with you, but enemies stil
     collide(w, r);
     CHECK(w.bodies[0].outcome == Outcome::Flying);
     CHECK(total_hp(w.bodies[0]) == doctest::Approx(210.0f));
-    CHECK(w.bodies[1].outcome == Outcome::ShotDown);
-    CHECK(w.bodies[2].outcome == Outcome::ShotDown);
+    CHECK(w.bodies[1].damage.going_down);
+    CHECK(w.bodies[2].damage.going_down);
     REQUIRE(w.events.size() == 1u);
     // Switched back on, an enemy on you hits again.
     r.player_collisions = true;
     w.bodies[1] = w.bodies[0];
     collide(w, r);
-    CHECK(w.bodies[0].outcome == Outcome::ShotDown);
+    CHECK(w.bodies[0].damage.going_down);
 }
 
 TEST_CASE("Repair mends everything and restarts the engine if there's fuel") {
@@ -822,8 +832,10 @@ TEST_CASE("A collision you survive, which then takes your tail off, reads COLLIS
     collide(w, r);
     const Body& you = w.bodies[0];
     const Body& them = w.bodies[1];
-    CHECK(them.outcome == Outcome::ShotDown);
-    CHECK(std::string(loss_report(them)) == "COLLISION");
+    CHECK(them.damage.going_down); // it breaks and falls (#239)
+    Body them_down = them;
+    them_down.outcome = Outcome::ShotDown;
+    CHECK(std::string(loss_report(them_down)) == "COLLISION");
     REQUIRE(you.damage.going_down);
     CHECK(you.damage.fall == Fall::Tail); // it still tumbles as a lost tail does
     CHECK(std::string(downed_by(you)) == "COLLISION");
@@ -869,8 +881,10 @@ TEST_CASE("A plane already falling keeps its first cause when it hits another") 
     REQUIRE(other.damage.going_down);
     w.bodies.push_back(other);
     collide(w, r);
-    REQUIRE(w.bodies[1].outcome == Outcome::ShotDown);
-    CHECK(loss_report(w.bodies[1]) == "LEFT WING CUT OFF");
+    REQUIRE(w.bodies[1].damage.going_down);
+    Body down = w.bodies[1];
+    down.outcome = Outcome::ShotDown;
+    CHECK(loss_report(down) == "LEFT WING CUT OFF");
 }
 
 TEST_CASE("The leak share is the fuel really leaking, against the worst an unsealed tank has") {
@@ -936,4 +950,123 @@ TEST_CASE("A lost wing takes its engine, and that engine's fire, with it (#246)"
     const DamageParams& fd = plane_of(r, f).damage;
     apply_hit(f, Part::RightWing, 1000.0f, fd);
     CHECK(f.damage.engine == doctest::Approx(fd.engine_hp));
+}
+
+// Crash sites C (#239, design/crash_sites.md, Mid-air collisions).
+
+TEST_CASE("A collision's nearest part: the nose ahead, the tail astern, the wing beside") {
+    const Rules r;
+    World w = with_plane(r, 100.0f); // a P-26A flying north
+    const Body& me = w.bodies[0];
+    const auto from = [&](float dx, float dy) {
+        Body other = me;
+        other.x += dx;
+        other.y += dy;
+        return collision_part(me, other, r);
+    };
+    CHECK(from(0.0f, 6.0f) == Part::Engine); // its engine is in the nose
+    CHECK(from(0.0f, -6.0f) == Part::Tail);
+    CHECK(from(6.0f, 0.0f) == Part::RightWing);
+    CHECK(from(-6.0f, 0.0f) == Part::LeftWing);
+    CHECK(from(0.0f, 0.0f) == Part::Fuselage); // right on top: its middle
+    // A twin's nose has no engine in it (its engines are out on the wings): it's the body.
+    World twin_w;
+    twin_w.bodies.push_back(new_plane(r, PlaneId::Bf110C, 1440.0f, 2400.0f, 0.0f));
+    Body ahead = twin_w.bodies[0];
+    ahead.y += 9.0f;
+    CHECK(collision_part(twin_w.bodies[0], ahead, r) == Part::Fuselage);
+}
+
+TEST_CASE("A broken part falls by its rule; an engine only keeps the glide rules") {
+    const Rules r;
+    const DamageParams& d = plane_of(r, new_plane(r, PlaneId::P26A, 0.0f, 0.0f, 0.0f)).damage;
+    const auto broken = [&](Part p, PlaneId type = PlaneId::P26A) {
+        Body b = new_plane(r, type, 1440.0f, 2400.0f, 0.0f);
+        break_part(b, p, plane_of(r, b).damage);
+        return b;
+    };
+    CHECK(broken(Part::LeftWing).damage.fall == Fall::Wing);
+    CHECK(broken(Part::RightWing).damage.fall == Fall::Wing);
+    CHECK(broken(Part::Tail).damage.fall == Fall::Tail);
+    // The body breaks behind the wing and the tail goes: the tail flip.
+    const Body body = broken(Part::Fuselage);
+    CHECK(body.damage.fall == Fall::Tail);
+    CHECK(body.damage.tail == doctest::Approx(0.0f));
+    const Body pilot = broken(Part::Cockpit);
+    CHECK(pilot.damage.fall == Fall::Pilot);
+    CHECK(pilot.damage.cause == Outcome::PilotKilled);
+    CHECK(pilot.damage.wounds == d.pilot_wounds);
+    // The engine only: it stops, and nothing else breaks. Yours glides; an enemy with no engine
+    // left falls nose first (start_engine_fall, each tick); a twin with one engine left flies on.
+    const Body engine = broken(Part::Engine);
+    CHECK_FALSE(engine.engine_on);
+    CHECK_FALSE(engine.damage.going_down);
+    Body enemy = engine;
+    start_engine_fall(enemy);
+    CHECK(enemy.damage.fall == Fall::Engine);
+    const Body twin = broken(Part::Engine, PlaneId::Bf110C);
+    CHECK(twin.engine_on);
+    CHECK_FALSE(twin.damage.going_down);
+    CHECK(twin.damage.engine == doctest::Approx(0.0f));
+}
+
+TEST_CASE("A pair collides once while it overlaps, and afresh once apart") {
+    const Rules r;
+    World w = with_plane(r, 100.0f);
+    Body other = w.bodies[0];
+    other.x += 5.0f;
+    other.damage.engine = 25.0f; // weaker: it breaks
+    w.bodies.push_back(other);
+    collide(w, r);
+    const float after_one = total_hp(w.bodies[0]);
+    collide(w, r); // still overlapping: the same collision
+    collide(w, r);
+    CHECK(total_hp(w.bodies[0]) == doctest::Approx(after_one));
+    std::size_t collisions = 0;
+    for (const Event& e : w.events) {
+        collisions += e.kind == EventKind::Collision ? 1u : 0u;
+    }
+    CHECK(collisions == 1u);
+    CHECK(w.bodies[0].touching == 1);
+    CHECK(w.bodies[1].touching == 0);
+    // Apart, then back together: a new collision.
+    w.bodies[1].x += 50.0f;
+    collide(w, r);
+    CHECK(w.bodies[0].touching == -1);
+    CHECK(w.bodies[1].touching == -1);
+}
+
+TEST_CASE("An enemy broken in a collision falls, crashes and counts as one kill") {
+    const Rules r;
+    World w = with_plane(r, 100.0f);
+    Body enemy = w.bodies[0];
+    enemy.x += 5.0f;
+    enemy.damage.engine = 25.0f; // weaker than you
+    w.bodies.push_back(enemy);
+    w.pilots.push_back(new_pilot(1, Style::Turn, Skill{}, w.rng));
+    const InputCommand level{};
+    for (int i = 0; i < 30 * kTicksPerSecond && w.bodies[1].outcome == Outcome::Flying; ++i) {
+        step(w, std::vector<InputCommand>{level, level}, r);
+    }
+    CHECK(w.bodies[1].outcome != Outcome::Flying); // it fell all the way down
+    CHECK(w.waves.kills == 1);
+}
+
+TEST_CASE("The death screen waits after a crash of yours, not after leaving or getting home") {
+    Body b;
+    b.outcome = Outcome::Flying;
+    CHECK_FALSE(death_screen_due(b, 10.0f, 1.5f)); // still flying
+    for (const Outcome crash : {Outcome::Crashed, Outcome::ShotDown, Outcome::PilotKilled}) {
+        b.outcome = crash;
+        CHECK(death_screen_waits(b));
+        CHECK_FALSE(death_screen_due(b, 0.0f, 1.5f));
+        CHECK_FALSE(death_screen_due(b, 1.4f, 1.5f));
+        CHECK(death_screen_due(b, 1.5f, 1.5f));
+    }
+    for (const Outcome gone : {Outcome::LeftArea, Outcome::ReturnedHome}) {
+        b.outcome = gone;
+        CHECK_FALSE(death_screen_waits(b));
+        CHECK(death_screen_due(b, 0.0f, 1.5f));
+    }
+    CHECK(LookParams{}.death_wait_s == doctest::Approx(1.5f));
 }

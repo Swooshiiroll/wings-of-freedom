@@ -123,12 +123,89 @@ void spread(Body& b, float damage, const DamageParams& d) noexcept {
     }
 }
 
-void destroy(Body& b) noexcept {
-    b.outcome = Outcome::ShotDown;
-    b.engine_on = false;
+} // namespace
+
+Part collision_part(const Body& b, const Body& other, const Rules& rules) noexcept {
+    const DamageParams& d = plane_of(rules, b).damage;
+    // Its nose is along (s, c); the other plane is ahead of it or astern.
+    const float h = b.heading_deg * std::numbers::pi_v<float> / 180.0f;
+    const float dx = other.x - b.x;
+    const float dy = other.y - b.y;
+    const bool ahead = dx * std::sin(h) + dy * std::cos(h) >= 0.0f;
+    // What's in the nose: the engine, or on a twin with its engines out on the wings, the body.
+    const bool outboard = b.damage.engines > 1 && !d.engines_inboard;
+    const auto nose = [&](bool right) {
+        return outboard ? Part::Fuselage
+                        : (right && b.damage.engines > 1 ? Part::Engine2 : Part::Engine);
+    };
+    const float across = std::hypot(dx, dy);
+    if (across < 1e-3f) {
+        return Part::Fuselage; // right on top of it: its middle, so it breaks behind the wing
+    }
+    // From well outside this plane on the other's side, in through its middle and out the far side:
+    // the first of its hit zones the line touches is the part nearest the other plane. (The other's
+    // middle may already be over a wingtip, so the line starts beyond the widest plane.)
+    constexpr float kOutside = 60.0f; // u: past any plane's half-span
+    const float ux = dx / across;
+    const float uy = dy / across;
+    const std::optional<HitSpot> hit =
+        plane_touch(b, rules.weapon, b.x + ux * kOutside, b.y + uy * kOutside, b.x - ux * kOutside,
+                    b.y - uy * kOutside);
+    if (!hit) {
+        // Clear of its zones (a wing already gone, say): by where the other plane is.
+        const float side = dx * std::cos(h) - dy * std::sin(h); // + to its right
+        if (std::abs(side) > across * 0.7071f) {
+            return side > 0.0f ? Part::RightWing : Part::LeftWing;
+        }
+        return ahead ? nose(side > 0.0f) : Part::Tail;
+    }
+    const HitSpot s = *hit;
+    switch (s.zone) {
+    case Zone::Wing:
+        return s.right ? Part::RightWing : Part::LeftWing;
+    case Zone::Engine:
+        return s.right && b.damage.engines > 1 ? Part::Engine2 : Part::Engine;
+    case Zone::Nose:
+        return nose(s.right);
+    case Zone::Cockpit:
+        return Part::Cockpit;
+    case Zone::Middle:
+        return Part::Fuselage;
+    case Zone::Rear:
+        return Part::Tail;
+    case Zone::Body:
+        break;
+    }
+    return ahead ? nose(false) : Part::Tail;
 }
 
-} // namespace
+void break_part(Body& b, Part p, const DamageParams& d) noexcept {
+    const Damage& m = b.damage;
+    switch (p) {
+    case Part::LeftWing:
+        apply_hit(b, p, m.left_wing + 1.0f, d);
+        break;
+    case Part::RightWing:
+        apply_hit(b, p, m.right_wing + 1.0f, d);
+        break;
+    case Part::Engine:
+        apply_hit(b, p, m.engine + 1.0f, d);
+        break;
+    case Part::Engine2:
+        apply_hit(b, p, m.engine2 + 1.0f, d);
+        break;
+    case Part::Cockpit:
+        apply_hit(b, p, d.wound_damage * static_cast<float>(d.pilot_wounds) + 1.0f, d);
+        break;
+    case Part::Fuselage: // it breaks behind the wing and the tail goes
+    case Part::Tail:
+    case Part::NoseGunner:
+    case Part::DorsalGunner:
+    case Part::VentralGunner:
+        apply_hit(b, Part::Tail, m.tail + 1.0f, d);
+        break;
+    }
+}
 
 void collide(World& w, const Rules& rules) {
     const DamageParams& d = rules.damage; // the shared collision numbers
@@ -142,14 +219,24 @@ void collide(World& w, const Rules& rules) {
             const float across = std::hypot(a.x - b.x, a.y - b.y);
             const float reach =
                 d.collision_radius_u * (plane_type(a.type).size + plane_type(b.type).size);
+            const int ia = static_cast<int>(i);
+            const int jb = static_cast<int>(j);
             if (across >= reach || std::abs(a.z - b.z) > d.collision_height_u) {
+                // Apart again: they could collide afresh.
+                if (a.touching == jb) {
+                    a.touching = -1;
+                }
+                if (b.touching == ia) {
+                    b.touching = -1;
+                }
                 continue;
+            }
+            if (a.touching == jb || b.touching == ia) {
+                continue; // the collision they've had, still overlapping
             }
             // Who can run into whom at all is the pilots' rule too (core/ai), so they evade
             // exactly what can hit them: not your escort and you or itself, nothing training keeps
             // unhurt, and with Mid-air collisions off nothing with a player (design/base.md).
-            const int ia = static_cast<int>(i);
-            const int jb = static_cast<int>(j);
             if (!can_collide(w, rules, ia, jb)) {
                 continue;
             }
@@ -172,22 +259,28 @@ void collide(World& w, const Rules& rules) {
             const bool ran_b = b.engine_on;
             const bool fell_a = a.damage.going_down;
             const bool fell_b = b.damage.going_down;
-            // The weaker plane is destroyed; the other takes what the weaker one had left.
+            // The weaker plane breaks: it loses the part nearest the other plane and falls by that
+            // part's rule (design/crash_sites.md, Mid-air collisions); the other takes what the
+            // weaker one had left. Equal totals break both.
             const float ta = total_hp(a);
             const float tb = total_hp(b);
+            const Part pa = collision_part(a, b, rules);
+            const Part pb = collision_part(b, a, rules);
             int destroyed = -1;
             if (ta < tb) {
-                destroy(a);
+                break_part(a, pa, plane_of(rules, a).damage);
                 spread(b, ta, plane_of(rules, b).damage);
                 destroyed = static_cast<int>(i);
             } else if (tb < ta) {
-                destroy(b);
+                break_part(b, pb, plane_of(rules, b).damage);
                 spread(a, tb, plane_of(rules, a).damage);
                 destroyed = static_cast<int>(j);
             } else {
-                destroy(a);
-                destroy(b);
+                break_part(a, pa, plane_of(rules, a).damage);
+                break_part(b, pb, plane_of(rules, b).damage);
             }
+            a.touching = jb;
+            b.touching = ia;
             blame_collision(a, ran_a, fell_a);
             blame_collision(b, ran_b, fell_b);
             w.events.push_back(

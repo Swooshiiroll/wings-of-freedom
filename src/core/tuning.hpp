@@ -33,6 +33,9 @@ struct LookParams {
     // Their fire, charring and smoke column (look.wreck_fire_s, wreck_dying_s, wreck_smoke_s,
     // wreck_smoke_late_share, wreck_smoke_lower_s; core/wreck_fx.hpp's constants by default).
     WreckFxParams wreck_fx;
+    // After a crash of yours the death screen waits this long, the battle going on, so you see your
+    // plane burning on the ground (design/crash_sites.md, Your crash and the death screen).
+    float death_wait_s = 1.5f;
 
     friend constexpr bool operator==(const LookParams&, const LookParams&) = default;
 };
@@ -97,7 +100,8 @@ struct Tuning {
 // look.wreck_shallow_deg split the three looks; look.scorch_fade_s is gone. 40 (#238): crash sites
 // B: the wreck's fire, charring and smoke (look.wreck_fire_s, wreck_dying_s, wreck_smoke_s,
 // wreck_smoke_late_share, wreck_smoke_lower_s).
-inline constexpr int kTuningFormat = 40;
+// 41 (#239): the death screen waits look.death_wait_s after a crash of yours.
+inline constexpr int kTuningFormat = 41;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.

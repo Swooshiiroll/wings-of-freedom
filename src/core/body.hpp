@@ -168,6 +168,9 @@ struct Body {
     Outcome outcome = Outcome::Flying;
     bool unhurt = false;  // training: hits count but do no harm, and nothing collides with it
     bool endless = false; // training: its ammunition, bombs and fuel never run out
+    // The plane it last collided with (its body index), while the two still overlap: a broken
+    // plane flies on, falling, so the same collision isn't counted again each tick (#239).
+    int touching = -1;
     Loadout loadout;
     Damage damage;
 

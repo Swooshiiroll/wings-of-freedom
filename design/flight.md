@@ -449,9 +449,11 @@ fuselage 30%.
     and then: it loses the part nearest the other plane and falls by that part's rule, then
     crashes (`crash_sites.md`, owner 2026-12-03; before, it blew up in the air and vanished).
     The pilot isn't counted, since pilot hits aren't HP.
-  - The other takes damage equal to the destroyed plane's remaining total, spread evenly over its
+  - The other takes damage equal to the broken plane's remaining total, spread evenly over its
     five parts.
-  - If the totals are equal, both are destroyed.
+  - If the totals are equal, both are broken.
+  - A pair collides once while the two overlap (the broken one flies on, falling), and afresh only
+    once they've been apart (#239).
   - Practice drones don't collide.
 - **Mid-air collisions option** (owner, 2026-11-27; options menu, On by default): switched Off,
   nothing collides with your plane. Enemy planes can still collide with each other, and the ground

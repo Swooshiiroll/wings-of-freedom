@@ -2065,7 +2065,8 @@ int main(int argc, char** argv) {
         RunTally tally; // the run's, over every sortie
         game::Summary summary;
         bool run_ended = false;
-        bool at_base = false;     // landed: the battle waits under the base panel
+        float dying_s = 0.0f; // how long your plane has been down: the death screen waits (#239)
+        bool at_base = false; // landed: the battle waits under the base panel
         float own_blast_s = 0.0f; // how long "OWN BLAST" still shows
         float own_blast_damage = 0.0f;
         std::uint64_t runs = 0;
@@ -2143,6 +2144,7 @@ int main(int argc, char** argv) {
             score.earns = !plane_type(player_type).secret;
             tally = RunTally{};
             run_ended = false;
+            dying_s = 0.0f;
             at_base = false;
             if (training) {
                 range = Range{};
@@ -3196,7 +3198,17 @@ int main(int argc, char** argv) {
             InputCommand scripted;
             scripted.guns = opts.hold_fire;
             scripted.heavy = opts.hold_bomb;
-            for (int t = 0; t < ticks && world.bodies[0].outcome == Outcome::Flying; ++t) {
+            // After a crash of yours the battle goes on a moment before the death screen
+            // (look.death_wait_s), so you see your plane burning on the ground.
+            const auto stepping = [&]() {
+                return !run_ended &&
+                       (world.bodies[0].outcome == Outcome::Flying ||
+                        !death_screen_due(world.bodies[0], dying_s, tuning.look.death_wait_s));
+            };
+            for (int t = 0; t < ticks && stepping(); ++t) {
+                if (world.bodies[0].outcome != Outcome::Flying) {
+                    dying_s += kTickSeconds;
+                }
                 previous = world.bodies;
                 const InputCommand asked =
                     shot_mode ? scripted
@@ -3312,12 +3324,13 @@ int main(int argc, char** argv) {
                 if (!run_ended && !at_base && world.bodies[0].outcome != Outcome::Flying) {
                     if (got_home(world.bodies[0])) {
                         arrive();
-                    } else {
+                    } else if (death_screen_due(world.bodies[0], dying_s,
+                                                tuning.look.death_wait_s)) {
                         end_run();
                     }
                 }
             }
-            if (world.bodies[0].outcome != Outcome::Flying && !shot_mode && !held_still) {
+            if (!stepping() && !shot_mode && !held_still) {
                 // The run is over and the world waits, but the fire and smoke play out on the
                 // death screen. A menu, the base's too, holds them still (owner, 2026-12-04).
                 effects.tick(frame_s);

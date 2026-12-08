@@ -49,4 +49,11 @@ struct PlaneHit {
 [[nodiscard]] std::optional<PlaneHit> plane_hit(const Body& b, const WeaponParams& p, float x0,
                                                 float y0, float x1, float y1) noexcept;
 
+// Where the path first touches the plane, for a collision (design/crash_sites.md): unlike a round,
+// which passes a wing and is judged where it crosses the body, the nearest part is what the path
+// meets first: a wing (or the engine on it), or the body's nose, cockpit, middle or tail. A wing
+// already lost isn't there. Empty if it misses.
+[[nodiscard]] std::optional<HitSpot> plane_touch(const Body& b, const WeaponParams& p, float x0,
+                                                 float y0, float x1, float y1) noexcept;
+
 } // namespace wof
