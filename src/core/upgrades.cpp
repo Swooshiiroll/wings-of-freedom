@@ -351,6 +351,10 @@ void fit_guns(PlaneType& t, PlaneId plane) noexcept {
     case PlaneId::F22A:
     case PlaneId::Heyford:
     case PlaneId::Blenheim1:
+    // Germany's fighters of 1943-45 (#247): no fits yet, they come with the new fitting system.
+    case PlaneId::Bf109G6:
+    case PlaneId::Fw190A8:
+    case PlaneId::Fw190F8:
         break;
     }
 }
@@ -438,6 +442,10 @@ void fit_bombs(PlaneType& t, PlaneId plane) noexcept {
     case PlaneId::F22A:
     case PlaneId::Heyford:
     case PlaneId::Blenheim1:
+    // Germany's fighters of 1943-45 (#247): no fits yet, they come with the new fitting system.
+    case PlaneId::Bf109G6:
+    case PlaneId::Fw190A8:
+    case PlaneId::Fw190F8:
         break;
     }
 }

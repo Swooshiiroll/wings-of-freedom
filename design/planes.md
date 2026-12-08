@@ -377,6 +377,63 @@ Sources for this section (each plane's md has the full list):
 [B4] [IL-2 Sturmovik: Great Battles, Ju 87 D-3](https://il2sturmovik.com/museum/sturmoviks/ju-87-d-3/) (a game's figures: estimates only);
 [B5] [Wikipedia: MG 81](https://en.wikipedia.org/wiki/MG_81_machine_gun).
 
+### Germany's fighters of 1943-45, batch 1: the Bf 109G-6, Fw 190A-8 and Fw 190F-8 (#247)
+
+The owner approved them on 2026-12-07 (every Proposed figure in `design/planes/bf109g6.md`,
+`fw190a8.md` and `fw190f8.md`, and the picks below); each plane's research, sources and decisions
+are in its md. In the roster; not yet in the German line (the A-8 before the F-8, X7).
+
+| | Messerschmitt Bf 109G-6 (`bf109g6`) | Focke-Wulf Fw 190A-8 (`fw190a8`) | Focke-Wulf Fw 190F-8 (`fw190f8`) |
+|---|---|---|---|
+| Nation, role | Germany, fighter | Germany, fighter | Germany, attack plane flown as a fighter |
+| In service | 1943; the G-6 of late 1943, the DB 605A-1 cleared for 1.42 ata (G1) | 1944; with the raised boost every A-8 had from July 1944 (A1) | 1944; clean (F2) |
+| Top speed | 398 mph (640 km/h at 6.6 km) | 405 mph (652 km/h at 5.5 km) | 395 mph (est., clean) |
+| Climb | 3,350 ft/min (17.0 m/s) | 3,500 ft/min (est., at the raised boost) | 2,350 ft/min (est.) |
+| Stall | 80 mph (est., the E-3's method, with its factory flaps) | 110 mph (est., the A-3's measured 105 by the root of the weight) | 105 mph (measured on a series F-8, gear and flaps down) |
+| Full circle (real) | 22 s (est.) | 22 s (est.) | 24 s (est.) |
+| Endurance | 1.4 h (est.) | 2.1 h (est.) | 1.8 h (est.) |
+| Ceiling | 36,700 ft (11,200 m) | 33,800 ft (10.3 km) | 32,800 ft (10,000 m) |
+| Guns | 1 × MG 151/20 through the hub, 200 rounds, 700 rounds/min (est.); 2 × 13 mm MG 131, 300 each, 750 rounds/min (est.) | 2 × MG 131 (475 each), 2 × MG 151/20 in the roots (250 each), 2 × MG 151/20 outboard (140 each) | 2 × MG 131 (475 each), 2 × MG 151/20 in the roots (250 each) |
+| Bombs | none (an upgrade) | none (an upgrade) | 1 × SC 500 (500 kg, 1,102 lb), as the Ju 87D's (F3) |
+| Flaps | from the factory | from the factory | from the factory |
+| Colours | RLM 74 and 75 over 76, mottled sides; the whole nose and the rudder yellow, the MG 131 bulges camouflaged | RLM 74 and 75 over 76, patches of 75; the whole cowling and the rudder yellow | the A-8's; the 1944 Eastern Front marks: the cowling's underside yellow, a 40 cm yellow band ahead of the tailplane, yellow under the wingtips, Luftflotte 4's yellow V under the port wing |
+
+Their game values (from the scale):
+
+| | Bf 109G-6 | Fw 190A-8 | Fw 190F-8 |
+|---|---|---|---|
+| Top speed (u/s) | 255 | 260 | 253 |
+| Best climb (u/s) | 21.3 | 22.3 | 14.9 |
+| Stall (u/s) | 51 | 71 | 67 |
+| Turn rate at best turn speed | 73°/s | 73°/s | 67°/s |
+| Tank at full throttle | 373 s | 560 s | 480 s |
+| Ceiling (u) | 734 | 676 | 656 |
+
+- **Hit size 1.0 and fighter HP** (engine 40, each wing 40, fuselage 60, tail 30) for all three (X1).
+- **The guns:** the G-6's three, one gun an entry, the cannon on the middle line and the MG 131s at
+  ±0.27 u (traced); **the A-8's six in four entries,** as the A-3's: the MG 131 pair (1,500
+  rounds/min, 950 rounds) and the root MG 151/20 pair (1,400 rounds/min, 500 rounds) on the middle
+  line, `barrels` 2, each outer MG 151/20 alone at ±5.87 u (traced); the F-8's four, one gun an
+  entry at their traced places, the MG 131s at ±0.28 u and the MG 151/20s at ±2.33 u. The MG 131 is
+  the game's Heavy calibre (its readout, "13" for German planes, X4, is the main session's).
+- **The F-8 is an attack plane** (`attacker`), as the Ju 87D: as an enemy it makes for your base
+  and is worth a bomber's points.
+- **The models,** at exactly 1.3 ft per u, one fighter cell each: the G-6 25.0 × 22.55 u, the Bf
+  109F-4's airframe with the MG 131 bulges and the fixed tailwheel; the A-8 and F-8 26.5 × 22.4 u,
+  each from its own trace of the same drawing, the A-8 with the barrels of its four MG 151/20s and
+  the bulges over its main wheels, the F-8 with its ETC 501 and four ETC 50 racks (their places
+  across the span estimated, x ±5.6 and ±6.4 u). The game's red spinners.
+- **The paint** (owner, 2026-12-07, picked from the paint pictures,
+  `out/agents/plane/paint-<id>.png`), no national insignia: **the Bf 109G-6** and **the Fw 190A-8**
+  with Germany's 1940-42 marks in the game (row a), the whole nose or cowling and the rudder
+  yellow, the G-6's MG 131 bulges left in RLM 74 so they read against the yellow; **the Fw 190F-8**
+  with its own 1944 Eastern Front marks and Luftflotte 4's V (row b2): the cowling's lower
+  chamfer yellow, a yellow band 40 cm wide round the rear fuselage ahead of the tailplane, yellow
+  under the wingtips (from 11.7 u out), and the yellow V under the port wing, its arms 0.64 u
+  wide at 45 degrees and reaching over the leading edge onto the top for 0.6 m. Luftflotte 4's
+  yellow cowling band is left off (no source places it).
+- **No factory armour:** every plane buys its armour (owner, 2026-12-07), the G-6 and F-8 too.
+
 ### The US fighters of 1940-42 (#246)
 
 The owner approved them on 2026-12-04; each plane's research, sources and decisions are in
@@ -731,6 +788,9 @@ figures are the doc's too; in the other rows they are this file's list (Sources,
 | Messerschmitt Bf 109F-4 (`bf109f4`) | **38,060** (11,600 m) | 11,800 m (38,710 ft) [2]; 11,000 m (36,090 ft) [5]; 37,000 ft (the F-2) [6] | `planes/bf109f4.md` [1] (Messerschmitt, flown, 1941), [4] |
 | Focke-Wulf Fw 190A-3 (`fw190a3`) | **34,450** (10,500 m) | 32,800 ft de-rated, to 500 ft/min, a stricter mark [4]; 35,000 ft de-rated, 36,500 ft at full rating (est.) [5]; 34,775 ft [9]; 10,600 m (34,780 ft) [12] | `planes/fw190a3.md` [1] (Focke-Wulf, 1942) |
 | Junkers Ju 87D (`ju87d`) | **24,000** (7,300 m) | 7,320 m (24,020 ft) [4][5]; 7,000 m (22,970 ft) [6] (a game's figure) | `planes/ju87d.md` [1] |
+| Messerschmitt Bf 109G-6 (`bf109g6`) | **36,700** (11,200 m), approved 2026-12-07 | 11,500 m with MW 50 [2]; 11,130 m (G-6 trop) [6]; 12,000 m (the G-6/AS) [1][2][12] | `planes/bf109g6.md` [1] (GL/C-E 2, 1944) |
+| Focke-Wulf Fw 190A-8 (`fw190a8`) | **33,800** (10.3 km), approved 2026-12-07 | 9.95 km (32,640 ft) at 4,300 kg, 10.6 km (34,780 ft) at the raised boost [3]; 10,350 m [11] | `planes/fw190a8.md` [2] (RLM, 1944) |
+| Focke-Wulf Fw 190F-8 (`fw190f8`) | **32,800** (10,000 m), approved 2026-12-07 | 10,600 m (34,780 ft) [7]; 10,360 m (34,000 ft) [10]; 6,250 m with the full bomb load [9] | `planes/fw190f8.md` [8] (the F-3's practical ceiling) |
 | Hawker Fury I (`fury1`) | **28,000** | 29,200 ft in a trial [D] | `planes/fury1.md` [B][C][G] |
 | Gloster Gauntlet II (`gauntlet2`) | **33,500** | 33,497 ft [3]; 10,200 m [6] | `planes/gauntlet2.md` [1][2][4] |
 | Gloster Gladiator I (`gladiator1`) | **32,800** | 33,000 ft [3][5] | `planes/gladiator1.md` [1][2][4] |

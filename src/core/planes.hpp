@@ -95,9 +95,13 @@ enum class ModelId : std::uint8_t {
     // The UK's fighters of 1940-42 (#246).
     Beaufighter,
     Hurricane2c,
-    Spitfire5b
+    Spitfire5b,
+    // Germany's fighters of 1943-45, batch 1 (#247): the Bf 109G-6, Fw 190A-8 and Fw 190F-8.
+    Bf109G,
+    Fw190A8,
+    Fw190F8
 };
-inline constexpr int kModels = 30;
+inline constexpr int kModels = 33;
 
 // The planes in the roster, in order (Body::type).
 enum class PlaneId : std::uint8_t {
@@ -137,9 +141,14 @@ enum class PlaneId : std::uint8_t {
     // The UK's fighters of 1940-42 (#246): the Beaufighter I, Hurricane IIc and Spitfire Vb.
     Beaufighter1,
     Hurricane2c,
-    Spitfire5b
+    Spitfire5b,
+    // Germany's fighters of 1943-45, batch 1 (#247): the Bf 109G-6, Fw 190A-8 and Fw 190F-8 (an
+    // attack plane).
+    Bf109G6,
+    Fw190A8,
+    Fw190F8
 };
-inline constexpr int kPlaneTypes = 30;
+inline constexpr int kPlaneTypes = 33;
 
 // One real aircraft: its real stats, and how it's armed, built and drawn.
 struct PlaneType {
@@ -179,8 +188,8 @@ struct PlaneType {
     float gunner_arc_deg = 0.0f;
     float gunner_up_deg = 90.0f;
     float gunner_down_deg = 0.0f;
-    // An attack plane (the Ju 87D): as an enemy it makes for your base and is worth a bomber's
-    // points (design/aircraft_roster.md, Phase 3).
+    // An attack plane (the Ju 87D, the Fw 190F-8): as an enemy it makes for your base and is worth
+    // a bomber's points (design/aircraft_roster.md, Phase 3).
     bool attacker = false;
 };
 
