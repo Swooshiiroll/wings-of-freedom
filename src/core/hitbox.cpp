@@ -263,12 +263,15 @@ std::optional<HitSpot> plane_touch(const Body& b, const WeaponParams& p, float x
     const float t = in_body ? *in_body : *in_wings;
     const float u = u0 + (u1 - u0) * t;
     const float v = v0 + (v1 - v0) * t;
-    // In through the nose's face (the spinner is ahead of the engine itself): the nose, or a
-    // twin's body if its engines are out on the wings; through the tail's face, the tail.
+    // In through the nose's face (the spinner is ahead of the engine itself): the nose, if an
+    // engine is in the front of the body (not a twin's out on the wings, nor a jet's at the back);
+    // through the tail's face, the tail.
     constexpr float kFace = 1e-3f;
-    const Zone zone = v >= body.nose - kFace && !body.engine.empty() ? Zone::Nose
-                      : v <= body.rear + kFace                       ? Zone::Rear
-                                                                     : zone_at(body, v);
+    const bool engine_ahead = std::any_of(body.engine.begin(), body.engine.end(),
+                                          [](const Stretch& e) { return e.front > 0.0f; });
+    const Zone zone = v >= body.nose - kFace && engine_ahead ? Zone::Nose
+                      : v <= body.rear + kFace               ? Zone::Rear
+                                                             : zone_at(body, v);
     return HitSpot{zone, zone == Zone::Nose && type.engines > 1 && u > 0.0f};
 }
 

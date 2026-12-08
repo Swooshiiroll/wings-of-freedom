@@ -20,7 +20,8 @@ namespace wof {
 // --- How a flight ended --------------------------------------------------------------------------
 
 // A plane's flight ends on the ground when it leaves Flying at or below this height (apply_edges
-// sets z to 0 when it hits): it leaves a crash site. Above it, it ended in the air (a collision).
+// sets z to 0 when it hits): it leaves a crash site. Above it, it ended in the air (none does since
+// #239: a collision breaks a plane and it falls).
 inline constexpr float kOnGroundU = 1.0f;
 
 // Whether an outcome is a plane lost: crashed, shot down or its pilot killed (not one that left

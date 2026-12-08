@@ -11,7 +11,7 @@ enum class Outcome : std::uint8_t {
     Crashed,      // hit the ground
     LeftArea,     // the edge countdown ran out: self-destructed
     ReturnedHome, // flew off the south edge
-    ShotDown,     // lost a wing or the tail, or was destroyed in a collision
+    ShotDown,     // lost a wing or the tail (a collision breaks one too, #239)
     PilotKilled,  // the third wound
 };
 
@@ -168,9 +168,6 @@ struct Body {
     Outcome outcome = Outcome::Flying;
     bool unhurt = false;  // training: hits count but do no harm, and nothing collides with it
     bool endless = false; // training: its ammunition, bombs and fuel never run out
-    // The plane it last collided with (its body index), while the two still overlap: a broken
-    // plane flies on, falling, so the same collision isn't counted again each tick (#239).
-    int touching = -1;
     Loadout loadout;
     Damage damage;
 

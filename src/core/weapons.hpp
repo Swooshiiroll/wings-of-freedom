@@ -124,7 +124,7 @@ enum class EventKind : std::uint8_t {
     Blast,          // a bomb burst at (x, y)
     BlastHitPlane,  // who: the body caught; damage: how much
     BlastHitTarget, // who: the target caught
-    Collision,      // who: the plane destroyed (-1: both); by: the other
+    Collision,      // who: the plane broken (-1: both); by: the other
     WaveArrived,    // who: the wave's number; damage: how many planes; z: about their height
     EnemyDown,      // who: the enemy plane counted as a kill
     RaidArrived,    // who: the wave; by: escorts; damage: bombers; x, y, z: the formation

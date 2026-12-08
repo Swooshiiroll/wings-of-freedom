@@ -21,9 +21,10 @@ namespace wof::game {
 // where rounds hit the ground, bomb blasts (a pixel fireball and smoke column,
 // design/bomb_effects.md) and the craters they leave, crash sites (a wreck, its drag path, burnt
 // patch and bits, its fire, charring and smoke column, design/crash_sites.md) and their impact,
-// fireballs where planes are destroyed in the air, sparks where rounds strike a plane, and the
-// smoke and fuel spray trailing a damaged one. They age with the simulation's ticks, so
-// screenshots are repeatable. Craters and crash sites stay for the sortie; the rest is
+// a fireball where a plane ends in the air (a safety net: since #239 a collision breaks a plane
+// and it falls to a crash site, so nothing lost ends above the ground), sparks where rounds strike
+// a plane, and the smoke and fuel spray trailing a damaged one. They age with the simulation's
+// ticks, so screenshots are repeatable. Craters and crash sites stay for the sortie; the rest is
 // short-lived.
 class Effects {
   public:
@@ -54,8 +55,9 @@ class Effects {
     // A site with no impact (--wrecks).
     void place_wreck(const CrashSite& site, int most);
 
-    // A fireball at (x, y, z): a plane destroyed in the air. (One that hits the ground leaves a
-    // crash site instead: crash().)
+    // A fireball at (x, y, z): a plane lost in the air, kept as a safety net (since #239 a
+    // collision breaks a plane and it falls; one that hits the ground leaves a crash site:
+    // crash()).
     void explode(float x, float y, float z, float size);
 
     // Ages everything by dt, dropping what's finished.

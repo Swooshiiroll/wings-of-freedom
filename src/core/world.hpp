@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <span>
+#include <utility>
 #include <vector>
 
 #include "core/ai.hpp"
@@ -119,7 +120,10 @@ struct World {
     WaveState waves;             // when enemies arrive, and the kill count
     FlakField flak;              // the enemy's guns on the ground
     BaseState base;              // the runway, the SOS and the escort (design/base.md)
-    Rng rng{0x5eedu};            // where hits land; seed it per run
+    // The pairs of planes (body indices, the lower first) that have collided and still overlap: a
+    // broken plane flies on, falling, so the same collision isn't counted again each tick (#239).
+    std::vector<std::pair<int, int>> touching;
+    Rng rng{0x5eedu}; // where hits land; seed it per run
     std::int64_t tick = 0;
 };
 
@@ -133,7 +137,7 @@ struct World {
 // HP breaks: it loses the part nearest the other plane (collision_part) and falls by that part's
 // rule (design/crash_sites.md, Mid-air collisions); the other takes damage equal to what it had
 // left, spread evenly over its parts. Equal totals break both. A pair collides once while it
-// overlaps (Body::touching). Practice drones don't collide. With player_collisions off,
+// overlaps (World::touching). Practice drones don't collide. With player_collisions off,
 // pairs with a player's plane in them pass through each other; enemies still collide.
 void collide(World& w, const Rules& rules);
 

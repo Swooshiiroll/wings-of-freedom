@@ -212,8 +212,8 @@ TEST_CASE("A crash site is for a plane lost on the ground, not in the air or on 
         CHECK(!crashed_on_ground(after));
         CHECK(!hit_the_ground(before, after));
     }
-    // Destroyed in the air (a collision): lost, but above the ground, so the old fireball and no
-    // site.
+    // Lost in the air (no collision does it since #239, but the rule holds): above the ground, so
+    // the fireball and no site.
     after.outcome = Outcome::ShotDown;
     after.z = 80.0f;
     CHECK(lost_plane(after.outcome));

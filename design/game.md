@@ -40,7 +40,8 @@ from it: all art, sound and code are original.
 - **No power** (engine destroyed or fuel gone): the plane glides, trading height for distance.
 - **Collisions:**
   - touching the ground is a crash, except on a runway (later);
-  - when two planes collide, the one with the lower total HP is destroyed and the other is damaged.
+  - when two planes collide, the one with the lower total HP breaks (it loses the part nearest the
+    other and falls, `crash_sites.md`) and the other is damaged.
 - **Keyboard first**, every key rebindable in a controls menu. Gamepad comes later.
 - **Default keys:**
 

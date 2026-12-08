@@ -7,10 +7,12 @@
 #include <cstdint>
 #include <numbers>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "core/fire.hpp"
 #include "core/flight.hpp"
+#include "core/hitbox.hpp"
 #include "core/score.hpp"
 #include "core/tuning.hpp"
 #include "core/waves.hpp"
@@ -975,6 +977,33 @@ TEST_CASE("A collision's nearest part: the nose ahead, the tail astern, the wing
     Body ahead = twin_w.bodies[0];
     ahead.y += 9.0f;
     CHECK(collision_part(twin_w.bodies[0], ahead, r) == Part::Fuselage);
+    // Its engines are out on the wings: one hit through the wing's leading edge, there, is the
+    // engine; from the side, the wingtip comes first.
+    const WingShape& wings = wing_shape(plane_type(PlaneId::Bf110C).model);
+    Body front_right = twin_w.bodies[0];
+    // On the line from its middle through the leading edge at the engine (u at the engine's middle
+    // where v is the wing's front), three times out.
+    REQUIRE(wings.front > 0.0f);
+    front_right.x += (wings.engine_in + wings.engine_out) * 0.5f * 3.0f;
+    front_right.y += wings.front * 3.0f;
+    CHECK(collision_part(twin_w.bodies[0], front_right, r) == Part::Engine2);
+    Body beside = twin_w.bodies[0];
+    beside.x += 9.0f;
+    CHECK(collision_part(twin_w.bodies[0], beside, r) == Part::RightWing);
+    // The F-22's engines are at its back: head on, its nose is body (the tail flip), not an engine.
+    World jet_w;
+    jet_w.bodies.push_back(new_plane(r, PlaneId::F22A, 1440.0f, 2400.0f, 0.0f));
+    Body jet_ahead = jet_w.bodies[0];
+    jet_ahead.y += 9.0f;
+    CHECK(collision_part(jet_w.bodies[0], jet_ahead, r) == Part::Fuselage);
+    // A wing already lost isn't there to break: from that side it's the body.
+    Body no_right = me;
+    apply_hit(no_right, Part::RightWing, 100.0f, plane_of(r, no_right).damage);
+    Body right_side = me;
+    right_side.x += 6.0f;
+    const Part p = collision_part(no_right, right_side, r);
+    CHECK(p != Part::RightWing);
+    CHECK(p != Part::LeftWing);
 }
 
 TEST_CASE("A broken part falls by its rule; an engine only keeps the glide rules") {
@@ -1027,13 +1056,36 @@ TEST_CASE("A pair collides once while it overlaps, and afresh once apart") {
         collisions += e.kind == EventKind::Collision ? 1u : 0u;
     }
     CHECK(collisions == 1u);
-    CHECK(w.bodies[0].touching == 1);
-    CHECK(w.bodies[1].touching == 0);
+    REQUIRE(w.touching.size() == 1u);
+    CHECK(w.touching[0] == std::pair{0, 1});
     // Apart, then back together: a new collision.
     w.bodies[1].x += 50.0f;
     collide(w, r);
-    CHECK(w.bodies[0].touching == -1);
-    CHECK(w.bodies[1].touching == -1);
+    CHECK(w.touching.empty());
+    w.events.clear();
+    w.bodies[1].x -= 50.0f;
+    collide(w, r);
+    REQUIRE(w.events.size() == 1u);
+    CHECK(w.events[0].kind == EventKind::Collision);
+}
+
+TEST_CASE("Three planes on top of each other collide once a pair, not again each tick") {
+    const Rules r;
+    World w = with_plane(r, 100.0f);
+    for (int i = 1; i <= 2; ++i) {
+        Body other = w.bodies[0];
+        other.x += 3.0f * static_cast<float>(i);
+        w.bodies.push_back(other);
+    }
+    for (int tick = 0; tick < 5; ++tick) {
+        collide(w, r);
+    }
+    std::size_t collisions = 0;
+    for (const Event& e : w.events) {
+        collisions += e.kind == EventKind::Collision ? 1u : 0u;
+    }
+    CHECK(collisions == 3u); // (0,1), (0,2) and (1,2), each once
+    CHECK(w.touching.size() == 3u);
 }
 
 TEST_CASE("An enemy broken in a collision falls, crashes and counts as one kill") {

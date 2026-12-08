@@ -202,6 +202,7 @@ void range_start(Range& range, World& w, const Rules& rules, const RangeSetup& s
     }
     const Nation enemy = range_enemy(s, home);
     w.bodies.resize(1);
+    w.touching.clear();
     w.pilots.clear();
     w.rounds.clear();
     w.bombs.clear();

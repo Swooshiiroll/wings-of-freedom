@@ -1564,7 +1564,8 @@ bool apply_damage_spec(const char* spec, Body& b, const DamageParams& d) {
 // What damaged planes leave behind each tick: engine smoke (grey at DANGER, black at CRITICAL or
 // when it's gone), a fuel spray while the fuselage leaks, heavy black smoke while going down; a
 // crash site where a plane hits the ground (design/crash_sites.md: every plane, yours too), and a
-// fireball where one is destroyed in the air.
+// fireball if one is lost in the air (a safety net: since #239 collisions break planes, which
+// fall).
 void emit_trails(const World& w, const std::vector<Body>& before, game::Effects& fx,
                  const Rules& rules, const LookParams& look) {
     using Trail = game::Effects::Trail;
@@ -3598,7 +3599,10 @@ int main(int argc, char** argv) {
             }
             game::draw_menu(renderer, menu, settings, tuning.rules.weapon, fit.w, fit.h);
             draw_fit(fit.w, fit.h); // the shop at base, or training's upgrades (#262)
-            if (shot_mode && (world.tick >= opts.ticks || plane.outcome != Outcome::Flying)) {
+            // A crash shot waits out the death screen's wait, as a run does, and shows the end
+            // menu.
+            if (shot_mode &&
+                (world.tick >= opts.ticks || (plane.outcome != Outcome::Flying && !stepping()))) {
                 if (!save_shot()) {
                     exit_code = 1;
                 }
