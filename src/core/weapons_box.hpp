@@ -27,6 +27,9 @@ inline constexpr int kWeaponCells = 4;
 // starting further left to fit (a gun's name is at most four characters, so it ends at +21), and
 // ending one pixel short of the box's right edge.
 inline constexpr int kGunDrumX = 23;
+// Where a gun row's calibre starts: centred between the box's rim (+1) and the first drum, less a
+// pixel's gap (+22) (owner, 2026-12-08). A heavy weapon's name starts at kWeaponNameX, by its lamp.
+[[nodiscard]] int gun_name_x(int width) noexcept;
 static_assert(kGunDrumX + kWeaponCellPitch * (kAmmoDrums - 1) + kWeaponRowH < kWeaponsBoxW - 1);
 inline constexpr int kWeaponDividerH = 4; // a gap, a dark line, a light line, a gap
 inline constexpr int kWeaponsMaxRounds = 16;

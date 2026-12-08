@@ -78,8 +78,8 @@ bottom and right). Everything sits on a pixel grid, from the box's corner; the p
 - **Columns:** the selected lamp at +3 to +5, the name from +7 (at most five characters, label
   colour), and a heavy weapon's readout from +30 to +60 in four cells 7 wide at +30, +38, +46 and
   +54.
-- **A gun row:** its calibre (`.30`, `7.9`, `20mm`: at most four characters, so it ends at +21)
-  and five 7 x 7 drums, up to 99,999 rounds like the counters they replace (owner, 2026-12-05: the
+- **A gun row:** its calibre (`.30`, `7.9`, `20mm`: at most four characters), centred between
+  the rim and the first drum (owner, 2026-12-08), and five 7 x 7 drums, up to 99,999 rounds like the counters they replace (owner, 2026-12-05: the
   Beaufighter's .303s carry 12,000), at +23, +31, +39, +47 and +55, ending at +61, one pixel in
   from the rim (owner, 2026-12-08: five drums in the box). Each digit is centred (+2 across, +1
   down); the digits as before, in the warning colour at zero.

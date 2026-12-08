@@ -1,12 +1,15 @@
 #include "core/weapons_box.hpp"
 
 #include <cstddef>
+#include <cstdlib>
 #include <set>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include <doctest/doctest.h>
+
+#include "core/pixel_font.hpp"
 
 using namespace wof;
 
@@ -166,4 +169,17 @@ TEST_CASE("The box splits at the divider, or at its middle with no heavy weapons
     CHECK(armed.split == armed.divider);
     const WeaponsBox guns = weapons_box(with(2, 0, 0));
     CHECK(guns.split == kWeaponsBoxH / 2);
+}
+
+TEST_CASE("A gun's calibre is centred between the box's rim and its first drum") {
+    for (const char* name : {".30", ".50", ".303", "7.9", "20mm", "13mm"}) {
+        CAPTURE(name);
+        const int w = text_width(name);
+        const int x = gun_name_x(w);
+        const int left = x - 1;                      // from inside the rim
+        const int right = (kGunDrumX - 1) - (x + w); // to a pixel short of the first drum
+        CHECK(left >= 1);
+        CHECK(right >= 1);
+        CHECK(std::abs(left - right) <= 1);
+    }
 }

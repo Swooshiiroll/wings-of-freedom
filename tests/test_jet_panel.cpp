@@ -126,9 +126,9 @@ TEST_CASE("The pre-war panel is drawn exactly as before the jet panel came") {
     // needle, whose new layout line also gives every later part a new stand-in colour), and on
     // 2026-12-08 when the ammunition counter and the bomb box became one weapons box (#228, its
     // gun rows on five drums).
-    CHECK(print_of(flying) == 8018265880340662717ull);
-    CHECK(print_of(damaged) == 4860603418453315847ull);
-    CHECK(print_of(wreck) == 3421123527398214615ull);
+    CHECK(print_of(flying) == 8588047172292686621ull);
+    CHECK(print_of(damaged) == 15184367861435946247ull);
+    CHECK(print_of(wreck) == 9899277401003019887ull);
 }
 
 namespace {
