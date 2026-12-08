@@ -147,7 +147,8 @@ TEST_CASE("Training Options before flying leaves out your plane, and flies the r
     open_training(m, Nation::Germany);
     REQUIRE(m.page == MenuPage::Training);
     CHECK(m.preflight);
-    CHECK(menu_rows(m.page, false, true) == kTrainRows - 3); // no "their nation" row
+    // No "their nation" row, and no bomber rows while bombers are out (#283).
+    CHECK(menu_rows(m.page, false, true) == kTrainRows - 3 - (kBombersInGame ? 0 : 3));
     // From the hangar's Rules (#234) it opens on the first setting, enemy fighters, not on Fly.
     CHECK(m.row == 0);
     CHECK(training_item(m, m.row) == kTrainFighters);
@@ -233,7 +234,7 @@ TEST_CASE("Training Options fits the view") {
     // With "their nation", the longest: its whole panel (28 above the rows, 24 below).
     const MenuLayout full = menu_layout(MenuPage::Training, 480, 270, true, false, true);
     const int rows = menu_rows(MenuPage::Training, true, false, true);
-    CHECK(rows == kTrainRows);
+    CHECK(rows == kTrainRows - (kBombersInGame ? 0 : 3)); // the bomber rows, out for now (#283)
     CHECK(full.y - 28.0f >= 0.0f);
     CHECK(full.y + static_cast<float>(rows) * full.row_h + 24.0f <= 270.0f);
 }

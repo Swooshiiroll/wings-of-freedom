@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <vector>
 
+#include "core/fighter.hpp"
 #include "core/map.hpp"
 #include "core/tuning.hpp"
 #include "core/world.hpp"
@@ -199,6 +200,9 @@ TEST_CASE("Raids come every third wave: a pair, then three, then five, escorted 
 }
 
 TEST_CASE("The first raid is the early bombers, in from the north and heading for your base") {
+    if (!kBombersInGame) {
+        return; // raids are out for now (#283); the raid code is kept for their return
+    }
     const Rules r = quiet_rules();
     World w = raid_world(r, 3);
     run(w, r, kTickSeconds);
@@ -220,6 +224,9 @@ TEST_CASE("The first raid is the early bombers, in from the north and heading fo
 }
 
 TEST_CASE("From wave 9 the later bombers come, with escorts of the wave's fighter types") {
+    if (!kBombersInGame) {
+        return; // raids are out for now (#283); the raid code is kept for their return
+    }
     const Rules r = quiet_rules();
     World w = raid_world(r, 9);
     run(w, r, kTickSeconds);
@@ -241,6 +248,9 @@ TEST_CASE("From wave 9 the later bombers come, with escorts of the wave's fighte
 }
 
 TEST_CASE("Bombers hold their course to your base, and each one through is counted") {
+    if (!kBombersInGame) {
+        return; // raids are out for now (#283); the raid code is kept for their return
+    }
     const Rules r = quiet_rules();
     World w = raid_world(r, 3);
     int reached = 0;
@@ -262,6 +272,9 @@ TEST_CASE("Bombers hold their course to your base, and each one through is count
 }
 
 TEST_CASE("Escorts stay by their bombers until you come near, and go back when you leave") {
+    if (!kBombersInGame) {
+        return; // raids are out for now (#283); the raid code is kept for their return
+    }
     const Rules r = quiet_rules();
     World w = raid_world(r, 6);
     run(w, r, 20.0f);
@@ -835,5 +848,41 @@ TEST_CASE("Your rear gunner leads a steady target well enough to hit under the S
         CHECK(gunner_skill(r.ai).reaction_s == doctest::Approx(0.325f)); // the middling skill
         const float share = share_hit(w, r, 0, enemy, c.me, c.target, c.seconds);
         CHECK(share > 0.8f);
+    }
+}
+
+// Bombers out for now (#283, owner 2026-12-07): no raids; raid waves bring extra fighters.
+
+TEST_CASE("While bombers are out, a raid wave brings extra fighters instead, under the limit") {
+    if (kBombersInGame) {
+        return; // the raids are back: their own tests cover them
+    }
+    // As many more fighters as the raid would have had bombers: 2, 3, then 5.
+    CHECK(wave_fighters(1, 3) == wave_size(1));
+    CHECK(wave_fighters(3, 3) == wave_size(3) + 2);
+    CHECK(wave_fighters(6, 3) == wave_size(6) + 3);
+    CHECK(wave_fighters(9, 3) == wave_size(9) + 5);
+    CHECK(wave_fighters(12, 3) == wave_size(12) + 5);
+    CHECK(wave_fighters(9, 0) == wave_size(9)); // raids off altogether
+    const Rules r = quiet_rules();
+    for (const int n : {3, 6, 9}) {
+        CAPTURE(n);
+        World w = raid_world(r, n);
+        run(w, r, kTickSeconds);
+        CHECK(with_duty(w, Duty::Bomb).empty()); // no bomber anywhere
+        CHECK(with_duty(w, Duty::Escort).empty());
+        for (std::size_t i = 1; i < w.bodies.size(); ++i) {
+            CHECK(plane_type(w.bodies[i].type).role == Role::Fighter);
+        }
+        // Every one of them is a wave fighter, at most max_alive up at once.
+        const int up = static_cast<int>(w.bodies.size()) - 1;
+        CHECK(up == std::min(wave_fighters(n, r.wave.raid_every), r.wave.max_alive));
+        CHECK(up + w.waves.waiting == wave_fighters(n, r.wave.raid_every));
+    }
+    // Their models stay, for the developer tools and their return (#248).
+    for (const Nation n : kRosterNations) {
+        for (const PlaneId id : bomber_line(n)) {
+            CHECK_FALSE(plane_model(plane_type(id).model).empty());
+        }
     }
 }

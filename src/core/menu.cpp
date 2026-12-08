@@ -58,6 +58,10 @@ void refresh_foes(Menu& m, const Settings& s) noexcept {
     if (m.preflight && item <= kTrainUpgrades) {
         return false; // your plane and its upgrades were picked on the plane screen
     }
+    if (!kBombersInGame &&
+        (item == kTrainBombers || item == kTrainBomberPlane || item == kTrainEscorts)) {
+        return false; // bombers are out for now (#283)
+    }
     return item != kTrainEnemyNation || m.foe_choice;
 }
 
@@ -386,7 +390,8 @@ namespace {
     case MenuPage::Pause:
         return training ? 7 : static_cast<int>(kPauseRows);
     case MenuPage::Training:
-        return static_cast<int>(kTrainRows) - (preflight ? 2 : 0) - (foe_choice ? 0 : 1);
+        return static_cast<int>(kTrainRows) - (preflight ? 2 : 0) - (foe_choice ? 0 : 1) -
+               (kBombersInGame ? 0 : 3); // the bomber rows, out for now (#283)
     case MenuPage::Options:
         return kOptionsRows;
     case MenuPage::Controls:

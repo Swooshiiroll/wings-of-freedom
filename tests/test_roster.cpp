@@ -261,7 +261,9 @@ TEST_CASE("Training offers any plane of the enemy line, and any of its bombers, 
     RangeSetup s; // the P-12E against Germany
     CHECK(range_foes(s, Nation::US).count == 1);
     CHECK(range_fighters(s, Nation::US) == planes_of(fighter_line(Nation::Germany)));
-    CHECK(range_bombers(s, Nation::US) == planes_of(bomber_line(Nation::Germany)));
+    // Bombers are out for now (#283): training offers none.
+    CHECK(range_bombers(s, Nation::US) ==
+          (kBombersInGame ? planes_of(bomber_line(Nation::Germany)) : std::vector<PlaneId>{}));
     CHECK(range_choice(static_cast<int>(PlaneId::He51B), range_fighters(s, Nation::US)) ==
           static_cast<int>(PlaneId::He51B));
     CHECK(range_choice(static_cast<int>(PlaneId::P26A), range_fighters(s, Nation::US)) == -1);
@@ -278,9 +280,11 @@ TEST_CASE("Training offers any plane of the enemy line, and any of its bombers, 
     CHECK(settings.range.fighter_plane == static_cast<int>(PlaneId::Ar65E));
     CHECK(menu_input(m, MenuInput::Left, settings) == MenuAction::SettingsChanged);
     CHECK(settings.range.fighter_plane == -1); // Mixed
-    m.row = training_line(m, kTrainBomberPlane);
-    CHECK(menu_input(m, MenuInput::Left, settings) == MenuAction::SettingsChanged);
-    CHECK(settings.range.bomber_plane == static_cast<int>(PlaneId::He111B2));
+    if (kBombersInGame) {
+        m.row = training_line(m, kTrainBomberPlane);
+        CHECK(menu_input(m, MenuInput::Left, settings) == MenuAction::SettingsChanged);
+        CHECK(settings.range.bomber_plane == static_cast<int>(PlaneId::He111B2));
+    }
 }
 
 TEST_CASE("The settings keep the training planes by id, and drop an old numbered choice") {
@@ -313,7 +317,8 @@ TEST_CASE("A German pilot's training chooses the nation it fights, and Mixed off
     CHECK(range_fighters(s, Nation::Germany) == both);
     s.enemy_nation = static_cast<int>(Nation::UK);
     CHECK(range_fighters(s, Nation::Germany) == planes_of(fighter_line(Nation::UK)));
-    CHECK(range_bombers(s, Nation::Germany) == planes_of(bomber_line(Nation::UK)));
+    CHECK(range_bombers(s, Nation::Germany) ==
+          (kBombersInGame ? planes_of(bomber_line(Nation::UK)) : std::vector<PlaneId>{}));
     // A UK pilot fights Germany only, so there's no row to choose.
     Menu uk;
     open_training(uk, Nation::UK);

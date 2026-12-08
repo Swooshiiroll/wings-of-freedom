@@ -214,6 +214,9 @@ TEST_CASE("There's nothing to call before the first wave or once all is down") {
 }
 
 TEST_CASE("Bombers and escorts hold the next wave until they're down or gone") {
+    if (!kBombersInGame) {
+        return; // raids are out for now (#283); the raid code is kept for their return
+    }
     Rules r = quiet_rules();
     r.wave.raid_every = 3;
     World w = fresh(r, 6); // 4 fighters, 3 bombers, 1 escort

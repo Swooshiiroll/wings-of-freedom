@@ -184,6 +184,9 @@ std::vector<PlaneId> range_fighters(const RangeSetup& s, Nation home) {
 }
 
 std::vector<PlaneId> range_bombers(const RangeSetup& s, Nation home) {
+    if (!kBombersInGame) {
+        return {}; // bombers are out for now (#283): training offers none
+    }
     return offered_by(s, home, [](Nation n) { return bomber_line(n); });
 }
 

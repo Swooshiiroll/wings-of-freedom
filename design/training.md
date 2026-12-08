@@ -29,6 +29,9 @@ remembered in `settings.txt` (`training.*`).
 | They shoot | On, off |
 | Bombers | Off, or a formation of 1 to 5; escorts off or on |
 | Their bomber | Mixed, or any of the enemy's bombers by name |
+
+The two bomber rows and the escorts are hidden while bombers are out of the game (#283), and a saved
+setting brings none; they come back with the bombers (#248).
 | Flak | Off, machine guns, cannon, heavy |
 | Drones, ground targets | On, on |
 | Damage | **Off** (can't be hurt), on |

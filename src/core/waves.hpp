@@ -76,6 +76,12 @@ struct TierSpan {
     return 1 + n / 2;
 }
 
+// The fighters wave n brings: wave_size, and while bombers are out of the game (kBombersInGame,
+// #283), as many more as its raid would have had bombers (2, 3, then 5), under max_alive like any.
+[[nodiscard]] constexpr int wave_fighters(int n, int raid_every) noexcept {
+    return wave_size(n) + (kBombersInGame ? 0 : raid_size(n, raid_every));
+}
+
 // Where the waves are up to.
 struct WaveState {
     bool enabled = false;           // off: no enemies (practice, tests)
