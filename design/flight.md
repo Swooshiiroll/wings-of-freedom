@@ -309,7 +309,7 @@ forgiving|strict|auto` sets it for one run).
   the blast radius and different each time. It **stays for the whole sortie** (cleared when you
   take off again or restart), at most **60** at once (`look.crater_max`): past that the oldest
   fades away over 2 s. It lies on the ground, so it shrinks with it as you climb. A plane
-  crashing still leaves the old scorch mark, which fades over 30 s (owner).
+  crashing leaves a crash site, not a crater (`crash_sites.md`, owner 2026-12-03).
 - **Blast radius 20 u**, **40 damage** at the centre, falling to 0 at the edge. The blast reaches
   up as well as across: it hurts any plane within 20 u of the burst, yours included.
 - **Bombing low is dangerous.** A bomb keeps the plane's speed, so a plane flying straight on is
@@ -441,11 +441,14 @@ fuselage 30%.
 
 ### Collisions
 
-- **The ground:** touching it is a crash. Landing on runways comes later.
+- **The ground:** touching it is a crash, and it leaves a crash site (`crash_sites.md`). Landing
+  on runways comes later.
 - **Two planes:** they touch when their outlines overlap within **6 u** of height. Each outline
   is taken as a **7 u** circle, so their centres are within 14 u across.
-  - The one with the **lower total HP** (engine + both wings + fuselage + tail) is destroyed
-    there and then, in a fireball. The pilot isn't counted, since pilot hits aren't HP.
+  - The one with the **lower total HP** (engine + both wings + fuselage + tail) is broken there
+    and then: it loses the part nearest the other plane and falls by that part's rule, then
+    crashes (`crash_sites.md`, owner 2026-12-03; before, it blew up in the air and vanished).
+    The pilot isn't counted, since pilot hits aren't HP.
   - The other takes damage equal to the destroyed plane's remaining total, spread evenly over its
     five parts.
   - If the totals are equal, both are destroyed.
@@ -836,8 +839,8 @@ input commands, so tests can replay scripted flights.
 - **Bombs:**
   - impact point and blast falloff;
   - your own blast hits you when you drop from below 20 u, and not from above.
-- **Collisions:** the lower total HP is destroyed and the survivor takes the remainder; ground
-  contact crashes.
+- **Collisions:** the lower total HP is broken (it loses the nearest part and falls) and the
+  survivor takes the remainder; ground contact crashes and leaves a crash site.
 - **Edges and waves:**
   - past a soft edge the countdown runs, stops when the plane flies back in, and destroys it at 0;
   - leaving south ends the run;

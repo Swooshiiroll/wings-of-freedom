@@ -16,3 +16,4 @@ Each doc has: purpose, rules and numbers, interactions, UI, edge cases, scope, a
 `aircraft_roster.md`: the long tree of notable planes for the US, Germany and the UK, 1931 to 1945 (#242).
 `launcher.md`: the launcher: versions side by side in a game directory, release notes, updates, installers (#257).
 `saves.md`: save slots in the game directory, stamped with the version that wrote them (#257).
+`crash_sites.md`: the wreck, fire and smoke a crash leaves, collisions that fall, the death-screen wait (#236).
