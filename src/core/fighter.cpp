@@ -4695,7 +4695,7 @@ std::vector<Block> p47d_model() {
     // And the invasion stripes of June 1944: round the rear fuselage and its razorback spine from
     // 18 in ahead of the tailplane's root leading edge (y -7.95) forward to y -2.18, and round
     // each wing from x 2.30 to 8.07 (est.: 6 in inboard of where the wing star sat).
-    const auto body = [](float y) {
+    const auto body = [&](float y) {
         return y >= -6.3f ? section_at(-6.3f, kRearBack, -0.6f, {1.57f, -2.5f, 1.77f}, y)
                           : section_at(-12.0f, kConeBack, -6.3f, kRearBack, y);
     };
@@ -4992,13 +4992,6 @@ struct Slope {
     float bottom = 0.0f;
     float top = 0.0f;
 };
-
-// The section at y of a slice running from a at y0 to b at y1.
-Slope slope_at(float y0, Slope a, float y1, Slope b, float y) {
-    const float f = (y - y0) / (y1 - y0);
-    const auto at = [f](float p, float q) { return p + (q - p) * f; };
-    return {at(a.lo, b.lo), at(a.hi, b.hi), at(a.bottom, b.bottom), at(a.top, b.top)};
-}
 
 // A sloped section's half-width at height z.
 float slope_half(Slope s, float z) {
