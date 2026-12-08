@@ -1869,9 +1869,11 @@ int main(int argc, char** argv) {
             }
             // Your escort after an SOS (design/base.md).
             sprites.queue(plane_type(escort_type(player_type)).model);
-            const Bombers raiders = bombers_of(enemy_nation);
-            sprites.queue(plane_type(raiders.early).model);
-            sprites.queue(plane_type(raiders.later).model);
+            if (kBombersInGame) { // out for now (#283): no raids to draw
+                const Bombers raiders = bombers_of(enemy_nation);
+                sprites.queue(plane_type(raiders.early).model);
+                sprites.queue(plane_type(raiders.later).model);
+            }
             return true;
         };
         // The practice drones are the P-26.

@@ -36,6 +36,18 @@ World raid_world(const Rules& r, int n) {
     return w;
 }
 
+// A raid of `count` bombers (and `escorts`) spawned straight in, as a wave's raid comes: from the
+// north edge, on your base's line, heading for it. No waves, so it runs whether or not bombers are
+// in the game (#283): the bomber code they test stays.
+World direct_raid(const Rules& r, PlaneId bomber, int count, std::vector<PlaneId> escorts) {
+    World w;
+    w.bodies.push_back(new_plane(r, PlaneId::P12E, 3000.0f, 8000.0f, 0.0f));
+    const float x = static_cast<float>(kMapWidthU) * 0.5f;
+    const float y = static_cast<float>(kMapDepthU) - r.wave.edge_inset_u;
+    spawn_raid(w, r, bomber, count, escorts, Skill{}, x, y, r.wave.raid_low_u, 180.0f);
+    return w;
+}
+
 void run(World& w, const Rules& r, float seconds, int turn = 127) {
     InputCommand c;
     c.turn = static_cast<std::int8_t>(turn);
@@ -199,10 +211,9 @@ TEST_CASE("Raids come every third wave: a pair, then three, then five, escorted 
     CHECK(raid_size(6, 0) == 0);
 }
 
-TEST_CASE("The first raid is the early bombers, in from the north and heading for your base") {
-    if (!kBombersInGame) {
-        return; // raids are out for now (#283); the raid code is kept for their return
-    }
+// Raids come only while bombers are in the game (#283): skipped until then.
+TEST_CASE("The first raid is the early bombers, in from the north and heading for your base" *
+          doctest::skip(!kBombersInGame)) {
     const Rules r = quiet_rules();
     World w = raid_world(r, 3);
     run(w, r, kTickSeconds);
@@ -223,10 +234,8 @@ TEST_CASE("The first raid is the early bombers, in from the north and heading fo
     CHECK(w.waves.raids == 1);
 }
 
-TEST_CASE("From wave 9 the later bombers come, with escorts of the wave's fighter types") {
-    if (!kBombersInGame) {
-        return; // raids are out for now (#283); the raid code is kept for their return
-    }
+TEST_CASE("From wave 9 the later bombers come, with escorts of the wave's fighter types" *
+          doctest::skip(!kBombersInGame)) {
     const Rules r = quiet_rules();
     World w = raid_world(r, 9);
     run(w, r, kTickSeconds);
@@ -248,11 +257,8 @@ TEST_CASE("From wave 9 the later bombers come, with escorts of the wave's fighte
 }
 
 TEST_CASE("Bombers hold their course to your base, and each one through is counted") {
-    if (!kBombersInGame) {
-        return; // raids are out for now (#283); the raid code is kept for their return
-    }
     const Rules r = quiet_rules();
-    World w = raid_world(r, 3);
+    World w = direct_raid(r, PlaneId::Do23G, 2, {});
     int reached = 0;
     InputCommand circle;
     circle.turn = 127;
@@ -272,11 +278,8 @@ TEST_CASE("Bombers hold their course to your base, and each one through is count
 }
 
 TEST_CASE("Escorts stay by their bombers until you come near, and go back when you leave") {
-    if (!kBombersInGame) {
-        return; // raids are out for now (#283); the raid code is kept for their return
-    }
     const Rules r = quiet_rules();
-    World w = raid_world(r, 6);
+    World w = direct_raid(r, PlaneId::Do23G, 3, {PlaneId::He51B});
     run(w, r, 20.0f);
     const auto escorts = with_duty(w, Duty::Escort);
     REQUIRE(escorts.size() == 1u);
@@ -878,6 +881,18 @@ TEST_CASE("While bombers are out, a raid wave brings extra fighters instead, und
         const int up = static_cast<int>(w.bodies.size()) - 1;
         CHECK(up == std::min(wave_fighters(n, r.wave.raid_every), r.wave.max_alive));
         CHECK(up + w.waves.waiting == wave_fighters(n, r.wave.raid_every));
+        // The wave says how many fighters it brings, all of them, and no raid comes.
+        int arrived = 0;
+        for (const Event& e : w.events) {
+            CHECK(e.kind != EventKind::RaidArrived);
+            if (e.kind == EventKind::WaveArrived) {
+                ++arrived;
+                CHECK(e.who == n);
+                CHECK(e.damage ==
+                      doctest::Approx(static_cast<float>(wave_fighters(n, r.wave.raid_every))));
+            }
+        }
+        CHECK(arrived == 1);
     }
     // Their models stay, for the developer tools and their return (#248).
     for (const Nation n : kRosterNations) {

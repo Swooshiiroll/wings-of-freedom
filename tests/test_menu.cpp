@@ -489,3 +489,43 @@ TEST_CASE("The end menu sits under the summary, above the dashboard, and the mou
         CHECK(menu_click(m, last.row, 0, s) == MenuAction::Quit);
     }
 }
+
+TEST_CASE("Training's rows: every shown row is a real one, Back last, none of the bombers' while "
+          "they're out (#283)") {
+    for (const bool preflight : {true, false}) {
+        for (const bool foes : {true, false}) {
+            CAPTURE(preflight);
+            CAPTURE(foes);
+            Menu m;
+            m.page = MenuPage::Training;
+            m.preflight = preflight;
+            m.foe_choice = foes;
+            const int rows = menu_rows(m);
+            REQUIRE(rows > 0);
+            for (int row = 0; row < rows; ++row) {
+                const int item = training_item(m, row);
+                CHECK(training_line(m, item) == row);
+                if (!kBombersInGame) {
+                    CHECK(item != kTrainBombers);
+                    CHECK(item != kTrainBomberPlane);
+                    CHECK(item != kTrainEscorts);
+                }
+            }
+            CHECK(training_item(m, rows - 1) == kTrainBack);
+        }
+    }
+}
+
+TEST_CASE("Changing their nation keeps a saved bomber choice while bombers are out (#283)") {
+    if (kBombersInGame) {
+        return; // with bombers in, the choice follows the nation (its own test)
+    }
+    Menu m;
+    Settings s;
+    s.range.bomber_plane = static_cast<int>(PlaneId::Heyford);
+    open_training(m, Nation::Germany, s.range);
+    REQUIRE(m.foe_choice);
+    m.row = training_line(m, kTrainEnemyNation);
+    CHECK(menu_input(m, MenuInput::Right, s) == MenuAction::SettingsChanged);
+    CHECK(s.range.bomber_plane == static_cast<int>(PlaneId::Heyford));
+}

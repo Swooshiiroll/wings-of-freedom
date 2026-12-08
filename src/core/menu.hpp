@@ -70,7 +70,8 @@ enum class EndItem : std::uint8_t { FlyAgain, Hangar, Options, MainMenu, Quit };
 // Training Options (design/training.md): the range's choices, then Fly (or Resume mid-flight) and
 // Back. Before flying, your plane and upgrades were picked on the plane screen, so their two rows
 // are left out, and "their nation" shows only when there's more than one to fight
-// (training_item).
+// (training_item). The bomber rows (bombers, their bomber, escorts) are left out while bombers are
+// out of the game (kBombersInGame, #283).
 enum TrainingRow : int {
     kTrainPlane,
     kTrainUpgrades,

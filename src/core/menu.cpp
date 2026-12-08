@@ -92,7 +92,9 @@ void refresh_foes(Menu& m, const Settings& s) noexcept {
         r.enemy_nation = stepped(values, r.enemy_nation, dir);
         // Their planes stay chosen only if the nation chosen has them.
         r.fighter_plane = range_choice(r.fighter_plane, range_fighters(r, m.home));
-        r.bomber_plane = range_choice(r.bomber_plane, range_bombers(r, m.home));
+        if (kBombersInGame) { // while they're out (#283), a saved bomber choice is kept as it is
+            r.bomber_plane = range_choice(r.bomber_plane, range_bombers(r, m.home));
+        }
         return true;
     }
     case kTrainFighterPlane: {

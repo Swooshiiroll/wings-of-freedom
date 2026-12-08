@@ -265,7 +265,7 @@ void range_tick(Range& range, World& w, const Rules& rules, const RangeSetup& s,
         return;
     }
     // Enemies, and the time the lot up now takes.
-    if (s.fighters > 0 || s.bombers > 0) {
+    if (s.fighters > 0 || (kBombersInGame && s.bombers > 0)) {
         if (wave_up(w)) {
             st.group_s += kTickSeconds;
             range.enemy_wait_s = kRangeReturnS;
