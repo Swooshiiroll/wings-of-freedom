@@ -30,6 +30,75 @@ TEST_CASE("Units: gauges read the nation's, and the setting rules arrows and ban
     CHECK(grouped(1005.0f, 1) == "1,005");
 }
 
+TEST_CASE("An ammunition counter has five drums, up to 99,999 rounds, and holds there") {
+    CHECK(kAmmoDrums == 5);
+    CHECK(kAmmoCounterMax == 99999);
+    CHECK(ammo_digits(0) == "00000");
+    CHECK(ammo_digits(60) == "00060");
+    CHECK(ammo_digits(9999) == "09999");  // the old four drums' most
+    CHECK(ammo_digits(12000) == "12000"); // the Beaufighter's .303s with both ammo boxes
+    CHECK(ammo_digits(99999) == "99999");
+    // Past what it can show it stops at 99,999; it never reads below nought.
+    CHECK(ammo_digits(100000) == "99999");
+    CHECK(ammo_digits(123456) == "99999");
+    CHECK(ammo_digits(-5) == "00000");
+    // Each drum on its own reads the same digit, the left one the ten thousands.
+    for (const int rounds : {0, 507, 9999, 12000, 54321, 99999, 250000, -1}) {
+        CAPTURE(rounds);
+        const std::string digits = ammo_digits(rounds);
+        REQUIRE(digits.size() == static_cast<std::size_t>(kAmmoDrums));
+        for (int drum = 0; drum < kAmmoDrums; ++drum) {
+            CHECK(ammo_digit(rounds, drum) == digits[static_cast<std::size_t>(drum)] - '0');
+        }
+    }
+    CHECK(ammo_digit(12000, 0) == 1);
+    CHECK(ammo_digit(12000, 1) == 2);
+    CHECK(ammo_digit(54321, 4) == 1);
+}
+
+TEST_CASE("The altimeter is a three-pointer: hundreds, thousands and tens of thousands") {
+    const UnitSystem us = UnitSystem::Imperial;
+    const UnitSystem de = UnitSystem::Metric;
+    const auto feet = [](float ft) { return ft / kFeetPerU; };
+    const auto metres = [](float m) { return m / kMetresPerFoot / kFeetPerU; };
+    // How far a needle is from a share of a turn (0..1), the short way round, in turns: a metric
+    // height can come back a hair under a whole turn.
+    const auto off = [](float angle, float share) {
+        const float d = angle / 360.0f - share;
+        return std::abs(d - std::round(d));
+    };
+    const auto reads = [&off](AltimeterAngles a, float hundreds, float thousands, float tens) {
+        CHECK(off(a.hundreds, hundreds) < 1e-4f);
+        CHECK(off(a.thousands, thousands) < 1e-4f);
+        CHECK(off(a.ten_thousands, tens) < 1e-4f);
+        // Each stays within one turn.
+        for (const float angle : {a.hundreds, a.thousands, a.ten_thousands}) {
+            CHECK(angle >= 0.0f);
+            CHECK(angle < 360.0f);
+        }
+    };
+    reads(altimeter_angles(0.0f, us), 0.0f, 0.0f, 0.0f);
+    reads(altimeter_angles(-20.0f, us), 0.0f, 0.0f, 0.0f); // never below the ground's 0
+    reads(altimeter_angles(feet(12345.0f), us), 0.345f, 0.2345f, 0.12345f);
+    // 43,000 ft: the long needle at 0, the short at 3, the third at 4.3. The short needle no
+    // longer stops or starts round again above 30,000 ft.
+    reads(altimeter_angles(feet(43000.0f), us), 0.0f, 0.3f, 0.43f);
+    reads(altimeter_angles(feet(65000.0f), us), 0.0f, 0.5f, 0.65f); // the ceiling (#259)
+    // 15,250 ft: a quarter round the hundreds, the thousands at 5.25, the third at 1.525.
+    reads(altimeter_angles(feet(15250.0f), us), 0.25f, 0.525f, 0.1525f);
+    // Metres in metric, on the same three needles.
+    reads(altimeter_angles(metres(4321.0f), de), 0.321f, 0.4321f, 0.04321f);
+    reads(altimeter_angles(metres(5000.0f), de), 0.0f, 0.5f, 0.05f);
+    reads(altimeter_angles(metres(12345.0f), de), 0.345f, 0.2345f, 0.12345f);
+    // The ceiling, 65,000 ft, is 19,812 m.
+    reads(altimeter_angles(feet(65000.0f), de), 0.812f, 0.9812f, 0.19812f);
+    // Each needle goes once round per ten of the one before.
+    CHECK(altimeter_angles(feet(1000.0f), us).hundreds == doctest::Approx(0.0f));
+    CHECK(altimeter_angles(feet(1000.0f), us).thousands == doctest::Approx(36.0f));
+    CHECK(altimeter_angles(feet(10000.0f), us).thousands == doctest::Approx(0.0f));
+    CHECK(altimeter_angles(feet(10000.0f), us).ten_thousands == doctest::Approx(36.0f));
+}
+
 TEST_CASE("Needles: the readings sit where the dial faces mark them, and stop at the ends") {
     const UnitSystem us = UnitSystem::Imperial;
     const UnitSystem de = UnitSystem::Metric;
@@ -40,12 +109,6 @@ TEST_CASE("Needles: the readings sit where the dial faces mark them, and stop at
     CHECK(airspeed_angle(540.0f, de) < 150.0f);
     CHECK(airspeed_angle(900.0f, us) == doctest::Approx(150.0f));
     CHECK(std::abs(airspeed_angle(500.0f / kKmhPerMph, de)) < 0.01f); // 500 of 1,000 km/h
-    // 15,000 ft is half round the thousands; 15,250 ft is a quarter round the hundreds.
-    CHECK(altimeter_angles(300.0f, us).thousands == doctest::Approx(180.0f));
-    CHECK(altimeter_angles(305.0f, us).hundreds == doctest::Approx(90.0f));
-    // 5,000 m is half round the metric dial.
-    CHECK(altimeter_angles(5000.0f / kMetresPerFoot / kFeetPerU, de).thousands ==
-          doctest::Approx(180.0f));
     CHECK(turn_angle(120.0f) == doctest::Approx(45.0f));
     CHECK(turn_angle(-400.0f) == doctest::Approx(-45.0f));
     CHECK(climb_angle(0.0f, us) == doctest::Approx(-90.0f)); // 9 o'clock

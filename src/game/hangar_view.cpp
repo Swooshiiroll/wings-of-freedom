@@ -19,17 +19,23 @@ constexpr float kGlyph = 8.0f; // the debug font's character size
 constexpr float kPanelW = 464.0f;
 constexpr float kPanelH = 254.0f;
 constexpr float kRowH = 14.0f;
-constexpr float kUpgradeRowH = 13.0f; // nine rows of them
-constexpr float kLeftW = 188.0f;      // the planes' and buttons' column
+constexpr float kStatRowH = 12.0f; // a stat's line, beside the list and on the fitting screen
+constexpr float kLeftW = 188.0f;   // the planes' and buttons' column
 constexpr float kRightX = 204.0f;
-constexpr float kRightW = 252.0f; // the upgrades' column
-constexpr float kMarksX = 146.0f; // a tiered upgrade's marks, along its row
+constexpr float kRightW = 252.0f; // the stats' column
+// The fitting screen (#262): the parts or stats on the left, the fits on the right.
+constexpr float kFitLeftW = 196.0f;
+constexpr float kFitRightX = 212.0f;
+constexpr float kFitRightW = 244.0f;
+constexpr float kFitTop = 40.0f; // the columns' heads
+constexpr float kFitRowH = 13.0f;
 
 constexpr SDL_Color kTitle{255, 236, 170, 255};
 constexpr SDL_Color kText{236, 232, 200, 255};
 constexpr SDL_Color kDim{140, 140, 128, 255};
 constexpr SDL_Color kGood{160, 220, 140, 255};
 constexpr SDL_Color kWarn{240, 170, 90, 255};
+constexpr SDL_Color kWorse{235, 110, 95, 255}; // a stat a fit makes worse (owner, 2026-12-07)
 
 void colour(SDL_Renderer* r, SDL_Color c) {
     SDL_SetRenderDrawColor(r, c.r, c.g, c.b, c.a);
@@ -53,25 +59,54 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
             std::floor((static_cast<float>(view_h) - kPanelH) * 0.5f)};
 }
 
-[[nodiscard]] SDL_FRect row_rect(int view_w, int view_h, int row) noexcept {
+// Where the left column's planes start: lower when the page tabs are above them.
+[[nodiscard]] float list_top(const Hangar& h) {
+    return line_pages(h.line).size() > 1 ? 53.0f : 48.0f;
+}
+
+// The page tabs, side by side under the nation tab, over the left column.
+[[nodiscard]] SDL_FRect page_tab_rect(int view_w, int view_h, int i) noexcept {
     const SDL_FPoint o = panel_origin(view_w, view_h);
-    const HangarRow h = hangar_row(row);
-    switch (h.kind) {
+    return {o.x + 8.0f + static_cast<float>(i) * 63.0f, o.y + 38.0f, 62.0f, 13.0f};
+}
+
+// Where a row is; empty for one that isn't shown (a plane on another page, a lone page's tab).
+[[nodiscard]] SDL_FRect row_rect(int view_w, int view_h, const Hangar& h, int row) {
+    const SDL_FPoint o = panel_origin(view_w, view_h);
+    const HangarRow kind = hangar_row(row);
+    const std::vector<int> planes = page_steps(h.line, h.page);
+    const auto count = static_cast<float>(planes.size());
+    const float top = o.y + list_top(h);
+    switch (kind.kind) {
     case HangarKind::Nation: // the tab, above both columns
         return {o.x + 8.0f, o.y + 22.0f, kPanelW - 16.0f, kRowH};
+    case HangarKind::Page: {
+        const auto tabs = static_cast<int>(line_pages(h.line).size());
+        if (tabs < 2) {
+            return {};
+        }
+        const SDL_FRect first = page_tab_rect(view_w, view_h, 0);
+        const SDL_FRect last = page_tab_rect(view_w, view_h, tabs - 1);
+        return {first.x, first.y, last.x + last.w - first.x, first.h};
+    }
     case HangarKind::Plane:
-        return {o.x + 8.0f, o.y + 48.0f + static_cast<float>(h.index) * kRowH, kLeftW, kRowH};
-    case HangarKind::Secret: // under the three planes
-        return {o.x + 8.0f, o.y + 48.0f + static_cast<float>(kTreeSteps) * kRowH, kLeftW, kRowH};
-    case HangarKind::Upgrade:
-        return {o.x + kRightX, o.y + 80.0f + static_cast<float>(h.index) * kUpgradeRowH, kRightW,
-                kUpgradeRowH};
+        for (std::size_t i = 0; i < planes.size(); ++i) {
+            if (planes[i] == kind.index) {
+                return {o.x + 8.0f, top + static_cast<float>(i) * kRowH, kLeftW, kRowH};
+            }
+        }
+        return {};
+    case HangarKind::Secret: // under the page's planes
+        return {o.x + 8.0f, top + count * kRowH, kLeftW, kRowH};
     case HangarKind::Fly:
     case HangarKind::Reset:
     case HangarKind::Quit:
         break;
     }
-    return {o.x + 8.0f, o.y + 106.0f + static_cast<float>(row - kHangarFly) * kRowH, kLeftW, kRowH};
+    const float rows = count + (h.secret ? 1.0f : 0.0f);
+    const float buttons = std::max(106.0f, list_top(h) + rows * kRowH + 2.0f);
+    return {o.x + 8.0f, o.y + buttons + static_cast<float>(row - kHangarFly) * kRowH, kLeftW,
+            kRowH};
 }
 
 [[nodiscard]] std::string upper(std::string_view s) {
@@ -87,29 +122,20 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
     if (plane_type(id).secret) {
         return "F-22A RAPTOR"; // "Lockheed Martin" is two words of maker
     }
-    const std::string_view name = plane_type(id).name;
-    const auto space = name.find(' ');
-    return upper(space == std::string_view::npos ? name : name.substr(space + 1));
+    return upper(model_name(id));
 }
 
-// "2 x .30 + 1 x .50" (7.9 for the German rifle calibre).
-[[nodiscard]] std::string guns_text(const PlaneRules& pr, UnitSystem units) {
-    std::array<int, kCalibres> count{};
-    for (int g = 0; g < pr.gun_count; ++g) {
-        const GunSpec& spec = pr.guns[static_cast<std::size_t>(g)];
-        if (spec.mount == Mount::Fixed) {
-            ++count[static_cast<std::size_t>(spec.calibre)];
-        }
-    }
+// "2 x .30 + 1 x .50" (7.9 for the German rifle calibre, .303 for the British), counting each
+// gun an entry stands for.
+[[nodiscard]] std::string guns_text(const PlaneRules& pr, Nation nation, UnitSystem units) {
+    const std::array<int, kCalibres> count = pilot_guns(pr);
     std::string out;
     for (int c = 0; c < kCalibres; ++c) {
         const int n = count[static_cast<std::size_t>(c)];
         if (n == 0) {
             continue;
         }
-        const auto cal = static_cast<Calibre>(c);
-        const char* name =
-            cal == Calibre::Rifle && units == UnitSystem::Metric ? "7.9" : calibre_name(cal);
+        const char* name = gun_label(static_cast<Calibre>(c), nation, units);
         out += (out.empty() ? "" : " + ") + std::to_string(n) + " x " + name;
     }
     return out;
@@ -138,7 +164,72 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
                      " M/S";
 }
 
-// The status after a plane or upgrade: what it is or costs.
+// "1.7": a figure to a tenth.
+[[nodiscard]] std::string tenths(float v) {
+    const long t = std::lround(std::max(0.0f, v) * 10.0f);
+    return std::to_string(t / 10) + "." + std::to_string(t % 10);
+}
+
+// A plane's stats as the screens list them, label and value (#262): the hangar beside its list,
+// and the fitting screen while picking a fit.
+// Each line has a score, higher for better (a lower stall speed or turn time scores higher), so a
+// change can be shown green for better and red for worse (owner, 2026-12-07).
+struct StatLine {
+    std::string label;
+    std::string value;
+    float score = 0.0f;
+};
+using StatLines = std::vector<StatLine>;
+
+// "34,100 FT", or in metres.
+[[nodiscard]] std::string ceiling_text(const PlaneRules& pr, UnitSystem units) {
+    const float ft = pr.flight.ceiling_u * kFeetPerU;
+    return units == UnitSystem::Imperial ? grouped(ft, 100) + " FT"
+                                         : grouped(ft * kMetresPerFoot, 10) + " M";
+}
+
+[[nodiscard]] StatLines stat_lines(PlaneId id, const Outfit& fitted, const Rules& rules,
+                                   UnitSystem units) {
+    const PlaneRules pr =
+        fit_plane(id, fitted, rules.flight, rules.damage, rules.scale, rules.upgrade);
+    const PlaneStats s = plane_stats(pr, armoured(id, fitted), rules.scale, rules.weapon);
+    const bool imperial = units == UnitSystem::Imperial;
+    const std::string guns = guns_text(pr, plane_type(id).nation, units);
+    StatLines out;
+    // Each engine's power, as researched (owner, 2026-12-07): POWER 1,150 HP, a twin's
+    // POWER 2 x 1,085 HP. Shown for every plane with researched engines, whatever is fitted, so
+    // the lists with and without a fit always line up.
+    if (find_step(id, FitPart::Engine, 0) != nullptr) {
+        const float hp = fitted_hp(id, fitted);
+        const int engines = plane_type(id).engines;
+        out.push_back({"POWER",
+                       (engines > 1 ? std::to_string(engines) + " x " : std::string()) +
+                           grouped(hp, 1) + " HP",
+                       hp});
+    }
+    const float bombs = static_cast<float>(pr.bombs) * pr.bomb_lb;
+    StatLines rest{
+        {"SPEED", speed_text(pr, rules.scale, units), s.mph},
+        {"CLIMB", climb_text(pr, rules.scale, units), s.climb_fpm},
+        // Its own ceiling, which an engine fit can raise (owner, 2026-12-07).
+        {"CEILING", ceiling_text(pr, units), pr.flight.ceiling_u},
+        {"STALL",
+         imperial ? grouped(s.stall_mph, 1) + " MPH"
+                  : grouped(s.stall_mph * kKmhPerMph, 1) + " KM/H",
+         -s.stall_mph},
+        {"TURN", std::to_string(std::lround(s.turn_s)) + " S", -s.turn_s},
+        {"ENDURANCE", tenths(s.endurance_h) + " H", s.endurance_h},
+        {"GUNS", guns.empty() ? std::string("NONE") : guns, s.fire},
+        {"FIRE", grouped(s.fire, 1) + " A SECOND", s.fire},
+        {"FIRING TIME", std::to_string(std::lround(s.fire_s)) + " S", s.fire_s},
+        {"ARMOUR", s.armour ? "FITTED" : "NONE", s.armour ? 1.0f : 0.0f},
+        {"BOMBS", bombs_text(pr, units), bombs},
+    };
+    out.insert(out.end(), rest.begin(), rest.end());
+    return out;
+}
+
+// The status after a plane: what it is or costs.
 [[nodiscard]] std::string status(BuyState state, int price, SDL_Color& c) {
     switch (state) {
     case BuyState::Owned:
@@ -158,10 +249,9 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
 }
 
 // What the highlighted row does.
-[[nodiscard]] std::string hint(const Hangar& h, const NationProgress& n, Nation nation,
-                               const Prices& p, float ammo_step) {
+[[nodiscard]] std::string hint(const Hangar& h, const NationProgress& n, const Prices& p) {
     const HangarRow row = hangar_row(h.row);
-    const FighterTree tree = fighter_tree(nation);
+    const FighterLine tree = h.line;
     const auto need = [&](int price) {
         return "NEED " + grouped(static_cast<float>(price - n.points), 1) + " MORE POINTS";
     };
@@ -170,10 +260,10 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
         const int price = plane_price(row.index, p);
         switch (plane_state(n, row.index, p)) {
         case BuyState::Owned:
-            return n.flying == row.index ? "YOUR PLANE" : "ENTER: FLY THIS PLANE";
-        case BuyState::Locked:
-            return "BUY THE " + short_name(tree[static_cast<std::size_t>(row.index - 1)]) +
-                   " FIRST";
+            return n.flying == row.index && !h.secret_flying ? "YOUR PLANE. ENTER: FIT IT OUT"
+                                                             : "ENTER: FLY AND FIT OUT THIS PLANE";
+        case BuyState::Locked: // not in the line: can't happen
+            return "";
         case BuyState::TooDear:
             return need(price);
         case BuyState::Open:
@@ -182,35 +272,10 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
         }
         return "";
     }
-    case HangarKind::Upgrade: {
-        if (upgrade_row(row.index).tiers[0] == Upgrade::Flaps &&
-            factory_flaps(tree[static_cast<std::size_t>(h.step)])) {
-            return "FITTED AT THE FACTORY";
-        }
-        const Upgrade u = next_tier(n.planes[static_cast<std::size_t>(h.step)].upgrades, row.index);
-        const UpgradeInfo info = upgrade_info(tree[static_cast<std::size_t>(h.step)], u);
-        // A tiered row says what its next tier gives; the others where they come from.
-        const std::string tier = tier_text(u, ammo_step);
-        const std::string kind = !tier.empty()         ? tier + " "
-                                 : u == Upgrade::Sight ? "SHOWS WHERE BOMBS LAND. "
-                                 : u == Upgrade::Flaps ? "STALLS SLOWER. "
-                                 : info.real           ? "A REAL FIT. "
-                                                       : "A FIELD MOD. ";
-        const int price = upgrade_price(u, p);
-        switch (upgrade_state(n, h.step, u, p)) {
-        case BuyState::Owned:
-            return kind + "FITTED";
-        case BuyState::Locked:
-            return "BUY THE PLANE FIRST";
-        case BuyState::TooDear:
-            return kind + need(price);
-        case BuyState::Open:
-            return h.confirm ? "PRESS ENTER AGAIN TO BUY" : kind + "ENTER: BUY";
-        }
-        return "";
-    }
     case HangarKind::Nation:
         return "LEFT/RIGHT: CHOOSE YOUR NATION";
+    case HangarKind::Page:
+        return "LEFT/RIGHT: CHOOSE THE YEARS";
     case HangarKind::Secret:
         return "FREE. NO POINTS ARE EARNED IN IT";
     case HangarKind::Fly:
@@ -226,25 +291,21 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
 }
 
 // What the highlighted row does in training.
-[[nodiscard]] std::string training_hangar_hint(const Hangar& h, const FighterTree& tree) {
+[[nodiscard]] std::string training_hangar_hint(const Hangar& h) {
+    const FighterLine tree = h.line;
     switch (hangar_row(h.row).kind) {
     case HangarKind::Nation:
         return "LEFT/RIGHT: CHOOSE THE NATION";
+    case HangarKind::Page:
+        return "LEFT/RIGHT: CHOOSE THE YEARS";
     case HangarKind::Plane:
-        return "ENTER: PRACTISE IN THE " + short_name(tree[static_cast<std::size_t>(h.step)]);
-    case HangarKind::Upgrade:
-        if (upgrade_row(hangar_row(h.row).index).tiers[0] == Upgrade::Flaps &&
-            factory_flaps(tree[static_cast<std::size_t>(h.step)])) {
-            return "FITTED AT THE FACTORY";
-        }
-        return upgrade_row(hangar_row(h.row).index).count > 1 ? "ENTER: NONE, TIER 1, TIER 2"
-                                                              : "ENTER: FIT OR REMOVE";
+        return "ENTER: FIT OUT THE " + short_name(tree[static_cast<std::size_t>(h.step)]);
     case HangarKind::Secret:
         return "ENTER: PRACTISE IN THE F-22A";
     case HangarKind::Fly:
-        return "NEXT: THE RANGE'S OPTIONS";
-    case HangarKind::Reset:
-        break;
+        return "ENTER: FLY THE RANGE";
+    case HangarKind::Reset: // Rules
+        return "ENTER: SET UP THE RANGE";
     case HangarKind::Quit:
         return "BACK TO THE TITLE SCREEN";
     }
@@ -257,11 +318,28 @@ int hangar_tab_dir(int view_w, float x) noexcept {
     return x < static_cast<float>(view_w) * 0.5f ? -1 : 1; // the < half, or the > half
 }
 
-int hangar_row_at(int view_w, int view_h, float x, float y) noexcept {
+namespace {
+
+[[nodiscard]] bool inside(const SDL_FRect& rc, float x, float y) noexcept {
+    return x >= rc.x && x < rc.x + rc.w && y >= rc.y && y < rc.y + rc.h;
+}
+
+} // namespace
+
+int hangar_row_at(int view_w, int view_h, const Hangar& h, float x, float y) {
     for (int row = 0; row < kHangarRows; ++row) {
-        const SDL_FRect rc = row_rect(view_w, view_h, row);
-        if (x >= rc.x && x < rc.x + rc.w && y >= rc.y && y < rc.y + rc.h) {
+        if (inside(row_rect(view_w, view_h, h, row), x, y)) {
             return row;
+        }
+    }
+    return -1;
+}
+
+int hangar_page_at(int view_w, int view_h, const Hangar& h, float x, float y) {
+    const std::vector<int> pages = line_pages(h.line);
+    for (std::size_t i = 0; pages.size() > 1 && i < pages.size(); ++i) {
+        if (inside(page_tab_rect(view_w, view_h, static_cast<int>(i)), x, y)) {
+            return pages[i];
         }
     }
     return -1;
@@ -284,30 +362,39 @@ void draw_hangar(SDL_Renderer* r, const Hangar& h, const NationProgress& n, Nati
           kTitle);
 
     // The cursor (the tab is drawn lit by its own colour too).
-    const SDL_FRect at = row_rect(view_w, view_h, h.row);
+    const SDL_FRect at = row_rect(view_w, view_h, h, h.row);
     SDL_SetRenderDrawColor(r, 255, 220, 120, 60);
     SDL_RenderFillRect(r, &at);
-    const SDL_FRect tab = row_rect(view_w, view_h, kHangarNation);
+    const SDL_FRect tab = row_rect(view_w, view_h, h, kHangarNation);
     SDL_SetRenderDrawColor(r, 80, 90, 104, 255);
     SDL_RenderRect(r, &tab);
-    centred(r, view_w, tab.y + 3.0f,
-            std::string("<   ") + (nation == Nation::Germany ? "GERMANY" : "UNITED STATES") +
-                "   >",
+    centred(r, view_w, tab.y + 3.0f, "<   " + upper(nation_name(nation)) + "   >",
             h.row == kHangarNation ? kTitle : kText);
+    // The page tabs, when the line spans more than one: the page shown lit.
+    const std::vector<int> pages = line_pages(h.line);
+    for (std::size_t i = 0; pages.size() > 1 && i < pages.size(); ++i) {
+        const SDL_FRect rc = page_tab_rect(view_w, view_h, static_cast<int>(i));
+        const bool on = pages[i] == h.page;
+        if (on) {
+            SDL_SetRenderDrawColor(r, 80, 90, 104, 255);
+            SDL_RenderRect(r, &rc);
+        }
+        text(r, rc.x + 3.0f, rc.y + 3.0f, page_name(pages[i]), on ? kTitle : kDim);
+    }
 
-    const FighterTree tree = fighter_tree(nation);
+    const FighterLine tree = h.line;
     // Training: the plane the range flies, or the first until one is picked.
     int chosen = 0;
-    for (int step = 0; step < kTreeSteps; ++step) {
-        if (static_cast<int>(tree[static_cast<std::size_t>(step)]) == range.plane) {
-            chosen = step;
+    for (std::size_t step = 0; step < tree.size(); ++step) {
+        if (static_cast<int>(tree[step]) == range.plane) {
+            chosen = static_cast<int>(step);
         }
     }
-    for (int step = 0; step < kTreeSteps; ++step) {
-        const SDL_FRect rc = row_rect(view_w, view_h, step);
+    for (const int step : page_steps(tree, h.page)) {
+        const SDL_FRect rc = row_rect(view_w, view_h, h, step);
         const PlaneId id = tree[static_cast<std::size_t>(step)];
         const bool owned = h.training || n.planes[static_cast<std::size_t>(step)].owned;
-        // The plane whose upgrades show, marked.
+        // The plane whose stats show, marked.
         if (step == h.step && !h.showing_secret) {
             text(r, rc.x, rc.y + 3.0f, ">", kTitle);
         }
@@ -326,7 +413,7 @@ void draw_hangar(SDL_Renderer* r, const Hangar& h, const NationProgress& n, Nati
         right(r, rc.x + rc.w - 4.0f, rc.y + 3.0f, s, c);
     }
     if (h.secret) {
-        const SDL_FRect rc = row_rect(view_w, view_h, kHangarSecret);
+        const SDL_FRect rc = row_rect(view_w, view_h, h, kHangarSecret);
         if (h.showing_secret) {
             text(r, rc.x, rc.y + 3.0f, ">", kTitle);
         }
@@ -335,64 +422,344 @@ void draw_hangar(SDL_Renderer* r, const Hangar& h, const NationProgress& n, Nati
             h.secret_flying ? (h.training ? "CHOSEN" : "FLYING") : (h.training ? "" : "FREE");
         right(r, rc.x + rc.w - 4.0f, rc.y + 3.0f, s, kGood);
     }
-    constexpr std::array<const char*, 3> kButtons{"FLY", "RESET PROGRESS", "QUIT"};
+    // Training has Rules in Reset's place (#234).
+    const std::array<const char*, 3> buttons{"FLY", h.training ? "RULES" : "RESET PROGRESS",
+                                             "QUIT"};
     for (int i = 0; i < 3; ++i) {
-        if (h.training && kHangarFly + i == kHangarReset) {
-            continue;
-        }
-        const SDL_FRect rc = row_rect(view_w, view_h, kHangarFly + i);
-        text(r, rc.x + 10.0f, rc.y + 3.0f, kButtons[static_cast<std::size_t>(i)],
+        const SDL_FRect rc = row_rect(view_w, view_h, h, kHangarFly + i);
+        text(r, rc.x + 10.0f, rc.y + 3.0f, buttons[static_cast<std::size_t>(i)],
              i == 0 ? kTitle : kText);
     }
 
-    // The shown plane as fitted, and its upgrades.
+    // The shown plane's stats as fitted (#262): factory for one you don't own; in training what the
+    // range flies it with.
     const PlaneId shown = h.showing_secret ? PlaneId::F22A : tree[static_cast<std::size_t>(h.step)];
-    const UpgradeSet fitted = h.showing_secret ? UpgradeSet{0}
-                              : h.training ? range.upgrades
-                                           : n.planes[static_cast<std::size_t>(h.step)].upgrades;
-    const PlaneRules pr =
-        fit_plane(shown, fitted, rules.flight, rules.damage, rules.scale, rules.upgrade);
+    const PlaneProgress& mine = n.planes[static_cast<std::size_t>(h.step)];
+    const Outfit fitted = h.showing_secret ? Outfit{}
+                          : h.training     ? range.fits[static_cast<std::size_t>(shown)]
+                          : mine.owned     ? mine.fitted
+                                           : Outfit{};
     const float rx = o.x + kRightX;
     text(r, rx, o.y + 40.0f, upper(plane_type(shown).name), kTitle);
-    text(r, rx, o.y + 52.0f,
-         speed_text(pr, rules.scale, units) + "  " + climb_text(pr, rules.scale, units), kText);
-    text(r, rx, o.y + 64.0f, guns_text(pr, units) + "  BOMBS " + bombs_text(pr, units), kText);
-    if (h.showing_secret) {
-        const SDL_FRect first = row_rect(view_w, view_h, kTreeSteps);
-        text(r, first.x + 2.0f, first.y + 3.0f, "NO UPGRADES", kDim);
+    float y = o.y + 56.0f;
+    for (const StatLine& line : stat_lines(shown, fitted, rules, units)) {
+        text(r, rx, y, line.label, kDim);
+        right(r, rx + kRightW, y, line.value, kText);
+        y += kStatRowH;
     }
-    for (int i = 0; !h.showing_secret && i < kUpgradeRows; ++i) {
-        const Upgrade u = next_tier(fitted, i);
-        const SDL_FRect rc = row_rect(view_w, view_h, kTreeSteps + i);
-        const bool all = tiers_fitted(fitted, i) == upgrade_row(i).count;
-        const BuyState state = h.training ? (all ? BuyState::Owned : BuyState::Open)
-                                          : upgrade_state(n, h.step, u, rules.price);
-        text(r, rc.x + 2.0f, rc.y + 3.0f, upgrade_row_name(shown, i),
-             state == BuyState::Locked ? kDim : kText);
-        // A tiered row's marks, in their own column.
-        text(r, rc.x + kMarksX, rc.y + 3.0f, tier_marks(fitted, i),
-             state == BuyState::Locked ? kDim : kText);
-        SDL_Color c = kText;
-        std::string s =
-            h.training ? std::string() : status(state, upgrade_price(u, rules.price), c);
-        if (state == BuyState::Owned) {
-            s = "FITTED";
-            c = kGood;
-        }
-        if (u == Upgrade::Flaps && factory_flaps(shown)) {
-            s = "FACTORY";
-            c = kGood;
-        }
-        right(r, rc.x + rc.w - 2.0f, rc.y + 3.0f, s, c);
+    if (!h.training && !h.showing_secret && !mine.owned) {
+        y += 4.0f;
+        text(r, rx, y, "PRICE", kDim);
+        right(r, rx + kRightW, y, grouped(static_cast<float>(plane_price(h.step, rules.price)), 1),
+              kTitle);
     }
     centred(r, view_w, o.y + kPanelH - 36.0f,
-            h.training ? training_hangar_hint(h, tree)
-                       : hint(h, n, nation, rules.price, rules.upgrade.ammo_step),
+            h.training ? training_hangar_hint(h) : hint(h, n, rules.price),
             h.confirm ? kWarn : kText);
+    // An old save's upgrades came back as points (owner, 2026-12-07): said once, on the way in.
+    if (!h.training && n.refunded > 0) {
+        centred(r, view_w, o.y + kPanelH - 26.0f,
+                "NEW FITS: YOUR OLD UPGRADES WERE REFUNDED, " +
+                    grouped(static_cast<float>(n.refunded), 1) + " POINTS",
+                kGood);
+    }
     centred(r, view_w, o.y + kPanelH - 16.0f, "ARROWS OR MOUSE   ENTER: CHOOSE   ESC: BACK", kDim);
 }
 
-void draw_summary(SDL_Renderer* r, const Summary& s, int view_w, int view_h) {
+namespace {
+
+// The fitting screen's rows: the parts on the left, the shown ladder's fits on the right.
+[[nodiscard]] SDL_FRect part_rect(int view_w, int view_h, int part) noexcept {
+    const SDL_FPoint o = panel_origin(view_w, view_h);
+    return {o.x + 8.0f, o.y + kFitTop + 12.0f + static_cast<float>(part) * kFitRowH, kFitLeftW,
+            kFitRowH};
+}
+
+// BACK, under the last part (owner, 2026-12-06).
+[[nodiscard]] SDL_FRect back_rect(int view_w, int view_h, const Fitting& f) noexcept {
+    SDL_FRect rc = part_rect(view_w, view_h, fit_parts(f.plane));
+    rc.y += 4.0f;
+    return rc;
+}
+
+[[nodiscard]] SDL_FRect fit_rect(int view_w, int view_h, int step) noexcept {
+    const SDL_FPoint o = panel_origin(view_w, view_h);
+    return {o.x + kFitRightX, o.y + kFitTop + 12.0f + static_cast<float>(step) * kFitRowH,
+            kFitRightW, kFitRowH};
+}
+
+// `s` cut to `chars` characters, a "." marking the cut (no space before it).
+[[nodiscard]] std::string fit_to(const std::string& s, std::size_t chars) {
+    if (s.size() <= chars || chars == 0) {
+        return s.size() <= chars ? s : std::string();
+    }
+    std::string cut = s.substr(0, chars - 1);
+    while (!cut.empty() && cut.back() == ' ') {
+        cut.pop_back();
+    }
+    return cut + ".";
+}
+
+// A changed stat on one line, its unit dropped (owner, 2026-12-06): "207 MPH" to "228 MPH" reads
+// "207 > 228". The words both end in are the unit; what's left of each is shown.
+[[nodiscard]] std::string change_text(const std::string& was, const std::string& now) {
+    std::size_t same = 0; // the shared ending, from a space
+    for (std::size_t i = 1; i <= std::min(was.size(), now.size()); ++i) {
+        if (was[was.size() - i] != now[now.size() - i]) {
+            break;
+        }
+        if (was[was.size() - i] == ' ') {
+            same = i;
+        }
+    }
+    return was.substr(0, was.size() - same) + " > " + now.substr(0, now.size() - same);
+}
+
+// A sentence broken into lines of at most `chars`, at spaces.
+[[nodiscard]] std::vector<std::string> wrapped(const std::string& s, std::size_t chars) {
+    std::vector<std::string> out;
+    std::string line;
+    std::size_t at = 0;
+    while (at < s.size()) {
+        const std::size_t space = s.find(' ', at);
+        const std::string word = s.substr(at, space == std::string::npos ? s.npos : space - at);
+        at = space == std::string::npos ? s.size() : space + 1;
+        if (!line.empty() && line.size() + 1 + word.size() > chars) {
+            out.push_back(line);
+            line.clear();
+        }
+        line += (line.empty() ? "" : " ") + word;
+    }
+    if (!line.empty()) {
+        out.push_back(line);
+    }
+    return out;
+}
+
+// A fit's price on the shown part.
+[[nodiscard]] int price_of(const Fitting& f, int step, const Rules& rules) noexcept {
+    return fit_price(f.plane, fitting_part(f), step, rules.price, rules.weapon);
+}
+
+// What a fit's state says after its name.
+[[nodiscard]] std::string fit_status(const Fitting& f, FitState state, int price, SDL_Color& c) {
+    if (factory_part(f.plane, fitting_part(f))) {
+        c = kGood;
+        return "FACTORY";
+    }
+    switch (state) {
+    case FitState::Fitted:
+        c = kGood;
+        return "FITTED";
+    case FitState::Owned:
+        c = kText;
+        return f.training ? "" : "OWNED";
+    case FitState::Open:
+        c = kTitle;
+        return f.training ? "" : grouped(static_cast<float>(price), 1);
+    case FitState::TooDear:
+    case FitState::Locked:
+        c = kDim;
+        return f.training ? "" : grouped(static_cast<float>(price), 1);
+    }
+    return "";
+}
+
+// What Enter does on the highlighted fit.
+[[nodiscard]] std::string fit_action(const Fitting& f, FitState state, int price, int points) {
+    if (factory_part(f.plane, fitting_part(f))) {
+        return "FITTED AT THE FACTORY";
+    }
+    switch (state) {
+    case FitState::Fitted:
+        return "FITTED";
+    case FitState::Owned:
+        return f.training ? "ENTER: FIT, FREE" : "ENTER: FIT";
+    case FitState::Open:
+        if (f.training) {
+            return "ENTER: FIT, FREE";
+        }
+        return f.confirm ? "PRESS ENTER AGAIN TO BUY"
+                         : "ENTER TWICE: BUY " + grouped(static_cast<float>(price), 1) +
+                               ", THEN ENTER: FIT";
+    case FitState::TooDear:
+        return f.training ? "ENTER: FIT, FREE"
+                          : "COSTS " + grouped(static_cast<float>(price), 1) + ": NEED " +
+                                grouped(static_cast<float>(price - points), 1) + " MORE POINTS";
+    case FitState::Locked:
+        return f.training ? "ENTER: FIT, FREE"
+                          : "COSTS " + grouped(static_cast<float>(price), 1) +
+                                ": IT GOES ON THE ONE BEFORE IT";
+    }
+    return "";
+}
+
+} // namespace
+
+void draw_fitting(SDL_Renderer* r, const Fitting& f, const NationProgress& n, const Outfit& fitted,
+                  const Rules& rules, UnitSystem units, int view_w, int view_h) {
+    const int points = n.points;
+    const FitPart shown = fitting_part(f);
+    // A fit's state on the shown part: in training, fitted or free.
+    const auto state_of = [&](int step) {
+        if (f.training) {
+            return fitted.at(shown) == step ? FitState::Fitted : FitState::Open;
+        }
+        return fit_state(n, f.line_step, shown, step, price_of(f, step, rules));
+    };
+    SDL_SetRenderDrawColor(r, 22, 30, 40, 255);
+    SDL_RenderClear(r);
+    SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
+    const SDL_FPoint o = panel_origin(view_w, view_h);
+    const SDL_FRect panel{o.x, o.y, kPanelW, kPanelH};
+    SDL_SetRenderDrawColor(r, 10, 14, 18, 255);
+    SDL_RenderFillRect(r, &panel);
+    text(r, o.x + 8.0f, o.y + 8.0f,
+         f.training  ? "TRAINING: FITTING"
+         : f.at_base ? "AT BASE: FITTING"
+                     : "HANGAR: FITTING",
+         kTitle);
+    right(r, o.x + kPanelW - 8.0f, o.y + 8.0f,
+          f.training ? std::string("EVERYTHING FREE")
+                     : "POINTS " + grouped(static_cast<float>(points), 1),
+          kTitle);
+    // The plane's name and key figures, as fitted now.
+    const PlaneRules now =
+        fit_plane(f.plane, fitted, rules.flight, rules.damage, rules.scale, rules.upgrade);
+    std::string name = upper(plane_type(f.plane).name) + "  " + speed_text(now, rules.scale, units);
+    const std::string guns = guns_text(now, plane_type(f.plane).nation, units);
+    if (name.size() + 2 + guns.size() <= 56) {
+        name += "  " + guns;
+    }
+    text(r, o.x + 8.0f, o.y + 22.0f, name, kText);
+
+    // The cursor.
+    const SDL_FRect at = f.in_fits            ? fit_rect(view_w, view_h, f.fit)
+                         : fitting_on_back(f) ? back_rect(view_w, view_h, f)
+                                              : part_rect(view_w, view_h, f.part);
+    SDL_SetRenderDrawColor(r, 255, 220, 120, 60);
+    SDL_RenderFillRect(r, &at);
+
+    // Left: the parts, each with its fit; or, while picking a fit, the stats with it.
+    const float lx = o.x + 8.0f;
+    if (!f.in_fits) {
+        text(r, lx + 2.0f, o.y + kFitTop, "PARTS", kDim);
+        for (int part = 0; part < fit_parts(f.plane); ++part) {
+            const SDL_FRect rc = part_rect(view_w, view_h, part);
+            const std::string label = part_name(static_cast<FitPart>(part));
+            const bool on = part == f.part;
+            text(r, rc.x + 2.0f, rc.y + 3.0f, label, on ? kTitle : kText);
+            // What is on it, by name: the factory part, or the fit chosen (owner, 2026-12-06).
+            const auto pt = static_cast<FitPart>(part);
+            const std::string fit = fit_name(f.plane, pt, fitted.at(pt));
+            const std::size_t room =
+                static_cast<std::size_t>(kFitLeftW / kGlyph) - label.size() - 2;
+            right(r, rc.x + rc.w - 2.0f, rc.y + 3.0f, fit_to(fit, room), on ? kText : kDim);
+        }
+        const SDL_FRect back = back_rect(view_w, view_h, f);
+        text(r, back.x + 2.0f, back.y + 3.0f, "BACK", fitting_on_back(f) ? kTitle : kText);
+    } else {
+        text(r, lx + 2.0f, o.y + kFitTop, "WITH THIS FIT", kDim);
+        const StatLines was = stat_lines(f.plane, fitted, rules, units);
+        Outfit next = fitted;
+        next.set(shown, fitting_step(f));
+        const StatLines with = stat_lines(f.plane, next, rules, units);
+        float y = o.y + kFitTop + 14.0f;
+        for (std::size_t i = 0; i < with.size() && i < was.size(); ++i) {
+            const bool changed = with[i].value != was[i].value;
+            text(r, lx + 2.0f, y, with[i].label, kDim);
+            // A change on one line, units dropped: what's fitted now > with this fit. Too long
+            // for the line, the new figure alone. Green if it's better, red if it's worse (owner,
+            // 2026-12-07); a change that's neither (the same fire from other guns) stays plain.
+            const std::string change = change_text(was[i].value, with[i].value);
+            const std::size_t room =
+                static_cast<std::size_t>(kFitLeftW / kGlyph) - with[i].label.size() - 1;
+            const SDL_Color c = !changed                       ? kText
+                                : with[i].score > was[i].score ? kGood
+                                : with[i].score < was[i].score ? kWorse
+                                                               : kText;
+            right(r, lx + kFitLeftW - 2.0f, y,
+                  changed && change.size() <= room ? change : with[i].value, c);
+            y += kStatRowH;
+        }
+    }
+
+    if (fitting_on_back(f)) {
+        centred(r, view_w, o.y + kPanelH - 16.0f, "UP: PARTS  ENTER OR ESC: BACK", kDim);
+        return;
+    }
+    // Right: the part's fits, then the highlighted fit's details.
+    const float rx = o.x + kFitRightX;
+    text(r, rx + 2.0f, o.y + kFitTop, std::string(part_name(shown)) + ": ITS FITS", kDim);
+    const int steps = ladder_steps(f.plane, shown);
+    // Least to most beneficial, the factory fit first (owner, 2026-12-07).
+    for (int row = 0; row < steps; ++row) {
+        const SDL_FRect rc = fit_rect(view_w, view_h, row);
+        const int step = fit_step_at(f.plane, shown, row);
+        const FitState state = state_of(step);
+        SDL_Color c = kText;
+        const std::string s = fit_status(f, state, price_of(f, step, rules), c);
+        const std::size_t room = static_cast<std::size_t>(kFitRightW / kGlyph) - s.size() - 2;
+        text(r, rc.x + 2.0f, rc.y + 3.0f, fit_to(fit_name(f.plane, shown, step), room),
+             state == FitState::Locked ? kDim : kText);
+        right(r, rc.x + rc.w - 2.0f, rc.y + 3.0f, s, c);
+    }
+    const SDL_FRect last = fit_rect(view_w, view_h, steps - 1);
+    const SDL_FRect box{rx, last.y + last.h + 6.0f, kFitRightW, 0.0f};
+    const int picked = fitting_step(f);
+    const FitState state = state_of(picked);
+    const auto chars = static_cast<std::size_t>((kFitRightW - 12.0f) / kGlyph);
+    std::vector<std::pair<std::string, SDL_Color>> lines;
+    for (const std::string& l : wrapped(fit_name(f.plane, shown, picked), chars)) {
+        lines.emplace_back(l, kTitle);
+    }
+    for (const std::string& l : wrapped(fit_note(f.plane, shown, picked), chars)) {
+        lines.emplace_back(l, kDim);
+    }
+    for (const std::string& l :
+         wrapped(fit_action(f, state, price_of(f, picked, rules), points), chars)) {
+        lines.emplace_back(l, f.confirm ? kWarn : kText);
+    }
+    const SDL_FRect frame{box.x, box.y, box.w, 8.0f + static_cast<float>(lines.size()) * 10.0f};
+    SDL_SetRenderDrawColor(r, 80, 90, 104, 255);
+    SDL_RenderRect(r, &frame);
+    float y = frame.y + 5.0f;
+    for (const auto& [l, c] : lines) {
+        text(r, frame.x + 6.0f, y, l, c);
+        y += 10.0f;
+    }
+    centred(r, view_w, o.y + kPanelH - 16.0f,
+            f.in_fits ? "UP/DOWN: FIT  LEFT: PARTS  ENTER: BUY OR FIT  ESC: BACK"
+                      : "UP/DOWN: PART  RIGHT: ITS FITS  ESC: BACK",
+            kDim);
+}
+
+bool fitting_hit(int view_w, int view_h, const Fitting& f, float x, float y, bool& in_fits,
+                 int& index) {
+    for (int row = 0; row < ladder_steps(f.plane, fitting_part(f)); ++row) {
+        if (inside(fit_rect(view_w, view_h, row), x, y)) {
+            in_fits = true;
+            index = row;
+            return true;
+        }
+    }
+    if (inside(back_rect(view_w, view_h, f), x, y)) {
+        in_fits = false;
+        index = f.in_fits ? f.part : fit_parts(f.plane);
+        return true;
+    }
+    for (int part = 0; part < fit_parts(f.plane); ++part) {
+        if (inside(part_rect(view_w, view_h, part), x, y)) {
+            // Picking a fit, the left side is the stats: a click there goes back to the parts.
+            in_fits = false;
+            index = f.in_fits ? f.part : part;
+            return true;
+        }
+    }
+    return false;
+}
+
+void draw_summary(SDL_Renderer* r, const Summary& s, int view_w, float bottom) {
     std::string how;
     switch (s.outcome) {
     case Outcome::Crashed:
@@ -436,18 +803,14 @@ void draw_summary(SDL_Renderer* r, const Summary& s, int view_w, int view_h) {
     rows.emplace_back("LANDINGS", number(s.tally.landings));
     rows.emplace_back(s.kept ? "BANKED" : "WOULD BANK", number(s.tally.banked));
     if (s.kept) {
-        rows.emplace_back(s.nation == Nation::Germany ? "GERMAN POINTS" : "US POINTS",
+        rows.emplace_back(std::string(nation_adjective(s.nation)) + " POINTS",
                           number(s.points_now));
     }
-    rows.emplace_back("", "");
-    rows.emplace_back(s.kept ? "ENTER: HANGAR   R: FLY AGAIN   ESC: MENU"
-                             : "ENTER OR R: NEW RUN   ESC: MENU",
-                      "");
 
     constexpr float kW = 340.0f;
     const float height = static_cast<float>(rows.size()) * 10.0f + 8.0f;
     const float x = std::floor((static_cast<float>(view_w) - kW) * 0.5f);
-    const float y = std::max(2.0f, std::floor((static_cast<float>(view_h) - height) * 0.5f));
+    const float y = std::max(2.0f, std::floor(bottom - height)); // the end menu is under it
     const SDL_FRect back{x, y, kW, height};
     SDL_SetRenderDrawColor(r, 0, 0, 0, 190);
     SDL_RenderFillRect(r, &back);

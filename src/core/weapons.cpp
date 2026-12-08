@@ -305,7 +305,8 @@ void fire_weapons(World& w, std::size_t body, const InputCommand& cmd, const Rul
             r.vz = nose.z * speed;
             r.life_s = cal.life_s;
             r.owner = static_cast<int>(body);
-            r.tracer = p.tracer_every > 0 && gun.fired % p.tracer_every == 0;
+            r.tracer = spec.tracer || cal.all_tracers ||
+                       (p.tracer_every > 0 && gun.fired % p.tracer_every == 0);
             r.damage = cal.damage;
             if (rule_of(w, rules, r.owner) == HeightRule::AutoAim) {
                 auto_aim(w, body, p, r);

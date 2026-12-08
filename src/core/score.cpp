@@ -35,6 +35,15 @@ void score_kill(RunScore& s, Role role, const ScoreParams& p) noexcept {
     ++(role == Role::Bomber ? s.bombers : s.fighters);
 }
 
+int kill_points(const PlaneType& t, const ScoreParams& p) noexcept {
+    return t.role == Role::Bomber || t.attacker ? p.bomber_points : p.fighter_points;
+}
+
+void score_kill(RunScore& s, const PlaneType& t, const ScoreParams& p) noexcept {
+    chain_add(s, kill_points(t, p), p);
+    ++(t.role == Role::Bomber || t.attacker ? s.bombers : s.fighters);
+}
+
 void score_gun(RunScore& s, bool heavy, const ScoreParams& p) noexcept {
     chain_add(s, heavy ? p.flak_heavy : p.flak_light, p);
     ++s.guns;
@@ -52,12 +61,11 @@ void score_tick(RunScore& s, const World& w, const ScoreParams& p, float dt) noe
         if (e.kind == EventKind::WaveArrived) {
             ++s.waves;
         } else if (e.kind == EventKind::EnemyDown) {
-            const Body& b = w.bodies[static_cast<std::size_t>(e.who)];
-            if (e.by == 0) {
-                score_kill(s, plane_type(b.type).role, p);
+            const PlaneType& type = plane_type(w.bodies[static_cast<std::size_t>(e.who)].type);
+            if (e.by == 0) { // yours, your rear gunner's included
+                score_kill(s, type, p);
             } else if (s.earns) { // your escort's: a share, and no part of your chain or tally
-                const int base =
-                    plane_type(b.type).role == Role::Bomber ? p.bomber_points : p.fighter_points;
+                const int base = kill_points(type, p);
                 s.points +=
                     static_cast<int>(std::lround(static_cast<float>(base) * p.escort_share));
             }

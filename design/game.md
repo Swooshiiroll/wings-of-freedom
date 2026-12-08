@@ -25,10 +25,11 @@ from it: all art, sound and code are original.
   and the space left over shows more of the world. The HUD stays pinned to the edges.
 - **Planes are drawn at 32 headings** (one every 11.25°). Flight itself is smooth; only the
   sprite steps.
-- **Height** shows as the gap between a plane and its shadow on the ground. Every plane can climb
-  to **30,000 ft** (about 2 minutes of climbing for a fighter). Everything is sized by how far
-  below or above you it is, down to a **quarter size** for the ground from the top (owner,
-  2026-11-27).
+- **Height** shows as the gap between a plane and its shadow on the ground. Each plane climbs to
+  **its own real ceiling**, up to the game's **65,000 ft** (#259; about 2 minutes of climbing per
+  30,000 ft for a fighter). Everything is sized by how far
+  below or above you it is, down to a **quarter size** for the ground from 30,000 ft (owner,
+  2026-11-27) and a tenth from 65,000 ft.
 
 ## Flying
 
@@ -179,7 +180,7 @@ How the code is shaped for this from the start:
 |---|---|
 | v0.1 Fly and fight | The pre-war US and Germany with real stats; the aircraft tree (three fighters each) with points, hangar and upgrades; bombers with gunners (early types first); flight to 30,000 ft, fuel, guns by calibre, bombs, the damage model; enemy fighters, bombers and real flak; HUD; controls menu; the height-rule option. Crashing or flying home restarts. |
 | v0.2 Strike loop | Objectives, base visits and services, runway grace period, SOS and escort, pilots and the campaign |
-| v0.3 Pre-war nations and art | The UK, Italy, Japan and the USSR's pre-war planes, the Pacific map, real art replacing the placeholders, sound |
+| v0.3 Pre-war nations and art | The UK, Italy, Japan and the USSR's pre-war planes, the Pacific map, real art replacing the placeholders, sound and music (`sound.md`) |
 | v0.4 Co-op | Two or more players, friendly fire, direct IP and a hosted server |
 | Backlog | WWII, Korea, Vietnam and Cold War eras; one-monitor-per-player, gamepad, Android, Steam |
 
@@ -188,7 +189,8 @@ How the code is shaped for this from the start:
 1. **Runway grace period and service times** (start values), and whether each service takes time
    at base.
 2. **The Strike map:** terrain, objectives, and where the base sits (v0.1's test field is in
-   `flight.md`).
+   `flight.md`). Terrain and where your home airfield sits are now map layouts
+   (`map_layout.md`); objectives are still open.
 3. **The plane roster beyond v0.1** (an open list in `planes.md`), and what jets add (missiles,
    radar?). Jets are 2-3 times faster, so the maps or the scale will need to grow for them.
 4. **Points:** values per kill, the kill-chain rule, and prices of upgrades, planes and pilots.

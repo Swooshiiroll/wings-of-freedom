@@ -74,7 +74,18 @@ with the owner before writing any code.
 2. Run `tools/dev.sh version x.y.z`.
 3. Merge that pull request, then tag: `git tag vx.y.z && git push origin vx.y.z`.
 4. The release workflow checks, tests, builds and publishes it, with that changelog section as the
-   notes.
+   notes. Game releases carry only the game, and are never GitHub's "Latest".
+
+**Releasing the launcher** (its own releases, design/launcher.md; stable only, from main only):
+1. A pull request that changes the launcher adds a line under Unreleased in
+   `LAUNCHER_CHANGELOG.md` and bumps `LAUNCHER_VERSION`, so installed launchers see a newer one.
+2. To release: move those notes under `## [x.y.z] - date` (x.y.z = `LAUNCHER_VERSION`) and merge.
+3. Tag main: `git tag launcher-vx.y.z && git push origin launcher-vx.y.z`.
+4. `launcher-release.yml` refuses a tag off main or unlike `LAUNCHER_VERSION`. Otherwise it checks,
+   tests, builds the signed setup and the Linux tar.gz, and publishes them as GitHub's Latest
+   release, which installed launchers update from.
+5. A launcher change never takes a game test-build tag (`v0.1.0-pre.N`). Try it from its pull
+   request's CI artifact instead.
 
 ## Commands (`tools/dev.sh`, or `tools/dev.ps1` from PowerShell)
 
@@ -83,7 +94,7 @@ with the owner before writing any code.
 | `setup` | First run on a fresh checkout (CI runs it too) |
 | `check` | Format, version consistency, warnings-as-errors build (CI check `check`) |
 | `test` | Unit tests (CI runs them inside `check`, see below) |
-| `build` | Builds into `build/` (CI check `build`; uploaded as the test build) |
+| `build [game\|launcher]` | Builds into `build/` (CI check `build`; uploaded as the test build). Plain `build` makes both; each release workflow builds its own part |
 | `version x.y.z` | Sets the version everywhere (`VERSION` is the source) |
 
 Logs go to `out/`.
@@ -114,35 +125,54 @@ coordinates, integer-only ground), `src/game/CLAUDE.md` (pixel-perfect drawing, 
   line in its history comment: otherwise a kept `tuning.txt` quietly wins over the new numbers.
 - **Original art only.** Ultimate Air Combat is a style reference; nothing is copied from it.
 - **Smoke run:** `WingsOfFreedom --shot out/shot.png` flies 120 ticks with no input, saves the view
-  as a 1920 x 1080 PNG and exits. `--window`, `--plane ID` (or `--nation us|de`), `--upgrades LIST`,
+  as a 1920 x 1080 PNG and exits. `--window`, `--plane ID` (or `--nation us|de|uk`), `--fits LIST` (`engine=2,guns=1`, or `all`),
   `--heading`, `--height`, `--pitch`, `--throttle`, `--at`, `--overlay`, `--wave N` and
   `--targets` set up the shot (the first wave arrives at 10 s, so `--ticks 600` or more shows
   enemies). `--sprite-sheet out/sheet.png` saves every baked pose of your plane, at
   `--sprite-scale PCT`; `--model-views out/views.png` saves its model from the side, top and
   front on a u grid (`--views-scale N`, `--views-half U`), the layout `tools/plane-ref/draw.ps1`
-  draws reference drawings in. Shots and sheets skip the title and the hangar, and never save
-  progress. `--menu pause|options|display|controls|base|shop` shows a menu page over the shot (base and shop
-  land you first), `--runway S` closes the runway and `--sos` calls the SOS; `--menu hangar`
+  draws reference drawings in. `--layout-preview out/map.png --layout assets/maps/test.txt`
+  saves a map layout's annotated map (`--preview-scale U`, design/map_layout.md) and lists the
+  file's mistakes by line. `--crash-sheet out/crash.png` saves the mock-up sheet of the crash-site
+  look (design/crash_sites.md), and `--wrecks AGE` lays a crash site of your plane in each look
+  (steep, middle, shallow) side by side ahead of where the shot ends, AGE seconds old when the
+  shot is saved, with its fire, charring and smoke at that age; `--wreck-plane ID` lays any
+  plane's instead, bombers too (`b10b`, `he111b`, `b6a`, `do23g`). Shots and sheets skip the title
+  and the hangar, and never save progress. `--menu pause|options|display|controls|base|shop|end` shows a menu page over the shot (base and shop
+  land you first, shop with the fitting screen open; end ends the run), `--runway S` closes the runway and `--sos` calls the SOS; `--menu hangar`
   (with `--points N` or `--unlock-all`) shows the hangar (`--raptor` with the secret plane
-  unlocked), `--menu title|modes|training-hangar`
-  those screens. `--training` flies the practice range
-  (`--range fighters=3,flak=mg` sets it up; `--menu training|upgrades` shows its setup). Shots
+  unlocked), `--menu fitting` its fitting screen (`--menu fits` with the cursor on the engine's next
+  fit; with `--plane ID` that plane, owned and flown, `--fits` bought and fitted), `--menu title|slots|modes|training-hangar`
+  those screens (`slots` a sample slot list; `--game-dir DIR` keeps a run's save slots and
+  `settings.txt` in DIR). `--training` flies the practice range
+  (`--range fighters=3,flak=mg` sets it up; `--menu training|upgrades` shows its setup, upgrades with the fitting screen open). Shots
   use the default settings, not `settings.txt`. `--units nation|imperial|metric`
   sets the dashboard's units; `--zoom close|medium|far` the play area (a shot is composed as at
   1080p); the cockpit clock reads 10:10 in a shot.
+- **The launcher** (`src/launcher`, design/launcher.md): `WingsOfFreedomLauncher --shot out/l.png`
+  draws its screen as a 1080p window shows it, from samples (`--page main|delete|busy|message|saves|restore`,
+  or `splash-check|splash-download|splash-install` for the update splash an installed launcher opens
+  with; with `--game-dir`, that `launcher.txt`'s `text_size`). With
+  `--game-dir DIR` (never the real game directory in tests) it uses DIR; `--releases FILE` reads
+  a saved copy of GitHub's list instead of GitHub, `--latest FILE` (or a URL) a saved Latest launcher
+  release (an installed launcher's splash updates from it; to test one, put `installed.txt` with
+  `mode = user` beside a copy of the build), `--all-builds` lists game builds from before
+  v0.1.0-pre.77, and `--list`, `--install TAG` and `--play TAG [-- GAME ARGS]` work without a window.
 
 ## Specialist agents
 
-Six subagents in `.claude/agents/` (#177). The main session dispatches them; they never talk to
-the owner.
+Eight subagents in `.claude/agents/` (#177, #209). The main session dispatches them; they never
+talk to the owner.
 
 | Agent | Area |
 |---|---|
 | `wof-plane` | Everything on a plane: its block model, paint, damage wear; new and redone planes, researched and drawn as a reference first |
 | `wof-dashboard` | The dashboard's code-drawn parts and its layout; converts a PSD the owner hands over |
-| `wof-texture` | How the ground looks, the cockpit damage art, effects, the script-drawn lamps' look |
-| `wof-map` | The ground generator, the battle area's layout, mission maps, new theatres |
+| `wof-texture` | How the ground looks (every map-layout feature), the raised buildings, the cockpit damage art, visual effects, the script-drawn lamps' look |
+| `wof-map` | Map layouts (designed and generated, as annotated maps), the ground generator, the battle area, mission maps, new theatres |
 | `wof-npc` | Enemy and escort pilots, waves, gunners, flak: behaviour, new types, tuning, balance |
+| `wof-sound` | The audio engine and every sound effect, synthesized from recipes; the sound board (from v0.3) |
+| `wof-music` | The music: score format, sequencer, menu and hangar tunes, in-flight intensity (from v0.3) |
 | `wof-reviewer` | Read-only: checks a diff against this file's rules |
 
 **The main session:**
@@ -162,9 +192,27 @@ the owner.
    - **The second dispatch** goes only after the owner approves, with their decisions on each
      stat, and on `size` and the gun offsets.
    - **The same decisions go to `wof-reviewer`** for that pull request.
-6. Runs `wof-reviewer` on the diff before every pull request, and fixes or reports what it finds.
-7. Keeps the work outside the five areas itself: flight, damage, weapons, the base, menus, the
+6. **A map layout** (`design/map_layout.md`) goes `wof-map` first, then `wof-texture`.
+   - **`wof-map`** designs the layout, or the generator's rules, and stops with its annotated
+     preview.
+   - **The main session** sends the owner the preview with `SendUserFile`, along with anything
+     `wof-map` left for them to decide.
+   - **`wof-texture`** is dispatched only after the owner approves, with the approved layout
+     named in its spec.
+7. Runs `wof-reviewer` on the diff before every pull request, and fixes or reports what it finds.
+8. Keeps the work outside the seven areas itself: flight, damage, weapons, the base, menus, the
    hangar, settings.
+
+**Sound and music** (`design/sound.md`): the agents can't hear.
+- **After a `wof-sound` or `wof-music` dispatch,** the main session tells the owner what to listen
+  to and where: the sound board (`--sound-board`) in a local build or the PR's test build, or the
+  WAVs from `--sound-sheet`, which it sends with `SendUserFile`.
+- **Approval:** the owner's approval of every new or changed sound and tune goes to
+  `wof-reviewer`, and nothing merges before it.
+- **Menus and settings:** the Options > Sound page, its settings, the menu hooks for menu sounds,
+  and any new simulation event a sound needs (weapons) stay the main session's.
+- **A new plane** (from v0.3): after `wof-plane`'s second dispatch, dispatch `wof-sound` for
+  its engine recipe (`assets/sound/engine-<id>.txt`), and the owner listens to it.
 
 **Every area agent:**
 

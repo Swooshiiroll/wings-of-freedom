@@ -2,10 +2,17 @@
 
 #include <cstddef>
 
+#include "core/planes.hpp"
+
 namespace wof {
 
 struct World;
 struct Rules;
+
+// The SOS escort's fighter for a pilot of `mine`: two steps above it in its nation's line, the
+// line's last past its end, and for a plane outside the line (the secret one) too
+// (design/aircraft_roster.md).
+[[nodiscard]] PlaneId escort_type(PlaneId mine) noexcept;
 
 // Base visits (design/base.md): flying off the south edge lands you, the runway then stays closed
 // for a while, and an SOS opens it and calls an escort. The runway's clock and the escort are part

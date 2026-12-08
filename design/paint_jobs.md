@@ -1,0 +1,107 @@
+# Paint jobs: every look pictured, picked or not
+
+The owner asked for this record (2026-12-07): "Keep a record of all of the paint jobs. I might do
+something with them all in the future". For example, liveries to choose from. Each new plane is
+pictured in several looks, and the owner picks one. The game builds only the picked look, so the
+others live here.
+
+## Where they are
+
+- **This file (committed):** every plane's pictured looks, the pick, and what each look is.
+- **The pictures and the scripts that made them (local, outside the repo):**
+  `Documents\WingsOfFreedom-references\paint\`, beside the reference drawings. There's one folder per
+  batch: `phase2-3`, `phase4-us`, `phase4-de` and `phase4-uk`.
+  - `paint-<id>.png` (and `-banked`) pictures each look beside the other side's planes.
+  - `paint-*.sh` / `paint-variants-*.inc` / `paint-compose-*.ps1` patch `core/fighter.cpp`
+    temporarily, bake each look and compose the sheet. They were written against the code of
+    their day, so treat them as a description, not as something to re-run blind.
+  - `unpicked-looks-*.cpp` holds the code of looks that were built and then removed, verbatim.
+    These files exist from phase 4 on: `unpicked-looks-us.cpp`, `unpicked-looks-batch1.cpp` and
+    `unpicked-looks-d9.cpp` (Germany), and `unpicked-looks-uk.cpp`.
+  - `paint-p51b-malcolm.png` shows the P-51B's looks with the Malcolm hood. It was re-made on
+    the final model.
+- **What's lost:** phase 3's US, UK and Bf 110C / Ju 87D pictures. Their worktrees were removed
+  after #256 merged. The looks are described below from the #246 record.
+
+**Rules for every look:**
+- No national insignia, ever.
+- Spinners are the game's red, except where noted.
+- Colours are screen estimates unless a source gives one.
+
+## Phase 4: the fighters of 1943-45 (#247, 2026-12-07)
+
+Pictured three ways:
+- (a) with the game's 1940-42 ID marks;
+- (b) with the plane's own period marks, as researched in `design/planes/<id>.md`;
+- (c) plain.
+
+### US
+| Plane | Looks pictured | Picked |
+|---|---|---|
+| P-47D | (a) white nose band 24 in + fin and tailplane bands 1.2 u (also its real 1943 ETO marks); (b) June 1944 invasion stripes, five × 18 in round the rear fuselage and each wing; (a)+(b) together; (c) plain olive drab over grey | **(a)+(b)** |
+| F6F-3 | (a) white nose, fin and tailplane bands, in two Sea Blue shades: as researched {58, 64, 72} and bluer {50, 62, 86}; (b)/(c) plain, in both shades (no period ID marks) | **(a), Sea Blue as researched** |
+| P-51B | (a) the 1940-42 bands; (b) ETO white bands of Jan-Apr 1944: 12 in nose band, 15 in inner-wing and tailplane bands, 12 in fin band; (c) plain. Each with the framed canopy and with the field-fitted Malcolm hood | **(b), framed canopy** |
+| F4U-1D | (a) white bands on Glossy Sea Blue (est. {30, 42, 62}); (a) on the tri-colour (Sea Blue, Intermediate Blue, Insignia White); plain Glossy Sea Blue, the estimate and the measured chip {0, 45, 48}; plain tri-colour. The Navy had no recognition marks in 1944, so (b) is each plain scheme | **plain Glossy Sea Blue, the estimate {30, 42, 62}** (the owner first said the tri-colour, then changed it), factory pylons kept |
+| P-51D | natural metal with an olive drab anti-glare panel: (a) the bands in white, and in black (reportedly worn by natural-metal Mustangs in early 1944); (b1) autumn 1944, stripes on the lower rear fuselage only; (b2) June 1944, stripes round the rear fuselage and the wings; (b3) July-August 1944, the lower fuselage and under the wings; (c) plain, and plain with the wings painted silver | **(b2)** |
+
+### Germany
+| Plane | Looks pictured | Picked |
+|---|---|---|
+| Bf 109G-6 | (a) yellow nose and rudder, MG 131 bulges left RLM 74; (b) 1943 Eastern Front: yellow lower cowling, tail band, wingtip undersides; (c) plain RLM 74/75/76 | **(a)** |
+| Fw 190A-8 | (a) whole cowling and rudder yellow; (b) Reich Defence: yellow cowling underside + JG 1's red band 0.9 m (RLM 23 est. {176, 40, 36}); (c) plain | **(a)** |
+| Fw 190F-8 | (a) whole cowling and rudder yellow; (b) 1944 East: yellow cowling underside, a 40 cm band ahead of the tailplane, yellow wingtip undersides; (b2) (b) + Luftflotte 4's yellow V under the port wing, its arms wrapping over the leading edge; (c) plain | **(b2)**, without Luftflotte 4's cowling band (its place is unsourced) |
+| Fw 190D-9 | (a) yellow cowling from the radiator lip to the firewall, the scoop and the rudder; (b) JG 26's white-and-black Reich Defence band, 2 × 1.2 u; (b2) JG 301's yellow-and-red band; (c) plain. All in RLM 81/82 over 76 (est. {96, 84, 70} / {80, 98, 68}, kept by the owner) | **(a)** |
+
+### UK
+| Plane | Looks pictured | Picked |
+|---|---|---|
+| Typhoon Ib | (a) rings round the rear fuselage; (b) its 1943 marks: Sky band, a yellow stripe over each inner cannon, yellow outer leading edges, black-and-white underwing stripes (these hardly show from the game's view); (c) plain | **(b)**, UK yellow {224, 176, 48} |
+| Spitfire IX | (a) rings; (b) the Sky band; (c) plain | **(b)** |
+| Mosquito FB.VI | (a) rings; (b) June 1944 invasion stripes, five × 1.54 u round the fuselage and each wing, top and bottom; (c) plain | **(b)** |
+| Tempest V | (a) rings; (b) June-August 1944: 18 in Sky band ahead of the tail, five 18 in invasion stripes round the fuselage and each wing (checked against IWM CH 14095, No. 3 Squadron's JF-Z); (b2) (b) + yellow outer leading edges; (c) plain | **(b2)** |
+
+## Phase 3: the fighters of 1940-42 (#246, 2026-12-05)
+
+Pictured with and without the ID marks, in several placements (letters as on the pictures). The picks
+are from the #246 record. Only the Bf 109E-3, Bf 109F-4 and Fw 190A-3 pictures survive (in `phase2-3`).
+
+| Plane | Picked | Notes |
+|---|---|---|
+| Bf 109E-3 | (a) yellow nose and rudder | |
+| Bf 109F-4 | (d) whole nose yellow and the rudder | |
+| Fw 190A-3 | (c) whole cowling yellow and the rudder | |
+| Bf 110C | (c) whole fins yellow, with the upper nose | |
+| Ju 87D | (a) cowling yellow all round and the rudder | keeps its RLM 70 |
+| Beaufighter I | (a) rings | the 1940 camouflage of the Hurricane I and Spitfire I (No. 252 Sqn) |
+| Hurricane IIc | (a) rings | the 1941 day-fighter scheme |
+| Spitfire Vb | (a) rings | the 1941 day-fighter scheme; Sky tail band left off (V1) |
+| P-40B, P-40E, P-38F | (a) white nose and tail bands | one olive drab and grey across the Army planes |
+| F4F-4 | (d) | tail bands widened to 1.2 u |
+
+The unpicked letters were other placements of the same marks, and plain.
+
+## Phase 2: the UK arrives (#250, 2026-12-04)
+
+Pictures in `phase2-3` (`paint-fury1/gauntlet2/gladiator1/hurricane1/spitfire1/heyford/blenheim1.png`,
+`paint-uk-fuselage.png`).
+
+- **Fury I, Gauntlet II, Gladiator I:** pictured in three looks:
+  - silver with squadron bars (Fury No. 1 red, Gauntlet No. 74 yellow/black dogteeth, Gladiator No. 72 red/blue);
+  - RAF camouflage;
+  - silver with red-white-blue bands round the body and along the top wing.
+
+  The owner picked the RWB bands (c2). Later (2026-12-04) the owner kept the colours **on the fuselage only**, as rings lengthened to 1.2 u.
+- **Hurricane I, Spitfire I:** pictured in five looks:
+  - camouflage with black and white undersides;
+  - camouflage with Sky undersides;
+  - lightened camouflage;
+  - camouflage with RWB bands;
+  - silver with RWB bands.
+
+  The owner picked true camouflage with Sky undersides and RWB bands, then rings on the fuselage only.
+- **Heyford, Blenheim I:** true and lightened camouflage, with bands. The owner picked (c) for both, then rings on the fuselage only.
+
+## Earlier planes
+
+The phase 1 planes (P-12E, P-26A, P-36A, Ar 65E, He 51B, Bf 109B, the first bombers) came before
+looks were pictured. Each has only the paint it was built with.

@@ -2,7 +2,10 @@
 
 #include <array>
 #include <cstdint>
+#include <span>
 #include <string_view>
+
+#include "core/rng.hpp"
 
 namespace wof {
 
@@ -12,16 +15,32 @@ namespace wof {
 
 enum class Nation : std::uint8_t { US, UK, Germany, Italy, Japan, USSR };
 [[nodiscard]] const char* nation_name(Nation n) noexcept;
+// "US", "GERMAN", "UK": as the screens say it ("GERMAN POINTS").
+[[nodiscard]] const char* nation_adjective(Nation n) noexcept;
 
 enum class Role : std::uint8_t { Fighter, Bomber };
 
 // Which dashboard a plane flies with (design/dashboard.md, design/jet_panel.md).
 enum class PanelKind : std::uint8_t { PreWar, Jet };
 
-// Gun calibres, which set the damage a hit does (WeaponParams::calibres).
-enum class Calibre : std::uint8_t { Rifle, Heavy, Cannon20 }; // .30 / 7.92 mm, .50 / 12.7 mm, 20 mm
-inline constexpr int kCalibres = 3;
-[[nodiscard]] const char* calibre_name(Calibre c) noexcept; // ".30", ".50", "20mm"
+// Gun calibres, which set the damage a hit does (WeaponParams::calibres): .30 / 7.92 mm,
+// .50 / 12.7 mm, 20 mm, the Hurricane IID's 40 mm (#246), and the five after it that came with the
+// researched fit ladders (#265, design/calibres.md): the 23 mm Madsen, the slow 30 mm MK 108 and
+// the fast 30 mm MK 101 (two entries, both "30mm"), the 37 mm BK 3,7 and the 57 mm Molins gun. The
+// order is the order they came in, not their size: compare damage, never the enum.
+enum class Calibre : std::uint8_t {
+    Rifle,
+    Heavy,
+    Cannon20,
+    Cannon40,
+    Cannon23,
+    Cannon30,
+    Cannon30L,
+    Cannon37,
+    Cannon57,
+};
+inline constexpr int kCalibres = 9;
+[[nodiscard]] const char* calibre_name(Calibre c) noexcept; // ".30", ".50", "20mm" ... "57mm"
 
 // Where a gun is: fixed, firing along the nose (the pilot's), or a gunner's position.
 enum class Mount : std::uint8_t { Fixed, Nose, Dorsal, Ventral };
@@ -32,14 +51,72 @@ struct GunSpec {
     int rounds = 500;    // real ammunition
     float side_u = 0.0f; // fixed guns: offset from the nose, toward the right wing
     Mount mount = Mount::Fixed;
+    // The real guns this entry stands for: an eight-gun fighter is four pairs, each at twice the
+    // rate and rounds of one gun (owner, #250). Only the hangar's count reads it.
+    int barrels = 1;
+    bool tracer = false; // every round a tracer (the Hurricane IID's aiming Brownings)
 
     friend constexpr bool operator==(const GunSpec&, const GunSpec&) = default;
 };
 inline constexpr int kMaxGuns = 4;
 
 // Which blocky model a plane is drawn with (core/fighter.hpp).
-enum class ModelId : std::uint8_t { P26, He51, P12, Ar65, P36, Bf109, B6, Do23, B10, He111, F22 };
-inline constexpr int kModels = 11;
+enum class ModelId : std::uint8_t {
+    P26,
+    He51,
+    P12,
+    Ar65,
+    P36,
+    Bf109,
+    B6,
+    Do23,
+    B10,
+    He111,
+    F22,
+    Fury,
+    Gauntlet,
+    Gladiator,
+    Hurricane,
+    Spitfire,
+    Heyford,
+    Blenheim,
+    // Germany's fighters of 1939-42 (#246).
+    Bf109E,
+    Bf109F,
+    Fw190,
+    // Germany's fighters of 1940-42, the second batch (#246): the Bf 110C and the Ju 87D.
+    Bf110,
+    Ju87,
+    // The US fighters of 1940-42 (#246).
+    P40,
+    P40E,
+    Wildcat,
+    P38,
+    // The UK's fighters of 1940-42 (#246).
+    Beaufighter,
+    Hurricane2c,
+    Spitfire5b,
+    // Germany's fighters of 1943-45, batch 1 (#247): the Bf 109G-6, Fw 190A-8 and Fw 190F-8.
+    Bf109G,
+    Fw190A8,
+    Fw190F8,
+    // Germany's fighters of 1943-45, batch 2 (#247): the Fw 190D-9.
+    Fw190D9,
+    // The UK's fighters of 1942-43, batch 1 (#247).
+    Typhoon,
+    Spitfire9,
+    Mosquito,
+    // The UK's fighters of 1943-45, batch 2 (#247).
+    Tempest5,
+    // The US fighters of 1943-45, the first batch (#247).
+    P47,
+    Hellcat,
+    P51B,
+    // The second batch (#247): the F4U-1D and the P-51D.
+    Corsair,
+    P51D
+};
+inline constexpr int kModels = 43;
 
 // The planes in the roster, in order (Body::type).
 enum class PlaneId : std::uint8_t {
@@ -53,13 +130,60 @@ enum class PlaneId : std::uint8_t {
     Bf109B,
     B6A,
     Do23G,
-    F22A // the secret plane (design/aircraft_tree.md)
+    F22A, // the secret plane (design/aircraft_tree.md)
+    // The UK's first fighters (#250), its line from the Fury I to the Spitfire I.
+    Fury1,
+    Gauntlet2,
+    Gladiator1,
+    Hurricane1,
+    Spitfire1,
+    // The UK's bombers (#250): the Heyford, then the Blenheim I.
+    Heyford,
+    Blenheim1,
+    // Germany's fighters of 1939-42 (#246): the Bf 109E-3, Bf 109F-4 and Fw 190A-3.
+    Bf109E3,
+    Bf109F4,
+    Fw190A3,
+    // Germany's fighters of 1940-42, the second batch (#246): the Bf 110C (a twin) and the Ju 87D
+    // (an attack plane).
+    Bf110C,
+    Ju87D,
+    // The US fighters of 1940-42 (#246).
+    P40B,
+    P40E,
+    F4F4,
+    P38F,
+    // The UK's fighters of 1940-42 (#246): the Beaufighter I, Hurricane IIc and Spitfire Vb.
+    Beaufighter1,
+    Hurricane2c,
+    Spitfire5b,
+    // Germany's fighters of 1943-45, batch 1 (#247): the Bf 109G-6, Fw 190A-8 and Fw 190F-8 (an
+    // attack plane).
+    Bf109G6,
+    Fw190A8,
+    Fw190F8,
+    // Germany's fighters of 1943-45, batch 2 (#247): the Fw 190D-9.
+    Fw190D9,
+    // The UK's fighters of 1942-43, batch 1 (#247): the Typhoon Ib (an attack plane), the Spitfire
+    // IX and the Mosquito FB.VI (a twin).
+    Typhoon1b,
+    Spitfire9,
+    Mosquito6,
+    // The UK's fighters of 1943-45, batch 2 (#247): the Tempest V.
+    Tempest5,
+    // The US fighters of 1943-45, the first batch (#247): the P-47D, F6F-3 and P-51B.
+    P47D,
+    F6F3,
+    P51B,
+    // The second batch (#247): the F4U-1D and the P-51D.
+    F4U1D,
+    P51D
 };
-inline constexpr int kPlaneTypes = 11;
+inline constexpr int kPlaneTypes = 43;
 
 // One real aircraft: its real stats, and how it's armed, built and drawn.
 struct PlaneType {
-    std::string_view id;   // for the command line: p26a, he51b, b10b, he111b
+    std::string_view id;   // for the command line: p26a, he51b, b10b, he111b, fury1, spitfire1
     std::string_view name; // as shown
     Nation nation = Nation::US;
     Role role = Role::Fighter;
@@ -83,26 +207,68 @@ struct PlaneType {
     float cruise_mph = 0.0f;  // bombers: the speed they raid at
     float size = 1.0f;        // how big a mark for rounds and rams, fighters 1
     float raid_top_ft = 0.0f; // bombers: the most height they raid at
-    float ceiling_ft = 0.0f;  // its own ceiling; 0: the game's (flight.ceiling_u)
+    float ceiling_ft = 0.0f;  // its real service ceiling (design/planes.md, Height); 0: the game's
     bool jet = false;         // constant thrust, and no propeller
     bool secret = false;      // outside the tree and the saved files, unlocked by a code
     PanelKind panel = PanelKind::PreWar;
+    // Dive brakes (design/flight.md, Dive brakes): the dive speed they hold, mph; 0: it had none.
+    float dive_brake_mph = 0.0f;
+    // A fighter's rear gunner (design/flight.md, Your rear gunner): its real arc, each side of the
+    // tail, and how far above and below level it can fire, degrees (0 arc: a bomber's dorsal
+    // gunner's, gunner.dorsal_arc_deg, level or above).
+    float gunner_arc_deg = 0.0f;
+    float gunner_up_deg = 90.0f;
+    float gunner_down_deg = 0.0f;
+    // An attack plane (the Ju 87D, the Fw 190F-8, the Typhoon Ib): as an enemy it makes for your
+    // base and is worth a bomber's points (design/aircraft_roster.md, Phase 3).
+    bool attacker = false;
+    // An attack plane's run height as an enemy, feet: the Ju 87D's approach before its dive, the
+    // Fw 190F-8's 1944 approach above light flak, the Typhoon's 60° dive from 8,000 ft (#247).
+    float attack_ft = 0.0f;
 };
 
 // The roster: every plane in the game, by PlaneId.
 [[nodiscard]] const PlaneType& plane_type(PlaneId id) noexcept;
 [[nodiscard]] const PlaneType& plane_type(int index) noexcept; // clamped into the roster
 bool find_plane(std::string_view id, PlaneId& out) noexcept;
+// Its name without the maker: "P-12E", "He 51B", "Heyford" (some makers are two words).
+[[nodiscard]] std::string_view model_name(PlaneId id) noexcept;
 
-// A nation's fighters in order of the aircraft tree (design/aircraft_tree.md), the first the one
-// you start with. US: P-12E, P-26A, P-36A. Germany: Ar 65E, He 51B, Bf 109B. Only those two
-// nations are in v0.1.
-inline constexpr int kTreeSteps = 3;
-using FighterTree = std::array<PlaneId, kTreeSteps>;
-[[nodiscard]] FighterTree fighter_tree(Nation n) noexcept;
+// A nation's fighter line (design/aircraft_roster.md, aircraft_tree.md): its fighters in order,
+// the first the one you start with. The line is data: adding a plane adds an id. US: P-12E, P-26A,
+// P-36A. Germany: Ar 65E, He 51B, Bf 109B. UK: Fury I, Gauntlet II, Gladiator I, Hurricane I,
+// Spitfire I. A nation whose planes aren't built yet has an empty line: it can't be flown and isn't
+// an enemy.
+using FighterLine = std::span<const PlaneId>;
+inline constexpr int kMaxLine = 16; // the longest a line can be, for fixed-size state
+[[nodiscard]] FighterLine fighter_line(Nation n) noexcept;
+// A fighter's place in its nation's line, from 0; -1 for one that isn't in it.
+[[nodiscard]] int line_step(PlaneId id) noexcept;
+// All of a nation's bombers, oldest first.
+[[nodiscard]] std::span<const PlaneId> bomber_line(Nation n) noexcept;
+
+// The nations in the order of the plane screen's tabs.
+inline constexpr std::array<Nation, 3> kRosterNations{Nation::US, Nation::Germany, Nation::UK};
+// The Allies (US, UK, USSR) against the Axis (Germany, Italy, Japan).
+enum class Alliance : std::uint8_t { Allied, Axis };
+[[nodiscard]] Alliance alliance_of(Nation n) noexcept;
+// Whether a nation can be flown and fought: its line has planes.
+[[nodiscard]] bool playable(Nation n) noexcept;
+// The next playable nation along the tabs from `n`, going `dir` (+1 or -1) round.
+[[nodiscard]] Nation next_playable(Nation n, int dir) noexcept;
+// The playable nations on the other side from `home`, in tab order.
+struct Foes {
+    std::array<Nation, kRosterNations.size()> nations{};
+    int count = 0;
+};
+[[nodiscard]] Foes foes_of(Nation home) noexcept;
+// The enemy of an Escalation run for a pilot of `home` (design/aircraft_roster.md, The enemy): one
+// of foes_of(home) at random, taking nothing from the rng when there's only one.
+[[nodiscard]] Nation pick_enemy(Nation home, Rng& rng) noexcept;
 
 // A nation's bombers: the early one the first raids bring, and the later one that takes over
-// (design/flight.md, Bombers). US: B-6A, then B-10B. Germany: Do 23G, then He 111B-2.
+// (design/flight.md, Bombers). US: B-6A, then B-10B. Germany: Do 23G, then He 111B-2. UK: Heyford,
+// then Blenheim I.
 struct Bombers {
     PlaneId early = PlaneId::Do23G;
     PlaneId later = PlaneId::He111B2;

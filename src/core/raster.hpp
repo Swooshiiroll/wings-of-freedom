@@ -104,15 +104,21 @@ inline constexpr std::uint32_t kFlameMid = 0xffff9628u; // orange
 inline constexpr std::uint32_t kFlameLow = 0xffc83c19u; // red
 inline constexpr std::uint32_t kSoot = 0xff261f1au;     // charred skin
 
-// Draws the model's blocks whose part is in `parts`, posed, with its origin at pixel (ox, oy) of a
-// w x h sprite: z-buffered, flat-shaded by a fixed sun from the upper left, with a 1 px dark
-// outline.
+// Draws the model's blocks that show with `parts` (core/fighter.hpp's shows(): its part is there,
+// and what it hangs from, so a twin's engine goes with its lost wing, and its fire with it), posed,
+// with its origin at pixel (ox, oy) of a w x h sprite: z-buffered, flat-shaded by a fixed sun from
+// the upper left, with a 1 px dark outline.
 [[nodiscard]] Sprite render_model(const std::vector<Block>& model, const Pose& pose, int w, int h,
                                   float ox, float oy, std::uint32_t parts = kAllParts,
                                   WingWear wear = {}, const BurnLook& burn = {});
 
-// The model's shadow: the posed model flattened onto the ground, as a see-through dark shape with
-// its origin (the point under the plane) at pixel (ox, oy).
+// The same without the 1 px dark outline, for small things (a bomb) where it would eat the shape.
+[[nodiscard]] Sprite render_model_plain(const std::vector<Block>& model, const Pose& pose, int w,
+                                        int h, float ox, float oy);
+
+// The model's shadow: the posed model (the blocks that show with `parts`) flattened onto the
+// ground, as a see-through dark shape with its origin (the point under the plane) at pixel (ox,
+// oy).
 [[nodiscard]] Sprite render_shadow(const std::vector<Block>& model, const Pose& pose, int w, int h,
                                    float ox, float oy, std::uint32_t parts = kAllParts,
                                    WingWear wear = {});
