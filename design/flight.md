@@ -719,14 +719,14 @@ from the same sides and in the same count, taking one of the 6 places.
   - **Boeing P-26A** (owner, 2026-11-26): low wing, big round radial cowling, wheel spats, open
     cockpit with headrest. Olive drab fuselage, yellow wings and tail, red spinner.
   - **Heinkel He 51:** biplane (upper and lower wings with struts), inline engine, fixed gear.
-    Light grey.
+    RLM 02 (owner, 2026-12-08, #184).
   - **Boeing P-12E:** a short, stubby biplane with a radial engine; olive drab and chrome yellow.
   - **Arado Ar 65E:** a big biplane, long inline engine, deep chin radiator, two struts a side;
     grey-green.
-  - **Curtiss P-36A:** low-wing monoplane with a radial and an enclosed canopy; bare metal with
-    yellow wings and tail.
-  - **Messerschmitt Bf 109B:** slim low-wing monoplane, pointed nose, square wingtips; dark
-    grey-green over pale blue.
+  - **Curtiss P-36A:** low-wing monoplane with a radial and an enclosed canopy; natural metal
+    overall, no yellow wings or tail (owner, 2026-12-08, #187).
+  - **Messerschmitt Bf 109B:** slim low-wing monoplane, pointed nose, square wingtips; RLM 70 and
+    71 splinter over 65 (owner, 2026-12-08, #188).
   - **Martin B-10B:** twin-engine, glazed nose turret, enclosed cockpits. True blue fuselage,
     yellow wings.
   - **Heinkel He 111B:** twin-engine, rounded wings, stepped cockpit, dorsal and ventral guns.

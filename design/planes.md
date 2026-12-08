@@ -27,7 +27,7 @@ them. Every game value is a **(start)** value in `tuning.txt`.
 | Dive limit | **1.6 ×** the plane's top speed | |
 | Endurance | the P-26A's tank lasts **8 minutes** (480 s) at full throttle; others in proportion to their real endurance | doubled (owner, 2026-11-27), as climbing takes longer |
 | Guns | the **real rounds per minute and ammunition**, in real time | |
-| Model scale | **1.3 ft (0.39 m) per u** for the planes' models, exactly for new and redone ones | every model the right size next to the others: the P-26A's real 27 ft 11.5 in span is 21.5 u (the old models are within 2% of it: today's P-26A is 22 u; measured 2026-12-01, the plane pipeline #177) |
+| Model scale | **1.3 ft (0.39 m) per u** for the planes' models, exactly for new and redone ones | every model the right size next to the others: the P-26A's real 27 ft 11.5 in span is 21.5 u (the old models are within 2% of it: today's P-26A is 21.5 u, redone at the exact scale, #183; it was 22 u, measured 2026-12-01, the plane pipeline #177) |
 
 - Gravity (90 u/s²) and the pitch rate stay game values. The pitch rate is 60°/s for fighters
   and 30°/s for bombers.
@@ -80,7 +80,7 @@ nation's fighters form its **aircraft tree** (`aircraft_tree.md`).
 | Rate and ammo | ~1,000 rounds/min each (est.), 500 rounds each [129] | ~1,000 rounds/min each (est.) | ~1,000 rounds/min each (est.); 500 rounds each (est.) | ~1,000 rounds/min each (est.); 750 rounds each (ten 75-round drums, est.) |
 | Bombs | 2 × 100 lb (200 lb max [2]) | none as built (the 6 × 10 kg were the C-1/C-2's; owner, 2026-12-06, `factory_fits.md`) | 4 × 500 lb (2,260 lb max [5]) | 6 × 250 kg (1,500 kg max [7]) |
 | Crew | pilot | pilot | pilot, 3 gunners (the B-10B's crew of 4) | pilot, 3 gunners |
-| Colours | olive drab, chrome yellow wings and tail | light grey | true blue fuselage, chrome yellow wings | dark green and brown splinter, pale blue underneath |
+| Colours | olive drab, chrome yellow wings and tail | RLM 02 (owner, 2026-12-08, #184; light grey until then) | true blue fuselage, chrome yellow wings | dark green and brown splinter, pale blue underneath |
 
 Notes:
 - **P-26A stall:** its flaps were a retrofit that cut the landing speed from 82.5 to 73 mph
@@ -105,7 +105,7 @@ Notes:
 | Endurance | 3.5 h (570 mi) [14] | 2.3 h (350 mi) [16] | 2.3 h (est.) | 1.5 h (est.) |
 | Guns | 2 × .30 cal, 600 rounds each [14] | 2 × 7.92 mm MG 17, 500 each [16][17] | 1 × .50 (200, est.) + 1 × .30 (500, est.) [18] | 2 × 7.92 mm MG 17, 500 each (est.) [19][22] |
 | Bombs | 2 × 122 lb (244 lb [14]; 116 lb each until 2026-12-06) | none (its 10 kg magazine was dropped from the 65E [16]) | none [18] | none |
-| Colours | olive drab, chrome yellow wings and tail | grey-green | natural metal overall (owner, 2026-12-08: the yellow wings and tail weren't the P-36A's) | dark grey-green over pale blue |
+| Colours | olive drab, chrome yellow wings and tail | RLM 02, grey-green | natural metal overall (owner, 2026-12-08: the yellow wings and tail weren't the P-36A's) | RLM 70 and 71 splinter over 65 (owner, 2026-12-08, #188; dark grey-green over pale blue until then) |
 
 Their game values:
 
@@ -124,6 +124,14 @@ Their game values:
   three. **The paint (owner, 2026-12-08, picked from the pictures, `paint_jobs.md`): plain** for all
   three, the P-26A and P-12E in olive drab with chrome yellow wings and tail, the P-36A in natural
   metal; no ID marks, no national insignia; the game's red spinners.
+- **The He 51B, Ar 65E and Bf 109B redone (#184, #186, #188; owner, 2026-12-08):** each model
+  rebuilt from its reference drawing at exactly 1.3 ft per u, its old origin kept
+  (`design/planes/<id>.md`): the He 51B 27.8 by 21.2 u, the Ar 65E 28.3 by 21.2 u, the Bf 109B 24.9
+  by 21.6 u. The He 51B's stall 59 mph (its 95 km/h landing speed); each pair of MG 17s at its real
+  troughs, the He 51B's at ±0.4 u, the Ar 65E's at ±0.5 u and the Bf 109B's at ±0.27 u (all ±1.0
+  before), and their gun fits with them; `size` 1.0 for all three. **The paint (owner, 2026-12-08,
+  picked from the pictures, `paint_jobs.md`): plain,** the He 51B and Ar 65E in RLM 02, the Bf 109B
+  in RLM 70 and 71 splinter over 65; no ID marks, no national insignia; the game's red spinners.
 
 ### Their game values (from the scale)
 

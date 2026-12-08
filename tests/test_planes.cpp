@@ -563,6 +563,34 @@ TEST_CASE("The redone pre-war German fighters carry the owner's approved figures
     }
 }
 
+TEST_CASE("The redone pre-war US fighters carry the owner's approved figures (#183, #185, #187)") {
+    // design/planes/p26a.md, p12e.md, p36a.md (owner, 2026-12-08): the P-12E's printed initial
+    // climb, and each cowl pair at its real place (the P-26A's guns in the fuselage sides).
+    struct Approved {
+        PlaneId id;
+        float top_mph;
+        float climb_fpm;
+        float endurance_h;
+        float side_u;
+    };
+    for (const Approved& a : {Approved{PlaneId::P26A, 234.0f, 2360.0f, 1.8f, 1.0f},
+                              Approved{PlaneId::P12E, 189.0f, 1920.0f, 3.5f, 0.35f},
+                              Approved{PlaneId::P36A, 313.0f, 3400.0f, 2.3f, 0.4f}}) {
+        const PlaneType& t = plane_type(a.id);
+        CAPTURE(static_cast<int>(a.id));
+        CHECK(t.top_mph == doctest::Approx(a.top_mph));
+        CHECK(t.climb_fpm == doctest::Approx(a.climb_fpm));
+        CHECK(t.endurance_h == doctest::Approx(a.endurance_h));
+        CHECK(t.size == doctest::Approx(1.0f));
+        REQUIRE(t.gun_count == 2);
+        CHECK(t.guns[0].side_u == doctest::Approx(-a.side_u));
+        CHECK(t.guns[1].side_u == doctest::Approx(a.side_u));
+    }
+    // The P-36A's .30 on the left, its .50 on the right.
+    CHECK(plane_type(PlaneId::P36A).guns[0].calibre == Calibre::Rifle);
+    CHECK(plane_type(PlaneId::P36A).guns[1].calibre == Calibre::Heavy);
+}
+
 TEST_CASE("The Hurricane and Spitfire carry the owner's approved figures (#250)") {
     struct Approved {
         PlaneId id;

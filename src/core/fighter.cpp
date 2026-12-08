@@ -55,19 +55,13 @@ Block box(float x0, float x1, float y0, float y1, float z0, float z1, Rgb8 colou
 namespace wof {
 namespace {
 
-constexpr Rgb8 kRlmGrey{176, 179, 168}; // the He 51's pre-war light grey
 constexpr Rgb8 kGreyMetal{140, 143, 136};
 constexpr Rgb8 kDark{44, 44, 42};
-
-// A thin upright strut from (x, y, z0) to (x, y, z1).
-Block strut(float x, float y, float z0, float z1, Part part) {
-    return box(x - 0.15f, x + 0.15f, y - 0.2f, y + 0.2f, z0, z1, kDark, part);
-}
 
 // A straight biplane wing from the root at x = root to the tip at x = tip, its chord from y_back
 // to y_front, its underside at z at the root, `thick` deep, the tip raised by `dihedral`.
 Block slab(float root, float tip, float y_back, float y_front, float z, float thick, float dihedral,
-           Part part, Rgb8 colour = kRlmGrey) {
+           Part part, Rgb8 colour) {
     Block k;
     k.corners = {{{root, y_back, z},
                   {tip, y_back, z + dihedral},
@@ -111,21 +105,6 @@ constexpr Rgb8 kRlmBlue{146, 172, 196}; // its pale blue underside
 // A fin: an upright blade on the tail, its back at y0 and front at y1, `height` tall.
 Block fin_blade(float y0, float y1, float height, Rgb8 colour) {
     return taper_y(y0, 0.22f, 0.4f, height, y1, 0.22f, 0.4f, 0.6f, colour, Part::Tail);
-}
-
-// An open cockpit: windscreen at `y` and the pilot's head behind it.
-void open_cockpit(std::vector<Block>& m, float y) {
-    m.push_back(box(-0.6f, 0.6f, y - 0.4f, y, 1.3f, 1.9f, kGlass, Part::Cockpit));
-    m.push_back(box(-0.45f, 0.45f, y - 1.5f, y - 0.7f, 1.3f, 2.3f, kLeather, Part::Cockpit));
-}
-
-// Fixed landing gear: a leg and a wheel each side, at x = +-`x`.
-void fixed_gear(std::vector<Block>& m, float x) {
-    for (const float side : {-1.0f, 1.0f}) {
-        const float at = side * x;
-        m.push_back(box(at - 0.25f, at + 0.25f, 2.2f, 2.7f, -2.8f, -1.0f, kDark, Part::Fuselage));
-        m.push_back(box(at - 0.3f, at + 0.3f, 1.6f, 3.3f, -3.8f, -2.4f, kDark, Part::Fuselage));
-    }
 }
 
 } // namespace
@@ -5119,6 +5098,11 @@ namespace {
 
 // The pre-war US fighters redone from their reference drawings (#183, #185, #187): helpers.
 
+// The biplanes' wing slabs (owner, 2026-12-08: from the sprite sheets, so a wing seen edge-on
+// still reads): this thick, on the real wings' mid-surfaces. The P-12E, He 51B and Ar 65E.
+constexpr float kBiplaneUpper = 0.8f;
+constexpr float kBiplaneLower = 0.7f;
+
 // A round cowling from radius r0 at y0 to r1 at y1 about the thrust line z = `at`, an octagon seen
 // from ahead: the middle band the structure, its chamfered top and bottom paint, so the damage
 // wireframe sees one block.
@@ -5257,15 +5241,20 @@ std::vector<Block> p12_model() {
                         kWings, Part::Tail));
     m.push_back(profile(0.19f, {{{-7.75f, -0.56f}, {-6.9f, -0.3f}, {-6.9f, 1.5f}, {-8.34f, 1.5f}}},
                         kWings, Part::Tail));
-    m.push_back(lean(0.0f, -7.0f, -0.3f, 0.0f, -7.5f, -0.95f, 0.08f, 0.1f, kDark, Part::Fuselage));
-    // The wings: the upper flat, 2 u ahead of the lower, which rises about 1 degree; each with its
-    // round tip in two pieces. The tailplane, its tip from inside it.
-    constexpr std::array<WingStation, 3> kUpper{{{0.0f, 0.78f, 4.63f, 2.64f, 3.1f},
-                                                 {9.63f, 0.78f, 4.63f, 2.64f, 3.1f},
-                                                 {11.54f, 2.2f, 3.2f, 2.66f, 3.08f}}};
-    constexpr std::array<WingStation, 3> kLower{{{1.0f, -0.29f, 2.59f, -1.1f, -0.64f},
-                                                 {8.68f, -0.29f, 2.59f, -0.97f, -0.51f},
-                                                 {10.13f, 0.75f, 1.55f, -0.94f, -0.5f}}};
+    // (lean() makes it a detail block: it goes with the tail, off the damage diagram.)
+    m.push_back(lean(0.0f, -7.0f, -0.3f, 0.0f, -7.5f, -0.95f, 0.08f, 0.1f, kDark, Part::Tail));
+    // The wings, kBiplaneUpper and kBiplaneLower thick about the traced mid-surfaces (z 2.87 for
+    // the upper; the lower's from -0.87 at the root to -0.72 at the tip): the upper flat, 2 u ahead
+    // of the lower, which rises about 1 degree; each with its round tip. The tailplane.
+    constexpr float kUp = 0.5f * kBiplaneUpper;
+    constexpr float kLow = 0.5f * kBiplaneLower;
+    constexpr std::array<WingStation, 3> kUpper{{{0.0f, 0.78f, 4.63f, 2.87f - kUp, 2.87f + kUp},
+                                                 {9.63f, 0.78f, 4.63f, 2.87f - kUp, 2.87f + kUp},
+                                                 {11.54f, 2.2f, 3.2f, 2.87f - kUp, 2.87f + kUp}}};
+    constexpr std::array<WingStation, 3> kLower{
+        {{1.0f, -0.29f, 2.59f, -0.87f - kLow, -0.87f + kLow},
+         {8.68f, -0.29f, 2.59f, -0.74f - kLow, -0.74f + kLow},
+         {10.13f, 0.75f, 1.55f, -0.72f - kLow, -0.72f + kLow}}};
     constexpr WingStation kTailRoot{0.3f, -7.1f, -4.3f, 0.7f, 0.96f};
     constexpr WingStation kTailTip{4.74f, -6.85f, -6.2f, 0.72f, 0.94f};
     for (const float side : {-1.0f, 1.0f}) {
@@ -5372,12 +5361,16 @@ namespace {
 // looks are in design/paint_jobs.md): the German line's screen estimates of RLM 02, 65, 70 and 71.
 // No national insignia.
 constexpr Rgb8 kRlm70 = kSchwarzgruen; // RLM 70 {40, 50, 38}, as the Ju 87D's
-// The biplanes' wing slabs (owner, 2026-12-08: from the sprite sheets, so a wing seen edge-on
-// still reads): this thick, on the real wings' mid-surfaces.
-constexpr float kBiplaneUpper = 0.8f;
-constexpr float kBiplaneLower = 0.7f;
 
-std::vector<Block> he51_build() {
+} // namespace
+
+// The Heinkel He 51B-1 (design/planes/he51b.md), from its reference drawing at 1.3 ft per u: a
+// pointed BMW VI nose with six exhaust stubs a side and a radiator under it, a flat upper wing on a
+// cabane over a smaller lower wing staggered back, joined by N struts, the big rounded fin and
+// rudder, a tailplane braced on the rear body, and teardrop spats on V legs. Plain RLM 02 (the
+// owner's pick from the paint pictures); the game's red spinner; no national insignia. 27.8 u
+// across, 21.2 u long, 8.6 u from the tyres to the fin top.
+std::vector<Block> he51_model() {
     constexpr Rgb8 kBody = kRlm02; // the owner's pick, look (c2)
     std::vector<Block> m;
     // The spinner, the cowl tapering to the pointed nose, and the radiator under it.
@@ -5474,7 +5467,13 @@ std::vector<Block> he51_build() {
     return m;
 }
 
-std::vector<Block> ar65_build() {
+// The Arado Ar 65E (design/planes/ar65.md), from its reference drawing at 1.3 ft per u: a BMW VI
+// nose with a deep chin radiator, an upper wing with 3.8 degrees of dihedral over a flat lower wing
+// cut back at the root, two struts a side, the tall rounded fin and rudder with the tailplane on
+// it, and wheels on a braced V. Plain RLM 02 (the owner's pick from the paint pictures); the game's
+// red spinner; no national insignia. 28.3 u across, 21.2 u long, 9.2 u from the wheels to the fin
+// top.
+std::vector<Block> ar65_model() {
     constexpr Rgb8 kBody = kRlm02; // the owner's pick, look (c)
     std::vector<Block> m;
     // The spinner, the cowl, and the deep chin radiator with its dark face.
@@ -5577,7 +5576,14 @@ std::vector<Block> ar65_build() {
     return m;
 }
 
-std::vector<Block> bf109b_build() {
+// The Messerschmitt Bf 109B-1 (design/planes/bf109b.md), from its reference drawing at 1.3 ft per
+// u: the Jumo 210's nose with the wooden propeller's spinner, the chin radiator and the exhaust
+// row, the long framed hood, the square-cut wing in three tapered panels a side with the traced 5.3
+// degrees of dihedral, and the braced tailplane on the fin (the struts left off). RLM 70 and 71 in
+// a splinter above, 65 underneath and low up the sides (the owner's pick from the paint pictures);
+// the game's red spinner; no national insignia. 24.9 u across, 21.6 u long, 5.15 u from the
+// radiator to the fin top.
+std::vector<Block> bf109_model() {
     // The owner's pick, look (c): the two greens above in turn, RLM 65 underneath.
     constexpr Rgb8 kTop70 = kRlm70;
     constexpr Rgb8 kTop71 = kRlm71;
@@ -5665,39 +5671,6 @@ std::vector<Block> bf109b_build() {
                                tail, Part::Tail));
     }
     return m;
-}
-
-} // namespace
-
-// The Heinkel He 51B-1 (design/planes/he51b.md), from its reference drawing at 1.3 ft per u: a
-// pointed BMW VI nose with six exhaust stubs a side and a radiator under it, a flat upper wing on a
-// cabane over a smaller lower wing staggered back, joined by N struts, the big rounded fin and
-// rudder, a tailplane braced on the rear body, and teardrop spats on V legs. Plain RLM 02 (the
-// owner's pick from the paint pictures); the game's red spinner; no national insignia. 27.8 u
-// across, 21.2 u long, 8.6 u from the tyres to the fin top.
-std::vector<Block> he51_model() {
-    return he51_build();
-}
-
-// The Arado Ar 65E (design/planes/ar65.md), from its reference drawing at 1.3 ft per u: a BMW VI
-// nose with a deep chin radiator, an upper wing with 3.8 degrees of dihedral over a flat lower wing
-// cut back at the root, two struts a side, the tall rounded fin and rudder with the tailplane on
-// it, and wheels on a braced V. Plain RLM 02 (the owner's pick from the paint pictures); the game's
-// red spinner; no national insignia. 28.3 u across, 21.2 u long, 9.2 u from the wheels to the fin
-// top.
-std::vector<Block> ar65_model() {
-    return ar65_build();
-}
-
-// The Messerschmitt Bf 109B-1 (design/planes/bf109b.md), from its reference drawing at 1.3 ft per
-// u: the Jumo 210's nose with the wooden propeller's spinner, the chin radiator and the exhaust
-// row, the long framed hood, the square-cut wing in three tapered panels a side with the traced 5.3
-// degrees of dihedral, and the braced tailplane on the fin (the struts left off). RLM 70 and 71 in
-// a splinter above, 65 underneath and low up the sides (the owner's pick from the paint pictures);
-// the game's red spinner; no national insignia. 24.9 u across, 21.6 u long, 5.15 u from the
-// radiator to the fin top.
-std::vector<Block> bf109_model() {
-    return bf109b_build();
 }
 
 std::vector<Block> plane_model(ModelId id) {

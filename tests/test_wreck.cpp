@@ -90,6 +90,17 @@ float top_of(const Block& b) {
     return top;
 }
 
+// A block's longest reach: the greatest distance between two of its corners.
+float reach_of(const Block& b) {
+    float most = 0.0f;
+    for (const Vec3& p : b.corners) {
+        for (const Vec3& q : b.corners) {
+            most = std::max(most, std::hypot(p.x - q.x, p.y - q.y, p.z - q.z));
+        }
+    }
+    return most;
+}
+
 float lowest(const std::vector<Block>& blocks) {
     float low = 1e9f;
     for (const Block& b : blocks) {
@@ -244,8 +255,22 @@ TEST_CASE("Steep: a pile of scrap in a small footprint, a part sticking out, no 
                 CAPTURE(seed);
                 const Wreck w = wreck_of(id, WreckLook::Steep, parts, seed);
                 // Many small chunks: more than the plane had blocks, by a quarter (the redone
-                // models' struts, legs and paint plates stay whole, #184-#188)...
+                // models' struts, legs and paint plates stay whole, #183-#188)...
                 CHECK(w.blocks.size() * 4 >= still * 5);
+                // ...and smaller than the plane's own: the big pieces (the longest tenth) reach
+                // well short of the model's longest tenth, so the eased count can't hide chunking
+                // that stopped cutting (whole blocks would keep the model's reach).
+                {
+                    const auto tenth = [](const std::vector<Block>& blocks) {
+                        std::vector<float> reach;
+                        for (const Block& b : blocks) {
+                            reach.push_back(reach_of(b));
+                        }
+                        std::sort(reach.begin(), reach.end());
+                        return reach[reach.size() * 9 / 10];
+                    };
+                    CHECK(tenth(w.blocks) <= 0.85f * tenth(model));
+                }
                 // ...in a heap smaller than the plane: no corner farther from where it hit than
                 // half its length or its half span, and every chunk well inside that.
                 std::vector<float> tops;

@@ -62,13 +62,11 @@ struct Block {
 // across and 21.2 u long.
 [[nodiscard]] std::vector<Block> he51_model();
 
-// The other fighters of the aircraft tree (design/aircraft_tree.md), blocky original models in
-// pre-war colours with no markings: the P-12E and Ar 65 biplanes, the P-36A and Bf 109B
-// monoplanes. The P-12E and P-36A are built from their reference drawings at 1.3 ft per u
-// (design/planes/p12e.md, p36a.md; #185, #187): the P-12E in olive drab with chrome yellow wings
-// and tail, the P-36A in natural metal.
-// The Ar 65E (in RLM 02) and Bf 109B-1 (in RLM 70 and 71 over 65) are built from their
-// reference drawings at 1.3 ft per u (design/planes/ar65.md, bf109b.md; #186, #188).
+// The other pre-war fighters of the aircraft tree (design/aircraft_tree.md), each built from its
+// reference drawing at 1.3 ft per u (design/planes/<id>.md; #185-#188), in its period colours with
+// no markings: the Boeing P-12E biplane in olive drab with chrome yellow wings and tail, the Arado
+// Ar 65E biplane in RLM 02, the Curtiss P-36A in natural metal, and the Messerschmitt Bf 109B-1 in
+// RLM 70 and 71 over 65.
 [[nodiscard]] std::vector<Block> p12_model();
 [[nodiscard]] std::vector<Block> ar65_model();
 [[nodiscard]] std::vector<Block> p36_model();

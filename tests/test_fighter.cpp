@@ -3978,6 +3978,7 @@ TEST_CASE("The Tempest V takes two cells and wears its June-August 1944 marks wh
     CHECK(yellow > 0);
     CHECK(stripes > 20);
 }
+
 TEST_CASE("The pre-war US fighters are their real size at 1.3 ft per u (#183, #185, #187)") {
     struct Size {
         ModelId id;
@@ -4026,4 +4027,26 @@ TEST_CASE("The pre-war US fighters are their real size at 1.3 ft per u (#183, #1
     }
     CHECK(upper > 2.5f);
     CHECK(lower < -0.9f);
+}
+
+TEST_CASE("Hits on the redone P-26A, P-12E and P-36A follow their models, the engine all ahead of "
+          "the cockpit") {
+    for (const ModelId id : {ModelId::P26, ModelId::P12, ModelId::P36}) {
+        CAPTURE(static_cast<int>(id));
+        const auto m = plane_model(id);
+        const Reach r = reach_of(m);
+        const WingShape& wings = wing_shape(id);
+        CHECK(wings.span == doctest::Approx(r.span));     // the (upper) tips are the widest
+        CHECK(wings.engine_out == doctest::Approx(0.0f)); // one engine, in the nose
+        const BodyShape& body = body_shape(id);
+        CHECK(body.nose == doctest::Approx(r.nose));
+        CHECK(body.rear == doctest::Approx(r.tail));
+        REQUIRE_FALSE(body.engine.empty());
+        REQUIRE_FALSE(body.cockpit.empty());
+        for (const Stretch& e : body.engine) {
+            for (const Stretch& c : body.cockpit) {
+                CHECK(e.back > c.front);
+            }
+        }
+    }
 }
