@@ -513,7 +513,7 @@ TEST_CASE("Each gun row of the weapons box reads its rounds on five drums, all i
     const ArtRect box = *p.layout.find("weapons_background");
     const ArtRect drum{box.x + kGunDrumX, box.y, kWeaponRowH, kWeaponRowH};
     // The longest gun name ends before the first drum; the fifth ends inside the box's rim.
-    CHECK(kWeaponNameX + text_width("20mm") < kGunDrumX);
+    CHECK(gun_name_x(text_width("20mm")) + text_width("20mm") < kGunDrumX);
     CHECK(kGunDrumX + kWeaponCellPitch * (kAmmoDrums - 1) + kWeaponRowH <= box.w - 1);
     PanelState s;
     s.ammo = {AmmoCounter{".303", 12000}, AmmoCounter{"20mm", 480}, AmmoCounter{".50", 0}};

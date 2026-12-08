@@ -71,19 +71,23 @@ TEST_CASE("Rows sit 8 px apart on the grid, columns at +7 for names and +30 for 
     REQUIRE(box.rows.size() == 4);
     CHECK(box.rows[1].top - box.rows[0].top == 8);
     CHECK(box.rows[2].top - box.rows[1].top == 8);
-    // The divider's gap, dark line, light line and gap: 4 more than a row, not 1.
-    CHECK(box.rows[3].top - box.rows[2].top == kWeaponRowH + kWeaponDividerH);
-    CHECK(box.divider == box.rows[2].top + kWeaponRowH + 1);
+    // The divider across the middle (its dark line 30 down), the guns above it and the heavy
+    // weapon below it, each in its own half (owner, 2026-12-08).
+    CHECK(box.divider == 30);
+    CHECK(box.rows[2].top + kWeaponRowH < box.divider);
+    CHECK(box.rows[3].top > box.divider + 1);
     CHECK(kWeaponNameX == 7);
     CHECK(kWeaponCellX == 30);
     CHECK(kWeaponCellX + 3 * kWeaponCellPitch + 7 - 1 == 60); // the readout ends at +60
     CHECK(kWeaponPickX + 3 - 1 == 5);                         // the selected lamp: +3 to +5
 }
 
-TEST_CASE("The rows are centred as a group, for any number of rows up to seven") {
+TEST_CASE("One kind of row, or too many for the halves, is centred as a group, up to seven") {
     for (int guns = 0; guns <= 3; ++guns) {
         for (int heavy = 0; heavy <= 4; ++heavy) {
-            if (guns + heavy == 0 || guns + heavy > kWeaponsMaxRows) {
+            // Both kinds that fit their halves are centred in them instead (the test below).
+            const bool halves = guns > 0 && heavy > 0 && heavy <= 3;
+            if (guns + heavy == 0 || guns + heavy > kWeaponsMaxRows || halves) {
                 continue;
             }
             CAPTURE(guns);
@@ -181,5 +185,33 @@ TEST_CASE("A gun's calibre is centred between the box's rim and its first drum")
         CHECK(left >= 1);
         CHECK(right >= 1);
         CHECK(std::abs(left - right) <= 1);
+    }
+}
+
+TEST_CASE("With guns and heavy weapons, each kind is centred in its own half of the box") {
+    constexpr int kHalf = (kWeaponsBoxH - kWeaponDividerH) / 2;
+    for (int guns = 1; guns <= 3; ++guns) {
+        for (int heavy = 1; heavy <= 3; ++heavy) {
+            CAPTURE(guns);
+            CAPTURE(heavy);
+            const RowPlaces at = place_rows(guns, heavy);
+            REQUIRE(at.tops.size() == static_cast<std::size_t>(guns + heavy));
+            // The divider is in the same place whatever the rows: across the middle.
+            CHECK(at.divider == kHalf + 1);
+            const auto g = static_cast<std::size_t>(guns);
+            // The guns: as much room above as below, within a pixel, in the top half.
+            const int g_above = at.tops.front();
+            const int g_below = kHalf - (at.tops[g - 1] + kWeaponRowH);
+            CHECK(g_above >= 0);
+            CHECK(g_below >= 0);
+            CHECK(std::abs(g_above - g_below) <= 1);
+            // The heavy weapons likewise in the bottom half.
+            const int h_from = kHalf + kWeaponDividerH;
+            const int h_above = at.tops[g] - h_from;
+            const int h_below = kWeaponsBoxH - (at.tops.back() + kWeaponRowH);
+            CHECK(h_above >= 0);
+            CHECK(h_below >= 0);
+            CHECK(std::abs(h_above - h_below) <= 1);
+        }
     }
 }

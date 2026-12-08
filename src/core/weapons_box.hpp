@@ -24,9 +24,9 @@ inline constexpr int kWeaponCellX = 30;    // a heavy weapon's readout: four cel
 inline constexpr int kWeaponCellPitch = 8; // and 8 apart
 inline constexpr int kWeaponCells = 4;
 // A gun row's readout: a counter's five drums (kAmmoDrums), 7 wide and 8 apart like the cells,
-// starting further left to fit (a gun's name is at most four characters, so it ends at +21), and
-// ending one pixel short of the box's right edge.
-inline constexpr int kGunDrumX = 23;
+// starting further left to fit (a gun's name is at most four characters), and ending at +60 like
+// a heavy weapon's readout (owner, 2026-12-08: one pixel left of where they first went).
+inline constexpr int kGunDrumX = 22;
 // Where a gun row's calibre starts: centred between the box's rim (+1) and the first drum, less a
 // pixel's gap (+22) (owner, 2026-12-08). A heavy weapon's name starts at kWeaponNameX, by its lamp.
 [[nodiscard]] int gun_name_x(int width) noexcept;
@@ -73,8 +73,8 @@ struct WeaponsBox {
 
 // Where the rows of a box with `guns` gun rows and `heavy` heavy-weapon rows (at most 7 in all, the
 // guns first) sit: each row's top from the box's top, 7 tall and 1 apart, with the divider (4 tall,
-// its dark line at `divider`) between the two kinds when there are both, the group centred (the
-// spare odd pixel, which a box with no divider has, below).
+// its dark line at `divider`) across the middle when there are both kinds, each kind centred in its
+// half; with one kind, the group centred (the spare odd pixel below).
 struct RowPlaces {
     std::vector<int> tops;
     int divider = -1;

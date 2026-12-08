@@ -72,16 +72,21 @@ bottom and right). Everything sits on a pixel grid, from the box's corner; the p
 
 - **Rows** are 7 tall and 1 apart (8 px pitch): the **guns** first, one per calibre as before, then,
   only if the plane has heavy weapons, a **divider** (1 px gap, a dark line, a light line, 1 px
-  gap: 4 px), then the **heavy weapons**. At most 7 rows. The group is centred in the box (with no
-  divider the spare odd pixel is below it). The heavy weapons so far are bombs; rockets and
+  gap: 4 px), then the **heavy weapons**. At most 7 rows. With both kinds, the divider sits across the
+  middle of the box (its dark line 30 px down) and each kind is centred in its own half, the guns in
+  the top 29 px and the heavy weapons in the bottom 29 (owner, 2026-12-08: "Center them in their
+  partitions"; a half too small for its rows, four heavy weapons say, falls back to one group).
+  With one kind there is no divider and the group is centred in the box (the spare odd pixel
+  below). The heavy weapons so far are bombs; rockets and
   missiles will be more rows.
 - **Columns:** the selected lamp at +3 to +5, the name from +7 (at most five characters, label
   colour), and a heavy weapon's readout from +30 to +60 in four cells 7 wide at +30, +38, +46 and
   +54.
 - **A gun row:** its calibre (`.30`, `7.9`, `20mm`: at most four characters), centred between
-  the rim and the first drum (owner, 2026-12-08), and five 7 x 7 drums, up to 99,999 rounds like the counters they replace (owner, 2026-12-05: the
-  Beaufighter's .303s carry 12,000), at +23, +31, +39, +47 and +55, ending at +61, one pixel in
-  from the rim (owner, 2026-12-08: five drums in the box). Each digit is centred (+2 across, +1
+  the rim and the first drum (owner, 2026-12-08), and five 7 x 7 drums, up to 99,999 rounds like
+  the counters they replace (owner, 2026-12-05: the Beaufighter's .303s carry 12,000), at +22,
+  +30, +38, +46 and +54, ending at +60 like a heavy weapon's readout (owner, 2026-12-08: five drums
+  in the box, then one pixel further left). Each digit is centred (+2 across, +1
   down); the digits as before, in the warning colour at zero.
 - **A heavy row:** its name is the weapon's weight in the plane's own nation's units, to the
   nearest whole number (`116LB`, `100LB`, `10KG`, `50KG`; the Units setting does not change it, like

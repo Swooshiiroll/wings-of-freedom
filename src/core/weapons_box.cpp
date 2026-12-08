@@ -47,10 +47,27 @@ RowPlaces place_rows(int guns, int heavy) {
     if (rows == 0) {
         return out;
     }
-    // Rows 7 tall and 1 apart; the divider makes one of the gaps 4. The group sits centred, the
-    // spare odd pixel (a box with no divider has one) below.
+    // Rows 7 tall and 1 apart; the divider makes one of the gaps 4. With both kinds, the divider
+    // sits across the middle of the box and each kind is centred in its own half (owner,
+    // 2026-12-08: "Center them in their partitions"); a half that can't hold its rows falls back
+    // to one group. With one kind, the group sits centred, the spare odd pixel below.
     const bool divider = guns > 0 && heavy > 0;
     out.whole = rows * (kWeaponRowH + 1) - 1 + (divider ? kWeaponDividerH - 1 : 0);
+    const auto span = [](int n) { return n * (kWeaponRowH + 1) - 1; };
+    constexpr int kHalf = (kWeaponsBoxH - kWeaponDividerH) / 2; // each half's height
+    if (divider && span(guns) <= kHalf && span(heavy) <= kHalf) {
+        const auto place = [&](int n, int from) {
+            int y = from + (kHalf - span(n)) / 2;
+            for (int i = 0; i < n; ++i) {
+                out.tops.push_back(y);
+                y += kWeaponRowH + 1;
+            }
+        };
+        place(guns, 0);
+        out.divider = kHalf + 1; // after a gap: the dark line, then the light one
+        place(heavy, kHalf + kWeaponDividerH);
+        return out;
+    }
     int y = std::max(0, (kWeaponsBoxH - out.whole) / 2);
     for (int i = 0; i < rows; ++i) {
         out.tops.push_back(y);
