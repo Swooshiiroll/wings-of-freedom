@@ -164,7 +164,7 @@ dropped.
 
 ## Developer options
 
-`--plane ID` and `--upgrades LIST` fly at once; `--points N`, `--unlock-all` set up the hangar;
+`--plane ID` and `--fits LIST` (`engine=2,guns=1`, or `all`; #267) fly at once; `--points N`, `--unlock-all` set up the hangar;
 `--menu hangar` with `--shot` saves its screen.
 
 ## Not in this

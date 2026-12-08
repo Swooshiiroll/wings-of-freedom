@@ -29,7 +29,8 @@ std::string to_slot(const Progress& g, const SlotStamp& stamp) {
     return out;
 }
 
-bool from_slot(std::string_view text, Progress& g, SlotStamp& stamp, std::string& errors) {
+bool from_slot(std::string_view text, Progress& g, SlotStamp& stamp, std::string& errors,
+               const Prices& prices) {
     // The stamp's lines are read here and blanked for from_progress, so its line numbers still
     // match the file's.
     std::string rest;
@@ -55,7 +56,7 @@ bool from_slot(std::string_view text, Progress& g, SlotStamp& stamp, std::string
         }
         rest.push_back('\n');
     }
-    return from_progress(rest, g, errors);
+    return from_progress(rest, g, errors, prices);
 }
 
 bool slot_name_char(char c) noexcept {

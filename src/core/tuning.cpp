@@ -26,7 +26,7 @@ struct IntKey {
 };
 
 // Every value, in the file's order. The int ranges match validate(GroundParams&).
-constexpr std::array<FloatKey, 229> kFloats = {{
+constexpr std::array<FloatKey, 231> kFloats = {{
     {"Camera: how far ahead it looks (u), and how fast that swings round after a turn (per s)",
      "camera.lead_u", [](Tuning& t) -> float& { return t.camera.lead_u; }, 0.0f, 400.0f},
     {nullptr, "camera.lead_ease", [](Tuning& t) -> float& { return t.camera.lead_ease; }, 0.1f,
@@ -433,16 +433,10 @@ constexpr std::array<FloatKey, 229> kFloats = {{
      0.0f, 1.0f},
     {nullptr, "score.wave_bonus", [](Tuning& t) -> float& { return t.rules.score.wave_bonus; },
      0.0f, 10.0f},
-    {"Upgrades: top speed and climb with the engine, endurance with the tank (each times this); "
-     "the shares of hits on the pilot and of a fuel leak that armour and a sealed tank let through",
-     "upgrade.engine_speed", [](Tuning& t) -> float& { return t.rules.upgrade.engine_speed; }, 0.5f,
-     2.0f},
-    {nullptr, "upgrade.engine_climb",
-     [](Tuning& t) -> float& { return t.rules.upgrade.engine_climb; }, 0.5f, 2.0f},
-    {nullptr, "upgrade.fuel_endurance",
-     [](Tuning& t) -> float& { return t.rules.upgrade.fuel_endurance; }, 0.5f, 4.0f},
-    {nullptr, "upgrade.armour_pilot",
-     [](Tuning& t) -> float& { return t.rules.upgrade.armour_pilot; }, 0.1f, 1.0f},
+    {"Upgrades: the shares of hits on the pilot and of a fuel leak that armour and a sealed tank "
+     "let through",
+     "upgrade.armour_pilot", [](Tuning& t) -> float& { return t.rules.upgrade.armour_pilot; }, 0.1f,
+     1.0f},
     {nullptr, "upgrade.sealed_leak",
      [](Tuning& t) -> float& { return t.rules.upgrade.sealed_leak; }, 0.1f, 1.0f},
     {nullptr, "upgrade.ammo_step", [](Tuning& t) -> float& { return t.rules.upgrade.ammo_step; },
@@ -546,6 +540,18 @@ constexpr std::array<FloatKey, 229> kFloats = {{
     {"Prices: from the fourth fighter of a line, each step costs the one before's times this",
      "price.step_growth", [](Tuning& t) -> float& { return t.rules.price.step_growth; }, 1.0f,
      3.0f},
+    {"Fit prices (#267): the gain each part's base price buys over the factory fit (engine, guns "
+     "and fuel as shares, bombs in lb), and the least a fit costs, as a share of its base price",
+     "price.gain_engine", [](Tuning& t) -> float& { return t.rules.price.gain_engine; }, 0.01f,
+     5.0f},
+    {nullptr, "price.gain_guns", [](Tuning& t) -> float& { return t.rules.price.gain_guns; }, 0.01f,
+     5.0f},
+    {nullptr, "price.gain_fuel", [](Tuning& t) -> float& { return t.rules.price.gain_fuel; }, 0.01f,
+     5.0f},
+    {nullptr, "price.gain_bombs_lb",
+     [](Tuning& t) -> float& { return t.rules.price.gain_bombs_lb; }, 1.0f, 10000.0f},
+    {nullptr, "price.fit_floor", [](Tuning& t) -> float& { return t.rules.price.fit_floor; }, 0.0f,
+     5.0f},
 }};
 
 constexpr std::array<IntKey, 71> kInts = {{
@@ -623,7 +629,7 @@ constexpr std::array<IntKey, 71> kInts = {{
      [](Tuning& t) -> int& { return t.rules.score.fighter_points; }, 0, 100000},
     {nullptr, "score.bomber_points", [](Tuning& t) -> int& { return t.rules.score.bomber_points; },
      0, 100000},
-    {"Prices: the second and third fighters of a line, then the upgrades", "price.step2",
+    {"Prices: the second and third fighters of a line, then each part's base price", "price.step2",
      [](Tuning& t) -> int& { return t.rules.price.step2; }, 0, 1000000},
     {nullptr, "price.step3", [](Tuning& t) -> int& { return t.rules.price.step3; }, 0, 1000000},
     {nullptr, "price.suppression", [](Tuning& t) -> int& { return t.rules.price.suppression; }, 0,

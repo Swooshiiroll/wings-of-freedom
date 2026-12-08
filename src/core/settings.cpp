@@ -71,10 +71,11 @@ constexpr std::array<const char*, kRangeFlakKinds> kFlakWords = {"off", "mg", "c
     // The secret plane is never saved: it isn't unlocked when the game next starts.
     out += r.plane < 0 || plane_type(r.plane).secret ? std::string("first")
                                                      : std::string(plane_type(r.plane).id);
-    out += "\ntraining.upgrades =";
-    for (int u = 0; u < kUpgrades; ++u) {
-        if (has_upgrade(r.upgrades, static_cast<Upgrade>(u))) {
-            out.append(" ").append(upgrade_key(static_cast<Upgrade>(u)));
+    // What each plane is fitted with (#267): a line for each plane off its factory fits.
+    for (int p = 0; p < kPlaneTypes; ++p) {
+        const std::string fits = outfit_text(r.fits[static_cast<std::size_t>(p)]);
+        if (!fits.empty() && !plane_type(p).secret) {
+            out += "\ntraining.fits." + std::string(plane_type(p).id) + " = " + fits;
         }
     }
     out += "\ntraining.fighters = " + std::to_string(r.fighters);
@@ -143,19 +144,16 @@ template <std::size_t N>
         return true;
     }
     if (name == "upgrades") {
-        UpgradeSet set = 0;
-        std::string_view rest = trim(value);
-        while (!rest.empty()) {
-            const auto space = rest.find_first_of(" \t");
-            Upgrade u{};
-            if (!parse_upgrade(rest.substr(0, space), u)) {
-                return false;
-            }
-            set = static_cast<UpgradeSet>(set | upgrade_bit(u));
-            rest = space == std::string_view::npos ? std::string_view{} : trim(rest.substr(space));
+        return true; // the upgrades before the researched fits (#267): dropped
+    }
+    if (name.starts_with("fits.")) {
+        PlaneId id{};
+        if (!find_plane(name.substr(5), id) || plane_type(id).role != Role::Fighter ||
+            plane_type(id).secret) {
+            known = false;
+            return false;
         }
-        r.upgrades = set;
-        return true;
+        return parse_outfit(value, id, r.fits[static_cast<std::size_t>(id)]);
     }
     if (name == "fighters") {
         return parse_count(value, kRangeMaxFighters, r.fighters);

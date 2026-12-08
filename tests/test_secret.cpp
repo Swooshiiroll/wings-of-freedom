@@ -83,11 +83,16 @@ TEST_CASE("The F-22: 65,000 ft, a jet's thrust, twice the HP, one cannon, no bom
     CHECK(f22.bombs == 0);
 }
 
-TEST_CASE("It takes no upgrades") {
+TEST_CASE("It takes no fits") {
     const Rules r;
-    const PlaneRules bare = fit_plane(PlaneId::F22A, 0, r.flight, r.damage, r.scale, r.upgrade);
-    const PlaneRules asked =
-        fit_plane(PlaneId::F22A, kAllUpgrades, r.flight, r.damage, r.scale, r.upgrade);
+    const PlaneRules bare =
+        fit_plane(PlaneId::F22A, Outfit{}, r.flight, r.damage, r.scale, r.upgrade);
+    Outfit all;
+    all.step.fill(2);
+    const PlaneRules asked = fit_plane(PlaneId::F22A, all, r.flight, r.damage, r.scale, r.upgrade);
+    for (int p = 0; p < kFitParts; ++p) {
+        CHECK(ladder_steps(PlaneId::F22A, static_cast<FitPart>(p)) == 1);
+    }
     CHECK(bare == asked);
 }
 
@@ -181,7 +186,7 @@ TEST_CASE("The plane screen shows its row only when told to, and picks it withou
     CHECK(h.secret_flying);
 }
 
-TEST_CASE("Training can fly it, takes no upgrades for it and never saves it") {
+TEST_CASE("Training can fly it, takes no fits for it and never saves it") {
     Settings s;
     Hangar h = open_training_hangar(Nation::US, s.range);
     hangar_secret(h, true, false);

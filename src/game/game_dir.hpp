@@ -37,8 +37,9 @@ class GameDir {
     // backup whose slot is gone becomes the slot.
     bool restore(const std::string& name) const;
     // Reads a slot. Problems are logged, and a copy of a slot that wasn't fully understood is
-    // kept beside it (<name>.txt.bad), as the next save would drop what wasn't.
-    bool load(const std::string& name, Progress& g) const;
+    // kept beside it (<name>.txt.bad), as the next save would drop what wasn't. A slot from
+    // before the real fits has its upgrades refunded at `prices` (#267).
+    bool load(const std::string& name, Progress& g, const Prices& prices) const;
     // Writes a slot stamped with `version` and the time now: beside it first, then moved into
     // place, so a crash can't lose it.
     bool save(const std::string& name, const Progress& g, const std::string& version) const;

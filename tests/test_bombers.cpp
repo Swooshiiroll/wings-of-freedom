@@ -85,10 +85,10 @@ std::array<int, 3> fired(const World& w) {
 
 // --- A fighter's rear gunner (design/flight.md, Your rear gunner) ---
 
-// A player's fit of `type` that carries its rear gun: with the REAR GUNNER upgrade.
+// A player's fit of `type` that carries its rear gun: with the REAR GUNNER fitted.
 int gunner_fit(Rules& r, PlaneId type) {
-    // The REAR GUNNER upgrade bought: without it the gun isn't carried (#246).
-    return r.add_fit(Fit{type, upgrade_bit(Upgrade::RearGunner)});
+    // The REAR GUNNER fitted: without it the gun isn't carried (#246).
+    return r.add_fit(Fit{type, outfit_with(FitPart::Gunner, 1)});
 }
 
 // Rules where nothing rams, so planes can be held close together.

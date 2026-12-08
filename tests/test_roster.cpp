@@ -151,14 +151,15 @@ TEST_CASE("Any plane is open to buy at its price, whatever else you own") {
     CHECK(buy_plane(n, 2, p));
     CHECK_FALSE(n.planes[1].owned);
     CHECK(n.points == 0);
-    // The Bf 109B came with flaps: nothing to buy.
-    CHECK(upgrade_state(n, 2, Upgrade::Flaps, p) == BuyState::Owned);
-    CHECK(upgrade_state(n, 0, Upgrade::Flaps, p) == BuyState::TooDear);
+    // The Bf 109B came with flaps: no step to buy. The Ar 65E has none: flaps cost points.
+    CHECK(ladder_steps(PlaneId::Bf109B, FitPart::Flaps) == 1);
+    CHECK(fit_buy_state(n, 2, FitPart::Flaps, 1, p.flaps) == BuyState::Locked);
+    CHECK(fit_buy_state(n, 0, FitPart::Flaps, 1, p.flaps) == BuyState::TooDear);
     CHECK(plane_state(n, static_cast<int>(fighter_line(Nation::Germany).size()), p) ==
           BuyState::Locked); // past the end of the line
 }
 
-TEST_CASE("An old progress file reads as before") {
+TEST_CASE("An old progress file reads, its upgrades refunded as points (#267)") {
     const std::string old = "us.points = 120\nus.flying = p36a\np12e.owned = 1\np12e.upgrades =\n"
                             "p26a.owned = 0\np36a.owned = 1\np36a.upgrades = sight\n"
                             "de.points = 5\nde.flying = ar65\n";
@@ -168,23 +169,35 @@ TEST_CASE("An old progress file reads as before") {
     CAPTURE(errors);
     CHECK(read);
     const NationProgress& us = g.nations[static_cast<std::size_t>(nation_slot(Nation::US))];
-    CHECK(us.points == 120);
+    // The bomb sight paid 300: back as points, the plane on its factory fits (owner, 2026-12-07).
+    CHECK(us.points == 120 + Prices{}.sight);
+    CHECK(us.refunded == Prices{}.sight);
     CHECK(us.flying == 2);
     CHECK(us.planes[2].owned);
     CHECK_FALSE(us.planes[1].owned);
-    CHECK(has_upgrade(us.planes[2].upgrades, Upgrade::Sight));
+    CHECK(us.planes[2].fitted == Outfit{});
+    CHECK_FALSE(owns_fit(us.planes[2], FitPart::Sight, 1));
     CHECK(g.nations[static_cast<std::size_t>(nation_slot(Nation::Germany))].points == 5);
     // The UK's progress is kept the same way, by plane id.
     NationProgress& uk = g.nations[static_cast<std::size_t>(nation_slot(Nation::UK))];
     uk.points = 42;
     uk.planes[4].owned = true;
-    uk.planes[4].upgrades = upgrade_bit(Upgrade::Engine);
+    uk.planes[4].fits[part_index(FitPart::Engine)] = 0b1010; // steps 1 and 3
+    uk.planes[4].fitted = outfit_with(FitPart::Engine, 3);
     uk.flying = 4;
     const std::string kept = to_progress(g);
+    CHECK(kept.find("format = 2\n") != std::string::npos);
     CHECK(kept.find("uk.flying = spitfire1") != std::string::npos);
+    CHECK(kept.find("spitfire1.engine = 1 3\n") != std::string::npos);
+    CHECK(kept.find("spitfire1.fitted = engine=3\n") != std::string::npos);
     Progress back;
     std::string none;
     CHECK(from_progress(kept, back, none));
+    CAPTURE(none);
+    // Format 2 is no refund: read back, it's the same (the refund notice isn't kept).
+    for (NationProgress& n : g.nations) {
+        n.refunded = 0;
+    }
     CHECK(back == g);
     // A plane that isn't in any line is reported and passed over; the rest still reads.
     Progress odd;
@@ -322,15 +335,19 @@ TEST_CASE("Names lose their maker, two-word makers too: the Heyford isn't 'Page 
 
 TEST_CASE("The hangar counts every gun an entry stands for: 8 x .303, then 12") {
     const Rules r;
-    const auto fit = [&r](PlaneId id, UpgradeSet set) {
-        return pilot_guns(fit_plane(id, set, r.flight, r.damage, r.scale, r.upgrade));
+    // The plane with its GUNS part on `step`.
+    const auto fit = [&r](PlaneId id, int step) {
+        return pilot_guns(fit_plane(id, outfit_with(FitPart::Guns, step), r.flight, r.damage,
+                                    r.scale, r.upgrade));
     };
     const auto rifle = static_cast<std::size_t>(Calibre::Rifle);
     const auto cannon = static_cast<std::size_t>(Calibre::Cannon20);
     CHECK(fit(PlaneId::Hurricane1, 0)[rifle] == 8);
-    CHECK(fit(PlaneId::Hurricane1, upgrade_bit(Upgrade::Guns))[rifle] == 12);
+    CHECK(fit(PlaneId::Hurricane1, 1)[cannon] == 4);  // the Sea Hurricane IC's four cannon
+    CHECK(fit(PlaneId::Hurricane2c, 1)[rifle] == 12); // the IIB's twelve Brownings
     CHECK(fit(PlaneId::Spitfire1, 0)[rifle] == 8);
-    const auto ib = fit(PlaneId::Spitfire1, upgrade_bit(Upgrade::Guns));
+    CHECK(fit(PlaneId::Spitfire1, 1)[cannon] == 2); // the IB's two cannon alone
+    const auto ib = fit(PlaneId::Spitfire1, 2);     // and with four Brownings
     CHECK(ib[rifle] == 4);
     CHECK(ib[cannon] == 2);
     CHECK(fit(PlaneId::Fury1, 0)[rifle] == 2);
@@ -339,22 +356,22 @@ TEST_CASE("The hangar counts every gun an entry stands for: 8 x .303, then 12") 
     // then the R1's 2 + 3; the Fw 190A-3's six, 2 + 4, its four entries counting their pairs.
     CHECK(fit(PlaneId::Bf109E3, 0)[rifle] == 2);
     CHECK(fit(PlaneId::Bf109E3, 0)[cannon] == 2);
-    CHECK(fit(PlaneId::Bf109E3, upgrade_bit(Upgrade::Guns))[rifle] == 2);
-    CHECK(fit(PlaneId::Bf109E3, upgrade_bit(Upgrade::Guns))[cannon] == 3);
+    CHECK(fit(PlaneId::Bf109E3, 1)[rifle] == 2);
+    CHECK(fit(PlaneId::Bf109E3, 1)[cannon] == 3);
     CHECK(fit(PlaneId::Bf109F4, 0)[rifle] == 2);
     CHECK(fit(PlaneId::Bf109F4, 0)[cannon] == 1);
-    CHECK(fit(PlaneId::Bf109F4, upgrade_bit(Upgrade::Guns))[rifle] == 2);
-    CHECK(fit(PlaneId::Bf109F4, upgrade_bit(Upgrade::Guns))[cannon] == 3);
+    CHECK(fit(PlaneId::Bf109F4, 1)[rifle] == 2);
+    CHECK(fit(PlaneId::Bf109F4, 1)[cannon] == 3);
     CHECK(fit(PlaneId::Fw190A3, 0)[rifle] == 2);
     CHECK(fit(PlaneId::Fw190A3, 0)[cannon] == 4);
-    CHECK(fit(PlaneId::Fw190A3, upgrade_bit(Upgrade::Guns))[cannon] == 4);
+    CHECK(fit(PlaneId::Fw190A3, 1)[cannon] == 4);
     // The Bf 110C's 4 x 7.92 mm and 2 x 20 mm (its rear MG 15 is the gunner's), the G-2's cannon
     // pair the same count; the Ju 87D's two wing MG 17s, or the D-5's two cannon.
     CHECK(fit(PlaneId::Bf110C, 0)[rifle] == 4);
     CHECK(fit(PlaneId::Bf110C, 0)[cannon] == 2);
-    CHECK(fit(PlaneId::Bf110C, upgrade_bit(Upgrade::Guns))[cannon] == 2);
+    CHECK(fit(PlaneId::Bf110C, 2)[cannon] == 2);
     CHECK(fit(PlaneId::Ju87D, 0)[rifle] == 2);
-    const auto d5 = fit(PlaneId::Ju87D, upgrade_bit(Upgrade::Guns));
+    const auto d5 = fit(PlaneId::Ju87D, 2);
     CHECK(d5[rifle] == 0);
     CHECK(d5[cannon] == 2);
 }

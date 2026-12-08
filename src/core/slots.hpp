@@ -25,7 +25,9 @@ struct SlotStamp {
 [[nodiscard]] std::string to_slot(const Progress& g, const SlotStamp& stamp);
 // Reads a slot file: the stamp's lines, and the rest as progress (from_progress). False, with
 // "line N: ..." in `errors`, if anything wasn't understood; what was read is kept.
-bool from_slot(std::string_view text, Progress& g, SlotStamp& stamp, std::string& errors);
+// An old slot's upgrades are refunded at `prices` (#267, from_progress).
+bool from_slot(std::string_view text, Progress& g, SlotStamp& stamp, std::string& errors,
+               const Prices& prices = {});
 
 // --- Names ----------------------------------------------------------------------------------
 // A slot's name is its file's name (without .txt): 1 to 24 letters, digits, spaces and
