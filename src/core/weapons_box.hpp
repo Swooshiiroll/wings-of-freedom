@@ -24,9 +24,9 @@ inline constexpr int kWeaponCellX = 30;    // a heavy weapon's readout: four cel
 inline constexpr int kWeaponCellPitch = 8; // and 8 apart
 inline constexpr int kWeaponCells = 4;
 // A gun row's readout: a counter's five drums (kAmmoDrums), 7 wide and 8 apart like the cells,
-// starting further left to fit (a gun's name is at most four characters, so it ends at +21), and
-// ending one pixel short of the box's right edge.
-inline constexpr int kGunDrumX = 23;
+// starting further left to fit (a gun's name is at most four characters), and ending at +60 like
+// a heavy weapon's readout (owner, 2026-12-08: one pixel left of where they first went).
+inline constexpr int kGunDrumX = 22;
 // Where a gun row's calibre starts: centred between the box's rim (+1) and the first drum, less a
 // pixel's gap (+22) (owner, 2026-12-08). A heavy weapon's name starts at kWeaponNameX, by its lamp.
 [[nodiscard]] int gun_name_x(int width) noexcept;
