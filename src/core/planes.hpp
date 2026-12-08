@@ -95,9 +95,13 @@ enum class ModelId : std::uint8_t {
     // The UK's fighters of 1940-42 (#246).
     Beaufighter,
     Hurricane2c,
-    Spitfire5b
+    Spitfire5b,
+    // The US fighters of 1943-45, the first batch (#247).
+    P47,
+    Hellcat,
+    P51B
 };
-inline constexpr int kModels = 30;
+inline constexpr int kModels = 33;
 
 // The planes in the roster, in order (Body::type).
 enum class PlaneId : std::uint8_t {
@@ -137,9 +141,13 @@ enum class PlaneId : std::uint8_t {
     // The UK's fighters of 1940-42 (#246): the Beaufighter I, Hurricane IIc and Spitfire Vb.
     Beaufighter1,
     Hurricane2c,
-    Spitfire5b
+    Spitfire5b,
+    // The US fighters of 1943-45, the first batch (#247): the P-47D, F6F-3 and P-51B.
+    P47D,
+    F6F3,
+    P51B
 };
-inline constexpr int kPlaneTypes = 30;
+inline constexpr int kPlaneTypes = 33;
 
 // One real aircraft: its real stats, and how it's armed, built and drawn.
 struct PlaneType {

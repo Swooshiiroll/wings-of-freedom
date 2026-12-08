@@ -499,6 +499,66 @@ Their game values (from the scale):
   a minute, every round a tracer. The Beaufighter, as every twin, loses half its power with an
   engine out, its two engine needles on the panel.
 
+### The US fighters of 1943-45, the first batch (#247)
+
+The owner approved them on 2026-12-07 (the phase 4 approval sheet: every recommended pick); each
+plane's research, sources and decisions are in `design/planes/<id>.md`. Built, not yet in the US line
+or the hangar (the main session switches the lines on once all three nations are in).
+
+| | Republic P-47D Thunderbolt (`p47d`) | Grumman F6F-3 Hellcat (`f6f3`) | North American P-51B Mustang (`p51b`) |
+|---|---|---|---|
+| Nation, role | US fighter, the razorback D-10/-11 of late 1943 (T1) | US Navy fighter, flown from the land base | US fighter, the P-51B-1/-5 of winter 1943-44 |
+| In service | 1943 | 1943 | 1943 |
+| Top speed | 433 mph at 30,000 ft, war emergency power with its factory water injection (T2) | 380 mph at 23,200 ft, full load, military power | 441 mph at 29,800 ft, the official AAF test (M1) |
+| Climb | 2,750 ft/min at 5,000 ft, war emergency (T2) | 2,900 ft/min at sea level, full load (N1) | 3,600 ft/min at sea level |
+| Stall | 100 mph (est.: the measured 112 clean less the factory flaps' 11%) | 86 mph, measured, with its flaps | 89 mph (est.: NACA's lift for the same wing, with its flaps) |
+| Full circle (real) | 21 s (est.) | 19 s (est.) | 21 s (est.) |
+| Endurance | 3.6 h (est., 835 mi at long-range cruise) | 6.0 h (est., 955 mi at 160 mph) | 2.8 h (est., 750 mi at maximum cruise) |
+| Ceiling (service) | 40,500 ft | 37,000 ft | 42,000 ft |
+| Engines | 1 | 1 | 1 |
+| Guns | 8 × .50 in the wings, 267 rounds each (T3), 800 rounds/min | 6 × .50 in the wings, 400 rounds each, 800 rounds/min | 4 × .50 in the wings, 350 rounds inboard and 280 outboard, 800 rounds/min |
+| Bombs | none (an upgrade) | none (an upgrade) | none (an upgrade) |
+| Flaps | from the factory (with the fitting rework, #280) | the same | the same |
+| Armour | an upgrade (the owner's rule: every plane buys its armour) | the same | the same |
+| Colours | olive drab over neutral grey, the US's white ID bands and the June 1944 invasion stripes | the Navy's 1943 tri-colour (Sea Blue, Intermediate Blue, Insignia White), the white ID bands | olive drab over neutral grey, the ETO's white bands of early 1944 |
+
+Their game values (from the scale):
+
+| | P-47D | F6F-3 | P-51B |
+|---|---|---|---|
+| Top speed (u/s) | 278 | 244 | 283 |
+| Best climb (u/s) | 17.5 | 18.4 | 22.9 |
+| Stall (u/s) | 64 | 55 | 57 |
+| Turn rate at best turn speed | 76°/s | 84°/s | 76°/s |
+| Tank at full throttle | 960 s | 1,600 s | 747 s |
+
+- **Guns as four entries** (the owner's rule, #250), the hangar counting the barrels: the P-47D's
+  eight as four pairs (1,600 rounds/min and 534 rounds a pair) at ±7.07 and ±7.85 u; the F6F-3's inner
+  pairs (1,600 and 800) at ±6.17 u and outer guns (800 and 400) at ±6.88 u; the P-51B's one an entry
+  at ±5.22 (350 rounds) and ±5.67 u (280 rounds). The places are the reference drawings' gun ports.
+- **Hit size 1.0 and fighter HP** for all three (owner, X1: engine 40, each wing 40, fuselage 60,
+  tail 30), though the area rule would give the P-47D 1.17 and the F6F-3 1.15. The Mustang's belly
+  radiator counts against the fuselage, as now (X8).
+- **The models,** at exactly 1.3 ft per u: the P-47D 31.4 × 27.8 u and the F6F-3 32.9 × 25.8 u (wings
+  spread), each two sprite cells wide; the P-51B 28.5 × 24.8 u in a fighter's cell. The game's red
+  spinners (C8).
+- **The paint**, picked from the paint pictures (owner, 2026-12-07, `out/agents/plane/paint-<id>.png`).
+  No national insignia; the game's red spinners.
+  - **The colours:** the Army pair in the US Army set, olive drab {81, 76, 64} over neutral grey
+    {112, 120, 127} (the P-47D grey below the wing root's underside, the P-51B low on its sides and
+    the whole radiator scoop); the F6F-3 Sea Blue as researched {58, 64, 72} on top, Intermediate
+    Blue {100, 112, 129} on the sides and the fin, Insignia White {236, 232, 224} underneath.
+  - **P-47D, looks (a) and (b) together:** the US's white ID bands (24 in round the cowl and its
+    chin; 1.2 u across the fin, centred 32 in below its top, and across each tailplane, centred 33 in
+    in from its tip), and the invasion stripes of June 1944, five 18 in bands, white, black {34, 34,
+    32}, white, black, white, round the rear fuselage and its spine (y -7.95 to -2.18) and round each
+    wing (x 2.30 to 8.07, est.).
+  - **F6F-3, look (a):** the white ID bands (24 in round the cowl from its lip; 1.2 u across the fin,
+    centred 26 in below its top, and across each tailplane, centred 33 in from its tip).
+  - **P-51B, look (b), with the framed canopy:** the ETO's white bands of January to April 1944: 12 in
+    round the nose behind the spinner, 15 in round each inner wing (centred at x 7.0, est.) and across
+    each tailplane, 12 in across the fin. The Malcolm hood was pictured and not picked.
+
 ### Damage (`flight.md`, Damage, per plane)
 
 - **Fighters:** engine 40, each wing 40, fuselage 60, tail 30 HP (enemies'
@@ -739,6 +799,9 @@ figures are the doc's too; in the other rows they are this file's list (Sources,
 | Bristol Beaufighter IF (`beaufighter1`) | **28,900** | 26,500 ft [3][8]; 9,382 m (30,780 ft) [5] | `planes/beaufighter1.md` [6][7] |
 | Hawker Hurricane IIc (`hurricane2c`) | **35,600**, at maximum weight (7,640 lb, nearest the RAE's 7,560 lb the game's speed and climb are from) | 35,900 ft at mean weight (7,290 lb) [1]; 36,000 ft [4] | `planes/hurricane2c.md` [1] (the Air Ministry data sheet) |
 | Supermarine Spitfire Vb (`spitfire5b`) | **37,500** (est. by A&AEE on W3134, the trial the game's figures are from) | 35,000 ft [2]; 37,000 ft [9] | `planes/spitfire5b.md` [3a] |
+| Republic P-47D (`p47d`) | **40,500** (the D-10 at 13,234 lb; owner, 2026-12-07) | 41,300 ft absolute [5]; 39,000 ft (a D-6 without water) [6]; 35,000-36,000 ft [9]; 42,000 ft [10] | `planes/p47d.md` [5] |
+| Grumman F6F-3 (`f6f3`) | **37,000** (No. 40164, overload, military power; owner, 2026-12-07) | 37,800-38,900 ft lighter [4]; 38,800 ft (the -10W) [1]; 34,400-35,500 ft (Grumman est.) [2] | `planes/f6f3.md` [3] |
+| North American P-51B (`p51b`) | **42,000** (Wright Field; owner, 2026-12-07) | 42,600 ft absolute [2]; 42,800 ft at combat rating [8]; 40,500 ft (the V-1650-7) [4] | `planes/p51b.md` [2][3] |
 | Keystone B-6A (`b6a`) | **14,100** | none found | [23], [24] |
 | Martin B-10B (`b10b`) | **24,200** | none found | [5] (from Swanborough and Bowers), [6] (HistoryOfWar) |
 | Dornier Do 23G (`do23g`) | **13,800** (4,200 m) | none found | [25] (from Green; Donald), [26] |

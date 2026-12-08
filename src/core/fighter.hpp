@@ -136,16 +136,27 @@ struct Block {
 [[nodiscard]] std::vector<Block> hurricane2c_model();
 [[nodiscard]] std::vector<Block> spitfire5b_model();
 
+// The US fighters of 1943-45, the first batch (#247), each built from its reference drawing at 1.3
+// ft per u (design/planes/<id>.md), in its period colours with no national insignia: the Republic
+// P-47D Thunderbolt in olive drab over neutral grey with the US's white ID bands and the invasion
+// stripes of June 1944; the Navy's Grumman F6F-3 Hellcat in its 1943 tri-colour with the white ID
+// bands; and the North American P-51B Mustang in olive drab over neutral grey with the ETO's white
+// bands of early 1944.
+[[nodiscard]] std::vector<Block> p47d_model();
+[[nodiscard]] std::vector<Block> f6f3_model();
+[[nodiscard]] std::vector<Block> p51b_model();
+
 // A model's sprite cell, in fighter cells: bombers need twice the width, and so do the F-22, the
-// Hurricanes, the Bf 110C, the Ju 87D, the P-38F and the Beaufighter at their true sizes (the
-// Hurricane's rounded wingtips reach 16.1 u from its middle, past what a fighter's cell holds at
-// the smallest sizes, a quarter and 3/8; the Ju 87D's 17.4 u, the Bf 110C's 20.5 u and the P-38F's
-// 20 u).
+// Hurricanes, the Bf 110C, the Ju 87D, the P-38F, the Beaufighter, the P-47D and the F6F-3 at their
+// true sizes (the Hurricane's rounded wingtips reach 16.1 u from its middle, past what a fighter's
+// cell holds at the smallest sizes, a quarter and 3/8; the Ju 87D's 17.4 u, the Bf 110C's 20.5 u,
+// the P-38F's 20 u, the P-47D's 16.5 u and the F6F-3's 16.5 u).
 [[nodiscard]] constexpr int model_cells(ModelId id) noexcept {
     return id == ModelId::B6 || id == ModelId::Do23 || id == ModelId::B10 || id == ModelId::He111 ||
                    id == ModelId::Heyford || id == ModelId::Blenheim || id == ModelId::F22 ||
                    id == ModelId::Hurricane || id == ModelId::Bf110 || id == ModelId::Ju87 ||
-                   id == ModelId::P38 || id == ModelId::Beaufighter || id == ModelId::Hurricane2c
+                   id == ModelId::P38 || id == ModelId::Beaufighter || id == ModelId::Hurricane2c ||
+                   id == ModelId::P47 || id == ModelId::Hellcat
                ? 2
                : 1;
 }

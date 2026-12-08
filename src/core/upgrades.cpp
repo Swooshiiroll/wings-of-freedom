@@ -352,6 +352,11 @@ void fit_guns(PlaneType& t, PlaneId plane) noexcept {
     case PlaneId::Heyford:
     case PlaneId::Blenheim1:
         break;
+    // The US fighters of 1943-45 (#247): their fits come after the fitting rework (#280).
+    case PlaneId::P47D:
+    case PlaneId::F6F3:
+    case PlaneId::P51B:
+        break;
     }
 }
 
@@ -438,6 +443,11 @@ void fit_bombs(PlaneType& t, PlaneId plane) noexcept {
     case PlaneId::F22A:
     case PlaneId::Heyford:
     case PlaneId::Blenheim1:
+        break;
+    // The US fighters of 1943-45 (#247): their fits come after the fitting rework (#280).
+    case PlaneId::P47D:
+    case PlaneId::F6F3:
+    case PlaneId::P51B:
         break;
     }
 }
