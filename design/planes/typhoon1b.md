@@ -12,6 +12,10 @@ three-view (magenta) and the car-door canopy's source (green) over the reference
 
 ## The owner's decisions so far (2026-12-05, #247)
 
+- **Paint: plain** (owner, 2026-12-08, #289, the paint review: every fighter plain): the Day Fighter
+  Scheme, Ocean Grey and Dark Green over Medium Sea Grey (its look (c)), the game's red spinner. No
+  ID marks and no theatre or unit marks; the marks described below are no longer built (their code
+  is kept outside the repo, `design/paint_jobs.md`).
 - **Paint:** period colours, and the owner picks at model time from three looks: (a) the UK's
   1940-42 rings round the rear fuselage (three, 1.2 u each, red in front); (b) this plane's own
   period ID marks; (c) plain. **No national insignia** (no roundels, fin flash, serials or codes).
@@ -127,6 +131,9 @@ was: a low and medium altitude fighter, flagging above 20,000 ft [4].
 - **No rocket upgrade is proposed** (the owner, #260).
 
 ## Colours and ID marks
+
+**Plain since #289** (owner, 2026-12-08): the model wears none of the marks below; they stay
+here as the record of what was researched and pictured.
 
 Historical, with **no national insignia** (no roundels, fin flash, serials or squadron codes).
 

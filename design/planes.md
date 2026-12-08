@@ -163,7 +163,7 @@ The owner approved them on 2026-12-04; each plane's research, sources and decisi
 | Guns | 2 × Vickers .303, synchronised, 600 each [35], 850 rounds/min [40] | 2 × Vickers .303, synchronised, 600 each [37], 850 rounds/min [40] | 2 × Vickers .303 (600 each, 850 rounds/min [40]) and 2 × Lewis under the lower wings (one 97-round drum, about 800 rounds/min [41]) [38][39] |
 | Bombs | none (an upgrade) | none (an upgrade) | none (an upgrade) |
 | Flaps | none (an upgrade) | none (an upgrade) | from the factory [38] |
-| Colours | silver, red, white and blue bands round the fuselage | the same | the same |
+| Colours | silver, plain (owner, 2026-12-08, #289; until then red, white and blue bands round the fuselage) | the same | the same |
 
 Their game values (from the scale):
 
@@ -177,10 +177,10 @@ Their game values (from the scale):
 
 - **Hit size 1.0 and fighter HP** for all three (engine 40, each wing 40, fuselage 60, tail 30), and
   the game's red spinner.
-- **The paint**, picked from pictures (owner, 2026-12-04, row c2 of
-  `out/agents/plane/paint-<id>.png`): silver with red, white and blue bands round the rear fuselage
-  (three, red in front, **1.2 u each**, owner 2026-12-04; first 0.8 u). **On the fuselage only** (owner, 2026-12-04, for all seven UK
-  planes): the stripes first put along the top wing are gone. No national markings.
+- **The paint: plain silver** (owner, 2026-12-08, #289: every fighter plain; `paint_jobs.md`). Until
+  then, picked from pictures (owner, 2026-12-04, row c2 of `out/agents/plane/paint-<id>.png`):
+  silver with red, white and blue bands round the rear fuselage (three, red in front, 1.2 u each),
+  on the fuselage only. No national markings.
 
 Then the monoplanes, each flown to the standard its research recommends:
 
@@ -196,7 +196,7 @@ Then the monoplanes, each flown to the standard its research recommends:
 | Guns | 8 × Browning .303 in the wings, 334 rounds each [42], 1,150 rounds/min [49] | 8 × Browning .303 in the wings, 300 rounds each [45], 1,150 rounds/min [49] |
 | Bombs | none (an upgrade) | none (an upgrade) |
 | Flaps | from the factory [44] | from the factory [45] |
-| Colours | Dark Earth and Dark Green over Sky, red, white and blue bands round the fuselage | the same |
+| Colours | Dark Earth and Dark Green over Sky, plain (owner, 2026-12-08, #289; until then red, white and blue bands round the fuselage) | the same |
 
 Their game values (from the scale):
 
@@ -216,9 +216,8 @@ Their game values (from the scale):
   as the F-22's do.
 - **The paint**, picked from pictures (owner, 2026-12-04): the **true 1940 camouflage**, Dark Earth
   {116, 95, 70} and Dark Green {72, 72, 55} (BS 381C 641, one green for both) as built, not
-  lightened; **Sky** {187, 201, 165} underneath (BS 381C 210, from June 1940 [62]); and the UK's
-  **red, white and blue bands round the rear fuselage**, three like the biplanes' (1.2 u each), **on the
-  fuselage only** (owner, 2026-12-04: the chordwise bands first put across the wings are gone). No
+  lightened; **Sky** {187, 201, 165} underneath (BS 381C 210, from June 1940 [62]); **plain** (owner,
+  2026-12-08, #289), no longer with the UK's red, white and blue bands round the rear fuselage. No
   national markings; the red spinner stays.
 
 ### The UK's bombers (#250)
@@ -287,7 +286,7 @@ line since 2026-12-05.
 | Guns | 2 × MG 17 over the engine, 1,000 rounds each, and 2 × 20 mm MG FF in the wings, a 60-round drum each [66], 520 rounds/min [68] | 1 × MG 151/20 through the hub, 200 rounds, 700 rounds/min (est.) [69][71], and 2 × MG 17, 500 each [69] | 2 × MG 17 (900 each), 2 × MG 151/20 in the wing roots (250 each), 2 × MG FF outboard (60 each) [73][78][68] |
 | Bombs | none (an upgrade) | none (an upgrade) | none (an upgrade) |
 | Flaps | from the factory [65] | from the factory [67] | from the factory [73] |
-| Colours | RLM 71 and 02 over 65, mottled sides; yellow nose and rudder [79][80] | RLM 74 and 75 over 76, mottled sides; the whole nose yellow (the 1940 "yellow motor-nose") and the rudder [79][81] | RLM 74 and 75 over 76, 76 sides with patches of 75; the whole cowling yellow and the rudder [79][82] |
+| Colours | RLM 71 and 02 over 65, mottled sides; plain (#289; until then a yellow nose and rudder [79][80]) | RLM 74 and 75 over 76, mottled sides; plain (#289; until then the whole nose yellow, the 1940 "yellow motor-nose", and the rudder [79][81]) | RLM 74 and 75 over 76, 76 sides with patches of 75; plain (#289; until then the whole cowling yellow and the rudder [79][82]) |
 
 The synchronised MG 17s fire 1,000 rounds/min (est.), as the game's other MG 17s.
 
@@ -314,18 +313,19 @@ Their game values (from the scale):
   A-3/U3's extra armour, SC 250. Each bomb upgrade is one 250 kg (551 lb) bomb.
 - **The models,** at exactly 1.3 ft per u, one fighter cell each: the E-3 24.9 × 21.8 u, the F-4
   25.0 × 22.55 u, the Fw 190A-3 26.5 × 22.1 u.
-- **The paint,** picked from pictures (owner, 2026-12-05, `out/agents/plane/paint-<id>.png`): the
-  period colours with Germany's ID marks, a yellow nose and rudder; no national insignia (no
-  crosses, swastikas, codes or numbers). **The Bf 109E-3** as built (row a): the whole cowling and
-  the rudder yellow, the mottled sides. **The Bf 109F-4** with the whole nose yellow (row d, the 1940
-  "yellow motor-nose", where its real 1941 marks, the lower cowling, hardly showed from above) and
-  the rudder, the mottled sides. **The Fw 190A-3** with the whole cowling yellow (row c) and the
-  rudder. The game's red spinner on all three.
+- **The paint: plain** (owner, 2026-12-08, #289: every fighter plain; `paint_jobs.md`): the period
+  colours with no ID marks and no national insignia (no crosses, swastikas, codes or numbers), the
+  nose and rudder in the camouflage, as each plain look was pictured: **the Bf 109E-3** the nose's
+  sides mottled and RLM 71 on top, 65 under it, the rudder mottled; **the Bf 109F-4** as the G-6's
+  plain look (c), 76 under the exhausts, the mottle and 74 on top, the rudder mottled; **the Fw
+  190A-3** its cowling's lower chamfer 76, the rest 74 and 75 as the splinter runs, the rudder 76.
+  The game's red spinner on all three. Until then (owner, 2026-12-05): a yellow nose and rudder,
+  the E-3's row (a), the F-4's row (d), the A-3's row (c).
 - **One set of RLM colours for every German plane** (owner, 2026-12-05; screen estimates, no source
   gives sRGB values): 1940's RLM 71 {76, 86, 62}, 02 {118, 128, 104} and 65 {146, 172, 196}, the
   sides' mottled 65 {124, 138, 136}; 1941-42's RLM 74 {72, 80, 76}, 75 {112, 110, 120} and 76 {178,
-  192, 198} (the Bf 109F-4's research), the sides' mottled 76 {150, 160, 164}; and the ID marks' RLM
-  04 yellow {232, 172, 32} (the Bf 109E-3's research).
+  192, 198} (the Bf 109F-4's research), the sides' mottled 76 {150, 160, 164}. (The old ID marks'
+  RLM 04 yellow {232, 172, 32}, the Bf 109E-3's research, is no longer used: #289.)
 
 ### Germany's fighters of 1940-42: the Bf 110C and the Ju 87D (#246)
 
@@ -346,7 +346,7 @@ The owner approved them on 2026-12-04 (#246); each plane's research, sources and
 | Guns | 4 × MG 17 in the upper nose, 1,000 rounds each, 1,200 rounds/min [A1][A3]; 2 × MG FF, 180 rounds each [A1][A2], 530 rounds/min [A4]; the radio operator's MG 15 aft, 750 rounds [A2], 1,000 rounds/min | 2 × MG 17 in the wings, 1,200 rounds/min [A3], 1,000 rounds each (est.); the radio operator's MG 81Z twin gun aft, 3,000 rounds/min for the pair [B5], 2,000 rounds |
 | Bombs | none (an upgrade: the C-4/B's 2 × 250 kg) | 1 × SC 500 (500 kg) |
 | Flaps | from the factory [A1] | from the factory [B1] |
-| Colours | RLM 71 and 02 over 65, high up the sides; the yellow ID marks on the upper nose and the whole fins and rudders | RLM 70 and 71 over 65; the yellow ID marks on the cowling, all round, and the rudder |
+| Colours | RLM 71 and 02 over 65, high up the sides, the fins and rudders 65; plain (#289; until then the yellow ID marks on the upper nose and the whole fins and rudders) | RLM 70 and 71 over 65; plain (#289; until then the yellow ID marks on the cowling, all round, and the rudder) |
 
 Their game values (from the scale):
 
@@ -370,12 +370,14 @@ Their game values (from the scale):
   from its gear bays to its fin tops, gear up), the Ju 87D 34.8 × 28.1 u (10.8 u from its fixed
   wheels to its fin top), its dive brakes under the outer wings as fixed blocks. The game's red
   spinners (C8).
-- **The paint** (owner, 2026-12-05, picked from the paint pictures,
-  `out/agents/plane/paint-<id>.png`): Germany's period colours with its real ID marks, no national
-  insignia (no crosses, swastikas, codes or numbers). The Bf 110C's **row (c)**: the whole fins and
-  rudders yellow, with the yellow upper nose. The Ju 87D's **row (a)**: the cowling yellow all round
-  and the rudder. **The German line's one set of colours, the Bf 109E-3's 1940 values,** shared by
-  both: RLM 71 {76, 86, 62}, 02 {118, 128, 104}, 65 {146, 172, 196}, RLM 04 yellow {232, 172, 32};
+- **The paint: plain** (owner, 2026-12-08, #289: every fighter plain; `paint_jobs.md`): Germany's
+  period colours with no ID marks and no national insignia (no crosses, swastikas, codes or
+  numbers). Their plain pictures are lost, so (est.): **the Bf 110C's** nose 65 high up its sides
+  under 71, as the fuselage behind it, and its fins and rudders 65; **the Ju 87D's** upper cowling
+  RLM 70, its under-pan and scoop 65, its rudder 71 as the fin. Until then (owner, 2026-12-05): the
+  Bf 110C's row (c), the whole fins and rudders and the upper nose yellow; the Ju 87D's row (a), the
+  cowling all round and the rudder yellow. **The German line's one set of colours, the Bf 109E-3's 1940 values,** shared by
+  both: RLM 71 {76, 86, 62}, 02 {118, 128, 104}, 65 {146, 172, 196};
   and the Ju 87D's RLM 70 {40, 50, 38} (its research's estimate; the Bf 109E-3 has none). The
   research's own values (Marshall's chart [A5] for the Bf 110C) are in each plane's md.
 - **Enemy rear gunners** (C4) fire, aiming as their own pilot does, like a bomber's gunners (owner,
@@ -413,7 +415,7 @@ are in its md. In the German line since #247 as steps 9 to 11 (the A-8 before th
 | Guns | 1 × MG 151/20 through the hub, 200 rounds, 700 rounds/min (est.); 2 × 13 mm MG 131, 300 each, 750 rounds/min (est.) | 2 × MG 131 (475 each), 2 × MG 151/20 in the roots (250 each), 2 × MG 151/20 outboard (140 each) | 2 × MG 131 (475 each), 2 × MG 151/20 in the roots (250 each) |
 | Bombs | none (an upgrade) | none (an upgrade) | 1 × SC 500 (500 kg, 1,102 lb), as the Ju 87D's (F3) |
 | Flaps | from the factory | from the factory | from the factory |
-| Colours | RLM 74 and 75 over 76, mottled sides; the whole nose and the rudder yellow, the MG 131 bulges camouflaged | RLM 74 and 75 over 76, patches of 75; the whole cowling and the rudder yellow | the A-8's; the 1944 Eastern Front marks: the cowling's underside yellow, a 40 cm yellow band ahead of the tailplane, yellow under the wingtips, Luftflotte 4's yellow V under the port wing |
+| Colours | RLM 74 and 75 over 76, mottled sides; plain (#289; until then the whole nose and the rudder yellow, the MG 131 bulges camouflaged) | RLM 74 and 75 over 76, patches of 75; plain (#289; until then the whole cowling and the rudder yellow) | the A-8's, plain (#289; until then the 1944 Eastern Front marks: the cowling's underside yellow, a 40 cm yellow band ahead of the tailplane, yellow under the wingtips, Luftflotte 4's yellow V under the port wing) |
 
 Their game values (from the scale):
 
@@ -440,8 +442,11 @@ Their game values (from the scale):
   each from its own trace of the same drawing, the A-8 with the barrels of its four MG 151/20s and
   the bulges over its main wheels, the F-8 with its ETC 501 and four ETC 50 racks (their places
   across the span estimated, x ±5.6 and ±6.4 u). The game's red spinners.
-- **The paint** (owner, 2026-12-07, picked from the paint pictures,
-  `out/agents/plane/paint-<id>.png`), no national insignia: **the Bf 109G-6** and **the Fw 190A-8**
+- **The paint: plain** (owner, 2026-12-08, #289: every fighter plain; `paint_jobs.md`), each its
+  pictured look (c), no national insignia: the cowling 76 below its top (the G-6's mottled
+  four-fifths up), the top RLM 74, the rudder 76 (the G-6's mottled), the G-6's MG 131 bulges 74.
+  Until then (owner, 2026-12-07, picked from the paint pictures,
+  `out/agents/plane/paint-<id>.png`): **the Bf 109G-6** and **the Fw 190A-8**
   with Germany's 1940-42 marks in the game (row a), the whole nose or cowling and the rudder
   yellow, the G-6's MG 131 bulges left in RLM 74 so they read against the yellow; **the Fw 190F-8**
   with its own 1944 Eastern Front marks and Luftflotte 4's V (row b2): the cowling's lower
@@ -470,7 +475,7 @@ step 12, the last).
 | Guns | 2 × 13 mm MG 131 over the engine, 475 rounds each, 750 rounds/min (est.); 2 × MG 151/20 in the wing roots, 250 each, 700 rounds/min (est.) |
 | Bombs | none (an upgrade) |
 | Flaps | from the factory |
-| Colours | RLM 81 {96, 84, 70} and 82 {80, 98, 68} (est.; the owner: they look right) over 76, patches of 82; Germany's 1940-42 ID marks in the game (row a, picked 2026-12-07): the whole cowling from the radiator's lip to the firewall, the scoop and the rudder yellow |
+| Colours | RLM 81 {96, 84, 70} and 82 {80, 98, 68} (est.; the owner: they look right) over 76, patches of 82; plain (#289: its look (c), the cowling 76 below its top chamfer in RLM 81, the scoop and the rudder 76; until then Germany's 1940-42 ID marks in the game, row a, picked 2026-12-07: the whole cowling from the radiator's lip to the firewall, the scoop and the rudder yellow) |
 
 Its game values (from the scale): top speed 261 u/s, best climb 21.3 u/s, stall 71 u/s, 73°/s at
 its best turn speed, a 480 s tank at full throttle, ceiling 728 u.
@@ -503,7 +508,7 @@ The owner approved them on 2026-12-04; each plane's research, sources and decisi
 | Bombs | none (an upgrade) | none (an upgrade) | none (an upgrade) | none (an upgrade) |
 | Flaps | from the factory [85] | from the factory [103] | from the factory [93] | from the factory (Fowler) [98] |
 | Armour | an upgrade | from the factory [90] | from the factory [92] | from the factory [98] |
-| Colours | olive drab over neutral grey, the US's white ID bands | the same | Blue Gray over Light Gray, the white ID bands | olive drab over neutral grey, the white ID marks |
+| Colours | olive drab over neutral grey, plain (#289; until then the US's white ID bands) | the same | Blue Gray over Light Gray, plain (#289; until then the white ID bands) | olive drab over neutral grey, plain (#289; until then the white ID marks) |
 
 Their game values (from the scale):
 
@@ -529,17 +534,18 @@ Their game values (from the scale):
 - **The models,** at exactly 1.3 ft per u: the P-40B 28.6 × 24.4 u, the P-40E 28.7 × 24.4 u, the F4F-4
   29.2 × 22.0 u (wings spread), all in a fighter's cell; the P-38F 40.0 × 29.1 u in a double cell. The
   game's red spinners (C8).
-- **The paint** (owner, 2026-12-04): the period colours plus the US's real ID marks, **white nose and
-  tail bands** (its 1943 marks, used early), and no national insignia. Picked from the paint pictures
-  (owner, 2026-12-05, `out/agents/plane/paint-<id>.png`): row (a) for the P-40B, P-40E and P-38F,
-  row (d) for the F4F-4.
+- **The paint: plain** (owner, 2026-12-08, #289: every fighter plain; `paint_jobs.md`): the period
+  colours, no ID marks, no national insignia. Until then (owner, 2026-12-04): the period colours
+  plus the US's real ID marks, white nose and tail bands (its 1943 marks, used early), picked from
+  the paint pictures (owner, 2026-12-05, `out/agents/plane/paint-<id>.png`): row (a) for the P-40B,
+  P-40E and P-38F, row (d) for the F4F-4.
   - **One US Army colour set** for the three Army planes: olive drab {81, 76, 64} (FS 34087's match)
     above, neutral grey {112, 120, 127} (FS 36173) underneath (on the P-40E low on the chin and
     fuselage, on the P-38F the lower half of the gondola and booms). The F4F-4 the Navy's Blue Gray
     {99, 125, 139} over Light Gray {176, 174, 170}.
-  - **The fin and tailplane bands are 1.2 u wide** on all four, as the UK's rings, each centred where
-    its research placed it; the nose bands as built (24 in; the P-38F's gondola nose cone, its front
-    24 in). White {236, 236, 232}, the UK bands'. The F4F-4's hub kept at 0.7 u.
+  - **The fin and tailplane bands were 1.2 u wide** on all four (removed by #289), as the UK's
+    rings, each centred where its research placed it; the nose bands 24 in (the P-38F's gondola nose
+    cone, its front 24 in). White {236, 236, 232}, the UK bands'. The F4F-4's hub kept at 0.7 u.
 
 ### The UK's fighters of 1940-42 (#246)
 
@@ -560,7 +566,7 @@ The owner approved them on 2026-12-04; each plane's research, sources and decisi
 | Guns | 4 × 20 mm Hispano in the nose, 60-round drums [104][106], about 650 rounds/min (est. [109]); 6 × Browning .303 in the wings, four starboard and two port [104][105], 1,150 rounds/min [49], 1,000 rounds each (est.); no rear gun | 4 × 20 mm Hispano Mk II in the wings, 90 rounds each [111], 650 rounds/min (est. [109]) | 2 × 20 mm Hispano, 60-round drums, 650 rounds/min (est.), and 4 × Browning .303, 350 rounds each [120][122], 1,150 rounds/min [49] |
 | Bombs | none (an upgrade) | none (an upgrade) | none (an upgrade) |
 | Flaps | from the factory [104] | from the factory | from the factory |
-| Colours | Dark Earth and Dark Green over Sky [110], red, white and blue bands round the fuselage | Ocean Grey and Dark Green over Medium Sea Grey (the Day Fighter Scheme from August 1941 [114][121]), the bands | the same, the bands (no Sky band) |
+| Colours | Dark Earth and Dark Green over Sky [110], plain (#289; until then red, white and blue bands round the fuselage) | Ocean Grey and Dark Green over Medium Sea Grey (the Day Fighter Scheme from August 1941 [114][121]), plain (#289; until then the bands) | the same, plain (#289; until then the bands, no Sky band) |
 
 Their game values (from the scale):
 
@@ -589,8 +595,9 @@ Their game values (from the scale):
   165}; the IIc and Vb in the 1941 Day Fighter Scheme, Ocean Grey and Dark Green over Medium Sea Grey
   {142, 155, 156} (BS 381C 637 [116]), with **one Ocean Grey for both, {97, 106, 110}** (the Vb
   research's bluer screen match; not a BS 381C colour; the IIc research's {109, 113, 105} [115] read too
-  close to the German grey-greens); each with the UK's **red, white and blue bands** round the rear
-  fuselage (1.2 u each, from y -4.0, -2.6 and -2.8). No national markings.
+  close to the German grey-greens); each **plain** (owner, 2026-12-08, #289), no longer with the UK's
+  red, white and blue bands round the rear fuselage (1.2 u each, from y -4.0, -2.6 and -2.8). No
+  national markings.
 - **The Beaufighter's nose** is the Mk IF's round cap, its tip about level with the cowlings' fronts
   (y 14.2): the traced plan's nose, out past the spinners, was the TF X's radome (`beaufighter1.md`,
   The nose, 2026-12-05).
@@ -650,7 +657,8 @@ Their game values (from the scale):
   Vb's airframe 0.43 u further aft with its longer nose, two equal radiators and the C wing. All three
   in the Day Fighter Scheme, Ocean Grey {97, 106, 110} and Dark Green {72, 72, 55} over Medium Sea
   Grey {142, 155, 156}, the game's red spinners, no national insignia.
-- **The ID marks,** each plane's own period marks (owner, 2026-12-07, look b of
+- **No ID marks: plain** (owner, 2026-12-08, #289: every fighter plain; `paint_jobs.md`), each
+  plane's look (c). Until then, each plane's own period marks (owner, 2026-12-07, look b of
   `out/agents/plane/paint-<id>.png`):
   - the Typhoon's 1943 set: the Sky {187, 201, 165} band round the rear fuselage (y -6.2 to -7.35),
     an 18 in yellow stripe over each inner cannon (x 5.82-6.98), yellow outer leading edges (x
@@ -689,8 +697,8 @@ Its game values: 277 u/s top speed, 27.9 u/s best climb, 48 u/s stall, 76°/s at
 speed, a 587 s tank at full throttle. Its guns one an entry, at ±6.3 u (inner) and ±7.0 u (outer).
 **The model,** at exactly 1.3 ft per u: 31.5 × 25.9 u, 7.5 u from the radiator to the fin top, two
 sprite cells wide; the Day Fighter Scheme with the game's red spinner, no national insignia.
-**Its ID marks** (owner, 2026-12-07, look b2 of `out/agents/plane/paint-tempest5.png`): its
-June-August 1944 set (IWM CH 14095): the Sky {187, 201, 165} band, 18 in, immediately ahead of the
+**No ID marks: plain** (owner, 2026-12-08, #289, its look (c); `paint_jobs.md`). Until then (owner,
+2026-12-07, look b2 of `out/agents/plane/paint-tempest5.png`), its June-August 1944 set (IWM CH 14095): the Sky {187, 201, 165} band, 18 in, immediately ahead of the
 tailplane (y -6.42 to -7.57); five 18 in invasion stripes, white, black, white, black, white, round
 the rear fuselage ahead of it (y -0.64 to -6.42) and round each wing, upper and lower surfaces, from
 6 in inboard of where the roundel was (x 2.85 to 8.62); and the yellow strip on the outer leading
@@ -718,7 +726,7 @@ since #247 (steps 8 to 10).
 | Bombs | none (an upgrade) | none (an upgrade) | none (an upgrade) |
 | Flaps | from the factory (with the fitting rework, #280) | the same | the same |
 | Armour | an upgrade (the owner's rule: every plane buys its armour) | the same | the same |
-| Colours | olive drab over neutral grey, the US's white ID bands and the June 1944 invasion stripes | the Navy's 1943 tri-colour (Sea Blue, Intermediate Blue, Insignia White), the white ID bands | olive drab over neutral grey, the ETO's white bands of early 1944 |
+| Colours | olive drab over neutral grey, plain (#289; until then the US's white ID bands and the June 1944 invasion stripes) | the Navy's 1943 tri-colour (Sea Blue, Intermediate Blue, Insignia White), plain (#289; until then the white ID bands) | olive drab over neutral grey, plain (#289; until then the ETO's white bands of early 1944) |
 
 Their game values (from the scale):
 
@@ -740,8 +748,10 @@ Their game values (from the scale):
 - **The models,** at exactly 1.3 ft per u: the P-47D 31.4 × 27.8 u and the F6F-3 32.9 × 25.8 u (wings
   spread), each two sprite cells wide; the P-51B 28.5 × 24.8 u in a fighter's cell. The game's red
   spinners (C8).
-- **The paint**, picked from the paint pictures (owner, 2026-12-07, `out/agents/plane/paint-<id>.png`).
-  No national insignia; the game's red spinners.
+- **The paint: plain** (owner, 2026-12-08, #289: every fighter plain; `paint_jobs.md`), each its
+  pictured plain look (c) (the F6F-3 in Sea Blue as researched). No national insignia; the game's
+  red spinners. Until then, picked from the paint pictures (owner, 2026-12-07,
+  `out/agents/plane/paint-<id>.png`), the marks below.
   - **The colours:** the Army pair in the US Army set, olive drab {81, 76, 64} over neutral grey
     {112, 120, 127} (the P-47D grey below the wing root's underside, the P-51B low on its sides and
     the whole radiator scoop); the F6F-3 Sea Blue as researched {58, 64, 72} on top, Intermediate
@@ -778,7 +788,7 @@ US line and the hangar since #247 (steps 11 and 12).
 | Dive brakes | **its lowered main wheels, holding 325 mph** (K1, A&AEE's braked dive) | none |
 | Flaps | from the factory (with the fitting rework, #280) | the same |
 | Armour | an upgrade (every plane buys its armour) | the same |
-| Colours | Glossy Sea Blue overall, no marks | natural metal, an olive drab anti-glare panel, the June 1944 invasion stripes |
+| Colours | Glossy Sea Blue overall, no marks | natural metal, an olive drab anti-glare panel, plain (#289; until then the June 1944 invasion stripes) |
 
 Their game values (from the scale):
 
@@ -811,7 +821,9 @@ Their game values (from the scale):
     recognition marks in 1944 but the insignia. Its capped centre-section pylons are kept. (The
     model's scheme is one parameter of `corsair_build`, so the tri-colour, pictured and not picked,
     stays easy to restore.)
-  - **P-51D, look (b2), the invasion stripes of June 1944, on natural metal:** natural metal
+  - **P-51D, plain** (owner, 2026-12-08, #289: its look (c), natural metal with the olive drab
+    anti-glare panel, which belongs to the finish; the stripes below removed). Until then, **look
+    (b2), the invasion stripes of June 1944, on natural metal:** natural metal
     {182, 186, 192} (`kSilver`), the US Army olive drab {81, 76, 64} on top of the cowling from the
     windscreen forward, down to z 0.55; five 18 in (1.154 u) stripes, white {236, 236, 232}, black
     {34, 34, 32} (the P-47D's, one black for the game; the pictures had {32, 32, 32}), white, black,

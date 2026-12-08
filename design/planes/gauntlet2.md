@@ -19,6 +19,9 @@ Approved in #250: the game values and upgrade tables below with every recommende
   400 rounds, 1,140 rounds/min [13]; Engine **MERCURY IX ENGINE** (F); Fuel **BELLY TANK** (F);
   Armour **SEAT ARMOUR PLATE** (F); Bombs **4 x 20 LB BOMBS** (R); Flaps **WING FLAPS** (F).
 - **The hub** is the game's red (`kSpinnerColour`).
+- **Paint: plain** (owner, 2026-12-08, #289, the paint review: every fighter plain): silver
+  (aluminium dope), the game's red spinner. No ID marks and no theatre or unit marks; the marks
+  described below are no longer built (their code is kept outside the repo, `design/paint_jobs.md`).
 - **Paint,** picked from the pictures (`out/agents/plane/paint-gauntlet2.png`, row c2), the same
   for all three biplanes: **silver, with red, white and blue bands** round the rear fuselage (and at
   first spanwise along the top wing in the band's place), red in front; no squadron band, dogteeth,
@@ -105,6 +108,9 @@ Numbers marked **(est.)** are estimates where the sources give nothing or confli
 | Crew | pilot | |
 
 ## Colours: No. 74 Squadron, Hornchurch, 1937-38
+
+**Plain since #289** (owner, 2026-12-08): the model wears none of the marks below; they stay
+here as the record of what was researched and pictured.
 
 The owner's choice for the silver 1930s fighters (2026-12-04): historical colours, with one real
 squadron's bright unit bars along the fuselage and across the top wing, and **no national

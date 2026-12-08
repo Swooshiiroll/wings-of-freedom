@@ -20,6 +20,9 @@ Approved in #250: the game values and upgrade tables below with every recommende
   Armour **SEAT ARMOUR PLATE** (F); Bombs **4 x 20 LB BOMBS (NIMROD)**, counted **R**; Flaps
   **WING FLAPS** (F).
 - **The spinner** is the game's red (`kSpinnerColour`), not a flight colour.
+- **Paint: plain** (owner, 2026-12-08, #289, the paint review: every fighter plain): silver
+  (aluminium dope), the game's red spinner. No ID marks and no theatre or unit marks; the marks
+  described below are no longer built (their code is kept outside the repo, `design/paint_jobs.md`).
 - **Paint,** picked from the pictures (`out/agents/plane/paint-fury1.png`, row c2), the same for
   all three biplanes: **silver, with red, white and blue bands** round the rear fuselage (and at
   first spanwise along the top wing in the bars' place), red in front; no squadron bars, wheel discs,
@@ -108,6 +111,9 @@ the bands (above), which read at every size.
 | Crew | pilot | | open cockpit |
 
 ## Colours: No. 1 Squadron, Tangmere, about 1933
+
+**Plain since #289** (owner, 2026-12-08): the model wears none of the marks below; they stay
+here as the record of what was researched and pictured.
 
 The owner's choice for the silver 1930s fighters (2026-12-04): historical colours, with one real
 squadron's bright unit bars along the fuselage and across the top wing, and **no national

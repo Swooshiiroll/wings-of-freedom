@@ -47,6 +47,10 @@ recommended pick, and:
 
 **2026-12-05,** from the paint pictures and the report:
 
+- **Paint: plain** (owner, 2026-12-08, #289, the paint review: every fighter plain): the Day Fighter
+  Scheme, Ocean Grey and Dark Green over Medium Sea Grey, the game's red spinner. No ID marks and no
+  theatre or unit marks; the marks described below are no longer built (their code is kept outside
+  the repo, `design/paint_jobs.md`).
 - **The paint:** row (a), the Day Fighter Scheme with the rings, but with **the Spitfire Vb
   research's bluer Ocean Grey {97, 106, 110}**, one colour shared by both planes, in place of this
   file's {109, 113, 105} (Colours, below).
@@ -227,6 +231,9 @@ fighter-bomber with its racks and tanks (they are the bombs and fuel upgrades).
 | Turning | no figure found for the IIc; the Mk I out-turned the Bf 109E and the Spitfire I (`hurricane1.md`); the IIc is 13% heavier on the same wing | |
 
 ## Colours
+
+**Plain since #289** (owner, 2026-12-08): the model wears none of the marks below; they stay
+here as the record of what was researched and pictured.
 
 Historical, with **no national insignia** (no roundels, fin flash, serials or squadron codes).
 

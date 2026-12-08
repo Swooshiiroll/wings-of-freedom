@@ -16,6 +16,10 @@ The reference drawing (1.3 ft per u) is local only, in
 
 ## The owner's decisions so far (2026-12-05, #247)
 
+- **Paint: plain** (owner, 2026-12-08, #289, the paint review: every fighter plain): the Day Fighter
+  Scheme, Ocean Grey and Dark Green over Medium Sea Grey (its look (c)), the game's red spinner. No
+  ID marks and no theatre or unit marks; the marks described below are no longer built (their code
+  is kept outside the repo, `design/paint_jobs.md`).
 - **Paint:** the period colours, and the owner picks at model time from three looks: **(a)** the
   UK's three red, white and blue rings round the rear fuselage, 1.2 u each, red in front; **(b)**
   the plane's own period ID marks; **(c)** plain. **No national insignia.**
@@ -117,6 +121,9 @@ So the IX reads as a different plane from the step 8 Vb:
 | Crew | pilot | |
 
 ## Colours: the Day Fighter Scheme, 1942-44, no national insignia
+
+**Plain since #289** (owner, 2026-12-08): the model wears none of the marks below; they stay
+here as the record of what was researched and pictured.
 
 The same scheme as the Spitfire Vb's (`spitfire5b.md`, Colours), unchanged from August 1941 to
 the end of 1944: AP 2656A to its amendment of October 1944 still orders it for every day fighter

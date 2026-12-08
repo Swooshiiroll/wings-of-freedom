@@ -30,6 +30,10 @@ Approved in #250: the game values and upgrade tables below with every recommende
   **2 x 250 LB WING BOMBS** (F, kept, S6); Flaps: from the factory.
 - **The spinner** is the game's red (`kSpinnerColour`, C4).
 - **The model:** about 37 blocks for the elliptical wing (S7).
+- **Paint: plain** (owner, 2026-12-08, #289, the paint review: every fighter plain): the true 1940
+  camouflage, Dark Earth and Dark Green over Sky, the game's red spinner. No ID marks and no theatre
+  or unit marks; the marks described below are no longer built (their code is kept outside the repo,
+  `design/paint_jobs.md`).
 - **Paint** (picked from the paint pictures, 2026-12-04): the **true 1940 camouflage**, Dark Earth
   and Dark Green as built (not lightened), one Dark Green {72, 72, 55} (BS 381C 641) for the
   Spitfire and the Hurricane; **Sky undersides** (not black and white); and the UK's **red, white
@@ -170,6 +174,9 @@ The Mk Ia has eight .303 Brownings (the "A" wing); the cannon Mk Ib is its guns 
 | Crew | pilot | |
 
 ## Colours: the early-1940 scheme, no national markings
+
+**Plain since #289** (owner, 2026-12-08): the model wears none of the marks below; they stay
+here as the record of what was researched and pictured.
 
 | Where | Colour | Approx. sRGB | Sources |
 |---|---|---|---|

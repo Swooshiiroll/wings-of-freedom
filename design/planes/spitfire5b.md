@@ -15,6 +15,10 @@ The reference drawing (1.3 ft per u) is local only, in
 
 ## The owner's decisions so far (2026-12-04, #246)
 
+- **Paint: plain** (owner, 2026-12-08, #289, the paint review: every fighter plain): the Day Fighter
+  Scheme, Ocean Grey and Dark Green over Medium Sea Grey, the game's red spinner. No ID marks and no
+  theatre or unit marks; the marks described below are no longer built (their code is kept outside
+  the repo, `design/paint_jobs.md`).
 - **Paint:** the period colours (the 1941-42 day-fighter scheme, below) plus the UK's ID mark,
   **three red, white and blue rings round the rear fuselage, 1.2 u each, red in front**, as on
   every UK plane, in the Spitfire I's place: the fuselage hasn't changed, so from y -2.8 back to
@@ -188,6 +192,9 @@ green in `reference-vs-trace.png`; the Mk I's plan against the same overlay is
 | Crew | pilot | |
 
 ## Colours: the 1941-42 day-fighter scheme, no national insignia
+
+**Plain since #289** (owner, 2026-12-08): the model wears none of the marks below; they stay
+here as the record of what was researched and pictured.
 
 | Where | Colour | Approx. sRGB | Sources |
 |---|---|---|---|

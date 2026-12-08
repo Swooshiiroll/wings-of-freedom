@@ -73,9 +73,9 @@ struct Block {
 [[nodiscard]] std::vector<Block> bf109_model();
 
 // The UK's first fighters (#250), each built from its reference drawing at 1.3 ft per u
-// (design/planes/<id>.md), with no national markings: the Hawker Fury I, Gloster Gauntlet II and
-// Gloster Gladiator I biplanes in silver; the Hawker Hurricane I and Supermarine Spitfire I in the
-// RAF's camouflage of 1940 over Sky; each with red, white and blue bands round the rear fuselage.
+// (design/planes/<id>.md), plain (owner, 2026-12-08, #289) with no national markings: the Hawker
+// Fury I, Gloster Gauntlet II and Gloster Gladiator I biplanes in silver; the Hawker Hurricane I
+// and Supermarine Spitfire I in the RAF's camouflage of 1940 over Sky.
 [[nodiscard]] std::vector<Block> fury_model();
 [[nodiscard]] std::vector<Block> gauntlet_model();
 [[nodiscard]] std::vector<Block> gladiator_model();
@@ -83,9 +83,9 @@ struct Block {
 [[nodiscard]] std::vector<Block> spitfire_model();
 
 // Germany's fighters of 1939-42 (#246), each built from its reference drawing at 1.3 ft per u
-// (design/planes/<id>.md), in its period camouflage with Germany's real ID marks, a yellow nose and
-// rudder, and no national insignia: the Messerschmitt Bf 109E-3 (RLM 71 and 02 over 65), the Bf
-// 109F-4 and the Focke-Wulf Fw 190A-3 (RLM 74 and 75 over 76).
+// (design/planes/<id>.md), in its period camouflage, plain (owner, 2026-12-08, #289), with no
+// national insignia: the Messerschmitt Bf 109E-3 (RLM 71 and 02 over 65), the Bf 109F-4 and the
+// Focke-Wulf Fw 190A-3 (RLM 74 and 75 over 76).
 [[nodiscard]] std::vector<Block> bf109e_model();
 [[nodiscard]] std::vector<Block> bf109f_model();
 [[nodiscard]] std::vector<Block> fw190_model();
@@ -113,7 +113,7 @@ struct Block {
 [[nodiscard]] std::vector<Block> blenheim_model();
 
 // Germany's fighters of 1940-42, the second batch (#246), each built from its reference drawing at
-// 1.3 ft per u (design/planes/<id>.md), with Germany's yellow ID marks and no national insignia:
+// 1.3 ft per u (design/planes/<id>.md), plain (owner, 2026-12-08, #289), with no national insignia:
 // the Messerschmitt Bf 110C twin in RLM 71 and 02 over 65, and the Junkers Ju 87D in RLM 70 and
 // 71 over 65.
 [[nodiscard]] std::vector<Block> bf110_model();
@@ -121,66 +121,60 @@ struct Block {
 
 // The US fighters of 1940-42 (#246), each built from its reference drawing at 1.3 ft per u
 // (design/planes/<id>.md), with no national insignia: the Curtiss P-40B and P-40E in olive drab
-// over neutral grey and the Navy's Grumman F4F-4 Wildcat in Blue Gray over Light Gray, each with
-// the US's white ID bands round the nose and across the fin and tailplane.
+// over neutral grey and the Navy's Grumman F4F-4 Wildcat in Blue Gray over Light Gray, each plain
+// (owner, 2026-12-08, #289).
 [[nodiscard]] std::vector<Block> p40b_model();
 [[nodiscard]] std::vector<Block> p40e_model();
 [[nodiscard]] std::vector<Block> f4f4_model();
 // The Lockheed P-38F Lightning, a twin: its gondola, two booms and twin fins in olive drab over
-// neutral grey, with the white ID marks on the gondola's nose and across the fins and tailplane.
+// neutral grey, plain.
 [[nodiscard]] std::vector<Block> p38f_model();
 
 // The UK's fighters of 1940-42 (#246), each built from its reference drawing at 1.3 ft per u
-// (design/planes/<id>.md), with no national markings and the UK's red, white and blue bands round
-// the rear fuselage: the Bristol Beaufighter IF twin in the 1940 camouflage over Sky, and the
-// Hawker Hurricane IIc and Supermarine Spitfire Vb in the 1941 day fighters' grey and green over
-// Medium Sea Grey.
+// (design/planes/<id>.md), plain (owner, 2026-12-08, #289) with no national markings: the Bristol
+// Beaufighter IF twin in the 1940 camouflage over Sky, and the Hawker Hurricane IIc and
+// Supermarine Spitfire Vb in the 1941 day fighters' grey and green over Medium Sea Grey.
 [[nodiscard]] std::vector<Block> beaufighter_model();
 [[nodiscard]] std::vector<Block> hurricane2c_model();
 [[nodiscard]] std::vector<Block> spitfire5b_model();
 
 // Germany's fighters of 1943-45, batch 1 (#247), each built from its reference drawing at 1.3 ft
-// per u (design/planes/<id>.md) in RLM 74 and 75 over 76, with no national insignia: the
-// Messerschmitt Bf 109G-6 (the Bf 109F-4's airframe with the MG 131 bulges) and the Focke-Wulf Fw
-// 190A-8 with Germany's 1940-42 ID marks, a yellow nose and rudder, and the Fw 190F-8, the A-8's
-// attack version, with its own 1944 Eastern Front marks.
+// per u (design/planes/<id>.md) in RLM 74 and 75 over 76, plain (owner, 2026-12-08, #289), with
+// no national insignia: the Messerschmitt Bf 109G-6 (the Bf 109F-4's airframe with the MG 131
+// bulges), the Focke-Wulf Fw 190A-8, and the Fw 190F-8, the A-8's attack version.
 [[nodiscard]] std::vector<Block> bf109g6_model();
 [[nodiscard]] std::vector<Block> fw190a8_model();
 [[nodiscard]] std::vector<Block> fw190f8_model();
 // Germany's fighters of 1943-45, batch 2 (#247): the Focke-Wulf Fw 190D-9, the long-nosed Fw 190
-// with the Jumo 213, in RLM 81 and 82 over 76, with the yellow cowling and rudder of 1940-42.
+// with the Jumo 213, in RLM 81 and 82 over 76, plain.
 [[nodiscard]] std::vector<Block> fw190d9_model();
 
 // The UK's fighters of 1942-43, batch 1 (#247), each built from its reference drawing at 1.3 ft
 // per u (design/planes/<id>.md) in the Day Fighter Scheme, Ocean Grey and Dark Green over Medium
-// Sea Grey, each with its own period ID marks and no national insignia: the Hawker Typhoon Ib (its
-// 1943 set: the Sky band, yellow wing stripes and leading edges, black-and-white underwing
-// stripes), the Supermarine Spitfire IX (the Sky band) and the de Havilland Mosquito FB.VI twin
-// (the June 1944 invasion stripes).
+// Sea Grey, plain (owner, 2026-12-08, #289), with no national insignia: the Hawker Typhoon Ib, the
+// Supermarine Spitfire IX and the de Havilland Mosquito FB.VI twin.
 [[nodiscard]] std::vector<Block> typhoon1b_model();
 [[nodiscard]] std::vector<Block> spitfire9_model();
 [[nodiscard]] std::vector<Block> mosquito6_model();
 
 // The UK's fighters of 1943-45, batch 2 (#247): the Hawker Tempest V Series 1, built from its
-// reference drawing at 1.3 ft per u (design/planes/tempest5.md) in the Day Fighter Scheme, with its
-// June-August 1944 ID marks (the Sky band, invasion stripes on the fuselage and wings, yellow outer
-// leading edges) and no national insignia.
+// reference drawing at 1.3 ft per u (design/planes/tempest5.md) in the Day Fighter Scheme, plain,
+// with no national insignia.
 [[nodiscard]] std::vector<Block> tempest5_model();
 
 // The US fighters of 1943-45, the first batch (#247), each built from its reference drawing at 1.3
-// ft per u (design/planes/<id>.md), in its period colours with no national insignia: the Republic
-// P-47D Thunderbolt in olive drab over neutral grey with the US's white ID bands and the invasion
-// stripes of June 1944; the Navy's Grumman F6F-3 Hellcat in its 1943 tri-colour with the white ID
-// bands; and the North American P-51B Mustang in olive drab over neutral grey with the ETO's white
-// bands of early 1944.
+// ft per u (design/planes/<id>.md), in its period colours, plain (owner, 2026-12-08, #289), with no
+// national insignia: the Republic P-47D Thunderbolt in olive drab over neutral grey; the Navy's
+// Grumman F6F-3 Hellcat in its 1943 tri-colour; and the North American P-51B Mustang in olive drab
+// over neutral grey.
 [[nodiscard]] std::vector<Block> p47d_model();
 [[nodiscard]] std::vector<Block> f6f3_model();
 [[nodiscard]] std::vector<Block> p51b_model();
 // The second batch (#247): the Navy's Vought F4U-1D Corsair, wings spread, with its inverted gull
 // wing and the raised frameless hood, in Glossy Sea Blue overall with no marks; and the
 // North American P-51D Mustang with its bubble canopy, dorsal fin fillet and kinked wing root, in
-// natural metal with an olive drab anti-glare panel and the invasion stripes of June 1944. No
-// national insignia.
+// natural metal with an olive drab anti-glare panel, plain (owner, 2026-12-08, #289). No national
+// insignia.
 [[nodiscard]] std::vector<Block> f4u1d_model();
 [[nodiscard]] std::vector<Block> p51d_model();
 

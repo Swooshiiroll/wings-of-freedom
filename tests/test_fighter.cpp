@@ -1158,41 +1158,24 @@ TEST_CASE("The Blenheim I: Dark Earth and Dark Green above, Night below and a th
 }
 
 namespace {
-constexpr std::array<ModelId, 10> kUkPlanes{
-    ModelId::Fury,        ModelId::Gauntlet,  ModelId::Gladiator, ModelId::Hurricane,
-    ModelId::Spitfire,    ModelId::Heyford,   ModelId::Blenheim,  ModelId::Beaufighter,
-    ModelId::Hurricane2c, ModelId::Spitfire5b};
+// The UK's bombers keep the red, white and blue bands (out of the game for now, their paint
+// untouched); the UK's fighters are plain (owner, 2026-12-08, #289: "No fighter wears an ID mark",
+// below).
 constexpr Rgb8 kUkRed{196, 36, 40};
 constexpr Rgb8 kUkWhite{236, 236, 232};
 constexpr Rgb8 kUkBlue{40, 62, 152};
 // Where one of the three 1.2 u rings still drops out of the full-size sprite, level: the heading
-// steps (of 11.25 degrees) per plane, nearly all flying straight down the screen (step 16).
+// steps (of 11.25 degrees) per plane, flying straight down the screen (step 16).
 struct RingGap {
     ModelId id;
     int step;
 };
-constexpr std::array<RingGap, 16> kRingGaps{{{ModelId::Fury, 1},
-                                             {ModelId::Fury, 14},
-                                             {ModelId::Fury, 16},
-                                             {ModelId::Fury, 18},
-                                             {ModelId::Gauntlet, 16},
-                                             {ModelId::Gladiator, 16},
-                                             {ModelId::Hurricane, 16},
-                                             {ModelId::Spitfire, 15},
-                                             {ModelId::Spitfire, 16},
-                                             {ModelId::Spitfire, 17},
-                                             {ModelId::Heyford, 16},
-                                             {ModelId::Beaufighter, 16},
-                                             {ModelId::Hurricane2c, 16},
-                                             {ModelId::Spitfire5b, 15},
-                                             {ModelId::Spitfire5b, 16},
-                                             {ModelId::Spitfire5b, 17}}};
+constexpr std::array<RingGap, 1> kRingGaps{{{ModelId::Heyford, 16}}};
 } // namespace
 
-TEST_CASE(
-    "Every UK plane wears its red, white and blue bands on the fuselage only, and they show at "
-    "every heading") {
-    for (const ModelId id : kUkPlanes) {
+TEST_CASE("The UK's bombers wear their red, white and blue bands on the fuselage only, and they "
+          "show at every heading") {
+    for (const ModelId id : kUkBombers) {
         CAPTURE(static_cast<int>(id));
         const auto m = plane_model(id);
         // Three rings round the rear fuselage, red in front, paint that goes with the tail (owner,
@@ -1255,10 +1238,9 @@ constexpr std::array<GermanPaint, 3> kGermanFighters{
     {{ModelId::Bf109E, {76, 86, 62}, {118, 128, 104}, {146, 172, 196}, -9.27f},
      {ModelId::Bf109F, {72, 80, 76}, {112, 110, 120}, {178, 192, 198}, -9.63f},
      {ModelId::Fw190, {72, 80, 76}, {112, 110, 120}, {178, 192, 198}, -9.62f}}};
-// RLM 04, the yellow of Germany's ID marks, the same on every German plane.
-constexpr Rgb8 kRlm04{232, 172, 32};
+// Any yellow, such as RLM 04, the yellow of Germany's old ID marks: none on a German plane now.
 bool yellow(Rgb8 c) {
-    return c.r > 200 && c.g > 150 && c.b < 100; // any yellow, to catch one that isn't RLM 04
+    return c.r > 200 && c.g > 150 && c.b < 100;
 }
 // A coat of the underside colour: a plate a hair thick.
 bool coat(const Block& b, Rgb8 under) {
@@ -1360,62 +1342,55 @@ TEST_CASE("Germany's fighters of 1939-42: a splinter of two colours above, their
     }
 }
 
-TEST_CASE("Germany's fighters of 1939-42 wear the yellow ID marks, the whole nose and the rudder "
-          "only, and the game's red spinner") {
+namespace {
+// The German camouflage's mottles: RLM 65 mottled with 02 and 71 (1940), 76 mottled with 74 and 75.
+constexpr Rgb8 kRlm65Mottle{124, 138, 136};
+constexpr Rgb8 kRlm76Mottle{150, 160, 164};
+} // namespace
+
+TEST_CASE("Germany's fighters of 1939-42 are plain: the nose and the rudder in the camouflage, and "
+          "the game's red spinner") {
+    // Owner, 2026-12-08 (#289): no yellow nose or rudder any more; each in its period camouflage.
     for (const GermanPaint& p : kGermanFighters) {
         CAPTURE(static_cast<int>(p.id));
         const auto m = plane_model(p.id);
+        const auto camouflage = [&p](Rgb8 c) {
+            return c == p.first || c == p.second || c == p.under || c == kRlm65Mottle ||
+                   c == kRlm76Mottle;
+        };
         int spinners = 0;
-        int nose = 0;
         int rudder = 0;
         for (const Block& b : m) {
+            CAPTURE(b.colour.r);
+            CAPTURE(b.colour.g);
+            CAPTURE(b.colour.b);
             spinners += b.colour == kSpinnerColour ? 1 : 0;
-            // The whole nose yellow (owner, 2026-12-05: the Bf 109F-4's and Fw 190A-3's picked from
-            // the paint pictures): every engine block but the spinner and the dark exhausts and
-            // engine face.
+            CHECK_FALSE(yellow(b.colour));
+            const bool dark = std::max({b.colour.r, b.colour.g, b.colour.b}) < 60;
+            // The nose: the camouflage, but for the spinner and the dark exhausts and engine face.
             if (b.part == Part::Engine) {
-                CHECK((b.colour == kRlm04 || b.colour == kSpinnerColour ||
-                       std::max({b.colour.r, b.colour.g, b.colour.b}) < 60));
+                CHECK((camouflage(b.colour) || b.colour == kSpinnerColour || dark));
             }
-            if (!yellow(b.colour)) {
-                continue;
-            }
-            // Never on the wings or the body: the nose (the engine's) or behind the hinge.
-            CHECK(b.colour == kRlm04);
+            // The rudder, behind the hinge: the camouflage too.
             const auto [back, front] = along(b);
-            const bool on_nose = b.part == Part::Engine;
-            const bool on_rudder = b.part == Part::Tail && front <= p.hinge + 1.0f;
-            CHECK((on_nose || on_rudder));
-            nose += on_nose ? 1 : 0;
-            rudder += on_rudder && back < p.hinge ? 1 : 0;
+            if (b.part == Part::Tail && front <= p.hinge + 1.0f && back < p.hinge && !dark) {
+                CHECK(camouflage(b.colour));
+                ++rudder;
+            }
         }
         CHECK(spinners == 1);
-        CHECK(nose > 0);
         CHECK(rudder > 0);
-        // From above the yellow nose shows at every heading.
+        // From above, the nose shows the upper camouflage at every heading.
         for (int h = 0; h < 32; ++h) {
             CAPTURE(h);
             const Sprite s = plane(m, static_cast<float>(h) * 11.25f, 0.0f, 0.0f);
-            CHECK(std::any_of(s.block.begin(), s.block.end(), [&m](auto block) {
-                return block >= 0 && m[static_cast<std::size_t>(block)].colour == kRlm04 &&
-                       m[static_cast<std::size_t>(block)].part == Part::Engine;
-            }));
-        }
-        // Flying across the screen, both show.
-        for (const float heading : {90.0f, 270.0f}) {
-            const Sprite s = plane(m, heading, 0.0f, 0.0f);
-            int seen_nose = 0;
-            int seen_rudder = 0;
-            for (const auto block : s.block) {
-                if (block < 0 || !yellow(m[static_cast<std::size_t>(block)].colour)) {
-                    continue;
+            CHECK(std::any_of(s.block.begin(), s.block.end(), [&m, &p](auto block) {
+                if (block < 0) {
+                    return false;
                 }
-                const bool engine = m[static_cast<std::size_t>(block)].part == Part::Engine;
-                seen_nose += engine ? 1 : 0;
-                seen_rudder += engine ? 0 : 1;
-            }
-            CHECK(seen_nose > 0);
-            CHECK(seen_rudder > 0);
+                const Block& b = m[static_cast<std::size_t>(block)];
+                return b.part == Part::Engine && (b.colour == p.first || b.colour == p.second);
+            }));
         }
     }
 }
@@ -1586,10 +1561,9 @@ TEST_CASE("The redone German fighters are built plain in their period colours, w
 
 namespace {
 // Germany's second batch of 1940-42 (#246, design/planes/<id>.md): the Bf 110C twin and the
-// Ju 87D, in the German line's one set of paints, the Bf 109E-3's 1940 values, and its yellow
-// (owner, 2026-12-05).
+// Ju 87D, in the German line's one set of paints, the Bf 109E-3's 1940 values (owner, 2026-12-05),
+// plain (owner, 2026-12-08, #289).
 constexpr std::array<ModelId, 2> kGermanBatch2{ModelId::Bf110, ModelId::Ju87};
-constexpr Rgb8 kGelb{232, 172, 32};       // RLM 04, the ID marks
 constexpr Rgb8 kSchwarzgruen{40, 50, 38}; // RLM 70
 constexpr Rgb8 kDunkelgruen{76, 86, 62};  // RLM 71
 constexpr Rgb8 kGrau02{118, 128, 104};    // RLM 02
@@ -1770,8 +1744,7 @@ TEST_CASE("Hits on the Ju 87D follow its model; its radiators aren't engine hits
     }
 }
 
-TEST_CASE("The Bf 110C and Ju 87D wear their period colours, Germany's yellow ID marks where they "
-          "were painted, and no insignia") {
+TEST_CASE("The Bf 110C and Ju 87D wear their period colours, plain, with no ID marks or insignia") {
     for (const ModelId id : kGermanBatch2) {
         CAPTURE(static_cast<int>(id));
         const bool bf110 = id == ModelId::Bf110;
@@ -1786,23 +1759,10 @@ TEST_CASE("The Bf 110C and Ju 87D wear their period colours, Germany's yellow ID
             CAPTURE(b.colour.g);
             CAPTURE(b.colour.b);
             const bool known = b.colour == camo[0] || b.colour == camo[1] ||
-                               b.colour == kHellblau || b.colour == kGelb ||
-                               b.colour == kGlassColour || b.colour == kLeatherColour ||
-                               b.colour == kDarkColour || b.colour == kSpinnerColour;
-            CHECK(known); // nothing else: no insignia
-            // The yellow only where the ID marks went (owner, 2026-12-05): the Bf 110C's upper nose
-            // ahead of the windscreen and its whole fins and rudders, at the tailplane's tips; the
-            // Ju 87D's cowling, all round with its scoop, and its rudder.
-            if (b.colour == kGelb) {
-                const Box3 e = extent3(b);
-                const bool nose = bf110 ? b.part == Part::Fuselage && e.lo.y >= 10.6f - 0.01f &&
-                                              e.lo.z >= -0.11f - 0.01f
-                                        : b.part == Part::Engine;
-                const bool tail = b.part == Part::Tail &&
-                                  (bf110 ? std::min(std::abs(e.lo.x), std::abs(e.hi.x)) > 5.3f
-                                         : e.hi.y <= -12.3f);
-                CHECK((nose || tail));
-            }
+                               b.colour == kHellblau || b.colour == kGlassColour ||
+                               b.colour == kLeatherColour || b.colour == kDarkColour ||
+                               b.colour == kSpinnerColour;
+            CHECK(known); // nothing else: no ID marks (the old yellow), no insignia
             coats += rlm65_coat(b) ? 1 : 0;
             if (!b.detail) {
                 structure.push_back(b);
@@ -1853,9 +1813,10 @@ TEST_CASE("The Bf 110C and Ju 87D wear their period colours, Germany's yellow ID
             CHECK(under * 3 > drawn * 2);
         }
     }
-    // Seen from the side: the Bf 110C's yellow upper nose over 65, its yellow fin and rudder, 65
-    // high up the rear fuselage's side under a spine of 71, and the decking in 02; the Ju 87D's
-    // yellow cowling and under-pan, its rudder, and its fin and body in the splinter.
+    // Seen from the side: the Bf 110C's nose 65 high up its side under 71, as the fuselage behind
+    // it, its fin and rudder 65, 65 high up the rear fuselage's side under a spine of 71, and the
+    // decking in 02; the Ju 87D's cowling RLM 70 over its 65 under-pan, its fin and rudder 71, and
+    // its body in the splinter.
     const auto side_colour = [](ModelId id, float y, float z) {
         const auto m = plane_model(id);
         const Sprite side = render_ortho(m, OrthoView::Side, 400, 200, 200, 100, 8);
@@ -1864,17 +1825,17 @@ TEST_CASE("The Bf 110C and Ju 87D wear their period colours, Germany's yellow ID
         REQUIRE(block >= 0);
         return m[static_cast<std::size_t>(block)].colour;
     };
-    CHECK(side_colour(ModelId::Bf110, 13.0f, 0.4f) == kGelb);
+    CHECK(side_colour(ModelId::Bf110, 13.0f, 0.5f) == kDunkelgruen);
     CHECK(side_colour(ModelId::Bf110, 13.0f, -1.0f) == kHellblau);
-    CHECK(side_colour(ModelId::Bf110, -14.3f, 1.5f) == kGelb);
+    CHECK(side_colour(ModelId::Bf110, -14.3f, 1.5f) == kHellblau);
     CHECK(side_colour(ModelId::Bf110, -5.0f, -0.5f) == kHellblau);
     CHECK(side_colour(ModelId::Bf110, -5.0f, 1.1f) == kDunkelgruen);
-    CHECK(side_colour(ModelId::Bf110, -13.0f, 0.5f) == kGelb);
-    CHECK(side_colour(ModelId::Bf110, -13.4f, 2.4f) == kGelb);
+    CHECK(side_colour(ModelId::Bf110, -13.0f, 0.5f) == kHellblau);
+    CHECK(side_colour(ModelId::Bf110, -13.4f, 2.4f) == kHellblau);
     CHECK(side_colour(ModelId::Bf110, 0.0f, 1.45f) == kGrau02);
-    CHECK(side_colour(ModelId::Ju87, 9.0f, 0.5f) == kGelb);
-    CHECK(side_colour(ModelId::Ju87, 9.0f, -0.8f) == kGelb);
-    CHECK(side_colour(ModelId::Ju87, -13.2f, 3.0f) == kGelb);
+    CHECK(side_colour(ModelId::Ju87, 9.0f, 0.5f) == kSchwarzgruen);
+    CHECK(side_colour(ModelId::Ju87, 9.0f, -0.8f) == kHellblau);
+    CHECK(side_colour(ModelId::Ju87, -13.2f, 3.0f) == kDunkelgruen);
     CHECK(side_colour(ModelId::Ju87, -11.0f, 3.5f) == kDunkelgruen);
     CHECK(side_colour(ModelId::Ju87, -4.0f, 0.5f) == kSchwarzgruen);
 }
@@ -1882,7 +1843,7 @@ TEST_CASE("The Bf 110C and Ju 87D wear their period colours, Germany's yellow ID
 namespace {
 // The US fighters of 1940-42 (#246) with their engine in the nose.
 constexpr std::array<ModelId, 3> kUsSingles{ModelId::P40, ModelId::P40E, ModelId::Wildcat};
-// Their ID bands' white: the UK bands', so the game has one.
+// The white of the US's old ID bands (the UK bands' white): none on a fighter now (#289).
 constexpr Rgb8 kIdWhite{236, 236, 232};
 // The colours each wears above and underneath (design/planes/<id>.md): one olive drab and one
 // neutral grey for every Army plane (owner, 2026-12-05), the Navy's Blue Gray and Light Gray.
@@ -1919,52 +1880,36 @@ TEST_CASE("The US fighters of 1940-42 are their real size at 1.3 ft per u") {
     }
 }
 
-TEST_CASE("The US fighters of 1940-42 wear their period colours and white ID bands round the nose "
-          "and across the tail, never on the wings") {
+TEST_CASE("The US fighters of 1940-42 wear their period colours, plain, with no ID bands") {
     for (const UsPaint& p : kUsPaint) {
         CAPTURE(static_cast<int>(p.id));
         const auto m = plane_model(p.id);
-        // The bands are paint (off the damage wireframe) on the nose and the tail: across the fin
-        // (both of the P-38F's) and over the tailplane's top and underside (each half's, or the
-        // P-38F's one across its middle).
-        int nose = 0;
-        int tail = 0;
+        // No white bands round the nose or across the tail (owner, 2026-12-08, #289).
         std::vector<Block> structure;
         for (const Block& b : m) {
-            if (b.colour == kIdWhite) {
-                CHECK(b.detail);
-                CHECK_FALSE(on_wing(b));
-                nose += b.part == Part::Engine || b.part == Part::Fuselage ? 1 : 0;
-                tail += b.part == Part::Tail ? 1 : 0;
-            }
+            CHECK(b.colour != kIdWhite);
             if (!b.detail) {
                 structure.push_back(b);
             }
         }
-        CHECK(nose >= 1);
-        CHECK(tail >= 4);
         CHECK(top_wireframe(m).size() == top_wireframe(structure).size());
         const int cell = kCell * model_cells(p.id);
         const float mid = static_cast<float>(cell) * 0.5f;
         const auto at = [&](float heading, float bank) {
             return render_model(m, Pose{heading, 0.0f, bank}, cell, cell, mid, mid);
         };
-        // The underside's coats never show from above in level flight, not even a stray pixel; the
-        // white shows at every heading.
+        // The underside's coats never show from above in level flight, not even a stray pixel.
         int coats = 0;
         for (int h = 0; h < 32; ++h) {
             CAPTURE(h);
             const Sprite s = at(static_cast<float>(h) * 11.25f, 0.0f);
-            int white = 0;
             for (const auto block : s.block) {
                 if (block < 0) {
                     continue;
                 }
                 const Block& b = m[static_cast<std::size_t>(block)];
                 coats += b.detail && thickness(b) < 0.1f && b.colour == p.under ? 1 : 0;
-                white += b.colour == kIdWhite ? 1 : 0;
             }
-            CHECK(white > 0);
         }
         CHECK(coats == 0);
         // From above each wing is the top colour; upside down, mostly the under colour.
@@ -1987,58 +1932,6 @@ TEST_CASE("The US fighters of 1940-42 wear their period colours and white ID ban
             }
             CHECK(under * 3 > drawn * 2);
         }
-    }
-}
-
-TEST_CASE("The US fighters' fin and tailplane ID bands are 1.2 u wide, as the UK's rings") {
-    // Owner, 2026-12-05: one width for every US plane's tail bands; the nose bands as built.
-    constexpr float kBand = 1.2f;
-    for (const UsPaint& p : kUsPaint) {
-        CAPTURE(static_cast<int>(p.id));
-        // The fin bands (profiles, one or two pieces a fin) from their lowest to their highest
-        // point; the tailplane's (plates over and under it) across, a side at a time, or across
-        // the P-38F's middle.
-        float fin_lo = 100.0f;
-        float fin_hi = -100.0f;
-        std::array<float, 3> lo{100.0f, 100.0f, 100.0f}; // left, middle, right
-        std::array<float, 3> hi{-100.0f, -100.0f, -100.0f};
-        int fins = 0;
-        int plates = 0;
-        for (const Block& b : plane_model(p.id)) {
-            if (b.colour != kIdWhite || b.part != Part::Tail) {
-                continue;
-            }
-            const Reach r = reach_of({b});
-            float x_lo = 100.0f;
-            float x_hi = -100.0f;
-            for (const Vec3& c : b.corners) {
-                x_lo = std::min(x_lo, c.x);
-                x_hi = std::max(x_hi, c.x);
-            }
-            if (thickness(b) >= 0.1f) {
-                ++fins;
-                fin_lo = std::min(fin_lo, r.bottom);
-                fin_hi = std::max(fin_hi, r.top);
-                continue;
-            }
-            ++plates;
-            const std::size_t at = x_hi < 0.0f ? 0u : x_lo > 0.0f ? 2u : 1u;
-            lo[at] = std::min(lo[at], at == 0u ? -x_hi : x_lo);
-            hi[at] = std::max(hi[at], at == 0u ? -x_lo : x_hi);
-        }
-        REQUIRE(fins > 0);
-        REQUIRE(plates > 0);
-        CHECK(fin_hi - fin_lo == doctest::Approx(kBand).epsilon(0.01));
-        for (std::size_t at = 0; at < 3; ++at) {
-            CAPTURE(at);
-            if (hi[at] > lo[at]) {
-                CHECK(hi[at] - lo[at] == doctest::Approx(kBand).epsilon(0.01));
-            }
-        }
-        // The middle band only on the P-38F; a band on each side of the others'.
-        CHECK((hi[1] > lo[1]) == (p.id == ModelId::P38));
-        CHECK((hi[0] > lo[0]) == (p.id != ModelId::P38));
-        CHECK((hi[2] > lo[2]) == (p.id != ModelId::P38));
     }
 }
 
@@ -2450,15 +2343,16 @@ TEST_CASE("The Beaufighter's engines are out on its wings, its observer's cupola
     }
 }
 
-TEST_CASE("The Beaufighter: Dark Earth and Dark Green above, Sky underneath, with the UK's bands") {
+TEST_CASE("The Beaufighter: Dark Earth and Dark Green above, Sky underneath, plain") {
     const auto m = plane_model(ModelId::Beaufighter);
     int coats = 0;
     std::vector<Block> structure;
     for (const Block& b : m) {
-        // The camouflage, Sky, the glass, the engine faces, the spinners and the bands.
+        // The camouflage, Sky, the glass, the engine faces and the spinners; no bands (owner,
+        // 2026-12-08, #289).
         const bool known = b.colour == kDarkEarth || b.colour == kDarkGreen || b.colour == kSky ||
                            b.colour == kGlassColour || b.colour == kGunMetal ||
-                           b.colour == kSpinnerColour || band(b);
+                           b.colour == kSpinnerColour;
         CHECK(known);
         coats += coat_of(b, kSky) ? 1 : 0;
         if (!b.detail) {
@@ -2510,24 +2404,19 @@ TEST_CASE("The Beaufighter: Dark Earth and Dark Green above, Sky underneath, wit
 namespace {
 // The US fighters of 1943-45, the first batch (#247, design/planes/<id>.md): the P-47D and P-51B in
 // the Army's olive drab over neutral grey, the F6F-3 in the Navy's 1943 tri-colour, Sea Blue on
-// top, Intermediate Blue on the sides and Insignia White underneath. Their marks, picked from the
-// paint pictures (owner, 2026-12-07): the P-47D the white ID bands and the invasion stripes, the
-// F6F-3 the white ID bands, the P-51B the ETO's white bands of early 1944.
+// top, Intermediate Blue on the sides and Insignia White underneath (Sea Blue as researched). All
+// plain (owner, 2026-12-08, #289): no ID bands, no invasion stripes, no ETO bands.
 constexpr Rgb8 kSeaBlue{58, 64, 72};
 constexpr Rgb8 kIntermediateBlue{100, 112, 129};
 constexpr Rgb8 kInsigniaWhite{236, 232, 224};
+// The old invasion stripes' black (none now).
 constexpr Rgb8 kUsStripeBlack{34, 34, 32};
 constexpr std::array<UsPaint, 3> kUs43Paint{{{ModelId::P47, kOliveDrab, kNeutralGrey},
                                              {ModelId::Hellcat, kSeaBlue, kInsigniaWhite},
                                              {ModelId::P51B, kOliveDrab, kNeutralGrey}}};
-// A mark's colour: the ID white or the invasion stripes' black.
+// An old mark's colour: the ID white or the invasion stripes' black.
 bool mark(Rgb8 c) {
     return c == kIdWhite || c == kUsStripeBlack;
-}
-// A fin band: a profile, its two sides at opposite x (a ring round the body is a taper, its two
-// ends at the same x).
-bool fin_profile(const Block& b) {
-    return b.corners[0].x < 0.0f && b.corners[4].x > 0.0f;
 }
 } // namespace
 
@@ -2556,58 +2445,39 @@ TEST_CASE("The P-47D, F6F-3 and P-51B are their real size at 1.3 ft per u") {
     CHECK(model_cells(ModelId::P51B) == 1);
 }
 
-TEST_CASE("The P-47D, F6F-3 and P-51B wear their period colours and the marks the owner picked") {
+TEST_CASE("The P-47D, F6F-3 and P-51B wear their period colours, plain") {
     for (const UsPaint& p : kUs43Paint) {
         CAPTURE(static_cast<int>(p.id));
         const auto m = plane_model(p.id);
-        // The marks are paint (off the damage wireframe): on the nose, across the tail, and on the
-        // wings only the P-47D's stripes and the P-51B's ETO bands; black only in the stripes.
-        int nose = 0;
-        int tail = 0;
-        int wings = 0;
-        int black = 0;
+        // No marks (owner, 2026-12-08, #289): no white bands, no invasion stripes.
         std::vector<Block> structure;
         for (const Block& b : m) {
-            if (mark(b.colour)) {
-                CHECK(b.detail);
-                nose += b.part == Part::Engine ? 1 : 0;
-                tail += b.part == Part::Tail ? 1 : 0;
-                wings += on_wing(b) ? 1 : 0;
-                black += b.colour == kUsStripeBlack ? 1 : 0;
-            }
+            CHECK_FALSE(mark(b.colour));
             if (!b.detail) {
                 structure.push_back(b);
             }
         }
-        CHECK(nose >= 1);
-        CHECK(tail >= 5); // the fin band, and each tailplane band over and under
-        CHECK((wings > 0) == (p.id != ModelId::Hellcat));
-        CHECK((black > 0) == (p.id == ModelId::P47));
         CHECK(top_wireframe(m).size() == top_wireframe(structure).size());
         const int cell = kCell * model_cells(p.id);
         const float mid = static_cast<float>(cell) * 0.5f;
         const auto at = [&](float heading, float bank) {
             return render_model(m, Pose{heading, 0.0f, bank}, cell, cell, mid, mid);
         };
-        // The underside's coats never show from above in level flight, not even a stray pixel; the
-        // white shows at every heading.
+        // The underside's coats never show from above in level flight, not even a stray pixel.
         int coats = 0;
         for (int h = 0; h < 32; ++h) {
             CAPTURE(h);
             const Sprite s = at(static_cast<float>(h) * 11.25f, 0.0f);
-            int white = 0;
             for (const auto block : s.block) {
                 if (block >= 0) {
                     const Block& b = m[static_cast<std::size_t>(block)];
                     coats += b.detail && thickness(b) < 0.1f && b.colour == p.under ? 1 : 0;
-                    white += b.colour == kIdWhite ? 1 : 0;
                 }
             }
-            CHECK(white > 0);
         }
         CHECK(coats == 0);
-        // From above each wing is the top colour (but the P-47D's gun barrels and the marks);
-        // upside down, mostly the under colour or the marks round the wing.
+        // From above each wing is the top colour (but the P-47D's gun barrels); upside down,
+        // mostly the under colour.
         const Sprite above = at(0.0f, 0.0f);
         const Sprite below = at(0.0f, 180.0f);
         for (const Part wing : {Part::LeftWing, Part::RightWing}) {
@@ -2616,7 +2486,7 @@ TEST_CASE("The P-47D, F6F-3 and P-51B wear their period colours and the marks th
             for (const auto block : above.block) {
                 if (block >= 0 && m[static_cast<std::size_t>(block)].part == wing) {
                     const Rgb8 c = m[static_cast<std::size_t>(block)].colour;
-                    CHECK((c == p.top || c == kGunMetal || mark(c)));
+                    CHECK((c == p.top || c == kGunMetal));
                     top += c == p.top ? 1 : 0;
                 }
             }
@@ -2627,7 +2497,7 @@ TEST_CASE("The P-47D, F6F-3 and P-51B wear their period colours and the marks th
                 if (block >= 0 && m[static_cast<std::size_t>(block)].part == wing) {
                     const Rgb8 c = m[static_cast<std::size_t>(block)].colour;
                     ++drawn;
-                    under += c == p.under || mark(c) ? 1 : 0;
+                    under += c == p.under ? 1 : 0;
                 }
             }
             CHECK(under * 3 > drawn * 2);
@@ -2644,65 +2514,6 @@ TEST_CASE("The P-47D, F6F-3 and P-51B wear their period colours and the marks th
     CHECK(has(kIntermediateBlue, Part::Fuselage));
     CHECK(has(kInsigniaWhite, Part::Fuselage));
     CHECK(has(kIntermediateBlue, Part::Tail));
-}
-
-TEST_CASE("The P-47D's and F6F-3's tail bands are 1.2 u wide, the P-51B's ETO bands their real "
-          "width, and the P-47D's invasion stripes 18 in each") {
-    struct Widths {
-        ModelId id;
-        float fin;       // the fin band, bottom to top
-        float tailplane; // each tailplane band, across
-        float wing;      // the marks round each wing, from the innermost to the outermost
-    };
-    // design/planes/<id>.md: 1.2 u for the game's US bands (owner, 2026-12-05); the ETO's 12 in fin
-    // band and 15 in tailplane and wing bands; five 18 in stripes from x 2.30 out.
-    for (const Widths& w : {Widths{ModelId::P47, 1.2f, 1.2f, 5.0f * 1.154f},
-                            Widths{ModelId::Hellcat, 1.2f, 1.2f, 0.0f},
-                            Widths{ModelId::P51B, 12.0f / 15.6f, 15.0f / 15.6f, 15.0f / 15.6f}}) {
-        CAPTURE(static_cast<int>(w.id));
-        float fin_lo = 100.0f;
-        float fin_hi = -100.0f;
-        std::array<float, 2> tail_lo{100.0f, 100.0f}; // left, right: out from the middle
-        std::array<float, 2> tail_hi{-100.0f, -100.0f};
-        std::array<float, 2> wing_lo{100.0f, 100.0f};
-        std::array<float, 2> wing_hi{-100.0f, -100.0f};
-        for (const Block& b : plane_model(w.id)) {
-            if (!mark(b.colour)) {
-                continue;
-            }
-            const Reach r = reach_of({b});
-            if (b.part == Part::Tail && fin_profile(b)) {
-                fin_lo = std::min(fin_lo, r.bottom);
-                fin_hi = std::max(fin_hi, r.top);
-                continue;
-            }
-            const bool tailplane = b.part == Part::Tail && thickness(b) < 0.1f;
-            if (!tailplane && !on_wing(b)) {
-                continue;
-            }
-            float x_lo = 100.0f;
-            float x_hi = -100.0f;
-            for (const Vec3& c : b.corners) {
-                x_lo = std::min(x_lo, std::abs(c.x));
-                x_hi = std::max(x_hi, std::abs(c.x));
-            }
-            const std::size_t at = b.corners[0].x < 0.0f ? 0u : 1u;
-            auto& lo = tailplane ? tail_lo : wing_lo;
-            auto& hi = tailplane ? tail_hi : wing_hi;
-            lo[at] = std::min(lo[at], x_lo);
-            hi[at] = std::max(hi[at], x_hi);
-        }
-        CHECK(fin_hi - fin_lo == doctest::Approx(w.fin).epsilon(0.01));
-        for (std::size_t at = 0; at < 2; ++at) {
-            CAPTURE(at);
-            CHECK(tail_hi[at] - tail_lo[at] == doctest::Approx(w.tailplane).epsilon(0.01));
-            if (w.wing > 0.0f) {
-                CHECK(wing_hi[at] - wing_lo[at] == doctest::Approx(w.wing).epsilon(0.01));
-            } else {
-                CHECK(wing_hi[at] < wing_lo[at]); // none
-            }
-        }
-    }
 }
 
 TEST_CASE("Hits on the P-47D, F6F-3 and P-51B follow their models, their engine all ahead of the "
@@ -2750,8 +2561,8 @@ TEST_CASE("The P-51B's whole radiator scoop counts as fuselage, as the P-51D's (
 
 namespace {
 // The second batch (#247, design/planes/<id>.md), as the owner picked them from the paint pictures
-// (2026-12-07): the F4U-1D in Glossy Sea Blue overall with no marks, the P-51D in natural
-// metal with an olive drab anti-glare panel and the invasion stripes of June 1944.
+// (2026-12-07): the F4U-1D in Glossy Sea Blue overall, the P-51D in natural metal with an olive
+// drab anti-glare panel; both plain (owner, 2026-12-08, #289).
 constexpr Rgb8 kGlossySeaBlue{30, 42, 62};
 constexpr Rgb8 kNaturalMetal{182, 186, 192};
 constexpr std::array<UsPaint, 2> kUs44Paint{{{ModelId::Corsair, kGlossySeaBlue, kGlossySeaBlue},
@@ -2805,57 +2616,25 @@ TEST_CASE("The Corsair's inverted gull wing falls to its crank, its lowest point
     CHECK(tip_bottom > lowest + 1.5f);
 }
 
-TEST_CASE("The F4U-1D and P-51D wear their period colours and the marks the owner picked") {
+TEST_CASE("The F4U-1D and P-51D wear their period colours, plain") {
     for (const UsPaint& p : kUs44Paint) {
         CAPTURE(static_cast<int>(p.id));
         const auto m = plane_model(p.id);
-        // The Corsair has no marks; the P-51D's stripes are paint, round the rear fuselage and the
-        // wings, white and black.
-        int body = 0;
-        int wings = 0;
-        int white = 0;
-        int black = 0;
+        // No marks on either (owner, 2026-12-08, #289): the P-51D's invasion stripes are gone.
         std::vector<Block> structure;
         for (const Block& b : m) {
-            if (mark(b.colour)) {
-                CHECK(b.detail);
-                CHECK(b.part != Part::Engine);
-                body += b.part == Part::Fuselage || b.part == Part::Tail ? 1 : 0;
-                wings += on_wing(b) ? 1 : 0;
-                white += b.colour == kIdWhite ? 1 : 0;
-                black += b.colour == kUsStripeBlack ? 1 : 0;
-            }
+            CHECK_FALSE(mark(b.colour));
             if (!b.detail) {
                 structure.push_back(b);
             }
         }
-        const bool striped = p.id == ModelId::P51D;
-        CHECK((body > 0) == striped);
-        CHECK((wings > 0) == striped);
-        CHECK((white > 0) == striped);
-        CHECK((black > 0) == striped);
         CHECK(top_wireframe(m).size() == top_wireframe(structure).size());
-        // The underside's coats never show from above in level flight, not even a stray pixel.
         const int cell = kCell * model_cells(p.id);
         const float mid = static_cast<float>(cell) * 0.5f;
         const auto at = [&](float heading, float bank) {
             return render_model(m, Pose{heading, 0.0f, bank}, cell, cell, mid, mid);
         };
-        if (p.under != p.top) {
-            int coats = 0;
-            for (int h = 0; h < 32; ++h) {
-                const Sprite s = at(static_cast<float>(h) * 11.25f, 0.0f);
-                for (const auto block : s.block) {
-                    if (block >= 0) {
-                        const Block& b = m[static_cast<std::size_t>(block)];
-                        coats += b.detail && thickness(b) < 0.1f && b.colour == p.under ? 1 : 0;
-                    }
-                }
-            }
-            CHECK(coats == 0);
-        }
-        // From above each wing is its top colour (and the stripes); upside down, mostly its
-        // under colour (or the stripes round it).
+        // From above each wing is its top colour; upside down, mostly its under colour.
         const Sprite above = at(0.0f, 0.0f);
         const Sprite below = at(0.0f, 180.0f);
         for (const Part wing : {Part::LeftWing, Part::RightWing}) {
@@ -2863,7 +2642,7 @@ TEST_CASE("The F4U-1D and P-51D wear their period colours and the marks the owne
             for (const auto block : above.block) {
                 if (block >= 0 && m[static_cast<std::size_t>(block)].part == wing) {
                     const Rgb8 c = m[static_cast<std::size_t>(block)].colour;
-                    CHECK((c == p.top || mark(c)));
+                    CHECK(c == p.top);
                     top += c == p.top ? 1 : 0;
                 }
             }
@@ -2872,9 +2651,8 @@ TEST_CASE("The F4U-1D and P-51D wear their period colours and the marks the owne
             int under = 0;
             for (const auto block : below.block) {
                 if (block >= 0 && m[static_cast<std::size_t>(block)].part == wing) {
-                    const Rgb8 c = m[static_cast<std::size_t>(block)].colour;
                     ++drawn;
-                    under += c == p.under || mark(c) ? 1 : 0;
+                    under += m[static_cast<std::size_t>(block)].colour == p.under ? 1 : 0;
                 }
             }
             CHECK(under * 3 > drawn * 2);
@@ -2893,31 +2671,6 @@ TEST_CASE("The F4U-1D and P-51D wear their period colours and the marks the owne
     CHECK(std::any_of(corsair.begin(), corsair.end(), [](const Block& b) {
         return b.part == Part::RightWing && b.detail && reach_of({b}).bottom < -2.4f;
     })); // a pylon, under the wing root
-    // The P-51D's five stripes: 18 in each round the rear fuselage from y -1.80 back to -7.57, and
-    // across each wing from x 2.30 to 8.07.
-    float body_front = -100.0f;
-    float body_back = 100.0f;
-    float wing_in = 100.0f;
-    float wing_out = -100.0f;
-    for (const Block& b : plane_model(ModelId::P51D)) {
-        if (!mark(b.colour)) {
-            continue;
-        }
-        const Reach r = reach_of({b});
-        if (on_wing(b)) {
-            for (const Vec3& c : b.corners) {
-                wing_in = std::min(wing_in, std::abs(c.x));
-                wing_out = std::max(wing_out, std::abs(c.x));
-            }
-        } else {
-            body_front = std::max(body_front, r.nose);
-            body_back = std::min(body_back, r.tail);
-        }
-    }
-    CHECK(body_front == doctest::Approx(-1.8f));
-    CHECK(body_back == doctest::Approx(-1.8f - 5.0f * 1.154f));
-    CHECK(wing_in == doctest::Approx(2.3f));
-    CHECK(wing_out == doctest::Approx(2.3f + 5.0f * 1.154f));
     // The P-51D's olive drab anti-glare panel is paint on the nose, ahead of the windscreen (the
     // fuselage's behind the firewall, the engine's ahead of it).
     int glare = 0;
@@ -3203,7 +2956,7 @@ TEST_CASE("The damage wireframe knows what each line's block hangs from") {
 namespace {
 // Germany's fighters of 1943-45, batch 1 (#247, design/planes/<id>.md): the Bf 109G-6, Fw 190A-8
 // and Fw 190F-8 in RLM 74 and 75 over 76, the German line's one set of colours (owner,
-// 2026-12-05), with no ID marks until the owner picks them from the paint pictures.
+// 2026-12-05), plain (owner, 2026-12-08, #289).
 constexpr std::array<ModelId, 3> kGerman4345{ModelId::Bf109G, ModelId::Fw190A8, ModelId::Fw190F8};
 constexpr Rgb8 kLateRlm74{72, 80, 76};
 constexpr Rgb8 kLateRlm75{112, 110, 120};
@@ -3242,11 +2995,7 @@ TEST_CASE("Germany's fighters of 1943-45 (batch 1): RLM 74 and 75 above, 76 belo
         int spinners = 0;
         std::vector<Block> structure;
         for (const Block& b : m) {
-            // (The F-8's wingtips' coats are its yellow ID mark.)
-            coats +=
-                b.detail && thickness(b) < 0.1f && (b.colour == kLateRlm76 || b.colour == kRlm04)
-                    ? 1
-                    : 0;
+            coats += b.detail && thickness(b) < 0.1f && b.colour == kLateRlm76 ? 1 : 0;
             spinners += b.colour == kSpinnerColour ? 1 : 0;
             if (!b.detail) {
                 structure.push_back(b);
@@ -3268,7 +3017,7 @@ TEST_CASE("Germany's fighters of 1943-45 (batch 1): RLM 74 and 75 above, 76 belo
             }
         }
         CHECK(shown == 0);
-        // From above each wing shows the two colours of its splinter (and the F-8's ID marks).
+        // From above each wing shows the two colours of its splinter.
         const Sprite above = plane(m, 0.0f, 0.0f, 0.0f);
         for (const Part wing : {Part::LeftWing, Part::RightWing}) {
             CAPTURE(static_cast<int>(wing));
@@ -3278,7 +3027,7 @@ TEST_CASE("Germany's fighters of 1943-45 (batch 1): RLM 74 and 75 above, 76 belo
                     continue;
                 }
                 const Block& b = m[static_cast<std::size_t>(block)];
-                if (b.part == wing && b.colour != kDarkColour && !yellow(b.colour) &&
+                if (b.part == wing && b.colour != kDarkColour &&
                     std::none_of(camo.begin(), camo.end(),
                                  [&b](Rgb8 c) { return c == b.colour; })) {
                     camo.push_back(b.colour);
@@ -3373,121 +3122,53 @@ TEST_CASE("What sets each of Germany's fighters of 1943-45 (batch 1) apart from 
     }
 }
 
-TEST_CASE("The Bf 109G-6, Fw 190A-8 and Fw 190D-9 wear Germany's 1940-42 ID marks, the whole nose "
-          "and the rudder yellow") {
-    // Owner, 2026-12-07, picked from the paint pictures: look (a) for all three, the D-9's scoop
-    // yellow too. The G-6's MG 131 bulges stay RLM 74, so they read against the yellow.
-    for (const auto& [id, hinge] :
-         {std::pair{ModelId::Bf109G, -9.63f}, std::pair{ModelId::Fw190A8, -9.63f},
-          std::pair{ModelId::Fw190D9, -11.55f}}) {
-        CAPTURE(static_cast<int>(id));
-        const auto m = plane_model(id);
-        int nose = 0;
+TEST_CASE("The Bf 109G-6 and the late Fw 190s are plain: the nose and the rudder in the "
+          "camouflage, no theatre marks") {
+    // Owner, 2026-12-08 (#289): no yellow nose or rudder, and none of the F-8's 1944 Eastern Front
+    // marks (its yellow lower cowling, band, wingtips and Luftflotte 4's V); each plane's look (c)
+    // of #247. The cowling's top chamfer the camouflage's first colour (the D-9's RLM 81), the
+    // rest 76 or its mottle; the G-6's MG 131 bulges RLM 74.
+    constexpr Rgb8 kLateRlm81{96, 84, 70};
+    constexpr Rgb8 kLateRlm76Mottle{150, 160, 164};
+    struct Late {
+        ModelId id;
+        Rgb8 top;
+        float hinge;
+    };
+    for (const Late& p :
+         {Late{ModelId::Bf109G, kLateRlm74, -9.63f}, Late{ModelId::Fw190A8, kLateRlm74, -9.63f},
+          Late{ModelId::Fw190F8, kLateRlm74, -9.6f}, Late{ModelId::Fw190D9, kLateRlm81, -11.55f}}) {
+        CAPTURE(static_cast<int>(p.id));
+        const auto m = plane_model(p.id);
         int rudder = 0;
         for (const Block& b : m) {
+            CAPTURE(b.colour.r);
+            CAPTURE(b.colour.g);
+            CAPTURE(b.colour.b);
+            CHECK_FALSE(yellow(b.colour));
             if (b.part == Part::Engine) {
-                CHECK((b.colour == kRlm04 || b.colour == kSpinnerColour ||
-                       b.colour == kDarkColour || b.colour == kLateRlm74));
-                // Only the G-6's bulges, behind the cowling's top, are camouflaged.
-                if (b.colour == kLateRlm74) {
-                    CHECK(id == ModelId::Bf109G);
-                    CHECK(extent3(b).hi.z > 1.3f);
-                }
+                CHECK((b.colour == p.top || b.colour == kLateRlm76 ||
+                       b.colour == kLateRlm76Mottle || b.colour == kSpinnerColour ||
+                       b.colour == kDarkColour));
             }
-            if (!yellow(b.colour)) {
-                continue;
-            }
-            CHECK(b.colour == kRlm04);
             const auto [back, front] = along(b);
-            const bool on_nose = b.part == Part::Engine;
-            const bool on_rudder = b.part == Part::Tail && front <= hinge + 0.35f;
-            CHECK((on_nose || on_rudder));
-            nose += on_nose ? 1 : 0;
-            rudder += on_rudder && back < hinge ? 1 : 0;
+            if (b.part == Part::Tail && front <= p.hinge + 0.35f && back < p.hinge &&
+                b.colour != kDarkColour) {
+                CHECK((b.colour == kLateRlm76 || b.colour == kLateRlm76Mottle));
+                ++rudder;
+            }
         }
-        CHECK(nose > 0);
         CHECK(rudder > 0);
-        // From above the yellow nose shows at every heading; flying across the screen, both.
+        // From above the cowling's camouflaged top shows at every heading.
         for (int h = 0; h < 32; ++h) {
             CAPTURE(h);
             const Sprite s = plane(m, static_cast<float>(h) * 11.25f, 0.0f, 0.0f);
-            CHECK(std::any_of(s.block.begin(), s.block.end(), [&m](auto block) {
-                return block >= 0 && m[static_cast<std::size_t>(block)].colour == kRlm04 &&
+            CHECK(std::any_of(s.block.begin(), s.block.end(), [&m, &p](auto block) {
+                return block >= 0 && m[static_cast<std::size_t>(block)].colour == p.top &&
                        m[static_cast<std::size_t>(block)].part == Part::Engine;
             }));
         }
-        for (const float heading : {90.0f, 270.0f}) {
-            const Sprite s = plane(m, heading, 0.0f, 0.0f);
-            CHECK(std::any_of(s.block.begin(), s.block.end(), [&m](auto block) {
-                return block >= 0 && m[static_cast<std::size_t>(block)].colour == kRlm04 &&
-                       m[static_cast<std::size_t>(block)].part == Part::Tail;
-            }));
-        }
     }
-}
-
-TEST_CASE("The Fw 190F-8 wears its 1944 Eastern Front marks and Luftflotte 4's V under the port "
-          "wing") {
-    // Owner, 2026-12-07, picked from the paint pictures (look b2): the cowling's lower chamfer
-    // yellow, a 40 cm yellow band round the rear fuselage ahead of the tailplane, yellow under the
-    // wingtips, and the V, its arms over the port wing's leading edge onto its top. The rudder
-    // stays 76; no cowling band.
-    const auto m = plane_model(ModelId::Fw190F8);
-    int cowl = 0;
-    int band = 0;
-    int tips = 0;
-    int v_marks = 0;
-    for (const Block& b : m) {
-        if (!yellow(b.colour)) {
-            continue;
-        }
-        CHECK(b.colour == kRlm04);
-        const Box3 e = extent3(b);
-        if (b.part == Part::Engine) {
-            CHECK(e.hi.z <= -0.5f + 1e-4f); // the lower chamfer only
-            ++cowl;
-        } else if (b.part == Part::Tail) {
-            CHECK(b.detail);
-            CHECK(e.lo.y >= -7.25f - 1e-4f); // the band, ahead of the tailplane and the rudder
-            CHECK(e.hi.y <= -6.25f + 1e-4f);
-            ++band;
-        } else {
-            REQUIRE((b.part == Part::LeftWing || b.part == Part::RightWing));
-            CHECK(b.detail);
-            CHECK(thickness(b) < 0.1f);
-            if (e.lo.x >= 11.7f || e.hi.x <= -11.7f) {
-                ++tips;
-            } else {
-                CHECK(b.part == Part::LeftWing); // the V is the port wing's only
-                ++v_marks; // three pieces of arms underneath, two ends over the leading edge
-            }
-        }
-    }
-    CHECK(cowl == 2);
-    CHECK(band >= 1);
-    CHECK(tips == 4);
-    CHECK(v_marks == 5);
-    // From above, the band and the V's ends over the leading edge show at some headings, the
-    // yellow under the wingtips at none.
-    bool band_seen = false;
-    bool v_seen = false;
-    int tips_seen = 0;
-    for (int h = 0; h < 32; ++h) {
-        const Sprite s = plane(m, static_cast<float>(h) * 11.25f, 0.0f, 0.0f);
-        for (const auto block : s.block) {
-            if (block < 0 || m[static_cast<std::size_t>(block)].colour != kRlm04) {
-                continue;
-            }
-            const Block& b = m[static_cast<std::size_t>(block)];
-            const Box3 e = extent3(b);
-            band_seen = band_seen || b.part == Part::Tail;
-            v_seen = v_seen || (b.part == Part::LeftWing && e.hi.x > -11.7f);
-            tips_seen += (e.lo.x >= 11.7f || e.hi.x <= -11.7f) ? 1 : 0;
-        }
-    }
-    CHECK(band_seen);
-    CHECK(v_seen);
-    CHECK(tips_seen == 0);
 }
 
 TEST_CASE("The Fw 190D-9 is its real size at 1.3 ft per u, in RLM 81 and 82 over 76") {
@@ -3511,9 +3192,9 @@ TEST_CASE("The Fw 190D-9 is its real size at 1.3 ft per u, in RLM 81 and 82 over
     }
     CHECK(engine_back == doctest::Approx(6.29f));
     CHECK(engine_front == doctest::Approx(12.99f));
-    // RLM 81 and 82 above, 76 underneath (its yellow ID marks are tested with the G-6's and A-8's),
-    // one red spinner; the underside's coats
-    // never show from above, and each wing shows its two colours.
+    // RLM 81 and 82 above, 76 underneath (plain, tested with the G-6 and the other late Fw 190s),
+    // one red spinner; the underside's coats never show from above, and each wing shows its two
+    // colours.
     constexpr Rgb8 kRlm81{96, 84, 70};
     constexpr Rgb8 kRlm82{80, 98, 68};
     int coats = 0;
@@ -3578,8 +3259,7 @@ TEST_CASE("The Fw 190D-9 is its real size at 1.3 ft per u, in RLM 81 and 82 over
 
 namespace {
 // The UK's fighters of 1942-43, batch 1 (#247): the Typhoon Ib, the Spitfire IX and the Mosquito
-// FB.VI twin, in the Day Fighter Scheme with no ID marks yet (the owner picks them from the paint
-// pictures).
+// FB.VI twin, and batch 2's Tempest V, in the Day Fighter Scheme, plain (owner, 2026-12-08, #289).
 constexpr std::array<ModelId, 4> kUk1942{ModelId::Typhoon, ModelId::Spitfire9, ModelId::Mosquito,
                                          ModelId::Tempest5};
 } // namespace
@@ -3618,8 +3298,8 @@ TEST_CASE("The Typhoon Ib, Spitfire IX and Mosquito FB.VI are their real size at
 }
 
 namespace {
-// Their period ID marks (owner, 2026-12-07): the Sky band, the stripes' black and white, and the
-// Typhoon's UK yellow, not Germany's RLM 04.
+// The period ID marks they wore until #289 (none now): the Sky band, the stripes' black and white,
+// and the Typhoon's and Tempest's UK yellow.
 constexpr Rgb8 kStripeBlack{30, 30, 30};
 constexpr Rgb8 kUkYellow{224, 176, 48};
 bool p4_mark(Rgb8 c) {
@@ -3628,7 +3308,7 @@ bool p4_mark(Rgb8 c) {
 } // namespace
 
 TEST_CASE("The Typhoon Ib, Spitfire IX, Mosquito FB.VI and Tempest V: Ocean Grey and Dark Green "
-          "above, Medium Sea Grey underneath, and each its own period ID marks") {
+          "above, Medium Sea Grey underneath, plain") {
     for (const ModelId id : kUk1942) {
         CAPTURE(static_cast<int>(id));
         const auto m = plane_model(id);
@@ -3636,75 +3316,49 @@ TEST_CASE("The Typhoon Ib, Spitfire IX, Mosquito FB.VI and Tempest V: Ocean Grey
         const float mid = static_cast<float>(cell) * 0.5f;
         int coats = 0;
         std::vector<Block> structure;
-        std::vector<Rgb8> marks;
         for (const Block& b : m) {
-            // The scheme, the glass, the crew, the gun metal, the red spinners and the ID marks:
-            // nothing else, no insignia.
+            // The scheme, the glass, the crew, the gun metal and the red spinners: nothing else, no
+            // ID marks (owner, 2026-12-08, #289) and no insignia.
             const bool known = b.colour == kOceanGrey || b.colour == kDarkGreen ||
                                b.colour == kMediumSeaGrey || b.colour == kGlassColour ||
                                b.colour == kLeatherColour || b.colour == kGunMetal ||
-                               b.colour == kSpinnerColour || p4_mark(b.colour);
+                               b.colour == kSpinnerColour;
             CHECK(known);
-            if (p4_mark(b.colour)) {
-                CHECK(b.detail); // the marks are paint
-                if (std::none_of(marks.begin(), marks.end(),
-                                 [&b](Rgb8 c) { return c == b.colour; })) {
-                    marks.push_back(b.colour);
-                }
-            }
+            CHECK_FALSE(p4_mark(b.colour));
             coats += coat_of(b, kMediumSeaGrey) ? 1 : 0;
             if (!b.detail) {
                 structure.push_back(b);
             }
         }
         CHECK(coats >= 10);
-        // Which marks: the Typhoon's 1943 set (Sky, yellow, black and white), the IX's Sky band,
-        // the Mosquito's invasion stripes (black and white), the Tempest's 1944 set (all four).
-        const auto has = [&marks](Rgb8 c) {
-            return std::any_of(marks.begin(), marks.end(), [c](Rgb8 k) { return k == c; });
-        };
-        CHECK(has(kSky) == (id != ModelId::Mosquito));
-        CHECK(has(kUkYellow) == (id == ModelId::Typhoon || id == ModelId::Tempest5));
-        CHECK(has(kStripeBlack) == (id != ModelId::Spitfire9));
-        CHECK(has(kUkWhite) == (id != ModelId::Spitfire9));
-        // The coats, the camouflage's patches and the marks are paint, off the damage wireframe.
+        // The coats and the camouflage's patches are paint, off the damage wireframe.
         CHECK(top_wireframe(m).size() == top_wireframe(structure).size());
-        // Seen from above in level flight the coats never show, not even as a stray pixel; the
-        // marks on the fuselage and the top of the wings do.
+        // Seen from above in level flight the coats never show, not even as a stray pixel.
         int shown = 0;
-        int marked = 0;
         for (int h = 0; h < 32; ++h) {
             const Sprite s = render_model(m, Pose{static_cast<float>(h) * 11.25f, 0.0f, 0.0f}, cell,
                                           cell, mid, mid);
             for (const auto block : s.block) {
-                if (block < 0) {
-                    continue;
-                }
-                const Block& b = m[static_cast<std::size_t>(block)];
-                shown += coat_of(b, kMediumSeaGrey) ? 1 : 0;
-                marked += p4_mark(b.colour) ? 1 : 0;
+                shown += block >= 0 && coat_of(m[static_cast<std::size_t>(block)], kMediumSeaGrey)
+                             ? 1
+                             : 0;
             }
         }
         CHECK(shown == 0);
-        CHECK(marked > 32 * 2); // the IX's slim band about 3 px a heading, the others far more
-        // From above each wing shows the two upper colours (and the Typhoon's yellow, the
-        // Mosquito's stripes); upside down, mostly Medium Sea Grey or the marks under it.
+        // From above each wing shows the two upper colours; upside down, mostly Medium Sea Grey.
         const Sprite above = render_model(m, Pose{}, cell, cell, mid, mid);
         const Sprite below = render_model(m, Pose{0.0f, 0.0f, 180.0f}, cell, cell, mid, mid);
         for (const Part wing : {Part::LeftWing, Part::RightWing}) {
             CAPTURE(static_cast<int>(wing));
             std::vector<Rgb8> camo;
-            bool wing_marks = false;
             for (const auto block : above.block) {
                 const Block* b = block >= 0 ? &m[static_cast<std::size_t>(block)] : nullptr;
                 if (b == nullptr || b->part != wing || b->colour == kMediumSeaGrey ||
                     b->colour == kGunMetal) {
                     continue;
                 }
-                if (p4_mark(b->colour)) {
-                    wing_marks = true;
-                } else if (std::none_of(camo.begin(), camo.end(),
-                                        [b](Rgb8 k) { return k == b->colour; })) {
+                if (std::none_of(camo.begin(), camo.end(),
+                                 [b](Rgb8 k) { return k == b->colour; })) {
                     camo.push_back(b->colour);
                 }
             }
@@ -3712,14 +3366,12 @@ TEST_CASE("The Typhoon Ib, Spitfire IX, Mosquito FB.VI and Tempest V: Ocean Grey
             for (const Rgb8 c : camo) {
                 CHECK((c == kOceanGrey || c == kDarkGreen));
             }
-            CHECK(wing_marks == (id != ModelId::Spitfire9)); // the IX's band is on the fuselage
             int drawn = 0;
             int under = 0;
             for (const auto block : below.block) {
                 if (block >= 0 && m[static_cast<std::size_t>(block)].part == wing) {
-                    const Rgb8 c = m[static_cast<std::size_t>(block)].colour;
                     ++drawn;
-                    under += c == kMediumSeaGrey || p4_mark(c) ? 1 : 0;
+                    under += m[static_cast<std::size_t>(block)].colour == kMediumSeaGrey ? 1 : 0;
                 }
             }
             CHECK(under * 2 > drawn);
@@ -3727,47 +3379,6 @@ TEST_CASE("The Typhoon Ib, Spitfire IX, Mosquito FB.VI and Tempest V: Ocean Grey
     }
 }
 
-TEST_CASE("The Typhoon Ib's and Mosquito's stripes and bands sit where their research put them") {
-    // The x (wings) or y (fuselage) extents of a mark's blocks of one colour, on the right side.
-    const auto extent = [](ModelId id, Rgb8 colour, bool wing) {
-        float lo = 100.0f;
-        float hi = -100.0f;
-        for (const Block& b : plane_model(id)) {
-            if (b.colour != colour || on_wing(b) != wing) {
-                continue;
-            }
-            for (const Vec3& c : b.corners) {
-                const float v = wing ? c.x : c.y;
-                if (!wing || c.x > 0.0f) {
-                    lo = std::min(lo, v);
-                    hi = std::max(hi, v);
-                }
-            }
-        }
-        return std::pair{lo, hi};
-    };
-    // The Sky bands, 18 in: the Typhoon's at its tailplane's leading edge, the IX's just ahead of
-    // its tailplane's root.
-    CHECK(extent(ModelId::Typhoon, kSky, false).first == doctest::Approx(-7.35f));
-    CHECK(extent(ModelId::Typhoon, kSky, false).second == doctest::Approx(-6.2f));
-    CHECK(extent(ModelId::Spitfire9, kSky, false).first == doctest::Approx(-8.18f));
-    CHECK(extent(ModelId::Spitfire9, kSky, false).second == doctest::Approx(-7.03f));
-    // The Typhoon's yellow from the inner cannon's stripe out to the leading edges' end, its
-    // underwing stripes from the root to 9.14 u out.
-    CHECK(extent(ModelId::Typhoon, kUkYellow, true).first == doctest::Approx(5.82f));
-    CHECK(extent(ModelId::Typhoon, kUkYellow, true).second == doctest::Approx(14.5f));
-    CHECK(extent(ModelId::Typhoon, kStripeBlack, true).first == doctest::Approx(1.45f));
-    CHECK(extent(ModelId::Typhoon, kStripeBlack, true).second == doctest::Approx(9.14f));
-    // The Mosquito's five 24 in stripes: round the fuselage from y -2.13 back to -9.82, and round
-    // each wing from 8.90 to 16.59 u out.
-    const auto fuselage = [&extent](Rgb8 c) { return extent(ModelId::Mosquito, c, false); };
-    const auto wings = [&extent](Rgb8 c) { return extent(ModelId::Mosquito, c, true); };
-    CHECK(fuselage(kUkWhite).second == doctest::Approx(-2.13f));
-    CHECK(fuselage(kUkWhite).first == doctest::Approx(-2.13f - 5.0f * 1.538f));
-    CHECK(wings(kUkWhite).first == doctest::Approx(8.9f));
-    CHECK(wings(kUkWhite).second == doctest::Approx(8.9f + 5.0f * 1.538f));
-    CHECK(wings(kStripeBlack).first == doctest::Approx(8.9f + 1.538f));
-}
 TEST_CASE("The Typhoon Ib's, Spitfire IX's and Tempest V's cannon stand ahead of the leading edge, "
           "and hits follow their models") {
     // The Tempest V's long Mk II barrels, each one block with its fairing, 0.78 and 0.9 u ahead.
@@ -3919,64 +3530,9 @@ TEST_CASE("The Mosquito's engines are out on its wings, both crew sit under the 
         }
     }
 }
-TEST_CASE("The Tempest V takes two cells and wears its June-August 1944 marks where they went") {
+TEST_CASE("The Tempest V takes two cells") {
     CHECK(model_cells(ModelId::Tempest5) == 2); // 15.8 u to a tip, past a fighter's cell
     CHECK(wing_shape(ModelId::Tempest5).span == doctest::Approx(15.77f));
-    // The extents, on the right side, of a mark's blocks of one colour: x on the wings, y round
-    // the fuselage.
-    const auto m = plane_model(ModelId::Tempest5);
-    const auto extent = [&m](Rgb8 colour, bool wing, bool top) {
-        float lo = 100.0f;
-        float hi = -100.0f;
-        for (const Block& b : m) {
-            if (b.colour != colour || on_wing(b) != wing) {
-                continue;
-            }
-            const bool upper = b.corners[0].z > -1.3f; // the wing's mid-thickness there
-            if (wing && upper != top) {
-                continue;
-            }
-            for (const Vec3& c : b.corners) {
-                if (!wing || c.x > 0.0f) {
-                    lo = std::min(lo, wing ? c.x : c.y);
-                    hi = std::max(hi, wing ? c.x : c.y);
-                }
-            }
-        }
-        return std::pair{lo, hi};
-    };
-    // The Sky band, 18 in, immediately ahead of the tailplane (y -7.57); the five 18 in stripes
-    // ahead of it, white first and last.
-    CHECK(extent(kSky, false, true).first == doctest::Approx(-7.57f));
-    CHECK(extent(kSky, false, true).second == doctest::Approx(-6.42f));
-    CHECK(extent(kUkWhite, false, true).first == doctest::Approx(-6.42f));
-    CHECK(extent(kUkWhite, false, true).second == doctest::Approx(-6.42f + 5.0f * 1.154f));
-    CHECK(extent(kStripeBlack, false, true).second == doctest::Approx(-6.42f + 4.0f * 1.154f));
-    // Round each wing, top and bottom, from 2.85 to 8.62 u out; the yellow over the outer leading
-    // edge, outer cannon to tip.
-    for (const bool top : {true, false}) {
-        CAPTURE(top);
-        CHECK(extent(kUkWhite, true, top).first == doctest::Approx(2.85f));
-        CHECK(extent(kUkWhite, true, top).second == doctest::Approx(2.85f + 5.0f * 1.154f));
-        CHECK(extent(kStripeBlack, true, top).first == doctest::Approx(2.85f + 1.154f));
-    }
-    CHECK(extent(kUkYellow, true, true).first == doctest::Approx(7.2f));
-    CHECK(extent(kUkYellow, true, true).second == doctest::Approx(15.6f));
-    // Seen from above, the yellow shows over the stripes, and both show.
-    const int cell = kCell * model_cells(ModelId::Tempest5);
-    const float mid = static_cast<float>(cell) * 0.5f;
-    const Sprite above = render_model(m, Pose{}, cell, cell, mid, mid);
-    int yellow = 0;
-    int stripes = 0;
-    for (const auto block : above.block) {
-        if (block >= 0 && on_wing(m[static_cast<std::size_t>(block)])) {
-            const Rgb8 c = m[static_cast<std::size_t>(block)].colour;
-            yellow += c == kUkYellow ? 1 : 0;
-            stripes += c == kUkWhite || c == kStripeBlack ? 1 : 0;
-        }
-    }
-    CHECK(yellow > 0);
-    CHECK(stripes > 20);
 }
 
 TEST_CASE("The pre-war US fighters are their real size at 1.3 ft per u (#183, #185, #187)") {
@@ -4049,4 +3605,77 @@ TEST_CASE("Hits on the redone P-26A, P-12E and P-36A follow their models, the en
             }
         }
     }
+}
+
+TEST_CASE("No fighter wears an ID mark: plain in its period finish, red spinners kept (#289)") {
+    // The owner's paint review (2026-12-08, #289): every fighter plain. Gone are the game's ID
+    // marks (the US white nose, fin and tailplane bands; Germany's yellow noses, cowlings, rudders
+    // and fins; the UK's red, white and blue rings) and the real theatre and unit marks (invasion
+    // stripes, Sky bands, the UK yellow leading edges and cannon stripes, the ETO bands, the
+    // Typhoon's black-and-white underwing stripes, the Fw 190F-8's 1944 East marks). The colours,
+    // as they were in core/fighter.cpp: a red spinner is not one of them.
+    constexpr Rgb8 kBandWhite{236, 236, 232};    // the US bands and the UK rings' white
+    constexpr Rgb8 kIdYellow{232, 172, 32};      // RLM 04
+    constexpr Rgb8 kRingRed{196, 36, 40};        // the UK rings' red
+    constexpr Rgb8 kRingBlue{40, 62, 152};       // and blue
+    constexpr Rgb8 kTheatreYellow{224, 176, 48}; // the UK's period yellow
+    constexpr Rgb8 kUkStripeBlack{30, 30, 30};   // the UK's invasion and underwing stripes
+    constexpr Rgb8 kUsBlack{34, 34, 32};         // the US invasion stripes
+    constexpr Rgb8 kSkyBand{187, 201, 165};      // Sky: the 1940 undersides, never a band
+    constexpr std::array<Rgb8, 7> kMarks{kBandWhite,     kIdYellow,      kRingRed, kRingBlue,
+                                         kTheatreYellow, kUkStripeBlack, kUsBlack};
+    // The 36 fighters in the owner's lines (design/aircraft_roster.md), with their nation's
+    // other tells: a German or UK fighter has no yellow at all; only the RAF's 1940 scheme (the
+    // Hurricane I, Spitfire I and Beaufighter IF) has Sky, as its undersides.
+    enum class Nation { Us, De, Uk };
+    struct Fighter {
+        ModelId id;
+        Nation nation;
+    };
+    constexpr std::array<Fighter, 36> kFighters{{
+        {ModelId::P26, Nation::Us},         {ModelId::P12, Nation::Us},
+        {ModelId::P36, Nation::Us},         {ModelId::P40, Nation::Us},
+        {ModelId::P40E, Nation::Us},        {ModelId::Wildcat, Nation::Us},
+        {ModelId::P38, Nation::Us},         {ModelId::P47, Nation::Us},
+        {ModelId::Hellcat, Nation::Us},     {ModelId::P51B, Nation::Us},
+        {ModelId::P51D, Nation::Us},        {ModelId::Corsair, Nation::Us},
+        {ModelId::He51, Nation::De},        {ModelId::Ar65, Nation::De},
+        {ModelId::Bf109, Nation::De},       {ModelId::Bf109E, Nation::De},
+        {ModelId::Bf110, Nation::De},       {ModelId::Bf109F, Nation::De},
+        {ModelId::Fw190, Nation::De},       {ModelId::Ju87, Nation::De},
+        {ModelId::Bf109G, Nation::De},      {ModelId::Fw190A8, Nation::De},
+        {ModelId::Fw190F8, Nation::De},     {ModelId::Fw190D9, Nation::De},
+        {ModelId::Fury, Nation::Uk},        {ModelId::Gauntlet, Nation::Uk},
+        {ModelId::Gladiator, Nation::Uk},   {ModelId::Hurricane, Nation::Uk},
+        {ModelId::Spitfire, Nation::Uk},    {ModelId::Beaufighter, Nation::Uk},
+        {ModelId::Hurricane2c, Nation::Uk}, {ModelId::Spitfire5b, Nation::Uk},
+        {ModelId::Typhoon, Nation::Uk},     {ModelId::Spitfire9, Nation::Uk},
+        {ModelId::Mosquito, Nation::Uk},    {ModelId::Tempest5, Nation::Uk},
+    }};
+    for (const Fighter& f : kFighters) {
+        CAPTURE(static_cast<int>(f.id));
+        const bool sky_scheme =
+            f.id == ModelId::Hurricane || f.id == ModelId::Spitfire || f.id == ModelId::Beaufighter;
+        int spinners = 0;
+        for (const Block& b : plane_model(f.id)) {
+            CAPTURE(b.colour.r);
+            CAPTURE(b.colour.g);
+            CAPTURE(b.colour.b);
+            for (const Rgb8 mark : kMarks) {
+                CHECK(b.colour != mark);
+            }
+            // (Not on the US planes: the pre-war chrome yellow wings are their finish.)
+            if (f.nation != Nation::Us) {
+                CHECK_FALSE(yellow(b.colour));
+            }
+            if (b.colour == kSkyBand) {
+                CHECK(sky_scheme);
+            }
+            spinners += b.colour == kSpinnerColour ? 1 : 0;
+        }
+        // The game's red spinners stay: one a nose, two on the twins.
+        CHECK(spinners >= 1);
+    }
+    // The red spinner isn't a mark: it isn't the rings' red.
+    CHECK(kSpinnerColour != kRingRed);
 }

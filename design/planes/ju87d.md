@@ -37,6 +37,11 @@ recommended pick, and these, which win where they differ from the tables:
   moves.
 - **The length:** the traced 11.1 m (28.1 u), the approved reference drawing's (Open questions 2).
 - **The spinner:** the game's red (C8, `kSpinnerColour`).
+- **Paint: plain** (owner, 2026-12-08, #289, the paint review: every fighter plain): RLM 70 and 71
+  over 65; the upper cowling RLM 70, its under-pan and the oil-cooler scoop 65, the rudder 71 as the
+  fin (est.: its plain picture of #246 is lost); the game's red spinner. No ID marks and no theatre
+  or unit marks; the marks described below are no longer built (their code is kept outside the repo,
+  `design/paint_jobs.md`).
 - **Paint** (Open questions 13; owner, 2026-12-05, picked from the paint pictures): RLM 70 and 71
   over 65, the D-1's 1942 standard, with Germany's real ID marks and no national insignia, **row
   (a): the cowling yellow all round and the rudder**, and the game's red spinner. **The colours are
@@ -255,6 +260,9 @@ represent a mixed load (an open question, as the code isn't this agent's):
 - **d) One "total" bomb** (700 kg): not a real bomb, not recommended.
 
 ## Colours and ID marks
+
+**Plain since #289** (owner, 2026-12-08): the model wears none of the marks below; they stay
+here as the record of what was researched and pictured.
 
 **The 1942 scheme: RLM 70 Schwarzgrün and RLM 71 Dunkelgrün in an angular splinter pattern above
 (and on the spats), RLM 65 Hellblau underneath** [14][15]. "Of the camouflage schemes used by the

@@ -28,6 +28,10 @@ Approved in #250: the game values and upgrade tables below with every recommende
   250 lb); Flaps: from the factory.
 - **The radiator is Fuselage,** not Engine (hit zones, below).
 - **The spinner** is the game's red (`kSpinnerColour`, C4), not the period black.
+- **Paint: plain** (owner, 2026-12-08, #289, the paint review: every fighter plain): the true 1940
+  camouflage, Dark Earth and Dark Green over Sky, the game's red spinner. No ID marks and no theatre
+  or unit marks; the marks described below are no longer built (their code is kept outside the repo,
+  `design/paint_jobs.md`).
 - **Paint** (picked from the paint pictures, 2026-12-04): the **true 1940 camouflage**, Dark Earth
   and Dark Green as built (not lightened), one Dark Green {72, 72, 55} (BS 381C 641) for the
   Hurricane and the Spitfire; **Sky undersides** (not black and white); and the UK's **red, white
@@ -138,6 +142,9 @@ Squadron, from December 1937 [3][4]). It is the roster's date and keeps the plan
 | Turning | out-turned a captured Bf 109E in 1940 trials [13]; turn radius at 10,000 ft (Ackroyd and Lamont's recalculation): Hurricane I 663 ft, Spitfire IA 686 ft, Bf 109E-3 853 ft [14] | [13][14] |
 
 ## Colours
+
+**Plain since #289** (owner, 2026-12-08): the model wears none of the marks below; they stay
+here as the record of what was researched and pictured.
 
 Historical, with **no national markings** (owner, 2026-12-04): no roundels (above, below or on the
 fuselage), no fin flash, serials, squadron codes, yellow roundel rings or sky band.

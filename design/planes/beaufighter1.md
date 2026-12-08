@@ -94,6 +94,9 @@ bands), left off the damage wireframe.
   outer wings' leading edges (0.37 u) are left off: under a pixel at any size.
 - **The tail:** the flat tailplane and its rounded tips; the fin and rudder in five pieces (0.4 u
   thick) up the curved leading edge to the rounded top, and the rudder's lobe under the tail.
+- **Paint: plain** (owner, 2026-12-08, #289, the paint review: every fighter plain): Dark Earth and
+  Dark Green over Sky, the game's red spinners. No ID marks and no theatre or unit marks; the marks
+  described below are no longer built (their code is kept outside the repo, `design/paint_jobs.md`).
 - **The paint:** Dark Earth {116, 95, 70} and Dark Green {72, 72, 55} block by block (the nose
   green, the forward fuselage earth, the fuselage behind the canopy green, then earth, the rear
   fuselage green, the fin green; the cowlings green, the nacelles earth; the wings earth inboard to
@@ -177,6 +180,9 @@ The alternative, **the night fighter in overall black**, is the famous Blitz Bea
 | Handling | heavy on the controls; some could not stay up on one engine unless the dead propeller was feathered, and some came without feathering gear [1]; "difficult to fly, especially on one engine" [4] | The owner's twin rule: one engine out halves the power |
 
 ## Colours
+
+**Plain since #289** (owner, 2026-12-08): the model wears none of the marks below; they stay
+here as the record of what was researched and pictured.
 
 Historical, with **no national insignia** (owner, 2026-12-04): no roundels, fin flash, serials or
 squadron codes; the day fighters' Sky band round the rear fuselage [15] gives way to the UK's ID

@@ -21,6 +21,10 @@ The owner approved every Proposed figure below and the reference drawing, with t
 - **X1:** `size` 1.0. No bombs as built. Year 1944.
 - **Armour:** **none from the factory** (the owner's rule: every plane buys its armour), so the
   Armour row below is not Factory; its fit comes with the new fitting system (#280).
+- **Paint: plain** (owner, 2026-12-08, #289, the paint review: every fighter plain): the Day Fighter
+  Scheme, Ocean Grey and Dark Green over Medium Sea Grey (its look (c)), the game's red spinner. No
+  ID marks and no theatre or unit marks; the marks described below are no longer built (their code
+  is kept outside the repo, `design/paint_jobs.md`).
 - **Paint: look b2** (picked from the paint pictures): the June-August 1944 set, the Sky band, the
   invasion stripes round the rear fuselage and the wings, **and the yellow outer leading edges**,
   in the game's white, its black {30, 30, 30} and the Typhoon's UK yellow {224, 176, 48}; the
@@ -133,6 +137,9 @@ The Typhoon Ib is step 9 of the same line. So the two read as different planes:
 - **No rocket upgrade proposed** (owner, #260).
 
 ## Colours (the period scheme, no national insignia)
+
+**Plain since #289** (owner, 2026-12-08): the model wears none of the marks below; they stay
+here as the record of what was researched and pictured.
 
 **The Day Fighter Scheme**, in which the Tempest V entered service in April 1944 [10] and which AP
 2656A (to October 1944) gives for "all normal day fighters" [14]: **Dark Green** (unshaded areas) and
