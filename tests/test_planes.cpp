@@ -276,7 +276,8 @@ TEST_CASE(
              // The UK's fighters of 1942-43, batch 1 (#247).
              {PlaneId::Typhoon1b, 32200.0f},
              {PlaneId::Spitfire9, 43400.0f},
-             {PlaneId::Mosquito6, 33000.0f}}) {
+             {PlaneId::Mosquito6, 33000.0f},
+             {PlaneId::Tempest5, 34000.0f}}) {
         const std::string key(plane_type(id).id);
         CAPTURE(key);
         CHECK(plane_type(id).ceiling_ft == doctest::Approx(feet));
@@ -306,11 +307,12 @@ TEST_CASE("Climbing 30,000 ft takes about two minutes in a fighter, longer in a 
           // The UK's (#246).
           PlaneId::Beaufighter1, PlaneId::Hurricane2c, PlaneId::Spitfire5b,
           // The UK's fighters of 1942-43, batch 1 (#247).
-          PlaneId::Typhoon1b, PlaneId::Spitfire9, PlaneId::Mosquito6}) {
+          PlaneId::Typhoon1b, PlaneId::Spitfire9, PlaneId::Mosquito6, PlaneId::Tempest5}) {
         const float s = climb_seconds(rules.planes[static_cast<std::size_t>(id)]);
         CAPTURE(static_cast<int>(id));
         CAPTURE(s);
-        CHECK(s > 70.0f);
+        // The Tempest V's 4,380 ft/min, the best climb in the game, takes about 65 s (#247).
+        CHECK(s > 60.0f);
         CHECK(s < 170.0f);
     }
     // The Ju 87D, an attack plane at its real 1,500 ft/min, takes longer than the fighters and
@@ -343,7 +345,7 @@ TEST_CASE("Stalled with no power, every plane falls, picks up speed and recovers
           PlaneId::F4F4, PlaneId::P38F, PlaneId::Beaufighter1, PlaneId::Hurricane2c,
           PlaneId::Spitfire5b,
           // The UK's fighters of 1942-43, batch 1 (#247).
-          PlaneId::Typhoon1b, PlaneId::Spitfire9, PlaneId::Mosquito6}) {
+          PlaneId::Typhoon1b, PlaneId::Spitfire9, PlaneId::Mosquito6, PlaneId::Tempest5}) {
         for (const bool dead : {true, false}) { // engine off, or throttled right back
             CAPTURE(static_cast<int>(id));
             CAPTURE(dead);
@@ -1497,8 +1499,8 @@ TEST_CASE("Every plane with its engines out on its wings loses an engine with a 
     CHECK(twins == 10);
 }
 
-TEST_CASE("The Typhoon Ib, Spitfire IX and Mosquito FB.VI carry the owner's approved figures "
-          "(#247)") {
+TEST_CASE("The Typhoon Ib, Spitfire IX, Mosquito FB.VI and Tempest V carry the owner's approved "
+          "figures (#247)") {
     struct Approved {
         PlaneId id;
         const char* key;
@@ -1595,6 +1597,30 @@ TEST_CASE("The Typhoon Ib, Spitfire IX and Mosquito FB.VI carry the owner's appr
                                        {4, 0, 4},
                                        500.0f,
                                        2,
+                                       false},
+                              // The Tempest V Series 1 as A&AEE tried JN731 (V1, H4), batch 2.
+                              Approved{PlaneId::Tempest5,
+                                       "tempest5",
+                                       "Hawker Tempest V",
+                                       "Tempest V",
+                                       ModelId::Tempest5,
+                                       1944,
+                                       432.0f,
+                                       4380.0f,
+                                       75.0f,
+                                       21.0f,
+                                       2.2f,
+                                       34000.0f,
+                                       1,
+                                       1.0f,
+                                       {40.0f, 40.0f, 60.0f, 30.0f},
+                                       {{{Calibre::Cannon20, 650.0f, 150, -6.3f, kFixed, 1},
+                                         {Calibre::Cannon20, 650.0f, 150, 6.3f, kFixed, 1},
+                                         {Calibre::Cannon20, 650.0f, 140, -7.0f, kFixed, 1},
+                                         {Calibre::Cannon20, 650.0f, 140, 7.0f, kFixed, 1}}},
+                                       {0, 0, 4},
+                                       0.0f,
+                                       0,
                                        false}}) {
         const PlaneType& t = plane_type(a.id);
         CAPTURE(a.key);
@@ -1664,11 +1690,12 @@ TEST_CASE("The Typhoon Ib, Spitfire IX and Mosquito FB.VI carry the owner's appr
         CHECK(line_step(a.id) == -1);
     }
     // The design's game values: the Typhoon Ib 253 u/s and a 640 s tank, the Spitfire IX 258 u/s
-    // and 427 s, the Mosquito FB.VI 242 u/s and 1,147 s.
+    // and 427 s, the Mosquito FB.VI 242 u/s and 1,147 s, the Tempest V 277 u/s and 587 s.
     const Rules rules;
     for (const auto& [id, top, tank] : {std::tuple{PlaneId::Typhoon1b, 253.0f, 640.0f},
                                         std::tuple{PlaneId::Spitfire9, 258.0f, 427.0f},
-                                        std::tuple{PlaneId::Mosquito6, 242.0f, 1147.0f}}) {
+                                        std::tuple{PlaneId::Mosquito6, 242.0f, 1147.0f},
+                                        std::tuple{PlaneId::Tempest5, 277.0f, 587.0f}}) {
         const FlightParams& f = rules.planes[static_cast<std::size_t>(id)].flight;
         CHECK(f.max_level_u_s == doctest::Approx(top).epsilon(0.005));
         CHECK(f.tank_s == doctest::Approx(tank).epsilon(0.005));

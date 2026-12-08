@@ -59,7 +59,7 @@
 //                     p40e, f4f4, p38f (US), ar65, he51b, bf109b, bf109e3, bf110c, bf109f4,
 //                     fw190a3, ju87d (Germany), fury1, gauntlet2, gladiator1, hurricane1,
 //                     spitfire1, beaufighter1, hurricane2c, spitfire5b, typhoon1b, spitfire9,
-//                     mosquito6 (UK)
+//                     mosquito6, tempest5 (UK)
 //     --version       print the version and exit
 //
 // Keys (design/flight.md, Controls; rebindable in the menu): Left/Right turn, Up dive, Down climb,
@@ -454,7 +454,7 @@ int parse_options(int argc, char** argv, Options& out) {
                                      "ar65, he51b, bf109b, bf109e3, bf110c, bf109f4, fw190a3, "
                                      "ju87d, fury1, gauntlet2, gladiator1, hurricane1, "
                                      "spitfire1, beaufighter1, hurricane2c, spitfire5b, "
-                                     "typhoon1b, spitfire9 or mosquito6\n");
+                                     "typhoon1b, spitfire9, mosquito6 or tempest5\n");
                 return 2;
             }
         } else if (std::strcmp(argv[i], "--auto-target") == 0 && has_value) {

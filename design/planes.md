@@ -557,6 +557,39 @@ Their game values (from the scale):
 - **Armour** (owner, 2026-12-07): every plane buys its armour, so none of the three has factory
   armour.
 
+### The UK's fighters of 1943-45, batch 2: the Tempest V (#247)
+
+The owner approved it on 2026-12-07 (every Proposed figure in `design/planes/tempest5.md`, and the
+picks below); its research, sources and reference drawing are there. It joins the UK's line as step
+12, the last, when the main session switches the lines on.
+
+| | Hawker Tempest V (`tempest5`) |
+|---|---|
+| Nation, line step | UK, 12 (a fighter) |
+| Which, year | the Series 1 of spring and summer 1944 with its long-barrelled Hispano Mk IIs, as A&AEE tried JN731 (Sabre IIA, +9 lb) (V1); 1944 |
+| Top speed | 432 mph |
+| Climb | 4,380 ft/min, the best in the game |
+| Ceiling | 34,000 ft (H4) |
+| Stall | 75 mph, flaps and wheels down (the pilot's notes) |
+| Full circle (real) | 21 s (est.) |
+| Endurance | 2.2 h (est., 132 gal) |
+| Guns | 4 × 20 mm Hispano Mk II in the wings, 150 rounds a gun inner and 140 outer (AFDU), 650 rounds/min (est.) |
+| Bombs as built | none |
+| Hit size | 1.0 (X1) |
+| Armour | none from the factory (the owner's rule: every plane buys its armour) |
+
+Its game values: 277 u/s top speed, 27.9 u/s best climb, 48 u/s stall, 76°/s at its best turn
+speed, a 587 s tank at full throttle. Its guns one an entry, at ±6.3 u (inner) and ±7.0 u (outer).
+**The model,** at exactly 1.3 ft per u: 31.5 × 25.9 u, 7.5 u from the radiator to the fin top, two
+sprite cells wide; the Day Fighter Scheme with the game's red spinner, no national insignia.
+**Its ID marks** (owner, 2026-12-07, look b2 of `out/agents/plane/paint-tempest5.png`): its
+June-August 1944 set (IWM CH 14095): the Sky {187, 201, 165} band, 18 in, immediately ahead of the
+tailplane (y -6.42 to -7.57); five 18 in invasion stripes, white, black, white, black, white, round
+the rear fuselage ahead of it (y -0.64 to -6.42) and round each wing, upper and lower surfaces, from
+6 in inboard of where the roundel was (x 2.85 to 8.62); and the yellow strip on the outer leading
+edges, outer cannon to tip (x 7.2 to 15.6), over the stripes. The game's white {236, 236, 232}, black
+{30, 30, 30} (est.) and UK yellow {224, 176, 48} (est., the Typhoon's).
+
 ### Damage (`flight.md`, Damage, per plane)
 
 - **Fighters:** engine 40, each wing 40, fuselage 60, tail 30 HP (enemies'
@@ -800,6 +833,7 @@ figures are the doc's too; in the other rows they are this file's list (Sources,
 | Hawker Typhoon Ib (`typhoon1b`) | **32,200** (A&AEE's estimate on R.7700, approved 2026-12-07) | 33,000 ft at maximum weight [3]; 34,500 ft at the combat rating [2]; 31,800 ft [6] | `planes/typhoon1b.md` [1] |
 | Supermarine Spitfire IX (`spitfire9`) | **43,400** (BF274 at the combat rating, approved 2026-12-07, S2) | 42,100 ft at the normal climb rating [1]; 43,000 ft [2][3] | `planes/spitfire9.md` [1] |
 | de Havilland Mosquito FB.VI (`mosquito6`) | **33,000** (approved 2026-12-07, Q1) | 29,800 ft estimated on HJ679 with drop tanks [1]; 33,300 ft [11] | `planes/mosquito6.md` [14] |
+| Hawker Tempest V (`tempest5`) | **34,000** (A&AEE on JN731, approved 2026-12-07, H4) | 35,000 ft at maximum weight, 36,000 ft at mean [4]; 36,500 ft [1] | `planes/tempest5.md` [3] |
 | Keystone B-6A (`b6a`) | **14,100** | none found | [23], [24] |
 | Martin B-10B (`b10b`) | **24,200** | none found | [5] (from Swanborough and Bowers), [6] (HistoryOfWar) |
 | Dornier Do 23G (`do23g`) | **13,800** (4,200 m) | none found | [25] (from Green; Donald), [26] |

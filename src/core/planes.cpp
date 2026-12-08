@@ -1028,6 +1028,41 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      1.4f,
      0.0f,
      33000.0f}, // its service ceiling, ft
+    // The UK's fighters of 1943-45, batch 2 (#247, design/planes/tempest5.md, owner 2026-12-07).
+    // Hawker Tempest V, UK fighter, 1944, the Series 1 as A&AEE tried JN731 (Sabre IIA, +9 lb):
+    // four long-barrelled 20 mm Hispano Mk IIs in the wings, one an entry, 150 rounds each inner
+    // and
+    // 140 outer (AFDU's operational load); no bombs as built; flaps from the factory. A fighter's
+    // hit
+    // size and HP (X1).
+    {"tempest5",
+     "Hawker Tempest V",
+     Nation::UK,
+     Role::Fighter,
+     1944,
+     432.0f,
+     4380.0f,
+     75.0f, // the pilot's notes, flaps and wheels down
+     21.0f, // est.
+     2.2f,  // est.: 132 gal on the range table's sortie
+     60.0f,
+     1,
+     {{{Calibre::Cannon20, 650.0f, 150, -6.3f, Mount::Fixed, 1},
+       {Calibre::Cannon20, 650.0f, 150, 6.3f, Mount::Fixed, 1},
+       {Calibre::Cannon20, 650.0f, 140, -7.0f, Mount::Fixed, 1},
+       {Calibre::Cannon20, 650.0f, 140, 7.0f, Mount::Fixed, 1}}},
+     4,
+     0.0f,
+     0,
+     40.0f,
+     40.0f,
+     60.0f,
+     30.0f,
+     ModelId::Tempest5,
+     0.0f,
+     1.0f,
+     0.0f,
+     34000.0f}, // its service ceiling, ft (A&AEE, JN731, H4)
 }};
 
 // The lines (design/aircraft_roster.md), in order of the year each plane entered service.

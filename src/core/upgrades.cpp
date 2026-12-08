@@ -348,6 +348,7 @@ void fit_guns(PlaneType& t, PlaneId plane) noexcept {
     case PlaneId::Typhoon1b:
     case PlaneId::Spitfire9:
     case PlaneId::Mosquito6:
+    case PlaneId::Tempest5:
         break;
     case PlaneId::B10B:
     case PlaneId::He111B2:
@@ -440,6 +441,7 @@ void fit_bombs(PlaneType& t, PlaneId plane) noexcept {
     case PlaneId::Typhoon1b:
     case PlaneId::Spitfire9:
     case PlaneId::Mosquito6:
+    case PlaneId::Tempest5:
         break;
     case PlaneId::B10B:
     case PlaneId::He111B2:

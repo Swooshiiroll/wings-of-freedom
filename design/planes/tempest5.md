@@ -10,6 +10,22 @@ The reference drawing (not committed, `wof-plane.md`): `../WingsOfFreedom-refere
 uses `--views-scale 20 --views-half 17`). Beside it, `check-source.png` lays the traced 3-view
 (magenta) over the reference.
 
+## Approved (2026-12-07, #247)
+
+The owner approved every Proposed figure below and the reference drawing, with these picks:
+
+- **V1:** the Series 1 of spring and summer 1944, with the long Hispano Mk II barrels.
+- **Performance:** 432 mph, climb 4,380 ft/min, stall 75 mph, full circle 21 s, endurance 2.2 h.
+- **H4:** the ceiling 34,000 ft.
+- **Guns:** 4 × 20 mm, 150 rounds a gun inner and 140 outer; `side_u` ±6.3 and ±7.0.
+- **X1:** `size` 1.0. No bombs as built. Year 1944.
+- **Armour:** **none from the factory** (the owner's rule: every plane buys its armour), so the
+  Armour row below is not Factory; its fit comes with the new fitting system (#280).
+- **Paint: look b2** (picked from the paint pictures): the June-August 1944 set, the Sky band, the
+  invasion stripes round the rear fuselage and the wings, **and the yellow outer leading edges**,
+  in the game's white, its black {30, 30, 30} and the Typhoon's UK yellow {224, 176, 48}; the
+  game's red spinner, not the period's Sky; no national insignia (`planes.md`, the Tempest V).
+
 ## The owner's decisions so far (2026-12-05, #247)
 
 - **Paint:** period colours, and the owner picks at model time from three looks: **(a)** the UK's

@@ -146,17 +146,24 @@ struct Block {
 [[nodiscard]] std::vector<Block> spitfire9_model();
 [[nodiscard]] std::vector<Block> mosquito6_model();
 
+// The UK's fighters of 1943-45, batch 2 (#247): the Hawker Tempest V Series 1, built from its
+// reference drawing at 1.3 ft per u (design/planes/tempest5.md) in the Day Fighter Scheme, with its
+// June-August 1944 ID marks (the Sky band, invasion stripes on the fuselage and wings, yellow outer
+// leading edges) and no national insignia.
+[[nodiscard]] std::vector<Block> tempest5_model();
+
 // A model's sprite cell, in fighter cells: bombers need twice the width, and so do the F-22, the
-// Hurricanes, the Bf 110C, the Ju 87D, the P-38F, the Beaufighter, the Typhoon and the Mosquito at
-// their true sizes (the Hurricane's rounded wingtips reach 16.1 u from its middle, past what a
-// fighter's cell holds at the smallest sizes, a quarter and 3/8; the Ju 87D's 17.4 u, the Bf
-// 110C's 20.5 u, the P-38F's 20 u, the Typhoon's 16.0 u and the Mosquito's 20.8 u).
+// Hurricanes, the Bf 110C, the Ju 87D, the P-38F, the Beaufighter, the Typhoon, the Mosquito and
+// the Tempest at their true sizes (the Hurricane's rounded wingtips reach 16.1 u from its middle,
+// past what a fighter's cell holds at the smallest sizes, a quarter and 3/8; the Ju 87D's 17.4 u,
+// the Bf 110C's 20.5 u, the P-38F's 20 u, the Typhoon's 16.0 u, the Mosquito's 20.8 u and the
+// Tempest's 15.8 u).
 [[nodiscard]] constexpr int model_cells(ModelId id) noexcept {
     return id == ModelId::B6 || id == ModelId::Do23 || id == ModelId::B10 || id == ModelId::He111 ||
                    id == ModelId::Heyford || id == ModelId::Blenheim || id == ModelId::F22 ||
                    id == ModelId::Hurricane || id == ModelId::Bf110 || id == ModelId::Ju87 ||
                    id == ModelId::P38 || id == ModelId::Beaufighter || id == ModelId::Hurricane2c ||
-                   id == ModelId::Typhoon || id == ModelId::Mosquito
+                   id == ModelId::Typhoon || id == ModelId::Mosquito || id == ModelId::Tempest5
                ? 2
                : 1;
 }

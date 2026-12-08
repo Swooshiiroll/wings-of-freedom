@@ -21,7 +21,7 @@ constexpr int kCell = 48;
 constexpr float kOrigin = 24.0f;
 // The single-engined fighters (the twins, the Bf 110C, P-38F and Beaufighter, have their own
 // tests, below).
-constexpr std::array<ModelId, 22> kFighterModels{
+constexpr std::array<ModelId, 23> kFighterModels{
     ModelId::P26, ModelId::He51, ModelId::P12, ModelId::Ar65, ModelId::P36, ModelId::Bf109,
     ModelId::Fury, ModelId::Gauntlet, ModelId::Gladiator, ModelId::Hurricane, ModelId::Spitfire,
     // Germany's of 1939-42 (#246).
@@ -33,7 +33,9 @@ constexpr std::array<ModelId, 22> kFighterModels{
     // The UK's (#246).
     ModelId::Hurricane2c, ModelId::Spitfire5b,
     // The UK's of 1942-43, batch 1 (#247): the Typhoon Ib and Spitfire IX.
-    ModelId::Typhoon, ModelId::Spitfire9};
+    ModelId::Typhoon, ModelId::Spitfire9,
+    // Batch 2 (#247): the Tempest V.
+    ModelId::Tempest5};
 
 struct Centre {
     float x = 0.0f;
@@ -2608,7 +2610,8 @@ namespace {
 // The UK's fighters of 1942-43, batch 1 (#247): the Typhoon Ib, the Spitfire IX and the Mosquito
 // FB.VI twin, in the Day Fighter Scheme with no ID marks yet (the owner picks them from the paint
 // pictures).
-constexpr std::array<ModelId, 3> kUk1942{ModelId::Typhoon, ModelId::Spitfire9, ModelId::Mosquito};
+constexpr std::array<ModelId, 4> kUk1942{ModelId::Typhoon, ModelId::Spitfire9, ModelId::Mosquito,
+                                         ModelId::Tempest5};
 } // namespace
 
 TEST_CASE("The Typhoon Ib, Spitfire IX and Mosquito FB.VI are their real size at 1.3 ft per u") {
@@ -2623,7 +2626,9 @@ TEST_CASE("The Typhoon Ib, Spitfire IX and Mosquito FB.VI are their real size at
     for (const Real& real :
          {Real{ModelId::Typhoon, 41.0f + 7.0f / 12.0f, 31.0f + 10.0f / 12.0f, 6.72f},
           Real{ModelId::Spitfire9, 36.0f + 10.0f / 12.0f, 31.0f + 0.5f / 12.0f, 6.26f},
-          Real{ModelId::Mosquito, 54.0f + 2.0f / 12.0f, 41.0f + 2.0f / 12.0f, 9.8f}}) {
+          Real{ModelId::Mosquito, 54.0f + 2.0f / 12.0f, 41.0f + 2.0f / 12.0f, 9.8f},
+          // The Tempest V (batch 2), from its radiator to its fin top.
+          Real{ModelId::Tempest5, 41.0f, 33.0f + 8.0f / 12.0f, 7.54f}}) {
         CAPTURE(static_cast<int>(real.id));
         const Reach r = reach_of(plane_model(real.id));
         CHECK(r.span * 2.0f * 1.3f == doctest::Approx(real.span_ft).epsilon(0.01));
@@ -2652,8 +2657,8 @@ bool p4_mark(Rgb8 c) {
 }
 } // namespace
 
-TEST_CASE("The Typhoon Ib, Spitfire IX and Mosquito FB.VI: Ocean Grey and Dark Green above, "
-          "Medium Sea Grey underneath, and each its own period ID marks") {
+TEST_CASE("The Typhoon Ib, Spitfire IX, Mosquito FB.VI and Tempest V: Ocean Grey and Dark Green "
+          "above, Medium Sea Grey underneath, and each its own period ID marks") {
     for (const ModelId id : kUk1942) {
         CAPTURE(static_cast<int>(id));
         const auto m = plane_model(id);
@@ -2684,12 +2689,12 @@ TEST_CASE("The Typhoon Ib, Spitfire IX and Mosquito FB.VI: Ocean Grey and Dark G
         }
         CHECK(coats >= 10);
         // Which marks: the Typhoon's 1943 set (Sky, yellow, black and white), the IX's Sky band,
-        // the Mosquito's invasion stripes (black and white).
+        // the Mosquito's invasion stripes (black and white), the Tempest's 1944 set (all four).
         const auto has = [&marks](Rgb8 c) {
             return std::any_of(marks.begin(), marks.end(), [c](Rgb8 k) { return k == c; });
         };
         CHECK(has(kSky) == (id != ModelId::Mosquito));
-        CHECK(has(kUkYellow) == (id == ModelId::Typhoon));
+        CHECK(has(kUkYellow) == (id == ModelId::Typhoon || id == ModelId::Tempest5));
         CHECK(has(kStripeBlack) == (id != ModelId::Spitfire9));
         CHECK(has(kUkWhite) == (id != ModelId::Spitfire9));
         // The coats, the camouflage's patches and the marks are paint, off the damage wireframe.
@@ -2793,10 +2798,12 @@ TEST_CASE("The Typhoon Ib's and Mosquito's stripes and bands sit where their res
     CHECK(wings(kUkWhite).second == doctest::Approx(8.9f + 5.0f * 1.538f));
     CHECK(wings(kStripeBlack).first == doctest::Approx(8.9f + 1.538f));
 }
-TEST_CASE("The Typhoon Ib's and Spitfire IX's cannon stand ahead of the leading edge, and hits "
-          "follow their models") {
+TEST_CASE("The Typhoon Ib's, Spitfire IX's and Tempest V's cannon stand ahead of the leading edge, "
+          "and hits follow their models") {
+    // The Tempest V's long Mk II barrels, each one block with its fairing, 0.78 and 0.9 u ahead.
     for (const auto& [id, barrels, ahead] :
-         {std::tuple{ModelId::Typhoon, 8, 1.7f}, std::tuple{ModelId::Spitfire9, 4, 1.5f}}) {
+         {std::tuple{ModelId::Typhoon, 8, 1.7f}, std::tuple{ModelId::Spitfire9, 4, 1.5f},
+          std::tuple{ModelId::Tempest5, 4, 0.8f}}) {
         CAPTURE(static_cast<int>(id));
         const auto m = plane_model(id);
         // The cannon: gun metal, the wings' (they go with them), standing ahead of the leading
@@ -2941,4 +2948,63 @@ TEST_CASE("The Mosquito's engines are out on its wings, both crew sit under the 
                 std::any_of(s.block.begin(), s.block.end(), [](auto block) { return block >= 0; }));
         }
     }
+}
+TEST_CASE("The Tempest V takes two cells and wears its June-August 1944 marks where they went") {
+    CHECK(model_cells(ModelId::Tempest5) == 2); // 15.8 u to a tip, past a fighter's cell
+    CHECK(wing_shape(ModelId::Tempest5).span == doctest::Approx(15.77f));
+    // The extents, on the right side, of a mark's blocks of one colour: x on the wings, y round
+    // the fuselage.
+    const auto m = plane_model(ModelId::Tempest5);
+    const auto extent = [&m](Rgb8 colour, bool wing, bool top) {
+        float lo = 100.0f;
+        float hi = -100.0f;
+        for (const Block& b : m) {
+            if (b.colour != colour || on_wing(b) != wing) {
+                continue;
+            }
+            const bool upper = b.corners[0].z > -1.3f; // the wing's mid-thickness there
+            if (wing && upper != top) {
+                continue;
+            }
+            for (const Vec3& c : b.corners) {
+                if (!wing || c.x > 0.0f) {
+                    lo = std::min(lo, wing ? c.x : c.y);
+                    hi = std::max(hi, wing ? c.x : c.y);
+                }
+            }
+        }
+        return std::pair{lo, hi};
+    };
+    // The Sky band, 18 in, immediately ahead of the tailplane (y -7.57); the five 18 in stripes
+    // ahead of it, white first and last.
+    CHECK(extent(kSky, false, true).first == doctest::Approx(-7.57f));
+    CHECK(extent(kSky, false, true).second == doctest::Approx(-6.42f));
+    CHECK(extent(kUkWhite, false, true).first == doctest::Approx(-6.42f));
+    CHECK(extent(kUkWhite, false, true).second == doctest::Approx(-6.42f + 5.0f * 1.154f));
+    CHECK(extent(kStripeBlack, false, true).second == doctest::Approx(-6.42f + 4.0f * 1.154f));
+    // Round each wing, top and bottom, from 2.85 to 8.62 u out; the yellow over the outer leading
+    // edge, outer cannon to tip.
+    for (const bool top : {true, false}) {
+        CAPTURE(top);
+        CHECK(extent(kUkWhite, true, top).first == doctest::Approx(2.85f));
+        CHECK(extent(kUkWhite, true, top).second == doctest::Approx(2.85f + 5.0f * 1.154f));
+        CHECK(extent(kStripeBlack, true, top).first == doctest::Approx(2.85f + 1.154f));
+    }
+    CHECK(extent(kUkYellow, true, true).first == doctest::Approx(7.2f));
+    CHECK(extent(kUkYellow, true, true).second == doctest::Approx(15.6f));
+    // Seen from above, the yellow shows over the stripes, and both show.
+    const int cell = kCell * model_cells(ModelId::Tempest5);
+    const float mid = static_cast<float>(cell) * 0.5f;
+    const Sprite above = render_model(m, Pose{}, cell, cell, mid, mid);
+    int yellow = 0;
+    int stripes = 0;
+    for (const auto block : above.block) {
+        if (block >= 0 && on_wing(m[static_cast<std::size_t>(block)])) {
+            const Rgb8 c = m[static_cast<std::size_t>(block)].colour;
+            yellow += c == kUkYellow ? 1 : 0;
+            stripes += c == kUkWhite || c == kStripeBlack ? 1 : 0;
+        }
+    }
+    CHECK(yellow > 0);
+    CHECK(stripes > 20);
 }
