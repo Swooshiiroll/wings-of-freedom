@@ -145,13 +145,19 @@ Part collision_part(const Body& b, const Body& other, const Rules& rules) noexce
     }
     // From well outside this plane on the other's side, in through its middle and out the far side:
     // the first of its hit zones the line touches is the part nearest the other plane. (The other's
-    // middle may already be over a wingtip, so the line starts beyond the widest plane.)
+    // middle may already be over a wingtip, so the line starts beyond the widest plane.) Its middle
+    // is the middle of its wings' chord, not the model's origin, which can lie behind the wing (the
+    // redone models keep their old origins, #183-#188): so a plane alongside meets the wing.
     constexpr float kOutside = 60.0f; // u: past any plane's half-span
     const float ux = dx / across;
     const float uy = dy / across;
+    const WingShape& wings = wing_shape(plane_type(b.type).model);
+    const float mid = 0.5f * (wings.back + wings.front);
+    const float cx = b.x + mid * std::sin(h);
+    const float cy = b.y + mid * std::cos(h);
     const std::optional<HitSpot> hit =
-        plane_touch(b, rules.weapon, b.x + ux * kOutside, b.y + uy * kOutside, b.x - ux * kOutside,
-                    b.y - uy * kOutside);
+        plane_touch(b, rules.weapon, cx + ux * kOutside, cy + uy * kOutside, cx - ux * kOutside,
+                    cy - uy * kOutside);
     if (!hit) {
         return Part::Fuselage; // a safety net: the line runs through its middle, so it can't miss
     }

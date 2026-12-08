@@ -981,11 +981,12 @@ TEST_CASE("A collision's nearest part: the nose ahead, the tail astern, the wing
     // engine; from the side, the wingtip comes first.
     const WingShape& wings = wing_shape(plane_type(PlaneId::Bf110C).model);
     Body front_right = twin_w.bodies[0];
-    // On the line from its middle through the leading edge at the engine (u at the engine's middle
-    // where v is the wing's front), three times out.
-    REQUIRE(wings.front > 0.0f);
+    // On the line from its middle (the middle of its wings' chord, where collision_part looks from)
+    // through the leading edge at the engine (u at the engine's middle), three times out.
+    const float mid = 0.5f * (wings.back + wings.front);
+    REQUIRE(wings.front > mid);
     front_right.x += (wings.engine_in + wings.engine_out) * 0.5f * 3.0f;
-    front_right.y += wings.front * 3.0f;
+    front_right.y += (wings.front - mid) * 3.0f;
     CHECK(collision_part(twin_w.bodies[0], front_right, r) == Part::Engine2);
     Body beside = twin_w.bodies[0];
     beside.x += 9.0f;
