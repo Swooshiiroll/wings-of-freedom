@@ -4,6 +4,8 @@
 
 #include <doctest/doctest.h>
 
+#include "core/dashboard.hpp"
+
 using namespace wof;
 
 namespace {
@@ -145,12 +147,14 @@ TEST_CASE("Training Options before flying leaves out your plane, and flies the r
     open_training(m, Nation::Germany);
     REQUIRE(m.page == MenuPage::Training);
     CHECK(m.preflight);
-    CHECK(menu_rows(m.page, false, true) == kTrainRows - 2);
-    CHECK(training_item(m, m.row) == kTrainFly);
+    CHECK(menu_rows(m.page, false, true) == kTrainRows - 3); // no "their nation" row
+    // From the hangar's Rules (#234) it opens on the first setting, enemy fighters, not on Fly.
+    CHECK(m.row == 0);
+    CHECK(training_item(m, m.row) == kTrainFighters);
+    m.row = training_line(m, kTrainFly);
     CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::StartTraining);
 
     open_training(m, Nation::Germany);
-    m.row = 0; // enemy fighters now comes first
     CHECK(training_item(m, m.row) == kTrainFighters);
     press(m, s, MenuInput::Left); // from off round to six
     CHECK(s.range.fighters == kRangeMaxFighters);
@@ -168,28 +172,21 @@ TEST_CASE("Mid-flight, Training Options changes everything and goes back to the 
     press(m, s, MenuInput::Select);
     REQUIRE(m.page == MenuPage::Training);
     CHECK_FALSE(m.preflight);
-    m.row = kTrainPlane; // from your hangar's first, the Ar 65E, on round the six
+    m.row = kTrainPlane; // from your hangar's first, the Ar 65E, on round every line
     CHECK(menu_input(m, MenuInput::Right, s) == MenuAction::SettingsChanged);
     CHECK(s.range.plane == static_cast<int>(PlaneId::He51B));
-    press(m, s, MenuInput::Left, 4);
+    press(m, s, MenuInput::Left, 13); // back past the Ar 65E to the US line's first
     CHECK(s.range.plane == static_cast<int>(PlaneId::P12E));
-    m.row = kTrainStyle;
+    m.row = training_line(m, kTrainStyle);
     press(m, s, MenuInput::Right);
     CHECK(s.range.style == 0);
-    m.row = kTrainDamage;
+    m.row = training_line(m, kTrainDamage);
     press(m, s, MenuInput::Select);
     CHECK(s.range.damage);
     m.row = kTrainUpgrades;
-    press(m, s, MenuInput::Select);
-    REQUIRE(m.page == MenuPage::Upgrades);
-    m.row = static_cast<int>(Upgrade::Sight);
-    press(m, s, MenuInput::Select);
-    CHECK(has_upgrade(s.range.upgrades, Upgrade::Sight));
-    press(m, s, MenuInput::Right);
-    CHECK_FALSE(has_upgrade(s.range.upgrades, Upgrade::Sight));
-    press(m, s, MenuInput::Back);
+    CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::Fit); // the fitting screen (#262)
     CHECK(m.page == MenuPage::Training);
-    m.row = kTrainFly;
+    m.row = training_line(m, kTrainFly);
     CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::Resume);
 }
 
@@ -229,12 +226,16 @@ TEST_CASE("The options opened from the title close back to it") {
     CHECK(m.page == MenuPage::Pause);
 }
 
-TEST_CASE("Both training pages fit the view") {
-    for (const MenuPage page : {MenuPage::Training, MenuPage::Upgrades}) {
-        const MenuLayout l = menu_layout(page, 480, 270);
-        CHECK(l.y - 20.0f >= 0.0f);
-        CHECK(l.y + static_cast<float>(menu_rows(page)) * l.row_h + 18.0f <= 270.0f);
-    }
+TEST_CASE("Training Options fits the view") {
+    const MenuLayout l = menu_layout(MenuPage::Training, 480, 270);
+    CHECK(l.y - 20.0f >= 0.0f);
+    CHECK(l.y + static_cast<float>(menu_rows(MenuPage::Training)) * l.row_h + 18.0f <= 270.0f);
+    // With "their nation", the longest: its whole panel (28 above the rows, 24 below).
+    const MenuLayout full = menu_layout(MenuPage::Training, 480, 270, true, false, true);
+    const int rows = menu_rows(MenuPage::Training, true, false, true);
+    CHECK(rows == kTrainRows);
+    CHECK(full.y - 28.0f >= 0.0f);
+    CHECK(full.y + static_cast<float>(rows) * full.row_h + 24.0f <= 270.0f);
 }
 
 TEST_CASE("The mouse: pointing highlights a row and key column, clicking selects it") {
@@ -335,4 +336,155 @@ TEST_CASE("Options, Display: zoom, fullscreen, units, frame rate, VSync, needle 
     press(m, s, MenuInput::Back);
     CHECK(m.page == MenuPage::Options);
     CHECK(m.row == kOptionsDisplay);
+}
+
+TEST_CASE("Esc pauses only while flying: never on the death screen or after the run (#234)") {
+    Body b;
+    b.outcome = Outcome::Flying;
+    CHECK(can_pause(b));
+    b.damage.going_down = true; // shot down and falling: the death screen is up
+    CHECK_FALSE(can_pause(b));
+    b.damage.going_down = false;
+    for (const Outcome ended : {Outcome::Crashed, Outcome::LeftArea, Outcome::ReturnedHome,
+                                Outcome::ShotDown, Outcome::PilotKilled}) {
+        b.outcome = ended;
+        CHECK_FALSE(can_pause(b));
+    }
+}
+
+TEST_CASE("The end menu: its rows, with Hangar only when the run came from the plane screen") {
+    Settings s;
+    Menu m;
+    open_end(m, true);
+    CHECK(m.page == MenuPage::End);
+    CHECK(m.row == 0); // Fly again, highlighted as it comes up
+    CHECK(menu_rows(m) == 5);
+    CHECK(end_item(true, 0) == EndItem::FlyAgain);
+    CHECK(end_item(true, 1) == EndItem::Hangar);
+    CHECK(end_item(true, 2) == EndItem::Options);
+    CHECK(end_item(true, 3) == EndItem::MainMenu);
+    CHECK(end_item(true, 4) == EndItem::Quit);
+    m.training = true; // training's has the same rows
+    CHECK(menu_rows(m) == 5);
+
+    open_end(m, false); // a developer's --plane run: no hangar to go back to
+    CHECK(menu_rows(m) == 4);
+    CHECK(end_item(false, 0) == EndItem::FlyAgain);
+    CHECK(end_item(false, 1) == EndItem::Options);
+    CHECK(end_item(false, 2) == EndItem::MainMenu);
+    CHECK(end_item(false, 3) == EndItem::Quit);
+    CHECK(end_row(false, EndItem::Quit) == 3);
+    // Down wraps round the four.
+    for (int i = 0; i < 4; ++i) {
+        (void)menu_input(m, MenuInput::Down, s);
+    }
+    CHECK(m.row == 0);
+}
+
+TEST_CASE("The end menu's rows: fly again, the hangar, main menu and quit act at once") {
+    Settings s;
+    for (const bool training : {false, true}) {
+        Menu m;
+        m.training = training;
+        open_end(m, true);
+        CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::Restart);
+        CHECK(m.page == MenuPage::Closed);
+
+        open_end(m, true);
+        m.row = end_row(true, EndItem::Hangar);
+        CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::Hangar);
+        CHECK(m.page == MenuPage::Closed);
+
+        // No "press again" as the pause page asks in a campaign: the run is already over.
+        open_end(m, true);
+        m.row = end_row(true, EndItem::MainMenu);
+        CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::MainMenu);
+        CHECK(m.page == MenuPage::Closed);
+
+        open_end(m, true);
+        m.row = end_row(true, EndItem::Quit);
+        CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::Quit);
+
+        // The mouse too.
+        open_end(m, true);
+        CHECK(menu_click(m, end_row(true, EndItem::FlyAgain), 0, s) == MenuAction::Restart);
+    }
+}
+
+TEST_CASE("Esc, Left and Right do nothing on the end menu: it is the end screen (#234)") {
+    Settings s;
+    Menu m;
+    open_end(m, true);
+    m.row = 2;
+    for (const MenuInput in : {MenuInput::Back, MenuInput::Left, MenuInput::Right}) {
+        CHECK(menu_input(m, in, s) == MenuAction::None);
+        CHECK(m.page == MenuPage::End);
+        CHECK(m.row == 2);
+    }
+    // A key press while not capturing a binding does nothing either.
+    CHECK(menu_key(m, kScanEscape, s) == MenuAction::None);
+    CHECK(m.page == MenuPage::End);
+}
+
+TEST_CASE("Options from the end menu come back to it, by Back or Esc, through Display too") {
+    Settings s;
+    for (const bool hangar : {true, false}) {
+        Menu m;
+        open_end(m, hangar);
+        m.row = end_row(hangar, EndItem::Options);
+        CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::None);
+        CHECK(m.page == MenuPage::Options);
+        CHECK(menu_input(m, MenuInput::Back, s) == MenuAction::None); // Esc
+        CHECK(m.page == MenuPage::End);
+        CHECK(m.row == end_row(hangar, EndItem::Options));
+
+        (void)menu_input(m, MenuInput::Select, s);
+        m.row = kOptionsDisplay;
+        (void)menu_input(m, MenuInput::Select, s);
+        CHECK(m.page == MenuPage::Display);
+        (void)menu_input(m, MenuInput::Back, s);
+        CHECK(m.page == MenuPage::Options);
+        m.row = kOptionsBack; // the Back row
+        CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::None);
+        CHECK(m.page == MenuPage::End);
+        CHECK(menu_rows(m) == (hangar ? 5 : 4));
+    }
+    // Pausing a later run: Options go back to the pause page again.
+    Menu m;
+    open_end(m, true);
+    (void)menu_input(m, MenuInput::Select, s); // fly again
+    open_menu(m);
+    m.row = kPauseOptions;
+    (void)menu_input(m, MenuInput::Select, s);
+    (void)menu_input(m, MenuInput::Back, s);
+    CHECK(m.page == MenuPage::Pause);
+}
+
+TEST_CASE("The end menu sits under the summary, above the dashboard, and the mouse finds it") {
+    Settings s;
+    for (const bool hangar : {true, false}) {
+        Menu m;
+        open_end(m, hangar);
+        const MenuLayout l = menu_layout(m, 480, 270);
+        const int rows = menu_rows(m);
+        const float play_h = 270.0f - static_cast<float>(kPanelH);
+        // The panel, 6 px round the rows, ends inside the play area.
+        CHECK(end_menu_top(m, 270) == doctest::Approx(l.y - 6.0f));
+        CHECK(l.y + static_cast<float>(rows) * l.row_h + 6.0f <= play_h);
+        // Room above it for the longest summary (ten lines, 108 px) and its 4 px gap.
+        CHECK(end_menu_top(m, 270) - 4.0f >= 108.0f + 2.0f);
+        // As wide as the summary (340 px) with its panel, centred.
+        CHECK(l.w + 16.0f == doctest::Approx(340.0f));
+        CHECK(l.x == doctest::Approx((480.0f - l.w) * 0.5f));
+
+        const MenuHit last =
+            menu_hit(m, 480, 270, l.x + 10.0f, l.y + l.row_h * (static_cast<float>(rows) - 0.5f));
+        CHECK(last.row == rows - 1);
+        CHECK(menu_hit(m, 480, 270, l.x + 10.0f, l.y + l.row_h * static_cast<float>(rows)).row ==
+              -1);
+        CHECK(menu_hit(m, 480, 270, l.x - 2.0f, l.y + 1.0f).row == -1);
+        menu_hover(m, last.row, 0);
+        CHECK(m.row == rows - 1);
+        CHECK(menu_click(m, last.row, 0, s) == MenuAction::Quit);
+    }
 }

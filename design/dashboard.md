@@ -13,6 +13,7 @@ Every era of aircraft gets its own panel style and its own set of instruments (o
 |---|---|---|
 | US | olive drab, brass-rimmed black dials | mph, feet, thousands of ft/min |
 | Germany | the same art with German dial numbers; the rifle guns labelled 7.9 | km/h, metres, m/s |
+| UK (#250) | the same art as the US; the rifle guns labelled .303 | mph, feet, thousands of ft/min |
 
 A plane's gauges always read its nation's units. The **Units** setting only changes the enemy
 arrows, wave banners and other text: **Nation** (default), **Imperial** or **Metric**.
@@ -24,7 +25,7 @@ per world pixel, in the owner's layout. One design for both nations, whose Germa
 are separate parts.
 
 ```
- [clock]   STL  ENG  FUEL   [ .30 0500 ]                         (climb) (pitch)  [        ]
+ [clock]   STL  ENG  FUEL   [ .30 00500 ]                        (climb) (pitch)  [        ]
            EDGE DWN  BLST                  (AIRSPD)(TARGET)(ALTIM)                [ damage ]
  [compass]  (oil)  (fuel)   [BOMBS ......]         (rpm)           (turnbank)     [  PILOT ]
  [____________________________________ message strip ___________________________________]
@@ -50,7 +51,7 @@ are separate parts.
 | Instrument | Shows |
 |---|---|
 | Airspeed | 0-600 mph, or 0-1,000 km/h. A red arc up to the stall speed and amber for the 10 mph above it; both move up in turns |
-| Altimeter | long needle: hundreds (once round per 1,000); short needle: thousands (once round at 30,000 ft or 10,000 m) |
+| Altimeter | a three-pointer (owner, 2026-12-05, #259): long needle hundreds (once round per 1,000), short needle thousands (once round per 10,000), a small third needle tens of thousands (once round per 100,000), thin with a triangle tip; feet, or metres in metric. The metric face already read 0-9; the imperial face, a 0-30 dial in thousands of feet, is redrawn 0-9 like it (owner, 2026-12-05: "Agent redraws it 0-9"; `tools/dashboard-art/altimeter.ps1`, a layer to add to the PSD before its next reconvert). (Until #259 the short needle went once round at 30,000 ft or 10,000 m, so above that height it started round again.) |
 | Compass | a card turning under the top mark: north (the enemy), south (home) |
 | Turn-and-bank | needle: turn rate (full at 120°/s); ball: centred, thrown off in a stall or a spin |
 | Climb | what the altimeter is doing (owner). Zero at 9 o'clock; tight near zero, wide at the ends, where it stops (160,000 ft/min or 800 m/s), as dives are very fast |
@@ -60,7 +61,7 @@ are separate parts.
 | Oil pressure | falls with engine damage, flutters when critical; a needle per engine |
 | Runway timer | the dial opposite the tachometer, the same size: how long the runway stays closed (`base.md`), with a lamp between the two, a 15x6 bar like the six status lamps (owner, 2026-12-02; it began as a round 8 px bulb, then 12 px): green open, yellow closed with an SOS to call, red closed with it used, and the word SOS under it, the lamp three pixels higher than first drawn (owner, 2026-12-02) |
 | Clock | main hands: the computer's time of day; inner dial: time since the run started (owner) |
-| Ammunition | drum counters per gun type (owner) |
+| Ammunition | drum counters per gun type (owner): five drums each, up to 99,999 rounds (owner, 2026-12-05: they were four, and the Beaufighter's .303s carry 12,000 with both ammo boxes), each digit in its own box, starting at the layout's drum and fitting the box as laid out |
 | Bombs | a lamp per bomb still on the rack |
 | Lamps | six flat bars, 15x6 pixels with the corners cut and a brass rim (owner, 2026-12-01: first 15x5), each with its label: STL (stalled; flashing from 10 mph above the stall speed), ENG (an engine stopped), FUEL (below 20%, where the fuel gauge's red mark ends, steady; **blinking for a fuel leak**, see below), EDGE (near or past the battle area's edge), DWN (going down), BLST (your own bomb caught you) |
 | Damage | a top-view wireframe of your plane, from its model: parts shading with what's left of them from green through yellow and orange to red (owner, 2026-11-29), destroyed parts turned grey, the body filled with the fuselage's colour; a PILOT light shows your wounds |
@@ -184,11 +185,15 @@ star-shaped impacts, angular shards, jagged torn metal.
   50% damage (owner, 2026-11-30). The pre-war gauges, compass card and clock are physical dials
   and never go black (owner, 2026-12-02: they used to cut out from level 2). The bomb lamps blink
   instead, from the first level, and the jet's glass screens cut out from the second. A cracked
-  **ammunition counter** freezes some of its four drums rather than blinking as a whole (owner,
+  **ammunition counter** freezes some of its five drums rather than blinking as a whole (owner,
   2026-12-02: "some numbers stay fixed on the number it was at before it was damaged and never
   change"): when it cracks, one drum, picked at random each run, sticks on the digit it showed
   and never changes again until you're mended; a worse crack freezes a second and a third, never
-  all four, and the others keep counting. Whole gauges always read true.
+  all five, and the others keep counting. **Only a drum showing a digit freezes** (owner,
+  2026-12-05), never one showing a leading zero (under 10,000 rounds the first drum, under 1,000
+  the first two, and so on; a count of 0 shows one digit), so every crack visibly sticks a
+  number; a count with fewer such drums than the crack wants freezes all it has. Each calibre's
+  counter picks from its own count's drums. Whole gauges always read true.
 - The targeting dial can crack too. The brackets and auto-targeting carry on as before.
 - A new run, and a mend (training's F7), clear the marks.
 

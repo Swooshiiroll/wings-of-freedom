@@ -36,10 +36,10 @@ struct EdgeParams {
     friend constexpr bool operator==(const EdgeParams&, const EdgeParams&) = default;
 };
 
-// A plane with upgrades: a type and what's fitted to it (design/aircraft_tree.md).
+// A fitted plane: a type and what's on each of its parts (design/hangar_parts.md).
 struct Fit {
     PlaneId type = PlaneId::P12E;
-    UpgradeSet upgrades = 0;
+    Outfit outfit{};
 
     friend constexpr bool operator==(const Fit&, const Fit&) = default;
 };
@@ -72,24 +72,25 @@ struct Rules {
     HeightRule height_rule = HeightRule::Forgiving;
     HeightRule enemy_height_rule = HeightRule::Forgiving;
     bool player_collisions = true; // off: nothing collides with a player's plane in mid-air
-    std::vector<PlaneRules> planes = derive_roster(flight, damage, scale);
+    std::vector<PlaneRules> planes =
+        with_factory_fits(derive_roster(flight, damage, scale), upgrade);
     // The same planes as enemies fly them: weaker engines.
     std::vector<PlaneRules> enemy_planes = weaken_engines(planes, damage.enemy_engine_share);
     std::vector<Fit> fits;
     std::vector<PlaneRules> fitted;
 
     void rederive() {
-        planes = derive_roster(flight, damage, scale);
+        planes = with_factory_fits(derive_roster(flight, damage, scale), upgrade);
         enemy_planes = weaken_engines(planes, damage.enemy_engine_share);
         fitted.clear();
         for (const Fit& f : fits) {
-            fitted.push_back(fit_plane(f.type, f.upgrades, flight, damage, scale, upgrade));
+            fitted.push_back(fit_plane(f.type, f.outfit, flight, damage, scale, upgrade));
         }
     }
     // Adds a fitted plane; returns the index bodies fly it by.
     int add_fit(const Fit& f) {
         fits.push_back(f);
-        fitted.push_back(fit_plane(f.type, f.upgrades, flight, damage, scale, upgrade));
+        fitted.push_back(fit_plane(f.type, f.outfit, flight, damage, scale, upgrade));
         return static_cast<int>(fits.size()) - 1;
     }
 
@@ -100,6 +101,11 @@ struct Rules {
 // (an enemy's with its weaker engines).
 [[nodiscard]] const PlaneRules& plane_of(const Rules& rules, const Body& b) noexcept;
 
+// The engine a plane flies on now: limp mode's share of the healthy power, or a damaged engine's
+// lower top speed and thrust, else its own. step() flies with it, and so do the pilots' looks
+// ahead (core/ai), so a damaged plane isn't expected to climb like a healthy one.
+[[nodiscard]] Aero aero_now(const Body& b, const PlaneRules& plane, const Handling& h) noexcept;
+
 // Everything that flies, and what it fires. Any number of planes; nothing here assumes there is
 // only one player.
 struct World {
@@ -109,6 +115,7 @@ struct World {
     std::vector<Target> targets; // practice targets
     std::vector<Event> events;   // what happened in the last tick
     std::vector<Pilot> pilots;   // the enemy planes' AI pilots
+    std::vector<Crew> crews;     // players' planes' gunners, by body (a pilot keeps its own)
     WaveState waves;             // when enemies arrive, and the kill count
     FlakField flak;              // the enemy's guns on the ground
     BaseState base;              // the runway, the SOS and the escort (design/base.md)

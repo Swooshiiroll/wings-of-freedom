@@ -6,13 +6,21 @@ You start in an early fighter and earn better ones. Written from the owner's ans
 Built in two pull requests: **the planes**, then **points, the hangar and upgrades**.
 The bombers (`flight.md`, Bombers) come after both. Numbers marked **(start)** are tuning values.
 
+**This three-step tree is being extended** (owner, 2026-12-04, #242): `aircraft_roster.md` makes it
+a line of about 12 fighters a nation for the US, Germany and the UK, 1931 to 1945, with notable
+sub-versions as planes, open by points (not in order) and shown in pages by era in the hangar. The
+steps below are the first of them for the US and Germany. Where the two docs differ on unlocking,
+prices and the hangar, the roster is the newer.
+
 ## The tree
 
-| Step | US | Germany |
-|---|---|---|
-| 1 (you start here) | Boeing P-12E (1931) | Arado Ar 65E (1933) |
-| 2 | Boeing P-26A (1934) | Heinkel He 51B (1935) |
-| 3 | Curtiss P-36A (1938) | Messerschmitt Bf 109B (1937) |
+| Step | US | Germany | UK (#250) |
+|---|---|---|---|
+| 1 (you start here) | Boeing P-12E (1931) | Arado Ar 65E (1933) | Hawker Fury I (1931) |
+| 2 | Boeing P-26A (1934) | Heinkel He 51B (1935) | Gloster Gauntlet II (1936) |
+| 3 | Curtiss P-36A (1938) | Messerschmitt Bf 109B (1937) | Gloster Gladiator I (1937) |
+| 4 | | | Hawker Hurricane I (1938) |
+| 5 | | | Supermarine Spitfire I (1939) |
 
 Their real stats, looks and sources are in `planes.md`.
 
@@ -21,16 +29,18 @@ Their real stats, looks and sources are in `planes.md`.
 
 ## Enemy fighters grow with the waves
 
-The enemy's fighters come from its own tree, whatever you fly (`wave.tier_every`, 4 (start)):
+The enemy's fighters come from its own tree, whatever you fly (`wave.tier_every`, 3 (start); it
+was 4 while the lines had three steps, #246):
 
 | Waves | Enemy fighters |
 |---|---|
-| 1-4 | step 1 |
-| 5-8 | steps 1 and 2, mixed |
-| 9-12 | steps 2 and 3, mixed |
-| 13 on | step 3 |
+| 1-3 | step 1 |
+| 4-6 | steps 1 and 2, mixed |
+| 7-9 | steps 2 and 3, mixed |
+| 10-12 | steps 3 and 4, mixed |
+| and so on | one step more every 3 waves, to the line's last |
 
-A starter is much slower than the types it meets from wave 5.
+A starter is much slower than the types it meets from wave 4.
 
 ## Points
 
@@ -53,6 +63,9 @@ A starter is much slower than the types it meets from wave 5.
 
 ## Upgrades
 
+*To be replaced by part-by-part fitting (`hangar_parts.md`, #262): each part a ladder of the
+plane's real fits, chosen on a fitting screen. The rows below are how it works until that is built.*
+
 Per plane, bought once. **R** is a real fit of that type or a close variant, **F** a field mod
 (pilots did refit their own planes).
 
@@ -60,9 +73,9 @@ Per plane, bought once. **R** is a real fit of that type or a close variant, **F
 |---|---|---|---|
 | Guns | .50 replaces a .30 (R) | .50 replaces a .30 (R) | two wing .30s, P-36C (R) |
 | Engine | 600 hp, P-12F (R) | fuel-injected, P-26B, tuned (R) | 1,200 hp, P-36C (R) |
-| Fuel | belly tank (F) | belly tank (F) | auxiliary tank (F) |
+| Fuel | belly tank (R; owner, 2026-12-06) | belly tank (F) | auxiliary tank (R; owner, 2026-12-06) |
 | Armour | seat plate (F) | seat plate (F) | plate and sealed tank, P-36G (R, est.) |
-| Bombs | 4 × 116 lb (F) | 4 × 100 lb (F) | 2 × 100 lb wing racks (R, est.) |
+| Bombs | 4 × 122 lb (F) | 4 × 100 lb (F) | 2 × 100 lb wing racks (R, est.) |
 
 | Germany | Ar 65E | He 51B | Bf 109B |
 |---|---|---|---|
@@ -71,6 +84,20 @@ Per plane, bought once. **R** is a real fit of that type or a close variant, **F
 | Fuel | belly tank (F) | 170 L tank, B-1 (R) | drop tank (F) |
 | Armour | seat plate (F) | seat plate (F) | seat plate (F) |
 | Bombs | 6 × 10 kg magazine, Ar 65a (R) | 4 × 50 kg, C-1 (R) | 4 × 50 kg belly rack (F) |
+
+The UK's (owner, 2026-12-04, #250; sources in `planes/<id>.md`):
+
+| UK | Fury I | Gauntlet II | Gladiator I | Hurricane I | Spitfire I |
+|---|---|---|---|---|---|
+| Guns | two wing .303s, Yugoslav (R) | two wing Brownings (F) | four Brownings replace the Vickers and Lewis (R) | 12 Brownings, IIB (R) | two 20 mm in the inner pairs' place, Mk IB (R) |
+| Engine | 640 hp Kestrel VI, Fury II (R) | Mercury IX (F) | Mercury VIIIA, Mk II (R) | 100 octane, +12 lb boost (R) | 100 octane, +12 lb boost (R) |
+| Fuel | belly tank (F) | belly tank (F) | belly tank (F) | 2 × 40 gal wing tanks (R) | 40 gal tank, Mk II LR (R) |
+| Armour | seat plate (F) | seat plate (F) | seat plate (F) | armour and armoured screen (R) | seat and head armour (R) |
+| Bombs | 4 × 20 lb, Nimrod (R) | 4 × 20 lb (R) | 4 × 12 kg, F 19 (R) | 2 × 250 lb, IIB (R) | 2 × 250 lb (F) |
+
+The Hurricane's and Spitfire's eight guns are four entries of a pair each (the IIB's twelve, four of
+three): each at the rate and rounds of its guns together, so their real fire is kept within four
+gun entries; the hangar counts every gun (owner, #250).
 
 Every plane also has a **bomb sight**: the impact marker. Without it there is no marker (F4 stays
 a developer switch, in Training only).
@@ -82,17 +109,29 @@ And two for ammunition (owner, 2026-11-29): **Larger ammo boxes** (+50% rounds f
 pilot fires, the guns upgrade's too) and **Extra ammo boxes** (double in all; needs the first).
 No cost in flight.
 
-**Flaps** (owner, 2026-12-01), for the planes that came without them: the P-12E, P-26A, Ar 65E and
-He 51B. Fitted, they always work (owner, 2026-12-01): the stall speed is **11%** lower
+**Flaps** (owner, 2026-12-01), for the planes that came without them: the P-12E, P-26A, Ar 65E,
+He 51B, Fury I and Gauntlet II (the Gladiator I, Hurricane I and Spitfire I had them from the
+factory). Fitted, they always work (owner, 2026-12-01): the stall speed is **11%** lower
 (`upgrade.flap_stall`) at any speed, turns included, with no key and no drag, and the dial's red arc
 sits lower from the start. The P-26A's were
 a real retrofit (R); on the others they're a field mod (F). The P-36A and Bf 109B had them from the
-factory, already counted in their stall speeds, and show them as **Factory**. That's eleven a plane.
+factory, already counted in their stall speeds, and show them as **Factory**, as does every
+fighter from each line's third on. That's eleven a plane.
+
+**What a plane came with** (owner, 2026-12-04, #246: C6 and E3) shows as **Factory** too, already
+in effect, with nothing to buy (`factory_fit`): the armour and sealed tanks of the P-40E, F4F-4
+and P-38F (`ARMOUR, SEALED TANKS`, the wound and leak effects in force from the start), and the
+P-40E's six .50s, its guns row.
+
+**The rear gunner** (owner, 2026-12-04, #246) is a twelfth upgrade, **REAR GUNNER**, on its own
+row shown only on the planes that carried one (the Bf 110C, and the Ju 87D's `REAR GUNNER (MG
+81Z)`), at its own price (`price.gunner`, the guns' 800 to start). Without it the gun isn't
+carried: silent, and no gunner to hit. The ammunition boxes add to its rounds too (C5).
 
 **Tiers share a row** (owner, 2026-11-29): fire suppression with its second bottle, and the two
-ammunition upgrades, are one row each, **Fire suppression** and **Ammo boxes**, with a mark per
-tier (`[x][ ]`) and the next tier's price. Nine rows in the hangar, the shop at base and
-training's list. In training, Enter or Right goes none, tier 1, tier 2, none; Left the other way.
+ammunition upgrades, are one row each, **Fire suppression** and **Ammo boxes**. On the fitting
+screen (`hangar_parts.md`, #262) each row is a part, its tiers the steps of its ladder: nine parts,
+ten on a plane with a rear gunner.
 
 **Effects (start):** engine about +10% speed and +13% climb (owner, 2026-11-29); fuel +40-50%
 endurance; armour halves damage to your pilot (the P-36's also halves fuel leaks). Tanks can't be
@@ -101,25 +140,31 @@ dropped.
 ## Screens
 
 - **Hangar** (the plane screen, `menus.md`): a nation tab, points, your tree (owned, or its
-  price), the chosen plane's upgrades, **Fly**, **Reset progress** and **Quit**. Keyboard and
+  price), the highlighted plane's stats as fitted, **Fly**, **Reset progress** and **Quit**. Its
+  upgrades are on its fitting screen (`hangar_parts.md`, #262). Keyboard and
   mouse; Esc goes back.
-  - Planes are bought **in order**: the third needs the second.
+  - Planes are **open by points**, in any order (`aircraft_roster.md`, owner 2026-12-04); before,
+    the third needed the second.
   - Buying and resetting take **two presses**; moving away cancels.
-  - **Reset progress** erases the nation shown, not the other.
+  - **Reset progress** erases the nation shown, not the others, in the slot being played.
   - Choosing a plane you own makes it the one you fly.
-  - Choosing or buying a plane moves the cursor on to **Fly** (owner, 2026-11-29).
+  - Choosing or buying a plane makes it the one you fly and opens its fitting screen; back from
+    it, the cursor is on **Fly** (owner, 2026-12-06; before, it went straight to Fly).
 - **At base** (`base.md`): the sortie's report and what it banked, then Take off, Shop or Stand
   down.
 - **Run summary:** how it ended, time, kills, what was lost, your landings and the total banked.
-  Enter goes to the hangar; R flies again.
+  The end menu under it (`menus.md`, #234) flies again or goes to the hangar, Options, the main
+  menu or Quit.
 - The **dashboard strip** shows the wave, kills, this run's points and the chain. (The gun aim and
   auto-leveling words left it to make room; F3 shows the new aim for a moment.)
-- Progress is saved in `progress.txt` next to the game, which the updater keeps. It's saved after
-  every purchase and banked run. The developer options below never save.
+- Progress is saved in the save slot chosen from the title (`saves.md`): `saves/<name>.txt` in the
+  game directory, shared by every installed version. It's saved after every purchase and banked
+  run, and when the slot is opened. The developer options below never save. (Before slots, it
+  was `progress.txt` next to the game; that file is no longer read.)
 
 ## Developer options
 
-`--plane ID` and `--upgrades LIST` fly at once; `--points N`, `--unlock-all` set up the hangar;
+`--plane ID` and `--fits LIST` (`engine=2,guns=1`, or `all`; #267) fly at once; `--points N`, `--unlock-all` set up the hangar;
 `--menu hangar` with `--shot` saves its screen.
 
 ## Not in this

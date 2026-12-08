@@ -25,22 +25,30 @@ TEST_CASE("The title's choices; the darkened multiplayer is never lit or chosen"
     CHECK(front_select(f) == FrontAction::Options);
     front_point(f, kTitleTraining);
     CHECK(front_select(f) == FrontAction::Training);
-    front_back(f); // Esc does nothing on the title
+    CHECK(front_back(f) == FrontAction::None); // Esc does nothing on the title
     CHECK(f.page == FrontPage::Title);
 }
 
-TEST_CASE("Campaign lists its modes; Escalation flies, Back and Esc return") {
+TEST_CASE("Campaign opens the save slots; their Esc goes back to the title (design/saves.md)") {
     Front f;
-    CHECK(front_select(f) == FrontAction::None);
-    CHECK(f.page == FrontPage::Modes);
-    CHECK(f.row == kModeEscalation);
+    CHECK(front_select(f) == FrontAction::Slots);
+    CHECK(f.page == FrontPage::Slots);
+    CHECK(front_rows(f.page) == 0); // the slot list has its own model
+    front_move(f, 1);               // and nothing moves here
+    CHECK(front_back(f) == FrontAction::None);
+    CHECK(f.page == FrontPage::Title);
+    CHECK(f.row == kTitleCampaign);
+}
+
+TEST_CASE("The campaign's modes: Escalation flies; Back and Esc return to the slots") {
+    Front f{FrontPage::Modes, kModeEscalation}; // a slot was chosen
     CHECK(front_select(f) == FrontAction::Escalation);
     front_move(f, 1);
-    CHECK(front_select(f) == FrontAction::None);
-    CHECK(f.page == FrontPage::Title);
-    front_select(f);
-    front_back(f);
-    CHECK(f.page == FrontPage::Title);
+    CHECK(front_select(f) == FrontAction::Slots);
+    CHECK(f.page == FrontPage::Slots);
+    f = {FrontPage::Modes, kModeEscalation};
+    CHECK(front_back(f) == FrontAction::Slots);
+    CHECK(f.page == FrontPage::Slots);
 }
 
 TEST_CASE("The front rows sit inside the view where the mouse finds them") {

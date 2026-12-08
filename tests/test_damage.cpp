@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "core/fire.hpp"
 #include "core/flight.hpp"
 #include "core/waves.hpp"
 #include "core/world.hpp"
@@ -904,4 +905,35 @@ TEST_CASE("The leak share is the fuel really leaking, against the worst an unsea
     b.fuel = 0.5f;
     b.damage.fuselage = 0.0f;
     CHECK(leak_share(b, d, d.leak_tank_s) == 0.0f); // fuselage gone: it all went at once
+}
+
+TEST_CASE("A lost wing takes its engine, and that engine's fire, with it (#246)") {
+    const Rules r;
+    // A twin with its engines out on the wings: the Bf 110C.
+    Body b = new_plane(r, PlaneId::Bf110C, 0.0f, 0.0f, 0.0f);
+    const DamageParams& d = plane_of(r, b).damage;
+    REQUIRE(b.damage.engines == 2);
+    REQUIRE_FALSE(d.engines_inboard);
+    b.damage.burning = {true, true};
+    b.damage.burn_s = {2.0f, 3.0f};
+    apply_hit(b, Part::LeftWing, 1000.0f, d);
+    CHECK(b.damage.going_down);
+    CHECK(b.damage.engine == doctest::Approx(0.0f));         // gone with its wing
+    CHECK_FALSE(b.damage.burning[0]);                        // and its fire with it
+    CHECK(b.damage.engine2 == doctest::Approx(d.engine_hp)); // the other one flies on
+    CHECK(b.damage.burning[1]);
+    // It can't catch again: a fire needs an engine with health left.
+    start_fire(b, d);
+    CHECK_FALSE(b.damage.burning[0]);
+
+    // The other wing too: both engines gone.
+    apply_hit(b, Part::RightWing, 1000.0f, d);
+    CHECK(b.damage.engine2 == doctest::Approx(0.0f));
+    CHECK_FALSE(b.damage.burning[1]);
+
+    // A single-engined fighter's engine is in its nose: a lost wing leaves it be.
+    Body f = new_plane(r, PlaneId::Bf109E3, 0.0f, 0.0f, 0.0f);
+    const DamageParams& fd = plane_of(r, f).damage;
+    apply_hit(f, Part::RightWing, 1000.0f, fd);
+    CHECK(f.damage.engine == doctest::Approx(fd.engine_hp));
 }

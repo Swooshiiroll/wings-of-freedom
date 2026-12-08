@@ -1,0 +1,2 @@
+// The launcher's .exe icon: the game's own (#249, design/launcher.md, Interactions).
+IDI_APP ICON "../../assets/icon/wings-of-freedom.ico"

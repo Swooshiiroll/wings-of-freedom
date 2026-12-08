@@ -11,7 +11,7 @@ namespace wof {
 
 // What the HUD shows the simulation's units as (design/flight.md, HUD). The battle area is squeezed
 // to fit the screen, so these are set for the feel of a WWII fighter, not from ground distances.
-inline constexpr float kFeetPerU = 50.0f; // height: the 600 u ceiling reads 30,000 ft
+inline constexpr float kFeetPerU = 50.0f; // height: the 1300 u ceiling reads 65,000 ft
 inline constexpr float kMetresPerFoot = 0.3048f;
 inline constexpr float kKmhPerMph = 1.609344f;
 
@@ -25,6 +25,22 @@ enum class UnitSystem : std::uint8_t { Imperial, Metric };
 // A nation's instruments: American and British ones read imperial, the others metric.
 [[nodiscard]] constexpr UnitSystem nation_units(Nation n) noexcept {
     return n == Nation::US || n == Nation::UK ? UnitSystem::Imperial : UnitSystem::Metric;
+}
+
+// A gun's calibre as the dashboard and hangar name it: the rifle calibre is ".303" on British
+// guns (owner, #250) and in millimetres in metric; the German 13 mm MG 131 reads "13" in metric, as
+// their 7.92 mm guns read "7.9" (owner, #247 X4); the others as calibre_name.
+[[nodiscard]] inline const char* gun_label(Calibre c, Nation n, UnitSystem s) noexcept {
+    if (c == Calibre::Heavy && n == Nation::Germany && s == UnitSystem::Metric) {
+        return "13";
+    }
+    if (c != Calibre::Rifle) {
+        return calibre_name(c);
+    }
+    if (s == UnitSystem::Metric) {
+        return n == Nation::UK ? "7.7" : "7.9";
+    }
+    return n == Nation::UK ? ".303" : ".30";
 }
 
 // What the setting means for a player of `n`.

@@ -4,7 +4,6 @@
 #include <array>
 #include <cstdint>
 #include <cstdio>
-#include <string>
 
 #include "core/blast_fx.hpp"
 #include "core/crater.hpp"
@@ -79,9 +78,17 @@ Canvas bomb_sheet(float px_100lb) {
     constexpr int kMargin = 12;
     constexpr int kCell = 30 * kScale; // room for the biggest bomb's cell at this enlargement
     constexpr int kLabel = 14;
+    struct NationSpec {
+        Nation nation;
+        const char* title;
+    };
+    constexpr std::array<NationSpec, 3> kNations = {{{Nation::US, "US: AN-M STYLE"},
+                                                     {Nation::Germany, "GERMANY: SC STYLE"},
+                                                     {Nation::UK, "UK: 250 LB GP STYLE"}}};
+    const int nations = static_cast<int>(kNations.size());
     const int columns = static_cast<int>(kPoses.size());
     const int block_w = columns * kCell;
-    const int w = kMargin * 3 + block_w * 2;
+    const int w = kMargin * (nations + 1) + block_w * nations;
     const int rows = static_cast<int>(kWeights.size());
     const int bombs_h = kMargin * 2 + 16 + rows * (kCell + kLabel);
     constexpr int kBlastA = 16 + 64 * 3 + kLabel;    // a 100 lb blast, frame by frame
@@ -91,16 +98,15 @@ Canvas bomb_sheet(float px_100lb) {
     Canvas c(w, h);
     c.clear(kBack);
 
-    const std::array<Nation, 2> nations = {Nation::US, Nation::Germany};
-    for (int n = 0; n < 2; ++n) {
+    for (int n = 0; n < nations; ++n) {
         const int left = kMargin + n * (block_w + kMargin);
-        const std::string title = n == 0 ? "US: AN-M STYLE" : "GERMANY: SC STYLE";
-        c.text(left, kMargin, title, kInk);
+        const NationSpec& nation = kNations[static_cast<std::size_t>(n)];
+        c.text(left, kMargin, nation.title, kInk);
         for (int r = 0; r < rows; ++r) {
             const int top = kMargin + 16 + r * (kCell + kLabel);
             c.fill({left, top, block_w, kCell}, kGround);
-            const auto model = bomb_model(nations[static_cast<std::size_t>(n)],
-                                          kWeights[static_cast<std::size_t>(r)].lb, px_100lb);
+            const auto model =
+                bomb_model(nation.nation, kWeights[static_cast<std::size_t>(r)].lb, px_100lb);
             const int cell = bomb_cell_px(model);
             for (int p = 0; p < columns; ++p) {
                 const PoseSpec& pose = kPoses[static_cast<std::size_t>(p)];

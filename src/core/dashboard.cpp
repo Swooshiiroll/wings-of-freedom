@@ -25,8 +25,8 @@ float airspeed_angle(float mph, UnitSystem units) noexcept {
 
 AltimeterAngles altimeter_angles(float height_u, UnitSystem units) noexcept {
     const float h = std::max(0.0f, height_in(height_u, units));
-    const float once = units == UnitSystem::Imperial ? 30000.0f : 10000.0f;
-    return {std::min(h / once, 1.0f) * 360.0f, std::fmod(h, 1000.0f) / 1000.0f * 360.0f};
+    const auto round_per = [h](float once) { return std::fmod(h, once) / once * 360.0f; };
+    return {round_per(1000.0f), round_per(10000.0f), round_per(100000.0f)};
 }
 
 float turn_angle(float turn_deg_s) noexcept {
@@ -108,6 +108,22 @@ Colour damage_tint(float health) noexcept {
         return a + static_cast<int>(std::lround(static_cast<float>(b - a) * k));
     };
     return rgb(mix(lo.r, hi.r), mix(lo.g, hi.g), mix(lo.b, hi.b));
+}
+
+int ammo_digit(int rounds, int drum) noexcept {
+    int left = std::clamp(rounds, 0, kAmmoCounterMax);
+    for (int place = kAmmoDrums - 1; place > drum; --place) {
+        left /= 10;
+    }
+    return left % 10;
+}
+
+std::string ammo_digits(int rounds) {
+    std::string digits(static_cast<std::size_t>(kAmmoDrums), '0');
+    for (int drum = 0; drum < kAmmoDrums; ++drum) {
+        digits[static_cast<std::size_t>(drum)] = static_cast<char>('0' + ammo_digit(rounds, drum));
+    }
+    return digits;
 }
 
 float knots_of(float mph) noexcept {
