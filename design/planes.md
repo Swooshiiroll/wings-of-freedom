@@ -346,7 +346,7 @@ The owner approved them on 2026-12-04 (#246); each plane's research, sources and
 | Guns | 4 × MG 17 in the upper nose, 1,000 rounds each, 1,200 rounds/min [A1][A3]; 2 × MG FF, 180 rounds each [A1][A2], 530 rounds/min [A4]; the radio operator's MG 15 aft, 750 rounds [A2], 1,000 rounds/min | 2 × MG 17 in the wings, 1,200 rounds/min [A3], 1,000 rounds each (est.); the radio operator's MG 81Z twin gun aft, 3,000 rounds/min for the pair [B5], 2,000 rounds |
 | Bombs | none (an upgrade: the C-4/B's 2 × 250 kg) | 1 × SC 500 (500 kg) |
 | Flaps | from the factory [A1] | from the factory [B1] |
-| Colours | RLM 71 and 02 over 65, high up the sides, the fins and rudders 65; plain (#289; until then the yellow ID marks on the upper nose and the whole fins and rudders) | RLM 70 and 71 over 65; plain (#289; until then the yellow ID marks on the cowling, all round, and the rudder) |
+| Colours | RLM 71 and 02 over 65, high up the sides, the sides and the fins and rudders mottled; plain (#289; until then the yellow ID marks on the upper nose and the whole fins and rudders) | RLM 70 and 71 over 65; plain (#289; until then the yellow ID marks on the cowling, all round, and the rudder) |
 
 Their game values (from the scale):
 
@@ -372,9 +372,11 @@ Their game values (from the scale):
   spinners (C8).
 - **The paint: plain** (owner, 2026-12-08, #289: every fighter plain; `paint_jobs.md`): Germany's
   period colours with no ID marks and no national insignia (no crosses, swastikas, codes or
-  numbers). Their plain pictures are lost, so (est.): **the Bf 110C's** nose 65 high up its sides
-  under 71, as the fuselage behind it, and its fins and rudders 65; **the Ju 87D's** upper cowling
-  RLM 70, its under-pan and scoop 65, its rudder 71 as the fin. Until then (owner, 2026-12-05): the
+  numbers), each in its researched factory finish (owner, 2026-12-08; sources in each plane's md):
+  **the Bf 110C** RLM 71 and 02 over 65 with the high demarcation, the nose and nacelles 65 high up
+  their sides under 71, the fuselage sides and the fins and rudders 65 mottled with 02 and 71;
+  **the Ju 87D** the 70/71 splinter far down the sides of the fuselage and the cowling, on the fin
+  (71) and rudder (70), 65 only underneath and on the oil-cooler scoop. Until then (owner, 2026-12-05): the
   Bf 110C's row (c), the whole fins and rudders and the upper nose yellow; the Ju 87D's row (a), the
   cowling all round and the rudder yellow. **The German line's one set of colours, the Bf 109E-3's 1940 values,** shared by
   both: RLM 71 {76, 86, 62}, 02 {118, 128, 104}, 65 {146, 172, 196};

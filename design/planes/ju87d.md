@@ -37,11 +37,11 @@ recommended pick, and these, which win where they differ from the tables:
   moves.
 - **The length:** the traced 11.1 m (28.1 u), the approved reference drawing's (Open questions 2).
 - **The spinner:** the game's red (C8, `kSpinnerColour`).
-- **Paint: plain** (owner, 2026-12-08, #289, the paint review: every fighter plain): RLM 70 and 71
-  over 65; the upper cowling RLM 70, its under-pan and the oil-cooler scoop 65, the rudder 71 as the
-  fin (est.: its plain picture of #246 is lost); the game's red spinner. No ID marks and no theatre
-  or unit marks; the marks described below are no longer built (their code is kept outside the repo,
-  `design/paint_jobs.md`).
+- **Paint: plain** (owner, 2026-12-08, #289, the paint review: every fighter plain), in its
+  researched factory finish (Colours, "The plain finish as built"): the RLM 70 and 71 splinter far
+  down the sides of the fuselage and the cowling, on the fin and rudder and the spats, 65
+  underneath; the game's red spinner. No ID marks and no theatre or unit marks; the marks described
+  below are no longer built (their code is kept outside the repo, `design/paint_jobs.md`).
 - **Paint** (Open questions 13; owner, 2026-12-05, picked from the paint pictures): RLM 70 and 71
   over 65, the D-1's 1942 standard, with Germany's real ID marks and no national insignia, **row
   (a): the cowling yellow all round and the rudder**, and the game's red spinner. **The colours are
@@ -263,6 +263,25 @@ represent a mixed load (an open question, as the code isn't this agent's):
 
 **Plain since #289** (owner, 2026-12-08): the model wears none of the marks below; they stay
 here as the record of what was researched and pictured.
+
+**The plain finish as built (#289, owner 2026-12-08: the D-1/D-3 factory scheme, RLM 70/71 over 65,
+without unit or theatre marks):**
+
+| Where | Finish | Sources |
+|---|---|---|
+| Upper surfaces, wings and tailplane | "angular patches of black green (RLM 70) on a background of dark green (RLM 71)", as built: whole panels alternating, a patch of the other colour on the three inner wing panels, the tailplane one colour a side | [14] (quoted), [15]; the block layout est. |
+| Fuselage | the splinter far down its sides ("Notice how far the pattern extends down the flanks of the fuselage"), 65 only underneath, as plates under each piece | [14], [21] (the RAF Museum's G-2: dark sides to near the belly) |
+| Cowling and nose cowl | the splinter down their sides as the fuselage's, the cowling 70 and the nose cowl 71 running on from the fuselage's 71; 65 plates underneath | [21] (dark cowling sides to their bottom edge); the colours' order est. |
+| Oil-cooler scoop | RLM 65, an underside | [14]; est. (no photo shows it clearly) |
+| Fin and rudder | the splinter's two colours: the fin 71, the rudder 70 | [21] (dark fin and rudder); the split between the two est. |
+| Spats | the splinter, as built (71 and 70 a side) | [14] ("for the upper surfaces and wheel spats") |
+| Spinner | the game's red | (C8) |
+
+- The colours are the German line's one set (owner, 2026-12-05): RLM 70 {40, 50, 38}, 71 {76, 86,
+  62}, 65 {146, 172, 196}.
+- **The first, estimated plain look** (a 65 under-pan up to 3/10 of the cowling, the rudder 71) is
+  archived in `plain-all\removed-marks.cpp` and pictured beside this one in
+  `plain-all\bf110c-ju87d-before-after.png`.
 
 **The 1942 scheme: RLM 70 Schwarzgrün and RLM 71 Dunkelgrün in an angular splinter pattern above
 (and on the spats), RLM 65 Hellblau underneath** [14][15]. "Of the camouflage schemes used by the

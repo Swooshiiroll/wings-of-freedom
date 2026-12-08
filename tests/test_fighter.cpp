@@ -1759,9 +1759,9 @@ TEST_CASE("The Bf 110C and Ju 87D wear their period colours, plain, with no ID m
             CAPTURE(b.colour.g);
             CAPTURE(b.colour.b);
             const bool known = b.colour == camo[0] || b.colour == camo[1] ||
-                               b.colour == kHellblau || b.colour == kGlassColour ||
-                               b.colour == kLeatherColour || b.colour == kDarkColour ||
-                               b.colour == kSpinnerColour;
+                               b.colour == kHellblau || b.colour == kRlm65Mottle ||
+                               b.colour == kGlassColour || b.colour == kLeatherColour ||
+                               b.colour == kDarkColour || b.colour == kSpinnerColour;
             CHECK(known); // nothing else: no ID marks (the old yellow), no insignia
             coats += rlm65_coat(b) ? 1 : 0;
             if (!b.detail) {
@@ -1813,10 +1813,11 @@ TEST_CASE("The Bf 110C and Ju 87D wear their period colours, plain, with no ID m
             CHECK(under * 3 > drawn * 2);
         }
     }
-    // Seen from the side: the Bf 110C's nose 65 high up its side under 71, as the fuselage behind
-    // it, its fin and rudder 65, 65 high up the rear fuselage's side under a spine of 71, and the
-    // decking in 02; the Ju 87D's cowling RLM 70 over its 65 under-pan, its fin and rudder 71, and
-    // its body in the splinter.
+    // Seen from the side, their plain factory finishes (owner, 2026-12-08, #289): the Bf 110C's
+    // nose 65 high up its side under 71, its fin and rudder 65 mottled with 02 and 71, the rear
+    // fuselage's side mottled the same high up under a spine of 71, and the decking in 02; the Ju
+    // 87D's cowling in the splinter (70, then 71 on the nose cowl) far down its sides, its fin 71
+    // and rudder 70, and its body in the splinter.
     const auto side_colour = [](ModelId id, float y, float z) {
         const auto m = plane_model(id);
         const Sprite side = render_ortho(m, OrthoView::Side, 400, 200, 200, 100, 8);
@@ -1827,15 +1828,16 @@ TEST_CASE("The Bf 110C and Ju 87D wear their period colours, plain, with no ID m
     };
     CHECK(side_colour(ModelId::Bf110, 13.0f, 0.5f) == kDunkelgruen);
     CHECK(side_colour(ModelId::Bf110, 13.0f, -1.0f) == kHellblau);
-    CHECK(side_colour(ModelId::Bf110, -14.3f, 1.5f) == kHellblau);
-    CHECK(side_colour(ModelId::Bf110, -5.0f, -0.5f) == kHellblau);
+    CHECK(side_colour(ModelId::Bf110, -14.3f, 1.5f) == kRlm65Mottle);
+    CHECK(side_colour(ModelId::Bf110, -5.0f, -0.5f) == kRlm65Mottle);
     CHECK(side_colour(ModelId::Bf110, -5.0f, 1.1f) == kDunkelgruen);
-    CHECK(side_colour(ModelId::Bf110, -13.0f, 0.5f) == kHellblau);
-    CHECK(side_colour(ModelId::Bf110, -13.4f, 2.4f) == kHellblau);
+    CHECK(side_colour(ModelId::Bf110, -13.0f, 0.5f) == kRlm65Mottle);
+    CHECK(side_colour(ModelId::Bf110, -13.4f, 2.4f) == kRlm65Mottle);
     CHECK(side_colour(ModelId::Bf110, 0.0f, 1.45f) == kGrau02);
     CHECK(side_colour(ModelId::Ju87, 9.0f, 0.5f) == kSchwarzgruen);
-    CHECK(side_colour(ModelId::Ju87, 9.0f, -0.8f) == kHellblau);
-    CHECK(side_colour(ModelId::Ju87, -13.2f, 3.0f) == kDunkelgruen);
+    CHECK(side_colour(ModelId::Ju87, 9.0f, -0.8f) == kSchwarzgruen);
+    CHECK(side_colour(ModelId::Ju87, 11.5f, 0.5f) == kDunkelgruen);
+    CHECK(side_colour(ModelId::Ju87, -13.2f, 3.0f) == kSchwarzgruen);
     CHECK(side_colour(ModelId::Ju87, -11.0f, 3.5f) == kDunkelgruen);
     CHECK(side_colour(ModelId::Ju87, -4.0f, 0.5f) == kSchwarzgruen);
 }

@@ -24,8 +24,10 @@ others live here.
     the final model.
   - `plain-all` (#289): `removed-marks.cpp`, every mark the paint review removed, verbatim, with
     a header per plane naming the look, its colours and its places; `fighter.cpp.before-plain`,
-    the whole of `core/fighter.cpp` just before; and the plain line-ups, `lineup-us.png`,
-    `lineup-de.png` and `lineup-uk.png`.
+    the whole of `core/fighter.cpp` just before; `fighter.cpp.plain-est`, the file with the Bf
+    110C's and Ju 87D's first, estimated plain looks (their code also in `removed-marks.cpp`); the
+    plain line-ups, `lineup-us.png`, `lineup-de.png` and `lineup-uk.png` (`lineup-de-est.png` with
+    the estimates); and `bf110c-ju87d-before-after.png`.
 - **What's lost:** phase 3's US, UK and Bf 110C / Ju 87D pictures. Their worktrees were removed
   after #256 merged. The looks are described below from the #246 record.
 
@@ -49,7 +51,10 @@ The owner went through all 36 fighters plane by plane and chose **plain for ever
   exactly as they were (the game's red), canopies, pylons, gear and every other detail. Shapes, sizes
   and stats are untouched.
 - **Where a plain look was pictured, the plane wears that one.** The Bf 110C's and Ju 87D's plain
-  pictures (#246) are lost, so theirs are estimates (below).
+  pictures (#246) are lost, so theirs were first estimated, then rebuilt to each one's researched
+  factory finish (owner, 2026-12-08; sources in `design/planes/bf110c.md` and `ju87d.md`, Colours).
+  The estimates are archived, and pictured beside the researched looks in
+  `plain-all\bf110c-ju87d-before-after.png`.
 - **The bombers** are out of the game for now and keep their paint (the Heyford's and Blenheim I's
   rings among it).
 - **Every removed mark is kept:** its code, verbatim, in `plain-all\removed-marks.cpp`, and the
@@ -74,10 +79,10 @@ The owner went through all 36 fighters plane by plane and chose **plain for ever
 | DE 2 | Ar 65E | plain RLM 02, look (c) | unchanged |
 | DE 3 | Bf 109B | plain RLM 70 and 71 over 65, look (c) | unchanged |
 | DE 4 | Bf 109E-3 | (a) yellow nose and rudder with its horn | its pictured NoMarks look (#246): the nose's sides mottled, RLM 71 on top, 65 under it; the rudder and horn mottled |
-| DE 5 | Bf 110C | (c) yellow upper nose and whole fins and rudders | **est.** (picture lost): the nose 65 high up its sides under 71, as the fuselage; fins and rudders 65 |
+| DE 5 | Bf 110C | (c) yellow upper nose and whole fins and rudders | its researched 1940 finish (owner, 2026-12-08): 71/02 splinter above, 65 underneath; the nose and nacelles 65 high up their sides under 71; the fuselage sides and the fins and rudders 65 mottled with 02 and 71 (the game's 65 mottle {124, 138, 136}), 65 plates under the fuselage. First built as an estimate (plain fins, unmottled sides), archived |
 | DE 6 | Bf 109F-4 | (d) whole nose and rudder yellow | the G-6's look (c): 76 under the exhausts, mottled, 74 on top; oil cooler 76, intake and rudder mottled |
 | DE 7 | Fw 190A-3 | (c) whole cowling and rudder yellow | its pictured NoMarks look (#246): the cowling's lower chamfer 76, the rest 74 (front piece) and 75 (rear piece); rudder 76 |
-| DE 8 | Ju 87D | (a) cowling yellow all round and the rudder | **est.** (picture lost): the upper cowling RLM 70, the under-pan and scoop 65, the rudder 71 as the fin |
+| DE 8 | Ju 87D | (a) cowling yellow all round and the rudder | its researched factory finish (owner, 2026-12-08): the 70/71 splinter far down the sides of the fuselage and the cowling (the cowling 70, the nose cowl 71), 65 plates under them and the oil-cooler scoop 65; fin 71, rudder 70. First built as an estimate (a 65 under-pan to 3/10 up, the rudder 71), archived |
 | DE 9 | Bf 109G-6 | (a) yellow nose and rudder | look (c) |
 | DE 10 | Fw 190A-8 | (a) whole cowling and rudder yellow | look (c): the cowling 76 below its top chamfer in 74; cheeks and rudder 76 |
 | DE 11 | Fw 190F-8 | (b2) 1944 East marks and Luftflotte 4's V | look (c), the A-8's, with its racks |
