@@ -12,6 +12,7 @@
 #include "core/planes.hpp"
 #include "core/score.hpp"
 #include "core/settings.hpp"
+#include "core/tuning.hpp"
 #include "core/upgrades.hpp"
 #include "core/view_xf.hpp"
 #include "core/world.hpp"
@@ -51,7 +52,7 @@ TEST_CASE("The F-22 is outside both trees, so no enemy flies it") {
     CHECK(t.secret);
     CHECK(t.nation == Nation::US);
     for (const Nation n : {Nation::US, Nation::Germany}) {
-        for (const PlaneId id : fighter_tree(n)) {
+        for (const PlaneId id : fighter_line(n)) {
             CHECK_FALSE(plane_type(id).secret);
         }
     }
@@ -65,7 +66,7 @@ TEST_CASE("The F-22: 65,000 ft, a jet's thrust, twice the HP, one cannon, no bom
     const PlaneRules& f22 = rules.planes[static_cast<std::size_t>(PlaneId::F22A)];
     const PlaneRules& p26 = rules.planes[static_cast<std::size_t>(PlaneId::P26A)];
     CHECK(f22.flight.ceiling_u == doctest::Approx(1300.0f));
-    CHECK(p26.flight.ceiling_u == doctest::Approx(600.0f));
+    CHECK(p26.flight.ceiling_u == doctest::Approx(548.0f)); // its own 27,400 ft (#259)
     // The same thrust standing still as at half and full speed.
     const float top = f22.flight.max_level_u_s;
     CHECK(thrust(f22.aero, 10.0f, 1.0f) == doctest::Approx(thrust(f22.aero, top * 0.5f, 1.0f)));
@@ -82,11 +83,16 @@ TEST_CASE("The F-22: 65,000 ft, a jet's thrust, twice the HP, one cannon, no bom
     CHECK(f22.bombs == 0);
 }
 
-TEST_CASE("It takes no upgrades") {
+TEST_CASE("It takes no fits") {
     const Rules r;
-    const PlaneRules bare = fit_plane(PlaneId::F22A, 0, r.flight, r.damage, r.scale, r.upgrade);
-    const PlaneRules asked =
-        fit_plane(PlaneId::F22A, kAllUpgrades, r.flight, r.damage, r.scale, r.upgrade);
+    const PlaneRules bare =
+        fit_plane(PlaneId::F22A, Outfit{}, r.flight, r.damage, r.scale, r.upgrade);
+    Outfit all;
+    all.step.fill(2);
+    const PlaneRules asked = fit_plane(PlaneId::F22A, all, r.flight, r.damage, r.scale, r.upgrade);
+    for (int p = 0; p < kFitParts; ++p) {
+        CHECK(ladder_steps(PlaneId::F22A, static_cast<FitPart>(p)) == 1);
+    }
     CHECK(bare == asked);
 }
 
@@ -151,7 +157,7 @@ TEST_CASE("The plane screen shows its row only when told to, and picks it withou
     hangar_secret(h, true, false);
     CHECK(h.row == 0); // it just appears
     // Down from the third plane is the secret one, then Fly.
-    hangar_point(h, kTreeSteps - 1);
+    hangar_point(h, 2);
     hangar_move(h, 1);
     CHECK(h.row == kHangarSecret);
     CHECK(h.showing_secret);
@@ -180,12 +186,12 @@ TEST_CASE("The plane screen shows its row only when told to, and picks it withou
     CHECK(h.secret_flying);
 }
 
-TEST_CASE("Training can fly it, takes no upgrades for it and never saves it") {
+TEST_CASE("Training can fly it, takes no fits for it and never saves it") {
     Settings s;
     Hangar h = open_training_hangar(Nation::US, s.range);
     hangar_secret(h, true, false);
     hangar_point(h, kHangarSecret);
-    CHECK(hangar_select_training(h, Nation::US, s.range) == HangarAction::Changed);
+    CHECK(hangar_select_training(h, s.range) == HangarAction::Changed);
     CHECK(s.range.plane == static_cast<int>(PlaneId::F22A));
 
     const std::string text = to_settings(s);
@@ -198,8 +204,27 @@ TEST_CASE("Training can fly it, takes no upgrades for it and never saves it") {
     CHECK(read.range.plane == -1);
 }
 
-TEST_CASE("The ground stops shrinking at 30,000 ft, except under a plane that goes higher") {
-    // As before, up to the ceiling.
+TEST_CASE("The default tuning keeps every size as it was: the zoom is measured from 30,000 ft") {
+    // What the view is given (main.cpp: ground_zoom and make_view): look.zoom_height_u, not the
+    // ceiling, as the height the ground is a quarter at (#259).
+    const Tuning t;
+    const auto zoom = [&](float z) {
+        return ground_zoom(z, t.look.zoom_height_u, t.look.zoom_at_ceiling,
+                           t.rules.flight.ceiling_u, t.look.zoom_at_top);
+    };
+    CHECK(t.look.zoom_height_u == doctest::Approx(600.0f));
+    CHECK(t.rules.flight.ceiling_u == doctest::Approx(1300.0f));
+    CHECK(zoom(0.0f) == doctest::Approx(1.0f));
+    CHECK(zoom(600.0f) == doctest::Approx(0.25f)); // 30,000 ft: a quarter, as before
+    CHECK(zoom(1300.0f) == doctest::Approx(0.1f)); // 65,000 ft: a tenth, as the F-22 saw it
+    // And a plane 30,000 ft above you is drawn its biggest, 1.5x.
+    CHECK(depth_scale(700.0f, 100.0f, t.look.zoom_height_u, t.look.zoom_at_ceiling,
+                      t.rules.flight.ceiling_u, t.look.zoom_at_top) == doctest::Approx(kMaxGrowth));
+    CHECK(kMaxGrowth == doctest::Approx(1.5f));
+}
+
+TEST_CASE("Above 30,000 ft the ground goes on shrinking, to a tenth at the 65,000 ft ceiling") {
+    // Up to 30,000 ft, as before.
     CHECK(ground_zoom(0.0f, 600.0f, 0.25f, 1300.0f, 0.1f) == doctest::Approx(1.0f));
     CHECK(ground_zoom(300.0f, 600.0f, 0.25f, 1300.0f, 0.1f) == doctest::Approx(0.625f));
     CHECK(ground_zoom(600.0f, 600.0f, 0.25f, 1300.0f, 0.1f) == doctest::Approx(0.25f));

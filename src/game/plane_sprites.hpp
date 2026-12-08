@@ -25,10 +25,10 @@ namespace wof::game {
 //
 // Planes are drawn in steps of 1/8 of full size, from a quarter to 1.5x, by how far below or above
 // you they are (design/planes.md, Height), each step baked as crisp pixel art in cells of
-// 6 px x its eighths (12 to 72 px; the full size is 48), bombers twice that (model_cells). Atlases
-// are baked by model, parts drawn
-// and step. A model's full size bakes when asked for; every other one bakes on a background thread,
-// and until it's ready the nearest ready step is stretched to the size.
+// 6 px x its eighths (12 to 72 px; the full size is 48), bombers, the F-22, the Hurricanes, the
+// Bf 110C, the Ju 87D, the P-38F and the Beaufighter twice that (model_cells). Atlases are baked by
+// model, parts drawn and step. A model's full size bakes when asked for; every other one bakes on a
+// background thread, and until it's ready the nearest ready step is stretched to the size.
 class PlaneSprites {
   public:
     static constexpr int kCellPerStep = 6;                     // a step's cell: 6 px x its eighths
@@ -69,8 +69,9 @@ class PlaneSprites {
     };
     [[nodiscard]] static Cell cell_of(const Body& b) noexcept;
 
-    // Developer tool: saves a model's atlas at a size step over a grass-green background as a PNG.
-    static bool save_sheet(const char* path, ModelId id, int step);
+    // Developer tool: saves a model's atlas at a size step over a grass-green background as a PNG,
+    // drawn with `parts` (a lost wing or tail left off, as --damage sets it).
+    static bool save_sheet(const char* path, ModelId id, int step, std::uint32_t parts = kAllParts);
     // Developer tool (--model-views): saves a model seen from the side, top and front on a u grid
     // (core/raster.hpp, model_views) as a PNG, for checking it against a reference drawing.
     static bool save_views(const char* path, ModelId id, const ViewsLayout& layout);

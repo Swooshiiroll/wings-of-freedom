@@ -96,9 +96,7 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
     if (plane_type(id).secret) {
         return "F-22A RAPTOR"; // "Lockheed Martin" is two words of maker
     }
-    const std::string_view name = plane_type(id).name;
-    const auto space = name.find(' ');
-    return std::string(space == std::string_view::npos ? name : name.substr(space + 1));
+    return std::string(model_name(id));
 }
 
 [[nodiscard]] const char* on_off(bool v) noexcept {
@@ -122,23 +120,37 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
         break;
     case kTrainUpgrades: {
         label = "Upgrades...";
+        // The parts off their factory fit, out of those with a choice (#267).
+        const PlaneId plane = range_plane(r, m.home);
+        const Outfit& fits = r.fits[static_cast<std::size_t>(plane)];
         int n = 0;
-        for (int u = 0; u < kUpgrades; ++u) {
-            n += has_upgrade(r.upgrades, static_cast<Upgrade>(u)) ? 1 : 0;
+        int of = 0;
+        for (int p = 0; p < kFitParts; ++p) {
+            const auto part = static_cast<FitPart>(p);
+            if (ladder_steps(plane, part) > 1) {
+                ++of;
+                n += fits.at(part) > 0 ? 1 : 0;
+            }
         }
-        value = std::to_string(n) + " of " + std::to_string(kUpgrades);
+        value = std::to_string(n) + " of " + std::to_string(of);
         break;
     }
     case kTrainFighters:
         label = "Enemy fighters";
         value = r.fighters == 0 ? "Off" : std::to_string(r.fighters);
         break;
-    case kTrainFighterPlane:
-        label = "  their plane";
-        value = r.fighter_step < 0 ? "Mixed"
-                                   : short_name(fighter_tree(range_enemy(
-                                         r, m.home))[static_cast<std::size_t>(r.fighter_step)]);
+    case kTrainEnemyNation: {
+        const Nation n = range_enemy(r, m.home);
+        label = "  their nation";
+        value = r.enemy_nation == static_cast<int>(n) ? nation_name(n) : "Mixed";
         break;
+    }
+    case kTrainFighterPlane: {
+        const int one = range_choice(r.fighter_plane, range_fighters(r, m.home));
+        label = "  their plane";
+        value = one < 0 ? "Mixed" : short_name(static_cast<PlaneId>(one));
+        break;
+    }
     case kTrainStyle:
         label = "  their style";
         value = kStyleLabels[static_cast<std::size_t>(r.style + 1)];
@@ -155,6 +167,12 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
         label = "Bombers";
         value = r.bombers == 0 ? "Off" : std::to_string(r.bombers);
         break;
+    case kTrainBomberPlane: {
+        const int one = range_choice(r.bomber_plane, range_bombers(r, m.home));
+        label = "  their bomber";
+        value = one < 0 ? "Mixed" : short_name(static_cast<PlaneId>(one));
+        break;
+    }
     case kTrainEscorts:
         label = "  with escorts";
         value = on_off(r.escorts);
@@ -193,7 +211,7 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
 [[nodiscard]] const char* training_hint(int row) noexcept {
     switch (row) {
     case kTrainPlane:
-        return "Any fighter, either nation";
+        return "Any fighter, any nation";
     case kTrainUpgrades:
         return "Try upgrades before buying them";
     case kTrainBombers:
@@ -211,6 +229,9 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
 
 // The line under the menu: what the highlighted row means, or how to use the page.
 [[nodiscard]] std::string hint(const Menu& m, const Settings& s, const WeaponParams& w) {
+    if (m.page == MenuPage::End) {
+        return ""; // the summary above says it all
+    }
     if (m.capturing) {
         return std::string("Press a key for ") + action_name(static_cast<Action>(m.row)) +
                " (Esc: cancel)";
@@ -269,20 +290,13 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
         return "Unbanked points are lost. Press again";
     }
     if (m.page == MenuPage::Base) {
-        return m.training      ? ""
-               : m.sos_landing ? "SOS landing: service only, no shop"
-                               : "The battle waits for you";
-    }
-    if (m.page == MenuPage::Shop) {
-        return m.shop_note;
+        return m.training       ? ""
+               : m.sos_landing  ? "SOS landing: service only, no shop"
+               : m.secret_plane ? "The F-22 takes no upgrades"
+                                : "The battle waits for you";
     }
     if (m.page == MenuPage::Training) {
         return training_hint(training_item(m, m.row));
-    }
-    if (m.page == MenuPage::Upgrades) {
-        return m.row < kUpgradesBack && upgrade_row(m.row).count > 1
-                   ? "Left/Right: change tier   Esc: back"
-                   : "Enter: fit or remove   Esc: back";
     }
     return "Esc: resume";
 }
@@ -290,7 +304,25 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
 // A row's name and its value ("" for none).
 void row_text(const Menu& m, const Settings& s, int i, std::string& label, std::string& value) {
     const bool action = m.page == MenuPage::Controls && i < static_cast<int>(kActions);
-    if (m.page == MenuPage::Pause) {
+    if (m.page == MenuPage::End) {
+        switch (end_item(m.end_hangar, i)) {
+        case EndItem::FlyAgain:
+            label = "Fly again";
+            break;
+        case EndItem::Hangar:
+            label = "Hangar";
+            break;
+        case EndItem::Options:
+            label = "Options";
+            break;
+        case EndItem::MainMenu:
+            label = "Main menu";
+            break;
+        case EndItem::Quit:
+            label = "Quit game";
+            break;
+        }
+    } else if (m.page == MenuPage::Pause) {
         switch (pause_item(m.training, i)) {
         case PauseItem::Resume:
             label = "Resume";
@@ -317,30 +349,12 @@ void row_text(const Menu& m, const Settings& s, int i, std::string& label, std::
     } else if (m.page == MenuPage::Base) {
         label = i == kBaseTakeOff ? "Take off"
                 : m.training      ? "Leave training"
-                : i == kBaseShop  ? (m.sos_landing ? "Shop (closed after an SOS)" : "Shop")
+                : i == kBaseShop  ? (m.sos_landing    ? "Shop (closed after an SOS)"
+                                     : m.secret_plane ? "Shop (none for the F-22)"
+                                                      : "Shop")
                                   : "Stand down";
-    } else if (m.page == MenuPage::Shop) {
-        const auto row = static_cast<std::size_t>(i);
-        if (i >= kShopBack) {
-            label = "Back";
-        } else if (row < m.shop_labels.size() && row < m.shop_values.size()) {
-            label = m.shop_labels[row];
-            value = i == m.shop_confirm ? "PRESS AGAIN" : m.shop_values[row];
-        }
     } else if (m.page == MenuPage::Training) {
         training_row(m, s, training_item(m, i), label, value);
-    } else if (m.page == MenuPage::Upgrades) {
-        if (i < kUpgradesBack) {
-            label = upgrade_row_name(range_plane(s.range, m.home), i);
-            value = upgrade_row(i).tiers[0] == Upgrade::Flaps &&
-                            factory_flaps(range_plane(s.range, m.home))
-                        ? std::string("Factory")
-                    : upgrade_row(i).count > 1
-                        ? tier_marks(s.range.upgrades, i)
-                        : std::string(on_off(tiers_fitted(s.range.upgrades, i) > 0));
-        } else {
-            label = "Back";
-        }
     } else if (m.page == MenuPage::Display) {
         constexpr std::array<const char*, kDisplayRows> kLabels = {
             "Zoom", "Fullscreen", "Units", "Frame rate", "VSync", "Needle wag", "Back"};
@@ -405,7 +419,7 @@ std::string key_label(int scancode) {
 }
 
 int menu_value_chars(const Menu& m, const Settings& s, int row) {
-    if (row < 0 || row >= menu_rows(m.page, m.training, m.preflight)) {
+    if (row < 0 || row >= menu_rows(m)) {
         return 0;
     }
     std::string label;
@@ -422,38 +436,46 @@ void draw_menu(SDL_Renderer* r, const Menu& m, const Settings& s, const WeaponPa
     const SDL_Color title{255, 236, 170, 255};
     const SDL_Color plain{236, 232, 200, 255};
     const SDL_Color dim{150, 150, 135, 255};
-    const MenuLayout l = menu_layout(m.page, view_w, view_h, m.training, m.preflight);
-    const int rows = menu_rows(m.page, m.training, m.preflight);
+    const MenuLayout l = menu_layout(m, view_w, view_h);
+    const int rows = menu_rows(m);
+    const bool end = m.page == MenuPage::End;
 
     SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
-    const SDL_FRect shade{0.0f, 0.0f, static_cast<float>(view_w), static_cast<float>(view_h)};
-    colour(r, SDL_Color{0, 0, 0, 130});
-    SDL_RenderFillRect(r, &shade);
-    // At base the sortie's report sits between the title and the rows.
-    const float above =
-        m.page == MenuPage::Base ? static_cast<float>(m.report.size()) * 10.0f + 4.0f : 0.0f;
-    const SDL_FRect panel{l.x - 8.0f, l.y - 28.0f - above, l.w + 16.0f,
-                          static_cast<float>(rows) * l.row_h + 52.0f + above};
-    colour(r, SDL_Color{18, 24, 32, 232});
-    SDL_RenderFillRect(r, &panel);
-    if (m.page == MenuPage::Base) {
-        float line = l.y - above;
-        for (const std::string& said : m.report) {
-            centred(r, view_w, line, said, plain);
-            line += 10.0f;
+    if (end) {
+        // The end screen's own menu, under the run's summary: no shade, title or hint (#234).
+        const float top = end_menu_top(m, view_h);
+        const SDL_FRect panel{l.x - 8.0f, top, l.w + 16.0f,
+                              static_cast<float>(rows) * l.row_h + 2.0f * (l.y - top)};
+        colour(r, SDL_Color{18, 24, 32, 232});
+        SDL_RenderFillRect(r, &panel);
+    } else {
+        const SDL_FRect shade{0.0f, 0.0f, static_cast<float>(view_w), static_cast<float>(view_h)};
+        colour(r, SDL_Color{0, 0, 0, 130});
+        SDL_RenderFillRect(r, &shade);
+        // At base the sortie's report sits between the title and the rows.
+        const float above =
+            m.page == MenuPage::Base ? static_cast<float>(m.report.size()) * 10.0f + 4.0f : 0.0f;
+        const SDL_FRect panel{l.x - 8.0f, l.y - 28.0f - above, l.w + 16.0f,
+                              static_cast<float>(rows) * l.row_h + 52.0f + above};
+        colour(r, SDL_Color{18, 24, 32, 232});
+        SDL_RenderFillRect(r, &panel);
+        if (m.page == MenuPage::Base) {
+            float line = l.y - above;
+            for (const std::string& said : m.report) {
+                centred(r, view_w, line, said, plain);
+                line += 10.0f;
+            }
         }
+        centred(r, view_w, l.y - 20.0f - above,
+                m.page == MenuPage::Pause      ? (m.training ? "TRAINING - PAUSED" : "PAUSED")
+                : m.page == MenuPage::Options  ? "OPTIONS"
+                : m.page == MenuPage::Display  ? "DISPLAY"
+                : m.page == MenuPage::Training ? "TRAINING OPTIONS"
+                : m.page == MenuPage::Base
+                    ? (m.sos_landing && !m.training ? "SOS LANDING" : "AT BASE")
+                    : "CONTROLS",
+                title);
     }
-
-    centred(r, view_w, l.y - 20.0f - above,
-            m.page == MenuPage::Pause      ? (m.training ? "TRAINING - PAUSED" : "PAUSED")
-            : m.page == MenuPage::Options  ? "OPTIONS"
-            : m.page == MenuPage::Display  ? "DISPLAY"
-            : m.page == MenuPage::Training ? "TRAINING OPTIONS"
-            : m.page == MenuPage::Upgrades ? "UPGRADES"
-            : m.page == MenuPage::Shop     ? "SHOP"
-            : m.page == MenuPage::Base ? (m.sos_landing && !m.training ? "SOS LANDING" : "AT BASE")
-                                       : "CONTROLS",
-            title);
 
     for (int i = 0; i < rows; ++i) {
         const float y = l.y + static_cast<float>(i) * l.row_h;
@@ -464,8 +486,8 @@ void draw_menu(SDL_Renderer* r, const Menu& m, const Settings& s, const WeaponPa
             colour(r, SDL_Color{70, 82, 104, 255});
             SDL_RenderFillRect(r, &bar);
         }
-        const bool shut =
-            m.page == MenuPage::Base && m.sos_landing && !m.training && i == kBaseShop;
+        const bool shut = m.page == MenuPage::Base && (m.sos_landing || m.secret_plane) &&
+                          !m.training && i == kBaseShop;
         const SDL_Color c = shut ? dim : lit ? title : plain;
         const float ty = y + (l.row_h < 12.0f ? 2.0f : 3.0f); // centred in a tight row
         std::string label;
@@ -473,17 +495,12 @@ void draw_menu(SDL_Renderer* r, const Menu& m, const Settings& s, const WeaponPa
         row_text(m, s, i, label, value);
         text(r, l.x + 6.0f, ty, label, c);
         if (!value.empty()) {
-            // A row that can't be changed just now has no arrows and is dimmed. The shop's
-            // values are prices and states: no arrows either.
+            // A row that can't be changed just now has no arrows and is dimmed.
             const bool fixed =
                 m.page == MenuPage::Options && i == kOptionsAutoTargeting && !s.targeting;
-            const bool plain_value = fixed || m.page == MenuPage::Shop;
-            const auto row = static_cast<std::size_t>(i);
-            const bool dimmed = fixed || (m.page == MenuPage::Shop && row < m.shop_open.size() &&
-                                          !m.shop_open[row]);
-            const std::string shown = plain_value ? value : "< " + value + " >";
+            const std::string shown = fixed ? value : "< " + value + " >";
             text(r, l.x + l.w - static_cast<float>(shown.size()) * kGlyph - 6.0f, ty, shown,
-                 dimmed ? dim : c);
+                 fixed ? dim : c);
         }
         if (action) {
             const KeyPair& keys = s.keys[static_cast<std::size_t>(i)];
@@ -502,7 +519,10 @@ void draw_menu(SDL_Renderer* r, const Menu& m, const Settings& s, const WeaponPa
             }
         }
     }
-    centred(r, view_w, l.y + static_cast<float>(rows) * l.row_h + 10.0f, hint(m, s, weapons), dim);
+    if (!end) {
+        centred(r, view_w, l.y + static_cast<float>(rows) * l.row_h + 10.0f, hint(m, s, weapons),
+                dim);
+    }
 }
 
 } // namespace wof::game

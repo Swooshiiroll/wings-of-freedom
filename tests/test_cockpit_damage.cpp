@@ -524,9 +524,11 @@ TEST_CASE("Physical dials never go black; the counters blink and the jet's scree
 
 namespace {
 
-// The digits an ammunition counter shows for so many rounds, from the left.
-[[nodiscard]] std::array<int, 4> digits_of(int rounds) {
-    return {rounds / 1000 % 10, rounds / 100 % 10, rounds / 10 % 10, rounds % 10};
+// The digits an ammunition counter's five drums show for so many rounds, from the left.
+using Drums = std::array<int, 5>;
+[[nodiscard]] Drums digits_of(int rounds) {
+    return {rounds / 10000 % 10, rounds / 1000 % 10, rounds / 100 % 10, rounds / 10 % 10,
+            rounds % 10};
 }
 
 [[nodiscard]] PanelState counter(std::uint32_t tick, int rounds) {
@@ -535,6 +537,21 @@ namespace {
     s.ammo[0] = AmmoCounter{".30", rounds};
     s.ammo_count = 1;
     return s;
+}
+
+// Cockpits whose ammunition counter is cracked to `level`, one a seed, so each picks its frozen
+// drums in an order of its own.
+[[nodiscard]] std::vector<CockpitDamage> cracked(const Body& b, const DamageParams& d,
+                                                 const CockpitParams& p, int level) {
+    std::vector<CockpitDamage> found;
+    for (std::uint64_t seed = 1; seed <= 600; ++seed) {
+        CockpitDamage c(seed);
+        c.update(b, d, p);
+        if (c.fault_level(Gauge::Ammo, p) == level) {
+            found.push_back(c);
+        }
+    }
+    return found;
 }
 
 } // namespace
@@ -554,19 +571,19 @@ TEST_CASE("A cracked ammunition counter freezes a drum on the digit it showed, f
     }
     REQUIRE(cockpit.fault_level(Gauge::Ammo, p) == 1);
 
-    // The first time it's cracked it reads 1234: that is what a drum freezes on.
-    PanelState first = counter(0, 1234);
+    // The first time it's cracked it reads 12,345: that is what a drum freezes on.
+    PanelState first = counter(0, 12345);
     cockpit.apply(first, p, CockpitMode::Full, false);
-    CHECK(first.ammo[0].rounds == 1234); // nothing changes at the moment of the crack
-    // Later it reads 8765, every digit different: one drum has stuck, the rest follow.
+    CHECK(first.ammo[0].rounds == 12345); // nothing changes at the moment of the crack
+    // Later it reads 87,654, every digit different: one drum has stuck, the rest follow.
     for (std::uint32_t tick = 1; tick < 2000; tick += 37) {
-        PanelState s = counter(tick, 8765);
+        PanelState s = counter(tick, 87654);
         cockpit.apply(s, p, CockpitMode::Full, false);
-        const std::array<int, 4> shown = digits_of(s.ammo[0].rounds);
-        const std::array<int, 4> old = digits_of(1234);
-        const std::array<int, 4> live = digits_of(8765);
+        const Drums shown = digits_of(s.ammo[0].rounds);
+        const Drums old = digits_of(12345);
+        const Drums live = digits_of(87654);
         int stuck = 0;
-        for (std::size_t drum = 0; drum < 4; ++drum) {
+        for (std::size_t drum = 0; drum < shown.size(); ++drum) {
             stuck += shown[drum] == old[drum] ? 1 : 0;
             CHECK((shown[drum] == old[drum] || shown[drum] == live[drum]));
         }
@@ -576,12 +593,12 @@ TEST_CASE("A cracked ammunition counter freezes a drum on the digit it showed, f
     // Mended, every drum turns again.
     Plane whole;
     cockpit.update(whole.b, whole.d(), p);
-    PanelState mended = counter(5000, 8765);
+    PanelState mended = counter(5000, 87654);
     cockpit.apply(mended, p, CockpitMode::Full, false);
-    CHECK(mended.ammo[0].rounds == 8765);
+    CHECK(mended.ammo[0].rounds == 87654);
 }
 
-TEST_CASE("The worse the crack, the more drums freeze, but never all four") {
+TEST_CASE("The worse the crack, the more drums freeze, but never all five") {
     const DamageParams d;
     CockpitParams p;
     p.gauge_share = 1.0f;
@@ -597,38 +614,121 @@ TEST_CASE("The worse the crack, the more drums freeze, but never all four") {
         cockpit.update(b, d, p);
     }
     REQUIRE(cockpit.fault_level(Gauge::Ammo, p) == 3);
-    PanelState first = counter(0, 1234);
+    PanelState first = counter(0, 12345);
     cockpit.apply(first, p, CockpitMode::Full, false);
-    std::set<std::array<int, 4>> seen;
+    std::set<Drums> seen;
     for (std::uint32_t tick = 1; tick < 3000; tick += 11) {
-        PanelState s = counter(tick, 8765); // held spells show the old reading: still frozen
+        PanelState s = counter(tick, 87654); // held spells show the old reading: still frozen
         cockpit.apply(s, p, CockpitMode::Full, false);
-        const std::array<int, 4> shown = digits_of(s.ammo[0].rounds);
+        const Drums shown = digits_of(s.ammo[0].rounds);
         int stuck = 0;
-        for (std::size_t drum = 0; drum < 4; ++drum) {
-            stuck += shown[drum] == digits_of(1234)[drum] ? 1 : 0;
+        for (std::size_t drum = 0; drum < shown.size(); ++drum) {
+            stuck += shown[drum] == digits_of(12345)[drum] ? 1 : 0;
         }
         seen.insert(shown);
-        CHECK(stuck == 3); // three frozen, one still turning (8765's digit, or its held old one)
+        CHECK(stuck == 3); // three frozen, two still turning (87,654's digits, or held old ones)
     }
     CHECK_FALSE(seen.empty());
-    // Different runs freeze different drums.
+    // Different runs freeze different drums, any of the five, the ten thousands too while the
+    // count is 10,000 or more.
     std::set<int> frozen_sets;
+    int ever = 0;
     for (std::uint64_t seed = 1; seed <= 30; ++seed) {
         CockpitDamage other(seed);
         other.update(b, d, p);
         if (other.fault_level(Gauge::Ammo, p) < 3) {
             continue;
         }
-        PanelState a = counter(0, 1234);
+        PanelState a = counter(0, 12345);
         other.apply(a, p, CockpitMode::Full, false);
-        PanelState c = counter(1, 8765);
+        PanelState c = counter(1, 87654);
         other.apply(c, p, CockpitMode::Full, false);
         int mask = 0;
-        for (std::size_t drum = 0; drum < 4; ++drum) {
-            mask |= digits_of(c.ammo[0].rounds)[drum] == digits_of(1234)[drum] ? 1 << drum : 0;
+        for (std::size_t drum = 0; drum < 5; ++drum) {
+            mask |= digits_of(c.ammo[0].rounds)[drum] == digits_of(12345)[drum] ? 1 << drum : 0;
         }
         frozen_sets.insert(mask);
+        ever |= mask;
     }
     CHECK(frozen_sets.size() >= 2);
+    CHECK(ever == 0b11111);
+}
+
+TEST_CASE("A crack only freezes drums showing a digit, so every crack sticks a number you see") {
+    // The first level: one drum. Under 10,000 rounds the ten thousands shows a leading zero, so
+    // it is never the one; the drum that sticks always shows.
+    CockpitParams one;
+    one.gauge_share = 1.0f;
+    one.mark_step = 0.3f;
+    one.second_share = 0.9f;
+    one.third_share = 0.9f;
+    Plane plane;
+    plane.hurt(0.31f);
+    std::vector<CockpitDamage> ones = cracked(plane.b, plane.d(), one, 1);
+    REQUIRE(ones.size() >= 20);
+    std::set<std::size_t> picked;
+    for (CockpitDamage& c : ones) {
+        CockpitDamage at_zero = c;
+        PanelState first = counter(0, 1234);
+        c.apply(first, one, CockpitMode::Full, false);
+        PanelState later = counter(1, 8765); // every digit different from 1,234's
+        c.apply(later, one, CockpitMode::Full, false);
+        const Drums shown = digits_of(later.ammo[0].rounds);
+        int stuck = 0;
+        for (std::size_t drum = 1; drum < shown.size(); ++drum) {
+            if (shown[drum] == digits_of(1234)[drum]) {
+                ++stuck;
+                picked.insert(drum);
+            } else {
+                CHECK(shown[drum] == digits_of(8765)[drum]);
+            }
+        }
+        CHECK(stuck == 1); // a digit you can see has stuck, every time
+        // The leading drum turns on: past 10,000 it shows its digit.
+        PanelState more = counter(2, 98765);
+        c.apply(more, one, CockpitMode::Full, false);
+        CHECK(digits_of(more.ammo[0].rounds)[0] == 9);
+
+        // A count of 0 shows one digit, and that is the drum that sticks.
+        PanelState empty = counter(0, 0);
+        at_zero.apply(empty, one, CockpitMode::Full, false);
+        PanelState refilled = counter(1, 98761);
+        at_zero.apply(refilled, one, CockpitMode::Full, false);
+        CHECK(refilled.ammo[0].rounds == 98760);
+    }
+    CHECK(picked.size() == 4u); // any of the four drums showing a digit
+
+    // The worst level wants three: three of a four-digit count's drums, never its leading zero,
+    // and a two-digit count freezes both its drums, all it has, the leading zeros never.
+    const DamageParams d;
+    CockpitParams worst;
+    worst.gauge_share = 1.0f;
+    worst.mark_step = 0.02f;
+    Body b;
+    repair(b, d);
+    b.damage.fuselage = 0.0f;
+    b.damage.left_wing = 0.0f;
+    b.damage.right_wing = 0.0f;
+    std::vector<CockpitDamage> threes = cracked(b, d, worst, 3);
+    REQUIRE(threes.size() >= 10);
+    for (CockpitDamage& c : threes) {
+        CockpitDamage two_digits = c;
+        PanelState first = counter(0, 1234);
+        c.apply(first, worst, CockpitMode::Full, false);
+        PanelState later = counter(1, 98765);
+        c.apply(later, worst, CockpitMode::Full, false);
+        const Drums shown = digits_of(later.ammo[0].rounds);
+        CHECK(shown[0] == 9);
+        int stuck = 0;
+        for (std::size_t drum = 1; drum < shown.size(); ++drum) {
+            stuck += shown[drum] == digits_of(1234)[drum] ? 1 : 0;
+        }
+        CHECK(stuck == 3);
+
+        PanelState fifty = counter(0, 50);
+        two_digits.apply(fifty, worst, CockpitMode::Full, false);
+        PanelState refilled = counter(1, 98761);
+        two_digits.apply(refilled, worst, CockpitMode::Full, false);
+        CHECK(refilled.ammo[0].rounds == 98750);
+    }
 }

@@ -21,8 +21,17 @@ inline constexpr float kRangeFlakAheadU = 2500.0f;  // the battery is this far n
 
 // The plane you fly: the one chosen, or the hangar nation's first fighter.
 [[nodiscard]] PlaneId range_plane(const RangeSetup& s, Nation home) noexcept;
-// The enemy: the other nation from your plane.
+// The nations you may fight: the playable ones on the other side from your plane. With more than
+// one, "their nation" can be chosen (design/aircraft_roster.md, training).
+[[nodiscard]] Foes range_foes(const RangeSetup& s, Nation home) noexcept;
+// The enemy's nation, for its flak: the one chosen if it's a foe, else the first foe.
 [[nodiscard]] Nation range_enemy(const RangeSetup& s, Nation home) noexcept;
+// What "their plane" and "their bomber" offer: the planes of the nation chosen, or (mixed) of
+// every foe.
+[[nodiscard]] std::vector<PlaneId> range_fighters(const RangeSetup& s, Nation home);
+[[nodiscard]] std::vector<PlaneId> range_bombers(const RangeSetup& s, Nation home);
+// The chosen enemy fighter or bomber, if it's one of those offered; -1: mixed.
+[[nodiscard]] int range_choice(int chosen, const std::vector<PlaneId>& offered) noexcept;
 
 struct RangeStats {
     int fired = 0;              // your rounds

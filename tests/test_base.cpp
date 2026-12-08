@@ -133,7 +133,7 @@ TEST_CASE("The next wave recharges the SOS") {
     const Rules r;
     World w = you(r);
     w.bodies[0].unhurt = true;
-    w.waves = start_waves(r, fighter_tree(Nation::Germany), 1);
+    w.waves = start_waves(r, Nation::Germany, 1);
     w.base.sos_used = true;
     for (int t = 0; t < 60 * kTicksPerSecond && w.waves.current == 0; ++t) {
         update_waves(w, r);
@@ -142,7 +142,8 @@ TEST_CASE("The next wave recharges the SOS") {
     CHECK_FALSE(w.base.sos_used);
 }
 
-TEST_CASE("The escort is four of your nation's best, from the south, after a wait") {
+TEST_CASE(
+    "The escort is four of your nation's, two steps above yours, from the south, after a wait") {
     const Rules r;
     World w = you(r);
     w.base.closed_s = 60.0f;
@@ -156,7 +157,7 @@ TEST_CASE("The escort is four of your nation's best, from the south, after a wai
         const Body& b = w.bodies[static_cast<std::size_t>(p.body)];
         CHECK(p.friendly);
         CHECK(p.duty == Duty::Cover);
-        CHECK(b.type == static_cast<std::uint8_t>(fighter_tree(Nation::US).back()));
+        CHECK(b.type == static_cast<std::uint8_t>(escort_type(PlaneId::P12E))); // the P-36A
         CHECK(b.y < w.bodies[0].y);
     }
 }
@@ -317,7 +318,7 @@ TEST_CASE("With no waves, as in training, each take-off recharges the SOS") {
     for (const bool waves : {false, true}) {
         World w = you(r);
         if (waves) {
-            w.waves = start_waves(r, fighter_tree(Nation::Germany), 1);
+            w.waves = start_waves(r, Nation::Germany, 1);
         }
         w.base.sos_used = true;
         w.bodies[0].outcome = Outcome::ReturnedHome;
@@ -363,15 +364,16 @@ TEST_CASE("The base panel: take off, shop or stand down; no shop after an SOS") 
     CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::TakeOff);
     CHECK(m.page == MenuPage::Closed);
 
+    // The shop is the fitting screen (#262): the menu stays at base, to come back to.
     open_base(m, false);
     m.row = kBaseShop;
+    CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::Fit);
+    CHECK(m.page == MenuPage::Base);
+
+    // The secret F-22 takes no fits, so its Shop does nothing either.
+    open_base(m, false, true);
+    m.row = kBaseShop;
     CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::None);
-    CHECK(m.page == MenuPage::Shop);
-    CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::Buy);
-    m.shop_confirm = 0;
-    menu_input(m, MenuInput::Down, s);
-    CHECK(m.shop_confirm == -1); // moving off a row forgets the first press
-    CHECK(menu_input(m, MenuInput::Back, s) == MenuAction::None);
     CHECK(m.page == MenuPage::Base);
 
     open_base(m, true);
@@ -390,9 +392,7 @@ TEST_CASE("The base panel: take off, shop or stand down; no shop after an SOS") 
 
 TEST_CASE("Rearming at base fills the bigger ammunition boxes you've fitted") {
     Rules r;
-    const int fit =
-        r.add_fit({PlaneId::P12E, static_cast<UpgradeSet>(upgrade_bit(Upgrade::Ammo) |
-                                                          upgrade_bit(Upgrade::Ammo2))});
+    const int fit = r.add_fit({PlaneId::P12E, outfit_with(FitPart::Ammo, 2)});
     World w;
     w.bodies.push_back(new_plane(r, PlaneId::P12E, 1440.0f, 100.0f, 180.0f, fit));
     CHECK(w.bodies[0].loadout.guns[0].rounds == 1200);
@@ -402,19 +402,32 @@ TEST_CASE("Rearming at base fills the bigger ammunition boxes you've fitted") {
     CHECK(w.bodies[0].loadout.guns[0].rounds == 1200);
 }
 
-TEST_CASE("The Upgrades page and the shop have a row each; Left and Right cycle tiers") {
-    CHECK(menu_rows(MenuPage::Upgrades) == kUpgradeRows + 1);
-    CHECK(menu_rows(MenuPage::Shop) == kUpgradeRows + 1);
+TEST_CASE("Training's Upgrades row opens the fitting screen; the F-22 takes none (#262)") {
     Menu m;
     Settings s;
-    m.page = MenuPage::Upgrades;
-    m.row = 6; // fire suppression
-    CHECK(menu_input(m, MenuInput::Right, s) == MenuAction::SettingsChanged);
-    CHECK(s.range.upgrades == upgrade_bit(Upgrade::Suppression));
-    (void)menu_input(m, MenuInput::Select, s);
-    CHECK(tiers_fitted(s.range.upgrades, 6) == 2);
-    (void)menu_input(m, MenuInput::Left, s);
-    CHECK(tiers_fitted(s.range.upgrades, 6) == 1);
-    CHECK(menu_click(m, 6, 0, s, -1) == MenuAction::SettingsChanged); // the "<"
-    CHECK(tiers_fitted(s.range.upgrades, 6) == 0);
+    m.training = true; // mid-flight: before flying, the plane screen fits it (no Upgrades row)
+    m.home = Nation::US;
+    m.page = MenuPage::Training;
+    m.row = training_line(m, kTrainUpgrades);
+    REQUIRE(training_item(m, m.row) == kTrainUpgrades);
+    CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::Fit);
+    CHECK(m.page == MenuPage::Training); // to come back to
+    s.range.plane = static_cast<int>(PlaneId::F22A);
+    CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::None);
+}
+
+TEST_CASE("Nothing can sell a rear gunner to a plane that never had one (#246)") {
+    // The fitting screen shows the part only on planes that carried one (test_fitting.cpp).
+    NationProgress n{Nation::Germany};
+    n.points = 100000;
+    for (std::size_t i = 0; i < n.planes.size(); ++i) {
+        n.planes[i].owned = true;
+    }
+    const FighterLine line = fighter_line(Nation::Germany);
+    for (std::size_t step = 0; step < line.size(); ++step) {
+        CAPTURE(std::string(plane_type(line[step]).id));
+        const BuyState state =
+            fit_buy_state(n, static_cast<int>(step), FitPart::Gunner, 1, Prices{}.gunner);
+        CHECK((state == BuyState::Locked) == !takes_rear_gunner(line[step]));
+    }
 }

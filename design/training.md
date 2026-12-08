@@ -6,8 +6,9 @@ Somewhere to get the feel of the planes, the controls and combat without a missi
 ## Getting in
 
 **Training** on the title screen (owner, 2026-11-29) opens the plane screen with everything free
-(`menus.md`): pick a plane and its upgrades, then **Fly** opens **Training Options** (the enemy and
-range settings), and you fly. In training, the pause menu has **Training Options** (everything,
+(`menus.md`): pick a plane and its upgrades, set up the range with **Rules** (**Training Options**:
+the enemy and range settings) if you like, and **Fly** (owner, 2026-12-03, #234: Fly no longer
+stops at Training Options first). In training, the pause menu has **Training Options** (everything,
 the plane and upgrades included) and **Leave training** (back to the plane screen).
 
 ## The range (built)
@@ -18,14 +19,16 @@ remembered in `settings.txt` (`training.*`).
 
 | Choice | Options (default first) |
 |---|---|
-| Plane | Any of the six fighters, both nations (your hangar's first) |
-| Upgrades | Eight rows: off or on, or none, tier 1, tier 2 |
-| Enemy fighters | Off, or 1 to 6; the enemy is the other nation from your plane |
-| Their plane | Mixed, or one of their three |
+| Plane | Any fighter of any nation's line (your hangar's first) |
+| Upgrades | Opens the fitting screen for the range's plane, everything free (`hangar_parts.md`, #262) |
+| Enemy fighters | Off, or 1 to 6 |
+| Their nation | Shown only when there's more than one to fight (a German plane, once the UK is in): Mixed, US, UK |
+| Their plane | Mixed, or any plane of the enemy line by name |
 | Their style | Mixed, turn-fighter, dive-and-climb, head-on |
 | Their skill | Rookie, regular, veteran, ace (pilots of waves 1, 4, 7, 12) |
 | They shoot | On, off |
 | Bombers | Off, or a formation of 1 to 5; escorts off or on |
+| Their bomber | Mixed, or any of the enemy's bombers by name |
 | Flak | Off, machine guns, cannon, heavy |
 | Drones, ground targets | On, on |
 | Damage | **Off** (can't be hurt), on |
@@ -33,17 +36,18 @@ remembered in `settings.txt` (`training.*`).
 
 - **Start:** as a mission (south edge, 8,000 ft, heading north).
 - **Enemies** appear about **2,000 u ahead** of you (about 10 s), fighters coming at you, bombers
-  flying your way (the later bomber types at veteran and ace). They come back **5 s** after the
-  last of them is gone, bombers and escorts too.
+  flying your way. Mixed picks each at random (`aircraft_roster.md`). They come back **5 s** after
+  the last of them is gone, bombers and escorts too.
 - **Flak:** a battery of four guns **2,500 u** north of the start; it comes back 5 s after the last
   gun is destroyed.
 - **Can't be hurt:** hits still count but do nothing, and nothing collides with you. Flying into
-  the ground or off the map still ends the flight; Enter flies again.
+  the ground or off the map still ends the flight. Its end screen's menu (`menus.md`) flies again,
+  goes back to the training hangar, or opens Options, the main menu or Quit.
 - **Base** (`base.md`): flying home lands you, and the runway, SOS and escort work as in
   Escalation.
 - **Feedback** (top left): rounds fired, hits on planes and targets, accuracy; the last and best
   bomb miss from a ground target; enemies downed and how long the last lot took; hits you've
-  taken.
+  taken. A rear gunner's rounds, hits and kills count with yours (owner, 2026-12-05, #246).
 - **Nothing is earned or lost:** no points, no progress.
 
 ## Lessons (step 2, not built yet)

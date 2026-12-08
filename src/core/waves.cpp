@@ -21,11 +21,13 @@ constexpr std::uint32_t kSides = 3;
 
 constexpr float kToRad = std::numbers::pi_v<float> / 180.0f;
 
-// The type a fighter of wave n flies: from the tree steps for it, either when there are two.
+// The type a fighter of wave n flies: from the enemy line's steps for it, either when there are
+// two.
 PlaneId fighter_for(World& w, const Rules& rules, int n) {
-    const TierSpan span = enemy_steps(n, rules.wave.tier_every);
+    const FighterLine line = fighter_line(w.waves.enemy);
+    const TierSpan span = enemy_steps(n, rules.wave.tier_every, static_cast<int>(line.size()));
     const int step = span.lo == span.hi || w.rng.next_below(2) == 0 ? span.lo : span.hi;
-    return w.waves.enemy[static_cast<std::size_t>(step)];
+    return line[static_cast<std::size_t>(step)];
 }
 
 // A side with room on the map for fighters to appear out_u from the player, at random.
@@ -70,8 +72,8 @@ float arrive(World& w, const Rules& rules, Side side, int index) {
     const PlaneId type = fighter_for(w, rules, w.waves.current);
     const float offset = (w.rng.next_float() * 2.0f - 1.0f) * p.height_spread_u;
     const auto style = static_cast<Style>(w.rng.next_below(kStyles));
-    spawn_fighter(w, rules, type, style, skill_of(rules.ai, w.waves.current), x, y,
-                  player.z + offset, heading);
+    spawn_wave_fighter(w, rules, type, style, skill_of(rules.ai, w.waves.current), x, y,
+                       player.z + offset, heading);
     return w.bodies.back().z;
 }
 
@@ -80,7 +82,7 @@ void raid(World& w, const Rules& rules, int n) {
     const WaveParams& p = rules.wave;
     const int count = raid_size(n, p.raid_every);
     const int escorts = raid_escorts(n, p.raid_every);
-    const Bombers fleet = bombers_of(plane_type(w.waves.enemy.front()).nation);
+    const Bombers fleet = bombers_of(w.waves.enemy);
     const PlaneId type = n >= p.raid_later ? fleet.later : fleet.early;
     const PlaneType& t = plane_type(type);
 
@@ -123,6 +125,20 @@ void spawn_fighter(World& w, const Rules& rules, PlaneId type, Style style, Skil
     b.throttle = 1.0f;
     w.pilots.push_back(new_pilot(static_cast<int>(w.bodies.size()), style, skill, w.rng));
     w.bodies.push_back(b);
+}
+
+void spawn_wave_fighter(World& w, const Rules& rules, PlaneId type, Style style, Skill skill,
+                        float x, float y, float z, float heading_deg) {
+    spawn_fighter(w, rules, type, style, skill, x, y, z, heading_deg);
+    if (!plane_type(type).attacker) {
+        return;
+    }
+    const Body& b = w.bodies.back();
+    Pilot& pilot = w.pilots.back();
+    pilot.duty = Duty::Attack;
+    pilot.height_u = std::clamp(plane_type(type).attack_ft / kFeetPerU, rules.ai.floor_u + 20.0f,
+                                plane_of(rules, b).flight.ceiling_u - 20.0f);
+    pilot.cruise_u_s = b.speed_u_s;
 }
 
 void spawn_raid(World& w, const Rules& rules, PlaneId bomber, int count,
@@ -187,7 +203,7 @@ void spawn_raid(World& w, const Rules& rules, PlaneId bomber, int count,
     }
 }
 
-WaveState start_waves(const Rules& rules, const FighterTree& enemy, int first) noexcept {
+WaveState start_waves(const Rules& rules, Nation enemy, int first) noexcept {
     WaveState s;
     s.enabled = true;
     s.enemy = enemy;
@@ -200,7 +216,8 @@ int enemies_alive(const World& w) noexcept {
     int n = 0;
     for (const Pilot& p : w.pilots) {
         const Body& b = w.bodies[static_cast<std::size_t>(p.body)];
-        n += p.duty == Duty::Hunt && b.outcome == Outcome::Flying && !b.damage.going_down ? 1 : 0;
+        const bool wave_plane = p.duty == Duty::Hunt || p.duty == Duty::Attack;
+        n += wave_plane && b.outcome == Outcome::Flying && !b.damage.going_down ? 1 : 0;
     }
     return n;
 }

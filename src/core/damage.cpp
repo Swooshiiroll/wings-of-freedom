@@ -299,6 +299,22 @@ namespace {
     return right && b.damage.engines > 1 ? Part::Engine2 : Part::Engine;
 }
 
+// A lost wing takes its engine with it, on a twin whose engines are out on the wings (owner,
+// 2026-12-05): that engine is gone, its fire and smoke with it, and it can't catch again.
+void lose_wing_engine(Body& b, bool right, const DamageParams& d) noexcept {
+    Damage& m = b.damage;
+    if (m.engines < 2 || d.engines_inboard) {
+        return;
+    }
+    const std::size_t i = right ? 1 : 0;
+    (right ? m.engine2 : m.engine) = 0.0f;
+    m.burning[i] = false;
+    m.burn_s[i] = 0.0f;
+    if (m.engine <= 0.0f && m.engine2 <= 0.0f) {
+        b.engine_on = false;
+    }
+}
+
 // Which of the weights a number below their total falls in.
 template <std::size_t N>
 [[nodiscard]] std::size_t drawn(const std::array<int, N>& w, Rng& rng) noexcept {
@@ -356,16 +372,18 @@ Part strike_part(const Body& b, HitSpot s, HitFrom from, const DamageParams& d, 
         w[0] = 0;
     }
     // A bomber's gunners still in action take their share first: the nose one out of the nose's
-    // hits from ahead, the dorsal and ventral out of the fuselage's from astern.
+    // hits from ahead, the dorsal and ventral out of the fuselage's from astern. Only the gunners
+    // it carries (a Blenheim has just the dorsal one).
+    const auto carries = [&d](int g) { return ((d.gunner_at >> g) & 1) != 0; };
     if (d.gunners > 0) {
-        if (ahead && !gunner_out(b, 0, d)) {
+        if (ahead && carries(0) && !gunner_out(b, 0, d)) {
             const std::size_t nose = twin ? 2 : 0;
             w[4] = std::min(d.nose_gunner_pct, std::max(0, w[nose]));
             w[nose] -= w[4];
         }
         if (!ahead) {
             for (int g = 1; g < kGunners; ++g) {
-                if (!gunner_out(b, g, d)) {
+                if (carries(g) && !gunner_out(b, g, d)) {
                     const auto at = static_cast<std::size_t>(4 + g);
                     w[at] = std::min(d.rear_gunner_pct, std::max(0, w[2]));
                     w[2] -= w[at];
@@ -424,12 +442,14 @@ void apply_hit(Body& b, Part p, float damage, const DamageParams& d) noexcept {
     case Part::LeftWing:
         m.left_wing = std::max(0.0f, m.left_wing - damage);
         if (m.left_wing <= 0.0f) {
+            lose_wing_engine(b, false, d);
             go_down(b, Fall::Wing, Outcome::ShotDown, -1.0f);
         }
         break;
     case Part::RightWing:
         m.right_wing = std::max(0.0f, m.right_wing - damage);
         if (m.right_wing <= 0.0f) {
+            lose_wing_engine(b, true, d);
             go_down(b, Fall::Wing, Outcome::ShotDown, 1.0f);
         }
         break;

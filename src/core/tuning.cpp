@@ -26,7 +26,7 @@ struct IntKey {
 };
 
 // Every value, in the file's order. The int ranges match validate(GroundParams&).
-constexpr std::array<FloatKey, 201> kFloats = {{
+constexpr std::array<FloatKey, 233> kFloats = {{
     {"Camera: how far ahead it looks (u), and how fast that swings round after a turn (per s)",
      "camera.lead_u", [](Tuning& t) -> float& { return t.camera.lead_u; }, 0.0f, 400.0f},
     {nullptr, "camera.lead_ease", [](Tuning& t) -> float& { return t.camera.lead_ease; }, 0.1f,
@@ -62,6 +62,8 @@ constexpr std::array<FloatKey, 201> kFloats = {{
      [](Tuning& t) -> float& { return t.rules.flight.stall_control; }, 0.0f, 1.0f},
     {nullptr, "flight.ceiling_u", [](Tuning& t) -> float& { return t.rules.flight.ceiling_u; },
      1.0f, 2000.0f},
+    {nullptr, "flight.climb_fade_from",
+     [](Tuning& t) -> float& { return t.rules.flight.climb_fade_from; }, 0.1f, 1.0f},
     {nullptr, "flight.height_share",
      [](Tuning& t) -> float& { return t.rules.flight.height_share; }, 0.05f, 2.0f},
     {nullptr, "flight.idle_burn", [](Tuning& t) -> float& { return t.rules.flight.idle_burn; },
@@ -80,6 +82,12 @@ constexpr std::array<FloatKey, 201> kFloats = {{
      0.0f, 2.0f},
     {nullptr, "flight.maneuver_roll",
      [](Tuning& t) -> float& { return t.rules.flight.maneuver_roll; }, 1.0f, 6.0f},
+    {"Dive brakes (planes that had them): Maneuver held this far nose down locks the dive, and "
+     "speed above the brakes' hold is shed at this rate",
+     "flight.dive_brake_pitch_deg",
+     [](Tuning& t) -> float& { return t.rules.flight.dive_brake_pitch_deg; }, 5.0f, 40.0f},
+    {nullptr, "flight.dive_brake_decel",
+     [](Tuning& t) -> float& { return t.rules.flight.dive_brake_decel; }, 1.0f, 500.0f},
     {"A new run starts in the air: height (u), speed (u/s), throttle (0-1)",
      "flight.start_height_u", [](Tuning& t) -> float& { return t.rules.flight.start_height_u; },
      0.0f, 2000.0f},
@@ -129,6 +137,42 @@ constexpr std::array<FloatKey, 201> kFloats = {{
      [](Tuning& t) -> float& { return t.rules.weapon.calibres[2].speed_u_s; }, 1.0f, 3000.0f},
     {nullptr, "calibre.cannon.life_s",
      [](Tuning& t) -> float& { return t.rules.weapon.calibres[2].life_s; }, 0.05f, 10.0f},
+    {nullptr, "calibre.cannon40.damage",
+     [](Tuning& t) -> float& { return t.rules.weapon.calibres[3].damage; }, 0.0f, 1000.0f},
+    {nullptr, "calibre.cannon40.speed_u_s",
+     [](Tuning& t) -> float& { return t.rules.weapon.calibres[3].speed_u_s; }, 1.0f, 3000.0f},
+    {nullptr, "calibre.cannon40.life_s",
+     [](Tuning& t) -> float& { return t.rules.weapon.calibres[3].life_s; }, 0.05f, 10.0f},
+    {nullptr, "calibre.cannon23.damage",
+     [](Tuning& t) -> float& { return t.rules.weapon.calibres[4].damage; }, 0.0f, 1000.0f},
+    {nullptr, "calibre.cannon23.speed_u_s",
+     [](Tuning& t) -> float& { return t.rules.weapon.calibres[4].speed_u_s; }, 1.0f, 3000.0f},
+    {nullptr, "calibre.cannon23.life_s",
+     [](Tuning& t) -> float& { return t.rules.weapon.calibres[4].life_s; }, 0.05f, 10.0f},
+    {nullptr, "calibre.cannon30.damage",
+     [](Tuning& t) -> float& { return t.rules.weapon.calibres[5].damage; }, 0.0f, 1000.0f},
+    {nullptr, "calibre.cannon30.speed_u_s",
+     [](Tuning& t) -> float& { return t.rules.weapon.calibres[5].speed_u_s; }, 1.0f, 3000.0f},
+    {nullptr, "calibre.cannon30.life_s",
+     [](Tuning& t) -> float& { return t.rules.weapon.calibres[5].life_s; }, 0.05f, 10.0f},
+    {nullptr, "calibre.cannon30l.damage",
+     [](Tuning& t) -> float& { return t.rules.weapon.calibres[6].damage; }, 0.0f, 1000.0f},
+    {nullptr, "calibre.cannon30l.speed_u_s",
+     [](Tuning& t) -> float& { return t.rules.weapon.calibres[6].speed_u_s; }, 1.0f, 3000.0f},
+    {nullptr, "calibre.cannon30l.life_s",
+     [](Tuning& t) -> float& { return t.rules.weapon.calibres[6].life_s; }, 0.05f, 10.0f},
+    {nullptr, "calibre.cannon37.damage",
+     [](Tuning& t) -> float& { return t.rules.weapon.calibres[7].damage; }, 0.0f, 1000.0f},
+    {nullptr, "calibre.cannon37.speed_u_s",
+     [](Tuning& t) -> float& { return t.rules.weapon.calibres[7].speed_u_s; }, 1.0f, 3000.0f},
+    {nullptr, "calibre.cannon37.life_s",
+     [](Tuning& t) -> float& { return t.rules.weapon.calibres[7].life_s; }, 0.05f, 10.0f},
+    {nullptr, "calibre.cannon57.damage",
+     [](Tuning& t) -> float& { return t.rules.weapon.calibres[8].damage; }, 0.0f, 1000.0f},
+    {nullptr, "calibre.cannon57.speed_u_s",
+     [](Tuning& t) -> float& { return t.rules.weapon.calibres[8].speed_u_s; }, 1.0f, 3000.0f},
+    {nullptr, "calibre.cannon57.life_s",
+     [](Tuning& t) -> float& { return t.rules.weapon.calibres[8].life_s; }, 0.05f, 10.0f},
     {"Weapons: where rounds start (u), plane size for hits (u), strafing reach (u), height bands "
      "(u, degrees), bombs (ripple s, drop u), a 100 lb bomb's blast (u, damage); body_half_u: a "
      "round passing further out than this strikes a wing",
@@ -159,9 +203,11 @@ constexpr std::array<FloatKey, 201> kFloats = {{
      [](Tuning& t) -> float& { return t.rules.targets.drone_speed_u_s; }, 0.0f, 600.0f},
     {nullptr, "targets.ground_radius_u",
      [](Tuning& t) -> float& { return t.rules.targets.ground_radius_u; }, 1.0f, 200.0f},
-    {"Looks: the ground's zoom at the ceiling, and from the highest any plane goes",
+    {"Looks: the ground's zoom at 30,000 ft (look.zoom_height_u) and at the top",
      "look.zoom_at_ceiling", [](Tuning& t) -> float& { return t.look.zoom_at_ceiling; }, 0.1f,
      1.0f},
+    {nullptr, "look.zoom_height_u", [](Tuning& t) -> float& { return t.look.zoom_height_u; }, 1.0f,
+     2000.0f},
     {nullptr, "look.zoom_at_top", [](Tuning& t) -> float& { return t.look.zoom_at_top; }, 0.1f,
      1.0f},
     {"The dashboard's needle wag: the sway's width at a needle's tip flat out (pixels) and its "
@@ -310,9 +356,11 @@ constexpr std::array<FloatKey, 201> kFloats = {{
     {nullptr, "damage.fall_tail_yaw_deg_s",
      [](Tuning& t) -> float& { return t.rules.damage.fall.tail_yaw_deg_s; }, 0.0f, 360.0f},
     {"Enemy pilots: aim error (degrees, wave 1, the best, sharper each wave), reaction (s, "
-     "same), firing range (u) and cone (deg), the dodge look-ahead (s) and width (u), the dogfight "
-     "range (u), the longest climb or line-up (s), the floor they keep above, how far inside the "
-     "edges they turn back, the dive-and-climb height, the head-on run, extend time (s)",
+     "same), firing range (u) and cone (deg), the collision look-ahead (s) and width (u, times "
+     "size), the dogfight range (u), the longest climb or line-up (s), the floor they keep above, "
+     "how far inside the edges they turn back, the dive-and-climb height, the head-on run, extend "
+     "time (s); the share of the look-ahead pilots see (wave 1, the best, more each wave); the "
+     "evading climb or dive (deg)",
      "ai.aim_error_first_deg", [](Tuning& t) -> float& { return t.rules.ai.aim_error_first_deg; },
      0.0f, 45.0f},
     {nullptr, "ai.aim_error_best_deg",
@@ -343,6 +391,14 @@ constexpr std::array<FloatKey, 201> kFloats = {{
     {nullptr, "ai.head_on_run_u", [](Tuning& t) -> float& { return t.rules.ai.head_on_run_u; },
      50.0f, 2000.0f},
     {nullptr, "ai.extend_s", [](Tuning& t) -> float& { return t.rules.ai.extend_s; }, 0.1f, 30.0f},
+    {nullptr, "ai.avoid_first_frac",
+     [](Tuning& t) -> float& { return t.rules.ai.avoid_first_frac; }, 0.0f, 1.0f},
+    {nullptr, "ai.avoid_best_frac", [](Tuning& t) -> float& { return t.rules.ai.avoid_best_frac; },
+     0.0f, 1.0f},
+    {nullptr, "ai.avoid_step_frac", [](Tuning& t) -> float& { return t.rules.ai.avoid_step_frac; },
+     0.0f, 1.0f},
+    {nullptr, "ai.escape_pitch_deg",
+     [](Tuning& t) -> float& { return t.rules.ai.escape_pitch_deg; }, 10.0f, 60.0f},
     {"Waves: the first after (s); once everything's down the next after a break (s), or call it "
      "once a wave has been up this long (s). Fighters appear this far from you (u), within this of "
      "your height (u), this far apart (u); raids come in this far inside the north edge (u); at "
@@ -384,16 +440,10 @@ constexpr std::array<FloatKey, 201> kFloats = {{
      0.0f, 1.0f},
     {nullptr, "score.wave_bonus", [](Tuning& t) -> float& { return t.rules.score.wave_bonus; },
      0.0f, 10.0f},
-    {"Upgrades: top speed and climb with the engine, endurance with the tank (each times this); "
-     "the shares of hits on the pilot and of a fuel leak that armour and a sealed tank let through",
-     "upgrade.engine_speed", [](Tuning& t) -> float& { return t.rules.upgrade.engine_speed; }, 0.5f,
-     2.0f},
-    {nullptr, "upgrade.engine_climb",
-     [](Tuning& t) -> float& { return t.rules.upgrade.engine_climb; }, 0.5f, 2.0f},
-    {nullptr, "upgrade.fuel_endurance",
-     [](Tuning& t) -> float& { return t.rules.upgrade.fuel_endurance; }, 0.5f, 4.0f},
-    {nullptr, "upgrade.armour_pilot",
-     [](Tuning& t) -> float& { return t.rules.upgrade.armour_pilot; }, 0.1f, 1.0f},
+    {"Upgrades: the shares of hits on the pilot and of a fuel leak that armour and a sealed tank "
+     "let through",
+     "upgrade.armour_pilot", [](Tuning& t) -> float& { return t.rules.upgrade.armour_pilot; }, 0.1f,
+     1.0f},
     {nullptr, "upgrade.sealed_leak",
      [](Tuning& t) -> float& { return t.rules.upgrade.sealed_leak; }, 0.1f, 1.0f},
     {nullptr, "upgrade.ammo_step", [](Tuning& t) -> float& { return t.rules.upgrade.ammo_step; },
@@ -431,6 +481,15 @@ constexpr std::array<FloatKey, 201> kFloats = {{
      30000.0f},
     {nullptr, "ai.escort_return_u", [](Tuning& t) -> float& { return t.rules.ai.escort_return_u; },
      0.0f, 30000.0f},
+    {"Attack planes: an enemy's on its run to your base breaks off to fight a player or escort "
+     "within this (u), or once your rounds hit it; it flies its run at its own researched height "
+     "(each plane's data, #247)",
+     "ai.attack_break_u", [](Tuning& t) -> float& { return t.rules.ai.attack_break_u; }, 0.0f,
+     30000.0f},
+    {nullptr, "ai.attack_climb_floor",
+     [](Tuning& t) -> float& { return t.rules.ai.attack_climb_floor; }, 0.0f, 1.0f},
+    {nullptr, "ai.attack_climb_ease",
+     [](Tuning& t) -> float& { return t.rules.ai.attack_climb_ease; }, 0.01f, 1.0f},
     {"Flak: guns spread round their group's middle (u); sites between these far beyond the front "
      "line (u); a gun's size for strafing and bombs (u); heavy bursts scatter this (u), plus this "
      "per u of your height",
@@ -485,9 +544,24 @@ constexpr std::array<FloatKey, 201> kFloats = {{
      [](Tuning& t) -> float& { return t.rules.autotarget.takeover_s; }, 0.0f, 5.0f},
     {nullptr, "autotarget.resume_s",
      [](Tuning& t) -> float& { return t.rules.autotarget.resume_s; }, 0.0f, 10.0f},
+    {"Prices: from the fourth fighter of a line, each step costs the one before's times this",
+     "price.step_growth", [](Tuning& t) -> float& { return t.rules.price.step_growth; }, 1.0f,
+     3.0f},
+    {"Fit prices (#267): the gain each part's base price buys over the factory fit (engine, guns "
+     "and fuel as shares, bombs in lb), and the least a fit costs, as a share of its base price",
+     "price.gain_engine", [](Tuning& t) -> float& { return t.rules.price.gain_engine; }, 0.01f,
+     5.0f},
+    {nullptr, "price.gain_guns", [](Tuning& t) -> float& { return t.rules.price.gain_guns; }, 0.01f,
+     5.0f},
+    {nullptr, "price.gain_fuel", [](Tuning& t) -> float& { return t.rules.price.gain_fuel; }, 0.01f,
+     5.0f},
+    {nullptr, "price.gain_bombs_lb",
+     [](Tuning& t) -> float& { return t.rules.price.gain_bombs_lb; }, 1.0f, 10000.0f},
+    {nullptr, "price.fit_floor", [](Tuning& t) -> float& { return t.rules.price.fit_floor; }, 0.0f,
+     5.0f},
 }};
 
-constexpr std::array<IntKey, 70> kInts = {{
+constexpr std::array<IntKey, 71> kInts = {{
     {"The SOS escort's fighters", "base.escorts",
      [](Tuning& t) -> int& { return t.rules.base.escorts; }, 0, 8},
     {"Waves: enemy fighters in the air at once, at most", "wave.max_alive",
@@ -562,7 +636,7 @@ constexpr std::array<IntKey, 70> kInts = {{
      [](Tuning& t) -> int& { return t.rules.score.fighter_points; }, 0, 100000},
     {nullptr, "score.bomber_points", [](Tuning& t) -> int& { return t.rules.score.bomber_points; },
      0, 100000},
-    {"Prices: the second and third fighters of a tree, then the upgrades", "price.step2",
+    {"Prices: the second and third fighters of a line, then each part's base price", "price.step2",
      [](Tuning& t) -> int& { return t.rules.price.step2; }, 0, 1000000},
     {nullptr, "price.step3", [](Tuning& t) -> int& { return t.rules.price.step3; }, 0, 1000000},
     {nullptr, "price.suppression", [](Tuning& t) -> int& { return t.rules.price.suppression; }, 0,
@@ -571,6 +645,7 @@ constexpr std::array<IntKey, 70> kInts = {{
     {nullptr, "price.ammo", [](Tuning& t) -> int& { return t.rules.price.ammo; }, 0, 1000000},
     {nullptr, "price.ammo2", [](Tuning& t) -> int& { return t.rules.price.ammo2; }, 0, 1000000},
     {nullptr, "price.flaps", [](Tuning& t) -> int& { return t.rules.price.flaps; }, 0, 1000000},
+    {nullptr, "price.gunner", [](Tuning& t) -> int& { return t.rules.price.gunner; }, 0, 1000000},
     {nullptr, "price.guns", [](Tuning& t) -> int& { return t.rules.price.guns; }, 0, 1000000},
     {nullptr, "price.engine", [](Tuning& t) -> int& { return t.rules.price.engine; }, 0, 1000000},
     {nullptr, "price.fuel", [](Tuning& t) -> int& { return t.rules.price.fuel; }, 0, 1000000},

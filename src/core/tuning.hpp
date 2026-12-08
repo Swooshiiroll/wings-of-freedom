@@ -15,8 +15,10 @@ namespace wof {
 
 // Numbers for how things look rather than how they play (tuning.txt, `look.*`).
 struct LookParams {
-    float zoom_at_ceiling = 0.25f;   // the ground's size seen from the ceiling (design/planes.md)
-    float zoom_at_top = 0.1f;        // and from the highest any plane goes (the F-22's 65,000 ft)
+    float zoom_at_ceiling = 0.25f;   // the ground's size seen from zoom_height_u (design/planes.md)
+    float zoom_at_top = 0.1f;        // and from the game's ceiling, 65,000 ft
+    float zoom_height_u = 600.0f;    // 30,000 ft: where the ground is zoom_at_ceiling, and how far
+                                     // above you a plane is drawn its biggest (#259)
     WagParams wag;                   // the dashboard's needle wag (look.wag_*)
     float fuel_blink_slow_hz = 1.0f; // the FUEL lamp blinks this often for the smallest fuel leak
     float fuel_blink_fast_hz = 6.0f; // and this often for the worst
@@ -70,10 +72,27 @@ struct Tuning {
 // 23: Maneuver rolls faster (flight.maneuver_roll). 24: the dashboard's needles wag
 // (look.wag_*). 25: the FUEL lamp blinks for a fuel leak (look.fuel_blink_*). 26: a calmer needle
 // sway (look.wag_quiver_hz, and a smaller look.wag_quiver_px). 27: bombs are drawn as models
-// (look.bomb_px). 28: bomb craters stay for the sortie (look.crater_max). 29: crash sites: wrecks
-// stay, at most look.wreck_max; look.wreck_steep_deg/look.wreck_shallow_deg split the three looks;
-// look.scorch_fade_s is gone.
-inline constexpr int kTuningFormat = 29;
+// (look.bomb_px). 28: bomb craters stay for the sortie (look.crater_max). 29 and 30 are the crash
+// sites', on their own branches. 31: long lines of planes (price.step_growth). 32 (#198): enemies
+// look 1.5 s ahead within 60 u, rookies see half of it (ai.avoid_s, ai.avoid_u, ai.avoid_*_frac),
+// and they climb or dive 30° out of the way (ai.escape_pitch_deg).
+// 33: the fighters of 1940-42 (#246): the enemy climbs its line every 3 waves (wave.tier_every),
+// dive brakes (flight.dive_brake_*), the rear gunner's price (price.gunner), the 40 mm calibre
+// (calibre.cannon40.*), and enemy attack planes, which break off their run to fight within
+// ai.attack_break_u and fly it at ai.attack_height_u (ai.attack_climb_*).
+// 34 was the higher ceiling's on its own branch, before the calibres took 35. 35: the 23, 30 (MK
+// 108, MK 101), 37 and 57 mm calibres (calibre.cannon23/30/30l/37/57.*, #265). 36 (#259): the
+// game's ceiling is 65,000 ft (flight.ceiling_u 1300), each plane's climb fading out at its own
+// real ceiling from flight.climb_fade_from of it, and the ground's zoom measured from 30,000 ft
+// (look.zoom_height_u) rather than the ceiling.
+// 37 (#267): the researched fits set each plane's figures, so upgrade.engine_speed, engine_climb
+// and fuel_endurance go; fits are priced by their gain (price.gain_engine, gain_guns, gain_fuel,
+// gain_bombs_lb) with a floor (price.fit_floor).
+// 38 (#247): ai.attack_height_u goes, each attack plane flying its run at its own researched
+// height (PlaneType::attack_ft).
+// 39 (#237): crash sites: wrecks stay, at most look.wreck_max; look.wreck_steep_deg and
+// look.wreck_shallow_deg split the three looks; look.scorch_fade_s is gone.
+inline constexpr int kTuningFormat = 39;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.

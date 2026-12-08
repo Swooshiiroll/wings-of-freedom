@@ -6,7 +6,7 @@
 //   WingsOfFreedom [--seed N] [--window WxH] [--shot FILE.png] [--ticks N] [--heading DEG]
 //                  [--height U] [--pitch DEG] [--throttle PCT] [--at X,Y] [--overlay]
 //                  [--height-rule forgiving|strict|auto] [--targets] [--wave N] [--fire] [--bomb]
-//                  [--nation us|de] [--plane ID] [--sprite-sheet FILE.png] [--sprite-scale PCT]
+//                  [--nation us|de|uk] [--plane ID] [--sprite-sheet FILE.png] [--sprite-scale PCT]
 //                  [--version]
 //     --seed N        developer tool: the ground from seed N (decimal, or 0x hex)
 //     --window WxH    developer tool: open the window at W x H
@@ -28,11 +28,16 @@
 //                     ends, landed AGE seconds before (design/crash_sites.md)
 //     --menu PAGE     developer tool: start with a menu page open (pause, options, display,
 //     controls), or
-//                     with --shot, hangar: the hangar
-//     --upgrades LIST developer tool: fly with upgrades (all, or guns,engine,fuel,armour,bombs,
-//                     sight,suppression,bottle,ammo,ammo2); nothing is saved
+//                     with --shot, hangar: the hangar; end: a run just ended (#234); slots: the
+//                     save slots with a sample list (slots-name, -older, -newer or -delete with
+//                     that dialog open)
+//     --game-dir DIR  developer tool: the save slots and settings.txt in DIR instead of the
+//                     game directory (design/saves.md)
+//     --fits LIST     developer tool: fly with fits (all, or part=step,...: engine=2,guns=1,
+//                     ammo=2; parts engine guns fuel armour bombs flaps ammo sight
+//                     suppression gunner); nothing is saved
 //     --points N      developer tool: the hangar with N points; nothing is saved
-//     --unlock-all    developer tool: the hangar with every plane and upgrade; nothing is saved
+//     --unlock-all    developer tool: the hangar with every plane and fit; nothing is saved
 //     --units U       arrows and banners in nation, imperial or metric units (else settings.txt)
 //     --zoom Z        the play area: close, medium or far (else settings.txt); a screenshot is
 //                     composed as on a 1080p screen
@@ -40,7 +45,8 @@
 //     --auto-target M developer tool: auto-targeting off, slight or hard (else settings.txt)
 //     --wave N        developer tool: the first wave is wave N
 //     --fire, --bomb  developer tool: with --shot, hold the guns or the bomb release throughout
-//     --sprite-sheet F  developer tool: save every baked pose of your fighter to F (PNG) and exit
+//     --sprite-sheet F  developer tool: save every baked pose of your fighter to F (PNG) and exit;
+//                     with --damage, a lost wing or tail is left off
 //     --sprite-scale PCT  developer tool: the sprite sheet's size, 25-150 (in steps of 1/8)
 //     --model-views F developer tool: save your plane's model from the side, top and front on a
 //                     u grid to F (PNG) and exit, to check against a reference (tools/plane-ref)
@@ -55,9 +61,13 @@
 //     --layout-preview F  developer tool: save the annotated map of the layout --layout PATH
 //                     names to F (PNG) and exit (design/map_layout.md); --preview-scale U sets
 //                     its u per pixel (4-256, 32)
-//     --nation us|de  skip the nation screen
-//     --plane ID      fly that fighter at once, without the hangar: p12e, p26a, p36a (US), ar65,
-//                     he51b, bf109b (Germany)
+//     --nation us|de|uk  skip the nation screen
+//     --plane ID      fly that fighter at once, without the hangar: p12e, p26a, p36a, p40b,
+//                     p40e, f4f4, p38f (US), ar65, he51b, bf109b, bf109e3, bf110c, bf109f4,
+//                     fw190a3, ju87d, bf109g6, fw190a8, fw190f8, fw190d9 (Germany), fury1,
+//                     gauntlet2, gladiator1, hurricane1, spitfire1, beaufighter1, hurricane2c,
+//                     spitfire5b, typhoon1b, spitfire9, mosquito6, tempest5 (UK), p47d, f6f3, p51b,
+//                     f4u1d, p51d (US, 1943-45)
 //     --version       print the version and exit
 //
 // Keys (design/flight.md, Controls; rebindable in the menu): Left/Right turn, Up dive, Down climb,
@@ -79,6 +89,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <initializer_list>
 #include <optional>
 #include <string>
 #include <vector>
@@ -106,6 +117,7 @@
 #include "core/score.hpp"
 #include "core/secret.hpp"
 #include "core/settings.hpp"
+#include "core/slot_list.hpp"
 #include "core/targeting.hpp"
 #include "core/targets.hpp"
 #include "core/text.hpp"
@@ -125,10 +137,12 @@
 #include "game/dashboard_view.hpp"
 #include "game/effects.hpp"
 #include "game/front_view.hpp"
+#include "game/game_dir.hpp"
 #include "game/ground_view.hpp"
 #include "game/hangar_view.hpp"
 #include "game/menu_view.hpp"
 #include "game/plane_sprites.hpp"
+#include "game/slots_view.hpp"
 
 namespace {
 
@@ -172,17 +186,21 @@ struct Options {
     const char* damage = nullptr; // --damage engine=10,lwing=0,...
     float burn_s = -1.0f;         // --burn S: the engine on fire for S seconds already
     float wrecks_s = -1.0f;       // --wrecks AGE: a crash site in each look, AGE seconds old
-    bool has_nation = false;      // --nation us|de: skip the nation screen
+    bool has_nation = false;      // --nation us|de|uk: skip the nation screen
     bool has_plane = false;       // --plane ID: the fighter, without the hangar
     bool show_hangar = false;     // --menu hangar: --shot the hangar
-    bool show_front = false;      // --menu title|modes: --shot those screens
+    bool show_front = false;      // --menu title|modes|slots: --shot those screens
     FrontPage front = FrontPage::Title;
+    std::string slot_dialog;           // --menu slots-name|slots-older|slots-newer|slots-delete
+    const char* game_dir = nullptr;    // --game-dir DIR: the saves and settings there instead
     bool show_training_hangar = false; // --menu training-hangar (or training, upgrades)
-    bool has_upgrades = false;         // --upgrades LIST
-    bool raptor = false;               // --raptor: the secret plane already unlocked
-    UpgradeSet upgrades = 0;
-    int points = -1;         // --points N: the hangar's points
-    bool unlock_all = false; // --unlock-all
+    bool show_fitting = false; // --menu fitting, upgrades or shop: the fitting screen open (#262)
+    bool fitting_fits = false; // --menu fits: and the cursor on the engine's next fit
+    bool has_fits = false;     // --fits LIST
+    bool raptor = false;       // --raptor: the secret plane already unlocked
+    std::string fits;          // --fits LIST, read once the plane is known
+    int points = -1;           // --points N: the hangar's points
+    bool unlock_all = false;   // --unlock-all
     PlaneId plane = PlaneId::P12E;
     Nation nation = Nation::US;
     const char* sprite_sheet = nullptr;
@@ -234,7 +252,7 @@ int parse_options(int argc, char** argv, Options& out) {
     for (int i = 1; i < argc; ++i) {
         const bool has_value = i + 1 < argc;
         if (std::strcmp(argv[i], "--version") == 0) {
-            std::printf("Wings of Freedom %s\n", WOF_VERSION);
+            std::printf("Wings of Freedom %s\n", WOF_BUILD);
             return 1;
         }
         if (std::strcmp(argv[i], "--seed") == 0 && has_value) {
@@ -342,47 +360,58 @@ int parse_options(int argc, char** argv, Options& out) {
             out.sos = true;
         } else if (std::strcmp(argv[i], "--range") == 0 && has_value) {
             out.range_choices = argv[++i];
+        } else if (std::strcmp(argv[i], "--game-dir") == 0 && has_value) {
+            out.game_dir = argv[++i];
         } else if (std::strcmp(argv[i], "--menu") == 0 && has_value) {
             const std::string page = argv[++i];
             // The training setup opens over the hangar.
             out.show_training_hangar =
                 page == "training-hangar" || page == "training" || page == "upgrades";
-            out.show_hangar = page == "hangar" || out.show_training_hangar;
-            out.show_front = page == "title" || page == "modes";
-            out.front = page == "modes" ? FrontPage::Modes : FrontPage::Title;
+            out.fitting_fits = page == "fits";
+            out.show_hangar = page == "hangar" || page == "fitting" || out.fitting_fits ||
+                              out.show_training_hangar;
+            // The fitting screen: over the hangar, Training Options or the base (#262).
+            out.show_fitting =
+                page == "fitting" || out.fitting_fits || page == "upgrades" || page == "shop";
+            // The save slots, with a sample list (design/saves.md); slots-<dialog> opens one.
+            const bool slots = page == "slots" || page.starts_with("slots-");
+            out.show_front = page == "title" || page == "modes" || slots;
+            out.front = page == "modes" ? FrontPage::Modes
+                        : slots         ? FrontPage::Slots
+                                        : FrontPage::Title;
+            out.slot_dialog = slots && page != "slots" ? page.substr(6) : "";
+            if (!out.slot_dialog.empty() && out.slot_dialog != "name" &&
+                out.slot_dialog != "older" && out.slot_dialog != "newer" &&
+                out.slot_dialog != "delete") {
+                std::fprintf(stderr, "--menu slots-DIALOG takes name, older, newer or delete\n");
+                return 2;
+            }
             out.menu = page == "pause"      ? MenuPage::Pause
                        : page == "options"  ? MenuPage::Options
                        : page == "controls" ? MenuPage::Controls
                        : page == "display"  ? MenuPage::Display
                        : page == "training" ? MenuPage::Training
-                       : page == "upgrades" ? MenuPage::Upgrades
+                       : page == "upgrades" ? MenuPage::Training
                        : page == "base"     ? MenuPage::Base
-                       : page == "shop"     ? MenuPage::Shop
+                       : page == "shop"     ? MenuPage::Base
+                       : page == "end"      ? MenuPage::End
                                             : MenuPage::Closed;
             if (out.menu == MenuPage::Closed && !out.show_hangar && !out.show_front) {
                 std::fprintf(stderr,
-                             "--menu takes title, modes, pause, options, display, controls, "
-                             "hangar, training-hangar, training, upgrades, base or shop\n");
+                             "--menu takes title, slots, modes, pause, options, display, controls, "
+                             "hangar, fitting, fits, training-hangar, training, upgrades, base, "
+                             "shop or end\n");
                 return 2;
             }
-        } else if (std::strcmp(argv[i], "--upgrades") == 0 && has_value) {
-            std::string_view rest = argv[++i];
-            out.has_upgrades = true;
-            while (!rest.empty()) {
-                const auto comma = rest.find(',');
-                const std::string_view name = rest.substr(0, comma);
-                Upgrade u{};
-                if (name == "all") {
-                    out.upgrades = kAllUpgrades;
-                } else if (parse_upgrade(name, u)) {
-                    out.upgrades = static_cast<UpgradeSet>(out.upgrades | upgrade_bit(u));
-                } else {
-                    std::fprintf(stderr, "--upgrades takes all, or guns,engine,fuel,armour,"
-                                         "bombs,sight,suppression,bottle,ammo,ammo2\n");
-                    return 2;
-                }
-                rest =
-                    comma == std::string_view::npos ? std::string_view{} : rest.substr(comma + 1);
+        } else if (std::strcmp(argv[i], "--fits") == 0 && has_value) {
+            out.fits = argv[++i];
+            out.has_fits = true;
+            Outfit check;
+            if (out.fits != "all" && !parse_outfit(out.fits, PlaneId::P26A, check)) {
+                std::fprintf(stderr, "--fits takes all, or part=step,...: engine=2,guns=1 (parts "
+                                     "engine guns fuel armour bombs flaps ammo sight suppression "
+                                     "gunner)\n");
+                return 2;
             }
         } else if (std::strcmp(argv[i], "--points") == 0 && has_value) {
             if (!parse_int(argv[++i], out.points) || out.points < 0) {
@@ -419,17 +448,27 @@ int parse_options(int argc, char** argv, Options& out) {
             }
         } else if (std::strcmp(argv[i], "--nation") == 0 && has_value) {
             const std::string n = argv[++i];
-            out.has_nation = n == "us" || n == "de";
-            out.nation = n == "de" ? Nation::Germany : Nation::US;
+            out.has_nation = n == "us" || n == "de" || n == "uk";
+            out.nation = n == "de" ? Nation::Germany : n == "uk" ? Nation::UK : Nation::US;
             if (!out.has_nation) {
-                std::fprintf(stderr, "--nation takes us or de\n");
+                std::fprintf(stderr, "--nation takes us, de or uk\n");
+                return 2;
+            }
+            if (!playable(out.nation)) {
+                std::fprintf(stderr, "--nation %s: its planes aren't built yet\n", n.c_str());
                 return 2;
             }
         } else if (std::strcmp(argv[i], "--plane") == 0 && has_value) {
             const char* id = argv[++i];
             out.has_plane = find_plane(id, out.plane);
             if (!out.has_plane) {
-                std::fprintf(stderr, "--plane takes p12e, p26a, p36a, ar65, he51b or bf109b\n");
+                std::fprintf(stderr, "--plane takes p12e, p26a, p36a, p40b, p40e, f4f4, p38f, "
+                                     "ar65, he51b, bf109b, bf109e3, bf110c, bf109f4, fw190a3, "
+                                     "ju87d, bf109g6, fw190a8, fw190f8, fw190d9, fury1, "
+                                     "gauntlet2, gladiator1, hurricane1, "
+                                     "spitfire1, beaufighter1, hurricane2c, spitfire5b, "
+                                     "typhoon1b, spitfire9, mosquito6, tempest5, "
+                                     "p47d, f6f3, p51b, f4u1d or p51d\n");
                 return 2;
             }
         } else if (std::strcmp(argv[i], "--auto-target") == 0 && has_value) {
@@ -461,7 +500,7 @@ int parse_options(int argc, char** argv, Options& out) {
                          "[--at X,Y] [--overlay] [--height-rule forgiving|strict|auto] "
                          "[--targets] [--wave N] [--menu pause|options|controls] [--fire] [--bomb] "
                          "[--wrecks AGE] "
-                         "[--nation us|de] [--plane ID] [--upgrades LIST] [--points N] "
+                         "[--nation us|de|uk] [--plane ID] [--fits LIST] [--points N] "
                          "[--unlock-all] "
                          "[--units nation|imperial|metric] [--zoom close|medium|far] "
                          "[--auto-target off|slight|hard] "
@@ -470,6 +509,7 @@ int parse_options(int argc, char** argv, Options& out) {
                          "[--model-views FILE.png] [--views-scale N] [--views-half U] "
                          "[--bomb-sheet FILE.png] [--crash-sheet FILE.png] "
                          "[--layout-preview FILE.png --layout PATH] [--preview-scale U] "
+                         "[--game-dir DIR] "
                          "[--version]\n");
             return 2;
         }
@@ -494,7 +534,7 @@ struct Screen {
     ViewFit world{}; // the play area's
     SDL_Texture* play = nullptr;
     // The zoomed-out ground is drawn here at full size first (4 times the view, for a quarter size
-    // from the ceiling), then shrunk smoothly into the view, by halves below half size.
+    // from 30,000 ft), then shrunk smoothly into the view, by halves below half size.
     SDL_Texture* ground = nullptr;
     SDL_Texture* ground_half = nullptr;
     int ground_w = 0;
@@ -578,14 +618,14 @@ float highest_ceiling(const Rules& rules) {
 // The ground for a view. At full size it's drawn straight in, pixel for pixel. Zoomed out (up
 // high), it's drawn at full size into the ground target, then shrunk smoothly into the view. Below
 // half size it's halved first (each pixel of the half the average of four), so it doesn't shimmer.
-// Higher than the ceiling (the secret plane), `far_ground` makes it from every other pixel, which
-// keeps the tiles to make about as many as at the ceiling.
+// Higher than 30,000 ft (`look.zoom_height_u`), `far_ground` makes it from every other pixel, which
+// keeps the tiles to make about as many as at 30,000 ft.
 void draw_ground(SDL_Renderer* r, const Screen& s, game::GroundView& near_ground,
                  game::GroundView& far_ground, const ViewXf& xf, int view_w, int view_h) {
     const float seen = xf.scale_at(0.0f);
     const bool high = seen < xf.at_ceiling - 0.0005f;
-    // Nearing the ceiling in a plane that goes higher: the view from above is made ahead, a few
-    // tiles a frame, so crossing it doesn't stall.
+    // Nearing 30,000 ft: the view from above is made ahead, a few tiles a frame, so crossing it
+    // doesn't stall.
     if (!high && xf.top > xf.ceiling && xf.eye_z > 0.7f * xf.ceiling) {
         const float wide = xf.at_ceiling * static_cast<float>(far_ground.step());
         const float f = 1.0f / static_cast<float>(far_ground.step());
@@ -819,7 +859,7 @@ bool watch_tuning(Tuning& tuning, TuningFile& tf) {
     return false;
 }
 
-// settings.txt next to the game: the options menu's choices, read at start.
+// settings.txt in the game directory: the options menu's choices, read at start.
 void load_settings(Settings& s, const std::string& path) {
     std::size_t size = 0;
     void* data = SDL_LoadFile(path.c_str(), &size);
@@ -833,32 +873,46 @@ void load_settings(Settings& s, const std::string& path) {
     SDL_free(data);
 }
 
-// progress.txt next to the game: points, planes and upgrades.
-void load_progress(Progress& g, const std::string& path) {
-    std::size_t size = 0;
-    void* data = SDL_LoadFile(path.c_str(), &size);
-    if (data == nullptr) {
-        return; // none yet: a fresh start
+// --fits on a plane: `all` puts every part on its last step.
+[[nodiscard]] Outfit cli_outfit(const std::string& text, PlaneId plane) {
+    Outfit out;
+    if (text == "all") {
+        for (int p = 0; p < kFitParts; ++p) {
+            const auto part = static_cast<FitPart>(p);
+            out.set(part, ladder_steps(plane, part) - 1);
+        }
+        return out;
     }
-    std::string errors;
-    if (!from_progress(std::string_view(static_cast<const char*>(data), size), g, errors)) {
-        // The next save would drop what wasn't understood: keep a copy first.
-        const std::string kept = path + ".bad";
-        SDL_CopyFile(path.c_str(), kept.c_str());
-        SDL_Log("progress file has problems (a copy is kept as %s):\n%s", kept.c_str(),
-                errors.c_str());
-    }
-    SDL_free(data);
+    (void)parse_outfit(text, plane, out); // checked as the command line was read
+    return out;
 }
 
-// Written beside it first, then moved into place, so a crash can't lose it.
-void save_progress(const Progress& g, const std::string& path) {
-    const std::string text = to_progress(g);
-    const std::string next = path + ".new";
-    if (!SDL_SaveFile(next.c_str(), text.data(), text.size()) ||
-        !SDL_RenamePath(next.c_str(), path.c_str())) {
-        SDL_Log("can't save %s: %s", path.c_str(), SDL_GetError());
+// Every fit of an outfit owned, as a shot or --unlock-all has them.
+void own_outfit(PlaneProgress& p, const Outfit& o) {
+    for (int part = 0; part < kFitParts; ++part) {
+        const int s = o.step[static_cast<std::size_t>(part)];
+        if (s > 0) {
+            p.fits[static_cast<std::size_t>(part)] |= static_cast<std::uint16_t>(1u << s);
+        }
     }
+}
+
+// The sample slot list `--menu slots` shows (design/saves.md's own example), as if this were
+// v0.2.0: a slot from this version, an older one and a newer one. Shots read no slots.
+constexpr const char* kSampleVersion = "0.2.0";
+std::vector<SlotInfo> sample_slots() {
+    const auto row = [](const char* name, const char* version, const char* saved,
+                        std::array<int, kRosterNations.size()> points) {
+        SlotInfo s;
+        s.name = name;
+        s.version = version;
+        s.saved = saved;
+        s.points = points;
+        return s;
+    };
+    return {row("My campaign", "0.2.0", "2026-12-05 14:32", {4500, 1200, 0}),
+            row("Hardcore UK", "0.1.0", "2026-11-30 21:10", {0, 0, 9000}),
+            row("Test", "0.2.1", "2026-12-07 10:02", {300, 0, 0})};
 }
 
 void save_settings(const Settings& s, const std::string& path) {
@@ -1117,6 +1171,7 @@ void draw_pilot_labels(SDL_Renderer* r, const ViewXf& xf, const World& world,
         const char* who = p.duty == Duty::Bomb     ? "bomber"
                           : p.duty == Duty::Escort ? "escort"
                           : p.duty == Duty::Cover  ? "your escort"
+                          : p.duty == Duty::Attack ? "attack plane"
                                                    : style_name(p.style);
         const std::string text = format("%s: %s", who, phase_name(p.doing));
         draw_text_block(r, std::round(at.x - static_cast<float>(text.size()) * kGlyph * 0.5f),
@@ -1594,10 +1649,9 @@ PanelState panel_state(const World& w, const Body& before, const Body& plane, co
             carried = carried || (gun.mount == Mount::Fixed && gun.calibre == cal);
         }
         if (carried) {
-            // German panels name the rifle calibre in millimetres.
-            const bool mm = cal == Calibre::Rifle && nation_units(nation) == UnitSystem::Metric;
-            s.ammo[static_cast<std::size_t>(s.ammo_count++)] = {mm ? "7.9" : calibre_name(cal),
-                                                                rounds_left(now, pr, cal)};
+            // German panels name the rifle calibre in millimetres, British ones ".303".
+            s.ammo[static_cast<std::size_t>(s.ammo_count++)] = {
+                gun_label(cal, nation, nation_units(nation)), rounds_left(now, pr, cal)};
         }
     }
     s.bombs = now.loadout.bombs;
@@ -1623,6 +1677,39 @@ PanelState panel_state(const World& w, const Body& before, const Body& plane, co
     s.runway_full_s = rules.base.closed_s;
     s.sos_used = w.base.sos_used;
     return s;
+}
+
+// Whether the executable itself carries the app icon (set by CMake where it embeds one). SDL then
+// shows it, with the right picture for each size.
+#ifdef WOF_EXE_ICON
+constexpr bool kExeCarriesIcon = true;
+#else
+constexpr bool kExeCarriesIcon = false;
+#endif
+
+// The window's icon, for a build whose executable carries none (assets/icon, drawn by
+// tools/icon/make.ps1). Every size goes along for desktops that pick one. Never fatal: without it
+// the window keeps the default icon.
+void set_window_icon(SDL_Window* window) {
+    const char* base = SDL_GetBasePath();
+    const std::string folder = std::string(base != nullptr ? base : "") + "assets/icon/";
+    SDL_Surface* icon = SDL_LoadPNG((folder + "icon-64.png").c_str());
+    if (icon == nullptr) {
+        SDL_Log("no window icon: %s", SDL_GetError());
+        return;
+    }
+    for (const char* name :
+         {"icon-16.png", "icon-32.png", "icon-48.png", "icon-128.png", "icon-256.png"}) {
+        SDL_Surface* other = SDL_LoadPNG((folder + name).c_str());
+        if (other != nullptr) {
+            SDL_AddSurfaceAlternateImage(icon, other); // the icon keeps its own reference
+            SDL_DestroySurface(other);
+        }
+    }
+    if (!SDL_SetWindowIcon(window, icon)) {
+        SDL_Log("window icon not set: %s", SDL_GetError());
+    }
+    SDL_DestroySurface(icon);
 }
 
 } // namespace
@@ -1689,6 +1776,11 @@ int main(int argc, char** argv) {
     if (!tool_mode) {
         SDL_SetRenderVSync(renderer, 1);
     }
+    if constexpr (!kExeCarriesIcon) {
+        if (!tool_mode) {
+            set_window_icon(window);
+        }
+    }
     const char* backend = SDL_GetRendererName(renderer);
     SDL_Log("Wings of Freedom %s, SDL %d.%d.%d, renderer: %s", WOF_VERSION,
             SDL_VERSIONNUM_MAJOR(SDL_GetVersion()), SDL_VERSIONNUM_MINOR(SDL_GetVersion()),
@@ -1701,18 +1793,31 @@ int main(int argc, char** argv) {
         const bool hangar_mode = !tool_mode && !opts.has_plane;
         // Developer options that change what you have are never saved.
         const bool keep_progress =
-            hangar_mode && !opts.has_upgrades && opts.points < 0 && !opts.unlock_all;
+            hangar_mode && !opts.has_fits && opts.points < 0 && !opts.unlock_all;
         Nation nation = opts.has_plane    ? plane_type(opts.plane).nation
                         : opts.has_nation ? opts.nation
                                           : Nation::US;
-        Nation enemy_nation = nation == Nation::US ? Nation::Germany : Nation::US;
-        PlaneId player_type = opts.has_plane ? opts.plane : fighter_tree(nation).front();
-        UpgradeSet player_upgrades = opts.upgrades;
+        // Who you're up against; an Escalation run picks it afresh (new_run).
+        Nation enemy_nation = foes_of(nation).nations[0];
+        PlaneId player_type = opts.has_plane ? opts.plane : fighter_line(nation).front();
+        Outfit player_fits = cli_outfit(opts.fits, player_type);
         if (opts.sprite_sheet != nullptr || opts.model_views != nullptr) {
             const ModelId model = plane_type(player_type).model;
+            // --damage leaves a lost wing or tail off the sheet (and what goes with it).
+            std::uint32_t parts = kAllParts;
+            if (opts.damage != nullptr) {
+                const Rules rules;
+                Body b = new_plane(rules, player_type, 0.0f, 0.0f, 0.0f);
+                if (!apply_damage_spec(opts.damage, b, plane_of(rules, b).damage)) {
+                    SDL_Log("--damage: expected engine=, lwing=, rwing=, fuselage=, tail= or "
+                            "pilot= with numbers, separated by commas");
+                }
+                parts &= ~missing_parts(b);
+            }
             const bool ok =
                 opts.sprite_sheet != nullptr
-                    ? game::PlaneSprites::save_sheet(opts.sprite_sheet, model, opts.sheet_step)
+                    ? game::PlaneSprites::save_sheet(opts.sprite_sheet, model, opts.sheet_step,
+                                                     parts)
                     : game::PlaneSprites::save_views(opts.model_views, model, opts.views);
             SDL_DestroyRenderer(renderer);
             SDL_DestroyWindow(window);
@@ -1726,7 +1831,7 @@ int main(int argc, char** argv) {
         // Yours and the enemy's first fighter at every size; the enemy's later ones start with
         // their full size, in the background, and bake their other sizes as they're seen.
         const auto prepare_sprites = [&]() {
-            const FighterTree enemy = fighter_tree(enemy_nation);
+            const FighterLine enemy = fighter_line(enemy_nation);
             if (!sprites.bake(plane_type(player_type).model) ||
                 !sprites.bake(plane_type(enemy.front()).model)) {
                 return false;
@@ -1734,9 +1839,8 @@ int main(int argc, char** argv) {
             for (std::size_t step = 1; step < enemy.size(); ++step) {
                 sprites.queue(plane_type(enemy[step]).model);
             }
-            // Your escort after an SOS: your nation's best (design/base.md).
-            const FighterTree own = fighter_tree(plane_type(player_type).nation);
-            sprites.queue(plane_type(own.back()).model);
+            // Your escort after an SOS (design/base.md).
+            sprites.queue(plane_type(escort_type(player_type)).model);
             const Bombers raiders = bombers_of(enemy_nation);
             sprites.queue(plane_type(raiders.early).model);
             sprites.queue(plane_type(raiders.later).model);
@@ -1766,17 +1870,27 @@ int main(int argc, char** argv) {
         std::vector<Body> previous;
         Camera camera;
         game::Effects effects;
+        // The game directory (design/saves.md): the save slots and settings.txt, shared by every
+        // installed version. Shots and sheets never touch it. If it can't be made, the game
+        // carries on without saving progress (the slot list says so), and settings stay beside
+        // the game as before.
+        const std::string exe_dir = base_path != nullptr ? base_path : "";
+        std::optional<game::GameDir> game_dir;
+        if (!tool_mode) {
+            game_dir.emplace(opts.game_dir != nullptr ? opts.game_dir : "");
+            game_dir->copy_settings_once(exe_dir);
+        }
         // The player's choices (the options menu); screenshots use the defaults.
         const std::string settings_path =
-            std::string(base_path != nullptr ? base_path : "") + "settings.txt";
+            game_dir && game_dir->ok() ? game_dir->settings_path() : exe_dir + "settings.txt";
         Settings settings;
         if (!shot_mode) {
             load_settings(settings, settings_path);
         }
         if (hangar_mode && !opts.has_nation) {
             nation = settings.nation;
-            enemy_nation = nation == Nation::US ? Nation::Germany : Nation::US;
-            player_type = fighter_tree(nation).front();
+            enemy_nation = foes_of(nation).nations[0];
+            player_type = fighter_line(nation).front();
         }
         if (opts.has_height_rule) {
             settings.your_aim = opts.height_rule;
@@ -1808,6 +1922,8 @@ int main(int argc, char** argv) {
                 SDL_Log("--range: %s", errors.c_str());
             }
         }
+        // For a menu shot opened straight onto Training Options.
+        menu.foe_choice = range_foes(settings.range, nation).count > 1;
         if (opts.has_units) {
             settings.units = opts.units;
         }
@@ -1837,7 +1953,7 @@ int main(int argc, char** argv) {
         };
         // The ground's size seen from a height, for the camera.
         const auto ground_size = [&](float z) {
-            return ground_zoom(z, tuning.rules.flight.ceiling_u, tuning.look.zoom_at_ceiling,
+            return ground_zoom(z, tuning.look.zoom_height_u, tuning.look.zoom_at_ceiling,
                                highest_ceiling(tuning.rules), tuning.look.zoom_at_top);
         };
         int closed_by = 0;     // the key that closed the menu: not a flight key until let go
@@ -1845,25 +1961,53 @@ int main(int argc, char** argv) {
         float banner_s = 0.0f; // how long it still shows
         bool marker = false;   // the bomb marker: the bomb sight (F4 in Training)
         int radar_range = kRadarStart; // the jet's scope (V); each flight starts on 5 miles
-        // What you've earned, and this run's score.
+        // What you've earned (the save slot chosen on the slot list), and this run's score.
         Progress progress;
-        const std::string progress_path =
-            std::string(base_path != nullptr ? base_path : "") + "progress.txt";
-        if (keep_progress) {
-            load_progress(progress, progress_path);
-        }
-        for (NationProgress& n : progress.nations) {
-            if (opts.points >= 0) {
-                n.points = opts.points;
+        // --points and --unlock-all, over whatever was loaded (nothing is saved with them).
+        const auto dev_progress = [&]() {
+            for (NationProgress& n : progress.nations) {
+                if (opts.points >= 0) {
+                    n.points = opts.points;
+                }
+                if (opts.unlock_all) {
+                    for (PlaneProgress& plane : n.planes) {
+                        plane = PlaneProgress{true};
+                        plane.fits.fill(0xfffe); // every step past the factory's
+                    }
+                }
             }
-            if (opts.unlock_all) {
-                for (PlaneProgress& plane : n.planes) {
-                    plane = {true, kAllUpgrades};
+        };
+        dev_progress();
+        // A shot with --plane: that plane is owned and flown, with --fits bought and fitted,
+        // so the fitting screen shows it (a shot never saves).
+        if (shot_mode && opts.has_plane) {
+            NationProgress& n =
+                progress
+                    .nations[static_cast<std::size_t>(nation_slot(plane_type(opts.plane).nation))];
+            const FighterLine line = fighter_line(n.nation);
+            for (std::size_t step = 0; step < line.size(); ++step) {
+                if (line[step] == opts.plane) {
+                    n.planes[step].owned = true;
+                    if (opts.has_fits) {
+                        own_outfit(n.planes[step], player_fits);
+                        n.planes[step].fitted = player_fits;
+                    }
+                    n.flying = static_cast<int>(step);
                 }
             }
         }
         const auto my_progress = [&]() -> NationProgress& {
             return progress.nations[static_cast<std::size_t>(nation_slot(nation))];
+        };
+        // The save slots (design/saves.md): the list Campaign opens, and the slot being played,
+        // where the campaign's progress is saved (none chosen: nothing is).
+        SlotList slot_list;
+        std::string slot_name;
+        const auto save_slot = [&]() {
+            if (keep_progress && game_dir && game_dir->ok() && !slot_name.empty() &&
+                !game_dir->save(slot_name, progress, WOF_BUILD)) {
+                SDL_Log("progress not saved: can't write %s", game_dir->root().c_str());
+            }
         };
         // Before flying: the title and campaign modes, then the plane screen.
         bool at_front = (hangar_mode && !opts.training && !opts.show_hangar) || opts.show_front;
@@ -1872,6 +2016,10 @@ int main(int argc, char** argv) {
         bool training_hangar = opts.show_training_hangar;
         Hangar hangar = training_hangar ? open_training_hangar(nation, settings.range)
                                         : open_hangar(my_progress());
+        // The fitting screen (#262): open over the hangar, the base, or Training Options.
+        enum class FitFrom : std::uint8_t { Hangar, Base, Training };
+        std::optional<Fitting> fitting;
+        FitFrom fit_from = FitFrom::Hangar;
         // The secret plane: unlocked by typing the code on the plane screen, until the game
         // closes. Nothing about it is saved (design/aircraft_tree.md).
         bool raptor_unlocked = opts.raptor;
@@ -1901,20 +2049,26 @@ int main(int argc, char** argv) {
         AssistState steering;  // auto-targeting's hold on it
         CockpitDamage cockpit; // the damage your panel shows
         NeedleWag wag;         // its needles' springs
+        // The next Escalation run's enemy, picked at random from your other side
+        // (design/aircraft_roster.md), from the run's seed so it repeats.
+        const auto run_enemy = [&]() {
+            Rng pick(splitmix64(seed + runs) ^ 0x3e17u);
+            return pick_enemy(plane_type(player_type).nation, pick);
+        };
         const auto new_run = [&]() {
             const float x =
                 opts.has_at ? static_cast<float>(opts.at_x) : static_cast<float>(kMapWidthU) * 0.5f;
             const float y = opts.has_at ? static_cast<float>(opts.at_y) : kRangeStartY;
             if (training) {
                 player_type = range_plane(settings.range, nation);
-                player_upgrades = settings.range.upgrades;
+                player_fits = settings.range.fits[static_cast<std::size_t>(player_type)];
                 enemy_nation = range_enemy(settings.range, nation);
             }
             if (plane_type(player_type).secret) {
-                player_upgrades = 0; // it takes none
+                player_fits = Outfit{}; // it takes none
             }
-            // Your fighter, with its real stats and your upgrades.
-            tuning.rules.fits = {Fit{player_type, player_upgrades}};
+            // Your fighter, with its real stats and your fits.
+            tuning.rules.fits = {Fit{player_type, player_fits}};
             tuning.rules.rederive();
             Body b = new_plane(tuning.rules, player_type, x, y, opts.heading, 0);
             const PlaneRules& plane = plane_of(tuning.rules, b);
@@ -1937,6 +2091,16 @@ int main(int argc, char** argv) {
                 b.damage.burning[0] = true;
                 b.damage.burn_s[0] = opts.burn_s;
             }
+            // An Escalation run's enemy is kept for the run.
+            if (!training) {
+                const Nation against = run_enemy();
+                if (against != enemy_nation) {
+                    enemy_nation = against;
+                    if (!prepare_sprites()) {
+                        exit_code = 1;
+                    }
+                }
+            }
             world = World{};
             world.rng = Rng(splitmix64(seed + runs++)); // where hits land, different each run
             world.bodies.push_back(b);
@@ -1945,7 +2109,7 @@ int main(int argc, char** argv) {
             steering = AssistState{};
             cockpit = CockpitDamage(splitmix64(seed + runs) ^ 0xc0c4u);
             wag = NeedleWag{};
-            marker = has_upgrade(player_upgrades, Upgrade::Sight);
+            marker = player_fits.at(FitPart::Sight) >= 1;
             radar_range = kRadarStart;
             score = RunScore{};
             score.earns = !plane_type(player_type).secret;
@@ -1957,7 +2121,7 @@ int main(int argc, char** argv) {
                 range_start(range, world, tuning.rules, settings.range, nation);
                 flown = settings.range;
             } else {
-                world.waves = start_waves(tuning.rules, fighter_tree(enemy_nation), opts.wave);
+                world.waves = start_waves(tuning.rules, enemy_nation, opts.wave);
                 world.flak = place_flak(enemy_nation, tuning.rules.flak, world.rng);
                 if (opts.targets) {
                     world.targets = practice_targets(tuning.rules.targets);
@@ -1999,6 +2163,14 @@ int main(int argc, char** argv) {
                 exit_code = 1;
                 running = false;
             }
+            // With their nation on Mixed, any of several nations' planes may come: have each one
+            // baking in the background, not first baked when it appears.
+            for (const PlaneId id : range_fighters(settings.range, nation)) {
+                sprites.queue(plane_type(id).model);
+            }
+            for (const PlaneId id : range_bombers(settings.range, nation)) {
+                sprites.queue(plane_type(id).model);
+            }
         };
         const auto start_training = [&]() {
             training = true;
@@ -2021,7 +2193,7 @@ int main(int argc, char** argv) {
             training_hangar = true;
             // It shows the nation of the plane you practise in.
             nation = plane_type(range_plane(settings.range, nation)).nation;
-            enemy_nation = nation == Nation::US ? Nation::Germany : Nation::US;
+            enemy_nation = range_enemy(settings.range, nation);
             menu.home = nation;
             hangar = open_training_hangar(nation, settings.range);
             show_secret();
@@ -2043,67 +2215,178 @@ int main(int argc, char** argv) {
             menu.home = nation;
             front = Front{};
         };
-        // Base visits (design/base.md). The tree step of the plane you're flying, or -1.
-        const auto flown_step = [&]() {
-            const FighterTree tree = fighter_tree(nation);
-            for (std::size_t i = 0; i < tree.size(); ++i) {
-                if (tree[i] == player_type) {
-                    return static_cast<int>(i);
-                }
+        // The slot list (design/saves.md), read afresh each time it opens, with `lit` lit (else
+        // the slot played last). A shot shows the sample list.
+        const auto open_slots = [&](const std::string& lit) {
+            const bool can_save = game_dir && game_dir->ok();
+            slot_list = shot_mode ? open_slot_list(sample_slots(), kSampleVersion)
+                                  : open_slot_list(can_save ? game_dir->list_slots()
+                                                            : std::vector<SlotInfo>{},
+                                                   WOF_BUILD);
+            slot_select(slot_list, lit);
+            if (game_dir && !can_save) {
+                slot_list.notice = "CAN'T WRITE " + game_dir->root() + ": NOTHING IS SAVED";
             }
-            return -1;
+        };
+        // Plays a slot: backed up first if it's from an older version (nothing is opened if that
+        // fails), read, then saved at once, stamped with this version and the time it was opened
+        // (its "last played"); on to the campaign's modes.
+        const auto play_slot = [&](const std::string& name, bool backup) {
+            if (!game_dir || !game_dir->ok()) {
+                return;
+            }
+            Progress loaded;
+            if ((backup && !game_dir->backup(name)) ||
+                !game_dir->load(name, loaded, tuning.rules.price)) {
+                open_slots(name);
+                slot_list.notice = "CAN'T OPEN " + name;
+                return;
+            }
+            progress = loaded;
+            dev_progress();
+            slot_name = name;
+            save_slot();
+            front = Front{FrontPage::Modes, kModeEscalation};
+        };
+        const auto slot_do = [&](const SlotAction& a) {
+            if (!game_dir || !game_dir->ok()) {
+                if (a.what == SlotDo::Back) {
+                    front_back(front);
+                } else if (a.what == SlotDo::Create && game_dir) {
+                    // No game directory: the game carries on, with a campaign that isn't saved
+                    // (the list says so).
+                    progress = Progress{};
+                    dev_progress();
+                    front = Front{FrontPage::Modes, kModeEscalation};
+                }
+                return; // a shot's list is a picture
+            }
+            const auto redo = [&](bool ok, const std::string& lit, const char* failed) {
+                open_slots(lit);
+                if (!ok) {
+                    slot_list.notice = std::string(failed) + " " + a.name;
+                }
+            };
+            switch (a.what) {
+            case SlotDo::None:
+                return;
+            case SlotDo::Back:
+                front_back(front); // to the title
+                return;
+            case SlotDo::Play:
+                play_slot(a.name, a.backup);
+                return;
+            case SlotDo::Create:
+                // A new slot goes on with an empty campaign at once.
+                if (game_dir->create(a.name, WOF_BUILD)) {
+                    play_slot(a.name, false);
+                } else {
+                    redo(false, a.name, "CAN'T MAKE");
+                }
+                return;
+            case SlotDo::Rename: {
+                const bool ok = game_dir->rename(a.name, a.to);
+                redo(ok, ok ? a.to : a.name, "CAN'T RENAME");
+                return;
+            }
+            case SlotDo::Copy: {
+                const bool ok = game_dir->copy(a.name, a.to);
+                redo(ok, ok ? a.to : a.name, "CAN'T COPY");
+                return;
+            }
+            case SlotDo::Delete:
+                redo(game_dir->remove(a.name), "", "CAN'T DELETE");
+                return;
+            }
+        };
+        if (front.page == FrontPage::Slots) {
+            // --menu slots, and the dialogs over its sample list.
+            open_slots("");
+            if (opts.slot_dialog == "older" || opts.slot_dialog == "newer") {
+                slot_select(slot_list, opts.slot_dialog == "older" ? "Hardcore UK" : "Test");
+            }
+            const int press = opts.slot_dialog == "name"     ? kSlotNew
+                              : opts.slot_dialog == "delete" ? kSlotDelete
+                              : opts.slot_dialog.empty()     ? -1
+                                                             : kSlotPlay;
+            if (press >= 0) {
+                (void)slot_press(slot_list, press);
+            }
+        }
+        // Base visits (design/base.md). The line step of the plane you're flying, or -1.
+        const auto flown_step = [&]() {
+            return plane_type(player_type).nation == nation ? line_step(player_type) : -1;
         };
         const auto points_line = [&]() {
-            return std::string(nation == Nation::Germany ? "GERMAN POINTS " : "US POINTS ") +
+            return std::string(nation_adjective(nation)) + " POINTS " +
                    grouped(static_cast<float>(my_progress().points), 1);
         };
-        const auto fill_shop = [&]() {
-            menu.shop_labels.clear();
-            menu.shop_values.clear();
-            menu.shop_open.clear();
-            const int at = flown_step();
-            const UpgradeSet fitted =
-                at < 0 ? UpgradeSet{0}
-                       : my_progress().planes[static_cast<std::size_t>(at)].upgrades;
-            for (int i = 0; i < kUpgradeRows; ++i) {
-                const Upgrade u = next_tier(fitted, i);
-                menu.shop_labels.emplace_back(upgrade_row_name(player_type, i));
-                const BuyState state =
-                    at < 0 ? BuyState::Locked
-                           : upgrade_state(my_progress(), at, u, tuning.rules.price);
-                menu.shop_open.push_back(state == BuyState::Open ? 1 : 0);
-                const std::string marks = tier_marks(fitted, i);
-                menu.shop_values.push_back(
-                    (marks.empty() ? std::string() : marks + "  ") +
-                    (u == Upgrade::Flaps && factory_flaps(player_type) ? std::string("FACTORY")
-                     : state == BuyState::Owned                        ? std::string("FITTED")
-                     : state == BuyState::Locked
-                         ? std::string("LOCKED")
-                         : grouped(static_cast<float>(upgrade_price(u, tuning.rules.price)), 1)));
-            }
-            menu.shop_note = plane_type(player_type).secret
-                                 ? std::string("THE F-22 TAKES NO UPGRADES")
-                                 : points_line() + "   ENTER TWICE: BUY";
+        // The fitting screen (#262). In training (its hangar, or Training Options) it fits the
+        // range's plane for free; in the campaign the plane's own progress, at its prices.
+        const auto fit_free = [&]() {
+            return fit_from == FitFrom::Training ||
+                   (fit_from == FitFrom::Hangar && training_hangar);
         };
-        const auto buy_at_base = [&]() {
-            const int at = flown_step();
-            const Upgrade u =
-                next_tier(at < 0 ? UpgradeSet{0}
-                                 : my_progress().planes[static_cast<std::size_t>(at)].upgrades,
-                          menu.row);
-            if (at < 0 ||
-                upgrade_state(my_progress(), at, u, tuning.rules.price) != BuyState::Open) {
-                menu.shop_confirm = -1;
-            } else if (menu.shop_confirm != menu.row) {
-                menu.shop_confirm = menu.row;
-            } else {
-                buy_upgrade(my_progress(), at, u, tuning.rules.price);
-                menu.shop_confirm = -1;
-                player_upgrades = my_progress().planes[static_cast<std::size_t>(at)].upgrades;
-                if (keep_progress) {
-                    save_progress(progress, progress_path);
+        const auto fit_fitted = [&]() -> Outfit {
+            if (!fitting) {
+                return {};
+            }
+            return fit_free()
+                       ? settings.range.fits[static_cast<std::size_t>(fitting->plane)]
+                       : my_progress().planes[static_cast<std::size_t>(fitting->line_step)].fitted;
+        };
+        const auto open_fit = [&](FitFrom from) {
+            fit_from = from;
+            if (fit_free()) {
+                const PlaneId plane = range_plane(settings.range, nation);
+                if (!plane_type(plane).secret) { // the F-22 takes none
+                    fitting =
+                        open_fitting(plane, hangar.step,
+                                     settings.range.fits[static_cast<std::size_t>(plane)], true);
                 }
-                fill_shop();
+                return;
+            }
+            // The plane you fly: at base the one in the air, from the hangar the one just chosen.
+            const int at = from == FitFrom::Base ? flown_step() : my_progress().flying;
+            if (at < 0 || (from == FitFrom::Base && plane_type(player_type).secret)) {
+                return;
+            }
+            const auto slot = static_cast<std::size_t>(at);
+            fitting = open_fitting(fighter_line(nation)[slot], at,
+                                   my_progress().planes[slot].fitted, false);
+            fitting->at_base = from == FitFrom::Base;
+        };
+        const auto close_fit = [&]() {
+            fitting.reset();
+            if (fit_from == FitFrom::Hangar) {
+                hangar_fitted(hangar); // the cursor on Fly
+            }
+        };
+        const auto fit_press = [&]() {
+            if (!fitting) {
+                return;
+            }
+            const FitAction did =
+                fit_free()
+                    ? fitting_select_training(
+                          *fitting, settings.range.fits[static_cast<std::size_t>(fitting->plane)])
+                    : fitting_select(*fitting, my_progress(), tuning.rules.price,
+                                     tuning.rules.weapon);
+            if (did == FitAction::Back) {
+                close_fit();
+                return;
+            }
+            if (fit_free()) {
+                if (did == FitAction::Changed && !shot_mode) {
+                    save_settings(settings, settings_path);
+                }
+                return;
+            }
+            if (did == FitAction::Changed) {
+                if (fit_from == FitFrom::Base) {
+                    player_fits = fit_fitted(); // it takes off with them
+                }
+                save_slot();
             }
         };
         // Down at base: bank the sortie and show the panel.
@@ -2130,24 +2413,21 @@ int main(int argc, char** argv) {
                 add_sortie(tally, score, got);
                 if (hangar_mode) {
                     my_progress().points += got.total;
-                    if (keep_progress) {
-                        save_progress(progress, progress_path);
-                    }
+                    save_slot();
                     report.push_back(points_line());
                 }
             }
             score = RunScore{};
             score.earns = !plane_type(player_type).secret;
-            open_base(menu, sos);
+            open_base(menu, sos, plane_type(player_type).secret);
             menu.training = training;
             menu.report = report;
-            fill_shop();
         };
         const auto fly_out = [&]() {
-            tuning.rules.fits = {Fit{player_type, player_upgrades}};
+            tuning.rules.fits = {Fit{player_type, player_fits}};
             tuning.rules.rederive();
             wof::take_off(world, tuning.rules, 0);
-            marker = has_upgrade(player_upgrades, Upgrade::Sight);
+            marker = player_fits.at(FitPart::Sight) >= 1;
             radar_range = kRadarStart;
             at_base = false;
             previous = world.bodies;
@@ -2178,6 +2458,7 @@ int main(int argc, char** argv) {
                                     world.flak.destroyed,
                                     true,
                                     /*reason=*/{}};
+            open_end(menu, hangar_mode);
         };
         // What a menu choice asks of the game.
         const auto apply_menu = [&](MenuAction action) {
@@ -2197,19 +2478,25 @@ int main(int argc, char** argv) {
                 leave_training();
             } else if (action == MenuAction::MainMenu) {
                 to_title();
+            } else if (action == MenuAction::Hangar) { // from the end menu
+                if (training) {
+                    leave_training();
+                } else {
+                    open_campaign_hangar();
+                }
             } else if (action == MenuAction::TakeOff) {
                 fly_out();
             } else if (action == MenuAction::StandDown) {
                 stand_down();
-            } else if (action == MenuAction::Buy) {
-                buy_at_base();
+            } else if (action == MenuAction::Fit) {
+                open_fit(menu.page == MenuPage::Base ? FitFrom::Base : FitFrom::Training);
             }
-            // Changes to the range take effect as the menu closes: a new plane or upgrades start
+            // Changes to the range take effect as the menu closes: a new plane or fits start
             // the flight again.
             if (training && !in_hangar && menu.page == MenuPage::Closed &&
                 !(settings.range == flown)) {
                 if (range_plane(settings.range, nation) != range_plane(flown, nation) ||
-                    settings.range.upgrades != flown.upgrades) {
+                    !(settings.range.fits == flown.fits)) {
                     new_run();
                     training_sprites();
                 } else {
@@ -2219,6 +2506,10 @@ int main(int argc, char** argv) {
                     flown = settings.range;
                     previous = world.bodies;
                     effects.clear();
+                    if (range_enemy(settings.range, nation) != enemy_nation) {
+                        enemy_nation = range_enemy(settings.range, nation);
+                        training_sprites();
+                    }
                 }
             }
         };
@@ -2227,12 +2518,17 @@ int main(int argc, char** argv) {
         const auto fly_from_hangar = [&]() {
             const NationProgress& n = my_progress();
             const auto step_index = static_cast<std::size_t>(n.flying);
-            player_type = fighter_tree(nation)[step_index];
-            player_upgrades = n.planes[step_index].upgrades;
+            player_type = fighter_line(nation)[step_index];
+            player_fits = n.planes[step_index].fitted;
             if (raptor_unlocked && raptor_chosen && nation == Nation::US) {
                 player_type = PlaneId::F22A;
-                player_upgrades = 0;
+                player_fits = Outfit{};
             }
+            // The refund notice was said on the way in (#267).
+            for (NationProgress& each : progress.nations) {
+                each.refunded = 0;
+            }
+            enemy_nation = run_enemy(); // so only this run's enemy is baked up front
             if (!prepare_sprites()) {
                 exit_code = 1;
                 running = false;
@@ -2241,16 +2537,15 @@ int main(int argc, char** argv) {
             in_hangar = false;
             last = SDL_GetTicksNS();
         };
-        const auto switch_nation = [&]() {
-            // Two nations so far: either arrow takes you to the other.
-            nation = nation == Nation::US ? Nation::Germany : Nation::US;
-            enemy_nation = nation == Nation::US ? Nation::Germany : Nation::US;
+        const auto switch_nation = [&](int dir) {
+            nation = next_playable(nation, dir);
+            enemy_nation = foes_of(nation).nations[0];
             menu.home = nation;
             settings.nation = nation;
-            const int tree_step = hangar.step;
             if (training_hangar) {
-                settings.range.plane =
-                    static_cast<int>(fighter_tree(nation)[static_cast<std::size_t>(tree_step)]);
+                const FighterLine line = fighter_line(nation);
+                const int at = std::min(hangar.step, static_cast<int>(line.size()) - 1);
+                settings.range.plane = static_cast<int>(line[static_cast<std::size_t>(at)]);
                 hangar = open_training_hangar(nation, settings.range);
             } else {
                 hangar = open_hangar(my_progress());
@@ -2264,18 +2559,25 @@ int main(int argc, char** argv) {
         const auto hangar_do = [&](HangarAction action) {
             if (action == HangarAction::Fly) {
                 if (training_hangar) {
-                    open_training(menu, nation);
+                    start_training(); // set up from Rules, if at all
                 } else {
                     fly_from_hangar();
                 }
+            } else if (action == HangarAction::Rules) {
+                open_training(menu, nation, settings.range); // the range's options; Back returns
             } else if (action == HangarAction::Quit) {
                 to_title();
             } else if (action == HangarAction::NextNation || action == HangarAction::PrevNation) {
-                switch_nation();
-            } else if (action == HangarAction::Changed && training_hangar && !shot_mode) {
-                save_settings(settings, settings_path);
-            } else if (action == HangarAction::Changed && !training_hangar && keep_progress) {
-                save_progress(progress, progress_path);
+                switch_nation(action == HangarAction::NextNation ? 1 : -1);
+            } else if (action == HangarAction::Changed || action == HangarAction::Fit) {
+                if (training_hangar && !shot_mode) {
+                    save_settings(settings, settings_path);
+                } else if (!training_hangar) {
+                    save_slot();
+                }
+                if (action == HangarAction::Fit) {
+                    open_fit(FitFrom::Hangar);
+                }
             }
         };
         const auto toggle_fullscreen = [&]() {
@@ -2287,7 +2589,7 @@ int main(int argc, char** argv) {
         };
         const auto hangar_press = [&]() {
             const HangarAction action =
-                training_hangar ? hangar_select_training(hangar, nation, settings.range)
+                training_hangar ? hangar_select_training(hangar, settings.range)
                                 : hangar_select(hangar, my_progress(), tuning.rules.price);
             if (!training_hangar && hangar.secret) {
                 raptor_chosen = hangar.secret_flying;
@@ -2297,20 +2599,23 @@ int main(int argc, char** argv) {
         const auto hangar_event = [&](const SDL_Event& e) {
             if (e.type == SDL_EVENT_MOUSE_MOTION || e.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
                 const SDL_FPoint at = mouse_view(renderer, e, screen.fit);
-                const int row = game::hangar_row_at(screen.fit.w, screen.fit.h, at.x, at.y);
-                // Rows that aren't there: the hidden plane's, and its missing upgrades'.
-                const bool absent =
-                    row >= 0 &&
-                    ((row == kHangarSecret && !hangar.secret) ||
-                     (hangar.showing_secret && hangar_row(row).kind == HangarKind::Upgrade));
-                if (row >= 0 && !absent && !(training_hangar && row == kHangarReset)) {
+                const int row = game::hangar_row_at(screen.fit.w, screen.fit.h, hangar, at.x, at.y);
+                // A row that isn't there: the hidden plane's.
+                const bool absent = row == kHangarSecret && !hangar.secret;
+                if (row >= 0 && !absent) {
                     hangar_point(hangar, row);
                     if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
                         e.button.button == SDL_BUTTON_LEFT) {
                         if (row == kHangarNation) {
                             hangar_do(
                                 hangar_side(hangar, game::hangar_tab_dir(screen.fit.w, at.x)));
-                        } else {
+                        } else if (row == kHangarPage) {
+                            const int page = game::hangar_page_at(screen.fit.w, screen.fit.h,
+                                                                  hangar, at.x, at.y);
+                            if (page >= 0) {
+                                hangar_page(hangar, page);
+                            }
+                        } else if (hangar.row == row) {
                             hangar_press();
                         }
                     }
@@ -2351,8 +2656,64 @@ int main(int argc, char** argv) {
                 }
             }
         };
+        // The fitting screen's keys and mouse (#262): up and down within a column, left and right
+        // between the parts and the fits, Enter buys or fits, Esc goes back.
+        const auto fitting_event = [&](const SDL_Event& e) {
+            if (e.type == SDL_EVENT_MOUSE_MOTION || e.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
+                const SDL_FPoint at = mouse_view(renderer, e, screen.fit);
+                bool fits = false;
+                int index = 0;
+                if (!game::fitting_hit(screen.fit.w, screen.fit.h, *fitting, at.x, at.y, fits,
+                                       index)) {
+                    return;
+                }
+                const bool click =
+                    e.type == SDL_EVENT_MOUSE_BUTTON_DOWN && e.button.button == SDL_BUTTON_LEFT;
+                // Picking a fit, the left side is the stats: only a click there goes back.
+                if (!click && fitting->in_fits && !fits) {
+                    return;
+                }
+                fitting_point(*fitting, fits, index, fit_fitted());
+                if (click && (fits || fitting_on_back(*fitting))) {
+                    fit_press(); // a fit is bought or fitted; BACK closes
+                }
+            } else if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) {
+                const SDL_Scancode key = e.key.scancode;
+                if (key == SDL_SCANCODE_F11) {
+                    toggle_fullscreen();
+                } else if (key == SDL_SCANCODE_UP || key == SDL_SCANCODE_W) {
+                    fitting_move(*fitting, -1, fit_fitted());
+                } else if (key == SDL_SCANCODE_DOWN || key == SDL_SCANCODE_S) {
+                    fitting_move(*fitting, 1, fit_fitted());
+                } else if (key == SDL_SCANCODE_RIGHT || key == SDL_SCANCODE_D) {
+                    fitting_side(*fitting, 1);
+                } else if (key == SDL_SCANCODE_LEFT || key == SDL_SCANCODE_A) {
+                    fitting_side(*fitting, -1);
+                } else if (key == SDL_SCANCODE_RETURN || key == SDL_SCANCODE_KP_ENTER ||
+                           key == SDL_SCANCODE_SPACE) {
+                    closed_by = static_cast<int>(key); // not a flight key until let go
+                    fit_press();
+                } else if (key == SDL_SCANCODE_ESCAPE) {
+                    close_fit();
+                }
+            }
+        };
+        // Draws the fitting screen over whatever is behind it, when it's open.
+        const auto draw_fit = [&](int view_w, int view_h) {
+            if (!fitting) {
+                return;
+            }
+            // Training: everything free (Fitting::training), so the progress shown doesn't count.
+            game::draw_fitting(renderer, *fitting, my_progress(), fit_fitted(), tuning.rules,
+                               units_of(settings.units, nation), view_w, view_h);
+        };
         const auto front_do = [&](FrontAction action) {
-            if (action == FrontAction::Escalation) {
+            if (action == FrontAction::Slots) {
+                // A slot must be chosen again to play on: the one being played is lit.
+                const std::string was = slot_name;
+                slot_name.clear();
+                open_slots(was);
+            } else if (action == FrontAction::Escalation) {
                 open_campaign_hangar();
             } else if (action == FrontAction::Training) {
                 open_training_screen();
@@ -2386,13 +2747,99 @@ int main(int argc, char** argv) {
                     closed_by = static_cast<int>(key);
                     front_do(front_select(front));
                 } else if (key == SDL_SCANCODE_ESCAPE) {
-                    front_back(front); // the title stays: only Exit quits
+                    front_do(front_back(front)); // the title stays: only Exit quits
+                }
+            }
+        };
+        // The slot list's keys and mouse (core/slot_list.hpp). Names are typed as text; while one
+        // is, only Enter, Esc and Backspace are keys.
+        const auto slots_event = [&](const SDL_Event& e) {
+            const int w = screen.fit.w;
+            const int h = screen.fit.h;
+            const bool click =
+                e.type == SDL_EVENT_MOUSE_BUTTON_DOWN && e.button.button == SDL_BUTTON_LEFT;
+            if (e.type == SDL_EVENT_TEXT_INPUT) {
+                slot_type(slot_list, e.text.text);
+            } else if (e.type == SDL_EVENT_MOUSE_MOTION || click) {
+                const SDL_FPoint at = mouse_view(renderer, e, screen.fit);
+                switch (slot_list.mode) {
+                case SlotMode::Browse:
+                    if (const int row = slot_row_at(slot_list, w, h, at.x, at.y); row >= 0) {
+                        // A click lights a slot, a double click plays it; + NEW SLOT is a button.
+                        slot_point_row(slot_list, row);
+                        if (click && (slot_on_new(slot_list) || e.button.clicks >= 2)) {
+                            slot_do(slot_input(slot_list, MenuInput::Select));
+                        }
+                    } else if (const int b = slot_button_at(w, h, at.x, at.y); b >= 0) {
+                        slot_point_button(slot_list, b);
+                        if (click) {
+                            slot_do(slot_press(slot_list, b));
+                        }
+                    }
+                    break;
+                case SlotMode::ConfirmDelete:
+                case SlotMode::WarnOlder:
+                    if (const int c = slot_choice_at(w, h, at.x, at.y); c >= 0) {
+                        slot_point_choice(slot_list, c);
+                        if (click) {
+                            slot_do(slot_choose(slot_list, c));
+                        }
+                    }
+                    break;
+                case SlotMode::Blocked:
+                    if (click) { // its one button: Back
+                        slot_do(slot_input(slot_list, MenuInput::Back));
+                    }
+                    break;
+                case SlotMode::Naming:
+                    break; // Enter or Esc
+                }
+            } else if (e.type == SDL_EVENT_KEY_DOWN) {
+                const SDL_Scancode key = e.key.scancode;
+                if (key == SDL_SCANCODE_F11 && !e.key.repeat) {
+                    toggle_fullscreen();
+                } else if (slot_list.mode == SlotMode::Naming) {
+                    if (key == SDL_SCANCODE_BACKSPACE) { // held, it repeats
+                        slot_backspace(slot_list);
+                    } else if (!e.key.repeat &&
+                               (key == SDL_SCANCODE_RETURN || key == SDL_SCANCODE_KP_ENTER)) {
+                        closed_by = static_cast<int>(key);
+                        slot_do(slot_input(slot_list, MenuInput::Select));
+                    } else if (!e.key.repeat && key == SDL_SCANCODE_ESCAPE) {
+                        slot_do(slot_input(slot_list, MenuInput::Back));
+                    }
+                } else if (!e.key.repeat && slot_list.mode == SlotMode::Browse &&
+                           (key == SDL_SCANCODE_N || key == SDL_SCANCODE_R ||
+                            key == SDL_SCANCODE_C)) {
+                    slot_do(slot_press(slot_list, key == SDL_SCANCODE_N   ? kSlotNew
+                                                  : key == SDL_SCANCODE_R ? kSlotRename
+                                                                          : kSlotCopy));
+                } else if (const std::optional<MenuInput> in = menu_input_of(key);
+                           in && !e.key.repeat) {
+                    if (*in == MenuInput::Select) {
+                        closed_by = static_cast<int>(key);
+                    }
+                    slot_do(slot_input(slot_list, *in));
+                }
+            }
+            // Text input is on only while a name is typed (it brings up an on-screen keyboard
+            // where there is one).
+            const bool naming =
+                at_front && front.page == FrontPage::Slots && slot_list.mode == SlotMode::Naming;
+            if (naming != SDL_TextInputActive(window)) {
+                if (naming) {
+                    SDL_StartTextInput(window);
+                } else {
+                    SDL_StopTextInput(window);
                 }
             }
         };
         // A run's end away from base: what you'd earned since your last landing is lost.
         const auto end_run = [&]() {
             run_ended = true;
+            // The end screen's menu (#234). Training's hangar is always there to go back to.
+            // A --menu end shot shows the whole menu.
+            open_end(menu, training || hangar_mode || opts.menu == MenuPage::End);
             if (training) {
                 return; // nothing earned or lost
             }
@@ -2490,10 +2937,24 @@ int main(int argc, char** argv) {
             world.base.closed_s = std::max(world.base.closed_s, tuning.rules.base.closed_s);
             call_sos(world, tuning.rules);
         }
-        if (opts.menu == MenuPage::Base || opts.menu == MenuPage::Shop) {
+        // --menu fitting or upgrades: the fitting screen over the hangar or Training Options.
+        if (opts.show_fitting && in_hangar) {
+            open_fit(opts.menu == MenuPage::Training ? FitFrom::Training : FitFrom::Hangar);
+            if (fitting && opts.fitting_fits) {
+                fitting_side(*fitting, 1);
+                fitting_move(*fitting, 1, fit_fitted());
+            }
+        }
+        if (opts.menu == MenuPage::Base) {
             world.bodies[0].outcome = Outcome::ReturnedHome;
             arrive();
             menu.page = opts.menu;
+            if (opts.show_fitting) {
+                open_fit(FitFrom::Base);
+            }
+        } else if (opts.menu == MenuPage::End) {
+            world.bodies[0].outcome = Outcome::ShotDown; // a run that's just ended
+            end_run();
         }
 
         while (running) {
@@ -2511,28 +2972,31 @@ int main(int argc, char** argv) {
                         settings.fullscreen = full;
                         save_settings(settings, settings_path);
                     }
+                } else if (fitting) {
+                    fitting_event(e); // over the hangar, the base or Training Options (#262)
+                } else if (at_front && !in_menu && front.page == FrontPage::Slots) {
+                    slots_event(e);
                 } else if (at_front && !in_menu) {
                     front_event(e);
                 } else if (in_hangar && !in_menu) {
                     hangar_event(e);
                 } else if (e.type == SDL_EVENT_WINDOW_FOCUS_LOST) {
-                    // Pause when the player looks away.
-                    if (!in_menu && !tool_mode && !in_hangar && !at_front) {
+                    // Pause when the player looks away, unless there's nothing to pause: the death
+                    // and end screens (#234).
+                    if (!in_menu && !tool_mode && !in_hangar && !at_front &&
+                        can_pause(world.bodies.front())) {
                         open_menu(menu);
                     }
                 } else if (in_menu && e.type == SDL_EVENT_MOUSE_MOTION) {
                     const SDL_FPoint at = mouse_view(renderer, e, screen.fit);
-                    const MenuHit hit = menu_hit(menu.page, screen.fit.w, screen.fit.h, at.x, at.y,
-                                                 menu.training, menu.preflight);
+                    const MenuHit hit = menu_hit(menu, screen.fit.w, screen.fit.h, at.x, at.y);
                     menu_hover(menu, hit.row, hit.slot);
                 } else if (in_menu && e.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
                            e.button.button == SDL_BUTTON_LEFT) {
                     const SDL_FPoint at = mouse_view(renderer, e, screen.fit);
-                    const MenuHit hit = menu_hit(menu.page, screen.fit.w, screen.fit.h, at.x, at.y,
-                                                 menu.training, menu.preflight);
+                    const MenuHit hit = menu_hit(menu, screen.fit.w, screen.fit.h, at.x, at.y);
                     const int dir =
-                        arrow_dir(menu_layout(menu.page, screen.fit.w, screen.fit.h, menu.training,
-                                              menu.preflight),
+                        arrow_dir(menu_layout(menu, screen.fit.w, screen.fit.h),
                                   game::menu_value_chars(menu, settings, hit.row), at.x);
                     apply_menu(menu_click(menu, hit.row, hit.slot, settings, dir));
                 } else if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) {
@@ -2552,7 +3016,11 @@ int main(int argc, char** argv) {
                         }
                         apply_menu(action);
                     } else if (e.key.key == SDLK_ESCAPE) {
-                        open_menu(menu);
+                        // Nothing to pause on the death screen: Esc does nothing there. (Once the
+                        // run has ended, the end menu is open and takes the keys.)
+                        if (can_pause(world.bodies.front())) {
+                            open_menu(menu);
+                        }
                     } else if (e.key.key == SDLK_F3) {
                         settings.your_aim = static_cast<HeightRule>(
                             (static_cast<int>(settings.your_aim) + 1) % kHeightRules);
@@ -2590,12 +3058,6 @@ int main(int argc, char** argv) {
                                     static_cast<int>(std::lround(tuning.look.crater_max)));
                         banner = part_report(world.bodies[0], *pad, tuning.rules);
                         banner_s = 2.0f;
-                    } else if (run_over && hangar_mode && !training &&
-                               (e.key.key == SDLK_RETURN || e.key.key == SDLK_KP_ENTER)) {
-                        open_campaign_hangar();
-                    } else if (run_over && (e.key.key == SDLK_RETURN ||
-                                            e.key.key == SDLK_KP_ENTER || e.key.key == SDLK_R)) {
-                        new_run();
                     } else if (game::is_key(settings.keys, Action::ZoomIn, e.key.scancode) ||
                                game::is_key(settings.keys, Action::ZoomOut, e.key.scancode)) {
                         const bool in = game::is_key(settings.keys, Action::ZoomIn, e.key.scancode);
@@ -2635,15 +3097,19 @@ int main(int argc, char** argv) {
             if (watch_tuning(tuning, tuning_file)) {
                 ground.reset(tuning.ground, seed);
                 far_ground.reset(tuning.ground, seed);
-                tuning.rules.fits = {Fit{player_type, player_upgrades}};
+                tuning.rules.fits = {Fit{player_type, player_fits}};
                 tuning.rules.rederive();
             }
 
             if (at_front || in_hangar) {
                 playing = false;
                 SDL_SetRenderTarget(renderer, screen.target);
-                if (at_front) {
-                    game::draw_front(renderer, front, screen.fit.w, screen.fit.h);
+                if (at_front && front.page == FrontPage::Slots) {
+                    // The name's cursor blinks (always on in a shot).
+                    const bool caret = shot_mode || (SDL_GetTicks() / 400) % 2 == 0;
+                    game::draw_slots(renderer, slot_list, screen.fit.w, screen.fit.h, caret);
+                } else if (at_front) {
+                    game::draw_front(renderer, front, screen.fit.w, screen.fit.h, WOF_BUILD);
                 } else {
                     game::draw_hangar(renderer, hangar, my_progress(), nation, settings.range,
                                       tuning.rules, units_of(settings.units, nation), screen.fit.w,
@@ -2651,6 +3117,7 @@ int main(int argc, char** argv) {
                 }
                 game::draw_menu(renderer, menu, settings, tuning.rules.weapon, screen.fit.w,
                                 screen.fit.h); // the options, or Training Options
+                draw_fit(screen.fit.w, screen.fit.h);
                 if (shot_mode) {
                     exit_code = save_shot() ? exit_code : 1;
                     break;
@@ -2664,7 +3131,8 @@ int main(int argc, char** argv) {
             // no input), so a screenshot is the same every time. When the run is over, it waits,
             // and while a menu is open (a screenshot flies on under one).
             const Uint64 now = SDL_GetTicksNS();
-            const bool held_still = menu.page != MenuPage::Closed && !shot_mode;
+            // The end menu doesn't hold it: the fire and smoke play out under it.
+            const bool held_still = menu.page != MenuPage::Closed && !run_ended && !shot_mode;
             const int ticks = shot_mode    ? 1
                               : held_still ? 0
                                            : step.advance(static_cast<std::int64_t>(now - last));
@@ -2830,7 +3298,7 @@ int main(int argc, char** argv) {
             const ViewFit& area = screen.world;
             const int ui_h = std::max(60, fit.h - kPanelH); // the view above the dashboard
             const Body plane = between(previous[0], world.bodies[0], alpha);
-            ViewXf xf = make_view(camera.focus(alpha), plane.z, tuning.rules.flight.ceiling_u,
+            ViewXf xf = make_view(camera.focus(alpha), plane.z, tuning.look.zoom_height_u,
                                   tuning.look.zoom_at_ceiling, area.w, area.h, camera.drop(alpha),
                                   highest_ceiling(tuning.rules), tuning.look.zoom_at_top);
             // Close to stalling, the view shakes by a pixel (design/flight.md, Stall speed).
@@ -3033,11 +3501,10 @@ int main(int argc, char** argv) {
                     const std::string how = plane.outcome == Outcome::LeftArea
                                                 ? std::string("LEFT THE BATTLE AREA")
                                                 : loss_report(plane);
-                    draw_text_centred(renderer, fit.w, static_cast<float>(ui_h) * 0.5f - 16.0f,
-                                      {"FLIGHT OVER: " + how, "", "ENTER: FLY AGAIN   ESC: MENU"},
-                                      SDL_Color{255, 236, 170, 255});
+                    draw_text_centred(renderer, fit.w, end_menu_top(menu, fit.h) - 14.0f,
+                                      {"FLIGHT OVER: " + how}, SDL_Color{255, 236, 170, 255});
                 } else {
-                    game::draw_summary(renderer, summary, fit.w, ui_h);
+                    game::draw_summary(renderer, summary, fit.w, end_menu_top(menu, fit.h) - 4.0f);
                 }
             }
 
@@ -3085,6 +3552,7 @@ int main(int argc, char** argv) {
                     SDL_Color{236, 232, 200, 255});
             }
             game::draw_menu(renderer, menu, settings, tuning.rules.weapon, fit.w, fit.h);
+            draw_fit(fit.w, fit.h); // the shop at base, or training's upgrades (#262)
             if (shot_mode && (world.tick >= opts.ticks || plane.outcome != Outcome::Flying)) {
                 if (!save_shot()) {
                     exit_code = 1;
