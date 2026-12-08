@@ -89,7 +89,8 @@ struct DamageParams {
     FireParams fire;
     int bottles = 1;               // extinguisher uses (an upgrade adds one)
     bool clean_extinguish = false; // fitted fire suppression: no limp mode
-    int gunners = 0;               // a bomber's: 3 (set from its guns)
+    int gunners = 0;               // a bomber's: up to 3 (set from its guns)
+    int gunner_at = 0;             // bit g: it has gunner g (nose, dorsal, ventral; from its guns)
     int nose_gunner_pct = 10;      // of hits from ahead, out of the engines' share
     int rear_gunner_pct = 8; // of hits from behind, each (dorsal, ventral), out of the fuselage's
     // Where hits land, in percent (tuning.txt `hit.*`).

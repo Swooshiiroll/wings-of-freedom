@@ -1,7 +1,7 @@
 # Fly and fight (v0.1)
 
-The spec for the first playable build. You fly a real pre-war fighter of the US or Germany, from
-its aircraft tree (`aircraft_tree.md`), with full altitude control, burning fuel. You fight the other nation's
+The spec for the first playable build. You fly a real pre-war fighter of the US, Germany or the UK, from
+its aircraft tree (`aircraft_tree.md`), with full altitude control, burning fuel. You fight the other side's
 fighters, bombers and flak with guns and bombs, and take damage part by part. Written from the
 owner's answers of 2026-11-26 (flight rounds 1-5, the first draft's open questions, and the
 real-planes rounds).
@@ -38,7 +38,9 @@ shop, pilots, saving, other planes and eras, trucks and tanks, sound, gamepad, c
   fields still look isometric. One unit of ground is about one art pixel.
 - **Height:** 0 is the ground. It is drawn as the gap between a plane and its shadow, **0.4 px per
   u**, sized by depth (design/planes.md, Height).
-  - The ceiling is **30,000 ft (600 u) for every plane** (owner, 2026-11-26).
+  - The game's ceiling is **65,000 ft (1300 u)**, and **each plane's climb fades out at its own
+    real service ceiling** (owner, 2026-12-05, #259; design/planes.md, Height). It was 30,000 ft
+    for every plane (owner, 2026-11-26).
   - **Everything is sized by its depth** from your plane: full size at your height, down to a
     quarter for the ground from 30,000 ft, up to 1.5× above you. Planes change size in crisp
     eighth steps; the ground is drawn smooth (the one exception to pixel-perfect).
@@ -79,6 +81,38 @@ off (about a quarter over a full circle at full throttle; turning slow you can s
 held the plane also **rolls twice as fast**, so hard left to hard right takes about half a second
 (`flight.maneuver_roll`). A stalled wing can't. Without a turn Space only quickens the levelling
 out; climbing and diving are unchanged, and only players do it (`flight.tight_*`).
+
+**Dive brakes** (owner, 2026-12-04, #246; the Ju 87D and any later plane that had them): with the
+nose **20° or more down**, holding Space **locks the dive angle** and opens the brakes, which hold
+the plane's **real brake-limited dive speed** instead of building to the dive limit. You can still
+**bank and turn** to line up on a target; letting go of Space gives the nose back and closes the
+brakes. With the nose less than 20° down Space is the usual Maneuver. There's no lamp: the held
+nose and the steady speed show it.
+
+**Your rear gunner** (owner, 2026-12-04, #246; the Bf 110C and Ju 87D): an upgrade, its own
+REAR GUNNER row on planes that carried one, at its own price; without it the rear gun stays silent.
+Bought, it fires on its own like a bomber's dorsal gunner (Bombers, below): its arc behind, short
+bursts, wounds and knock-out, its share of hits from behind. It aims at a fixed middling skill,
+whatever the enemy-aim setting or the wave, and its kills are yours, with their points.
+
+- **Its arc is its plane's real one** (owner, C3; `PlaneType::gunner_arc_deg`, up and down):
+  the **Ju 87D** fires within **45°** either side of the tail, from **15°** below level to **60°**
+  above; the **Bf 110C** within **60°** either side (est., its twin fins block the rest), level or
+  above. Within 5 u above or below counts as level (`gunner.level_u`), as for the bombers. The
+  same arc serves an enemy's or an escort's Bf 110C and Ju 87D.
+- **What it fires at:** the nearest **enemy** plane in its arc within **160 u**
+  (`gunner.range_u`), in the bombers' bursts (`gunner.burst_s`, `gunner.pause_s`). Never your
+  side: your escort's planes and other players' (co-op). It holds fire rather than hit another
+  player in the way; your escort is no reason to, as your rounds pass through it.
+- **Aim:** halfway between the enemy's first and best (`ai.aim_error_first_deg` and
+  `aim_error_best_deg`, `ai.reaction_first_s` and `reaction_best_s`): off by up to **5°**, looking
+  again every **0.325 s**. Worked out from those keys, with no key of its own. It leads its target
+  as every gunner does (Bombers, below).
+- **Kills:** its rounds are yours, so what it shoots down counts as your kill, with its points,
+  in your chain, as if your own guns had fired.
+- **Wounds:** it takes **8%** of hits from behind, out of the fuselage's share, as a bomber's
+  dorsal gunner does, and **3 wounds** (5 damage each) knock it out; then it stops firing.
+- Each player's plane keeps its own gunner, so co-op players each have theirs.
 
 ## Controls
 
@@ -179,8 +213,11 @@ The simulation runs at a fixed **60 ticks per second**.
   - Every plane recovers with no power: low-speed drag never exceeds 80% of gravity's pull along
     the stalled nose, so it falls, picks up speed and flies again (fix, 2026-11-29). Let go after
     recovering and you don't stall again.
-- **Ceiling:** above **30,000 ft (600 u)** the plane can't climb any further, and the nose is
-  pushed back to level.
+- **Ceiling:** each plane has its own, its real service ceiling, never above the game's
+  **65,000 ft (1300 u)** (#259). From 80% of it (`flight.climb_fade_from`) a climb gains less and
+  less height, so a climb never quite reaches it: a plane held nose-up there bleeds speed toward
+  a stall (owner, 2026-12-05). A plane placed at its ceiling can't climb, and the nose is pushed
+  back to level (design/planes.md, Height).
 - **A run starts** in the air near the middle of the south edge, heading north at **160 u**
   (8,000 ft; owner, 2026-11-27) and **110 u/s**, with **80%** throttle.
 - **The ground:** touching it is a crash, and the run ends.
@@ -249,8 +286,8 @@ forgiving|strict|auto` sets it for one run).
 
 ### Bombs
 
-- **Each plane carries its real bombs** (`planes.md`): the P-26A **2 × 100 lb**, the He 51
-  **6 × 10 kg**. The blast scales with the bomb's weight (a 100 lb bomb is the 20 u / 40 damage
+- **Each plane carries its real bombs** (`planes.md`): the P-26A **2 × 100 lb**, the P-12E
+  **2 × 122 lb**; the He 51B none from the factory (its 6 × 10 kg were the C-1's; owner, 2026-12-06). The blast scales with the bomb's weight (a 100 lb bomb is the 20 u / 40 damage
   below).
 - Each bomb falls from the plane's height and carries its speed, under g. From 120 u at 150 u/s,
   a bomb lands about 245 u ahead.
@@ -272,7 +309,7 @@ forgiving|strict|auto` sets it for one run).
   the blast radius and different each time. It **stays for the whole sortie** (cleared when you
   take off again or restart), at most **60** at once (`look.crater_max`): past that the oldest
   fades away over 2 s. It lies on the ground, so it shrinks with it as you climb. A plane
-  crashing still leaves the old scorch mark, which fades over 30 s (owner).
+  crashing leaves a crash site, not a crater (`crash_sites.md`, owner 2026-12-03).
 - **Blast radius 20 u**, **40 damage** at the centre, falling to 0 at the edge. The blast reaches
   up as well as across: it hurts any plane within 20 u of the burst, yours included.
 - **Bombing low is dangerous.** A bomb keeps the plane's speed, so a plane flying straight on is
@@ -404,11 +441,14 @@ fuselage 30%.
 
 ### Collisions
 
-- **The ground:** touching it is a crash. Landing on runways comes later.
+- **The ground:** touching it is a crash, and it leaves a crash site (`crash_sites.md`). Landing
+  on runways comes later.
 - **Two planes:** they touch when their outlines overlap within **6 u** of height. Each outline
   is taken as a **7 u** circle, so their centres are within 14 u across.
-  - The one with the **lower total HP** (engine + both wings + fuselage + tail) is destroyed
-    there and then, in a fireball. The pilot isn't counted, since pilot hits aren't HP.
+  - The one with the **lower total HP** (engine + both wings + fuselage + tail) is broken there
+    and then: it loses the part nearest the other plane and falls by that part's rule, then
+    crashes (`crash_sites.md`, owner 2026-12-03; before, it blew up in the air and vanished).
+    The pilot isn't counted, since pilot hits aren't HP.
   - The other takes damage equal to the destroyed plane's remaining total, spread evenly over its
     five parts.
   - If the totals are equal, both are destroyed.
@@ -423,8 +463,9 @@ fuselage 30%.
 
 Enemy planes use the same flight and damage model as the player, driven by AI input commands.
 
-The enemy is the **other nation** (`planes.md`): fly the US and you fight Germany's He 51s and He
-111Bs over German flak; fly Germany and you fight US P-26As and B-10Bs over US flak.
+The enemy is the **other side** (`planes.md`; `aircraft_roster.md`, The enemy): fly the US and
+you fight Germany's He 51s and He 111Bs over German flak; fly Germany and you fight US P-26As and
+B-10Bs over US flak.
 
 **Built in three steps** (owner, 2026-11-27): fighters and waves, then bombers and their gunners,
 then flak.
@@ -443,11 +484,30 @@ then flak.
   looks at you every **0.5 s**; each wave sharpens that, down to **2°** and **0.15 s**.
 - **Unlimited ammunition and fuel** (owner).
 - Every pilot leads its shots, fires whenever it has one (within **220 u**, its nose within **5°**
-  of its aim), pulls up before **40 u** (2,000 ft), turns back **250 u** inside the edges, and
-  keeps clear of the other enemies.
-- **Never ramming you** (owner, 2026-11-27): a pilot looks **0.9 s** ahead, and if it would pass
-  within **45 u** of your plane it turns hard away, level, then comes back. Escorts too; bombers
-  hold their course. A collision should only happen if you steer into one.
+  of its aim), pulls up before **40 u** (2,000 ft) and turns back **250 u** inside the edges.
+- **Evading collisions** (owner, 2026-12-02, #198; replaces "never ramming you" of 2026-11-27):
+  - **Who:** fighters and escorts evade; bombers hold their course, so the others avoid them.
+  - **What:** any plane they could collide with: other fighters, escorts and bombers. **You are
+    always evaded,** even when nothing can collide with you (Mid-air collisions Off, or the
+    practice range with Damage off), as before.
+  - **When:** a pilot looks **1.5 s** ahead, and evades if its path would pass within **60 u**
+    across (scaled by the two planes' size) and **15 u** in height (2.5 times the collision
+    height). It expects a turning plane to keep turning, and a damaged engine to climb less.
+  - **How:** it tries a hard turn left, a hard turn right, a climb and a dive (**30°**, full
+    throttle). It drops any that would take it below the floor, above its ceiling, near a stall,
+    out of the battle area, or into a third plane. Of the rest, it takes one that never comes within the zone if it can,
+    else the one that clears soonest. If none is safe it takes the least bad. It keeps that
+    choice until clear. It chooses again only if another plane becomes clearly the graver
+    danger (sooner, or nearer at about the same time), if its way out doesn't clear a new
+    danger, or if the same plane turns into it. It keeps shooting if its target is in its cone.
+  - **Always:** evading beats turning back at the edges (which resumes after), and a fighter
+    diving to blow out a fire, or your escort heading home, evades too.
+  - **Rookies slip, veterans don't:** a wave-1 pilot sees only **half** the look-ahead, a tenth
+    more each wave, and the full look-ahead from wave 6. So the odd collision still happens early
+    on, and two enemies colliding is still a kill for you.
+  - **Tuning:** `ai.avoid_s`, `ai.avoid_u`, `ai.avoid_first_frac`, `ai.avoid_best_frac`,
+    `ai.avoid_step_frac` and `ai.escape_pitch_deg` in tuning.txt. `ai.avoid_u = 0` switches
+    evading off.
 - **Attacking before evading** (owner, 2026-11-27: no constant climbing in a dogfight):
   - **Dive-and-climb** climbs only on the way in, toward you, to **80 u** (4,000 ft) above where
     you were when it started, for **8 s** at most. **Head-on** gets **400 u** in front first, also
@@ -457,16 +517,21 @@ then flak.
   - After a pass it flies clear for **1.5 s**, level. A plane on its tail it turns against.
 - **A kill** is an enemy that goes down after you have damaged it, or after a collision: rammed by
   you, or two enemies running into each other, which counts for both (owner, 2026-11-29).
+- **Their rear gunners** (owner, C4, 2026-12-05): an enemy Bf 110C's or Ju 87D's rear gunner
+  fires at you, or your escort, as a bomber's gunner does, in its plane's own arc (Your rear
+  gunner, above), aiming as well as **its own pilot**: sharper wave by wave, and cold on the
+  practice range when the enemy holds fire. Your escort's rear gunners fire only at the enemy.
 
 ### Bombers
 
-Four, with their real stats (`planes.md`). The early ones fly the first raids so the early
+Two a nation, with their real stats (`planes.md`). The early ones fly the first raids so the early
 fighters can catch them (owner, 2026-11-27).
 
 | | Waves 3 and 6 | Wave 9 on | Toughness (engine / wing / fuselage / tail) |
 |---|---|---|---|
-| US | Keystone B-6A (cruise 103 mph) | Martin B-10B (193 mph) | 45 / 75 / 120 / 30, then 60 / 100 / 160 / 40 |
+| US | Keystone B-6A (cruise 103 mph) | Martin B-10B (193 mph) | 45 / 75 / 120 / 45, then 60 / 100 / 160 / 60 |
 | Germany | Dornier Do 23G (130 mph) | Heinkel He 111B-2 (229 mph) | the same |
+| UK (#250) | Handley Page Heyford (115 mph) | Bristol Blenheim I (200 mph) | the same |
 
 - **Every 3rd wave** brings a formation: **a pair** at wave 3, **a V of three** at wave 6, **five**
   from wave 9, spaced **80 u** across and **50 u** back (`wave.*`, start values).
@@ -476,16 +541,26 @@ fighters can catch them (owner, 2026-11-27).
   bombers nor escorts count toward the 6 fighters in the air at most.
 - They come in at the **north edge** within **3,000 u** of your base's line and fly **straight to
   your base**, **holding course** under fire, at their real cruising speed: the early ones at
-  **8,000-12,000 ft** (their real ceiling), the later ones at **8,000-15,000 ft**. Escorted
+  **8,000-12,000 ft** (their real ceiling, or for the Heyford its raiding band), the later ones at
+  **8,000-15,000 ft**. Escorted
   formations slow to **90%** of their slowest escort's top speed.
 - They're **announced as they enter**: how many, their height, their direction from you, and any
   escorts.
 - **Two engines** (losing one halves the power). They're **bigger marks**: rounds and rams reach
   twice a fighter's distance.
-- **Three gunners** (nose, dorsal, ventral), with the bomber's real guns and rate, fire at any
-  player within **160 u** in their arcs, in **short bursts** (0.6 s on, 0.6 s off). They follow
+- **Up to three gunners** (nose, dorsal, ventral: the Blenheim I has only the dorsal one), with the
+  bomber's real guns and rate, fire at the nearest
+  plane of the other side (you, or your escort) within **160 u** in their arcs, in **short bursts**
+  (0.6 s on, 0.6 s off). They follow
   your enemy aim setting and sharpen with later waves. They hold fire rather than hit their own
   side.
+  - **They lead properly** (owner, 2026-12-05; every gunner, a fighter's rear gunner too, on both
+    sides): their rounds carry their own plane's motion, as the pilot's rounds do, and they aim
+    where the target will be when a round gets there, from its seen motion, climb or dive
+    included, and the round's real time of flight to that point. With no aim error a steady
+    target behind and above, below, crossing, climbing or diving is hit under the Strict height
+    rule as well as Forgiving; their misses come from their aim error and from looking again only
+    every so often.
   - **Nose:** forward, ±60° of the nose.
   - **Dorsal:** behind and level or above, ±120° of the tail.
   - **Ventral:** behind and level or below, ±60° of the tail.
@@ -493,7 +568,9 @@ fighters can catch them (owner, 2026-11-27).
   pilot, and then stops firing; the bomber flies on.
   - The nose gunner takes **10%** of hits from ahead, out of the engines' share.
   - The dorsal and ventral gunners each take **8%** of hits from behind, out of the fuselage's
-    share. A knocked-out gunner's share goes back.
+    share. A knocked-out gunner's share goes back, and a bomber without one of them has no share
+    for it (#250).
+  - A fixed forward gun (the Blenheim I's) is kept in its data only: raiders never fire it.
 - A bomber reaching the south edge shows **"Bomber reached your base"**, counted in the run
   summary. It costs nothing until v0.2. A falling bomber crossing the edge doesn't count.
 - Shooting one down is worth **250 points** (`aircraft_tree.md`). Their off-screen arrows are drawn
@@ -553,12 +630,49 @@ The enemy nation's real guns (`planes.md`; owner, 2026-11-27).
 - A plane **shot down** loses its arrow and bracket at once, while it is still falling (owner,
   2026-11-29).
 
+### Enemy attack planes
+
+The Ju 87D, the Fw 190F-8 and the Typhoon Ib, and any later plane marked as an attack plane
+(`PlaneType::attacker`; owner, 2026-12-05, #246 and #247). It comes as one of a wave's fighters,
+from the same sides and in the same count, taking one of the 6 places.
+
+- **It makes for your base**, as a raiding bomber does: straight for the middle of the south edge,
+  at the speed it came in at (80% of its top speed), evading what it could run into as every enemy
+  does (#227). Its rear gunner fires as any enemy's (Fighters, above).
+- **At its real attack height** (owner, 2026-12-05): it climbs or dives on the way to its run
+  height. **Each attack plane has its own** (`PlaneType::attack_ft`, researched in its
+  `planes/<id>.md`; #247; the Fw 190F-8's 6,000 ft and the Typhoon Ib's 8,000 ft, owner F1 and Y1). The
+  Ju 87D's is **10,000 ft** (200 u; it was `ai.attack_height_u` until #247), the height Ju 87s came
+  in at before their dive, not where they released (`planes/ju87d.md`, Approach height). Alfred Price, from three
+  Stuka pilots' accounts: "On the way to the target these aircraft typically flew at altitudes
+  around 3,000 metres (about 10,000 feet)", then an 80° dive of about 15 s to a release about
+  700 m above the ground (*Air Power Review* vol. 3 no. 4). Other figures: 12,000 ft (Ju 87Bs in
+  a 1939 exercise), 4,000 m, 13,100 ft (StG 2 at Stalingrad, 1942, in Hozzel's account), and
+  4,600 m, 15,100 ft (Wikipedia's dive procedure). A climb eases off rather than slow it below 85%
+  of its run speed.
+- **Provoked, it breaks off to dogfight:** when a round of yours or your escort's hits it (not a
+  bomb's blast; owner, 2026-12-05), or you or your escort come within **350 u**
+  (`ai.attack_break_u`, the distance inside which every enemy fighter turns and fights, and inside
+  your guns' reach, so a careful approach from behind still gets the first burst). Flak's and the
+  enemy's own rounds don't count.
+- **Once provoked it fights to the end**, like any of the wave's fighters, and never goes back to
+  its run.
+- **One that reaches your base counts exactly as a bomber reaching it:** the same "Bomber reached
+  your base" notice, the same count in the run summary, and the same time added to a closed
+  runway. Then it's gone, as a bomber is.
+- **Shooting one down is worth a bomber's 250 points**, wherever kills are scored: in your chain,
+  and your escort's share. It counts as a **bomber** in the run summary's tally too (owner,
+  2026-12-05).
+- **Only as a wave's fighter:** escorting a raid, or as your escort, it escorts as any fighter
+  does; on the practice range it fights like the range's other fighters (there is no base there).
+
 ## HUD
 
 - **The cockpit dashboard** (owner, 2026-11-27): an instrument panel across the bottom, with every
   gauge and warning. See `dashboard.md`.
 - **Height and speed** read in the nation's units on the gauges:
-  - Height at **50 ft per u**; the ceiling reads 30,000 ft. The simulation itself works in u.
+  - Height at **50 ft per u**; the game's ceiling reads 65,000 ft (#259). The simulation itself
+    works in u.
   - Speed as **real mph**, at **1.56 mph per u/s** (`planes.md`'s scale): the P-26A's top level
     speed reads its real 234 mph, the He 51's 205 mph.
 - **Radar / minimap:** nearby enemy planes, flak guns, and an arrow toward the base (south), for
@@ -569,10 +683,15 @@ The enemy nation's real guns (`planes.md`; owner, 2026-11-27).
 - **End of a run:** shot down, crashed, pilot killed, left the battle area, or standing down at
   base (`base.md`; this spec's first version ended it on reaching home).
   A summary shows the cause, time flown, kills by type, and the points: banked (with the bonuses)
-  or lost (`aircraft_tree.md`). Enter goes to the hangar; R flies again. Bombers that reached base
-  join it with the bombers.
-- **Pause menu (Esc;** owner, 2026-11-27): also opens when the window loses focus, and from the
-  run-end screen. Resume, restart run, options, main menu (`menus.md`), quit.
+  or lost (`aircraft_tree.md`). A menu under it (owner, 2026-12-03, #234; `menus.md`) has Fly
+  again, Hangar, Options, Main menu and Quit game. Bombers that reached base join it with the
+  bombers.
+- **Pause menu (Esc;** owner, 2026-11-27): also opens when the window loses focus. Resume, restart
+  run, options, main menu (`menus.md`), quit.
+  - **Only while you're flying** (owner, 2026-12-03, #234): on the death screen (from the moment
+    you're shot down, while you fall) there's nothing to pause, so neither Esc nor losing focus
+    opens it. Once the run has ended, the end screen's own menu takes over, and Esc does nothing
+    there either.
   - **Options:** controls, auto-leveling, your gun aim, enemy gun aim, mid-air collisions,
     targeting gauge, auto-targeting, cockpit damage (`dashboard.md`), and **Display** (zoom, fullscreen, units,
     frame rate, VSync; `menus.md`).
@@ -580,10 +699,12 @@ The enemy nation's real guns (`planes.md`; owner, 2026-11-27).
     one; reset to defaults. Esc and F1-F12 are reserved.
   - Menus take arrows (or W/S), Enter and Esc, and the mouse. The title and plane screens (`menus.md`) work
     the same way.
-  - Choices are saved in `settings.txt` next to the game, which the updater keeps.
+  - Choices are saved in `settings.txt` in the game directory (`saves.md`), shared by every
+    installed version; one beside the game from before is copied in once.
 - **Training** (`training.md`): from the title, to a practice range with nothing at stake.
 - **Before a run**, the title leads to the **plane screen** (`menus.md`), where you choose your
-  nation and your plane (`aircraft_tree.md`). The other nation is the enemy (owner, 2026-11-26).
+  nation and your plane (`aircraft_tree.md`). The enemy comes from the other side (owner, 2026-11-26;
+  `aircraft_roster.md`, The enemy).
 
 ## Look (placeholder art)
 
@@ -641,9 +762,12 @@ The enemy nation's real guns (`planes.md`; owner, 2026-11-27).
 - `--layout-preview FILE --layout PATH`: saves a map layout's annotated map (`map_layout.md`) and
   exits, or lists the layout file's mistakes by line; `--preview-scale U` sets its u per pixel (32)
   (#202).
-- `--plane ID` (p12e, p26a, p36a, ar65, he51b, bf109b) flies it at once, without the hangar;
-  `--nation us|de` sets the nation.
-- `--upgrades LIST`, `--points N`, `--unlock-all`: see `aircraft_tree.md`. Nothing is saved.
+- `--plane ID` (p12e, p26a, p36a, p40b, p40e, f4f4, p38f, ar65, he51b, bf109b, bf109e3, bf110c,
+  bf109f4, fw190a3, ju87d, fury1, gauntlet2, gladiator1, hurricane1, spitfire1, beaufighter1,
+  hurricane2c, spitfire5b, p47d, f6f3, p51b, f4u1d, p51d, bf109g6, fw190a8, fw190f8, fw190d9,
+  typhoon1b, spitfire9, mosquito6, tempest5) flies it at once, without the hangar;
+  `--nation us|de|uk` sets the nation.
+- `--fits LIST`, `--points N`, `--unlock-all`: see `aircraft_tree.md`. Nothing is saved.
 - **`tuning.txt` format:** the file starts with `format = 9`. A file of an older format is renamed
   `tuning-format<N>.txt` (a file with no format line is format 1) and the defaults are written, so
   its old ceiling, tank and zoom numbers don't quietly win. Each plane's speeds, climb, stall, turn, pitch rate and tank
@@ -691,13 +815,15 @@ input commands, so tests can replay scripted flights.
 **Unit tests** (core only):
 - **Real planes:** each plane's worked-out flight hits its scaled top speed, best climb and stall
   (within 3%), and its turn rate; guns fire at their real rates with their real ammo; damage
-  follows calibre; a twin loses half its power with one engine; the ceiling is 30,000 ft.
+  follows calibre; a twin loses half its power with one engine; each plane's ceiling is its own
+  real one, never above the game's 65,000 ft (#259; it was 30,000 ft for every plane).
 - **Flight:**
   - climbing loses speed and diving gains it, up to the dive limit;
   - stall below 55 u/s drops the nose;
-  - the ceiling holds;
-  - a fighter takes about 2 minutes from the deck to 30,000 ft, a bomber longer;
-  - sizes by depth: a quarter for the ground from the top, up to 1.5x above.
+  - the ceiling holds, and a climb fades out from 80% of a plane's ceiling (#259);
+  - a fighter climbs 30,000 ft in about 2 minutes, a bomber longer;
+  - sizes by depth: a quarter for the ground from 30,000 ft and a tenth from 65,000 ft, up to
+    1.5x above.
 - **Fuel:**
   - burn follows the throttle;
   - an empty tank glides, hands off, without stalling;
@@ -713,8 +839,8 @@ input commands, so tests can replay scripted flights.
 - **Bombs:**
   - impact point and blast falloff;
   - your own blast hits you when you drop from below 20 u, and not from above.
-- **Collisions:** the lower total HP is destroyed and the survivor takes the remainder; ground
-  contact crashes.
+- **Collisions:** the lower total HP is broken (it loses the nearest part and falls) and the
+  survivor takes the remainder; ground contact crashes and leaves a crash site.
 - **Edges and waves:**
   - past a soft edge the countdown runs, stops when the plane flies back in, and destroys it at 0;
   - leaving south ends the run;

@@ -5,15 +5,42 @@
 #include <cmath>
 #include <cstring>
 #include <numbers>
+#include <utility>
+#include <vector>
 
 #include "core/dither.hpp"
 #include "core/hash.hpp"
 #include "core/iso.hpp"
+#include "core/planes.hpp"
+#include "core/wreck_fx.hpp"
 
 namespace wof::game {
 namespace {
 
 constexpr int kSides = 20;
+
+// A picture lying on the ground as a texture: it shrinks smoothly with the ground as you climb.
+// Nullptr if it couldn't be made.
+[[nodiscard]] SDL_Texture* ground_texture(SDL_Renderer* r, const Picture& pic) {
+    if (pic.w <= 0 || pic.h <= 0) {
+        return nullptr;
+    }
+    SDL_Texture* t =
+        SDL_CreateTexture(r, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, pic.w, pic.h);
+    if (t != nullptr) {
+        SDL_UpdateTexture(t, nullptr, pic.pixels.data(), pic.w * 4);
+        SDL_SetTextureScaleMode(t, SDL_SCALEMODE_LINEAR);
+        SDL_SetTextureBlendMode(t, SDL_BLENDMODE_BLEND);
+    }
+    return t;
+}
+
+void destroy(SDL_Texture*& t) noexcept {
+    if (t != nullptr) {
+        SDL_DestroyTexture(t);
+        t = nullptr;
+    }
+}
 
 [[nodiscard]] SDL_FPoint at(const ViewXf& xf, float x, float y, float z) noexcept {
     const ScreenPt p = xf.at(x, y, z);
@@ -96,17 +123,59 @@ void Effects::trail(float x, float y, float z, Trail kind, float strength) {
 
 void Effects::explode(float x, float y, float z, float size) {
     booms_.push_back(Mark{x, y, 0.0f, size, z});
-    if (z <= 1.0f) {
-        scorches_.push_back(Mark{x, y, 0.0f, size * 0.5f});
+}
+
+void Effects::crash(const CrashSite& site, int most) {
+    add_site(site, most, true);
+}
+
+void Effects::place_wreck(const CrashSite& site, int most) {
+    add_site(site, most, false);
+}
+
+void Effects::add_site(const CrashSite& site, int most, bool blast) {
+    wrecks_.set_most(most);
+    // Its pictures now (a few milliseconds, once): the blast goes off over the middle of the
+    // wreck's body, which they find.
+    SiteArt art;
+    art.pictures = site_pictures(site);
+    art.w = art.pictures.ground.w;
+    art.h = art.pictures.ground.h;
+    art.origin_x = art.pictures.origin_x;
+    art.origin_y = art.pictures.origin_y;
+    const WreckPatch patch = art.pictures.patch;
+    const std::uint32_t id = wrecks_.add(site);
+    site_art_[id] = std::move(art);
+    if (blast) {
+        // The bombs' blast, sized by the plane, seeded as theirs are.
+        const float bx = site.x + patch.dx;
+        const float by = site.y + patch.dy;
+        blasts_.push_back(
+            Burst{bx, by, 0.0f, crash_blast_radius(plane_type(site.plane).size),
+                  static_cast<std::uint32_t>(hash2(fired_++, static_cast<int>(std::lround(bx)),
+                                                   static_cast<int>(std::lround(by)), 77))});
     }
 }
 
-void Effects::tick(float dt, float scorch_fade_s) {
+void Effects::drop_gone_sites() noexcept {
+    for (auto it = site_art_.begin(); it != site_art_.end();) {
+        if (wrecks_.holds(it->first)) {
+            ++it;
+            continue;
+        }
+        destroy(it->second.ground);
+        destroy(it->second.wreck);
+        it = site_art_.erase(it);
+    }
+}
+
+void Effects::tick(float dt) {
     age(puffs_, dt, kPuffS);
     age(booms_, dt, kBoomS);
     age(blasts_, dt, kBlastS);
     craters_.tick(dt);
-    age(scorches_, dt, scorch_fade_s);
+    wrecks_.tick(dt);
+    drop_gone_sites();
     age(sparks_, dt, kSparkS);
     age(flak_, dt, kFlakS);
     for (Mark& m : smoke_) {
@@ -122,8 +191,9 @@ void Effects::clear() {
     booms_.clear();
     blasts_.clear();
     craters_.clear();
+    wrecks_.clear();
     release();
-    scorches_.clear();
+    site_art_.clear();
     smoke_.clear();
     sparks_.clear();
     flak_.clear();
@@ -131,11 +201,16 @@ void Effects::clear() {
 
 void Effects::release() noexcept {
     for (auto& [key, t] : crater_textures_) {
-        if (t.texture != nullptr) {
-            SDL_DestroyTexture(t.texture);
-        }
+        destroy(t.texture);
     }
     crater_textures_.clear();
+    // A site's art keeps its size and origin; its textures are made again (from its pictures,
+    // worked out again) if it's drawn after this.
+    for (auto& [id, art] : site_art_) {
+        destroy(art.ground);
+        destroy(art.wreck);
+    }
+    destroy(site_air_texture_);
 }
 
 const Effects::CraterTexture& Effects::crater_texture(SDL_Renderer* r, const Crater& c) const {
@@ -150,20 +225,116 @@ const Effects::CraterTexture& Effects::crater_texture(SDL_Renderer* r, const Cra
     const Picture pic = crater_picture(c.radius_u, c.seed);
     t.w = pic.w;
     t.h = pic.h;
-    t.texture =
-        SDL_CreateTexture(r, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, pic.w, pic.h);
-    if (t.texture != nullptr) {
-        SDL_UpdateTexture(t.texture, nullptr, pic.pixels.data(), pic.w * 4);
-        // A crater is part of the ground, so it shrinks smoothly with it as you climb.
-        SDL_SetTextureScaleMode(t.texture, SDL_SCALEMODE_LINEAR);
-        SDL_SetTextureBlendMode(t.texture, SDL_BLENDMODE_BLEND);
-    }
+    // A crater is part of the ground, so it shrinks smoothly with it as you climb.
+    t.texture = ground_texture(r, pic);
     return crater_textures_.emplace(key, t).first->second;
 }
 
-void Effects::draw_ground(SDL_Renderer* r, const ViewXf& xf, float scorch_fade_s) const {
-    // The craters, as pictures: the pit, the raised rim, the scorch streaks (core/crater.hpp).
+Effects::SiteArt& Effects::site_art(SDL_Renderer* r, const CrashSite& s, int step) const {
+    SiteArt& art = site_art_[s.id];
+    if (art.ground != nullptr && art.wreck != nullptr) {
+        return art;
+    }
+    if (art.pictures.empty()) {
+        art.pictures = site_pictures(s); // let go after release(): the same again
+        art.w = art.pictures.ground.w;
+        art.h = art.pictures.ground.h;
+        art.origin_x = art.pictures.origin_x;
+        art.origin_y = art.pictures.origin_y;
+    }
+    destroy(art.ground);
+    destroy(art.wreck);
+    art.ground = ground_texture(r, art.pictures.ground);
+    art.wreck = ground_texture(r, art.pictures.wreck);
+    art.char_step = 0; // the pictures' wreck is its paint
+    if (art.ground != nullptr && art.wreck != nullptr) {
+        // On the GPU now; what it burns from stays.
+        art.pictures.ground = Picture{};
+        art.pictures.wreck = Picture{};
+    }
+    if (step > 0 && art.wreck != nullptr) {
+        char_site(art, s, step); // charred to its age from the first frame it's seen
+    }
+    return art;
+}
+
+void Effects::char_site(SiteArt& art, const CrashSite& s, int step) const {
+    if (!art.pictures.burn.can_char()) {
+        // Let go once it was a shell (the tuning has since made its fire longer): the same again.
+        art.pictures.burn = site_pictures(s).burn;
+    }
+    const Picture pic = site_wreck_layer(art.pictures, wreck_char_at_step(step));
+    if (art.wreck != nullptr && pic.w == art.w && pic.h == art.h && !pic.pixels.empty()) {
+        SDL_UpdateTexture(art.wreck, nullptr, pic.pixels.data(), pic.w * 4);
+    }
+    art.char_step = step;
+    if (step >= kWreckCharSteps) {
+        // A burnt shell, and it stays one: what it was baked from can go (its flames stay, to
+        // draw the fire's last seconds).
+        art.pictures.burn.bits = Picture{};
+        art.pictures.burn.wreck = Wreck{};
+    }
+}
+
+SDL_FRect Effects::site_rect(const SiteArt& art, const CrashSite& s, const ViewXf& xf,
+                             float scale) noexcept {
+    const ScreenPt at = xf.at(s.x, s.y, 0.0f);
+    return {std::round(at.x - static_cast<float>(art.origin_x) * scale),
+            std::round(at.y - static_cast<float>(art.origin_y) * scale),
+            static_cast<float>(art.w) * scale, static_cast<float>(art.h) * scale};
+}
+
+void Effects::draw_ground(SDL_Renderer* r, const ViewXf& xf, const WreckFxParams& fx) const {
     const float scale = xf.scale_at(0.0f);
+    int out_w = 0;
+    int out_h = 0;
+    SDL_GetCurrentRenderOutputSize(r, &out_w, &out_h);
+    // Where each crash site lies on screen this frame: its two layers share one rectangle, its
+    // top-left on a whole pixel like a crater's, so they line up at every scale. Those off the
+    // screen aren't drawn (nor their textures made yet).
+    struct Placed {
+        const CrashSite* site = nullptr;
+        SDL_FRect dst{};
+        float depth = 0.0f; // its screen height on the ground, for back to front
+        int step = 0;       // how charred its wreck should be now
+    };
+    std::vector<Placed> sites;
+    for (const CrashSite& s : wrecks_.sites()) {
+        const auto found = site_art_.find(s.id);
+        if (found == site_art_.end()) {
+            continue;
+        }
+        const SDL_FRect dst = site_rect(found->second, s, xf, scale);
+        if (dst.x > static_cast<float>(out_w) || dst.y > static_cast<float>(out_h) ||
+            dst.x + dst.w < 0.0f || dst.y + dst.h < 0.0f) {
+            continue;
+        }
+        sites.push_back({&s, dst, to_screen(s.x, s.y).y, wreck_char_step(s.age_s, fx.fire_s)});
+    }
+    // The wrecks on screen char with their age, a step at a time, a few bakes a frame at most.
+    int bakes = kCharBakesPerFrame;
+    for (const Placed& p : sites) {
+        SiteArt& art = site_art(r, *p.site, p.step);
+        if (p.step != art.char_step && bakes > 0 && art.wreck != nullptr) {
+            char_site(art, *p.site, p.step);
+            --bakes;
+        }
+    }
+    const auto draw_layer = [&](const Placed& p, bool standing) {
+        const SiteArt& art = site_art(r, *p.site, p.step);
+        SDL_Texture* t = standing ? art.wreck : art.ground;
+        if (t == nullptr) {
+            return;
+        }
+        SDL_SetTextureAlphaMod(
+            t, static_cast<Uint8>(std::lround(255.0f * WreckField::alpha(*p.site))));
+        SDL_RenderTexture(r, t, nullptr, &p.dst);
+    };
+    // The sites' burnt patches and furrows, flat on the ground (core/wreck_fx.hpp).
+    for (const Placed& p : sites) {
+        draw_layer(p, false);
+    }
+    // The craters, as pictures: the pit, the raised rim, the scorch streaks (core/crater.hpp).
     for (const Crater& c : craters_.craters()) {
         const CraterTexture& t = crater_texture(r, c);
         if (t.texture == nullptr) {
@@ -177,12 +348,12 @@ void Effects::draw_ground(SDL_Renderer* r, const ViewXf& xf, float scorch_fade_s
                                static_cast<Uint8>(std::lround(255.0f * CraterField::alpha(c))));
         SDL_RenderTexture(r, t.texture, nullptr, &dst);
     }
-    for (const Mark& m : scorches_) {
-        const float left = 1.0f - m.age / std::max(0.1f, scorch_fade_s);
-        fill_ground_disc(r, xf, m.x, m.y, 0.0f, m.size,
-                         SDL_FColor{0.10f, 0.08f, 0.06f, 0.55f * left});
-        fill_ground_disc(r, xf, m.x, m.y, 0.0f, m.size * 0.55f,
-                         SDL_FColor{0.05f, 0.04f, 0.03f, 0.6f * left});
+    // The wrecks and their bits, standing on all that, from the back (the top of the screen)
+    // forward; the oldest first where they tie.
+    std::stable_sort(sites.begin(), sites.end(),
+                     [](const Placed& a, const Placed& b) { return a.depth < b.depth; });
+    for (const Placed& p : sites) {
+        draw_layer(p, true);
     }
 }
 
@@ -281,12 +452,133 @@ ShakePx Effects::shake(float x, float y, float z, std::uint32_t tick) const {
     return best;
 }
 
-void Effects::draw_air(SDL_Renderer* r, const ViewXf& xf) const {
+void Effects::draw_site_air(SDL_Renderer* r, const ViewXf& xf, const WreckFxParams& fx) const {
+    int out_w = 0;
+    int out_h = 0;
+    SDL_GetCurrentRenderOutputSize(r, &out_w, &out_h);
+    if (wrecks_.sites().empty() || out_w <= 0 || out_h <= 0) {
+        return;
+    }
+    const float scale = xf.scale_at(0.0f);
+    // The sites still burning or smoking whose column is on screen, and the wreck's origin on
+    // screen: where its layers put it, so the flames stay on it pixel for pixel as the view moves.
+    struct Column {
+        const CrashSite* site = nullptr;
+        const SiteArt* art = nullptr;
+        int cx = 0;
+        int cy = 0;
+        float depth = 0.0f;
+    };
+    std::vector<Column> columns;
+    for (const CrashSite& s : wrecks_.sites()) {
+        if (s.age_s >= fx.fire_s && s.age_s >= fx.smoke_s) {
+            continue; // burnt out
+        }
+        const auto found = site_art_.find(s.id);
+        if (found == site_art_.end()) {
+            continue;
+        }
+        const SiteArt& art = found->second;
+        const SDL_FRect dst = site_rect(art, s, xf, scale);
+        // The column stands up to its full height over the wreck, its puffs swelling and drifting
+        // east as they climb: within a box half again as tall, and as wide again to the east.
+        const float tall =
+            1.5f * wreck_smoke_full_u(plane_type(s.plane).size) * kModelHeightPxPerU * scale;
+        if (dst.x - 0.25f * tall > static_cast<float>(out_w) ||
+            dst.x + dst.w + 0.75f * tall < 0.0f || dst.y - tall > static_cast<float>(out_h) ||
+            dst.y + dst.h < 0.0f) {
+            continue;
+        }
+        columns.push_back(
+            {&s, &art,
+             static_cast<int>(std::lround(dst.x + static_cast<float>(art.origin_x) * scale)),
+             static_cast<int>(std::lround(dst.y + static_cast<float>(art.origin_y) * scale)),
+             to_screen(s.x, s.y).y});
+    }
+    if (columns.empty()) {
+        return;
+    }
+    // From the back (the top of the screen) forward, as the wrecks are drawn.
+    std::stable_sort(columns.begin(), columns.end(),
+                     [](const Column& a, const Column& b) { return a.depth < b.depth; });
+    if (site_air_texture_ == nullptr || site_air_.width() != out_w || site_air_.height() != out_h) {
+        destroy(site_air_texture_);
+        site_air_ = Canvas(out_w, out_h);
+        site_air_texture_ = SDL_CreateTexture(r, SDL_PIXELFORMAT_ARGB8888,
+                                              SDL_TEXTUREACCESS_STREAMING, out_w, out_h);
+        if (site_air_texture_ == nullptr) {
+            return;
+        }
+        SDL_SetTextureScaleMode(site_air_texture_, SDL_SCALEMODE_NEAREST);
+        SDL_SetTextureBlendMode(site_air_texture_, SDL_BLENDMODE_BLEND);
+    }
+    site_air_.clear(0);
+    int x0 = out_w;
+    int y0 = out_h;
+    int x1 = -1;
+    int y1 = -1;
+    const auto plot = [&](int x, int y, Colour c) {
+        if (x < 0 || y < 0 || x >= out_w || y >= out_h) {
+            return;
+        }
+        site_air_.put(x, y, c);
+        x0 = std::min(x0, x);
+        y0 = std::min(y0, y);
+        x1 = std::max(x1, x);
+        y1 = std::max(y1, y);
+    };
+    for (const Column& col : columns) {
+        const CrashSite& s = *col.site;
+        const SiteBurn& burn = col.art->pictures.burn;
+        // A site past the cap fading away: its smoke thins and its flames sink with it.
+        const float alpha = WreckField::alpha(s);
+        BlastShape smoke = wreck_smoke(plane_type(s.plane).size, burn.top_u, s.age_s, s.seed, fx);
+        for (BlastPuff& p : smoke.puffs) {
+            p.cover *= alpha;
+        }
+        // The column rises from the middle of the wreck's body, where the patch lies.
+        const ScreenPt mid = to_screen(col.art->pictures.patch.dx, col.art->pictures.patch.dy);
+        blast_pixels(smoke, col.cx + static_cast<int>(std::lround(mid.x * scale)),
+                     col.cy + static_cast<int>(std::lround(mid.y * scale)), scale, col.cx, col.cy,
+                     plot);
+        WreckFire fire =
+            wreck_fire(burn.flames, s.heading_deg, s.age_s, s.fire_head_start_s, s.seed, fx);
+        if (alpha < 1.0f) {
+            for (WreckFlame& f : fire.flames) {
+                f.height_u *= alpha;
+                f.width_u *= alpha;
+            }
+            // A flame sunk under a pixel goes out: it's never drawn smaller than one, which would
+            // leave solid dots over a wreck that has all but faded.
+            std::erase_if(fire.flames, [scale](const WreckFlame& f) {
+                return f.height_u * kModelHeightPxPerU * scale < 1.0f;
+            });
+        }
+        wreck_fire_pixels(fire, col.cx, col.cy, scale, plot);
+    }
+    if (x1 < x0 || y1 < y0) {
+        return;
+    }
+    // Only what was painted goes up and is drawn.
+    const SDL_Rect box{x0, y0, x1 - x0 + 1, y1 - y0 + 1};
+    SDL_UpdateTexture(site_air_texture_, &box,
+                      site_air_.pixels().data() +
+                          static_cast<std::size_t>(y0) * static_cast<std::size_t>(out_w) +
+                          static_cast<std::size_t>(x0),
+                      out_w * 4);
+    const SDL_FRect at{static_cast<float>(box.x), static_cast<float>(box.y),
+                       static_cast<float>(box.w), static_cast<float>(box.h)};
+    SDL_RenderTexture(r, site_air_texture_, &at, &at);
+}
+
+void Effects::draw_air(SDL_Renderer* r, const ViewXf& xf, const WreckFxParams& fx) const {
     for (const Mark& m : puffs_) {
         const float left = 1.0f - m.age / kPuffS;
         fill_ground_disc(r, xf, m.x, m.y, m.age * 6.0f, m.size + m.age * 4.0f,
                          SDL_FColor{0.80f, 0.70f, 0.52f, 0.85f * left});
     }
+    // The crash sites' smoke and fire, under what's in the air and under the blasts going off.
+    draw_site_air(r, xf, fx);
     draw_ribbons(r, xf);
     draw_blasts(r, xf);
     for (const Mark& m : booms_) {

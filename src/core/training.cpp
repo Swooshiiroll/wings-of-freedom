@@ -21,10 +21,6 @@ constexpr float kSpacingU = 120.0f; // between the fighters of a lot
 // The wave whose pilots each skill flies like (rookie, regular, veteran, ace).
 constexpr std::array<int, kRangeSkills> kSkillWave = {1, 4, 7, 12};
 
-[[nodiscard]] Nation other(Nation n) noexcept {
-    return n == Nation::US ? Nation::Germany : Nation::US;
-}
-
 // A point `ahead` of body 0 along its heading and `right` of that, kept on the map.
 void ahead_of(const Rules& rules, const Body& me, float ahead, float right, float& x, float& y) {
     const float h = me.heading_deg * kToRad;
@@ -35,12 +31,13 @@ void ahead_of(const Rules& rules, const Body& me, float ahead, float right, floa
                    static_cast<float>(kMapDepthU) - margin);
 }
 
-[[nodiscard]] PlaneId enemy_fighter(World& w, const RangeSetup& s, Nation enemy) {
-    const FighterTree tree = fighter_tree(enemy);
-    const auto step = s.fighter_step >= 0 && s.fighter_step < kTreeSteps
-                          ? static_cast<std::size_t>(s.fighter_step)
-                          : static_cast<std::size_t>(w.rng.next_below(kTreeSteps));
-    return tree[step];
+// The chosen plane, or one of those offered at random.
+[[nodiscard]] PlaneId pick_plane(World& w, int chosen, const std::vector<PlaneId>& offered) {
+    const int one = range_choice(chosen, offered);
+    if (one >= 0) {
+        return static_cast<PlaneId>(one);
+    }
+    return offered[w.rng.next_below(static_cast<std::uint32_t>(offered.size()))];
 }
 
 [[nodiscard]] Skill range_skill(const Rules& rules, const RangeSetup& s) noexcept {
@@ -49,30 +46,31 @@ void ahead_of(const Rules& rules, const Body& me, float ahead, float right, floa
 }
 
 // The chosen enemies, ahead of you: fighters coming at you, bombers flying your way.
-void send_enemies(World& w, const Rules& rules, const RangeSetup& s, Nation enemy) {
+void send_enemies(World& w, const Rules& rules, const RangeSetup& s, Nation home) {
     const Body me = w.bodies.front(); // a copy: the vector grows
     const Skill skill = range_skill(rules, s);
     const std::size_t first_pilot = w.pilots.size();
-    const int fighters = std::clamp(s.fighters, 0, kRangeMaxFighters);
+    const std::vector<PlaneId> offered = range_fighters(s, home);
+    const int fighters = offered.empty() ? 0 : std::clamp(s.fighters, 0, kRangeMaxFighters);
     for (int i = 0; i < fighters; ++i) {
         float x = 0.0f;
         float y = 0.0f;
         const float side = static_cast<float>(i) - static_cast<float>(fighters - 1) * 0.5f;
         ahead_of(rules, me, kRangeSpawnAheadU, side * kSpacingU, x, y);
-        const PlaneId type = enemy_fighter(w, s, enemy);
+        const PlaneId type = pick_plane(w, s.fighter_plane, offered);
         const Style style = s.style >= 0 && s.style < kStyles
                                 ? static_cast<Style>(s.style)
                                 : static_cast<Style>(w.rng.next_below(kStyles));
         const float back = std::fmod(me.heading_deg + 180.0f, 360.0f);
         spawn_fighter(w, rules, type, style, skill, x, y, me.z, back);
     }
-    const int bombers = std::clamp(s.bombers, 0, kRangeMaxBombers);
+    const std::vector<PlaneId> fleet = range_bombers(s, home);
+    const int bombers = fleet.empty() ? 0 : std::clamp(s.bombers, 0, kRangeMaxBombers);
     if (bombers > 0) {
-        const Bombers fleet = bombers_of(enemy);
-        const PlaneId type = s.skill >= 2 ? fleet.later : fleet.early;
+        const PlaneId type = pick_plane(w, s.bomber_plane, fleet);
         std::vector<PlaneId> guard;
-        for (int e = 0; s.escorts && e < std::max(1, bombers / 2); ++e) {
-            guard.push_back(enemy_fighter(w, s, enemy));
+        for (int e = 0; s.escorts && !offered.empty() && e < std::max(1, bombers / 2); ++e) {
+            guard.push_back(pick_plane(w, s.fighter_plane, offered));
         }
         float x = 0.0f;
         float y = 0.0f;
@@ -133,11 +131,69 @@ PlaneId range_plane(const RangeSetup& s, Nation home) noexcept {
         plane_type(static_cast<PlaneId>(s.plane)).role == Role::Fighter) {
         return static_cast<PlaneId>(s.plane);
     }
-    return fighter_tree(home)[0];
+    const FighterLine line = fighter_line(home);
+    return line.empty() ? PlaneId::P12E : line.front();
 }
 
+Foes range_foes(const RangeSetup& s, Nation home) noexcept {
+    return foes_of(plane_type(range_plane(s, home)).nation);
+}
+
+namespace {
+
+// Whether "their nation" is one of the foes: chosen, and still there to choose.
+[[nodiscard]] bool chosen_foe(const RangeSetup& s, const Foes& foes) noexcept {
+    for (int i = 0; i < foes.count; ++i) {
+        if (static_cast<int>(foes.nations[static_cast<std::size_t>(i)]) == s.enemy_nation) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// The planes `line_of` gives for the chosen foe, or for every foe.
+template <typename LineOf>
+[[nodiscard]] std::vector<PlaneId> offered_by(const RangeSetup& s, Nation home, LineOf line_of) {
+    const Foes foes = range_foes(s, home);
+    const bool one = chosen_foe(s, foes);
+    std::vector<PlaneId> out;
+    for (int i = 0; i < foes.count; ++i) {
+        const Nation n = foes.nations[static_cast<std::size_t>(i)];
+        if (one && static_cast<int>(n) != s.enemy_nation) {
+            continue;
+        }
+        for (const PlaneId id : line_of(n)) {
+            out.push_back(id);
+        }
+    }
+    return out;
+}
+
+} // namespace
+
 Nation range_enemy(const RangeSetup& s, Nation home) noexcept {
-    return other(plane_type(range_plane(s, home)).nation);
+    const Foes foes = range_foes(s, home);
+    if (chosen_foe(s, foes)) {
+        return static_cast<Nation>(s.enemy_nation);
+    }
+    return foes.count > 0 ? foes.nations[0] : Nation::Germany;
+}
+
+std::vector<PlaneId> range_fighters(const RangeSetup& s, Nation home) {
+    return offered_by(s, home, [](Nation n) { return fighter_line(n); });
+}
+
+std::vector<PlaneId> range_bombers(const RangeSetup& s, Nation home) {
+    return offered_by(s, home, [](Nation n) { return bomber_line(n); });
+}
+
+int range_choice(int chosen, const std::vector<PlaneId>& offered) noexcept {
+    for (const PlaneId id : offered) {
+        if (static_cast<int>(id) == chosen) {
+            return chosen;
+        }
+    }
+    return -1;
 }
 
 void range_start(Range& range, World& w, const Rules& rules, const RangeSetup& s, Nation home) {
@@ -161,7 +217,7 @@ void range_start(Range& range, World& w, const Rules& rules, const RangeSetup& s
         }
     }
     place_battery(w, s, enemy);
-    send_enemies(w, rules, s, enemy);
+    send_enemies(w, rules, s, home);
     range.enemy_wait_s = kRangeReturnS;
     range.flak_wait_s = kRangeReturnS;
     range.stats.group_s = 0.0f;
@@ -217,7 +273,7 @@ void range_tick(Range& range, World& w, const Rules& rules, const RangeSetup& s,
             }
             range.enemy_wait_s -= kTickSeconds;
             if (range.enemy_wait_s <= 0.0f) {
-                send_enemies(w, rules, s, range_enemy(s, home));
+                send_enemies(w, rules, s, home);
                 range.enemy_wait_s = kRangeReturnS;
             }
         }

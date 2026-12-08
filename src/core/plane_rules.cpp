@@ -7,6 +7,17 @@
 
 namespace wof {
 
+std::array<int, kCalibres> pilot_guns(const PlaneRules& p) noexcept {
+    std::array<int, kCalibres> count{};
+    for (int g = 0; g < p.gun_count; ++g) {
+        const GunSpec& spec = p.guns[static_cast<std::size_t>(g)];
+        if (spec.mount == Mount::Fixed) {
+            count[static_cast<std::size_t>(spec.calibre)] += spec.barrels;
+        }
+    }
+    return count;
+}
+
 float best_climb(const FlightParams& f) noexcept {
     const Aero a = aero_of(f);
     float best = 0.0f;
@@ -56,6 +67,7 @@ FlightParams derive_flight(const PlaneType& t, const FlightParams& base,
     const float top = t.top_mph * s.u_per_mph;
     f.max_level_u_s = top;
     f.dive_limit_u_s = top * s.dive_factor;
+    f.dive_brake_u_s = t.dive_brake_mph * s.u_per_mph;
     f.stall_u_s = t.stall_mph * s.u_per_mph;
     f.stall_margin_u_s = s.stall_margin_u_s;
     f.stall_warn_u_s = s.stall_warn_mph * s.u_per_mph;
@@ -65,8 +77,9 @@ FlightParams derive_flight(const PlaneType& t, const FlightParams& base,
     f.tank_s = t.endurance_h * s.tank_s_per_hour;
     // A propeller gives constant power above the stall; a jet constant thrust up to its top speed.
     f.full_thrust_below_u_s = std::max(1.0f, t.jet ? top : f.stall_u_s);
+    // Its own real service ceiling, never above the game's (design/planes.md, Height).
     if (t.ceiling_ft > 0.0f) {
-        f.ceiling_u = t.ceiling_ft / kFeetPerU;
+        f.ceiling_u = std::min(t.ceiling_ft / kFeetPerU, base.ceiling_u);
     }
 
     const float target = t.climb_fpm * s.u_per_fpm;
@@ -100,8 +113,13 @@ PlaneRules derive_plane(const PlaneType& t, const FlightParams& base, const Dama
     // A twin whose model has no engines out on the wings carries them in its body.
     r.damage.engines_inboard = t.engines > 1 && wing_shape(t.model).engine_out <= 0.0f;
     r.damage.gunners = 0;
+    r.damage.gunner_at = 0;
     for (int g = 0; g < t.gun_count; ++g) {
-        r.damage.gunners += t.guns[static_cast<std::size_t>(g)].mount != Mount::Fixed ? 1 : 0;
+        const Mount mount = t.guns[static_cast<std::size_t>(g)].mount;
+        if (mount != Mount::Fixed) {
+            ++r.damage.gunners;
+            r.damage.gunner_at |= 1 << (static_cast<int>(mount) - static_cast<int>(Mount::Nose));
+        }
     }
     r.damage.engine_hp = t.engine_hp;
     r.damage.wing_hp = t.wing_hp;

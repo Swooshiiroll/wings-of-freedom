@@ -8,6 +8,8 @@ add_library(wof_core STATIC
   camera.cpp
   canopy.cpp
   cockpit_damage.cpp
+  crash_sheet.cpp
+  crash_sheet_fx.cpp
   crater.cpp
   damage.cpp
   canvas.cpp
@@ -16,6 +18,9 @@ add_library(wof_core STATIC
   jet_panel.cpp
   fighter.cpp
   fire.cpp
+  fit_data.cpp
+  fit_text.cpp
+  fitting.cpp
   fixed_step.cpp
   flak.cpp
   flight.cpp
@@ -26,27 +31,40 @@ add_library(wof_core STATIC
   layout.cpp
   menu.cpp
   needle_wag.cpp
+  notes_text.cpp
   pixel_font.cpp
   plane_rules.cpp
   planes.cpp
   radar.cpp
   progress.cpp
   raster.cpp
+  releases.cpp
   score.cpp
   secret.cpp
+  self_update.cpp
   settings.cpp
+  slot_list.cpp
+  slots.cpp
   hitbox.cpp
+  json.cpp
+  launcher_splash.cpp
+  launcher_state.cpp
+  launcher_ui.cpp
   targeting.cpp
   targets.cpp
   training.cpp
   tuning.cpp
   upgrades.cpp
+  version.cpp
   view.cpp
   waves.cpp
   weapons.cpp
   weapons_box.cpp
   wireframe.cpp
-  world.cpp)
+  world.cpp
+  wreck.cpp
+  wreck_fx.cpp
+  wreck_site.cpp)
 target_include_directories(wof_core PUBLIC ${PROJECT_SOURCE_DIR}/src)
 target_compile_features(wof_core PUBLIC cxx_std_20)
 target_link_libraries(wof_core PRIVATE wof_warnings)

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <utility>
 
 #include "core/iso.hpp"
 
@@ -17,6 +18,10 @@ constexpr Rgb8 kUsBand{224, 186, 50};  // the yellow nose band
 constexpr Rgb8 kDeBody{68, 72, 78};    // dark grey
 constexpr Rgb8 kDeFin{104, 108, 114};  // lighter grey fins and ring
 constexpr Rgb8 kDeNose{150, 146, 128}; // the fuze at the tip
+constexpr Rgb8 kUkBody{198, 160, 84};  // the pre-war buff yellow
+constexpr Rgb8 kUkTail{172, 138, 72};  // the sheet-steel tail, a shade darker
+constexpr Rgb8 kUkBand{96, 170, 108};  // the light green body band
+constexpr Rgb8 kUkNose{184, 54, 42};   // the red band round the nose
 
 // A block along y from y0 to y1, with a different cross-section at each end: at y0 it spans x
 // -w0..w0 and z b0..t0, at y1 x -w1..w1 and z b1..t1.
@@ -92,12 +97,80 @@ std::vector<Block> de_bomb() {
     return m;
 }
 
+// A round drum from y0 to y1: eight flat plates round the y axis, their outsides `outer` from it
+// and their insides `inner`, flat on top, bottom and sides (where the fins meet them).
+void drum(std::vector<Block>& m, float y0, float y1, float inner, float outer, Rgb8 colour) {
+    constexpr int kSides = 8;
+    constexpr float kStep = 2.0f * std::numbers::pi_v<float> / static_cast<float>(kSides);
+    // The corners sit on the octagon's vertices, half a step either side of each flat.
+    const float to_corner = 1.0f / std::cos(kStep * 0.5f);
+    const float ri = inner * to_corner;
+    const float ro = outer * to_corner;
+    for (int i = 0; i < kSides; ++i) {
+        const float a0 = (static_cast<float>(i) - 0.5f) * kStep;
+        const float a1 = a0 + kStep;
+        const auto at = [](float r, float a, float y) {
+            return Vec3{r * std::cos(a), y, r * std::sin(a)};
+        };
+        Block k;
+        k.corners = {{at(ri, a0, y0), at(ri, a1, y0), at(ri, a1, y1), at(ri, a0, y1),
+                      at(ro, a0, y0), at(ro, a1, y0), at(ro, a1, y1), at(ro, a0, y1)}};
+        k.colour = colour;
+        k.part = Part::Tail;
+        m.push_back(k);
+    }
+}
+
+// The British GP style (the 250 lb GP Mk IV of the late 1930s): a streamlined teardrop, fattest
+// just behind the rounded nose, tapering into a long sheet-steel tail cone; four fins held by a
+// round drum no wider than the body. Buff yellow, as British bombs were painted until 1940, with a
+// red band round the nose and a light green band round the body.
+std::vector<Block> uk_bomb() {
+    std::vector<Block> m;
+    constexpr float kR = 0.82f;     // the body at its fattest
+    constexpr float kOuter = 0.84f; // the drum, as wide as the body
+    constexpr float kInner = 0.70f;
+    constexpr float kHalf = 0.07f; // half a fin's thickness
+    // The fins: from the cone out to the drum, then straight back inside it.
+    const auto fins = [&m](float y0, float w0, float y1, float w1) {
+        Block across = taper_y(y0, w0, -kHalf, kHalf, y1, w1, -kHalf, kHalf, kUkTail);
+        Block upright = taper_y(y0, kHalf, -w0, w0, y1, kHalf, -w1, w1, kUkTail);
+        across.part = Part::Tail;
+        upright.part = Part::Tail;
+        m.push_back(across);
+        m.push_back(upright);
+    };
+    fins(-0.7f, 0.52f, -1.95f, kInner + 0.04f);
+    fins(-1.95f, kInner + 0.04f, -3.0f, kInner + 0.04f);
+    drum(m, -3.0f, -1.95f, kInner, kOuter, kUkTail);
+    round_piece(m, -2.05f, 0.24f, 0.0f, 0.66f, kUkTail); // the tail cone
+    round_piece(m, 0.0f, 0.66f, 1.1f, kR, kUkBody);      // the body, fattest towards the nose
+    round_piece(m, 1.1f, kR, 1.8f, kR, kUkBody);
+    round_piece(m, 1.25f, kR + 0.01f, 1.7f, kR + 0.01f, kUkBand);
+    round_piece(m, 1.8f, kR, 2.3f, 0.68f, kUkBody); // the rounded nose, in three steps
+    round_piece(m, 2.3f, 0.68f, 2.68f, 0.42f, kUkBody);
+    round_piece(m, 2.68f, 0.42f, 3.0f, 0.14f, kUkNose);
+    return m;
+}
+
 } // namespace
 
 std::vector<Block> bomb_model(Nation nation, float weight_lb, float px_100lb) {
     const float by_weight = std::cbrt(std::max(1.0f, weight_lb) / 100.0f);
     const float by_size = std::max(0.1f, px_100lb) / kBombPx;
-    return scaled_model(nation == Nation::Germany ? de_bomb() : us_bomb(), by_weight * by_size);
+    std::vector<Block> model;
+    switch (nation) {
+    case Nation::Germany:
+        model = de_bomb();
+        break;
+    case Nation::UK:
+        model = uk_bomb();
+        break;
+    default:
+        model = us_bomb();
+        break;
+    }
+    return scaled_model(std::move(model), by_weight * by_size);
 }
 
 Pose bomb_pose(float vx, float vy, float vz) noexcept {

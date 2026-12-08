@@ -20,6 +20,7 @@ struct WireLine {
     float x1 = 0.0f;
     float y1 = 0.0f;
     Part part = Part::Fuselage;
+    Part mount = Part::Fuselage; // what its block hangs from (core/fighter.hpp, Block::mount)
 };
 
 // Blocks with footprints smaller than `min_area` u² (struts and the like) are left out.

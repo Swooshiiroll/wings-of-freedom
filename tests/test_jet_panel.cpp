@@ -119,12 +119,16 @@ TEST_CASE("The pre-war panel is drawn exactly as before the jet panel came") {
 
     // Fingerprints taken before the jet panel was built (2026-11-30), and again on 2026-12-01 when
     // the status lamps became 15x6 bars (the only changes since), and again on 2026-12-02 when the
-    // runway lamp became a bar like them, and once more when it moved up three pixels and gained
-    // the word SOS under it, and again on 2026-12-02 when the ammunition counter and the bomb box
-    // became one weapons box (#228; the only changes to the picture since).
-    CHECK(print_of(flying) == 1771387701280663034ull);
-    CHECK(print_of(damaged) == 3841170715758342611ull);
-    CHECK(print_of(wreck) == 17791927293639980796ull);
+    // runway lamp became a bar like them, once more when it moved up three pixels and gained the
+    // word SOS under it, and on 2026-12-05 when the ammunition counters went from four drums to
+    // five (the only changes to the picture since: with four drums the old prints still match),
+    // and again that day when the altimeter became a three-pointer (#259: new angles, and a third
+    // needle, whose new layout line also gives every later part a new stand-in colour), and on
+    // 2026-12-08 when the ammunition counter and the bomb box became one weapons box (#228, its
+    // gun rows on five drums).
+    CHECK(print_of(flying) == 8018265880340662717ull);
+    CHECK(print_of(damaged) == 4860603418453315847ull);
+    CHECK(print_of(wreck) == 3421123527398214615ull);
 }
 
 namespace {

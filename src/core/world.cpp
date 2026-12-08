@@ -68,6 +68,21 @@ const PlaneRules& plane_of(const Rules& rules, const Body& b) noexcept {
     return roster[std::min<std::size_t>(b.type, roster.size() - 1)];
 }
 
+Aero aero_now(const Body& b, const PlaneRules& plane, const Handling& h) noexcept {
+    Aero aero = plane.aero;
+    if (b.damage.limp) {
+        // The extinguisher's limp mode: a share of the healthy engine's power, whatever its
+        // damage, enough to fly home on (design/damage.md).
+        aero.power *= plane.damage.fire.limp_power;
+    } else if (h.top_speed_share < 1.0f) {
+        // A damaged engine: a lower top speed, and the thrust (so acceleration) to match.
+        FlightParams weaker = plane.flight;
+        weaker.max_level_u_s *= h.top_speed_share;
+        aero = aero_of(weaker);
+    }
+    return aero;
+}
+
 Body new_plane(const Rules& rules, PlaneId type, float x, float y, float heading_deg,
                int fit) noexcept {
     Body b;
@@ -117,26 +132,11 @@ void destroy(Body& b) noexcept {
 
 void collide(World& w, const Rules& rules) {
     const DamageParams& d = rules.damage; // the shared collision numbers
-    // A player's plane is one with no AI pilot.
-    const auto player = [&w](std::size_t body) {
-        return std::none_of(w.pilots.begin(), w.pilots.end(),
-                            [body](const Pilot& p) { return p.body == static_cast<int>(body); });
-    };
     for (std::size_t i = 0; i < w.bodies.size(); ++i) {
         for (std::size_t j = i + 1; j < w.bodies.size(); ++j) {
             Body& a = w.bodies[i];
             Body& b = w.bodies[j];
             if (a.outcome != Outcome::Flying || b.outcome != Outcome::Flying) {
-                continue;
-            }
-            if (a.unhurt || b.unhurt || (!rules.player_collisions && (player(i) || player(j)))) {
-                continue;
-            }
-            // Your escort never runs into you or itself (design/base.md).
-            const Team side_a = team_of(w, static_cast<int>(i));
-            const Team side_b = team_of(w, static_cast<int>(j));
-            if (side_a != Team::Enemy && side_b != Team::Enemy &&
-                (side_a == Team::Escort || side_b == Team::Escort)) {
                 continue;
             }
             const float across = std::hypot(a.x - b.x, a.y - b.y);
@@ -145,6 +145,16 @@ void collide(World& w, const Rules& rules) {
             if (across >= reach || std::abs(a.z - b.z) > d.collision_height_u) {
                 continue;
             }
+            // Who can run into whom at all is the pilots' rule too (core/ai), so they evade
+            // exactly what can hit them: not your escort and you or itself, nothing training keeps
+            // unhurt, and with Mid-air collisions off nothing with a player (design/base.md).
+            const int ia = static_cast<int>(i);
+            const int jb = static_cast<int>(j);
+            if (!can_collide(w, rules, ia, jb)) {
+                continue;
+            }
+            const Team side_a = team_of(w, ia);
+            const Team side_b = team_of(w, jb);
             // Whoever goes down from a crash with an enemy in it counts as your kill: both of
             // them, when two enemies run into each other (owner, 2026-11-29). Into your escort,
             // it's the escort's.
@@ -326,12 +336,13 @@ void credit_kills(World& w) {
     }
 }
 
-// A bomber that leaves by the south edge has reached your base, and keeps a closed runway closed
-// longer.
+// A bomber, or an attack plane still on its run, that leaves by the south edge has reached your
+// base, and keeps a closed runway closed longer.
 void count_through(World& w, const Rules& rules) {
     for (Pilot& p : w.pilots) {
         const Body& b = w.bodies[static_cast<std::size_t>(p.body)];
-        if (p.duty == Duty::Bomb && !p.through && b.outcome == Outcome::ReturnedHome) {
+        const bool raider = p.duty == Duty::Bomb || p.duty == Duty::Attack;
+        if (raider && !p.through && b.outcome == Outcome::ReturnedHome) {
             p.through = true;
             ++w.waves.through;
             if (w.base.closed_s > 0.0f) {
@@ -376,22 +387,11 @@ void step(World& world, std::span<const InputCommand> commands, const Rules& rul
             cmd.level = AutoLevel::On;
         }
         const Handling h = handling_of(b, plane.damage);
-        Aero aero = plane.aero;
-        if (b.damage.limp) {
-            // The extinguisher's limp mode: a share of the healthy engine's power, whatever its
-            // damage, enough to fly home on (design/damage.md).
-            aero.power *= plane.damage.fire.limp_power;
-        } else if (h.top_speed_share < 1.0f) {
-            // A damaged engine: a lower top speed, and the thrust (so acceleration) to match.
-            FlightParams weaker = plane.flight;
-            weaker.max_level_u_s *= h.top_speed_share;
-            aero = aero_of(weaker);
-        }
-        fly(b, cmd, plane.flight, aero, kTickSeconds, h);
+        fly(b, cmd, plane.flight, aero_now(b, plane, h), kTickSeconds, h);
         if (!b.damage.going_down) {
             fire_weapons(world, i, cmd, rules);
-            if (pilot != nullptr && plane.damage.gunners > 0) {
-                fire_gunners(world, i, *pilot, rules);
+            if (plane.damage.gunners > 0) { // a bomber's, or a fighter's rear gunner (yours too)
+                fire_gunners(world, i, rules);
             }
         }
         if (pilot != nullptr || world.bodies[i].endless) {
@@ -410,6 +410,7 @@ void step(World& world, std::span<const InputCommand> commands, const Rules& rul
     }
     move_projectiles(world, rules);
     collide(world, rules);
+    provoke_attackers(world, rules);
     // Engine fires, after this tick's hits: players' extinguishers come in with their commands.
     for (std::size_t i = 0; i < world.bodies.size(); ++i) {
         Body& b = world.bodies[i];

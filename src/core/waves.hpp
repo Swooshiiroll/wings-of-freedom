@@ -15,7 +15,9 @@ struct Rules;
 // call_after_s after it set out can be followed by the next when a player calls it. Each wave
 // brings 1 + n/2 fighters in from the north, east or west, out_u from the player and near their
 // height. At most max_alive are in the air; the rest of a wave waits for a place. Their fighters
-// grow with the waves up the enemy's aircraft tree (design/aircraft_tree.md). Every raid_every-th
+// grow with the waves up the enemy's aircraft tree (design/aircraft_tree.md); an attack plane among
+// them (the Ju 87D) makes for your base until provoked, and counts as a bomber reaching it
+// (design/flight.md, Enemy attack planes). Every raid_every-th
 // wave also brings a formation of bombers for your base, with escorts from the second; neither
 // counts toward max_alive (design/flight.md, Bombers).
 
@@ -29,7 +31,7 @@ struct WaveParams {
     float spread_u = 120.0f;       // between the planes of a wave
     float out_u = 6000.0f;         // how far from the player fighters appear (about a minute)
     float edge_inset_u = 300.0f;   // how far inside the north edge raids come in
-    int tier_every = 4;            // the enemy moves a stage up its tree every this many waves
+    int tier_every = 3;            // the enemy moves a stage up its line every this many waves
     int raid_every = 3;            // a bomber raid every this many waves (0: none)
     int raid_later = 9;            // the later bombers raid from this wave
     float raid_low_u = 160.0f;     // raids fly from this height (8,000 ft) up to the plane's top
@@ -40,16 +42,16 @@ struct WaveParams {
     friend constexpr bool operator==(const WaveParams&, const WaveParams&) = default;
 };
 
-// The tree steps wave n's fighters are drawn from: the same twice, or two for a mix (each plane
-// either, at random). With `every` 4: waves 1-4 step 1, 5-8 steps 1 and 2, 9-12 steps 2 and 3,
-// 13 on step 3.
+// The line steps wave n's fighters are drawn from, in a line of `size` planes: the same twice, or
+// two for a mix (each plane either, at random). With `every` 3: waves 1-3 step 1, 4-6 steps 1 and
+// 2, 7-9 steps 2 and 3, and so on, until the line's last step.
 struct TierSpan {
     int lo = 0;
     int hi = 0;
 };
-[[nodiscard]] constexpr TierSpan enemy_steps(int n, int every) noexcept {
+[[nodiscard]] constexpr TierSpan enemy_steps(int n, int every, int size) noexcept {
     const int stage = (n > 0 ? n - 1 : 0) / (every > 0 ? every : 1);
-    const int last = kTreeSteps - 1;
+    const int last = size > 0 ? size - 1 : 0;
     const int lo = stage <= 1 ? 0 : stage - 1;
     return {lo > last ? last : lo, stage > last ? last : stage};
 }
@@ -76,9 +78,9 @@ struct TierSpan {
 
 // Where the waves are up to.
 struct WaveState {
-    bool enabled = false; // off: no enemies (practice, tests)
-    FighterTree enemy{PlaneId::Ar65E, PlaneId::He51B, PlaneId::Bf109B};
-    int next = 1;         // the next wave's number
+    bool enabled = false;           // off: no enemies (practice, tests)
+    Nation enemy = Nation::Germany; // whose fighters and bombers come
+    int next = 1;                   // the next wave's number
     float timer_s = 0.0f; // until it sets out: the first wave's delay, or the break once clear
     float since_s = 0.0f; // since the last wave set out, while it's still up
     bool cleared = false; // the last wave is all down: the break is running
@@ -86,19 +88,26 @@ struct WaveState {
     int waiting = 0;      // planes of the waves so far still to arrive
     int kills = 0;
     int raids = 0;   // raids so far
-    int through = 0; // bombers that reached your base
+    int through = 0; // bombers (and attack planes) that reached your base
 
     friend constexpr bool operator==(const WaveState&, const WaveState&) = default;
 };
 
-// Waves of fighters from the enemy's tree, starting at wave `first` after the first wave's delay.
-[[nodiscard]] WaveState start_waves(const Rules& rules, const FighterTree& enemy,
-                                    int first) noexcept;
+// Waves of fighters from the enemy's line, starting at wave `first` after the first wave's delay.
+// `enemy` must be playable (core/planes.hpp).
+[[nodiscard]] WaveState start_waves(const Rules& rules, Nation enemy, int first) noexcept;
 
 // A fighter put in the world and flown by a new pilot, at most of its top speed, its height kept
 // within what it can fly: what waves and the training range send.
 void spawn_fighter(World& w, const Rules& rules, PlaneId type, Style style, Skill skill, float x,
                    float y, float z, float heading_deg);
+
+// A wave's fighter (spawn_fighter): an attack plane (PlaneType::attacker) makes for your base at
+// the speed it arrives at, climbing or diving to its run height (PlaneType::attack_ft), until
+// provoked (Duty::Attack; design/flight.md, Enemy attack planes); any other hunts. Only the waves
+// send attack planes on their run: the training range and raids' escorts use spawn_fighter.
+void spawn_wave_fighter(World& w, const Rules& rules, PlaneId type, Style style, Skill skill,
+                        float x, float y, float z, float heading_deg);
 
 // A formation of `count` bombers flying `heading_deg` from (x, y) at height z, with an escort of
 // each type in `escorts`.
@@ -118,8 +127,8 @@ void update_waves(World& w, const Rules& rules, bool called = false);
 // True once the next wave can be called: the last one is still up, call_after_s after it set out.
 [[nodiscard]] bool can_call_wave(const World& w, const Rules& rules) noexcept;
 
-// Enemy wave fighters in the air and not going down: what max_alive limits (not bombers or their
-// escorts).
+// Enemy wave fighters in the air and not going down, attack planes on their run included: what
+// max_alive limits (not bombers or their escorts).
 [[nodiscard]] int enemies_alive(const World& w) noexcept;
 
 } // namespace wof

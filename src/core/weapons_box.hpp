@@ -20,9 +20,14 @@ inline constexpr int kWeaponRowH = 7;      // rows are 7 tall and 1 apart
 inline constexpr int kWeaponsMaxRows = 7;  // what fits, with the divider
 inline constexpr int kWeaponPickX = 3;     // the selected lamp (3 wide)
 inline constexpr int kWeaponNameX = 7;     // names start here, at most 5 characters
-inline constexpr int kWeaponCellX = 30;    // the readout: four cells, 7 wide
+inline constexpr int kWeaponCellX = 30;    // a heavy weapon's readout: four cells, 7 wide
 inline constexpr int kWeaponCellPitch = 8; // and 8 apart
 inline constexpr int kWeaponCells = 4;
+// A gun row's readout: a counter's five drums (kAmmoDrums), 7 wide and 8 apart like the cells,
+// starting further left to fit (a gun's name is at most four characters, so it ends at +21), and
+// ending one pixel short of the box's right edge.
+inline constexpr int kGunDrumX = 23;
+static_assert(kGunDrumX + kWeaponCellPitch * (kAmmoDrums - 1) + kWeaponRowH < kWeaponsBoxW - 1);
 inline constexpr int kWeaponDividerH = 4; // a gap, a dark line, a light line, a gap
 inline constexpr int kWeaponsMaxRounds = 16;
 

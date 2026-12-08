@@ -1,0 +1,43 @@
+#pragma once
+
+#include <SDL3/SDL.h>
+
+#include <cstddef>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace wof::game::ui {
+
+// The plain menus' drawing basics, shared by the game's slot list (game/slots_view.hpp) and the
+// launcher (src/launcher): SDL's 8 x 8 debug font, boxes and buttons, all at whole view pixels.
+
+inline constexpr float kGlyph = 8.0f; // the debug font's character size
+
+inline constexpr SDL_Color kBackground{22, 30, 40, 255};
+inline constexpr SDL_Color kPanel{28, 36, 48, 255};
+inline constexpr SDL_Color kTitle{255, 236, 170, 255};
+inline constexpr SDL_Color kText{236, 232, 200, 255};
+inline constexpr SDL_Color kDim{140, 140, 128, 255};
+inline constexpr SDL_Color kOff{84, 88, 90, 255}; // can't be chosen
+inline constexpr SDL_Color kWarn{240, 180, 90, 255};
+inline constexpr SDL_Color kBad{235, 110, 90, 255};
+inline constexpr SDL_Color kGood{140, 210, 120, 255};
+inline constexpr SDL_Color kLitFill{255, 220, 120, 60};
+
+void colour(SDL_Renderer* r, SDL_Color c);
+[[nodiscard]] float width_of(std::string_view s) noexcept;
+void text(SDL_Renderer* r, float x, float y, const std::string& s, SDL_Color c);
+// Text ending at `right`.
+void text_right(SDL_Renderer* r, float right, float y, const std::string& s, SDL_Color c);
+// Text centred across `w` from `left`, `size` view pixels to each of the font's.
+void centred(SDL_Renderer* r, float left, float w, float y, const std::string& s, SDL_Color c,
+             float size = 1.0f);
+void fill(SDL_Renderer* r, SDL_FRect box, SDL_Color c);
+void frame(SDL_Renderer* r, SDL_FRect box, SDL_Color c);
+// A button: its box, lit or not, and its label centred in it.
+void button(SDL_Renderer* r, SDL_FRect box, const std::string& label, bool lit, bool enabled);
+// Words wrapped to `chars` a line.
+[[nodiscard]] std::vector<std::string> wrap(const std::string& s, std::size_t chars);
+
+} // namespace wof::game::ui

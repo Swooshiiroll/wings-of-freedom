@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <numbers>
 #include <optional>
 #include <string>
@@ -106,9 +107,13 @@ class Painter {
     }
     [[nodiscard]] const GaugeFault& fault() const noexcept { return fault_; }
 
-    // A needle about a dial's middle: as long as its part reaches above it, two pixels wide if
-    // the part is, with a short tail.
-    void needle(std::string_view name, const ArtRect& dial, float angle) {
+    // How a needle ends: a plain line, or a small triangle (the altimeter's third needle).
+    enum class Tip : std::uint8_t { Plain, Triangle };
+
+    // A needle about a dial's middle: as long as its part reaches above it, with a short tail. A
+    // plain one is two pixels wide if its part is; a Triangle one is a 1 px line with a 3 px
+    // triangle at its tip, however wide its part (which shows the triangle).
+    void needle(std::string_view name, const ArtRect& dial, float angle, Tip end = Tip::Plain) {
         const ArtRect* r = l_.find(name);
         if (r == nullptr || fault_.blank) {
             return;
@@ -116,7 +121,7 @@ class Painter {
         const float length = dial.cy() - static_cast<float>(r->y);
         if (slump_) {
             angle = *slump_;
-            *slump_ -= 65.0f; // a second needle hangs apart from the first
+            *slump_ -= 65.0f; // the next needle hangs apart from this one
         } else {
             angle += fault_.jitter_deg + wag_deg_ + arc_deg(quiver_px_, length);
         }
@@ -124,7 +129,16 @@ class Painter {
         const Point tip = polar(dial, angle, length);
         const Point tail = polar(dial, angle + 180.0f, length * 0.2f);
         c_.line(tail.x, tail.y, tip.x, tip.y, colour);
-        if (r->w >= 2) {
+        if (end == Tip::Triangle) {
+            // Its base a pixel in from the tip, a pixel to either side.
+            const Point base = polar(dial, angle, length - 1.0f);
+            const float a = angle * std::numbers::pi_v<float> / 180.0f;
+            const Point left{base.x - std::cos(a), base.y - std::sin(a)};
+            const Point right{base.x + std::cos(a), base.y + std::sin(a)};
+            c_.line(left.x, left.y, right.x, right.y, colour);
+            c_.line(left.x, left.y, tip.x, tip.y, colour);
+            c_.line(right.x, right.y, tip.x, tip.y, colour);
+        } else if (r->w >= 2) {
             const Point side = polar(dial, angle + 90.0f, 1.0f);
             c_.line(side.x, side.y, tip.x, tip.y, colour);
         }

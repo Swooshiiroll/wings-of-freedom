@@ -88,9 +88,35 @@ TEST_CASE("An old tuning file's stand-in keys are reported, and the rest still l
 
 TEST_CASE("The file says its format; files from before real planes are format 1") {
     const std::string text = to_tuning(Tuning{});
-    CHECK(text.find("format = 28\n") != std::string::npos);
+    CHECK(text.find("format = 40\n") != std::string::npos);
+    // Crash sites B (#238): the wreck's fire, charring and smoke.
+    CHECK(text.find("look.wreck_fire_s = 120\n") != std::string::npos);
+    CHECK(text.find("look.wreck_dying_s = 30\n") != std::string::npos);
+    CHECK(text.find("look.wreck_smoke_s = 300\n") != std::string::npos);
+    CHECK(text.find("look.wreck_smoke_late_share = 0.5\n") != std::string::npos);
+    CHECK(text.find("look.wreck_smoke_lower_s = 10\n") != std::string::npos);
+    // Crash sites (#237): wrecks stay, at most look.wreck_max; the scorch disc has gone.
+    CHECK(text.find("look.wreck_max = 30\n") != std::string::npos);
+    CHECK(text.find("look.wreck_steep_deg = 50\n") != std::string::npos);
+    CHECK(text.find("look.wreck_shallow_deg = 20\n") != std::string::npos);
+    CHECK(text.find("look.scorch_fade_s") == std::string::npos);
+    // The fits' prices by their gain (#267).
+    CHECK(text.find("price.gain_engine = 0.1\n") != std::string::npos);
+    CHECK(text.find("price.gain_bombs_lb = 500\n") != std::string::npos);
+    CHECK(text.find("price.fit_floor = 0.25\n") != std::string::npos);
+    // The new calibres' keys read their own calibre (#265).
+    CHECK(text.find("calibre.cannon30l.speed_u_s = 356\n") != std::string::npos);
+    CHECK(text.find("calibre.cannon57.damage = 23\n") != std::string::npos);
+    CHECK(text.find("calibre.cannon30.life_s = 1\n") != std::string::npos);
+    CHECK(text.find("price.step_growth = 1.3\n") != std::string::npos);
     CHECK(text.find("look.bomb_px = 8\n") != std::string::npos);
     CHECK(text.find("look.crater_max = 60\n") != std::string::npos);
+    CHECK(text.find("ai.avoid_s = 1.5\n") != std::string::npos);
+    CHECK(text.find("ai.avoid_u = 60\n") != std::string::npos);
+    CHECK(text.find("ai.avoid_first_frac = 0.5\n") != std::string::npos);
+    CHECK(text.find("ai.avoid_best_frac = 1\n") != std::string::npos);
+    CHECK(text.find("ai.avoid_step_frac = 0.1\n") != std::string::npos);
+    CHECK(text.find("ai.escape_pitch_deg = 30\n") != std::string::npos);
     CHECK(text.find("look.fuel_blink_slow_hz = 1\n") != std::string::npos);
     CHECK(text.find("look.fuel_blink_fast_hz = 6\n") != std::string::npos);
     CHECK(text.find("look.wag_quiver_px = 1.5\n") != std::string::npos);
@@ -101,7 +127,7 @@ TEST_CASE("The file says its format; files from before real planes are format 1"
     CHECK(text.find("damage.fall_wing_roll_deg_s = 120\n") != std::string::npos);
     CHECK(text.find("damage.fall_tail_yaw_deg_s = 60\n") != std::string::npos);
     CHECK(text.find("damage.fall_engine_pitch_deg") == std::string::npos);
-    CHECK(text.find("upgrade.engine_speed = 1.1\n") != std::string::npos);
+    CHECK(text.find("upgrade.engine_speed") == std::string::npos); // the fits set it (#267)
     CHECK(text.find("upgrade.ammo_step = 0.5\n") != std::string::npos);
     CHECK(text.find("base.closed_s = 120\n") != std::string::npos);
     CHECK(text.find("score.tier_untouched = 0.5\n") != std::string::npos);
@@ -133,6 +159,12 @@ TEST_CASE("The file says its format; files from before real planes are format 1"
     CHECK(22 < kTuningFormat); // and pre.58's (no Maneuver roll)
     CHECK(26 < kTuningFormat); // and the 3 x 2 px bomb's (look.bomb_px)
     CHECK(27 < kTuningFormat); // and the scorch-disc bomb craters' (look.crater_max)
+    CHECK(31 < kTuningFormat); // and format 31's (the shorter collision look-ahead)
+    CHECK(33 < kTuningFormat); // and format 33's (the 30,000 ft ceiling)
+    CHECK(35 < kTuningFormat); // and the calibres' (format 35, before the 65,000 ft ceiling)
+    CHECK(36 < kTuningFormat); // and the 65,000 ft ceiling's (format 36, with the flat engine step)
+    CHECK(38 < kTuningFormat); // and the scorch-disc crashes' (look.scorch_fade_s, until format 39)
+    CHECK(39 < kTuningFormat); // and crash sites A's, before the wrecks burned (look.wreck_fire_s)
     CHECK(text.find("flight.level_power = ") != std::string::npos);
     CHECK(text.find("damage.enemy_engine_share = 0.625\n") != std::string::npos);
     CHECK(text.find("hit.behind.tail = 25\n") != std::string::npos);
@@ -151,7 +183,9 @@ TEST_CASE("Each plane's own flight numbers aren't in the file: they come from it
         CAPTURE(gone);
         CHECK(text.find(gone) == std::string::npos);
     }
-    CHECK(text.find("flight.ceiling_u = 600\n") != std::string::npos);
+    CHECK(text.find("flight.ceiling_u = 1300\n") != std::string::npos);
+    CHECK(text.find("flight.climb_fade_from = 0.8\n") != std::string::npos);
+    CHECK(text.find("look.zoom_height_u = 600\n") != std::string::npos);
 }
 
 TEST_CASE("A bomb's drawn size is tuned in look.bomb_px, kept within 3 to 24 pixels") {
@@ -164,6 +198,72 @@ TEST_CASE("A bomb's drawn size is tuned in look.bomb_px, kept within 3 to 24 pix
     CHECK_FALSE(from_tuning("look.bomb_px = 100\n", t, errors));
     CHECK(t.look.bomb_px <= 24.0f);
     CHECK_FALSE(errors.empty());
+}
+
+TEST_CASE("Crash sites: look.wreck_max and the looks' split, the shallow kept below the steep") {
+    Tuning t;
+    // The defaults are the wrecks' own (core/wreck.hpp, core/wreck_site.hpp).
+    CHECK(t.look.wreck_max == doctest::Approx(static_cast<float>(kWreckMax)));
+    CHECK(t.look.wreck_max == doctest::Approx(30.0f));
+    CHECK(t.look.wreck_steep_deg == doctest::Approx(kWreckSteepDeg));
+    CHECK(t.look.wreck_shallow_deg == doctest::Approx(kWreckShallowDeg));
+    std::string errors;
+    CHECK(
+        from_tuning("look.wreck_max = 50\nlook.wreck_steep_deg = 60\nlook.wreck_shallow_deg = 30\n",
+                    t, errors));
+    CHECK(t.look.wreck_max == doctest::Approx(50.0f));
+    CHECK(t.look.wreck_steep_deg == doctest::Approx(60.0f));
+    CHECK(t.look.wreck_shallow_deg == doctest::Approx(30.0f));
+    // Out of range: clamped.
+    errors.clear();
+    CHECK_FALSE(from_tuning("look.wreck_max = 0\nlook.wreck_steep_deg = 95\n", t, errors));
+    CHECK(t.look.wreck_max >= 1.0f);
+    CHECK(t.look.wreck_steep_deg <= 89.0f);
+    // A shallow split at or past the steep one leaves no torn-up wrecks: it's put just below.
+    errors.clear();
+    CHECK_FALSE(from_tuning("look.wreck_steep_deg = 30\nlook.wreck_shallow_deg = 40\n", t, errors));
+    CHECK(t.look.wreck_shallow_deg < t.look.wreck_steep_deg);
+    CHECK(t.look.wreck_shallow_deg == doctest::Approx(29.0f));
+    CHECK(errors.find("look: adjusted wreck_shallow_deg") != std::string::npos);
+}
+
+TEST_CASE("Crash sites: the fire's and smoke's timings, the dying down kept within the burn") {
+    Tuning t;
+    // The defaults are core/wreck_fx.hpp's start values.
+    CHECK(t.look.wreck_fx == WreckFxParams{});
+    CHECK(t.look.wreck_fx.fire_s == doctest::Approx(120.0f));
+    CHECK(t.look.wreck_fx.dying_s == doctest::Approx(30.0f));
+    CHECK(t.look.wreck_fx.smoke_s == doctest::Approx(300.0f));
+    CHECK(t.look.wreck_fx.smoke_late_share == doctest::Approx(0.5f));
+    CHECK(t.look.wreck_fx.smoke_lower_s == doctest::Approx(10.0f));
+    std::string errors;
+    CHECK(from_tuning("look.wreck_fire_s = 90\nlook.wreck_dying_s = 20\nlook.wreck_smoke_s = 240\n"
+                      "look.wreck_smoke_late_share = 0.4\nlook.wreck_smoke_lower_s = 15\n",
+                      t, errors));
+    CHECK(t.look.wreck_fx.fire_s == doctest::Approx(90.0f));
+    CHECK(t.look.wreck_fx.dying_s == doctest::Approx(20.0f));
+    CHECK(t.look.wreck_fx.smoke_s == doctest::Approx(240.0f));
+    CHECK(t.look.wreck_fx.smoke_late_share == doctest::Approx(0.4f));
+    CHECK(t.look.wreck_fx.smoke_lower_s == doctest::Approx(15.0f));
+    // And they round-trip through the file.
+    Tuning back;
+    errors.clear();
+    CHECK(from_tuning(to_tuning(t), back, errors));
+    CHECK(back.look.wreck_fx == t.look.wreck_fx);
+    // Out of range: clamped.
+    errors.clear();
+    CHECK_FALSE(from_tuning("look.wreck_fire_s = 1\nlook.wreck_smoke_s = 99999\n"
+                            "look.wreck_smoke_late_share = 0\nlook.wreck_smoke_lower_s = 0\n",
+                            t, errors));
+    CHECK(t.look.wreck_fx.fire_s >= 10.0f);
+    CHECK(t.look.wreck_fx.smoke_s <= 1800.0f);
+    CHECK(t.look.wreck_fx.smoke_late_share >= 0.1f);
+    CHECK(t.look.wreck_fx.smoke_lower_s >= 0.5f);
+    // Dying down for longer than it burns: kept to the burn.
+    errors.clear();
+    CHECK_FALSE(from_tuning("look.wreck_fire_s = 60\nlook.wreck_dying_s = 80\n", t, errors));
+    CHECK(t.look.wreck_fx.dying_s == doctest::Approx(60.0f));
+    CHECK(errors.find("look: adjusted wreck_dying_s") != std::string::npos);
 }
 
 TEST_CASE("How many craters a sortie keeps is look.crater_max, from 1 to 500") {

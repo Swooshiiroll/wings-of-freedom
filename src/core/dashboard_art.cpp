@@ -153,6 +153,8 @@ void dials(const PanelState& s, Painter& p) {
     const AltimeterAngles heights = altimeter_angles(s.height_u, units);
     face(p, "altimeter", units);
     p.use(s, Gauge::Altimeter, 205.0f);
+    // A three-pointer: the small third needle (tens of thousands) under the other two.
+    p.needle("altimeter_needle_third", alt, heights.ten_thousands, Painter::Tip::Triangle);
     p.needle("altimeter_needle_short", alt, heights.thousands);
     p.needle("altimeter_needle_long", alt, heights.hundreds);
     p.image("altimeter_hub");
@@ -302,10 +304,10 @@ void weapons(const PanelState& s, Painter& p) {
         const int top = box.y + row.top;
         c.text(box.x + kWeaponNameX, top + 1, row.name, label);
         if (row.kind == RowKind::Gun) {
-            const std::string digits =
-                std::to_string(10000 + std::clamp(row.rounds, 0, 9999)).substr(1);
-            for (int cell = 0; cell < kWeaponCells; ++cell) {
-                const int x = box.x + kWeaponCellX + kWeaponCellPitch * cell;
+            // A cracked counter's frozen drums are already in its rounds (CockpitDamage).
+            const std::string digits = ammo_digits(row.rounds);
+            for (int cell = 0; cell < kAmmoDrums; ++cell) {
+                const int x = box.x + kGunDrumX + kWeaponCellPitch * cell;
                 c.fill({x, top, kWeaponRowH, kWeaponRowH}, drum);
                 c.text(x + 2, top + 1, digits.substr(static_cast<std::size_t>(cell), 1),
                        row.rounds > 0 ? kInk : kWarn);
@@ -406,13 +408,18 @@ void damage_diagram(const PanelState& s, Painter& p) {
     const float across = reach > 16.0f ? reach * 2.4f : 28.0f;
     const float scale = static_cast<float>(std::min(box.w, box.h) - 8) / across;
     const std::vector<WireLine> lines = top_wireframe(model);
+    // What a line shows: its part's health, or gone with what it hangs from (a twin's engine with
+    // its lost wing, drawn as the wing is).
+    const auto shown = [&](const WireLine& w) {
+        return w.mount != Part::Fuselage && health(w.mount) <= 0.0f ? 0.0f : health(w.part);
+    };
     // The parts that are gone (grey) or those still there.
     const auto draw_lines = [&](bool gone) {
         for (const WireLine& w : lines) {
-            if (w.part != Part::Cockpit && (health(w.part) <= 0.0f) == gone) {
+            if (w.part != Part::Cockpit && (shown(w) <= 0.0f) == gone) {
                 p.canvas().line(box.cx() + w.x0 * scale, box.cy() - w.y0 * scale,
                                 box.cx() + w.x1 * scale, box.cy() - w.y1 * scale,
-                                damage_tint(health(w.part)));
+                                damage_tint(shown(w)));
             }
         }
     };

@@ -1,6 +1,7 @@
 # Unit tests: core library only, so they run headless (no window, no GPU) locally and on CI.
 add_executable(wof_tests
   test_main.cpp
+  test_app_icon.cpp
   test_secret.cpp
   test_jet_panel.cpp
   test_layout.cpp
@@ -13,6 +14,7 @@ add_executable(wof_tests
   test_bombers.cpp
   test_burn.cpp
   test_planes.cpp
+  test_roster.cpp
   test_camera.cpp
   test_cockpit_damage.cpp
   test_crater.cpp
@@ -23,6 +25,18 @@ add_executable(wof_tests
   test_fighter.cpp
   test_fire.cpp
   test_front.cpp
+  test_fit_data.cpp
+  test_json.cpp
+  test_launcher_splash.cpp
+  test_launcher_state.cpp
+  test_launcher_ui.cpp
+  test_notes_text.cpp
+  test_releases.cpp
+  test_self_update.cpp
+  test_slot_list.cpp
+  test_slots.cpp
+  test_version.cpp
+  test_fitting.cpp
   test_flak.cpp
   test_fixed_step.cpp
   test_flight.cpp
@@ -39,7 +53,10 @@ add_executable(wof_tests
   test_waves.cpp
   test_weapons.cpp
   test_weapons_box.cpp
-  test_world.cpp)
+  test_world.cpp
+  test_wreck.cpp
+  test_wreck_fx.cpp
+  test_wreck_site.cpp)
 target_compile_definitions(wof_tests PRIVATE WOF_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets")
 target_link_libraries(wof_tests PRIVATE wof_core doctest::doctest wof_warnings)
 add_test(NAME core COMMAND wof_tests)

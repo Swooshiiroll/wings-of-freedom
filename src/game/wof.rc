@@ -1,0 +1,3 @@
+// The Windows .exe's icon (#249), drawn by tools/icon/make.ps1. It's the first icon group, which
+// Explorer shows for the file and SDL gives its windows.
+IDI_APP ICON "../../assets/icon/wings-of-freedom.ico"

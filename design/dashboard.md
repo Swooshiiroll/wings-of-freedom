@@ -13,6 +13,7 @@ Every era of aircraft gets its own panel style and its own set of instruments (o
 |---|---|---|
 | US | olive drab, brass-rimmed black dials | mph, feet, thousands of ft/min |
 | Germany | the same art with German dial numbers; the rifle guns labelled 7.9 | km/h, metres, m/s |
+| UK (#250) | the same art as the US; the rifle guns labelled .303 | mph, feet, thousands of ft/min |
 
 A plane's gauges always read its nation's units. The **Units** setting only changes the enemy
 arrows, wave banners and other text: **Nation** (default), **Imperial** or **Metric**.
@@ -24,8 +25,8 @@ per world pixel, in the owner's layout. One design for both nations, whose Germa
 are separate parts.
 
 ```
- [clock]   STL  ENG  FUEL   [ .30   0500 ]                       (climb) (pitch)  [        ]
-           EDGE DWN  BLST  [ .50   0200 ]  (AIRSPD)(TARGET)(ALTIM)                [ damage ]
+ [clock]   STL  ENG  FUEL   [ .30  00500 ]                       (climb) (pitch)  [        ]
+           EDGE DWN  BLST  [ .50  00200 ]  (AIRSPD)(TARGET)(ALTIM)                [ damage ]
  [compass]  (oil)  (fuel)  [ |100LB ## ]       (rpm)           (turnbank)     [  PILOT ]
  [____________________________________ message strip ___________________________________]
 ```
@@ -50,7 +51,7 @@ are separate parts.
 | Instrument | Shows |
 |---|---|
 | Airspeed | 0-600 mph, or 0-1,000 km/h. A red arc up to the stall speed and amber for the 10 mph above it; both move up in turns |
-| Altimeter | long needle: hundreds (once round per 1,000); short needle: thousands (once round at 30,000 ft or 10,000 m) |
+| Altimeter | a three-pointer (owner, 2026-12-05, #259): long needle hundreds (once round per 1,000), short needle thousands (once round per 10,000), a small third needle tens of thousands (once round per 100,000), thin with a triangle tip; feet, or metres in metric. The metric face already read 0-9; the imperial face, a 0-30 dial in thousands of feet, is redrawn 0-9 like it (owner, 2026-12-05: "Agent redraws it 0-9"; `tools/dashboard-art/altimeter.ps1`, a layer to add to the PSD before its next reconvert). (Until #259 the short needle went once round at 30,000 ft or 10,000 m, so above that height it started round again.) |
 | Compass | a card turning under the top mark: north (the enemy), south (home) |
 | Turn-and-bank | needle: turn rate (full at 120°/s); ball: centred, thrown off in a stall or a spin |
 | Climb | what the altimeter is doing (owner). Zero at 9 o'clock; tight near zero, wide at the ends, where it stops (160,000 ft/min or 800 m/s), as dives are very fast |
@@ -75,9 +76,13 @@ bottom and right). Everything sits on a pixel grid, from the box's corner; the p
   divider the spare odd pixel is below it). The heavy weapons so far are bombs; rockets and
   missiles will be more rows.
 - **Columns:** the selected lamp at +3 to +5, the name from +7 (at most five characters, label
-  colour), and the readout from +30 to +60 in four cells 7 wide at +30, +38, +46 and +54.
-- **A gun row:** its calibre (`.30`, `7.9`, `20mm`) and four 7 x 7 drums, each digit centred (+2
-  across, +1 down); the digits as before, in the warning colour at zero.
+  colour), and a heavy weapon's readout from +30 to +60 in four cells 7 wide at +30, +38, +46 and
+  +54.
+- **A gun row:** its calibre (`.30`, `7.9`, `20mm`: at most four characters, so it ends at +21)
+  and five 7 x 7 drums, up to 99,999 rounds like the counters they replace (owner, 2026-12-05: the
+  Beaufighter's .303s carry 12,000), at +23, +31, +39, +47 and +55, ending at +61, one pixel in
+  from the rim (owner, 2026-12-08: five drums in the box). Each digit is centred (+2 across, +1
+  down); the digits as before, in the warning colour at zero.
 - **A heavy row:** its name is the weapon's weight in the plane's own nation's units, to the
   nearest whole number (`116LB`, `100LB`, `10KG`, `50KG`; the Units setting does not change it, like
   the gauges). The **selected lamp** is a 3 x 7 upright bar (cut corners, a 1 px glass column, a
@@ -85,7 +90,7 @@ bottom and right). Everything sits on a pixel grid, from the box's corner; the p
   to 4 rounds a 7 x 7 physical lamp in each cell (the status lamps' look: cut corners, brass rim,
   3 x 3 glass and a glint, dull when the round is gone); for 5 to 8 a single line of 3 x 3 lamps,
   4 px apart (two to a cell); for 9 to 16 two lines, the top one with half the rounds (rounded
-  up). A used-up weapon keeps its row, its drums at 0000 in the warning colour or its lamps all
+  up). A used-up weapon keeps its row, its drums at 00000 in the warning colour or its lamps all
   dull.
 - **Damage:** the guns' counters and the heavy weapons' lamps still crack separately, each crack
   covering its own part of the box: above the divider (the middle of the box with no heavy
@@ -213,11 +218,15 @@ star-shaped impacts, angular shards, jagged torn metal.
   50% damage (owner, 2026-11-30). The pre-war gauges, compass card and clock are physical dials
   and never go black (owner, 2026-12-02: they used to cut out from level 2). The heavy-weapon lamps blink
   instead, from the first level, and the jet's glass screens cut out from the second. A cracked
-  **ammunition counter** freezes some of its four drums rather than blinking as a whole (owner,
+  **ammunition counter** freezes some of its five drums rather than blinking as a whole (owner,
   2026-12-02: "some numbers stay fixed on the number it was at before it was damaged and never
   change"): when it cracks, one drum, picked at random each run, sticks on the digit it showed
   and never changes again until you're mended; a worse crack freezes a second and a third, never
-  all four, and the others keep counting. Whole gauges always read true.
+  all five, and the others keep counting. **Only a drum showing a digit freezes** (owner,
+  2026-12-05), never one showing a leading zero (under 10,000 rounds the first drum, under 1,000
+  the first two, and so on; a count of 0 shows one digit), so every crack visibly sticks a
+  number; a count with fewer such drums than the crack wants freezes all it has. Each calibre's
+  counter picks from its own count's drums. Whole gauges always read true.
 - The targeting dial can crack too. The brackets and auto-targeting carry on as before.
 - A new run, and a mend (training's F7), clear the marks.
 
