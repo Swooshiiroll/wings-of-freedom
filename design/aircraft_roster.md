@@ -127,7 +127,7 @@ first page is five planes, its last two).
 - **Training's enemy nation:** a new **Their nation** row (owner, 2026-12-04), shown only to a
   German pilot once the UK is in: the US, the UK or Mixed. Flying a US or UK plane it is always
   Germany. (Today the enemy is simply the other nation from your plane: `training.md`.)
-- **Training's bombers** (owner, 2026-12-04): a **Their bomber** row, like the fighters': **Mixed**
+- **Training's bombers** (owner, 2026-12-04; hidden while bombers are out, #283): a **Their bomber** row, like the fighters': **Mixed**
   (default) or any of that nation's bombers by name. (Today skill picks the early or the later
   type.)
 

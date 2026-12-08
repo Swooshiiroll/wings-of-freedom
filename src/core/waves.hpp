@@ -19,7 +19,8 @@ struct Rules;
 // them (the Ju 87D) makes for your base until provoked, and counts as a bomber reaching it
 // (design/flight.md, Enemy attack planes). Every raid_every-th
 // wave also brings a formation of bombers for your base, with escorts from the second; neither
-// counts toward max_alive (design/flight.md, Bombers).
+// counts toward max_alive (design/flight.md, Bombers). While bombers are out (kBombersInGame,
+// #283), that wave brings as many extra fighters instead, under max_alive.
 
 // The waves' numbers (tuning.txt `wave.*`), all (start) values.
 struct WaveParams {
@@ -32,12 +33,12 @@ struct WaveParams {
     float out_u = 6000.0f;         // how far from the player fighters appear (about a minute)
     float edge_inset_u = 300.0f;   // how far inside the north edge raids come in
     int tier_every = 3;            // the enemy moves a stage up its line every this many waves
-    int raid_every = 3;            // a bomber raid every this many waves (0: none)
-    int raid_later = 9;            // the later bombers raid from this wave
-    float raid_low_u = 160.0f;     // raids fly from this height (8,000 ft) up to the plane's top
-    float raid_x_u = 3000.0f;      // and come in within this of your base's line
-    float raid_spacing_u = 80.0f;  // across, between the bombers of a formation
-    float raid_back_u = 50.0f;     // and back
+    int raid_every = 3; // a bomber raid every this many waves (0: none); its extra fighters (#283)
+    int raid_later = 9; // the later bombers raid from this wave
+    float raid_low_u = 160.0f;    // raids fly from this height (8,000 ft) up to the plane's top
+    float raid_x_u = 3000.0f;     // and come in within this of your base's line
+    float raid_spacing_u = 80.0f; // across, between the bombers of a formation
+    float raid_back_u = 50.0f;    // and back
 
     friend constexpr bool operator==(const WaveParams&, const WaveParams&) = default;
 };
@@ -74,6 +75,12 @@ struct TierSpan {
 // 1 + n/2 fighters, rounded down.
 [[nodiscard]] constexpr int wave_size(int n) noexcept {
     return 1 + n / 2;
+}
+
+// The fighters wave n brings: wave_size, and while bombers are out of the game (kBombersInGame,
+// #283), as many more as its raid would have had bombers (2, 3, then 5), under max_alive like any.
+[[nodiscard]] constexpr int wave_fighters(int n, int raid_every) noexcept {
+    return wave_size(n) + (kBombersInGame ? 0 : raid_size(n, raid_every));
 }
 
 // Where the waves are up to.
@@ -128,7 +135,8 @@ void update_waves(World& w, const Rules& rules, bool called = false);
 [[nodiscard]] bool can_call_wave(const World& w, const Rules& rules) noexcept;
 
 // Enemy wave fighters in the air and not going down, attack planes on their run included: what
-// max_alive limits (not bombers or their escorts).
+// max_alive limits (not bombers or their escorts; a raid wave's extra fighters while bombers are
+// out, #283, are counted).
 [[nodiscard]] int enemies_alive(const World& w) noexcept;
 
 } // namespace wof

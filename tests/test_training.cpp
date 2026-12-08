@@ -74,8 +74,8 @@ TEST_CASE("Each choice shapes the range") {
     Range range;
     const World w = on_range(r, s, range);
     CHECK(count(w, Duty::Hunt) == 3);
-    CHECK(count(w, Duty::Bomb) == 3);
-    CHECK(count(w, Duty::Escort) == 1);
+    CHECK(count(w, Duty::Bomb) == (kBombersInGame ? 3 : 0)); // bombers are out for now (#283)
+    CHECK(count(w, Duty::Escort) == (kBombersInGame ? 1 : 0));
     const Body& me = w.bodies[0];
     for (const Pilot& p : w.pilots) {
         const Body& b = w.bodies[static_cast<std::size_t>(p.body)];

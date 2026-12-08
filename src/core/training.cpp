@@ -184,6 +184,9 @@ std::vector<PlaneId> range_fighters(const RangeSetup& s, Nation home) {
 }
 
 std::vector<PlaneId> range_bombers(const RangeSetup& s, Nation home) {
+    if (!kBombersInGame) {
+        return {}; // bombers are out for now (#283): training offers none
+    }
     return offered_by(s, home, [](Nation n) { return bomber_line(n); });
 }
 
@@ -263,7 +266,7 @@ void range_tick(Range& range, World& w, const Rules& rules, const RangeSetup& s,
         return;
     }
     // Enemies, and the time the lot up now takes.
-    if (s.fighters > 0 || s.bombers > 0) {
+    if (s.fighters > 0 || (kBombersInGame && s.bombers > 0)) {
         if (wave_up(w)) {
             st.group_s += kTickSeconds;
             range.enemy_wait_s = kRangeReturnS;

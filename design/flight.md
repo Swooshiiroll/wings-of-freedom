@@ -526,6 +526,13 @@ then flak.
 
 ### Bombers
 
+**Out of the game for now** (owner, 2026-12-07, #283): the fighters are squared first, and bombers
+return with #248. Their code, models and data stay behind one switch (`kBombersInGame`). Meanwhile
+every wave that would bring a raid brings as many extra fighters as the raid would have had bombers
+(2, 3, then 5), under `wave.max_alive` like any fighter, and there are no raid escorts. The attack
+planes (Ju 87D, Fw 190F-8, Typhoon Ib) still count as bombers through. What follows is how bombers
+fly when they're back.
+
 Two a nation, with their real stats (`planes.md`). The early ones fly the first raids so the early
 fighters can catch them (owner, 2026-11-27).
 
@@ -619,7 +626,8 @@ The enemy nation's real guns (`planes.md`; owner, 2026-11-27).
 - Bomber raids still come in at the north edge, so an un-met raid takes several minutes to reach
   your base.
 - **Wave n** brings **1 + n/2 fighters** (rounded down). Every 3rd wave adds a bomber formation
-  (above), outside the 6 at most.
+  (above), outside the 6 at most. While bombers are out (#283), that wave brings as many more
+  fighters instead (2, 3, then 5), inside the 6.
 - The fighters **grow up the enemy's aircraft tree**: step 1 in waves 1-4, mixed with step 2 in
   5-8, steps 2 and 3 in 9-12, step 3 from wave 13 (`aircraft_tree.md`).
 - Fighters arrive **within about 3,000 ft of your height** (owner, 2026-11-27). At most **6** are in

@@ -27,12 +27,15 @@ remembered in `settings.txt` (`training.*`).
 | Their style | Mixed, turn-fighter, dive-and-climb, head-on |
 | Their skill | Rookie, regular, veteran, ace (pilots of waves 1, 4, 7, 12) |
 | They shoot | On, off |
-| Bombers | Off, or a formation of 1 to 5; escorts off or on |
-| Their bomber | Mixed, or any of the enemy's bombers by name |
+| Bombers | Off, or a formation of 1 to 5; escorts off or on (hidden for now, #283) |
+| Their bomber | Mixed, or any of the enemy's bombers by name (hidden for now, #283) |
 | Flak | Off, machine guns, cannon, heavy |
 | Drones, ground targets | On, on |
 | Damage | **Off** (can't be hurt), on |
 | Supplies | **Unlimited** ammunition, bombs and fuel, or real |
+
+The two bomber rows and the escorts are hidden while bombers are out of the game (#283), and a saved
+setting brings none; they come back with the bombers (#248).
 
 - **Start:** as a mission (south edge, 8,000 ft, heading north).
 - **Enemies** appear about **2,000 u ahead** of you (about 10 s), fighters coming at you, bombers

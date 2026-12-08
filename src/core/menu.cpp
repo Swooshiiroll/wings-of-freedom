@@ -58,6 +58,10 @@ void refresh_foes(Menu& m, const Settings& s) noexcept {
     if (m.preflight && item <= kTrainUpgrades) {
         return false; // your plane and its upgrades were picked on the plane screen
     }
+    if (!kBombersInGame &&
+        (item == kTrainBombers || item == kTrainBomberPlane || item == kTrainEscorts)) {
+        return false; // bombers are out for now (#283)
+    }
     return item != kTrainEnemyNation || m.foe_choice;
 }
 
@@ -88,7 +92,9 @@ void refresh_foes(Menu& m, const Settings& s) noexcept {
         r.enemy_nation = stepped(values, r.enemy_nation, dir);
         // Their planes stay chosen only if the nation chosen has them.
         r.fighter_plane = range_choice(r.fighter_plane, range_fighters(r, m.home));
-        r.bomber_plane = range_choice(r.bomber_plane, range_bombers(r, m.home));
+        if (kBombersInGame) { // while they're out (#283), a saved bomber choice is kept as it is
+            r.bomber_plane = range_choice(r.bomber_plane, range_bombers(r, m.home));
+        }
         return true;
     }
     case kTrainFighterPlane: {
@@ -386,7 +392,8 @@ namespace {
     case MenuPage::Pause:
         return training ? 7 : static_cast<int>(kPauseRows);
     case MenuPage::Training:
-        return static_cast<int>(kTrainRows) - (preflight ? 2 : 0) - (foe_choice ? 0 : 1);
+        return static_cast<int>(kTrainRows) - (preflight ? 2 : 0) - (foe_choice ? 0 : 1) -
+               (kBombersInGame ? 0 : 3); // the bomber rows, out for now (#283)
     case MenuPage::Options:
         return kOptionsRows;
     case MenuPage::Controls:
