@@ -373,15 +373,15 @@ charged.
 | Plane | Step | Guns | Cost |
 |---|---|---|---|
 | p26a | 1 | Rifle 1000 500 -1; Heavy 600 200 1 | |
-| he51b | 1 | Rifle 1000 500 ±1; Rifle 1000 500 0 | |
+| he51b | 1 | Rifle 1000 500 ±0.4; Rifle 1000 500 0 | |
 | p12e | 1 | Rifle 1000 600 -0.35; Heavy 600 200 0.35 | |
-| ar65 | 1 | Rifle 1000 500 ±1; Rifle 1000 500 0 | |
+| ar65 | 1 | Rifle 1000 500 ±0.5; Rifle 1000 500 0 | |
 | p36a | 1 | Rifle 1000 500 -0.4; Heavy 600 200 0.4; Rifle 1000 500 ±4 | |
 | p36a | 2 | Rifle 1000 500 -0.4; Heavy 600 200 0.4; Rifle 2000 1000 ±4 x2 | |
 | p36a | 3 | Heavy 1200 400 0 x2; Rifle 2000 1000 ±4 x2 | |
 | p36a | 4 | Rifle 1000 500 -0.4; Heavy 600 200 0.4; Cannon23 400 60 ±4 | speed 0.847 |
-| bf109b | 1 | Rifle 1000 500 ±1; Rifle 1000 500 0 | |
-| bf109b | 2 | Rifle 1000 500 ±1; Rifle 1000 420 ±4 | |
+| bf109b | 1 | Rifle 1000 500 ±0.27; Rifle 1000 500 0 | |
+| bf109b | 2 | Rifle 1000 500 ±0.27; Rifle 1000 420 ±4 | |
 | bf109b | 3 | Rifle 3000 1500 0 x3; Rifle 1000 420 ±4 | |
 | fury1 | 1 | Rifle 850 600 ±0.5; Rifle 1000 500 ±4 | |
 | gauntlet2 | 1 | Rifle 850 600 ±1; Rifle 1600 194 ±4 x2 | |

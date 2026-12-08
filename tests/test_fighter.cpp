@@ -253,8 +253,9 @@ TEST_CASE("The He 51 is a biplane: each side's upper and lower wings are one par
             }
         }
     }
-    CHECK(left == 3); // upper, lower and the strut between
-    CHECK(right == 3);
+    // Upper and lower wings with their tips, and the N strut's two legs (#184).
+    CHECK(left >= 5);
+    CHECK(right == left);
     CHECK(top - bottom > 4.0f);
     // Losing the left wing takes both its wings off.
     const auto lw = [](const Block& b) { return b.part == Part::LeftWing; };
@@ -1439,6 +1440,146 @@ TEST_CASE("Hits on Germany's fighters of 1939-42 follow their models, and their 
             for (const Stretch& c : body.cockpit) {
                 CHECK(e.back > c.front);
             }
+        }
+    }
+}
+
+namespace {
+// The redone pre-war German fighters (#184, #186, #188; design/planes/he51b.md, ar65.md,
+// bf109b.md), built in the period colours the owner picked (2026-12-08).
+constexpr std::array<ModelId, 3> kRedoneGerman{ModelId::He51, ModelId::Ar65, ModelId::Bf109};
+constexpr Rgb8 kRlm02Grey{118, 128, 104};
+constexpr Rgb8 kRlm70Green{40, 50, 38};
+constexpr Rgb8 kRlm71Green{76, 86, 62};
+constexpr Rgb8 kRlm65Blue{146, 172, 196};
+} // namespace
+
+TEST_CASE("The redone He 51B, Ar 65E and Bf 109B are their real size at 1.3 ft per u, their old "
+          "origins kept") {
+    struct Real {
+        ModelId id;
+        float span_m;
+        float length_m;
+        float height_u; // level, as their references: the biplanes wheels to the top, the Bf 109B
+                        // in flight with the gear up
+        float nose;     // the spinner's tip, where the old model's mid-length puts it
+    };
+    constexpr float kMetresPerU = 1.3f * 0.3048f;
+    for (const Real& real : {Real{ModelId::He51, 11.0f, 8.4f, 8.62f, 10.5f},
+                             Real{ModelId::Ar65, 11.2f, 8.4f, 9.2f, 9.95f},
+                             Real{ModelId::Bf109, 9.87f, 8.55f, 5.15f, 10.69f}}) {
+        CAPTURE(static_cast<int>(real.id));
+        const Reach r = reach_of(plane_model(real.id));
+        CHECK(r.span * 2.0f * kMetresPerU == doctest::Approx(real.span_m).epsilon(0.01));
+        CHECK((r.nose - r.tail) * kMetresPerU == doctest::Approx(real.length_m).epsilon(0.01));
+        CHECK(r.top - r.bottom == doctest::Approx(real.height_u).epsilon(0.03));
+        CHECK(r.nose == doctest::Approx(real.nose).epsilon(0.01));
+        CHECK(model_cells(real.id) == 1);
+    }
+}
+
+TEST_CASE("Hits on the redone He 51B, Ar 65E and Bf 109B follow their models, the engine all ahead "
+          "of the cockpit") {
+    for (const ModelId id : kRedoneGerman) {
+        CAPTURE(static_cast<int>(id));
+        const auto m = plane_model(id);
+        const Reach r = reach_of(m);
+        const WingShape& wings = wing_shape(id);
+        CHECK(wings.span == doctest::Approx(r.span));     // the (upper) tips are the widest
+        CHECK(wings.engine_out == doctest::Approx(0.0f)); // one engine, in the nose
+        const BodyShape& body = body_shape(id);
+        CHECK(body.nose == doctest::Approx(r.nose));
+        CHECK(body.rear == doctest::Approx(r.tail));
+        REQUIRE_FALSE(body.engine.empty());
+        REQUIRE_FALSE(body.cockpit.empty());
+        for (const Stretch& e : body.engine) {
+            for (const Stretch& c : body.cockpit) {
+                CHECK(e.back > c.front);
+            }
+        }
+    }
+}
+
+TEST_CASE("The redone biplanes: each side's two wings and struts are one part") {
+    for (const ModelId id : {ModelId::He51, ModelId::Ar65}) {
+        CAPTURE(static_cast<int>(id));
+        const auto m = plane_model(id);
+        int left = 0;
+        int right = 0;
+        float top = -100.0f;
+        float bottom = 100.0f;
+        for (const Block& b : m) {
+            left += b.part == Part::LeftWing ? 1 : 0;
+            right += b.part == Part::RightWing ? 1 : 0;
+            if (b.part == Part::LeftWing) {
+                for (const Vec3& c : b.corners) {
+                    top = std::max(top, c.z);
+                    bottom = std::min(bottom, c.z);
+                }
+            }
+        }
+        CHECK(left == right);
+        CHECK(top - bottom > 4.0f); // an upper and a lower wing
+        const auto lw = [](const Block& b) { return b.part == Part::LeftWing; };
+        const Sprite broken = render_model(m, Pose{}, kCell, kCell, kOrigin, kOrigin,
+                                           kAllParts & ~part_bit(Part::LeftWing));
+        CHECK(centre_of(broken, m, lw).count == 0);
+    }
+}
+
+TEST_CASE("The redone German fighters are built plain in their period colours, with the game's red "
+          "spinner and no ID marks") {
+    // The He 51B and Ar 65E in RLM 02 (the owner's picks, 2026-12-08): their wings and tail all
+    // that colour.
+    for (const auto& [id, grey] :
+         {std::pair{ModelId::He51, kRlm02Grey}, std::pair{ModelId::Ar65, kRlm02Grey}}) {
+        CAPTURE(static_cast<int>(id));
+        int spinners = 0;
+        for (const Block& b : plane_model(id)) {
+            spinners += b.colour == kSpinnerColour ? 1 : 0;
+            CHECK_FALSE(yellow(b.colour)); // no ID marks until the owner picks a look
+            const bool structure = !b.detail && (b.part == Part::LeftWing ||
+                                                 b.part == Part::RightWing || b.part == Part::Tail);
+            const bool dark = std::max({b.colour.r, b.colour.g, b.colour.b}) < 60;
+            if (structure && !dark) {
+                CHECK(b.colour == grey);
+            }
+        }
+        CHECK(spinners == 1);
+    }
+    // The Bf 109B: RLM 70 and 71 in a splinter above, 65 underneath, never seen from above.
+    const auto m = plane_model(ModelId::Bf109);
+    int coats = 0;
+    for (const Block& b : m) {
+        CHECK_FALSE(yellow(b.colour));
+        coats += coat(b, kRlm65Blue) ? 1 : 0;
+    }
+    CHECK(coats >= 6); // under each wing panel (the body's lowest coat is its RLM 65 itself)
+    int shown = 0;
+    for (int h = 0; h < 32; ++h) {
+        const Sprite s = plane(m, static_cast<float>(h) * 11.25f, 0.0f, 0.0f);
+        for (const auto block : s.block) {
+            shown += block >= 0 && coat(m[static_cast<std::size_t>(block)], kRlm65Blue) ? 1 : 0;
+        }
+    }
+    CHECK(shown == 0);
+    const Sprite above = plane(m, 0.0f, 0.0f, 0.0f);
+    for (const Part wing : {Part::LeftWing, Part::RightWing}) {
+        CAPTURE(static_cast<int>(wing));
+        std::vector<Rgb8> camo;
+        for (const auto block : above.block) {
+            if (block < 0) {
+                continue;
+            }
+            const Block& b = m[static_cast<std::size_t>(block)];
+            if (b.part == wing &&
+                std::none_of(camo.begin(), camo.end(), [&b](Rgb8 c) { return c == b.colour; })) {
+                camo.push_back(b.colour);
+            }
+        }
+        CHECK(camo.size() == 2u);
+        for (const Rgb8 c : camo) {
+            CHECK((c == kRlm70Green || c == kRlm71Green));
         }
     }
 }

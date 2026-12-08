@@ -56,9 +56,10 @@ struct Block {
 // tail, no markings. 21.5 u across, 18.15 u long. The game's first fighter, so tests use it.
 [[nodiscard]] std::vector<Block> fighter_model();
 
-// The Heinkel He 51 (design/planes.md): a blocky original biplane model. Long pointed nose (an
-// inline engine) with a radiator underneath, upper and lower wings with struts, open cockpit and
-// fixed landing gear, all in pre-war light grey. About 28 u across and 22 u long.
+// The Heinkel He 51B-1 (design/planes/he51b.md), built from its reference drawing at 1.3 ft per u
+// (#184): a pointed inline nose with a radiator under it, a flat upper wing over a smaller lower
+// one joined by N struts, an open cockpit and spatted fixed gear, in RLM 02. 27.8 u
+// across and 21.2 u long.
 [[nodiscard]] std::vector<Block> he51_model();
 
 // The other fighters of the aircraft tree (design/aircraft_tree.md), blocky original models in
@@ -66,6 +67,8 @@ struct Block {
 // monoplanes. The P-12E and P-36A are built from their reference drawings at 1.3 ft per u
 // (design/planes/p12e.md, p36a.md; #185, #187): the P-12E in olive drab with chrome yellow wings
 // and tail, the P-36A in natural metal.
+// The Ar 65E (in RLM 02) and Bf 109B-1 (in RLM 70 and 71 over 65) are built from their
+// reference drawings at 1.3 ft per u (design/planes/ar65.md, bf109b.md; #186, #188).
 [[nodiscard]] std::vector<Block> p12_model();
 [[nodiscard]] std::vector<Block> ar65_model();
 [[nodiscard]] std::vector<Block> p36_model();

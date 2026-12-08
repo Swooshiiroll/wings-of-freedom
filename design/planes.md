@@ -72,7 +72,7 @@ nation's fighters form its **aircraft tree** (`aircraft_tree.md`).
 | In service | 1934 | 1935 | 1935 | 1937 |
 | Top speed | 234 mph [1][2] | 205 mph at sea level [3] | 213 mph [5] | 230 mph at 13,000 ft [7] |
 | Climb | 2,360 ft/min [4] | 2,340 ft/min (1,000 m in 1 min 24 s) [3] | 1,380 ft/min [5] | 1,000 ft/min (est.) |
-| Stall | 79 mph without flaps, 70 with (est., from its landing speeds [2]) | 62 mph (est.) | 65 mph (est.) | 75 mph (est.) |
+| Stall | 79 mph without flaps, 70 with (est., from its landing speeds [2]) | 59 mph (est., its 95 km/h landing speed [3]; owner, 2026-12-08, #184; 62 until then) | 65 mph (est.) | 75 mph (est.) |
 | Full circle (real) | 16 s (est.) | 13 s (est., biplane) | 30 s (est.) | 34 s (est.) |
 | Endurance | 1.8 h (360 mi) [2] | 2.0 h (est.) | 6.4 h (1,240 mi) [6] | 3 h (est.) |
 | Engines | 1 | 1 | 2 | 2 |
@@ -131,7 +131,7 @@ Their game values:
 |---|---|---|---|---|
 | Top speed (u/s) | 150 | 131 | 137 | 147 |
 | Best climb (u/s) | 15.0 | 14.9 | 8.8 | 6.4 |
-| Stall (u/s) | 51 (45 with flaps) | 40 | 42 | 48 |
+| Stall (u/s) | 51 (45 with flaps) | 38 | 42 | 48 |
 | Turn rate at best turn speed | 100°/s | 123°/s | 53°/s | 47°/s |
 | Best turn speed (0.73 × top) | 110 | 96 | 100 | 108 |
 | Dive limit (u/s) | 240 | 210 | 218 | 236 |
