@@ -144,6 +144,9 @@ struct Block {
 [[nodiscard]] std::vector<Block> bf109g6_model();
 [[nodiscard]] std::vector<Block> fw190a8_model();
 [[nodiscard]] std::vector<Block> fw190f8_model();
+// Germany's fighters of 1943-45, batch 2 (#247): the Focke-Wulf Fw 190D-9, the long-nosed Fw 190
+// with the Jumo 213, in RLM 81 and 82 over 76, with the yellow cowling and rudder of 1940-42.
+[[nodiscard]] std::vector<Block> fw190d9_model();
 
 // A model's sprite cell, in fighter cells: bombers need twice the width, and so do the F-22, the
 // Hurricanes, the Bf 110C, the Ju 87D, the P-38F and the Beaufighter at their true sizes (the

@@ -1028,6 +1028,39 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      90.0f,
      0.0f,
      true},
+    // Germany's fighters of 1943-45, batch 2 (#247, design/planes/fw190d9.md, owner 2026-12-07).
+    // Focke-Wulf Fw 190D-9, German fighter, 1944, as delivered in late 1944, measured (owner, W1):
+    // the two synchronised MG 131s over the engine, 475 rounds each, and the two MG 151/20s in the
+    // wing roots, 250 each, one gun an entry at its traced place; no bombs; flaps from the
+    // factory; a fighter's hit size and HP; its real ceiling.
+    {"fw190d9",
+     "Focke-Wulf Fw 190D-9",
+     Nation::Germany,
+     Role::Fighter,
+     1944,
+     407.0f,
+     3350.0f,
+     110.0f, // est., the A-3's measured 105 by the root of the weight
+     22.0f,  // est.
+     1.8f,   // est.
+     60.0f,
+     1,
+     {{{Calibre::Heavy, 750.0f, 475, -0.33f, Mount::Fixed},
+       {Calibre::Heavy, 750.0f, 475, 0.33f, Mount::Fixed},
+       {Calibre::Cannon20, 700.0f, 250, -2.35f, Mount::Fixed},
+       {Calibre::Cannon20, 700.0f, 250, 2.35f, Mount::Fixed}}},
+     4,
+     0.0f,
+     0,
+     40.0f,
+     40.0f,
+     60.0f,
+     30.0f,
+     ModelId::Fw190D9,
+     0.0f,
+     1.0f,
+     0.0f,
+     36400.0f}, // 11,100 m, Focke-Wulf's at combat power (owner, 2026-12-07)
 }};
 
 // The lines (design/aircraft_roster.md), in order of the year each plane entered service.

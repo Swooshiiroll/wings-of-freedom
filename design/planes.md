@@ -384,6 +384,7 @@ The owner approved them on 2026-12-07 (every Proposed figure in `design/planes/b
 are in its md. In the roster; not yet in the German line (the A-8 before the F-8, X7).
 
 | | Messerschmitt Bf 109G-6 (`bf109g6`) | Focke-Wulf Fw 190A-8 (`fw190a8`) | Focke-Wulf Fw 190F-8 (`fw190f8`) |
+| Focke-Wulf Fw 190D-9 (`fw190d9`) | **36,400** (11,100 m), approved 2026-12-07 | 11,600 m at take-off power [2]; 10,500-10,900 m measured on production aircraft [1][7]; 12,000 m quoted [9][10][11] | `planes/fw190d9.md` [2][3] (Focke-Wulf, 1944-45) |
 |---|---|---|---|
 | Nation, role | Germany, fighter | Germany, fighter | Germany, attack plane flown as a fighter |
 | In service | 1943; the G-6 of late 1943, the DB 605A-1 cleared for 1.42 ata (G1) | 1944; with the raised boost every A-8 had from July 1944 (A1) | 1944; clean (F2) |
@@ -433,6 +434,39 @@ Their game values (from the scale):
   wide at 45 degrees and reaching over the leading edge onto the top for 0.6 m. Luftflotte 4's
   yellow cowling band is left off (no source places it).
 - **No factory armour:** every plane buys its armour (owner, 2026-12-07), the G-6 and F-8 too.
+
+### Germany's fighters of 1943-45, batch 2: the Fw 190D-9 (#247)
+
+The owner approved it on 2026-12-07 (every Proposed figure in `design/planes/fw190d9.md`, and W1);
+its research, sources and decisions are in its md. In the roster; not yet in the German line (its
+step 12, the last).
+
+| | Focke-Wulf Fw 190D-9 (`fw190d9`) |
+|---|---|
+| Nation, role | Germany, fighter |
+| In service | 1944; as delivered in late 1944, measured (W1): the Jumo 213A without MW 50 |
+| Top speed | 407 mph at 19,850 ft (Focke-Wulf, W.Nr. 210002, with the rack) |
+| Climb | 3,350 ft/min (17.0 m/s, Rechlin, measured) |
+| Stall | 110 mph (est., the A-3's measured 105 by the root of the weight) |
+| Full circle (real) | 22 s (est.) |
+| Endurance | 1.8 h (est.) |
+| Ceiling | 36,400 ft (11,100 m, Focke-Wulf's at combat power) |
+| Guns | 2 × 13 mm MG 131 over the engine, 475 rounds each, 750 rounds/min (est.); 2 × MG 151/20 in the wing roots, 250 each, 700 rounds/min (est.) |
+| Bombs | none (an upgrade) |
+| Flaps | from the factory |
+| Colours | RLM 81 {96, 84, 70} and 82 {80, 98, 68} (est.; the owner: they look right) over 76, patches of 82; Germany's 1940-42 ID marks in the game (row a, picked 2026-12-07): the whole cowling from the radiator's lip to the firewall, the scoop and the rudder yellow |
+
+Its game values (from the scale): top speed 261 u/s, best climb 21.3 u/s, stall 71 u/s, 73°/s at
+its best turn speed, a 480 s tank at full throttle, ceiling 728 u.
+
+- **Hit size 1.0 and fighter HP** (X1); no factory armour (the owner's rule).
+- **The guns:** four, one an entry at their traced places, the MG 131s at ±0.33 u and the MG
+  151/20s at ±2.35 u.
+- **The model,** at exactly 1.3 ft per u, one fighter cell: 26.5 × 26.0 u (the drawing's length,
+  10.30 m), 5.42 u from the belly to the fin top. The Jumo 213's long nose behind the annular
+  radiator's lip ring, six exhaust stubs a side (the engine's), the starboard supercharger scoop, the
+  blown hood, the rear body with the tail plug, and the early fin, built 0.44 u thick (the
+  drawing's 0.40) and its rudder 0.36 (0.30), as the A-8's. The game's red spinner.
 
 ### The US fighters of 1940-42 (#246)
 

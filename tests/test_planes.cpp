@@ -276,7 +276,8 @@ TEST_CASE(
              // Germany's fighters of 1943-45, batch 1 (#247, owner 2026-12-07).
              {PlaneId::Bf109G6, 36700.0f},
              {PlaneId::Fw190A8, 33800.0f},
-             {PlaneId::Fw190F8, 32800.0f}}) {
+             {PlaneId::Fw190F8, 32800.0f},
+             {PlaneId::Fw190D9, 36400.0f}}) {
         const std::string key(plane_type(id).id);
         CAPTURE(key);
         CHECK(plane_type(id).ceiling_ft == doctest::Approx(feet));
@@ -306,7 +307,7 @@ TEST_CASE("Climbing 30,000 ft takes about two minutes in a fighter, longer in a 
           // The UK's (#246).
           PlaneId::Beaufighter1, PlaneId::Hurricane2c, PlaneId::Spitfire5b,
           // Germany's of 1943-45, batch 1 (#247), the Fw 190F-8 among them.
-          PlaneId::Bf109G6, PlaneId::Fw190A8, PlaneId::Fw190F8}) {
+          PlaneId::Bf109G6, PlaneId::Fw190A8, PlaneId::Fw190F8, PlaneId::Fw190D9}) {
         const float s = climb_seconds(rules.planes[static_cast<std::size_t>(id)]);
         CAPTURE(static_cast<int>(id));
         CAPTURE(s);
@@ -342,7 +343,7 @@ TEST_CASE("Stalled with no power, every plane falls, picks up speed and recovers
           PlaneId::Bf109F4,      PlaneId::Fw190A3,     PlaneId::Bf110C,     PlaneId::Ju87D,
           PlaneId::P40B,         PlaneId::P40E,        PlaneId::F4F4,       PlaneId::P38F,
           PlaneId::Beaufighter1, PlaneId::Hurricane2c, PlaneId::Spitfire5b, PlaneId::Bf109G6,
-          PlaneId::Fw190A8,      PlaneId::Fw190F8}) {
+          PlaneId::Fw190A8,      PlaneId::Fw190F8,     PlaneId::Fw190D9}) {
         for (const bool dead : {true, false}) { // engine off, or throttled right back
             CAPTURE(static_cast<int>(id));
             CAPTURE(dead);
@@ -1648,4 +1649,52 @@ TEST_CASE("Germany's fighters of 1943-45, batch 1, carry the owner's approved fi
     CHECK(plane_type(PlaneId::Fw190F8).bomb_lb ==
           doctest::Approx(plane_type(PlaneId::Ju87D).bomb_lb));
     CHECK(plane_type(PlaneId::Fw190F8).bombs == plane_type(PlaneId::Ju87D).bombs);
+}
+
+TEST_CASE("The Fw 190D-9 carries the owner's approved figures (#247, batch 2)") {
+    // design/planes/fw190d9.md, owner 2026-12-07: as delivered in late 1944, measured (W1), every
+    // other Proposed figure; its four guns one an entry at their traced places; no bombs as built.
+    const PlaneType& t = plane_type(PlaneId::Fw190D9);
+    PlaneId found = PlaneId::P26A;
+    CHECK(find_plane("fw190d9", found));
+    CHECK(found == PlaneId::Fw190D9);
+    CHECK(std::string(t.name) == "Focke-Wulf Fw 190D-9");
+    CHECK(std::string(model_name(PlaneId::Fw190D9)) == "Fw 190D-9");
+    CHECK(t.nation == Nation::Germany);
+    CHECK(t.role == Role::Fighter);
+    CHECK(t.model == ModelId::Fw190D9);
+    CHECK(t.year == 1944);
+    CHECK(t.top_mph == doctest::Approx(407.0f));
+    CHECK(t.climb_fpm == doctest::Approx(3350.0f));
+    CHECK(t.stall_mph == doctest::Approx(110.0f));
+    CHECK(t.turn_s == doctest::Approx(22.0f));
+    CHECK(t.endurance_h == doctest::Approx(1.8f));
+    CHECK(t.ceiling_ft == doctest::Approx(36400.0f));
+    CHECK(t.pitch_rate_deg_s == doctest::Approx(60.0f));
+    CHECK(t.engines == 1);
+    CHECK(t.size == doctest::Approx(1.0f)); // X1
+    CHECK(t.engine_hp == doctest::Approx(40.0f));
+    CHECK(t.wing_hp == doctest::Approx(40.0f));
+    CHECK(t.fuselage_hp == doctest::Approx(60.0f));
+    CHECK(t.tail_hp == doctest::Approx(30.0f));
+    CHECK(t.bombs == 0);
+    CHECK_FALSE(t.attacker);
+    CHECK(t.dive_brake_mph == doctest::Approx(0.0f));
+    CHECK_FALSE(t.jet);
+    CHECK_FALSE(t.secret);
+    CHECK(line_step(PlaneId::Fw190D9) == -1); // the main session switches the line on
+    REQUIRE(t.gun_count == 4);
+    CHECK(t.guns[0] == GunSpec{Calibre::Heavy, 750.0f, 475, -0.33f, Mount::Fixed, 1});
+    CHECK(t.guns[1] == GunSpec{Calibre::Heavy, 750.0f, 475, 0.33f, Mount::Fixed, 1});
+    CHECK(t.guns[2] == GunSpec{Calibre::Cannon20, 700.0f, 250, -2.35f, Mount::Fixed, 1});
+    CHECK(t.guns[3] == GunSpec{Calibre::Cannon20, 700.0f, 250, 2.35f, Mount::Fixed, 1});
+    const Rules rules;
+    const Body b = new_plane(rules, PlaneId::Fw190D9, 0.0f, 0.0f, 0.0f);
+    CHECK(rounds_left(b, plane_of(rules, b), Calibre::Heavy) == 950);
+    CHECK(rounds_left(b, plane_of(rules, b), Calibre::Cannon20) == 500);
+    CHECK(b.loadout.bombs == 0);
+    const FlightParams& f = rules.planes[static_cast<std::size_t>(PlaneId::Fw190D9)].flight;
+    CHECK(f.max_level_u_s == doctest::Approx(407.0f * 0.641f).epsilon(0.01));
+    CHECK(f.turn_rate_deg_s == doctest::Approx(72.65f).epsilon(0.01));
+    CHECK(f.ceiling_u == doctest::Approx(728.0f));
 }

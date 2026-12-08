@@ -20,7 +20,7 @@ constexpr int kCell = 48;
 constexpr float kOrigin = 24.0f;
 // The single-engined fighters (the twins, the Bf 110C, P-38F and Beaufighter, have their own
 // tests, below).
-constexpr std::array<ModelId, 23> kFighterModels{
+constexpr std::array<ModelId, 24> kFighterModels{
     ModelId::P26, ModelId::He51, ModelId::P12, ModelId::Ar65, ModelId::P36, ModelId::Bf109,
     ModelId::Fury, ModelId::Gauntlet, ModelId::Gladiator, ModelId::Hurricane, ModelId::Spitfire,
     // Germany's of 1939-42 (#246).
@@ -32,7 +32,9 @@ constexpr std::array<ModelId, 23> kFighterModels{
     // The UK's (#246).
     ModelId::Hurricane2c, ModelId::Spitfire5b,
     // Germany's of 1943-45, batch 1 (#247).
-    ModelId::Bf109G, ModelId::Fw190A8, ModelId::Fw190F8};
+    ModelId::Bf109G, ModelId::Fw190A8, ModelId::Fw190F8,
+    // Germany's of 1943-45, batch 2 (#247).
+    ModelId::Fw190D9};
 
 struct Centre {
     float x = 0.0f;
@@ -2776,12 +2778,13 @@ TEST_CASE("What sets each of Germany's fighters of 1943-45 (batch 1) apart from 
     }
 }
 
-TEST_CASE("The Bf 109G-6 and Fw 190A-8 wear Germany's 1940-42 ID marks, the whole nose and the "
-          "rudder yellow") {
-    // Owner, 2026-12-07, picked from the paint pictures: look (a) for both. The G-6's MG 131
-    // bulges stay RLM 74, so they read against the yellow.
+TEST_CASE("The Bf 109G-6, Fw 190A-8 and Fw 190D-9 wear Germany's 1940-42 ID marks, the whole nose "
+          "and the rudder yellow") {
+    // Owner, 2026-12-07, picked from the paint pictures: look (a) for all three, the D-9's scoop
+    // yellow too. The G-6's MG 131 bulges stay RLM 74, so they read against the yellow.
     for (const auto& [id, hinge] :
-         {std::pair{ModelId::Bf109G, -9.63f}, std::pair{ModelId::Fw190A8, -9.63f}}) {
+         {std::pair{ModelId::Bf109G, -9.63f}, std::pair{ModelId::Fw190A8, -9.63f},
+          std::pair{ModelId::Fw190D9, -11.55f}}) {
         CAPTURE(static_cast<int>(id));
         const auto m = plane_model(id);
         int nose = 0;
@@ -2890,4 +2893,90 @@ TEST_CASE("The Fw 190F-8 wears its 1944 Eastern Front marks and Luftflotte 4's V
     CHECK(band_seen);
     CHECK(v_seen);
     CHECK(tips_seen == 0);
+}
+
+TEST_CASE("The Fw 190D-9 is its real size at 1.3 ft per u, in RLM 81 and 82 over 76") {
+    // design/planes/fw190d9.md: its real span, and the drawing's length, 26.0 u (10.30 m; the
+    // quoted 10.20 m is 1.2% shorter), 5.42 u from the belly to the fin top in flight.
+    const auto m = plane_model(ModelId::Fw190D9);
+    const Reach r = reach_of(m);
+    CHECK(r.span * 2.0f * 1.3f == doctest::Approx(34.0f + 5.5f / 12.0f).epsilon(0.01));
+    CHECK(r.nose - r.tail == doctest::Approx(25.98f).epsilon(0.01));
+    CHECK(r.top - r.bottom == doctest::Approx(5.42f).epsilon(0.03));
+    CHECK(model_cells(ModelId::Fw190D9) == 1);
+    // The long nose: the engine runs 6.7 u ahead of the firewall (the A-8's 3.1), the annular
+    // radiator's lip at y 11.4.
+    float engine_back = 100.0f;
+    float engine_front = -100.0f;
+    for (const Block& b : m) {
+        if (b.part == Part::Engine) {
+            engine_back = std::min(engine_back, extent3(b).lo.y);
+            engine_front = std::max(engine_front, extent3(b).hi.y);
+        }
+    }
+    CHECK(engine_back == doctest::Approx(6.29f));
+    CHECK(engine_front == doctest::Approx(12.99f));
+    // RLM 81 and 82 above, 76 underneath (its yellow ID marks are tested with the G-6's and A-8's),
+    // one red spinner; the underside's coats
+    // never show from above, and each wing shows its two colours.
+    constexpr Rgb8 kRlm81{96, 84, 70};
+    constexpr Rgb8 kRlm82{80, 98, 68};
+    int coats = 0;
+    int spinners = 0;
+    std::vector<Block> structure;
+    for (const Block& b : m) {
+        coats += b.detail && thickness(b) < 0.1f && b.colour == kLateRlm76 ? 1 : 0;
+        spinners += b.colour == kSpinnerColour ? 1 : 0;
+        CHECK_FALSE((b.colour == kLateRlm74 || b.colour == kLateRlm75));
+        if (!b.detail) {
+            structure.push_back(b);
+        }
+    }
+    CHECK(coats >= 8);
+    CHECK(spinners == 1);
+    CHECK(top_wireframe(m).size() == top_wireframe(structure).size());
+    int shown = 0;
+    for (int h = 0; h < 32; ++h) {
+        const Sprite s = plane(m, static_cast<float>(h) * 11.25f, 0.0f, 0.0f);
+        for (const auto block : s.block) {
+            const Block* b = block >= 0 ? &m[static_cast<std::size_t>(block)] : nullptr;
+            shown += b != nullptr && b->detail && thickness(*b) < 0.1f && b->colour == kLateRlm76
+                         ? 1
+                         : 0;
+        }
+    }
+    CHECK(shown == 0);
+    const Sprite above = plane(m, 0.0f, 0.0f, 0.0f);
+    for (const Part wing : {Part::LeftWing, Part::RightWing}) {
+        std::vector<Rgb8> camo;
+        for (const auto block : above.block) {
+            if (block < 0) {
+                continue;
+            }
+            const Block& b = m[static_cast<std::size_t>(block)];
+            if (b.part == wing &&
+                std::none_of(camo.begin(), camo.end(), [&b](Rgb8 c) { return c == b.colour; })) {
+                camo.push_back(b.colour);
+            }
+        }
+        CHECK(camo.size() == 2u);
+        for (const Rgb8 c : camo) {
+            CHECK((c == kRlm81 || c == kRlm82));
+        }
+    }
+    // Hits follow the model: the tips the widest, one engine in the nose, all ahead of the
+    // cockpit, its exhaust stubs the engine's.
+    const WingShape& wings = wing_shape(ModelId::Fw190D9);
+    CHECK(wings.span == doctest::Approx(r.span));
+    CHECK(wings.engine_out == doctest::Approx(0.0f));
+    const BodyShape& body = body_shape(ModelId::Fw190D9);
+    CHECK(body.nose == doctest::Approx(r.nose));
+    CHECK(body.rear == doctest::Approx(r.tail));
+    REQUIRE_FALSE(body.engine.empty());
+    REQUIRE_FALSE(body.cockpit.empty());
+    for (const Stretch& e : body.engine) {
+        for (const Stretch& c : body.cockpit) {
+            CHECK(e.back > c.front);
+        }
+    }
 }

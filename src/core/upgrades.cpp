@@ -355,6 +355,7 @@ void fit_guns(PlaneType& t, PlaneId plane) noexcept {
     case PlaneId::Bf109G6:
     case PlaneId::Fw190A8:
     case PlaneId::Fw190F8:
+    case PlaneId::Fw190D9:
         break;
     }
 }
@@ -446,6 +447,7 @@ void fit_bombs(PlaneType& t, PlaneId plane) noexcept {
     case PlaneId::Bf109G6:
     case PlaneId::Fw190A8:
     case PlaneId::Fw190F8:
+    case PlaneId::Fw190D9:
         break;
     }
 }
