@@ -732,3 +732,40 @@ TEST_CASE("A crack only freezes drums showing a digit, so every crack sticks a n
         CHECK(refilled.ammo[0].rounds == 98750);
     }
 }
+
+TEST_CASE("Each time the counter cracks, which drum freezes is picked afresh") {
+    CockpitParams p;
+    p.gauge_share = 1.0f;
+    p.mark_step = 0.3f; // one mark from a little damage
+    p.second_share = 0.9f;
+    p.third_share = 0.9f; // out of reach: one drum each time
+    Plane hurt;
+    hurt.hurt(0.31f);
+    const Plane whole;
+    CockpitDamage cockpit(7);
+    std::set<int> masks;
+    int cracks = 0;
+    for (std::uint32_t round = 0; round < 600 && cracks < 30; ++round) {
+        cockpit.update(hurt.b, hurt.d(), p);
+        if (cockpit.fault_level(Gauge::Ammo, p) > 0) {
+            PanelState first = counter(round * 10, 1234);
+            cockpit.apply(first, p, CockpitMode::Full, false);
+            PanelState later = counter(round * 10 + 1, 8765);
+            cockpit.apply(later, p, CockpitMode::Full, false);
+            int mask = 0;
+            for (std::size_t drum = 0; drum < 4; ++drum) {
+                mask |=
+                    digits_of(later.ammo[0].rounds)[drum] == digits_of(1234)[drum] ? 1 << drum : 0;
+            }
+            masks.insert(mask);
+            ++cracks;
+        }
+        // Repaired: the marks go, every drum turns again, and the next crack starts afresh.
+        cockpit.update(whole.b, whole.d(), p);
+        PanelState ok = counter(round * 10 + 2, 8765);
+        cockpit.apply(ok, p, CockpitMode::Full, false);
+        CHECK(ok.ammo[0].rounds == 8765);
+    }
+    REQUIRE(cracks >= 20);
+    CHECK(masks.size() >= 3); // it isn't always the same number that breaks
+}

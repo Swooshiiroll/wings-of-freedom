@@ -193,7 +193,9 @@ star-shaped impacts, angular shards, jagged torn metal.
   2026-12-05), never one showing a leading zero (under 10,000 rounds the first drum, under 1,000
   the first two, and so on; a count of 0 shows one digit), so every crack visibly sticks a
   number; a count with fewer such drums than the crack wants freezes all it has. Each calibre's
-  counter picks from its own count's drums. Whole gauges always read true.
+  counter picks from its own count's drums. After a repair it picks afresh, so the same drum
+  doesn't freeze every time (owner, 2026-12-02: "it should be random what number breaks"). Whole
+  gauges always read true.
 - The targeting dial can crack too. The brackets and auto-targeting carry on as before.
 - A new run, and a mend (training's F7), clear the marks.
 
