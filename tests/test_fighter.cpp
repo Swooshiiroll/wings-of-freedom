@@ -2586,6 +2586,27 @@ TEST_CASE("Hits on the P-47D, F6F-3 and P-51B follow their models, their engine 
     }
 }
 
+TEST_CASE("The P-51B's whole radiator scoop counts as fuselage, as the P-51D's (owner, #247)") {
+    // The scoop hangs under the belly: every block wholly below z -1.25 and within the scoop's
+    // length, its lip, scoop and rear to the exit flap.
+    int scoop = 0;
+    for (const Block& b : plane_model(ModelId::P51B)) {
+        float top = -100.0f;
+        float front = -100.0f;
+        float back = 100.0f;
+        for (const Vec3& c : b.corners) {
+            top = std::max(top, c.z);
+            front = std::max(front, c.y);
+            back = std::min(back, c.y);
+        }
+        if (top < -1.25f && back >= -4.81f && front <= 2.51f) {
+            ++scoop;
+            CHECK(b.part == Part::Fuselage);
+        }
+    }
+    CHECK(scoop >= 3);
+}
+
 namespace {
 // The second batch (#247, design/planes/<id>.md), as the owner picked them from the paint pictures
 // (2026-12-07): the F4U-1D in Glossy Sea Blue overall with no marks, the P-51D in natural

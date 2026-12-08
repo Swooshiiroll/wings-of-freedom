@@ -4877,13 +4877,13 @@ std::vector<Block> p51b_model() {
         taper_y(-1.6f, 0.5f, 1.23f, 1.87f, -0.33f, 0.6f, 1.23f, 1.97f, kTop, Part::Fuselage));
     m.push_back(taper_y(-7.6f, 0.2f, 0.9f, 1.09f, -1.6f, 0.5f, 1.23f, 1.87f, kTop, Part::Tail));
     // The radiator scoop under the belly, grey: its lip (2.6 in off the belly), the scoop, and its
-    // rear to the exit flap.
+    // rear to the exit flap, all of it fuselage, as on the P-51D (owner, 2026-12-07).
     m.push_back(
         taper_y(1.4f, 0.98f, -2.83f, -1.85f, 2.5f, 0.98f, -2.55f, -1.89f, kUnder, Part::Fuselage));
     m.push_back(
         taper_y(-1.6f, 0.98f, -2.66f, -1.62f, 1.4f, 0.98f, -2.83f, -1.85f, kUnder, Part::Fuselage));
     m.push_back(
-        taper_y(-4.8f, 0.8f, -1.34f, -1.3f, -1.6f, 0.98f, -2.66f, -1.62f, kUnder, Part::Tail));
+        taper_y(-4.8f, 0.8f, -1.34f, -1.3f, -1.6f, 0.98f, -2.66f, -1.62f, kUnder, Part::Fuselage));
     m.push_back(paint(box(-0.7f, 0.7f, 2.5f, 2.54f, -2.55f, -2.0f, kDark, Part::Fuselage)));
     // The framed canopy: the flat windscreen, the hood with its sides leaning in to the flat roof,
     // and the rear glazing down to the spine; and the pilot's head.
