@@ -638,7 +638,7 @@ from the same sides and in the same count, taking one of the 6 places.
   does (#227). Its rear gunner fires as any enemy's (Fighters, above).
 - **At its real attack height** (owner, 2026-12-05): it climbs or dives on the way to its run
   height. **Each attack plane has its own** (`PlaneType::attack_ft`, researched in its
-  `planes/<id>.md`; #247; the Fw 190F-8's and Typhoon Ib's are set at their approval). The
+  `planes/<id>.md`; #247; the Fw 190F-8's 6,000 ft and the Typhoon Ib's 8,000 ft, owner F1 and Y1). The
   Ju 87D's is **10,000 ft** (200 u; it was `ai.attack_height_u` until #247), the height Ju 87s came
   in at before their dive, not where they released (`planes/ju87d.md`, Approach height). Alfred Price, from three
   Stuka pilots' accounts: "On the way to the target these aircraft typically flew at altitudes
@@ -761,7 +761,8 @@ from the same sides and in the same count, taking one of the 6 places.
   (#202).
 - `--plane ID` (p12e, p26a, p36a, p40b, p40e, f4f4, p38f, ar65, he51b, bf109b, bf109e3, bf110c,
   bf109f4, fw190a3, ju87d, fury1, gauntlet2, gladiator1, hurricane1, spitfire1, beaufighter1,
-  hurricane2c, spitfire5b) flies it at once, without the hangar;
+  hurricane2c, spitfire5b, p47d, f6f3, p51b, f4u1d, p51d, bf109g6, fw190a8, fw190f8, fw190d9,
+  typhoon1b, spitfire9, mosquito6, tempest5) flies it at once, without the hangar;
   `--nation us|de|uk` sets the nation.
 - `--fits LIST`, `--points N`, `--unlock-all`: see `aircraft_tree.md`. Nothing is saved.
 - **`tuning.txt` format:** the file starts with `format = 9`. A file of an older format is renamed
