@@ -923,6 +923,144 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      1.0f,
      0.0f,
      37500.0f}, // its service ceiling, ft: a pick to confirm (#259)
+    // Germany's fighters of 1943-45, batch 1 (#247, design/planes/<id>.md, owner 2026-12-07), each
+    // with flaps from the factory, a fighter's hit size and HP, and its own real ceiling.
+    // Messerschmitt Bf 109G-6, German fighter, 1943, the G-6 of late 1943 with its DB 605A-1
+    // cleared for 1.42 ata (owner, G1): a 20 mm MG 151/20 through the propeller hub, 200 rounds,
+    // and two synchronised 13 mm MG 131s over the engine, 300 rounds each, at their traced places;
+    // no bombs.
+    {"bf109g6",
+     "Messerschmitt Bf 109G-6",
+     Nation::Germany,
+     Role::Fighter,
+     1943,
+     398.0f,
+     3350.0f,
+     80.0f, // est.: the E-3's method, with its factory flaps
+     22.0f, // est.
+     1.4f,  // est.
+     60.0f,
+     1,
+     {{{Calibre::Cannon20, 700.0f, 200, 0.0f, Mount::Fixed},
+       {Calibre::Heavy, 750.0f, 300, -0.27f, Mount::Fixed},
+       {Calibre::Heavy, 750.0f, 300, 0.27f, Mount::Fixed}}},
+     3,
+     0.0f,
+     0,
+     40.0f,
+     40.0f,
+     60.0f,
+     30.0f,
+     ModelId::Bf109G,
+     0.0f,
+     1.0f,
+     0.0f,
+     36700.0f}, // 11,200 m (owner, 2026-12-07)
+    // Focke-Wulf Fw 190A-8, German fighter, 1944, with the raised boost every A-8 had from July
+    // 1944 (owner, A1): six guns in four entries, as the A-3's: the two synchronised MG 131s as a
+    // pair (475 rounds each), the two MG 151/20s in the wing roots as a pair (250 each), and each
+    // outer MG 151/20 alone (140 rounds) at its traced place; no bombs.
+    {"fw190a8",
+     "Focke-Wulf Fw 190A-8",
+     Nation::Germany,
+     Role::Fighter,
+     1944,
+     405.0f,
+     3500.0f, // est., at the raised boost
+     110.0f,  // est., the A-3's measured 105 by the root of the weight
+     22.0f,   // est.
+     2.1f,    // est.
+     60.0f,
+     1,
+     {{{Calibre::Heavy, 1500.0f, 950, 0.0f, Mount::Fixed, 2},
+       {Calibre::Cannon20, 1400.0f, 500, 0.0f, Mount::Fixed, 2},
+       {Calibre::Cannon20, 700.0f, 140, -5.87f, Mount::Fixed},
+       {Calibre::Cannon20, 700.0f, 140, 5.87f, Mount::Fixed}}},
+     4,
+     0.0f,
+     0,
+     40.0f,
+     40.0f,
+     60.0f,
+     30.0f,
+     ModelId::Fw190A8,
+     0.0f,
+     1.0f,
+     0.0f,
+     33800.0f}, // 10.3 km, RLM's service ceiling (owner, 2026-12-07)
+    // Focke-Wulf Fw 190F-8, German attack plane, 1944, flown as a fighter (owner, F2: 395 mph
+    // clean): the two synchronised MG 131s, 475 rounds each, and the two MG 151/20s in the wing
+    // roots, 250 each, one gun an entry at its traced place; one SC 500 (500 kg) on the ETC 501, as
+    // the Ju 87D's (owner, F3).
+    {"fw190f8",
+     "Focke-Wulf Fw 190F-8",
+     Nation::Germany,
+     Role::Fighter,
+     1944,
+     395.0f,
+     2350.0f, // est.
+     105.0f,  // measured on a series F-8, gear and flaps down
+     24.0f,   // est.
+     1.8f,    // est.
+     60.0f,
+     1,
+     {{{Calibre::Heavy, 750.0f, 475, -0.28f, Mount::Fixed},
+       {Calibre::Heavy, 750.0f, 475, 0.28f, Mount::Fixed},
+       {Calibre::Cannon20, 700.0f, 250, -2.33f, Mount::Fixed},
+       {Calibre::Cannon20, 700.0f, 250, 2.33f, Mount::Fixed}}},
+     4,
+     1102.0f, // 500 kg
+     1,
+     40.0f,
+     40.0f,
+     60.0f,
+     30.0f,
+     ModelId::Fw190F8,
+     0.0f,
+     1.0f,
+     0.0f,
+     32800.0f, // 10,000 m (owner, 2026-12-07)
+     false,
+     false,
+     PanelKind::PreWar,
+     0.0f, // no dive brakes
+     0.0f, // no rear gunner
+     90.0f,
+     0.0f,
+     true},
+    // Germany's fighters of 1943-45, batch 2 (#247, design/planes/fw190d9.md, owner 2026-12-07).
+    // Focke-Wulf Fw 190D-9, German fighter, 1944, as delivered in late 1944, measured (owner, W1):
+    // the two synchronised MG 131s over the engine, 475 rounds each, and the two MG 151/20s in the
+    // wing roots, 250 each, one gun an entry at its traced place; no bombs; flaps from the
+    // factory; a fighter's hit size and HP; its real ceiling.
+    {"fw190d9",
+     "Focke-Wulf Fw 190D-9",
+     Nation::Germany,
+     Role::Fighter,
+     1944,
+     407.0f,
+     3350.0f,
+     110.0f, // est., the A-3's measured 105 by the root of the weight
+     22.0f,  // est.
+     1.8f,   // est.
+     60.0f,
+     1,
+     {{{Calibre::Heavy, 750.0f, 475, -0.33f, Mount::Fixed},
+       {Calibre::Heavy, 750.0f, 475, 0.33f, Mount::Fixed},
+       {Calibre::Cannon20, 700.0f, 250, -2.35f, Mount::Fixed},
+       {Calibre::Cannon20, 700.0f, 250, 2.35f, Mount::Fixed}}},
+     4,
+     0.0f,
+     0,
+     40.0f,
+     40.0f,
+     60.0f,
+     30.0f,
+     ModelId::Fw190D9,
+     0.0f,
+     1.0f,
+     0.0f,
+     36400.0f}, // 11,100 m, Focke-Wulf's at combat power (owner, 2026-12-07)
 }};
 
 // The lines (design/aircraft_roster.md), in order of the year each plane entered service.

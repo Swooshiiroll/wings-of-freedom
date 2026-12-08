@@ -136,6 +136,18 @@ struct Block {
 [[nodiscard]] std::vector<Block> hurricane2c_model();
 [[nodiscard]] std::vector<Block> spitfire5b_model();
 
+// Germany's fighters of 1943-45, batch 1 (#247), each built from its reference drawing at 1.3 ft
+// per u (design/planes/<id>.md) in RLM 74 and 75 over 76, with no national insignia: the
+// Messerschmitt Bf 109G-6 (the Bf 109F-4's airframe with the MG 131 bulges) and the Focke-Wulf Fw
+// 190A-8 with Germany's 1940-42 ID marks, a yellow nose and rudder, and the Fw 190F-8, the A-8's
+// attack version, with its own 1944 Eastern Front marks.
+[[nodiscard]] std::vector<Block> bf109g6_model();
+[[nodiscard]] std::vector<Block> fw190a8_model();
+[[nodiscard]] std::vector<Block> fw190f8_model();
+// Germany's fighters of 1943-45, batch 2 (#247): the Focke-Wulf Fw 190D-9, the long-nosed Fw 190
+// with the Jumo 213, in RLM 81 and 82 over 76, with the yellow cowling and rudder of 1940-42.
+[[nodiscard]] std::vector<Block> fw190d9_model();
+
 // A model's sprite cell, in fighter cells: bombers need twice the width, and so do the F-22, the
 // Hurricanes, the Bf 110C, the Ju 87D, the P-38F and the Beaufighter at their true sizes (the
 // Hurricane's rounded wingtips reach 16.1 u from its middle, past what a fighter's cell holds at
