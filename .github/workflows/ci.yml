@@ -129,8 +129,11 @@ jobs:
       # Windows: the runner image already has Visual Studio (MSVC) and CMake.
       - name: Setup
         run: tools/dev.sh setup
+      # Windows also makes the launcher's setup: the runner image has Inno Setup. Unsigned here.
       - name: Build
-        run: tools/dev.sh build
+        run: |
+          tools/dev.sh build
+          [ "$RUNNER_OS" != Windows ] || ls build/*-setup.exe
       - name: Artifact name
         id: names
         run: echo "base=wings-of-freedom-${{ matrix.platform }}-${GITHUB_REF_NAME//\//-}-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"

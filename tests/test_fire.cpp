@@ -9,6 +9,7 @@
 
 #include "core/ai.hpp"
 #include "core/dashboard.hpp"
+#include "core/fitting.hpp"
 #include "core/menu.hpp"
 #include "core/progress.hpp"
 #include "core/settings.hpp"
@@ -265,31 +266,28 @@ TEST_CASE("A burning enemy fighter dives, and its dive can blow the fire out") {
     CHECK(w.bodies[1].outcome == Outcome::Flying);
 }
 
-TEST_CASE("The upgrades: suppression, then the second bottle") {
+TEST_CASE("Fire suppression: the extinguisher, then the second bottle on it") {
     const Rules r;
-    const auto fit = [&](UpgradeSet set) {
-        return fit_plane(PlaneId::P26A, set, r.flight, r.damage, r.scale, r.upgrade).damage;
+    const auto fit = [&](int step) {
+        return fit_plane(PlaneId::P26A, outfit_with(FitPart::Suppression, step), r.flight, r.damage,
+                         r.scale, r.upgrade)
+            .damage;
     };
     CHECK(fit(0).bottles == 1);
     CHECK_FALSE(fit(0).clean_extinguish);
-    const UpgradeSet one = upgrade_bit(Upgrade::Suppression);
-    CHECK(fit(one).clean_extinguish);
-    CHECK(fit(one).bottles == 1);
-    const UpgradeSet two = cycle_row(one, 6, 1); // the row's second tier
-    CHECK(has_upgrade(two, Upgrade::Bottle));
-    CHECK(fit(two).bottles == 2);
-    CHECK(cycle_row(two, 6, 1) == 0); // and round to none
-    Upgrade u = Upgrade::Guns;
-    CHECK(parse_upgrade("suppression", u));
-    CHECK(u == Upgrade::Suppression);
-    CHECK(parse_upgrade("bottle", u));
+    CHECK(fit(1).clean_extinguish);
+    CHECK(fit(1).bottles == 1);
+    // FIRE SUPPRESSION's second step adds the bottle.
+    CHECK(fit(2).clean_extinguish);
+    CHECK(fit(2).bottles == 2);
 
+    // The bottle goes on the extinguisher (owner, 2026-12-07): bought in order.
     NationProgress n;
     n.planes[0].owned = true;
     n.points = 100000;
-    CHECK(upgrade_state(n, 0, Upgrade::Bottle, r.price) == BuyState::Locked);
-    buy_upgrade(n, 0, Upgrade::Suppression, r.price);
-    CHECK(upgrade_state(n, 0, Upgrade::Bottle, r.price) == BuyState::Open);
+    CHECK(fit_buy_state(n, 0, FitPart::Suppression, 2, r.price.bottle) == BuyState::Locked);
+    CHECK(buy_fit(n, 0, FitPart::Suppression, 1, r.price.suppression));
+    CHECK(fit_buy_state(n, 0, FitPart::Suppression, 2, r.price.bottle) == BuyState::Open);
 }
 
 TEST_CASE("The strip says you're on fire and how to put it out") {
@@ -319,7 +317,7 @@ TEST_CASE("F is the extinguisher, and the controls page has a row for it") {
 TEST_CASE("Every fighter can dive its fire out from 500 u, even with the engine gone") {
     const Rules r = sure_rules();
     for (const Nation nation : {Nation::US, Nation::Germany}) {
-        for (const PlaneId id : fighter_tree(nation)) {
+        for (const PlaneId id : fighter_line(nation)) {
             for (const bool dead : {false, true}) {
                 World w;
                 Body me = new_plane(r, id, 14400.0f, 14400.0f, 0.0f);
@@ -428,8 +426,13 @@ TEST_CASE("A crash the fire caused reads PLANE BURNED DOWN; a later shot is its 
 
 TEST_CASE("Limp mode holds height after a fire, whatever the engine's damage") {
     const Rules r;
-    for (const PlaneId id : {PlaneId::P12E, PlaneId::P26A, PlaneId::P36A, PlaneId::Ar65E,
-                             PlaneId::He51B, PlaneId::Bf109B}) {
+    for (const PlaneId id :
+         {PlaneId::P12E,        PlaneId::P26A,       PlaneId::P36A,      PlaneId::Ar65E,
+          PlaneId::He51B,       PlaneId::Bf109B,     PlaneId::Fury1,     PlaneId::Gauntlet2,
+          PlaneId::Gladiator1,  PlaneId::Hurricane1, PlaneId::Spitfire1, PlaneId::Bf109E3,
+          PlaneId::Bf109F4,     PlaneId::Fw190A3,    PlaneId::Bf110C,    PlaneId::Ju87D,
+          PlaneId::P40B,        PlaneId::P40E,       PlaneId::F4F4,      PlaneId::Beaufighter1,
+          PlaneId::Hurricane2c, PlaneId::Spitfire5b}) {
         CAPTURE(static_cast<int>(id));
         World w;
         Body me = new_plane(r, id, 5000.0f, 5000.0f, 0.0f);

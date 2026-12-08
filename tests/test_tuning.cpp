@@ -88,9 +88,24 @@ TEST_CASE("An old tuning file's stand-in keys are reported, and the rest still l
 
 TEST_CASE("The file says its format; files from before real planes are format 1") {
     const std::string text = to_tuning(Tuning{});
-    CHECK(text.find("format = 28\n") != std::string::npos);
+    CHECK(text.find("format = 38\n") != std::string::npos);
+    // The fits' prices by their gain (#267).
+    CHECK(text.find("price.gain_engine = 0.1\n") != std::string::npos);
+    CHECK(text.find("price.gain_bombs_lb = 500\n") != std::string::npos);
+    CHECK(text.find("price.fit_floor = 0.25\n") != std::string::npos);
+    // The new calibres' keys read their own calibre (#265).
+    CHECK(text.find("calibre.cannon30l.speed_u_s = 356\n") != std::string::npos);
+    CHECK(text.find("calibre.cannon57.damage = 23\n") != std::string::npos);
+    CHECK(text.find("calibre.cannon30.life_s = 1\n") != std::string::npos);
+    CHECK(text.find("price.step_growth = 1.3\n") != std::string::npos);
     CHECK(text.find("look.bomb_px = 8\n") != std::string::npos);
     CHECK(text.find("look.crater_max = 60\n") != std::string::npos);
+    CHECK(text.find("ai.avoid_s = 1.5\n") != std::string::npos);
+    CHECK(text.find("ai.avoid_u = 60\n") != std::string::npos);
+    CHECK(text.find("ai.avoid_first_frac = 0.5\n") != std::string::npos);
+    CHECK(text.find("ai.avoid_best_frac = 1\n") != std::string::npos);
+    CHECK(text.find("ai.avoid_step_frac = 0.1\n") != std::string::npos);
+    CHECK(text.find("ai.escape_pitch_deg = 30\n") != std::string::npos);
     CHECK(text.find("look.fuel_blink_slow_hz = 1\n") != std::string::npos);
     CHECK(text.find("look.fuel_blink_fast_hz = 6\n") != std::string::npos);
     CHECK(text.find("look.wag_quiver_px = 1.5\n") != std::string::npos);
@@ -101,7 +116,7 @@ TEST_CASE("The file says its format; files from before real planes are format 1"
     CHECK(text.find("damage.fall_wing_roll_deg_s = 120\n") != std::string::npos);
     CHECK(text.find("damage.fall_tail_yaw_deg_s = 60\n") != std::string::npos);
     CHECK(text.find("damage.fall_engine_pitch_deg") == std::string::npos);
-    CHECK(text.find("upgrade.engine_speed = 1.1\n") != std::string::npos);
+    CHECK(text.find("upgrade.engine_speed") == std::string::npos); // the fits set it (#267)
     CHECK(text.find("upgrade.ammo_step = 0.5\n") != std::string::npos);
     CHECK(text.find("base.closed_s = 120\n") != std::string::npos);
     CHECK(text.find("score.tier_untouched = 0.5\n") != std::string::npos);
@@ -133,6 +148,10 @@ TEST_CASE("The file says its format; files from before real planes are format 1"
     CHECK(22 < kTuningFormat); // and pre.58's (no Maneuver roll)
     CHECK(26 < kTuningFormat); // and the 3 x 2 px bomb's (look.bomb_px)
     CHECK(27 < kTuningFormat); // and the scorch-disc bomb craters' (look.crater_max)
+    CHECK(31 < kTuningFormat); // and format 31's (the shorter collision look-ahead)
+    CHECK(33 < kTuningFormat); // and format 33's (the 30,000 ft ceiling)
+    CHECK(35 < kTuningFormat); // and the calibres' (format 35, before the 65,000 ft ceiling)
+    CHECK(36 < kTuningFormat); // and the 65,000 ft ceiling's (format 36, with the flat engine step)
     CHECK(text.find("flight.level_power = ") != std::string::npos);
     CHECK(text.find("damage.enemy_engine_share = 0.625\n") != std::string::npos);
     CHECK(text.find("hit.behind.tail = 25\n") != std::string::npos);
@@ -151,7 +170,9 @@ TEST_CASE("Each plane's own flight numbers aren't in the file: they come from it
         CAPTURE(gone);
         CHECK(text.find(gone) == std::string::npos);
     }
-    CHECK(text.find("flight.ceiling_u = 600\n") != std::string::npos);
+    CHECK(text.find("flight.ceiling_u = 1300\n") != std::string::npos);
+    CHECK(text.find("flight.climb_fade_from = 0.8\n") != std::string::npos);
+    CHECK(text.find("look.zoom_height_u = 600\n") != std::string::npos);
 }
 
 TEST_CASE("A bomb's drawn size is tuned in look.bomb_px, kept within 3 to 24 pixels") {

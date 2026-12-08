@@ -86,10 +86,10 @@ struct PixelPt {
 [[nodiscard]] PixelPt view_origin(ScreenPt focus, int view_w, int view_h) noexcept;
 
 // How big the ground is drawn at a height (design/planes.md): full size on the deck, shrinking
-// steadily to `at_ceiling` at the ceiling, so up high you see more and plane and shadow stay in
-// view. Everything in the world is drawn at this scale except the planes' sprites. Above the
-// ceiling (only a plane with its own higher one gets there) it goes on shrinking to `at_top` at
-// `top`; with no `top`, it stays at `at_ceiling`.
+// steadily to `at_ceiling` at `ceiling` (30,000 ft, look.zoom_height_u), so up high you see more
+// and plane and shadow stay in view. Everything in the world is drawn at this scale except the
+// planes' sprites. Above that it goes on shrinking to `at_top` at `top` (the game's 65,000 ft
+// ceiling); with no `top`, it stays at `at_ceiling`.
 [[nodiscard]] constexpr float ground_zoom(float z, float ceiling, float at_ceiling,
                                           float top = 0.0f, float at_top = 0.0f) noexcept {
     return depth_scale(0.0f, z > 0.0f ? z : 0.0f, ceiling, at_ceiling, top, at_top);

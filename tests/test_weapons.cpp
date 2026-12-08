@@ -493,8 +493,12 @@ TEST_CASE("A round fired at a wingtip hits and damages that wing") {
 
 TEST_CASE("From a side, a fighter is hit where the round crosses it: engine, pilot, tail") {
     const Rules r;
-    for (const PlaneId id : {PlaneId::P12E, PlaneId::P26A, PlaneId::P36A, PlaneId::Ar65E,
-                             PlaneId::He51B, PlaneId::Bf109B}) {
+    for (const PlaneId id :
+         {PlaneId::P12E,       PlaneId::P26A,       PlaneId::P36A,        PlaneId::Ar65E,
+          PlaneId::He51B,      PlaneId::Bf109B,     PlaneId::Fury1,       PlaneId::Gauntlet2,
+          PlaneId::Gladiator1, PlaneId::Hurricane1, PlaneId::Spitfire1,   PlaneId::Bf109E3,
+          PlaneId::Bf109F4,    PlaneId::Fw190A3,    PlaneId::Ju87D,       PlaneId::P40B,
+          PlaneId::P40E,       PlaneId::F4F4,       PlaneId::Hurricane2c, PlaneId::Spitfire5b}) {
         CAPTURE(plane_type(id).name);
         const Body b = new_plane(r, id, 1000.0f, 1000.0f, 0.0f); // heading north
         const BodyShape& s = body_shape(plane_type(id).model);
@@ -522,18 +526,22 @@ TEST_CASE("From a side, a fighter is hit where the round crosses it: engine, pil
 
 TEST_CASE("From a side, a twin's near engine is in the way while that wing stands") {
     const Rules r;
-    Body b = new_plane(r, PlaneId::He111B2, 1000.0f, 1000.0f, 0.0f);
-    const BodyShape& s = body_shape(plane_type(b.type).model);
-    const float v = (s.nacelle.back + s.nacelle.front) * 0.5f;
-    const auto from_east = [&] {
-        return plane_hit(b, r.weapon, 1060.0f, 1000.0f + v, 940.0f, 1000.0f + v);
-    };
-    REQUIRE(from_east());
-    CHECK(from_east()->strike.zone == Zone::Engine);
-    CHECK(from_east()->strike.right);
-    b.damage.right_wing = 0.0f; // its engine went with it
-    REQUIRE(from_east());
-    CHECK(from_east()->strike.zone != Zone::Engine);
+    // A bomber, and the Bf 110C twin fighter (#246).
+    for (const PlaneId id : {PlaneId::He111B2, PlaneId::Bf110C}) {
+        CAPTURE(plane_type(id).name);
+        Body b = new_plane(r, id, 1000.0f, 1000.0f, 0.0f);
+        const BodyShape& s = body_shape(plane_type(b.type).model);
+        const float v = (s.nacelle.back + s.nacelle.front) * 0.5f;
+        const auto from_east = [&] {
+            return plane_hit(b, r.weapon, 1060.0f, 1000.0f + v, 940.0f, 1000.0f + v);
+        };
+        REQUIRE(from_east());
+        CHECK(from_east()->strike.zone == Zone::Engine);
+        CHECK(from_east()->strike.right);
+        b.damage.right_wing = 0.0f; // its engine went with it
+        REQUIRE(from_east());
+        CHECK(from_east()->strike.zone != Zone::Engine);
+    }
 }
 
 TEST_CASE("A stern chase spread across a fighter finds its engine and tail") {
@@ -620,4 +628,79 @@ TEST_CASE(
     REQUIRE(escorts_flying(w) > 0);
     CHECK_FALSE(w.bodies.back().enemy);
     CHECK(engine(w.bodies.back()) == doctest::Approx(40.0f));
+}
+
+TEST_CASE("The 40 mm hits harder than the 20 mm and flies slower; the IID's aiming guns fire only "
+          "tracer") {
+    // Owner, 2026-12-05: about 18 a hit, from the 3 lb shot; a slow round, hard to hit a plane
+    // with.
+    const WeaponParams p;
+    const auto& c40 = p.calibres[static_cast<std::size_t>(Calibre::Cannon40)];
+    const auto& c20 = p.calibres[static_cast<std::size_t>(Calibre::Cannon20)];
+    CHECK(c40.damage == doctest::Approx(18.0f));
+    CHECK(c40.damage > c20.damage);
+    CHECK(c40.speed_u_s < c20.speed_u_s);
+    // Every round from a tracer gun is a tracer; from any other, one in tracer_every.
+    Rules r;
+    r.fits = {Fit{PlaneId::Hurricane2c, outfit_with(FitPart::Guns, 2)}}; // the IID's guns
+    r.rederive();
+    World w;
+    w.bodies.push_back(new_plane(r, PlaneId::Hurricane2c, 1000.0f, 1000.0f, 0.0f, 0));
+    run(w, fire(true), kTicksPerSecond, r);
+    int browning = 0;
+    int tracers = 0;
+    int big = 0;
+    for (const Round& round : w.rounds) {
+        const bool rifle = round.damage == doctest::Approx(r.weapon.calibres[0].damage);
+        browning += rifle ? 1 : 0;
+        tracers += rifle && round.tracer ? 1 : 0;
+        big += round.damage == doctest::Approx(c40.damage) ? 1 : 0;
+    }
+    CHECK(browning > 0);
+    CHECK(tracers == browning);
+    CHECK(big > 0);
+}
+
+TEST_CASE("The new calibres (#265): their hits, speeds and names, as approved") {
+    const WeaponParams p;
+    const auto cal = [&p](Calibre c) { return p.calibres[static_cast<std::size_t>(c)]; };
+    CHECK(cal(Calibre::Cannon23).damage == doctest::Approx(9.0f));
+    CHECK(cal(Calibre::Cannon30).damage == doctest::Approx(13.0f)); // the MK 108's mine shell
+    CHECK(cal(Calibre::Cannon30L).damage == doctest::Approx(11.0f));
+    CHECK(cal(Calibre::Cannon37).damage == doctest::Approx(14.0f));
+    CHECK(cal(Calibre::Cannon57).damage == doctest::Approx(23.0f));
+    // The MK 108 is the slow 30 mm, the MK 101 the fast one; the MK 108's round lives longer.
+    CHECK(cal(Calibre::Cannon30).speed_u_s < cal(Calibre::Cannon30L).speed_u_s);
+    CHECK(cal(Calibre::Cannon30).life_s == doctest::Approx(1.0f));
+    // The slow-firing 37 and 57 mm fire nothing but tracer; the rest one in tracer_every.
+    CHECK(cal(Calibre::Cannon37).all_tracers);
+    CHECK(cal(Calibre::Cannon57).all_tracers);
+    CHECK_FALSE(cal(Calibre::Cannon30).all_tracers);
+    CHECK(std::string(calibre_name(Calibre::Cannon23)) == "23mm");
+    CHECK(std::string(calibre_name(Calibre::Cannon30)) == "30mm");
+    CHECK(std::string(calibre_name(Calibre::Cannon30L)) == "30mm"); // both 30 mm read alike
+    CHECK(std::string(calibre_name(Calibre::Cannon37)) == "37mm");
+    CHECK(std::string(calibre_name(Calibre::Cannon57)) == "57mm");
+}
+
+TEST_CASE("A 57 mm fires every round as a tracer, at its own damage") {
+    Rules r;
+    r.planes[0].guns[0] = {Calibre::Cannon57, 55.0f, 25, 0.0f, Mount::Fixed};
+    r.planes[0].gun_count = 1;
+    World w;
+    w.bodies.push_back(new_plane(r, PlaneId::P26A, 1000.0f, 1000.0f, 0.0f, 0));
+    // At 55 a minute a round lives shorter than the gap between rounds: look at every tick.
+    int seen = 0;
+    for (int tick = 0; tick < 3 * kTicksPerSecond; ++tick) {
+        run(w, fire(true), 1, r);
+        for (const Round& round : w.rounds) {
+            CHECK(round.tracer);
+            CHECK(round.damage == doctest::Approx(23.0f));
+            ++seen;
+        }
+    }
+    CHECK(seen > 0);
+    // Three rounds left the gun in 3 s, so rounds after the first (always a tracer) were tracers
+    // too.
+    CHECK(w.bodies[0].loadout.guns[0].rounds <= 22);
 }

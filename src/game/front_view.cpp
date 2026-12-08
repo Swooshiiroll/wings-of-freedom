@@ -35,7 +35,7 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
 
 } // namespace
 
-void draw_front(SDL_Renderer* r, const Front& f, int view_w, int view_h) {
+void draw_front(SDL_Renderer* r, const Front& f, int view_w, int view_h, const char* version) {
     SDL_SetRenderDrawColor(r, 22, 30, 40, 255);
     SDL_RenderClear(r);
     SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
@@ -70,6 +70,12 @@ void draw_front(SDL_Renderer* r, const Front& f, int view_w, int view_h) {
             title ? "ARROWS OR MOUSE   ENTER: CHOOSE"
                   : "ARROWS OR MOUSE   ENTER: CHOOSE   ESC: BACK",
             kDim);
+    if (title) {
+        // The full version, in the bottom left corner.
+        colour(r, kDim);
+        SDL_RenderDebugText(r, 6.0f, static_cast<float>(view_h) - 16.0f,
+                            (std::string("v") + version).c_str());
+    }
 }
 
 } // namespace wof::game

@@ -1,10 +1,17 @@
+#include "core/fitting.hpp"
 #include "core/hangar.hpp"
 #include "core/progress.hpp"
 #include "core/score.hpp"
 #include "core/upgrades.hpp"
 
+#include <algorithm>
+#include <array>
+#include <cmath>
 #include <cstddef>
+#include <initializer_list>
 #include <string>
+#include <tuple>
+#include <utility>
 #include <vector>
 
 #include "core/tuning.hpp"
@@ -33,18 +40,22 @@ Event down(int who) {
 TEST_CASE("Flaps cut the stall speed of the planes that came without them, at any speed") {
     const Rules r;
     for (const Nation nation : {Nation::US, Nation::Germany}) {
-        const FighterTree tree = fighter_tree(nation);
+        const FighterLine tree = fighter_line(nation);
         for (std::size_t step = 0; step < tree.size(); ++step) {
             const PlaneId id = tree[step];
             CAPTURE(std::string(plane_type(id).id));
-            // Each tree's third fighter had them from the factory; the first two can fit them.
-            CHECK(factory_flaps(id) == (step == 2));
-            CHECK(takes_flaps(id) == (step != 2));
-            const auto fit = [&](UpgradeSet set) {
-                return fit_plane(id, set, r.flight, r.damage, r.scale, r.upgrade).flight;
+            // From each line's third fighter on they came from the factory; the first two (the
+            // biplanes) can fit them.
+            CHECK(factory_flaps(id) == (step >= 2));
+            CHECK(takes_flaps(id) == (step < 2));
+            CHECK(ladder_steps(id, FitPart::Flaps) == (takes_flaps(id) ? 2 : 1));
+            const auto fit = [&](int flaps) {
+                return fit_plane(id, outfit_with(FitPart::Flaps, flaps), r.flight, r.damage,
+                                 r.scale, r.upgrade)
+                    .flight;
             };
             const FlightParams stock = fit(0);
-            const FlightParams flapped = fit(upgrade_bit(Upgrade::Flaps));
+            const FlightParams flapped = fit(1);
             const float share = takes_flaps(id) ? 0.89f : 1.0f;
             CHECK(stall_speed_at(flapped, 0.0f) == doctest::Approx(stock.stall_u_s * share));
             // In a turn too.
@@ -55,14 +66,14 @@ TEST_CASE("Flaps cut the stall speed of the planes that came without them, at an
     }
     CHECK_FALSE(takes_flaps(PlaneId::F22A));
     // The P-26A: 79 mph without them, 70 with.
-    const FlightParams p26 = fit_plane(PlaneId::P26A, upgrade_bit(Upgrade::Flaps), r.flight,
+    const FlightParams p26 = fit_plane(PlaneId::P26A, outfit_with(FitPart::Flaps, 1), r.flight,
                                        r.damage, r.scale, r.upgrade)
                                  .flight;
     CHECK(mph_of(p26.stall_u_s, r.scale) == doctest::Approx(79.0f));
     CHECK(mph_of(stall_speed_at(p26, 0.0f), r.scale) == doctest::Approx(70.3f).epsilon(0.005));
 }
 
-TEST_CASE("Flaps are bought like any upgrade, and a factory plane has nothing to buy") {
+TEST_CASE("Flaps are bought like any fit, and a factory plane has nothing to buy") {
     const Rules r;
     NationProgress n;
     n.points = 10000;
@@ -70,11 +81,11 @@ TEST_CASE("Flaps are bought like any upgrade, and a factory plane has nothing to
         plane.owned = true;
     }
     CHECK(r.price.flaps == 400);
-    CHECK(upgrade_state(n, 0, Upgrade::Flaps, r.price) == BuyState::Open);
-    CHECK(buy_upgrade(n, 0, Upgrade::Flaps, r.price));
+    CHECK(fit_buy_state(n, 0, FitPart::Flaps, 1, r.price.flaps) == BuyState::Open);
+    CHECK(buy_fit(n, 0, FitPart::Flaps, 1, r.price.flaps));
     CHECK(n.points == 9600);
-    CHECK(upgrade_state(n, 2, Upgrade::Flaps, r.price) == BuyState::Owned);
-    CHECK_FALSE(buy_upgrade(n, 2, Upgrade::Flaps, r.price));
+    CHECK(fit_buy_state(n, 2, FitPart::Flaps, 1, r.price.flaps) == BuyState::Locked); // P-36A
+    CHECK_FALSE(buy_fit(n, 2, FitPart::Flaps, 1, r.price.flaps));
     CHECK(n.points == 9600);
     // Saved and read back.
     Progress g;
@@ -82,10 +93,8 @@ TEST_CASE("Flaps are bought like any upgrade, and a factory plane has nothing to
     Progress again;
     std::string errors;
     CHECK(from_progress(to_progress(g), again, errors));
-    CHECK(has_upgrade(again.nations[0].planes[0].upgrades, Upgrade::Flaps));
-    // Its row in the lists is the ninth.
-    CHECK(upgrade_row(kUpgradeRows - 1).tiers[0] == Upgrade::Flaps);
-    CHECK(std::string(upgrade_row_name(PlaneId::P26A, kUpgradeRows - 1)) == "WING FLAPS");
+    CHECK(owns_fit(again.nations[0].planes[0], FitPart::Flaps, 1));
+    CHECK(fit_name(PlaneId::P26A, FitPart::Flaps, 1) == "WING FLAPS");
 }
 
 TEST_CASE("A chain raises the multiplier by a half each kill, up to x4") {
@@ -198,54 +207,76 @@ TEST_CASE("A plane falling over the south edge isn't home") {
     CHECK(got_home(b));
 }
 
-TEST_CASE("Each upgrade changes what it says, on every fighter") {
+TEST_CASE("Each fit changes what it says, on every fighter") {
     const Rules r;
-    for (const Nation nation : {Nation::US, Nation::Germany}) {
-        for (const PlaneId id : fighter_tree(nation)) {
+    for (const Nation nation : {Nation::US, Nation::Germany, Nation::UK}) {
+        for (const PlaneId id : fighter_line(nation)) {
             CAPTURE(std::string(plane_type(id).id));
-            const auto fit = [&](UpgradeSet set) {
-                return fit_plane(id, set, r.flight, r.damage, r.scale, r.upgrade);
+            const auto fit = [&](FitPart part, int step) {
+                return fit_plane(id, outfit_with(part, step), r.flight, r.damage, r.scale,
+                                 r.upgrade);
             };
-            const PlaneRules stock = fit(0);
+            const PlaneRules stock =
+                fit_plane(id, Outfit{}, r.flight, r.damage, r.scale, r.upgrade);
+            // The factory fits are the plane as everyone flies it.
             CHECK(stock.flight == r.planes[static_cast<std::size_t>(id)].flight);
 
-            const PlaneRules guns = fit(upgrade_bit(Upgrade::Guns));
-            const bool new_fifty =
-                guns.guns[1].calibre == Calibre::Heavy && stock.guns[1].calibre == Calibre::Rifle;
-            const bool better_gun = guns.gun_count > stock.gun_count || new_fifty;
-            CHECK(better_gun);
-
-            const PlaneRules engine = fit(upgrade_bit(Upgrade::Engine));
-            CHECK(engine.flight.max_level_u_s ==
-                  doctest::Approx(stock.flight.max_level_u_s * 1.10f));
-            CHECK(best_climb(engine.flight) ==
-                  doctest::Approx(best_climb(stock.flight) * 1.13f).epsilon(0.03));
-
-            const PlaneRules fuel = fit(upgrade_bit(Upgrade::Fuel));
-            CHECK(fuel.flight.tank_s == doctest::Approx(stock.flight.tank_s * 1.45f));
-
-            const PlaneRules armour = fit(upgrade_bit(Upgrade::Armour));
-            CHECK(armour.damage.wound_damage == doctest::Approx(stock.damage.wound_damage * 2.0f));
-            CHECK(armour.damage.leak_tank_s ==
-                  doctest::Approx(stock.damage.leak_tank_s * (id == PlaneId::P36A ? 2.0f : 1.0f)));
-
-            const PlaneRules bombs = fit(upgrade_bit(Upgrade::Bombs));
-            CHECK(static_cast<float>(bombs.bombs) * bombs.bomb_lb >
-                  static_cast<float>(stock.bombs) * stock.bomb_lb);
-
-            const PlaneRules sight = fit(upgrade_bit(Upgrade::Sight));
-            CHECK(sight.flight == stock.flight);
-            CHECK(std::string(upgrade_info(id, Upgrade::Sight).label) == "BOMB SIGHT");
-            for (int u = 0; u < kUpgrades; ++u) {
-                CHECK(std::string(upgrade_info(id, static_cast<Upgrade>(u)).label).size() > 0u);
+            // Armour: from the factory it's in effect already (owner, C6), else its step adds it.
+            const PlaneRules bare =
+                fit_plane(PlaneId::P12E, Outfit{}, r.flight, r.damage, r.scale, r.upgrade);
+            if (factory_armour(id)) {
+                CHECK(ladder_steps(id, FitPart::Armour) == 1);
+                CHECK(stock.damage.wound_damage ==
+                      doctest::Approx(bare.damage.wound_damage * 2.0f));
+            } else {
+                const PlaneRules armour = fit(FitPart::Armour, 1);
+                CHECK(armour.damage.wound_damage ==
+                      doctest::Approx(stock.damage.wound_damage * 2.0f));
+                // The kits that sealed the tanks: the P-36A's and P-40B's, and every 1943-45
+                // fighter's real kit but the Spitfire IX's (#247).
+                bool sealed = id == PlaneId::P36A || id == PlaneId::P40B;
+                for (const PlaneId kit :
+                     {PlaneId::Bf109G6, PlaneId::Fw190A8, PlaneId::Fw190F8, PlaneId::Fw190D9,
+                      PlaneId::Typhoon1b, PlaneId::Mosquito6, PlaneId::Tempest5, PlaneId::P47D,
+                      PlaneId::F6F3, PlaneId::P51B, PlaneId::F4U1D, PlaneId::P51D}) {
+                    sealed = sealed || id == kit;
+                }
+                CHECK(armour.damage.leak_tank_s ==
+                      doctest::Approx(stock.damage.leak_tank_s * (sealed ? 2.0f : 1.0f)));
+            }
+            // The bomb sight changes nothing in flight.
+            CHECK(fit(FitPart::Sight, 1).flight == stock.flight);
+            CHECK(fit_name(id, FitPart::Sight, 1) == "BOMB SIGHT");
+            // Each researched engine step changes the speed, the climb or the ceiling.
+            for (int s = 1; s < ladder_steps(id, FitPart::Engine); ++s) {
+                CAPTURE(s);
+                const PlaneRules e = fit(FitPart::Engine, s);
+                CHECK((e.flight.max_level_u_s != stock.flight.max_level_u_s ||
+                       best_climb(e.flight) != best_climb(stock.flight) ||
+                       e.flight.ceiling_u != stock.flight.ceiling_u));
+            }
+            for (int s = 1; s < ladder_steps(id, FitPart::Fuel); ++s) {
+                CAPTURE(s);
+                CHECK(fit(FitPart::Fuel, s).flight.tank_s > stock.flight.tank_s);
+            }
+            for (int s = 1; s < ladder_steps(id, FitPart::Bombs); ++s) {
+                CAPTURE(s);
+                const PlaneRules b = fit(FitPart::Bombs, s);
+                CHECK(static_cast<float>(b.bombs) * b.bomb_lb !=
+                      static_cast<float>(stock.bombs) * stock.bomb_lb);
+            }
+            for (int s = 1; s < ladder_steps(id, FitPart::Guns); ++s) {
+                CAPTURE(s);
+                const PlaneRules g = fit(FitPart::Guns, s);
+                CHECK_FALSE((g.guns == stock.guns && g.gun_count == stock.gun_count));
             }
         }
     }
 }
 
-TEST_CASE("A body with a fit flies the upgraded plane") {
+TEST_CASE("A body with a fit flies the fitted plane") {
     Rules r;
-    const int fit = r.add_fit({PlaneId::P26A, upgrade_bit(Upgrade::Guns)});
+    const int fit = r.add_fit({PlaneId::P26A, outfit_with(FitPart::Guns, 1)});
     const Body mine = new_plane(r, PlaneId::P26A, 0.0f, 0.0f, 0.0f, fit);
     const Body stock = new_plane(r, PlaneId::P26A, 0.0f, 0.0f, 0.0f);
     CHECK(mine.loadout.guns[1].rounds == 200); // the .50
@@ -256,35 +287,38 @@ TEST_CASE("A body with a fit flies the upgraded plane") {
     CHECK(plane_of(r, mine).guns[1].calibre == Calibre::Heavy);
 }
 
-TEST_CASE("Planes are bought in order, upgrades only for planes you own") {
+TEST_CASE("Planes are open by points in any order, fits only for planes you own") {
     const Prices p;
     NationProgress n;
     CHECK(n.planes[0].owned);
     CHECK(plane_state(n, 1, p) == BuyState::TooDear);
     n.points = 20000;
-    CHECK(plane_state(n, 2, p) == BuyState::Locked); // step 2 first
-    CHECK(upgrade_state(n, 1, Upgrade::Guns, p) == BuyState::Locked);
+    CHECK(plane_state(n, 2, p) == BuyState::Open); // no need for step 1 first
+    CHECK(plane_state(n, static_cast<int>(fighter_line(n.nation).size()), p) ==
+          BuyState::Locked); // past the end of the line
+    CHECK(fit_buy_state(n, 1, FitPart::Sight, 1, p.sight) == BuyState::Locked);
     CHECK(buy_plane(n, 1, p));
     CHECK(n.points == 17000);
     CHECK_FALSE(buy_plane(n, 1, p)); // once
     CHECK(buy_plane(n, 2, p));
     CHECK(n.points == 9000);
-    CHECK(buy_upgrade(n, 1, Upgrade::Sight, p));
+    CHECK(buy_fit(n, 1, FitPart::Sight, 1, p.sight));
     CHECK(n.points == 8700);
-    CHECK_FALSE(buy_upgrade(n, 1, Upgrade::Sight, p));
-    CHECK(has_upgrade(n.planes[1].upgrades, Upgrade::Sight));
-    CHECK_FALSE(has_upgrade(n.planes[0].upgrades, Upgrade::Sight)); // that plane only
+    CHECK_FALSE(buy_fit(n, 1, FitPart::Sight, 1, p.sight));
+    CHECK(owns_fit(n.planes[1], FitPart::Sight, 1));
+    CHECK_FALSE(owns_fit(n.planes[0], FitPart::Sight, 1)); // that plane only
 }
 
-TEST_CASE("progress.txt keeps points, planes and upgrades for both nations") {
+TEST_CASE("progress.txt keeps points, planes and their fits for both nations") {
     Progress g;
     g.nations[0].points = 450;
     g.nations[0].planes[1].owned = true;
     g.nations[0].flying = 1;
-    g.nations[0].planes[1].upgrades =
-        static_cast<UpgradeSet>(upgrade_bit(Upgrade::Guns) | upgrade_bit(Upgrade::Sight));
+    g.nations[0].planes[1].fits[part_index(FitPart::Guns)] = 0b10;
+    g.nations[0].planes[1].fits[part_index(FitPart::Sight)] = 0b10;
+    g.nations[0].planes[1].fitted = outfit_with(FitPart::Guns, 1);
     g.nations[1].points = 12;
-    g.nations[1].planes[0].upgrades = upgrade_bit(Upgrade::Fuel);
+    g.nations[1].planes[0].fits[part_index(FitPart::Fuel)] = 0b10;
     Progress back;
     std::string errors;
     CHECK(from_progress(to_progress(g), back, errors));
@@ -294,6 +328,12 @@ TEST_CASE("progress.txt keeps points, planes and upgrades for both nations") {
     CHECK_FALSE(from_progress("us.points = lots\nzzz = 1\nus.flying = p36a\n", odd, errors));
     CHECK(odd.nations[0].points == 0);
     CHECK(odd.nations[0].flying == 0); // not owned
+    // A fit on that isn't owned is taken off; a step past the ladder is reported.
+    Progress off;
+    errors.clear();
+    CHECK(from_progress("format = 2\np26a.fitted = engine=1\n", off, errors));
+    CHECK(off.nations[0].planes[1].fitted == Outfit{});
+    CHECK_FALSE(from_progress("format = 2\np26a.engine = 9\n", off, errors));
 }
 
 TEST_CASE("The hangar buys with two presses, and moving cancels") {
@@ -311,26 +351,21 @@ TEST_CASE("The hangar buys with two presses, and moving cancels") {
     hangar_move(h, -1); // moved: the question is gone
     CHECK_FALSE(h.confirm);
     CHECK(hangar_select(h, n, p) == HangarAction::None);
-    CHECK(hangar_select(h, n, p) == HangarAction::Changed);
+    // Bought, it's the plane to fly, and its fitting screen opens (#262).
+    CHECK(hangar_select(h, n, p) == HangarAction::Fit);
     CHECK(n.planes[1].owned);
     CHECK(n.flying == 1);
-    CHECK(h.row == kHangarFly); // bought: on to Fly
-    CHECK(h.step == 1);         // still showing its upgrades
+    CHECK(h.step == 1); // its stats show
     CHECK(n.points == 500);
-    // An upgrade of the shown plane: the sight (300).
-    hangar_point(h, kTreeSteps + static_cast<int>(Upgrade::Sight));
-    CHECK(hangar_select(h, n, p) == HangarAction::None);
-    CHECK(hangar_select(h, n, p) == HangarAction::Changed);
-    CHECK(n.points == 200);
-    // Back to the first plane: choosing it just selects it.
+    hangar_fitted(h); // back from fitting: on to Fly
+    CHECK(h.row == kHangarFly);
+    // Back to the first plane: choosing it makes it the one to fly and fits it out.
     hangar_point(h, 0);
-    CHECK(hangar_select(h, n, p) == HangarAction::Changed);
+    CHECK(hangar_select(h, n, p) == HangarAction::Fit);
     CHECK(n.flying == 0);
-    CHECK(h.row == kHangarFly);
-    // The one already chosen: nothing changes, and the cursor still goes to Fly.
-    hangar_point(h, 0);
-    CHECK(hangar_select(h, n, p) == HangarAction::None);
-    CHECK(h.row == kHangarFly);
+    // The one already chosen opens its fitting screen as well.
+    CHECK(hangar_select(h, n, p) == HangarAction::Fit);
+    CHECK(n.flying == 0);
     // One you can't have yet leaves the cursor where it is.
     hangar_point(h, 2);
     CHECK(hangar_select(h, n, p) == HangarAction::None);
@@ -345,9 +380,11 @@ TEST_CASE("The hangar buys with two presses, and moving cancels") {
     CHECK(hangar_select(h, n, p) == HangarAction::Quit);
 }
 
-TEST_CASE("The plane screen: two columns under a nation tab") {
+TEST_CASE("The plane screen: one column under a nation tab") {
     NationProgress n;
-    Hangar h = open_hangar(n);
+    // A line all on one page, so no page row sits under the tab.
+    constexpr std::array<PlaneId, 3> one_page{PlaneId::P12E, PlaneId::P26A, PlaneId::P36A};
+    Hangar h = hangar_on(one_page, 0);
     hangar_move(h, -1); // up from the top: the tab
     CHECK(h.row == kHangarNation);
     CHECK(hangar_side(h, 1) == HangarAction::NextNation);
@@ -358,17 +395,12 @@ TEST_CASE("The plane screen: two columns under a nation tab") {
     CHECK(h.row == 0);
     hangar_move(h, 4); // down the left column: planes, Fly, Reset
     CHECK(h.row == kHangarReset);
-    CHECK(hangar_side(h, 1) == HangarAction::None); // over to the upgrades
-    CHECK(h.row == kTreeSteps);
-    hangar_move(h, 2);
-    CHECK(h.row == kTreeSteps + 2);
-    hangar_side(h, 1); // already on the right: stays
-    CHECK(h.row == kTreeSteps + 2);
-    hangar_side(h, -1); // back where you were on the left
+    // One column now: the upgrades are on the fitting screen (#262), so left and right stay put.
+    CHECK(hangar_side(h, 1) == HangarAction::None);
     CHECK(h.row == kHangarReset);
-    hangar_side(h, 1);
-    CHECK(h.row == kTreeSteps + 2); // and where you were on the right
-    hangar_move(h, -3);             // up past the top of the upgrades: the tab
+    CHECK(hangar_side(h, -1) == HangarAction::None);
+    CHECK(h.row == kHangarReset);
+    hangar_move(h, -5); // up past the top of the planes: the tab
     CHECK(h.row == kHangarNation);
     hangar_move(h, -1); // and round to the bottom of the left column
     CHECK(h.row == kHangarQuit);
@@ -376,68 +408,78 @@ TEST_CASE("The plane screen: two columns under a nation tab") {
     CHECK(h.row == kHangarNation);
 }
 
-TEST_CASE("The training plane screen: everything free, no Reset") {
+TEST_CASE("The training plane screen: everything free, Rules in Reset's place") {
     RangeSetup s;
     s.plane = static_cast<int>(PlaneId::He51B);
     Hangar h = open_training_hangar(Nation::Germany, s);
     CHECK(h.training);
     CHECK(h.row == 1); // on the plane you practise in
     hangar_point(h, 2);
-    CHECK(hangar_select_training(h, Nation::Germany, s) == HangarAction::Changed);
+    CHECK(hangar_select_training(h, s) == HangarAction::Fit); // its fitting screen (#262)
     CHECK(s.plane == static_cast<int>(PlaneId::Bf109B));
-    CHECK(h.row == kHangarFly); // picked: on to Fly
+    hangar_fitted(h);
+    CHECK(h.row == kHangarFly); // back from fitting: on to Fly
     CHECK(h.step == 2);
-    hangar_side(h, 1);
-    CHECK(hangar_select_training(h, Nation::Germany, s) == HangarAction::Changed);
-    CHECK(has_upgrade(s.upgrades, static_cast<Upgrade>(0)));
-    hangar_select_training(h, Nation::Germany, s);
-    CHECK_FALSE(has_upgrade(s.upgrades, static_cast<Upgrade>(0)));
-    hangar_side(h, -1); // back to Fly; Reset is skipped on the way to Quit
-    CHECK(h.row == kHangarFly);
-    CHECK(hangar_select_training(h, Nation::Germany, s) == HangarAction::Fly);
+    CHECK(hangar_select_training(h, s) == HangarAction::Fly); // flies the range at once (#234)
+    // Rules, between Fly and Quit, opens the range's options; nothing is changed by it.
+    const RangeSetup before = s;
+    hangar_move(h, 1);
+    CHECK(h.row == kHangarRules);
+    CHECK(hangar_select_training(h, s) == HangarAction::Rules);
+    CHECK(s == before);
     hangar_move(h, 1);
     CHECK(h.row == kHangarQuit);
-    CHECK(hangar_select_training(h, Nation::Germany, s) == HangarAction::Quit);
-    hangar_point(h, kHangarReset);
-    CHECK(h.row == kHangarQuit);
+    CHECK(hangar_select_training(h, s) == HangarAction::Quit);
+    hangar_point(h, kHangarRules); // the mouse reaches it too
+    CHECK(h.row == kHangarRules);
 }
 
-TEST_CASE("Points, prices and upgrade strength are in the tuning file") {
+TEST_CASE("Points and prices are in the tuning file, the fits' gains too (#267)") {
     Tuning t;
     std::string errors;
-    CHECK(from_tuning("price.step2 = 1000\nscore.chain_max = 6\nupgrade.engine_speed = 1.2\n", t,
-                      errors));
+    CHECK(from_tuning("price.step2 = 1000\nscore.chain_max = 6\nprice.gain_engine = 0.2\n"
+                      "price.fit_floor = 0.5\n",
+                      t, errors));
     CHECK(t.rules.price.step2 == 1000);
     CHECK(t.rules.score.chain_max == doctest::Approx(6.0f));
-    CHECK(t.rules.upgrade.engine_speed == doctest::Approx(1.2f));
+    CHECK(t.rules.price.gain_engine == doctest::Approx(0.2f));
+    CHECK(t.rules.price.fit_floor == doctest::Approx(0.5f));
+    // The flat engine and fuel steps are gone: the fits set the figures.
+    errors.clear();
+    CHECK_FALSE(from_tuning("upgrade.engine_speed = 1.2\n", t, errors));
 }
 
-TEST_CASE("Ammunition boxes: half as many rounds again a tier, for every gun the pilot fires") {
+TEST_CASE("Ammunition boxes: half as many rounds again a step, for every gun the pilot fires") {
     const Rules r;
-    const auto total = [&](PlaneId id, UpgradeSet set) {
-        const PlaneRules p = fit_plane(id, set, r.flight, r.damage, r.scale, r.upgrade);
+    const auto total = [&](PlaneId id, const Outfit& o) {
+        const PlaneRules p = fit_plane(id, o, r.flight, r.damage, r.scale, r.upgrade);
         int n = 0;
         for (int g = 0; g < p.gun_count; ++g) {
             n += p.guns[static_cast<std::size_t>(g)].rounds;
         }
         return n;
     };
-    const UpgradeSet larger = upgrade_bit(Upgrade::Ammo);
-    const auto both = static_cast<UpgradeSet>(larger | upgrade_bit(Upgrade::Ammo2));
-    CHECK(total(PlaneId::P12E, 0) == 1200);
-    CHECK(total(PlaneId::P12E, larger) == 1800);
-    CHECK(total(PlaneId::P12E, both) == 2400);
-    CHECK(total(PlaneId::P26A, both) == 2000);
-    // The guns the guns upgrade adds get them too.
-    const UpgradeSet guns = upgrade_bit(Upgrade::Guns);
+    CHECK(total(PlaneId::P12E, Outfit{}) == 1200);
+    CHECK(total(PlaneId::P12E, outfit_with(FitPart::Ammo, 1)) == 1800);
+    CHECK(total(PlaneId::P12E, outfit_with(FitPart::Ammo, 2)) == 2400);
+    CHECK(total(PlaneId::P26A, outfit_with(FitPart::Ammo, 2)) == 2000);
+    // The guns a gun fit brings get them too: the Bf 109B's four MG 17s.
+    const Outfit guns = outfit_with(FitPart::Guns, 2);
     CHECK(total(PlaneId::Bf109B, guns) == 1840);
-    CHECK(total(PlaneId::Bf109B, static_cast<UpgradeSet>(guns | larger)) == 2760);
-    CHECK(total(PlaneId::Bf109B, static_cast<UpgradeSet>(guns | both)) == 3680);
-    // The second does nothing by itself, and the counter's four digits hold the most there is.
-    CHECK(total(PlaneId::P12E, upgrade_bit(Upgrade::Ammo2)) == 1200);
-    for (const Nation nation : {Nation::US, Nation::Germany}) {
-        for (const PlaneId id : fighter_tree(nation)) {
-            CHECK(total(id, kAllUpgrades) <= 9999);
+    CHECK(total(PlaneId::Bf109B, outfit_with(FitPart::Ammo, 1, guns)) == 2760);
+    CHECK(total(PlaneId::Bf109B, outfit_with(FitPart::Ammo, 2, guns)) == 3680);
+    // The counter's five digits hold the most there is, every part on its last step.
+    for (const Nation nation : kRosterNations) {
+        for (const PlaneId id : fighter_line(nation)) {
+            CAPTURE(std::string(plane_type(id).id));
+            for (int s = 0; s < ladder_steps(id, FitPart::Guns); ++s) {
+                Outfit all = outfit_with(FitPart::Guns, s, outfit_with(FitPart::Ammo, 2));
+                all.set(FitPart::Gunner, ladder_steps(id, FitPart::Gunner) - 1);
+                for (int g = 0; g < kMaxGuns; ++g) {
+                    const PlaneRules p = fit_plane(id, all, r.flight, r.damage, r.scale, r.upgrade);
+                    CHECK(p.guns[static_cast<std::size_t>(g)].rounds <= 99999);
+                }
+            }
         }
     }
 }
@@ -448,87 +490,125 @@ TEST_CASE("The extra ammunition boxes go on the larger ones: bought, fitted and 
     NationProgress& n = g.nations[0];
     n.planes[0].owned = true;
     n.points = 100000;
-    CHECK(upgrade_price(Upgrade::Ammo, r.price) == 500);
-    CHECK(upgrade_price(Upgrade::Ammo2, r.price) == 800);
-    CHECK(upgrade_state(n, 0, Upgrade::Ammo2, r.price) == BuyState::Locked);
-    buy_upgrade(n, 0, Upgrade::Ammo, r.price);
-    CHECK(upgrade_state(n, 0, Upgrade::Ammo2, r.price) == BuyState::Open);
-    buy_upgrade(n, 0, Upgrade::Ammo2, r.price);
-
-    // The two above the eighth bit survive a save, and an old save still loads.
+    CHECK(fit_price(PlaneId::P12E, FitPart::Ammo, 1, r.price, r.weapon) == 500);
+    CHECK(fit_price(PlaneId::P12E, FitPart::Ammo, 2, r.price, r.weapon) == 800);
+    CHECK(fit_buy_state(n, 0, FitPart::Ammo, 2, 800) == BuyState::Locked);
+    CHECK(buy_fit(n, 0, FitPart::Ammo, 1, 500));
+    CHECK(fit_buy_state(n, 0, FitPart::Ammo, 2, 800) == BuyState::Open);
+    CHECK(buy_fit(n, 0, FitPart::Ammo, 2, 800));
+    n.planes[0].fitted.set(FitPart::Ammo, 2);
     Progress back;
     std::string errors;
     CHECK(from_progress(to_progress(g), back, errors));
-    CHECK(back.nations[0].planes[0].upgrades == n.planes[0].upgrades);
-    CHECK(has_upgrade(back.nations[0].planes[0].upgrades, Upgrade::Ammo2));
-
-    Upgrade u = Upgrade::Guns;
-    CHECK(parse_upgrade("ammo2", u));
-    CHECK(u == Upgrade::Ammo2);
+    CHECK(back.nations[0].planes[0] == n.planes[0]);
 }
 
-TEST_CASE("The upgrade lists have nine rows: tiers stack on one, with a mark each") {
-    CHECK(kUpgradeRows == 9);
-    int tiers = 0;
-    UpgradeSet seen = 0;
-    for (int row = 0; row < kUpgradeRows; ++row) {
-        const UpgradeRow r = upgrade_row(row);
-        tiers += r.count;
-        for (int i = 0; i < r.count; ++i) {
-            seen =
-                static_cast<UpgradeSet>(seen | upgrade_bit(r.tiers[static_cast<std::size_t>(i)]));
+TEST_CASE("The rear gunner is a part, on the planes that carried one (#246)") {
+    const Rules r;
+    const auto fit = [&r](PlaneId id, const Outfit& o) {
+        return fit_plane(id, o, r.flight, r.damage, r.scale, r.upgrade);
+    };
+    const Outfit gunner = outfit_with(FitPart::Gunner, 1);
+    // Its own part, shown only on planes that carried a rear gunner: the Bf 110C and the Ju 87D.
+    for (int i = 0; i < kPlaneTypes; ++i) {
+        const auto id = static_cast<PlaneId>(i);
+        CAPTURE(std::string(plane_type(id).id));
+        const bool carried = id == PlaneId::Bf110C || id == PlaneId::Ju87D;
+        CHECK(takes_rear_gunner(id) == carried);
+        CHECK(fit_parts(id) == (carried ? 10 : 9)); // the fitting screen's parts (#262)
+        CHECK(ladder_steps(id, FitPart::Gunner) == (carried ? 2 : 1));
+    }
+    CHECK(fit_name(PlaneId::Bf110C, FitPart::Gunner, 1) == "REAR GUNNER");
+    CHECK(fit_name(PlaneId::Ju87D, FitPart::Gunner, 1) == "REAR GUNNER (MG 81Z)");
+    CHECK(fit_real(PlaneId::Bf110C, FitPart::Gunner, 1));
+    // Its own price, the guns' to start (price.gunner).
+    const Prices p;
+    CHECK(fit_price(PlaneId::Bf110C, FitPart::Gunner, 1, p, r.weapon) == p.guns);
+
+    for (const PlaneId id : {PlaneId::Bf110C, PlaneId::Ju87D}) {
+        CAPTURE(std::string(plane_type(id).id));
+        const PlaneType& t = plane_type(id);
+        // Silent without it: its gun isn't carried, so it never fires and takes no hits.
+        const PlaneRules none = fit(id, Outfit{});
+        CHECK(none.gun_count == t.gun_count - 1);
+        for (int g = 0; g < none.gun_count; ++g) {
+            CHECK(none.guns[static_cast<std::size_t>(g)].mount == Mount::Fixed);
+        }
+        CHECK(none.damage.gunners == 0);
+        CHECK(none.damage.gunner_at == 0);
+        CHECK(pilot_guns(none) == pilot_guns(fit(id, gunner)));
+        // Fitted, it flies: the real gun at the real rate, a dorsal gunner to hit.
+        const PlaneRules with = fit(id, gunner);
+        REQUIRE(with.gun_count == t.gun_count);
+        const GunSpec& rear = with.guns[static_cast<std::size_t>(t.gun_count - 1)];
+        CHECK(rear == t.guns[static_cast<std::size_t>(t.gun_count - 1)]);
+        CHECK(rear.mount == Mount::Dorsal);
+        CHECK(with.damage.gunners == 1);
+        // The ammo boxes add to its rounds too (owner, C5).
+        const PlaneRules boxes = fit(id, outfit_with(FitPart::Ammo, 1, gunner));
+        CHECK(boxes.guns[static_cast<std::size_t>(t.gun_count - 1)].rounds ==
+              static_cast<int>(
+                  std::lround(static_cast<float>(rear.rounds) * (1.0f + r.upgrade.ammo_step))));
+        // Every gun fit keeps the rear gun as it is (#267).
+        for (int s = 1; s < ladder_steps(id, FitPart::Guns); ++s) {
+            CAPTURE(s);
+            const PlaneRules g = fit(id, outfit_with(FitPart::Guns, s, gunner));
+            REQUIRE(g.gun_count >= 1);
+            CHECK(g.guns[static_cast<std::size_t>(g.gun_count - 1)] == rear);
         }
     }
-    CHECK(tiers == kUpgrades); // every upgrade on exactly one row
-    CHECK(seen == kAllUpgrades);
-    CHECK(std::string(upgrade_row_name(PlaneId::P12E, 7)) == "AMMO BOXES");
-    CHECK(std::string(upgrade_row_name(PlaneId::P12E, 6)) == "FIRE SUPPRESSION");
-    CHECK(std::string(upgrade_row_name(PlaneId::P12E, 5)) == "BOMB SIGHT");
-
-    const UpgradeSet one = upgrade_bit(Upgrade::Ammo);
-    CHECK(tier_marks(0, 7) == "[ ][ ]");
-    CHECK(tier_marks(one, 7) == "[x][ ]");
-    CHECK(tier_marks(kAllUpgrades, 7) == "[x][x]");
-    CHECK(tier_marks(kAllUpgrades, 0).empty());
-    CHECK(next_tier(0, 7) == Upgrade::Ammo);
-    CHECK(next_tier(one, 7) == Upgrade::Ammo2);
-    CHECK(next_tier(kAllUpgrades, 7) == Upgrade::Ammo2);
-
-    // Training: none, tier 1, tier 2, none; and the other way. Other rows are left alone.
-    const UpgradeSet guns = upgrade_bit(Upgrade::Guns);
-    UpgradeSet s = cycle_row(guns, 7, 1);
-    CHECK(s == (guns | one));
-    s = cycle_row(s, 7, 1);
-    CHECK(tiers_fitted(s, 7) == 2);
-    CHECK(cycle_row(s, 7, 1) == guns);
-    CHECK(tiers_fitted(cycle_row(guns, 7, -1), 7) == 2);
-    CHECK(cycle_row(guns, 0, 1) == 0); // one tier: on and off
-
-    CHECK(tier_text(Upgrade::Ammo, 0.5f) == "TIER 1: +50% ROUNDS.");
-    CHECK(tier_text(Upgrade::Ammo2, 0.5f) == "TIER 2: +100% ROUNDS IN ALL.");
-    CHECK(tier_text(Upgrade::Guns, 0.5f).empty());
-    // The line under the hangar holds the longest of them.
-    for (const Upgrade u : {Upgrade::Suppression, Upgrade::Bottle, Upgrade::Ammo, Upgrade::Ammo2}) {
-        CHECK((tier_text(u, 0.5f) + " NEED 9,999 MORE POINTS").size() <= 60u);
-    }
+    // On a plane without one the part does nothing.
+    CHECK(fit(PlaneId::Bf109E3, gunner).guns == fit(PlaneId::Bf109E3, Outfit{}).guns);
 }
 
-TEST_CASE("In the hangar one row buys its tiers in turn") {
-    NationProgress n;
-    n.planes[0].owned = true;
-    n.points = 5000;
-    const Prices p;
-    Hangar h = open_hangar(n);
-    hangar_point(h, kTreeSteps + 7);
-    CHECK(hangar_select(h, n, p) == HangarAction::None); // asks first
-    CHECK(hangar_select(h, n, p) == HangarAction::Changed);
-    CHECK(tiers_fitted(n.planes[0].upgrades, 7) == 1);
-    CHECK(n.points == 4500);
-    CHECK(hangar_select(h, n, p) == HangarAction::None);
-    CHECK(hangar_select(h, n, p) == HangarAction::Changed);
-    CHECK(tiers_fitted(n.planes[0].upgrades, 7) == 2);
-    CHECK(n.points == 3700);
-    CHECK(hangar_select(h, n, p) == HangarAction::None); // nothing left on the row
-    CHECK(n.points == 3700);
-    CHECK(kHangarFly == kTreeSteps + kUpgradeRows);
+TEST_CASE("Armour the plane came with is its only armour fit, and in effect") {
+    const Rules r;
+    // Owner, C6: the P-40E's, F4F-4's and P-38F's armour and sealed tanks.
+    for (const PlaneId id : {PlaneId::P40E, PlaneId::F4F4, PlaneId::P38F}) {
+        CAPTURE(std::string(plane_type(id).id));
+        CHECK(factory_armour(id));
+        CHECK(factory_part(id, FitPart::Armour));
+        const PlaneRules stock = fit_plane(id, Outfit{}, r.flight, r.damage, r.scale, r.upgrade);
+        // In effect without buying: a wound takes more hitting, a leak runs slower.
+        CHECK(stock.damage.wound_damage ==
+              doctest::Approx(r.damage.wound_damage / r.upgrade.armour_pilot));
+        CHECK(stock.damage.leak_tank_s ==
+              doctest::Approx(r.damage.leak_tank_s / r.upgrade.sealed_leak));
+    }
+    CHECK_FALSE(factory_armour(PlaneId::P40B)); // its sealed tanks are a fit
+    CHECK(factory_part(PlaneId::P36A, FitPart::Flaps));
+    CHECK_FALSE(factory_part(PlaneId::P36A, FitPart::Armour));
+}
+
+TEST_CASE("Factory armour is part of the plane whoever flies it, enemies and escorts too") {
+    // Owner, 2026-12-05: as factory flaps are.
+    const Rules r;
+    for (const PlaneId id : {PlaneId::P40E, PlaneId::F4F4, PlaneId::P38F}) {
+        CAPTURE(std::string(plane_type(id).id));
+        const auto i = static_cast<std::size_t>(id);
+        CHECK(r.planes[i].damage.wound_damage ==
+              doctest::Approx(r.damage.wound_damage / r.upgrade.armour_pilot));
+        CHECK(r.enemy_planes[i].damage.wound_damage ==
+              doctest::Approx(r.damage.wound_damage / r.upgrade.armour_pilot));
+        CHECK(r.planes[i].damage.leak_tank_s ==
+              doctest::Approx(r.damage.leak_tank_s / r.upgrade.sealed_leak));
+    }
+    // Every other plane flies its stock damage.
+    CHECK(r.planes[static_cast<std::size_t>(PlaneId::P40B)].damage.wound_damage ==
+          doctest::Approx(r.damage.wound_damage));
+}
+
+TEST_CASE("The P-12E's and He 51B's bombs, as the sources have them (owner, 2026-12-06)") {
+    const Rules r;
+    const auto fit = [&r](PlaneId id, int step) {
+        return fit_plane(id, outfit_with(FitPart::Bombs, step), r.flight, r.damage, r.scale,
+                         r.upgrade);
+    };
+    const PlaneRules p12 = fit(PlaneId::P12E, 1);
+    CHECK(p12.bombs == 4);
+    CHECK(p12.bomb_lb == doctest::Approx(122.0f));
+    CHECK(fit(PlaneId::He51B, 0).bombs == 0); // none from the factory
+    const PlaneRules he51 = fit(PlaneId::He51B, 2);
+    CHECK(he51.bombs == 4); // the C-1's 50 kg bombs
+    CHECK(he51.bomb_lb == doctest::Approx(110.2f));
 }

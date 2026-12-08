@@ -11,9 +11,8 @@ going home a choice. Numbers are (start) values in `tuning.txt` (`base.*`, `scor
 - **Full service, automatically:** fuel, plane and pilot, ammunition, bombs and extinguisher.
 - A **panel** over the paused battle shows the sortie's report, then:
   - **Take off**;
-  - **Shop:** buy and fit upgrades for the plane you're flying (no changing planes; tiered ones on
-    one row, as in the hangar). Two presses
-    buy;
+  - **Shop:** the fitting screen for the plane you're flying (`hangar_parts.md`, #262; no changing
+    planes). Two presses buy, another fits;
   - **Stand down:** ends the run, with a summary. Death ends it too.
 - **Take off:** just north of the south edge (**300 u**), heading north at **8,000 ft**, the battle
   as you left it (rounds and bombs in the air are gone).
@@ -62,11 +61,14 @@ going home a choice. Numbers are (start) values in `tuning.txt` (`base.*`, `scor
 
 ## The escort
 
-- **Four fighters** of your nation's third type (two steps up, capped at the top of the tree), as
-  skilled as the current wave's enemies, flying in from the south. They can be shot down.
+- **Four fighters** two steps above yours in your nation's line, the line's last past its end
+  (`aircraft_roster.md`; with today's three planes, always the third), as skilled as the current
+  wave's enemies, flying in from the south. They can be shot down.
 - Enemy fighters go for whoever is nearer, you or an escort; bomber gunners and flak shoot at
   either.
 - They **can't hurt you**, you can't hurt them (rounds and blasts pass), and you can't collide.
+- They keep station **20 u** above you (owner, 2026-12-02, #198), above the height at which
+  pilots evade you, so they don't break away from you while forming up.
 - Their kills pay **half**, outside your chain and your "shot down" tally.
 - They cover you until you land. Land before they arrive and they meet you at take-off. After an
   SOS landing they stay **30 s** past take-off, then head home.
