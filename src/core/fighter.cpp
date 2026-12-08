@@ -161,7 +161,6 @@ constexpr Rgb8 kArmyYellow{224, 182, 46};
 constexpr Rgb8 kSilver{182, 186, 192}; // bare metal
 constexpr Rgb8 kSilverDark{128, 132, 140};
 constexpr Rgb8 kRlm02{118, 128, 104};   // the Ar 65's grey-green
-constexpr Rgb8 kRlmGreen{90, 99, 84};   // the Bf 109B's dark grey-green, clear of the fields
 constexpr Rgb8 kRlmBlue{146, 172, 196}; // its pale blue underside
 
 // A fin: an upright blade on the tail, its back at y0 and front at y1, `height` tall.
@@ -213,31 +212,6 @@ std::vector<Block> p12_model() {
     return m;
 }
 
-// The Arado Ar 65E: a big biplane with a long inline engine, a deep chin radiator and two struts a
-// side, all in grey-green. About 29 u across and 22 u long.
-std::vector<Block> ar65_model() {
-    std::vector<Block> m;
-    m.push_back(
-        taper_y(5.0f, 1.25f, -1.1f, 1.3f, 9.3f, 0.85f, -0.6f, 0.9f, kGreyMetal, Part::Engine));
-    m.push_back(box(-0.9f, 0.9f, 4.8f, 7.6f, -2.5f, -1.1f, kDark, Part::Engine));
-    m.push_back(box(-0.45f, 0.45f, 9.3f, 10.2f, -0.2f, 0.6f, kSpinnerColour, Part::Engine));
-    m.push_back(box(-1.15f, 1.15f, -2.0f, 5.0f, -1.1f, 1.3f, kRlm02, Part::Fuselage));
-    m.push_back(taper_y(-2.0f, 1.15f, -1.1f, 1.3f, -11.0f, 0.35f, -0.1f, 0.6f, kRlm02, Part::Tail));
-    for (const float side : {-1.0f, 1.0f}) {
-        const Part part = side < 0.0f ? Part::LeftWing : Part::RightWing;
-        m.push_back(slab(side * 1.1f, side * 12.6f, -1.4f, 2.2f, -1.2f, 0.8f, 0.5f, part, kRlm02));
-        m.push_back(slab(side * 0.3f, side * 14.3f, 0.2f, 4.2f, 3.0f, 0.8f, 0.0f, part, kRlm02));
-        m.push_back(strut(side * 6.0f, 1.2f, -0.4f, 3.0f, part));
-        m.push_back(strut(side * 10.0f, 1.2f, -0.2f, 3.0f, part));
-        m.push_back(strut(side * 0.8f, 1.8f, 1.3f, 3.0f, Part::Fuselage));
-    }
-    m.push_back(box(-4.8f, 4.8f, -11.0f, -8.8f, 0.1f, 0.4f, kRlm02, Part::Tail));
-    m.push_back(fin_blade(-11.5f, -8.8f, 3.0f, kRlm02));
-    open_cockpit(m, -0.7f);
-    fixed_gear(m, 2.2f);
-    return m;
-}
-
 // The Curtiss P-36A Hawk: a low-wing monoplane with a big radial, an enclosed canopy and its gear
 // up; bare metal with yellow wings and tail. About 29 u across and 22 u long.
 std::vector<Block> p36_model() {
@@ -260,68 +234,6 @@ std::vector<Block> p36_model() {
     m.push_back(box(-0.4f, 0.4f, -0.2f, 0.6f, 1.4f, 2.7f, kLeather, Part::Cockpit));
     m.push_back(
         taper_y(-0.2f, 0.55f, 1.4f, 2.5f, -4.2f, 0.2f, 1.4f, 1.5f, kSilver, Part::Fuselage));
-    return m;
-}
-
-// The Messerschmitt Bf 109B: a slim low-wing monoplane with a pointed inline nose, a framed
-// canopy and square-cut wingtips; dark green over a pale blue belly. About 25 u across and 22 u
-// long.
-std::vector<Block> bf109_model() {
-    std::vector<Block> m;
-    m.push_back(
-        taper_y(5.5f, 1.1f, -1.0f, 1.2f, 9.8f, 0.65f, -0.5f, 0.8f, kRlmGreen, Part::Engine));
-    m.push_back(box(-0.55f, 0.55f, 5.6f, 8.0f, -1.7f, -0.9f, kDark, Part::Engine));
-    m.push_back(box(-0.45f, 0.45f, 9.8f, 10.8f, -0.25f, 0.65f, kSpinnerColour, Part::Engine));
-    m.push_back(box(-1.05f, 1.05f, -2.0f, 5.5f, 0.0f, 1.3f, kRlmGreen, Part::Fuselage));
-    m.push_back(box(-1.05f, 1.05f, -2.0f, 5.5f, -1.0f, 0.0f, kRlmBlue, Part::Fuselage));
-    m.push_back(
-        taper_y(-2.0f, 1.05f, -1.0f, 1.3f, -10.5f, 0.3f, -0.1f, 0.6f, kRlmGreen, Part::Tail));
-    m.push_back(low_wing(-1.0f, -12.65f, -0.6f, 3.8f, 0.6f, 2.8f, -1.0f, -0.45f, 1.0f,
-                         Part::LeftWing, kRlmGreen));
-    m.push_back(low_wing(1.0f, 12.65f, -0.6f, 3.8f, 0.6f, 2.8f, -1.0f, -0.45f, 1.0f,
-                         Part::RightWing, kRlmGreen));
-    m.push_back(box(-4.2f, 4.2f, -10.4f, -8.6f, 0.3f, 0.6f, kRlmGreen, Part::Tail));
-    m.push_back(fin_blade(-11.0f, -8.8f, 3.2f, kRlmGreen));
-    m.push_back(box(-0.55f, 0.55f, -0.2f, 2.8f, 1.3f, 2.2f, kGlass, Part::Cockpit));
-    m.push_back(
-        taper_y(-0.2f, 0.5f, 1.3f, 2.1f, -4.0f, 0.2f, 1.3f, 1.45f, kRlmGreen, Part::Fuselage));
-    return m;
-}
-
-std::vector<Block> he51_model() {
-    std::vector<Block> m;
-    // The inline engine's long, pointed nose, a radiator underneath, and the spinner.
-    m.push_back(
-        taper_y(5.5f, 1.2f, -1.0f, 1.3f, 10.0f, 0.6f, -0.35f, 0.7f, kGreyMetal, Part::Engine));
-    m.push_back(box(-0.7f, 0.7f, 5.0f, 7.0f, -2.0f, -1.0f, kDark, Part::Engine));
-    m.push_back(box(-0.35f, 0.35f, 10.0f, 11.0f, -0.15f, 0.55f, kSpinnerColour, Part::Engine));
-    // Fuselage and tail cone.
-    m.push_back(box(-1.1f, 1.1f, -2.0f, 5.5f, -1.0f, 1.3f, kRlmGrey, Part::Fuselage));
-    m.push_back(
-        taper_y(-2.0f, 1.1f, -1.0f, 1.3f, -11.0f, 0.35f, -0.1f, 0.6f, kRlmGrey, Part::Tail));
-    // Biplane wings: the lower ones from the fuselage, the upper ones above on struts, staggered
-    // forward. Each side's upper and lower wing (and its struts) are one part.
-    // The slabs are 0.8 u thick (thinner ones break up edge-on), and the lower wings have a
-    // little dihedral, so a wing seen edge-on still reads as a line.
-    m.push_back(slab(-1.1f, -12.5f, -1.0f, 3.0f, -1.1f, 0.8f, 0.6f, Part::LeftWing));
-    m.push_back(slab(1.1f, 12.5f, -1.0f, 3.0f, -1.1f, 0.8f, 0.6f, Part::RightWing));
-    m.push_back(slab(-0.3f, -14.0f, 0.2f, 4.4f, 3.0f, 0.8f, 0.0f, Part::LeftWing));
-    m.push_back(slab(0.3f, 14.0f, 0.2f, 4.4f, 3.0f, 0.8f, 0.0f, Part::RightWing));
-    m.push_back(strut(-8.5f, 1.6f, -0.1f, 3.0f, Part::LeftWing));
-    m.push_back(strut(8.5f, 1.6f, -0.1f, 3.0f, Part::RightWing));
-    m.push_back(strut(-0.8f, 1.8f, 1.3f, 3.0f, Part::Fuselage)); // the cabane
-    m.push_back(strut(0.8f, 1.8f, 1.3f, 3.0f, Part::Fuselage));
-    // Tailplane and fin.
-    m.push_back(box(-4.5f, 4.5f, -10.6f, -8.4f, 0.1f, 0.4f, kRlmGrey, Part::Tail));
-    m.push_back(taper_y(-11.2f, 0.22f, 0.4f, 3.0f, -8.4f, 0.22f, 0.4f, 0.6f, kRlmGrey, Part::Tail));
-    // The open cockpit, behind the upper wing.
-    m.push_back(box(-0.6f, 0.6f, -0.6f, -0.2f, 1.3f, 1.9f, kGlass, Part::Cockpit));
-    m.push_back(box(-0.45f, 0.45f, -1.7f, -0.9f, 1.3f, 2.3f, kLeather, Part::Cockpit));
-    // Fixed landing gear: legs and wheels.
-    m.push_back(box(-2.4f, -1.9f, 3.0f, 3.5f, -3.0f, -1.0f, kDark, Part::Fuselage));
-    m.push_back(box(1.9f, 2.4f, 3.0f, 3.5f, -3.0f, -1.0f, kDark, Part::Fuselage));
-    m.push_back(box(-2.6f, -2.0f, 2.4f, 4.1f, -4.0f, -2.6f, kDark, Part::Fuselage));
-    m.push_back(box(2.0f, 2.6f, 2.4f, 4.1f, -4.0f, -2.6f, kDark, Part::Fuselage));
     return m;
 }
 
@@ -5308,6 +5220,342 @@ std::vector<Block> p51d_model() {
     // The invasion stripes of June 1944 (owner, 2026-12-07, look b2) round the rear fuselage.
     p51d_stripes(m);
     return m;
+}
+
+namespace {
+
+// The redone pre-war German fighters (#184, #186, #188; design/planes/he51b.md, ar65.md,
+// bf109b.md), each built from its reference drawing at 1.3 ft per u, keeping its old model's
+// origin, in the period colours the owner picked from the paint pictures (2026-12-08; the other
+// looks are in design/paint_jobs.md): the German line's screen estimates of RLM 02, 65, 70 and 71.
+// No national insignia.
+constexpr Rgb8 kRlm70 = kSchwarzgruen; // RLM 70 {40, 50, 38}, as the Ju 87D's
+// The biplanes' wing slabs (owner, 2026-12-08: from the sprite sheets, so a wing seen edge-on
+// still reads): this thick, on the real wings' mid-surfaces.
+constexpr float kBiplaneUpper = 0.8f;
+constexpr float kBiplaneLower = 0.7f;
+
+std::vector<Block> he51_build() {
+    constexpr Rgb8 kBody = kRlm02; // the owner's pick, look (c2)
+    std::vector<Block> m;
+    // The spinner, the cowl tapering to the pointed nose, and the radiator under it.
+    m.push_back(taper_y(9.35f, 0.62f, -0.4f, 0.84f, 10.5f, 0.1f, 0.12f, 0.32f, kSpinnerColour,
+                        Part::Engine));
+    m.push_back(taper_y(6.5f, 1.0f, -0.92f, 2.1f, 9.35f, 0.72f, -0.55f, 1.8f, kBody, Part::Engine));
+    m.push_back(box(-1.0f, 1.0f, 6.0f, 7.0f, -1.5f, -0.85f, kDark, Part::Engine));
+    // The fuselage, the headrest decking, the rear body and the tail cone.
+    m.push_back(taper_y(0.0f, 1.1f, -1.2f, 2.1f, 6.5f, 1.0f, -0.92f, 2.1f, kBody, Part::Fuselage));
+    m.push_back(taper_y(-3.0f, 0.3f, 2.1f, 2.15f, 1.0f, 0.5f, 2.1f, 2.31f, kBody, Part::Fuselage));
+    m.push_back(taper_y(-5.5f, 0.55f, -0.66f, 1.95f, 0.0f, 1.1f, -1.2f, 2.1f, kBody, Part::Tail));
+    m.push_back(taper_y(-10.0f, 0.06f, 0.0f, 1.0f, -5.5f, 0.55f, -0.66f, 1.95f, kBody, Part::Tail));
+    // The open cockpit: windscreen and the pilot's head.
+    m.push_back(box(-0.6f, 0.6f, 2.5f, 3.0f, 2.1f, 2.58f, kGlass, Part::Cockpit));
+    m.push_back(box(-0.4f, 0.4f, 1.2f, 2.0f, 2.1f, 2.75f, kLeather, Part::Cockpit));
+    // The fin, and the big rounded rudder in two pieces down to the tail's end; the tailskid.
+    m.push_back(profile(0.2f, {{{-8.4f, 1.9f}, {-5.6f, 1.95f}, {-7.4f, 3.85f}, {-8.4f, 4.29f}}},
+                        kBody, Part::Tail));
+    m.push_back(profile(0.2f, {{{-10.0f, 0.0f}, {-8.4f, 0.0f}, {-8.4f, 4.29f}, {-10.0f, 3.42f}}},
+                        kBody, Part::Tail));
+    m.push_back(profile(0.19f, {{{-10.7f, 1.0f}, {-10.0f, 0.0f}, {-10.0f, 3.42f}, {-10.7f, 1.9f}}},
+                        kBody, Part::Tail));
+    m.push_back(paint(box(-0.1f, 0.1f, -7.6f, -7.0f, -1.1f, -0.6f, kDark, Part::Tail)));
+    // The wings: the upper one flat over the cabane, the lower one smaller and staggered back.
+    constexpr float kUpperMid = 3.32f;
+    constexpr float kLowerMid = -0.575f;
+    const float ub = kUpperMid - kBiplaneUpper * 0.5f;
+    const float ut = kUpperMid + kBiplaneUpper * 0.5f;
+    const float lb = kLowerMid - kBiplaneLower * 0.5f;
+    const float lt = kLowerMid + kBiplaneLower * 0.5f;
+    const auto flat = [](float x, float y, float b, float t) { return PlanPoint{x, y, b, t}; };
+    for (const float side : {-1.0f, 1.0f}) {
+        const Part wing = wing_part(side);
+        // The exhaust stubs, six a side, as one strip.
+        m.push_back(
+            paint(side_box(side, 0.75f, 1.2f, 6.2f, 8.6f, 0.45f, 1.35f, kDark, Part::Engine)));
+        // The tailplane on the rear body and its rounded tip.
+        m.push_back(
+            plan_block(side,
+                       {{flat(0.15f, -9.25f, 1.08f, 1.33f), flat(3.5f, -9.07f, 1.08f, 1.33f),
+                         flat(3.5f, -6.49f, 1.08f, 1.33f), flat(0.15f, -5.65f, 1.08f, 1.33f)}},
+                       kBody, Part::Tail));
+        m.push_back(
+            plan_block(side,
+                       {{flat(3.5f, -9.07f, 1.08f, 1.33f), flat(4.6f, -8.4f, 1.08f, 1.33f),
+                         flat(4.6f, -7.4f, 1.08f, 1.33f), flat(3.5f, -6.49f, 1.08f, 1.33f)}},
+                       kBody, Part::Tail));
+        // The upper wing and its elliptical tip in two steps; the lower wing and its rounded tip.
+        m.push_back(plan_block(side,
+                               {{flat(0.0f, 1.53f, ub, ut), flat(11.0f, 2.0f, ub, ut),
+                                 flat(11.0f, 6.16f, ub, ut), flat(0.0f, 6.26f, ub, ut)}},
+                               kBody, wing));
+        m.push_back(plan_block(side,
+                               {{flat(11.0f, 2.0f, ub, ut), flat(13.0f, 2.56f, ub, ut),
+                                 flat(13.0f, 5.65f, ub, ut), flat(11.0f, 6.16f, ub, ut)}},
+                               kBody, wing));
+        m.push_back(plan_block(side,
+                               {{flat(13.0f, 2.56f, ub, ut), flat(13.88f, 3.4f, ub, ut),
+                                 flat(13.88f, 4.4f, ub, ut), flat(13.0f, 5.65f, ub, ut)}},
+                               kBody, wing));
+        m.push_back(plan_block(side,
+                               {{flat(1.1f, 2.15f, lb, lt), flat(10.0f, 2.15f, lb, lt),
+                                 flat(10.0f, 4.6f, lb, lt), flat(1.1f, 4.6f, lb, lt)}},
+                               kBody, wing));
+        m.push_back(plan_block(side,
+                               {{flat(10.0f, 2.15f, lb, lt), flat(10.85f, 2.9f, lb, lt),
+                                 flat(10.85f, 3.9f, lb, lt), flat(10.0f, 4.6f, lb, lt)}},
+                               kBody, wing));
+        // The N strut's two legs, leaning out from the lower wing to the upper.
+        for (const auto& [foot, head] : {std::pair{4.25f, 6.0f}, std::pair{2.67f, 3.83f}}) {
+            m.push_back(
+                lean(side * 7.1f, foot, lt, side * 9.0f, head, ub, 0.15f, 0.15f, kDark, wing));
+        }
+        // The cabane's two legs and the gear's V, leaning out; the teardrop spats and the tyres.
+        for (const auto& [foot, head] : {std::pair{4.4f, 4.9f}, std::pair{3.0f, 3.4f}}) {
+            m.push_back(lean(side * 0.8f, foot, 2.05f, side * 1.85f, head, ub, 0.12f, 0.12f, kDark,
+                             Part::Fuselage));
+        }
+        for (const auto& [top, foot] : {std::pair{6.0f, 5.9f}, std::pair{4.6f, 5.5f}}) {
+            m.push_back(lean(side * 0.9f, top, -1.05f, side * 2.9f, foot, -2.8f, 0.15f, 0.15f,
+                             kDark, Part::Fuselage));
+        }
+        m.push_back(
+            side_box(side, 2.55f, 3.25f, 4.5f, 6.3f, -4.15f, -2.75f, kBody, Part::Fuselage));
+        m.push_back(moved(
+            taper_y(6.3f, 0.35f, -4.15f, -2.75f, 6.9f, 0.18f, -3.6f, -3.15f, kBody, Part::Fuselage),
+            side * 2.9f));
+        m.push_back(moved(
+            taper_y(4.1f, 0.2f, -3.9f, -3.3f, 4.5f, 0.35f, -4.15f, -2.75f, kBody, Part::Fuselage),
+            side * 2.9f));
+        m.push_back(paint(
+            side_box(side, 2.78f, 3.02f, 4.95f, 5.85f, -4.33f, -4.1f, kDark, Part::Fuselage)));
+    }
+    return m;
+}
+
+std::vector<Block> ar65_build() {
+    constexpr Rgb8 kBody = kRlm02; // the owner's pick, look (c)
+    std::vector<Block> m;
+    // The spinner, the cowl, and the deep chin radiator with its dark face.
+    m.push_back(taper_y(8.85f, 0.55f, -0.35f, 0.75f, 9.95f, 0.08f, 0.12f, 0.28f, kSpinnerColour,
+                        Part::Engine));
+    m.push_back(
+        taper_y(6.5f, 1.15f, -1.05f, 2.49f, 8.85f, 0.9f, -0.62f, 1.95f, kBody, Part::Engine));
+    m.push_back(box(-1.15f, 1.15f, 5.0f, 6.3f, -2.1f, -1.0f, kBody, Part::Engine));
+    m.push_back(paint(box(-1.0f, 1.0f, 6.3f, 6.35f, -2.0f, -1.1f, kDark, Part::Engine)));
+    // The fuselage, the headrest hump, the rear body and the tail cone.
+    m.push_back(
+        taper_y(0.0f, 1.0f, -1.3f, 2.55f, 6.5f, 1.15f, -1.05f, 2.49f, kBody, Part::Fuselage));
+    m.push_back(
+        taper_y(-3.0f, 0.35f, 2.5f, 2.58f, 0.6f, 0.55f, 2.5f, 2.86f, kBody, Part::Fuselage));
+    m.push_back(taper_y(-6.25f, 0.42f, -0.4f, 2.3f, 0.0f, 1.0f, -1.3f, 2.55f, kBody, Part::Tail));
+    m.push_back(taper_y(-10.8f, 0.08f, 0.45f, 1.6f, -6.25f, 0.42f, -0.4f, 2.3f, kBody, Part::Tail));
+    // The open cockpit: windscreen and the pilot's head.
+    m.push_back(box(-0.55f, 0.55f, 0.6f, 1.1f, 2.5f, 2.9f, kGlass, Part::Cockpit));
+    m.push_back(box(-0.4f, 0.4f, -0.9f, -0.1f, 2.5f, 3.15f, kLeather, Part::Cockpit));
+    // The big rounded fin and rudder, the rudder in two pieces; the tailskid.
+    m.push_back(profile(0.2f, {{{-9.27f, 2.3f}, {-6.25f, 2.3f}, {-8.5f, 5.03f}, {-9.27f, 5.1f}}},
+                        kBody, Part::Tail));
+    m.push_back(profile(0.2f, {{{-10.5f, 0.48f}, {-9.27f, 0.2f}, {-9.27f, 5.08f}, {-10.5f, 4.38f}}},
+                        kBody, Part::Tail));
+    m.push_back(profile(0.19f,
+                        {{{-11.25f, 1.2f}, {-10.5f, 0.48f}, {-10.5f, 4.38f}, {-11.25f, 2.6f}}},
+                        kBody, Part::Tail));
+    m.push_back(paint(box(-0.1f, 0.1f, -8.3f, -7.6f, -0.7f, -0.1f, kDark, Part::Tail)));
+    constexpr float kAr65Upper = 0.6f;
+    // The upper wing rises 0.84 u from the middle to the tips (about 3.8 degrees); the lower one
+    // is flat.
+    const auto under_upper = [](float x) {
+        return 3.285f + 0.84f / 12.6f * x - kAr65Upper * 0.5f; // 3.285 at the middle
+    };
+    const auto upper = [&under_upper](float x, float y) {
+        const float mid = under_upper(x) + kAr65Upper * 0.5f;
+        return PlanPoint{x, y, mid - kAr65Upper * 0.5f, mid + kAr65Upper * 0.5f};
+    };
+    const float lb = -1.09f - kBiplaneLower * 0.5f;
+    const float lt = -1.09f + kBiplaneLower * 0.5f;
+    const auto lower = [lb, lt](float x, float y) { return PlanPoint{x, y, lb, lt}; };
+    const auto flat = [](float x, float y, float b, float t) { return PlanPoint{x, y, b, t}; };
+    for (const float side : {-1.0f, 1.0f}) {
+        const Part wing = wing_part(side);
+        m.push_back(
+            paint(side_box(side, 1.12f, 1.2f, 6.6f, 7.9f, 1.48f, 1.75f, kDark, Part::Engine)));
+        // The tailplane on the fin and its rounded tip.
+        m.push_back(plan_block(side,
+                               {{flat(0.15f, -10.0f, 2.47f, 2.7f), flat(3.1f, -10.0f, 2.47f, 2.7f),
+                                 flat(3.1f, -7.0f, 2.47f, 2.7f), flat(0.15f, -7.0f, 2.47f, 2.7f)}},
+                               kBody, Part::Tail));
+        m.push_back(plan_block(side,
+                               {{flat(3.1f, -10.0f, 2.47f, 2.7f), flat(4.33f, -9.3f, 2.47f, 2.7f),
+                                 flat(4.33f, -7.7f, 2.47f, 2.7f), flat(3.1f, -7.0f, 2.47f, 2.7f)}},
+                               kBody, Part::Tail));
+        // The upper wing and its rounded tip in two steps; the lower wing, cut back at the root,
+        // and its rounded tip.
+        m.push_back(plan_block(
+            side,
+            {{upper(0.0f, 2.3f), upper(12.6f, 2.3f), upper(12.6f, 6.55f), upper(0.0f, 6.55f)}},
+            kBody, wing));
+        m.push_back(plan_block(
+            side,
+            {{upper(12.6f, 2.3f), upper(13.6f, 2.75f), upper(13.6f, 6.15f), upper(12.6f, 6.55f)}},
+            kBody, wing));
+        m.push_back(plan_block(
+            side,
+            {{upper(13.6f, 2.75f), upper(14.13f, 3.8f), upper(14.13f, 5.1f), upper(13.6f, 6.15f)}},
+            kBody, wing));
+        m.push_back(plan_block(
+            side,
+            {{lower(1.15f, 2.3f), lower(3.0f, 0.65f), lower(3.0f, 4.25f), lower(1.15f, 4.25f)}},
+            kBody, wing));
+        m.push_back(plan_block(
+            side,
+            {{lower(3.0f, 0.65f), lower(10.5f, 0.65f), lower(10.5f, 4.25f), lower(3.0f, 4.25f)}},
+            kBody, wing));
+        m.push_back(plan_block(
+            side,
+            {{lower(10.5f, 0.65f), lower(11.5f, 1.8f), lower(11.5f, 3.2f), lower(10.5f, 4.25f)}},
+            kBody, wing));
+        // Two interplane struts: one upright, one leaning out.
+        m.push_back(lean(side * 6.6f, 3.7f, lt, side * 6.6f, 5.8f, under_upper(6.6f), 0.15f, 0.15f,
+                         kDark, wing));
+        m.push_back(lean(side * 7.35f, 1.5f, lt, side * 9.0f, 3.3f, under_upper(9.0f), 0.15f, 0.15f,
+                         kDark, wing));
+        // The cabane's two legs, leaning out; the gear's V and its cross brace, the wheels.
+        for (const auto& [foot, head] : {std::pair{5.3f, 5.6f}, std::pair{3.2f, 3.5f}}) {
+            m.push_back(lean(side * 0.9f, foot, 2.45f, side * 1.5f, head, under_upper(1.5f), 0.12f,
+                             0.12f, kDark, Part::Fuselage));
+        }
+        for (const float top : {5.6f, 3.8f}) {
+            m.push_back(lean(side * 0.9f, top, -1.3f, side * 2.5f, 5.35f, -3.25f, 0.15f, 0.15f,
+                             kDark, Part::Fuselage));
+        }
+        m.push_back(lean(side * 0.15f, 5.35f, -2.1f, side * 2.5f, 5.35f, -3.25f, 0.12f, 0.12f,
+                         kDark, Part::Fuselage));
+        m.push_back(side_box(side, 2.45f, 2.95f, 4.5f, 6.2f, -4.1f, -2.4f, kDark, Part::Fuselage));
+    }
+    return m;
+}
+
+std::vector<Block> bf109b_build() {
+    // The owner's pick, look (c): the two greens above in turn, RLM 65 underneath.
+    constexpr Rgb8 kTop70 = kRlm70;
+    constexpr Rgb8 kTop71 = kRlm71;
+    std::vector<Block> m;
+    // The spinner over the wooden propeller's hub; the nose and the cowl, their sides RLM 65 below
+    // a low line, with the chin radiator under them.
+    m.push_back(taper_y(9.84f, 0.48f, -0.28f, 0.68f, 10.69f, 0.15f, 0.05f, 0.35f, kSpinnerColour,
+                        Part::Engine));
+    constexpr Section kNoseTip{0.6f, -0.54f, 0.94f};
+    constexpr Section kNose{0.88f, -0.79f, 1.39f};
+    constexpr Section kFirewall{0.94f, -1.0f, 1.63f};
+    constexpr float kLow = 0.3f; // the RLM 65 up the sides, a share of the way up
+    coats(m, 8.86f, kNose, 9.84f, kNoseTip, {cut_at(kNose, kNoseTip, kLow, kRlm65)}, kTop70, kRlm65,
+          Part::Engine);
+    coats(m, 6.3f, kFirewall, 8.86f, kNose, {cut_at(kFirewall, kNose, kLow, kRlm65)}, kTop71,
+          kRlm65, Part::Engine);
+    m.push_back(box(-0.9f, 0.9f, 6.3f, 8.32f, -1.17f, -0.8f, kRlm65, Part::Engine));
+    m.push_back(paint(box(-0.8f, 0.8f, 8.32f, 8.37f, -1.12f, -0.85f, kDark, Part::Engine)));
+    // The fuselage to behind the hood, the spine, the rear body and the tail cone, carried back to
+    // the rudder's hinge: the two greens on top in turn, RLM 65 below the low line.
+    constexpr Section kCockpitBack{0.8f, -0.79f, 1.71f};
+    constexpr Section kCockpitFront{0.95f, -1.05f, 1.66f};
+    constexpr Section kRearFront{0.8f, -0.79f, 2.16f};
+    constexpr Section kRearBack{0.435f, 0.04f, 1.85f};
+    constexpr Section kConeBack{0.14f, 0.62f, 1.8f};
+    coats(m, -1.48f, kCockpitBack, 6.3f, kCockpitFront,
+          {cut_at(kCockpitBack, kCockpitFront, kLow, kRlm65)}, kTop70, kRlm65, Part::Fuselage);
+    m.push_back(
+        taper_y(-1.48f, 0.6f, 1.71f, 2.16f, 0.64f, 0.62f, 1.71f, 2.26f, kTop71, Part::Fuselage));
+    coats(m, -6.4f, kRearBack, -1.48f, kRearFront, {cut_at(kRearBack, kRearFront, kLow, kRlm65)},
+          kTop71, kRlm65, Part::Tail);
+    coats(m, -9.27f, kConeBack, -6.4f, kRearBack, {cut_at(kConeBack, kRearBack, 0.35f, kRlm65)},
+          kTop70, kRlm65, Part::Tail);
+    // The windscreen, the long framed hood and the pilot's head.
+    m.push_back(
+        taper_y(3.69f, 0.62f, 1.71f, 2.17f, 4.18f, 0.5f, 1.71f, 1.75f, kGlass, Part::Cockpit));
+    m.push_back(box(-0.62f, 0.62f, 0.64f, 3.69f, 1.71f, 2.27f, kGlass, Part::Cockpit));
+    m.push_back(box(-0.3f, 0.3f, 1.57f, 2.36f, 1.71f, 2.33f, kLeather, Part::Cockpit));
+    // The fin; the rudder in two pieces down to its trailing edge; the fixed tailwheel, only for
+    // looks.
+    m.push_back(profile(0.18f, {{{-9.27f, 1.8f}, {-6.89f, 1.8f}, {-8.37f, 3.87f}, {-9.27f, 3.95f}}},
+                        kTop71, Part::Tail));
+    m.push_back(profile(0.18f,
+                        {{{-10.0f, 0.78f}, {-9.27f, 0.62f}, {-9.27f, 3.95f}, {-10.0f, 3.62f}}},
+                        kTop71, Part::Tail));
+    m.push_back(profile(0.18f,
+                        {{{-10.89f, 1.25f}, {-10.0f, 0.78f}, {-10.0f, 3.62f}, {-10.89f, 1.45f}}},
+                        kTop71, Part::Tail));
+    m.push_back(paint(box(-0.12f, 0.12f, -8.86f, -8.37f, -0.35f, 0.45f, kDark, Part::Tail)));
+    // The square-cut wing: three tapered panels a side, thinning toward the tip, the mid-line
+    // rising 1.1 u (about 5.3 degrees, as traced).
+    constexpr std::array<WingStation, 4> kWing{{{0.8f, 0.88f, 6.25f, -1.1f, -0.36f},
+                                                {6.0f, 1.71f, 5.93f, -0.45f, 0.08f},
+                                                {11.8f, 2.79f, 5.57f, 0.33f, 0.56f},
+                                                {12.46f, 3.44f, 5.31f, 0.36f, 0.58f}}};
+    constexpr std::array<std::array<float, 4>, 2> kPatches{
+        {{0.45f, 0.9f, 0.15f, 0.6f}, {0.1f, 0.5f, 0.45f, 0.85f}}};
+    for (const float side : {-1.0f, 1.0f}) {
+        m.push_back(
+            paint(side_box(side, 0.86f, 0.98f, 6.79f, 9.2f, -0.12f, 0.06f, kDark, Part::Engine)));
+        // The wing: a splinter of the two greens, swapping at each panel, with a patch of the other
+        // across the first two, RLM 65 underneath.
+        Rgb8 camo = side < 0.0f ? kTop70 : kTop71;
+        for (std::size_t i = 0; i + 1 < kWing.size(); ++i) {
+            const Rgb8 other = camo == kTop71 ? kTop70 : kTop71;
+            wing_panel(m, side, kWing[i], kWing[i + 1], camo, kRlm65);
+            if (i < kPatches.size()) {
+                wing_patch(m, side, kWing[i], kWing[i + 1], kPatches[i], other);
+            }
+            camo = other;
+        }
+        // The tailplane on the fin at the canopy-top line and its rounded tip, one colour a side.
+        const Rgb8 tail = side < 0.0f ? kTop70 : kTop71;
+        m.push_back(plan_block(side,
+                               {{{0.15f, -10.12f, 2.0f, 2.24f},
+                                 {2.6f, -9.94f, 2.0f, 2.24f},
+                                 {2.6f, -8.0f, 2.0f, 2.24f},
+                                 {0.15f, -7.73f, 2.0f, 2.24f}}},
+                               tail, Part::Tail));
+        m.push_back(plan_block(side,
+                               {{{2.6f, -9.94f, 2.0f, 2.24f},
+                                 {3.6f, -9.62f, 2.0f, 2.24f},
+                                 {3.6f, -8.3f, 2.0f, 2.24f},
+                                 {2.6f, -8.0f, 2.0f, 2.24f}}},
+                               tail, Part::Tail));
+    }
+    return m;
+}
+
+} // namespace
+
+// The Heinkel He 51B-1 (design/planes/he51b.md), from its reference drawing at 1.3 ft per u: a
+// pointed BMW VI nose with six exhaust stubs a side and a radiator under it, a flat upper wing on a
+// cabane over a smaller lower wing staggered back, joined by N struts, the big rounded fin and
+// rudder, a tailplane braced on the rear body, and teardrop spats on V legs. Plain RLM 02 (the
+// owner's pick from the paint pictures); the game's red spinner; no national insignia. 27.8 u
+// across, 21.2 u long, 8.6 u from the tyres to the fin top.
+std::vector<Block> he51_model() {
+    return he51_build();
+}
+
+// The Arado Ar 65E (design/planes/ar65.md), from its reference drawing at 1.3 ft per u: a BMW VI
+// nose with a deep chin radiator, an upper wing with 3.8 degrees of dihedral over a flat lower wing
+// cut back at the root, two struts a side, the tall rounded fin and rudder with the tailplane on
+// it, and wheels on a braced V. Plain RLM 02 (the owner's pick from the paint pictures); the game's
+// red spinner; no national insignia. 28.3 u across, 21.2 u long, 9.2 u from the wheels to the fin
+// top.
+std::vector<Block> ar65_model() {
+    return ar65_build();
+}
+
+// The Messerschmitt Bf 109B-1 (design/planes/bf109b.md), from its reference drawing at 1.3 ft per
+// u: the Jumo 210's nose with the wooden propeller's spinner, the chin radiator and the exhaust
+// row, the long framed hood, the square-cut wing in three tapered panels a side with the traced 5.3
+// degrees of dihedral, and the braced tailplane on the fin (the struts left off). RLM 70 and 71 in
+// a splinter above, 65 underneath and low up the sides (the owner's pick from the paint pictures);
+// the game's red spinner; no national insignia. 24.9 u across, 21.6 u long, 5.15 u from the
+// radiator to the fin top.
+std::vector<Block> bf109_model() {
+    return bf109b_build();
 }
 
 std::vector<Block> plane_model(ModelId id) {

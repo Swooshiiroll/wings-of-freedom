@@ -45,13 +45,13 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      1935,
      205.0f,
      2340.0f,
-     62.0f,
+     59.0f, // its 95 km/h landing speed (owner, 2026-12-08, #184)
      13.0f,
      2.0f,
      60.0f,
      1,
-     {{{Calibre::Rifle, 1000.0f, 500, -1.0f, Mount::Fixed},
-       {Calibre::Rifle, 1000.0f, 500, 1.0f, Mount::Fixed}}},
+     {{{Calibre::Rifle, 1000.0f, 500, -0.4f, Mount::Fixed}, // the troughs (owner, 2026-12-08)
+       {Calibre::Rifle, 1000.0f, 500, 0.4f, Mount::Fixed}}},
      2,
      0.0f, // none as built: the 10 kg bombs were the C-1/C-2's (owner, 2026-12-06)
      0,
@@ -160,8 +160,8 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      2.3f,
      60.0f,
      1,
-     {{{Calibre::Rifle, 1000.0f, 500, -1.0f, Mount::Fixed},
-       {Calibre::Rifle, 1000.0f, 500, 1.0f, Mount::Fixed}}},
+     {{{Calibre::Rifle, 1000.0f, 500, -0.5f, Mount::Fixed}, // the troughs (owner, 2026-12-08)
+       {Calibre::Rifle, 1000.0f, 500, 0.5f, Mount::Fixed}}},
      2,
      0.0f,
      0,
@@ -214,8 +214,8 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      1.5f,
      60.0f,
      1,
-     {{{Calibre::Rifle, 1000.0f, 500, -1.0f, Mount::Fixed},
-       {Calibre::Rifle, 1000.0f, 500, 1.0f, Mount::Fixed}}},
+     {{{Calibre::Rifle, 1000.0f, 500, -0.27f, Mount::Fixed}, // the troughs (owner, 2026-12-08)
+       {Calibre::Rifle, 1000.0f, 500, 0.27f, Mount::Fixed}}},
      2,
      0.0f,
      0,

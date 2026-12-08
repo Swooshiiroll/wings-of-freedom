@@ -243,8 +243,9 @@ TEST_CASE("Steep: a pile of scrap in a small footprint, a part sticking out, no 
             for (std::uint32_t seed = 1; seed <= 8; ++seed) {
                 CAPTURE(seed);
                 const Wreck w = wreck_of(id, WreckLook::Steep, parts, seed);
-                // Many small chunks...
-                CHECK(w.blocks.size() * 2 >= still * 3);
+                // Many small chunks: more than the plane had blocks, by a quarter (the redone
+                // models' struts, legs and paint plates stay whole, #184-#188)...
+                CHECK(w.blocks.size() * 4 >= still * 5);
                 // ...in a heap smaller than the plane: no corner farther from where it hit than
                 // half its length or its half span, and every chunk well inside that.
                 std::vector<float> tops;
