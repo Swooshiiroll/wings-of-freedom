@@ -305,6 +305,10 @@ question rounds on 2026-12-07.
   fitted.
 - **Old saves** (owner, 2026-12-07): every plane goes back to its factory fits on every part, the
   unchanged ones too, and the points paid for all its upgrades come back, at today's prices. Planes stay owned. The hangar says so once.
+- **With save slots** (#268, merged first): progress lives in `saves/<name>.txt`, so the refund
+  happens as a slot is opened (`from_slot` with the tuning's prices). The slot is saved straight
+  after, as every opened slot is, so it's refunded only once; a slot from an older version is
+  backed up before it opens, as design/saves.md has it.
 
 ### Built (#267)
 

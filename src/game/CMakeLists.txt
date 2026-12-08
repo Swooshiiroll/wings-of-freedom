@@ -5,12 +5,24 @@ add_executable(wof
   effects.cpp
   ground_view.cpp
   front_view.cpp
+  game_dir.cpp
   hangar_view.cpp
   plane_sprites.cpp
   main.cpp
-  menu_view.cpp)
+  menu_view.cpp
+  slots_view.cpp
+  ui_draw.cpp)
 set_target_properties(wof PROPERTIES OUTPUT_NAME "WingsOfFreedom")
-target_compile_definitions(wof PRIVATE WOF_VERSION="${PROJECT_VERSION}")
+# The build's full version (design/saves.md, Versions), which save slots are stamped with and the
+# title shows. The release workflow gives the tag without its v (-DWOF_BUILD_TAG=0.1.0-pre.80);
+# every other build (local, pull request test builds) is <VERSION>-dev.
+set(WOF_BUILD_TAG "" CACHE STRING "The release tag this build is, without the v; empty: a dev build")
+if(WOF_BUILD_TAG)
+  set(WOF_BUILD "${WOF_BUILD_TAG}")
+else()
+  set(WOF_BUILD "${PROJECT_VERSION}-dev")
+endif()
+target_compile_definitions(wof PRIVATE WOF_VERSION="${PROJECT_VERSION}" WOF_BUILD="${WOF_BUILD}")
 find_package(Threads REQUIRED) # the sprites bake on a background thread
 target_link_libraries(wof PRIVATE wof_core SDL3::SDL3-static Threads::Threads wof_warnings)
 

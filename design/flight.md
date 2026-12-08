@@ -694,7 +694,8 @@ count, taking one of the 6 places.
     one; reset to defaults. Esc and F1-F12 are reserved.
   - Menus take arrows (or W/S), Enter and Esc, and the mouse. The title and plane screens (`menus.md`) work
     the same way.
-  - Choices are saved in `settings.txt` next to the game, which the updater keeps.
+  - Choices are saved in `settings.txt` in the game directory (`saves.md`), shared by every
+    installed version; one beside the game from before is copied in once.
 - **Training** (`training.md`): from the title, to a practice range with nothing at stake.
 - **Before a run**, the title leads to the **plane screen** (`menus.md`), where you choose your
   nation and your plane (`aircraft_tree.md`). The enemy comes from the other side (owner, 2026-11-26;

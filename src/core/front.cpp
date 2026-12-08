@@ -3,7 +3,15 @@
 namespace wof {
 
 int front_rows(FrontPage page) noexcept {
-    return page == FrontPage::Title ? static_cast<int>(kTitleRows) : static_cast<int>(kModeRows);
+    switch (page) {
+    case FrontPage::Title:
+        return kTitleRows;
+    case FrontPage::Modes:
+        return kModeRows;
+    case FrontPage::Slots:
+        return 0; // its own rows (core/slot_list.hpp)
+    }
+    return 0;
 }
 
 bool front_enabled(FrontPage page, int row) noexcept {
@@ -13,6 +21,9 @@ bool front_enabled(FrontPage page, int row) noexcept {
 
 void front_move(Front& f, int by) noexcept {
     const int rows = front_rows(f.page);
+    if (rows == 0) {
+        return; // the slots page moves by its own model
+    }
     const int step = by < 0 ? -1 : 1;
     for (int left = by < 0 ? -by : by; left > 0; --left) {
         do {
@@ -32,13 +43,15 @@ FrontAction front_select(Front& f) noexcept {
         if (f.row == kModeEscalation) {
             return FrontAction::Escalation;
         }
-        front_back(f);
+        return front_back(f);
+    }
+    if (f.page != FrontPage::Title) {
         return FrontAction::None;
     }
     switch (f.row) {
     case kTitleCampaign:
-        f = {FrontPage::Modes, kModeEscalation};
-        break;
+        f = {FrontPage::Slots, 0};
+        return FrontAction::Slots;
     case kTitleTraining:
         return FrontAction::Training;
     case kTitleOptions:
@@ -51,10 +64,15 @@ FrontAction front_select(Front& f) noexcept {
     return FrontAction::None;
 }
 
-void front_back(Front& f) noexcept {
+FrontAction front_back(Front& f) noexcept {
     if (f.page == FrontPage::Modes) {
+        f = {FrontPage::Slots, 0};
+        return FrontAction::Slots;
+    }
+    if (f.page == FrontPage::Slots) {
         f = {FrontPage::Title, kTitleCampaign};
     }
+    return FrontAction::None;
 }
 
 FrontLayout front_layout(FrontPage page, int view_w, int view_h) noexcept {
