@@ -73,8 +73,8 @@ struct WeaponsBox {
 
 // Where the rows of a box with `guns` gun rows and `heavy` heavy-weapon rows (at most 7 in all, the
 // guns first) sit: each row's top from the box's top, 7 tall and 1 apart, with the divider (4 tall,
-// its dark line at `divider`) between the two kinds when there are both, the group centred (the
-// spare odd pixel, which a box with no divider has, below).
+// its dark line at `divider`) across the middle when there are both kinds, each kind centred in its
+// half; with one kind, the group centred (the spare odd pixel below).
 struct RowPlaces {
     std::vector<int> tops;
     int divider = -1;
