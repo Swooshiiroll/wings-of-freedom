@@ -83,6 +83,7 @@ namespace {
     s.ammo_count = 2;
     s.bombs = 1;
     s.bombs_full = 2;
+    s.bomb_lb = 100.0f;
     s.stall = true;
     s.edge = true;
     s.message = "WAVE 3   KILLS 5";
@@ -123,11 +124,11 @@ TEST_CASE("The pre-war panel is drawn exactly as before the jet panel came") {
     // five (the only changes to the picture since: with four drums the old prints still match),
     // and again that day when the altimeter became a three-pointer (#259: new angles, and a third
     // needle, whose new layout line also gives every later part a new stand-in colour), and on
-    // 2026-12-08 when the P-26A was rebuilt from its reference drawing (#183): the damage diagram
-    // is drawn from its model, the only change to the picture.
-    CHECK(print_of(flying) == 17764772381690432447ull);
-    CHECK(print_of(damaged) == 15737831563046187132ull);
-    CHECK(print_of(wreck) == 11077302473727911199ull);
+    // 2026-12-08 when the ammunition counter and the bomb box became one weapons box (#228, its
+    // gun rows on five drums), and with the redone P-26A (#285) drawing the damage diagram.
+    CHECK(print_of(flying) == 9716331394645794305ull);
+    CHECK(print_of(damaged) == 6179932700631113327ull);
+    CHECK(print_of(wreck) == 5272079563416111024ull);
 }
 
 namespace {

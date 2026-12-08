@@ -1,0 +1,112 @@
+#include "core/weapons_box.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+
+namespace wof {
+
+std::string heavy_name(float weight_lb, UnitSystem units) {
+    if (weight_lb <= 0.0f) {
+        return "BOMB";
+    }
+    if (units == UnitSystem::Metric) {
+        return std::to_string(std::lround(weight_lb * kKgPerLb)) + "KG";
+    }
+    return std::to_string(std::lround(weight_lb)) + "LB";
+}
+
+std::vector<LampSpot> round_lamps(int full, int left, int top) {
+    std::vector<LampSpot> spots;
+    full = std::clamp(full, 0, kWeaponsMaxRounds);
+    if (full <= kWeaponCells) {
+        for (int i = 0; i < full; ++i) {
+            spots.push_back({kWeaponCellX + kWeaponCellPitch * i, top, 7, i < left});
+        }
+    } else if (full <= 2 * kWeaponCells) {
+        // One line of small lamps on the row's middle line, two to a cell.
+        for (int i = 0; i < full; ++i) {
+            spots.push_back({kWeaponCellX + 4 * i, top + 2, 3, i < left});
+        }
+    } else {
+        const int upper = (full + 1) / 2;
+        for (int i = 0; i < full; ++i) {
+            const bool top_line = i < upper;
+            const int along = top_line ? i : i - upper;
+            spots.push_back({kWeaponCellX + 4 * along, top + (top_line ? 0 : 4), 3, i < left});
+        }
+    }
+    return spots;
+}
+
+RowPlaces place_rows(int guns, int heavy) {
+    RowPlaces out;
+    guns = std::clamp(guns, 0, kWeaponsMaxRows);
+    heavy = std::clamp(heavy, 0, kWeaponsMaxRows - guns);
+    const int rows = guns + heavy;
+    if (rows == 0) {
+        return out;
+    }
+    // Rows 7 tall and 1 apart; the divider makes one of the gaps 4. The group sits centred, the
+    // spare odd pixel (a box with no divider has one) below.
+    const bool divider = guns > 0 && heavy > 0;
+    out.whole = rows * (kWeaponRowH + 1) - 1 + (divider ? kWeaponDividerH - 1 : 0);
+    int y = std::max(0, (kWeaponsBoxH - out.whole) / 2);
+    for (int i = 0; i < rows; ++i) {
+        out.tops.push_back(y);
+        y += kWeaponRowH;
+        if (i + 1 < rows) {
+            if (divider && i + 1 == guns) {
+                out.divider = y + 1; // after a gap: the dark line, then the light one
+                y += kWeaponDividerH;
+            } else {
+                y += 1;
+            }
+        }
+    }
+    return out;
+}
+
+WeaponsBox weapons_box(const PanelState& s) {
+    WeaponsBox box;
+    const int guns = std::clamp(s.ammo_count, 0, static_cast<int>(s.ammo.size()));
+    for (int i = 0; i < guns; ++i) {
+        const AmmoCounter& a = s.ammo[static_cast<std::size_t>(i)];
+        WeaponRow row;
+        row.kind = RowKind::Gun;
+        row.name = a.label;
+        row.rounds = a.rounds;
+        box.rows.push_back(row);
+    }
+    // The heavy weapons so far are bombs: one kind, so one row, and it is the selected one.
+    if (s.bombs_full > 0) {
+        WeaponRow row;
+        row.kind = RowKind::Heavy;
+        row.name = heavy_name(s.bomb_lb, nation_units(s.nation));
+        row.rounds = std::clamp(s.bombs, 0, s.bombs_full);
+        row.full = std::min(s.bombs_full, kWeaponsMaxRounds);
+        row.selected = true;
+        box.rows.push_back(row);
+    }
+    if (box.rows.size() > static_cast<std::size_t>(kWeaponsMaxRows)) {
+        box.rows.resize(static_cast<std::size_t>(kWeaponsMaxRows));
+    }
+
+    int gun_rows = 0;
+    for (const WeaponRow& r : box.rows) {
+        gun_rows += r.kind == RowKind::Gun ? 1 : 0;
+    }
+    const RowPlaces at = place_rows(gun_rows, static_cast<int>(box.rows.size()) - gun_rows);
+    for (std::size_t i = 0; i < box.rows.size(); ++i) {
+        WeaponRow& row = box.rows[i];
+        row.top = at.tops[i];
+        if (row.kind == RowKind::Heavy) {
+            row.lamps = round_lamps(row.full, row.rounds, row.top);
+        }
+    }
+    box.divider = at.divider;
+    box.split = at.divider >= 0 ? at.divider : kWeaponsBoxH / 2;
+    return box;
+}
+
+} // namespace wof

@@ -14,6 +14,7 @@ namespace wof {
 inline constexpr float kFeetPerU = 50.0f; // height: the 1300 u ceiling reads 65,000 ft
 inline constexpr float kMetresPerFoot = 0.3048f;
 inline constexpr float kKmhPerMph = 1.609344f;
+inline constexpr float kKgPerLb = 0.45359237f; // a bomb's name: pounds or kilograms
 
 // The units setting (settings.txt), for arrows, banners and the like. A plane's own gauges always
 // read its nation's units (design/dashboard.md).

@@ -52,6 +52,7 @@ add_executable(wof_tests
   test_view.cpp
   test_waves.cpp
   test_weapons.cpp
+  test_weapons_box.cpp
   test_world.cpp
   test_wreck.cpp
   test_wreck_fx.cpp

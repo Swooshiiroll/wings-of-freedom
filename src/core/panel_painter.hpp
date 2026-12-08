@@ -44,6 +44,14 @@ class Painter {
         }
     }
 
+    // A part's picture at a place of our own (the weapons box repeats its lamps), if there is one.
+    void image_at(std::string_view name, int x, int y) {
+        const auto p = art_.find(name);
+        if (p != art_.end()) {
+            c_.blit(p->second, x, y);
+        }
+    }
+
     // Puts a lamp that's just been drawn out: its glass (the colour at its middle) goes dull and
     // its glint dim, like an unlit lamp's, and the rim stays.
     void put_out(std::string_view name) {

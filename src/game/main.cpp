@@ -1685,6 +1685,7 @@ PanelState panel_state(const World& w, const Body& before, const Body& plane, co
     }
     s.bombs = now.loadout.bombs;
     s.bombs_full = pr.bombs;
+    s.bomb_lb = pr.bomb_lb;
     s.stall = now.stalled;
     s.stall_warning = stall_warning(now, pr.flight);
     s.engine_fire = on_fire(now) && now.outcome == Outcome::Flying;

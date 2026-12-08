@@ -59,6 +59,7 @@ add_library(wof_core STATIC
   view.cpp
   waves.cpp
   weapons.cpp
+  weapons_box.cpp
   wireframe.cpp
   world.cpp
   wreck.cpp

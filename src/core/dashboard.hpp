@@ -131,6 +131,7 @@ struct PanelState {
     int ammo_count = 0;
     int bombs = 0;
     int bombs_full = 0;
+    float bomb_lb = 0.0f;     // each bomb's weight: the weapons box names the row from it
     bool engine_fire = false; // the ENG light flashes
     bool stall = false;
     bool stall_warning = false; // close to it: the STALL lamp flashes
