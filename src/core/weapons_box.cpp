@@ -19,21 +19,31 @@ std::string heavy_name(float weight_lb, UnitSystem units) {
 std::vector<LampSpot> round_lamps(int full, int left, int top) {
     std::vector<LampSpot> spots;
     full = std::clamp(full, 0, kWeaponsMaxRounds);
+    if (full == 0) {
+        return spots;
+    }
+    // The lamps are centred in the readout, +30 to +60 (owner, 2026-12-08: "Center the lights for
+    // the bombs"); two lines share the top line's start, so they stay in columns.
+    constexpr int kReadout = kWeaponCells * kWeaponCellPitch - 1; // 31 px
+    const auto from = [](int width) { return kWeaponCellX + (kReadout - width) / 2; };
     if (full <= kWeaponCells) {
+        const int x0 = from(full * kWeaponCellPitch - 1);
         for (int i = 0; i < full; ++i) {
-            spots.push_back({kWeaponCellX + kWeaponCellPitch * i, top, 7, i < left});
+            spots.push_back({x0 + kWeaponCellPitch * i, top, 7, i < left});
         }
     } else if (full <= 2 * kWeaponCells) {
-        // One line of small lamps on the row's middle line, two to a cell.
+        // One line of small lamps on the row's middle line, 4 px apart.
+        const int x0 = from(full * 4 - 1);
         for (int i = 0; i < full; ++i) {
-            spots.push_back({kWeaponCellX + 4 * i, top + 2, 3, i < left});
+            spots.push_back({x0 + 4 * i, top + 2, 3, i < left});
         }
     } else {
         const int upper = (full + 1) / 2;
+        const int x0 = from(upper * 4 - 1);
         for (int i = 0; i < full; ++i) {
             const bool top_line = i < upper;
             const int along = top_line ? i : i - upper;
-            spots.push_back({kWeaponCellX + 4 * along, top + (top_line ? 0 : 4), 3, i < left});
+            spots.push_back({x0 + 4 * along, top + (top_line ? 0 : 4), 3, i < left});
         }
     }
     return spots;

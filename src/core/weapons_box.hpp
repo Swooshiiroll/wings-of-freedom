@@ -66,9 +66,9 @@ struct WeaponsBox {
 [[nodiscard]] std::string heavy_name(float weight_lb, UnitSystem units);
 
 // A heavy weapon's lamps for a rack of `full` (at most 16) with `left` aboard, in a row whose top
-// is `top`: 1 to 4 a physical lamp each in the readout's cells; 5 to 8 one line of small lamps,
-// two to a cell; 9 to 16 two lines, the top one with half the rounds (rounded up). Lit from the
-// first.
+// is `top`: 1 to 4 a physical lamp each, 8 px apart; 5 to 8 one line of small lamps, 4 px apart;
+// 9 to 16 two lines, the top one with half the rounds (rounded up). Centred in the readout (+30 to
+// +60), two lines in columns from the top line's start. Lit from the first.
 [[nodiscard]] std::vector<LampSpot> round_lamps(int full, int left, int top);
 
 // Where the rows of a box with `guns` gun rows and `heavy` heavy-weapon rows (at most 7 in all, the

@@ -1,5 +1,6 @@
 #include "core/weapons_box.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdlib>
 #include <set>
@@ -127,10 +128,10 @@ TEST_CASE("A heavy weapon's lamps step from big to small to two lines at 4, 8 an
             if (full <= 4) {
                 CHECK(lamp.size == 7); // a physical lamp in each cell
                 CHECK(lamp.y == 10);
-                CHECK((lamp.x - kWeaponCellX) % kWeaponCellPitch == 0);
+                CHECK((lamp.x - lamps.front().x) % kWeaponCellPitch == 0);
             } else {
                 CHECK(lamp.size == 3);
-                CHECK((lamp.x - kWeaponCellX) % 4 == 0); // two to a cell, 4 px apart
+                CHECK((lamp.x - lamps.front().x) % 4 == 0); // 4 px apart
                 if (full <= 8) {
                     CHECK(lamp.y == 12); // one line on the row's middle line
                 } else {
@@ -139,6 +140,16 @@ TEST_CASE("A heavy weapon's lamps step from big to small to two lines at 4, 8 an
             }
         }
         CHECK(places.size() == static_cast<std::size_t>(full)); // none on another
+        // Centred in the readout, +30 to +60 (owner, 2026-12-08), within a pixel.
+        int right = 0;
+        for (const LampSpot& lamp : lamps) {
+            right = std::max(right, lamp.x + lamp.size - 1);
+        }
+        const int before = lamps.front().x - kWeaponCellX;
+        const int after = 60 - right;
+        CHECK(before >= 0);
+        CHECK(after >= 0);
+        CHECK(std::abs(before - after) <= 1);
     }
     // 9 to 16: the top line takes half, rounded up.
     int top_line = 0;
