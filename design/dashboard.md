@@ -72,8 +72,9 @@ bottom and right). Everything sits on a pixel grid, from the box's corner; the p
 
 - **Rows** are 7 tall and 1 apart (8 px pitch): the **guns** first, one per calibre as before, then,
   only if the plane has heavy weapons, a **divider** (1 px gap, a dark line, a light line, 1 px
-  gap: 4 px), then the **heavy weapons**. At most 7 rows. The group is centred in the box (with no
-  divider the spare odd pixel is below it). The heavy weapons so far are bombs; rockets and
+  gap: 4 px), then the **heavy weapons**. At most 7 rows. The group starts at the top, 2 px in, as a full
+  box's does, so the guns always sit at the top (owner, 2026-12-08: "Move all ammo to the top
+  section"; it was centred). The heavy weapons so far are bombs; rockets and
   missiles will be more rows.
 - **Columns:** the selected lamp at +3 to +5, the name from +7 (at most five characters, label
   colour), and a heavy weapon's readout from +30 to +60 in four cells 7 wide at +30, +38, +46 and
