@@ -58,9 +58,10 @@
 //     --nation us|de|uk  skip the nation screen
 //     --plane ID      fly that fighter at once, without the hangar: p12e, p26a, p36a, p40b,
 //                     p40e, f4f4, p38f (US), ar65, he51b, bf109b, bf109e3, bf110c, bf109f4,
-//                     fw190a3, ju87d (Germany), fury1, gauntlet2, gladiator1, hurricane1,
-//                     spitfire1, beaufighter1, hurricane2c, spitfire5b, typhoon1b, spitfire9,
-//                     mosquito6, tempest5 (UK), p47d, f6f3, p51b, f4u1d, p51d (US, 1943-45)
+//                     fw190a3, ju87d, bf109g6, fw190a8, fw190f8, fw190d9 (Germany), fury1,
+//                     gauntlet2, gladiator1, hurricane1, spitfire1, beaufighter1, hurricane2c,
+//                     spitfire5b, typhoon1b, spitfire9, mosquito6, tempest5 (UK), p47d, f6f3, p51b,
+//                     f4u1d, p51d (US, 1943-45)
 //     --version       print the version and exit
 //
 // Keys (design/flight.md, Controls; rebindable in the menu): Left/Right turn, Up dive, Down climb,
@@ -444,7 +445,8 @@ int parse_options(int argc, char** argv, Options& out) {
             if (!out.has_plane) {
                 std::fprintf(stderr, "--plane takes p12e, p26a, p36a, p40b, p40e, f4f4, p38f, "
                                      "ar65, he51b, bf109b, bf109e3, bf110c, bf109f4, fw190a3, "
-                                     "ju87d, fury1, gauntlet2, gladiator1, hurricane1, "
+                                     "ju87d, bf109g6, fw190a8, fw190f8, fw190d9, fury1, "
+                                     "gauntlet2, gladiator1, hurricane1, "
                                      "spitfire1, beaufighter1, hurricane2c, spitfire5b, "
                                      "typhoon1b, spitfire9, mosquito6, tempest5, "
                                      "p47d, f6f3, p51b, f4u1d or p51d\n");

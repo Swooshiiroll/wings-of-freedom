@@ -77,13 +77,19 @@ for my $p (@planes) {
     my ($id, $en) = @$p;
     my $md = "design/ladders/$id.md";
     open my $in, '<:encoding(UTF-8)', $md or die "$md: $!\n";
-    my %seen;
+    my (%seen, %skipped);
     while (my $l = <$in>) {
         chomp $l;
         next unless $l =~ /^\| ([A-Z ]+?) \| (\d+) \|/;
         my $pname = $1;
         next unless exists $part{$pname};
-        next if delete $left{"$id $pname $2"};
+        # A step left out must be its part's last, or the steps after it would be misnumbered.
+        die "$md: $pname $2 comes after left-out step $skipped{\"$id $pname\"}\n"
+            if defined $skipped{"$id $pname"};
+        if (delete $left{"$id $pname $2"}) {
+            $skipped{"$id $pname"} = $2;
+            next;
+        }
         my @c = map { s/^\s+|\s+$//gr } split /\|/, $l;
         shift @c;
         my (undef, $step, $name, $year, $rf, undef, undef, $note) = @c;

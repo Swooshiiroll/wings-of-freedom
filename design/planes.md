@@ -381,7 +381,7 @@ Sources for this section (each plane's md has the full list):
 
 The owner approved them on 2026-12-07 (every Proposed figure in `design/planes/bf109g6.md`,
 `fw190a8.md` and `fw190f8.md`, and the picks below); each plane's research, sources and decisions
-are in its md. In the roster; not yet in the German line (the A-8 before the F-8, X7).
+are in its md. In the German line since #247 as steps 9 to 11 (the A-8 before the F-8, X7).
 
 | | Messerschmitt Bf 109G-6 (`bf109g6`) | Focke-Wulf Fw 190A-8 (`fw190a8`) | Focke-Wulf Fw 190F-8 (`fw190f8`) |
 | Focke-Wulf Fw 190D-9 (`fw190d9`) | **36,400** (11,100 m), approved 2026-12-07 | 11,600 m at take-off power [2]; 10,500-10,900 m measured on production aircraft [1][7]; 12,000 m quoted [9][10][11] | `planes/fw190d9.md` [2][3] (Focke-Wulf, 1944-45) |
@@ -438,7 +438,7 @@ Their game values (from the scale):
 ### Germany's fighters of 1943-45, batch 2: the Fw 190D-9 (#247)
 
 The owner approved it on 2026-12-07 (every Proposed figure in `design/planes/fw190d9.md`, and W1);
-its research, sources and decisions are in its md. In the roster; not yet in the German line (its
+its research, sources and decisions are in its md. In the German line since #247 (its
 step 12, the last).
 
 | | Focke-Wulf Fw 190D-9 (`fw190d9`) |
@@ -593,8 +593,8 @@ Their game values (from the scale):
 ### The UK's fighters of 1942-43, batch 1 (#247)
 
 The owner approved them on 2026-12-07 (every Proposed figure in `design/planes/<id>.md`, and the
-picks below); each plane's research, sources and reference drawing are there. They join the UK's
-line as steps 9 to 11 when the main session switches the lines on.
+picks below); each plane's research, sources and reference drawing are there. They joined the UK's
+line as steps 9 to 11 with #247.
 
 | | Hawker Typhoon Ib (`typhoon1b`) | Supermarine Spitfire IX (`spitfire9`) | de Havilland Mosquito FB.VI (`mosquito6`) |
 |---|---|---|---|
@@ -628,7 +628,7 @@ Their game values (from the scale):
 - **Bombs as built,** as the Ju 87D carries its bomb: the Typhoon's two 500 lb on its wing racks
   and the Mosquito's two 500 lb in its bay, in `PlaneType::bomb_lb` and `bombs`.
 - **The Typhoon is an attack plane** (`attacker`): as an enemy it makes base runs. Its run height
-  (8,000 ft, `typhoon1b.md`) waits for `PlaneType::attack_ft`.
+  (8,000 ft, `typhoon1b.md`) is its `PlaneType::attack_ft` since #247.
 - **The models,** at exactly 1.3 ft per u: the Typhoon 32.0 × 24.5 u and the Mosquito 41.7 × 31.7 u
   (over the guns), each two sprite cells wide; the IX 28.3 × 23.9 u, one cell, built on the Spitfire
   Vb's airframe 0.43 u further aft with its longer nose, two equal radiators and the C wing. All three
@@ -651,8 +651,8 @@ Their game values (from the scale):
 ### The UK's fighters of 1943-45, batch 2: the Tempest V (#247)
 
 The owner approved it on 2026-12-07 (every Proposed figure in `design/planes/tempest5.md`, and the
-picks below); its research, sources and reference drawing are there. It joins the UK's line as step
-12, the last, when the main session switches the lines on.
+picks below); its research, sources and reference drawing are there. It joined the UK's line as step
+12, the last, with #247.
 
 | | Hawker Tempest V (`tempest5`) |
 |---|---|
@@ -684,8 +684,8 @@ edges, outer cannon to tip (x 7.2 to 15.6), over the stripes. The game's white {
 ### The US fighters of 1943-45, the first batch (#247)
 
 The owner approved them on 2026-12-07 (the phase 4 approval sheet: every recommended pick); each
-plane's research, sources and decisions are in `design/planes/<id>.md`. Built, not yet in the US line
-or the hangar (the main session switches the lines on once all three nations are in).
+plane's research, sources and decisions are in `design/planes/<id>.md`. In the US line and the hangar
+since #247 (steps 8 to 10).
 
 | | Republic P-47D Thunderbolt (`p47d`) | Grumman F6F-3 Hellcat (`f6f3`) | North American P-51B Mustang (`p51b`) |
 |---|---|---|---|
@@ -744,8 +744,8 @@ Their game values (from the scale):
 ### The US fighters of 1943-45, the second batch (#247)
 
 The owner approved them on 2026-12-07 (the phase 4 approval sheet, and the picks K1, K2, H3 and D1);
-each plane's research, sources and decisions are in `design/planes/<id>.md`. Built, not yet in the
-US line or the hangar.
+each plane's research, sources and decisions are in `design/planes/<id>.md`. In the
+US line and the hangar since #247 (steps 11 and 12).
 
 | | Vought F4U-1D Corsair (`f4u1d`) | North American P-51D Mustang (`p51d`) |
 |---|---|---|

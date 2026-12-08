@@ -362,7 +362,6 @@ TEST_CASE("Stalled with no power, every plane falls, picks up speed and recovers
           PlaneId::Fw190D9,
           // The UK's fighters of 1942-43, batch 1 (#247).
           PlaneId::Typhoon1b, PlaneId::Spitfire9, PlaneId::Mosquito6, PlaneId::Tempest5,
-          PlaneId::Spitfire5b,
           // The US fighters of 1943-45 (#247).
           PlaneId::P47D, PlaneId::F6F3, PlaneId::P51B, PlaneId::F4U1D, PlaneId::P51D}) {
         for (const bool dead : {true, false}) { // engine off, or throttled right back
@@ -422,6 +421,10 @@ TEST_CASE("Guns are named by nation and units: .303 on British planes, 7.9 in me
     CHECK(std::string(gun_label(Calibre::Rifle, Nation::Germany, UnitSystem::Metric)) == "7.9");
     CHECK(std::string(gun_label(Calibre::Rifle, Nation::UK, UnitSystem::Metric)) == "7.7");
     CHECK(std::string(gun_label(Calibre::Heavy, Nation::UK, UnitSystem::Imperial)) == ".50");
+    // The German MG 131 reads "13" in metric, as their 7.92 mm guns read "7.9" (owner, #247 X4).
+    CHECK(std::string(gun_label(Calibre::Heavy, Nation::Germany, UnitSystem::Metric)) == "13");
+    CHECK(std::string(gun_label(Calibre::Heavy, Nation::Germany, UnitSystem::Imperial)) == ".50");
+    CHECK(std::string(gun_label(Calibre::Heavy, Nation::US, UnitSystem::Metric)) == ".50");
     CHECK(GunSpec{}.barrels == 1); // one gun an entry, unless it stands for a pair
 }
 

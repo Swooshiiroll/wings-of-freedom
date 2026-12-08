@@ -1067,7 +1067,8 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
     // Hawker Typhoon Ib, UK attack fighter, 1942, as A&AEE tried R.7700 in 1942 (Sabre II, the
     // car-door canopy): four 20 mm Hispanos in the wings, one an entry, 140 rounds each; two 500 lb
     // bombs on its wing racks as built (from October 1942), as the Ju 87D carries its bomb; flaps
-    // and armour from the factory. A fighter's hit size and HP (X1).
+    // from the factory, its real armour kit the step to buy (owner). A fighter's hit size and HP
+    // (X1).
     {"typhoon1b",
      "Hawker Typhoon Ib",
      Nation::UK,
@@ -1172,10 +1173,8 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
     // The UK's fighters of 1943-45, batch 2 (#247, design/planes/tempest5.md, owner 2026-12-07).
     // Hawker Tempest V, UK fighter, 1944, the Series 1 as A&AEE tried JN731 (Sabre IIA, +9 lb):
     // four long-barrelled 20 mm Hispano Mk IIs in the wings, one an entry, 150 rounds each inner
-    // and
-    // 140 outer (AFDU's operational load); no bombs as built; flaps from the factory. A fighter's
-    // hit
-    // size and HP (X1).
+    // and 140 outer (AFDU's operational load); no bombs as built; flaps from the factory. A
+    // fighter's hit size and HP (X1).
     {"tempest5",
      "Hawker Tempest V",
      Nation::UK,
@@ -1208,8 +1207,7 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
     // each a fighter's hit size and HP (X1).
     // Republic P-47D Thunderbolt, US fighter, 1943, the D-10/-11 of late 1943 with water injection
     // from the factory, at war emergency power (T1, T2): eight .50s in the wings as four pairs,
-    // each
-    // twice one gun's 800 rounds a minute and 267 rounds (T3); no bombs.
+    // each twice one gun's 800 rounds a minute and 267 rounds (T3); no bombs.
     {"p47d",
      "Republic P-47D Thunderbolt",
      Nation::US,
@@ -1344,8 +1342,8 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      false},
     // North American P-51D Mustang, US fighter, 1944, the D-15/-20 of late 1944 with the dorsal fin
     // fillet: six .50s in the wings, 800 rounds a minute each, as each inboard gun alone with its
-    // 400
-    // rounds and each wing's centre and outboard guns as a pair with 270 rounds a gun; no bombs.
+    // 400 rounds and each wing's centre and outboard guns as a pair with 270 rounds a gun; no
+    // bombs.
     {"p51d",
      "North American P-51D Mustang",
      Nation::US,

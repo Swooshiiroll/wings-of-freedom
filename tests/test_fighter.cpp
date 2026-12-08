@@ -19,8 +19,8 @@ using namespace wof;
 namespace {
 constexpr int kCell = 48;
 constexpr float kOrigin = 24.0f;
-// The single-engined fighters (the twins, the Bf 110C, P-38F and Beaufighter, have their own
-// tests, below).
+// The single-engined fighters (the twins, the Bf 110C, P-38F, Beaufighter and Mosquito, have their
+// own tests, below).
 constexpr std::array<ModelId, 32> kFighterModels{
     ModelId::P26, ModelId::He51, ModelId::P12, ModelId::Ar65, ModelId::P36, ModelId::Bf109,
     ModelId::Fury, ModelId::Gauntlet, ModelId::Gladiator, ModelId::Hurricane, ModelId::Spitfire,

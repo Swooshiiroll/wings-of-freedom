@@ -214,8 +214,8 @@ in at before its dive, not the release height). Researched by `wof-npc`.
 **Proposed run height: 10,000 ft (200 u)**, [25]'s typical approach, the best sourced (an aviation
 historian from three Stuka pilots' accounts), and consistent with its 15 s, 80° dive to a 700 m
 release. The alternatives: 12,000 ft (240 u, [27], a 1939 Ju 87B exercise), 13,100 ft (262 u,
-[26], the D's own year and front, but one account through a forum), or 15,100 ft (302 u, [1]). A
-tuning value either way: `ai.attack_height_u`.
+[26], the D's own year and front, but one account through a forum), or 15,100 ft (302 u, [1]). It is
+plane data since #247: `PlaneType::attack_ft` (it was the tuning value `ai.attack_height_u`).
 
 ### Guns
 
