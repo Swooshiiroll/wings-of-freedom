@@ -50,10 +50,10 @@ struct Block {
 [[nodiscard]] Block box(float x0, float x1, float y0, float y1, float z0, float z1, Rgb8 colour,
                         Part part) noexcept;
 
-// The placeholder fighter (design/flight.md, Look), a blocky original model in the shape of the
-// Boeing P-26 "Peashooter": low wing with a little dihedral, a big round radial cowling, wheel
-// spats under the wings, an open cockpit with a headrest. Olive drab fuselage, yellow wings and
-// tail, no markings. About 22 u across and 18 u long. Real art replaces it in v0.3.
+// The Boeing P-26A "Peashooter" (design/planes/p26a.md), built from its reference drawing at 1.3 ft
+// per u (#183): a low wing with elliptical tips, the radial in a Townend ring, trousered gear with
+// wheel pants, an open cockpit with the raised headrest. Olive drab with chrome yellow wings and
+// tail, no markings. 21.5 u across, 18.15 u long. The game's first fighter, so tests use it.
 [[nodiscard]] std::vector<Block> fighter_model();
 
 // The Heinkel He 51 (design/planes.md): a blocky original biplane model. Long pointed nose (an
@@ -63,7 +63,9 @@ struct Block {
 
 // The other fighters of the aircraft tree (design/aircraft_tree.md), blocky original models in
 // pre-war colours with no markings: the P-12E and Ar 65 biplanes, the P-36A and Bf 109B
-// monoplanes.
+// monoplanes. The P-12E and P-36A are built from their reference drawings at 1.3 ft per u
+// (design/planes/p12e.md, p36a.md; #185, #187): the P-12E in olive drab with chrome yellow wings
+// and tail, the P-36A in natural metal.
 [[nodiscard]] std::vector<Block> p12_model();
 [[nodiscard]] std::vector<Block> ar65_model();
 [[nodiscard]] std::vector<Block> p36_model();

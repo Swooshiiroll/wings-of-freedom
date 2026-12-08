@@ -77,7 +77,7 @@ nation's fighters form its **aircraft tree** (`aircraft_tree.md`).
 | Endurance | 1.8 h (360 mi) [2] | 2.0 h (est.) | 6.4 h (1,240 mi) [6] | 3 h (est.) |
 | Engines | 1 | 1 | 2 | 2 |
 | Guns | 2 × .30 cal, synchronised (owner, 2026-11-27; the .50 is an upgrade) | 2 × 7.92 mm MG 17, synchronised, 500 rounds each [3] | 3 × .30 cal: nose, dorsal, ventral [5][6] | 3 × 7.92 mm MG 15: nose, dorsal, ventral [7] |
-| Rate and ammo | ~1,000 rounds/min each, 500 rounds each (est.) | ~1,000 rounds/min each (est.) | ~1,000 rounds/min each (est.); 500 rounds each (est.) | ~1,000 rounds/min each (est.); 750 rounds each (ten 75-round drums, est.) |
+| Rate and ammo | ~1,000 rounds/min each (est.), 500 rounds each [129] | ~1,000 rounds/min each (est.) | ~1,000 rounds/min each (est.); 500 rounds each (est.) | ~1,000 rounds/min each (est.); 750 rounds each (ten 75-round drums, est.) |
 | Bombs | 2 × 100 lb (200 lb max [2]) | none as built (the 6 × 10 kg were the C-1/C-2's; owner, 2026-12-06, `factory_fits.md`) | 4 × 500 lb (2,260 lb max [5]) | 6 × 250 kg (1,500 kg max [7]) |
 | Crew | pilot | pilot | pilot, 3 gunners (the B-10B's crew of 4) | pilot, 3 gunners |
 | Colours | olive drab, chrome yellow wings and tail | light grey | true blue fuselage, chrome yellow wings | dark green and brown splinter, pale blue underneath |
@@ -99,23 +99,31 @@ Notes:
 | Nation, tree step | US, 1 | Germany, 1 | US, 3 | Germany, 3 |
 | In service | 1931 | 1933 | 1938 | 1937 |
 | Top speed | 189 mph at 7,000 ft [14][15] | 186 mph [16][17] | 313 mph at 10,000 ft [18] | 292 mph at 13,000 ft [19][20] |
-| Climb | 1,900 ft/min (est. from 10,000 ft in 5.8 min [15]) | 2,086 ft/min [16][17] | 3,400 ft/min (est.) [21] | 2,200 ft/min [20] |
+| Climb | 1,920 ft/min [128] (owner, 2026-12-08, #185; 1,900 until then, estimated from 10,000 ft in 5.8 min [15]) | 2,086 ft/min [16][17] | 3,400 ft/min [21][130] | 2,200 ft/min [20] |
 | Stall | 55 mph (est.) | 60 mph (est.) | 74 mph (est.) | 75 mph (est.) |
 | Full circle (real) | 12 s (est., biplane) | 13 s (est., biplane) | 16 s (est.) | 18 s (est.) |
 | Endurance | 3.5 h (570 mi) [14] | 2.3 h (350 mi) [16] | 2.3 h (est.) | 1.5 h (est.) |
 | Guns | 2 × .30 cal, 600 rounds each [14] | 2 × 7.92 mm MG 17, 500 each [16][17] | 1 × .50 (200, est.) + 1 × .30 (500, est.) [18] | 2 × 7.92 mm MG 17, 500 each (est.) [19][22] |
 | Bombs | 2 × 122 lb (244 lb [14]; 116 lb each until 2026-12-06) | none (its 10 kg magazine was dropped from the 65E [16]) | none [18] | none |
-| Colours | olive drab, chrome yellow wings and tail | grey-green | bare metal, yellow wings and tail | dark grey-green over pale blue |
+| Colours | olive drab, chrome yellow wings and tail | grey-green | natural metal overall (owner, 2026-12-08: the yellow wings and tail weren't the P-36A's) | dark grey-green over pale blue |
 
 Their game values:
 
 | | P-12E | Ar 65E | P-36A | Bf 109B |
 |---|---|---|---|---|
 | Top speed (u/s) | 121 | 119 | 201 | 187 |
-| Best climb (u/s) | 12.1 | 13.3 | 21.6 | 14.0 |
+| Best climb (u/s) | 12.2 | 13.3 | 21.6 | 14.0 |
 | Stall (u/s) | 35 | 38 | 47 | 48 |
 | Turn rate at best turn speed | 133°/s | 123°/s | 100°/s | 89°/s |
 | Tank at full throttle | 933 s | 613 s | 613 s | 400 s |
+
+- **The P-26A, P-12E and P-36A redone (#183, #185, #187; owner, 2026-12-08):** each model rebuilt
+  from its reference drawing at exactly 1.3 ft per u (`design/planes/<id>.md`): the P-26A 21.5 by
+  18.15 u, the P-12E 23.1 by 15.6 u, the P-36A 28.7 by 21.9 u. The P-12E's cowl guns at ±0.35 u and
+  the P-36A's at ±0.4 u (both ±1.0 before), and their gun fits with them; `size` 1.0 for all
+  three. **The paint (owner, 2026-12-08, picked from the pictures, `paint_jobs.md`): plain** for all
+  three, the P-26A and P-12E in olive drab with chrome yellow wings and tail, the P-36A in natural
+  metal; no ID marks, no national insignia; the game's red spinners.
 
 ### Their game values (from the scale)
 
@@ -1242,6 +1250,9 @@ open list for the other nations and the later eras.
 125. [Aviation of World War II: Heinkel He 51](https://airpages.ru/eng/lw/he51.shtml) (its He 51B-1 and B-2 columns)
 126. [Wikipedia (German): Messerschmitt Bf 109](https://de.wikipedia.org/wiki/Messerschmitt_Bf_109) (its technical data, the B-1 column)
 127. [Classic Warbirds: Heinkel He 111](https://www.classicwarbirds.co.uk/german-aircraft/heinkel-he-111.php)
+128. [Joe Baugher: Boeing P-12](https://www.joebaugher.com/usaf_fighters/p12.html) (the P-12E's initial climb, 1,920 ft/min; `planes/p12e.md` [2])
+129. [All-Aero: Boeing 266 / P-26 / 281 Peashooter](https://all-aero.com/2024/01/05/boeing-266-p-26-281-peashooter/) (the P-26A's 500 rounds a .30; `planes/p26a.md` [10])
+130. [Joe Baugher: Curtiss P-36A](https://www.joebaugher.com/usaf_fighters/p36_1.html) (3,400 ft/min initial; `planes/p36a.md` [2])
 
 ## The secret plane: F-22A Raptor
 

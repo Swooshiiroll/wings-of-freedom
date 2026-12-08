@@ -3837,3 +3837,52 @@ TEST_CASE("The Tempest V takes two cells and wears its June-August 1944 marks wh
     CHECK(yellow > 0);
     CHECK(stripes > 20);
 }
+TEST_CASE("The pre-war US fighters are their real size at 1.3 ft per u (#183, #185, #187)") {
+    struct Size {
+        ModelId id;
+        float span;   // across, u
+        float length; // spinner tip to rudder, u
+        float height; // the lowest point to the highest, u
+    };
+    // P-26A 27 ft 11.6 in by 23 ft 7.25 in, wheels to fin top 7.25 u; P-12E 30 ft by 20 ft 3 in,
+    // 7.6 u; P-36A 37 ft 4 in by 28 ft 6 in, belly to fin top 6.4 u (its wheel bulges 0.25 u
+    // lower).
+    for (const Size& want :
+         {Size{ModelId::P26, 21.5f, 18.15f, 7.25f}, Size{ModelId::P12, 23.08f, 15.58f, 7.63f},
+          Size{ModelId::P36, 28.72f, 21.92f, 6.66f}}) {
+        CAPTURE(static_cast<int>(want.id));
+        float span = 0.0f;
+        float nose = -100.0f;
+        float tail = 100.0f;
+        float low = 100.0f;
+        float high = -100.0f;
+        int spinners = 0;
+        for (const Block& b : plane_model(want.id)) {
+            spinners += b.colour == kSpinnerColour ? 1 : 0;
+            for (const Vec3& c : b.corners) {
+                span = std::max(span, 2.0f * std::abs(c.x));
+                nose = std::max(nose, c.y);
+                tail = std::min(tail, c.y);
+                low = std::min(low, c.z);
+                high = std::max(high, c.z);
+            }
+        }
+        CHECK(spinners == 1);
+        CHECK(span == doctest::Approx(want.span).epsilon(0.01));
+        CHECK(nose - tail == doctest::Approx(want.length).epsilon(0.01));
+        CHECK(high - low == doctest::Approx(want.height).epsilon(0.02));
+    }
+    // The P-12E is a biplane: each side's wings, one above the fuselage and one below it.
+    float upper = -100.0f;
+    float lower = 100.0f;
+    for (const Block& b : plane_model(ModelId::P12)) {
+        if (b.part == Part::RightWing && !b.detail) {
+            for (const Vec3& c : b.corners) {
+                upper = std::max(upper, c.z);
+                lower = std::min(lower, c.z);
+            }
+        }
+    }
+    CHECK(upper > 2.5f);
+    CHECK(lower < -0.9f);
+}
