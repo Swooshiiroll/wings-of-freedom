@@ -92,11 +92,12 @@ bottom and right). Everything sits on a pixel grid, from the box's corner; the p
   nearest whole number (`116LB`, `100LB`, `10KG`, `50KG`; the Units setting does not change it, like
   the gauges). The **selected lamp** is a 3 x 7 upright bar (cut corners, a 1 px glass column, a
   glint at the top), lit; with one heavy weapon it is always lit. Then **a lamp per round**: for 1
-  to 4 rounds a 7 x 7 physical lamp in each cell (the status lamps' look: cut corners, brass rim,
-  3 x 3 glass and a glint, dull when the round is gone); for 5 to 8 a single line of 3 x 3 lamps,
-  4 px apart (two to a cell); for 9 to 16 two lines, the top one with half the rounds (rounded
-  up). A used-up weapon keeps its row, its drums at 00000 in the warning colour or its lamps all
-  dull.
+  to 4 rounds a 7 x 7 physical lamp each, 8 px apart (the status lamps' look: cut corners, brass
+  rim, 3 x 3 glass and a glint, dull when the round is gone); for 5 to 8 a single line of 3 x 3
+  lamps, 4 px apart; for 9 to 16 two lines, the top one with half the rounds (rounded up). The
+  lamps are centred in the readout (+30 to +60), two lines in columns from the top line's start
+  (owner, 2026-12-08: "Center the lights for the bombs"). A used-up weapon keeps its row, its
+  drums at 00000 in the warning colour or its lamps all dull.
 - **Damage:** the guns' counters and the heavy weapons' lamps still crack separately, each crack
   covering its own part of the box: above the divider (the middle of the box with no heavy
   weapons) for the guns, below it for the heavy weapons, kept inside the box. A cracked counter
