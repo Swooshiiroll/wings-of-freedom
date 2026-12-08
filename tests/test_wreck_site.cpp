@@ -11,7 +11,9 @@
 
 #include "core/crash_sheet.hpp"
 #include "core/damage.hpp"
+#include "core/fire.hpp"
 #include "core/flight.hpp"
+#include "core/rng.hpp"
 #include "core/tuning.hpp"
 #include "core/world.hpp"
 
@@ -387,6 +389,67 @@ TEST_CASE("A plane flown into the ground leaves a site where it hit, with how it
     CHECK(g.look == WreckLook::Shallow);
     // The same crash, the same site.
     CHECK(crash(dive, push).seed == s.seed);
+    CHECK(s.fire_head_start_s == 0.0f); // it wasn't burning
+    // Burning for 4 s before the dive: its wreck fire starts at the stage the flames had reached.
+    Body burning = dive;
+    burning.damage.burning[0] = true;
+    burning.damage.burn_s[0] = 4.0f;
+    const CrashSite b = crash(burning, push);
+    CHECK(b.fire_head_start_s > 4.0f);
+    CHECK(b.fire_head_start_s < 6.0f); // and the second or so it took to come down
+}
+
+TEST_CASE("A burning plane's wreck fire starts where its flames had got to: alight engines only") {
+    Damage d;
+    CHECK(crash_fire_head_start_s(d) == 0.0f); // never lit
+    // One engine burning 8 s.
+    d.burning[0] = true;
+    d.burn_s[0] = 8.0f;
+    CHECK(crash_fire_head_start_s(d) == doctest::Approx(8.0f));
+    // Both of a twin's: the one that has burned longest.
+    d.engines = 2;
+    d.burning[1] = true;
+    d.burn_s[1] = 12.5f;
+    CHECK(crash_fire_head_start_s(d) == doctest::Approx(12.5f));
+    // Put out: the engine keeps its burn time, but it isn't burning, so it doesn't count.
+    d.burning[1] = false;
+    d.put_out[1] = true;
+    CHECK(crash_fire_head_start_s(d) == doctest::Approx(8.0f));
+    d.burning[0] = false;
+    d.put_out[0] = true;
+    CHECK(crash_fire_head_start_s(d) == 0.0f);
+    // Scorched from an old fire but never relit: nothing.
+    Damage scorched;
+    scorched.charred_s[0] = 15.0f;
+    CHECK(crash_fire_head_start_s(scorched) == 0.0f);
+
+    // Through the fire's own rules: lit, burned 8 s, then put out with the extinguisher.
+    const DamageParams p;
+    Body plane;
+    plane.fuel = 1.0f;
+    plane.speed_u_s = 120.0f;
+    repair(plane, p);
+    start_fire(plane, p);
+    Rng rng(5);
+    for (int i = 0; i < 8 * kTicksPerSecond; ++i) {
+        (void)update_fire(plane, p, false, 300.0f, rng, kTickSeconds);
+    }
+    CHECK(crash_fire_head_start_s(plane.damage) == doctest::Approx(8.0f).epsilon(0.01));
+    plane.damage.bottles = 1;
+    (void)update_fire(plane, p, true, 300.0f, rng, kTickSeconds);
+    CHECK_FALSE(on_fire(plane));
+    CHECK(crash_fire_head_start_s(plane.damage) == 0.0f);
+    // A site of it: the head start comes from the body as it hit.
+    Body before = start_body(FlightParams{}, 100.0f, 100.0f, 0.0f);
+    before.z = 0.5f;
+    Body after = before;
+    after.z = 0.0f;
+    after.outcome = Outcome::Crashed;
+    after.damage.burning[0] = true;
+    after.damage.burn_s[0] = 7.0f;
+    REQUIRE(hit_the_ground(before, after));
+    CHECK(crash_site(before, after, 10, kWreckSteepDeg, kWreckShallowDeg).fire_head_start_s ==
+          doctest::Approx(7.0f));
 }
 
 TEST_CASE("A site's pictures: the approved wreck, its patch and furrow, lined up on its origin") {
@@ -466,5 +529,77 @@ TEST_CASE("A site's pictures: the approved wreck, its patch and furrow, lined up
         }
         CHECK(mismatched == 0);
         CHECK(checked > 100);
+    }
+}
+
+TEST_CASE("A site's wreck layer chars: baked again from its bits and blocks, the bits unchanged") {
+    struct Case {
+        PlaneId id;
+        float angle;
+        WreckLook look;
+    };
+    constexpr std::array<Case, 4> kCases{{{PlaneId::P26A, 70.0f, WreckLook::Steep},
+                                          {PlaneId::B10B, 35.0f, WreckLook::Middle},
+                                          {PlaneId::He51B, 5.0f, WreckLook::Shallow},
+                                          {PlaneId::He111B2, 10.0f, WreckLook::Shallow}}};
+    for (const Case& c : kCases) {
+        CAPTURE(static_cast<int>(c.id));
+        CrashSite s = site_at(500.0f, c.id);
+        s.angle_deg = c.angle;
+        s.look = c.look;
+        s.heading_deg = 120.0f;
+        s.seed = 77u;
+        const SitePictures pics = site_pictures(s);
+        REQUIRE(pics.burn.can_char());
+        // What it burns from: its flames, as the sheet's, and its top.
+        const CrashWreck cw =
+            crash_wreck(s.plane, s.look, s.angle_deg, s.heading_deg, s.parts, s.seed);
+        CHECK(pics.burn.flames.size() ==
+              wreck_flame_sites(cw.wreck, plane_length_u(s.plane), s.seed).size());
+        CHECK(pics.burn.top_u == doctest::Approx(wreck_extent(cw.wreck).top_u));
+        CHECK(pics.burn.heading_deg == doctest::Approx(120.0f));
+        // Unburnt, it's the layer site_pictures made, pixel for pixel.
+        const Picture fresh = site_wreck_layer(pics, 0.0f);
+        REQUIRE(fresh.w == pics.wreck.w);
+        REQUIRE(fresh.h == pics.wreck.h);
+        CHECK(fresh.pixels == pics.wreck.pixels);
+        // Charred, only the wreck's pixels change, and they only darken; the bits keep their paint.
+        const Picture half = site_wreck_layer(pics, 0.5f);
+        const Picture shell = site_wreck_layer(pics, 1.0f);
+        REQUIRE(shell.w == fresh.w);
+        int darker = 0;
+        int lighter = 0;
+        int bits_changed = 0;
+        const auto lum = [](Colour px) {
+            return static_cast<int>(((px >> 16u) & 0xffu) + ((px >> 8u) & 0xffu) + (px & 0xffu));
+        };
+        for (std::size_t i = 0; i < fresh.pixels.size(); ++i) {
+            const Colour a = fresh.pixels[i];
+            const Colour b = shell.pixels[i];
+            CHECK(((a >> 24u) != 0u) == ((b >> 24u) != 0u)); // the same outline
+            if (a == b) {
+                continue;
+            }
+            darker += lum(b) < lum(a) ? 1 : 0;
+            lighter += lum(b) > lum(a) ? 1 : 0;
+            bits_changed += pics.burn.bits.pixels[i] == a ? 1 : 0;
+        }
+        CHECK(darker > 50);
+        CHECK(lighter <= darker / 50); // the odd shading pixel at most
+        CHECK(bits_changed == 0);
+        // Halfway is between: some of it charred, less than the shell.
+        int half_changed = 0;
+        int shell_changed = 0;
+        for (std::size_t i = 0; i < fresh.pixels.size(); ++i) {
+            half_changed += half.pixels[i] != fresh.pixels[i] ? 1 : 0;
+            shell_changed += shell.pixels[i] != fresh.pixels[i] ? 1 : 0;
+        }
+        CHECK(half_changed > 0);
+        CHECK(half_changed <= shell_changed);
+        // Once its bits are let go, it can't char any more.
+        SitePictures gone = pics;
+        gone.burn.bits = Picture{};
+        CHECK_FALSE(gone.burn.can_char());
+        CHECK(site_wreck_layer(gone, 0.5f).pixels.empty());
     }
 }

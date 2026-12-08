@@ -148,6 +148,16 @@ std::uint32_t crash_seed(float x, float y, std::int64_t tick) noexcept {
     return static_cast<std::uint32_t>(h ^ (h >> 32u));
 }
 
+float crash_fire_head_start_s(const Damage& d) noexcept {
+    float longest = 0.0f;
+    for (std::size_t i = 0; i < d.burning.size(); ++i) {
+        if (d.burning[i]) {
+            longest = std::max(longest, d.burn_s[i]);
+        }
+    }
+    return longest;
+}
+
 CrashSite crash_site(const Body& before, const Body& after, std::int64_t tick, float steep_deg,
                      float shallow_deg) noexcept {
     CrashSite s;
@@ -159,6 +169,7 @@ CrashSite crash_site(const Body& before, const Body& after, std::int64_t tick, f
     s.parts = kAllParts & ~lost_parts_mask(after.damage);
     s.seed = crash_seed(after.x, after.y, tick);
     s.look = wreck_look(s.angle_deg, steep_deg, shallow_deg);
+    s.fire_head_start_s = crash_fire_head_start_s(after.damage);
     return s;
 }
 
@@ -278,7 +289,16 @@ SitePictures site_pictures(const CrashSite& site) {
         const Sprite& s = bits[i].sprite;
         paste_pixels(standing, s.pixels, s.w, s.h, bit_places[i].x - x0, bit_places[i].y - y0);
     }
+    Picture bits_alone = standing; // what doesn't char, to bake the charred wreck over again
     paste_pixels(standing, wreck.pixels, wreck.w, wreck.h, wreck_place.x - x0, wreck_place.y - y0);
+
+    // What it needs as it burns.
+    out.burn.wreck = crash.wreck;
+    out.burn.wreck_half_w = half_w;
+    out.burn.wreck_half_h = half_h;
+    out.burn.heading_deg = site.heading_deg;
+    out.burn.flames = wreck_flame_sites(crash.wreck, plane_length_u(site.plane), site.seed);
+    out.burn.top_u = wreck_extent(crash.wreck).top_u;
 
     // Cut both down to what's drawn on either, with a clear pixel round it (so the edge shrinks
     // cleanly), keeping them the same size.
@@ -301,6 +321,9 @@ SitePictures site_pictures(const CrashSite& site) {
     if (cx1 < 0) {
         out.ground = clear_of(1, 1);
         out.wreck = clear_of(1, 1);
+        out.burn.bits = clear_of(1, 1);
+        out.burn.wreck_x = wreck_place.x - x0 - 1; // nothing of it lands in the 1 x 1 layer
+        out.burn.wreck_y = wreck_place.y - y0 - 1;
         out.origin_x = 0;
         out.origin_y = 0;
         return out;
@@ -311,8 +334,26 @@ SitePictures site_pictures(const CrashSite& site) {
     cy1 = std::min(ground.h - 1, cy1 + 1);
     out.ground = cut(ground, cx0, cy0, cx1 - cx0 + 1, cy1 - cy0 + 1);
     out.wreck = cut(standing, cx0, cy0, cx1 - cx0 + 1, cy1 - cy0 + 1);
+    out.burn.bits = cut(bits_alone, cx0, cy0, cx1 - cx0 + 1, cy1 - cy0 + 1);
+    out.burn.wreck_x = wreck_place.x - x0 - cx0;
+    out.burn.wreck_y = wreck_place.y - y0 - cy0;
     out.origin_x = -x0 - cx0;
     out.origin_y = -y0 - cy0;
+    return out;
+}
+
+Picture site_wreck_layer(const SitePictures& pictures, float char01) {
+    const SiteBurn& b = pictures.burn;
+    if (!b.can_char()) {
+        return {};
+    }
+    // Baked as site_pictures bakes it, the wreck's blocks charred: the same picture at 0.
+    Picture out = b.bits;
+    const Sprite wreck =
+        render_model(char01 > 0.0f ? char_model(b.wreck, char01) : b.wreck.blocks,
+                     wreck_pose(b.heading_deg), 2 * b.wreck_half_w, 2 * b.wreck_half_h,
+                     static_cast<float>(b.wreck_half_w), static_cast<float>(b.wreck_half_h));
+    paste_pixels(out, wreck.pixels, wreck.w, wreck.h, b.wreck_x, b.wreck_y);
     return out;
 }
 

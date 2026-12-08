@@ -30,6 +30,9 @@ struct LookParams {
     float wreck_max = static_cast<float>(kWreckMax);
     float wreck_steep_deg = kWreckSteepDeg;
     float wreck_shallow_deg = kWreckShallowDeg;
+    // Their fire, charring and smoke column (look.wreck_fire_s, wreck_dying_s, wreck_smoke_s,
+    // wreck_smoke_late_share, wreck_smoke_lower_s; core/wreck_fx.hpp's constants by default).
+    WreckFxParams wreck_fx;
 
     friend constexpr bool operator==(const LookParams&, const LookParams&) = default;
 };
@@ -91,8 +94,10 @@ struct Tuning {
 // 38 (#247): ai.attack_height_u goes, each attack plane flying its run at its own researched
 // height (PlaneType::attack_ft).
 // 39 (#237): crash sites: wrecks stay, at most look.wreck_max; look.wreck_steep_deg and
-// look.wreck_shallow_deg split the three looks; look.scorch_fade_s is gone.
-inline constexpr int kTuningFormat = 39;
+// look.wreck_shallow_deg split the three looks; look.scorch_fade_s is gone. 40 (#238): crash sites
+// B: the wreck's fire, charring and smoke (look.wreck_fire_s, wreck_dying_s, wreck_smoke_s,
+// wreck_smoke_late_share, wreck_smoke_lower_s).
+inline constexpr int kTuningFormat = 40;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.

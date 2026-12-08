@@ -92,6 +92,14 @@ inline constexpr float kStillUps = 1.0f;
 // client works out the same wreck, and a screenshot repeats.
 [[nodiscard]] std::uint32_t crash_seed(float x, float y, std::int64_t tick) noexcept;
 
+// How long the plane had been on fire when it crashed (design/crash_sites.md, The fire: a plane
+// already burning in the air starts its wreck fire at the stage it had reached): the longest any
+// engine still alight had burned (Damage::burn_s of those with Damage::burning, as the flames on
+// a flying plane are staged: burn_stage, core/raster.hpp, in burn_on, game/main.cpp). 0 when none
+// was: never lit, or put out (an engine put out keeps its burn_s but isn't burning, and a fire
+// relit starts its burn_s again).
+[[nodiscard]] float crash_fire_head_start_s(const Damage& d) noexcept;
+
 // --- The site ------------------------------------------------------------------------------------
 
 struct CrashSite {
@@ -106,11 +114,12 @@ struct CrashSite {
     float age_s = 0.0f;                 // how long ago it landed
     float fading_s = -1.0f;             // negative: it stays; else how long it has been fading away
     std::uint32_t id = 0; // given by WreckField::add, different for every site it has held
+    float fire_head_start_s = 0.0f; // how long it had burned in the air (crash_fire_head_start_s)
 };
 
 // The site of a plane that hit the ground on `tick` (hit_the_ground(before, after)): where it lies,
-// what it was, how it came in and what it had left; its look by the split `steep_deg` /
-// `shallow_deg` (look.wreck_steep_deg, look.wreck_shallow_deg).
+// what it was, how it came in, what it had left and how long it had been burning; its look by the
+// split `steep_deg` / `shallow_deg` (look.wreck_steep_deg, look.wreck_shallow_deg).
 [[nodiscard]] CrashSite crash_site(const Body& before, const Body& after, std::int64_t tick,
                                    float steep_deg, float shallow_deg) noexcept;
 
@@ -151,16 +160,37 @@ class WreckField {
 // torn-off bits, then the wreck over them). Both are the same size, with the wreck's origin at
 // pixel (origin_x, origin_y), so drawn at the same place and scale they line up exactly. `patch`
 // is where the burnt patch's middle lies (u from the wreck's origin): the middle of the wreck's
-// body, where the impact's blast goes off. The same for the same site.
+// body, where the impact's blast goes off, and its smoke stands. `burn` is what the site needs as
+// it burns (design/crash_sites.md, The fire, The smoke): the wreck layer baked again as the wreck
+// chars (site_wreck_layer), its flames and its smoke. The same for the same site.
+struct SiteBurn {
+    Wreck wreck;     // its blocks, to char (char_model): only the wreck chars, never its bits
+    Picture bits;    // the wreck layer's bits alone, as they lie in it (they keep their paint)
+    int wreck_x = 0; // where the wreck's own picture goes in the layer: its top-left, and its half
+    int wreck_y = 0; // size (the wreck's origin at its middle), as site_pictures baked it
+    int wreck_half_w = 0;
+    int wreck_half_h = 0;
+    float heading_deg = 0.0f;
+    std::vector<FlameSite> flames; // where its flames stand (wreck_flame_sites)
+    float top_u = 0.0f; // the wreck's highest point (wreck_extent): its smoke rises from half of it
+
+    [[nodiscard]] bool can_char() const noexcept { return !bits.pixels.empty(); }
+};
 struct SitePictures {
     Picture ground;
     Picture wreck;
     int origin_x = 0;
     int origin_y = 0;
     WreckPatch patch;
+    SiteBurn burn;
 
     [[nodiscard]] bool empty() const noexcept { return ground.pixels.empty(); }
 };
 [[nodiscard]] SitePictures site_pictures(const CrashSite& site);
+
+// The wreck layer charred by `char01` (char_model, 0 its paint to 1 a burnt shell): the bits as
+// they were, then the charred wreck over them, the same size and place as `pictures.wreck`, which
+// it equals at 0. Empty if `pictures.burn` can't char (its bits were let go).
+[[nodiscard]] Picture site_wreck_layer(const SitePictures& pictures, float char01);
 
 } // namespace wof
