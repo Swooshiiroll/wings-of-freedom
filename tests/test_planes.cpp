@@ -52,14 +52,16 @@ TEST_CASE("The roster holds the v0.1 planes, and each nation has its tree of fig
         const FighterLine l = fighter_line(n);
         return std::vector<PlaneId>(l.begin(), l.end());
     };
-    // With the fighters of 1940-42 (#246, design/aircraft_roster.md).
+    // With the fighters of 1943-45 (#247, design/aircraft_roster.md): every line 12 long.
     CHECK(line(Nation::US) == std::vector<PlaneId>{PlaneId::P12E, PlaneId::P26A, PlaneId::P36A,
                                                    PlaneId::P40B, PlaneId::P40E, PlaneId::F4F4,
-                                                   PlaneId::P38F});
-    CHECK(line(Nation::Germany) == std::vector<PlaneId>{PlaneId::Ar65E, PlaneId::He51B,
-                                                        PlaneId::Bf109B, PlaneId::Bf109E3,
-                                                        PlaneId::Bf110C, PlaneId::Bf109F4,
-                                                        PlaneId::Fw190A3, PlaneId::Ju87D});
+                                                   PlaneId::P38F, PlaneId::P47D, PlaneId::F6F3,
+                                                   PlaneId::P51B, PlaneId::F4U1D, PlaneId::P51D});
+    CHECK(line(Nation::Germany) ==
+          std::vector<PlaneId>{PlaneId::Ar65E, PlaneId::He51B, PlaneId::Bf109B, PlaneId::Bf109E3,
+                               PlaneId::Bf110C, PlaneId::Bf109F4, PlaneId::Fw190A3, PlaneId::Ju87D,
+                               PlaneId::Bf109G6, PlaneId::Fw190A8, PlaneId::Fw190F8,
+                               PlaneId::Fw190D9});
     for (const Nation n : kRosterNations) {
         const FighterLine l = fighter_line(n);
         int year = 0;
@@ -1898,8 +1900,8 @@ TEST_CASE("Germany's fighters of 1943-45, batch 1, carry the owner's approved fi
         CHECK_FALSE(t.jet);
         CHECK_FALSE(t.secret);
         CHECK(t.panel == PanelKind::PreWar);
-        // Not in the German line until the main session switches them on (#247).
-        CHECK(line_step(a.id) == -1);
+        // In the German line, after the Ju 87D, the A-8 before the F-8 (#247, owner X7).
+        CHECK(line_step(a.id) >= 8);
         REQUIRE(t.gun_count == a.gun_count);
         int barrels = 0;
         for (int g = 0; g < t.gun_count; ++g) {
@@ -1956,7 +1958,7 @@ TEST_CASE("The Fw 190D-9 carries the owner's approved figures (#247, batch 2)") 
     CHECK(t.dive_brake_mph == doctest::Approx(0.0f));
     CHECK_FALSE(t.jet);
     CHECK_FALSE(t.secret);
-    CHECK(line_step(PlaneId::Fw190D9) == -1); // the main session switches the line on
+    CHECK(line_step(PlaneId::Fw190D9) == 11); // the German line's last (#247)
     REQUIRE(t.gun_count == 4);
     CHECK(t.guns[0] == GunSpec{Calibre::Heavy, 750.0f, 475, -0.33f, Mount::Fixed, 1});
     CHECK(t.guns[1] == GunSpec{Calibre::Heavy, 750.0f, 475, 0.33f, Mount::Fixed, 1});
@@ -2160,8 +2162,8 @@ TEST_CASE("The Typhoon Ib, Spitfire IX, Mosquito FB.VI and Tempest V carry the o
         CHECK(pr.flight.turn_rate_deg_s ==
               doctest::Approx(360.0f / a.turn_s * 4.44f).epsilon(0.01));
         CHECK(pr.flight.ceiling_u == doctest::Approx(a.ceiling_ft / 50.0f));
-        // Not in a line yet: the main session switches the lines on (#247).
-        CHECK(line_step(a.id) == -1);
+        // In the UK line, after the Spitfire Vb (#247).
+        CHECK(line_step(a.id) >= 8);
     }
     // The design's game values: the Typhoon Ib 253 u/s and a 640 s tank, the Spitfire IX 258 u/s
     // and 427 s, the Mosquito FB.VI 242 u/s and 1,147 s, the Tempest V 277 u/s and 587 s.

@@ -396,7 +396,9 @@ float to_base(const Body& b) {
 
 TEST_CASE("A wave's Ju 87D makes for your base at its run height and the speed it came in at") {
     Rules r = quiet_rules();
-    CHECK(r.ai.attack_height_u == doctest::Approx(200.0f)); // 10,000 ft
+    // Each attack plane flies its run at its own researched height (#247): the Ju 87D at 10,000 ft.
+    const float run_u = plane_type(PlaneId::Ju87D).attack_ft / kFeetPerU;
+    CHECK(run_u == doctest::Approx(200.0f));
     // Coming in below its run height, and above it: it climbs or dives to it on the way.
     for (const float from : {120.0f, 320.0f}) {
         CAPTURE(from);
@@ -406,7 +408,7 @@ TEST_CASE("A wave's Ju 87D makes for your base at its run height and the speed i
         const Body& b = w.bodies[1];
         CHECK(p.duty == Duty::Attack);
         CHECK(b.z == doctest::Approx(from));
-        CHECK(p.height_u == doctest::Approx(r.ai.attack_height_u));
+        CHECK(p.height_u == doctest::Approx(run_u));
         CHECK(p.cruise_u_s == doctest::Approx(plane_of(r, b).flight.max_level_u_s * 0.8f));
         CHECK(enemies_alive(w) == 1); // one of its wave's places
         const float start = to_base(b);
@@ -419,19 +421,23 @@ TEST_CASE("A wave's Ju 87D makes for your base at its run height and the speed i
         CHECK(p.doing == Phase::Course);
         const float bearing = std::atan2(kBaseX - b.x, -b.y) * 57.2958f;
         CHECK(std::abs(std::remainder(b.heading_deg - bearing, 360.0f)) < 3.0f);
-        CHECK(std::abs(b.z - r.ai.attack_height_u) < 5.0f);
+        CHECK(std::abs(b.z - run_u) < 5.0f);
         CHECK(std::abs(b.speed_u_s - p.cruise_u_s) < 3.0f);
         CHECK(slowest > p.cruise_u_s * 0.8f); // a climb never slows it much
         CHECK(start - to_base(b) > p.cruise_u_s * 50.0f);
     }
-    // The run height and the provoking range are tuning values.
+    // The provoking range is a tuning value; the run height is each plane's own (owner, F1, Y1).
     Tuning t;
     std::string errors;
-    CHECK(from_tuning("ai.attack_height_u = 300\nai.attack_break_u = 500\n", t, errors));
+    CHECK(from_tuning("ai.attack_break_u = 500\n", t, errors));
     CHECK(t.rules.ai.attack_break_u == doctest::Approx(500.0f));
-    r.ai.attack_height_u = t.rules.ai.attack_height_u;
-    World w = attack_world(r, 2000.0f, 20000.0f, 20000.0f, 20000.0f);
-    CHECK(w.pilots[0].height_u == doctest::Approx(300.0f));
+    CHECK(plane_type(PlaneId::Fw190F8).attack_ft == doctest::Approx(6000.0f));
+    CHECK(plane_type(PlaneId::Typhoon1b).attack_ft == doctest::Approx(8000.0f));
+    for (int i = 0; i < kPlaneTypes; ++i) {
+        const PlaneType& pt = plane_type(i);
+        CAPTURE(std::string(pt.id));
+        CHECK((pt.attack_ft > 0.0f) == pt.attacker);
+    }
 }
 
 TEST_CASE("A Ju 87D that reaches your base counts as a bomber through") {
@@ -624,11 +630,12 @@ TEST_CASE("Spawn and attack heights stay under the plane's own ceiling (#259)") 
     const float he51 = plane_of(r, w.bodies.back()).flight.ceiling_u;
     CHECK(he51 == doctest::Approx(25300.0f / 50.0f));
     CHECK(w.bodies.back().z == doctest::Approx(he51 - 20.0f));
-    // A Ju 87D's run height tuned above its 24,000 ft is held under it.
-    r.ai.attack_height_u = 600.0f;
-    spawn_wave_fighter(w, r, PlaneId::Ju87D, Style::Turn, Skill{}, kBaseX, 15000.0f, 250.0f,
-                       180.0f);
-    const float ju87 = plane_of(r, w.bodies.back()).flight.ceiling_u;
-    CHECK(ju87 == doctest::Approx(24000.0f / 50.0f));
-    CHECK(w.pilots.back().height_u == doctest::Approx(ju87 - 20.0f));
+    // Every attack plane's own run height is under its ceiling, so it flies it as researched
+    // (#247).
+    for (const PlaneId id : {PlaneId::Ju87D, PlaneId::Fw190F8, PlaneId::Typhoon1b}) {
+        CAPTURE(std::string(plane_type(id).id));
+        spawn_wave_fighter(w, r, id, Style::Turn, Skill{}, kBaseX, 15000.0f, 120.0f, 180.0f);
+        CHECK(w.pilots.back().height_u == doctest::Approx(plane_type(id).attack_ft / 50.0f));
+        CHECK(w.pilots.back().height_u < plane_of(r, w.bodies.back()).flight.ceiling_u - 20.0f);
+    }
 }

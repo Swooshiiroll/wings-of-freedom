@@ -222,6 +222,9 @@ struct PlaneType {
     // An attack plane (the Ju 87D, the Fw 190F-8, the Typhoon Ib): as an enemy it makes for your
     // base and is worth a bomber's points (design/aircraft_roster.md, Phase 3).
     bool attacker = false;
+    // An attack plane's run height as an enemy, feet: the Ju 87D's approach before its dive, the
+    // Fw 190F-8's 1944 approach above light flak, the Typhoon's 60° dive from 8,000 ft (#247).
+    float attack_ft = 0.0f;
 };
 
 // The roster: every plane in the game, by PlaneId.

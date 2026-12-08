@@ -77,8 +77,10 @@ struct Tuning {
 // 108, MK 101), 37 and 57 mm calibres (calibre.cannon23/30/30l/37/57.*, #265). 36 (#259): the
 // game's ceiling is 65,000 ft (flight.ceiling_u 1300), each plane's climb fading out at its own
 // real ceiling from flight.climb_fade_from of it, and the ground's zoom measured from 30,000 ft
-// (look.zoom_height_u) rather than the ceiling.
-inline constexpr int kTuningFormat = 36;
+// (look.zoom_height_u) rather than the ceiling. 37 (#247): ai.attack_height_u goes, each attack
+// plane flying its run at its own researched height (PlaneType::attack_ft). The hangar fitting's
+// gain prices (#267, on their own branch) take the next number when the two meet.
+inline constexpr int kTuningFormat = 37;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.

@@ -35,19 +35,20 @@ std::vector<PlaneId> planes_of(FighterLine line) {
 
 } // namespace
 
-TEST_CASE("The UK flies: eight fighters from the Fury to the Spitfire Vb, and two raiders") {
+TEST_CASE("The UK flies: twelve fighters from the Fury to the Tempest V, and two raiders") {
     CHECK(playable(Nation::UK));
     CHECK(planes_of(fighter_line(Nation::UK)) ==
           std::vector<PlaneId>{PlaneId::Fury1, PlaneId::Gauntlet2, PlaneId::Gladiator1,
                                PlaneId::Hurricane1, PlaneId::Spitfire1, PlaneId::Beaufighter1,
-                               PlaneId::Hurricane2c, PlaneId::Spitfire5b});
+                               PlaneId::Hurricane2c, PlaneId::Spitfire5b, PlaneId::Typhoon1b,
+                               PlaneId::Spitfire9, PlaneId::Mosquito6, PlaneId::Tempest5});
     int year = 0;
     for (const PlaneId id : fighter_line(Nation::UK)) {
         CHECK(plane_type(id).nation == Nation::UK);
         CHECK(plane_type(id).year >= year); // in service order
         year = plane_type(id).year;
     }
-    CHECK(line_pages(fighter_line(Nation::UK)) == std::vector<int>{0, 1}); // 1931-39 and 1940-42
+    CHECK(line_pages(fighter_line(Nation::UK)) == std::vector<int>{0, 1, 2}); // and 1943-45 (#247)
     CHECK(planes_of(bomber_line(Nation::UK)) ==
           std::vector<PlaneId>{PlaneId::Heyford, PlaneId::Blenheim1});
     CHECK(alliance_of(Nation::UK) == Alliance::Allied);
@@ -93,7 +94,7 @@ TEST_CASE("A line is split into pages by year, and only pages with planes show")
     CHECK(line_page(1942) == 1);
     CHECK(line_page(1943) == 2);
     CHECK(std::string(page_name(1)) == "1940-42");
-    CHECK(line_pages(fighter_line(Nation::US)) == std::vector<int>{0, 1}); // with 1940-42 (#246)
+    CHECK(line_pages(fighter_line(Nation::US)) == std::vector<int>{0, 1, 2}); // with 1943-45 (#247)
     CHECK(line_pages(kTwoPages) == std::vector<int>{0, 2});
     CHECK(page_steps(kTwoPages, 0) == std::vector<int>{0, 1});
     CHECK(page_steps(kTwoPages, 2) == std::vector<int>{2});
@@ -220,15 +221,17 @@ TEST_CASE("The SOS escort flies two steps above yours, the line's last past its 
     CHECK(escort_type(PlaneId::P12E) == PlaneId::P36A);
     CHECK(escort_type(PlaneId::P26A) == PlaneId::P40B);
     CHECK(escort_type(PlaneId::P36A) == PlaneId::P40E);
-    CHECK(escort_type(PlaneId::F4F4) == PlaneId::P38F);
-    CHECK(escort_type(PlaneId::P38F) == PlaneId::P38F);
+    CHECK(escort_type(PlaneId::F4F4) == PlaneId::P47D);
+    CHECK(escort_type(PlaneId::P38F) == PlaneId::F6F3);
+    CHECK(escort_type(PlaneId::F4U1D) == PlaneId::P51D);
+    CHECK(escort_type(PlaneId::P51D) == PlaneId::P51D);
     CHECK(escort_type(PlaneId::Ar65E) == PlaneId::Bf109B);
     CHECK(escort_type(PlaneId::Bf109E3) == PlaneId::Bf109F4);
     CHECK(escort_type(PlaneId::Fury1) == PlaneId::Gladiator1);
     CHECK(escort_type(PlaneId::Gladiator1) == PlaneId::Spitfire1);
     CHECK(escort_type(PlaneId::Hurricane1) == PlaneId::Beaufighter1);
-    CHECK(escort_type(PlaneId::Hurricane2c) == PlaneId::Spitfire5b);
-    CHECK(escort_type(PlaneId::F22A) == PlaneId::P38F); // outside the line: the last
+    CHECK(escort_type(PlaneId::Hurricane2c) == PlaneId::Typhoon1b);
+    CHECK(escort_type(PlaneId::F22A) == PlaneId::P51D); // outside the line: the last
 }
 
 TEST_CASE("Enemy tiers climb a long line to its end") {
