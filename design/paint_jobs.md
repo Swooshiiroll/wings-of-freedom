@@ -10,14 +10,16 @@ others live here.
 - **This file (committed):** every plane's pictured looks, the pick, and what each look is.
 - **The pictures and the scripts that made them (local, outside the repo):**
   `Documents\WingsOfFreedom-references\paint\`, beside the reference drawings. There's one folder per
-  batch: `phase2-3`, `phase4-us`, `phase4-de` and `phase4-uk`.
+  batch: `phase2-3`, `phase4-us`, `phase4-de`, `phase4-uk`, `redo-us` (with each look's sprite
+  sheets in `redo-us\sheets`) and `redo-de`.
   - `paint-<id>.png` (and `-banked`) pictures each look beside the other side's planes.
   - `paint-*.sh` / `paint-variants-*.inc` / `paint-compose-*.ps1` patch `core/fighter.cpp`
     temporarily, bake each look and compose the sheet. They were written against the code of
     their day, so treat them as a description, not as something to re-run blind.
   - `unpicked-looks-*.cpp` holds the code of looks that were built and then removed, verbatim.
     These files exist from phase 4 on: `unpicked-looks-us.cpp`, `unpicked-looks-batch1.cpp` and
-    `unpicked-looks-d9.cpp` (Germany), and `unpicked-looks-uk.cpp`.
+    `unpicked-looks-d9.cpp` (Germany), `unpicked-looks-uk.cpp`, and `unpicked-looks-redo-us.cpp` (the
+    redone P-26A, P-12E and P-36A's looks (a) and (b)).
   - `paint-p51b-malcolm.png` shows the P-51B's looks with the Malcolm hood. It was re-made on
     the final model.
 - **What's lost:** phase 3's US, UK and Bf 110C / Ju 87D pictures. Their worktrees were removed
@@ -27,6 +29,35 @@ others live here.
 - No national insignia, ever.
 - Spinners are the game's red, except where noted.
 - Colours are screen estimates unless a source gives one.
+
+## Redone fighters (#183, #185, #187, 2026-12-08)
+
+The game's first US fighters, rebuilt from reference drawings (`design/planes/<id>.md`), pictured three
+ways beside the Ar 65E, He 51B and Bf 109B (pictures and scripts in `redo-us`):
+- (a) with the game's US ID marks: white nose band, a 1.2 u band across the fin and rudder, a 1.2 u
+  band round each tailplane half;
+- (b) with the plane's own period unit marks, as researched;
+- (c) plain, in its period colours.
+
+The owner picked **(c) plain** for all three (2026-12-08), as the models are built.
+
+| Plane | Looks pictured | Picked |
+|---|---|---|
+| P-26A | (a) the whole Townend ring white, fin band z 1.6..2.8, tailplane bands x 1.4..2.6; (b) the 34th Attack Squadron: white fin with a black leading edge, the ring black with white chamfers, a white fuselage flash edged black, white-fronted wheel pants with a black band, black along the tailplane's trailing edges (the Thunderbird disc left off); (c) plain olive drab {92, 98, 56}, chrome yellow {224, 182, 46} wings and tail | **(c)** |
+| P-12E | (a) the whole Townend ring white, fin band z 1.8..3.0, tailplane bands x 1.9..3.1; (b) the 6th Pursuit Squadron (the Air Force Museum's 31-559): red ring trimmed white, a red flash along the fuselage edged white, red wheel discs; (c) plain olive drab, struts and gear too, chrome yellow wings and tail | **(c)** |
+| P-36A | (a) the cowling white for 24 in from its front, fin band z 3.0..4.2, tailplane bands x 1.8..3.0 (white on silver hardly shows); (b) the 77th Pursuit Squadron, 20th Pursuit Group, 1938-39: a red band round the cowling's front, the black anti-glare panel; (c) plain natural metal {182, 186, 192} (the old yellow wings and tail weren't the P-36A's) | **(c)** |
+
+## The redone pre-war German fighters (#184, #186, #188, 2026-12-08)
+
+Pictures in `redo-de` (`paint-he51b.png`, `paint-ar65.png`, `paint-bf109b.png`, each with a `-banked`
+twin, beside the pre-war P-12E, P-26A and Fury I); the code of every look in
+`unpicked-looks-redo-de.cpp` beside them (the unpicked ones only there since the pick).
+
+| Plane | Looks pictured | Picked |
+|---|---|---|
+| He 51B | (c) plain light grey (RLM 63); (c2) plain RLM 02; (a) the game's yellow cowling and rudder; (b) JG 132 "Richthofen": red cowling and top decking (est. {176, 40, 36}); (b2) Legion Condor: green blotches (est. {78, 98, 58}) over RLM 02, white rudder and wingtips | **(c2) plain RLM 02** (owner, 2026-12-08) |
+| Ar 65E | (c) plain RLM 02; (a) yellow cowling and rudder; (b) JG 132's red cowling | **(c) plain RLM 02** (owner, 2026-12-08) |
+| Bf 109B | (c) plain RLM 70 and 71 over 65; (a) yellow nose and rudder; (b1) 1937: a red band round the tail cone; (b2) Legion Condor: RLM 63 over 65, white wingtips and rudder, black exhaust panel | **(c) plain RLM 70 and 71 over 65** (owner, 2026-12-08) |
 
 ## Phase 4: the fighters of 1943-45 (#247, 2026-12-07)
 
@@ -103,5 +134,6 @@ Pictures in `phase2-3` (`paint-fury1/gauntlet2/gladiator1/hurricane1/spitfire1/h
 
 ## Earlier planes
 
-The phase 1 planes (P-12E, P-26A, P-36A, Ar 65E, He 51B, Bf 109B, the first bombers) came before
-looks were pictured. Each has only the paint it was built with.
+The phase 1 bombers came before looks were pictured; each has only the paint it was built with. The
+phase 1 fighters (P-12E, P-26A, P-36A, Ar 65E, He 51B, Bf 109B) were redone and pictured in 2026-12
+(above).

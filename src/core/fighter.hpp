@@ -50,20 +50,23 @@ struct Block {
 [[nodiscard]] Block box(float x0, float x1, float y0, float y1, float z0, float z1, Rgb8 colour,
                         Part part) noexcept;
 
-// The placeholder fighter (design/flight.md, Look), a blocky original model in the shape of the
-// Boeing P-26 "Peashooter": low wing with a little dihedral, a big round radial cowling, wheel
-// spats under the wings, an open cockpit with a headrest. Olive drab fuselage, yellow wings and
-// tail, no markings. About 22 u across and 18 u long. Real art replaces it in v0.3.
+// The Boeing P-26A "Peashooter" (design/planes/p26a.md), built from its reference drawing at 1.3 ft
+// per u (#183): a low wing with elliptical tips, the radial in a Townend ring, trousered gear with
+// wheel pants, an open cockpit with the raised headrest. Olive drab with chrome yellow wings and
+// tail, no markings. 21.5 u across, 18.15 u long. The game's first fighter, so tests use it.
 [[nodiscard]] std::vector<Block> fighter_model();
 
-// The Heinkel He 51 (design/planes.md): a blocky original biplane model. Long pointed nose (an
-// inline engine) with a radiator underneath, upper and lower wings with struts, open cockpit and
-// fixed landing gear, all in pre-war light grey. About 28 u across and 22 u long.
+// The Heinkel He 51B-1 (design/planes/he51b.md), built from its reference drawing at 1.3 ft per u
+// (#184): a pointed inline nose with a radiator under it, a flat upper wing over a smaller lower
+// one joined by N struts, an open cockpit and spatted fixed gear, in RLM 02. 27.8 u
+// across and 21.2 u long.
 [[nodiscard]] std::vector<Block> he51_model();
 
-// The other fighters of the aircraft tree (design/aircraft_tree.md), blocky original models in
-// pre-war colours with no markings: the P-12E and Ar 65 biplanes, the P-36A and Bf 109B
-// monoplanes.
+// The other pre-war fighters of the aircraft tree (design/aircraft_tree.md), each built from its
+// reference drawing at 1.3 ft per u (design/planes/<id>.md; #185-#188), in its period colours with
+// no markings: the Boeing P-12E biplane in olive drab with chrome yellow wings and tail, the Arado
+// Ar 65E biplane in RLM 02, the Curtiss P-36A in natural metal, and the Messerschmitt Bf 109B-1 in
+// RLM 70 and 71 over 65.
 [[nodiscard]] std::vector<Block> p12_model();
 [[nodiscard]] std::vector<Block> ar65_model();
 [[nodiscard]] std::vector<Block> p36_model();
