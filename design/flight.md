@@ -716,12 +716,6 @@ from the same sides and in the same count, taking one of the 6 places.
 - That's 864 poses, in 48x48 cells, baked in about 0.1 s.
 - **Every plane is a blocky original model of the real aircraft,** in its nation's pre-war colours
   and with no national markings (`planes.md`).
-- **Every fighter is plain** (owner, 2026-12-08, #289): its period finish (camouflage, undersides,
-  natural metal, Navy blues, an anti-glare panel that belongs to the finish) and the game's red
-  spinner, with **no ID marks**: no US white bands, no German yellow noses or rudders, no UK rings,
-  and none of the real theatre or unit marks (invasion stripes, Sky bands, the Typhoon's and
-  Tempest's yellow, the ETO bands, the Fw 190F-8's 1944 East marks). The bombers keep their paint.
-  Every removed look is in `paint_jobs.md`.
   - **Boeing P-26A** (owner, 2026-11-26): low wing, big round radial cowling, wheel spats, open
     cockpit with headrest. Olive drab fuselage, yellow wings and tail, red spinner.
   - **Heinkel He 51:** biplane (upper and lower wings with struts), inline engine, fixed gear.
@@ -739,6 +733,12 @@ from the same sides and in the same count, taking one of the 6 places.
     Green and brown splinter over pale blue.
   - Twin-engined planes are 7 parts: each engine is its own part, so a lost engine can smoke on
     its own.
+- **Every fighter is plain** (owner, 2026-12-08, #289): its period finish (camouflage, undersides,
+  natural metal, Navy blues, an anti-glare panel that belongs to the finish) and the game's red
+  spinner, with **no ID marks**: no US white bands, no German yellow noses or rudders, no UK rings,
+  and none of the real theatre or unit marks (invasion stripes, Sky bands, the Typhoon's and
+  Tempest's yellow, the ETO bands, the Fw 190F-8's 1944 East marks). The bombers keep their paint.
+  Every removed look is in `paint_jobs.md`.
 - The models are drawn in the true 2:1 view, flat-shaded by a sun from the upper left. A 1 px
   dark outline makes them read on any field.
 - Lost wings and the tail are left off the model, so damage shows at every angle without

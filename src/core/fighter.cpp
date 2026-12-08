@@ -1340,25 +1340,23 @@ struct Cut {
 };
 
 // A body taper from section a at y0 to b at y1, in coats from the bottom up: one under each cut,
-// and `top` over the last. The lowest coat is the structure, its underside a plate in `under`
-// (unless it's that colour already); the coats over it are paint, so the damage wireframe sees one
-// block.
+// and `top` over the last. The coat numbered `structure` from the bottom (the lowest unless given)
+// is the structure, the others paint, so the damage wireframe sees one block; a taller coat than a
+// thin bottom one keeps the structure's upward faces (where a wreck's flames sit) near the top. The
+// lowest coat's underside is a plate in `under` (unless it's that colour already).
 void coats(std::vector<Block>& m, float y0, Section a, float y1, Section b,
-           std::initializer_list<Cut> cuts, Rgb8 top, Rgb8 under, Part part) {
+           std::initializer_list<Cut> cuts, Rgb8 top, Rgb8 under, Part part,
+           std::size_t structure = 0) {
     float lo0 = a.bottom;
     float lo1 = b.bottom;
-    bool first = true;
+    std::size_t at = 0;
     const auto coat = [&](float hi0, float hi1, Rgb8 colour) {
         const Block k = taper_y(y0, a.half, lo0, hi0, y1, b.half, lo1, hi1, colour, part);
-        if (first) {
-            m.push_back(k);
-            if (colour != under) {
-                belly(m, k, under);
-            }
-            first = false;
-        } else {
-            m.push_back(paint(k));
+        m.push_back(at == structure ? k : paint(k));
+        if (at == 0 && colour != under) {
+            belly(m, k, under);
         }
+        ++at;
         lo0 = hi0;
         lo1 = hi1;
     };
@@ -1526,7 +1524,8 @@ constexpr std::array<WingStation, 5> kBf109fWing{{{1.0f, 0.8f, 6.22f, -1.43f, -0
 
 // The nose the Bf 109F-4 and G-6 share, plain (owner, 2026-12-08, #289; the G-6's look (c) of
 // #247): the spinner; the nose and cowling in three coats, RLM 76 under the exhausts (below z
-// -0.7), the 76 mottle four fifths of the way up and 74 on top; the oil cooler under them in 76 and
+// -0.7), the 76 mottle four fifths of the way up and 74 on top, the mottled band the structure (so
+// it reaches near the cowling's top, as the whole nose did); the oil cooler under them in 76 and
 // the supercharger intake on the port side, mottled.
 void bf109f_nose(std::vector<Block>& m) {
     m.push_back(taper_y(10.09f, 0.78f, -0.96f, 0.68f, 11.28f, 0.08f, -0.21f, -0.06f, kSpinnerColour,
@@ -1538,11 +1537,11 @@ void bf109f_nose(std::vector<Block>& m) {
     coats(
         m, 9.0f, kNose, 10.09f, kNoseTip,
         {Cut{kUnderExhausts, kUnderExhausts, kRlm76}, cut_at(kNose, kNoseTip, 0.8f, kRlm76Mottle)},
-        kRlm74, kRlm76, Part::Engine);
+        kRlm74, kRlm76, Part::Engine, 1);
     coats(
         m, 5.4f, kFirewall, 9.0f, kNose,
         {Cut{kUnderExhausts, kUnderExhausts, kRlm76}, cut_at(kFirewall, kNose, 0.8f, kRlm76Mottle)},
-        kRlm74, kRlm76, Part::Engine);
+        kRlm74, kRlm76, Part::Engine, 1);
     m.push_back(paint(box(-0.55f, 0.55f, 6.19f, 8.13f, -1.54f, -1.25f, kRlm76, Part::Engine)));
     m.push_back(paint(box(-1.39f, -1.02f, 5.9f, 6.7f, -0.15f, 0.35f, kRlm76Mottle, Part::Engine)));
 }
@@ -1979,8 +1978,6 @@ std::vector<Block> late_fw190_build(const LateFw190& p, LateFwKind kind) {
     const bool f8 = kind == LateFwKind::F8;
     // The cowling 76 below its top chamfer, the chamfer the camouflage's first colour; the cheeks
     // and the D-9's scoop 76.
-    constexpr Rgb8 low = kRlm76;
-    constexpr Rgb8 sides = kRlm76;
     const Rgb8 top = p.first;
     std::vector<Block> m;
     // The spinner, and on the A-8 the dark cooling fan behind it inside the lip; the cowling's lip
@@ -1993,21 +1990,21 @@ std::vector<Block> late_fw190_build(const LateFw190& p, LateFwKind kind) {
         m.push_back(
             paint(box(-0.6f, 0.6f, p.lip_y, p.spinner_back, -0.6f, 0.6f, kDark, Part::Engine)));
     }
-    round_cowl3(m, p.cowl_y, p.cowl, p.lip_y, p.lip, low, sides, top);
-    round_cowl3(m, p.firewall_y, p.firewall, p.cowl_y, p.cowl, low, sides, top);
+    round_cowl3(m, p.cowl_y, p.cowl, p.lip_y, p.lip, kRlm76, kRlm76, top);
+    round_cowl3(m, p.firewall_y, p.firewall, p.cowl_y, p.cowl, kRlm76, kRlm76, top);
     m.push_back(paint(box(-p.lip.half + 0.12f, p.lip.half - 0.12f, p.lip_y - 0.07f, p.lip_y,
                           p.lip.bottom + 0.12f, p.lip.top - 0.12f, kDark, Part::Engine)));
     const auto [cheek0, cheek1, cheek_out, cheek_lo, cheek_hi] = p.cheek;
     if (cheek_out > 0.0f) {
         for (const float side : {-1.0f, 1.0f}) {
             m.push_back(paint(side_box(side, p.firewall.half - 0.05f, cheek_out, cheek0, cheek1,
-                                       cheek_lo, cheek_hi, sides, Part::Engine)));
+                                       cheek_lo, cheek_hi, kRlm76, Part::Engine)));
         }
     }
     const auto [intake_in, intake_out, intake0, intake1, intake_lo, intake_hi] = p.intake;
     if (intake_out > intake_in) {
         m.push_back(paint(side_box(1.0f, intake_in, intake_out, intake0, intake1, intake_lo,
-                                   intake_hi, sides, Part::Engine)));
+                                   intake_hi, kRlm76, Part::Engine)));
     }
     // The gun deck, the cockpit's body under the hood, the rear fuselage, the rear body dipping
     // behind the cockpit and rising to the fin, and the tail cone: the camouflage's two colours on

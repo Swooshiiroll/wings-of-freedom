@@ -3675,9 +3675,42 @@ TEST_CASE("No fighter wears an ID mark: plain in its period finish, red spinners
             }
             spinners += b.colour == kSpinnerColour ? 1 : 0;
         }
-        // The game's red spinners stay: one a nose, two on the twins.
-        CHECK(spinners >= 1);
+        // The game's red spinners stay: one on each nose, two on the twins.
+        const bool twin = f.id == ModelId::P38 || f.id == ModelId::Beaufighter ||
+                          f.id == ModelId::Mosquito || f.id == ModelId::Bf110;
+        CHECK(spinners == (twin ? 2 : 1));
     }
     // The red spinner isn't a mark: it isn't the rings' red.
     CHECK(kSpinnerColour != kRingRed);
+}
+
+TEST_CASE("The Bf 109F-4's and G-6's plain nose keeps a tall structure, its outline unchanged") {
+    // #289: the nose is three coats (76 under the exhausts, the mottle, 74 on top). The mottled
+    // band is the structure, so its upward faces, where a wreck's flames sit (core/wreck_fx.cpp),
+    // reach near the cowling's top (0.91 u at the nose, 1.29 at the firewall), not buried in it.
+    for (const ModelId id : {ModelId::Bf109F, ModelId::Bf109G}) {
+        CAPTURE(static_cast<int>(id));
+        float top = -100.0f;
+        float lo_y = 100.0f;
+        float hi_y = -100.0f;
+        float half = 0.0f;
+        for (const Block& b : plane_model(id)) {
+            if (b.part != Part::Engine || b.detail || b.colour == kSpinnerColour) {
+                continue;
+            }
+            for (const Vec3& c : b.corners) {
+                top = std::max(top, c.z);
+                lo_y = std::min(lo_y, c.y);
+                hi_y = std::max(hi_y, c.y);
+                half = std::max(half, std::abs(c.x));
+            }
+        }
+        // Four fifths of the way up the firewall's section: -1.36 + 0.8 * 2.65.
+        CHECK(top == doctest::Approx(0.76f).epsilon(0.01));
+        // The plan outline as before: the nose from the firewall (y 5.4) to the spinner (10.09),
+        // 1.02 u either side.
+        CHECK(lo_y == doctest::Approx(5.4f));
+        CHECK(hi_y == doctest::Approx(10.09f));
+        CHECK(half == doctest::Approx(1.02f));
+    }
 }
