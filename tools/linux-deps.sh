@@ -2,7 +2,8 @@
 # Linux build dependencies (Debian/Ubuntu): compiler, CMake, Ninja, and the system libraries SDL3
 # builds its video/audio/input backends against. CI runs it; on a local Debian/Ubuntu box:
 #   sudo tools/linux-deps.sh
-#   tools/linux-deps.sh --list    print the package names only (CI's apt cache reads this list)
+#   tools/linux-deps.sh --list    print the package names only (the apt cache in ci.yml,
+#                                 release.yml and launcher-release.yml reads this list)
 # Other distros: install the same packages under their names (see SDL's docs/README-linux.md).
 set -euo pipefail
 
