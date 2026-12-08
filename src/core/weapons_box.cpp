@@ -67,6 +67,12 @@ RowPlaces place_rows(int guns, int heavy) {
     return out;
 }
 
+int gun_name_x(int width) noexcept {
+    constexpr int kFrom = 1;           // inside the rim
+    constexpr int kTo = kGunDrumX - 1; // a pixel short of the first drum
+    return kFrom + std::max(0, kTo - kFrom - width) / 2;
+}
+
 WeaponsBox weapons_box(const PanelState& s) {
     WeaponsBox box;
     const int guns = std::clamp(s.ammo_count, 0, static_cast<int>(s.ammo.size()));

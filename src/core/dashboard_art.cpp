@@ -302,7 +302,9 @@ void weapons(const PanelState& s, Painter& p) {
     const bool blank = s.fault[static_cast<std::size_t>(Gauge::Bombs)].blank;
     for (const WeaponRow& row : rows.rows) {
         const int top = box.y + row.top;
-        c.text(box.x + kWeaponNameX, top + 1, row.name, label);
+        const int name_x =
+            row.kind == RowKind::Gun ? gun_name_x(text_width(row.name)) : kWeaponNameX;
+        c.text(box.x + name_x, top + 1, row.name, label);
         if (row.kind == RowKind::Gun) {
             // A cracked counter's frozen drums are already in its rounds (CockpitDamage).
             const std::string digits = ammo_digits(row.rounds);
