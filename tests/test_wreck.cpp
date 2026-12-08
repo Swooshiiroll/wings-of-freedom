@@ -768,15 +768,28 @@ TEST_CASE("A jet tears off no propeller or wheels; its bits are panels, a tail f
     CHECK(!strewn_prop);
 }
 
-TEST_CASE(
-    "Propellers: three blades on the P-36A, B-10B and He 111B-2, two on the rest, a jet none") {
+TEST_CASE("Propellers: each plane's real blade count, a jet none") {
     static_assert(propeller_blades(PlaneId::P36A) == 3);
     static_assert(propeller_blades(PlaneId::B10B) == 3);
     static_assert(propeller_blades(PlaneId::He111B2) == 3);
     static_assert(propeller_blades(PlaneId::F22A) == 0);
-    for (const PlaneId id : {PlaneId::P26A, PlaneId::He51B, PlaneId::P12E, PlaneId::Ar65E,
-                             PlaneId::Bf109B, PlaneId::B6A, PlaneId::Do23G}) {
+    for (const PlaneId id :
+         {PlaneId::P26A, PlaneId::He51B, PlaneId::P12E, PlaneId::Ar65E, PlaneId::Bf109B,
+          PlaneId::B6A, PlaneId::Do23G, PlaneId::Fury1, PlaneId::Gladiator1}) {
         CHECK(propeller_blades(id) == 2);
+    }
+    // The later planes, from their research (design/planes/<id>.md).
+    static_assert(propeller_blades(PlaneId::Gauntlet2) == 3); // the Fairey metal
+    static_assert(propeller_blades(PlaneId::Spitfire1) == 3);
+    static_assert(propeller_blades(PlaneId::Heyford) == 4);   // the Mk IA's
+    static_assert(propeller_blades(PlaneId::Typhoon1b) == 3); // the 1942 Ib's
+    for (const PlaneId id :
+         {PlaneId::Spitfire9, PlaneId::Tempest5, PlaneId::P47D, PlaneId::P51B, PlaneId::P51D}) {
+        CHECK(propeller_blades(id) == 4);
+    }
+    for (int i = 0; i < kPlaneTypes; ++i) {
+        const auto id = static_cast<PlaneId>(i);
+        CHECK((propeller_blades(id) >= 2 || plane_type(id).jet));
     }
     for (const PlaneId id : kShown) {
         CAPTURE(static_cast<int>(id));

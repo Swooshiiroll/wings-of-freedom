@@ -46,14 +46,10 @@ enum class WreckLook : std::uint8_t {
     return wreck_look(angle_deg, kWreckSteepDeg, kWreckShallowDeg);
 }
 
-// How many blades a plane's propeller has, as on the real one (owner, 2026-12-03): three on the
-// P-36A, B-10B and He 111B-2, two on the rest; a jet has none.
+// How many blades a plane's propeller has, as on the real one (owner, 2026-12-03), from each
+// plane's research (design/planes/<id>.md): the version the game flies; a jet has none.
 [[nodiscard]] constexpr int propeller_blades(PlaneId id) noexcept {
     switch (id) {
-    case PlaneId::P36A:
-    case PlaneId::B10B:
-    case PlaneId::He111B2:
-        return 3;
     case PlaneId::F22A:
         return 0;
     case PlaneId::P26A:
@@ -63,7 +59,44 @@ enum class WreckLook : std::uint8_t {
     case PlaneId::Bf109B:
     case PlaneId::B6A:
     case PlaneId::Do23G:
+    case PlaneId::Fury1:      // the Watts wooden
+    case PlaneId::Gladiator1: // the Mk I's Watts wooden
         return 2;
+    case PlaneId::P36A:
+    case PlaneId::B10B:
+    case PlaneId::He111B2:
+    case PlaneId::Gauntlet2:  // the Fairey metal three-blade RAF Gauntlets got
+    case PlaneId::Hurricane1: // the 1940 standard's Rotol
+    case PlaneId::Spitfire1:  // early 1940's de Havilland two-pitch
+    case PlaneId::Blenheim1:
+    case PlaneId::Bf109E3:
+    case PlaneId::Bf109F4:
+    case PlaneId::Fw190A3:
+    case PlaneId::Bf110C:
+    case PlaneId::Ju87D:
+    case PlaneId::P40B:
+    case PlaneId::P40E:
+    case PlaneId::F4F4:
+    case PlaneId::P38F:
+    case PlaneId::Beaufighter1:
+    case PlaneId::Hurricane2c: // the Mk II's Rotol
+    case PlaneId::Spitfire5b:
+    case PlaneId::Bf109G6:
+    case PlaneId::Fw190A8:
+    case PlaneId::Fw190F8:
+    case PlaneId::Fw190D9:
+    case PlaneId::Typhoon1b: // the 1942 car-door Ib's de Havilland
+    case PlaneId::Mosquito6:
+    case PlaneId::F6F3:
+    case PlaneId::F4U1D:
+        return 3;
+    case PlaneId::Heyford: // the Mk IA's
+    case PlaneId::Spitfire9:
+    case PlaneId::Tempest5:
+    case PlaneId::P47D:
+    case PlaneId::P51B:
+    case PlaneId::P51D:
+        return 4;
     }
     return 2;
 }
