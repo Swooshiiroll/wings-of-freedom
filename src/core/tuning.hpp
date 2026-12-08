@@ -78,7 +78,10 @@ struct Tuning {
 // game's ceiling is 65,000 ft (flight.ceiling_u 1300), each plane's climb fading out at its own
 // real ceiling from flight.climb_fade_from of it, and the ground's zoom measured from 30,000 ft
 // (look.zoom_height_u) rather than the ceiling.
-inline constexpr int kTuningFormat = 36;
+// 37 (#267): the researched fits set each plane's figures, so upgrade.engine_speed, engine_climb
+// and fuel_endurance go; fits are priced by their gain (price.gain_engine, gain_guns, gain_fuel,
+// gain_bombs_lb) with a floor (price.fit_floor).
+inline constexpr int kTuningFormat = 37;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.

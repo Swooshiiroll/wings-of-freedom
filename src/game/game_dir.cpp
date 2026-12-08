@@ -150,7 +150,7 @@ std::vector<SlotInfo> GameDir::list_in(const std::string& folder) const {
     return slots;
 }
 
-bool GameDir::load(const std::string& name, Progress& g) const {
+bool GameDir::load(const std::string& name, Progress& g, const Prices& prices) const {
     const std::string path = slot_path(name);
     std::string text;
     if (!read_text(path, text)) {
@@ -159,7 +159,7 @@ bool GameDir::load(const std::string& name, Progress& g) const {
     }
     SlotStamp stamp;
     std::string errors;
-    if (!from_slot(text, g, stamp, errors)) {
+    if (!from_slot(text, g, stamp, errors, prices)) {
         const std::string kept = path + ".bad";
         SDL_CopyFile(path.c_str(), kept.c_str());
         SDL_Log("slot %s has problems (a copy is kept as %s):\n%s", name.c_str(), kept.c_str(),

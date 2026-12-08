@@ -642,7 +642,7 @@ TEST_CASE("The 40 mm hits harder than the 20 mm and flies slower; the IID's aimi
     CHECK(c40.speed_u_s < c20.speed_u_s);
     // Every round from a tracer gun is a tracer; from any other, one in tracer_every.
     Rules r;
-    r.fits = {Fit{PlaneId::Hurricane2c, upgrade_bit(Upgrade::Guns)}};
+    r.fits = {Fit{PlaneId::Hurricane2c, outfit_with(FitPart::Guns, 2)}}; // the IID's guns
     r.rederive();
     World w;
     w.bodies.push_back(new_plane(r, PlaneId::Hurricane2c, 1000.0f, 1000.0f, 0.0f, 0));

@@ -32,10 +32,10 @@ void draw_hangar(SDL_Renderer* r, const Hangar& h, const NationProgress& n, Nati
 
 // The fitting screen (core/fitting.hpp, #262): the plane's name and figures across the top, its
 // parts (or, while picking a fit, its stats) on the left, the highlighted part's fits and the
-// highlighted fit's details on the right. `plane` is the plane's progress (in training, `fitted`
-// says what's on and everything is free); `points` what there is to spend.
-void draw_fitting(SDL_Renderer* r, const Fitting& f, const PlaneProgress& plane, UpgradeSet fitted,
-                  int points, const Rules& rules, UnitSystem units, int view_w, int view_h);
+// highlighted fit's details on the right. `n` is the nation's progress, its points to spend and
+// the plane's fits (in training, `fitted` says what's on and everything is free).
+void draw_fitting(SDL_Renderer* r, const Fitting& f, const NationProgress& n, const Outfit& fitted,
+                  const Rules& rules, UnitSystem units, int view_w, int view_h);
 
 // What a click on the fitting screen hits: a part (in_fits false) or a fit of the shown ladder,
 // its index; false for neither.

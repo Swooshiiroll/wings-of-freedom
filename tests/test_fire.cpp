@@ -266,32 +266,28 @@ TEST_CASE("A burning enemy fighter dives, and its dive can blow the fire out") {
     CHECK(w.bodies[1].outcome == Outcome::Flying);
 }
 
-TEST_CASE("The upgrades: suppression, then the second bottle") {
+TEST_CASE("Fire suppression: the extinguisher, then the second bottle on it") {
     const Rules r;
-    const auto fit = [&](UpgradeSet set) {
-        return fit_plane(PlaneId::P26A, set, r.flight, r.damage, r.scale, r.upgrade).damage;
+    const auto fit = [&](int step) {
+        return fit_plane(PlaneId::P26A, outfit_with(FitPart::Suppression, step), r.flight, r.damage,
+                         r.scale, r.upgrade)
+            .damage;
     };
     CHECK(fit(0).bottles == 1);
     CHECK_FALSE(fit(0).clean_extinguish);
-    const UpgradeSet one = upgrade_bit(Upgrade::Suppression);
-    CHECK(fit(one).clean_extinguish);
-    CHECK(fit(one).bottles == 1);
-    // FIRE SUPPRESSION, the fitting screen's ninth part: its second step adds the bottle.
-    const UpgradeSet two = with_step(one, 8, 2);
-    CHECK(has_upgrade(two, Upgrade::Bottle));
-    CHECK(fit(two).bottles == 2);
-    CHECK(with_step(two, 8, 0) == 0); // and none
-    Upgrade u = Upgrade::Guns;
-    CHECK(parse_upgrade("suppression", u));
-    CHECK(u == Upgrade::Suppression);
-    CHECK(parse_upgrade("bottle", u));
+    CHECK(fit(1).clean_extinguish);
+    CHECK(fit(1).bottles == 1);
+    // FIRE SUPPRESSION's second step adds the bottle.
+    CHECK(fit(2).clean_extinguish);
+    CHECK(fit(2).bottles == 2);
 
+    // The bottle goes on the extinguisher (owner, 2026-12-07): bought in order.
     NationProgress n;
     n.planes[0].owned = true;
     n.points = 100000;
-    CHECK(upgrade_state(n, 0, Upgrade::Bottle, r.price) == BuyState::Locked);
-    buy_upgrade(n, 0, Upgrade::Suppression, r.price);
-    CHECK(upgrade_state(n, 0, Upgrade::Bottle, r.price) == BuyState::Open);
+    CHECK(fit_buy_state(n, 0, FitPart::Suppression, 2, r.price.bottle) == BuyState::Locked);
+    CHECK(buy_fit(n, 0, FitPart::Suppression, 1, r.price.suppression));
+    CHECK(fit_buy_state(n, 0, FitPart::Suppression, 2, r.price.bottle) == BuyState::Open);
 }
 
 TEST_CASE("The strip says you're on fire and how to put it out") {

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <array>
+
 #include "core/upgrades.hpp"
 
 namespace wof {
@@ -8,7 +10,8 @@ namespace wof {
 // settings.txt.
 struct RangeSetup {
     int plane = -1; // the PlaneId you fly, or -1: your hangar's first fighter
-    UpgradeSet upgrades = 0;
+    // What each plane is fitted with on the range, by PlaneId: anything, free (#267).
+    std::array<Outfit, kPlaneTypes> fits{};
     int fighters = 0;       // enemy fighters at once, 0..kRangeMaxFighters
     int enemy_nation = -1;  // the Nation you fight (a German plane may pick), or -1: mixed
     int fighter_plane = -1; // the PlaneId their fighters are, or -1: mixed

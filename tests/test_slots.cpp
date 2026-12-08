@@ -36,6 +36,27 @@ TEST_CASE("A slot with no stamp reads, and its problems keep the file's line num
     CHECK(stamp.version == "0.1.0"); // what was understood is kept
 }
 
+TEST_CASE("A slot saved before the real fits has its upgrades refunded as it's read (#267)") {
+    const std::string old = "version = 0.1.0-pre.80\nsaved = 2026-12-06 20:00\n"
+                            "us.points = 120\nus.flying = p36a\np12e.owned = 1\n"
+                            "p36a.owned = 1\np36a.upgrades = sight\n";
+    Prices prices;
+    prices.sight = 450; // the prices given, not the defaults
+    Progress g;
+    SlotStamp stamp;
+    std::string errors;
+    CHECK(from_slot(old, g, stamp, errors, prices));
+    CAPTURE(errors);
+    CHECK(stamp.version == "0.1.0-pre.80");
+    CHECK(g.nations[0].points == 120 + 450);
+    CHECK(g.nations[0].refunded == 450);
+    // Written back, it's a format 2 slot: no upgrades left to refund a second time.
+    Progress again;
+    CHECK(from_slot(to_slot(g, {"0.1.0", "2026-12-07 10:00"}), again, stamp, errors, prices));
+    CHECK(again.nations[0].refunded == 0);
+    CHECK(again.nations[0].points == 120 + 450);
+}
+
 TEST_CASE("Slot names: letters, digits, spaces and a little punctuation, 1 to 24 of them") {
     const std::vector<std::string> none;
     CHECK(check_slot_name("My campaign", none) == NameProblem::None);

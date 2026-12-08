@@ -30,10 +30,11 @@
 //                     that dialog open)
 //     --game-dir DIR  developer tool: the save slots and settings.txt in DIR instead of the
 //                     game directory (design/saves.md)
-//     --upgrades LIST developer tool: fly with upgrades (all, or guns,engine,fuel,armour,bombs,
-//                     sight,suppression,bottle,ammo,ammo2); nothing is saved
+//     --fits LIST     developer tool: fly with fits (all, or part=step,...: engine=2,guns=1,
+//                     ammo=2; parts engine guns fuel armour bombs flaps ammo sight
+//                     suppression gunner); nothing is saved
 //     --points N      developer tool: the hangar with N points; nothing is saved
-//     --unlock-all    developer tool: the hangar with every plane and upgrade; nothing is saved
+//     --unlock-all    developer tool: the hangar with every plane and fit; nothing is saved
 //     --units U       arrows and banners in nation, imperial or metric units (else settings.txt)
 //     --zoom Z        the play area: close, medium or far (else settings.txt); a screenshot is
 //                     composed as on a 1080p screen
@@ -182,11 +183,11 @@ struct Options {
     bool show_training_hangar = false; // --menu training-hangar (or training, upgrades)
     bool show_fitting = false; // --menu fitting, upgrades or shop: the fitting screen open (#262)
     bool fitting_fits = false; // --menu fits: and the cursor on the engine's next fit
-    bool has_upgrades = false; // --upgrades LIST
+    bool has_fits = false;     // --fits LIST
     bool raptor = false;       // --raptor: the secret plane already unlocked
-    UpgradeSet upgrades = 0;
-    int points = -1;         // --points N: the hangar's points
-    bool unlock_all = false; // --unlock-all
+    std::string fits;          // --fits LIST, read once the plane is known
+    int points = -1;           // --points N: the hangar's points
+    bool unlock_all = false;   // --unlock-all
     PlaneId plane = PlaneId::P12E;
     Nation nation = Nation::US;
     const char* sprite_sheet = nullptr;
@@ -386,24 +387,15 @@ int parse_options(int argc, char** argv, Options& out) {
                              "shop or end\n");
                 return 2;
             }
-        } else if (std::strcmp(argv[i], "--upgrades") == 0 && has_value) {
-            std::string_view rest = argv[++i];
-            out.has_upgrades = true;
-            while (!rest.empty()) {
-                const auto comma = rest.find(',');
-                const std::string_view name = rest.substr(0, comma);
-                Upgrade u{};
-                if (name == "all") {
-                    out.upgrades = kAllUpgrades;
-                } else if (parse_upgrade(name, u)) {
-                    out.upgrades = static_cast<UpgradeSet>(out.upgrades | upgrade_bit(u));
-                } else {
-                    std::fprintf(stderr, "--upgrades takes all, or guns,engine,fuel,armour,"
-                                         "bombs,sight,suppression,bottle,ammo,ammo2\n");
-                    return 2;
-                }
-                rest =
-                    comma == std::string_view::npos ? std::string_view{} : rest.substr(comma + 1);
+        } else if (std::strcmp(argv[i], "--fits") == 0 && has_value) {
+            out.fits = argv[++i];
+            out.has_fits = true;
+            Outfit check;
+            if (out.fits != "all" && !parse_outfit(out.fits, PlaneId::P26A, check)) {
+                std::fprintf(stderr, "--fits takes all, or part=step,...: engine=2,guns=1 (parts "
+                                     "engine guns fuel armour bombs flaps ammo sight suppression "
+                                     "gunner)\n");
+                return 2;
             }
         } else if (std::strcmp(argv[i], "--points") == 0 && has_value) {
             if (!parse_int(argv[++i], out.points) || out.points < 0) {
@@ -483,7 +475,7 @@ int parse_options(int argc, char** argv, Options& out) {
                          "[--ticks N] [--heading DEG] [--height U] [--pitch DEG] [--throttle PCT] "
                          "[--at X,Y] [--overlay] [--height-rule forgiving|strict|auto] "
                          "[--targets] [--wave N] [--menu pause|options|controls] [--fire] [--bomb] "
-                         "[--nation us|de|uk] [--plane ID] [--upgrades LIST] [--points N] "
+                         "[--nation us|de|uk] [--plane ID] [--fits LIST] [--points N] "
                          "[--unlock-all] "
                          "[--units nation|imperial|metric] [--zoom close|medium|far] "
                          "[--auto-target off|slight|hard] "
@@ -833,6 +825,30 @@ void load_settings(Settings& s, const std::string& path) {
         SDL_Log("settings file has problems:\n%s", errors.c_str());
     }
     SDL_free(data);
+}
+
+// --fits on a plane: `all` puts every part on its last step.
+[[nodiscard]] Outfit cli_outfit(const std::string& text, PlaneId plane) {
+    Outfit out;
+    if (text == "all") {
+        for (int p = 0; p < kFitParts; ++p) {
+            const auto part = static_cast<FitPart>(p);
+            out.set(part, ladder_steps(plane, part) - 1);
+        }
+        return out;
+    }
+    (void)parse_outfit(text, plane, out); // checked as the command line was read
+    return out;
+}
+
+// Every fit of an outfit owned, as a shot or --unlock-all has them.
+void own_outfit(PlaneProgress& p, const Outfit& o) {
+    for (int part = 0; part < kFitParts; ++part) {
+        const int s = o.step[static_cast<std::size_t>(part)];
+        if (s > 0) {
+            p.fits[static_cast<std::size_t>(part)] |= static_cast<std::uint16_t>(1u << s);
+        }
+    }
 }
 
 // The sample slot list `--menu slots` shows (design/saves.md's own example), as if this were
@@ -1689,14 +1705,14 @@ int main(int argc, char** argv) {
         const bool hangar_mode = !tool_mode && !opts.has_plane;
         // Developer options that change what you have are never saved.
         const bool keep_progress =
-            hangar_mode && !opts.has_upgrades && opts.points < 0 && !opts.unlock_all;
+            hangar_mode && !opts.has_fits && opts.points < 0 && !opts.unlock_all;
         Nation nation = opts.has_plane    ? plane_type(opts.plane).nation
                         : opts.has_nation ? opts.nation
                                           : Nation::US;
         // Who you're up against; an Escalation run picks it afresh (new_run).
         Nation enemy_nation = foes_of(nation).nations[0];
         PlaneId player_type = opts.has_plane ? opts.plane : fighter_line(nation).front();
-        UpgradeSet player_upgrades = opts.upgrades;
+        Outfit player_fits = cli_outfit(opts.fits, player_type);
         if (opts.sprite_sheet != nullptr || opts.model_views != nullptr) {
             const ModelId model = plane_type(player_type).model;
             // --damage leaves a lost wing or tail off the sheet (and what goes with it).
@@ -1867,13 +1883,14 @@ int main(int argc, char** argv) {
                 }
                 if (opts.unlock_all) {
                     for (PlaneProgress& plane : n.planes) {
-                        plane = {true, kAllUpgrades};
+                        plane = PlaneProgress{true};
+                        plane.fits.fill(0xfffe); // every step past the factory's
                     }
                 }
             }
         };
         dev_progress();
-        // A shot with --plane: that plane is owned and flown, with --upgrades bought and fitted,
+        // A shot with --plane: that plane is owned and flown, with --fits bought and fitted,
         // so the fitting screen shows it (a shot never saves).
         if (shot_mode && opts.has_plane) {
             NationProgress& n =
@@ -1883,8 +1900,9 @@ int main(int argc, char** argv) {
             for (std::size_t step = 0; step < line.size(); ++step) {
                 if (line[step] == opts.plane) {
                     n.planes[step].owned = true;
-                    if (opts.has_upgrades) {
-                        n.planes[step].upgrades = opts.upgrades;
+                    if (opts.has_fits) {
+                        own_outfit(n.planes[step], player_fits);
+                        n.planes[step].fitted = player_fits;
                     }
                     n.flying = static_cast<int>(step);
                 }
@@ -1955,14 +1973,14 @@ int main(int argc, char** argv) {
             const float y = opts.has_at ? static_cast<float>(opts.at_y) : kRangeStartY;
             if (training) {
                 player_type = range_plane(settings.range, nation);
-                player_upgrades = settings.range.upgrades;
+                player_fits = settings.range.fits[static_cast<std::size_t>(player_type)];
                 enemy_nation = range_enemy(settings.range, nation);
             }
             if (plane_type(player_type).secret) {
-                player_upgrades = 0; // it takes none
+                player_fits = Outfit{}; // it takes none
             }
-            // Your fighter, with its real stats and your upgrades.
-            tuning.rules.fits = {Fit{player_type, player_upgrades}};
+            // Your fighter, with its real stats and your fits.
+            tuning.rules.fits = {Fit{player_type, player_fits}};
             tuning.rules.rederive();
             Body b = new_plane(tuning.rules, player_type, x, y, opts.heading, 0);
             const PlaneRules& plane = plane_of(tuning.rules, b);
@@ -2003,7 +2021,7 @@ int main(int argc, char** argv) {
             steering = AssistState{};
             cockpit = CockpitDamage(splitmix64(seed + runs) ^ 0xc0c4u);
             wag = NeedleWag{};
-            marker = has_upgrade(player_upgrades, Upgrade::Sight);
+            marker = player_fits.at(FitPart::Sight) >= 1;
             radar_range = kRadarStart;
             score = RunScore{};
             score.earns = !plane_type(player_type).secret;
@@ -2130,7 +2148,8 @@ int main(int argc, char** argv) {
                 return;
             }
             Progress loaded;
-            if ((backup && !game_dir->backup(name)) || !game_dir->load(name, loaded)) {
+            if ((backup && !game_dir->backup(name)) ||
+                !game_dir->load(name, loaded, tuning.rules.price)) {
                 open_slots(name);
                 slot_list.notice = "CAN'T OPEN " + name;
                 return;
@@ -2220,21 +2239,22 @@ int main(int argc, char** argv) {
             return fit_from == FitFrom::Training ||
                    (fit_from == FitFrom::Hangar && training_hangar);
         };
-        const auto fit_fitted = [&]() -> UpgradeSet {
+        const auto fit_fitted = [&]() -> Outfit {
             if (!fitting) {
-                return 0;
+                return {};
             }
             return fit_free()
-                       ? settings.range.upgrades
-                       : fitted_upgrades(
-                             my_progress().planes[static_cast<std::size_t>(fitting->line_step)]);
+                       ? settings.range.fits[static_cast<std::size_t>(fitting->plane)]
+                       : my_progress().planes[static_cast<std::size_t>(fitting->line_step)].fitted;
         };
         const auto open_fit = [&](FitFrom from) {
             fit_from = from;
             if (fit_free()) {
                 const PlaneId plane = range_plane(settings.range, nation);
                 if (!plane_type(plane).secret) { // the F-22 takes none
-                    fitting = open_fitting(plane, hangar.step, settings.range.upgrades, true);
+                    fitting =
+                        open_fitting(plane, hangar.step,
+                                     settings.range.fits[static_cast<std::size_t>(plane)], true);
                 }
                 return;
             }
@@ -2245,7 +2265,7 @@ int main(int argc, char** argv) {
             }
             const auto slot = static_cast<std::size_t>(at);
             fitting = open_fitting(fighter_line(nation)[slot], at,
-                                   fitted_upgrades(my_progress().planes[slot]), false);
+                                   my_progress().planes[slot].fitted, false);
             fitting->at_base = from == FitFrom::Base;
         };
         const auto close_fit = [&]() {
@@ -2258,9 +2278,12 @@ int main(int argc, char** argv) {
             if (!fitting) {
                 return;
             }
-            const FitAction did = fit_free()
-                                      ? fitting_select_training(*fitting, settings.range.upgrades)
-                                      : fitting_select(*fitting, my_progress(), tuning.rules.price);
+            const FitAction did =
+                fit_free()
+                    ? fitting_select_training(
+                          *fitting, settings.range.fits[static_cast<std::size_t>(fitting->plane)])
+                    : fitting_select(*fitting, my_progress(), tuning.rules.price,
+                                     tuning.rules.weapon);
             if (did == FitAction::Back) {
                 close_fit();
                 return;
@@ -2273,7 +2296,7 @@ int main(int argc, char** argv) {
             }
             if (did == FitAction::Changed) {
                 if (fit_from == FitFrom::Base) {
-                    player_upgrades = fit_fitted(); // it takes off with them
+                    player_fits = fit_fitted(); // it takes off with them
                 }
                 save_slot();
             }
@@ -2313,10 +2336,10 @@ int main(int argc, char** argv) {
             menu.report = report;
         };
         const auto fly_out = [&]() {
-            tuning.rules.fits = {Fit{player_type, player_upgrades}};
+            tuning.rules.fits = {Fit{player_type, player_fits}};
             tuning.rules.rederive();
             wof::take_off(world, tuning.rules, 0);
-            marker = has_upgrade(player_upgrades, Upgrade::Sight);
+            marker = player_fits.at(FitPart::Sight) >= 1;
             radar_range = kRadarStart;
             at_base = false;
             previous = world.bodies;
@@ -2380,12 +2403,12 @@ int main(int argc, char** argv) {
             } else if (action == MenuAction::Fit) {
                 open_fit(menu.page == MenuPage::Base ? FitFrom::Base : FitFrom::Training);
             }
-            // Changes to the range take effect as the menu closes: a new plane or upgrades start
+            // Changes to the range take effect as the menu closes: a new plane or fits start
             // the flight again.
             if (training && !in_hangar && menu.page == MenuPage::Closed &&
                 !(settings.range == flown)) {
                 if (range_plane(settings.range, nation) != range_plane(flown, nation) ||
-                    settings.range.upgrades != flown.upgrades) {
+                    !(settings.range.fits == flown.fits)) {
                     new_run();
                     training_sprites();
                 } else {
@@ -2408,10 +2431,14 @@ int main(int argc, char** argv) {
             const NationProgress& n = my_progress();
             const auto step_index = static_cast<std::size_t>(n.flying);
             player_type = fighter_line(nation)[step_index];
-            player_upgrades = fitted_upgrades(n.planes[step_index]);
+            player_fits = n.planes[step_index].fitted;
             if (raptor_unlocked && raptor_chosen && nation == Nation::US) {
                 player_type = PlaneId::F22A;
-                player_upgrades = 0;
+                player_fits = Outfit{};
+            }
+            // The refund notice was said on the way in (#267).
+            for (NationProgress& each : progress.nations) {
+                each.refunded = 0;
             }
             enemy_nation = run_enemy(); // so only this run's enemy is baked up front
             if (!prepare_sprites()) {
@@ -2588,12 +2615,9 @@ int main(int argc, char** argv) {
             if (!fitting) {
                 return;
             }
-            const PlaneProgress free_plane; // training: everything free, nothing bought
-            const PlaneProgress& plane =
-                fit_free() ? free_plane
-                           : my_progress().planes[static_cast<std::size_t>(fitting->line_step)];
-            game::draw_fitting(renderer, *fitting, plane, fit_fitted(), my_progress().points,
-                               tuning.rules, units_of(settings.units, nation), view_w, view_h);
+            // Training: everything free (Fitting::training), so the progress shown doesn't count.
+            game::draw_fitting(renderer, *fitting, my_progress(), fit_fitted(), tuning.rules,
+                               units_of(settings.units, nation), view_w, view_h);
         };
         const auto front_do = [&](FrontAction action) {
             if (action == FrontAction::Slots) {
@@ -2982,7 +3006,7 @@ int main(int argc, char** argv) {
             if (watch_tuning(tuning, tuning_file)) {
                 ground.reset(tuning.ground, seed);
                 far_ground.reset(tuning.ground, seed);
-                tuning.rules.fits = {Fit{player_type, player_upgrades}};
+                tuning.rules.fits = {Fit{player_type, player_fits}};
                 tuning.rules.rederive();
             }
 

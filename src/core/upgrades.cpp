@@ -2,447 +2,396 @@
 
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <cmath>
 #include <cstddef>
+
+#include "core/fit_text.hpp"
 
 namespace wof {
 namespace {
 
-// design/aircraft_tree.md's table: R a real fit, F a field mod. The sight is the same on every
-// plane.
-struct PlaneUpgrades {
+// Each fighter's armour step until its researched ladder comes (design/aircraft_tree.md): its
+// name, and whether it was a real fit (else a field mod).
+struct ArmourFit {
     PlaneId plane;
-    std::array<UpgradeInfo, kUpgrades - 1> list; // Guns to Bombs
+    const char* name;
+    bool real;
 };
-constexpr std::array<PlaneUpgrades, 23> kTable = {{
-    {PlaneId::P12E,
-     {{{".50 FOR A .30", true},
-       {"600 HP ENGINE (P-12F)", true},
-       {"BELLY TANK", true},
-       {"SEAT ARMOUR PLATE", false},
-       {"4 x 122 LB BOMBS", false}}}},
-    {PlaneId::P26A,
-     {{{".50 FOR A .30", true},
-       {"INJECTED ENGINE (P-26B)", true},
-       {"BELLY TANK", false},
-       {"SEAT ARMOUR PLATE", false},
-       {"4 x 100 LB BOMBS", false}}}},
-    {PlaneId::P36A,
-     {{{"2 WING .30S (P-36C)", true},
-       {"1,200 HP ENGINE (P-36C)", true},
-       {"AUXILIARY TANK", true},
-       {"ARMOUR, SEALED TANK", true},
-       {"2 x 100 LB BOMB RACKS", true}}}},
-    {PlaneId::Ar65E,
-     {{{"THIRD MG 17", false},
-       {"BOOSTED BMW VI", false},
-       {"BELLY TANK", false},
-       {"SEAT ARMOUR PLATE", false},
-       {"6 x 10 KG BOMBS", true}}}},
-    {PlaneId::He51B,
-     {{{"THIRD MG 17", false},
-       {"BOOSTED BMW VI", false},
-       {"170 L TANK (B-1)", true},
-       {"SEAT ARMOUR PLATE", false},
-       {"4 x 50 KG BOMBS (C-1)", true}}}},
-    {PlaneId::Bf109B,
-     {{{"2 WING MG 17S (C-1)", true},
-       {"INJECTED JUMO (C-1)", true},
-       {"DROP TANK", false},
-       {"SEAT ARMOUR PLATE", false},
-       {"4 x 50 KG BELLY RACK", false}}}},
-    // The UK's (#250, design/planes/<id>.md, owner 2026-12-04).
-    {PlaneId::Fury1,
-     {{{"2 WING .303S (YUGOSLAV)", true},
-       {"640 HP ENGINE (FURY II)", true},
-       {"BELLY TANK", false},
-       {"SEAT ARMOUR PLATE", false},
-       {"4 x 20 LB BOMBS (NIMROD)", true}}}},
-    {PlaneId::Gauntlet2,
-     {{{"2 WING BROWNINGS", false},
-       {"MERCURY IX ENGINE", false},
-       {"BELLY TANK", false},
-       {"SEAT ARMOUR PLATE", false},
-       {"4 x 20 LB BOMBS", true}}}},
-    {PlaneId::Gladiator1,
-     {{{"BROWNING GUNS (MK I)", true},
-       {"MERCURY VIIIA (MK II)", true},
-       {"BELLY TANK", false},
-       {"SEAT ARMOUR PLATE", false},
-       {"4 x 12 KG BOMBS (F 19)", true}}}},
-    {PlaneId::Hurricane1,
-     {{{"12 BROWNINGS (IIB)", true},
-       {"100 OCTANE, 12 LB BOOST", true},
-       {"2 x 40 GAL WING TANKS", true},
-       {"ARMOUR, ARMOURED SCREEN", true},
-       {"2 x 250 LB BOMBS (IIB)", true}}}},
-    {PlaneId::Spitfire1,
-     {{{"20 MM CANNON (MK IB)", true},
-       {"+12 LB BOOST (100 OCT)", true},
-       {"40 GAL TANK (MK II LR)", true},
-       {"SEAT AND HEAD ARMOUR", true},
-       {"2 x 250 LB WING BOMBS", false}}}},
-    // Germany's of 1939-42 (#246, design/planes/<id>.md, owner 2026-12-04).
-    {PlaneId::Bf109E3,
-     {{{"MOTOR CANNON MG FF (E-2)", true},
-       {"DB 601N ENGINE (E-4/N)", true},
-       {"300 L DROP TANK (E-7)", true},
-       {"HEAD AND BACK ARMOUR", true},
-       {"SC 250 BOMB (E-4/B)", true}}}},
-    {PlaneId::Bf109F4,
-     {{{"2 MG 151 GONDOLAS (R1)", true},
-       {"1.42 ATA, 1,330 HP", true},
-       {"300 L DROP TANK", true},
-       {"ARMOUR GLASS, TANK PLATE", true},
-       {"SC 250 BOMB (F-4/B)", true}}}},
-    {PlaneId::Fw190A3,
-     {{{"MG 151/20 OUTBOARD (A-6)", true},
-       {"FULL POWER (1.42 ATA)", true},
-       {"300 L DROP TANK", true},
-       {"EXTRA ARMOUR (A-3/U3)", true},
-       {"SC 250 BOMB (ETC 501)", true}}}},
-    // Germany's second batch of 1940-42 (#246, design/planes/<id>.md, owner 2026-12-04).
-    {PlaneId::Bf110C,
-     {{{"2 x MG 151/20 (G-2)", true},
-       {"DB 601N ENGINES", true},
-       {"2 x 300 L TANKS (D-3)", true},
-       {"CREW ARMOUR (C-4)", true},
-       {"2 x 250 KG BOMBS (C-4/B)", true}}}},
-    {PlaneId::Ju87D,
-     {{{"2 x 20 MM MG 151 (D-5)", true},
-       {"JUMO 211P ENGINE", true},
-       {"2 x 300 L DROP TANKS", true},
-       {"EXTRA ARMOUR (D-3)", true},
-       {"1 x 1,000 KG BOMB", true}}}},
-    // The US fighters of 1940-42 (#246, design/planes/<id>.md, owner 2026-12-04). What a plane
-    // came with shows as Factory (owner, C6 and E3, factory_fit): the P-40E's guns; the P-40E's,
-    // F4F-4's and P-38F's armour.
-    {PlaneId::P40B,
-     {{{"4 WING .50S FOR .30S", false},
-       {"1,150 HP V-1710 (P-40D)", true},
-       {"52 GAL DROP TANK (P-40C)", true},
-       {"SEALED TANKS (P-40C)", true},
-       {"1 x 500 LB BOMB (P-40C)", true}}}},
-    {PlaneId::P40E,
-     {{{"6 x .50 BROWNING", true}, // the factory fit (E3)
-       {"1,325 HP V-1710 (P-40K)", true},
-       {"52 GAL BELLY TANK", true},
-       {"ARMOUR, SEALED TANKS", true}, // from the factory (C6)
-       {"1 x 500 LB BELLY BOMB", true}}}},
-    {PlaneId::F4F4,
-     {{{"4 x .50, 430 RDS (FM-1)", true},
-       {"1,350 HP CYCLONE (FM-2)", true},
-       {"2 x 58 GAL DROP TANKS", true},
-       {"ARMOUR, SEALED TANKS", true}, // from the factory (C6)
-       {"2 x 100 LB BOMBS", true}}}},
-    {PlaneId::P38F,
-     {{{"2ND 20 MM (XP-49 TRIAL)", true},
-       {"V-1710-89/91 (P-38H)", true},
-       {"2 x 165 GAL DROP TANKS", true},
-       {"ARMOUR, SEALED TANKS", true}, // from the factory (C6)
-       {"2 x 1,000 LB BOMBS", true}}}},
-    // The UK's fighters of 1940-42 (#246, design/planes/<id>.md, owner 2026-12-04).
-    {PlaneId::Beaufighter1,
-     {{{"BELT-FED HISPANOS", true},
-       {"HERCULES VI (MK VIF)", true},
-       {"SLIPPER TANKS (MK IC)", true},
-       {"SEAT ARMOUR PLATE", false},
-       {"2 x 250 LB BOMBS (VIF)", true}}}},
-    {PlaneId::Hurricane2c,
-     {{{"2 x 40 MM CANNON (IID)", true},
-       {"+14 LB COMBAT BOOST", true},
-       {"2 x 44 GAL DROP TANKS", true},
-       {"350 LB ARMOUR (MK IV)", true},
-       {"2 x 500 LB BOMBS", true}}}},
-    {PlaneId::Spitfire5b,
-     {{{"4 x 20 MM CANNON (VC)", true},
-       {"+16 LB BOOST (COMBAT)", true},
-       {"45 GAL SLIPPER TANK", true},
-       {"UNDER-SEAT ARMOUR (VC)", true},
-       {"1 x 500 LB BELLY BOMB", true}}}},
+constexpr std::array<ArmourFit, 23> kArmour{{
+    {PlaneId::P12E, "SEAT ARMOUR PLATE", false},
+    {PlaneId::P26A, "SEAT ARMOUR PLATE", false},
+    {PlaneId::P36A, "ARMOUR, SEALED TANK", true},
+    {PlaneId::Ar65E, "SEAT ARMOUR PLATE", false},
+    {PlaneId::He51B, "SEAT ARMOUR PLATE", false},
+    {PlaneId::Bf109B, "SEAT ARMOUR PLATE", false},
+    {PlaneId::Fury1, "SEAT ARMOUR PLATE", false},
+    {PlaneId::Gauntlet2, "SEAT ARMOUR PLATE", false},
+    {PlaneId::Gladiator1, "SEAT ARMOUR PLATE", false},
+    {PlaneId::Hurricane1, "ARMOUR, ARMOURED SCREEN", true},
+    {PlaneId::Spitfire1, "SEAT AND HEAD ARMOUR", true},
+    {PlaneId::Bf109E3, "HEAD AND BACK ARMOUR", true},
+    {PlaneId::Bf109F4, "ARMOUR GLASS, TANK PLATE", true},
+    {PlaneId::Fw190A3, "EXTRA ARMOUR (A-3/U3)", true},
+    {PlaneId::Bf110C, "CREW ARMOUR (C-4)", true},
+    {PlaneId::Ju87D, "EXTRA ARMOUR (D-3)", true},
+    {PlaneId::P40B, "SEALED TANKS (P-40C)", true},
+    {PlaneId::P40E, "ARMOUR, SEALED TANKS", true}, // from the factory (C6)
+    {PlaneId::F4F4, "ARMOUR, SEALED TANKS", true}, // from the factory (C6)
+    {PlaneId::P38F, "ARMOUR, SEALED TANKS", true}, // from the factory (C6)
+    {PlaneId::Beaufighter1, "SEAT ARMOUR PLATE", false},
+    {PlaneId::Hurricane2c, "350 LB ARMOUR (MK IV)", true},
+    {PlaneId::Spitfire5b, "UNDER-SEAT ARMOUR (VC)", true},
 }};
 
-constexpr float kWingGunU = 4.0f; // wing guns sit this far out from the nose
-
-GunSpec rifle(int rounds, float side, float rpm = 1000.0f) noexcept {
-    return {Calibre::Rifle, rpm, rounds, side, Mount::Fixed};
-}
-
-// The Browning .303's rate (design/planes/gauntlet2.md, gladiator1.md): 1,140 in the Gauntlet's
-// research, 1,150 in the Gladiator's, each as its own source gives it.
-constexpr float kGauntletBrowningRpm = 1140.0f;
-constexpr float kGladiatorBrowningRpm = 1150.0f;
-constexpr float kGauntletWingGunU = 4.9f;   // at the inner interplane struts (owner, #250)
-constexpr float kGladiatorWingGunU = 4.84f; // under the lower wings, traced
-
-// The Hurricane IIB's twelve-gun wing (design/planes/hurricane1.md): each of the four entries,
-// a pair as built, becomes three Brownings in the same place, at three times one gun's rate and
-// rounds.
-constexpr float kBrowningRpm = 1150.0f;
-constexpr int kHurricaneRoundsAGun = 334;
-constexpr int kIibBarrels = 3;
-
-// The Spitfire IB (design/planes/spitfire1.md): a 20 mm Hispano with its 60-round drum in place
-// of each inner pair, and the "b" wing's 350 rounds a gun for the outer pairs (est.).
-constexpr GunSpec kHispano{Calibre::Cannon20, 650.0f, 60, 5.4f, Mount::Fixed, 1}; // rate est.
-constexpr int kBWingRoundsAPair = 700;
-
-// The E-2's motor cannon (design/planes/bf109e3.md): a third MG FF through the propeller hub. Five
-// guns in four entries: the two MG 17s become one pair on the middle line (owner's rule, #250),
-// the hub cannon the second entry, the wing MG FFs stay.
-constexpr GunSpec kE3Mg17Pair{Calibre::Rifle, 2000.0f, 2000, 0.0f, Mount::Fixed, 2};
-constexpr GunSpec kE3MotorCannon{Calibre::Cannon20, 520.0f, 60, 0.0f, Mount::Fixed, 1}; // est.
-// The F-4/R1 (design/planes/bf109f4.md): an MG 151/20 gondola under each wing, 135 rounds each
-// (700 rounds a minute and the place est.); the two MG 17s become one pair to make room.
-constexpr GunSpec kF4Mg17Pair{Calibre::Rifle, 2000.0f, 1000, 0.0f, Mount::Fixed, 2};
-constexpr GunSpec kF4Gondola{Calibre::Cannon20, 700.0f, 135, 4.8f, Mount::Fixed, 1};
-// The A-6's outer MG 151/20s in place of the MG FFs (design/planes/fw190a3.md), 140 rounds each
-// at 700 a minute (est.), in the same places.
-constexpr float kA6OuterRpm = 700.0f;
-constexpr int kA6OuterRounds = 140;
-// The Bf 110G-2's two MG 151/20 in place of the MG FF pair (design/planes/bf110c.md): 2 x 700
-// rounds a minute (est.), its 400 and 350 rounds; and the Ju 87D-5's, one in place of each wing
-// MG 17, 700 rounds a minute and 500 rounds a gun (est., design/planes/ju87d.md).
-constexpr GunSpec kG2Cannon{Calibre::Cannon20, 1400.0f, 750, 0.0f, Mount::Fixed, 2};
-constexpr float kMg151Rpm = 700.0f;
-constexpr int kD5RoundsAGun = 500;
-// The P-40B's wing .50s, a field mod (design/planes/p40b.md): each wing's pair of .30s becomes two
-// .50s in the same place, unsynchronised, at twice one gun's 800 rounds a minute and 250 rounds
-// (both est.).
-constexpr GunSpec kP40bWingFifties{Calibre::Heavy, 1600.0f, 500, 5.3f, Mount::Fixed, 2};
-
-// The FM-1's four .50s with 430 rounds each (design/planes/f4f4.md): the F4F-4's inner pairs
-// keep their places with the rounds; the outer guns go (which guns the FM-1 kept is an estimate).
-constexpr int kFm1RoundsAPair = 860;
-// The Beaufighter's belt-fed Hispano Mk IIs (design/planes/beaufighter1.md): 240 rounds a gun, so
-// each pair's 480, at the same rate and places.
-constexpr int kBeltFedRoundsAPair = 480;
-// The Spitfire Vc's four belt-fed Hispanos (design/planes/spitfire5b.md): 120 rounds a gun, the
-// inner pair where the Vb's are, the outer in the C wing's second cannon bay (est.).
-constexpr int kVcRoundsAGun = 120;
-constexpr float kVcOuterCannonU = 5.9f;
-// The Hurricane IID's guns (design/planes/hurricane2c.md, owner 2026-12-05): a 40 mm Vickers S
-// under each wing at the Mk IV drawing's ±4.72 u, 15 rounds at 100 a minute; and one .303
-// Browning a wing kept for aiming, in the Mk I's gun bay (its middle, ±5.45 u), the Hurricane I's
-// 334 rounds at 1,150 a minute, every round a tracer.
-constexpr GunSpec kIidVickers{Calibre::Cannon40, 100.0f, 15, 4.72f, Mount::Fixed, 1};
-constexpr GunSpec kIidBrowning{Calibre::Rifle, 1150.0f, 334, 5.45f, Mount::Fixed, 1, true};
-
-void fit_guns(PlaneType& t, PlaneId plane) noexcept {
-    switch (plane) {
-    case PlaneId::P12E:
-    case PlaneId::P26A:
-        t.guns[1] = {Calibre::Heavy, 600.0f, 200, 1.0f, Mount::Fixed};
-        break;
-    case PlaneId::P36A:
-        t.guns[2] = rifle(500, -kWingGunU);
-        t.guns[3] = rifle(500, kWingGunU);
-        t.gun_count = 4;
-        break;
-    case PlaneId::Ar65E:
-    case PlaneId::He51B:
-        t.guns[2] = rifle(500, 0.0f);
-        t.gun_count = 3;
-        break;
-    case PlaneId::Bf109B:
-        t.guns[2] = rifle(420, -kWingGunU);
-        t.guns[3] = rifle(420, kWingGunU);
-        t.gun_count = 4;
-        break;
-    case PlaneId::Fury1: // the Yugoslav Fury's underwing pair (est. rounds and rate)
-        t.guns[2] = rifle(500, -kWingGunU);
-        t.guns[3] = rifle(500, kWingGunU);
-        t.gun_count = 4;
-        break;
-    case PlaneId::Gauntlet2: // the Gladiator's wing Brownings, as a field mod
-        t.guns[2] = rifle(400, -kGauntletWingGunU, kGauntletBrowningRpm);
-        t.guns[3] = rifle(400, kGauntletWingGunU, kGauntletBrowningRpm);
-        t.gun_count = 4;
-        break;
-    case PlaneId::Gladiator1:          // four Brownings in place of the Vickers and the Lewis guns
-        t.guns[0] = rifle(600, -1.1f); // synchronised: 1,000 (est.)
-        t.guns[1] = rifle(600, 1.1f);
-        t.guns[2] = rifle(400, -kGladiatorWingGunU, kGladiatorBrowningRpm);
-        t.guns[3] = rifle(400, kGladiatorWingGunU, kGladiatorBrowningRpm);
-        t.gun_count = 4;
-        break;
-    case PlaneId::Hurricane1: // twelve Brownings: each pair a three, in the same places
-        for (GunSpec& g : t.guns) {
-            g.rpm = kBrowningRpm * static_cast<float>(kIibBarrels);
-            g.rounds = kHurricaneRoundsAGun * kIibBarrels;
-            g.barrels = kIibBarrels;
+[[nodiscard]] const ArmourFit* armour_fit(PlaneId plane) noexcept {
+    for (const ArmourFit& a : kArmour) {
+        if (a.plane == plane) {
+            return &a;
         }
-        break;
-    case PlaneId::Spitfire1: // two cannon for the inner pairs; the outer pairs stay
-        t.guns[0] = kHispano;
-        t.guns[0].side_u = -kHispano.side_u;
-        t.guns[1] = kHispano;
-        t.guns[2].rounds = kBWingRoundsAPair;
-        t.guns[3].rounds = kBWingRoundsAPair;
-        break;
-    case PlaneId::Bf109E3: // the MG 17s as a pair, the hub cannon, the wing MG FFs
-        t.guns[0] = kE3Mg17Pair;
-        t.guns[1] = kE3MotorCannon;
-        break;
-    case PlaneId::Bf109F4: // the hub cannon stays; the MG 17s as a pair, a gondola each side
-        t.guns[1] = kF4Mg17Pair;
-        t.guns[2] = kF4Gondola;
-        t.guns[2].side_u = -kF4Gondola.side_u;
-        t.guns[3] = kF4Gondola;
-        t.gun_count = 4;
-        break;
-    case PlaneId::Fw190A3: // the outer MG FFs become MG 151/20s
-        t.guns[2].rpm = kA6OuterRpm;
-        t.guns[2].rounds = kA6OuterRounds;
-        t.guns[3].rpm = kA6OuterRpm;
-        t.guns[3].rounds = kA6OuterRounds;
-        break;
-    case PlaneId::Bf110C: // the MG 151/20 pair for the MG FF pair; the MG 17s stay
-        t.guns[2] = kG2Cannon;
-        break;
-    case PlaneId::Ju87D: // a cannon for each wing MG 17, in its place; the rear gun stays
-        for (int g = 0; g < 2; ++g) {
-            GunSpec& gun = t.guns[static_cast<std::size_t>(g)];
-            gun = {Calibre::Cannon20, kMg151Rpm, kD5RoundsAGun, gun.side_u, Mount::Fixed, 1};
-        }
-        break;
-    case PlaneId::P40B: // the wing pairs become .50s; the cowl pair stays
-        t.guns[2] = kP40bWingFifties;
-        t.guns[2].side_u = -kP40bWingFifties.side_u;
-        t.guns[3] = kP40bWingFifties;
-        break;
-    case PlaneId::P40E: // its six .50s are the factory fit: no guns upgrade (owner, E3)
-        break;
-    case PlaneId::F4F4: // a trade: fewer guns for 32 s on the trigger instead of 18 (owner, F3)
-        t.guns[0].rounds = kFm1RoundsAPair;
-        t.guns[1].rounds = kFm1RoundsAPair;
-        t.gun_count = 2;
-        break;
-    case PlaneId::P38F: // the XP-49 test-bed's second 20 mm, in the free entry beside the first
-        t.guns[3] = t.guns[0];
-        t.gun_count = 4;
-        break;
-    case PlaneId::Beaufighter1: // belt feed for the cannon; the Brownings stay
-        t.guns[0].rounds = kBeltFedRoundsAPair;
-        t.guns[1].rounds = kBeltFedRoundsAPair;
-        break;
-    case PlaneId::Spitfire5b: // four cannon, no Brownings
-        t.guns[2] = t.guns[0];
-        t.guns[3] = t.guns[1];
-        t.guns[2].side_u = -kVcOuterCannonU;
-        t.guns[3].side_u = kVcOuterCannonU;
-        for (GunSpec& g : t.guns) {
-            g.rounds = kVcRoundsAGun;
-        }
-        break;
-    case PlaneId::Hurricane2c: // the IID's two 40 mm guns and two aiming Brownings (I1)
-        t.guns[0] = kIidVickers;
-        t.guns[0].side_u = -kIidVickers.side_u;
-        t.guns[1] = kIidVickers;
-        t.guns[2] = kIidBrowning;
-        t.guns[2].side_u = -kIidBrowning.side_u;
-        t.guns[3] = kIidBrowning;
-        t.gun_count = 4;
-        break;
-    case PlaneId::B10B:
-    case PlaneId::He111B2:
-    case PlaneId::B6A:
-    case PlaneId::Do23G:
-    case PlaneId::F22A:
-    case PlaneId::Heyford:
-    case PlaneId::Blenheim1:
-        break;
     }
+    return nullptr;
 }
 
-void fit_bombs(PlaneType& t, PlaneId plane) noexcept {
-    switch (plane) {
-    case PlaneId::P12E:
-        t.bomb_lb = 122.0f;
-        t.bombs = 4;
-        break;
-    case PlaneId::P26A:
-        t.bomb_lb = 100.0f;
-        t.bombs = 4;
-        break;
-    case PlaneId::P36A:
-        t.bomb_lb = 100.0f;
-        t.bombs = 2;
-        break;
-    case PlaneId::Ar65E:
-        t.bomb_lb = 22.05f; // 10 kg
-        t.bombs = 6;
-        break;
-    case PlaneId::He51B:
-    case PlaneId::Bf109B:
-        t.bomb_lb = 110.2f; // 50 kg
-        t.bombs = 4;
-        break;
-    case PlaneId::Fury1: // the Nimrod's racks
-    case PlaneId::Gauntlet2:
-        t.bomb_lb = 20.0f;
-        t.bombs = 4;
-        break;
-    case PlaneId::Gladiator1: // the Swedish J 8's
-        t.bomb_lb = 26.46f;   // 12 kg
-        t.bombs = 4;
-        break;
-    case PlaneId::Hurricane1: // the Mk IIB fighter-bomber's
-    case PlaneId::Spitfire1:  // a field fit, as on Malta's Spitfire Vcs
-        t.bomb_lb = 250.0f;
-        t.bombs = 2;
-        break;
-    case PlaneId::Bf109E3:  // the E-4/B's ETC 500 rack
-    case PlaneId::Bf109F4:  // the F-4/B's ETC 250
-    case PlaneId::Fw190A3:  // the ETC 501
-        t.bomb_lb = 551.0f; // one SC 250, 250 kg
-        t.bombs = 1;
-        break;
-    case PlaneId::Bf110C:   // the C-4/B's two ETC 250 racks
-        t.bomb_lb = 551.0f; // 250 kg
-        t.bombs = 2;
-        break;
-    case PlaneId::Ju87D:     // the SC 1000, the D-1's usual centre bomb
-        t.bomb_lb = 2205.0f; // 1,000 kg
-        t.bombs = 1;
-        break;
-    case PlaneId::P40B: // the P-40C's belly shackle
-    case PlaneId::P40E: // and the P-40E's
-        t.bomb_lb = 500.0f;
-        t.bombs = 1;
-        break;
-    case PlaneId::F4F4: // Grumman's bomber loading, under the wings
-        t.bomb_lb = 100.0f;
-        t.bombs = 2;
-        break;
-    case PlaneId::P38F: // the F-1's racks under the centre section
-        t.bomb_lb = 1000.0f;
-        t.bombs = 2;
-        break;
-    case PlaneId::Beaufighter1: // the Mk VIF's racks
-        t.bomb_lb = 250.0f;
-        t.bombs = 2;
-        break;
-    case PlaneId::Hurricane2c: // the IIC fighter-bomber's wing racks
-        t.bomb_lb = 500.0f;
-        t.bombs = 2;
-        break;
-    case PlaneId::Spitfire5b: // under the fuselage, as the Vb fighter-bombers carried it
-        t.bomb_lb = 500.0f;
-        t.bombs = 1;
-        break;
-    case PlaneId::B10B:
-    case PlaneId::He111B2:
-    case PlaneId::B6A:
-    case PlaneId::Do23G:
-    case PlaneId::F22A:
-    case PlaneId::Heyford:
-    case PlaneId::Blenheim1:
-        break;
-    }
+// The parts with researched ladders (core/fit_data.hpp).
+[[nodiscard]] bool researched(FitPart p) noexcept {
+    return p == FitPart::Engine || p == FitPart::Guns || p == FitPart::Fuel ||
+           p == FitPart::Bombs || p == FitPart::Flaps;
 }
+
+constexpr std::array<const char*, kFitParts> kPartKeys{
+    "engine", "guns", "fuel", "armour", "bombs", "flaps", "ammo", "sight", "suppression", "gunner"};
 
 } // namespace
+
+bool factory_flaps(PlaneId plane) noexcept {
+    return plane == PlaneId::P36A || plane == PlaneId::Bf109B || plane == PlaneId::Gladiator1 ||
+           plane == PlaneId::Hurricane1 || plane == PlaneId::Spitfire1 ||
+           plane == PlaneId::Bf109E3 || plane == PlaneId::Bf109F4 || plane == PlaneId::Fw190A3 ||
+           plane == PlaneId::Bf110C || plane == PlaneId::Ju87D ||
+           // The US fighters of 1940-42 (#246).
+           plane == PlaneId::P40B || plane == PlaneId::P40E || plane == PlaneId::F4F4 ||
+           plane == PlaneId::P38F || plane == PlaneId::Beaufighter1 ||
+           plane == PlaneId::Hurricane2c || plane == PlaneId::Spitfire5b;
+}
+
+bool factory_armour(PlaneId plane) noexcept {
+    return plane == PlaneId::P40E || plane == PlaneId::F4F4 || plane == PlaneId::P38F;
+}
+
+bool takes_flaps(PlaneId plane) noexcept {
+    return plane == PlaneId::P12E || plane == PlaneId::P26A || plane == PlaneId::Ar65E ||
+           plane == PlaneId::He51B || plane == PlaneId::Fury1 || plane == PlaneId::Gauntlet2;
+}
+
+bool takes_rear_gunner(PlaneId plane) noexcept {
+    const PlaneType& t = plane_type(plane);
+    if (t.role != Role::Fighter || t.secret) {
+        return false;
+    }
+    for (int g = 0; g < std::min(t.gun_count, kMaxGuns); ++g) {
+        if (t.guns[static_cast<std::size_t>(g)].mount != Mount::Fixed) {
+            return true;
+        }
+    }
+    return false;
+}
+
+int ladder_steps(PlaneId plane, FitPart part) noexcept {
+    const PlaneType& t = plane_type(plane);
+    if (t.secret || t.role != Role::Fighter) {
+        return 1; // the secret plane takes no fits
+    }
+    switch (part) {
+    case FitPart::Engine:
+    case FitPart::Guns:
+    case FitPart::Fuel:
+    case FitPart::Bombs:
+        return std::max(1, researched_steps(plane, part));
+    case FitPart::Flaps:
+        return takes_flaps(plane) ? std::max(2, researched_steps(plane, part)) : 1;
+    case FitPart::Armour:
+        return factory_armour(plane) ? 1 : 2;
+    case FitPart::Ammo:
+    case FitPart::Suppression:
+        return 3;
+    case FitPart::Sight:
+        return 2;
+    case FitPart::Gunner:
+        return takes_rear_gunner(plane) ? 2 : 1;
+    }
+    return 1;
+}
+
+std::string fit_name(PlaneId plane, FitPart part, int step) {
+    if (researched(part)) {
+        if (const LadderStep* f = find_step(plane, part, step)) {
+            return f->name;
+        }
+    }
+    switch (part) {
+    case FitPart::Armour:
+        if (const ArmourFit* a = armour_fit(plane);
+            a != nullptr && (step >= 1 || factory_armour(plane))) {
+            return a->name;
+        }
+        break;
+    case FitPart::Flaps:
+        if (factory_flaps(plane) || step >= 1) {
+            return "WING FLAPS";
+        }
+        break;
+    case FitPart::Ammo:
+        if (step >= 1) {
+            return step == 1 ? "LARGER AMMO BOXES" : "EXTRA AMMO BOXES";
+        }
+        break;
+    case FitPart::Sight:
+        if (step >= 1) {
+            return "BOMB SIGHT";
+        }
+        break;
+    case FitPart::Suppression:
+        if (step >= 1) {
+            return step == 1 ? "FIRE SUPPRESSION" : "SECOND BOTTLE";
+        }
+        break;
+    case FitPart::Gunner:
+        if (step >= 1) {
+            // The real radio operator's gun (design/planes/<id>.md, owner 2026-12-04).
+            return plane == PlaneId::Ju87D ? "REAR GUNNER (MG 81Z)" : "REAR GUNNER";
+        }
+        break;
+    case FitPart::Engine:
+    case FitPart::Guns:
+    case FitPart::Fuel:
+    case FitPart::Bombs:
+        break;
+    }
+    // The plane as it left the factory: the real part it carried (owner, 2026-12-06), or nothing.
+    const char* name = factory_part_name(plane, part_index(part));
+    return name != nullptr ? name : "NONE";
+}
+
+bool fit_real(PlaneId plane, FitPart part, int step) noexcept {
+    if (researched(part)) {
+        if (const LadderStep* f = find_step(plane, part, step)) {
+            return f->real;
+        }
+    }
+    switch (part) {
+    case FitPart::Armour: {
+        const ArmourFit* a = armour_fit(plane);
+        return a != nullptr && a->real;
+    }
+    case FitPart::Gunner:
+        return true;
+    default:
+        return step == 0;
+    }
+}
+
+bool fit_stacks(FitPart part) noexcept {
+    return part == FitPart::Ammo || part == FitPart::Suppression;
+}
+
+const char* part_key(FitPart part) noexcept {
+    return kPartKeys[static_cast<std::size_t>(std::clamp(part_index(part), 0, kFitParts - 1))];
+}
+
+bool parse_part(std::string_view text, FitPart& out) noexcept {
+    for (int i = 0; i < kFitParts; ++i) {
+        if (text == kPartKeys[static_cast<std::size_t>(i)]) {
+            out = static_cast<FitPart>(i);
+            return true;
+        }
+    }
+    return false;
+}
+
+std::string outfit_text(const Outfit& l) {
+    std::string out;
+    for (int i = 0; i < kFitParts; ++i) {
+        const int s = l.step[static_cast<std::size_t>(i)];
+        if (s != 0) {
+            out += (out.empty() ? "" : " ") + std::string(kPartKeys[static_cast<std::size_t>(i)]) +
+                   "=" + std::to_string(s);
+        }
+    }
+    return out;
+}
+
+bool parse_outfit(std::string_view text, PlaneId plane, Outfit& out) noexcept {
+    Outfit l;
+    bool ok = true;
+    std::size_t at = 0;
+    while (at < text.size()) {
+        const std::size_t end = text.find_first_of(" ,", at);
+        const std::string_view word =
+            text.substr(at, end == std::string_view::npos ? text.npos : end - at);
+        at = end == std::string_view::npos ? text.size() : end + 1;
+        if (word.empty()) {
+            continue;
+        }
+        const std::size_t eq = word.find('=');
+        FitPart p{};
+        int s = 0;
+        const std::string_view num = eq == std::string_view::npos ? "" : word.substr(eq + 1);
+        const auto [ptr, ec] = std::from_chars(num.data(), num.data() + num.size(), s);
+        if (eq == std::string_view::npos || !parse_part(word.substr(0, eq), p) ||
+            ec != std::errc{} || ptr != num.data() + num.size() || s < 0) {
+            ok = false;
+            continue;
+        }
+        l.set(p, std::min(s, ladder_steps(plane, p) - 1));
+    }
+    out = l;
+    return ok;
+}
+
+Outfit clamp_outfit(PlaneId plane, Outfit l) noexcept {
+    for (int i = 0; i < kFitParts; ++i) {
+        const auto p = static_cast<FitPart>(i);
+        l.set(p, std::clamp(l.at(p), 0, ladder_steps(plane, p) - 1));
+    }
+    return l;
+}
+
+bool armoured(PlaneId plane, const Outfit& l) noexcept {
+    return l.at(FitPart::Armour) >= 1 || factory_armour(plane);
+}
+
+void armour_effect(PlaneId plane, DamageParams& d, const UpgradeParams& up) noexcept {
+    // A wound takes more hitting.
+    d.wound_damage /= std::max(0.1f, up.armour_pilot);
+    // Sealed tanks halve a leak too (the P-36A's and P-40B's, owner 2026-12-04; the factory armour
+    // of the P-40E, F4F-4 and P-38F came with them, owner 2026-12-05).
+    if (plane == PlaneId::P36A || plane == PlaneId::P40B || factory_armour(plane)) {
+        d.leak_tank_s /= std::max(0.1f, up.sealed_leak);
+    }
+}
+
+std::vector<PlaneRules> with_factory_fits(std::vector<PlaneRules> roster, const UpgradeParams& up) {
+    for (PlaneRules& r : roster) {
+        if (factory_armour(r.id)) {
+            armour_effect(r.id, r.damage, up);
+        }
+    }
+    return roster;
+}
+
+PlaneType fitted_type(PlaneId plane, const Outfit& l) noexcept {
+    PlaneType t = plane_type(plane);
+    if (t.secret) {
+        return t; // the secret plane takes no fits
+    }
+    float speed_share = 1.0f;
+    float climb_share = 1.0f;
+    if (const LadderStep* f = l.at(FitPart::Engine) > 0
+                                  ? find_step(plane, FitPart::Engine, l.at(FitPart::Engine))
+                                  : nullptr) {
+        t.top_mph = f->mph > 0.0f ? f->mph : t.top_mph;
+        t.climb_fpm = f->climb_fpm > 0.0f ? f->climb_fpm : t.climb_fpm;
+        t.ceiling_ft = f->ceiling_ft > 0.0f ? f->ceiling_ft : t.ceiling_ft;
+    }
+    if (const LadderStep* f = l.at(FitPart::Guns) > 0
+                                  ? find_step(plane, FitPart::Guns, l.at(FitPart::Guns))
+                                  : nullptr) {
+        const std::span<const FitGun> guns = fit_guns(*f);
+        if (!guns.empty()) {
+            // The fit's guns, then the gunner's as the plane has it.
+            std::array<GunSpec, kMaxGuns> out{};
+            int n = 0;
+            for (const FitGun& g : guns) {
+                if (n < kMaxGuns) {
+                    out[static_cast<std::size_t>(n++)] = {
+                        g.calibre, g.rpm, g.rounds, g.side_u, Mount::Fixed, g.barrels, g.tracer};
+                }
+            }
+            for (int g = 0; g < std::min(t.gun_count, kMaxGuns); ++g) {
+                const GunSpec& gun = t.guns[static_cast<std::size_t>(g)];
+                if (gun.mount != Mount::Fixed && n < kMaxGuns) {
+                    out[static_cast<std::size_t>(n++)] = gun;
+                }
+            }
+            t.guns = out;
+            t.gun_count = n;
+        }
+        speed_share *= f->speed_share;
+        climb_share *= f->climb_share;
+    }
+    if (const LadderStep* f = l.at(FitPart::Fuel) > 0
+                                  ? find_step(plane, FitPart::Fuel, l.at(FitPart::Fuel))
+                                  : nullptr) {
+        t.endurance_h = f->endurance_h > 0.0f ? f->endurance_h : t.endurance_h;
+        speed_share *= f->speed_share;
+        climb_share *= f->climb_share;
+    }
+    if (const LadderStep* f = l.at(FitPart::Bombs) > 0
+                                  ? find_step(plane, FitPart::Bombs, l.at(FitPart::Bombs))
+                                  : nullptr) {
+        if (f->bombs >= 0) {
+            t.bombs = f->bombs;
+            t.bomb_lb = f->bomb_lb;
+        }
+    }
+    // A measured cost (owner, 2026-12-07): a share of the speed and climb.
+    t.top_mph *= speed_share;
+    t.climb_fpm *= climb_share;
+    return t;
+}
+
+float fitted_hp(PlaneId plane, const Outfit& l) noexcept {
+    if (const LadderStep* f = find_step(plane, FitPart::Engine, l.at(FitPart::Engine))) {
+        return f->hp;
+    }
+    return 0.0f;
+}
+
+PlaneRules fit_plane(PlaneId plane, const Outfit& outfit, const FlightParams& base,
+                     const DamageParams& damage, const PlaneScale& scale, const UpgradeParams& up) {
+    const Outfit l = plane_type(plane).secret ? Outfit{} : clamp_outfit(plane, outfit);
+    PlaneType t = fitted_type(plane, l);
+    DamageParams d = damage;
+    // Armour bought, or fitted at the factory (owner, C6): it's in effect either way.
+    if (armoured(plane, l)) {
+        armour_effect(plane, d, up);
+    }
+    // Bigger ammunition boxes for every gun, whichever the guns part has: the rear gunner's too
+    // (owner, C5).
+    const int boxes = l.at(FitPart::Ammo);
+    if (boxes > 0) {
+        const float more = 1.0f + up.ammo_step * static_cast<float>(boxes);
+        for (int g = 0; g < std::min(t.gun_count, kMaxGuns); ++g) {
+            GunSpec& gun = t.guns[static_cast<std::size_t>(g)];
+            gun.rounds = static_cast<int>(std::lround(static_cast<float>(gun.rounds) * more));
+        }
+    }
+    // A rear gunner flies only once fitted (owner, #246): without it its gun isn't carried, so it
+    // never fires and takes no hits.
+    if (l.at(FitPart::Gunner) == 0) {
+        int kept = 0;
+        for (int g = 0; g < std::min(t.gun_count, kMaxGuns); ++g) {
+            const GunSpec gun = t.guns[static_cast<std::size_t>(g)];
+            if (gun.mount == Mount::Fixed) {
+                t.guns[static_cast<std::size_t>(kept++)] = gun;
+            }
+        }
+        for (int g = kept; g < kMaxGuns; ++g) {
+            t.guns[static_cast<std::size_t>(g)] = GunSpec{};
+        }
+        t.gun_count = kept;
+    }
+    // Fire suppression spares the engine; the second bottle, with it, gives another use.
+    d.clean_extinguish = l.at(FitPart::Suppression) >= 1;
+    d.bottles = 1 + (l.at(FitPart::Suppression) >= 2 ? 1 : 0);
+    PlaneRules r = derive_plane(t, base, d, scale);
+    r.id = plane;
+    if (l.at(FitPart::Flaps) >= 1 && takes_flaps(plane)) {
+        r.flight.flap_stall_share = up.flap_stall;
+    }
+    return r;
+}
 
 const char* upgrade_key(Upgrade u) noexcept {
     switch (u) {
@@ -483,211 +432,6 @@ bool parse_upgrade(std::string_view text, Upgrade& out) noexcept {
         }
     }
     return false;
-}
-
-bool factory_flaps(PlaneId plane) noexcept {
-    return plane == PlaneId::P36A || plane == PlaneId::Bf109B || plane == PlaneId::Gladiator1 ||
-           plane == PlaneId::Hurricane1 || plane == PlaneId::Spitfire1 ||
-           plane == PlaneId::Bf109E3 || plane == PlaneId::Bf109F4 || plane == PlaneId::Fw190A3 ||
-           plane == PlaneId::Bf110C || plane == PlaneId::Ju87D ||
-           // The US fighters of 1940-42 (#246).
-           plane == PlaneId::P40B || plane == PlaneId::P40E || plane == PlaneId::F4F4 ||
-           plane == PlaneId::P38F || plane == PlaneId::Beaufighter1 ||
-           plane == PlaneId::Hurricane2c || plane == PlaneId::Spitfire5b;
-}
-
-bool factory_armour(PlaneId plane) noexcept {
-    return plane == PlaneId::P40E || plane == PlaneId::F4F4 || plane == PlaneId::P38F;
-}
-
-void armour_effect(PlaneId plane, DamageParams& d, const UpgradeParams& up) noexcept {
-    // A wound takes more hitting.
-    d.wound_damage /= std::max(0.1f, up.armour_pilot);
-    // Sealed tanks halve a leak too (the P-36A's and P-40B's, owner 2026-12-04; the factory armour
-    // of the P-40E, F4F-4 and P-38F came with them, owner 2026-12-05).
-    if (plane == PlaneId::P36A || plane == PlaneId::P40B || factory_armour(plane)) {
-        d.leak_tank_s /= std::max(0.1f, up.sealed_leak);
-    }
-}
-
-std::vector<PlaneRules> with_factory_fits(std::vector<PlaneRules> roster, const UpgradeParams& up) {
-    for (PlaneRules& r : roster) {
-        if (factory_armour(r.id)) {
-            armour_effect(r.id, r.damage, up);
-        }
-    }
-    return roster;
-}
-
-bool factory_fit(PlaneId plane, Upgrade u) noexcept {
-    switch (u) {
-    case Upgrade::Flaps:
-        return factory_flaps(plane);
-    case Upgrade::Armour:
-        return factory_armour(plane);
-    case Upgrade::Guns:
-        return plane == PlaneId::P40E; // its six .50s are the fit (owner, E3)
-    default:
-        return false;
-    }
-}
-
-bool takes_flaps(PlaneId plane) noexcept {
-    return plane == PlaneId::P12E || plane == PlaneId::P26A || plane == PlaneId::Ar65E ||
-           plane == PlaneId::He51B || plane == PlaneId::Fury1 || plane == PlaneId::Gauntlet2;
-}
-
-bool takes_rear_gunner(PlaneId plane) noexcept {
-    const PlaneType& t = plane_type(plane);
-    if (t.role != Role::Fighter || t.secret) {
-        return false;
-    }
-    for (int g = 0; g < std::min(t.gun_count, kMaxGuns); ++g) {
-        if (t.guns[static_cast<std::size_t>(g)].mount != Mount::Fixed) {
-            return true;
-        }
-    }
-    return false;
-}
-
-bool upgrade_needs(Upgrade u, Upgrade& first) noexcept {
-    if (u == Upgrade::Bottle) {
-        first = Upgrade::Suppression;
-        return true;
-    }
-    if (u == Upgrade::Ammo2) {
-        first = Upgrade::Ammo;
-        return true;
-    }
-    return false;
-}
-
-UpgradeRow upgrade_row(int row) noexcept {
-    switch (row) {
-    case 6:
-        return {{Upgrade::Suppression, Upgrade::Bottle}, 2, "FIRE SUPPRESSION"};
-    case 7:
-        return {{Upgrade::Ammo, Upgrade::Ammo2}, 2, "AMMO BOXES"};
-    case 8:
-        return {{Upgrade::Flaps, Upgrade::Flaps}, 1, "WING FLAPS"};
-    case 9: // shown only on planes with a rear gunner (fit_parts)
-        return {{Upgrade::RearGunner, Upgrade::RearGunner}, 1, nullptr};
-    default:
-        break;
-    }
-    // The first six upgrades are one tier each, in their own order.
-    const auto u = static_cast<Upgrade>(std::clamp(row, 0, static_cast<int>(Upgrade::Sight)));
-    return {{u, u}, 1, nullptr};
-}
-
-const char* upgrade_row_name(PlaneId plane, int row) noexcept {
-    const UpgradeRow r = upgrade_row(row);
-    return r.name != nullptr ? r.name : upgrade_info(plane, r.tiers[0]).label;
-}
-
-int tiers_fitted(UpgradeSet set, int row) noexcept {
-    const UpgradeRow r = upgrade_row(row);
-    int n = 0;
-    while (n < r.count && has_upgrade(set, r.tiers[static_cast<std::size_t>(n)])) {
-        ++n;
-    }
-    return n;
-}
-
-UpgradeInfo upgrade_info(PlaneId plane, Upgrade u) noexcept {
-    if (u == Upgrade::Ammo) {
-        return {"LARGER AMMO BOXES", false};
-    }
-    if (u == Upgrade::Ammo2) {
-        return {"EXTRA AMMO BOXES", false};
-    }
-    if (u == Upgrade::Suppression) {
-        return {"FIRE SUPPRESSION", false};
-    }
-    if (u == Upgrade::Bottle) {
-        return {"SECOND BOTTLE", false};
-    }
-    if (u == Upgrade::Sight) {
-        return {"BOMB SIGHT", false};
-    }
-    if (u == Upgrade::Flaps) {
-        // The P-26A's were a real retrofit.
-        return {"WING FLAPS", plane == PlaneId::P26A || factory_flaps(plane)};
-    }
-    if (u == Upgrade::RearGunner) {
-        // The real radio operator's gun (design/planes/<id>.md, owner 2026-12-04).
-        if (!takes_rear_gunner(plane)) {
-            return {};
-        }
-        return {plane == PlaneId::Ju87D ? "REAR GUNNER (MG 81Z)" : "REAR GUNNER", true};
-    }
-    for (const PlaneUpgrades& p : kTable) {
-        if (p.plane == plane) {
-            return p.list[static_cast<std::size_t>(u)];
-        }
-    }
-    return {};
-}
-
-PlaneRules fit_plane(PlaneId plane, UpgradeSet set, const FlightParams& base,
-                     const DamageParams& damage, const PlaneScale& scale, const UpgradeParams& up) {
-    PlaneType t = plane_type(plane);
-    DamageParams d = damage;
-    if (t.secret) {
-        set = 0; // the secret plane takes no upgrades
-    }
-    if (has_upgrade(set, Upgrade::Guns)) {
-        fit_guns(t, plane);
-    }
-    if (has_upgrade(set, Upgrade::Engine)) {
-        t.top_mph *= up.engine_speed;
-        t.climb_fpm *= up.engine_climb;
-    }
-    if (has_upgrade(set, Upgrade::Fuel)) {
-        t.endurance_h *= up.fuel_endurance;
-    }
-    // Armour bought, or fitted at the factory (owner, C6): it's in effect either way.
-    if (has_upgrade(set, Upgrade::Armour) || factory_armour(plane)) {
-        armour_effect(plane, d, up);
-    }
-    if (has_upgrade(set, Upgrade::Bombs)) {
-        fit_bombs(t, plane);
-    }
-    // Bigger ammunition boxes for every gun, whichever the guns upgrade left: the rear gunner's
-    // too (owner, C5).
-    const bool larger = has_upgrade(set, Upgrade::Ammo);
-    const int boxes = larger ? 1 + (has_upgrade(set, Upgrade::Ammo2) ? 1 : 0) : 0;
-    if (boxes > 0) {
-        const float more = 1.0f + up.ammo_step * static_cast<float>(boxes);
-        for (int g = 0; g < std::min(t.gun_count, kMaxGuns); ++g) {
-            GunSpec& gun = t.guns[static_cast<std::size_t>(g)];
-            gun.rounds = static_cast<int>(std::lround(static_cast<float>(gun.rounds) * more));
-        }
-    }
-    // A rear gunner flies only once bought (owner, #246): without the upgrade its gun isn't
-    // carried, so it never fires and takes no hits.
-    if (!has_upgrade(set, Upgrade::RearGunner)) {
-        int kept = 0;
-        for (int g = 0; g < std::min(t.gun_count, kMaxGuns); ++g) {
-            const GunSpec gun = t.guns[static_cast<std::size_t>(g)];
-            if (gun.mount == Mount::Fixed) {
-                t.guns[static_cast<std::size_t>(kept++)] = gun;
-            }
-        }
-        for (int g = kept; g < kMaxGuns; ++g) {
-            t.guns[static_cast<std::size_t>(g)] = GunSpec{};
-        }
-        t.gun_count = kept;
-    }
-    // Fire suppression spares the engine; the second bottle, with it, gives another use.
-    d.clean_extinguish = has_upgrade(set, Upgrade::Suppression);
-    d.bottles = 1 + (d.clean_extinguish && has_upgrade(set, Upgrade::Bottle) ? 1 : 0);
-    PlaneRules r = derive_plane(t, base, d, scale);
-    r.id = plane;
-    if (has_upgrade(set, Upgrade::Flaps) && takes_flaps(plane)) {
-        r.flight.flap_stall_share = up.flap_stall;
-    }
-    return r;
 }
 
 } // namespace wof

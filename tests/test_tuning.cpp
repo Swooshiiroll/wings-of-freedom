@@ -88,7 +88,11 @@ TEST_CASE("An old tuning file's stand-in keys are reported, and the rest still l
 
 TEST_CASE("The file says its format; files from before real planes are format 1") {
     const std::string text = to_tuning(Tuning{});
-    CHECK(text.find("format = 36\n") != std::string::npos);
+    CHECK(text.find("format = 37\n") != std::string::npos);
+    // The fits' prices by their gain (#267).
+    CHECK(text.find("price.gain_engine = 0.1\n") != std::string::npos);
+    CHECK(text.find("price.gain_bombs_lb = 500\n") != std::string::npos);
+    CHECK(text.find("price.fit_floor = 0.25\n") != std::string::npos);
     // The new calibres' keys read their own calibre (#265).
     CHECK(text.find("calibre.cannon30l.speed_u_s = 356\n") != std::string::npos);
     CHECK(text.find("calibre.cannon57.damage = 23\n") != std::string::npos);
@@ -112,7 +116,7 @@ TEST_CASE("The file says its format; files from before real planes are format 1"
     CHECK(text.find("damage.fall_wing_roll_deg_s = 120\n") != std::string::npos);
     CHECK(text.find("damage.fall_tail_yaw_deg_s = 60\n") != std::string::npos);
     CHECK(text.find("damage.fall_engine_pitch_deg") == std::string::npos);
-    CHECK(text.find("upgrade.engine_speed = 1.1\n") != std::string::npos);
+    CHECK(text.find("upgrade.engine_speed") == std::string::npos); // the fits set it (#267)
     CHECK(text.find("upgrade.ammo_step = 0.5\n") != std::string::npos);
     CHECK(text.find("base.closed_s = 120\n") != std::string::npos);
     CHECK(text.find("score.tier_untouched = 0.5\n") != std::string::npos);
@@ -147,6 +151,7 @@ TEST_CASE("The file says its format; files from before real planes are format 1"
     CHECK(31 < kTuningFormat); // and format 31's (the shorter collision look-ahead)
     CHECK(33 < kTuningFormat); // and format 33's (the 30,000 ft ceiling)
     CHECK(35 < kTuningFormat); // and the calibres' (format 35, before the 65,000 ft ceiling)
+    CHECK(36 < kTuningFormat); // and the 65,000 ft ceiling's (format 36, with the flat engine step)
     CHECK(text.find("flight.level_power = ") != std::string::npos);
     CHECK(text.find("damage.enemy_engine_share = 0.625\n") != std::string::npos);
     CHECK(text.find("hit.behind.tail = 25\n") != std::string::npos);
