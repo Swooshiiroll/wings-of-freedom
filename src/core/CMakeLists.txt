@@ -8,6 +8,8 @@ add_library(wof_core STATIC
   camera.cpp
   canopy.cpp
   cockpit_damage.cpp
+  crash_sheet.cpp
+  crash_sheet_fx.cpp
   crater.cpp
   damage.cpp
   canvas.cpp
@@ -58,7 +60,10 @@ add_library(wof_core STATIC
   waves.cpp
   weapons.cpp
   wireframe.cpp
-  world.cpp)
+  world.cpp
+  wreck.cpp
+  wreck_fx.cpp
+  wreck_site.cpp)
 target_include_directories(wof_core PUBLIC ${PROJECT_SOURCE_DIR}/src)
 target_compile_features(wof_core PUBLIC cxx_std_20)
 target_link_libraries(wof_core PRIVATE wof_warnings)

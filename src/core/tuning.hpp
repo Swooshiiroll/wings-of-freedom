@@ -8,12 +8,13 @@
 #include "core/ground.hpp"
 #include "core/needle_wag.hpp"
 #include "core/world.hpp"
+#include "core/wreck.hpp"
+#include "core/wreck_site.hpp"
 
 namespace wof {
 
 // Numbers for how things look rather than how they play (tuning.txt, `look.*`).
 struct LookParams {
-    float scorch_fade_s = 30.0f;     // a bomb's scorch mark fades out over this long
     float zoom_at_ceiling = 0.25f;   // the ground's size seen from zoom_height_u (design/planes.md)
     float zoom_at_top = 0.1f;        // and from the game's ceiling, 65,000 ft
     float zoom_height_u = 600.0f;    // 30,000 ft: where the ground is zoom_at_ceiling, and how far
@@ -23,6 +24,12 @@ struct LookParams {
     float fuel_blink_fast_hz = 6.0f; // and this often for the worst
     float crater_max = 60.0f;        // craters a sortie keeps at once; past it the oldest fade away
     float bomb_px = 8.0f; // a 100 lb bomb is drawn this many pixels long (bigger than real)
+    // Crash sites (design/crash_sites.md): how many a sortie keeps at once (past it the oldest
+    // fade away), and the crash angles that split the wrecks' three looks: steeper than
+    // wreck_steep_deg a scrap pile, shallower than wreck_shallow_deg scratched up, torn up between.
+    float wreck_max = static_cast<float>(kWreckMax);
+    float wreck_steep_deg = kWreckSteepDeg;
+    float wreck_shallow_deg = kWreckShallowDeg;
 
     friend constexpr bool operator==(const LookParams&, const LookParams&) = default;
 };
@@ -83,7 +90,9 @@ struct Tuning {
 // gain_bombs_lb) with a floor (price.fit_floor).
 // 38 (#247): ai.attack_height_u goes, each attack plane flying its run at its own researched
 // height (PlaneType::attack_ft).
-inline constexpr int kTuningFormat = 38;
+// 39 (#237): crash sites: wrecks stay, at most look.wreck_max; look.wreck_steep_deg and
+// look.wreck_shallow_deg split the three looks; look.scorch_fade_s is gone.
+inline constexpr int kTuningFormat = 39;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.
