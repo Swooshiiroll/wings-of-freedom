@@ -121,7 +121,7 @@ TEST_CASE("Each researched fit sets its figures, and beats the factory fit on it
     }
 }
 
-TEST_CASE("The measured costs: the Spitfires' tanks and the XP-36F's Madsens") {
+TEST_CASE("The measured costs: the Spitfires' tanks, the XP-36F's Madsens, the G-6's gondolas") {
     const PlaneType wing = fitted_type(PlaneId::Spitfire1, outfit_with(FitPart::Fuel, 4));
     CHECK(wing.top_mph == doctest::Approx(354.0f * 0.927f));
     const PlaneType slipper = fitted_type(PlaneId::Spitfire5b, outfit_with(FitPart::Fuel, 2));
@@ -134,11 +134,70 @@ TEST_CASE("The measured costs: the Spitfires' tanks and the XP-36F's Madsens") {
     const PlaneType both = fitted_type(
         PlaneId::Spitfire5b, outfit_with(FitPart::Engine, 1, outfit_with(FitPart::Fuel, 2)));
     CHECK(both.top_mph == doctest::Approx(381.0f * 0.953f));
+    // The Bf 109G-6's R6 gondolas (8 km/h slower) and R IV mock-ups (322 mph against 326), #247.
+    for (const int step : {1, 3}) {
+        CAPTURE(step);
+        const PlaneType g6 = fitted_type(PlaneId::Bf109G6, outfit_with(FitPart::Guns, step));
+        CHECK(g6.top_mph == doctest::Approx(398.0f * 0.988f));
+        CHECK(g6.climb_fpm == doctest::Approx(3350.0f));
+    }
+    CHECK(fitted_type(PlaneId::Bf109G6, outfit_with(FitPart::Guns, 2)).top_mph ==
+          doctest::Approx(398.0f)); // the hub MK 108 has no measured cost
     int costs = 0;
     for (const LadderStep& f : all_fits()) {
         costs += f.speed_share < 1.0f || f.climb_share < 1.0f ? 1 : 0;
     }
-    CHECK(costs == 3);
+    CHECK(costs == 5);
+}
+
+TEST_CASE("The fighters of 1943-45 take their researched fits (#247)") {
+    // Each part's steps, as the ladders have them (the Spitfire IX's mixed bombs left out).
+    struct Steps {
+        PlaneId plane;
+        int engine, guns, fuel, bombs;
+    };
+    for (const Steps& s :
+         {Steps{PlaneId::P47D, 4, 1, 5, 4}, Steps{PlaneId::F6F3, 3, 3, 3, 4},
+          Steps{PlaneId::P51B, 5, 2, 4, 3}, Steps{PlaneId::F4U1D, 2, 2, 4, 2},
+          Steps{PlaneId::P51D, 3, 2, 3, 3}, Steps{PlaneId::Bf109G6, 6, 5, 3, 4},
+          Steps{PlaneId::Fw190A8, 3, 3, 3, 7}, Steps{PlaneId::Fw190F8, 2, 2, 3, 6},
+          Steps{PlaneId::Fw190D9, 3, 3, 3, 2}, Steps{PlaneId::Typhoon1b, 4, 2, 2, 2},
+          Steps{PlaneId::Spitfire9, 4, 2, 6, 2}, Steps{PlaneId::Mosquito6, 3, 3, 3, 2},
+          Steps{PlaneId::Tempest5, 3, 2, 3, 3}}) {
+        CAPTURE(std::string(plane_type(s.plane).id));
+        CHECK(researched_steps(s.plane, FitPart::Engine) == s.engine);
+        CHECK(researched_steps(s.plane, FitPart::Guns) == s.guns);
+        CHECK(researched_steps(s.plane, FitPart::Fuel) == s.fuel);
+        CHECK(researched_steps(s.plane, FitPart::Bombs) == s.bombs);
+        CHECK(researched_steps(s.plane, FitPart::Flaps) == 0); // flaps from the factory
+    }
+    // Step 0 names the factory part, from the ladder.
+    CHECK(std::string(find_step(PlaneId::P47D, FitPart::Engine, 0)->name) == "R-2800-63");
+    CHECK(std::string(find_step(PlaneId::Tempest5, FitPart::Guns, 0)->name) == "4 x 20 MM HISPANO");
+    // A step may pass the next plane in the line (real is real): the P-47M's engine.
+    CHECK(fitted_type(PlaneId::P47D, outfit_with(FitPart::Engine, 3)).top_mph ==
+          doctest::Approx(473.0f));
+    // The GM-1 steps count by their ceiling, the Merlin 70's and Merlin 72s' too.
+    CHECK(fitted_type(PlaneId::Bf109G6, outfit_with(FitPart::Engine, 1)).ceiling_ft ==
+          doctest::Approx(39000.0f));
+    CHECK(fitted_type(PlaneId::Fw190A8, outfit_with(FitPart::Engine, 1)).ceiling_ft ==
+          doctest::Approx(37400.0f));
+    CHECK(fitted_type(PlaneId::Spitfire9, outfit_with(FitPart::Engine, 2)).ceiling_ft ==
+          doctest::Approx(45000.0f));
+    CHECK(fitted_type(PlaneId::Mosquito6, outfit_with(FitPart::Engine, 1)).ceiling_ft ==
+          doctest::Approx(37000.0f));
+    // A twin's power is each engine's.
+    CHECK(fitted_hp(PlaneId::Mosquito6, Outfit{}) == doctest::Approx(1635.0f));
+    // The bombs: the Fw 190F-8 leaves the factory with its SC 500; the A-8's heaviest field mod.
+    CHECK(fitted_type(PlaneId::Fw190F8, Outfit{}).bomb_lb == doctest::Approx(1102.0f));
+    const PlaneType sc1800 = fitted_type(PlaneId::Fw190A8, outfit_with(FitPart::Bombs, 6));
+    CHECK(sc1800.bombs == 1);
+    CHECK(sc1800.bomb_lb == doctest::Approx(3968.0f));
+    // The Typhoon's twelve Brownings: four entries of three.
+    const PlaneType ia = fitted_type(PlaneId::Typhoon1b, outfit_with(FitPart::Guns, 1));
+    CHECK(ia.gun_count == 4);
+    CHECK(ia.guns[0].calibre == Calibre::Rifle);
+    CHECK(ia.guns[0].barrels == 3);
 }
 
 TEST_CASE("The new calibres arm the fits that carried them (#265)") {
@@ -155,6 +214,13 @@ TEST_CASE("The new calibres arm the fits that carried them (#265)") {
     CHECK(calibres(PlaneId::Bf110C, 5)[static_cast<std::size_t>(Calibre::Cannon30)] == 1);
     CHECK(calibres(PlaneId::Ju87D, 3)[static_cast<std::size_t>(Calibre::Cannon37)] == 2);
     CHECK(calibres(PlaneId::Hurricane2c, 2)[static_cast<std::size_t>(Calibre::Cannon40)] == 2);
+    // The fighters of 1943-45 (#247): the MK 108 in the G-6's hub, the K-6's three, the A-8/R2's
+    // two outer ones, the D-11's; the Tsetse's 57 mm Molins.
+    CHECK(calibres(PlaneId::Bf109G6, 2)[static_cast<std::size_t>(Calibre::Cannon30)] == 1);
+    CHECK(calibres(PlaneId::Bf109G6, 4)[static_cast<std::size_t>(Calibre::Cannon30)] == 3);
+    CHECK(calibres(PlaneId::Fw190A8, 2)[static_cast<std::size_t>(Calibre::Cannon30)] == 2);
+    CHECK(calibres(PlaneId::Fw190D9, 1)[static_cast<std::size_t>(Calibre::Cannon30)] == 2);
+    CHECK(calibres(PlaneId::Mosquito6, 2)[static_cast<std::size_t>(Calibre::Cannon57)] == 1);
 }
 
 TEST_CASE("An engine fit's ceiling becomes the plane's (owner, 2026-12-07)") {

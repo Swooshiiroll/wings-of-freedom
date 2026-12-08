@@ -53,6 +53,45 @@ TEST_CASE("A part's ladder: the factory part, then each researched fit (#267)") 
     CHECK(fit_name(PlaneId::P40E, FitPart::Guns, 0) == "6 x .50 BROWNING");
 }
 
+TEST_CASE("The fighters of 1943-45: factory flaps, and their real armour kit to buy (#247)") {
+    const Rules r;
+    for (const PlaneId plane :
+         {PlaneId::Bf109G6, PlaneId::Fw190A8, PlaneId::Fw190F8, PlaneId::Fw190D9,
+          PlaneId::Typhoon1b, PlaneId::Spitfire9, PlaneId::Mosquito6, PlaneId::Tempest5,
+          PlaneId::P47D, PlaneId::F6F3, PlaneId::P51B, PlaneId::F4U1D, PlaneId::P51D}) {
+        CAPTURE(std::string(plane_type(plane).id));
+        // Flaps from the factory (their approved stall figures count them), no rear gunner.
+        CHECK(factory_flaps(plane));
+        CHECK_FALSE(takes_flaps(plane));
+        CHECK(fit_name(plane, FitPart::Flaps, 0) == "WING FLAPS");
+        CHECK_FALSE(takes_rear_gunner(plane));
+        // No factory armour (owner, 2026-12-07): NONE, then the real kit as the step to buy.
+        CHECK_FALSE(factory_armour(plane));
+        CHECK(ladder_steps(plane, FitPart::Armour) == 2);
+        CHECK(fit_name(plane, FitPart::Armour, 0) == "NONE");
+        CHECK(fit_real(plane, FitPart::Armour, 1));
+        CHECK_FALSE(fit_note(plane, FitPart::Armour, 1).empty());
+        CHECK_FALSE(armoured(plane, Outfit{}));
+        CHECK(fit_price(plane, FitPart::Armour, 1, r.price, r.weapon) == r.price.armour);
+        // The ammunition's factory boxes are named.
+        CHECK(fit_name(plane, FitPart::Ammo, 0) != "NONE");
+    }
+    CHECK(fit_name(PlaneId::P47D, FitPart::Armour, 1) == "ARMOUR, SEALED TANKS");
+    CHECK(fit_name(PlaneId::Bf109G6, FitPart::Armour, 1) == "ARMOUR, SEALED TANK");
+    CHECK(fit_name(PlaneId::Fw190A8, FitPart::Armour, 1) == "PILOT AND COWL ARMOUR"); // ARMOUR 1
+    CHECK(fit_name(PlaneId::Spitfire9, FitPart::Armour, 1) == "PILOT ARMOUR PLATES");
+    CHECK(fit_name(PlaneId::P47D, FitPart::Ammo, 0) == "267 ROUNDS A GUN");
+    CHECK(fit_name(PlaneId::Fw190A8, FitPart::Ammo, 0) == "475 + 250 + 140 RDS");
+    // A kit that sealed the tanks halves a leak; the Spitfire IX's had no sealing.
+    const auto leak = [&r](PlaneId plane, int armour) {
+        return fit_plane(plane, outfit_with(FitPart::Armour, armour), r.flight, r.damage, r.scale,
+                         r.upgrade)
+            .damage.leak_tank_s;
+    };
+    CHECK(leak(PlaneId::Tempest5, 1) == doctest::Approx(leak(PlaneId::Tempest5, 0) * 2.0f));
+    CHECK(leak(PlaneId::Spitfire9, 1) == doctest::Approx(leak(PlaneId::Spitfire9, 0)));
+}
+
 TEST_CASE("Buying a fit takes two presses and leaves it owned; another press fits it") {
     const Rules r;
     NationProgress n{Nation::US};

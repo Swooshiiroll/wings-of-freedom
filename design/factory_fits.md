@@ -88,6 +88,30 @@ Bf 109E-3 on (factory row, unchanged).
 Factory rows that already show their own name: the flaps of the Gladiator I and every plane after it
 (factory row, unchanged).
 
+### The fighters of 1943-45 (#247)
+
+Added with their fits (2026-12-07). The engine, guns, fuel and bombs are step 0 of each ladder
+(`design/ladders/<id>.md`, owner-approved), so they follow the owner's later rule: no horsepower and
+no variant in a name. The ammunition is the game's rounds a gun (`src/core/planes.cpp`), in the
+order the guns name them. Every one came with flaps from the factory; none has armour from it in
+the game (section 3).
+
+| Plane | Engine | Guns | Fuel | Bombs | Ammunition |
+|---|---|---|---|---|---|
+| P-47D | `R-2800-63` | `8 x .50 BROWNING` | `305 GAL TANKS` | NONE | `267 ROUNDS A GUN` |
+| F6F-3 | `R-2800-10` | `6 x .50 BROWNING` | `250 GAL TANKS` | NONE | `400 ROUNDS A GUN` |
+| P-51B | `V-1650-3` | `4 x .50 BROWNING` | `184 GAL TANKS` | NONE | `350 + 280 ROUNDS` |
+| F4U-1D | `R-2800-8W` | `6 x .50 BROWNING` | `237 GAL TANK` | NONE | `400 ROUNDS A GUN` |
+| P-51D | `V-1650-7` | `6 x .50 BROWNING` | `269 GAL TANKS` | NONE | `400 + 270 ROUNDS` |
+| Bf 109G-6 | `DB 605A-1` | `MG 151 + 2 x MG 131` | `400 L TANK` | NONE | `200 + 300 ROUNDS` |
+| Fw 190A-8 | `BMW 801D-2, 1.65 ATA` | `2 x 13 MM + 4 x 20 MM` | `640 L TANKS` | NONE | `475 + 250 + 140 RDS` |
+| Fw 190F-8 | `BMW 801D-2, 1.65 ATA` | `2 x 13 MM + 2 x 20 MM` | `639 L TANKS` | `1 x 500 KG BOMB` | `475 + 250 ROUNDS` |
+| Fw 190D-9 | `JUMO 213A` | `2 x 13 MM + 2 x 20 MM` | `525 L TANKS` | NONE | `475 + 250 ROUNDS` |
+| Typhoon Ib | `SABRE II` | `4 x 20 MM HISPANO` | `154 GAL TANKS` | `2 x 500 LB BOMBS` | `140 ROUNDS A GUN` |
+| Spitfire IX | `MERLIN 61` | `2 x 20 MM + 4 x .303` | `85 GAL TANKS` | NONE | `120 + 350 ROUNDS` |
+| Mosquito FB.VI | `2 x MERLIN 25` | `4 x 20 MM + 4 x .303` | `452 GAL TANKS` | `2 x 500 LB BOMBS` | `150 + 500 ROUNDS` |
+| Tempest V | `SABRE IIA` | `4 x 20 MM HISPANO` | `132 GAL TANKS` | NONE | `150 + 140 ROUNDS` |
+
 ---
 
 ## 2. Notes per plane
@@ -336,6 +360,23 @@ Factory rows that already show their own name: the flaps of the Gladiator I and 
 - Ammunition: each cannon's 60-round drum, 350 a Browning [1][2].
 - Shortened: `2 x 20 MM + 4 x BROWNING .303` (29) to `2 x 20 MM + 4 x .303`.
 
+### The fighters of 1943-45 (#247)
+
+Their engine, guns, fuel and bombs notes are in their ladders, with the sources. For the two parts
+here (2026-12-07):
+- **Ammunition:** the game's rounds a gun, each plane's doc and sources giving them: the P-47D's
+  267 (the normal load; 425 the most), the F6F-3's and F4U-1D's 400, the P-51B's 350 and 280, the
+  P-51D's 400 and 270 (the maintenance manual), the G-6's 200 and 300, the Fw 190s' 475 and 250 (and
+  the A-8's 140 outboard), the Typhoon's 140, the Spitfire IX's 120 and 350, the Mosquito's 150 and
+  500 and the Tempest's 150 and 140. The seconds of fire are the rounds at the game's rates (800 a
+  minute a .50, 750 an MG 131, 700 an MG 151/20, 650 a Hispano, 1,150 a Browning .303). The Fw
+  190A-8's three figures need `RDS` to fit in 21 characters (`475 + 250 + 140 ROUNDS` is 22), as
+  the F4F-4's and P-51D's gun fits use it.
+- **Armour:** each kit's name is its ladder's. Its note keeps the ladder's history, but the ten that
+  said "as built" or "from the factory" are reworded to begin `THE REAL FACTORY KIT`, so none implies
+  the kit comes fitted (owner, 2026-12-07). The P-51D's, Fw 190A-8's and Fw 190F-8's notes stand as
+  their ladders give them.
+
 ---
 
 ## 3. Fit insights
@@ -576,6 +617,46 @@ as the screen shows them: the new factory names, and the labels from `upgrade_in
 | Spitfire Vb | ARMOUR | 1 | UNDER-SEAT ARMOUR (VC) | A CLOSE VARIANT'S FIT: THE VC ADDED ARMOUR UNDER THE SEAT AND OVER THE WING AMMUNITION BOXES. | spitfire5b [1] |
 | Spitfire Vb | BOMBS | 1 | 1 x 500 LB BELLY BOMB | A REAL FIT: SPITFIRE VB FIGHTER-BOMBERS CARRIED ONE 500 LB BOMB UNDER THE FUSELAGE. | spitfire5b [2][10] |
 
+### The fighters of 1943-45 (#247)
+
+Their engine, guns, fuel and bombs take every name and note from their ladders
+(`design/ladders/<id>.md`, step 0 the factory part). Here are the two parts the ladders don't give
+yet. **Armour:** none of the 13 has factory armour in the game (owner, 2026-12-07), so its real
+factory kit (its ladder's ARMOUR 0, or the Fw 190A-8's ARMOUR 1) is its first armour step to buy,
+with that kit's name and its note (reworded where it said the kit came fitted, owner 2026-12-07),
+as on the Bf 109F-4 and Fw 190A-3, until the armour pull request.
+**Ammunition:** the rounds a gun the game flies (`src/core/planes.cpp`), named as section 1 names
+them, with the seconds of fire at the game's rates.
+
+| Plane | Part | Step | Fit name | Insight | Source |
+|---|---|---|---|---|---|
+| P-47D | AMMUNITION | 0 | 267 ROUNDS A GUN | 267 ROUNDS A GUN, THE NORMAL LOAD: ABOUT 20 SECONDS OF FIRE FROM ALL EIGHT. THE BOXES TOOK UP TO 425. | p47d [1][8][9] |
+| P-47D | ARMOUR | 1 | ARMOUR, SEALED TANKS | THE REAL FACTORY KIT: 3/8 IN PLATE FORE AND AFT OF THE PILOT, BULLET-RESISTANT GLASS AND SELF-SEALING TANKS. | ladders/p47d.md, ARMOUR 0 |
+| F6F-3 | AMMUNITION | 0 | 400 ROUNDS A GUN | 400 ROUNDS A GUN, 2,400 IN ALL: ABOUT 30 SECONDS OF FIRE, AGAINST THE WILDCAT'S 18. | f6f3 [1][7][9] |
+| F6F-3 | ARMOUR | 1 | ARMOUR, SEALED TANKS | THE REAL FACTORY KIT: 212 LB OF COCKPIT ARMOUR, AN ARMOURED OIL TANK AND COOLER, ARMOUR GLASS AND SEALED CELLS. | ladders/f6f3.md, ARMOUR 0 |
+| P-51B | AMMUNITION | 0 | 350 + 280 ROUNDS | 350 ROUNDS FOR EACH INNER .50 AND 280 FOR EACH OUTER ONE, 1,260 IN ALL: ABOUT 26 AND 21 SECONDS OF FIRE. | p51b [5][6][9] |
+| P-51B | ARMOUR | 1 | ARMOUR, SEALED TANKS | THE REAL FACTORY KIT: SEAT AND HEAD ARMOUR, A BULLET-RESISTANT WINDSCREEN AND SELF-SEALING TANKS. | ladders/p51b.md, ARMOUR 0 |
+| F4U-1D | AMMUNITION | 0 | 400 ROUNDS A GUN | 400 ROUNDS A GUN, 2,400 IN ALL: ABOUT 30 SECONDS OF FIRE. THE F4U-1'S OUTER GUNS HAD ONLY 375. | f4u1d [2][3][6] |
+| F4U-1D | ARMOUR | 1 | ARMOUR, SEALED TANKS | THE REAL FACTORY KIT: PLATE BEFORE AND BEHIND THE PILOT, A DEFLECTION PLATE, BULLET-RESISTANT GLASS AND SEALED TANKS. | ladders/f4u1d.md, ARMOUR 0 |
+| P-51D | AMMUNITION | 0 | 400 + 270 ROUNDS | 400 ROUNDS FOR EACH INBOARD .50 AND 270 FOR THE OTHER FOUR, 1,880 IN ALL: ABOUT 30 AND 20 SECONDS OF FIRE. | p51d [3][14] |
+| P-51D | ARMOUR | 1 | ARMOUR, SEALED TANKS | ARMOUR GLASS IN THE WINDSCREEN, HEAD AND BACK PLATES AND A FIREWALL PLATE, WITH SEALED TANKS AND LINES. | ladders/p51d.md, ARMOUR 0 |
+| Bf 109G-6 | AMMUNITION | 0 | 200 + 300 ROUNDS | 200 ROUNDS FOR THE HUB CANNON AND 300 FOR EACH MG 131: ABOUT 17 AND 24 SECONDS OF FIRE. | bf109g6 [1][12] |
+| Bf 109G-6 | ARMOUR | 1 | ARMOUR, SEALED TANK | THE REAL FACTORY KIT, 78 KG: BACK AND HEAD ARMOUR, AN ARMOURED SCREEN, RADIATOR ARMOUR AND A SELF-SEALING TANK. | ladders/bf109g6.md, ARMOUR 0 |
+| Fw 190A-8 | AMMUNITION | 0 | 475 + 250 + 140 RDS | 475 FOR EACH MG 131, 250 FOR EACH ROOT CANNON AND 140 FOR EACH OUTER ONE: THE OUTER GUNS RUN DRY IN ABOUT 12 SECONDS. | fw190a8 [1][2] |
+| Fw 190A-8 | ARMOUR | 1 | PILOT AND COWL ARMOUR | A REAL FIT, THE A-8'S OWN: SEAT, SHOULDER AND HEAD PLATES, A 50 MM SCREEN, RINGS ROUND THE OIL COOLER AND TANK. | ladders/fw190a8.md, ARMOUR 1 |
+| Fw 190F-8 | AMMUNITION | 0 | 475 + 250 ROUNDS | 475 ROUNDS FOR EACH MG 131 AND 250 FOR EACH ROOT CANNON: ABOUT 38 AND 21 SECONDS OF FIRE. | fw190f8 [9][12] |
+| Fw 190F-8 | ARMOUR | 1 | ARMOUR, SEALED TANKS | ABOUT 360 KG OF PLATE ROUND THE PILOT, ENGINE, TANKS AND GEAR, OVER THREE TIMES THE A-3'S, AND SEALED TANKS. | ladders/fw190f8.md, ARMOUR 0 |
+| Fw 190D-9 | AMMUNITION | 0 | 475 + 250 ROUNDS | 475 ROUNDS FOR EACH MG 131 AND 250 FOR EACH ROOT CANNON, AS ON THE A-8: ABOUT 38 AND 21 SECONDS OF FIRE. | fw190d9 [7][9] |
+| Fw 190D-9 | ARMOUR | 1 | ARMOUR, SEALED TANKS | THE REAL FACTORY KIT: SEAT AND HEAD ARMOUR, AN ARMOURED WINDSCREEN AND AN ARMOURED RING ROUND THE RADIATOR. | ladders/fw190d9.md, ARMOUR 0 |
+| Typhoon Ib | AMMUNITION | 0 | 140 ROUNDS A GUN | 140 ROUNDS FOR EACH HISPANO, AS THE DATA SHEET GIVES THEM: ABOUT 13 SECONDS OF FIRE. | typhoon1b [3][6] |
+| Typhoon Ib | ARMOUR | 1 | ARMOUR, SEALED TANKS | THE REAL FACTORY KIT: AN ARMOURED-GLASS SCREEN, AN ARMOURED SEAT BACK AND FOUR SELF-SEALING WING TANKS. | ladders/typhoon1b.md, ARMOUR 0 |
+| Spitfire IX | AMMUNITION | 0 | 120 + 350 ROUNDS | 120 BELT-FED ROUNDS FOR EACH CANNON, TWICE THE VB'S DRUMS, AND 350 FOR EACH BROWNING: ABOUT 11 AND 18 SECONDS. | spitfire9 [4][5] |
+| Spitfire IX | ARMOUR | 1 | PILOT ARMOUR PLATES | THE REAL FACTORY KIT OF A VC AIRFRAME, AS THE IX WAS: HEAD, BACK AND UNDER-SEAT ARMOUR AND A BULLET-PROOF SCREEN. | ladders/spitfire9.md, ARMOUR 0 |
+| Mosquito FB.VI | AMMUNITION | 0 | 150 + 500 ROUNDS | 150 ROUNDS FOR EACH CANNON AND 500 FOR EACH BROWNING: ABOUT 14 AND 26 SECONDS OF FIRE. | mosquito6 [4][8] |
+| Mosquito FB.VI | ARMOUR | 1 | ARMOUR, SEALED TANKS | THE REAL FACTORY KIT: A BULLET-PROOF WINDSCREEN WITH A DEFLECTOR PLATE AHEAD OF IT, AND SELF-SEALING FUEL TANKS. | ladders/mosquito6.md, ARMOUR 0 |
+| Tempest V | AMMUNITION | 0 | 150 + 140 ROUNDS | 150 ROUNDS FOR EACH INNER CANNON AND 140 FOR EACH OUTER ONE, AFDU'S OPERATIONAL LOAD: ABOUT 14 SECONDS OF FIRE. | tempest5 [7] |
+| Tempest V | ARMOUR | 1 | ARMOUR, SEALED TANKS | THE REAL FACTORY KIT: 9 MM HEAD AND 6 MM BACK PLATES, A BULLET-PROOF SCREEN AND SELF-SEALING TANKS. | ladders/tempest5.md, ARMOUR 0 |
+
 ### Fits every plane shares
 
 Plane-neutral. The rear gunner's two planes have their own entries above (Bf 110C, Ju 87D).
@@ -587,7 +668,7 @@ Plane-neutral. The rear gunner's two planes have their own entries above (Bf 110
 | every plane | FIRE SUPPRESSION | 2 | SECOND BOTTLE | A FIELD MOD: A SECOND EXTINGUISHER BOTTLE, SO A SECOND ENGINE FIRE CAN BE PUT OUT TOO. | [AT][DM] |
 | every plane | AMMUNITION | 1 | LARGER AMMO BOXES | A FIELD MOD: BIGGER BOXES FOR EVERY GUN, SO EACH ONE CARRIES MORE ROUNDS INTO A FIGHT. | [AT] |
 | every plane | AMMUNITION | 2 | EXTRA AMMO BOXES | A FIELD MOD: MORE BOXES ON TOP OF THE LARGER ONES, FOR THE LONGEST FIGHTS. | [AT] |
-| factory flaps (P-36A, Bf 109B, Gladiator I and every plane after each) | WING FLAPS | 0 | WING FLAPS | FLAPS CAME FROM THE FACTORY ON THIS PLANE, SO ITS STALL SPEED ALREADY COUNTS THEM. | [AT] |
+| factory flaps (P-36A, Bf 109B, Gladiator I and every plane after each, the fighters of 1943-45 too) | WING FLAPS | 0 | WING FLAPS | FLAPS CAME FROM THE FACTORY ON THIS PLANE, SO ITS STALL SPEED ALREADY COUNTS THEM. | [AT] |
 
 The ammunition entries give no percentages on purpose: the stats panel shows the numbers, and
 `upgrade.ammo_step` is a tuning value.
