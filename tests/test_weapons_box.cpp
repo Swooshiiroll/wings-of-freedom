@@ -80,7 +80,7 @@ TEST_CASE("Rows sit 8 px apart on the grid, columns at +7 for names and +30 for 
     CHECK(kWeaponPickX + 3 - 1 == 5);                         // the selected lamp: +3 to +5
 }
 
-TEST_CASE("The rows are centred as a group, for any number of rows up to seven") {
+TEST_CASE("The rows start at the top, guns first, for any number of rows up to seven") {
     for (int guns = 0; guns <= 3; ++guns) {
         for (int heavy = 0; heavy <= 4; ++heavy) {
             if (guns + heavy == 0 || guns + heavy > kWeaponsMaxRows) {
@@ -90,12 +90,10 @@ TEST_CASE("The rows are centred as a group, for any number of rows up to seven")
             CAPTURE(heavy);
             const RowPlaces at = place_rows(guns, heavy);
             REQUIRE(at.tops.size() == static_cast<std::size_t>(guns + heavy));
-            const int below = kWeaponsBoxH - at.tops.back() - kWeaponRowH;
-            CHECK(at.tops.front() >= 2);
-            CHECK(at.tops.front() <= below); // the spare odd pixel goes below
-            CHECK(below - at.tops.front() <= 1);
+            // Two pixels in, as a full box, whatever the rows (owner, 2026-12-08).
+            CHECK(at.tops.front() == 2);
+            CHECK(at.tops.back() + kWeaponRowH <= kWeaponsBoxH - 2);
             if (guns > 0 && heavy > 0) {
-                CHECK(at.tops.front() == below); // with a divider they centre exactly
                 CHECK(at.divider >= 0);
             } else {
                 CHECK(at.divider == -1);
