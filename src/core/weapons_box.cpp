@@ -47,13 +47,11 @@ RowPlaces place_rows(int guns, int heavy) {
     if (rows == 0) {
         return out;
     }
-    // Rows 7 tall and 1 apart; the divider makes one of the gaps 4. The group starts at the top,
-    // as far in as a full box's (seven rows and a divider, centred), so the guns are always at the
-    // top (owner, 2026-12-08: "Move all ammo to the top section").
+    // Rows 7 tall and 1 apart; the divider makes one of the gaps 4. The group sits centred, the
+    // spare odd pixel (a box with no divider has one) below.
     const bool divider = guns > 0 && heavy > 0;
     out.whole = rows * (kWeaponRowH + 1) - 1 + (divider ? kWeaponDividerH - 1 : 0);
-    constexpr int kFull = kWeaponsMaxRows * (kWeaponRowH + 1) - 1 + kWeaponDividerH - 1;
-    int y = (kWeaponsBoxH - kFull) / 2;
+    int y = std::max(0, (kWeaponsBoxH - out.whole) / 2);
     for (int i = 0; i < rows; ++i) {
         out.tops.push_back(y);
         y += kWeaponRowH;
