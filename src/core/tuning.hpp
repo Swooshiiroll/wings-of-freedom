@@ -81,7 +81,9 @@ struct Tuning {
 // 37 (#267): the researched fits set each plane's figures, so upgrade.engine_speed, engine_climb
 // and fuel_endurance go; fits are priced by their gain (price.gain_engine, gain_guns, gain_fuel,
 // gain_bombs_lb) with a floor (price.fit_floor).
-inline constexpr int kTuningFormat = 37;
+// 38 (#247): ai.attack_height_u goes, each attack plane flying its run at its own researched
+// height (PlaneType::attack_ft).
+inline constexpr int kTuningFormat = 38;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.

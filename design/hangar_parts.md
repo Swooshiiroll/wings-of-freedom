@@ -324,6 +324,26 @@ question rounds on 2026-12-07.
   characters and are cut with a `.` (`ARMOUR GLASS, TANK PLATE`, `ARMOUR, ARMOURED SCREEN`,
   `UNDER-SEAT ARMOUR (VC)`).
 
+### Built for the fighters of 1943-45 (#247, 2026-12-07)
+
+- **The 13 new fighters' fits** come the same way, from their ladders and `fit_figures.md`: 166
+  more researched steps, 434 in all. Each came with flaps from the factory.
+- **Armour** (owner, 2026-12-07): none of the 13 has factory armour in the game. Its real factory
+  kit (its ladder's ARMOUR 0; the Fw 190A-8's ARMOUR 1, its step 0 being NONE) is its one armour
+  step to buy, named after the kit, until the armour pull request. A kit that sealed the tanks
+  halves a leak, as the P-36A's does (all but the Spitfire IX's).
+- **Two more measured costs,** by the owner's rule: the Bf 109G-6's R6 gondolas (8 km/h slower)
+  and R IV MK 108 mock-ups (322 mph against 326), each 0.988 of its speed.
+- **Left out until the system has a place for them:** the Spitfire IX's `500 LB + 2 x 250 LB` (a
+  mixed bomb load), and its 500 lb bomb's measured 22 mph (a bomb fit has no cost yet, as the Bf
+  109E-3's 500 kg bomb). `fit_figures.md` lists them.
+- **Answered by the owner (2026-12-07):**
+  - **The G-6's gondola costs** stay, 0.988 each.
+  - **Sealed tanks:** a bought kit with sealed tanks halves leaks (all but the Spitfire IX's).
+  - **The F6F-3's R-2800-18W** stays at 2,100 hp.
+  - **Kit notes:** every armour-kit note that said "as built" or "from the factory" is reworded,
+    keeping its history, so none implies the kit comes fitted (`THE REAL FACTORY KIT: ...`).
+
 ### Answered while building (owner, 2026-12-07)
 
 - **Green for better, red for worse:** while picking a fit, a changed stat is green when it

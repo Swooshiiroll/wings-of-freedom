@@ -95,9 +95,28 @@ enum class ModelId : std::uint8_t {
     // The UK's fighters of 1940-42 (#246).
     Beaufighter,
     Hurricane2c,
-    Spitfire5b
+    Spitfire5b,
+    // Germany's fighters of 1943-45, batch 1 (#247): the Bf 109G-6, Fw 190A-8 and Fw 190F-8.
+    Bf109G,
+    Fw190A8,
+    Fw190F8,
+    // Germany's fighters of 1943-45, batch 2 (#247): the Fw 190D-9.
+    Fw190D9,
+    // The UK's fighters of 1942-43, batch 1 (#247).
+    Typhoon,
+    Spitfire9,
+    Mosquito,
+    // The UK's fighters of 1943-45, batch 2 (#247).
+    Tempest5,
+    // The US fighters of 1943-45, the first batch (#247).
+    P47,
+    Hellcat,
+    P51B,
+    // The second batch (#247): the F4U-1D and the P-51D.
+    Corsair,
+    P51D
 };
-inline constexpr int kModels = 30;
+inline constexpr int kModels = 43;
 
 // The planes in the roster, in order (Body::type).
 enum class PlaneId : std::uint8_t {
@@ -137,9 +156,30 @@ enum class PlaneId : std::uint8_t {
     // The UK's fighters of 1940-42 (#246): the Beaufighter I, Hurricane IIc and Spitfire Vb.
     Beaufighter1,
     Hurricane2c,
-    Spitfire5b
+    Spitfire5b,
+    // Germany's fighters of 1943-45, batch 1 (#247): the Bf 109G-6, Fw 190A-8 and Fw 190F-8 (an
+    // attack plane).
+    Bf109G6,
+    Fw190A8,
+    Fw190F8,
+    // Germany's fighters of 1943-45, batch 2 (#247): the Fw 190D-9.
+    Fw190D9,
+    // The UK's fighters of 1942-43, batch 1 (#247): the Typhoon Ib (an attack plane), the Spitfire
+    // IX and the Mosquito FB.VI (a twin).
+    Typhoon1b,
+    Spitfire9,
+    Mosquito6,
+    // The UK's fighters of 1943-45, batch 2 (#247): the Tempest V.
+    Tempest5,
+    // The US fighters of 1943-45, the first batch (#247): the P-47D, F6F-3 and P-51B.
+    P47D,
+    F6F3,
+    P51B,
+    // The second batch (#247): the F4U-1D and the P-51D.
+    F4U1D,
+    P51D
 };
-inline constexpr int kPlaneTypes = 30;
+inline constexpr int kPlaneTypes = 43;
 
 // One real aircraft: its real stats, and how it's armed, built and drawn.
 struct PlaneType {
@@ -179,9 +219,12 @@ struct PlaneType {
     float gunner_arc_deg = 0.0f;
     float gunner_up_deg = 90.0f;
     float gunner_down_deg = 0.0f;
-    // An attack plane (the Ju 87D): as an enemy it makes for your base and is worth a bomber's
-    // points (design/aircraft_roster.md, Phase 3).
+    // An attack plane (the Ju 87D, the Fw 190F-8, the Typhoon Ib): as an enemy it makes for your
+    // base and is worth a bomber's points (design/aircraft_roster.md, Phase 3).
     bool attacker = false;
+    // An attack plane's run height as an enemy, feet: the Ju 87D's approach before its dive, the
+    // Fw 190F-8's 1944 approach above light flak, the Typhoon's 60° dive from 8,000 ft (#247).
+    float attack_ft = 0.0f;
 };
 
 // The roster: every plane in the game, by PlaneId.

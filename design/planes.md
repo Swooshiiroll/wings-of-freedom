@@ -377,6 +377,97 @@ Sources for this section (each plane's md has the full list):
 [B4] [IL-2 Sturmovik: Great Battles, Ju 87 D-3](https://il2sturmovik.com/museum/sturmoviks/ju-87-d-3/) (a game's figures: estimates only);
 [B5] [Wikipedia: MG 81](https://en.wikipedia.org/wiki/MG_81_machine_gun).
 
+### Germany's fighters of 1943-45, batch 1: the Bf 109G-6, Fw 190A-8 and Fw 190F-8 (#247)
+
+The owner approved them on 2026-12-07 (every Proposed figure in `design/planes/bf109g6.md`,
+`fw190a8.md` and `fw190f8.md`, and the picks below); each plane's research, sources and decisions
+are in its md. In the German line since #247 as steps 9 to 11 (the A-8 before the F-8, X7).
+
+| | Messerschmitt Bf 109G-6 (`bf109g6`) | Focke-Wulf Fw 190A-8 (`fw190a8`) | Focke-Wulf Fw 190F-8 (`fw190f8`) |
+| Focke-Wulf Fw 190D-9 (`fw190d9`) | **36,400** (11,100 m), approved 2026-12-07 | 11,600 m at take-off power [2]; 10,500-10,900 m measured on production aircraft [1][7]; 12,000 m quoted [9][10][11] | `planes/fw190d9.md` [2][3] (Focke-Wulf, 1944-45) |
+|---|---|---|---|
+| Nation, role | Germany, fighter | Germany, fighter | Germany, attack plane flown as a fighter |
+| In service | 1943; the G-6 of late 1943, the DB 605A-1 cleared for 1.42 ata (G1) | 1944; with the raised boost every A-8 had from July 1944 (A1) | 1944; clean (F2) |
+| Top speed | 398 mph (640 km/h at 6.6 km) | 405 mph (652 km/h at 5.5 km) | 395 mph (est., clean) |
+| Climb | 3,350 ft/min (17.0 m/s) | 3,500 ft/min (est., at the raised boost) | 2,350 ft/min (est.) |
+| Stall | 80 mph (est., the E-3's method, with its factory flaps) | 110 mph (est., the A-3's measured 105 by the root of the weight) | 105 mph (measured on a series F-8, gear and flaps down) |
+| Full circle (real) | 22 s (est.) | 22 s (est.) | 24 s (est.) |
+| Endurance | 1.4 h (est.) | 2.1 h (est.) | 1.8 h (est.) |
+| Ceiling | 36,700 ft (11,200 m) | 33,800 ft (10.3 km) | 32,800 ft (10,000 m) |
+| Guns | 1 × MG 151/20 through the hub, 200 rounds, 700 rounds/min (est.); 2 × 13 mm MG 131, 300 each, 750 rounds/min (est.) | 2 × MG 131 (475 each), 2 × MG 151/20 in the roots (250 each), 2 × MG 151/20 outboard (140 each) | 2 × MG 131 (475 each), 2 × MG 151/20 in the roots (250 each) |
+| Bombs | none (an upgrade) | none (an upgrade) | 1 × SC 500 (500 kg, 1,102 lb), as the Ju 87D's (F3) |
+| Flaps | from the factory | from the factory | from the factory |
+| Colours | RLM 74 and 75 over 76, mottled sides; the whole nose and the rudder yellow, the MG 131 bulges camouflaged | RLM 74 and 75 over 76, patches of 75; the whole cowling and the rudder yellow | the A-8's; the 1944 Eastern Front marks: the cowling's underside yellow, a 40 cm yellow band ahead of the tailplane, yellow under the wingtips, Luftflotte 4's yellow V under the port wing |
+
+Their game values (from the scale):
+
+| | Bf 109G-6 | Fw 190A-8 | Fw 190F-8 |
+|---|---|---|---|
+| Top speed (u/s) | 255 | 260 | 253 |
+| Best climb (u/s) | 21.3 | 22.3 | 14.9 |
+| Stall (u/s) | 51 | 71 | 67 |
+| Turn rate at best turn speed | 73°/s | 73°/s | 67°/s |
+| Tank at full throttle | 373 s | 560 s | 480 s |
+| Ceiling (u) | 734 | 676 | 656 |
+
+- **Hit size 1.0 and fighter HP** (engine 40, each wing 40, fuselage 60, tail 30) for all three (X1).
+- **The guns:** the G-6's three, one gun an entry, the cannon on the middle line and the MG 131s at
+  ±0.27 u (traced); **the A-8's six in four entries,** as the A-3's: the MG 131 pair (1,500
+  rounds/min, 950 rounds) and the root MG 151/20 pair (1,400 rounds/min, 500 rounds) on the middle
+  line, `barrels` 2, each outer MG 151/20 alone at ±5.87 u (traced); the F-8's four, one gun an
+  entry at their traced places, the MG 131s at ±0.28 u and the MG 151/20s at ±2.33 u. The MG 131 is
+  the game's Heavy calibre (its readout, "13" for German planes, X4, is the main session's).
+- **The F-8 is an attack plane** (`attacker`), as the Ju 87D: as an enemy it makes for your base
+  and is worth a bomber's points.
+- **The models,** at exactly 1.3 ft per u, one fighter cell each: the G-6 25.0 × 22.55 u, the Bf
+  109F-4's airframe with the MG 131 bulges and the fixed tailwheel; the A-8 and F-8 26.5 × 22.4 u,
+  each from its own trace of the same drawing, the A-8 with the barrels of its four MG 151/20s and
+  the bulges over its main wheels, the F-8 with its ETC 501 and four ETC 50 racks (their places
+  across the span estimated, x ±5.6 and ±6.4 u). The game's red spinners.
+- **The paint** (owner, 2026-12-07, picked from the paint pictures,
+  `out/agents/plane/paint-<id>.png`), no national insignia: **the Bf 109G-6** and **the Fw 190A-8**
+  with Germany's 1940-42 marks in the game (row a), the whole nose or cowling and the rudder
+  yellow, the G-6's MG 131 bulges left in RLM 74 so they read against the yellow; **the Fw 190F-8**
+  with its own 1944 Eastern Front marks and Luftflotte 4's V (row b2): the cowling's lower
+  chamfer yellow, a yellow band 40 cm wide round the rear fuselage ahead of the tailplane, yellow
+  under the wingtips (from 11.7 u out), and the yellow V under the port wing, its arms 0.64 u
+  wide at 45 degrees and reaching over the leading edge onto the top for 0.6 m. Luftflotte 4's
+  yellow cowling band is left off (no source places it).
+- **No factory armour:** every plane buys its armour (owner, 2026-12-07), the G-6 and F-8 too.
+
+### Germany's fighters of 1943-45, batch 2: the Fw 190D-9 (#247)
+
+The owner approved it on 2026-12-07 (every Proposed figure in `design/planes/fw190d9.md`, and W1);
+its research, sources and decisions are in its md. In the German line since #247 (its
+step 12, the last).
+
+| | Focke-Wulf Fw 190D-9 (`fw190d9`) |
+|---|---|
+| Nation, role | Germany, fighter |
+| In service | 1944; as delivered in late 1944, measured (W1): the Jumo 213A without MW 50 |
+| Top speed | 407 mph at 19,850 ft (Focke-Wulf, W.Nr. 210002, with the rack) |
+| Climb | 3,350 ft/min (17.0 m/s, Rechlin, measured) |
+| Stall | 110 mph (est., the A-3's measured 105 by the root of the weight) |
+| Full circle (real) | 22 s (est.) |
+| Endurance | 1.8 h (est.) |
+| Ceiling | 36,400 ft (11,100 m, Focke-Wulf's at combat power) |
+| Guns | 2 × 13 mm MG 131 over the engine, 475 rounds each, 750 rounds/min (est.); 2 × MG 151/20 in the wing roots, 250 each, 700 rounds/min (est.) |
+| Bombs | none (an upgrade) |
+| Flaps | from the factory |
+| Colours | RLM 81 {96, 84, 70} and 82 {80, 98, 68} (est.; the owner: they look right) over 76, patches of 82; Germany's 1940-42 ID marks in the game (row a, picked 2026-12-07): the whole cowling from the radiator's lip to the firewall, the scoop and the rudder yellow |
+
+Its game values (from the scale): top speed 261 u/s, best climb 21.3 u/s, stall 71 u/s, 73°/s at
+its best turn speed, a 480 s tank at full throttle, ceiling 728 u.
+
+- **Hit size 1.0 and fighter HP** (X1); no factory armour (the owner's rule).
+- **The guns:** four, one an entry at their traced places, the MG 131s at ±0.33 u and the MG
+  151/20s at ±2.35 u.
+- **The model,** at exactly 1.3 ft per u, one fighter cell: 26.5 × 26.0 u (the drawing's length,
+  10.30 m), 5.42 u from the belly to the fin top. The Jumo 213's long nose behind the annular
+  radiator's lip ring, six exhaust stubs a side (the engine's), the starboard supercharger scoop, the
+  blown hood, the rear body with the tail plug, and the early fin, built 0.44 u thick (the
+  drawing's 0.40) and its rudder 0.36 (0.30), as the A-8's. The game's red spinner.
+
 ### The US fighters of 1940-42 (#246)
 
 The owner approved them on 2026-12-04; each plane's research, sources and decisions are in
@@ -498,6 +589,219 @@ Their game values (from the scale):
   Browning a wing in the Mk I's gun bay (its middle, ±5.45 u), the Hurricane I's 334 rounds at 1,150
   a minute, every round a tracer. The Beaufighter, as every twin, loses half its power with an
   engine out, its two engine needles on the panel.
+
+### The UK's fighters of 1942-43, batch 1 (#247)
+
+The owner approved them on 2026-12-07 (every Proposed figure in `design/planes/<id>.md`, and the
+picks below); each plane's research, sources and reference drawing are there. They joined the UK's
+line as steps 9 to 11 with #247.
+
+| | Hawker Typhoon Ib (`typhoon1b`) | Supermarine Spitfire IX (`spitfire9`) | de Havilland Mosquito FB.VI (`mosquito6`) |
+|---|---|---|---|
+| Nation, line step | UK, 9 (an attack plane that flies like a fighter) | UK, 10 | UK, 11 (a twin you fly) |
+| Which, year | the 1942 Mk Ib, the car-door canopy, as A&AEE tried R.7700 (Sabre II, three-blade propeller); 1942 | the F IX of 1942 as A&AEE tried BF274 (Merlin 61) (S1); 1942 | the Series 2, Merlin 25s at +18 lb; 1943 |
+| Top speed | 394 mph (Y2) | 403 mph | 378 mph |
+| Climb | 2,790 ft/min | 3,860 ft/min, at the combat rating (S2) | 2,850 ft/min (est., at the combat rating, Q1) |
+| Ceiling | 32,200 ft | 43,400 ft (S2) | 33,000 ft (Q1) |
+| Stall | 78 mph, with its flaps (est.) | 70 mph, with its flaps (est.) | 121 mph (est., flaps and wheels down at its service load) |
+| Full circle (real) | 21 s (est.) | 17 s (est.) | 24 s (est.) |
+| Endurance | 2.4 h (est.) | 1.6 h (est.) | 4.3 h (est.) |
+| Engines | 1 | 1 | 2 |
+| Guns | 4 × 20 mm Hispano Mk II in the wings, 140 rounds a gun, 650 rounds/min (est.) | the C wing's 2 × 20 mm Hispano, belt-fed, 120 rounds a gun, 650 rounds/min (est.), and 4 × Browning .303, 350 rounds a gun, 1,150 rounds/min | 4 × 20 mm Hispano under the floor, 150 rounds a gun, and 4 × Browning .303 in the nose, 500 rounds a gun; all in the nose; no rear gun (two crew side by side) |
+| Bombs as built | 2 × 500 lb on its wing racks (from October 1942) | none | 2 × 500 lb in its bay (Q3) |
+| Hit size | 1.0 (X1) | 1.0 (X1) | 1.4, each wing 56, fuselage 84, tail 42, each engine 40 (Q2) |
+
+Their game values (from the scale):
+
+| | Typhoon Ib | Spitfire IX | Mosquito FB.VI |
+|---|---|---|---|
+| Top speed (u/s) | 253 | 258 | 242 |
+| Best climb (u/s) | 17.7 | 24.5 | 18.1 |
+| Stall (u/s) | 50 | 45 | 78 |
+| Turn rate at best turn speed | 76°/s | 94°/s | 67°/s |
+| Tank at full throttle | 640 s | 427 s | 1,147 s |
+
+- **Guns as four entries** (#250): the Typhoon's cannon one an entry (±6.4 and ±8.4 u, traced); the
+  IX's cannon one an entry (±5.2 u, the C wing's inner bay) and its Brownings as pairs (±9.1 u, est.);
+  the Mosquito's as two cannon pairs (1,300 rounds/min and 300 rounds a pair, ±0.55 u) and two
+  Browning pairs (2,300 rounds/min and 1,000 rounds a pair, ±0.48 u).
+- **Bombs as built,** as the Ju 87D carries its bomb: the Typhoon's two 500 lb on its wing racks
+  and the Mosquito's two 500 lb in its bay, in `PlaneType::bomb_lb` and `bombs`.
+- **The Typhoon is an attack plane** (`attacker`): as an enemy it makes base runs. Its run height
+  (8,000 ft, `typhoon1b.md`) is its `PlaneType::attack_ft` since #247.
+- **The models,** at exactly 1.3 ft per u: the Typhoon 32.0 × 24.5 u and the Mosquito 41.7 × 31.7 u
+  (over the guns), each two sprite cells wide; the IX 28.3 × 23.9 u, one cell, built on the Spitfire
+  Vb's airframe 0.43 u further aft with its longer nose, two equal radiators and the C wing. All three
+  in the Day Fighter Scheme, Ocean Grey {97, 106, 110} and Dark Green {72, 72, 55} over Medium Sea
+  Grey {142, 155, 156}, the game's red spinners, no national insignia.
+- **The ID marks,** each plane's own period marks (owner, 2026-12-07, look b of
+  `out/agents/plane/paint-<id>.png`):
+  - the Typhoon's 1943 set: the Sky {187, 201, 165} band round the rear fuselage (y -6.2 to -7.35),
+    an 18 in yellow stripe over each inner cannon (x 5.82-6.98), yellow outer leading edges (x
+    8.6-14.5), and four black stripes under each wing from the root out, white between (x 1.45 to
+    9.14). The yellow is a UK yellow of its own, {224, 176, 48} (est.), not Germany's RLM 04; the
+    black {30, 30, 30} (est.). The underwing stripes hardly show from the game's view;
+  - the Spitfire IX's Sky band, 18 in, just ahead of the tailplane (y -7.03 to -8.18);
+  - the Mosquito's June 1944 invasion stripes, five 24 in bands, white, black, white, black, white,
+    round the rear fuselage (y -2.13 to -9.82) and round each wing, upper and lower surfaces (x 8.90
+    to 16.59), in the game's white and that black.
+- **Armour** (owner, 2026-12-07): every plane buys its armour, so none of the three has factory
+  armour.
+
+### The UK's fighters of 1943-45, batch 2: the Tempest V (#247)
+
+The owner approved it on 2026-12-07 (every Proposed figure in `design/planes/tempest5.md`, and the
+picks below); its research, sources and reference drawing are there. It joined the UK's line as step
+12, the last, with #247.
+
+| | Hawker Tempest V (`tempest5`) |
+|---|---|
+| Nation, line step | UK, 12 (a fighter) |
+| Which, year | the Series 1 of spring and summer 1944 with its long-barrelled Hispano Mk IIs, as A&AEE tried JN731 (Sabre IIA, +9 lb) (V1); 1944 |
+| Top speed | 432 mph |
+| Climb | 4,380 ft/min, the best in the game |
+| Ceiling | 34,000 ft (H4) |
+| Stall | 75 mph, flaps and wheels down (the pilot's notes) |
+| Full circle (real) | 21 s (est.) |
+| Endurance | 2.2 h (est., 132 gal) |
+| Guns | 4 × 20 mm Hispano Mk II in the wings, 150 rounds a gun inner and 140 outer (AFDU), 650 rounds/min (est.) |
+| Bombs as built | none |
+| Hit size | 1.0 (X1) |
+| Armour | none from the factory (the owner's rule: every plane buys its armour) |
+
+Its game values: 277 u/s top speed, 27.9 u/s best climb, 48 u/s stall, 76°/s at its best turn
+speed, a 587 s tank at full throttle. Its guns one an entry, at ±6.3 u (inner) and ±7.0 u (outer).
+**The model,** at exactly 1.3 ft per u: 31.5 × 25.9 u, 7.5 u from the radiator to the fin top, two
+sprite cells wide; the Day Fighter Scheme with the game's red spinner, no national insignia.
+**Its ID marks** (owner, 2026-12-07, look b2 of `out/agents/plane/paint-tempest5.png`): its
+June-August 1944 set (IWM CH 14095): the Sky {187, 201, 165} band, 18 in, immediately ahead of the
+tailplane (y -6.42 to -7.57); five 18 in invasion stripes, white, black, white, black, white, round
+the rear fuselage ahead of it (y -0.64 to -6.42) and round each wing, upper and lower surfaces, from
+6 in inboard of where the roundel was (x 2.85 to 8.62); and the yellow strip on the outer leading
+edges, outer cannon to tip (x 7.2 to 15.6), over the stripes. The game's white {236, 236, 232}, black
+{30, 30, 30} (est.) and UK yellow {224, 176, 48} (est., the Typhoon's).
+
+### The US fighters of 1943-45, the first batch (#247)
+
+The owner approved them on 2026-12-07 (the phase 4 approval sheet: every recommended pick); each
+plane's research, sources and decisions are in `design/planes/<id>.md`. In the US line and the hangar
+since #247 (steps 8 to 10).
+
+| | Republic P-47D Thunderbolt (`p47d`) | Grumman F6F-3 Hellcat (`f6f3`) | North American P-51B Mustang (`p51b`) |
+|---|---|---|---|
+| Nation, role | US fighter, the razorback D-10/-11 of late 1943 (T1) | US Navy fighter, flown from the land base | US fighter, the P-51B-1/-5 of winter 1943-44 |
+| In service | 1943 | 1943 | 1943 |
+| Top speed | 433 mph at 30,000 ft, war emergency power with its factory water injection (T2) | 380 mph at 23,200 ft, full load, military power | 441 mph at 29,800 ft, the official AAF test (M1) |
+| Climb | 2,750 ft/min at 5,000 ft, war emergency (T2) | 2,900 ft/min at sea level, full load (N1) | 3,600 ft/min at sea level |
+| Stall | 100 mph (est.: the measured 112 clean less the factory flaps' 11%) | 86 mph, measured, with its flaps | 89 mph (est.: NACA's lift for the same wing, with its flaps) |
+| Full circle (real) | 21 s (est.) | 19 s (est.) | 21 s (est.) |
+| Endurance | 3.6 h (est., 835 mi at long-range cruise) | 6.0 h (est., 955 mi at 160 mph) | 2.8 h (est., 750 mi at maximum cruise) |
+| Ceiling (service) | 40,500 ft | 37,000 ft | 42,000 ft |
+| Engines | 1 | 1 | 1 |
+| Guns | 8 × .50 in the wings, 267 rounds each (T3), 800 rounds/min | 6 × .50 in the wings, 400 rounds each, 800 rounds/min | 4 × .50 in the wings, 350 rounds inboard and 280 outboard, 800 rounds/min |
+| Bombs | none (an upgrade) | none (an upgrade) | none (an upgrade) |
+| Flaps | from the factory (with the fitting rework, #280) | the same | the same |
+| Armour | an upgrade (the owner's rule: every plane buys its armour) | the same | the same |
+| Colours | olive drab over neutral grey, the US's white ID bands and the June 1944 invasion stripes | the Navy's 1943 tri-colour (Sea Blue, Intermediate Blue, Insignia White), the white ID bands | olive drab over neutral grey, the ETO's white bands of early 1944 |
+
+Their game values (from the scale):
+
+| | P-47D | F6F-3 | P-51B |
+|---|---|---|---|
+| Top speed (u/s) | 278 | 244 | 283 |
+| Best climb (u/s) | 17.5 | 18.4 | 22.9 |
+| Stall (u/s) | 64 | 55 | 57 |
+| Turn rate at best turn speed | 76°/s | 84°/s | 76°/s |
+| Tank at full throttle | 960 s | 1,600 s | 747 s |
+
+- **Guns as four entries** (the owner's rule, #250), the hangar counting the barrels: the P-47D's
+  eight as four pairs (1,600 rounds/min and 534 rounds a pair) at ±7.07 and ±7.85 u; the F6F-3's inner
+  pairs (1,600 and 800) at ±6.17 u and outer guns (800 and 400) at ±6.88 u; the P-51B's one an entry
+  at ±5.22 (350 rounds) and ±5.67 u (280 rounds). The places are the reference drawings' gun ports.
+- **Hit size 1.0 and fighter HP** for all three (owner, X1: engine 40, each wing 40, fuselage 60,
+  tail 30), though the area rule would give the P-47D 1.17 and the F6F-3 1.15. The Mustang's belly
+  radiator counts against the fuselage, as now (X8).
+- **The models,** at exactly 1.3 ft per u: the P-47D 31.4 × 27.8 u and the F6F-3 32.9 × 25.8 u (wings
+  spread), each two sprite cells wide; the P-51B 28.5 × 24.8 u in a fighter's cell. The game's red
+  spinners (C8).
+- **The paint**, picked from the paint pictures (owner, 2026-12-07, `out/agents/plane/paint-<id>.png`).
+  No national insignia; the game's red spinners.
+  - **The colours:** the Army pair in the US Army set, olive drab {81, 76, 64} over neutral grey
+    {112, 120, 127} (the P-47D grey below the wing root's underside, the P-51B low on its sides and
+    the whole radiator scoop); the F6F-3 Sea Blue as researched {58, 64, 72} on top, Intermediate
+    Blue {100, 112, 129} on the sides and the fin, Insignia White {236, 232, 224} underneath.
+  - **P-47D, looks (a) and (b) together:** the US's white ID bands (24 in round the cowl and its
+    chin; 1.2 u across the fin, centred 32 in below its top, and across each tailplane, centred 33 in
+    in from its tip), and the invasion stripes of June 1944, five 18 in bands, white, black {34, 34,
+    32}, white, black, white, round the rear fuselage and its spine (y -7.95 to -2.18) and round each
+    wing (x 2.30 to 8.07, est.).
+  - **F6F-3, look (a):** the white ID bands (24 in round the cowl from its lip; 1.2 u across the fin,
+    centred 26 in below its top, and across each tailplane, centred 33 in from its tip).
+  - **P-51B, look (b), with the framed canopy:** the ETO's white bands of January to April 1944: 12 in
+    round the nose behind the spinner, 15 in round each inner wing (centred at x 7.0, est.) and across
+    each tailplane, 12 in across the fin. The Malcolm hood was pictured and not picked.
+
+### The US fighters of 1943-45, the second batch (#247)
+
+The owner approved them on 2026-12-07 (the phase 4 approval sheet, and the picks K1, K2, H3 and D1);
+each plane's research, sources and decisions are in `design/planes/<id>.md`. In the
+US line and the hangar since #247 (steps 11 and 12).
+
+| | Vought F4U-1D Corsair (`f4u1d`) | North American P-51D Mustang (`p51d`) |
+|---|---|---|
+| Nation, role | US Navy fighter, flown from the land base, wings spread | US fighter, the D-15/-20 of late 1944 |
+| In service | 1944 | 1944 |
+| Top speed | 409 mph at 19,900 ft, combat power, with the centre-section pylons it was built with (K2) | 437 mph at 24,500 ft |
+| Climb | 3,370 ft/min at sea level, combat power | 3,600 ft/min, its best, at 4,800 ft |
+| Stall | 87.5 mph, measured, with its flaps | 93 mph, measured, with its flaps and the gear down (D1) |
+| Full circle (real) | 19 s (est.) | 21 s (est.) |
+| Endurance | 5.4 h (est., 980 mi at 182 mph) | 3.6 h (est., 1,000 mi at 275 mph) |
+| Ceiling (service) | 39,300 ft, normal power (H3) | 41,600 ft |
+| Guns | 6 × .50 in the outer wings, 400 rounds each, 800 rounds/min | 6 × .50 in the wings, 400 rounds inboard and 270 for the others, 800 rounds/min |
+| Bombs | none as built (an upgrade) | none (an upgrade) |
+| Dive brakes | **its lowered main wheels, holding 325 mph** (K1, A&AEE's braked dive) | none |
+| Flaps | from the factory (with the fitting rework, #280) | the same |
+| Armour | an upgrade (every plane buys its armour) | the same |
+| Colours | Glossy Sea Blue overall, no marks | natural metal, an olive drab anti-glare panel, the June 1944 invasion stripes |
+
+Their game values (from the scale):
+
+| | F4U-1D | P-51D |
+|---|---|---|
+| Top speed (u/s) | 262 | 280 |
+| Best climb (u/s) | 21.4 | 22.9 |
+| Stall (u/s) | 56 | 60 |
+| Turn rate at best turn speed | 84°/s | 76°/s |
+| Tank at full throttle | 1,440 s | 960 s |
+| Dive brakes hold (u/s) | 208 | none |
+
+- **Guns as four entries** (#250), the hangar counting six barrels: the F4U-1D's inner pairs (1,600
+  rounds/min, 800 rounds) at ±6.5 u and outer guns (800, 400) at ±7.16 u; the P-51D's inboard guns
+  alone (800, 400) at ±5.19 u and each wing's centre and outboard guns as a pair (1,600, 540) at ±5.89
+  u. The places are the reference drawings' gun ports.
+- **Hit size 1.0 and fighter HP** for both (X1); the Mustang's belly radiator counts against the
+  fuselage (X8).
+- **The Corsair's dive brakes** are only its `dive_brake_mph` (325), which the flight rules already
+  read for the Ju 87D: no other code.
+- **The models,** at exactly 1.3 ft per u: the F4U-1D 31.5 × 25.6 u (wings spread), two sprite cells
+  wide, its inverted gull wing falling 22 degrees to the crank at 4.7 u out, the lowest point, and the
+  -1D's raised frameless hood; the P-51D 28.5 × 24.8 u in a fighter's cell, with its bubble canopy,
+  dorsal fin fillet and kinked wing root. The game's red spinners.
+- **The paint**, picked from the paint pictures (owner, 2026-12-07, `out/agents/plane/paint-f4u1d.png`,
+  `paint-p51d.png`; the unpicked looks are kept in `out/agents/plane/unpicked-looks-us.cpp`). No
+  national insignia; the game's red spinners.
+  - **F4U-1D, plain, in Glossy Sea Blue overall** (row 3): the estimate {30, 42, 62}, between the
+    measured FS 15042 chip and a paint maker's match, on every surface. No marks: the Navy had no
+    recognition marks in 1944 but the insignia. Its capped centre-section pylons are kept. (The
+    model's scheme is one parameter of `corsair_build`, so the tri-colour, pictured and not picked,
+    stays easy to restore.)
+  - **P-51D, look (b2), the invasion stripes of June 1944, on natural metal:** natural metal
+    {182, 186, 192} (`kSilver`), the US Army olive drab {81, 76, 64} on top of the cowling from the
+    windscreen forward, down to z 0.55; five 18 in (1.154 u) stripes, white {236, 236, 232}, black
+    {34, 34, 32} (the P-47D's, one black for the game; the pictures had {32, 32, 32}), white, black,
+    white, round the rear fuselage and the radiator scoop from y -1.80 back to -7.57 (behind the
+    wing: the order's spacing doesn't fit the Mustang) and round each wing, top and bottom, from x
+    2.30 to 8.07 (est.).
 
 ### Damage (`flight.md`, Damage, per plane)
 
@@ -731,6 +1035,9 @@ figures are the doc's too; in the other rows they are this file's list (Sources,
 | Messerschmitt Bf 109F-4 (`bf109f4`) | **38,060** (11,600 m) | 11,800 m (38,710 ft) [2]; 11,000 m (36,090 ft) [5]; 37,000 ft (the F-2) [6] | `planes/bf109f4.md` [1] (Messerschmitt, flown, 1941), [4] |
 | Focke-Wulf Fw 190A-3 (`fw190a3`) | **34,450** (10,500 m) | 32,800 ft de-rated, to 500 ft/min, a stricter mark [4]; 35,000 ft de-rated, 36,500 ft at full rating (est.) [5]; 34,775 ft [9]; 10,600 m (34,780 ft) [12] | `planes/fw190a3.md` [1] (Focke-Wulf, 1942) |
 | Junkers Ju 87D (`ju87d`) | **24,000** (7,300 m) | 7,320 m (24,020 ft) [4][5]; 7,000 m (22,970 ft) [6] (a game's figure) | `planes/ju87d.md` [1] |
+| Messerschmitt Bf 109G-6 (`bf109g6`) | **36,700** (11,200 m), approved 2026-12-07 | 11,500 m with MW 50 [2]; 11,130 m (G-6 trop) [6]; 12,000 m (the G-6/AS) [1][2][12] | `planes/bf109g6.md` [1] (GL/C-E 2, 1944) |
+| Focke-Wulf Fw 190A-8 (`fw190a8`) | **33,800** (10.3 km), approved 2026-12-07 | 9.95 km (32,640 ft) at 4,300 kg, 10.6 km (34,780 ft) at the raised boost [3]; 10,350 m [11] | `planes/fw190a8.md` [2] (RLM, 1944) |
+| Focke-Wulf Fw 190F-8 (`fw190f8`) | **32,800** (10,000 m), approved 2026-12-07 | 10,600 m (34,780 ft) [7]; 10,360 m (34,000 ft) [10]; 6,250 m with the full bomb load [9] | `planes/fw190f8.md` [8] (the F-3's practical ceiling) |
 | Hawker Fury I (`fury1`) | **28,000** | 29,200 ft in a trial [D] | `planes/fury1.md` [B][C][G] |
 | Gloster Gauntlet II (`gauntlet2`) | **33,500** | 33,497 ft [3]; 10,200 m [6] | `planes/gauntlet2.md` [1][2][4] |
 | Gloster Gladiator I (`gladiator1`) | **32,800** | 33,000 ft [3][5] | `planes/gladiator1.md` [1][2][4] |
@@ -739,6 +1046,15 @@ figures are the doc's too; in the other rows they are this file's list (Sources,
 | Bristol Beaufighter IF (`beaufighter1`) | **28,900** | 26,500 ft [3][8]; 9,382 m (30,780 ft) [5] | `planes/beaufighter1.md` [6][7] |
 | Hawker Hurricane IIc (`hurricane2c`) | **35,600**, at maximum weight (7,640 lb, nearest the RAE's 7,560 lb the game's speed and climb are from) | 35,900 ft at mean weight (7,290 lb) [1]; 36,000 ft [4] | `planes/hurricane2c.md` [1] (the Air Ministry data sheet) |
 | Supermarine Spitfire Vb (`spitfire5b`) | **37,500** (est. by A&AEE on W3134, the trial the game's figures are from) | 35,000 ft [2]; 37,000 ft [9] | `planes/spitfire5b.md` [3a] |
+| Hawker Typhoon Ib (`typhoon1b`) | **32,200** (A&AEE's estimate on R.7700, approved 2026-12-07) | 33,000 ft at maximum weight [3]; 34,500 ft at the combat rating [2]; 31,800 ft [6] | `planes/typhoon1b.md` [1] |
+| Supermarine Spitfire IX (`spitfire9`) | **43,400** (BF274 at the combat rating, approved 2026-12-07, S2) | 42,100 ft at the normal climb rating [1]; 43,000 ft [2][3] | `planes/spitfire9.md` [1] |
+| de Havilland Mosquito FB.VI (`mosquito6`) | **33,000** (approved 2026-12-07, Q1) | 29,800 ft estimated on HJ679 with drop tanks [1]; 33,300 ft [11] | `planes/mosquito6.md` [14] |
+| Hawker Tempest V (`tempest5`) | **34,000** (A&AEE on JN731, approved 2026-12-07, H4) | 35,000 ft at maximum weight, 36,000 ft at mean [4]; 36,500 ft [1] | `planes/tempest5.md` [3] |
+| Republic P-47D (`p47d`) | **40,500** (the D-10 at 13,234 lb; owner, 2026-12-07) | 41,300 ft absolute [5]; 39,000 ft (a D-6 without water) [6]; 35,000-36,000 ft [9]; 42,000 ft [10] | `planes/p47d.md` [5] |
+| Grumman F6F-3 (`f6f3`) | **37,000** (No. 40164, overload, military power; owner, 2026-12-07) | 37,800-38,900 ft lighter [4]; 38,800 ft (the -10W) [1]; 34,400-35,500 ft (Grumman est.) [2] | `planes/f6f3.md` [3] |
+| North American P-51B (`p51b`) | **42,000** (Wright Field; owner, 2026-12-07) | 42,600 ft absolute [2]; 42,800 ft at combat rating [8]; 40,500 ft (the V-1650-7) [4] | `planes/p51b.md` [2][3] |
+| Vought F4U-1D (`f4u1d`) | **39,300** (BuAer, normal power, 12,175 lb; owner, H3) | 40,000 ft combat and 39,800 military power [2]; 37,100 ft (Vought est.) [3]; 37,000 ft [14] | `planes/f4u1d.md` [2] |
+| North American P-51D (`p51d`) | **41,600** (Wright Field, D-15-NA 44-15342; owner, 2026-12-07) | 41,900 ft [1][2]; 41,500 ft at mean weight [5]; 40,500 ft [14] | `planes/p51d.md` [6] |
 | Keystone B-6A (`b6a`) | **14,100** | none found | [23], [24] |
 | Martin B-10B (`b10b`) | **24,200** | none found | [5] (from Swanborough and Bowers), [6] (HistoryOfWar) |
 | Dornier Do 23G (`do23g`) | **13,800** (4,200 m) | none found | [25] (from Green; Donald), [26] |

@@ -161,7 +161,7 @@ What assumes three steps today, and changes:
    Gladiator I, Hurricane I, Spitfire I), the Heyford and the Blenheim I so that UK waves have
    raids from the start, and UK flak and bombs.
 3. **Fighters 1940-42** for all three nations (#246, built 2026-12-05; its spec below).
-4. **Fighters 1943-45**.
+4. **Fighters 1943-45** (#247; its spec below).
 5. **Bombers**, the rest of the six a nation.
 
 Each fighter and bomber is built by the two-dispatch `wof-plane` flow (research and a reference
@@ -214,6 +214,36 @@ Settled with the owner on 2026-12-04 (four rounds), after the UK arrived (#253).
 - **Twins you fly** (P-38F, Bf 110C, Beaufighter): one engine out halves the power, as on the
   bombers; the panel shows both engines' tach and oil needles.
 - **Not in this:** sound, the 1943-45 fighters (#247), the bombers (#248), naval missions.
+
+## Phase 4: the fighters of 1943-45
+
+Settled with the owner on 2026-12-05 (three rounds), after phase 3 merged (#256). Issue #247.
+
+- **The planes (13):** US P-47D, F6F-3 (Navy), P-51B, F4U-1D (Navy), P-51D; Germany Bf 109G-6,
+  Fw 190F-8 (attack), Fw 190A-8, Fw 190D-9; UK Typhoon Ib (attack), Spitfire IX, Mosquito FB.VI
+  (twin), Tempest V (the table's steps 8-12, 9-12 and 9-12). Every line becomes 12 long and every
+  nation's plane screen shows its 1943-45 page. The Typhoon Ib and Spitfire IX are 1942 planes, so
+  they join the UK's 1940-42 page. Variants may move with the research.
+- **Approvals as phase 3's:** all thirteen researched and drawn first, one approval page, then the
+  models in parallel batches by nation.
+- **Rockets later** (owner, 2026-12-05): they get their own issue (#260), designed after this
+  phase. These planes get guns and bombs only for now; their research records each one's real
+  rocket fit.
+- **Paint:** pictures of each plane with the **1940-42 ID marks**, with **its own period's real
+  marks** (researched: e.g. the Reich Defence bands, invasion stripes, the RAF's Sky band and
+  spinner, the Typhoon's underwing stripes), and **plain**; the owner picks per batch. Never
+  national insignia.
+- **Enemy attack planes** (owner, 2026-12-05): the Fw 190F-8 and Typhoon Ib make base runs like the
+  Ju 87D, **each at its own researched attack height** (`flight.md`, Enemy attack planes), set at
+  the approval.
+- **The ceiling** rises to 65,000 ft for every plane, each plane's climb fading at its real ceiling
+  (#259, built first in its own PR). Each new plane's service ceiling is researched, and the
+  approval page carries every plane's ceiling pick.
+- **Enemy pace:** stays every 3 waves; the last step first comes at wave 34.
+- **As phase 3:** Navy planes fly from the land base; the Mosquito uses the two-engine rules, with
+  a hit size by area set at approval; dive brakes on any plane that had them; guns past four as
+  entries with barrels; a 30 mm calibre only if a standard fit or an upgrade needs it.
+- **Not in this:** rockets (#260), the bombers (#248), sound (#210), naval missions, jets.
 
 ## Acceptance
 

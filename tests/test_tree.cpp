@@ -232,7 +232,15 @@ TEST_CASE("Each fit changes what it says, on every fighter") {
                 const PlaneRules armour = fit(FitPart::Armour, 1);
                 CHECK(armour.damage.wound_damage ==
                       doctest::Approx(stock.damage.wound_damage * 2.0f));
-                const bool sealed = id == PlaneId::P36A || id == PlaneId::P40B;
+                // The kits that sealed the tanks: the P-36A's and P-40B's, and every 1943-45
+                // fighter's real kit but the Spitfire IX's (#247).
+                bool sealed = id == PlaneId::P36A || id == PlaneId::P40B;
+                for (const PlaneId kit :
+                     {PlaneId::Bf109G6, PlaneId::Fw190A8, PlaneId::Fw190F8, PlaneId::Fw190D9,
+                      PlaneId::Typhoon1b, PlaneId::Mosquito6, PlaneId::Tempest5, PlaneId::P47D,
+                      PlaneId::F6F3, PlaneId::P51B, PlaneId::F4U1D, PlaneId::P51D}) {
+                    sealed = sealed || id == kit;
+                }
                 CHECK(armour.damage.leak_tank_s ==
                       doctest::Approx(stock.damage.leak_tank_s * (sealed ? 2.0f : 1.0f)));
             }

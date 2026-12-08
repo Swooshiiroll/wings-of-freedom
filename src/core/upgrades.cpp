@@ -12,16 +12,18 @@ namespace wof {
 namespace {
 
 // Each fighter's armour step until its researched ladder comes (design/aircraft_tree.md): its
-// name, and whether it was a real fit (else a field mod).
+// name, whether it was a real fit (else a field mod), and whether it sealed the tanks, so it halves
+// a leak too.
 struct ArmourFit {
     PlaneId plane;
     const char* name;
     bool real;
+    bool sealed = false;
 };
-constexpr std::array<ArmourFit, 23> kArmour{{
+constexpr std::array<ArmourFit, 36> kArmour{{
     {PlaneId::P12E, "SEAT ARMOUR PLATE", false},
     {PlaneId::P26A, "SEAT ARMOUR PLATE", false},
-    {PlaneId::P36A, "ARMOUR, SEALED TANK", true},
+    {PlaneId::P36A, "ARMOUR, SEALED TANK", true, true}, // owner, 2026-12-04
     {PlaneId::Ar65E, "SEAT ARMOUR PLATE", false},
     {PlaneId::He51B, "SEAT ARMOUR PLATE", false},
     {PlaneId::Bf109B, "SEAT ARMOUR PLATE", false},
@@ -35,13 +37,30 @@ constexpr std::array<ArmourFit, 23> kArmour{{
     {PlaneId::Fw190A3, "EXTRA ARMOUR (A-3/U3)", true},
     {PlaneId::Bf110C, "CREW ARMOUR (C-4)", true},
     {PlaneId::Ju87D, "EXTRA ARMOUR (D-3)", true},
-    {PlaneId::P40B, "SEALED TANKS (P-40C)", true},
-    {PlaneId::P40E, "ARMOUR, SEALED TANKS", true}, // from the factory (C6)
-    {PlaneId::F4F4, "ARMOUR, SEALED TANKS", true}, // from the factory (C6)
-    {PlaneId::P38F, "ARMOUR, SEALED TANKS", true}, // from the factory (C6)
+    {PlaneId::P40B, "SEALED TANKS (P-40C)", true, true}, // owner, 2026-12-04
+    // From the factory (C6), with sealed tanks (owner, 2026-12-05).
+    {PlaneId::P40E, "ARMOUR, SEALED TANKS", true, true},
+    {PlaneId::F4F4, "ARMOUR, SEALED TANKS", true, true},
+    {PlaneId::P38F, "ARMOUR, SEALED TANKS", true, true},
     {PlaneId::Beaufighter1, "SEAT ARMOUR PLATE", false},
     {PlaneId::Hurricane2c, "350 LB ARMOUR (MK IV)", true},
     {PlaneId::Spitfire5b, "UNDER-SEAT ARMOUR (VC)", true},
+    // The fighters of 1943-45 (#247): none has factory armour in the game (owner, 2026-12-07), so
+    // its real factory kit (its ladder's ARMOUR 0; the Fw 190A-8's ARMOUR 1) is the step to buy,
+    // sealing the tanks where the kit did.
+    {PlaneId::Bf109G6, "ARMOUR, SEALED TANK", true, true},
+    {PlaneId::Fw190A8, "PILOT AND COWL ARMOUR", true, true},
+    {PlaneId::Fw190F8, "ARMOUR, SEALED TANKS", true, true},
+    {PlaneId::Fw190D9, "ARMOUR, SEALED TANKS", true, true},
+    {PlaneId::Typhoon1b, "ARMOUR, SEALED TANKS", true, true},
+    {PlaneId::Spitfire9, "PILOT ARMOUR PLATES", true}, // no sealed tanks
+    {PlaneId::Mosquito6, "ARMOUR, SEALED TANKS", true, true},
+    {PlaneId::Tempest5, "ARMOUR, SEALED TANKS", true, true},
+    {PlaneId::P47D, "ARMOUR, SEALED TANKS", true, true},
+    {PlaneId::F6F3, "ARMOUR, SEALED TANKS", true, true},
+    {PlaneId::P51B, "ARMOUR, SEALED TANKS", true, true},
+    {PlaneId::F4U1D, "ARMOUR, SEALED TANKS", true, true},
+    {PlaneId::P51D, "ARMOUR, SEALED TANKS", true, true},
 }};
 
 [[nodiscard]] const ArmourFit* armour_fit(PlaneId plane) noexcept {
@@ -72,7 +91,13 @@ bool factory_flaps(PlaneId plane) noexcept {
            // The US fighters of 1940-42 (#246).
            plane == PlaneId::P40B || plane == PlaneId::P40E || plane == PlaneId::F4F4 ||
            plane == PlaneId::P38F || plane == PlaneId::Beaufighter1 ||
-           plane == PlaneId::Hurricane2c || plane == PlaneId::Spitfire5b;
+           plane == PlaneId::Hurricane2c || plane == PlaneId::Spitfire5b ||
+           // The fighters of 1943-45 (#247): their approved stall figures count their flaps.
+           plane == PlaneId::Bf109G6 || plane == PlaneId::Fw190A8 || plane == PlaneId::Fw190F8 ||
+           plane == PlaneId::Fw190D9 || plane == PlaneId::Typhoon1b ||
+           plane == PlaneId::Spitfire9 || plane == PlaneId::Mosquito6 ||
+           plane == PlaneId::Tempest5 || plane == PlaneId::P47D || plane == PlaneId::F6F3 ||
+           plane == PlaneId::P51B || plane == PlaneId::F4U1D || plane == PlaneId::P51D;
 }
 
 bool factory_armour(PlaneId plane) noexcept {
@@ -265,8 +290,10 @@ void armour_effect(PlaneId plane, DamageParams& d, const UpgradeParams& up) noex
     // A wound takes more hitting.
     d.wound_damage /= std::max(0.1f, up.armour_pilot);
     // Sealed tanks halve a leak too (the P-36A's and P-40B's, owner 2026-12-04; the factory armour
-    // of the P-40E, F4F-4 and P-38F came with them, owner 2026-12-05).
-    if (plane == PlaneId::P36A || plane == PlaneId::P40B || factory_armour(plane)) {
+    // of the P-40E, F4F-4 and P-38F came with them, owner 2026-12-05; the real kits of 1943-45 that
+    // sealed them, #247).
+    if (const ArmourFit* a = armour_fit(plane);
+        (a != nullptr && a->sealed) || factory_armour(plane)) {
         d.leak_tank_s /= std::max(0.1f, up.sealed_leak);
     }
 }

@@ -15,7 +15,12 @@ my %id = (
     'Bf 109B' => 'Bf109B', 'Bf 109E-3' => 'Bf109E3', 'Bf 110C' => 'Bf110C', 'Bf 109F-4' => 'Bf109F4',
     'Fw 190A-3' => 'Fw190A3', 'Ju 87D' => 'Ju87D', 'Fury I' => 'Fury1', 'Gauntlet II' => 'Gauntlet2',
     'Gladiator I' => 'Gladiator1', 'Hurricane I' => 'Hurricane1', 'Spitfire I' => 'Spitfire1',
-    'Beaufighter I' => 'Beaufighter1', 'Hurricane IIc' => 'Hurricane2c', 'Spitfire Vb' => 'Spitfire5b');
+    'Beaufighter I' => 'Beaufighter1', 'Hurricane IIc' => 'Hurricane2c', 'Spitfire Vb' => 'Spitfire5b',
+    # The fighters of 1943-45 (#247).
+    'Bf 109G-6' => 'Bf109G6', 'Fw 190A-8' => 'Fw190A8', 'Fw 190F-8' => 'Fw190F8',
+    'Fw 190D-9' => 'Fw190D9', 'Typhoon Ib' => 'Typhoon1b', 'Spitfire IX' => 'Spitfire9',
+    'Mosquito FB.VI' => 'Mosquito6', 'Tempest V' => 'Tempest5', 'P-47D' => 'P47D', 'F6F-3' => 'F6F3',
+    'P-51B' => 'P51B', 'F4U-1D' => 'F4U1D', 'P-51D' => 'P51D');
 # The fitting screen's parts (core/fitting.cpp, kPartRows).
 my %part = ('ENGINE' => 0, 'GUNS' => 1, 'FUEL' => 2, 'ARMOUR' => 3, 'BOMBS' => 4, 'WING FLAPS' => 5,
     'AMMUNITION' => 6, 'BOMB SIGHT' => 7, 'FIRE SUPPRESSION' => 8, 'REAR GUNNER' => 9);

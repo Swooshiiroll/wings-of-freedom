@@ -88,7 +88,7 @@ TEST_CASE("An old tuning file's stand-in keys are reported, and the rest still l
 
 TEST_CASE("The file says its format; files from before real planes are format 1") {
     const std::string text = to_tuning(Tuning{});
-    CHECK(text.find("format = 37\n") != std::string::npos);
+    CHECK(text.find("format = 38\n") != std::string::npos);
     // The fits' prices by their gain (#267).
     CHECK(text.find("price.gain_engine = 0.1\n") != std::string::npos);
     CHECK(text.find("price.gain_bombs_lb = 500\n") != std::string::npos);

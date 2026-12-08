@@ -96,9 +96,8 @@ struct AiParams {
     float escort_break_u = 600.0f;    // escorts fight you within this of their bombers
     float escort_return_u = 1200.0f;  // and go back to them beyond this
     float attack_break_u = 350.0f;    // an attack plane breaks off its run for a player or escort
-                                      // this close (or when hit)
-    float attack_height_u = 200.0f;   // and flies its run at this height: 10,000 ft, the Ju 87's
-                                      // approach before its dive (design/planes/ju87d.md)
+                                      // this close (or when hit); it flies its run at its own
+                                      // height (PlaneType::attack_ft, #247)
     float attack_climb_floor = 0.85f; // a climb on its run eases off nearing this share of its
     float attack_climb_ease = 0.15f;  // run speed, over this share above it
 

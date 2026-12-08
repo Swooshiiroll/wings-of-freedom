@@ -629,16 +629,18 @@ The enemy nation's real guns (`planes.md`; owner, 2026-11-27).
 
 ### Enemy attack planes
 
-The Ju 87D, and any later plane marked as an attack plane (`PlaneType::attacker`; owner,
-2026-12-05, #246). It comes as one of a wave's fighters, from the same sides and in the same
-count, taking one of the 6 places.
+The Ju 87D, the Fw 190F-8 and the Typhoon Ib, and any later plane marked as an attack plane
+(`PlaneType::attacker`; owner, 2026-12-05, #246 and #247). It comes as one of a wave's fighters,
+from the same sides and in the same count, taking one of the 6 places.
 
 - **It makes for your base**, as a raiding bomber does: straight for the middle of the south edge,
   at the speed it came in at (80% of its top speed), evading what it could run into as every enemy
   does (#227). Its rear gunner fires as any enemy's (Fighters, above).
-- **At its real bombing height** (owner, 2026-12-05): it climbs or dives on the way to its run
-  height, **10,000 ft** (200 u, `ai.attack_height_u`), the height Ju 87s came in at before their
-  dive, not where they released (`planes/ju87d.md`, Approach height). Alfred Price, from three
+- **At its real attack height** (owner, 2026-12-05): it climbs or dives on the way to its run
+  height. **Each attack plane has its own** (`PlaneType::attack_ft`, researched in its
+  `planes/<id>.md`; #247; the Fw 190F-8's 6,000 ft and the Typhoon Ib's 8,000 ft, owner F1 and Y1). The
+  Ju 87D's is **10,000 ft** (200 u; it was `ai.attack_height_u` until #247), the height Ju 87s came
+  in at before their dive, not where they released (`planes/ju87d.md`, Approach height). Alfred Price, from three
   Stuka pilots' accounts: "On the way to the target these aircraft typically flew at altitudes
   around 3,000 metres (about 10,000 feet)", then an 80° dive of about 15 s to a release about
   700 m above the ground (*Air Power Review* vol. 3 no. 4). Other figures: 12,000 ft (Ju 87Bs in
@@ -759,7 +761,8 @@ count, taking one of the 6 places.
   (#202).
 - `--plane ID` (p12e, p26a, p36a, p40b, p40e, f4f4, p38f, ar65, he51b, bf109b, bf109e3, bf110c,
   bf109f4, fw190a3, ju87d, fury1, gauntlet2, gladiator1, hurricane1, spitfire1, beaufighter1,
-  hurricane2c, spitfire5b) flies it at once, without the hangar;
+  hurricane2c, spitfire5b, p47d, f6f3, p51b, f4u1d, p51d, bf109g6, fw190a8, fw190f8, fw190d9,
+  typhoon1b, spitfire9, mosquito6, tempest5) flies it at once, without the hangar;
   `--nation us|de|uk` sets the nation.
 - `--fits LIST`, `--points N`, `--unlock-all`: see `aircraft_tree.md`. Nothing is saved.
 - **`tuning.txt` format:** the file starts with `format = 9`. A file of an older format is renamed
