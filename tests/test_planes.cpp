@@ -242,47 +242,51 @@ float climb_seconds(const PlaneRules& pr) {
 TEST_CASE(
     "Each plane climbs to its own real service ceiling, the picks in design/planes.md (#259)") {
     const Rules rules;
-    for (const auto& [id, feet] : std::initializer_list<std::pair<PlaneId, float>>{
-             {PlaneId::P12E, 26300.0f},
-             {PlaneId::P26A, 27400.0f},
-             {PlaneId::P36A, 32700.0f},
-             {PlaneId::P40B, 32400.0f},
-             {PlaneId::P40E, 30000.0f},
-             {PlaneId::F4F4, 34000.0f},
-             {PlaneId::P38F, 39000.0f},
-             {PlaneId::Ar65E, 24935.0f},
-             {PlaneId::He51B, 25300.0f},
-             {PlaneId::Bf109B, 26575.0f},
-             {PlaneId::Bf109E3, 34100.0f},
-             {PlaneId::Bf110C, 32810.0f},
-             {PlaneId::Bf109F4, 38060.0f},
-             {PlaneId::Fw190A3, 34450.0f},
-             {PlaneId::Ju87D, 24000.0f},
-             {PlaneId::Fury1, 28000.0f},
-             {PlaneId::Gauntlet2, 33500.0f},
-             {PlaneId::Gladiator1, 32800.0f},
-             {PlaneId::Hurricane1, 33500.0f},
-             {PlaneId::Spitfire1, 34700.0f},
-             {PlaneId::Beaufighter1, 28900.0f},
-             {PlaneId::Hurricane2c, 35600.0f},
-             {PlaneId::Spitfire5b, 37500.0f},
-             {PlaneId::B6A, 14100.0f},
-             {PlaneId::B10B, 24200.0f},
-             {PlaneId::Do23G, 13800.0f},
-             {PlaneId::He111B2, 22965.0f},
-             {PlaneId::Heyford, 21000.0f},
-             {PlaneId::Blenheim1, 27280.0f},
-             {PlaneId::F22A, 65000.0f},
-             // Germany's fighters of 1943-45, batch 1 (#247, owner 2026-12-07).
-             {PlaneId::Bf109G6, 36700.0f},
-             {PlaneId::Fw190A8, 33800.0f},
-             {PlaneId::Fw190F8, 32800.0f},
-             {PlaneId::Fw190D9, 36400.0f},
-             // The UK's fighters of 1942-43, batch 1 (#247).
-             {PlaneId::Typhoon1b, 32200.0f},
-             {PlaneId::Spitfire9, 43400.0f},
-             {PlaneId::Mosquito6, 33000.0f},
-             {PlaneId::Tempest5, 34000.0f}}) {
+    for (const auto& [id, feet] :
+         std::initializer_list<std::pair<PlaneId, float>>{{PlaneId::P12E, 26300.0f},
+                                                          {PlaneId::P26A, 27400.0f},
+                                                          {PlaneId::P36A, 32700.0f},
+                                                          {PlaneId::P40B, 32400.0f},
+                                                          {PlaneId::P40E, 30000.0f},
+                                                          {PlaneId::F4F4, 34000.0f},
+                                                          {PlaneId::P38F, 39000.0f},
+                                                          {PlaneId::Ar65E, 24935.0f},
+                                                          {PlaneId::He51B, 25300.0f},
+                                                          {PlaneId::Bf109B, 26575.0f},
+                                                          {PlaneId::Bf109E3, 34100.0f},
+                                                          {PlaneId::Bf110C, 32810.0f},
+                                                          {PlaneId::Bf109F4, 38060.0f},
+                                                          {PlaneId::Fw190A3, 34450.0f},
+                                                          {PlaneId::Ju87D, 24000.0f},
+                                                          {PlaneId::Fury1, 28000.0f},
+                                                          {PlaneId::Gauntlet2, 33500.0f},
+                                                          {PlaneId::Gladiator1, 32800.0f},
+                                                          {PlaneId::Hurricane1, 33500.0f},
+                                                          {PlaneId::Spitfire1, 34700.0f},
+                                                          {PlaneId::Beaufighter1, 28900.0f},
+                                                          {PlaneId::Hurricane2c, 35600.0f},
+                                                          {PlaneId::Spitfire5b, 37500.0f},
+                                                          {PlaneId::B6A, 14100.0f},
+                                                          {PlaneId::B10B, 24200.0f},
+                                                          {PlaneId::Do23G, 13800.0f},
+                                                          {PlaneId::He111B2, 22965.0f},
+                                                          {PlaneId::Heyford, 21000.0f},
+                                                          {PlaneId::Blenheim1, 27280.0f},
+                                                          {PlaneId::F22A, 65000.0f},
+                                                          // The US fighters of 1943-45 (#247).
+                                                          {PlaneId::P47D, 40500.0f},
+                                                          {PlaneId::F6F3, 37000.0f},
+                                                          {PlaneId::P51B, 42000.0f},
+                                                          {PlaneId::F4U1D, 39300.0f},
+                                                          {PlaneId::P51D, 41600.0f},
+                                                          {PlaneId::Bf109G6, 36700.0f},
+                                                          {PlaneId::Fw190A8, 33800.0f},
+                                                          {PlaneId::Fw190F8, 32800.0f},
+                                                          {PlaneId::Fw190D9, 36400.0f},
+                                                          {PlaneId::Typhoon1b, 32200.0f},
+                                                          {PlaneId::Spitfire9, 43400.0f},
+                                                          {PlaneId::Mosquito6, 33000.0f},
+                                                          {PlaneId::Tempest5, 34000.0f}}) {
         const std::string key(plane_type(id).id);
         CAPTURE(key);
         CHECK(plane_type(id).ceiling_ft == doctest::Approx(feet));
@@ -314,7 +318,9 @@ TEST_CASE("Climbing 30,000 ft takes about two minutes in a fighter, longer in a 
           // Germany's of 1943-45, batch 1 (#247), the Fw 190F-8 among them.
           PlaneId::Bf109G6, PlaneId::Fw190A8, PlaneId::Fw190F8, PlaneId::Fw190D9,
           // The UK's fighters of 1942-43, batch 1 (#247).
-          PlaneId::Typhoon1b, PlaneId::Spitfire9, PlaneId::Mosquito6, PlaneId::Tempest5}) {
+          PlaneId::Typhoon1b, PlaneId::Spitfire9, PlaneId::Mosquito6, PlaneId::Tempest5,
+          // The US fighters of 1943-45 (#247).
+          PlaneId::P47D, PlaneId::F6F3, PlaneId::P51B, PlaneId::F4U1D, PlaneId::P51D}) {
         const float s = climb_seconds(rules.planes[static_cast<std::size_t>(id)]);
         CAPTURE(static_cast<int>(id));
         CAPTURE(s);
@@ -353,7 +359,10 @@ TEST_CASE("Stalled with no power, every plane falls, picks up speed and recovers
           PlaneId::Spitfire5b, PlaneId::Bf109G6, PlaneId::Fw190A8, PlaneId::Fw190F8,
           PlaneId::Fw190D9,
           // The UK's fighters of 1942-43, batch 1 (#247).
-          PlaneId::Typhoon1b, PlaneId::Spitfire9, PlaneId::Mosquito6, PlaneId::Tempest5}) {
+          PlaneId::Typhoon1b, PlaneId::Spitfire9, PlaneId::Mosquito6, PlaneId::Tempest5,
+          PlaneId::Spitfire5b,
+          // The US fighters of 1943-45 (#247).
+          PlaneId::P47D, PlaneId::F6F3, PlaneId::P51B, PlaneId::F4U1D, PlaneId::P51D}) {
         for (const bool dead : {true, false}) { // engine off, or throttled right back
             CAPTURE(static_cast<int>(id));
             CAPTURE(dead);
@@ -886,6 +895,259 @@ TEST_CASE("The Beaufighter I, Hurricane IIc and Spitfire Vb carry the owner's ap
         const FlightParams& f = rules.planes[static_cast<std::size_t>(id)].flight;
         CHECK(f.max_level_u_s == doctest::Approx(top).epsilon(0.005));
         CHECK(f.tank_s == doctest::Approx(tank).epsilon(0.005));
+    }
+}
+
+TEST_CASE("The P-47D, F6F-3 and P-51B carry the owner's approved figures (#247)") {
+    struct Approved {
+        PlaneId id;
+        const char* key;
+        const char* name;
+        const char* short_name;
+        ModelId model;
+        float top_mph;
+        float climb_fpm;
+        float stall_mph;
+        float turn_s;
+        float endurance_h;
+        float ceiling_ft;
+        std::array<GunSpec, 4> guns;
+        int fifties; // the hangar's count of .50s
+    };
+    constexpr auto kFixed = Mount::Fixed;
+    constexpr auto kHeavy = Calibre::Heavy;
+    // design/planes/<id>.md, owner 2026-12-07: the P-47D-10/-11 at war emergency power with 267
+    // rounds a gun (T1-T3); the F6F-3 at full load (N1); the P-51B-1/-5 (M1). Each a fighter's
+    // hit size and HP (X1); the guns' places from the reference drawings.
+    for (const Approved& a : {Approved{PlaneId::P47D,
+                                       "p47d",
+                                       "Republic P-47D Thunderbolt",
+                                       "P-47D",
+                                       ModelId::P47,
+                                       433.0f,
+                                       2750.0f,
+                                       100.0f,
+                                       21.0f,
+                                       3.6f,
+                                       40500.0f,
+                                       {{{kHeavy, 1600.0f, 534, -7.07f, kFixed, 2},
+                                         {kHeavy, 1600.0f, 534, 7.07f, kFixed, 2},
+                                         {kHeavy, 1600.0f, 534, -7.85f, kFixed, 2},
+                                         {kHeavy, 1600.0f, 534, 7.85f, kFixed, 2}}},
+                                       8},
+                              Approved{PlaneId::F6F3,
+                                       "f6f3",
+                                       "Grumman F6F-3 Hellcat",
+                                       "F6F-3",
+                                       ModelId::Hellcat,
+                                       380.0f,
+                                       2900.0f,
+                                       86.0f,
+                                       19.0f,
+                                       6.0f,
+                                       37000.0f,
+                                       {{{kHeavy, 1600.0f, 800, -6.17f, kFixed, 2},
+                                         {kHeavy, 1600.0f, 800, 6.17f, kFixed, 2},
+                                         {kHeavy, 800.0f, 400, -6.88f, kFixed, 1},
+                                         {kHeavy, 800.0f, 400, 6.88f, kFixed, 1}}},
+                                       6},
+                              Approved{PlaneId::P51B,
+                                       "p51b",
+                                       "North American P-51B Mustang",
+                                       "P-51B",
+                                       ModelId::P51B,
+                                       441.0f,
+                                       3600.0f,
+                                       89.0f,
+                                       21.0f,
+                                       2.8f,
+                                       42000.0f,
+                                       {{{kHeavy, 800.0f, 350, -5.22f, kFixed, 1},
+                                         {kHeavy, 800.0f, 350, 5.22f, kFixed, 1},
+                                         {kHeavy, 800.0f, 280, -5.67f, kFixed, 1},
+                                         {kHeavy, 800.0f, 280, 5.67f, kFixed, 1}}},
+                                       4}}) {
+        const PlaneType& t = plane_type(a.id);
+        CAPTURE(a.key);
+        PlaneId found = PlaneId::P26A;
+        CHECK(find_plane(a.key, found));
+        CHECK(found == a.id);
+        CHECK(std::string(t.name) == a.name);
+        CHECK(std::string(model_name(a.id)) == a.short_name);
+        CHECK(t.nation == Nation::US);
+        CHECK(t.role == Role::Fighter);
+        CHECK(t.model == a.model);
+        CHECK(t.year == 1943);
+        CHECK(t.top_mph == doctest::Approx(a.top_mph));
+        CHECK(t.climb_fpm == doctest::Approx(a.climb_fpm));
+        CHECK(t.stall_mph == doctest::Approx(a.stall_mph)); // with their factory flaps
+        CHECK(t.turn_s == doctest::Approx(a.turn_s));
+        CHECK(t.endurance_h == doctest::Approx(a.endurance_h));
+        CHECK(t.ceiling_ft == doctest::Approx(a.ceiling_ft));
+        CHECK(t.pitch_rate_deg_s == doctest::Approx(60.0f));
+        CHECK(t.engines == 1);
+        CHECK(t.size == doctest::Approx(1.0f));
+        CHECK(t.engine_hp == doctest::Approx(40.0f));
+        CHECK(t.wing_hp == doctest::Approx(40.0f));
+        CHECK(t.fuselage_hp == doctest::Approx(60.0f));
+        CHECK(t.tail_hp == doctest::Approx(30.0f));
+        CHECK(t.bombs == 0);                              // bombs are their upgrade
+        CHECK(t.dive_brake_mph == doctest::Approx(0.0f)); // none of them had any
+        CHECK_FALSE(t.attacker);
+        CHECK_FALSE(t.jet);
+        CHECK_FALSE(t.secret);
+        CHECK(t.panel == PanelKind::PreWar);
+        REQUIRE(t.gun_count == 4);
+        for (int g = 0; g < t.gun_count; ++g) {
+            CAPTURE(g);
+            CHECK(t.guns[static_cast<std::size_t>(g)] == a.guns[static_cast<std::size_t>(g)]);
+        }
+        // In the air: every round, no bombs, one engine, no gunners; the hangar counts every
+        // barrel; its game values from the scale.
+        const Rules rules;
+        const Body b = new_plane(rules, a.id, 0.0f, 0.0f, 0.0f);
+        const PlaneRules& pr = plane_of(rules, b);
+        CHECK(pilot_guns(pr) == std::array<int, kCalibres>{0, a.fifties});
+        int rounds = 0;
+        for (const GunSpec& g : a.guns) {
+            rounds += g.rounds;
+        }
+        CHECK(rounds_left(b, pr, Calibre::Heavy) == rounds);
+        CHECK(b.loadout.bombs == 0);
+        CHECK(b.damage.engines == 1);
+        CHECK(pr.damage.gunners == 0);
+        CHECK(pr.flight.max_level_u_s == doctest::Approx(a.top_mph * 0.641f).epsilon(0.01));
+        CHECK(pr.flight.turn_rate_deg_s ==
+              doctest::Approx(360.0f / a.turn_s * 4.44f).epsilon(0.01));
+        CHECK(pr.flight.ceiling_u == doctest::Approx(a.ceiling_ft / 50.0f));
+    }
+    // The design's game values: the P-47D 278 u/s and a 960 s tank, the F6F-3 244 u/s and 1,600
+    // s, the P-51B 283 u/s and 747 s.
+    const Rules rules;
+    for (const auto& [id, top, tank] :
+         {std::tuple{PlaneId::P47D, 277.6f, 960.0f}, std::tuple{PlaneId::F6F3, 243.6f, 1600.0f},
+          std::tuple{PlaneId::P51B, 282.7f, 746.7f}}) {
+        const FlightParams& f = rules.planes[static_cast<std::size_t>(id)].flight;
+        CHECK(f.max_level_u_s == doctest::Approx(top).epsilon(0.005));
+        CHECK(f.tank_s == doctest::Approx(tank).epsilon(0.005));
+    }
+}
+
+TEST_CASE("The F4U-1D and P-51D carry the owner's approved figures (#247)") {
+    struct Approved {
+        PlaneId id;
+        const char* key;
+        const char* name;
+        const char* short_name;
+        ModelId model;
+        float top_mph;
+        float climb_fpm;
+        float stall_mph;
+        float turn_s;
+        float endurance_h;
+        float ceiling_ft;
+        float dive_brake_mph;
+        std::array<GunSpec, 4> guns;
+        float top_u_s;
+        float tank_s;
+    };
+    constexpr auto kFixed = Mount::Fixed;
+    constexpr auto kHeavy = Calibre::Heavy;
+    // design/planes/<id>.md, owner 2026-12-07: the F4U-1D at combat power with its pylons (K2),
+    // its ceiling at normal power (H3), its lowered wheels as dive brakes at 325 mph (K1); the
+    // P-51D-15/-20 with its measured flaps-down stall (D1). Each a fighter's hit size and HP (X1).
+    for (const Approved& a : {Approved{PlaneId::F4U1D,
+                                       "f4u1d",
+                                       "Vought F4U-1D Corsair",
+                                       "F4U-1D",
+                                       ModelId::Corsair,
+                                       409.0f,
+                                       3370.0f,
+                                       87.5f,
+                                       19.0f,
+                                       5.4f,
+                                       39300.0f,
+                                       325.0f,
+                                       {{{kHeavy, 1600.0f, 800, -6.5f, kFixed, 2},
+                                         {kHeavy, 1600.0f, 800, 6.5f, kFixed, 2},
+                                         {kHeavy, 800.0f, 400, -7.16f, kFixed, 1},
+                                         {kHeavy, 800.0f, 400, 7.16f, kFixed, 1}}},
+                                       262.2f,
+                                       1440.0f},
+                              Approved{PlaneId::P51D,
+                                       "p51d",
+                                       "North American P-51D Mustang",
+                                       "P-51D",
+                                       ModelId::P51D,
+                                       437.0f,
+                                       3600.0f,
+                                       93.0f,
+                                       21.0f,
+                                       3.6f,
+                                       41600.0f,
+                                       0.0f,
+                                       {{{kHeavy, 800.0f, 400, -5.19f, kFixed, 1},
+                                         {kHeavy, 800.0f, 400, 5.19f, kFixed, 1},
+                                         {kHeavy, 1600.0f, 540, -5.89f, kFixed, 2},
+                                         {kHeavy, 1600.0f, 540, 5.89f, kFixed, 2}}},
+                                       280.1f,
+                                       960.0f}}) {
+        const PlaneType& t = plane_type(a.id);
+        CAPTURE(a.key);
+        PlaneId found = PlaneId::P26A;
+        CHECK(find_plane(a.key, found));
+        CHECK(found == a.id);
+        CHECK(std::string(t.name) == a.name);
+        CHECK(std::string(model_name(a.id)) == a.short_name);
+        CHECK(t.nation == Nation::US);
+        CHECK(t.role == Role::Fighter);
+        CHECK(t.model == a.model);
+        CHECK(t.year == 1944);
+        CHECK(t.top_mph == doctest::Approx(a.top_mph));
+        CHECK(t.climb_fpm == doctest::Approx(a.climb_fpm));
+        CHECK(t.stall_mph == doctest::Approx(a.stall_mph)); // with their factory flaps
+        CHECK(t.turn_s == doctest::Approx(a.turn_s));
+        CHECK(t.endurance_h == doctest::Approx(a.endurance_h));
+        CHECK(t.ceiling_ft == doctest::Approx(a.ceiling_ft));
+        CHECK(t.dive_brake_mph == doctest::Approx(a.dive_brake_mph));
+        CHECK(t.pitch_rate_deg_s == doctest::Approx(60.0f));
+        CHECK(t.engines == 1);
+        CHECK(t.size == doctest::Approx(1.0f));
+        CHECK(t.engine_hp == doctest::Approx(40.0f));
+        CHECK(t.wing_hp == doctest::Approx(40.0f));
+        CHECK(t.fuselage_hp == doctest::Approx(60.0f));
+        CHECK(t.tail_hp == doctest::Approx(30.0f));
+        CHECK(t.bombs == 0); // none as built: bombs are their upgrade
+        CHECK_FALSE(t.attacker);
+        CHECK_FALSE(t.jet);
+        CHECK_FALSE(t.secret);
+        CHECK(t.panel == PanelKind::PreWar);
+        CHECK(t.gunner_arc_deg == doctest::Approx(0.0f)); // no rear gunner
+        REQUIRE(t.gun_count == 4);
+        for (int g = 0; g < t.gun_count; ++g) {
+            CAPTURE(g);
+            CHECK(t.guns[static_cast<std::size_t>(g)] == a.guns[static_cast<std::size_t>(g)]);
+        }
+        // In the air: every round, no bombs, one engine, no gunners; the hangar counts six .50s;
+        // its game values from the scale, and the Corsair's braked dive.
+        const Rules rules;
+        const Body b = new_plane(rules, a.id, 0.0f, 0.0f, 0.0f);
+        const PlaneRules& pr = plane_of(rules, b);
+        CHECK(pilot_guns(pr) == std::array<int, kCalibres>{0, 6});
+        int rounds = 0;
+        for (const GunSpec& g : a.guns) {
+            rounds += g.rounds;
+        }
+        CHECK(rounds_left(b, pr, Calibre::Heavy) == rounds);
+        CHECK(b.loadout.bombs == 0);
+        CHECK(b.damage.engines == 1);
+        CHECK(pr.damage.gunners == 0);
+        CHECK(pr.flight.max_level_u_s == doctest::Approx(a.top_u_s).epsilon(0.005));
+        CHECK(pr.flight.tank_s == doctest::Approx(a.tank_s).epsilon(0.005));
+        CHECK(pr.flight.turn_rate_deg_s ==
+              doctest::Approx(360.0f / a.turn_s * 4.44f).epsilon(0.01));
+        CHECK(pr.flight.ceiling_u == doctest::Approx(a.ceiling_ft / 50.0f));
+        CHECK(pr.flight.dive_brake_u_s == doctest::Approx(a.dive_brake_mph * 0.641f));
     }
 }
 

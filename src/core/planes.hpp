@@ -107,9 +107,16 @@ enum class ModelId : std::uint8_t {
     Spitfire9,
     Mosquito,
     // The UK's fighters of 1943-45, batch 2 (#247).
-    Tempest5
+    Tempest5,
+    // The US fighters of 1943-45, the first batch (#247).
+    P47,
+    Hellcat,
+    P51B,
+    // The second batch (#247): the F4U-1D and the P-51D.
+    Corsair,
+    P51D
 };
-inline constexpr int kModels = 38;
+inline constexpr int kModels = 43;
 
 // The planes in the roster, in order (Body::type).
 enum class PlaneId : std::uint8_t {
@@ -163,9 +170,16 @@ enum class PlaneId : std::uint8_t {
     Spitfire9,
     Mosquito6,
     // The UK's fighters of 1943-45, batch 2 (#247): the Tempest V.
-    Tempest5
+    Tempest5,
+    // The US fighters of 1943-45, the first batch (#247): the P-47D, F6F-3 and P-51B.
+    P47D,
+    F6F3,
+    P51B,
+    // The second batch (#247): the F4U-1D and the P-51D.
+    F4U1D,
+    P51D
 };
-inline constexpr int kPlaneTypes = 38;
+inline constexpr int kPlaneTypes = 43;
 
 // One real aircraft: its real stats, and how it's armed, built and drawn.
 struct PlaneType {

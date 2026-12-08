@@ -1201,6 +1201,176 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      1.0f,
      0.0f,
      34000.0f}, // its service ceiling, ft (A&AEE, JN731, H4)
+    // The US fighters of 1943-45, the first batch (#247, design/planes/<id>.md, owner 2026-12-07):
+    // each a fighter's hit size and HP (X1).
+    // Republic P-47D Thunderbolt, US fighter, 1943, the D-10/-11 of late 1943 with water injection
+    // from the factory, at war emergency power (T1, T2): eight .50s in the wings as four pairs,
+    // each
+    // twice one gun's 800 rounds a minute and 267 rounds (T3); no bombs.
+    {"p47d",
+     "Republic P-47D Thunderbolt",
+     Nation::US,
+     Role::Fighter,
+     1943,
+     433.0f,
+     2750.0f,
+     100.0f, // est.: the measured 112 mph clean less the game's 11% for its factory flaps
+     21.0f,  // est.
+     3.6f,   // est.: 835 mi on internal fuel at long-range cruise
+     60.0f,
+     1,
+     {{{Calibre::Heavy, 1600.0f, 534, -7.07f, Mount::Fixed, 2},
+       {Calibre::Heavy, 1600.0f, 534, 7.07f, Mount::Fixed, 2},
+       {Calibre::Heavy, 1600.0f, 534, -7.85f, Mount::Fixed, 2},
+       {Calibre::Heavy, 1600.0f, 534, 7.85f, Mount::Fixed, 2}}},
+     4,
+     0.0f,
+     0,
+     40.0f,
+     40.0f,
+     60.0f,
+     30.0f,
+     ModelId::P47,
+     0.0f,
+     1.0f,
+     0.0f,
+     40500.0f}, // its service ceiling, ft (the D-10 at 13,234 lb)
+    // Grumman F6F-3 Hellcat, US Navy fighter, 1943, flown from the land base like every fighter
+    // until naval missions, at the overload fighter weight (N1): six .50s in the outer wings, 400
+    // rounds each at 800 a minute, as each wing's inner pair and its outer gun; no bombs.
+    {"f6f3",
+     "Grumman F6F-3 Hellcat",
+     Nation::US,
+     Role::Fighter,
+     1943,
+     380.0f,
+     2900.0f,
+     86.0f, // measured, power off, with its factory flaps, at 12,243 lb
+     19.0f, // est.
+     6.0f,  // est.: 955 mi at 160 mph (BuAer)
+     60.0f,
+     1,
+     {{{Calibre::Heavy, 1600.0f, 800, -6.17f, Mount::Fixed, 2},
+       {Calibre::Heavy, 1600.0f, 800, 6.17f, Mount::Fixed, 2},
+       {Calibre::Heavy, 800.0f, 400, -6.88f, Mount::Fixed, 1},
+       {Calibre::Heavy, 800.0f, 400, 6.88f, Mount::Fixed, 1}}},
+     4,
+     0.0f,
+     0,
+     40.0f,
+     40.0f,
+     60.0f,
+     30.0f,
+     ModelId::Hellcat,
+     0.0f,
+     1.0f,
+     0.0f,
+     37000.0f}, // its service ceiling, ft (No. 40164, overload, military power)
+    // North American P-51B Mustang, US fighter, 1943, the P-51B-1/-5 of winter 1943-44 (V-1650-3):
+    // four .50s in the wings, one an entry, 800 rounds a minute each, 350 rounds inboard and 280
+    // outboard; no bombs.
+    {"p51b",
+     "North American P-51B Mustang",
+     Nation::US,
+     Role::Fighter,
+     1943,
+     441.0f,
+     3600.0f,
+     89.0f, // est.: NACA's measured lift for the same wing, with its factory flaps
+     21.0f, // est.
+     2.8f,  // est.: 750 mi in 2.8 h at maximum cruise power
+     60.0f,
+     1,
+     {{{Calibre::Heavy, 800.0f, 350, -5.22f, Mount::Fixed, 1},
+       {Calibre::Heavy, 800.0f, 350, 5.22f, Mount::Fixed, 1},
+       {Calibre::Heavy, 800.0f, 280, -5.67f, Mount::Fixed, 1},
+       {Calibre::Heavy, 800.0f, 280, 5.67f, Mount::Fixed, 1}}},
+     4,
+     0.0f,
+     0,
+     40.0f,
+     40.0f,
+     60.0f,
+     30.0f,
+     ModelId::P51B,
+     0.0f,
+     1.0f,
+     0.0f,
+     42000.0f}, // its service ceiling, ft (Wright Field)
+    // The second batch (#247, design/planes/<id>.md, owner 2026-12-07): a fighter's hit size and HP
+    // (X1).
+    // Vought F4U-1D Corsair, US Navy fighter, 1944, flown from the land base like every fighter
+    // until naval missions, at combat power with the centre-section pylons it was built with (K2):
+    // six .50s in the outer wings, 400 rounds each at 800 a minute, as each wing's inner pair and
+    // its outer gun; no bombs as built. Its lowered main wheels were its dive brakes (K1).
+    {"f4u1d",
+     "Vought F4U-1D Corsair",
+     Nation::US,
+     Role::Fighter,
+     1944,
+     409.0f,
+     3370.0f,
+     87.5f, // measured, power off, with its factory flaps, at 12,175 lb
+     19.0f, // est.
+     5.4f,  // est.: 980 mi at 182 mph (BuAer)
+     60.0f,
+     1,
+     {{{Calibre::Heavy, 1600.0f, 800, -6.5f, Mount::Fixed, 2},
+       {Calibre::Heavy, 1600.0f, 800, 6.5f, Mount::Fixed, 2},
+       {Calibre::Heavy, 800.0f, 400, -7.16f, Mount::Fixed, 1},
+       {Calibre::Heavy, 800.0f, 400, 7.16f, Mount::Fixed, 1}}},
+     4,
+     0.0f,
+     0,
+     40.0f,
+     40.0f,
+     60.0f,
+     30.0f,
+     ModelId::Corsair,
+     0.0f,
+     1.0f,
+     0.0f,
+     39300.0f, // its service ceiling, ft (BuAer, normal power, 12,175 lb; H3)
+     false,
+     false,
+     PanelKind::PreWar,
+     325.0f, // the speed its wheels-down dive held (A&AEE, Corsair I; K1)
+     0.0f,
+     90.0f,
+     0.0f,
+     false},
+    // North American P-51D Mustang, US fighter, 1944, the D-15/-20 of late 1944 with the dorsal fin
+    // fillet: six .50s in the wings, 800 rounds a minute each, as each inboard gun alone with its
+    // 400
+    // rounds and each wing's centre and outboard guns as a pair with 270 rounds a gun; no bombs.
+    {"p51d",
+     "North American P-51D Mustang",
+     Nation::US,
+     Role::Fighter,
+     1944,
+     437.0f,
+     3600.0f,
+     93.0f, // measured, with its factory flaps and the gear down, at 9,200 lb (D1)
+     21.0f, // est.
+     3.6f,  // est.: 1,000 mi at 275 mph
+     60.0f,
+     1,
+     {{{Calibre::Heavy, 800.0f, 400, -5.19f, Mount::Fixed, 1},
+       {Calibre::Heavy, 800.0f, 400, 5.19f, Mount::Fixed, 1},
+       {Calibre::Heavy, 1600.0f, 540, -5.89f, Mount::Fixed, 2},
+       {Calibre::Heavy, 1600.0f, 540, 5.89f, Mount::Fixed, 2}}},
+     4,
+     0.0f,
+     0,
+     40.0f,
+     40.0f,
+     60.0f,
+     30.0f,
+     ModelId::P51D,
+     0.0f,
+     1.0f,
+     0.0f,
+     41600.0f}, // its service ceiling, ft (Wright Field, D-15-NA 44-15342)
 }};
 
 // The lines (design/aircraft_roster.md), in order of the year each plane entered service.
@@ -1294,14 +1464,16 @@ std::string_view model_name(PlaneId id) noexcept {
     // Nicknames the short name leaves off (#246): "P-40E", not "P-40E Warhawk".
     for (const std::string_view nickname :
          {std::string_view{" Warhawk"}, std::string_view{" Wildcat"},
-          std::string_view{" Lightning"}}) {
+          std::string_view{" Lightning"}, std::string_view{" Thunderbolt"},
+          std::string_view{" Hellcat"}, std::string_view{" Mustang"},
+          std::string_view{" Corsair"}}) {
         if (name.ends_with(nickname)) {
             name.remove_suffix(nickname.size());
         }
     }
     for (const std::string_view maker :
          {std::string_view{"Handley Page "}, std::string_view{"Lockheed Martin "},
-          std::string_view{"de Havilland "}}) {
+          std::string_view{"de Havilland "}, std::string_view{"North American "}}) {
         if (name.starts_with(maker)) {
             return name.substr(maker.size());
         }

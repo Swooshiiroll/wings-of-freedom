@@ -16,7 +16,10 @@ others live here.
     temporarily, bake each look and compose the sheet. They were written against the code of
     their day, so treat them as a description, not as something to re-run blind.
   - `unpicked-looks-*.cpp` holds the code of looks that were built and then removed, verbatim.
-    These files exist from phase 4 on.
+    These files exist from phase 4 on: `unpicked-looks-us.cpp`, `unpicked-looks-batch1.cpp` and
+    `unpicked-looks-d9.cpp` (Germany), and `unpicked-looks-uk.cpp`.
+  - `paint-p51b-malcolm.png` shows the P-51B's looks with the Malcolm hood. It was re-made on
+    the final model.
 - **What's lost:** phase 3's US, UK and Bf 110C / Ju 87D pictures. Their worktrees were removed
   after #256 merged. The looks are described below from the #246 record.
 
@@ -38,8 +41,8 @@ Pictured three ways:
 | P-47D | (a) white nose band 24 in + fin and tailplane bands 1.2 u (also its real 1943 ETO marks); (b) June 1944 invasion stripes, five × 18 in round the rear fuselage and each wing; (a)+(b) together; (c) plain olive drab over grey | **(a)+(b)** |
 | F6F-3 | (a) white nose, fin and tailplane bands, in two Sea Blue shades: as researched {58, 64, 72} and bluer {50, 62, 86}; (b)/(c) plain, in both shades (no period ID marks) | **(a), Sea Blue as researched** |
 | P-51B | (a) the 1940-42 bands; (b) ETO white bands of Jan-Apr 1944: 12 in nose band, 15 in inner-wing and tailplane bands, 12 in fin band; (c) plain. Each with the framed canopy and with the field-fitted Malcolm hood | **(b), framed canopy** |
-| F4U-1D | in progress | |
-| P-51D | in progress | |
+| F4U-1D | (a) white bands on Glossy Sea Blue (est. {30, 42, 62}); (a) on the tri-colour (Sea Blue, Intermediate Blue, Insignia White); plain Glossy Sea Blue, the estimate and the measured chip {0, 45, 48}; plain tri-colour. The Navy had no recognition marks in 1944, so (b) is each plain scheme | **plain Glossy Sea Blue, the estimate {30, 42, 62}** (the owner first said the tri-colour, then changed it), factory pylons kept |
+| P-51D | natural metal with an olive drab anti-glare panel: (a) the bands in white, and in black (reportedly worn by natural-metal Mustangs in early 1944); (b1) autumn 1944, stripes on the lower rear fuselage only; (b2) June 1944, stripes round the rear fuselage and the wings; (b3) July-August 1944, the lower fuselage and under the wings; (c) plain, and plain with the wings painted silver | **(b2)** |
 
 ### Germany
 | Plane | Looks pictured | Picked |

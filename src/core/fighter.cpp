@@ -4502,6 +4502,821 @@ std::vector<Block> tempest5_model() {
     return m;
 }
 
+namespace {
+
+// The Navy's tri-colour of 1943 (design/planes/f6f3.md, Colours): screen estimates of Sea Blue
+// (FS 35042, the two matches' mean), Intermediate Blue (FS 35164) and the slightly warm Insignia
+// White (FS 37875). No national insignia.
+constexpr Rgb8 kNavySeaBlue{58, 64, 72};
+constexpr Rgb8 kNavyIntermediateBlue{100, 112, 129};
+constexpr Rgb8 kNavyInsigniaWhite{236, 232, 224};
+
+// A body taper in three colours, the Navy's tri-colour: `top` above the upper cut (hi0 at y0, hi1
+// at y1), `mid` between it and the lower cut `lo`, and `under` below that. The highest band is the
+// outline (as two_colour's upper block); where a section's top is under the upper cut, `mid` runs
+// to the top there instead.
+void three_colour(std::vector<Block>& m, float y0, Section s0, float hi0, float y1, Section s1,
+                  float hi1, float lo, Rgb8 top, Rgb8 mid, Rgb8 under, Part part) {
+    const float l0 = std::clamp(lo, s0.bottom, s0.top);
+    const float l1 = std::clamp(lo, s1.bottom, s1.top);
+    const float h0 = std::clamp(hi0, l0, s0.top);
+    const float h1 = std::clamp(hi1, l1, s1.top);
+    const bool banded = h0 < s0.top || h1 < s1.top;
+    if (banded) {
+        m.push_back(section_taper(y0, {s0.half, h0, s0.top}, y1, {s1.half, h1, s1.top}, top, part));
+        m.push_back(paint(section_taper(y0, {s0.half, l0, h0}, y1, {s1.half, l1, h1}, mid, part)));
+    } else {
+        m.push_back(section_taper(y0, {s0.half, l0, s0.top}, y1, {s1.half, l1, s1.top}, mid, part));
+    }
+    if (l0 > s0.bottom || l1 > s1.bottom) {
+        m.push_back(paint(section_taper(y0, {s0.half, s0.bottom, l0}, y1, {s1.half, s1.bottom, l1},
+                                        under, part)));
+    }
+}
+
+// The invasion stripes of June 1944 (design/planes/p47d.md, Colours): five bands, white, black,
+// white, black, white, each 18 in; the black an estimate (design/planes/p51b.md).
+constexpr Rgb8 kUsStripeBlack{34, 34, 32};
+constexpr std::array<Rgb8, 5> kInvasionStripes{kIdWhite, kUsStripeBlack, kIdWhite, kUsStripeBlack,
+                                               kIdWhite};
+constexpr float kStripeU = 1.154f; // 18 in
+
+// A band of `colour` round a body from y0 back to y1, over its sections there: paint.
+Block ring_of(float y0, Section s0, float y1, Section s1, Rgb8 colour, Part part) {
+    const auto out = [](Section s) {
+        return Section{s.half + kBandProud, s.bottom - kBandBelow, s.top + kBandProud};
+    };
+    return paint(section_taper(y0, out(s0), y1, out(s1), colour, part));
+}
+
+// A chordwise band of `colour` from x0 to x1 out across a wing whose stations are `wing`, over its
+// top and round its underside (below its coat), split at the stations: paint, with the wing.
+template <std::size_t N>
+void wing_band(std::vector<Block>& m, float side, const std::array<WingStation, N>& wing, float x0,
+               float x1, Rgb8 colour) {
+    for (std::size_t i = 0; i + 1 < N; ++i) {
+        const WingStation& a = wing[i];
+        const WingStation& b = wing[i + 1];
+        const float lo = std::max(x0, a.x);
+        const float hi = std::min(x1, b.x);
+        if (hi <= lo) {
+            continue;
+        }
+        const WingStation p = station_between(a, b, (lo - a.x) / (b.x - a.x));
+        const WingStation q = station_between(a, b, (hi - a.x) / (b.x - a.x));
+        for (const bool top : {true, false}) {
+            const auto at = [top](const WingStation& s, bool front) {
+                const float z = top ? s.top : s.bottom - kBandBelow;
+                return PlanPoint{s.x, front ? s.front : s.back, z, z + kCoat};
+            };
+            m.push_back(
+                paint(plan_block(side, {{at(p, false), at(q, false), at(q, true), at(p, true)}},
+                                 colour, wing_part(side))));
+        }
+    }
+}
+
+} // namespace
+
+// The Republic P-47D Thunderbolt (design/planes/p47d.md), the razorback D-10/-11 of late 1943,
+// from its reference drawing at 1.3 ft per u: the R-2800's big round cowling with the deep chin of
+// the oil cooler and intercooler intakes under it, a deep fuselage, the framed sliding hood and the
+// razorback spine behind it falling to the fin, the elliptical wing with its four .50s a side
+// staggered in the leading edge, the elliptical tailplane, and the rounded fin with the rudder's
+// foot under the tail. Olive drab over neutral grey, the grey below the wing root's underside on
+// the fuselage and the chin; the US's white ID bands round the nose and across the fin and
+// tailplane, and the invasion stripes of June 1944 round the rear fuselage and the wings (owner,
+// 2026-12-07), no national insignia; the game's red spinner. 31.4 u across, 27.8 u long, 8.1 u from
+// the belly to the fin top.
+std::vector<Block> p47d_model() {
+    std::vector<Block> m;
+    constexpr Rgb8 kTop = kOliveDrab41;
+    constexpr Rgb8 kUnder = kNeutralGrey43;
+    constexpr float kCut = -1.6f; // grey below the wing root's underside
+    // The spinner, the cowling back to the firewall (the cowl flaps in it), the dark engine in the
+    // cowl's opening, and the chin under it, grey below the cut.
+    m.push_back(taper_y(12.23f, 0.36f, -0.38f, 0.38f, 13.88f, 0.08f, -0.08f, 0.08f, kSpinnerColour,
+                        Part::Engine));
+    constexpr Section kCowlBack{1.66f, -1.0f, 1.97f};
+    constexpr Section kCowlFront{1.45f, -1.0f, 1.3f};
+    m.push_back(section_taper(8.24f, kCowlBack, 12.23f, kCowlFront, kTop, Part::Engine));
+    m.push_back(paint(box(-1.1f, 1.1f, 12.23f, 12.27f, -0.9f, 1.15f, kDark, Part::Engine)));
+    two_colour(m, 0.0f, 8.24f, {1.22f, -2.73f, -1.0f}, kCut, 12.15f, {1.0f, -2.1f, -1.0f}, kCut,
+               kTop, kUnder, Part::Engine);
+    // The fuselage ahead of the windscreen and under the canopy; the rear body, the tail cone and
+    // the tail's end under the rudder, the grey rising aft along them.
+    constexpr Section kFwd{1.68f, -2.84f, 2.05f};
+    constexpr Section kMidBack{1.58f, -2.5f, 1.77f};
+    constexpr Section kRearBack{1.15f, -1.63f, 1.2f};
+    constexpr Section kConeBack{0.33f, -0.44f, 1.0f};
+    two_colour(m, 0.0f, 4.49f, kFwd, kCut, 8.24f, {1.66f, -2.73f, 1.97f}, kCut, kTop, kUnder,
+               Part::Fuselage);
+    two_colour(m, 0.0f, -0.6f, kMidBack, kCut, 4.49f, {1.68f, -2.84f, 1.77f}, kCut, kTop, kUnder,
+               Part::Fuselage);
+    two_colour(m, 0.0f, -6.3f, kRearBack, -0.95f, -0.6f, {1.57f, -2.5f, 1.77f}, kCut, kTop, kUnder,
+               Part::Tail);
+    two_colour(m, 0.0f, -12.0f, kConeBack, -0.2f, -6.3f, kRearBack, -0.95f, kTop, kUnder,
+               Part::Tail);
+    m.push_back(taper_y(-13.85f, 0.06f, 0.3f, 1.0f, -12.0f, 0.33f, -0.44f, 1.0f, kTop, Part::Tail));
+    // The razorback spine from the hood to the fin.
+    m.push_back(taper_y(-8.96f, 0.22f, 1.0f, 1.26f, -0.6f, 0.6f, 1.6f, 2.63f, kTop, Part::Tail));
+    // The windscreen, the sliding hood (its sides leaning in to the roof) and the pilot's head.
+    m.push_back(bevel(3.41f, 0.82f, 0.42f, 1.77f, 2.8f, 4.49f, 0.6f, 0.5f, 1.77f, 2.05f, kGlass,
+                      Part::Cockpit));
+    m.push_back(bevel(0.85f, 0.82f, 0.4f, 1.77f, 2.84f, 3.41f, 0.82f, 0.42f, 1.77f, 2.84f, kGlass,
+                      Part::Cockpit));
+    m.push_back(bevel(-0.6f, 0.7f, 0.35f, 1.77f, 2.63f, 0.85f, 0.82f, 0.4f, 1.77f, 2.79f, kGlass,
+                      Part::Cockpit));
+    m.push_back(box(-0.3f, 0.3f, 1.3f, 2.2f, 1.77f, 2.7f, kLeather, Part::Cockpit));
+    // The fin in steps to its round top (each step overlapping the one under it, so on its own it
+    // shows at every heading), its leading edge sloping back from the spine.
+    for (const auto& yz :
+         {std::array<std::array<float, 2>, 4>{
+              {{-13.88f, 0.9f}, {-8.96f, 1.15f}, {-10.25f, 3.35f}, {-13.47f, 3.35f}}},
+          std::array<std::array<float, 2>, 4>{
+              {{-13.47f, 3.25f}, {-10.19f, 3.25f}, {-10.96f, 4.48f}, {-12.95f, 4.48f}}},
+          std::array<std::array<float, 2>, 4>{
+              {{-13.03f, 4.3f}, {-10.84f, 4.3f}, {-11.68f, 5.14f}, {-12.5f, 5.26f}}}}) {
+        m.push_back(profile(0.18f, yz, kTop, Part::Tail));
+    }
+    // The wing: inner, middle and outer panels and the elliptical tip in two, thinning and rising
+    // with the dihedral, grey underneath. Its top rises about 4 deg and its underside about 7. The
+    // middle panel is in two, so the tear a badly worn wing shows from 0.62 of its span
+    // (core/raster.cpp, measured from each block's rearmost edge) starts at its trailing edge.
+    constexpr std::array<WingStation, 7> kWing{{{1.2f, 0.18f, 7.25f, -1.75f, -0.82f},
+                                                {7.0f, 0.66f, 6.97f, -1.04f, -0.38f},
+                                                {9.5f, 1.215f, 6.835f, -0.72f, -0.21f},
+                                                {12.0f, 1.77f, 6.7f, -0.4f, -0.04f},
+                                                {14.6f, 3.2f, 6.43f, -0.06f, 0.13f},
+                                                {15.25f, 3.85f, 6.08f, 0.0f, 0.14f},
+                                                {15.68f, 4.7f, 5.4f, 0.04f, 0.14f}}};
+    // The elliptical tailplane, inner, outer and tip, 12 in above the thrust line.
+    constexpr WingStation kTailRoot{0.3f, -13.31f, -9.05f, 0.63f, 0.91f};
+    constexpr WingStation kTailJoint{3.2f, -13.31f, -9.97f, 0.63f, 0.91f};
+    constexpr WingStation kTailOut{3.2f, -13.31f, -9.97f, 0.67f, 0.87f};
+    constexpr WingStation kTailEnd{5.6f, -12.68f, -10.88f, 0.67f, 0.87f};
+    // The tip a little thicker than the real one, so seen edge on it still shows.
+    constexpr WingStation kTipRoot{5.2f, -12.79f, -10.73f, 0.66f, 0.88f};
+    constexpr WingStation kTip{6.12f, -12.2f, -11.6f, 0.66f, 0.88f};
+    for (const float side : {-1.0f, 1.0f}) {
+        for (std::size_t i = 0; i + 1 < kWing.size(); ++i) {
+            plated_panel(m, side, kWing[i], kWing[i + 1], kTop, kUnder, wing_part(side));
+        }
+        plated_panel(m, side, kTailRoot, kTailJoint, kTop, kUnder, Part::Tail);
+        plated_panel(m, side, kTailOut, kTailEnd, kTop, kUnder, Part::Tail);
+        plated_panel(m, side, kTipRoot, kTip, kTop, kUnder, Part::Tail);
+        // The four .50s' barrels, staggered out of the leading edge: paint, with the wing.
+        for (const auto& [x, y] :
+             {std::array<float, 2>{6.86f, 8.1f}, std::array<float, 2>{7.28f, 7.75f},
+              std::array<float, 2>{7.65f, 7.33f}, std::array<float, 2>{8.06f, 7.05f}}) {
+            m.push_back(paint(side_box(side, x - 0.06f, x + 0.06f, 6.8f, y, -0.74f, -0.62f, kDark,
+                                       wing_part(side))));
+        }
+        // The white band fore and aft across each tailplane, 1.2 u wide, centred 33 in in from
+        // its tip.
+        band_across(m, side, kTailOut, kTailEnd, 3.44f, 4.64f);
+    }
+    // The US's white ID marks (owner, 2026-12-07, look a+b): the 24 in nose band round the cowl
+    // and its chin; the 1.2 u band across the fin and rudder, centred 32 in below the fin top, in
+    // two pieces to follow the fin's steps.
+    m.push_back(band_round(10.69f, section_at(8.24f, kCowlBack, 12.23f, kCowlFront, 10.69f), 12.25f,
+                           kCowlFront, Part::Engine));
+    constexpr Section kChinBack{1.22f, -2.73f, -1.0f};
+    constexpr Section kChinFront{1.0f, -2.1f, -1.0f};
+    m.push_back(band_round(10.69f, section_at(8.24f, kChinBack, 12.15f, kChinFront, 10.69f), 12.17f,
+                           kChinFront, Part::Engine));
+    for (const auto& yz :
+         {std::array<std::array<float, 2>, 4>{
+              {{-13.594f, 2.61f}, {-9.816f, 2.61f}, {-10.25f, 3.35f}, {-13.47f, 3.35f}}},
+          std::array<std::array<float, 2>, 4>{
+              {{-13.45f, 3.35f}, {-10.253f, 3.35f}, {-10.541f, 3.81f}, {-13.233f, 3.81f}}}}) {
+        m.push_back(paint(profile(0.18f + kBandProud, yz, kIdWhite, Part::Tail)));
+    }
+    // And the invasion stripes of June 1944: round the rear fuselage and its razorback spine from
+    // 18 in ahead of the tailplane's root leading edge (y -7.95) forward to y -2.18, and round
+    // each wing from x 2.30 to 8.07 (est.: 6 in inboard of where the wing star sat).
+    const auto body = [](float y) {
+        return y >= -6.3f ? section_at(-6.3f, kRearBack, -0.6f, {1.57f, -2.5f, 1.77f}, y)
+                          : section_at(-12.0f, kConeBack, -6.3f, kRearBack, y);
+    };
+    const auto spine = [](float y) {
+        return section_at(-8.96f, {0.22f, 1.0f, 1.26f}, -0.6f, {0.6f, 1.6f, 2.63f}, y);
+    };
+    for (std::size_t i = 0; i < kInvasionStripes.size(); ++i) {
+        const Rgb8 colour = kInvasionStripes[i];
+        const float front = -2.18f - kStripeU * static_cast<float>(i);
+        const float back = front - kStripeU;
+        m.push_back(ring_of(back, body(back), front, body(front), colour, Part::Tail));
+        m.push_back(ring_of(back, spine(back), front, spine(front), colour, Part::Tail));
+        const float out = 2.3f + kStripeU * static_cast<float>(i);
+        for (const float side : {-1.0f, 1.0f}) {
+            wing_band(m, side, kWing, out, out + kStripeU, colour);
+        }
+    }
+    return m;
+}
+
+// The Grumman F6F-3 Hellcat (design/planes/f6f3.md), the standard production aircraft of 1943,
+// from its reference drawing at 1.3 ft per u, its wings spread and its gear up: the R-2800's big
+// round cowling with its deep lower lip behind a small hub, a deep fuselage with the cockpit high
+// on its hump and the turtle deck behind it, a long tapering rear body, the low wing with its flat
+// centre section and the outer panels' dihedral from the fold, a tall rounded fin with its dorsal
+// fillet, and a tailplane low on the tail cone. The Navy's 1943 tri-colour: Sea Blue on top,
+// Intermediate Blue on the sides and the fin, Insignia White underneath; the US's white ID bands
+// round the nose and across the fin and tailplane (owner, 2026-12-07), no national insignia; the
+// game's red spinner on the hub. 32.9 u across, 25.8 u long, 6.5 u from
+// the belly to the fin top.
+std::vector<Block> f6f3_model() {
+    std::vector<Block> m;
+    constexpr Rgb8 kTop = kNavySeaBlue;
+    constexpr Rgb8 kSide = kNavyIntermediateBlue;
+    constexpr Rgb8 kUnder = kNavyInsigniaWhite;
+    constexpr float kHigh = 1.2f; // Sea Blue above, Intermediate Blue down to the wing's underside
+    constexpr float kLow = -1.6f; // and Insignia White below
+    // The hub, the game's red spinner at the F4F-4's 0.7 u; the cowling in two tapers from its lip
+    // back, and the dark engine in its opening.
+    m.push_back(taper_y(11.23f, 0.35f, -0.35f, 0.35f, 12.89f, 0.15f, -0.15f, 0.15f, kSpinnerColour,
+                        Part::Engine));
+    constexpr Section kCowlBack{1.91f, -2.55f, 1.97f};
+    constexpr Section kCowlMid{1.8f, -2.43f, 1.86f};
+    constexpr Section kLip{1.43f, -1.77f, 1.27f};
+    three_colour(m, 7.86f, kCowlBack, kHigh, 9.6f, kCowlMid, kHigh, kLow, kTop, kSide, kUnder,
+                 Part::Engine);
+    three_colour(m, 9.6f, kCowlMid, kHigh, 11.23f, kLip, kHigh, kLow, kTop, kSide, kUnder,
+                 Part::Engine);
+    m.push_back(paint(box(-1.05f, 1.05f, 11.23f, 11.29f, -1.35f, 0.9f, kDark, Part::Engine)));
+    // The fuselage: forward, under the canopy, rear A with the turtle deck on it, rear B, the tail
+    // cone and the tail's end under the rudder. Sea Blue on the top, its line falling with the
+    // rear body's top.
+    constexpr Section kFwd{1.93f, -2.8f, 2.13f};
+    constexpr Section kSill{1.87f, -2.83f, 2.13f};
+    constexpr Section kRearA{1.75f, -2.83f, 1.9f};
+    constexpr Section kRearB{1.36f, -2.71f, 1.6f};
+    constexpr Section kCone{0.88f, -2.51f, 0.79f};
+    constexpr Section kEnd{0.45f, -2.29f, 0.55f};
+    three_colour(m, 4.62f, kFwd, kHigh, 7.86f, kCowlBack, kHigh, kLow, kTop, kSide, kUnder,
+                 Part::Fuselage);
+    three_colour(m, 1.64f, kSill, kHigh, 4.62f, kFwd, kHigh, kLow, kTop, kSide, kUnder,
+                 Part::Fuselage);
+    three_colour(m, -2.3f, kRearB, 1.0f, 1.64f, kRearA, kHigh, kLow, kTop, kSide, kUnder,
+                 Part::Fuselage);
+    three_colour(m, -6.3f, kCone, 0.3f, -2.3f, kRearB, 1.0f, kLow, kTop, kSide, kUnder,
+                 Part::Fuselage);
+    three_colour(m, -9.3f, kEnd, 0.1f, -6.3f, kCone, 0.3f, kLow, kTop, kSide, kUnder, Part::Tail);
+    // The tail's end without a white coat: seen from behind, its end's white showed as a stray
+    // pixel under the rudder.
+    three_colour(m, -12.6f, {0.15f, -2.1f, -1.4f}, -1.4f, -9.3f, kEnd, kEnd.top, -3.0f, kTop, kSide,
+                 kUnder, Part::Tail);
+    // The turtle deck behind the canopy, Sea Blue.
+    m.push_back(
+        taper_y(-2.3f, 0.55f, 1.6f, 1.81f, 1.64f, 0.85f, 1.9f, 2.79f, kTop, Part::Fuselage));
+    // The sloping windscreen, the hood (its sides leaning in to the roof) and the pilot's head.
+    m.push_back(bevel(3.56f, 0.85f, 0.4f, 2.13f, 2.94f, 4.62f, 0.7f, 0.6f, 2.13f, 2.18f, kGlass,
+                      Part::Cockpit));
+    m.push_back(bevel(2.3f, 0.85f, 0.4f, 2.13f, 3.0f, 3.56f, 0.85f, 0.4f, 2.13f, 2.97f, kGlass,
+                      Part::Cockpit));
+    m.push_back(bevel(1.64f, 0.85f, 0.45f, 2.13f, 2.79f, 2.3f, 0.85f, 0.4f, 2.13f, 3.0f, kGlass,
+                      Part::Cockpit));
+    m.push_back(box(-0.35f, 0.35f, 2.3f, 3.1f, 2.13f, 2.85f, kLeather, Part::Cockpit));
+    // The fin: its dorsal fillet, then three steps to its rounded top (each overlapping the one
+    // under it, so on its own it shows at every heading), the rudder reaching down behind the tail.
+    for (const auto& yz :
+         {std::array<std::array<float, 2>, 4>{
+              {{-9.9f, 0.55f}, {-8.28f, 0.51f}, {-9.28f, 1.14f}, {-9.9f, 1.95f}}},
+          std::array<std::array<float, 2>, 4>{
+              {{-12.89f, -1.4f}, {-9.3f, 0.0f}, {-9.92f, 2.4f}, {-12.66f, 2.4f}}},
+          std::array<std::array<float, 2>, 4>{
+              {{-12.66f, 2.3f}, {-9.87f, 2.3f}, {-10.39f, 3.2f}, {-12.39f, 3.2f}}},
+          std::array<std::array<float, 2>, 4>{
+              {{-12.5f, 2.95f}, {-10.22f, 2.95f}, {-10.9f, 3.64f}, {-12.0f, 3.64f}}}}) {
+        m.push_back(profile(0.22f, yz, kSide, Part::Tail));
+    }
+    // The wing: the flat centre section to the fold, then the outer panels rising with the
+    // dihedral, and the blunt tip in two; Sea Blue on top and Insignia White underneath.
+    constexpr std::array<WingStation, 6> kWing{{{1.6f, -0.41f, 7.23f, -1.62f, -0.42f},
+                                                {4.6f, 0.08f, 6.99f, -1.6f, -0.45f},
+                                                {9.5f, 0.88f, 6.55f, -0.8f, 0.0f},
+                                                {14.5f, 1.7f, 6.1f, 0.02f, 0.46f},
+                                                {16.22f, 1.98f, 5.94f, 0.28f, 0.6f},
+                                                {16.47f, 2.75f, 5.67f, 0.32f, 0.58f}}};
+    // The tailplane, its centre and outer panels and the rounded tip (from inside the tailplane,
+    // so on its own it shows at every heading).
+    constexpr WingStation kTailRoot{0.15f, -12.17f, -8.07f, -0.55f, -0.1f};
+    constexpr WingStation kTailMid{3.0f, -12.17f, -8.7f, -0.55f, -0.1f};
+    constexpr WingStation kTailEnd{6.4f, -12.17f, -9.67f, -0.55f, -0.1f};
+    constexpr WingStation kTipRoot{6.0f, -12.17f, -9.56f, -0.5f, -0.15f};
+    constexpr WingStation kTip{7.1f, -11.4f, -10.2f, -0.5f, -0.15f};
+    for (const float side : {-1.0f, 1.0f}) {
+        for (std::size_t i = 0; i + 1 < kWing.size(); ++i) {
+            plated_panel(m, side, kWing[i], kWing[i + 1], kTop, kUnder, wing_part(side));
+        }
+        plated_panel(m, side, kTailRoot, kTailMid, kTop, kUnder, Part::Tail);
+        plated_panel(m, side, kTailMid, kTailEnd, kTop, kUnder, Part::Tail);
+        plated_panel(m, side, kTipRoot, kTip, kTop, kUnder, Part::Tail);
+        // The white band fore and aft across each tailplane, 1.2 u wide, centred 33 in from its
+        // tip (from below it vanishes on the Insignia White).
+        band_across(m, side, kTailMid, kTailEnd, 4.4f, 5.6f);
+    }
+    // The US's white ID marks (owner, 2026-12-07, look a): the 24 in nose band from the cowl's lip
+    // back; the 1.2 u band across the fin and rudder, centred 26 in below the fin top, over the
+    // dorsal fillet's top too, in two pieces to follow the fin's steps.
+    m.push_back(band_round(9.69f, section_at(9.6f, kCowlMid, 11.23f, kLip, 9.69f), 11.25f, kLip,
+                           Part::Engine));
+    for (const auto& yz :
+         {std::array<std::array<float, 2>, 4>{
+              {{-12.722f, 1.37f}, {-9.456f, 1.37f}, {-9.92f, 2.4f}, {-12.66f, 2.4f}}},
+          std::array<std::array<float, 2>, 4>{
+              {{-12.63f, 2.4f}, {-9.928f, 2.4f}, {-10.026f, 2.57f}, {-12.579f, 2.57f}}}}) {
+        m.push_back(paint(profile(0.22f + kBandProud, yz, kIdWhite, Part::Tail)));
+    }
+    return m;
+}
+
+// The North American P-51B Mustang (design/planes/p51b.md), the P-51B-1/-5 of winter 1943-44,
+// from its reference drawing at 1.3 ft per u: the big spinner and the Merlin's slim cowling with
+// the six exhaust stubs a side, the framed "birdcage" canopy flush with the razorback spine that
+// falls to the fin, the radiator scoop under the belly, the laminar-flow wing with its straight
+// leading edge to the root, the flat tailplane, and the fin and rudder with the rudder's base under
+// the tail. Olive drab over neutral grey, low on the sides, the scoop grey; the ETO's white bands
+// of early 1944 round the nose and across the wings, tailplane and fin (owner, 2026-12-07), no
+// national insignia; the game's red spinner. 28.5 u across, 24.8 u long, 7.1 u from the scoop to
+// the fin top.
+std::vector<Block> p51b_model() {
+    std::vector<Block> m;
+    constexpr Rgb8 kTop = kOliveDrab41;
+    constexpr Rgb8 kUnder = kNeutralGrey43;
+    constexpr float kCut = -1.0f;     // grey below, along the fuselage
+    constexpr float kChinCut = -1.1f; // and under the chin
+    // The spinner, the cowling in three tapers back to the firewall (grey under the chin), and the
+    // carburettor intake under the spinner.
+    m.push_back(taper_y(10.66f, 0.92f, -0.92f, 0.92f, 12.4f, 0.15f, -0.15f, 0.15f, kSpinnerColour,
+                        Part::Engine));
+    constexpr Section kCowlAft{1.21f, -1.94f, 1.41f};
+    constexpr Section kCowl{1.2f, -1.92f, 1.26f};
+    constexpr Section kCowlMid{1.08f, -1.68f, 1.07f};
+    constexpr Section kCowlFront{0.9f, -1.13f, 0.92f};
+    two_colour(m, 0.0f, 4.6f, kCowlAft, kChinCut, 7.0f, kCowl, kChinCut, kTop, kUnder,
+               Part::Engine);
+    two_colour(m, 0.0f, 7.0f, kCowl, kChinCut, 9.27f, kCowlMid, kChinCut, kTop, kUnder,
+               Part::Engine);
+    two_colour(m, 0.0f, 9.27f, kCowlMid, kChinCut, 10.66f, kCowlFront, kChinCut, kTop, kUnder,
+               Part::Engine);
+    m.push_back(box(-0.42f, 0.42f, 9.4f, 10.62f, -1.4f, -1.05f, kUnder, Part::Engine));
+    m.push_back(paint(box(-0.32f, 0.32f, 10.62f, 10.66f, -1.33f, -1.1f, kDark, Part::Engine)));
+    // The fuselage from the firewall to behind the canopy, grey low on its sides; the rear body
+    // and the tail cone, the grey rising aft.
+    constexpr Section kBody{1.21f, -1.94f, 1.23f};
+    constexpr Section kBodyBack{1.0f, -1.62f, 1.23f};
+    constexpr Section kRear{0.54f, -1.06f, 0.9f};
+    constexpr Section kConeEnd{0.2f, -0.46f, 0.5f};
+    two_colour(m, 0.0f, -1.6f, kBodyBack, kCut, 4.6f, kBody, kCut, kTop, kUnder, Part::Fuselage);
+    two_colour(m, 0.0f, -7.6f, kRear, -0.7f, -1.6f, kBodyBack, kCut, kTop, kUnder, Part::Tail);
+    two_colour(m, 0.0f, -11.32f, kConeEnd, -0.25f, -7.6f, kRear, -0.7f, kTop, kUnder, Part::Tail);
+    // The razorback: its front behind the canopy, then the spine falling to the fin.
+    m.push_back(
+        taper_y(-1.6f, 0.5f, 1.23f, 1.87f, -0.33f, 0.6f, 1.23f, 1.97f, kTop, Part::Fuselage));
+    m.push_back(taper_y(-7.6f, 0.2f, 0.9f, 1.09f, -1.6f, 0.5f, 1.23f, 1.87f, kTop, Part::Tail));
+    // The radiator scoop under the belly, grey: its lip (2.6 in off the belly), the scoop, and its
+    // rear to the exit flap.
+    m.push_back(
+        taper_y(1.4f, 0.98f, -2.83f, -1.85f, 2.5f, 0.98f, -2.55f, -1.89f, kUnder, Part::Fuselage));
+    m.push_back(
+        taper_y(-1.6f, 0.98f, -2.66f, -1.62f, 1.4f, 0.98f, -2.83f, -1.85f, kUnder, Part::Fuselage));
+    m.push_back(
+        taper_y(-4.8f, 0.8f, -1.34f, -1.3f, -1.6f, 0.98f, -2.66f, -1.62f, kUnder, Part::Tail));
+    m.push_back(paint(box(-0.7f, 0.7f, 2.5f, 2.54f, -2.55f, -2.0f, kDark, Part::Fuselage)));
+    // The framed canopy: the flat windscreen, the hood with its sides leaning in to the flat roof,
+    // and the rear glazing down to the spine; and the pilot's head.
+    m.push_back(bevel(3.21f, 0.8f, 0.3f, 1.23f, 2.07f, 3.94f, 0.72f, 0.6f, 1.23f, 1.42f, kGlass,
+                      Part::Cockpit));
+    m.push_back(bevel(0.98f, 0.8f, 0.3f, 1.23f, 2.09f, 3.21f, 0.8f, 0.3f, 1.23f, 2.09f, kGlass,
+                      Part::Cockpit));
+    m.push_back(bevel(-0.33f, 0.6f, 0.3f, 1.23f, 1.97f, 0.98f, 0.8f, 0.3f, 1.23f, 2.09f, kGlass,
+                      Part::Cockpit));
+    m.push_back(box(-0.38f, 0.38f, 0.9f, 1.8f, 1.23f, 1.95f, kLeather, Part::Cockpit));
+    // The fin with its leading edge sloping back from the spine, its rounded top over it (so on its
+    // own it shows at every heading), and the rudder's base under the tail.
+    for (const auto& yz :
+         {std::array<std::array<float, 2>, 4>{
+              {{-12.25f, 0.9f}, {-8.36f, 0.95f}, {-9.75f, 3.95f}, {-11.64f, 3.95f}}},
+          std::array<std::array<float, 2>, 4>{
+              {{-11.72f, 3.7f}, {-9.75f, 3.7f}, {-10.2f, 4.27f}, {-11.3f, 4.27f}}},
+          std::array<std::array<float, 2>, 4>{
+              {{-12.3f, 0.9f}, {-10.9f, 0.9f}, {-11.0f, -0.46f}, {-12.1f, -0.1f}}}}) {
+        m.push_back(profile(0.17f, yz, kTop, Part::Tail));
+    }
+    // The wing: inner and outer panels with straight edges, and the rounded tip; grey underneath.
+    constexpr std::array<WingStation, 4> kWing{{{1.21f, -0.96f, 5.51f, -1.95f, -0.95f},
+                                                {7.0f, 0.1f, 5.07f, -1.25f, -0.58f},
+                                                {13.6f, 1.32f, 4.57f, -0.44f, -0.16f},
+                                                {14.24f, 2.9f, 4.1f, -0.38f, -0.13f}}};
+    // The flat tailplane and its rounded tip (from inside the tailplane, so on its own it shows).
+    constexpr WingStation kTailRoot{0.5f, -10.78f, -7.49f, 0.59f, 0.93f};
+    constexpr WingStation kTailEnd{4.54f, -10.38f, -8.39f, 0.59f, 0.93f};
+    constexpr WingStation kTipRoot{4.1f, -10.42f, -8.29f, 0.62f, 0.9f};
+    constexpr WingStation kTip{5.07f, -9.9f, -8.8f, 0.62f, 0.9f};
+    for (const float side : {-1.0f, 1.0f}) {
+        // The six exhaust stubs; the side glazing below the sill; the fillets at the wing root's
+        // leading and trailing edges.
+        m.push_back(
+            paint(side_box(side, 1.15f, 1.32f, 7.1f, 9.4f, 0.02f, 0.37f, kDark, Part::Engine)));
+        m.push_back(paint(plan_block(side,
+                                     {{{1.04f, 0.1f, 0.67f, 1.23f},
+                                       {1.08f, 0.1f, 0.67f, 1.23f},
+                                       {1.2f, 3.6f, 0.67f, 1.23f},
+                                       {1.16f, 3.6f, 0.67f, 1.23f}}},
+                                     kGlass, Part::Cockpit)));
+        m.push_back(plan_block(side,
+                               {{{1.1f, 5.0f, -1.95f, -1.2f},
+                                 {1.6f, 5.0f, -1.95f, -1.2f},
+                                 {1.6f, 5.4f, -1.95f, -1.2f},
+                                 {1.1f, 5.86f, -1.95f, -1.2f}}},
+                               kTop, Part::Fuselage));
+        m.push_back(plan_block(side,
+                               {{{0.95f, -1.35f, -1.9f, -1.5f},
+                                 {1.6f, -0.96f, -1.9f, -1.5f},
+                                 {1.6f, -0.6f, -1.9f, -1.5f},
+                                 {0.95f, -0.6f, -1.9f, -1.5f}}},
+                               kTop, Part::Fuselage));
+        for (std::size_t i = 0; i + 1 < kWing.size(); ++i) {
+            plated_panel(m, side, kWing[i], kWing[i + 1], kTop, kUnder, wing_part(side));
+        }
+        plated_panel(m, side, kTailRoot, kTailEnd, kTop, kUnder, Part::Tail);
+        plated_panel(m, side, kTipRoot, kTip, kTop, kUnder, Part::Tail);
+        // The 15 in white bands fore and aft across each tailplane, halfway out, and chordwise
+        // round each inner wing, top and bottom (centred at x 7.0, est.).
+        band_across(m, side, kTailRoot, kTailEnd, 2.28f, 3.24f);
+        wing_band(m, side, kWing, 6.5f, 7.46f, kIdWhite);
+    }
+    // The ETO's white recognition bands of January to April 1944 (owner, 2026-12-07, look b): the
+    // 12 in nose band behind the spinner, round the cowling and over the carburettor intake; the
+    // 12 in band across the fin and rudder, halfway up.
+    m.push_back(band_round(9.89f, section_at(9.27f, kCowlMid, 10.66f, kCowlFront, 9.89f), 10.68f,
+                           kCowlFront, Part::Engine));
+    m.push_back(paint(box(-0.46f, 0.46f, 9.89f, 10.64f, -1.48f, -1.01f, kIdWhite, Part::Engine)));
+    const auto leading = [](float z) { return -8.36f - 1.39f * (z - 0.95f) / 3.0f; };
+    const auto trailing = [](float z) { return -12.25f + 0.61f * (z - 0.9f) / 3.05f; };
+    constexpr float kFinBand0 = 2.31f;
+    constexpr float kFinBand1 = 3.08f;
+    m.push_back(paint(profile(0.17f + kBandProud,
+                              {{{trailing(kFinBand0), kFinBand0},
+                                {leading(kFinBand0), kFinBand0},
+                                {leading(kFinBand1), kFinBand1},
+                                {trailing(kFinBand1), kFinBand1}}},
+                              kIdWhite, Part::Tail)));
+    return m;
+}
+
+namespace {
+
+// A Navy scheme (design/planes/f4u1d.md, Colours): the top, the sides and fin, the undersides, and
+// the outer wing panels' undersides (on the Corsair, outboard of the fold).
+struct NavyScheme {
+    Rgb8 top;
+    Rgb8 side;
+    Rgb8 under;
+    Rgb8 outer_under;
+};
+// Glossy Sea Blue overall (ANA 623, FS 15042), the Navy's fighters from 1944 (owner, 2026-12-07,
+// picked from the paint pictures): a screen estimate between the measured chip and a paint maker's
+// match, reading as a dark navy blue.
+constexpr Rgb8 kGlossySeaBlue{30, 42, 62};
+constexpr NavyScheme kGlossySeaBlueOverall{kGlossySeaBlue, kGlossySeaBlue, kGlossySeaBlue,
+                                           kGlossySeaBlue};
+
+// A body section with sloped sides: its half-width along its underside and along its top, its
+// underside and its top (as bevel takes them).
+struct Slope {
+    float lo = 0.0f;
+    float hi = 0.0f;
+    float bottom = 0.0f;
+    float top = 0.0f;
+};
+
+// The section at y of a slice running from a at y0 to b at y1.
+Slope slope_at(float y0, Slope a, float y1, Slope b, float y) {
+    const float f = (y - y0) / (y1 - y0);
+    const auto at = [f](float p, float q) { return p + (q - p) * f; };
+    return {at(a.lo, b.lo), at(a.hi, b.hi), at(a.bottom, b.bottom), at(a.top, b.top)};
+}
+
+// A sloped section's half-width at height z.
+float slope_half(Slope s, float z) {
+    return s.lo + (s.hi - s.lo) * (z - s.bottom) / (s.top - s.bottom);
+}
+
+// A coat of `colour` over a sloped slice from a at y0 to b at y1, between heights z0 and z1 (each
+// kept within the section there), a hair proud of it: paint. Nothing where it would be empty.
+void slope_coat(std::vector<Block>& m, float y0, Slope a, float y1, Slope b, float z0, float z1,
+                Rgb8 colour, Part part) {
+    constexpr float kProud = 0.02f;
+    const float a0 = std::clamp(z0, a.bottom, a.top);
+    const float a1 = std::clamp(z1, a.bottom, a.top);
+    const float b0 = std::clamp(z0, b.bottom, b.top);
+    const float b1 = std::clamp(z1, b.bottom, b.top);
+    if (a1 - a0 < 0.01f && b1 - b0 < 0.01f) {
+        return;
+    }
+    m.push_back(paint(bevel(y0, slope_half(a, a0) + kProud, slope_half(a, a1) + kProud, a0 - kProud,
+                            a1 + kProud, y1, slope_half(b, b0) + kProud, slope_half(b, b1) + kProud,
+                            b0 - kProud, b1 + kProud, colour, part)));
+}
+
+// A Navy body slice from a at y0 to b at y1 in the scheme's side colour, the outline; with the top
+// colour above `high` and the under colour below `low` as coats a hair proud of it, where the
+// scheme has them (Glossy Sea Blue overall has none).
+void navy_body(std::vector<Block>& m, float y0, Slope a, float y1, Slope b, float high, float low,
+               const NavyScheme& s, Part part) {
+    m.push_back(
+        bevel(y0, a.lo, a.hi, a.bottom, a.top, y1, b.lo, b.hi, b.bottom, b.top, s.side, part));
+    if (s.top != s.side) {
+        slope_coat(m, y0, a, y1, b, high, 100.0f, s.top, part);
+    }
+    if (s.under != s.side) {
+        slope_coat(m, y0, a, y1, b, -100.0f, low, s.under, part);
+    }
+}
+
+// The Corsair in a Navy scheme (design/planes/f4u1d.md): the model is the same in either.
+std::vector<Block> corsair_build(const NavyScheme& s) {
+    std::vector<Block> m;
+    constexpr float kHigh = 1.0f; // the tri-colour's Sea Blue above, est.
+    constexpr float kLow = -1.2f; // and Insignia White below, est.
+    // The hub, the game's red spinner at the F4F-4's 0.7 u; the cowling from the cowl flaps to its
+    // lip, and the dark engine in its opening.
+    m.push_back(taper_y(11.25f, 0.35f, -0.35f, 0.35f, 12.82f, 0.15f, -0.15f, 0.15f, kSpinnerColour,
+                        Part::Engine));
+    constexpr Slope kCowlBack{1.86f, 1.86f, -1.84f, 1.85f};
+    constexpr Slope kCowlMid{1.8f, 1.8f, -1.8f, 1.79f};
+    constexpr Slope kLip{1.45f, 1.45f, -1.5f, 1.5f};
+    navy_body(m, 8.43f, kCowlBack, 10.5f, kCowlMid, kHigh, kLow, s, Part::Engine);
+    navy_body(m, 10.5f, kCowlMid, 11.25f, kLip, kHigh, kLow, s, Part::Engine);
+    m.push_back(paint(box(-1.05f, 1.05f, 11.25f, 11.31f, -1.05f, 1.05f, kDark, Part::Engine)));
+    // The fuselage: forward to the windscreen, under the hood (its top at the sill), the rear
+    // fuselage with its high turtle deck, the rear body and the tail cone (the hook's stinger).
+    constexpr Slope kWindscreen{1.75f, 1.45f, -1.72f, 2.22f};
+    constexpr Slope kSill{1.75f, 1.45f, -1.72f, 2.0f};
+    constexpr Slope kHoodBack{1.58f, 1.3f, -1.66f, 2.0f};
+    constexpr Slope kDeck{1.58f, 0.85f, -1.66f, 3.05f};
+    constexpr Slope kFinFront{1.01f, 0.55f, -0.9f, 2.1f};
+    constexpr Slope kRearBody{0.5f, 0.3f, -0.14f, 1.8f};
+    navy_body(m, 2.72f, kWindscreen, 8.43f, {1.86f, 1.6f, -1.84f, 1.85f}, kHigh, kLow, s,
+              Part::Fuselage);
+    navy_body(m, -0.51f, kHoodBack, 2.72f, kSill, kHigh, kLow, s, Part::Fuselage);
+    navy_body(m, -6.73f, kFinFront, -0.51f, kDeck, kHigh, kLow, s, Part::Fuselage);
+    navy_body(m, -10.7f, kRearBody, -6.73f, kFinFront, kHigh, kLow, s, Part::Tail);
+    navy_body(m, -12.82f, {0.2f, 0.2f, 0.4f, 0.95f}, -10.7f, kRearBody, kHigh, kLow, s, Part::Tail);
+    // The -1D's raised, frameless blown hood: the windscreen, the hood to its top and its back down
+    // to the turtle deck; and the pilot's head.
+    m.push_back(bevel(1.25f, 1.06f, 0.6f, 2.0f, 3.08f, 2.72f, 0.6f, 0.3f, 2.0f, 2.22f, kGlass,
+                      Part::Cockpit));
+    m.push_back(bevel(0.3f, 1.06f, 0.62f, 2.0f, 3.25f, 1.25f, 1.06f, 0.6f, 2.0f, 3.08f, kGlass,
+                      Part::Cockpit));
+    m.push_back(bevel(-0.51f, 0.69f, 0.45f, 2.0f, 3.05f, 0.3f, 1.06f, 0.62f, 2.0f, 3.25f, kGlass,
+                      Part::Cockpit));
+    m.push_back(box(-0.35f, 0.35f, 0.0f, 1.0f, 2.0f, 2.95f, kLeather, Part::Cockpit));
+    // The fin and rudder in three steps to the round top (each overlapping the one under it, so on
+    // its own it shows at every heading), its leading edge sloping back from the turtle deck.
+    for (const auto& yz :
+         {std::array<std::array<float, 2>, 4>{
+              {{-10.95f, 1.5f}, {-6.6f, 1.95f}, {-7.13f, 3.4f}, {-10.6f, 3.4f}}},
+          std::array<std::array<float, 2>, 4>{
+              {{-10.62f, 3.3f}, {-7.1f, 3.3f}, {-7.62f, 4.9f}, {-10.29f, 4.9f}}},
+          std::array<std::array<float, 2>, 4>{
+              {{-10.42f, 4.7f}, {-7.55f, 4.7f}, {-8.63f, 6.03f}, {-9.9f, 5.4f}}}}) {
+        m.push_back(profile(0.15f, yz, s.side, Part::Tail));
+    }
+    // The inverted gull wing: the root and inner panels falling about 22 degrees to the crank, the
+    // outer panels rising about 8.5 degrees, and the rounded tip in two. The undersides inboard of
+    // the fold in the under colour, outboard of it in the outer panels' own.
+    constexpr std::array<WingStation, 8> kWing{{{1.72f, 0.52f, 7.15f, -1.86f, -0.3f},
+                                                {3.2f, 0.52f, 7.29f, -2.29f, -1.04f},
+                                                {4.7f, 0.52f, 7.29f, -2.49f, -1.44f},
+                                                {8.0f, 0.8f, 7.1f, -1.94f, -1.06f},
+                                                {11.5f, 1.33f, 6.86f, -1.33f, -0.62f},
+                                                {14.5f, 2.33f, 6.62f, -0.76f, -0.26f},
+                                                {15.18f, 3.07f, 6.28f, -0.5f, -0.23f},
+                                                {15.76f, 4.5f, 5.45f, -0.32f, -0.18f}}};
+    // The flat tailplane and its rounded tip (from inside the tailplane, so on its own it shows).
+    constexpr WingStation kTailRoot{0.3f, -12.24f, -8.71f, 0.95f, 1.3f};
+    constexpr WingStation kTailEnd{5.22f, -11.67f, -9.49f, 0.95f, 1.3f};
+    constexpr WingStation kTipRoot{4.9f, -11.7f, -9.43f, 0.98f, 1.27f};
+    constexpr WingStation kTip{6.41f, -10.95f, -10.25f, 0.98f, 1.27f};
+    for (const float side : {-1.0f, 1.0f}) {
+        for (std::size_t i = 0; i + 1 < kWing.size(); ++i) {
+            plated_panel(m, side, kWing[i], kWing[i + 1], s.top, i < 2 ? s.under : s.outer_under,
+                         wing_part(side));
+        }
+        // The centre-section pylons, built in and capped when empty.
+        m.push_back(paint(
+            side_box(side, 1.8f, 2.05f, 3.6f, 6.4f, -2.45f, -1.88f, s.under, wing_part(side))));
+        plated_panel(m, side, kTailRoot, kTailEnd, s.top, s.under, Part::Tail);
+        plated_panel(m, side, kTipRoot, kTip, s.top, s.under, Part::Tail);
+    }
+    return m;
+}
+
+} // namespace
+
+// The Vought F4U-1D Corsair (design/planes/f4u1d.md), the standard production aircraft of 1944-45,
+// from its reference drawing at 1.3 ft per u, its wings spread and its gear up: the R-2800's big
+// round cowling behind a small hub, the long nose with the cockpit far aft, the -1D's raised
+// frameless blown hood on its high turtle deck, the inverted gull wing falling to its crank and
+// rising to rounded tips, the capped centre-section pylons under the roots, the round-topped fin
+// and the elliptical tailplane. Glossy Sea Blue overall with no marks (owner, 2026-12-07; the Navy
+// had no recognition marks in 1944), no national insignia; the game's red spinner on the hub. 31.5
+// u across, 25.6 u long, 8.5 u from the crank's underside to the fin top.
+std::vector<Block> f4u1d_model() {
+    return corsair_build(kGlossySeaBlueOverall);
+}
+
+namespace {
+
+// The P-51D's rear fuselage section at y: the fuselage ahead of y -2.10, the rear body, the tail
+// cone.
+Section p51d_body(float y) {
+    constexpr Section kBody{1.21f, -1.92f, 1.45f};
+    constexpr Section kBodyBack{0.97f, -1.85f, 1.54f};
+    constexpr Section kRear{0.54f, -1.02f, 1.55f};
+    if (y >= -2.1f) {
+        return section_at(-2.1f, kBodyBack, 5.0f, kBody, y);
+    }
+    if (y >= -7.5f) {
+        return section_at(-7.5f, kRear, -2.1f, kBodyBack, y);
+    }
+    return section_at(-10.5f, {0.24f, -0.49f, 1.3f}, -7.5f, kRear, y);
+}
+
+// The P-51D's radiator scoop section at y, its middle (y -1.90 to 0.25) or its rear fairing (y
+// -4.40 to -1.90); false where it has none.
+bool p51d_scoop(float y, Section& out) {
+    if (y >= -1.9f && y <= 0.25f) {
+        out = section_at(-1.9f, {0.8f, -2.43f, -1.85f}, 0.25f, {0.8f, -2.8f, -1.85f}, y);
+        return true;
+    }
+    if (y >= -4.4f && y < -1.9f) {
+        out = section_at(-4.4f, {0.55f, -1.5f, -1.48f}, -1.9f, {0.8f, -2.43f, -1.85f}, y);
+        return true;
+    }
+    return false;
+}
+
+// The invasion stripes of June 1944 round the P-51D's rear fuselage and the scoop under it, from y
+// -1.80 back to -7.57: five 18 in bands, each in pieces split at the body's and the scoop's joints
+// so each follows its taper. The order's spacing (18 in ahead of the tailplane) doesn't fit the
+// Mustang, so they sit behind the wing and end just ahead of the tailplane, as on the real planes.
+void p51d_stripes(std::vector<Block>& m) {
+    for (std::size_t i = 0; i < kInvasionStripes.size(); ++i) {
+        const Rgb8 colour = kInvasionStripes[i];
+        const float front = -1.8f - kStripeU * static_cast<float>(i);
+        const float back = front - kStripeU;
+        std::array<float, 6> cuts{back, front, -2.1f, -7.5f, -4.4f, -1.9f};
+        std::sort(cuts.begin(), cuts.end());
+        for (std::size_t c = 0; c + 1 < cuts.size(); ++c) {
+            const float y0 = std::max(cuts[c], back);
+            const float y1 = std::min(cuts[c + 1], front);
+            if (y1 - y0 < 0.01f) {
+                continue;
+            }
+            const Part part = 0.5f * (y0 + y1) >= -2.1f ? Part::Fuselage : Part::Tail;
+            m.push_back(ring_of(y0, p51d_body(y0), y1, p51d_body(y1), colour, part));
+            Section s0;
+            Section s1;
+            if (p51d_scoop(y0, s0) && p51d_scoop(y1, s1)) {
+                m.push_back(ring_of(y0, s0, y1, s1, colour, Part::Fuselage));
+            }
+        }
+    }
+}
+
+} // namespace
+
+// The North American P-51D Mustang (design/planes/p51d.md), the D-15/-20 of late 1944, from its
+// reference drawing at 1.3 ft per u: the big spinner and the Merlin's slim cowling with the chin
+// intake and the six exhaust stubs a side, the frameless bubble canopy on the cut-down rear body,
+// the dorsal fin fillet running up into the fin, the radiator scoop under the belly, the wing with
+// the kink in its leading edge at the root, and the flat tailplane. Natural metal with the olive
+// drab anti-glare panel on the top of the cowling ahead of the windscreen, and the invasion stripes
+// of June 1944 round the rear fuselage and the wings (owner, 2026-12-07), no national insignia; the
+// game's red spinner. 28.5 u across, 24.8 u long, 7.2 u from the scoop to the fin top.
+std::vector<Block> p51d_model() {
+    std::vector<Block> m;
+    constexpr Rgb8 kMetal = kSilver;
+    constexpr Rgb8 kGlare = kOliveDrab41;
+    constexpr float kGlareFoot = 0.55f; // the anti-glare panel down to just above the exhausts
+    // The spinner; the cowling in two tapers and the nose ring, the chin intake's dark face where
+    // the cowl steps in to the ring.
+    m.push_back(taper_y(10.72f, 0.9f, -0.91f, 0.9f, 12.41f, 0.15f, -0.15f, 0.15f, kSpinnerColour,
+                        Part::Engine));
+    constexpr Section kCowlRear{1.21f, -1.92f, 1.45f};
+    constexpr Section kCowlMid{1.08f, -1.74f, 1.21f};
+    constexpr Section kCowlFront{0.96f, -1.48f, 1.02f};
+    constexpr Section kRingBack{0.96f, -1.1f, 1.02f};
+    constexpr Section kRingFront{0.9f, -0.98f, 0.98f};
+    m.push_back(section_taper(5.0f, kCowlRear, 8.5f, kCowlMid, kMetal, Part::Engine));
+    m.push_back(section_taper(8.5f, kCowlMid, 10.25f, kCowlFront, kMetal, Part::Engine));
+    m.push_back(section_taper(10.25f, kRingBack, 10.72f, kRingFront, kMetal, Part::Engine));
+    m.push_back(paint(box(-0.4f, 0.4f, 10.25f, 10.29f, -1.46f, -1.12f, kDark, Part::Engine)));
+    // The fuselage from the firewall to behind the canopy, the rear body and the tail cone.
+    constexpr Section kBody{1.21f, -1.92f, 1.45f};
+    constexpr Section kBodyBack{0.97f, -1.85f, 1.54f};
+    constexpr Section kRear{0.54f, -1.02f, 1.55f};
+    m.push_back(section_taper(-2.1f, kBodyBack, 5.0f, kBody, kMetal, Part::Fuselage));
+    m.push_back(section_taper(-7.5f, kRear, -2.1f, kBodyBack, kMetal, Part::Tail));
+    m.push_back(section_taper(-10.5f, {0.24f, -0.49f, 1.3f}, -7.5f, kRear, kMetal, Part::Tail));
+    // The olive drab anti-glare panel over the top of the cowling and the fuselage ahead of the
+    // windscreen, a hair proud of them: paint.
+    const Section windscreen_base = section_at(-2.1f, kBodyBack, 5.0f, kBody, 3.95f);
+    const std::array<std::pair<float, Section>, 5> glare{{{3.95f, windscreen_base},
+                                                          {5.0f, kCowlRear},
+                                                          {8.5f, kCowlMid},
+                                                          {10.25f, kCowlFront},
+                                                          {10.74f, kRingFront}}};
+    for (std::size_t i = 0; i + 1 < glare.size(); ++i) {
+        // The nose ring steps in from the cowl's front: its back section is the ring's own. The
+        // panel behind the firewall (y 5.0) is the fuselage's.
+        const Section a = i == 3 ? kRingBack : glare[i].second;
+        const Section b = glare[i + 1].second;
+        m.push_back(paint(
+            section_taper(glare[i].first, {a.half + kBandProud, kGlareFoot, a.top + kBandProud},
+                          glare[i + 1].first, {b.half + kBandProud, kGlareFoot, b.top + kBandProud},
+                          kGlare, i == 0 ? Part::Fuselage : Part::Engine)));
+    }
+    // The radiator scoop under the belly: its front with the lip, the middle, and its rear fairing
+    // out under the rear body; the dark intake.
+    m.push_back(
+        taper_y(0.25f, 0.8f, -2.8f, -1.85f, 2.49f, 0.8f, -2.6f, -1.85f, kMetal, Part::Fuselage));
+    m.push_back(
+        taper_y(-1.9f, 0.8f, -2.43f, -1.85f, 0.25f, 0.8f, -2.8f, -1.85f, kMetal, Part::Fuselage));
+    m.push_back(
+        taper_y(-4.4f, 0.55f, -1.5f, -1.48f, -1.9f, 0.8f, -2.43f, -1.85f, kMetal, Part::Fuselage));
+    m.push_back(paint(box(-0.7f, 0.7f, 2.49f, 2.53f, -2.55f, -2.0f, kDark, Part::Fuselage)));
+    // The flat windscreen, the bubble hood (its sides curving in to the top) sliding back to the
+    // spine, and the pilot's head.
+    m.push_back(bevel(2.8f, 0.85f, 0.5f, 1.46f, 2.18f, 3.95f, 0.62f, 0.55f, 1.46f, 1.5f, kGlass,
+                      Part::Cockpit));
+    m.push_back(bevel(1.0f, 0.94f, 0.62f, 1.46f, 2.33f, 2.8f, 0.88f, 0.55f, 1.46f, 2.2f, kGlass,
+                      Part::Cockpit));
+    m.push_back(bevel(0.0f, 0.92f, 0.6f, 1.46f, 2.17f, 1.0f, 0.94f, 0.62f, 1.46f, 2.33f, kGlass,
+                      Part::Cockpit));
+    m.push_back(bevel(-2.1f, 0.3f, 0.2f, 1.5f, 1.56f, 0.0f, 0.92f, 0.6f, 1.46f, 2.17f, kGlass,
+                      Part::Cockpit));
+    m.push_back(box(-0.42f, 0.42f, 0.4f, 1.3f, 1.46f, 2.18f, kLeather, Part::Cockpit));
+    // The dorsal fin fillet up the spine into the fin's leading edge, the fin and rudder with the
+    // rounded top, and the rudder's base under the tail cone.
+    for (const auto& yz :
+         {std::array<std::array<float, 2>, 4>{
+              {{-9.4f, 1.35f}, {-6.8f, 1.45f}, {-8.67f, 1.82f}, {-9.27f, 2.9f}}},
+          std::array<std::array<float, 2>, 4>{
+              {{-12.25f, 1.3f}, {-8.67f, 1.45f}, {-10.05f, 4.36f}, {-11.6f, 4.36f}}},
+          std::array<std::array<float, 2>, 4>{
+              {{-12.41f, 0.2f}, {-10.5f, -0.49f}, {-10.5f, 1.4f}, {-12.35f, 1.4f}}}}) {
+        m.push_back(profile(0.14f, yz, kMetal, Part::Tail));
+    }
+    // The wing: the root with the kink in its leading edge, the middle and outer panels, and the
+    // rounded tip in two. The straight middle is in three, so the tear a badly worn wing shows from
+    // 0.62 of its span (core/raster.cpp, measured from each block's rearmost edge) starts at its
+    // trailing edge.
+    constexpr std::array<WingStation, 8> kWing{{{1.21f, -1.1f, 5.95f, -1.92f, -0.62f},
+                                                {1.67f, -0.97f, 5.61f, -1.81f, -0.62f},
+                                                {3.0f, -0.71f, 5.33f, -1.5f, -0.6f},
+                                                {7.2f, 0.084f, 5.025f, -0.996f, -0.302f},
+                                                {8.8f, 0.387f, 4.909f, -0.804f, -0.189f},
+                                                {13.75f, 1.32f, 4.55f, -0.2f, 0.15f},
+                                                {13.9f, 1.97f, 4.47f, -0.18f, 0.13f},
+                                                {14.24f, 3.0f, 4.1f, -0.08f, 0.08f}}};
+    // The flat tailplane and its rounded tip (from inside the tailplane, so on its own it shows).
+    constexpr WingStation kTailRoot{0.7f, -10.84f, -7.69f, 0.62f, 0.98f};
+    constexpr WingStation kTailEnd{4.65f, -10.44f, -8.5f, 0.7f, 0.9f};
+    constexpr WingStation kTipRoot{4.2f, -10.49f, -8.41f, 0.7f, 0.9f};
+    constexpr WingStation kTip{5.07f, -9.6f, -8.85f, 0.72f, 0.88f};
+    for (const float side : {-1.0f, 1.0f}) {
+        // The six exhaust stubs, and the fillet at the wing root's trailing edge.
+        m.push_back(
+            paint(side_box(side, 1.1f, 1.31f, 6.95f, 9.2f, 0.12f, 0.45f, kDark, Part::Engine)));
+        m.push_back(plan_block(side,
+                               {{{0.95f, -1.8f, -1.88f, -1.35f},
+                                 {1.6f, -1.1f, -1.88f, -1.35f},
+                                 {1.6f, -1.0f, -1.88f, -1.35f},
+                                 {0.95f, -1.0f, -1.88f, -1.35f}}},
+                               kMetal, Part::Fuselage));
+        for (std::size_t i = 0; i + 1 < kWing.size(); ++i) {
+            plated_panel(m, side, kWing[i], kWing[i + 1], kMetal, kMetal, wing_part(side));
+        }
+        plated_panel(m, side, kTailRoot, kTailEnd, kMetal, kMetal, Part::Tail);
+        plated_panel(m, side, kTipRoot, kTip, kMetal, kMetal, Part::Tail);
+        // The invasion stripes round each wing, top and bottom, from x 2.30 to 8.07 (est.: 6 in
+        // inboard of where the wing star sat).
+        for (std::size_t i = 0; i < kInvasionStripes.size(); ++i) {
+            const float out = 2.3f + kStripeU * static_cast<float>(i);
+            wing_band(m, side, kWing, out, out + kStripeU, kInvasionStripes[i]);
+        }
+    }
+    // The invasion stripes of June 1944 (owner, 2026-12-07, look b2) round the rear fuselage.
+    p51d_stripes(m);
+    return m;
+}
+
 std::vector<Block> plane_model(ModelId id) {
     switch (id) {
     case ModelId::F22:
@@ -4578,6 +5393,16 @@ std::vector<Block> plane_model(ModelId id) {
         return mosquito6_model();
     case ModelId::Tempest5:
         return tempest5_model();
+    case ModelId::P47:
+        return p47d_model();
+    case ModelId::Hellcat:
+        return f6f3_model();
+    case ModelId::P51B:
+        return p51b_model();
+    case ModelId::Corsair:
+        return f4u1d_model();
+    case ModelId::P51D:
+        return p51d_model();
     case ModelId::P26:
         break;
     }

@@ -1,9 +1,23 @@
 # Vought F4U-1D Corsair (`f4u1d`)
 
 Researched by `wof-plane`, dispatch 1, 2026-12-05, for #247 (`aircraft_roster.md`, Phase 4: the
-fighters of 1943-45; the US line, step 11, after the P-51B; a Navy plane). Nothing here is approved
-yet: every figure is the owner's to decide. Numbers marked **(est.)** are estimates. Bracketed
-numbers are the sources at the end.
+fighters of 1943-45; the US line, step 11, after the P-51B; a Navy plane). Numbers marked **(est.)**
+are estimates. Bracketed numbers are the sources at the end.
+
+**Approved by the owner on 2026-12-07:** 409 mph with the factory pylons (K2), 3,370 ft/min, stall
+87.5 mph, turn 19 s, endurance 5.4 h, the 39,300 ft ceiling (H3), six .50s with 400 rounds a gun at
+±6.5 (pairs) and ±7.16 u, **dive brakes 325 mph** (K1: the lowered main wheels, set by
+`dive_brake_mph` alone), no bombs as built, hit size 1.0 and a fighter's HP (X1), wings spread with
+the raised frameless hood, a double sprite cell, and the other Proposed values below. **Armour is
+bought, not factory** (the owner's rule: every plane buys its armour), so the Armour rows below are
+no longer Factory; the factory flaps come with the fitting rework (#280). The short name is "F4U-1D",
+the nickname dropped, as the F6F-3's. Built in dispatch 2 (`core/planes.cpp`, `core/fighter.cpp`).
+
+**The paint, picked from the pictures (owner, 2026-12-07): plain, in Glossy Sea Blue overall, the
+estimate {30, 42, 62}** (row 3 of `paint-f4u1d.png`; the owner first picked the tri-colour, then
+changed to this), with no marks (none existed in 1944 but the insignia). **The pylons are kept**
+(owner). The unpicked looks, the tri-colour (plain and with the bands), the measured chip
+{0, 45, 48} and the bands on Glossy Sea Blue, are kept in `out/agents/plane/unpicked-looks-us.cpp`.
 
 The reference drawing (not committed, `wof-plane.md`): `../WingsOfFreedom-references/f4u1d/`
 `reference.txt` and `reference.png`, at exactly 1.3 ft per u, `scale 20`, `half 17` (so dispatch 2

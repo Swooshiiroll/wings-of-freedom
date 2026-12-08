@@ -681,6 +681,128 @@ the rear fuselage ahead of it (y -0.64 to -6.42) and round each wing, upper and 
 edges, outer cannon to tip (x 7.2 to 15.6), over the stripes. The game's white {236, 236, 232}, black
 {30, 30, 30} (est.) and UK yellow {224, 176, 48} (est., the Typhoon's).
 
+### The US fighters of 1943-45, the first batch (#247)
+
+The owner approved them on 2026-12-07 (the phase 4 approval sheet: every recommended pick); each
+plane's research, sources and decisions are in `design/planes/<id>.md`. Built, not yet in the US line
+or the hangar (the main session switches the lines on once all three nations are in).
+
+| | Republic P-47D Thunderbolt (`p47d`) | Grumman F6F-3 Hellcat (`f6f3`) | North American P-51B Mustang (`p51b`) |
+|---|---|---|---|
+| Nation, role | US fighter, the razorback D-10/-11 of late 1943 (T1) | US Navy fighter, flown from the land base | US fighter, the P-51B-1/-5 of winter 1943-44 |
+| In service | 1943 | 1943 | 1943 |
+| Top speed | 433 mph at 30,000 ft, war emergency power with its factory water injection (T2) | 380 mph at 23,200 ft, full load, military power | 441 mph at 29,800 ft, the official AAF test (M1) |
+| Climb | 2,750 ft/min at 5,000 ft, war emergency (T2) | 2,900 ft/min at sea level, full load (N1) | 3,600 ft/min at sea level |
+| Stall | 100 mph (est.: the measured 112 clean less the factory flaps' 11%) | 86 mph, measured, with its flaps | 89 mph (est.: NACA's lift for the same wing, with its flaps) |
+| Full circle (real) | 21 s (est.) | 19 s (est.) | 21 s (est.) |
+| Endurance | 3.6 h (est., 835 mi at long-range cruise) | 6.0 h (est., 955 mi at 160 mph) | 2.8 h (est., 750 mi at maximum cruise) |
+| Ceiling (service) | 40,500 ft | 37,000 ft | 42,000 ft |
+| Engines | 1 | 1 | 1 |
+| Guns | 8 × .50 in the wings, 267 rounds each (T3), 800 rounds/min | 6 × .50 in the wings, 400 rounds each, 800 rounds/min | 4 × .50 in the wings, 350 rounds inboard and 280 outboard, 800 rounds/min |
+| Bombs | none (an upgrade) | none (an upgrade) | none (an upgrade) |
+| Flaps | from the factory (with the fitting rework, #280) | the same | the same |
+| Armour | an upgrade (the owner's rule: every plane buys its armour) | the same | the same |
+| Colours | olive drab over neutral grey, the US's white ID bands and the June 1944 invasion stripes | the Navy's 1943 tri-colour (Sea Blue, Intermediate Blue, Insignia White), the white ID bands | olive drab over neutral grey, the ETO's white bands of early 1944 |
+
+Their game values (from the scale):
+
+| | P-47D | F6F-3 | P-51B |
+|---|---|---|---|
+| Top speed (u/s) | 278 | 244 | 283 |
+| Best climb (u/s) | 17.5 | 18.4 | 22.9 |
+| Stall (u/s) | 64 | 55 | 57 |
+| Turn rate at best turn speed | 76°/s | 84°/s | 76°/s |
+| Tank at full throttle | 960 s | 1,600 s | 747 s |
+
+- **Guns as four entries** (the owner's rule, #250), the hangar counting the barrels: the P-47D's
+  eight as four pairs (1,600 rounds/min and 534 rounds a pair) at ±7.07 and ±7.85 u; the F6F-3's inner
+  pairs (1,600 and 800) at ±6.17 u and outer guns (800 and 400) at ±6.88 u; the P-51B's one an entry
+  at ±5.22 (350 rounds) and ±5.67 u (280 rounds). The places are the reference drawings' gun ports.
+- **Hit size 1.0 and fighter HP** for all three (owner, X1: engine 40, each wing 40, fuselage 60,
+  tail 30), though the area rule would give the P-47D 1.17 and the F6F-3 1.15. The Mustang's belly
+  radiator counts against the fuselage, as now (X8).
+- **The models,** at exactly 1.3 ft per u: the P-47D 31.4 × 27.8 u and the F6F-3 32.9 × 25.8 u (wings
+  spread), each two sprite cells wide; the P-51B 28.5 × 24.8 u in a fighter's cell. The game's red
+  spinners (C8).
+- **The paint**, picked from the paint pictures (owner, 2026-12-07, `out/agents/plane/paint-<id>.png`).
+  No national insignia; the game's red spinners.
+  - **The colours:** the Army pair in the US Army set, olive drab {81, 76, 64} over neutral grey
+    {112, 120, 127} (the P-47D grey below the wing root's underside, the P-51B low on its sides and
+    the whole radiator scoop); the F6F-3 Sea Blue as researched {58, 64, 72} on top, Intermediate
+    Blue {100, 112, 129} on the sides and the fin, Insignia White {236, 232, 224} underneath.
+  - **P-47D, looks (a) and (b) together:** the US's white ID bands (24 in round the cowl and its
+    chin; 1.2 u across the fin, centred 32 in below its top, and across each tailplane, centred 33 in
+    in from its tip), and the invasion stripes of June 1944, five 18 in bands, white, black {34, 34,
+    32}, white, black, white, round the rear fuselage and its spine (y -7.95 to -2.18) and round each
+    wing (x 2.30 to 8.07, est.).
+  - **F6F-3, look (a):** the white ID bands (24 in round the cowl from its lip; 1.2 u across the fin,
+    centred 26 in below its top, and across each tailplane, centred 33 in from its tip).
+  - **P-51B, look (b), with the framed canopy:** the ETO's white bands of January to April 1944: 12 in
+    round the nose behind the spinner, 15 in round each inner wing (centred at x 7.0, est.) and across
+    each tailplane, 12 in across the fin. The Malcolm hood was pictured and not picked.
+
+### The US fighters of 1943-45, the second batch (#247)
+
+The owner approved them on 2026-12-07 (the phase 4 approval sheet, and the picks K1, K2, H3 and D1);
+each plane's research, sources and decisions are in `design/planes/<id>.md`. Built, not yet in the
+US line or the hangar.
+
+| | Vought F4U-1D Corsair (`f4u1d`) | North American P-51D Mustang (`p51d`) |
+|---|---|---|
+| Nation, role | US Navy fighter, flown from the land base, wings spread | US fighter, the D-15/-20 of late 1944 |
+| In service | 1944 | 1944 |
+| Top speed | 409 mph at 19,900 ft, combat power, with the centre-section pylons it was built with (K2) | 437 mph at 24,500 ft |
+| Climb | 3,370 ft/min at sea level, combat power | 3,600 ft/min, its best, at 4,800 ft |
+| Stall | 87.5 mph, measured, with its flaps | 93 mph, measured, with its flaps and the gear down (D1) |
+| Full circle (real) | 19 s (est.) | 21 s (est.) |
+| Endurance | 5.4 h (est., 980 mi at 182 mph) | 3.6 h (est., 1,000 mi at 275 mph) |
+| Ceiling (service) | 39,300 ft, normal power (H3) | 41,600 ft |
+| Guns | 6 × .50 in the outer wings, 400 rounds each, 800 rounds/min | 6 × .50 in the wings, 400 rounds inboard and 270 for the others, 800 rounds/min |
+| Bombs | none as built (an upgrade) | none (an upgrade) |
+| Dive brakes | **its lowered main wheels, holding 325 mph** (K1, A&AEE's braked dive) | none |
+| Flaps | from the factory (with the fitting rework, #280) | the same |
+| Armour | an upgrade (every plane buys its armour) | the same |
+| Colours | Glossy Sea Blue overall, no marks | natural metal, an olive drab anti-glare panel, the June 1944 invasion stripes |
+
+Their game values (from the scale):
+
+| | F4U-1D | P-51D |
+|---|---|---|
+| Top speed (u/s) | 262 | 280 |
+| Best climb (u/s) | 21.4 | 22.9 |
+| Stall (u/s) | 56 | 60 |
+| Turn rate at best turn speed | 84°/s | 76°/s |
+| Tank at full throttle | 1,440 s | 960 s |
+| Dive brakes hold (u/s) | 208 | none |
+
+- **Guns as four entries** (#250), the hangar counting six barrels: the F4U-1D's inner pairs (1,600
+  rounds/min, 800 rounds) at ±6.5 u and outer guns (800, 400) at ±7.16 u; the P-51D's inboard guns
+  alone (800, 400) at ±5.19 u and each wing's centre and outboard guns as a pair (1,600, 540) at ±5.89
+  u. The places are the reference drawings' gun ports.
+- **Hit size 1.0 and fighter HP** for both (X1); the Mustang's belly radiator counts against the
+  fuselage (X8).
+- **The Corsair's dive brakes** are only its `dive_brake_mph` (325), which the flight rules already
+  read for the Ju 87D: no other code.
+- **The models,** at exactly 1.3 ft per u: the F4U-1D 31.5 × 25.6 u (wings spread), two sprite cells
+  wide, its inverted gull wing falling 22 degrees to the crank at 4.7 u out, the lowest point, and the
+  -1D's raised frameless hood; the P-51D 28.5 × 24.8 u in a fighter's cell, with its bubble canopy,
+  dorsal fin fillet and kinked wing root. The game's red spinners.
+- **The paint**, picked from the paint pictures (owner, 2026-12-07, `out/agents/plane/paint-f4u1d.png`,
+  `paint-p51d.png`; the unpicked looks are kept in `out/agents/plane/unpicked-looks-us.cpp`). No
+  national insignia; the game's red spinners.
+  - **F4U-1D, plain, in Glossy Sea Blue overall** (row 3): the estimate {30, 42, 62}, between the
+    measured FS 15042 chip and a paint maker's match, on every surface. No marks: the Navy had no
+    recognition marks in 1944 but the insignia. Its capped centre-section pylons are kept. (The
+    model's scheme is one parameter of `corsair_build`, so the tri-colour, pictured and not picked,
+    stays easy to restore.)
+  - **P-51D, look (b2), the invasion stripes of June 1944, on natural metal:** natural metal
+    {182, 186, 192} (`kSilver`), the US Army olive drab {81, 76, 64} on top of the cowling from the
+    windscreen forward, down to z 0.55; five 18 in (1.154 u) stripes, white {236, 236, 232}, black
+    {34, 34, 32} (the P-47D's, one black for the game; the pictures had {32, 32, 32}), white, black,
+    white, round the rear fuselage and the radiator scoop from y -1.80 back to -7.57 (behind the
+    wing: the order's spacing doesn't fit the Mustang) and round each wing, top and bottom, from x
+    2.30 to 8.07 (est.).
+
 ### Damage (`flight.md`, Damage, per plane)
 
 - **Fighters:** engine 40, each wing 40, fuselage 60, tail 30 HP (enemies'
@@ -928,6 +1050,11 @@ figures are the doc's too; in the other rows they are this file's list (Sources,
 | Supermarine Spitfire IX (`spitfire9`) | **43,400** (BF274 at the combat rating, approved 2026-12-07, S2) | 42,100 ft at the normal climb rating [1]; 43,000 ft [2][3] | `planes/spitfire9.md` [1] |
 | de Havilland Mosquito FB.VI (`mosquito6`) | **33,000** (approved 2026-12-07, Q1) | 29,800 ft estimated on HJ679 with drop tanks [1]; 33,300 ft [11] | `planes/mosquito6.md` [14] |
 | Hawker Tempest V (`tempest5`) | **34,000** (A&AEE on JN731, approved 2026-12-07, H4) | 35,000 ft at maximum weight, 36,000 ft at mean [4]; 36,500 ft [1] | `planes/tempest5.md` [3] |
+| Republic P-47D (`p47d`) | **40,500** (the D-10 at 13,234 lb; owner, 2026-12-07) | 41,300 ft absolute [5]; 39,000 ft (a D-6 without water) [6]; 35,000-36,000 ft [9]; 42,000 ft [10] | `planes/p47d.md` [5] |
+| Grumman F6F-3 (`f6f3`) | **37,000** (No. 40164, overload, military power; owner, 2026-12-07) | 37,800-38,900 ft lighter [4]; 38,800 ft (the -10W) [1]; 34,400-35,500 ft (Grumman est.) [2] | `planes/f6f3.md` [3] |
+| North American P-51B (`p51b`) | **42,000** (Wright Field; owner, 2026-12-07) | 42,600 ft absolute [2]; 42,800 ft at combat rating [8]; 40,500 ft (the V-1650-7) [4] | `planes/p51b.md` [2][3] |
+| Vought F4U-1D (`f4u1d`) | **39,300** (BuAer, normal power, 12,175 lb; owner, H3) | 40,000 ft combat and 39,800 military power [2]; 37,100 ft (Vought est.) [3]; 37,000 ft [14] | `planes/f4u1d.md` [2] |
+| North American P-51D (`p51d`) | **41,600** (Wright Field, D-15-NA 44-15342; owner, 2026-12-07) | 41,900 ft [1][2]; 41,500 ft at mean weight [5]; 40,500 ft [14] | `planes/p51d.md` [6] |
 | Keystone B-6A (`b6a`) | **14,100** | none found | [23], [24] |
 | Martin B-10B (`b10b`) | **24,200** | none found | [5] (from Swanborough and Bowers), [6] (HistoryOfWar) |
 | Dornier Do 23G (`do23g`) | **13,800** (4,200 m) | none found | [25] (from Green; Donald), [26] |
