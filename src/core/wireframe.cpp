@@ -9,8 +9,16 @@ namespace {
 
 using Pt = WirePoint;
 
-[[nodiscard]] float cross(Pt o, Pt a, Pt b) noexcept {
-    return (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+// The cross product, in doubles: the models' corners are floats, so their differences and
+// products come out exact there, and a point repeated or right on a line gives exactly 0 on every
+// compiler. In floats GCC fuses the multiply and the subtract (MSVC doesn't), which turned a
+// repeated corner's 0 into a hair either side and left it doubled in a hull.
+[[nodiscard]] double cross(Pt o, Pt a, Pt b) noexcept {
+    const double ax = static_cast<double>(a.x) - static_cast<double>(o.x);
+    const double ay = static_cast<double>(a.y) - static_cast<double>(o.y);
+    const double bx = static_cast<double>(b.x) - static_cast<double>(o.x);
+    const double by = static_cast<double>(b.y) - static_cast<double>(o.y);
+    return ax * by - ay * bx;
 }
 
 // The convex hull (Andrew's monotone chain), counter-clockwise.
@@ -23,14 +31,14 @@ using Pt = WirePoint;
     std::vector<Pt> h(p.size() * 2);
     std::size_t k = 0;
     for (const Pt& q : p) {
-        while (k >= 2 && cross(h[k - 2], h[k - 1], q) <= 0.0f) {
+        while (k >= 2 && cross(h[k - 2], h[k - 1], q) <= 0.0) {
             --k;
         }
         h[k++] = q;
     }
     const std::size_t lower = k + 1;
     for (std::size_t i = p.size() - 1; i-- > 0;) {
-        while (k >= lower && cross(h[k - 2], h[k - 1], p[i]) <= 0.0f) {
+        while (k >= lower && cross(h[k - 2], h[k - 1], p[i]) <= 0.0) {
             --k;
         }
         h[k++] = p[i];
@@ -40,13 +48,13 @@ using Pt = WirePoint;
 }
 
 [[nodiscard]] float area(const std::vector<Pt>& poly) noexcept {
-    float twice = 0.0f;
+    double twice = 0.0; // in doubles too, so a block right at the size limit falls the same way
     for (std::size_t i = 0; i < poly.size(); ++i) {
         const Pt& a = poly[i];
         const Pt& b = poly[(i + 1) % poly.size()];
-        twice += a.x * b.y - b.x * a.y;
+        twice += static_cast<double>(a.x) * b.y - static_cast<double>(b.x) * a.y;
     }
-    return std::abs(twice) * 0.5f;
+    return static_cast<float>(std::abs(twice) * 0.5);
 }
 
 } // namespace
@@ -80,41 +88,46 @@ struct Span {
     float hi = 0.0f;
 };
 
-// The stretch of the segment p0 -> p1 inside a counter-clockwise convex outline: strictly, or
-// with the outline's edge counted in (`edge`). Empty (lo >= hi) when it misses. Its ends are
-// where the segment crosses the outline, worked out exactly rather than sampled, so a hair's
-// difference in a model's numbers (one compiler's maths against another's) moves them by no
-// more than a hair.
+// The stretch of the segment p0 -> p1 inside a counter-clockwise convex outline: strictly (on
+// its edge is out), or with the outline's edge counted in (`edge`). Empty (lo >= hi) when it
+// misses. Its ends are where the segment crosses the outline, worked out exactly rather than
+// sampled, and models line their blocks' edges up exactly, so anything within kFlat of an
+// outline's edge is on it: the same models give the same lines on every compiler.
 [[nodiscard]] Span clip(const std::vector<Pt>& poly, Pt p0, Pt p1, bool edge) noexcept {
     if (poly.size() < 3) {
         return {};
     }
-    constexpr float kOnEdge = 1e-4f;
-    const float slack = edge ? kOnEdge : 0.0f;
-    Span s{0.0f, 1.0f};
+    constexpr double kFlat = 1e-9;   // u², on the line
+    constexpr double kOnEdge = 1e-4; // u², near enough the edge to count it in
+    const double slack = edge ? kOnEdge : -kFlat;
+    double lo = 0.0;
+    double hi = 1.0;
     for (std::size_t i = 0; i < poly.size(); ++i) {
         const Pt& a = poly[i];
         const Pt& b = poly[(i + 1) % poly.size()];
+        if (a.x == b.x && a.y == b.y) {
+            continue; // a corner given twice is no edge
+        }
         // Inside this edge where c0 + t (c1 - c0) > 0: the cross product runs straight along it.
-        const float c0 = cross(a, b, p0) + slack;
-        const float c1 = cross(a, b, p1) + slack;
-        if (c0 <= 0.0f && c1 <= 0.0f) {
+        const double c0 = cross(a, b, p0) + slack;
+        const double c1 = cross(a, b, p1) + slack;
+        if (c0 <= 0.0 && c1 <= 0.0) {
             return {};
         }
-        if (c0 > 0.0f && c1 > 0.0f) {
+        if (c0 > 0.0 && c1 > 0.0) {
             continue;
         }
-        const float t = c0 / (c0 - c1);
-        if (c0 <= 0.0f) {
-            s.lo = std::max(s.lo, t);
+        const double t = c0 / (c0 - c1);
+        if (c0 <= 0.0) {
+            lo = std::max(lo, t);
         } else {
-            s.hi = std::min(s.hi, t);
+            hi = std::min(hi, t);
         }
-        if (s.lo >= s.hi) {
+        if (lo >= hi) {
             return {};
         }
     }
-    return s;
+    return {static_cast<float>(lo), static_cast<float>(hi)};
 }
 
 } // namespace
