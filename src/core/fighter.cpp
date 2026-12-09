@@ -245,8 +245,8 @@ std::vector<Block> fury_model() {
     m.push_back(
         taper_y(-0.4f, 1.12f, -1.35f, 1.5f, -8.4f, 0.26f, -0.64f, 0.81f, kUkSilver, Part::Tail));
     // The fin, the rudder reaching below the fuselage, and the tailplane with its rounded tips.
-    // The fin and rudder are 0.4 u thick, as the other fighters': thinner, the rudder drops out
-    // of the sprite seen from nearly ahead or behind.
+    // The fin and rudder are 0.4 u thick, as the other fighters': thinner, the rudder dropped out
+    // of the sprite seen from nearly ahead or behind, before the baker kept thin blocks (#300).
     m.push_back(
         taper_y(-8.4f, 0.2f, 0.81f, 3.47f, -6.35f, 0.2f, 0.81f, 0.9f, kUkSilver, Part::Tail));
     m.push_back(
@@ -1576,8 +1576,8 @@ void bf109f_airframe(std::vector<Block>& m) {
     m.push_back(box(-0.69f, 0.69f, 0.5f, 3.56f, 1.35f, 1.89f, kGlass, Part::Cockpit));
     m.push_back(box(-0.35f, 0.35f, 1.4f, 2.4f, 1.35f, 1.95f, kLeather, Part::Cockpit));
     // The fin in two steps to its rounded top, mottled; the rudder behind the hinge in two, and its
-    // foot under the tail cone. 0.44 u thick, as the Hurricane's: the drawing's 0.26 drops out of
-    // the sprite seen from ahead or behind.
+    // foot under the tail cone. 0.44 u thick, as the Hurricane's: the drawing's 0.26 dropped out of
+    // the sprite seen from ahead or behind, before the baker kept thin blocks (#300).
     for (const Profile& yz :
          {Profile{{{-9.63f, 1.07f}, {-6.9f, 1.07f}, {-7.71f, 2.0f}, {-9.63f, 2.0f}}},
           Profile{{{-9.63f, 2.0f}, {-7.71f, 2.0f}, {-8.9f, 3.42f}, {-9.63f, 3.52f}}}}) {
@@ -2073,7 +2073,7 @@ std::vector<Block> late_fw190_build(const LateFw190& p, LateFwKind kind) {
         box(-0.35f, 0.35f, p.pilot[0], p.pilot[1], p.sill_z, 2.4f, kLeather, Part::Cockpit));
     // The fin under its leading edge, 76, with a patch of the second colour a hair proud of it;
     // the rudder behind the hinge to its rounded top. The fin 0.44 u thick and the rudder 0.36, as
-    // on the Bf 109F-4 and the A-3: thinner, they drop out of the sprite seen from ahead or behind.
+    // on the Bf 109F-4 and the A-3 (the baker keeps a thinner one too, as a 1 px line, #300).
     for (const Profile& yz : p.fin) {
         m.push_back(profile(0.22f, yz, kRlm76, Part::Tail));
     }
@@ -2303,7 +2303,8 @@ std::vector<Block> heyford_model() {
                                  {9.61f, -18.3f, 1.05f, 1.55f},
                                  {8.33f, -17.23f, 1.05f, 1.55f}}},
                                kNivo, Part::Tail));
-        // 0.6 u thick: the plan's 0.5 drops out of the sprite seen from ahead or behind.
+        // 0.6 u thick: the plan's 0.5 dropped out of the sprite seen from ahead or behind, before
+        // the baker kept thin blocks (#300).
         const float fin_in = side < 0.0f ? -5.15f : 4.55f;
         m.push_back(
             side_profile(fin_in, fin_in + 0.6f,
@@ -2591,7 +2592,8 @@ std::vector<Block> bf110_model() {
                                camo, Part::Tail));
         // The fin at the tailplane's tip, its leading edge curving back to the rounded top, and the
         // rudder behind it, both 65 mottled with 02 and 71. Both 0.68 u thick about the traced 5.70
-        // (the real 0.32 drops out of the sprite seen from ahead or behind, as the Heyford's did).
+        // (the real 0.32 dropped out of the sprite seen from ahead or behind, as the Heyford's did,
+        // before the baker kept thin blocks, #300).
         const auto [fin_in, fin_out] = across(side, 5.36f, 6.04f);
         m.push_back(side_profile(
             fin_in, fin_out,
@@ -3027,7 +3029,8 @@ std::vector<Block> f4f4_model() {
     constexpr float kCut = -0.4f; // Blue Gray down to about the wing root's underside
     // The hub, the cowling tapering to its lip, and the dark engine inside it. The hub is the
     // game's red spinner (owner, C8), as big as the He 51's, the smallest, rather than the real
-    // 0.48 u: smaller, it drops out of the sprite seen from the side.
+    // 0.48 u: smaller, it dropped out of the sprite seen from the side, before the baker kept thin
+    // blocks (#300).
     m.push_back(taper_y(9.43f, 0.35f, -0.35f, 0.35f, 11.01f, 0.2f, -0.2f, 0.2f, kSpinnerColour,
                         Part::Engine));
     constexpr Section kCowlBack{1.82f, -1.87f, 1.87f};
@@ -3994,7 +3997,8 @@ std::vector<Block> p47d_model() {
     constexpr WingStation kTailJoint{3.2f, -13.31f, -9.97f, 0.63f, 0.91f};
     constexpr WingStation kTailOut{3.2f, -13.31f, -9.97f, 0.67f, 0.87f};
     constexpr WingStation kTailEnd{5.6f, -12.68f, -10.88f, 0.67f, 0.87f};
-    // The tip a little thicker than the real one, so seen edge on it still shows.
+    // The tip a little thicker than the real one, so seen edge on it still showed before the baker
+    // kept thin blocks (#300).
     constexpr WingStation kTipRoot{5.2f, -12.79f, -10.73f, 0.66f, 0.88f};
     constexpr WingStation kTip{6.12f, -12.2f, -11.6f, 0.66f, 0.88f};
     for (const float side : {-1.0f, 1.0f}) {

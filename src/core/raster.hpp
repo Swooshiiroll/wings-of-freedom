@@ -51,6 +51,25 @@ struct Sprite {
 // pixel (a fin, a spinner) would cover no pixel centre seen end-on, heading north or south, and
 // vanish. A mark on a fin's middle-line blade (Block::blade) goes as that blade, so the two stay
 // together at every size.
+//
+// Thin blocks anywhere keep a skeleton too (#300). A block's faces fill only the pixels whose
+// centres they hold, so a block under a pixel across (a gun barrel, a strut, a fin seen edge-on)
+// would show at one heading and vanish at the next. Each of its box directions (box()'s corners
+// 0 to 1, 0 to 3 and 0 to 4, each the mean of its four edges) under 1 u long at the model's own
+// size is collapsed to its middle, leaving its core: a rod, a flat quad or a dot. In a pose where
+// the block's outline is under 1 px across at its narrowest on the full-size plane (as drawn,
+// under min(1, Drawn::scale) px), the core's edges are drawn as 1 px lines as well: one pixel in
+// each column (or row, the way the line runs furthest) whose centre lies between its ends, the
+// one pixel holding its middle when none does. So at every size only the parts that drop out at
+// full size (barrels, struts, thin fins and tips) get lines and stay steady, a distant plane
+// otherwise looks as before #300, and nothing fattens above full size (the owner, 2026-12-09).
+// The lines are depth-tested like the faces, take the fire and the wing wear as they do, and the
+// colour of the block's face turned most to the eye (in the shadow, the shadow's). Wherever it
+// isn't that thin, a block is drawn by its faces alone. Paint keeps none: an insignia's plate
+// (Block::plate), and a coat of paint (Block::detail, under 0.1 u in a direction at the model's
+// own size), which lies flush on what it paints and would only show as a stray pixel at its
+// outline (the owner, 2026-12-09). Bombs keep none either (Drawn::skeletons, below), and
+// render_ortho draws none.
 [[nodiscard]] bool centre_sliver(const Block& b) noexcept;
 
 inline constexpr std::uint32_t kOutline = 0xff1a1c14u;
@@ -110,24 +129,35 @@ inline constexpr std::uint32_t kFlameMid = 0xffff9628u; // orange
 inline constexpr std::uint32_t kFlameLow = 0xffc83c19u; // red
 inline constexpr std::uint32_t kSoot = 0xff261f1au;     // charred skin
 
+// How a model is drawn, for the thin blocks' skeletons (above).
+struct Drawn {
+    // The share of its own size it's drawn at (scaled_model's), so its thin parts and its coats of
+    // paint are told at their own size at every size step.
+    float scale = 1.0f;
+    // Whether thin blocks keep their skeletons: off for the bombs, which stay as approved (the
+    // owner, 2026-12-09, #300).
+    bool skeletons = true;
+};
+
 // Draws the model's blocks that show with `parts` (core/fighter.hpp's shows(): its part is there,
 // and what it hangs from, so a twin's engine goes with its lost wing, and its fire with it), posed,
 // with its origin at pixel (ox, oy) of a w x h sprite: z-buffered, flat-shaded by a fixed sun from
-// the upper left, with a 1 px dark outline.
+// the upper left, thin blocks kept by their skeletons (above), with a 1 px dark outline.
 [[nodiscard]] Sprite render_model(const std::vector<Block>& model, const Pose& pose, int w, int h,
                                   float ox, float oy, std::uint32_t parts = kAllParts,
-                                  WingWear wear = {}, const BurnLook& burn = {});
+                                  WingWear wear = {}, const BurnLook& burn = {},
+                                  const Drawn& drawn = {});
 
 // The same without the 1 px dark outline, for small things (a bomb) where it would eat the shape.
 [[nodiscard]] Sprite render_model_plain(const std::vector<Block>& model, const Pose& pose, int w,
-                                        int h, float ox, float oy);
+                                        int h, float ox, float oy, const Drawn& drawn = {});
 
 // The model's shadow: the posed model (the blocks that show with `parts`) flattened onto the
 // ground, as a see-through dark shape with its origin (the point under the plane) at pixel (ox,
 // oy).
 [[nodiscard]] Sprite render_shadow(const std::vector<Block>& model, const Pose& pose, int w, int h,
                                    float ox, float oy, std::uint32_t parts = kAllParts,
-                                   WingWear wear = {});
+                                   WingWear wear = {}, const Drawn& drawn = {});
 
 // Straight-on views of a model, for checking it against a reference drawing (tools/plane-ref), in
 // the model's frame (x toward the right wingtip, y toward the nose, z up): from the left with the

@@ -25,6 +25,12 @@ inline constexpr float kBombPx = 8.0f;
 [[nodiscard]] std::vector<Block> bomb_model(Nation nation, float weight_lb,
                                             float px_100lb = kBombPx);
 
+// How the baker draws a bomb (core/raster's Drawn) at `scale` of its full size step: without the
+// thin blocks' skeletons, so the bombs look as approved (the owner's decision of 2026-12-09, #300).
+[[nodiscard]] constexpr Drawn bomb_drawn(float scale = 1.0f) noexcept {
+    return Drawn{.scale = scale, .skeletons = false};
+}
+
 // How a bomb with this velocity (u/s, z up) is posed: its nose along its path as it's drawn. The
 // model's own height is drawn taller than altitude (core/iso.hpp), so the drawn nose is shallower
 // than the path's real angle. Straight down has no heading to take, so it points north.

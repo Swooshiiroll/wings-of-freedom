@@ -58,7 +58,8 @@ void BombSprites::draw(SDL_Renderer* r, const Bomb& b, Nation nation, const View
             bomb_model(nation, static_cast<float>(weight), px_100lb * scale);
         const int cell = bomb_cell_px(model);
         const float mid = static_cast<float>(cell) * 0.5f;
-        const Sprite s = render_model(model, bomb_pose_of(pose), cell, cell, mid, mid);
+        const Sprite s = render_model(model, bomb_pose_of(pose), cell, cell, mid, mid, kAllParts,
+                                      {}, {}, bomb_drawn(scale));
         Entry e;
         e.cell = cell;
         e.texture =

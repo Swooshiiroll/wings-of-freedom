@@ -140,16 +140,18 @@ SDL_Texture* PlaneSprites::posed(ModelId id, std::uint32_t parts, int step, cons
     }
     const int cell = cell_px(id, step);
     const float mid = static_cast<float>(cell) * 0.5f;
-    const std::vector<Block> model =
-        scaled_model(model_of(id), static_cast<float>(step) / kFullSizeStep);
+    const float scale = static_cast<float>(step) / kFullSizeStep;
+    const std::vector<Block> model = scaled_model(model_of(id), scale);
+    const Drawn drawn{.scale = scale};
     Pose pose = tumble_pose(tumbling);
     if (!falling) {
         pose = {static_cast<float>(c.column) * (360.0f / kHeadings),
                 static_cast<float>(c.row / kBanks - kPitches / 2) * 10.0f,
                 static_cast<float>(lean) * kRollStepDeg};
     }
-    const Sprite s = shadow ? render_shadow(model, pose, cell, cell, mid, mid, parts, wear)
-                            : render_model(model, pose, cell, cell, mid, mid, parts, wear, burn);
+    const Sprite s =
+        shadow ? render_shadow(model, pose, cell, cell, mid, mid, parts, wear, drawn)
+               : render_model(model, pose, cell, cell, mid, mid, parts, wear, burn, drawn);
     SDL_Texture* t = upload(renderer_, s.pixels, s.w, s.h);
     tumbles_.emplace(key, t);
     return t;
@@ -159,8 +161,9 @@ PlaneSprites::Pixels PlaneSprites::bake_pixels(ModelId id, std::uint32_t parts, 
     const Uint64 start = SDL_GetTicksNS();
     const int cell = cell_px(id, step);
     const int atlas_w = cell * kColumns;
-    const std::vector<Block> model =
-        scaled_model(plane_model(id), static_cast<float>(step) / kFullSizeStep);
+    const float scale = static_cast<float>(step) / kFullSizeStep;
+    const std::vector<Block> model = scaled_model(plane_model(id), scale);
+    const Drawn drawn{.scale = scale};
     const auto n = static_cast<std::size_t>(atlas_w) * static_cast<std::size_t>(cell * kRows);
     const bool with_shadow = step <= kFullSizeStep; // shadows lie below you: never bigger
     Pixels out;
@@ -176,11 +179,11 @@ PlaneSprites::Pixels PlaneSprites::bake_pixels(ModelId id, std::uint32_t parts, 
                                 static_cast<float>(p - kPitches / 2) * 10.0f,
                                 static_cast<float>(b - 1) * kBakedBankDeg};
                 const int row = p * kBanks + b;
-                blit(render_model(model, pose, cell, cell, mid, mid, parts), out.plane, atlas_w, h,
-                     row);
+                blit(render_model(model, pose, cell, cell, mid, mid, parts, {}, {}, drawn),
+                     out.plane, atlas_w, h, row);
                 if (with_shadow) {
-                    blit(render_shadow(model, pose, cell, cell, mid, mid, parts), out.shadow,
-                         atlas_w, h, row);
+                    blit(render_shadow(model, pose, cell, cell, mid, mid, parts, {}, drawn),
+                         out.shadow, atlas_w, h, row);
                 }
             }
         }
