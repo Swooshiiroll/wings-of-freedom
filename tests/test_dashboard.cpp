@@ -217,6 +217,84 @@ TEST_CASE("A model's wireframe stays near its middle") {
     }
 }
 
+namespace {
+
+float drawn_length(const std::vector<WireLine>& lines) {
+    float sum = 0.0f;
+    for (const WireLine& w : lines) {
+        sum += std::hypot(w.x1 - w.x0, w.y1 - w.y0);
+    }
+    return sum;
+}
+
+constexpr Rgb8 kGrey{120, 120, 120};
+
+} // namespace
+
+TEST_CASE("The wireframe draws a surface's outside edge only, with no seams between its blocks") {
+    // A wing built from two panels side by side: only the outline of the two together (#301).
+    const std::vector<Block> wing = {
+        box(-8.0f, -4.0f, 0.0f, 2.0f, 0.0f, 0.2f, kGrey, Part::LeftWing),
+        box(-4.0f, 0.0f, 0.0f, 2.0f, 0.0f, 0.2f, kGrey, Part::LeftWing)};
+    const std::vector<WireLine> lines = top_wireframe(wing);
+    CHECK(drawn_length(lines) == doctest::Approx(2.0f * (8.0f + 2.0f)).epsilon(0.001));
+    for (const WireLine& w : lines) {
+        CHECK_FALSE((std::abs(w.x0 + 4.0f) < 0.01f && std::abs(w.x1 + 4.0f) < 0.01f)); // no seam
+    }
+    // A block inside another of its surface adds nothing.
+    const std::vector<Block> inner = {box(-8.0f, -2.0f, 0.0f, 4.0f, 0.0f, 0.2f, kGrey, Part::Tail),
+                                      box(-6.0f, -4.0f, 1.0f, 3.0f, 0.0f, 0.2f, kGrey, Part::Tail)};
+    CHECK(drawn_length(top_wireframe(inner)) ==
+          doctest::Approx(2.0f * (6.0f + 4.0f)).epsilon(0.001));
+    // Two parts are two outlines, even touching.
+    const std::vector<Block> two = {
+        box(-8.0f, -4.0f, 0.0f, 2.0f, 0.0f, 0.2f, kGrey, Part::LeftWing),
+        box(-4.0f, 0.0f, 0.0f, 2.0f, 0.0f, 0.2f, kGrey, Part::Engine)};
+    CHECK(drawn_length(top_wireframe(two)) == doctest::Approx(2.0f * 12.0f).epsilon(0.001));
+}
+
+TEST_CASE("A biplane's upper and lower wings each keep their whole outline") {
+    // Their heights don't meet, so they're two surfaces of the one part (owner, #301).
+    const std::vector<Block> wings = {
+        box(-8.0f, -1.0f, 0.0f, 2.0f, 0.0f, 0.2f, kGrey, Part::LeftWing),  // lower
+        box(-9.0f, -1.0f, 0.5f, 2.5f, 3.0f, 3.2f, kGrey, Part::LeftWing)}; // upper, staggered
+    CHECK(drawn_length(top_wireframe(wings)) ==
+          doctest::Approx(2.0f * (7.0f + 2.0f) + 2.0f * (8.0f + 2.0f)).epsilon(0.001));
+}
+
+TEST_CASE("Wing and tail lines stop at the filled body; the engine keeps its whole outline") {
+    const std::vector<Block> plane = {
+        box(-1.0f, 1.0f, -6.0f, 6.0f, 0.0f, 1.0f, kGrey, Part::Fuselage),
+        box(-6.0f, 6.0f, 0.0f, 2.0f, 0.3f, 0.5f, kGrey, Part::LeftWing),
+        box(-3.0f, 3.0f, -6.0f, -5.0f, 0.3f, 0.5f, kGrey, Part::Tail),
+        box(-0.8f, 0.8f, 4.0f, 6.0f, 0.1f, 0.9f, kGrey, Part::Engine)};
+    float engine = 0.0f;
+    for (const WireLine& w : top_wireframe(plane)) {
+        if (w.part == Part::LeftWing || w.part == Part::Tail) {
+            CAPTURE(w.x0);
+            CAPTURE(w.x1);
+            CHECK(std::abs((w.x0 + w.x1) * 0.5f) >= 0.99f); // never across the body
+        }
+        if (w.part == Part::Engine) {
+            engine += std::hypot(w.x1 - w.x0, w.y1 - w.y0);
+        }
+    }
+    CHECK(engine ==
+          doctest::Approx(2.0f * (1.6f + 2.0f)).epsilon(0.001)); // inside the body, all of it
+}
+
+TEST_CASE("Paint never changes a plane's damage wireframe") {
+    std::vector<Block> structure = {
+        box(-1.0f, 1.0f, -6.0f, 6.0f, 0.0f, 1.0f, kGrey, Part::Fuselage),
+        box(-6.0f, 6.0f, 0.0f, 2.0f, 0.3f, 0.5f, kGrey, Part::LeftWing)};
+    std::vector<Block> painted = structure;
+    Block band = box(-1.5f, 1.5f, -1.0f, 3.0f, -0.1f, 1.1f, kGrey, Part::Fuselage);
+    band.detail = true; // a paint band wider than the body
+    painted.push_back(band);
+    CHECK(drawn_length(top_wireframe(painted)) ==
+          doctest::Approx(drawn_length(top_wireframe(structure))));
+}
+
 TEST_CASE("A stopped engine says why while you glide, under fire and runway warnings") {
     MessageInput in;
     in.status = "WAVE 1";

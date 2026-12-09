@@ -401,16 +401,40 @@ void damage_diagram(const PanelState& s, Painter& p) {
     p.image("damage_background");
     const auto health = [&s](Part part) { return s.health[static_cast<std::size_t>(part)]; };
     const std::vector<Block> model = plane_model(s.model);
-    // About a 28 u span across the box, nose up; a much bigger plane is shrunk to fit.
-    float reach = 0.0f;
-    for (const Block& b : model) {
-        for (const Vec3& c : b.corners) {
-            reach = std::max({reach, std::abs(c.x), std::abs(c.y)});
+    const std::vector<WireLine> lines = top_wireframe(model);
+    const std::vector<std::vector<WirePoint>> body = body_shapes(model);
+    // Nose up, at about a 28 u span across the box, a bigger plane shrunk until what's drawn fits:
+    // 3 px inside the box, and above the PILOT light and label, centred in that space.
+    float left = 0.0f;
+    float right = 0.0f;
+    float back = 0.0f;
+    float front = 0.0f;
+    const auto reach = [&](float x, float y) {
+        left = std::min(left, x);
+        right = std::max(right, x);
+        back = std::min(back, y);
+        front = std::max(front, y);
+    };
+    for (const WireLine& w : lines) {
+        reach(w.x0, w.y0);
+        reach(w.x1, w.y1);
+    }
+    for (const std::vector<WirePoint>& shape : body) {
+        for (const WirePoint& w : shape) {
+            reach(w.x, w.y);
         }
     }
-    const float across = reach > 16.0f ? reach * 2.4f : 28.0f;
-    const float scale = static_cast<float>(std::min(box.w, box.h) - 8) / across;
-    const std::vector<WireLine> lines = top_wireframe(model);
+    constexpr int kInset = 3;
+    const int label_top = std::min(p.rect("damage_pilot_light").y, p.rect("damage_pilot_label").y);
+    const float room_left = static_cast<float>(box.x + kInset);
+    const float room_right = static_cast<float>(box.x + box.w - 1 - kInset);
+    const float room_top = static_cast<float>(box.y + kInset);
+    const float room_bottom = static_cast<float>(label_top - kInset);
+    const float usual = static_cast<float>(std::min(box.w, box.h) - 8) / 28.0f;
+    const float scale = std::min({usual, (room_right - room_left) / std::max(right - left, 1.0f),
+                                  (room_bottom - room_top) / std::max(front - back, 1.0f)});
+    const float ox = std::round((room_left + room_right) * 0.5f - (left + right) * 0.5f * scale);
+    const float oy = std::round((room_top + room_bottom) * 0.5f + (back + front) * 0.5f * scale);
     // What a line shows: its part's health, or gone with what it hangs from (a twin's engine with
     // its lost wing, drawn as the wing is).
     const auto shown = [&](const WireLine& w) {
@@ -420,17 +444,16 @@ void damage_diagram(const PanelState& s, Painter& p) {
     const auto draw_lines = [&](bool gone) {
         for (const WireLine& w : lines) {
             if (w.part != Part::Cockpit && (shown(w) <= 0.0f) == gone) {
-                p.canvas().line(box.cx() + w.x0 * scale, box.cy() - w.y0 * scale,
-                                box.cx() + w.x1 * scale, box.cy() - w.y1 * scale,
-                                damage_tint(shown(w)));
+                p.canvas().line(ox + w.x0 * scale, oy - w.y0 * scale, ox + w.x1 * scale,
+                                oy - w.y1 * scale, damage_tint(shown(w)));
             }
         }
     };
     draw_lines(true); // first, under the rest
-    for (const std::vector<WirePoint>& shape : body_shapes(model)) {
+    for (const std::vector<WirePoint>& shape : body) {
         std::vector<Point> outline;
         for (const WirePoint& w : shape) {
-            outline.push_back({box.cx() + w.x * scale, box.cy() - w.y * scale});
+            outline.push_back({ox + w.x * scale, oy - w.y * scale});
         }
         p.canvas().polygon(outline, damage_tint(health(Part::Fuselage)));
     }
