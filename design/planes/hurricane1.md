@@ -32,6 +32,10 @@ Approved in #250: the game values and upgrade tables below with every recommende
   camouflage, Dark Earth and Dark Green over Sky, the game's red spinner. No ID marks and no theatre
   or unit marks; the marks described below are no longer built (their code is kept outside the repo,
   `design/paint_jobs.md`).
+- **National insignia and its real spinner** (owner, 2026-12-09, #294): where this list says
+  the game's red spinner or no national insignia, that's superseded. The plain look wears its
+  nation's real insignia at their real size and places, and its spinner is its real colour
+  (National insignia and spinner (#294), below; `design/insignia.md`).
 - **Paint** (picked from the paint pictures, 2026-12-04): the **true 1940 camouflage**, Dark Earth
   and Dark Green as built (not lightened), one Dark Green {72, 72, 55} (BS 381C 641) for the
   Hurricane and the Spitfire; **Sky undersides** (not black and white); and the UK's **red, white
@@ -277,6 +281,18 @@ and blue bands.
    octane, or the Merlin XX?).
 10. **The height figures conflict** (10 ft 6 in against 13 ft 1.5 in); the drawing uses the traced
     in-flight height, which the model needs.
+
+## National insignia and spinner (#294)
+
+On the plain look, as approved (owner, 2026-12-09; `design/insignia.md`), laid by `core/insignia`
+at real size and place, nothing enlarged, with no lettering:
+
+- **Set:** the day fighters' of August to November 1940, to match its Sky undersides, in the RAF's
+  dull colours: Type B on the upper wings (49 in, est., at x ±10.5, y 4.0), Type A under them
+  (50 in), Hawker's A1 on the fuselage (45 in: a 35 in Type A in a 5 in yellow ring, at y -2.1), and
+  the 1940 fin flash (27 by 24 in, three 8 in stripes, red forward, its rear edge on the hinge at
+  y -10.9, its base on the tailplane, z 0.8).
+- **Spinner:** black, Night {40, 43, 47} (normal until Sky spinners came with the Sky band).
 
 ## Sources
 

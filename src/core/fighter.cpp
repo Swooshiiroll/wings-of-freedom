@@ -7,12 +7,18 @@
 #include <initializer_list>
 #include <utility>
 
+#include "core/insignia.hpp"
+
+// The models below build each spinner (or hub) in kSpinnerColour, the game's red, and with no
+// national insignia, as their comments say; airframe_model() and plane_model() (at the end) mark
+// and repaint the spinner in its real colour and add the insignia (#294, design/insignia.md).
+
 namespace wof {
 namespace {
 
 constexpr Rgb8 kEngineFace{46, 46, 42};
-constexpr Rgb8 kGlass{52, 66, 76};
-constexpr Rgb8 kLeather{98, 68, 42};
+constexpr Rgb8 kGlass = kCanopyGlassColour;
+constexpr Rgb8 kLeather = kPilotColour;
 
 // A block that runs along y from y0 to y1, with a different cross-section at each end: at y0 it
 // spans x -w0..w0 and z b0..t0, at y1 x -w1..w1 and z b1..t1 (a taper).
@@ -343,14 +349,15 @@ std::vector<Block> gauntlet_model() {
 // The Gloster Gladiator I (design/planes/gladiator1.md), from its reference drawing at 1.3 ft per
 // u: a single-bay biplane of equal span with rounded tips, a Mercury in a ringed cowling, the
 // RAF's first enclosed cockpit, cantilever legs and a Lewis gun fairing under each lower wing.
-// Aluminium, plain (owner, 2026-12-08, #289). 24.7 u across, 21.1 u long, 8.6 u from the wheels to
-// the fin top.
+// Aluminium, plain (owner, 2026-12-08, #289), with the natural metal cowling and the silver-grey
+// struts, cabane and legs of No. 72 Squadron's K6143 and the RAF Museum's K8042 (#294). 24.7 u
+// across, 21.1 u long, 8.6 u from the wheels to the fin top.
 std::vector<Block> gladiator_model() {
     std::vector<Block> m;
-    // The cowling (crossed boxes read round) with the collector ring at its front, the engine
-    // face and the spinner.
-    m.push_back(box(-1.65f, 1.65f, 7.4f, 9.0f, -1.15f, 1.15f, kSilverDark, Part::Engine));
-    m.push_back(box(-1.15f, 1.15f, 7.4f, 9.0f, -1.65f, 1.65f, kSilverDark, Part::Engine));
+    // The natural metal cowling (crossed boxes read round) with the collector ring at its front,
+    // the engine face and the spinner.
+    m.push_back(box(-1.65f, 1.65f, 7.4f, 9.0f, -1.15f, 1.15f, kSilver, Part::Engine));
+    m.push_back(box(-1.15f, 1.15f, 7.4f, 9.0f, -1.65f, 1.65f, kSilver, Part::Engine));
     m.push_back(box(-1.65f, 1.65f, 9.0f, 9.22f, -1.15f, 1.15f, kCollector, Part::Engine));
     m.push_back(box(-1.15f, 1.15f, 9.0f, 9.22f, -1.65f, 1.65f, kCollector, Part::Engine));
     m.push_back(box(-1.35f, 1.35f, 9.22f, 9.42f, -1.35f, 1.35f, kDark, Part::Engine));
@@ -399,14 +406,14 @@ std::vector<Block> gladiator_model() {
         constexpr float kStrutX = 9.12f;
         for (const auto& [foot, head] : {std::pair{4.72f, 6.43f}, std::pair{2.57f, 4.39f}}) {
             m.push_back(lean(side * kStrutX, foot, lower(kStrutX) + 0.8f, side * kStrutX, head,
-                             upper(kStrutX), 0.15f, 0.15f, kDark, wing));
+                             upper(kStrutX), 0.15f, 0.15f, kUkStrut, wing));
         }
         m.push_back(side_box(side, 4.61f, 5.05f, 1.84f, 4.92f, -1.9f, -1.3f, kUkSilver, wing));
         // The cabane and the main legs leaning out, the wheels.
-        m.push_back(lean(side * 1.43f, 4.55f, 1.0f, side * 2.55f, 4.55f, 2.3f, 0.15f, 0.25f, kDark,
-                         Part::Fuselage));
-        m.push_back(lean(side * 1.32f, 6.1f, -1.55f, side * 2.25f, 6.1f, -3.6f, 0.2f, 0.2f, kDark,
-                         Part::Fuselage));
+        m.push_back(lean(side * 1.43f, 4.55f, 1.0f, side * 2.55f, 4.55f, 2.3f, 0.15f, 0.25f,
+                         kUkStrut, Part::Fuselage));
+        m.push_back(lean(side * 1.32f, 6.1f, -1.55f, side * 2.25f, 6.1f, -3.6f, 0.2f, 0.2f,
+                         kUkStrut, Part::Fuselage));
         m.push_back(
             side_box(side, 2.5f, 3.08f, 5.17f, 7.05f, -4.89f, -3.01f, kDark, Part::Fuselage));
     }
@@ -5075,7 +5082,10 @@ std::vector<Block> bf109_model() {
     return m;
 }
 
-std::vector<Block> plane_model(ModelId id) {
+namespace {
+
+// Each model as its function builds it.
+std::vector<Block> built_model(ModelId id) {
     switch (id) {
     case ModelId::F22:
         return f22_model();
@@ -5167,11 +5177,98 @@ std::vector<Block> plane_model(ModelId id) {
     return fighter_model();
 }
 
+// Each fighter's real spinner on its plain look (#294, design/insignia.md; est. where its
+// design/planes/<id>.md has no source): UK and US as the approved pictures' plain rows, Germany's
+// RLM 70 (the standard propeller colour from 1937) and the 1933-36 biplanes' RLM 02. The bombers
+// and the F-22 keep the game's red.
+constexpr Rgb8 kBlackHub{30, 30, 30}; // the Navy's black blades and hub (1 February 1943)
+Rgb8 plain_spinner(ModelId id) {
+    switch (id) {
+    case ModelId::P26: // a bare hub
+    case ModelId::P12:
+    case ModelId::P36: // natural metal
+    case ModelId::Wildcat:
+    case ModelId::Hellcat:
+    case ModelId::P51D:
+    case ModelId::Gauntlet: // bare metal
+    case ModelId::Gladiator:
+        return kSilver;
+    case ModelId::P40:
+    case ModelId::P40E:
+    case ModelId::P38:
+    case ModelId::P47:
+    case ModelId::P51B:
+        return kOliveDrab41;
+    case ModelId::Corsair:
+        return kBlackHub;
+    case ModelId::Fury: // polished metal
+        return kUkMetal;
+    case ModelId::Hurricane: // black, until Sky came in with the Sky band
+    case ModelId::Spitfire:
+    case ModelId::Beaufighter:
+        return kNight;
+    case ModelId::Hurricane2c:
+    case ModelId::Spitfire5b:
+    case ModelId::Typhoon:
+    case ModelId::Spitfire9:
+    case ModelId::Tempest5:
+        return kSky;
+    case ModelId::Mosquito:
+        return kOceanGrey;
+    case ModelId::He51:
+    case ModelId::Ar65:
+        return kRlm02;
+    case ModelId::Bf109:
+    case ModelId::Bf109E:
+    case ModelId::Bf109F:
+    case ModelId::Fw190:
+    case ModelId::Bf110:
+    case ModelId::Ju87:
+    case ModelId::Bf109G:
+    case ModelId::Fw190A8:
+    case ModelId::Fw190F8:
+    case ModelId::Fw190D9:
+        return kRlm70;
+    case ModelId::B6:
+    case ModelId::Do23:
+    case ModelId::B10:
+    case ModelId::He111:
+    case ModelId::Heyford:
+    case ModelId::Blenheim:
+    case ModelId::F22:
+        break;
+    }
+    return kSpinnerColour;
+}
+
+} // namespace
+
+std::vector<Block> airframe_model(ModelId id) {
+    std::vector<Block> m = built_model(id);
+    const Rgb8 spinner = plain_spinner(id);
+    for (Block& b : m) {
+        // The spinners (or hubs) are structure; paint in the red (the F-22's nozzle glow) isn't
+        // one.
+        if (b.colour == kSpinnerColour && !b.detail) {
+            b.spinner = true;
+            b.colour = spinner;
+        }
+    }
+    return m;
+}
+
+std::vector<Block> plane_model(ModelId id) {
+    std::vector<Block> m = airframe_model(id);
+    static_cast<void>(insignia::lay(m, insignia::plain_insignia(id)));
+    return m;
+}
+
 std::vector<Block> scaled_model(std::vector<Block> model, float s) {
     for (Block& b : model) {
         for (Vec3& c : b.corners) {
             c = {c.x * s, c.y * s, c.z * s};
         }
+        b.blade *= s;
     }
     return model;
 }

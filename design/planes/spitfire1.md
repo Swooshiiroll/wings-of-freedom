@@ -34,6 +34,10 @@ Approved in #250: the game values and upgrade tables below with every recommende
   camouflage, Dark Earth and Dark Green over Sky, the game's red spinner. No ID marks and no theatre
   or unit marks; the marks described below are no longer built (their code is kept outside the repo,
   `design/paint_jobs.md`).
+- **National insignia and its real spinner** (owner, 2026-12-09, #294): where this list says
+  the game's red spinner or no national insignia, that's superseded. The plain look wears its
+  nation's real insignia at their real size and places, and its spinner is its real colour
+  (National insignia and spinner (#294), below; `design/insignia.md`).
 - **Paint** (picked from the paint pictures, 2026-12-04): the **true 1940 camouflage**, Dark Earth
   and Dark Green as built (not lightened), one Dark Green {72, 72, 55} (BS 381C 641) for the
   Spitfire and the Hurricane; **Sky undersides** (not black and white); and the UK's **red, white
@@ -307,6 +311,17 @@ camouflage true, and the red, white and blue bands.
 13. **The trace:** Marek Cel's three-view is about 4.5% long for its span (and NACA's own top view
     more), so the length and the span were scaled separately (the wing then comes to 241 sq ft).
     Heights in the profiles differ by up to 4%; the reference uses Marek Cel's.
+
+## National insignia and spinner (#294)
+
+On the plain look, as approved (owner, 2026-12-09; `design/insignia.md`), laid by `core/insignia`
+at real size and place, nothing enlarged, with no lettering:
+
+- **Set:** the day fighters' of August to November 1940, in the RAF's dull colours: Type B on the
+  upper wings (56 in, at x ±9.4, y 3.9), Type A under them (50 in), A1 on the fuselage (35 in, at
+  y -2.12, Supermarine's place), and the 1940 fin flash (rear edge on the hinge at y -10.3, base
+  z 1.35, its red cut back to the leading edge).
+- **Spinner:** black, Night {40, 43, 47}.
 
 ## Sources
 

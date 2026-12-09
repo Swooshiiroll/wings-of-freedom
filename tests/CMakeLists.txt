@@ -41,6 +41,7 @@ add_executable(wof_tests
   test_fixed_step.cpp
   test_flight.cpp
   test_ground.cpp
+  test_insignia.cpp
   test_iso.cpp
   test_rng.cpp
   test_settings.cpp

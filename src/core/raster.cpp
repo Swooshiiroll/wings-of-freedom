@@ -44,18 +44,6 @@ struct Projected {
     return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
 }
 
-// A part on the centreline narrower than a pixel (fin, spinner) would cover no pixel centre seen
-// end-on, heading north or south, and vanish.
-[[nodiscard]] bool centre_sliver(const Block& b) noexcept {
-    float lo = b.corners[0].x;
-    float hi = lo;
-    for (const Vec3& c : b.corners) {
-        lo = std::min(lo, c.x);
-        hi = std::max(hi, c.x);
-    }
-    return std::abs(lo + hi) < 0.01f && (hi - lo) * std::numbers::sqrt2_v<float> < 1.0f;
-}
-
 [[nodiscard]] float dot(Vec3 a, Vec3 b) noexcept {
     return a.x * b.x + a.y * b.y + a.z * b.z;
 }
@@ -151,9 +139,43 @@ struct BlockWear {
             }
         }
     }
-    float lo = blk.corners[0].y;
+    // Its own chord; an insignia's plate takes the chord of what it lies on (the wing's skin, or
+    // the coat of paint on it), so its holes and tears are the wing's own there.
+    const Block* chord_of = &blk;
+    if (blk.plate) {
+        Vec3 mid{};
+        for (const Vec3& c : blk.corners) {
+            mid = {mid.x + c.x / 8.0f, mid.y + c.y / 8.0f, mid.z + c.z / 8.0f};
+        }
+        float nearest = 1e9f;
+        float closest = 1e9f;
+        for (const Block& b : model) {
+            if (b.part != blk.part || b.plate) {
+                continue;
+            }
+            Vec3 lo = b.corners[0];
+            Vec3 hi = lo;
+            for (const Vec3& c : b.corners) {
+                lo = {std::min(lo.x, c.x), std::min(lo.y, c.y), std::min(lo.z, c.z)};
+                hi = {std::max(hi.x, c.x), std::max(hi.y, c.y), std::max(hi.z, c.z)};
+            }
+            if (mid.x < lo.x || mid.x > hi.x || mid.y < lo.y || mid.y > hi.y) {
+                continue;
+            }
+            // Of the blocks there (the skin and its coats, a biplane's two wings), the one its
+            // height is in, or nearest; of those, the thinnest round it: the coat it lies on.
+            const float off = std::max({0.0f, lo.z - mid.z, mid.z - hi.z});
+            const float centre = std::abs(0.5f * (lo.z + hi.z) - mid.z);
+            if (off < nearest || (off == nearest && centre < closest)) {
+                nearest = off;
+                closest = centre;
+                chord_of = &b;
+            }
+        }
+    }
+    float lo = chord_of->corners[0].y;
     float hi = lo;
-    for (const Vec3& c : blk.corners) {
+    for (const Vec3& c : chord_of->corners) {
         lo = std::min(lo, c.y);
         hi = std::max(hi, c.y);
     }
@@ -378,8 +400,9 @@ Sprite render(const std::vector<Block>& model, const Pose& pose, int w, int h, f
                     normal = {-normal.x, -normal.y, -normal.z};
                 }
                 // A worn wing has gaps: only the faces turned to the eye, so what's behind a gap
-                // shows, not the inside of the wing.
-                if (worn.level > 0 && dot(normal, kToEye) <= 0.0f) {
+                // shows, not the inside of the wing. A plate (an insignia's piece) is drawn only
+                // by its faces turned to the eye too: the others are hidden behind them anyway.
+                if ((worn.level > 0 || blk.plate) && dot(normal, kToEye) <= 0.0f) {
                     continue;
                 }
                 const float len = std::sqrt(dot(normal, normal));
@@ -511,6 +534,20 @@ struct ViewAxes {
 }
 
 } // namespace
+
+bool centre_sliver(const Block& b) noexcept {
+    // A mark on a fin's middle-line blade goes as the blade (core/insignia).
+    if (b.blade > 0.0f) {
+        return b.blade * std::numbers::sqrt2_v<float> < 1.0f;
+    }
+    float lo = b.corners[0].x;
+    float hi = lo;
+    for (const Vec3& c : b.corners) {
+        lo = std::min(lo, c.x);
+        hi = std::max(hi, c.x);
+    }
+    return std::abs(lo + hi) < 0.01f && (hi - lo) * std::numbers::sqrt2_v<float> < 1.0f;
+}
 
 Sprite render_ortho(const std::vector<Block>& model, OrthoView view, int w, int h, float ox,
                     float oy, float px_per_u) {

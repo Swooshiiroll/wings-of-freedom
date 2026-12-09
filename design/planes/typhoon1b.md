@@ -16,6 +16,10 @@ three-view (magenta) and the car-door canopy's source (green) over the reference
   Scheme, Ocean Grey and Dark Green over Medium Sea Grey (its look (c)), the game's red spinner. No
   ID marks and no theatre or unit marks; the marks described below are no longer built (their code
   is kept outside the repo, `design/paint_jobs.md`).
+- **National insignia and its real spinner** (owner, 2026-12-09, #294): where this list says
+  the game's red spinner or no national insignia, that's superseded. The plain look wears its
+  nation's real insignia at their real size and places, and its spinner is its real colour
+  (National insignia and spinner (#294), below; `design/insignia.md`).
 - **Paint:** period colours, and the owner picks at model time from three looks: (a) the UK's
   1940-42 rings round the rear fuselage (three, 1.2 u each, red in front); (b) this plane's own
   period ID marks; (c) plain. **No national insignia** (no roundels, fin flash, serials or codes).
@@ -287,6 +291,17 @@ not an upgrade.
     48}), since yellow marks on a UK plane may read as German ones from above.
 11. **The spinner:** the game's red (as every plane) or the period Sky?
 12. **For the main session:** `flight.md`'s "attacked low, in shallow dives" for the Typhoon (above).
+
+## National insignia and spinner (#294)
+
+On the plain look, as approved (owner, 2026-12-09; `design/insignia.md`), laid by `core/insignia`
+at real size and place, nothing enlarged, with no lettering:
+
+- **Set:** the July 1942 set, as JP853 and DN406 show it, in the RAF's dull colours: Type B on the
+  upper wings (48 in, est., at x ±10.45, y 5.3), Type C under them (32 in), C1 on the fuselage
+  (36 in, at y -0.7, its front edge at the root fillet's back), and the 1942 fin flash (24 by 24 in,
+  red 11, white 2, blue 11, rear edge on the hinge at y -10.67, base z 1.14).
+- **Spinner:** Sky {187, 201, 165}.
 
 ## Sources
 

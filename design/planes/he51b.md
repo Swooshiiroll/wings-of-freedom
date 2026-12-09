@@ -18,6 +18,12 @@ spinner, the gun offsets at the troughs (**±0.40 u**), the stall **59 mph** (es
 landing speed), the year kept at 1935, every other stat as the game has it, `size` 1.0. The wing
 thickness left to the sprite sheets. **Paint picked** from the pictures (owner, 2026-12-08): (c2) plain RLM 02, not the light grey.
 
+- **National insignia and its real spinner** (owner, 2026-12-09, #294): where the decision above
+  or the model as built, below, says the game's red spinner or no national insignia, that's
+  superseded. The plain look wears its nation's real insignia at their real size and places, and
+  its spinner is its real colour (National insignia and spinner (#294), below;
+  `design/insignia.md`).
+
 ### The model as built (dispatch 2)
 
 - **Size:** 27.8 u across (the lower wing 21.7), 21.2 u long, 8.6 u from the tyres to the fin top
@@ -203,6 +209,18 @@ all agree with the sources above.
    ±0.40.
 6. **The wing thickness** in the build: the real 0.6 / 0.35 u, or the old biplanes' 0.8 u so edge-on
    wings read. Recommended: decide in dispatch 2 from the sprite sheets.
+
+## National insignia and spinner (#294)
+
+On the plain look, as approved (owner, 2026-12-09; `design/insignia.md`), laid by `core/insignia`
+at real size and place, nothing enlarged, with no lettering:
+
+- **Set:** T2 (1935-39), as I./JG 132's in summer 1935: narrow Balkenkreuze with a thin black
+  outline on both fuselage sides (2.07 u, measured, at y -2.08), the top of the upper wing (2.52 u,
+  est.) and under the lower wing (2.02 u, est.).
+- **The tail flag,** both faces: the red band (z 2.22 to 3.55) across the fin and rudder, the white
+  disc 1.13 u on the hinge, and in it a Balkenkreuz in place of the swastika. **Never a swastika.**
+- **Spinner:** RLM 02 {118, 128, 104} (est.).
 
 ## Sources
 

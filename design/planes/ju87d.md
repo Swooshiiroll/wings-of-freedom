@@ -42,6 +42,10 @@ recommended pick, and these, which win where they differ from the tables:
   down the sides of the fuselage and the cowling, on the fin and rudder and the spats, 65
   underneath; the game's red spinner. No ID marks and no theatre or unit marks; the marks described
   below are no longer built (their code is kept outside the repo, `design/paint_jobs.md`).
+- **National insignia and its real spinner** (owner, 2026-12-09, #294): where this list says
+  the game's red spinner or no national insignia, that's superseded. The plain look wears its
+  nation's real insignia at their real size and places, and its spinner is its real colour
+  (National insignia and spinner (#294), below; `design/insignia.md`).
 - **Paint** (Open questions 13; owner, 2026-12-05, picked from the paint pictures): RLM 70 and 71
   over 65, the D-1's 1942 standard, with Germany's real ID marks and no national insignia, **row
   (a): the cowling yellow all round and the rudder**, and the game's red spinner. **The colours are
@@ -430,6 +434,17 @@ Scaled values use `PlaneScale` (`planes.md`, The scale).
     fight as a fighter (AI, `wof-npc`)? *Settled (owner, 2026-12-04/05): its rear gunner fires; it
     makes for your base at its approach height (above) and fights once provoked (`flight.md`, Enemy
     attack planes).*
+
+## National insignia and spinner (#294)
+
+On the plain look, as approved (owner, 2026-12-09; `design/insignia.md`), laid by `core/insignia`
+at real size and place, nothing enlarged, with no lettering:
+
+- **Set:** T3 (1939-43): wide outlined crosses on both fuselage sides (2.27 u, est., at y -5.60) and
+  under the wings (3.15 u, est., outboard of the crank, clear of the dive brakes), narrow ones on
+  top (2.52 u, on the outer wing); a wide cross on the fin, ahead of the rudder (2.15 u, est.).
+  **Never a swastika.**
+- **Spinner:** RLM 70 {40, 50, 38} (est.).
 
 ## Sources
 

@@ -17,7 +17,7 @@ namespace {
     WingShape s;
     bool first = true;
     bool engine_first = true;
-    for (const Block& b : plane_model(id)) {
+    for (const Block& b : airframe_model(id)) {
         const bool wing = b.part == Part::LeftWing || b.part == Part::RightWing;
         float low = 0.0f;
         float high = 0.0f;
@@ -54,7 +54,7 @@ constexpr float kCockpitMargin = 0.5f;
     bool first = true;
     bool tail_first = true;
     bool nacelle_first = true;
-    for (const Block& b : plane_model(id)) {
+    for (const Block& b : airframe_model(id)) {
         if (b.part == Part::LeftWing || b.part == Part::RightWing) {
             continue;
         }

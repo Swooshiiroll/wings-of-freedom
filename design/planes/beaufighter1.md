@@ -97,6 +97,10 @@ bands), left off the damage wireframe.
 - **Paint: plain** (owner, 2026-12-08, #289, the paint review: every fighter plain): Dark Earth and
   Dark Green over Sky, the game's red spinners. No ID marks and no theatre or unit marks; the marks
   described below are no longer built (their code is kept outside the repo, `design/paint_jobs.md`).
+- **National insignia and its real spinner** (owner, 2026-12-09, #294): where this list says
+  the game's red spinner or no national insignia, that's superseded. The plain look wears its
+  nation's real insignia at their real size and places, and its spinner is its real colour
+  (National insignia and spinner (#294), below; `design/insignia.md`).
 - **The paint:** Dark Earth {116, 95, 70} and Dark Green {72, 72, 55} block by block (the nose
   green, the forward fuselage earth, the fuselage behind the canopy green, then earth, the rear
   fuselage green, the fin green; the cowlings green, the nacelles earth; the wings earth inboard to
@@ -356,6 +360,17 @@ light outboard of them.
 13. **The red spinners** (as every UK plane), or the real dark ones?
 14. **The rear gunner:** none on the Mk IF, so no REAR GUNNER row. If the owner wants the Mk VI's
     Vickers K as an upgrade anyway, it would be a later mark's fit, not this plane's.
+
+## National insignia and spinner (#294)
+
+On the plain look, as approved (owner, 2026-12-09; `design/insignia.md`), laid by `core/insignia`
+at real size and place, nothing enlarged, with no lettering:
+
+- **Set:** No. 252 Squadron's of 1941, in the RAF's dull colours: Type B on the upper wings (50 in,
+  est., at x ±19.5, y 6.4), Type A under them (50 in, as IWM CH 2739 shows, before A513/41 took
+  them off non-day-fighters), A1 on the fuselage's sloping sides (35 in, at y -5.0), and the 1940
+  fin flash (rear edge on the hinge at y -13.29, base z 1.66).
+- **Spinners:** black, Night {40, 43, 47}.
 
 ## Sources
 

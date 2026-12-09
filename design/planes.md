@@ -56,8 +56,10 @@ The campaign moves through them, each unlocking the next.
   - **Korea onwards:** the West (US, UK, with Germany, Italy and Japan flying Western types)
     against the East (USSR, and China later).
 - **Maps by theatre:** the European farmland now, and a Pacific map later for Japan.
-- **No national markings.** Each nation's planes have their own colour schemes, so friend and foe
-  read apart.
+- **Each nation's planes have their own colour schemes,** so friend and foe read apart, and every
+  fighter wears its **real national insignia** at real size and place, of its year, with its real
+  spinner (owner, 2026-12-09, #294; `insignia.md` has each plane's set). The bombers and the F-22
+  have none.
 
 ## v0.1: the US against Germany, pre-war
 
@@ -123,7 +125,8 @@ Their game values:
   the P-36A's at ±0.4 u (both ±1.0 before), and their gun fits with them; `size` 1.0 for all
   three. **The paint (owner, 2026-12-08, picked from the pictures, `paint_jobs.md`): plain** for all
   three, the P-26A and P-12E in olive drab with chrome yellow wings and tail, the P-36A in natural
-  metal; no ID marks, no national insignia; the game's red spinners.
+  metal; no ID marks. Their insignia (#294): the pre-war Army set, red-centred stars over and
+  under both wings and the rudder stripes; bare metal hubs, the P-36A's spinner natural metal.
 - **The He 51B, Ar 65E and Bf 109B redone (#184, #186, #188; owner, 2026-12-08):** each model
   rebuilt from its reference drawing at exactly 1.3 ft per u, its old origin kept
   (`design/planes/<id>.md`): the He 51B 27.8 by 21.2 u, the Ar 65E 28.3 by 21.2 u, the Bf 109B 24.9
@@ -131,7 +134,10 @@ Their game values:
   troughs, the He 51B's at ±0.4 u, the Ar 65E's at ±0.5 u and the Bf 109B's at ±0.27 u (all ±1.0
   before), and their gun fits with them; `size` 1.0 for all three. **The paint (owner, 2026-12-08,
   picked from the pictures, `paint_jobs.md`): plain,** the He 51B and Ar 65E in RLM 02, the Bf 109B
-  in RLM 70 and 71 splinter over 65; no ID marks, no national insignia; the game's red spinners.
+  in RLM 70 and 71 splinter over 65; no ID marks. Their insignia (#294): the Ar 65E's 1933 tail
+  flags (to port the red band and white disc with a Balkenkreuz, to starboard the black-white-red
+  stripes); the He 51B's and Bf 109B's narrow outlined crosses and the flag on both faces; never a
+  swastika. Spinners RLM 02 (He 51B, Ar 65E) and RLM 70 (Bf 109B).
 
 ### Their game values (from the scale)
 
@@ -175,8 +181,11 @@ Their game values (from the scale):
 | Turn rate at best turn speed | 123°/s | 123°/s | 123°/s |
 | Tank at full throttle | 453 s | 613 s | 533 s |
 
-- **Hit size 1.0 and fighter HP** for all three (engine 40, each wing 40, fuselage 60, tail 30), and
-  the game's red spinner.
+- **Hit size 1.0 and fighter HP** for all three (engine 40, each wing 40, fuselage 60, tail 30).
+- **Insignia and spinners (#294):** Type A roundels in the RAF's bright colours on the top of the
+  upper wing, under the lower and on the fuselage, the Fury's rudder striped red, white and blue;
+  the Fury's boss polished metal, the Gauntlet's and Gladiator's bare metal. The Gladiator's
+  struts, cabane and legs silver-grey and its cowling natural metal.
 - **The paint: plain silver** (owner, 2026-12-08, #289: every fighter plain; `paint_jobs.md`). Until
   then, picked from pictures (owner, 2026-12-04, row c2 of `out/agents/plane/paint-<id>.png`):
   silver with red, white and blue bands round the rear fuselage (three, red in front, 1.2 u each),
@@ -211,14 +220,15 @@ Their game values (from the scale):
 - **The eight guns are four entries, each a pair** at twice one gun's rate and rounds (owner,
   2026-12-04): 2,300 rounds/min each; the Hurricane's 668 rounds a pair at ±5.0 and ±5.9 u, the
   Spitfire's 600 at ±6.1 and ±8.7 u (their real places). The hangar counts the barrels.
-- **Hit size 1.0 and fighter HP**, the red spinner, as the biplanes.
+- **Hit size 1.0 and fighter HP**, as the biplanes; a black spinner (#294).
 - **The Hurricane is the widest fighter** (30.8 u, its real 40 ft): its sprites take a double cell,
   as the F-22's do.
 - **The paint**, picked from pictures (owner, 2026-12-04): the **true 1940 camouflage**, Dark Earth
   {116, 95, 70} and Dark Green {72, 72, 55} (BS 381C 641, one green for both) as built, not
   lightened; **Sky** {187, 201, 165} underneath (BS 381C 210, from June 1940 [62]); **plain** (owner,
-  2026-12-08, #289), no longer with the UK's red, white and blue bands round the rear fuselage. No
-  national markings; the red spinner stays.
+  2026-12-08, #289), no longer with the UK's red, white and blue bands round the rear fuselage.
+  Their insignia (#294): the day fighters' set of August to November 1940 in the RAF's dull
+  colours, B on the upper wings, A under them, A1 on the fuselage and the 1940 fin flash.
 
 ### The UK's bombers (#250)
 
@@ -301,7 +311,7 @@ Their game values (from the scale):
 | Tank at full throttle | 400 s | 400 s | 453 s |
 
 - **Hit size 1.0 and fighter HP** (engine 40, each wing 40, fuselage 60, tail 30) for all three, and
-  the game's red spinner.
+  an RLM 70 spinner (#294).
 - **The guns:** the E-3's four, one gun an entry, the MG 17s at ±0.27 u and the MG FFs at ±5.38 u;
   the F-4's three, the cannon on the middle line and the MG 17s at ±0.28 u; **the Fw 190A-3's six in
   four entries** (owner, 2026-12-04), each gun type at its own rate, rounds and burst: the MG 17 pair
@@ -314,12 +324,13 @@ Their game values (from the scale):
 - **The models,** at exactly 1.3 ft per u, one fighter cell each: the E-3 24.9 × 21.8 u, the F-4
   25.0 × 22.55 u, the Fw 190A-3 26.5 × 22.1 u.
 - **The paint: plain** (owner, 2026-12-08, #289: every fighter plain; `paint_jobs.md`): the period
-  colours with no ID marks and no national insignia (no crosses, swastikas, codes or numbers), the
-  nose and rudder in the camouflage, as each plain look was pictured: **the Bf 109E-3** the nose's
+  colours with no ID marks (no codes or numbers), the nose and rudder in the camouflage, as each
+  plain look was pictured, and since #294 the 1939-43 crosses (wide on the fuselage and
+  underneath, narrow on top, outlined; a cross on the fin where the swastika was): **the Bf 109E-3** the nose's
   sides mottled and RLM 71 on top, 65 under it, the rudder mottled; **the Bf 109F-4** as the G-6's
   plain look (c), 76 under the exhausts, the mottle and 74 on top, the rudder mottled; **the Fw
   190A-3** its cowling's lower chamfer 76, the rest 74 and 75 as the splinter runs, the rudder 76.
-  The game's red spinner on all three. Until then (owner, 2026-12-05): a yellow nose and rudder,
+  RLM 70 spinners on all three (#294). Until then (owner, 2026-12-05): a yellow nose and rudder,
   the E-3's row (a), the F-4's row (d), the A-3's row (c).
 - **One set of RLM colours for every German plane** (owner, 2026-12-05; screen estimates, no source
   gives sRGB values): 1940's RLM 71 {76, 86, 62}, 02 {118, 128, 104} and 65 {146, 172, 196}, the
@@ -368,11 +379,12 @@ Their game values (from the scale):
   session's).
 - **The models,** at exactly 1.3 ft per u, two sprite cells wide: the Bf 110C 41.0 × 30.6 u (5.65 u
   from its gear bays to its fin tops, gear up), the Ju 87D 34.8 × 28.1 u (10.8 u from its fixed
-  wheels to its fin top), its dive brakes under the outer wings as fixed blocks. The game's red
-  spinners (C8).
+  wheels to its fin top), its dive brakes under the outer wings as fixed blocks. RLM 70 spinners
+  (#294).
 - **The paint: plain** (owner, 2026-12-08, #289: every fighter plain; `paint_jobs.md`): Germany's
-  period colours with no ID marks and no national insignia (no crosses, swastikas, codes or
-  numbers), each in its researched factory finish (owner, 2026-12-08; sources in each plane's md):
+  period colours with no ID marks (no codes or numbers), and since #294 the 1939-43 crosses (the
+  Bf 110C's fin crosses on the twin fins' outer faces), each in its researched factory finish
+  (owner, 2026-12-08; sources in each plane's md):
   **the Bf 110C** RLM 71 and 02 over 65 with the high demarcation, the nose and nacelles 65 high up
   their sides under 71, the fuselage sides and the fins and rudders 65 mottled with 02 and 71;
   **the Ju 87D** the 70/71 splinter far down the sides of the fuselage and the cowling, on the fin
@@ -443,9 +455,10 @@ Their game values (from the scale):
   109F-4's airframe with the MG 131 bulges and the fixed tailwheel; the A-8 and F-8 26.5 × 22.4 u,
   each from its own trace of the same drawing, the A-8 with the barrels of its four MG 151/20s and
   the bulges over its main wheels, the F-8 with its ETC 501 and four ETC 50 racks (their places
-  across the span estimated, x ±5.6 and ±6.4 u). The game's red spinners.
+  across the span estimated, x ±5.6 and ±6.4 u). RLM 70 spinners (#294).
 - **The paint: plain** (owner, 2026-12-08, #289: every fighter plain; `paint_jobs.md`), each its
-  pictured look (c), no national insignia: the cowling 76 below its top (the G-6's mottled
+  pictured look (c); its crosses (#294) the G-6's without the outline (late 1943), the A-8's and
+  F-8's of 1944 (white angles alone on the upper wings): the cowling 76 below its top (the G-6's mottled
   four-fifths up), the top RLM 74, the rudder 76 (the G-6's mottled), the G-6's MG 131 bulges 74.
   Until then (owner, 2026-12-07, picked from the paint pictures,
   `out/agents/plane/paint-<id>.png`): **the Bf 109G-6** and **the Fw 190A-8**
@@ -489,7 +502,8 @@ its best turn speed, a 480 s tank at full throttle, ceiling 728 u.
   10.30 m), 5.42 u from the belly to the fin top. The Jumo 213's long nose behind the annular
   radiator's lip ring, six exhaust stubs a side (the engine's), the starboard supercharger scoop, the
   blown hood, the rear body with the tail plug, and the early fin, built 0.44 u thick (the
-  drawing's 0.40) and its rudder 0.36 (0.30), as the A-8's. The game's red spinner.
+  drawing's 0.40) and its rudder 0.36 (0.30), as the A-8's. An RLM 70 spinner, and the crosses of
+  1944-45 (#294): angles only, white (black underneath), a plain black cross on the fin.
 
 ### The US fighters of 1940-42 (#246)
 
@@ -534,10 +548,13 @@ Their game values (from the scale):
   the P-38F's second 20 mm and two 1,000 lb bombs. What a plane came with shows as Factory (C6, E3):
   the P-40E's guns, and the armour of the P-40E, F4F-4 and P-38F.
 - **The models,** at exactly 1.3 ft per u: the P-40B 28.6 × 24.4 u, the P-40E 28.7 × 24.4 u, the F4F-4
-  29.2 × 22.0 u (wings spread), all in a fighter's cell; the P-38F 40.0 × 29.1 u in a double cell. The
-  game's red spinners (C8).
+  29.2 × 22.0 u (wings spread), all in a fighter's cell; the P-38F 40.0 × 29.1 u in a double cell.
+  Their spinners (#294): olive drab, the F4F-4's a bare metal hub.
 - **The paint: plain** (owner, 2026-12-08, #289: every fighter plain; `paint_jobs.md`): the period
-  colours, no ID marks, no national insignia. Until then (owner, 2026-12-04): the period colours
+  colours, no ID marks. Their insignia (#294): the P-40B's and P-40E's red-centred stars of 1941
+  (the fuselage, the upper left and lower right wing); the F4F-4's star alone in six places (the
+  Navy's 1942 layout); the P-38F's star alone on the booms' outboard sides, the upper left and lower
+  right wing. Until then (owner, 2026-12-04): the period colours
   plus the US's real ID marks, white nose and tail bands (its 1943 marks, used early), picked from
   the paint pictures (owner, 2026-12-05, `out/agents/plane/paint-<id>.png`): row (a) for the P-40B,
   P-40E and P-38F, row (d) for the F4F-4.
@@ -587,7 +604,7 @@ Their game values (from the scale):
   Brownings as pairs (±8.7 u).
 - **Hit size and HP:** the Beaufighter by its area against the P-36A (owner, C1): `size` 1.5, each
   wing 60, fuselage 90, tail 45 (a fighter's times 1.5), each engine 40; the IIc and Vb 1.0 and a
-  fighter's HP. The game's red spinners on all three (C8).
+  fighter's HP. Their spinners (#294): the Beaufighter's black, the IIc's and Vb's Sky.
 - **The models,** at exactly 1.3 ft per u: the Beaufighter 44.5 × 31.8 u and the IIc 30.8 × 24.5 u,
   each two sprite cells wide; the Vb 28.3 × 23.0 u. The IIc is built on the Hurricane I's model and
   the Vb on the Spitfire I's.
@@ -598,8 +615,9 @@ Their game values (from the scale):
   {142, 155, 156} (BS 381C 637 [116]), with **one Ocean Grey for both, {97, 106, 110}** (the Vb
   research's bluer screen match; not a BS 381C colour; the IIc research's {109, 113, 105} [115] read too
   close to the German grey-greens); each **plain** (owner, 2026-12-08, #289), no longer with the UK's
-  red, white and blue bands round the rear fuselage (1.2 u each, from y -4.0, -2.6 and -2.8). No
-  national markings.
+  red, white and blue bands round the rear fuselage (1.2 u each, from y -4.0, -2.6 and -2.8). Their
+  insignia (#294): the RAF's 1941 set in its dull colours, B, A underneath (the Beaufighter's
+  before A513/41 took them off), A1 and the 1940 fin flash.
 - **The Beaufighter's nose** is the Mk IF's round cap, its tip about level with the cowlings' fronts
   (y 14.2): the traced plan's nose, out past the spinners, was the TF X's radome (`beaufighter1.md`,
   The nose, 2026-12-05).
@@ -658,7 +676,8 @@ Their game values (from the scale):
   (over the guns), each two sprite cells wide; the IX 28.3 × 23.9 u, one cell, built on the Spitfire
   Vb's airframe 0.43 u further aft with its longer nose, two equal radiators and the C wing. All three
   in the Day Fighter Scheme, Ocean Grey {97, 106, 110} and Dark Green {72, 72, 55} over Medium Sea
-  Grey {142, 155, 156}, the game's red spinners, no national insignia.
+  Grey {142, 155, 156}; Sky spinners, the Mosquito's Ocean Grey, and the July 1942 set of insignia
+  (#294): B on top, C underneath (none on the Mosquito, not a day fighter), C1 and the 1942 flash.
 - **No ID marks: plain** (owner, 2026-12-08, #289: every fighter plain; `paint_jobs.md`), each
   plane's look (c). Until then, each plane's own period marks (owner, 2026-12-07, look b of
   `out/agents/plane/paint-<id>.png`):
@@ -698,7 +717,8 @@ picks below); its research, sources and reference drawing are there. It joined t
 Its game values: 277 u/s top speed, 27.9 u/s best climb, 48 u/s stall, 76°/s at its best turn
 speed, a 587 s tank at full throttle. Its guns one an entry, at ±6.3 u (inner) and ±7.0 u (outer).
 **The model,** at exactly 1.3 ft per u: 31.5 × 25.9 u, 7.5 u from the radiator to the fin top, two
-sprite cells wide; the Day Fighter Scheme with the game's red spinner, no national insignia.
+sprite cells wide; the Day Fighter Scheme with a Sky spinner and the July 1942 set of insignia
+(#294).
 **No ID marks: plain** (owner, 2026-12-08, #289, its look (c); `paint_jobs.md`). Until then (owner,
 2026-12-07, look b2 of `out/agents/plane/paint-tempest5.png`), its June-August 1944 set (IWM CH 14095): the Sky {187, 201, 165} band, 18 in, immediately ahead of the
 tailplane (y -6.42 to -7.57); five 18 in invasion stripes, white, black, white, black, white, round
@@ -748,11 +768,12 @@ Their game values (from the scale):
   tail 30), though the area rule would give the P-47D 1.17 and the F6F-3 1.15. The Mustang's belly
   radiator counts against the fuselage, as now (X8).
 - **The models,** at exactly 1.3 ft per u: the P-47D 31.4 × 27.8 u and the F6F-3 32.9 × 25.8 u (wings
-  spread), each two sprite cells wide; the P-51B 28.5 × 24.8 u in a fighter's cell. The game's red
-  spinners (C8).
+  spread), each two sprite cells wide; the P-51B 28.5 × 24.8 u in a fighter's cell. Their spinners
+  (#294): olive drab, the F6F-3's a bare metal hub.
 - **The paint: plain** (owner, 2026-12-08, #289: every fighter plain; `paint_jobs.md`), each its
-  pictured plain look (c) (the F6F-3 in Sea Blue as researched). No national insignia; the game's
-  red spinners. Until then, picked from the paint pictures (owner, 2026-12-07,
+  pictured plain look (c) (the F6F-3 in Sea Blue as researched). Their insignia (#294): the star
+  and bars with the blue border, on the fuselage, the upper left and lower right wing. Until then,
+  picked from the paint pictures (owner, 2026-12-07,
   `out/agents/plane/paint-<id>.png`), the marks below.
   - **The colours:** the Army pair in the US Army set, olive drab {81, 76, 64} over neutral grey
     {112, 120, 127} (the P-47D grey below the wing root's underside, the P-51B low on its sides and
@@ -814,10 +835,11 @@ Their game values (from the scale):
 - **The models,** at exactly 1.3 ft per u: the F4U-1D 31.5 × 25.6 u (wings spread), two sprite cells
   wide, its inverted gull wing falling 22 degrees to the crank at 4.7 u out, the lowest point, and the
   -1D's raised frameless hood; the P-51D 28.5 × 24.8 u in a fighter's cell, with its bubble canopy,
-  dorsal fin fillet and kinked wing root. The game's red spinners.
+  dorsal fin fillet and kinked wing root. Their spinners (#294): the F4U-1D's black hub, the
+  P-51D's natural metal; their insignia the star and bars with the blue border.
 - **The paint**, picked from the paint pictures (owner, 2026-12-07, `out/agents/plane/paint-f4u1d.png`,
-  `paint-p51d.png`; the unpicked looks are kept in `out/agents/plane/unpicked-looks-us.cpp`). No
-  national insignia; the game's red spinners.
+  `paint-p51d.png`; the unpicked looks are kept in `out/agents/plane/unpicked-looks-us.cpp`). (The
+  insignia and the real spinners came later, #294.)
   - **F4U-1D, plain, in Glossy Sea Blue overall** (row 3): the estimate {30, 42, 62}, between the
     measured FS 15042 chip and a paint maker's match, on every surface. No marks: the Navy had no
     recognition marks in 1944 but the insignia. Its capped centre-section pylons are kept. (The

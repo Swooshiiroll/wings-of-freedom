@@ -15,6 +15,8 @@ struct Vec3 {
     float x = 0.0f;
     float y = 0.0f;
     float z = 0.0f;
+
+    friend constexpr bool operator==(Vec3, Vec3) = default;
 };
 
 struct Rgb8 {
@@ -37,7 +39,24 @@ struct Block {
     // twin's engine out on a wing, and the gear under it, hang from that wing, so a lost wing takes
     // them with it (owner, 2026-12-05).
     Part mount = Part::Fuselage;
+    // The propeller's spinner (or hub), whatever its paint: a wreck hangs its blades on it, and
+    // tests find the nose by it. Set by airframe_model() on the blocks built in kSpinnerColour.
+    bool spinner = false;
+    // A flat plate of paint with real thickness (an insignia's piece, core/insignia): the baker
+    // draws only its faces turned to the eye, as the others are always hidden behind them.
+    bool plate = false;
+    // A mark on a fin's middle-line blade: that blade's width (u, scaled with the model; 0 for
+    // anything else), so the baker nudges the mark exactly as it nudges the blade
+    // (core/raster's centre_sliver) at every size.
+    float blade = 0.0f;
+
+    friend bool operator==(const Block&, const Block&) = default;
 };
+
+// The colours the models build the canopy glass and the pilot's head in (no insignia lies on
+// them, core/insignia).
+inline constexpr Rgb8 kCanopyGlassColour{52, 66, 76};
+inline constexpr Rgb8 kPilotColour{98, 68, 42};
 
 // Whether a block shows on a plane drawn with `parts` (part_bit()s): its own part is there, and so
 // is what it hangs from.
@@ -49,6 +68,10 @@ struct Block {
 // An upright box.
 [[nodiscard]] Block box(float x0, float x1, float y0, float y1, float z0, float z1, Rgb8 colour,
                         Part part) noexcept;
+
+// Each model function below builds a plane's airframe in its plain look's paint, its spinner in
+// kSpinnerColour and with no national insignia, as the comments say: airframe_model() gives the
+// spinner its real colour and plane_model() adds the insignia (core/insignia, #294).
 
 // The Boeing P-26A "Peashooter" (design/planes/p26a.md), built from its reference drawing at 1.3 ft
 // per u (#183): a low wing with elliptical tips, the radial in a Townend ring, trousered gear with
@@ -196,14 +219,21 @@ struct Block {
                : 1;
 }
 
-// A plane's model by its id (core/planes.hpp).
+// A plane's airframe by its id (core/planes.hpp): its model as built above, in its plain look's
+// paint, with its spinner (or hub) marked (Block::spinner) and in its real colour (#294,
+// design/insignia.md; the bombers' and the F-22's stay the game's red), but no national insignia.
+[[nodiscard]] std::vector<Block> airframe_model(ModelId id);
+
+// A plane's model by its id, as it flies: its airframe and, on every fighter, its national
+// insignia (core/insignia), added as paint blocks after the airframe's.
 [[nodiscard]] std::vector<Block> plane_model(ModelId id);
 
 // A model made `s` times as big, every corner scaled about its origin: the sprite baker draws the
 // plane sizes of design/planes.md (Height) from it.
 [[nodiscard]] std::vector<Block> scaled_model(std::vector<Block> model, float s);
 
-// The colour of the propeller spinner, the nose's very front (tests find the nose by it).
+// The colour the models build the propeller spinner in, the nose's very front: airframe_model()
+// marks those blocks as the spinner and paints each fighter's its real colour.
 inline constexpr Rgb8 kSpinnerColour{196, 60, 44};
 
 } // namespace wof

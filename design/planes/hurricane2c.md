@@ -51,6 +51,10 @@ recommended pick, and:
   Scheme, Ocean Grey and Dark Green over Medium Sea Grey, the game's red spinner. No ID marks and no
   theatre or unit marks; the marks described below are no longer built (their code is kept outside
   the repo, `design/paint_jobs.md`).
+- **National insignia and its real spinner** (owner, 2026-12-09, #294): where this list says
+  the game's red spinner or no national insignia, that's superseded. The plain look wears its
+  nation's real insignia at their real size and places, and its spinner is its real colour
+  (National insignia and spinner (#294), below; `design/insignia.md`).
 - **The paint:** row (a), the Day Fighter Scheme with the rings, but with **the Spitfire Vb
   research's bluer Ocean Grey {97, 106, 110}**, one colour shared by both planes, in place of this
   file's {109, 113, 105} (Colours, below).
@@ -370,6 +374,16 @@ already has its cannon, the +12 lb boost on 100 octane [10] and the armour and a
    black; and the Ocean Grey value (no official screen colour). Gun-metal barrels?
 10. **The spinner:** the game's red (recommended, as every UK plane) or the period Sky?
 11. **The bombs row:** two 500 lb (recommended) or two 250 lb?
+
+## National insignia and spinner (#294)
+
+On the plain look, as approved (owner, 2026-12-09; `design/insignia.md`), laid by `core/insignia`
+at real size and place, nothing enlarged, with no lettering:
+
+- **Set:** the 1941 set, as the Hurricane I's (its year; the C types came in July 1942): Type B on
+  the upper wings (49 in), Type A under them (50 in), Hawker's 45 in A1 on the fuselage, and the
+  1940 fin flash, in the RAF's dull colours.
+- **Spinner:** Sky {187, 201, 165}.
 
 ## Sources
 

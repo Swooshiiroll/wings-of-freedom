@@ -32,9 +32,33 @@ others live here.
   after #256 merged. The looks are described below from the #246 record.
 
 **Rules for every look:**
-- No national insignia, ever.
-- Spinners are the game's red, except where noted.
+- National insignia: none on any look pictured before #294. Since #294 (below) every fighter's
+  plain look wears its real ones, laid by the game on top of the look's paint; the looks recorded
+  here are the paint alone.
+- Spinners were the game's red, except where noted, until #294 gave every plain look its real one.
 - Colours are screen estimates unless a source gives one.
+
+## National insignia and real spinners (#294, 2026-12-09)
+
+The owner chose real national insignia for every fighter (`design/insignia.md`): the roundels,
+stars and crosses of its air force in its year, at real size and place, in one set of the period's
+colours per nation, with no lettering and never a swastika (a Balkenkreuz in its place). They're
+laid by `core/insignia` on the plain look as it's recorded below, so this record's looks don't
+change. With them:
+
+- **Every plain look has its real spinner:** the Fury's polished metal; the Gauntlet's and
+  Gladiator's bare metal; black on the Hurricane I, Spitfire I and Beaufighter IF; Sky on the
+  Hurricane IIc, Spitfire Vb, Typhoon Ib, Spitfire IX and Tempest V; the Mosquito's Ocean Grey;
+  bare metal on the P-12E, P-26A, F4F-4 and F6F-3; natural metal on the P-36A and P-51D; olive drab
+  on the P-40B, P-40E, P-38F, P-47D and P-51B; the F4U-1D's black hub; RLM 02 on the Ar 65E and He
+  51B, RLM 70 on every other German fighter.
+- **The Gladiator's plain look corrected:** silver-grey struts, cabane and legs, and a natural
+  metal cowling (No. 72 Squadron's K6143; the RAF Museum's K8042), as its picture.
+- **The bombers** keep their paint, their rings and their red spinners, with no insignia.
+- **The pictures:** `Documents\WingsOfFreedom-references\insignia\pics\insignia-<id>.png` (each
+  plane's plain, Ace and Tour Complete looks with insignia, as approved) and `-closeup.png`; the
+  scripts and the four drafts (`insignia-{us,de,uka,ukb}.cpp`) beside them; the built line-ups in
+  `insignia\built\lineup-{us,de,uk}.png`. The Ace and Tour Complete looks' insignia are #290's.
 
 ## Paint review, 2026-12-08: every fighter plain (#289)
 

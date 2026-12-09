@@ -83,6 +83,7 @@ void PlaneSprites::shutdown() {
     }
     atlases_.clear();
     clear_tumbles();
+    models_.clear();
     queued_.clear();
     done_.clear();
 }
@@ -94,6 +95,14 @@ void PlaneSprites::clear_tumbles() noexcept {
         }
     }
     tumbles_.clear();
+}
+
+const std::vector<Block>& PlaneSprites::model_of(ModelId id) {
+    auto found = models_.find(id);
+    if (found == models_.end()) {
+        found = models_.emplace(id, plane_model(id)).first;
+    }
+    return found->second;
 }
 
 SDL_Texture* PlaneSprites::posed(ModelId id, std::uint32_t parts, int step, const Body& b,
@@ -132,7 +141,7 @@ SDL_Texture* PlaneSprites::posed(ModelId id, std::uint32_t parts, int step, cons
     const int cell = cell_px(id, step);
     const float mid = static_cast<float>(cell) * 0.5f;
     const std::vector<Block> model =
-        scaled_model(plane_model(id), static_cast<float>(step) / kFullSizeStep);
+        scaled_model(model_of(id), static_cast<float>(step) / kFullSizeStep);
     Pose pose = tumble_pose(tumbling);
     if (!falling) {
         pose = {static_cast<float>(c.column) * (360.0f / kHeadings),

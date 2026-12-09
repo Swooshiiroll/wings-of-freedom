@@ -226,7 +226,7 @@ constexpr std::array<LookSpec, 3> kLooks{{{WreckLook::Steep, 70.0f, "STEEP 70: S
     const PlaneType& t = plane_type(id);
     std::string out;
     for (const Torn& torn :
-         torn_parts(plane_model(t.model), t.jet, WreckLook::Shallow, parts, seed)) {
+         torn_parts(airframe_model(t.model), t.jet, WreckLook::Shallow, parts, seed)) {
         const char* side = torn.part == Part::LeftWing ? "L " : "R ";
         std::string name;
         switch (torn.what) {
@@ -346,7 +346,7 @@ std::vector<CrashSection> wreck_sections() {
         std::vector<CrashRow> rows;
         for (const PlaneId id : kBombers) {
             CrashRow row{upper(plane_type(id).name), {}};
-            const std::vector<Block> model = plane_model(plane_type(id).model);
+            const std::vector<Block> model = airframe_model(plane_type(id).model);
             for (std::uint32_t seed = 500; seed < 900 && row.cells.size() < 3; ++seed) {
                 const auto torn = torn_parts(model, false, WreckLook::Shallow, kAllParts, seed);
                 if (std::none_of(torn.begin(), torn.end(),
@@ -372,7 +372,7 @@ std::vector<CrashSection> wreck_sections() {
         std::vector<CrashRow> rows;
         for (const PlaneId id : {PlaneId::P26A, PlaneId::B10B}) {
             CrashRow row{upper(plane_type(id).name), {}};
-            const float length = model_length(plane_model(plane_type(id).model));
+            const float length = model_length(airframe_model(plane_type(id).model));
             for (const float a : kAngles) {
                 const WreckLook look = wreck_look(a);
                 const CrashWreck c = crash_wreck(id, a, kHeading, kAllParts, seed_of(id, 20));

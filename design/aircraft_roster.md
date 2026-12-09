@@ -198,8 +198,8 @@ Settled with the owner on 2026-12-04 (four rounds), after the UK arrived (#253).
 - **Approvals as the UK's:** all twelve researched and drawn first, one approval page, then the
   models in batches.
 - **Paint: plain** (owner, 2026-12-08, #289, the paint review: every fighter plain): each plane's
-  period colours, **no ID marks**, never national insignia (`paint_jobs.md`). Until then: its
-  period colours plus its nation's real ID marks, **Germany** a yellow nose and rudder (its 1940-41
+  period colours, **no ID marks** (`paint_jobs.md`); since #294 its real national insignia and
+  spinner too (`insignia.md`). Before #289: its period colours plus its nation's real ID marks, **Germany** a yellow nose and rudder (its 1940-41
   ID marks), **the US** white nose and tail bands (its 1943 marks, used early), **the UK** its
   fuselage rings, picked from pictures of each plane with and without its marks, beside the other
   side's planes over the farmland.
