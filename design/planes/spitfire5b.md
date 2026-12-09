@@ -73,9 +73,11 @@ the fin top**; one sprite cell. **64 blocks:** 34 for the shape and 30 of paint.
   -0.11..0.39); the radiator's top (now inside the wing) at -1.40.
 - **The cannon:** the plan's barrel (0.2 u square, y 6.69 to 8.63, z -1.15..-0.95) and sleeve, gun
   metal {44, 44, 42}, the wings' blocks. At that thickness they're under a pixel at the full sprite
-  size from most headings: the Vb reads apart from the Mk I by its paint, not its guns, in the game.
-- **The drum blisters:** paint teardrops 0.2 u over the inner panel, in its colour; they don't show
-  at sprite size.
+  size, and the baker keeps them as a 1 px line at every heading (#300), so the cannon show in the
+  game.
+- **The drum blisters:** paint teardrops 0.2 u over the inner panel, in its colour. At sprite size
+  they show only seen from ahead or behind (headings 0 and 16, level), as one pixel a shade darker
+  on each wing, in its camouflage colour, where the baker keeps their thin line (#300).
 - **The oil cooler:** the larger housing under the port wing (x -2.60..-1.85, y 4.40..6.40, z
   -2.05..-1.45), Medium Sea Grey, with its round entry a dark plate on its front.
 - **The paint:** the Mk I's block for block, Ocean Grey {97, 106, 110} for Dark Earth and Medium Sea

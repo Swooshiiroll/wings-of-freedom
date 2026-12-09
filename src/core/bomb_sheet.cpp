@@ -112,9 +112,12 @@ Canvas bomb_sheet(float px_100lb) {
                 const PoseSpec& pose = kPoses[static_cast<std::size_t>(p)];
                 const Pose at = bomb_pose(pose.vx, pose.vy, pose.vz);
                 const float mid = static_cast<float>(cell) * 0.5f;
-                const Sprite s = kWeights[static_cast<std::size_t>(r)].outlined
-                                     ? render_model(model, at, cell, cell, mid, mid)
-                                     : render_model_plain(model, at, cell, cell, mid, mid);
+                // As the game draws them (bomb_drawn: no thin blocks' skeletons).
+                const Drawn drawn = bomb_drawn();
+                const Sprite s =
+                    kWeights[static_cast<std::size_t>(r)].outlined
+                        ? render_model(model, at, cell, cell, mid, mid, kAllParts, {}, {}, drawn)
+                        : render_model_plain(model, at, cell, cell, mid, mid, drawn);
                 const int x = left + p * kCell + (kCell - cell * kScale) / 2;
                 const int y = top + (kCell - cell * kScale) / 2;
                 blit_sprite(c, s, x, y, kScale);

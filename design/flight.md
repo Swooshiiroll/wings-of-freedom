@@ -714,10 +714,10 @@ from the same sides and in the same count, taking one of the 6 places.
     rises and drops;
   - **3 banks** (left, level, right).
 - That's 864 poses, in 48x48 cells, baked in about 0.1 s before #294 and about 40% longer since,
-  as the national insignia are paint plates, more blocks to draw. A plane's full size bakes on the
-  main thread the first time it's seen, so that first sight takes the longer bake too; the other
-  sizes bake in the background, and the poses drawn one at a time (tumbling, worn, burning) build
-  the model once and keep it.
+  as the national insignia are paint plates, more blocks to draw; the thin parts' skeletons (#300,
+  below) add about 13% more. A plane's full size bakes on the main thread the first time it's
+  seen, so that first sight takes the longer bake too; the other sizes bake in the background, and
+  the poses drawn one at a time (tumbling, worn, burning) build the model once and keep it.
 - **Every plane is a blocky original model of the real aircraft,** in its nation's period colours
   (`planes.md`); every fighter wears its real national insignia (below).
   - **Boeing P-26A** (owner, 2026-11-26): low wing, big round radial cowling, wheel spats, open
@@ -753,6 +753,25 @@ from the same sides and in the same count, taking one of the 6 places.
   keep their red spinners.
 - The models are drawn in the true 2:1 view, flat-shaded by a sun from the upper left. A 1 px
   dark outline makes them read on any field.
+- **Thin parts stay drawn** (#300): a block's faces fill only the pixels whose centres they hold,
+  so a part under a pixel across (the cannon barrels, the P-47D's .50s, the biplanes' struts, a
+  fin seen edge-on) would show at one heading and vanish at the next. A block under 1 u in some
+  of its directions on the full-size plane keeps a 1 px skeleton through its middle (a line, the
+  outline of a flat quad, or a dot), drawn only in the poses where its outline would be under a
+  pixel across on the full-size plane (and under a pixel as drawn, at the bigger sizes), in the
+  colour of its face turned most to the eye, with the same fire, wear and shadow as its faces.
+  Both are told at the model's own size, so at every size only the parts that drop out at full
+  size (barrels, struts, thin fins and tips) get lines and stay steady; a distant plane otherwise
+  looks as before, and nothing fattens above full size (owner, 2026-12-09). Wherever a block isn't
+  that thin, nothing changes. A centreline fin or spinner is still nudged half a pixel
+  (`centre_sliver`). Paint keeps no skeleton: the insignia, and the coats of paint a hair thick
+  (the undersides, camouflage patches and bands, under 0.1 u at the model's own size), which lie
+  flush on what they paint and would only show as a stray pixel of their colour at its outline
+  (owner, 2026-12-09). Parts built as paint but thicker, such as the P-47D's .50s, keep theirs.
+  Accepted: a sliver whose underside is a coat, such as the F6F-3's blunt wingtips, shows its top
+  colour from below. Up to half size a thin wingtip can reach the cell's edge, and its outline
+  is clipped there. The bombs keep no skeletons at all, so they look as approved (owner,
+  2026-12-09); the wrecks keep theirs.
 - Lost wings and the tail are left off the model, so damage shows at every angle without
   drawing each one.
 - Shadows are the same shapes flattened onto the ground.

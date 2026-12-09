@@ -221,3 +221,8 @@ TEST_CASE("A bomb's weight comes back from its blast radius") {
     CHECK(bomb_weight_lb(0.0f, 20.0f) == doctest::Approx(100.0f));
     CHECK(bomb_weight_lb(20.0f, 0.0f) == doctest::Approx(100.0f));
 }
+
+TEST_CASE("Bombs are drawn without the thin blocks' skeletons, as approved (#300)") {
+    CHECK((!bomb_drawn().skeletons && !bomb_drawn(0.25f).skeletons &&
+           bomb_drawn(0.25f).scale == 0.25f));
+}

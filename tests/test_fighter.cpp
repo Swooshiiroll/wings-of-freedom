@@ -299,12 +299,21 @@ TEST_CASE("A scaled model fits its cell at the smallest and largest sprite sizes
                         const Sprite s = render_model(
                             m, Pose{static_cast<float>(h) * 11.25f, static_cast<float>(p), bank},
                             canvas, canvas, static_cast<float>(canvas) * 0.5f,
-                            static_cast<float>(canvas) * 0.5f);
+                            static_cast<float>(canvas) * 0.5f, kAllParts, {}, {},
+                            Drawn{.scale = static_cast<float>(step) / 8.0f});
+                        // The plane's own pixels stay in the cell. Up to half size (steps 2 to 4)
+                        // its 1 px outline may fall outside, and is clipped in the bake: a thin
+                        // wingtip's skeleton reaches its true last column (#300, the owner's
+                        // decisions of 2026-12-09; at half size, only the Ar 65E's left tip at one
+                        // pose). From step 5 the outline stays in too.
+                        const bool outline_may_clip = step <= 4;
                         int outside = 0;
                         for (int y = 0; y < canvas; ++y) {
                             for (int x = 0; x < canvas; ++x) {
                                 const bool in = x >= lo && x < hi && y >= lo && y < hi;
-                                outside += !in && s.block_at(x, y) != -1 ? 1 : 0;
+                                const int b = s.block_at(x, y);
+                                const bool drawn = outline_may_clip ? b >= 0 : b != -1;
+                                outside += !in && drawn ? 1 : 0;
                             }
                         }
                         CAPTURE(static_cast<int>(id));
@@ -426,12 +435,19 @@ TEST_CASE("Bombers fit their double cells at every pose and size, and are about 
                         const Sprite s = render_model(
                             m, Pose{static_cast<float>(h) * 11.25f, static_cast<float>(p), bank},
                             canvas, canvas, static_cast<float>(canvas) * 0.5f,
-                            static_cast<float>(canvas) * 0.5f);
+                            static_cast<float>(canvas) * 0.5f, kAllParts, {}, {},
+                            Drawn{.scale = static_cast<float>(step) / 8.0f});
+                        // The bomber's own pixels stay in the cell; up to half size (steps 2 to 4)
+                        // its outline may be clipped (#300, the owner's decisions of 2026-12-09, as
+                        // for the fighters above), and from step 5 it stays in too.
+                        const bool outline_may_clip = step <= 4;
                         int outside = 0;
                         for (int y = 0; y < canvas; ++y) {
                             for (int x = 0; x < canvas; ++x) {
                                 const bool in = x >= lo && x < hi && y >= lo && y < hi;
-                                outside += !in && s.block_at(x, y) != -1 ? 1 : 0;
+                                const int b = s.block_at(x, y);
+                                const bool drawn = outline_may_clip ? b >= 0 : b != -1;
+                                outside += !in && drawn ? 1 : 0;
                             }
                         }
                         CAPTURE(step);
@@ -509,7 +525,8 @@ TEST_CASE("The F-22 fits its double cell at every size and attitude") {
                 for (const float bank : {-60.0f, 0.0f, 60.0f}) {
                     const Sprite s = render_model(
                         m, Pose{static_cast<float>(h) * 11.25f, static_cast<float>(p), bank},
-                        canvas, canvas, static_cast<float>(cell), static_cast<float>(cell));
+                        canvas, canvas, static_cast<float>(cell), static_cast<float>(cell),
+                        kAllParts, {}, {}, Drawn{.scale = static_cast<float>(step) / 8.0f});
                     int outside = 0;
                     for (int y = 0; y < canvas; ++y) {
                         for (int x = 0; x < canvas; ++x) {
@@ -1638,7 +1655,8 @@ TEST_CASE("The Bf 110C and Ju 87D take double cells and fit them at every pose a
                         const Sprite s = render_model(
                             m, Pose{static_cast<float>(h) * 11.25f, static_cast<float>(p), bank},
                             canvas, canvas, static_cast<float>(canvas) * 0.5f,
-                            static_cast<float>(canvas) * 0.5f);
+                            static_cast<float>(canvas) * 0.5f, kAllParts, {}, {},
+                            Drawn{.scale = static_cast<float>(step) / 8.0f});
                         int outside = 0;
                         for (int y = 0; y < canvas; ++y) {
                             for (int x = 0; x < canvas; ++x) {
@@ -2014,7 +2032,8 @@ TEST_CASE(
                     const Sprite s = render_model(
                         scaled, Pose{static_cast<float>(h) * 11.25f, static_cast<float>(p), bank},
                         canvas, canvas, static_cast<float>(canvas) * 0.5f,
-                        static_cast<float>(canvas) * 0.5f);
+                        static_cast<float>(canvas) * 0.5f, kAllParts, {}, {},
+                        Drawn{.scale = static_cast<float>(step) / 8.0f});
                     int outside = 0;
                     for (int y = 0; y < canvas; ++y) {
                         for (int x = 0; x < canvas; ++x) {
@@ -2203,10 +2222,13 @@ TEST_CASE("The Hurricane IIc and Spitfire Vb: Ocean Grey and Dark Green above, M
             for (const Rgb8 c : camo) {
                 CHECK((c == kOceanGrey || c == kDarkGreen));
             }
+            // The cannon are left out: gun metal, they show from below too now that a barrel
+            // under a pixel across keeps its line (#300, the owner's decision of 2026-12-09).
             int drawn = 0;
             int under = 0;
             for (const auto block : below.block) {
-                if (block >= 0 && m[static_cast<std::size_t>(block)].part == wing) {
+                if (block >= 0 && m[static_cast<std::size_t>(block)].part == wing &&
+                    m[static_cast<std::size_t>(block)].colour != kGunMetal) {
                     ++drawn;
                     under += m[static_cast<std::size_t>(block)].colour == kMediumSeaGrey ? 1 : 0;
                 }
@@ -2298,7 +2320,8 @@ TEST_CASE("The Beaufighter points its nose along its heading by its two spinners
                     const Sprite s = render_model(
                         scaled, Pose{static_cast<float>(h) * 11.25f, static_cast<float>(p), bank},
                         canvas, canvas, static_cast<float>(canvas) * 0.5f,
-                        static_cast<float>(canvas) * 0.5f);
+                        static_cast<float>(canvas) * 0.5f, kAllParts, {}, {},
+                        Drawn{.scale = static_cast<float>(step) / 8.0f});
                     int outside = 0;
                     for (int y = 0; y < canvas; ++y) {
                         for (int x = 0; x < canvas; ++x) {
@@ -2506,10 +2529,24 @@ TEST_CASE("The P-47D, F6F-3 and P-51B wear their period colours, plain") {
                 }
             }
             CHECK(top > 0);
+            // The sliver-thin blocks (under 1 u in span: the F6F-3's blunt tips) are left out.
+            // Under a pixel across, they keep their line now and show their top colour from
+            // below, as the coat of paint under them keeps none (#300, the owner's decision of
+            // 2026-12-09).
+            const auto sliver = [](const Block& b) {
+                float lo = b.corners[0].x;
+                float hi = lo;
+                for (const Vec3& c : b.corners) {
+                    lo = std::min(lo, c.x);
+                    hi = std::max(hi, c.x);
+                }
+                return hi - lo < 1.0f;
+            };
             int drawn = 0;
             int under = 0;
             for (const auto block : below.block) {
-                if (block >= 0 && m[static_cast<std::size_t>(block)].part == wing) {
+                if (block >= 0 && m[static_cast<std::size_t>(block)].part == wing &&
+                    !sliver(m[static_cast<std::size_t>(block)])) {
                     const Rgb8 c = m[static_cast<std::size_t>(block)].colour;
                     ++drawn;
                     under += c == p.under ? 1 : 0;
@@ -3476,7 +3513,8 @@ TEST_CASE("The Mosquito points its nose along its heading by its two spinners, a
                     const Sprite s = render_model(
                         scaled, Pose{static_cast<float>(h) * 11.25f, static_cast<float>(p), bank},
                         canvas, canvas, static_cast<float>(canvas) * 0.5f,
-                        static_cast<float>(canvas) * 0.5f);
+                        static_cast<float>(canvas) * 0.5f, kAllParts, {}, {},
+                        Drawn{.scale = static_cast<float>(step) / 8.0f});
                     int outside = 0;
                     for (int y = 0; y < canvas; ++y) {
                         for (int x = 0; x < canvas; ++x) {
