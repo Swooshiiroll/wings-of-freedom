@@ -82,7 +82,9 @@ SAVE SLOTS                                  v0.2.0
 ```
 
 - **Order** (proposed): last played first. **Nothing is lit when the list opens** (owner,
-  2026-12-09): the slot played last is at the top, but it has to be picked.
+  2026-12-09), each time: the slot played last is at the top, but it has to be picked, also when
+  you come back from the campaign modes. The slot a rename or copy made, or one a failed action was
+  about, is lit afterwards; after a delete, nothing is.
 - **Buttons:** Play, Rename, Copy and Delete, **grey until a slot is lit** (Play, Rename and Copy
   also stay grey for a slot that can't be read; + NEW SLOT isn't a save, so they're grey on it).
   There is no New button, since the + NEW SLOT row makes a slot, and no Back button: **Esc** leaves.
@@ -93,9 +95,9 @@ SAVE SLOTS                                  v0.2.0
   "Delete My campaign? This can't be undone."). Deleting a slot deletes its backup too (proposed).
 - **Controls:** Up/Down pick a row (from nothing, Down lights the first slot and Up + NEW SLOT),
   Left/Right a button, Enter presses it; the mouse lights a row when it moves over it, a double
-  click plays. **No letter keys** (N, R, C, Delete were taken away, with the hint line, owner,
-  2026-12-09). Names are typed with the keyboard, or with the on-screen keyboard from controller
-  support (`controller.md`).
+  click plays. **No letter shortcuts for the buttons** (N, R, C, Delete were taken away, with the
+  hint line, owner, 2026-12-09); W/A/S/D move as in the other menus. Names are typed with the
+  keyboard, or with the on-screen keyboard from controller support (`controller.md`).
 - **Reset progress** on the plane screen resets the current slot.
 - **Empty list:** just + NEW SLOT.
 

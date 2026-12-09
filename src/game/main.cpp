@@ -2323,9 +2323,12 @@ int main(int argc, char** argv) {
                 redo(ok, ok ? a.to : a.name, "CAN'T COPY");
                 return;
             }
-            case SlotDo::Delete:
-                redo(game_dir->remove(a.name), "", "CAN'T DELETE");
+            case SlotDo::Delete: {
+                // Nothing is lit once it's gone; a slot that couldn't be deleted stays lit.
+                const bool ok = game_dir->remove(a.name);
+                redo(ok, ok ? "" : a.name, "CAN'T DELETE");
                 return;
+            }
             }
         };
         if (front.page == FrontPage::Slots) {
@@ -2742,10 +2745,10 @@ int main(int argc, char** argv) {
         };
         const auto front_do = [&](FrontAction action) {
             if (action == FrontAction::Slots) {
-                // A slot must be chosen again to play on: the one being played is lit.
-                const std::string was = slot_name;
+                // A slot must be picked again to play on: none is lit, not even the one just
+                // played (it is still first in the list).
                 slot_name.clear();
-                open_slots(was);
+                open_slots("");
             } else if (action == FrontAction::Escalation) {
                 open_campaign_hangar();
             } else if (action == FrontAction::Training) {

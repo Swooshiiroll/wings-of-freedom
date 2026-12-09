@@ -47,6 +47,23 @@ TEST_CASE("The list opens with nothing lit, the slot played last first, and ends
     CHECK_FALSE(slot_on_new(empty));
 }
 
+TEST_CASE("Selecting a name that isn't there leaves nothing lit; a name that is lights it") {
+    // The game reads the list again with "" (a fresh open, after a delete) or a name.
+    SlotList l = three();
+    slot_select(l, "");
+    CHECK(l.row == -1);
+    CHECK(slot_lit(l) == nullptr);
+    slot_select(l, "Gone");
+    CHECK(l.row == -1);
+    CHECK(slot_lit(l) == nullptr);
+    slot_select(l, "newer"); // any case
+    REQUIRE(slot_lit(l) != nullptr);
+    CHECK(slot_lit(l)->name == "Newer");
+    slot_select(l, "Gone"); // a later miss leaves the lit slot where it is
+    REQUIRE(slot_lit(l) != nullptr);
+    CHECK(slot_lit(l)->name == "Newer");
+}
+
 TEST_CASE("The buttons are Play, Rename, Copy and Delete, grey until a slot is picked") {
     static_assert(kSlotButtons == 4);
     SlotList l = three();

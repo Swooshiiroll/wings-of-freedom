@@ -290,7 +290,7 @@ SlotLayout slot_layout(int view_w, int view_h) noexcept {
     SlotLayout s;
     const auto w = static_cast<float>(view_w);
     const auto h = static_cast<float>(view_h);
-    // Centred in the view: a 270-high block of heading, rows, buttons and the hint line.
+    // Centred in the view: a 270-high block of heading, rows and buttons.
     const float top = static_cast<float>(static_cast<int>((h - 270.0f) * 0.5f));
     s.list_x = static_cast<float>(static_cast<int>((w - s.list_w) * 0.5f));
     s.list_y = top + 36.0f;

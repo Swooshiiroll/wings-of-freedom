@@ -17,9 +17,10 @@ TITLE ──► Campaign ──► SAVE SLOTS ──► CAMPAIGN (Escalation) �
 - **Save slots** (`saves.md`, #268): Campaign opens the list of save slots, each a named file in the
   game directory. Choose one (or make one with the + NEW SLOT row) to go on; Esc returns to the
   title. Nothing is lit when the list opens, and its buttons (Play, Rename, Copy, Delete) are grey
-  until a slot is. Keys: Up/Down pick a row, Left/Right a button, Enter presses it (or makes a
-  slot on + NEW SLOT); there are no letter keys. The mouse lights a slot, a double click plays it.
-  Names are typed with the keyboard.
+  until a slot is, including when you come back to it from the modes. Keys: Up/Down pick a row,
+  Left/Right a button, Enter presses it (or makes a slot on + NEW SLOT); the buttons have no
+  letter shortcuts (W/A/S/D move as in the other menus). The mouse lights a slot, a double click
+  plays it. Names are typed with the keyboard.
 - **Campaign:** its modes, so far **Escalation** (waves that keep growing; land at base to bank your
   points, `base.md`), and Back. Back and Esc return to the slot list.
 
@@ -102,7 +103,8 @@ Controls page.
 
 `--plane`, `--training` and `--shot` skip the title. `--menu
 title|slots|modes|hangar|training-hangar` with `--shot` saves those screens (`--menu display` for
-Display, over the flight); `slots` shows a sample list, and `slots-name`, `slots-older`,
-`slots-newer` and `slots-delete` open that dialog over it. `--zoom close|medium|far` sets the play
+Display, over the flight); `slots` shows a sample list (nothing lit), `slots-pick` the same with a
+slot lit, and `slots-name`, `slots-older`, `slots-newer` and `slots-delete` open that dialog over
+it (lighting the slot the dialog is about). `--zoom close|medium|far` sets the play
 area; a shot is composed as on a 1080p screen. `--game-dir DIR` keeps the save slots and
 `settings.txt` in DIR instead of the game directory.
