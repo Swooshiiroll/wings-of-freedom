@@ -47,6 +47,12 @@ struct Sprite {
     }
 };
 
+// Whether the baker draws a block half a pixel over: a block on the centreline narrower than a
+// pixel (a fin, a spinner) would cover no pixel centre seen end-on, heading north or south, and
+// vanish. A mark on a fin's middle-line blade (Block::blade) goes as that blade, so the two stay
+// together at every size.
+[[nodiscard]] bool centre_sliver(const Block& b) noexcept;
+
 inline constexpr std::uint32_t kOutline = 0xff1a1c14u;
 inline constexpr std::uint32_t kShadow = 0x60000000u; // black at 38%
 

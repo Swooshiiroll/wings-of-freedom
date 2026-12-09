@@ -22,6 +22,13 @@ Approved in #250: the game values and upgrade tables below with every recommende
   **BELLY TANK** (F); Armour **SEAT ARMOUR PLATE** (F); Bombs **4 x 12 KG BOMBS (F 19)** (R);
   Flaps: from the factory.
 - **The spinner** is the game's red (`kSpinnerColour`).
+- **Paint: plain** (owner, 2026-12-08, #289, the paint review: every fighter plain): silver
+  (aluminium dope), the game's red spinner. No ID marks and no theatre or unit marks; the marks
+  described below are no longer built (their code is kept outside the repo, `design/paint_jobs.md`).
+- **National insignia and its real spinner** (owner, 2026-12-09, #294): where this list says
+  the game's red spinner or no national insignia, that's superseded. The plain look wears its
+  nation's real insignia at their real size and places, and its spinner is its real colour
+  (National insignia and spinner (#294), below; `design/insignia.md`).
 - **Paint,** picked from the pictures (`out/agents/plane/paint-gladiator1.png`, row c2), the same
   for all three biplanes: **silver, with red, white and blue bands** round the rear fuselage (and at
   first spanwise along the top wing in the bars' place), red in front; no squadron bars, wheel discs,
@@ -123,6 +130,9 @@ Numbers marked **(est.)** are estimates where the sources give nothing or confli
   [1].
 
 ### Colours: No. 72 Squadron, Church Fenton, 1937
+
+**Plain since #289** (owner, 2026-12-08): the model wears none of the marks below; they stay
+here as the record of what was researched and pictured.
 
 The owner's choice for the silver 1930s fighters (2026-12-04): historical colours, with one real
 squadron's bright unit bars along the fuselage and across the top wing, and **no national
@@ -300,6 +310,18 @@ after the model is listed there.
    in this phase is a 250 lb GP bomb (#250).
 10. **The propeller:** the Mk I's two-blade wooden Watts, the Mk II's three-blade metal one; the
     game's models draw only the spinner.
+
+## National insignia and spinner (#294)
+
+On the plain look, as approved (owner, 2026-12-09; `design/insignia.md`), laid by `core/insignia`
+at real size and place, nothing enlarged, with no lettering:
+
+- **Set:** 1937-38, silver, in the RAF's bright colours (owner): Type A on the top of the upper wing
+  and under the lower wing (44 in, est., at x ±10.6) and on the fuselage sides just aft of the hood
+  (24 in, est., at y -0.9); no rudder marks.
+- **The plain look corrected (#294):** the struts, cabane and legs silver-grey {140, 144, 150} and
+  the cowling natural metal {182, 186, 192}, as No. 72 Squadron's K6143 and the RAF Museum's K8042.
+- **Spinner:** bare metal {182, 186, 192}.
 
 ## Sources
 

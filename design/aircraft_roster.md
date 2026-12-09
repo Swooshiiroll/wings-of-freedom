@@ -197,10 +197,12 @@ Settled with the owner on 2026-12-04 (four rounds), after the UK arrived (#253).
   plane screen shows the 1931-39 and 1940-42 page row. Variants may move with the research.
 - **Approvals as the UK's:** all twelve researched and drawn first, one approval page, then the
   models in batches.
-- **Paint:** each plane's period colours plus its nation's real ID marks, never national insignia:
-  **Germany** a yellow nose and rudder (its 1940-41 ID marks), **the US** white nose and tail bands
-  (its 1943 marks, used early), **the UK** its fuselage rings. The owner picks from pictures of each
-  plane with and without its marks, beside the other side's planes over the farmland.
+- **Paint: plain** (owner, 2026-12-08, #289, the paint review: every fighter plain): each plane's
+  period colours, **no ID marks** (`paint_jobs.md`); since #294 its real national insignia and
+  spinner too (`insignia.md`). Before #289: its period colours plus its nation's real ID marks, **Germany** a yellow nose and rudder (its 1940-41
+  ID marks), **the US** white nose and tail bands (its 1943 marks, used early), **the UK** its
+  fuselage rings, picked from pictures of each plane with and without its marks, beside the other
+  side's planes over the farmland.
 - **Your rear gunner** (the Bf 110C and Ju 87D): **an upgrade** (owner, 2026-12-04): its own
   **REAR GUNNER** part on the fitting screen (`hangar_parts.md`, #262), shown only on planes that carried
   one, at **its own price** (a tuning value, starting at the guns upgrade's). Without it the rear gun
@@ -229,10 +231,11 @@ Settled with the owner on 2026-12-05 (three rounds), after phase 3 merged (#256)
 - **Rockets later** (owner, 2026-12-05): they get their own issue (#260), designed after this
   phase. These planes get guns and bombs only for now; their research records each one's real
   rocket fit.
-- **Paint:** pictures of each plane with the **1940-42 ID marks**, with **its own period's real
-  marks** (researched: e.g. the Reich Defence bands, invasion stripes, the RAF's Sky band and
-  spinner, the Typhoon's underwing stripes), and **plain**; the owner picks per batch. Never
-  national insignia.
+- **Paint: plain** (owner, 2026-12-08, #289: every fighter plain; `paint_jobs.md`). Before that,
+  pictures of each plane with the **1940-42 ID marks**, with **its own period's real marks**
+  (researched: e.g. the Reich Defence bands, invasion stripes, the RAF's Sky band and spinner, the
+  Typhoon's underwing stripes), and **plain**; the owner picked per batch. Never national
+  insignia.
 - **Enemy attack planes** (owner, 2026-12-05): the Fw 190F-8 and Typhoon Ib make base runs like the
   Ju 87D, **each at its own researched attack height** (`flight.md`, Enemy attack planes), set at
   the approval.

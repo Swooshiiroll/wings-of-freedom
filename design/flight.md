@@ -723,11 +723,15 @@ from the same sides and in the same count, taking one of the 6 places.
   - **9 pitches**, one every 10° from -40° to +40° (owner, 2026-11-26), so the nose visibly
     rises and drops;
   - **3 banks** (left, level, right).
-- That's 864 poses, in 48x48 cells, baked in about 0.1 s.
-- **Every plane is a blocky original model of the real aircraft,** in its nation's pre-war colours
-  and with no national markings (`planes.md`).
+- That's 864 poses, in 48x48 cells, baked in about 0.1 s before #294 and about 40% longer since,
+  as the national insignia are paint plates, more blocks to draw. A plane's full size bakes on the
+  main thread the first time it's seen, so that first sight takes the longer bake too; the other
+  sizes bake in the background, and the poses drawn one at a time (tumbling, worn, burning) build
+  the model once and keep it.
+- **Every plane is a blocky original model of the real aircraft,** in its nation's period colours
+  (`planes.md`); every fighter wears its real national insignia (below).
   - **Boeing P-26A** (owner, 2026-11-26): low wing, big round radial cowling, wheel spats, open
-    cockpit with headrest. Olive drab fuselage, yellow wings and tail, red spinner.
+    cockpit with headrest. Olive drab fuselage, yellow wings and tail, a bare metal hub (#294).
   - **Heinkel He 51:** biplane (upper and lower wings with struts), inline engine, fixed gear.
     RLM 02 (owner, 2026-12-08, #184).
   - **Boeing P-12E:** a short, stubby biplane with a radial engine; olive drab and chrome yellow.
@@ -743,6 +747,20 @@ from the same sides and in the same count, taking one of the 6 places.
     Green and brown splinter over pale blue.
   - Twin-engined planes are 7 parts: each engine is its own part, so a lost engine can smoke on
     its own.
+- **Every fighter is plain** (owner, 2026-12-08, #289): its period finish (camouflage, undersides,
+  natural metal, Navy blues, an anti-glare panel that belongs to the finish), with **no ID marks**:
+  no US white bands, no German yellow noses or rudders, no UK rings, and none of the real theatre
+  or unit marks (invasion stripes, Sky bands, the Typhoon's and Tempest's yellow, the ETO bands, the
+  Fw 190F-8's 1944 East marks). The bombers keep their paint. Every removed look is in
+  `paint_jobs.md`.
+- **Every fighter wears its real national insignia** (owner, 2026-12-09, #294; `insignia.md`): its
+  air force's roundels, stars or crosses of its year, at real size and in their real places,
+  nothing enlarged, in one set of the period's colours per nation, with no lettering and never a
+  swastika (a Balkenkreuz in its place). Enemies and escorts wear theirs too. Each plain look has
+  its **real spinner** (the Fury's polished metal; black on the 1940 RAF scheme, Sky on the later
+  ones; olive drab, bare or natural metal on the US fighters, the F4U-1D's black hub; RLM 70 on the
+  German fighters, RLM 02 on the He 51B and Ar 65E). The bombers and the F-22 have no insignia and
+  keep their red spinners.
 - The models are drawn in the true 2:1 view, flat-shaded by a sun from the upper left. A 1 px
   dark outline makes them read on any field.
 - Lost wings and the tail are left off the model, so damage shows at every angle without

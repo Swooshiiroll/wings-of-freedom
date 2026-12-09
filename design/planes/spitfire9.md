@@ -16,6 +16,14 @@ The reference drawing (1.3 ft per u) is local only, in
 
 ## The owner's decisions so far (2026-12-05, #247)
 
+- **Paint: plain** (owner, 2026-12-08, #289, the paint review: every fighter plain): the Day Fighter
+  Scheme, Ocean Grey and Dark Green over Medium Sea Grey (its look (c)), the game's red spinner. No
+  ID marks and no theatre or unit marks; the marks described below are no longer built (their code
+  is kept outside the repo, `design/paint_jobs.md`).
+- **National insignia and its real spinner** (owner, 2026-12-09, #294): where this list says
+  the game's red spinner or no national insignia, that's superseded. The plain look wears its
+  nation's real insignia at their real size and places, and its spinner is its real colour
+  (National insignia and spinner (#294), below; `design/insignia.md`).
 - **Paint:** the period colours, and the owner picks at model time from three looks: **(a)** the
   UK's three red, white and blue rings round the rear fuselage, 1.2 u each, red in front; **(b)**
   the plane's own period ID marks; **(c)** plain. **No national insignia.**
@@ -117,6 +125,9 @@ So the IX reads as a different plane from the step 8 Vb:
 | Crew | pilot | |
 
 ## Colours: the Day Fighter Scheme, 1942-44, no national insignia
+
+**Plain since #289** (owner, 2026-12-08): the model wears none of the marks below; they stay
+here as the record of what was researched and pictured.
 
 The same scheme as the Spitfire Vb's (`spitfire5b.md`, Colours), unchanged from August 1941 to
 the end of 1944: AP 2656A to its amendment of October 1944 still orders it for every day fighter
@@ -311,6 +322,16 @@ Spitfire Vb's plan (`spitfire5b.md`, The model as built) with:
 11. **The sources:** spitfireperformance.com and the Internet Archive couldn't be read on 2026-12-05;
     the A&AEE figures come from a faithful-looking transcription of them [1]. Worth checking against
     the original pages when they can be fetched.
+
+## National insignia and spinner (#294)
+
+On the plain look, as approved (owner, 2026-12-09; `design/insignia.md`), laid by `core/insignia`
+at real size and place, nothing enlarged, with no lettering:
+
+- **Set:** the July 1942 set, in the RAF's dull colours: Type B on the upper wings (56 in, at x ±9.4,
+  y 3.5), Type C under them (32 in), C1 on the fuselage (36 in, at y -2.55), and the 1942 fin flash
+  (rear edge on the hinge at y -10.73, base z 1.35).
+- **Spinner:** Sky {187, 201, 165}.
 
 ## Sources
 

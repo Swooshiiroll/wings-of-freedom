@@ -311,7 +311,7 @@ void press_onto_ground(Block& b) noexcept {
     return b.part == Part::Fuselage && bb.lo.z < -2.5f && std::abs(bb.mid().x) > 1.4f;
 }
 [[nodiscard]] bool is_spinner(const Block& b) noexcept {
-    return b.colour == kSpinnerColour && is_engine(b.part) && !b.detail;
+    return b.spinner && is_engine(b.part) && !b.detail;
 }
 
 [[nodiscard]] bool has_part(const std::vector<Block>& m, Part p) noexcept {
@@ -1679,7 +1679,7 @@ Wreck crumple(const std::vector<Block>& model, WreckLook look, std::uint32_t par
 
 Wreck wreck_of(PlaneId id, WreckLook look, std::uint32_t parts, std::uint32_t seed) {
     const PlaneType& t = plane_type(id);
-    return crumple(plane_model(t.model), look, parts, seed, t.jet, propeller_blades(id));
+    return crumple(airframe_model(t.model), look, parts, seed, t.jet, propeller_blades(id));
 }
 
 namespace {
@@ -2256,7 +2256,7 @@ CrashWreck crash_wreck(PlaneId id, float angle_deg, float heading_deg, std::uint
 CrashWreck crash_wreck(PlaneId id, WreckLook look, float angle_deg, float heading_deg,
                        std::uint32_t parts, std::uint32_t seed) {
     const PlaneType& t = plane_type(id);
-    const std::vector<Block> model = plane_model(t.model);
+    const std::vector<Block> model = airframe_model(t.model);
     const int blades = propeller_blades(id);
     CrashWreck c;
     c.wreck = crumple(model, look, parts, seed, t.jet, blades);

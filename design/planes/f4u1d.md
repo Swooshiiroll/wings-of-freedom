@@ -30,6 +30,10 @@ the drawing.
   the owner picks at model time from three looks: **(a)** the US's game ID marks, white nose and tail
   bands; **(b)** the real ID marks this plane wore in its own period; **(c)** plain. **No national
   insignia** (no stars, bars, serials, codes or nose art).
+- **National insignia and its real spinner** (owner, 2026-12-09, #294): where this list says
+  the game's red spinner or no national insignia, that's superseded. The plain look wears its
+  nation's real insignia at their real size and places, and its spinner is its real colour
+  (National insignia and spinner (#294), below; `design/insignia.md`).
 - **Rockets are not built in this phase** (#260): recorded below, no rocket upgrade proposed.
 - **Ceiling:** the game's becomes 65,000 ft and each plane's climb fades to nothing at its own
   service ceiling (#259): one figure proposed below.
@@ -312,6 +316,17 @@ was lower: 37,800 ft with a drop tank, 36,500 with two 1,000 lb bombs [2].
     leave them off?
 11. **The guns upgrade:** the F4U-1C's four 20 mm at 650 rpm (est.) at ±6.72 and ±7.16 u (est.)?
 12. **The hood's outline from above** is an estimate (no -1D top view was found at a usable size).
+
+## National insignia and spinner (#294)
+
+On the plain look, as approved (owner, 2026-12-09; `design/insignia.md`), laid by `core/insignia`
+at real size and place, nothing enlarged, with no lettering:
+
+- **Set:** type F, the star and bars with the blue border (by the book in 1944): both fuselage sides
+  (40 in, est., at y -4.10), the upper left wing and the lower right wing (45 in, est., at
+  x 11.13, y 4.08). On Glossy Sea Blue the disc and border vanish: a white star and bars, as in
+  life.
+- **Spinner:** the Navy's black hub {30, 30, 30} (the order of 1 February 1943).
 
 ## Sources
 

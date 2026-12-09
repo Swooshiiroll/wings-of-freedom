@@ -22,13 +22,109 @@ others live here.
     redone P-26A, P-12E and P-36A's looks (a) and (b)).
   - `paint-p51b-malcolm.png` shows the P-51B's looks with the Malcolm hood. It was re-made on
     the final model.
+  - `plain-all` (#289): `removed-marks.cpp`, every mark the paint review removed, verbatim, with
+    a header per plane naming the look, its colours and its places; `fighter.cpp.before-plain`,
+    the whole of `core/fighter.cpp` just before; `fighter.cpp.plain-est`, the file with the Bf
+    110C's and Ju 87D's first, estimated plain looks (their code also in `removed-marks.cpp`); the
+    plain line-ups, `lineup-us.png`, `lineup-de.png` and `lineup-uk.png` (`lineup-de-est.png` with
+    the estimates); and `bf110c-ju87d-before-after.png`.
 - **What's lost:** phase 3's US, UK and Bf 110C / Ju 87D pictures. Their worktrees were removed
   after #256 merged. The looks are described below from the #246 record.
 
 **Rules for every look:**
-- No national insignia, ever.
-- Spinners are the game's red, except where noted.
+- National insignia: none on any look pictured before #294. Since #294 (below) every fighter's
+  plain look wears its real ones, laid by the game on top of the look's paint; the looks recorded
+  here are the paint alone.
+- Spinners were the game's red, except where noted, until #294 gave every plain look its real one.
 - Colours are screen estimates unless a source gives one.
+
+## National insignia and real spinners (#294, 2026-12-09)
+
+The owner chose real national insignia for every fighter (`design/insignia.md`): the roundels,
+stars and crosses of its air force in its year, at real size and place, in one set of the period's
+colours per nation, with no lettering and never a swastika (a Balkenkreuz in its place). They're
+laid by `core/insignia` on the plain look as it's recorded below, so this record's looks don't
+change. With them:
+
+- **Every plain look has its real spinner:** the Fury's polished metal; the Gauntlet's and
+  Gladiator's bare metal; black on the Hurricane I, Spitfire I and Beaufighter IF; Sky on the
+  Hurricane IIc, Spitfire Vb, Typhoon Ib, Spitfire IX and Tempest V; the Mosquito's Ocean Grey;
+  bare metal on the P-12E, P-26A, F4F-4 and F6F-3; natural metal on the P-36A and P-51D; olive drab
+  on the P-40B, P-40E, P-38F, P-47D and P-51B; the F4U-1D's black hub; RLM 02 on the Ar 65E and He
+  51B, RLM 70 on every other German fighter.
+- **The Gladiator's plain look corrected:** silver-grey struts, cabane and legs, and a natural
+  metal cowling (No. 72 Squadron's K6143; the RAF Museum's K8042), as its picture.
+- **The bombers** keep their paint, their rings and their red spinners, with no insignia.
+- **The pictures:** `Documents\WingsOfFreedom-references\insignia\pics\insignia-<id>.png` (each
+  plane's plain, Ace and Tour Complete looks with insignia, as approved) and `-closeup.png`; the
+  scripts and the four drafts (`insignia-{us,de,uka,ukb}.cpp`) beside them; the built line-ups in
+  `insignia\built\lineup-{us,de,uk}.png`. The Ace and Tour Complete looks' insignia are #290's.
+
+## Paint review, 2026-12-08: every fighter plain (#289)
+
+The owner went through all 36 fighters plane by plane and chose **plain for every one**.
+
+**The rule:**
+- **No ID marks:** none of the game's (the US's white nose, fin and tailplane bands; Germany's
+  yellow noses, cowlings, rudders and fins; the UK's red, white and blue fuselage rings), and none of
+  the real theatre and unit marks (invasion stripes, Sky bands, the Tempest's and Typhoon's yellow,
+  the P-51B's ETO bands, the Typhoon's black-and-white undersides, the Fw 190F-8's 1944 East marks
+  and Luftflotte 4's V).
+- **Each plane keeps its period finish:** camouflage pattern and colours, undersides, natural metal,
+  Navy blues, an anti-glare panel that belongs to the finish (the P-51D's olive drab), the spinners
+  exactly as they were (the game's red), canopies, pylons, gear and every other detail. Shapes, sizes
+  and stats are untouched.
+- **Where a plain look was pictured, the plane wears that one.** The Bf 110C's and Ju 87D's plain
+  pictures (#246) are lost, so theirs were first estimated, then rebuilt to each one's researched
+  factory finish (owner, 2026-12-08; sources in `design/planes/bf110c.md` and `ju87d.md`, Colours).
+  The estimates are archived, and pictured beside the researched looks in
+  `plain-all\bf110c-ju87d-before-after.png`.
+- **The bombers** are out of the game for now and keep their paint (the Heyford's and Blenheim I's
+  rings among it).
+- **Every removed mark is kept:** its code, verbatim, in `plain-all\removed-marks.cpp`, and the
+  whole `core/fighter.cpp` from just before in `plain-all\fighter.cpp.before-plain`. The looks are
+  still described in the sections below.
+
+| Line | Plane | The look before | Now plain |
+|---|---|---|---|
+| US 1 | P-26A | plain, look (c) | unchanged |
+| US 2 | P-12E | plain, look (c) | unchanged |
+| US 3 | P-36A | plain natural metal, look (c) | unchanged |
+| US 4 | P-40B | (a) white nose band, fin and tailplane bands | olive drab over neutral grey |
+| US 5 | P-40E | (a) white nose band, fin and tailplane bands | olive drab over neutral grey |
+| US 6 | F4F-4 | (d) white nose band, fin and tailplane bands (1.2 u) | Blue Gray over Light Gray |
+| US 7 | P-38F | (a) white nose cone, fin bands and tailplane band | olive drab over neutral grey |
+| US 8 | P-47D | (a)+(b) white bands and the June 1944 invasion stripes | look (c), olive drab over neutral grey |
+| US 9 | F6F-3 | (a) white bands, Sea Blue as researched | the plain tri-colour, Sea Blue as researched {58, 64, 72} |
+| US 10 | P-51B | (b) the ETO's white bands, framed canopy | look (c), framed canopy |
+| US 11 | P-51D | (b2) the June 1944 invasion stripes | look (c), natural metal with the olive drab anti-glare panel |
+| US 12 | F4U-1D | plain Glossy Sea Blue | unchanged |
+| DE 1 | He 51B | plain RLM 02, look (c2) | unchanged |
+| DE 2 | Ar 65E | plain RLM 02, look (c) | unchanged |
+| DE 3 | Bf 109B | plain RLM 70 and 71 over 65, look (c) | unchanged |
+| DE 4 | Bf 109E-3 | (a) yellow nose and rudder with its horn | its pictured NoMarks look (#246): the nose's sides mottled, RLM 71 on top, 65 under it; the rudder and horn mottled |
+| DE 5 | Bf 110C | (c) yellow upper nose and whole fins and rudders | its researched 1940 finish (owner, 2026-12-08): 71/02 splinter above, 65 underneath; the nose and nacelles 65 high up their sides under 71; the fuselage sides and the fins and rudders 65 mottled with 02 and 71 (the game's 65 mottle {124, 138, 136}), 65 plates under the fuselage. First built as an estimate (plain fins, unmottled sides), archived |
+| DE 6 | Bf 109F-4 | (d) whole nose and rudder yellow | the G-6's look (c): 76 under the exhausts, mottled, 74 on top; oil cooler 76, intake and rudder mottled |
+| DE 7 | Fw 190A-3 | (c) whole cowling and rudder yellow | its pictured NoMarks look (#246): the cowling's lower chamfer 76, the rest 74 (front piece) and 75 (rear piece); rudder 76 |
+| DE 8 | Ju 87D | (a) cowling yellow all round and the rudder | its researched factory finish (owner, 2026-12-08): the 70/71 splinter far down the sides of the fuselage and the cowling (the cowling 70, the nose cowl 71), 65 plates under them and the oil-cooler scoop 65; fin 71, rudder 70. First built as an estimate (a 65 under-pan to 3/10 up, the rudder 71), archived |
+| DE 9 | Bf 109G-6 | (a) yellow nose and rudder | look (c) |
+| DE 10 | Fw 190A-8 | (a) whole cowling and rudder yellow | look (c): the cowling 76 below its top chamfer in 74; cheeks and rudder 76 |
+| DE 11 | Fw 190F-8 | (b2) 1944 East marks and Luftflotte 4's V | look (c), the A-8's, with its racks |
+| DE 12 | Fw 190D-9 | (a) yellow cowling, scoop and rudder | look (c): the cowling 76 below its top chamfer in RLM 81; scoop and rudder 76 |
+| UK 1 | Fury I | (c2) silver with the rings | silver |
+| UK 2 | Gauntlet II | (c2) silver with the rings | silver |
+| UK 3 | Gladiator I | (c2) silver with the rings | silver |
+| UK 4 | Hurricane I | 1940 camouflage over Sky with the rings | 1940 camouflage over Sky |
+| UK 5 | Spitfire I | 1940 camouflage over Sky with the rings | 1940 camouflage over Sky |
+| UK 6 | Beaufighter I | (a) 1940 camouflage over Sky with the rings | 1940 camouflage over Sky |
+| UK 7 | Hurricane IIc | (a) Day Fighter Scheme with the rings | Day Fighter Scheme |
+| UK 8 | Spitfire Vb | (a) Day Fighter Scheme with the rings | Day Fighter Scheme |
+| UK 9 | Typhoon Ib | (b) its 1943 marks: Sky band, yellow cannon stripes and leading edges, black-and-white undersides | look (c) |
+| UK 10 | Spitfire IX | (b) the Sky band | look (c) |
+| UK 11 | Mosquito FB.VI | (b) the June 1944 invasion stripes | look (c) |
+| UK 12 | Tempest V | (b2) Sky band, invasion stripes, yellow outer leading edges | look (c) |
+
+Every spinner stays the game's red, every one of the planes above.
 
 ## Redone fighters (#183, #185, #187, 2026-12-08)
 

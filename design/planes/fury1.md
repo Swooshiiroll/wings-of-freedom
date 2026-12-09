@@ -20,6 +20,13 @@ Approved in #250: the game values and upgrade tables below with every recommende
   Armour **SEAT ARMOUR PLATE** (F); Bombs **4 x 20 LB BOMBS (NIMROD)**, counted **R**; Flaps
   **WING FLAPS** (F).
 - **The spinner** is the game's red (`kSpinnerColour`), not a flight colour.
+- **Paint: plain** (owner, 2026-12-08, #289, the paint review: every fighter plain): silver
+  (aluminium dope), the game's red spinner. No ID marks and no theatre or unit marks; the marks
+  described below are no longer built (their code is kept outside the repo, `design/paint_jobs.md`).
+- **National insignia and its real spinner** (owner, 2026-12-09, #294): where this list says
+  the game's red spinner or no national insignia, that's superseded. The plain look wears its
+  nation's real insignia at their real size and places, and its spinner is its real colour
+  (National insignia and spinner (#294), below; `design/insignia.md`).
 - **Paint,** picked from the pictures (`out/agents/plane/paint-fury1.png`, row c2), the same for
   all three biplanes: **silver, with red, white and blue bands** round the rear fuselage (and at
   first spanwise along the top wing in the bars' place), red in front; no squadron bars, wheel discs,
@@ -108,6 +115,9 @@ the bands (above), which read at every size.
 | Crew | pilot | | open cockpit |
 
 ## Colours: No. 1 Squadron, Tangmere, about 1933
+
+**Plain since #289** (owner, 2026-12-08): the model wears none of the marks below; they stay
+here as the record of what was researched and pictured.
 
 The owner's choice for the silver 1930s fighters (2026-12-04): historical colours, with one real
 squadron's bright unit bars along the fuselage and across the top wing, and **no national
@@ -255,6 +265,19 @@ after the model is listed there.
 8. **The bombs upgrade:** the Nimrod's 4 × 20 lb as R (a close variant) or as F.
 9. **The ".30" readout** for the .303 (`calibre_name`): the main session's to decide; the other UK
    planes have the same question.
+
+## National insignia and spinner (#294)
+
+On the plain look, as approved (owner, 2026-12-09; `design/insignia.md`), laid by `core/insignia`
+at real size and place, nothing enlarged, with no lettering:
+
+- **Set:** 1930 to about 1934, silver, in the RAF's bright colours (owner): Type A on the top of the
+  upper wing (48 in, est., at x ±9.0, y 4.0, its outer edge cut to the tip block), under the lower
+  wing (44 in, est.) and on the fuselage sides (28 in, est., at y -2.2).
+- **The rudder stripes:** red at the hinge, white, blue at the trailing edge, upright, 0.6 u each,
+  filling the rudder (AMWO 349/1930). The owner asked for about 0.8 u; the rudder is only 1.8 u
+  long, so the approved picture's three 0.6 u stripes are what fills it.
+- **Spinner:** the boss in polished metal {226, 229, 232}.
 
 ## Sources
 

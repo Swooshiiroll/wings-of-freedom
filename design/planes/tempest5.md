@@ -21,6 +21,14 @@ The owner approved every Proposed figure below and the reference drawing, with t
 - **X1:** `size` 1.0. No bombs as built. Year 1944.
 - **Armour:** **none from the factory** (the owner's rule: every plane buys its armour), so the
   Armour row below is not Factory; its fit comes with the new fitting system (#280).
+- **Paint: plain** (owner, 2026-12-08, #289, the paint review: every fighter plain): the Day Fighter
+  Scheme, Ocean Grey and Dark Green over Medium Sea Grey (its look (c)), the game's red spinner. No
+  ID marks and no theatre or unit marks; the marks described below are no longer built (their code
+  is kept outside the repo, `design/paint_jobs.md`).
+- **National insignia and its real spinner** (owner, 2026-12-09, #294): where this list says
+  the game's red spinner or no national insignia, that's superseded. The plain look wears its
+  nation's real insignia at their real size and places, and its spinner is its real colour
+  (National insignia and spinner (#294), below; `design/insignia.md`).
 - **Paint: look b2** (picked from the paint pictures): the June-August 1944 set, the Sky band, the
   invasion stripes round the rear fuselage and the wings, **and the yellow outer leading edges**,
   in the game's white, its black {30, 30, 30} and the Typhoon's UK yellow {224, 176, 48}; the
@@ -133,6 +141,9 @@ The Typhoon Ib is step 9 of the same line. So the two read as different planes:
 - **No rocket upgrade proposed** (owner, #260).
 
 ## Colours (the period scheme, no national insignia)
+
+**Plain since #289** (owner, 2026-12-08): the model wears none of the marks below; they stay
+here as the record of what was researched and pictured.
 
 **The Day Fighter Scheme**, in which the Tempest V entered service in April 1944 [10] and which AP
 2656A (to October 1944) gives for "all normal day fighters" [14]: **Dark Green** (unshaded areas) and
@@ -316,6 +327,16 @@ fade from 27,200 ft is about right.
     game's red? The yellow leading-edge strip?
 11. **`size` and the model's width:** 1.0 (the owner's), with the widest model yet (31.54 u, two
     sprite cells).
+
+## National insignia and spinner (#294)
+
+On the plain look, as approved (owner, 2026-12-09; `design/insignia.md`), laid by `core/insignia`
+at real size and place, nothing enlarged, with no lettering:
+
+- **Set:** the July 1942 set (B on top until 3 January 1945), in the RAF's dull colours: Type B on the
+  upper wings (48 in, est., at x ±10.54, y 4.85), Type C under them (32 in), C1 on the fuselage
+  (36 in, at y -1.8), and the 1942 fin flash (rear edge on the hinge at y -11.33, base z 1.45).
+- **Spinner:** Sky {187, 201, 165}.
 
 ## Sources
 

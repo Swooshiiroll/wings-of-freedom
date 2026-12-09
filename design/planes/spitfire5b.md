@@ -15,6 +15,14 @@ The reference drawing (1.3 ft per u) is local only, in
 
 ## The owner's decisions so far (2026-12-04, #246)
 
+- **Paint: plain** (owner, 2026-12-08, #289, the paint review: every fighter plain): the Day Fighter
+  Scheme, Ocean Grey and Dark Green over Medium Sea Grey, the game's red spinner. No ID marks and no
+  theatre or unit marks; the marks described below are no longer built (their code is kept outside
+  the repo, `design/paint_jobs.md`).
+- **National insignia and its real spinner** (owner, 2026-12-09, #294): where this list says
+  the game's red spinner or no national insignia, that's superseded. The plain look wears its
+  nation's real insignia at their real size and places, and its spinner is its real colour
+  (National insignia and spinner (#294), below; `design/insignia.md`).
 - **Paint:** the period colours (the 1941-42 day-fighter scheme, below) plus the UK's ID mark,
   **three red, white and blue rings round the rear fuselage, 1.2 u each, red in front**, as on
   every UK plane, in the Spitfire I's place: the fuselage hasn't changed, so from y -2.8 back to
@@ -189,6 +197,9 @@ green in `reference-vs-trace.png`; the Mk I's plan against the same overlay is
 
 ## Colours: the 1941-42 day-fighter scheme, no national insignia
 
+**Plain since #289** (owner, 2026-12-08): the model wears none of the marks below; they stay
+here as the record of what was researched and pictured.
+
 | Where | Colour | Approx. sRGB | Sources |
 |---|---|---|---|
 | Upper surfaces and fuselage sides | Ocean Grey and Dark Green, the disruptive pattern with Ocean Grey in Dark Earth's place | Dark Green (BS 381C 641) {72, 72, 55}, as the Mk I's; Ocean Grey {97, 106, 110} (est.: it isn't a BS 381C colour; between 638 Dark Sea Grey and 640 Extra Dark Sea Grey) | [14][15][16] |
@@ -350,6 +361,15 @@ The block plan is in the reference drawing, every block with its Part. It is the
    [1], not in the figures)?
 10. **The oil cooler's size** is an estimate; NACA's VA drawing shows a round cooler in the same
     place. A Vb underside photograph would settle it.
+
+## National insignia and spinner (#294)
+
+On the plain look, as approved (owner, 2026-12-09; `design/insignia.md`), laid by `core/insignia`
+at real size and place, nothing enlarged, with no lettering:
+
+- **Set:** the 1941 set, as the Spitfire I's: Type B on the upper wings (56 in), Type A under them
+  (50 in), A1 on the fuselage (35 in), and the 1940 fin flash, in the RAF's dull colours.
+- **Spinner:** Sky {187, 201, 165}.
 
 ## Sources
 

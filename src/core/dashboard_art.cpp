@@ -399,7 +399,7 @@ void damage_diagram(const PanelState& s, Painter& p) {
     const ArtRect box = p.rect("damage_background");
     p.image("damage_background");
     const auto health = [&s](Part part) { return s.health[static_cast<std::size_t>(part)]; };
-    const std::vector<Block> model = plane_model(s.model);
+    const std::vector<Block> model = airframe_model(s.model);
     // About a 28 u span across the box, nose up; a much bigger plane is shrunk to fit.
     float reach = 0.0f;
     for (const Block& b : model) {

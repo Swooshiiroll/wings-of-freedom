@@ -121,6 +121,9 @@ class PlaneSprites {
     // one with holes in its wings or on fire, posed as the atlas would be (or its shadow).
     [[nodiscard]] SDL_Texture* posed(ModelId id, std::uint32_t parts, int step, const Body& b,
                                      bool shadow, WingWear wear, const BurnLook& burn);
+    // A model as it flies (plane_model), built once on first use for the poses drawn on this
+    // thread: laying its insignia costs about 0.15 ms.
+    [[nodiscard]] const std::vector<Block>& model_of(ModelId id);
     void clear_tumbles() noexcept;
     Atlas upload_atlas(const Pixels& pixels, ModelId id, int step) const;
     // Bakes and uploads on this thread, now.
@@ -141,6 +144,7 @@ class PlaneSprites {
     std::map<std::uint32_t, Atlas> atlases_; // ready, by model, parts and step
     std::set<std::uint32_t> queued_;         // asked of the background thread, not yet uploaded
     std::map<std::uint64_t, SDL_Texture*> tumbles_; // single poses, by what they show
+    std::map<ModelId, std::vector<Block>> models_;  // model_of's, main thread only
 
     // Shared with the background thread.
     std::mutex mutex_;
