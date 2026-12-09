@@ -125,10 +125,11 @@ TEST_CASE("The pre-war panel is drawn exactly as before the jet panel came") {
     // and again that day when the altimeter became a three-pointer (#259: new angles, and a third
     // needle, whose new layout line also gives every later part a new stand-in colour), and on
     // 2026-12-08 when the ammunition counter and the bomb box became one weapons box (#228, its
-    // gun rows on five drums), and with the redone P-26A (#285) drawing the damage diagram.
-    CHECK(print_of(flying) == 16259077078791117265ull);
-    CHECK(print_of(damaged) == 11663876119545538159ull);
-    CHECK(print_of(wreck) == 17912155048673718067ull);
+    // gun rows on five drums), and with the redone P-26A (#285) drawing the damage diagram, and on
+    // 2026-12-09 when the damage diagram lost its modelling seams and was fitted to its box (#301).
+    CHECK(print_of(flying) == 15594333525346154158ull);
+    CHECK(print_of(damaged) == 8845223920270133948ull);
+    CHECK(print_of(wreck) == 10620896206799923715ull);
 }
 
 namespace {

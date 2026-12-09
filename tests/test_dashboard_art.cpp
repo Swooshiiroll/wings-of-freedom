@@ -1,6 +1,7 @@
 #include "core/dashboard_art.hpp"
 #include "core/panel_painter.hpp"
 #include "core/pixel_font.hpp"
+#include "core/planes.hpp"
 #include "core/weapons_box.hpp"
 
 #include <algorithm>
@@ -671,6 +672,39 @@ TEST_CASE("On a twin with its engines out on its wings, the diagram's engine goe
         set(s, Part::LeftWing, 0.0f);
         set(s, Part::RightWing, 0.0f);
         CHECK(pixels(s, kLeft) > 10);
+    }
+}
+
+TEST_CASE("Every plane's damage diagram fits: 3 px inside its box, and clear of the PILOT label") {
+    // The widest planes used to touch the box's sides, and long tails ran under the label (#301).
+    const Painted p;
+    const ArtRect box = *p.layout.find("damage_background");
+    const ArtRect light = *p.layout.find("damage_pilot_light");
+    const ArtRect label = *p.layout.find("damage_pilot_label");
+    const int label_top = std::min(light.y, label.y);
+    const Colour whole = damage_tint(1.0f);
+    for (int m = 0; m < kModels; ++m) {
+        CAPTURE(m);
+        PanelState s;
+        s.model = static_cast<ModelId>(m);
+        const Canvas c = p.paint(s);
+        int drawn = 0;
+        int stray = 0;
+        for (int y = box.y; y < box.y + box.h; ++y) {
+            for (int x = box.x; x < box.x + box.w; ++x) {
+                const bool in_light =
+                    x >= light.x && x < light.x + light.w && y >= light.y && y < light.y + light.h;
+                if (in_light || c.at(x, y) != whole) {
+                    continue;
+                }
+                ++drawn;
+                const bool room = x >= box.x + 3 && x <= box.x + box.w - 4 && y >= box.y + 3 &&
+                                  y <= label_top - 3;
+                stray += room ? 0 : 1;
+            }
+        }
+        CHECK(drawn > 100);
+        CHECK(stray == 0);
     }
 }
 
