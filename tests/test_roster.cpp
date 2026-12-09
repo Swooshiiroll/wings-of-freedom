@@ -131,6 +131,11 @@ TEST_CASE("With one page there's no page row; with more, it sits under the natio
     hangar_page(two, 2); // a click on its tab
     CHECK(two.page == 2);
     CHECK(hangar_on(kTwoPages, 2).page == 2); // it opens on the page of your plane
+    // Right on the page tab flips it, as before (#298).
+    NationProgress n;
+    CHECK(two.row == kHangarPage);
+    CHECK(hangar_right(two, n, Prices{}) == HangarAction::None);
+    CHECK(two.page == 0); // round to the first page
 }
 
 TEST_CASE("Prices follow the line: the first free, then 3000, 8000, and growing from there") {

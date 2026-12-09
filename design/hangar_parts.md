@@ -19,6 +19,12 @@ a short ladder of the fits that plane really had.
 - **Into and out of fitting** (owner, 2026-12-06): Enter on a plane you own makes it the one you fly
   and opens its fitting screen; buying one does the same. Left and right move between the parts and
   the fits. Esc goes back to the plane list, the cursor on Fly.
+- **Right in, Left out** (owner, 2026-12-09, #298): on the plane list, Right on a plane you own does
+  what Enter does (in training, on any plane); on a plane to buy, or the secret plane, it does
+  nothing, so buying stays on Enter. On the fitting screen opened from the plane list, Left on the
+  parts (or on BACK) goes back to the plane list, the cursor on that plane; in the fits it still
+  steps back to the parts first. The base shop's and Training Options' fitting screens don't close
+  on Left (owner: only the hangar).
 - **The plane list's right side** (owner, 2026-12-06) shows the highlighted plane's stats as fitted
   (factory for a plane you don't own): top speed, climb, stall, turn, endurance, guns, fire, armour
   and bombs, and its price if you don't own it.

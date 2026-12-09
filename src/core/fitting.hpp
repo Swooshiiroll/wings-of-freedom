@@ -65,6 +65,9 @@ struct Fitting {
     bool confirm = false;  // pressed once on a purchase: press again to buy
     bool training = false; // everything free
     bool at_base = false;  // opened from the base's Shop row
+    // Opened from a hangar (the campaign's or training's): Left on the parts closes it (owner,
+    // 2026-12-09, #298; not the base shop's or Training Options').
+    bool left_closes = false;
 };
 [[nodiscard]] constexpr FitPart fitting_part(const Fitting& f) noexcept {
     return static_cast<FitPart>(f.part < kFitParts ? f.part : 0);
@@ -76,19 +79,20 @@ struct Fitting {
 // Opens on the engine, its fitted step highlighted.
 [[nodiscard]] Fitting open_fitting(PlaneId plane, int line_step, const Outfit& fitted,
                                    bool training) noexcept;
-// Up (-1) or down (1) within the column (the parts' ends in BACK). Moving among the parts shows
-// each part's ladder, its fitted step highlighted.
-void fitting_move(Fitting& f, int by, const Outfit& fitted) noexcept;
-// Left (-1) to the parts, right (1) to the fits (not from BACK, which has none).
-void fitting_side(Fitting& f, int dir) noexcept;
-// The mouse: onto a part (or BACK, index fit_parts), or a step of the shown ladder.
-void fitting_point(Fitting& f, bool in_fits, int index, const Outfit& fitted) noexcept;
-
 enum class FitAction : std::uint8_t {
     None,
     Changed, // the progress (campaign) or the range setup (training) changed: save it
-    Back,    // Enter on BACK: close the screen, as Esc does
+    Back,    // Enter on BACK, or Left from a hangar's parts: close the screen, as Esc does
 };
+// Up (-1) or down (1) within the column (the parts' ends in BACK). Moving among the parts shows
+// each part's ladder, its fitted step highlighted.
+void fitting_move(Fitting& f, int by, const Outfit& fitted) noexcept;
+// Left (-1) to the parts, right (1) to the fits (not from BACK, which has none). Left on the parts
+// or BACK, where the screen came from a hangar (left_closes), closes it: Back (#298).
+FitAction fitting_side(Fitting& f, int dir) noexcept;
+// The mouse: onto a part (or BACK, index fit_parts), or a step of the shown ladder.
+void fitting_point(Fitting& f, bool in_fits, int index, const Outfit& fitted) noexcept;
+
 // Enter. On BACK, Back. On a part, over to its fits. On a fit: an owned one is fitted; one to buy
 // takes two presses, and is then owned, to fit with another press (the approved mock-up).
 FitAction fitting_select(Fitting& f, NationProgress& n, const Prices& prices,

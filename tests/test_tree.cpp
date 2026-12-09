@@ -434,6 +434,72 @@ TEST_CASE("The training plane screen: everything free, Rules in Reset's place") 
     CHECK(h.row == kHangarRules);
 }
 
+TEST_CASE("Right on a plane you own opens its fitting screen as Enter does; Left comes back onto "
+          "it (#298)") {
+    const Prices p;
+    NationProgress n;
+    n.points = 3500;
+    Hangar h = open_hangar(n);
+    // The first plane, yours from the start: it's the one to fly, and its fitting screen opens.
+    CHECK(hangar_right(h, n, p) == HangarAction::Fit);
+    CHECK(n.flying == 0);
+    hangar_back_to_plane(h); // Left from its parts: the cursor on that plane, not on Fly
+    CHECK(h.row == 0);
+    // One to buy: Right does nothing, and never starts a purchase.
+    hangar_point(h, 1);
+    CHECK(hangar_right(h, n, p) == HangarAction::None);
+    CHECK_FALSE(h.confirm);
+    CHECK_FALSE(n.planes[1].owned);
+    CHECK(h.row == 1);
+    // Bought with Enter (two presses), Right opens its fitting screen too.
+    CHECK(hangar_select(h, n, p) == HangarAction::None);
+    CHECK(hangar_select(h, n, p) == HangarAction::Fit);
+    hangar_fitted(h); // Esc or BACK: on to Fly
+    CHECK(h.row == kHangarFly);
+    hangar_point(h, 0);
+    hangar_point(h, 1);
+    CHECK(hangar_right(h, n, p) == HangarAction::Fit);
+    CHECK(n.flying == 1);
+    hangar_back_to_plane(h);
+    CHECK(h.row == 1);
+    CHECK(h.step == 1);
+    // The buttons ignore Right: Fly doesn't fly, Reset doesn't ask, Quit doesn't quit.
+    for (const int row : {kHangarFly, kHangarReset, kHangarQuit}) {
+        hangar_point(h, row);
+        CHECK(hangar_right(h, n, p) == HangarAction::None);
+        CHECK_FALSE(h.confirm);
+    }
+    // The secret plane has no fitting screen.
+    hangar_secret(h, true, false);
+    hangar_point(h, kHangarSecret);
+    CHECK(hangar_right(h, n, p) == HangarAction::None);
+    CHECK_FALSE(h.secret_flying);
+    // The nation tab: the next nation, as before.
+    hangar_point(h, kHangarNation);
+    CHECK(hangar_right(h, n, p) == HangarAction::NextNation);
+}
+
+TEST_CASE("In training Right opens any plane's fitting screen, everything being free (#298)") {
+    RangeSetup s;
+    s.plane = static_cast<int>(PlaneId::He51B);
+    Hangar h = open_training_hangar(Nation::Germany, s);
+    hangar_point(h, 2);
+    CHECK(hangar_right_training(h, s) == HangarAction::Fit);
+    CHECK(s.plane == static_cast<int>(PlaneId::Bf109B));
+    hangar_back_to_plane(h);
+    CHECK(h.row == 2);
+    // Fly doesn't fly the range on Right, nor do Rules or Quit act.
+    const RangeSetup before = s;
+    for (const int row : {kHangarFly, kHangarRules, kHangarQuit}) {
+        hangar_point(h, row);
+        CHECK(hangar_right_training(h, s) == HangarAction::None);
+    }
+    hangar_secret(h, true, false);
+    hangar_point(h, kHangarSecret);
+    CHECK(hangar_right_training(h, s) == HangarAction::None); // the F-22 takes no fits
+    CHECK(s == before);
+}
+
 TEST_CASE("Points and prices are in the tuning file, the fits' gains too (#267)") {
     Tuning t;
     std::string errors;

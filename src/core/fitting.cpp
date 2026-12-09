@@ -237,11 +237,15 @@ void fitting_move(Fitting& f, int by, const Outfit& fitted) noexcept {
     }
 }
 
-void fitting_side(Fitting& f, int dir) noexcept {
+FitAction fitting_side(Fitting& f, int dir) noexcept {
     f.confirm = false;
+    if (dir < 0 && !f.in_fits && f.left_closes) { // on the parts or BACK (#298)
+        return FitAction::Back;
+    }
     if (!fitting_on_back(f)) {
         f.in_fits = dir > 0;
     }
+    return FitAction::None;
 }
 
 void fitting_point(Fitting& f, bool in_fits, int index, const Outfit& fitted) noexcept {

@@ -268,6 +268,31 @@ TEST_CASE("The parts list ends in BACK: Enter or a click there closes, and it ha
     CHECK(fit_parts(PlaneId::Bf110C) == back + 1);
 }
 
+TEST_CASE("Left from a hangar's parts or BACK closes the screen; elsewhere it stays (#298)") {
+    const Outfit fitted;
+    Fitting f = open_fitting(PlaneId::P12E, 0, fitted, false);
+    f.left_closes = true; // opened from a hangar
+    fitting_side(f, 1);   // over to the engine's fits
+    CHECK(f.in_fits);
+    CHECK(fitting_side(f, -1) == FitAction::None); // from the fits, back to the parts first
+    CHECK_FALSE(f.in_fits);
+    CHECK(fitting_side(f, -1) == FitAction::Back); // from the parts: closed
+    fitting_move(f, 99, fitted);
+    CHECK(fitting_on_back(f));
+    CHECK(fitting_side(f, -1) == FitAction::Back); // from BACK too
+    CHECK(fitting_side(f, 1) == FitAction::None);  // Right never closes it
+
+    // The base shop's and Training Options' screens don't close on Left (owner: only the hangar).
+    Fitting shop = open_fitting(PlaneId::P12E, 0, fitted, false);
+    shop.at_base = true;
+    CHECK_FALSE(shop.left_closes);
+    CHECK(fitting_side(shop, -1) == FitAction::None);
+    CHECK_FALSE(shop.in_fits);
+    CHECK(shop.part == kEngine);
+    Fitting range = open_fitting(PlaneId::P12E, 0, fitted, true);
+    CHECK(fitting_side(range, -1) == FitAction::None);
+}
+
 TEST_CASE("A factory fit alone is Fitted, and Enter does nothing") {
     // The P-40E's armour came from the factory: a ladder of one.
     Outfit range;
