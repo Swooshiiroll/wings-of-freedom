@@ -257,8 +257,26 @@ HangarAction hangar_select(Hangar& h, NationProgress& n, const Prices& p) {
     return HangarAction::None;
 }
 
+HangarAction hangar_right(Hangar& h, NationProgress& n, const Prices& p) {
+    const HangarRow row = hangar_row(h.row);
+    if (row.kind == HangarKind::Plane) {
+        return plane_state(n, row.index, p) == BuyState::Owned ? hangar_select(h, n, p)
+                                                               : HangarAction::None;
+    }
+    return hangar_side(h, 1);
+}
+
+HangarAction hangar_right_training(Hangar& h, RangeSetup& s) {
+    return hangar_row(h.row).kind == HangarKind::Plane ? hangar_select_training(h, s)
+                                                       : hangar_side(h, 1);
+}
+
 void hangar_fitted(Hangar& h) {
     chosen(h);
+}
+
+void hangar_back_to_plane(Hangar& h) {
+    hangar_point(h, h.step);
 }
 
 HangarAction hangar_select_training(Hangar& h, RangeSetup& s) {

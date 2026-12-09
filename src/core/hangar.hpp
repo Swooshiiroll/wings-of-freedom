@@ -100,7 +100,15 @@ HangarAction hangar_select(Hangar& h, NationProgress& n, const Prices& p);
 // The same in training: picking a plane opens its fitting screen, where everything is free. Rules
 // opens the range's options; Fly flies the range.
 HangarAction hangar_select_training(Hangar& h, RangeSetup& s);
+// Right (owner, 2026-12-09, #298). On a plane you own, what Enter does: it's the one to fly, and
+// its fitting screen opens. On one to buy, or the secret plane, nothing: buying stays on Enter. On
+// the nation and page tabs, as hangar_side.
+HangarAction hangar_right(Hangar& h, NationProgress& n, const Prices& p);
+// The same in training, where every plane is free: Right on any plane opens its fitting screen.
+HangarAction hangar_right_training(Hangar& h, RangeSetup& s);
 // Back from a plane's fitting screen: the cursor goes on to Fly.
 void hangar_fitted(Hangar& h);
+// Back from it by Left (#298): the cursor on that plane.
+void hangar_back_to_plane(Hangar& h);
 
 } // namespace wof

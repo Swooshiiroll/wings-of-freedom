@@ -2371,6 +2371,7 @@ int main(int argc, char** argv) {
                     fitting =
                         open_fitting(plane, hangar.step,
                                      settings.range.fits[static_cast<std::size_t>(plane)], true);
+                    fitting->left_closes = from == FitFrom::Hangar; // #298
                 }
                 return;
             }
@@ -2383,11 +2384,18 @@ int main(int argc, char** argv) {
             fitting = open_fitting(fighter_line(nation)[slot], at,
                                    my_progress().planes[slot].fitted, false);
             fitting->at_base = from == FitFrom::Base;
+            fitting->left_closes = from == FitFrom::Hangar; // #298
         };
-        const auto close_fit = [&]() {
+        // Closes the fitting screen. Back to the hangar the cursor goes on to Fly, or by Left
+        // (`to_plane`, #298) onto the plane whose screen it was.
+        const auto close_fit = [&](bool to_plane = false) {
             fitting.reset();
             if (fit_from == FitFrom::Hangar) {
-                hangar_fitted(hangar); // the cursor on Fly
+                if (to_plane) {
+                    hangar_back_to_plane(hangar);
+                } else {
+                    hangar_fitted(hangar); // the cursor on Fly
+                }
             }
         };
         const auto fit_press = [&]() {
@@ -2615,10 +2623,15 @@ int main(int argc, char** argv) {
                 save_settings(settings, settings_path);
             }
         };
-        const auto hangar_press = [&]() {
+        // Enter, or Right (`right`, #298: on a plane you own, what Enter does; on the tabs, the
+        // next nation or page).
+        const auto hangar_press = [&](bool right = false) {
             const HangarAction action =
-                training_hangar ? hangar_select_training(hangar, settings.range)
-                                : hangar_select(hangar, my_progress(), tuning.rules.price);
+                training_hangar
+                    ? (right ? hangar_right_training(hangar, settings.range)
+                             : hangar_select_training(hangar, settings.range))
+                    : (right ? hangar_right(hangar, my_progress(), tuning.rules.price)
+                             : hangar_select(hangar, my_progress(), tuning.rules.price));
             if (!training_hangar && hangar.secret) {
                 raptor_chosen = hangar.secret_flying;
             }
@@ -2667,7 +2680,7 @@ int main(int argc, char** argv) {
                 } else if (key == SDL_SCANCODE_DOWN || key == SDL_SCANCODE_S) {
                     hangar_move(hangar, 1);
                 } else if (key == SDL_SCANCODE_RIGHT || key == SDL_SCANCODE_D) {
-                    hangar_do(hangar_side(hangar, 1));
+                    hangar_press(true); // on a plane you own, into its fitting screen (#298)
                 } else if (key == SDL_SCANCODE_LEFT || key == SDL_SCANCODE_A) {
                     hangar_do(hangar_side(hangar, -1));
                 } else if (key == SDL_SCANCODE_RETURN || key == SDL_SCANCODE_KP_ENTER ||
@@ -2716,7 +2729,9 @@ int main(int argc, char** argv) {
                 } else if (key == SDL_SCANCODE_RIGHT || key == SDL_SCANCODE_D) {
                     fitting_side(*fitting, 1);
                 } else if (key == SDL_SCANCODE_LEFT || key == SDL_SCANCODE_A) {
-                    fitting_side(*fitting, -1);
+                    if (fitting_side(*fitting, -1) == FitAction::Back) {
+                        close_fit(true); // from a hangar's parts: back onto the plane (#298)
+                    }
                 } else if (key == SDL_SCANCODE_RETURN || key == SDL_SCANCODE_KP_ENTER ||
                            key == SDL_SCANCODE_SPACE) {
                     closed_by = static_cast<int>(key); // not a flight key until let go

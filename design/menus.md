@@ -39,11 +39,14 @@ highlighted plane's stats beside them. A plane's upgrades are on its **fitting s
   letters keep their usual jobs while you type (A moves left).
 - **Below it:** Up/Down move through the list (planes, then buttons). Enter on a plane you own, or
   buying one, makes it the one you fly and opens its fitting screen (owner, 2026-12-06); back from
-  it, the cursor is on Fly.
+  it, the cursor is on Fly. Right on a plane you own does the same as Enter (owner, 2026-12-09,
+  #298; in training, on any plane); on a plane to buy, or the secret plane, it does nothing.
 - **The fitting screen:** the plane's parts down the left, ending in **Back**; the highlighted
   part's fits on the right. Up/Down move within a column, Left/Right between the parts and the
   fits, Enter buys or fits (`hangar_parts.md`). Esc, or Back, returns to where it was opened: the
-  plane screen, the base panel or Training Options. The mouse reaches all of it.
+  plane screen, the base panel or Training Options. Opened from the plane screen, Left on the parts
+  (or on Back) returns too, the cursor on the plane rather than Fly (#298). The mouse reaches all of
+  it.
 - **Campaign:** buying and flying as in `aircraft_tree.md`. Buttons: **Fly**, **Reset progress**,
   **Quit** (to the title). Esc goes back to the campaign modes. What it buys or banks is saved in the
   save slot chosen (`saves.md`).
