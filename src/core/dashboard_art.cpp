@@ -433,8 +433,12 @@ void damage_diagram(const PanelState& s, Painter& p) {
     const float usual = static_cast<float>(std::min(box.w, box.h) - 8) / 28.0f;
     const float scale = std::min({usual, (room_right - room_left) / std::max(right - left, 1.0f),
                                   (room_bottom - room_top) / std::max(front - back, 1.0f)});
-    const float ox = std::round((room_left + room_right) * 0.5f - (left + right) * 0.5f * scale);
-    const float oy = std::round((room_top + room_bottom) * 0.5f + (back + front) * 0.5f * scale);
+    // Its middle on a whole pixel, snapped to 1/64 px first: the room's middle across is a half
+    // pixel, and a hair's difference in a model's numbers (one compiler's maths against another's)
+    // mustn't tip it one way on Windows and the other on Linux.
+    const auto whole = [](float v) { return std::floor(std::round(v * 64.0f) / 64.0f + 0.5f); };
+    const float ox = whole((room_left + room_right) * 0.5f - (left + right) * 0.5f * scale);
+    const float oy = whole((room_top + room_bottom) * 0.5f + (back + front) * 0.5f * scale);
     // What a line shows: its part's health, or gone with what it hangs from (a twin's engine with
     // its lost wing, drawn as the wing is).
     const auto shown = [&](const WireLine& w) {
