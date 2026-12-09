@@ -24,16 +24,9 @@ enum class SlotMode : std::uint8_t {
 };
 enum class Naming : std::uint8_t { New, Rename, Copy };
 
-// The buttons under the list.
-enum SlotButton : int {
-    kSlotPlay,
-    kSlotNew,
-    kSlotRename,
-    kSlotCopy,
-    kSlotDelete,
-    kSlotBack,
-    kSlotButtons
-};
+// The buttons under the list. Each acts on the lit slot, so all are grey until one is lit. A new
+// slot comes from the "+ NEW SLOT" row, and Esc leaves, so there is no button for either.
+enum SlotButton : int { kSlotPlay, kSlotRename, kSlotCopy, kSlotDelete, kSlotButtons };
 
 // How many rows show at once; the list scrolls past that.
 inline constexpr int kSlotVisibleRows = 8;
@@ -41,8 +34,8 @@ inline constexpr int kSlotVisibleRows = 8;
 struct SlotList {
     std::vector<SlotInfo> slots; // sorted (sort_slots)
     std::string game_version;    // this build's
-    int row = 0;                 // 0 to slots.size(); slots.size() is "+ NEW SLOT"
-    int top = 0;                 // the first row shown
+    int row = -1; // -1 none lit (it opens so); 0 to slots.size(), which is "+ NEW SLOT"
+    int top = 0;  // the first row shown
     int button = kSlotPlay;
     SlotMode mode = SlotMode::Browse;
     Naming naming = Naming::New;
@@ -71,21 +64,26 @@ struct SlotAction {
     bool backup = false;
 };
 
-// Sorts the slots and lights the first (the one played last).
+// Sorts the slots (the one played last is first) and lights none: the buttons stay grey until a
+// slot is picked.
 [[nodiscard]] SlotList open_slot_list(std::vector<SlotInfo> slots, std::string game_version);
-// Lights the slot called `name`, if there is one (after the list is read again).
+// Lights the slot called `name`, if there is one (after the list is read again); else leaves the
+// lit row as it is.
 void slot_select(SlotList& l, std::string_view name);
 
 [[nodiscard]] int slot_rows(const SlotList& l) noexcept; // the slots and "+ NEW SLOT"
 [[nodiscard]] bool slot_on_new(const SlotList& l) noexcept;
 [[nodiscard]] bool slot_button_enabled(const SlotList& l, int button) noexcept;
-// The lit slot, or nullptr on "+ NEW SLOT".
+// The lit slot, or nullptr on "+ NEW SLOT" or when none is lit.
 [[nodiscard]] const SlotInfo* slot_lit(const SlotList& l) noexcept;
 
-// Arrows, Enter and Esc (Up and Down pick a slot, Left and Right a button, Enter presses it).
+// Arrows, Enter and Esc (Up and Down pick a row, Left and Right a button, Enter presses it, or
+// makes a slot on "+ NEW SLOT"). There are no letter keys.
 SlotAction slot_input(SlotList& l, MenuInput in);
-// A button by its key (N, R, C, Delete) or a click.
+// A button, from a click.
 SlotAction slot_press(SlotList& l, int button);
+// Starts naming a new slot (Enter or a click on "+ NEW SLOT").
+void slot_begin_new(SlotList& l);
 // Typed text (UTF-8): the allowed characters are added, up to the length limit.
 void slot_type(SlotList& l, std::string_view text);
 void slot_backspace(SlotList& l) noexcept;
