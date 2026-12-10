@@ -155,8 +155,12 @@ Proposed layout, to be drawn as that picture:
 
 ## Release notes
 
-- The selected version's notes, from its GitHub release, in a **scrollable panel** beside the
-  list (mouse wheel, Page Up/Down, or the controller, below).
+- The selected version's **change log**, from its GitHub release, in a **scrollable panel**
+  beside the list (mouse wheel, Page Up/Down, or the controller, below). It is the release body's
+  `## Change log` section: short notes of what's new since the previous build, written in
+  `CHANGES.md` (owner, 2026-12-09). A build from before it shows its notes whole.
+- **At the foot,** a link, RELEASE NOTES ON GITHUB, opens the version's page, which has the full
+  release notes (click it, or press Enter with the notes focused).
 - The notes are Markdown: headings, bold and code marks are dropped and the text wrapped to the
   panel; characters the 8 x 8 font lacks are replaced by plain ones (an en dash by `-`).
 

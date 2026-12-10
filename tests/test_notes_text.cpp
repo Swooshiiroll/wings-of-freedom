@@ -54,3 +54,9 @@ TEST_CASE("Wrapping keeps to the width, cutting a word longer than a line") {
     CHECK(notes_lines("", 30).empty());
     CHECK(notes_lines("\r\n\r\n# Title\r\n", 30) == Lines{"TITLE"});
 }
+
+TEST_CASE("The panel shows a release's change log, or the whole of notes without one") {
+    CHECK(notes_lines(change_log("## Change log\n\n- Fly with a pad\n\n## Release notes\n\n- Long"),
+                      40) == Lines{"- Fly with a pad"});
+    CHECK(change_log("## [Unreleased]\n\n- Old notes") == "## [Unreleased]\n\n- Old notes");
+}

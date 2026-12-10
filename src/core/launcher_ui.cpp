@@ -286,6 +286,8 @@ LauncherAction main_key(LauncherScreen& s, LauncherKey k, const LauncherLayout& 
             }
         } else if (k == LauncherKey::Left) {
             s.focus = LauncherFocus::List;
+        } else if (k == LauncherKey::Enter && launcher_lit(s) != nullptr) {
+            return {LauncherDo::OpenNotes, launcher_lit(s)->tag, false};
         }
         return {};
     case LauncherFocus::Buttons:
@@ -302,7 +304,7 @@ LauncherAction main_key(LauncherScreen& s, LauncherKey k, const LauncherLayout& 
 }
 
 // What's under a view position.
-enum class Spot : std::uint8_t { None, Banner, Row, Check, Notes, Button, Choice, Backup };
+enum class Spot : std::uint8_t { None, Banner, Row, Check, Notes, Link, Button, Choice, Backup };
 struct Hit {
     Spot spot = Spot::None;
     int index = 0;
@@ -364,6 +366,9 @@ Hit hit(const LauncherScreen& s, const LauncherLayout& l, float x, float y) noex
     if (inside(x, y, l.list_x + 6.0f, l.check_y - 2.0f, 14.0f + 20.0f * 8.0f, 12.0f)) {
         return {Spot::Check, 0};
     }
+    if (launcher_lit(s) != nullptr && inside(x, y, l.notes_x, l.link_y - 3.0f, l.notes_w, 14.0f)) {
+        return {Spot::Link, 0};
+    }
     if (inside(x, y, l.notes_x, l.panel_y, l.notes_w, l.panel_h)) {
         return {Spot::Notes, 0};
     }
@@ -393,7 +398,8 @@ LauncherLayout launcher_layout(int view_w, int view_h) noexcept {
     l.notes_x = l.list_x + l.list_w + 8.0f;
     l.notes_w = w - l.margin - l.notes_x;
     l.notes_y = l.panel_y + 32.0f;
-    l.lines = std::max(1, static_cast<int>((l.panel_y + l.panel_h - 6.0f - l.notes_y) / l.line_h));
+    l.link_y = l.panel_y + l.panel_h - 13.0f;
+    l.lines = std::max(1, static_cast<int>((l.link_y - 4.0f - l.notes_y) / l.line_h));
     // A little room on the right for the scroll bar.
     l.chars = std::max(1, static_cast<int>((l.notes_w - 20.0f) / 8.0f));
     l.backup_rows =
@@ -463,7 +469,7 @@ void launcher_refresh(LauncherScreen& s) {
     s.remark = lit != nullptr ? lit->remark : std::string{};
     s.notes.clear();
     if (lit != nullptr) {
-        s.notes = notes_lines(lit->notes, l.chars);
+        s.notes = notes_lines(change_log(lit->notes), l.chars);
         if (s.notes.empty()) {
             s.notes.emplace_back("NO NOTES FOR THIS VERSION.");
         }
@@ -638,6 +644,8 @@ LauncherAction launcher_click(LauncherScreen& s, float x, float y, bool double_c
     case Spot::Notes:
         s.focus = LauncherFocus::Notes;
         return {};
+    case Spot::Link:
+        return {LauncherDo::OpenNotes, launcher_lit(s)->tag, false};
     case Spot::Button:
         return s.mode == LauncherMode::Saves ? saves_press(s, h.index) : press(s, h.index);
     case Spot::Backup:

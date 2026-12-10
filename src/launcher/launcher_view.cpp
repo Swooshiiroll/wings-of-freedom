@@ -179,6 +179,11 @@ void draw_notes(SDL_Renderer* r, const LauncherScreen& s, const LauncherLayout& 
     }
     scroll_bar(r, right, l.notes_y, static_cast<float>(l.lines) * l.line_h - 2.0f, s.notes_top,
                l.lines, static_cast<int>(s.notes.size()));
+    // The rest is on GitHub: a link, underlined (Enter too, with the notes focused).
+    constexpr const char* kLink = "RELEASE NOTES ON GITHUB";
+    text(r, left, l.link_y, kLink, kTitle);
+    colour(r, kTitle);
+    SDL_RenderLine(r, left, l.link_y + 9.0f, left + width_of(kLink) - 1.0f, l.link_y + 9.0f);
 }
 
 void draw_buttons(SDL_Renderer* r, const LauncherScreen& s, const LauncherLayout& l, float w) {
