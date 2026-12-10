@@ -77,7 +77,7 @@ void check_line(Nation nation) {
             CHECK(printable(info.name));
             CHECK(info.name != "PLAIN");
             CHECK(info.year >= 1930);
-            CHECK(info.year <= 1946);
+            CHECK(info.year <= 1955); // the TT.5 target tug is a post-war scheme (1948)
             const std::vector<Block> m = airframe_model(t.model, look);
             // It's a different look...
             CHECK((m.size() != plain.size() || colours(m) != colours(plain)));
