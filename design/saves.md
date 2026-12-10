@@ -31,7 +31,7 @@ started without the launcher uses the same saves.
 
 | File | What it holds | Shared by |
 |---|---|---|
-| `saves/<name>.txt` | one slot: points, planes and upgrades, for every nation | every version |
+| `saves/<name>.txt` | one slot: points, planes, their fits and paint looks (format 3, #290), for every nation | every version |
 | `saves/backups/<name>.txt` | that slot's backup (below) | |
 | `settings.txt` | options, key bindings, training choices, the nation tab | every slot and version |
 | `versions/<tag>/tuning.txt` | gameplay numbers | that version only (its format changes) |
@@ -58,11 +58,12 @@ started without the launcher uses the same saves.
 ## The slot list
 
 ```
-TITLE ──► Campaign ──► SLOT LIST ──► CAMPAIGN (Escalation) ──► PLANE SCREEN ──► flight
+TITLE ──► Singleplayer ──► SLOT LIST ──► SINGLEPLAYER MENU ──► Campaign, Training, Hangar
 ```
 
-**Campaign** on the title screen opens the slot list. Training and Options don't need a slot
-(training earns and loses nothing).
+**Singleplayer** on the title screen opens the slot list (#310, `menus.md`). Everything after it
+happens inside the save chosen: the campaign, Training (which earns and loses nothing, and changes
+nothing in the save) and the Hangar. Options doesn't need a slot.
 
 Each row shows, as the owner chose:
 
@@ -135,7 +136,8 @@ choose a slot:
   they read and write the chosen slot instead of `progress.txt`.
 - **The secret plane** stays session-only: never in a slot.
 - **The nation tab** stays remembered in `settings.txt`, so it's shared by every slot.
-- **Training** reads and writes no slot.
+- **Training** reads the slot it's in (its planes, bought fits and paint looks, #310) and writes
+  nothing to it.
 - **The launcher:** lists no slots (the slot list is in the game); its Saves page restores backups.
 - **Older builds** (before slots) aren't listed by the launcher, and their saves are obsolete.
 - **Other docs** updated when slots are built: `menus.md` (the slot list in the title flow) and
