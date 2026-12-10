@@ -23,7 +23,7 @@ namespace wof {
 // The panel's size in game pixels, across the bottom of the view.
 inline constexpr int kPanelW = 480;
 // Rows added under the art for a taller message strip (owner, 2026-12-10).
-inline constexpr int kStripExtra = 4;
+inline constexpr int kStripExtra = 2;
 inline constexpr int kPanelH = 80 + kStripExtra;
 
 // Needle angles in degrees, 0 straight up, clockwise.

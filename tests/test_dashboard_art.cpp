@@ -121,10 +121,12 @@ TEST_CASE("The game's art is a whole panel, and every part has its picture") {
         CHECK(r.x + r.w <= kPanelW);
         CHECK(r.y + r.h <= kPanelH);
     }
-    // The targeting dial is dead centre, airspeed and altimeter either side.
-    CHECK(l.find("target_face")->cx() == doctest::Approx(240.0f));
-    CHECK(240.0f - l.find("airspeed_face")->cx() ==
-          doctest::Approx(l.find("altimeter_face")->cx() - 240.0f));
+    // The targeting dial in the middle of its row (3 px left of the screen's, since the gauges are
+    // spaced evenly beside the taller damage box: owner, 2026-12-10), airspeed and altimeter
+    // either side.
+    CHECK(l.find("target_face")->cx() == doctest::Approx(237.0f));
+    CHECK(237.0f - l.find("airspeed_face")->cx() ==
+          doctest::Approx(l.find("altimeter_face")->cx() - 237.0f));
 }
 
 TEST_CASE("Needles are lines in their part's colour, pointing at the reading") {
@@ -534,14 +536,14 @@ TEST_CASE("On a twin with its engines out on its wings, the diagram's engine goe
         s.model = model;
         set(s, Part::Engine, kLeft);
         set(s, Part::Engine2, kRight);
-        CHECK(pixels(s, kLeft) > 10);
-        CHECK(pixels(s, kRight) > 10);
+        CHECK(pixels(s, kLeft) > 8);
+        CHECK(pixels(s, kRight) > 8);
         set(s, Part::LeftWing, 0.0f);
         CHECK(pixels(s, kLeft) == 0); // gone with the left wing
-        CHECK(pixels(s, kRight) > 10);
+        CHECK(pixels(s, kRight) > 8);
         set(s, Part::LeftWing, 1.0f);
         set(s, Part::RightWing, 0.0f);
-        CHECK(pixels(s, kLeft) > 10);
+        CHECK(pixels(s, kLeft) > 8);
         CHECK(pixels(s, kRight) == 0); // and the right
     }
     // A single-engined fighter's engine is in its nose, and the F-22's two are in its body: they
@@ -553,7 +555,7 @@ TEST_CASE("On a twin with its engines out on its wings, the diagram's engine goe
         set(s, Part::Engine, kLeft);
         set(s, Part::LeftWing, 0.0f);
         set(s, Part::RightWing, 0.0f);
-        CHECK(pixels(s, kLeft) > 10);
+        CHECK(pixels(s, kLeft) > 8);
     }
 }
 

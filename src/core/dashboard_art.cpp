@@ -398,7 +398,7 @@ void runway(const PanelState& s, Painter& p) {
 // light of their own.
 void damage_diagram(const PanelState& s, Painter& p) {
     const ArtRect box = p.rect("damage_background");
-    p.image("damage_background");
+    p.stretched("damage_background");
     const auto health = [&s](Part part) { return s.health[static_cast<std::size_t>(part)]; };
     const std::vector<Block> model = plane_model(s.model);
     // About a 28 u span across the box, nose up; a much bigger plane is shrunk to fit.
@@ -478,7 +478,7 @@ void wear(const PanelState& s, Painter& p) {
     if (!s.wrecked) {
         // Holes and tears never on the message strip, the damage diagram or the warning lamps; the
         // diagram's glass cracks, off centre so the plane still reads.
-        std::vector<ArtRect> keep = {p.strip_rect(), p.rect("damage_background")};
+        std::vector<ArtRect> keep = {p.rect("message_background"), p.rect("damage_background")};
         for (const char* lamp : {"stall", "engine", "fuel", "edge", "down", "blast"}) {
             keep.push_back(p.rect(std::string("lamp_") + lamp + "_off"));
             keep.push_back(p.rect(std::string("lamp_") + lamp + "_label"));
@@ -528,7 +528,7 @@ void wear(const PanelState& s, Painter& p) {
     const ArtRect diagram = p.rect("damage_background");
     p.stamp("crack_diagram", diagram.x + diagram.w / 2, diagram.y + diagram.h / 2);
     // The message strip cracks near its ends, so its words still read.
-    const ArtRect strip = p.strip_rect();
+    const ArtRect strip = p.rect("message_background");
     for (const int at : {50, 354}) {
         p.stamp("strip_crack", strip.x + at, strip.y + strip.h / 2);
     }
@@ -615,6 +615,33 @@ Colour ArtLayout::colour(std::string_view name) const noexcept {
     return found == colours.end() ? kInk : found->second;
 }
 
+// The owner's art was drawn 480 x 80. The panel is two rows taller, for the message strip (owner,
+// 2026-12-10), so the parts that have to follow are moved here rather than in the art: the strip
+// grows, and the damage box with it, to end level. On the pre-war panel the box stays square, so
+// the gauges between the bombs box and it move left, spaced evenly, and the strip is shorter.
+void arrange_layout(ArtLayout& layout, PanelKind panel) {
+    constexpr int kShift = 3;
+    const bool jet = panel == PanelKind::Jet;
+    for (auto& [name, r] : layout.parts) {
+        if (name == "message_background") {
+            r.h += kStripExtra;
+            r.w -= jet ? 0 : kShift;
+        } else if (name == "damage_background") {
+            const int grow = kStripExtra + 1; // the strip ended a pixel lower
+            r.h += grow;
+            if (!jet) {
+                r.x -= kShift;
+                r.w += grow;
+            }
+        } else if (name.starts_with("damage_pilot")) {
+            r.x -= jet ? 0 : 1;
+            r.y += kStripExtra + 1;
+        } else if (!jet && name != "panel_background" && r.x >= 160) {
+            r.x -= kShift;
+        }
+    }
+}
+
 bool parse_art_layout(std::string_view text, ArtLayout& layout, std::string& errors,
                       PanelKind panel) {
     const std::size_t errors_before = errors.size();
@@ -661,6 +688,7 @@ bool parse_art_layout(std::string_view text, ArtLayout& layout, std::string& err
     } else {
         std::for_each(kNeeded.begin(), kNeeded.end(), need);
     }
+    arrange_layout(layout, panel);
     return errors.size() == errors_before;
 }
 
@@ -672,8 +700,8 @@ void paint_panel(Canvas& c, const ArtLayout& layout, const ArtPictures& art, con
         return;
     }
     p.image("panel_background");
-    p.strip_background();
-    const ArtRect strip = p.strip_rect();
+    p.stretched("message_background");
+    const ArtRect strip = p.rect("message_background");
     const Colour said = s.tone == Tone::Warning ? kWarn : s.tone == Tone::Notice ? kAccent : kInk;
     if (s.wrecked) {
         broken_words(c, strip, s.message, said, s.shake);

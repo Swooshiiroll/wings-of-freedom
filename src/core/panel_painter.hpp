@@ -45,29 +45,25 @@ class Painter {
         }
     }
 
-    // The message strip: the layout's rect and the extra rows under it (kStripExtra), which the
-    // art doesn't have.
-    [[nodiscard]] ArtRect strip_rect() const {
-        ArtRect r = rect("message_background");
-        r.h += kStripExtra;
-        return r;
-    }
-
-    // Its art, made taller by repeating its middle row.
-    void strip_background() {
-        const ArtRect* r = l_.find("message_background");
-        const auto p = art_.find("message_background");
+    // A part's art at its rect's size, where that differs from the picture's (arrange_layout):
+    // the middle row and column are repeated, or dropped.
+    void stretched(std::string_view name) {
+        const ArtRect* r = l_.find(name);
+        const auto p = art_.find(name);
         if (r == nullptr || p == art_.end()) {
             return;
         }
         const Picture& art = p->second;
-        const int middle = art.h / 2;
-        for (int y = 0; y < art.h + kStripExtra; ++y) {
-            const int from = y < middle ? y : std::max(middle, y - kStripExtra);
-            for (int x = 0; x < art.w; ++x) {
+        const auto from = [](int at, int size, int wanted) {
+            const int middle = size / 2;
+            return at < middle ? at : std::max(middle, at - (wanted - size));
+        };
+        for (int y = 0; y < r->h; ++y) {
+            const int row = from(y, art.h, r->h);
+            for (int x = 0; x < r->w; ++x) {
                 const Colour c =
-                    art.pixels[static_cast<std::size_t>(from) * static_cast<std::size_t>(art.w) +
-                               static_cast<std::size_t>(x)];
+                    art.pixels[static_cast<std::size_t>(row) * static_cast<std::size_t>(art.w) +
+                               static_cast<std::size_t>(from(x, art.w, r->w))];
                 if ((c >> 24u) != 0u) {
                     c_.set(r->x + x, r->y + y, c);
                 }
