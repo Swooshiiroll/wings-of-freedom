@@ -38,10 +38,6 @@ constexpr SDL_Color kGood{160, 220, 140, 255};
 constexpr SDL_Color kWarn{240, 170, 90, 255};
 constexpr SDL_Color kWorse{235, 110, 95, 255}; // a stat a fit makes worse (owner, 2026-12-07)
 
-void colour(SDL_Renderer* r, SDL_Color c) {
-    SDL_SetRenderDrawColor(r, c.r, c.g, c.b, c.a);
-}
-
 void text(SDL_Renderer* r, float x, float y, const std::string& s, SDL_Color c) {
     ui::text(r, x, y, s, c);
 }

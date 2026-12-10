@@ -9,8 +9,6 @@
 namespace wof::game {
 namespace {
 
-constexpr float kGlyph = 8.0f; // the debug font's character size
-
 constexpr SDL_Color kTitle{255, 236, 170, 255};
 constexpr SDL_Color kText{236, 232, 200, 255};
 constexpr SDL_Color kDim{140, 140, 128, 255};
