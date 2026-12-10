@@ -2,7 +2,7 @@
 
 Written from the owner's design rounds (nine rounds, 2026-12-09). Issue: #307. It brings pads to
 the whole game: flying, every menu, naming save slots, rumble, and the launcher (`launcher.md`,
-Controls). Details marked **proposed** were not asked; they are in Open questions to confirm.
+Controls). The owner confirmed it, details included, on 2026-12-09.
 
 ## Purpose
 
@@ -69,7 +69,7 @@ the offer below. The keyboard and mouse always work alongside it.
   only: any menu screen, the pause menu included. In flight, other pads are ignored, so a bumped
   pad can't interrupt a dogfight (owner: "Menus only").
 - **Default:** the first pad connected, until you pick one.
-- **Proposed:**
+- **Rules:**
   - When the remembered pad isn't connected, the first one connected stands in. When it comes
     back, it is yours again.
   - Two pads with the same name: the first one connected wins.
@@ -119,13 +119,13 @@ the Controls page (keys) and the Controller page (pad).
 | L3 (left stick click) | Next wave | N |
 | R3 (right stick click) | Radar range (the jet's radar) | V |
 | Start / Options | Pause menu | Esc |
-| Select / Share | Scoreboard (multiplayer); nothing until then | (proposed: Tab) |
+| Select / Share | Scoreboard (multiplayer); nothing until then | (open question) |
 
 ### The sticks
 
 - **Part-way works:** the flight model already takes part-way input, so half stick gives half the
   bank and half the pitch rate. The right stick's throttle is a rate: half stick moves the throttle
-  half as fast as Shift or Ctrl (proposed), and it stays where you leave it.
+  half as fast as Shift or Ctrl, and it stays where you leave it.
 - **Letting go:** the left stick inside its dead zone counts as let go, so auto-leveling eases the
   nose back as when the pitch keys are released (`flight.md`).
 - **Options** (the Controller page):
@@ -133,11 +133,11 @@ the Controls page (keys) and the Controller page (pad).
 | Option | Choices (default first) |
 |---|---|
 | Invert dive/climb | Off (stick forward dives, like Up), On |
-| Dead zone | Medium, Small, Large (proposed: 15%, 8%, 25% of the stick's travel) |
+| Dead zone | Medium, Small, Large (15%, 8%, 25% of the stick's travel) |
 | Stick response | Curved (gentler near the middle for fine aim, full stick the same), Straight (half stick = half) |
 
-- **Curved** is proposed as `0.4 x + 0.6 x³`, worked out after the dead zone.
-- **Triggers used as buttons** count as pressed past half their travel (proposed).
+- **Curved** is `0.4 x + 0.6 x³`, worked out after the dead zone.
+- **Triggers used as buttons** count as pressed past half their travel.
 
 ### Guns and cannons
 
@@ -149,7 +149,7 @@ Today every gun a plane carries fires on one key. Now (owner, 2026-12-09):
   everything from either.
 - **A plane with both** (Spitfire Vb, Bf 109F/G, Fw 190, Typhoon, P-38F, Mosquito, Beaufighter)
   fires each kind from its own button; hold both to fire everything.
-- **Proposed:**
+- **Rules:**
   - Enemy and escort pilots fire everything together, as now.
   - The rear gunner is unaffected.
   - The dashboard's weapons box doesn't change (`dashboard.md`).
@@ -169,16 +169,18 @@ Today every gun a plane carries fires on one key. Now (owner, 2026-12-09):
   nothing, so a stray press can't waste the bottle or the round's one SOS.
 - **The fill** (owner: "Yes, on the message strip"): while a hold is under way, the strip shows
   its name and a filling bar, e.g. `SOS ▮▮▮▯▯`. It takes the strip while held and gives it back
-  on release (proposed). A picture is approved before it's built.
+  on release. A picture is approved before it's built.
 
 ### The new actions
 
 - **Closest target:** the targeting gauge's lock jumps to the closest enemy plane by distance
-  (proposed reading; today's Next target steps outwards from your nose, `dashboard.md`).
+  (today's Next target steps outwards from your nose, `dashboard.md`).
 - **Aim forgiveness:** cycles your gun aim's height rule, as F3 does today. F3 is retired in favour
-  of G, so the developer keys stay F-keys only (proposed). The banner shows `GUN AIM: ...` as now.
+  of G, so the developer keys stay F-keys only. The banner shows `GUN AIM: ...` as now.
 - **Auto-targeting strength:** cycles Off, Slight, Hard, with a banner.
 - **Targeting aid:** the targeting gauge and its bracket on or off, with a banner.
+- **With the targeting aid off,** cycling auto-targeting changes nothing; the banner says
+  `TARGETING AID OFF` in red (owner, 2026-12-09).
 - All three are your settings, the same ones the Options pages change. They are saved in
   `settings.txt`.
 
@@ -209,13 +211,13 @@ end menus.
 
 - **Repeat while held** (owner): a direction steps once, then after 0.4 s every 0.1 s, on the
   stick, the D-pad and the keyboard's arrows (and W/A/S/D where they move). The game times it,
-  not the system's key repeat (proposed). Enter and A never repeat.
-- **The stick in menus** counts as a direction past half its travel (proposed).
+  not the system's key repeat. Enter and A never repeat.
+- **The stick in menus** counts as a direction past half its travel.
 - **Where Esc does nothing,** B does nothing either: the title, the base panel, the end menu.
 - **The plane screen's triggers and bumpers** work from anywhere on the screen, not just on the
-  tabs (proposed).
+  tabs.
 - **The mouse pointer** hides when the pad or keyboard is used, and comes back when the mouse
-  moves (proposed).
+  moves.
 
 ### The secret code
 
@@ -225,7 +227,7 @@ RAPTOR on the keyboard stays as it is. On a pad (owner, 2026-12-09):
   screen.
 - **While Select is held,** those buttons do nothing else, so nothing is bought and you don't
   leave the screen.
-- **A wrong press starts over;** letting go of Select does too (proposed).
+- **A wrong press starts over;** letting go of Select does too.
 - **The prompts** name the buttons by family (R2 is RT on an Xbox-style pad).
 
 ### Naming a save slot: the pad keyboard
@@ -244,7 +246,7 @@ Windows, Linux and the Deck.
   - B: cancel.
 - **Letters:** the characters a slot name allows (`saves.md`, Names: letters, digits, spaces and
   `- _ ' ( ) . !`), in a grid in the menus' pixel style. Up to 24 of them.
-- **Proposed:**
+- **Rules:**
   - A Shift key on the grid for capitals.
   - The keyboard still types while it's open.
 - **A picture first:** the grid is approved before it's built.
@@ -262,7 +264,7 @@ Controls page stays keys only (owner: "Separate Controller page").
 - **Binding:** A on an action waits for a pad button, and the button pressed is bound.
 - **The picture** (owner, 2026-12-09): a drawing of your pad's family, Xbox-style or PlayStation,
   with each button's job on it. It follows the bindings.
-- **Proposed:**
+- **Rules:**
   - **One button per action** (the keys have two). A button already used is moved, as with keys.
   - **The tap/hold pairs** (next and closest target; auto-targeting and the aid) are one row each,
     bound together, on the pad and the keyboard.
@@ -280,7 +282,7 @@ Controls page stays keys only (owner: "Separate Controller page").
 
 What rumbles (owner: all four):
 
-| Event | Feel (proposed) |
+| Event | Feel |
 |---|---|
 | Your guns firing | A light buzz while they fire; cannons heavier |
 | Hits you take | A jolt for each hit; bigger for flak bursts and cannon shells |
@@ -312,13 +314,13 @@ are `launcher.md`'s Controls table, with the game's prompts and rules:
 | Y | Show test builds |
 | Start | Play |
 
-- **Proposed:**
+- **Rules:**
   - **The update splash's SKIP** takes B, as Esc skips it.
   - **Any pad** drives the launcher: it has no Controller page, and only one person sits at it.
 
 ## Settings and data
 
-- **`settings.txt`** gains (proposed names):
+- **`settings.txt`** gains:
   - `pad = <name>`
   - `pad_invert`, `pad_dead_zone`, `pad_response` and `rumble`
   - a `pad.<action> = <button>` line for each pad binding
@@ -380,7 +382,7 @@ Each phase is its own pull request and test build:
   - **Pads:** the pad family and its button pictures; which pad is yours (remembered, stand-in,
     the offer).
   - **The pad keyboard:** its grid editing.
-- **Shots:** a developer flag shows pad prompts in a shot (proposed: `--pad xbox|ps`), and
+- **Shots:** a developer flag shows pad prompts in a shot (`--pad xbox|ps`), and
   `--menu controller` shows the Controller page, so every picture can be checked without a pad.
 - **The owner tests** with a PlayStation pad (on Windows, directly and through Steam) and the 2015
   Steam Controller (through Steam, and without it).
@@ -388,38 +390,6 @@ Each phase is its own pull request and test build:
 
 ## Open questions
 
-1. **The mouse pointer** hides while the pad or keyboard is used (proposed).
-2. **Numbers** (proposed start values):
-   - dead zones 15/8/25%;
-   - Curved = `0.4 x + 0.6 x³`;
-   - triggers press at half travel, and the menu stick at half;
-   - half right stick = half the throttle rate;
-   - rumble strengths in tuning.
-3. **Closest target** means the closest enemy plane by distance, not nearest your nose.
-4. **F3 retired** in favour of G for aim forgiveness.
-5. **Auto-targeting while the aid is off:** today Off is in use whenever the targeting aid is off.
-   Should cycling auto-targeting with the aid off switch the aid on, or only change the setting,
-   with the banner saying the aid is off?
-6. **The hold fill** takes the message strip while held, over anything else on it.
-7. **Controller page rules:**
-   - one button per action;
-   - the tap/hold pairs bound as one row (on the keyboard too);
-   - Start fixed;
-   - the menu buttons keep their menu jobs.
-8. **The Deck's prompts:** the Xbox-style buttons in their colours, or the Deck's own look (white
-   letters on dark grey)? Does the Deck get its own drawing on the Controller page?
-9. **Which pad:** when the remembered pad is missing, the first connected stands in; with two of
-   the same name, the first connected wins.
-10. **The plane screen's triggers and bumpers** work from anywhere on it, not just on the tabs.
-11. **The pad keyboard:**
-    - a Shift key for capitals;
-    - the keyboard still types while it's open.
-12. **The secret code:** letting go of Select starts it over.
-13. **The launcher:**
-    - B skips the update splash;
-    - any pad drives it.
-14. **Select in single player:** nothing until multiplayer. And on the keyboard: Tab for the
-    scoreboard? Is it held to show, or pressed to toggle?
-15. **The keyboard's arrows repeat** in menus on the game's timing (0.4 s, then every 0.1 s), not
-    the system's.
-16. **Settings names** in `settings.txt` (Settings and data).
+1. **The Deck's prompts** (phase 2): the Xbox-style buttons in their colours, or the Deck's own
+   look (white letters on dark grey)? Does the Deck get its own drawing on the Controller page?
+2. **The scoreboard key** (with multiplayer): Tab? Held to show, or pressed to toggle?
