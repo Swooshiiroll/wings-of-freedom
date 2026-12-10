@@ -215,7 +215,14 @@ end menus.
 - **The stick in menus** counts as a direction past half its travel.
 - **Where Esc does nothing,** B does nothing either: the title, the base panel, the end menu.
 - **The plane screen's triggers and bumpers** work from anywhere on the screen, not just on the
-  tabs.
+  tabs, as Left and Right on that tab would (the cursor goes to it). **The Hangar** (#310) takes
+  the triggers for its nations the same way (owner, 2026-12-10).
+- **A menu that comes up** (Start, landing at base, the run's end) takes nothing already held on
+  the pad until it's let go: a stick pushed in flight doesn't run down the pause menu.
+- **A binding waiting for a key** (the Controls page) takes only B (cancel) and X (clear) from the
+  pad.
+- **Naming a save slot** before the pad keyboard (phase 3): A takes the offered name ("Campaign 1");
+  typing another needs the keyboard.
 - **The mouse pointer** hides when the pad or keyboard is used, and comes back when the mouse
   moves.
 
@@ -352,13 +359,14 @@ Each phase is its own pull request and test build:
    - the extinguisher and SOS holds;
    - pause when unplugged.
    Menus are still keyboard and mouse in this phase, apart from Start for pause.
-2. **Menus and prompts:**
-   - every screen by pad, with repeat;
-   - pad prompts in the pad's colours;
-   - the Controller page (pad choice, options, bindings, the picture);
-   - the "use this pad?" offer;
-   - the secret code;
-   - the hidden mouse pointer.
+2. **Menus and prompts,** in two pull requests (owner, 2026-12-10: menus by pad first):
+   - **2a, #320:** every screen by pad, with repeat; the hidden mouse pointer. Hint lines still
+     name keys.
+   - **2b,** after its pictures are approved:
+     - pad prompts in the pad's colours;
+     - the Controller page (pad choice, options, bindings, the picture);
+     - the "use this pad?" offer;
+     - the secret code.
    **Alongside it, its own pull request:** the launcher's pad support (`launcher-v1.0.4`).
 3. **The pad keyboard** for naming.
 4. **Rumble.**

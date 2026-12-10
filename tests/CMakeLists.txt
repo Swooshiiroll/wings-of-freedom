@@ -7,6 +7,7 @@ add_executable(wof_tests
   test_jet_panel.cpp
   test_layout.cpp
   test_menu.cpp
+  test_menu_nav.cpp
   test_needle_wag.cpp
   test_ai.cpp
   test_base.cpp
