@@ -197,6 +197,8 @@ approval page each). Answers that cover every plane:
   Typhoon's 780 lb: the engine and the pilot) and halves damage there; sealed tanks still halve
   leaks. One fitted at a time. Real kits first, researched per plane, with field-mod plates filling
   the zones a plane never had armour for. Armour costs speed and climb by its weight.
+  *Redesigned 2026-12-10 in `armour.md` (#315): one fit per zone, every zone at once, and sealed
+  tanks a row of their own.*
 - **More lenders:** the Bf 109K lends to the G-6 (by type and date), and the production two-stage
   Mosquitoes (B.IX, B.XVI, NF.30) to the FB.VI.
 - **Calibres:** 23 mm joins the 30, 37 and 57 mm (the XP-36F's Madsens).

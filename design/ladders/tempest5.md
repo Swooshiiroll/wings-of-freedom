@@ -14,14 +14,60 @@ Drawn from the Tempest V's own Series 1 and Series 2 and its 1944-45 batches (th
 | FUEL | 0 | 132 GAL TANKS | 1944 | R | 132 gal inside (76 main, 2 x 28 inter-spar); 2.2 h (est.) | no | A 76 GAL MAIN TANK AHEAD OF THE COCKPIT AND TWO 28 GAL WING TANKS, ALL SELF-SEALING: ABOUT TWO HOURS. | tempest5 [7][8] |
 | FUEL | 1 | 2 x 45 GAL DROP TANKS | 1944 | R | +90 gal, 222 in all (+68%); 740 to 1,530 mi; about 4.5 h (est., by the range), as the standing patrols | yes: a drop tank under each wing | A REAL FIT OF THE SERIES 2: TWO 45 GAL DROP TANKS, FOR 4.5-HOUR STANDING PATROLS AGAINST THE V-1S IN 1944. | tempest5 [1][2][8][9] |
 | FUEL | 2 | 30 GAL NOSE TANK | 1945 | R | +30 gal inside, 162 in all (+23%); about 2.8 h (the range table's sortie, est.) | no | A REAL FIT OF LATE TEMPEST VS: A 30 GAL TANK IN THE PORT WING ROOT'S LEADING EDGE, A QUARTER MORE FUEL INSIDE. | tempest5 [1][5][8] |
-| ARMOUR | 0 | ARMOUR, SEALED TANKS | 1944 | R | zones: PILOT; sealed tanks; weight: 220 lb (est.: 70 lb head and back plates, a 25 lb screen, 10 lb of ammunition-tank plates, 116 lb of tank sealing), in the plane's figures | no | 9 MM HEAD AND 6 MM BACK PLATES, A BULLET-PROOF SCREEN AND SELF-SEALING TANKS, ALL FROM THE FACTORY. | tempest5 [7], f4f4 [1] |
-| ARMOUR | 1 | ENGINE ARMOUR PLATE | 1944 | F | zones: PILOT, ENGINE; sealed tanks; weight: 450 lb (est.: step 0's 220 + a 230 lb plate, 2% of the plane's 11,400 lb) | no | A FIELD MOD ADDED TO THE FACTORY ARMOUR: STEEL PLATES UNDER THE ENGINE AND ROUND THE RADIATOR. | [7] |
-| ARMOUR | 2 | WING ARMOUR PLATE | 1944 | F | zones: PILOT, WINGS; sealed tanks; weight: 390 lb (est.: step 0's 220 + a 170 lb plate, 1.5% of the plane's 11,400 lb) | no | A FIELD MOD ADDED TO THE FACTORY ARMOUR: STEEL PLATES UNDER THE WING ROOTS AND GUN BAYS. | [7] |
-| ARMOUR | 3 | TAIL ARMOUR PLATE | 1944 | F | zones: PILOT, TAIL; sealed tanks; weight: 275 lb (est.: step 0's 220 + a 55 lb plate, 0.5% of the plane's 11,400 lb) | no | A FIELD MOD ADDED TO THE FACTORY ARMOUR: STEEL PLATES ROUND THE TAIL'S CONTROL RUNS. | [7] |
-| ARMOUR | 4 | FUSELAGE ARMOUR PLATE | 1944 | F | zones: PILOT, FUSELAGE; sealed tanks; weight: 390 lb (est.: step 0's 220 + a 170 lb plate, 1.5% of the plane's 11,400 lb) | no | A FIELD MOD ADDED TO THE FACTORY ARMOUR: STEEL PLATES ON THE REAR FUSELAGE'S SIDES AND FLOOR. | [7] |
 | BOMBS | 0 | NONE | 1944 | R | none | no |  | tempest5 [7] |
 | BOMBS | 1 | 2 x 500 LB BOMBS | 1944 | R | 2 x 500 lb (1,000 lb) | yes: a 500 lb bomb under each wing | A REAL FIT, CLEARED IN APRIL 1944: A 500 LB BOMB UNDER EACH WING, THOUGH FEW TEMPESTS BOMBED IN THE WAR. | tempest5 [1][9] |
 | BOMBS | 2 | 2 x 1,000 LB BOMBS | 1944 | R | 2 x 1,000 lb (2,000 lb) | yes: a 1,000 lb bomb under each wing | A REAL FIT, CLEARED WITH THE 500 LB BOMBS: A 1,000 LB BOMB UNDER EACH WING, TWICE THE LOAD, RARELY USED. | tempest5 [1][9] |
+
+## Armour by zone (#315)
+
+Approved by the owner on 2026-12-10 (`design/armour.md`, The regroup's decisions). It replaces this
+ladder's ARMOUR rows: one fit per zone, every zone at once, and SEALED TANKS a row of its own. Notes
+elsewhere in this file that name ARMOUR steps describe those old rows. `[AR]` is `design/armour.md`,
+`[HP]` `design/hangar_parts.md`; the other tags are this file's Sources.
+
+**Normal gross weight: 11,400 lb**, "the normal fighter load" (the plane doc; ladder [7]), the weight the
+ladder's plates were sized from. Factory tanks: 132 Imp gal (76 main, 2 x 28 inter-spar), 159 US gal (FUEL 0).
+
+**Step 0 is NONE** in every zone: none of the fighters of 1943-45 has factory armour in the game (owner,
+2026-12-07, [HP]), so the real factory kit is step 1, to buy. **It weighs nothing, and so does its sealing**
+(armour.md, Weight; Q6): the ladder says both are "in the plane's figures". The first figure in Weight is what a
+fit costs. Rows run NONE first, then lightest first; step numbers keep the research's order.
+
+| Zone | Step | Name | Year | R/F | Covers | Weight (lb) | Note | Sources |
+|---|---|---|---|---|---|---|---|---|
+| PILOT | 0 | NONE |  |  | — | 0 |  | [HP] (#247) |
+| PILOT | 1 | HEAD AND BACK ARMOUR | 1944 | R | PILOT | 0 (in the plane's figures; kit 105 lb, est.: 70 lb head and back plates, a 25 lb screen, 10 lb of ammunition-tank plates) | THE REAL FACTORY KIT: 9 MM HEAD AND 6 MM BACK PLATES AND A BULLET-PROOF SCREEN. | tempest5 [7] |
+| ENGINE | 0 | NONE |  |  | — | 0 |  | [HP] (#247) |
+| ENGINE | 1 | ENGINE ARMOUR PLATE | 1944 | F | ENGINE | 230 (est., 2% of 11,400) | A FIELD MOD: STEEL PLATES UNDER THE ENGINE AND ROUND THE RADIATOR. | [7] |
+| WINGS | 0 | NONE |  |  | — | 0 |  | [HP] (#247) |
+| WINGS | 1 | WING ARMOUR PLATE | 1944 | F | WINGS | 170 (est., 1.5% of 11,400) | A FIELD MOD: STEEL PLATES UNDER THE WING ROOTS AND GUN BAYS. | [7] |
+| TAIL | 0 | NONE |  |  | — | 0 |  | [HP] (#247) |
+| TAIL | 1 | TAIL ARMOUR PLATE | 1944 | F | TAIL | 55 (est., 0.5% of 11,400) | A FIELD MOD: STEEL PLATES ROUND THE TAIL'S CONTROL RUNS. | [7] |
+| FUSELAGE | 0 | NONE |  |  | — | 0 |  | [HP] (#247) |
+| FUSELAGE | 1 | FUSELAGE ARMOUR PLATE | 1944 | F | FUSELAGE | 170 (est., 1.5% of 11,400) | A FIELD MOD: STEEL PLATES ON THE REAR FUSELAGE'S SIDES AND FLOOR. | [7] |
+| TANKS | 0 | NONE |  |  | — | 0 |  | [HP] (#247) |
+| TANKS | 1 | SEALED TANKS | 1944 | R | TANKS (halves leaks) | 0 (in the plane's figures; sealing 140 lb, est.: 159 US gal x 0.875 = 139) | THE REAL FACTORY KIT: ALL THREE TANKS SELF-SEALING, THE MAIN TANK AND BOTH WING TANKS. | tempest5 [7], f4f4 [1] |
+
+### Changed from the old ARMOUR rows
+
+- **Step 0 is NONE, the kit step 1** (armour.md: only the P-40E, F4F-4 and P-38F have factory armour), as the
+  game already has it since #247.
+- **The kit split:** ARMOUR 0's 220 lb was 105 lb of armour and the sealing (both est.). The armour is PILOT
+  step 1; the sealing is SEALED TANKS, real. **Both weigh nothing** (owner, Q6), their weights kept for the
+  record.
+- **The sealing per US gallon** (owner, Q7): the ladder's 116 lb was 132 gal x 0.875 per Imperial gallon; per US
+  gallon it is 140 lb.
+- **The kit's note** is the game's (owner-reworded 2026-12-07), split into the PILOT and TANKS notes above
+  (approved, Q2).
+- **The kit renamed** `ARMOUR, SEALED TANKS` → `HEAD AND BACK ARMOUR` (owner, Q2).
+- **The plates lose the factory kit:** ENGINE 450 → 230 lb, WINGS 390 → 170, TAIL 275 → 55, FUSELAGE 390 → 170
+  (each plate alone), and each covers only its own zone, with no sealed tanks.
+- **Notes reworded:** each plate's "A FIELD MOD ADDED TO THE FACTORY ARMOUR:" becomes "A FIELD MOD:".
+- **Revised 2026-12-10:** the names (Q2), the weightless kit and sealing (Q6), the sealing per US gallon (Q7). No
+  Q3 or Q9 change: the kit covers one zone, and every zone has a fit of its own.
+- Nothing dropped.
+
+**Old saves:** today's `ARMOUR, SEALED TANKS` (sealed) → PILOT: HEAD AND BACK ARMOUR and TANKS: SEALED TANKS.
 
 ## Notes
 

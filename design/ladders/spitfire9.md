@@ -18,13 +18,67 @@ Drawn from the Spitfire IX's own sub-variants and service changes: the F IX with
 | FUEL | 3 | 26 GAL WING TANKS | 1943 | R | +26 gal (13 in each wing's leading edge), 111 in all (+31%); about 2.1 h (est.) | no | A CLOSE VARIANT'S FIT: THE MK VII AND VIII'S 13 GAL TANK IN EACH WING'S LEADING EDGE, A THIRD MORE FUEL. | spitfire9 [4][9], [8] |
 | FUEL | 4 | 45 GAL SLIPPER TANK | 1944 | R | +45 gal, 130 in all (+53%); about 2.4 h (est.) | yes: a deeper slipper tank under the centre section | A REAL FIT FOR ESCORTS AND SWEEPS: A 45 GAL SLIPPER TANK UNDER THE CENTRE SECTION, HALF AS MUCH FUEL AGAIN. | spitfire9 [4][9], spitfire5b [19] |
 | FUEL | 5 | 75 GAL REAR TANKS | 1944 | R | +75 gal (41 + 34, self-sealing, behind the cockpit), 160 in all (+88%); about 3.0 h (est.); over 1,200 mi ferry range | no | A REAL FIT OF LATE IXS FROM 1944: TWO SEALED TANKS BEHIND THE PILOT, BUT UNSTABLE UNTIL 35 GALLONS WERE USED. | spitfire9 [4][9], [7][9] |
-| ARMOUR | 0 | PILOT ARMOUR PLATES | 1942 | R | zones: PILOT, ENGINE (the glycol header tank's plate, cooling armour); weight: 175 lb (est., the Vc's kit: 73 lb head and back plates, a 25 lb screen, 45 lb of other plates and covers, 32 lb of lower-tank sealing), in the plane's figures; no sealed tanks | no | THE IX WAS A VC AIRFRAME, SO HEAD, BACK AND UNDER-SEAT ARMOUR AND A BULLET-PROOF SCREEN CAME FROM THE FACTORY. | spitfire9 [4][16], [16] |
-| ARMOUR | 1 | WING ARMOUR PLATE | 1942 | F | zones: PILOT, ENGINE, WINGS; weight: 285 lb (est.: step 0's 175 + a 110 lb plate, 1.5% of the plane's 7,450 lb) | no | A FIELD MOD ADDED TO THE FACTORY ARMOUR: STEEL PLATES UNDER THE WING ROOTS AND GUN BAYS. | [17] |
-| ARMOUR | 2 | TAIL ARMOUR PLATE | 1942 | F | zones: PILOT, ENGINE, TAIL; weight: 210 lb (est.: step 0's 175 + a 35 lb plate, 0.5% of the plane's 7,450 lb) | no | A FIELD MOD ADDED TO THE FACTORY ARMOUR: STEEL PLATES ROUND THE TAIL'S CONTROL RUNS. | [17] |
-| ARMOUR | 3 | FUSELAGE ARMOUR PLATE | 1942 | F | zones: PILOT, ENGINE, FUSELAGE; weight: 285 lb (est.: step 0's 175 + a 110 lb plate, 1.5% of the plane's 7,450 lb) | no | A FIELD MOD ADDED TO THE FACTORY ARMOUR: STEEL PLATES ON THE REAR FUSELAGE'S SIDES AND FLOOR. | [17] |
 | BOMBS | 0 | NONE | 1942 | R | none | no |  | spitfire9 [1][4] |
 | BOMBS | 1 | 1 x 500 LB BELLY BOMB | 1943 | R | 1 x 500 lb; 22 mph slower with the bomb and rack (BS428) | yes: a 500 lb bomb under the fuselage | A REAL FIT: FIGHTER COMMAND DESIGNED ITS OWN RACK FOR ONE 500 LB BOMB UNDER THE IX, TRIED ON BS428 IN 1943. | spitfire9 [1], [2] |
 | BOMBS | 2 | 500 LB + 2 x 250 LB | 1944 | R | 1 x 500 lb + 2 x 250 lb (1,000 lb): two weights on one plane, which waits for the owner's later "mixed bomb loads" | yes: a 500 lb bomb under the fuselage and a 250 lb under each wing | A REAL FIT FROM JUNE 1944, MODIFICATION 1209: A 500 LB BOMB UNDER THE FUSELAGE AND A 250 LB UNDER EACH WING. | spitfire9 [4][5][17], [1] |
+
+## Armour by zone (#315)
+
+Approved by the owner on 2026-12-10 (`design/armour.md`, The regroup's decisions). It replaces this
+ladder's ARMOUR rows: one fit per zone, every zone at once, and SEALED TANKS a row of its own. Notes
+elsewhere in this file that name ARMOUR steps describe those old rows. `[AR]` is `design/armour.md`,
+`[HP]` `design/hangar_parts.md`; the other tags are this file's Sources.
+
+**Normal gross weight: 7,450 lb**, the F, LF and HF IX in one A&AEE report (the plane doc; ladder [17]), the
+weight the ladder's plates were sized from. Factory tanks: 85 Imp gal (48 upper, 37 lower), 102 US gal
+(FUEL 0).
+
+**Step 0 is NONE** in every zone: none of the fighters of 1943-45 has factory armour in the game (owner,
+2026-12-07, [HP]), so the real factory kit is step 1, to buy. **It weighs nothing, and so does its sealing**
+(armour.md, Weight; Q6): the ladder says the kit is "in the plane's figures" (A&AEE's armed IXs), and the
+lower tank's cover was part of it. The first figure in Weight is what a fit costs. Rows run NONE first, then
+lightest first; step numbers keep the research's order.
+
+| Zone | Step | Name | Year | R/F | Covers | Weight (lb) | Note | Sources |
+|---|---|---|---|---|---|---|---|---|
+| PILOT | 0 | NONE |  |  | — | 0 |  | [HP] (#247) |
+| PILOT | 1 | PILOT ARMOUR PLATES | 1942 | R | PILOT, ENGINE | 0 (in the plane's figures; kit 143 lb, est., the Vc's: 73 lb head and back plates, a 25 lb screen, 45 lb of other plates and covers) | THE REAL FACTORY KIT OF A VC AIRFRAME, AS THE IX WAS: HEAD, BACK AND UNDER-SEAT ARMOUR AND A BULLET-PROOF SCREEN. | spitfire9 [4][16], [16] |
+| PILOT | 2 | SEAT ARMOUR PLATE | 1942 | F | PILOT | 75 (est., 1% of 7,450) | A FIELD MOD: A PLATE BEHIND THE SEAT, FOR THE PILOT ALONE. | est. (the plate rule), [AR] Q9 |
+| ENGINE | 0 | NONE |  |  | — | 0 |  | [HP] (#247) |
+| ENGINE | 1 | PILOT ARMOUR PLATES | 1942 | R | PILOT, ENGINE | 0 (the same kit; kit 143 lb) | THE REAL FACTORY KIT OF A VC AIRFRAME, AS THE IX WAS: HEAD, BACK AND UNDER-SEAT ARMOUR AND A BULLET-PROOF SCREEN. | spitfire9 [4][16], [16] |
+| ENGINE | 2 | ENGINE ARMOUR PLATE | 1942 | F | ENGINE | 150 (est., 2% of 7,450) | A FIELD MOD: STEEL PLATES UNDER THE ENGINE AND ROUND THE RADIATORS. | [17], [AR] Q9; Not included (the dropped plate) |
+| WINGS | 0 | NONE |  |  | — | 0 |  | [HP] (#247) |
+| WINGS | 1 | WING ARMOUR PLATE | 1942 | F | WINGS | 110 (est., 1.5% of 7,450) | A FIELD MOD: STEEL PLATES UNDER THE WING ROOTS AND GUN BAYS. | [17] |
+| TAIL | 0 | NONE |  |  | — | 0 |  | [HP] (#247) |
+| TAIL | 1 | TAIL ARMOUR PLATE | 1942 | F | TAIL | 35 (est., 0.5% of 7,450) | A FIELD MOD: STEEL PLATES ROUND THE TAIL'S CONTROL RUNS. | [17] |
+| FUSELAGE | 0 | NONE |  |  | — | 0 |  | [HP] (#247) |
+| FUSELAGE | 1 | FUSELAGE ARMOUR PLATE | 1942 | F | FUSELAGE | 110 (est., 1.5% of 7,450) | A FIELD MOD: STEEL PLATES ON THE REAR FUSELAGE'S SIDES AND FLOOR. | [17] |
+| TANKS | 0 | NONE |  |  | — | 0 |  | [HP] (#247) |
+| TANKS | 1 | SEALED TANKS | 1942 | R | TANKS (halves leaks) | 0 (in the plane's figures; sealing 40 lb, est.: the lower tank's 37 gal = 44.4 US gal x 0.875 = 39) | THE REAL FACTORY KIT OF A VC AIRFRAME: A SELF-SEALING COVER ON THE LOWER TANK; THE UPPER TANK STAYED BARE. | spitfire9 [4][16], f4f4 [1] |
+
+### Changed from the old ARMOUR rows
+
+- **Step 0 is NONE, the kit step 1** (armour.md: only the P-40E, F4F-4 and P-38F have factory armour), as the
+  game already has it since #247. The kit is a two-zone kit, step 1 of PILOT and ENGINE.
+- **The kit split** (owner, Q8): its 175 lb was 143 lb of armour and 32 lb of lower-tank sealing. The armour stays
+  in PILOT and ENGINE, 143 lb; the sealing is SEALED TANKS, 40 lb per US gallon (Q7; the ladder's 32 lb was per
+  Imperial gallon), now a real fit (R) for the lower tank, where the approval page's first version had a 90 lb field mod for both
+  tanks. **Both weigh nothing** (owner, Q6), their weights kept for the record.
+- **The kit's note** is the game's (owner-reworded 2026-12-07); it didn't mention the sealing, so it is
+  unchanged. The TANKS note is new.
+- **The plates lose the factory kit:** WINGS 285 → 110 lb, TAIL 210 → 35, FUSELAGE 285 → 110 (each plate
+  alone), and each covers only its own zone.
+- **Notes reworded:** each plate's "A FIELD MOD ADDED TO THE FACTORY ARMOUR:" becomes "A FIELD MOD:".
+- **New (Q9): PILOT and ENGINE field plates,** 75 and 150 lb by the shared rule, as the kit was the only fit in
+  either zone and covers both. The ENGINE plate is the one the ladder dropped as no gain on top of the kit (Not
+  included), named and described as the plane's other field plates are. The kit weighs nothing, so each plate is
+  heavier than it; it costs less to buy, one zone against two (armour.md, NQ3).
+- **Revised 2026-12-10:** the split kit and its lower-tank SEALED TANKS (Q8, Q7), the weightless kit and sealing
+  (Q6), the two plates (Q9), the TANKS fit named SEALED TANKS (Q2).
+- Nothing dropped.
+
+**Old saves:** today's `PILOT ARMOUR PLATES` → PILOT and ENGINE: PILOT ARMOUR PLATES. Not sealed (today's step
+has no sealed flag).
 
 ## Notes
 

@@ -14,14 +14,53 @@ Drawn from the Mk I's own 1940 changes (100 octane, armour, Linatex, the tropica
 | GUNS | 1 | 4 x 20 MM HISPANO | 1942 | R | 4 x Cannon20, 650 rpm (est.), 90 rds each (the IIC's wing), 1 barrel each, at ±4.72 and ±6.3 u (the IIc's places) | yes: four cannon barrels out of the leading edges | A REAL FIT OF THE SEA HURRICANE IC: THE IIC'S FOUR-CANNON WINGS ON A MK I FROM 1942, FAR HEAVIER HITS. | [2][4], hurricane2c [1] |
 | FUEL | 0 | 97 GAL TANKS | 1938 | R | 97 gal; 2.8 h (game, est.) | no | TWO 34.5 GAL WING TANKS AND A 28 GAL RESERVE AHEAD OF THE COCKPIT: 97 GALLONS. | hurricane1 [3] |
 | FUEL | 1 | 2 x 40 GAL WING TANKS | 1940 | R | +80 gal, 177 in all (+82%); about 5.1 h (est., by the fuel, drag not counted) | yes: a fixed cylindrical tank under each wing | A REAL FIT: FIXED 40 GAL TANKS UNDER EACH WING, SO TROPICAL HURRICANES COULD BE FERRIED TO MALTA AND AFRICA. | hurricane1 [3] |
-| ARMOUR | 0 | NONE | 1938 | R | zones: none; weight: 0 lb (the game's 1940 standard without its back armour) | no |  | hurricane1 (Which Hurricane I) |
-| ARMOUR | 1 | ENGINE ARMOUR PLATE | 1938 | F | zones: ENGINE; weight: 130 lb (est., 2% of the 6,440 lb mean weight) | no | A FIELD MOD: NO HURRICANE I HAD ENGINE ARMOUR, SO STEEL PLATES UNDER THE MERLIN AND ITS RADIATOR GUARD IT. | hurricane1 [3], [HP] |
-| ARMOUR | 2 | WING ARMOUR PLATE | 1938 | F | zones: WINGS; weight: 95 lb (est., 1.5% of 6,440 lb) | no | A FIELD MOD: PLATES OVER THE WING TANKS AND GUN BAYS, WHICH NO HURRICANE I EVER HAD ARMOURED. | hurricane1 [3], [HP] |
-| ARMOUR | 3 | TAIL ARMOUR PLATE | 1938 | F | zones: TAIL; weight: 30 lb (est., 0.5% of 6,440 lb) | no | A FIELD MOD: PLATES OVER THE TAIL'S CONTROL RUNS AND FITTINGS, WHICH NO HURRICANE I EVER HAD ARMOURED. | hurricane1 [3], [HP] |
-| ARMOUR | 4 | FUSELAGE ARMOUR PLATE | 1938 | F | zones: FUSELAGE; weight: 95 lb (est., 1.5% of 6,440 lb) | no | A FIELD MOD: PLATES ALONG THE FUSELAGE SIDES, OVER THE RESERVE TANK, WHERE NO HURRICANE I EVER HAD ANY. | hurricane1 [3], [HP] |
-| ARMOUR | 5 | ARMOUR AND SCREEN | 1940 | R | zones: PILOT; weight: 70 lb (the head and back plates; the armour-glass panel not weighed) | no | A REAL 1940 FIT: ABOUT 70 LB OF HEAD AND BACK ARMOUR AND AN ARMOURED-GLASS WINDSCREEN, FROM ABOUT MAY. | hurricane1 [3][6] |
-| ARMOUR | 6 | ARMOUR, SEALED TANKS | 1940 | R | zones: PILOT; sealed tanks: halve leaks; weight: about 95 lb (est.: the 70 lb of armour and about 25 lb of Linatex on the 28 gal reserve tank, at 0.875 lb a gallon) | no | A REAL 1940 FIT: LINATEX ON THE TANK AHEAD OF THE COCKPIT, AS ON THE WING TANKS, AFTER PILOTS WERE BADLY BURNED. | hurricane1 [2][3] |
 | BOMBS | 0 | NONE | 1938 | R | none | no |  | hurricane1 [1] |
+
+## Armour by zone (#315)
+
+Approved by the owner on 2026-12-10 (`design/armour.md`, The regroup's decisions). It replaces this
+ladder's ARMOUR rows: one fit per zone, every zone at once, and SEALED TANKS a row of its own. Notes
+elsewhere in this file that name ARMOUR steps describe those old rows. `[AR]` is `design/armour.md`,
+`[HP]` `design/hangar_parts.md`; the other tags are this file's Sources.
+
+**Normal gross weight: 6,440 lb**, the data sheet's mean (hurricane1 [1]), the weight the ladder's plates were
+sized from. Factory tanks: 97 gal, two 34.5 gal wing tanks and a 28 gal reserve (FUEL 0); the wing tanks'
+covering came from the factory, so the ladder's sealing is the reserve tank's alone.
+
+Revised for the owner's decisions of 2026-12-10 (armour.md, The regroup's decisions). Rows run NONE first, then
+lightest first; step numbers keep the research's order.
+
+| Zone | Step | Name | Year | R/F | Covers | Weight (lb) | Note | Sources |
+|---|---|---|---|---|---|---|---|---|
+| PILOT | 0 | NONE | 1938 | R | — | 0 (the game's 1940 standard without its back armour) |  | hurricane1 (Which Hurricane I) |
+| PILOT | 1 | ARMOUR AND SCREEN | 1940 | R | PILOT | 70 (the head and back plates; the armour-glass panel not weighed) | A REAL 1940 FIT: ABOUT 70 LB OF HEAD AND BACK ARMOUR AND AN ARMOURED-GLASS WINDSCREEN, FROM ABOUT MAY. | hurricane1 [3][6] |
+| ENGINE | 0 | NONE | 1938 | R | — | 0 |  | hurricane1 (Which Hurricane I) |
+| ENGINE | 1 | ENGINE ARMOUR PLATE | 1938 | F | ENGINE | 130 (est., 2% of 6,440) | A FIELD MOD: NO HURRICANE I HAD ENGINE ARMOUR, SO STEEL PLATES UNDER THE MERLIN AND ITS RADIATOR GUARD IT. | hurricane1 [3], [HP] |
+| WINGS | 0 | NONE | 1938 | R | — | 0 |  | hurricane1 (Which Hurricane I) |
+| WINGS | 1 | WING ARMOUR PLATE | 1938 | F | WINGS | 95 (est., 1.5% of 6,440) | A FIELD MOD: PLATES OVER THE WING TANKS AND GUN BAYS, WHICH NO HURRICANE I EVER HAD ARMOURED. | hurricane1 [3], [HP] |
+| TAIL | 0 | NONE | 1938 | R | — | 0 |  | hurricane1 (Which Hurricane I) |
+| TAIL | 1 | TAIL ARMOUR PLATE | 1938 | F | TAIL | 30 (est., 0.5% of 6,440) | A FIELD MOD: PLATES OVER THE TAIL'S CONTROL RUNS AND FITTINGS, WHICH NO HURRICANE I EVER HAD ARMOURED. | hurricane1 [3], [HP] |
+| FUSELAGE | 0 | NONE | 1938 | R | — | 0 |  | hurricane1 (Which Hurricane I) |
+| FUSELAGE | 1 | FUSELAGE ARMOUR PLATE | 1938 | F | FUSELAGE | 95 (est., 1.5% of 6,440) | A FIELD MOD: PLATES ALONG THE FUSELAGE SIDES, OVER THE RESERVE TANK, WHERE NO HURRICANE I EVER HAD ANY. | hurricane1 [3], [HP] |
+| TANKS | 0 | NONE | 1938 | R | — | 0 |  | hurricane1 (Which Hurricane I) |
+| TANKS | 1 | SEALED TANKS | 1940 | R | TANKS (halves leaks) | 30 (est.: Linatex on the 28 gal reserve tank, 33.6 US gal x 0.875 = 29) | A REAL 1940 FIT: LINATEX ON THE TANK AHEAD OF THE COCKPIT, AS ON THE WING TANKS, AFTER PILOTS WERE BADLY BURNED. | hurricane1 [2][3] |
+
+### Changed from the old ARMOUR rows
+
+- **ARMOUR 6 `ARMOUR, SEALED TANKS` split and merged** (a kit that sealed the tanks): its 95 lb was ARMOUR 5's
+  70 lb of head and back armour and about 25 lb of Linatex on the reserve tank. The armour is the same fit as
+  ARMOUR 5, so it merges into PILOT step 1 `ARMOUR AND SCREEN`; the Linatex is SEALED TANKS, a real 1940 fit,
+  with ARMOUR 6's note (it already spoke only of the tanks). The name `ARMOUR, SEALED TANKS` leaves the
+  Hurricane I.
+- ARMOUR 5 is PILOT step 1; ARMOUR 1 to 4 become step 1 of ENGINE, WINGS, TAIL and FUSELAGE, unchanged.
+- **The sealing per US gallon** (owner, Q7): the ladder's 25 lb was 28 gal x 0.875 per Imperial gallon; per US
+  gallon it is 30 lb.
+- **Not in the plane's figures** (Q6): the game flies the Mk I of the data sheet without its 1940 back armour
+  (the ladder's "Which Hurricane I"), so ARMOUR AND SCREEN and SEALED TANKS cost their weight.
+- No Q3 or Q9 change: no kit sits on another, and every zone has a fit of its own.
+
+**Old saves:** today's `ARMOUR, ARMOURED SCREEN` (the ladder's ARMOUR 5, renamed `ARMOUR AND SCREEN`) → PILOT:
+ARMOUR AND SCREEN. Not sealed.
 
 ## Notes
 

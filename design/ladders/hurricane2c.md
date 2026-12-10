@@ -14,15 +14,69 @@ Drawn from the Hurricane Mk II's own sub-variants (the IIB, the IIC fighter-bomb
 | FUEL | 0 | 97 GAL TANKS | 1941 | R | 97 gal inside; 2.2 h (the game's, est.), 460 mi | no | THE MK I'S 97 GALLONS IN A HEAVIER PLANE: ITS RANGE FELL TO ABOUT 460 MILES. | hurricane2c [1], hurricane1 [1] |
 | FUEL | 1 | 2 x 44 GAL WING TANKS | 1941 | R | +88 gal, 185 in all; 950 mi against 460; about 4.5 h (est., by the range) | yes: a tank under each wing | A REAL MK II FIT: TWO FIXED 44 GAL TANKS UNDER THE WINGS GAVE MORE THAN TWICE THE RANGE. | hurricane2c [12][17], [1][2][6] |
 | FUEL | 2 | 2 x 90 GAL DROP TANKS | 1942 | R | +180 gal, 277 in all; about 6.3 h (est., by the fuel); unstable in the climb, no spinning or diving with them | yes: a big drop tank under each wing | A REAL MK II FIT FOR FERRYING AND LONG PATROLS: TWO 90 GAL TANKS, NEARLY THREE TIMES THE FUEL, BUT UNSTABLE. | hurricane2c [12], [6] |
-| ARMOUR | 0 | NONE | 1941 | R | none in the game (owner) | no |  | hurricane2c (Upgrades) |
-| ARMOUR | 1 | ARMOUR, SEALED TANKS | 1941 | R | zones: PILOT; sealed tanks; weight: 175 lb (est.: 70 lb head and back plates, a 25 lb armoured screen, 82 lb of tank sealing) | no | A REAL FIT, AS EVERY IIC LEFT THE FACTORY: HEAD AND BACK ARMOUR, AN ARMOURED SCREEN AND SELF-SEALING TANKS. | hurricane2c [5], [5][11], f4f4 [1] |
-| ARMOUR | 2 | WING ARMOUR PLATE | 1941 | F | zones: WINGS; weight: 115 lb (est., 1.5% of the plane's 7,560 lb) | no | A FIELD MOD: STEEL PLATES UNDER THE WING ROOTS AND GUN BAYS, WHERE NO HURRICANE HAD ARMOUR. | [12] |
-| ARMOUR | 3 | TAIL ARMOUR PLATE | 1941 | F | zones: TAIL; weight: 40 lb (est., 0.5% of the plane's 7,560 lb) | no | A FIELD MOD: STEEL PLATES ROUND THE TAIL'S CONTROL RUNS, WHERE NO HURRICANE HAD ARMOUR. | [12] |
-| ARMOUR | 4 | FUSELAGE ARMOUR PLATE | 1941 | F | zones: FUSELAGE; weight: 115 lb (est., 1.5% of the plane's 7,560 lb) | no | A FIELD MOD: STEEL PLATES ON THE REAR FUSELAGE'S SIDES AND FLOOR, WHERE NO HURRICANE HAD ARMOUR. | [12] |
-| ARMOUR | 5 | 350 LB EXTRA ARMOUR | 1943 | R | zones: PILOT, ENGINE; sealed tanks; weight: 525 lb (est.: step 1's 175 + the Mk IV's 350) | no | A REAL FIT OF THE MK IV, THE LOW-LEVEL HURRICANE: 350 LB MORE ARMOUR ROUND THE RADIATOR, COCKPIT AND FUEL TANKS. | hurricane2c [5], [8][11] |
 | BOMBS | 0 | NONE | 1941 | R | none | no |  | hurricane2c [1] |
 | BOMBS | 1 | 2 x 250 LB BOMBS | 1941 | R | 2 x 250 lb (500 lb) | yes: a 250 lb bomb under each wing | A REAL FIT OF THE FIRST HURRIBOMBERS, AUTUMN 1941: A 250 LB BOMB UNDER EACH WING, ON IIBS AND IICS ALIKE. | hurricane2c [17], [1] |
 | BOMBS | 2 | 2 x 500 LB BOMBS | 1942 | R | 2 x 500 lb (1,000 lb) | yes: a 500 lb bomb under each wing | A REAL FIT FROM EARLY 1942: THE IIC FIGHTER-BOMBER'S RACKS TOOK A 500 LB BOMB EACH SIDE, TWICE THE 250S' WEIGHT. | hurricane2c [4][5][6][17] |
+
+## Armour by zone (#315)
+
+Approved by the owner on 2026-12-10 (`design/armour.md`, The regroup's decisions). It replaces this
+ladder's ARMOUR rows: one fit per zone, every zone at once, and SEALED TANKS a row of its own. Notes
+elsewhere in this file that name ARMOUR steps describe those old rows. `[AR]` is `design/armour.md`,
+`[HP]` `design/hangar_parts.md`; the other tags are this file's Sources.
+
+**Normal gross weight: 7,560 lb**, RAE's standard aircraft (the plane doc, hurricane2c [2]; ladder [12]), the
+weight the ladder's plates were sized from. Factory tanks: 97 gal (FUEL 0); the ladder's sealing is for the 94
+gal of main and reserve tanks.
+
+**The plane's own kit and sealing weigh nothing** (armour.md, Weight; Q6): back armour and the armoured
+windscreen were standard by 1941, and the plane doc says "the IIc already has ... the armour and armoured
+screen"; the pilot's notes give the main and reserve tanks as self-sealing (hurricane2c [5]). The figures are
+the IIc's own (its data sheet and RAE's standard aircraft, hurricane2c [1][2]). The Mk IV kit costs only what it
+adds. The first figure in Weight is what a fit costs. Rows run NONE first, then lightest first; step numbers keep
+the research's order.
+
+| Zone | Step | Name | Year | R/F | Covers | Weight (lb) | Note | Sources |
+|---|---|---|---|---|---|---|---|---|
+| PILOT | 0 | NONE | 1941 | R | — | 0 (none in the game, owner) |  | hurricane2c (Upgrades) |
+| PILOT | 1 | ARMOUR AND SCREEN | 1941 | R | PILOT | 0 (in the plane's figures; kit 95 lb, est.: 70 lb head and back plates, a 25 lb armoured screen) | A REAL FIT, AS EVERY IIC LEFT THE FACTORY: HEAD AND BACK ARMOUR AND AN ARMOURED SCREEN. | hurricane2c [5], [5][11] |
+| PILOT | 2 | 350 LB EXTRA ARMOUR | 1943 | R | PILOT, ENGINE | 350 (what it adds to the IIc's own armour; whole kit 445 lb) | A REAL FIT OF THE MK IV, THE LOW-LEVEL HURRICANE: 350 LB MORE ARMOUR ROUND THE RADIATOR, COCKPIT AND FUEL TANKS. | hurricane2c [5], [8][11] |
+| ENGINE | 0 | NONE | 1941 | R | — | 0 |  | hurricane2c (Upgrades) |
+| ENGINE | 2 | ENGINE ARMOUR PLATE | 1941 | F | ENGINE | 150 (est., 2% of 7,560) | A FIELD MOD: STEEL PLATES UNDER THE MERLIN AND ROUND ITS RADIATOR, FOR THE ENGINE ALONE. | est. (the plate rule; the ladder's own "150 lb"), [AR] Q9 |
+| ENGINE | 1 | 350 LB EXTRA ARMOUR | 1943 | R | PILOT, ENGINE | 350 (the same kit; whole kit 445 lb) | A REAL FIT OF THE MK IV, THE LOW-LEVEL HURRICANE: 350 LB MORE ARMOUR ROUND THE RADIATOR, COCKPIT AND FUEL TANKS. | hurricane2c [5], [8][11] |
+| WINGS | 0 | NONE | 1941 | R | — | 0 |  | hurricane2c (Upgrades) |
+| WINGS | 1 | WING ARMOUR PLATE | 1941 | F | WINGS | 115 (est., 1.5% of 7,560) | A FIELD MOD: STEEL PLATES UNDER THE WING ROOTS AND GUN BAYS, WHERE NO HURRICANE HAD ARMOUR. | [12] |
+| TAIL | 0 | NONE | 1941 | R | — | 0 |  | hurricane2c (Upgrades) |
+| TAIL | 1 | TAIL ARMOUR PLATE | 1941 | F | TAIL | 40 (est., 0.5% of 7,560) | A FIELD MOD: STEEL PLATES ROUND THE TAIL'S CONTROL RUNS, WHERE NO HURRICANE HAD ARMOUR. | [12] |
+| FUSELAGE | 0 | NONE | 1941 | R | — | 0 |  | hurricane2c (Upgrades) |
+| FUSELAGE | 1 | FUSELAGE ARMOUR PLATE | 1941 | F | FUSELAGE | 115 (est., 1.5% of 7,560) | A FIELD MOD: STEEL PLATES ON THE REAR FUSELAGE'S SIDES AND FLOOR, WHERE NO HURRICANE HAD ARMOUR. | [12] |
+| TANKS | 0 | NONE | 1941 | R | — | 0 |  | hurricane2c (Upgrades) |
+| TANKS | 1 | SEALED TANKS | 1941 | R | TANKS (halves leaks) | 0 (in the plane's figures; sealing 100 lb, est.: 94 gal = 113 US gal x 0.875 = 99) | A REAL FIT, AS EVERY IIC LEFT THE FACTORY: SELF-SEALING MAIN AND RESERVE TANKS. | hurricane2c [5], f4f4 [1] |
+
+### Changed from the old ARMOUR rows
+
+- **ARMOUR 1 split** (a kit that sealed the tanks): its 175 lb was 70 lb of plates, a 25 lb screen and the
+  sealing. The armour is PILOT step 1, 95 lb; the sealing is SEALED TANKS, real. **Both weigh nothing** (owner,
+  Q6), their weights kept for the record.
+- **The sealing per US gallon** (owner, Q7): the ladder's 82 lb was 94 gal x 0.875 per Imperial gallon; per US
+  gallon it is 100 lb.
+- **ARMOUR 1's note split:** "A REAL FIT, AS EVERY IIC LEFT THE FACTORY: HEAD AND BACK ARMOUR, AN ARMOURED SCREEN
+  AND SELF-SEALING TANKS." becomes the PILOT and TANKS notes above (approved, Q2).
+- **ARMOUR 1 renamed** `ARMOUR, SEALED TANKS` → `ARMOUR AND SCREEN` (owner, Q2; the Hurricane I's name for the
+  same plates).
+- **ARMOUR 5 `350 LB EXTRA ARMOUR` is the whole kit** (owner, Q3): the IIc's plates and screen and the Mk IV's
+  350 lb, 445 lb, PILOT and ENGINE, without the sealing (525 lb before, with it). It costs 350 lb, what it adds to
+  the weightless ARMOUR 1 (Q6). Its note is history ("350 LB MORE"), so it is unchanged.
+- **New (Q9): an ENGINE field plate,** 150 lb by the shared rule (the ladder's own "ENGINE 2% (150 lb): not
+  needed"), as ARMOUR 5 was the zone's only fit and also covers PILOT. It is lighter than ARMOUR 5 and covers the
+  engine alone.
+- ARMOUR 2 to 4 become step 1 of WINGS, TAIL and FUSELAGE, unchanged.
+- **Revised 2026-12-10:** the names (Q2), the whole Mk IV kit (Q3), the weightless kit and sealing (Q6), the
+  sealing per US gallon (Q7), the ENGINE plate (Q9).
+- Nothing dropped.
+
+**Old saves:** today's `350 LB ARMOUR (MK IV)` (the ladder's ARMOUR 5) → PILOT and ENGINE: 350 LB EXTRA ARMOUR.
+Not sealed: today's step has no sealed flag.
 
 ## Notes
 
