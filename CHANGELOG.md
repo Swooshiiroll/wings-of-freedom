@@ -5,6 +5,8 @@ them under its version (see CLAUDE.md, "Releasing").
 
 ## [Unreleased]
 
+- Release notes now open with a short change log of what's new since the previous build (`CHANGES.md`), followed by the full notes as before. The launcher shows the change log (#313).
+
 ### Fly and fight (v0.1)
 
 The first playable build. Choose the US or Germany and fly a pre-war fighter over a 12.5-mile

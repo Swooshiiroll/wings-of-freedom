@@ -1,8 +1,9 @@
 name: Release
 
 # Pushing a tag vX.Y.Z publishes that version of the game: checks, tests, Linux and Windows builds,
-# and a GitHub release whose notes are the version's CHANGELOG.md section. A tag with a suffix
-# (v0.1.0-pre.81) becomes a pre-release (a test build) with the Unreleased notes. The launcher is
+# and a GitHub release whose notes are a short change log (CHANGES.md) and the release notes
+# (CHANGELOG.md): tools/release-notes.sh. A tag with a suffix (v0.1.0-pre.81) becomes a
+# pre-release (a test build) with the Unreleased notes. The launcher is
 # released apart (launcher-release.yml): game releases carry only the game and are never GitHub's
 # "Latest", which is always the launcher (design/launcher.md, The launcher's own releases).
 on:
@@ -50,12 +51,9 @@ jobs:
 
       - name: Release notes
         run: |
-          heading="## [${{ steps.v.outputs.base }}]"
-          [ "${{ steps.v.outputs.pre }}" = true ] && heading="## [Unreleased]"
-          awk -v h="$heading" 'index($0, h) == 1 {on=1; next} on && index($0, "## [") == 1 {exit} on' CHANGELOG.md > out-notes.md
-          if [ ! -s out-notes.md ]; then
-            echo "::error::CHANGELOG.md has no section for ${{ steps.v.outputs.base }}"; exit 1
-          fi
+          # The earlier test builds' tags: the change log lists what's new since the last.
+          git fetch -q --depth=1 origin "refs/tags/v${{ steps.v.outputs.base }}-pre.*:refs/tags/v${{ steps.v.outputs.base }}-pre.*"
+          tools/release-notes.sh "$GITHUB_REF_NAME" > out-notes.md
           cat out-notes.md
 
       - name: Notes artifact

@@ -491,6 +491,13 @@ void act(Launcher& L, SDL_Window* window, const LauncherAction& a) {
             launcher_message(s, "CAN'T RESTORE THE BACKUP OF " + a.tag + ": SEE THE LOG.");
         }
         return;
+    case LauncherDo::OpenNotes: {
+        const std::string page = kReleasePage + a.tag;
+        if (!SDL_OpenURL(page.c_str())) {
+            launcher_message(s, "CAN'T OPEN THE BROWSER: " + page);
+        }
+        return;
+    }
     case LauncherDo::OpenLogs:
         SDL_CreateDirectory(L.logs.c_str());
         if (!SDL_OpenURL(file_url(L.logs).c_str())) {

@@ -442,3 +442,13 @@ TEST_CASE("Ctrl + and - step the text, stopping at 1x and at what shows 480 x 27
     // A step remembered past the end counts from what's shown.
     CHECK(launcher_text_step(1920, 1080, 6, -1) == 0);
 }
+
+TEST_CASE("The link at the foot of the notes opens the lit version's page") {
+    LauncherScreen s = screen();
+    const LauncherLayout l = launcher_layout(s.view_w, s.view_h);
+    const LauncherAction a = launcher_click(s, l.notes_x + 10.0f, l.link_y + 4.0f, false);
+    CHECK(a.what == LauncherDo::OpenNotes);
+    CHECK(a.tag == "v0.1.0-pre.80");
+    s.focus = LauncherFocus::Notes;
+    CHECK(launcher_key(s, LauncherKey::Enter).what == LauncherDo::OpenNotes);
+}

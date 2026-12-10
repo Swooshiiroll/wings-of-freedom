@@ -120,6 +120,7 @@ enum class LauncherDo : std::uint8_t {
     OpenSaves,  // read the backups and show the Saves page (launcher_open_saves)
     Restore,    // swap slot `tag` and its backup (confirmed), then read the backups again
     OpenLogs,   // open the logs folder
+    OpenNotes,  // open `tag`'s page on GitHub, with its release notes
     Cancel,     // stop the install
 };
 
@@ -168,8 +169,9 @@ struct LauncherLayout {
     float notes_w = 0.0f;
     float notes_y = 0.0f; // the first line of the notes themselves
     float line_h = 10.0f;
-    int lines = 0; // notes lines that fit
-    int chars = 0; // characters a notes line holds
+    int lines = 0;       // notes lines that fit
+    float link_y = 0.0f; // the link to the release notes, at the panel's foot
+    int chars = 0;       // characters a notes line holds
     float buttons_y = 0.0f;
     float button_h = 18.0f;
     float button_w = 64.0f;

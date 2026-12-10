@@ -64,13 +64,17 @@ with the owner before writing any code.
    - **Before pushing:** run `tools/dev.sh check` and `tools/dev.sh test`.
 4. **Open the pull request:** `gh pr create`, using the template.
    - Put `Closes #<issue>` in it.
-   - Add a line to `CHANGELOG.md` under Unreleased.
+   - Add a line to `CHANGELOG.md` under Unreleased (the release notes).
+   - For a change to the game, add a short note for players to `CHANGES.md` under Unreleased, on
+     one line starting `- ` (more than one sentence is fine). It's the change log the launcher
+     shows.
 5. **Wait for CI:** `gh pr checks --watch`. Then give the owner the test-build link: the run's
    Artifacts, `wings-of-freedom-<branch>-<sha>`.
 6. **Merge only when the owner says so:** `gh pr merge --squash --delete-branch`.
 
 **Releasing:**
-1. Move the Unreleased notes under a new `## [x.y.z] - date` heading.
+1. Move the Unreleased notes of `CHANGELOG.md` and `CHANGES.md` under a new `## [x.y.z] - date`
+   heading in each.
 2. Run `tools/dev.sh version x.y.z`.
 3. Merge that pull request, then tag: `git tag vx.y.z && git push origin vx.y.z`.
 4. The release workflow checks, tests, builds and publishes it, with that changelog section as the
