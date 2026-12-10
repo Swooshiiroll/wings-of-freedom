@@ -17,11 +17,6 @@ namespace {
 
 constexpr float kDegToRad = std::numbers::pi_v<float> / 180.0f;
 constexpr int kMaxBombSteps = 60 * 60; // the bomb marker gives up after a minute of falling
-// A tracer leaves the gun the sprite shows and slides onto its round's own path (owner,
-// 2026-12-09, #304): its drawn lift keeps this share each tick, so 5% is left after
-// kTracerSlideS and the streak meets the sparks where the round hits.
-constexpr float kTracerSlideS = 0.1f;
-const float kLiftKept = std::pow(0.05f, kTickSeconds / kTracerSlideS);
 
 struct Vec {
     float x = 0.0f;
@@ -36,8 +31,8 @@ struct Vec {
     return {std::sin(h) * std::cos(p), std::cos(h) * std::cos(p), std::sin(p)};
 }
 
-// Out along the right wing as the plane is pitched and banked (right wing down is positive). A
-// fixed gun's offset turns with the wings, so its tracer starts where the gun is drawn (#304).
+// Out along the right wing as the plane is pitched and banked (right wing down is positive): where
+// the sprite draws a fixed gun, so its tracer starts there (#304).
 [[nodiscard]] Vec right_wing_of(const Body& b) noexcept {
     const float h = b.heading_deg * kDegToRad;
     const float p = b.pitch_deg * kDegToRad;
@@ -301,6 +296,7 @@ void fire_weapons(World& w, std::size_t body, const InputCommand& cmd, const Rul
     // Guns: each of the pilot's fixed guns fires at its own real rate while F is held.
     const Vec nose = nose_of(b);
     const Vec wing = right_wing_of(b);
+    const float h = b.heading_deg * kDegToRad;
     for (int g = 0; g < std::min(plane.gun_count, kGunSlots); ++g) {
         const GunSpec& spec = plane.guns[static_cast<std::size_t>(g)];
         GunState& gun = l.guns[static_cast<std::size_t>(g)];
@@ -321,12 +317,15 @@ void fire_weapons(World& w, std::size_t body, const InputCommand& cmd, const Rul
         while (gun.wait_s <= 0.0f && gun.rounds > 0) {
             Round r;
             const float out = p.muzzle_u + ahead;
-            // Out along the banked wing across the ground, as the sprite draws the gun. Its height
-            // off the centre line is only drawn (lift_u): the round flies at the plane's own
-            // height, so banking never changes what it can hit.
-            r.x = b.x + nose.x * out + wing.x * spec.side_u;
-            r.y = b.y + nose.y * out + wing.y * spec.side_u;
+            // The gun's own spacing out along the wing never changes as the plane banks: only the
+            // way it's seen does (owner, 2026-12-09). So the round starts as level, side_u across
+            // at the plane's height, and hits as it always did; its tracer is drawn from the gun
+            // where the banked sprite shows it (drawn_dx_u, drawn_dy_u, lift_u), all its flight.
+            r.x = b.x + nose.x * out + std::cos(h) * spec.side_u;
+            r.y = b.y + nose.y * out - std::sin(h) * spec.side_u;
             r.z = b.z + nose.z * out;
+            r.drawn_dx_u = (wing.x - std::cos(h)) * spec.side_u;
+            r.drawn_dy_u = (wing.y + std::sin(h)) * spec.side_u;
             r.lift_u = wing.z * spec.side_u;
             r.vx = nose.x * speed;
             r.vy = nose.y * speed;
@@ -374,11 +373,6 @@ void move_projectiles(World& w, const Rules& rules) {
         const float y1 = r.y + r.vy * kTickSeconds;
         const float z1 = r.z + r.vz * kTickSeconds;
         r.life_s -= kTickSeconds;
-        if (r.unseen) {
-            r.unseen = false; // drawn at the gun first, then it slides
-        } else {
-            r.lift_u *= kLiftKept;
-        }
 
         // The first plane (body or wing, core/hitbox.hpp) or drone (the hit radius) along this
         // tick's path across the ground, within the height band there.

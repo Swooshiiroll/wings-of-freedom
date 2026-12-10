@@ -1443,11 +1443,13 @@ void draw_scene(SDL_Renderer* r, const ViewXf& xf, const World& world, const Bod
         const float len =
             std::sqrt(round.vx * round.vx + round.vy * round.vy + round.vz * round.vz);
         const float back = len > 0.0f ? 7.0f / len : 0.0f;
-        SDL_FPoint a = on_view(xf, round.x, round.y, round.z);
-        SDL_FPoint b = on_view(xf, round.x - round.vx * back, round.y - round.vy * back,
-                               round.z - round.vz * back);
-        // From the gun the sprite shows: above or below the centre line as the plane banked
-        // (#304), at the plane's own drawn size.
+        // From the gun the sprite shows (#304): in closer across the ground, and above or below
+        // the centre line, as the plane banked, the height at the plane's own drawn size.
+        const float x = round.x + round.drawn_dx_u;
+        const float y = round.y + round.drawn_dy_u;
+        SDL_FPoint a = on_view(xf, x, y, round.z);
+        SDL_FPoint b =
+            on_view(xf, x - round.vx * back, y - round.vy * back, round.z - round.vz * back);
         const float lift = tracer_lift_px(round) * xf.scale_at(round.z);
         a.y -= lift;
         b.y -= lift;
