@@ -9,6 +9,7 @@
 #include <mutex>
 #include <set>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "core/body.hpp"
@@ -47,18 +48,18 @@ class PlaneSprites {
 
     // Bakes a model's full size now, and queues its other sizes for the background. False if a
     // texture couldn't be made.
-    bool bake(ModelId id);
+    bool bake(ModelId id, Look look = Look::Plain);
 
     // Queues a model's full size for the background; its other sizes bake as they're seen.
-    void queue(ModelId id);
+    void queue(ModelId id, Look look = Look::Plain);
 
     // Uploads one finished background bake, if there is one. Once a frame.
     void pump();
 
-    // Draws a body's plane (its type's model) at its height, sized by its depth, or its shadow on
-    // the ground below it, sized with the ground. Anchored to whole art pixels. `tint` multiplies
-    // the colours (the practice drones are orange-red); `flash` makes it glow (a hit); `wear` is
-    // the holes in its wings, `burn` the fire on it (not on shadows).
+    // Draws a body's plane (its type's model, in its look) at its height, sized by its depth, or
+    // its shadow on the ground below it, sized with the ground. Anchored to whole art pixels.
+    // `tint` multiplies the colours (the practice drones are orange-red); `flash` makes it glow (a
+    // hit); `wear` is the holes in its wings, `burn` the fire on it (not on shadows).
     void draw(const Body& b, const ViewXf& xf, bool shadow, SDL_Color tint = {255, 255, 255, 255},
               bool flash = false, WingWear wear = {}, const BurnLook& burn = {});
 
@@ -71,10 +72,12 @@ class PlaneSprites {
 
     // Developer tool: saves a model's atlas at a size step over a grass-green background as a PNG,
     // drawn with `parts` (a lost wing or tail left off, as --damage sets it).
-    static bool save_sheet(const char* path, ModelId id, int step, std::uint32_t parts = kAllParts);
+    static bool save_sheet(const char* path, ModelId id, int step, std::uint32_t parts = kAllParts,
+                           Look look = Look::Plain);
     // Developer tool (--model-views): saves a model seen from the side, top and front on a u grid
     // (core/raster.hpp, model_views) as a PNG, for checking it against a reference drawing.
-    static bool save_views(const char* path, ModelId id, const ViewsLayout& layout);
+    static bool save_views(const char* path, ModelId id, const ViewsLayout& layout,
+                           Look look = Look::Plain);
 
     [[nodiscard]] double bake_ms() const noexcept { return bake_ms_; } // the last full-size bake
     [[nodiscard]] int ready() const noexcept { return static_cast<int>(atlases_.size()); }
@@ -94,6 +97,7 @@ class PlaneSprites {
     struct Job {
         std::uint32_t key = 0;
         ModelId id{};
+        Look look = Look::Plain;
         std::uint32_t parts = 0;
         int step = kFullSizeStep;
     };
@@ -111,19 +115,21 @@ class PlaneSprites {
         int step = kFullSizeStep;
     };
 
-    [[nodiscard]] static std::uint32_t key_of(ModelId id, std::uint32_t parts, int step) noexcept {
-        return (static_cast<std::uint32_t>(id) << 16u) | (parts << 8u) |
-               static_cast<std::uint32_t>(step);
+    [[nodiscard]] static std::uint32_t key_of(ModelId id, Look look, std::uint32_t parts,
+                                              int step) noexcept {
+        return (static_cast<std::uint32_t>(look) << 24u) | (static_cast<std::uint32_t>(id) << 16u) |
+               (parts << 8u) | static_cast<std::uint32_t>(step);
     }
-    static Pixels bake_pixels(ModelId id, std::uint32_t parts, int step);
+    static Pixels bake_pixels(ModelId id, Look look, std::uint32_t parts, int step);
 
     // One pose drawn by itself, on first use, and kept: a falling plane, posed as it tumbles, or
     // one with holes in its wings or on fire, posed as the atlas would be (or its shadow).
-    [[nodiscard]] SDL_Texture* posed(ModelId id, std::uint32_t parts, int step, const Body& b,
-                                     bool shadow, WingWear wear, const BurnLook& burn);
+    [[nodiscard]] SDL_Texture* posed(ModelId id, Look look, std::uint32_t parts, int step,
+                                     const Body& b, bool shadow, WingWear wear,
+                                     const BurnLook& burn);
     // A model as it flies (plane_model), built once on first use for the poses drawn on this
     // thread: laying its insignia costs about 0.15 ms.
-    [[nodiscard]] const std::vector<Block>& model_of(ModelId id);
+    [[nodiscard]] const std::vector<Block>& model_of(ModelId id, Look look);
     void clear_tumbles() noexcept;
     Atlas upload_atlas(const Pixels& pixels, ModelId id, int step) const;
     // Bakes and uploads on this thread, now.
@@ -135,16 +141,17 @@ class PlaneSprites {
     void work();
     // The wanted step if ready, else the nearest ready one, of these parts or else of the whole
     // plane. Empty if the model has nothing ready.
-    [[nodiscard]] Found nearest(ModelId id, std::uint32_t parts, int step, bool shadow) const;
-    Found find(ModelId id, std::uint32_t parts, int step, bool shadow);
+    [[nodiscard]] Found nearest(ModelId id, Look look, std::uint32_t parts, int step,
+                                bool shadow) const;
+    Found find(ModelId id, Look look, std::uint32_t parts, int step, bool shadow);
 
     SDL_Renderer* renderer_;
     bool in_line_ = false;
     double bake_ms_ = 0.0;
-    std::map<std::uint32_t, Atlas> atlases_; // ready, by model, parts and step
+    std::map<std::uint32_t, Atlas> atlases_; // ready, by model, look, parts and step
     std::set<std::uint32_t> queued_;         // asked of the background thread, not yet uploaded
     std::map<std::uint64_t, SDL_Texture*> tumbles_; // single poses, by what they show
-    std::map<ModelId, std::vector<Block>> models_;  // model_of's, main thread only
+    std::map<std::pair<ModelId, Look>, std::vector<Block>> models_; // model_of's, main thread only
 
     // Shared with the background thread.
     std::mutex mutex_;

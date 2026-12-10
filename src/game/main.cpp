@@ -207,6 +207,7 @@ struct Options {
     int points = -1;           // --points N: the hangar's points
     bool unlock_all = false;   // --unlock-all
     PlaneId plane = PlaneId::P12E;
+    Look look = Look::Plain; // --look plain|ace|tour: your plane's paint (#290)
     Nation nation = Nation::US;
     const char* sprite_sheet = nullptr;
     int sheet_step = kFullSizeStep; // --sprite-scale
@@ -291,6 +292,18 @@ int parse_options(int argc, char** argv, Options& out) {
             }
         } else if (std::strcmp(argv[i], "--shot") == 0 && has_value) {
             out.shot = argv[++i];
+        } else if (std::strcmp(argv[i], "--look") == 0 && has_value) {
+            const std::string_view l = argv[++i];
+            if (l == "plain") {
+                out.look = Look::Plain;
+            } else if (l == "ace") {
+                out.look = Look::Ace;
+            } else if (l == "tour") {
+                out.look = Look::Tour;
+            } else {
+                std::fprintf(stderr, "--look takes plain, ace or tour\n");
+                return 2;
+            }
         } else if (std::strcmp(argv[i], "--sprite-sheet") == 0 && has_value) {
             out.sprite_sheet = argv[++i];
         } else if (std::strcmp(argv[i], "--sprite-scale") == 0 && has_value) {
@@ -1829,6 +1842,8 @@ int main(int argc, char** argv) {
         // Who you're up against; an Escalation run picks it afresh (new_run).
         Nation enemy_nation = foes_of(nation).nations[0];
         PlaneId player_type = opts.has_plane ? opts.plane : fighter_line(nation).front();
+        // Your plane's paint (#290): --look in a shot or sheet.
+        Look player_look = opts.look;
         Outfit player_fits = cli_outfit(opts.fits, player_type);
         if (opts.sprite_sheet != nullptr || opts.model_views != nullptr) {
             const ModelId model = plane_type(player_type).model;
@@ -1843,11 +1858,11 @@ int main(int argc, char** argv) {
                 }
                 parts &= ~missing_parts(b);
             }
-            const bool ok =
-                opts.sprite_sheet != nullptr
-                    ? game::PlaneSprites::save_sheet(opts.sprite_sheet, model, opts.sheet_step,
-                                                     parts)
-                    : game::PlaneSprites::save_views(opts.model_views, model, opts.views);
+            const bool ok = opts.sprite_sheet != nullptr
+                                ? game::PlaneSprites::save_sheet(opts.sprite_sheet, model,
+                                                                 opts.sheet_step, parts, opts.look)
+                                : game::PlaneSprites::save_views(opts.model_views, model,
+                                                                 opts.views, opts.look);
             SDL_DestroyRenderer(renderer);
             SDL_DestroyWindow(window);
             SDL_Quit();
@@ -1861,7 +1876,7 @@ int main(int argc, char** argv) {
         // their full size, in the background, and bake their other sizes as they're seen.
         const auto prepare_sprites = [&]() {
             const FighterLine enemy = fighter_line(enemy_nation);
-            if (!sprites.bake(plane_type(player_type).model) ||
+            if (!sprites.bake(plane_type(player_type).model, player_look) ||
                 !sprites.bake(plane_type(enemy.front()).model)) {
                 return false;
             }
@@ -2100,6 +2115,7 @@ int main(int argc, char** argv) {
             tuning.rules.fits = {Fit{player_type, player_fits}};
             tuning.rules.rederive();
             Body b = new_plane(tuning.rules, player_type, x, y, opts.heading, 0);
+            b.look = has_looks(player_type) ? player_look : Look::Plain;
             const PlaneRules& plane = plane_of(tuning.rules, b);
             if (opts.has_height) {
                 b.z = std::fmin(opts.height, plane.flight.ceiling_u);

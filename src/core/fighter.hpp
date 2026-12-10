@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "core/body.hpp"
+#include "core/look.hpp"
 #include "core/planes.hpp"
 
 namespace wof {
@@ -219,14 +220,16 @@ inline constexpr Rgb8 kPilotColour{98, 68, 42};
                : 1;
 }
 
-// A plane's airframe by its id (core/planes.hpp): its model as built above, in its plain look's
-// paint, with its spinner (or hub) marked (Block::spinner) and in its real colour (#294,
-// design/insignia.md; the bombers' and the F-22's stay the game's red), but no national insignia.
-[[nodiscard]] std::vector<Block> airframe_model(ModelId id);
+// A plane's airframe by its id (core/planes.hpp): its model as built above, in `look`'s paint
+// (core/look.hpp, #290; a model without that look keeps its plain paint), with its spinner (or
+// hub) marked (Block::spinner) and in its real colour for that look (#294, design/insignia.md;
+// the bombers' and the F-22's stay the game's red), but no national insignia. A look is paint
+// only: every look's blocks that aren't paint are the plain look's.
+[[nodiscard]] std::vector<Block> airframe_model(ModelId id, Look look = Look::Plain);
 
-// A plane's model by its id, as it flies: its airframe and, on every fighter, its national
-// insignia (core/insignia), added as paint blocks after the airframe's.
-[[nodiscard]] std::vector<Block> plane_model(ModelId id);
+// A plane's model by its id, as it flies: its airframe in `look` and, on every fighter, that
+// look's national insignia (core/insignia), added as paint blocks after the airframe's.
+[[nodiscard]] std::vector<Block> plane_model(ModelId id, Look look = Look::Plain);
 
 // A model made `s` times as big, every corner scaled about its origin: the sprite baker draws the
 // plane sizes of design/planes.md (Height) from it.

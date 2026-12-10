@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstddef>
 #include <initializer_list>
+#include <optional>
 #include <utility>
 
 #include "core/insignia.hpp"
@@ -5245,9 +5246,61 @@ Rgb8 plain_spinner(ModelId id) {
     return kSpinnerColour;
 }
 
+// ---- The unlockable looks (#290, design/paint_unlocks.md) ---------------------------------------
+//
+// One file per line, included here so they can use the models' helpers above. Each gives, for the
+// models of its line:
+//   bool paint_look_<line>(ModelId, Look, std::vector<Block>& m): repaints `m`, the model's plain
+//     airframe (its spinner already marked, Block::spinner, and in its plain colour), into the
+//     look, its spinner in the scheme's real colour. Paint only: it may recolour blocks and add
+//     paint blocks, never move, add or remove structure. False if it has no such look for `id`.
+//   std::optional<insignia::InsigniaSet> look_insignia_<line>(ModelId, Look): the look's national
+//     insignia, or nullopt for the plain look's (plain_insignia).
+//   std::optional<LookInfo> look_info_<line>(PlaneId, Look): the look's name and year, or nullopt
+//     if it isn't one of the line's.
+#include "core/looks_de.inc"
+#include "core/looks_uk.inc"
+#include "core/looks_us.inc"
+
+bool paint_look(ModelId id, Look look, std::vector<Block>& m) {
+    return look != Look::Plain &&
+           (paint_look_us(id, look, m) || paint_look_de(id, look, m) || paint_look_uk(id, look, m));
+}
+
+insignia::InsigniaSet look_insignia(ModelId id, Look look) {
+    if (look != Look::Plain) {
+        for (auto set :
+             {look_insignia_us(id, look), look_insignia_de(id, look), look_insignia_uk(id, look)}) {
+            if (set) {
+                return *set;
+            }
+        }
+    }
+    return insignia::plain_insignia(id);
+}
+
 } // namespace
 
-std::vector<Block> airframe_model(ModelId id) {
+LookInfo look_info(PlaneId id, Look look) noexcept {
+    if (look == Look::Plain) {
+        return {"PLAIN", 0};
+    }
+    if (!has_looks(id)) {
+        return {};
+    }
+    for (auto info : {look_info_us(id, look), look_info_de(id, look), look_info_uk(id, look)}) {
+        if (info) {
+            return *info;
+        }
+    }
+    return {};
+}
+
+bool has_looks(PlaneId id) noexcept {
+    return line_step(id) >= 0; // the fighters of the three lines, not the bombers or the F-22
+}
+
+std::vector<Block> airframe_model(ModelId id, Look look) {
     std::vector<Block> m = built_model(id);
     const Rgb8 spinner = plain_spinner(id);
     for (Block& b : m) {
@@ -5258,12 +5311,13 @@ std::vector<Block> airframe_model(ModelId id) {
             b.colour = spinner;
         }
     }
+    static_cast<void>(paint_look(id, look, m));
     return m;
 }
 
-std::vector<Block> plane_model(ModelId id) {
-    std::vector<Block> m = airframe_model(id);
-    static_cast<void>(insignia::lay(m, insignia::plain_insignia(id)));
+std::vector<Block> plane_model(ModelId id, Look look) {
+    std::vector<Block> m = airframe_model(id, look);
+    static_cast<void>(insignia::lay(m, look_insignia(id, look)));
     return m;
 }
 

@@ -15,6 +15,10 @@ add_executable(wof_tests
   test_burn.cpp
   test_planes.cpp
   test_raster.cpp
+  test_looks.cpp
+  test_looks_de.cpp
+  test_looks_uk.cpp
+  test_looks_us.cpp
   test_roster.cpp
   test_camera.cpp
   test_cockpit_damage.cpp
