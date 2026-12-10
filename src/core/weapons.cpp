@@ -17,6 +17,11 @@ namespace {
 
 constexpr float kDegToRad = std::numbers::pi_v<float> / 180.0f;
 constexpr int kMaxBombSteps = 60 * 60; // the bomb marker gives up after a minute of falling
+// A tracer leaves the gun the sprite shows and slides onto its round's own path (owner,
+// 2026-12-09, #304): its drawn lift keeps this share each tick, so 5% is left after
+// kTracerSlideS and the streak meets the sparks where the round hits.
+constexpr float kTracerSlideS = 0.1f;
+const float kLiftKept = std::pow(0.05f, kTickSeconds / kTracerSlideS);
 
 struct Vec {
     float x = 0.0f;
@@ -369,6 +374,7 @@ void move_projectiles(World& w, const Rules& rules) {
         const float y1 = r.y + r.vy * kTickSeconds;
         const float z1 = r.z + r.vz * kTickSeconds;
         r.life_s -= kTickSeconds;
+        r.lift_u *= kLiftKept;
 
         // The first plane (body or wing, core/hitbox.hpp) or drone (the hit radius) along this
         // tick's path across the ground, within the height band there.

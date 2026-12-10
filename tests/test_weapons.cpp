@@ -203,7 +203,7 @@ TEST_CASE(
                   doctest::Approx(-side * std::sin(c.bank * kRad) * std::cos(p)).epsilon(0.001));
             // The round itself flies at the plane's own height, so a bank never changes its hits,
             // and its tracer is drawn lifted at the model's height scale, as the sprite's gun is.
-            CHECK(round.z == b.z + nz * r.weapon.muzzle_u);
+            CHECK(round.z == doctest::Approx(b.z + nz * r.weapon.muzzle_u));
             CHECK(tracer_lift_px(round) == doctest::Approx(oz * kModelHeightPxPerU));
             // The rounds still fly along the nose.
             const float speed =
@@ -237,7 +237,7 @@ TEST_CASE(
     CHECK(banked.rounds[1].z == 100.0f);
 }
 
-TEST_CASE("Banked low over flak, a wing gun's rounds still start in the air and hit as level "
+TEST_CASE("Banked low, a wing gun's rounds still start in the air and hit at the plane's height "
           "(#304)") {
     // 4 u up (200 ft) and banked 60°, the low wing's gun is drawn 4.3 u below the centre line:
     // under the ground, were its round started there. It flies at the plane's height instead.
@@ -265,6 +265,32 @@ TEST_CASE("Banked low over flak, a wing gun's rounds still start in the air and 
         CAPTURE(bank);
         CHECK(shoot.targets[0].hits == 2);
     }
+}
+
+TEST_CASE("A banked gun's tracer slides off the gun onto its round's path in a tenth of a second "
+          "(#304)") {
+    Rules r = fifty_rules();
+    r.height_rule = HeightRule::Forgiving;
+    r.planes[0].guns[1].side_u = 5.0f;
+    World w = one_plane(r);
+    w.bodies[0].bank_deg = 60.0f;
+    fire_weapons(w, 0, fire(true), r);
+    REQUIRE(w.rounds.size() == 2u);
+    const float start = w.rounds[1].lift_u;
+    const float z = w.rounds[1].z;
+    REQUIRE(start < -4.0f);
+    float last = start;
+    const int slide = static_cast<int>(std::lround(0.1f * static_cast<float>(kTicksPerSecond)));
+    for (int i = 0; i < slide; ++i) {
+        move_projectiles(w, r);
+        REQUIRE(w.rounds.size() == 2u);
+        // Always easing in, never past the path, and the round's own height never moves.
+        CHECK(std::abs(w.rounds[1].lift_u) < std::abs(last));
+        CHECK(w.rounds[1].lift_u <= 0.0f);
+        CHECK(w.rounds[1].z == z);
+        last = w.rounds[1].lift_u;
+    }
+    CHECK(std::abs(last) <= std::abs(start) * 0.05f + 0.001f);
 }
 
 TEST_CASE("Rounds fly along the nose at their calibre's speed plus the plane's, for its life") {

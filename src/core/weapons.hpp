@@ -92,7 +92,8 @@ struct Round {
     float damage = 1.0f; // by its calibre
     // How far above (below, if negative) the plane's centre line its gun sat as the plane banked,
     // in the model's own u (#304). Looks only: the round flies at its plane's height, so a bank
-    // never changes what it hits, but its tracer is drawn from the gun the sprite shows.
+    // never moves it up or down, but its tracer is drawn from the gun the sprite shows, and
+    // slides onto the round's own path within a tenth of a second (95% of the way).
     float lift_u = 0.0f;
 
     friend constexpr bool operator==(const Round&, const Round&) = default;
