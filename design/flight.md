@@ -261,6 +261,10 @@ The simulation runs at a fixed **60 ticks per second**.
   its place.)*
 - **Every 3rd round is a tracer** (owner, 2026-11-26), drawn as a short streak. The others are
   invisible but hit all the same.
+- **Where a round starts:** `weapon.muzzle_u` ahead of the plane's centre along the nose, and each
+  gun's own way out along the wing (`side_u`). That offset turns with the bank (owner, 2026-12-09,
+  #304), so in a turn the low wing's guns fire from lower and the high wing's from higher, where
+  the sprite shows them. Level, it lies flat at right angles to the heading.
 - **Hitting a plane:** a round's path crosses its **body**, a box from its nose to its tail
   reaching **4 u** either side, or its **wings** out to their tips (as its model has them), and the
   round is within the height rule's band there (owner, 2026-11-30). Hits are tested along the

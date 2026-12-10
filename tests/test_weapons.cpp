@@ -154,6 +154,77 @@ TEST_CASE("Every 3rd round from each gun is a tracer") {
     }
 }
 
+TEST_CASE(
+    "A wing gun's rounds start out along the wing as it's banked, the nose unchanged (#304)") {
+    Rules r = fifty_rules();
+    r.height_rule = HeightRule::Forgiving; // no auto-aim: nothing bends the rounds
+    // Wing guns well out either side, so the offset is easy to see.
+    r.planes[0].guns[0].side_u = -5.0f;
+    r.planes[0].guns[1].side_u = 5.0f;
+    constexpr float kRad = 3.14159265f / 180.0f;
+    struct Case {
+        float heading;
+        float pitch;
+        float bank;
+    };
+    for (const Case c : {Case{0.0f, 0.0f, 0.0f}, Case{0.0f, 0.0f, 90.0f}, Case{0.0f, 0.0f, -90.0f},
+                         Case{0.0f, 0.0f, 45.0f}, Case{60.0f, 0.0f, 30.0f},
+                         Case{200.0f, 20.0f, -60.0f}, Case{110.0f, -30.0f, 75.0f}}) {
+        World w = one_plane(r);
+        Body& b = w.bodies[0];
+        b.heading_deg = c.heading;
+        b.pitch_deg = c.pitch;
+        b.bank_deg = c.bank;
+        fire_weapons(w, 0, fire(true), r);
+        REQUIRE(w.rounds.size() == 2u);
+        const float h = c.heading * kRad;
+        const float p = c.pitch * kRad;
+        const float nx = std::sin(h) * std::cos(p);
+        const float ny = std::cos(h) * std::cos(p);
+        const float nz = std::sin(p);
+        for (std::size_t g = 0; g < 2; ++g) {
+            const Round& round = w.rounds[g];
+            const float side = r.planes[0].guns[g].side_u;
+            // What's left after the step along the nose is the gun's own offset.
+            const float ox = round.x - b.x - nx * r.weapon.muzzle_u;
+            const float oy = round.y - b.y - ny * r.weapon.muzzle_u;
+            const float oz = round.z - b.z - nz * r.weapon.muzzle_u;
+            CAPTURE(c.heading);
+            CAPTURE(c.pitch);
+            CAPTURE(c.bank);
+            CAPTURE(g);
+            CHECK(std::sqrt(ox * ox + oy * oy + oz * oz) == doctest::Approx(5.0f).epsilon(0.001));
+            CHECK(ox * nx + oy * ny + oz * nz == doctest::Approx(0.0f).epsilon(0.001));
+            // Right wing down is positive: the right gun drops by sin(bank), the left one rises.
+            CHECK(oz ==
+                  doctest::Approx(-side * std::sin(c.bank * kRad) * std::cos(p)).epsilon(0.001));
+            // The rounds still fly along the nose.
+            const float speed =
+                std::sqrt(round.vx * round.vx + round.vy * round.vy + round.vz * round.vz);
+            CHECK(round.vx / speed == doctest::Approx(nx).epsilon(0.001));
+            CHECK(round.vy / speed == doctest::Approx(ny).epsilon(0.001));
+            CHECK(round.vz / speed == doctest::Approx(nz).epsilon(0.001));
+        }
+    }
+    // Level, heading north: straight out either side, at the plane's own height, as before.
+    World w = one_plane(r);
+    fire_weapons(w, 0, fire(true), r);
+    REQUIRE(w.rounds.size() == 2u);
+    CHECK(w.rounds[0].x == doctest::Approx(1440.0f - 5.0f));
+    CHECK(w.rounds[1].x == doctest::Approx(1440.0f + 5.0f));
+    CHECK(w.rounds[0].z == 100.0f);
+    CHECK(w.rounds[1].z == 100.0f);
+    // Banked 90° right: the right gun straight below the centre line, the left one above.
+    World banked = one_plane(r);
+    banked.bodies[0].bank_deg = 90.0f;
+    fire_weapons(banked, 0, fire(true), r);
+    REQUIRE(banked.rounds.size() == 2u);
+    CHECK(banked.rounds[0].x == doctest::Approx(1440.0f).epsilon(0.0001));
+    CHECK(banked.rounds[0].z == doctest::Approx(105.0f));
+    CHECK(banked.rounds[1].x == doctest::Approx(1440.0f).epsilon(0.0001));
+    CHECK(banked.rounds[1].z == doctest::Approx(95.0f));
+}
+
 TEST_CASE("Rounds fly along the nose at their calibre's speed plus the plane's, for its life") {
     Rules r = fifty_rules();
     World w = one_plane(r);
