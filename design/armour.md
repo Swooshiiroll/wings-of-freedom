@@ -159,8 +159,8 @@ own issue and design rounds after this one (owner, 2026-12-10), using these zone
 
 ## The regroup's decisions (owner, 2026-12-10)
 
-These were asked on the approval page (https://claude.ai/artifact/76apzfdESPFzuD6RJcep17, version 1)
-and answered in full.
+These were asked on the approval page (https://claude.ai/artifact/76apzfdESPFzuD6RJcep17): Q1-Q10 on
+version 1, NQ1-NQ4 (raised by applying them) on version 2. All are answered.
 
 | | Question | Decision |
 |---|---|---|
@@ -174,6 +174,10 @@ and answered in full.
 | Q8 | The Spitfire Vb/IX kit's lower-tank sealing | Split like every kit: the kit 143 lb, the sealing in SEALED TANKS |
 | Q9 | Zones armoured only by a bigger kit | Every zone whose only fit is a kit covering other zones too gets its own field plate, by the shared rule |
 | Q10 | Old saves owning today's step with it taken off | Always converted **owned and fitted**, as Old saves says |
+| NQ1 | "Lightest first": by what a fit costs, or its whole weight | By **what it costs**, so a weightless kit comes straight after NONE |
+| NQ2 | Q6's borderline cases | The Bf 110C (only its sealing weightless), Spitfire Vb and P-40B stay as regrouped. The **Beaufighter is charged in full** (303 and 470 lb), as the evidence that its figures include the armour is weak. |
+| NQ3 | Q9 plates heavier than a weightless kit covering more | Keep them all: cheaper to buy, heavier to carry |
+| NQ4 | The Spitfire I's sealed tanks | A real 1940 fit like the Vb's and IX's: the lower tank's Linatex cover, 40 lb |
 
 ## Open questions
 
