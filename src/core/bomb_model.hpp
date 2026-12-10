@@ -11,24 +11,39 @@ namespace wof {
 // The falling bomb (design/bomb_effects.md): a blocky original general-purpose bomb, one shape per
 // nation, baked by the same baker as the planes. No SDL.
 
-// A 100 lb bomb's model is this long, in u: about 8 px across the view (`look.bomb_px`).
+// A 100 lb bomb's model is built this long, in u, which is about kBombPx pixels across the view;
+// `px_100lb` scales it from there.
 inline constexpr float kBombLengthU = 6.0f;
 inline constexpr float kBombPx = 8.0f;
+// Its real size: the AN-M30's 40.4 in on the planes' scale (1.3 ft per u) is 2.6 u, about 3.5 px.
+inline constexpr float kBombRealPx = 3.5f;
+// As the game draws it: a little bigger than real (owner, 2026-12-09, #305). `look.bomb_px`
+// starts here.
+inline constexpr float kBombLookPx = 4.5f;
+// No bomb is drawn shorter than this, at any size step, so small and far bombs stay visible
+// (`look.bomb_min_px`).
+inline constexpr float kBombMinPx = 3.0f;
+
+// The `px_100lb` a bomb of `weight_lb` is modelled at, drawn at `scale` of its full size step:
+// `px_100lb` scaled, but never so small that the bomb itself comes out shorter than `min_px`.
+// Only the length is held up: the bomb keeps its shape.
+[[nodiscard]] float bomb_px_at(float weight_lb, float px_100lb, float min_px, float scale) noexcept;
 
 // The model for a bomb of `weight_lb` dropped by a plane of `nation`, with its nose along +y and
 // its middle at the origin. Germany's is the slim SC bomb (dark grey, cross fins inside a ring);
 // the UK's the British GP one (a buff yellow teardrop, red nose band and light green body band, a
 // long tail cone and a round drum fin no wider than the body); every other nation's is the fat
 // AN-M style one (olive drab, yellow nose band, a square box fin).
-// It scales with the cube root of the weight, like its blast, and with `px_100lb`, how many
-// pixels long a 100 lb bomb is drawn (the model is drawn bigger than real so it can be read).
+// It scales with the cube root of the weight, like its blast (which matches real bombs closely),
+// and with `px_100lb`, how many pixels long a 100 lb bomb is drawn: its real size by default.
 [[nodiscard]] std::vector<Block> bomb_model(Nation nation, float weight_lb,
-                                            float px_100lb = kBombPx);
+                                            float px_100lb = kBombRealPx);
 
-// How the baker draws a bomb (core/raster's Drawn) at `scale` of its full size step: without the
-// thin blocks' skeletons, so the bombs look as approved (the owner's decision of 2026-12-09, #300).
+// How the baker draws a bomb (core/raster's Drawn) at `scale` of its full size step: with the thin
+// blocks' skeletons, so a real-size bomb under a pixel across never vanishes at any angle (owner,
+// 2026-12-09, #305; in #300, when bombs were drawn bigger, they had none).
 [[nodiscard]] constexpr Drawn bomb_drawn(float scale = 1.0f) noexcept {
-    return Drawn{.scale = scale, .skeletons = false};
+    return Drawn{.scale = scale, .skeletons = true};
 }
 
 // How a bomb with this velocity (u/s, z up) is posed: its nose along its path as it's drawn. The

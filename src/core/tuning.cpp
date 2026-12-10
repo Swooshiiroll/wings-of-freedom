@@ -26,7 +26,7 @@ struct IntKey {
 };
 
 // Every value, in the file's order. The int ranges match validate(GroundParams&).
-constexpr std::array<FloatKey, 238> kFloats = {{
+constexpr std::array<FloatKey, 239> kFloats = {{
     {"Camera: how far ahead it looks (u), and how fast that swings round after a turn (per s)",
      "camera.lead_u", [](Tuning& t) -> float& { return t.camera.lead_u; }, 0.0f, 400.0f},
     {nullptr, "camera.lead_ease", [](Tuning& t) -> float& { return t.camera.lead_ease; }, 0.1f,
@@ -235,9 +235,12 @@ constexpr std::array<FloatKey, 238> kFloats = {{
      30.0f},
     {nullptr, "look.fuel_blink_fast_hz",
      [](Tuning& t) -> float& { return t.look.fuel_blink_fast_hz; }, 0.1f, 30.0f},
-    {"How long a 100 lb bomb is drawn (pixels): bigger than real so its fins and nose can be "
-     "read; heavier ones scale with the cube root of their weight",
-     "look.bomb_px", [](Tuning& t) -> float& { return t.look.bomb_px; }, 3.0f, 24.0f},
+    {"How long a 100 lb bomb is drawn (pixels): its real size against the planes is 3.5. Heavier "
+     "ones scale with the cube root of their weight. No bomb is drawn shorter than the second, at "
+     "any size, so small and far ones stay visible",
+     "look.bomb_px", [](Tuning& t) -> float& { return t.look.bomb_px; }, 2.0f, 24.0f},
+    {nullptr, "look.bomb_min_px", [](Tuning& t) -> float& { return t.look.bomb_min_px; }, 1.0f,
+     12.0f},
     {"How many bomb craters a sortie keeps at once; past it the oldest fade away",
      "look.crater_max", [](Tuning& t) -> float& { return t.look.crater_max; }, 1.0f, 500.0f},
     {"Crash sites: how many a sortie keeps at once (past it the oldest fade away); the crash "

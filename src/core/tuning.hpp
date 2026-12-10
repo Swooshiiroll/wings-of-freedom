@@ -23,7 +23,8 @@ struct LookParams {
     float fuel_blink_slow_hz = 1.0f; // the FUEL lamp blinks this often for the smallest fuel leak
     float fuel_blink_fast_hz = 6.0f; // and this often for the worst
     float crater_max = 60.0f;        // craters a sortie keeps at once; past it the oldest fade away
-    float bomb_px = 8.0f; // a 100 lb bomb is drawn this many pixels long (bigger than real)
+    float bomb_px = 4.5f;            // a 100 lb bomb is drawn this many pixels long (real is 3.5)
+    float bomb_min_px = 3.0f;        // and no bomb shorter than this, at any size step (#305)
     // Crash sites (design/crash_sites.md): how many a sortie keeps at once (past it the oldest
     // fade away), and the crash angles that split the wrecks' three looks: steeper than
     // wreck_steep_deg a scrap pile, shallower than wreck_shallow_deg scratched up, torn up between.
@@ -96,8 +97,10 @@ struct Tuning {
 // 39 (#237): crash sites: wrecks stay, at most look.wreck_max; look.wreck_steep_deg and
 // look.wreck_shallow_deg split the three looks; look.scorch_fade_s is gone. 40 (#238): crash sites
 // B: the wreck's fire, charring and smoke (look.wreck_fire_s, wreck_dying_s, wreck_smoke_s,
-// wreck_smoke_late_share, wreck_smoke_lower_s).
-inline constexpr int kTuningFormat = 40;
+// wreck_smoke_late_share, wreck_smoke_lower_s). 41 is #239's (collision falls), on its own branch.
+// 42 (#305): bombs a little bigger than their real size (look.bomb_px 8 to 4.5, down to 2), never
+// shorter than look.bomb_min_px.
+inline constexpr int kTuningFormat = 42;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.

@@ -2,9 +2,11 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 
 #include <doctest/doctest.h>
 
+#include "core/view_xf.hpp"
 #include "core/weapons.hpp"
 
 using namespace wof;
@@ -113,18 +115,94 @@ TEST_CASE("The UK's bomb is the British GP one: buff, a teardrop, a drum no wide
     CHECK(reach_x(de, Part::Fuselage, true) > reach_x(de, Part::Fuselage) * 0.95f);
 }
 
-TEST_CASE("A bomb is 6 u long at 100 lb and grows with the cube root of its weight") {
+TEST_CASE("A bomb is its real size, 2.6 u at 100 lb, growing with the cube root of its weight") {
     for (const Nation n : {Nation::US, Nation::Germany, Nation::UK}) {
         const float at100 = along_y(bomb_model(n, 100.0f)).span();
-        CHECK(at100 == doctest::Approx(kBombLengthU));
+        CHECK(at100 == doctest::Approx(kBombLengthU * kBombRealPx / kBombPx));
+        // The AN-M30's 40.4 in on the planes' scale, 1.3 ft per u (#305).
+        CHECK(at100 == doctest::Approx(40.4f / 12.0f / 1.3f).epsilon(0.02));
         CHECK(along_y(bomb_model(n, 22.05f)).span() ==
               doctest::Approx(at100 * std::cbrt(0.2205f)).epsilon(0.01));
         CHECK(along_y(bomb_model(n, 551.0f)).span() ==
               doctest::Approx(at100 * std::cbrt(5.51f)).epsilon(0.01));
     }
-    // Drawn at twice the pixels, twice as big.
+    // The cube root fits real bombs: the SC 1800 (1,800 kg) comes out within 2% of its real 3.5 m.
+    CHECK(along_y(bomb_model(Nation::Germany, 3968.3f)).span() ==
+          doctest::Approx(3.5f / 0.3048f / 1.3f).epsilon(0.02));
+    // Built at kBombPx it's kBombLengthU long; at twice the pixels, twice as big.
+    CHECK(along_y(bomb_model(Nation::US, 100.0f, kBombPx)).span() == doctest::Approx(kBombLengthU));
     CHECK(along_y(bomb_model(Nation::US, 100.0f, 2.0f * kBombPx)).span() ==
           doctest::Approx(2.0f * kBombLengthU));
+}
+
+TEST_CASE("The Stuka's 1,800 kg bomb is well under half the Ju 87D's length (#305)") {
+    const float plane = along_y(plane_model(plane_type(PlaneId::Ju87D).model)).span();
+    // At its real size under a third, as it was; as the game draws it, a little bigger.
+    const float real = along_y(bomb_model(Nation::Germany, 3968.3f)).span();
+    const float drawn = along_y(bomb_model(Nation::Germany, 3968.3f, kBombLookPx)).span();
+    CAPTURE(plane);
+    CAPTURE(real);
+    CAPTURE(drawn);
+    CHECK(real < plane / 3.0f);
+    CHECK(real > plane / 4.0f);
+    CHECK(drawn > real);
+    CHECK(drawn < plane * 0.45f);
+}
+
+TEST_CASE("No bomb is drawn shorter than look.bomb_min_px, at any size step (#305)") {
+    for (const float look : {kBombRealPx, kBombLookPx}) {
+        for (const float lb : {22.05f, 100.0f, 551.0f, 2204.6f, 3968.3f}) {
+            const float by_weight = std::cbrt(lb / 100.0f);
+            for (int step = kMinSizeStep; step <= kMaxSizeStep; ++step) {
+                const float scale = static_cast<float>(step) / static_cast<float>(kFullSizeStep);
+                const float px = bomb_px_at(lb, look, kBombMinPx, scale);
+                CAPTURE(look);
+                CAPTURE(lb);
+                CAPTURE(step);
+                // The bomb itself is at least the floor, and never smaller than its own size.
+                CHECK(px * by_weight >= kBombMinPx - 0.001f);
+                CHECK(px >= look * scale - 0.001f);
+                // Big enough already, it's left at its own size.
+                if (look * scale * by_weight >= kBombMinPx) {
+                    CHECK(px == doctest::Approx(look * scale));
+                }
+            }
+        }
+    }
+    // A raised floor holds every bomb up to it, a 100 lb one at full size too.
+    CHECK(bomb_px_at(100.0f, kBombRealPx, 6.0f, 1.0f) == doctest::Approx(6.0f));
+    CHECK(bomb_px_at(100.0f, 8.0f, kBombMinPx, 1.0f) == doctest::Approx(8.0f));
+}
+
+TEST_CASE("Every baked pose of every bomb at every size step shows on the screen (#305)") {
+    for (const Nation n : {Nation::US, Nation::Germany, Nation::UK}) {
+        for (const float lb : {22.05f, 100.0f, 551.0f}) {
+            for (int step = kMinSizeStep; step <= kMaxSizeStep; ++step) {
+                const float scale = static_cast<float>(step) / static_cast<float>(kFullSizeStep);
+                const auto model =
+                    bomb_model(n, lb, bomb_px_at(lb, kBombLookPx, kBombMinPx, scale));
+                const int cell = bomb_cell_px(model);
+                const float mid = static_cast<float>(cell) * 0.5f;
+                int fewest = cell * cell;
+                for (int h = 0; h < kBombHeadings; ++h) {
+                    for (int p = 0; p < kBombPitches; p += 6) {
+                        const Sprite s =
+                            render_model(model, bomb_pose_of(BombPoseKey{h, p}), cell, cell, mid,
+                                         mid, kAllParts, {}, {}, bomb_drawn(scale));
+                        int shown = 0;
+                        for (const std::uint32_t px : s.pixels) {
+                            shown += (px >> 24u) != 0u ? 1 : 0;
+                        }
+                        fewest = std::min(fewest, shown);
+                    }
+                }
+                CAPTURE(static_cast<int>(n));
+                CAPTURE(lb);
+                CAPTURE(step);
+                CHECK(fewest >= 8); // with its outline: never a lone stray pixel
+            }
+        }
+    }
 }
 
 TEST_CASE("A bomb's nose follows its path as it is drawn") {
@@ -145,8 +223,8 @@ TEST_CASE("A bomb's nose follows its path as it is drawn") {
 }
 
 TEST_CASE("A baked bomb fits its cell, and a heavier one draws bigger") {
-    const auto painted_width = [](Nation n, float lb) {
-        const auto model = bomb_model(n, lb);
+    const auto painted_width = [](Nation n, float lb, float px_100lb) {
+        const auto model = bomb_model(n, lb, px_100lb);
         const int cell = bomb_cell_px(model);
         const Sprite s =
             render_model(model, bomb_pose(150.0f, 0.0f, 0.0f), cell, cell,
@@ -170,9 +248,10 @@ TEST_CASE("A baked bomb fits its cell, and a heavier one draws bigger") {
         return hi - lo + 1;
     };
     for (const Nation n : {Nation::US, Nation::Germany, Nation::UK}) {
-        const int small = painted_width(n, 22.05f);
-        const int mid = painted_width(n, 100.0f);
-        const int large = painted_width(n, 551.0f);
+        // Built at kBombPx, so the weights are far enough apart to tell.
+        const int small = painted_width(n, 22.05f, kBombPx);
+        const int mid = painted_width(n, 100.0f, kBombPx);
+        const int large = painted_width(n, 551.0f, kBombPx);
         CAPTURE(small);
         CAPTURE(mid);
         CAPTURE(large);
@@ -180,6 +259,12 @@ TEST_CASE("A baked bomb fits its cell, and a heavier one draws bigger") {
         CHECK(mid < large);
         CHECK(mid >= 6);
         CHECK(mid <= 12);
+        // As the game draws it, a 100 lb bomb flying across is a few pixels long, outline included.
+        const int drawn = painted_width(n, 100.0f, kBombLookPx);
+        CAPTURE(drawn);
+        CHECK(drawn >= 4);
+        CHECK(drawn <= 9);
+        CHECK(drawn < mid);
     }
 }
 
@@ -222,7 +307,8 @@ TEST_CASE("A bomb's weight comes back from its blast radius") {
     CHECK(bomb_weight_lb(20.0f, 0.0f) == doctest::Approx(100.0f));
 }
 
-TEST_CASE("Bombs are drawn without the thin blocks' skeletons, as approved (#300)") {
-    CHECK((!bomb_drawn().skeletons && !bomb_drawn(0.25f).skeletons &&
+TEST_CASE(
+    "Real-size bombs are drawn with the thin blocks' skeletons, so they never vanish (#305)") {
+    CHECK((bomb_drawn().skeletons && bomb_drawn(0.25f).skeletons &&
            bomb_drawn(0.25f).scale == 0.25f));
 }

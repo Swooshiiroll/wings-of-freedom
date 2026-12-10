@@ -73,7 +73,7 @@ void blast_frame(Canvas& c, int x, int y, int cw, int ch, int gx, int gy, int k,
 
 } // namespace
 
-Canvas bomb_sheet(float px_100lb) {
+Canvas bomb_sheet(float px_100lb, float min_px) {
     constexpr int kScale = 6;
     constexpr int kMargin = 12;
     constexpr int kCell = 30 * kScale; // room for the biggest bomb's cell at this enlargement
@@ -105,14 +105,15 @@ Canvas bomb_sheet(float px_100lb) {
         for (int r = 0; r < rows; ++r) {
             const int top = kMargin + 16 + r * (kCell + kLabel);
             c.fill({left, top, block_w, kCell}, kGround);
+            const float lb = kWeights[static_cast<std::size_t>(r)].lb;
             const auto model =
-                bomb_model(nation.nation, kWeights[static_cast<std::size_t>(r)].lb, px_100lb);
+                bomb_model(nation.nation, lb, bomb_px_at(lb, px_100lb, min_px, 1.0f));
             const int cell = bomb_cell_px(model);
             for (int p = 0; p < columns; ++p) {
                 const PoseSpec& pose = kPoses[static_cast<std::size_t>(p)];
                 const Pose at = bomb_pose(pose.vx, pose.vy, pose.vz);
                 const float mid = static_cast<float>(cell) * 0.5f;
-                // As the game draws them (bomb_drawn: no thin blocks' skeletons).
+                // As the game draws them (bomb_drawn: with the thin blocks' skeletons, #305).
                 const Drawn drawn = bomb_drawn();
                 const Sprite s =
                     kWeights[static_cast<std::size_t>(r)].outlined

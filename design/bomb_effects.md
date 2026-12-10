@@ -32,9 +32,23 @@ A blocky original model, baked by the same baker as the planes and the raised bu
 | Tail | short cone inside a square box fin | longer cone, cross fins inside a ring | long cone, four fins in a round drum no wider than the body |
 | Colour | olive drab, yellow nose band | dark grey, lighter grey fins | buff yellow, red nose band, light green body band |
 
-- **Size:** drawn bigger than real so it can be read: **6 u** long for a 100 lb bomb, about 8 px
-  across the view (`look.bomb_px`, 8 **(start)**). It scales with the cube root of the weight, like
-  the blast: about 5 px for 10 kg, about 14 px for 500 lb and 250 kg.
+- **Size:** **a little bigger than real** against the planes (owner, 2026-12-09, #305: "Realistic
+  size. Adjust scaling so they at least stay visible", then "We can make them a little bigger").
+  Real, a 100 lb bomb is the AN-M30's 40.4 in on the planes' scale (1.3 ft per u), **2.6 u**,
+  about 3.5 px across the view; it's drawn **4.5 px** (`look.bomb_px`, 4.5 **(start)**, 3.4 u).
+  It scales with the cube root of the weight, like the blast, which matches real bombs closely
+  (the SC 1800 comes out 8.9 u against its real 3.5 m). Drawn: 10 kg held up to 3 px (below), about
+  8 px for 500 lb and 250 kg, and 15 px for the Ju 87D's 1,800 kg bomb, about two-fifths of the
+  plane (real, under a third).
+  - *(Until #305 it was drawn bigger than real so it could be read: 6 u, about 8 px, for 100 lb.
+    Then the Stuka's 1,800 kg bomb was two-thirds as long as the plane.)*
+- **Never too small to see:** no bomb is drawn shorter than `look.bomb_min_px` (3 px
+  **(start)**), at any size step, so small bombs and bombs far below you stay visible. Only the
+  length is held up; the bomb keeps its shape.
+- **The thin parts' lines (#300):** a real-size bomb is under a pixel across, so it's drawn with
+  the 1 px lines thin parts get. Without them the slim German and British bombs vanished at some
+  angles (owner, 2026-12-09, #305). Every pose of every bomb shows at least 8 pixels, its outline
+  included. *(In #300, when bombs were drawn bigger, they kept none, to look as approved.)*
 - **Turning:** the nose follows the bomb's path **as seen**, as a falling plane's does. The model's
   own height is drawn taller than altitude, so the seen angle is shallower than the real one: a
   bomb falling at 44 degrees shows about 18 degrees nose-down. It leaves the plane nose-forward and
