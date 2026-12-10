@@ -42,6 +42,7 @@ InputCommand read_command(const Settings& s, const bool* keys, bool switch_press
     c.pitch = axis_of(held(b, Action::Dive, keys), held(b, Action::Climb, keys));
     c.throttle = axis_of(held(b, Action::ThrottleDown, keys), held(b, Action::ThrottleUp, keys));
     c.guns = held(b, Action::Guns, keys);
+    c.cannons = held(b, Action::Cannons, keys);
     c.heavy = held(b, Action::Heavy, keys);
     c.switch_heavy = switch_pressed;
     c.next_wave = next_pressed;

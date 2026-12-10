@@ -678,7 +678,7 @@ void paint_jet_panel(Painter& p, const PanelState& s) {
     if (s.wrecked) {
         broken_words(p.canvas(), strip, s.message, said, s.shake);
     } else {
-        p.text_at(strip.cx(), strip.cy(), s.message, said);
+        p.strip_words(strip.cx(), strip.cy(), s.message, said, s.hold);
     }
     p.image("caution_face");
     for (const char* face : kScreens) {

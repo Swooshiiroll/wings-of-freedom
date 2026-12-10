@@ -116,7 +116,8 @@ whatever the enemy-aim setting or the wave, and its kills are yours, with their 
 
 ## Controls
 
-Keyboard first. Every action can be rebound in the controls menu, and bindings are saved.
+Keyboard first. Every key can be rebound in the controls menu, and bindings are saved. A pad
+flies the plane too (`controller.md`, its layout there).
 
 | Action | Default key |
 |---|---|
@@ -124,13 +125,17 @@ Keyboard first. Every action can be rebound in the controls menu, and bindings a
 | Maneuver: turn tighter and roll faster (held) | Space |
 | Dive / climb | Up / Down |
 | Throttle up / down | Shift / Ctrl |
-| Fire guns | Z |
+| Fire guns (the machine guns, on a plane with cannons too) | Z |
+| Fire cannons, 20 mm and up (a plane with one kind of gun fires all of it from either) | A |
 | Release the selected heavy weapon (bombs; rockets and missiles on later planes) | X |
 | Switch heavy weapon | C |
-| Fire extinguisher (`damage.md`) | F |
+| Fire extinguisher (`damage.md`) | F, held 1 s |
+| SOS (`base.md`) | P, held 1 s |
+| Cycle your gun aim (below) | G |
+| Cycle auto-targeting; held 1 s, the targeting aid on or off | H |
 | Zoom the play area in / out | + / - |
 | Next wave (once it's offered; see Waves) | N |
-| Next target (the targeting gauge, `dashboard.md`) | T |
+| Next target; held 1 s, the closest (the targeting gauge, `dashboard.md`) | T |
 | Radar range (the jet's radar, `jet_panel.md`) | V |
 | Pause menu | Esc |
 
@@ -281,7 +286,7 @@ Your guns and the enemy's have **separate settings** (owner, 2026-11-27), both F
 You judge other planes' heights from their **shadows only**. There are no height markers.
 
 Under auto-aim, a round's climb is set when it's fired, toward the nearest plane or drone in the
-cone. Its hit is then tested with the forgiving band. **F3** cycles your rule (`--height-rule
+cone. Its hit is then tested with the forgiving band. **G** cycles your rule (`--height-rule
 forgiving|strict|auto` sets it for one run).
 
 ### Bombs
@@ -772,8 +777,8 @@ from the same sides and in the same count, taking one of the 6 places.
   `tuning-format<N>.txt` (a file with no format line is format 1) and the defaults are written, so
   its old ceiling, tank and zoom numbers don't quietly win. Each plane's speeds, climb, stall, turn, pitch rate and tank
   come from its real stats through the `scale.*` keys, so they're no longer in the file.
-- `--targets` adds the practice targets (there is no key for them), **F3** your gun aim
-  (`--height-rule`), **F4** the bomb marker (Training only).
+- `--targets` adds the practice targets (there is no key for them), `--height-rule` your gun aim,
+  **F4** the bomb marker (Training only).
 - **Damage testing** (owner, 2026-11-26, for before enemies; still handy). F5-F7 work in Training only
   (owner, 2026-11-29: not in Escalation):
   - **F5** takes a 5-round gun burst from ahead, astern or a side, placed like real rounds;

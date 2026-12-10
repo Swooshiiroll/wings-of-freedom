@@ -274,7 +274,19 @@ void fire_weapons(World& w, std::size_t body, const InputCommand& cmd, const Rul
         l.heavy = Heavy::Bombs; // the only heavy weapon so far: nothing else to switch to
     }
 
-    // Guns: each of the pilot's fixed guns fires at its own real rate while F is held.
+    // Guns: each of the pilot's fixed guns fires at its own real rate while its button is held.
+    // A plane with machine guns and cannons fires each kind from its own; one with a single kind
+    // fires from either.
+    const auto is_cannon = [](Calibre c) { return c != Calibre::Rifle && c != Calibre::Heavy; };
+    bool has_mg = false;
+    bool has_cannon = false;
+    for (int g = 0; g < std::min(plane.gun_count, kGunSlots); ++g) {
+        const GunSpec& spec = plane.guns[static_cast<std::size_t>(g)];
+        if (spec.mount == Mount::Fixed) {
+            (is_cannon(spec.calibre) ? has_cannon : has_mg) = true;
+        }
+    }
+    const bool split = has_mg && has_cannon;
     const Vec nose = nose_of(b);
     const float h = b.heading_deg * kDegToRad;
     for (int g = 0; g < std::min(plane.gun_count, kGunSlots); ++g) {
@@ -286,7 +298,10 @@ void fire_weapons(World& w, std::size_t body, const InputCommand& cmd, const Rul
         // The time between shots carries over from tick to tick, so the gun keeps its exact rate;
         // while it isn't firing, it can't save shots up.
         gun.wait_s -= kTickSeconds;
-        if (!cmd.guns || gun.rounds <= 0) {
+        const bool pulled = !split                    ? cmd.guns || cmd.cannons
+                            : is_cannon(spec.calibre) ? cmd.cannons
+                                                      : cmd.guns;
+        if (!pulled || gun.rounds <= 0) {
             gun.wait_s = std::max(0.0f, gun.wait_s);
             continue;
         }

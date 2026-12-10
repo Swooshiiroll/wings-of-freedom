@@ -5,6 +5,8 @@ them under its version (see CLAUDE.md, "Releasing").
 
 ## [Unreleased]
 
+- Fly with a pad (`design/controller.md`, phase 1): left stick flies, right stick works the throttle, RB guns and RT cannons, and the rest of the layout in the design; Start pauses, and unplugging your pad pauses too. Guns and cannons now fire separately (Z and A on the keyboard) on planes that have both. New keys: A cannons, G aim (in place of F3), H auto-targeting (held: the targeting aid), and holding T jumps to the closest target. The extinguisher and SOS now need a 1 s hold, shown filling on the message strip. Menus other than pause still need the keyboard or mouse (#311).
+
 ### Fly and fight (v0.1)
 
 The first playable build. Choose the US or Germany and fly a pre-war fighter over a 12.5-mile

@@ -8,6 +8,7 @@ add_library(wof_core STATIC
   camera.cpp
   canopy.cpp
   cockpit_damage.cpp
+  controls.cpp
   crash_sheet.cpp
   crash_sheet_fx.cpp
   crater.cpp

@@ -128,7 +128,9 @@ big dial in the middle of the panel, under your plane.
 - **Would hit:** the rim turns green when firing now would hit, under your height rule.
 - **Lock:** the enemy plane (fighter, escort or bomber) nearest your nose, kept until it's down or
   gone; then the **closest** one takes its place (owner, 2026-11-29). **T** (rebindable) moves to
-  the next one outwards from your nose.
+  the next one outwards from your nose; held 1 s, it jumps to the closest. **H** cycles
+  auto-targeting, and held 1 s turns the aid on or off; with the aid off a press changes nothing
+  and says TARGETING AID OFF in red (owner, 2026-12-09).
 - **On screen:** corner brackets round it; when it's off screen, its edge arrow is white.
 - **Off** (owner, 2026-11-29): the dial and its centre ring stay, with LEAD above the ring and
   OFF below it. No needles, range or brackets.

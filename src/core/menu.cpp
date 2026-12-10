@@ -419,11 +419,11 @@ constexpr float kEndPad = 6.0f;
         l.y = static_cast<float>(play_h) - static_cast<float>(rows) * l.row_h - kEndPad - 2.0f;
         return l;
     }
-    l.w = page == MenuPage::Controls || page == MenuPage::Training ? 340.0f : 280.0f;
+    l.w = page == MenuPage::Controls ? 400.0f : page == MenuPage::Training ? 340.0f : 280.0f;
     if (page == MenuPage::Training) {
         l.row_h = 12.0f; // up to eighteen rows
     } else if (page == MenuPage::Controls) {
-        l.row_h = 11.0f; // nineteen
+        l.row_h = 9.0f; // twenty-two
     }
     l.x = static_cast<float>((view_w - static_cast<int>(l.w)) / 2);
     const float rows_h = static_cast<float>(rows) * l.row_h;

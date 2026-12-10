@@ -489,7 +489,9 @@ void draw_menu(SDL_Renderer* r, const Menu& m, const Settings& s, const WeaponPa
         const bool shut = m.page == MenuPage::Base && (m.sos_landing || m.secret_plane) &&
                           !m.training && i == kBaseShop;
         const SDL_Color c = shut ? dim : lit ? title : plain;
-        const float ty = y + (l.row_h < 12.0f ? 2.0f : 3.0f); // centred in a tight row
+        const float ty = y + (l.row_h < 10.0f   ? 1.0f
+                              : l.row_h < 12.0f ? 2.0f
+                                                : 3.0f); // centred in a tight row
         std::string label;
         std::string value;
         row_text(m, s, i, label, value);
@@ -509,7 +511,7 @@ void draw_menu(SDL_Renderer* r, const Menu& m, const Settings& s, const WeaponPa
                 const int code = slot == 0 ? keys.main : keys.alt;
                 const bool here = lit && slot == m.slot;
                 if (here) {
-                    const SDL_FRect box{x, y + 1.0f, l.slot_w - 4.0f, l.row_h - 3.0f};
+                    const SDL_FRect box{x, y, l.slot_w - 4.0f, l.row_h - 1.0f};
                     colour(r, m.capturing ? SDL_Color{150, 90, 40, 255}
                                           : SDL_Color{104, 118, 146, 255});
                     SDL_RenderFillRect(r, &box);
