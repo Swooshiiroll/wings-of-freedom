@@ -85,4 +85,15 @@ struct ViewXf {
     return v;
 }
 
+// The same view with the focus left where the camera put it, not snapped to whole pixels: for what
+// flies, and its shadow. The snap keeps the ground crisp, but it moves the focus by up to half a
+// pixel from frame to frame as the plane advances, and a plane the camera holds still would take
+// that error into its place on screen and hop between pixels (#316). From this view it stays where
+// the camera holds it, and the other planes keep their place round it.
+[[nodiscard]] inline ViewXf smooth_view(const ViewXf& v, ScreenPt focus) noexcept {
+    ViewXf s = v;
+    s.focus = focus;
+    return s;
+}
+
 } // namespace wof

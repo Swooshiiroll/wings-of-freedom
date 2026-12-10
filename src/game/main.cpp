@@ -1372,8 +1372,8 @@ Nation bomber_nation(const World& world, int owner) {
     return plane_type(world.bodies[static_cast<std::size_t>(owner)].type).nation;
 }
 
-void draw_scene(SDL_Renderer* r, const ViewXf& xf, const World& world, const Body& plane,
-                const std::vector<Body>& enemies, game::PlaneSprites& sprites,
+void draw_scene(SDL_Renderer* r, const ViewXf& xf, const ViewXf& air, const World& world,
+                const Body& plane, const std::vector<Body>& enemies, game::PlaneSprites& sprites,
                 game::BombSprites& bomb_sprites, const game::Effects& effects, const Tuning& tuning,
                 bool marker) {
     effects.draw_ground(r, xf, tuning.look.wreck_fx);
@@ -1418,7 +1418,7 @@ void draw_scene(SDL_Renderer* r, const ViewXf& xf, const World& world, const Bod
         }
     }
     for (const Flier& f : fliers) {
-        sprites.draw(f.body, xf, true, {255, 255, 255, 255}, false,
+        sprites.draw(f.body, air, true, {255, 255, 255, 255}, false,
                      f.drone ? WingWear{} : wear_on(f.body, tuning.rules));
     }
     for (const Bomb& m : world.bombs) {
@@ -1458,7 +1458,7 @@ void draw_scene(SDL_Renderer* r, const ViewXf& xf, const World& world, const Bod
         return to_screen(a.body.x, a.body.y).y < to_screen(b.body.x, b.body.y).y;
     });
     for (const Flier& f : fliers) {
-        sprites.draw(f.body, xf, false,
+        sprites.draw(f.body, air, false,
                      f.drone ? SDL_Color{255, 120, 90, 255} : SDL_Color{255, 255, 255, 255},
                      f.flash, f.drone ? WingWear{} : wear_on(f.body, tuning.rules),
                      f.drone ? BurnLook{} : burn_on(f.body, world.tick));
@@ -1467,10 +1467,10 @@ void draw_scene(SDL_Renderer* r, const ViewXf& xf, const World& world, const Bod
     SDL_SetRenderDrawColor(r, 255, 244, 190, 255);
     for (const Target& t : world.targets) {
         if (t.since_hit_s < 2.0f) {
-            const SDL_FPoint s = on_view(xf, t.x, t.y, t.z);
+            const SDL_FPoint s = on_view(air, t.x, t.y, t.z);
             const std::string n = std::to_string(t.hits);
             SDL_RenderDebugText(r, std::round(s.x) - static_cast<float>(n.size()) * 4.0f,
-                                std::round(s.y - 22.0f * xf.scale_at(t.z)), n.c_str());
+                                std::round(s.y - 22.0f * air.scale_at(t.z)), n.c_str());
         }
     }
 }
@@ -3344,6 +3344,10 @@ int main(int argc, char** argv) {
                               static_cast<std::uint32_t>(world.tick / 2));
             xf.cx += static_cast<float>(jolt.x);
             xf.cy += static_cast<float>(jolt.y);
+            // What flies, and its shadow, is placed from the camera's own focus, so your plane
+            // (which the camera holds still) doesn't hop between pixels as the ground's snapped
+            // focus moves; the ground and what's registered with it keep `xf` (#316).
+            const ViewXf air = smooth_view(xf, camera.focus(alpha));
             sprites.pump();
             SDL_SetRenderTarget(renderer, screen.play);
             SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
@@ -3356,10 +3360,10 @@ int main(int argc, char** argv) {
                 enemies.push_back(i < previous.size() ? between(previous[i], world.bodies[i], alpha)
                                                       : world.bodies[i]);
             }
-            draw_scene(renderer, xf, world, plane, enemies, sprites, bomb_sprites, effects, tuning,
-                       marker);
+            draw_scene(renderer, xf, air, world, plane, enemies, sprites, bomb_sprites, effects,
+                       tuning, marker);
             if (overlay) {
-                draw_pilot_labels(renderer, xf, world, enemies);
+                draw_pilot_labels(renderer, air, world, enemies);
             }
 
             // The targeting aid: a bracket on the locked enemy, and its arrow white.
@@ -3369,7 +3373,7 @@ int main(int argc, char** argv) {
                                       plane.outcome == Outcome::Flying;
             if (locked > 0 && static_cast<std::size_t>(locked) <= enemies.size() &&
                 plane.outcome == Outcome::Flying) {
-                draw_target_bracket(renderer, xf, enemies[static_cast<std::size_t>(locked) - 1],
+                draw_target_bracket(renderer, air, enemies[static_cast<std::size_t>(locked) - 1],
                                     auto_holding);
             }
             std::vector<char> friends(enemies.size(), 0);

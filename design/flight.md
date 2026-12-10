@@ -46,6 +46,10 @@ shop, pilots, saving, other planes and eras, trucks and tanks, sound, gamepad, c
     eighth steps; the ground is drawn smooth (the one exception to pixel-perfect).
   - **The shadow gap** grows to **100 px** by about 17,000 ft, then holds (owner, 2026-11-27, so
     your plane can stay near the middle).
+  - **Whole pixels:** the ground's view snaps its focus to whole pixels, so the ground stays crisp
+    at full size. The planes and their shadows (and a target's bracket) are placed from the
+    camera's own focus instead (`smooth_view`), so the plane the camera holds still stays on one
+    pixel as it flies, rather than hopping with the snap (#316).
 - **Map:** **28,800 u by 28,800 u**, about 12.5 miles square: about 2 minutes at cruising speed
   from the middle to any side (owner, 2026-11-27). The ground is flat in v0.1, with drawn detail
   only.
