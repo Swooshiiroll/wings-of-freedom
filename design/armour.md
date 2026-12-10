@@ -39,7 +39,7 @@ The zones are the parts of the damage model (`damage.md`):
 - **A zone holds one fit** (owner: no doubling up). A kit that covers two zones (the Typhoon's
   780 lb: ENGINE and PILOT) fills both, and fitting it takes off what either held. It shows in each
   zone it covers.
-- **TANKS** is a row of its own inside ARMOUR (owner): **NONE** or **SEALED**, on **every plane**,
+- **TANKS** is a row of its own inside ARMOUR (owner): **NONE** or **SEALED TANKS**, on **every plane**,
   as a field mod where the plane never had them. Sealed tanks halve leaks (`upgrade.sealed_leak`,
   0.5, as today). Kits no longer bring sealing with them: a kit that sealed the tanks is split into
   its armour (its zones) and SEALED (TANKS).
@@ -63,6 +63,13 @@ Taking factory armour off gives the same back. All five zones and sealed tanks c
 a P-40E: climb -8%, speed -2.4%, stall +4%. Each plane's gross weight is the one its ladder's
 plates were sized from.
 
+**A plane's own real kit weighs nothing when its figures were measured with it on** (owner,
+2026-12-10, Q6). This covers every plane whose real figures include the armour kit and sealing it
+now sells: the fighters of 1943-45 and any earlier one whose figures were taken with its kit
+(the Bf 109F-4 and Bf 110C, for example). Wearing its real kit, the plane matches its real
+figures. A bigger kit that includes it costs only what it adds: the Typhoon's whole 875 lb kit
+costs 780 lb. Field plates and any other fit still cost their weight.
+
 ## Prices
 
 - **500 a zone** (`price.armour_zone`, start; owner): a two-zone kit costs the sum, 1,000.
@@ -76,7 +83,9 @@ These replace the gain rule's armour price (`hangar_parts.md`, prices by gain).
 - **One ARMOUR row** in the parts list (owner), showing how many zones are armoured (`ARMOUR  2
   ZONES`, plus `SEALED` when the tanks are).
 - **Choosing it opens the zones:** PILOT, ENGINE, WINGS, TAIL, FUSELAGE, TANKS and BACK, each with
-  what's fitted. Choosing a zone shows its fits, NONE first, as any part's ladder.
+  what's fitted. Choosing a zone shows its fits as any part's ladder: **NONE on the top line,
+  then the rest lightest first** (owner, Q1). A factory kit is marked FACTORY. Step numbers keep
+  the research's order.
 - **The stats line** shows the changes in speed, climb and stall as for any fit, and ARMOUR lists
   the zones covered.
 - The same screen in the hangar, the base shop and training.
@@ -96,8 +105,9 @@ code (owner):
 - **A two-zone kit** is listed in both zones, under the same name.
 - **Weights are the fit's own:** a plate that sat on a kit loses the kit's weight, and a kit's
   sealing moves to TANKS.
-- **TANKS SEALED** weighs the research's sealing figure where it has one, else about **0.875 lb a
-  US gallon** of the factory tanks (est., the F4F-4's rate).
+- **SEALED TANKS** weighs about **0.875 lb a US gallon** of the factory tanks (est., the F4F-4's
+  rate), or the research's own sealing figure where it printed one in pounds (Q7: never per
+  Imperial gallon).
 - **Notes** keep their history. Those that said a plate was "added to the factory armour" are
   reworded, as each fit now stands alone.
 - **The plane's gross weight** heads the table.
@@ -109,7 +119,7 @@ code (owner):
 - The progress format moves on (format 3).
 - **Each owned armour step converts** (owner): it becomes the nearest researched kit of the same
   name, or the closest one, in all the zones that kit covers, **owned and fitted**. A step that
-  sealed the tanks also gives **TANKS: SEALED**, owned and fitted.
+  sealed the tanks also gives **SEALED TANKS**, owned and fitted.
 - Nothing is refunded for armour.
 
 ## Enemies
@@ -142,13 +152,29 @@ own issue and design rounds after this one (owner, 2026-12-10), using these zone
   - weight costs climb, speed and stall by the tuning values, and taking factory armour off gives
     them back;
   - prices: 500 a zone covered, 700 for sealed tanks, factory fits free;
-  - old saves: every armour step converts to its mapped kit and, where it sealed, TANKS: SEALED;
+  - old saves: every armour step converts to its mapped kit and, where it sealed, SEALED TANKS;
   - enemies stay on factory fits.
 - **Looked at:** the ARMOUR row and its zone list on the fitting screen for a few planes, at the
   three zooms.
 
+## The regroup's decisions (owner, 2026-12-10)
+
+These were asked on the approval page (https://claude.ai/artifact/76apzfdESPFzuD6RJcep17, version 1)
+and answered in full.
+
+| | Question | Decision |
+|---|---|---|
+| Q1 | Order within a zone | NONE on the top line, then the rest lightest first; a factory kit is marked FACTORY |
+| Q2 | Kits split from their sealing, still named `ARMOUR, SEALED TANK(S)` | Rename them with the proposed names (e.g. P-40E `ARMOUR AND GLASS`, P-51D `HEAD AND BACK ARMOUR`), within 21 characters. The split notes are approved. The TANKS fit is named **SEALED TANKS**. |
+| Q3 | A real kit built on an earlier kit | **The whole kit,** carrying the plates it included: Typhoon 875 lb, Hurricane IIc 445, Mosquito 940, F4U-1D 247 (PILOT and ENGINE), Bf 109F-4 146; the Fw 190A-3's 795, Ju 87D's 440 and Beaufighter's 470 as they were |
+| Q4 | The Bf 109E-3's engine fit | Follows Q3: the whole 148 lb kit, PILOT and ENGINE, with its old name |
+| Q5 | The F4F-4's factory kit | One 164 lb kit, step 0 of PILOT and ENGINE |
+| Q6 | Kits whose weight is in the plane's figures | They weigh nothing, on every plane whose figures were measured with them; a bigger kit including one costs only what it adds (Weight, above) |
+| Q7 | Sealing per US or Imperial gallon | **US gallon** everywhere: the British research figures are redone (e.g. Typhoon 135 to 160 lb) |
+| Q8 | The Spitfire Vb/IX kit's lower-tank sealing | Split like every kit: the kit 143 lb, the sealing in SEALED TANKS |
+| Q9 | Zones armoured only by a bigger kit | Every zone whose only fit is a kit covering other zones too gets its own field plate, by the shared rule |
+| Q10 | Old saves owning today's step with it taken off | Always converted **owned and fitted**, as Old saves says |
+
 ## Open questions
 
-- **Order within a zone:** every fit protects the same, so the "least to most beneficial" order of
-  `hangar_parts.md` doesn't decide it. Proposed: NONE, then by weight, lightest first. To confirm
-  on the approval page.
+None.
