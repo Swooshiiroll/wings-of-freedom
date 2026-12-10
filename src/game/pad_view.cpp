@@ -27,9 +27,9 @@ void blit(SDL_Renderer* r, const Canvas& c, float x, float y) {
     }
 }
 
-float icon(SDL_Renderer* r, float x, float y, PadFamily f, PadButton b) {
+float icon(SDL_Renderer* r, float x, float y, PadFamily f, PadButton b, bool strip = false) {
     Canvas c(pad_icon_width(f, b), kPadIconH);
-    draw_pad_icon(c, 0, 0, f, b);
+    (strip ? draw_pad_strip_icon : draw_pad_icon)(c, 0, 0, f, b);
     blit(r, c, x, y);
     return static_cast<float>(c.width());
 }
@@ -225,9 +225,16 @@ void draw_pad_offer(SDL_Renderer* r, PadFamily f, const std::string& pad, int vi
 void draw_button_sheet(SDL_Renderer* r, int view_w, int view_h) {
     const auto w = static_cast<float>(view_w);
     ui::fill(r, {0.0f, 0.0f, w, static_cast<float>(view_h)}, ui::kBackground);
-    ui::centred(r, 0.0f, w, 10.0f, "PAD BUTTONS", ui::kTitle);
-    ui::text(r, 200.0f, 30.0f, "XBOX STYLE", ui::kDim);
-    ui::text(r, 330.0f, 30.0f, "PLAYSTATION", ui::kDim);
+    ui::centred(r, 0.0f, w, 8.0f, "PAD BUTTONS", ui::kTitle);
+    constexpr float kXbox = 168.0f;
+    constexpr float kPs = 328.0f;
+    constexpr float kGap = 70.0f; // from the menu size to the message bar's
+    ui::text(r, kXbox, 26.0f, "XBOX STYLE", ui::kDim);
+    ui::text(r, kPs, 26.0f, "PLAYSTATION", ui::kDim);
+    for (const float x : {kXbox, kPs}) {
+        ui::text(r, x, 38.0f, "MENU", ui::kDim);
+        ui::text(r, x + kGap, 38.0f, "BAR", ui::kDim);
+    }
     const std::array<std::pair<const char*, std::vector<PadButton>>, 7> lines{{
         {"Face buttons", {PadButton::A, PadButton::B, PadButton::X, PadButton::Y}},
         {"Shoulders", {PadButton::LeftShoulder, PadButton::RightShoulder}},
@@ -237,16 +244,23 @@ void draw_button_sheet(SDL_Renderer* r, int view_w, int view_h) {
         {"Stick clicks", {PadButton::LeftStick, PadButton::RightStick}},
         {"Start, Select", {PadButton::Start, PadButton::Back}},
     }};
-    float y = 46.0f;
+    float y = 54.0f;
     for (const auto& [name, buttons] : lines) {
-        ui::text(r, 40.0f, y + 1.0f, name, ui::kText);
-        float x = 200.0f;
-        float p = 330.0f;
-        for (const PadButton b : buttons) {
-            x += icon(r, x, y, PadFamily::Xbox, b) + 8.0f;
-            p += icon(r, p, y, PadFamily::PlayStation, b) + 8.0f;
+        ui::text(r, 12.0f, y + 1.0f, name, ui::kText);
+        for (const auto& [family, left] :
+             {std::pair{PadFamily::Xbox, kXbox}, std::pair{PadFamily::PlayStation, kPs}}) {
+            float x = left;
+            for (const PadButton b : buttons) {
+                x += icon(r, x, y, family, b) + 4.0f;
+            }
+            x = left + kGap;
+            // On the strip's own black, as in flight.
+            ui::fill(r, {x - 3.0f, y - 2.0f, 62.0f, 12.0f}, {18, 19, 16, 255});
+            for (const PadButton b : buttons) {
+                x += icon(r, x, y, family, b, true) + 4.0f;
+            }
         }
-        y += 18.0f;
+        y += 20.0f;
     }
 }
 
