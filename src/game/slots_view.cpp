@@ -163,15 +163,14 @@ void draw_slots(SDL_Renderer* r, const SlotList& l, int view_w, int view_h, bool
              s.list_y + static_cast<float>(kSlotVisibleRows) * s.row_h - 10.0f, "v", kDim);
     }
 
-    constexpr std::array<const char*, kSlotButtons> kLabels = {"PLAY", "NEW",    "RENAME",
-                                                               "COPY", "DELETE", "BACK"};
+    // Grey until a slot is lit; a grey button is never drawn lit.
+    constexpr std::array<const char*, kSlotButtons> kLabels = {"PLAY", "RENAME", "COPY", "DELETE"};
     for (int b = 0; b < kSlotButtons; ++b) {
         const float x = s.button_x0 + static_cast<float>(b) * (s.button_w + s.button_gap);
+        const bool enabled = slot_button_enabled(l, b);
         button(r, {x, s.buttons_y, s.button_w, s.button_h}, kLabels[static_cast<std::size_t>(b)],
-               l.mode == SlotMode::Browse && b == l.button, slot_button_enabled(l, b));
+               l.mode == SlotMode::Browse && b == l.button && enabled, enabled);
     }
-    centred(r, 0.0f, w, s.buttons_y + s.button_h + 10.0f,
-            "N NEW   R RENAME   C COPY   DEL DELETE   ESC BACK", kDim);
     draw_dialog(r, l, s, caret);
 }
 

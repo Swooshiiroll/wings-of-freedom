@@ -74,19 +74,30 @@ Each row shows, as the owner chose:
 
 ```
 SAVE SLOTS                                  v0.2.0
-> My campaign      v0.2.0         2026-12-05 14:32   US 4,500  DE 1,200  UK 0
+  My campaign      v0.2.0         2026-12-05 14:32   US 4,500  DE 1,200  UK 0
   Hardcore UK      v0.1.0 older   2026-11-30 21:10   US 0      DE 0      UK 9,000
   Test             v0.2.1 NEWER   2026-12-07 10:02   US 300    DE 0      UK 0
   + NEW SLOT
+
+          [ PLAY ]  [ RENAME ]  [ COPY ]  [ DELETE ]        (grey until a slot is lit)
 ```
 
-- **Order** (proposed): last played first; the cursor starts on the slot played last.
+- **Order** (proposed): last played first. **Nothing is lit when the list opens** (owner,
+  2026-12-09), each time: the slot played last is at the top, but it has to be picked, also when
+  you come back from the campaign modes. The slot a rename or copy made, or one a failed action was
+  about, is lit afterwards; after a delete, nothing is.
+- **Buttons:** Play, Rename, Copy and Delete, **grey until a slot is lit** (Play, Rename and Copy
+  also stay grey for a slot that can't be read; + NEW SLOT isn't a save, so they're grey on it).
+  There is no New button, since the + NEW SLOT row makes a slot, and no Back button: **Esc** leaves.
 - **Choose a slot** to go on to the campaign modes, as Campaign does today.
-- **New slot:** asks for a name, offering "Campaign 1" (or the next free number), proposed; then
-  goes on with an empty slot.
+- **New slot:** the + NEW SLOT row asks for a name, offering "Campaign 1" (or the next free
+  number), proposed; then goes on with an empty slot.
 - **Rename**, **Copy** (makes "<name> (copy)", then asks for a name), **Delete** (asks first:
   "Delete My campaign? This can't be undone."). Deleting a slot deletes its backup too (proposed).
-- **Controls:** keyboard, mouse and controller, like the other menus. Names are typed with the
+- **Controls:** Up/Down pick a row (from nothing, Down lights the first slot and Up + NEW SLOT),
+  Left/Right a button, Enter presses it; the mouse lights a row when it moves over it, a double
+  click plays. **No letter shortcuts for the buttons** (N, R, C, Delete were taken away, with the
+  hint line, owner, 2026-12-09); W/A/S/D move as in the other menus. Names are typed with the
   keyboard, or with the on-screen keyboard from controller support (`controller.md`).
 - **Reset progress** on the plane screen resets the current slot.
 - **Empty list:** just + NEW SLOT.

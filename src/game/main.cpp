@@ -32,8 +32,8 @@
 //     --menu PAGE     developer tool: start with a menu page open (pause, options, display,
 //     controls), or
 //                     with --shot, hangar: the hangar; end: a run just ended (#234); slots: the
-//                     save slots with a sample list (slots-name, -older, -newer or -delete with
-//                     that dialog open)
+//                     save slots with a sample list (slots-pick has a slot lit; slots-name,
+//                     -older, -newer or -delete have that dialog open)
 //     --game-dir DIR  developer tool: the save slots and settings.txt in DIR instead of the
 //                     game directory (design/saves.md)
 //     --fits LIST     developer tool: fly with fits (all, or part=step,...: engine=2,guns=1,
@@ -212,7 +212,7 @@ struct Options {
     bool show_showcase = false; // --menu showcase (showcase-looks: its looks open): the Hangar
     bool showcase_looks = false;
     FrontPage front = FrontPage::Title;
-    std::string slot_dialog;           // --menu slots-name|slots-older|slots-newer|slots-delete
+    std::string slot_dialog; // --menu slots-pick|slots-name|slots-older|slots-newer|slots-delete
     const char* game_dir = nullptr;    // --game-dir DIR: the saves and settings there instead
     bool show_training_hangar = false; // --menu training-hangar (or training, upgrades)
     bool show_fitting = false; // --menu fitting, upgrades or shop: the fitting screen open (#262)
@@ -435,8 +435,9 @@ int parse_options(int argc, char** argv, Options& out) {
             out.slot_dialog = slots && page != "slots" ? page.substr(6) : "";
             if (!out.slot_dialog.empty() && out.slot_dialog != "name" &&
                 out.slot_dialog != "older" && out.slot_dialog != "newer" &&
-                out.slot_dialog != "delete") {
-                std::fprintf(stderr, "--menu slots-DIALOG takes name, older, newer or delete\n");
+                out.slot_dialog != "delete" && out.slot_dialog != "pick") {
+                std::fprintf(stderr,
+                             "--menu slots-WHAT takes pick, name, older, newer or delete\n");
                 return 2;
             }
             out.menu = page == "pause"      ? MenuPage::Pause
@@ -2471,7 +2472,7 @@ int main(int argc, char** argv) {
             front = inside_save ? single_menu() : Front{};
         };
         // The slot list (design/saves.md), read afresh each time it opens, with `lit` lit (else
-        // the slot played last). A shot shows the sample list.
+        // none: the buttons stay grey until a slot is picked). A shot shows the sample list.
         const auto open_slots = [&](const std::string& lit) {
             const bool can_save = game_dir && game_dir->ok();
             slot_list = shot_mode ? open_slot_list(sample_slots(), kSampleVersion)
@@ -2551,23 +2552,30 @@ int main(int argc, char** argv) {
                 redo(ok, ok ? a.to : a.name, "CAN'T COPY");
                 return;
             }
-            case SlotDo::Delete:
-                redo(game_dir->remove(a.name), "", "CAN'T DELETE");
+            case SlotDo::Delete: {
+                // Nothing is lit once it's gone; a slot that couldn't be deleted stays lit.
+                const bool ok = game_dir->remove(a.name);
+                redo(ok, ok ? "" : a.name, "CAN'T DELETE");
                 return;
+            }
             }
         };
         if (front.page == FrontPage::Slots) {
-            // --menu slots, and the dialogs over its sample list.
+            // --menu slots (no slot lit, so the buttons are grey), slots-pick (one lit) and the
+            // dialogs over its sample list.
             open_slots("");
-            if (opts.slot_dialog == "older" || opts.slot_dialog == "newer") {
-                slot_select(slot_list, opts.slot_dialog == "older" ? "Hardcore UK" : "Test");
+            const std::string& dialog = opts.slot_dialog;
+            if (dialog == "pick" || dialog == "delete") {
+                slot_select(slot_list, "My campaign");
+            } else if (dialog == "older" || dialog == "newer") {
+                slot_select(slot_list, dialog == "older" ? "Hardcore UK" : "Test");
             }
-            const int press = opts.slot_dialog == "name"     ? kSlotNew
-                              : opts.slot_dialog == "delete" ? kSlotDelete
-                              : opts.slot_dialog.empty()     ? -1
-                                                             : kSlotPlay;
-            if (press >= 0) {
-                (void)slot_press(slot_list, press);
+            if (dialog == "name") {
+                slot_begin_new(slot_list);
+            } else if (dialog == "delete") {
+                (void)slot_press(slot_list, kSlotDelete);
+            } else if (dialog == "older" || dialog == "newer") {
+                (void)slot_press(slot_list, kSlotPlay);
             }
         }
         // Base visits (design/base.md). The line step of the plane you're flying, or -1.
@@ -3000,11 +3008,11 @@ int main(int argc, char** argv) {
         };
         const auto front_do = [&](FrontAction action) {
             if (action == FrontAction::Slots) {
-                // A slot must be chosen again to play on: the one being played is lit.
-                const std::string was = slot_name;
+                // A slot must be picked again to play on: none is lit, not even the one just
+                // played (it is still first in the list).
                 slot_name.clear();
                 inside_save = false;
-                open_slots(was);
+                open_slots("");
             } else if (action == FrontAction::Escalation) {
                 open_campaign_hangar();
             } else if (action == FrontAction::Training) {
@@ -3159,12 +3167,6 @@ int main(int argc, char** argv) {
                     } else if (!e.key.repeat && key == SDL_SCANCODE_ESCAPE) {
                         slot_do(slot_input(slot_list, MenuInput::Back));
                     }
-                } else if (!e.key.repeat && slot_list.mode == SlotMode::Browse &&
-                           (key == SDL_SCANCODE_N || key == SDL_SCANCODE_R ||
-                            key == SDL_SCANCODE_C)) {
-                    slot_do(slot_press(slot_list, key == SDL_SCANCODE_N   ? kSlotNew
-                                                  : key == SDL_SCANCODE_R ? kSlotRename
-                                                                          : kSlotCopy));
                 } else if (const std::optional<MenuInput> in = menu_input_of(key);
                            in && !e.key.repeat) {
                     if (*in == MenuInput::Select) {

@@ -17,12 +17,12 @@ void keep_visible(SlotList& l) noexcept {
 }
 
 // The lit button stays if it can be pressed; otherwise Play, or Delete for a slot that can't be
-// read (all it can do), or New on "+ NEW SLOT".
+// read (all it can do). With no slot lit none can be, and Play stays marked (not drawn lit).
 void fix_button(SlotList& l) noexcept {
     if (!slot_button_enabled(l, l.button)) {
-        l.button = slot_button_enabled(l, kSlotPlay)     ? kSlotPlay
-                   : slot_button_enabled(l, kSlotDelete) ? kSlotDelete
-                                                         : kSlotNew;
+        l.button = slot_button_enabled(l, kSlotDelete) && !slot_button_enabled(l, kSlotPlay)
+                       ? kSlotDelete
+                       : kSlotPlay;
     }
 }
 
@@ -116,7 +116,7 @@ void slot_select(SlotList& l, std::string_view name) {
             break;
         }
     }
-    l.row = std::clamp(l.row, 0, slot_rows(l) - 1);
+    l.row = std::min(l.row, slot_rows(l) - 1); // -1 stays: none lit
     keep_visible(l);
     fix_button(l);
 }
@@ -142,11 +142,14 @@ bool slot_button_enabled(const SlotList& l, int button) noexcept {
         return lit != nullptr && lit->readable;
     case kSlotDelete:
         return lit != nullptr;
-    case kSlotNew:
-    case kSlotBack:
-        return true;
     default:
         return false;
+    }
+}
+
+void slot_begin_new(SlotList& l) {
+    if (l.mode == SlotMode::Browse) {
+        start_naming(l, Naming::New, next_slot_name(all_names(l)));
     }
 }
 
@@ -159,9 +162,6 @@ SlotAction slot_press(SlotList& l, int button) {
     switch (button) {
     case kSlotPlay:
         return play(l);
-    case kSlotNew:
-        start_naming(l, Naming::New, next_slot_name(all_names(l)));
-        return {};
     case kSlotRename:
         start_naming(l, Naming::Rename, lit->name);
         return {};
@@ -172,8 +172,6 @@ SlotAction slot_press(SlotList& l, int button) {
         l.mode = SlotMode::ConfirmDelete;
         l.choice = 1; // NO, so a stray Enter keeps it
         return {};
-    case kSlotBack:
-        return {SlotDo::Back, {}, {}, false};
     default:
         return {};
     }
@@ -202,30 +200,39 @@ SlotAction slot_input(SlotList& l, MenuInput in) {
         case MenuInput::Up:
         case MenuInput::Down: {
             const int rows = slot_rows(l);
-            l.row = (l.row + (in == MenuInput::Up ? -1 : 1) + rows) % rows;
+            if (l.row < 0) { // none lit: Down starts at the top, Up at "+ NEW SLOT"
+                l.row = in == MenuInput::Up ? rows - 1 : 0;
+            } else {
+                l.row = (l.row + (in == MenuInput::Up ? -1 : 1) + rows) % rows;
+            }
             keep_visible(l);
             fix_button(l);
             return {};
         }
         case MenuInput::Left:
         case MenuInput::Right: {
+            // The next button that can be pressed; none can while no slot is lit.
             const int step = in == MenuInput::Left ? -1 : 1;
             int b = l.button;
-            do {
+            for (int tried = 0; tried < kSlotButtons; ++tried) {
                 b = (b + step + kSlotButtons) % kSlotButtons;
-            } while (!slot_button_enabled(l, b));
-            l.button = b;
+                if (slot_button_enabled(l, b)) {
+                    l.button = b;
+                    break;
+                }
+            }
             return {};
         }
         case MenuInput::Select:
             if (slot_on_new(l)) {
-                return slot_press(l, kSlotNew);
+                slot_begin_new(l);
+                return {};
             }
             return slot_press(l, l.button);
         case MenuInput::Back:
             return {SlotDo::Back, {}, {}, false};
         case MenuInput::Clear:
-            return slot_press(l, kSlotDelete);
+            return {}; // no key deletes a slot: it takes the DELETE button
         }
         return {};
     case SlotMode::Naming:
@@ -283,7 +290,7 @@ SlotLayout slot_layout(int view_w, int view_h) noexcept {
     SlotLayout s;
     const auto w = static_cast<float>(view_w);
     const auto h = static_cast<float>(view_h);
-    // Centred in the view: a 270-high block of heading, rows, buttons and the hint line.
+    // Centred in the view: a 270-high block of heading, rows and buttons.
     const float top = static_cast<float>(static_cast<int>((h - 270.0f) * 0.5f));
     s.list_x = static_cast<float>(static_cast<int>((w - s.list_w) * 0.5f));
     s.list_y = top + 36.0f;
