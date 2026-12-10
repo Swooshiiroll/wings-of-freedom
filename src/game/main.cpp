@@ -1449,7 +1449,8 @@ void draw_scene(SDL_Renderer* r, const ViewXf& xf, const ViewXf& air, const Worl
     }
     if (marker && plane.outcome == Outcome::Flying) {
         const GroundSpot spot = bomb_impact(plane, tuning.rules.weapon, tuning.rules.flight);
-        draw_bomb_sight(r, on_view(xf, spot.x, spot.y, 0.0f), xf.scale_at(0.0f));
+        // Held still with your plane, so from the same view as the planes (#316).
+        draw_bomb_sight(r, on_view(air, spot.x, spot.y, 0.0f), air.scale_at(0.0f));
     }
     std::sort(fliers.begin(), fliers.end(), [](const Flier& a, const Flier& b) {
         if (a.body.z != b.body.z) {
@@ -1467,10 +1468,12 @@ void draw_scene(SDL_Renderer* r, const ViewXf& xf, const ViewXf& air, const Worl
     SDL_SetRenderDrawColor(r, 255, 244, 190, 255);
     for (const Target& t : world.targets) {
         if (t.since_hit_s < 2.0f) {
-            const SDL_FPoint s = on_view(air, t.x, t.y, t.z);
+            // A drone is drawn from the planes' view, a bullseye from the ground's.
+            const ViewXf& v = t.kind == TargetKind::Drone ? air : xf;
+            const SDL_FPoint s = on_view(v, t.x, t.y, t.z);
             const std::string n = std::to_string(t.hits);
             SDL_RenderDebugText(r, std::round(s.x) - static_cast<float>(n.size()) * 4.0f,
-                                std::round(s.y - 22.0f * air.scale_at(t.z)), n.c_str());
+                                std::round(s.y - 22.0f * v.scale_at(t.z)), n.c_str());
         }
     }
 }
