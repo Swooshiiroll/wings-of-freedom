@@ -65,8 +65,8 @@ lightest first; step numbers keep the research's order.
   adds (Q6).
 - **New (Q9): PILOT, ENGINE and FUSELAGE field plates,** 105, 215 and 160 lb by the shared rule, as every fit in
   those zones was a kit covering others too. All three are heavier than a kit that covers their zone and more
-  (the weightless D-1 kit, or the D-3 at 110 lb); they cost less to buy, one zone against two or three (summary
-  NQ3).
+  (the weightless D-1 kit, or the D-3 at 110 lb); they cost less to buy, one zone against two or three (owner,
+  NQ3: keep them).
 - No note reworded (none depended on another kit).
 - **SEALED TANKS** (TANKS), a field mod (no self-sealing cover was found for the D's tanks), 185 lb at the
   US-gallon rate.

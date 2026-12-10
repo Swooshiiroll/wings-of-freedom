@@ -27,7 +27,8 @@ The zones are the parts of the damage model (`damage.md`):
 ## What armour does
 
 - **An armoured zone takes half damage** (`upgrade.armour_share`, 0.5 (start); one value for
-  every fit, owner: "same for every fit"). On the pilot, a wound takes twice the damage to land.
+  every fit, owner: "same for every fit"; it replaces `upgrade.armour_pilot`). On the pilot, a
+  wound takes twice the damage to land.
 - **It halves** gun and cannon rounds (fighters', gunners' and the flak guns' streams) and flak
   shell and bomb bursts. **It doesn't halve** collisions or fire.
 - **Damage resistance, not HP** (owner): HP bars, stages and the damage wireframe stay as they
@@ -36,17 +37,19 @@ The zones are the parts of the damage model (`damage.md`):
 ## Fitting armour
 
 - **One fit per zone,** and every zone can be armoured at once (owner).
-- **A zone holds one fit** (owner: no doubling up). A kit that covers two zones (the Typhoon's
-  780 lb: ENGINE and PILOT) fills both, and fitting it takes off what either held. It shows in each
-  zone it covers.
+- **A zone holds one fit** (owner: no doubling up). A kit that covers two or three zones (the
+  Typhoon's 780 LB EXTRA ARMOUR: ENGINE and PILOT; the Fw 190A-3's GROUND-ATTACK ARMOUR: PILOT,
+  ENGINE and FUSELAGE) fills every zone it covers, and fitting it takes off what each of them held.
+  It shows in each zone it covers.
 - **TANKS** is a row of its own inside ARMOUR (owner): **NONE** or **SEALED TANKS**, on **every plane**,
   as a field mod where the plane never had them. Sealed tanks halve leaks (`upgrade.sealed_leak`,
   0.5, as today). Kits no longer bring sealing with them: a kit that sealed the tanks is split into
-  its armour (its zones) and SEALED (TANKS).
+  its armour (its zones) and SEALED TANKS (TANKS).
 - **The fits are the research,** regrouped by zone (Data, below): real kits first, and field
   plates for the zones a plane never had armour for. No new research.
-- **Factory armour** (the P-40E, F4F-4 and P-38F: a PILOT kit and SEALED tanks) comes fitted and
-  free, and **can be taken off** (owner) to save its weight, by fitting NONE.
+- **Factory armour** (the P-40E, F4F-4 and P-38F: a PILOT kit, PILOT and ENGINE on the F4F-4, and
+  SEALED TANKS) comes fitted and free, and **can be taken off** (owner) to save its weight, by
+  fitting NONE.
 
 ## Weight
 
@@ -59,24 +62,27 @@ on). For each **1%** of the plane's normal gross weight that armour adds (owner,
 | Top speed | **-0.3%** | `upgrade.weight_speed`, 0.3 (start) |
 | Stall speed | **+0.5%** | `upgrade.weight_stall`, 0.5 (start), as wing loading works |
 
-Taking factory armour off gives the same back. All five zones and sealed tanks come to about 8% on
-a P-40E: climb -8%, speed -2.4%, stall +4%. Each plane's gross weight is the one its ladder's
-plates were sized from.
+Taking factory armour off gives the same back. On a P-40E as it comes from the factory, plating
+the other four zones adds 455 lb, 5.5%: climb -5.5%, speed -1.65%, stall +2.75%. Measured from a
+P-40E with everything at NONE, all five zones and sealed tanks come to 694 lb, 8.4%. Each plane's
+gross weight is the one its ladder's plates were sized from.
 
 **A plane's own real kit weighs nothing when its figures were measured with it on** (owner,
 2026-12-10, Q6). This covers every plane whose real figures include the armour kit and sealing it
 now sells: the fighters of 1943-45 and any earlier one whose figures were taken with its kit
-(the Bf 109F-4 and Bf 110C, for example). Wearing its real kit, the plane matches its real
+(the Bf 109F-4, for example, or the Bf 110C's sealing). Wearing its real kit, the plane matches its real
 figures. A bigger kit that includes it costs only what it adds: the Typhoon's whole 875 lb kit
 costs 780 lb. Field plates and any other fit still cost their weight.
 
 ## Prices
 
-- **500 a zone** (`price.armour_zone`, start; owner): a two-zone kit costs the sum, 1,000.
+- **500 a zone** (`price.armour_zone`, start; owner): a kit costs the sum of its zones, 1,000 for
+  two and 1,500 for three.
 - **Sealed tanks 700** (`price.sealed_tanks`, start; owner: dearer than a zone).
 - Factory fits are free. Training fits anything free, as today.
 
-These replace the gain rule's armour price (`hangar_parts.md`, prices by gain).
+These replace the gain rule's armour price (`hangar_parts.md`, prices by gain) and today's
+`price.armour` key.
 
 ## The fitting screen
 
@@ -101,13 +107,16 @@ code (owner):
 |---|---|---|---|---|---|---|---|---|
 
 - **Step 0** of each zone is the factory fit: NONE, or the factory kit on the P-40E, F4F-4 and
-  P-38F (PILOT, and SEALED in TANKS).
-- **A two-zone kit** is listed in both zones, under the same name.
+  P-38F (PILOT, and ENGINE on the F4F-4; SEALED TANKS in TANKS).
+- **A kit covering two or three zones** is listed in each, under the same name.
 - **Weights are the fit's own:** a plate that sat on a kit loses the kit's weight, and a kit's
   sealing moves to TANKS.
-- **SEALED TANKS** weighs about **0.875 lb a US gallon** of the factory tanks (est., the F4F-4's
-  rate), or the research's own sealing figure where it printed one in pounds (Q7: never per
-  Imperial gallon).
+- **Field plates** weigh a share of the plane's normal gross weight, rounded to 5 lb (est.; the
+  shared rule of the research): PILOT 1%, ENGINE 2% (each engine of a twin), WINGS 1.5%, TAIL
+  0.5%, FUSELAGE 1.5%.
+- **SEALED TANKS** weighs about **0.875 lb a US gallon** of the tanks it seals (est., the F4F-4's
+  rate; on some Spitfires and the Hurricane I, only one tank), or the research's own sealing
+  figure where it printed one in pounds (Q7: never per Imperial gallon).
 - **Notes** keep their history. Those that said a plate was "added to the factory armour" are
   reworded, as each fit now stands alone.
 - **The plane's gross weight** heads the table.
@@ -126,7 +135,7 @@ code (owner):
 ## Enemies
 
 Enemies still fly their factory fits here (`hangar_parts.md`, Enemies), so the enemy P-40E, F4F-4
-and P-38F keep their PILOT kit and sealed tanks. **Enemy fits that grow with the waves** get their
+and P-38F keep their factory kit and sealed tanks. **Enemy fits that grow with the waves** get their
 own issue and design rounds after this one (owner, 2026-12-10), using these zones.
 
 ## Not in this
@@ -144,14 +153,19 @@ own issue and design rounds after this one (owner, 2026-12-10), using these zone
    aren't the engine's.
 3. **The code,** one pull request: the zones in the damage model, the fitting screen's zone list,
    TANKS, weight costs, prices, progress format 3 and the conversion, tuning keys
-   (`kTuningFormat` bumped).
+   (`kTuningFormat` bumped: `upgrade.armour_pilot` becomes `upgrade.armour_share`, `price.armour`
+   becomes `price.armour_zone`, and `price.sealed_tanks` and `upgrade.weight_*` are new).
+   The armour fits' names, notes and weights are generated from the ladders' Armour-by-zone
+   tables, as `tools/fit-data/gen.pl` does for the other researched parts; `factory_fits.md`
+   section 3's armour rows are then retired.
 
 ## Acceptance
 
 - **Tests:**
   - each zone halves rounds and bursts on it, and only on it; collisions and fire are unchanged;
   - a pilot's wound takes twice the damage when the pilot is armoured;
-  - one fit per zone; a two-zone kit takes both zones' places and takes off what they held;
+  - one fit per zone; a kit covering two or three zones takes each one's place and takes off what
+    each held;
   - sealed tanks halve leaks on any plane;
   - weight costs climb, speed and stall by the tuning values, and taking factory armour off gives
     them back;

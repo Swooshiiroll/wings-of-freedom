@@ -59,12 +59,12 @@ research's order.
 
 - **ARMOUR 1 split** (owner, Q8): its 175 lb was 143 lb of armour and 32 lb of lower-tank sealing. The armour is
   a two-zone kit, step 1 of PILOT and ENGINE, 143 lb; the sealing is SEALED TANKS, 40 lb per US gallon (Q7; the
-  ladder's 32 lb was per Imperial gallon), now a real fit (R) for the lower tank, where the first pass had a 90 lb
+  ladder's 32 lb was per Imperial gallon), now a real fit (R) for the lower tank, where the approval page's first version had a 90 lb
   field mod for both tanks. Its note didn't mention the sealing, so it is unchanged; the TANKS note is new.
 - **ARMOUR 1 costs only the Vc's additions,** 25 lb (est., from the ladder's own breakdown), and the lower
   tank's sealing nothing (Q6; a judgment call, above).
 - **Step numbers keep the research's order:** in ENGINE, ARMOUR 1 (the kit) is step 1 and ARMOUR 2 (the plate)
-  step 2; the first pass had numbered them by weight.
+  step 2; the approval page's first version had numbered them by weight.
 - **New (Q9): a PILOT field plate,** 65 lb by the shared rule, as the kit was the zone's only fit and also covers
   ENGINE. It is heavier than the 25 lb the kit costs; it costs less to buy, one zone against two (armour.md, NQ3).
 - ARMOUR 2 to 5 become step 1 or 2 of ENGINE, WINGS, TAIL and FUSELAGE, unchanged.

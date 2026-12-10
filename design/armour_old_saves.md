@@ -60,7 +60,7 @@ kit's name changed under Q2, the mapping follows the fit, not the name.
 1. **The flag decides, not the ladder.** Today's Bf 109F-4, Fw 190A-3, Bf 110C and Hurricane IIc steps have no
    `sealed` flag, although the ladder's kit for each carried sealing (the F-4's ARMOUR 2, the A-3's ARMOUR 2,
    the 110C's ARMOUR 1, the IIc's ARMOUR 5 through ARMOUR 1). armour.md says a step that sealed the tanks gives
-   SEALED TANKS, so these don't. (On the F-4, 110C and IIc the SEALED TANKS fit would now weigh nothing, Q6.)
+   SEALED TANKS, so these don't. (On the F-4, A-3, 110C and IIc the SEALED TANKS fit would now weigh nothing, Q6.)
 2. **P-40B, a judgment call.** Today's step is named for the sealed tanks, but it also armours the pilot
    (`armoured()` is true for any armour step), and the ladder made it the whole P-40C kit: its plates and the
    sealing. Both halves carry over: PILOT ARMOUR PLATES and SEALED TANKS. The alternative is SEALED TANKS alone.

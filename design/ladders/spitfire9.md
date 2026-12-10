@@ -62,7 +62,7 @@ lightest first; step numbers keep the research's order.
   game already has it since #247. The kit is a two-zone kit, step 1 of PILOT and ENGINE.
 - **The kit split** (owner, Q8): its 175 lb was 143 lb of armour and 32 lb of lower-tank sealing. The armour stays
   in PILOT and ENGINE, 143 lb; the sealing is SEALED TANKS, 40 lb per US gallon (Q7; the ladder's 32 lb was per
-  Imperial gallon), now a real fit (R) for the lower tank, where the first pass had a 90 lb field mod for both
+  Imperial gallon), now a real fit (R) for the lower tank, where the approval page's first version had a 90 lb field mod for both
   tanks. **Both weigh nothing** (owner, Q6), their weights kept for the record.
 - **The kit's note** is the game's (owner-reworded 2026-12-07); it didn't mention the sealing, so it is
   unchanged. The TANKS note is new.

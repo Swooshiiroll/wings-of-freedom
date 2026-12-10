@@ -58,11 +58,11 @@ first, then lightest first; step numbers keep the research's order.
   No kit sealed the tanks, so no weight moves and no note is reworded.
 - **New (Q9): PILOT and ENGINE field plates,** 60 and 120 lb by the shared rule, as the 73 lb kit was the only fit
   in either zone and covers both. The ENGINE plate is the one the ladder dropped as no gain (Not included): it is
-  still heavier than the kit, which also covers the pilot, and costs less to buy, one zone against two (summary
-  NQ3). The PILOT plate is lighter than the kit. Both notes are new, in the house style.
+  still heavier than the kit, which also covers the pilot, and costs less to buy, one zone against two (owner,
+  NQ3: keep them). The PILOT plate is lighter than the kit. Both notes are new, in the house style.
 - **SEALED TANKS** (TANKS), a real 1940 fit (owner, NQ4): the lower tank's Linatex cover (spitfire1 [1]), 40 lb
   at the US-gallon rate on its 37 gal, like the Spitfire Vb's and IX's. The ladder hadn't counted it as sealed;
-  the first pass made it a 90 lb field mod for both tanks. It costs its weight, since the Spitfire I's figures
+  the approval page's first version made it a 90 lb field mod for both tanks. It costs its weight, since the Spitfire I's figures
   (N3171) are taken without it.
 - **Revised 2026-12-10:** the two plates (Q9), the TANKS fit named SEALED TANKS (Q2), the real lower-tank cover
   (NQ4). Q6 doesn't apply.
