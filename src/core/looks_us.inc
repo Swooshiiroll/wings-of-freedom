@@ -1649,19 +1649,19 @@ std::optional<LookInfo> look_info_us(PlaneId id, Look look) {
     case PlaneId::P12E:
         return pick({"6TH PURSUIT SQN", 1934}, {"NAVY F4B-4, VF-3B", 1934});
     case PlaneId::P26A:
-        return pick({"34TH ATTACK SQN", 1935}, {"AIR CORPS BLUE/YELLOW 1934", 1934});
+        return pick({"34TH ATTACK SQN", 1935}, {"AIR CORPS BLUE/YELLOW", 1934});
     case PlaneId::P36A:
-        return pick({"20TH PG COMMANDER", 1938}, {"PEARL HARBOR 1941", 1941});
+        return pick({"20TH PG COMMANDER", 1938}, {"PEARL HARBOR", 1941});
     case PlaneId::P40B:
         return pick({"FLYING TIGERS", 1942}, {"WHITE BANDS, LIFTED OLIVE DRAB", 1941});
     case PlaneId::P40E:
         return pick({"ALEUTIAN TIGERS", 1942}, {"NO. 112 SQN KITTYHAWK", 1942});
     case PlaneId::F4F4:
-        return pick({"1943 TRI-COLOUR", 1943}, {"PRE-WAR YELLOW WINGS, VF-4", 1940});
+        return pick({"TRI-COLOUR", 1943}, {"PRE-WAR YELLOW WINGS, VF-4", 1940});
     case PlaneId::P38F:
         return pick({"MARGE, R.I. BONG", 1944}, {"F-5A PHOTO LIGHTNING", 1943});
     case PlaneId::P47D:
-        return pick({"348TH FG, NEW GUINEA", 1943}, {"1943 ETO WHITE BANDS", 1943});
+        return pick({"348TH FG, NEW GUINEA", 1943}, {"ETO WHITE BANDS", 1943});
     case PlaneId::F6F3:
         return pick({"FAA HELLCAT I, 800 SQN", 1944}, {"GLOSSY SEA BLUE", 1945});
     case PlaneId::P51B:
@@ -1669,7 +1669,7 @@ std::optional<LookInfo> look_info_us(PlaneId id, Look look) {
     case PlaneId::F4U1D:
         return pick({"VMF-312 CHECKERBOARDS", 1945}, {"WHITE BANDS ON TRI-COLOUR", 1944});
     case PlaneId::P51D:
-        return pick({"JUNE 1944 STRIPES", 1944}, {"RED TAILS", 1944});
+        return pick({"INVASION STRIPES", 1944}, {"RED TAILS", 1944});
     default:
         return std::nullopt;
     }

@@ -71,18 +71,18 @@ is 1.154 u).
 
 | Rank | Plane | Ace | Tour Complete |
 |---|---|---|---|
-| 1 | Fury I | NO. 1 SQN FLIGHT COMMANDER (1933) | MUNICH 1938 (1938) |
-| 2 | Gauntlet II | NO. 17 SQN BLACK DECKING (1936) | MUNICH 1938 (1938) |
-| 3 | Gladiator I | NO. 72 SQN K6130 (1937) | MUNICH 1938 (1938) |
+| 1 | Fury I | NO. 1 SQN FLIGHT COMMANDER (1933) | MUNICH (1938) |
+| 2 | Gauntlet II | NO. 17 SQN BLACK DECKING (1936) | MUNICH (1938) |
+| 3 | Gladiator I | NO. 72 SQN K6130 (1937) | MUNICH (1938) |
 | 4 | Hurricane I | DESERT, NO. 3 SQN RAAF (1941) | NO. 87 SQN NIGHT FIGHTER (1940) |
-| 5 | Spitfire I | SKY BAND, WINTER 1940 (1940) | BLACK-AND-WHITE UNDERSIDES (1940) |
+| 5 | Spitfire I | SKY BAND, WINTER (1940) | BLACK-AND-WHITE UNDERSIDES (1940) |
 | 6 | Beaufighter IF | NIGHT FIGHTER (1940) | COASTAL COMMAND T4800 (1942) |
-| 7 | Hurricane IIc | BURMA 1945 SEAC BANDS (1945) | NO. 87 SQN NIGHT INTRUDER (1942) |
-| 8 | Spitfire Vb | WESTERN DESERT 1942 (1942) | D-DAY 1944 STRIPES (1944) |
-| 9 | Typhoon Ib | 1943 MARKS (1943) | JUNE 1944 STRIPES (1944) |
-| 10 | Spitfire IX | NO. 92 SQN TUNISIA 1943 (1943) | JUNE 1944 STRIPES (1944) |
-| 11 | Mosquito FB.VI | COASTAL STRIKE WING (1944) | JUNE 1944 STRIPES (1944) |
-| 12 | Tempest V | TT.5 TARGET TUG (1948) | JUNE-AUG 1944 STRIPES (1944) |
+| 7 | Hurricane IIc | BURMA SEAC BANDS (1945) | NO. 87 SQN NIGHT INTRUDER (1942) |
+| 8 | Spitfire Vb | WESTERN DESERT (1942) | D-DAY STRIPES (1944) |
+| 9 | Typhoon Ib | RECOGNITION MARKS (1943) | INVASION STRIPES (1944) |
+| 10 | Spitfire IX | NO. 92 SQN TUNISIA (1943) | INVASION STRIPES (1944) |
+| 11 | Mosquito FB.VI | COASTAL STRIKE WING (1944) | INVASION STRIPES (1944) |
+| 12 | Tempest V | TT.5 TARGET TUG (1948) | INVASION STRIPES, YELLOW EDGES (1944) |
 
 ### Fury I
 
@@ -96,7 +96,7 @@ is 1.154 u).
     blue from the hinge (the yellow fin ahead of them).
   - Sources: Air of Authority's No. 1 Squadron profile ("upper fuselage, fin and wheel hubs painted
     yellow to indicate flight commander"); iModeler (the flight colours).
-- **Tour Complete: MUNICH 1938, 1938** (b, the owner's earlier pick kept). The silver painted in
+- **Tour Complete: MUNICH, 1938** (b, the owner's earlier pick kept). The silver painted in
   Munich's blocky bands of Dark Earth and Dark Green, 3.2 u wide, slanting across the plane and
   swapping at the middle line; the wings' lower 0.3 black to port and white to starboard. The
   struts stay silver-grey (as the approved picture).
@@ -116,7 +116,7 @@ is 1.154 u).
     24 in on the fuselage (over the decking); no rudder marks.
   - Source: Air of Authority, No. 17 Squadron markings, "Gauntlet II of No 17 Squadron (pre 1938
     markings)".
-- **Tour Complete: MUNICH 1938, 1938** (b), as the Fury's, the nose panels and cowling in the
+- **Tour Complete: MUNICH, 1938** (b), as the Fury's, the nose panels and cowling in the
   bands, the bronze collector ring kept.
   - Spinner (the hub): bare metal (Air of Authority's camouflaged No. 17 Squadron Gauntlet II).
   - Insignia: the 1938 set, dull: Type B 44 in on the upper wing, 24 in on the fuselage; nothing
@@ -134,7 +134,7 @@ is 1.154 u).
   - Insignia: as plain, the 1937-38 set, bright: Type A 44 in on the upper wing and under the lower,
     24 in on the fuselage (over the bar, which ran past it).
   - Sources: Rick Kent's profile of K6130 (gladiator1.md [12][15]).
-- **Tour Complete: MUNICH 1938, 1938** (b), as the Fury's, as approved: on the plain look as it was
+- **Tour Complete: MUNICH, 1938** (b), as the Fury's, as approved: on the plain look as it was
   built then, so its struts, cabane and legs are dark {44, 44, 42} and its cowling is in the bands
   (the plain look has had silver-grey struts and a natural metal cowling since #294).
   - Spinner: bare metal (est.).
@@ -164,7 +164,7 @@ is 1.154 u).
 
 ### Spitfire I
 
-- **Ace: SKY BAND, WINTER 1940, 1940** (N1): the 18 in Sky band round the rear fuselage, y
+- **Ace: SKY BAND, WINTER, 1940** (N1): the 18 in Sky band round the rear fuselage, y
   -6.69..-7.84; the port wing's underside Night (27 November 1940).
   - Spinner: Sky {187, 201, 165}, ordered with the band.
   - Insignia: Type B 56 in on the upper wings, A1 35 in on the fuselage, the 1940 fin flash; under
@@ -198,7 +198,7 @@ is 1.154 u).
 
 ### Hurricane IIc
 
-- **Ace: BURMA 1945 SEAC BANDS, 1945** (se): the Far East's Dark Earth (in Ocean Grey's place) and
+- **Ace: BURMA SEAC BANDS, 1945** (se): the Far East's Dark Earth (in Ocean Grey's place) and
   Dark Green over Medium Sea Grey, with ACSEA's white bands of 1 February 1945: 28 in round each
   wing (x 6.9..8.7), 18 in round each tailplane (x 1.6..2.75) and across the fin (z 1.3..2.45),
   full chord, top and bottom (places est.).
@@ -220,14 +220,14 @@ is 1.154 u).
 
 ### Spitfire Vb
 
-- **Ace: WESTERN DESERT 1942, 1942** (ds): the Desert Scheme (AMO A.664/42), Middle Stone (Dark
+- **Ace: WESTERN DESERT, 1942** (ds): the Desert Scheme (AMO A.664/42), Middle Stone (Dark
   Green's place) and Dark Earth (Ocean Grey's) over Azure Blue {96, 136, 180} (est.); the Desert Air
   Force's Vbs of Nos. 92, 145 and 601 Squadrons.
   - Spinner: Middle Stone (the order's).
   - Insignia: the July 1942 set, dull: Type B 56 in on the upper wings, C 32 in under them, C1 36 in
     on the fuselage, the 1942 fin flash (24 x 24 in), at the plain set's places.
   - Sources: Encyclopaedia Romana, HL887 (A.664/42).
-- **Tour Complete: D-DAY 1944 STRIPES, 1944** (dd): five 18 in invasion stripes, white, black,
+- **Tour Complete: D-DAY STRIPES, 1944** (dd): five 18 in invasion stripes, white, black,
   white, black, white, round the rear fuselage (y -1.98 back to -7.75) and round each wing (x
   1.45..7.22, est.: 6 in inboard of the roundels), on the Day Fighter Scheme.
   - Spinner: Sky (AP 2656A).
@@ -237,7 +237,7 @@ is 1.154 u).
 
 ### Typhoon Ib
 
-- **Ace: 1943 MARKS, 1943** (m43), February 1943 to D-Day: the 18 in Sky band (y -6.2..-7.35); a
+- **Ace: RECOGNITION MARKS, 1943** (m43), February 1943 to D-Day: the 18 in Sky band (y -6.2..-7.35); a
   yellow {224, 176, 48} stripe over each inner cannon (x 5.82..6.98, 18 in); yellow outer leading
   edges (x 8.6..14.5, 0.3 u deep); under the wings four 12 in black stripes 24 in apart from the
   root, white between.
@@ -246,7 +246,7 @@ is 1.154 u).
     1942 flash.
   - Source: Bob Pearson, "Painting Up a Storm" (DN317, March 1943: "paint the rear of the spinner in
     black, leaving the front in Sky"); typhoon1b.md, look (b).
-- **Tour Complete: JUNE 1944 STRIPES, 1944** (ns): five 18 in stripes round the rear fuselage (y
+- **Tour Complete: INVASION STRIPES, 1944** (ns): five 18 in stripes round the rear fuselage (y
   -0.45 back to -6.22) and round each wing from x 2.85 out (est.), the Sky band behind them. The
   model keeps its car doors.
   - Spinner: Sky (est. for June 1944).
@@ -255,12 +255,12 @@ is 1.154 u).
 
 ### Spitfire IX
 
-- **Ace: NO. 92 SQN TUNISIA 1943, 1943** (ds): the Desert Scheme, as the Vb's: EN152 'QJ-3' of No.
+- **Ace: NO. 92 SQN TUNISIA, 1943** (ds): the Desert Scheme, as the Vb's: EN152 'QJ-3' of No.
   92 Squadron at Bou Goubrine, spring 1943.
   - Spinner: black {30, 30, 30} (est.: "almost certainly" black or Night).
   - Insignia: as plain, the July 1942 set ("the standard C1-type RAF roundel ... and fin flash").
   - Source: aerialcombat.co.uk, desert camouflage Spitfire EN152.
-- **Tour Complete: JUNE 1944 STRIPES, 1944** (ns): five 18 in stripes round the rear fuselage (y
+- **Tour Complete: INVASION STRIPES, 1944** (ns): five 18 in stripes round the rear fuselage (y
   -2.41 back to -8.18) and round each wing (x 1.45..7.22, est.).
   - Spinner: Sky (AP 2656A).
   - Insignia: as plain.
@@ -275,7 +275,7 @@ is 1.154 u).
     1942 flash.
   - Source: worldwarphotos.info, RS625 ("By September 1944, the invasion stripes were limited to the
     fuselage").
-- **Tour Complete: JUNE 1944 STRIPES, 1944** (ns): five 24 in bands round the fuselage and round
+- **Tour Complete: INVASION STRIPES, 1944** (ns): five 24 in bands round the fuselage and round
   each wing, top and bottom (x 8.90..16.59, 24 in outboard of the nacelles), as No. 613 Squadron's
   NS898 at Lasham.
   - Spinners: Ocean Grey (est., the plain look's).
@@ -294,7 +294,7 @@ is 1.154 u).
   - Sources: The Hawker Tempest Page, Colours and markings ("finished in Aluminium", "the elevators
     and ailerons Yellow"; Type D from May 1947); Wikipedia, Hawker Tempest (a TT Mk V photographed
     in 1948); AP 2656A Table I (target tugs' underwing roundels).
-- **Tour Complete: JUNE-AUG 1944 STRIPES, 1944** (jn), the Newchurch Wing: the 18 in Sky band (y
+- **Tour Complete: INVASION STRIPES, YELLOW EDGES, 1944** (jn), the Newchurch Wing: the 18 in Sky band (y
   -6.42..-7.57); five 18 in stripes round the rear fuselage ahead of it and round each wing (x
   2.85..8.62, "6 inches inboard of the upper wing roundels"); the yellow outer leading edges (x
   7.2..15.6, 0.3 u deep) over the stripes.
@@ -344,3 +344,5 @@ is 1.154 u).
 2. **The TT.5's other yellow:** The Hawker Tempest Page also gives yellow stripes on the upper wings
    and round the rear fuselage, and a black fin underside, which the approved picture doesn't show.
    Left as approved.
+
+Names (owner, 2026-12-10): no years in any look's name (the Hangar shows the year beside it); the P-38F's Ace is MARGE, R.I. BONG; the Bf 109E-3's Tour Complete is FRANZISKETS DESERT. Where a name was only a year and a word, it says what the marks are: the Typhoon's 1943 marks are RECOGNITION MARKS, the June 1944 stripes INVASION STRIPES (the Tempest's INVASION STRIPES, YELLOW EDGES).

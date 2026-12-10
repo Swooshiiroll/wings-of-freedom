@@ -149,7 +149,7 @@ TEST_CASE("DE looks: the names and years, in the owner's words (final-290.md)") 
         {PlaneId::Ar65E, "YELLOW COWL AND RUDDER", 1940, "GLIDER TUG", 1942},
         {PlaneId::He51B, "YELLOW COWL AND RUDDER", 1940, "LEGION CONDOR", 1937},
         {PlaneId::Bf109B, "2.J/88 SPAIN", 1937, "LEGION CONDOR", 1937},
-        {PlaneId::Bf109E3, "YELLOW NOSE AND WINGTIPS", 1940, "FRANZISKETS E-7 TROP", 1941},
+        {PlaneId::Bf109E3, "YELLOW NOSE AND WINGTIPS", 1940, "FRANZISKETS DESERT", 1941},
         {PlaneId::Bf110C, "9./ZG 26 SICILY", 1941, "NIGHT FIGHTER", 1940},
         {PlaneId::Bf109F4, "YELLOW MOTOR-NOSE", 1941, "KATHS WINTER F-4", 1941},
         {PlaneId::Fw190A3, "YELLOW COWLING", 1942, "JG 54 WINTER WHITE", 1942},

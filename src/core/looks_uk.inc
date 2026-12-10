@@ -1013,30 +1013,30 @@ struct Names {
 std::optional<Names> names_of(PlaneId id) {
     switch (id) {
     case PlaneId::Fury1:
-        return Names{{"NO. 1 SQN FLIGHT COMMANDER", 1933}, {"MUNICH 1938", 1938}};
+        return Names{{"NO. 1 SQN FLIGHT COMMANDER", 1933}, {"MUNICH", 1938}};
     case PlaneId::Gauntlet2:
-        return Names{{"NO. 17 SQN BLACK DECKING", 1936}, {"MUNICH 1938", 1938}};
+        return Names{{"NO. 17 SQN BLACK DECKING", 1936}, {"MUNICH", 1938}};
     case PlaneId::Gladiator1:
-        return Names{{"NO. 72 SQN K6130", 1937}, {"MUNICH 1938", 1938}};
+        return Names{{"NO. 72 SQN K6130", 1937}, {"MUNICH", 1938}};
     case PlaneId::Hurricane1:
         return Names{{"DESERT, NO. 3 SQN RAAF", 1941}, {"NO. 87 SQN NIGHT FIGHTER", 1940}};
     case PlaneId::Spitfire1:
-        return Names{{"SKY BAND, WINTER 1940", 1940}, {"BLACK-AND-WHITE UNDERSIDES", 1940}};
+        return Names{{"SKY BAND, WINTER", 1940}, {"BLACK-AND-WHITE UNDERSIDES", 1940}};
     case PlaneId::Beaufighter1:
         return Names{{"NIGHT FIGHTER", 1940}, {"COASTAL COMMAND T4800", 1942}};
     case PlaneId::Hurricane2c:
-        return Names{{"BURMA 1945 SEAC BANDS", 1945}, {"NO. 87 SQN NIGHT INTRUDER", 1942}};
+        return Names{{"BURMA SEAC BANDS", 1945}, {"NO. 87 SQN NIGHT INTRUDER", 1942}};
     case PlaneId::Spitfire5b:
-        return Names{{"WESTERN DESERT 1942", 1942}, {"D-DAY 1944 STRIPES", 1944}};
+        return Names{{"WESTERN DESERT", 1942}, {"D-DAY STRIPES", 1944}};
     case PlaneId::Typhoon1b:
-        return Names{{"1943 MARKS", 1943}, {"JUNE 1944 STRIPES", 1944}};
+        return Names{{"RECOGNITION MARKS", 1943}, {"INVASION STRIPES", 1944}};
     case PlaneId::Spitfire9:
-        return Names{{"NO. 92 SQN TUNISIA 1943", 1943}, {"JUNE 1944 STRIPES", 1944}};
+        return Names{{"NO. 92 SQN TUNISIA", 1943}, {"INVASION STRIPES", 1944}};
     case PlaneId::Mosquito6:
-        return Names{{"COASTAL STRIKE WING", 1944}, {"JUNE 1944 STRIPES", 1944}};
+        return Names{{"COASTAL STRIKE WING", 1944}, {"INVASION STRIPES", 1944}};
     case PlaneId::Tempest5:
         // The TT.5 conversions flew 1948-55 (The Hawker Tempest Page; uk-redo-b's question 6).
-        return Names{{"TT.5 TARGET TUG", 1948}, {"JUNE-AUG 1944 STRIPES", 1944}};
+        return Names{{"TT.5 TARGET TUG", 1948}, {"INVASION STRIPES, YELLOW EDGES", 1944}};
     default:
         return std::nullopt;
     }

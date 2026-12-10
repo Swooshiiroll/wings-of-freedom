@@ -50,7 +50,7 @@ Places are in u, the model's frame (x to the right wingtip, y forward, z up; 1.3
 | 1 | Ar 65E | (a) YELLOW COWL AND RUDDER | 1940 | N1 GLIDER TUG | 1942 |
 | 2 | He 51B | (a) YELLOW COWL AND RUDDER | 1940 | (b2) LEGION CONDOR | 1937 |
 | 3 | Bf 109B | N1 2.J/88 SPAIN | 1937 | (b2) LEGION CONDOR | 1937 |
-| 4 | Bf 109E-3 | (c) YELLOW NOSE AND WINGTIPS | 1940 | N2 FRANZISKETS E-7 TROP | 1941 |
+| 4 | Bf 109E-3 | (c) YELLOW NOSE AND WINGTIPS | 1940 | N2 FRANZISKETS DESERT | 1941 |
 | 5 | Bf 110C | N4 9./ZG 26 SICILY | 1941 | N3 NIGHT FIGHTER | 1940 |
 | 6 | Bf 109F-4 | (d) YELLOW MOTOR-NOSE | 1941 | N2 KATHS WINTER F-4 | 1941 |
 | 7 | Fw 190A-3 | (c) YELLOW COWLING | 1942 | N2 JG 54 WINTER WHITE | 1942 |
@@ -113,7 +113,7 @@ Places are in u, the model's frame (x to the right wingtip, y forward, z up; 1.3
   round from the firewall (y 6.42) to the spinner (10.02), the oil cooler too; the rudder (behind
   y -9.27) and its horn balance; the wingtips, top and bottom (every wing block from x 11.5 out).
   Spinner RLM 70 (est.). Insignia: as plain (T3).
-- **Tour Complete N2 FRANZISKETS E-7 TROP, 1941:** Franzisket's E-7 trop, Stab I./JG 27, Libya,
+- **Tour Complete N2 FRANZISKETS DESERT, 1941:** Franzisket's E-7 trop, Stab I./JG 27, Libya,
   June 1941, painted on the E-3's airframe (the E-7's filter and canopy don't change; paint only):
   RLM 79 sand above (the splinter's 71) mottled with RLM 80 olive (the splinter's 02, est.); RLM 78
   underneath and up the sides (65 and the mottle); the cowling yellow all round, the rudder and horn
@@ -233,3 +233,5 @@ with these changes, none of which shows at the game's sizes:
 - **The insignia** are built with `core/insignia`'s marks at the approved pictures' places; the
   Legion Condor's rudder saltire is cut to the rudder (measured on the model behind the hinge), as
   the pictures' draft cut it.
+
+Names (owner, 2026-12-10): no years in any look's name (the Hangar shows the year beside it); the P-38F's Ace is MARGE, R.I. BONG; the Bf 109E-3's Tour Complete is FRANZISKETS DESERT. Where a name was only a year and a word, it says what the marks are: the Typhoon's 1943 marks are RECOGNITION MARKS, the June 1944 stripes INVASION STRIPES (the Tempest's INVASION STRIPES, YELLOW EDGES).

@@ -28,17 +28,17 @@ approved each look's spinner and insignia in the #294 pictures.
 | Rank | Plane | Ace | Tour Complete |
 |---|---|---|---|
 | 1 | P-12E | 6TH PURSUIT SQN (1934) | NAVY F4B-4, VF-3B (1934) |
-| 2 | P-26A | 34TH ATTACK SQN (1935) | AIR CORPS BLUE/YELLOW 1934 (1934) |
-| 3 | P-36A | 20TH PG COMMANDER (1938) | PEARL HARBOR 1941 (1941) |
+| 2 | P-26A | 34TH ATTACK SQN (1935) | AIR CORPS BLUE/YELLOW (1934) |
+| 3 | P-36A | 20TH PG COMMANDER (1938) | PEARL HARBOR (1941) |
 | 4 | P-40B | FLYING TIGERS (1942) | WHITE BANDS, LIFTED OLIVE DRAB (1941) |
 | 5 | P-40E | ALEUTIAN TIGERS (1942) | NO. 112 SQN KITTYHAWK (1942) |
-| 6 | F4F-4 | 1943 TRI-COLOUR (1943) | PRE-WAR YELLOW WINGS, VF-4 (1940) |
+| 6 | F4F-4 | TRI-COLOUR (1943) | PRE-WAR YELLOW WINGS, VF-4 (1940) |
 | 7 | P-38F | MARGE, R.I. BONG (1944) | F-5A PHOTO LIGHTNING (1943) |
-| 8 | P-47D | 348TH FG, NEW GUINEA (1943) | 1943 ETO WHITE BANDS (1943) |
+| 8 | P-47D | 348TH FG, NEW GUINEA (1943) | ETO WHITE BANDS (1943) |
 | 9 | F6F-3 | FAA HELLCAT I, 800 SQN (1944) | GLOSSY SEA BLUE (1945) |
 | 10 | P-51B | RED TAILS P-51C (1944) | 4TH FG NATURAL METAL (1944) |
 | 11 | F4U-1D | VMF-312 CHECKERBOARDS (1945) | WHITE BANDS ON TRI-COLOUR (1944) |
-| 12 | P-51D | JUNE 1944 STRIPES (1944) | RED TAILS (1944) |
+| 12 | P-51D | INVASION STRIPES (1944) | RED TAILS (1944) |
 
 ## Colours
 
@@ -106,7 +106,7 @@ section leader's (look N2).
 - **Sources:** `design/planes/p26a.md` [5][11][12]; airhistory.net, 34th Attack Squadron, March
   Field; iModeler, Peashooters of the 17th Pursuit Group (summer 1935; from a search summary).
 
-**Tour Complete: AIR CORPS BLUE/YELLOW 1934 (1934).** The Air Corps standard approved in February
+**Tour Complete: AIR CORPS BLUE/YELLOW (1934).** The Air Corps standard approved in February
 1934 (look N1).
 - **Paint:** fuselage, Townend ring and wheel pants blue {44, 82, 148} (est.); the wings and tail
   chrome yellow.
@@ -127,7 +127,7 @@ section leader's (look N2).
 - **Sources:** HyperScale, Yellow Wings 32-016 ("red, yellow and blue squadron command bands");
   `design/planes/p36a.md` [11].
 
-**Tour Complete: PEARL HARBOR 1941 (1941).** Wheeler Field, 7 December 1941 (look N2).
+**Tour Complete: PEARL HARBOR (1941).** Wheeler Field, 7 December 1941 (look N2).
 - **Paint:** the Army's 1941 camouflage: olive drab above, neutral grey underneath (bellies under
   the fuselage, the cowling's lower chamfer, plates under the wings and tailplanes, the wheel
   bulges); no marks.
@@ -190,7 +190,7 @@ lifted (look c, kept as a look by the owner).
 
 ## F4F-4
 
-**Ace: 1943 TRI-COLOUR (1943).** The Navy's three-tone scheme from 1 February 1943, F4F-4 / FM-1
+**Ace: TRI-COLOUR (1943).** The Navy's three-tone scheme from 1 February 1943, F4F-4 / FM-1
 (look N2).
 - **Paint:** Sea Blue on the tops of the wings and tailplanes and over the fuselage's top (above
   z 1.6); Intermediate Blue on the fuselage's sides and the fin; Insignia White underneath.
@@ -240,7 +240,7 @@ N3).
 - **Insignia:** as plain (type F).
 - **Sources:** IPMS Stockholm, William Dunham's Thunderbolts; Wikipedia, Neel E. Kearby.
 
-**Tour Complete: 1943 ETO WHITE BANDS (1943).** VIII Fighter Command's ID bands of 1943 (look a).
+**Tour Complete: ETO WHITE BANDS (1943).** VIII Fighter Command's ID bands of 1943 (look a).
 - **Paint:** white: the 24 in nose band (y 10.69 to the cowl's front, round the cowl and its chin),
   the fin band (z 2.61-3.81), the tailplane bands (x 3.44-4.64).
 - **Spinner:** olive drab (est.).
@@ -312,7 +312,7 @@ kept as a look by the owner).
 
 ## P-51D
 
-**Ace: JUNE 1944 STRIPES (1944).** The invasion stripes of June 1944 (look b2).
+**Ace: INVASION STRIPES (1944).** The invasion stripes of June 1944 (look b2).
 - **Paint:** five 18 in stripes, white, black {32, 32, 32}, white, black, white, round the rear
   fuselage and the scoop from y -1.80 back, and round each wing from x 2.30 (est.), top and under.
 - **Spinner:** natural metal (est.).
@@ -341,3 +341,5 @@ block). The differences:
 - **The insignia are laid by `core/insignia`** (#294), not the pictures' draft layer, and baked by
   the current baker (thin blocks kept, #300): edges differ by a pixel here and there, on the plain
   looks as on these.
+
+Names (owner, 2026-12-10): no years in any look's name (the Hangar shows the year beside it); the P-38F's Ace is MARGE, R.I. BONG; the Bf 109E-3's Tour Complete is FRANZISKETS DESERT. Where a name was only a year and a word, it says what the marks are: the Typhoon's 1943 marks are RECOGNITION MARKS, the June 1944 stripes INVASION STRIPES (the Tempest's INVASION STRIPES, YELLOW EDGES).
