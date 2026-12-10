@@ -17,11 +17,6 @@ namespace {
 
 constexpr float kDegToRad = std::numbers::pi_v<float> / 180.0f;
 constexpr int kMaxBombSteps = 60 * 60; // the bomb marker gives up after a minute of falling
-// A tracer leaves the gun the sprite shows and slides onto its round's own path (owner,
-// 2026-12-09, #304): its drawn lift keeps this share each tick, so 5% is left after
-// kTracerSlideS and the streak meets the sparks where the round hits.
-constexpr float kTracerSlideS = 0.1f;
-const float kLiftKept = std::pow(0.05f, kTickSeconds / kTracerSlideS);
 
 struct Vec {
     float x = 0.0f;
@@ -325,7 +320,7 @@ void fire_weapons(World& w, std::size_t body, const InputCommand& cmd, const Rul
             // The gun's own spacing out along the wing never changes as the plane banks: only the
             // way it's seen does (owner, 2026-12-09). So the round starts as level, side_u across
             // at the plane's height, and hits as it always did; its tracer is drawn from the gun
-            // where the banked sprite shows it (drawn_dx_u, drawn_dy_u, lift_u), then slides on.
+            // where the banked sprite shows it (drawn_dx_u, drawn_dy_u, lift_u), all its flight.
             r.x = b.x + nose.x * out + std::cos(h) * spec.side_u;
             r.y = b.y + nose.y * out - std::sin(h) * spec.side_u;
             r.z = b.z + nose.z * out;
@@ -378,13 +373,6 @@ void move_projectiles(World& w, const Rules& rules) {
         const float y1 = r.y + r.vy * kTickSeconds;
         const float z1 = r.z + r.vz * kTickSeconds;
         r.life_s -= kTickSeconds;
-        if (r.unseen) {
-            r.unseen = false; // drawn at the gun first, then it slides
-        } else {
-            r.drawn_dx_u *= kLiftKept;
-            r.drawn_dy_u *= kLiftKept;
-            r.lift_u *= kLiftKept;
-        }
 
         // The first plane (body or wing, core/hitbox.hpp) or drone (the hit radius) along this
         // tick's path across the ground, within the height band there.

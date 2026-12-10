@@ -286,40 +286,33 @@ TEST_CASE("Banked, a wing gun's rounds start and hit exactly as level, even low 
     }
 }
 
-TEST_CASE("A banked gun's tracer slides off the gun onto its round's path in a tenth of a second "
-          "(#304)") {
+TEST_CASE("A banked gun's tracer keeps the barrels' spacing its whole flight (#304)") {
     Rules r = fifty_rules();
     r.height_rule = HeightRule::Forgiving;
+    r.planes[0].guns[0].side_u = -5.0f;
     r.planes[0].guns[1].side_u = 5.0f;
     World w = one_plane(r);
     w.bodies[0].bank_deg = 60.0f;
     fire_weapons(w, 0, fire(true), r);
     REQUIRE(w.rounds.size() == 2u);
-    const float start = w.rounds[1].lift_u;
-    const float start_dx = w.rounds[1].drawn_dx_u;
-    const float z = w.rounds[1].z;
-    REQUIRE(start < -4.0f);
-    REQUIRE(start_dx < -2.0f); // seen closer in, across the ground
-    // Fired and moved in the same tick, it's first drawn right at the gun.
-    move_projectiles(w, r);
-    REQUIRE(w.rounds.size() == 2u);
-    CHECK(w.rounds[1].lift_u == start);
-    CHECK(w.rounds[1].drawn_dx_u == start_dx);
-    // Then, from the first frame on, it slides onto the path, across and up and down together.
-    float last = start;
-    const int slide = static_cast<int>(std::lround(0.1f * static_cast<float>(kTicksPerSecond)));
-    for (int i = 0; i < slide; ++i) {
+    const Round left = w.rounds[0];
+    const Round right = w.rounds[1];
+    REQUIRE(right.lift_u < -4.0f);     // the low wing's gun, drawn below the centre line
+    REQUIRE(right.drawn_dx_u < -2.0f); // and seen closer in, across the ground
+    // Owner, 2026-12-09: "Keep the barrels' spacing". Every frame of its flight, each streak is
+    // offset from its round exactly as its barrel was, so the streaks stay as far apart as the
+    // barrels look; the rounds themselves fly on unchanged.
+    for (int i = 0; i < 30; ++i) {
         move_projectiles(w, r);
         REQUIRE(w.rounds.size() == 2u);
-        // Always easing in, never past the path, and the round's own height never moves.
-        CHECK(std::abs(w.rounds[1].lift_u) < std::abs(last));
-        CHECK(w.rounds[1].lift_u <= 0.0f);
-        CHECK(w.rounds[1].drawn_dx_u / start_dx == doctest::Approx(w.rounds[1].lift_u / start));
-        CHECK(w.rounds[1].z == z);
-        last = w.rounds[1].lift_u;
+        for (const auto& [now, then] :
+             {std::pair{w.rounds[0], left}, std::pair{w.rounds[1], right}}) {
+            CHECK(now.drawn_dx_u == then.drawn_dx_u);
+            CHECK(now.drawn_dy_u == then.drawn_dy_u);
+            CHECK(now.lift_u == then.lift_u);
+            CHECK(now.z == then.z);
+        }
     }
-    CHECK(std::abs(last) <= std::abs(start) * 0.05f + 0.001f);
-    CHECK(std::abs(w.rounds[1].drawn_dx_u) <= std::abs(start_dx) * 0.05f + 0.001f);
 }
 
 TEST_CASE("Rounds fly along the nose at their calibre's speed plus the plane's, for its life") {

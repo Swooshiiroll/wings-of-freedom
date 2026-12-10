@@ -93,16 +93,13 @@ struct Round {
     // How far above (below, if negative) the plane's centre line its gun sat as the plane banked,
     // in the model's own u (#304). Looks only: the round flies as if the plane were level, at its
     // height and the guns' own spacing, as banking only changes how the guns are seen (owner,
-    // 2026-12-09). Its tracer is drawn from the gun the sprite shows, and slides onto the round's
-    // own path within a tenth of a second (95% of the way).
+    // 2026-12-09). Its tracer is drawn from the gun the sprite shows and keeps that offset its
+    // whole flight, so the streaks stay as far apart as the barrels look (owner, 2026-12-09).
     float lift_u = 0.0f;
     // And how far across the ground from the round its gun sat (u): a banked wing's gun is seen
     // closer in. Looks only too: the round keeps the guns' own spacing.
     float drawn_dx_u = 0.0f;
     float drawn_dy_u = 0.0f;
-    // Not drawn yet: a round is fired and moved in the same tick, so its tracer starts sliding
-    // only after its first move, and its first frame shows it at the gun.
-    bool unseen = true;
 
     friend constexpr bool operator==(const Round&, const Round&) = default;
 };

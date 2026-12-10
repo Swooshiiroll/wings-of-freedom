@@ -270,8 +270,10 @@ The simulation runs at a fixed **60 ticks per second**.
     so in a turn the low wing's starts lower and the high wing's higher, each seen closer in.
     That offset is looks only (`Round::drawn_dx_u`, `drawn_dy_u` and `lift_u`, the height at the
     model's own height scale, as the sprite draws the gun).
-  - The streak slides off the gun onto its round's own path within a tenth of a second (95% of
-    the way; owner, 2026-12-09), so it meets the sparks where the round hits.
+  - The streak keeps that offset its whole flight, so the streaks stay as far apart as the
+    barrels look (owner, 2026-12-09: "Keep the barrels' spacing"). Hits are still where the
+    rounds are, so in a steep bank a hit's spark can show up to about 10 px off its streak.
+    *(pre.93 slid the streak onto its round's line within a tenth of a second instead.)*
 - **Hitting a plane:** a round's path crosses its **body**, a box from its nose to its tail
   reaching **4 u** either side, or its **wings** out to their tips (as its model has them), and the
   round is within the height rule's band there (owner, 2026-11-30). Hits are tested along the
