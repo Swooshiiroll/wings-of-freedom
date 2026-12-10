@@ -14,15 +14,68 @@ Drawn from the D-1 itself (its kits and its armour as built), the D-3, the D-5, 
 | GUNS | 3 | 2 x 37 MM GUN PODS | 1943 | R | each MG 17 becomes a BK 3,7 {Cannon37 (new), 160, 12, ±6.0 (est.), 1} | yes: a long gun pod under each wing | A CLOSE VARIANT'S FIT: THE JU 87G-1 OF 1943 HUNG TWO 37 MM ANTI-TANK GUNS UNDER THE WINGS, 12 ROUNDS EACH. | ju87d [1][6]; [2] |
 | FUEL | 0 | 800 L TANKS | 1942 | R | 800 L (780 usable); 2.25 h (Rechlin) | no | 800 LITRES, WITH NEW WING TANKS ON THE D: 2 H 15 MIN IN RECHLIN'S TESTS. | ju87d [1] |
 | FUEL | 1 | 2 x 300 L DROP TANKS | 1942 | R | +600 L, 1,400 L in all; 4 h (Rechlin) | yes: a drop tank under each wing | A REAL FIT: TWO 300 L DROP TANKS UNDER THE WINGS TOOK ENDURANCE FROM 2 H 15 MIN TO 4 HOURS. | ju87d [1] |
-| ARMOUR | 0 | NONE |  |  | none | no |  | planes.cpp |
-| ARMOUR | 1 | CREW, RADIATOR ARMOUR | 1942 | R | zones: PILOT, ENGINE; no sealed tanks (none found); weight: 330 lb (est.: about 150 kg) | no | A REAL FIT, THE D-1'S OWN: 8 MM BEHIND THE CREW, A 12 MM HEAD PLATE, AND 4 MM PLATE ROUND THE RADIATORS. | ju87d [2] |
-| ARMOUR | 2 | GROUND-ATTACK ARMOUR | 1942 | R | zones: PILOT, ENGINE, FUSELAGE; no sealed tanks (none found); weight: 440 lb (about 200 kg, NII VVS's figure for a captured D, conv.) | no | A REAL FIT OF THE D-3: A 2-INCH WINDSCREEN, 8 MM SIDE PLATES AND STEEL UNDER THE OIL COOLER AND ROUND THE TANKS. | ju87d [1][2] |
-| ARMOUR | 3 | WING ARMOUR PLATE | 1942 | F | zones: WINGS; no sealed tanks; weight: 160 lb (est., Notes) | no | A FIELD MOD: NO JU 87D KIT ARMOURED THE OUTER WINGS, SO PLATES UNDER THE SPARS AND GUN BAYS GUARD THEM (EST.). | Notes (plate weights) |
-| ARMOUR | 4 | TAIL ARMOUR PLATE | 1942 | F | zones: TAIL; no sealed tanks; weight: 55 lb (est., Notes) | no | A FIELD MOD: NO JU 87D KIT ARMOURED THE TAIL, SO PLATES ROUND THE CONTROL RUNS AND TAILPLANE GUARD IT (EST.). | Notes (plate weights) |
 | BOMBS | 0 | 1 x 500 KG BOMB | 1942 | R | 1 x 1,102 lb (500 kg, conv.) | yes: a bomb on the centre crutch | ONE SC 500, THE STUKA'S CLASSIC CENTRE BOMB, SWUNG CLEAR OF THE PROPELLER ON A CRUTCH TO DROP. | ju87d [1][2] |
 | BOMBS | 1 | 1 x 1,000 KG BOMB | 1942 | R | 1 x 2,205 lb (conv.) | yes: a bigger centre bomb | A REAL FIT: THE SC 1000, THE D-1'S USUAL CENTRE BOMB, TWICE THE FACTORY SC 500'S WEIGHT, FOR HARDER TARGETS. | ju87d [2] |
 | BOMBS | 2 | 3 x SC 250 BOMBS | 1942 | R | 3 x 551 lb, 750 kg (conv.) | yes: a bomb on the crutch and one under each wing | A REAL FIT: A 250 KG BOMB ON THE CRUTCH AND ONE UNDER EACH WING, THREE DROPS FOR A SPREAD TARGET. | ju87d [2][6] |
 | BOMBS | 3 | 1 x 1,800 KG BOMB | 1942 | R | 1 x 3,968 lb (conv.) | yes: a very large centre bomb | A REAL FIT: THE SC 1800, THE D'S MOST, IN AN OVERLOAD FOR SHORT RANGES, OFTEN WITH THE GUNNER LEFT BEHIND. | ju87d [1][2][6] |
+
+## Armour by zone (#315)
+
+Approved by the owner on 2026-12-10 (`design/armour.md`, The regroup's decisions). It replaces this
+ladder's ARMOUR rows: one fit per zone, every zone at once, and SEALED TANKS a row of its own. Notes
+elsewhere in this file that name ARMOUR steps describe those old rows. `[AR]` is `design/armour.md`,
+`[HP]` `design/hangar_parts.md`; the other tags are this file's Sources.
+
+**Normal gross weight: 10,659 lb**, the standard weight without bombs (4,835 kg, ju87d [6]), the weight the
+ladder's plates were sized from. Factory tanks: 800 L, 211 US gal (FUEL 0).
+
+**The plane's own kit weighs nothing** (armour.md, Weight; Q6): the game flies the D-1 (the plane doc, "Which
+Ju 87D"), whose armour came with it as built ("more armour" than the B, ju87d [1]; the D prototypes' plates,
+ju87d [2]), and its figures are the D-1's (ju87d [2]). The D-3 kit costs only what it adds. No D kit sealed the
+tanks, so SEALED TANKS costs its weight. The first figure in Weight is what a fit costs. Rows run NONE first, then
+lightest first; step numbers keep the research's order.
+
+| Zone | Step | Name | Year | R/F | Covers | Weight (lb) | Note | Sources |
+|---|---|---|---|---|---|---|---|---|
+| PILOT | 0 | NONE |  |  | — | 0 |  | planes.cpp |
+| PILOT | 1 | CREW, RADIATOR ARMOUR | 1942 | R | PILOT, ENGINE | 0 (in the plane's figures; kit 330 lb, est.: about 150 kg) | A REAL FIT, THE D-1'S OWN: 8 MM BEHIND THE CREW, A 12 MM HEAD PLATE, AND 4 MM PLATE ROUND THE RADIATORS. | ju87d [2] |
+| PILOT | 3 | SEAT ARMOUR PLATE | 1942 | F | PILOT | 105 (est., 1% of 10,659) | A FIELD MOD: A STEEL PLATE BEHIND THE PILOT'S SEAT, FOR THE PILOT ALONE (EST.). | est. (the plate rule), [AR] Q9 |
+| PILOT | 2 | GROUND-ATTACK ARMOUR | 1942 | R | PILOT, ENGINE, FUSELAGE | 110 (what it adds to the D-1's armour in the figures; whole kit 440 lb, about 200 kg, NII VVS's figure for a captured D, conv.) | A REAL FIT OF THE D-3: A 2-INCH WINDSCREEN, 8 MM SIDE PLATES AND STEEL UNDER THE OIL COOLER AND ROUND THE TANKS. | ju87d [1][2] |
+| ENGINE | 0 | NONE |  |  | — | 0 |  | planes.cpp |
+| ENGINE | 1 | CREW, RADIATOR ARMOUR | 1942 | R | PILOT, ENGINE | 0 (the same kit; kit 330 lb) | A REAL FIT, THE D-1'S OWN: 8 MM BEHIND THE CREW, A 12 MM HEAD PLATE, AND 4 MM PLATE ROUND THE RADIATORS. | ju87d [2] |
+| ENGINE | 2 | GROUND-ATTACK ARMOUR | 1942 | R | PILOT, ENGINE, FUSELAGE | 110 (the same kit; whole kit 440 lb) | A REAL FIT OF THE D-3: A 2-INCH WINDSCREEN, 8 MM SIDE PLATES AND STEEL UNDER THE OIL COOLER AND ROUND THE TANKS. | ju87d [1][2] |
+| ENGINE | 3 | ENGINE ARMOUR PLATE | 1942 | F | ENGINE | 215 (est., 2% of 10,659) | A FIELD MOD: PLATES UNDER THE RADIATORS AND OIL COOLER, FOR THE ENGINE ALONE (EST.). | est. (the plate rule), [AR] Q9 |
+| WINGS | 0 | NONE |  |  | — | 0 |  | planes.cpp |
+| WINGS | 1 | WING ARMOUR PLATE | 1942 | F | WINGS | 160 (est., 1.5% of 10,659) | A FIELD MOD: NO JU 87D KIT ARMOURED THE OUTER WINGS, SO PLATES UNDER THE SPARS AND GUN BAYS GUARD THEM (EST.). | Notes (plate weights) |
+| TAIL | 0 | NONE |  |  | — | 0 |  | planes.cpp |
+| TAIL | 1 | TAIL ARMOUR PLATE | 1942 | F | TAIL | 55 (est., 0.5% of 10,659) | A FIELD MOD: NO JU 87D KIT ARMOURED THE TAIL, SO PLATES ROUND THE CONTROL RUNS AND TAILPLANE GUARD IT (EST.). | Notes (plate weights) |
+| FUSELAGE | 0 | NONE |  |  | — | 0 |  | planes.cpp |
+| FUSELAGE | 1 | GROUND-ATTACK ARMOUR | 1942 | R | PILOT, ENGINE, FUSELAGE | 110 (the same kit; whole kit 440 lb) | A REAL FIT OF THE D-3: A 2-INCH WINDSCREEN, 8 MM SIDE PLATES AND STEEL UNDER THE OIL COOLER AND ROUND THE TANKS. | ju87d [1][2] |
+| FUSELAGE | 2 | FUSELAGE ARMOUR PLATE | 1942 | F | FUSELAGE | 160 (est., 1.5% of 10,659) | A FIELD MOD: PLATES ROUND THE CENTRE-SECTION TANKS, FOR THE FUSELAGE ALONE (EST.). | est. (the plate rule), [AR] Q9 |
+| TANKS | 0 | NONE |  |  | — | 0 |  | planes.cpp |
+| TANKS | 1 | SEALED TANKS | 1942 | F | TANKS (halves leaks) | 185 (est.: 211 US gal x 0.875) | A FIELD MOD: NO SELF-SEALING COVER WAS FOUND FOR THE D'S TANKS, ONLY PLATES, SO COVERS ON THEM HALVE LEAKS (EST.). | Per fit (Sealed tanks), est. ([AR] rate) |
+
+### Changed from the old ARMOUR rows
+
+- **Regrouped by zone:** ARMOUR 1 (D-1) is a two-zone kit, step 1 of PILOT and ENGINE; ARMOUR 2 (D-3) a
+  three-zone kit, step 2 of PILOT and ENGINE and step 1 of FUSELAGE; ARMOUR 3 and 4 are step 1 of WINGS and TAIL.
+  No kit sealed the tanks, so no weight moves.
+- **The D-1's kit now weighs nothing** (owner, Q6), its 330 lb kept for the record.
+- **ARMOUR 2** stays the whole 440 lb kit (owner, Q3), which includes the D-1's plates, so it costs 110 lb, what it
+  adds (Q6).
+- **New (Q9): PILOT, ENGINE and FUSELAGE field plates,** 105, 215 and 160 lb by the shared rule, as every fit in
+  those zones was a kit covering others too. All three are heavier than a kit that covers their zone and more
+  (the weightless D-1 kit, or the D-3 at 110 lb); they cost less to buy, one zone against two or three (summary
+  NQ3).
+- No note reworded (none depended on another kit).
+- **SEALED TANKS** (TANKS), a field mod (no self-sealing cover was found for the D's tanks), 185 lb at the
+  US-gallon rate.
+- **Revised 2026-12-10:** the weightless D-1 kit and the D-3's 110 lb (Q6), the three plates (Q9), the TANKS fit
+  named SEALED TANKS (Q2).
+- Nothing dropped.
+
+**Old saves:** today's `EXTRA ARMOUR (D-3)` (the ladder's ARMOUR 2) → PILOT, ENGINE and FUSELAGE:
+GROUND-ATTACK ARMOUR. Not sealed.
 
 Guns are written as `planes.cpp` writes them: {calibre, rounds a minute, rounds, `side_u`, barrels}. Wing flaps came from the factory and the rear gunner stays generic, so neither is researched.
 

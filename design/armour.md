@@ -117,6 +117,7 @@ code (owner):
 ## Old saves
 
 - The progress format moves on (format 3).
+- **The mapping, plane by plane,** is in `armour_old_saves.md`.
 - **Each owned armour step converts** (owner): it becomes the nearest researched kit of the same
   name, or the closest one, in all the zones that kit covers, **owned and fitted**. A step that
   sealed the tanks also gives **SEALED TANKS**, owned and fitted.
@@ -137,7 +138,10 @@ own issue and design rounds after this one (owner, 2026-12-10), using these zone
 ## Built in steps
 
 1. This doc and #315.
-2. **The regrouped ladders** (`wof-plane`), on an approval page for the owner.
+2. **The regrouped ladders** (`wof-plane`), on an approval page for the owner. **Approved
+   2026-12-10** (version 3): each ladder's "Armour by zone" section, 200 armour fits and SEALED
+   TANKS on all 36 fighters. `tools/fit-data/gen.pl` stops at that section, as its ENGINE rows
+   aren't the engine's.
 3. **The code,** one pull request: the zones in the damage model, the fitting screen's zone list,
    TANKS, weight costs, prices, progress format 3 and the conversion, tuning keys
    (`kTuningFormat` bumped).

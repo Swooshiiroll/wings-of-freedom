@@ -18,12 +18,57 @@ Drawn from the Mk I's own 1940 changes (100 octane and +12 lb, the cannon Mk IB 
 | FUEL | 2 | 1 BLISTER, REAR TANK | 1940 | R | +59 gal (a 30 gal blister under the port wing and the 29 gal rear tank), 144 in all (+69%); about 2.5 h (est., by the fuel) | yes: a blister tank under the port wing | A CLOSE VARIANT'S FIT: THE PR TYPE C'S BLISTER TANK UNDER THE PORT WING AND REAR TANK, 144 GALLONS IN ALL. | [2][3] |
 | FUEL | 3 | 2 BLISTERS, REAR TANK | 1940 | R | +89 gal (a 30 gal blister under each wing and the 29 gal rear tank), 174 in all (+105%); about 3.1 h (est., by the fuel) | yes: a blister tank under each wing | A CLOSE VARIANT'S FIT: THE PR TYPE F'S BLISTER TANK UNDER EACH WING AND REAR TANK, TWICE THE FUEL, FOR BERLIN. | [2][3] |
 | FUEL | 4 | 40 GAL PORT WING TANK | 1941 | R | +40 gal, 125 in all (+47%); about 2.2 h (est., by the fuel); 26 mph slower | yes: a tank under the port wing only | A CLOSE VARIANT'S FIT: THE MK II LONG RANGE'S FIXED 40 GAL TANK UNDER THE PORT WING, 47% MORE FUEL. | spitfire1 [1], [15] |
-| ARMOUR | 0 | NONE | 1939 | R | zones: none; weight: 0 lb (N3171 had the bullet-proof windscreen and the tank cover but not the 73 lb plate; Notes) | no |  | spitfire1 [3] |
-| ARMOUR | 1 | WING ARMOUR PLATE | 1939 | F | zones: WINGS; weight: 90 lb (est., 1.5% of 6,050 lb) | no | A FIELD MOD: PLATES OVER THE WING SPAR AND GUN BAYS, WHICH NO SPITFIRE I EVER HAD ARMOURED. | spitfire1 [1][3], [HP] |
-| ARMOUR | 2 | TAIL ARMOUR PLATE | 1939 | F | zones: TAIL; weight: 30 lb (est., 0.5% of 6,050 lb) | no | A FIELD MOD: PLATES OVER THE TAIL'S CONTROL RUNS AND FITTINGS, WHICH NO SPITFIRE I EVER HAD ARMOURED. | spitfire1 [1][3], [HP] |
-| ARMOUR | 3 | FUSELAGE ARMOUR PLATE | 1939 | F | zones: FUSELAGE; weight: 90 lb (est., 1.5% of 6,050 lb) | no | A FIELD MOD: STEEL PLATES ALONG THE FUSELAGE SIDES AND UNDER THE TANKS, BEYOND THE THIN COVER ON TOP. | spitfire1 [1][3], [HP] |
-| ARMOUR | 4 | SEAT AND HEAD ARMOUR | 1940 | R | zones: PILOT, ENGINE (the glycol header tank's plate, cooling armour); weight: 73 lb (the lower tank's Linatex not counted; Notes) | no | A REAL MID-1940 FIT: 73 LB OF STEEL FOR THE PILOT'S HEAD AND BACK AND THE GLYCOL TANK, BUILT INTO THE MK II. | spitfire1 [1][3], [11] |
 | BOMBS | 0 | NONE | 1939 | R | none | no |  | spitfire1 [1][6] |
+
+## Armour by zone (#315)
+
+Approved by the owner on 2026-12-10 (`design/armour.md`, The regroup's decisions). It replaces this
+ladder's ARMOUR rows: one fit per zone, every zone at once, and SEALED TANKS a row of its own. Notes
+elsewhere in this file that name ARMOUR steps describe those old rows. `[AR]` is `design/armour.md`,
+`[HP]` `design/hangar_parts.md`; the other tags are this file's Sources.
+
+**Normal gross weight: 6,050 lb**, N3171 on trial (spitfire1 [3]), the weight the ladder's plates were sized
+from. Factory tanks: 85 Imp gal (48 upper, 37 lower), 102 US gal (FUEL 0).
+
+**Nothing is in the plane's figures** (Q6): N3171, whose trial gives the figures, had the bullet-proof windscreen
+and the tank cover but no armour behind the pilot (spitfire1 [3]), so every fit costs its weight. Rows run NONE
+first, then lightest first; step numbers keep the research's order.
+
+| Zone | Step | Name | Year | R/F | Covers | Weight (lb) | Note | Sources |
+|---|---|---|---|---|---|---|---|---|
+| PILOT | 0 | NONE | 1939 | R | — | 0 (N3171 had the bullet-proof windscreen and the tank cover but not the 73 lb plate) |  | spitfire1 [3] |
+| PILOT | 2 | SEAT ARMOUR PLATE | 1939 | F | PILOT | 60 (est., 1% of 6,050) | A FIELD MOD: A PLATE BEHIND THE SEAT, FOR THE PILOT ALONE. | est. (the plate rule), [AR] Q9 |
+| PILOT | 1 | SEAT AND HEAD ARMOUR | 1940 | R | PILOT, ENGINE | 73 (the lower tank's Linatex not counted) | A REAL MID-1940 FIT: 73 LB OF STEEL FOR THE PILOT'S HEAD AND BACK AND THE GLYCOL TANK, BUILT INTO THE MK II. | spitfire1 [1][3], [11] |
+| ENGINE | 0 | NONE | 1939 | R | — | 0 |  | spitfire1 [3] |
+| ENGINE | 1 | SEAT AND HEAD ARMOUR | 1940 | R | PILOT, ENGINE | 73 (the same kit) | A REAL MID-1940 FIT: 73 LB OF STEEL FOR THE PILOT'S HEAD AND BACK AND THE GLYCOL TANK, BUILT INTO THE MK II. | spitfire1 [1][3], [11] |
+| ENGINE | 2 | ENGINE ARMOUR PLATE | 1939 | F | ENGINE | 120 (est., 2% of 6,050) | A FIELD MOD: STEEL PLATES UNDER THE MERLIN AND ROUND ITS RADIATOR, FOR THE ENGINE ALONE. | est. (the plate rule), [AR] Q9; Not included (the dropped plate) |
+| WINGS | 0 | NONE | 1939 | R | — | 0 |  | spitfire1 [3] |
+| WINGS | 1 | WING ARMOUR PLATE | 1939 | F | WINGS | 90 (est., 1.5% of 6,050) | A FIELD MOD: PLATES OVER THE WING SPAR AND GUN BAYS, WHICH NO SPITFIRE I EVER HAD ARMOURED. | spitfire1 [1][3], [HP] |
+| TAIL | 0 | NONE | 1939 | R | — | 0 |  | spitfire1 [3] |
+| TAIL | 1 | TAIL ARMOUR PLATE | 1939 | F | TAIL | 30 (est., 0.5% of 6,050) | A FIELD MOD: PLATES OVER THE TAIL'S CONTROL RUNS AND FITTINGS, WHICH NO SPITFIRE I EVER HAD ARMOURED. | spitfire1 [1][3], [HP] |
+| FUSELAGE | 0 | NONE | 1939 | R | — | 0 |  | spitfire1 [3] |
+| FUSELAGE | 1 | FUSELAGE ARMOUR PLATE | 1939 | F | FUSELAGE | 90 (est., 1.5% of 6,050) | A FIELD MOD: STEEL PLATES ALONG THE FUSELAGE SIDES AND UNDER THE TANKS, BEYOND THE THIN COVER ON TOP. | spitfire1 [1][3], [HP] |
+| TANKS | 0 | NONE | 1939 | R | — | 0 |  | spitfire1 [3] |
+| TANKS | 1 | SEALED TANKS | 1940 | R | TANKS (halves leaks) | 40 (est.: the lower tank's 37 gal = 44.4 US gal x 0.875 = 39) | A REAL FIT: A LINATEX SELF-SEALING COVER ON THE LOWER TANK, FITTED FROM 1940; THE UPPER TANK STAYED BARE. | spitfire1 [1], f4f4 [1] |
+
+### Changed from the old ARMOUR rows
+
+- **Regrouped by zone:** ARMOUR 4 `SEAT AND HEAD ARMOUR` is a two-zone kit, step 1 of PILOT and ENGINE (the
+  glycol tank's plate counts as ENGINE, owner 2026-12-06); ARMOUR 1 to 3 are step 1 of WINGS, TAIL and FUSELAGE.
+  No kit sealed the tanks, so no weight moves and no note is reworded.
+- **New (Q9): PILOT and ENGINE field plates,** 60 and 120 lb by the shared rule, as the 73 lb kit was the only fit
+  in either zone and covers both. The ENGINE plate is the one the ladder dropped as no gain (Not included): it is
+  still heavier than the kit, which also covers the pilot, and costs less to buy, one zone against two (summary
+  NQ3). The PILOT plate is lighter than the kit. Both notes are new, in the house style.
+- **SEALED TANKS** (TANKS), a real 1940 fit (owner, NQ4): the lower tank's Linatex cover (spitfire1 [1]), 40 lb
+  at the US-gallon rate on its 37 gal, like the Spitfire Vb's and IX's. The ladder hadn't counted it as sealed;
+  the first pass made it a 90 lb field mod for both tanks. It costs its weight, since the Spitfire I's figures
+  (N3171) are taken without it.
+- **Revised 2026-12-10:** the two plates (Q9), the TANKS fit named SEALED TANKS (Q2), the real lower-tank cover
+  (NQ4). Q6 doesn't apply.
+- Nothing dropped or merged.
+
+**Old saves:** today's `SEAT AND HEAD ARMOUR` → PILOT and ENGINE: SEAT AND HEAD ARMOUR. Not sealed.
 
 ## Notes
 

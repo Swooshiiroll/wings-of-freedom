@@ -12,17 +12,49 @@ Drawn from the Gauntlet's own prototype, the SS.19 J9125 (its six guns of 1931),
 | GUNS | 1 | 2 VICKERS + 4 LEWIS | 1931 | R | the Vickers as step 0 (2 x Rifle .303, 850 rpm, 600 rds, at ±1.0 u); the four Lewis .303s as 2 pairs: 2 x Rifle, 1,600 rpm, 194 rds (two 97-round drums, est.), 2 barrels, at ±4.0 u (est.) | yes: a Lewis barrel from each wing's leading edge, upper and lower | A PROTOTYPE'S FIT: THE SS.19 J9125, THE GAUNTLET'S PROTOTYPE, HAD FOUR LEWIS GUNS IN ITS WINGS AS WELL, IN 1931. | gauntlet2 [1], [1][2] |
 | FUEL | 0 | 81 GAL TANKS | 1936 | R | 81 gal; 2.3 h (game, est.) | no | 81 GALLONS AT TAKE-OFF, FOR A RANGE OF ABOUT 460 MILES. | gauntlet2 [8][1] |
 | FUEL | 1 | BELLY TANK | 1936 | F | about +36 gal (est.); 3.3 h (the game's 45% more) | yes: a tank under the belly | A FIELD MOD: NO EXTRA TANK WAS FOUND FOR ANY GAUNTLET, SO A TANK UNDER THE BELLY ADDS ABOUT AN HOUR. | gauntlet2 (Upgrades), [AT] |
-| ARMOUR | 0 | NONE | 1936 | R | zones: none; weight: 0 lb | no |  | gauntlet2 (Upgrades) |
-| ARMOUR | 1 | SEAT ARMOUR PLATE | 1936 | F | zones: PILOT; weight: 40 lb (est., 1% of the 3,970 lb gross weight) | no | A FIELD MOD: THE GAUNTLET CARRIED NO ARMOUR, SO A PLATE BEHIND THE SEAT GUARDS THE PILOT. | gauntlet2 (Upgrades), [AT], [HP] |
-| ARMOUR | 2 | ENGINE ARMOUR PLATE | 1936 | F | zones: ENGINE; weight: 80 lb (est., 2% of 3,970 lb) | no | A FIELD MOD: NO GAUNTLET HAD ENGINE ARMOUR, SO STEEL PLATES BEHIND AND BELOW THE MERCURY GUARD IT. | gauntlet2 (Upgrades), [HP] |
-| ARMOUR | 3 | WING ARMOUR PLATE | 1936 | F | zones: WINGS; weight: 60 lb (est., 1.5% of 3,970 lb) | no | A FIELD MOD: PLATES OVER THE WING ROOTS AND STRUT FITTINGS, WHICH NO GAUNTLET EVER HAD ARMOURED. | gauntlet2 (Upgrades), [HP] |
-| ARMOUR | 4 | TAIL ARMOUR PLATE | 1936 | F | zones: TAIL; weight: 20 lb (est., 0.5% of 3,970 lb) | no | A FIELD MOD: PLATES OVER THE TAIL'S CONTROL RUNS AND FITTINGS, WHICH NO GAUNTLET EVER HAD ARMOURED. | gauntlet2 (Upgrades), [HP] |
-| ARMOUR | 5 | FUSELAGE ARMOUR PLATE | 1936 | F | zones: FUSELAGE; weight: 60 lb (est., 1.5% of 3,970 lb) | no | A FIELD MOD: PLATES ALONG THE FUSELAGE SIDES, OVER THE TANKS, WHERE NO GAUNTLET EVER HAD ANY. | gauntlet2 (Upgrades), [HP] |
 | BOMBS | 0 | NONE | 1936 | R | none | no |  | gauntlet2 [6] |
 | BOMBS | 1 | 8 x 11 KG INCENDIARY | 1940 | R | 8 x 24 lb (conv., 11 kg), 194 lb | yes: small bombs on racks under the lower wings | A REAL FIT: ON 7 SEPTEMBER 1940 NO. 430 FLIGHT'S GAUNTLETS EACH TOOK EIGHT 11 KG FIREBOMBS TO METEMMA AIRFIELD. | gauntlet2 [6] |
 | BOMBS | 2 | 4 x 20 LB BOMBS | 1940 | R | 4 x 20 lb, 80 lb (the count est.) | yes: four small bombs on racks under the lower wings | A REAL FIT: IN OCTOBER 1940 NO. 430 FLIGHT'S GAUNTLETS BOMBED GALABAT FORT WITH 20 LB COOPER BOMBS. | gauntlet2 [6] |
 | WING FLAPS | 0 | NONE | 1936 | R | stall 55 mph (game, est.) | no |  | gauntlet2 [14] |
 | WING FLAPS | 1 | WING FLAPS | 1936 | F | stall 55 to 49 mph (the game's 11%, `upgrade.flap_stall`; est.) | no | A FIELD MOD: THE GAUNTLET HAD NO FLAPS. THE GLADIATOR WAS THE FIRST RAF FIGHTER TO HAVE THEM. | gauntlet2 [14], [AT] |
+
+## Armour by zone (#315)
+
+Approved by the owner on 2026-12-10 (`design/armour.md`, The regroup's decisions). It replaces this
+ladder's ARMOUR rows: one fit per zone, every zone at once, and SEALED TANKS a row of its own. Notes
+elsewhere in this file that name ARMOUR steps describe those old rows. `[AR]` is `design/armour.md`,
+`[HP]` `design/hangar_parts.md`; the other tags are this file's Sources.
+
+**Normal gross weight: 3,970 lb** loaded (gauntlet2 [1]), the weight the ladder's plates were sized from.
+Factory tanks: 81 Imp gal, 97.3 US gal (FUEL 0).
+
+| Zone | Step | Name | Year | R/F | Covers | Weight (lb) | Note | Sources |
+|---|---|---|---|---|---|---|---|---|
+| PILOT | 0 | NONE | 1936 | R | — | 0 |  | gauntlet2 (Upgrades) |
+| PILOT | 1 | SEAT ARMOUR PLATE | 1936 | F | PILOT | 40 (est., 1% of 3,970) | A FIELD MOD: THE GAUNTLET CARRIED NO ARMOUR, SO A PLATE BEHIND THE SEAT GUARDS THE PILOT. | gauntlet2 (Upgrades), [AT], [HP] |
+| ENGINE | 0 | NONE | 1936 | R | — | 0 |  | gauntlet2 (Upgrades) |
+| ENGINE | 1 | ENGINE ARMOUR PLATE | 1936 | F | ENGINE | 80 (est., 2% of 3,970) | A FIELD MOD: NO GAUNTLET HAD ENGINE ARMOUR, SO STEEL PLATES BEHIND AND BELOW THE MERCURY GUARD IT. | gauntlet2 (Upgrades), [HP] |
+| WINGS | 0 | NONE | 1936 | R | — | 0 |  | gauntlet2 (Upgrades) |
+| WINGS | 1 | WING ARMOUR PLATE | 1936 | F | WINGS | 60 (est., 1.5% of 3,970) | A FIELD MOD: PLATES OVER THE WING ROOTS AND STRUT FITTINGS, WHICH NO GAUNTLET EVER HAD ARMOURED. | gauntlet2 (Upgrades), [HP] |
+| TAIL | 0 | NONE | 1936 | R | — | 0 |  | gauntlet2 (Upgrades) |
+| TAIL | 1 | TAIL ARMOUR PLATE | 1936 | F | TAIL | 20 (est., 0.5% of 3,970) | A FIELD MOD: PLATES OVER THE TAIL'S CONTROL RUNS AND FITTINGS, WHICH NO GAUNTLET EVER HAD ARMOURED. | gauntlet2 (Upgrades), [HP] |
+| FUSELAGE | 0 | NONE | 1936 | R | — | 0 |  | gauntlet2 (Upgrades) |
+| FUSELAGE | 1 | FUSELAGE ARMOUR PLATE | 1936 | F | FUSELAGE | 60 (est., 1.5% of 3,970) | A FIELD MOD: PLATES ALONG THE FUSELAGE SIDES, OVER THE TANKS, WHERE NO GAUNTLET EVER HAD ANY. | gauntlet2 (Upgrades), [HP] |
+| TANKS | 0 | NONE | 1936 | R | — | 0 |  | gauntlet2 (Upgrades) |
+| TANKS | 1 | SEALED TANKS | 1936 | F | TANKS (halves leaks) | 85 (est.: 97.3 US gal x 0.875) | A FIELD MOD, WITH NO RECORD OF ONE: SELF-SEALING COVERS ON THE GAUNTLET'S TANKS HALVE LEAKS. | est. ([AR] rate) |
+
+### Changed from the old ARMOUR rows
+
+- **Regrouped by zone:** ARMOUR 1 to 5 become step 1 of PILOT, ENGINE, WINGS, TAIL and FUSELAGE. Each plate
+  already stood alone, so no weight changes and no note is reworded.
+- **New: SEALED TANKS** (TANKS), a field mod (the research didn't look at the tanks), 85 lb at armour.md's rate on the
+  81 Imp gal, converted to US gallons.
+- Nothing dropped or merged.
+- **Revised for the owner's decisions of 2026-12-10** (armour.md, The regroup's decisions): the TANKS fit is
+  named SEALED TANKS (Q2); its weight was already per US gallon (Q7). Nothing else applies: no real kit,
+  nothing in the plane's figures (Q6), and every zone has a fit of its own (Q9).
+
+**Old saves:** today's `SEAT ARMOUR PLATE` → PILOT: SEAT ARMOUR PLATE. Not sealed.
 
 ## Notes
 

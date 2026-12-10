@@ -80,6 +80,8 @@ for my $p (@planes) {
     my (%seen, %skipped);
     while (my $l = <$in>) {
         chomp $l;
+        # Armour has its own table by zone (#315, design/armour.md), whose ENGINE rows aren't the engine's.
+        last if $l =~ /^## Armour by zone/;
         next unless $l =~ /^\| ([A-Z ]+?) \| (\d+) \|/;
         my $pname = $1;
         next unless exists $part{$pname};

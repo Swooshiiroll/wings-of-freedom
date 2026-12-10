@@ -14,14 +14,48 @@ Drawn from the Mk I's own gun changes (Vickers K, then Brownings, then K8042's s
 | GUNS | 3 | 6 x BROWNING .303 | 1941 | R | 6 Brownings, 425 rds each: fuselage 2 x Rifle, 1,000 rpm (est.), at ±1.1 u; the lower and upper wing guns as 2 pairs, 2,300 rpm, 850 rds, at ±4.84 u (the upper pair's place est.) | yes: a gun under each upper wing as well | A TRIAL FIT: K8042 FLEW A SECOND WING PAIR UNDER THE TOP WING IN 1941, AS SEA GLADIATORS COULD TAKE: SIX GUNS. | gladiator1 [7][1], [2] |
 | FUEL | 0 | 84 GAL TANKS | 1937 | R | 84 gal; 2.0 h (game) | no | A 64 GAL MAIN TANK AND A 20 GAL GRAVITY TANK, ABOUT 2 HOURS OF FLYING. | [3], gladiator1 [1] |
 | FUEL | 1 | BELLY TANK | 1937 | F | about +38 gal (est.); 2.9 h (the game's 45% more) | yes: a tank under the belly | A FIELD MOD: NO DROP OR EXTRA TANK WAS FOUND FOR ANY GLADIATOR, SO A TANK UNDER THE BELLY ADDS ABOUT AN HOUR. | gladiator1 (Upgrades), [AT] |
-| ARMOUR | 0 | NONE | 1937 | R | zones: none; weight: 0 lb | no |  | gladiator1 (Upgrades) |
-| ARMOUR | 1 | ENGINE ARMOUR PLATE | 1937 | F | zones: ENGINE; weight: 90 lb (est., 2% of the 4,594 lb gross weight) | no | A FIELD MOD: NO GLADIATOR HAD ENGINE ARMOUR, SO STEEL PLATES BEHIND AND BELOW THE MERCURY GUARD IT. | gladiator1 (Upgrades), [HP] |
-| ARMOUR | 2 | WING ARMOUR PLATE | 1937 | F | zones: WINGS; weight: 70 lb (est., 1.5% of 4,594 lb) | no | A FIELD MOD: PLATES OVER THE WING ROOTS AND STRUT FITTINGS, WHICH NO GLADIATOR EVER HAD ARMOURED. | gladiator1 (Upgrades), [HP] |
-| ARMOUR | 3 | TAIL ARMOUR PLATE | 1937 | F | zones: TAIL; weight: 25 lb (est., 0.5% of 4,594 lb) | no | A FIELD MOD: PLATES OVER THE TAIL'S CONTROL RUNS AND FITTINGS, WHICH NO GLADIATOR EVER HAD ARMOURED. | gladiator1 (Upgrades), [HP] |
-| ARMOUR | 4 | FUSELAGE ARMOUR PLATE | 1937 | F | zones: FUSELAGE; weight: 70 lb (est., 1.5% of 4,594 lb) | no | A FIELD MOD: PLATES ALONG THE FUSELAGE SIDES, OVER THE MAIN TANK, WHERE NO GLADIATOR EVER HAD ANY. | gladiator1 (Upgrades), [HP] |
-| ARMOUR | 5 | SEAT ARMOUR PLATE | 1940 | F | zones: PILOT; weight: 45 lb (est., the field pilot plate's 1% of 4,594 lb; Malta's plates weren't weighed) | no | A FIELD MOD MALTA REALLY MADE IN 1940: A PLATE BEHIND THE SEAT OF ITS SEA GLADIATORS, TO GUARD THE PILOT'S BACK. | [4][5] |
 | BOMBS | 0 | NONE | 1937 | R | none | no |  | gladiator1 [1][2][3] |
 | BOMBS | 1 | 4 x 12 KG BOMBS | 1940 | R | 4 x 26.5 lb (conv., 12 kg), 106 lb | yes: four small bombs on racks under the wings | A CLOSE VARIANT'S FIT: SWEDEN'S F 19 FLEW ITS GLADIATORS IN FINLAND IN 1940 WITH FOUR 12 KG BOMBS. | gladiator1 [19][20] |
+
+## Armour by zone (#315)
+
+Approved by the owner on 2026-12-10 (`design/armour.md`, The regroup's decisions). It replaces this
+ladder's ARMOUR rows: one fit per zone, every zone at once, and SEALED TANKS a row of its own. Notes
+elsewhere in this file that name ARMOUR steps describe those old rows. `[AR]` is `design/armour.md`,
+`[HP]` `design/hangar_parts.md`; the other tags are this file's Sources.
+
+**Normal gross weight: 4,594 lb** loaded (gladiator1 [1][4]), the weight the ladder's plates were sized from.
+Factory tanks: 84 Imp gal (64 main, 20 gravity), 100.9 US gal (FUEL 0).
+
+| Zone | Step | Name | Year | R/F | Covers | Weight (lb) | Note | Sources |
+|---|---|---|---|---|---|---|---|---|
+| PILOT | 0 | NONE | 1937 | R | — | 0 |  | gladiator1 (Upgrades) |
+| PILOT | 1 | SEAT ARMOUR PLATE | 1940 | F | PILOT | 45 (est., the field pilot plate's 1% of 4,594; Malta's plates weren't weighed) | A FIELD MOD MALTA REALLY MADE IN 1940: A PLATE BEHIND THE SEAT OF ITS SEA GLADIATORS, TO GUARD THE PILOT'S BACK. | [4][5] |
+| ENGINE | 0 | NONE | 1937 | R | — | 0 |  | gladiator1 (Upgrades) |
+| ENGINE | 1 | ENGINE ARMOUR PLATE | 1937 | F | ENGINE | 90 (est., 2% of 4,594) | A FIELD MOD: NO GLADIATOR HAD ENGINE ARMOUR, SO STEEL PLATES BEHIND AND BELOW THE MERCURY GUARD IT. | gladiator1 (Upgrades), [HP] |
+| WINGS | 0 | NONE | 1937 | R | — | 0 |  | gladiator1 (Upgrades) |
+| WINGS | 1 | WING ARMOUR PLATE | 1937 | F | WINGS | 70 (est., 1.5% of 4,594) | A FIELD MOD: PLATES OVER THE WING ROOTS AND STRUT FITTINGS, WHICH NO GLADIATOR EVER HAD ARMOURED. | gladiator1 (Upgrades), [HP] |
+| TAIL | 0 | NONE | 1937 | R | — | 0 |  | gladiator1 (Upgrades) |
+| TAIL | 1 | TAIL ARMOUR PLATE | 1937 | F | TAIL | 25 (est., 0.5% of 4,594) | A FIELD MOD: PLATES OVER THE TAIL'S CONTROL RUNS AND FITTINGS, WHICH NO GLADIATOR EVER HAD ARMOURED. | gladiator1 (Upgrades), [HP] |
+| FUSELAGE | 0 | NONE | 1937 | R | — | 0 |  | gladiator1 (Upgrades) |
+| FUSELAGE | 1 | FUSELAGE ARMOUR PLATE | 1937 | F | FUSELAGE | 70 (est., 1.5% of 4,594) | A FIELD MOD: PLATES ALONG THE FUSELAGE SIDES, OVER THE MAIN TANK, WHERE NO GLADIATOR EVER HAD ANY. | gladiator1 (Upgrades), [HP] |
+| TANKS | 0 | NONE | 1937 | R | — | 0 |  | gladiator1 (Upgrades) |
+| TANKS | 1 | SEALED TANKS | 1937 | F | TANKS (halves leaks) | 90 (est.: 100.9 US gal x 0.875 = 88) | A FIELD MOD, WITH NO RECORD OF ONE: SELF-SEALING COVERS ON THE MAIN AND GRAVITY TANKS HALVE LEAKS. | [W27] (factory_fits), est. ([AR] rate) |
+
+### Changed from the old ARMOUR rows
+
+- **Regrouped by zone:** Malta's plate (ARMOUR 5) is PILOT step 1; the field plates (ARMOUR 1 to 4) are step 1
+  of ENGINE, WINGS, TAIL and FUSELAGE. Each already stood alone, so no weight changes and no note is
+  reworded.
+- **New: SEALED TANKS** (TANKS), a field mod (the research didn't look at the tanks), 90 lb at armour.md's rate on the
+  84 Imp gal, converted to US gallons.
+- Nothing dropped or merged.
+- **Revised for the owner's decisions of 2026-12-10** (armour.md, The regroup's decisions): the TANKS fit is
+  named SEALED TANKS (Q2); its weight was already per US gallon (Q7). Nothing else applies: Malta's plate is a
+  field mod, nothing is in the plane's figures (Q6), and every zone has a fit of its own (Q9).
+
+**Old saves:** today's `SEAT ARMOUR PLATE` → PILOT: SEAT ARMOUR PLATE (Malta's plate, the same name). Not
+sealed.
 
 ## Notes
 

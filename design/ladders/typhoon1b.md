@@ -14,13 +14,68 @@ Drawn from the Typhoon's own marks and batches (the Mk IA of 1941, the Mk IB's 1
 | GUNS | 1 | 12 x BROWNING .303 | 1941 | R | 12 x Rifle .303, 1,150 rpm, 500 rds each (est.), as four entries of three: 3,450 rpm, 1,500 rds, 3 barrels | yes: the cannon barrels go | A REAL FIT OF THE MK IA, THE FIRST 110 TYPHOONS: TWELVE BROWNINGS, LIGHTER HITS BUT TWICE THE FIRING TIME. | typhoon1b [4][6] |
 | FUEL | 0 | 154 GAL TANKS | 1942 | R | 154 gal inside (2 x 40 main, 2 x 37 nose); 2.4 h (est.), 610 mi | no | TWO 40 GAL MAIN TANKS AND TWO 37 GAL NOSE TANKS IN THE WINGS, ALL SELF-SEALING: 154 GALLONS, ABOUT 600 MILES. | typhoon1b [3][4][5] |
 | FUEL | 1 | 2 x 45 GAL DROP TANKS | 1943 | R | +90 gal, 244 in all (+58%); 1,000 mi against 610; about 3.9 h (est., by the range) | yes: a cylindrical drop tank under each wing | A REAL FIT FROM EARLY 1943: A 45 GAL TANK UNDER EACH WING, FOR ABOUT 1,000 MILES IN PLACE OF 600. | typhoon1b [3][5][6] |
-| ARMOUR | 0 | ARMOUR, SEALED TANKS | 1942 | R | zones: PILOT; sealed tanks; weight: 230 lb (est.: 70 lb head and back plates, a 25 lb armoured screen, 135 lb of tank sealing), in the plane's figures | no | AN ARMOURED-GLASS SCREEN, AN ARMOURED SEAT BACK AND FOUR SELF-SEALING WING TANKS, ALL FROM THE FACTORY. | typhoon1b [1][4][23], [6], f4f4 [1] |
-| ARMOUR | 1 | WING ARMOUR PLATE | 1942 | F | zones: PILOT, WINGS; sealed tanks; weight: 400 lb (est.: step 0's 230 + a 170 lb plate, 1.5% of the plane's 11,400 lb) | no | A FIELD MOD ADDED TO THE FACTORY ARMOUR: STEEL PLATES UNDER THE WING ROOTS AND GUN BAYS. | [5] |
-| ARMOUR | 2 | TAIL ARMOUR PLATE | 1942 | F | zones: PILOT, TAIL; sealed tanks; weight: 285 lb (est.: step 0's 230 + a 55 lb plate, 0.5% of the plane's 11,400 lb) | no | A FIELD MOD ADDED TO THE FACTORY ARMOUR: STEEL PLATES ROUND THE TAIL'S CONTROL RUNS. | [5] |
-| ARMOUR | 3 | FUSELAGE ARMOUR PLATE | 1942 | F | zones: PILOT, FUSELAGE; sealed tanks; weight: 400 lb (est.: step 0's 230 + a 170 lb plate, 1.5% of the plane's 11,400 lb) | no | A FIELD MOD ADDED TO THE FACTORY ARMOUR: STEEL PLATES ON THE REAR FUSELAGE'S SIDES AND FLOOR. | [5] |
-| ARMOUR | 4 | 780 LB EXTRA ARMOUR | 1943 | R | zones: PILOT, ENGINE; sealed tanks; weight: 1,010 lb (est.: step 0's 230 + the 780 lb kit) | no | A REAL FIT FOR LOW-LEVEL WORK: ABOUT 780 LB MORE ARMOUR ROUND THE COCKPIT, ENGINE AND RADIATOR, AGAINST FLAK. | typhoon1b [6] |
 | BOMBS | 0 | 2 x 500 LB BOMBS | 1942 | R | 2 x 500 lb (1,000 lb) | yes: a 500 lb bomb on each wing rack | 500 LB BOMB RACKS CAME ON THE WINGS FROM OCTOBER 1942, AND BY MID-1943 EVERY NEW TYPHOON COULD CARRY TWO. | typhoon1b [3][5][6] |
 | BOMBS | 1 | 2 x 1,000 LB BOMBS | 1944 | R | 2 x 1,000 lb (2,000 lb) | yes: a 1,000 lb bomb under each wing | A REAL FIT, TESTED IN 1943 AND USED FROM SPRING 1944: A 1,000 LB BOMB UNDER EACH WING, TWICE THE LOAD. | typhoon1b [5][6][11][13] |
+
+## Armour by zone (#315)
+
+Approved by the owner on 2026-12-10 (`design/armour.md`, The regroup's decisions). It replaces this
+ladder's ARMOUR rows: one fit per zone, every zone at once, and SEALED TANKS a row of its own. Notes
+elsewhere in this file that name ARMOUR steps describe those old rows. `[AR]` is `design/armour.md`,
+`[HP]` `design/hangar_parts.md`; the other tags are this file's Sources.
+
+**Normal gross weight: 11,400 lb**, the data sheet's maximum and Mason's gross (the plane doc; ladder [5]), the
+weight the ladder's plates were sized from. Factory tanks: 154 Imp gal, four wing tanks, 185 US gal (FUEL 0).
+
+**Step 0 is NONE** in every zone: none of the fighters of 1943-45 has factory armour in the game (owner,
+2026-12-07, [HP]), so the real factory kit is step 1, to buy. **It weighs nothing, and so does its sealing**
+(armour.md, Weight; Q6): the ladder says both are "in the plane's figures". The 780 lb kit costs only what it
+adds (armour.md's own example). The first figure in Weight is what a fit costs. Rows run NONE first, then
+lightest first; step numbers keep the research's order.
+
+| Zone | Step | Name | Year | R/F | Covers | Weight (lb) | Note | Sources |
+|---|---|---|---|---|---|---|---|---|
+| PILOT | 0 | NONE |  |  | — | 0 |  | [HP] (#247) |
+| PILOT | 1 | SEAT ARMOUR, SCREEN | 1942 | R | PILOT | 0 (in the plane's figures; kit 95 lb, est.: 70 lb head and back plates, a 25 lb armoured screen) | THE REAL FACTORY KIT: AN ARMOURED-GLASS SCREEN AND AN ARMOURED SEAT BACK. | typhoon1b [1][4][23], [6] |
+| PILOT | 2 | 780 LB EXTRA ARMOUR | 1943 | R | PILOT, ENGINE | 780 (what it adds to the factory kit in the figures; whole kit 875 lb) | A REAL FIT FOR LOW-LEVEL WORK: ABOUT 780 LB MORE ARMOUR ROUND THE COCKPIT, ENGINE AND RADIATOR, AGAINST FLAK. | typhoon1b [6] |
+| ENGINE | 0 | NONE |  |  | — | 0 |  | [HP] (#247) |
+| ENGINE | 2 | ENGINE ARMOUR PLATE | 1942 | F | ENGINE | 230 (est., 2% of 11,400) | A FIELD MOD: STEEL PLATES UNDER THE ENGINE AND ROUND THE RADIATOR. | est. (the plate rule), [AR] Q9 |
+| ENGINE | 1 | 780 LB EXTRA ARMOUR | 1943 | R | PILOT, ENGINE | 780 (the same kit; whole kit 875 lb) | A REAL FIT FOR LOW-LEVEL WORK: ABOUT 780 LB MORE ARMOUR ROUND THE COCKPIT, ENGINE AND RADIATOR, AGAINST FLAK. | typhoon1b [6] |
+| WINGS | 0 | NONE |  |  | — | 0 |  | [HP] (#247) |
+| WINGS | 1 | WING ARMOUR PLATE | 1942 | F | WINGS | 170 (est., 1.5% of 11,400) | A FIELD MOD: STEEL PLATES UNDER THE WING ROOTS AND GUN BAYS. | [5] |
+| TAIL | 0 | NONE |  |  | — | 0 |  | [HP] (#247) |
+| TAIL | 1 | TAIL ARMOUR PLATE | 1942 | F | TAIL | 55 (est., 0.5% of 11,400) | A FIELD MOD: STEEL PLATES ROUND THE TAIL'S CONTROL RUNS. | [5] |
+| FUSELAGE | 0 | NONE |  |  | — | 0 |  | [HP] (#247) |
+| FUSELAGE | 1 | FUSELAGE ARMOUR PLATE | 1942 | F | FUSELAGE | 170 (est., 1.5% of 11,400) | A FIELD MOD: STEEL PLATES ON THE REAR FUSELAGE'S SIDES AND FLOOR. | [5] |
+| TANKS | 0 | NONE |  |  | — | 0 |  | [HP] (#247) |
+| TANKS | 1 | SEALED TANKS | 1942 | R | TANKS (halves leaks) | 0 (in the plane's figures; sealing 160 lb, est.: 185 US gal x 0.875 = 162) | THE REAL FACTORY KIT: FOUR SELF-SEALING WING TANKS. | typhoon1b [4], f4f4 [1] |
+
+### Changed from the old ARMOUR rows
+
+- **Step 0 is NONE, the kit step 1** (armour.md: only the P-40E, F4F-4 and P-38F have factory armour), as the
+  game already has it since #247.
+- **The kit split:** ARMOUR 0's 230 lb was 95 lb of armour and 135 lb of sealing (both est.). The armour is
+  PILOT step 1; the sealing is SEALED TANKS, real. **Both weigh nothing** (owner, Q6), their weights kept for the
+  record.
+- **The sealing per US gallon** (owner, Q7): the ladder's 135 lb was 154 gal x 0.875 per Imperial gallon; per US
+  gallon it is 160 lb (armour.md's own example).
+- **The kit's note** is the game's (owner-reworded 2026-12-07), split into the PILOT and TANKS notes above
+  (approved, Q2).
+- **The kit renamed** `ARMOUR, SEALED TANKS` → `SEAT ARMOUR, SCREEN` (owner, Q2).
+- **ARMOUR 4 `780 LB EXTRA ARMOUR` is the whole kit** (owner, Q3): the factory kit and the 780 lb, 875 lb, PILOT
+  and ENGINE, without the sealing (1,010 lb before, with it). It costs 780 lb, what it adds (Q6). Its note is
+  history ("780 LB MORE"), so it is unchanged.
+- **The plates lose the factory kit:** WINGS 400 → 170 lb, TAIL 285 → 55, FUSELAGE 400 → 170 (each plate
+  alone), and each covers only its own zone, with no sealed tanks.
+- **Notes reworded:** each plate's "A FIELD MOD ADDED TO THE FACTORY ARMOUR:" becomes "A FIELD MOD:".
+- **New (Q9): an ENGINE field plate,** 230 lb by the shared rule, as the 780 lb kit was the zone's only fit and
+  also covers PILOT. It is far lighter than the kit and covers the engine alone. Its note is the Tempest V's
+  engine plate's.
+- **Revised 2026-12-10:** the names (Q2), the whole 780 lb kit (Q3), the weightless kit and sealing (Q6), the
+  sealing per US gallon (Q7), the ENGINE plate (Q9).
+- Nothing dropped.
+
+**Old saves:** today's `ARMOUR, SEALED TANKS` (sealed) → PILOT: SEAT ARMOUR, SCREEN and TANKS: SEALED TANKS.
 
 ## Notes
 

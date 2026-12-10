@@ -16,15 +16,64 @@ Drawn from the Spitfire Mk V's own sub-variants and service changes: the Vc and 
 | FUEL | 1 | 30 GAL SLIPPER TANK | 1941 | R | +30 gal, 115 in all (+35%); about 2.0 h (est.) | yes: a slipper tank under the centre section | A REAL FIT: THE VB WAS THE FIRST SPITFIRE BUILT FOR SLIPPER TANKS, AND THE 30 GAL ONE ADDED A THIRD MORE FUEL. | spitfire5b [1][9][19], [1][2] |
 | FUEL | 2 | 90 GAL SLIPPER TANK | 1942 | R | +90 gal, 175 in all (+106%); about 3.1 h (est.); 1,135 mi with no allowance for combat; AB320 with it 337.5 mph against 354, climb 2,145 against 2,660 ft/min | yes: a big slipper tank under the centre section | A REAL FIT FROM MARCH 1942, WHEN VBS FLEW TO MALTA ON IT: A 90 GAL SLIPPER TANK DOUBLED THE FUEL BUT COST SPEED. | spitfire5b [3], [1][2][10] |
 | FUEL | 3 | 45 GAL SLIPPER TANK | 1944 | R | +45 gal, 130 in all (+53%); about 2.3 h (est.) | yes: a deeper slipper tank under the centre section | A REAL FIT, STANDARDISED FOR THE SPITFIRE V WITH THE 30 GAL ONE: HALF AS MUCH FUEL AGAIN, FOR LONGER SWEEPS. | spitfire5b [19], [1] |
-| ARMOUR | 0 | NONE | 1941 | R | none in the game (owner) | no |  | spitfire5b (Upgrades) |
-| ARMOUR | 1 | UNDER-SEAT ARMOUR | 1941 | R | zones: PILOT, ENGINE (the glycol header tank's plate, cooling armour); weight: 175 lb (est.: 73 lb head and back plates, a 25 lb screen, 45 lb of other plates and covers, 32 lb of lower-tank sealing); no sealed tanks (the upper tank wasn't) | no | A REAL FIT OF THE VC: THE VB'S HEAD AND BACK PLATES, WITH MORE UNDER THE SEAT AND OVER THE WINGS' AMMUNITION. | spitfire5b [1], [13], f4f4 [1] |
-| ARMOUR | 2 | ENGINE ARMOUR PLATE | 1941 | F | zones: ENGINE; weight: 130 lb (est., 2% of the plane's 6,525 lb) | no | A FIELD MOD: STEEL PLATES UNDER THE ENGINE AND ROUND THE RADIATORS, LIGHTER THAN THE VC'S WHOLE KIT. | [14] |
-| ARMOUR | 3 | WING ARMOUR PLATE | 1941 | F | zones: WINGS; weight: 100 lb (est., 1.5% of the plane's 6,525 lb) | no | A FIELD MOD: STEEL PLATES UNDER THE WING ROOTS AND GUN BAYS, A ZONE NO SPITFIRE'S ARMOUR COVERED. | [14] |
-| ARMOUR | 4 | TAIL ARMOUR PLATE | 1941 | F | zones: TAIL; weight: 35 lb (est., 0.5% of the plane's 6,525 lb) | no | A FIELD MOD: STEEL PLATES ROUND THE TAIL'S CONTROL RUNS, A ZONE NO SPITFIRE'S ARMOUR COVERED. | [14] |
-| ARMOUR | 5 | FUSELAGE ARMOUR PLATE | 1941 | F | zones: FUSELAGE; weight: 100 lb (est., 1.5% of the plane's 6,525 lb) | no | A FIELD MOD: STEEL PLATES ON THE REAR FUSELAGE'S SIDES AND FLOOR, A ZONE NO SPITFIRE'S ARMOUR COVERED. | [14] |
 | BOMBS | 0 | NONE | 1941 | R | none | no |  | spitfire5b [2] |
 | BOMBS | 1 | 2 x 250 LB WING BOMBS | 1942 | R | 2 x 250 lb (500 lb) | yes: a 250 lb bomb under each wing | A REAL FIT, FIRST MADE ON MALTA FOR A VC IN 1942; VBS IN TUNISIA DIVE-BOMBED WITH IT FROM MARCH 1943. | spitfire5b [1], [3][6] |
 | BOMBS | 2 | 1 x 500 LB BELLY BOMB | 1943 | R | 1 x 500 lb | yes: a 500 lb bomb under the fuselage | A REAL FIT: VB FIGHTER-BOMBERS CARRIED ONE 500 LB BOMB UNDER THE FUSELAGE, A BIGGER BLAST THAN TWO 250S. | spitfire5b [2][10], [4] |
+
+## Armour by zone (#315)
+
+Approved by the owner on 2026-12-10 (`design/armour.md`, The regroup's decisions). It replaces this
+ladder's ARMOUR rows: one fit per zone, every zone at once, and SEALED TANKS a row of its own. Notes
+elsewhere in this file that name ARMOUR steps describe those old rows. `[AR]` is `design/armour.md`,
+`[HP]` `design/hangar_parts.md`; the other tags are this file's Sources.
+
+**Normal gross weight: 6,525 lb**, W3134 fully equipped (the plane doc; ladder [14]), the weight the ladder's
+plates were sized from. Factory tanks: 85 Imp gal (48 upper, 37 lower), 102 US gal (FUEL 0).
+
+**The Vb's own armour weighs nothing** (armour.md, Weight; Q6, by its "a bigger kit costs only what it adds"),
+a judgment call (armour.md, NQ2). The plane doc says "the Vb already had the 73 lb head and back plates, the plate
+over the glycol tank, the 3 mm cover over the fuel tanks and the bullet-proof windscreen of the 1940 Spitfires"
+(spitfire5b [1]), and the lower tank's self-sealing cover; its figures are W3134's, a Vb. The kit sold is the
+Vc's, which includes all that, so it costs only the Vc's additions, and the lower tank's sealing costs nothing.
+The first figure in Weight is what a fit costs. Rows run NONE first, then lightest first; step numbers keep the
+research's order.
+
+| Zone | Step | Name | Year | R/F | Covers | Weight (lb) | Note | Sources |
+|---|---|---|---|---|---|---|---|---|
+| PILOT | 0 | NONE | 1941 | R | — | 0 (none in the game, owner) |  | spitfire5b (Upgrades) |
+| PILOT | 1 | UNDER-SEAT ARMOUR | 1941 | R | PILOT, ENGINE | 25 (est., what the Vc adds: the 15 lb under-seat plate and 10 lb of ammunition-box plates; whole kit 143 lb: 73 lb head and back plates, a 25 lb screen, 45 lb of other plates and covers) | A REAL FIT OF THE VC: THE VB'S HEAD AND BACK PLATES, WITH MORE UNDER THE SEAT AND OVER THE WINGS' AMMUNITION. | spitfire5b [1], [13] |
+| PILOT | 2 | SEAT ARMOUR PLATE | 1941 | F | PILOT | 65 (est., 1% of 6,525) | A FIELD MOD: A PLATE BEHIND THE SEAT, FOR THE PILOT ALONE, LIGHTER THAN THE VC'S WHOLE KIT. | est. (the plate rule), [AR] Q9 |
+| ENGINE | 0 | NONE | 1941 | R | — | 0 |  | spitfire5b (Upgrades) |
+| ENGINE | 1 | UNDER-SEAT ARMOUR | 1941 | R | PILOT, ENGINE | 25 (the same kit; whole kit 143 lb) | A REAL FIT OF THE VC: THE VB'S HEAD AND BACK PLATES, WITH MORE UNDER THE SEAT AND OVER THE WINGS' AMMUNITION. | spitfire5b [1], [13] |
+| ENGINE | 2 | ENGINE ARMOUR PLATE | 1941 | F | ENGINE | 130 (est., 2% of 6,525) | A FIELD MOD: STEEL PLATES UNDER THE ENGINE AND ROUND THE RADIATORS, LIGHTER THAN THE VC'S WHOLE KIT. | [14] |
+| WINGS | 0 | NONE | 1941 | R | — | 0 |  | spitfire5b (Upgrades) |
+| WINGS | 1 | WING ARMOUR PLATE | 1941 | F | WINGS | 100 (est., 1.5% of 6,525) | A FIELD MOD: STEEL PLATES UNDER THE WING ROOTS AND GUN BAYS, A ZONE NO SPITFIRE'S ARMOUR COVERED. | [14] |
+| TAIL | 0 | NONE | 1941 | R | — | 0 |  | spitfire5b (Upgrades) |
+| TAIL | 1 | TAIL ARMOUR PLATE | 1941 | F | TAIL | 35 (est., 0.5% of 6,525) | A FIELD MOD: STEEL PLATES ROUND THE TAIL'S CONTROL RUNS, A ZONE NO SPITFIRE'S ARMOUR COVERED. | [14] |
+| FUSELAGE | 0 | NONE | 1941 | R | — | 0 |  | spitfire5b (Upgrades) |
+| FUSELAGE | 1 | FUSELAGE ARMOUR PLATE | 1941 | F | FUSELAGE | 100 (est., 1.5% of 6,525) | A FIELD MOD: STEEL PLATES ON THE REAR FUSELAGE'S SIDES AND FLOOR, A ZONE NO SPITFIRE'S ARMOUR COVERED. | [14] |
+| TANKS | 0 | NONE | 1941 | R | — | 0 |  | spitfire5b (Upgrades) |
+| TANKS | 1 | SEALED TANKS | 1941 | R | TANKS (halves leaks) | 0 (in the plane's figures; sealing 40 lb, est.: the lower tank's 37 gal = 44.4 US gal x 0.875 = 39) | A REAL FIT: A SELF-SEALING COVER ON THE LOWER TANK, AS ON EVERY SPITFIRE SINCE 1940; THE UPPER TANK STAYED BARE. | spitfire5b [1], f4f4 [1] |
+
+### Changed from the old ARMOUR rows
+
+- **ARMOUR 1 split** (owner, Q8): its 175 lb was 143 lb of armour and 32 lb of lower-tank sealing. The armour is
+  a two-zone kit, step 1 of PILOT and ENGINE, 143 lb; the sealing is SEALED TANKS, 40 lb per US gallon (Q7; the
+  ladder's 32 lb was per Imperial gallon), now a real fit (R) for the lower tank, where the first pass had a 90 lb
+  field mod for both tanks. Its note didn't mention the sealing, so it is unchanged; the TANKS note is new.
+- **ARMOUR 1 costs only the Vc's additions,** 25 lb (est., from the ladder's own breakdown), and the lower
+  tank's sealing nothing (Q6; a judgment call, above).
+- **Step numbers keep the research's order:** in ENGINE, ARMOUR 1 (the kit) is step 1 and ARMOUR 2 (the plate)
+  step 2; the first pass had numbered them by weight.
+- **New (Q9): a PILOT field plate,** 65 lb by the shared rule, as the kit was the zone's only fit and also covers
+  ENGINE. It is heavier than the 25 lb the kit costs; it costs less to buy, one zone against two (armour.md, NQ3).
+- ARMOUR 2 to 5 become step 1 or 2 of ENGINE, WINGS, TAIL and FUSELAGE, unchanged.
+- **Revised 2026-12-10:** the split kit and its lower-tank SEALED TANKS (Q8, Q7), the kit's 25 lb and the free
+  sealing (Q6), the PILOT plate (Q9), the step numbers (Q1), the TANKS fit named SEALED TANKS (Q2).
+- Nothing dropped or merged.
+
+**Old saves:** today's `UNDER-SEAT ARMOUR (VC)` → PILOT and ENGINE: UNDER-SEAT ARMOUR. Not sealed (today's step
+has no sealed flag).
 
 ## Notes
 
