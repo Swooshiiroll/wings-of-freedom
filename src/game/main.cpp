@@ -193,7 +193,7 @@ struct Options {
     bool sos = false;                  // --sos: call it at the start
     bool hold_fire = false;            // --shot: hold the guns
     bool hold_bomb = false;            // --shot: hold the bomb release
-    std::optional<PadModel> pad_model; // --pad: show a pad's prompts and drawing, for shots
+    std::optional<PadModel> pad_model; // --pad: show a pad's prompts, for shots
     std::string hold_name;             // --hold: the strip's held button
     float hold_share = 0.0f;
     bool has_auto_target = false; // --auto-target off|slight|hard

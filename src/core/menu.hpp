@@ -159,7 +159,7 @@ struct Menu {
     std::vector<std::string> report;     // at base: what the sortie earned
     std::vector<std::string> pads;       // Controller: the connected pads' names
     int pad = 0;                         // and which of them is yours
-    PadModel pad_model = PadModel::Xbox; // Controller: the pad it draws, and whose buttons
+    PadModel pad_model = PadModel::Xbox; // Controller: whose buttons it shows
 };
 
 // What a pause row does, and the row of an item.

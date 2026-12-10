@@ -6,7 +6,6 @@
 
 #include "core/canvas.hpp"
 #include "core/colour.hpp"
-#include "core/pad_drawing.hpp"
 #include "game/ui_draw.hpp"
 
 namespace wof::game {
@@ -43,33 +42,6 @@ float icon(SDL_Renderer* r, float x, float y, PadFamily f, PadButton b, bool str
                               : ui::kGlyph;
     }
     return w;
-}
-
-// The pad's drawing, as a texture: made again only when another pad's is wanted.
-void draw_pad(SDL_Renderer* r, float x, float y, PadModel m) {
-    static SDL_Texture* texture = nullptr;
-    static SDL_Renderer* owner = nullptr;
-    static int drawn = -1;
-    if (texture == nullptr || owner != r) {
-        texture = SDL_CreateTexture(r, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC,
-                                    kPadDrawW, kPadDrawH);
-        if (texture == nullptr) {
-            return;
-        }
-        SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
-        SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
-        owner = r;
-        drawn = -1;
-    }
-    if (drawn != static_cast<int>(m)) {
-        Canvas c(kPadDrawW, kPadDrawH);
-        draw_pad_model(c, 0, 0, m);
-        SDL_UpdateTexture(texture, nullptr, c.pixels().data(),
-                          kPadDrawW * static_cast<int>(sizeof(Colour)));
-        drawn = static_cast<int>(m);
-    }
-    const SDL_FRect dst{x, y, static_cast<float>(kPadDrawW), static_cast<float>(kPadDrawH)};
-    SDL_RenderTexture(r, texture, nullptr, &dst);
 }
 
 // What a button does, in words short enough for the drawing's margins.
@@ -152,13 +124,10 @@ void draw_controller_page(SDL_Renderer* r, const ControllerPage& page, int view_
         }
     }
 
-    // The picture: the pad, with each button's job beside it.
+    // Each button's job, in two columns (no picture of the pad for now: owner, 2026-12-10).
     const float art_x = ox + 228.0f;
-    constexpr float kArtW = 244.0f;
-    draw_pad(r, art_x + std::floor((kArtW - static_cast<float>(kPadDrawW)) * 0.5f), oy + 24.0f,
-             page.model);
     const auto jobs = [&](float x, const auto& buttons) {
-        float ly = oy + 141.0f;
+        float ly = oy + 26.0f;
         for (const PadButton b : buttons) {
             const float iw = icon(r, x, ly, family, b);
             ui::text(r, x + iw + 4.0f, ly + 1.0f, job(page.buttons, b), ui::kText);
@@ -169,8 +138,8 @@ void draw_controller_page(SDL_Renderer* r, const ControllerPage& page, int view_
     jobs(art_x + 128.0f, kRightButtons);
 
     // The sticks themselves, which can't be rebound.
-    ui::text(r, art_x + 12.0f, oy + 232.0f, "L STICK: FLY", ui::kDim);
-    ui::text(r, art_x + 128.0f, oy + 232.0f, "R: THROTTLE", ui::kDim);
+    ui::text(r, art_x + 12.0f, oy + 122.0f, "L STICK: FLY", ui::kDim);
+    ui::text(r, art_x + 128.0f, oy + 122.0f, "R: THROTTLE", ui::kDim);
 
     const std::string a{pad_token(PadButton::A)};
     const std::string x{pad_token(PadButton::X)};
