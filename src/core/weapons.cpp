@@ -32,7 +32,7 @@ struct Vec {
 }
 
 // Out along the right wing as the plane is pitched and banked (right wing down is positive). A
-// fixed gun's offset turns with the wings, so its rounds start where the gun is drawn (#304).
+// fixed gun's offset turns with the wings, so its tracer starts where the gun is drawn (#304).
 [[nodiscard]] Vec right_wing_of(const Body& b) noexcept {
     const float h = b.heading_deg * kDegToRad;
     const float p = b.pitch_deg * kDegToRad;
@@ -269,6 +269,10 @@ bool fall(Bomb& m, float gravity, float& gx, float& gy) noexcept {
 
 } // namespace
 
+float tracer_lift_px(const Round& r) noexcept {
+    return r.lift_u * kModelHeightPxPerU;
+}
+
 GroundSpot bomb_impact(const Body& b, const WeaponParams& p, const FlightParams& flight) noexcept {
     Bomb m = release(b, p, flight.height_share, -1);
     GroundSpot spot{m.x, m.y};
@@ -312,9 +316,13 @@ void fire_weapons(World& w, std::size_t body, const InputCommand& cmd, const Rul
         while (gun.wait_s <= 0.0f && gun.rounds > 0) {
             Round r;
             const float out = p.muzzle_u + ahead;
+            // Out along the banked wing across the ground, as the sprite draws the gun. Its height
+            // off the centre line is only drawn (lift_u): the round flies at the plane's own
+            // height, so banking never changes what it can hit.
             r.x = b.x + nose.x * out + wing.x * spec.side_u;
             r.y = b.y + nose.y * out + wing.y * spec.side_u;
-            r.z = b.z + nose.z * out + wing.z * spec.side_u;
+            r.z = b.z + nose.z * out;
+            r.lift_u = wing.z * spec.side_u;
             r.vx = nose.x * speed;
             r.vy = nose.y * speed;
             r.vz = nose.z * speed;

@@ -263,8 +263,12 @@ The simulation runs at a fixed **60 ticks per second**.
   invisible but hit all the same.
 - **Where a round starts:** `weapon.muzzle_u` ahead of the plane's centre along the nose, and each
   gun's own way out along the wing (`side_u`). That offset turns with the bank (owner, 2026-12-09,
-  #304), so in a turn the low wing's guns fire from lower and the high wing's from higher, where
-  the sprite shows them. Level, it lies flat at right angles to the heading.
+  #304), so a tracer starts at the gun the sprite shows: in a turn the low wing's from lower, the
+  high wing's from higher. Level, it lies flat at right angles to the heading.
+  - Across the ground the round starts out along the banked wing. Its height off the centre line
+    is only drawn (`Round::lift_u`, at the model's own height scale, as the sprite draws the gun):
+    the round itself flies at the plane's height. So a bank never changes what it can hit, or the
+    on-target lamp, and a low, banked plane's rounds never start underground.
 - **Hitting a plane:** a round's path crosses its **body**, a box from its nose to its tail
   reaching **4 u** either side, or its **wings** out to their tips (as its model has them), and the
   round is within the height rule's band there (owner, 2026-11-30). Hits are tested along the

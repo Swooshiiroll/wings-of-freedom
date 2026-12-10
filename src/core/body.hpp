@@ -152,7 +152,7 @@ struct Body {
     float z = 0.0f;
     float heading_deg = 0.0f; // compass: 0 north, 90 east, always in [0, 360)
     float pitch_deg = 0.0f;   // nose up is positive
-    float bank_deg = 0.0f;    // right wing down is positive (looks only)
+    float bank_deg = 0.0f;    // right wing down is positive
     float speed_u_s = 0.0f;   // airspeed, along the flight path
     float throttle = 0.0f;    // 0..1
     float fuel = 1.0f;        // share of a full tank
