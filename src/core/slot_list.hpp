@@ -10,8 +10,8 @@
 
 namespace wof {
 
-// The save slot list (design/saves.md, The slot list): Campaign on the title opens it. Which row
-// and button are lit, the name being typed, the dialogs, and what keys and the mouse do. No SDL
+// The save slot list (design/saves.md, The slot list): Singleplayer on the title opens it. Which
+// row and button are lit, the name being typed, the dialogs, and what keys and the mouse do. No SDL
 // and no files: the front end draws it (game/slots_view.hpp) and does what it asks
 // (game/game_dir.hpp).
 

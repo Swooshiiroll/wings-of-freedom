@@ -121,10 +121,12 @@ void take_off(World& w, const Rules& rules, int fit) {
     Body& me = w.bodies.front();
     const bool unhurt = me.unhurt;
     const bool endless = me.endless;
+    const Look look = me.look; // its paint (#290) flies out again with it
     const float x = std::clamp(me.x, 100.0f, static_cast<float>(kMapWidthU) - 100.0f);
     me = new_plane(rules, static_cast<PlaneId>(me.type), x, rules.base.takeoff_u, 0.0f, fit);
     me.unhurt = unhurt;
     me.endless = endless;
+    me.look = look;
     w.rounds.clear();
     w.bombs.clear();
 

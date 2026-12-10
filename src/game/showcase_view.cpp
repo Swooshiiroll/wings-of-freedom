@@ -15,7 +15,7 @@ namespace {
 
 constexpr float kGlyph = 8.0f;  // the debug font's character size
 constexpr float kRowH = 12.0f;  // a plane's row
-constexpr float kLookH = 22.0f; // a look's two lines
+constexpr float kLookH = 30.0f; // a look's three lines
 
 constexpr SDL_Color kTitle{255, 236, 170, 255};
 constexpr SDL_Color kText{236, 232, 200, 255};
@@ -92,7 +92,7 @@ struct Layout {
     const auto h = static_cast<float>(view_h);
     l.list_x = std::floor(w * 0.04f);
     l.list_y = 50.0f;
-    l.list_w = std::floor(w * 0.28f);
+    l.list_w = 120.0f; // the longest name, BEAUFIGHTER IF, and its margin
     l.panel_x = l.list_x + l.list_w + 12.0f;
     l.panel_y = 46.0f;
     l.panel_w = w - l.panel_x - l.list_x;
@@ -101,27 +101,27 @@ struct Layout {
     return l;
 }
 
-// A look's two lines: its name and year, then whether it's on, unlocked or what it takes.
+// A look's three lines, each short enough for the panel: its kind and whether it's on, unlocked or
+// locked; its name and year; and, locked, what it takes and your best.
 void look_lines(const PlaneProgress& p, PlaneId plane, Look look, std::string& first,
-                std::string& second) {
+                std::string& second, std::string& third) {
     const LookInfo info = look_info(plane, look);
-    if (look == Look::Plain) {
-        first = "PLAIN";
-    } else {
-        const char* kind = look == Look::Tour ? "TOUR COMPLETE"
-                           : experte(plane)   ? "EXPERTE"
-                                              : "ACE";
-        first = std::string(kind) + ": " + std::string(info.name);
+    const char* kind = look == Look::Plain  ? "PLAIN"
+                       : look == Look::Tour ? "TOUR COMPLETE"
+                       : experte(plane)     ? "EXPERTE"
+                                            : "ACE";
+    const char* state = p.look == look ? "EQUIPPED" : owns_look(p, look) ? "UNLOCKED" : "LOCKED";
+    first = std::string(kind) + " - " + state;
+    second.clear();
+    third.clear();
+    if (look != Look::Plain) {
+        second = std::string(info.name);
         if (info.year > 0) {
-            first += ", " + std::to_string(info.year);
+            second += ", " + std::to_string(info.year);
         }
     }
-    if (p.look == look) {
-        second = "EQUIPPED";
-    } else if (owns_look(p, look)) {
-        second = "UNLOCKED";
-    } else {
-        second = "LOCKED - " + goal_text(p, plane, look);
+    if (!owns_look(p, look)) {
+        third = goal_text(p, plane, look);
     }
 }
 
@@ -269,10 +269,16 @@ void draw_showcase(SDL_Renderer* r, ShowcaseArt& art, const Showcase& s, const P
         }
         std::string first;
         std::string second;
-        look_lines(pp, plane, look, first, second);
+        std::string third;
+        look_lines(pp, plane, look, first, second, third);
         const bool open = owns_look(pp, look);
-        text(r, l.panel_x + 4.0f, y, first, !open ? kOff : lit ? kTitle : kText);
-        text(r, l.panel_x + 12.0f, y + 9.0f, second, !open ? kOff : pp.look == look ? kGood : kDim);
+        text(r, l.panel_x + 2.0f, y, first,
+             !open             ? kOff
+             : pp.look == look ? kGood
+             : lit             ? kTitle
+                               : kText);
+        text(r, l.panel_x + 2.0f, y + 9.0f, second, open ? kText : kDim);
+        text(r, l.panel_x + 2.0f, y + 18.0f, third, kDim); // what a locked one takes
     }
 
     centred(r, w * 0.5f, h - 14.0f,

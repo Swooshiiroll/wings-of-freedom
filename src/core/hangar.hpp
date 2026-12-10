@@ -84,7 +84,7 @@ void hangar_move(Hangar& h, int by);
 enum class HangarAction : std::uint8_t {
     None,
     Fly,
-    Quit,       // to the title screen
+    Quit,       // to the Singleplayer Menu (#310), or the title outside a save
     Rules,      // training: the range's options (Training Options)
     NextNation, // the nation tab
     PrevNation,

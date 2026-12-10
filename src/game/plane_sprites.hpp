@@ -115,9 +115,14 @@ class PlaneSprites {
         int step = kFullSizeStep;
     };
 
+    // A bake's key: the step in bits 0-7, the parts 8-15, the model 16-21 and the look 22-23. It
+    // stays under 24 bits: posed() shifts it up 39 more, and a look past bit 63 would be lost (a
+    // Tour Complete pose drawn from a Plain one's texture).
     [[nodiscard]] static std::uint32_t key_of(ModelId id, Look look, std::uint32_t parts,
                                               int step) noexcept {
-        return (static_cast<std::uint32_t>(look) << 24u) | (static_cast<std::uint32_t>(id) << 16u) |
+        static_assert(static_cast<std::uint32_t>(ModelId::P51D) < 64u, "models fit in 6 bits");
+        static_assert(kLookCount <= 4, "looks fit in 2 bits");
+        return (static_cast<std::uint32_t>(look) << 22u) | (static_cast<std::uint32_t>(id) << 16u) |
                (parts << 8u) | static_cast<std::uint32_t>(step);
     }
     static Pixels bake_pixels(ModelId id, Look look, std::uint32_t parts, int step);

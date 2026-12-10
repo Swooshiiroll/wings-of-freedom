@@ -16,12 +16,17 @@ template <typename E> [[nodiscard]] E cycled(E value, int count, int dir) noexce
     return static_cast<E>((static_cast<int>(value) + dir + count) % count);
 }
 
-// The planes training offers you, in order: every playable nation's line.
-[[nodiscard]] std::vector<int> training_planes() {
+// The planes training offers you, in order: every playable nation's line; inside a save (`own`,
+// #310), only the planes it owns.
+[[nodiscard]] std::vector<int> training_planes(const Progress* own) {
     std::vector<int> out;
     for (const Nation n : kRosterNations) {
-        for (const PlaneId id : fighter_line(n)) {
-            out.push_back(static_cast<int>(id));
+        const FighterLine line = fighter_line(n);
+        for (std::size_t step = 0; step < line.size(); ++step) {
+            if (own == nullptr ||
+                own->nations[static_cast<std::size_t>(nation_slot(n))].planes[step].owned) {
+                out.push_back(static_cast<int>(line[step]));
+            }
         }
     }
     return out;
@@ -73,7 +78,7 @@ void refresh_foes(Menu& m, const Settings& s) noexcept {
     const auto flip = [](bool& v) { v = !v; };
     switch (row) {
     case kTrainPlane:
-        r.plane = stepped(training_planes(), static_cast<int>(range_plane(r, m.home)), dir);
+        r.plane = stepped(training_planes(m.own), static_cast<int>(range_plane(r, m.home)), dir);
         refresh_foes(m, s);
         return true;
     case kTrainFighters:
