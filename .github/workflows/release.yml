@@ -51,8 +51,10 @@ jobs:
 
       - name: Release notes
         run: |
-          # The earlier test builds' tags: the change log lists what's new since the last.
-          git fetch -q --depth=1 origin "refs/tags/v${{ steps.v.outputs.base }}-pre.*:refs/tags/v${{ steps.v.outputs.base }}-pre.*"
+          # The earlier test builds' tags: the change log lists what's new since the last. Forced
+          # (+): the checkout above made this build's own tag a plain one on its commit, and git won't
+          # swap that for the real annotated tag unforced (pre.99's release failed on it).
+          git fetch -q --depth=1 origin "+refs/tags/v${{ steps.v.outputs.base }}-pre.*:refs/tags/v${{ steps.v.outputs.base }}-pre.*"
           tools/release-notes.sh "$GITHUB_REF_NAME" > out-notes.md
           cat out-notes.md
 
