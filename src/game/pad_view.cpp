@@ -18,9 +18,8 @@ void blit(SDL_Renderer* r, const Canvas& c, float x, float y) {
             if ((p >> 24u) == 0u) {
                 continue;
             }
-            SDL_SetRenderDrawColor(
-                r, static_cast<Uint8>(p >> 16u), static_cast<Uint8>(p >> 8u),
-                static_cast<Uint8>(p), static_cast<Uint8>(p >> 24u));
+            SDL_SetRenderDrawColor(r, static_cast<Uint8>(p >> 16u), static_cast<Uint8>(p >> 8u),
+                                   static_cast<Uint8>(p), static_cast<Uint8>(p >> 24u));
             const SDL_FRect dot{x + static_cast<float>(col), y + static_cast<float>(row), 1.0f,
                                 1.0f};
             SDL_RenderFillRect(r, &dot);
@@ -81,10 +80,9 @@ struct Spot {
 void pad_body(Canvas& c) {
     const Colour fill = rgb(58, 66, 82);
     const Colour edge = rgb(150, 162, 186);
-    const std::vector<Point> shape{{14, 20},  {26, 16},  {42, 18},  {70, 18},  {86, 16},
-                                   {98, 20},  {105, 34}, {110, 60}, {107, 76}, {98, 80},
-                                   {88, 70},  {76, 58},  {36, 58},  {24, 70},  {14, 80},
-                                   {5, 76},   {2, 60},   {7, 34}};
+    const std::vector<Point> shape{{14, 20},  {26, 16},  {42, 18},  {70, 18}, {86, 16}, {98, 20},
+                                   {105, 34}, {110, 60}, {107, 76}, {98, 80}, {88, 70}, {76, 58},
+                                   {36, 58},  {24, 70},  {14, 80},  {5, 76},  {2, 60},  {7, 34}};
     c.polygon(shape, fill);
     for (std::size_t i = 0; i < shape.size(); ++i) {
         const Point a = shape[i];
@@ -176,8 +174,8 @@ void draw_controller_page(SDL_Renderer* r, const ControllerPage& page, int view_
             ui::text_right(r, kLeft + kListW - 4.0f, y + 1.0f, "< " + row.value + " >", c);
         } else if (row.button >= 0) {
             const auto b = static_cast<PadButton>(row.button);
-            icon(r,
-                 kLeft + kListW - 4.0f - static_cast<float>(pad_icon_width(page.family, b)), y, //
+            icon(r, kLeft + kListW - 4.0f - static_cast<float>(pad_icon_width(page.family, b)),
+                 y, //
                  page.family, b);
         }
     }

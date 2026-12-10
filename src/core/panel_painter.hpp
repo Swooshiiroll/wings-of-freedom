@@ -161,8 +161,9 @@ class Painter {
         constexpr int kBarW = kBlocks * kStep - 1;
         int words_w = -1; // a glyph's gap after the last one doesn't count
         for (const char ch : words) {
-            words_w += is_pad_token(ch) ? pad_icon_width(family, token_button(ch)) + 1
-                                        : kGlyphAdvance;
+            words_w += is_pad_token(ch)
+                           ? pad_icon_width(family, token_button(ch), PadIconSize::Strip) + 1
+                           : kGlyphAdvance;
         }
         const int total = words_w + (hold < 0.0f ? 0 : kGlyphAdvance + kBarW);
         const int left = static_cast<int>(std::floor(cx)) - total / 2;
@@ -171,8 +172,9 @@ class Painter {
         for (std::size_t i = 0; i < words.size(); ++i) {
             if (is_pad_token(words[i])) {
                 const PadButton b = token_button(words[i]);
-                draw_pad_icon(c_, x, top - (kPadIconH - kGlyphH) / 2, family, b);
-                x += pad_icon_width(family, b) + 1;
+                draw_pad_icon(c_, x, top - (kPadStripIconH - kGlyphH) / 2, family, b,
+                              PadIconSize::Strip);
+                x += pad_icon_width(family, b, PadIconSize::Strip) + 1;
             } else {
                 c_.text(x, top, words.substr(i, 1), colour);
                 x += kGlyphAdvance;

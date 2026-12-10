@@ -105,7 +105,6 @@
 #include "core/camera.hpp"
 #include "core/cockpit_damage.hpp"
 #include "core/controls.hpp"
-#include "core/pad_icons.hpp"
 #include "core/crash_sheet.hpp"
 #include "core/damage.hpp"
 #include "core/dashboard.hpp"
@@ -120,6 +119,7 @@
 #include "core/map.hpp"
 #include "core/menu.hpp"
 #include "core/menu_nav.hpp"
+#include "core/pad_icons.hpp"
 #include "core/progress.hpp"
 #include "core/radar.hpp"
 #include "core/rng.hpp"
@@ -194,7 +194,7 @@ struct Options {
     bool hold_bomb = false;           // --shot: hold the bomb release
     PadFamily mock_family = PadFamily::Xbox; // --pad
     std::string mock;                        // --mock
-    std::string hold_name;            // --hold: the strip's held button
+    std::string hold_name;                   // --hold: the strip's held button
     float hold_share = 0.0f;
     bool has_auto_target = false; // --auto-target off|slight|hard
     AutoTargeting auto_target = AutoTargeting::Off;
@@ -475,8 +475,8 @@ int parse_options(int argc, char** argv, Options& out) {
             out.hold_name = value.substr(0, eq);
             out.hold_share = std::strtof(value.c_str() + eq + 1, nullptr);
         } else if (std::strcmp(argv[i], "--pad") == 0 && has_value) {
-            out.mock_family = std::strcmp(argv[++i], "ps") == 0 ? PadFamily::PlayStation
-                                                                : PadFamily::Xbox;
+            out.mock_family =
+                std::strcmp(argv[++i], "ps") == 0 ? PadFamily::PlayStation : PadFamily::Xbox;
         } else if (std::strcmp(argv[i], "--mock") == 0 && has_value) {
             out.mock = argv[++i];
         } else if (std::strcmp(argv[i], "--fire") == 0) {
@@ -3907,16 +3907,18 @@ int main(int argc, char** argv) {
                 game::draw_button_sheet(renderer, fit.w, fit.h);
             } else if (opts.mock == "offer") {
                 game::draw_pad_offer(renderer, opts.mock_family,
-                                     opts.mock_family == PadFamily::Xbox ? "Xbox Wireless Controller"
-                                                                         : "DualSense Wireless",
+                                     opts.mock_family == PadFamily::Xbox
+                                         ? "Xbox Wireless Controller"
+                                         : "DualSense Wireless",
                                      fit.w, fit.h);
             } else if (opts.mock == "page") {
                 game::ControllerPage page;
                 page.family = opts.mock_family;
-                page.rows = {{"Pad", opts.mock_family == PadFamily::Xbox ? "Xbox" : "DualSense", -1},
-                             {"Invert dive/climb", "Off", -1},
-                             {"Dead zone", "Medium", -1},
-                             {"Stick response", "Curved", -1}};
+                page.rows = {
+                    {"Pad", opts.mock_family == PadFamily::Xbox ? "Xbox" : "DualSense", -1},
+                    {"Invert dive/climb", "Off", -1},
+                    {"Dead zone", "Medium", -1},
+                    {"Stick response", "Curved", -1}};
                 const std::pair<const char*, PadButton> shown[] = {
                     {"Guns", PadButton::RightShoulder},
                     {"Cannons", PadButton::RightTrigger},
