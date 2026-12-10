@@ -158,6 +158,32 @@ class Painter {
         c_.text_centred(cx, static_cast<int>(std::floor(cy)) - kGlyphH / 2, words, colour);
     }
 
+    // The message strip's words, with a held button's bar of five blocks after them.
+    void strip_words(float cx, float cy, std::string_view words, Colour colour, float hold) {
+        if (hold < 0.0f) {
+            text_at(cx, cy, words, colour);
+            return;
+        }
+        constexpr int kBlocks = 5;
+        constexpr int kBlockW = 4;
+        constexpr int kStep = kBlockW + 1;
+        constexpr int kBarW = kBlocks * kStep - 1;
+        const int words_w = text_width(words);
+        const int left = static_cast<int>(std::floor(cx)) - (words_w + kGlyphAdvance + kBarW) / 2;
+        const int top = static_cast<int>(std::floor(cy)) - kGlyphH / 2;
+        c_.text_centred(static_cast<float>(left) + static_cast<float>(words_w) / 2.0f, top, words,
+                        colour);
+        const int full = static_cast<int>(hold * static_cast<float>(kBlocks));
+        for (int i = 0; i < kBlocks; ++i) {
+            const Rect block{left + words_w + kGlyphAdvance + i * kStep, top, kBlockW, kGlyphH};
+            if (i < full) {
+                c_.fill(block, colour);
+            } else {
+                c_.frame(block, colour);
+            }
+        }
+    }
+
     // A picture centred at (cx, cy), leaving alone any pixel inside the `keep` rectangles.
     void stamp(std::string_view name, int cx, int cy, const std::vector<ArtRect>& keep = {}) {
         const auto found = art_.find(name);

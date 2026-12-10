@@ -142,6 +142,7 @@ struct PanelState {
     bool own_blast = false;
     std::string message;
     Tone tone = Tone::Status;
+    float hold = -1.0f; // a button held: how full its bar is, 0..1 (-1: none)
     // What's left of each part (by Part), 1 whole to 0 gone.
     std::array<float, kParts> health{1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
     ModelId model = ModelId::P26;
@@ -226,6 +227,9 @@ struct MessageInput {
     bool edge_warning = false;
     std::string notice;
     float notice_s = 0.0f;
+    bool notice_warns = false; // the notice is a refusal, in red
+    std::string hold_name;     // a button being held (core/controls.hpp): over everything
+    float hold_share = 0.0f;
     std::string offer;           // the next wave, yours to call
     bool turning_back = false;   // over a closed runway
     float runway_warn_s = -1.0f; // near the edge with it closed: for this much longer
@@ -235,6 +239,7 @@ struct MessageInput {
 struct Message {
     std::string text;
     Tone tone = Tone::Status;
+    float hold = -1.0f; // a bar after the text, 0..1 (-1: none)
 };
 [[nodiscard]] Message panel_message(const MessageInput& in);
 

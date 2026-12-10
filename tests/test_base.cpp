@@ -349,7 +349,7 @@ TEST_CASE("The strip warns of a closed runway with the time left and the SOS key
     in.runway_warn_s = 82.4f;
     CHECK(panel_message(in).text == "RUNWAY CLOSED - 01:23");
     in.sos_key = "P";
-    CHECK(panel_message(in).text == "RUNWAY CLOSED - 01:23   P: SOS");
+    CHECK(panel_message(in).text == "RUNWAY CLOSED - 01:23   HOLD P: SOS");
     in.turning_back = true;
     CHECK(panel_message(in).text == "RUNWAY CLOSED: TURNING BACK");
 }

@@ -1,5 +1,6 @@
 add_executable(wof
   bindings.cpp
+  gamepad.cpp
   bomb_sprites.cpp
   dashboard_view.cpp
   effects.cpp

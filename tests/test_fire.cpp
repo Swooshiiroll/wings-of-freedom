@@ -297,7 +297,7 @@ TEST_CASE("The strip says you're on fire and how to put it out") {
     in.extinguish_key = "F";
     in.notice = "ENEMY DOWN";
     in.notice_s = 1.0f;
-    CHECK(panel_message(in).text == "ENGINE FIRE! F: EXTINGUISHER (1)");
+    CHECK(panel_message(in).text == "ENGINE FIRE! HOLD F: EXTINGUISHER (1)");
     CHECK(panel_message(in).tone == Tone::Warning);
     in.bottles = 0;
     CHECK(panel_message(in).text == "ENGINE FIRE! DIVE FAST TO PUT IT OUT");

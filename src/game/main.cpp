@@ -50,6 +50,8 @@
 //     --auto-target M developer tool: auto-targeting off, slight or hard (else settings.txt)
 //     --wave N        developer tool: the first wave is wave N
 //     --fire, --bomb  developer tool: with --shot, hold the guns or the bomb release throughout
+//     --hold NAME=S   developer tool: with --shot, the message strip as a held button shows it,
+//                     its bar S full (0..1)
 //     --sprite-sheet F  developer tool: save every baked pose of your fighter to F (PNG) and exit;
 //                     with --damage, a lost wing or tail is left off
 //     --sprite-scale PCT  developer tool: the sprite sheet's size, 25-150 (in steps of 1/8)
@@ -76,11 +78,12 @@
 //     --version       print the version and exit
 //
 // Keys (design/flight.md, Controls; rebindable in the menu): Left/Right turn, Up dive, Down climb,
-// Shift/Ctrl throttle up/down, Z guns, X bombs (hold to ripple), C switch heavy weapon, Esc the
-// pause menu. Developer keys: F1 overlay, F3 your gun aim, F11 fullscreen; in Training
-// only, F4 bomb marker, F5/F6 take hits, F7 repair, the number pad damages single parts (9 starts a
-// fire). When a run ends, Enter or R starts a new one. The tuning file (tuning.txt next to the
-// executable) is reloaded when it changes.
+// Shift/Ctrl throttle up/down, Z guns, A cannons, X bombs (hold to ripple), C switch heavy weapon,
+// T next target (held: closest), G aim forgiveness, H auto-targeting (held: the aid), F and P held
+// 1 s for the extinguisher and SOS, Esc the pause menu. Pads: design/controller.md. Developer keys:
+// F1 overlay, F11 fullscreen; in Training only, F4 bomb marker, F5/F6 take hits, F7 repair, the
+// number pad damages single parts (9 starts a fire). When a run ends, Enter or R starts a new one.
+// The tuning file (tuning.txt next to the executable) is reloaded when it changes.
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
@@ -104,6 +107,7 @@
 #include "core/bomb_sheet.hpp"
 #include "core/camera.hpp"
 #include "core/cockpit_damage.hpp"
+#include "core/controls.hpp"
 #include "core/crash_sheet.hpp"
 #include "core/damage.hpp"
 #include "core/dashboard.hpp"
@@ -146,6 +150,7 @@
 #include "game/effects.hpp"
 #include "game/front_view.hpp"
 #include "game/game_dir.hpp"
+#include "game/gamepad.hpp"
 #include "game/ground_view.hpp"
 #include "game/hangar_view.hpp"
 #include "game/menu_view.hpp"
@@ -190,7 +195,9 @@ struct Options {
     bool sos = false;                 // --sos: call it at the start
     bool hold_fire = false;           // --shot: hold the guns
     bool hold_bomb = false;           // --shot: hold the bomb release
-    bool has_auto_target = false;     // --auto-target off|slight|hard
+    std::string hold_name;            // --hold: the strip's held button
+    float hold_share = 0.0f;
+    bool has_auto_target = false; // --auto-target off|slight|hard
     AutoTargeting auto_target = AutoTargeting::Off;
     const char* damage = nullptr; // --damage engine=10,lwing=0,...
     float burn_s = -1.0f;         // --burn S: the engine on fire for S seconds already
@@ -479,6 +486,15 @@ int parse_options(int argc, char** argv, Options& out) {
                 return 2;
             }
             out.wave = static_cast<int>(n);
+        } else if (std::strcmp(argv[i], "--hold") == 0 && has_value) {
+            const std::string value = argv[++i];
+            const std::size_t eq = value.find('=');
+            if (eq == std::string::npos) {
+                std::fprintf(stderr, "--hold takes NAME=SHARE\n");
+                return 2;
+            }
+            out.hold_name = value.substr(0, eq);
+            out.hold_share = std::strtof(value.c_str() + eq + 1, nullptr);
         } else if (std::strcmp(argv[i], "--fire") == 0) {
             out.hold_fire = true;
         } else if (std::strcmp(argv[i], "--bomb") == 0) {
@@ -1826,6 +1842,11 @@ int main(int argc, char** argv) {
         }
         size = start_window(usable.w, usable.h);
     }
+    // Pads (design/controller.md): not for shots and sheets. Without them the keys still fly.
+    if (!tool_mode && !SDL_InitSubSystem(SDL_INIT_GAMEPAD)) {
+        SDL_Log("no pads: %s", SDL_GetError());
+    }
+
     SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
     if (tool_mode) {
         flags |= SDL_WINDOW_HIDDEN;
@@ -2297,6 +2318,20 @@ int main(int argc, char** argv) {
         bool target_pressed = false; // and the next-target key
         bool extinguish_pressed = false;
         bool sos_pressed = false;
+        // Pads, and the buttons with a hold (core/controls.hpp). A button down as a menu closes
+        // is no flight input until it's let go.
+        game::Gamepads pads;
+        std::uint32_t pad_prev = 0;
+        std::uint32_t pad_blocked = 0;
+        bool pad_was_busy = true;
+        std::array<bool, kActions> tapped{}; // pressed since the last tick
+        struct Holds {
+            HoldTimer target;
+            HoldTimer auto_aim;
+            HoldTimer extinguish;
+            HoldTimer sos;
+        } holds;
+        std::string refused; // the banner that's shown in red
         bool overlay = opts.overlay;
         game::DashboardView dashboard(renderer, base_path != nullptr ? base_path : "");
 
@@ -3246,6 +3281,53 @@ int main(int argc, char** argv) {
             end_run();
         }
 
+        const auto say = [&](const SettingNotice& n) {
+            apply_menu(MenuAction::SettingsChanged);
+            banner = n.text;
+            banner_s = 2.0f;
+            refused = n.refused ? n.text : std::string{};
+        };
+        const auto press = [&](Action a) {
+            switch (a) {
+            case Action::ZoomIn:
+            case Action::ZoomOut:
+                settings.zoom = zoom_step(settings.zoom, a == Action::ZoomIn ? -1 : 1);
+                apply_menu(MenuAction::SettingsChanged);
+                banner = settings.zoom == Zoom::Close ? "ZOOM: CLOSE"
+                         : settings.zoom == Zoom::Far ? "ZOOM: FAR"
+                                                      : "ZOOM: MEDIUM";
+                banner_s = 2.0f;
+                break;
+            case Action::RadarRange:
+                // Only the jet has a radar.
+                if (plane_type(world.bodies[0].type).panel == PanelKind::Jet) {
+                    radar_range = (radar_range + 1) % static_cast<int>(kRadarMiles.size());
+                    banner = format(
+                        "RADAR: %d MILES",
+                        static_cast<int>(kRadarMiles[static_cast<std::size_t>(radar_range)]));
+                    banner_s = 2.0f;
+                }
+                break;
+            case Action::SwitchHeavy:
+                switch_pressed = true;
+                break;
+            case Action::NextWave:
+                next_pressed = true;
+                break;
+            case Action::AimForgiveness:
+                say(cycle_aim(settings));
+                break;
+            case Action::NextTarget: // a tap or a hold: the tick's timers decide
+            case Action::AutoTargeting:
+            case Action::Extinguish:
+            case Action::Sos:
+                tapped[static_cast<std::size_t>(a)] = true;
+                break;
+            default:
+                break; // held: read each tick
+            }
+        };
+
         while (running) {
             // Training inside a save offers only its own planes (#310), whichever menu is open.
             menu.own = inside_save ? &progress : nullptr;
@@ -3254,6 +3336,7 @@ int main(int argc, char** argv) {
             SDL_Event e;
             while (SDL_PollEvent(&e)) {
                 const bool in_menu = menu.page != MenuPage::Closed;
+                pads.handle(e);
                 if (e.type == SDL_EVENT_QUIT) {
                     running = false;
                 } else if (e.type == SDL_EVENT_WINDOW_ENTER_FULLSCREEN ||
@@ -3314,12 +3397,6 @@ int main(int argc, char** argv) {
                         if (can_pause(world.bodies.front())) {
                             open_menu(menu);
                         }
-                    } else if (e.key.key == SDLK_F3) {
-                        settings.your_aim = static_cast<HeightRule>(
-                            (static_cast<int>(settings.your_aim) + 1) % kHeightRules);
-                        apply_menu(MenuAction::SettingsChanged);
-                        banner = format("GUN AIM: %s", height_rule_name(settings.your_aim));
-                        banner_s = 2.0f;
                     } else if (training && e.key.key == SDLK_F4) {
                         marker = !marker;
                     } else if (training && !run_over && e.key.key == SDLK_F5) {
@@ -3351,35 +3428,50 @@ int main(int argc, char** argv) {
                                     static_cast<int>(std::lround(tuning.look.crater_max)));
                         banner = part_report(world.bodies[0], *pad, tuning.rules);
                         banner_s = 2.0f;
-                    } else if (game::is_key(settings.keys, Action::ZoomIn, e.key.scancode) ||
-                               game::is_key(settings.keys, Action::ZoomOut, e.key.scancode)) {
-                        const bool in = game::is_key(settings.keys, Action::ZoomIn, e.key.scancode);
-                        settings.zoom = zoom_step(settings.zoom, in ? -1 : 1);
-                        apply_menu(MenuAction::SettingsChanged);
-                        banner = settings.zoom == Zoom::Close ? "ZOOM: CLOSE"
-                                 : settings.zoom == Zoom::Far ? "ZOOM: FAR"
-                                                              : "ZOOM: MEDIUM";
-                        banner_s = 2.0f;
-                    } else if (game::is_key(settings.keys, Action::RadarRange, e.key.scancode)) {
-                        // Only the jet has a radar.
-                        if (plane_type(world.bodies[0].type).panel == PanelKind::Jet) {
-                            radar_range = (radar_range + 1) % static_cast<int>(kRadarMiles.size());
-                            banner =
-                                format("RADAR: %d MILES",
-                                       static_cast<int>(
-                                           kRadarMiles[static_cast<std::size_t>(radar_range)]));
-                            banner_s = 2.0f;
+                    } else {
+                        for (std::size_t i = 0; i < kActions; ++i) {
+                            const auto a = static_cast<Action>(i);
+                            if (game::is_key(settings.keys, a, e.key.scancode)) {
+                                press(a);
+                            }
                         }
-                    } else if (game::is_key(settings.keys, Action::SwitchHeavy, e.key.scancode)) {
-                        switch_pressed = true;
-                    } else if (game::is_key(settings.keys, Action::NextWave, e.key.scancode)) {
-                        next_pressed = true;
-                    } else if (game::is_key(settings.keys, Action::NextTarget, e.key.scancode)) {
-                        target_pressed = true;
-                    } else if (game::is_key(settings.keys, Action::Extinguish, e.key.scancode)) {
-                        extinguish_pressed = true;
-                    } else if (game::is_key(settings.keys, Action::Sos, e.key.scancode)) {
-                        sos_pressed = true;
+                    }
+                }
+            }
+            // Your pad: Start pauses and resumes, its buttons act, and unplugged it pauses.
+            const PadState pad_now = pads.read();
+            const std::uint32_t pad_new = (pad_now.buttons | pads.take_pressed()) & ~pad_prev;
+            pad_prev = pad_now.buttons;
+            pad_blocked &= pad_now.buttons;
+            const auto busy = [&]() {
+                return at_front || in_hangar || fitting || menu.page != MenuPage::Closed;
+            };
+            if (!busy() && pad_was_busy) {
+                pad_blocked |= pad_now.buttons;
+            }
+            pad_was_busy = busy();
+            const bool unplugged = pads.take_unplugged();
+            PadState pad_started;
+            pad_started.buttons = pad_new;
+            if (pad_started.down(PadButton::Start) && !at_front && !in_hangar && !fitting) {
+                if (menu.page == MenuPage::Pause) {
+                    apply_menu(menu_input(menu, MenuInput::Back, settings));
+                } else if (menu.page == MenuPage::Closed && can_pause(world.bodies.front())) {
+                    open_menu(menu);
+                }
+            } else if (unplugged && !busy() && can_pause(world.bodies.front())) {
+                open_menu(menu);
+            }
+            if (busy()) {
+                holds = Holds{};
+                tapped = {};
+            } else {
+                for (std::size_t i = 0; i < kActions; ++i) {
+                    const auto a = static_cast<Action>(i);
+                    const auto button = pad_button_of(a);
+                    if (button && pad_started.down(*button) &&
+                        (pad_blocked & (1u << static_cast<unsigned>(*button))) == 0u) {
+                        press(a);
                     }
                 }
             }
@@ -3463,6 +3555,7 @@ int main(int argc, char** argv) {
             tuning.rules.player_collisions = settings.collisions;
             InputCommand scripted;
             scripted.guns = opts.hold_fire;
+            scripted.cannons = opts.hold_fire;
             scripted.heavy = opts.hold_bomb;
             // After a crash of yours the battle goes on a moment before the death screen
             // (look.death_wait_s), so you see your plane burning on the ground.
@@ -3476,10 +3569,38 @@ int main(int argc, char** argv) {
                     dying_s += kTickSeconds;
                 }
                 previous = world.bodies;
-                const InputCommand asked =
-                    shot_mode ? scripted
-                              : game::read_command(settings, keys.data(), switch_pressed,
-                                                   next_pressed, extinguish_pressed, sos_pressed);
+                InputCommand asked = scripted;
+                bool closest_pressed = false;
+                if (!shot_mode) {
+                    PadState pad = pad_now;
+                    pad.buttons &= ~pad_blocked;
+                    const auto down = [&](Action a) {
+                        const KeyPair& k = settings.keys[static_cast<std::size_t>(a)];
+                        const auto button = pad_button_of(a);
+                        return tapped[static_cast<std::size_t>(a)] ||
+                               (k.main != kNoKey && keys[static_cast<std::size_t>(k.main)]) ||
+                               (k.alt != kNoKey && keys[static_cast<std::size_t>(k.alt)]) ||
+                               (button && pad.down(*button));
+                    };
+                    const auto target = holds.target.update(down(Action::NextTarget), kTickSeconds);
+                    target_pressed = target_pressed || target.tap;
+                    closest_pressed = target.hold;
+                    const auto aiming =
+                        holds.auto_aim.update(down(Action::AutoTargeting), kTickSeconds);
+                    if (aiming.tap) {
+                        say(cycle_auto_targeting(settings));
+                    } else if (aiming.hold) {
+                        say(toggle_targeting_aid(settings));
+                    }
+                    extinguish_pressed =
+                        holds.extinguish.update(down(Action::Extinguish), kTickSeconds).hold;
+                    sos_pressed = holds.sos.update(down(Action::Sos), kTickSeconds).hold;
+                    tapped = {};
+                    asked = merge_commands(game::read_command(settings, keys.data(), switch_pressed,
+                                                              next_pressed, extinguish_pressed,
+                                                              sos_pressed),
+                                           pad_command(pad, settings.pad));
+                }
                 const std::array<InputCommand, 1> commands = {
                     assist(steering, world, tuning.rules, 0, lock.body,
                            auto_targeting_in_use(settings), asked)};
@@ -3496,7 +3617,7 @@ int main(int argc, char** argv) {
                 } else {
                     score_tick(score, world, tuning.rules.score, kTickSeconds);
                 }
-                update_lock(lock, world, 0, target_pressed);
+                update_lock(lock, world, 0, target_pressed, closest_pressed);
                 target_pressed = false;
                 effects.add(world.events, tuning.rules.weapon.blast_radius_u,
                             static_cast<int>(std::lround(tuning.look.crater_max)));
@@ -3749,6 +3870,7 @@ int main(int argc, char** argv) {
             }
             said.notice = banner;
             said.notice_s = banner_s;
+            said.notice_warns = !refused.empty() && banner == refused;
             said.status =
                 training
                     ? std::string("TRAINING RANGE")
@@ -3768,9 +3890,27 @@ int main(int argc, char** argv) {
                                  ? "PRESS " + game::key_label(code) + " FOR THE NEXT WAVE"
                                  : std::string("BIND A NEXT WAVE KEY (ESC, CONTROLS)");
             }
+            const auto filling = [&](const HoldTimer& hold, const char* name, bool matters) {
+                const auto share = hold.share();
+                if (said.hold_name.empty() && matters && share) {
+                    said.hold_name = name;
+                    said.hold_share = *share;
+                }
+            };
+            const Body& flown_now = world.bodies.front();
+            filling(holds.extinguish, "EXTINGUISHER",
+                    on_fire(flown_now) && flown_now.damage.bottles > 0);
+            filling(holds.sos, "SOS", world.base.closed_s > 0.0f && !world.base.sos_used);
+            filling(holds.target, "CLOSEST TARGET", true);
+            filling(holds.auto_aim, "TARGETING AID", true);
+            if (shot_mode) {
+                said.hold_name = opts.hold_name;
+                said.hold_share = opts.hold_share;
+            }
             const Message message = panel_message(said);
             gauges.message = message.text;
             gauges.tone = message.tone;
+            gauges.hold = message.hold;
             // The needles' wag (design/dashboard.md), before the damage, which holds stuck ones
             // still.
             wag.update(gauges, tuning.look.wag);

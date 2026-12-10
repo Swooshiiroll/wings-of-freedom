@@ -5,6 +5,8 @@ them under its version (see CLAUDE.md, "Releasing").
 
 ## [Unreleased]
 
+- Fly with a pad (`design/controller.md`, phase 1): left stick flies, right stick works the throttle, RB guns and RT cannons, and the rest of the layout in the design; Start pauses, and unplugging your pad pauses too. Guns and cannons now fire separately (Z and A on the keyboard) on planes that have both. New keys: A cannons, G aim (in place of F3), H auto-targeting (held: the targeting aid), and holding T jumps to the closest target. The extinguisher and SOS now need a 1 s hold, shown filling on the message strip. Menus other than pause still need the keyboard or mouse (#311).
+
 ### Fly and fight (v0.1)
 
 The first playable build. Choose the US or Germany and fly a pre-war fighter over a 12.5-mile
@@ -37,6 +39,7 @@ The lines below are in the order built; later ones replace earlier ones.
 - `design/aircraft_roster.md`: a long tree of notable planes (sub-versions included) for the US, Germany and the UK, 1931 to 1945, 12 fighters a nation then about 6 bombers, open to buy by points, in pages by era in the hangar, the enemy climbing its own line against a random enemy nation; jets later (#242).
 - `design/launcher.md` and `design/saves.md`: a launcher in the game's pixel style that lists stable releases (and test builds when asked), installs versions side by side in a shared game directory, shows their notes, offers updates on start and updates itself, with installers for Windows and Linux; unlimited named save slots stamped with the version that wrote them, a backup when an older save is updated, and newer saves blocked in older versions (#257).
 - `design/crash_sites.md`: crash sites: a wreck where a plane hits the ground (a scrap pile, torn up or scratched up by crash angle) with a drag path, burnt patch and strewn bits, the bombs' pixel blast and shake, a 2-minute fire that blackens the wreck, a 5-minute black smoke column; collisions that break the nearest part and fall; the death screen waiting a moment (#236).
+- `design/controller.md`: controller support for the whole game: PlayStation, Xbox-style, the 2015 Steam Controller and the Steam Deck; the owner's pad layout for flying (left stick flies, right stick throttle, RB guns and RT cannons as a new split, 1 s holds) and for menus (triggers switch nation, bumpers the era page); five new actions that reach the keyboard too; prompts in the pad's own colours for whatever you touched last; an Options > Controller page with your pad, invert, dead zone, response, rumble, bindings and a picture of the pad; a pad keyboard for naming; rumble; pause when the pad is unplugged; the launcher's pad support; in four phases (#307).
 
 ### Added
 - Hits go where you aim: from a side, a round hits what it crosses (engine, cockpit, fuselage or tail); from ahead or astern it can hit the tail and finds the engine far more often; a round on a wing may miss it for the fuselage or engine. Enemy engines are weaker (25 on fighters) and tails tougher (30 on fighters).

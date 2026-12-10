@@ -353,3 +353,22 @@ TEST_CASE("The slip ball rests centred, thrown off going down and sloshing in a 
     s.turn_deg_s = 10.0f;
     CHECK(ball_place(s) == -1.0f);
 }
+
+TEST_CASE("A held button takes the message strip in red, with its bar; a refusal is red too") {
+    MessageInput in;
+    in.edge_countdown_s = 5.0f;
+    in.hold_name = "SOS";
+    in.hold_share = 0.6f;
+    const Message held = panel_message(in);
+    CHECK(held.text == "SOS");
+    CHECK(held.tone == Tone::Warning);
+    CHECK(held.hold == doctest::Approx(0.6f));
+
+    MessageInput said;
+    said.notice = "TARGETING AID OFF";
+    said.notice_s = 1.0f;
+    said.notice_warns = true;
+    const Message no = panel_message(said);
+    CHECK(no.tone == Tone::Warning);
+    CHECK(no.hold < 0.0f);
+}

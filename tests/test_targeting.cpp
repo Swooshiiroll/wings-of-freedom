@@ -540,3 +540,15 @@ TEST_CASE("Steering onto a turning enemy as a pilot would, Hard takes hold and k
         CHECK(holding > 9 * kTicksPerSecond);
     }
 }
+
+TEST_CASE("Held, the target button jumps to the closest enemy, not the one nearest the nose") {
+    const Rules r;
+    World w = you(r);
+    const int ahead = enemy(w, r, 0.0f, 600.0f, 0.0f, 0.0f);
+    const int behind = enemy(w, r, 0.0f, -200.0f, 0.0f, 0.0f);
+    TargetLock lock;
+    update_lock(lock, w, 0, false);
+    CHECK(lock.body == ahead);
+    update_lock(lock, w, 0, false, true);
+    CHECK(lock.body == behind);
+}

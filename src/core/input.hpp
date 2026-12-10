@@ -27,7 +27,8 @@ struct InputCommand {
     std::int8_t turn = 0;      // -127 full left .. 127 full right
     std::int8_t pitch = 0;     // -127 full dive (W) .. 127 full climb (S)
     std::int8_t throttle = 0;  // -127 throttle down .. 127 throttle up (a rate, not a setting)
-    bool guns = false;         // held: fire the guns
+    bool guns = false;         // held: fire the guns (machine guns, on a plane with both)
+    bool cannons = false;      // held: fire the cannons (design/controller.md)
     bool heavy = false;        // held: release the selected heavy weapon
     bool switch_heavy = false; // pressed this tick: select the next heavy weapon
     bool next_wave = false;    // pressed this tick: call the next wave (design/flight.md, Waves)

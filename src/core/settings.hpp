@@ -27,19 +27,22 @@ enum class Action : std::uint8_t {
     Climb,
     ThrottleUp,
     ThrottleDown,
-    Guns,
+    Guns,    // the machine guns (all the guns of a plane with one kind)
+    Cannons, // 20 mm and up
     Heavy,
     SwitchHeavy,
-    NextWave,   // call the next wave, once it can be
-    NextTarget, // move the targeting gauge's lock on
-    Extinguish, // the fire extinguisher (design/damage.md)
-    ZoomIn,     // the play area closer
+    NextWave,       // call the next wave, once it can be
+    NextTarget,     // move the targeting gauge's lock on; held, the closest
+    AimForgiveness, // cycle your gun aim
+    AutoTargeting,  // cycle auto-targeting; held, the targeting aid on or off
+    Extinguish,     // the fire extinguisher (design/damage.md)
+    ZoomIn,         // the play area closer
     ZoomOut,
     Sos,        // open a closed runway and call the escort (design/base.md)
     TightTurn,  // held with a turn: turn tighter
     RadarRange, // the jet's radar: its next range (design/jet_panel.md)
 };
-inline constexpr std::size_t kActions = 17;
+inline constexpr std::size_t kActions = 20;
 [[nodiscard]] const char* action_name(Action a) noexcept; // "Turn left"
 
 inline constexpr int kNoKey = 0;
@@ -63,7 +66,7 @@ inline constexpr int kKeySlots = 2;
 
 // Left/Right turn, Up dive, Down climb, Shift/Ctrl throttle (left and right), Z guns, X heavy,
 // C switch heavy, F extinguisher, N next wave, T next target, = and - (and the keypad's + and -)
-// zoom, V the radar's range.
+// zoom, V the radar's range, A cannons, G aim forgiveness, H auto-targeting.
 [[nodiscard]] KeyBindings default_keys() noexcept;
 
 // Esc and F1-F12 belong to the menus and developer tools.
@@ -83,6 +86,18 @@ bool parse_auto_targeting(std::string_view text, AutoTargeting& out) noexcept;
 [[nodiscard]] const char* cockpit_mode_name(CockpitMode m) noexcept; // "full", "looks", "off"
 bool parse_cockpit_mode(std::string_view text, CockpitMode& out) noexcept;
 
+// A pad's options (design/controller.md): until the Controller page, set in settings.txt.
+enum class DeadZone : std::uint8_t { Small, Medium, Large };
+enum class StickResponse : std::uint8_t { Curved, Straight };
+
+struct PadSettings {
+    bool invert = false; // forward climbs
+    DeadZone dead_zone = DeadZone::Medium;
+    StickResponse response = StickResponse::Curved;
+
+    friend constexpr bool operator==(const PadSettings&, const PadSettings&) = default;
+};
+
 struct Settings {
     AutoLevel auto_level = AutoLevel::On;
     HeightRule your_aim = HeightRule::Forgiving;
@@ -101,6 +116,7 @@ struct Settings {
     bool vsync = true;
     bool needle_wag = true; // the dashboard's needles wag (design/dashboard.md)
     KeyBindings keys = default_keys();
+    PadSettings pad;
 
     friend constexpr bool operator==(const Settings&, const Settings&) = default;
 };

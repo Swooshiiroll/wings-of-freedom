@@ -26,6 +26,7 @@ namespace {
 InputCommand fire(bool guns, bool bombs = false, int pitch = 0) {
     InputCommand c;
     c.guns = guns;
+    c.cannons = guns; // the whole trigger: machine guns and cannons
     c.heavy = bombs;
     c.pitch = static_cast<std::int8_t>(pitch);
     return c;

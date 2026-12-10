@@ -8,12 +8,32 @@ namespace {
 
 // The actions' names in the file, in Action order.
 constexpr std::array<const char*, kActions> kFileNames = {
-    "turn_left", "turn_right", "dive",         "climb",      "throttle_up", "throttle_down",
-    "guns",      "heavy",      "switch_heavy", "next_wave",  "next_target", "extinguish",
-    "zoom_in",   "zoom_out",   "sos",          "tight_turn", "radar_range",
+    "turn_left",
+    "turn_right",
+    "dive",
+    "climb",
+    "throttle_up",
+    "throttle_down",
+    "guns",
+    "cannons",
+    "heavy",
+    "switch_heavy",
+    "next_wave",
+    "next_target",
+    "aim_forgiveness",
+    "auto_targeting",
+    "extinguish",
+    "zoom_in",
+    "zoom_out",
+    "sos",
+    "tight_turn",
+    "radar_range",
 };
 
 constexpr int kMaxScancode = 511;
+
+constexpr std::array<const char*, 3> kDeadZoneWords = {"small", "medium", "large"};
+constexpr std::array<const char*, 2> kResponseWords = {"curved", "straight"};
 
 constexpr std::array<const char*, 4> kStyleWords = {"mixed", "turn", "dive", "head-on"};
 constexpr std::array<const char*, kRangeSkills> kSkillWords = {"rookie", "regular", "veteran",
@@ -257,7 +277,13 @@ const char* action_name(Action a) noexcept {
     case Action::NextWave:
         return "Next wave";
     case Action::NextTarget:
-        return "Next target";
+        return "Next / closest target";
+    case Action::Cannons:
+        return "Cannons";
+    case Action::AimForgiveness:
+        return "Aim forgiveness";
+    case Action::AutoTargeting:
+        return "Auto-target / aid";
     case Action::Extinguish:
         return "Extinguisher";
     case Action::ZoomIn:
@@ -276,23 +302,26 @@ const char* action_name(Action a) noexcept {
 
 KeyBindings default_keys() noexcept {
     KeyBindings k{};
-    k[static_cast<std::size_t>(Action::TurnLeft)] = {80, kNoKey};   // Left
-    k[static_cast<std::size_t>(Action::TurnRight)] = {79, kNoKey};  // Right
-    k[static_cast<std::size_t>(Action::Dive)] = {82, kNoKey};       // Up: stick forward
-    k[static_cast<std::size_t>(Action::Climb)] = {81, kNoKey};      // Down
-    k[static_cast<std::size_t>(Action::ThrottleUp)] = {225, 229};   // the Shifts
-    k[static_cast<std::size_t>(Action::ThrottleDown)] = {224, 228}; // the Ctrls
-    k[static_cast<std::size_t>(Action::Guns)] = {29, kNoKey};       // Z
-    k[static_cast<std::size_t>(Action::Heavy)] = {27, kNoKey};      // X
-    k[static_cast<std::size_t>(Action::SwitchHeavy)] = {6, kNoKey}; // C
-    k[static_cast<std::size_t>(Action::NextWave)] = {17, kNoKey};   // N
-    k[static_cast<std::size_t>(Action::NextTarget)] = {23, kNoKey}; // T
-    k[static_cast<std::size_t>(Action::Extinguish)] = {9, kNoKey};  // F
-    k[static_cast<std::size_t>(Action::ZoomIn)] = {46, 87};         // = (+) and keypad +
-    k[static_cast<std::size_t>(Action::ZoomOut)] = {45, 86};        // - and keypad -
-    k[static_cast<std::size_t>(Action::Sos)] = {19, kNoKey};        // P
-    k[static_cast<std::size_t>(Action::TightTurn)] = {44, kNoKey};  // Space
-    k[static_cast<std::size_t>(Action::RadarRange)] = {25, kNoKey}; // V
+    k[static_cast<std::size_t>(Action::TurnLeft)] = {80, kNoKey};       // Left
+    k[static_cast<std::size_t>(Action::TurnRight)] = {79, kNoKey};      // Right
+    k[static_cast<std::size_t>(Action::Dive)] = {82, kNoKey};           // Up: stick forward
+    k[static_cast<std::size_t>(Action::Climb)] = {81, kNoKey};          // Down
+    k[static_cast<std::size_t>(Action::ThrottleUp)] = {225, 229};       // the Shifts
+    k[static_cast<std::size_t>(Action::ThrottleDown)] = {224, 228};     // the Ctrls
+    k[static_cast<std::size_t>(Action::Guns)] = {29, kNoKey};           // Z
+    k[static_cast<std::size_t>(Action::Cannons)] = {4, kNoKey};         // A
+    k[static_cast<std::size_t>(Action::AimForgiveness)] = {10, kNoKey}; // G
+    k[static_cast<std::size_t>(Action::AutoTargeting)] = {11, kNoKey};  // H
+    k[static_cast<std::size_t>(Action::Heavy)] = {27, kNoKey};          // X
+    k[static_cast<std::size_t>(Action::SwitchHeavy)] = {6, kNoKey};     // C
+    k[static_cast<std::size_t>(Action::NextWave)] = {17, kNoKey};       // N
+    k[static_cast<std::size_t>(Action::NextTarget)] = {23, kNoKey};     // T
+    k[static_cast<std::size_t>(Action::Extinguish)] = {9, kNoKey};      // F
+    k[static_cast<std::size_t>(Action::ZoomIn)] = {46, 87};             // = (+) and keypad +
+    k[static_cast<std::size_t>(Action::ZoomOut)] = {45, 86};            // - and keypad -
+    k[static_cast<std::size_t>(Action::Sos)] = {19, kNoKey};            // P
+    k[static_cast<std::size_t>(Action::TightTurn)] = {44, kNoKey};      // Space
+    k[static_cast<std::size_t>(Action::RadarRange)] = {25, kNoKey};     // V
     return k;
 }
 
@@ -420,6 +449,11 @@ std::string to_settings(const Settings& s) {
     out += std::string("needle_wag = ") + (s.needle_wag ? "on" : "off") + "\n";
     out += std::string("nation = ") + nation_word(s.nation) + "\n";
     out += range_lines(s.range);
+    out += std::string("pad_invert = ") + (s.pad.invert ? "on" : "off") + "\n";
+    out += std::string("pad_dead_zone = ") +
+           kDeadZoneWords[static_cast<std::size_t>(s.pad.dead_zone)] + "\n";
+    out += std::string("pad_response = ") +
+           kResponseWords[static_cast<std::size_t>(s.pad.response)] + "\n";
     out += "keys_version = " + std::to_string(kKeysVersion) + "\n";
     out += "# Keys: SDL scancode numbers, main and second (0 = none)\n";
     for (std::size_t i = 0; i < kActions; ++i) {
@@ -475,6 +509,22 @@ bool from_settings(std::string_view text, Settings& s, std::string& errors) {
             ok = parse_nation(value, n);
             if (ok) {
                 s.nation = playable(n) ? n : Nation::US; // a nation with no planes yet
+            }
+        } else if (key == "pad_invert") {
+            ok = parse_switch(value, s.pad.invert);
+        } else if (key == "pad_dead_zone") {
+            for (std::size_t i = 0; i < kDeadZoneWords.size(); ++i) {
+                if (value == kDeadZoneWords[i]) {
+                    s.pad.dead_zone = static_cast<DeadZone>(i);
+                    ok = true;
+                }
+            }
+        } else if (key == "pad_response") {
+            for (std::size_t i = 0; i < kResponseWords.size(); ++i) {
+                if (value == kResponseWords[i]) {
+                    s.pad.response = static_cast<StickResponse>(i);
+                    ok = true;
+                }
             }
         } else if (key == "zoom") {
             ok = parse_zoom(value, s.zoom);

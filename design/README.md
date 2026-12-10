@@ -17,3 +17,4 @@ Each doc has: purpose, rules and numbers, interactions, UI, edge cases, scope, a
 `launcher.md`: the launcher: versions side by side in a game directory, release notes, updates, installers (#257).
 `saves.md`: save slots in the game directory, stamped with the version that wrote them (#257).
 `crash_sites.md`: the wreck, fire and smoke a crash leaves, collisions that fall, the death-screen wait (#236).
+`controller.md`: controller support: pads in flight and every menu, pad prompts, the Controller page, a pad keyboard, rumble, the launcher (#307).

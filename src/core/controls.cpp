@@ -1,0 +1,155 @@
+#include "core/controls.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+
+#include "core/units.hpp"
+
+namespace wof {
+namespace {
+
+[[nodiscard]] constexpr float dead_share(DeadZone zone) noexcept {
+    return zone == DeadZone::Small ? 0.08f : zone == DeadZone::Large ? 0.25f : 0.15f;
+}
+
+[[nodiscard]] std::int8_t as_axis(float v) noexcept {
+    return static_cast<std::int8_t>(
+        std::lround(std::clamp(v, -1.0f, 1.0f) * static_cast<float>(kAxisFull)));
+}
+
+[[nodiscard]] std::int8_t stronger(std::int8_t a, std::int8_t b) noexcept {
+    return std::abs(static_cast<int>(a)) >= std::abs(static_cast<int>(b)) ? a : b;
+}
+
+} // namespace
+
+float shape_stick(float v, DeadZone zone, StickResponse response) noexcept {
+    const float dead = dead_share(zone);
+    const float size = std::min(1.0f, std::abs(v));
+    if (size <= dead) {
+        return 0.0f;
+    }
+    float t = (size - dead) / (1.0f - dead);
+    if (response == StickResponse::Curved) {
+        t = 0.4f * t + 0.6f * t * t * t;
+    }
+    return v < 0.0f ? -t : t;
+}
+
+std::optional<PadButton> pad_button_of(Action a) noexcept {
+    switch (a) {
+    case Action::Guns:
+        return PadButton::RightShoulder;
+    case Action::Cannons:
+        return PadButton::RightTrigger;
+    case Action::Heavy:
+        return PadButton::X;
+    case Action::SwitchHeavy:
+        return PadButton::A;
+    case Action::TightTurn:
+        return PadButton::LeftShoulder;
+    case Action::NextTarget:
+        return PadButton::B;
+    case Action::ZoomIn:
+        return PadButton::DpadUp;
+    case Action::ZoomOut:
+        return PadButton::DpadDown;
+    case Action::AimForgiveness:
+        return PadButton::DpadLeft;
+    case Action::AutoTargeting:
+        return PadButton::DpadRight;
+    case Action::Extinguish:
+        return PadButton::LeftTrigger;
+    case Action::Sos:
+        return PadButton::Y;
+    case Action::NextWave:
+        return PadButton::LeftStick;
+    case Action::RadarRange:
+        return PadButton::RightStick;
+    case Action::TurnLeft:
+    case Action::TurnRight:
+    case Action::Dive:
+    case Action::Climb:
+    case Action::ThrottleUp:
+    case Action::ThrottleDown:
+        break; // the sticks
+    }
+    return std::nullopt;
+}
+
+InputCommand pad_command(const PadState& pad, const PadSettings& s) noexcept {
+    const auto held = [&](Action a) {
+        const auto b = pad_button_of(a);
+        return b && pad.down(*b);
+    };
+    InputCommand c;
+    c.turn = as_axis(shape_stick(pad.left_x, s.dead_zone, s.response));
+    // Forward dives, as Up does, unless inverted.
+    const float pitch = shape_stick(pad.left_y, s.dead_zone, s.response);
+    c.pitch = as_axis(s.invert ? -pitch : pitch);
+    // The throttle is a rate: half the stick, half as fast.
+    c.throttle = as_axis(-shape_stick(pad.right_y, s.dead_zone, StickResponse::Straight));
+    c.guns = held(Action::Guns);
+    c.cannons = held(Action::Cannons);
+    c.heavy = held(Action::Heavy);
+    c.tight = held(Action::TightTurn);
+    return c;
+}
+
+InputCommand merge_commands(const InputCommand& keys, const InputCommand& pad) noexcept {
+    InputCommand c = keys;
+    c.turn = stronger(keys.turn, pad.turn);
+    c.pitch = stronger(keys.pitch, pad.pitch);
+    c.throttle = stronger(keys.throttle, pad.throttle);
+    c.guns = keys.guns || pad.guns;
+    c.cannons = keys.cannons || pad.cannons;
+    c.heavy = keys.heavy || pad.heavy;
+    c.tight = keys.tight || pad.tight;
+    return c;
+}
+
+HoldTimer::Result HoldTimer::update(bool down, float dt) noexcept {
+    Result r;
+    if (down) {
+        held_s += dt;
+        // A hair under: sixty ticks of a sixtieth don't quite make one.
+        if (!fired && held_s >= kHoldS - 0.001f) {
+            fired = true;
+            r.hold = true;
+        }
+        return r;
+    }
+    r.tap = held_s > 0.0f && !fired;
+    held_s = 0.0f;
+    fired = false;
+    return r;
+}
+
+std::optional<float> HoldTimer::share() const noexcept {
+    if (fired || held_s < kHoldShowS) {
+        return std::nullopt;
+    }
+    return std::min(1.0f, held_s / kHoldS);
+}
+
+SettingNotice cycle_aim(Settings& s) {
+    s.your_aim = static_cast<HeightRule>((static_cast<int>(s.your_aim) + 1) % kHeightRules);
+    return {std::string("GUN AIM: ") + height_rule_name(s.your_aim), false};
+}
+
+SettingNotice cycle_auto_targeting(Settings& s) {
+    if (!s.targeting) {
+        return {"TARGETING AID OFF", true};
+    }
+    s.auto_targeting =
+        static_cast<AutoTargeting>((static_cast<int>(s.auto_targeting) + 1) % kAutoTargetings);
+    return {std::string("AUTO-TARGETING: ") + auto_targeting_name(s.auto_targeting), false};
+}
+
+SettingNotice toggle_targeting_aid(Settings& s) {
+    s.targeting = !s.targeting;
+    return {s.targeting ? "TARGETING AID: ON" : "TARGETING AID: OFF", false};
+}
+
+} // namespace wof

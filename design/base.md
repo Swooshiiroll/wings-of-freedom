@@ -53,6 +53,9 @@ going home a choice. Numbers are (start) values in `tuning.txt` (`base.*`, `scor
 
 ## SOS
 
+**Called by holding its key or button for 1 s** (owner, 2026-12-09): it can be called only once a
+sortie, so a stray press does nothing.
+
 - Key **P** (Options, Controls), only while the runway is closed, **once per wave** (it recharges
   as the next wave arrives).
 - Opens the runway at once and calls an escort, which arrives after **20 s**.
