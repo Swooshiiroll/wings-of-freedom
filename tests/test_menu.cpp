@@ -1,3 +1,4 @@
+#include "core/controls.hpp"
 #include "core/menu.hpp"
 
 #include <cstddef>
@@ -41,7 +42,7 @@ TEST_CASE("Options: values change with left, right and select, and Back returns"
     press(m, s, MenuInput::Down, 2);
     press(m, s, MenuInput::Select);
     REQUIRE(m.page == MenuPage::Options);
-    press(m, s, MenuInput::Down, 2); // past Display, to auto-leveling
+    press(m, s, MenuInput::Down, 3); // past Controller and Display, to auto-leveling
     CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::SettingsChanged);
     CHECK(s.auto_level == AutoLevel::Assisted);
     press(m, s, MenuInput::Right);
@@ -295,7 +296,7 @@ TEST_CASE("Options, Display: zoom, fullscreen, units, frame rate, VSync, needle 
     Menu m;
     Settings s;
     open_options(m);
-    press(m, s, MenuInput::Down);
+    press(m, s, MenuInput::Down, 2);
     REQUIRE(m.row == kOptionsDisplay);
     CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::None);
     REQUIRE(m.page == MenuPage::Display);
@@ -528,4 +529,38 @@ TEST_CASE("Changing their nation keeps a saved bomber choice while bombers are o
     m.row = training_line(m, kTrainEnemyNation);
     CHECK(menu_input(m, MenuInput::Right, s) == MenuAction::SettingsChanged);
     CHECK(s.range.bomber_plane == static_cast<int>(PlaneId::Heyford));
+}
+
+TEST_CASE("The Controller page: pick your pad, bind a button, clear one, reset and back") {
+    Menu m;
+    Settings s;
+    open_options(m);
+    press(m, s, MenuInput::Down);
+    CHECK(m.row == kOptionsController);
+    press(m, s, MenuInput::Select);
+    REQUIRE(m.page == MenuPage::Controller);
+    CHECK(menu_rows(m) == kPadRows);
+    m.pads = {"DualSense", "Xbox"};
+    CHECK(menu_input(m, MenuInput::Right, s) == MenuAction::SettingsChanged);
+    CHECK(m.pad == 1);
+    CHECK(s.pad.name == "Xbox");
+    m.row = kPadFirstAction; // Guns
+    press(m, s, MenuInput::Select);
+    REQUIRE(m.capturing);
+    CHECK(menu_key(m, 4, s) == MenuAction::None); // a key isn't a button
+    CHECK(menu_pad(m, PadButton::B, s) == MenuAction::SettingsChanged);
+    CHECK_FALSE(m.capturing);
+    CHECK(pad_button_of(s.pad, Action::Guns) == PadButton::B);
+    press(m, s, MenuInput::Select);
+    CHECK(menu_pad(m, PadButton::Start, s) == MenuAction::None); // cancels
+    CHECK_FALSE(m.capturing);
+    CHECK(pad_button_of(s.pad, Action::Guns) == PadButton::B);
+    CHECK(menu_input(m, MenuInput::Clear, s) == MenuAction::SettingsChanged);
+    CHECK_FALSE(pad_button_of(s.pad, Action::Guns));
+    m.row = kPadReset;
+    press(m, s, MenuInput::Select);
+    CHECK(s.pad.buttons == default_pad_buttons());
+    press(m, s, MenuInput::Back);
+    CHECK(m.page == MenuPage::Options);
+    CHECK(m.row == kOptionsController);
 }

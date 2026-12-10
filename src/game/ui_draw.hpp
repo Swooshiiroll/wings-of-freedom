@@ -3,9 +3,13 @@
 #include <SDL3/SDL.h>
 
 #include <cstddef>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
+
+#include "core/pad_family.hpp"
+#include "core/pad_icons.hpp"
 
 namespace wof::game::ui {
 
@@ -24,6 +28,15 @@ inline constexpr SDL_Color kWarn{240, 180, 90, 255};
 inline constexpr SDL_Color kBad{235, 110, 90, 255};
 inline constexpr SDL_Color kGood{140, 210, 120, 255};
 inline constexpr SDL_Color kLitFill{255, 220, 120, 60};
+
+// Whose buttons the prompts show (design/controller.md, Prompts): none while the keyboard or
+// mouse was touched last. Set once a frame by the game.
+void set_prompting(std::optional<PadFamily> family) noexcept;
+[[nodiscard]] std::optional<PadFamily> prompting() noexcept;
+// A hint written for the keyboard, with the pad's buttons in place of the keys while prompting.
+[[nodiscard]] std::string prompt(std::string hint);
+// A pad button's picture, 9 px high; returns its width.
+float pad_button(SDL_Renderer* r, float x, float y, PadFamily f, PadButton b);
 
 void colour(SDL_Renderer* r, SDL_Color c);
 [[nodiscard]] float width_of(std::string_view s) noexcept;

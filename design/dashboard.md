@@ -20,8 +20,10 @@ arrows, wave banners and other text: **Nation** (default), **Imperial** or **Met
 
 ## Layout and art
 
-The panel is **pixel art at the game's own scale** (owner, 2026-11-28): 480 x 80, one panel pixel
-per world pixel, in the owner's layout. One design for both nations, whose German dial numbers
+The panel is **pixel art at the game's own scale** (owner, 2026-11-28): 480 x 82, one panel pixel
+per world pixel, in the owner's layout (the PSD stays 480 x 80: the game
+makes the message strip 2 px taller for the pad's button pictures, 3 px narrower, and the damage
+diagram's box 79 x 79 beside it, with the gauges re-centred; owner, 2026-12-10). One design for both nations, whose German dial numbers
 are separate parts.
 
 ```

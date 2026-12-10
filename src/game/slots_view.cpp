@@ -102,7 +102,8 @@ void draw_dialog(SDL_Renderer* r, const SlotList& l, const SlotLayout& s, bool c
         if (l.problem != NameProblem::None) {
             centred(r, s.box_x, s.box_w, y, std::string(name_problem_text(l.problem)), kBad);
         }
-        centred(r, s.box_x, s.box_w, s.choice_y + 3.0f, "ENTER: OK   ESC: CANCEL", kDim);
+        centred(r, s.box_x, s.box_w, s.choice_y + 3.0f, ui::prompt("ENTER: OK   ESC: CANCEL"),
+                kDim);
         return;
     }
     case SlotMode::ConfirmDelete:

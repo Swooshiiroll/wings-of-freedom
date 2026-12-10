@@ -397,7 +397,7 @@ void runway(const PanelState& s, Painter& p) {
 // light of their own.
 void damage_diagram(const PanelState& s, Painter& p) {
     const ArtRect box = p.rect("damage_background");
-    p.image("damage_background");
+    p.stretched("damage_background");
     const auto health = [&s](Part part) { return s.health[static_cast<std::size_t>(part)]; };
     const std::vector<Block> model = airframe_model(s.model);
     const std::vector<WireLine> lines = top_wireframe(model);
@@ -646,6 +646,33 @@ Colour ArtLayout::colour(std::string_view name) const noexcept {
     return found == colours.end() ? kInk : found->second;
 }
 
+// The owner's art was drawn 480 x 80. The panel is two rows taller, for the message strip (owner,
+// 2026-12-10), so the parts that have to follow are moved here rather than in the art: the strip
+// grows, and the damage box with it, to end level. On the pre-war panel the box stays square, so
+// the gauges between the bombs box and it move left, spaced evenly, and the strip is shorter.
+void arrange_layout(ArtLayout& layout, PanelKind panel) {
+    constexpr int kShift = 3;
+    const bool jet = panel == PanelKind::Jet;
+    for (auto& [name, r] : layout.parts) {
+        if (name == "message_background") {
+            r.h += kStripExtra;
+            r.w -= jet ? 0 : kShift;
+        } else if (name == "damage_background") {
+            const int grow = kStripExtra + 1; // the strip ended a pixel lower
+            r.h += grow;
+            if (!jet) {
+                r.x -= kShift;
+                r.w += grow;
+            }
+        } else if (name.starts_with("damage_pilot")) {
+            r.x -= jet ? 0 : 1;
+            r.y += kStripExtra + 1;
+        } else if (!jet && name != "panel_background" && r.x >= 160) {
+            r.x -= kShift;
+        }
+    }
+}
+
 bool parse_art_layout(std::string_view text, ArtLayout& layout, std::string& errors,
                       PanelKind panel) {
     const std::size_t errors_before = errors.size();
@@ -692,6 +719,7 @@ bool parse_art_layout(std::string_view text, ArtLayout& layout, std::string& err
     } else {
         std::for_each(kNeeded.begin(), kNeeded.end(), need);
     }
+    arrange_layout(layout, panel);
     return errors.size() == errors_before;
 }
 
@@ -703,13 +731,13 @@ void paint_panel(Canvas& c, const ArtLayout& layout, const ArtPictures& art, con
         return;
     }
     p.image("panel_background");
-    p.image("message_background");
+    p.stretched("message_background");
     const ArtRect strip = p.rect("message_background");
     const Colour said = s.tone == Tone::Warning ? kWarn : s.tone == Tone::Notice ? kAccent : kInk;
     if (s.wrecked) {
         broken_words(c, strip, s.message, said, s.shake);
     } else {
-        p.strip_words(strip.cx(), strip.cy(), s.message, said, s.hold);
+        p.strip_words(strip.cx(), strip.cy(), s.message, said, s.hold, s.pad_family);
     }
     lamps(s, p);
     weapons(s, p);

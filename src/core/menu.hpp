@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "core/body.hpp"
+#include "core/pad_family.hpp"
 #include "core/planes.hpp"
 #include "core/progress.hpp"
 #include "core/settings.hpp"
@@ -21,6 +22,7 @@ enum class MenuPage : std::uint8_t {
     Pause,
     Options,
     Controls,
+    Controller, // pads: which is yours, its options and buttons (design/controller.md)
     Training,
     Display,
     Base, // landed: take off, shop (the fitting screen, #262) or stand down (design/base.md)
@@ -107,6 +109,7 @@ enum DisplayRow : int {
 };
 enum OptionsRow : int {
     kOptionsControls,
+    kOptionsController,
     kOptionsDisplay,
     kOptionsAutoLevel,
     kOptionsYourAim,
@@ -124,6 +127,18 @@ enum BaseRow : int { kBaseTakeOff, kBaseShop, kBaseStandDown, kBaseRows };
 inline constexpr int kControlsReset = static_cast<int>(kActions);
 inline constexpr int kControlsBack = static_cast<int>(kActions) + 1;
 inline constexpr int kControlsRows = static_cast<int>(kActions) + 2;
+
+// Controller: the pad, its options, the flying actions with their buttons, then reset and back.
+// Rumble joins the options with the rumble itself (phase 4).
+inline constexpr std::array<Action, 14> kPadActions{
+    Action::Guns,           Action::Cannons,       Action::Heavy,      Action::SwitchHeavy,
+    Action::TightTurn,      Action::NextTarget,    Action::ZoomIn,     Action::ZoomOut,
+    Action::AimForgiveness, Action::AutoTargeting, Action::Extinguish, Action::Sos,
+    Action::NextWave,       Action::RadarRange};
+enum ControllerRow : int { kPadRow, kPadInvert, kPadDeadZone, kPadResponse, kPadFirstAction };
+inline constexpr int kPadReset = kPadFirstAction + static_cast<int>(kPadActions.size());
+inline constexpr int kPadBack = kPadReset + 1;
+inline constexpr int kPadRows = kPadBack + 1;
 
 [[nodiscard]] int menu_rows(MenuPage page, bool training = false, bool preflight = false,
                             bool foe_choice = false) noexcept;
@@ -146,6 +161,9 @@ struct Menu {
     std::vector<std::string> report; // at base: what the sortie earned
     // Training inside a save (#310): its progress, so the Plane row offers only the planes it owns.
     const Progress* own = nullptr;
+    std::vector<std::string> pads;       // Controller: the connected pads' names
+    int pad = 0;                         // and which of them is yours
+    PadModel pad_model = PadModel::Xbox; // Controller: whose buttons it shows
 };
 
 // What a pause row does, and the row of an item.
@@ -177,6 +195,8 @@ MenuAction menu_input(Menu& m, MenuInput in, Settings& s);
 // A key pressed while capturing: it's bound (Esc cancels, Delete clears, reserved keys are
 // ignored).
 MenuAction menu_key(Menu& m, int scancode, Settings& s);
+// A pad button pressed while the Controller page waits for one: it's bound (Start cancels).
+MenuAction menu_pad(Menu& m, PadButton b, Settings& s);
 // The mouse: pointing highlights, clicking selects.
 void menu_hover(Menu& m, int row, int slot) noexcept;
 MenuAction menu_click(Menu& m, int row, int slot, Settings& s, int dir = 1);

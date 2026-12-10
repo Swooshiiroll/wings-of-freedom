@@ -672,13 +672,13 @@ void wear(const PanelState& s, Painter& p) {
 
 void paint_jet_panel(Painter& p, const PanelState& s) {
     p.image("panel_background");
-    p.image("message_background");
+    p.stretched("message_background");
     const ArtRect strip = p.rect("message_background");
     const Colour said = s.tone == Tone::Warning ? kWarn : s.tone == Tone::Notice ? kAccent : kInk;
     if (s.wrecked) {
         broken_words(p.canvas(), strip, s.message, said, s.shake);
     } else {
-        p.strip_words(strip.cx(), strip.cy(), s.message, said, s.hold);
+        p.strip_words(strip.cx(), strip.cy(), s.message, said, s.hold, s.pad_family);
     }
     p.image("caution_face");
     for (const char* face : kScreens) {

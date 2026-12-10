@@ -1,5 +1,6 @@
 #include "game/front_view.hpp"
 
+#include "game/ui_draw.hpp"
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -7,8 +8,6 @@
 
 namespace wof::game {
 namespace {
-
-constexpr float kGlyph = 8.0f; // the debug font's character size
 
 constexpr SDL_Color kTitle{255, 236, 170, 255};
 constexpr SDL_Color kText{236, 232, 200, 255};
@@ -22,14 +21,13 @@ void colour(SDL_Renderer* r, SDL_Color c) {
 // Text centred across the view, `size` view pixels to each of the font's.
 void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Color c,
              float size = 1.0f) {
-    const float w = static_cast<float>(s.size()) * kGlyph * size;
+    const float w = ui::width_of(s) * size;
     const float x = std::floor((static_cast<float>(view_w) - w) * 0.5f);
     float sx = 1.0f;
     float sy = 1.0f;
     SDL_GetRenderScale(r, &sx, &sy);
     SDL_SetRenderScale(r, sx * size, sy * size);
-    colour(r, c);
-    SDL_RenderDebugText(r, std::floor(x / size), std::floor(y / size), s.c_str());
+    ui::text(r, x / size, y / size, s, c);
     SDL_SetRenderScale(r, sx, sy);
 }
 
@@ -78,8 +76,8 @@ void draw_front(SDL_Renderer* r, const Front& f, int view_w, int view_h, const c
                 f.row == kModeEscalation ? "Waves that keep growing. Get home to bank." : "", kDim);
     }
     centred(r, view_w, static_cast<float>(view_h) - 16.0f,
-            title ? "ARROWS OR MOUSE   ENTER: CHOOSE"
-                  : "ARROWS OR MOUSE   ENTER: CHOOSE   ESC: BACK",
+            ui::prompt(title ? "ARROWS OR MOUSE   ENTER: CHOOSE"
+                             : "ARROWS OR MOUSE   ENTER: CHOOSE   ESC: BACK"),
             kDim);
     if (title) {
         // The full version, in the bottom left corner.

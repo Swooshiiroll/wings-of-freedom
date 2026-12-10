@@ -17,7 +17,7 @@ owner wants a pad to do everything the keyboard does, with a layout of their own
 ## Scope
 
 - **In:** pads in flight and in every menu; prompts that show the pad's buttons; a Controller page
-  in Options (which pad is yours, its options, its bindings, a picture of the pad); a pad keyboard
+  in Options (which pad is yours, its options, its bindings, each button's job); a pad keyboard
   for naming; rumble; the launcher's pad support.
 - **Also in, for the keyboard too:** the split between guns and cannons, and four more new actions
   (closest target, aim forgiveness, auto-targeting, the targeting aid), each with a rebindable key.
@@ -267,11 +267,14 @@ Controls page stays keys only (owner: "Separate Controller page").
 - **Rows, top to bottom:**
   1. **Pad:** which is yours (Which pad is yours, above). With none connected: `NO PAD CONNECTED`.
   2. **Invert dive/climb**, **Dead zone**, **Stick response** (The sticks, above).
-  3. **Rumble** (below).
+  3. **Rumble** (below): the row arrives with the rumble itself (phase 4; owner, 2026-12-10).
   4. **The flying actions**, each with its pad button.
-- **Binding:** A on an action waits for a pad button, and the button pressed is bound.
-- **The picture** (owner, 2026-12-09): a drawing of your pad's family, Xbox-style or PlayStation,
-  with each button's job on it. It follows the bindings.
+- **Binding:** A on an action waits for a pad button, and the button pressed is bound. Any button
+  but Start can be bound, A, B and X included; Start (or Esc) cancels the wait, and Delete clears.
+- **Each button's job:** listed beside the rows, in two columns, each button by its icon. It follows
+  the bindings.
+- **No picture of the pad for now** (owner, 2026-12-10). Drawings of each pad, the Steam pads and
+  the Deck included, were made and then set aside, to come back to later.
 - **Rules:**
   - **One button per action** (the keys have two). A button already used is moved, as with keys.
   - **The tap/hold pairs** (next and closest target; auto-targeting and the aid) are one row each,
@@ -280,7 +283,8 @@ Controls page stays keys only (owner: "Separate Controller page").
     - Start (pause) can't be rebound; it cancels a binding that's waiting.
     - The menu buttons (A, B, X, the D-pad and the tabs' triggers and bumpers) keep their menu
       jobs whatever flight actions they are given.
-- **A picture first:** the page and the pad drawings are approved before they're built.
+- **A picture first:** the page is approved before it's built (approved with the prompt buttons,
+  2026-12-10).
 
 ## Rumble
 
@@ -365,7 +369,7 @@ Each phase is its own pull request and test build:
      name keys.
    - **2b,** after its pictures are approved:
      - pad prompts in the pad's colours;
-     - the Controller page (pad choice, options, bindings, the picture);
+     - the Controller page (pad choice, options, bindings, each button's job);
      - the "use this pad?" offer;
      - the secret code.
    **Alongside it, its own pull request:** the launcher's pad support (`launcher-v1.0.4`).
@@ -374,7 +378,7 @@ Each phase is its own pull request and test build:
 
 **Pictures before building:**
 - the prompt buttons and the hold fill (phase 1 or 2);
-- the Controller page and the pad drawings (phase 2);
+- the Controller page (phase 2);
 - the pad keyboard (phase 3).
 
 ## Acceptance
@@ -400,5 +404,5 @@ Each phase is its own pull request and test build:
 ## Open questions
 
 1. **The Deck's prompts** (phase 2): the Xbox-style buttons in their colours, or the Deck's own
-   look (white letters on dark grey)? Does the Deck get its own drawing on the Controller page?
+   look (white letters on dark grey)?
 2. **The scoreboard key** (with multiplayer): Tab? Held to show, or pressed to toggle?

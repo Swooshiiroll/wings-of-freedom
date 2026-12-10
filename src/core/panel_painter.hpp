@@ -17,6 +17,7 @@
 #include "core/canvas.hpp"
 #include "core/dashboard_art.hpp"
 #include "core/hash.hpp"
+#include "core/pad_icons.hpp"
 #include "core/pixel_font.hpp"
 
 namespace wof {
@@ -49,6 +50,32 @@ class Painter {
         const auto p = art_.find(name);
         if (p != art_.end()) {
             c_.blit(p->second, x, y);
+        }
+    }
+
+    // A part's art at its rect's size, where that differs from the picture's (arrange_layout):
+    // the middle row and column are repeated, or dropped.
+    void stretched(std::string_view name) {
+        const ArtRect* r = l_.find(name);
+        const auto p = art_.find(name);
+        if (r == nullptr || p == art_.end()) {
+            return;
+        }
+        const Picture& art = p->second;
+        const auto from = [](int at, int size, int wanted) {
+            const int middle = size / 2;
+            return at < middle ? at : std::max(middle, at - (wanted - size));
+        };
+        for (int y = 0; y < r->h; ++y) {
+            const int row = from(y, art.h, r->h);
+            for (int x = 0; x < r->w; ++x) {
+                const Colour c =
+                    art.pixels[static_cast<std::size_t>(row) * static_cast<std::size_t>(art.w) +
+                               static_cast<std::size_t>(from(x, art.w, r->w))];
+                if ((c >> 24u) != 0u) {
+                    c_.set(r->x + x, r->y + y, c);
+                }
+            }
         }
     }
 
@@ -158,21 +185,36 @@ class Painter {
         c_.text_centred(cx, static_cast<int>(std::floor(cy)) - kGlyphH / 2, words, colour);
     }
 
-    // The message strip's words, with a held button's bar of five blocks after them.
-    void strip_words(float cx, float cy, std::string_view words, Colour colour, float hold) {
-        if (hold < 0.0f) {
-            text_at(cx, cy, words, colour);
-            return;
-        }
+    // The message strip's words, with a held button's bar of five blocks after them. A pad
+    // button among the words (pad_token) is drawn as its picture, in `family`'s colours.
+    void strip_words(float cx, float cy, std::string_view words, Colour colour, float hold,
+                     PadFamily family = PadFamily::Xbox) {
         constexpr int kBlocks = 5;
         constexpr int kBlockW = 4;
         constexpr int kStep = kBlockW + 1;
         constexpr int kBarW = kBlocks * kStep - 1;
-        const int words_w = text_width(words);
-        const int left = static_cast<int>(std::floor(cx)) - (words_w + kGlyphAdvance + kBarW) / 2;
+        int words_w = -1; // a glyph's gap after the last one doesn't count
+        for (const char ch : words) {
+            words_w +=
+                is_pad_token(ch) ? pad_icon_width(family, token_button(ch)) + 1 : kGlyphAdvance;
+        }
+        const int total = words_w + (hold < 0.0f ? 0 : kGlyphAdvance + kBarW);
+        const int left = static_cast<int>(std::floor(cx)) - total / 2;
         const int top = static_cast<int>(std::floor(cy)) - kGlyphH / 2;
-        c_.text_centred(static_cast<float>(left) + static_cast<float>(words_w) / 2.0f, top, words,
-                        colour);
+        int x = left;
+        for (std::size_t i = 0; i < words.size(); ++i) {
+            if (is_pad_token(words[i])) {
+                const PadButton b = token_button(words[i]);
+                draw_pad_strip_icon(c_, x, top - (kPadIconH - kGlyphH) / 2, family, b);
+                x += pad_icon_width(family, b) + 1;
+            } else {
+                c_.text(x, top, words.substr(i, 1), colour);
+                x += kGlyphAdvance;
+            }
+        }
+        if (hold < 0.0f) {
+            return;
+        }
         const int full = static_cast<int>(hold * static_cast<float>(kBlocks));
         for (int i = 0; i < kBlocks; ++i) {
             const Rect block{left + words_w + kGlyphAdvance + i * kStep, top, kBlockW, kGlyphH};

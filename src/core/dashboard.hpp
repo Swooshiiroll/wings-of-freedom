@@ -9,6 +9,7 @@
 #include "core/body.hpp"
 #include "core/colour.hpp"
 #include "core/damage.hpp"
+#include "core/pad_family.hpp"
 #include "core/planes.hpp"
 #include "core/radar.hpp"
 #include "core/units.hpp"
@@ -21,7 +22,9 @@ namespace wof {
 
 // The panel's size in game pixels, across the bottom of the view.
 inline constexpr int kPanelW = 480;
-inline constexpr int kPanelH = 80;
+// Rows added under the art for a taller message strip (owner, 2026-12-10).
+inline constexpr int kStripExtra = 2;
+inline constexpr int kPanelH = 80 + kStripExtra;
 
 // Needle angles in degrees, 0 straight up, clockwise.
 [[nodiscard]] float airspeed_angle(float mph, UnitSystem units) noexcept; // 600 mph / 1,000 km/h
@@ -142,7 +145,8 @@ struct PanelState {
     bool own_blast = false;
     std::string message;
     Tone tone = Tone::Status;
-    float hold = -1.0f; // a button held: how full its bar is, 0..1 (-1: none)
+    float hold = -1.0f;                     // a button held: how full its bar is, 0..1 (-1: none)
+    PadFamily pad_family = PadFamily::Xbox; // whose buttons the strip draws
     // What's left of each part (by Part), 1 whole to 0 gone.
     std::array<float, kParts> health{1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
     ModelId model = ModelId::P26;

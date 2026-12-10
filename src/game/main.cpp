@@ -122,6 +122,7 @@
 #include "core/map.hpp"
 #include "core/menu.hpp"
 #include "core/menu_nav.hpp"
+#include "core/pad_icons.hpp"
 #include "core/progress.hpp"
 #include "core/radar.hpp"
 #include "core/rng.hpp"
@@ -155,9 +156,11 @@
 #include "game/ground_view.hpp"
 #include "game/hangar_view.hpp"
 #include "game/menu_view.hpp"
+#include "game/pad_view.hpp"
 #include "game/plane_sprites.hpp"
 #include "game/showcase_view.hpp"
 #include "game/slots_view.hpp"
+#include "game/ui_draw.hpp"
 
 namespace {
 
@@ -189,14 +192,15 @@ struct Options {
     bool overlay = false;
     bool has_height_rule = false; // --height-rule: your gun aim, over settings.txt's
     HeightRule height_rule = HeightRule::Forgiving;
-    MenuPage menu = MenuPage::Closed; // --menu: start with a menu page open (for screenshots)
-    bool targets = false;             // practice targets (off since the enemies came)
-    int wave = 1;                     // --wave N: the first wave's number
-    float runway_s = 0.0f;            // --runway S: start with it closed
-    bool sos = false;                 // --sos: call it at the start
-    bool hold_fire = false;           // --shot: hold the guns
-    bool hold_bomb = false;           // --shot: hold the bomb release
-    std::string hold_name;            // --hold: the strip's held button
+    MenuPage menu = MenuPage::Closed;  // --menu: start with a menu page open (for screenshots)
+    bool targets = false;              // practice targets (off since the enemies came)
+    int wave = 1;                      // --wave N: the first wave's number
+    float runway_s = 0.0f;             // --runway S: start with it closed
+    bool sos = false;                  // --sos: call it at the start
+    bool hold_fire = false;            // --shot: hold the guns
+    bool hold_bomb = false;            // --shot: hold the bomb release
+    std::optional<PadModel> pad_model; // --pad: show a pad's prompts, for shots
+    std::string hold_name;             // --hold: the strip's held button
     float hold_share = 0.0f;
     bool has_auto_target = false; // --auto-target off|slight|hard
     AutoTargeting auto_target = AutoTargeting::Off;
@@ -440,20 +444,21 @@ int parse_options(int argc, char** argv, Options& out) {
                              "--menu slots-WHAT takes pick, name, older, newer or delete\n");
                 return 2;
             }
-            out.menu = page == "pause"      ? MenuPage::Pause
-                       : page == "options"  ? MenuPage::Options
-                       : page == "controls" ? MenuPage::Controls
-                       : page == "display"  ? MenuPage::Display
-                       : page == "training" ? MenuPage::Training
-                       : page == "upgrades" ? MenuPage::Training
-                       : page == "base"     ? MenuPage::Base
-                       : page == "shop"     ? MenuPage::Base
-                       : page == "end"      ? MenuPage::End
-                                            : MenuPage::Closed;
+            out.menu = page == "pause"        ? MenuPage::Pause
+                       : page == "options"    ? MenuPage::Options
+                       : page == "controls"   ? MenuPage::Controls
+                       : page == "controller" ? MenuPage::Controller
+                       : page == "display"    ? MenuPage::Display
+                       : page == "training"   ? MenuPage::Training
+                       : page == "upgrades"   ? MenuPage::Training
+                       : page == "base"       ? MenuPage::Base
+                       : page == "shop"       ? MenuPage::Base
+                       : page == "end"        ? MenuPage::End
+                                              : MenuPage::Closed;
             if (out.menu == MenuPage::Closed && !out.show_hangar && !out.show_front) {
                 std::fprintf(stderr,
                              "--menu takes title, slots, single, modes, showcase, showcase-looks, "
-                             "pause, options, display, controls, "
+                             "pause, options, display, controls, controller, "
                              "hangar, fitting, fits, training-hangar, training, upgrades, base, "
                              "shop or end\n");
                 return 2;
@@ -497,6 +502,13 @@ int parse_options(int argc, char** argv, Options& out) {
             }
             out.hold_name = value.substr(0, eq);
             out.hold_share = std::strtof(value.c_str() + eq + 1, nullptr);
+        } else if (std::strcmp(argv[i], "--pad") == 0 && has_value) {
+            const std::string pad = argv[++i];
+            out.pad_model = pad == "ps"          ? PadModel::DualSense
+                            : pad == "steam"     ? PadModel::SteamController
+                            : pad == "steam2015" ? PadModel::SteamController2015
+                            : pad == "deck"      ? PadModel::SteamDeck
+                                                 : PadModel::Xbox;
         } else if (std::strcmp(argv[i], "--fire") == 0) {
             out.hold_fire = true;
         } else if (std::strcmp(argv[i], "--bomb") == 0) {
@@ -2385,7 +2397,11 @@ int main(int argc, char** argv) {
         // Menus by pad, and the game's own repeat for a direction key held (#320): both reach
         // the screens as key presses from kGameKeys, through the same handlers as real keys.
         PadNav pad_menu;
-        bool pad_menu_live = false; // a menu was showing last frame
+        bool pad_menu_live = false;            // a menu was showing last frame
+        bool pad_last = false;                 // the pad was touched after the keyboard and mouse
+        std::optional<SDL_JoystickID> offered; // USE THIS PAD? is up, for this one
+        std::size_t pad_row_shown = 0;         // the Controller page's Pad row, last synced
+        PadCode pad_code;
         struct HeldKey {
             SDL_Scancode key = SDL_SCANCODE_UNKNOWN;
             RepeatTimer timer;
@@ -3419,6 +3435,10 @@ int main(int argc, char** argv) {
                 pads.handle(e);
                 // The pointer hides while the keyboard or a pad is used, back when the mouse
                 // moves (#320).
+                if ((e.type == SDL_EVENT_KEY_DOWN && e.key.which != kGameKeys) ||
+                    e.type == SDL_EVENT_MOUSE_MOTION || e.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
+                    pad_last = false;
+                }
                 if (e.type == SDL_EVENT_MOUSE_MOTION) {
                     SDL_ShowCursor();
                 } else if (e.type == SDL_EVENT_KEY_DOWN && e.key.which != kGameKeys) {
@@ -3435,6 +3455,11 @@ int main(int argc, char** argv) {
                 }
                 if (e.type == SDL_EVENT_QUIT) {
                     running = false;
+                } else if (offered && (e.type == SDL_EVENT_KEY_DOWN ||
+                                       e.type == SDL_EVENT_MOUSE_BUTTON_DOWN)) {
+                    if (e.type == SDL_EVENT_KEY_DOWN && e.key.which != kGameKeys) {
+                        offered.reset(); // the keyboard says no, by carrying on
+                    }
                 } else if (e.type == SDL_EVENT_WINDOW_ENTER_FULLSCREEN ||
                            e.type == SDL_EVENT_WINDOW_LEAVE_FULLSCREEN) {
                     const bool full = e.type == SDL_EVENT_WINDOW_ENTER_FULLSCREEN;
@@ -3560,7 +3585,56 @@ int main(int argc, char** argv) {
             const Uint64 nav_now = SDL_GetTicksNS();
             const float nav_dt = std::min(0.25f, static_cast<float>(nav_now - nav_at) / 1e9f);
             nav_at = nav_now;
-            if (busy()) {
+            // Which pad is yours, and USE THIS PAD? for A on another one (menus only).
+            pads.prefer(settings.pad.name);
+            if (menu.page == MenuPage::Controller && menu.pad != static_cast<int>(pad_row_shown)) {
+                pads.choose(static_cast<std::size_t>(menu.pad));
+            }
+            const std::optional<game::OtherPress> other = pads.take_other();
+            bool answered = false; // this frame's A or B was the offer's, not the menu's
+            if (offered) {
+                const bool yes =
+                    (other && other->button == PadButton::A) || pad_started.down(PadButton::A);
+                const bool no =
+                    (other && other->button == PadButton::B) || pad_started.down(PadButton::B);
+                if (yes && !pads.name_of(*offered).empty()) {
+                    settings.pad.name = pads.name_of(*offered);
+                    pads.prefer(settings.pad.name);
+                    pads.choose_id(*offered);
+                    save_settings(settings, settings_path);
+                }
+                if (yes || no || !busy() || pads.name_of(*offered).empty()) {
+                    offered.reset();
+                    nav_hold_off(pad_menu, pads.read());
+                    answered = true;
+                }
+            } else if (other && other->button == PadButton::A && busy() && !menu.capturing) {
+                offered = other->id;
+            }
+            menu.pads = pads.names();
+            pad_row_shown = menu.pads.empty() ? 0 : pads.yours();
+            menu.pad = static_cast<int>(pad_row_shown);
+            menu.pad_model = opts.pad_model.value_or(pads.model());
+            // A binding on the Controller page takes the next button pressed.
+            const bool binding = menu.page == MenuPage::Controller && menu.capturing;
+            if (binding && !offered) {
+                for (int b = 0; b < kPadButtons; ++b) {
+                    if (pad_started.down(static_cast<PadButton>(b))) {
+                        apply_menu(menu_pad(menu, static_cast<PadButton>(b), settings));
+                        break;
+                    }
+                }
+            }
+            // The secret code, with Select held on the plane screen: nothing else answers then.
+            const bool coding = !fitting && !at_front && in_hangar &&
+                                menu.page == MenuPage::Closed && pad_now.down(PadButton::Back);
+            if (pad_code.feed(coding ? pad_now.buttons : 0u, pad_new) && !raptor_unlocked) {
+                raptor_unlocked = true;
+                show_secret();
+            }
+            if (coding || offered || answered || binding) {
+                nav_hold_off(pad_menu, pad_now);
+            } else if (busy()) {
                 const bool came_up = !pad_menu_live;
                 if (came_up) {
                     nav_hold_off(pad_menu, pad_now);
@@ -3593,6 +3667,9 @@ int main(int argc, char** argv) {
                         // A binding waiting for a key takes only Back (cancel) and Clear.
                         on_event(game_key(key));
                     }
+                    if (menu.page == MenuPage::Controller && menu.capturing) {
+                        break; // the next press is the binding
+                    }
                 }
             }
             pad_menu_live = busy();
@@ -3603,6 +3680,12 @@ int main(int argc, char** argv) {
             if (pad_used) {
                 SDL_HideCursor();
             }
+            if (pad_touched(pad_now, pad_new)) {
+                pad_last = true;
+            }
+            game::ui::set_prompting(opts.pad_model ? std::optional(family_of(*opts.pad_model))
+                                    : pad_last     ? std::optional(pads.family())
+                                                   : std::nullopt);
             if (held_key.key != SDL_SCANCODE_UNKNOWN) {
                 const bool* keys_down = SDL_GetKeyboardState(nullptr);
                 const auto still = [&]() {
@@ -3628,7 +3711,7 @@ int main(int argc, char** argv) {
             } else {
                 for (std::size_t i = 0; i < kActions; ++i) {
                     const auto a = static_cast<Action>(i);
-                    const auto button = pad_button_of(a);
+                    const auto button = pad_button_of(settings.pad, a);
                     if (button && pad_started.down(*button) &&
                         pad_gate.flight(1u << static_cast<unsigned>(*button)) != 0u) {
                         press(a);
@@ -3669,6 +3752,10 @@ int main(int argc, char** argv) {
                 game::draw_menu(renderer, menu, settings, tuning.rules.weapon, screen.fit.w,
                                 screen.fit.h); // the options, or Training Options
                 draw_fit(screen.fit.w, screen.fit.h);
+                if (offered) {
+                    game::draw_pad_offer(renderer, pads.family(), pads.name_of(*offered),
+                                         screen.fit.w, screen.fit.h);
+                }
                 if (shot_mode) {
                     exit_code = save_shot() ? exit_code : 1;
                     break;
@@ -3736,7 +3823,7 @@ int main(int argc, char** argv) {
                     pad.buttons = pad_gate.flight(pad.buttons);
                     const auto down = [&](Action a) {
                         const KeyPair& k = settings.keys[static_cast<std::size_t>(a)];
-                        const auto button = pad_button_of(a);
+                        const auto button = pad_button_of(settings.pad, a);
                         return tapped[static_cast<std::size_t>(a)] ||
                                (k.main != kNoKey && keys[static_cast<std::size_t>(k.main)]) ||
                                (k.alt != kNoKey && keys[static_cast<std::size_t>(k.alt)]) ||
@@ -4049,6 +4136,12 @@ int main(int argc, char** argv) {
                 said.offer = code != kNoKey
                                  ? "PRESS " + game::key_label(code) + " FOR THE NEXT WAVE"
                                  : std::string("BIND A NEXT WAVE KEY (ESC, CONTROLS)");
+                if (game::ui::prompting()) {
+                    const auto button = pad_button_of(settings.pad, Action::NextWave);
+                    said.offer =
+                        button ? std::string("PRESS ") + pad_token(*button) + " FOR THE NEXT WAVE"
+                               : std::string("BIND A NEXT WAVE BUTTON");
+                }
             }
             const auto filling = [&](const HoldTimer& hold, const char* name, bool matters) {
                 const auto share = hold.share();
@@ -4067,10 +4160,22 @@ int main(int argc, char** argv) {
                 said.hold_name = opts.hold_name;
                 said.hold_share = opts.hold_share;
             }
+            // Touched the pad last: its buttons stand where the keys' names would.
+            if (game::ui::prompting()) {
+                const auto token = [&](Action a) {
+                    const auto b = pad_button_of(settings.pad, a);
+                    return b ? std::string(1, pad_token(*b)) : std::string{};
+                };
+                if (!said.sos_key.empty()) {
+                    said.sos_key = token(Action::Sos);
+                }
+                said.extinguish_key = token(Action::Extinguish);
+            }
             const Message message = panel_message(said);
             gauges.message = message.text;
             gauges.tone = message.tone;
             gauges.hold = message.hold;
+            gauges.pad_family = game::ui::prompting().value_or(PadFamily::Xbox);
             // The needles' wag (design/dashboard.md), before the damage, which holds stuck ones
             // still.
             wag.update(gauges, tuning.look.wag);
@@ -4171,6 +4276,9 @@ int main(int argc, char** argv) {
             }
             game::draw_menu(renderer, menu, settings, tuning.rules.weapon, fit.w, fit.h);
             draw_fit(fit.w, fit.h); // the shop at base, or training's upgrades (#262)
+            if (offered) {
+                game::draw_pad_offer(renderer, pads.family(), pads.name_of(*offered), fit.w, fit.h);
+            }
             // A crash shot waits out the death screen's wait, as a run does, and shows the end
             // menu.
             if (shot_mode &&

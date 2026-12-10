@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <vector>
 
@@ -78,5 +79,14 @@ void nav_hold_off(PadNav& nav, const PadState& pad) noexcept;
 // buttons pressed since the last frame (`pressed`, one bit a PadButton; they never repeat).
 [[nodiscard]] std::vector<NavKey> pad_nav(PadNav& nav, const PadState& pad, std::uint32_t pressed,
                                           float dt);
+
+// The pad's secret code on the plane screen: with Select held, R2 A L3 B L1 L1 R1 Up. A wrong
+// press, or letting Select go, starts it over.
+struct PadCode {
+    std::size_t step = 0;
+
+    // This frame's held and newly pressed buttons; true as the last one goes in.
+    bool feed(std::uint32_t held, std::uint32_t pressed) noexcept;
+};
 
 } // namespace wof

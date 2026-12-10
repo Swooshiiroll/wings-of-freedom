@@ -1,10 +1,14 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
+#include <vector>
 
 #include "core/input.hpp"
+#include "core/pad_button.hpp"
 #include "core/settings.hpp"
 
 namespace wof {
@@ -12,28 +16,6 @@ namespace wof {
 // A pad's controls and the buttons that are held (design/controller.md). The front end reads the
 // pad into a PadState; everything it means is worked out here.
 
-// The buttons. The first fifteen are in SDL's order (SDL_GamepadButton); the triggers are buttons
-// too, once past half their travel.
-enum class PadButton : std::uint8_t {
-    A, // bottom face button: Cross
-    B, // right: Circle
-    X, // left: Square
-    Y, // top: Triangle
-    Back,
-    Guide,
-    Start,
-    LeftStick,
-    RightStick,
-    LeftShoulder,
-    RightShoulder,
-    DpadUp,
-    DpadDown,
-    DpadLeft,
-    DpadRight,
-    LeftTrigger,
-    RightTrigger,
-};
-inline constexpr int kPadButtons = 17;
 inline constexpr float kTriggerPress = 0.5f;
 
 struct PadState {
@@ -51,8 +33,8 @@ struct PadState {
 // The stick past its dead zone as -1..1: curved is gentler near the middle, full travel the same.
 [[nodiscard]] float shape_stick(float v, DeadZone zone, StickResponse response) noexcept;
 
-// The pad's default button for an action (none for the stick actions and the radar-less ones).
-[[nodiscard]] std::optional<PadButton> pad_button_of(Action a) noexcept;
+// The pad button bound to an action (none for the stick actions, and ones cleared).
+[[nodiscard]] std::optional<PadButton> pad_button_of(const PadSettings& s, Action a) noexcept;
 
 // The held part of a command from a pad: the sticks, the guns, cannons, heavy weapon and maneuver.
 [[nodiscard]] InputCommand pad_command(const PadState& pad, const PadSettings& s) noexcept;
@@ -77,6 +59,14 @@ struct HoldTimer {
     // How full its bar is, 0..1; none while there's nothing to show.
     [[nodiscard]] std::optional<float> share() const noexcept;
 };
+
+// Which of the connected pads is yours: the first with the remembered name, else the first one
+// (a stand-in while yours is away).
+[[nodiscard]] std::size_t your_pad(const std::vector<std::string>& names,
+                                   std::string_view wanted) noexcept;
+// Whether the pad was used this frame (a new press, or a stick past half its travel): prompts
+// show what you touched last.
+[[nodiscard]] bool pad_touched(const PadState& pad, std::uint32_t pressed) noexcept;
 
 // The aim and auto-targeting buttons: each changes your settings and says so on the strip.
 struct SettingNotice {
