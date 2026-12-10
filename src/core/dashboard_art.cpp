@@ -478,7 +478,7 @@ void wear(const PanelState& s, Painter& p) {
     if (!s.wrecked) {
         // Holes and tears never on the message strip, the damage diagram or the warning lamps; the
         // diagram's glass cracks, off centre so the plane still reads.
-        std::vector<ArtRect> keep = {p.rect("message_background"), p.rect("damage_background")};
+        std::vector<ArtRect> keep = {p.strip_rect(), p.rect("damage_background")};
         for (const char* lamp : {"stall", "engine", "fuel", "edge", "down", "blast"}) {
             keep.push_back(p.rect(std::string("lamp_") + lamp + "_off"));
             keep.push_back(p.rect(std::string("lamp_") + lamp + "_label"));
@@ -528,7 +528,7 @@ void wear(const PanelState& s, Painter& p) {
     const ArtRect diagram = p.rect("damage_background");
     p.stamp("crack_diagram", diagram.x + diagram.w / 2, diagram.y + diagram.h / 2);
     // The message strip cracks near its ends, so its words still read.
-    const ArtRect strip = p.rect("message_background");
+    const ArtRect strip = p.strip_rect();
     for (const int at : {50, 354}) {
         p.stamp("strip_crack", strip.x + at, strip.y + strip.h / 2);
     }
@@ -672,8 +672,8 @@ void paint_panel(Canvas& c, const ArtLayout& layout, const ArtPictures& art, con
         return;
     }
     p.image("panel_background");
-    p.image("message_background");
-    const ArtRect strip = p.rect("message_background");
+    p.strip_background();
+    const ArtRect strip = p.strip_rect();
     const Colour said = s.tone == Tone::Warning ? kWarn : s.tone == Tone::Notice ? kAccent : kInk;
     if (s.wrecked) {
         broken_words(c, strip, s.message, said, s.shake);

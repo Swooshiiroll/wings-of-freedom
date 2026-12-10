@@ -599,7 +599,7 @@ void crack(Painter& p, const ArtRect& r, int variant) {
 
 void wear(const PanelState& s, Painter& p) {
     Canvas& c = p.canvas();
-    const ArtRect strip = p.rect("message_background");
+    const ArtRect strip = p.strip_rect();
     const ArtRect diagram = p.rect("damage_background");
     if (s.wrecked) {
         for (std::size_t i = 0; i < kScreens.size(); ++i) {
@@ -672,8 +672,8 @@ void wear(const PanelState& s, Painter& p) {
 
 void paint_jet_panel(Painter& p, const PanelState& s) {
     p.image("panel_background");
-    p.image("message_background");
-    const ArtRect strip = p.rect("message_background");
+    p.strip_background();
+    const ArtRect strip = p.strip_rect();
     const Colour said = s.tone == Tone::Warning ? kWarn : s.tone == Tone::Notice ? kAccent : kInk;
     if (s.wrecked) {
         broken_words(p.canvas(), strip, s.message, said, s.shake);

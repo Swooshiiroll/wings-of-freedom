@@ -45,6 +45,36 @@ class Painter {
         }
     }
 
+    // The message strip: the layout's rect and the extra rows under it (kStripExtra), which the
+    // art doesn't have.
+    [[nodiscard]] ArtRect strip_rect() const {
+        ArtRect r = rect("message_background");
+        r.h += kStripExtra;
+        return r;
+    }
+
+    // Its art, made taller by repeating its middle row.
+    void strip_background() {
+        const ArtRect* r = l_.find("message_background");
+        const auto p = art_.find("message_background");
+        if (r == nullptr || p == art_.end()) {
+            return;
+        }
+        const Picture& art = p->second;
+        const int middle = art.h / 2;
+        for (int y = 0; y < art.h + kStripExtra; ++y) {
+            const int from = y < middle ? y : std::max(middle, y - kStripExtra);
+            for (int x = 0; x < art.w; ++x) {
+                const Colour c =
+                    art.pixels[static_cast<std::size_t>(from) * static_cast<std::size_t>(art.w) +
+                               static_cast<std::size_t>(x)];
+                if ((c >> 24u) != 0u) {
+                    c_.set(r->x + x, r->y + y, c);
+                }
+            }
+        }
+    }
+
     // Puts a lamp that's just been drawn out: its glass (the colour at its middle) goes dull and
     // its glint dim, like an unlit lamp's, and the rim stays.
     void put_out(std::string_view name) {
@@ -161,9 +191,8 @@ class Painter {
         constexpr int kBarW = kBlocks * kStep - 1;
         int words_w = -1; // a glyph's gap after the last one doesn't count
         for (const char ch : words) {
-            words_w += is_pad_token(ch)
-                           ? pad_icon_width(family, token_button(ch), PadIconSize::Strip) + 1
-                           : kGlyphAdvance;
+            words_w +=
+                is_pad_token(ch) ? pad_icon_width(family, token_button(ch)) + 1 : kGlyphAdvance;
         }
         const int total = words_w + (hold < 0.0f ? 0 : kGlyphAdvance + kBarW);
         const int left = static_cast<int>(std::floor(cx)) - total / 2;
@@ -172,9 +201,8 @@ class Painter {
         for (std::size_t i = 0; i < words.size(); ++i) {
             if (is_pad_token(words[i])) {
                 const PadButton b = token_button(words[i]);
-                draw_pad_icon(c_, x, top - (kPadStripIconH - kGlyphH) / 2, family, b,
-                              PadIconSize::Strip);
-                x += pad_icon_width(family, b, PadIconSize::Strip) + 1;
+                draw_pad_icon(c_, x, top - (kPadIconH - kGlyphH) / 2, family, b);
+                x += pad_icon_width(family, b) + 1;
             } else {
                 c_.text(x, top, words.substr(i, 1), colour);
                 x += kGlyphAdvance;
