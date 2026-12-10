@@ -430,8 +430,11 @@ void damage_diagram(const PanelState& s, Painter& p) {
     const float room_top = static_cast<float>(box.y + kInset);
     const float room_bottom = static_cast<float>(label_top - kInset);
     const float usual = static_cast<float>(std::min(box.w, box.h) - 8) / 28.0f;
-    const float scale = std::min({usual, (room_right - room_left) / std::max(right - left, 1.0f),
-                                  (room_bottom - room_top) / std::max(front - back, 1.0f)});
+    // A pixel kept spare each way for the snap to a whole pixel below, which can move it half a
+    // pixel (a box of odd size, #322).
+    const float scale =
+        std::min({usual, (room_right - room_left - 1.0f) / std::max(right - left, 1.0f),
+                  (room_bottom - room_top - 1.0f) / std::max(front - back, 1.0f)});
     // Its middle on a whole pixel, snapped to 1/64 px first: the room's middle across is a half
     // pixel, and a hair's difference in a model's numbers (one compiler's maths against another's)
     // mustn't tip it one way on Windows and the other on Linux.
