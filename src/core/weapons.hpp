@@ -90,9 +90,19 @@ struct Round {
     int owner = -1; // the body that fired it
     bool tracer = false;
     float damage = 1.0f; // by its calibre
+    // How far above (below, if negative) the plane's centre line its gun sat as the plane banked,
+    // in the model's own u (#304). Looks only: the round flies at its plane's height, so a bank
+    // never moves it up or down, but its tracer is drawn from the gun the sprite shows, and
+    // slides onto the round's own path within a tenth of a second (95% of the way).
+    float lift_u = 0.0f;
 
     friend constexpr bool operator==(const Round&, const Round&) = default;
 };
+
+// How far above its round's place a tracer is drawn, in view pixels at full size: its gun's lift,
+// at the model's own height scale (core/iso.hpp's kModelHeightPxPerU, taller than altitude), as the
+// sprite draws the gun (#304).
+[[nodiscard]] float tracer_lift_px(const Round& r) noexcept;
 
 // A bomb falling.
 struct Bomb {

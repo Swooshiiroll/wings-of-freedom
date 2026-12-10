@@ -261,6 +261,19 @@ The simulation runs at a fixed **60 ticks per second**.
   its place.)*
 - **Every 3rd round is a tracer** (owner, 2026-11-26), drawn as a short streak. The others are
   invisible but hit all the same.
+- **Where a round starts:** `weapon.muzzle_u` ahead of the plane's centre along the nose, and each
+  gun's own way out along the wing (`side_u`). That offset turns with the bank (owner, 2026-12-09,
+  #304), so a tracer starts at the gun the sprite shows: in a turn the low wing's from lower, the
+  high wing's from higher. Level, it lies flat at right angles to the heading.
+  - Across the ground the round starts out along the banked wing, closer in the steeper the bank
+    (side_u x cos(bank)), as the guns are: in a hard turn a wing gun's fire bunches toward the
+    middle, and can strike the fuselage where it struck a wing.
+  - Its height off the centre line is only drawn (`Round::lift_u`, at the model's own height
+    scale, as the sprite draws the gun; owner, 2026-12-09): the round itself flies at the plane's
+    height. So a bank never makes rounds pass above or below a target at your height, the
+    on-target lamp stays right, and a low, banked plane's rounds never start underground.
+  - The streak slides off the gun onto its round's own path within a tenth of a second (95% of
+    the way; owner, 2026-12-09), so it meets the sparks where the round hits.
 - **Hitting a plane:** a round's path crosses its **body**, a box from its nose to its tail
   reaching **4 u** either side, or its **wings** out to their tips (as its model has them), and the
   round is within the height rule's band there (owner, 2026-11-30). Hits are tested along the
