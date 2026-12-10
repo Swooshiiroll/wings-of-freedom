@@ -2261,8 +2261,7 @@ int main(int argc, char** argv) {
         // is no flight input until it's let go.
         game::Gamepads pads;
         std::uint32_t pad_prev = 0;
-        std::uint32_t pad_blocked = 0;
-        bool pad_was_busy = true;
+        PadGate pad_gate;
         // Menus by pad, and the game's own repeat for a direction key held (#320): both reach
         // the screens as key presses from kGameKeys, through the same handlers as real keys.
         PadNav pad_menu;
@@ -2270,6 +2269,7 @@ int main(int argc, char** argv) {
         struct HeldKey {
             SDL_Scancode key = SDL_SCANCODE_UNKNOWN;
             RepeatTimer timer;
+            bool fresh = false; // pressed this frame
         } held_key;
         Uint64 nav_at = SDL_GetTicksNS();
         std::array<bool, kActions> tapped{}; // pressed since the last tick
@@ -3167,6 +3167,7 @@ int main(int argc, char** argv) {
                     held_key = HeldKey{};
                     if (busy() && !menu.capturing && repeats_held(e.key.scancode, typing())) {
                         held_key.key = e.key.scancode;
+                        held_key.fresh = true;
                         (void)held_key.timer.update(true, 0.0f); // the press: this event
                     }
                 }
@@ -3277,11 +3278,7 @@ int main(int argc, char** argv) {
             const PadState pad_now = pads.read();
             const std::uint32_t pad_new = (pad_now.buttons | pads.take_pressed()) & ~pad_prev;
             pad_prev = pad_now.buttons;
-            pad_blocked &= pad_now.buttons;
-            if (!busy() && pad_was_busy) {
-                pad_blocked |= pad_now.buttons;
-            }
-            pad_was_busy = busy();
+            pad_gate.begin(pad_now.buttons);
             const bool unplugged = pads.take_unplugged();
             PadState pad_started;
             pad_started.buttons = pad_new;
@@ -3322,29 +3319,42 @@ int main(int argc, char** argv) {
                         if (plane_screen) {
                             hangar_page_step(hangar, k == NavKey::NextPage ? 1 : -1);
                         }
+                    } else if (k == NavKey::Clear && menu.page != MenuPage::Controls) {
+                        // X clears a key binding, and is nothing elsewhere (the slot list's
+                        // Delete is a button to choose, not X).
                     } else if (!menu.capturing || k == NavKey::Back || k == NavKey::Clear) {
                         // A binding waiting for a key takes only Back (cancel) and Clear.
                         on_event(game_key(key));
                     }
                 }
-                if (!nav.empty() || pad_new != 0u) {
-                    SDL_HideCursor();
-                }
             }
             pad_menu_live = busy();
+            // The pointer hides while the pad is used, in a menu or in flight.
+            const bool pad_used = pad_new != 0u || std::abs(pad_now.left_x) > kStickMenu ||
+                                  std::abs(pad_now.left_y) > kStickMenu ||
+                                  std::abs(pad_now.right_y) > kStickMenu;
+            if (pad_used) {
+                SDL_HideCursor();
+            }
             if (held_key.key != SDL_SCANCODE_UNKNOWN) {
                 const bool* keys_down = SDL_GetKeyboardState(nullptr);
                 const auto still = [&]() {
                     return busy() && !menu.capturing &&
                            keys_down[static_cast<std::size_t>(held_key.key)];
                 };
-                for (int n = held_key.timer.update(still(), nav_dt); n > 0 && still(); --n) {
+                // The press's own frame: the time it covers began before the press.
+                const float dt = held_key.fresh ? 0.0f : nav_dt;
+                held_key.fresh = false;
+                for (int n = held_key.timer.update(still(), dt); n > 0 && still(); --n) {
                     on_event(game_key(held_key.key));
                 }
                 if (!still()) {
                     held_key = HeldKey{};
                 }
             }
+            // A pad button that closed a menu this frame, or is held as it closes, waits to be
+            // let go before it flies.
+            pad_gate.settle(busy(), pad_now.buttons, pad_new);
             if (busy()) {
                 holds = Holds{};
                 tapped = {};
@@ -3353,7 +3363,7 @@ int main(int argc, char** argv) {
                     const auto a = static_cast<Action>(i);
                     const auto button = pad_button_of(a);
                     if (button && pad_started.down(*button) &&
-                        (pad_blocked & (1u << static_cast<unsigned>(*button))) == 0u) {
+                        pad_gate.flight(1u << static_cast<unsigned>(*button)) != 0u) {
                         press(a);
                     }
                 }
@@ -3440,7 +3450,7 @@ int main(int argc, char** argv) {
                 bool closest_pressed = false;
                 if (!shot_mode) {
                     PadState pad = pad_now;
-                    pad.buttons &= ~pad_blocked;
+                    pad.buttons = pad_gate.flight(pad.buttons);
                     const auto down = [&](Action a) {
                         const KeyPair& k = settings.keys[static_cast<std::size_t>(a)];
                         const auto button = pad_button_of(a);

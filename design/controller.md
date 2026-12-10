@@ -212,7 +212,8 @@ end menus.
 - **Repeat while held** (owner): a direction steps once, then after 0.4 s every 0.1 s, on the
   stick, the D-pad and the keyboard's arrows (and W/A/S/D where they move). The game times it,
   not the system's key repeat. Enter and A never repeat.
-- **The stick in menus** counts as a direction past half its travel.
+- **The stick in menus** counts as a direction past half its travel, along its stronger axis
+  only, so a push a little off straight doesn't step sideways too.
 - **Where Esc does nothing,** B does nothing either: the title, the base panel, the end menu.
 - **The plane screen's triggers and bumpers** work from anywhere on the screen, not just on the
   tabs, as Left and Right on that tab would (the cursor goes to it). **The Hangar** (#310) takes

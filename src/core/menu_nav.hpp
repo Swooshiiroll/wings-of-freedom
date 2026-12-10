@@ -50,7 +50,25 @@ struct PadNav {
     std::uint8_t blocked = 0;
 };
 
-// A direction held on the pad: the D-pad, or the left stick past half its travel.
+// Your pad's buttons between the menus and flight (design/controller.md, In flight, other
+// details): a button held, or pressed, as a menu closes is no flight input until it's let go, so
+// resuming with B doesn't jump to the next target and Fly with A doesn't switch the heavy weapon.
+struct PadGate {
+    std::uint32_t blocked = 0; // one bit a PadButton
+    bool was_busy = true;      // a menu showed last frame (the game starts on the title)
+
+    // Each frame, before anything reads the pad: what's been let go counts again.
+    void begin(std::uint32_t held) noexcept { blocked &= held; }
+    // After the frame's menu input and pause, `busy` whether a menu shows now.
+    void settle(bool busy, std::uint32_t held, std::uint32_t pressed) noexcept;
+    // The presses (or buttons held) that are flight input.
+    [[nodiscard]] std::uint32_t flight(std::uint32_t buttons) const noexcept {
+        return buttons & ~blocked;
+    }
+};
+
+// A direction held on the pad: the D-pad, or the left stick past half its travel along its
+// stronger axis (a diagonal push moves one way, up or down first when it's even).
 [[nodiscard]] bool pad_dir_held(const PadState& pad, NavKey dir) noexcept;
 
 // A menu has just come up: what's held now waits to be let go.
