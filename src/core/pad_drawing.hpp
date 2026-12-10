@@ -13,7 +13,7 @@ namespace wof {
 // them. What can't be bound (trackpads, back buttons) is drawn dim.
 
 inline constexpr int kPadDrawW = 200;
-inline constexpr int kPadDrawH = 98;
+inline constexpr int kPadDrawH = 115;
 
 // A button's middle on the drawing.
 struct PadSpot {

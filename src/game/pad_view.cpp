@@ -155,10 +155,10 @@ void draw_controller_page(SDL_Renderer* r, const ControllerPage& page, int view_
     // The picture: the pad, with each button's job beside it.
     const float art_x = ox + 228.0f;
     constexpr float kArtW = 244.0f;
-    draw_pad(r, art_x + std::floor((kArtW - static_cast<float>(kPadDrawW)) * 0.5f), oy + 25.0f,
+    draw_pad(r, art_x + std::floor((kArtW - static_cast<float>(kPadDrawW)) * 0.5f), oy + 24.0f,
              page.model);
     const auto jobs = [&](float x, const auto& buttons) {
-        float ly = oy + 128.0f;
+        float ly = oy + 141.0f;
         for (const PadButton b : buttons) {
             const float iw = icon(r, x, ly, family, b);
             ui::text(r, x + iw + 4.0f, ly + 1.0f, job(page.buttons, b), ui::kText);
@@ -169,8 +169,8 @@ void draw_controller_page(SDL_Renderer* r, const ControllerPage& page, int view_
     jobs(art_x + 128.0f, kRightButtons);
 
     // The sticks themselves, which can't be rebound.
-    ui::text(r, art_x + 12.0f, oy + 219.0f, "L STICK: FLY", ui::kDim);
-    ui::text(r, art_x + 128.0f, oy + 219.0f, "R: THROTTLE", ui::kDim);
+    ui::text(r, art_x + 12.0f, oy + 232.0f, "L STICK: FLY", ui::kDim);
+    ui::text(r, art_x + 128.0f, oy + 232.0f, "R: THROTTLE", ui::kDim);
 
     const std::string a{pad_token(PadButton::A)};
     const std::string x{pad_token(PadButton::X)};
