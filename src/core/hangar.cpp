@@ -176,6 +176,12 @@ void hangar_page(Hangar& h, int page) {
     h.showing_secret = false;
 }
 
+void hangar_page_step(Hangar& h, int dir) {
+    if (paged(h)) {
+        hangar_page(h, next_page(h, dir));
+    }
+}
+
 void hangar_move(Hangar& h, int by) {
     for (int i = by < 0 ? -by : by; i > 0; --i) {
         const int dir = by < 0 ? -1 : 1;

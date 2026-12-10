@@ -78,6 +78,9 @@ void hangar_point(Hangar& h, int row);
 // Shows `page` (a click on its tab), if it has planes: on the page row, the page's first plane's
 // stats beside it.
 void hangar_page(Hangar& h, int page);
+// The pad's bumpers (#320): the previous (-1) or next (1) era page from anywhere on the screen,
+// as Left and Right on the page tab; nothing when the line has one page.
+void hangar_page_step(Hangar& h, int dir);
 // Up (-1) or down (1); the page tab, and above it the nation tab, are at the top.
 void hangar_move(Hangar& h, int by);
 

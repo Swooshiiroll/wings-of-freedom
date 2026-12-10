@@ -121,6 +121,7 @@
 #include "core/layout.hpp"
 #include "core/map.hpp"
 #include "core/menu.hpp"
+#include "core/menu_nav.hpp"
 #include "core/progress.hpp"
 #include "core/radar.hpp"
 #include "core/rng.hpp"
@@ -1016,6 +1017,63 @@ std::optional<MenuInput> menu_input_of(SDL_Scancode key) {
         return MenuInput::Clear;
     default:
         return std::nullopt;
+    }
+}
+
+// Key presses the game makes itself (#320): your pad's menu keys and a held direction's repeats.
+// They go through the same handlers as real keys.
+constexpr SDL_KeyboardID kGameKeys = 0x574F4600u; // "WOF"
+
+// The key a pad's menu press stands for; none for the tabs, which act directly.
+[[nodiscard]] SDL_Scancode key_of(NavKey k) noexcept {
+    switch (k) {
+    case NavKey::Up:
+        return SDL_SCANCODE_UP;
+    case NavKey::Down:
+        return SDL_SCANCODE_DOWN;
+    case NavKey::Left:
+        return SDL_SCANCODE_LEFT;
+    case NavKey::Right:
+        return SDL_SCANCODE_RIGHT;
+    case NavKey::Select:
+        return SDL_SCANCODE_RETURN;
+    case NavKey::Back:
+        return SDL_SCANCODE_ESCAPE;
+    case NavKey::Clear:
+        return SDL_SCANCODE_DELETE;
+    default:
+        return SDL_SCANCODE_UNKNOWN;
+    }
+}
+
+[[nodiscard]] SDL_Event game_key(SDL_Scancode key) noexcept {
+    SDL_Event e{};
+    e.type = SDL_EVENT_KEY_DOWN;
+    e.key.timestamp = SDL_GetTicksNS();
+    e.key.which = kGameKeys;
+    e.key.scancode = key;
+    e.key.key = SDL_GetKeyFromScancode(key, SDL_KMOD_NONE, false);
+    e.key.down = true;
+    e.key.repeat = false;
+    return e;
+}
+
+// The direction keys a menu repeats while held: the arrows always, W/A/S/D where they move (not
+// while a slot's name is typed).
+[[nodiscard]] bool repeats_held(SDL_Scancode key, bool typing) noexcept {
+    switch (key) {
+    case SDL_SCANCODE_UP:
+    case SDL_SCANCODE_DOWN:
+    case SDL_SCANCODE_LEFT:
+    case SDL_SCANCODE_RIGHT:
+        return true;
+    case SDL_SCANCODE_W:
+    case SDL_SCANCODE_A:
+    case SDL_SCANCODE_S:
+    case SDL_SCANCODE_D:
+        return !typing;
+    default:
+        return false;
     }
 }
 
@@ -2324,6 +2382,15 @@ int main(int argc, char** argv) {
         std::uint32_t pad_prev = 0;
         std::uint32_t pad_blocked = 0;
         bool pad_was_busy = true;
+        // Menus by pad, and the game's own repeat for a direction key held (#320): both reach
+        // the screens as key presses from kGameKeys, through the same handlers as real keys.
+        PadNav pad_menu;
+        bool pad_menu_live = false; // a menu was showing last frame
+        struct HeldKey {
+            SDL_Scancode key = SDL_SCANCODE_UNKNOWN;
+            RepeatTimer timer;
+        } held_key;
+        Uint64 nav_at = SDL_GetTicksNS();
         std::array<bool, kActions> tapped{}; // pressed since the last tick
         struct Holds {
             HoldTimer target;
@@ -2836,8 +2903,11 @@ int main(int argc, char** argv) {
                 }
             } else if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) {
                 const SDL_Scancode key = e.key.scancode;
-                // The code, typed: the letters keep their usual jobs too.
-                if (e.key.key >= SDLK_A && e.key.key <= SDLK_Z) {
+                // The code, typed: the letters keep their usual jobs too. The game's own keys
+                // (the pad, a held key's repeats) aren't typing.
+                if (e.key.which == kGameKeys) {
+                    // neither part of the code nor a break in it
+                } else if (e.key.key >= SDLK_A && e.key.key <= SDLK_Z) {
                     const auto letter = static_cast<char>('a' + (e.key.key - SDLK_A));
                     if (code_feed(secret_code, letter) && !raptor_unlocked) {
                         raptor_unlocked = true;
@@ -3333,10 +3403,33 @@ int main(int argc, char** argv) {
             menu.own = inside_save ? &progress : nullptr;
             const bool run_over = world.bodies[0].outcome != Outcome::Flying;
             const bool paused = menu.page != MenuPage::Closed;
-            SDL_Event e;
-            while (SDL_PollEvent(&e)) {
+            const auto busy = [&]() {
+                return at_front || in_hangar || fitting || menu.page != MenuPage::Closed;
+            };
+            // A slot's name being typed: letters are text, not keys.
+            const auto typing = [&]() {
+                return at_front && menu.page == MenuPage::Closed &&
+                       front.page == FrontPage::Slots && slot_list.mode == SlotMode::Naming;
+            };
+            // Each event, real or the game's own (kGameKeys), goes to the screen showing.
+            const auto on_event = [&](const SDL_Event& e) {
                 const bool in_menu = menu.page != MenuPage::Closed;
                 pads.handle(e);
+                // The pointer hides while the keyboard or a pad is used, back when the mouse
+                // moves (#320).
+                if (e.type == SDL_EVENT_MOUSE_MOTION) {
+                    SDL_ShowCursor();
+                } else if (e.type == SDL_EVENT_KEY_DOWN && e.key.which != kGameKeys) {
+                    SDL_HideCursor();
+                }
+                // A direction key pressed in a menu repeats while held, timed by the game.
+                if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat && e.key.which != kGameKeys) {
+                    held_key = HeldKey{};
+                    if (busy() && !menu.capturing && repeats_held(e.key.scancode, typing())) {
+                        held_key.key = e.key.scancode;
+                        (void)held_key.timer.update(true, 0.0f); // the press: this event
+                    }
+                }
                 if (e.type == SDL_EVENT_QUIT) {
                     running = false;
                 } else if (e.type == SDL_EVENT_WINDOW_ENTER_FULLSCREEN ||
@@ -3437,15 +3530,16 @@ int main(int argc, char** argv) {
                         }
                     }
                 }
+            };
+            SDL_Event e;
+            while (SDL_PollEvent(&e)) {
+                on_event(e);
             }
             // Your pad: Start pauses and resumes, its buttons act, and unplugged it pauses.
             const PadState pad_now = pads.read();
             const std::uint32_t pad_new = (pad_now.buttons | pads.take_pressed()) & ~pad_prev;
             pad_prev = pad_now.buttons;
             pad_blocked &= pad_now.buttons;
-            const auto busy = [&]() {
-                return at_front || in_hangar || fitting || menu.page != MenuPage::Closed;
-            };
             if (!busy() && pad_was_busy) {
                 pad_blocked |= pad_now.buttons;
             }
@@ -3461,6 +3555,60 @@ int main(int argc, char** argv) {
                 }
             } else if (unplugged && !busy() && can_pause(world.bodies.front())) {
                 open_menu(menu);
+            }
+            // Menus by pad (#320), and the keyboard's held direction repeating. A menu that has
+            // just come up takes nothing already held on the pad until it's let go.
+            const Uint64 nav_now = SDL_GetTicksNS();
+            const float nav_dt = std::min(0.25f, static_cast<float>(nav_now - nav_at) / 1e9f);
+            nav_at = nav_now;
+            if (busy()) {
+                const bool came_up = !pad_menu_live;
+                if (came_up) {
+                    nav_hold_off(pad_menu, pad_now);
+                }
+                const std::vector<NavKey> nav =
+                    pad_nav(pad_menu, pad_now, came_up ? 0u : pad_new, nav_dt);
+                for (const NavKey k : nav) {
+                    if (!busy()) {
+                        break; // the last one closed the menu: the rest aren't flight input
+                    }
+                    const bool plane_screen =
+                        !fitting && !at_front && in_hangar && menu.page == MenuPage::Closed;
+                    const SDL_Scancode key = key_of(k);
+                    if (k == NavKey::PrevNation || k == NavKey::NextNation) {
+                        if (plane_screen) { // from anywhere on it, as Left/Right on its tab
+                            hangar_do(k == NavKey::NextNation ? HangarAction::NextNation
+                                                              : HangarAction::PrevNation);
+                        } else if (at_front && in_showcase && menu.page == MenuPage::Closed) {
+                            // The Hangar's nations too (owner, 2026-12-10, #310/#320).
+                            showcase_nation(showcase, progress, k == NavKey::NextNation ? 1 : -1);
+                        }
+                    } else if (k == NavKey::PrevPage || k == NavKey::NextPage) {
+                        if (plane_screen) {
+                            hangar_page_step(hangar, k == NavKey::NextPage ? 1 : -1);
+                        }
+                    } else if (!menu.capturing || k == NavKey::Back || k == NavKey::Clear) {
+                        // A binding waiting for a key takes only Back (cancel) and Clear.
+                        on_event(game_key(key));
+                    }
+                }
+                if (!nav.empty() || pad_new != 0u) {
+                    SDL_HideCursor();
+                }
+            }
+            pad_menu_live = busy();
+            if (held_key.key != SDL_SCANCODE_UNKNOWN) {
+                const bool* keys_down = SDL_GetKeyboardState(nullptr);
+                const auto still = [&]() {
+                    return busy() && !menu.capturing &&
+                           keys_down[static_cast<std::size_t>(held_key.key)];
+                };
+                for (int n = held_key.timer.update(still(), nav_dt); n > 0 && still(); --n) {
+                    on_event(game_key(held_key.key));
+                }
+                if (!still()) {
+                    held_key = HeldKey{};
+                }
             }
             if (busy()) {
                 holds = Holds{};
