@@ -95,6 +95,9 @@ struct Round {
     // never moves it up or down, but its tracer is drawn from the gun the sprite shows, and
     // slides onto the round's own path within a tenth of a second (95% of the way).
     float lift_u = 0.0f;
+    // Not drawn yet: a round is fired and moved in the same tick, so its lift starts sliding only
+    // after its first move, and its first frame shows it at the gun.
+    bool unseen = true;
 
     friend constexpr bool operator==(const Round&, const Round&) = default;
 };

@@ -279,6 +279,11 @@ TEST_CASE("A banked gun's tracer slides off the gun onto its round's path in a t
     const float start = w.rounds[1].lift_u;
     const float z = w.rounds[1].z;
     REQUIRE(start < -4.0f);
+    // Fired and moved in the same tick, it's first drawn right at the gun.
+    move_projectiles(w, r);
+    REQUIRE(w.rounds.size() == 2u);
+    CHECK(w.rounds[1].lift_u == start);
+    // Then, from the first frame on, it slides onto the path.
     float last = start;
     const int slide = static_cast<int>(std::lround(0.1f * static_cast<float>(kTicksPerSecond)));
     for (int i = 0; i < slide; ++i) {

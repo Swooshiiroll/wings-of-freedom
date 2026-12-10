@@ -374,7 +374,11 @@ void move_projectiles(World& w, const Rules& rules) {
         const float y1 = r.y + r.vy * kTickSeconds;
         const float z1 = r.z + r.vz * kTickSeconds;
         r.life_s -= kTickSeconds;
-        r.lift_u *= kLiftKept;
+        if (r.unseen) {
+            r.unseen = false; // drawn at the gun first, then it slides
+        } else {
+            r.lift_u *= kLiftKept;
+        }
 
         // The first plane (body or wing, core/hitbox.hpp) or drone (the hit radius) along this
         // tick's path across the ground, within the height band there.
