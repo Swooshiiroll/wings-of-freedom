@@ -9,12 +9,15 @@
 namespace wof {
 
 // The pad buttons as prompts show them (design/controller.md, Prompts): pixel art in each family's
-// own colours, 9 px high, for the menus and the dashboard's message strip alike.
+// own colours, 9 px high in the menus, 8 px in the dashboard's message strip.
 
 inline constexpr int kPadIconH = 9;
 
 [[nodiscard]] int pad_icon_width(PadFamily f, PadButton b) noexcept;
 void draw_pad_icon(Canvas& c, int x, int y, PadFamily f, PadButton b) noexcept;
+
+// The message strip's size: as wide, a pixel shorter, so it sits whole inside the strip.
+void draw_pad_strip_icon(Canvas& c, int x, int y, PadFamily f, PadButton b) noexcept;
 
 // A button written inside a line of text, so a prompt can be one string.
 [[nodiscard]] constexpr char pad_token(PadButton b) noexcept {

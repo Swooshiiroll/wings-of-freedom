@@ -14,6 +14,7 @@ constexpr Colour kEdge = rgb(150, 154, 162);
 constexpr Colour kTab = rgb(196, 198, 204);
 constexpr Colour kInkDark = rgb(20, 22, 26);
 constexpr Colour kWhite = rgb(240, 240, 235);
+constexpr Colour kLitArm = rgb(255, 220, 90);
 
 [[nodiscard]] const char* tab_words(PadFamily f, PadButton b) noexcept {
     const bool x = f == PadFamily::Xbox;
@@ -53,35 +54,47 @@ void round_button(Canvas& c, int x, int y, Colour colour) {
             colour);
 }
 
+[[nodiscard]] Colour xbox_colour(PadButton b) noexcept {
+    return b == PadButton::A   ? rgb(104, 192, 76)
+           : b == PadButton::B ? rgb(224, 74, 62)
+           : b == PadButton::X ? rgb(66, 136, 224)
+                               : rgb(236, 190, 48);
+}
+
+[[nodiscard]] const char* xbox_letter(PadButton b) noexcept {
+    return b == PadButton::A ? "A" : b == PadButton::B ? "B" : b == PadButton::X ? "X" : "Y";
+}
+
+// A PlayStation face button's shape, 5 x 5.
+void ps_shape(Canvas& c, int x, int y, PadButton b) {
+    switch (b) {
+    case PadButton::A: // cross
+        bits<5>(c, x, y, {"#...#", ".#.#.", "..#..", ".#.#.", "#...#"}, rgb(126, 164, 238));
+        break;
+    case PadButton::B: // circle
+        bits<5>(c, x, y, {".###.", "#...#", "#...#", "#...#", ".###."}, rgb(240, 100, 100));
+        break;
+    case PadButton::X: // square
+        bits<5>(c, x, y, {"#####", "#...#", "#...#", "#...#", "#####"}, rgb(226, 138, 200));
+        break;
+    default: // triangle
+        bits<5>(c, x, y, {"..#..", ".#.#.", ".#.#.", "#...#", "#####"}, rgb(86, 204, 160));
+        break;
+    }
+}
+
+void share_marks(Canvas& c, int x, int y) {
+    bits<5>(c, x, y, {"#.#.#", "#.#.#", ".....", ".#.#.", "..#.."}, kWhite);
+}
+
 void face(Canvas& c, int x, int y, PadFamily f, PadButton b) {
     if (f == PadFamily::Xbox) {
-        const Colour colour = b == PadButton::A   ? rgb(104, 192, 76)
-                              : b == PadButton::B ? rgb(224, 74, 62)
-                              : b == PadButton::X ? rgb(66, 136, 224)
-                                                  : rgb(236, 190, 48);
-        round_button(c, x, y, colour);
-        const char* letter = b == PadButton::A   ? "A"
-                             : b == PadButton::B ? "B"
-                             : b == PadButton::X ? "X"
-                                                 : "Y";
-        c.text(x + 3, y + 2, letter, kInkDark);
+        round_button(c, x, y, xbox_colour(b));
+        c.text(x + 3, y + 2, xbox_letter(b), kInkDark);
         return;
     }
     round_button(c, x, y, kBody);
-    switch (b) {
-    case PadButton::A: // cross
-        bits<5>(c, x + 2, y + 2, {"#...#", ".#.#.", "..#..", ".#.#.", "#...#"}, rgb(126, 164, 238));
-        break;
-    case PadButton::B: // circle
-        bits<5>(c, x + 2, y + 2, {".###.", "#...#", "#...#", "#...#", ".###."}, rgb(240, 100, 100));
-        break;
-    case PadButton::X: // square
-        bits<5>(c, x + 2, y + 2, {"#####", "#...#", "#...#", "#...#", "#####"}, rgb(226, 138, 200));
-        break;
-    default: // triangle
-        bits<5>(c, x + 2, y + 2, {"..#..", ".#.#.", ".#.#.", "#...#", "#####"}, rgb(86, 204, 160));
-        break;
-    }
+    ps_shape(c, x + 2, y + 2, b);
 }
 
 void dpad(Canvas& c, int x, int y, PadButton b) {
@@ -91,7 +104,7 @@ void dpad(Canvas& c, int x, int y, PadButton b) {
                      : b == PadButton::DpadDown ? Rect{x + 3, y + 5, 3, 4}
                      : b == PadButton::DpadLeft ? Rect{x, y + 3, 4, 3}
                                                 : Rect{x + 5, y + 3, 4, 3};
-    c.fill(arm, rgb(255, 220, 90));
+    c.fill(arm, kLitArm);
 }
 
 // Start and Select: Xbox's Menu and View, PlayStation's Options and Share.
@@ -106,7 +119,7 @@ void small_button(Canvas& c, int x, int y, PadFamily f, PadButton b) {
         c.frame({x + 2, y + 2, 5, 4}, kWhite);
         c.frame({x + 4, y + 4, 5, 4}, kWhite);
     } else {
-        bits<5>(c, x + 3, y + 2, {"#.#.#", "#.#.#", ".....", ".#.#.", "..#.."}, kWhite);
+        share_marks(c, x + 3, y + 2);
     }
 }
 
@@ -159,6 +172,83 @@ void draw_pad_icon(Canvas& c, int x, int y, PadFamily f, PadButton b) noexcept {
         c.fill({x + 1, y, w - 2, 9}, kEdge);
         c.fill({x, y + 1, w, 7}, kEdge);
         c.fill({x + 1, y + 1, w - 2, 7}, kBody);
+        c.text(x + 2, y + 2, words, kWhite);
+        break;
+    case PadButton::Guide:
+        break;
+    }
+}
+
+// The message strip's buttons, 8 px high, each drawn whole: the letters sit on rows 2..6, level
+// with the strip's words.
+void draw_pad_strip_icon(Canvas& c, int x, int y, PadFamily f, PadButton b) noexcept {
+    const char* words = tab_words(f, b);
+    const int w = pad_icon_width(f, b);
+    const auto disc = [&](Colour colour) {
+        bits<8>(c, x, y,
+                {"..#####..", ".#######.", "#########", "#########", "#########", "#########",
+                 ".#######.", "..#####.."},
+                colour);
+    };
+    switch (b) {
+    case PadButton::A:
+    case PadButton::B:
+    case PadButton::X:
+    case PadButton::Y:
+        if (f == PadFamily::Xbox) {
+            disc(xbox_colour(b));
+            c.text(x + 3, y + 2, xbox_letter(b), kInkDark);
+        } else {
+            disc(kBody);
+            ps_shape(c, x + 2, y + 2, b);
+        }
+        break;
+    case PadButton::DpadUp:
+    case PadButton::DpadDown:
+    case PadButton::DpadLeft:
+    case PadButton::DpadRight: {
+        c.fill({x + 3, y, 2, 8}, kEdge);
+        c.fill({x, y + 3, 8, 2}, kEdge);
+        const Rect arm = b == PadButton::DpadUp     ? Rect{x + 3, y, 2, 3}
+                         : b == PadButton::DpadDown ? Rect{x + 3, y + 5, 2, 3}
+                         : b == PadButton::DpadLeft ? Rect{x, y + 3, 3, 2}
+                                                    : Rect{x + 5, y + 3, 3, 2};
+        c.fill(arm, kLitArm);
+        break;
+    }
+    case PadButton::Start:
+    case PadButton::Back:
+        c.fill({x + 1, y, w - 2, 8}, kBody);
+        c.fill({x, y + 1, w, 6}, kBody);
+        if (b == PadButton::Start) {
+            for (int row = 2; row <= 6; row += 2) {
+                c.fill({x + 3, y + row, 5, 1}, kWhite);
+            }
+        } else if (f == PadFamily::Xbox) {
+            c.frame({x + 2, y + 1, 5, 4}, kWhite);
+            c.frame({x + 4, y + 3, 5, 4}, kWhite);
+        } else {
+            share_marks(c, x + 3, y + 2);
+        }
+        break;
+    case PadButton::LeftShoulder:
+    case PadButton::RightShoulder:
+        c.fill({x + 1, y, w - 2, 8}, kTab);
+        c.fill({x, y + 1, w, 6}, kTab);
+        c.text(x + 2, y + 2, words, kInkDark);
+        break;
+    case PadButton::LeftTrigger:
+    case PadButton::RightTrigger:
+        c.fill({x + 2, y, w - 4, 1}, kTab);
+        c.fill({x + 1, y + 1, w - 2, 1}, kTab);
+        c.fill({x, y + 2, w, 6}, kTab);
+        c.text(x + 2, y + 2, words, kInkDark);
+        break;
+    case PadButton::LeftStick:
+    case PadButton::RightStick:
+        c.fill({x + 1, y, w - 2, 8}, kEdge);
+        c.fill({x, y + 1, w, 6}, kEdge);
+        c.fill({x + 1, y + 1, w - 2, 6}, kBody);
         c.text(x + 2, y + 2, words, kWhite);
         break;
     case PadButton::Guide:

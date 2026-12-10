@@ -197,7 +197,7 @@ class Painter {
         for (std::size_t i = 0; i < words.size(); ++i) {
             if (is_pad_token(words[i])) {
                 const PadButton b = token_button(words[i]);
-                bar_icon(x, top - (kPadIconH - kGlyphH) / 2, family, b);
+                draw_pad_strip_icon(c_, x, top - (kPadIconH - kGlyphH) / 2, family, b);
                 x += pad_icon_width(family, b) + 1;
             } else {
                 c_.text(x, top, words.substr(i, 1), colour);
@@ -214,24 +214,6 @@ class Painter {
                 c_.fill(block, colour);
             } else {
                 c_.frame(block, colour);
-            }
-        }
-    }
-
-    // A pad button in the message strip: a pixel shorter than in the menus (owner, 2026-12-10).
-    // The row above its bottom edge is left out, so the edge stays and the letters stay level
-    // with the words.
-    void bar_icon(int x, int y, PadFamily family, PadButton b) {
-        Canvas icon(pad_icon_width(family, b), kPadIconH);
-        draw_pad_icon(icon, 0, 0, family, b);
-        constexpr int kLeftOut = kPadIconH - 2;
-        for (int row = 0; row < kPadIconH - 1; ++row) {
-            const int from = row < kLeftOut ? row : row + 1;
-            for (int col = 0; col < icon.width(); ++col) {
-                const Colour c = icon.at(col, from);
-                if ((c >> 24u) != 0u) {
-                    c_.set(x + col, y + row, c);
-                }
             }
         }
     }
