@@ -53,16 +53,24 @@ int RepeatTimer::update(bool held, float dt) noexcept {
     return repeats_by(held_s) - before;
 }
 
+void PadGate::settle(bool busy, std::uint32_t held, std::uint32_t pressed) noexcept {
+    if (!busy && was_busy) {
+        blocked |= held | pressed;
+    }
+    was_busy = busy;
+}
+
 bool pad_dir_held(const PadState& pad, NavKey dir) noexcept {
+    const bool upright = std::abs(pad.left_y) >= std::abs(pad.left_x);
     switch (dir) {
     case NavKey::Up:
-        return pad.down(PadButton::DpadUp) || pad.left_y < -kStickMenu;
+        return pad.down(PadButton::DpadUp) || (upright && pad.left_y < -kStickMenu);
     case NavKey::Down:
-        return pad.down(PadButton::DpadDown) || pad.left_y > kStickMenu;
+        return pad.down(PadButton::DpadDown) || (upright && pad.left_y > kStickMenu);
     case NavKey::Left:
-        return pad.down(PadButton::DpadLeft) || pad.left_x < -kStickMenu;
+        return pad.down(PadButton::DpadLeft) || (!upright && pad.left_x < -kStickMenu);
     case NavKey::Right:
-        return pad.down(PadButton::DpadRight) || pad.left_x > kStickMenu;
+        return pad.down(PadButton::DpadRight) || (!upright && pad.left_x > kStickMenu);
     default:
         return false;
     }

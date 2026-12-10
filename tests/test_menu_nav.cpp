@@ -141,3 +141,76 @@ TEST_CASE("The bumpers step the plane screen's era pages from anywhere on it") {
     CHECK(one.page == 0);
     CHECK(one.row == 0);
 }
+
+TEST_CASE("A diagonal push on the stick moves one way: its stronger axis") {
+    PadState pad;
+    pad.left_x = 0.7f;
+    pad.left_y = 0.6f; // more right than down
+    CHECK(pad_dir_held(pad, NavKey::Right));
+    CHECK_FALSE(pad_dir_held(pad, NavKey::Down));
+    pad.left_y = 0.8f; // now more down
+    CHECK(pad_dir_held(pad, NavKey::Down));
+    CHECK_FALSE(pad_dir_held(pad, NavKey::Right));
+    pad.left_x = -0.7f;
+    pad.left_y = -0.7f; // even: up wins
+    CHECK(pad_dir_held(pad, NavKey::Up));
+    CHECK_FALSE(pad_dir_held(pad, NavKey::Left));
+    // Running down a page with the stick a little off: only Down repeats.
+    PadNav nav;
+    PadState angled;
+    angled.left_x = 0.55f;
+    angled.left_y = 0.85f;
+    CHECK(pad_nav(nav, angled, 0u, 0.0f) == std::vector<NavKey>{NavKey::Down});
+    CHECK(pad_nav(nav, angled, 0u, 0.4f) == std::vector<NavKey>{NavKey::Down});
+    // The D-pad still gives both when both are held.
+    PadNav both;
+    PadState corner;
+    corner.press(PadButton::DpadDown);
+    corner.press(PadButton::DpadRight);
+    CHECK(pad_nav(both, corner, 0u, 0.0f) == std::vector<NavKey>{NavKey::Down, NavKey::Right});
+}
+
+TEST_CASE("A direction held off as a menu comes up doesn't stop another") {
+    PadState up;
+    up.press(PadButton::DpadUp);
+    PadNav nav;
+    nav_hold_off(nav, up);
+    PadState both = up;
+    both.press(PadButton::DpadLeft);
+    CHECK(pad_nav(nav, both, bit(PadButton::DpadLeft), 0.0f) == std::vector<NavKey>{NavKey::Left});
+    CHECK(pad_nav(nav, both, 0u, 0.4f) == std::vector<NavKey>{NavKey::Left}); // Up still waits
+}
+
+TEST_CASE("A pad button that closes a menu isn't a flight input until it's let go") {
+    const std::uint32_t b = bit(PadButton::B);
+    PadGate gate;
+    // In the pause menu, B resumes (it's Back): pressed this frame and still held.
+    gate.begin(b);
+    gate.settle(false, b, b);    // the menu closed this frame
+    CHECK(gate.flight(b) == 0u); // not Next target as well
+    // Still held next frame: still not.
+    gate.begin(b);
+    gate.settle(false, b, 0u);
+    CHECK(gate.flight(b) == 0u);
+    // Let go, then pressed again in flight: it's a flight press.
+    gate.begin(0u);
+    gate.settle(false, 0u, 0u);
+    gate.begin(b);
+    gate.settle(false, b, b);
+    CHECK(gate.flight(b) == b);
+    // A tapped so fast it's up again by the frame the menu closes (A on Fly): held off for
+    // that frame.
+    const std::uint32_t a = bit(PadButton::A);
+    PadGate fly;
+    fly.begin(0u);
+    fly.settle(false, 0u, a);
+    CHECK(fly.flight(a) == 0u);
+    fly.begin(0u); // and free once the frame is past
+    CHECK(fly.flight(a) == a);
+    // A menu opening blocks nothing; in a menu, nothing is flight input anyway.
+    PadGate open;
+    open.was_busy = false;
+    open.begin(a);
+    open.settle(true, a, a);
+    CHECK(open.blocked == 0u);
+}
