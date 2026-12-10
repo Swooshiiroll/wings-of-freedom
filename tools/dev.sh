@@ -59,7 +59,7 @@ stack_check() {
       echo "clang-format $have found; $CLANG_FORMAT_VERSION is required so local and CI agree"
       echo "  (pipx install clang-format==$CLANG_FORMAT_VERSION)"; fail=1
     else
-      mapfile -t files < <(find src tests -type f \( -name '*.cpp' -o -name '*.hpp' \) | sort)
+      mapfile -t files < <(find src tests -type f \( -name '*.cpp' -o -name '*.hpp' -o -name '*.inc' \) | sort)
       "$cf" --dry-run --Werror "${files[@]}" && echo "ok (${#files[@]} files)" || fail=1
     fi
   else

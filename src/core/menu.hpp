@@ -7,6 +7,7 @@
 
 #include "core/body.hpp"
 #include "core/planes.hpp"
+#include "core/progress.hpp"
 #include "core/settings.hpp"
 
 namespace wof {
@@ -45,7 +46,7 @@ enum class MenuAction : std::uint8_t {
     SettingsChanged,
     StartTraining, // fly the range
     LeaveTraining, // back to the plane screen
-    MainMenu,      // to the title screen
+    MainMenu,      // to the Singleplayer Menu (#310), or the title outside a save
     TakeOff,       // fly out again from base
     StandDown,     // end the run at base
     Hangar,        // the end menu: back to the plane screen (training's, in training)
@@ -143,6 +144,8 @@ struct Menu {
     bool sos_landing = false;  // at base after an SOS: no shop
     bool secret_plane = false; // at base in the secret F-22: it takes no upgrades, so no shop
     std::vector<std::string> report; // at base: what the sortie earned
+    // Training inside a save (#310): its progress, so the Plane row offers only the planes it owns.
+    const Progress* own = nullptr;
 };
 
 // What a pause row does, and the row of an item.

@@ -40,7 +40,9 @@
 //                     ammo=2; parts engine guns fuel armour bombs flaps ammo sight
 //                     suppression gunner); nothing is saved
 //     --points N      developer tool: the hangar with N points; nothing is saved
-//     --unlock-all    developer tool: the hangar with every plane and fit; nothing is saved
+//     --unlock-all    developer tool: the hangar with every plane, fit and paint look; nothing
+//                     is saved
+//     --look L        your plane's paint in a shot or sheet: plain, ace or tour (#290)
 //     --units U       arrows and banners in nation, imperial or metric units (else settings.txt)
 //     --zoom Z        the play area: close, medium or far (else settings.txt); a screenshot is
 //                     composed as on a 1080p screen
@@ -92,6 +94,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <deque>
 #include <initializer_list>
 #include <optional>
 #include <string>
@@ -440,7 +443,8 @@ int parse_options(int argc, char** argv, Options& out) {
                                             : MenuPage::Closed;
             if (out.menu == MenuPage::Closed && !out.show_hangar && !out.show_front) {
                 std::fprintf(stderr,
-                             "--menu takes title, slots, modes, pause, options, display, controls, "
+                             "--menu takes title, slots, single, modes, showcase, showcase-looks, "
+                             "pause, options, display, controls, "
                              "hangar, fitting, fits, training-hangar, training, upgrades, base, "
                              "shop or end\n");
                 return 2;
@@ -1538,6 +1542,7 @@ void place_wrecks(game::Effects& fx, const Body& plane, PlaneId id, long ticks, 
         const float side = (static_cast<float>(i) - 1.0f) * apart; // to your right
         CrashSite s;
         s.plane = id;
+        s.paint = static_cast<PlaneId>(plane.type) == id ? plane.look : Look::Plain; // --look
         s.x = plane.x + std::sin(h) * ahead + std::cos(h) * side;
         s.y = plane.y + std::cos(h) * ahead - std::sin(h) * side;
         s.heading_deg = wrap_heading(plane.heading_deg + 120.0f);
@@ -1853,7 +1858,7 @@ int main(int argc, char** argv) {
         const bool hangar_mode = !tool_mode && !opts.has_plane;
         // Developer options that change what you have are never saved.
         const bool keep_progress =
-            hangar_mode && !opts.has_fits && opts.points < 0 && !opts.unlock_all;
+            hangar_mode && !opts.has_fits && opts.points < 0 && !opts.unlock_all && opts.wave == 1;
         Nation nation = opts.has_plane    ? plane_type(opts.plane).nation
                         : opts.has_nation ? opts.nation
                                           : Nation::US;
@@ -2070,6 +2075,21 @@ int main(int argc, char** argv) {
         std::string slot_name;
         // Inside a save (#310): Training offers only its planes, fits and looks; you fly its looks.
         bool inside_save = false;
+        // Training's view of what's yours (#310): the save's planes and fits inside a save; outside
+        // one (a developer's --training) nothing is held back.
+        const auto training_own = [&]() -> const NationProgress* {
+            return inside_save ? &progress.nations[static_cast<std::size_t>(nation_slot(nation))]
+                               : nullptr;
+        };
+        NationProgress all_mine; // training outside a save: every plane and fit, to draw
+        const auto all_owned = [&](const NationProgress& n) -> const NationProgress& {
+            all_mine = n;
+            for (PlaneProgress& p : all_mine.planes) {
+                p.owned = true;
+                p.fits.fill(0xfffe);
+            }
+            return all_mine;
+        };
         // The look the save has on a plane (#290): Plain outside a save or on a plane without
         // looks.
         const auto saved_look = [&](PlaneId id) {
@@ -2106,7 +2126,7 @@ int main(int argc, char** argv) {
         }
         bool training_hangar = opts.show_training_hangar;
         Hangar hangar = training_hangar
-                            ? open_training_hangar(nation, settings.range, &my_progress())
+                            ? open_training_hangar(nation, settings.range, training_own())
                             : open_hangar(my_progress());
         // The fitting screen (#262): open over the hangar, the base, or Training Options.
         enum class FitFrom : std::uint8_t { Hangar, Base, Training };
@@ -2128,6 +2148,9 @@ int main(int argc, char** argv) {
         RunScore score;                       // this sortie's
         RunTally tally;                       // the run's, over every sortie
         std::vector<std::string> run_unlocks; // the paint looks unlocked this run (#290)
+        std::deque<std::string> unlock_queue; // their strip messages, still to show
+        float unlock_s = 0.0f;                // how long the one showing has left
+        int cleared_wave = 0;                 // the highest wave cleared this run
         game::Summary summary;
         bool run_ended = false;
         float dying_s = 0.0f; // how long your plane has been down: the death screen waits (#239)
@@ -2181,6 +2204,10 @@ int main(int argc, char** argv) {
             }
             // Your paint (#290): the look the save has on it (--look in a shot or sheet).
             player_look = opts.look != Look::Plain ? opts.look : saved_look(player_type);
+            // Its look baked now, not mid-flight (a hitch) the first time it's drawn.
+            if (!tool_mode || shot_mode) {
+                static_cast<void>(sprites.bake(plane_type(player_type).model, player_look));
+            }
             // Your fighter, with its real stats and your fits.
             tuning.rules.fits = {Fit{player_type, player_fits}};
             tuning.rules.rederive();
@@ -2230,6 +2257,9 @@ int main(int argc, char** argv) {
             score.earns = !plane_type(player_type).secret;
             tally = RunTally{};
             run_unlocks.clear();
+            unlock_queue.clear();
+            unlock_s = 0.0f;
+            cleared_wave = 0;
             run_ended = false;
             dying_s = 0.0f;
             at_base = false;
@@ -2312,7 +2342,7 @@ int main(int argc, char** argv) {
             nation = plane_type(range_plane(settings.range, nation)).nation;
             enemy_nation = range_enemy(settings.range, nation);
             menu.home = nation;
-            hangar = open_training_hangar(nation, settings.range, &my_progress());
+            hangar = open_training_hangar(nation, settings.range, training_own());
             show_secret();
         };
         // The Hangar (#310, design/paint_unlocks.md): the save's planes and their paint looks.
@@ -2336,7 +2366,7 @@ int main(int argc, char** argv) {
             menu = Menu{};
             menu.home = nation;
             // Inside a save, Main menu and Quit come back to its Singleplayer Menu (#310).
-            front = slot_name.empty() ? Front{} : single_menu();
+            front = inside_save ? single_menu() : Front{};
         };
         // The slot list (design/saves.md), read afresh each time it opens, with `lit` lit (else
         // the slot played last). A shot shows the sample list.
@@ -2499,11 +2529,15 @@ int main(int argc, char** argv) {
             if (!fitting) {
                 return;
             }
-            // Training inside a save: only the fits bought there (#310).
-            const PlaneProgress* bought =
-                inside_save && fitting->line_step >= 0 && fitting->line_step < kMaxLine
-                    ? &my_progress().planes[static_cast<std::size_t>(fitting->line_step)]
-                    : nullptr;
+            // Training inside a save: only the fits bought there for this plane (#310), whatever
+            // nation it's from.
+            const int fit_at = line_step(fitting->plane);
+            const PlaneProgress* bought = inside_save && fit_at >= 0
+                                              ? &progress
+                                                     .nations[static_cast<std::size_t>(nation_slot(
+                                                         plane_type(fitting->plane).nation))]
+                                                     .planes[static_cast<std::size_t>(fit_at)]
+                                              : nullptr;
             const FitAction did =
                 fit_free()
                     ? fitting_select_training(
@@ -2686,7 +2720,7 @@ int main(int argc, char** argv) {
                 const FighterLine line = fighter_line(nation);
                 const int at = std::min(hangar.step, static_cast<int>(line.size()) - 1);
                 settings.range.plane = static_cast<int>(line[static_cast<std::size_t>(at)]);
-                hangar = open_training_hangar(nation, settings.range, &my_progress());
+                hangar = open_training_hangar(nation, settings.range, training_own());
             } else {
                 hangar = open_hangar(my_progress());
             }
@@ -2732,8 +2766,8 @@ int main(int argc, char** argv) {
         const auto hangar_press = [&](bool right = false) {
             const HangarAction action =
                 training_hangar
-                    ? (right ? hangar_right_training(hangar, settings.range, &my_progress())
-                             : hangar_select_training(hangar, settings.range, &my_progress()))
+                    ? (right ? hangar_right_training(hangar, settings.range, training_own())
+                             : hangar_select_training(hangar, settings.range, training_own()))
                     : (right ? hangar_right(hangar, my_progress(), tuning.rules.price)
                              : hangar_select(hangar, my_progress(), tuning.rules.price));
             if (!training_hangar && hangar.secret) {
@@ -2850,9 +2884,14 @@ int main(int argc, char** argv) {
             if (!fitting) {
                 return;
             }
-            // Training: everything free (Fitting::training), so the progress shown doesn't count.
-            game::draw_fitting(renderer, *fitting, my_progress(), fit_fitted(), tuning.rules,
-                               units_of(settings.units, nation), view_w, view_h);
+            // Training: free, from what the save owns of the plane's nation (all of it outside a
+            // save, #310).
+            const NationProgress& of_plane = progress.nations[static_cast<std::size_t>(
+                nation_slot(plane_type(fitting->plane).nation))];
+            const bool open = fit_free() && !inside_save;
+            game::draw_fitting(renderer, *fitting, open ? all_owned(of_plane) : of_plane,
+                               fit_fitted(), tuning.rules, units_of(settings.units, nation), view_w,
+                               view_h);
         };
         const auto front_do = [&](FrontAction action) {
             if (action == FrontAction::Slots) {
@@ -3046,25 +3085,38 @@ int main(int argc, char** argv) {
         // look unlocks at once, says so on the message strip, and is saved straight away, as are
         // new bests. Never in training, and never in a shot.
         const auto note_unlocks = [&]() {
-            const int step = line_step(player_type);
-            if (shot_mode || step < 0 || !has_looks(player_type)) {
+            const int line_at = line_step(player_type);
+            if (shot_mode || line_at < 0 || !has_looks(player_type)) {
                 return;
             }
             PlaneProgress& p =
                 progress
                     .nations[static_cast<std::size_t>(nation_slot(plane_type(player_type).nation))]
-                    .planes[static_cast<std::size_t>(step)];
+                    .planes[static_cast<std::size_t>(line_at)];
             const int kills = score.fighters + score.bombers; // planes only
-            const int cleared =
-                std::max(0, world.waves.cleared ? world.waves.current : world.waves.current - 1);
             const PlaneProgress before = p;
-            for (const Unlocked& u : note_progress(p, player_type, kills, cleared)) {
-                banner = unlock_message(u.plane, u.look);
-                banner_s = 6.0f;
-                run_unlocks.push_back(banner);
+            for (const Unlocked& u : note_progress(p, player_type, kills, cleared_wave)) {
+                const std::string said = unlock_message(u.plane, u.look);
+                unlock_queue.push_back(said); // shown after this tick's other news
+                run_unlocks.push_back(said);
             }
             if (!(p == before)) {
                 save_slot();
+            }
+        };
+        // The unlock messages take the strip in turn, 6 s each, over any other news.
+        const auto show_unlocks = [&]() {
+            if (unlock_queue.empty()) {
+                return;
+            }
+            if (unlock_s <= 0.0f) {
+                unlock_s = 6.0f; // the next one starts
+            }
+            banner = unlock_queue.front();
+            banner_s = unlock_s;
+            unlock_s -= kTickSeconds;
+            if (unlock_s <= 0.0f) {
+                unlock_queue.pop_front();
             }
         };
         // A run's end away from base: what you'd earned since your last landing is lost.
@@ -3195,6 +3247,8 @@ int main(int argc, char** argv) {
         }
 
         while (running) {
+            // Training inside a save offers only its own planes (#310), whichever menu is open.
+            menu.own = inside_save ? &progress : nullptr;
             const bool run_over = world.bodies[0].outcome != Outcome::Flying;
             const bool paused = menu.page != MenuPage::Closed;
             SDL_Event e;
@@ -3354,9 +3408,11 @@ int main(int argc, char** argv) {
                     game::draw_front(renderer, front, screen.fit.w, screen.fit.h, WOF_BUILD,
                                      slot_name.c_str());
                 } else {
-                    game::draw_hangar(renderer, hangar, my_progress(), nation, settings.range,
-                                      tuning.rules, units_of(settings.units, nation), screen.fit.w,
-                                      screen.fit.h);
+                    game::draw_hangar(renderer, hangar,
+                                      training_hangar && !inside_save ? all_owned(my_progress())
+                                                                      : my_progress(),
+                                      nation, settings.range, tuning.rules,
+                                      units_of(settings.units, nation), screen.fit.w, screen.fit.h);
                 }
                 game::draw_menu(renderer, menu, settings, tuning.rules.weapon, screen.fit.w,
                                 screen.fit.h); // the options, or Training Options
@@ -3439,7 +3495,6 @@ int main(int argc, char** argv) {
                     range_tick(range, world, tuning.rules, flown, nation);
                 } else {
                     score_tick(score, world, tuning.rules.score, kTickSeconds);
-                    note_unlocks();
                 }
                 update_lock(lock, world, 0, target_pressed);
                 target_pressed = false;
@@ -3530,8 +3585,15 @@ int main(int argc, char** argv) {
                         const std::string done = format("WAVE %d CLEARED", ev.who);
                         banner = banner_s > 0.0f ? banner + "   " + done : done;
                         banner_s = 4.0f;
+                        // Every wave up to it is down: the Tour Complete goals count these
+                        // (#290), never a wave called early over a straggler.
+                        cleared_wave = std::max(cleared_wave, ev.who);
                     }
                 }
+                if (!training) {
+                    note_unlocks(); // after the tick's kills and clears
+                }
+                show_unlocks();
                 if (!run_ended && !at_base && world.bodies[0].outcome != Outcome::Flying) {
                     if (got_home(world.bodies[0])) {
                         arrive();

@@ -607,9 +607,10 @@ void draw_fitting(SDL_Renderer* r, const Fitting& f, const NationProgress& n, co
     // A fit's state on the shown part: in training, fitted, or free if bought in the save (#310).
     const auto state_of = [&](int step) {
         if (f.training) {
+            // `n` is the plane's own nation's: its step in that line, not the hangar's.
+            const int at = line_step(f.plane);
             const bool bought =
-                f.line_step >= 0 && f.line_step < kMaxLine &&
-                owns_fit(n.planes[static_cast<std::size_t>(f.line_step)], shown, step);
+                at >= 0 && owns_fit(n.planes[static_cast<std::size_t>(at)], shown, step);
             return fitted.at(shown) == step ? FitState::Fitted
                    : bought                 ? FitState::Open
                                             : FitState::Locked;

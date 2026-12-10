@@ -60,7 +60,7 @@ highlighted plane's stats beside them. A plane's upgrades are on its **fitting s
   (or on Back) returns too, the cursor on the plane rather than Fly (#298). The mouse reaches all of
   it.
 - **Campaign:** buying and flying as in `aircraft_tree.md`. Buttons: **Fly**, **Reset progress**,
-  **Quit** (to the title). Esc goes back to the campaign modes. What it buys or banks is saved in the
+  **Quit** (to the Singleplayer Menu, #310). Esc goes back to the Campaign Menu. What it buys or banks is saved in the
   save slot chosen (`saves.md`).
 - **Training** (`training.md`): inside the save, only the planes you own there and the fits you've
   bought for them (owner, 2026-12-09, #310), free to choose among; nothing you choose changes the
