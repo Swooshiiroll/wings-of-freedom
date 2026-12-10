@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "core/pad_icons.hpp"
+#include "core/settings.hpp"
 
 namespace wof::game {
 
@@ -25,11 +26,11 @@ struct ControllerPage {
     PadFamily family = PadFamily::Xbox;
     std::vector<ControllerRow> rows;
     int lit = 0;
+    bool capturing = false;                      // waiting for a button
+    PadBindings buttons = default_pad_buttons(); // for the picture's words
 };
 
 void draw_controller_page(SDL_Renderer* r, const ControllerPage& page, int view_w, int view_h);
 void draw_pad_offer(SDL_Renderer* r, PadFamily f, const std::string& pad, int view_w, int view_h);
-// Every prompt button of both families, for the owner to approve.
-void draw_button_sheet(SDL_Renderer* r, int view_w, int view_h);
 
 } // namespace wof::game

@@ -172,3 +172,20 @@ TEST_CASE("V steps the radar's range, unless an older file already gave V to som
     CHECK(keys_of(old, Action::Guns) == KeyPair{25, 0});
     CHECK(keys_of(old, Action::RadarRange) == KeyPair{0, 0});
 }
+
+TEST_CASE("The pad's name and buttons are saved, and one the file gives away isn't kept twice") {
+    Settings s;
+    s.pad.name = "DualSense Wireless Controller";
+    CHECK(bind_pad(s.pad, Action::Cannons, PadButton::Y));
+    Settings back;
+    std::string errors;
+    CHECK(from_settings(to_settings(s), back, errors));
+    CHECK(back.pad == s.pad);
+
+    Settings partial;
+    CHECK(from_settings("pad.guns = x\n", partial, errors));
+    CHECK(partial.pad.buttons[static_cast<std::size_t>(Action::Guns)] ==
+          static_cast<std::int8_t>(PadButton::X));
+    CHECK(partial.pad.buttons[static_cast<std::size_t>(Action::Heavy)] == -1);
+    CHECK_FALSE(from_settings("pad.guns = start\n", partial, errors));
+}

@@ -147,3 +147,33 @@ TEST_CASE("The pad's options are saved and read back") {
     CHECK(from_settings(to_settings(s), read, errors));
     CHECK(read.pad == s.pad);
 }
+
+TEST_CASE("One pad button an action: binding takes it from where it was, and X clears") {
+    PadSettings pad;
+    CHECK(pad_button_of(pad, Action::Guns) == PadButton::RightShoulder);
+    CHECK(bind_pad(pad, Action::Guns, PadButton::X));
+    CHECK(pad_button_of(pad, Action::Guns) == PadButton::X);
+    CHECK_FALSE(pad_button_of(pad, Action::Heavy)); // it had X
+    CHECK_FALSE(bind_pad(pad, Action::Guns, PadButton::Start));
+    CHECK_FALSE(bind_pad(pad, Action::Dive, PadButton::A)); // the stick's
+    CHECK(pad_button_of(pad, Action::Guns) == PadButton::X);
+    clear_pad(pad, Action::Guns);
+    CHECK_FALSE(pad_button_of(pad, Action::Guns));
+}
+
+TEST_CASE("Your pad is the remembered one, else the first; the first of two of a name") {
+    const std::vector<std::string> pads{"DualSense", "Xbox", "Xbox"};
+    CHECK(your_pad(pads, "Xbox") == 1);
+    CHECK(your_pad(pads, "Steam Controller") == 0); // away: the first stands in
+    CHECK(your_pad(pads, "") == 0);
+    CHECK(your_pad({}, "Xbox") == 0);
+}
+
+TEST_CASE("The pad counts as touched on a press or a pushed stick, not on a resting one") {
+    PadState pad;
+    pad.left_x = 0.2f;
+    CHECK_FALSE(pad_touched(pad, 0u));
+    CHECK(pad_touched(pad, 1u));
+    pad.left_y = -0.9f;
+    CHECK(pad_touched(pad, 0u));
+}

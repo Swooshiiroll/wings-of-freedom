@@ -32,6 +32,11 @@ constexpr std::array<const char*, kActions> kFileNames = {
 
 constexpr int kMaxScancode = 511;
 
+// The buttons' names in the file, in PadButton order.
+constexpr std::array<const char*, kPadButtons> kPadWords = {
+    "a",  "b",  "x",  "y",    "back", "guide", "start", "ls", "rs",
+    "lb", "rb", "up", "down", "left", "right", "lt",    "rt"};
+
 constexpr std::array<const char*, 3> kDeadZoneWords = {"small", "medium", "large"};
 constexpr std::array<const char*, 2> kResponseWords = {"curved", "straight"};
 
@@ -300,6 +305,50 @@ const char* action_name(Action a) noexcept {
     return "?";
 }
 
+PadBindings default_pad_buttons() noexcept {
+    PadBindings p{};
+    p.fill(-1);
+    const auto set = [&p](Action a, PadButton b) {
+        p[static_cast<std::size_t>(a)] = static_cast<std::int8_t>(b);
+    };
+    set(Action::Guns, PadButton::RightShoulder);
+    set(Action::Cannons, PadButton::RightTrigger);
+    set(Action::Heavy, PadButton::X);
+    set(Action::SwitchHeavy, PadButton::A);
+    set(Action::TightTurn, PadButton::LeftShoulder);
+    set(Action::NextTarget, PadButton::B);
+    set(Action::ZoomIn, PadButton::DpadUp);
+    set(Action::ZoomOut, PadButton::DpadDown);
+    set(Action::AimForgiveness, PadButton::DpadLeft);
+    set(Action::AutoTargeting, PadButton::DpadRight);
+    set(Action::Extinguish, PadButton::LeftTrigger);
+    set(Action::Sos, PadButton::Y);
+    set(Action::NextWave, PadButton::LeftStick);
+    set(Action::RadarRange, PadButton::RightStick);
+    return p;
+}
+
+bool pad_bindable(Action a) noexcept {
+    return a >= Action::Guns && static_cast<std::size_t>(a) < kActions;
+}
+
+bool bind_pad(PadSettings& pad, Action a, PadButton b) noexcept {
+    if (!pad_bindable(a) || b == PadButton::Start || b == PadButton::Guide) {
+        return false;
+    }
+    for (std::int8_t& other : pad.buttons) {
+        if (other == static_cast<std::int8_t>(b)) {
+            other = -1;
+        }
+    }
+    pad.buttons[static_cast<std::size_t>(a)] = static_cast<std::int8_t>(b);
+    return true;
+}
+
+void clear_pad(PadSettings& pad, Action a) noexcept {
+    pad.buttons[static_cast<std::size_t>(a)] = -1;
+}
+
 KeyBindings default_keys() noexcept {
     KeyBindings k{};
     k[static_cast<std::size_t>(Action::TurnLeft)] = {80, kNoKey};       // Left
@@ -454,6 +503,15 @@ std::string to_settings(const Settings& s) {
            kDeadZoneWords[static_cast<std::size_t>(s.pad.dead_zone)] + "\n";
     out += std::string("pad_response = ") +
            kResponseWords[static_cast<std::size_t>(s.pad.response)] + "\n";
+    out += "pad = " + s.pad.name + "\n";
+    for (std::size_t i = 0; i < kActions; ++i) {
+        if (!pad_bindable(static_cast<Action>(i))) {
+            continue;
+        }
+        const int b = s.pad.buttons[i];
+        out += std::string("pad.") + kFileNames[i] + " = " +
+               (b < 0 || b >= kPadButtons ? "none" : kPadWords[static_cast<std::size_t>(b)]) + "\n";
+    }
     out += "keys_version = " + std::to_string(kKeysVersion) + "\n";
     out += "# Keys: SDL scancode numbers, main and second (0 = none)\n";
     for (std::size_t i = 0; i < kActions; ++i) {
@@ -465,7 +523,8 @@ std::string to_settings(const Settings& s) {
 
 bool from_settings(std::string_view text, Settings& s, std::string& errors) {
     const std::size_t errors_before = errors.size();
-    std::array<bool, kActions> given{}; // actions the text sets
+    std::array<bool, kActions> given{};     // actions the text sets
+    std::array<bool, kActions> pad_given{}; // and their pad buttons
     // Keys saved under an older scheme are left behind, once: everyone gets the new ones.
     bool old_keys = true;
     for (KeyValueLines look(text); look.next();) {
@@ -526,6 +585,28 @@ bool from_settings(std::string_view text, Settings& s, std::string& errors) {
                     ok = true;
                 }
             }
+        } else if (key == "pad") {
+            s.pad.name = std::string(value);
+            ok = true;
+        } else if (key.substr(0, 4) == "pad.") {
+            std::size_t i = 0;
+            while (i < kActions && key.substr(4) != kFileNames[i]) {
+                ++i;
+            }
+            if (i == kActions || !pad_bindable(static_cast<Action>(i))) {
+                report_line(errors, lines.line(), "unknown key " + std::string(key));
+                continue;
+            }
+            if (value == "none") {
+                clear_pad(s.pad, static_cast<Action>(i));
+                ok = true;
+            }
+            for (int b = 0; b < kPadButtons; ++b) {
+                if (value == kPadWords[static_cast<std::size_t>(b)]) {
+                    ok = bind_pad(s.pad, static_cast<Action>(i), static_cast<PadButton>(b));
+                }
+            }
+            pad_given[i] = pad_given[i] || ok;
         } else if (key == "zoom") {
             ok = parse_zoom(value, s.zoom);
         } else if (key == "fullscreen" || key == "frame_rate" || key == "vsync") {
@@ -590,6 +671,14 @@ bool from_settings(std::string_view text, Settings& s, std::string& errors) {
             int& code = slot_of(s.keys[i], slot);
             if (!given[i] && code != kNoKey && taken(code)) {
                 code = kNoKey;
+            }
+        }
+    }
+    // And a button: not left on an action the text says nothing about.
+    for (std::size_t i = 0; i < kActions; ++i) {
+        for (std::size_t j = 0; j < kActions && !pad_given[i]; ++j) {
+            if (pad_given[j] && s.pad.buttons[j] == s.pad.buttons[i]) {
+                s.pad.buttons[i] = -1;
             }
         }
     }

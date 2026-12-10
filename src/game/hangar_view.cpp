@@ -11,6 +11,7 @@
 #include "core/plane_rules.hpp"
 #include "core/planes.hpp"
 #include "core/upgrades.hpp"
+#include "game/ui_draw.hpp"
 
 namespace wof::game {
 namespace {
@@ -42,16 +43,15 @@ void colour(SDL_Renderer* r, SDL_Color c) {
 }
 
 void text(SDL_Renderer* r, float x, float y, const std::string& s, SDL_Color c) {
-    colour(r, c);
-    SDL_RenderDebugText(r, std::floor(x), std::floor(y), s.c_str());
+    ui::text(r, x, y, s, c);
 }
 
 void right(SDL_Renderer* r, float x_end, float y, const std::string& s, SDL_Color c) {
-    text(r, x_end - static_cast<float>(s.size()) * kGlyph, y, s, c);
+    text(r, x_end - ui::width_of(s), y, s, c);
 }
 
 void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Color c) {
-    text(r, (static_cast<float>(view_w) - static_cast<float>(s.size()) * kGlyph) * 0.5f, y, s, c);
+    text(r, (static_cast<float>(view_w) - ui::width_of(s)) * 0.5f, y, s, c);
 }
 
 [[nodiscard]] SDL_FPoint panel_origin(int view_w, int view_h) noexcept {
@@ -454,7 +454,7 @@ void draw_hangar(SDL_Renderer* r, const Hangar& h, const NationProgress& n, Nati
               kTitle);
     }
     centred(r, view_w, o.y + kPanelH - 36.0f,
-            h.training ? training_hangar_hint(h) : hint(h, n, rules.price),
+            ui::prompt(h.training ? training_hangar_hint(h) : hint(h, n, rules.price)),
             h.confirm ? kWarn : kText);
     // An old save's upgrades came back as points (owner, 2026-12-07): said once, on the way in.
     if (!h.training && n.refunded > 0) {
@@ -463,7 +463,8 @@ void draw_hangar(SDL_Renderer* r, const Hangar& h, const NationProgress& n, Nati
                     grouped(static_cast<float>(n.refunded), 1) + " POINTS",
                 kGood);
     }
-    centred(r, view_w, o.y + kPanelH - 16.0f, "ARROWS OR MOUSE   ENTER: CHOOSE   ESC: BACK", kDim);
+    centred(r, view_w, o.y + kPanelH - 16.0f,
+            ui::prompt("ARROWS OR MOUSE   ENTER: CHOOSE   ESC: BACK"), kDim);
 }
 
 namespace {
@@ -685,7 +686,8 @@ void draw_fitting(SDL_Renderer* r, const Fitting& f, const NationProgress& n, co
     }
 
     if (fitting_on_back(f)) {
-        centred(r, view_w, o.y + kPanelH - 16.0f, "UP: PARTS  ENTER OR ESC: BACK", kDim);
+        centred(r, view_w, o.y + kPanelH - 16.0f, ui::prompt("UP: PARTS  ENTER OR ESC: BACK"),
+                kDim);
         return;
     }
     // Right: the part's fits, then the highlighted fit's details.
@@ -717,7 +719,7 @@ void draw_fitting(SDL_Renderer* r, const Fitting& f, const NationProgress& n, co
         lines.emplace_back(l, kDim);
     }
     for (const std::string& l :
-         wrapped(fit_action(f, state, price_of(f, picked, rules), points), chars)) {
+         wrapped(ui::prompt(fit_action(f, state, price_of(f, picked, rules), points)), chars)) {
         lines.emplace_back(l, f.confirm ? kWarn : kText);
     }
     const SDL_FRect frame{box.x, box.y, box.w, 8.0f + static_cast<float>(lines.size()) * 10.0f};
@@ -729,8 +731,8 @@ void draw_fitting(SDL_Renderer* r, const Fitting& f, const NationProgress& n, co
         y += 10.0f;
     }
     centred(r, view_w, o.y + kPanelH - 16.0f,
-            f.in_fits ? "UP/DOWN: FIT  LEFT: PARTS  ENTER: BUY OR FIT  ESC: BACK"
-                      : "UP/DOWN: PART  RIGHT: ITS FITS  ESC: BACK",
+            ui::prompt(f.in_fits ? "UP/DOWN: FIT  LEFT: PARTS  ENTER: BUY OR FIT  ESC: BACK"
+                                 : "UP/DOWN: PART  RIGHT: ITS FITS  ESC: BACK"),
             kDim);
 }
 

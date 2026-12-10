@@ -117,4 +117,30 @@ std::vector<NavKey> pad_nav(PadNav& nav, const PadState& pad, std::uint32_t pres
     return out;
 }
 
+bool PadCode::feed(std::uint32_t held, std::uint32_t pressed) noexcept {
+    constexpr std::array<PadButton, 8> kCode{PadButton::RightTrigger,  PadButton::A,
+                                             PadButton::LeftStick,     PadButton::B,
+                                             PadButton::LeftShoulder,  PadButton::LeftShoulder,
+                                             PadButton::RightShoulder, PadButton::DpadUp};
+    const auto bit = [](PadButton b) { return 1u << static_cast<unsigned>(b); };
+    if ((held & bit(PadButton::Back)) == 0u) {
+        step = 0;
+        return false;
+    }
+    const std::uint32_t now = pressed & ~bit(PadButton::Back);
+    if (now == 0u) {
+        return false;
+    }
+    if (now == bit(kCode[step])) {
+        ++step;
+    } else {
+        step = now == bit(kCode[0]) ? 1 : 0;
+    }
+    if (step < kCode.size()) {
+        return false;
+    }
+    step = 0;
+    return true;
+}
+
 } // namespace wof

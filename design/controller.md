@@ -267,9 +267,10 @@ Controls page stays keys only (owner: "Separate Controller page").
 - **Rows, top to bottom:**
   1. **Pad:** which is yours (Which pad is yours, above). With none connected: `NO PAD CONNECTED`.
   2. **Invert dive/climb**, **Dead zone**, **Stick response** (The sticks, above).
-  3. **Rumble** (below).
+  3. **Rumble** (below): the row arrives with the rumble itself (phase 4; owner, 2026-12-10).
   4. **The flying actions**, each with its pad button.
-- **Binding:** A on an action waits for a pad button, and the button pressed is bound.
+- **Binding:** A on an action waits for a pad button, and the button pressed is bound. Any button
+  but Start can be bound, A, B and X included; Start (or Esc) cancels the wait, and Delete clears.
 - **The picture** (owner, 2026-12-09): a drawing of your pad's family, Xbox-style or PlayStation,
   with each button's job on it. It follows the bindings.
 - **Rules:**
@@ -280,7 +281,8 @@ Controls page stays keys only (owner: "Separate Controller page").
     - Start (pause) can't be rebound; it cancels a binding that's waiting.
     - The menu buttons (A, B, X, the D-pad and the tabs' triggers and bumpers) keep their menu
       jobs whatever flight actions they are given.
-- **A picture first:** the page and the pad drawings are approved before they're built.
+- **A picture first:** the page and the pad drawings are approved before they're built (approved
+  with the prompt buttons, 2026-12-10).
 
 ## Rumble
 

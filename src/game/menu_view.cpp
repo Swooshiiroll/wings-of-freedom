@@ -4,11 +4,16 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
+#include <optional>
+#include <utility>
 
+#include "core/controls.hpp"
 #include "core/planes.hpp"
 #include "core/training.hpp"
 #include "core/units.hpp"
 #include "core/upgrades.hpp"
+#include "game/pad_view.hpp"
+#include "game/ui_draw.hpp"
 
 namespace wof::game {
 namespace {
@@ -21,12 +26,11 @@ void colour(SDL_Renderer* r, SDL_Color c) {
 }
 
 void text(SDL_Renderer* r, float x, float y, const std::string& s, SDL_Color c) {
-    colour(r, c);
-    SDL_RenderDebugText(r, std::floor(x), std::floor(y), s.c_str());
+    ui::text(r, x, y, s, c);
 }
 
 void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Color c) {
-    text(r, (static_cast<float>(view_w) - static_cast<float>(s.size()) * kGlyph) * 0.5f, y, s, c);
+    text(r, (static_cast<float>(view_w) - ui::width_of(s)) * 0.5f, y, s, c);
 }
 
 [[nodiscard]] const char* aim_label(HeightRule h) noexcept {
@@ -250,8 +254,15 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
         case kOptionsCollisions:
             return s.collisions ? "Planes that touch yours collide with it"
                                 : "Enemies pass through you (not each other)";
-        case kOptionsTargeting:
-            return "A dial to line up on enemies (T: next)";
+        case kOptionsTargeting: {
+            const std::optional<PadButton> next = pad_button_of(s.pad, Action::NextTarget);
+            if (!ui::prompting()) {
+                return "A dial to line up on enemies (T: next)";
+            }
+            return next ? std::string("A dial to line up on enemies (") + pad_token(*next) +
+                              ": next)"
+                        : std::string("A dial to line up on enemies");
+        }
         case kOptionsAutoTargeting:
             return !s.targeting ? "Turn the targeting aid on to use it"
                    : s.auto_targeting == AutoTargeting::Slight
@@ -273,9 +284,10 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
     if (m.page == MenuPage::Display) {
         switch (m.row) {
         case kDisplayZoom:
-            return "The play area (+ and - in flight)";
+            return ui::prompting() ? "The play area (zoom in flight too)"
+                                   : "The play area (+ and - in flight)";
         case kDisplayFullscreen:
-            return "F11 does the same";
+            return ui::prompting() ? "Left/Right: change   Esc: back" : "F11 does the same";
         case kDisplayUnits:
             return "Arrows and banners (gauges keep theirs)";
         case kDisplayVsync:
@@ -299,6 +311,40 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
         return training_hint(training_item(m, m.row));
     }
     return "Esc: resume";
+}
+
+// The Controller page's rows (design/controller.md).
+void controller_row(const Menu& m, const Settings& s, int i, std::string& label,
+                    std::string& value) {
+    constexpr std::array<const char*, 3> kZones = {"Small", "Medium", "Large"};
+    switch (i) {
+    case kPadRow:
+        label = "Pad";
+        value = m.pads.empty() ? "NO PAD CONNECTED"
+                               : m.pads[static_cast<std::size_t>(m.pad)].substr(0, 18);
+        break;
+    case kPadInvert:
+        label = "Invert dive/climb";
+        value = s.pad.invert ? "On" : "Off";
+        break;
+    case kPadDeadZone:
+        label = "Dead zone";
+        value = kZones[static_cast<std::size_t>(s.pad.dead_zone)];
+        break;
+    case kPadResponse:
+        label = "Stick response";
+        value = s.pad.response == StickResponse::Curved ? "Curved" : "Straight";
+        break;
+    case kPadReset:
+        label = "Reset buttons";
+        break;
+    case kPadBack:
+        label = "Back";
+        break;
+    default:
+        label = action_name(kPadActions[static_cast<std::size_t>(i - kPadFirstAction)]);
+        break;
+    }
 }
 
 // A row's name and its value ("" for none).
@@ -369,6 +415,7 @@ void row_text(const Menu& m, const Settings& s, int i, std::string& label, std::
                                           : "";
     } else if (m.page == MenuPage::Options) {
         label = i == kOptionsControls        ? "Controls"
+                : i == kOptionsController    ? "Controller"
                 : i == kOptionsCockpit       ? "Cockpit damage"
                 : i == kOptionsDisplay       ? "Display..."
                 : i == kOptionsAutoLevel     ? "Auto-leveling"
@@ -388,6 +435,8 @@ void row_text(const Menu& m, const Settings& s, int i, std::string& label, std::
                 : i == kOptionsTargeting     ? (s.targeting ? "On" : "Off")
                 : i == kOptionsAutoTargeting ? auto_targeting_label(s)
                                              : "";
+    } else if (m.page == MenuPage::Controller) {
+        controller_row(m, s, i, label, value);
     } else {
         label = action                ? action_name(static_cast<Action>(i))
                 : i == kControlsReset ? "Reset to defaults"
@@ -439,6 +488,25 @@ void draw_menu(SDL_Renderer* r, const Menu& m, const Settings& s, const WeaponPa
     const MenuLayout l = menu_layout(m, view_w, view_h);
     const int rows = menu_rows(m);
     const bool end = m.page == MenuPage::End;
+
+    if (m.page == MenuPage::Controller) {
+        ControllerPage page;
+        page.family = m.pad_family;
+        page.lit = m.row;
+        page.capturing = m.capturing;
+        page.buttons = s.pad.buttons;
+        for (int i = 0; i < rows; ++i) {
+            ControllerRow row;
+            row_text(m, s, i, row.label, row.value);
+            if (i >= kPadFirstAction && i < kPadReset) {
+                const Action a = kPadActions[static_cast<std::size_t>(i - kPadFirstAction)];
+                row.button = s.pad.buttons[static_cast<std::size_t>(a)];
+            }
+            page.rows.push_back(std::move(row));
+        }
+        draw_controller_page(r, page, view_w, view_h);
+        return;
+    }
 
     SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
     if (end) {
@@ -522,8 +590,8 @@ void draw_menu(SDL_Renderer* r, const Menu& m, const Settings& s, const WeaponPa
         }
     }
     if (!end) {
-        centred(r, view_w, l.y + static_cast<float>(rows) * l.row_h + 10.0f, hint(m, s, weapons),
-                dim);
+        centred(r, view_w, l.y + static_cast<float>(rows) * l.row_h + 10.0f,
+                ui::prompt(hint(m, s, weapons)), dim);
     }
 }
 

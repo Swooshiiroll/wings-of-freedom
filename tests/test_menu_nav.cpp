@@ -214,3 +214,29 @@ TEST_CASE("A pad button that closes a menu isn't a flight input until it's let g
     open.settle(true, a, a);
     CHECK(open.blocked == 0u);
 }
+
+TEST_CASE("The pad's code: with Select held, and a wrong press or letting go starts it over") {
+    const auto bit = [](PadButton b) { return 1u << static_cast<unsigned>(b); };
+    const std::array<PadButton, 8> code{PadButton::RightTrigger,  PadButton::A,
+                                        PadButton::LeftStick,     PadButton::B,
+                                        PadButton::LeftShoulder,  PadButton::LeftShoulder,
+                                        PadButton::RightShoulder, PadButton::DpadUp};
+    const std::uint32_t select = bit(PadButton::Back);
+    const auto type = [&](PadCode& c, std::size_t from, std::size_t to) {
+        bool done = false;
+        for (std::size_t i = from; i < to; ++i) {
+            done = c.feed(select | bit(code[i]), bit(code[i]));
+            CHECK_FALSE(c.feed(select, 0u)); // between presses
+        }
+        return done;
+    };
+    PadCode c;
+    CHECK(type(c, 0, code.size()));
+    CHECK_FALSE(type(c, 0, 4));
+    (void)c.feed(select, bit(PadButton::Y)); // wrong
+    CHECK_FALSE(type(c, 4, code.size()));
+    CHECK_FALSE(type(c, 0, 4));
+    (void)c.feed(0u, 0u); // Select let go
+    CHECK_FALSE(type(c, 4, code.size()));
+    CHECK(type(c, 0, code.size()));
+}

@@ -102,7 +102,8 @@ void draw_dialog(SDL_Renderer* r, const SlotList& l, const SlotLayout& s, bool c
         if (l.problem != NameProblem::None) {
             centred(r, s.box_x, s.box_w, y, std::string(name_problem_text(l.problem)), kBad);
         }
-        centred(r, s.box_x, s.box_w, s.choice_y + 3.0f, "ENTER: OK   ESC: CANCEL", kDim);
+        centred(r, s.box_x, s.box_w, s.choice_y + 3.0f, ui::prompt("ENTER: OK   ESC: CANCEL"),
+                kDim);
         return;
     }
     case SlotMode::ConfirmDelete:
@@ -171,7 +172,7 @@ void draw_slots(SDL_Renderer* r, const SlotList& l, int view_w, int view_h, bool
                l.mode == SlotMode::Browse && b == l.button, slot_button_enabled(l, b));
     }
     centred(r, 0.0f, w, s.buttons_y + s.button_h + 10.0f,
-            "N NEW   R RENAME   C COPY   DEL DELETE   ESC BACK", kDim);
+            ui::prompt("N NEW   R RENAME   C COPY   DEL DELETE   ESC BACK"), kDim);
     draw_dialog(r, l, s, caret);
 }
 

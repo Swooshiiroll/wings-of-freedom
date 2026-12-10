@@ -9,6 +9,7 @@
 #include "core/cockpit_damage.hpp"
 #include "core/dashboard.hpp"
 #include "core/input.hpp"
+#include "core/pad_button.hpp"
 #include "core/range_setup.hpp"
 #include "core/targeting.hpp"
 #include "core/units.hpp"
@@ -86,7 +87,13 @@ bool parse_auto_targeting(std::string_view text, AutoTargeting& out) noexcept;
 [[nodiscard]] const char* cockpit_mode_name(CockpitMode m) noexcept; // "full", "looks", "off"
 bool parse_cockpit_mode(std::string_view text, CockpitMode& out) noexcept;
 
-// A pad's options (design/controller.md): until the Controller page, set in settings.txt.
+// A pad's buttons for the actions, a PadButton each, -1 for none. The sticks keep their jobs.
+using PadBindings = std::array<std::int8_t, kActions>;
+[[nodiscard]] PadBindings default_pad_buttons() noexcept;
+// Whether an action takes a pad button (the stick actions don't).
+[[nodiscard]] bool pad_bindable(Action a) noexcept;
+
+// A pad's options (design/controller.md), set on the Controller page.
 enum class DeadZone : std::uint8_t { Small, Medium, Large };
 enum class StickResponse : std::uint8_t { Curved, Straight };
 
@@ -94,9 +101,16 @@ struct PadSettings {
     bool invert = false; // forward climbs
     DeadZone dead_zone = DeadZone::Medium;
     StickResponse response = StickResponse::Curved;
+    std::string name; // which pad is yours; empty: the first one connected
+    PadBindings buttons = default_pad_buttons();
 
-    friend constexpr bool operator==(const PadSettings&, const PadSettings&) = default;
+    friend bool operator==(const PadSettings&, const PadSettings&) = default;
 };
+
+// Binds the button to the action, taking it from wherever else it was (one button an action).
+// False for an action or a button that can't be bound (Start pauses, whatever else).
+bool bind_pad(PadSettings& pad, Action a, PadButton b) noexcept;
+void clear_pad(PadSettings& pad, Action a) noexcept;
 
 struct Settings {
     AutoLevel auto_level = AutoLevel::On;
@@ -118,7 +132,7 @@ struct Settings {
     KeyBindings keys = default_keys();
     PadSettings pad;
 
-    friend constexpr bool operator==(const Settings&, const Settings&) = default;
+    friend bool operator==(const Settings&, const Settings&) = default;
 };
 
 // The auto-targeting that flies: your choice, or Off while the targeting gauge is off.

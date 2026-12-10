@@ -143,6 +143,40 @@ void show(Menu& m, MenuPage page, int row) noexcept {
     m.capturing = false;
 }
 
+// Changes the value on a Controller row, if it has one.
+[[nodiscard]] bool change_pad(Menu& m, int row, int dir, Settings& s) {
+    switch (row) {
+    case kPadRow: {
+        const int n = static_cast<int>(m.pads.size());
+        if (n < 2) {
+            return false;
+        }
+        m.pad = (m.pad + dir + n) % n;
+        s.pad.name = m.pads[static_cast<std::size_t>(m.pad)];
+        return true;
+    }
+    case kPadInvert:
+        s.pad.invert = !s.pad.invert;
+        return true;
+    case kPadDeadZone:
+        s.pad.dead_zone = cycled(s.pad.dead_zone, 3, dir);
+        return true;
+    case kPadResponse:
+        s.pad.response = cycled(s.pad.response, 2, dir);
+        return true;
+    default:
+        return false;
+    }
+}
+
+[[nodiscard]] bool pad_action_row(int row) noexcept {
+    return row >= kPadFirstAction && row < kPadReset;
+}
+
+[[nodiscard]] Action pad_row_action(int row) noexcept {
+    return kPadActions[static_cast<std::size_t>(row - kPadFirstAction)];
+}
+
 // Changes the value on an Options row, if it has one.
 [[nodiscard]] bool change(int row, int dir, Settings& s) noexcept {
     switch (row) {
@@ -267,6 +301,8 @@ void show(Menu& m, MenuPage page, int row) noexcept {
     case MenuPage::Options:
         if (m.row == kOptionsControls) {
             show(m, MenuPage::Controls, 0);
+        } else if (m.row == kOptionsController) {
+            show(m, MenuPage::Controller, 0);
         } else if (m.row == kOptionsDisplay) {
             show(m, MenuPage::Display, 0);
         } else if (m.row == kOptionsBack) {
@@ -302,6 +338,19 @@ void show(Menu& m, MenuPage page, int row) noexcept {
             show(m, MenuPage::Options, kOptionsControls);
         } else {
             m.capturing = true;
+        }
+        return MenuAction::None;
+    case MenuPage::Controller:
+        if (m.row == kPadReset) {
+            s.pad.buttons = default_pad_buttons();
+            return MenuAction::SettingsChanged;
+        }
+        if (m.row == kPadBack) {
+            show(m, MenuPage::Options, kOptionsController);
+        } else if (pad_action_row(m.row)) {
+            m.capturing = true;
+        } else if (change_pad(m, m.row, 1, s)) {
+            return MenuAction::SettingsChanged;
         }
         return MenuAction::None;
     case MenuPage::End:
@@ -342,6 +391,9 @@ void show(Menu& m, MenuPage page, int row) noexcept {
         break;
     case MenuPage::Controls:
         show(m, MenuPage::Options, kOptionsControls);
+        break;
+    case MenuPage::Controller:
+        show(m, MenuPage::Options, kOptionsController);
         break;
     case MenuPage::Base:
         break; // choose one: take off, or end it
@@ -391,6 +443,8 @@ namespace {
         return kOptionsRows;
     case MenuPage::Controls:
         return kControlsRows;
+    case MenuPage::Controller:
+        return kPadRows;
     case MenuPage::Display:
         return kDisplayRows;
     case MenuPage::Base:
@@ -417,6 +471,14 @@ constexpr float kEndPad = 6.0f;
         l.x = static_cast<float>((view_w - static_cast<int>(l.w)) / 2);
         const int play_h = std::max(60, view_h - kPanelH);
         l.y = static_cast<float>(play_h) - static_cast<float>(rows) * l.row_h - kEndPad - 2.0f;
+        return l;
+    }
+    if (page == MenuPage::Controller) {
+        // A list down the left, with the pad's picture beside it (game/pad_view.hpp).
+        l.x = 10.0f + static_cast<float>(std::max(0, view_w - 480) / 2);
+        l.y = static_cast<float>(std::max(0, view_h - 270) / 2) + 25.0f;
+        l.w = 212.0f;
+        l.row_h = 11.0f;
         return l;
     }
     l.w = page == MenuPage::Controls ? 400.0f : page == MenuPage::Training ? 340.0f : 280.0f;
@@ -556,11 +618,16 @@ MenuAction menu_input(Menu& m, MenuInput in, Settings& s) {
     }
     const bool on_action = m.page == MenuPage::Controls && m.row < static_cast<int>(kActions);
     const auto action = static_cast<Action>(m.row);
+    const bool on_pad = m.page == MenuPage::Controller && pad_action_row(m.row);
     if (m.capturing) {
         if (in == MenuInput::Back) {
             m.capturing = false;
         } else if (in == MenuInput::Clear) {
-            clear_key(s.keys, action, m.slot);
+            if (on_pad) {
+                clear_pad(s.pad, pad_row_action(m.row));
+            } else {
+                clear_key(s.keys, action, m.slot);
+            }
             m.capturing = false;
             return MenuAction::SettingsChanged;
         }
@@ -579,6 +646,9 @@ MenuAction menu_input(Menu& m, MenuInput in, Settings& s) {
     case MenuInput::Right: {
         if (m.page == MenuPage::Controls) {
             m.slot = in == MenuInput::Left ? 0 : 1;
+        } else if (m.page == MenuPage::Controller &&
+                   change_pad(m, m.row, in == MenuInput::Left ? -1 : 1, s)) {
+            return MenuAction::SettingsChanged;
         } else if (m.page == MenuPage::Options &&
                    change(m.row, in == MenuInput::Left ? -1 : 1, s)) {
             return MenuAction::SettingsChanged;
@@ -600,9 +670,28 @@ MenuAction menu_input(Menu& m, MenuInput in, Settings& s) {
             clear_key(s.keys, action, m.slot);
             return MenuAction::SettingsChanged;
         }
+        if (on_pad) {
+            clear_pad(s.pad, pad_row_action(m.row));
+            return MenuAction::SettingsChanged;
+        }
         break;
     }
     return MenuAction::None;
+}
+
+MenuAction menu_pad(Menu& m, PadButton b, Settings& s) {
+    if (!m.capturing || m.page != MenuPage::Controller || !pad_action_row(m.row)) {
+        return MenuAction::None;
+    }
+    if (b == PadButton::Start) {
+        m.capturing = false;
+        return MenuAction::None;
+    }
+    if (!bind_pad(s.pad, pad_row_action(m.row), b)) {
+        return MenuAction::None;
+    }
+    m.capturing = false;
+    return MenuAction::SettingsChanged;
 }
 
 MenuAction menu_key(Menu& m, int scancode, Settings& s) {
@@ -614,6 +703,9 @@ MenuAction menu_key(Menu& m, int scancode, Settings& s) {
     }
     if (scancode == kScanDelete) {
         return menu_input(m, MenuInput::Clear, s);
+    }
+    if (m.page == MenuPage::Controller) {
+        return MenuAction::None; // it waits for a pad button
     }
     if (!bind_key(s.keys, static_cast<Action>(m.row), m.slot, scancode)) {
         return MenuAction::None; // reserved: keep waiting
@@ -641,7 +733,7 @@ MenuAction menu_click(Menu& m, int row, int slot, Settings& s, int dir) {
     m.capturing = false;
     menu_hover(m, row, slot);
     if (dir < 0 && (m.page == MenuPage::Options || m.page == MenuPage::Display ||
-                    m.page == MenuPage::Training)) {
+                    m.page == MenuPage::Controller || m.page == MenuPage::Training)) {
         return menu_input(m, MenuInput::Left, s); // the "<": the value before
     }
     return select(m, s);

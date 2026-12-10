@@ -294,3 +294,11 @@ TEST_CASE("A held button takes the message strip in red, with its bar; a refusal
     CHECK(no.tone == Tone::Warning);
     CHECK(no.hold < 0.0f);
 }
+
+TEST_CASE("With a pad's button given for a key, the strip's offers name the button") {
+    MessageInput in;
+    in.fire = true;
+    in.bottles = 1;
+    in.extinguish_key = std::string(1, static_cast<char>(0x80 + 15)); // LT's token
+    CHECK(panel_message(in).text.find(in.extinguish_key) != std::string::npos);
+}

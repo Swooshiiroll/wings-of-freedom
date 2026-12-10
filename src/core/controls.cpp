@@ -37,50 +37,31 @@ float shape_stick(float v, DeadZone zone, StickResponse response) noexcept {
     return v < 0.0f ? -t : t;
 }
 
-std::optional<PadButton> pad_button_of(Action a) noexcept {
-    switch (a) {
-    case Action::Guns:
-        return PadButton::RightShoulder;
-    case Action::Cannons:
-        return PadButton::RightTrigger;
-    case Action::Heavy:
-        return PadButton::X;
-    case Action::SwitchHeavy:
-        return PadButton::A;
-    case Action::TightTurn:
-        return PadButton::LeftShoulder;
-    case Action::NextTarget:
-        return PadButton::B;
-    case Action::ZoomIn:
-        return PadButton::DpadUp;
-    case Action::ZoomOut:
-        return PadButton::DpadDown;
-    case Action::AimForgiveness:
-        return PadButton::DpadLeft;
-    case Action::AutoTargeting:
-        return PadButton::DpadRight;
-    case Action::Extinguish:
-        return PadButton::LeftTrigger;
-    case Action::Sos:
-        return PadButton::Y;
-    case Action::NextWave:
-        return PadButton::LeftStick;
-    case Action::RadarRange:
-        return PadButton::RightStick;
-    case Action::TurnLeft:
-    case Action::TurnRight:
-    case Action::Dive:
-    case Action::Climb:
-    case Action::ThrottleUp:
-    case Action::ThrottleDown:
-        break; // the sticks
+std::size_t your_pad(const std::vector<std::string>& names, std::string_view wanted) noexcept {
+    for (std::size_t i = 0; i < names.size(); ++i) {
+        if (names[i] == wanted) {
+            return i;
+        }
     }
-    return std::nullopt;
+    return 0;
+}
+
+bool pad_touched(const PadState& pad, std::uint32_t pressed) noexcept {
+    const auto pushed = [](float v) { return v > 0.5f || v < -0.5f; };
+    return pressed != 0u || pushed(pad.left_x) || pushed(pad.left_y) || pushed(pad.right_y);
+}
+
+std::optional<PadButton> pad_button_of(const PadSettings& s, Action a) noexcept {
+    const int b = s.buttons[static_cast<std::size_t>(a)];
+    if (b < 0 || b >= kPadButtons) {
+        return std::nullopt;
+    }
+    return static_cast<PadButton>(b);
 }
 
 InputCommand pad_command(const PadState& pad, const PadSettings& s) noexcept {
     const auto held = [&](Action a) {
-        const auto b = pad_button_of(a);
+        const auto b = pad_button_of(s, a);
         return b && pad.down(*b);
     };
     InputCommand c;

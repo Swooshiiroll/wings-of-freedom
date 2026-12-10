@@ -1,5 +1,6 @@
 #include "game/pad_view.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 
@@ -111,30 +112,34 @@ void draw_pad(SDL_Renderer* r, float x, float y, PadFamily f) {
     blit(r, c, x, y);
 }
 
-// What each button does, in words short enough for the drawing's margins.
-struct Job {
-    PadButton b;
-    const char* words;
-};
+// What a button does, in words short enough for the drawing's margins.
+[[nodiscard]] const char* job(const PadBindings& buttons, PadButton b) {
+    if (b == PadButton::Start) {
+        return "PAUSE"; // whatever else is bound
+    }
+    constexpr std::array<const char*, kActions> kWords = {
+        "",        "",        "",         "",     "",       "",     "GUNS",
+        "CANNONS", "HEAVY",   "SWITCH",   "WAVE", "TARGET", "AIM",  "AUTO",
+        "EXTING.", "ZOOM IN", "ZOOM OUT", "SOS",  "TURN",   "RADAR"};
+    for (std::size_t i = 0; i < kActions; ++i) {
+        if (buttons[i] == static_cast<std::int8_t>(b)) {
+            return kWords[i];
+        }
+    }
+    return "-";
+}
 
-constexpr std::array<Job, 9> kLeftJobs{{{PadButton::LeftTrigger, "EXTING."},
-                                        {PadButton::LeftShoulder, "TURN"},
-                                        {PadButton::LeftStick, "WAVE"},
-                                        {PadButton::DpadUp, "ZOOM IN"},
-                                        {PadButton::DpadDown, "ZOOM OUT"},
-                                        {PadButton::DpadLeft, "AIM"},
-                                        {PadButton::DpadRight, "AUTO"},
-                                        {PadButton::Back, "-"},
-                                        {PadButton::Guide, ""}}};
-constexpr std::array<Job, 9> kRightJobs{{{PadButton::RightTrigger, "CANNONS"},
-                                         {PadButton::RightShoulder, "GUNS"},
-                                         {PadButton::Start, "PAUSE"},
-                                         {PadButton::Y, "SOS"},
-                                         {PadButton::B, "TARGET"},
-                                         {PadButton::X, "HEAVY"},
-                                         {PadButton::A, "SWITCH"},
-                                         {PadButton::RightStick, "RADAR"},
-                                         {PadButton::Guide, ""}}};
+constexpr std::array<PadButton, 7> kLeftButtons{
+    PadButton::LeftTrigger, PadButton::LeftShoulder, PadButton::LeftStick, PadButton::DpadUp,
+    PadButton::DpadDown,    PadButton::DpadLeft,     PadButton::DpadRight};
+constexpr std::array<PadButton, 8> kRightButtons{PadButton::RightTrigger,
+                                                 PadButton::RightShoulder,
+                                                 PadButton::Start,
+                                                 PadButton::Y,
+                                                 PadButton::B,
+                                                 PadButton::X,
+                                                 PadButton::A,
+                                                 PadButton::RightStick};
 
 } // namespace
 
@@ -154,59 +159,64 @@ void prompt_centred(SDL_Renderer* r, float cx, float y, const std::string& words
 void draw_controller_page(SDL_Renderer* r, const ControllerPage& page, int view_w, int view_h) {
     SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
     const auto w = static_cast<float>(view_w);
+    // Laid out for the smallest view and centred in a bigger one, as menu_layout has the rows.
+    const auto ox = static_cast<float>(std::max(0, view_w - 480) / 2);
+    const auto oy = static_cast<float>(std::max(0, view_h - 270) / 2);
     ui::fill(r, {0.0f, 0.0f, w, static_cast<float>(view_h)}, {0, 0, 0, 130});
-    ui::fill(r, {4.0f, 4.0f, w - 8.0f, static_cast<float>(view_h) - 8.0f}, {18, 24, 32, 240});
-    ui::centred(r, 0.0f, w, 10.0f, "CONTROLLER", ui::kTitle);
+    ui::fill(r, {ox + 4.0f, oy + 4.0f, 472.0f, 262.0f}, {18, 24, 32, 240});
+    ui::centred(r, 0.0f, w, oy + 10.0f, "CONTROLLER", ui::kTitle);
 
-    constexpr float kLeft = 10.0f;
+    const float left = ox + 10.0f;
     constexpr float kListW = 212.0f;
     constexpr float kRowH = 11.0f;
-    float y = 26.0f;
+    float y = oy + 26.0f;
     for (std::size_t i = 0; i < page.rows.size(); ++i, y += kRowH) {
         const ControllerRow& row = page.rows[i];
         const bool lit = static_cast<int>(i) == page.lit;
         if (lit) {
-            ui::fill(r, {kLeft, y - 1.0f, kListW, kRowH}, {70, 82, 104, 255});
+            const SDL_Color bar =
+                page.capturing ? SDL_Color{150, 90, 40, 255} : SDL_Color{70, 82, 104, 255};
+            ui::fill(r, {left, y - 1.0f, kListW, kRowH - 1.0f}, bar);
         }
         const SDL_Color c = lit ? ui::kTitle : ui::kText;
-        ui::text(r, kLeft + 4.0f, y + 1.0f, row.label, c);
+        ui::text(r, left + 4.0f, y + 1.0f, row.label, c);
         if (!row.value.empty()) {
-            ui::text_right(r, kLeft + kListW - 4.0f, y + 1.0f, "< " + row.value + " >", c);
+            ui::text_right(r, left + kListW - 4.0f, y + 1.0f, "< " + row.value + " >", c);
+        } else if (lit && page.capturing) {
+            ui::text_right(r, left + kListW - 4.0f, y + 1.0f, "...", c);
         } else if (row.button >= 0) {
             const auto b = static_cast<PadButton>(row.button);
-            icon(r, kLeft + kListW - 4.0f - static_cast<float>(pad_icon_width(page.family, b)),
-                 y, //
+            icon(r, left + kListW - 4.0f - static_cast<float>(pad_icon_width(page.family, b)), y,
                  page.family, b);
         }
     }
 
     // The picture: the pad, with each button's job beside it.
-    constexpr float kArtX = 228.0f;
+    const float art_x = ox + 228.0f;
     constexpr float kArtW = 244.0f;
-    const float pad_x = kArtX + std::floor((kArtW - kPadW) * 0.5f);
-    draw_pad(r, pad_x, 36.0f, page.family);
-    float ly = 128.0f;
-    for (std::size_t i = 0; i < kLeftJobs.size(); ++i, ly += 11.0f) {
-        const Job& l = kLeftJobs[i];
-        if (l.b != PadButton::Guide && l.b != PadButton::Back) {
-            const float iw = icon(r, kArtX + 12.0f, ly, page.family, l.b);
-            ui::text(r, kArtX + 12.0f + iw + 4.0f, ly + 1.0f, l.words, ui::kText);
+    draw_pad(r, art_x + std::floor((kArtW - kPadW) * 0.5f), oy + 36.0f, page.family);
+    const auto jobs = [&](float x, const auto& buttons) {
+        float ly = oy + 128.0f;
+        for (const PadButton b : buttons) {
+            const float iw = icon(r, x, ly, page.family, b);
+            ui::text(r, x + iw + 4.0f, ly + 1.0f, job(page.buttons, b), ui::kText);
+            ly += 11.0f;
         }
-        const Job& rt = kRightJobs[i];
-        if (rt.b != PadButton::Guide) {
-            const float iw = icon(r, kArtX + 128.0f, ly, page.family, rt.b);
-            ui::text(r, kArtX + 128.0f + iw + 4.0f, ly + 1.0f, rt.words, ui::kText);
-        }
-    }
+    };
+    jobs(art_x + 12.0f, kLeftButtons);
+    jobs(art_x + 128.0f, kRightButtons);
 
     // The sticks themselves, which can't be rebound.
-    ui::text(r, kArtX + 12.0f, ly + 3.0f, "L STICK: FLY", ui::kDim);
-    ui::text(r, kArtX + 128.0f, ly + 3.0f, "R: THROTTLE", ui::kDim);
+    ui::text(r, art_x + 12.0f, oy + 219.0f, "L STICK: FLY", ui::kDim);
+    ui::text(r, art_x + 128.0f, oy + 219.0f, "R: THROTTLE", ui::kDim);
 
-    const std::string hint = std::string{pad_token(PadButton::A)} + " rebind   " +
-                             pad_token(PadButton::X) + " clear   " + pad_token(PadButton::B) +
-                             " back";
-    prompt_centred(r, w * 0.5f, static_cast<float>(view_h) - 20.0f, hint, page.family, ui::kDim);
+    const std::string a{pad_token(PadButton::A)};
+    const std::string x{pad_token(PadButton::X)};
+    const std::string b{pad_token(PadButton::B)};
+    const std::string start{pad_token(PadButton::Start)};
+    const std::string hint = page.capturing ? "PRESS A BUTTON   " + start + " cancel"
+                                            : a + " rebind   " + x + " clear   " + b + " back";
+    prompt_centred(r, w * 0.5f, oy + 252.0f, hint, page.family, ui::kDim);
 }
 
 void draw_pad_offer(SDL_Renderer* r, PadFamily f, const std::string& pad, int view_w, int view_h) {
@@ -220,48 +230,6 @@ void draw_pad_offer(SDL_Renderer* r, PadFamily f, const std::string& pad, int vi
     const std::string answers =
         std::string{pad_token(PadButton::A)} + " YES     " + pad_token(PadButton::B) + " NO";
     prompt_centred(r, cx, top + 38.0f, answers, f, ui::kText);
-}
-
-void draw_button_sheet(SDL_Renderer* r, int view_w, int view_h) {
-    const auto w = static_cast<float>(view_w);
-    ui::fill(r, {0.0f, 0.0f, w, static_cast<float>(view_h)}, ui::kBackground);
-    ui::centred(r, 0.0f, w, 8.0f, "PAD BUTTONS", ui::kTitle);
-    constexpr float kXbox = 168.0f;
-    constexpr float kPs = 328.0f;
-    constexpr float kGap = 70.0f; // from the menu size to the message bar's
-    ui::text(r, kXbox, 26.0f, "XBOX STYLE", ui::kDim);
-    ui::text(r, kPs, 26.0f, "PLAYSTATION", ui::kDim);
-    for (const float x : {kXbox, kPs}) {
-        ui::text(r, x, 38.0f, "MENU", ui::kDim);
-        ui::text(r, x + kGap, 38.0f, "BAR", ui::kDim);
-    }
-    const std::array<std::pair<const char*, std::vector<PadButton>>, 7> lines{{
-        {"Face buttons", {PadButton::A, PadButton::B, PadButton::X, PadButton::Y}},
-        {"Shoulders", {PadButton::LeftShoulder, PadButton::RightShoulder}},
-        {"Triggers", {PadButton::LeftTrigger, PadButton::RightTrigger}},
-        {"D-pad up down", {PadButton::DpadUp, PadButton::DpadDown}},
-        {"D-pad left right", {PadButton::DpadLeft, PadButton::DpadRight}},
-        {"Stick clicks", {PadButton::LeftStick, PadButton::RightStick}},
-        {"Start, Select", {PadButton::Start, PadButton::Back}},
-    }};
-    float y = 54.0f;
-    for (const auto& [name, buttons] : lines) {
-        ui::text(r, 12.0f, y + 1.0f, name, ui::kText);
-        for (const auto& [family, left] :
-             {std::pair{PadFamily::Xbox, kXbox}, std::pair{PadFamily::PlayStation, kPs}}) {
-            float x = left;
-            for (const PadButton b : buttons) {
-                x += icon(r, x, y, family, b) + 4.0f;
-            }
-            x = left + kGap;
-            // On the strip's own black, as in flight.
-            ui::fill(r, {x - 3.0f, y - 2.0f, 62.0f, 12.0f}, {18, 19, 16, 255});
-            for (const PadButton b : buttons) {
-                x += icon(r, x, y, family, b, true) + 4.0f;
-            }
-        }
-        y += 20.0f;
-    }
 }
 
 } // namespace wof::game
