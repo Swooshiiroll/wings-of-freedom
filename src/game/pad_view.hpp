@@ -23,7 +23,7 @@ struct ControllerRow {
 };
 
 struct ControllerPage {
-    PadFamily family = PadFamily::Xbox;
+    PadModel model = PadModel::Xbox;
     std::vector<ControllerRow> rows;
     int lit = 0;
     bool capturing = false;                      // waiting for a button

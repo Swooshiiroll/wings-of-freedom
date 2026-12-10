@@ -40,7 +40,8 @@ class Gamepads {
     // The connected pads' names, which is yours, and whose buttons yours shows.
     [[nodiscard]] std::vector<std::string> names() const;
     [[nodiscard]] std::size_t yours() const;
-    [[nodiscard]] PadFamily family() const;
+    [[nodiscard]] PadModel model() const;
+    [[nodiscard]] PadFamily family() const { return family_of(model()); }
     // The remembered pad's name, from the settings.
     void prefer(const std::string& name);
     // Take this one (of names()) or that one (by id) as yours now.

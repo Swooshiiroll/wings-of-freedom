@@ -3,6 +3,7 @@
 #include <SDL3/SDL_log.h>
 
 #include <algorithm>
+#include <string_view>
 
 namespace wof::game {
 
@@ -79,15 +80,42 @@ std::size_t Gamepads::yours() const {
     return your_pad(names(), wanted_);
 }
 
-PadFamily Gamepads::family() const {
+PadModel Gamepads::model() const {
     if (pads_.empty()) {
-        return PadFamily::Xbox;
+        return PadModel::Xbox;
     }
-    const SDL_GamepadType type = SDL_GetGamepadType(pads_[yours()]);
-    return type == SDL_GAMEPAD_TYPE_PS3 || type == SDL_GAMEPAD_TYPE_PS4 ||
-                   type == SDL_GAMEPAD_TYPE_PS5
-               ? PadFamily::PlayStation
-               : PadFamily::Xbox;
+    SDL_Gamepad* pad = pads_[yours()];
+    switch (SDL_GetGamepadType(pad)) {
+    case SDL_GAMEPAD_TYPE_PS3:
+    case SDL_GAMEPAD_TYPE_PS4:
+    case SDL_GAMEPAD_TYPE_PS5:
+        return PadModel::DualSense;
+    case SDL_GAMEPAD_TYPE_STEAM:
+        break;
+    default:
+        return PadModel::Xbox;
+    }
+    // Valve's pads, by product (SDL's controller_list.h). Steam Input's stand-in pad, and any
+    // Steam pad not listed, gets the 2026 controller's drawing.
+    const char* name = SDL_GetGamepadName(pad);
+    if (name != nullptr && std::string_view(name).find("Steam Deck") != std::string_view::npos) {
+        return PadModel::SteamDeck;
+    }
+    if (SDL_GetGamepadVendor(pad) == 0x28de) {
+        switch (SDL_GetGamepadProduct(pad)) {
+        case 0x1205:
+            return PadModel::SteamDeck;
+        case 0x1101:
+        case 0x1102:
+        case 0x1105:
+        case 0x1106:
+        case 0x1142:
+            return PadModel::SteamController2015;
+        default:
+            break;
+        }
+    }
+    return PadModel::SteamController;
 }
 
 void Gamepads::prefer(const std::string& name) {

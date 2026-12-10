@@ -6,6 +6,7 @@
 
 #include "core/canvas.hpp"
 #include "core/colour.hpp"
+#include "core/pad_drawing.hpp"
 #include "game/ui_draw.hpp"
 
 namespace wof::game {
@@ -44,72 +45,31 @@ float icon(SDL_Renderer* r, float x, float y, PadFamily f, PadButton b, bool str
     return w;
 }
 
-// The pad itself, 110 x 80: its outline, with its buttons where they are.
-constexpr int kPadW = 112;
-constexpr int kPadH = 84;
-
-struct Spot {
-    PadButton b;
-    int x; // the middle of the button on the pad
-    int y;
-};
-
-[[nodiscard]] std::array<Spot, 15> spots(PadFamily f) {
-    const bool x = f == PadFamily::Xbox;
-    // Xbox: left stick high, D-pad low. PlayStation: the other way round.
-    const int stick_x = x ? 27 : 41;
-    const int stick_y = x ? 30 : 47;
-    const int dpad_x = x ? 41 : 27;
-    const int dpad_y = x ? 47 : 30;
-    return {{{PadButton::LeftTrigger, 22, 4},
-             {PadButton::LeftShoulder, 28, 14},
-             {PadButton::RightTrigger, 90, 4},
-             {PadButton::RightShoulder, 84, 14},
-             {PadButton::LeftStick, stick_x, stick_y},
-             {PadButton::DpadUp, dpad_x, dpad_y},
-             {PadButton::Back, 47, 28},
-             {PadButton::Start, 65, 28},
-             {PadButton::Y, 85, 25},
-             {PadButton::X, 76, 34},
-             {PadButton::B, 94, 34},
-             {PadButton::A, 85, 43},
-             {PadButton::RightStick, 71, 47},
-             {PadButton::Guide, 0, 0},
-             {PadButton::Guide, 0, 0}}};
-}
-
-void pad_body(Canvas& c) {
-    const Colour fill = rgb(58, 66, 82);
-    const Colour edge = rgb(150, 162, 186);
-    const std::vector<Point> shape{{14, 20},  {26, 16},  {42, 18},  {70, 18}, {86, 16}, {98, 20},
-                                   {105, 34}, {110, 60}, {107, 76}, {98, 80}, {88, 70}, {76, 58},
-                                   {36, 58},  {24, 70},  {14, 80},  {5, 76},  {2, 60},  {7, 34}};
-    c.polygon(shape, fill);
-    for (std::size_t i = 0; i < shape.size(); ++i) {
-        const Point a = shape[i];
-        const Point b = shape[(i + 1) % shape.size()];
-        c.line(a.x, a.y, b.x, b.y, edge);
-    }
-}
-
-void draw_pad(SDL_Renderer* r, float x, float y, PadFamily f) {
-    Canvas c(kPadW, kPadH);
-    pad_body(c);
-    for (const Spot& s : spots(f)) {
-        if (s.b == PadButton::Guide) {
-            continue;
+// The pad's drawing, as a texture: made again only when another pad's is wanted.
+void draw_pad(SDL_Renderer* r, float x, float y, PadModel m) {
+    static SDL_Texture* texture = nullptr;
+    static SDL_Renderer* owner = nullptr;
+    static int drawn = -1;
+    if (texture == nullptr || owner != r) {
+        texture = SDL_CreateTexture(r, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC,
+                                    kPadDrawW, kPadDrawH);
+        if (texture == nullptr) {
+            return;
         }
-        const int w = pad_icon_width(f, s.b);
-        if (s.b == PadButton::DpadUp) {
-            // The whole D-pad, no arm lit.
-            const Colour grey = rgb(150, 154, 162);
-            c.fill({s.x - 2, s.y - 6, 5, 13}, grey);
-            c.fill({s.x - 6, s.y - 2, 13, 5}, grey);
-            continue;
-        }
-        draw_pad_icon(c, s.x - w / 2, s.y - kPadIconH / 2, f, s.b);
+        SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
+        SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
+        owner = r;
+        drawn = -1;
     }
-    blit(r, c, x, y);
+    if (drawn != static_cast<int>(m)) {
+        Canvas c(kPadDrawW, kPadDrawH);
+        draw_pad_model(c, 0, 0, m);
+        SDL_UpdateTexture(texture, nullptr, c.pixels().data(),
+                          kPadDrawW * static_cast<int>(sizeof(Colour)));
+        drawn = static_cast<int>(m);
+    }
+    const SDL_FRect dst{x, y, static_cast<float>(kPadDrawW), static_cast<float>(kPadDrawH)};
+    SDL_RenderTexture(r, texture, nullptr, &dst);
 }
 
 // What a button does, in words short enough for the drawing's margins.
@@ -164,6 +124,7 @@ void draw_controller_page(SDL_Renderer* r, const ControllerPage& page, int view_
     const auto oy = static_cast<float>(std::max(0, view_h - 270) / 2);
     ui::fill(r, {0.0f, 0.0f, w, static_cast<float>(view_h)}, {0, 0, 0, 130});
     ui::fill(r, {ox + 4.0f, oy + 4.0f, 472.0f, 262.0f}, {18, 24, 32, 240});
+    const PadFamily family = family_of(page.model);
     ui::centred(r, 0.0f, w, oy + 10.0f, "CONTROLLER", ui::kTitle);
 
     const float left = ox + 10.0f;
@@ -186,19 +147,20 @@ void draw_controller_page(SDL_Renderer* r, const ControllerPage& page, int view_
             ui::text_right(r, left + kListW - 4.0f, y + 1.0f, "...", c);
         } else if (row.button >= 0) {
             const auto b = static_cast<PadButton>(row.button);
-            icon(r, left + kListW - 4.0f - static_cast<float>(pad_icon_width(page.family, b)), y,
-                 page.family, b);
+            icon(r, left + kListW - 4.0f - static_cast<float>(pad_icon_width(family, b)), y, family,
+                 b);
         }
     }
 
     // The picture: the pad, with each button's job beside it.
     const float art_x = ox + 228.0f;
     constexpr float kArtW = 244.0f;
-    draw_pad(r, art_x + std::floor((kArtW - kPadW) * 0.5f), oy + 36.0f, page.family);
+    draw_pad(r, art_x + std::floor((kArtW - static_cast<float>(kPadDrawW)) * 0.5f), oy + 25.0f,
+             page.model);
     const auto jobs = [&](float x, const auto& buttons) {
         float ly = oy + 128.0f;
         for (const PadButton b : buttons) {
-            const float iw = icon(r, x, ly, page.family, b);
+            const float iw = icon(r, x, ly, family, b);
             ui::text(r, x + iw + 4.0f, ly + 1.0f, job(page.buttons, b), ui::kText);
             ly += 11.0f;
         }
@@ -216,7 +178,7 @@ void draw_controller_page(SDL_Renderer* r, const ControllerPage& page, int view_
     const std::string start{pad_token(PadButton::Start)};
     const std::string hint = page.capturing ? "PRESS A BUTTON   " + start + " cancel"
                                             : a + " rebind   " + x + " clear   " + b + " back";
-    prompt_centred(r, w * 0.5f, oy + 252.0f, hint, page.family, ui::kDim);
+    prompt_centred(r, w * 0.5f, oy + 252.0f, hint, family, ui::kDim);
 }
 
 void draw_pad_offer(SDL_Renderer* r, PadFamily f, const std::string& pad, int view_w, int view_h) {

@@ -156,10 +156,10 @@ struct Menu {
     Nation home = Nation::US;  // the hangar's nation: whose first fighter training starts with
     bool sos_landing = false;  // at base after an SOS: no shop
     bool secret_plane = false; // at base in the secret F-22: it takes no upgrades, so no shop
-    std::vector<std::string> report;        // at base: what the sortie earned
-    std::vector<std::string> pads;          // Controller: the connected pads' names
-    int pad = 0;                            // and which of them is yours
-    PadFamily pad_family = PadFamily::Xbox; // whose buttons it shows
+    std::vector<std::string> report;     // at base: what the sortie earned
+    std::vector<std::string> pads;       // Controller: the connected pads' names
+    int pad = 0;                         // and which of them is yours
+    PadModel pad_model = PadModel::Xbox; // Controller: the pad it draws, and whose buttons
 };
 
 // What a pause row does, and the row of an item.

@@ -186,15 +186,15 @@ struct Options {
     bool overlay = false;
     bool has_height_rule = false; // --height-rule: your gun aim, over settings.txt's
     HeightRule height_rule = HeightRule::Forgiving;
-    MenuPage menu = MenuPage::Closed;     // --menu: start with a menu page open (for screenshots)
-    bool targets = false;                 // practice targets (off since the enemies came)
-    int wave = 1;                         // --wave N: the first wave's number
-    float runway_s = 0.0f;                // --runway S: start with it closed
-    bool sos = false;                     // --sos: call it at the start
-    bool hold_fire = false;               // --shot: hold the guns
-    bool hold_bomb = false;               // --shot: hold the bomb release
-    std::optional<PadFamily> pad_prompts; // --pad: show a pad's prompts, for shots
-    std::string hold_name;                // --hold: the strip's held button
+    MenuPage menu = MenuPage::Closed;  // --menu: start with a menu page open (for screenshots)
+    bool targets = false;              // practice targets (off since the enemies came)
+    int wave = 1;                      // --wave N: the first wave's number
+    float runway_s = 0.0f;             // --runway S: start with it closed
+    bool sos = false;                  // --sos: call it at the start
+    bool hold_fire = false;            // --shot: hold the guns
+    bool hold_bomb = false;            // --shot: hold the bomb release
+    std::optional<PadModel> pad_model; // --pad: show a pad's prompts and drawing, for shots
+    std::string hold_name;             // --hold: the strip's held button
     float hold_share = 0.0f;
     bool has_auto_target = false; // --auto-target off|slight|hard
     AutoTargeting auto_target = AutoTargeting::Off;
@@ -477,8 +477,12 @@ int parse_options(int argc, char** argv, Options& out) {
             out.hold_name = value.substr(0, eq);
             out.hold_share = std::strtof(value.c_str() + eq + 1, nullptr);
         } else if (std::strcmp(argv[i], "--pad") == 0 && has_value) {
-            out.pad_prompts =
-                std::strcmp(argv[++i], "ps") == 0 ? PadFamily::PlayStation : PadFamily::Xbox;
+            const std::string pad = argv[++i];
+            out.pad_model = pad == "ps"          ? PadModel::DualSense
+                            : pad == "steam"     ? PadModel::SteamController
+                            : pad == "steam2015" ? PadModel::SteamController2015
+                            : pad == "deck"      ? PadModel::SteamDeck
+                                                 : PadModel::Xbox;
         } else if (std::strcmp(argv[i], "--fire") == 0) {
             out.hold_fire = true;
         } else if (std::strcmp(argv[i], "--bomb") == 0) {
@@ -3347,7 +3351,7 @@ int main(int argc, char** argv) {
             menu.pads = pads.names();
             pad_row_shown = menu.pads.empty() ? 0 : pads.yours();
             menu.pad = static_cast<int>(pad_row_shown);
-            menu.pad_family = opts.pad_prompts.value_or(pads.family());
+            menu.pad_model = opts.pad_model.value_or(pads.model());
             // A binding on the Controller page takes the next button pressed.
             const bool binding = menu.page == MenuPage::Controller && menu.capturing;
             if (binding && !offered) {
@@ -3413,9 +3417,9 @@ int main(int argc, char** argv) {
             if (pad_touched(pad_now, pad_new)) {
                 pad_last = true;
             }
-            game::ui::set_prompting(opts.pad_prompts ? opts.pad_prompts
-                                    : pad_last       ? std::optional(pads.family())
-                                                     : std::nullopt);
+            game::ui::set_prompting(opts.pad_model ? std::optional(family_of(*opts.pad_model))
+                                    : pad_last     ? std::optional(pads.family())
+                                                   : std::nullopt);
             if (held_key.key != SDL_SCANCODE_UNKNOWN) {
                 const bool* keys_down = SDL_GetKeyboardState(nullptr);
                 const auto still = [&]() {

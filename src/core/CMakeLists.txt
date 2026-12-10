@@ -9,6 +9,7 @@ add_library(wof_core STATIC
   canopy.cpp
   cockpit_damage.cpp
   controls.cpp
+  pad_drawing.cpp
   pad_icons.cpp
   crash_sheet.cpp
   crash_sheet_fx.cpp

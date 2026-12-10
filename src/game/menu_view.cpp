@@ -491,7 +491,7 @@ void draw_menu(SDL_Renderer* r, const Menu& m, const Settings& s, const WeaponPa
 
     if (m.page == MenuPage::Controller) {
         ControllerPage page;
-        page.family = m.pad_family;
+        page.model = m.pad_model;
         page.lit = m.row;
         page.capturing = m.capturing;
         page.buttons = s.pad.buttons;

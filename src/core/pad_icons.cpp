@@ -15,9 +15,10 @@ constexpr Colour kTab = rgb(196, 198, 204);
 constexpr Colour kInkDark = rgb(20, 22, 26);
 constexpr Colour kWhite = rgb(240, 240, 235);
 constexpr Colour kLitArm = rgb(255, 220, 90);
+constexpr Colour kSteamFace = rgb(92, 96, 106); // the Steam pads' grey face buttons
 
 [[nodiscard]] const char* tab_words(PadFamily f, PadButton b) noexcept {
-    const bool x = f == PadFamily::Xbox;
+    const bool x = f != PadFamily::PlayStation; // the Steam pads' tabs are named as Xbox's
     switch (b) {
     case PadButton::LeftShoulder:
         return x ? "LB" : "L1";
@@ -93,6 +94,11 @@ void face(Canvas& c, int x, int y, PadFamily f, PadButton b) {
         c.text(x + 3, y + 2, xbox_letter(b), kInkDark);
         return;
     }
+    if (f == PadFamily::Steam) {
+        round_button(c, x, y, kSteamFace);
+        c.text(x + 3, y + 2, xbox_letter(b), kWhite);
+        return;
+    }
     round_button(c, x, y, kBody);
     ps_shape(c, x + 2, y + 2, b);
 }
@@ -115,7 +121,7 @@ void small_button(Canvas& c, int x, int y, PadFamily f, PadButton b) {
         c.fill({x + 3, y + 2, 5, 1}, kWhite);
         c.fill({x + 3, y + 4, 5, 1}, kWhite);
         c.fill({x + 3, y + 6, 5, 1}, kWhite);
-    } else if (f == PadFamily::Xbox) {
+    } else if (f != PadFamily::PlayStation) {
         c.frame({x + 2, y + 2, 5, 4}, kWhite);
         c.frame({x + 4, y + 4, 5, 4}, kWhite);
     } else {
@@ -198,6 +204,9 @@ void draw_pad_strip_icon(Canvas& c, int x, int y, PadFamily f, PadButton b) noex
         if (f == PadFamily::Xbox) {
             disc(xbox_colour(b));
             c.text(x + 3, y + 2, xbox_letter(b), kInkDark);
+        } else if (f == PadFamily::Steam) {
+            disc(kSteamFace);
+            c.text(x + 3, y + 2, xbox_letter(b), kWhite);
         } else {
             disc(kBody);
             ps_shape(c, x + 2, y + 2, b);
@@ -224,7 +233,7 @@ void draw_pad_strip_icon(Canvas& c, int x, int y, PadFamily f, PadButton b) noex
             for (int row = 2; row <= 6; row += 2) {
                 c.fill({x + 3, y + row, 5, 1}, kWhite);
             }
-        } else if (f == PadFamily::Xbox) {
+        } else if (f != PadFamily::PlayStation) {
             c.frame({x + 2, y + 1, 5, 4}, kWhite);
             c.frame({x + 4, y + 3, 5, 4}, kWhite);
         } else {
