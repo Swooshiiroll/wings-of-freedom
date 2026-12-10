@@ -141,7 +141,9 @@ TEST_CASE("Auto-targeting cycles only with the targeting aid on") {
 
 TEST_CASE("The pad's options are saved and read back") {
     Settings s;
-    s.pad = {true, DeadZone::Large, StickResponse::Straight};
+    s.pad.invert = true;
+    s.pad.dead_zone = DeadZone::Large;
+    s.pad.response = StickResponse::Straight;
     Settings read;
     std::string errors;
     CHECK(from_settings(to_settings(s), read, errors));
