@@ -9,8 +9,16 @@ namespace {
 
 using Pt = WirePoint;
 
-[[nodiscard]] float cross(Pt o, Pt a, Pt b) noexcept {
-    return (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+// The cross product, in doubles: the models' corners are floats, so their differences and
+// products come out exact there, and a point repeated or right on a line gives exactly 0 on every
+// compiler. In floats GCC fuses the multiply and the subtract (MSVC doesn't), which turned a
+// repeated corner's 0 into a hair either side and left it doubled in a hull.
+[[nodiscard]] double cross(Pt o, Pt a, Pt b) noexcept {
+    const double ax = static_cast<double>(a.x) - static_cast<double>(o.x);
+    const double ay = static_cast<double>(a.y) - static_cast<double>(o.y);
+    const double bx = static_cast<double>(b.x) - static_cast<double>(o.x);
+    const double by = static_cast<double>(b.y) - static_cast<double>(o.y);
+    return ax * by - ay * bx;
 }
 
 // The convex hull (Andrew's monotone chain), counter-clockwise.
@@ -23,14 +31,14 @@ using Pt = WirePoint;
     std::vector<Pt> h(p.size() * 2);
     std::size_t k = 0;
     for (const Pt& q : p) {
-        while (k >= 2 && cross(h[k - 2], h[k - 1], q) <= 0.0f) {
+        while (k >= 2 && cross(h[k - 2], h[k - 1], q) <= 0.0) {
             --k;
         }
         h[k++] = q;
     }
     const std::size_t lower = k + 1;
     for (std::size_t i = p.size() - 1; i-- > 0;) {
-        while (k >= lower && cross(h[k - 2], h[k - 1], p[i]) <= 0.0f) {
+        while (k >= lower && cross(h[k - 2], h[k - 1], p[i]) <= 0.0) {
             --k;
         }
         h[k++] = p[i];
@@ -40,13 +48,13 @@ using Pt = WirePoint;
 }
 
 [[nodiscard]] float area(const std::vector<Pt>& poly) noexcept {
-    float twice = 0.0f;
+    double twice = 0.0; // in doubles too, so a block right at the size limit falls the same way
     for (std::size_t i = 0; i < poly.size(); ++i) {
         const Pt& a = poly[i];
         const Pt& b = poly[(i + 1) % poly.size()];
-        twice += a.x * b.y - b.x * a.y;
+        twice += static_cast<double>(a.x) * b.y - static_cast<double>(b.x) * a.y;
     }
-    return std::abs(twice) * 0.5f;
+    return static_cast<float>(std::abs(twice) * 0.5);
 }
 
 } // namespace
@@ -74,19 +82,52 @@ std::vector<std::vector<WirePoint>> body_shapes(const std::vector<Block>& model)
 
 namespace {
 
-// Inside a counter-clockwise convex outline: strictly, or with its edge counted in (`edge`).
-[[nodiscard]] bool inside(const std::vector<Pt>& poly, Pt q, bool edge = false) noexcept {
+// A stretch of a segment, as fractions of it from its start (0) to its end (1).
+struct Span {
+    float lo = 0.0f;
+    float hi = 0.0f;
+};
+
+// The stretch of the segment p0 -> p1 inside a counter-clockwise convex outline: strictly (on
+// its edge is out), or with the outline's edge counted in (`edge`). Empty (lo >= hi) when it
+// misses. Its ends are where the segment crosses the outline, worked out exactly rather than
+// sampled, and models line their blocks' edges up exactly, so anything within kFlat of an
+// outline's edge is on it: the same models give the same lines on every compiler.
+[[nodiscard]] Span clip(const std::vector<Pt>& poly, Pt p0, Pt p1, bool edge) noexcept {
     if (poly.size() < 3) {
-        return false;
+        return {};
     }
-    constexpr float kOnEdge = 1e-4f;
+    constexpr double kFlat = 1e-9;   // u², on the line
+    constexpr double kOnEdge = 1e-4; // u², near enough the edge to count it in
+    const double slack = edge ? kOnEdge : -kFlat;
+    double lo = 0.0;
+    double hi = 1.0;
     for (std::size_t i = 0; i < poly.size(); ++i) {
-        const float c = cross(poly[i], poly[(i + 1) % poly.size()], q);
-        if (edge ? c < -kOnEdge : c <= 0.0f) {
-            return false;
+        const Pt& a = poly[i];
+        const Pt& b = poly[(i + 1) % poly.size()];
+        if (a.x == b.x && a.y == b.y) {
+            continue; // a corner given twice is no edge
+        }
+        // Inside this edge where c0 + t (c1 - c0) > 0: the cross product runs straight along it.
+        const double c0 = cross(a, b, p0) + slack;
+        const double c1 = cross(a, b, p1) + slack;
+        if (c0 <= 0.0 && c1 <= 0.0) {
+            return {};
+        }
+        if (c0 > 0.0 && c1 > 0.0) {
+            continue;
+        }
+        const double t = c0 / (c0 - c1);
+        if (c0 <= 0.0) {
+            lo = std::max(lo, t);
+        } else {
+            hi = std::min(hi, t);
+        }
+        if (lo >= hi) {
+            return {};
         }
     }
-    return true;
+    return {static_cast<float>(lo), static_cast<float>(hi)};
 }
 
 } // namespace
@@ -130,31 +171,17 @@ std::vector<WireLine> top_wireframe(const std::vector<Block>& model, float min_a
         }
     }
     const std::vector<std::vector<Pt>> body = body_shapes(structure);
-    // Only a surface's outside edge is drawn: a piece of a block's edge goes where just beyond it
-    // is none of that surface's other blocks (no seams between the blocks a wing or a tail is
-    // built from), and a wing's or the tail's edge not where it runs across the filled body.
-    constexpr float kStep = 0.25f;   // u, the pieces an edge is tested in
+    // Only a surface's outside edge is drawn: a stretch of a block's edge goes where just beyond
+    // it is none of that surface's other blocks (no seams between the blocks a wing or a tail is
+    // built from), and a wing's or the tail's edge not where it runs across the filled body (or
+    // along its edge, which the fill draws).
     constexpr float kBeyond = 0.05f; // u, how far beyond the edge "outside" is looked for
+    constexpr float kLeast = 0.02f;  // u, shorter bits left between hidden stretches are dropped
     std::vector<WireLine> lines;
     for (std::size_t s = 0; s < shapes.size(); ++s) {
         const Shape& sh = shapes[s];
         const bool under_body =
             sh.part == Part::LeftWing || sh.part == Part::RightWing || sh.part == Part::Tail;
-        const auto shown = [&](Pt mid, Pt out) {
-            for (std::size_t o = 0; o < shapes.size(); ++o) {
-                if (o != s && same_surface(shapes[o], sh) && inside(shapes[o].outline, out)) {
-                    return false;
-                }
-            }
-            if (under_body) {
-                for (const std::vector<Pt>& b : body) {
-                    if (inside(b, mid, true)) { // on the body's edge too: the fill draws it
-                        return false;
-                    }
-                }
-            }
-            return true;
-        };
         for (std::size_t i = 0; i < sh.outline.size(); ++i) {
             const Pt a = sh.outline[i];
             const Pt z = sh.outline[(i + 1) % sh.outline.size()];
@@ -164,30 +191,44 @@ std::vector<WireLine> top_wireframe(const std::vector<Block>& model, float min_a
             if (len <= 0.0f) {
                 continue;
             }
-            const Pt normal{dy / len, -dx / len}; // outward: the outline runs counter-clockwise
-            const int pieces = std::max(1, static_cast<int>(std::ceil(len / kStep)));
-            const auto at = [&](float t) { return Pt{a.x + dx * t, a.y + dy * t}; };
-            bool open = false;
-            float start = 0.0f;
-            for (int k = 0; k < pieces; ++k) {
-                const float t0 = static_cast<float>(k) / static_cast<float>(pieces);
-                const float t1 = static_cast<float>(k + 1) / static_cast<float>(pieces);
-                const Pt mid = at((t0 + t1) * 0.5f);
-                const bool keep =
-                    shown(mid, {mid.x + normal.x * kBeyond, mid.y + normal.y * kBeyond});
-                if (keep && !open) {
-                    open = true;
-                    start = t0;
-                } else if (!keep && open) {
-                    open = false;
-                    const Pt p0 = at(start);
-                    const Pt p1 = at(t0);
-                    lines.push_back({p0.x, p0.y, p1.x, p1.y, sh.part, sh.mount});
+            // Outward: the outline runs counter-clockwise.
+            const Pt out{dy / len * kBeyond, -dx / len * kBeyond};
+            const Pt a_out{a.x + out.x, a.y + out.y};
+            const Pt z_out{z.x + out.x, z.y + out.y};
+            std::vector<Span> hidden;
+            for (std::size_t o = 0; o < shapes.size(); ++o) {
+                if (o != s && same_surface(shapes[o], sh)) {
+                    hidden.push_back(clip(shapes[o].outline, a_out, z_out, false));
                 }
             }
-            if (open) {
-                const Pt p0 = at(start);
-                lines.push_back({p0.x, p0.y, z.x, z.y, sh.part, sh.mount});
+            if (under_body) {
+                for (const std::vector<Pt>& b : body) {
+                    hidden.push_back(clip(b, a, z, true));
+                }
+            }
+            std::sort(hidden.begin(), hidden.end(),
+                      [](Span l, Span r) { return l.lo < r.lo || (l.lo == r.lo && l.hi < r.hi); });
+            // What's left between the hidden stretches is drawn.
+            const auto draw = [&](float t0, float t1) {
+                if ((t1 - t0) * len < kLeast) {
+                    return;
+                }
+                const Pt p0 = t0 <= 0.0f ? a : Pt{a.x + dx * t0, a.y + dy * t0};
+                const Pt p1 = t1 >= 1.0f ? z : Pt{a.x + dx * t1, a.y + dy * t1};
+                lines.push_back({p0.x, p0.y, p1.x, p1.y, sh.part, sh.mount});
+            };
+            float from = 0.0f;
+            for (const Span& h : hidden) {
+                if (h.lo >= h.hi) {
+                    continue;
+                }
+                if (h.lo > from) {
+                    draw(from, h.lo);
+                }
+                from = std::max(from, h.hi);
+            }
+            if (from < 1.0f) {
+                draw(from, 1.0f);
             }
         }
     }
