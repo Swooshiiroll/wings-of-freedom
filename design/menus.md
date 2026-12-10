@@ -1,25 +1,37 @@
 # Screens: the title and the plane screen
 
-Agreed with the owner on 2026-11-29.
+Agreed with the owner on 2026-11-29; reordered on 2026-12-09 (#310): saves first, then
+everything you do inside one.
 
 ```
-TITLE ──► Campaign ──► SAVE SLOTS ──► CAMPAIGN (Escalation) ──► PLANE SCREEN ──► flight
-      ├─► Multiplayer (in-development): darkened, can't be chosen
-      ├─► Training ──► PLANE SCREEN (all free; Rules: TRAINING OPTIONS) ──► range
+TITLE ──► Singleplayer ──► SAVE SELECTION ──► SINGLEPLAYER MENU
+      │                                        ├─► Campaign ──► CAMPAIGN MENU (Escalation)
+      │                                        │                  ──► PLANE SCREEN ──► flight
+      │                                        ├─► Training ──► PLANE SCREEN (the save's own
+      │                                        │      planes and fits; Rules: TRAINING OPTIONS)
+      │                                        │      ──► range
+      │                                        ├─► Hangar ──► the showcase (paint_unlocks.md)
+      │                                        ├─► Options
+      │                                        └─► Quit ──► TITLE
+      ├─► Multiplayer (Under Construction): greyed out, can't be chosen
       ├─► Options ──► the options and controls pages
-      └─► Exit
+      └─► Quit
 ```
 
-- **Title:** a plain dark screen (an animated opener comes later) with **Campaign**,
-  **Multiplayer (in-development)**, **Training**, **Options** and **Exit**. Up/Down and Enter, or
-  the mouse. Esc does nothing here; only Exit quits. The game's full version is in the bottom left
-  corner (`saves.md`, Versions).
-- **Save slots** (`saves.md`, #268): Campaign opens the list of save slots, each a named file in the
-  game directory. Choose one (or make one) to go on; Back or Esc returns to the title. Keys: arrows
-  pick a slot and a button, Enter presses it, N new, R rename, C copy, Delete deletes; the mouse
-  lights a slot, a double click plays it. Names are typed with the keyboard.
-- **Campaign:** its modes, so far **Escalation** (waves that keep growing; land at base to bank your
-  points, `base.md`), and Back. Back and Esc return to the slot list.
+- **Title:** a plain dark screen (an animated opener comes later) with **Singleplayer**,
+  **Multiplayer (Under Construction)**, **Options** and **Quit**. Multiplayer is greyed out and
+  never lit (owner, 2026-12-09). Up/Down and Enter, or the mouse. Esc does nothing here; only Quit
+  quits. The game's full version is in the bottom left corner (`saves.md`, Versions).
+- **Save Selection** (`saves.md`, #268): Singleplayer opens the list of save slots, each a named
+  file in the game directory. Choose one (or make one) to go on; Back or Esc returns to the title.
+  Keys: arrows pick a slot and a button, Enter presses it, N new, R rename, C copy, Delete deletes;
+  the mouse lights a slot, a double click plays it. Names are typed with the keyboard.
+- **Singleplayer Menu** (#310): **Campaign**, **Training**, **Hangar**, **Options** and **Quit**,
+  all inside the save chosen. Quit goes to the title; Esc goes back to Save Selection.
+- **Campaign Menu:** its modes, so far **Escalation** (waves that keep growing; land at base to
+  bank your points, `base.md`), and Back. Back and Esc return to the Singleplayer Menu.
+- **Hangar:** the showcase of the save's planes and their paint looks (`paint_unlocks.md`). Esc
+  returns to the Singleplayer Menu.
 
 ## The plane screen
 
@@ -47,22 +59,23 @@ highlighted plane's stats beside them. A plane's upgrades are on its **fitting s
 - **Campaign:** buying and flying as in `aircraft_tree.md`. Buttons: **Fly**, **Reset progress**,
   **Quit** (to the title). Esc goes back to the campaign modes. What it buys or banks is saved in the
   save slot chosen (`saves.md`).
-- **Training** (`training.md`): every plane and fit free. Enter on a plane picks it and opens its
-  fitting screen, as in the campaign. Buttons: **Fly** (flies
+- **Training** (`training.md`): inside the save, only the planes you own there and the fits you've
+  bought for them (owner, 2026-12-09, #310), free to choose among; nothing you choose changes the
+  save. Enter on a plane picks it and opens its fitting screen, as in the campaign. Buttons: **Fly** (flies
   the range at once), **Rules** (Training Options, the range's set-up; Back returns here), **Quit**
   (owner, 2026-12-03, #234: Rules sits where the campaign has Reset progress, and replaced the
   Training Options step before every flight; it opens on the first setting, and its Fly row still
-  flies). Esc goes to the title.
+  flies). Esc goes to the Singleplayer Menu.
 
 ## Getting back
 
-- The pause menu has **Main menu**. In a campaign run it asks for a second press, as the run's
-  unbanked
-  points are lost. **Quit game** stays.
+- The pause menu has **Main menu**, which returns to the Singleplayer Menu of the save (#310). In a
+  campaign run it asks for a second press, as the run's unbanked points are lost. **Quit game**
+  stays.
 - **At base** (`base.md`) the panel has Take off, Shop and Stand down. Esc doesn't close it.
 - **After a run** (owner, 2026-12-03, #234), the end screen has a menu under the summary (or
   under FLIGHT OVER in training): **Fly again**, **Hangar** (the plane screen; training's, in
-  training), **Options**, **Main menu** and **Quit game**. Up/Down (or W/S), Enter and the mouse;
+  training), **Options**, **Main menu** (the Singleplayer Menu, #310) and **Quit game**. Up/Down (or W/S), Enter and the mouse;
   the first row is lit as it comes up. No shortcut keys: Esc and R do nothing there, and the window
   losing focus doesn't pause it. Main menu and Quit act at once, as the run is already over.
   Options' Back returns to it. Hangar is left out of a developer's `--plane` run, which didn't come

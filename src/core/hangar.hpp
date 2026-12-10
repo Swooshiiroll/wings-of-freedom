@@ -67,8 +67,10 @@ void hangar_secret(Hangar& h, bool shown, bool chosen) noexcept;
 [[nodiscard]] Hangar hangar_on(FighterLine line, int step) noexcept;
 // The hangar as it opens: on the plane chosen to fly.
 [[nodiscard]] Hangar open_hangar(const NationProgress& n) noexcept;
-// Training's, on the plane the range setup flies (or the nation's first).
-[[nodiscard]] Hangar open_training_hangar(Nation nation, const RangeSetup& s) noexcept;
+// Training's, on the plane the range setup flies (or the nation's first). Inside a save (`own`,
+// #310), only its planes count: one it doesn't own gives way to the plane it flies.
+[[nodiscard]] Hangar open_training_hangar(Nation nation, const RangeSetup& s,
+                                          const NationProgress* own = nullptr) noexcept;
 
 // Moves the cursor with the mouse. Moving cancels a confirmation, and onto a plane shows that
 // plane's stats.
@@ -97,9 +99,10 @@ HangarAction hangar_side(Hangar& h, int dir);
 // Enter or a click on the cursor's row. In the campaign, buying and resetting take two presses.
 // Choosing or buying a plane opens its fitting screen (HangarAction::Fit).
 HangarAction hangar_select(Hangar& h, NationProgress& n, const Prices& p);
-// The same in training: picking a plane opens its fitting screen, where everything is free. Rules
+// The same in training: picking a plane opens its fitting screen. Inside a save (`own`, #310) only
+// a plane it owns can be picked, and only its bought fits fitted. Rules
 // opens the range's options; Fly flies the range.
-HangarAction hangar_select_training(Hangar& h, RangeSetup& s);
+HangarAction hangar_select_training(Hangar& h, RangeSetup& s, const NationProgress* own = nullptr);
 // Back from a plane's fitting screen: the cursor goes on to Fly.
 void hangar_fitted(Hangar& h);
 

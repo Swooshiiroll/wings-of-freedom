@@ -17,6 +17,43 @@ namespace {
     return step >= 0 && step < static_cast<int>(fighter_line(n.nation).size());
 }
 
+// A paint look as progress.txt names it (#290).
+[[nodiscard]] const char* look_key(Look look) noexcept {
+    return look == Look::Ace ? "ace" : look == Look::Tour ? "tour" : "plain";
+}
+
+bool parse_look(std::string_view value, Look& out) noexcept {
+    for (const Look look : {Look::Plain, Look::Ace, Look::Tour}) {
+        if (value == look_key(look)) {
+            out = look;
+            return true;
+        }
+    }
+    return false;
+}
+
+// "ace tour": the looks unlocked past Plain; false if a word isn't one (the rest count).
+bool parse_looks(std::string_view value, std::uint8_t& out) noexcept {
+    bool ok = true;
+    std::size_t at = 0;
+    while (at < value.size()) {
+        const std::size_t space = value.find(' ', at);
+        const std::string_view word =
+            value.substr(at, space == std::string_view::npos ? std::string_view::npos : space - at);
+        at = space == std::string_view::npos ? value.size() : space + 1;
+        if (word.empty()) {
+            continue;
+        }
+        Look look = Look::Plain;
+        if (parse_look(word, look) && look != Look::Plain) {
+            out = static_cast<std::uint8_t>(out | (1u << static_cast<unsigned>(look)));
+        } else {
+            ok = false;
+        }
+    }
+    return ok;
+}
+
 // " 1 3": the steps of a part owned past the factory's, each after a space.
 [[nodiscard]] std::string owned_list(const PlaneProgress& p, FitPart part) {
     std::string out;
@@ -125,6 +162,10 @@ bool buy_plane(NationProgress& n, int step, const Prices& p) noexcept {
     return true;
 }
 
+bool owns_look(const PlaneProgress& p, Look look) noexcept {
+    return look == Look::Plain || (p.looks & (1u << static_cast<unsigned>(look))) != 0u;
+}
+
 bool owns_fit(const PlaneProgress& p, FitPart part, int step) noexcept {
     if (step == 0) {
         return true;
@@ -167,8 +208,9 @@ bool buy_fit(NationProgress& n, int step, FitPart part, int fit, int price) noex
 }
 
 std::string to_progress(const Progress& g) {
-    std::string out = "# Wings of Freedom progress: points, planes and their fits, per nation.\n"
-                      "format = 2\n";
+    std::string out =
+        "# Wings of Freedom progress: points, planes, their fits and their paint, per "
+        "nation.\nformat = 3\n";
     for (const Nation nation : kRosterNations) {
         const NationProgress& n = g.nations[static_cast<std::size_t>(nation_slot(nation))];
         const FighterLine line = fighter_line(nation);
@@ -194,6 +236,25 @@ std::string to_progress(const Progress& g) {
             if (!fitted.empty()) {
                 out += id + ".fitted = " + fitted + "\n";
             }
+            // Its paint (#290): the looks unlocked, the one it wears, and the bests.
+            std::string looks;
+            for (const Look look : {Look::Ace, Look::Tour}) {
+                if (owns_look(p, look)) {
+                    looks.append(" ").append(look_key(look));
+                }
+            }
+            if (!looks.empty()) {
+                out += id + ".looks =" + looks + "\n";
+            }
+            if (p.look != Look::Plain) {
+                out += id + ".look = " + std::string(look_key(p.look)) + "\n";
+            }
+            if (p.best_kills > 0) {
+                out += id + ".best_kills = " + std::to_string(p.best_kills) + "\n";
+            }
+            if (p.best_wave > 0) {
+                out += id + ".best_wave = " + std::to_string(p.best_wave) + "\n";
+            }
         }
     }
     return out;
@@ -211,7 +272,7 @@ bool from_progress(std::string_view text, Progress& g, std::string& errors, cons
         const std::string_view key = lines.key();
         const std::string_view value = lines.value();
         if (key == "format") {
-            continue; // format 2's line; a file without one is format 1, its upgrades refunded
+            continue; // format 2 and 3's line; a file without one is format 1, upgrades refunded
         }
         const auto dot = key.find('.');
         const std::string_view who = key.substr(0, dot);
@@ -255,6 +316,18 @@ bool from_progress(std::string_view text, Progress& g, std::string& errors, cons
                     known = true; // format 1's, refunded with its upgrades
                 } else if (what == "fitted") {
                     known = parse_outfit(value, line[step], p.fitted);
+                } else if (what == "looks") {
+                    known = parse_looks(value, p.looks);
+                } else if (what == "look") {
+                    Look look = Look::Plain;
+                    known = parse_look(value, look);
+                    p.look = known ? look : p.look;
+                } else if (what == "best_kills" || what == "best_wave") {
+                    int v = 0;
+                    known = parse_int(value, v) && v >= 0;
+                    if (known) {
+                        (what == "best_kills" ? p.best_kills : p.best_wave) = v;
+                    }
                 } else if (parse_part(what, part)) {
                     known = parse_owned_list(value, line[step], part, p);
                 }
@@ -277,6 +350,9 @@ bool from_progress(std::string_view text, Progress& g, std::string& errors, cons
                 if (!owns_fit(p, pt, p.fitted.at(pt))) {
                     p.fitted.set(pt, 0);
                 }
+            }
+            if (!owns_look(p, p.look)) {
+                p.look = Look::Plain; // a look worn has to be one unlocked
             }
         }
         const int last = std::max(0, static_cast<int>(fighter_line(n.nation).size()) - 1);

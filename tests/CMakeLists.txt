@@ -19,6 +19,8 @@ add_executable(wof_tests
   test_looks_de.cpp
   test_looks_uk.cpp
   test_looks_us.cpp
+  test_unlocks.cpp
+  test_showcase.cpp
   test_roster.cpp
   test_camera.cpp
   test_cockpit_damage.cpp

@@ -285,13 +285,13 @@ using StatLines = std::vector<StatLine>;
         return h.confirm ? "PRESS ENTER AGAIN TO ERASE THIS NATION"
                          : "ERASE THIS NATION'S POINTS AND PLANES";
     case HangarKind::Quit:
-        return "BACK TO THE TITLE SCREEN";
+        return "BACK TO THE SINGLEPLAYER MENU";
     }
     return "";
 }
 
 // What the highlighted row does in training.
-[[nodiscard]] std::string training_hangar_hint(const Hangar& h) {
+[[nodiscard]] std::string training_hangar_hint(const Hangar& h, const NationProgress& n) {
     const FighterLine tree = h.line;
     switch (hangar_row(h.row).kind) {
     case HangarKind::Nation:
@@ -299,6 +299,9 @@ using StatLines = std::vector<StatLine>;
     case HangarKind::Page:
         return "LEFT/RIGHT: CHOOSE THE YEARS";
     case HangarKind::Plane:
+        if (!n.planes[static_cast<std::size_t>(h.step)].owned) {
+            return "NOT OWNED IN THIS SAVE: BUY IT IN THE CAMPAIGN";
+        }
         return "ENTER: FIT OUT THE " + short_name(tree[static_cast<std::size_t>(h.step)]);
     case HangarKind::Secret:
         return "ENTER: PRACTISE IN THE F-22A";
@@ -307,7 +310,7 @@ using StatLines = std::vector<StatLine>;
     case HangarKind::Reset: // Rules
         return "ENTER: SET UP THE RANGE";
     case HangarKind::Quit:
-        return "BACK TO THE TITLE SCREEN";
+        return "BACK TO THE SINGLEPLAYER MENU";
     }
     return "";
 }
@@ -393,7 +396,8 @@ void draw_hangar(SDL_Renderer* r, const Hangar& h, const NationProgress& n, Nati
     for (const int step : page_steps(tree, h.page)) {
         const SDL_FRect rc = row_rect(view_w, view_h, h, step);
         const PlaneId id = tree[static_cast<std::size_t>(step)];
-        const bool owned = h.training || n.planes[static_cast<std::size_t>(step)].owned;
+        // Training too has only the save's own planes (#310).
+        const bool owned = n.planes[static_cast<std::size_t>(step)].owned;
         // The plane whose stats show, marked.
         if (step == h.step && !h.showing_secret) {
             text(r, rc.x, rc.y + 3.0f, ">", kTitle);
@@ -402,8 +406,8 @@ void draw_hangar(SDL_Renderer* r, const Hangar& h, const NationProgress& n, Nati
         SDL_Color c = kText;
         std::string s;
         if (h.training) {
-            s = step == chosen && !h.secret_flying ? "CHOSEN" : "";
-            c = kGood;
+            s = !owned ? "NOT OWNED" : step == chosen && !h.secret_flying ? "CHOSEN" : "";
+            c = owned ? kGood : kDim;
         } else {
             s = status(plane_state(n, step, rules.price), plane_price(step, rules.price), c);
             if (owned && n.flying == step) {
@@ -454,7 +458,7 @@ void draw_hangar(SDL_Renderer* r, const Hangar& h, const NationProgress& n, Nati
               kTitle);
     }
     centred(r, view_w, o.y + kPanelH - 36.0f,
-            h.training ? training_hangar_hint(h) : hint(h, n, rules.price),
+            h.training ? training_hangar_hint(h, n) : hint(h, n, rules.price),
             h.confirm ? kWarn : kText);
     // An old save's upgrades came back as points (owner, 2026-12-07): said once, on the way in.
     if (!h.training && n.refunded > 0) {
@@ -560,7 +564,7 @@ namespace {
     case FitState::TooDear:
     case FitState::Locked:
         c = kDim;
-        return f.training ? "" : grouped(static_cast<float>(price), 1);
+        return f.training ? "NOT BOUGHT" : grouped(static_cast<float>(price), 1);
     }
     return "";
 }
@@ -587,7 +591,7 @@ namespace {
                           : "COSTS " + grouped(static_cast<float>(price), 1) + ": NEED " +
                                 grouped(static_cast<float>(price - points), 1) + " MORE POINTS";
     case FitState::Locked:
-        return f.training ? "ENTER: FIT, FREE"
+        return f.training ? "NOT BOUGHT IN THIS SAVE: BUY IT IN THE CAMPAIGN"
                           : "COSTS " + grouped(static_cast<float>(price), 1) +
                                 ": IT GOES ON THE ONE BEFORE IT";
     }
@@ -600,10 +604,15 @@ void draw_fitting(SDL_Renderer* r, const Fitting& f, const NationProgress& n, co
                   const Rules& rules, UnitSystem units, int view_w, int view_h) {
     const int points = n.points;
     const FitPart shown = fitting_part(f);
-    // A fit's state on the shown part: in training, fitted or free.
+    // A fit's state on the shown part: in training, fitted, or free if bought in the save (#310).
     const auto state_of = [&](int step) {
         if (f.training) {
-            return fitted.at(shown) == step ? FitState::Fitted : FitState::Open;
+            const bool bought =
+                f.line_step >= 0 && f.line_step < kMaxLine &&
+                owns_fit(n.planes[static_cast<std::size_t>(f.line_step)], shown, step);
+            return fitted.at(shown) == step ? FitState::Fitted
+                   : bought                 ? FitState::Open
+                                            : FitState::Locked;
         }
         return fit_state(n, f.line_step, shown, step, price_of(f, step, rules));
     };
@@ -620,7 +629,7 @@ void draw_fitting(SDL_Renderer* r, const Fitting& f, const NationProgress& n, co
                      : "HANGAR: FITTING",
          kTitle);
     right(r, o.x + kPanelW - 8.0f, o.y + 8.0f,
-          f.training ? std::string("EVERYTHING FREE")
+          f.training ? std::string("YOUR OWN FITS, FREE")
                      : "POINTS " + grouped(static_cast<float>(points), 1),
           kTitle);
     // The plane's name and key figures, as fitted now.
@@ -796,6 +805,15 @@ void draw_summary(SDL_Renderer* r, const Summary& s, int view_w, float bottom) {
                       "");
     rows.emplace_back("BOMBERS THROUGH TO YOUR BASE: " + std::to_string(s.through), "");
     rows.emplace_back("FLAK GUNS DESTROYED: " + std::to_string(s.guns), "");
+    // The paint looks unlocked this run (#290): "ACE ACHIEVED -" over "<LOOK> UNLOCKED".
+    for (const std::string& u : s.unlocks) {
+        const std::size_t dash = u.find(" - ");
+        rows.emplace_back("", "");
+        rows.emplace_back(dash == std::string::npos ? u : u.substr(0, dash + 2), "");
+        if (dash != std::string::npos) {
+            rows.emplace_back(u.substr(dash + 3), "");
+        }
+    }
     rows.emplace_back("", "");
     if (!s.stood_down) { // what you'd earned since your last landing is gone
         rows.emplace_back("NOT HOME: LOST", number(s.payout.points));

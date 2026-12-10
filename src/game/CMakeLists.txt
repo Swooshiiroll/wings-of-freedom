@@ -5,6 +5,7 @@ add_executable(wof
   effects.cpp
   ground_view.cpp
   front_view.cpp
+  showcase_view.cpp
   game_dir.cpp
   hangar_view.cpp
   plane_sprites.cpp

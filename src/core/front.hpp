@@ -4,19 +4,27 @@
 
 namespace wof {
 
-// The screens before the plane screen (design/menus.md): the title, the save slots
-// (design/saves.md: their own model, core/slot_list.hpp) and the campaign's modes. Which row is lit
-// and what pressing it does. No SDL; the front end draws them.
+// The screens before the plane screen (design/menus.md, #310): the title, Save Selection
+// (design/saves.md: its own model, core/slot_list.hpp), the Singleplayer Menu inside the save
+// chosen, and the Campaign Menu (its modes). Which row is lit and what pressing it does. No SDL;
+// the front end draws them.
 
-enum class FrontPage : std::uint8_t { Title, Slots, Modes };
+enum class FrontPage : std::uint8_t { Title, Slots, Single, Modes };
 
 enum TitleRow : int {
-    kTitleCampaign,
-    kTitleMultiplayer, // in development: darkened, never lit
-    kTitleTraining,
+    kTitleSingle,
+    kTitleMultiplayer, // Under Construction: greyed out, never lit (owner, 2026-12-09)
     kTitleOptions,
-    kTitleExit,
+    kTitleQuit,
     kTitleRows
+};
+enum SingleRow : int {
+    kSingleCampaign,
+    kSingleTraining,
+    kSingleHangar,
+    kSingleOptions,
+    kSingleQuit,
+    kSingleRows
 };
 enum ModeRow : int { kModeEscalation, kModeBack, kModeRows };
 
@@ -36,16 +44,22 @@ void front_point(Front& f, int row) noexcept;
 enum class FrontAction : std::uint8_t {
     None,
     Escalation, // to the campaign's plane screen
-    Slots,      // the save slots page opens: the front end reads the slots
-    Training,   // to the training plane screen
+    Slots,      // Save Selection opens: the front end reads the slots
+    Training,   // to training's plane screen, inside the save
+    Hangar,     // to the showcase of the save's planes and their paint (paint_unlocks.md)
     Options,
+    Title, // the Singleplayer Menu's Quit: back to the title, out of the save
     Exit,
 };
 // Enter or a click on the lit row.
 FrontAction front_select(Front& f) noexcept;
-// Esc: the modes go back to the save slots (Slots), the slots to the title; the title stays (only
-// Exit quits).
+// Esc: the Campaign Menu goes back to the Singleplayer Menu, that to Save Selection (Slots), Save
+// Selection to the title; the title stays (only Quit quits).
 FrontAction front_back(Front& f) noexcept;
+// The Singleplayer Menu, its first row lit: a save was chosen, or Main menu came back to it.
+[[nodiscard]] constexpr Front single_menu() noexcept {
+    return {FrontPage::Single, kSingleCampaign};
+}
 
 // Where a page's rows are in the view, in art pixels: centred, one under another.
 struct FrontLayout {

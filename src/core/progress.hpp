@@ -5,6 +5,7 @@
 #include <string>
 #include <string_view>
 
+#include "core/look.hpp"
 #include "core/planes.hpp"
 #include "core/upgrades.hpp"
 
@@ -53,9 +54,17 @@ struct PlaneProgress {
     // The fits owned on each part: bit s for step s (the factory's, step 0, is always owned).
     std::array<std::uint16_t, kFitParts> fits{};
     Outfit fitted{}; // the one on each part
+    // Its paint looks (design/paint_unlocks.md, #290): bit 1 << Look for each one unlocked (Plain
+    // is always), the one it wears, and the bests its goals are judged on, flown in it.
+    std::uint8_t looks = 0;
+    Look look = Look::Plain;
+    int best_kills = 0; // the most planes shot down in one sortie
+    int best_wave = 0;  // the highest wave cleared in one Escalation run
 
     friend constexpr bool operator==(const PlaneProgress&, const PlaneProgress&) = default;
 };
+// Whether a look is unlocked (Plain always is).
+[[nodiscard]] bool owns_look(const PlaneProgress& p, Look look) noexcept;
 [[nodiscard]] bool owns_fit(const PlaneProgress& p, FitPart part, int step) noexcept;
 
 // One nation's points and planes, by their step in its line. You always own the first fighter.
@@ -106,7 +115,7 @@ bool buy_plane(NationProgress& n, int step, const Prices& p) noexcept;
 // Buys if open, owned but not fitted; false (and nothing changes) otherwise.
 bool buy_fit(NationProgress& n, int step, FitPart part, int fit, int price) noexcept;
 
-// progress.txt: `key = value` lines (format 2, #267).
+// progress.txt: `key = value` lines (format 3: format 2's (#267) and the paint looks, #290).
 [[nodiscard]] std::string to_progress(const Progress& g);
 // Reads a progress text over `g`: what it doesn't mention keeps its value. Each unknown line or
 // bad value adds a line to `errors`. True if there were none. An old file's upgrades (format 1)

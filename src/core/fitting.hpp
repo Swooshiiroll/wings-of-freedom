@@ -93,8 +93,9 @@ enum class FitAction : std::uint8_t {
 // takes two presses, and is then owned, to fit with another press (the approved mock-up).
 FitAction fitting_select(Fitting& f, NationProgress& n, const Prices& prices,
                          const WeaponParams& w);
-// Training: any fit, free, at once.
-FitAction fitting_select_training(Fitting& f, Outfit& fitted);
+// Training: any fit, free, at once; inside a save (`bought`, #310) only one bought there.
+FitAction fitting_select_training(Fitting& f, Outfit& fitted,
+                                  const PlaneProgress* bought = nullptr);
 
 // A plane's figures as the screens show them (the stats beside the plane list, and while picking
 // a fit).

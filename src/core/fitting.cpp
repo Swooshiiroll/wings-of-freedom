@@ -303,7 +303,7 @@ FitAction fitting_select(Fitting& f, NationProgress& n, const Prices& prices,
     return FitAction::None;
 }
 
-FitAction fitting_select_training(Fitting& f, Outfit& fitted) {
+FitAction fitting_select_training(Fitting& f, Outfit& fitted, const PlaneProgress* bought) {
     if (fitting_on_back(f)) {
         return FitAction::Back;
     }
@@ -313,8 +313,8 @@ FitAction fitting_select_training(Fitting& f, Outfit& fitted) {
     }
     const FitPart part = fitting_part(f);
     const int step = fitting_step(f);
-    if (fitted.at(part) == step) {
-        return FitAction::None;
+    if (fitted.at(part) == step || (bought != nullptr && !owns_fit(*bought, part, step))) {
+        return FitAction::None; // on already, or not bought in this save (#310)
     }
     fitted.set(part, step);
     return FitAction::Changed;
