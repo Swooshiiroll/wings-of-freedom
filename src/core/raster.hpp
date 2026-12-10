@@ -68,8 +68,8 @@ struct Sprite {
 // isn't that thin, a block is drawn by its faces alone. Paint keeps none: an insignia's plate
 // (Block::plate), and a coat of paint (Block::detail, under 0.1 u in a direction at the model's
 // own size), which lies flush on what it paints and would only show as a stray pixel at its
-// outline (the owner, 2026-12-09). Bombs keep none either (Drawn::skeletons, below), and
-// render_ortho draws none.
+// outline (the owner, 2026-12-09). A model drawn with Drawn::skeletons off (below) keeps none,
+// and render_ortho draws none.
 [[nodiscard]] bool centre_sliver(const Block& b) noexcept;
 
 inline constexpr std::uint32_t kOutline = 0xff1a1c14u;
@@ -134,8 +134,8 @@ struct Drawn {
     // The share of its own size it's drawn at (scaled_model's), so its thin parts and its coats of
     // paint are told at their own size at every size step.
     float scale = 1.0f;
-    // Whether thin blocks keep their skeletons: off for the bombs, which stay as approved (the
-    // owner, 2026-12-09, #300).
+    // Whether thin blocks keep their skeletons. Everything keeps them; the bombs, which had none
+    // while they were drawn bigger than real (#300), keep them too since #305.
     bool skeletons = true;
 };
 

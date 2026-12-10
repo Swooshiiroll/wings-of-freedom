@@ -293,8 +293,10 @@ forgiving|strict|auto` sets it for one run).
   a bomb lands about 245 u ahead.
 - **A bomb is drawn as a model**, not a rectangle (`bomb_effects.md`, owner 2026-12-02): one shape
   per nation (the US's fat olive AN-M style with a yellow nose band and box fins; Germany's slim
-  dark-grey SC style with ringed fins), about **8 px** long for a 100 lb bomb and scaling with the
-  cube root of the weight (`look.bomb_px`). Its nose follows its path as it's drawn, a shallower
+  dark-grey SC style with ringed fins), a little bigger than its real size against the planes,
+  **4.5 px** long for a 100 lb bomb (real, 3.5) and scaling with the cube root of the weight
+  (`look.bomb_px`), but never
+  shorter than `look.bomb_min_px` (#305). Its nose follows its path as it's drawn, a shallower
   fall than the real one. Its shadow is the small dark mark it was.
 - **Hold X to ripple** (owner, 2026-11-26). One bomb drops at once, then one every **0.3 s**
   until you let go or run out. Tapping faster than that doesn't drop two at once.
@@ -780,8 +782,9 @@ from the same sides and in the same count, taking one of the 6 places.
   (owner, 2026-12-09). Parts built as paint but thicker, such as the P-47D's .50s, keep theirs.
   Accepted: a sliver whose underside is a coat, such as the F6F-3's blunt wingtips, shows its top
   colour from below. Up to half size a thin wingtip can reach the cell's edge, and its outline
-  is clipped there. The bombs keep no skeletons at all, so they look as approved (owner,
-  2026-12-09); the wrecks keep theirs.
+  is clipped there. The wrecks keep theirs. The bombs kept none while they were drawn at twice
+  their real size; drawn near it (#305) they have them too, so the slim ones never vanish
+  (owner, 2026-12-09).
 - Lost wings and the tail are left off the model, so damage shows at every angle without
   drawing each one.
 - Shadows are the same shapes flattened onto the ground.

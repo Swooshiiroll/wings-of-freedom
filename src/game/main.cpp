@@ -1431,7 +1431,8 @@ void draw_scene(SDL_Renderer* r, const ViewXf& xf, const World& world, const Bod
     // The bombs: each nation's own model, its nose along its path (design/bomb_effects.md).
     for (const Bomb& m : world.bombs) {
         bomb_sprites.draw(r, m, bomber_nation(world, m.owner), xf,
-                          tuning.rules.weapon.blast_radius_u, tuning.look.bomb_px);
+                          tuning.rules.weapon.blast_radius_u, tuning.look.bomb_px,
+                          tuning.look.bomb_min_px);
     }
     // Tracers: a short streak behind each one, along its flight.
     SDL_SetRenderDrawColor(r, 255, 238, 150, 255);

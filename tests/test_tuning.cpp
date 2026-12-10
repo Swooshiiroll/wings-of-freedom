@@ -5,6 +5,8 @@
 
 #include <doctest/doctest.h>
 
+#include "core/bomb_model.hpp"
+
 using namespace wof;
 
 TEST_CASE("The tuning file round-trips every value exactly") {
@@ -88,7 +90,7 @@ TEST_CASE("An old tuning file's stand-in keys are reported, and the rest still l
 
 TEST_CASE("The file says its format; files from before real planes are format 1") {
     const std::string text = to_tuning(Tuning{});
-    CHECK(text.find("format = 41\n") != std::string::npos);
+    CHECK(text.find("format = 42\n") != std::string::npos);
     // Crash sites C (#239): the death screen's wait.
     CHECK(text.find("look.death_wait_s = 1.5\n") != std::string::npos);
     // Crash sites B (#238): the wreck's fire, charring and smoke.
@@ -111,7 +113,8 @@ TEST_CASE("The file says its format; files from before real planes are format 1"
     CHECK(text.find("calibre.cannon57.damage = 23\n") != std::string::npos);
     CHECK(text.find("calibre.cannon30.life_s = 1\n") != std::string::npos);
     CHECK(text.find("price.step_growth = 1.3\n") != std::string::npos);
-    CHECK(text.find("look.bomb_px = 8\n") != std::string::npos);
+    CHECK(text.find("look.bomb_px = 4.5\n") != std::string::npos);
+    CHECK(text.find("look.bomb_min_px = 3\n") != std::string::npos);
     CHECK(text.find("look.crater_max = 60\n") != std::string::npos);
     CHECK(text.find("ai.avoid_s = 1.5\n") != std::string::npos);
     CHECK(text.find("ai.avoid_u = 60\n") != std::string::npos);
@@ -190,15 +193,27 @@ TEST_CASE("Each plane's own flight numbers aren't in the file: they come from it
     CHECK(text.find("look.zoom_height_u = 600\n") != std::string::npos);
 }
 
-TEST_CASE("A bomb's drawn size is tuned in look.bomb_px, kept within 3 to 24 pixels") {
+TEST_CASE("A bomb's drawn size is tuned in look.bomb_px (2 to 24 pixels), its floor in "
+          "look.bomb_min_px (1 to 12)") {
     Tuning t;
-    CHECK(t.look.bomb_px == doctest::Approx(8.0f));
+    CHECK(t.look.bomb_px == doctest::Approx(4.5f)); // a little over its real 3.5 (#305)
+    CHECK(t.look.bomb_min_px == doctest::Approx(3.0f));
+    // The same numbers --bomb-sheet draws with, so the sheet never drifts from the game.
+    CHECK(t.look.bomb_px == kBombLookPx);
+    CHECK(t.look.bomb_min_px == kBombMinPx);
     std::string errors;
     CHECK(from_tuning("look.bomb_px = 12\n", t, errors));
     CHECK(t.look.bomb_px == doctest::Approx(12.0f));
+    CHECK(from_tuning("look.bomb_px = 2\nlook.bomb_min_px = 5\n", t, errors));
+    CHECK(t.look.bomb_px == doctest::Approx(2.0f));
+    CHECK(t.look.bomb_min_px == doctest::Approx(5.0f));
     errors.clear();
     CHECK_FALSE(from_tuning("look.bomb_px = 100\n", t, errors));
     CHECK(t.look.bomb_px <= 24.0f);
+    CHECK_FALSE(errors.empty());
+    errors.clear();
+    CHECK_FALSE(from_tuning("look.bomb_min_px = 0.5\n", t, errors));
+    CHECK(t.look.bomb_min_px >= 1.0f);
     CHECK_FALSE(errors.empty());
 }
 
