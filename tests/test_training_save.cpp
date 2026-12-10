@@ -1,6 +1,7 @@
 // Training inside a save (#310) and the paint looks carried through a flight (#290): only the
 // save's own planes and bought fits in training; a look kept at take-off and on the wreck.
 #include <cstddef>
+#include <cstdint>
 
 #include <doctest/doctest.h>
 
@@ -99,4 +100,24 @@ TEST_CASE("A crash site keeps the plane's paint look for its wreck (#290)") {
     after.z = 0.0f;
     after.outcome = Outcome::Crashed;
     CHECK(crash_site(before, after, 10, kWreckSteepDeg, kWreckShallowDeg).paint == Look::Ace);
+}
+
+TEST_CASE("Reset progress keeps the paint looks earned and the bests (owner, #290)") {
+    NationProgress n{Nation::US};
+    n.points = 500;
+    n.planes[1].owned = true;
+    n.planes[1].looks = static_cast<std::uint8_t>(1u << static_cast<unsigned>(Look::Ace));
+    n.planes[1].look = Look::Ace;
+    n.planes[1].best_kills = 8;
+    n.planes[1].best_wave = 3;
+    Hangar h = open_hangar(n);
+    hangar_point(h, kHangarReset);
+    CHECK(hangar_select(h, n, Prices{}) == HangarAction::None);    // asks first
+    CHECK(hangar_select(h, n, Prices{}) == HangarAction::Changed); // and resets
+    CHECK(n.points == 0);
+    CHECK_FALSE(n.planes[1].owned); // the plane must be bought again
+    CHECK(owns_look(n.planes[1], Look::Ace));
+    CHECK(n.planes[1].look == Look::Ace);
+    CHECK(n.planes[1].best_kills == 8);
+    CHECK(n.planes[1].best_wave == 3);
 }

@@ -67,7 +67,8 @@ chosen (the fitting screen has no Paint part).
 ## Training (#310)
 
 Training sits inside a save. It offers only the planes you own there, their bought fits and their
-unlocked looks. What you choose in Training doesn't change the save, and it earns, loses and
+unlocked looks. The secret F-22, once unlocked by its code, can still be practised there
+(owner, 2026-12-10). What you choose in Training doesn't change the save, and it earns, loses and
 unlocks nothing.
 
 ## Saved
@@ -78,7 +79,9 @@ Per plane, in the save slot (`saves.md`; `progress.txt` format 3):
 - `<plane>.best_kills`: the best kills in one sortie;
 - `<plane>.best_wave`: the best wave cleared.
 
-A new save, and a save from before format 3, has only Plain.
+A new save, and a save from before format 3, has only Plain. **Reset progress** keeps a nation's
+looks and bests: they're achievements (owner, 2026-12-10); its planes must be bought again to wear
+them.
 
 ## Later
 

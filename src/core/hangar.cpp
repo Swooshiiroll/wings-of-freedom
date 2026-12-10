@@ -246,7 +246,16 @@ HangarAction hangar_select(Hangar& h, NationProgress& n, const Prices& p) {
         return HangarAction::Fly;
     case HangarKind::Reset:
         if (confirmed()) {
+            // The paint looks earned and the bests are achievements: they survive a reset (owner,
+            // 2026-12-10, #290); a plane must be bought again to wear them.
+            const NationProgress old = n;
             n = NationProgress{n.nation};
+            for (std::size_t i = 0; i < n.planes.size(); ++i) {
+                n.planes[i].looks = old.planes[i].looks;
+                n.planes[i].look = old.planes[i].look;
+                n.planes[i].best_kills = old.planes[i].best_kills;
+                n.planes[i].best_wave = old.planes[i].best_wave;
+            }
             const Hangar was = h;
             h = hangar_on(was.line, 0);
             h.row = kHangarReset;
