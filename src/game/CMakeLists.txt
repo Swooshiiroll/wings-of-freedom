@@ -11,6 +11,7 @@ add_executable(wof
   plane_sprites.cpp
   main.cpp
   menu_view.cpp
+  pad_view.cpp
   slots_view.cpp
   ui_draw.cpp)
 set_target_properties(wof PROPERTIES OUTPUT_NAME "WingsOfFreedom")

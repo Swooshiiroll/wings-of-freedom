@@ -105,6 +105,7 @@
 #include "core/camera.hpp"
 #include "core/cockpit_damage.hpp"
 #include "core/controls.hpp"
+#include "core/pad_icons.hpp"
 #include "core/crash_sheet.hpp"
 #include "core/damage.hpp"
 #include "core/dashboard.hpp"
@@ -150,6 +151,7 @@
 #include "game/ground_view.hpp"
 #include "game/hangar_view.hpp"
 #include "game/menu_view.hpp"
+#include "game/pad_view.hpp"
 #include "game/plane_sprites.hpp"
 #include "game/slots_view.hpp"
 
@@ -190,6 +192,8 @@ struct Options {
     bool sos = false;                 // --sos: call it at the start
     bool hold_fire = false;           // --shot: hold the guns
     bool hold_bomb = false;           // --shot: hold the bomb release
+    PadFamily mock_family = PadFamily::Xbox; // --pad
+    std::string mock;                        // --mock
     std::string hold_name;            // --hold: the strip's held button
     float hold_share = 0.0f;
     bool has_auto_target = false; // --auto-target off|slight|hard
@@ -470,6 +474,11 @@ int parse_options(int argc, char** argv, Options& out) {
             }
             out.hold_name = value.substr(0, eq);
             out.hold_share = std::strtof(value.c_str() + eq + 1, nullptr);
+        } else if (std::strcmp(argv[i], "--pad") == 0 && has_value) {
+            out.mock_family = std::strcmp(argv[++i], "ps") == 0 ? PadFamily::PlayStation
+                                                                : PadFamily::Xbox;
+        } else if (std::strcmp(argv[i], "--mock") == 0 && has_value) {
+            out.mock = argv[++i];
         } else if (std::strcmp(argv[i], "--fire") == 0) {
             out.hold_fire = true;
         } else if (std::strcmp(argv[i], "--bomb") == 0) {
@@ -3780,6 +3789,20 @@ int main(int argc, char** argv) {
             gauges.message = message.text;
             gauges.tone = message.tone;
             gauges.hold = message.hold;
+            gauges.pad_family = opts.mock_family;
+            if (opts.mock == "wave") {
+                gauges.message =
+                    std::string("PRESS ") + pad_token(PadButton::LeftStick) + " FOR THE NEXT WAVE";
+                gauges.tone = Tone::Notice;
+            } else if (opts.mock == "fire") {
+                gauges.message = std::string("ENGINE FIRE! HOLD ") +
+                                 pad_token(PadButton::LeftTrigger) + ": EXTINGUISHER (1)";
+                gauges.tone = Tone::Warning;
+            } else if (opts.mock == "sos") {
+                gauges.message = std::string("HOLD ") + pad_token(PadButton::Y) + " SOS";
+                gauges.tone = Tone::Warning;
+                gauges.hold = 0.6f;
+            }
             // The needles' wag (design/dashboard.md), before the damage, which holds stuck ones
             // still.
             wag.update(gauges, tuning.look.wag);
@@ -3880,6 +3903,41 @@ int main(int argc, char** argv) {
             }
             game::draw_menu(renderer, menu, settings, tuning.rules.weapon, fit.w, fit.h);
             draw_fit(fit.w, fit.h); // the shop at base, or training's upgrades (#262)
+            if (opts.mock == "buttons") {
+                game::draw_button_sheet(renderer, fit.w, fit.h);
+            } else if (opts.mock == "offer") {
+                game::draw_pad_offer(renderer, opts.mock_family,
+                                     opts.mock_family == PadFamily::Xbox ? "Xbox Wireless Controller"
+                                                                         : "DualSense Wireless",
+                                     fit.w, fit.h);
+            } else if (opts.mock == "page") {
+                game::ControllerPage page;
+                page.family = opts.mock_family;
+                page.rows = {{"Pad", opts.mock_family == PadFamily::Xbox ? "Xbox" : "DualSense", -1},
+                             {"Invert dive/climb", "Off", -1},
+                             {"Dead zone", "Medium", -1},
+                             {"Stick response", "Curved", -1}};
+                const std::pair<const char*, PadButton> shown[] = {
+                    {"Guns", PadButton::RightShoulder},
+                    {"Cannons", PadButton::RightTrigger},
+                    {"Heavy weapon", PadButton::X},
+                    {"Switch heavy", PadButton::A},
+                    {"Maneuver", PadButton::LeftShoulder},
+                    {"Next/closest target", PadButton::B},
+                    {"Zoom in", PadButton::DpadUp},
+                    {"Zoom out", PadButton::DpadDown},
+                    {"Aim forgiveness", PadButton::DpadLeft},
+                    {"Auto-target/aid", PadButton::DpadRight},
+                    {"Extinguisher", PadButton::LeftTrigger},
+                    {"SOS", PadButton::Y},
+                    {"Next wave", PadButton::LeftStick},
+                    {"Radar range", PadButton::RightStick}};
+                for (const auto& [name, button] : shown) {
+                    page.rows.push_back({name, "", static_cast<int>(button)});
+                }
+                page.lit = 5;
+                game::draw_controller_page(renderer, page, fit.w, fit.h);
+            }
             if (shot_mode && (world.tick >= opts.ticks || plane.outcome != Outcome::Flying)) {
                 if (!save_shot()) {
                     exit_code = 1;

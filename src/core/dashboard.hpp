@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "core/pad_family.hpp"
 #include "core/body.hpp"
 #include "core/colour.hpp"
 #include "core/damage.hpp"
@@ -142,6 +143,7 @@ struct PanelState {
     std::string message;
     Tone tone = Tone::Status;
     float hold = -1.0f; // a button held: how full its bar is, 0..1 (-1: none)
+    PadFamily pad_family = PadFamily::Xbox; // whose buttons the strip draws
     // What's left of each part (by Part), 1 whole to 0 gone.
     std::array<float, kParts> health{1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
     ModelId model = ModelId::P26;
