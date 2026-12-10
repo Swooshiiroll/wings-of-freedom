@@ -8,28 +8,27 @@
 
 using namespace wof;
 
-TEST_CASE("The title's choices; the darkened multiplayer is never lit or chosen") {
+TEST_CASE("The title: Singleplayer, a greyed-out Multiplayer, Options and Quit (#310)") {
     Front f;
     CHECK(front_rows(f.page) == kTitleRows);
+    CHECK(kTitleRows == 4);
     CHECK_FALSE(front_enabled(f.page, kTitleMultiplayer));
     front_move(f, 1);
-    CHECK(f.row == kTitleTraining); // past multiplayer
+    CHECK(f.row == kTitleOptions); // past multiplayer
     front_move(f, -1);
-    CHECK(f.row == kTitleCampaign);
-    front_move(f, -1); // round to Exit
-    CHECK(f.row == kTitleExit);
+    CHECK(f.row == kTitleSingle);
+    front_move(f, -1); // round to Quit
+    CHECK(f.row == kTitleQuit);
     CHECK(front_select(f) == FrontAction::Exit);
     front_point(f, kTitleMultiplayer);
-    CHECK(f.row == kTitleExit);
+    CHECK(f.row == kTitleQuit);
     front_point(f, kTitleOptions);
     CHECK(front_select(f) == FrontAction::Options);
-    front_point(f, kTitleTraining);
-    CHECK(front_select(f) == FrontAction::Training);
     CHECK(front_back(f) == FrontAction::None); // Esc does nothing on the title
     CHECK(f.page == FrontPage::Title);
 }
 
-TEST_CASE("Campaign opens the save slots; their Esc goes back to the title (design/saves.md)") {
+TEST_CASE("Singleplayer opens Save Selection; its Esc goes back to the title (design/saves.md)") {
     Front f;
     CHECK(front_select(f) == FrontAction::Slots);
     CHECK(f.page == FrontPage::Slots);
@@ -37,22 +36,52 @@ TEST_CASE("Campaign opens the save slots; their Esc goes back to the title (desi
     front_move(f, 1);               // and nothing moves here
     CHECK(front_back(f) == FrontAction::None);
     CHECK(f.page == FrontPage::Title);
-    CHECK(f.row == kTitleCampaign);
+    CHECK(f.row == kTitleSingle);
 }
 
-TEST_CASE("The campaign's modes: Escalation flies; Back and Esc return to the slots") {
-    Front f{FrontPage::Modes, kModeEscalation}; // a slot was chosen
-    CHECK(front_select(f) == FrontAction::Escalation);
-    front_move(f, 1);
-    CHECK(front_select(f) == FrontAction::Slots);
-    CHECK(f.page == FrontPage::Slots);
-    f = {FrontPage::Modes, kModeEscalation};
+TEST_CASE("The Singleplayer Menu: Campaign, Training, Hangar, Options and Quit (#310)") {
+    Front f = single_menu(); // a save was chosen
+    CHECK(f.page == FrontPage::Single);
+    CHECK(front_rows(f.page) == kSingleRows);
+    for (int row = 0; row < kSingleRows; ++row) {
+        CHECK(front_enabled(f.page, row));
+    }
+    front_point(f, kSingleTraining);
+    CHECK(front_select(f) == FrontAction::Training);
+    front_point(f, kSingleHangar);
+    CHECK(front_select(f) == FrontAction::Hangar);
+    front_point(f, kSingleOptions);
+    CHECK(front_select(f) == FrontAction::Options);
+    CHECK(f.page == FrontPage::Single);
+    // Campaign opens the Campaign Menu.
+    front_point(f, kSingleCampaign);
+    CHECK(front_select(f) == FrontAction::None);
+    CHECK(f.page == FrontPage::Modes);
+    // Quit goes to the title, out of the save.
+    f = single_menu();
+    front_point(f, kSingleQuit);
+    CHECK(front_select(f) == FrontAction::Title);
+    CHECK(f.page == FrontPage::Title);
+    CHECK(f.row == kTitleSingle);
+    // Esc goes back to Save Selection.
+    f = single_menu();
     CHECK(front_back(f) == FrontAction::Slots);
     CHECK(f.page == FrontPage::Slots);
 }
 
+TEST_CASE("The Campaign Menu: Escalation flies; Back and Esc return to the Singleplayer Menu") {
+    Front f{FrontPage::Modes, kModeEscalation};
+    CHECK(front_select(f) == FrontAction::Escalation);
+    front_move(f, 1);
+    CHECK(front_select(f) == FrontAction::None);
+    CHECK(f.page == FrontPage::Single);
+    f = {FrontPage::Modes, kModeEscalation};
+    CHECK(front_back(f) == FrontAction::None);
+    CHECK(f.page == FrontPage::Single);
+}
+
 TEST_CASE("The front rows sit inside the view where the mouse finds them") {
-    for (const FrontPage page : {FrontPage::Title, FrontPage::Modes}) {
+    for (const FrontPage page : {FrontPage::Title, FrontPage::Single, FrontPage::Modes}) {
         const FrontLayout l = front_layout(page, 480, 270);
         for (int row = 0; row < front_rows(page); ++row) {
             const float y = l.y + (static_cast<float>(row) + 0.5f) * l.row_h;

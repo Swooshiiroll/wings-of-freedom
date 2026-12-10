@@ -2254,9 +2254,9 @@ CrashWreck crash_wreck(PlaneId id, float angle_deg, float heading_deg, std::uint
 }
 
 CrashWreck crash_wreck(PlaneId id, WreckLook look, float angle_deg, float heading_deg,
-                       std::uint32_t parts, std::uint32_t seed) {
+                       std::uint32_t parts, std::uint32_t seed, Look paint) {
     const PlaneType& t = plane_type(id);
-    const std::vector<Block> model = airframe_model(t.model);
+    const std::vector<Block> model = airframe_model(t.model, paint);
     const int blades = propeller_blades(id);
     CrashWreck c;
     c.wreck = crumple(model, look, parts, seed, t.jet, blades);

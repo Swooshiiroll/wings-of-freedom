@@ -38,6 +38,8 @@ add_library(wof_core STATIC
   planes.cpp
   radar.cpp
   progress.cpp
+  unlocks.cpp
+  showcase.cpp
   raster.cpp
   releases.cpp
   score.cpp

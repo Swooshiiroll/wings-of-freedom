@@ -5,8 +5,10 @@ Somewhere to get the feel of the planes, the controls and combat without a missi
 
 ## Getting in
 
-**Training** on the title screen (owner, 2026-11-29) opens the plane screen with everything free
-(`menus.md`): pick a plane and its upgrades, set up the range with **Rules** (**Training Options**:
+**Training** in the Singleplayer Menu (owner, 2026-11-29; inside a save since 2026-12-09, #310)
+opens the plane screen with the save's own planes and their bought fits, free to choose among
+(`menus.md`); nothing chosen there changes the save, and it unlocks no paint looks
+(`paint_unlocks.md`). Pick a plane and its fits, set up the range with **Rules** (**Training Options**:
 the enemy and range settings) if you like, and **Fly** (owner, 2026-12-03, #234: Fly no longer
 stops at Training Options first). In training, the pause menu has **Training Options** (everything,
 the plane and upgrades included) and **Leave training** (back to the plane screen).

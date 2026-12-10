@@ -105,7 +105,8 @@ inline constexpr float kStillUps = 1.0f;
 
 struct CrashSite {
     PlaneId plane = PlaneId::P26A;
-    float x = 0.0f; // the wreck's origin on the ground, u east and north
+    Look paint = Look::Plain; // the plane's paint look: its wreck keeps it (#290)
+    float x = 0.0f;           // the wreck's origin on the ground, u east and north
     float y = 0.0f;
     float heading_deg = 0.0f;        // the way it came in; its drag path runs back from the wreck
     float angle_deg = 0.0f;          // how steeply it came down (crash_angle_deg)

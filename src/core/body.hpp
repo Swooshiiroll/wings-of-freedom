@@ -3,6 +3,8 @@
 #include <array>
 #include <cstdint>
 
+#include "core/look.hpp"
+
 namespace wof {
 
 // How a plane's flight ended, or that it hasn't.
@@ -144,9 +146,10 @@ struct Loadout {
 
 // One plane's state. x east, y north, z height, in u; angles in degrees.
 struct Body {
-    std::uint8_t type = 0; // which plane it is: core/planes.hpp's PlaneId
-    std::int8_t fit = -1;  // its upgrades: Rules::fitted[fit], or the stock plane
-    bool enemy = false;    // an enemy's plane: weaker engines (Rules::enemy_planes)
+    std::uint8_t type = 0;   // which plane it is: core/planes.hpp's PlaneId
+    Look look = Look::Plain; // its paint (core/look.hpp, #290): a player's fitted look, else Plain
+    std::int8_t fit = -1;    // its upgrades: Rules::fitted[fit], or the stock plane
+    bool enemy = false;      // an enemy's plane: weaker engines (Rules::enemy_planes)
     float x = 0.0f;
     float y = 0.0f;
     float z = 0.0f;

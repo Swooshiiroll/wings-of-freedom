@@ -191,7 +191,7 @@ TEST_CASE("An old progress file reads, its upgrades refunded as points (#267)") 
     uk.planes[4].fitted = outfit_with(FitPart::Engine, 3);
     uk.flying = 4;
     const std::string kept = to_progress(g);
-    CHECK(kept.find("format = 2\n") != std::string::npos);
+    CHECK(kept.find("format = 3\n") != std::string::npos);
     CHECK(kept.find("uk.flying = spitfire1") != std::string::npos);
     CHECK(kept.find("spitfire1.engine = 1 3\n") != std::string::npos);
     CHECK(kept.find("spitfire1.fitted = engine=3\n") != std::string::npos);

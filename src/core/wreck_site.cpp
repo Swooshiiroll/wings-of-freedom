@@ -162,6 +162,7 @@ CrashSite crash_site(const Body& before, const Body& after, std::int64_t tick, f
                      float shallow_deg) noexcept {
     CrashSite s;
     s.plane = static_cast<PlaneId>(after.type);
+    s.paint = after.look;
     s.x = after.x;
     s.y = after.y;
     s.heading_deg = crash_heading_deg(before, after);
@@ -216,8 +217,8 @@ float WreckField::alpha(const CrashSite& s) noexcept {
 
 SitePictures site_pictures(const CrashSite& site) {
     SitePictures out;
-    const CrashWreck crash =
-        crash_wreck(site.plane, site.look, site.angle_deg, site.heading_deg, site.parts, site.seed);
+    const CrashWreck crash = crash_wreck(site.plane, site.look, site.angle_deg, site.heading_deg,
+                                         site.parts, site.seed, site.paint);
     out.patch = wreck_patch(crash.wreck, site.heading_deg, plane_length_u(site.plane));
     const Picture patch = wreck_patch_picture(out.patch.radius_u, site.seed);
     const FurrowPicture furrow = drag_path_picture(crash.path, site.seed);

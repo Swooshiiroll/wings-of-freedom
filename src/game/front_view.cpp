@@ -35,20 +35,27 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
 
 } // namespace
 
-void draw_front(SDL_Renderer* r, const Front& f, int view_w, int view_h, const char* version) {
+void draw_front(SDL_Renderer* r, const Front& f, int view_w, int view_h, const char* version,
+                const char* save) {
     SDL_SetRenderDrawColor(r, 22, 30, 40, 255);
     SDL_RenderClear(r);
     SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
     const FrontLayout l = front_layout(f.page, view_w, view_h);
     const bool title = f.page == FrontPage::Title;
+    const bool single = f.page == FrontPage::Single;
     if (title) {
         centred(r, view_w, l.y - 52.0f, "WINGS OF FREEDOM", kTitle, 2.0f);
     } else {
-        centred(r, view_w, l.y - 36.0f, "CAMPAIGN", kTitle, 2.0f);
+        centred(r, view_w, l.y - 36.0f, single ? "SINGLEPLAYER" : "CAMPAIGN", kTitle, 2.0f);
+        if (save != nullptr && save[0] != '\0') {
+            centred(r, view_w, l.y - 18.0f, save, kDim); // the save you're in
+        }
     }
 
     constexpr std::array<const char*, kTitleRows> kTitleLabels = {
-        "Campaign", "Multiplayer (in-development)", "Training", "Options", "Exit"};
+        "Singleplayer", "Multiplayer (Under Construction)", "Options", "Quit"};
+    constexpr std::array<const char*, kSingleRows> kSingleLabels = {"Campaign", "Training",
+                                                                    "Hangar", "Options", "Quit"};
     constexpr std::array<const char*, kModeRows> kModeLabels = {"Escalation", "Back"};
     for (int i = 0; i < front_rows(f.page); ++i) {
         const float y = l.y + static_cast<float>(i) * l.row_h;
@@ -59,9 +66,13 @@ void draw_front(SDL_Renderer* r, const Front& f, int view_w, int view_h, const c
         }
         const auto k = static_cast<std::size_t>(i);
         const SDL_Color c = !front_enabled(f.page, i) ? kOff : i == f.row ? kTitle : kText;
-        centred(r, view_w, y + 3.0f, title ? kTitleLabels[k] : kModeLabels[k], c);
+        centred(r, view_w, y + 3.0f,
+                title    ? kTitleLabels[k]
+                : single ? kSingleLabels[k]
+                         : kModeLabels[k],
+                c);
     }
-    if (!title) {
+    if (f.page == FrontPage::Modes) {
         const float below = l.y + static_cast<float>(front_rows(f.page)) * l.row_h + 12.0f;
         centred(r, view_w, below,
                 f.row == kModeEscalation ? "Waves that keep growing. Get home to bank." : "", kDim);

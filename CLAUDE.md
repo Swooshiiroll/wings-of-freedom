@@ -142,8 +142,8 @@ coordinates, integer-only ground), `src/game/CLAUDE.md` (pixel-perfect drawing, 
   land you first, shop with the fitting screen open; end ends the run), `--runway S` closes the runway and `--sos` calls the SOS; `--menu hangar`
   (with `--points N` or `--unlock-all`) shows the hangar (`--raptor` with the secret plane
   unlocked), `--menu fitting` its fitting screen (`--menu fits` with the cursor on the engine's next
-  fit; with `--plane ID` that plane, owned and flown, `--fits` bought and fitted), `--menu title|slots|modes|training-hangar`
-  those screens (`slots` a sample slot list; `--game-dir DIR` keeps a run's save slots and
+  fit; with `--plane ID` that plane, owned and flown, `--fits` bought and fitted), `--menu title|slots|single|modes|training-hangar`
+  those screens (`slots` a sample slot list, `single` the Singleplayer Menu; `--menu showcase` the Hangar on your plane, `showcase-looks` with its looks open; `--look plain|ace|tour` paints your plane in a shot or sheet, #290; `--game-dir DIR` keeps a run's save slots and
   `settings.txt` in DIR). `--training` flies the practice range
   (`--range fighters=3,flak=mg` sets it up; `--menu training|upgrades` shows its setup, upgrades with the fitting screen open). Shots
   use the default settings, not `settings.txt`. `--units nation|imperial|metric`

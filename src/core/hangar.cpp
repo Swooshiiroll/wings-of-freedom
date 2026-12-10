@@ -108,13 +108,18 @@ Hangar open_hangar(const NationProgress& n) noexcept {
     return hangar_on(fighter_line(n.nation), n.flying);
 }
 
-Hangar open_training_hangar(Nation nation, const RangeSetup& s) noexcept {
+Hangar open_training_hangar(Nation nation, const RangeSetup& s,
+                            const NationProgress* own) noexcept {
     const FighterLine line = fighter_line(nation);
     int step = 0;
     for (std::size_t i = 0; i < line.size(); ++i) {
         if (static_cast<int>(line[i]) == s.plane) {
             step = static_cast<int>(i);
         }
+    }
+    // Inside a save only its own planes: one it doesn't own gives way to the one it flies.
+    if (own != nullptr && !own->planes[static_cast<std::size_t>(step)].owned) {
+        step = own->planes[static_cast<std::size_t>(own->flying)].owned ? own->flying : 0;
     }
     Hangar h = hangar_on(line, step);
     h.training = true;
@@ -266,8 +271,8 @@ HangarAction hangar_right(Hangar& h, NationProgress& n, const Prices& p) {
     return hangar_side(h, 1);
 }
 
-HangarAction hangar_right_training(Hangar& h, RangeSetup& s) {
-    return hangar_row(h.row).kind == HangarKind::Plane ? hangar_select_training(h, s)
+HangarAction hangar_right_training(Hangar& h, RangeSetup& s, const NationProgress* own) {
+    return hangar_row(h.row).kind == HangarKind::Plane ? hangar_select_training(h, s, own)
                                                        : hangar_side(h, 1);
 }
 
@@ -279,7 +284,7 @@ void hangar_back_to_plane(Hangar& h) {
     hangar_point(h, h.step);
 }
 
-HangarAction hangar_select_training(Hangar& h, RangeSetup& s) {
+HangarAction hangar_select_training(Hangar& h, RangeSetup& s, const NationProgress* own) {
     const HangarRow row = hangar_row(h.row);
     switch (row.kind) {
     case HangarKind::Nation:
@@ -288,6 +293,9 @@ HangarAction hangar_select_training(Hangar& h, RangeSetup& s) {
         hangar_page(h, next_page(h, 1));
         return HangarAction::None;
     case HangarKind::Plane:
+        if (own != nullptr && !own->planes[static_cast<std::size_t>(row.index)].owned) {
+            return HangarAction::None; // not yours in this save (#310)
+        }
         h.step = row.index;
         s.plane = static_cast<int>(h.line[static_cast<std::size_t>(row.index)]);
         h.secret_flying = false;
