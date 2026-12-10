@@ -5,6 +5,8 @@
 
 #include <doctest/doctest.h>
 
+#include "core/bomb_model.hpp"
+
 using namespace wof;
 
 TEST_CASE("The tuning file round-trips every value exactly") {
@@ -194,6 +196,9 @@ TEST_CASE("A bomb's drawn size is tuned in look.bomb_px (2 to 24 pixels), its fl
     Tuning t;
     CHECK(t.look.bomb_px == doctest::Approx(4.5f)); // a little over its real 3.5 (#305)
     CHECK(t.look.bomb_min_px == doctest::Approx(3.0f));
+    // The same numbers --bomb-sheet draws with, so the sheet never drifts from the game.
+    CHECK(t.look.bomb_px == kBombLookPx);
+    CHECK(t.look.bomb_min_px == kBombMinPx);
     std::string errors;
     CHECK(from_tuning("look.bomb_px = 12\n", t, errors));
     CHECK(t.look.bomb_px == doctest::Approx(12.0f));

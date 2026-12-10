@@ -527,9 +527,9 @@ TEST_CASE("Above full size nothing fattens: a block a pixel or more across as dr
     CHECK(with.block == without.block);
 }
 
-TEST_CASE("Drawn without skeletons (the bombs), a sub-pixel rod is drawn as before #300") {
+TEST_CASE("Drawn without skeletons, a sub-pixel rod is drawn as before #300") {
     // The barrel flying north covers no pixel centre: without its skeleton it draws nothing, as
-    // the bombs have always been drawn (the owner's decision of 2026-12-09).
+    // everything was drawn before #300 (the bombs until #305).
     const std::vector<Block> rod = barrel();
     const Drawn no_skeletons{.skeletons = false};
     CHECK(shown(render_model(rod, Pose{}, 48, 48, 24.0f, 24.0f, kAllParts, {}, {}, no_skeletons))

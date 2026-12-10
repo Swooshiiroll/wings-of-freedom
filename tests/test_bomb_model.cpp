@@ -174,21 +174,29 @@ TEST_CASE("No bomb is drawn shorter than look.bomb_min_px, at any size step (#30
     CHECK(bomb_px_at(100.0f, 8.0f, kBombMinPx, 1.0f) == doctest::Approx(8.0f));
 }
 
+namespace {
+// A bomb as BombSprites bakes it at a size step: its model at bomb_px_at's size, and the baker told
+// the share that really is (the floor can raise it above the step's).
+Sprite baked_bomb(Nation n, float lb, int step, const BombPoseKey& pose) {
+    const float scale = static_cast<float>(step) / static_cast<float>(kFullSizeStep);
+    const float px = bomb_px_at(lb, kBombLookPx, kBombMinPx, scale);
+    const auto model = bomb_model(n, lb, px);
+    const int cell = bomb_cell_px(model);
+    const float mid = static_cast<float>(cell) * 0.5f;
+    return render_model(model, bomb_pose_of(pose), cell, cell, mid, mid, kAllParts, {}, {},
+                        bomb_drawn(px / kBombLookPx));
+}
+} // namespace
+
 TEST_CASE("Every baked pose of every bomb at every size step shows on the screen (#305)") {
+    // The weights under the floor all bake the same model; heavier ones only grow.
     for (const Nation n : {Nation::US, Nation::Germany, Nation::UK}) {
         for (const float lb : {22.05f, 100.0f, 551.0f}) {
             for (int step = kMinSizeStep; step <= kMaxSizeStep; ++step) {
-                const float scale = static_cast<float>(step) / static_cast<float>(kFullSizeStep);
-                const auto model =
-                    bomb_model(n, lb, bomb_px_at(lb, kBombLookPx, kBombMinPx, scale));
-                const int cell = bomb_cell_px(model);
-                const float mid = static_cast<float>(cell) * 0.5f;
-                int fewest = cell * cell;
+                int fewest = 1 << 20;
                 for (int h = 0; h < kBombHeadings; ++h) {
-                    for (int p = 0; p < kBombPitches; p += 6) {
-                        const Sprite s =
-                            render_model(model, bomb_pose_of(BombPoseKey{h, p}), cell, cell, mid,
-                                         mid, kAllParts, {}, {}, bomb_drawn(scale));
+                    for (int p = 0; p < kBombPitches; ++p) {
+                        const Sprite s = baked_bomb(n, lb, step, BombPoseKey{h, p});
                         int shown = 0;
                         for (const std::uint32_t px : s.pixels) {
                             shown += (px >> 24u) != 0u ? 1 : 0;
@@ -202,6 +210,35 @@ TEST_CASE("Every baked pose of every bomb at every size step shows on the screen
                 CHECK(fewest >= 8); // with its outline: never a lone stray pixel
             }
         }
+    }
+}
+
+TEST_CASE("A bomb the floor holds up looks the same at every size step it's held at (#305)") {
+    // A 100 lb bomb is held at the floor's length below some step: there it's the same model, so
+    // it must bake the same sprite, its thin fins' lines included, and never lose them as it
+    // falls away from you.
+    for (const Nation n : {Nation::US, Nation::Germany, Nation::UK}) {
+        const float lb = 100.0f;
+        int held = 0;
+        for (int step = kMinSizeStep + 1; step <= kMaxSizeStep; ++step) {
+            const float scale = static_cast<float>(step) / static_cast<float>(kFullSizeStep);
+            if (kBombLookPx * scale >= kBombMinPx) {
+                break; // past the floor: drawn at its own size
+            }
+            ++held;
+            for (int h = 0; h < kBombHeadings; ++h) {
+                for (int p = 0; p < kBombPitches; p += 4) {
+                    const BombPoseKey pose{h, p};
+                    CAPTURE(static_cast<int>(n));
+                    CAPTURE(step);
+                    CAPTURE(h);
+                    CAPTURE(p);
+                    CHECK(baked_bomb(n, lb, step, pose).pixels ==
+                          baked_bomb(n, lb, kMinSizeStep, pose).pixels);
+                }
+            }
+        }
+        CHECK(held >= 2); // steps 3 and 4 at least are held up with step 2
     }
 }
 

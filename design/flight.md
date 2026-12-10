@@ -772,8 +772,8 @@ from the same sides and in the same count, taking one of the 6 places.
   (owner, 2026-12-09). Parts built as paint but thicker, such as the P-47D's .50s, keep theirs.
   Accepted: a sliver whose underside is a coat, such as the F6F-3's blunt wingtips, shows its top
   colour from below. Up to half size a thin wingtip can reach the cell's edge, and its outline
-  is clipped there. The wrecks keep theirs. The bombs kept none while they were drawn bigger
-  than real; at their real size (#305) they have them too, so the slim ones never vanish
+  is clipped there. The wrecks keep theirs. The bombs kept none while they were drawn at twice
+  their real size; drawn near it (#305) they have them too, so the slim ones never vanish
   (owner, 2026-12-09).
 - Lost wings and the tail are left off the model, so damage shows at every angle without
   drawing each one.

@@ -39,9 +39,10 @@ inline constexpr float kBombMinPx = 3.0f;
 [[nodiscard]] std::vector<Block> bomb_model(Nation nation, float weight_lb,
                                             float px_100lb = kBombRealPx);
 
-// How the baker draws a bomb (core/raster's Drawn) at `scale` of its full size step: with the thin
-// blocks' skeletons, so a real-size bomb under a pixel across never vanishes at any angle (owner,
-// 2026-12-09, #305; in #300, when bombs were drawn bigger, they had none).
+// How the baker draws a bomb (core/raster's Drawn) at `scale` of its full size (bomb_px_at's px
+// over look.bomb_px, which the floor can raise above the step's share): with the thin blocks'
+// skeletons, so a bomb under a pixel across never vanishes at any angle (owner, 2026-12-09, #305;
+// in #300, when bombs were drawn bigger, they had none).
 [[nodiscard]] constexpr Drawn bomb_drawn(float scale = 1.0f) noexcept {
     return Drawn{.scale = scale, .skeletons = true};
 }

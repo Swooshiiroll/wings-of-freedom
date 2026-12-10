@@ -630,7 +630,7 @@ Sprite render(const std::vector<Block>& model, const Pose& pose, int w, int h, f
             fill(pr[c0], pr[c2], pr[c3], m[c0], m[c2], m[c3], worn, on_it, colour, id, s, depth);
         }
         // An insignia's plate is paint, never shape: it keeps no skeleton. Nor does anything of a
-        // model drawn without them (a bomb).
+        // model drawn without them (Drawn::skeletons off).
         if (drawn.skeletons && !blk.plate) {
             if (!flat && most < -1.0f) {
                 facing = shaded(blk.colour, kAmbient); // no face to take it from (a flat block)

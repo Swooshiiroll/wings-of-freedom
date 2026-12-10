@@ -55,14 +55,15 @@ void BombSprites::draw(SDL_Renderer* r, const Bomb& b, Nation nation, const View
             clear();
         }
         const float scale = static_cast<float>(step) / static_cast<float>(kFullSizeStep);
-        // Its real size at this step, but never too small to see (#305).
+        // Its size at this step, but never too small to see (#305). The baker is told the share it
+        // really has, which the floor can raise above the step's.
         const auto lb = static_cast<float>(weight);
-        const std::vector<Block> model =
-            bomb_model(nation, lb, bomb_px_at(lb, px_100lb, min_px, scale));
+        const float px = bomb_px_at(lb, px_100lb, min_px, scale);
+        const std::vector<Block> model = bomb_model(nation, lb, px);
         const int cell = bomb_cell_px(model);
         const float mid = static_cast<float>(cell) * 0.5f;
         const Sprite s = render_model(model, bomb_pose_of(pose), cell, cell, mid, mid, kAllParts,
-                                      {}, {}, bomb_drawn(scale));
+                                      {}, {}, bomb_drawn(px / px_100lb));
         Entry e;
         e.cell = cell;
         e.texture =

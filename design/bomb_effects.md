@@ -67,7 +67,8 @@ mock-up on `--bomb-sheet` for the owner's approval, in the same sizes and poses 
   width 10.2 in, body 10.2 in), so unlike the US box fin and the German ring nothing sticks out.
   Real figures (Mk IV): 56.0 in overall, body 25.6 in, tail 27.7 in, 10.2 in across, 230 lb; the
   Mk I-III were 54.2 in overall, body 28 in, 10.3 in across.
-- **Model:** 6 u long at 100 lb like the others; 1.64 u across at its fattest (a quarter back from
+- **Model:** built 6 u long at 100 lb like the others (drawn smaller since #305, see Size);
+  1.64 u across at its fattest (a quarter back from
   the nose), so about 3.7 times as long as wide where the real bomb is about 5.5: drawn fatter
   so it reads, as the US one is. The drum is an eight-sided ring 1.05 u long, flush with the body;
   the cone starts at the middle.
@@ -155,6 +156,10 @@ Size: the pit is about 0.3 R across its radius, the rim reaches 0.4 R and the sc
   by 4 s; flecks are repeatable and land inside the radius; the shake falls off with distance; the
   crater is repeatable and its rim is lighter on the lit side; the crater list caps at 60 and
   fades the oldest.
+- Tests (#305): a 100 lb bomb is 2.6 u at its real size and the cube root fits the SC 1800; the
+  Stuka's 1,800 kg bomb against the Ju 87D; no bomb shorter than the floor at any size step; every
+  baked pose of every bomb at every size step shows at least 8 pixels; a bomb the floor holds up
+  bakes the same sprite at every step it's held at.
 - A bombing run is checked at the three zoom levels, and a low drop for the ring and the shake.
 
 ## Open questions
