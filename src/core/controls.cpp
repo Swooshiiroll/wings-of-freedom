@@ -10,7 +10,17 @@ namespace wof {
 namespace {
 
 [[nodiscard]] constexpr float dead_share(DeadZone zone) noexcept {
-    return zone == DeadZone::Small ? 0.08f : zone == DeadZone::Large ? 0.25f : 0.15f;
+    switch (zone) {
+    case DeadZone::None:
+        return 0.08f; // just enough to catch drift
+    case DeadZone::Small:
+        return 0.15f;
+    case DeadZone::Medium:
+        return 0.25f;
+    case DeadZone::Large:
+        return 0.35f;
+    }
+    return 0.15f;
 }
 
 [[nodiscard]] std::int8_t as_axis(float v) noexcept {

@@ -133,7 +133,7 @@ the Controls page (keys) and the Controller page (pad).
 | Option | Choices (default first) |
 |---|---|
 | Invert dive/climb | Off (stick forward dives, like Up), On |
-| Dead zone | Medium, Small, Large (15%, 8%, 25% of the stick's travel) |
+| Dead zone | Small, None, Medium, Large (15%, 8%, 25%, 35% of the stick's travel; None is just enough to catch drift, owner, 2026-12-11) |
 | Stick response | Curved (gentler near the middle for fine aim, full stick the same), Straight (half stick = half) |
 
 - **Curved** is `0.4 x + 0.6 x³`, worked out after the dead zone.

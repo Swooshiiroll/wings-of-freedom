@@ -37,7 +37,7 @@ constexpr std::array<const char*, kPadButtons> kPadWords = {
     "a",  "b",  "x",  "y",    "back", "guide", "start", "ls", "rs",
     "lb", "rb", "up", "down", "left", "right", "lt",    "rt"};
 
-constexpr std::array<const char*, 3> kDeadZoneWords = {"small", "medium", "large"};
+constexpr std::array<const char*, 4> kDeadZoneWords = {"none", "small", "medium", "large"};
 constexpr std::array<const char*, 2> kResponseWords = {"curved", "straight"};
 
 constexpr std::array<const char*, 4> kStyleWords = {"mixed", "turn", "dive", "head-on"};
