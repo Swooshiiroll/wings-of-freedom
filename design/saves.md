@@ -78,7 +78,7 @@ SAVE SLOTS                                  v0.2.0
   Test             v0.2.1 NEWER   2026-12-07 10:02   US 300    DE 0      UK 0
   + NEW SLOT
 
-          [ PLAY ]  [ RENAME ]  [ COPY ]  [ DELETE ]        (grey until a slot is lit)
+      [ PLAY ]  [ RENAME ]  [ COPY ]  [ DELETE ]  [ BACK ]   (grey until a slot is lit; BACK always live)
 ```
 
 - **Order** (proposed): last played first. **Nothing is lit when the list opens** (owner,

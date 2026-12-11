@@ -2824,8 +2824,8 @@ int main(int argc, char** argv) {
                     }
                     break;
                 case SlotMode::Blocked:
-                    if (click) { // its one button: Back
-                        slot_do(slot_input(slot_list, MenuInput::Back));
+                    if (click) { // its one button: Back, staying with the mouse
+                        slot_do(slot_choose(slot_list, 1));
                     }
                     break;
                 case SlotMode::Naming:

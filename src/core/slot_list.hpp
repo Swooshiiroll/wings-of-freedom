@@ -51,6 +51,7 @@ struct SlotList {
     // back.
     bool mouse = false;
     int hover = -1;
+    int clicked = -1; // the row the last click lit, so a double click is two on one row
 };
 
 // What the front end has to do.
@@ -127,8 +128,8 @@ struct SlotLayout {
 // The mouse moved, over `button` (-1 for none). The first move after the keys clears what they
 // lit, the slot and the button, so nothing is lit until a slot is clicked (owner, 2026-12-11).
 void slot_mouse_moved(SlotList& l, int button) noexcept;
-// A click on a list row (a shown row plus top): lights that slot; `clicks` 2 or more plays it, and
-// one on "+ NEW SLOT" starts naming a new slot.
+// A click on a list row (a shown row plus top): lights that slot; `clicks` 2 or more, after a
+// click on the same row, plays it; one on "+ NEW SLOT" starts naming a new slot.
 SlotAction slot_click_row(SlotList& l, int row, int clicks);
 // The mouse on a dialog's choice lights it.
 void slot_point_choice(SlotList& l, int choice) noexcept;

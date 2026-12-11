@@ -357,6 +357,68 @@ TEST_CASE("The mouse clears what the keys lit; a key brings the keys' button bac
     CHECK(slot_button_lit(l, l.button));
 }
 
+TEST_CASE("Enter presses a lit BACK, also on + NEW SLOT") {
+    SlotList l = three();
+    slot_input(l, MenuInput::Up); // + NEW SLOT
+    slot_input(l, MenuInput::Right);
+    CHECK(slot_button_lit(l, kSlotBack));
+    CHECK(slot_input(l, MenuInput::Select).what == SlotDo::Back);
+    CHECK(l.mode == SlotMode::Browse); // no name box
+    slot_input(l, MenuInput::Left);    // BACK is all there is: it stays
+    slot_input(l, MenuInput::Down);
+    slot_input(l, MenuInput::Up); // round to + NEW SLOT with BACK still lit
+    CHECK(slot_input(l, MenuInput::Select).what == SlotDo::Back);
+}
+
+TEST_CASE("The mouse taking over clears a BACK the keys lit, so a click then Enter plays") {
+    SlotList l = three_mine();
+    slot_input(l, MenuInput::Left); // round to BACK
+    CHECK(l.button == kSlotBack);
+    slot_mouse_moved(l, -1);
+    CHECK_FALSE(slot_button_lit(l, kSlotBack));
+    slot_click_row(l, 0, 1);
+    CHECK(slot_input(l, MenuInput::Select).what == SlotDo::Play);
+    // A click with no move before it clears it too.
+    SlotList k = three_mine();
+    slot_input(k, MenuInput::Left);
+    slot_click_row(k, 0, 1);
+    CHECK(k.button == kSlotPlay);
+}
+
+TEST_CASE("The mouse leaves naming and the dialogs alone") {
+    SlotList l = three_mine();
+    slot_press(l, kSlotRename);
+    REQUIRE(l.mode == SlotMode::Naming);
+    slot_mouse_moved(l, kSlotPlay);
+    CHECK(slot_click_row(l, 2, 2).what == SlotDo::None);
+    CHECK(l.mode == SlotMode::Naming);
+    REQUIRE(slot_lit(l) != nullptr);
+    CHECK(slot_lit(l)->name == "Mine"); // the rename is still about it
+    slot_input(l, MenuInput::Back);
+    slot_press(l, kSlotDelete);
+    REQUIRE(l.mode == SlotMode::ConfirmDelete);
+    slot_mouse_moved(l, -1);
+    slot_click_row(l, 1, 1);
+    CHECK(l.mode == SlotMode::ConfirmDelete);
+    CHECK(slot_choose(l, 0).name == "Mine");
+}
+
+TEST_CASE("A double click counts only as two clicks on one row of the list") {
+    SlotList l = three();
+    // The second press of a double click on the title's button lands on the list: ignored.
+    CHECK(slot_click_row(l, 0, 2).what == SlotDo::None);
+    CHECK(l.row == -1);
+    SlotList n = three();
+    CHECK(slot_click_row(n, slot_rows(n) - 1, 2).what == SlotDo::None);
+    CHECK(n.mode == SlotMode::Browse); // no new-slot box
+    // A click on one row, then a quick one on another, only lights the second.
+    CHECK(slot_click_row(l, 1, 1).what == SlotDo::None);
+    CHECK(slot_click_row(l, 0, 2).what == SlotDo::None);
+    CHECK(slot_lit(l)->name == "Mine");
+    // Two on the same row play it.
+    CHECK(slot_click_row(l, 0, 2).what == SlotDo::Play);
+}
+
 TEST_CASE("A double click plays a slot; a click on + NEW SLOT names a new one") {
     SlotList l = three_mine();
     l.button = kSlotDelete; // whatever the keys had lit, a double click plays
@@ -372,6 +434,7 @@ TEST_CASE("A double click plays a slot; a click on + NEW SLOT names a new one") 
     SlotInfo bad = slot("Broken", "", "");
     bad.readable = false;
     SlotList broken = open_slot_list({bad}, "0.1.0");
+    slot_click_row(broken, 0, 1);
     CHECK(slot_click_row(broken, 0, 2).what == SlotDo::None);
     CHECK(broken.mode == SlotMode::Browse);
 }
