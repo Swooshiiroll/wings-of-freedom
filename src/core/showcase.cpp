@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 
 namespace wof {
@@ -184,6 +185,19 @@ Look showcase_shown(const Showcase& s, const Progress& g) noexcept {
     }
     const PlaneProgress& p = n.planes[static_cast<std::size_t>(s.plane)];
     return s.in_looks ? lit_look(s, g) : p.look;
+}
+
+ShowcaseFit showcase_fit(float length, float span, float height, int w, int h) noexcept {
+    // A margin round each view: 12 px across each, 6 up and down.
+    const float len = std::max(1.0f, length);
+    const float wide = std::max(1.0f, span);
+    const float tall = std::max({1.0f, len, height}); // the top view is the plane's length tall
+    ShowcaseFit f;
+    f.px =
+        std::max(1, static_cast<int>(std::floor(std::min(static_cast<float>(w - 24) / (len + wide),
+                                                         static_cast<float>(h - 6) / tall))));
+    f.side_w = static_cast<int>(std::floor(static_cast<float>(w) * len / (len + wide)));
+    return f;
 }
 
 } // namespace wof

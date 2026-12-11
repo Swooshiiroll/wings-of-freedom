@@ -54,7 +54,8 @@ The Singleplayer Menu's **Hangar** shows off the save's planes. It is the only p
 chosen (the fitting screen has no Paint part).
 
 - **The planes:** a menu-style list of the planes you own, by nation (the plane screen's nation
-  tab), the highlighted one drawn large in side profile in its fitted look. Scrolling jumps only
+  tab), the highlighted one drawn in its fitted look from the side and from above (nose up), side
+  by side at one scale (owner, 2026-12-11, after the pre.97 test). Scrolling jumps only
   between owned planes.
 - **Its looks:** selecting a plane moves to its looks. Plain, then the Ace (Experte) look and the
   Tour Complete look once earned, each with its name and year.
