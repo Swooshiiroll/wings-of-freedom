@@ -16,10 +16,12 @@ TITLE ──► Campaign ──► SAVE SLOTS ──► CAMPAIGN (Escalation) �
   corner (`saves.md`, Versions).
 - **Save slots** (`saves.md`, #268): Campaign opens the list of save slots, each a named file in the
   game directory. Choose one (or make one with the + NEW SLOT row) to go on; Esc returns to the
-  title. Nothing is lit when the list opens, and its buttons (Play, Rename, Copy, Delete) are grey
+  title, as does its Back button. Nothing is lit when the list opens, and its buttons (Play,
+  Rename, Copy, Delete; Back always works) are grey
   until a slot is, including when you come back to it from the modes. Keys: Up/Down pick a row,
   Left/Right a button, Enter presses it (or makes a slot on + NEW SLOT); the buttons have no
-  letter shortcuts (W/A/S/D move as in the other menus). The mouse lights a slot, a double click
+  letter shortcuts (W/A/S/D move as in the other menus). The mouse clears what the keys lit; a
+  click lights a slot, a button lights only under the pointer, and a double click on a slot
   plays it. Names are typed with the keyboard.
 - **Campaign:** its modes, so far **Escalation** (waves that keep growing; land at base to bank your
   points, `base.md`), and Back. Back and Esc return to the slot list.

@@ -2799,20 +2799,21 @@ int main(int argc, char** argv) {
             } else if (e.type == SDL_EVENT_MOUSE_MOTION || click) {
                 const SDL_FPoint at = mouse_view(renderer, e, screen.fit);
                 switch (slot_list.mode) {
-                case SlotMode::Browse:
+                case SlotMode::Browse: {
+                    // Pointing lights only a button; a click lights a slot, a double click plays
+                    // it, and + NEW SLOT is a button (owner, 2026-12-11).
+                    const int b = slot_button_at(w, h, at.x, at.y);
+                    slot_mouse_moved(slot_list, b);
+                    if (!click) {
+                        break;
+                    }
                     if (const int row = slot_row_at(slot_list, w, h, at.x, at.y); row >= 0) {
-                        // A click lights a slot, a double click plays it; + NEW SLOT is a button.
-                        slot_point_row(slot_list, row);
-                        if (click && (slot_on_new(slot_list) || e.button.clicks >= 2)) {
-                            slot_do(slot_input(slot_list, MenuInput::Select));
-                        }
-                    } else if (const int b = slot_button_at(w, h, at.x, at.y); b >= 0) {
-                        slot_point_button(slot_list, b);
-                        if (click) {
-                            slot_do(slot_press(slot_list, b));
-                        }
+                        slot_do(slot_click_row(slot_list, row, e.button.clicks));
+                    } else if (b >= 0) {
+                        slot_do(slot_press(slot_list, b));
                     }
                     break;
+                }
                 case SlotMode::ConfirmDelete:
                 case SlotMode::WarnOlder:
                     if (const int c = slot_choice_at(w, h, at.x, at.y); c >= 0) {

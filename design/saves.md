@@ -87,15 +87,18 @@ SAVE SLOTS                                  v0.2.0
   about, is lit afterwards; after a delete, nothing is.
 - **Buttons:** Play, Rename, Copy and Delete, **grey until a slot is lit** (Play, Rename and Copy
   also stay grey for a slot that can't be read; + NEW SLOT isn't a save, so they're grey on it).
-  There is no New button, since the + NEW SLOT row makes a slot, and no Back button: **Esc** leaves.
+  There is no New button, since the + NEW SLOT row makes a slot. **Back** (always live) and **Esc**
+  return to the title (Back was taken away on 2026-12-09 and put back on 2026-12-11, owner).
 - **Choose a slot** to go on to the campaign modes, as Campaign does today.
 - **New slot:** the + NEW SLOT row asks for a name, offering "Campaign 1" (or the next free
   number), proposed; then goes on with an empty slot.
 - **Rename**, **Copy** (makes "<name> (copy)", then asks for a name), **Delete** (asks first:
   "Delete My campaign? This can't be undone."). Deleting a slot deletes its backup too (proposed).
 - **Controls:** Up/Down pick a row (from nothing, Down lights the first slot and Up + NEW SLOT),
-  Left/Right a button, Enter presses it; the mouse lights a row when it moves over it, a double
-  click plays. **No letter shortcuts for the buttons** (N, R, C, Delete were taken away, with the
+  Left/Right a button, Enter presses it. **The mouse** (owner, 2026-12-11): its first move clears
+  what the keys lit, a slot lights only when clicked, a button only while the pointer is on it,
+  and a double click on a slot plays it (any key gives the keys their lit button back). No
+  **letter shortcuts for the buttons** (N, R, C, Delete were taken away, with the
   hint line, owner, 2026-12-09); W/A/S/D move as in the other menus. Names are typed with the
   keyboard, or with the on-screen keyboard from controller support (`controller.md`).
 - **Reset progress** on the plane screen resets the current slot.
