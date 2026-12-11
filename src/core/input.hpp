@@ -14,8 +14,13 @@ enum class AutoLevel : std::uint8_t {
     // and flies the glide.
     AssistGlide,
     Off, // never: the nose stays where it was left
+    // Joystick Relative, the pad's own (#325): as On, a centred stick brings the nose level, or
+    // to the glide angle when you're slow or the engine has stopped. Offered only while your pad
+    // is connected, set each time it connects, and never saved.
+    Joystick,
 };
-inline constexpr int kAutoLevels = 4;
+inline constexpr int kAutoLevels = 4;    // the keyboard's choices, the ones saved
+inline constexpr int kPadAutoLevels = 5; // with your pad connected, Joystick Relative too
 
 // What one player (or one AI pilot) asks of their plane for one tick. Every plane is driven only
 // through these, never by the front end changing state directly, so a host or headless server

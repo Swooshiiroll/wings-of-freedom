@@ -132,6 +132,19 @@ the Controls page (keys) and the Controller page (pad).
   where you leave it.
 - **Letting go:** the left stick inside its dead zone counts as let go, so auto-leveling eases the
   nose back as when the pitch keys are released (`flight.md`).
+- **Joystick Relative** (#325, owner, 2026-12-11): the pad's own auto-leveling, auto-level plus
+  glide.
+  - **Flying:** a centred stick brings the nose level, or to the glide angle when you're slow or
+    the engine has stopped. It flies exactly as On does, and the glide is always on.
+  - **When it's offered:** only while your pad is connected; on the keyboard there's no such
+    choice. Options > Auto-leveling then has five choices, the row reading `Joystick Rel.` (the
+    full name doesn't fit) with the hint "The nose follows the stick".
+  - **When it's set:** each time your pad connects, at start too, auto-leveling switches to it.
+    Another mode picked with the pad lasts until the pad disconnects or connects again.
+    Disconnecting brings back your keyboard choice, even if a key was tapped in between.
+  - **Saved:** only the keyboard choice is saved (`auto_level`). Joystick Relative, and a choice
+    made with the pad, never are.
+  - **The stick sets the nose's angle in every mode;** the modes differ only when it's centred.
 - **Options** (the Controller page):
 
 | Option | Choices (default first) |

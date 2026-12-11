@@ -80,7 +80,11 @@ void clear_key(KeyBindings& keys, Action a, int slot) noexcept;
 
 [[nodiscard]] const char*
 auto_level_name(AutoLevel level) noexcept; // "on", "assisted", "assist_glide", "off"
-bool parse_auto_level(std::string_view text, AutoLevel& out) noexcept;
+bool parse_auto_level(std::string_view text, AutoLevel& out) noexcept; // a saved one only
+struct Settings;
+// The auto-leveling in use (#325): with your pad connected, the pad's (`pad_level`: Joystick
+// Relative from each connect), else the keyboard's (`auto_level`, the one saved).
+[[nodiscard]] AutoLevel auto_level_in_use(const Settings& s, bool pad) noexcept;
 [[nodiscard]] const char* units_name(Units u) noexcept; // "nation", "imperial", "metric"
 [[nodiscard]] const char* auto_targeting_name(AutoTargeting a) noexcept; // "off", "slight", "hard"
 bool parse_auto_targeting(std::string_view text, AutoTargeting& out) noexcept;
@@ -115,7 +119,10 @@ bool bind_pad(PadSettings& pad, Action a, PadButton b) noexcept;
 void clear_pad(PadSettings& pad, Action a) noexcept;
 
 struct Settings {
-    AutoLevel auto_level = AutoLevel::On;
+    AutoLevel auto_level = AutoLevel::On; // the keyboard's choice, the one saved
+    // With your pad connected, the auto-leveling in use (#325): Joystick Relative from each
+    // connect, or what was picked since on Options. Never saved.
+    AutoLevel pad_level = AutoLevel::Joystick;
     HeightRule your_aim = HeightRule::Forgiving;
     HeightRule enemy_aim = HeightRule::Forgiving;
     bool collisions = true; // whether planes can collide with yours in mid-air

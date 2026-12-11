@@ -544,3 +544,30 @@ TEST_CASE("The Controller page's dead zone goes round all four, from Small") {
     press(m, s, MenuInput::Left);
     CHECK(s.pad.dead_zone == DeadZone::None);
 }
+
+TEST_CASE("Auto-leveling offers Joystick Relative only with a pad, and changes the pad's choice "
+          "(#325)") {
+    Menu m;
+    Settings s;
+    open_options(m);
+    m.row = kOptionsAutoLevel;
+    // No pad: the keyboard's four, round and round; the pad's choice is untouched.
+    for (int i = 0; i < 8; ++i) {
+        CHECK(menu_input(m, MenuInput::Right, s) == MenuAction::SettingsChanged);
+        CHECK(s.auto_level != AutoLevel::Joystick);
+    }
+    CHECK(s.auto_level == AutoLevel::On); // eight steps round four choices
+    CHECK(s.pad_level == AutoLevel::Joystick);
+    // A pad: the pad's five, starting from Joystick Relative; the keyboard's stays as it was.
+    m.pads = {"DualSense"};
+    CHECK(auto_level_in_use(s, true) == AutoLevel::Joystick);
+    menu_input(m, MenuInput::Right, s);
+    CHECK(s.pad_level == AutoLevel::On); // round from the last to the first
+    menu_input(m, MenuInput::Left, s);
+    CHECK(s.pad_level == AutoLevel::Joystick);
+    menu_input(m, MenuInput::Left, s);
+    CHECK(s.pad_level == AutoLevel::Off);
+    CHECK(s.auto_level == AutoLevel::On);
+    CHECK(auto_level_in_use(s, true) == AutoLevel::Off);
+    CHECK(auto_level_in_use(s, false) == AutoLevel::On);
+}

@@ -177,11 +177,16 @@ void show(Menu& m, MenuPage page, int row) noexcept {
     return kPadActions[static_cast<std::size_t>(row - kPadFirstAction)];
 }
 
-// Changes the value on an Options row, if it has one.
-[[nodiscard]] bool change(int row, int dir, Settings& s) noexcept {
+// Changes the value on an Options row, if it has one. With your pad connected (`pad`), the
+// auto-leveling row changes the pad's choice, Joystick Relative among them (#325).
+[[nodiscard]] bool change(int row, int dir, Settings& s, bool pad) noexcept {
     switch (row) {
     case kOptionsAutoLevel:
-        s.auto_level = cycled(s.auto_level, kAutoLevels, dir);
+        if (pad) {
+            s.pad_level = cycled(s.pad_level, kPadAutoLevels, dir);
+        } else {
+            s.auto_level = cycled(s.auto_level, kAutoLevels, dir);
+        }
         return true;
     case kOptionsYourAim:
         s.your_aim = cycled(s.your_aim, kHeightRules, dir);
@@ -307,7 +312,7 @@ void show(Menu& m, MenuPage page, int row) noexcept {
             show(m, MenuPage::Display, 0);
         } else if (m.row == kOptionsBack) {
             return leave_options(m);
-        } else if (change(m.row, 1, s)) {
+        } else if (change(m.row, 1, s, !m.pads.empty())) {
             return MenuAction::SettingsChanged;
         }
         return MenuAction::None;
@@ -650,7 +655,7 @@ MenuAction menu_input(Menu& m, MenuInput in, Settings& s) {
                    change_pad(m, m.row, in == MenuInput::Left ? -1 : 1, s)) {
             return MenuAction::SettingsChanged;
         } else if (m.page == MenuPage::Options &&
-                   change(m.row, in == MenuInput::Left ? -1 : 1, s)) {
+                   change(m.row, in == MenuInput::Left ? -1 : 1, s, !m.pads.empty())) {
             return MenuAction::SettingsChanged;
         } else if (m.page == MenuPage::Display &&
                    change_display(m.row, in == MenuInput::Left ? -1 : 1, s)) {

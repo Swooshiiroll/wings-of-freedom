@@ -39,6 +39,8 @@ void Gamepads::handle(const SDL_Event& e) {
             const char* name = SDL_GetGamepadName(pad);
             SDL_Log("pad connected: %s", name != nullptr ? name : "?");
             pads_.push_back(pad);
+            // Yours, now that it's here: auto-leveling turns to Joystick Relative (#325).
+            connected_ = connected_ || SDL_GetGamepadID(pads_[yours()]) == e.gdevice.which;
         } else {
             SDL_Log("pad not opened: %s", SDL_GetError());
         }
@@ -184,6 +186,12 @@ bool Gamepads::take_unplugged() noexcept {
     const bool u = unplugged_;
     unplugged_ = false;
     return u;
+}
+
+bool Gamepads::take_connected() noexcept {
+    const bool c = connected_;
+    connected_ = false;
+    return c;
 }
 
 } // namespace wof::game
