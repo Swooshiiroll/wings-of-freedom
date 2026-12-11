@@ -1333,10 +1333,6 @@ void draw_bullseye(SDL_Renderer* r, const ViewXf& xf, const Target& t, float rad
     }
 }
 
-// Everything above the ground, in order: craters and crash sites, ground targets, shadows, dust and
-// blasts, bombs, tracers, then the drones and planes from the lowest (the farthest) up. Everything
-// is sized by its depth (core/view_xf.hpp). `plane` is the player's and `enemies` the others
-// (bodies 1 on), as drawn this frame.
 // The overlay's flak line: how many guns, and the nearest one still working.
 std::string flak_line(const World& world, const Body& plane) {
     int alive = 0;
@@ -1485,10 +1481,15 @@ Nation bomber_nation(const World& world, int owner) {
     return plane_type(world.bodies[static_cast<std::size_t>(owner)].type).nation;
 }
 
+// Everything above the ground, in order: craters and crash sites, ground targets, shadows, dust and
+// blasts, bombs, tracers, then the drones and planes from the lowest (the farthest) up. Everything
+// is sized by its depth (core/view_xf.hpp). `plane` is the player's and `enemies` the others
+// (bodies 1 on), as drawn this frame; the bombs are drawn `alpha` of the way from the last tick to
+// this one, as they are.
 void draw_scene(SDL_Renderer* r, const ViewXf& xf, const World& world, const Body& plane,
                 const std::vector<Body>& enemies, game::PlaneSprites& sprites,
                 game::BombSprites& bomb_sprites, const game::Effects& effects, const Tuning& tuning,
-                bool marker) {
+                bool marker, float alpha) {
     effects.draw_ground(r, xf, tuning.look.wreck_fx);
     draw_flak(r, xf, world, plane, tuning.rules.flak.gun_radius_u);
     for (const Target& t : world.targets) {
@@ -1534,7 +1535,12 @@ void draw_scene(SDL_Renderer* r, const ViewXf& xf, const World& world, const Bod
         sprites.draw(f.body, xf, true, {255, 255, 255, 255}, false,
                      f.drone ? WingWear{} : wear_on(f.body, tuning.rules));
     }
+    std::vector<Bomb> bombs; // where they are this frame, between ticks (bomb_between)
+    bombs.reserve(world.bombs.size());
     for (const Bomb& m : world.bombs) {
+        bombs.push_back(bomb_between(m, alpha));
+    }
+    for (const Bomb& m : bombs) {
         const SDL_FRect shadow =
             scaled_mark(on_view(xf, m.x, m.y, 0.0f), 2.0f, 1.0f, xf.scale_at(0.0f));
         SDL_SetRenderDrawColor(r, 0, 0, 0, 90);
@@ -1542,7 +1548,7 @@ void draw_scene(SDL_Renderer* r, const ViewXf& xf, const World& world, const Bod
     }
     effects.draw_air(r, xf, tuning.look.wreck_fx);
     // The bombs: each nation's own model, its nose along its path (design/bomb_effects.md).
-    for (const Bomb& m : world.bombs) {
+    for (const Bomb& m : bombs) {
         bomb_sprites.draw(r, m, bomber_nation(world, m.owner), xf,
                           tuning.rules.weapon.blast_radius_u, tuning.look.bomb_px,
                           tuning.look.bomb_min_px);
@@ -3975,12 +3981,16 @@ int main(int argc, char** argv) {
                     }
                 }
             }
-            if (!stepping() && !shot_mode && !held_still) {
-                // The run is over and the world waits, but the fire and smoke play out on the
-                // death screen. A menu, the base's too, holds them still (owner, 2026-12-04).
+            // The run is over and the world waits (the ticks above stop).
+            const bool waiting = !stepping();
+            if (waiting && !shot_mode && !held_still) {
+                // But the fire and smoke play out on the death screen. A menu, the base's too,
+                // holds them still (owner, 2026-12-04).
                 effects.tick(frame_s);
             }
-            const float alpha = shot_mode ? 1.0f : step.alpha();
+            // A waiting world is drawn as its last tick left it: between ticks, the view, planes
+            // and bombs rocked by a tick's flight as the time went by (#324).
+            const float alpha = shot_mode || waiting ? 1.0f : step.alpha();
 
             // The world into the play area's target: 1:1 in its art pixels at your height, the
             // ground shrinking as you climb and everything else by its depth (design/planes.md).
@@ -4015,7 +4025,7 @@ int main(int argc, char** argv) {
                                                       : world.bodies[i]);
             }
             draw_scene(renderer, xf, world, plane, enemies, sprites, bomb_sprites, effects, tuning,
-                       marker);
+                       marker, alpha);
             if (overlay) {
                 draw_pilot_labels(renderer, xf, world, enemies);
             }

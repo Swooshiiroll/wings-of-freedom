@@ -55,6 +55,11 @@ A blocky original model, baked by the same baker as the planes and the raised bu
   tips over as gravity bends its path. Poses are baked on first use and cached.
 - **Nation:** the dropping plane's. Heavier bombs are bigger, not different. A nation without its
   own bomb yet (Italy, Japan, the USSR) drops the US one.
+- **Smooth fall** (#324): a bomb and its shadow are drawn partway between the simulation's ticks,
+  as the planes are (`bomb_between`, `core/weapons.hpp`). Drawn at the tick itself, a bomb jumped
+  ahead of the view, which glides between ticks, by up to a tick's flight (about 6 px at 400 mph),
+  so it jittered and darted along your path. When the run is over the world waits, and it's drawn
+  as its last tick left it (before, the view, planes and bombs rocked by a tick's flight there).
 
 ### The UK's bomb (#250)
 

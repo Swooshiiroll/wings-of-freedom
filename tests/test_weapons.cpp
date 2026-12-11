@@ -866,3 +866,40 @@ TEST_CASE("A 57 mm fires every round as a tracer, at its own damage") {
     // too.
     CHECK(w.bodies[0].loadout.guns[0].rounds <= 22);
 }
+
+TEST_CASE("A falling bomb is drawn between ticks, as the planes are (#324)") {
+    const Rules r;
+    World w;
+    Bomb m;
+    m.x = 1000.0f;
+    m.y = 2000.0f;
+    m.z = 500.0f; // 25,000 ft
+    m.vx = 200.0f;
+    m.vy = -60.0f;
+    m.vz = -30.0f;
+    w.bombs.push_back(m);
+    move_projectiles(w, r);
+    REQUIRE(w.bombs.size() == 1u);
+    const Bomb& now = w.bombs[0];
+    REQUIRE(now.x > m.x); // it moved
+
+    // At the tick itself it's where the simulation has it...
+    CHECK(bomb_between(now, 1.0f) == now);
+    // ...a tick back, where it was...
+    const Bomb before = bomb_between(now, 0.0f);
+    CHECK(before.x == doctest::Approx(m.x));
+    CHECK(before.y == doctest::Approx(m.y));
+    CHECK(before.z == doctest::Approx(m.z));
+    // ...and halfway, halfway along its fall, still heading the same way and as heavy.
+    const Bomb half = bomb_between(now, 0.5f);
+    CHECK(half.x == doctest::Approx((m.x + now.x) * 0.5f));
+    CHECK(half.y == doctest::Approx((m.y + now.y) * 0.5f));
+    CHECK(half.z == doctest::Approx((m.z + now.z) * 0.5f));
+    CHECK(half.vx == now.vx);
+    CHECK(half.vz == now.vz);
+    CHECK(half.radius_u == now.radius_u);
+    CHECK(half.owner == now.owner);
+    // Out of range is the nearest end.
+    CHECK(bomb_between(now, 2.0f) == now);
+    CHECK(bomb_between(now, -1.0f).x == doctest::Approx(m.x));
+}

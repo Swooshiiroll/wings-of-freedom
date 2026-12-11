@@ -184,6 +184,12 @@ struct GroundSpot {
 [[nodiscard]] GroundSpot bomb_impact(const Body& b, const WeaponParams& p,
                                      const FlightParams& flight) noexcept;
 
+// A falling bomb `alpha` (0..1) of the way from the last tick to this one, where it's drawn, as the
+// planes are (#324). Each tick's fall moves it by its velocity, so a tick back it was exactly that
+// far behind. Drawn at the tick itself, it jumped ahead of the view, which glides between ticks, by
+// up to a tick's flight (6 px at 400 mph), so it jittered.
+[[nodiscard]] Bomb bomb_between(const Bomb& m, float alpha) noexcept;
+
 // One tick of a body's weapons: guns while held, bombs while held (one every bomb_interval_s), and
 // switching the heavy weapon. New rounds and bombs go into the world.
 void fire_weapons(World& w, std::size_t body, const InputCommand& cmd, const Rules& rules);

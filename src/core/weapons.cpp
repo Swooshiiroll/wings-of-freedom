@@ -273,6 +273,15 @@ float tracer_lift_px(const Round& r) noexcept {
     return r.lift_u * kModelHeightPxPerU;
 }
 
+Bomb bomb_between(const Bomb& m, float alpha) noexcept {
+    const float back = (1.0f - std::clamp(alpha, 0.0f, 1.0f)) * kTickSeconds;
+    Bomb at = m;
+    at.x -= m.vx * back;
+    at.y -= m.vy * back;
+    at.z -= m.vz * back;
+    return at;
+}
+
 GroundSpot bomb_impact(const Body& b, const WeaponParams& p, const FlightParams& flight) noexcept {
     Bomb m = release(b, p, flight.height_share, -1);
     GroundSpot spot{m.x, m.y};
