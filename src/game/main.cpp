@@ -2937,7 +2937,7 @@ int main(int argc, char** argv) {
                 const bool click =
                     e.type == SDL_EVENT_MOUSE_BUTTON_DOWN && e.button.button == SDL_BUTTON_LEFT;
                 if (look) {
-                    showcase_point_look(showcase, index);
+                    showcase_point_look(showcase, progress, index);
                     if (click && showcase.in_looks) {
                         showcase_do(showcase_select(showcase, progress));
                     }

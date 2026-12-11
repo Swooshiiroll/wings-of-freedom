@@ -48,24 +48,36 @@ TEST_CASE("It opens on the plane you fly; Left and Right change nation") {
     CHECK(showcase_plane(s) == PlaneId::P26A);
 }
 
-TEST_CASE("Selecting a plane shows its looks; only unlocked ones can be equipped (#290)") {
+TEST_CASE("Selecting a plane shows the looks you have; locked ones are hidden (#290)") {
     Progress g;
     PlaneProgress& p12 = us_of(g).planes[0];
-    p12.looks = static_cast<std::uint8_t>(1u << static_cast<unsigned>(Look::Tour));
     Showcase s = open_showcase(g, Nation::US);
-    CHECK(showcase_looks(s) == 3);
+    // Nothing earned: Plain alone.
+    CHECK(showcase_looks(s, g) == 1);
+    CHECK(showcase_look_at(s, g, 0) == Look::Plain);
+    // The Tour Complete look earned, the Ace look not: Plain and Tour Complete.
+    p12.looks = static_cast<std::uint8_t>(1u << static_cast<unsigned>(Look::Tour));
+    CHECK(showcase_looks(s, g) == 2);
+    CHECK(showcase_look_at(s, g, 1) == Look::Tour);
+    CHECK(showcase_look_at(s, g, 2) == Look::Plain); // past the end
     CHECK(showcase_select(s, g) == ShowcaseAction::None);
     CHECK(s.in_looks);
     CHECK(s.look == static_cast<int>(Look::Plain)); // on the look it wears
-    // The Ace look is locked: it can't be equipped, and the profile keeps the look worn.
+    // Down skips the locked Ace look: Tour Complete, shown as you light it.
     showcase_move(s, g, 1);
-    CHECK(s.look == static_cast<int>(Look::Ace));
-    CHECK(showcase_shown(s, g) == Look::Plain);
-    CHECK(showcase_select(s, g) == ShowcaseAction::None);
-    CHECK(p12.look == Look::Plain);
-    // The Tour Complete look is unlocked: shown as you light it, and equipped for the save.
-    showcase_move(s, g, 1);
+    CHECK(s.look == static_cast<int>(Look::Tour));
     CHECK(showcase_shown(s, g) == Look::Tour);
+    showcase_move(s, g, 1); // round to Plain
+    CHECK(s.look == static_cast<int>(Look::Plain));
+    showcase_move(s, g, -1);
+    CHECK(s.look == static_cast<int>(Look::Tour));
+    // The mouse lights a look by its row.
+    showcase_point_look(s, g, 0);
+    CHECK(s.look == static_cast<int>(Look::Plain));
+    showcase_point_look(s, g, 2); // no third row
+    CHECK(s.look == static_cast<int>(Look::Plain));
+    showcase_point_look(s, g, 1);
+    CHECK(s.look == static_cast<int>(Look::Tour));
     CHECK(showcase_select(s, g) == ShowcaseAction::Equipped);
     CHECK(p12.look == Look::Tour);
     CHECK(showcase_select(s, g) == ShowcaseAction::None); // already on
