@@ -36,6 +36,9 @@ struct InputCommand {
     AutoLevel level = AutoLevel::On;
     bool sos = false;   // pressed this tick: open the closed runway and call the escort
     bool tight = false; // held: turn tighter (design/flight.md)
+    // The pad's stick (design/controller.md, The sticks): pitch is where the nose goes, a share of
+    // the pitch limit, not how fast it moves as the keys' is.
+    bool pitch_follows = false;
 
     friend constexpr bool operator==(const InputCommand&, const InputCommand&) = default;
 };

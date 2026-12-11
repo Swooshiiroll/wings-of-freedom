@@ -124,8 +124,12 @@ the Controls page (keys) and the Controller page (pad).
 ### The sticks
 
 - **Part-way works:** the flight model already takes part-way input, so half stick gives half the
-  bank and half the pitch rate. The right stick's throttle is a rate: half stick moves the throttle
-  half as fast as Shift or Ctrl, and it stays where you leave it.
+  bank. **The nose follows the stick** (owner, 2026-12-10): where the left stick is held forward or
+  back is the nose's angle, full stick the plane's pitch limit (40 degrees), and the nose gets there
+  at the plane's pitch rate, as the bank follows the stick; held still, the nose stays. A held
+  pitch key that's stronger than the stick moves the nose at its rate, as ever. The right stick's
+  throttle is a rate: half stick moves the throttle half as fast as Shift or Ctrl, and it stays
+  where you leave it.
 - **Letting go:** the left stick inside its dead zone counts as let go, so auto-leveling eases the
   nose back as when the pitch keys are released (`flight.md`).
 - **Options** (the Controller page):
