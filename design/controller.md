@@ -137,7 +137,7 @@ the Controls page (keys) and the Controller page (pad).
 | Option | Choices (default first) |
 |---|---|
 | Invert dive/climb | Off (stick forward dives, like Up), On |
-| Dead zone | Medium, Small, Large (15%, 8%, 25% of the stick's travel) |
+| Dead zone | Small, None, Medium, Large (15%, 8%, 25%, 35% of the stick's travel; None is just enough to catch drift, owner, 2026-12-11) |
 | Stick response | Curved (gentler near the middle for fine aim, full stick the same), Straight (half stick = half) |
 
 - **Curved** is `0.4 x + 0.6 x³`, worked out after the dead zone.
@@ -343,6 +343,8 @@ are `launcher.md`'s Controls table, with the game's prompts and rules:
   - the new actions' keys (Cannons `A`; Closest target as T's hold; aim forgiveness `G`;
     auto-targeting and the aid `H`)
 - **Old settings:** a new action whose default key is already in use starts unbound, as today.
+  A saved `pad_dead_zone` word keeps its name at the new sizes (owner, 2026-12-11): a file saved
+  by pre.95 to pre.99 says `medium`, the old 15% default, which now reads as Medium 25%.
   No key scheme reset is needed: A, G and H are free by default.
 - **No change** to save slots, `progress`, the tuning format (until rumble's numbers, phase 4) or
   the save format.

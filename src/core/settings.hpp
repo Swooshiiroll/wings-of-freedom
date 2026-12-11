@@ -94,12 +94,14 @@ using PadBindings = std::array<std::int8_t, kActions>;
 [[nodiscard]] bool pad_bindable(Action a) noexcept;
 
 // A pad's options (design/controller.md), set on the Controller page.
-enum class DeadZone : std::uint8_t { Small, Medium, Large };
+// Dead zones (owner, 2026-12-11): None is a small one, just enough to catch drift.
+enum class DeadZone : std::uint8_t { None, Small, Medium, Large };
+inline constexpr int kDeadZones = 4;
 enum class StickResponse : std::uint8_t { Curved, Straight };
 
 struct PadSettings {
     bool invert = false; // forward climbs
-    DeadZone dead_zone = DeadZone::Medium;
+    DeadZone dead_zone = DeadZone::Small;
     StickResponse response = StickResponse::Curved;
     std::string name; // which pad is yours; empty: the first one connected
     PadBindings buttons = default_pad_buttons();

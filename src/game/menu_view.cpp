@@ -316,7 +316,7 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
 // The Controller page's rows (design/controller.md).
 void controller_row(const Menu& m, const Settings& s, int i, std::string& label,
                     std::string& value) {
-    constexpr std::array<const char*, 3> kZones = {"Small", "Medium", "Large"};
+    constexpr std::array<const char*, kDeadZones> kZones = {"None", "Small", "Medium", "Large"};
     switch (i) {
     case kPadRow:
         label = "Pad";

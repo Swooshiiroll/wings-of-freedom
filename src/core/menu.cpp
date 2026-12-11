@@ -170,7 +170,7 @@ void show(Menu& m, MenuPage page, int row) noexcept {
         s.pad.invert = !s.pad.invert;
         return true;
     case kPadDeadZone:
-        s.pad.dead_zone = cycled(s.pad.dead_zone, 3, dir);
+        s.pad.dead_zone = cycled(s.pad.dead_zone, kDeadZones, dir);
         return true;
     case kPadResponse:
         s.pad.response = cycled(s.pad.response, 2, dir);

@@ -1,6 +1,8 @@
 #include "core/controls.hpp"
 
 #include <algorithm>
+#include <string>
+#include <utility>
 
 #include "core/targeting.hpp"
 #include "core/weapons.hpp"
@@ -27,15 +29,24 @@ std::size_t fired(PlaneId id, bool guns, bool cannons) {
 } // namespace
 
 TEST_CASE("A stick inside its dead zone is let go, and full travel is full either way") {
-    for (const DeadZone z : {DeadZone::Small, DeadZone::Medium, DeadZone::Large}) {
+    for (const DeadZone z : {DeadZone::None, DeadZone::Small, DeadZone::Medium, DeadZone::Large}) {
         for (const StickResponse s : {StickResponse::Curved, StickResponse::Straight}) {
-            CHECK(shape_stick(0.05f, z, s) == 0.0f);
+            CHECK(shape_stick(0.05f, z, s) == 0.0f); // even None catches drift
             CHECK(shape_stick(1.0f, z, s) == doctest::Approx(1.0f));
             CHECK(shape_stick(-1.0f, z, s) == doctest::Approx(-1.0f));
         }
     }
-    CHECK(shape_stick(0.2f, DeadZone::Medium, StickResponse::Straight) > 0.0f);
-    CHECK(shape_stick(0.2f, DeadZone::Large, StickResponse::Straight) == 0.0f);
+    // None 8%, Small 15%, Medium 25%, Large 35% of the stick's travel (owner, 2026-12-11).
+    constexpr StickResponse kStraight = StickResponse::Straight;
+    CHECK(shape_stick(0.07f, DeadZone::None, kStraight) == 0.0f);
+    CHECK(shape_stick(0.10f, DeadZone::None, kStraight) > 0.0f);
+    CHECK(shape_stick(0.14f, DeadZone::Small, kStraight) == 0.0f);
+    CHECK(shape_stick(0.17f, DeadZone::Small, kStraight) > 0.0f);
+    CHECK(shape_stick(0.24f, DeadZone::Medium, kStraight) == 0.0f);
+    CHECK(shape_stick(0.27f, DeadZone::Medium, kStraight) > 0.0f);
+    CHECK(shape_stick(0.34f, DeadZone::Large, kStraight) == 0.0f);
+    CHECK(shape_stick(0.37f, DeadZone::Large, kStraight) > 0.0f);
+    CHECK(Settings{}.pad.dead_zone == DeadZone::Small); // the default
 }
 
 TEST_CASE("Curved is gentler than straight near the middle") {
@@ -148,6 +159,21 @@ TEST_CASE("The pad's options are saved and read back") {
     std::string errors;
     CHECK(from_settings(to_settings(s), read, errors));
     CHECK(read.pad == s.pad);
+    for (const DeadZone z : {DeadZone::None, DeadZone::Small, DeadZone::Medium, DeadZone::Large}) {
+        s.pad.dead_zone = z;
+        Settings again;
+        CHECK(from_settings(to_settings(s), again, errors));
+        CHECK(again.pad.dead_zone == z);
+    }
+    // The words: a saved one keeps its name at the new sizes (owner, 2026-12-11).
+    CHECK(to_settings(Settings{}).find("pad_dead_zone = small\n") != std::string::npos);
+    for (const auto& [word, zone] :
+         {std::pair{"none", DeadZone::None}, std::pair{"small", DeadZone::Small},
+          std::pair{"medium", DeadZone::Medium}, std::pair{"large", DeadZone::Large}}) {
+        Settings w;
+        CHECK(from_settings(std::string("pad_dead_zone = ") + word + "\n", w, errors));
+        CHECK(w.pad.dead_zone == zone);
+    }
 }
 
 TEST_CASE("One pad button an action: binding takes it from where it was, and X clears") {
