@@ -80,14 +80,27 @@ TEST_CASE("The view scales the world about its centre, by each point's depth") {
 }
 
 TEST_CASE("What falls from your height keeps falling down the view, from any height (#324)") {
-    // The game's view: the ground a quarter size from 30,000 ft and a tenth from 65,000 ft, the
-    // focus a little below and ahead of the plane.
+    // The game's view: the ground a quarter size from 30,000 ft and a tenth from 65,000 ft, framed
+    // by the camera as in flight (heading north, the default lead).
     for (const float eye : {40.0f, 200.0f, 400.0f, 600.0f, 900.0f, 1300.0f}) {
         CAPTURE(eye);
-        const ScreenPt focus = to_screen(1000.0f, 2010.0f, eye * 0.8f);
-        const ViewXf xf = make_view(focus, eye, 600.0f, 0.25f, 480, 270, 0.0f, 1300.0f, 0.1f);
-        // A bomb straight below the plane, and one well ahead and to the side of it.
-        for (const auto& [bx, by] : {std::pair{1000.0f, 2000.0f}, std::pair{1060.0f, 2090.0f}}) {
+        Body plane;
+        plane.x = 1000.0f;
+        plane.y = 2000.0f;
+        plane.z = eye;
+        Camera cam;
+        const CameraParams p;
+        cam.snap_to(plane, p, 270.0f, ground_zoom(eye, 600.0f, 0.25f, 1300.0f, 0.1f));
+        const ViewXf xf =
+            make_view(cam.focus(), eye, 600.0f, 0.25f, 480, 270, cam.drop(), 1300.0f, 0.1f);
+        // A bomb straight below the plane, one well ahead and to the side of it, and one a
+        // little south of it, drawn 10 px below the point the view is scaled about (further
+        // south, at great heights, the north-south place still shrinks faster than the drop
+        // grows near the ground: design/planes.md, Depth).
+        const float d = to_screen(1000.0f, 2000.0f, eye).y - xf.focus.y;
+        const float south = 2000.0f - (10.0f - d) / (0.5f * std::numbers::sqrt2_v<float>);
+        for (const auto& [bx, by] : {std::pair{1000.0f, 2000.0f}, std::pair{1060.0f, 2090.0f},
+                                     std::pair{1000.0f, south}}) {
             float last = xf.at(bx, by, eye).y;
             for (int i = 1; i <= 200; ++i) {
                 const float z = eye * (1.0f - static_cast<float>(i) / 200.0f);
@@ -109,6 +122,13 @@ TEST_CASE("What falls from your height keeps falling down the view, from any hei
         // Just above the ground it meets the ground's own place.
         CHECK(xf.at(1060.0f, 2090.0f, 0.01f).y ==
               doctest::Approx(xf.at(1060.0f, 2090.0f, 0.0f).y).epsilon(1e-4));
+        // Above you, nothing changed.
+        const ScreenPt a = to_screen(1060.0f, 2090.0f, eye + 100.0f);
+        const float ka = xf.scale_at(eye + 100.0f);
+        CHECK(xf.at(1060.0f, 2090.0f, eye + 100.0f).x ==
+              doctest::Approx((a.x - xf.focus.x) * ka + xf.cx));
+        CHECK(xf.at(1060.0f, 2090.0f, eye + 100.0f).y ==
+              doctest::Approx((a.y - xf.focus.y) * ka + xf.cy));
     }
     // From 30,000 ft the drop is drawn 60 px at the ground, as before, and never more on the way
     // (it was 80 px at 20,000 ft below, then back up).

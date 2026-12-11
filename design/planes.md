@@ -1008,7 +1008,11 @@ The owner's answers (2026-12-04):
     point's drop down the view shrinks as a real perspective does (`core/view_xf.hpp`,
     `drop_scale`), meeting the ground's own scale at the ground. Sizing it by the straight-line
     depth scale made the drop stop growing 20,000 ft below you, so a bomb dropped from higher
-    stopped and crept back up before it landed. Sizes and the ground are unchanged.
+    stopped and crept back up before it landed. Sizes and the ground are unchanged. Only the drop
+    changed: a point's north-south place still shrinks by the size scale, so far south of the
+    point the view is scaled about (more than about 20 px below it at 30,000 ft, 12 px at
+    65,000 ft) the last of a fall can still drift a few pixels back up. Scaling that by the drop's
+    scale too would fix it but squash formations north-south against their sprites' sizes.
 - **The shadow gap** grows with height to **100 px** by about 17,000 ft and then holds (owner,
   2026-11-27: it was about 130 px at 30,000 ft, with the plane riding high up the screen). The
   plane now stays near the middle, at most 30 px above it; the world is scaled about a point below
