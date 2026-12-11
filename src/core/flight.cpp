@@ -260,8 +260,9 @@ void fly(Body& b, const InputCommand& in, const FlightParams& p, const Aero& a, 
         b.nose_taken = true;
     }
     const bool assisted = cmd.level == AutoLevel::Assisted || glides;
-    const bool levels =
-        cmd.level == AutoLevel::On || (assisted && (near_rest || left_high)) || b.nose_taken;
+    // Joystick Relative (#325) flies as On: a centred stick levels, or flies the glide.
+    const bool always = cmd.level == AutoLevel::On || cmd.level == AutoLevel::Joystick;
+    const bool levels = always || (assisted && (near_rest || left_high)) || b.nose_taken;
     const float pitch_step = p.pitch_rate_deg_s * dt;
     if (braking) {
         // The dive angle is locked: neither the stick nor the leveling moves the nose.

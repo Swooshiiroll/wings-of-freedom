@@ -35,7 +35,8 @@ bool is_key(const KeyBindings& b, Action action, SDL_Scancode key) noexcept {
 }
 
 InputCommand read_command(const Settings& s, const bool* keys, bool switch_pressed,
-                          bool next_pressed, bool extinguish_pressed, bool sos_pressed) noexcept {
+                          bool next_pressed, bool extinguish_pressed, bool sos_pressed,
+                          bool pad) noexcept {
     const KeyBindings& b = s.keys;
     InputCommand c;
     c.turn = axis_of(held(b, Action::TurnLeft, keys), held(b, Action::TurnRight, keys));
@@ -49,7 +50,7 @@ InputCommand read_command(const Settings& s, const bool* keys, bool switch_press
     c.extinguish = extinguish_pressed;
     c.sos = sos_pressed;
     c.tight = held(b, Action::TightTurn, keys);
-    c.level = s.auto_level;
+    c.level = auto_level_in_use(s, pad);
     return c;
 }
 

@@ -70,6 +70,8 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
         return "Assist + Glide";
     case AutoLevel::Off:
         return "Off";
+    case AutoLevel::Joystick:
+        return "Joystick Rel."; // Joystick Relative, cut to fit the row (#325)
     }
     return "?";
 }
@@ -242,11 +244,14 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
     }
     if (m.page == MenuPage::Options) {
         switch (m.row) {
-        case kOptionsAutoLevel:
-            return s.auto_level == AutoLevel::On            ? "The nose levels when you let go"
-                   : s.auto_level == AutoLevel::Assisted    ? "Levels when let go near level"
-                   : s.auto_level == AutoLevel::AssistGlide ? "Assisted, and glides when slow"
-                                                            : "The nose stays where you leave it";
+        case kOptionsAutoLevel: {
+            const AutoLevel level = auto_level_in_use(s, !m.pads.empty());
+            return level == AutoLevel::On            ? "The nose levels when you let go"
+                   : level == AutoLevel::Assisted    ? "Levels when let go near level"
+                   : level == AutoLevel::AssistGlide ? "Assisted, and glides when slow"
+                   : level == AutoLevel::Joystick    ? "Follows the stick, levels when centred"
+                                                     : "The nose stays where you leave it";
+        }
         case kOptionsYourAim:
             return aim_hint(s.your_aim, w);
         case kOptionsEnemyAim:
@@ -428,7 +433,7 @@ void row_text(const Menu& m, const Settings& s, int i, std::string& label, std::
         constexpr std::array<const char*, kCockpitModes> kCockpitLabels = {"Full", "Looks only",
                                                                            "Off"};
         value = i == kOptionsCockpit         ? kCockpitLabels[static_cast<std::size_t>(s.cockpit)]
-                : i == kOptionsAutoLevel     ? level_label(s.auto_level)
+                : i == kOptionsAutoLevel     ? level_label(auto_level_in_use(s, !m.pads.empty()))
                 : i == kOptionsYourAim       ? aim_label(s.your_aim)
                 : i == kOptionsEnemyAim      ? aim_label(s.enemy_aim)
                 : i == kOptionsCollisions    ? (s.collisions ? "On" : "Off")

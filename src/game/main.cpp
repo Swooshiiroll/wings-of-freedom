@@ -3570,6 +3570,9 @@ int main(int argc, char** argv) {
             pad_prev = pad_now.buttons;
             pad_gate.begin(pad_now.buttons);
             const bool unplugged = pads.take_unplugged();
+            if (pads.take_connected()) {
+                pad_connected(settings); // auto-leveling: Joystick Relative (#325)
+            }
             PadState pad_started;
             pad_started.buttons = pad_new;
             if (pad_started.down(PadButton::Start) && !at_front && !in_hangar && !fitting) {
@@ -3846,7 +3849,7 @@ int main(int argc, char** argv) {
                     tapped = {};
                     asked = merge_commands(game::read_command(settings, keys.data(), switch_pressed,
                                                               next_pressed, extinguish_pressed,
-                                                              sos_pressed),
+                                                              sos_pressed, pads.any()),
                                            pad_command(pad, settings.pad));
                 }
                 const std::array<InputCommand, 1> commands = {
@@ -4048,8 +4051,9 @@ int main(int argc, char** argv) {
             // nation's style (in training that can be the other one).
             const Nation flying_for = training ? plane_type(plane.type).nation : nation;
             PanelState gauges = panel_state(world, previous[0], plane, tuning.rules, flying_for);
-            gauges.assisted = settings.auto_level == AutoLevel::Assisted ||
-                              settings.auto_level == AutoLevel::AssistGlide;
+            const AutoLevel level_now = auto_level_in_use(settings, pads.any()); // #325
+            gauges.assisted =
+                level_now == AutoLevel::Assisted || level_now == AutoLevel::AssistGlide;
             gauges.own_blast = own_blast_s > 0.0f;
             // A fuel leak makes the FUEL lamp blink, faster the worse it is.
             const Body& leaking = world.bodies.front();

@@ -409,8 +409,18 @@ const char* auto_level_name(AutoLevel level) noexcept {
         return "assist_glide";
     case AutoLevel::Off:
         return "off";
+    case AutoLevel::Joystick:
+        return "joystick"; // never saved, nor read (#325)
     }
     return "?";
+}
+
+AutoLevel auto_level_in_use(const Settings& s, bool pad) noexcept {
+    return pad ? s.pad_level : s.auto_level;
+}
+
+void pad_connected(Settings& s) noexcept {
+    s.pad_level = AutoLevel::Joystick;
 }
 
 bool parse_auto_level(std::string_view text, AutoLevel& out) noexcept {

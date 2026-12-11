@@ -14,10 +14,11 @@ namespace wof::game {
 [[nodiscard]] bool is_key(const KeyBindings& b, Action action, SDL_Scancode key) noexcept;
 
 // One tick's command from the keys held now (SDL_GetKeyboardState), with the player's
-// auto-leveling. The `_pressed` flags: the switch-weapon, next-wave or extinguisher key went down
-// since the last tick (they're presses, not holds).
+// auto-leveling in use: the pad's while `pad` (one is connected), else the keyboard's (#325). The
+// `_pressed` flags: the switch-weapon, next-wave or extinguisher key went down since the last tick
+// (they're presses, not holds).
 [[nodiscard]] InputCommand read_command(const Settings& s, const bool* keys, bool switch_pressed,
                                         bool next_pressed, bool extinguish_pressed,
-                                        bool sos_pressed) noexcept;
+                                        bool sos_pressed, bool pad) noexcept;
 
 } // namespace wof::game

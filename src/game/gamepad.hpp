@@ -36,6 +36,11 @@ class Gamepads {
     [[nodiscard]] std::uint32_t take_pressed() noexcept;
     // True once after your pad is unplugged.
     [[nodiscard]] bool take_unplugged() noexcept;
+    // True once after your pad connects (at start too): auto-leveling turns to Joystick
+    // Relative (#325).
+    [[nodiscard]] bool take_connected() noexcept;
+    // Whether any pad is connected: yours is one of them.
+    [[nodiscard]] bool any() const noexcept { return !pads_.empty(); }
 
     // The connected pads' names, which is yours, and whose buttons yours shows.
     [[nodiscard]] std::vector<std::string> names() const;
@@ -57,6 +62,7 @@ class Gamepads {
     std::optional<OtherPress> other_;
     std::uint32_t pressed_ = 0;
     bool unplugged_ = false;
+    bool connected_ = false;
 };
 
 } // namespace wof::game
