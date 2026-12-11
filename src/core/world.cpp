@@ -384,6 +384,7 @@ void step(World& world, std::span<const InputCommand> commands, const Rules& rul
             const float off = std::fmod(360.0f - b.heading_deg, 360.0f);
             cmd.turn = off <= 180.0f ? kAxisFull : -kAxisFull;
             cmd.pitch = 0;
+            cmd.pitch_follows = false;
             cmd.level = AutoLevel::On;
         }
         const Handling h = handling_of(b, plane.damage);

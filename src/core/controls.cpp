@@ -88,6 +88,8 @@ InputCommand pad_command(const PadState& pad, const PadSettings& s) noexcept {
     // Forward dives, as Up does, unless inverted.
     const float pitch = shape_stick(pad.left_y, s.dead_zone, s.response);
     c.pitch = as_axis(s.invert ? -pitch : pitch);
+    // The nose goes where the stick is held, as the bank does (owner, 2026-12-10).
+    c.pitch_follows = c.pitch != 0;
     // The throttle is a rate: half the stick, half as fast.
     c.throttle = as_axis(-shape_stick(pad.right_y, s.dead_zone, StickResponse::Straight));
     c.guns = held(Action::Guns);
@@ -101,6 +103,9 @@ InputCommand merge_commands(const InputCommand& keys, const InputCommand& pad) n
     InputCommand c = keys;
     c.turn = stronger(keys.turn, pad.turn);
     c.pitch = stronger(keys.pitch, pad.pitch);
+    // The stick's angle only while the stick is what's pitching: a held key moves the nose as ever.
+    c.pitch_follows = pad.pitch_follows && std::abs(static_cast<int>(pad.pitch)) >
+                                               std::abs(static_cast<int>(keys.pitch));
     c.throttle = stronger(keys.throttle, pad.throttle);
     c.guns = keys.guns || pad.guns;
     c.cannons = keys.cannons || pad.cannons;
