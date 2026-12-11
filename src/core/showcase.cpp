@@ -188,7 +188,8 @@ Look showcase_shown(const Showcase& s, const Progress& g) noexcept {
 }
 
 ShowcaseFit showcase_fit(float length, float span, float height, int w, int h) noexcept {
-    // A margin round each view: 12 px across each, 6 up and down.
+    // Margins for the views' 1 px outlines and breathing room: 24 px across in all (split by
+    // length against span, so about 11 for the side view and 13 for the top) and 6 up and down.
     const float len = std::max(1.0f, length);
     const float wide = std::max(1.0f, span);
     const float tall = std::max({1.0f, len, height}); // the top view is the plane's length tall

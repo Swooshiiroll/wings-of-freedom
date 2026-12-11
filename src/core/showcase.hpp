@@ -53,14 +53,14 @@ void showcase_point_look(Showcase& s, const Progress& g, int row) noexcept;
 // the end).
 [[nodiscard]] int showcase_looks(const Showcase& s, const Progress& g) noexcept;
 [[nodiscard]] Look showcase_look_at(const Showcase& s, const Progress& g, int row) noexcept;
-// The look the profile shows: in the looks, the lit one; in the planes, the one it wears.
+// The look the plane is drawn in: in the looks, the lit one; in the planes, the one it wears.
 [[nodiscard]] Look showcase_shown(const Showcase& s, const Progress& g) noexcept;
 
 // The Hangar's picture of the lit plane (owner, 2026-12-11): its side view on the left and its
 // top view (nose up) on the right, at one whole number of pixels to the u, as big as both fit in
-// w x h px. `length`, `span` and `height` are the model's reach in u, nose to tail, tip to tip and
-// top to bottom. `side_w` is the side view's share of the width, by length against span; the top
-// view has the rest.
+// w x h px with margins for their outlines (24 px across in all, 6 up and down). `length`, `span`
+// and `height` are the model's reach in u, nose to tail, tip to tip and top to bottom. `side_w`
+// is the side view's share of the width, by length against span; the top view has the rest.
 struct ShowcaseFit {
     int px = 1;
     int side_w = 0;

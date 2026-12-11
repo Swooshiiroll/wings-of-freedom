@@ -112,8 +112,8 @@ TEST_CASE("Selecting a plane shows the looks you have; locked ones are hidden (#
 }
 
 TEST_CASE("The Hangar's side and top views share one scale and fit side by side (#290)") {
-    // A P-51D-like plane (25 u long, 29 u span, 8 u tall) and a biplane, in the 1080p panel and a
-    // small one.
+    // A P-51D-like plane (25 u long, 29 u span, 8 u tall), a biplane and a P-38-like twin (the
+    // widest span), in the 1080p panel and a small one.
     for (const auto& [len, span, tall] :
          {std::array{25.0f, 29.0f, 8.0f}, std::array{18.0f, 23.0f, 7.0f},
           std::array{28.0f, 40.0f, 10.0f}}) {
@@ -126,6 +126,9 @@ TEST_CASE("The Hangar's side and top views share one scale and fit side by side 
             CHECK(len * static_cast<float>(f.px) <= static_cast<float>(f.side_w));
             CHECK(span * static_cast<float>(f.px) <= static_cast<float>(w - f.side_w));
             CHECK(std::max(len, tall) * static_cast<float>(f.px) <= static_cast<float>(h));
+            // With the margins for the outlines: 24 px across in all, 6 up and down.
+            CHECK((len + span) * static_cast<float>(f.px) <= static_cast<float>(w - 24));
+            CHECK(std::max(len, tall) * static_cast<float>(f.px) <= static_cast<float>(h - 6));
             // As big as fits: one more pixel to the u wouldn't.
             const auto more = static_cast<float>(f.px + 1);
             CHECK(((len + span) * more > static_cast<float>(w - 24) ||

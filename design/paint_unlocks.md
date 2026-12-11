@@ -59,7 +59,7 @@ chosen (the fitting screen has no Paint part).
   between owned planes.
 - **Its looks:** selecting a plane moves to its looks. Plain, then the Ace (Experte) look and the
   Tour Complete look once earned, each with its name and year.
-  - An unlocked look is shown on the profile as you scroll to it. Selecting it equips it for the
+  - An unlocked look is shown on the plane's views as you scroll to it. Selecting it equips it for the
     save, for that plane.
   - **A locked look isn't shown** (owner, 2026-12-10, from the pre.97 test; it used to be greyed
     out with its goal and your best, e.g. `6 KILLS IN ONE SORTIE - BEST 3`). Earning one still says
