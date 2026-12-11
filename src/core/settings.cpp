@@ -419,6 +419,10 @@ AutoLevel auto_level_in_use(const Settings& s, bool pad) noexcept {
     return pad ? s.pad_level : s.auto_level;
 }
 
+void pad_connected(Settings& s) noexcept {
+    s.pad_level = AutoLevel::Joystick;
+}
+
 bool parse_auto_level(std::string_view text, AutoLevel& out) noexcept {
     for (int i = 0; i < kAutoLevels; ++i) {
         const auto level = static_cast<AutoLevel>(i);

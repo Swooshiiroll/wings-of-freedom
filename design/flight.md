@@ -178,6 +178,9 @@ The simulation runs at a fixed **60 ticks per second**.
     holding on until the nose is home. A fast, powered dive is left alone, and the pitch keys always
     override.
   - **Off:** the nose stays where you leave it. A stall still drops it.
+  - **Joystick Relative** (pad only, #325, owner, 2026-12-11): flies as On. It's offered only
+    while your pad is connected and switched to each time it connects (`controller.md`, The
+    sticks).
   Height changes at speed × sin(pitch)
   × **1/3** (`flight.height_share`; owner, 2026-11-27: climbing should take a while), climbing and
   diving alike. Speed trades with the climb angle as before.

@@ -207,3 +207,14 @@ TEST_CASE("Only the keyboard's auto-leveling is saved; Joystick Relative never i
     CHECK_FALSE(parse_auto_level("joystick", out));
     CHECK(out == AutoLevel::On);
 }
+
+TEST_CASE(
+    "Your pad connecting turns auto-leveling to Joystick Relative; unplugged, the keys' (#325)") {
+    Settings s;
+    s.auto_level = AutoLevel::Assisted;
+    s.pad_level = AutoLevel::Off; // picked with the pad last time
+    pad_connected(s);
+    CHECK(auto_level_in_use(s, true) == AutoLevel::Joystick);
+    CHECK(auto_level_in_use(s, false) == AutoLevel::Assisted); // unplugged: the keyboard's again
+    CHECK(s.auto_level == AutoLevel::Assisted);
+}

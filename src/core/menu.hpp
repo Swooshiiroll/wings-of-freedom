@@ -157,7 +157,8 @@ struct Menu {
     bool sos_landing = false;  // at base after an SOS: no shop
     bool secret_plane = false; // at base in the secret F-22: it takes no upgrades, so no shop
     std::vector<std::string> report;     // at base: what the sortie earned
-    std::vector<std::string> pads;       // Controller: the connected pads' names
+    std::vector<std::string> pads;       // the connected pads' names: Controller, and Options'
+                                         // auto-leveling (Joystick Relative only with one, #325)
     int pad = 0;                         // and which of them is yours
     PadModel pad_model = PadModel::Xbox; // Controller: whose buttons it shows
 };

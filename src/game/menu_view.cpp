@@ -249,7 +249,7 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
             return level == AutoLevel::On            ? "The nose levels when you let go"
                    : level == AutoLevel::Assisted    ? "Levels when let go near level"
                    : level == AutoLevel::AssistGlide ? "Assisted, and glides when slow"
-                   : level == AutoLevel::Joystick    ? "The nose follows the stick"
+                   : level == AutoLevel::Joystick    ? "Follows the stick, levels when centred"
                                                      : "The nose stays where you leave it";
         }
         case kOptionsYourAim:

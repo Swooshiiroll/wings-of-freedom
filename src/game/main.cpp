@@ -3307,7 +3307,7 @@ int main(int argc, char** argv) {
             pad_gate.begin(pad_now.buttons);
             const bool unplugged = pads.take_unplugged();
             if (pads.take_connected()) {
-                settings.pad_level = AutoLevel::Joystick; // each time your pad connects (#325)
+                pad_connected(settings); // auto-leveling: Joystick Relative (#325)
             }
             PadState pad_started;
             pad_started.buttons = pad_new;
@@ -3566,10 +3566,8 @@ int main(int argc, char** argv) {
                     tapped = {};
                     asked = merge_commands(game::read_command(settings, keys.data(), switch_pressed,
                                                               next_pressed, extinguish_pressed,
-                                                              sos_pressed),
+                                                              sos_pressed, pads.any()),
                                            pad_command(pad, settings.pad));
-                    // The keyboard's auto-leveling, or the pad's while one is connected (#325).
-                    asked.level = auto_level_in_use(settings, pads.any());
                 }
                 const std::array<InputCommand, 1> commands = {
                     assist(steering, world, tuning.rules, 0, lock.body,

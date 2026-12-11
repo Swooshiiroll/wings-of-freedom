@@ -21,6 +21,7 @@ enum class AutoLevel : std::uint8_t {
 };
 inline constexpr int kAutoLevels = 4;    // the keyboard's choices, the ones saved
 inline constexpr int kPadAutoLevels = 5; // with your pad connected, Joystick Relative too
+static_assert(static_cast<int>(AutoLevel::Joystick) == kAutoLevels, "the pad's own comes last");
 
 // What one player (or one AI pilot) asks of their plane for one tick. Every plane is driven only
 // through these, never by the front end changing state directly, so a host or headless server
