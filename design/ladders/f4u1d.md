@@ -14,13 +14,67 @@ Drawn from the F4U-1D itself (its pylons and their loads), the early F4U-1 (its 
 | FUEL | 1 | 2 x 62 GAL WING TANKS | 1943 | R | +124 gal inside (not self-sealing), 361 in all; endurance 8.2 h (est., by fuel) | no | A REAL FIT OF THE EARLY F4U-1: A 62 GAL TANK IN EACH OUTER WING, UNSEALED; THE -1D DROPPED THEM FOR ITS PYLONS. | f4u1d [2], [23] |
 | FUEL | 2 | 150 GAL DROP TANK | 1944 | R | +150 gal, 387 in all; endurance 8.8 h (est., by fuel, no drag); the Navy's 1,500 mi at 176 mph | yes: a drop tank under one wing root | A REAL F4U-1D FIT: ONE 150 GAL TANK ON A BUILT-IN PYLON, THE NAVY'S LONG-RANGE LOAD, 1,500 MILES. | f4u1d [2][3] |
 | FUEL | 3 | 2 x 150 GAL DROP TANK | 1944 | R | +300 gal, 537 in all; endurance 12.2 h (est., by fuel, no drag) | yes: a drop tank under each wing root | A REAL F4U-1D FIT: A 150 GAL TANK ON EACH BUILT-IN PYLON, MORE THAN DOUBLING ITS FUEL. | f4u1d [2] |
-| ARMOUR | 0 | ARMOUR, SEALED TANKS | 1944 | R | zones: PILOT; sealed tanks (halve leaks); weight: 394 lb (plates 215: 35 forward, 155 aft, a 25 lb deflection plate; sealed cells 179; already in the plane's figures) | no | PLATE BEFORE AND BEHIND THE PILOT, A DEFLECTION PLATE, BULLET-RESISTANT GLASS AND SEALED TANKS, AS BUILT. | f4u1d [2] |
-| ARMOUR | 1 | OIL TANK ARMOUR | 1943 | R | zones: PILOT, ENGINE; sealed tanks; weight: 426 lb (factory 394 + the oil tank's 32) | no | A REAL FIT OF THE EARLY F4U-1: A 32 LB PLATE GUARDING THE OIL TANK AHEAD OF THE COCKPIT, WHICH THE -1D DROPPED. | f4u1d [2], [23] |
-| ARMOUR | 2 | WING ARMOUR PLATE | 1944 | F | zones: PILOT, WINGS; sealed tanks; weight: 579 lb (factory 394 + plate 185, est.) | no | A FIELD MOD ADDED TO THE FACTORY ARMOUR: PLATE UNDER THE WING GUN BAYS AND AMMUNITION, WHICH HAD NONE. | est. (Notes) |
-| ARMOUR | 3 | TAIL ARMOUR PLATE | 1944 | F | zones: PILOT, TAIL; sealed tanks; weight: 454 lb (factory 394 + plate 60, est.) | no | A FIELD MOD ADDED TO THE FACTORY ARMOUR: PLATE ROUND THE TAIL'S CONTROL RUNS AND HINGES, WHICH HAD NONE. | est. (Notes) |
-| ARMOUR | 4 | FUSELAGE ARMOUR PLATE | 1944 | F | zones: PILOT, FUSELAGE; sealed tanks; weight: 579 lb (factory 394 + plate 185, est.) | no | A FIELD MOD ADDED TO THE FACTORY ARMOUR: PLATE ROUND THE FUSELAGE TANK'S SIDES AND THE CONTROL RUNS. | est. (Notes) |
 | BOMBS | 0 | NONE | 1944 | R | none | no |  | f4u1d [2] |
 | BOMBS | 1 | 2 x 1,000 LB BOMBS | 1944 | R | 2 x 1,000 lb (2,000 lb) | yes: a bomb under each wing root | A REAL F4U-1D FIT: ITS BUILT-IN PYLONS TOOK A 1,000 LB BOMB EACH, MAKING THE CORSAIR A FIGHTER-BOMBER. | f4u1d [2][6] |
+
+## Armour by zone (#315)
+
+Approved by the owner on 2026-12-10 (`design/armour.md`, The regroup's decisions). It replaces this
+ladder's ARMOUR rows: one fit per zone, every zone at once, and SEALED TANKS a row of its own. Notes
+elsewhere in this file that name ARMOUR steps describe those old rows. `[AR]` is `design/armour.md`,
+`[HP]` `design/hangar_parts.md`; the other tags are this file's Sources.
+
+**Normal gross weight: 12,175 lb**, the BuAer sheet's combat weight with its 237 gal (f4u1d [2]), the weight
+the ladder's plates were sized from. Factory tank: 237 gal (FUEL 0); its sealing is printed (179 lb,
+f4u1d [2]).
+
+**Step 0 is NONE** in every zone: none of the fighters of 1943-45 has factory armour in the game (owner,
+2026-12-07, [HP]), so the real factory kit is step 1, to buy. **It weighs nothing, and so does its sealing**
+(armour.md, Weight; Q6): the ladder says both are "already in the plane's figures". A bigger kit that includes
+it costs only what it adds. The first figure in Weight is what a fit costs. Rows run NONE first, then lightest
+first; step numbers keep the research's order.
+
+| Zone | Step | Name | Year | R/F | Covers | Weight (lb) | Note | Sources |
+|---|---|---|---|---|---|---|---|---|
+| PILOT | 0 | NONE |  |  | — | 0 |  | [HP] (#247) |
+| PILOT | 1 | PILOT ARMOUR, GLASS | 1944 | R | PILOT | 0 (in the plane's figures; kit 215 lb: plates 35 forward, 155 aft, a 25 lb deflection plate) | THE REAL FACTORY KIT: PLATE BEFORE AND BEHIND THE PILOT, A DEFLECTION PLATE AND BULLET-RESISTANT GLASS. | f4u1d [2] |
+| PILOT | 2 | OIL TANK ARMOUR | 1943 | R | PILOT, ENGINE | 32 (what it adds to the factory kit in the figures; whole kit 247 lb) | A REAL FIT OF THE EARLY F4U-1: A 32 LB PLATE GUARDING THE OIL TANK AHEAD OF THE COCKPIT, WHICH THE -1D DROPPED. | f4u1d [2], [23] |
+| ENGINE | 0 | NONE |  |  | — | 0 |  | [HP] (#247) |
+| ENGINE | 1 | OIL TANK ARMOUR | 1943 | R | PILOT, ENGINE | 32 (the same kit; whole kit 247 lb) | A REAL FIT OF THE EARLY F4U-1: A 32 LB PLATE GUARDING THE OIL TANK AHEAD OF THE COCKPIT, WHICH THE -1D DROPPED. | f4u1d [2], [23] |
+| ENGINE | 2 | ENGINE ARMOUR PLATE | 1944 | F | ENGINE | 245 (est., 2% of 12,175) | A FIELD MOD: PLATE UNDER THE DOUBLE WASP AND ROUND ITS OIL COOLERS, FOR THE ENGINE ALONE. | est. (the plate rule), [AR] Q9 |
+| WINGS | 0 | NONE |  |  | — | 0 |  | [HP] (#247) |
+| WINGS | 1 | WING ARMOUR PLATE | 1944 | F | WINGS | 185 (est., 1.5% of 12,175) | A FIELD MOD: PLATE UNDER THE WING GUN BAYS AND AMMUNITION, WHICH HAD NONE. | est. (Notes) |
+| TAIL | 0 | NONE |  |  | — | 0 |  | [HP] (#247) |
+| TAIL | 1 | TAIL ARMOUR PLATE | 1944 | F | TAIL | 60 (est., 0.5% of 12,175) | A FIELD MOD: PLATE ROUND THE TAIL'S CONTROL RUNS AND HINGES, WHICH HAD NONE. | est. (Notes) |
+| FUSELAGE | 0 | NONE |  |  | — | 0 |  | [HP] (#247) |
+| FUSELAGE | 1 | FUSELAGE ARMOUR PLATE | 1944 | F | FUSELAGE | 185 (est., 1.5% of 12,175) | A FIELD MOD: PLATE ROUND THE FUSELAGE TANK'S SIDES AND THE CONTROL RUNS. | est. (Notes) |
+| TANKS | 0 | NONE |  |  | — | 0 |  | [HP] (#247) |
+| TANKS | 1 | SEALED TANKS | 1944 | R | TANKS (halves leaks) | 0 (in the plane's figures; sealing 179 lb, f4u1d [2], printed) | THE REAL FACTORY KIT: A SELF-SEALING FUSELAGE TANK, 179 LB OF CELLS ON THE NAVY'S SHEET. | f4u1d [2] |
+
+### Changed from the old ARMOUR rows
+
+- **Step 0 is NONE, the kit step 1** (armour.md: only the P-40E, F4F-4 and P-38F have factory armour), as the
+  game already has it since #247.
+- **The kit split:** ARMOUR 0's 394 lb was 215 lb of plates and 179 lb of sealed cells (both printed). The
+  plates are PILOT step 1; the sealing is SEALED TANKS, a real fit. **Both weigh nothing** (owner, Q6), their
+  weights kept for the record.
+- **The kit's note** is the game's (owner-reworded 2026-12-07), split into the PILOT and TANKS notes above
+  (approved, Q2).
+- **The kit renamed** `ARMOUR, SEALED TANKS` → `PILOT ARMOUR, GLASS` (owner, Q2).
+- **ARMOUR 1 `OIL TANK ARMOUR` is the whole kit** (owner, Q3): the factory kit and the F4U-1's 32 lb oil-tank
+  plate, 247 lb, PILOT and ENGINE (426 lb before, with the sealing). It costs 32 lb, what it adds to the
+  weightless factory kit (Q6). Its note is unchanged.
+- **The plates lose the factory kit:** WINGS 579 → 185 lb, TAIL 454 → 60, FUSELAGE 579 → 185 (each plate
+  alone), and each covers only its own zone, with no sealed tanks.
+- **Notes reworded:** each plate's "A FIELD MOD ADDED TO THE FACTORY ARMOUR:" becomes "A FIELD MOD:".
+- **New (Q9): an ENGINE field plate,** 245 lb by the shared rule (the ladder's own "an ENGINE plate would be
+  245"), as `OIL TANK ARMOUR` was the zone's only fit and also covers PILOT. It is heavier than the 32 lb the
+  kit costs; it costs less to buy, one zone against two (armour.md, NQ3).
+- **Revised 2026-12-10:** the names (Q2), the whole oil-tank kit (Q3), the weightless kit and sealing (Q6), the
+  ENGINE plate (Q9). The sealing is printed in pounds, so it stays (Q7).
+- Nothing dropped.
+
+**Old saves:** today's `ARMOUR, SEALED TANKS` (sealed) → PILOT: PILOT ARMOUR, GLASS and TANKS: SEALED TANKS.
 
 ## Notes
 

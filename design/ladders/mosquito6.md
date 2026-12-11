@@ -15,13 +15,68 @@ Drawn from the FB.VI's own Series 1 and 2, its 1943-44 changes (AFDU's larger am
 | FUEL | 0 | 452 GAL TANKS | 1943 | R | 452 gal inside (centre 50, inner wing 286, outer 116); 4.3 h (est.) | no | 452 GALLONS IN SELF-SEALING TANKS IN THE FUSELAGE AND WINGS: OVER FOUR HOURS, FOR LONG INTRUDER SORTIES. | mosquito6 [4][7] |
 | FUEL | 1 | 2 x 50 GAL DROP TANKS | 1943 | R | +100 gal, 552 in all (+22%); about 5.3 h (est.) | yes: a drop tank under each wing | A REAL FIT FROM THE FIRST FB.VIS: A 50 GAL DROP TANK UNDER EACH WING IN PLACE OF A BOMB, A FIFTH MORE FUEL. | mosquito6 [7][8][10] |
 | FUEL | 2 | 2 x 100 GAL TANKS | 1944 | R | +200 gal, 652 in all (+44%); about 6.2 h (est.) | yes: a big drop tank under each wing | A REAL FIT FOR THE LONGEST SORTIES: A 100 GAL DROP TANK UNDER EACH WING, 44% MORE FUEL THAN INSIDE. | mosquito6 [7][8] |
-| ARMOUR | 0 | ARMOUR, SEALED TANKS | 1943 | R | zones: PILOT (the crew); sealed tanks; weight: 435 lb (est.: a 30 lb screen, a 10 lb deflector plate, 396 lb of tank sealing), in the plane's figures | no | A BULLET-PROOF WINDSCREEN WITH A DEFLECTOR PLATE AHEAD OF IT, AND SELF-SEALING FUEL TANKS, FROM THE FACTORY. | mosquito6 [7][8][18], f4f4 [1] |
-| ARMOUR | 1 | 900 LB EXTRA ARMOUR | 1943 | R | zones: PILOT, ENGINE (both engines); sealed tanks; weight: 1,335 lb (est.: step 0's 435 + the FB.XVIII's 900) | no | A REAL FIT OF THE FB.XVIII: 900 LB MORE ARMOUR ROUND THE ENGINES, NOSE AND COCKPIT FLOOR, AGAINST U-BOAT FIRE. | mosquito6 [8], [4] |
-| ARMOUR | 2 | WING ARMOUR PLATE | 1943 | F | zones: PILOT, WINGS; sealed tanks; weight: 750 lb (est.: step 0's 435 + a 315 lb plate, 1.5% of the plane's 21,020 lb) | no | A FIELD MOD ADDED TO THE FACTORY ARMOUR: STEEL PLATES UNDER THE WING ROOTS AND SPARS. | [10] |
-| ARMOUR | 3 | TAIL ARMOUR PLATE | 1943 | F | zones: PILOT, TAIL; sealed tanks; weight: 540 lb (est.: step 0's 435 + a 105 lb plate, 0.5% of the plane's 21,020 lb) | no | A FIELD MOD ADDED TO THE FACTORY ARMOUR: STEEL PLATES ROUND THE TAIL'S CONTROL RUNS. | [10] |
-| ARMOUR | 4 | FUSELAGE ARMOUR PLATE | 1943 | F | zones: PILOT, FUSELAGE; sealed tanks; weight: 750 lb (est.: step 0's 435 + a 315 lb plate, 1.5% of the plane's 21,020 lb) | no | A FIELD MOD ADDED TO THE FACTORY ARMOUR: STEEL PLATES ON THE FUSELAGE'S SIDES AND FLOOR BEHIND THE CREW. | [10] |
 | BOMBS | 0 | 2 x 500 LB BOMBS | 1943 | R | 2 x 500 lb in the bay (1,000 lb) | no (inside the bay) | THE SERIES 2'S SHORT BAY BEHIND THE CANNON HELD TWO 500 LB BOMBS, WHERE THE SERIES 1 TOOK 250S. | mosquito6 [8][10][14] |
 | BOMBS | 1 | 4 x 500 LB BOMBS | 1943 | R | 4 x 500 lb (2,000 lb): the bay's two and one on each wing carrier | yes: a 500 lb bomb under each wing | A REAL FIT OF THE SERIES 2: ITS STRONGER WING TOOK A 500 LB BOMB EACH SIDE TOO, DOUBLING THE LOAD TO 2,000 LB. | mosquito6 [10][14][24] |
+
+## Armour by zone (#315)
+
+Approved by the owner on 2026-12-10 (`design/armour.md`, The regroup's decisions). It replaces this
+ladder's ARMOUR rows: one fit per zone, every zone at once, and SEALED TANKS a row of its own. Notes
+elsewhere in this file that name ARMOUR steps describe those old rows. `[AR]` is `design/armour.md`,
+`[HP]` `design/hangar_parts.md`; the other tags are this file's Sources.
+
+**Normal gross weight: 21,020 lb**, HJ679's "normal typical service load" (the plane doc; ladder [10]), the
+weight the ladder's plates were sized from. Factory tanks: 452 Imp gal, 543 US gal (FUEL 0).
+
+**Step 0 is NONE** in every zone: none of the fighters of 1943-45 has factory armour in the game (owner,
+2026-12-07, [HP]), so the real factory kit is step 1, to buy. **It weighs nothing, and so does its sealing**
+(armour.md, Weight; Q6): the ladder says both are "in the plane's figures". The FB.XVIII kit costs only what it
+adds. The first figure in Weight is what a fit costs. Rows run NONE first, then lightest first; step numbers
+keep the research's order.
+
+| Zone | Step | Name | Year | R/F | Covers | Weight (lb) | Note | Sources |
+|---|---|---|---|---|---|---|---|---|
+| PILOT | 0 | NONE |  |  | — | 0 |  | [HP] (#247) |
+| PILOT | 1 | ARMOURED SCREEN | 1943 | R | PILOT (the crew) | 0 (in the plane's figures; kit 40 lb, est.: a 30 lb screen, a 10 lb deflector plate) | THE REAL FACTORY KIT: A BULLET-PROOF WINDSCREEN WITH A DEFLECTOR PLATE AHEAD OF IT. | mosquito6 [8][18] |
+| PILOT | 2 | 900 LB EXTRA ARMOUR | 1943 | R | PILOT, ENGINE (both engines) | 900 (what it adds to the factory kit in the figures; whole kit 940 lb) | A REAL FIT OF THE FB.XVIII: 900 LB MORE ARMOUR ROUND THE ENGINES, NOSE AND COCKPIT FLOOR, AGAINST U-BOAT FIRE. | mosquito6 [8], [4] |
+| ENGINE | 0 | NONE |  |  | — | 0 |  | [HP] (#247) |
+| ENGINE | 2 | ENGINE ARMOUR PLATES | 1943 | F | ENGINE (both engines) | 840 (est., 420 an engine, 2% of 21,020 each) | A FIELD MOD: STEEL PLATES UNDER EACH MERLIN AND ROUND THE RADIATORS IN THE WING ROOTS. | est. (the plate rule), [AR] Q9 |
+| ENGINE | 1 | 900 LB EXTRA ARMOUR | 1943 | R | PILOT, ENGINE (both engines) | 900 (the same kit; whole kit 940 lb) | A REAL FIT OF THE FB.XVIII: 900 LB MORE ARMOUR ROUND THE ENGINES, NOSE AND COCKPIT FLOOR, AGAINST U-BOAT FIRE. | mosquito6 [8], [4] |
+| WINGS | 0 | NONE |  |  | — | 0 |  | [HP] (#247) |
+| WINGS | 1 | WING ARMOUR PLATE | 1943 | F | WINGS | 315 (est., 1.5% of 21,020) | A FIELD MOD: STEEL PLATES UNDER THE WING ROOTS AND SPARS. | [10] |
+| TAIL | 0 | NONE |  |  | — | 0 |  | [HP] (#247) |
+| TAIL | 1 | TAIL ARMOUR PLATE | 1943 | F | TAIL | 105 (est., 0.5% of 21,020) | A FIELD MOD: STEEL PLATES ROUND THE TAIL'S CONTROL RUNS. | [10] |
+| FUSELAGE | 0 | NONE |  |  | — | 0 |  | [HP] (#247) |
+| FUSELAGE | 1 | FUSELAGE ARMOUR PLATE | 1943 | F | FUSELAGE | 315 (est., 1.5% of 21,020) | A FIELD MOD: STEEL PLATES ON THE FUSELAGE'S SIDES AND FLOOR BEHIND THE CREW. | [10] |
+| TANKS | 0 | NONE |  |  | — | 0 |  | [HP] (#247) |
+| TANKS | 1 | SEALED TANKS | 1943 | R | TANKS (halves leaks) | 0 (in the plane's figures; sealing 475 lb, est.: 543 US gal x 0.875) | THE REAL FACTORY KIT: SELF-SEALING FUEL TANKS IN THE FUSELAGE AND WINGS, ALL 452 GALLONS. | mosquito6 [7], f4f4 [1] |
+
+### Changed from the old ARMOUR rows
+
+- **Step 0 is NONE, the kit step 1** (armour.md: only the P-40E, F4F-4 and P-38F have factory armour), as the
+  game already has it since #247.
+- **The kit split:** ARMOUR 0's 435 lb was 40 lb of armour and the sealing (both est.). The armour is PILOT
+  step 1; the sealing is SEALED TANKS, real. **Both weigh nothing** (owner, Q6), their weights kept for the
+  record.
+- **The sealing per US gallon** (owner, Q7): the ladder's 396 lb was 452 gal x 0.875 per Imperial gallon; per US
+  gallon it is 475 lb.
+- **The kit's note** is the game's (owner-reworded 2026-12-07), split into the PILOT and TANKS notes above
+  (approved, Q2).
+- **The kit renamed** `ARMOUR, SEALED TANKS` → `ARMOURED SCREEN` (owner, Q2).
+- **ARMOUR 1 `900 LB EXTRA ARMOUR` is the whole kit** (owner, Q3): the factory kit and the FB.XVIII's 900 lb,
+  940 lb, PILOT and ENGINE, without the sealing (1,335 lb before, with it). It costs 900 lb, what it adds (Q6).
+  Its note is history ("900 LB MORE"), so it is unchanged.
+- **The plates lose the factory kit:** WINGS 750 → 315 lb, TAIL 540 → 105, FUSELAGE 750 → 315 (each plate
+  alone), and each covers only its own zone, with no sealed tanks.
+- **Notes reworded:** each plate's "A FIELD MOD ADDED TO THE FACTORY ARMOUR:" becomes "A FIELD MOD:".
+- **New (Q9): ENGINE field plates,** 840 lb (420 an engine) by the shared rule, as the 900 lb kit was the zone's
+  only fit and also covers PILOT. They are a little lighter than the kit and cover the engines alone. The name
+  is plural, as the Beaufighter's twin-engine plates are.
+- **Revised 2026-12-10:** the names (Q2), the whole 900 lb kit (Q3), the weightless kit and sealing (Q6), the
+  sealing per US gallon (Q7), the ENGINE plates (Q9).
+- Nothing dropped.
+
+**Old saves:** today's `ARMOUR, SEALED TANKS` (sealed) → PILOT: ARMOURED SCREEN and TANKS: SEALED TANKS.
 
 ## Notes
 

@@ -12,17 +12,48 @@ Drawn from the He 51's own variants (A-1, A-2, B-1, B-2, C-1, C-2), its prototyp
 | GUNS | 1 | THIRD MG 17 | 1936 | F | adds a 3rd entry: Rifle, 1,000 rpm (est.), 500 rds, 0 u (+50% fire) | no | A FIELD MOD: A THIRD MG 17 ON THE MIDDLE LINE, HALF AS MUCH FIRE AGAIN. NO HE 51 EVER CARRIED ONE. | [G-upg][AT] |
 | FUEL | 0 | 210 L TANK | 1935 | R | 210 L; 2.0 h (est.) | no | 210 LITRES IN A TANK UNDER THE COCKPIT, PUMPED UP TO A SMALL TANK OVER THE ENGINE. | [G-planes][FF] |
 | FUEL | 1 | 170 L DROP TANK | 1935 | R | +170 L (+81%): est. 3.6 h | yes: a drop tank under the fuselage | A REAL FIT OF THE B-1: A 170 L DROP TANK UNDER THE FUSELAGE, NEARLY DOUBLING THE 210 L INSIDE. | [2][5][FF] |
-| ARMOUR | 0 | NONE | 1935 | R | zones: none; weight: 0 lb | no |  | [1] |
-| ARMOUR | 1 | SEAT ARMOUR PLATE | 1936 | F | zones: PILOT; no sealed tanks; weight: 40 lb (est.) | no | A FIELD MOD: NO HE 51 CARRIED ARMOUR, SO A PLATE BEHIND THE SEAT GUARDS THE PILOT. | [AT] |
-| ARMOUR | 2 | ENGINE ARMOUR PLATE | 1936 | F | zones: ENGINE; weight: 85 lb (est.) | no | A FIELD MOD: STEEL PLATES UNDER THE ENGINE AND RADIATOR, FOR THE LOW ATTACKS OF SPAIN. NO HE 51 HAD ANY. | [AT] |
-| ARMOUR | 3 | WING ARMOUR PLATE | 1936 | F | zones: WINGS; weight: 65 lb (est.) | no | A FIELD MOD: STEEL PLATES OVER THE WING ROOTS, WHERE THE SPARS AND STRUTS MEET. NO HE 51 HAD WING ARMOUR. | [AT] |
-| ARMOUR | 4 | TAIL ARMOUR PLATE | 1936 | F | zones: TAIL; weight: 20 lb (est.) | no | A FIELD MOD: A PLATE ROUND THE TAIL'S CONTROL CABLES AND TAILPLANE ROOTS, SO HITS THERE DO LESS HARM. | [AT] |
-| ARMOUR | 5 | FUSELAGE ARMOUR PLATE | 1936 | F | zones: FUSELAGE; weight: 65 lb (est.) | no | A FIELD MOD: PLATES ROUND THE FUSELAGE BEHIND THE COCKPIT, GUARDING THE TANK AND THE CONTROL RUNS. | [AT] |
 | BOMBS | 0 | NONE | 1935 | R | none as built (owner, 2026-12-06) | no |  | [1][2][FF] |
 | BOMBS | 1 | 6 x 10 KG BOMBS | 1936 | R | 6 x 22 lb (10 kg conv.), 132 lb in all | yes: six small bombs on racks under the wings | A REAL FIT OF THE C-1, THE GROUND-ATTACK HE 51 OF SPAIN: SIX 10 KG BOMBS UNDER THE WINGS. THE B CARRIED NONE. | [1][3] |
 | BOMBS | 2 | 4 x 50 KG BOMBS | 1937 | R | 4 x 110 lb (50 kg conv.), 441 lb in all | yes: four bombs on racks under the wings | A REAL FIT OF THE C-1: RACKS FOR FOUR 50 KG BOMBS, OVER THREE TIMES THE 10 KG LOAD, FOR HARDER TARGETS. | [2][3][5] |
 | WING FLAPS | 0 | NONE | 1935 | R | stall 59 mph (est., its 95 km/h landing speed; owner, 2026-12-08) | no |  | [G-planes][AT] |
 | WING FLAPS | 1 | WING FLAPS | 1936 | F | stall 59 to 53 mph (est., the game's 11%) | no | A FIELD MOD: THE HE 51 HAD NO FLAPS. WITH THEM IT FLIES SLOWER BEFORE IT STALLS. | [AT] |
+
+## Armour by zone (#315)
+
+Approved by the owner on 2026-12-10 (`design/armour.md`, The regroup's decisions). It replaces this
+ladder's ARMOUR rows: one fit per zone, every zone at once, and SEALED TANKS a row of its own. Notes
+elsewhere in this file that name ARMOUR steps describe those old rows. `[AR]` is `design/armour.md`,
+`[HP]` `design/hangar_parts.md`; the other tags are this file's Sources.
+
+**Normal gross weight: 4,189 lb** (1,900 kg, [1]), the weight the ladder's plates were sized from.
+Factory tanks: 210 L, 55.5 US gal (FUEL 0).
+
+| Zone | Step | Name | Year | R/F | Covers | Weight (lb) | Note | Sources |
+|---|---|---|---|---|---|---|---|---|
+| PILOT | 0 | NONE | 1935 | R | — | 0 |  | [1] |
+| PILOT | 1 | SEAT ARMOUR PLATE | 1936 | F | PILOT | 40 (est., 1% of 4,189) | A FIELD MOD: NO HE 51 CARRIED ARMOUR, SO A PLATE BEHIND THE SEAT GUARDS THE PILOT. | [AT] |
+| ENGINE | 0 | NONE | 1935 | R | — | 0 |  | [1] |
+| ENGINE | 1 | ENGINE ARMOUR PLATE | 1936 | F | ENGINE | 85 (est., 2% of 4,189) | A FIELD MOD: STEEL PLATES UNDER THE ENGINE AND RADIATOR, FOR THE LOW ATTACKS OF SPAIN. NO HE 51 HAD ANY. | [AT] |
+| WINGS | 0 | NONE | 1935 | R | — | 0 |  | [1] |
+| WINGS | 1 | WING ARMOUR PLATE | 1936 | F | WINGS | 65 (est., 1.5% of 4,189) | A FIELD MOD: STEEL PLATES OVER THE WING ROOTS, WHERE THE SPARS AND STRUTS MEET. NO HE 51 HAD WING ARMOUR. | [AT] |
+| TAIL | 0 | NONE | 1935 | R | — | 0 |  | [1] |
+| TAIL | 1 | TAIL ARMOUR PLATE | 1936 | F | TAIL | 20 (est., 0.5% of 4,189) | A FIELD MOD: A PLATE ROUND THE TAIL'S CONTROL CABLES AND TAILPLANE ROOTS, SO HITS THERE DO LESS HARM. | [AT] |
+| FUSELAGE | 0 | NONE | 1935 | R | — | 0 |  | [1] |
+| FUSELAGE | 1 | FUSELAGE ARMOUR PLATE | 1936 | F | FUSELAGE | 65 (est., 1.5% of 4,189) | A FIELD MOD: PLATES ROUND THE FUSELAGE BEHIND THE COCKPIT, GUARDING THE TANK AND THE CONTROL RUNS. | [AT] |
+| TANKS | 0 | NONE | 1935 | R | — | 0 |  | [1] |
+| TANKS | 1 | SEALED TANKS | 1936 | F | TANKS (halves leaks) | 50 (est.: 55.5 gal x 0.875 = 49) | A FIELD MOD: NO HE 51 TANK SEALING WAS FOUND, SO SELF-SEALING COVERS ON ITS TANKS HALVE LEAKS. | Per fit (nothing found), est. ([AR] rate) |
+
+### Changed from the old ARMOUR rows
+
+- **Regrouped by zone:** ARMOUR 1 to 5 become step 1 of PILOT, ENGINE, WINGS, TAIL and FUSELAGE. Each plate
+  already stood alone, so no weight changes and no note is reworded.
+- **New: SEALED TANKS** (TANKS), a field mod (the ladder found nothing on the He 51's tanks), 50 lb at armour.md's rate.
+- Nothing dropped or merged.
+- **Revised for the owner's decisions of 2026-12-10** (armour.md, The regroup's decisions): the TANKS fit is
+  named SEALED TANKS (Q2). Nothing else applies: no real kit, nothing in the plane's figures (Q6), and every
+  zone has a fit of its own (Q9).
+
+**Old saves:** today's `SEAT ARMOUR PLATE` → PILOT: SEAT ARMOUR PLATE. Not sealed.
 
 ## Notes
 

@@ -14,16 +14,49 @@ Drawn from the High Speed Fury K3586 (1933, a prototype's engine), the Fury II (
 | GUNS | 1 | 4 GUNS, 2 IN WINGS | 1937 | R | 2 x Rifle .303, 850 rpm, 600 rds, at ±0.5 u; plus 2 x Rifle, 1,000 rpm (est.), 500 rds (est.), at ±4.0 u | yes: a gun under each lower wing | A REAL FIT OF THE YUGOSLAV FURIES: A GUN UNDER EACH LOWER WING, DOUBLING THE TWO COWL GUNS' FIRE. | fury1 [A][D] |
 | FUEL | 0 | 50 GAL TANKS | 1931 | R | about 50 gal (est.); 1.7 h (game, est.) | no | ABOUT 50 GALLONS (EST.) IN A MAIN TANK AND A GRAVITY TANK, FOR A RANGE OF ABOUT 300 MILES. | [1][2], fury1 [B] |
 | FUEL | 1 | BELLY TANK | 1931 | F | about +22 gal (est.); 2.5 h (the game's 45% more) | yes: a tank under the belly | A FIELD MOD: NO FURY CARRIED AN EXTRA TANK, SO A TANK SLUNG UNDER THE BELLY STRETCHES ITS SHORT RANGE. | fury1 [A][D], [AT] |
-| ARMOUR | 0 | NONE | 1931 | R | zones: none; weight: 0 lb | no |  | fury1 [B][C] |
-| ARMOUR | 1 | SEAT ARMOUR PLATE | 1931 | F | zones: PILOT; weight: 35 lb (est., 1% of the 3,490 lb gross weight) | no | A FIELD MOD: THE FURY CARRIED NO ARMOUR, SO A PLATE BEHIND THE SEAT GUARDS THE PILOT. | fury1 (Upgrades), [AT], [HP] |
-| ARMOUR | 2 | ENGINE ARMOUR PLATE | 1931 | F | zones: ENGINE; weight: 70 lb (est., 2% of 3,490 lb) | no | A FIELD MOD: NO FURY HAD ENGINE ARMOUR, SO STEEL PLATES UNDER AND BESIDE THE KESTREL GUARD IT. | fury1 [B][C], [HP] |
-| ARMOUR | 3 | WING ARMOUR PLATE | 1931 | F | zones: WINGS; weight: 50 lb (est., 1.5% of 3,490 lb) | no | A FIELD MOD: PLATES OVER THE WING ROOTS AND STRUT FITTINGS, WHICH NO FURY EVER HAD ARMOURED. | fury1 [B][C], [HP] |
-| ARMOUR | 4 | TAIL ARMOUR PLATE | 1931 | F | zones: TAIL; weight: 15 lb (est., 0.5% of 3,490 lb) | no | A FIELD MOD: PLATES OVER THE TAIL'S CONTROL RUNS AND FITTINGS, WHICH NO FURY EVER HAD ARMOURED. | fury1 [B][C], [HP] |
-| ARMOUR | 5 | FUSELAGE ARMOUR PLATE | 1931 | F | zones: FUSELAGE; weight: 50 lb (est., 1.5% of 3,490 lb) | no | A FIELD MOD: PLATES ALONG THE FUSELAGE SIDES, OVER THE MAIN TANK, WHERE NO FURY EVER HAD ANY. | fury1 [B][C], [HP] |
 | BOMBS | 0 | NONE | 1931 | R | none | no |  | fury1 [A][B][C][G] |
 | BOMBS | 1 | 4 x 20 LB BOMBS | 1932 | R | 4 x 20 lb, 80 lb | yes: four small bombs on racks under the lower wings | A CLOSE VARIANT'S FIT: THE NIMROD, THE FURY'S NAVAL SISTER, CARRIED FOUR 20 LB BOMBS ON RACKS UNDER ITS WINGS. | fury1 [J], [3] |
 | WING FLAPS | 0 | NONE | 1931 | R | stall 60 mph (game, est.) | no |  | fury1 [S][T] |
 | WING FLAPS | 1 | WING FLAPS | 1931 | F | stall 60 to 53 mph (the game's 11%, `upgrade.flap_stall`; est.) | no | A FIELD MOD: THE FURY HAD NO FLAPS, ONLY AILERONS ON THE UPPER WING. WITH THEM IT STALLS SLOWER. | fury1 [S][T], [AT] |
+
+## Armour by zone (#315)
+
+Approved by the owner on 2026-12-10 (`design/armour.md`, The regroup's decisions). It replaces this
+ladder's ARMOUR rows: one fit per zone, every zone at once, and SEALED TANKS a row of its own. Notes
+elsewhere in this file that name ARMOUR steps describe those old rows. `[AR]` is `design/armour.md`,
+`[HP]` `design/hangar_parts.md`; the other tags are this file's Sources.
+
+**Normal gross weight: 3,490 lb** (fury1 [B][C]), the weight the ladder's plates were sized from.
+Factory tanks: about 50 Imp gal (est.), 60 US gal (FUEL 0).
+
+| Zone | Step | Name | Year | R/F | Covers | Weight (lb) | Note | Sources |
+|---|---|---|---|---|---|---|---|---|
+| PILOT | 0 | NONE | 1931 | R | — | 0 |  | fury1 [B][C] |
+| PILOT | 1 | SEAT ARMOUR PLATE | 1931 | F | PILOT | 35 (est., 1% of 3,490) | A FIELD MOD: THE FURY CARRIED NO ARMOUR, SO A PLATE BEHIND THE SEAT GUARDS THE PILOT. | fury1 (Upgrades), [AT], [HP] |
+| ENGINE | 0 | NONE | 1931 | R | — | 0 |  | fury1 [B][C] |
+| ENGINE | 1 | ENGINE ARMOUR PLATE | 1931 | F | ENGINE | 70 (est., 2% of 3,490) | A FIELD MOD: NO FURY HAD ENGINE ARMOUR, SO STEEL PLATES UNDER AND BESIDE THE KESTREL GUARD IT. | fury1 [B][C], [HP] |
+| WINGS | 0 | NONE | 1931 | R | — | 0 |  | fury1 [B][C] |
+| WINGS | 1 | WING ARMOUR PLATE | 1931 | F | WINGS | 50 (est., 1.5% of 3,490) | A FIELD MOD: PLATES OVER THE WING ROOTS AND STRUT FITTINGS, WHICH NO FURY EVER HAD ARMOURED. | fury1 [B][C], [HP] |
+| TAIL | 0 | NONE | 1931 | R | — | 0 |  | fury1 [B][C] |
+| TAIL | 1 | TAIL ARMOUR PLATE | 1931 | F | TAIL | 15 (est., 0.5% of 3,490) | A FIELD MOD: PLATES OVER THE TAIL'S CONTROL RUNS AND FITTINGS, WHICH NO FURY EVER HAD ARMOURED. | fury1 [B][C], [HP] |
+| FUSELAGE | 0 | NONE | 1931 | R | — | 0 |  | fury1 [B][C] |
+| FUSELAGE | 1 | FUSELAGE ARMOUR PLATE | 1931 | F | FUSELAGE | 50 (est., 1.5% of 3,490) | A FIELD MOD: PLATES ALONG THE FUSELAGE SIDES, OVER THE MAIN TANK, WHERE NO FURY EVER HAD ANY. | fury1 [B][C], [HP] |
+| TANKS | 0 | NONE | 1931 | R | — | 0 |  | fury1 [B][C] |
+| TANKS | 1 | SEALED TANKS | 1931 | F | TANKS (halves leaks) | 55 (est.: 60 US gal x 0.875 = 52.5) | A FIELD MOD, WITH NO RECORD OF ONE: SELF-SEALING COVERS ON THE MAIN AND GRAVITY TANKS HALVE LEAKS. | est. ([AR] rate) |
+
+### Changed from the old ARMOUR rows
+
+- **Regrouped by zone:** ARMOUR 1 to 5 become step 1 of PILOT, ENGINE, WINGS, TAIL and FUSELAGE. Each plate
+  already stood alone, so no weight changes and no note is reworded.
+- **New: SEALED TANKS** (TANKS), a field mod (the research didn't look at the Fury's tanks, so the note says "with no
+  record of one"), 55 lb at armour.md's rate on the tanks' 50 Imp gal (est.), converted to US gallons.
+  52.5 lb rounds to 55 by a hair (52.54).
+- Nothing dropped or merged.
+- **Revised for the owner's decisions of 2026-12-10** (armour.md, The regroup's decisions): the TANKS fit is
+  named SEALED TANKS (Q2); its weight was already per US gallon (Q7). Nothing else applies: no real kit,
+  nothing in the plane's figures (Q6), and every zone has a fit of its own (Q9).
+
+**Old saves:** today's `SEAT ARMOUR PLATE` → PILOT: SEAT ARMOUR PLATE. Not sealed.
 
 ## Notes
 

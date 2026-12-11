@@ -15,14 +15,62 @@ Drawn from the Beaufighter's own marks: the Mk IF's belt-fed cannon (1941), the 
 | FUEL | 2 | 74 GAL WING TANKS | 1942 | R | +74 gal (50 and 24), 624 in all (+13%); about 7.3 h (est.); the six wing Brownings come out | no (the wing gun ports go) | A CLOSE VARIANT'S FIT: THE MK VIC'S 50 AND 24 GAL WING TANKS, 13% MORE FUEL FOR LONGER PATROLS OVER THE SEA. | [4], beaufighter1 [3], [2] |
 | FUEL | 3 | 2 x 29 GAL DROP TANKS | 1943 | R | +58 gal, 608 in all (+11%); about 7.1 h (est.); the guns kept | yes: two small tanks under the wings (the place est.) | A CLOSE VARIANT'S FIT: THE TF X'S TWO 29 GAL TANKS OUTSIDE, MORE RANGE WITHOUT GIVING UP THE WING GUNS. | [2] |
 | FUEL | 4 | 200 GAL BELLY TANK | 1944 | R | +200 gal, 750 in all (+36%); about 8.7 h (est.) | yes: a big tank under the centre section | A CLOSE VARIANT'S FIT: AUSTRALIA'S MK 21 COULD HANG A 200 GAL TANK UNDER ITS CENTRE SECTION, A THIRD MORE FUEL. | [4] |
-| ARMOUR | 0 | NONE | 1940 | R | zones: none; weight: 0 lb | no |  | beaufighter1 (Upgrades) |
-| ARMOUR | 1 | ARMOUR DOORS, SCREEN | 1940 | R | zones: PILOT; weight: 303 lb (a forum's figure for the early aircraft, the armoured glass not counted; weak) | no | A REAL FIT: AN ARMOURED WINDSCREEN, PLATES AHEAD OF THE PANEL AND ARMOUR DOORS IN THE BULKHEAD BEHIND THE PILOT. | [10][11], beaufighter1 [22] |
-| ARMOUR | 2 | ENGINE ARMOUR PLATES | 1940 | F | zones: ENGINE; weight: 830 lb (est., 2% of the 20,800 lb gross weight for each engine: a 415 lb set on each) | no | A FIELD MOD: NO BEAUFIGHTER HAD ENGINE ARMOUR, SO STEEL PLATES BEHIND AND BELOW EACH HERCULES GUARD THEM. | beaufighter1 (Upgrades), [HP] |
-| ARMOUR | 3 | TAIL ARMOUR PLATE | 1940 | F | zones: TAIL; weight: 105 lb (est., 0.5% of 20,800 lb) | no | A FIELD MOD: PLATES OVER THE TAIL'S CONTROL RUNS AND FITTINGS, WHICH NO BEAUFIGHTER EVER HAD ARMOURED. | beaufighter1 (Upgrades), [HP] |
-| ARMOUR | 4 | CREW AND TANK ARMOUR | 1943 | R | zones: PILOT, WINGS, FUSELAGE; weight: about 470 lb (a forum's 460-485 lb for later marks, the mark not named; the year est.; weak) | no | A REAL FIT OF LATER MARKS: ABOUT 470 LB IN ALL, WITH MORE IN THE WINGS AND REAR FUSELAGE FOR CREW AND TANKS. | [11], [10] |
 | BOMBS | 0 | NONE | 1940 | R | none | no |  | beaufighter1 [3][9] |
 | BOMBS | 1 | 2 x 250 LB BOMBS | 1942 | R | 2 x 250 lb, 500 lb | yes: a 250 lb bomb under each wing | A CLOSE VARIANT'S FIT: THE MK VI'S RACKS TOOK A 250 LB BOMB UNDER EACH WING, FOR STRIKES ON SHIPS AND PORTS. | beaufighter1 [3], [4] |
 | BOMBS | 2 | 2 x 1,000 LB BOMBS | 1944 | R | 2 x 1,000 lb, 2,000 lb | yes: a 1,000 lb bomb under each wing | A CLOSE VARIANT'S FIT: LATE TF XS GOT THE MK XII'S STRONGER WING, WITH A 1,000 LB BOMB UNDER EACH SIDE. | [3][4] |
+
+## Armour by zone (#315)
+
+Approved by the owner on 2026-12-10 (`design/armour.md`, The regroup's decisions). It replaces this
+ladder's ARMOUR rows: one fit per zone, every zone at once, and SEALED TANKS a row of its own. Notes
+elsewhere in this file that name ARMOUR steps describe those old rows. `[AR]` is `design/armour.md`,
+`[HP]` `design/hangar_parts.md`; the other tags are this file's Sources.
+
+**Normal gross weight: 20,800 lb** loaded (beaufighter1 doc [6][7]), the weight the ladder's plates were sized
+from. Factory tanks: 550 Imp gal in four tanks, 660 US gal (FUEL 0).
+
+**The plane's armour is charged in full** (owner, NQ2): the evidence that the Mk IF's figures include its early
+armour is weak (a forum's "early Beaufighters had 303 lb of armour" [11]; the pre-production windscreen and
+bulkhead [22]; the 1944 design analysis [10]), so Q6's weightless rule doesn't apply. Each kit costs its whole
+weight. Rows run NONE first, then lightest first; step numbers keep the research's order.
+
+| Zone | Step | Name | Year | R/F | Covers | Weight (lb) | Note | Sources |
+|---|---|---|---|---|---|---|---|---|
+| PILOT | 0 | NONE | 1940 | R | — | 0 |  | beaufighter1 (Upgrades) |
+| PILOT | 1 | ARMOUR DOORS, SCREEN | 1940 | R | PILOT | 303 (a forum's figure for the early aircraft, the armoured glass not counted; weak) | A REAL FIT: AN ARMOURED WINDSCREEN, PLATES AHEAD OF THE PANEL AND ARMOUR DOORS IN THE BULKHEAD BEHIND THE PILOT. | [10][11], beaufighter1 [22] |
+| PILOT | 2 | CREW AND TANK ARMOUR | 1943 | R | PILOT, WINGS, FUSELAGE | 470 (the whole kit, about 470 lb, a forum's 460-485 lb for later marks, the mark not named; the year est.; weak) | A REAL FIT OF LATER MARKS: ABOUT 470 LB IN ALL, WITH MORE IN THE WINGS AND REAR FUSELAGE FOR CREW AND TANKS. | [11], [10] |
+| ENGINE | 0 | NONE | 1940 | R | — | 0 |  | beaufighter1 (Upgrades) |
+| ENGINE | 1 | ENGINE ARMOUR PLATES | 1940 | F | ENGINE (both engines) | 830 (est., 2% of 20,800 for each engine: a 415 lb set on each) | A FIELD MOD: NO BEAUFIGHTER HAD ENGINE ARMOUR, SO STEEL PLATES BEHIND AND BELOW EACH HERCULES GUARD THEM. | beaufighter1 (Upgrades), [HP] |
+| WINGS | 0 | NONE | 1940 | R | — | 0 |  | beaufighter1 (Upgrades) |
+| WINGS | 2 | WING ARMOUR PLATE | 1940 | F | WINGS | 310 (est., 1.5% of 20,800) | A FIELD MOD: PLATES UNDER THE WING TANKS AND OVER THE GUN BAYS, FOR THE WINGS ALONE. | est. (the plate rule; the ladder's own "310 lb each"), [AR] Q9 |
+| WINGS | 1 | CREW AND TANK ARMOUR | 1943 | R | PILOT, WINGS, FUSELAGE | 470 (the same kit) | A REAL FIT OF LATER MARKS: ABOUT 470 LB IN ALL, WITH MORE IN THE WINGS AND REAR FUSELAGE FOR CREW AND TANKS. | [11], [10] |
+| TAIL | 0 | NONE | 1940 | R | — | 0 |  | beaufighter1 (Upgrades) |
+| TAIL | 1 | TAIL ARMOUR PLATE | 1940 | F | TAIL | 105 (est., 0.5% of 20,800) | A FIELD MOD: PLATES OVER THE TAIL'S CONTROL RUNS AND FITTINGS, WHICH NO BEAUFIGHTER EVER HAD ARMOURED. | beaufighter1 (Upgrades), [HP] |
+| FUSELAGE | 0 | NONE | 1940 | R | — | 0 |  | beaufighter1 (Upgrades) |
+| FUSELAGE | 2 | FUSELAGE ARMOUR PLATE | 1940 | F | FUSELAGE | 310 (est., 1.5% of 20,800) | A FIELD MOD: PLATES ON THE REAR FUSELAGE'S SIDES AND FLOOR, ROUND THE OBSERVER'S BAY. | est. (the plate rule; the ladder's own "310 lb each"), [AR] Q9 |
+| FUSELAGE | 1 | CREW AND TANK ARMOUR | 1943 | R | PILOT, WINGS, FUSELAGE | 470 (the same kit) | A REAL FIT OF LATER MARKS: ABOUT 470 LB IN ALL, WITH MORE IN THE WINGS AND REAR FUSELAGE FOR CREW AND TANKS. | [11], [10] |
+| TANKS | 0 | NONE | 1940 | R | — | 0 |  | beaufighter1 (Upgrades) |
+| TANKS | 1 | SEALED TANKS | 1940 | F | TANKS (halves leaks) | 580 (est.: 660 US gal x 0.875 = 578) | A FIELD MOD: NO SELF-SEALING TANKS WERE FOUND FOR ANY BEAUFIGHTER, SO COVERS ON ITS FOUR TANKS HALVE LEAKS. | ladder Notes (none found), est. ([AR] rate) |
+
+### Changed from the old ARMOUR rows
+
+- **Regrouped by zone:** ARMOUR 1 is PILOT step 1; ARMOUR 4 a three-zone kit, step 2 of PILOT and step 1 of WINGS
+  and FUSELAGE; ARMOUR 2 and 3 are step 1 of ENGINE and TAIL. No kit sealed the tanks, so no weight moves.
+- **ARMOUR 1 costs its 303 lb** (owner, NQ2: the evidence that the figures include it is too weak for Q6).
+- **ARMOUR 4** stays the whole kit, "about 470 lb in all" (owner, Q3), and costs all of it (NQ2). Its note
+  ("WITH MORE IN THE WINGS ...") is history, not a kit it sits on, so it is unchanged.
+- **New (Q9): WINGS and FUSELAGE field plates,** 310 lb each by the shared rule (the ladder's own owner check
+  named this alternative), as ARMOUR 4 was the only fit in either zone and also covers PILOT. Each is lighter
+  than the 470 lb kit, so it lists first. The year is the plane's, as its other field plates have.
+- **SEALED TANKS** (TANKS), a field mod (the ladder found no self-sealing tanks for any mark, so offered none),
+  580 lb at the US-gallon rate on 550 Imp gal. At 2.8% of the plane it is the heaviest TANKS fit.
+- **Revised 2026-12-10:** both kits charged in full (NQ2), the two plates (Q9), the TANKS fit named SEALED TANKS
+  (Q2). The sealing was already per US gallon (Q7).
+- Nothing dropped or merged. The ladder's owner check on the ENGINE plates' weight (830 lb, nearly twice the
+  real late-war crew armour) still stands as it was.
+
+**Old saves:** today's `SEAT ARMOUR PLATE` (a field mod the ladder replaced with the real crew armour) → PILOT:
+ARMOUR DOORS, SCREEN, the closest kit. Not sealed.
 
 ## Notes
 
