@@ -24,9 +24,10 @@ enum class SlotMode : std::uint8_t {
 };
 enum class Naming : std::uint8_t { New, Rename, Copy };
 
-// The buttons under the list. Each acts on the lit slot, so all are grey until one is lit. A new
-// slot comes from the "+ NEW SLOT" row, and Esc leaves, so there is no button for either.
-enum SlotButton : int { kSlotPlay, kSlotRename, kSlotCopy, kSlotDelete, kSlotButtons };
+// The buttons under the list. The first four act on the lit slot, so they're grey until one is
+// lit; BACK (to the title, as Esc) always works (owner, 2026-12-11). A new slot comes from the
+// "+ NEW SLOT" row, so there's no button for it.
+enum SlotButton : int { kSlotPlay, kSlotRename, kSlotCopy, kSlotDelete, kSlotBack, kSlotButtons };
 
 // How many rows show at once; the list scrolls past that.
 inline constexpr int kSlotVisibleRows = 8;
@@ -45,6 +46,12 @@ struct SlotList {
     // A problem the front end had (the game directory can't be written, a rename failed), shown
     // under the heading until the list is read again.
     std::string notice;
+    // The mouse is in use (owner, 2026-12-11): a slot lights only when clicked, and a button only
+    // while the pointer is on it (`hover`, -1 for none). A key gives the keys their lit button
+    // back.
+    bool mouse = false;
+    int hover = -1;
+    int clicked = -1; // the row the last click lit, so a double click is two on one row
 };
 
 // What the front end has to do.
@@ -74,6 +81,9 @@ void slot_select(SlotList& l, std::string_view name);
 [[nodiscard]] int slot_rows(const SlotList& l) noexcept; // the slots and "+ NEW SLOT"
 [[nodiscard]] bool slot_on_new(const SlotList& l) noexcept;
 [[nodiscard]] bool slot_button_enabled(const SlotList& l, int button) noexcept;
+// Whether `button` is drawn lit: one that can be pressed, and the keys' lit button, or with the
+// mouse in use the one under the pointer.
+[[nodiscard]] bool slot_button_lit(const SlotList& l, int button) noexcept;
 // The lit slot, or nullptr on "+ NEW SLOT" or when none is lit.
 [[nodiscard]] const SlotInfo* slot_lit(const SlotList& l) noexcept;
 
@@ -115,9 +125,13 @@ struct SlotLayout {
 [[nodiscard]] int slot_button_at(int view_w, int view_h, float x, float y) noexcept;
 [[nodiscard]] int slot_choice_at(int view_w, int view_h, float x, float y) noexcept;
 
-// The mouse: lights a row, a button or a dialog's choice.
-void slot_point_row(SlotList& l, int row) noexcept;
-void slot_point_button(SlotList& l, int button) noexcept;
+// The mouse moved, over `button` (-1 for none). The first move after the keys clears what they
+// lit, the slot and the button, so nothing is lit until a slot is clicked (owner, 2026-12-11).
+void slot_mouse_moved(SlotList& l, int button) noexcept;
+// A click on a list row (a shown row plus top): lights that slot; `clicks` 2 or more, after a
+// click on the same row, plays it; one on "+ NEW SLOT" starts naming a new slot.
+SlotAction slot_click_row(SlotList& l, int row, int clicks);
+// The mouse on a dialog's choice lights it.
 void slot_point_choice(SlotList& l, int choice) noexcept;
 // A click on a dialog's choice.
 SlotAction slot_choose(SlotList& l, int choice);

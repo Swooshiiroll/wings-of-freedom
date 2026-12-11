@@ -17,7 +17,8 @@ void keep_visible(SlotList& l) noexcept {
 }
 
 // The lit button stays if it can be pressed; otherwise Play, or Delete for a slot that can't be
-// read (all it can do). With no slot lit none can be, and Play stays marked (not drawn lit).
+// read (all it can do). With no slot lit only BACK can be: if it isn't lit, Play stays marked (not
+// drawn lit).
 void fix_button(SlotList& l) noexcept {
     if (!slot_button_enabled(l, l.button)) {
         l.button = slot_button_enabled(l, kSlotDelete) && !slot_button_enabled(l, kSlotPlay)
@@ -142,9 +143,16 @@ bool slot_button_enabled(const SlotList& l, int button) noexcept {
         return lit != nullptr && lit->readable;
     case kSlotDelete:
         return lit != nullptr;
+    case kSlotBack:
+        return true;
     default:
         return false;
     }
+}
+
+bool slot_button_lit(const SlotList& l, int button) noexcept {
+    return l.mode == SlotMode::Browse && slot_button_enabled(l, button) &&
+           button == (l.mouse ? l.hover : l.button);
 }
 
 void slot_begin_new(SlotList& l) {
@@ -172,6 +180,8 @@ SlotAction slot_press(SlotList& l, int button) {
         l.mode = SlotMode::ConfirmDelete;
         l.choice = 1; // NO, so a stray Enter keeps it
         return {};
+    case kSlotBack:
+        return {SlotDo::Back, {}, {}, false};
     default:
         return {};
     }
@@ -181,6 +191,7 @@ SlotAction slot_choose(SlotList& l, int choice) {
     const SlotInfo* lit = slot_lit(l);
     const SlotMode was = l.mode;
     l.mode = SlotMode::Browse;
+    l.hover = -1; // the pointer is on the dialog's button, not the list's
     if (choice != 0 || lit == nullptr) {
         return {};
     }
@@ -194,6 +205,9 @@ SlotAction slot_choose(SlotList& l, int choice) {
 }
 
 SlotAction slot_input(SlotList& l, MenuInput in) {
+    l.mouse = false; // the keys' lit button is drawn again
+    l.hover = -1;
+    l.clicked = -1;
     switch (l.mode) {
     case SlotMode::Browse:
         switch (in) {
@@ -211,7 +225,7 @@ SlotAction slot_input(SlotList& l, MenuInput in) {
         }
         case MenuInput::Left:
         case MenuInput::Right: {
-            // The next button that can be pressed; none can while no slot is lit.
+            // The next button that can be pressed: only BACK while no slot is lit.
             const int step = in == MenuInput::Left ? -1 : 1;
             int b = l.button;
             for (int tried = 0; tried < kSlotButtons; ++tried) {
@@ -224,7 +238,8 @@ SlotAction slot_input(SlotList& l, MenuInput in) {
             return {};
         }
         case MenuInput::Select:
-            if (slot_on_new(l)) {
+            // A lit BACK is pressed, also on "+ NEW SLOT": Enter does what's drawn lit.
+            if (slot_on_new(l) && l.button != kSlotBack) {
                 slot_begin_new(l);
                 return {};
             }
@@ -338,18 +353,44 @@ int slot_choice_at(int view_w, int view_h, float x, float y) noexcept {
     return -1;
 }
 
-void slot_point_row(SlotList& l, int row) noexcept {
-    if (l.mode == SlotMode::Browse && row >= 0 && row < slot_rows(l)) {
-        l.row = row;
-        keep_visible(l);
+void slot_mouse_moved(SlotList& l, int button) noexcept {
+    if (l.mode != SlotMode::Browse) {
+        return;
+    }
+    if (!l.mouse) { // from the keys: what they lit goes, BACK too
+        l.mouse = true;
+        l.row = -1;
+        l.button = kSlotPlay;
         fix_button(l);
     }
+    l.hover = button;
 }
 
-void slot_point_button(SlotList& l, int button) noexcept {
-    if (l.mode == SlotMode::Browse && slot_button_enabled(l, button)) {
-        l.button = button;
+SlotAction slot_click_row(SlotList& l, int row, int clicks) {
+    if (l.mode != SlotMode::Browse || row < 0 || row >= slot_rows(l)) {
+        return {};
     }
+    if (clicks >= 2 && l.clicked < 0) {
+        // The second press of a double click that began before the list: on the button that
+        // opened it. It used to open the new-slot box or play a slot (owner, 2026-12-10).
+        return {};
+    }
+    if (!l.mouse) {
+        l.button = kSlotPlay; // the keys' lit button goes, BACK too
+    }
+    // A double click is two on one row: a quick click on another row only lights it.
+    const bool twice = clicks >= 2 && l.clicked == row;
+    l.clicked = row;
+    l.mouse = true;
+    l.hover = -1;
+    l.row = row;
+    keep_visible(l);
+    fix_button(l);
+    if (slot_on_new(l)) {
+        slot_begin_new(l);
+        return {};
+    }
+    return twice ? slot_press(l, kSlotPlay) : SlotAction{};
 }
 
 void slot_point_choice(SlotList& l, int choice) noexcept {

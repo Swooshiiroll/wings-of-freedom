@@ -23,12 +23,13 @@ TITLE ──► Singleplayer ──► SAVE SELECTION ──► SINGLEPLAYER MEN
   never lit (owner, 2026-12-09). Up/Down and Enter, or the mouse. Esc does nothing here; only Quit
   quits. The game's full version is in the bottom left corner (`saves.md`, Versions).
 - **Save Selection** (`saves.md`, #268): Singleplayer opens the list of save slots, each a named
-  file in the game directory. Choose one (or make one with the + NEW SLOT row) to go on; Esc returns
-  to the title. Nothing is lit when the list opens, and its buttons (Play, Rename, Copy, Delete) are
-  grey until a slot is, including when you come back to it from the Singleplayer Menu (#296). Keys:
-  Up/Down pick a row, Left/Right a button, Enter presses it (or makes a slot on + NEW SLOT); the
-  buttons have no letter shortcuts (W/A/S/D move as in the other menus). The mouse lights a slot, a
-  double click plays it. Names are typed with the keyboard.
+  file in the game directory. Choose one (or make one with the + NEW SLOT row) to go on; Esc and
+  its Back button return to the title. Nothing is lit when the list opens, and its buttons (Play,
+  Rename, Copy, Delete; Back always works) are grey until a slot is, including when you come back
+  to it from the Singleplayer Menu (#296). Keys: Up/Down pick a row, Left/Right a button, Enter
+  presses it (or makes a slot on + NEW SLOT); the buttons have no letter shortcuts (W/A/S/D move as
+  in the other menus). The mouse clears what the keys lit; a click lights a slot, a button lights
+  only under the pointer, and a double click on a slot plays it. Names are typed with the keyboard.
 - **Singleplayer Menu** (#310): **Campaign**, **Training**, **Hangar**, **Options** and **Quit**,
   all inside the save chosen. Quit goes to the title; Esc goes back to Save Selection.
 - **Campaign Menu:** its modes, so far **Escalation** (waves that keep growing; land at base to
