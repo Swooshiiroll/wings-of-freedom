@@ -40,7 +40,8 @@ std::vector<Unlocked> note_progress(PlaneProgress& p, PlaneId plane, int sortie_
 // "TOUR COMPLETE - ... UNLOCKED" (owner, 2026-12-09).
 [[nodiscard]] std::string unlock_message(PlaneId plane, Look look);
 
-// A locked look's goal and your best, as the Hangar shows it: "6 KILLS IN ONE SORTIE - BEST 3",
+// A locked look's goal and your best, for the later Achievements page (paint_unlocks.md, Later;
+// the Hangar no longer shows locked looks): "6 KILLS IN ONE SORTIE - BEST 3",
 // "CLEAR WAVE 5 - BEST 2". Empty for Plain.
 [[nodiscard]] std::string goal_text(const PlaneProgress& p, PlaneId plane, Look look);
 

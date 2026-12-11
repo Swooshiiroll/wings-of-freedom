@@ -37,8 +37,8 @@ class ShowcaseArt {
 };
 
 // Draws the Hangar over the whole view: the nation tab, the planes you own down the left, the lit
-// one large in side profile on the right, and its looks under it (a locked one greyed out with
-// its goal and your best).
+// one large in side profile on the right, and its looks under it: Plain and the ones earned (a
+// locked look isn't shown, owner, 2026-12-10).
 void draw_showcase(SDL_Renderer* r, ShowcaseArt& art, const Showcase& s, const Progress& g,
                    int view_w, int view_h);
 

@@ -15,12 +15,11 @@ namespace {
 
 constexpr float kGlyph = 8.0f;  // the debug font's character size
 constexpr float kRowH = 12.0f;  // a plane's row
-constexpr float kLookH = 30.0f; // a look's three lines
+constexpr float kLookH = 21.0f; // a look's two lines
 
 constexpr SDL_Color kTitle{255, 236, 170, 255};
 constexpr SDL_Color kText{236, 232, 200, 255};
 constexpr SDL_Color kDim{140, 140, 128, 255};
-constexpr SDL_Color kOff{84, 88, 90, 255}; // locked
 constexpr SDL_Color kGood{150, 210, 130, 255};
 
 void colour(SDL_Renderer* r, SDL_Color c) {
@@ -101,27 +100,22 @@ struct Layout {
     return l;
 }
 
-// A look's three lines, each short enough for the panel: its kind and whether it's on, unlocked or
-// locked; its name and year; and, locked, what it takes and your best.
+// A look's two lines, each short enough for the panel: its kind and whether it's on; and its name
+// and year. Only looks you have are shown (owner, 2026-12-10).
 void look_lines(const PlaneProgress& p, PlaneId plane, Look look, std::string& first,
-                std::string& second, std::string& third) {
+                std::string& second) {
     const LookInfo info = look_info(plane, look);
     const char* kind = look == Look::Plain  ? "PLAIN"
                        : look == Look::Tour ? "TOUR COMPLETE"
                        : experte(plane)     ? "EXPERTE"
                                             : "ACE";
-    const char* state = p.look == look ? "EQUIPPED" : owns_look(p, look) ? "UNLOCKED" : "LOCKED";
-    first = std::string(kind) + " - " + state;
+    first = std::string(kind) + (p.look == look ? " - EQUIPPED" : "");
     second.clear();
-    third.clear();
     if (look != Look::Plain) {
         second = std::string(info.name);
         if (info.year > 0) {
             second += ", " + std::to_string(info.year);
         }
-    }
-    if (!owns_look(p, look)) {
-        third = goal_text(p, plane, look);
     }
 }
 
@@ -258,10 +252,10 @@ void draw_showcase(SDL_Renderer* r, ShowcaseArt& art, const Showcase& s, const P
     // Its looks.
     const NationProgress& n = progress_of(s, g);
     const PlaneProgress& pp = n.planes[static_cast<std::size_t>(std::max(0, s.plane))];
-    for (int i = 0; i < showcase_looks(s); ++i) {
-        const auto look = static_cast<Look>(i);
+    for (int i = 0; i < showcase_looks(s, g); ++i) {
+        const Look look = showcase_look_at(s, g, i);
         const float y = l.looks_y + static_cast<float>(i) * kLookH;
-        const bool lit = s.in_looks && i == s.look;
+        const bool lit = s.in_looks && static_cast<int>(look) == s.look;
         if (lit) {
             const SDL_FRect bar{l.panel_x, y - 2.0f, l.panel_w, kLookH - 2.0f};
             SDL_SetRenderDrawColor(r, 255, 220, 120, 60);
@@ -269,21 +263,16 @@ void draw_showcase(SDL_Renderer* r, ShowcaseArt& art, const Showcase& s, const P
         }
         std::string first;
         std::string second;
-        std::string third;
-        look_lines(pp, plane, look, first, second, third);
-        const bool open = owns_look(pp, look);
-        text(r, l.panel_x + 2.0f, y, first,
-             !open             ? kOff
-             : pp.look == look ? kGood
-             : lit             ? kTitle
-                               : kText);
-        text(r, l.panel_x + 2.0f, y + 9.0f, second, open ? kText : kDim);
-        text(r, l.panel_x + 2.0f, y + 18.0f, third, kDim); // what a locked one takes
+        look_lines(pp, plane, look, first, second);
+        text(r, l.panel_x + 2.0f, y, first, pp.look == look ? kGood : lit ? kTitle : kText);
+        text(r, l.panel_x + 2.0f, y + 9.0f, second, kText);
     }
 
+    // Two spaces between the hints: the plane list's line is 472 px, inside the narrowest view
+    // (480 px); with three (496 px) it ran off both edges.
     centred(r, w * 0.5f, h - 14.0f,
-            s.in_looks ? "UP/DOWN: PAINT   ENTER: EQUIP   ESC: PLANES"
-                       : "UP/DOWN: PLANE   LEFT/RIGHT: NATION   ENTER: PAINT   ESC: BACK",
+            s.in_looks ? "UP/DOWN: PAINT  ENTER: EQUIP  ESC: PLANES"
+                       : "UP/DOWN: PLANE  LEFT/RIGHT: NATION  ENTER: PAINT  ESC: BACK",
             kDim);
 }
 
@@ -301,7 +290,7 @@ bool showcase_hit(const Showcase& s, const Progress& g, int view_w, int view_h, 
     }
     if (x >= l.panel_x && x < l.panel_x + l.panel_w && y >= l.looks_y - 2.0f) {
         const auto row = static_cast<int>((y - (l.looks_y - 2.0f)) / kLookH);
-        if (row < showcase_looks(s)) {
+        if (row < showcase_looks(s, g)) {
             look = true;
             index = row;
             return true;

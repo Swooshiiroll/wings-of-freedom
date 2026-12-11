@@ -1,6 +1,7 @@
 #include "core/showcase.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 
 namespace wof {
@@ -18,6 +19,45 @@ namespace {
 [[nodiscard]] bool owned(const NationProgress& n, int step) noexcept {
     const auto size = static_cast<int>(fighter_line(n.nation).size());
     return step >= 0 && step < size && n.planes[static_cast<std::size_t>(step)].owned;
+}
+
+// The lit plane's looks shown: Plain, then each one earned, in order.
+struct Shown {
+    std::array<Look, kLookCount> looks{};
+    int count = 0;
+};
+[[nodiscard]] Shown shown_looks(const Showcase& s, const Progress& g) noexcept {
+    Shown out;
+    out.looks[0] = Look::Plain;
+    out.count = 1;
+    const NationProgress& n = progress_of(s, g);
+    if (!owned(n, s.plane) || !has_looks(showcase_plane(s))) {
+        return out;
+    }
+    const PlaneProgress& p = n.planes[static_cast<std::size_t>(s.plane)];
+    for (int i = 1; i < kLookCount; ++i) {
+        const auto look = static_cast<Look>(i);
+        if (owns_look(p, look)) {
+            out.looks[static_cast<std::size_t>(out.count++)] = look;
+        }
+    }
+    return out;
+}
+
+// The lit look's row in the looks shown (0, Plain, if it isn't among them).
+[[nodiscard]] int lit_row(const Showcase& s, const Shown& shown) noexcept {
+    for (int i = 0; i < shown.count; ++i) {
+        if (static_cast<int>(shown.looks[static_cast<std::size_t>(i)]) == s.look) {
+            return i;
+        }
+    }
+    return 0;
+}
+
+// The lit look, always one shown (Plain if `s.look` isn't).
+[[nodiscard]] Look lit_look(const Showcase& s, const Progress& g) noexcept {
+    const Shown shown = shown_looks(s, g);
+    return shown.looks[static_cast<std::size_t>(lit_row(s, shown))];
 }
 
 // On `nation`'s plane you fly (or its first, always yours).
@@ -46,8 +86,13 @@ PlaneId showcase_plane(const Showcase& s) noexcept {
         std::clamp(s.plane, 0, static_cast<int>(line.size()) - 1))];
 }
 
-int showcase_looks(const Showcase& s) noexcept {
-    return has_looks(showcase_plane(s)) ? kLookCount : 1;
+int showcase_looks(const Showcase& s, const Progress& g) noexcept {
+    return shown_looks(s, g).count;
+}
+
+Look showcase_look_at(const Showcase& s, const Progress& g, int row) noexcept {
+    const Shown shown = shown_looks(s, g);
+    return row >= 0 && row < shown.count ? shown.looks[static_cast<std::size_t>(row)] : Look::Plain;
 }
 
 void showcase_move(Showcase& s, const Progress& g, int by) noexcept {
@@ -56,8 +101,9 @@ void showcase_move(Showcase& s, const Progress& g, int by) noexcept {
     }
     const int step = by < 0 ? -1 : 1;
     if (s.in_looks) {
-        const int looks = showcase_looks(s);
-        s.look = ((s.look + by) % looks + looks) % looks;
+        const Shown shown = shown_looks(s, g);
+        const int row = ((lit_row(s, shown) + by) % shown.count + shown.count) % shown.count;
+        s.look = static_cast<int>(shown.looks[static_cast<std::size_t>(row)]);
         return;
     }
     const NationProgress& n = progress_of(s, g);
@@ -99,10 +145,10 @@ ShowcaseAction showcase_select(Showcase& s, Progress& g) noexcept {
     PlaneProgress& p = n.planes[static_cast<std::size_t>(s.plane)];
     if (!s.in_looks) {
         s.in_looks = true;
-        s.look = std::clamp(static_cast<int>(p.look), 0, showcase_looks(s) - 1);
+        s.look = static_cast<int>(p.look); // on the look it wears, always one you have
         return ShowcaseAction::None;
     }
-    const auto look = static_cast<Look>(std::clamp(s.look, 0, showcase_looks(s) - 1));
+    const Look look = lit_look(s, g);
     if (!owns_look(p, look) || p.look == look) {
         return ShowcaseAction::None;
     }
@@ -125,9 +171,9 @@ void showcase_point_plane(Showcase& s, const Progress& g, int step) noexcept {
     }
 }
 
-void showcase_point_look(Showcase& s, int look) noexcept {
-    if (s.in_looks && look >= 0 && look < showcase_looks(s)) {
-        s.look = look;
+void showcase_point_look(Showcase& s, const Progress& g, int row) noexcept {
+    if (s.in_looks && row >= 0 && row < showcase_looks(s, g)) {
+        s.look = static_cast<int>(showcase_look_at(s, g, row));
     }
 }
 
@@ -137,13 +183,7 @@ Look showcase_shown(const Showcase& s, const Progress& g) noexcept {
         return Look::Plain;
     }
     const PlaneProgress& p = n.planes[static_cast<std::size_t>(s.plane)];
-    if (s.in_looks) {
-        const auto lit = static_cast<Look>(std::clamp(s.look, 0, showcase_looks(s) - 1));
-        if (owns_look(p, lit)) {
-            return lit;
-        }
-    }
-    return p.look;
+    return s.in_looks ? lit_look(s, g) : p.look;
 }
 
 } // namespace wof

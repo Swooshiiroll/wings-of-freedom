@@ -12,8 +12,8 @@ namespace wof {
 // their paint looks, and the only place a look is equipped. A menu-style list of the planes you
 // own, a nation at a time (the plane screen's nation tab), the lit one drawn large in side
 // profile. Selecting a plane moves to its looks: Plain, then the Ace (Experte) and the Tour
-// Complete look, each with its name and year; a locked one greyed out with its goal and your best.
-// Selecting an unlocked look equips it for the save. No SDL; the front end draws it.
+// Complete look once earned, each with its name and year; a locked look isn't shown (owner,
+// 2026-12-10). Selecting a look equips it for the save. No SDL; the front end draws it.
 
 struct Showcase {
     int nation = 0;        // nation_slot() of the nation shown
@@ -40,18 +40,20 @@ enum class ShowcaseAction : std::uint8_t {
     Back,     // out of the Hangar: to the Singleplayer Menu
 };
 // Enter: in the planes, open the lit plane's looks, on the look it wears (a plane without looks
-// has only Plain). In the looks, equip the lit look if it's unlocked; a locked one does nothing.
+// has only Plain). In the looks, equip the lit look.
 ShowcaseAction showcase_select(Showcase& s, Progress& g) noexcept;
 // Esc: from the looks back to the planes; from the planes out of the Hangar.
 ShowcaseAction showcase_back(Showcase& s) noexcept;
-// The mouse: lights a plane (by its step) or a look, if it can be lit.
+// The mouse: lights a plane (by its step), or a look by its row in the looks shown.
 void showcase_point_plane(Showcase& s, const Progress& g, int step) noexcept;
-void showcase_point_look(Showcase& s, int look) noexcept;
+void showcase_point_look(Showcase& s, const Progress& g, int row) noexcept;
 
-// How many looks the lit plane has to show: 3, or 1 (Plain) for a plane without looks.
-[[nodiscard]] int showcase_looks(const Showcase& s) noexcept;
-// The look the profile shows: in the looks, the lit one if it's unlocked, else the one the plane
-// wears; in the planes, the one it wears.
+// The lit plane's looks shown, in order: Plain, then the ones earned (Ace or Experte, Tour
+// Complete); a plane without looks has only Plain. How many, and the look at a row (Plain past
+// the end).
+[[nodiscard]] int showcase_looks(const Showcase& s, const Progress& g) noexcept;
+[[nodiscard]] Look showcase_look_at(const Showcase& s, const Progress& g, int row) noexcept;
+// The look the profile shows: in the looks, the lit one; in the planes, the one it wears.
 [[nodiscard]] Look showcase_shown(const Showcase& s, const Progress& g) noexcept;
 
 } // namespace wof

@@ -36,8 +36,8 @@ The numbers come from the plane's **rank**, its step in its line (1 to 12; owner
   new one.
 - **A wave is cleared** when its last enemy is down (the next wave waits for that).
 - **Only the campaign counts.** Training never unlocks anything.
-- **Bests:** each plane's best kills in one sortie and best wave cleared are kept, to show against
-  the goals.
+- **Bests:** each plane's best kills in one sortie and best wave cleared are kept (Reset
+  progress keeps them), for the later Achievements page to show against the goals.
 
 ## When a look unlocks
 
@@ -57,11 +57,12 @@ chosen (the fitting screen has no Paint part).
   tab), the highlighted one drawn large in side profile in its fitted look. Scrolling jumps only
   between owned planes.
 - **Its looks:** selecting a plane moves to its looks. Plain, then the Ace (Experte) look and the
-  Tour Complete look, each with its name and year.
+  Tour Complete look once earned, each with its name and year.
   - An unlocked look is shown on the profile as you scroll to it. Selecting it equips it for the
     save, for that plane.
-  - A locked look is greyed out and can't be equipped. It shows its goal and your best, e.g.
-    `6 KILLS IN ONE SORTIE - BEST 3` or `CLEAR WAVE 5 - BEST 2`.
+  - **A locked look isn't shown** (owner, 2026-12-10, from the pre.97 test; it used to be greyed
+    out with its goal and your best, e.g. `6 KILLS IN ONE SORTIE - BEST 3`). Earning one still says
+    so in flight.
 - **No parts here:** fits stay on the fitting screen.
 
 ## Training (#310)
@@ -94,8 +95,7 @@ them.
   with its strip message, kept in that save only. A landing starts the sortie count over.
 - Training never unlocks, and offers only the save's unlocked looks, owned planes and bought fits.
 - Enemies stay plain. A fitted look shows on your plane's sprites and its wreck.
-- The Hangar steps only through owned planes. Locked looks show their goal and best and can't be
-  equipped.
+- The Hangar steps only through owned planes, and shows only the looks earned.
 
 ## Open questions
 
