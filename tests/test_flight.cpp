@@ -105,6 +105,27 @@ TEST_CASE("W and S move the pitch at its rate to its limit, and it eases back to
     CHECK(b.pitch_deg == doctest::Approx(-40.0f));
 }
 
+TEST_CASE("The pad's stick holds the nose at the stick's angle; letting go levels it") {
+    const FlightParams p; // 60 deg/s, 40 deg
+    Body b = airborne(150.0f, 1.0f);
+    b.z = 60.0f;
+    InputCommand half = cmd(0, -64); // about half forward
+    half.pitch_follows = true;
+    fly_for(b, half, 0.25f, p);
+    CHECK(b.pitch_deg == doctest::Approx(-15.0f).epsilon(0.02)); // on its way, at the pitch rate
+    fly_for(b, half, 2.0f, p);
+    const float held = -64.0f / 127.0f * 40.0f;
+    CHECK(b.pitch_deg == doctest::Approx(held)); // and it stays there, where keys would go on
+    InputCommand back = cmd(0, kAxisFull);
+    back.pitch_follows = true;
+    fly_for(b, back, 0.5f, p);
+    CHECK(b.pitch_deg == doctest::Approx(held + 30.0f).epsilon(0.02));
+    fly_for(b, back, 1.0f, p);
+    CHECK(b.pitch_deg == doctest::Approx(40.0f)); // full stick: the pitch limit
+    fly_for(b, cmd(0, 0), 1.0f, p);
+    CHECK(b.pitch_deg == doctest::Approx(0.0f)); // let go: auto-leveling, as with the keys
+}
+
 TEST_CASE("Turning is best at the best turn speed and slower either side") {
     const FlightParams p;
     CHECK(turn_rate(p, 110.0f) == doctest::Approx(100.0f));
@@ -818,6 +839,12 @@ TEST_CASE("Dive brakes: Space with the nose 20 degrees down locks the dive and h
     CHECK(fast.speed_u_s == doctest::Approx(200.0f - p.dive_brake_decel * kTickSeconds));
     fly_for(fast, brakes, 3.0f, p);
     CHECK(fast.speed_u_s == doctest::Approx(p.dive_brake_u_s));
+
+    // The pad's stick can't move a locked dive either.
+    InputCommand stick = brakes;
+    stick.pitch_follows = true;
+    fly_for(b, stick, 0.5f, p);
+    CHECK(b.pitch_deg == doctest::Approx(-30.0f));
 
     // Letting go gives the nose back.
     fly_for(b, cmd(0, kAxisFull), 0.25f, p);
