@@ -268,8 +268,8 @@ void draw_showcase(SDL_Renderer* r, ShowcaseArt& art, const Showcase& s, const P
         text(r, l.panel_x + 2.0f, y + 9.0f, second, kText);
     }
 
-    // Two spaces between the hints: the plane list's line is 464 px, inside the narrowest view
-    // (480 px); with three it ran off both edges.
+    // Two spaces between the hints: the plane list's line is 472 px, inside the narrowest view
+    // (480 px); with three (496 px) it ran off both edges.
     centred(r, w * 0.5f, h - 14.0f,
             s.in_looks ? "UP/DOWN: PAINT  ENTER: EQUIP  ESC: PLANES"
                        : "UP/DOWN: PLANE  LEFT/RIGHT: NATION  ENTER: PAINT  ESC: BACK",

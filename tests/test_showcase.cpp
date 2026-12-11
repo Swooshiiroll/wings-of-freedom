@@ -48,6 +48,27 @@ TEST_CASE("It opens on the plane you fly; Left and Right change nation") {
     CHECK(showcase_plane(s) == PlaneId::P26A);
 }
 
+TEST_CASE("The looks open on the one worn, and those earned come in order (#290)") {
+    Progress g;
+    PlaneProgress& p12 = us_of(g).planes[0];
+    // Wearing Tour Complete, the Ace look not earned: it opens on Tour Complete, row 1.
+    p12.looks = static_cast<std::uint8_t>(1u << static_cast<unsigned>(Look::Tour));
+    p12.look = Look::Tour;
+    Showcase s = open_showcase(g, Nation::US);
+    showcase_select(s, g);
+    CHECK(s.look == static_cast<int>(Look::Tour));
+    CHECK(showcase_shown(s, g) == Look::Tour);
+    showcase_move(s, g, -1);
+    CHECK(s.look == static_cast<int>(Look::Plain));
+    // All three earned: Plain, Ace, Tour Complete.
+    p12.looks = static_cast<std::uint8_t>((1u << static_cast<unsigned>(Look::Ace)) |
+                                          (1u << static_cast<unsigned>(Look::Tour)));
+    REQUIRE(showcase_looks(s, g) == 3);
+    CHECK(showcase_look_at(s, g, 0) == Look::Plain);
+    CHECK(showcase_look_at(s, g, 1) == Look::Ace);
+    CHECK(showcase_look_at(s, g, 2) == Look::Tour);
+}
+
 TEST_CASE("Selecting a plane shows the looks you have; locked ones are hidden (#290)") {
     Progress g;
     PlaneProgress& p12 = us_of(g).planes[0];

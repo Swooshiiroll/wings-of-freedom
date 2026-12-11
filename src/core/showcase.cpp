@@ -54,6 +54,12 @@ struct Shown {
     return 0;
 }
 
+// The lit look, always one shown (Plain if `s.look` isn't).
+[[nodiscard]] Look lit_look(const Showcase& s, const Progress& g) noexcept {
+    const Shown shown = shown_looks(s, g);
+    return shown.looks[static_cast<std::size_t>(lit_row(s, shown))];
+}
+
 // On `nation`'s plane you fly (or its first, always yours).
 void land_on(Showcase& s, const Progress& g, int nation) noexcept {
     s.nation = nation;
@@ -139,11 +145,10 @@ ShowcaseAction showcase_select(Showcase& s, Progress& g) noexcept {
     PlaneProgress& p = n.planes[static_cast<std::size_t>(s.plane)];
     if (!s.in_looks) {
         s.in_looks = true;
-        s.look = static_cast<int>(p.look);
-        s.look = static_cast<int>(showcase_look_at(s, g, lit_row(s, shown_looks(s, g))));
+        s.look = static_cast<int>(p.look); // on the look it wears, always one you have
         return ShowcaseAction::None;
     }
-    const Look look = showcase_look_at(s, g, lit_row(s, shown_looks(s, g)));
+    const Look look = lit_look(s, g);
     if (!owns_look(p, look) || p.look == look) {
         return ShowcaseAction::None;
     }
@@ -178,13 +183,7 @@ Look showcase_shown(const Showcase& s, const Progress& g) noexcept {
         return Look::Plain;
     }
     const PlaneProgress& p = n.planes[static_cast<std::size_t>(s.plane)];
-    if (s.in_looks) {
-        const Look lit = showcase_look_at(s, g, lit_row(s, shown_looks(s, g)));
-        if (owns_look(p, lit)) {
-            return lit;
-        }
-    }
-    return p.look;
+    return s.in_looks ? lit_look(s, g) : p.look;
 }
 
 } // namespace wof

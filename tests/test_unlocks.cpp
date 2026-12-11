@@ -69,7 +69,7 @@ TEST_CASE("The strip's words: ACE or EXPERTE ACHIEVED, TOUR COMPLETE (owner, 202
     CHECK(unlock_message(PlaneId::Fury1, Look::Tour).rfind("TOUR COMPLETE - ", 0) == 0);
 }
 
-TEST_CASE("A locked look's goal and your best, as the Hangar shows them") {
+TEST_CASE("A locked look's goal and your best, for the later Achievements page") {
     PlaneProgress p;
     p.best_kills = 3;
     p.best_wave = 2;

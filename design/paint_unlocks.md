@@ -36,8 +36,8 @@ The numbers come from the plane's **rank**, its step in its line (1 to 12; owner
   new one.
 - **A wave is cleared** when its last enemy is down (the next wave waits for that).
 - **Only the campaign counts.** Training never unlocks anything.
-- **Bests:** each plane's best kills in one sortie and best wave cleared are kept, to show against
-  the goals.
+- **Bests:** each plane's best kills in one sortie and best wave cleared are kept (Reset
+  progress keeps them), for the later Achievements page to show against the goals.
 
 ## When a look unlocks
 
