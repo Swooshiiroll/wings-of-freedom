@@ -1004,6 +1004,11 @@ The owner's answers (2026-12-04):
     pixel art. The zoomed ground is drawn smooth, the one exception to pixel-perfect.
   - **Speed is the same at every height** (owner): the slower-looking ground up high is
     perspective.
+  - **What falls keeps falling down the view** (#324): between your height and the ground, a
+    point's drop down the view shrinks as a real perspective does (`core/view_xf.hpp`,
+    `drop_scale`), meeting the ground's own scale at the ground. Sizing it by the straight-line
+    depth scale made the drop stop growing 20,000 ft below you, so a bomb dropped from higher
+    stopped and crept back up before it landed. Sizes and the ground are unchanged.
 - **The shadow gap** grows with height to **100 px** by about 17,000 ft and then holds (owner,
   2026-11-27: it was about 130 px at 30,000 ft, with the plane riding high up the screen). The
   plane now stays near the middle, at most 30 px above it; the world is scaled about a point below

@@ -42,10 +42,27 @@ inline constexpr int kMaxSizeStep = 12;
     return std::clamp(static_cast<int>(std::lround(k * 8.0f)), kMinSizeStep, kMaxSizeStep);
 }
 
+// How much of its height a point `below` u under your height (`eye_z`) drops in the view, as a
+// share of the iso projection's 0.4 px a u: 1 at your height, the ground's own scale `ground_k`
+// at the ground, and in between falling as a real perspective does, 1 / (1 + b × below), so the
+// drop drawn only ever grows the further down a point is (#324). The sizes' depth_scale falls in
+// a straight line instead: below × depth_scale stops growing 20,000 ft under you, so a bomb
+// dropped from higher stopped, crept back up the view and then landed.
+[[nodiscard]] constexpr float drop_scale(float below, float eye_z, float ground_k) noexcept {
+    if (below <= 0.0f || eye_z <= 0.0f || ground_k <= 0.0f || ground_k >= 1.0f) {
+        return 1.0f;
+    }
+    const float b = (1.0f / ground_k - 1.0f) / eye_z;
+    return 1.0f / (1.0f + b * std::min(below, eye_z));
+}
+
 // Where the world lands in the view (design/planes.md, Height). The iso projection is the
 // parallel projection along the camera's axis, so the world at each height is a copy of itself
 // scaled about the focus: a point lands at centre + (iso(x, y, z) − focus) × depth_scale(z).
-// Your plane's height is drawn full size, the ground (and everything else) by its depth.
+// Your plane's height is drawn full size, the ground (and everything else) by its depth. Between
+// your height and the ground, the drop down the view from your height goes by drop_scale
+// instead, so what falls keeps falling down the view (#324); across, and at the ground and above
+// you, nothing changes.
 struct ViewXf {
     ScreenPt focus;           // the iso pixel the world is scaled about
     float eye_z = 0.0f;       // the player's height: drawn full size
@@ -62,9 +79,16 @@ struct ViewXf {
 
     // A world point (x east, y north, z up, in u) in view pixels.
     [[nodiscard]] ScreenPt at(float x, float y, float z) const noexcept {
-        const ScreenPt s = to_screen(x, y, z);
         const float k = scale_at(z);
-        return {(s.x - focus.x) * k + cx, (s.y - focus.y) * k + cy};
+        if (z <= 0.0f || z >= eye_z) {
+            const ScreenPt s = to_screen(x, y, z);
+            return {(s.x - focus.x) * k + cx, (s.y - focus.y) * k + cy};
+        }
+        // The point at your height, scaled by this one's depth, then dropped down the view.
+        const ScreenPt level = to_screen(x, y, eye_z);
+        const float below = eye_z - z;
+        const float drop = kHeightPxPerU * below * drop_scale(below, eye_z, scale_at(0.0f));
+        return {(level.x - focus.x) * k + cx, (level.y - focus.y) * k + drop + cy};
     }
 };
 
