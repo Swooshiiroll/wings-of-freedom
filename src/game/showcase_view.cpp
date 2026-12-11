@@ -16,6 +16,7 @@ namespace {
 constexpr float kGlyph = 8.0f;  // the debug font's character size
 constexpr float kRowH = 12.0f;  // a plane's row
 constexpr float kLookH = 21.0f; // a look's two lines
+constexpr float kNameH = 16.0f; // the plane's name over its views
 
 constexpr SDL_Color kTitle{255, 236, 170, 255};
 constexpr SDL_Color kText{236, 232, 200, 255};
@@ -95,7 +96,8 @@ struct Layout {
     l.panel_x = l.list_x + l.list_w + 12.0f;
     l.panel_y = 46.0f;
     l.panel_w = w - l.panel_x - l.list_x;
-    l.panel_h = std::floor((h - 46.0f - 28.0f) * 0.55f);
+    // Taller since the looks are two lines each: three still end above the hint line.
+    l.panel_h = std::floor((h - 46.0f - 28.0f) * 0.66f);
     l.looks_y = l.panel_y + l.panel_h + 8.0f;
     return l;
 }
@@ -126,47 +128,21 @@ ShowcaseArt::~ShowcaseArt() {
 }
 
 void ShowcaseArt::clear() noexcept {
-    for (auto& [key, p] : made_) {
-        if (p.texture != nullptr) {
-            SDL_DestroyTexture(p.texture);
+    for (auto& [key, v] : made_) {
+        for (SDL_Texture* t : {v.side.texture, v.top.texture}) {
+            if (t != nullptr) {
+                SDL_DestroyTexture(t);
+            }
         }
     }
     made_.clear();
 }
 
-ShowcaseArt::Profile ShowcaseArt::profile(ModelId id, Look look, int max_w, int max_h) {
-    const auto key = std::make_tuple(id, look, max_w, max_h);
-    const auto found = made_.find(key);
-    if (found != made_.end()) {
-        return found->second;
-    }
-    const std::vector<Block> model = plane_model(id, look);
-    // The model's reach from its origin, along (y) and up and down (z): the side view's.
-    float reach = 1.0f;
-    float along = 1.0f;
-    float tall = 1.0f;
-    float lo_y = 0.0f;
-    float hi_y = 0.0f;
-    float lo_z = 0.0f;
-    float hi_z = 0.0f;
-    for (const Block& b : model) {
-        for (const Vec3& c : b.corners) {
-            reach = std::max({reach, std::abs(c.y), std::abs(c.z)});
-            lo_y = std::min(lo_y, c.y);
-            hi_y = std::max(hi_y, c.y);
-            lo_z = std::min(lo_z, c.z);
-            hi_z = std::max(hi_z, c.z);
-        }
-    }
-    along = std::max(1.0f, hi_y - lo_y);
-    tall = std::max(1.0f, hi_z - lo_z);
-    // A whole number of pixels to the u, as big as fits: crisp pixel art.
-    const int px = std::max(1, static_cast<int>(std::min(static_cast<float>(max_w - 4) / along,
-                                                         static_cast<float>(max_h - 4) / tall)));
+ShowcaseArt::Profile ShowcaseArt::render(const std::vector<Block>& model, OrthoView view, int px,
+                                         float reach) {
     const int size = static_cast<int>(std::ceil(reach * static_cast<float>(px))) * 2 + 8;
     const float mid = static_cast<float>(size) * 0.5f;
-    const Sprite s =
-        render_ortho(model, OrthoView::Side, size, size, mid, mid, static_cast<float>(px));
+    const Sprite s = render_ortho(model, view, size, size, mid, mid, static_cast<float>(px));
     // Cropped to what's drawn.
     int x0 = size;
     int y0 = size;
@@ -201,8 +177,43 @@ ShowcaseArt::Profile ShowcaseArt::profile(ModelId id, Look look, int max_w, int 
             SDL_SetTextureBlendMode(p.texture, SDL_BLENDMODE_BLEND);
         }
     }
-    made_.emplace(key, p);
     return p;
+}
+
+ShowcaseArt::Views ShowcaseArt::views(ModelId id, Look look, int max_w, int max_h) {
+    const auto key = std::make_tuple(id, look, max_w, max_h);
+    const auto found = made_.find(key);
+    if (found != made_.end()) {
+        return found->second;
+    }
+    const std::vector<Block> model = plane_model(id, look);
+    // The model's reach: across (x), along (y) and up and down (z).
+    float reach = 1.0f;
+    float lo_x = 0.0f;
+    float hi_x = 0.0f;
+    float lo_y = 0.0f;
+    float hi_y = 0.0f;
+    float lo_z = 0.0f;
+    float hi_z = 0.0f;
+    for (const Block& b : model) {
+        for (const Vec3& c : b.corners) {
+            reach = std::max({reach, std::abs(c.x), std::abs(c.y), std::abs(c.z)});
+            lo_x = std::min(lo_x, c.x);
+            hi_x = std::max(hi_x, c.x);
+            lo_y = std::min(lo_y, c.y);
+            hi_y = std::max(hi_y, c.y);
+            lo_z = std::min(lo_z, c.z);
+            hi_z = std::max(hi_z, c.z);
+        }
+    }
+    // One whole number of pixels to the u for both: crisp pixel art, and the two views match.
+    const ShowcaseFit fit = showcase_fit(hi_y - lo_y, hi_x - lo_x, hi_z - lo_z, max_w, max_h);
+    Views v;
+    v.side = render(model, OrthoView::Side, fit.px, reach);
+    v.top = render(model, OrthoView::Top, fit.px, reach);
+    v.side_w = fit.side_w;
+    made_.emplace(key, v);
+    return v;
 }
 
 void draw_showcase(SDL_Renderer* r, ShowcaseArt& art, const Showcase& s, const Progress& g,
@@ -233,21 +244,33 @@ void draw_showcase(SDL_Renderer* r, ShowcaseArt& art, const Showcase& s, const P
         text(r, l.list_x + 4.0f, y, upper(model_name(id)), lit ? kTitle : kText);
     }
 
-    // The lit plane, large, in the look shown.
+    // The lit plane in the look shown, from the side and from above, at one scale (owner,
+    // 2026-12-11), under its name.
     const PlaneId plane = showcase_plane(s);
     const SDL_FRect panel{l.panel_x, l.panel_y, l.panel_w, l.panel_h};
     SDL_SetRenderDrawColor(r, 46, 58, 70, 255);
     SDL_RenderFillRect(r, &panel);
-    const ShowcaseArt::Profile p =
-        art.profile(plane_type(plane).model, showcase_shown(s, g), static_cast<int>(l.panel_w),
-                    static_cast<int>(l.panel_h));
-    if (p.texture != nullptr) {
-        const SDL_FRect dst{std::floor(l.panel_x + (l.panel_w - static_cast<float>(p.w)) * 0.5f),
-                            std::floor(l.panel_y + (l.panel_h - static_cast<float>(p.h)) * 0.5f),
+    text(r, l.panel_x + 4.0f, l.panel_y + 4.0f, upper(plane_type(plane).name), kText);
+    const float views_y = l.panel_y + kNameH;
+    const float views_h = l.panel_h - kNameH;
+    const ShowcaseArt::Views v = art.views(plane_type(plane).model, showcase_shown(s, g),
+                                           static_cast<int>(l.panel_w), static_cast<int>(views_h));
+    const auto side_w = static_cast<float>(v.side_w);
+    // Each view centred in its share of the panel.
+    const auto put = [&](const ShowcaseArt::Profile& p, float x, float w_share) {
+        if (p.texture == nullptr) {
+            return;
+        }
+        const SDL_FRect dst{std::floor(x + (w_share - static_cast<float>(p.w)) * 0.5f),
+                            std::floor(views_y + (views_h - static_cast<float>(p.h)) * 0.5f),
                             static_cast<float>(p.w), static_cast<float>(p.h)};
         SDL_RenderTexture(r, p.texture, nullptr, &dst);
-    }
-    text(r, l.panel_x + 4.0f, l.panel_y + 4.0f, upper(plane_type(plane).name), kText);
+    };
+    put(v.side, l.panel_x, side_w);
+    put(v.top, l.panel_x + side_w, l.panel_w - side_w);
+    SDL_SetRenderDrawColor(r, 70, 84, 96, 255);
+    SDL_RenderLine(r, l.panel_x + side_w, views_y + 2.0f, l.panel_x + side_w,
+                   l.panel_y + l.panel_h - 4.0f);
 
     // Its looks.
     const NationProgress& n = progress_of(s, g);

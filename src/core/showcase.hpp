@@ -10,8 +10,8 @@ namespace wof {
 
 // The Hangar (design/paint_unlocks.md, #290; menus.md, #310): a showcase of the save's planes and
 // their paint looks, and the only place a look is equipped. A menu-style list of the planes you
-// own, a nation at a time (the plane screen's nation tab), the lit one drawn large in side
-// profile. Selecting a plane moves to its looks: Plain, then the Ace (Experte) and the Tour
+// own, a nation at a time (the plane screen's nation tab), the lit one drawn from the side and
+// from above. Selecting a plane moves to its looks: Plain, then the Ace (Experte) and the Tour
 // Complete look once earned, each with its name and year; a locked look isn't shown (owner,
 // 2026-12-10). Selecting a look equips it for the save. No SDL; the front end draws it.
 
@@ -53,7 +53,21 @@ void showcase_point_look(Showcase& s, const Progress& g, int row) noexcept;
 // the end).
 [[nodiscard]] int showcase_looks(const Showcase& s, const Progress& g) noexcept;
 [[nodiscard]] Look showcase_look_at(const Showcase& s, const Progress& g, int row) noexcept;
-// The look the profile shows: in the looks, the lit one; in the planes, the one it wears.
+// The look the plane is drawn in: in the looks, the lit one; in the planes, the one it wears.
 [[nodiscard]] Look showcase_shown(const Showcase& s, const Progress& g) noexcept;
+
+// The Hangar's picture of the lit plane (owner, 2026-12-11): its side view on the left and its
+// top view (nose up) on the right, at one whole number of pixels to the u, as big as both fit in
+// w x h px with margins for their outlines (24 px across in all, 6 up and down). `length`, `span`
+// and `height` are the model's reach in u, nose to tail, tip to tip and top to bottom. `side_w`
+// is the side view's share of the width, by length against span; the top view has the rest.
+struct ShowcaseFit {
+    int px = 1;
+    int side_w = 0;
+
+    friend constexpr bool operator==(const ShowcaseFit&, const ShowcaseFit&) = default;
+};
+[[nodiscard]] ShowcaseFit showcase_fit(float length, float span, float height, int w,
+                                       int h) noexcept;
 
 } // namespace wof
