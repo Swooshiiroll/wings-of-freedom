@@ -1,6 +1,8 @@
 #include "core/controls.hpp"
 
 #include <algorithm>
+#include <string>
+#include <utility>
 
 #include "core/targeting.hpp"
 #include "core/weapons.hpp"
@@ -162,6 +164,15 @@ TEST_CASE("The pad's options are saved and read back") {
         Settings again;
         CHECK(from_settings(to_settings(s), again, errors));
         CHECK(again.pad.dead_zone == z);
+    }
+    // The words: a saved one keeps its name at the new sizes (owner, 2026-12-11).
+    CHECK(to_settings(Settings{}).find("pad_dead_zone = small\n") != std::string::npos);
+    for (const auto& [word, zone] :
+         {std::pair{"none", DeadZone::None}, std::pair{"small", DeadZone::Small},
+          std::pair{"medium", DeadZone::Medium}, std::pair{"large", DeadZone::Large}}) {
+        Settings w;
+        CHECK(from_settings(std::string("pad_dead_zone = ") + word + "\n", w, errors));
+        CHECK(w.pad.dead_zone == zone);
     }
 }
 

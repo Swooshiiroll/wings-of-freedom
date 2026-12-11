@@ -523,3 +523,24 @@ TEST_CASE("The Controller page: pick your pad, bind a button, clear one, reset a
     CHECK(m.page == MenuPage::Options);
     CHECK(m.row == kOptionsController);
 }
+
+TEST_CASE("The Controller page's dead zone goes round all four, from Small") {
+    Menu m;
+    Settings s;
+    open_options(m);
+    press(m, s, MenuInput::Down);
+    press(m, s, MenuInput::Select);
+    REQUIRE(m.page == MenuPage::Controller);
+    m.row = kPadDeadZone;
+    CHECK(s.pad.dead_zone == DeadZone::Small);
+    press(m, s, MenuInput::Right);
+    CHECK(s.pad.dead_zone == DeadZone::Medium);
+    press(m, s, MenuInput::Right);
+    CHECK(s.pad.dead_zone == DeadZone::Large);
+    press(m, s, MenuInput::Right);
+    CHECK(s.pad.dead_zone == DeadZone::None);
+    press(m, s, MenuInput::Right);
+    CHECK(s.pad.dead_zone == DeadZone::Small);
+    press(m, s, MenuInput::Left);
+    CHECK(s.pad.dead_zone == DeadZone::None);
+}

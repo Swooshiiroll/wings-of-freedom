@@ -339,6 +339,8 @@ are `launcher.md`'s Controls table, with the game's prompts and rules:
   - the new actions' keys (Cannons `A`; Closest target as T's hold; aim forgiveness `G`;
     auto-targeting and the aid `H`)
 - **Old settings:** a new action whose default key is already in use starts unbound, as today.
+  A saved `pad_dead_zone` word keeps its name at the new sizes (owner, 2026-12-11): a file saved
+  by pre.95 to pre.99 says `medium`, the old 15% default, which now reads as Medium 25%.
   No key scheme reset is needed: A, G and H are free by default.
 - **No change** to save slots, `progress`, the tuning format (until rumble's numbers, phase 4) or
   the save format.
