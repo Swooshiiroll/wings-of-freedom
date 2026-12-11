@@ -179,3 +179,18 @@ TEST_CASE("The pad counts as touched on a press or a pushed stick, not on a rest
     pad.left_y = -0.9f;
     CHECK(pad_touched(pad, 0u));
 }
+
+TEST_CASE("The pad's stick sets where the nose goes; a stronger key moves it as ever") {
+    PadState pad;
+    pad.left_y = -0.5f; // half forward
+    const InputCommand stick = pad_command(pad, PadSettings{});
+    CHECK(stick.pitch < 0);
+    CHECK(stick.pitch_follows);
+    CHECK_FALSE(pad_command(PadState{}, PadSettings{}).pitch_follows); // let go: auto-leveling's
+    InputCommand keys;
+    CHECK(merge_commands(keys, stick).pitch_follows);
+    keys.pitch = kAxisFull; // a held key wins, and moves the nose at its rate
+    const InputCommand both = merge_commands(keys, stick);
+    CHECK(both.pitch == kAxisFull);
+    CHECK_FALSE(both.pitch_follows);
+}
