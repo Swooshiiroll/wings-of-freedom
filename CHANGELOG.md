@@ -5,6 +5,10 @@ them under its version (see CLAUDE.md, "Releasing").
 
 ## [Unreleased]
 
+- **Design: multiplayer** (#336): `design/multiplayer.md`, the spec for Co-op Escalation, Versus
+  free-for-all and Squadrons, up to 8 players, with the host's PC running the battle. It covers
+  multiplayer saves, the lobby, chat and the order of the phases, for the owner to confirm.
+
 ## [0.1.0] - 2026-12-12
 
 ### Fly and fight (v0.1)
