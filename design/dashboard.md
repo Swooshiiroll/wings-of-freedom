@@ -158,7 +158,8 @@ damage), so the simulation is the same with it or without. All numbers are (star
 (owner, 2026-12-11, #233) In a run's opening (`flight.md`, A run's opening) the panel comes up
 **dark** at your plane's spot (`intro.dark_share`, 0.3 of its brightness), **flickers on**
 (`intro.flicker_s`) and then its needles **swing up from zero** to their readings
-(`intro.swing_s`), springing past them by the wag's overshoot and settling back. The needles that
+(`intro.swing_s`), springing past them by the wag's overshoot and settling back (no overshoot with
+Options > Display > Needle wag off). The needles that
 swing are the airspeed, the altimeter's three, climb, the turn needle, pitch, the tachometer, fuel,
 oil and the runway timer, each from where its dial reads zero; the swing acts on the needle as the
 wag, a crack's jitter or a stuck gauge leaves it. The compass card, the clock, the targeting gauge,

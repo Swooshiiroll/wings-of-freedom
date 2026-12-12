@@ -17,7 +17,7 @@ the plane and upgrades included) and **Leave training** (back to the plane scree
 
 The flight starts with the run's opening (`flight.md`, A run's opening, #233): your plane flies in
 over the ground before the dashboard comes up and your controls go live, with the title TRAINING
-RANGE at the centre. The drones and enemies wait until then, and so does the range's report.
+RANGE at the centre. The drones and enemies wait until then, and the range's report comes up with the dashboard.
 
 The setup page comes before flying, and the same choices are in the pause menu mid-flight. They
 take effect when the menu closes; a new plane or upgrades start the flight again. The choices are

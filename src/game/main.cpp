@@ -21,8 +21,8 @@
 //     --overlay       developer tool: start with the F1 overlay shown
 //     --height-rule R your gun aim: forgiving, strict or auto (else settings.txt's)
 //     --runway S      developer tool: start with the runway closed for S seconds
-//     --intro S       developer tool: a shot keeps the mission intro (design/flight.md, The start
-//                     of a run) and is taken S seconds into it; without it a shot skips the intro
+//     --intro S       developer tool: a shot keeps the mission intro (design/flight.md, A run's
+//                     opening) and is taken S seconds into it; without it a shot skips the intro
 //     --sos           developer tool: call the SOS at the start (the escort arrives in 20 s)
 //     --burn S        developer tool: start with the engine on fire, S seconds into the fire
 //     --wrecks AGE    developer tool: lay a crash site of your plane in each look (steep,
@@ -1352,20 +1352,20 @@ void draw_bullseye(SDL_Renderer* r, const ViewXf& xf, const Target& t, float rad
     }
 }
 
-// The overlay's flak line: how many guns, and the nearest one still working.
 // The overlay's line on the run's opening (#233), blank once it's over: its phase, how far in,
 // and how long the fly-in takes at this zoom.
 std::string intro_line(const Intro& intro, const IntroParams& p) {
     if (intro_live(intro)) {
         return {};
     }
-    constexpr std::array<const char*, 5> kPhases = {"waiting", "flying in", "flickering",
-                                                    "swinging", "live"};
+    constexpr std::array<const char*, 4> kPhases = {"waiting", "flying in", "flickering",
+                                                    "swinging"};
     return format("intro %s  %.2f s  fly-in %.2f s",
                   kPhases[static_cast<std::size_t>(intro_phase(intro, p))],
                   static_cast<double>(intro.t_s), static_cast<double>(intro.fly_in_s));
 }
 
+// The overlay's flak line: how many guns, and the nearest one still working.
 std::string flak_line(const World& world, const Body& plane) {
     int alive = 0;
     const FlakGun* nearest = nullptr;
@@ -2302,7 +2302,7 @@ int main(int argc, char** argv) {
         AssistState steering;  // auto-targeting's hold on it
         CockpitDamage cockpit; // the damage your panel shows
         NeedleWag wag;         // its needles' springs
-        // The run's opening (design/flight.md, The start of a run): the world waits, and your
+        // The run's opening (design/flight.md, A run's opening): the world waits, and your
         // controls with it, until it's over. A shot skips it unless --intro asks for it.
         Intro intro = intro_live_now();
         // The next Escalation run's enemy, picked at random from your other side
@@ -3576,9 +3576,9 @@ int main(int argc, char** argv) {
                         if (can_pause(world.bodies.front())) {
                             open_menu(menu);
                         }
-                    } else if (training && e.key.key == SDLK_F4) {
+                    } else if (training && intro_live(intro) && e.key.key == SDLK_F4) {
                         marker = !marker;
-                    } else if (training && !run_over && e.key.key == SDLK_F5) {
+                    } else if (training && !run_over && intro_live(intro) && e.key.key == SDLK_F5) {
                         // Developer tool: a gun burst from a random side.
                         constexpr std::array<HitFrom, 4> kSides = {HitFrom::Ahead, HitFrom::Behind,
                                                                    HitFrom::Left, HitFrom::Right};
@@ -3587,12 +3587,13 @@ int main(int argc, char** argv) {
                                    tuning.rules);
                         effects.add(world.events, tuning.rules.weapon.blast_radius_u,
                                     static_cast<int>(std::lround(tuning.look.crater_max)));
-                    } else if (training && !run_over && e.key.key == SDLK_F6) {
+                    } else if (training && !run_over && intro_live(intro) && e.key.key == SDLK_F6) {
                         // Developer tool: a flak-sized hit (design/flight.md, Flak guns).
                         debug_hits(world, 0, HitFrom::Burst, 12.0f, 1, tuning.rules);
-                    } else if (training && !run_over && e.key.key == SDLK_F7) {
+                    } else if (training && !run_over && intro_live(intro) && e.key.key == SDLK_F7) {
                         repair(world.bodies[0], plane_of(tuning.rules, world.bodies[0]).damage);
-                    } else if (training && !run_over && e.key.scancode == SDL_SCANCODE_KP_9) {
+                    } else if (training && !run_over && intro_live(intro) &&
+                               e.key.scancode == SDL_SCANCODE_KP_9) {
                         // Developer tool: set the engine alight.
                         start_fire(world.bodies[0], plane_of(tuning.rules, world.bodies[0]).damage);
                         if (on_fire(world.bodies[0])) {
@@ -3600,7 +3601,7 @@ int main(int argc, char** argv) {
                             banner_s = 2.0f;
                         }
                     } else if (const auto pad = pad_part(e.key.scancode);
-                               pad && training && !run_over) {
+                               pad && training && !run_over && intro_live(intro)) {
                         // Developer tool: damage one part, the pad laid out like the plane.
                         debug_damage(world, 0, *pad, tuning.rules);
                         effects.add(world.events, tuning.rules.weapon.blast_radius_u,
@@ -4054,7 +4055,7 @@ int main(int argc, char** argv) {
             }
             // A waiting world is drawn as its last tick left it: between ticks, the view, planes
             // and bombs rocked by a tick's flight as the time went by (#324).
-            const float alpha = shot_mode || waiting ? 1.0f : step.alpha();
+            const float alpha = shot_mode || waiting || !intro_live(intro) ? 1.0f : step.alpha();
 
             // The world into the play area's target: 1:1 in its art pixels at your height, the
             // ground shrinking as you climb and everything else by its depth (design/planes.md).
@@ -4080,26 +4081,15 @@ int main(int argc, char** argv) {
             // its strip. Your plane is drawn flying in from below the view to where it holds at the
             // start: south of there by the start speed times the time it has left, and the length
             // of that fly-in is how long the plane and its shadow need, at that speed, to get
-            // from clear of the view's bottom to their places.
-            strip_open = !panel_shown(intro, tuning.intro);
-            const ViewFit& drawn = strip_open ? screen.full : area;
+            // from clear of the view's bottom to their places (core/intro.hpp).
             Body shown = plane;
             if (!intro_live(intro)) {
-                const auto down_per_u = [&](float z) { // down the view, for a unit moved south
-                    return xf.at(plane.x, plane.y - 1.0f, z).y - xf.at(plane.x, plane.y, z).y;
-                };
-                const auto clear_u = [&](float z, float half) { // south, to be below the view
-                    const float per = down_per_u(z);
-                    return per > 0.0f ? (static_cast<float>(screen.full.h) + half -
-                                         xf.at(plane.x, plane.y, z).y) /
-                                            per
-                                      : 0.0f;
-                };
-                const float away = std::max(clear_u(plane.z, kCameraPlaneHalf),
-                                            clear_u(0.0f, kCameraPlaneHalf * xf.scale_at(0.0f)));
+                const float away = intro_distance_u(xf, plane.x, plane.y, plane.z, screen.full.h);
                 intro_set_fly_in(intro, tuning.intro, fly_in_seconds(away, plane.speed_u_s));
                 shown.y -= plane.speed_u_s * slide_remaining_s(intro, tuning.intro);
             }
+            strip_open = !panel_shown(intro, tuning.intro);
+            const ViewFit& drawn = strip_open ? screen.full : area;
             sprites.pump();
             SDL_SetRenderTarget(renderer, screen.play);
             SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
@@ -4309,7 +4299,8 @@ int main(int argc, char** argv) {
             // swing up from zero.
             if (!strip_open) {
                 gauges.glow = panel_lit(intro, tuning.intro) ? 1.0f : tuning.intro.dark_share;
-                gauges.swing = needle_swing(intro, tuning.intro, tuning.look.wag.overshoot);
+                gauges.swing = needle_swing(intro, tuning.intro,
+                                            settings.needle_wag ? tuning.look.wag.overshoot : 0.0f);
                 dashboard.draw(gauges, fit.w, fit.h);
             }
 
@@ -4369,43 +4360,47 @@ int main(int argc, char** argv) {
                 const GroundSample under =
                     sample_ground(tuning.ground, seed, cell_below.x, cell_below.y);
                 const game::PlaneSprites::Cell cell = game::PlaneSprites::cell_of(plane);
-                draw_text_block(
-                    renderer, 0.0f, 0.0f,
-                    {format("Wings of Freedom %s  %d fps  %s", WOF_VERSION, fps, backend),
-                     format("window %dx%d  view %dx %dx%d  play %dx %dx%d", screen.out_w,
-                            screen.out_h, fit.scale, fit.w, fit.h, area.scale, area.w, area.h),
-                     format("camera %.0f,%.0f  ground %.2f  lead %.0f,%.0f u",
-                            static_cast<double>(xf.focus.x), static_cast<double>(xf.focus.y),
-                            static_cast<double>(xf.scale_at(0.0f)),
-                            static_cast<double>(camera.lead().x),
-                            static_cast<double>(camera.lead().y)),
-                     format("%.*s  %.0f,%.0f  %.0f u  %.1f u/s",
-                            static_cast<int>(plane_type(plane.type).name.size()),
-                            plane_type(plane.type).name.data(), static_cast<double>(plane.x),
-                            static_cast<double>(plane.y), static_cast<double>(plane.z),
-                            static_cast<double>(plane.speed_u_s)),
-                     format("heading %.0f  pitch %.0f  bank %.0f  pose %d,%d",
-                            static_cast<double>(plane.heading_deg),
-                            static_cast<double>(plane.pitch_deg),
-                            static_cast<double>(plane.bank_deg), cell.column, cell.row),
-                     format("throttle %.0f%%  fuel %.1f%%  %s%s",
-                            static_cast<double>(plane.throttle * 100.0f),
-                            static_cast<double>(plane.fuel * 100.0f),
-                            plane.stalled ? "stalled " : "", plane.engine_on ? "" : "engine off"),
-                     format("ground %s  tiles %d  tick %lld", ground_name(under.kind),
-                            ground.cached(), static_cast<long long>(world.tick)),
-                     format("sprites %.0f ms  ready %d  queued %d", sprites.bake_ms(),
-                            sprites.ready(), sprites.queued()),
-                     format("rounds in flight %zu  bombs falling %zu  targets %zu%s",
-                            world.rounds.size(), world.bombs.size(), world.targets.size(),
-                            marker ? "  marker on" : ""),
-                     format("enemies %d  wave %d (%s %.0f s)  waiting %d", enemies_alive(world),
-                            world.waves.current, wave_up(world) ? "up for" : "next in",
-                            static_cast<double>(wave_up(world) ? world.waves.since_s
-                                                               : world.waves.timer_s),
-                            world.waves.waiting),
-                     flak_line(world, plane), intro_line(intro, tuning.intro)},
-                    SDL_Color{236, 232, 200, 255});
+                std::vector<std::string> lines = {
+                    format("Wings of Freedom %s  %d fps  %s", WOF_VERSION, fps, backend),
+                    format("window %dx%d  view %dx %dx%d  play %dx %dx%d", screen.out_w,
+                           screen.out_h, fit.scale, fit.w, fit.h, area.scale, area.w, area.h),
+                    format("camera %.0f,%.0f  ground %.2f  lead %.0f,%.0f u",
+                           static_cast<double>(xf.focus.x), static_cast<double>(xf.focus.y),
+                           static_cast<double>(xf.scale_at(0.0f)),
+                           static_cast<double>(camera.lead().x),
+                           static_cast<double>(camera.lead().y)),
+                    format("%.*s  %.0f,%.0f  %.0f u  %.1f u/s",
+                           static_cast<int>(plane_type(plane.type).name.size()),
+                           plane_type(plane.type).name.data(), static_cast<double>(plane.x),
+                           static_cast<double>(plane.y), static_cast<double>(plane.z),
+                           static_cast<double>(plane.speed_u_s)),
+                    format("heading %.0f  pitch %.0f  bank %.0f  pose %d,%d",
+                           static_cast<double>(plane.heading_deg),
+                           static_cast<double>(plane.pitch_deg),
+                           static_cast<double>(plane.bank_deg), cell.column, cell.row),
+                    format("throttle %.0f%%  fuel %.1f%%  %s%s",
+                           static_cast<double>(plane.throttle * 100.0f),
+                           static_cast<double>(plane.fuel * 100.0f),
+                           plane.stalled ? "stalled " : "", plane.engine_on ? "" : "engine off"),
+                    format("ground %s  tiles %d  tick %lld", ground_name(under.kind),
+                           ground.cached(), static_cast<long long>(world.tick)),
+                    format("sprites %.0f ms  ready %d  queued %d", sprites.bake_ms(),
+                           sprites.ready(), sprites.queued()),
+                    format("rounds in flight %zu  bombs falling %zu  targets %zu%s",
+                           world.rounds.size(), world.bombs.size(), world.targets.size(),
+                           marker ? "  marker on" : ""),
+                    format("enemies %d  wave %d (%s %.0f s)  waiting %d", enemies_alive(world),
+                           world.waves.current, wave_up(world) ? "up for" : "next in",
+                           static_cast<double>(wave_up(world) ? world.waves.since_s
+                                                              : world.waves.timer_s),
+                           world.waves.waiting),
+                    flak_line(world, plane)};
+                // While the run is opening (#233), a line on it: none once it's over, so the box
+                // is as it always was.
+                if (std::string opening = intro_line(intro, tuning.intro); !opening.empty()) {
+                    lines.push_back(std::move(opening));
+                }
+                draw_text_block(renderer, 0.0f, 0.0f, lines, SDL_Color{236, 232, 200, 255});
             }
             game::draw_menu(renderer, menu, settings, tuning.rules.weapon, fit.w, fit.h);
             draw_fit(fit.w, fit.h); // the shop at base, or training's upgrades (#262)

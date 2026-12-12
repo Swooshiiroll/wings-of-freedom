@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+#include "core/camera.hpp"
+
 namespace wof {
 namespace {
 
@@ -27,6 +29,18 @@ Intro intro_live_now() noexcept {
     i.live = true;
     i.since_live_s = 1.0e6f; // long ago: the title is gone
     return i;
+}
+
+float intro_distance_u(const ViewXf& xf, float x, float y, float z, int full_h) noexcept {
+    // South from here to below the view: down the view a unit of the way moves it, and how far it
+    // has to go for its sprite (half of `half` high) to be clear of the bottom.
+    const auto clear_u = [&](float at_z, float half) {
+        const float here = xf.at(x, y, at_z).y;
+        const float per_u = xf.at(x, y - 1.0f, at_z).y - here;
+        return per_u > 0.0f ? (static_cast<float>(full_h) + half - here) / per_u : 0.0f;
+    };
+    return std::max(
+        {0.0f, clear_u(z, kCameraPlaneHalf), clear_u(0.0f, kCameraPlaneHalf * xf.scale_at(0.0f))});
 }
 
 float fly_in_seconds(float distance_u, float speed_u_s) noexcept {

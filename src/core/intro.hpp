@@ -2,9 +2,11 @@
 
 #include <cstdint>
 
+#include "core/view_xf.hpp"
+
 namespace wof {
 
-// The mission intro (design/flight.md, The start of a run; #233): a run opens with a second's
+// The mission intro (design/flight.md, A run's opening; #233): a run opens with a second's
 // wait, then your plane flies in from below the screen to its spot over ground that fills the
 // panel's strip; the dashboard comes up dark, flickers on, and its needles swing up from zero; then
 // your controls go live and the world starts moving. Nothing else moves until then: the plane isn't
@@ -45,9 +47,13 @@ struct Intro {
 // An intro that's over already: a take-off from base, a screenshot.
 [[nodiscard]] Intro intro_live_now() noexcept;
 
-// The fly-in's length in seconds: the distance the plane comes (the furthest of the plane and its
-// shadow from their spots, in ground units, so the shadow clears the screen as well) at its start
-// speed. 0 with no speed.
+// How far south of its spot, in ground units, a plane at world (x, y) and height z has to start to
+// be clear of the bottom of a play area `full_h` pixels tall in the view `xf`: the further of the
+// plane and its shadow, which don't move down the view as fast as each other.
+[[nodiscard]] float intro_distance_u(const ViewXf& xf, float x, float y, float z,
+                                     int full_h) noexcept;
+
+// The fly-in's length in seconds: the distance the plane comes at its start speed. 0 with no speed.
 [[nodiscard]] float fly_in_seconds(float distance_u, float speed_u_s) noexcept;
 
 // Sets the fly-in's length. It only takes effect before the fly-in has ended: a window resized

@@ -236,8 +236,8 @@ The simulation runs at a fixed **60 ticks per second**.
      at the dead centre: `ESCALATION` over `WAVE 1`, or `TRAINING RANGE`.
   2. **After 1 s** (`intro.delay_s`) your plane flies up the screen from below the view, with its
      shadow, level and heading north, at its real start speed (110 u/s), to where it holds. The fly-in
-     takes as long as that distance does (about 3 to 6 s on a 1080p screen, longer the further the
-     play area is zoomed out).
+     takes as long as that distance does: about 2.8 s at Close zoom, 3.6 s at Medium and 5.4 s at
+     Far on a 1080p screen, the whole opening about 2 s more.
   3. **At its spot the dashboard comes up dark,** flickers between dark and lit for 0.5 s
      (`intro.flicker_s`), then its needles swing up from zero to their readings for 0.5 s
      (`intro.swing_s`, design/dashboard.md, Power-on). The jet panel does the same.
@@ -245,8 +245,9 @@ The simulation runs at a fixed **60 ticks per second**.
      (`intro.title_fade_s`). The camera follows from there with no jump.
   - **Nothing runs until then.** The wave clock, the enemies and flak, your fuel and your plane
     all wait, so wave 1 still comes 10 s after your controls go live. Your plane isn't really
-    flying in: it's only drawn sliding to its place. No key or button does anything (zoom
-    included); Esc and a pad's Start still pause, and the opening carries on after.
+    flying in: it's only drawn sliding to its place. No key or button does anything (zoom and
+    the Training developer keys included); Esc and a pad's Start still pause, and the opening
+    carries on after.
   - **No skipping.** Multiplayer: each player's plane gets its own opening (how a world waits for
     players who start at different times is left to the multiplayer design).
   - **Tuning:** `intro.delay_s`, `flicker_s`, `swing_s`, `title_fade_s` and `dark_share` (how
