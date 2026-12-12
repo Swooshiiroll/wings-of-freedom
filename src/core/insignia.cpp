@@ -177,6 +177,9 @@ constexpr float kMinArea = 2e-4f;
 // Paint standing up to this far over the structure is a coat on it; further, it's something on it
 // (an exhaust, a rack), which a mark doesn't climb over.
 constexpr float kMaxCoat = 0.2f;
+// A coat's thickness under a mark is measured at (kCoatGrid + 1) squared points across where they
+// meet.
+constexpr int kCoatGrid = 6;
 
 // A mark's plates: the lowest layer's outer face this far proud of the surface, each layer this
 // much more, the inner face this far inside the surface.
@@ -589,6 +592,7 @@ void emit(std::vector<Block>& out, const Poly& q, const Facet& on, const Frame& 
         k.mount = on.mount;
         k.detail = true;
         k.plate = true;
+        k.through = f.on == Surface::Fin;
         k.blade = on.blade;
         out.push_back(k);
     }
@@ -634,8 +638,8 @@ int place(std::vector<Block>& out, const std::vector<Block>& base, const Mark& m
     const float w_hi = at + kWindow;
     // The surface: the structure, and paint with no structure behind it (a body's lower coat, its
     // structure being the upper). Paint lying over the structure (a camouflage patch, an
-    // underside's plate, a mottle) is a coat: the whole mark is lifted over the thickest coat under
-    // it, so it lies smooth, split only where the structure is.
+    // underside's plate, a mottle, a squadron's decking) is a coat: the whole mark is lifted over
+    // the thickest coat under it, so it lies smooth, split only where the structure is.
     std::vector<Facet> structure;
     for (const Facet& k : all) {
         if (!k.paint && k.high >= w_lo && k.low <= w_hi) {
@@ -648,14 +652,33 @@ int place(std::vector<Block>& out, const std::vector<Block>& base, const Mark& m
         if (!k.paint || k.high < w_lo || k.low > w_hi) {
             continue;
         }
-        const Point c = centroid(k.outline());
-        const float under = outermost(structure, c, w_lo, w_hi);
-        const float h = k.height(c);
-        if (!std::isfinite(under)) {
+        if (!std::isfinite(outermost(structure, centroid(k.outline()), w_lo, w_hi))) {
             near.push_back(k);
-        } else if (h > under && h <= under + kMaxCoat && k.hi.a >= lo.a && k.lo.a <= hi.a &&
-                   k.hi.b >= lo.b && k.lo.b <= hi.b) {
-            lift = std::max(lift, h - under);
+            continue;
+        }
+        // How thick the coat is under the mark: measured on a grid across where the two meet, not
+        // at the coat's middle. A coat needn't be even (a decking that tapers apart from the
+        // fuselage under it): lifted by its middle's thickness, the Fury's Ace roundel sank under
+        // its yellow decking, the blue ring hidden and the white over it (#329).
+        const Point olo{std::max(k.lo.a, lo.a), std::max(k.lo.b, lo.b)};
+        const Point ohi{std::min(k.hi.a, hi.a), std::min(k.hi.b, hi.b)};
+        if (olo.a > ohi.a || olo.b > ohi.b) {
+            continue;
+        }
+        for (int i = 0; i <= kCoatGrid; ++i) {
+            for (int j = 0; j <= kCoatGrid; ++j) {
+                constexpr auto kSteps = static_cast<float>(kCoatGrid);
+                const Point p{olo.a + (ohi.a - olo.a) * static_cast<float>(i) / kSteps,
+                              olo.b + (ohi.b - olo.b) * static_cast<float>(j) / kSteps};
+                if (!k.holds(p)) {
+                    continue;
+                }
+                const float under = outermost(structure, p, w_lo, w_hi);
+                const float h = k.height(p);
+                if (std::isfinite(under) && h > under && h <= under + kMaxCoat) {
+                    lift = std::max(lift, h - under);
+                }
+            }
         }
     }
     int laid = 0;

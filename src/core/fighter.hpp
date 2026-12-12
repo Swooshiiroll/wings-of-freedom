@@ -44,8 +44,15 @@ struct Block {
     // tests find the nose by it. Set by airframe_model() on the blocks built in kSpinnerColour.
     bool spinner = false;
     // A flat plate of paint with real thickness (an insignia's piece, core/insignia): the baker
-    // draws only its faces turned to the eye, as the others are always hidden behind them.
+    // draws only its faces turned to the eye, as the others are always hidden behind them, and of
+    // those only its two broad ones (corners 0-3 and 4-7), the paint's own: its edges are a
+    // thickness real paint hasn't, and seen edge-on they drew a line in the Hangar's big views (a
+    // roundel under a lower wing, seen from the side, #329).
     bool plate = false;
+    // A plate through a fin's middle-line blade (a Surface::Fin mark): its broad faces are the
+    // fin's two sides, and its edges are paint too, over the fin's top and back (rudder stripes
+    // seen from above or behind), so the baker draws them as it draws any face.
+    bool through = false;
     // A mark on a fin's middle-line blade: that blade's width (u, scaled with the model; 0 for
     // anything else), so the baker nudges the mark exactly as it nudges the blade
     // (core/raster's centre_sliver) at every size.

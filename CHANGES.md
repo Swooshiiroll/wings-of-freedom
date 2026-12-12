@@ -14,3 +14,4 @@ changes the game adds a line under Unreleased.
 - Pad dead zones: None, Small (the new default), Medium and Large, each bigger than before.
 - The Hangar shows your plane from the side and from above, side by side.
 - Joystick Relative: with a pad, auto-leveling starts on the pad's own mode. Centre the stick and the nose levels, or glides when you're slow or the engine has stopped. Unplug the pad and your keyboard choice comes back.
+- Cleaner paint in the Hangar: the Fury's Ace roundel shows whole on its yellow decking, and no more stray lines of roundels and crosses along wing and fuselage edges.

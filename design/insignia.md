@@ -142,8 +142,11 @@ The F4F-4's VF-4 forward fuselage star isn't on the plain look: it's #290's VF-4
   the faces of the blocks under it (the structure, and a body's flush paint with no structure
   behind it), so it follows the dihedral and the taper and stops at the surface's outline. The
   whole mark is lifted over the thickest coat of paint under it (camouflage patches, the
-  undersides' plates), so it lies smooth and over the paint. Pieces hidden under something else of
-  the surface are left off.
+  undersides' plates, a squadron's decking), so it lies smooth and over the paint. A coat's
+  thickness is measured under the mark itself, across where the two meet, not at the coat's
+  middle: a coat that isn't even (a decking tapering apart from the fuselage) is thickest
+  elsewhere, and the Fury's Ace roundel sank under its yellow decking (#329). Pieces hidden under
+  something else of the surface are left off.
 - **Paint plates only:** every piece is a paint block (off the damage wireframe), of the block it
   lies on, never reaching past that block's outline. So the hit zones and sizes (`core/hitbox`), the
   damage wireframe, `model_cells` and the wreck's chunking don't change (tested on all 43 models).
@@ -153,9 +156,23 @@ The F4F-4's VF-4 forward fuselage star isn't on the plain look: it's #290's VF-4
   together at every size. The Ar 65E's two faces differ: each is a slab with its other face buried
   a fixed 0.005 u inside the fin's far face.
 - **The baker** draws only the faces of an insignia's plates turned to the eye (the others are
-  always behind them): the same pixels, for less work. A worn wing's plates take their holes and
-  tears from what they lie on (the coat of paint or the skin under each plate's middle), so they
-  are holed and torn where the wing is.
+  always behind them): the same pixels, for less work. Of those, only a plate's two broad faces,
+  the paint's own: its edges are a thickness real paint hasn't, and seen edge-on in the Hangar's
+  big views they drew lines (a roundel under a lower wing seen from the side, a fuselage roundel
+  seen from above, #329). The fin's marks through the fin (`Block::through`) keep their edges,
+  their paint over the fin's top and back. A worn wing's plates take their holes and tears from
+  what they lie on (the coat of paint or the skin under each plate's middle), so they are holed
+  and torn where the wing is.
+- **The Hangar's straight-on views** (`render_ortho`: the side and top views, and
+  `--model-views`) also leave out a plate's face turned less than about 15 degrees toward the eye.
+  These views look exactly along the plane's axes, so a mark on a surface turned a few degrees
+  toward them (the roundel under the Fury's lower wing, seen through its dihedral from the side)
+  was a streak a pixel or two tall (#329). The game's own view never looks along a surface, so its
+  sprites keep such marks.
+- **Look paint isn't a plate:** a look's bars and bands (Block::detail) are drawn as shape, with
+  the 1 px lines thin parts get at game size (#300), so No. 72 Squadron's bars on the Gladiator's
+  Ace stay visible in flight. Seen straight from above in the Hangar, though, the bars' 0.04 u
+  stand-off off the fuselage's sides shows as a blue tick along each edge (Open questions, 3).
 - **Wrecks** are built from `airframe_model`, so they keep no insignia (owner), and so are the hit
   zones, the dashboard's damage diagram and the crash sheet's models.
 - **Pure:** no SDL, no I/O, no shared state. `plane_model(id)` builds the airframe
@@ -192,6 +209,10 @@ pixels. The crash sites stay as approved but for the spinners' colours. (Open qu
 2. **Baking cost:** the sheets take about 40 % longer to bake with the insignia. Fewer corners on
    the small discs, or culling back faces for every block (which changes a few existing pixels
    per sheet), would win some back.
+3. **The Gladiator Ace's bars from above (#329):** in the Hangar's top view, No. 72 Squadron's side
+   bars show as a blue tick along each edge of the fuselage. Making them plates would hide the
+   ticks, but at game size they'd lose the lines that keep their 0.33 u stripes visible, and drop
+   out of many poses. Left as they are until the owner decides.
 
 ## Sources
 

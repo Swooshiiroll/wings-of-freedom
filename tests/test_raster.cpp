@@ -363,6 +363,59 @@ TEST_CASE("An insignia's plate seen edge-on draws nothing: it's paint, never sha
     CHECK(shown(render_model(std::vector<Block>{plate}, Pose{}, 48, 48, 24.0f, 24.0f)).count >= 4);
 }
 
+TEST_CASE("Seen straight on, a plate is drawn by its broad faces only, and not where they're a "
+          "sliver to the eye (#329)") {
+    // A plate 0.3 u thick lying flat under a left wing, its broad faces up and down: from the side
+    // those are edge-on, and its edges face the eye, 0.3 u tall at 8 px per u.
+    Block plate = box(-3.0f, -1.0f, -1.0f, 1.0f, 0.0f, 0.3f, kGrey, Part::LeftWing);
+    plate.plate = true;
+    const auto side = [](const Block& b) {
+        return shown(
+            render_ortho(std::vector<Block>{b}, OrthoView::Side, 64, 64, 32.0f, 32.0f, 8.0f));
+    };
+    CHECK(side(plate).count == 0);
+    // As shape its edges show; and as a fin mark through its blade, whose edges are its paint over
+    // the fin's top and back.
+    Block shape = plate;
+    shape.plate = false;
+    CHECK(side(shape).count >= 30);
+    Block through = plate;
+    through.through = true;
+    CHECK(side(through).count >= 30);
+
+    // Turned toward the eye about the plane's long axis, as a lower wing's underside is by its
+    // dihedral, it shows only once it's turned enough not to be a streak.
+    const auto tipped = [&plate](float deg) {
+        const float c = std::cos(deg * std::numbers::pi_v<float> / 180.0f);
+        const float s = std::sin(deg * std::numbers::pi_v<float> / 180.0f);
+        Block b = plate;
+        for (Vec3& p : b.corners) {
+            p = {p.x * c - p.z * s, p.y, p.x * s + p.z * c}; // its outer (left) edge lower
+        }
+        return b;
+    };
+    CHECK(side(tipped(5.0f)).count == 0);
+    CHECK(side(tipped(30.0f)).count >= 30);
+}
+
+TEST_CASE("In the game's view, a plate's edges aren't drawn either, only its broad faces (#329)") {
+    // A plate standing upright facing south (the side the eye looks at), made 3 u thick so its top
+    // edge covers pixels at the game's scale (0.7 px per u north to south): that edge faces the
+    // eye, which looks down from the south, as its broad face does.
+    Block plate = box(-6.0f, 6.0f, -4.5f, -1.5f, -6.0f, 6.0f, kGrey, Part::Fuselage);
+    // Its broad faces are corners 0-3 and 4-7 (the plate's own axis is y here): reorder the box
+    // (ends along z) so its ends are along y, as core/insignia lays a mark on a side.
+    const std::array<Vec3, 8> c = plate.corners;
+    plate.corners = {c[0], c[1], c[5], c[4], c[3], c[2], c[6], c[7]};
+    plate.plate = true;
+    const Sprite drawn = render_model(std::vector<Block>{plate}, Pose{}, 64, 64, 32.0f, 32.0f);
+    plate.plate = false;
+    const Sprite shape = render_model(std::vector<Block>{plate}, Pose{}, 64, 64, 32.0f, 32.0f);
+    // As a plate it shows its broad face alone: a row of pixels fewer than the block with its top.
+    CHECK(shown(drawn).count > 100);
+    CHECK(shown(drawn).count + 10 < shown(shape).count);
+}
+
 TEST_CASE("A thin block's line is depth-tested: hidden behind a broad block, none of it shows") {
     // A barrel behind a broad block nearer the eye (to the south and above), which covers it.
     const Block rod = box(1.0f, 1.3f, 0.0f, 3.0f, 0.0f, 0.3f, kGrey, Part::Fuselage);

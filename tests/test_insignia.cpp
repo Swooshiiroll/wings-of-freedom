@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <vector>
 
 #include <doctest/doctest.h>
@@ -930,7 +931,9 @@ TEST_CASE("A worn wing's marks are worn as the wing: gaps in the Hurricane I's r
         CAPTURE(over);
         CAPTURE(holes);
         CAPTURE(unholed);
-        REQUIRE(marked > 300);
+        // Enough of the marks to measure (the Bf 109E's crosses about 290 pixels, since a plate
+        // is drawn by its broad faces only, #329).
+        REQUIRE(marked > 250);
         REQUIRE(holes > 40);
         // Torn by their own chord, a third to a half of them went where the wing was whole.
         CHECK(lost * 100 <= 13 * marked);
@@ -992,4 +995,35 @@ TEST_CASE("China's sun and Spain's saltire roundel, for the looks to come (#290)
         CHECK(lay(model, {{m, Surface::WingTop, Sides::Both, {9.96f, 2.75f, -0.45f}}}) == 0);
         CHECK(model.size() > n);
     }
+}
+
+TEST_CASE("A mark lies over a coat as thick as the coat is under it, not at its middle (#329)") {
+    // A fuselage 2 u across, and on its left side a coat of paint that isn't even: 0.02 u thick at
+    // the back (y -4) and 0.18 u at the front (y 4), as a decking that tapers apart from the
+    // fuselage. A roundel near the front lies where the coat is about 0.16 u thick, though at the
+    // coat's middle it's 0.10: lifted by that, the roundel sank under the coat (the Fury's Ace).
+    constexpr Rgb8 kSilver{196, 200, 206};
+    constexpr Rgb8 kYellow{232, 190, 40};
+    const Block body = box(-1.0f, 1.0f, -4.0f, 4.0f, -1.0f, 1.0f, kSilver, Part::Fuselage);
+    Block coat = box(-1.02f, -0.9f, -4.0f, 4.0f, -1.0f, 1.0f, kYellow, Part::Fuselage);
+    coat.detail = true; // paint
+    // Corners 0 and 4 are its outer side at the back (x0, y0), 3 and 7 at the front (x0, y1).
+    coat.corners[3].x = -1.18f;
+    coat.corners[7].x = -1.18f;
+    const Mark roundel = raf_roundel(Roundel::A, 1.6f, kRafBright);
+    const Insignia on_side{roundel, Surface::Side, Sides::Left, {1.0f, 3.0f, 0.0f}};
+    // Seen from the left at 16 px per u, the roundel shows whole over the coat: as many of its
+    // pixels as on the bare fuselage.
+    const auto seen = [&](std::vector<Block> model) {
+        const std::size_t n = model.size();
+        REQUIRE(lay(model, {on_side}) == 0);
+        const Sprite s = render_ortho(model, OrthoView::Side, 160, 80, 80.0f, 40.0f, 16.0f);
+        return static_cast<int>(std::count_if(s.block.begin(), s.block.end(), [n](std::int16_t b) {
+            return b >= 0 && static_cast<std::size_t>(b) >= n;
+        }));
+    };
+    const int bare = seen({body});
+    const int coated = seen({body, coat});
+    CHECK(bare > 400); // a 1.6 u disc, about 510 pixels
+    CHECK(coated == bare);
 }

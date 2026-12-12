@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <ostream>
 #include <string_view>
 #include <utility>
@@ -465,5 +466,37 @@ TEST_CASE("UK looks: the looks the plain insignia suit wear them") {
     // The Mosquito is no day fighter: nothing under its wings on any look.
     for (const Look look : {Look::Plain, Look::Ace, Look::Tour}) {
         CHECK(under_wing_insignia(ModelId::Mosquito, look) == 0);
+    }
+}
+
+TEST_CASE("UK looks: the biplanes' Ace fuselage roundels show whole over their decking and bars, "
+          "as on plain, in the Hangar's side view (#329)") {
+    // The owner's Hangar picture of the Fury's Ace: its yellow decking hid the top of the roundel's
+    // blue ring, with the white over the yellow. Each colour of the fuselage roundel (its plates on
+    // the body, not the rudder stripes through the fin) shows as many pixels side-on as on plain.
+    const auto roundel = [](ModelId id, Look look) {
+        const std::vector<Block> m = plane_model(id, look);
+        const Sprite s = render_ortho(m, OrthoView::Side, 480, 240, 240.0f, 120.0f, 16.0f);
+        std::array<int, 3> n{}; // red, white, blue
+        for (const std::int16_t b : s.block) {
+            if (b < 0) {
+                continue;
+            }
+            const Block& k = m[static_cast<std::size_t>(b)];
+            if (!k.plate || k.through || k.part == Part::LeftWing || k.part == Part::RightWing) {
+                continue;
+            }
+            const Rgb8 c = k.colour;
+            n[0] += c == insignia::kRafBright.red ? 1 : 0;
+            n[1] += c == insignia::kRafBright.white ? 1 : 0;
+            n[2] += c == insignia::kRafBright.blue ? 1 : 0;
+        }
+        return n;
+    };
+    for (const ModelId id : {ModelId::Fury, ModelId::Gauntlet, ModelId::Gladiator}) {
+        CAPTURE(static_cast<int>(id));
+        const std::array<int, 3> plain = roundel(id, Look::Plain);
+        CHECK(plain[2] > 100); // the blue ring, side-on at 16 px per u
+        CHECK(roundel(id, Look::Ace) == plain);
     }
 }
