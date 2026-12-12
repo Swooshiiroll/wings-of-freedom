@@ -78,9 +78,11 @@ The singleplayer Escalation (`flight.md`, Waves; `base.md`), flown together agai
     height (today's 6,000 u away, within about 3,000 ft).
   - **No calling the next wave early:** in multiplayer a wave comes only when the last is cleared.
     N does nothing, and the pad's L3 is the quick-message wheel.
-- **Who the enemies go for:** the **biggest threat**, the player with the most kills this sortie.
-  With no kills yet, or a tie, it's a random pick among the tied players. Escort fighters: Open
-  questions 8.
+- **Who the enemies go for:**
+  - **The escort first** (owner): while the SOS escort is flying, enemy fighters go for its
+    fighters before any player. (proposed) Each goes for the escort fighter nearest it.
+  - Otherwise the **biggest threat**: the player with the most kills this sortie. With no kills
+    yet, or a tie, it's a random pick among the tied players.
 - **Shot down:** you **respawn after 10 s** (`mp.respawn_s`), taking off from base as after a
   landing. Meanwhile the view **follows a teammate's plane**, Left and Right to switch, with the
   countdown on screen. What you earned since your last landing is lost, as in singleplayer.
@@ -219,7 +221,7 @@ LOBBY ──► countdown ──► the game ──► the summary ──► LOB
 ```
 
 A mock-up of each, in the game's pixel style, goes to the owner before phase 1's menus are built
-(Open questions 9).
+(Open questions 8).
 
 ## The lobby
 
@@ -274,7 +276,7 @@ In Squadrons, the team totals sit at the top.
 
 - **Opening it:** hold its key (**Q**, proposed; rebindable), or **L3** on the pad in
   multiplayer. Point, and let go to send. (Which stick points on the pad, and whether the plane
-  flies on meanwhile: Open questions 10.)
+  flies on meanwhile: Open questions 9.)
 - **9 slices** (owner):
 
   | Slice | Notes |
@@ -294,7 +296,7 @@ In Squadrons, the team totals sit at the top.
 ### Voice chat (phase 2)
 
 - **Sending:** the player's choice in Options, **push to talk** (the default; its key is Open
-  questions 11) or an **open mic** above a level they set.
+  questions 10) or an **open mic** above a level they set.
 - **Who hears:** **your team only** (in Co-op, everyone).
 - **Muting:** (proposed) each player can mute another for themselves. The host can mute a player
   for everyone.
@@ -362,7 +364,7 @@ In Squadrons, the team totals sit at the top.
 - **Phase 1's code:**
   - `BaseState` (`core/base.hpp`) stays one for the team, since Co-op has one runway and one SOS.
   - What follows one player becomes per-player: who the escort covers, `escort_waiting`, the SOS
-    landings, and who the enemies go for (the biggest threat).
+    landings, and who the enemies go for (the escort first, then the biggest threat).
   - About 70 places use body 0 as the player (`core/ai`, `base`, `waves`, `game/main.cpp`).
     Training's can stay, as Training stays singleplayer.
   - Phase 1 gets its own plan before any code.
@@ -444,10 +446,8 @@ Phase 1's were answered on 2026-12-12 (owner). Left:
 6. **Players on one PC:** each needs their own name, key and multiplayer save, but a game
    directory has one `multiplayer.txt`. How are they set up? (phase 4)
 7. **Same PC's place:** after the server program, or before? (phase 4)
-8. **Escort fighters and the biggest threat:** do the enemies count the escort when they pick whom
-   to go for, and how? (phase 1)
-9. **The screens:** the flow above, and the look of each, from a mock-up. (phase 1)
-10. **The wheel on the pad:** L3 is the left stick's click, and the left stick flies the plane
+8. **The screens:** the flow above, and the look of each, from a mock-up. (phase 1)
+9. **The wheel on the pad:** L3 is the left stick's click, and the left stick flies the plane
     (the right stick is the throttle). Which stick points while the wheel is open? Does the plane
     fly on, or hold its controls? Is L3 held, or tapped to open? (phase 2)
-11. **The push-to-talk key** and pad button. (phase 2)
+10. **The push-to-talk key** and pad button. (phase 2)
