@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <limits>
 #include <numbers>
 #include <utility>
@@ -177,6 +178,9 @@ constexpr float kMinArea = 2e-4f;
 // Paint standing up to this far over the structure is a coat on it; further, it's something on it
 // (an exhaust, a rack), which a mark doesn't climb over.
 constexpr float kMaxCoat = 0.2f;
+// A coat's thickness under a mark is measured at (kCoatGrid + 1) squared points across where they
+// meet.
+constexpr int kCoatGrid = 6;
 
 // A mark's plates: the lowest layer's outer face this far proud of the surface, each layer this
 // much more, the inner face this far inside the surface.
@@ -542,9 +546,47 @@ void add_facet(std::vector<Facet>& out, const std::array<Vec3, 4>& c, std::size_
     return out;
 }
 
-// Lays `q` (a piece cut to facet `on`) as plates, `lift` over the facet (the coats of paint on it).
-void emit(std::vector<Block>& out, const Poly& q, const Facet& on, const Frame& f,
-          const Piece& piece, float lift) {
+// Whether the edge from `s` to `e` lies on the surface's outline: along one of facet `on`'s edges,
+// with nothing of `surface` just beyond it (for a fin, its top, back or foot, not where it meets
+// the fin's next block).
+[[nodiscard]] bool along_outline(Point s, Point e, const Facet& on,
+                                 const std::vector<Facet>& surface) noexcept {
+    constexpr float kOnEdge = 1e-4f;
+    constexpr float kBeyond = 0.01f; // how far past the edge the surface is looked for
+    if (std::hypot(e.a - s.a, e.b - s.b) < kOnEdge) {
+        return false; // a three-cornered piece's last corner, given twice
+    }
+    const Poly ring = on.outline();
+    const auto on_edge = [](Point p, Point a, Point b) {
+        const float len = std::hypot(b.a - a.a, b.b - a.b);
+        if (len < 1e-6f || std::abs(cross(a, b, p)) > kOnEdge * len) {
+            return false;
+        }
+        const float t = ((p.a - a.a) * (b.a - a.a) + (p.b - a.b) * (b.b - a.b)) / (len * len);
+        return t >= -kOnEdge && t <= 1.0f + kOnEdge;
+    };
+    for (std::size_t i = 0; i < ring.size(); ++i) {
+        const Point& a = ring[i];
+        const Point& b = ring[(i + 1) % ring.size()];
+        if (!on_edge(s, a, b) || !on_edge(e, a, b)) {
+            continue;
+        }
+        // Just outside the facet across that edge (its inside is to the left going round
+        // anticlockwise): the outline only if no other facet of the surface is there.
+        const float len = std::hypot(b.a - a.a, b.b - a.b);
+        const Point out{on.turn * (b.b - a.b) / len, -on.turn * (b.a - a.a) / len};
+        const Point beyond{0.5f * (s.a + e.a) + kBeyond * out.a,
+                           0.5f * (s.b + e.b) + kBeyond * out.b};
+        return std::none_of(surface.begin(), surface.end(),
+                            [&](const Facet& k) { return &k != &on && k.holds(beyond); });
+    }
+    return false;
+}
+
+// Lays `q` (a piece cut to facet `on`, one of `surface`'s) as plates, `lift` over the facet (the
+// coats of paint on it).
+void emit(std::vector<Block>& out, const Poly& q, const Facet& on,
+          const std::vector<Facet>& surface, const Frame& f, const Piece& piece, float lift) {
     const float layer = static_cast<float>(piece.layer);
     const float off = lift + kProud + kStep * layer;
     const float face = lift + kFaceStep * (layer + 1.0f);
@@ -589,6 +631,15 @@ void emit(std::vector<Block>& out, const Poly& q, const Facet& on, const Frame& 
         k.mount = on.mount;
         k.detail = true;
         k.plate = true;
+        // A mark through the fin keeps the edges it shares with the fin's outline: its paint over
+        // the fin's top and back. Its edges inside the outline stay off, as every other plate's.
+        if (f.on == Surface::Fin) {
+            for (std::size_t j = 0; j < 4; ++j) {
+                if (along_outline(quad[j], quad[(j + 1) % 4], on, surface)) {
+                    k.edges = static_cast<std::uint8_t>(k.edges | (1u << j));
+                }
+            }
+        }
         k.blade = on.blade;
         out.push_back(k);
     }
@@ -634,8 +685,8 @@ int place(std::vector<Block>& out, const std::vector<Block>& base, const Mark& m
     const float w_hi = at + kWindow;
     // The surface: the structure, and paint with no structure behind it (a body's lower coat, its
     // structure being the upper). Paint lying over the structure (a camouflage patch, an
-    // underside's plate, a mottle) is a coat: the whole mark is lifted over the thickest coat under
-    // it, so it lies smooth, split only where the structure is.
+    // underside's plate, a mottle, a squadron's decking) is a coat: the whole mark is lifted over
+    // the thickest coat under it, so it lies smooth, split only where the structure is.
     std::vector<Facet> structure;
     for (const Facet& k : all) {
         if (!k.paint && k.high >= w_lo && k.low <= w_hi) {
@@ -648,14 +699,38 @@ int place(std::vector<Block>& out, const std::vector<Block>& base, const Mark& m
         if (!k.paint || k.high < w_lo || k.low > w_hi) {
             continue;
         }
-        const Point c = centroid(k.outline());
-        const float under = outermost(structure, c, w_lo, w_hi);
-        const float h = k.height(c);
-        if (!std::isfinite(under)) {
+        if (!std::isfinite(outermost(structure, centroid(k.outline()), w_lo, w_hi))) {
             near.push_back(k);
-        } else if (h > under && h <= under + kMaxCoat && k.hi.a >= lo.a && k.lo.a <= hi.a &&
-                   k.hi.b >= lo.b && k.lo.b <= hi.b) {
-            lift = std::max(lift, h - under);
+            continue;
+        }
+        // How thick the coat is under the mark: measured on a grid across where the two meet, not
+        // at the coat's middle. A coat needn't be even (a decking that tapers apart from the
+        // fuselage under it): lifted by its middle's thickness, the Fury's Ace roundel sank under
+        // its yellow decking, the blue ring hidden and the white over it (#329).
+        const Point olo{std::max(k.lo.a, lo.a), std::max(k.lo.b, lo.b)};
+        const Point ohi{std::min(k.hi.a, hi.a), std::min(k.hi.b, hi.b)};
+        if (olo.a > ohi.a || olo.b > ohi.b) {
+            continue;
+        }
+        // The grid, and the corners of the coat cut to the mark's box, so a narrow coat lying
+        // between the grid's points is measured too.
+        std::vector<Point> at_points = tidy(clip(k.outline(), rect(lo.a, hi.a, lo.b, hi.b)));
+        for (int i = 0; i <= kCoatGrid; ++i) {
+            for (int j = 0; j <= kCoatGrid; ++j) {
+                constexpr auto kSteps = static_cast<float>(kCoatGrid);
+                const Point p{olo.a + (ohi.a - olo.a) * static_cast<float>(i) / kSteps,
+                              olo.b + (ohi.b - olo.b) * static_cast<float>(j) / kSteps};
+                if (k.holds(p)) {
+                    at_points.push_back(p);
+                }
+            }
+        }
+        for (const Point& p : at_points) {
+            const float under = outermost(structure, p, w_lo, w_hi);
+            const float h = k.height(p);
+            if (std::isfinite(under) && h > under && h <= under + kMaxCoat) {
+                lift = std::max(lift, h - under);
+            }
         }
     }
     int laid = 0;
@@ -680,7 +755,7 @@ int place(std::vector<Block>& out, const std::vector<Block>& base, const Mark& m
                 continue;
             }
             const std::size_t before = out.size();
-            emit(out, q, k, f, mark.pieces[i], lift);
+            emit(out, q, k, near, f, mark.pieces[i], lift);
             laid += static_cast<int>(out.size() - before);
         }
     }

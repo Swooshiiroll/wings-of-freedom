@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <ostream>
 #include <string_view>
 #include <utility>
@@ -466,4 +468,63 @@ TEST_CASE("UK looks: the looks the plain insignia suit wear them") {
     for (const Look look : {Look::Plain, Look::Ace, Look::Tour}) {
         CHECK(under_wing_insignia(ModelId::Mosquito, look) == 0);
     }
+}
+
+TEST_CASE("UK looks: the biplanes' Ace fuselage roundels show whole over their decking and bars, "
+          "as on plain, in the Hangar's side view (#329)") {
+    // The owner's Hangar picture of the Fury's Ace: its yellow decking hid the top of the roundel's
+    // blue ring, with the white over the yellow. Each colour of the fuselage roundel (its plates on
+    // the body, not the rudder stripes on the fin's blade) shows as many pixels side-on as on
+    // plain.
+    const auto roundel = [](ModelId id, Look look) {
+        const std::vector<Block> m = plane_model(id, look);
+        const Sprite s = render_ortho(m, OrthoView::Side, 480, 240, 240.0f, 120.0f, 16.0f);
+        std::array<int, 3> n{}; // red, white, blue
+        for (const std::int16_t b : s.block) {
+            if (b < 0) {
+                continue;
+            }
+            const Block& k = m[static_cast<std::size_t>(b)];
+            if (!k.plate || k.blade > 0.0f || k.part == Part::LeftWing ||
+                k.part == Part::RightWing) {
+                continue;
+            }
+            const Rgb8 c = k.colour;
+            n[0] += c == insignia::kRafBright.red ? 1 : 0;
+            n[1] += c == insignia::kRafBright.white ? 1 : 0;
+            n[2] += c == insignia::kRafBright.blue ? 1 : 0;
+        }
+        return n;
+    };
+    for (const ModelId id : {ModelId::Fury, ModelId::Gauntlet, ModelId::Gladiator}) {
+        CAPTURE(static_cast<int>(id));
+        const std::array<int, 3> plain = roundel(id, Look::Plain);
+        CHECK(plain[2] > 100); // the blue ring, side-on at 16 px per u
+        CHECK(roundel(id, Look::Ace) == plain);
+    }
+}
+
+TEST_CASE("UK looks: the biplanes' Ace decking and bars stand a hair off the rear fuselage, at "
+          "its joint with the front too (#329)") {
+    // Each piece of paint takes its own side's section where the fuselage steps: the Fury's rear
+    // decking took the polished front's width at y -0.4 (1.22 u, the rear 1.12) and stood 0.14 u
+    // off there. Measured on the paint of the tail (Part::Tail), against the rear fuselage's
+    // section at the joint plus the looks' 0.04 u stand-off.
+    const auto widest = [](ModelId id, Rgb8 c) {
+        float x = 0.0f;
+        float z = -1e9f;
+        for (const Block& b : airframe_model(id, Look::Ace)) {
+            if (b.detail && !b.plate && b.colour == c && b.part == Part::Tail) {
+                for (const Vec3& p : b.corners) {
+                    x = std::max(x, std::abs(p.x));
+                    z = std::max(z, p.z);
+                }
+            }
+        }
+        return std::pair{x, z};
+    };
+    constexpr float kHair = 0.04f + 1e-3f;
+    CHECK(widest(ModelId::Fury, kFlightYellow).first <= 1.12f + kHair);
+    CHECK(widest(ModelId::Gauntlet, kBlack).second <= 1.64f + kHair); // its top, at y 0.6
+    CHECK(widest(ModelId::Gladiator, k72SqnBlue).first <= 1.2f + kHair);
 }

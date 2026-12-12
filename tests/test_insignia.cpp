@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <vector>
 
 #include <doctest/doctest.h>
@@ -930,7 +931,9 @@ TEST_CASE("A worn wing's marks are worn as the wing: gaps in the Hurricane I's r
         CAPTURE(over);
         CAPTURE(holes);
         CAPTURE(unholed);
-        REQUIRE(marked > 300);
+        // Enough of the marks to measure (the Bf 109E's crosses about 290 pixels, since a plate
+        // is drawn by its broad faces only, #329).
+        REQUIRE(marked > 250);
         REQUIRE(holes > 40);
         // Torn by their own chord, a third to a half of them went where the wing was whole.
         CHECK(lost * 100 <= 13 * marked);
@@ -992,4 +995,74 @@ TEST_CASE("China's sun and Spain's saltire roundel, for the looks to come (#290)
         CHECK(lay(model, {{m, Surface::WingTop, Sides::Both, {9.96f, 2.75f, -0.45f}}}) == 0);
         CHECK(model.size() > n);
     }
+}
+
+TEST_CASE("A mark lies over a coat as thick as the coat is under it, not at its middle (#329)") {
+    // A fuselage 2 u across, and on its left side a coat of paint that isn't even: 0.02 u thick at
+    // the back (y -4) and 0.18 u at the front (y 4), as a decking that tapers apart from the
+    // fuselage. A roundel near the front lies where the coat is about 0.16 u thick, though at the
+    // coat's middle it's 0.10: lifted by that, the roundel sank under the coat (the Fury's Ace).
+    constexpr Rgb8 kSilver{196, 200, 206};
+    constexpr Rgb8 kYellow{232, 190, 40};
+    const Block body = box(-1.0f, 1.0f, -4.0f, 4.0f, -1.0f, 1.0f, kSilver, Part::Fuselage);
+    Block coat = box(-1.02f, -0.9f, -4.0f, 4.0f, -1.0f, 1.0f, kYellow, Part::Fuselage);
+    coat.detail = true; // paint
+    // Corners 0 and 4 are its outer side at the back (x0, y0), 3 and 7 at the front (x0, y1).
+    coat.corners[3].x = -1.18f;
+    coat.corners[7].x = -1.18f;
+    const Mark roundel = raf_roundel(Roundel::A, 1.6f, kRafBright);
+    const Insignia on_side{roundel, Surface::Side, Sides::Left, {1.0f, 3.0f, 0.0f}};
+    // Seen from the left at 16 px per u, the roundel shows whole over the coat: as many of its
+    // pixels as on the bare fuselage.
+    const auto seen = [&](std::vector<Block> model) {
+        const std::size_t n = model.size();
+        REQUIRE(lay(model, {on_side}) == 0);
+        const Sprite s = render_ortho(model, OrthoView::Side, 160, 80, 80.0f, 40.0f, 16.0f);
+        return static_cast<int>(std::count_if(s.block.begin(), s.block.end(), [n](std::int16_t b) {
+            return b >= 0 && static_cast<std::size_t>(b) >= n;
+        }));
+    };
+    const int bare = seen({body});
+    const int coated = seen({body, coat});
+    CHECK(bare > 400); // a 1.6 u disc, about 510 pixels
+    CHECK(coated == bare);
+}
+
+TEST_CASE("Only a mark through a fin keeps edges, those on the fin's outline (#329)") {
+    // On every fighter's every look, a plate keeping edges is a fin mark: on the tail, on a
+    // middle-line blade (Block::blade).
+    for (const Fighter& f : kFighters) {
+        for (const Look look : {Look::Plain, Look::Ace, Look::Tour}) {
+            for (const Block& b : plane_model(f.id, look)) {
+                if (b.plate && b.edges != 0) {
+                    CAPTURE(static_cast<int>(f.id));
+                    CHECK(b.part == Part::Tail);
+                    CHECK(b.blade > 0.0f);
+                }
+            }
+        }
+    }
+    // Seen from above in the Hangar, how many pixels of a model's marks on its tail show.
+    const auto from_above = [](const std::vector<Block>& m, float px_per_u) {
+        const Sprite s = render_ortho(m, OrthoView::Top, 480, 480, 240.0f, 240.0f, px_per_u);
+        return static_cast<int>(std::count_if(s.block.begin(), s.block.end(), [&m](std::int16_t b) {
+            return b >= 0 && m[static_cast<std::size_t>(b)].plate &&
+                   m[static_cast<std::size_t>(b)].part == Part::Tail;
+        }));
+    };
+    // A fin 0.4 u thick, 3 u long and 3 u tall, and a disc on it: wholly inside its outline, none
+    // of it shows from above (its edges drew a tick either side of the fin); cut by the fin's top,
+    // its paint over the top shows. At 64 px per u, so a tick's 0.02 u would show.
+    constexpr Rgb8 kSilver{196, 200, 206};
+    const Block fin = box(-0.2f, 0.2f, -3.0f, 0.0f, 0.0f, 3.0f, kSilver, Part::Tail);
+    const Mark disc = raf_roundel(Roundel::A, 1.0f, kRafBright);
+    const auto on_fin = [&](float z) {
+        std::vector<Block> m{fin};
+        REQUIRE(lay(m, {{disc, Surface::Fin, Sides::Both, {0.0f, -1.5f, z}}}) == 0);
+        return m;
+    };
+    CHECK(from_above(on_fin(1.5f), 64.0f) == 0);
+    CHECK(from_above(on_fin(2.8f), 64.0f) > 20);
+    // The Fury's rudder stripes fill its rudder: their paint over its top shows from above.
+    CHECK(from_above(plane_model(ModelId::Fury), 16.0f) > 20);
 }
