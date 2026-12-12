@@ -14,7 +14,8 @@ installed, the launcher updates itself.
 ## [1.0.4] - 2026-12-12
 
 - **A short change log in the notes panel** (#313): the panel shows a version's short change log,
-  with a link at the bottom to its release notes on GitHub.
+  with a link at the bottom to its release notes on GitHub (click it, or Enter with the notes
+  focused). Builds from before the change log show their notes whole.
 
 ## [1.0.3] - 2026-12-07
 
