@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdint>
 #include <string>
+#include <tuple>
 #include <utility>
 
 #include "core/waves.hpp"
@@ -103,6 +104,27 @@ TEST_CASE("W and S move the pitch at its rate to its limit, and it eases back to
     CHECK(b.pitch_deg == doctest::Approx(0.0f));
     fly_for(b, cmd(0, -127), 2.0f, p);
     CHECK(b.pitch_deg == doctest::Approx(-40.0f));
+}
+
+TEST_CASE("The pad's stick holds the nose at the stick's angle; letting go levels it") {
+    const FlightParams p; // 60 deg/s, 40 deg
+    Body b = airborne(150.0f, 1.0f);
+    b.z = 60.0f;
+    InputCommand half = cmd(0, -64); // about half forward
+    half.pitch_follows = true;
+    fly_for(b, half, 0.25f, p);
+    CHECK(b.pitch_deg == doctest::Approx(-15.0f).epsilon(0.02)); // on its way, at the pitch rate
+    fly_for(b, half, 2.0f, p);
+    const float held = -64.0f / 127.0f * 40.0f;
+    CHECK(b.pitch_deg == doctest::Approx(held)); // and it stays there, where keys would go on
+    InputCommand back = cmd(0, kAxisFull);
+    back.pitch_follows = true;
+    fly_for(b, back, 0.5f, p);
+    CHECK(b.pitch_deg == doctest::Approx(held + 30.0f).epsilon(0.02));
+    fly_for(b, back, 1.0f, p);
+    CHECK(b.pitch_deg == doctest::Approx(40.0f)); // full stick: the pitch limit
+    fly_for(b, cmd(0, 0), 1.0f, p);
+    CHECK(b.pitch_deg == doctest::Approx(0.0f)); // let go: auto-leveling, as with the keys
 }
 
 TEST_CASE("Turning is best at the best turn speed and slower either side") {
@@ -695,6 +717,57 @@ TEST_CASE("Assist + Glide takes the nose from a left dive when slow or the engin
     CHECK(b.pitch_deg < -15.0f);
 }
 
+TEST_CASE("Joystick Relative flies as On: a centred stick levels, or flies the glide (#325)") {
+    const Rules r;
+    const PlaneRules& plane = r.planes[static_cast<std::size_t>(PlaneId::P26A)];
+    const FlightParams& p = plane.flight;
+    const auto let_go = [&](AutoLevel level, float pitch, float speed, bool engine) {
+        Body b = start_body(p, 1000.0f, 1000.0f, 0.0f);
+        b.z = 500.0f;
+        b.pitch_deg = pitch;
+        b.speed_u_s = speed;
+        b.throttle = 0.5f;
+        b.engine_on = engine;
+        b.fuel = engine ? 1.0f : 0.0f;
+        InputCommand hands_off;
+        hands_off.level = level;
+        for (int i = 0; i < 3 * kTicksPerSecond; ++i) {
+            fly(b, hands_off, p, plane.aero, kTickSeconds);
+        }
+        return b;
+    };
+    // Level from a climb or a dive, and to the glide when slow or with the engine out: in every
+    // case exactly where On puts it.
+    for (const auto& [pitch, speed, engine] :
+         {std::tuple{20.0f, 150.0f, true}, std::tuple{-30.0f, 150.0f, true},
+          std::tuple{-30.0f, p.stall_u_s + 4.0f, true}, std::tuple{-30.0f, 150.0f, false}}) {
+        CAPTURE(pitch);
+        CAPTURE(engine);
+        const Body joystick = let_go(AutoLevel::Joystick, pitch, speed, engine);
+        const Body on = let_go(AutoLevel::On, pitch, speed, engine);
+        CHECK(joystick.pitch_deg == on.pitch_deg);
+        CHECK(joystick.speed_u_s == on.speed_u_s);
+        CHECK(joystick.z == on.z);
+    }
+    CHECK(let_go(AutoLevel::Joystick, 20.0f, 150.0f, true).pitch_deg ==
+          doctest::Approx(0.0f).epsilon(0.01));
+}
+
+TEST_CASE("The pad's stick sets the nose's angle whatever the auto-leveling (#325)") {
+    const FlightParams p;
+    for (const AutoLevel level : {AutoLevel::On, AutoLevel::Assisted, AutoLevel::AssistGlide,
+                                  AutoLevel::Off, AutoLevel::Joystick}) {
+        CAPTURE(static_cast<int>(level));
+        Body b = airborne(150.0f, 1.0f);
+        b.z = 60.0f;
+        InputCommand half = cmd(0, -64);
+        half.pitch_follows = true;
+        half.level = level;
+        fly_for(b, half, 2.0f, p);
+        CHECK(b.pitch_deg == doctest::Approx(-64.0f / 127.0f * 40.0f)); // held at the stick's angle
+    }
+}
+
 TEST_CASE("A forced stall recovers on its own once you let go, and doesn't come back") {
     const Rules r;
     for (const PlaneId id :
@@ -818,6 +891,12 @@ TEST_CASE("Dive brakes: Space with the nose 20 degrees down locks the dive and h
     CHECK(fast.speed_u_s == doctest::Approx(200.0f - p.dive_brake_decel * kTickSeconds));
     fly_for(fast, brakes, 3.0f, p);
     CHECK(fast.speed_u_s == doctest::Approx(p.dive_brake_u_s));
+
+    // The pad's stick can't move a locked dive either.
+    InputCommand stick = brakes;
+    stick.pitch_follows = true;
+    fly_for(b, stick, 0.5f, p);
+    CHECK(b.pitch_deg == doctest::Approx(-30.0f));
 
     // Letting go gives the nose back.
     fly_for(b, cmd(0, kAxisFull), 0.25f, p);

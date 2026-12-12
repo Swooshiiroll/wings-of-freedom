@@ -43,18 +43,18 @@ constexpr float kToDeg = 180.0f / std::numbers::pi_v<float>;
 
 } // namespace
 
-void update_lock(TargetLock& lock, const World& w, std::size_t me, bool next) {
+void update_lock(TargetLock& lock, const World& w, std::size_t me, bool next, bool closest) {
     if (me >= w.bodies.size()) {
         lock.body = -1;
         return;
     }
     const bool held = lockable(w, me, lock.body);
-    if (held && !next) {
+    if (held && !next && !closest) {
         return;
     }
     // The one you had is down or gone: the closest takes its place. Otherwise the enemies from
     // the nose outwards (nearer first when equally far off it).
-    const bool lost = !held && lock.body >= 0;
+    const bool lost = closest || (!held && lock.body >= 0);
     std::vector<std::pair<std::pair<float, float>, int>> order;
     const Body& self = w.bodies[me];
     for (const Pilot& p : w.pilots) {
@@ -72,7 +72,7 @@ void update_lock(TargetLock& lock, const World& w, std::size_t me, bool next) {
     }
     std::sort(order.begin(), order.end());
     std::size_t take = 0;
-    if (held) {
+    if (held && !closest) {
         for (std::size_t i = 0; i < order.size(); ++i) {
             if (order[i].second == lock.body) {
                 take = (i + 1) % order.size();

@@ -8,15 +8,15 @@ Drawn from the He 51's own variants (A-1, A-2, B-1, B-2, C-1, C-2), its prototyp
 |---|---|---|---|---|---|---|---|---|
 | ENGINE | 0 | BMW VI 7.3Z | 1935 | R | hp: 750; 205 mph at sea level, 2,340 ft/min | no | THE AR 65'S 750 HP BMW VI IN A CLEANER AIRFRAME: ABOUT 20 MPH FASTER. | [1][2][G-planes][FF] |
 | ENGINE | 1 | BOOSTED BMW VI | 1936 | F | hp: 750 held for longer (est.); 215 mph (+5%, est.), 2,574 ft/min (+10%, est.), at sea level, its best height | no | A FIELD MOD: THE BMW VI RUN NEARER ITS 750 HP TAKE-OFF POWER FOR LONGER, FOR A LITTLE MORE SPEED (EST.). | [1][AT] |
-| GUNS | 0 | 2 x MG 17 | 1935 | R | 2 entries: Rifle (7.92 mm), 1,000 rpm (est.), 500 rds each, ±1.0 u | no | TWO MG 17S ABOVE THE ENGINE. IN SPAIN THE HE 51 WAS OUTCLASSED BY THE SOVIET I-15. | [1][2][G-planes][FF] |
+| GUNS | 0 | 2 x MG 17 | 1935 | R | 2 entries: Rifle (7.92 mm), 1,000 rpm (est.), 500 rds each, ±0.4 u (the troughs; owner, 2026-12-08) | no | TWO MG 17S ABOVE THE ENGINE. IN SPAIN THE HE 51 WAS OUTCLASSED BY THE SOVIET I-15. | [1][2][G-planes][FF] |
 | GUNS | 1 | THIRD MG 17 | 1936 | F | adds a 3rd entry: Rifle, 1,000 rpm (est.), 500 rds, 0 u (+50% fire) | no | A FIELD MOD: A THIRD MG 17 ON THE MIDDLE LINE, HALF AS MUCH FIRE AGAIN. NO HE 51 EVER CARRIED ONE. | [G-upg][AT] |
 | FUEL | 0 | 210 L TANK | 1935 | R | 210 L; 2.0 h (est.) | no | 210 LITRES IN A TANK UNDER THE COCKPIT, PUMPED UP TO A SMALL TANK OVER THE ENGINE. | [G-planes][FF] |
 | FUEL | 1 | 170 L DROP TANK | 1935 | R | +170 L (+81%): est. 3.6 h | yes: a drop tank under the fuselage | A REAL FIT OF THE B-1: A 170 L DROP TANK UNDER THE FUSELAGE, NEARLY DOUBLING THE 210 L INSIDE. | [2][5][FF] |
 | BOMBS | 0 | NONE | 1935 | R | none as built (owner, 2026-12-06) | no |  | [1][2][FF] |
 | BOMBS | 1 | 6 x 10 KG BOMBS | 1936 | R | 6 x 22 lb (10 kg conv.), 132 lb in all | yes: six small bombs on racks under the wings | A REAL FIT OF THE C-1, THE GROUND-ATTACK HE 51 OF SPAIN: SIX 10 KG BOMBS UNDER THE WINGS. THE B CARRIED NONE. | [1][3] |
 | BOMBS | 2 | 4 x 50 KG BOMBS | 1937 | R | 4 x 110 lb (50 kg conv.), 441 lb in all | yes: four bombs on racks under the wings | A REAL FIT OF THE C-1: RACKS FOR FOUR 50 KG BOMBS, OVER THREE TIMES THE 10 KG LOAD, FOR HARDER TARGETS. | [2][3][5] |
-| WING FLAPS | 0 | NONE | 1935 | R | stall 62 mph (est.) | no |  | [G-planes][AT] |
-| WING FLAPS | 1 | WING FLAPS | 1936 | F | stall 62 to 55 mph (est., the game's 11%) | no | A FIELD MOD: THE HE 51 HAD NO FLAPS. WITH THEM IT FLIES SLOWER BEFORE IT STALLS. | [AT] |
+| WING FLAPS | 0 | NONE | 1935 | R | stall 59 mph (est., its 95 km/h landing speed; owner, 2026-12-08) | no |  | [G-planes][AT] |
+| WING FLAPS | 1 | WING FLAPS | 1936 | F | stall 59 to 53 mph (est., the game's 11%) | no | A FIELD MOD: THE HE 51 HAD NO FLAPS. WITH THEM IT FLIES SLOWER BEFORE IT STALLS. | [AT] |
 
 ## Armour by zone (#315)
 

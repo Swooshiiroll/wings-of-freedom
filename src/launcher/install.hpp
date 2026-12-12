@@ -15,6 +15,9 @@ inline constexpr const char* kReleasesUrl =
 // published "not latest" (design/launcher.md, The launcher's own releases).
 inline constexpr const char* kLatestUrl =
     "https://api.github.com/repos/Swooshiiroll/wings-of-freedom/releases/latest";
+// A version's page, with its release notes: this and the tag.
+inline constexpr const char* kReleasePage =
+    "https://github.com/Swooshiiroll/wings-of-freedom/releases/tag/";
 inline constexpr const char* kUserAgent = "wings-of-freedom-launcher";
 
 // A download with the curl program (design/launcher.md, How it's built) into a file.

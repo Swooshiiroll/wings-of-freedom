@@ -116,7 +116,8 @@ whatever the enemy-aim setting or the wave, and its kills are yours, with their 
 
 ## Controls
 
-Keyboard first. Every action can be rebound in the controls menu, and bindings are saved.
+Keyboard first. Every key can be rebound in the controls menu, and bindings are saved. A pad
+flies the plane too (`controller.md`, its layout there).
 
 | Action | Default key |
 |---|---|
@@ -124,13 +125,17 @@ Keyboard first. Every action can be rebound in the controls menu, and bindings a
 | Maneuver: turn tighter and roll faster (held) | Space |
 | Dive / climb | Up / Down |
 | Throttle up / down | Shift / Ctrl |
-| Fire guns | Z |
+| Fire guns (the machine guns, on a plane with cannons too) | Z |
+| Fire cannons, 20 mm and up (a plane with one kind of gun fires all of it from either) | A |
 | Release the selected heavy weapon (bombs; rockets and missiles on later planes) | X |
 | Switch heavy weapon | C |
-| Fire extinguisher (`damage.md`) | F |
+| Fire extinguisher (`damage.md`) | F, held 1 s |
+| SOS (`base.md`) | P, held 1 s |
+| Cycle your gun aim (below) | G |
+| Cycle auto-targeting; held 1 s, the targeting aid on or off | H |
 | Zoom the play area in / out | + / - |
 | Next wave (once it's offered; see Waves) | N |
-| Next target (the targeting gauge, `dashboard.md`) | T |
+| Next target; held 1 s, the closest (the targeting gauge, `dashboard.md`) | T |
 | Radar range (the jet's radar, `jet_panel.md`) | V |
 | Pause menu | Esc |
 
@@ -173,6 +178,9 @@ The simulation runs at a fixed **60 ticks per second**.
     holding on until the nose is home. A fast, powered dive is left alone, and the pitch keys always
     override.
   - **Off:** the nose stays where you leave it. A stall still drops it.
+  - **Joystick Relative** (pad only, #325, owner, 2026-12-11): flies as On. It's offered only
+    while your pad is connected and switched to each time it connects (`controller.md`, The
+    sticks).
   Height changes at speed × sin(pitch)
   × **1/3** (`flight.height_share`; owner, 2026-11-27: climbing should take a while), climbing and
   diving alike. Speed trades with the climb angle as before.
@@ -260,7 +268,22 @@ The simulation runs at a fixed **60 ticks per second**.
 - *(PR 3-4 had 12 rounds/s doing 2 damage each. Real guns replace that, with damage by calibre in
   its place.)*
 - **Every 3rd round is a tracer** (owner, 2026-11-26), drawn as a short streak. The others are
-  invisible but hit all the same.
+  invisible but hit all the same. A tracer is drawn partway between the simulation's ticks, as the
+  planes and bombs are (`round_between`, owner 2026-12-11, #324), so it flies smoothly instead of
+  jumping a tick at a time ahead of the gliding view.
+- **Where a round starts:** `weapon.muzzle_u` ahead of the plane's centre along the nose, and each
+  gun's own way out along the wing (`side_u`), flat at right angles to the heading, at the
+  plane's height, whatever the bank. "The spacing doesn't change, it's just the perspective"
+  (owner, 2026-12-09, #304): banking never changes where rounds fly or what they hit, the
+  on-target lamp, or a low plane's rounds (never underground).
+  - **The tracer is drawn from the gun the sprite shows** (#304): out along the banked wing,
+    so in a turn the low wing's starts lower and the high wing's higher, each seen closer in.
+    That offset is looks only (`Round::drawn_dx_u`, `drawn_dy_u` and `lift_u`, the height at the
+    model's own height scale, as the sprite draws the gun).
+  - The streak keeps that offset its whole flight, so the streaks stay as far apart as the
+    barrels look (owner, 2026-12-09: "Keep the barrels' spacing"). Hits are still where the
+    rounds are, so in a steep bank a hit's spark can show up to about 10 px off its streak.
+    *(pre.93 slid the streak onto its round's line within a tenth of a second instead.)*
 - **Hitting a plane:** a round's path crosses its **body**, a box from its nose to its tail
   reaching **4 u** either side, or its **wings** out to their tips (as its model has them), and the
   round is within the height rule's band there (owner, 2026-11-30). Hits are tested along the
@@ -281,7 +304,7 @@ Your guns and the enemy's have **separate settings** (owner, 2026-11-27), both F
 You judge other planes' heights from their **shadows only**. There are no height markers.
 
 Under auto-aim, a round's climb is set when it's fired, toward the nearest plane or drone in the
-cone. Its hit is then tested with the forgiving band. **F3** cycles your rule (`--height-rule
+cone. Its hit is then tested with the forgiving band. **G** cycles your rule (`--height-rule
 forgiving|strict|auto` sets it for one run).
 
 ### Bombs
@@ -293,8 +316,10 @@ forgiving|strict|auto` sets it for one run).
   a bomb lands about 245 u ahead.
 - **A bomb is drawn as a model**, not a rectangle (`bomb_effects.md`, owner 2026-12-02): one shape
   per nation (the US's fat olive AN-M style with a yellow nose band and box fins; Germany's slim
-  dark-grey SC style with ringed fins), about **8 px** long for a 100 lb bomb and scaling with the
-  cube root of the weight (`look.bomb_px`). Its nose follows its path as it's drawn, a shallower
+  dark-grey SC style with ringed fins), a little bigger than its real size against the planes,
+  **4.5 px** long for a 100 lb bomb (real, 3.5) and scaling with the cube root of the weight
+  (`look.bomb_px`), but never
+  shorter than `look.bomb_min_px` (#305). Its nose follows its path as it's drawn, a shallower
   fall than the real one. Its shadow is the small dark mark it was.
 - **Hold X to ripple** (owner, 2026-11-26). One bomb drops at once, then one every **0.3 s**
   until you let go or run out. Tapping faster than that doesn't drop two at once.
@@ -326,7 +351,9 @@ forgiving|strict|auto` sets it for one run).
 Damage (PR 4) and enemies (PR 6) come after weapons, so there are practice targets to shoot at
 (owner, 2026-11-26). They stay afterwards as a developer tool.
 - **4 drones** circle at **40, 90, 140 and 200 u** at **70 u/s**, just north of the start. They
-  use the fighter model, tinted orange-red.
+  use the fighter model, tinted orange-red. Like the planes, they're drawn partway between ticks,
+  turned back round their orbits (`target_between`, owner 2026-12-11, #324), with their hit counts
+  over them.
 - **8 ground targets** (white and red bullseyes, 10 u across) sit along the way north.
 - Hits don't hurt them. They glow, and their hit count shows for 2 s. The dashboard's message strip shows the total.
 - Not in play: the F2 switch is gone (owner, 2026-11-29). `--targets` still adds them for screenshots, and
@@ -449,9 +476,11 @@ fuselage 30%.
     and then: it loses the part nearest the other plane and falls by that part's rule, then
     crashes (`crash_sites.md`, owner 2026-12-03; before, it blew up in the air and vanished).
     The pilot isn't counted, since pilot hits aren't HP.
-  - The other takes damage equal to the destroyed plane's remaining total, spread evenly over its
+  - The other takes damage equal to the broken plane's remaining total, spread evenly over its
     five parts.
-  - If the totals are equal, both are destroyed.
+  - If the totals are equal, both are broken.
+  - A pair collides once while the two overlap (the broken one flies on, falling), and afresh only
+    once they've been apart (#239).
   - Practice drones don't collide.
 - **Mid-air collisions option** (owner, 2026-11-27; options menu, On by default): switched Off,
   nothing collides with your plane. Enemy planes can still collide with each other, and the ground
@@ -523,6 +552,13 @@ then flak.
   practice range when the enemy holds fire. Your escort's rear gunners fire only at the enemy.
 
 ### Bombers
+
+**Out of the game for now** (owner, 2026-12-07, #283): the fighters are squared first, and bombers
+return with #248. Their code, models and data stay behind one switch (`kBombersInGame`). Meanwhile
+every wave that would bring a raid brings as many extra fighters as the raid would have had bombers
+(2, 3, then 5), under `wave.max_alive` like any fighter, and there are no raid escorts. The attack
+planes (Ju 87D, Fw 190F-8, Typhoon Ib) still count as bombers through. What follows is how bombers
+fly when they're back.
 
 Two a nation, with their real stats (`planes.md`). The early ones fly the first raids so the early
 fighters can catch them (owner, 2026-11-27).
@@ -617,7 +653,8 @@ The enemy nation's real guns (`planes.md`; owner, 2026-11-27).
 - Bomber raids still come in at the north edge, so an un-met raid takes several minutes to reach
   your base.
 - **Wave n** brings **1 + n/2 fighters** (rounded down). Every 3rd wave adds a bomber formation
-  (above), outside the 6 at most.
+  (above), outside the 6 at most. While bombers are out (#283), that wave brings as many more
+  fighters instead (2, 3, then 5), inside the 6.
 - The fighters **grow up the enemy's aircraft tree**: step 1 in waves 1-4, mixed with step 2 in
   5-8, steps 2 and 3 in 9-12, step 3 from wave 13 (`aircraft_tree.md`).
 - Fighters arrive **within about 3,000 ft of your height** (owner, 2026-11-27). At most **6** are in
@@ -713,28 +750,66 @@ from the same sides and in the same count, taking one of the 6 places.
   - **9 pitches**, one every 10° from -40° to +40° (owner, 2026-11-26), so the nose visibly
     rises and drops;
   - **3 banks** (left, level, right).
-- That's 864 poses, in 48x48 cells, baked in about 0.1 s.
-- **Every plane is a blocky original model of the real aircraft,** in its nation's pre-war colours
-  and with no national markings (`planes.md`).
+- That's 864 poses, in 48x48 cells, baked in about 0.1 s before #294 and about 40% longer since,
+  as the national insignia are paint plates, more blocks to draw; the thin parts' skeletons (#300,
+  below) add about 13% more. A plane's full size bakes on the main thread the first time it's
+  seen, so that first sight takes the longer bake too; the other sizes bake in the background, and
+  the poses drawn one at a time (tumbling, worn, burning) build the model once and keep it.
+- **Every plane is a blocky original model of the real aircraft,** in its nation's period colours
+  (`planes.md`); every fighter wears its real national insignia (below).
   - **Boeing P-26A** (owner, 2026-11-26): low wing, big round radial cowling, wheel spats, open
-    cockpit with headrest. Olive drab fuselage, yellow wings and tail, red spinner.
+    cockpit with headrest. Olive drab fuselage, yellow wings and tail, a bare metal hub (#294).
   - **Heinkel He 51:** biplane (upper and lower wings with struts), inline engine, fixed gear.
-    Light grey.
+    RLM 02 (owner, 2026-12-08, #184).
   - **Boeing P-12E:** a short, stubby biplane with a radial engine; olive drab and chrome yellow.
   - **Arado Ar 65E:** a big biplane, long inline engine, deep chin radiator, two struts a side;
     grey-green.
-  - **Curtiss P-36A:** low-wing monoplane with a radial and an enclosed canopy; bare metal with
-    yellow wings and tail.
-  - **Messerschmitt Bf 109B:** slim low-wing monoplane, pointed nose, square wingtips; dark
-    grey-green over pale blue.
+  - **Curtiss P-36A:** low-wing monoplane with a radial and an enclosed canopy; natural metal
+    overall, no yellow wings or tail (owner, 2026-12-08, #187).
+  - **Messerschmitt Bf 109B:** slim low-wing monoplane, pointed nose, square wingtips; RLM 70 and
+    71 splinter over 65 (owner, 2026-12-08, #188).
   - **Martin B-10B:** twin-engine, glazed nose turret, enclosed cockpits. True blue fuselage,
     yellow wings.
   - **Heinkel He 111B:** twin-engine, rounded wings, stepped cockpit, dorsal and ventral guns.
     Green and brown splinter over pale blue.
   - Twin-engined planes are 7 parts: each engine is its own part, so a lost engine can smoke on
     its own.
+- **Every fighter is plain** (owner, 2026-12-08, #289): its period finish (camouflage, undersides,
+  natural metal, Navy blues, an anti-glare panel that belongs to the finish), with **no ID marks**:
+  no US white bands, no German yellow noses or rudders, no UK rings, and none of the real theatre
+  or unit marks (invasion stripes, Sky bands, the Typhoon's and Tempest's yellow, the ETO bands, the
+  Fw 190F-8's 1944 East marks). The bombers keep their paint. Every removed look is in
+  `paint_jobs.md`.
+- **Every fighter wears its real national insignia** (owner, 2026-12-09, #294; `insignia.md`): its
+  air force's roundels, stars or crosses of its year, at real size and in their real places,
+  nothing enlarged, in one set of the period's colours per nation, with no lettering and never a
+  swastika (a Balkenkreuz in its place). Enemies and escorts wear theirs too. Each plain look has
+  its **real spinner** (the Fury's polished metal; black on the 1940 RAF scheme, Sky on the later
+  ones; olive drab, bare or natural metal on the US fighters, the F4U-1D's black hub; RLM 70 on the
+  German fighters, RLM 02 on the He 51B and Ar 65E). The bombers and the F-22 have no insignia and
+  keep their red spinners.
 - The models are drawn in the true 2:1 view, flat-shaded by a sun from the upper left. A 1 px
   dark outline makes them read on any field.
+- **Thin parts stay drawn** (#300): a block's faces fill only the pixels whose centres they hold,
+  so a part under a pixel across (the cannon barrels, the P-47D's .50s, the biplanes' struts, a
+  fin seen edge-on) would show at one heading and vanish at the next. A block under 1 u in some
+  of its directions on the full-size plane keeps a 1 px skeleton through its middle (a line, the
+  outline of a flat quad, or a dot), drawn only in the poses where its outline would be under a
+  pixel across on the full-size plane (and under a pixel as drawn, at the bigger sizes), in the
+  colour of its face turned most to the eye, with the same fire, wear and shadow as its faces.
+  Both are told at the model's own size, so at every size only the parts that drop out at full
+  size (barrels, struts, thin fins and tips) get lines and stay steady; a distant plane otherwise
+  looks as before, and nothing fattens above full size (owner, 2026-12-09). Wherever a block isn't
+  that thin, nothing changes. A centreline fin or spinner is still nudged half a pixel
+  (`centre_sliver`). Paint keeps no skeleton: the insignia, and the coats of paint a hair thick
+  (the undersides, camouflage patches and bands, under 0.1 u at the model's own size), which lie
+  flush on what they paint and would only show as a stray pixel of their colour at its outline
+  (owner, 2026-12-09). Parts built as paint but thicker, such as the P-47D's .50s, keep theirs.
+  Accepted: a sliver whose underside is a coat, such as the F6F-3's blunt wingtips, shows its top
+  colour from below. Up to half size a thin wingtip can reach the cell's edge, and its outline
+  is clipped there. The wrecks keep theirs. The bombs kept none while they were drawn at twice
+  their real size; drawn near it (#305) they have them too, so the slim ones never vanish
+  (owner, 2026-12-09).
 - Lost wings and the tail are left off the model, so damage shows at every angle without
   drawing each one.
 - Shadows are the same shapes flattened onto the ground.
@@ -772,8 +847,8 @@ from the same sides and in the same count, taking one of the 6 places.
   `tuning-format<N>.txt` (a file with no format line is format 1) and the defaults are written, so
   its old ceiling, tank and zoom numbers don't quietly win. Each plane's speeds, climb, stall, turn, pitch rate and tank
   come from its real stats through the `scale.*` keys, so they're no longer in the file.
-- `--targets` adds the practice targets (there is no key for them), **F3** your gun aim
-  (`--height-rule`), **F4** the bomb marker (Training only).
+- `--targets` adds the practice targets (there is no key for them), `--height-rule` your gun aim,
+  **F4** the bomb marker (Training only).
 - **Damage testing** (owner, 2026-11-26, for before enemies; still handy). F5-F7 work in Training only
   (owner, 2026-11-29: not in Escalation):
   - **F5** takes a 5-round gun burst from ahead, astern or a side, placed like real rounds;

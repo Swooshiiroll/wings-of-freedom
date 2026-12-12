@@ -28,27 +28,14 @@ constexpr std::uint32_t kNoLeft = kAllParts & ~part_bit(Part::LeftWing);
 constexpr std::uint32_t kNoRight = kAllParts & ~part_bit(Part::RightWing);
 constexpr std::uint32_t kNoTail = kAllParts & ~part_bit(Part::Tail);
 
+// Every field of every block alike: corners, colour, part, detail, mount, spinner, plate, blade.
 bool same_blocks(const std::vector<Block>& a, const std::vector<Block>& b) {
-    if (a.size() != b.size()) {
-        return false;
-    }
-    for (std::size_t i = 0; i < a.size(); ++i) {
-        if (!(a[i].colour == b[i].colour) || a[i].part != b[i].part) {
-            return false;
-        }
-        for (std::size_t k = 0; k < 8; ++k) {
-            const Vec3 p = a[i].corners[k];
-            const Vec3 q = b[i].corners[k];
-            if (p.x != q.x || p.y != q.y || p.z != q.z) {
-                return false;
-            }
-        }
-    }
-    return true;
+    return a == b;
 }
 
+// The model a wreck is made from: the airframe, without its national insignia (#294).
 std::vector<Block> model_of(PlaneId id) {
-    return plane_model(plane_type(id).model);
+    return airframe_model(plane_type(id).model);
 }
 
 bool has_part(const std::vector<Block>& blocks, Part p) {
@@ -88,6 +75,17 @@ float top_of(const Block& b) {
         top = std::max(top, c.z);
     }
     return top;
+}
+
+// A block's longest reach: the greatest distance between two of its corners.
+float reach_of(const Block& b) {
+    float most = 0.0f;
+    for (const Vec3& p : b.corners) {
+        for (const Vec3& q : b.corners) {
+            most = std::max(most, std::hypot(p.x - q.x, p.y - q.y, p.z - q.z));
+        }
+    }
+    return most;
 }
 
 float lowest(const std::vector<Block>& blocks) {
@@ -150,10 +148,10 @@ int blade_blocks(const std::vector<Block>& blocks) {
     }));
 }
 
+// The spinners, by their mark: a fighter's is its real colour (#294).
 int spinners(const std::vector<Block>& blocks) {
     return static_cast<int>(std::count_if(blocks.begin(), blocks.end(), [](const Block& b) {
-        return b.colour == kSpinnerColour && !b.detail &&
-               (b.part == Part::Engine || b.part == Part::Engine2);
+        return b.spinner && !b.detail && (b.part == Part::Engine || b.part == Part::Engine2);
     }));
 }
 
@@ -243,8 +241,23 @@ TEST_CASE("Steep: a pile of scrap in a small footprint, a part sticking out, no 
             for (std::uint32_t seed = 1; seed <= 8; ++seed) {
                 CAPTURE(seed);
                 const Wreck w = wreck_of(id, WreckLook::Steep, parts, seed);
-                // Many small chunks...
-                CHECK(w.blocks.size() * 2 >= still * 3);
+                // Many small chunks: more than the plane had blocks, by a quarter (the redone
+                // models' struts, legs and paint plates stay whole, #183-#188)...
+                CHECK(w.blocks.size() * 4 >= still * 5);
+                // ...and smaller than the plane's own: the big pieces (the longest tenth) reach
+                // well short of the model's longest tenth, so the eased count can't hide chunking
+                // that stopped cutting (whole blocks would keep the model's reach).
+                {
+                    const auto tenth = [](const std::vector<Block>& blocks) {
+                        std::vector<float> reach;
+                        for (const Block& b : blocks) {
+                            reach.push_back(reach_of(b));
+                        }
+                        std::sort(reach.begin(), reach.end());
+                        return reach[reach.size() * 9 / 10];
+                    };
+                    CHECK(tenth(w.blocks) <= 0.85f * tenth(model));
+                }
                 // ...in a heap smaller than the plane: no corner farther from where it hit than
                 // half its length or its half span, and every chunk well inside that.
                 std::vector<float> tops;
@@ -379,7 +392,7 @@ TEST_CASE("Shallow: scratched up, mostly whole on its belly, 1 to 3 parts torn o
                 }
                 case TornPart::Propeller:
                     CHECK(std::none_of(w.blocks.begin(), w.blocks.end(), [&](const Block& b) {
-                        return b.colour == kSpinnerColour && b.part == tp.part;
+                        return b.spinner && b.part == tp.part;
                     }));
                     break;
                 case TornPart::Wheels:
@@ -933,4 +946,30 @@ TEST_CASE("The crash sheet builds, with every plane but the secret one, and isn'
     }
     CHECK(ground > 10000);
     CHECK(drawn > 10000);
+}
+
+TEST_CASE("Wrecks keep no national insignia (owner): no plate on any wreck, torn part or bit") {
+    const auto plates = [](const std::vector<Block>& blocks) {
+        return std::count_if(blocks.begin(), blocks.end(), [](const Block& b) { return b.plate; });
+    };
+    for (int i = 0; i < kPlaneTypes; ++i) {
+        const auto id = static_cast<PlaneId>(i);
+        CAPTURE(i);
+        for (const WreckLook look : kAllLooks) {
+            CAPTURE(static_cast<int>(look));
+            for (const std::uint32_t parts : {kAllParts, kNoLeft, kNoTail}) {
+                CHECK(plates(wreck_of(id, look, parts, 7).blocks) == 0);
+            }
+        }
+        for (const float angle : {70.0f, 35.0f, 5.0f}) {
+            CAPTURE(angle);
+            for (const std::uint32_t seed : {1u, 2u, 3u}) {
+                const CrashWreck c = crash_wreck(id, angle, 40.0f, kAllParts, seed);
+                CHECK(plates(c.wreck.blocks) == 0);
+                for (const WreckBit& bit : c.bits) {
+                    CHECK(plates(bit.blocks) == 0); // the torn-off parts among them
+                }
+            }
+        }
+    }
 }

@@ -121,6 +121,15 @@ bool got_home(const Body& b) noexcept {
     return b.outcome == Outcome::ReturnedHome && !b.damage.going_down;
 }
 
+bool death_screen_waits(const Body& b) noexcept {
+    return b.outcome == Outcome::Crashed || b.outcome == Outcome::ShotDown ||
+           b.outcome == Outcome::PilotKilled;
+}
+
+bool death_screen_due(const Body& b, float waited_s, float wait_s) noexcept {
+    return b.outcome != Outcome::Flying && (!death_screen_waits(b) || waited_s >= wait_s);
+}
+
 Payout payout(const RunScore& s, const Body& b, const DamageParams& d, const ScoreParams& p,
               bool sos) noexcept {
     Payout r;

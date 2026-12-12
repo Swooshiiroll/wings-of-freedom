@@ -305,7 +305,9 @@ struct CrashWreck {
                                      std::uint32_t parts, std::uint32_t seed);
 // The same with the look already picked (the game's, from the tuned split: wreck_look's three
 // numbers).
+// `paint`: the plane's paint look, which its wreck keeps (#290; insignia stay off wrecks).
 [[nodiscard]] CrashWreck crash_wreck(PlaneId id, WreckLook look, float angle_deg, float heading_deg,
-                                     std::uint32_t parts, std::uint32_t seed);
+                                     std::uint32_t parts, std::uint32_t seed,
+                                     Look paint = Look::Plain);
 
 } // namespace wof

@@ -244,6 +244,11 @@ int CockpitDamage::fault_level(Gauge g, const CockpitParams& p) const noexcept {
 
 void CockpitDamage::freeze_drums(PanelState& s, int level) {
     if (level <= 0) {
+        if (frozen_ != std::array<std::uint8_t, 3>{}) {
+            // Mended: every drum turns again, and the next crack picks its drums afresh, so it
+            // isn't always the same number that breaks (owner, 2026-12-02).
+            salt_ = splitmix64(salt_);
+        }
         frozen_ = {}; // whole, or mended: every drum turns again
         return;
     }

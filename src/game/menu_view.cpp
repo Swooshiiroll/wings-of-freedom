@@ -4,11 +4,16 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
+#include <optional>
+#include <utility>
 
+#include "core/controls.hpp"
 #include "core/planes.hpp"
 #include "core/training.hpp"
 #include "core/units.hpp"
 #include "core/upgrades.hpp"
+#include "game/pad_view.hpp"
+#include "game/ui_draw.hpp"
 
 namespace wof::game {
 namespace {
@@ -21,12 +26,11 @@ void colour(SDL_Renderer* r, SDL_Color c) {
 }
 
 void text(SDL_Renderer* r, float x, float y, const std::string& s, SDL_Color c) {
-    colour(r, c);
-    SDL_RenderDebugText(r, std::floor(x), std::floor(y), s.c_str());
+    ui::text(r, x, y, s, c);
 }
 
 void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Color c) {
-    text(r, (static_cast<float>(view_w) - static_cast<float>(s.size()) * kGlyph) * 0.5f, y, s, c);
+    text(r, (static_cast<float>(view_w) - ui::width_of(s)) * 0.5f, y, s, c);
 }
 
 [[nodiscard]] const char* aim_label(HeightRule h) noexcept {
@@ -66,6 +70,8 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
         return "Assist + Glide";
     case AutoLevel::Off:
         return "Off";
+    case AutoLevel::Joystick:
+        return "Joystick Rel."; // Joystick Relative, cut to fit the row (#325)
     }
     return "?";
 }
@@ -238,11 +244,14 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
     }
     if (m.page == MenuPage::Options) {
         switch (m.row) {
-        case kOptionsAutoLevel:
-            return s.auto_level == AutoLevel::On            ? "The nose levels when you let go"
-                   : s.auto_level == AutoLevel::Assisted    ? "Levels when let go near level"
-                   : s.auto_level == AutoLevel::AssistGlide ? "Assisted, and glides when slow"
-                                                            : "The nose stays where you leave it";
+        case kOptionsAutoLevel: {
+            const AutoLevel level = auto_level_in_use(s, !m.pads.empty());
+            return level == AutoLevel::On            ? "The nose levels when you let go"
+                   : level == AutoLevel::Assisted    ? "Levels when let go near level"
+                   : level == AutoLevel::AssistGlide ? "Assisted, and glides when slow"
+                   : level == AutoLevel::Joystick    ? "Follows the stick, levels when centred"
+                                                     : "The nose stays where you leave it";
+        }
         case kOptionsYourAim:
             return aim_hint(s.your_aim, w);
         case kOptionsEnemyAim:
@@ -250,8 +259,15 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
         case kOptionsCollisions:
             return s.collisions ? "Planes that touch yours collide with it"
                                 : "Enemies pass through you (not each other)";
-        case kOptionsTargeting:
-            return "A dial to line up on enemies (T: next)";
+        case kOptionsTargeting: {
+            const std::optional<PadButton> next = pad_button_of(s.pad, Action::NextTarget);
+            if (!ui::prompting()) {
+                return "A dial to line up on enemies (T: next)";
+            }
+            return next ? std::string("A dial to line up on enemies (") + pad_token(*next) +
+                              ": next)"
+                        : std::string("A dial to line up on enemies");
+        }
         case kOptionsAutoTargeting:
             return !s.targeting ? "Turn the targeting aid on to use it"
                    : s.auto_targeting == AutoTargeting::Slight
@@ -273,9 +289,10 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
     if (m.page == MenuPage::Display) {
         switch (m.row) {
         case kDisplayZoom:
-            return "The play area (+ and - in flight)";
+            return ui::prompting() ? "The play area (zoom in flight too)"
+                                   : "The play area (+ and - in flight)";
         case kDisplayFullscreen:
-            return "F11 does the same";
+            return ui::prompting() ? "Left/Right: change   Esc: back" : "F11 does the same";
         case kDisplayUnits:
             return "Arrows and banners (gauges keep theirs)";
         case kDisplayVsync:
@@ -299,6 +316,40 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
         return training_hint(training_item(m, m.row));
     }
     return "Esc: resume";
+}
+
+// The Controller page's rows (design/controller.md).
+void controller_row(const Menu& m, const Settings& s, int i, std::string& label,
+                    std::string& value) {
+    constexpr std::array<const char*, kDeadZones> kZones = {"None", "Small", "Medium", "Large"};
+    switch (i) {
+    case kPadRow:
+        label = "Pad";
+        value = m.pads.empty() ? "NO PAD CONNECTED"
+                               : m.pads[static_cast<std::size_t>(m.pad)].substr(0, 18);
+        break;
+    case kPadInvert:
+        label = "Invert dive/climb";
+        value = s.pad.invert ? "On" : "Off";
+        break;
+    case kPadDeadZone:
+        label = "Dead zone";
+        value = kZones[static_cast<std::size_t>(s.pad.dead_zone)];
+        break;
+    case kPadResponse:
+        label = "Stick response";
+        value = s.pad.response == StickResponse::Curved ? "Curved" : "Straight";
+        break;
+    case kPadReset:
+        label = "Reset buttons";
+        break;
+    case kPadBack:
+        label = "Back";
+        break;
+    default:
+        label = action_name(kPadActions[static_cast<std::size_t>(i - kPadFirstAction)]);
+        break;
+    }
 }
 
 // A row's name and its value ("" for none).
@@ -369,6 +420,7 @@ void row_text(const Menu& m, const Settings& s, int i, std::string& label, std::
                                           : "";
     } else if (m.page == MenuPage::Options) {
         label = i == kOptionsControls        ? "Controls"
+                : i == kOptionsController    ? "Controller"
                 : i == kOptionsCockpit       ? "Cockpit damage"
                 : i == kOptionsDisplay       ? "Display..."
                 : i == kOptionsAutoLevel     ? "Auto-leveling"
@@ -381,13 +433,15 @@ void row_text(const Menu& m, const Settings& s, int i, std::string& label, std::
         constexpr std::array<const char*, kCockpitModes> kCockpitLabels = {"Full", "Looks only",
                                                                            "Off"};
         value = i == kOptionsCockpit         ? kCockpitLabels[static_cast<std::size_t>(s.cockpit)]
-                : i == kOptionsAutoLevel     ? level_label(s.auto_level)
+                : i == kOptionsAutoLevel     ? level_label(auto_level_in_use(s, !m.pads.empty()))
                 : i == kOptionsYourAim       ? aim_label(s.your_aim)
                 : i == kOptionsEnemyAim      ? aim_label(s.enemy_aim)
                 : i == kOptionsCollisions    ? (s.collisions ? "On" : "Off")
                 : i == kOptionsTargeting     ? (s.targeting ? "On" : "Off")
                 : i == kOptionsAutoTargeting ? auto_targeting_label(s)
                                              : "";
+    } else if (m.page == MenuPage::Controller) {
+        controller_row(m, s, i, label, value);
     } else {
         label = action                ? action_name(static_cast<Action>(i))
                 : i == kControlsReset ? "Reset to defaults"
@@ -440,6 +494,25 @@ void draw_menu(SDL_Renderer* r, const Menu& m, const Settings& s, const WeaponPa
     const int rows = menu_rows(m);
     const bool end = m.page == MenuPage::End;
 
+    if (m.page == MenuPage::Controller) {
+        ControllerPage page;
+        page.model = m.pad_model;
+        page.lit = m.row;
+        page.capturing = m.capturing;
+        page.buttons = s.pad.buttons;
+        for (int i = 0; i < rows; ++i) {
+            ControllerRow row;
+            row_text(m, s, i, row.label, row.value);
+            if (i >= kPadFirstAction && i < kPadReset) {
+                const Action a = kPadActions[static_cast<std::size_t>(i - kPadFirstAction)];
+                row.button = s.pad.buttons[static_cast<std::size_t>(a)];
+            }
+            page.rows.push_back(std::move(row));
+        }
+        draw_controller_page(r, page, view_w, view_h);
+        return;
+    }
+
     SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
     if (end) {
         // The end screen's own menu, under the run's summary: no shade, title or hint (#234).
@@ -489,7 +562,9 @@ void draw_menu(SDL_Renderer* r, const Menu& m, const Settings& s, const WeaponPa
         const bool shut = m.page == MenuPage::Base && (m.sos_landing || m.secret_plane) &&
                           !m.training && i == kBaseShop;
         const SDL_Color c = shut ? dim : lit ? title : plain;
-        const float ty = y + (l.row_h < 12.0f ? 2.0f : 3.0f); // centred in a tight row
+        const float ty = y + (l.row_h < 10.0f   ? 1.0f
+                              : l.row_h < 12.0f ? 2.0f
+                                                : 3.0f); // centred in a tight row
         std::string label;
         std::string value;
         row_text(m, s, i, label, value);
@@ -509,7 +584,7 @@ void draw_menu(SDL_Renderer* r, const Menu& m, const Settings& s, const WeaponPa
                 const int code = slot == 0 ? keys.main : keys.alt;
                 const bool here = lit && slot == m.slot;
                 if (here) {
-                    const SDL_FRect box{x, y + 1.0f, l.slot_w - 4.0f, l.row_h - 3.0f};
+                    const SDL_FRect box{x, y, l.slot_w - 4.0f, l.row_h - 1.0f};
                     colour(r, m.capturing ? SDL_Color{150, 90, 40, 255}
                                           : SDL_Color{104, 118, 146, 255});
                     SDL_RenderFillRect(r, &box);
@@ -520,8 +595,8 @@ void draw_menu(SDL_Renderer* r, const Menu& m, const Settings& s, const WeaponPa
         }
     }
     if (!end) {
-        centred(r, view_w, l.y + static_cast<float>(rows) * l.row_h + 10.0f, hint(m, s, weapons),
-                dim);
+        centred(r, view_w, l.y + static_cast<float>(rows) * l.row_h + 10.0f,
+                ui::prompt(hint(m, s, weapons)), dim);
     }
 }
 

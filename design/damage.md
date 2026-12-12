@@ -21,7 +21,8 @@ Agreed with the owner on 2026-11-29. The numbers are (start) values in `tuning.t
 
 ## Extinguisher (F)
 
-Fitted to every plane. One press puts out every burning engine.
+Fitted to every plane. Holding its key or button for 1 s puts out every burning engine (owner,
+2026-12-09), so a stray press can't waste a bottle.
 
 | | Uses a flight | Engine afterwards |
 |---|---|---|
@@ -34,7 +35,7 @@ A press with no fire uses nothing.
 ## What you see
 
 - The **ENG** light flashes.
-- The message strip: `ENGINE FIRE! F: EXTINGUISHER (1)`, or `ENGINE FIRE! DIVE FAST TO PUT IT OUT`
+- The message strip: `ENGINE FIRE! HOLD F: EXTINGUISHER (1)`, or `ENGINE FIRE! DIVE FAST TO PUT IT OUT`
   with none left. Then `FIRE OUT`, `FIRE BLOWN OUT` or `FIRE OUT: ENGINE IN LIMP MODE`.
 - Flames and black smoke from the burning engine.
 

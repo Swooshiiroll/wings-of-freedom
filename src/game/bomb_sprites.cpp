@@ -39,10 +39,11 @@ void BombSprites::clear() noexcept {
 }
 
 void BombSprites::draw(SDL_Renderer* r, const Bomb& b, Nation nation, const ViewXf& xf,
-                       float radius_100lb_u, float px_100lb) {
-    if (px_100lb != px_) {
+                       float radius_100lb_u, float px_100lb, float min_px) {
+    if (px_100lb != px_ || min_px != min_px_) {
         clear(); // the look changed: bake again at the new size
         px_ = px_100lb;
+        min_px_ = min_px;
     }
     const int step = size_step(xf.scale_at(b.z));
     const int weight = static_cast<int>(std::lround(bomb_weight_lb(b.radius_u, radius_100lb_u)));
@@ -54,11 +55,15 @@ void BombSprites::draw(SDL_Renderer* r, const Bomb& b, Nation nation, const View
             clear();
         }
         const float scale = static_cast<float>(step) / static_cast<float>(kFullSizeStep);
-        const std::vector<Block> model =
-            bomb_model(nation, static_cast<float>(weight), px_100lb * scale);
+        // Its size at this step, but never too small to see (#305). The baker is told the share it
+        // really has, which the floor can raise above the step's.
+        const auto lb = static_cast<float>(weight);
+        const float px = bomb_px_at(lb, px_100lb, min_px, scale);
+        const std::vector<Block> model = bomb_model(nation, lb, px);
         const int cell = bomb_cell_px(model);
         const float mid = static_cast<float>(cell) * 0.5f;
-        const Sprite s = render_model(model, bomb_pose_of(pose), cell, cell, mid, mid);
+        const Sprite s = render_model(model, bomb_pose_of(pose), cell, cell, mid, mid, kAllParts,
+                                      {}, {}, bomb_drawn(px / px_100lb));
         Entry e;
         e.cell = cell;
         e.texture =

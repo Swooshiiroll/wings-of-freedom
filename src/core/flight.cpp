@@ -242,12 +242,12 @@ void fly(Body& b, const InputCommand& in, const FlightParams& p, const Aero& a, 
     const bool braking = p.dive_brake_u_s > 0.0f && cmd.tight && !b.stalled &&
                          b.pitch_deg <= -p.dive_brake_pitch_deg;
 
-    // Pitch: Up/Down move it. Let go, and by the player's auto-leveling it eases to where it
-    // rests: level, or when slow the nose-down angle that keeps off the stall. Assisted does that
-    // near level or near that angle, and takes hold of a nose left higher once you're slow.
-    // Assist + Glide also takes it from any angle when you're slow or the engine's stopped, and
-    // holds on until the nose is home. Off leaves the nose where you put it. A stall pulls the
-    // nose down.
+    // Pitch: Up/Down move it; the pad's stick puts it at the angle the stick is held at. Let go,
+    // and by the player's auto-leveling it eases to where it rests: level, or when slow the
+    // nose-down angle that keeps off the stall. Assisted does that near level or near that angle,
+    // and takes hold of a nose left higher once you're slow. Assist + Glide also takes it from any
+    // angle when you're slow or the engine's stopped, and holds on until the nose is home. Off
+    // leaves the nose where you put it. A stall pulls the nose down.
     const float rest_deg = sink_pitch_deg(a, p, b);
     const bool near_rest = std::abs(b.pitch_deg) <= p.assist_zone_deg ||
                            std::abs(b.pitch_deg - rest_deg) <= p.assist_zone_deg;
@@ -260,11 +260,17 @@ void fly(Body& b, const InputCommand& in, const FlightParams& p, const Aero& a, 
         b.nose_taken = true;
     }
     const bool assisted = cmd.level == AutoLevel::Assisted || glides;
-    const bool levels =
-        cmd.level == AutoLevel::On || (assisted && (near_rest || left_high)) || b.nose_taken;
+    // Joystick Relative (#325) flies as On: a centred stick levels, or flies the glide.
+    const bool always = cmd.level == AutoLevel::On || cmd.level == AutoLevel::Joystick;
+    const bool levels = always || (assisted && (near_rest || left_high)) || b.nose_taken;
     const float pitch_step = p.pitch_rate_deg_s * dt;
     if (braking) {
         // The dive angle is locked: neither the stick nor the leveling moves the nose.
+    } else if (pitch_in != 0.0f && cmd.pitch_follows) {
+        // The pad's stick: the nose goes to the angle the stick is held at, full stick the pitch
+        // limit, at the pitch rate (slower in a stall, as the keys are).
+        b.pitch_deg =
+            approach(b.pitch_deg, axis(cmd.pitch) * p.pitch_limit_deg, pitch_step * control);
     } else if (pitch_in != 0.0f) {
         b.pitch_deg += pitch_in * pitch_step;
     } else if (!b.stalled && levels) {

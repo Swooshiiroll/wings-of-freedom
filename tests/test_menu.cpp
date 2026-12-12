@@ -1,3 +1,4 @@
+#include "core/controls.hpp"
 #include "core/menu.hpp"
 
 #include <cstddef>
@@ -41,7 +42,7 @@ TEST_CASE("Options: values change with left, right and select, and Back returns"
     press(m, s, MenuInput::Down, 2);
     press(m, s, MenuInput::Select);
     REQUIRE(m.page == MenuPage::Options);
-    press(m, s, MenuInput::Down, 2); // past Display, to auto-leveling
+    press(m, s, MenuInput::Down, 3); // past Controller and Display, to auto-leveling
     CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::SettingsChanged);
     CHECK(s.auto_level == AutoLevel::Assisted);
     press(m, s, MenuInput::Right);
@@ -147,7 +148,8 @@ TEST_CASE("Training Options before flying leaves out your plane, and flies the r
     open_training(m, Nation::Germany);
     REQUIRE(m.page == MenuPage::Training);
     CHECK(m.preflight);
-    CHECK(menu_rows(m.page, false, true) == kTrainRows - 3); // no "their nation" row
+    // No "their nation" row, and no bomber rows while bombers are out (#283).
+    CHECK(menu_rows(m.page, false, true) == kTrainRows - 3 - (kBombersInGame ? 0 : 3));
     // From the hangar's Rules (#234) it opens on the first setting, enemy fighters, not on Fly.
     CHECK(m.row == 0);
     CHECK(training_item(m, m.row) == kTrainFighters);
@@ -233,7 +235,7 @@ TEST_CASE("Training Options fits the view") {
     // With "their nation", the longest: its whole panel (28 above the rows, 24 below).
     const MenuLayout full = menu_layout(MenuPage::Training, 480, 270, true, false, true);
     const int rows = menu_rows(MenuPage::Training, true, false, true);
-    CHECK(rows == kTrainRows);
+    CHECK(rows == kTrainRows - (kBombersInGame ? 0 : 3)); // the bomber rows, out for now (#283)
     CHECK(full.y - 28.0f >= 0.0f);
     CHECK(full.y + static_cast<float>(rows) * full.row_h + 24.0f <= 270.0f);
 }
@@ -294,7 +296,7 @@ TEST_CASE("Options, Display: zoom, fullscreen, units, frame rate, VSync, needle 
     Menu m;
     Settings s;
     open_options(m);
-    press(m, s, MenuInput::Down);
+    press(m, s, MenuInput::Down, 2);
     REQUIRE(m.row == kOptionsDisplay);
     CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::None);
     REQUIRE(m.page == MenuPage::Display);
@@ -487,4 +489,126 @@ TEST_CASE("The end menu sits under the summary, above the dashboard, and the mou
         CHECK(m.row == rows - 1);
         CHECK(menu_click(m, last.row, 0, s) == MenuAction::Quit);
     }
+}
+
+TEST_CASE("Training's rows: every shown row is a real one, Back last, none of the bombers' while "
+          "they're out (#283)") {
+    for (const bool preflight : {true, false}) {
+        for (const bool foes : {true, false}) {
+            CAPTURE(preflight);
+            CAPTURE(foes);
+            Menu m;
+            m.page = MenuPage::Training;
+            m.preflight = preflight;
+            m.foe_choice = foes;
+            const int rows = menu_rows(m);
+            REQUIRE(rows > 0);
+            for (int row = 0; row < rows; ++row) {
+                const int item = training_item(m, row);
+                CHECK(training_line(m, item) == row);
+                if (!kBombersInGame) {
+                    CHECK(item != kTrainBombers);
+                    CHECK(item != kTrainBomberPlane);
+                    CHECK(item != kTrainEscorts);
+                }
+            }
+            CHECK(training_item(m, rows - 1) == kTrainBack);
+        }
+    }
+}
+
+TEST_CASE("Changing their nation keeps a saved bomber choice while bombers are out (#283)") {
+    if (kBombersInGame) {
+        return; // with bombers in, the choice follows the nation (its own test)
+    }
+    Menu m;
+    Settings s;
+    s.range.bomber_plane = static_cast<int>(PlaneId::Heyford);
+    open_training(m, Nation::Germany, s.range);
+    REQUIRE(m.foe_choice);
+    m.row = training_line(m, kTrainEnemyNation);
+    CHECK(menu_input(m, MenuInput::Right, s) == MenuAction::SettingsChanged);
+    CHECK(s.range.bomber_plane == static_cast<int>(PlaneId::Heyford));
+}
+
+TEST_CASE("The Controller page: pick your pad, bind a button, clear one, reset and back") {
+    Menu m;
+    Settings s;
+    open_options(m);
+    press(m, s, MenuInput::Down);
+    CHECK(m.row == kOptionsController);
+    press(m, s, MenuInput::Select);
+    REQUIRE(m.page == MenuPage::Controller);
+    CHECK(menu_rows(m) == kPadRows);
+    m.pads = {"DualSense", "Xbox"};
+    CHECK(menu_input(m, MenuInput::Right, s) == MenuAction::SettingsChanged);
+    CHECK(m.pad == 1);
+    CHECK(s.pad.name == "Xbox");
+    m.row = kPadFirstAction; // Guns
+    press(m, s, MenuInput::Select);
+    REQUIRE(m.capturing);
+    CHECK(menu_key(m, 4, s) == MenuAction::None); // a key isn't a button
+    CHECK(menu_pad(m, PadButton::B, s) == MenuAction::SettingsChanged);
+    CHECK_FALSE(m.capturing);
+    CHECK(pad_button_of(s.pad, Action::Guns) == PadButton::B);
+    press(m, s, MenuInput::Select);
+    CHECK(menu_pad(m, PadButton::Start, s) == MenuAction::None); // cancels
+    CHECK_FALSE(m.capturing);
+    CHECK(pad_button_of(s.pad, Action::Guns) == PadButton::B);
+    CHECK(menu_input(m, MenuInput::Clear, s) == MenuAction::SettingsChanged);
+    CHECK_FALSE(pad_button_of(s.pad, Action::Guns));
+    m.row = kPadReset;
+    press(m, s, MenuInput::Select);
+    CHECK(s.pad.buttons == default_pad_buttons());
+    press(m, s, MenuInput::Back);
+    CHECK(m.page == MenuPage::Options);
+    CHECK(m.row == kOptionsController);
+}
+
+TEST_CASE("The Controller page's dead zone goes round all four, from Small") {
+    Menu m;
+    Settings s;
+    open_options(m);
+    press(m, s, MenuInput::Down);
+    press(m, s, MenuInput::Select);
+    REQUIRE(m.page == MenuPage::Controller);
+    m.row = kPadDeadZone;
+    CHECK(s.pad.dead_zone == DeadZone::Small);
+    press(m, s, MenuInput::Right);
+    CHECK(s.pad.dead_zone == DeadZone::Medium);
+    press(m, s, MenuInput::Right);
+    CHECK(s.pad.dead_zone == DeadZone::Large);
+    press(m, s, MenuInput::Right);
+    CHECK(s.pad.dead_zone == DeadZone::None);
+    press(m, s, MenuInput::Right);
+    CHECK(s.pad.dead_zone == DeadZone::Small);
+    press(m, s, MenuInput::Left);
+    CHECK(s.pad.dead_zone == DeadZone::None);
+}
+
+TEST_CASE("Auto-leveling offers Joystick Relative only with a pad, and changes the pad's choice "
+          "(#325)") {
+    Menu m;
+    Settings s;
+    open_options(m);
+    m.row = kOptionsAutoLevel;
+    // No pad: the keyboard's four, round and round; the pad's choice is untouched.
+    for (int i = 0; i < 8; ++i) {
+        CHECK(menu_input(m, MenuInput::Right, s) == MenuAction::SettingsChanged);
+        CHECK(s.auto_level != AutoLevel::Joystick);
+    }
+    CHECK(s.auto_level == AutoLevel::On); // eight steps round four choices
+    CHECK(s.pad_level == AutoLevel::Joystick);
+    // A pad: the pad's five, starting from Joystick Relative; the keyboard's stays as it was.
+    m.pads = {"DualSense"};
+    CHECK(auto_level_in_use(s, true) == AutoLevel::Joystick);
+    menu_input(m, MenuInput::Right, s);
+    CHECK(s.pad_level == AutoLevel::On); // round from the last to the first
+    menu_input(m, MenuInput::Left, s);
+    CHECK(s.pad_level == AutoLevel::Joystick);
+    menu_input(m, MenuInput::Left, s);
+    CHECK(s.pad_level == AutoLevel::Off);
+    CHECK(s.auto_level == AutoLevel::On);
+    CHECK(auto_level_in_use(s, true) == AutoLevel::Off);
+    CHECK(auto_level_in_use(s, false) == AutoLevel::On);
 }

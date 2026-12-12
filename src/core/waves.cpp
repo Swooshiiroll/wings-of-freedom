@@ -262,7 +262,7 @@ void update_waves(World& w, const Rules& rules, bool called) {
     }
     if (new_wave) {
         s.current = s.next++;
-        s.waiting += wave_size(s.current);
+        s.waiting += wave_fighters(s.current, rules.wave.raid_every);
         s.since_s = 0.0f;
         s.cleared = false;
         w.base.sos_used = false; // an SOS for each wave (design/base.md)
@@ -283,13 +283,14 @@ void update_waves(World& w, const Rules& rules, bool called) {
         --s.waiting;
     }
     if (new_wave) {
-        if (raid_size(s.current, rules.wave.raid_every) > 0) {
+        if (kBombersInGame && raid_size(s.current, rules.wave.raid_every) > 0) {
             raid(w, rules, s.current);
         }
         // who: the wave's number; damage: how many it brings; z: about their height.
         const Body& player = w.bodies.front();
-        w.events.push_back(Event{EventKind::WaveArrived, s.current, -1, player.x, player.y, height,
-                                 static_cast<float>(wave_size(s.current))});
+        w.events.push_back(
+            Event{EventKind::WaveArrived, s.current, -1, player.x, player.y, height,
+                  static_cast<float>(wave_fighters(s.current, rules.wave.raid_every))});
     }
 }
 

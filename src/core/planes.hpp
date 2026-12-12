@@ -244,6 +244,11 @@ inline constexpr int kMaxLine = 16; // the longest a line can be, for fixed-size
 [[nodiscard]] FighterLine fighter_line(Nation n) noexcept;
 // A fighter's place in its nation's line, from 0; -1 for one that isn't in it.
 [[nodiscard]] int line_step(PlaneId id) noexcept;
+// Whether bombers are in play (#283): out for now, the owner squaring the fighters first (#248
+// brings them back). Off, Escalation brings no raids (their waves bring as many extra fighters)
+// and training offers none; their planes, models and data stay, and the developer tools still
+// show them.
+inline constexpr bool kBombersInGame = false;
 // All of a nation's bombers, oldest first.
 [[nodiscard]] std::span<const PlaneId> bomber_line(Nation n) noexcept;
 

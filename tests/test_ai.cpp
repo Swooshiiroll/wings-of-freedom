@@ -432,8 +432,8 @@ TEST_CASE("Which planes can collide is as collisions have it") {
                 const bool can = can_collide(w, r, 0, 1);
                 CHECK(can == can_collide(w, r, 1, 0));
                 collide(w, r);
-                CHECK(can == (w.bodies[0].outcome != Outcome::Flying ||
-                              w.bodies[1].outcome != Outcome::Flying));
+                CHECK(can ==
+                      (w.bodies[0].damage.going_down || w.bodies[1].damage.going_down)); // #239
             }
         }
     }

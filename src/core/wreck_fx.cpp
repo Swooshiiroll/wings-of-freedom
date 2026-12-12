@@ -160,7 +160,7 @@ constexpr float kLeastSmokeShare = 0.05f;
 } // namespace
 
 float plane_length_u(PlaneId id) {
-    return model_length(plane_model(plane_type(id).model));
+    return model_length(airframe_model(plane_type(id).model));
 }
 
 WreckExtent wreck_extent(const Wreck& wreck) noexcept {

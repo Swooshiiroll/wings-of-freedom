@@ -31,7 +31,7 @@ started without the launcher uses the same saves.
 
 | File | What it holds | Shared by |
 |---|---|---|
-| `saves/<name>.txt` | one slot: points, planes and upgrades, for every nation | every version |
+| `saves/<name>.txt` | one slot: points, planes, their fits and paint looks (format 3, #290), for every nation | every version |
 | `saves/backups/<name>.txt` | that slot's backup (below) | |
 | `settings.txt` | options, key bindings, training choices, the nation tab | every slot and version |
 | `versions/<tag>/tuning.txt` | gameplay numbers | that version only (its format changes) |
@@ -58,11 +58,12 @@ started without the launcher uses the same saves.
 ## The slot list
 
 ```
-TITLE ──► Campaign ──► SLOT LIST ──► CAMPAIGN (Escalation) ──► PLANE SCREEN ──► flight
+TITLE ──► Singleplayer ──► SLOT LIST ──► SINGLEPLAYER MENU ──► Campaign, Training, Hangar
 ```
 
-**Campaign** on the title screen opens the slot list. Training and Options don't need a slot
-(training earns and loses nothing).
+**Singleplayer** on the title screen opens the slot list (#310, `menus.md`). Everything after it
+happens inside the save chosen: the campaign, Training (which earns and loses nothing, and changes
+nothing in the save) and the Hangar. Options doesn't need a slot.
 
 Each row shows, as the owner chose:
 
@@ -73,19 +74,33 @@ Each row shows, as the owner chose:
 
 ```
 SAVE SLOTS                                  v0.2.0
-> My campaign      v0.2.0         2026-12-05 14:32   US 4,500  DE 1,200  UK 0
+  My campaign      v0.2.0         2026-12-05 14:32   US 4,500  DE 1,200  UK 0
   Hardcore UK      v0.1.0 older   2026-11-30 21:10   US 0      DE 0      UK 9,000
   Test             v0.2.1 NEWER   2026-12-07 10:02   US 300    DE 0      UK 0
   + NEW SLOT
+
+      [ PLAY ]  [ RENAME ]  [ COPY ]  [ DELETE ]  [ BACK ]   (grey until a slot is lit; BACK always live)
 ```
 
-- **Order** (proposed): last played first; the cursor starts on the slot played last.
+- **Order** (proposed): last played first. **Nothing is lit when the list opens** (owner,
+  2026-12-09), each time: the slot played last is at the top, but it has to be picked, also when
+  you come back from the campaign modes. The slot a rename or copy made, or one a failed action was
+  about, is lit afterwards; after a delete, nothing is.
+- **Buttons:** Play, Rename, Copy and Delete, **grey until a slot is lit** (Play, Rename and Copy
+  also stay grey for a slot that can't be read; + NEW SLOT isn't a save, so they're grey on it).
+  There is no New button, since the + NEW SLOT row makes a slot. **Back** (always live) and **Esc**
+  return to the title (Back was taken away on 2026-12-09 and put back on 2026-12-11, owner).
 - **Choose a slot** to go on to the campaign modes, as Campaign does today.
-- **New slot:** asks for a name, offering "Campaign 1" (or the next free number), proposed; then
-  goes on with an empty slot.
+- **New slot:** the + NEW SLOT row asks for a name, offering "Campaign 1" (or the next free
+  number), proposed; then goes on with an empty slot.
 - **Rename**, **Copy** (makes "<name> (copy)", then asks for a name), **Delete** (asks first:
   "Delete My campaign? This can't be undone."). Deleting a slot deletes its backup too (proposed).
-- **Controls:** keyboard, mouse and controller, like the other menus. Names are typed with the
+- **Controls:** Up/Down pick a row (from nothing, Down lights the first slot and Up + NEW SLOT),
+  Left/Right a button, Enter presses it. **The mouse** (owner, 2026-12-11): its first move clears
+  what the keys lit, a slot lights only when clicked, a button only while the pointer is on it,
+  and a double click on a slot plays it (any key gives the keys their lit button back). No
+  **letter shortcuts for the buttons** (N, R, C, Delete were taken away, with the
+  hint line, owner, 2026-12-09); W/A/S/D move as in the other menus. Names are typed with the
   keyboard, or with the on-screen keyboard from controller support (`controller.md`).
 - **Reset progress** on the plane screen resets the current slot.
 - **Empty list:** just + NEW SLOT.
@@ -135,7 +150,8 @@ choose a slot:
   they read and write the chosen slot instead of `progress.txt`.
 - **The secret plane** stays session-only: never in a slot.
 - **The nation tab** stays remembered in `settings.txt`, so it's shared by every slot.
-- **Training** reads and writes no slot.
+- **Training** reads the slot it's in (its planes, bought fits and paint looks, #310) and writes
+  nothing to it.
 - **The launcher:** lists no slots (the slot list is in the game); its Saves page restores backups.
 - **Older builds** (before slots) aren't listed by the launcher, and their saves are obsolete.
 - **Other docs** updated when slots are built: `menus.md` (the slot list in the title flow) and

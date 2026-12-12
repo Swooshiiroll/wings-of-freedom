@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstddef>
 #include <numbers>
+#include <utility>
 
 #include "core/fire.hpp"
 #include "core/hitbox.hpp"
@@ -99,7 +100,7 @@ Body new_plane(const Rules& rules, PlaneId type, float x, float y, float heading
 
 namespace {
 
-// After a collision's blow: if it destroyed a plane, stopped its engine or sent it down, that is
+// After a collision's blow: if it broke a plane, stopped its engine or sent it down, that is
 // what brought it down (core/damage.hpp's downed_by). One already falling keeps its first cause.
 void blame_collision(Body& b, bool was_running, bool was_falling) noexcept {
     const bool stopped = was_running && !b.engine_on;
@@ -123,12 +124,90 @@ void spread(Body& b, float damage, const DamageParams& d) noexcept {
     }
 }
 
-void destroy(Body& b) noexcept {
-    b.outcome = Outcome::ShotDown;
-    b.engine_on = false;
+} // namespace
+
+Part collision_part(const Body& b, const Body& other, const Rules& rules) noexcept {
+    const DamageParams& d = plane_of(rules, b).damage;
+    // Its nose is along (s, c); the other plane is ahead of it or astern.
+    const float h = b.heading_deg * std::numbers::pi_v<float> / 180.0f;
+    const float dx = other.x - b.x;
+    const float dy = other.y - b.y;
+    const bool ahead = dx * std::sin(h) + dy * std::cos(h) >= 0.0f;
+    // What's in the nose: the engine, or on a twin with its engines out on the wings, the body.
+    const bool outboard = b.damage.engines > 1 && !d.engines_inboard;
+    const auto nose = [&](bool right) {
+        return outboard ? Part::Fuselage
+                        : (right && b.damage.engines > 1 ? Part::Engine2 : Part::Engine);
+    };
+    const float across = std::hypot(dx, dy);
+    if (across < 1e-3f) {
+        return Part::Fuselage; // right on top of it: its middle, so it breaks behind the wing
+    }
+    // From well outside this plane on the other's side, in through its middle and out the far side:
+    // the first of its hit zones the line touches is the part nearest the other plane. (The other's
+    // middle may already be over a wingtip, so the line starts beyond the widest plane.) Its middle
+    // is the middle of its wings' chord, not the model's origin, which can lie behind the wing (the
+    // redone models keep their old origins, #183-#188): so a plane alongside meets the wing.
+    constexpr float kOutside = 60.0f; // u: past any plane's half-span
+    const float ux = dx / across;
+    const float uy = dy / across;
+    const WingShape& wings = wing_shape(plane_type(b.type).model);
+    const float mid = 0.5f * (wings.back + wings.front);
+    const float cx = b.x + mid * std::sin(h);
+    const float cy = b.y + mid * std::cos(h);
+    const std::optional<HitSpot> hit =
+        plane_touch(b, rules.weapon, cx + ux * kOutside, cy + uy * kOutside, cx - ux * kOutside,
+                    cy - uy * kOutside);
+    if (!hit) {
+        return Part::Fuselage; // a safety net: the line runs through its middle, so it can't miss
+    }
+    const HitSpot s = *hit;
+    switch (s.zone) {
+    case Zone::Wing:
+        return s.right ? Part::RightWing : Part::LeftWing;
+    case Zone::Engine:
+        return s.right && b.damage.engines > 1 ? Part::Engine2 : Part::Engine;
+    case Zone::Nose:
+        return nose(s.right);
+    case Zone::Cockpit:
+        return Part::Cockpit;
+    case Zone::Middle:
+        return Part::Fuselage;
+    case Zone::Rear:
+        return Part::Tail;
+    case Zone::Body: // (plane_touch names a place along the body, never this)
+        break;
+    }
+    return ahead ? nose(false) : Part::Tail;
 }
 
-} // namespace
+void break_part(Body& b, Part p, const DamageParams& d) noexcept {
+    const Damage& m = b.damage;
+    switch (p) {
+    case Part::LeftWing:
+        apply_hit(b, p, m.left_wing + 1.0f, d);
+        break;
+    case Part::RightWing:
+        apply_hit(b, p, m.right_wing + 1.0f, d);
+        break;
+    case Part::Engine:
+        apply_hit(b, p, m.engine + 1.0f, d);
+        break;
+    case Part::Engine2:
+        apply_hit(b, p, m.engine2 + 1.0f, d);
+        break;
+    case Part::Cockpit:
+        apply_hit(b, p, d.wound_damage * static_cast<float>(d.pilot_wounds) + 1.0f, d);
+        break;
+    case Part::Fuselage: // it breaks behind the wing and the tail goes
+    case Part::Tail:
+    case Part::NoseGunner:
+    case Part::DorsalGunner:
+    case Part::VentralGunner:
+        apply_hit(b, Part::Tail, m.tail + 1.0f, d);
+        break;
+    }
+}
 
 void collide(World& w, const Rules& rules) {
     const DamageParams& d = rules.damage; // the shared collision numbers
@@ -136,20 +215,31 @@ void collide(World& w, const Rules& rules) {
         for (std::size_t j = i + 1; j < w.bodies.size(); ++j) {
             Body& a = w.bodies[i];
             Body& b = w.bodies[j];
+            const int ia = static_cast<int>(i);
+            const int jb = static_cast<int>(j);
+            const std::pair<int, int> pair{ia, jb};
+            const auto had = std::find(w.touching.begin(), w.touching.end(), pair);
             if (a.outcome != Outcome::Flying || b.outcome != Outcome::Flying) {
+                if (had != w.touching.end()) {
+                    w.touching.erase(had);
+                }
                 continue;
             }
             const float across = std::hypot(a.x - b.x, a.y - b.y);
             const float reach =
                 d.collision_radius_u * (plane_type(a.type).size + plane_type(b.type).size);
             if (across >= reach || std::abs(a.z - b.z) > d.collision_height_u) {
+                if (had != w.touching.end()) {
+                    w.touching.erase(had); // apart again: they could collide afresh
+                }
                 continue;
+            }
+            if (had != w.touching.end()) {
+                continue; // the collision they've had, still overlapping
             }
             // Who can run into whom at all is the pilots' rule too (core/ai), so they evade
             // exactly what can hit them: not your escort and you or itself, nothing training keeps
             // unhurt, and with Mid-air collisions off nothing with a player (design/base.md).
-            const int ia = static_cast<int>(i);
-            const int jb = static_cast<int>(j);
             if (!can_collide(w, rules, ia, jb)) {
                 continue;
             }
@@ -172,27 +262,32 @@ void collide(World& w, const Rules& rules) {
             const bool ran_b = b.engine_on;
             const bool fell_a = a.damage.going_down;
             const bool fell_b = b.damage.going_down;
-            // The weaker plane is destroyed; the other takes what the weaker one had left.
+            // The weaker plane breaks: it loses the part nearest the other plane and falls by that
+            // part's rule (design/crash_sites.md, Mid-air collisions); the other takes what the
+            // weaker one had left. Equal totals break both.
             const float ta = total_hp(a);
             const float tb = total_hp(b);
-            int destroyed = -1;
+            const Part pa = collision_part(a, b, rules);
+            const Part pb = collision_part(b, a, rules);
+            int broken = -1;
             if (ta < tb) {
-                destroy(a);
+                break_part(a, pa, plane_of(rules, a).damage);
                 spread(b, ta, plane_of(rules, b).damage);
-                destroyed = static_cast<int>(i);
+                broken = static_cast<int>(i);
             } else if (tb < ta) {
-                destroy(b);
+                break_part(b, pb, plane_of(rules, b).damage);
                 spread(a, tb, plane_of(rules, a).damage);
-                destroyed = static_cast<int>(j);
+                broken = static_cast<int>(j);
             } else {
-                destroy(a);
-                destroy(b);
+                break_part(a, pa, plane_of(rules, a).damage);
+                break_part(b, pb, plane_of(rules, b).damage);
             }
+            w.touching.push_back(pair);
             blame_collision(a, ran_a, fell_a);
             blame_collision(b, ran_b, fell_b);
             w.events.push_back(
-                Event{EventKind::Collision, destroyed,
-                      destroyed == static_cast<int>(i) ? static_cast<int>(j) : static_cast<int>(i),
+                Event{EventKind::Collision, broken,
+                      broken == static_cast<int>(i) ? static_cast<int>(j) : static_cast<int>(i),
                       (a.x + b.x) * 0.5f, (a.y + b.y) * 0.5f, (a.z + b.z) * 0.5f, 0.0f});
         }
     }
@@ -384,6 +479,7 @@ void step(World& world, std::span<const InputCommand> commands, const Rules& rul
             const float off = std::fmod(360.0f - b.heading_deg, 360.0f);
             cmd.turn = off <= 180.0f ? kAxisFull : -kAxisFull;
             cmd.pitch = 0;
+            cmd.pitch_follows = false;
             cmd.level = AutoLevel::On;
         }
         const Handling h = handling_of(b, plane.damage);

@@ -14,8 +14,14 @@ enum class AutoLevel : std::uint8_t {
     // and flies the glide.
     AssistGlide,
     Off, // never: the nose stays where it was left
+    // Joystick Relative, the pad's own (#325): as On, a centred stick brings the nose level, or
+    // to the glide angle when you're slow or the engine has stopped. Offered only while your pad
+    // is connected, set each time it connects, and never saved.
+    Joystick,
 };
-inline constexpr int kAutoLevels = 4;
+inline constexpr int kAutoLevels = 4;    // the keyboard's choices, the ones saved
+inline constexpr int kPadAutoLevels = 5; // with your pad connected, Joystick Relative too
+static_assert(static_cast<int>(AutoLevel::Joystick) == kAutoLevels, "the pad's own comes last");
 
 // What one player (or one AI pilot) asks of their plane for one tick. Every plane is driven only
 // through these, never by the front end changing state directly, so a host or headless server
@@ -27,7 +33,8 @@ struct InputCommand {
     std::int8_t turn = 0;      // -127 full left .. 127 full right
     std::int8_t pitch = 0;     // -127 full dive (W) .. 127 full climb (S)
     std::int8_t throttle = 0;  // -127 throttle down .. 127 throttle up (a rate, not a setting)
-    bool guns = false;         // held: fire the guns
+    bool guns = false;         // held: fire the guns (machine guns, on a plane with both)
+    bool cannons = false;      // held: fire the cannons (design/controller.md)
     bool heavy = false;        // held: release the selected heavy weapon
     bool switch_heavy = false; // pressed this tick: select the next heavy weapon
     bool next_wave = false;    // pressed this tick: call the next wave (design/flight.md, Waves)
@@ -35,6 +42,9 @@ struct InputCommand {
     AutoLevel level = AutoLevel::On;
     bool sos = false;   // pressed this tick: open the closed runway and call the escort
     bool tight = false; // held: turn tighter (design/flight.md)
+    // The pad's stick (design/controller.md, The sticks): pitch is where the nose goes, a share of
+    // the pitch limit, not how fast it moves as the keys' is.
+    bool pitch_follows = false;
 
     friend constexpr bool operator==(const InputCommand&, const InputCommand&) = default;
 };

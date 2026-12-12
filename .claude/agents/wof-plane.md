@@ -22,7 +22,10 @@ only your files, never run git or `gh`, and end with the report it describes.
   and `box` too, so check them after a change to any of those (design/map_layout.md).
 - `src/game/plane_sprites.*`: baking each size step in the background and turning it into
   textures.
-- Their tests: `tests/test_fighter.cpp`, `tests/test_planes.cpp`, `tests/test_tree.cpp`.
+- `src/core/insignia.*`: the national insignia, laid on each fighter's model as paint plates
+  (`design/insignia.md`, #294); the unlockable looks (#290) supply their own sets to it.
+- Their tests: `tests/test_fighter.cpp`, `tests/test_planes.cpp`, `tests/test_tree.cpp`,
+  `tests/test_insignia.cpp`.
 - `design/planes/<id>.md`: each plane's researched specs. Also the plane's own figures in
   `design/planes.md`, but only the changes the owner approved, so the doc and `planes.cpp` agree.
 
@@ -41,8 +44,10 @@ As wiring: a new plane's place in the aircraft tree and hangar (`core/upgrades.*
   off. Keep a model's size in u close to the real plane's, as the comment over each model says,
   and keep that comment current.
 - **Real planes, our own art:** shape and colours follow the real aircraft and its period colour
-  scheme, with no national markings (`design/planes.md`). Ultimate Air Combat is only a style
-  reference.
+  scheme (`design/planes.md`), plain with no game ID or theatre marks (#289). Every fighter wears
+  its real national insignia at real size, laid on by `core/insignia` (`design/insignia.md`,
+  #294), and never a swastika: a Balkenkreuz goes where one was. Ultimate Air Combat is only a
+  style reference.
 - **Model scale:** 1.3 ft (0.39 m) per u (`design/planes.md`, Model scale), exactly, for every
   new or redone model, so every plane is the right size next to the others. The old models are
   within about 2% of it.

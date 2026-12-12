@@ -148,7 +148,11 @@ and falls by that part's rule, then crashes and leaves a wreck.
 | Engine **only** | the engine rules as before: your plane **glides**, an enemy with no engine left **falls** nose first, a twin with one engine left **flies on** |
 
 - **Nearest part:** the line from the other plane to this one is run through the plane's hit
-  zones (`core/hitbox.hpp`, `plane_hit`) to find the part it touches. A collision always breaks
+  zones (`core/hitbox.hpp`, `plane_touch`: the first zone the line meets, where a round's
+  `plane_hit` judges a side shot where it crosses the body) to find the part it touches. The line
+  points from this plane to the other but passes through the middle of its wings' chord, not
+  its model's origin, which on the redone planes lies behind the wing (#183-#188): so a plane
+  alongside meets the wing, one ahead the nose, one astern the tail. A collision always breaks
   the part it touched; there are no random odds (unlike a bullet's `strike_part`).
 - **Kills** are counted as before, when a plane starts going down (`world.cpp`), so the kill
   credit rules don't change.

@@ -90,9 +90,24 @@ struct Round {
     int owner = -1; // the body that fired it
     bool tracer = false;
     float damage = 1.0f; // by its calibre
+    // How far above (below, if negative) the plane's centre line its gun sat as the plane banked,
+    // in the model's own u (#304). Looks only: the round flies as if the plane were level, at its
+    // height and the guns' own spacing, as banking only changes how the guns are seen (owner,
+    // 2026-12-09). Its tracer is drawn from the gun the sprite shows and keeps that offset its
+    // whole flight, so the streaks stay as far apart as the barrels look (owner, 2026-12-09).
+    float lift_u = 0.0f;
+    // And how far across the ground from the round its gun sat (u): a banked wing's gun is seen
+    // closer in. Looks only too: the round keeps the guns' own spacing.
+    float drawn_dx_u = 0.0f;
+    float drawn_dy_u = 0.0f;
 
     friend constexpr bool operator==(const Round&, const Round&) = default;
 };
+
+// How far above its round's place a tracer is drawn, in view pixels at full size: its gun's lift,
+// at the model's own height scale (core/iso.hpp's kModelHeightPxPerU, taller than altitude), as the
+// sprite draws the gun (#304).
+[[nodiscard]] float tracer_lift_px(const Round& r) noexcept;
 
 // A bomb falling.
 struct Bomb {
@@ -124,7 +139,7 @@ enum class EventKind : std::uint8_t {
     Blast,          // a bomb burst at (x, y)
     BlastHitPlane,  // who: the body caught; damage: how much
     BlastHitTarget, // who: the target caught
-    Collision,      // who: the plane destroyed (-1: both); by: the other
+    Collision,      // who: the plane broken (-1: both); by: the other
     WaveArrived,    // who: the wave's number; damage: how many planes; z: about their height
     EnemyDown,      // who: the enemy plane counted as a kill
     RaidArrived,    // who: the wave; by: escorts; damage: bombers; x, y, z: the formation
@@ -168,6 +183,17 @@ struct GroundSpot {
 };
 [[nodiscard]] GroundSpot bomb_impact(const Body& b, const WeaponParams& p,
                                      const FlightParams& flight) noexcept;
+
+// A falling bomb `alpha` (0..1) of the way from the last tick to this one, where it's drawn, as the
+// planes are (#324). Each tick's fall moves it by its velocity, so a tick back it was exactly that
+// far behind. Drawn at the tick itself, it jumped ahead of the view, which glides between ticks, by
+// up to a tick's flight (6 px at 400 mph), so it jittered.
+[[nodiscard]] Bomb bomb_between(const Bomb& m, float alpha) noexcept;
+// A round in flight `alpha` of the way from the last tick to this one, where its tracer is drawn,
+// the same way (owner, 2026-12-11). Rounds fly straight, so a tick back it was exactly its velocity
+// behind. Every round is fired before the tick's move (`fire_weapons`, the gunners and flak run
+// before `move_projectiles`), so a new one never steps back behind the point it was fired from.
+[[nodiscard]] Round round_between(const Round& r, float alpha) noexcept;
 
 // One tick of a body's weapons: guns while held, bombs while held (one every bomb_interval_s), and
 // switching the heavy weapon. New rounds and bombs go into the world.

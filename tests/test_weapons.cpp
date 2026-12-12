@@ -6,12 +6,14 @@
 #include <cstdint>
 #include <ostream>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "core/ai.hpp"
 #include "core/base.hpp"
 #include "core/fire.hpp"
 #include "core/hitbox.hpp"
+#include "core/iso.hpp"
 #include "core/score.hpp"
 #include "core/waves.hpp"
 #include "core/world.hpp"
@@ -24,6 +26,7 @@ namespace {
 InputCommand fire(bool guns, bool bombs = false, int pitch = 0) {
     InputCommand c;
     c.guns = guns;
+    c.cannons = guns; // the whole trigger: machine guns and cannons
     c.heavy = bombs;
     c.pitch = static_cast<std::int8_t>(pitch);
     return c;
@@ -151,6 +154,165 @@ TEST_CASE("Every 3rd round from each gun is a tracer") {
             ++i;
         }
         CHECK(i >= 4);
+    }
+}
+
+TEST_CASE(
+    "A wing gun's tracer is drawn from the banked wing's gun; its round starts as level (#304)") {
+    Rules r = fifty_rules();
+    r.height_rule = HeightRule::Forgiving; // no auto-aim: nothing bends the rounds
+    // Wing guns well out either side, so the offset is easy to see.
+    r.planes[0].guns[0].side_u = -5.0f;
+    r.planes[0].guns[1].side_u = 5.0f;
+    constexpr float kRad = 3.14159265f / 180.0f;
+    struct Case {
+        float heading;
+        float pitch;
+        float bank;
+    };
+    for (const Case c : {Case{0.0f, 0.0f, 0.0f}, Case{0.0f, 0.0f, 90.0f}, Case{0.0f, 0.0f, -90.0f},
+                         Case{0.0f, 0.0f, 45.0f}, Case{60.0f, 0.0f, 30.0f},
+                         Case{200.0f, 20.0f, -60.0f}, Case{110.0f, -30.0f, 75.0f}}) {
+        World w = one_plane(r);
+        Body& b = w.bodies[0];
+        b.heading_deg = c.heading;
+        b.pitch_deg = c.pitch;
+        b.bank_deg = c.bank;
+        fire_weapons(w, 0, fire(true), r);
+        REQUIRE(w.rounds.size() == 2u);
+        const float h = c.heading * kRad;
+        const float p = c.pitch * kRad;
+        const float nx = std::sin(h) * std::cos(p);
+        const float ny = std::cos(h) * std::cos(p);
+        const float nz = std::sin(p);
+        for (std::size_t g = 0; g < 2; ++g) {
+            const Round& round = w.rounds[g];
+            const float side = r.planes[0].guns[g].side_u;
+            CAPTURE(c.heading);
+            CAPTURE(c.pitch);
+            CAPTURE(c.bank);
+            CAPTURE(g);
+            // The round starts as if level: the guns' own spacing, side_u straight across the
+            // heading, at the plane's height. Banking only changes how the guns are seen.
+            const float rx = round.x - b.x - nx * r.weapon.muzzle_u;
+            const float ry = round.y - b.y - ny * r.weapon.muzzle_u;
+            CHECK(rx == doctest::Approx(std::cos(h) * side).epsilon(0.001));
+            CHECK(ry == doctest::Approx(-std::sin(h) * side).epsilon(0.001));
+            CHECK(round.z == doctest::Approx(b.z + nz * r.weapon.muzzle_u));
+            // Its tracer is drawn from the gun the banked sprite shows: the drawn offset is the
+            // gun's, side_u out along the banked wing, at right angles to the nose.
+            const float ox = rx + round.drawn_dx_u;
+            const float oy = ry + round.drawn_dy_u;
+            const float oz = round.lift_u;
+            CHECK(std::sqrt(ox * ox + oy * oy + oz * oz) == doctest::Approx(5.0f).epsilon(0.001));
+            CHECK(ox * nx + oy * ny + oz * nz == doctest::Approx(0.0f).epsilon(0.001));
+            // Right wing down is positive: the right gun drops by sin(bank), the left one rises.
+            CHECK(oz ==
+                  doctest::Approx(-side * std::sin(c.bank * kRad) * std::cos(p)).epsilon(0.001));
+            // Its height is drawn at the model's height scale, as the sprite's gun is.
+            CHECK(tracer_lift_px(round) == doctest::Approx(oz * kModelHeightPxPerU));
+            // The rounds still fly along the nose.
+            const float speed =
+                std::sqrt(round.vx * round.vx + round.vy * round.vy + round.vz * round.vz);
+            CHECK(round.vx / speed == doctest::Approx(nx).epsilon(0.001));
+            CHECK(round.vy / speed == doctest::Approx(ny).epsilon(0.001));
+            CHECK(round.vz / speed == doctest::Approx(nz).epsilon(0.001));
+        }
+    }
+    // Level, heading north: straight out either side, at the plane's own height, as before.
+    World w = one_plane(r);
+    fire_weapons(w, 0, fire(true), r);
+    REQUIRE(w.rounds.size() == 2u);
+    CHECK(w.rounds[0].x == doctest::Approx(1440.0f - 5.0f));
+    CHECK(w.rounds[1].x == doctest::Approx(1440.0f + 5.0f));
+    CHECK(w.rounds[0].z == 100.0f);
+    CHECK(w.rounds[1].z == 100.0f);
+    for (const Round& round : w.rounds) {
+        CHECK(round.lift_u == 0.0f);
+        CHECK(round.drawn_dx_u == 0.0f);
+        CHECK(round.drawn_dy_u == 0.0f);
+    }
+    // Banked 90° right: the rounds keep their spacing and height exactly as level; the tracers are
+    // drawn from the guns the sprite shows, the right one straight below the centre line and
+    // the left one above.
+    World banked = one_plane(r);
+    banked.bodies[0].bank_deg = 90.0f;
+    fire_weapons(banked, 0, fire(true), r);
+    REQUIRE(banked.rounds.size() == 2u);
+    for (std::size_t g = 0; g < 2; ++g) {
+        CHECK(banked.rounds[g].x == w.rounds[g].x);
+        CHECK(banked.rounds[g].y == w.rounds[g].y);
+        CHECK(banked.rounds[g].z == w.rounds[g].z);
+        CHECK(banked.rounds[g].x + banked.rounds[g].drawn_dx_u ==
+              doctest::Approx(1440.0f).epsilon(0.0001));
+    }
+    CHECK(banked.rounds[0].lift_u == doctest::Approx(5.0f));
+    CHECK(banked.rounds[1].lift_u == doctest::Approx(-5.0f));
+}
+
+TEST_CASE("Banked, a wing gun's rounds start and hit exactly as level, even low down (#304)") {
+    // 4 u up (200 ft) and banked 60°, the low wing's gun is drawn 4.3 u below the centre line:
+    // under the ground, were its round started there. It flies at the plane's height instead.
+    Rules r = fifty_rules();
+    r.height_rule = HeightRule::Strict;
+    r.planes[0].guns[0].side_u = -5.0f;
+    r.planes[0].guns[1].side_u = 5.0f;
+    World w = one_plane(r, 4.0f);
+    w.bodies[0].bank_deg = 60.0f;
+    fire_weapons(w, 0, fire(true), r);
+    REQUIRE(w.rounds.size() == 2u);
+    for (const Round& round : w.rounds) {
+        CHECK(round.z == 4.0f);
+    }
+    CHECK(w.rounds[1].lift_u < -4.0f);
+    // A drone dead ahead at the plane's height: guns 5 u out hit it, guns 9 u out pass either
+    // side of it (its hit radius is 8 u), banked as level. The spread never changes with the
+    // bank, though the banked sprite shows the guns closer in.
+    for (const auto& [side, hits] : {std::pair{5.0f, 2}, std::pair{9.0f, 0}}) {
+        Rules spread = r;
+        spread.planes[0].guns[0].side_u = -side;
+        spread.planes[0].guns[1].side_u = side;
+        for (const float bank : {0.0f, 30.0f, 60.0f, 90.0f}) {
+            World shoot = one_plane(spread);
+            shoot.bodies[0].bank_deg = bank;
+            shoot.targets.push_back(drone_at(1440.0f, 2150.0f, 100.0f));
+            fire_weapons(shoot, 0, fire(true), spread);
+            for (int i = 0; i < 50; ++i) {
+                move_projectiles(shoot, spread);
+            }
+            CAPTURE(side);
+            CAPTURE(bank);
+            CHECK(shoot.targets[0].hits == hits);
+        }
+    }
+}
+
+TEST_CASE("A banked gun's tracer keeps the barrels' spacing its whole flight (#304)") {
+    Rules r = fifty_rules();
+    r.height_rule = HeightRule::Forgiving;
+    r.planes[0].guns[0].side_u = -5.0f;
+    r.planes[0].guns[1].side_u = 5.0f;
+    World w = one_plane(r);
+    w.bodies[0].bank_deg = 60.0f;
+    fire_weapons(w, 0, fire(true), r);
+    REQUIRE(w.rounds.size() == 2u);
+    const Round left = w.rounds[0];
+    const Round right = w.rounds[1];
+    REQUIRE(right.lift_u < -4.0f);     // the low wing's gun, drawn below the centre line
+    REQUIRE(right.drawn_dx_u < -2.0f); // and seen closer in, across the ground
+    // Owner, 2026-12-09: "Keep the barrels' spacing". Every frame of its flight, each streak is
+    // offset from its round exactly as its barrel was, so the streaks stay as far apart as the
+    // barrels look; the rounds themselves fly on unchanged.
+    for (int i = 0; i < 30; ++i) {
+        move_projectiles(w, r);
+        REQUIRE(w.rounds.size() == 2u);
+        for (const auto& [now, then] :
+             {std::pair{w.rounds[0], left}, std::pair{w.rounds[1], right}}) {
+            CHECK(now.drawn_dx_u == then.drawn_dx_u);
+            CHECK(now.drawn_dy_u == then.drawn_dy_u);
+            CHECK(now.lift_u == then.lift_u);
+            CHECK(now.z == then.z);
+        }
     }
 }
 
@@ -703,4 +865,96 @@ TEST_CASE("A 57 mm fires every round as a tracer, at its own damage") {
     // Three rounds left the gun in 3 s, so rounds after the first (always a tracer) were tracers
     // too.
     CHECK(w.bodies[0].loadout.guns[0].rounds <= 22);
+}
+
+TEST_CASE("A falling bomb is drawn between ticks, as the planes are (#324)") {
+    const Rules r;
+    World w;
+    Bomb m;
+    m.x = 1000.0f;
+    m.y = 2000.0f;
+    m.z = 500.0f; // 25,000 ft
+    m.vx = 200.0f;
+    m.vy = -60.0f;
+    m.vz = -30.0f;
+    w.bombs.push_back(m);
+    move_projectiles(w, r);
+    REQUIRE(w.bombs.size() == 1u);
+    const Bomb& now = w.bombs[0];
+    REQUIRE(now.x > m.x); // it moved
+
+    // At the tick itself it's where the simulation has it...
+    CHECK(bomb_between(now, 1.0f) == now);
+    // ...a tick back, where it was...
+    const Bomb before = bomb_between(now, 0.0f);
+    CHECK(before.x == doctest::Approx(m.x));
+    CHECK(before.y == doctest::Approx(m.y));
+    CHECK(before.z == doctest::Approx(m.z));
+    // ...and halfway, halfway along its fall, still heading the same way and as heavy.
+    const Bomb half = bomb_between(now, 0.5f);
+    CHECK(half.x == doctest::Approx((m.x + now.x) * 0.5f));
+    CHECK(half.y == doctest::Approx((m.y + now.y) * 0.5f));
+    CHECK(half.z == doctest::Approx((m.z + now.z) * 0.5f));
+    CHECK(half.vx == now.vx);
+    CHECK(half.vz == now.vz);
+    CHECK(half.radius_u == now.radius_u);
+    CHECK(half.owner == now.owner);
+    // Out of range is the nearest end.
+    CHECK(bomb_between(now, 2.0f) == now);
+    CHECK(bomb_between(now, -1.0f).x == doctest::Approx(m.x));
+}
+
+TEST_CASE("A round in flight is drawn between ticks, as the planes are (#324)") {
+    const Rules r;
+    World w;
+    Round m;
+    m.x = 1000.0f;
+    m.y = 2000.0f;
+    m.z = 300.0f;
+    m.vx = 120.0f; // east, south and climbing: every axis moves
+    m.vy = -300.0f;
+    m.vz = 45.0f;
+    m.life_s = 1.0f;
+    m.tracer = true;
+    m.damage = 2.5f;
+    w.rounds.push_back(m);
+    move_projectiles(w, r);
+    REQUIRE(w.rounds.size() == 1u);
+    const Round& now = w.rounds[0];
+    REQUIRE(now.x > m.x); // it moved
+
+    // At the tick itself it's where the simulation has it...
+    CHECK(round_between(now, 1.0f) == now);
+    // ...a tick back, where it was...
+    const Round before = round_between(now, 0.0f);
+    CHECK(before.x == doctest::Approx(m.x));
+    CHECK(before.y == doctest::Approx(m.y));
+    CHECK(before.z == doctest::Approx(m.z));
+    // ...and halfway, halfway along, the same round.
+    const Round half = round_between(now, 0.5f);
+    CHECK(half.x == doctest::Approx((m.x + now.x) * 0.5f));
+    CHECK(half.y == doctest::Approx((m.y + now.y) * 0.5f));
+    CHECK(half.z == doctest::Approx((m.z + now.z) * 0.5f));
+    CHECK(half.vx == now.vx);
+    CHECK(half.vz == now.vz);
+    CHECK(half.tracer == now.tracer);
+    CHECK(half.life_s == now.life_s);
+    CHECK(half.damage == now.damage);
+    CHECK(half.owner == now.owner);
+    // Out of range is the nearest end.
+    CHECK(round_between(now, 2.0f) == now);
+    CHECK(round_between(now, -1.0f).z == doctest::Approx(m.z));
+}
+
+TEST_CASE("A new tracer is never drawn behind where it was fired from (#324)") {
+    const Rules r = fifty_rules();
+    World w = one_plane(r);   // level, heading north
+    run(w, fire(true), 1, r); // fired and moved in the one tick, as every round is
+    REQUIRE(w.rounds.size() == 2u);
+    const Round& now = w.rounds[0];
+    const Body& b = w.bodies[0];
+    // A tick back it's at the muzzle it left this tick (9 u ahead of the plane), not behind it.
+    const Round before = round_between(now, 0.0f);
+    CHECK(std::abs(before.y - (b.y + r.weapon.muzzle_u)) < 0.01f);
+    CHECK(before.y < now.y);
 }

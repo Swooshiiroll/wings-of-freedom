@@ -17,7 +17,7 @@ owner wants a pad to do everything the keyboard does, with a layout of their own
 ## Scope
 
 - **In:** pads in flight and in every menu; prompts that show the pad's buttons; a Controller page
-  in Options (which pad is yours, its options, its bindings, a picture of the pad); a pad keyboard
+  in Options (which pad is yours, its options, its bindings, each button's job); a pad keyboard
   for naming; rumble; the launcher's pad support.
 - **Also in, for the keyboard too:** the split between guns and cannons, and four more new actions
   (closest target, aim forgiveness, auto-targeting, the targeting aid), each with a rebindable key.
@@ -124,16 +124,33 @@ the Controls page (keys) and the Controller page (pad).
 ### The sticks
 
 - **Part-way works:** the flight model already takes part-way input, so half stick gives half the
-  bank and half the pitch rate. The right stick's throttle is a rate: half stick moves the throttle
-  half as fast as Shift or Ctrl, and it stays where you leave it.
+  bank. **The nose follows the stick** (owner, 2026-12-10): where the left stick is held forward or
+  back is the nose's angle, full stick the plane's pitch limit (40 degrees), and the nose gets there
+  at the plane's pitch rate, as the bank follows the stick; held still, the nose stays. A held
+  pitch key that's stronger than the stick moves the nose at its rate, as ever. The right stick's
+  throttle is a rate: half stick moves the throttle half as fast as Shift or Ctrl, and it stays
+  where you leave it.
 - **Letting go:** the left stick inside its dead zone counts as let go, so auto-leveling eases the
   nose back as when the pitch keys are released (`flight.md`).
+- **Joystick Relative** (#325, owner, 2026-12-11): the pad's own auto-leveling, auto-level plus
+  glide.
+  - **Flying:** a centred stick brings the nose level, or to the glide angle when you're slow or
+    the engine has stopped. It flies exactly as On does, and the glide is always on.
+  - **When it's offered:** only while your pad is connected; on the keyboard there's no such
+    choice. Options > Auto-leveling then has five choices, the row reading `Joystick Rel.` (the
+    full name runs into the label) with the hint "Follows the stick, levels when centred".
+  - **When it's set:** each time your pad connects, at start too, auto-leveling switches to it.
+    Another mode picked with the pad lasts until the pad disconnects or connects again.
+    Disconnecting brings back your keyboard choice, even if a key was tapped in between.
+  - **Saved:** only the keyboard choice is saved (`auto_level`). Joystick Relative, and a choice
+    made with the pad, never are.
+  - **The stick sets the nose's angle in every mode;** the modes differ only when it's centred.
 - **Options** (the Controller page):
 
 | Option | Choices (default first) |
 |---|---|
 | Invert dive/climb | Off (stick forward dives, like Up), On |
-| Dead zone | Medium, Small, Large (15%, 8%, 25% of the stick's travel) |
+| Dead zone | Small, None, Medium, Large (15%, 8%, 25%, 35% of the stick's travel; None is just enough to catch drift, owner, 2026-12-11) |
 | Stick response | Curved (gentler near the middle for fine aim, full stick the same), Straight (half stick = half) |
 
 - **Curved** is `0.4 x + 0.6 x³`, worked out after the dead zone.
@@ -212,10 +229,18 @@ end menus.
 - **Repeat while held** (owner): a direction steps once, then after 0.4 s every 0.1 s, on the
   stick, the D-pad and the keyboard's arrows (and W/A/S/D where they move). The game times it,
   not the system's key repeat. Enter and A never repeat.
-- **The stick in menus** counts as a direction past half its travel.
+- **The stick in menus** counts as a direction past half its travel, along its stronger axis
+  only, so a push a little off straight doesn't step sideways too.
 - **Where Esc does nothing,** B does nothing either: the title, the base panel, the end menu.
 - **The plane screen's triggers and bumpers** work from anywhere on the screen, not just on the
-  tabs.
+  tabs, as Left and Right on that tab would (the cursor goes to it). **The Hangar** (#310) takes
+  the triggers for its nations the same way (owner, 2026-12-10).
+- **A menu that comes up** (Start, landing at base, the run's end) takes nothing already held on
+  the pad until it's let go: a stick pushed in flight doesn't run down the pause menu.
+- **A binding waiting for a key** (the Controls page) takes only B (cancel) and X (clear) from the
+  pad.
+- **Naming a save slot** before the pad keyboard (phase 3): A takes the offered name ("Campaign 1");
+  typing another needs the keyboard.
 - **The mouse pointer** hides when the pad or keyboard is used, and comes back when the mouse
   moves.
 
@@ -259,11 +284,14 @@ Controls page stays keys only (owner: "Separate Controller page").
 - **Rows, top to bottom:**
   1. **Pad:** which is yours (Which pad is yours, above). With none connected: `NO PAD CONNECTED`.
   2. **Invert dive/climb**, **Dead zone**, **Stick response** (The sticks, above).
-  3. **Rumble** (below).
+  3. **Rumble** (below): the row arrives with the rumble itself (phase 4; owner, 2026-12-10).
   4. **The flying actions**, each with its pad button.
-- **Binding:** A on an action waits for a pad button, and the button pressed is bound.
-- **The picture** (owner, 2026-12-09): a drawing of your pad's family, Xbox-style or PlayStation,
-  with each button's job on it. It follows the bindings.
+- **Binding:** A on an action waits for a pad button, and the button pressed is bound. Any button
+  but Start can be bound, A, B and X included; Start (or Esc) cancels the wait, and Delete clears.
+- **Each button's job:** listed beside the rows, in two columns, each button by its icon. It follows
+  the bindings.
+- **No picture of the pad for now** (owner, 2026-12-10). Drawings of each pad, the Steam pads and
+  the Deck included, were made and then set aside, to come back to later.
 - **Rules:**
   - **One button per action** (the keys have two). A button already used is moved, as with keys.
   - **The tap/hold pairs** (next and closest target; auto-targeting and the aid) are one row each,
@@ -272,7 +300,8 @@ Controls page stays keys only (owner: "Separate Controller page").
     - Start (pause) can't be rebound; it cancels a binding that's waiting.
     - The menu buttons (A, B, X, the D-pad and the tabs' triggers and bumpers) keep their menu
       jobs whatever flight actions they are given.
-- **A picture first:** the page and the pad drawings are approved before they're built.
+- **A picture first:** the page is approved before it's built (approved with the prompt buttons,
+  2026-12-10).
 
 ## Rumble
 
@@ -327,6 +356,8 @@ are `launcher.md`'s Controls table, with the game's prompts and rules:
   - the new actions' keys (Cannons `A`; Closest target as T's hold; aim forgiveness `G`;
     auto-targeting and the aid `H`)
 - **Old settings:** a new action whose default key is already in use starts unbound, as today.
+  A saved `pad_dead_zone` word keeps its name at the new sizes (owner, 2026-12-11): a file saved
+  by pre.95 to pre.99 says `medium`, the old 15% default, which now reads as Medium 25%.
   No key scheme reset is needed: A, G and H are free by default.
 - **No change** to save slots, `progress`, the tuning format (until rumble's numbers, phase 4) or
   the save format.
@@ -352,20 +383,21 @@ Each phase is its own pull request and test build:
    - the extinguisher and SOS holds;
    - pause when unplugged.
    Menus are still keyboard and mouse in this phase, apart from Start for pause.
-2. **Menus and prompts:**
-   - every screen by pad, with repeat;
-   - pad prompts in the pad's colours;
-   - the Controller page (pad choice, options, bindings, the picture);
-   - the "use this pad?" offer;
-   - the secret code;
-   - the hidden mouse pointer.
+2. **Menus and prompts,** in two pull requests (owner, 2026-12-10: menus by pad first):
+   - **2a, #320:** every screen by pad, with repeat; the hidden mouse pointer. Hint lines still
+     name keys.
+   - **2b,** after its pictures are approved:
+     - pad prompts in the pad's colours;
+     - the Controller page (pad choice, options, bindings, each button's job);
+     - the "use this pad?" offer;
+     - the secret code.
    **Alongside it, its own pull request:** the launcher's pad support (`launcher-v1.0.4`).
 3. **The pad keyboard** for naming.
 4. **Rumble.**
 
 **Pictures before building:**
 - the prompt buttons and the hold fill (phase 1 or 2);
-- the Controller page and the pad drawings (phase 2);
+- the Controller page (phase 2);
 - the pad keyboard (phase 3).
 
 ## Acceptance
@@ -391,5 +423,5 @@ Each phase is its own pull request and test build:
 ## Open questions
 
 1. **The Deck's prompts** (phase 2): the Xbox-style buttons in their colours, or the Deck's own
-   look (white letters on dark grey)? Does the Deck get its own drawing on the Controller page?
+   look (white letters on dark grey)?
 2. **The scoreboard key** (with multiplayer): Tab? Held to show, or pressed to toggle?

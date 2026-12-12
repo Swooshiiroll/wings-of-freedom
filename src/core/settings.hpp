@@ -9,6 +9,7 @@
 #include "core/cockpit_damage.hpp"
 #include "core/dashboard.hpp"
 #include "core/input.hpp"
+#include "core/pad_button.hpp"
 #include "core/range_setup.hpp"
 #include "core/targeting.hpp"
 #include "core/units.hpp"
@@ -27,19 +28,22 @@ enum class Action : std::uint8_t {
     Climb,
     ThrottleUp,
     ThrottleDown,
-    Guns,
+    Guns,    // the machine guns (all the guns of a plane with one kind)
+    Cannons, // 20 mm and up
     Heavy,
     SwitchHeavy,
-    NextWave,   // call the next wave, once it can be
-    NextTarget, // move the targeting gauge's lock on
-    Extinguish, // the fire extinguisher (design/damage.md)
-    ZoomIn,     // the play area closer
+    NextWave,       // call the next wave, once it can be
+    NextTarget,     // move the targeting gauge's lock on; held, the closest
+    AimForgiveness, // cycle your gun aim
+    AutoTargeting,  // cycle auto-targeting; held, the targeting aid on or off
+    Extinguish,     // the fire extinguisher (design/damage.md)
+    ZoomIn,         // the play area closer
     ZoomOut,
     Sos,        // open a closed runway and call the escort (design/base.md)
     TightTurn,  // held with a turn: turn tighter
     RadarRange, // the jet's radar: its next range (design/jet_panel.md)
 };
-inline constexpr std::size_t kActions = 17;
+inline constexpr std::size_t kActions = 20;
 [[nodiscard]] const char* action_name(Action a) noexcept; // "Turn left"
 
 inline constexpr int kNoKey = 0;
@@ -63,7 +67,7 @@ inline constexpr int kKeySlots = 2;
 
 // Left/Right turn, Up dive, Down climb, Shift/Ctrl throttle (left and right), Z guns, X heavy,
 // C switch heavy, F extinguisher, N next wave, T next target, = and - (and the keypad's + and -)
-// zoom, V the radar's range.
+// zoom, V the radar's range, A cannons, G aim forgiveness, H auto-targeting.
 [[nodiscard]] KeyBindings default_keys() noexcept;
 
 // Esc and F1-F12 belong to the menus and developer tools.
@@ -75,16 +79,53 @@ bool bind_key(KeyBindings& keys, Action a, int slot, int key) noexcept;
 void clear_key(KeyBindings& keys, Action a, int slot) noexcept;
 
 [[nodiscard]] const char*
-auto_level_name(AutoLevel level) noexcept; // "on", "assisted", "assist_glide", "off"
-bool parse_auto_level(std::string_view text, AutoLevel& out) noexcept;
+auto_level_name(AutoLevel level) noexcept; // "on", "assisted", "assist_glide", "off" (and
+                                           // "joystick", never saved)
+bool parse_auto_level(std::string_view text, AutoLevel& out) noexcept; // a saved one only
+struct Settings;
+// The auto-leveling in use (#325): with your pad connected, the pad's (`pad_level`: Joystick
+// Relative from each connect), else the keyboard's (`auto_level`, the one saved).
+[[nodiscard]] AutoLevel auto_level_in_use(const Settings& s, bool pad) noexcept;
+// Your pad connected (at start too): auto-leveling turns to Joystick Relative (#325).
+void pad_connected(Settings& s) noexcept;
 [[nodiscard]] const char* units_name(Units u) noexcept; // "nation", "imperial", "metric"
 [[nodiscard]] const char* auto_targeting_name(AutoTargeting a) noexcept; // "off", "slight", "hard"
 bool parse_auto_targeting(std::string_view text, AutoTargeting& out) noexcept;
 [[nodiscard]] const char* cockpit_mode_name(CockpitMode m) noexcept; // "full", "looks", "off"
 bool parse_cockpit_mode(std::string_view text, CockpitMode& out) noexcept;
 
+// A pad's buttons for the actions, a PadButton each, -1 for none. The sticks keep their jobs.
+using PadBindings = std::array<std::int8_t, kActions>;
+[[nodiscard]] PadBindings default_pad_buttons() noexcept;
+// Whether an action takes a pad button (the stick actions don't).
+[[nodiscard]] bool pad_bindable(Action a) noexcept;
+
+// A pad's options (design/controller.md), set on the Controller page.
+// Dead zones (owner, 2026-12-11): None is a small one, just enough to catch drift.
+enum class DeadZone : std::uint8_t { None, Small, Medium, Large };
+inline constexpr int kDeadZones = 4;
+enum class StickResponse : std::uint8_t { Curved, Straight };
+
+struct PadSettings {
+    bool invert = false; // forward climbs
+    DeadZone dead_zone = DeadZone::Small;
+    StickResponse response = StickResponse::Curved;
+    std::string name; // which pad is yours; empty: the first one connected
+    PadBindings buttons = default_pad_buttons();
+
+    friend bool operator==(const PadSettings&, const PadSettings&) = default;
+};
+
+// Binds the button to the action, taking it from wherever else it was (one button an action).
+// False for an action or a button that can't be bound (Start pauses, whatever else).
+bool bind_pad(PadSettings& pad, Action a, PadButton b) noexcept;
+void clear_pad(PadSettings& pad, Action a) noexcept;
+
 struct Settings {
-    AutoLevel auto_level = AutoLevel::On;
+    AutoLevel auto_level = AutoLevel::On; // the keyboard's choice, the one saved
+    // With your pad connected, the auto-leveling in use (#325): Joystick Relative from each
+    // connect, or what was picked since on Options. Never saved.
+    AutoLevel pad_level = AutoLevel::Joystick;
     HeightRule your_aim = HeightRule::Forgiving;
     HeightRule enemy_aim = HeightRule::Forgiving;
     bool collisions = true; // whether planes can collide with yours in mid-air
@@ -101,8 +142,9 @@ struct Settings {
     bool vsync = true;
     bool needle_wag = true; // the dashboard's needles wag (design/dashboard.md)
     KeyBindings keys = default_keys();
+    PadSettings pad;
 
-    friend constexpr bool operator==(const Settings&, const Settings&) = default;
+    friend bool operator==(const Settings&, const Settings&) = default;
 };
 
 // The auto-targeting that flies: your choice, or Off while the targeting gauge is off.

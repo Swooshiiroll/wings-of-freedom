@@ -31,6 +31,21 @@ struct Vec {
     return {std::sin(h) * std::cos(p), std::cos(h) * std::cos(p), std::sin(p)};
 }
 
+// Out along the right wing as the plane is pitched and banked (right wing down is positive): where
+// the sprite draws a fixed gun, so its tracer starts there (#304).
+[[nodiscard]] Vec right_wing_of(const Body& b) noexcept {
+    const float h = b.heading_deg * kDegToRad;
+    const float p = b.pitch_deg * kDegToRad;
+    const float bank = b.bank_deg * kDegToRad;
+    // Unbanked, the wings lie level at right angles to the heading, and the plane's up leans back
+    // with the pitch. Banking turns the wings about the nose, from the one toward the other.
+    const Vec level{std::cos(h), -std::sin(h), 0.0f};
+    const Vec up{-std::sin(h) * std::sin(p), -std::cos(h) * std::sin(p), std::cos(p)};
+    const float c = std::cos(bank);
+    const float s = std::sin(bank);
+    return {level.x * c - up.x * s, level.y * c - up.y * s, level.z * c - up.z * s};
+}
+
 [[nodiscard]] int ticks_of(float seconds) noexcept {
     return std::max(1,
                     static_cast<int>(std::lround(seconds * static_cast<float>(kTicksPerSecond))));
@@ -254,6 +269,28 @@ bool fall(Bomb& m, float gravity, float& gx, float& gy) noexcept {
 
 } // namespace
 
+float tracer_lift_px(const Round& r) noexcept {
+    return r.lift_u * kModelHeightPxPerU;
+}
+
+Bomb bomb_between(const Bomb& m, float alpha) noexcept {
+    const float back = (1.0f - std::clamp(alpha, 0.0f, 1.0f)) * kTickSeconds;
+    Bomb at = m;
+    at.x -= m.vx * back;
+    at.y -= m.vy * back;
+    at.z -= m.vz * back;
+    return at;
+}
+
+Round round_between(const Round& r, float alpha) noexcept {
+    const float back = (1.0f - std::clamp(alpha, 0.0f, 1.0f)) * kTickSeconds;
+    Round at = r;
+    at.x -= r.vx * back;
+    at.y -= r.vy * back;
+    at.z -= r.vz * back;
+    return at;
+}
+
 GroundSpot bomb_impact(const Body& b, const WeaponParams& p, const FlightParams& flight) noexcept {
     Bomb m = release(b, p, flight.height_share, -1);
     GroundSpot spot{m.x, m.y};
@@ -274,8 +311,21 @@ void fire_weapons(World& w, std::size_t body, const InputCommand& cmd, const Rul
         l.heavy = Heavy::Bombs; // the only heavy weapon so far: nothing else to switch to
     }
 
-    // Guns: each of the pilot's fixed guns fires at its own real rate while F is held.
+    // Guns: each of the pilot's fixed guns fires at its own real rate while its button is held.
+    // A plane with machine guns and cannons fires each kind from its own; one with a single kind
+    // fires from either.
+    const auto is_cannon = [](Calibre c) { return c != Calibre::Rifle && c != Calibre::Heavy; };
+    bool has_mg = false;
+    bool has_cannon = false;
+    for (int g = 0; g < std::min(plane.gun_count, kGunSlots); ++g) {
+        const GunSpec& spec = plane.guns[static_cast<std::size_t>(g)];
+        if (spec.mount == Mount::Fixed) {
+            (is_cannon(spec.calibre) ? has_cannon : has_mg) = true;
+        }
+    }
+    const bool split = has_mg && has_cannon;
     const Vec nose = nose_of(b);
+    const Vec wing = right_wing_of(b);
     const float h = b.heading_deg * kDegToRad;
     for (int g = 0; g < std::min(plane.gun_count, kGunSlots); ++g) {
         const GunSpec& spec = plane.guns[static_cast<std::size_t>(g)];
@@ -286,7 +336,10 @@ void fire_weapons(World& w, std::size_t body, const InputCommand& cmd, const Rul
         // The time between shots carries over from tick to tick, so the gun keeps its exact rate;
         // while it isn't firing, it can't save shots up.
         gun.wait_s -= kTickSeconds;
-        if (!cmd.guns || gun.rounds <= 0) {
+        const bool pulled = !split                    ? cmd.guns || cmd.cannons
+                            : is_cannon(spec.calibre) ? cmd.cannons
+                                                      : cmd.guns;
+        if (!pulled || gun.rounds <= 0) {
             gun.wait_s = std::max(0.0f, gun.wait_s);
             continue;
         }
@@ -297,9 +350,16 @@ void fire_weapons(World& w, std::size_t body, const InputCommand& cmd, const Rul
         while (gun.wait_s <= 0.0f && gun.rounds > 0) {
             Round r;
             const float out = p.muzzle_u + ahead;
+            // The gun's own spacing out along the wing never changes as the plane banks: only the
+            // way it's seen does (owner, 2026-12-09). So the round starts as level, side_u across
+            // at the plane's height, and hits as it always did; its tracer is drawn from the gun
+            // where the banked sprite shows it (drawn_dx_u, drawn_dy_u, lift_u), all its flight.
             r.x = b.x + nose.x * out + std::cos(h) * spec.side_u;
             r.y = b.y + nose.y * out - std::sin(h) * spec.side_u;
             r.z = b.z + nose.z * out;
+            r.drawn_dx_u = (wing.x - std::cos(h)) * spec.side_u;
+            r.drawn_dy_u = (wing.y + std::sin(h)) * spec.side_u;
+            r.lift_u = wing.z * spec.side_u;
             r.vx = nose.x * speed;
             r.vy = nose.y * speed;
             r.vz = nose.z * speed;

@@ -172,3 +172,49 @@ TEST_CASE("V steps the radar's range, unless an older file already gave V to som
     CHECK(keys_of(old, Action::Guns) == KeyPair{25, 0});
     CHECK(keys_of(old, Action::RadarRange) == KeyPair{0, 0});
 }
+
+TEST_CASE("The pad's name and buttons are saved, and one the file gives away isn't kept twice") {
+    Settings s;
+    s.pad.name = "DualSense Wireless Controller";
+    CHECK(bind_pad(s.pad, Action::Cannons, PadButton::Y));
+    Settings back;
+    std::string errors;
+    CHECK(from_settings(to_settings(s), back, errors));
+    CHECK(back.pad == s.pad);
+
+    Settings partial;
+    CHECK(from_settings("pad.guns = x\n", partial, errors));
+    CHECK(partial.pad.buttons[static_cast<std::size_t>(Action::Guns)] ==
+          static_cast<std::int8_t>(PadButton::X));
+    CHECK(partial.pad.buttons[static_cast<std::size_t>(Action::Heavy)] == -1);
+    CHECK_FALSE(from_settings("pad.guns = start\n", partial, errors));
+}
+
+TEST_CASE("Only the keyboard's auto-leveling is saved; Joystick Relative never is (#325)") {
+    Settings s;
+    s.auto_level = AutoLevel::Assisted;
+    s.pad_level = AutoLevel::Off;
+    const std::string text = to_settings(s);
+    CHECK(text.find("auto_level = assisted\n") != std::string::npos);
+    CHECK(text.find("joystick") == std::string::npos);
+    Settings read;
+    std::string errors;
+    CHECK(from_settings(text, read, errors));
+    CHECK(read.auto_level == AutoLevel::Assisted);
+    CHECK(read.pad_level == AutoLevel::Joystick); // each start (and connect) begins there
+    // A hand-written "joystick" isn't a keyboard choice.
+    AutoLevel out = AutoLevel::On;
+    CHECK_FALSE(parse_auto_level("joystick", out));
+    CHECK(out == AutoLevel::On);
+}
+
+TEST_CASE(
+    "Your pad connecting turns auto-leveling to Joystick Relative; unplugged, the keys' (#325)") {
+    Settings s;
+    s.auto_level = AutoLevel::Assisted;
+    s.pad_level = AutoLevel::Off; // picked with the pad last time
+    pad_connected(s);
+    CHECK(auto_level_in_use(s, true) == AutoLevel::Joystick);
+    CHECK(auto_level_in_use(s, false) == AutoLevel::Assisted); // unplugged: the keyboard's again
+    CHECK(s.auto_level == AutoLevel::Assisted);
+}

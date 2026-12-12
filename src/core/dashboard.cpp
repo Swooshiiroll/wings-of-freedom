@@ -176,6 +176,9 @@ std::vector<Caution> cautions_of(const PanelState& s) {
 }
 
 Message panel_message(const MessageInput& in) {
+    if (!in.hold_name.empty()) {
+        return {in.hold_name, Tone::Warning, std::clamp(in.hold_share, 0.0f, 1.0f)};
+    }
     if (in.edge_countdown_s >= 0.0f) {
         return {"RETURN TO THE BATTLE AREA " +
                     std::to_string(static_cast<int>(std::ceil(in.edge_countdown_s))),
@@ -191,7 +194,7 @@ Message panel_message(const MessageInput& in) {
     }
     if (in.fire) {
         return {in.bottles > 0 && !in.extinguish_key.empty()
-                    ? "ENGINE FIRE! " + in.extinguish_key + ": EXTINGUISHER (" +
+                    ? "ENGINE FIRE! HOLD " + in.extinguish_key + ": EXTINGUISHER (" +
                           std::to_string(in.bottles) + ")"
                     : std::string("ENGINE FIRE! DIVE FAST TO PUT IT OUT"),
                 Tone::Warning};
@@ -204,7 +207,7 @@ Message panel_message(const MessageInput& in) {
         const auto two = [](int v) { return (v < 10 ? "0" : "") + std::to_string(v); };
         std::string text = "RUNWAY CLOSED - " + two(s / 60) + ":" + two(s % 60);
         if (!in.sos_key.empty()) {
-            text += "   " + in.sos_key + ": SOS";
+            text += "   HOLD " + in.sos_key + ": SOS";
         }
         return {text, Tone::Warning};
     }
@@ -215,7 +218,7 @@ Message panel_message(const MessageInput& in) {
         return {"EDGE OF THE BATTLE AREA", Tone::Notice};
     }
     if (in.notice_s > 0.0f && !in.notice.empty()) {
-        return {in.notice, Tone::Notice};
+        return {in.notice, in.notice_warns ? Tone::Warning : Tone::Notice};
     }
     if (!in.offer.empty()) {
         return {in.offer, Tone::Notice};

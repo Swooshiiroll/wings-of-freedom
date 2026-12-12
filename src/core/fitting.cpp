@@ -237,11 +237,15 @@ void fitting_move(Fitting& f, int by, const Outfit& fitted) noexcept {
     }
 }
 
-void fitting_side(Fitting& f, int dir) noexcept {
+FitAction fitting_side(Fitting& f, int dir) noexcept {
     f.confirm = false;
+    if (dir < 0 && !f.in_fits && f.left_closes) { // on the parts or BACK (#298)
+        return FitAction::Back;
+    }
     if (!fitting_on_back(f)) {
         f.in_fits = dir > 0;
     }
+    return FitAction::None;
 }
 
 void fitting_point(Fitting& f, bool in_fits, int index, const Outfit& fitted) noexcept {
@@ -303,7 +307,7 @@ FitAction fitting_select(Fitting& f, NationProgress& n, const Prices& prices,
     return FitAction::None;
 }
 
-FitAction fitting_select_training(Fitting& f, Outfit& fitted) {
+FitAction fitting_select_training(Fitting& f, Outfit& fitted, const PlaneProgress* bought) {
     if (fitting_on_back(f)) {
         return FitAction::Back;
     }
@@ -313,8 +317,8 @@ FitAction fitting_select_training(Fitting& f, Outfit& fitted) {
     }
     const FitPart part = fitting_part(f);
     const int step = fitting_step(f);
-    if (fitted.at(part) == step) {
-        return FitAction::None;
+    if (fitted.at(part) == step || (bought != nullptr && !owns_fit(*bought, part, step))) {
+        return FitAction::None; // on already, or not bought in this save (#310)
     }
     fitted.set(part, step);
     return FitAction::Changed;

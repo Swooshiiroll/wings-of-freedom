@@ -2,6 +2,9 @@
 
 #include <SDL3/SDL.h>
 
+#include <string>
+#include <vector>
+
 #include "core/body.hpp"
 #include "core/fitting.hpp"
 #include "core/hangar.hpp"
@@ -55,6 +58,8 @@ struct Summary {
     int guns = 0;            // flak guns destroyed
     bool stood_down = false; // ended at base
     std::string reason;      // how the plane was lost, as the message strip says it
+    // The paint looks unlocked this run (#290), as the message strip said them.
+    std::vector<std::string> unlocks{};
 };
 
 // Centred across the view, ending just above `bottom`: the end menu is under it (#234).

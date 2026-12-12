@@ -1,6 +1,7 @@
 #include "core/fit_data.hpp"
 
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <span>
 #include <string>
@@ -258,4 +259,29 @@ TEST_CASE("An outfit reads and writes as part=step words, kept inside the ladder
     CHECK_FALSE(parse_outfit("wings=1", PlaneId::P12E, back));
     CHECK_FALSE(parse_outfit("engine", PlaneId::P12E, back));
     CHECK(outfit_text(Outfit{}).empty());
+}
+
+TEST_CASE("The redone pre-war fighters' gun fits keep the cowl pair where the factory has it") {
+    // The cowl guns (or the P-26A's in the fuselage sides) moved to their real places with the
+    // redos (#183-#188, owner 2026-12-08); a gun fit that keeps the pair keeps them there. Wing
+    // guns (±4) and a centreline gun aren't the pair.
+    for (const PlaneId id : {PlaneId::P26A, PlaneId::P12E, PlaneId::P36A, PlaneId::He51B,
+                             PlaneId::Ar65E, PlaneId::Bf109B}) {
+        CAPTURE(static_cast<int>(id));
+        const float factory = std::abs(plane_type(id).guns[0].side_u);
+        int pairs = 0;
+        for (int s = 1; s < researched_steps(id, FitPart::Guns); ++s) {
+            const LadderStep* fit = find_step(id, FitPart::Guns, s);
+            REQUIRE(fit != nullptr);
+            CAPTURE(s);
+            for (const FitGun& g : fit_guns(*fit)) {
+                const float out = std::abs(g.side_u);
+                if (out > 0.0f && out < 2.0f) {
+                    CHECK(out == doctest::Approx(factory));
+                    ++pairs;
+                }
+            }
+        }
+        CHECK(pairs >= 2); // every one of them has a gun fit that keeps the pair
+    }
 }

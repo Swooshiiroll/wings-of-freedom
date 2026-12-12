@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <span>
+#include <utility>
 #include <vector>
 
 #include "core/ai.hpp"
@@ -119,7 +120,10 @@ struct World {
     WaveState waves;             // when enemies arrive, and the kill count
     FlakField flak;              // the enemy's guns on the ground
     BaseState base;              // the runway, the SOS and the escort (design/base.md)
-    Rng rng{0x5eedu};            // where hits land; seed it per run
+    // The pairs of planes (body indices, the lower first) that have collided and still overlap: a
+    // broken plane flies on, falling, so the same collision isn't counted again each tick (#239).
+    std::vector<std::pair<int, int>> touching;
+    Rng rng{0x5eedu}; // where hits land; seed it per run
     std::int64_t tick = 0;
 };
 
@@ -130,10 +134,23 @@ struct World {
 
 // Plane-to-plane collisions (design/flight.md, Collisions): two flying planes within twice the
 // collision radius across and the collision height of each other touch. The one with less total
-// HP is destroyed (ShotDown); the other takes damage equal to what it had left, spread evenly over
-// its parts. Equal totals destroy both. Practice drones don't collide. With player_collisions off,
+// HP breaks: it loses the part nearest the other plane (collision_part) and falls by that part's
+// rule (design/crash_sites.md, Mid-air collisions); the other takes damage equal to what it had
+// left, spread evenly over its parts. Equal totals break both. A pair collides once while it
+// overlaps (World::touching). Practice drones don't collide. With player_collisions off,
 // pairs with a player's plane in them pass through each other; enemies still collide.
 void collide(World& w, const Rules& rules);
+
+// The part of `b` nearest `other` (design/crash_sites.md, Mid-air collisions): the line from the
+// other plane's middle through this one's, run through its hit zones (core/hitbox.hpp); the first
+// zone it touches. A wing, an engine, the cockpit, the body (Fuselage) or the tail; a twin's nose,
+// with its engines out on the wings, is body. No random odds.
+[[nodiscard]] Part collision_part(const Body& b, const Body& other, const Rules& rules) noexcept;
+
+// Breaks a part outright, so the plane falls by its rule: a wing spins, the tail (and the body,
+// which breaks behind the wing) flips, the pilot is killed, an engine stops (and the glide rules
+// follow).
+void break_part(Body& b, Part p, const DamageParams& d) noexcept;
 
 // Developer tool (F5, F6): `count` hits of `damage` on a plane from `from`, placed as real ones
 // are: rounds at random points across it, or a blast's pieces for HitFrom::Burst.

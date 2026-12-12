@@ -9,6 +9,7 @@
 #include "core/body.hpp"
 #include "core/colour.hpp"
 #include "core/damage.hpp"
+#include "core/pad_family.hpp"
 #include "core/planes.hpp"
 #include "core/radar.hpp"
 #include "core/units.hpp"
@@ -21,7 +22,9 @@ namespace wof {
 
 // The panel's size in game pixels, across the bottom of the view.
 inline constexpr int kPanelW = 480;
-inline constexpr int kPanelH = 80;
+// Rows added under the art for a taller message strip (owner, 2026-12-10).
+inline constexpr int kStripExtra = 2;
+inline constexpr int kPanelH = 80 + kStripExtra;
 
 // Needle angles in degrees, 0 straight up, clockwise.
 [[nodiscard]] float airspeed_angle(float mph, UnitSystem units) noexcept; // 600 mph / 1,000 km/h
@@ -131,6 +134,7 @@ struct PanelState {
     int ammo_count = 0;
     int bombs = 0;
     int bombs_full = 0;
+    float bomb_lb = 0.0f;     // each bomb's weight: the weapons box names the row from it
     bool engine_fire = false; // the ENG light flashes
     bool stall = false;
     bool stall_warning = false; // close to it: the STALL lamp flashes
@@ -141,6 +145,8 @@ struct PanelState {
     bool own_blast = false;
     std::string message;
     Tone tone = Tone::Status;
+    float hold = -1.0f;                     // a button held: how full its bar is, 0..1 (-1: none)
+    PadFamily pad_family = PadFamily::Xbox; // whose buttons the strip draws
     // What's left of each part (by Part), 1 whole to 0 gone.
     std::array<float, kParts> health{1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
     ModelId model = ModelId::P26;
@@ -225,6 +231,9 @@ struct MessageInput {
     bool edge_warning = false;
     std::string notice;
     float notice_s = 0.0f;
+    bool notice_warns = false; // the notice is a refusal, in red
+    std::string hold_name;     // a button being held (core/controls.hpp): over everything
+    float hold_share = 0.0f;
     std::string offer;           // the next wave, yours to call
     bool turning_back = false;   // over a closed runway
     float runway_warn_s = -1.0f; // near the edge with it closed: for this much longer
@@ -234,6 +243,7 @@ struct MessageInput {
 struct Message {
     std::string text;
     Tone tone = Tone::Status;
+    float hold = -1.0f; // a bar after the text, 0..1 (-1: none)
 };
 [[nodiscard]] Message panel_message(const MessageInput& in);
 

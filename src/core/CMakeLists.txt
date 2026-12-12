@@ -8,6 +8,8 @@ add_library(wof_core STATIC
   camera.cpp
   canopy.cpp
   cockpit_damage.cpp
+  controls.cpp
+  pad_icons.cpp
   crash_sheet.cpp
   crash_sheet_fx.cpp
   crater.cpp
@@ -28,8 +30,10 @@ add_library(wof_core STATIC
   gunners.cpp
   front.cpp
   hangar.cpp
+  insignia.cpp
   layout.cpp
   menu.cpp
+  menu_nav.cpp
   needle_wag.cpp
   notes_text.cpp
   pixel_font.cpp
@@ -37,6 +41,8 @@ add_library(wof_core STATIC
   planes.cpp
   radar.cpp
   progress.cpp
+  unlocks.cpp
+  showcase.cpp
   raster.cpp
   releases.cpp
   score.cpp
@@ -59,6 +65,7 @@ add_library(wof_core STATIC
   view.cpp
   waves.cpp
   weapons.cpp
+  weapons_box.cpp
   wireframe.cpp
   world.cpp
   wreck.cpp

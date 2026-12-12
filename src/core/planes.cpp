@@ -45,13 +45,13 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      1935,
      205.0f,
      2340.0f,
-     62.0f,
+     59.0f, // its 95 km/h landing speed (owner, 2026-12-08, #184)
      13.0f,
      2.0f,
      60.0f,
      1,
-     {{{Calibre::Rifle, 1000.0f, 500, -1.0f, Mount::Fixed},
-       {Calibre::Rifle, 1000.0f, 500, 1.0f, Mount::Fixed}}},
+     {{{Calibre::Rifle, 1000.0f, 500, -0.4f, Mount::Fixed}, // the troughs (owner, 2026-12-08)
+       {Calibre::Rifle, 1000.0f, 500, 0.4f, Mount::Fixed}}},
      2,
      0.0f, // none as built: the 10 kg bombs were the C-1/C-2's (owner, 2026-12-06)
      0,
@@ -120,21 +120,22 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      2.0f,
      15000.0f,
      22965.0f}, // its service ceiling, ft (owner, 2026-12-07, #259)
-    // Boeing P-12E, US fighter, 1931 (biplane): two .30s. 244 lb of bombs.
+    // Boeing P-12E, US fighter, 1931 (biplane): two .30s in the deck's troughs, ±0.35 u (owner,
+    // 2026-12-08, #185). 244 lb of bombs.
     {"p12e",
      "Boeing P-12E",
      Nation::US,
      Role::Fighter,
      1931,
      189.0f,
-     1900.0f,
+     1920.0f, // its initial climb, as Baugher prints it (owner, 2026-12-08, #185)
      55.0f,
      12.0f,
      3.5f,
      60.0f,
      1,
-     {{{Calibre::Rifle, 1000.0f, 600, -1.0f, Mount::Fixed},
-       {Calibre::Rifle, 1000.0f, 600, 1.0f, Mount::Fixed}}},
+     {{{Calibre::Rifle, 1000.0f, 600, -0.35f, Mount::Fixed},
+       {Calibre::Rifle, 1000.0f, 600, 0.35f, Mount::Fixed}}},
      2,
      122.0f, // 244 lb in all, the sources' load (owner, 2026-12-06)
      2,
@@ -160,8 +161,8 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      2.3f,
      60.0f,
      1,
-     {{{Calibre::Rifle, 1000.0f, 500, -1.0f, Mount::Fixed},
-       {Calibre::Rifle, 1000.0f, 500, 1.0f, Mount::Fixed}}},
+     {{{Calibre::Rifle, 1000.0f, 500, -0.5f, Mount::Fixed}, // the troughs (owner, 2026-12-08)
+       {Calibre::Rifle, 1000.0f, 500, 0.5f, Mount::Fixed}}},
      2,
      0.0f,
      0,
@@ -174,7 +175,8 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      1.0f,
      0.0f,
      24935.0f}, // its service ceiling, ft (owner, 2026-12-07, #259)
-    // Curtiss P-36A Hawk, US fighter, 1938: one .30 and one .50, no bombs.
+    // Curtiss P-36A Hawk, US fighter, 1938: one .30 (left) and one .50 (right) over the engine,
+    // ±0.4 u (owner, 2026-12-08, #187), no bombs.
     {"p36a",
      "Curtiss P-36A",
      Nation::US,
@@ -187,8 +189,8 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      2.3f,
      60.0f,
      1,
-     {{{Calibre::Rifle, 1000.0f, 500, -1.0f, Mount::Fixed},
-       {Calibre::Heavy, 600.0f, 200, 1.0f, Mount::Fixed}}},
+     {{{Calibre::Rifle, 1000.0f, 500, -0.4f, Mount::Fixed},
+       {Calibre::Heavy, 600.0f, 200, 0.4f, Mount::Fixed}}},
      2,
      0.0f,
      0,
@@ -214,8 +216,8 @@ constexpr std::array<PlaneType, kPlaneTypes> kRoster = {{
      1.5f,
      60.0f,
      1,
-     {{{Calibre::Rifle, 1000.0f, 500, -1.0f, Mount::Fixed},
-       {Calibre::Rifle, 1000.0f, 500, 1.0f, Mount::Fixed}}},
+     {{{Calibre::Rifle, 1000.0f, 500, -0.27f, Mount::Fixed}, // the troughs (owner, 2026-12-08)
+       {Calibre::Rifle, 1000.0f, 500, 0.27f, Mount::Fixed}}},
      2,
      0.0f,
      0,

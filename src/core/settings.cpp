@@ -8,12 +8,38 @@ namespace {
 
 // The actions' names in the file, in Action order.
 constexpr std::array<const char*, kActions> kFileNames = {
-    "turn_left", "turn_right", "dive",         "climb",      "throttle_up", "throttle_down",
-    "guns",      "heavy",      "switch_heavy", "next_wave",  "next_target", "extinguish",
-    "zoom_in",   "zoom_out",   "sos",          "tight_turn", "radar_range",
+    "turn_left",
+    "turn_right",
+    "dive",
+    "climb",
+    "throttle_up",
+    "throttle_down",
+    "guns",
+    "cannons",
+    "heavy",
+    "switch_heavy",
+    "next_wave",
+    "next_target",
+    "aim_forgiveness",
+    "auto_targeting",
+    "extinguish",
+    "zoom_in",
+    "zoom_out",
+    "sos",
+    "tight_turn",
+    "radar_range",
 };
 
 constexpr int kMaxScancode = 511;
+
+// The buttons' names in the file, in PadButton order.
+constexpr std::array<const char*, kPadButtons> kPadWords = {
+    "a",  "b",  "x",  "y",    "back", "guide", "start", "ls", "rs",
+    "lb", "rb", "up", "down", "left", "right", "lt",    "rt"};
+
+// A saved word keeps its name at the new sizes (owner, 2026-12-11).
+constexpr std::array<const char*, kDeadZones> kDeadZoneWords = {"none", "small", "medium", "large"};
+constexpr std::array<const char*, 2> kResponseWords = {"curved", "straight"};
 
 constexpr std::array<const char*, 4> kStyleWords = {"mixed", "turn", "dive", "head-on"};
 constexpr std::array<const char*, kRangeSkills> kSkillWords = {"rookie", "regular", "veteran",
@@ -257,7 +283,13 @@ const char* action_name(Action a) noexcept {
     case Action::NextWave:
         return "Next wave";
     case Action::NextTarget:
-        return "Next target";
+        return "Next / closest target";
+    case Action::Cannons:
+        return "Cannons";
+    case Action::AimForgiveness:
+        return "Aim forgiveness";
+    case Action::AutoTargeting:
+        return "Auto-target / aid";
     case Action::Extinguish:
         return "Extinguisher";
     case Action::ZoomIn:
@@ -274,25 +306,72 @@ const char* action_name(Action a) noexcept {
     return "?";
 }
 
+PadBindings default_pad_buttons() noexcept {
+    PadBindings p{};
+    p.fill(-1);
+    const auto set = [&p](Action a, PadButton b) {
+        p[static_cast<std::size_t>(a)] = static_cast<std::int8_t>(b);
+    };
+    set(Action::Guns, PadButton::RightShoulder);
+    set(Action::Cannons, PadButton::RightTrigger);
+    set(Action::Heavy, PadButton::X);
+    set(Action::SwitchHeavy, PadButton::A);
+    set(Action::TightTurn, PadButton::LeftShoulder);
+    set(Action::NextTarget, PadButton::B);
+    set(Action::ZoomIn, PadButton::DpadUp);
+    set(Action::ZoomOut, PadButton::DpadDown);
+    set(Action::AimForgiveness, PadButton::DpadLeft);
+    set(Action::AutoTargeting, PadButton::DpadRight);
+    set(Action::Extinguish, PadButton::LeftTrigger);
+    set(Action::Sos, PadButton::Y);
+    set(Action::NextWave, PadButton::LeftStick);
+    set(Action::RadarRange, PadButton::RightStick);
+    return p;
+}
+
+bool pad_bindable(Action a) noexcept {
+    return a >= Action::Guns && static_cast<std::size_t>(a) < kActions;
+}
+
+bool bind_pad(PadSettings& pad, Action a, PadButton b) noexcept {
+    if (!pad_bindable(a) || b == PadButton::Start || b == PadButton::Guide) {
+        return false;
+    }
+    for (std::int8_t& other : pad.buttons) {
+        if (other == static_cast<std::int8_t>(b)) {
+            other = -1;
+        }
+    }
+    pad.buttons[static_cast<std::size_t>(a)] = static_cast<std::int8_t>(b);
+    return true;
+}
+
+void clear_pad(PadSettings& pad, Action a) noexcept {
+    pad.buttons[static_cast<std::size_t>(a)] = -1;
+}
+
 KeyBindings default_keys() noexcept {
     KeyBindings k{};
-    k[static_cast<std::size_t>(Action::TurnLeft)] = {80, kNoKey};   // Left
-    k[static_cast<std::size_t>(Action::TurnRight)] = {79, kNoKey};  // Right
-    k[static_cast<std::size_t>(Action::Dive)] = {82, kNoKey};       // Up: stick forward
-    k[static_cast<std::size_t>(Action::Climb)] = {81, kNoKey};      // Down
-    k[static_cast<std::size_t>(Action::ThrottleUp)] = {225, 229};   // the Shifts
-    k[static_cast<std::size_t>(Action::ThrottleDown)] = {224, 228}; // the Ctrls
-    k[static_cast<std::size_t>(Action::Guns)] = {29, kNoKey};       // Z
-    k[static_cast<std::size_t>(Action::Heavy)] = {27, kNoKey};      // X
-    k[static_cast<std::size_t>(Action::SwitchHeavy)] = {6, kNoKey}; // C
-    k[static_cast<std::size_t>(Action::NextWave)] = {17, kNoKey};   // N
-    k[static_cast<std::size_t>(Action::NextTarget)] = {23, kNoKey}; // T
-    k[static_cast<std::size_t>(Action::Extinguish)] = {9, kNoKey};  // F
-    k[static_cast<std::size_t>(Action::ZoomIn)] = {46, 87};         // = (+) and keypad +
-    k[static_cast<std::size_t>(Action::ZoomOut)] = {45, 86};        // - and keypad -
-    k[static_cast<std::size_t>(Action::Sos)] = {19, kNoKey};        // P
-    k[static_cast<std::size_t>(Action::TightTurn)] = {44, kNoKey};  // Space
-    k[static_cast<std::size_t>(Action::RadarRange)] = {25, kNoKey}; // V
+    k[static_cast<std::size_t>(Action::TurnLeft)] = {80, kNoKey};       // Left
+    k[static_cast<std::size_t>(Action::TurnRight)] = {79, kNoKey};      // Right
+    k[static_cast<std::size_t>(Action::Dive)] = {82, kNoKey};           // Up: stick forward
+    k[static_cast<std::size_t>(Action::Climb)] = {81, kNoKey};          // Down
+    k[static_cast<std::size_t>(Action::ThrottleUp)] = {225, 229};       // the Shifts
+    k[static_cast<std::size_t>(Action::ThrottleDown)] = {224, 228};     // the Ctrls
+    k[static_cast<std::size_t>(Action::Guns)] = {29, kNoKey};           // Z
+    k[static_cast<std::size_t>(Action::Cannons)] = {4, kNoKey};         // A
+    k[static_cast<std::size_t>(Action::AimForgiveness)] = {10, kNoKey}; // G
+    k[static_cast<std::size_t>(Action::AutoTargeting)] = {11, kNoKey};  // H
+    k[static_cast<std::size_t>(Action::Heavy)] = {27, kNoKey};          // X
+    k[static_cast<std::size_t>(Action::SwitchHeavy)] = {6, kNoKey};     // C
+    k[static_cast<std::size_t>(Action::NextWave)] = {17, kNoKey};       // N
+    k[static_cast<std::size_t>(Action::NextTarget)] = {23, kNoKey};     // T
+    k[static_cast<std::size_t>(Action::Extinguish)] = {9, kNoKey};      // F
+    k[static_cast<std::size_t>(Action::ZoomIn)] = {46, 87};             // = (+) and keypad +
+    k[static_cast<std::size_t>(Action::ZoomOut)] = {45, 86};            // - and keypad -
+    k[static_cast<std::size_t>(Action::Sos)] = {19, kNoKey};            // P
+    k[static_cast<std::size_t>(Action::TightTurn)] = {44, kNoKey};      // Space
+    k[static_cast<std::size_t>(Action::RadarRange)] = {25, kNoKey};     // V
     return k;
 }
 
@@ -330,8 +409,18 @@ const char* auto_level_name(AutoLevel level) noexcept {
         return "assist_glide";
     case AutoLevel::Off:
         return "off";
+    case AutoLevel::Joystick:
+        return "joystick"; // never saved, nor read (#325)
     }
     return "?";
+}
+
+AutoLevel auto_level_in_use(const Settings& s, bool pad) noexcept {
+    return pad ? s.pad_level : s.auto_level;
+}
+
+void pad_connected(Settings& s) noexcept {
+    s.pad_level = AutoLevel::Joystick;
 }
 
 bool parse_auto_level(std::string_view text, AutoLevel& out) noexcept {
@@ -420,6 +509,20 @@ std::string to_settings(const Settings& s) {
     out += std::string("needle_wag = ") + (s.needle_wag ? "on" : "off") + "\n";
     out += std::string("nation = ") + nation_word(s.nation) + "\n";
     out += range_lines(s.range);
+    out += std::string("pad_invert = ") + (s.pad.invert ? "on" : "off") + "\n";
+    out += std::string("pad_dead_zone = ") +
+           kDeadZoneWords[static_cast<std::size_t>(s.pad.dead_zone)] + "\n";
+    out += std::string("pad_response = ") +
+           kResponseWords[static_cast<std::size_t>(s.pad.response)] + "\n";
+    out += "pad = " + s.pad.name + "\n";
+    for (std::size_t i = 0; i < kActions; ++i) {
+        if (!pad_bindable(static_cast<Action>(i))) {
+            continue;
+        }
+        const int b = s.pad.buttons[i];
+        out += std::string("pad.") + kFileNames[i] + " = " +
+               (b < 0 || b >= kPadButtons ? "none" : kPadWords[static_cast<std::size_t>(b)]) + "\n";
+    }
     out += "keys_version = " + std::to_string(kKeysVersion) + "\n";
     out += "# Keys: SDL scancode numbers, main and second (0 = none)\n";
     for (std::size_t i = 0; i < kActions; ++i) {
@@ -431,7 +534,8 @@ std::string to_settings(const Settings& s) {
 
 bool from_settings(std::string_view text, Settings& s, std::string& errors) {
     const std::size_t errors_before = errors.size();
-    std::array<bool, kActions> given{}; // actions the text sets
+    std::array<bool, kActions> given{};     // actions the text sets
+    std::array<bool, kActions> pad_given{}; // and their pad buttons
     // Keys saved under an older scheme are left behind, once: everyone gets the new ones.
     bool old_keys = true;
     for (KeyValueLines look(text); look.next();) {
@@ -476,6 +580,44 @@ bool from_settings(std::string_view text, Settings& s, std::string& errors) {
             if (ok) {
                 s.nation = playable(n) ? n : Nation::US; // a nation with no planes yet
             }
+        } else if (key == "pad_invert") {
+            ok = parse_switch(value, s.pad.invert);
+        } else if (key == "pad_dead_zone") {
+            for (std::size_t i = 0; i < kDeadZoneWords.size(); ++i) {
+                if (value == kDeadZoneWords[i]) {
+                    s.pad.dead_zone = static_cast<DeadZone>(i);
+                    ok = true;
+                }
+            }
+        } else if (key == "pad_response") {
+            for (std::size_t i = 0; i < kResponseWords.size(); ++i) {
+                if (value == kResponseWords[i]) {
+                    s.pad.response = static_cast<StickResponse>(i);
+                    ok = true;
+                }
+            }
+        } else if (key == "pad") {
+            s.pad.name = std::string(value);
+            ok = true;
+        } else if (key.substr(0, 4) == "pad.") {
+            std::size_t i = 0;
+            while (i < kActions && key.substr(4) != kFileNames[i]) {
+                ++i;
+            }
+            if (i == kActions || !pad_bindable(static_cast<Action>(i))) {
+                report_line(errors, lines.line(), "unknown key " + std::string(key));
+                continue;
+            }
+            if (value == "none") {
+                clear_pad(s.pad, static_cast<Action>(i));
+                ok = true;
+            }
+            for (int b = 0; b < kPadButtons; ++b) {
+                if (value == kPadWords[static_cast<std::size_t>(b)]) {
+                    ok = bind_pad(s.pad, static_cast<Action>(i), static_cast<PadButton>(b));
+                }
+            }
+            pad_given[i] = pad_given[i] || ok;
         } else if (key == "zoom") {
             ok = parse_zoom(value, s.zoom);
         } else if (key == "fullscreen" || key == "frame_rate" || key == "vsync") {
@@ -540,6 +682,14 @@ bool from_settings(std::string_view text, Settings& s, std::string& errors) {
             int& code = slot_of(s.keys[i], slot);
             if (!given[i] && code != kNoKey && taken(code)) {
                 code = kNoKey;
+            }
+        }
+    }
+    // And a button: not left on an action the text says nothing about.
+    for (std::size_t i = 0; i < kActions; ++i) {
+        for (std::size_t j = 0; j < kActions && !pad_given[i]; ++j) {
+            if (pad_given[j] && s.pad.buttons[j] == s.pad.buttons[i]) {
+                s.pad.buttons[i] = -1;
             }
         }
     }

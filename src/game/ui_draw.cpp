@@ -1,20 +1,118 @@
 #include "game/ui_draw.hpp"
 
+#include <array>
 #include <cmath>
+#include <string_view>
+#include <utility>
+
+#include "core/canvas.hpp"
+#include "core/colour.hpp"
 
 namespace wof::game::ui {
+namespace {
+
+std::optional<PadFamily> prompting_family; // set once a frame (set_prompting)
+
+// Words with pad buttons among them (pad_token): the buttons as pictures, the rest in the font.
+void write(SDL_Renderer* r, float x, float y, const std::string& s, SDL_Color c) {
+    std::size_t from = 0;
+    for (std::size_t i = 0; i <= s.size(); ++i) {
+        if (i < s.size() && !is_pad_token(s[i])) {
+            continue;
+        }
+        if (i > from) {
+            const std::string run = s.substr(from, i - from);
+            colour(r, c);
+            SDL_RenderDebugText(r, std::floor(x), std::floor(y), run.c_str());
+            x += static_cast<float>(run.size()) * kGlyph;
+        }
+        if (i < s.size()) {
+            x += pad_button(r, std::floor(x), std::floor(y) - 1.0f,
+                            prompting_family.value_or(PadFamily::Xbox), token_button(s[i])) +
+                 1.0f;
+        }
+        from = i + 1;
+    }
+}
+
+} // namespace
+
+void set_prompting(std::optional<PadFamily> family) noexcept {
+    prompting_family = family;
+}
+
+std::optional<PadFamily> prompting() noexcept {
+    return prompting_family;
+}
+
+std::string prompt(std::string hint) {
+    if (!prompting_family) {
+        return hint;
+    }
+    const auto t = [](PadButton b) { return std::string(1, pad_token(b)); };
+    const std::string up = t(PadButton::DpadUp);
+    const std::string down = t(PadButton::DpadDown);
+    const std::string left = t(PadButton::DpadLeft);
+    const std::string right = t(PadButton::DpadRight);
+    const std::array<std::pair<std::string_view, std::string>, 12> swaps{{
+        {"N NEW   R RENAME   C COPY   DEL DELETE", t(PadButton::A) + " CHOOSE"},
+        {"ARROWS OR MOUSE", "D-PAD"},
+        {"Left/Right", left + right},
+        {"UP/DOWN", up + down},
+        {"LEFT: PARTS", left + ": PARTS"},
+        {"RIGHT: ITS FITS", right + ": ITS FITS"},
+        {"UP: PARTS", up + ": PARTS"},
+        {"Enter", t(PadButton::A)},
+        {"ENTER", t(PadButton::A)},
+        {"Esc", t(PadButton::B)},
+        {"ESC", t(PadButton::B)},
+        {"Delete", t(PadButton::X)},
+    }};
+    for (const auto& [from, to] : swaps) {
+        for (std::size_t at = hint.find(from); at != std::string::npos;
+             at = hint.find(from, at + to.size())) {
+            hint.replace(at, from.size(), to);
+        }
+    }
+    return hint;
+}
+
+float pad_button(SDL_Renderer* r, float x, float y, PadFamily f, PadButton b) {
+    Canvas c(pad_icon_width(f, b), kPadIconH);
+    draw_pad_icon(c, 0, 0, f, b);
+    for (int row = 0; row < c.height(); ++row) {
+        for (int col = 0; col < c.width(); ++col) {
+            const Colour p = c.at(col, row);
+            if ((p >> 24u) == 0u) {
+                continue;
+            }
+            SDL_SetRenderDrawColor(r, static_cast<Uint8>(p >> 16u), static_cast<Uint8>(p >> 8u),
+                                   static_cast<Uint8>(p), static_cast<Uint8>(p >> 24u));
+            const SDL_FRect dot{x + static_cast<float>(col), y + static_cast<float>(row), 1.0f,
+                                1.0f};
+            SDL_RenderFillRect(r, &dot);
+        }
+    }
+    return static_cast<float>(c.width());
+}
 
 void colour(SDL_Renderer* r, SDL_Color c) {
     SDL_SetRenderDrawColor(r, c.r, c.g, c.b, c.a);
 }
 
 float width_of(std::string_view s) noexcept {
-    return static_cast<float>(s.size()) * kGlyph;
+    float w = 0.0f;
+    for (const char ch : s) {
+        w += is_pad_token(ch) ? static_cast<float>(pad_icon_width(
+                                    prompting_family.value_or(PadFamily::Xbox), token_button(ch))) +
+                                    1.0f
+                              : kGlyph;
+    }
+    return w;
 }
 
 void text(SDL_Renderer* r, float x, float y, const std::string& s, SDL_Color c) {
-    colour(r, c);
-    SDL_RenderDebugText(r, std::floor(x), std::floor(y), s.c_str());
+    write(r, x, y, s, c);
 }
 
 void text_right(SDL_Renderer* r, float right, float y, const std::string& s, SDL_Color c) {
@@ -28,8 +126,7 @@ void centred(SDL_Renderer* r, float left, float w, float y, const std::string& s
     float sy = 1.0f;
     SDL_GetRenderScale(r, &sx, &sy);
     SDL_SetRenderScale(r, sx * size, sy * size);
-    colour(r, c);
-    SDL_RenderDebugText(r, std::floor(x / size), std::floor(y / size), s.c_str());
+    write(r, x / size, y / size, s, c);
     SDL_SetRenderScale(r, sx, sy);
 }
 

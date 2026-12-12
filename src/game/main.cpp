@@ -32,15 +32,17 @@
 //     --menu PAGE     developer tool: start with a menu page open (pause, options, display,
 //     controls), or
 //                     with --shot, hangar: the hangar; end: a run just ended (#234); slots: the
-//                     save slots with a sample list (slots-name, -older, -newer or -delete with
-//                     that dialog open)
+//                     save slots with a sample list (slots-pick has a slot lit; slots-name,
+//                     -older, -newer or -delete have that dialog open)
 //     --game-dir DIR  developer tool: the save slots and settings.txt in DIR instead of the
 //                     game directory (design/saves.md)
 //     --fits LIST     developer tool: fly with fits (all, or part=step,...: engine=2,guns=1,
 //                     ammo=2; parts engine guns fuel armour bombs flaps ammo sight
 //                     suppression gunner); nothing is saved
 //     --points N      developer tool: the hangar with N points; nothing is saved
-//     --unlock-all    developer tool: the hangar with every plane and fit; nothing is saved
+//     --unlock-all    developer tool: the hangar with every plane, fit and paint look; nothing
+//                     is saved
+//     --look L        your plane's paint in a shot or sheet: plain, ace or tour (#290)
 //     --units U       arrows and banners in nation, imperial or metric units (else settings.txt)
 //     --zoom Z        the play area: close, medium or far (else settings.txt); a screenshot is
 //                     composed as on a 1080p screen
@@ -48,6 +50,8 @@
 //     --auto-target M developer tool: auto-targeting off, slight or hard (else settings.txt)
 //     --wave N        developer tool: the first wave is wave N
 //     --fire, --bomb  developer tool: with --shot, hold the guns or the bomb release throughout
+//     --hold NAME=S   developer tool: with --shot, the message strip as a held button shows it,
+//                     its bar S full (0..1)
 //     --sprite-sheet F  developer tool: save every baked pose of your fighter to F (PNG) and exit;
 //                     with --damage, a lost wing or tail is left off
 //     --sprite-scale PCT  developer tool: the sprite sheet's size, 25-150 (in steps of 1/8)
@@ -74,11 +78,12 @@
 //     --version       print the version and exit
 //
 // Keys (design/flight.md, Controls; rebindable in the menu): Left/Right turn, Up dive, Down climb,
-// Shift/Ctrl throttle up/down, Z guns, X bombs (hold to ripple), C switch heavy weapon, Esc the
-// pause menu. Developer keys: F1 overlay, F3 your gun aim, F11 fullscreen; in Training
-// only, F4 bomb marker, F5/F6 take hits, F7 repair, the number pad damages single parts (9 starts a
-// fire). When a run ends, Enter or R starts a new one. The tuning file (tuning.txt next to the
-// executable) is reloaded when it changes.
+// Shift/Ctrl throttle up/down, Z guns, A cannons, X bombs (hold to ripple), C switch heavy weapon,
+// T next target (held: closest), G aim forgiveness, H auto-targeting (held: the aid), F and P held
+// 1 s for the extinguisher and SOS, Esc the pause menu. Pads: design/controller.md. Developer keys:
+// F1 overlay, F11 fullscreen; in Training only, F4 bomb marker, F5/F6 take hits, F7 repair, the
+// number pad damages single parts (9 starts a fire). When a run ends, Enter or R starts a new one.
+// The tuning file (tuning.txt next to the executable) is reloaded when it changes.
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
@@ -92,6 +97,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <deque>
 #include <initializer_list>
 #include <optional>
 #include <string>
@@ -101,6 +107,7 @@
 #include "core/bomb_sheet.hpp"
 #include "core/camera.hpp"
 #include "core/cockpit_damage.hpp"
+#include "core/controls.hpp"
 #include "core/crash_sheet.hpp"
 #include "core/damage.hpp"
 #include "core/dashboard.hpp"
@@ -114,12 +121,15 @@
 #include "core/layout.hpp"
 #include "core/map.hpp"
 #include "core/menu.hpp"
+#include "core/menu_nav.hpp"
+#include "core/pad_icons.hpp"
 #include "core/progress.hpp"
 #include "core/radar.hpp"
 #include "core/rng.hpp"
 #include "core/score.hpp"
 #include "core/secret.hpp"
 #include "core/settings.hpp"
+#include "core/showcase.hpp"
 #include "core/slot_list.hpp"
 #include "core/targeting.hpp"
 #include "core/targets.hpp"
@@ -127,6 +137,7 @@
 #include "core/training.hpp"
 #include "core/tuning.hpp"
 #include "core/units.hpp"
+#include "core/unlocks.hpp"
 #include "core/upgrades.hpp"
 #include "core/view.hpp"
 #include "core/view_xf.hpp"
@@ -141,11 +152,15 @@
 #include "game/effects.hpp"
 #include "game/front_view.hpp"
 #include "game/game_dir.hpp"
+#include "game/gamepad.hpp"
 #include "game/ground_view.hpp"
 #include "game/hangar_view.hpp"
 #include "game/menu_view.hpp"
+#include "game/pad_view.hpp"
 #include "game/plane_sprites.hpp"
+#include "game/showcase_view.hpp"
 #include "game/slots_view.hpp"
+#include "game/ui_draw.hpp"
 
 namespace {
 
@@ -177,26 +192,31 @@ struct Options {
     bool overlay = false;
     bool has_height_rule = false; // --height-rule: your gun aim, over settings.txt's
     HeightRule height_rule = HeightRule::Forgiving;
-    MenuPage menu = MenuPage::Closed; // --menu: start with a menu page open (for screenshots)
-    bool targets = false;             // practice targets (off since the enemies came)
-    int wave = 1;                     // --wave N: the first wave's number
-    float runway_s = 0.0f;            // --runway S: start with it closed
-    bool sos = false;                 // --sos: call it at the start
-    bool hold_fire = false;           // --shot: hold the guns
-    bool hold_bomb = false;           // --shot: hold the bomb release
-    bool has_auto_target = false;     // --auto-target off|slight|hard
+    MenuPage menu = MenuPage::Closed;  // --menu: start with a menu page open (for screenshots)
+    bool targets = false;              // practice targets (off since the enemies came)
+    int wave = 1;                      // --wave N: the first wave's number
+    float runway_s = 0.0f;             // --runway S: start with it closed
+    bool sos = false;                  // --sos: call it at the start
+    bool hold_fire = false;            // --shot: hold the guns
+    bool hold_bomb = false;            // --shot: hold the bomb release
+    std::optional<PadModel> pad_model; // --pad: show a pad's prompts, for shots
+    std::string hold_name;             // --hold: the strip's held button
+    float hold_share = 0.0f;
+    bool has_auto_target = false; // --auto-target off|slight|hard
     AutoTargeting auto_target = AutoTargeting::Off;
     const char* damage = nullptr; // --damage engine=10,lwing=0,...
     float burn_s = -1.0f;         // --burn S: the engine on fire for S seconds already
     float wrecks_s = -1.0f;       // --wrecks AGE: a crash site in each look, AGE seconds old
     bool has_wreck_plane = false; // --wreck-plane ID: whose crash sites --wrecks lays
     PlaneId wreck_plane = PlaneId::P26A;
-    bool has_nation = false;  // --nation us|de|uk: skip the nation screen
-    bool has_plane = false;   // --plane ID: the fighter, without the hangar
-    bool show_hangar = false; // --menu hangar: --shot the hangar
-    bool show_front = false;  // --menu title|modes|slots: --shot those screens
+    bool has_nation = false;    // --nation us|de|uk: skip the nation screen
+    bool has_plane = false;     // --plane ID: the fighter, without the hangar
+    bool show_hangar = false;   // --menu hangar: --shot the hangar
+    bool show_front = false;    // --menu title|single|modes|slots: --shot those screens
+    bool show_showcase = false; // --menu showcase (showcase-looks: its looks open): the Hangar
+    bool showcase_looks = false;
     FrontPage front = FrontPage::Title;
-    std::string slot_dialog;           // --menu slots-name|slots-older|slots-newer|slots-delete
+    std::string slot_dialog; // --menu slots-pick|slots-name|slots-older|slots-newer|slots-delete
     const char* game_dir = nullptr;    // --game-dir DIR: the saves and settings there instead
     bool show_training_hangar = false; // --menu training-hangar (or training, upgrades)
     bool show_fitting = false; // --menu fitting, upgrades or shop: the fitting screen open (#262)
@@ -207,6 +227,7 @@ struct Options {
     int points = -1;           // --points N: the hangar's points
     bool unlock_all = false;   // --unlock-all
     PlaneId plane = PlaneId::P12E;
+    Look look = Look::Plain; // --look plain|ace|tour: your plane's paint (#290)
     Nation nation = Nation::US;
     const char* sprite_sheet = nullptr;
     int sheet_step = kFullSizeStep; // --sprite-scale
@@ -291,6 +312,18 @@ int parse_options(int argc, char** argv, Options& out) {
             }
         } else if (std::strcmp(argv[i], "--shot") == 0 && has_value) {
             out.shot = argv[++i];
+        } else if (std::strcmp(argv[i], "--look") == 0 && has_value) {
+            const std::string_view l = argv[++i];
+            if (l == "plain") {
+                out.look = Look::Plain;
+            } else if (l == "ace") {
+                out.look = Look::Ace;
+            } else if (l == "tour") {
+                out.look = Look::Tour;
+            } else {
+                std::fprintf(stderr, "--look takes plain, ace or tour\n");
+                return 2;
+            }
         } else if (std::strcmp(argv[i], "--sprite-sheet") == 0 && has_value) {
             out.sprite_sheet = argv[++i];
         } else if (std::strcmp(argv[i], "--sprite-scale") == 0 && has_value) {
@@ -395,30 +428,37 @@ int parse_options(int argc, char** argv, Options& out) {
                 page == "fitting" || out.fitting_fits || page == "upgrades" || page == "shop";
             // The save slots, with a sample list (design/saves.md); slots-<dialog> opens one.
             const bool slots = page == "slots" || page.starts_with("slots-");
-            out.show_front = page == "title" || page == "modes" || slots;
-            out.front = page == "modes" ? FrontPage::Modes
-                        : slots         ? FrontPage::Slots
-                                        : FrontPage::Title;
+            out.show_showcase = page == "showcase" || page == "showcase-looks";
+            out.showcase_looks = page == "showcase-looks";
+            out.show_front = page == "title" || page == "single" || page == "modes" || slots ||
+                             out.show_showcase;
+            out.front = page == "modes"    ? FrontPage::Modes
+                        : page == "single" ? FrontPage::Single
+                        : slots            ? FrontPage::Slots
+                                           : FrontPage::Title;
             out.slot_dialog = slots && page != "slots" ? page.substr(6) : "";
             if (!out.slot_dialog.empty() && out.slot_dialog != "name" &&
                 out.slot_dialog != "older" && out.slot_dialog != "newer" &&
-                out.slot_dialog != "delete") {
-                std::fprintf(stderr, "--menu slots-DIALOG takes name, older, newer or delete\n");
+                out.slot_dialog != "delete" && out.slot_dialog != "pick") {
+                std::fprintf(stderr,
+                             "--menu slots-WHAT takes pick, name, older, newer or delete\n");
                 return 2;
             }
-            out.menu = page == "pause"      ? MenuPage::Pause
-                       : page == "options"  ? MenuPage::Options
-                       : page == "controls" ? MenuPage::Controls
-                       : page == "display"  ? MenuPage::Display
-                       : page == "training" ? MenuPage::Training
-                       : page == "upgrades" ? MenuPage::Training
-                       : page == "base"     ? MenuPage::Base
-                       : page == "shop"     ? MenuPage::Base
-                       : page == "end"      ? MenuPage::End
-                                            : MenuPage::Closed;
+            out.menu = page == "pause"        ? MenuPage::Pause
+                       : page == "options"    ? MenuPage::Options
+                       : page == "controls"   ? MenuPage::Controls
+                       : page == "controller" ? MenuPage::Controller
+                       : page == "display"    ? MenuPage::Display
+                       : page == "training"   ? MenuPage::Training
+                       : page == "upgrades"   ? MenuPage::Training
+                       : page == "base"       ? MenuPage::Base
+                       : page == "shop"       ? MenuPage::Base
+                       : page == "end"        ? MenuPage::End
+                                              : MenuPage::Closed;
             if (out.menu == MenuPage::Closed && !out.show_hangar && !out.show_front) {
                 std::fprintf(stderr,
-                             "--menu takes title, slots, modes, pause, options, display, controls, "
+                             "--menu takes title, slots, single, modes, showcase, showcase-looks, "
+                             "pause, options, display, controls, controller, "
                              "hangar, fitting, fits, training-hangar, training, upgrades, base, "
                              "shop or end\n");
                 return 2;
@@ -453,6 +493,22 @@ int parse_options(int argc, char** argv, Options& out) {
                 return 2;
             }
             out.wave = static_cast<int>(n);
+        } else if (std::strcmp(argv[i], "--hold") == 0 && has_value) {
+            const std::string value = argv[++i];
+            const std::size_t eq = value.find('=');
+            if (eq == std::string::npos) {
+                std::fprintf(stderr, "--hold takes NAME=SHARE\n");
+                return 2;
+            }
+            out.hold_name = value.substr(0, eq);
+            out.hold_share = std::strtof(value.c_str() + eq + 1, nullptr);
+        } else if (std::strcmp(argv[i], "--pad") == 0 && has_value) {
+            const std::string pad = argv[++i];
+            out.pad_model = pad == "ps"          ? PadModel::DualSense
+                            : pad == "steam"     ? PadModel::SteamController
+                            : pad == "steam2015" ? PadModel::SteamController2015
+                            : pad == "deck"      ? PadModel::SteamDeck
+                                                 : PadModel::Xbox;
         } else if (std::strcmp(argv[i], "--fire") == 0) {
             out.hold_fire = true;
         } else if (std::strcmp(argv[i], "--bomb") == 0) {
@@ -977,6 +1033,63 @@ std::optional<MenuInput> menu_input_of(SDL_Scancode key) {
     }
 }
 
+// Key presses the game makes itself (#320): your pad's menu keys and a held direction's repeats.
+// They go through the same handlers as real keys.
+constexpr SDL_KeyboardID kGameKeys = 0x574F4600u; // "WOF"
+
+// The key a pad's menu press stands for; none for the tabs, which act directly.
+[[nodiscard]] SDL_Scancode key_of(NavKey k) noexcept {
+    switch (k) {
+    case NavKey::Up:
+        return SDL_SCANCODE_UP;
+    case NavKey::Down:
+        return SDL_SCANCODE_DOWN;
+    case NavKey::Left:
+        return SDL_SCANCODE_LEFT;
+    case NavKey::Right:
+        return SDL_SCANCODE_RIGHT;
+    case NavKey::Select:
+        return SDL_SCANCODE_RETURN;
+    case NavKey::Back:
+        return SDL_SCANCODE_ESCAPE;
+    case NavKey::Clear:
+        return SDL_SCANCODE_DELETE;
+    default:
+        return SDL_SCANCODE_UNKNOWN;
+    }
+}
+
+[[nodiscard]] SDL_Event game_key(SDL_Scancode key) noexcept {
+    SDL_Event e{};
+    e.type = SDL_EVENT_KEY_DOWN;
+    e.key.timestamp = SDL_GetTicksNS();
+    e.key.which = kGameKeys;
+    e.key.scancode = key;
+    e.key.key = SDL_GetKeyFromScancode(key, SDL_KMOD_NONE, false);
+    e.key.down = true;
+    e.key.repeat = false;
+    return e;
+}
+
+// The direction keys a menu repeats while held: the arrows always, W/A/S/D where they move (not
+// while a slot's name is typed).
+[[nodiscard]] bool repeats_held(SDL_Scancode key, bool typing) noexcept {
+    switch (key) {
+    case SDL_SCANCODE_UP:
+    case SDL_SCANCODE_DOWN:
+    case SDL_SCANCODE_LEFT:
+    case SDL_SCANCODE_RIGHT:
+        return true;
+    case SDL_SCANCODE_W:
+    case SDL_SCANCODE_A:
+    case SDL_SCANCODE_S:
+    case SDL_SCANCODE_D:
+        return !typing;
+    default:
+        return false;
+    }
+}
+
 // The part a number pad key damages (a developer tool in training): the pad laid out like the
 // plane, nose up.
 [[nodiscard]] std::optional<Part> pad_part(SDL_Scancode key) noexcept {
@@ -1220,10 +1333,6 @@ void draw_bullseye(SDL_Renderer* r, const ViewXf& xf, const Target& t, float rad
     }
 }
 
-// Everything above the ground, in order: craters and crash sites, ground targets, shadows, dust and
-// blasts, bombs, tracers, then the drones and planes from the lowest (the farthest) up. Everything
-// is sized by its depth (core/view_xf.hpp). `plane` is the player's and `enemies` the others
-// (bodies 1 on), as drawn this frame.
 // The overlay's flak line: how many guns, and the nearest one still working.
 std::string flak_line(const World& world, const Body& plane) {
     int alive = 0;
@@ -1372,10 +1481,15 @@ Nation bomber_nation(const World& world, int owner) {
     return plane_type(world.bodies[static_cast<std::size_t>(owner)].type).nation;
 }
 
+// Everything above the ground, in order: craters and crash sites, ground targets, shadows, dust and
+// blasts, bombs, tracers, then the drones and planes from the lowest (the farthest) up. Everything
+// is sized by its depth (core/view_xf.hpp). `plane` is the player's and `enemies` the others
+// (bodies 1 on), as drawn this frame; the bombs, tracers and drones are drawn `alpha` of the way
+// from the last tick to this one, as they are.
 void draw_scene(SDL_Renderer* r, const ViewXf& xf, const World& world, const Body& plane,
                 const std::vector<Body>& enemies, game::PlaneSprites& sprites,
                 game::BombSprites& bomb_sprites, const game::Effects& effects, const Tuning& tuning,
-                bool marker) {
+                bool marker, float alpha) {
     effects.draw_ground(r, xf, tuning.look.wreck_fx);
     draw_flak(r, xf, world, plane, tuning.rules.flak.gun_radius_u);
     for (const Target& t : world.targets) {
@@ -1391,7 +1505,12 @@ void draw_scene(SDL_Renderer* r, const ViewXf& xf, const World& world, const Bod
         bool flash = false;
     };
     std::vector<Flier> fliers;
+    std::vector<Target> targets; // where they are this frame, between ticks (target_between)
+    targets.reserve(world.targets.size());
     for (const Target& t : world.targets) {
+        targets.push_back(target_between(t, tuning.rules.targets, alpha));
+    }
+    for (const Target& t : targets) {
         if (t.kind != TargetKind::Drone) {
             continue;
         }
@@ -1421,7 +1540,12 @@ void draw_scene(SDL_Renderer* r, const ViewXf& xf, const World& world, const Bod
         sprites.draw(f.body, xf, true, {255, 255, 255, 255}, false,
                      f.drone ? WingWear{} : wear_on(f.body, tuning.rules));
     }
+    std::vector<Bomb> bombs; // where they are this frame, between ticks (bomb_between)
+    bombs.reserve(world.bombs.size());
     for (const Bomb& m : world.bombs) {
+        bombs.push_back(bomb_between(m, alpha));
+    }
+    for (const Bomb& m : bombs) {
         const SDL_FRect shadow =
             scaled_mark(on_view(xf, m.x, m.y, 0.0f), 2.0f, 1.0f, xf.scale_at(0.0f));
         SDL_SetRenderDrawColor(r, 0, 0, 0, 90);
@@ -1429,22 +1553,31 @@ void draw_scene(SDL_Renderer* r, const ViewXf& xf, const World& world, const Bod
     }
     effects.draw_air(r, xf, tuning.look.wreck_fx);
     // The bombs: each nation's own model, its nose along its path (design/bomb_effects.md).
-    for (const Bomb& m : world.bombs) {
+    for (const Bomb& m : bombs) {
         bomb_sprites.draw(r, m, bomber_nation(world, m.owner), xf,
-                          tuning.rules.weapon.blast_radius_u, tuning.look.bomb_px);
+                          tuning.rules.weapon.blast_radius_u, tuning.look.bomb_px,
+                          tuning.look.bomb_min_px);
     }
-    // Tracers: a short streak behind each one, along its flight.
+    // Tracers: a short streak behind each one, along its flight, between ticks (round_between).
     SDL_SetRenderDrawColor(r, 255, 238, 150, 255);
-    for (const Round& round : world.rounds) {
-        if (!round.tracer) {
+    for (const Round& fired : world.rounds) {
+        if (!fired.tracer) {
             continue;
         }
+        const Round round = round_between(fired, alpha);
         const float len =
             std::sqrt(round.vx * round.vx + round.vy * round.vy + round.vz * round.vz);
         const float back = len > 0.0f ? 7.0f / len : 0.0f;
-        const SDL_FPoint a = on_view(xf, round.x, round.y, round.z);
-        const SDL_FPoint b = on_view(xf, round.x - round.vx * back, round.y - round.vy * back,
-                                     round.z - round.vz * back);
+        // From the gun the sprite shows (#304): in closer across the ground, and above or below
+        // the centre line, as the plane banked, the height at the plane's own drawn size.
+        const float x = round.x + round.drawn_dx_u;
+        const float y = round.y + round.drawn_dy_u;
+        SDL_FPoint a = on_view(xf, x, y, round.z);
+        SDL_FPoint b =
+            on_view(xf, x - round.vx * back, y - round.vy * back, round.z - round.vz * back);
+        const float lift = tracer_lift_px(round) * xf.scale_at(round.z);
+        a.y -= lift;
+        b.y -= lift;
         SDL_RenderLine(r, std::round(a.x), std::round(a.y), std::round(b.x), std::round(b.y));
     }
     if (marker && plane.outcome == Outcome::Flying) {
@@ -1463,9 +1596,9 @@ void draw_scene(SDL_Renderer* r, const ViewXf& xf, const World& world, const Bod
                      f.flash, f.drone ? WingWear{} : wear_on(f.body, tuning.rules),
                      f.drone ? BurnLook{} : burn_on(f.body, world.tick));
     }
-    // A target's hit count, for two seconds after a hit.
+    // A target's hit count, for two seconds after a hit, over it as it's drawn.
     SDL_SetRenderDrawColor(r, 255, 244, 190, 255);
-    for (const Target& t : world.targets) {
+    for (const Target& t : targets) {
         if (t.since_hit_s < 2.0f) {
             const SDL_FPoint s = on_view(xf, t.x, t.y, t.z);
             const std::string n = std::to_string(t.hits);
@@ -1508,6 +1641,7 @@ void place_wrecks(game::Effects& fx, const Body& plane, PlaneId id, long ticks, 
         const float side = (static_cast<float>(i) - 1.0f) * apart; // to your right
         CrashSite s;
         s.plane = id;
+        s.paint = static_cast<PlaneId>(plane.type) == id ? plane.look : Look::Plain; // --look
         s.x = plane.x + std::sin(h) * ahead + std::cos(h) * side;
         s.y = plane.y + std::cos(h) * ahead - std::sin(h) * side;
         s.heading_deg = wrap_heading(plane.heading_deg + 120.0f);
@@ -1564,7 +1698,8 @@ bool apply_damage_spec(const char* spec, Body& b, const DamageParams& d) {
 // What damaged planes leave behind each tick: engine smoke (grey at DANGER, black at CRITICAL or
 // when it's gone), a fuel spray while the fuselage leaks, heavy black smoke while going down; a
 // crash site where a plane hits the ground (design/crash_sites.md: every plane, yours too), and a
-// fireball where one is destroyed in the air.
+// fireball if one is lost in the air (a safety net: since #239 collisions break planes, which
+// fall).
 void emit_trails(const World& w, const std::vector<Body>& before, game::Effects& fx,
                  const Rules& rules, const LookParams& look) {
     using Trail = game::Effects::Trail;
@@ -1684,6 +1819,7 @@ PanelState panel_state(const World& w, const Body& before, const Body& plane, co
     }
     s.bombs = now.loadout.bombs;
     s.bombs_full = pr.bombs;
+    s.bomb_lb = pr.bomb_lb;
     s.stall = now.stalled;
     s.stall_warning = stall_warning(now, pr.flight);
     s.engine_fire = on_fire(now) && now.outcome == Outcome::Flying;
@@ -1789,6 +1925,11 @@ int main(int argc, char** argv) {
         }
         size = start_window(usable.w, usable.h);
     }
+    // Pads (design/controller.md): not for shots and sheets. Without them the keys still fly.
+    if (!tool_mode && !SDL_InitSubSystem(SDL_INIT_GAMEPAD)) {
+        SDL_Log("no pads: %s", SDL_GetError());
+    }
+
     SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
     if (tool_mode) {
         flags |= SDL_WINDOW_HIDDEN;
@@ -1821,13 +1962,15 @@ int main(int argc, char** argv) {
         const bool hangar_mode = !tool_mode && !opts.has_plane;
         // Developer options that change what you have are never saved.
         const bool keep_progress =
-            hangar_mode && !opts.has_fits && opts.points < 0 && !opts.unlock_all;
+            hangar_mode && !opts.has_fits && opts.points < 0 && !opts.unlock_all && opts.wave == 1;
         Nation nation = opts.has_plane    ? plane_type(opts.plane).nation
                         : opts.has_nation ? opts.nation
                                           : Nation::US;
         // Who you're up against; an Escalation run picks it afresh (new_run).
         Nation enemy_nation = foes_of(nation).nations[0];
         PlaneId player_type = opts.has_plane ? opts.plane : fighter_line(nation).front();
+        // Your plane's paint (#290): --look in a shot or sheet.
+        Look player_look = opts.look;
         Outfit player_fits = cli_outfit(opts.fits, player_type);
         if (opts.sprite_sheet != nullptr || opts.model_views != nullptr) {
             const ModelId model = plane_type(player_type).model;
@@ -1842,11 +1985,11 @@ int main(int argc, char** argv) {
                 }
                 parts &= ~missing_parts(b);
             }
-            const bool ok =
-                opts.sprite_sheet != nullptr
-                    ? game::PlaneSprites::save_sheet(opts.sprite_sheet, model, opts.sheet_step,
-                                                     parts)
-                    : game::PlaneSprites::save_views(opts.model_views, model, opts.views);
+            const bool ok = opts.sprite_sheet != nullptr
+                                ? game::PlaneSprites::save_sheet(opts.sprite_sheet, model,
+                                                                 opts.sheet_step, parts, opts.look)
+                                : game::PlaneSprites::save_views(opts.model_views, model,
+                                                                 opts.views, opts.look);
             SDL_DestroyRenderer(renderer);
             SDL_DestroyWindow(window);
             SDL_Quit();
@@ -1860,7 +2003,7 @@ int main(int argc, char** argv) {
         // their full size, in the background, and bake their other sizes as they're seen.
         const auto prepare_sprites = [&]() {
             const FighterLine enemy = fighter_line(enemy_nation);
-            if (!sprites.bake(plane_type(player_type).model) ||
+            if (!sprites.bake(plane_type(player_type).model, player_look) ||
                 !sprites.bake(plane_type(enemy.front()).model)) {
                 return false;
             }
@@ -1869,9 +2012,11 @@ int main(int argc, char** argv) {
             }
             // Your escort after an SOS (design/base.md).
             sprites.queue(plane_type(escort_type(player_type)).model);
-            const Bombers raiders = bombers_of(enemy_nation);
-            sprites.queue(plane_type(raiders.early).model);
-            sprites.queue(plane_type(raiders.later).model);
+            if (kBombersInGame) { // out for now (#283): no raids to draw
+                const Bombers raiders = bombers_of(enemy_nation);
+                sprites.queue(plane_type(raiders.early).model);
+                sprites.queue(plane_type(raiders.later).model);
+            }
             return true;
         };
         // The practice drones are the P-26.
@@ -2001,6 +2146,7 @@ int main(int argc, char** argv) {
                     for (PlaneProgress& plane : n.planes) {
                         plane = PlaneProgress{true};
                         plane.fits.fill(0xfffe); // every step past the factory's
+                        plane.looks = 0xff;      // and every paint look (#290)
                     }
                 }
             }
@@ -2031,6 +2177,35 @@ int main(int argc, char** argv) {
         // where the campaign's progress is saved (none chosen: nothing is).
         SlotList slot_list;
         std::string slot_name;
+        // Inside a save (#310): Training offers only its planes, fits and looks; you fly its looks.
+        bool inside_save = false;
+        // Training's view of what's yours (#310): the save's planes and fits inside a save; outside
+        // one (a developer's --training) nothing is held back.
+        const auto training_own = [&]() -> const NationProgress* {
+            return inside_save ? &progress.nations[static_cast<std::size_t>(nation_slot(nation))]
+                               : nullptr;
+        };
+        NationProgress all_mine; // training outside a save: every plane and fit, to draw
+        const auto all_owned = [&](const NationProgress& n) -> const NationProgress& {
+            all_mine = n;
+            for (PlaneProgress& p : all_mine.planes) {
+                p.owned = true;
+                p.fits.fill(0xfffe);
+            }
+            return all_mine;
+        };
+        // The look the save has on a plane (#290): Plain outside a save or on a plane without
+        // looks.
+        const auto saved_look = [&](PlaneId id) {
+            const int step = line_step(id);
+            if (!inside_save || step < 0 || !has_looks(id)) {
+                return Look::Plain;
+            }
+            const PlaneProgress& p =
+                progress.nations[static_cast<std::size_t>(nation_slot(plane_type(id).nation))]
+                    .planes[static_cast<std::size_t>(step)];
+            return p.owned && owns_look(p, p.look) ? p.look : Look::Plain;
+        };
         const auto save_slot = [&]() {
             if (keep_progress && game_dir && game_dir->ok() && !slot_name.empty() &&
                 !game_dir->save(slot_name, progress, WOF_BUILD)) {
@@ -2041,9 +2216,22 @@ int main(int argc, char** argv) {
         bool at_front = (hangar_mode && !opts.training && !opts.show_hangar) || opts.show_front;
         Front front{opts.front, 0};
         bool in_hangar = opts.show_hangar;
+        // The Hangar showcase, over the front screens (#310).
+        bool in_showcase = false;
+        Showcase showcase;
+        game::ShowcaseArt showcase_art(renderer);
+        if (opts.show_showcase) { // --menu showcase: the Hangar on your plane (its looks open)
+            in_showcase = true;
+            showcase = wof::open_showcase(progress, nation);
+            if (opts.showcase_looks) {
+                showcase_select(showcase, progress);
+                showcase_move(showcase, progress, 1);
+            }
+        }
         bool training_hangar = opts.show_training_hangar;
-        Hangar hangar = training_hangar ? open_training_hangar(nation, settings.range)
-                                        : open_hangar(my_progress());
+        Hangar hangar = training_hangar
+                            ? open_training_hangar(nation, settings.range, training_own())
+                            : open_hangar(my_progress());
         // The fitting screen (#262): open over the hangar, the base, or Training Options.
         enum class FitFrom : std::uint8_t { Hangar, Base, Training };
         std::optional<Fitting> fitting;
@@ -2061,11 +2249,16 @@ int main(int argc, char** argv) {
             hangar_secret(hangar, raptor_unlocked && nation == Nation::US, chosen);
         };
         show_secret();
-        RunScore score; // this sortie's
-        RunTally tally; // the run's, over every sortie
+        RunScore score;                       // this sortie's
+        RunTally tally;                       // the run's, over every sortie
+        std::vector<std::string> run_unlocks; // the paint looks unlocked this run (#290)
+        std::deque<std::string> unlock_queue; // their strip messages, still to show
+        float unlock_s = 0.0f;                // how long the one showing has left
+        int cleared_wave = 0;                 // the highest wave cleared this run
         game::Summary summary;
         bool run_ended = false;
-        bool at_base = false;     // landed: the battle waits under the base panel
+        float dying_s = 0.0f; // how long your plane has been down: the death screen waits (#239)
+        bool at_base = false; // landed: the battle waits under the base panel
         float own_blast_s = 0.0f; // how long "OWN BLAST" still shows
         float own_blast_damage = 0.0f;
         std::uint64_t runs = 0;
@@ -2091,14 +2284,39 @@ int main(int argc, char** argv) {
                 player_type = range_plane(settings.range, nation);
                 player_fits = settings.range.fits[static_cast<std::size_t>(player_type)];
                 enemy_nation = range_enemy(settings.range, nation);
+                // Inside a save, only its own planes and the fits bought for them (#310).
+                const int step = line_step(player_type);
+                if (inside_save && step >= 0) {
+                    const NationProgress& n = progress.nations[static_cast<std::size_t>(
+                        nation_slot(plane_type(player_type).nation))];
+                    if (!n.planes[static_cast<std::size_t>(step)].owned) {
+                        player_type = fighter_line(n.nation)[static_cast<std::size_t>(n.flying)];
+                        player_fits = Outfit{};
+                    }
+                    const PlaneProgress& mine =
+                        n.planes[static_cast<std::size_t>(line_step(player_type))];
+                    for (int part = 0; part < kFitParts; ++part) {
+                        const auto pt = static_cast<FitPart>(part);
+                        if (!owns_fit(mine, pt, player_fits.at(pt))) {
+                            player_fits.set(pt, 0);
+                        }
+                    }
+                }
             }
             if (plane_type(player_type).secret) {
                 player_fits = Outfit{}; // it takes none
+            }
+            // Your paint (#290): the look the save has on it (--look in a shot or sheet).
+            player_look = opts.look != Look::Plain ? opts.look : saved_look(player_type);
+            // Its look baked now, not mid-flight (a hitch) the first time it's drawn.
+            if (!tool_mode || shot_mode) {
+                static_cast<void>(sprites.bake(plane_type(player_type).model, player_look));
             }
             // Your fighter, with its real stats and your fits.
             tuning.rules.fits = {Fit{player_type, player_fits}};
             tuning.rules.rederive();
             Body b = new_plane(tuning.rules, player_type, x, y, opts.heading, 0);
+            b.look = has_looks(player_type) ? player_look : Look::Plain;
             const PlaneRules& plane = plane_of(tuning.rules, b);
             if (opts.has_height) {
                 b.z = std::fmin(opts.height, plane.flight.ceiling_u);
@@ -2142,7 +2360,12 @@ int main(int argc, char** argv) {
             score = RunScore{};
             score.earns = !plane_type(player_type).secret;
             tally = RunTally{};
+            run_unlocks.clear();
+            unlock_queue.clear();
+            unlock_s = 0.0f;
+            cleared_wave = 0;
             run_ended = false;
+            dying_s = 0.0f;
             at_base = false;
             if (training) {
                 range = Range{};
@@ -2178,6 +2401,33 @@ int main(int argc, char** argv) {
         bool target_pressed = false; // and the next-target key
         bool extinguish_pressed = false;
         bool sos_pressed = false;
+        // Pads, and the buttons with a hold (core/controls.hpp). A button down as a menu closes
+        // is no flight input until it's let go.
+        game::Gamepads pads;
+        std::uint32_t pad_prev = 0;
+        PadGate pad_gate;
+        // Menus by pad, and the game's own repeat for a direction key held (#320): both reach
+        // the screens as key presses from kGameKeys, through the same handlers as real keys.
+        PadNav pad_menu;
+        bool pad_menu_live = false;            // a menu was showing last frame
+        bool pad_last = false;                 // the pad was touched after the keyboard and mouse
+        std::optional<SDL_JoystickID> offered; // USE THIS PAD? is up, for this one
+        std::size_t pad_row_shown = 0;         // the Controller page's Pad row, last synced
+        PadCode pad_code;
+        struct HeldKey {
+            SDL_Scancode key = SDL_SCANCODE_UNKNOWN;
+            RepeatTimer timer;
+            bool fresh = false; // pressed this frame
+        } held_key;
+        Uint64 nav_at = SDL_GetTicksNS();
+        std::array<bool, kActions> tapped{}; // pressed since the last tick
+        struct Holds {
+            HoldTimer target;
+            HoldTimer auto_aim;
+            HoldTimer extinguish;
+            HoldTimer sos;
+        } holds;
+        std::string refused; // the banner that's shown in red
         bool overlay = opts.overlay;
         game::DashboardView dashboard(renderer, base_path != nullptr ? base_path : "");
 
@@ -2223,8 +2473,13 @@ int main(int argc, char** argv) {
             nation = plane_type(range_plane(settings.range, nation)).nation;
             enemy_nation = range_enemy(settings.range, nation);
             menu.home = nation;
-            hangar = open_training_hangar(nation, settings.range);
+            hangar = open_training_hangar(nation, settings.range, training_own());
             show_secret();
+        };
+        // The Hangar (#310, design/paint_unlocks.md): the save's planes and their paint looks.
+        const auto open_showcase = [&]() {
+            in_showcase = true;
+            showcase = wof::open_showcase(progress, nation);
         };
         const auto leave_training = [&]() {
             if (!training) {
@@ -2241,10 +2496,11 @@ int main(int argc, char** argv) {
             training = false;
             menu = Menu{};
             menu.home = nation;
-            front = Front{};
+            // Inside a save, Main menu and Quit come back to its Singleplayer Menu (#310).
+            front = inside_save ? single_menu() : Front{};
         };
         // The slot list (design/saves.md), read afresh each time it opens, with `lit` lit (else
-        // the slot played last). A shot shows the sample list.
+        // none: the buttons stay grey until a slot is picked). A shot shows the sample list.
         const auto open_slots = [&](const std::string& lit) {
             const bool can_save = game_dir && game_dir->ok();
             slot_list = shot_mode ? open_slot_list(sample_slots(), kSampleVersion)
@@ -2274,7 +2530,8 @@ int main(int argc, char** argv) {
             dev_progress();
             slot_name = name;
             save_slot();
-            front = Front{FrontPage::Modes, kModeEscalation};
+            inside_save = true;
+            front = single_menu(); // the save chosen: its Singleplayer Menu (#310)
         };
         const auto slot_do = [&](const SlotAction& a) {
             if (!game_dir || !game_dir->ok()) {
@@ -2285,7 +2542,8 @@ int main(int argc, char** argv) {
                     // (the list says so).
                     progress = Progress{};
                     dev_progress();
-                    front = Front{FrontPage::Modes, kModeEscalation};
+                    inside_save = true;
+                    front = single_menu();
                 }
                 return; // a shot's list is a picture
             }
@@ -2322,23 +2580,30 @@ int main(int argc, char** argv) {
                 redo(ok, ok ? a.to : a.name, "CAN'T COPY");
                 return;
             }
-            case SlotDo::Delete:
-                redo(game_dir->remove(a.name), "", "CAN'T DELETE");
+            case SlotDo::Delete: {
+                // Nothing is lit once it's gone; a slot that couldn't be deleted stays lit.
+                const bool ok = game_dir->remove(a.name);
+                redo(ok, ok ? "" : a.name, "CAN'T DELETE");
                 return;
+            }
             }
         };
         if (front.page == FrontPage::Slots) {
-            // --menu slots, and the dialogs over its sample list.
+            // --menu slots (no slot lit, so the buttons are grey), slots-pick (one lit) and the
+            // dialogs over its sample list.
             open_slots("");
-            if (opts.slot_dialog == "older" || opts.slot_dialog == "newer") {
-                slot_select(slot_list, opts.slot_dialog == "older" ? "Hardcore UK" : "Test");
+            const std::string& dialog = opts.slot_dialog;
+            if (dialog == "pick" || dialog == "delete") {
+                slot_select(slot_list, "My campaign");
+            } else if (dialog == "older" || dialog == "newer") {
+                slot_select(slot_list, dialog == "older" ? "Hardcore UK" : "Test");
             }
-            const int press = opts.slot_dialog == "name"     ? kSlotNew
-                              : opts.slot_dialog == "delete" ? kSlotDelete
-                              : opts.slot_dialog.empty()     ? -1
-                                                             : kSlotPlay;
-            if (press >= 0) {
-                (void)slot_press(slot_list, press);
+            if (dialog == "name") {
+                slot_begin_new(slot_list);
+            } else if (dialog == "delete") {
+                (void)slot_press(slot_list, kSlotDelete);
+            } else if (dialog == "older" || dialog == "newer") {
+                (void)slot_press(slot_list, kSlotPlay);
             }
         }
         // Base visits (design/base.md). The line step of the plane you're flying, or -1.
@@ -2371,6 +2636,7 @@ int main(int argc, char** argv) {
                     fitting =
                         open_fitting(plane, hangar.step,
                                      settings.range.fits[static_cast<std::size_t>(plane)], true);
+                    fitting->left_closes = from == FitFrom::Hangar; // #298
                 }
                 return;
             }
@@ -2383,21 +2649,38 @@ int main(int argc, char** argv) {
             fitting = open_fitting(fighter_line(nation)[slot], at,
                                    my_progress().planes[slot].fitted, false);
             fitting->at_base = from == FitFrom::Base;
+            fitting->left_closes = from == FitFrom::Hangar; // #298
         };
-        const auto close_fit = [&]() {
+        // Closes the fitting screen. Back to the hangar the cursor goes on to Fly, or by Left
+        // (`to_plane`, #298) onto the plane whose screen it was.
+        const auto close_fit = [&](bool to_plane = false) {
             fitting.reset();
             if (fit_from == FitFrom::Hangar) {
-                hangar_fitted(hangar); // the cursor on Fly
+                if (to_plane) {
+                    hangar_back_to_plane(hangar);
+                } else {
+                    hangar_fitted(hangar); // the cursor on Fly
+                }
             }
         };
         const auto fit_press = [&]() {
             if (!fitting) {
                 return;
             }
+            // Training inside a save: only the fits bought there for this plane (#310), whatever
+            // nation it's from.
+            const int fit_at = line_step(fitting->plane);
+            const PlaneProgress* bought = inside_save && fit_at >= 0
+                                              ? &progress
+                                                     .nations[static_cast<std::size_t>(nation_slot(
+                                                         plane_type(fitting->plane).nation))]
+                                                     .planes[static_cast<std::size_t>(fit_at)]
+                                              : nullptr;
             const FitAction did =
                 fit_free()
                     ? fitting_select_training(
-                          *fitting, settings.range.fits[static_cast<std::size_t>(fitting->plane)])
+                          *fitting, settings.range.fits[static_cast<std::size_t>(fitting->plane)],
+                          bought)
                     : fitting_select(*fitting, my_progress(), tuning.rules.price,
                                      tuning.rules.weapon);
             if (did == FitAction::Back) {
@@ -2486,6 +2769,7 @@ int main(int argc, char** argv) {
                                     world.flak.destroyed,
                                     true,
                                     /*reason=*/{}};
+            summary.unlocks = run_unlocks;
             open_end(menu, hangar_mode);
         };
         // What a menu choice asks of the game.
@@ -2574,7 +2858,7 @@ int main(int argc, char** argv) {
                 const FighterLine line = fighter_line(nation);
                 const int at = std::min(hangar.step, static_cast<int>(line.size()) - 1);
                 settings.range.plane = static_cast<int>(line[static_cast<std::size_t>(at)]);
-                hangar = open_training_hangar(nation, settings.range);
+                hangar = open_training_hangar(nation, settings.range, training_own());
             } else {
                 hangar = open_hangar(my_progress());
             }
@@ -2615,10 +2899,15 @@ int main(int argc, char** argv) {
                 save_settings(settings, settings_path);
             }
         };
-        const auto hangar_press = [&]() {
+        // Enter, or Right (`right`, #298: on a plane you own, what Enter does; on the tabs, the
+        // next nation or page).
+        const auto hangar_press = [&](bool right = false) {
             const HangarAction action =
-                training_hangar ? hangar_select_training(hangar, settings.range)
-                                : hangar_select(hangar, my_progress(), tuning.rules.price);
+                training_hangar
+                    ? (right ? hangar_right_training(hangar, settings.range, training_own())
+                             : hangar_select_training(hangar, settings.range, training_own()))
+                    : (right ? hangar_right(hangar, my_progress(), tuning.rules.price)
+                             : hangar_select(hangar, my_progress(), tuning.rules.price));
             if (!training_hangar && hangar.secret) {
                 raptor_chosen = hangar.secret_flying;
             }
@@ -2650,8 +2939,11 @@ int main(int argc, char** argv) {
                 }
             } else if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) {
                 const SDL_Scancode key = e.key.scancode;
-                // The code, typed: the letters keep their usual jobs too.
-                if (e.key.key >= SDLK_A && e.key.key <= SDLK_Z) {
+                // The code, typed: the letters keep their usual jobs too. The game's own keys
+                // (the pad, a held key's repeats) aren't typing.
+                if (e.key.which == kGameKeys) {
+                    // neither part of the code nor a break in it
+                } else if (e.key.key >= SDLK_A && e.key.key <= SDLK_Z) {
                     const auto letter = static_cast<char>('a' + (e.key.key - SDLK_A));
                     if (code_feed(secret_code, letter) && !raptor_unlocked) {
                         raptor_unlocked = true;
@@ -2667,7 +2959,7 @@ int main(int argc, char** argv) {
                 } else if (key == SDL_SCANCODE_DOWN || key == SDL_SCANCODE_S) {
                     hangar_move(hangar, 1);
                 } else if (key == SDL_SCANCODE_RIGHT || key == SDL_SCANCODE_D) {
-                    hangar_do(hangar_side(hangar, 1));
+                    hangar_press(true); // on a plane you own, into its fitting screen (#298)
                 } else if (key == SDL_SCANCODE_LEFT || key == SDL_SCANCODE_A) {
                     hangar_do(hangar_side(hangar, -1));
                 } else if (key == SDL_SCANCODE_RETURN || key == SDL_SCANCODE_KP_ENTER ||
@@ -2675,7 +2967,7 @@ int main(int argc, char** argv) {
                     closed_by = static_cast<int>(key); // not a flight key until let go
                     hangar_press();
                 } else if (key == SDL_SCANCODE_ESCAPE) {
-                    // Back a step: to the campaign modes, or from training to the title.
+                    // Back a step: to the Campaign Menu, or from training to the Singleplayer Menu.
                     const bool was_training = training_hangar;
                     to_title();
                     if (!was_training) {
@@ -2716,7 +3008,9 @@ int main(int argc, char** argv) {
                 } else if (key == SDL_SCANCODE_RIGHT || key == SDL_SCANCODE_D) {
                     fitting_side(*fitting, 1);
                 } else if (key == SDL_SCANCODE_LEFT || key == SDL_SCANCODE_A) {
-                    fitting_side(*fitting, -1);
+                    if (fitting_side(*fitting, -1) == FitAction::Back) {
+                        close_fit(true); // from a hangar's parts: back onto the plane (#298)
+                    }
                 } else if (key == SDL_SCANCODE_RETURN || key == SDL_SCANCODE_KP_ENTER ||
                            key == SDL_SCANCODE_SPACE) {
                     closed_by = static_cast<int>(key); // not a flight key until let go
@@ -2731,20 +3025,31 @@ int main(int argc, char** argv) {
             if (!fitting) {
                 return;
             }
-            // Training: everything free (Fitting::training), so the progress shown doesn't count.
-            game::draw_fitting(renderer, *fitting, my_progress(), fit_fitted(), tuning.rules,
-                               units_of(settings.units, nation), view_w, view_h);
+            // Training: free, from what the save owns of the plane's nation (all of it outside a
+            // save, #310).
+            const NationProgress& of_plane = progress.nations[static_cast<std::size_t>(
+                nation_slot(plane_type(fitting->plane).nation))];
+            const bool open = fit_free() && !inside_save;
+            game::draw_fitting(renderer, *fitting, open ? all_owned(of_plane) : of_plane,
+                               fit_fitted(), tuning.rules, units_of(settings.units, nation), view_w,
+                               view_h);
         };
         const auto front_do = [&](FrontAction action) {
             if (action == FrontAction::Slots) {
-                // A slot must be chosen again to play on: the one being played is lit.
-                const std::string was = slot_name;
+                // A slot must be picked again to play on: none is lit, not even the one just
+                // played (it is still first in the list).
                 slot_name.clear();
-                open_slots(was);
+                inside_save = false;
+                open_slots("");
             } else if (action == FrontAction::Escalation) {
                 open_campaign_hangar();
             } else if (action == FrontAction::Training) {
                 open_training_screen();
+            } else if (action == FrontAction::Hangar) {
+                open_showcase();
+            } else if (action == FrontAction::Title) {
+                slot_name.clear(); // out of the save: Singleplayer chooses one again
+                inside_save = false;
             } else if (action == FrontAction::Options) {
                 open_options(menu);
             } else if (action == FrontAction::Exit) {
@@ -2775,7 +3080,61 @@ int main(int argc, char** argv) {
                     closed_by = static_cast<int>(key);
                     front_do(front_select(front));
                 } else if (key == SDL_SCANCODE_ESCAPE) {
-                    front_do(front_back(front)); // the title stays: only Exit quits
+                    front_do(front_back(front)); // the title stays: only Quit quits
+                }
+            }
+        };
+        // The Hangar's keys and mouse (core/showcase.hpp, #310): a look equipped is saved at once.
+        const auto showcase_do = [&](ShowcaseAction a) {
+            if (a == ShowcaseAction::Equipped) {
+                save_slot();
+            } else if (a == ShowcaseAction::Back) {
+                in_showcase = false;
+                showcase_art.clear();
+                front = single_menu();
+            }
+        };
+        const auto showcase_event = [&](const SDL_Event& e) {
+            if (e.type == SDL_EVENT_MOUSE_MOTION || e.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
+                const SDL_FPoint at = mouse_view(renderer, e, screen.fit);
+                bool look = false;
+                int index = 0;
+                if (!game::showcase_hit(showcase, progress, screen.fit.w, screen.fit.h, at.x, at.y,
+                                        look, index)) {
+                    return;
+                }
+                const bool click =
+                    e.type == SDL_EVENT_MOUSE_BUTTON_DOWN && e.button.button == SDL_BUTTON_LEFT;
+                if (look) {
+                    showcase_point_look(showcase, progress, index);
+                    if (click && showcase.in_looks) {
+                        showcase_do(showcase_select(showcase, progress));
+                    }
+                } else if (!showcase.in_looks || click) {
+                    // Over the planes: lights one; a click opens its looks.
+                    showcase_point_plane(showcase, progress, index);
+                    if (click) {
+                        showcase_do(showcase_select(showcase, progress));
+                    }
+                }
+            } else if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) {
+                const SDL_Scancode key = e.key.scancode;
+                if (key == SDL_SCANCODE_F11) {
+                    toggle_fullscreen();
+                } else if (key == SDL_SCANCODE_UP || key == SDL_SCANCODE_W) {
+                    showcase_move(showcase, progress, -1);
+                } else if (key == SDL_SCANCODE_DOWN || key == SDL_SCANCODE_S) {
+                    showcase_move(showcase, progress, 1);
+                } else if (key == SDL_SCANCODE_LEFT || key == SDL_SCANCODE_A) {
+                    showcase_nation(showcase, progress, -1);
+                } else if (key == SDL_SCANCODE_RIGHT || key == SDL_SCANCODE_D) {
+                    showcase_nation(showcase, progress, 1);
+                } else if (key == SDL_SCANCODE_RETURN || key == SDL_SCANCODE_KP_ENTER ||
+                           key == SDL_SCANCODE_SPACE) {
+                    closed_by = static_cast<int>(key);
+                    showcase_do(showcase_select(showcase, progress));
+                } else if (key == SDL_SCANCODE_ESCAPE) {
+                    showcase_do(showcase_back(showcase));
                 }
             }
         };
@@ -2791,20 +3150,21 @@ int main(int argc, char** argv) {
             } else if (e.type == SDL_EVENT_MOUSE_MOTION || click) {
                 const SDL_FPoint at = mouse_view(renderer, e, screen.fit);
                 switch (slot_list.mode) {
-                case SlotMode::Browse:
+                case SlotMode::Browse: {
+                    // Pointing lights only a button; a click lights a slot, a double click plays
+                    // it, and + NEW SLOT is a button (owner, 2026-12-11).
+                    const int b = slot_button_at(w, h, at.x, at.y);
+                    slot_mouse_moved(slot_list, b);
+                    if (!click) {
+                        break;
+                    }
                     if (const int row = slot_row_at(slot_list, w, h, at.x, at.y); row >= 0) {
-                        // A click lights a slot, a double click plays it; + NEW SLOT is a button.
-                        slot_point_row(slot_list, row);
-                        if (click && (slot_on_new(slot_list) || e.button.clicks >= 2)) {
-                            slot_do(slot_input(slot_list, MenuInput::Select));
-                        }
-                    } else if (const int b = slot_button_at(w, h, at.x, at.y); b >= 0) {
-                        slot_point_button(slot_list, b);
-                        if (click) {
-                            slot_do(slot_press(slot_list, b));
-                        }
+                        slot_do(slot_click_row(slot_list, row, e.button.clicks));
+                    } else if (b >= 0) {
+                        slot_do(slot_press(slot_list, b));
                     }
                     break;
+                }
                 case SlotMode::ConfirmDelete:
                 case SlotMode::WarnOlder:
                     if (const int c = slot_choice_at(w, h, at.x, at.y); c >= 0) {
@@ -2815,8 +3175,8 @@ int main(int argc, char** argv) {
                     }
                     break;
                 case SlotMode::Blocked:
-                    if (click) { // its one button: Back
-                        slot_do(slot_input(slot_list, MenuInput::Back));
+                    if (click) { // its one button: Back, staying with the mouse
+                        slot_do(slot_choose(slot_list, 1));
                     }
                     break;
                 case SlotMode::Naming:
@@ -2836,12 +3196,6 @@ int main(int argc, char** argv) {
                     } else if (!e.key.repeat && key == SDL_SCANCODE_ESCAPE) {
                         slot_do(slot_input(slot_list, MenuInput::Back));
                     }
-                } else if (!e.key.repeat && slot_list.mode == SlotMode::Browse &&
-                           (key == SDL_SCANCODE_N || key == SDL_SCANCODE_R ||
-                            key == SDL_SCANCODE_C)) {
-                    slot_do(slot_press(slot_list, key == SDL_SCANCODE_N   ? kSlotNew
-                                                  : key == SDL_SCANCODE_R ? kSlotRename
-                                                                          : kSlotCopy));
                 } else if (const std::optional<MenuInput> in = menu_input_of(key);
                            in && !e.key.repeat) {
                     if (*in == MenuInput::Select) {
@@ -2860,6 +3214,45 @@ int main(int argc, char** argv) {
                 } else {
                     SDL_StopTextInput(window);
                 }
+            }
+        };
+        // The paint looks earned flying this plane in the campaign (#290, design/paint_unlocks.md):
+        // the planes shot down this sortie and the waves cleared this run, against its goals. A
+        // look unlocks at once, says so on the message strip, and is saved straight away, as are
+        // new bests. Never in training, and never in a shot.
+        const auto note_unlocks = [&]() {
+            const int line_at = line_step(player_type);
+            if (shot_mode || line_at < 0 || !has_looks(player_type)) {
+                return;
+            }
+            PlaneProgress& p =
+                progress
+                    .nations[static_cast<std::size_t>(nation_slot(plane_type(player_type).nation))]
+                    .planes[static_cast<std::size_t>(line_at)];
+            const int kills = score.fighters + score.bombers; // planes only
+            const PlaneProgress before = p;
+            for (const Unlocked& u : note_progress(p, player_type, kills, cleared_wave)) {
+                const std::string said = unlock_message(u.plane, u.look);
+                unlock_queue.push_back(said); // shown after this tick's other news
+                run_unlocks.push_back(said);
+            }
+            if (!(p == before)) {
+                save_slot();
+            }
+        };
+        // The unlock messages take the strip in turn, 6 s each, over any other news.
+        const auto show_unlocks = [&]() {
+            if (unlock_queue.empty()) {
+                return;
+            }
+            if (unlock_s <= 0.0f) {
+                unlock_s = 6.0f; // the next one starts
+            }
+            banner = unlock_queue.front();
+            banner_s = unlock_s;
+            unlock_s -= kTickSeconds;
+            if (unlock_s <= 0.0f) {
+                unlock_queue.pop_front();
             }
         };
         // A run's end away from base: what you'd earned since your last landing is lost.
@@ -2887,6 +3280,7 @@ int main(int argc, char** argv) {
                                     world.flak.destroyed,
                                     false,
                                     loss_report(me)};
+            summary.unlocks = run_unlocks;
         };
         // The view to the window (or a screenshot) at `scale`, from the top-left (the last partial
         // art pixel is cropped): the play area at its own scale first, when it's showing.
@@ -2988,14 +3382,97 @@ int main(int argc, char** argv) {
             end_run();
         }
 
+        const auto say = [&](const SettingNotice& n) {
+            apply_menu(MenuAction::SettingsChanged);
+            banner = n.text;
+            banner_s = 2.0f;
+            refused = n.refused ? n.text : std::string{};
+        };
+        const auto press = [&](Action a) {
+            switch (a) {
+            case Action::ZoomIn:
+            case Action::ZoomOut:
+                settings.zoom = zoom_step(settings.zoom, a == Action::ZoomIn ? -1 : 1);
+                apply_menu(MenuAction::SettingsChanged);
+                banner = settings.zoom == Zoom::Close ? "ZOOM: CLOSE"
+                         : settings.zoom == Zoom::Far ? "ZOOM: FAR"
+                                                      : "ZOOM: MEDIUM";
+                banner_s = 2.0f;
+                break;
+            case Action::RadarRange:
+                // Only the jet has a radar.
+                if (plane_type(world.bodies[0].type).panel == PanelKind::Jet) {
+                    radar_range = (radar_range + 1) % static_cast<int>(kRadarMiles.size());
+                    banner = format(
+                        "RADAR: %d MILES",
+                        static_cast<int>(kRadarMiles[static_cast<std::size_t>(radar_range)]));
+                    banner_s = 2.0f;
+                }
+                break;
+            case Action::SwitchHeavy:
+                switch_pressed = true;
+                break;
+            case Action::NextWave:
+                next_pressed = true;
+                break;
+            case Action::AimForgiveness:
+                say(cycle_aim(settings));
+                break;
+            case Action::NextTarget: // a tap or a hold: the tick's timers decide
+            case Action::AutoTargeting:
+            case Action::Extinguish:
+            case Action::Sos:
+                tapped[static_cast<std::size_t>(a)] = true;
+                break;
+            default:
+                break; // held: read each tick
+            }
+        };
+
         while (running) {
+            // Training inside a save offers only its own planes (#310), whichever menu is open.
+            menu.own = inside_save ? &progress : nullptr;
             const bool run_over = world.bodies[0].outcome != Outcome::Flying;
             const bool paused = menu.page != MenuPage::Closed;
-            SDL_Event e;
-            while (SDL_PollEvent(&e)) {
+            const auto busy = [&]() {
+                return at_front || in_hangar || fitting || menu.page != MenuPage::Closed;
+            };
+            // A slot's name being typed: letters are text, not keys.
+            const auto typing = [&]() {
+                return at_front && menu.page == MenuPage::Closed &&
+                       front.page == FrontPage::Slots && slot_list.mode == SlotMode::Naming;
+            };
+            // Each event, real or the game's own (kGameKeys), goes to the screen showing.
+            const auto on_event = [&](const SDL_Event& e) {
                 const bool in_menu = menu.page != MenuPage::Closed;
+                pads.handle(e);
+                // The pointer hides while the keyboard or a pad is used, back when the mouse
+                // moves (#320).
+                if ((e.type == SDL_EVENT_KEY_DOWN && e.key.which != kGameKeys) ||
+                    e.type == SDL_EVENT_MOUSE_MOTION || e.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
+                    pad_last = false;
+                }
+                if (e.type == SDL_EVENT_MOUSE_MOTION) {
+                    SDL_ShowCursor();
+                } else if (e.type == SDL_EVENT_KEY_DOWN && e.key.which != kGameKeys) {
+                    SDL_HideCursor();
+                }
+                // A direction key pressed in a menu repeats while held, timed by the game.
+                if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat && e.key.which != kGameKeys) {
+                    held_key = HeldKey{};
+                    if (busy() && !menu.capturing && repeats_held(e.key.scancode, typing())) {
+                        held_key.key = e.key.scancode;
+                        held_key.fresh = true;
+                        (void)held_key.timer.update(true, 0.0f); // the press: this event
+                    }
+                }
                 if (e.type == SDL_EVENT_QUIT) {
                     running = false;
+                } else if (offered && (e.type == SDL_EVENT_KEY_DOWN ||
+                                       e.type == SDL_EVENT_MOUSE_BUTTON_DOWN)) {
+                    if (e.type == SDL_EVENT_KEY_DOWN && e.key.which != kGameKeys) {
+                        offered.reset(); // the keyboard says no, by carrying on
+                    }
                 } else if (e.type == SDL_EVENT_WINDOW_ENTER_FULLSCREEN ||
                            e.type == SDL_EVENT_WINDOW_LEAVE_FULLSCREEN) {
                     const bool full = e.type == SDL_EVENT_WINDOW_ENTER_FULLSCREEN;
@@ -3005,6 +3482,8 @@ int main(int argc, char** argv) {
                     }
                 } else if (fitting) {
                     fitting_event(e); // over the hangar, the base or Training Options (#262)
+                } else if (at_front && in_showcase && !in_menu) {
+                    showcase_event(e);
                 } else if (at_front && !in_menu && front.page == FrontPage::Slots) {
                     slots_event(e);
                 } else if (at_front && !in_menu) {
@@ -3052,12 +3531,6 @@ int main(int argc, char** argv) {
                         if (can_pause(world.bodies.front())) {
                             open_menu(menu);
                         }
-                    } else if (e.key.key == SDLK_F3) {
-                        settings.your_aim = static_cast<HeightRule>(
-                            (static_cast<int>(settings.your_aim) + 1) % kHeightRules);
-                        apply_menu(MenuAction::SettingsChanged);
-                        banner = format("GUN AIM: %s", height_rule_name(settings.your_aim));
-                        banner_s = 2.0f;
                     } else if (training && e.key.key == SDLK_F4) {
                         marker = !marker;
                     } else if (training && !run_over && e.key.key == SDLK_F5) {
@@ -3089,35 +3562,175 @@ int main(int argc, char** argv) {
                                     static_cast<int>(std::lround(tuning.look.crater_max)));
                         banner = part_report(world.bodies[0], *pad, tuning.rules);
                         banner_s = 2.0f;
-                    } else if (game::is_key(settings.keys, Action::ZoomIn, e.key.scancode) ||
-                               game::is_key(settings.keys, Action::ZoomOut, e.key.scancode)) {
-                        const bool in = game::is_key(settings.keys, Action::ZoomIn, e.key.scancode);
-                        settings.zoom = zoom_step(settings.zoom, in ? -1 : 1);
-                        apply_menu(MenuAction::SettingsChanged);
-                        banner = settings.zoom == Zoom::Close ? "ZOOM: CLOSE"
-                                 : settings.zoom == Zoom::Far ? "ZOOM: FAR"
-                                                              : "ZOOM: MEDIUM";
-                        banner_s = 2.0f;
-                    } else if (game::is_key(settings.keys, Action::RadarRange, e.key.scancode)) {
-                        // Only the jet has a radar.
-                        if (plane_type(world.bodies[0].type).panel == PanelKind::Jet) {
-                            radar_range = (radar_range + 1) % static_cast<int>(kRadarMiles.size());
-                            banner =
-                                format("RADAR: %d MILES",
-                                       static_cast<int>(
-                                           kRadarMiles[static_cast<std::size_t>(radar_range)]));
-                            banner_s = 2.0f;
+                    } else {
+                        for (std::size_t i = 0; i < kActions; ++i) {
+                            const auto a = static_cast<Action>(i);
+                            if (game::is_key(settings.keys, a, e.key.scancode)) {
+                                press(a);
+                            }
                         }
-                    } else if (game::is_key(settings.keys, Action::SwitchHeavy, e.key.scancode)) {
-                        switch_pressed = true;
-                    } else if (game::is_key(settings.keys, Action::NextWave, e.key.scancode)) {
-                        next_pressed = true;
-                    } else if (game::is_key(settings.keys, Action::NextTarget, e.key.scancode)) {
-                        target_pressed = true;
-                    } else if (game::is_key(settings.keys, Action::Extinguish, e.key.scancode)) {
-                        extinguish_pressed = true;
-                    } else if (game::is_key(settings.keys, Action::Sos, e.key.scancode)) {
-                        sos_pressed = true;
+                    }
+                }
+            };
+            SDL_Event e;
+            while (SDL_PollEvent(&e)) {
+                on_event(e);
+            }
+            // Your pad: Start pauses and resumes, its buttons act, and unplugged it pauses.
+            const PadState pad_now = pads.read();
+            const std::uint32_t pad_new = (pad_now.buttons | pads.take_pressed()) & ~pad_prev;
+            pad_prev = pad_now.buttons;
+            pad_gate.begin(pad_now.buttons);
+            const bool unplugged = pads.take_unplugged();
+            if (pads.take_connected()) {
+                pad_connected(settings); // auto-leveling: Joystick Relative (#325)
+            }
+            PadState pad_started;
+            pad_started.buttons = pad_new;
+            if (pad_started.down(PadButton::Start) && !at_front && !in_hangar && !fitting) {
+                if (menu.page == MenuPage::Pause) {
+                    apply_menu(menu_input(menu, MenuInput::Back, settings));
+                } else if (menu.page == MenuPage::Closed && can_pause(world.bodies.front())) {
+                    open_menu(menu);
+                }
+            } else if (unplugged && !busy() && can_pause(world.bodies.front())) {
+                open_menu(menu);
+            }
+            // Menus by pad (#320), and the keyboard's held direction repeating. A menu that has
+            // just come up takes nothing already held on the pad until it's let go.
+            const Uint64 nav_now = SDL_GetTicksNS();
+            const float nav_dt = std::min(0.25f, static_cast<float>(nav_now - nav_at) / 1e9f);
+            nav_at = nav_now;
+            // Which pad is yours, and USE THIS PAD? for A on another one (menus only).
+            pads.prefer(settings.pad.name);
+            if (menu.page == MenuPage::Controller && menu.pad != static_cast<int>(pad_row_shown)) {
+                pads.choose(static_cast<std::size_t>(menu.pad));
+            }
+            const std::optional<game::OtherPress> other = pads.take_other();
+            bool answered = false; // this frame's A or B was the offer's, not the menu's
+            if (offered) {
+                const bool yes =
+                    (other && other->button == PadButton::A) || pad_started.down(PadButton::A);
+                const bool no =
+                    (other && other->button == PadButton::B) || pad_started.down(PadButton::B);
+                if (yes && !pads.name_of(*offered).empty()) {
+                    settings.pad.name = pads.name_of(*offered);
+                    pads.prefer(settings.pad.name);
+                    pads.choose_id(*offered);
+                    save_settings(settings, settings_path);
+                }
+                if (yes || no || !busy() || pads.name_of(*offered).empty()) {
+                    offered.reset();
+                    nav_hold_off(pad_menu, pads.read());
+                    answered = true;
+                }
+            } else if (other && other->button == PadButton::A && busy() && !menu.capturing) {
+                offered = other->id;
+            }
+            menu.pads = pads.names();
+            pad_row_shown = menu.pads.empty() ? 0 : pads.yours();
+            menu.pad = static_cast<int>(pad_row_shown);
+            menu.pad_model = opts.pad_model.value_or(pads.model());
+            // A binding on the Controller page takes the next button pressed.
+            const bool binding = menu.page == MenuPage::Controller && menu.capturing;
+            if (binding && !offered) {
+                for (int b = 0; b < kPadButtons; ++b) {
+                    if (pad_started.down(static_cast<PadButton>(b))) {
+                        apply_menu(menu_pad(menu, static_cast<PadButton>(b), settings));
+                        break;
+                    }
+                }
+            }
+            // The secret code, with Select held on the plane screen: nothing else answers then.
+            const bool coding = !fitting && !at_front && in_hangar &&
+                                menu.page == MenuPage::Closed && pad_now.down(PadButton::Back);
+            if (pad_code.feed(coding ? pad_now.buttons : 0u, pad_new) && !raptor_unlocked) {
+                raptor_unlocked = true;
+                show_secret();
+            }
+            if (coding || offered || answered || binding) {
+                nav_hold_off(pad_menu, pad_now);
+            } else if (busy()) {
+                const bool came_up = !pad_menu_live;
+                if (came_up) {
+                    nav_hold_off(pad_menu, pad_now);
+                }
+                const std::vector<NavKey> nav =
+                    pad_nav(pad_menu, pad_now, came_up ? 0u : pad_new, nav_dt);
+                for (const NavKey k : nav) {
+                    if (!busy()) {
+                        break; // the last one closed the menu: the rest aren't flight input
+                    }
+                    const bool plane_screen =
+                        !fitting && !at_front && in_hangar && menu.page == MenuPage::Closed;
+                    const SDL_Scancode key = key_of(k);
+                    if (k == NavKey::PrevNation || k == NavKey::NextNation) {
+                        if (plane_screen) { // from anywhere on it, as Left/Right on its tab
+                            hangar_do(k == NavKey::NextNation ? HangarAction::NextNation
+                                                              : HangarAction::PrevNation);
+                        } else if (at_front && in_showcase && menu.page == MenuPage::Closed) {
+                            // The Hangar's nations too (owner, 2026-12-10, #310/#320).
+                            showcase_nation(showcase, progress, k == NavKey::NextNation ? 1 : -1);
+                        }
+                    } else if (k == NavKey::PrevPage || k == NavKey::NextPage) {
+                        if (plane_screen) {
+                            hangar_page_step(hangar, k == NavKey::NextPage ? 1 : -1);
+                        }
+                    } else if (k == NavKey::Clear && menu.page != MenuPage::Controls) {
+                        // X clears a key binding, and is nothing elsewhere (the slot list's
+                        // Delete is a button to choose, not X).
+                    } else if (!menu.capturing || k == NavKey::Back || k == NavKey::Clear) {
+                        // A binding waiting for a key takes only Back (cancel) and Clear.
+                        on_event(game_key(key));
+                    }
+                    if (menu.page == MenuPage::Controller && menu.capturing) {
+                        break; // the next press is the binding
+                    }
+                }
+            }
+            pad_menu_live = busy();
+            // The pointer hides while the pad is used, in a menu or in flight.
+            const bool pad_used = pad_new != 0u || std::abs(pad_now.left_x) > kStickMenu ||
+                                  std::abs(pad_now.left_y) > kStickMenu ||
+                                  std::abs(pad_now.right_y) > kStickMenu;
+            if (pad_used) {
+                SDL_HideCursor();
+            }
+            if (pad_touched(pad_now, pad_new)) {
+                pad_last = true;
+            }
+            game::ui::set_prompting(opts.pad_model ? std::optional(family_of(*opts.pad_model))
+                                    : pad_last     ? std::optional(pads.family())
+                                                   : std::nullopt);
+            if (held_key.key != SDL_SCANCODE_UNKNOWN) {
+                const bool* keys_down = SDL_GetKeyboardState(nullptr);
+                const auto still = [&]() {
+                    return busy() && !menu.capturing &&
+                           keys_down[static_cast<std::size_t>(held_key.key)];
+                };
+                // The press's own frame: the time it covers began before the press.
+                const float dt = held_key.fresh ? 0.0f : nav_dt;
+                held_key.fresh = false;
+                for (int n = held_key.timer.update(still(), dt); n > 0 && still(); --n) {
+                    on_event(game_key(held_key.key));
+                }
+                if (!still()) {
+                    held_key = HeldKey{};
+                }
+            }
+            // A pad button that closed a menu this frame, or is held as it closes, waits to be
+            // let go before it flies.
+            pad_gate.settle(busy(), pad_now.buttons, pad_new);
+            if (busy()) {
+                holds = Holds{};
+                tapped = {};
+            } else {
+                for (std::size_t i = 0; i < kActions; ++i) {
+                    const auto a = static_cast<Action>(i);
+                    const auto button = pad_button_of(settings.pad, a);
+                    if (button && pad_started.down(*button) &&
+                        pad_gate.flight(1u << static_cast<unsigned>(*button)) != 0u) {
+                        press(a);
                     }
                 }
             }
@@ -3135,20 +3748,30 @@ int main(int argc, char** argv) {
             if (at_front || in_hangar) {
                 playing = false;
                 SDL_SetRenderTarget(renderer, screen.target);
-                if (at_front && front.page == FrontPage::Slots) {
+                if (at_front && in_showcase) {
+                    game::draw_showcase(renderer, showcase_art, showcase, progress, screen.fit.w,
+                                        screen.fit.h);
+                } else if (at_front && front.page == FrontPage::Slots) {
                     // The name's cursor blinks (always on in a shot).
                     const bool caret = shot_mode || (SDL_GetTicks() / 400) % 2 == 0;
                     game::draw_slots(renderer, slot_list, screen.fit.w, screen.fit.h, caret);
                 } else if (at_front) {
-                    game::draw_front(renderer, front, screen.fit.w, screen.fit.h, WOF_BUILD);
+                    game::draw_front(renderer, front, screen.fit.w, screen.fit.h, WOF_BUILD,
+                                     slot_name.c_str());
                 } else {
-                    game::draw_hangar(renderer, hangar, my_progress(), nation, settings.range,
-                                      tuning.rules, units_of(settings.units, nation), screen.fit.w,
-                                      screen.fit.h);
+                    game::draw_hangar(renderer, hangar,
+                                      training_hangar && !inside_save ? all_owned(my_progress())
+                                                                      : my_progress(),
+                                      nation, settings.range, tuning.rules,
+                                      units_of(settings.units, nation), screen.fit.w, screen.fit.h);
                 }
                 game::draw_menu(renderer, menu, settings, tuning.rules.weapon, screen.fit.w,
                                 screen.fit.h); // the options, or Training Options
                 draw_fit(screen.fit.w, screen.fit.h);
+                if (offered) {
+                    game::draw_pad_offer(renderer, pads.family(), pads.name_of(*offered),
+                                         screen.fit.w, screen.fit.h);
+                }
                 if (shot_mode) {
                     exit_code = save_shot() ? exit_code : 1;
                     break;
@@ -3195,13 +3818,52 @@ int main(int argc, char** argv) {
             tuning.rules.player_collisions = settings.collisions;
             InputCommand scripted;
             scripted.guns = opts.hold_fire;
+            scripted.cannons = opts.hold_fire;
             scripted.heavy = opts.hold_bomb;
-            for (int t = 0; t < ticks && world.bodies[0].outcome == Outcome::Flying; ++t) {
+            // After a crash of yours the battle goes on a moment before the death screen
+            // (look.death_wait_s), so you see your plane burning on the ground.
+            const auto stepping = [&]() {
+                return !run_ended &&
+                       (world.bodies[0].outcome == Outcome::Flying ||
+                        !death_screen_due(world.bodies[0], dying_s, tuning.look.death_wait_s));
+            };
+            for (int t = 0; t < ticks && stepping(); ++t) {
+                if (world.bodies[0].outcome != Outcome::Flying) {
+                    dying_s += kTickSeconds;
+                }
                 previous = world.bodies;
-                const InputCommand asked =
-                    shot_mode ? scripted
-                              : game::read_command(settings, keys.data(), switch_pressed,
-                                                   next_pressed, extinguish_pressed, sos_pressed);
+                InputCommand asked = scripted;
+                bool closest_pressed = false;
+                if (!shot_mode) {
+                    PadState pad = pad_now;
+                    pad.buttons = pad_gate.flight(pad.buttons);
+                    const auto down = [&](Action a) {
+                        const KeyPair& k = settings.keys[static_cast<std::size_t>(a)];
+                        const auto button = pad_button_of(settings.pad, a);
+                        return tapped[static_cast<std::size_t>(a)] ||
+                               (k.main != kNoKey && keys[static_cast<std::size_t>(k.main)]) ||
+                               (k.alt != kNoKey && keys[static_cast<std::size_t>(k.alt)]) ||
+                               (button && pad.down(*button));
+                    };
+                    const auto target = holds.target.update(down(Action::NextTarget), kTickSeconds);
+                    target_pressed = target_pressed || target.tap;
+                    closest_pressed = target.hold;
+                    const auto aiming =
+                        holds.auto_aim.update(down(Action::AutoTargeting), kTickSeconds);
+                    if (aiming.tap) {
+                        say(cycle_auto_targeting(settings));
+                    } else if (aiming.hold) {
+                        say(toggle_targeting_aid(settings));
+                    }
+                    extinguish_pressed =
+                        holds.extinguish.update(down(Action::Extinguish), kTickSeconds).hold;
+                    sos_pressed = holds.sos.update(down(Action::Sos), kTickSeconds).hold;
+                    tapped = {};
+                    asked = merge_commands(game::read_command(settings, keys.data(), switch_pressed,
+                                                              next_pressed, extinguish_pressed,
+                                                              sos_pressed, pads.any()),
+                                           pad_command(pad, settings.pad));
+                }
                 const std::array<InputCommand, 1> commands = {
                     assist(steering, world, tuning.rules, 0, lock.body,
                            auto_targeting_in_use(settings), asked)};
@@ -3218,7 +3880,7 @@ int main(int argc, char** argv) {
                 } else {
                     score_tick(score, world, tuning.rules.score, kTickSeconds);
                 }
-                update_lock(lock, world, 0, target_pressed);
+                update_lock(lock, world, 0, target_pressed, closest_pressed);
                 target_pressed = false;
                 effects.add(world.events, tuning.rules.weapon.blast_radius_u,
                             static_cast<int>(std::lround(tuning.look.crater_max)));
@@ -3307,22 +3969,34 @@ int main(int argc, char** argv) {
                         const std::string done = format("WAVE %d CLEARED", ev.who);
                         banner = banner_s > 0.0f ? banner + "   " + done : done;
                         banner_s = 4.0f;
+                        // Every wave up to it is down: the Tour Complete goals count these
+                        // (#290), never a wave called early over a straggler.
+                        cleared_wave = std::max(cleared_wave, ev.who);
                     }
                 }
+                if (!training) {
+                    note_unlocks(); // after the tick's kills and clears
+                }
+                show_unlocks();
                 if (!run_ended && !at_base && world.bodies[0].outcome != Outcome::Flying) {
                     if (got_home(world.bodies[0])) {
                         arrive();
-                    } else {
+                    } else if (death_screen_due(world.bodies[0], dying_s,
+                                                tuning.look.death_wait_s)) {
                         end_run();
                     }
                 }
             }
-            if (world.bodies[0].outcome != Outcome::Flying && !shot_mode && !held_still) {
-                // The run is over and the world waits, but the fire and smoke play out on the
-                // death screen. A menu, the base's too, holds them still (owner, 2026-12-04).
+            // The run is over and the world waits (the ticks above stop).
+            const bool waiting = !stepping();
+            if (waiting && !shot_mode && !held_still) {
+                // But the fire and smoke play out on the death screen. A menu, the base's too,
+                // holds them still (owner, 2026-12-04).
                 effects.tick(frame_s);
             }
-            const float alpha = shot_mode ? 1.0f : step.alpha();
+            // A waiting world is drawn as its last tick left it: between ticks, the view, planes
+            // and bombs rocked by a tick's flight as the time went by (#324).
+            const float alpha = shot_mode || waiting ? 1.0f : step.alpha();
 
             // The world into the play area's target: 1:1 in its art pixels at your height, the
             // ground shrinking as you climb and everything else by its depth (design/planes.md).
@@ -3357,7 +4031,7 @@ int main(int argc, char** argv) {
                                                       : world.bodies[i]);
             }
             draw_scene(renderer, xf, world, plane, enemies, sprites, bomb_sprites, effects, tuning,
-                       marker);
+                       marker, alpha);
             if (overlay) {
                 draw_pilot_labels(renderer, xf, world, enemies);
             }
@@ -3393,8 +4067,9 @@ int main(int argc, char** argv) {
             // nation's style (in training that can be the other one).
             const Nation flying_for = training ? plane_type(plane.type).nation : nation;
             PanelState gauges = panel_state(world, previous[0], plane, tuning.rules, flying_for);
-            gauges.assisted = settings.auto_level == AutoLevel::Assisted ||
-                              settings.auto_level == AutoLevel::AssistGlide;
+            const AutoLevel level_now = auto_level_in_use(settings, pads.any()); // #325
+            gauges.assisted =
+                level_now == AutoLevel::Assisted || level_now == AutoLevel::AssistGlide;
             gauges.own_blast = own_blast_s > 0.0f;
             // A fuel leak makes the FUEL lamp blink, faster the worse it is.
             const Body& leaking = world.bodies.front();
@@ -3463,6 +4138,7 @@ int main(int argc, char** argv) {
             }
             said.notice = banner;
             said.notice_s = banner_s;
+            said.notice_warns = !refused.empty() && banner == refused;
             said.status =
                 training
                     ? std::string("TRAINING RANGE")
@@ -3481,10 +4157,46 @@ int main(int argc, char** argv) {
                 said.offer = code != kNoKey
                                  ? "PRESS " + game::key_label(code) + " FOR THE NEXT WAVE"
                                  : std::string("BIND A NEXT WAVE KEY (ESC, CONTROLS)");
+                if (game::ui::prompting()) {
+                    const auto button = pad_button_of(settings.pad, Action::NextWave);
+                    said.offer =
+                        button ? std::string("PRESS ") + pad_token(*button) + " FOR THE NEXT WAVE"
+                               : std::string("BIND A NEXT WAVE BUTTON");
+                }
+            }
+            const auto filling = [&](const HoldTimer& hold, const char* name, bool matters) {
+                const auto share = hold.share();
+                if (said.hold_name.empty() && matters && share) {
+                    said.hold_name = name;
+                    said.hold_share = *share;
+                }
+            };
+            const Body& flown_now = world.bodies.front();
+            filling(holds.extinguish, "EXTINGUISHER",
+                    on_fire(flown_now) && flown_now.damage.bottles > 0);
+            filling(holds.sos, "SOS", world.base.closed_s > 0.0f && !world.base.sos_used);
+            filling(holds.target, "CLOSEST TARGET", true);
+            filling(holds.auto_aim, "TARGETING AID", true);
+            if (shot_mode) {
+                said.hold_name = opts.hold_name;
+                said.hold_share = opts.hold_share;
+            }
+            // Touched the pad last: its buttons stand where the keys' names would.
+            if (game::ui::prompting()) {
+                const auto token = [&](Action a) {
+                    const auto b = pad_button_of(settings.pad, a);
+                    return b ? std::string(1, pad_token(*b)) : std::string{};
+                };
+                if (!said.sos_key.empty()) {
+                    said.sos_key = token(Action::Sos);
+                }
+                said.extinguish_key = token(Action::Extinguish);
             }
             const Message message = panel_message(said);
             gauges.message = message.text;
             gauges.tone = message.tone;
+            gauges.hold = message.hold;
+            gauges.pad_family = game::ui::prompting().value_or(PadFamily::Xbox);
             // The needles' wag (design/dashboard.md), before the damage, which holds stuck ones
             // still.
             wag.update(gauges, tuning.look.wag);
@@ -3585,7 +4297,13 @@ int main(int argc, char** argv) {
             }
             game::draw_menu(renderer, menu, settings, tuning.rules.weapon, fit.w, fit.h);
             draw_fit(fit.w, fit.h); // the shop at base, or training's upgrades (#262)
-            if (shot_mode && (world.tick >= opts.ticks || plane.outcome != Outcome::Flying)) {
+            if (offered) {
+                game::draw_pad_offer(renderer, pads.family(), pads.name_of(*offered), fit.w, fit.h);
+            }
+            // A crash shot waits out the death screen's wait, as a run does, and shows the end
+            // menu.
+            if (shot_mode &&
+                (world.tick >= opts.ticks || (plane.outcome != Outcome::Flying && !stepping()))) {
                 if (!save_shot()) {
                     exit_code = 1;
                 }

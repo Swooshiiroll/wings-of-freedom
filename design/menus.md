@@ -1,25 +1,41 @@
 # Screens: the title and the plane screen
 
-Agreed with the owner on 2026-11-29.
+Agreed with the owner on 2026-11-29; reordered on 2026-12-09 (#310): saves first, then
+everything you do inside one.
 
 ```
-TITLE ──► Campaign ──► SAVE SLOTS ──► CAMPAIGN (Escalation) ──► PLANE SCREEN ──► flight
-      ├─► Multiplayer (in-development): darkened, can't be chosen
-      ├─► Training ──► PLANE SCREEN (all free; Rules: TRAINING OPTIONS) ──► range
+TITLE ──► Singleplayer ──► SAVE SELECTION ──► SINGLEPLAYER MENU
+      │                                        ├─► Campaign ──► CAMPAIGN MENU (Escalation)
+      │                                        │                  ──► PLANE SCREEN ──► flight
+      │                                        ├─► Training ──► PLANE SCREEN (the save's own
+      │                                        │      planes and fits; Rules: TRAINING OPTIONS)
+      │                                        │      ──► range
+      │                                        ├─► Hangar ──► the showcase (paint_unlocks.md)
+      │                                        ├─► Options
+      │                                        └─► Quit ──► TITLE
+      ├─► Multiplayer (Under Construction): greyed out, can't be chosen
       ├─► Options ──► the options and controls pages
-      └─► Exit
+      └─► Quit
 ```
 
-- **Title:** a plain dark screen (an animated opener comes later) with **Campaign**,
-  **Multiplayer (in-development)**, **Training**, **Options** and **Exit**. Up/Down and Enter, or
-  the mouse. Esc does nothing here; only Exit quits. The game's full version is in the bottom left
-  corner (`saves.md`, Versions).
-- **Save slots** (`saves.md`, #268): Campaign opens the list of save slots, each a named file in the
-  game directory. Choose one (or make one) to go on; Back or Esc returns to the title. Keys: arrows
-  pick a slot and a button, Enter presses it, N new, R rename, C copy, Delete deletes; the mouse
-  lights a slot, a double click plays it. Names are typed with the keyboard.
-- **Campaign:** its modes, so far **Escalation** (waves that keep growing; land at base to bank your
-  points, `base.md`), and Back. Back and Esc return to the slot list.
+- **Title:** a plain dark screen (an animated opener comes later) with **Singleplayer**,
+  **Multiplayer (Under Construction)**, **Options** and **Quit**. Multiplayer is greyed out and
+  never lit (owner, 2026-12-09). Up/Down and Enter, or the mouse. Esc does nothing here; only Quit
+  quits. The game's full version is in the bottom left corner (`saves.md`, Versions).
+- **Save Selection** (`saves.md`, #268): Singleplayer opens the list of save slots, each a named
+  file in the game directory. Choose one (or make one with the + NEW SLOT row) to go on; Esc and
+  its Back button return to the title. Nothing is lit when the list opens, and its buttons (Play,
+  Rename, Copy, Delete; Back always works) are grey until a slot is, including when you come back
+  to it from the Singleplayer Menu (#296). Keys: Up/Down pick a row, Left/Right a button, Enter
+  presses it (or makes a slot on + NEW SLOT); the buttons have no letter shortcuts (W/A/S/D move as
+  in the other menus). The mouse clears what the keys lit; a click lights a slot, a button lights
+  only under the pointer, and a double click on a slot plays it. Names are typed with the keyboard.
+- **Singleplayer Menu** (#310): **Campaign**, **Training**, **Hangar**, **Options** and **Quit**,
+  all inside the save chosen. Quit goes to the title; Esc goes back to Save Selection.
+- **Campaign Menu:** its modes, so far **Escalation** (waves that keep growing; land at base to
+  bank your points, `base.md`), and Back. Back and Esc return to the Singleplayer Menu.
+- **Hangar:** the showcase of the save's planes and their paint looks (`paint_unlocks.md`). Esc
+  returns to the Singleplayer Menu.
 
 ## The plane screen
 
@@ -39,30 +55,34 @@ highlighted plane's stats beside them. A plane's upgrades are on its **fitting s
   letters keep their usual jobs while you type (A moves left).
 - **Below it:** Up/Down move through the list (planes, then buttons). Enter on a plane you own, or
   buying one, makes it the one you fly and opens its fitting screen (owner, 2026-12-06); back from
-  it, the cursor is on Fly.
+  it, the cursor is on Fly. Right on a plane you own does the same as Enter (owner, 2026-12-09,
+  #298; in training, on any plane); on a plane to buy, or the secret plane, it does nothing.
 - **The fitting screen:** the plane's parts down the left, ending in **Back**; the highlighted
   part's fits on the right. Up/Down move within a column, Left/Right between the parts and the
   fits, Enter buys or fits (`hangar_parts.md`). Esc, or Back, returns to where it was opened: the
-  plane screen, the base panel or Training Options. The mouse reaches all of it.
+  plane screen, the base panel or Training Options. Opened from the plane screen, Left on the parts
+  (or on Back) returns too, the cursor on the plane rather than Fly (#298). The mouse reaches all of
+  it.
 - **Campaign:** buying and flying as in `aircraft_tree.md`. Buttons: **Fly**, **Reset progress**,
-  **Quit** (to the title). Esc goes back to the campaign modes. What it buys or banks is saved in the
+  **Quit** (to the Singleplayer Menu, #310). Esc goes back to the Campaign Menu. What it buys or banks is saved in the
   save slot chosen (`saves.md`).
-- **Training** (`training.md`): every plane and fit free. Enter on a plane picks it and opens its
-  fitting screen, as in the campaign. Buttons: **Fly** (flies
+- **Training** (`training.md`): inside the save, only the planes you own there and the fits you've
+  bought for them (owner, 2026-12-09, #310), free to choose among; nothing you choose changes the
+  save. Enter on a plane picks it and opens its fitting screen, as in the campaign. Buttons: **Fly** (flies
   the range at once), **Rules** (Training Options, the range's set-up; Back returns here), **Quit**
   (owner, 2026-12-03, #234: Rules sits where the campaign has Reset progress, and replaced the
   Training Options step before every flight; it opens on the first setting, and its Fly row still
-  flies). Esc goes to the title.
+  flies). Esc goes to the Singleplayer Menu.
 
 ## Getting back
 
-- The pause menu has **Main menu**. In a campaign run it asks for a second press, as the run's
-  unbanked
-  points are lost. **Quit game** stays.
+- The pause menu has **Main menu**, which returns to the Singleplayer Menu of the save (#310). In a
+  campaign run it asks for a second press, as the run's unbanked points are lost. **Quit game**
+  stays.
 - **At base** (`base.md`) the panel has Take off, Shop and Stand down. Esc doesn't close it.
 - **After a run** (owner, 2026-12-03, #234), the end screen has a menu under the summary (or
   under FLIGHT OVER in training): **Fly again**, **Hangar** (the plane screen; training's, in
-  training), **Options**, **Main menu** and **Quit game**. Up/Down (or W/S), Enter and the mouse;
+  training), **Options**, **Main menu** (the Singleplayer Menu, #310) and **Quit game**. Up/Down (or W/S), Enter and the mouse;
   the first row is lit as it comes up. No shortcut keys: Esc and R do nothing there, and the window
   losing focus doesn't pause it. Main menu and Quit act at once, as the run is already over.
   Options' Back returns to it. Hangar is left out of a developer's `--plane` run, which didn't come
@@ -100,7 +120,8 @@ Controls page.
 
 `--plane`, `--training` and `--shot` skip the title. `--menu
 title|slots|modes|hangar|training-hangar` with `--shot` saves those screens (`--menu display` for
-Display, over the flight); `slots` shows a sample list, and `slots-name`, `slots-older`,
-`slots-newer` and `slots-delete` open that dialog over it. `--zoom close|medium|far` sets the play
+Display, over the flight); `slots` shows a sample list (nothing lit), `slots-pick` the same with a
+slot lit, and `slots-name`, `slots-older`, `slots-newer` and `slots-delete` open that dialog over
+it (lighting the slot the dialog is about). `--zoom close|medium|far` sets the play
 area; a shot is composed as on a 1080p screen. `--game-dir DIR` keeps the save slots and
 `settings.txt` in DIR instead of the game directory.

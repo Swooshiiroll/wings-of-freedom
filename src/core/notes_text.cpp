@@ -252,6 +252,18 @@ std::string plain_ascii(std::string_view utf8) {
     return out;
 }
 
+std::string change_log(std::string_view markdown) {
+    constexpr std::string_view kHeading = "## Change log";
+    const std::size_t at = markdown.find(kHeading);
+    if (at == std::string_view::npos) {
+        return std::string(markdown);
+    }
+    const std::size_t from = at + kHeading.size();
+    const std::size_t to = markdown.find("\n## ", from);
+    return std::string(
+        markdown.substr(from, to == std::string_view::npos ? std::string_view::npos : to - from));
+}
+
 std::vector<std::string> notes_lines(std::string_view markdown, int chars) {
     const auto width = static_cast<std::size_t>(std::max(chars, 8));
     std::vector<std::string> out;

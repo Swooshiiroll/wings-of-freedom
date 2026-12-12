@@ -6,6 +6,8 @@ int front_rows(FrontPage page) noexcept {
     switch (page) {
     case FrontPage::Title:
         return kTitleRows;
+    case FrontPage::Single:
+        return kSingleRows;
     case FrontPage::Modes:
         return kModeRows;
     case FrontPage::Slots:
@@ -45,18 +47,35 @@ FrontAction front_select(Front& f) noexcept {
         }
         return front_back(f);
     }
+    if (f.page == FrontPage::Single) {
+        switch (f.row) {
+        case kSingleCampaign:
+            f = {FrontPage::Modes, kModeEscalation};
+            return FrontAction::None;
+        case kSingleTraining:
+            return FrontAction::Training;
+        case kSingleHangar:
+            return FrontAction::Hangar;
+        case kSingleOptions:
+            return FrontAction::Options;
+        case kSingleQuit:
+            f = {FrontPage::Title, kTitleSingle};
+            return FrontAction::Title;
+        default:
+            break;
+        }
+        return FrontAction::None;
+    }
     if (f.page != FrontPage::Title) {
         return FrontAction::None;
     }
     switch (f.row) {
-    case kTitleCampaign:
+    case kTitleSingle:
         f = {FrontPage::Slots, 0};
         return FrontAction::Slots;
-    case kTitleTraining:
-        return FrontAction::Training;
     case kTitleOptions:
         return FrontAction::Options;
-    case kTitleExit:
+    case kTitleQuit:
         return FrontAction::Exit;
     default:
         break;
@@ -65,12 +84,18 @@ FrontAction front_select(Front& f) noexcept {
 }
 
 FrontAction front_back(Front& f) noexcept {
-    if (f.page == FrontPage::Modes) {
+    switch (f.page) {
+    case FrontPage::Modes:
+        f = {FrontPage::Single, kSingleCampaign};
+        return FrontAction::None;
+    case FrontPage::Single:
         f = {FrontPage::Slots, 0};
         return FrontAction::Slots;
-    }
-    if (f.page == FrontPage::Slots) {
-        f = {FrontPage::Title, kTitleCampaign};
+    case FrontPage::Slots:
+        f = {FrontPage::Title, kTitleSingle};
+        return FrontAction::None;
+    case FrontPage::Title:
+        break;
     }
     return FrontAction::None;
 }

@@ -3,6 +3,8 @@
 #include <array>
 #include <cstdint>
 
+#include "core/look.hpp"
+
 namespace wof {
 
 // How a plane's flight ended, or that it hasn't.
@@ -11,7 +13,7 @@ enum class Outcome : std::uint8_t {
     Crashed,      // hit the ground
     LeftArea,     // the edge countdown ran out: self-destructed
     ReturnedHome, // flew off the south edge
-    ShotDown,     // lost a wing or the tail, or was destroyed in a collision
+    ShotDown,     // lost a wing or the tail (a collision breaks one too, #239)
     PilotKilled,  // the third wound
 };
 
@@ -144,15 +146,16 @@ struct Loadout {
 
 // One plane's state. x east, y north, z height, in u; angles in degrees.
 struct Body {
-    std::uint8_t type = 0; // which plane it is: core/planes.hpp's PlaneId
-    std::int8_t fit = -1;  // its upgrades: Rules::fitted[fit], or the stock plane
-    bool enemy = false;    // an enemy's plane: weaker engines (Rules::enemy_planes)
+    std::uint8_t type = 0;   // which plane it is: core/planes.hpp's PlaneId
+    Look look = Look::Plain; // its paint (core/look.hpp, #290): a player's fitted look, else Plain
+    std::int8_t fit = -1;    // its upgrades: Rules::fitted[fit], or the stock plane
+    bool enemy = false;      // an enemy's plane: weaker engines (Rules::enemy_planes)
     float x = 0.0f;
     float y = 0.0f;
     float z = 0.0f;
     float heading_deg = 0.0f; // compass: 0 north, 90 east, always in [0, 360)
     float pitch_deg = 0.0f;   // nose up is positive
-    float bank_deg = 0.0f;    // right wing down is positive (looks only)
+    float bank_deg = 0.0f;    // right wing down is positive
     float speed_u_s = 0.0f;   // airspeed, along the flight path
     float throttle = 0.0f;    // 0..1
     float fuel = 1.0f;        // share of a full tank

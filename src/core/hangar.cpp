@@ -108,13 +108,18 @@ Hangar open_hangar(const NationProgress& n) noexcept {
     return hangar_on(fighter_line(n.nation), n.flying);
 }
 
-Hangar open_training_hangar(Nation nation, const RangeSetup& s) noexcept {
+Hangar open_training_hangar(Nation nation, const RangeSetup& s,
+                            const NationProgress* own) noexcept {
     const FighterLine line = fighter_line(nation);
     int step = 0;
     for (std::size_t i = 0; i < line.size(); ++i) {
         if (static_cast<int>(line[i]) == s.plane) {
             step = static_cast<int>(i);
         }
+    }
+    // Inside a save only its own planes: one it doesn't own gives way to the one it flies.
+    if (own != nullptr && !own->planes[static_cast<std::size_t>(step)].owned) {
+        step = own->planes[static_cast<std::size_t>(own->flying)].owned ? own->flying : 0;
     }
     Hangar h = hangar_on(line, step);
     h.training = true;
@@ -169,6 +174,12 @@ void hangar_page(Hangar& h, int page) {
     h.page = page;
     h.step = steps.front();
     h.showing_secret = false;
+}
+
+void hangar_page_step(Hangar& h, int dir) {
+    if (paged(h)) {
+        hangar_page(h, next_page(h, dir));
+    }
 }
 
 void hangar_move(Hangar& h, int by) {
@@ -241,7 +252,16 @@ HangarAction hangar_select(Hangar& h, NationProgress& n, const Prices& p) {
         return HangarAction::Fly;
     case HangarKind::Reset:
         if (confirmed()) {
+            // The paint looks earned and the bests are achievements: they survive a reset (owner,
+            // 2026-12-10, #290); a plane must be bought again to wear them.
+            const NationProgress old = n;
             n = NationProgress{n.nation};
+            for (std::size_t i = 0; i < n.planes.size(); ++i) {
+                n.planes[i].looks = old.planes[i].looks;
+                n.planes[i].look = old.planes[i].look;
+                n.planes[i].best_kills = old.planes[i].best_kills;
+                n.planes[i].best_wave = old.planes[i].best_wave;
+            }
             const Hangar was = h;
             h = hangar_on(was.line, 0);
             h.row = kHangarReset;
@@ -257,11 +277,29 @@ HangarAction hangar_select(Hangar& h, NationProgress& n, const Prices& p) {
     return HangarAction::None;
 }
 
+HangarAction hangar_right(Hangar& h, NationProgress& n, const Prices& p) {
+    const HangarRow row = hangar_row(h.row);
+    if (row.kind == HangarKind::Plane) {
+        return plane_state(n, row.index, p) == BuyState::Owned ? hangar_select(h, n, p)
+                                                               : HangarAction::None;
+    }
+    return hangar_side(h, 1);
+}
+
+HangarAction hangar_right_training(Hangar& h, RangeSetup& s, const NationProgress* own) {
+    return hangar_row(h.row).kind == HangarKind::Plane ? hangar_select_training(h, s, own)
+                                                       : hangar_side(h, 1);
+}
+
 void hangar_fitted(Hangar& h) {
     chosen(h);
 }
 
-HangarAction hangar_select_training(Hangar& h, RangeSetup& s) {
+void hangar_back_to_plane(Hangar& h) {
+    hangar_point(h, h.step);
+}
+
+HangarAction hangar_select_training(Hangar& h, RangeSetup& s, const NationProgress* own) {
     const HangarRow row = hangar_row(h.row);
     switch (row.kind) {
     case HangarKind::Nation:
@@ -270,6 +308,9 @@ HangarAction hangar_select_training(Hangar& h, RangeSetup& s) {
         hangar_page(h, next_page(h, 1));
         return HangarAction::None;
     case HangarKind::Plane:
+        if (own != nullptr && !own->planes[static_cast<std::size_t>(row.index)].owned) {
+            return HangarAction::None; // not yours in this save (#310)
+        }
         h.step = row.index;
         s.plane = static_cast<int>(h.line[static_cast<std::size_t>(row.index)]);
         h.secret_flying = false;

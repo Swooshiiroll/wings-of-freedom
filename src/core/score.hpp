@@ -76,6 +76,13 @@ enum class DamageTier : std::uint8_t { Untouchable, Scratch, Torn, Pieces, Beyon
 // Home: flown off the south edge, not falling out of control.
 [[nodiscard]] bool got_home(const Body& b) noexcept;
 
+// Your run's end after a crash waits (design/crash_sites.md, Your crash and the death screen): shot
+// down, a collision or flying into the ground. Leaving the battle area or getting home doesn't.
+[[nodiscard]] bool death_screen_waits(const Body& b) noexcept;
+// Whether the death screen is due: your plane is down, and its wait (`wait_s`, look.death_wait_s)
+// is over after `waited_s` of the battle going on, or it doesn't wait.
+[[nodiscard]] bool death_screen_due(const Body& b, float waited_s, float wait_s) noexcept;
+
 // What a sortie earns when it ends.
 struct Payout {
     bool banked = false; // got home

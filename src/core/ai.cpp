@@ -1074,6 +1074,7 @@ InputCommand ai_command(Pilot& p, const World& world, const Rules& rules, Rng& r
              std::abs(wrap180(aim_heading - self.heading_deg)) < a.fire_cone_deg &&
              std::abs(aim_pitch - self.pitch_deg) < a.fire_cone_deg &&
              !friend_in_line(world, p, self, d);
+    c.cannons = c.guns; // pilots fire everything together
     return c;
 }
 

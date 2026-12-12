@@ -83,6 +83,7 @@ void PlaneSprites::shutdown() {
     }
     atlases_.clear();
     clear_tumbles();
+    models_.clear();
     queued_.clear();
     done_.clear();
 }
@@ -96,8 +97,16 @@ void PlaneSprites::clear_tumbles() noexcept {
     tumbles_.clear();
 }
 
-SDL_Texture* PlaneSprites::posed(ModelId id, std::uint32_t parts, int step, const Body& b,
-                                 bool shadow, WingWear wear, const BurnLook& burn) {
+const std::vector<Block>& PlaneSprites::model_of(ModelId id, Look look) {
+    auto found = models_.find({id, look});
+    if (found == models_.end()) {
+        found = models_.emplace(std::pair{id, look}, plane_model(id, look)).first;
+    }
+    return found->second;
+}
+
+SDL_Texture* PlaneSprites::posed(ModelId id, Look look, std::uint32_t parts, int step,
+                                 const Body& b, bool shadow, WingWear wear, const BurnLook& burn) {
     // Going down, any way up; in control, the atlas's own poses.
     const bool falling = b.damage.going_down;
     // A falling plane's nose is drawn along the path as seen, not at its real dive.
@@ -110,17 +119,17 @@ SDL_Texture* PlaneSprites::posed(ModelId id, std::uint32_t parts, int step, cons
     // The roll's step, either way (kRollSteps is level).
     const int lean = falling ? 0 : roll_step(b.bank_deg);
     const int a3 = falling ? tumbling.bank : lean + kRollSteps;
-    std::uint64_t key = key_of(id, parts, step);
+    std::uint64_t key = key_of(id, look, parts, step);
     key = key * 32u + static_cast<std::uint64_t>(wear.left * 4 + wear.right + (falling ? 16 : 0));
     key = key * 64u + static_cast<std::uint64_t>(a1);
     key = key * 128u + static_cast<std::uint64_t>(a2); // a falling plane's pitch runs to 71
     key = key * 64u + static_cast<std::uint64_t>(a3);
     key = key * 64u + (shadow ? 1u : 0u);
     // The fire: each engine unburnt, burning at a stage, or scorched, and the flames' frame.
-    const auto look = [](const EngineBurn& e) {
+    const auto stage = [](const EngineBurn& e) {
         return static_cast<std::uint64_t>(e.stage > 0 ? e.stage : e.scorch > 0 ? 4 + e.scorch : 0);
     };
-    key = key * 512u + (look(burn.engine[0]) * 9u + look(burn.engine[1])) * kFlameFrames +
+    key = key * 512u + (stage(burn.engine[0]) * 9u + stage(burn.engine[1])) * kFlameFrames +
           (burn.burning() ? burn.frame : 0u);
     const auto found = tumbles_.find(key);
     if (found != tumbles_.end()) {
@@ -131,27 +140,31 @@ SDL_Texture* PlaneSprites::posed(ModelId id, std::uint32_t parts, int step, cons
     }
     const int cell = cell_px(id, step);
     const float mid = static_cast<float>(cell) * 0.5f;
-    const std::vector<Block> model =
-        scaled_model(plane_model(id), static_cast<float>(step) / kFullSizeStep);
+    const float scale = static_cast<float>(step) / kFullSizeStep;
+    const std::vector<Block> model = scaled_model(model_of(id, look), scale);
+    const Drawn drawn{.scale = scale};
     Pose pose = tumble_pose(tumbling);
     if (!falling) {
         pose = {static_cast<float>(c.column) * (360.0f / kHeadings),
                 static_cast<float>(c.row / kBanks - kPitches / 2) * 10.0f,
                 static_cast<float>(lean) * kRollStepDeg};
     }
-    const Sprite s = shadow ? render_shadow(model, pose, cell, cell, mid, mid, parts, wear)
-                            : render_model(model, pose, cell, cell, mid, mid, parts, wear, burn);
+    const Sprite s =
+        shadow ? render_shadow(model, pose, cell, cell, mid, mid, parts, wear, drawn)
+               : render_model(model, pose, cell, cell, mid, mid, parts, wear, burn, drawn);
     SDL_Texture* t = upload(renderer_, s.pixels, s.w, s.h);
     tumbles_.emplace(key, t);
     return t;
 }
 
-PlaneSprites::Pixels PlaneSprites::bake_pixels(ModelId id, std::uint32_t parts, int step) {
+PlaneSprites::Pixels PlaneSprites::bake_pixels(ModelId id, Look look, std::uint32_t parts,
+                                               int step) {
     const Uint64 start = SDL_GetTicksNS();
     const int cell = cell_px(id, step);
     const int atlas_w = cell * kColumns;
-    const std::vector<Block> model =
-        scaled_model(plane_model(id), static_cast<float>(step) / kFullSizeStep);
+    const float scale = static_cast<float>(step) / kFullSizeStep;
+    const std::vector<Block> model = scaled_model(plane_model(id, look), scale);
+    const Drawn drawn{.scale = scale};
     const auto n = static_cast<std::size_t>(atlas_w) * static_cast<std::size_t>(cell * kRows);
     const bool with_shadow = step <= kFullSizeStep; // shadows lie below you: never bigger
     Pixels out;
@@ -167,11 +180,11 @@ PlaneSprites::Pixels PlaneSprites::bake_pixels(ModelId id, std::uint32_t parts, 
                                 static_cast<float>(p - kPitches / 2) * 10.0f,
                                 static_cast<float>(b - 1) * kBakedBankDeg};
                 const int row = p * kBanks + b;
-                blit(render_model(model, pose, cell, cell, mid, mid, parts), out.plane, atlas_w, h,
-                     row);
+                blit(render_model(model, pose, cell, cell, mid, mid, parts, {}, {}, drawn),
+                     out.plane, atlas_w, h, row);
                 if (with_shadow) {
-                    blit(render_shadow(model, pose, cell, cell, mid, mid, parts), out.shadow,
-                         atlas_w, h, row);
+                    blit(render_shadow(model, pose, cell, cell, mid, mid, parts, {}, drawn),
+                         out.shadow, atlas_w, h, row);
                 }
             }
         }
@@ -192,33 +205,34 @@ PlaneSprites::Atlas PlaneSprites::upload_atlas(const Pixels& pixels, ModelId id,
 }
 
 PlaneSprites::Atlas PlaneSprites::bake_now(const Job& job) {
-    const Pixels pixels = bake_pixels(job.id, job.parts, job.step);
+    const Pixels pixels = bake_pixels(job.id, job.look, job.parts, job.step);
     const Atlas a = upload_atlas(pixels, job.id, job.step);
     atlases_[job.key] = a;
     queued_.erase(job.key);
-    SDL_Log("plane sprites (model %d, parts 0x%02x, %d/8): baked in %.1f ms",
-            static_cast<int>(job.id), job.parts, job.step, pixels.ms);
+    SDL_Log("plane sprites (model %d, look %d, parts 0x%02x, %d/8): baked in %.1f ms",
+            static_cast<int>(job.id), static_cast<int>(job.look), job.parts, job.step, pixels.ms);
     if (job.step == kFullSizeStep && job.parts == kAllParts) {
         bake_ms_ = pixels.ms;
     }
     return a;
 }
 
-bool PlaneSprites::bake(ModelId id) {
-    const Job full{key_of(id, kAllParts, kFullSizeStep), id, kAllParts, kFullSizeStep};
+bool PlaneSprites::bake(ModelId id, Look look) {
+    const Job full{key_of(id, look, kAllParts, kFullSizeStep), id, look, kAllParts, kFullSizeStep};
     const auto found = atlases_.find(full.key);
     const Atlas a = found != atlases_.end() ? found->second : bake_now(full);
     if (!in_line_) {
         for (int step = kMinSizeStep; step <= kMaxSizeStep; ++step) {
-            request(Job{key_of(id, kAllParts, step), id, kAllParts, step}, false);
+            request(Job{key_of(id, look, kAllParts, step), id, look, kAllParts, step}, false);
         }
     }
     return a.plane != nullptr && a.shadow != nullptr;
 }
 
-void PlaneSprites::queue(ModelId id) {
+void PlaneSprites::queue(ModelId id, Look look) {
     if (!in_line_) {
-        request(Job{key_of(id, kAllParts, kFullSizeStep), id, kAllParts, kFullSizeStep}, false);
+        request(Job{key_of(id, look, kAllParts, kFullSizeStep), id, look, kAllParts, kFullSizeStep},
+                false);
     }
 }
 
@@ -262,7 +276,7 @@ void PlaneSprites::work() {
             job = jobs_.front();
             jobs_.pop_front();
         }
-        Done done{job, bake_pixels(job.id, job.parts, job.step)};
+        Done done{job, bake_pixels(job.id, job.look, job.parts, job.step)};
         const std::lock_guard<std::mutex> lock(mutex_);
         done_.push_back(std::move(done));
     }
@@ -283,11 +297,13 @@ void PlaneSprites::pump() {
         return; // baked on this thread meanwhile
     }
     atlases_[done.job.key] = upload_atlas(done.pixels, done.job.id, done.job.step);
-    SDL_Log("plane sprites (model %d, parts 0x%02x, %d/8): baked in %.1f ms in the background",
-            static_cast<int>(done.job.id), done.job.parts, done.job.step, done.pixels.ms);
+    SDL_Log("plane sprites (model %d, look %d, parts 0x%02x, %d/8): baked in %.1f ms in the "
+            "background",
+            static_cast<int>(done.job.id), static_cast<int>(done.job.look), done.job.parts,
+            done.job.step, done.pixels.ms);
 }
 
-PlaneSprites::Found PlaneSprites::nearest(ModelId id, std::uint32_t parts, int step,
+PlaneSprites::Found PlaneSprites::nearest(ModelId id, Look look, std::uint32_t parts, int step,
                                           bool shadow) const {
     for (const std::uint32_t p : {parts, static_cast<std::uint32_t>(kAllParts)}) {
         for (int d = 0; d <= kMaxSizeStep; ++d) {
@@ -295,7 +311,7 @@ PlaneSprites::Found PlaneSprites::nearest(ModelId id, std::uint32_t parts, int s
                 if (s < kMinSizeStep || s > kMaxSizeStep) {
                     continue;
                 }
-                const auto it = atlases_.find(key_of(id, p, s));
+                const auto it = atlases_.find(key_of(id, look, p, s));
                 if (it == atlases_.end()) {
                     continue;
                 }
@@ -309,8 +325,9 @@ PlaneSprites::Found PlaneSprites::nearest(ModelId id, std::uint32_t parts, int s
     return {};
 }
 
-PlaneSprites::Found PlaneSprites::find(ModelId id, std::uint32_t parts, int step, bool shadow) {
-    const Job job{key_of(id, parts, step), id, parts, step};
+PlaneSprites::Found PlaneSprites::find(ModelId id, Look look, std::uint32_t parts, int step,
+                                       bool shadow) {
+    const Job job{key_of(id, look, parts, step), id, look, parts, step};
     if (atlases_.count(job.key) == 0) {
         if (in_line_) {
             bake_now(job);
@@ -318,11 +335,12 @@ PlaneSprites::Found PlaneSprites::find(ModelId id, std::uint32_t parts, int step
             request(job, true);
         }
     }
-    Found f = nearest(id, parts, step, shadow);
+    Found f = nearest(id, look, parts, step, shadow);
     if (f.texture == nullptr && !in_line_) {
         // Nothing of this model yet: bake its full size now (once).
-        bake_now(Job{key_of(id, kAllParts, kFullSizeStep), id, kAllParts, kFullSizeStep});
-        f = nearest(id, parts, step, shadow);
+        bake_now(
+            Job{key_of(id, look, kAllParts, kFullSizeStep), id, look, kAllParts, kFullSizeStep});
+        f = nearest(id, look, parts, step, shadow);
     }
     return f;
 }
@@ -350,10 +368,10 @@ void PlaneSprites::draw(const Body& b, const ViewXf& xf, bool shadow, SDL_Color 
     const auto size = static_cast<float>(cell_px(model, step));
     const BurnLook fire = shadow ? BurnLook{} : burn;
     if (b.damage.going_down || wear.any() || fire.any() || !in_atlas(b.bank_deg)) {
-        f = {posed(model, parts, step, b, shadow, wear, fire), step};
+        f = {posed(model, b.look, parts, step, b, shadow, wear, fire), step};
         src = {0.0f, 0.0f, size, size};
     } else {
-        f = find(model, parts, step, shadow);
+        f = find(model, b.look, parts, step, shadow);
         const Cell c = cell_of(b);
         const auto src_cell = static_cast<float>(cell_px(model, f.step));
         src = {static_cast<float>(c.column) * src_cell, static_cast<float>(c.row) * src_cell,
@@ -376,8 +394,8 @@ void PlaneSprites::draw(const Body& b, const ViewXf& xf, bool shadow, SDL_Color 
     SDL_SetTextureColorMod(f.texture, 255, 255, 255);
 }
 
-bool PlaneSprites::save_views(const char* path, ModelId id, const ViewsLayout& layout) {
-    Sprite sheet = model_views(plane_model(id), layout);
+bool PlaneSprites::save_views(const char* path, ModelId id, const ViewsLayout& layout, Look look) {
+    Sprite sheet = model_views(plane_model(id, look), layout);
     SDL_Surface* s = SDL_CreateSurfaceFrom(sheet.w, sheet.h, SDL_PIXELFORMAT_ARGB8888,
                                            sheet.pixels.data(), sheet.w * 4);
     if (s == nullptr) {
@@ -394,9 +412,10 @@ bool PlaneSprites::save_views(const char* path, ModelId id, const ViewsLayout& l
     return ok;
 }
 
-bool PlaneSprites::save_sheet(const char* path, ModelId id, int step, std::uint32_t parts) {
+bool PlaneSprites::save_sheet(const char* path, ModelId id, int step, std::uint32_t parts,
+                              Look look) {
     const int s_step = std::clamp(step, kMinSizeStep, kMaxSizeStep);
-    std::vector<std::uint32_t> sheet = bake_pixels(id, parts, s_step).plane;
+    std::vector<std::uint32_t> sheet = bake_pixels(id, look, parts, s_step).plane;
     for (std::uint32_t& px : sheet) {
         if ((px >> 24u) == 0u) {
             px = 0xff628c46u; // pasture green, to judge how the plane reads on the ground

@@ -13,6 +13,7 @@
 #include "core/pixel_font.hpp"
 #include "core/text.hpp"
 #include "core/units.hpp"
+#include "core/weapons_box.hpp"
 #include "core/wireframe.hpp"
 
 namespace wof {
@@ -50,12 +51,15 @@ constexpr std::array kNeeded = {
     "clock_face",
     "clock_hand_hour",
     "clock_hand_minute",
-    "ammo_background",
-    "ammo_drum",
-    "ammo_label",
-    "bombs_background",
-    "bombs_lamp_on",
-    "bombs_lamp_off",
+    "weapons_background",
+    "weapons_drum",
+    "weapons_label",
+    "weapons_lamp_on",
+    "weapons_lamp_off",
+    "weapons_dot_on",
+    "weapons_dot_off",
+    "weapons_pick_on",
+    "weapons_pick_off",
     "lamp_stall_on",
     "lamp_stall_off",
     "lamp_engine_on",
@@ -281,57 +285,52 @@ void target(const PanelState& s, Painter& p) {
     }
 }
 
-// A counter per gun calibre: its label, and five drums of one digit each (kAmmoDrums), from the
-// layout's drum rightwards; more than one are stacked, shorter, to fit the box.
-void ammunition(const PanelState& s, Painter& p) {
-    const ArtRect box = p.rect("ammo_background");
-    const ArtRect drum = p.rect("ammo_drum");
-    const ArtRect label = p.rect("ammo_label");
-    p.image("ammo_background");
-    const int n = std::clamp(s.ammo_count, 0, static_cast<int>(s.ammo.size()));
-    if (n == 0) {
+// The weapons box (issue #228, design/dashboard.md): a row for each gun calibre (its name and four
+// 7x7 drums of one digit each), then, below a divider, a row for each heavy weapon (its name, the
+// selected lamp, and a lamp for each round). The places are weapons_box()'s, from the box's corner.
+void weapons(const PanelState& s, Painter& p) {
+    const ArtRect box = p.rect("weapons_background");
+    p.image("weapons_background");
+    if (box.w <= 0) {
         return;
     }
-    const int apart = n == 1 ? 0 : std::min(drum.h + 1, (box.h - 2) / n);
-    const int tall = n == 1 ? drum.h : apart - 1;
-    const int first = drum.y + drum.h / 2 - (apart * (n - 1)) / 2 - tall / 2;
-    for (int i = 0; i < n; ++i) {
-        const AmmoCounter& a = s.ammo[static_cast<std::size_t>(i)];
-        const int top = first + apart * i;
-        const int text_y = top + (tall - kGlyphH) / 2;
-        p.canvas().text(label.x + label.w - text_width(a.label), text_y, a.label,
-                        p.layout().colour("ammo_label"));
-        const std::string digits = ammo_digits(a.rounds);
-        for (int place = 0; place < kAmmoDrums; ++place) {
-            const int x = drum.x + place * (drum.w + 1);
-            p.canvas().fill({x, top, drum.w, tall}, p.layout().colour("ammo_drum"));
-            p.canvas().text(x + (drum.w - kGlyphW) / 2, text_y,
-                            digits.substr(static_cast<std::size_t>(place), 1),
-                            a.rounds > 0 ? kInk : kWarn);
+    Canvas& c = p.canvas();
+    const WeaponsBox rows = weapons_box(s);
+    const Colour label = p.layout().colour("weapons_label");
+    const Colour drum = p.layout().colour("weapons_drum");
+    // A cracked heavy-weapons display blinks its lamps; shot down, they all go out.
+    const bool blank = s.fault[static_cast<std::size_t>(Gauge::Bombs)].blank;
+    for (const WeaponRow& row : rows.rows) {
+        const int top = box.y + row.top;
+        const int name_x =
+            row.kind == RowKind::Gun ? gun_name_x(text_width(row.name)) : kWeaponNameX;
+        c.text(box.x + name_x, top + 1, row.name, label);
+        if (row.kind == RowKind::Gun) {
+            // A cracked counter's frozen drums are already in its rounds (CockpitDamage).
+            const std::string digits = ammo_digits(row.rounds);
+            for (int cell = 0; cell < kAmmoDrums; ++cell) {
+                const int x = box.x + kGunDrumX + kWeaponCellPitch * cell;
+                c.fill({x, top, kWeaponRowH, kWeaponRowH}, drum);
+                c.text(x + 2, top + 1, digits.substr(static_cast<std::size_t>(cell), 1),
+                       row.rounds > 0 ? kInk : kWarn);
+            }
+            continue;
+        }
+        if (blank) {
+            continue;
+        }
+        p.image_at(row.selected && !s.wrecked ? "weapons_pick_on" : "weapons_pick_off",
+                   box.x + kWeaponPickX, top);
+        for (const LampSpot& lamp : row.lamps) {
+            const bool lit = lamp.lit && !s.wrecked;
+            const char* part = lamp.size == 7 ? (lit ? "weapons_lamp_on" : "weapons_lamp_off")
+                                              : (lit ? "weapons_dot_on" : "weapons_dot_off");
+            p.image_at(part, box.x + lamp.x, box.y + lamp.y);
         }
     }
-}
-
-// A light per bomb on the rack, in a row; the two lamp parts set where it starts and how far
-// apart they are.
-void bombs(const PanelState& s, Painter& p) {
-    p.image("bombs_background");
-    if (s.bombs_full <= 0) {
-        return;
-    }
-    p.image("bombs_title");
-    if (s.fault[static_cast<std::size_t>(Gauge::Bombs)].blank) {
-        return;
-    }
-    const ArtRect on = p.rect("bombs_lamp_on");
-    const ArtRect off = p.rect("bombs_lamp_off");
-    const int apart = off.x - on.x;
-    for (int i = 0; i < std::min(s.bombs_full, 6); ++i) {
-        if (i < s.bombs) {
-            p.image("bombs_lamp_on", apart * i);
-        } else {
-            p.image("bombs_lamp_off", apart * i - apart);
-        }
+    if (rows.divider >= 0) { // between the guns and the heavy weapons: a dark line over a light one
+        c.fill({box.x + kWeaponPickX, box.y + rows.divider, 58, 1}, rgb(26, 26, 20));
+        c.fill({box.x + kWeaponPickX, box.y + rows.divider + 1, 58, 1}, rgb(104, 108, 74));
     }
 }
 
@@ -398,19 +397,50 @@ void runway(const PanelState& s, Painter& p) {
 // light of their own.
 void damage_diagram(const PanelState& s, Painter& p) {
     const ArtRect box = p.rect("damage_background");
-    p.image("damage_background");
+    p.stretched("damage_background");
     const auto health = [&s](Part part) { return s.health[static_cast<std::size_t>(part)]; };
-    const std::vector<Block> model = plane_model(s.model);
-    // About a 28 u span across the box, nose up; a much bigger plane is shrunk to fit.
-    float reach = 0.0f;
-    for (const Block& b : model) {
-        for (const Vec3& c : b.corners) {
-            reach = std::max({reach, std::abs(c.x), std::abs(c.y)});
+    const std::vector<Block> model = airframe_model(s.model);
+    const std::vector<WireLine> lines = top_wireframe(model);
+    const std::vector<std::vector<WirePoint>> body = body_shapes(model);
+    // Nose up, at about a 28 u span across the box, a bigger plane shrunk until what's drawn fits:
+    // 3 px inside the box, and above the PILOT light and label, centred in that space.
+    float left = 0.0f;
+    float right = 0.0f;
+    float back = 0.0f;
+    float front = 0.0f;
+    const auto reach = [&](float x, float y) {
+        left = std::min(left, x);
+        right = std::max(right, x);
+        back = std::min(back, y);
+        front = std::max(front, y);
+    };
+    for (const WireLine& w : lines) {
+        reach(w.x0, w.y0);
+        reach(w.x1, w.y1);
+    }
+    for (const std::vector<WirePoint>& shape : body) {
+        for (const WirePoint& w : shape) {
+            reach(w.x, w.y);
         }
     }
-    const float across = reach > 16.0f ? reach * 2.4f : 28.0f;
-    const float scale = static_cast<float>(std::min(box.w, box.h) - 8) / across;
-    const std::vector<WireLine> lines = top_wireframe(model);
+    constexpr int kInset = 3;
+    const int label_top = std::min(p.rect("damage_pilot_light").y, p.rect("damage_pilot_label").y);
+    const float room_left = static_cast<float>(box.x + kInset);
+    const float room_right = static_cast<float>(box.x + box.w - 1 - kInset);
+    const float room_top = static_cast<float>(box.y + kInset);
+    const float room_bottom = static_cast<float>(label_top - kInset);
+    const float usual = static_cast<float>(std::min(box.w, box.h) - 8) / 28.0f;
+    // A pixel kept spare each way for the snap to a whole pixel below, which can move it half a
+    // pixel (a box of odd size, #322).
+    const float scale =
+        std::min({usual, (room_right - room_left - 1.0f) / std::max(right - left, 1.0f),
+                  (room_bottom - room_top - 1.0f) / std::max(front - back, 1.0f)});
+    // Its middle on a whole pixel, snapped to 1/64 px first: the room's middle across is a half
+    // pixel, and a hair's difference in a model's numbers (one compiler's maths against another's)
+    // mustn't tip it one way on Windows and the other on Linux.
+    const auto whole = [](float v) { return std::floor(std::round(v * 64.0f) / 64.0f + 0.5f); };
+    const float ox = whole((room_left + room_right) * 0.5f - (left + right) * 0.5f * scale);
+    const float oy = whole((room_top + room_bottom) * 0.5f + (back + front) * 0.5f * scale);
     // What a line shows: its part's health, or gone with what it hangs from (a twin's engine with
     // its lost wing, drawn as the wing is).
     const auto shown = [&](const WireLine& w) {
@@ -420,17 +450,16 @@ void damage_diagram(const PanelState& s, Painter& p) {
     const auto draw_lines = [&](bool gone) {
         for (const WireLine& w : lines) {
             if (w.part != Part::Cockpit && (shown(w) <= 0.0f) == gone) {
-                p.canvas().line(box.cx() + w.x0 * scale, box.cy() - w.y0 * scale,
-                                box.cx() + w.x1 * scale, box.cy() - w.y1 * scale,
-                                damage_tint(shown(w)));
+                p.canvas().line(ox + w.x0 * scale, oy - w.y0 * scale, ox + w.x1 * scale,
+                                oy - w.y1 * scale, damage_tint(shown(w)));
             }
         }
     };
     draw_lines(true); // first, under the rest
-    for (const std::vector<WirePoint>& shape : body_shapes(model)) {
+    for (const std::vector<WirePoint>& shape : body) {
         std::vector<Point> outline;
         for (const WirePoint& w : shape) {
-            outline.push_back({box.cx() + w.x * scale, box.cy() - w.y * scale});
+            outline.push_back({ox + w.x * scale, oy - w.y * scale});
         }
         p.canvas().polygon(outline, damage_tint(health(Part::Fuselage)));
     }
@@ -446,23 +475,28 @@ namespace {
 
 // Each gauge's place on the panel, by Gauge (the radar is only the jet's).
 constexpr std::array<const char*, kGauges> kGaugeParts = {
-    "airspeed_face", "altimeter_face",  "compass_face",     "turnbank_face", "climb_face",
-    "pitch_face",    "target_face",     "tach_face",        "fuel_face",     "oil_face",
-    "clock_face",    "ammo_background", "bombs_background", "runway_face",   ""};
+    "airspeed_face", "altimeter_face",     "compass_face",       "turnbank_face", "climb_face",
+    "pitch_face",    "target_face",        "tach_face",          "fuel_face",     "oil_face",
+    "clock_face",    "weapons_background", "weapons_background", "runway_face",   ""};
 
-// A gauge's crack: by its dial's size, or the box one.
-void crack(Painter& p, Gauge g, int variant) {
+// A gauge's crack: by its dial's size, or the box one. The guns' and the heavy weapons' cracks
+// share the weapons box: each is centred in its own part of it (above or below the divider, or
+// the middle with no heavy weapons), kept inside the box.
+void crack(Painter& p, const PanelState& s, Gauge g, int variant) {
     const ArtRect r = p.rect(kGaugeParts[static_cast<std::size_t>(g)]);
     if (r.w <= 0) {
         return;
     }
     const std::string letter(1, static_cast<char>('a' + variant % kCrackVariants));
-    std::string name = "crack_box_" + letter;
-    if (g != Gauge::Ammo && g != Gauge::Bombs) {
-        const int size = r.w >= 48 ? 48 : r.w >= 38 ? 38 : r.w >= 30 ? 30 : r.w >= 24 ? 24 : 16;
-        name = "crack_" + std::to_string(size) + "_" + letter;
+    if (g == Gauge::Ammo || g == Gauge::Bombs) {
+        const int split = weapons_box(s).split;
+        const int middle = g == Gauge::Ammo ? split / 2 : (split + r.h) / 2;
+        constexpr int kHalf = 12; // the box crack picture is 24 tall
+        p.stamp("crack_box_" + letter, r.x + r.w / 2, r.y + std::clamp(middle, kHalf, r.h - kHalf));
+        return;
     }
-    p.stamp(name, r.x + r.w / 2, r.y + r.h / 2);
+    const int size = r.w >= 48 ? 48 : r.w >= 38 ? 38 : r.w >= 30 ? 30 : r.w >= 24 ? 24 : 16;
+    p.stamp("crack_" + std::to_string(size) + "_" + letter, r.x + r.w / 2, r.y + r.h / 2);
 }
 
 } // namespace
@@ -498,7 +532,7 @@ void wear(const PanelState& s, Painter& p) {
         for (int i = 0; i < kGauges; ++i) {
             const int cracked = s.crack[static_cast<std::size_t>(i)];
             if (cracked > 0) {
-                crack(p, static_cast<Gauge>(i), cracked - 1);
+                crack(p, s, static_cast<Gauge>(i), cracked - 1);
             }
         }
         return;
@@ -523,7 +557,7 @@ void wear(const PanelState& s, Painter& p) {
         p.stamp(panel_picture(w.tear, w.variant), w.x, w.y);
     }
     for (int i = 0; i < kGauges; ++i) {
-        crack(p, static_cast<Gauge>(i), (i * 3 + 2) % kCrackVariants);
+        crack(p, s, static_cast<Gauge>(i), (i * 3 + 2) % kCrackVariants);
     }
     const ArtRect diagram = p.rect("damage_background");
     p.stamp("crack_diagram", diagram.x + diagram.w / 2, diagram.y + diagram.h / 2);
@@ -615,6 +649,33 @@ Colour ArtLayout::colour(std::string_view name) const noexcept {
     return found == colours.end() ? kInk : found->second;
 }
 
+// The owner's art was drawn 480 x 80. The panel is two rows taller, for the message strip (owner,
+// 2026-12-10), so the parts that have to follow are moved here rather than in the art: the strip
+// grows, and the damage box with it, to end level. On the pre-war panel the box stays square, so
+// the gauges between the bombs box and it move left, spaced evenly, and the strip is shorter.
+void arrange_layout(ArtLayout& layout, PanelKind panel) {
+    constexpr int kShift = 3;
+    const bool jet = panel == PanelKind::Jet;
+    for (auto& [name, r] : layout.parts) {
+        if (name == "message_background") {
+            r.h += kStripExtra;
+            r.w -= jet ? 0 : kShift;
+        } else if (name == "damage_background") {
+            const int grow = kStripExtra + 1; // the strip ended a pixel lower
+            r.h += grow;
+            if (!jet) {
+                r.x -= kShift;
+                r.w += grow;
+            }
+        } else if (name.starts_with("damage_pilot")) {
+            r.x -= jet ? 0 : 1;
+            r.y += kStripExtra + 1;
+        } else if (!jet && name != "panel_background" && r.x >= 160) {
+            r.x -= kShift;
+        }
+    }
+}
+
 bool parse_art_layout(std::string_view text, ArtLayout& layout, std::string& errors,
                       PanelKind panel) {
     const std::size_t errors_before = errors.size();
@@ -661,6 +722,7 @@ bool parse_art_layout(std::string_view text, ArtLayout& layout, std::string& err
     } else {
         std::for_each(kNeeded.begin(), kNeeded.end(), need);
     }
+    arrange_layout(layout, panel);
     return errors.size() == errors_before;
 }
 
@@ -672,17 +734,16 @@ void paint_panel(Canvas& c, const ArtLayout& layout, const ArtPictures& art, con
         return;
     }
     p.image("panel_background");
-    p.image("message_background");
+    p.stretched("message_background");
     const ArtRect strip = p.rect("message_background");
     const Colour said = s.tone == Tone::Warning ? kWarn : s.tone == Tone::Notice ? kAccent : kInk;
     if (s.wrecked) {
         broken_words(c, strip, s.message, said, s.shake);
     } else {
-        p.text_at(strip.cx(), strip.cy(), s.message, said);
+        p.strip_words(strip.cx(), strip.cy(), s.message, said, s.hold, s.pad_family);
     }
     lamps(s, p);
-    bombs(s, p);
-    ammunition(s, p);
+    weapons(s, p);
     dials(s, p);
     target(s, p);
     runway(s, p);

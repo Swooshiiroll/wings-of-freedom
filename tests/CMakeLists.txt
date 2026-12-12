@@ -1,11 +1,13 @@
 # Unit tests: core library only, so they run headless (no window, no GPU) locally and on CI.
 add_executable(wof_tests
   test_main.cpp
+  test_controls.cpp
   test_app_icon.cpp
   test_secret.cpp
   test_jet_panel.cpp
   test_layout.cpp
   test_menu.cpp
+  test_menu_nav.cpp
   test_needle_wag.cpp
   test_ai.cpp
   test_base.cpp
@@ -14,6 +16,14 @@ add_executable(wof_tests
   test_bombers.cpp
   test_burn.cpp
   test_planes.cpp
+  test_raster.cpp
+  test_looks.cpp
+  test_looks_de.cpp
+  test_looks_uk.cpp
+  test_looks_us.cpp
+  test_unlocks.cpp
+  test_showcase.cpp
+  test_training_save.cpp
   test_roster.cpp
   test_camera.cpp
   test_cockpit_damage.cpp
@@ -41,6 +51,7 @@ add_executable(wof_tests
   test_fixed_step.cpp
   test_flight.cpp
   test_ground.cpp
+  test_insignia.cpp
   test_iso.cpp
   test_rng.cpp
   test_settings.cpp
@@ -52,6 +63,7 @@ add_executable(wof_tests
   test_view.cpp
   test_waves.cpp
   test_weapons.cpp
+  test_weapons_box.cpp
   test_world.cpp
   test_wreck.cpp
   test_wreck_fx.cpp

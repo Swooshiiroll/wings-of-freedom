@@ -1,15 +1,18 @@
 add_executable(wof
   bindings.cpp
+  gamepad.cpp
   bomb_sprites.cpp
   dashboard_view.cpp
   effects.cpp
   ground_view.cpp
   front_view.cpp
+  showcase_view.cpp
   game_dir.cpp
   hangar_view.cpp
   plane_sprites.cpp
   main.cpp
   menu_view.cpp
+  pad_view.cpp
   slots_view.cpp
   ui_draw.cpp)
 set_target_properties(wof PROPERTIES OUTPUT_NAME "WingsOfFreedom")

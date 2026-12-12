@@ -1,8 +1,9 @@
 name: Release
 
 # Pushing a tag vX.Y.Z publishes that version of the game: checks, tests, Linux and Windows builds,
-# and a GitHub release whose notes are the version's CHANGELOG.md section. A tag with a suffix
-# (v0.1.0-pre.81) becomes a pre-release (a test build) with the Unreleased notes. The launcher is
+# and a GitHub release whose notes are a short change log (CHANGES.md) and the release notes
+# (CHANGELOG.md): tools/release-notes.sh. A tag with a suffix (v0.1.0-pre.81) becomes a
+# pre-release (a test build) with the Unreleased notes. The launcher is
 # released apart (launcher-release.yml): game releases carry only the game and are never GitHub's
 # "Latest", which is always the launcher (design/launcher.md, The launcher's own releases).
 on:
@@ -28,10 +29,23 @@ jobs:
       pre: ${{ steps.v.outputs.pre }}
     steps:
       - uses: actions/checkout@v4
-      - name: Toolchain (C++20, CMake, Ninja, SDL3 libraries, clang-format 22.1.3)
-        run: |
-          sudo tools/linux-deps.sh
-          pipx install clang-format==22.1.3
+      # The Linux packages as ci.yml installs them, from the cache main's CI runs keep (a tag build
+      # can read it), so a slow Ubuntu mirror can't stall a release (#287: twice it ran past the
+      # job's 30 minutes). Only a cache miss downloads them, with the runner image's own apt
+      # retries and mirror failover.
+      - name: Package list
+        id: deps
+        run: echo "packages=$(tools/linux-deps.sh --list)" >> "$GITHUB_OUTPUT"
+      # A runner image with an old package index makes the install below fail with 404s.
+      - name: Refresh the package index
+        run: sudo apt-get update -q
+      - name: Toolchain (C++20, CMake, Ninja, SDL3 libraries; cached apt packages)
+        uses: awalsh128/cache-apt-pkgs-action@553a35bb8ebd9fcabcb1c9451aa4c98e1b4ca8a9 # v1.6.3
+        with:
+          packages: ${{ steps.deps.outputs.packages }}
+          version: 2
+      - name: clang-format 22.1.3
+        run: pipx install clang-format==22.1.3
 
       - name: Version
         id: v
@@ -50,12 +64,11 @@ jobs:
 
       - name: Release notes
         run: |
-          heading="## [${{ steps.v.outputs.base }}]"
-          [ "${{ steps.v.outputs.pre }}" = true ] && heading="## [Unreleased]"
-          awk -v h="$heading" 'index($0, h) == 1 {on=1; next} on && index($0, "## [") == 1 {exit} on' CHANGELOG.md > out-notes.md
-          if [ ! -s out-notes.md ]; then
-            echo "::error::CHANGELOG.md has no section for ${{ steps.v.outputs.base }}"; exit 1
-          fi
+          # The earlier test builds' tags: the change log lists what's new since the last. Forced
+          # (+): the checkout above made this build's own tag a plain one on its commit, and git won't
+          # swap that for the real annotated tag unforced (pre.99's release failed on it).
+          git fetch -q --depth=1 origin "+refs/tags/v${{ steps.v.outputs.base }}-pre.*:refs/tags/v${{ steps.v.outputs.base }}-pre.*"
+          tools/release-notes.sh "$GITHUB_REF_NAME" > out-notes.md
           cat out-notes.md
 
       - name: Notes artifact
@@ -83,9 +96,24 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: Toolchain (C++20, CMake, Ninja, SDL3 libraries)
+      # The Linux packages as ci.yml installs them, from the cache main's CI runs keep (a tag build
+      # can read it), so a slow Ubuntu mirror can't stall a release (#287: twice it ran past the
+      # job's 30 minutes). Only a cache miss downloads them, with the runner image's own apt
+      # retries and mirror failover.
+      - name: Package list
         if: runner.os == 'Linux'
-        run: sudo tools/linux-deps.sh
+        id: deps
+        run: echo "packages=$(tools/linux-deps.sh --list)" >> "$GITHUB_OUTPUT"
+      # A runner image with an old package index makes the install below fail with 404s.
+      - name: Refresh the package index
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -q
+      - name: Toolchain (C++20, CMake, Ninja, SDL3 libraries; cached apt packages)
+        if: runner.os == 'Linux'
+        uses: awalsh128/cache-apt-pkgs-action@553a35bb8ebd9fcabcb1c9451aa4c98e1b4ca8a9 # v1.6.3
+        with:
+          packages: ${{ steps.deps.outputs.packages }}
+          version: 2
       - name: Build
         run: |
           tools/dev.sh version "${{ needs.verify.outputs.base }}"

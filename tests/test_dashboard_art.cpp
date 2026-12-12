@@ -1,7 +1,10 @@
 #include "core/dashboard_art.hpp"
 #include "core/panel_painter.hpp"
 #include "core/pixel_font.hpp"
+#include "core/planes.hpp"
+#include "core/weapons_box.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -121,10 +124,12 @@ TEST_CASE("The game's art is a whole panel, and every part has its picture") {
         CHECK(r.x + r.w <= kPanelW);
         CHECK(r.y + r.h <= kPanelH);
     }
-    // The targeting dial is dead centre, airspeed and altimeter either side.
-    CHECK(l.find("target_face")->cx() == doctest::Approx(240.0f));
-    CHECK(240.0f - l.find("airspeed_face")->cx() ==
-          doctest::Approx(l.find("altimeter_face")->cx() - 240.0f));
+    // The targeting dial in the middle of its row (3 px left of the screen's, since the gauges are
+    // spaced evenly beside the taller damage box: owner, 2026-12-10), airspeed and altimeter
+    // either side.
+    CHECK(l.find("target_face")->cx() == doctest::Approx(237.0f));
+    CHECK(237.0f - l.find("airspeed_face")->cx() ==
+          doctest::Approx(l.find("altimeter_face")->cx() - 237.0f));
 }
 
 TEST_CASE("Needles are lines in their part's colour, pointing at the reading") {
@@ -307,44 +312,159 @@ TEST_CASE(
     }
 }
 
-TEST_CASE("Six bomb lights fit in their box, lit while the bomb is aboard") {
-    const Painted p;
-    const ArtRect box = *p.layout.find("bombs_background");
-    const ArtRect on = *p.layout.find("bombs_lamp_on");
-    const ArtRect off = *p.layout.find("bombs_lamp_off");
+namespace {
+
+PanelState armed_plane() {
     PanelState s;
-    s.bombs_full = 6;
-    s.bombs = 2;
-    const Canvas c = p.paint(s);
-    CHECK(count(c, p.own.at("bombs_lamp_on"), box) == 2 * on.w * on.h);
-    CHECK(count(c, p.own.at("bombs_lamp_off"), box) == 4 * off.w * off.h);
-    s.bombs_full = 0;
-    CHECK(count(p.paint(s), p.own.at("bombs_title"), box) == 0);
+    s.ammo = {AmmoCounter{".30", 507}, AmmoCounter{".50", 200}, AmmoCounter{"20mm", 0}};
+    s.ammo_count = 2;
+    s.bombs_full = 4;
+    s.bombs = 3;
+    s.bomb_lb = 100.0f;
+    return s;
 }
 
-TEST_CASE("Up to three ammunition counters are stacked inside their box") {
-    Painted p;
-    const Colour drum = p.layout.colour("ammo_drum");
-    const ArtRect box = *p.layout.find("ammo_background");
-    PanelState s;
-    s.ammo = {AmmoCounter{".30", 507}, AmmoCounter{".50", 200}, AmmoCounter{"20", 0}};
-    for (int n = 1; n <= 3; ++n) {
-        CAPTURE(n);
-        s.ammo_count = n;
-        const Canvas c = p.paint(s);
-        int rows = 0; // runs of drum rows down the first drum's left edge
-        bool in = false;
-        const int x = p.layout.find("ammo_drum")->x;
-        for (int y = 0; y < kPanelH / 2; ++y) {
-            const bool here = c.at(x, y) == drum;
-            rows += here && !in ? 1 : 0;
-            in = here;
-            if (here) {
-                CHECK(y > box.y);
-                CHECK(y < box.y + box.h - 1);
-            }
+} // namespace
+
+TEST_CASE("The weapons box: every part is shipped at its size, the box clear of its neighbours") {
+    const ArtLayout l = shipped();
+    const auto size = [&l](const char* name, int w, int h) {
+        CAPTURE(name);
+        REQUIRE(l.find(name) != nullptr);
+        CHECK(l.find(name)->w == w);
+        CHECK(l.find(name)->h == h);
+    };
+    size("weapons_background", 64, 62);
+    size("weapons_drum", 7, 7);
+    size("weapons_lamp_on", 7, 7);
+    size("weapons_lamp_off", 7, 7);
+    size("weapons_dot_on", 3, 3);
+    size("weapons_dot_off", 3, 3);
+    size("weapons_pick_on", 3, 7);
+    size("weapons_pick_off", 3, 7);
+    const ArtRect box = *l.find("weapons_background");
+    CHECK(box.x == 94);
+    CHECK(box.y == 5);
+    CHECK(box.x + box.w <= kPanelW);
+    CHECK(box.y + box.h <= kPanelH);
+    for (const auto& [name, r] : l.parts) {
+        if (name.rfind("weapons_", 0) == 0 || name == "panel_background") {
+            continue;
         }
-        CHECK(rows == n);
+        CAPTURE(name);
+        CHECK((box.x + box.w <= r.x || r.x + r.w <= box.x || box.y + box.h <= r.y ||
+               r.y + r.h <= box.y));
+    }
+    // The old boxes' parts are gone.
+    for (const char* old : {"ammo_background", "ammo_drum", "ammo_label", "bombs_background",
+                            "bombs_title", "bombs_lamp_on", "bombs_lamp_off"}) {
+        CHECK(l.find(old) == nullptr);
+    }
+}
+
+TEST_CASE(
+    "The weapons box paints a drum for each digit and a lamp for each bomb, lit while aboard") {
+    const Painted p;
+    const ArtRect box = *p.layout.find("weapons_background");
+    const Colour drum = p.layout.colour("weapons_drum");
+    const PanelState s = armed_plane();
+    const WeaponsBox rows = weapons_box(s);
+    const Canvas c = p.paint(s);
+    REQUIRE(rows.rows.size() == 3);
+    for (const WeaponRow& row : rows.rows) {
+        if (row.kind == RowKind::Gun) {
+            for (int cell = 0; cell < kAmmoDrums; ++cell) {
+                CHECK(c.at(box.x + kGunDrumX + kWeaponCellPitch * cell, box.y + row.top) == drum);
+            }
+            continue;
+        }
+        CHECK(c.at(box.x + kWeaponPickX, box.y + row.top) == p.own.at("weapons_pick_on"));
+        REQUIRE(row.lamps.size() == 4);
+        for (const LampSpot& lamp : row.lamps) {
+            const Colour want = p.own.at(lamp.lit ? "weapons_lamp_on" : "weapons_lamp_off");
+            CHECK(c.at(box.x + lamp.x, box.y + lamp.y) == want);
+        }
+    }
+    // The divider: a dark line over a light one, between the guns and the bombs.
+    CHECK(c.at(box.x + kWeaponPickX, box.y + rows.divider) == rgb(26, 26, 20));
+    CHECK(c.at(box.x + kWeaponPickX, box.y + rows.divider + 1) == rgb(104, 108, 74));
+    // A plane with no bombs: no divider, no lamps.
+    PanelState guns = armed_plane();
+    guns.bombs_full = 0;
+    const Canvas plain = p.paint(guns);
+    CHECK(count(plain, p.own.at("weapons_lamp_on"), box) == 0);
+    CHECK(count(plain, p.own.at("weapons_pick_on"), box) == 0);
+    CHECK(plain.at(box.x + kWeaponPickX, box.y + rows.divider) != rgb(26, 26, 20));
+}
+
+TEST_CASE("Many rounds step down to small lamps, still lit from the first") {
+    const Painted p;
+    const ArtRect box = *p.layout.find("weapons_background");
+    PanelState s = armed_plane();
+    s.bombs_full = 6;
+    s.bombs = 4;
+    const Canvas c = p.paint(s);
+    const WeaponsBox rows = weapons_box(s);
+    int lit = 0;
+    for (const LampSpot& lamp : rows.rows.back().lamps) {
+        CHECK(lamp.size == 3);
+        const bool shows = c.at(box.x + lamp.x, box.y + lamp.y) == p.own.at("weapons_dot_on");
+        lit += shows ? 1 : 0;
+        CHECK(shows == lamp.lit);
+    }
+    CHECK(lit == 4);
+}
+
+TEST_CASE("A cracked heavy-weapons display blinks its lamps; shot down they all go out") {
+    const Painted p;
+    const ArtRect box = *p.layout.find("weapons_background");
+    PanelState s = armed_plane();
+    const WeaponsBox rows = weapons_box(s);
+    const WeaponRow& heavy = rows.rows.back();
+    s.fault[static_cast<std::size_t>(Gauge::Bombs)].blank = true;
+    const Canvas blank = p.paint(s);
+    for (const LampSpot& lamp : heavy.lamps) {
+        CHECK(blank.at(box.x + lamp.x, box.y + lamp.y) == p.own.at("weapons_background"));
+    }
+    CHECK(count(blank, p.own.at("weapons_pick_on"), box) == 0);
+    // The guns' drums carry on.
+    CHECK(blank.at(box.x + kGunDrumX, box.y + rows.rows[0].top) == p.layout.colour("weapons_drum"));
+
+    s.fault[static_cast<std::size_t>(Gauge::Bombs)].blank = false;
+    s.wrecked = true;
+    const Canvas wreck = p.paint(s);
+    CHECK(count(wreck, p.own.at("weapons_lamp_on"), box) == 0);
+    CHECK(count(wreck, p.own.at("weapons_pick_on"), box) == 0);
+    CHECK(wreck.at(box.x + heavy.lamps[0].x, box.y + heavy.lamps[0].y) ==
+          p.own.at("weapons_lamp_off"));
+    CHECK(wreck.at(box.x + kWeaponPickX, box.y + heavy.top) == p.own.at("weapons_pick_off"));
+}
+
+TEST_CASE("The guns' crack and the heavy weapons' crack sit in their own parts of the box") {
+    Painted p;
+    const Colour crack = rgb(1, 250, 2);
+    p.art["crack_box_a"] = Picture{60, 24, std::vector<Colour>(60 * 24, crack)};
+    const ArtRect box = *p.layout.find("weapons_background");
+    PanelState s = armed_plane();
+    const WeaponsBox rows = weapons_box(s);
+    const auto centre = [&](int middle) { return box.y + std::clamp(middle, 12, box.h - 12); };
+    s.crack[static_cast<std::size_t>(Gauge::Ammo)] = 1;
+    const Canvas guns = p.paint(s);
+    const int guns_y = centre(rows.split / 2);
+    CHECK(guns.at(box.x + box.w / 2, guns_y) == crack);
+    CHECK(guns.at(box.x + box.w / 2, centre((rows.split + box.h) / 2)) != crack);
+
+    s.crack[static_cast<std::size_t>(Gauge::Ammo)] = 0;
+    s.crack[static_cast<std::size_t>(Gauge::Bombs)] = 1;
+    const Canvas bombs = p.paint(s);
+    CHECK(bombs.at(box.x + box.w / 2, centre((rows.split + box.h) / 2)) == crack);
+    CHECK(bombs.at(box.x + box.w / 2, guns_y) != crack);
+    // Never outside the box.
+    for (const Canvas* c : {&guns, &bombs}) {
+        for (int x = box.x; x < box.x + box.w; ++x) {
+            CHECK(c->at(x, box.y - 1) != crack);
+            CHECK(c->at(x, box.y + box.h) != crack);
+        }
     }
 }
 
@@ -353,7 +473,7 @@ namespace {
 // The tops and heights of the rows of drums down the first drum's left edge.
 std::vector<std::pair<int, int>> drum_rows(const Canvas& c, int x, Colour drum) {
     std::vector<std::pair<int, int>> rows;
-    for (int y = 0; y < kPanelH / 2; ++y) {
+    for (int y = 0; y < kPanelH; ++y) {
         if (c.at(x, y) != drum) {
             continue;
         }
@@ -390,17 +510,16 @@ std::string reads(const Canvas& c, const ArtRect& drum, Colour colour, int top, 
 
 } // namespace
 
-TEST_CASE("Each ammunition counter reads its rounds on five drums, all inside the box") {
+TEST_CASE("Each gun row of the weapons box reads its rounds on five drums, all inside the box") {
     Painted p;
-    const Colour drum_colour = p.layout.colour("ammo_drum");
-    const ArtRect box = *p.layout.find("ammo_background");
-    const ArtRect drum = *p.layout.find("ammo_drum");
-    const ArtRect label = *p.layout.find("ammo_label");
-    // The labels end before the first drum; the fifth ends inside the box's rim.
-    CHECK(label.x + label.w <= drum.x);
-    CHECK(drum.x + (kAmmoDrums - 1) * (drum.w + 1) + drum.w <= box.x + box.w - 1);
+    const Colour drum_colour = p.layout.colour("weapons_drum");
+    const ArtRect box = *p.layout.find("weapons_background");
+    const ArtRect drum{box.x + kGunDrumX, box.y, kWeaponRowH, kWeaponRowH};
+    // The longest gun name ends before the first drum; the fifth ends inside the box's rim.
+    CHECK(gun_name_x(text_width("20mm")) + text_width("20mm") < kGunDrumX);
+    CHECK(kGunDrumX + kWeaponCellPitch * (kAmmoDrums - 1) + kWeaponRowH <= box.w - 1);
     PanelState s;
-    s.ammo = {AmmoCounter{".303", 12000}, AmmoCounter{"20MM", 480}, AmmoCounter{".50", 0}};
+    s.ammo = {AmmoCounter{".303", 12000}, AmmoCounter{"20mm", 480}, AmmoCounter{".50", 0}};
     const std::array<const char*, 3> want = {"12000", "00480", "00000"};
     for (int n = 1; n <= 3; ++n) {
         CAPTURE(n);
@@ -411,6 +530,7 @@ TEST_CASE("Each ammunition counter reads its rounds on five drums, all inside th
         for (int i = 0; i < n; ++i) {
             CAPTURE(i);
             const auto [top, tall] = rows[static_cast<std::size_t>(i)];
+            CHECK(tall == kWeaponRowH);
             CHECK(reads(c, drum, drum_colour, top, tall) == want[static_cast<std::size_t>(i)]);
             // Nothing of the drums on the rim or past it.
             for (int x = box.x + box.w - 1; x < box.x + box.w + 8; ++x) {
@@ -534,14 +654,14 @@ TEST_CASE("On a twin with its engines out on its wings, the diagram's engine goe
         s.model = model;
         set(s, Part::Engine, kLeft);
         set(s, Part::Engine2, kRight);
-        CHECK(pixels(s, kLeft) > 10);
-        CHECK(pixels(s, kRight) > 10);
+        CHECK(pixels(s, kLeft) > 8);
+        CHECK(pixels(s, kRight) > 8);
         set(s, Part::LeftWing, 0.0f);
         CHECK(pixels(s, kLeft) == 0); // gone with the left wing
-        CHECK(pixels(s, kRight) > 10);
+        CHECK(pixels(s, kRight) > 8);
         set(s, Part::LeftWing, 1.0f);
         set(s, Part::RightWing, 0.0f);
-        CHECK(pixels(s, kLeft) > 10);
+        CHECK(pixels(s, kLeft) > 8);
         CHECK(pixels(s, kRight) == 0); // and the right
     }
     // A single-engined fighter's engine is in its nose, and the F-22's two are in its body: they
@@ -553,7 +673,40 @@ TEST_CASE("On a twin with its engines out on its wings, the diagram's engine goe
         set(s, Part::Engine, kLeft);
         set(s, Part::LeftWing, 0.0f);
         set(s, Part::RightWing, 0.0f);
-        CHECK(pixels(s, kLeft) > 10);
+        CHECK(pixels(s, kLeft) > 8);
+    }
+}
+
+TEST_CASE("Every plane's damage diagram fits: 3 px inside its box, and clear of the PILOT label") {
+    // The widest planes used to touch the box's sides, and long tails ran under the label (#301).
+    const Painted p;
+    const ArtRect box = *p.layout.find("damage_background");
+    const ArtRect light = *p.layout.find("damage_pilot_light");
+    const ArtRect label = *p.layout.find("damage_pilot_label");
+    const int label_top = std::min(light.y, label.y);
+    const Colour whole = damage_tint(1.0f);
+    for (int m = 0; m < kModels; ++m) {
+        CAPTURE(m);
+        PanelState s;
+        s.model = static_cast<ModelId>(m);
+        const Canvas c = p.paint(s);
+        int drawn = 0;
+        int stray = 0;
+        for (int y = box.y; y < box.y + box.h; ++y) {
+            for (int x = box.x; x < box.x + box.w; ++x) {
+                const bool in_light =
+                    x >= light.x && x < light.x + light.w && y >= light.y && y < light.y + light.h;
+                if (in_light || c.at(x, y) != whole) {
+                    continue;
+                }
+                ++drawn;
+                const bool room = x >= box.x + 3 && x <= box.x + box.w - 4 && y >= box.y + 3 &&
+                                  y <= label_top - 3;
+                stray += room ? 0 : 1;
+            }
+        }
+        CHECK(drawn > 100);
+        CHECK(stray == 0);
     }
 }
 

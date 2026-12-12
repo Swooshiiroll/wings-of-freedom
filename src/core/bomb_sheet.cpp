@@ -73,7 +73,7 @@ void blast_frame(Canvas& c, int x, int y, int cw, int ch, int gx, int gy, int k,
 
 } // namespace
 
-Canvas bomb_sheet(float px_100lb) {
+Canvas bomb_sheet(float px_100lb, float min_px) {
     constexpr int kScale = 6;
     constexpr int kMargin = 12;
     constexpr int kCell = 30 * kScale; // room for the biggest bomb's cell at this enlargement
@@ -105,16 +105,21 @@ Canvas bomb_sheet(float px_100lb) {
         for (int r = 0; r < rows; ++r) {
             const int top = kMargin + 16 + r * (kCell + kLabel);
             c.fill({left, top, block_w, kCell}, kGround);
-            const auto model =
-                bomb_model(nation.nation, kWeights[static_cast<std::size_t>(r)].lb, px_100lb);
+            const float lb = kWeights[static_cast<std::size_t>(r)].lb;
+            const float px = bomb_px_at(lb, px_100lb, min_px, 1.0f);
+            const auto model = bomb_model(nation.nation, lb, px);
             const int cell = bomb_cell_px(model);
             for (int p = 0; p < columns; ++p) {
                 const PoseSpec& pose = kPoses[static_cast<std::size_t>(p)];
                 const Pose at = bomb_pose(pose.vx, pose.vy, pose.vz);
                 const float mid = static_cast<float>(cell) * 0.5f;
-                const Sprite s = kWeights[static_cast<std::size_t>(r)].outlined
-                                     ? render_model(model, at, cell, cell, mid, mid)
-                                     : render_model_plain(model, at, cell, cell, mid, mid);
+                // As the game draws them (bomb_drawn: with the thin blocks' skeletons, #305), at
+                // the share the floor may have raised them to.
+                const Drawn drawn = bomb_drawn(px / px_100lb);
+                const Sprite s =
+                    kWeights[static_cast<std::size_t>(r)].outlined
+                        ? render_model(model, at, cell, cell, mid, mid, kAllParts, {}, {}, drawn)
+                        : render_model_plain(model, at, cell, cell, mid, mid, drawn);
                 const int x = left + p * kCell + (kCell - cell * kScale) / 2;
                 const int y = top + (kCell - cell * kScale) / 2;
                 blit_sprite(c, s, x, y, kScale);

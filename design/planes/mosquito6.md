@@ -8,6 +8,14 @@ numbers are the sources at the end.
 
 ## Owner's decisions so far (2026-12-05, from the dispatch)
 
+- **Paint: plain** (owner, 2026-12-08, #289, the paint review: every fighter plain): the Day Fighter
+  Scheme, Ocean Grey and Dark Green over Medium Sea Grey (its look (c)), the game's red spinners. No
+  ID marks and no theatre or unit marks; the marks described below are no longer built (their code
+  is kept outside the repo, `design/paint_jobs.md`).
+- **National insignia and its real spinner** (owner, 2026-12-09, #294): where this list says
+  the game's red spinner or no national insignia, that's superseded. The plain look wears its
+  nation's real insignia at their real size and places, and its spinner is its real colour
+  (National insignia and spinner (#294), below; `design/insignia.md`).
 - **Paint:** the period colours, and the owner picks at model time from three looks: **(a)** the UK's
   1940-42 mark in the game, three red, white and blue rings round the rear fuselage, 1.2 u each, red
   in front; **(b)** the real ID marks this plane wore in its own period; **(c)** plain. **No national
@@ -87,6 +95,9 @@ end of the war.
 - **No rocket upgrade** is proposed (owner, #260).
 
 ## Colours
+
+**Plain since #289** (owner, 2026-12-08): the model wears none of the marks below; they stay
+here as the record of what was researched and pictured.
 
 Historical, with **no national insignia** (owner): no roundels, fin flash, serials or squadron codes.
 
@@ -325,6 +336,17 @@ the Browning pairs at **±0.48** (muzzles ±0.24 and ±0.71, traced).
     NF.XIX drawing; the HistoryOfWar FB.VI plan has a 0.6 u deeper outer wing and the engines 0.13 u
     further out.
 13. **Gun offsets:** the cannon pairs at ±0.55 u and the Brownings at ±0.48 u (above)?
+
+## National insignia and spinner (#294)
+
+On the plain look, as approved (owner, 2026-12-09; `design/insignia.md`), laid by `core/insignia`
+at real size and place, nothing enlarged, with no lettering:
+
+- **Set:** the July 1942 set, in the RAF's dull colours, with **none under the wings** (not a day
+  fighter: A513/41, AP 2656A Table I): Type B on the upper wings (72 in, est., at x ±13.0, y 5.9),
+  C1 on the fuselage (36 in, at y -5.5), and the 1942 fin flash (rear edge on the hinge at y -12.9,
+  base z 1.5).
+- **Spinners:** Ocean Grey {97, 106, 110}.
 
 ## Sources
 

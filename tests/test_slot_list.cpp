@@ -21,27 +21,112 @@ SlotList three(const char* game = "0.1.0-pre.80") {
                           game);
 }
 
+// The three slots with "Mine" picked, as after a click on it.
+SlotList three_mine() {
+    SlotList l = three();
+    slot_select(l, "Mine");
+    return l;
+}
+
 void type(SlotList& l, const char* text) {
     slot_type(l, text);
 }
 
 } // namespace
 
-TEST_CASE("The list opens on the slot played last, with Play lit, and ends with + NEW SLOT") {
+TEST_CASE("The list opens with nothing lit, the slot played last first, and ends with + NEW SLOT") {
     const SlotList l = three();
     CHECK(slot_rows(l) == 4);
+    CHECK(l.slots.front().name == "Mine");
+    CHECK(l.row == -1);
+    CHECK(slot_lit(l) == nullptr);
+    CHECK_FALSE(slot_on_new(l));
+    const SlotList empty = open_slot_list({}, "0.1.0");
+    CHECK(slot_rows(empty) == 1);
+    CHECK(empty.row == -1);
+    CHECK_FALSE(slot_on_new(empty));
+}
+
+TEST_CASE("Selecting a name that isn't there leaves nothing lit; a name that is lights it") {
+    // The game reads the list again with "" (a fresh open, after a delete) or a name.
+    SlotList l = three();
+    slot_select(l, "");
+    CHECK(l.row == -1);
+    CHECK(slot_lit(l) == nullptr);
+    slot_select(l, "Gone");
+    CHECK(l.row == -1);
+    CHECK(slot_lit(l) == nullptr);
+    slot_select(l, "newer"); // any case
+    REQUIRE(slot_lit(l) != nullptr);
+    CHECK(slot_lit(l)->name == "Newer");
+    slot_select(l, "Gone"); // a later miss leaves the lit slot where it is
+    REQUIRE(slot_lit(l) != nullptr);
+    CHECK(slot_lit(l)->name == "Newer");
+}
+
+TEST_CASE("The buttons are Play, Rename, Copy and Delete, grey until a slot is picked, and Back") {
+    static_assert(kSlotButtons == 5);
+    SlotList l = three();
+    for (int b = 0; b < kSlotBack; ++b) {
+        CHECK_FALSE(slot_button_enabled(l, b));
+        CHECK_FALSE(slot_button_lit(l, b));
+        CHECK(slot_press(l, b).what == SlotDo::None);
+        CHECK(l.mode == SlotMode::Browse);
+    }
+    CHECK(slot_input(l, MenuInput::Select).what == SlotDo::None); // nothing to press
+    CHECK(l.mode == SlotMode::Browse);
+    // Back always works, but nothing is lit when the list opens.
+    CHECK(slot_button_enabled(l, kSlotBack));
+    CHECK_FALSE(slot_button_lit(l, kSlotBack));
+    slot_input(l, MenuInput::Down); // the first slot
+    for (int b = 0; b < kSlotButtons; ++b) {
+        CHECK(slot_button_enabled(l, b));
+    }
+    CHECK(l.button == kSlotPlay);
+    CHECK(slot_button_lit(l, kSlotPlay));
+    slot_input(l, MenuInput::Up); // wraps to + NEW SLOT
+    CHECK(slot_on_new(l));
+    for (int b = 0; b < kSlotBack; ++b) {
+        CHECK_FALSE(slot_button_enabled(l, b)); // + NEW SLOT isn't a save
+    }
+    CHECK(slot_press(l, kSlotBack).what == SlotDo::Back);
+}
+
+TEST_CASE("From nothing, Down lights the first slot and Up lights + NEW SLOT") {
+    SlotList l = three();
+    slot_input(l, MenuInput::Down);
     CHECK(l.row == 0);
     REQUIRE(slot_lit(l) != nullptr);
     CHECK(slot_lit(l)->name == "Mine");
-    CHECK(l.button == kSlotPlay);
-    const SlotList empty = open_slot_list({}, "0.1.0");
-    CHECK(slot_rows(empty) == 1);
+    SlotList up = three();
+    slot_input(up, MenuInput::Up);
+    CHECK(slot_on_new(up));
+    CHECK(up.row == slot_rows(up) - 1);
+    SlotList empty = open_slot_list({}, "0.1.0");
+    slot_input(empty, MenuInput::Down); // + NEW SLOT is the only row
     CHECK(slot_on_new(empty));
-    CHECK(empty.button == kSlotNew); // nothing to play
+}
+
+TEST_CASE("While no slot is lit, Left and Right reach only Back, and Enter on it leaves") {
+    SlotList l = three();
+    CHECK(slot_input(l, MenuInput::Select).what == SlotDo::None);
+    slot_input(l, MenuInput::Right);
+    CHECK(l.button == kSlotBack);
+    CHECK(slot_button_lit(l, kSlotBack));
+    slot_input(l, MenuInput::Left);
+    CHECK(l.button == kSlotBack); // nothing else can be pressed
+    CHECK(slot_input(l, MenuInput::Select).what == SlotDo::Back);
+}
+
+TEST_CASE("No key but Esc acts on the list: Delete (Clear) does nothing") {
+    SlotList l = three_mine();
+    CHECK(slot_input(l, MenuInput::Clear).what == SlotDo::None);
+    CHECK(l.mode == SlotMode::Browse); // no delete question
+    CHECK(slot_input(l, MenuInput::Back).what == SlotDo::Back);
 }
 
 TEST_CASE("Playing this version's slot opens it at once") {
-    SlotList l = three();
+    SlotList l = three_mine();
     const SlotAction a = slot_input(l, MenuInput::Select);
     CHECK(a.what == SlotDo::Play);
     CHECK(a.name == "Mine");
@@ -99,7 +184,7 @@ TEST_CASE("New slot: offers Campaign N, takes typing, refuses bad names, then cr
 
 TEST_CASE("Typing stops at 24 characters; Esc gives up the name") {
     SlotList l = three();
-    slot_press(l, kSlotNew);
+    slot_begin_new(l);
     type(l, "abcdefghijklmnopqrstuvwxyz");
     CHECK(l.text.size() == kSlotNameMax);
     slot_input(l, MenuInput::Back);
@@ -108,7 +193,7 @@ TEST_CASE("Typing stops at 24 characters; Esc gives up the name") {
 }
 
 TEST_CASE("Rename and copy start from the slot's name; a rename may change only the case") {
-    SlotList l = three();
+    SlotList l = three_mine();
     CHECK(slot_press(l, kSlotRename).what == SlotDo::None);
     CHECK(l.text == "Mine");
     CHECK(slot_input(l, MenuInput::Select).what == SlotDo::None); // unchanged: nothing to do
@@ -128,8 +213,8 @@ TEST_CASE("Rename and copy start from the slot's name; a rename may change only 
 }
 
 TEST_CASE("Delete asks first, with No lit") {
-    SlotList l = three();
-    CHECK(slot_input(l, MenuInput::Clear).what == SlotDo::None); // the Delete key
+    SlotList l = three_mine();
+    CHECK(slot_press(l, kSlotDelete).what == SlotDo::None);
     CHECK(l.mode == SlotMode::ConfirmDelete);
     CHECK(l.choice == 1);
     CHECK(slot_input(l, MenuInput::Select).what == SlotDo::None);
@@ -145,6 +230,8 @@ TEST_CASE("A slot that can't be read can only be deleted") {
     SlotInfo bad = slot("Broken", "", "");
     bad.readable = false;
     SlotList l = open_slot_list({bad}, "0.1.0");
+    CHECK_FALSE(slot_button_enabled(l, kSlotDelete)); // nothing lit yet
+    slot_input(l, MenuInput::Down);
     CHECK_FALSE(slot_button_enabled(l, kSlotPlay));
     CHECK_FALSE(slot_button_enabled(l, kSlotRename));
     CHECK_FALSE(slot_button_enabled(l, kSlotCopy));
@@ -154,16 +241,31 @@ TEST_CASE("A slot that can't be read can only be deleted") {
     CHECK(l.mode == SlotMode::ConfirmDelete);
 }
 
-TEST_CASE("Left and right skip buttons that can't be pressed; Esc and Back leave") {
-    SlotList l = three();
-    slot_input(l, MenuInput::Up); // + NEW SLOT: only New and Back
-    CHECK(l.button == kSlotNew);
+TEST_CASE("Left and right go round the buttons that can be pressed; Esc leaves") {
+    SlotList l = three_mine();
+    CHECK(l.button == kSlotPlay);
+    slot_input(l, MenuInput::Right);
+    CHECK(l.button == kSlotRename);
+    slot_input(l, MenuInput::Right);
+    slot_input(l, MenuInput::Right);
+    CHECK(l.button == kSlotDelete);
     slot_input(l, MenuInput::Right);
     CHECK(l.button == kSlotBack);
-    slot_input(l, MenuInput::Right);
-    CHECK(l.button == kSlotNew);
+    slot_input(l, MenuInput::Right); // round to the first
+    CHECK(l.button == kSlotPlay);
+    slot_input(l, MenuInput::Left);
+    CHECK(l.button == kSlotBack);
+    // A slot that can't be read has only Delete, and Back.
+    SlotInfo bad = slot("Broken", "", "");
+    bad.readable = false;
+    SlotList broken = open_slot_list({bad}, "0.1.0");
+    slot_input(broken, MenuInput::Down);
+    CHECK(broken.button == kSlotDelete);
+    slot_input(broken, MenuInput::Right);
+    CHECK(broken.button == kSlotBack);
+    slot_input(broken, MenuInput::Right);
+    CHECK(broken.button == kSlotDelete);
     CHECK(slot_input(l, MenuInput::Back).what == SlotDo::Back);
-    CHECK(slot_press(l, kSlotBack).what == SlotDo::Back);
 }
 
 TEST_CASE("A long list scrolls to keep the lit row in sight") {
@@ -172,7 +274,7 @@ TEST_CASE("A long list scrolls to keep the lit row in sight") {
         many.push_back(slot(("Slot " + std::to_string(i + 10)).c_str(), "", ""));
     }
     SlotList l = open_slot_list(many, "0.1.0");
-    for (int i = 0; i < 12; ++i) {
+    for (int i = 0; i < 13; ++i) { // the first Down lights row 0
         slot_input(l, MenuInput::Down);
     }
     CHECK(l.row == 12);
@@ -188,7 +290,7 @@ TEST_CASE("A long list scrolls to keep the lit row in sight") {
 TEST_CASE("The mouse finds rows, buttons and a dialog's choices where they're drawn") {
     SlotList l = three();
     const SlotLayout s = slot_layout(480, 270);
-    CHECK(s.buttons_y + s.button_h < 262.0f); // above the hint line
+    CHECK(s.buttons_y + s.button_h < 262.0f); // on screen
     for (int row = 0; row < slot_rows(l); ++row) {
         const float y = s.list_y + (static_cast<float>(row) + 0.5f) * s.row_h;
         CHECK(slot_row_at(l, 480, 270, 240.0f, y) == row);
@@ -200,9 +302,139 @@ TEST_CASE("The mouse finds rows, buttons and a dialog's choices where they're dr
     }
     CHECK(slot_choice_at(480, 270, s.choice_x0 + 4.0f, s.choice_y + 4.0f) == 0);
     CHECK(slot_choice_at(480, 270, s.choice_x1 + 4.0f, s.choice_y + 4.0f) == 1);
-    slot_point_row(l, 1); // Mine, Newer, Older: by last played
+    CHECK(slot_click_row(l, 1, 1).what == SlotDo::None); // Mine, Newer, Older: by last played
     CHECK(slot_lit(l)->name == "Newer");
     slot_press(l, kSlotDelete);
     slot_point_choice(l, 0);
     CHECK(slot_choose(l, 0).what == SlotDo::Delete);
+}
+
+TEST_CASE("With the mouse, a slot lights only when clicked and a button only under the pointer") {
+    SlotList l = three();
+    // Pointing at nothing, or at a grey button, lights nothing.
+    slot_mouse_moved(l, -1);
+    CHECK(l.row == -1);
+    slot_mouse_moved(l, kSlotPlay);
+    CHECK_FALSE(slot_button_lit(l, kSlotPlay));
+    // A click lights the slot; the buttons light as the pointer passes over them, and none is
+    // lit once it's off them.
+    slot_click_row(l, 0, 1);
+    REQUIRE(slot_lit(l) != nullptr);
+    CHECK(slot_lit(l)->name == "Mine");
+    for (int b = 0; b < kSlotButtons; ++b) {
+        CHECK_FALSE(slot_button_lit(l, b));
+    }
+    slot_mouse_moved(l, kSlotRename);
+    CHECK(slot_button_lit(l, kSlotRename));
+    CHECK_FALSE(slot_button_lit(l, kSlotPlay));
+    slot_mouse_moved(l, -1);
+    for (int b = 0; b < kSlotButtons; ++b) {
+        CHECK_FALSE(slot_button_lit(l, b));
+    }
+    CHECK(slot_lit(l) != nullptr); // the clicked slot stays lit
+}
+
+TEST_CASE("The mouse clears what the keys lit; a key brings the keys' button back") {
+    SlotList l = three();
+    slot_input(l, MenuInput::Down);
+    slot_input(l, MenuInput::Down);
+    slot_input(l, MenuInput::Right); // Newer, Rename
+    CHECK(slot_button_lit(l, kSlotRename));
+    slot_mouse_moved(l, -1);
+    CHECK(l.row == -1);
+    CHECK(slot_lit(l) == nullptr);
+    for (int b = 0; b < kSlotButtons; ++b) {
+        CHECK_FALSE(slot_button_lit(l, b));
+    }
+    // Clicked, then moved over the buttons: the slot stays lit.
+    slot_click_row(l, 2, 1);
+    slot_mouse_moved(l, kSlotPlay);
+    REQUIRE(slot_lit(l) != nullptr);
+    CHECK(slot_lit(l)->name == "Older");
+    // A key: the keys' lit button again, from the clicked slot.
+    slot_input(l, MenuInput::Up);
+    CHECK(slot_lit(l)->name == "Newer");
+    CHECK(slot_button_lit(l, l.button));
+}
+
+TEST_CASE("Enter presses a lit BACK, also on + NEW SLOT") {
+    SlotList l = three();
+    slot_input(l, MenuInput::Up); // + NEW SLOT
+    slot_input(l, MenuInput::Right);
+    CHECK(slot_button_lit(l, kSlotBack));
+    CHECK(slot_input(l, MenuInput::Select).what == SlotDo::Back);
+    CHECK(l.mode == SlotMode::Browse); // no name box
+    slot_input(l, MenuInput::Left);    // BACK is all there is: it stays
+    slot_input(l, MenuInput::Down);
+    slot_input(l, MenuInput::Up); // round to + NEW SLOT with BACK still lit
+    CHECK(slot_input(l, MenuInput::Select).what == SlotDo::Back);
+}
+
+TEST_CASE("The mouse taking over clears a BACK the keys lit, so a click then Enter plays") {
+    SlotList l = three_mine();
+    slot_input(l, MenuInput::Left); // round to BACK
+    CHECK(l.button == kSlotBack);
+    slot_mouse_moved(l, -1);
+    CHECK_FALSE(slot_button_lit(l, kSlotBack));
+    slot_click_row(l, 0, 1);
+    CHECK(slot_input(l, MenuInput::Select).what == SlotDo::Play);
+    // A click with no move before it clears it too.
+    SlotList k = three_mine();
+    slot_input(k, MenuInput::Left);
+    slot_click_row(k, 0, 1);
+    CHECK(k.button == kSlotPlay);
+}
+
+TEST_CASE("The mouse leaves naming and the dialogs alone") {
+    SlotList l = three_mine();
+    slot_press(l, kSlotRename);
+    REQUIRE(l.mode == SlotMode::Naming);
+    slot_mouse_moved(l, kSlotPlay);
+    CHECK(slot_click_row(l, 2, 2).what == SlotDo::None);
+    CHECK(l.mode == SlotMode::Naming);
+    REQUIRE(slot_lit(l) != nullptr);
+    CHECK(slot_lit(l)->name == "Mine"); // the rename is still about it
+    slot_input(l, MenuInput::Back);
+    slot_press(l, kSlotDelete);
+    REQUIRE(l.mode == SlotMode::ConfirmDelete);
+    slot_mouse_moved(l, -1);
+    slot_click_row(l, 1, 1);
+    CHECK(l.mode == SlotMode::ConfirmDelete);
+    CHECK(slot_choose(l, 0).name == "Mine");
+}
+
+TEST_CASE("A double click counts only as two clicks on one row of the list") {
+    SlotList l = three();
+    // The second press of a double click on the title's button lands on the list: ignored.
+    CHECK(slot_click_row(l, 0, 2).what == SlotDo::None);
+    CHECK(l.row == -1);
+    SlotList n = three();
+    CHECK(slot_click_row(n, slot_rows(n) - 1, 2).what == SlotDo::None);
+    CHECK(n.mode == SlotMode::Browse); // no new-slot box
+    // A click on one row, then a quick one on another, only lights the second.
+    CHECK(slot_click_row(l, 1, 1).what == SlotDo::None);
+    CHECK(slot_click_row(l, 0, 2).what == SlotDo::None);
+    CHECK(slot_lit(l)->name == "Mine");
+    // Two on the same row play it.
+    CHECK(slot_click_row(l, 0, 2).what == SlotDo::Play);
+}
+
+TEST_CASE("A double click plays a slot; a click on + NEW SLOT names a new one") {
+    SlotList l = three_mine();
+    l.button = kSlotDelete; // whatever the keys had lit, a double click plays
+    CHECK(slot_click_row(l, 0, 1).what == SlotDo::None);
+    const SlotAction a = slot_click_row(l, 0, 2);
+    CHECK(a.what == SlotDo::Play);
+    CHECK(a.name == "Mine");
+    SlotList n = three();
+    CHECK(slot_click_row(n, slot_rows(n) - 1, 1).what == SlotDo::None);
+    CHECK(n.mode == SlotMode::Naming);
+    CHECK(n.naming == Naming::New);
+    // A slot that can't be read isn't played.
+    SlotInfo bad = slot("Broken", "", "");
+    bad.readable = false;
+    SlotList broken = open_slot_list({bad}, "0.1.0");
+    slot_click_row(broken, 0, 1);
+    CHECK(slot_click_row(broken, 0, 2).what == SlotDo::None);
+    CHECK(broken.mode == SlotMode::Browse);
 }

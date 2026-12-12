@@ -15,6 +15,14 @@ The reference drawing (1.3 ft per u) is local only, in
 
 ## The owner's decisions so far (2026-12-04, #246)
 
+- **Paint: plain** (owner, 2026-12-08, #289, the paint review: every fighter plain): the Day Fighter
+  Scheme, Ocean Grey and Dark Green over Medium Sea Grey, the game's red spinner. No ID marks and no
+  theatre or unit marks; the marks described below are no longer built (their code is kept outside
+  the repo, `design/paint_jobs.md`).
+- **National insignia and its real spinner** (owner, 2026-12-09, #294): where this list says
+  the game's red spinner or no national insignia, that's superseded. The plain look wears its
+  nation's real insignia at their real size and places, and its spinner is its real colour
+  (National insignia and spinner (#294), below; `design/insignia.md`).
 - **Paint:** the period colours (the 1941-42 day-fighter scheme, below) plus the UK's ID mark,
   **three red, white and blue rings round the rear fuselage, 1.2 u each, red in front**, as on
   every UK plane, in the Spitfire I's place: the fuselage hasn't changed, so from y -2.8 back to
@@ -65,9 +73,11 @@ the fin top**; one sprite cell. **64 blocks:** 34 for the shape and 30 of paint.
   -0.11..0.39); the radiator's top (now inside the wing) at -1.40.
 - **The cannon:** the plan's barrel (0.2 u square, y 6.69 to 8.63, z -1.15..-0.95) and sleeve, gun
   metal {44, 44, 42}, the wings' blocks. At that thickness they're under a pixel at the full sprite
-  size from most headings: the Vb reads apart from the Mk I by its paint, not its guns, in the game.
-- **The drum blisters:** paint teardrops 0.2 u over the inner panel, in its colour; they don't show
-  at sprite size.
+  size, and the baker keeps them as a 1 px line at every heading (#300), so the cannon show in the
+  game.
+- **The drum blisters:** paint teardrops 0.2 u over the inner panel, in its colour. At sprite size
+  they show only seen from ahead or behind (headings 0 and 16, level), as one pixel a shade darker
+  on each wing, in its camouflage colour, where the baker keeps their thin line (#300).
 - **The oil cooler:** the larger housing under the port wing (x -2.60..-1.85, y 4.40..6.40, z
   -2.05..-1.45), Medium Sea Grey, with its round entry a dark plate on its front.
 - **The paint:** the Mk I's block for block, Ocean Grey {97, 106, 110} for Dark Earth and Medium Sea
@@ -188,6 +198,9 @@ green in `reference-vs-trace.png`; the Mk I's plan against the same overlay is
 | Crew | pilot | |
 
 ## Colours: the 1941-42 day-fighter scheme, no national insignia
+
+**Plain since #289** (owner, 2026-12-08): the model wears none of the marks below; they stay
+here as the record of what was researched and pictured.
 
 | Where | Colour | Approx. sRGB | Sources |
 |---|---|---|---|
@@ -350,6 +363,15 @@ The block plan is in the reference drawing, every block with its Part. It is the
    [1], not in the figures)?
 10. **The oil cooler's size** is an estimate; NACA's VA drawing shows a round cooler in the same
     place. A Vb underside photograph would settle it.
+
+## National insignia and spinner (#294)
+
+On the plain look, as approved (owner, 2026-12-09; `design/insignia.md`), laid by `core/insignia`
+at real size and place, nothing enlarged, with no lettering:
+
+- **Set:** the 1941 set, as the Spitfire I's: Type B on the upper wings (56 in), Type A under them
+  (50 in), A1 on the fuselage (35 in), and the 1940 fin flash, in the RAF's dull colours.
+- **Spinner:** Sky {187, 201, 165}.
 
 ## Sources
 

@@ -215,9 +215,13 @@ TEST_CASE("There's nothing to call before the first wave or once all is down") {
 
 TEST_CASE("Bombers and escorts hold the next wave until they're down or gone") {
     Rules r = quiet_rules();
-    r.wave.raid_every = 3;
-    World w = fresh(r, 6); // 4 fighters, 3 bombers, 1 escort
+    r.wave.raid_every = 0; // the wave's own 4 fighters; its raid spawned straight in, below
+    World w = fresh(r, 6);
     run(w, r, 10.0f + kTickSeconds);
+    // 3 bombers and 1 escort, as wave 6's raid brings when bombers are in the game (#283).
+    const std::array<PlaneId, 1> guard{PlaneId::He51B};
+    spawn_raid(w, r, PlaneId::Do23G, 3, guard, Skill{}, static_cast<float>(kMapWidthU) * 0.5f,
+               static_cast<float>(kMapDepthU) - r.wave.edge_inset_u, r.wave.raid_low_u, 180.0f);
     const auto set = [&w](Duty duty, Outcome outcome) {
         for (const Pilot& p : w.pilots) {
             if (p.duty == duty) {

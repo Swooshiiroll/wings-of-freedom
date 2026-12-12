@@ -16,12 +16,17 @@ template <typename E> [[nodiscard]] E cycled(E value, int count, int dir) noexce
     return static_cast<E>((static_cast<int>(value) + dir + count) % count);
 }
 
-// The planes training offers you, in order: every playable nation's line.
-[[nodiscard]] std::vector<int> training_planes() {
+// The planes training offers you, in order: every playable nation's line; inside a save (`own`,
+// #310), only the planes it owns.
+[[nodiscard]] std::vector<int> training_planes(const Progress* own) {
     std::vector<int> out;
     for (const Nation n : kRosterNations) {
-        for (const PlaneId id : fighter_line(n)) {
-            out.push_back(static_cast<int>(id));
+        const FighterLine line = fighter_line(n);
+        for (std::size_t step = 0; step < line.size(); ++step) {
+            if (own == nullptr ||
+                own->nations[static_cast<std::size_t>(nation_slot(n))].planes[step].owned) {
+                out.push_back(static_cast<int>(line[step]));
+            }
         }
     }
     return out;
@@ -58,6 +63,10 @@ void refresh_foes(Menu& m, const Settings& s) noexcept {
     if (m.preflight && item <= kTrainUpgrades) {
         return false; // your plane and its upgrades were picked on the plane screen
     }
+    if (!kBombersInGame &&
+        (item == kTrainBombers || item == kTrainBomberPlane || item == kTrainEscorts)) {
+        return false; // bombers are out for now (#283)
+    }
     return item != kTrainEnemyNation || m.foe_choice;
 }
 
@@ -73,7 +82,7 @@ void refresh_foes(Menu& m, const Settings& s) noexcept {
     const auto flip = [](bool& v) { v = !v; };
     switch (row) {
     case kTrainPlane:
-        r.plane = stepped(training_planes(), static_cast<int>(range_plane(r, m.home)), dir);
+        r.plane = stepped(training_planes(m.own), static_cast<int>(range_plane(r, m.home)), dir);
         refresh_foes(m, s);
         return true;
     case kTrainFighters:
@@ -88,7 +97,9 @@ void refresh_foes(Menu& m, const Settings& s) noexcept {
         r.enemy_nation = stepped(values, r.enemy_nation, dir);
         // Their planes stay chosen only if the nation chosen has them.
         r.fighter_plane = range_choice(r.fighter_plane, range_fighters(r, m.home));
-        r.bomber_plane = range_choice(r.bomber_plane, range_bombers(r, m.home));
+        if (kBombersInGame) { // while they're out (#283), a saved bomber choice is kept as it is
+            r.bomber_plane = range_choice(r.bomber_plane, range_bombers(r, m.home));
+        }
         return true;
     }
     case kTrainFighterPlane: {
@@ -143,11 +154,50 @@ void show(Menu& m, MenuPage page, int row) noexcept {
     m.capturing = false;
 }
 
-// Changes the value on an Options row, if it has one.
-[[nodiscard]] bool change(int row, int dir, Settings& s) noexcept {
+// Changes the value on a Controller row, if it has one.
+[[nodiscard]] bool change_pad(Menu& m, int row, int dir, Settings& s) {
+    switch (row) {
+    case kPadRow: {
+        const int n = static_cast<int>(m.pads.size());
+        if (n < 2) {
+            return false;
+        }
+        m.pad = (m.pad + dir + n) % n;
+        s.pad.name = m.pads[static_cast<std::size_t>(m.pad)];
+        return true;
+    }
+    case kPadInvert:
+        s.pad.invert = !s.pad.invert;
+        return true;
+    case kPadDeadZone:
+        s.pad.dead_zone = cycled(s.pad.dead_zone, kDeadZones, dir);
+        return true;
+    case kPadResponse:
+        s.pad.response = cycled(s.pad.response, 2, dir);
+        return true;
+    default:
+        return false;
+    }
+}
+
+[[nodiscard]] bool pad_action_row(int row) noexcept {
+    return row >= kPadFirstAction && row < kPadReset;
+}
+
+[[nodiscard]] Action pad_row_action(int row) noexcept {
+    return kPadActions[static_cast<std::size_t>(row - kPadFirstAction)];
+}
+
+// Changes the value on an Options row, if it has one. With your pad connected (`pad`), the
+// auto-leveling row changes the pad's choice, Joystick Relative among them (#325).
+[[nodiscard]] bool change(int row, int dir, Settings& s, bool pad) noexcept {
     switch (row) {
     case kOptionsAutoLevel:
-        s.auto_level = cycled(s.auto_level, kAutoLevels, dir);
+        if (pad) {
+            s.pad_level = cycled(s.pad_level, kPadAutoLevels, dir);
+        } else {
+            s.auto_level = cycled(s.auto_level, kAutoLevels, dir);
+        }
         return true;
     case kOptionsYourAim:
         s.your_aim = cycled(s.your_aim, kHeightRules, dir);
@@ -267,11 +317,13 @@ void show(Menu& m, MenuPage page, int row) noexcept {
     case MenuPage::Options:
         if (m.row == kOptionsControls) {
             show(m, MenuPage::Controls, 0);
+        } else if (m.row == kOptionsController) {
+            show(m, MenuPage::Controller, 0);
         } else if (m.row == kOptionsDisplay) {
             show(m, MenuPage::Display, 0);
         } else if (m.row == kOptionsBack) {
             return leave_options(m);
-        } else if (change(m.row, 1, s)) {
+        } else if (change(m.row, 1, s, !m.pads.empty())) {
             return MenuAction::SettingsChanged;
         }
         return MenuAction::None;
@@ -302,6 +354,19 @@ void show(Menu& m, MenuPage page, int row) noexcept {
             show(m, MenuPage::Options, kOptionsControls);
         } else {
             m.capturing = true;
+        }
+        return MenuAction::None;
+    case MenuPage::Controller:
+        if (m.row == kPadReset) {
+            s.pad.buttons = default_pad_buttons();
+            return MenuAction::SettingsChanged;
+        }
+        if (m.row == kPadBack) {
+            show(m, MenuPage::Options, kOptionsController);
+        } else if (pad_action_row(m.row)) {
+            m.capturing = true;
+        } else if (change_pad(m, m.row, 1, s)) {
+            return MenuAction::SettingsChanged;
         }
         return MenuAction::None;
     case MenuPage::End:
@@ -342,6 +407,9 @@ void show(Menu& m, MenuPage page, int row) noexcept {
         break;
     case MenuPage::Controls:
         show(m, MenuPage::Options, kOptionsControls);
+        break;
+    case MenuPage::Controller:
+        show(m, MenuPage::Options, kOptionsController);
         break;
     case MenuPage::Base:
         break; // choose one: take off, or end it
@@ -386,11 +454,14 @@ namespace {
     case MenuPage::Pause:
         return training ? 7 : static_cast<int>(kPauseRows);
     case MenuPage::Training:
-        return static_cast<int>(kTrainRows) - (preflight ? 2 : 0) - (foe_choice ? 0 : 1);
+        return static_cast<int>(kTrainRows) - (preflight ? 2 : 0) - (foe_choice ? 0 : 1) -
+               (kBombersInGame ? 0 : 3); // the bomber rows, out for now (#283)
     case MenuPage::Options:
         return kOptionsRows;
     case MenuPage::Controls:
         return kControlsRows;
+    case MenuPage::Controller:
+        return kPadRows;
     case MenuPage::Display:
         return kDisplayRows;
     case MenuPage::Base:
@@ -419,11 +490,19 @@ constexpr float kEndPad = 6.0f;
         l.y = static_cast<float>(play_h) - static_cast<float>(rows) * l.row_h - kEndPad - 2.0f;
         return l;
     }
-    l.w = page == MenuPage::Controls || page == MenuPage::Training ? 340.0f : 280.0f;
+    if (page == MenuPage::Controller) {
+        // A list down the left, with the pad's picture beside it (game/pad_view.hpp).
+        l.x = 10.0f + static_cast<float>(std::max(0, view_w - 480) / 2);
+        l.y = static_cast<float>(std::max(0, view_h - 270) / 2) + 25.0f;
+        l.w = 212.0f;
+        l.row_h = 11.0f;
+        return l;
+    }
+    l.w = page == MenuPage::Controls ? 400.0f : page == MenuPage::Training ? 340.0f : 280.0f;
     if (page == MenuPage::Training) {
         l.row_h = 12.0f; // up to eighteen rows
     } else if (page == MenuPage::Controls) {
-        l.row_h = 11.0f; // nineteen
+        l.row_h = 9.0f; // twenty-two
     }
     l.x = static_cast<float>((view_w - static_cast<int>(l.w)) / 2);
     const float rows_h = static_cast<float>(rows) * l.row_h;
@@ -556,11 +635,16 @@ MenuAction menu_input(Menu& m, MenuInput in, Settings& s) {
     }
     const bool on_action = m.page == MenuPage::Controls && m.row < static_cast<int>(kActions);
     const auto action = static_cast<Action>(m.row);
+    const bool on_pad = m.page == MenuPage::Controller && pad_action_row(m.row);
     if (m.capturing) {
         if (in == MenuInput::Back) {
             m.capturing = false;
         } else if (in == MenuInput::Clear) {
-            clear_key(s.keys, action, m.slot);
+            if (on_pad) {
+                clear_pad(s.pad, pad_row_action(m.row));
+            } else {
+                clear_key(s.keys, action, m.slot);
+            }
             m.capturing = false;
             return MenuAction::SettingsChanged;
         }
@@ -579,8 +663,11 @@ MenuAction menu_input(Menu& m, MenuInput in, Settings& s) {
     case MenuInput::Right: {
         if (m.page == MenuPage::Controls) {
             m.slot = in == MenuInput::Left ? 0 : 1;
+        } else if (m.page == MenuPage::Controller &&
+                   change_pad(m, m.row, in == MenuInput::Left ? -1 : 1, s)) {
+            return MenuAction::SettingsChanged;
         } else if (m.page == MenuPage::Options &&
-                   change(m.row, in == MenuInput::Left ? -1 : 1, s)) {
+                   change(m.row, in == MenuInput::Left ? -1 : 1, s, !m.pads.empty())) {
             return MenuAction::SettingsChanged;
         } else if (m.page == MenuPage::Display &&
                    change_display(m.row, in == MenuInput::Left ? -1 : 1, s)) {
@@ -600,9 +687,28 @@ MenuAction menu_input(Menu& m, MenuInput in, Settings& s) {
             clear_key(s.keys, action, m.slot);
             return MenuAction::SettingsChanged;
         }
+        if (on_pad) {
+            clear_pad(s.pad, pad_row_action(m.row));
+            return MenuAction::SettingsChanged;
+        }
         break;
     }
     return MenuAction::None;
+}
+
+MenuAction menu_pad(Menu& m, PadButton b, Settings& s) {
+    if (!m.capturing || m.page != MenuPage::Controller || !pad_action_row(m.row)) {
+        return MenuAction::None;
+    }
+    if (b == PadButton::Start) {
+        m.capturing = false;
+        return MenuAction::None;
+    }
+    if (!bind_pad(s.pad, pad_row_action(m.row), b)) {
+        return MenuAction::None;
+    }
+    m.capturing = false;
+    return MenuAction::SettingsChanged;
 }
 
 MenuAction menu_key(Menu& m, int scancode, Settings& s) {
@@ -614,6 +720,9 @@ MenuAction menu_key(Menu& m, int scancode, Settings& s) {
     }
     if (scancode == kScanDelete) {
         return menu_input(m, MenuInput::Clear, s);
+    }
+    if (m.page == MenuPage::Controller) {
+        return MenuAction::None; // it waits for a pad button
     }
     if (!bind_key(s.keys, static_cast<Action>(m.row), m.slot, scancode)) {
         return MenuAction::None; // reserved: keep waiting
@@ -641,7 +750,7 @@ MenuAction menu_click(Menu& m, int row, int slot, Settings& s, int dir) {
     m.capturing = false;
     menu_hover(m, row, slot);
     if (dir < 0 && (m.page == MenuPage::Options || m.page == MenuPage::Display ||
-                    m.page == MenuPage::Training)) {
+                    m.page == MenuPage::Controller || m.page == MenuPage::Training)) {
         return menu_input(m, MenuInput::Left, s); // the "<": the value before
     }
     return select(m, s);

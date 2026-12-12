@@ -155,6 +155,11 @@ std::vector<Block> uk_bomb() {
 
 } // namespace
 
+float bomb_px_at(float weight_lb, float px_100lb, float min_px, float scale) noexcept {
+    const float by_weight = std::cbrt(std::max(1.0f, weight_lb) / 100.0f);
+    return std::max(px_100lb * scale, min_px / by_weight);
+}
+
 std::vector<Block> bomb_model(Nation nation, float weight_lb, float px_100lb) {
     const float by_weight = std::cbrt(std::max(1.0f, weight_lb) / 100.0f);
     const float by_size = std::max(0.1f, px_100lb) / kBombPx;

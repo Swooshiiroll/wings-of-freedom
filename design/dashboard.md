@@ -20,14 +20,16 @@ arrows, wave banners and other text: **Nation** (default), **Imperial** or **Met
 
 ## Layout and art
 
-The panel is **pixel art at the game's own scale** (owner, 2026-11-28): 480 x 80, one panel pixel
-per world pixel, in the owner's layout. One design for both nations, whose German dial numbers
+The panel is **pixel art at the game's own scale** (owner, 2026-11-28): 480 x 82, one panel pixel
+per world pixel, in the owner's layout (the PSD stays 480 x 80: the game
+makes the message strip 2 px taller for the pad's button pictures, 3 px narrower, and the damage
+diagram's box 79 x 79 beside it, with the gauges re-centred; owner, 2026-12-10). One design for both nations, whose German dial numbers
 are separate parts.
 
 ```
- [clock]   STL  ENG  FUEL   [ .30 00500 ]                        (climb) (pitch)  [        ]
-           EDGE DWN  BLST                  (AIRSPD)(TARGET)(ALTIM)                [ damage ]
- [compass]  (oil)  (fuel)   [BOMBS ......]         (rpm)           (turnbank)     [  PILOT ]
+ [clock]   STL  ENG  FUEL   [ .30  00500 ]                       (climb) (pitch)  [        ]
+           EDGE DWN  BLST  [ .50  00200 ]  (AIRSPD)(TARGET)(ALTIM)                [ damage ]
+ [compass]  (oil)  (fuel)  [ |100LB ## ]       (rpm)           (turnbank)     [  PILOT ]
  [____________________________________ message strip ___________________________________]
 ```
 
@@ -61,10 +63,48 @@ are separate parts.
 | Oil pressure | falls with engine damage, flutters when critical; a needle per engine |
 | Runway timer | the dial opposite the tachometer, the same size: how long the runway stays closed (`base.md`), with a lamp between the two, a 15x6 bar like the six status lamps (owner, 2026-12-02; it began as a round 8 px bulb, then 12 px): green open, yellow closed with an SOS to call, red closed with it used, and the word SOS under it, the lamp three pixels higher than first drawn (owner, 2026-12-02) |
 | Clock | main hands: the computer's time of day; inner dial: time since the run started (owner) |
-| Ammunition | drum counters per gun type (owner): five drums each, up to 99,999 rounds (owner, 2026-12-05: they were four, and the Beaufighter's .303s carry 12,000 with both ammo boxes), each digit in its own box, starting at the layout's drum and fitting the box as laid out |
-| Bombs | a lamp per bomb still on the rack |
+| Weapons box | one box for the guns and the heavy weapons (owner, 2026-12-02, #228; it replaces the ammunition counter and the bomb box): a row for each weapon the plane carries, each named in short text; see below |
 | Lamps | six flat bars, 15x6 pixels with the corners cut and a brass rim (owner, 2026-12-01: first 15x5), each with its label: STL (stalled; flashing from 10 mph above the stall speed), ENG (an engine stopped), FUEL (below 20%, where the fuel gauge's red mark ends, steady; **blinking for a fuel leak**, see below), EDGE (near or past the battle area's edge), DWN (going down), BLST (your own bomb caught you) |
-| Damage | a top-view wireframe of your plane, from its model: parts shading with what's left of them from green through yellow and orange to red (owner, 2026-11-29), destroyed parts turned grey, the body filled with the fuselage's colour; a PILOT light shows your wounds |
+| Damage | a top-view wireframe of your plane, from its model: parts shading with what's left of them from green through yellow and orange to red (owner, 2026-11-29), destroyed parts turned grey, the body filled with the fuselage's colour; a PILOT light shows your wounds. Each surface is one outline, its outside edge only, with no seams between the blocks it's built from: a part's blocks whose heights meet are one surface, so a biplane's upper and lower wings stay two; wing and tail lines stop at the filled body; the engine, wheels, struts and gun barrels are drawn as they are; paint never shows (owner, 2026-12-09, #301). The plane is drawn at about a 28 u span across the box, a bigger one shrunk until what's drawn fits 3 px inside the box and 3 px above the PILOT light and label, centred in that space |
+
+**The weapons box** (owner, 2026-12-02, #228; mock-ups seen at 8x): **64 x 62 at (94, 5)**, drawn by
+`tools/dashboard-art/lamps.ps1` like the lamps (fill 52,55,37, a dark top and left edge, a light
+bottom and right). Everything sits on a pixel grid, from the box's corner; the places are in
+`core/weapons_box.*` and the parts' pictures carry the look.
+
+- **Rows** are 7 tall and 1 apart (8 px pitch): the **guns** first, one per calibre as before, then,
+  only if the plane has heavy weapons, a **divider** (1 px gap, a dark line, a light line, 1 px
+  gap: 4 px), then the **heavy weapons**. At most 7 rows. With both kinds, the divider sits across the
+  middle of the box (its dark line 30 px down) and each kind is centred in its own half, the guns in
+  the top 29 px and the heavy weapons in the bottom 29 (owner, 2026-12-08: "Center them in their
+  partitions"; a half too small for its rows, four heavy weapons say, falls back to one group).
+  With one kind there is no divider and the group is centred in the box (the spare odd pixel
+  below). The heavy weapons so far are bombs; rockets and
+  missiles will be more rows.
+- **Columns:** the selected lamp at +3 to +5, the name from +7 (at most five characters, label
+  colour), and a heavy weapon's readout from +30 to +60 in four cells 7 wide at +30, +38, +46 and
+  +54.
+- **A gun row:** its calibre (`.30`, `7.9`, `20mm`: at most four characters), centred between
+  the rim and the first drum (owner, 2026-12-08), and five 7 x 7 drums, up to 99,999 rounds like
+  the counters they replace (owner, 2026-12-05: the Beaufighter's .303s carry 12,000), at +22,
+  +30, +38, +46 and +54, ending at +60 like a heavy weapon's readout (owner, 2026-12-08: five drums
+  in the box, then one pixel further left). Each digit is centred (+2 across, +1
+  down); the digits as before, in the warning colour at zero.
+- **A heavy row:** its name is the weapon's weight in the plane's own nation's units, to the
+  nearest whole number (`116LB`, `100LB`, `10KG`, `50KG`; the Units setting does not change it, like
+  the gauges). The **selected lamp** is a 3 x 7 upright bar (cut corners, a 1 px glass column, a
+  glint at the top), lit; with one heavy weapon it is always lit. Then **a lamp per round**: for 1
+  to 4 rounds a 7 x 7 physical lamp each, 8 px apart (the status lamps' look: cut corners, brass
+  rim, 3 x 3 glass and a glint, dull when the round is gone); for 5 to 8 a single line of 3 x 3
+  lamps, 4 px apart; for 9 to 16 two lines, the top one with half the rounds (rounded up). The
+  lamps are centred in the readout (+30 to +60), two lines in columns from the top line's start
+  (owner, 2026-12-08: "Center the lights for the bombs"). A used-up weapon keeps its row, its
+  drums at 00000 in the warning colour or its lamps all dull.
+- **Damage:** the guns' counters and the heavy weapons' lamps still crack separately, each crack
+  covering its own part of the box: above the divider (the middle of the box with no heavy
+  weapons) for the guns, below it for the heavy weapons, kept inside the box. A cracked counter
+  freezes drums as before; cracked heavy-weapon lamps blink; shot down, every heavy-weapon lamp,
+  the selected lamp too, goes out under cracked glass.
 
 **No radar:** 1930s fighters had none (owner).
 
@@ -128,7 +168,9 @@ big dial in the middle of the panel, under your plane.
 - **Would hit:** the rim turns green when firing now would hit, under your height rule.
 - **Lock:** the enemy plane (fighter, escort or bomber) nearest your nose, kept until it's down or
   gone; then the **closest** one takes its place (owner, 2026-11-29). **T** (rebindable) moves to
-  the next one outwards from your nose.
+  the next one outwards from your nose; held 1 s, it jumps to the closest. **H** cycles
+  auto-targeting, and held 1 s turns the aid on or off; with the aid off a press changes nothing
+  and says TARGETING AID OFF in red (owner, 2026-12-09).
 - **On screen:** corner brackets round it; when it's off screen, its edge arrow is white.
 - **Off** (owner, 2026-11-29): the dial and its centre ring stay, with LEAD above the ring and
   OFF below it. No needles, range or brackets.
@@ -176,14 +218,15 @@ star-shaped impacts, angular shards, jagged torn metal.
 - A mark for each **8%** of your hit points lost, the pilot's wounds counted in. Each lands at
   random: a cracked gauge (a **starburst** or **shattered** glass), or on the bare panel a bullet
   hole, which from 40% damage is a jagged **torn patch**.
-- Any instrument can be cracked: every dial, the ammunition counters and the bomb lamps. The
+- Any instrument can be cracked: every dial, the ammunition counters and the heavy-weapon lamps
+  (both in the weapons box, each with its own crack). The
   message strip and the warning lamps are never touched. Holes and tears keep off the damage
   diagram too, but its glass cracks (owner, 2026-11-30): once at a quarter of your hit points lost
   and again at half. A stuck gauge holds still.
 - **A cracked gauge reads badly:** its needle jitters, more at each level; at the worst it can
   stick at an old reading for a few seconds. The level rises with each crack on it, and at 25% and
   50% damage (owner, 2026-11-30). The pre-war gauges, compass card and clock are physical dials
-  and never go black (owner, 2026-12-02: they used to cut out from level 2). The bomb lamps blink
+  and never go black (owner, 2026-12-02: they used to cut out from level 2). The heavy-weapon lamps blink
   instead, from the first level, and the jet's glass screens cut out from the second. A cracked
   **ammunition counter** freezes some of its five drums rather than blinking as a whole (owner,
   2026-12-02: "some numbers stay fixed on the number it was at before it was damaged and never
@@ -193,7 +236,9 @@ star-shaped impacts, angular shards, jagged torn metal.
   2026-12-05), never one showing a leading zero (under 10,000 rounds the first drum, under 1,000
   the first two, and so on; a count of 0 shows one digit), so every crack visibly sticks a
   number; a count with fewer such drums than the crack wants freezes all it has. Each calibre's
-  counter picks from its own count's drums. Whole gauges always read true.
+  counter picks from its own count's drums. After a repair it picks afresh, so the same drum
+  doesn't freeze every time (owner, 2026-12-02: "it should be random what number breaks"). Whole
+  gauges always read true.
 - The targeting dial can crack too. The brackets and auto-targeting carry on as before.
 - A new run, and a mend (training's F7), clear the marks.
 
@@ -225,10 +270,10 @@ warnings and over everything else. The first thing that stopped the engine is th
 crash keeps it on the strip and the run summary (CRASHED: FUEL TANK RUPTURED).
 
 Going down and "enemy down" say how (owner, 2026-11-28; wording 2026-11-30): ENGINE DESTROYED, LEFT
-or RIGHT WING CUT OFF, TAIL CUT LOOSE, PILOT KILLED; an enemy lost without falling says COLLISION or
-CRASHED. When **fire** dealt the blow (it burned the engine out, or took a wing, the tail, the
+or RIGHT WING CUT OFF, TAIL CUT LOOSE, PILOT KILLED; an enemy that crashes without falling says
+CRASHED, and one broken in a collision COLLISION. When **fire** dealt the blow (it burned the engine out, or took a wing, the tail, the
 fuselage or the pilot), it says PLANE BURNED DOWN instead. When a **mid-air collision** dealt the
-blow (owner, 2026-12-01: it destroyed the plane, or its damage stopped the engine or sent it down),
+blow (owner, 2026-12-01: it broke the plane, or its damage stopped the engine or sent it down),
 it says COLLISION; a plane already falling keeps its first cause. The run summary and training's end
 banner use the same words.
 

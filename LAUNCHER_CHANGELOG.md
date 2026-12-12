@@ -11,6 +11,8 @@ installed, the launcher updates itself.
 
 ## [Unreleased]
 
+- The notes panel shows a version's short change log, with a link at the bottom to its release notes on GitHub (#313).
+
 ## [1.0.3] - 2026-12-07
 
 - **A larger icon in the header** (#278): the 32 x 32 app icon, as on the splash, with the title
