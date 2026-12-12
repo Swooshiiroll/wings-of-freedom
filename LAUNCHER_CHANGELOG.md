@@ -11,7 +11,10 @@ installed, the launcher updates itself.
 
 ## [Unreleased]
 
-- The notes panel shows a version's short change log, with a link at the bottom to its release notes on GitHub (#313).
+## [1.0.4] - 2026-12-12
+
+- **A short change log in the notes panel** (#313): the panel shows a version's short change log,
+  with a link at the bottom to its release notes on GitHub.
 
 ## [1.0.3] - 2026-12-07
 
