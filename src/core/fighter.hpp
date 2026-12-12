@@ -49,10 +49,12 @@ struct Block {
     // thickness real paint hasn't, and seen edge-on they drew a line in the Hangar's big views (a
     // roundel under a lower wing, seen from the side, #329).
     bool plate = false;
-    // A plate through a fin's middle-line blade (a Surface::Fin mark): its broad faces are the
-    // fin's two sides, and its edges are paint too, over the fin's top and back (rudder stripes
-    // seen from above or behind), so the baker draws them as it draws any face.
-    bool through = false;
+    // Which of a plate's edges are drawn after all, one bit each: bit k the edge between its
+    // corners k and k + 1 (round 0-3, and 4-7 with them). Only a mark through a fin's middle-line
+    // blade (a Surface::Fin mark) has any: the edges lying on the fin's outline, its paint over the
+    // fin's top and back (rudder stripes seen from above or behind). Its edges inside the outline
+    // stay off, or a cross on the fin showed a tick either side of it from above (#329).
+    std::uint8_t edges = 0;
     // A mark on a fin's middle-line blade: that blade's width (u, scaled with the model; 0 for
     // anything else), so the baker nudges the mark exactly as it nudges the blade
     // (core/raster's centre_sliver) at every size.

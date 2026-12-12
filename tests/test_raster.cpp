@@ -354,6 +354,10 @@ TEST_CASE("An insignia's plate seen edge-on draws nothing: it's paint, never sha
     // As thick as the fin above (0.3 u, past the coats' 0.1 u, and not detail), so only its being
     // a plate keeps its line off: flying north, its faces cover no pixel centre.
     Block plate = box(4.05f, 4.35f, -1.5f, 1.5f, 0.0f, 2.5f, kGrey, Part::Tail);
+    // Its broad faces (corners 0-3 and 4-7, as core/insignia lays a plate) are its x faces: box()
+    // makes its ends along z, so reorder the corners to put them along x.
+    const std::array<Vec3, 8> c = plate.corners;
+    plate.corners = {c[0], c[3], c[7], c[4], c[1], c[2], c[6], c[5]};
     plate.plate = true;
     plate.detail = false;
     const Sprite s = render_model(std::vector<Block>{plate}, Pose{}, 48, 48, 24.0f, 24.0f);
@@ -374,14 +378,14 @@ TEST_CASE("Seen straight on, a plate is drawn by its broad faces only, and not w
             render_ortho(std::vector<Block>{b}, OrthoView::Side, 64, 64, 32.0f, 32.0f, 8.0f));
     };
     CHECK(side(plate).count == 0);
-    // As shape its edges show; and as a fin mark through its blade, whose edges are its paint over
-    // the fin's top and back.
+    // As shape its edges show; and as a fin mark's edges on the fin's outline do, its paint over
+    // the fin's top and back (Block::edges: all four kept).
     Block shape = plate;
     shape.plate = false;
     CHECK(side(shape).count >= 30);
-    Block through = plate;
-    through.through = true;
-    CHECK(side(through).count >= 30);
+    Block kept = plate;
+    kept.edges = 0x0f;
+    CHECK(side(kept).count >= 30);
 
     // Turned toward the eye about the plane's long axis, as a lower wing's underside is by its
     // dihedral, it shows only once it's turned enough not to be a streak.

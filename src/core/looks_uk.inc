@@ -359,9 +359,13 @@ void fury_tour(std::vector<Block>& m) {
 // Plain: aluminium dope, the natural-metal cowling and nose panels {128, 132, 140}, the bronze
 // collector ring, a bare-metal hub.
 
-Section gauntlet_section(float y) {
-    return y >= 0.6f ? Section{1.27f, -1.78f, 1.66f}
-                     : section_at(0.6f, {1.27f, -1.75f, 1.64f}, -7.8f, {0.3f, -0.95f, 0.6f}, y);
+// The front box to y 0.6 and the tail cone from there, a little lower on top (1.64 to its 1.66):
+// each piece of paint takes its own side's section at the joint, as the Fury's (#329).
+Section gauntlet_front(float /*y*/) {
+    return {1.27f, -1.78f, 1.66f};
+}
+Section gauntlet_rear(float y) {
+    return section_at(0.6f, {1.27f, -1.75f, 1.64f}, -7.8f, {0.3f, -0.95f, 0.6f}, y);
 }
 
 // ACE: No. 17 Squadron, 1936-38 (N2). Air of Authority, No. 17 Squadron markings, "Gauntlet II of
@@ -370,8 +374,8 @@ Section gauntlet_section(float y) {
 // The squadron's black zigzag on the sides is under a pixel and left off. Spinner (hub) bare metal,
 // as the profile's.
 void gauntlet_ace(std::vector<Block>& m) {
-    cap(m, gauntlet_section, 1.5f, 0.6f, 0.35f, kBlack, Part::Fuselage);
-    cap(m, gauntlet_section, 0.6f, -7.6f, 0.35f, kBlack, Part::Tail);
+    cap(m, gauntlet_front, 1.5f, 0.6f, 0.35f, kBlack, Part::Fuselage);
+    cap(m, gauntlet_rear, 0.6f, -7.6f, 0.35f, kBlack, Part::Tail);
     wheel_discs(m, 2.25f, 2.75f, 5.11f, 7.19f, -5.0f, -2.92f, k17SqnBlue);
     paint_spinner(m, kSilver);
 }
@@ -387,10 +391,13 @@ void gauntlet_tour(std::vector<Block>& m) {
 // Plain: aluminium dope, the natural-metal cowling {182, 186, 192}, silver-grey struts and legs,
 // the bronze collector ring, a bare-metal spinner.
 
-Section gladiator_section(float y) {
-    if (y >= -1.0f) {
-        return section_at(-1.0f, {1.22f, -1.55f, 1.67f}, 7.4f, {1.37f, -1.55f, 1.45f}, y);
-    }
+// The fuselage forward of y -1.0, and the rear fuselage and tail cone from there, a hair narrower
+// (1.2 u to its 1.22): each piece of paint takes its own side's section at the joint, as the
+// Fury's (#329).
+Section gladiator_front(float y) {
+    return section_at(-1.0f, {1.22f, -1.55f, 1.67f}, 7.4f, {1.37f, -1.55f, 1.45f}, y);
+}
+Section gladiator_rear(float y) {
     if (y >= -6.2f) {
         return section_at(-1.0f, {1.2f, -1.45f, 1.62f}, -6.2f, {0.76f, -0.76f, 1.02f}, y);
     }
@@ -407,16 +414,18 @@ void gladiator_bars(std::vector<Block>& m) {
     struct Run {
         float ya, lo_a, hi_a, yb, lo_b, hi_b;
         Part part;
+        Section (*section)(float);
     };
-    for (const Run& r : {Run{4.1f, -0.4f, 0.6f, -1.0f, -0.4f, 0.6f, Part::Fuselage},
-                         Run{-1.0f, -0.4f, 0.6f, -4.0f, 0.05f, 0.15f, Part::Tail}}) {
+    for (const Run& r :
+         {Run{4.1f, -0.4f, 0.6f, -1.0f, -0.4f, 0.6f, Part::Fuselage, gladiator_front},
+          Run{-1.0f, -0.4f, 0.6f, -4.0f, 0.05f, 0.15f, Part::Tail, gladiator_rear}}) {
         const auto at_a = [&r, &cut](float t) { return cut(r.lo_a, r.hi_a, t); };
         const auto at_b = [&r, &cut](float t) { return cut(r.lo_b, r.hi_b, t); };
-        side_bar(m, gladiator_section, r.ya, at_a(0.0f), at_a(1.0f / 3.0f), r.yb, at_b(0.0f),
+        side_bar(m, r.section, r.ya, at_a(0.0f), at_a(1.0f / 3.0f), r.yb, at_b(0.0f),
                  at_b(1.0f / 3.0f), k72SqnBlue, r.part);
-        side_bar(m, gladiator_section, r.ya, at_a(1.0f / 3.0f), at_a(2.0f / 3.0f), r.yb,
-                 at_b(1.0f / 3.0f), at_b(2.0f / 3.0f), k72SqnRed, r.part);
-        side_bar(m, gladiator_section, r.ya, at_a(2.0f / 3.0f), at_a(1.0f), r.yb, at_b(2.0f / 3.0f),
+        side_bar(m, r.section, r.ya, at_a(1.0f / 3.0f), at_a(2.0f / 3.0f), r.yb, at_b(1.0f / 3.0f),
+                 at_b(2.0f / 3.0f), k72SqnRed, r.part);
+        side_bar(m, r.section, r.ya, at_a(2.0f / 3.0f), at_a(1.0f), r.yb, at_b(2.0f / 3.0f),
                  at_b(1.0f), k72SqnBlue, r.part);
     }
     constexpr float kBack = 4.4f;

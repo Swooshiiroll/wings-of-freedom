@@ -159,16 +159,19 @@ The F4F-4's VF-4 forward fuselage star isn't on the plain look: it's #290's VF-4
   always behind them): the same pixels, for less work. Of those, only a plate's two broad faces,
   the paint's own: its edges are a thickness real paint hasn't, and seen edge-on in the Hangar's
   big views they drew lines (a roundel under a lower wing seen from the side, a fuselage roundel
-  seen from above, #329). The fin's marks through the fin (`Block::through`) keep their edges,
-  their paint over the fin's top and back. A worn wing's plates take their holes and tears from
+  seen from above, #329). A mark through the fin keeps the edges lying on the fin's outline, with
+  no fin beyond them (`Block::edges`): its paint over the fin's top, back or leading edge, as the
+  rudder stripes fill the Fury's rudder and the Bf 109E's cross is cut by its fin's leading edge.
+  Its edges inside the outline stay off, or a cross wholly on a fin drew a tick either side of it
+  seen from above. A worn wing's plates take their holes and tears from
   what they lie on (the coat of paint or the skin under each plate's middle), so they are holed
   and torn where the wing is.
 - **The Hangar's straight-on views** (`render_ortho`: the side and top views, and
   `--model-views`) also leave out a plate's face turned less than about 15 degrees toward the eye.
   These views look exactly along the plane's axes, so a mark on a surface turned a few degrees
   toward them (the roundel under the Fury's lower wing, seen through its dihedral from the side)
-  was a streak a pixel or two tall (#329). The game's own view never looks along a surface, so its
-  sprites keep such marks.
+  was a streak a pixel or two tall (#329). The game's sprites keep such marks: at their size a
+  sliver like that is under a pixel.
 - **Look paint isn't a plate:** a look's bars and bands (Block::detail) are drawn as shape, with
   the 1 px lines thin parts get at game size (#300), so No. 72 Squadron's bars on the Gladiator's
   Ace stay visible in flight. Seen straight from above in the Hangar, though, the bars' 0.04 u
@@ -176,8 +179,8 @@ The F4F-4's VF-4 forward fuselage star isn't on the plain look: it's #290's VF-4
 - **Wrecks** are built from `airframe_model`, so they keep no insignia (owner), and so are the hit
   zones, the dashboard's damage diagram and the crash sheet's models.
 - **Pure:** no SDL, no I/O, no shared state. `plane_model(id)` builds the airframe
-  (`airframe_model(id)`) and lays the set each time: about 0.15 ms a model (0.3 ms at most, the
-  Tempest V). The insignia add 36 to 105 plates a fighter (about as many again as its airframe's
+  (`airframe_model(id)`) and lays the set each time: about 0.2 ms a model (0.3 to 0.5 ms at
+  most; #329's measuring of the coats under each mark added about a fifth). The insignia add 36 to 105 plates a fighter (about as many again as its airframe's
   blocks), so a full-size sheet of poses takes about 40 % longer to bake.
 
 ### The spinner

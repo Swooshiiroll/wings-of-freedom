@@ -1027,3 +1027,42 @@ TEST_CASE("A mark lies over a coat as thick as the coat is under it, not at its 
     CHECK(bare > 400); // a 1.6 u disc, about 510 pixels
     CHECK(coated == bare);
 }
+
+TEST_CASE("Only a mark through a fin keeps edges, those on the fin's outline (#329)") {
+    // On every fighter's every look, a plate keeping edges is a fin mark: on the tail, on a
+    // middle-line blade (Block::blade).
+    for (const Fighter& f : kFighters) {
+        for (const Look look : {Look::Plain, Look::Ace, Look::Tour}) {
+            for (const Block& b : plane_model(f.id, look)) {
+                if (b.plate && b.edges != 0) {
+                    CAPTURE(static_cast<int>(f.id));
+                    CHECK(b.part == Part::Tail);
+                    CHECK(b.blade > 0.0f);
+                }
+            }
+        }
+    }
+    // Seen from above in the Hangar, how many pixels of a model's marks on its tail show.
+    const auto from_above = [](const std::vector<Block>& m, float px_per_u) {
+        const Sprite s = render_ortho(m, OrthoView::Top, 480, 480, 240.0f, 240.0f, px_per_u);
+        return static_cast<int>(std::count_if(s.block.begin(), s.block.end(), [&m](std::int16_t b) {
+            return b >= 0 && m[static_cast<std::size_t>(b)].plate &&
+                   m[static_cast<std::size_t>(b)].part == Part::Tail;
+        }));
+    };
+    // A fin 0.4 u thick, 3 u long and 3 u tall, and a disc on it: wholly inside its outline, none
+    // of it shows from above (its edges drew a tick either side of the fin); cut by the fin's top,
+    // its paint over the top shows. At 64 px per u, so a tick's 0.02 u would show.
+    constexpr Rgb8 kSilver{196, 200, 206};
+    const Block fin = box(-0.2f, 0.2f, -3.0f, 0.0f, 0.0f, 3.0f, kSilver, Part::Tail);
+    const Mark disc = raf_roundel(Roundel::A, 1.0f, kRafBright);
+    const auto on_fin = [&](float z) {
+        std::vector<Block> m{fin};
+        REQUIRE(lay(m, {{disc, Surface::Fin, Sides::Both, {0.0f, -1.5f, z}}}) == 0);
+        return m;
+    };
+    CHECK(from_above(on_fin(1.5f), 64.0f) == 0);
+    CHECK(from_above(on_fin(2.8f), 64.0f) > 20);
+    // The Fury's rudder stripes fill its rudder: their paint over its top shows from above.
+    CHECK(from_above(plane_model(ModelId::Fury), 16.0f) > 20);
+}

@@ -142,7 +142,9 @@ struct Drawn {
 // Draws the model's blocks that show with `parts` (core/fighter.hpp's shows(): its part is there,
 // and what it hangs from, so a twin's engine goes with its lost wing, and its fire with it), posed,
 // with its origin at pixel (ox, oy) of a w x h sprite: z-buffered, flat-shaded by a fixed sun from
-// the upper left, thin blocks kept by their skeletons (above), with a 1 px dark outline.
+// the upper left, thin blocks kept by their skeletons (above), with a 1 px dark outline. An
+// insignia's plate is drawn by its two broad faces turned to the eye, not its edges, but for a fin
+// mark's edges on the fin's outline (Block::edges, #329).
 [[nodiscard]] Sprite render_model(const std::vector<Block>& model, const Pose& pose, int w, int h,
                                   float ox, float oy, std::uint32_t parts = kAllParts,
                                   WingWear wear = {}, const BurnLook& burn = {},
@@ -168,7 +170,9 @@ inline constexpr std::array<OrthoView, 3> kOrthoViews{OrthoView::Side, OrthoView
 
 // The model seen straight on at `px_per_u` pixels to the u, its origin at pixel (ox, oy) of a
 // w x h sprite: z-buffered, flat-shaded by a light from the viewer's upper left, with the 1 px dark
-// outline.
+// outline. The Hangar draws its plane pictures with it. An insignia's plate is drawn as
+// render_model draws it, and not where its face is turned less than about 15 degrees to the eye: a
+// mark seen nearly edge-on through a wing's dihedral would be a streak (#329).
 [[nodiscard]] Sprite render_ortho(const std::vector<Block>& model, OrthoView view, int w, int h,
                                   float ox, float oy, float px_per_u);
 
