@@ -1484,8 +1484,8 @@ Nation bomber_nation(const World& world, int owner) {
 // Everything above the ground, in order: craters and crash sites, ground targets, shadows, dust and
 // blasts, bombs, tracers, then the drones and planes from the lowest (the farthest) up. Everything
 // is sized by its depth (core/view_xf.hpp). `plane` is the player's and `enemies` the others
-// (bodies 1 on), as drawn this frame; the bombs are drawn `alpha` of the way from the last tick to
-// this one, as they are.
+// (bodies 1 on), as drawn this frame; the bombs, tracers and drones are drawn `alpha` of the way
+// from the last tick to this one, as they are.
 void draw_scene(SDL_Renderer* r, const ViewXf& xf, const World& world, const Body& plane,
                 const std::vector<Body>& enemies, game::PlaneSprites& sprites,
                 game::BombSprites& bomb_sprites, const game::Effects& effects, const Tuning& tuning,
@@ -1505,7 +1505,12 @@ void draw_scene(SDL_Renderer* r, const ViewXf& xf, const World& world, const Bod
         bool flash = false;
     };
     std::vector<Flier> fliers;
+    std::vector<Target> targets; // where they are this frame, between ticks (target_between)
+    targets.reserve(world.targets.size());
     for (const Target& t : world.targets) {
+        targets.push_back(target_between(t, tuning.rules.targets, alpha));
+    }
+    for (const Target& t : targets) {
         if (t.kind != TargetKind::Drone) {
             continue;
         }
@@ -1553,12 +1558,13 @@ void draw_scene(SDL_Renderer* r, const ViewXf& xf, const World& world, const Bod
                           tuning.rules.weapon.blast_radius_u, tuning.look.bomb_px,
                           tuning.look.bomb_min_px);
     }
-    // Tracers: a short streak behind each one, along its flight.
+    // Tracers: a short streak behind each one, along its flight, between ticks (round_between).
     SDL_SetRenderDrawColor(r, 255, 238, 150, 255);
-    for (const Round& round : world.rounds) {
-        if (!round.tracer) {
+    for (const Round& fired : world.rounds) {
+        if (!fired.tracer) {
             continue;
         }
+        const Round round = round_between(fired, alpha);
         const float len =
             std::sqrt(round.vx * round.vx + round.vy * round.vy + round.vz * round.vz);
         const float back = len > 0.0f ? 7.0f / len : 0.0f;
@@ -1590,9 +1596,9 @@ void draw_scene(SDL_Renderer* r, const ViewXf& xf, const World& world, const Bod
                      f.flash, f.drone ? WingWear{} : wear_on(f.body, tuning.rules),
                      f.drone ? BurnLook{} : burn_on(f.body, world.tick));
     }
-    // A target's hit count, for two seconds after a hit.
+    // A target's hit count, for two seconds after a hit, over it as it's drawn.
     SDL_SetRenderDrawColor(r, 255, 244, 190, 255);
-    for (const Target& t : world.targets) {
+    for (const Target& t : targets) {
         if (t.since_hit_s < 2.0f) {
             const SDL_FPoint s = on_view(xf, t.x, t.y, t.z);
             const std::string n = std::to_string(t.hits);

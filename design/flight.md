@@ -268,7 +268,9 @@ The simulation runs at a fixed **60 ticks per second**.
 - *(PR 3-4 had 12 rounds/s doing 2 damage each. Real guns replace that, with damage by calibre in
   its place.)*
 - **Every 3rd round is a tracer** (owner, 2026-11-26), drawn as a short streak. The others are
-  invisible but hit all the same.
+  invisible but hit all the same. A tracer is drawn partway between the simulation's ticks, as the
+  planes and bombs are (`round_between`, owner 2026-12-11, #324), so it flies smoothly instead of
+  jumping a tick at a time ahead of the gliding view.
 - **Where a round starts:** `weapon.muzzle_u` ahead of the plane's centre along the nose, and each
   gun's own way out along the wing (`side_u`), flat at right angles to the heading, at the
   plane's height, whatever the bank. "The spacing doesn't change, it's just the perspective"
@@ -349,7 +351,9 @@ forgiving|strict|auto` sets it for one run).
 Damage (PR 4) and enemies (PR 6) come after weapons, so there are practice targets to shoot at
 (owner, 2026-11-26). They stay afterwards as a developer tool.
 - **4 drones** circle at **40, 90, 140 and 200 u** at **70 u/s**, just north of the start. They
-  use the fighter model, tinted orange-red.
+  use the fighter model, tinted orange-red. Like the planes, they're drawn partway between ticks,
+  turned back round their orbits (`target_between`, owner 2026-12-11, #324), with their hit counts
+  over them.
 - **8 ground targets** (white and red bullseyes, 10 u across) sit along the way north.
 - Hits don't hurt them. They glow, and their hit count shows for 2 s. The dashboard's message strip shows the total.
 - Not in play: the F2 switch is gone (owner, 2026-11-29). `--targets` still adds them for screenshots, and
