@@ -26,7 +26,7 @@ struct IntKey {
 };
 
 // Every value, in the file's order. The int ranges match validate(GroundParams&).
-constexpr std::array<FloatKey, 240> kFloats = {{
+constexpr std::array<FloatKey, 245> kFloats = {{
     {"Camera: how far ahead it looks (u), and how fast that swings round after a turn (per s)",
      "camera.lead_u", [](Tuning& t) -> float& { return t.camera.lead_u; }, 0.0f, 400.0f},
     {nullptr, "camera.lead_ease", [](Tuning& t) -> float& { return t.camera.lead_ease; }, 0.1f,
@@ -302,6 +302,16 @@ constexpr std::array<FloatKey, 240> kFloats = {{
      0.0f, 1.0f},
     {nullptr, "cockpit.diagram_share", [](Tuning& t) -> float& { return t.cockpit.diagram_share; },
      0.0f, 1.0f},
+    {"Mission intro (#233): the wait before your plane appears (s), the panel's flicker and its "
+     "needles' swing (s), the title's fade (s), and how bright the panel is while dark",
+     "intro.delay_s", [](Tuning& t) -> float& { return t.intro.delay_s; }, 0.0f, 10.0f},
+    {nullptr, "intro.flicker_s", [](Tuning& t) -> float& { return t.intro.flicker_s; }, 0.0f,
+     5.0f},
+    {nullptr, "intro.swing_s", [](Tuning& t) -> float& { return t.intro.swing_s; }, 0.0f, 5.0f},
+    {nullptr, "intro.title_fade_s", [](Tuning& t) -> float& { return t.intro.title_fade_s; }, 0.0f,
+     5.0f},
+    {nullptr, "intro.dark_share", [](Tuning& t) -> float& { return t.intro.dark_share; }, 0.0f,
+     1.0f},
     {"Damage (each plane's HP is its own, design/planes.md): the pilot's wound size, what's left "
      "at 1 HP (shares), the leak (s for a tank), collisions (u), going down (degrees/s, degrees)",
      "damage.wound_damage", [](Tuning& t) -> float& { return t.rules.damage.wound_damage; }, 0.1f,

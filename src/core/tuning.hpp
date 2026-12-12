@@ -6,6 +6,7 @@
 #include "core/camera.hpp"
 #include "core/cockpit_damage.hpp"
 #include "core/ground.hpp"
+#include "core/intro.hpp"
 #include "core/needle_wag.hpp"
 #include "core/world.hpp"
 #include "core/wreck.hpp"
@@ -49,6 +50,7 @@ struct Tuning {
     GroundParams ground;
     LookParams look;
     CockpitParams cockpit;
+    IntroParams intro; // the mission intro (intro.*)
 
     friend bool operator==(const Tuning&, const Tuning&) = default;
 };
@@ -104,7 +106,8 @@ struct Tuning {
 // 41 (#239): the death screen waits look.death_wait_s after a crash of yours.
 // 42 (#305): bombs a little bigger than their real size (look.bomb_px 8 to 4.5, down to 2), never
 // shorter than look.bomb_min_px.
-inline constexpr int kTuningFormat = 42;
+// 43 (#233): the mission intro (intro.delay_s, flicker_s, swing_s, title_fade_s, dark_share).
+inline constexpr int kTuningFormat = 43;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.
