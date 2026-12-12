@@ -5,6 +5,13 @@ them under its version (see CLAUDE.md, "Releasing").
 
 ## [Unreleased]
 
+- **A run opens with a fly-in** (#233): a new run, Fly again, Restart and the training range start
+  with the ground filling the screen and a title at the centre; after a second your plane flies up
+  from below the view to its place; then the dashboard comes up dark, flickers on and its needles
+  swing up from zero; then your controls go live and the world starts. Everything waits until
+  then, and a take-off from base starts at once. Tuning format 43 (`intro.*`); `--intro S` for
+  shots.
+
 ## [0.1.0] - 2026-12-12
 
 ### Fly and fight (v0.1)

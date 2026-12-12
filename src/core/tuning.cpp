@@ -305,8 +305,7 @@ constexpr std::array<FloatKey, 245> kFloats = {{
     {"Mission intro (#233): the wait before your plane appears (s), the panel's flicker and its "
      "needles' swing (s), the title's fade (s), and how bright the panel is while dark",
      "intro.delay_s", [](Tuning& t) -> float& { return t.intro.delay_s; }, 0.0f, 10.0f},
-    {nullptr, "intro.flicker_s", [](Tuning& t) -> float& { return t.intro.flicker_s; }, 0.0f,
-     5.0f},
+    {nullptr, "intro.flicker_s", [](Tuning& t) -> float& { return t.intro.flicker_s; }, 0.0f, 5.0f},
     {nullptr, "intro.swing_s", [](Tuning& t) -> float& { return t.intro.swing_s; }, 0.0f, 5.0f},
     {nullptr, "intro.title_fade_s", [](Tuning& t) -> float& { return t.intro.title_fade_s; }, 0.0f,
      5.0f},

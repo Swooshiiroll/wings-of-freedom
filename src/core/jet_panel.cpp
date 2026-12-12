@@ -88,7 +88,14 @@ void cautions(const PanelState& s, Painter& p) {
     }
 }
 
-// Per engine a thrust bar and a health bar, then fuel and the gun's rounds on drums.
+// A share (0..1) as the bars show it at power-on: `swing` of the way up from empty, and never past
+// full, however far the swing overshoots.
+[[nodiscard]] float rising(float share, float swing) noexcept {
+    return std::clamp(share * swing, 0.0f, 1.0f);
+}
+
+// Per engine a thrust bar and a health bar, then fuel and the gun's rounds on drums. At power-on
+// the bars and their figures rise from empty; their colours are the real readings'.
 void engines(const PanelState& s, Painter& p) {
     const ArtRect r = p.rect("engine_face");
     Canvas& c = p.canvas();
@@ -97,22 +104,25 @@ void engines(const PanelState& s, Painter& p) {
     for (int e = 0; e < std::clamp(s.engines, 1, 2); ++e) {
         const auto i = static_cast<std::size_t>(e);
         const int x = r.x + 7 + e * 20;
-        const float thrust = s.engine_running[i] ? std::clamp(s.throttle, 0.0f, 1.0f) : 0.0f;
+        const float thrust =
+            rising(s.engine_running[i] ? std::clamp(s.throttle, 0.0f, 1.0f) : 0.0f, s.swing);
         const int t = static_cast<int>(std::lround(thrust * static_cast<float>(kTall - 2)));
         c.fill({x + 2, top + kTall - 1 - t, 3, t}, kInk);
         const float h = std::clamp(s.engine_share[i], 0.0f, 1.0f);
         const Colour hc = h > 0.66f ? kGood : h > 0.33f ? kAccent : kWarn;
-        const int hh = static_cast<int>(std::lround(h * static_cast<float>(kTall - 2)));
+        const int hh =
+            static_cast<int>(std::lround(rising(h, s.swing) * static_cast<float>(kTall - 2)));
         c.fill({x + 8, top + kTall - 1 - hh, 2, hh}, hc);
         const int pct = static_cast<int>(std::lround(thrust * 100.0f));
         c.text_centred(static_cast<float>(x) + 5.5f, top + kTall + 2, std::to_string(pct),
                        h <= 0.0f ? kWarn : kInk);
     }
     const float fuel = std::clamp(s.fuel, 0.0f, 1.0f);
-    const std::string pct = std::to_string(static_cast<int>(std::lround(fuel * 100.0f)));
+    const float shown = rising(fuel, s.swing);
+    const std::string pct = std::to_string(static_cast<int>(std::lround(shown * 100.0f)));
     c.text(r.x + r.w - 4 - text_width(pct), r.y + 40, pct, kInk);
     c.fill(
-        {r.x + 4, r.y + 47, static_cast<int>(std::lround(fuel * static_cast<float>(r.w - 8))), 3},
+        {r.x + 4, r.y + 47, static_cast<int>(std::lround(shown * static_cast<float>(r.w - 8))), 3},
         fuel < kLowFuelShare ? kWarn : kAccent);
     if (s.ammo_count > 0) {
         const AmmoCounter& a = s.ammo[0];
@@ -276,12 +286,15 @@ struct Tape {
     int top = 0;         // the most the tape shows
 };
 
+// At power-on the speed and the height run up from 0 (PanelState::swing), tape, box and figures
+// alike, past the reading as the needles overshoot it.
 void speed_tape(const PanelState& s, Painter& p) {
     const ArtRect r = p.rect("speed_face");
     Canvas& c = p.canvas();
     const float knots =
         std::max(0.0f, knots_of(s.speed_mph) + jitter_of(s, Gauge::Airspeed) * 2.0f +
-                           scrambled(s, 2, 200.0f));
+                           scrambled(s, 2, 200.0f)) *
+        s.swing;
     const Tape tape{knots, 0.26f, 25, 50, 2000}; // 13 px a number: one always shows
     const int mid = r.y + 24;
     for (int v = 0; v <= tape.top; v += tape.tick) {
@@ -314,7 +327,8 @@ void alt_tape(const PanelState& s, Painter& p) {
     Canvas& c = p.canvas();
     const float feet =
         std::max(0.0f, s.height_u * kFeetPerU + jitter_of(s, Gauge::Altimeter) * 40.0f +
-                           scrambled(s, 3, 3000.0f));
+                           scrambled(s, 3, 3000.0f)) *
+        s.swing;
     const Tape tape{feet, 0.013f, 500, 1000, 70000}; // 13 px a number, likewise
     const int mid = r.y + 24;
     for (int v = 0; v <= tape.top; v += tape.tick) {
@@ -335,9 +349,9 @@ void alt_tape(const PanelState& s, Painter& p) {
     c.fill({r.x + r.w - 3 - w, mid - 5, w, 11}, kBrass);
     c.fill({r.x + r.w - 2 - w, mid - 4, w - 2, 9}, kDark);
     c.text(r.x + r.w - w, mid - 2, now, kAccent);
-    // Climb or dive, in thousands of feet a minute.
-    const int tenths = static_cast<int>(
-        std::lround((s.vz_u_s * kFeetPerU * 60.0f + jitter_of(s, Gauge::Climb) * 200.0f) / 100.0f));
+    // Climb or dive, in thousands of feet a minute (from 0 at power-on, as the pre-war needle).
+    const int tenths = static_cast<int>(std::lround(
+        (s.vz_u_s * kFeetPerU * 60.0f + jitter_of(s, Gauge::Climb) * 200.0f) * s.swing / 100.0f));
     const int size = std::abs(tenths);
     std::string climb = tenths < 0 ? "-" : "+";
     climb += std::to_string(size / 10);

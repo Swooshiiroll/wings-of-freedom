@@ -132,7 +132,8 @@ coordinates, integer-only ground), `src/game/CLAUDE.md` (pixel-perfect drawing, 
   as a 1920 x 1080 PNG and exits. `--window`, `--plane ID` (or `--nation us|de|uk`), `--fits LIST` (`engine=2,guns=1`, or `all`),
   `--heading`, `--height`, `--pitch`, `--throttle`, `--at`, `--overlay`, `--wave N` and
   `--targets` set up the shot (the first wave arrives at 10 s, so `--ticks 600` or more shows
-  enemies). `--sprite-sheet out/sheet.png` saves every baked pose of your plane, at
+  enemies). `--intro S` keeps the run's opening in a shot (design/flight.md, A run's opening) and
+  takes it S seconds in; without it a shot skips the opening. `--sprite-sheet out/sheet.png` saves every baked pose of your plane, at
   `--sprite-scale PCT`; `--model-views out/views.png` saves its model from the side, top and
   front on a u grid (`--views-scale N`, `--views-half U`), the layout `tools/plane-ref/draw.ps1`
   draws reference drawings in. `--layout-preview out/map.png --layout assets/maps/test.txt`

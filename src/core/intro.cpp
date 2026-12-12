@@ -66,7 +66,7 @@ IntroPhase intro_phase(const Intro& i, const IntroParams& p) noexcept {
     const float appears = std::max(0.0f, p.delay_s);
     const float arrives = appears + i.fly_in_s;
     const float lit = arrives + std::max(0.0f, p.flicker_s);
-    return i.t_s < appears ? IntroPhase::Wait
+    return i.t_s < appears   ? IntroPhase::Wait
            : i.t_s < arrives ? IntroPhase::FlyIn
            : i.t_s < lit     ? IntroPhase::Flicker
                              : IntroPhase::Swing;
@@ -88,8 +88,7 @@ float slide_remaining_s(const Intro& i, const IntroParams& p) noexcept {
 }
 
 float slide_share(const Intro& i, const IntroParams& p) noexcept {
-    return i.fly_in_s > 0.0f ? std::clamp(slide_remaining_s(i, p) / i.fly_in_s, 0.0f, 1.0f)
-                             : 0.0f;
+    return i.fly_in_s > 0.0f ? std::clamp(slide_remaining_s(i, p) / i.fly_in_s, 0.0f, 1.0f) : 0.0f;
 }
 
 bool panel_shown(const Intro& i, const IntroParams& p) noexcept {

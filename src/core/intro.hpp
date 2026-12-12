@@ -16,11 +16,11 @@ namespace wof {
 
 // tuning.txt `intro.*`, all (start) values.
 struct IntroParams {
-    float delay_s = 1.0f;       // the wait before your plane appears
-    float flicker_s = 0.5f;     // the panel flickering up from dark
-    float swing_s = 0.5f;       // its needles swinging up from zero
-    float title_fade_s = 0.3f;  // the title fading once your controls are live
-    float dark_share = 0.3f;    // how bright the panel is while it's dark, of its lit brightness
+    float delay_s = 1.0f;      // the wait before your plane appears
+    float flicker_s = 0.5f;    // the panel flickering up from dark
+    float swing_s = 0.5f;      // its needles swinging up from zero
+    float title_fade_s = 0.3f; // the title fading once your controls are live
+    float dark_share = 0.3f;   // how bright the panel is while it's dark, of its lit brightness
 
     friend constexpr bool operator==(const IntroParams&, const IntroParams&) = default;
 };

@@ -161,7 +161,7 @@ TEST_CASE("The panel comes up in the flicker, dark and lit by turns, then stays 
     }
     CHECK(lit > 0);
     CHECK(dark > 0);
-    CHECK(turns >= 5); // a few flickers
+    CHECK(turns >= 5);      // a few flickers
     CHECK(panel_lit(i, p)); // and lit for good from the swing on
     run_to(i, p, 3.5f);
     CHECK(panel_lit(i, p));

@@ -15,7 +15,8 @@ going home a choice. Numbers are (start) values in `tuning.txt` (`base.*`, `scor
     planes). Two presses buy, another fits;
   - **Stand down:** ends the run, with a summary. Death ends it too.
 - **Take off:** just north of the south edge (**300 u**), heading north at **8,000 ft**, the battle
-  as you left it (rounds and bombs in the air are gone).
+  as you left it (rounds and bombs in the air are gone). It starts live: the run's opening
+  (`flight.md`, A run's opening) plays only when a run starts, not at a take-off (#233).
 
 ## Points
 

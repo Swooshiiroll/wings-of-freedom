@@ -791,6 +791,186 @@ TEST_CASE("Shot down, the runway lamp goes out: its glass and glint dull, its ri
     CHECK(out.at(at.x, at.y) == rim);
 }
 
+namespace {
+
+// Whether two paintings are the same inside a rectangle.
+bool same_in(const Canvas& a, const Canvas& b, const ArtRect& r) {
+    for (int y = r.y; y < r.y + r.h; ++y) {
+        for (int x = r.x; x < r.x + r.w; ++x) {
+            if (a.at(x, y) != b.at(x, y)) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+} // namespace
+
+TEST_CASE("Power-on: a reading swings from its rest to itself, past it, and is exact at 1") {
+    CHECK(swung(-150.0f, -15.0f, 0.0f) == -150.0f);
+    CHECK(swung(-150.0f, -15.0f, 0.5f) == doctest::Approx(-82.5f));
+    CHECK(swung(-150.0f, -15.0f, 1.25f) == doctest::Approx(18.75f)); // not held at the reading
+    for (const float reading : {0.1f, -14.999f, 123.456f, 359.9f}) {
+        CHECK(swung(-150.0f, reading, 1.0f) == reading); // bit for bit
+    }
+    // The panel's brightness: each colour scaled, its alpha kept; black at none, as it was at 1.
+    CHECK(dimmed(rgb(200, 100, 50, 128), 0.5f) == rgb(100, 50, 25, 128));
+    CHECK(dimmed(rgb(200, 100, 50), 0.3f) == rgb(60, 30, 15));
+    CHECK(dimmed(rgb(200, 100, 50), 0.0f) == rgb(0, 0, 0));
+    CHECK(dimmed(rgb(200, 100, 50), -1.0f) == rgb(0, 0, 0));
+    CHECK(dimmed(rgb(201, 99, 7, 40), 1.0f) == rgb(201, 99, 7, 40));
+    CHECK(dimmed(rgb(201, 99, 7), 2.0f) == rgb(201, 99, 7));
+}
+
+TEST_CASE("Power-on: the needles swing up from where their dials read zero to their readings") {
+    Painted p;
+    p.without({"airspeed_hub", "altimeter_hub", "tach_hub"});
+    const auto reach = [&p](const char* dial, const char* needle) {
+        return p.layout.find(dial)->cy() - static_cast<float>(p.layout.find(needle)->y);
+    };
+    const auto at = [](PanelState s, float swing) {
+        s.swing = swing;
+        return s;
+    };
+
+    SUBCASE("Airspeed: from the dial's 0 to 270 mph, past it, and on its wagging needle") {
+        const ArtRect dial = *p.layout.find("airspeed_face");
+        const Colour needle = p.layout.colour("airspeed_needle");
+        const float r = reach("airspeed_face", "airspeed_needle") * 0.7f;
+        PanelState s;
+        s.speed_mph = 270.0f;
+        const float rest = airspeed_angle(0.0f, UnitSystem::Imperial);
+        const float reading = airspeed_angle(270.0f, UnitSystem::Imperial);
+        REQUIRE(rest == doctest::Approx(-150.0f));
+        REQUIRE(reading == doctest::Approx(-15.0f));
+        // At 0 the dial is as it is at a standstill.
+        CHECK(same_in(p.paint(at(s, 0.0f)), p.paint(PanelState{}), dial));
+        const Canvas half = p.paint(at(s, 0.5f));
+        CHECK(points(half, dial, -82.5f, r, needle));
+        CHECK_FALSE(points(half, dial, reading, r, needle));
+        CHECK_FALSE(points(half, dial, rest, r, needle));
+        const Canvas full = p.paint(s); // 1, the default
+        CHECK(points(full, dial, reading, r, needle));
+        CHECK_FALSE(points(full, dial, -82.5f, r, needle));
+        const Canvas over = p.paint(at(s, 1.25f)); // springing past the reading
+        CHECK(points(over, dial, 18.75f, r, needle));
+        CHECK_FALSE(points(over, dial, reading, r, needle));
+
+        // The swing takes the needle as the wag leaves it: 300 mph (straight up) wagged 60
+        // degrees on, half way from the rest is 45 degrees left of up.
+        s.speed_mph = 300.0f;
+        s.wag_deg[static_cast<std::size_t>(Gauge::Airspeed)] = 60.0f;
+        const Canvas wagged = p.paint(at(s, 0.5f));
+        CHECK(points(wagged, dial, -45.0f, r, needle));
+        CHECK_FALSE(points(wagged, dial, -75.0f, r, needle));
+    }
+
+    SUBCASE("The altimeter's three pointers, each from straight up") {
+        const ArtRect dial = *p.layout.find("altimeter_face");
+        const Colour tens = rgb(1, 2, 3);
+        const Colour thousands = rgb(4, 5, 6);
+        const Colour hundreds = rgb(7, 8, 9);
+        p.layout.colours["altimeter_needle_third"] = tens;
+        p.layout.colours["altimeter_needle_short"] = thousands;
+        p.layout.colours["altimeter_needle_long"] = hundreds;
+        const std::array<std::pair<const char*, Colour>, 3> needles = {
+            {{"altimeter_needle_long", hundreds},
+             {"altimeter_needle_short", thousands},
+             {"altimeter_needle_third", tens}}};
+        PanelState s;
+        s.height_u = 46300.0f / kFeetPerU;
+        const AltimeterAngles reading = altimeter_angles(s.height_u, UnitSystem::Imperial);
+        const std::array<float, 3> full = {reading.hundreds, reading.thousands,
+                                           reading.ten_thousands};
+        REQUIRE(full[0] == doctest::Approx(108.0f).epsilon(0.001));
+        REQUIRE(full[1] == doctest::Approx(226.8f).epsilon(0.001));
+        REQUIRE(full[2] == doctest::Approx(166.68f).epsilon(0.001));
+        CHECK(same_in(p.paint(at(s, 0.0f)), p.paint(PanelState{}), dial));
+        const Canvas half = p.paint(at(s, 0.5f));
+        const Canvas whole = p.paint(s);
+        for (std::size_t i = 0; i < needles.size(); ++i) {
+            const char* name = needles[i].first;
+            const Colour colour = needles[i].second;
+            CAPTURE(name);
+            const float r = reach("altimeter_face", name) * 0.6f;
+            CHECK(points(half, dial, full[i] * 0.5f, r, colour));
+            CHECK_FALSE(points(half, dial, full[i], r, colour));
+            CHECK(points(whole, dial, full[i], r, colour));
+            CHECK_FALSE(points(whole, dial, full[i] * 0.5f, r, colour));
+        }
+    }
+
+    SUBCASE("The tachometer: from 0 rpm, at the bottom, up to full throttle") {
+        const ArtRect dial = *p.layout.find("tach_face");
+        const Colour needle = p.layout.colour("tach_needle");
+        const float r = reach("tach_face", "tach_needle") * 0.7f;
+        PanelState s;
+        s.throttle = 1.0f;
+        REQUIRE(rpm_angle(0.0f) == doctest::Approx(-135.0f));
+        REQUIRE(rpm_angle(engine_rpm(1.0f, true)) == doctest::Approx(135.0f));
+        PanelState stopped; // the engine out: the needle at 0
+        stopped.engine_running = {false, false};
+        CHECK(same_in(p.paint(at(s, 0.0f)), p.paint(stopped), dial));
+        const Canvas half = p.paint(at(s, 0.5f));
+        CHECK(points(half, dial, 0.0f, r, needle));
+        CHECK_FALSE(points(half, dial, 135.0f, r, needle));
+        CHECK_FALSE(points(half, dial, -135.0f, r, needle));
+        const Canvas whole = p.paint(s);
+        CHECK(points(whole, dial, 135.0f, r, needle));
+        CHECK_FALSE(points(whole, dial, 0.0f, r, needle));
+    }
+}
+
+TEST_CASE(
+    "Power-on: the compass, clock, targeting gauge, slip ball, weapons and lamps don't swing") {
+    const Painted p;
+    PanelState s = armed_plane();
+    s.heading_deg = 117.0f;
+    s.clock_h = 10;
+    s.clock_m = 10;
+    s.run_s = 205.0f;
+    s.targeting = true;
+    s.locked = true;
+    s.aim_turn_deg = 11.0f;
+    s.aim_pitch_deg = -4.0f;
+    s.target_ft = 1240.0f;
+    s.going_down = true; // the ball thrown to one side, and a lamp lit
+    s.turn_deg_s = 23.0f;
+    s.edge = true;
+    s.message = "WAVE 1";
+    s.speed_mph = 187.0f;
+    s.throttle = 0.8f;
+    s.runway_closed_s = 60.0f;
+    const Canvas lit = p.paint(s);
+    for (const float swing : {0.0f, 0.5f, 1.25f}) {
+        CAPTURE(swing);
+        PanelState t = s;
+        t.swing = swing;
+        const Canvas c = p.paint(t);
+        for (const char* part : {"compass_face", "clock_face", "target_face", "weapons_background",
+                                 "message_background", "damage_background", "lamp_stall_on",
+                                 "lamp_engine_on", "lamp_fuel_on", "lamp_edge_on", "lamp_down_on",
+                                 "lamp_blast_on", "runway_lamp_yellow"}) {
+            CAPTURE(part);
+            CHECK(same_in(c, lit, *p.layout.find(part)));
+        }
+        // The ball (in its own colour, over the turn needle) stays where it was.
+        const ArtRect turn = *p.layout.find("turnbank_face");
+        const Colour ball = p.own.at("turnbank_ball");
+        int moved = 0;
+        for (int y = turn.y; y < turn.y + turn.h; ++y) {
+            for (int x = turn.x; x < turn.x + turn.w; ++x) {
+                moved += (c.at(x, y) == ball) != (lit.at(x, y) == ball) ? 1 : 0;
+            }
+        }
+        CHECK(moved == 0);
+        // The needles do.
+        CHECK_FALSE(same_in(c, lit, *p.layout.find("airspeed_face")));
+        CHECK_FALSE(same_in(c, lit, *p.layout.find("runway_face")));
+    }
+}
+
 TEST_CASE("The runway lamp has the word SOS under it, clear of the dials and the strip") {
     const ArtLayout l = shipped();
     REQUIRE(l.find("runway_lamp_label") != nullptr);

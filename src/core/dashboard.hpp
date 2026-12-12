@@ -183,7 +183,18 @@ struct PanelState {
     float bank_deg = 0.0f;
     std::array<bool, 2> engine_burning{};
     RadarPicture radar;
+    // The power-on of the mission intro (core/intro.hpp, design/dashboard.md): how bright the
+    // whole panel is, 1 lit (the intro's dark_share while it's dark); and how far the swinging
+    // needles, and the jet's speed, height, engine and fuel readings, have come from their rest at
+    // zero to their readings: 0 at rest, past 1 as they spring beyond the reading, 1 on it. Both 1:
+    // the panel as it always is.
+    float glow = 1.0f;
+    float swing = 1.0f;
 };
+
+// A reading `swing` of the way from its rest to where it is (PanelState::swing): the rest at 0,
+// the reading at 1, past it above 1. Exactly the reading at 1.
+[[nodiscard]] float swung(float rest, float reading, float swing) noexcept;
 
 // Where the slip ball rests in its tube, -1..1: centred, thrown to one side going down, sloshing
 // in a stall.

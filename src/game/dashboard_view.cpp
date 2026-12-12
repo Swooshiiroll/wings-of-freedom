@@ -138,7 +138,8 @@ void DashboardView::draw(const PanelState& s, int view_w, int view_h) {
                       kPanelW * static_cast<int>(sizeof(Colour)));
 
     const auto top = static_cast<float>(view_h - kPanelH);
-    // A wider screen: the panel's colour (and its top edge) out to both sides.
+    // A wider screen: the panel's colour (and its top edge) out to both sides, dark with it while
+    // it powers on.
     const auto band = [this](Colour c, const SDL_FRect& r) {
         SDL_SetRenderDrawColor(renderer_, static_cast<Uint8>((c >> 16u) & 0xffu),
                                static_cast<Uint8>((c >> 8u) & 0xffu), static_cast<Uint8>(c & 0xffu),
@@ -146,7 +147,7 @@ void DashboardView::draw(const PanelState& s, int view_w, int view_h) {
         SDL_RenderFillRect(renderer_, &r);
     };
     const auto wide = static_cast<float>(view_w);
-    band(art.layout.fill, {0.0f, top, wide, static_cast<float>(kPanelH)});
+    band(dimmed(art.layout.fill, s.glow), {0.0f, top, wide, static_cast<float>(kPanelH)});
     band(canvas_.at(0, 0), {0.0f, top, wide, 1.0f});
     band(canvas_.at(0, 1), {0.0f, top + 1.0f, wide, 1.0f});
     const SDL_FRect dst{static_cast<float>((view_w - kPanelW) / 2), top,

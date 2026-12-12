@@ -46,6 +46,11 @@ float pitch_gauge_angle(float pitch_deg) noexcept {
     return 90.0f - std::clamp(pitch_deg, -40.0f, 40.0f) * 1.25f;
 }
 
+float swung(float rest, float reading, float swing) noexcept {
+    // Left alone at 1: rest + (reading - rest) needn't come back to the same float.
+    return swing == 1.0f ? reading : rest + (reading - rest) * swing;
+}
+
 float ball_place(const PanelState& s) noexcept {
     if (s.going_down) {
         return s.turn_deg_s < 0.0f ? 1.0f : -1.0f;

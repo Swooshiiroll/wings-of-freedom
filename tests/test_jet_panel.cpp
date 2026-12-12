@@ -1,7 +1,9 @@
 #include "core/dashboard_art.hpp"
 
 #include <array>
+#include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -410,6 +412,125 @@ TEST_CASE("The speed and altitude tapes always show a number beside the readout"
         CHECK(lettering(c, "speed_face", 4, 22) > 0);
         CHECK(lettering(c, "alt_face", 14, 33) > 0);
     }
+}
+
+TEST_CASE("Power-on: both panels dim by their glow, to black at none, as they are at 1") {
+    const ArtLayout war = war_layout();
+    const ArtLayout jet = jet_layout();
+    const ArtPictures war_art = stand_in(war);
+    const ArtPictures jet_art = stand_in(jet);
+    const auto painted = [&](PanelState s, float glow) {
+        s.glow = glow;
+        const bool is_jet = s.panel == PanelKind::Jet;
+        Canvas c(kPanelW, kPanelH);
+        paint_panel(c, is_jet ? jet : war, is_jet ? jet_art : war_art, s);
+        return c;
+    };
+    const auto light = [](const Canvas& c) {
+        std::uint64_t sum = 0;
+        for (const Colour p : c.pixels()) {
+            sum += ((p >> 16u) & 0xffu) + ((p >> 8u) & 0xffu) + (p & 0xffu);
+        }
+        return sum;
+    };
+    for (const PanelState& s : {busy(), jet_state()}) {
+        CAPTURE(static_cast<int>(s.panel));
+        const Canvas lit = painted(s, 1.0f);
+        const Canvas dark = painted(s, 0.3f);
+        const Canvas off = painted(s, 0.0f);
+        CHECK(lit.pixels() == painted(s, 1.5f).pixels()); // no brighter than lit
+        CHECK(light(dark) < light(lit));
+        CHECK(static_cast<double>(light(dark)) ==
+              doctest::Approx(0.3 * static_cast<double>(light(lit))).epsilon(0.02));
+        CHECK(light(off) == 0u);
+        // Every pixel alike, the wide screen's fill colour among them; the alpha kept.
+        bool each = true;
+        bool alpha = true;
+        for (std::size_t i = 0; i < lit.pixels().size(); ++i) {
+            each = each && dark.pixels()[i] == dimmed(lit.pixels()[i], 0.3f);
+            alpha = alpha && (off.pixels()[i] >> 24u) == (lit.pixels()[i] >> 24u);
+        }
+        CHECK(each);
+        CHECK(alpha);
+    }
+}
+
+TEST_CASE("Power-on: the jet's speed, height, engines and fuel run up from nothing") {
+    const ArtLayout layout = jet_layout();
+    const ArtPictures art = stand_in(layout);
+    const auto in = [&layout](const Canvas& c, const char* part) {
+        const ArtRect r = *layout.find(part);
+        std::vector<Colour> px;
+        for (int y = r.y; y < r.y + r.h; ++y) {
+            for (int x = r.x; x < r.x + r.w; ++x) {
+                px.push_back(c.at(x, y));
+            }
+        }
+        return px;
+    };
+    const auto at = [](PanelState s, float swing) {
+        s.swing = swing;
+        return s;
+    };
+    const PanelState s = jet_state(); // 187 mph, 231 u, 80% throttle, 61% fuel, two engines
+    const Canvas none = jet_painted(at(s, 0.0f), art);
+    const Canvas half = jet_painted(at(s, 0.5f), art);
+    const Canvas whole = jet_painted(s, art);
+
+    // Speed (knots, the box and Mach) and height (the climb too) read 0 at the start.
+    PanelState still = s;
+    still.speed_mph = 0.0f;
+    still.height_u = 0.0f;
+    still.vz_u_s = 0.0f;
+    const Canvas stopped = jet_painted(still, art);
+    for (const char* face : {"speed_face", "alt_face"}) {
+        CAPTURE(face);
+        CHECK(in(none, face) == in(stopped, face));
+        CHECK(in(half, face) != in(stopped, face)); // counting up,
+        CHECK(in(half, face) != in(whole, face));   // not there yet
+        CHECK(in(whole, face) != in(stopped, face));
+    }
+
+    // The engines' bars and the fuel bar are empty, then rise.
+    const ArtRect eng = *layout.find("engine_face");
+    const Colour good = rgb(110, 220, 90); // a whole engine's health bar
+    const auto count = [](const Canvas& c, Colour colour, ArtRect r) {
+        int n = 0;
+        for (int y = r.y; y < r.y + r.h; ++y) {
+            for (int x = r.x; x < r.x + r.w; ++x) {
+                n += c.at(x, y) == colour ? 1 : 0;
+            }
+        }
+        return n;
+    };
+    const auto thrust = [&](const Canvas& c) {
+        return count(c, kInk, {eng.x + 9, eng.y + 10, 3, 20}) +
+               count(c, kInk, {eng.x + 29, eng.y + 10, 3, 20});
+    };
+    const ArtRect fuel_bar{eng.x, eng.y + 47, eng.w, 3};
+    CHECK(thrust(none) == 0);
+    CHECK(count(none, good, eng) == 0);
+    CHECK(count(none, kAccent, fuel_bar) == 0);
+    CHECK(thrust(whole) == 2 * 3 * 15); // 80% of 19 rows
+    CHECK(count(whole, good, eng) == 2 * 2 * 19);
+    CHECK(count(whole, kAccent, fuel_bar) == 3 * static_cast<int>(std::lround(0.61f * 36.0f)));
+    CHECK(thrust(half) == 2 * 3 * 8);
+    CHECK(count(half, good, eng) == 2 * 2 * 10);
+    CHECK(count(half, kAccent, fuel_bar) == 3 * static_cast<int>(std::lround(0.305f * 36.0f)));
+    // Their figures count up with them: 0 at the start, as with the throttle shut and no fuel.
+    PanelState empty = s;
+    empty.throttle = 0.0f;
+    empty.fuel = 0.0f;
+    const ArtRect figures{eng.x, eng.y + 33, eng.w, 12};
+    CHECK(count(none, kInk, figures) == count(jet_painted(empty, art), kInk, figures));
+    CHECK(count(none, kInk, figures) < count(whole, kInk, figures));
+
+    // Springing past the reading, a full bar stays full and reads 100.
+    PanelState full = s;
+    full.throttle = 1.0f;
+    full.fuel = 1.0f;
+    CHECK(in(jet_painted(at(full, 1.25f), art), "engine_face") ==
+          in(jet_painted(full, art), "engine_face"));
 }
 
 TEST_CASE("Shot down, the jet's runway lamp goes out: green, yellow and red alike") {
