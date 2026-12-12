@@ -741,3 +741,58 @@ TEST_CASE("A falling bomb is drawn between ticks, as the planes are (#324)") {
     CHECK(bomb_between(now, 2.0f) == now);
     CHECK(bomb_between(now, -1.0f).x == doctest::Approx(m.x));
 }
+
+TEST_CASE("A round in flight is drawn between ticks, as the planes are (#324)") {
+    const Rules r;
+    World w;
+    Round m;
+    m.x = 1000.0f;
+    m.y = 2000.0f;
+    m.z = 300.0f;
+    m.vx = 120.0f; // east, south and climbing: every axis moves
+    m.vy = -300.0f;
+    m.vz = 45.0f;
+    m.life_s = 1.0f;
+    m.tracer = true;
+    m.damage = 2.5f;
+    w.rounds.push_back(m);
+    move_projectiles(w, r);
+    REQUIRE(w.rounds.size() == 1u);
+    const Round& now = w.rounds[0];
+    REQUIRE(now.x > m.x); // it moved
+
+    // At the tick itself it's where the simulation has it...
+    CHECK(round_between(now, 1.0f) == now);
+    // ...a tick back, where it was...
+    const Round before = round_between(now, 0.0f);
+    CHECK(before.x == doctest::Approx(m.x));
+    CHECK(before.y == doctest::Approx(m.y));
+    CHECK(before.z == doctest::Approx(m.z));
+    // ...and halfway, halfway along, the same round.
+    const Round half = round_between(now, 0.5f);
+    CHECK(half.x == doctest::Approx((m.x + now.x) * 0.5f));
+    CHECK(half.y == doctest::Approx((m.y + now.y) * 0.5f));
+    CHECK(half.z == doctest::Approx((m.z + now.z) * 0.5f));
+    CHECK(half.vx == now.vx);
+    CHECK(half.vz == now.vz);
+    CHECK(half.tracer == now.tracer);
+    CHECK(half.life_s == now.life_s);
+    CHECK(half.damage == now.damage);
+    CHECK(half.owner == now.owner);
+    // Out of range is the nearest end.
+    CHECK(round_between(now, 2.0f) == now);
+    CHECK(round_between(now, -1.0f).z == doctest::Approx(m.z));
+}
+
+TEST_CASE("A new tracer is never drawn behind where it was fired from (#324)") {
+    const Rules r = fifty_rules();
+    World w = one_plane(r);   // level, heading north
+    run(w, fire(true), 1, r); // fired and moved in the one tick, as every round is
+    REQUIRE(w.rounds.size() == 2u);
+    const Round& now = w.rounds[0];
+    const Body& b = w.bodies[0];
+    // A tick back it's at the muzzle it left this tick (9 u ahead of the plane), not behind it.
+    const Round before = round_between(now, 0.0f);
+    CHECK(std::abs(before.y - (b.y + r.weapon.muzzle_u)) < 0.01f);
+    CHECK(before.y < now.y);
+}

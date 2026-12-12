@@ -174,6 +174,11 @@ struct GroundSpot {
 // far behind. Drawn at the tick itself, it jumped ahead of the view, which glides between ticks, by
 // up to a tick's flight (6 px at 400 mph), so it jittered.
 [[nodiscard]] Bomb bomb_between(const Bomb& m, float alpha) noexcept;
+// A round in flight `alpha` of the way from the last tick to this one, where its tracer is drawn,
+// the same way (owner, 2026-12-11). Rounds fly straight, so a tick back it was exactly its velocity
+// behind. Every round is fired before the tick's move (`fire_weapons`, the gunners and flak run
+// before `move_projectiles`), so a new one never steps back behind the point it was fired from.
+[[nodiscard]] Round round_between(const Round& r, float alpha) noexcept;
 
 // One tick of a body's weapons: guns while held, bombs while held (one every bomb_interval_s), and
 // switching the heavy weapon. New rounds and bombs go into the world.

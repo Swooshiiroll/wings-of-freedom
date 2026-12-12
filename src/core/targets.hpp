@@ -43,6 +43,12 @@ struct Target {
 // Moves the drones one step along their orbits and ages the hit timers.
 void move_targets(std::vector<Target>& targets, const TargetParams& p, float dt) noexcept;
 
+// A target `alpha` (0..1) of the way from the last tick to this one, where it's drawn, as the
+// planes are (owner, 2026-12-11; bombs #324). A drone is turned back round its orbit by the rest of
+// a tick's turn, so it stays on the circle, heading along it; a ground target doesn't move. Drawn
+// at the tick itself, a drone jumped ahead of the view, which glides between ticks.
+[[nodiscard]] Target target_between(const Target& t, const TargetParams& p, float alpha) noexcept;
+
 // Records a hit on a target.
 void hit_target(Target& t) noexcept;
 

@@ -1,11 +1,13 @@
 #include "core/targets.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <numbers>
 
 #include "core/iso.hpp"
 #include "core/map.hpp"
+#include "core/world.hpp" // kTickSeconds
 
 namespace wof {
 namespace {
@@ -90,6 +92,18 @@ void move_targets(std::vector<Target>& targets, const TargetParams& p, float dt)
         t.angle_deg = wrap_heading(t.angle_deg + (t.clockwise ? turn : -turn));
         place(t);
     }
+}
+
+Target target_between(const Target& t, const TargetParams& p, float alpha) noexcept {
+    if (t.kind != TargetKind::Drone || t.orbit_u <= 0.0f) {
+        return t;
+    }
+    const float back = (1.0f - std::clamp(alpha, 0.0f, 1.0f)) * kTickSeconds;
+    const float turn = p.drone_speed_u_s / t.orbit_u / kDegToRad * back;
+    Target at = t;
+    at.angle_deg = wrap_heading(t.angle_deg - (t.clockwise ? turn : -turn));
+    place(at);
+    return at;
 }
 
 void hit_target(Target& t) noexcept {

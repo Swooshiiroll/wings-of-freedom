@@ -1,6 +1,8 @@
 #include "core/targets.hpp"
 
 #include <cmath>
+#include <cstddef>
+#include <vector>
 
 #include <doctest/doctest.h>
 
@@ -41,6 +43,52 @@ TEST_CASE("Drones keep to their orbits and heights, flying along them") {
     CHECK(moved == doctest::Approx(177.7f).epsilon(0.02));
     // Ground targets don't move.
     CHECK(targets[5].x == doctest::Approx(targets[5].cx));
+}
+
+TEST_CASE("A drone is drawn between ticks, on its orbit, as the planes are") {
+    const TargetParams p;
+    const float tick = 1.0f / 60.0f;
+    for (const std::size_t i : {std::size_t{0}, std::size_t{1}}) { // clockwise and anticlockwise
+        auto targets = practice_targets(p);
+        move_targets(targets, p, tick * 10.0f); // somewhere along
+        const Target last = targets[i];
+        move_targets(targets, p, tick);
+        const Target& now = targets[i];
+
+        CHECK(target_between(now, p, 1.0f) == now);
+        // A tick back is where it was, heading the way it was.
+        const Target before = target_between(now, p, 0.0f);
+        CHECK(before.x == doctest::Approx(last.x).epsilon(0.0001));
+        CHECK(before.y == doctest::Approx(last.y).epsilon(0.0001));
+        CHECK(before.heading_deg == doctest::Approx(last.heading_deg).epsilon(0.0001));
+        // Halfway, it's still on the circle, between the two, at its height.
+        const Target half = target_between(now, p, 0.5f);
+        CHECK(std::hypot(half.x - half.cx, half.y - half.cy) ==
+              doctest::Approx(half.orbit_u).epsilon(0.0001));
+        CHECK(std::hypot(half.x - last.x, half.y - last.y) ==
+              doctest::Approx(std::hypot(now.x - half.x, now.y - half.y)).epsilon(0.01));
+        CHECK(half.z == now.z);
+        CHECK(half.hits == now.hits);
+        CHECK(target_between(now, p, 3.0f) == now);
+    }
+    // On a tight orbit a tick's turn is wide (6.7 degrees), so the arc stands well clear of the
+    // straight line between the ticks (its middle is 0.017 u inside the circle): it follows the
+    // arc.
+    std::vector<Target> tight(1);
+    tight[0].kind = TargetKind::Drone;
+    tight[0].orbit_u = 10.0f;
+    tight[0].angle_deg = 30.0f;
+    tight[0].z = 50.0f;
+    move_targets(tight, p, 0.0f); // placed on its orbit
+    const Target was = tight[0];
+    move_targets(tight, p, tick);
+    const Target mid = target_between(tight[0], p, 0.5f);
+    CHECK(std::abs(std::hypot(mid.x, mid.y) - 10.0f) < 0.0005f);
+    CHECK(std::hypot(mid.x - was.x, mid.y - was.y) ==
+          doctest::Approx(std::hypot(tight[0].x - mid.x, tight[0].y - mid.y)).epsilon(0.001));
+    // A ground target stays put.
+    const auto targets = practice_targets(p);
+    CHECK(target_between(targets[5], p, 0.0f) == targets[5]);
 }
 
 TEST_CASE("A hit counts up and restarts the flash timer") {

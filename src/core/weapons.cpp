@@ -263,6 +263,15 @@ Bomb bomb_between(const Bomb& m, float alpha) noexcept {
     return at;
 }
 
+Round round_between(const Round& r, float alpha) noexcept {
+    const float back = (1.0f - std::clamp(alpha, 0.0f, 1.0f)) * kTickSeconds;
+    Round at = r;
+    at.x -= r.vx * back;
+    at.y -= r.vy * back;
+    at.z -= r.vz * back;
+    return at;
+}
+
 GroundSpot bomb_impact(const Body& b, const WeaponParams& p, const FlightParams& flight) noexcept {
     Bomb m = release(b, p, flight.height_share, -1);
     GroundSpot spot{m.x, m.y};
