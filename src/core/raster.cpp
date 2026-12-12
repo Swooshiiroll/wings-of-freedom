@@ -24,6 +24,17 @@ constexpr std::array<std::array<int, 4>, 6> kFaces = {{
     {{3, 0, 4, 7}},
 }};
 
+// In render_ortho's views, a plate's face whose normal's share toward the eye is under this (sin 15
+// degrees: the face turned less than about 15 degrees to the eye) is left out (#329).
+constexpr float kOrthoGrazing = 0.26f;
+
+// Whether a plate's face kFaces[fi] is drawn: its two broad faces (0 and 1, corners 0-3 and
+// 4-7), and those of its edges Block::edges keeps (edge k, between corners k and k + 1, is
+// kFaces[2 + k]).
+[[nodiscard]] bool plate_face_drawn(const Block& b, std::size_t fi) noexcept {
+    return fi < 2 || ((b.edges >> (fi - 2)) & 1u) != 0;
+}
+
 // Toward the sun: above, and to the left of the viewer (who looks north from the south).
 constexpr Vec3 kSun{-0.45f, -0.35f, 0.82f};
 constexpr float kAmbient = 0.52f;
@@ -593,7 +604,15 @@ Sprite render(const std::vector<Block>& model, const Pose& pose, int w, int h, f
         // skeleton.
         std::uint32_t facing = kShadow;
         float most = -2.0f;
-        for (const auto& f : kFaces) {
+        for (std::size_t fi = 0; fi < kFaces.size(); ++fi) {
+            // A plate (an insignia's piece) is paint: only its two broad faces (kFaces 0 and 1,
+            // corners 0-3 and 4-7) are drawn, not its edges, which seen edge-on drew a line (a
+            // fuselage roundel seen from above, #329), but for a fin mark's edges on the fin's
+            // outline, its paint over the fin's top and back (Block::edges).
+            if (blk.plate && !plate_face_drawn(blk, fi)) {
+                continue;
+            }
+            const auto& f = kFaces[fi];
             const auto c0 = static_cast<std::size_t>(f[0]);
             const auto c1 = static_cast<std::size_t>(f[1]);
             const auto c2 = static_cast<std::size_t>(f[2]);
@@ -795,7 +814,12 @@ Sprite render_ortho(const std::vector<Block>& model, OrthoView view, int w, int 
                      dot(m[k], ax.eye)};
             centre = {centre.x + m[k].x / 8.0f, centre.y + m[k].y / 8.0f, centre.z + m[k].z / 8.0f};
         }
-        for (const auto& f : kFaces) {
+        for (std::size_t fi = 0; fi < kFaces.size(); ++fi) {
+            // A plate's broad faces only, as render() draws it (Block::plate, #329).
+            if (blk.plate && !plate_face_drawn(blk, fi)) {
+                continue;
+            }
+            const auto& f = kFaces[fi];
             const auto c0 = static_cast<std::size_t>(f[0]);
             const auto c1 = static_cast<std::size_t>(f[1]);
             const auto c2 = static_cast<std::size_t>(f[2]);
@@ -807,6 +831,14 @@ Sprite render_ortho(const std::vector<Block>& model, OrthoView view, int w, int 
                 normal = {-normal.x, -normal.y, -normal.z};
             }
             const float len = std::sqrt(dot(normal, normal));
+            // And only where it's turned to the eye by more than a sliver: these views look
+            // exactly along the plane's axes, so a mark on a surface turned a few degrees toward
+            // them (the roundel under a lower wing, seen through its dihedral from the side) drew
+            // a streak a pixel or two tall in the Hangar's big views (#329). render() keeps such
+            // marks: at the game's size a sliver like that is under a pixel.
+            if (blk.plate && dot(normal, ax.eye) < kOrthoGrazing * len) {
+                continue;
+            }
             const float lit =
                 len > 0.0f ? std::max(0.0f, dot(normal, light) / (len * light_len)) : 0.0f;
             const std::uint32_t colour = shaded(blk.colour, kAmbient + (1.0f - kAmbient) * lit);
