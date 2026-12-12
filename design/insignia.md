@@ -175,7 +175,9 @@ The F4F-4's VF-4 forward fuselage star isn't on the plain look: it's #290's VF-4
 - **Look paint isn't a plate:** a look's bars and bands (Block::detail) are drawn as shape, with
   the 1 px lines thin parts get at game size (#300), so No. 72 Squadron's bars on the Gladiator's
   Ace stay visible in flight. Seen straight from above in the Hangar, though, the bars' 0.04 u
-  stand-off off the fuselage's sides shows as a blue tick along each edge (Open questions, 3).
+  stand-off off the fuselage's sides shows as a blue tick along each edge. The owner chose to
+  leave the ticks (#329): making the bars plates would hide them, but it would also cost the bars'
+  lines, so their 0.33 u stripes would drop out of many poses in flight.
 - **Wrecks** are built from `airframe_model`, so they keep no insignia (owner), and so are the hit
   zones, the dashboard's damage diagram and the crash sheet's models.
 - **Pure:** no SDL, no I/O, no shared state. `plane_model(id)` builds the airframe
@@ -212,10 +214,6 @@ pixels. The crash sites stay as approved but for the spinners' colours. (Open qu
 2. **Baking cost:** the sheets take about 40 % longer to bake with the insignia. Fewer corners on
    the small discs, or culling back faces for every block (which changes a few existing pixels
    per sheet), would win some back.
-3. **The Gladiator Ace's bars from above (#329):** in the Hangar's top view, No. 72 Squadron's side
-   bars show as a blue tick along each edge of the fuselage. Making them plates would hide the
-   ticks, but at game size they'd lose the lines that keep their 0.33 u stripes visible, and drop
-   out of many poses. Left as they are until the owner decides.
 
 ## Sources
 
