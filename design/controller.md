@@ -331,8 +331,8 @@ end screens. Plugging it back in makes it yours again.
 ## The launcher
 
 Built alongside the game's menus (owner: "Yes, alongside the game"), as its own pull request,
-since the launcher has its own releases (LAUNCHER_VERSION bump, `launcher-v1.0.4`). The controls
-are `launcher.md`'s Controls table, with the game's prompts and rules:
+since the launcher has its own releases (a LAUNCHER_VERSION bump, the next launcher release). The
+controls are `launcher.md`'s Controls table, with the game's prompts and rules:
 
 | Pad | Launcher |
 |---|---|
@@ -391,7 +391,8 @@ Each phase is its own pull request and test build:
      - the Controller page (pad choice, options, bindings, each button's job);
      - the "use this pad?" offer;
      - the secret code.
-   **Alongside it, its own pull request:** the launcher's pad support (`launcher-v1.0.4`).
+   **Alongside it, its own pull request:** the launcher's pad support (the next launcher release
+   after 1.0.4).
 3. **The pad keyboard** for naming.
 4. **Rumble.**
 
