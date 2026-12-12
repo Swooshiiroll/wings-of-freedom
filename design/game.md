@@ -159,7 +159,11 @@ Trucks, tanks, depots and other objective targets arrive with Strike's objective
 
 ## Multiplayer
 
-- **Co-op**, with **friendly fire** on.
+Designed in full in `multiplayer.md` (#336, owner, 2026-12-12), which replaces this first plan:
+Co-op Escalation, Versus free-for-all and Squadrons, up to 8 players, by direct IP, a LAN list, a
+server program and same-PC play. Of the first plan:
+
+- **Co-op**, with **friendly fire** on (now a lobby setting, on by default).
 - Players connect by **direct IP** (LAN or VPN) or through a **hosted server**.
 - **Steam** (invites, store page) only if the game is marketed later.
 - Later: **one PC, one monitor per player**, each player with a full screen.
@@ -179,11 +183,11 @@ How the code is shaped for this from the start:
 
 | Milestone | Holds |
 |---|---|
-| v0.1 Fly and fight | The pre-war US and Germany with real stats; the aircraft tree (three fighters each) with points, hangar and upgrades; bombers with gunners (early types first); flight to 30,000 ft, fuel, guns by calibre, bombs, the damage model; enemy fighters, bombers and real flak; HUD; controls menu; the height-rule option. Crashing or flying home restarts. |
+| v0.1 Fly and fight | The pre-war US and Germany with real stats; the aircraft tree (three fighters each) with points, hangar and upgrades; bombers with gunners (early types first); flight to 30,000 ft, fuel, guns by calibre, bombs, the damage model; enemy fighters, bombers and real flak; HUD; controls menu; the height-rule option. Crashing or flying home restarts. After v0.1.0, in v0.1.x builds: multiplayer (`multiplayer.md`, owner, 2026-12-12). |
 | v0.2 Strike loop | Objectives, base visits and services, runway grace period, SOS and escort, pilots and the campaign |
 | v0.3 Pre-war nations and art | The UK, Italy, Japan and the USSR's pre-war planes, the Pacific map, real art replacing the placeholders, sound and music (`sound.md`) |
-| v0.4 Co-op | Two or more players, friendly fire, direct IP and a hosted server |
-| Backlog | WWII, Korea, Vietnam and Cold War eras; one-monitor-per-player, gamepad, Android, Steam |
+| ~~v0.4 Co-op~~ | Moved into v0.1 Fly and fight as `multiplayer.md` (owner, 2026-12-12) |
+| Backlog | WWII, Korea, Vietnam and Cold War eras; gamepad, Android, Steam |
 
 ## Open questions
 
@@ -196,7 +200,10 @@ How the code is shaped for this from the start:
    radar?). Jets are 2-3 times faster, so the maps or the scale will need to grow for them.
 4. **Points:** values per kill, the kill-chain rule, and prices of upgrades, planes and pilots.
 5. **What a bomber reaching base costs** in v0.2.
-6. **One-monitor-per-player:** how players provide input (two keyboards, gamepads?).
-7. **Hosted server:** who runs it, and whether it's the same program in a headless mode.
+6. **One-monitor-per-player:** how players provide input (two keyboards, gamepads?). Answered in
+   `multiplayer.md`: a pad each, or their own keyboard.
+7. **Hosted server:** who runs it, and whether it's the same program in a headless mode. Partly
+   answered in `multiplayer.md`: a server program of its own, built from the simulation code.
+   Who runs one is still open.
 8. **The name:** other games already use "Wings of Freedom" in their titles. Fine for now; check
    it before any store release.

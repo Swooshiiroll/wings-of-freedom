@@ -23,8 +23,8 @@ owner wants a pad to do everything the keyboard does, with a layout of their own
   (closest target, aim forgiveness, auto-targeting, the targeting aid), each with a rebindable key.
   The extinguisher and SOS become 1 s holds on the keyboard as well as the pad.
 - **Out:**
-  - Co-op's pads (one each): later, with co-op (v0.4). The design keeps it possible (Players and
-    co-op, below).
+  - Co-op's pads (one each): later, with multiplayer's same-PC play (`multiplayer.md`, phase 4).
+    The design keeps it possible (Players and co-op, below).
   - The multiplayer scoreboard itself: Select is kept for it (owner, 2026-12-09), but the
     scoreboard comes with multiplayer.
   - Rebinding the sticks: they keep their jobs; only buttons and triggers are rebound.
@@ -116,10 +116,10 @@ the Controls page (keys) and the Controller page (pad).
 | D-pad Right | Tap: cycle auto-targeting strength. Hold 1 s: targeting aid on/off (new) | **H** (tap / hold) |
 | LT / L2 | Extinguisher, hold 1 s | F, hold 1 s |
 | Y / Triangle | SOS, hold 1 s | P, hold 1 s |
-| L3 (left stick click) | Next wave | N |
+| L3 (left stick click) | Next wave (singleplayer; in multiplayer, the quick-message wheel) | N |
 | R3 (right stick click) | Radar range (the jet's radar) | V |
 | Start / Options | Pause menu | Esc |
-| Select / Share | Scoreboard (multiplayer); nothing until then | (open question) |
+| Select / Share | Scoreboard (multiplayer), held; nothing until then | Tab, held (`multiplayer.md`) |
 
 ### The sticks
 
@@ -368,7 +368,11 @@ controls are `launcher.md`'s Controls table, with the game's prompts and rules:
   change to the game state.
 - **Co-op later:** each player gets their own pad, their own rumble, and their own row on the
   Controller page.
-- **Select** is the multiplayer scoreboard when multiplayer comes (owner, 2026-12-09).
+- **Select** is the multiplayer scoreboard when multiplayer comes (owner, 2026-12-09), shown while
+  held (owner, 2026-12-12, `multiplayer.md`).
+- **L3 in multiplayer** opens the quick-message wheel instead of calling the next wave; multiplayer
+  never calls a wave early. Singleplayer keeps L3 = Next wave (owner, 2026-12-12,
+  `multiplayer.md`).
 
 ## Phases
 
@@ -425,4 +429,5 @@ Each phase is its own pull request and test build:
 
 1. **The Deck's prompts** (phase 2): the Xbox-style buttons in their colours, or the Deck's own
    look (white letters on dark grey)?
-2. **The scoreboard key** (with multiplayer): Tab? Held to show, or pressed to toggle?
+2. **The scoreboard key** (with multiplayer): Tab? Held to show, or pressed to toggle? **Answered**
+   (owner, 2026-12-12, `multiplayer.md`): Tab, held to show.

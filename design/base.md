@@ -86,7 +86,10 @@ or bought.
 ## For co-op later
 
 The runway, SOS and escort are in the world (`core/base.*`), driven by input commands. Today they
-follow the first player; with more, each will need its own runway state.
+follow the first player. Co-op (`multiplayer.md`, owner, 2026-12-12) keeps **one runway and one SOS
+for the team**: it closes after anyone's take-off from a landing, any player can call the SOS,
+everyone who lands while it's open gets an SOS landing, and the escort covers everyone. The battle
+doesn't pause at base there; you get 30 s.
 
 ## Open questions
 
