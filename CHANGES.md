@@ -8,6 +8,7 @@ changes the game adds a line under Unreleased.
 
 ## [0.1.0] - 2026-12-12
 
+- The first stable release of Wings of Freedom.
 - Bombs dropped from high up keep falling down the screen all the way to the ground, instead of stopping and drifting back up.
 - Falling bombs move smoothly instead of jittering and darting about as you fly, and the view holds still behind the death screen.
 - Tracers and Training's practice drones move smoothly too, and a drone's hit count stays over it.
