@@ -1,11 +1,11 @@
 # Multiplayer: co-op, versus and squadrons
 
-Issue #336. Written from the owner's 16 design rounds of 2026-12-12. It replaces the plan in
-`game.md` (Multiplayer: "v0.4 Co-op", friendly fire, direct IP or a hosted server, later one
-monitor per player), which now points here. Numbers are **(start)** values, set in `tuning.txt`
-and changed by playtest. Anything marked **(proposed)** is a suggestion for the owner to confirm
-with this spec. Anything still to decide is in Open questions; nothing there is built until it's
-answered.
+Issue #336. Written from the owner's design rounds of 2026-12-12: sixteen for the shape, then five
+for phase 1's open questions. It replaces the plan in `game.md` (Multiplayer: "v0.4 Co-op",
+friendly fire, direct IP or a hosted server, later one monitor per player), which now points
+here. Numbers are **(start)** values, set in `tuning.txt` and changed by playtest. Anything marked
+**(proposed)** is a suggestion for the owner to confirm with this spec. Anything still to decide is
+in Open questions; nothing there is built until it's answered.
 
 ## Purpose
 
@@ -31,12 +31,14 @@ squadron against squadron with AI pilots in the empty seats.
   - Split screen: same-PC players get a monitor each.
   - Steam (invites, a store page): only if the game is marketed later (`game.md`).
   - Moving a game to another host when the host leaves.
+  - Calling the next wave early (owner).
 - **Phases** (owner, 2026-12-12; each one or more pull requests with test builds):
   1. **The network base and Co-op Escalation:** direct IP, the LAN list, the lobby, names and
-     keys, multiplayer saves, the version check, password, kick and ban, the scoreboard.
+     keys, multiplayer saves, the version check, password, kick and ban, the IP lists, the
+     scoreboard.
   2. **Communication:** text chat, the quick-message wheel, mute, and voice chat.
   3. **The other modes:** Versus free-for-all, then Squadrons.
-  4. **The server program**, then same-PC play (Open questions 8).
+  4. **The server program**, then same-PC play (Open questions 7).
 - **Milestone:** v0.1 Fly and fight (owner). The phases ship in v0.1.x builds as they land.
 
 ## The modes
@@ -47,30 +49,45 @@ squadron against squadron with AI pilots in the empty seats.
 
 The singleplayer Escalation (`flight.md`, Waves; `base.md`), flown together against the AI.
 
-- **Nations:** any mix. Each player flies a plane of their own nation, and the host picks the
-  enemy's nation (Open questions 16 and 17).
+- **Nations:** any mix. The host picks the enemy's nation. A player may fly the enemy's nation
+  too: Bf 109s can fight Bf 109s.
+- **Your plane:** picked in the lobby from your multiplayer save. At a landing (in your 30 s) you
+  can switch to another plane you own.
 - **The battle never pauses** for a landing. (proposed) The Esc menu doesn't pause it either.
 - **Landing:** crossing the south edge lands you, as in singleplayer, with full service and the
   shop (`base.md`). The battle goes on, and after **30 s** at base (`mp.base_s`) you're put back in
   the air, taking off as `base.md` describes.
-- **One runway for the team:** it closes for **2 minutes** after **anyone's** take-off, with
-  `base.md`'s 30 s added for each bomber that reaches the base. While it's closed, nobody can
-  land. (Whether respawns and late joiners' take-offs close it too: Open questions 14.)
-- **SOS:** one per wave **for the whole team**. Any player can call it (hold P, 1 s) while the
-  runway is closed and the team's SOS is unused. It opens the runway, and the escort covers
-  everyone (`base.md`, The escort). Whose landing then counts as the SOS landing is Open
-  questions 15.
-- **Next wave:** when the next wave is offered (`flight.md`, Waves), it comes only when **every
-  player flying** has asked for it.
-  - Keyboard: **N**.
-  - Pad: L3 is the wheel in multiplayer, so the vote is in the pause menu. Singleplayer keeps
-    L3 = Next wave.
-  - (proposed) The offer on the message strip counts the votes: NEXT WAVE 2/3.
+- **One runway for the team:**
+  - It closes for **2 minutes** after anyone's take-off **from a landing**, with `base.md`'s 30 s
+    added for each bomber that reaches the base.
+  - Respawns and late joiners take off without closing it.
+  - While it's closed, nobody can land.
+- **SOS:** one per wave **for the whole team**.
+  - Any player can call it (hold P, 1 s) while the runway is closed and the team's SOS is unused.
+  - It opens the runway until the next take-off from a landing closes it. **Everyone who lands
+    meanwhile** gets an SOS landing: half the sortie's points banked, no shop.
+  - The escort covers everyone (`base.md`, The escort). Its four fighters are **shared among the
+    players' nations**. (proposed) As evenly as they go, the caller's nation first.
+  - (proposed) After the SOS, the escort stays 30 s past the take-off that closes the runway, then
+    heads home.
+- **Waves:**
+  - **More enemies for each player:** each player after the first adds **50%** to every wave's
+    fighters (`mp.wave_per_player`), and the 6-in-the-air limit grows by the same share. The
+    pilots' skill is as in singleplayer.
+  - **Where they come from:** measured from the **middle of the flying players**, at their average
+    height (today's 6,000 u away, within about 3,000 ft).
+  - **No calling the next wave early:** in multiplayer a wave comes only when the last is cleared.
+    N does nothing, and the pad's L3 is the quick-message wheel.
+- **Who the enemies go for:** the **biggest threat**, the player with the most kills this sortie.
+  With no kills yet, or a tie, it's a random pick among the tied players. Escort fighters: Open
+  questions 8.
 - **Shot down:** you **respawn after 10 s** (`mp.respawn_s`), taking off from base as after a
   landing. Meanwhile the view **follows a teammate's plane**, Left and Right to switch, with the
   countdown on screen. What you earned since your last landing is lost, as in singleplayer.
 - **Joining a game already flying:** you join when the current wave is cleared, and take off in
   the break before the next one.
+- **The mission intro** (#233): it plays for everyone as the game starts, and for a late joiner's
+  first take-off. Respawns and landings take off live.
 - **The game ends when every player is down at once** (all waiting to respawn), or when the host
   quits. A player can leave at any time, keeping what they've banked.
 - **Points:** each player's own. (proposed) They're banked at each landing into the player's
@@ -78,9 +95,9 @@ The singleplayer Escalation (`flight.md`, Waves; `base.md`), flown together agai
   to whoever shot the plane down, as now.
 - **Friendly fire:** a lobby setting, **on** by default. On, your rounds, bombs and blasts hit
   teammates, and teammates **collide**. Off, they pass through each other, as the escort does
-  today. The same setting covers both (owner). How it sits beside the game's own Mid-air
-  collisions option is Open questions 22.
-- **Teamkills:** a lobby setting: no penalty, or a penalty (Open questions 9).
+  today. The same setting covers both (owner).
+- **Teamkills:** a lobby setting: no penalty, or a penalty. The penalty takes **that plane's kill
+  value** off your unbanked sortie points.
 
 ### Versus free-for-all (phase 3)
 
@@ -90,7 +107,7 @@ Every player for themselves.
   - the **most kills in a set time**; or
   - the **first to a set number of kills**.
 - **Shot down:** you respawn after **10 s**.
-- **Taking off:** from a **random side** of the map at each take-off. (Landing: Open questions 19.)
+- **Taking off:** from a **random side** of the map at each take-off. (Landing: Open questions 5.)
 - **Planes:** the host's limits (below).
 
 ### Squadrons (phase 3)
@@ -115,20 +132,21 @@ planes each squadron has, and the teams.
 - **Sides:** each squadron has **a side** (an edge) of the map. You take off, respawn and land
   there.
 - **At your side:** landing gives full service, the shop, and a **change of plane**, for 30 s, as
-  at the Co-op base. (The runway at a side: Open questions 19.)
+  at the Co-op base. (The runway at a side: Open questions 5.)
 - **Winning:** the host picks, as in free-for-all: the most kills in a set time, or the first team
   to a set number of kills.
 - **Shot down:** you respawn after **10 s**.
 - **Joining late:** a player who joins during the game takes over an AI pilot's seat in their
   squadron, at that plane's next respawn.
 - **A player who drops out** is replaced by an AI pilot.
-- **Friendly fire and teamkills:** the same lobby settings as Co-op, for teammates.
+- **Friendly fire and teamkills:** the same lobby settings as Co-op, for teammates. A teamkill's
+  penalty takes a kill off the team's score.
 
 ### Planes in the versus modes
 
 - The host sets a **lowest and highest rank** of plane (Open questions 1).
 - The host can also **allow or deny single planes**.
-- Whether they come from your multiplayer save is Open questions 5.
+- Whether they come from your multiplayer save is Open questions 3.
 
 ## Players, names and saves
 
@@ -137,13 +155,18 @@ planes each squadron has, and the teams.
   - It's kept with your name in the game directory, as `multiplayer.txt` (proposed).
   - (proposed) It's a key pair: a host only ever gets the public half, and you prove you hold the
     secret half when you join. So no host can use what it holds to be you on another host.
-- **Telling players apart:** a host knows you by your **name, your IP address and your key**,
-  "for redundancy" (owner). What the IP decides is Open questions 2.
+- **Telling players apart:** a host knows you by your **name, your IP address and your key**
+  (owner). The IP identifies you, and it's what the host's IP list works by (The host's powers).
 - **Multiplayer saves live on the host** (the server program, or a player's PC when they host).
   - The host keeps one save for each player who has played there, in its game directory under
     `mp_saves/` (proposed).
   - Each save also records the name, the public key and the last IP.
   - So a player's multiplayer progress is per host: a new host means a new save.
+- **A lost key file** (a new PC, a reinstall):
+  - joining with the **same name from the same IP** as on record hands the save to the new key by
+    itself;
+  - otherwise **the host can hand it over**: they pick the old save in the player list and give it
+    to the player's new key.
 - **A new multiplayer save** starts like a new singleplayer slot: each nation's first fighter,
   its factory fits, no points.
 - **Format:** the slot format (`saves.md`), stamped with the version that wrote it.
@@ -153,7 +176,7 @@ planes each squadron has, and the teams.
     `mp_saves/`.
 - **Banking:** saved on the host at each landing, as singleplayer slots are.
 - **The host's own multiplayer save** is kept on their PC like anyone else's.
-- **Players on one PC** (phase 4) each need a name, a key and a save (Open questions 20).
+- **Players on one PC** (phase 4) each need a name, a key and a save (Open questions 6).
 
 ## Connecting
 
@@ -173,9 +196,13 @@ Then:
 - **Over the internet:** the game only explains. The host screen shows the host's address and the
   port to forward on their router. There's no automatic port opening (UPnP). LAN and VPN need
   nothing.
+- **The port:** (proposed) 47815 by default, changeable on the host screen.
 - **Versions:** a player whose version differs from the host's is **refused**. The message names
   both (THE HOST RUNS v0.1.2; YOU HAVE v0.1.1), and the player switches version with the launcher.
 - **Password:** optional, set by the host.
+- **Ping limit:** a lobby setting, **off** by default. Players above it can't join.
+- **Time-out:** a player whose connection is silent for **20 s** (`net.timeout_s`) drops out.
+  Meanwhile their plane gets no commands and flies straight on.
 
 ## The screens (proposed)
 
@@ -192,7 +219,7 @@ LOBBY ──► countdown ──► the game ──► the summary ──► LOB
 ```
 
 A mock-up of each, in the game's pixel style, goes to the owner before phase 1's menus are built
-(Open questions 23).
+(Open questions 9).
 
 ## The lobby
 
@@ -201,15 +228,27 @@ A mock-up of each, in the game's pixel style, goes to the owner before phase 1's
 - **The host's settings:**
   - the mode;
   - the enemy nation (Co-op);
-  - friendly fire, which covers collisions too;
+  - friendly fire, which covers teammate collisions too;
   - the teamkill penalty;
-  - the password;
+  - the enemy height rule and Mid-air collisions with enemies (below, Interactions);
+  - the password, the IP list's mode, and the ping limit;
   - the win rule and its time or kill count (the versus modes);
   - squadrons, planes per squadron and teams (Squadrons);
   - the lowest and highest plane rank, and planes allowed or denied (the versus modes).
-- **Each player** sees the list of players and picks their plane (Open questions 5).
+- **Each player** sees the list of players and picks their plane from their multiplayer save
+  (Co-op).
+- **Colours:** each player gets a colour of their own, in lobby order. It marks their edge arrow,
+  their name tag and their scoreboard row.
 
 ## In the game
+
+### Teammates
+
+- **Edge arrows:** a teammate off screen gets an edge arrow in their own colour, apart from the
+  enemies' and the escort's.
+- **Names:** a small name tag over each teammate's plane.
+- **Radar and targeting:** teammates show on the jet's radar, and the targeting gauge never locks
+  them, as with the escort.
 
 ### The scoreboard
 
@@ -235,7 +274,7 @@ In Squadrons, the team totals sit at the top.
 
 - **Opening it:** hold its key (**Q**, proposed; rebindable), or **L3** on the pad in
   multiplayer. Point, and let go to send. (Which stick points on the pad, and whether the plane
-  flies on meanwhile: Open questions 21.)
+  flies on meanwhile: Open questions 10.)
 - **9 slices** (owner):
 
   | Slice | Notes |
@@ -255,7 +294,7 @@ In Squadrons, the team totals sit at the top.
 ### Voice chat (phase 2)
 
 - **Sending:** the player's choice in Options, **push to talk** (the default; its key is Open
-  questions 10) or an **open mic** above a level they set.
+  questions 11) or an **open mic** above a level they set.
 - **Who hears:** **your team only** (in Co-op, everyone).
 - **Muting:** (proposed) each player can mute another for themselves. The host can mute a player
   for everyone.
@@ -269,15 +308,20 @@ In Squadrons, the team totals sit at the top.
 - **Password:** optional.
 - **Kick:** removes a player.
 - **Ban:** kicks a player and refuses them again on that host, by their key and IP (owner).
+- **The IP list** has two modes (owner):
+  - **Blacklist:** anyone can join except banned IPs. (proposed) The default.
+  - **Whitelist:** only allowed IPs can join. (proposed) The host adds them from the player list,
+    or types one.
 - **Mute:** silences a player's text and voice for everyone (phase 2).
 
 ## Leaving and dropping out
 
-- **A player leaves or drops out:** they keep what they've banked.
+- **A player leaves:** they keep what they've banked.
+- **A player drops out** (silent for 20 s):
+  - In Co-op and free-for-all, their **plane goes down as if the pilot were killed**. What they
+    hadn't banked is lost. They can join again as a late joiner.
   - In Squadrons, an AI pilot takes their seat.
-  - In Co-op and free-for-all, see Open questions 6.
 - **The host quits or drops out:** the game ends for everyone. What wasn't banked is lost.
-- **Time-outs:** see Open questions 8.
 
 ## The network (technical)
 
@@ -307,9 +351,8 @@ In Squadrons, the team totals sit at the top.
 - **Transport (proposed):** UDP through **ENet** (MIT licence, small, with reliable and unreliable
   channels).
   - It's pulled in by CMake like SDL3 and doctest.
-  - One port, with a default, changeable in the host screen (Open questions 8).
-  - The LAN list is a UDP broadcast on that port. Hosts answer with their name, mode, players and
-    version.
+  - The LAN list is a UDP broadcast on the game's port. Hosts answer with their name, mode,
+    players and version.
 - **Where the code lives (proposed):**
   - The message format is pure encoding and decoding, unit-tested: `src/core/net_msg.*`, no I/O.
   - Sockets, the session, the lobby and prediction: a new `src/net`.
@@ -318,9 +361,8 @@ In Squadrons, the team totals sit at the top.
   player (CLAUDE.md).
 - **Phase 1's code:**
   - `BaseState` (`core/base.hpp`) stays one for the team, since Co-op has one runway and one SOS.
-  - What follows one player becomes per-player: who the escort covers, `escort_waiting`, whose
-    landing is the SOS landing (Open questions 15), and who the enemies go for (Open questions
-    18).
+  - What follows one player becomes per-player: who the escort covers, `escort_waiting`, the SOS
+    landings, and who the enemies go for (the biggest threat).
   - About 70 places use body 0 as the player (`core/ai`, `base`, `waves`, `game/main.cpp`).
     Training's can stay, as Training stays singleplayer.
   - Phase 1 gets its own plan before any code.
@@ -328,35 +370,36 @@ In Squadrons, the team totals sit at the top.
 ## Interactions
 
 - **Singleplayer:** unchanged. Its saves are never read or written by multiplayer.
-  - Its pad L3 stays Next wave.
+  - Its N key and pad L3 stay Next wave.
   - The title's **Multiplayer** item lights up when phase 1 lands (`menus.md`).
 - **Settings** (`settings.txt`):
   - the voice mode and its level;
   - the new keys (scoreboard, chat, wheel, push to talk), on the Controls page and, for the pad,
     the Controller page.
   - The name and key live in `multiplayer.txt` (above), changed from Options.
-- **The world's options:** today the aim height rule, the enemy height rule and Mid-air
-  collisions come from each player's `settings.txt` into `Rules`. Whose apply in a multiplayer
-  game is Open questions 22.
-- **Tuning:** `mp.base_s`, `mp.respawn_s`, `mp.countdown_s`, `net.snapshot_hz` and the
-  time-outs. Adding them bumps `kTuningFormat`. (proposed) The host's tuning is the game's: the
-  host sends its numbers in the lobby, so everyone flies by the same rules.
+- **The world's options** (owner), which today come from each player's `settings.txt` into
+  `Rules`:
+  - **the aim height rule** stays each player's own, for their own rounds;
+  - **the enemy height rule** and **Mid-air collisions** (with enemies) become lobby settings.
+    Friendly fire covers teammates.
+- **Tuning:** `mp.base_s`, `mp.respawn_s`, `mp.countdown_s`, `mp.wave_per_player`,
+  `net.snapshot_hz` and `net.timeout_s`. Adding them bumps `kTuningFormat`. (proposed) The host's
+  tuning is the game's: the host sends its numbers in the lobby, so everyone flies by the same
+  rules.
 - **The base, SOS and escort** (`base.md`): one runway and one SOS for the team in Co-op.
-- **Waves** (`flight.md`, Waves): their growth with more players is Open questions 3. Where they
-  appear (today 6,000 u from you, near your height) is Open questions 11.
-- **The mission intro** (#233): it plays at a run's start in singleplayer. In multiplayer, see
-  Open questions 12.
-- **Controllers** (`controller.md`): each same-PC player has their own pad, rumble and row on the
-  Controller page.
+- **Waves** (`flight.md`, Waves): more per player, from the players' middle, never called early.
+- **The mission intro** (#233): at the game's start, and for a late joiner's first take-off.
+- **Controllers** (`controller.md`): in multiplayer, L3 is the wheel and Select the scoreboard.
+  Each same-PC player has their own pad, rumble and row on the Controller page.
 
 ## Edge cases
 
-- **Wrong password, full game, banned, or another version:** refused, with the reason.
-- **Two players with the same name:** (proposed) the second is refused, unless their key matches
-  a save there.
-- **A lost key file:** see Open questions 2.
+- **Wrong password, full game, banned, not on the whitelist, ping over the limit, or another
+  version:** refused, with the reason.
+- **Two players with the same name:** (proposed) the second is refused, unless their key, or the
+  name and IP, match a save there.
 - **Lag:** a laggy player's own plane still answers at once (prediction). Only their view of
-  others is late. A player silent past the time-out drops out.
+  others is late.
 - **Players on Windows and Linux together:** supported, and tested (Acceptance).
 - **The host on a VPN or LAN:** works with no port forwarding.
 
@@ -365,10 +408,11 @@ In Squadrons, the team totals sit at the top.
 - **Phase 1:**
   - Two to eight players on Windows and Linux, on one LAN and over the VPN, finish a Co-op
     Escalation game together.
-  - The runway, the team SOS, the next-wave vote, 30 s at base, the 10 s respawn and the end when
-    all are down work as above.
-  - Saves bank on the host.
-  - A wrong version, a wrong password, a full game and a ban are refused with their messages.
+  - The team runway, the team SOS and its landings, 30 s at base, the 10 s respawn, waves that
+    grow with players, the biggest-threat targeting and the end when all are down work as above.
+  - Saves bank on the host, and a lost key gets its save back by name and IP.
+  - A wrong version, a wrong password, a full game, a ban, the whitelist and the ping limit refuse
+    with their messages; a player silent for 20 s drops out.
 - **Phase 2:** chat, the wheel and voice reach the right people, and mute works.
 - **Phase 3:** free-for-all and Squadrons games end by their rules; AI seats hand over both ways.
 - **Phase 4:** the server program runs a game with no player hosting; same-PC players each fly on
@@ -377,68 +421,33 @@ In Squadrons, the team totals sit at the top.
   - messages encode and decode exactly, and bad or short packets are refused;
   - a host and a client stepping the same commands agree;
   - prediction replays to the host's state;
-  - the team runway and SOS, the vote and respawns;
-  - saves found by the identity rule (Open questions 2);
-  - the version check;
+  - the team runway and SOS, waves by player count, targeting by threat, and respawns;
+  - saves found by key, or by name and IP;
+  - the IP list's two modes, and the version check;
   - the win rules;
   - seats handing over.
 
 ## Open questions
 
-Questions 1 to 4 were asked in round 4, which went unanswered.
+Phase 1's were answered on 2026-12-12 (owner). Left:
 
 1. **Rank** for planes in the versus modes: the plane's step in its nation's line, its year, or a
-   rank the player earns?
-2. **What the IP does** in telling players apart: a new IP needs the host's approval; any two of
-   name, key and IP are enough; all three must match; or it's only recorded? This also settles a
-   lost key file.
-3. **Co-op waves and the number of players:** more enemies per player, more and tougher, a
-   difficulty the host sets, or unchanged? Needed for phase 1.
-4. **Do the versus modes pay** points into the multiplayer save (for kills, plus a win bonus?), or
-   are they just for fun?
-5. **Choosing your plane:**
-   - In Co-op: in the lobby, from your multiplayer save? Can you change it at base, as Squadrons
-     can?
-   - In the versus modes: from your multiplayer save, or any plane within the host's limits?
-6. **A dropped player's plane** in Co-op and free-for-all: removed, or flown on by an AI pilot?
-7. **How teammates look:** edge arrows (and their colour), a name over each plane?
-8. **Numbers and order:**
-   - the default port;
-   - the time-out before a silent player drops;
-   - a ping limit;
-   - whether same-PC play comes after the server program or before.
-9. **The teamkill penalty:** what it costs (a teamkill takes that plane's kill value off your
-   sortie? Squadrons: a kill off your team?).
-10. **The push-to-talk key** and pad button.
-11. **Where waves appear** with several players: today 6,000 u from you and near your height.
-    From which player, or from the team's middle?
-12. **The mission intro** (#233) in multiplayer: at the game's start for everyone, and at each
-    respawn?
-13. **Calling a wave early:** does a called wave (N) let a waiting joiner in, as a cleared one
-    does?
-14. **The runway with many players:** with eight players, each take-off closes it for 2 minutes,
-    so it may be closed most of the time. Do respawn and late-join take-offs close it too? Watch
-    it in playtest; the team's SOS opens it.
-15. **The SOS landing in Co-op:** in singleplayer the SOS keeps the runway open until you land,
-    and that landing banks half and has no shop.
-    - Whose landing is the SOS landing: the caller's, the first to land, or everyone's until it
-      closes?
-    - Does the runway close after the first landing?
-    - The escort stays 30 s past take-off after an SOS landing: whose take-off?
-16. **The escort's planes in mixed-nation Co-op:** `base.md` takes them from your nation's line.
-    Whose nation?
-17. **A player of the enemy's nation:** can a German player join a Co-op game whose enemy is
-    Germany?
-18. **Who the enemies go for:** today they hunt body 0 (`core/ai`); with several players, the
-    nearest player (as they choose between you and an escort, `base.md`)?
-19. **Landing in the versus modes:** is there anywhere to land in free-for-all? Does a Squadrons
-    side have a runway that closes, and an SOS?
-20. **Players on one PC:** each needs their own name, key and multiplayer save, but a game
-    directory has one `multiplayer.txt`. How are they set up?
-21. **The wheel on the pad:** L3 is the left stick's click, and the left stick flies the plane
+   rank the player earns? (phase 3)
+2. **Do the versus modes pay** points into the multiplayer save (for kills, plus a win bonus?), or
+   are they just for fun? (phase 3)
+3. **Planes in the versus modes:** from your multiplayer save, or any plane within the host's
+   limits? (phase 3)
+4. **A dropped player in free-for-all** reconnects: as a new arrival, or their kills kept?
+   (phase 3)
+5. **Landing in the versus modes:** is there anywhere to land in free-for-all? Does a Squadrons
+   side have a runway that closes, and an SOS? (phase 3)
+6. **Players on one PC:** each needs their own name, key and multiplayer save, but a game
+   directory has one `multiplayer.txt`. How are they set up? (phase 4)
+7. **Same PC's place:** after the server program, or before? (phase 4)
+8. **Escort fighters and the biggest threat:** do the enemies count the escort when they pick whom
+   to go for, and how? (phase 1)
+9. **The screens:** the flow above, and the look of each, from a mock-up. (phase 1)
+10. **The wheel on the pad:** L3 is the left stick's click, and the left stick flies the plane
     (the right stick is the throttle). Which stick points while the wheel is open? Does the plane
-    fly on, or hold its controls? Is L3 held, or tapped to open?
-22. **The world's options:** the aim height rule, the enemy height rule and Mid-air collisions come
-    from each player's `settings.txt`. In multiplayer, the host's, lobby settings, or per player?
-    And how does Mid-air collisions sit beside friendly fire, which covers teammate collisions?
-23. **The screens:** the flow above, and the look of each, from a mock-up.
+    fly on, or hold its controls? Is L3 held, or tapped to open? (phase 2)
+11. **The push-to-talk key** and pad button. (phase 2)

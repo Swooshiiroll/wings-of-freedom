@@ -370,9 +370,9 @@ controls are `launcher.md`'s Controls table, with the game's prompts and rules:
   Controller page.
 - **Select** is the multiplayer scoreboard when multiplayer comes (owner, 2026-12-09), shown while
   held (owner, 2026-12-12, `multiplayer.md`).
-- **L3 in multiplayer** opens the quick-message wheel instead of calling the next wave; the vote for
-  the next wave moves to the pause menu there. Singleplayer keeps L3 = Next wave (owner,
-  2026-12-12, `multiplayer.md`).
+- **L3 in multiplayer** opens the quick-message wheel instead of calling the next wave; multiplayer
+  never calls a wave early. Singleplayer keeps L3 = Next wave (owner, 2026-12-12,
+  `multiplayer.md`).
 
 ## Phases
 
