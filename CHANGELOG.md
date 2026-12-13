@@ -53,6 +53,13 @@ them under its version (see CLAUDE.md, "Releasing").
     host will, eases in a correction, and shows the others 6 ticks behind, between snapshots.
   - **Simulation:** `fly_body()` is one plane's tick out of `step()` (singleplayer unchanged:
     the trace hashes match), and rounds and bombs carry the tick they were fired.
+- **Multiplayer 5, the game follows your seat** (#338): singleplayer looks and plays as before (its
+  shots are byte for byte the same).
+  - **Your seat:** the camera, the dashboard, the radar, the targeting aid, the message strip and
+    the effects follow the seat you fly, not the first plane.
+  - **Teammates:** a name tag over each in their colour, and edge arrows in it (`arrow_sides`,
+    `core/radar.*`). Multiplayer never pauses.
+  - **`--seats N --seat S`** (with `--shot`): a game of seats on this PC, to see it.
 
 ## [0.1.0] - 2026-12-12
 

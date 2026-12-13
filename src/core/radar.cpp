@@ -70,3 +70,24 @@ RadarPicture radar_picture(const World& w, std::size_t me, int locked, float mil
 }
 
 } // namespace wof
+
+namespace wof {
+
+std::vector<int> arrow_sides(const World& w, std::size_t you) {
+    std::vector<int> side(w.bodies.size(), kEnemyArrows);
+    for (const Pilot& p : w.pilots) {
+        if (p.friendly && static_cast<std::size_t>(p.body) < side.size()) {
+            side[static_cast<std::size_t>(p.body)] = p.leaving ? kNoArrow : kEscortArrows;
+        }
+    }
+    for (std::size_t s = 0; s < w.seats.size() && s < side.size(); ++s) {
+        side[s] =
+            w.seats[s].state == SeatState::Empty ? kNoArrow : kPlayerArrows + static_cast<int>(s);
+    }
+    if (you < side.size()) {
+        side[you] = kNoArrow;
+    }
+    return side;
+}
+
+} // namespace wof

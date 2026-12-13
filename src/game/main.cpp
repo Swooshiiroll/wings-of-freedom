@@ -52,6 +52,10 @@
 //     --targets       developer tool: start with the practice targets
 //     --auto-target M developer tool: auto-targeting off, slight or hard (else settings.txt)
 //     --wave N        developer tool: the first wave is wave N
+//     --seats N       developer tool, with --shot: a multiplayer game of N seats (2-8) on this PC,
+//                     all flying your plane in formation, the others hands-off
+//                     (design/multiplayer.md)
+//     --seat S        with --seats: the seat you fly and the view follows (0 the leader)
 //     --fire, --bomb  developer tool: with --shot, hold the guns or the bomb release throughout
 //     --hold NAME=S   developer tool: with --shot, the message strip as a held button shows it,
 //                     its bar S full (0..1)
@@ -125,6 +129,7 @@
 #include "core/map.hpp"
 #include "core/menu.hpp"
 #include "core/menu_nav.hpp"
+#include "core/mp_screens.hpp"
 #include "core/pad_icons.hpp"
 #include "core/progress.hpp"
 #include "core/radar.hpp"
@@ -199,6 +204,8 @@ struct Options {
     MenuPage menu = MenuPage::Closed;  // --menu: start with a menu page open (for screenshots)
     bool targets = false;              // practice targets (off since the enemies came)
     int wave = 1;                      // --wave N: the first wave's number
+    int seats = 0;                     // --seats N: a multiplayer game of N seats (a shot)
+    int seat = 0;                      // --seat S: yours in it
     float runway_s = 0.0f;             // --runway S: start with it closed
     bool sos = false;                  // --sos: call it at the start
     bool hold_fire = false;            // --shot: hold the guns
@@ -508,6 +515,20 @@ int parse_options(int argc, char** argv, Options& out) {
                 return 2;
             }
             out.wave = static_cast<int>(n);
+        } else if (std::strcmp(argv[i], "--seats") == 0 && has_value) {
+            float n = 0.0f;
+            if (!parse_number(argv[++i], n) || n < 2.0f || n > static_cast<float>(kMaxSeats)) {
+                std::fprintf(stderr, "--seats takes a number of seats, 2-8\n");
+                return 2;
+            }
+            out.seats = static_cast<int>(n);
+        } else if (std::strcmp(argv[i], "--seat") == 0 && has_value) {
+            float n = 0.0f;
+            if (!parse_number(argv[++i], n) || n < 0.0f || n >= static_cast<float>(kMaxSeats)) {
+                std::fprintf(stderr, "--seat takes a seat, 0-7\n");
+                return 2;
+            }
+            out.seat = static_cast<int>(n);
         } else if (std::strcmp(argv[i], "--hold") == 0 && has_value) {
             const std::string value = argv[++i];
             const std::size_t eq = value.find('=');
@@ -615,6 +636,15 @@ int parse_options(int argc, char** argv, Options& out) {
     if (out.show_mp && out.shot == nullptr) {
         // The multiplayer screens are mock-ups from samples, only for a shot (#338).
         std::fprintf(stderr, "--menu %s needs --shot\n", mp_screen_name(out.mp_screen));
+        return 2;
+    }
+    // A game of seats on one PC is for a shot until multiplayer is wired in (#338).
+    if (out.seats > 0 && (out.shot == nullptr || out.training)) {
+        std::fprintf(stderr, "--seats needs --shot (and no --training)\n");
+        return 2;
+    }
+    if (out.seat > 0 && out.seat >= out.seats) {
+        std::fprintf(stderr, "--seat needs --seats with more seats than that\n");
         return 2;
     }
     return 0;
@@ -1228,20 +1258,26 @@ void draw_text_centred(SDL_Renderer* r, int view_w, float y, const std::vector<s
     return {std::round(at.x - sw * 0.5f), std::round(at.y - sh * 0.5f), sw, sh};
 }
 
-// Arrows at the view's edge toward the enemies off screen: one per direction, with a mark for
-// higher, level (within about 1,000 ft) or lower than you (design/flight.md, Enemies). `view_h` is
-// the world's rows, above the dashboard. `friends` marks your escort in `enemies` (1 with you, 2
-// heading home); `escort` draws their green arrows, else the enemy's red ones.
+SDL_Color sdl_colour(Colour c) {
+    return {static_cast<Uint8>((c >> 16u) & 0xffu), static_cast<Uint8>((c >> 8u) & 0xffu),
+            static_cast<Uint8>(c & 0xffu), static_cast<Uint8>((c >> 24u) & 0xffu)};
+}
+
+// Arrows at the view's edge toward the planes of one side (`want`, arrow_sides) off screen: one per
+// direction, with a mark for higher, level (within about 1,000 ft) or lower than you
+// (design/flight.md, Enemies; design/multiplayer.md, Teammates). `drawn` is every plane as drawn
+// this frame, by body; `view_h` is the world's rows, above the dashboard; `locked` the body the
+// targeting gauge holds, whose arrow is white.
 void draw_edge_arrows(SDL_Renderer* r, const ViewXf& xf, const Body& plane,
-                      const std::vector<Body>& enemies, const std::vector<char>& friends,
-                      bool escort, int view_w, int view_h, int locked) {
+                      const std::vector<Body>& drawn, const std::vector<int>& side, int want,
+                      SDL_Color colour, SDL_Color mark, int view_w, int view_h, int locked) {
     std::vector<Sighting> seen;
     std::vector<EdgeArrow> arrows;
     const float cx = static_cast<float>(view_w) * 0.5f;
     const float cy = static_cast<float>(view_h) * 0.5f;
-    for (std::size_t i = 0; i < enemies.size(); ++i) {
-        const Body& b = enemies[i];
-        if (!in_the_fight(b) || friends[i] != (escort ? 1 : 0)) {
+    for (std::size_t i = 0; i < drawn.size() && i < side.size(); ++i) {
+        const Body& b = drawn[i];
+        if (!in_the_fight(b) || side[i] != want) {
             continue; // shot down: no arrow while it falls
         }
         const SDL_FPoint at = on_view(xf, b.x, b.y, b.z);
@@ -1254,13 +1290,15 @@ void draw_edge_arrows(SDL_Renderer* r, const ViewXf& xf, const Body& plane,
             continue;
         }
         seen.push_back({std::atan2(at.y - cy, at.x - cx), std::hypot(b.x - plane.x, b.y - plane.y),
-                        b.z - plane.z, bomber, static_cast<int>(i) + 1 == locked});
+                        b.z - plane.z, bomber, static_cast<int>(i) == locked});
         arrows.push_back(a);
     }
-    const SDL_FColor red =
-        escort ? SDL_FColor{0.43f, 0.86f, 0.35f, 1.0f} : SDL_FColor{1.0f, 0.38f, 0.25f, 1.0f};
-    const SDL_FColor mark_colour =
-        escort ? SDL_FColor{0.80f, 1.0f, 0.75f, 1.0f} : SDL_FColor{1.0f, 0.8f, 0.7f, 1.0f};
+    const auto f = [](SDL_Color c) {
+        return SDL_FColor{static_cast<float>(c.r) / 255.0f, static_cast<float>(c.g) / 255.0f,
+                          static_cast<float>(c.b) / 255.0f, 1.0f};
+    };
+    const SDL_FColor red = f(colour);
+    const SDL_FColor mark_colour = f(mark);
     const auto triangle = [r](SDL_FPoint a, SDL_FPoint b, SDL_FPoint c, SDL_FColor colour) {
         const std::array<SDL_Vertex, 3> v{
             {{a, colour, {0.0f, 0.0f}}, {b, colour, {0.0f, 0.0f}}, {c, colour, {0.0f, 0.0f}}}};
@@ -1288,8 +1326,7 @@ void draw_edge_arrows(SDL_Renderer* r, const ViewXf& xf, const Body& plane,
         } else if (g.mark == HeightMark::Lower) {
             triangle({x, y + 4.0f}, {x - 4.0f, y - 3.0f}, {x + 4.0f, y - 3.0f}, mark_colour);
         } else {
-            SDL_SetRenderDrawColor(r, escort ? 204 : 255, escort ? 255 : 204, escort ? 191 : 178,
-                                   255);
+            SDL_SetRenderDrawColor(r, mark.r, mark.g, mark.b, 255);
             const SDL_FRect upper{x - 4.0f, y - 3.0f, 8.0f, 2.0f};
             const SDL_FRect lower{x - 4.0f, y + 1.0f, 8.0f, 2.0f};
             SDL_RenderFillRect(r, &upper);
@@ -1320,13 +1357,13 @@ void draw_target_bracket(SDL_Renderer* r, const ViewXf& xf, const Body& b, bool 
 
 // F1: each enemy's style and what it's doing, above its plane.
 void draw_pilot_labels(SDL_Renderer* r, const ViewXf& xf, const World& world,
-                       const std::vector<Body>& enemies) {
+                       const std::vector<Body>& drawn) {
     for (const Pilot& p : world.pilots) {
-        const auto i = static_cast<std::size_t>(p.body) - 1;
-        if (i >= enemies.size() || enemies[i].outcome != Outcome::Flying) {
+        const auto i = static_cast<std::size_t>(p.body);
+        if (i >= drawn.size() || drawn[i].outcome != Outcome::Flying) {
             continue;
         }
-        const Body& b = enemies[i];
+        const Body& b = drawn[i];
         const SDL_FPoint at = on_view(xf, b.x, b.y, b.z);
         const char* who = p.duty == Duty::Bomb     ? "bomber"
                           : p.duty == Duty::Escort ? "escort"
@@ -1336,6 +1373,40 @@ void draw_pilot_labels(SDL_Renderer* r, const ViewXf& xf, const World& world,
         const std::string text = format("%s: %s", who, phase_name(p.doing));
         draw_text_block(r, std::round(at.x - static_cast<float>(text.size()) * kGlyph * 0.5f),
                         std::round(at.y - 34.0f), {text}, SDL_Color{255, 190, 160, 255});
+    }
+}
+
+// A teammate's colour, and the lighter one for their arrow's height mark.
+SDL_Color teammate_colour(std::size_t seat) {
+    return sdl_colour(player_colour(static_cast<int>(seat)));
+}
+SDL_Color teammate_mark(std::size_t seat) {
+    const SDL_Color c = teammate_colour(seat);
+    const auto lift = [](Uint8 v) { return static_cast<Uint8>(v + (255 - v) * 3 / 5); };
+    return {lift(c.r), lift(c.g), lift(c.b), 255};
+}
+
+// Multiplayer: a small name tag over each teammate's plane, in their colour
+// (design/multiplayer.md, Teammates). `names` by seat.
+void draw_name_tags(SDL_Renderer* r, const ViewXf& xf, const World& world,
+                    const std::vector<Body>& drawn, std::size_t you,
+                    const std::vector<std::string>& names) {
+    for (std::size_t s = 0; s < world.seats.size() && s < drawn.size(); ++s) {
+        const Body& b = drawn[s];
+        if (s == you || world.seats[s].state != SeatState::Flying || !in_the_fight(b)) {
+            continue;
+        }
+        const std::string& name = s < names.size() ? names[s] : std::string();
+        if (name.empty()) {
+            continue;
+        }
+        const SDL_FPoint at = on_view(xf, b.x, b.y, b.z);
+        const float lift = std::max(14.0f, 22.0f * plane_type(b.type).size * xf.scale_at(b.z));
+        const float w = game::ui::width_of(name);
+        const SDL_FRect back{std::round(at.x - w * 0.5f) - 2.0f, std::round(at.y - lift) - 2.0f,
+                             w + 4.0f, 11.0f};
+        game::ui::fill(r, back, SDL_Color{0, 0, 0, 130});
+        game::ui::text(r, back.x + 2.0f, back.y + 2.0f, name, teammate_colour(s));
     }
 }
 
@@ -1503,11 +1574,11 @@ Nation bomber_nation(const World& world, int owner) {
 
 // Everything above the ground, in order: craters and crash sites, ground targets, shadows, dust and
 // blasts, bombs, tracers, then the drones and planes from the lowest (the farthest) up. Everything
-// is sized by its depth (core/view_xf.hpp). `plane` is the player's and `enemies` the others
-// (bodies 1 on), as drawn this frame; the bombs, tracers and drones are drawn `alpha` of the way
-// from the last tick to this one, as they are.
+// is sized by its depth (core/view_xf.hpp). `plane` is yours (body `you`) and `drawn` every plane
+// by body, as drawn this frame; the bombs, tracers and drones are drawn `alpha` of the way from the
+// last tick to this one, as they are.
 void draw_scene(SDL_Renderer* r, const ViewXf& xf, const World& world, const Body& plane,
-                const std::vector<Body>& enemies, game::PlaneSprites& sprites,
+                const std::vector<Body>& drawn, std::size_t you, game::PlaneSprites& sprites,
                 game::BombSprites& bomb_sprites, const game::Effects& effects, const Tuning& tuning,
                 bool marker, float alpha) {
     effects.draw_ground(r, xf, tuning.look.wreck_fx);
@@ -1543,12 +1614,16 @@ void draw_scene(SDL_Renderer* r, const ViewXf& xf, const World& world, const Bod
         fliers.push_back(Flier{d, true, t.since_hit_s < 0.12f});
     }
     // Yours, unless it has crashed into the ground: then it's the wreck there.
-    if (!crashed_on_ground(world.bodies.front())) {
+    if (!crashed_on_ground(world.bodies[you])) {
         fliers.push_back(Flier{plane, false, false});
     }
-    for (const Body& b : enemies) {
+    for (std::size_t i = 0; i < drawn.size(); ++i) {
+        if (i == you) {
+            continue;
+        }
+        const Body& b = drawn[i];
         // A hit this tick: the plane flashes.
-        const auto index = static_cast<int>(&b - enemies.data()) + 1;
+        const auto index = static_cast<int>(i);
         const bool hit = std::any_of(world.events.begin(), world.events.end(), [&](const Event& e) {
             return e.kind == EventKind::RoundHitPlane && e.who == index;
         });
@@ -1797,10 +1872,10 @@ ClockTime local_time() {
 
 // The dashboard's readings for the player's plane (`plane` is it as drawn, between `before` and
 // now). The lamps and message the game adds itself.
-PanelState panel_state(const World& w, const Body& before, const Body& plane, const Rules& rules,
-                       Nation nation) {
+PanelState panel_state(const World& w, std::size_t you, const Body& before, const Body& plane,
+                       const Rules& rules, Nation nation) {
     PanelState s;
-    const Body& now = w.bodies.front();
+    const Body& now = w.bodies[you];
     const PlaneRules& pr = plane_of(rules, now);
     s.nation = nation;
     s.speed_mph = mph_of(plane.speed_u_s, rules.scale);
@@ -2061,6 +2136,14 @@ int main(int argc, char** argv) {
         // options say). The world itself takes any number of planes.
         World world;
         std::vector<Body> previous;
+        // The seat (and body) you fly and the view follows: 0, but for a multiplayer guest or a
+        // --seat shot (design/multiplayer.md).
+        std::size_t you = 0;
+        // Each seat's name over its plane (multiplayer), by seat.
+        std::vector<std::string> seat_names;
+        // Whether the battle can pause now: never in multiplayer (design/multiplayer.md), else not
+        // on the death and end screens.
+        const auto pausable = [&]() { return !seated(world) && can_pause(world.bodies[you]); };
         Camera camera;
         game::Effects effects;
         // The game directory (design/saves.md): the save slots and settings.txt, shared by every
@@ -2369,7 +2452,33 @@ int main(int argc, char** argv) {
             }
             world = World{};
             world.rng = Rng(splitmix64(seed + runs++)); // where hits land, different each run
-            world.bodies.push_back(b);
+            seat_names.clear();
+            if (opts.seats > 0) {
+                // A multiplayer game on this PC, for a shot (--seats): every seat in your plane, in
+                // formation, the others flying hands-off; yours set up as the options say.
+                tuning.rules.fits.assign(static_cast<std::size_t>(opts.seats),
+                                         Fit{player_type, player_fits});
+                tuning.rules.rederive();
+                start_seats(world, tuning.rules, opts.seats, (1u << opts.seats) - 1u);
+                you = static_cast<std::size_t>(opts.seat);
+                for (int s = 0; s < opts.seats; ++s) {
+                    world.bodies[static_cast<std::size_t>(s)].look = b.look;
+                    seat_names.push_back(format("PILOT %d", s + 1));
+                }
+                Body& mine = world.bodies[you];
+                const Body spot = mine;
+                mine = b;
+                mine.x = spot.x;
+                mine.y = spot.y;
+                mine.heading_deg = spot.heading_deg;
+                mine.fit = spot.fit;
+                if (!opts.has_height) {
+                    mine.z = spot.z;
+                }
+            } else {
+                you = 0;
+                world.bodies.push_back(b);
+            }
             banner_s = 0.0f;
             lock = TargetLock{};
             steering = AssistState{};
@@ -2399,8 +2508,8 @@ int main(int argc, char** argv) {
                 }
             }
             previous = world.bodies;
-            camera.snap_to(world.bodies[0], tuning.camera, static_cast<float>(world_height()),
-                           ground_size(world.bodies[0].z));
+            camera.snap_to(world.bodies[you], tuning.camera, static_cast<float>(world_height()),
+                           ground_size(world.bodies[you].z));
             effects.clear();
             own_blast_s = 0.0f;
         };
@@ -2722,8 +2831,8 @@ int main(int argc, char** argv) {
         };
         // Down at base: bank the sortie and show the panel.
         const auto arrive = [&]() {
-            const bool sos = wof::land(world);
-            const Body& me = world.bodies[0];
+            const bool sos = wof::land(world, static_cast<int>(you));
+            const Body& me = world.bodies[you];
             at_base = true;
             const Payout got = payout(score, me, plane_of(tuning.rules, me).damage,
                                       tuning.rules.score, sos && !training);
@@ -2762,8 +2871,8 @@ int main(int argc, char** argv) {
             radar_range = kRadarStart;
             at_base = false;
             previous = world.bodies;
-            camera.snap_to(world.bodies[0], tuning.camera, static_cast<float>(world_height()),
-                           ground_size(world.bodies[0].z));
+            camera.snap_to(world.bodies[you], tuning.camera, static_cast<float>(world_height()),
+                           ground_size(world.bodies[you].z));
             effects.clear();
             lock = TargetLock{};
             steering = AssistState{};
@@ -3284,7 +3393,7 @@ int main(int argc, char** argv) {
             if (training) {
                 return; // nothing earned or lost
             }
-            const Body& me = world.bodies[0];
+            const Body& me = world.bodies[you];
             const Payout lost =
                 payout(score, me, plane_of(tuning.rules, me).damage, tuning.rules.score);
             add_sortie(tally, score, lost);
@@ -3373,9 +3482,9 @@ int main(int argc, char** argv) {
 
         world.base.closed_s = opts.runway_s;
         if (opts.wrecks_s >= 0.0f) {
-            place_wrecks(effects, world.bodies[0],
+            place_wrecks(effects, world.bodies[you],
                          opts.has_wreck_plane ? opts.wreck_plane
-                                              : static_cast<PlaneId>(world.bodies[0].type),
+                                              : static_cast<PlaneId>(world.bodies[you].type),
                          opts.ticks, opts.wrecks_s, tuning.look);
         }
         if (opts.sos) {
@@ -3391,14 +3500,14 @@ int main(int argc, char** argv) {
             }
         }
         if (opts.menu == MenuPage::Base) {
-            world.bodies[0].outcome = Outcome::ReturnedHome;
+            world.bodies[you].outcome = Outcome::ReturnedHome;
             arrive();
             menu.page = opts.menu;
             if (opts.show_fitting) {
                 open_fit(FitFrom::Base);
             }
         } else if (opts.menu == MenuPage::End) {
-            world.bodies[0].outcome = Outcome::ShotDown; // a run that's just ended
+            world.bodies[you].outcome = Outcome::ShotDown; // a run that's just ended
             end_run();
         }
 
@@ -3421,7 +3530,7 @@ int main(int argc, char** argv) {
                 break;
             case Action::RadarRange:
                 // Only the jet has a radar.
-                if (plane_type(world.bodies[0].type).panel == PanelKind::Jet) {
+                if (plane_type(world.bodies[you].type).panel == PanelKind::Jet) {
                     radar_range = (radar_range + 1) % static_cast<int>(kRadarMiles.size());
                     banner = format(
                         "RADAR: %d MILES",
@@ -3452,7 +3561,7 @@ int main(int argc, char** argv) {
         while (running) {
             // Training inside a save offers only its own planes (#310), whichever menu is open.
             menu.own = inside_save ? &progress : nullptr;
-            const bool run_over = world.bodies[0].outcome != Outcome::Flying;
+            const bool run_over = world.bodies[you].outcome != Outcome::Flying;
             const bool paused = menu.page != MenuPage::Closed;
             const auto busy = [&]() {
                 return at_front || in_hangar || fitting || menu.page != MenuPage::Closed;
@@ -3513,8 +3622,7 @@ int main(int argc, char** argv) {
                 } else if (e.type == SDL_EVENT_WINDOW_FOCUS_LOST) {
                     // Pause when the player looks away, unless there's nothing to pause: the death
                     // and end screens (#234).
-                    if (!in_menu && !tool_mode && !in_hangar && !at_front &&
-                        can_pause(world.bodies.front())) {
+                    if (!in_menu && !tool_mode && !in_hangar && !at_front && pausable()) {
                         open_menu(menu);
                     }
                 } else if (in_menu && e.type == SDL_EVENT_MOUSE_MOTION) {
@@ -3548,7 +3656,7 @@ int main(int argc, char** argv) {
                     } else if (e.key.key == SDLK_ESCAPE) {
                         // Nothing to pause on the death screen: Esc does nothing there. (Once the
                         // run has ended, the end menu is open and takes the keys.)
-                        if (can_pause(world.bodies.front())) {
+                        if (pausable()) {
                             open_menu(menu);
                         }
                     } else if (training && e.key.key == SDLK_F4) {
@@ -3558,29 +3666,30 @@ int main(int argc, char** argv) {
                         constexpr std::array<HitFrom, 4> kSides = {HitFrom::Ahead, HitFrom::Behind,
                                                                    HitFrom::Left, HitFrom::Right};
                         const HitFrom from = kSides[world.rng.next_below(4)];
-                        debug_hits(world, 0, from, tuning.rules.weapon.calibres[0].damage, 5,
+                        debug_hits(world, you, from, tuning.rules.weapon.calibres[0].damage, 5,
                                    tuning.rules);
                         effects.add(world.events, tuning.rules.weapon.blast_radius_u,
                                     static_cast<int>(std::lround(tuning.look.crater_max)));
                     } else if (training && !run_over && e.key.key == SDLK_F6) {
                         // Developer tool: a flak-sized hit (design/flight.md, Flak guns).
-                        debug_hits(world, 0, HitFrom::Burst, 12.0f, 1, tuning.rules);
+                        debug_hits(world, you, HitFrom::Burst, 12.0f, 1, tuning.rules);
                     } else if (training && !run_over && e.key.key == SDLK_F7) {
-                        repair(world.bodies[0], plane_of(tuning.rules, world.bodies[0]).damage);
+                        repair(world.bodies[you], plane_of(tuning.rules, world.bodies[you]).damage);
                     } else if (training && !run_over && e.key.scancode == SDL_SCANCODE_KP_9) {
                         // Developer tool: set the engine alight.
-                        start_fire(world.bodies[0], plane_of(tuning.rules, world.bodies[0]).damage);
-                        if (on_fire(world.bodies[0])) {
+                        start_fire(world.bodies[you],
+                                   plane_of(tuning.rules, world.bodies[you]).damage);
+                        if (on_fire(world.bodies[you])) {
                             banner = "ENGINE SET ALIGHT";
                             banner_s = 2.0f;
                         }
                     } else if (const auto pad = pad_part(e.key.scancode);
                                pad && training && !run_over) {
                         // Developer tool: damage one part, the pad laid out like the plane.
-                        debug_damage(world, 0, *pad, tuning.rules);
+                        debug_damage(world, you, *pad, tuning.rules);
                         effects.add(world.events, tuning.rules.weapon.blast_radius_u,
                                     static_cast<int>(std::lround(tuning.look.crater_max)));
-                        banner = part_report(world.bodies[0], *pad, tuning.rules);
+                        banner = part_report(world.bodies[you], *pad, tuning.rules);
                         banner_s = 2.0f;
                     } else {
                         for (std::size_t i = 0; i < kActions; ++i) {
@@ -3610,10 +3719,10 @@ int main(int argc, char** argv) {
             if (pad_started.down(PadButton::Start) && !at_front && !in_hangar && !fitting) {
                 if (menu.page == MenuPage::Pause) {
                     apply_menu(menu_input(menu, MenuInput::Back, settings));
-                } else if (menu.page == MenuPage::Closed && can_pause(world.bodies.front())) {
+                } else if (menu.page == MenuPage::Closed && pausable()) {
                     open_menu(menu);
                 }
-            } else if (unplugged && !busy() && can_pause(world.bodies.front())) {
+            } else if (unplugged && !busy() && pausable()) {
                 open_menu(menu);
             }
             // Menus by pad (#320), and the keyboard's held direction repeating. A menu that has
@@ -3848,11 +3957,11 @@ int main(int argc, char** argv) {
             // (look.death_wait_s), so you see your plane burning on the ground.
             const auto stepping = [&]() {
                 return !run_ended &&
-                       (world.bodies[0].outcome == Outcome::Flying ||
-                        !death_screen_due(world.bodies[0], dying_s, tuning.look.death_wait_s));
+                       (world.bodies[you].outcome == Outcome::Flying ||
+                        !death_screen_due(world.bodies[you], dying_s, tuning.look.death_wait_s));
             };
             for (int t = 0; t < ticks && stepping(); ++t) {
-                if (world.bodies[0].outcome != Outcome::Flying) {
+                if (world.bodies[you].outcome != Outcome::Flying) {
                     dying_s += kTickSeconds;
                 }
                 previous = world.bodies;
@@ -3888,30 +3997,32 @@ int main(int argc, char** argv) {
                                                               sos_pressed, pads.any()),
                                            pad_command(pad, settings.pad));
                 }
-                const std::array<InputCommand, 1> commands = {
-                    assist(steering, world, tuning.rules, 0, lock.body,
-                           auto_targeting_in_use(settings), asked)};
+                // Yours in your seat's place; in a --seats shot the others fly hands-off.
+                std::vector<InputCommand> commands(std::max(world.seats.size(), you + 1));
+                commands[you] = assist(steering, world, tuning.rules, you, lock.body,
+                                       auto_targeting_in_use(settings), asked);
                 switch_pressed = false;
                 next_pressed = false;
                 extinguish_pressed = false;
                 sos_pressed = false;
                 wof::step(world, commands, tuning.rules);
-                camera.follow(world.bodies[0], tuning.camera, static_cast<float>(world_height()),
-                              ground_size(world.bodies[0].z));
+                camera.follow(world.bodies[you], tuning.camera, static_cast<float>(world_height()),
+                              ground_size(world.bodies[you].z));
                 const int points_before = score.points;
                 if (training) {
                     range_tick(range, world, tuning.rules, flown, nation);
                 } else {
                     score_tick(score, world, tuning.rules.score, kTickSeconds);
                 }
-                update_lock(lock, world, 0, target_pressed, closest_pressed);
+                update_lock(lock, world, you, target_pressed, closest_pressed);
                 target_pressed = false;
                 effects.add(world.events, tuning.rules.weapon.blast_radius_u,
                             static_cast<int>(std::lround(tuning.look.crater_max)));
                 effects.tick(kTickSeconds);
                 own_blast_s = std::max(0.0f, own_blast_s - kTickSeconds);
                 for (const Event& ev : world.events) {
-                    if (ev.kind == EventKind::BlastHitPlane && ev.who == 0 && ev.by == 0) {
+                    if (ev.kind == EventKind::BlastHitPlane && ev.who == static_cast<int>(you) &&
+                        ev.by == static_cast<int>(you)) {
                         own_blast_s = 2.0f;
                         own_blast_damage = ev.damage;
                     }
@@ -3924,7 +4035,7 @@ int main(int argc, char** argv) {
                 }
                 for (const Event& ev : world.events) {
                     if (ev.kind == EventKind::RaidArrived) {
-                        const Body& me = world.bodies.front();
+                        const Body& me = world.bodies[you];
                         const float bearing =
                             std::atan2(ev.x - me.x, ev.y - me.y) * 180.0f / 3.14159265f;
                         constexpr std::array<const char*, 8> kWays = {
@@ -3939,7 +4050,7 @@ int main(int argc, char** argv) {
                             banner += format(", %d ESCORT%s", ev.by, ev.by == 1 ? "" : "S");
                         }
                         banner_s = 6.0f;
-                    } else if (ev.kind == EventKind::FlakDown && ev.by == 0) {
+                    } else if (ev.kind == EventKind::FlakDown && ev.by == static_cast<int>(you)) {
                         banner = training || !score.earns ? std::string("FLAK GUN DESTROYED")
                                                           : format("FLAK GUN DESTROYED  +%d",
                                                                    score.points - points_before);
@@ -3980,7 +4091,7 @@ int main(int argc, char** argv) {
                                                           : format("%s: %s  +%d", what.c_str(), how,
                                                                    score.points - points_before);
                         banner_s = 2.0f;
-                    } else if (ev.kind == EventKind::Fire && ev.who == 0) {
+                    } else if (ev.kind == EventKind::Fire && ev.who == static_cast<int>(you)) {
                         const auto change = static_cast<FireChange>(std::lround(ev.damage));
                         if (change != FireChange::Caught) {
                             banner = change == FireChange::BlownOut ? "FIRE BLOWN OUT"
@@ -4002,10 +4113,10 @@ int main(int argc, char** argv) {
                     note_unlocks(); // after the tick's kills and clears
                 }
                 show_unlocks();
-                if (!run_ended && !at_base && world.bodies[0].outcome != Outcome::Flying) {
-                    if (got_home(world.bodies[0])) {
+                if (!run_ended && !at_base && world.bodies[you].outcome != Outcome::Flying) {
+                    if (got_home(world.bodies[you])) {
                         arrive();
-                    } else if (death_screen_due(world.bodies[0], dying_s,
+                    } else if (death_screen_due(world.bodies[you], dying_s,
                                                 tuning.look.death_wait_s)) {
                         end_run();
                     }
@@ -4027,18 +4138,19 @@ int main(int argc, char** argv) {
             const ViewFit& fit = screen.fit;
             const ViewFit& area = screen.world;
             const int ui_h = std::max(60, fit.h - kPanelH); // the view above the dashboard
-            const Body plane = between(previous[0], world.bodies[0], alpha);
+            const Body plane = between(previous[you], world.bodies[you], alpha);
             ViewXf xf = make_view(camera.focus(alpha), plane.z, tuning.look.zoom_height_u,
                                   tuning.look.zoom_at_ceiling, area.w, area.h, camera.drop(alpha),
                                   highest_ceiling(tuning.rules), tuning.look.zoom_at_top);
             // Close to stalling, the view shakes by a pixel (design/flight.md, Stall speed).
-            if (stall_warning(world.bodies[0], plane_of(tuning.rules, world.bodies[0]).flight)) {
+            if (stall_warning(world.bodies[you],
+                              plane_of(tuning.rules, world.bodies[you]).flight)) {
                 xf.cx += (world.tick / 3) % 2 == 0 ? 1.0f : 0.0f;
                 xf.cy += (world.tick / 4) % 2 == 0 ? 1.0f : 0.0f;
             }
             // A bomb going off near you jolts it too, a pixel or two (design/bomb_effects.md).
             const ShakePx jolt =
-                effects.shake(world.bodies[0].x, world.bodies[0].y, world.bodies[0].z,
+                effects.shake(world.bodies[you].x, world.bodies[you].y, world.bodies[you].z,
                               static_cast<std::uint32_t>(world.tick / 2));
             xf.cx += static_cast<float>(jolt.x);
             xf.cy += static_cast<float>(jolt.y);
@@ -4048,37 +4160,42 @@ int main(int argc, char** argv) {
             SDL_RenderClear(renderer);
             draw_ground(renderer, screen, ground, far_ground, xf, area.w, area.h);
             SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
-            // The enemies (bodies 1 on), partway between ticks like the player.
-            std::vector<Body> enemies;
-            for (std::size_t i = 1; i < world.bodies.size(); ++i) {
-                enemies.push_back(i < previous.size() ? between(previous[i], world.bodies[i], alpha)
-                                                      : world.bodies[i]);
+            // Every plane by body, partway between ticks like yours (yours is drawn as `plane`).
+            std::vector<Body> drawn;
+            drawn.reserve(world.bodies.size());
+            for (std::size_t i = 0; i < world.bodies.size(); ++i) {
+                drawn.push_back(i < previous.size() ? between(previous[i], world.bodies[i], alpha)
+                                                    : world.bodies[i]);
             }
-            draw_scene(renderer, xf, world, plane, enemies, sprites, bomb_sprites, effects, tuning,
-                       marker, alpha);
+            draw_scene(renderer, xf, world, plane, drawn, you, sprites, bomb_sprites, effects,
+                       tuning, marker, alpha);
             if (overlay) {
-                draw_pilot_labels(renderer, xf, world, enemies);
+                draw_pilot_labels(renderer, xf, world, drawn);
             }
+            draw_name_tags(renderer, xf, world, drawn, you, seat_names);
 
             // The targeting aid: a bracket on the locked enemy, and its arrow white.
             const int locked = settings.targeting ? lock.body : -1;
             const bool auto_holding = steering.holding && steering.target == locked &&
                                       auto_targeting_in_use(settings) != AutoTargeting::Off &&
                                       plane.outcome == Outcome::Flying;
-            if (locked > 0 && static_cast<std::size_t>(locked) <= enemies.size() &&
-                plane.outcome == Outcome::Flying) {
-                draw_target_bracket(renderer, xf, enemies[static_cast<std::size_t>(locked) - 1],
+            if (locked >= 0 && static_cast<std::size_t>(locked) < drawn.size() &&
+                static_cast<std::size_t>(locked) != you && plane.outcome == Outcome::Flying) {
+                draw_target_bracket(renderer, xf, drawn[static_cast<std::size_t>(locked)],
                                     auto_holding);
             }
-            std::vector<char> friends(enemies.size(), 0);
-            for (const Pilot& p : world.pilots) {
-                const auto i = static_cast<std::size_t>(p.body) - 1;
-                if (p.friendly && i < friends.size()) {
-                    friends[i] = p.leaving ? 2 : 1;
-                }
+            const std::vector<int> side = arrow_sides(world, you);
+            draw_edge_arrows(renderer, xf, plane, drawn, side, kEnemyArrows,
+                             sdl_colour(kEnemyArrow), SDL_Color{255, 204, 178, 255}, area.w, area.h,
+                             locked);
+            draw_edge_arrows(renderer, xf, plane, drawn, side, kEscortArrows,
+                             sdl_colour(kEscortArrow), SDL_Color{204, 255, 191, 255}, area.w,
+                             area.h, -1);
+            for (std::size_t s = 0; s < world.seats.size(); ++s) {
+                draw_edge_arrows(renderer, xf, plane, drawn, side,
+                                 kPlayerArrows + static_cast<int>(s), teammate_colour(s),
+                                 teammate_mark(s), area.w, area.h, -1);
             }
-            draw_edge_arrows(renderer, xf, plane, enemies, friends, false, area.w, area.h, locked);
-            draw_edge_arrows(renderer, xf, plane, enemies, friends, true, area.w, area.h, -1);
 
             // The view over it, clear above the dashboard.
             playing = true;
@@ -4090,13 +4207,14 @@ int main(int argc, char** argv) {
             // The dashboard: every gauge and warning (design/dashboard.md), in your plane's
             // nation's style (in training that can be the other one).
             const Nation flying_for = training ? plane_type(plane.type).nation : nation;
-            PanelState gauges = panel_state(world, previous[0], plane, tuning.rules, flying_for);
+            PanelState gauges =
+                panel_state(world, you, previous[you], plane, tuning.rules, flying_for);
             const AutoLevel level_now = auto_level_in_use(settings, pads.any()); // #325
             gauges.assisted =
                 level_now == AutoLevel::Assisted || level_now == AutoLevel::AssistGlide;
             gauges.own_blast = own_blast_s > 0.0f;
             // A fuel leak makes the FUEL lamp blink, faster the worse it is.
-            const Body& leaking = world.bodies.front();
+            const Body& leaking = world.bodies[you];
             gauges.leak_blink_hz =
                 leak_blink_hz(leak_share(leaking, plane_of(tuning.rules, leaking).damage,
                                          tuning.rules.damage.leak_tank_s),
@@ -4108,12 +4226,12 @@ int main(int argc, char** argv) {
             gauges.targeting = settings.targeting;
             gauges.auto_holding = auto_holding;
             if (gauges.panel == PanelKind::Jet) {
-                gauges.radar = radar_picture(world, 0, settings.targeting ? lock.body : -1,
+                gauges.radar = radar_picture(world, you, settings.targeting ? lock.body : -1,
                                              kRadarMiles[static_cast<std::size_t>(radar_range)],
                                              tuning.rules.scale);
             }
             if (settings.targeting && plane.outcome == Outcome::Flying) {
-                const AimSolution aim = aim_at(world, tuning.rules, 0, lock.body);
+                const AimSolution aim = aim_at(world, tuning.rules, you, lock.body);
                 gauges.locked = aim.locked;
                 gauges.aim_turn_deg = aim.turn_deg;
                 gauges.aim_pitch_deg = aim.pitch_deg;
@@ -4141,7 +4259,7 @@ int main(int argc, char** argv) {
             // The runway: turned back, or flying toward the edge with it closed.
             const BaseState& base = world.base;
             if (plane.outcome == Outcome::Flying) {
-                said.turning_back = world.bodies.front().turning_back;
+                said.turning_back = world.bodies[you].turning_back;
                 const float reach = std::max(plane.speed_u_s, 60.0f) * tuning.rules.base.warning_s;
                 const bool southward = std::cos(plane.heading_deg * 3.14159265f / 180.0f) < 0.0f;
                 if (base.closed_s > 0.0f && southward && plane.y <= reach) {
@@ -4153,11 +4271,11 @@ int main(int argc, char** argv) {
                     }
                 }
             }
-            if (on_fire(world.bodies.front()) && plane.outcome == Outcome::Flying) {
+            if (on_fire(world.bodies[you]) && plane.outcome == Outcome::Flying) {
                 const KeyPair& pull = settings.keys[static_cast<std::size_t>(Action::Extinguish)];
                 const int code = pull.main != kNoKey ? pull.main : pull.alt;
                 said.fire = true;
-                said.bottles = world.bodies.front().damage.bottles;
+                said.bottles = world.bodies[you].damage.bottles;
                 said.extinguish_key = code != kNoKey ? game::key_label(code) : std::string{};
             }
             said.notice = banner;
@@ -4195,7 +4313,7 @@ int main(int argc, char** argv) {
                     said.hold_share = *share;
                 }
             };
-            const Body& flown_now = world.bodies.front();
+            const Body& flown_now = world.bodies[you];
             filling(holds.extinguish, "EXTINGUISHER",
                     on_fire(flown_now) && flown_now.damage.bottles > 0);
             filling(holds.sos, "SOS", world.base.closed_s > 0.0f && !world.base.sos_used);
@@ -4235,7 +4353,7 @@ int main(int argc, char** argv) {
             wag.apply(gauges, tuning.look.wag, settings.needle_wag);
             // Cockpit damage (design/dashboard.md): the marks your damage leaves, and shot down,
             // the wreck, which keeps twitching under the run's summary.
-            const Body& mine = world.bodies.front();
+            const Body& mine = world.bodies[you];
             const bool shot_down = wrecked(mine);
             cockpit.update(mine, plane_of(tuning.rules, mine).damage, tuning.cockpit,
                            plane_type(mine.type).panel);

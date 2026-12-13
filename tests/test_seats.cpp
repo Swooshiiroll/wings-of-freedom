@@ -667,3 +667,31 @@ TEST_CASE("Auto-aim never angles a player's rounds at a teammate") {
     REQUIRE(at_teammate > -1000.0f);
     CHECK(at_other > at_teammate); // another plane there draws them up; a teammate doesn't
 }
+
+TEST_CASE(
+    "Edge arrows: each teammate their own, none for you, an empty seat or an escort going home") {
+    Rules r;
+    World w = game(r, 4, 0b1011u); // seat 2 empty
+    const int foe = enemy(w, r);
+    const int escort = static_cast<int>(w.bodies.size());
+    spawn_fighter(w, r, PlaneId::P12E, Style::Turn, Skill{}, 9000.0f, 3000.0f, 300.0f, 0.0f);
+    w.pilots.back().friendly = true;
+    const int leaving = static_cast<int>(w.bodies.size());
+    spawn_fighter(w, r, PlaneId::P12E, Style::Turn, Skill{}, 9100.0f, 3000.0f, 300.0f, 0.0f);
+    w.pilots.back().friendly = true;
+    w.pilots.back().leaving = true;
+    const std::vector<int> side = arrow_sides(w, 1);
+    REQUIRE(side.size() == w.bodies.size());
+    CHECK(side[0] == kPlayerArrows + 0);
+    CHECK(side[1] == kNoArrow); // you
+    CHECK(side[2] == kNoArrow); // nobody in it
+    CHECK(side[3] == kPlayerArrows + 3);
+    CHECK(side[static_cast<std::size_t>(foe)] == kEnemyArrows);
+    CHECK(side[static_cast<std::size_t>(escort)] == kEscortArrows);
+    CHECK(side[static_cast<std::size_t>(leaving)] == kNoArrow);
+    // Singleplayer: you are body 0, and every other plane is the enemy's or your escort's.
+    World sp;
+    sp.bodies.push_back(new_plane(r, PlaneId::P12E, 9000.0f, 3000.0f, 0.0f));
+    spawn_fighter(sp, r, PlaneId::He51B, Style::Turn, Skill{}, 9500.0f, 4000.0f, 300.0f, 180.0f);
+    CHECK(arrow_sides(sp, 0) == std::vector<int>{kNoArrow, kEnemyArrows});
+}
