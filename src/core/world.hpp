@@ -179,6 +179,13 @@ void debug_damage(World& w, std::size_t body, Part part, const Rules& rules);
 //   back in stops it (it starts from the top next time), and at 0 the plane self-destructs.
 void apply_edges(Body& b, const EdgeParams& e, float dt, bool closed = false) noexcept;
 
+// One flying plane's tick on its command, as step() runs it: it flies, fires its guns and bombs
+// (its gunners too, unless `gunners` is false), and meets the edges. A multiplayer client runs it
+// for its own plane, ahead of the host (core/net_play.hpp), without the gunners, whose aim is
+// the host's.
+void fly_body(World& world, const Rules& rules, std::size_t i, InputCommand cmd,
+              bool gunners = true);
+
 // Advances the world one tick (1/60 s): the targets move, each plane flies and fires, then the
 // rounds and bombs move and hit. commands[i] drives bodies[i]; a body without a command gets no
 // input. Bodies whose flight has ended stay where they are. `events` holds this tick's events.

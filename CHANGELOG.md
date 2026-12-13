@@ -43,6 +43,14 @@ them under its version (see CLAUDE.md, "Releasing").
     who leaves is told apart from one gone silent past the time-out.
   - **Files** (`core/mp_files.*`): `multiplayer.txt` (name and secret seed) and the host's saves
     of players, a lost key's save found again by name and IP.
+- **Multiplayer 4, the world in sync** (#338): headless, no game uses it yet.
+  - **Messages** (`core/net_sync.*`): the battle's setup, snapshots (your own plane whole, the
+    others as they're drawn, new rounds and bombs), a tick's events, and the flak guns.
+  - **Play** (`core/net_play.*`): the host flies each seat's commands in order, holding the last
+    through a gap; a player's game flies its own plane ahead on its commands, bit for bit as the
+    host will, eases in a correction, and shows the others 6 ticks behind, between snapshots.
+  - **Simulation:** `fly_body()` is one plane's tick out of `step()` (singleplayer unchanged:
+    the trace hashes match), and rounds and bombs carry the tick they were fired.
 
 ## [0.1.0] - 2026-12-12
 

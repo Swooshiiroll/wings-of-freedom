@@ -479,6 +479,42 @@ void count_through(World& w, const Rules& rules) {
 
 } // namespace
 
+void fly_body(World& world, const Rules& rules, std::size_t i, InputCommand cmd, bool gunners) {
+    Body& b = world.bodies[i];
+    const PlaneRules& plane = plane_of(rules, b);
+    const Pilot* pilot = pilot_of(world, i);
+    if (b.turning_back) {
+        // Over a closed runway: round to the north, whatever the keys say.
+        const float off = std::fmod(360.0f - b.heading_deg, 360.0f);
+        cmd.turn = off <= 180.0f ? kAxisFull : -kAxisFull;
+        cmd.pitch = 0;
+        cmd.pitch_follows = false;
+        cmd.level = AutoLevel::On;
+    }
+    const Handling h = handling_of(b, plane.damage);
+    fly(b, cmd, plane.flight, aero_now(b, plane, h), kTickSeconds, h);
+    if (!b.damage.going_down) {
+        fire_weapons(world, i, cmd, rules);
+        // A bomber's, or a fighter's rear gunner (yours too).
+        if (gunners && plane.damage.gunners > 0) {
+            fire_gunners(world, i, rules);
+        }
+    }
+    if (pilot != nullptr || world.bodies[i].endless) {
+        top_up(world.bodies[i], plane);
+    }
+    // The south edge turns you back while the runway is closed, and your escort back until it's
+    // heading home.
+    const bool closed =
+        pilot == nullptr ? world.base.closed_s > 0.0f : pilot->friendly && !pilot->leaving;
+    apply_edges(world.bodies[i], rules.edge, kTickSeconds, closed);
+    Body& moved = world.bodies[i];
+    const float north = std::min(moved.heading_deg, 360.0f - moved.heading_deg);
+    if (moved.turning_back && north < 8.0f && moved.y > 5.0f) {
+        moved.turning_back = false;
+    }
+}
+
 void step(World& world, std::span<const InputCommand> commands, const Rules& rules) {
     world.events.clear();
     // Only players' commands come in here, so any of them can call the next wave.
@@ -495,45 +531,15 @@ void step(World& world, std::span<const InputCommand> commands, const Rules& rul
     update_flak(world, rules);
     move_targets(world.targets, rules.targets, kTickSeconds);
     for (std::size_t i = 0; i < world.bodies.size(); ++i) {
-        Body& b = world.bodies[i];
-        if (b.outcome != Outcome::Flying) {
+        if (world.bodies[i].outcome != Outcome::Flying) {
             continue;
         }
         // Each plane flies by its own type's rules, on its player's command or its AI pilot's.
-        const PlaneRules& plane = plane_of(rules, b);
         Pilot* pilot = pilot_of(world, i);
-        InputCommand cmd = pilot != nullptr      ? ai_command(*pilot, world, rules, world.rng)
-                           : i < commands.size() ? commands[i]
-                                                 : InputCommand{};
-        if (b.turning_back) {
-            // Over a closed runway: round to the north, whatever the keys say.
-            const float off = std::fmod(360.0f - b.heading_deg, 360.0f);
-            cmd.turn = off <= 180.0f ? kAxisFull : -kAxisFull;
-            cmd.pitch = 0;
-            cmd.pitch_follows = false;
-            cmd.level = AutoLevel::On;
-        }
-        const Handling h = handling_of(b, plane.damage);
-        fly(b, cmd, plane.flight, aero_now(b, plane, h), kTickSeconds, h);
-        if (!b.damage.going_down) {
-            fire_weapons(world, i, cmd, rules);
-            if (plane.damage.gunners > 0) { // a bomber's, or a fighter's rear gunner (yours too)
-                fire_gunners(world, i, rules);
-            }
-        }
-        if (pilot != nullptr || world.bodies[i].endless) {
-            top_up(world.bodies[i], plane);
-        }
-        // The south edge turns you back while the runway is closed, and your escort back until
-        // it's heading home.
-        const bool closed =
-            pilot == nullptr ? world.base.closed_s > 0.0f : pilot->friendly && !pilot->leaving;
-        apply_edges(world.bodies[i], rules.edge, kTickSeconds, closed);
-        Body& moved = world.bodies[i];
-        const float north = std::min(moved.heading_deg, 360.0f - moved.heading_deg);
-        if (moved.turning_back && north < 8.0f && moved.y > 5.0f) {
-            moved.turning_back = false;
-        }
+        const InputCommand cmd = pilot != nullptr      ? ai_command(*pilot, world, rules, world.rng)
+                                 : i < commands.size() ? commands[i]
+                                                       : InputCommand{};
+        fly_body(world, rules, i, cmd);
     }
     move_projectiles(world, rules);
     collide(world, rules);

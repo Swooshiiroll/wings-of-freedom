@@ -276,6 +276,10 @@ bool fall(Bomb& m, float gravity, float& gx, float& gy) noexcept {
 
 } // namespace
 
+bool bomb_fall(Bomb& m, float gravity, float& gx, float& gy) noexcept {
+    return fall(m, gravity, gx, gy);
+}
+
 float tracer_lift_px(const Round& r) noexcept {
     return r.lift_u * kModelHeightPxPerU;
 }
@@ -378,6 +382,7 @@ void fire_weapons(World& w, std::size_t body, const InputCommand& cmd, const Rul
             if (rule_of(w, rules, r.owner) == HeightRule::AutoAim) {
                 auto_aim(w, body, p, r);
             }
+            r.born = static_cast<std::uint32_t>(w.tick);
             w.rounds.push_back(r);
             --gun.rounds;
             ++gun.fired;
@@ -397,6 +402,7 @@ void fire_weapons(World& w, std::size_t body, const InputCommand& cmd, const Rul
         const Blast blast = blast_of(plane.bomb_lb, p);
         m.radius_u = blast.radius_u;
         m.damage = blast.damage;
+        m.born = static_cast<std::uint32_t>(w.tick);
         w.bombs.push_back(m);
         --l.bombs;
         l.bomb_cooldown = ticks_of(p.bomb_interval_s);

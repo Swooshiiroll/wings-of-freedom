@@ -38,6 +38,8 @@ add_library(wof_core STATIC
   menu_nav.cpp
   needle_wag.cpp
   net_msg.cpp
+  net_play.cpp
+  net_sync.cpp
   notes_text.cpp
   pixel_font.cpp
   plane_rules.cpp

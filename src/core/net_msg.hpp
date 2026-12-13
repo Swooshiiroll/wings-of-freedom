@@ -90,9 +90,18 @@ enum class MsgKind : std::uint8_t {
     Bye,       // either way: leaving
     LanQuery,  // a player's broadcast: any games here?
     LanReply,  // a host's answer
+    // The game itself (core/net_sync.hpp).
+    GameStart, // host to player: the battle's setup
+    Snapshot,  // host to player, 30 times a second: the world now
+    Events,    // host to player: a tick's events
+    FlakGuns,  // host to player: the enemy's guns on the ground, when they change
 };
 // The kind a message starts with, or none (0) for one too short.
 [[nodiscard]] MsgKind msg_kind(std::span<const std::uint8_t> msg) noexcept;
+// A message of `kind` to write; and a reader past a message's kind byte, false if it's another
+// kind.
+[[nodiscard]] ByteWriter start_msg(MsgKind kind);
+[[nodiscard]] bool open_msg(std::span<const std::uint8_t> msg, MsgKind kind, ByteReader& r);
 
 // Hello's first fields, its protocol and the game's version, never move: a host reads just those
 // (peek_hello) to refuse another version with its message, whatever else a newer Hello holds.

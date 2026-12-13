@@ -184,18 +184,25 @@ MsgKind msg_kind(std::span<const std::uint8_t> msg) noexcept {
     return msg.empty() ? MsgKind{} : static_cast<MsgKind>(msg[0]);
 }
 
-namespace {
-
-ByteWriter start(MsgKind kind) {
+ByteWriter start_msg(MsgKind kind) {
     ByteWriter w;
     w.u8(static_cast<std::uint8_t>(kind));
     return w;
 }
 
-// A reader past the message's kind byte, if it's the kind wanted.
-bool open(std::span<const std::uint8_t> msg, MsgKind kind, ByteReader& r) {
+bool open_msg(std::span<const std::uint8_t> msg, MsgKind kind, ByteReader& r) {
     r = ByteReader(msg);
     return r.u8() == static_cast<std::uint8_t>(kind);
+}
+
+namespace {
+
+ByteWriter start(MsgKind kind) {
+    return start_msg(kind);
+}
+
+bool open(std::span<const std::uint8_t> msg, MsgKind kind, ByteReader& r) {
+    return open_msg(msg, kind, r);
 }
 
 } // namespace

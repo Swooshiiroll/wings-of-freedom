@@ -394,8 +394,14 @@ In Squadrons, the team totals sit at the top.
 - **Your own plane is predicted** (owner). Your game flies your plane from your commands at once.
   When a snapshot arrives, it puts the plane where the host says and replays the commands the
   host hasn't seen yet. So your plane answers the keys at once, whatever your ping.
-- **Other planes** are drawn a little behind (about 100 ms, proposed), between two snapshots, so
-  they move smoothly.
+- **Other planes** are drawn a little behind (6 ticks, 100 ms, behind the newest snapshot; #338),
+  between two snapshots, so they move smoothly. Their rounds and bombs come in snapshots once,
+  when fired, and each game moves them itself; your own guns' and bombs' are already in yours.
+- **A small correction to your plane** (under 30 u: a command the host flew late, say) is eased in
+  over 6 ticks; a big one (a take-off, a respawn) jumps (#338).
+- **The host flies each player's commands in order,** one a tick. In a gap it flies the last one
+  again, without its presses, for 15 ticks, then none; a player's game far ahead has its oldest
+  dropped (#338).
 - **Transport (proposed):** UDP through **ENet** (MIT licence, small, with reliable and unreliable
   channels).
   - It's pulled in by CMake like SDL3 and doctest.
