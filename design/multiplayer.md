@@ -54,10 +54,14 @@ The singleplayer Escalation (`flight.md`, Waves; `base.md`), flown together agai
 - **Your plane:** picked in the lobby from your multiplayer save. At a landing (in your 30 s) you
   can switch to another plane you own.
 - **The battle never pauses** for a landing. (proposed) The Esc menu doesn't pause it either.
-- **Landing:** crossing the south edge lands you, as in singleplayer, with full service and the
-  shop (`base.md`). The battle goes on, and after **30 s** at base (`mp.base_s`) you're put back in
-  the air. **Take off** leaves sooner. An SOS landing has no shop and no change of plane, as in
-  singleplayer.
+- **Landing:** crossing the south edge lands you, as in singleplayer, with full service
+  (`base.md`). The battle goes on, and after **30 s** at base (`mp.base_s`) you're put back in
+  the air. The panel (owner, 2026-12-12):
+  - **Take off** leaves sooner;
+  - **Hangar** opens the hangar on your multiplayer save, for fits and a change of plane (it
+    replaces singleplayer's Shop);
+  - after an **SOS landing** there's no Hangar: Take off, and **Emergency Services Only** greyed
+    out.
 - **Taking off** (owner, 2026-12-12): at the game's start everyone takes off **together in
   formation**, in lobby order: the leader in the middle, then right and left of it, a rank further
   back each (`mp.formation_right_u`, `mp.formation_back_u`). Every later take-off, after a landing,
@@ -166,8 +170,8 @@ planes each squadron has, and the teams.
   squadrons, two against two or three against one; with 3, two against one.
 - **Sides:** each squadron has **a side** (an edge) of the map. You take off, respawn and land
   there.
-- **At your side:** landing gives full service, the shop, and a **change of plane**, for 30 s, as
-  at the Co-op base. (The runway at a side: Open questions 5.)
+- **At your side:** landing gives full service and the **Hangar** (fits and a **change of
+  plane**), for 30 s, as at the Co-op base. (The runway at a side: Open questions 5.)
 - **Winning:** the host picks, as in free-for-all: the most kills in a set time, or the first team
   to a set number of kills.
 - **Shot down:** you respawn after **10 s**.

@@ -344,10 +344,14 @@ void scoreboard(SDL_Renderer* r, const MpSample& m, int w, int h) {
 }
 
 void base_panel(SDL_Renderer* r, const MpSample& m, int w, int h, bool sos) {
-    constexpr int kRows = 3;
+    // An SOS landing: Take off, and only service (owner, 2026-12-12).
+    const std::vector<std::string> labels =
+        sos ? std::vector<std::string>{"Take off", "Emergency Services Only"}
+            : std::vector<std::string>{"Take off", "Hangar"}; // fits and a change of plane
+    const int rows = static_cast<int>(labels.size());
     const std::vector<std::string>& report = sos ? m.sos_report : m.report;
     const float rows_y = 40.0f + fw(report.size()) * 10.0f;
-    const SDL_FRect p = over(r, w, h, 300.0f, rows_y + fw(kRows) * 14.0f + 18.0f, 40.0f);
+    const SDL_FRect p = over(r, w, h, 300.0f, rows_y + fw(rows) * 14.0f + 18.0f, 40.0f);
     centred(r, p.x, p.w, p.y + 6.0f, sos ? "SOS LANDING" : "AT BASE", kTitle);
     centred(r, p.x, p.w, p.y + 18.0f, "BACK IN THE AIR IN " + clock(m.base_left_s), kWarn);
     float y = p.y + 34.0f;
@@ -356,17 +360,18 @@ void base_panel(SDL_Renderer* r, const MpSample& m, int w, int h, bool sos) {
         y += 10.0f;
     }
     y = p.y + rows_y;
-    constexpr const char* kLabels[kRows] = {"Take off", "Shop", "Change plane"};
-    for (int i = 0; i < kRows; ++i) {
+    for (int i = 0; i < rows; ++i) {
         const float ry = y + fw(i) * 14.0f;
-        const bool shut = sos && i > 0; // an SOS landing: service only (design/base.md)
-        if (i == m.base_row) {
+        const bool shut = sos && i > 0; // greyed: it can't be chosen
+        if (i == m.base_row && !shut) {
             fill(r, {p.x + 8.0f, ry, p.w - 16.0f, 13.0f}, kRowLit);
         }
-        text(r, p.x + 14.0f, ry + 3.0f, kLabels[i], shut ? kOff : i == m.base_row ? kTitle : kText);
+        text(r, p.x + 14.0f, ry + 3.0f, labels[static_cast<std::size_t>(i)],
+             shut              ? kOff
+             : i == m.base_row ? kTitle
+                               : kText);
     }
-    centred(r, p.x, p.w, y + fw(kRows) * 14.0f + 4.0f,
-            sos ? "SOS landing: service only, no shop" : "The battle goes on without you", kDim);
+    centred(r, p.x, p.w, y + fw(rows) * 14.0f + 4.0f, "The battle goes on without you", kDim);
 }
 
 void summary(SDL_Renderer* r, const MpSample& m, int w, int h) {
