@@ -1,6 +1,7 @@
 #include "core/seats.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -128,9 +129,42 @@ TEST_CASE("A wave brings more fighters for the players in the game, from their m
     }
     REQUIRE(arrived);
     CHECK(enemies_alive(w) + w.waves.waiting == 2);
-    // Aimed from the players' middle, out_u away (or clamped inside the map).
     const float mx = (w.bodies[0].x + w.bodies[1].x) * 0.5f;
     CHECK(w.match.mid_x == doctest::Approx(mx).epsilon(0.01));
+    // The first of them came in out_u from the players' middle (a tick's flying out).
+    const Body& first = w.bodies[2];
+    const float from_middle = std::hypot(first.x - w.match.mid_x, first.y - w.match.mid_y);
+    CHECK(from_middle == doctest::Approx(r.wave.out_u).epsilon(0.01));
+}
+
+TEST_CASE("With nobody flying, the waves keep the players' last middle") {
+    Rules r;
+    World w = game(r, 2);
+    fly(w, r, 1.0f);
+    const float x = w.match.mid_x;
+    const float y = w.match.mid_y;
+    land_seat(w, 0);
+    land_seat(w, 1);
+    fly(w, r, 0.5f);
+    REQUIRE(players_flying(w) == 0);
+    fly(w, r, 1.0f);
+    CHECK(w.match.mid_x == doctest::Approx(x).epsilon(0.05));
+    CHECK(w.match.mid_y == doctest::Approx(y).epsilon(0.05));
+}
+
+TEST_CASE("The most enemies in the air grows with the players too") {
+    Rules r;
+    World w = game(r, 3);
+    for (Body& b : w.bodies) {
+        b.unhurt = true;
+    }
+    w.waves = start_waves(r, Nation::Germany, 1);
+    w.waves.current = 1;
+    w.waves.timer_s = 1000.0f;
+    w.waves.waiting = 40;
+    fly(w, r, kTickSeconds);
+    CHECK(enemies_alive(w) == scaled_for_players(r.wave.max_alive, 3, r.mp.wave_per_player));
+    CHECK(enemies_alive(w) == 12);
 }
 
 TEST_CASE("Multiplayer never calls a wave early") {
@@ -186,6 +220,9 @@ TEST_CASE("You respawn the respawn time after your crash, and it doesn't close t
     fly(w, r, 1.0f);
     CHECK(w.seats[0].state == SeatState::Flying);
     CHECK(w.base.closed_s == 0.0f);
+    // From its own formation spot, heading north.
+    CHECK(w.bodies[0].x == doctest::Approx(formation_spot(r, 0).first).epsilon(0.001));
+    CHECK(w.bodies[0].y > formation_spot(r, 0).second);
 }
 
 TEST_CASE("The game ends when every player is down at once") {
@@ -307,10 +344,17 @@ TEST_CASE("Enemy fighters go for the escort first, then the player with the most
     p.look_s = 0.0f;
     (void)ai_command(p, w, r, w.rng);
     CHECK(p.target == 2);
-    w.seats[1].score.fighters = 2; // tied: it keeps its pick
+    w.seats[1].score.fighters = 2; // tied: it keeps its pick, look after look
+    for (int look = 0; look < 20; ++look) {
+        p.look_s = 0.0f;
+        (void)ai_command(p, w, r, w.rng);
+        CHECK(p.target == 2);
+    }
+    // A pick that's no longer among the most is dropped for one that is.
+    w.seats[0].score.fighters = 3;
     p.look_s = 0.0f;
     (void)ai_command(p, w, r, w.rng);
-    CHECK(p.target == 2);
+    CHECK(p.target == 0);
     // An escort fighter flying: it goes first.
     w.base.closed_s = 60.0f;
     REQUIRE(call_sos(w, r, 0));
@@ -376,6 +420,8 @@ TEST_CASE("A teamkill counts against the teammate, and with the penalty on it co
     w.bodies[0].outcome = Outcome::ShotDown;
     fly(w, r, kTickSeconds);
     CHECK(w.seats[1].teamkills == 1);
+    CHECK(w.seats[0].deaths == 1);
+    CHECK(w.seats[0].teamkills == 0);
     CHECK(w.seats[1].score.points == 50); // a fighter's 100 off
     bool teamkill = false;
     for (const Event& e : w.events) {
@@ -411,11 +457,13 @@ TEST_CASE("A late joiner takes off once the wave is cleared") {
     step(w, none, r);
     CHECK(w.seats[1].state == SeatState::Flying);
     CHECK(w.bodies[1].outcome == Outcome::Flying);
+    CHECK(w.base.closed_s == 0.0f); // a joiner's take-off leaves the runway open
 }
 
 TEST_CASE("A player leaving in the air goes down, and the seat empties once crashed") {
     Rules r;
     World w = game(r, 2);
+    w.seats[1].hurt_by = {{0, 50.0f}}; // a teammate hurt it earlier
     leave_seat(w, r, 1);
     CHECK(w.bodies[1].damage.going_down);
     for (int t = 0; t < 120 * kTicksPerSecond && w.seats[1].state != SeatState::Empty; ++t) {
@@ -423,4 +471,199 @@ TEST_CASE("A player leaving in the air goes down, and the seat empties once cras
     }
     CHECK(w.seats[1].state == SeatState::Empty);
     CHECK(players_in_game(w) == 1);
+    CHECK(w.seats[0].teamkills == 0); // leaving is nobody's teamkill
+}
+
+TEST_CASE("A teamkill's penalty takes no one below nothing") {
+    Rules r;
+    World w = game(r, 2);
+    w.match.teamkill_penalty = true;
+    w.seats[1].score.points = 30;
+    w.seats[0].hurt_by = {{1, 40.0f}};
+    w.bodies[0].outcome = Outcome::ShotDown;
+    fly(w, r, kTickSeconds);
+    CHECK(w.seats[1].teamkills == 1);
+    CHECK(w.seats[1].score.points == 0);
+}
+
+TEST_CASE("A flak gun pays every player, and counts for the one who shot it") {
+    Rules r;
+    World w = game(r, 2);
+    w.events.clear();
+    w.events.push_back(Event{EventKind::FlakDown, 0, 1, 0.0f, 0.0f, 0.0f, 1.0f}); // a heavy gun
+    seats_score(w, r);
+    CHECK(w.seats[0].score.points == r.score.flak_heavy);
+    CHECK(w.seats[1].score.points == r.score.flak_heavy);
+    CHECK(w.seats[1].score.guns == 1);
+    CHECK(w.seats[0].score.guns == 0);
+}
+
+TEST_CASE("Enemies colliding with each other: every player is paid, but it's nobody's kill") {
+    Rules r;
+    World w = game(r, 2);
+    const int e = enemy(w, r);
+    w.events.clear();
+    w.events.push_back(Event{EventKind::EnemyDown, e, -1, 0.0f, 0.0f, 0.0f, 0.0f});
+    seats_score(w, r);
+    CHECK(w.seats[0].score.points == r.score.fighter_points);
+    CHECK(w.seats[1].score.points == r.score.fighter_points);
+    CHECK(w.seats[0].score.fighters == 0);
+    CHECK(w.seats[1].score.fighters == 0);
+}
+
+TEST_CASE("The escort's kills pay whoever lands under its SOS, and nobody else") {
+    Rules r;
+    World w = game(r, 2);
+    w.base.closed_s = 60.0f;
+    REQUIRE(call_sos(w, r, 0));
+    fly(w, r, r.base.sos_escort_s + 0.5f);
+    int escort = -1;
+    for (const Pilot& p : w.pilots) {
+        escort = escort < 0 && p.friendly ? p.body : escort;
+    }
+    REQUIRE(escort >= 0);
+    const int e = enemy(w, r, 3000.0f);
+    w.events.clear();
+    w.events.push_back(Event{EventKind::EnemyDown, e, escort, 0.0f, 0.0f, 0.0f, 0.0f});
+    seats_score(w, r);
+    CHECK(w.seats[0].score.points == 0);
+    CHECK(w.seats[1].score.points == 0);
+    CHECK(w.match.escort_pot == r.score.fighter_points / 2);
+    land_seat(w, 0);
+    fly(w, r, 0.3f);
+    REQUIRE(w.seats[0].state == SeatState::AtBase);
+    CHECK(w.seats[0].last.sos);
+    CHECK(w.seats[0].last.points == r.score.fighter_points / 2); // before the SOS's half
+}
+
+TEST_CASE("An escort not here yet meets the take-off that ends the SOS, and leaves on time") {
+    Rules r;
+    World w = game(r, 2);
+    w.base.closed_s = 60.0f;
+    REQUIRE(call_sos(w, r, 0));
+    land_seat(w, 0);
+    land_seat(w, 1);
+    fly(w, r, 0.3f); // both down at base before it arrives
+    REQUIRE(w.seats[0].state == SeatState::AtBase);
+    REQUIRE(w.seats[1].state == SeatState::AtBase);
+    REQUIRE(w.base.escort_in_s >= 0.0f);
+    request_take_off(w, 0);
+    fly(w, r, kTickSeconds);
+    CHECK(escorts_flying(w) == r.base.escorts);
+    CHECK(w.base.escort_in_s < 0.0f);
+    fly(w, r, r.base.escort_after_s + 1.0f);
+    CHECK(escorts_flying(w) == 0); // all heading home
+}
+
+TEST_CASE("An escort fighter whose player isn't flying covers the nearest one who is") {
+    Rules r;
+    World w = game(r, 2);
+    w.base.closed_s = 60.0f;
+    REQUIRE(call_sos(w, r, 1));
+    fly(w, r, r.base.sos_escort_s + 0.5f);
+    land_seat(w, 1);
+    fly(w, r, 0.3f);
+    REQUIRE(w.seats[1].state == SeatState::AtBase);
+    Pilot* p = nullptr;
+    for (Pilot& q : w.pilots) {
+        p = p == nullptr && q.friendly && q.ward == 1 ? &q : p;
+    }
+    REQUIRE(p != nullptr);
+    (void)ai_command(*p, w, r, w.rng);
+    CHECK(p->target == 0);
+}
+
+TEST_CASE("A ram counts as damage: the rammer gets the enemy, and the enemy is on your list") {
+    Rules r;
+    World w = game(r, 2);
+    const int e = enemy(w, r, 3000.0f);
+    Body& foe = w.bodies[static_cast<std::size_t>(e)];
+    foe.x = w.bodies[0].x;
+    foe.y = w.bodies[0].y + 2.0f;
+    foe.z = w.bodies[0].z;
+    foe.heading_deg = 0.0f;
+    fly(w, r, kTickSeconds);
+    REQUIRE(has_event(w, EventKind::Collision));
+    const Pilot& p = w.pilots.back();
+    CHECK(p.damage_by[0] > 0.0f);
+    const auto& hurt = w.seats[0].hurt_by;
+    CHECK(std::any_of(hurt.begin(), hurt.end(), [e](const auto& h) { return h.first == e; }));
+}
+
+TEST_CASE("Teammates colliding (friendly fire on) each count against the other") {
+    Rules r;
+    World w = game(r, 2);
+    w.bodies[1].x = w.bodies[0].x;
+    w.bodies[1].y = w.bodies[0].y + 2.0f;
+    w.bodies[1].z = w.bodies[0].z;
+    fly(w, r, kTickSeconds);
+    REQUIRE(has_event(w, EventKind::Collision));
+    const auto against = [&](int s, int by) {
+        const auto& hurt = w.seats[static_cast<std::size_t>(s)].hurt_by;
+        return std::any_of(hurt.begin(), hurt.end(),
+                           [by](const auto& h) { return h.first == by && h.second > 0.0f; });
+    };
+    CHECK(against(0, 1));
+    CHECK(against(1, 0));
+}
+
+TEST_CASE("Each player's rounds judge height by their own aim rule") {
+    Rules r;
+    World w = game(r, 2);
+    w.seats[0].aim = HeightRule::Strict;
+    w.seats[1].aim = HeightRule::Forgiving;
+    // A plane dead ahead of each, between Strict's band and Forgiving's above them.
+    const float above = (r.weapon.band_strict_u + r.weapon.band_forgiving_u) * 0.5f;
+    for (int s = 0; s < 2; ++s) {
+        const Body me = w.bodies[static_cast<std::size_t>(s)];
+        Body t = new_plane(r, PlaneId::P12E, me.x, me.y + 60.0f, 0.0f);
+        t.z = me.z + above;
+        w.bodies.push_back(t);
+    }
+    std::vector<InputCommand> cmds(2);
+    cmds[0].guns = true;
+    cmds[1].guns = true;
+    int strict_hits = 0;
+    int forgiving_hits = 0;
+    for (int t = 0; t < kTicksPerSecond; ++t) {
+        step(w, cmds, r);
+        for (const Event& e : w.events) {
+            if (e.kind == EventKind::RoundHitPlane) {
+                strict_hits += e.by == 0 && e.who == 2 ? 1 : 0;
+                forgiving_hits += e.by == 1 && e.who == 3 ? 1 : 0;
+            }
+        }
+    }
+    CHECK(strict_hits == 0);
+    CHECK(forgiving_hits > 0);
+}
+
+TEST_CASE("Auto-aim never angles a player's rounds at a teammate") {
+    Rules r;
+    // The climb a round of seat 0's gets, with a plane `ahead` of it: a teammate or not.
+    const auto climb = [&](bool teammate) {
+        World w = game(r, 2);
+        w.seats[0].aim = HeightRule::AutoAim;
+        const Body me = w.bodies[0];
+        Body& other = teammate ? w.bodies[1] : w.bodies.emplace_back(w.bodies[1]);
+        other.x = me.x;
+        other.y = me.y + 80.0f;
+        other.z = me.z + 20.0f;
+        if (!teammate) {
+            w.bodies[1].x = me.x + 2000.0f; // the teammate well out of the way
+        }
+        std::vector<InputCommand> cmds(2);
+        cmds[0].guns = true;
+        step(w, cmds, r);
+        for (const Round& rd : w.rounds) {
+            if (rd.owner == 0) {
+                return rd.vz;
+            }
+        }
+        return -1000.0f;
+    };
+    const float at_teammate = climb(true);
+    const float at_other = climb(false);
+    REQUIRE(at_teammate > -1000.0f);
+    CHECK(at_other > at_teammate); // another plane there draws them up; a teammate doesn't
 }

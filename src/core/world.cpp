@@ -285,9 +285,15 @@ void collide(World& w, const Rules& rules) {
             w.touching.push_back(pair);
             blame_collision(a, ran_a, fell_a);
             blame_collision(b, ran_b, fell_b);
-            // Multiplayer: what each lost, against the other (kills and teamkills go by damage).
-            note_hurt(w, ia, jb, ta - total_hp(a));
-            note_hurt(w, jb, ia, tb - total_hp(b));
+            // Multiplayer: what each lost, against the other (kills and teamkills go by damage). A
+            // plane the blow sends down counts as all it had: a broken cockpit costs no hit points.
+            const auto lost = [](const Body& p, float before, bool was_falling) {
+                const bool downed = p.outcome != Outcome::Flying || p.damage.going_down;
+                const float loss = before - total_hp(p);
+                return downed && !was_falling ? std::max(loss, before) : loss;
+            };
+            note_hurt(w, ia, jb, lost(a, ta, fell_a));
+            note_hurt(w, jb, ia, lost(b, tb, fell_b));
             w.events.push_back(
                 Event{EventKind::Collision, broken,
                       broken == static_cast<int>(i) ? static_cast<int>(j) : static_cast<int>(i),

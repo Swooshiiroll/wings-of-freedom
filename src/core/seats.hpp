@@ -121,6 +121,9 @@ void seats_sos(World& w, const Rules& rules, std::span<const InputCommand> comma
 // A collision's damage, `amount` of hit points lost by body `body` to body `by`: a player's for the
 // teamkill rule, or an enemy's against the player who rammed it (its kill goes by damage done).
 void note_hurt(World& w, int body, int by, float amount);
+// This tick's points from its events (seats_tick runs it): every kill and flak gun pays every
+// player in the game; the kill counts for its `by`; the escort's kills go into the SOS's pot.
+void seats_score(World& w, const Rules& rules);
 // One tick, at the end of step(): the players' landings, crashes and take-offs, their points
 // (everyone's, the kill counted for whoever did the most damage), the middle, and the game's end.
 void seats_tick(World& w, const Rules& rules);

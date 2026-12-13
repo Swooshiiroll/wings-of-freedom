@@ -125,7 +125,7 @@ void landed(World& w, const Rules& rules, int s) {
     Seat& seat = w.seats[at(s)];
     const Body& b = w.bodies[at(s)];
     const bool sos = land(w, s);
-    if (sos) {
+    if (sos && seat.score.earns) { // the secret plane earns nothing, as in singleplayer
         seat.score.points += w.match.escort_pot;
     }
     seat.last = payout(seat.score, b, plane_of(rules, b).damage, rules.score, sos);
@@ -159,7 +159,8 @@ void crashed(World& w, const Rules& rules, int s) {
         }
     }
     const int killer = seat_of(w, top);
-    const bool teamkill = killer >= 0 && killer != s;
+    // (Leaving the game sends a plane down: that's nobody's teamkill.)
+    const bool teamkill = killer >= 0 && killer != s && !seat.leaving;
     if (teamkill) {
         Seat& k = w.seats[at(killer)];
         ++k.teamkills;
@@ -178,8 +179,8 @@ void crashed(World& w, const Rules& rules, int s) {
 
 void lift_off(World& w, const Rules& rules, int s, TakeOff kind) {
     Seat& seat = w.seats[at(s)];
+    seat.state = SeatState::Flying; // first: an escort meeting this take-off counts it as flying
     take_off(w, rules, s, kind);
-    seat.state = SeatState::Flying;
     seat.go_now = false;
     seat.hurt_by.clear();
 }
@@ -262,7 +263,8 @@ void leave_seat(World& w, const Rules& rules, int s) {
     Seat& seat = w.seats[at(s)];
     Body& b = w.bodies[at(s)];
     if (seat.state == SeatState::Flying && b.outcome == Outcome::Flying) {
-        seat.leaving = true; // it goes down, and the seat empties when it has crashed
+        seat.leaving = true;  // it goes down, and the seat empties when it has crashed
+        seat.hurt_by.clear(); // nobody's teamkill
         if (!b.damage.going_down) {
             break_part(b, Part::Cockpit, plane_of(rules, b).damage);
         }
@@ -298,13 +300,14 @@ void seats_sos(World& w, const Rules& rules, std::span<const InputCommand> comma
     };
     const auto call = [&] {
         // The caller's plane, or the first confirming one still flying, calls it.
-        int by = fit_to_fly(w, m.sos.caller) ? m.sos.caller : -1;
+        const int asked = m.sos.caller;
+        int by = fit_to_fly(w, asked) ? asked : -1;
         for (int s = 0; s < seats && by < 0; ++s) {
             by = fit_to_fly(w, s) && ((m.sos.confirmed >> s) & 1u) != 0u ? s : -1;
         }
         m.sos = SosRequest{};
-        if (by >= 0) {
-            call_sos(w, rules, by);
+        if (by < 0 || !call_sos(w, rules, by)) {
+            say(w, EventKind::SosLapsed, asked); // nobody left flying to call it
         }
     };
     if (m.sos.caller < 0) {
@@ -325,7 +328,9 @@ void seats_sos(World& w, const Rules& rules, std::span<const InputCommand> comma
         m.sos = SosRequest{caller, rules.mp.sos_confirm_s, 1u << caller};
         say(w, EventKind::SosAsked, caller);
     } else if (!open_to_call) {
-        m.sos = SosRequest{}; // the runway opened by itself, or another way: nothing to ask
+        // The runway opened by itself, or another way: nothing left to ask.
+        say(w, EventKind::SosLapsed, m.sos.caller);
+        m.sos = SosRequest{};
         return;
     }
     for (int s = 0; s < seats; ++s) {
@@ -362,6 +367,11 @@ void note_hurt(World& w, int body, int by, float amount) {
     }
 }
 
+// The points of this tick's events, for seats_tick (and the tests).
+void seats_score(World& w, const Rules& rules) {
+    score_seats(w, rules);
+}
+
 void seats_tick(World& w, const Rules& rules) {
     if (!seated(w)) {
         return;
@@ -381,7 +391,7 @@ void seats_tick(World& w, const Rules& rules) {
         case SeatState::Empty:
             break;
         case SeatState::Joining:
-            if (join_now) {
+            if (join_now && !w.match.over) {
                 lift_off(w, rules, s, TakeOff::Join);
             }
             break;

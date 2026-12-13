@@ -81,6 +81,8 @@ The singleplayer Escalation (`flight.md`, Waves; `base.md`), flown together agai
     meanwhile** gets an SOS landing: half the sortie's points banked, no shop.
   - **The escort's kills** pay half their value to **anyone who lands under that SOS** (owner).
     They go into the SOS's own pot, added to each SOS landing's points before its half is banked.
+    So its kills after the last SOS landing (in its 30 s after the SOS ends) pay nobody.
+  - An escort that hasn't arrived when the SOS ends meets that take-off, then leaves 30 s later.
   - The escort covers everyone (`base.md`, The escort). Its four fighters are **shared among the
     players' nations**. (proposed) As evenly as they go, the caller's nation first.
   - (proposed) After the SOS, the escort stays 30 s past the take-off that closes the runway, then

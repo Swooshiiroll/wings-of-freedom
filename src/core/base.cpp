@@ -72,7 +72,9 @@ void spawn_escort(World& w, const Rules& rules) {
     if (wards.empty()) {
         return;
     }
-    std::vector<int> by_nation; // the first of the wards of each nation, in the same order
+    // A plane of each nation to take the escort's planes from: the caller's first, flying or not,
+    // then the first of the wards of each other nation, in the same order.
+    std::vector<int> by_nation{caller};
     for (const int s : wards) {
         const Nation n = plane_type(w.bodies[static_cast<std::size_t>(s)].type).nation;
         if (std::none_of(by_nation.begin(), by_nation.end(), [&](int other) {
@@ -124,7 +126,8 @@ bool call_sos(World& w, const Rules& rules, int caller) {
     s.escort_in_s = rules.base.sos_escort_s;
     if (seated(w)) {
         w.match.sos_caller = caller;
-        w.match.escort_pot = 0; // this SOS's escort starts with nothing earned
+        w.match.escort_pot = 0;   // this SOS's escort starts with nothing earned
+        s.escort_leave_s = -1.0f; // a last SOS's escort leaves with this one's, not before it
     }
     say(w, EventKind::SosCalled, caller);
     return true;
@@ -217,16 +220,23 @@ void take_off(World& w, const Rules& rules, int body, TakeOff kind) {
     const auto [x, y] = formation_spot(rules, body);
     me = new_plane(rules, type, x, y, 0.0f, body);
     me.look = look;
+    w.events.push_back(
+        Event{EventKind::SeatTookOff, body, -1, me.x, me.y, me.z, static_cast<float>(kind)});
     if (kind == TakeOff::Landing) {
         BaseState& s = w.base;
         s.closed_s = rules.base.closed_s;
         if (s.sos_open) { // the take-off that ends the SOS: the escort stays a while longer
             s.sos_open = false;
             s.escort_leave_s = rules.base.escort_after_s;
+            if (s.escort_in_s >= 0.0f) {
+                // Not here yet: it meets this take-off, as singleplayer's waits for yours, so it
+                // is flying before its time to leave comes.
+                s.escort_in_s = -1.0f;
+                spawn_escort(w, rules);
+                say(w, EventKind::EscortArrived, -1);
+            }
         }
     }
-    w.events.push_back(
-        Event{EventKind::SeatTookOff, body, -1, me.x, me.y, me.z, static_cast<float>(kind)});
 }
 
 int escorts_flying(const World& w) noexcept {

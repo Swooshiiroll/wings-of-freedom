@@ -74,7 +74,9 @@ struct Rules {
     // height.
     HeightRule height_rule = HeightRule::Forgiving;
     HeightRule enemy_height_rule = HeightRule::Forgiving;
-    bool player_collisions = true; // off: nothing collides with a player's plane in mid-air
+    // Off: nothing collides with a player's plane in mid-air. Singleplayer's; multiplayer has the
+    // lobby's Match::enemy_collisions, and friendly fire for teammates (core/seats.hpp).
+    bool player_collisions = true;
     std::vector<PlaneRules> planes =
         with_factory_fits(derive_roster(flight, damage, scale), upgrade);
     // The same planes as enemies fly them: weaker engines.
@@ -127,8 +129,8 @@ struct World {
     std::vector<std::pair<int, int>> touching;
     Rng rng{0x5eedu}; // where hits land; seed it per run
     std::int64_t tick = 0;
-    // Multiplayer (core/seats.hpp): a seat per player, seat s flying body s. Empty in
-    // singleplayer, which then plays exactly as it always has.
+    // Multiplayer (core/seats.hpp): a seat per player, seat s flying body s, at most kMaxSeats
+    // (start_seats keeps to it). Empty in singleplayer, which then plays exactly as it always has.
     std::vector<Seat> seats;
     Match match;
 };
@@ -144,7 +146,9 @@ struct World {
 // rule (design/crash_sites.md, Mid-air collisions); the other takes damage equal to what it had
 // left, spread evenly over its parts. Equal totals break both. A pair collides once while it
 // overlaps (World::touching). Practice drones don't collide. With player_collisions off,
-// pairs with a player's plane in them pass through each other; enemies still collide.
+// pairs with a player's plane in them pass through each other; enemies still collide
+// (multiplayer: can_collide's lobby settings). In multiplayer each plane's loss counts against the
+// other (note_hurt).
 void collide(World& w, const Rules& rules);
 
 // The part of `b` nearest `other` (design/crash_sites.md, Mid-air collisions): the line from the
