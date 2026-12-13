@@ -1276,7 +1276,7 @@ SDL_Color sdl_colour(Colour c) {
 // targeting gauge holds, whose arrow is white.
 void draw_edge_arrows(SDL_Renderer* r, const ViewXf& xf, const Body& plane,
                       const std::vector<Body>& drawn, const std::vector<int>& side, int want,
-                      SDL_Color colour, SDL_Color mark, int view_w, int view_h, int locked) {
+                      SDL_Color arrow, SDL_Color mark, int view_w, int view_h, int locked) {
     std::vector<Sighting> seen;
     std::vector<EdgeArrow> arrows;
     const float cx = static_cast<float>(view_w) * 0.5f;
@@ -1303,7 +1303,7 @@ void draw_edge_arrows(SDL_Renderer* r, const ViewXf& xf, const Body& plane,
         return SDL_FColor{static_cast<float>(c.r) / 255.0f, static_cast<float>(c.g) / 255.0f,
                           static_cast<float>(c.b) / 255.0f, 1.0f};
     };
-    const SDL_FColor red = f(colour);
+    const SDL_FColor red = f(arrow);
     const SDL_FColor mark_colour = f(mark);
     const auto triangle = [r](SDL_FPoint a, SDL_FPoint b, SDL_FPoint c, SDL_FColor colour) {
         const std::array<SDL_Vertex, 3> v{
