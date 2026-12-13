@@ -4104,7 +4104,12 @@ int main(int argc, char** argv) {
             if (opening_phase == IntroPhase::Wait || opening_phase == IntroPhase::FlyIn) {
                 const float away = intro_distance_u(xf, plane.x, plane.y, plane.z, screen.full.h);
                 intro_set_fly_in(intro, tuning.intro, fly_in_seconds(away, plane.speed_u_s));
-                shown.y -= plane.speed_u_s * fly_in_remaining_s(intro, tuning.intro);
+                float to_fly_s = fly_in_remaining_s(intro, tuning.intro);
+                if (opening_phase == IntroPhase::FlyIn && !shot_mode) {
+                    // Partway to the next tick, so it moves smoothly on a quicker screen.
+                    to_fly_s = std::max(0.0f, to_fly_s - step.alpha() * kTickSeconds);
+                }
+                shown.y -= plane.speed_u_s * to_fly_s;
             }
             strip_open = panel_slide(intro, tuning.intro) > 0.0f;
             const ViewFit& drawn = strip_open ? screen.full : area;

@@ -545,7 +545,8 @@ void fly_players(World& world, std::span<const InputCommand> commands, const Rul
     const std::size_t players = std::min(commands.size(), world.bodies.size());
     for (std::size_t i = 0; i < players; ++i) {
         Body& b = world.bodies[i];
-        if (b.outcome == Outcome::Flying) {
+        // An AI pilot's plane flies on its pilot's command, never a player's (as in step()).
+        if (b.outcome == Outcome::Flying && pilot_of(world, i) == nullptr) {
             fly_body(b, commands[i], plane_of(rules, b));
         }
     }

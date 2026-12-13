@@ -174,11 +174,11 @@ void apply_edges(Body& b, const EdgeParams& e, float dt, bool closed = false) no
 // input. Bodies whose flight has ended stay where they are. `events` holds this tick's events.
 void step(World& world, std::span<const InputCommand> commands, const Rules& rules);
 
-// One tick of flight for the players' planes only (commands[i] drives bodies[i]), by the same
-// rules step() flies them by, and nothing else: the targets, waves, flak, AI pilots, rounds, hits,
-// fires and edges all wait, and the world's tick doesn't count. The mission intro
-// (design/flight.md, A run's opening) flies your plane on, with no controls, while everything else
-// holds still.
+// One tick of flight for the players' planes only (commands[i] drives bodies[i], a body with an AI
+// pilot is left alone), by the same rules step() flies them by, and nothing else: the targets,
+// waves, flak, AI pilots, rounds, hits, fires and edges all wait, and the world's tick doesn't
+// count. The mission intro (design/flight.md, A run's opening) flies your plane on, with no
+// controls, while everything else holds still.
 void fly_players(World& world, std::span<const InputCommand> commands, const Rules& rules);
 
 } // namespace wof

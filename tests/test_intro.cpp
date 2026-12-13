@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "core/ai.hpp"
 #include "core/camera.hpp"
 #include "core/dashboard.hpp"
 #include "core/planes.hpp"
@@ -140,7 +141,7 @@ TEST_CASE("A loop that flies only your plane on the ticks the clock allows leave
     CHECK(held.waves.timer_s < start.waves.timer_s);
 }
 
-TEST_CASE("fly_players flies your plane by the rules step() does, and only yours") {
+TEST_CASE("fly_players flies a plane by the rules step() does") {
     Tuning tuning;
     tuning.rules.fits = {};
     tuning.rules.rederive();
@@ -160,6 +161,28 @@ TEST_CASE("fly_players flies your plane by the rules step() does, and only yours
     CHECK(alone.bodies[0].z == doctest::Approx(stepped.bodies[0].z));
     CHECK(alone.bodies[0].speed_u_s == doctest::Approx(stepped.bodies[0].speed_u_s));
     CHECK(alone.bodies[0].fuel == doctest::Approx(stepped.bodies[0].fuel));
+}
+
+TEST_CASE("fly_players leaves alone a plane that isn't flying, one with an AI pilot, and a command "
+          "with no plane") {
+    Tuning tuning;
+    tuning.rules.fits = {};
+    tuning.rules.rederive();
+    World w;
+    w.bodies.push_back(new_plane(tuning.rules, PlaneId::P26A, 3000.0f, 800.0f, 0.0f, 0));
+    w.bodies.push_back(new_plane(tuning.rules, PlaneId::P26A, 3400.0f, 900.0f, 0.0f, 0));
+    w.bodies.push_back(new_plane(tuning.rules, PlaneId::P26A, 3800.0f, 900.0f, 0.0f, 0));
+    w.bodies[1].outcome = Outcome::ShotDown; // no longer flying
+    Pilot pilot;
+    pilot.body = 2; // flown by an AI, whatever command comes in
+    w.pilots.push_back(pilot);
+    const World before = w;
+    // Five commands for three bodies: the extras have no plane.
+    const std::array<InputCommand, 5> hands{};
+    fly_players(w, hands, tuning.rules);
+    CHECK(w.bodies[0].y > before.bodies[0].y); // a player's plane flew on
+    CHECK(w.bodies[1].y == before.bodies[1].y);
+    CHECK(w.bodies[2].y == before.bodies[2].y);
 }
 
 namespace {
@@ -411,11 +434,42 @@ TEST_CASE("Tuned to nothing, the intro still ends and never divides by zero") {
     p.flicker_s = 0.0f;
     p.swing_s = 0.0f;
     p.title_fade_s = 0.0f;
-    Intro i;
+    Intro i = fresh(p, 0.0f);     // a fly-in of no time, too
     CHECK(intro_tick(i, p, kDt)); // nothing to wait for
     CHECK(intro_live(i));
     CHECK(title_alpha(i, p) == 0.0f);
     CHECK(needle_swing(i, p, 0.25f) == 1.0f);
     CHECK(panel_slide(i, p) == 0.0f);
     CHECK(diagram_lit(i, p));
+}
+
+TEST_CASE("The clock holds at the start until the view says how long the fly-in is") {
+    const IntroParams p;
+    Intro i;
+    for (int t = 0; t < 120; ++t) { // two seconds of ticks before the first drawing
+        CHECK_FALSE(intro_tick(i, p, kDt));
+    }
+    CHECK(i.t_s == 0.0f);
+    CHECK(intro_phase(i, p) == IntroPhase::Wait);
+    CHECK_FALSE(intro_flying(i, p));
+    intro_set_fly_in(i, p, 3.0f);
+    run_to(i, p, 0.5f);
+    CHECK(intro_phase(i, p) == IntroPhase::Wait); // the 1 s wait starts now, not before
+}
+
+TEST_CASE(
+    "With no wait the plane still flies in, whether a tick or the first drawing comes first") {
+    IntroParams p;
+    p.delay_s = 0.0f;
+    Intro ticked_first;
+    CHECK_FALSE(intro_tick(ticked_first, p, kDt)); // nothing happens before the length is set
+    CHECK(intro_phase(ticked_first, p) == IntroPhase::Wait);
+    intro_set_fly_in(ticked_first, p, 3.0f);
+    CHECK(intro_phase(ticked_first, p) == IntroPhase::FlyIn);
+    CHECK(fly_in_share(ticked_first, p) == doctest::Approx(1.0f));
+    run_to(ticked_first, p, 1.5f);
+    CHECK(intro_phase(ticked_first, p) == IntroPhase::FlyIn);
+    run_to(ticked_first, p, 3.2f);
+    CHECK(intro_phase(ticked_first, p) == IntroPhase::SlideIn);
+    CHECK(intro_flying(ticked_first, p));
 }

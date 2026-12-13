@@ -60,17 +60,21 @@ float fly_in_seconds(float distance_u, float speed_u_s) noexcept {
 }
 
 void intro_set_fly_in(Intro& i, const IntroParams& p, float seconds) noexcept {
-    // Not once the fly-in's flown (a length of 0 is only "not set yet").
-    if (i.live || (i.fly_in_s > 0.0f && i.t_s >= times_of(i, p).arrives)) {
+    // Not once the fly-in's flown.
+    if (i.live || (i.fly_in_set && i.t_s >= times_of(i, p).arrives)) {
         return;
     }
     i.fly_in_s = std::max(0.0f, seconds);
+    i.fly_in_set = true;
 }
 
 bool intro_tick(Intro& i, const IntroParams& p, float dt) noexcept {
     if (i.live) {
         i.since_live_s += dt;
         return true;
+    }
+    if (!i.fly_in_set) {
+        return false; // the view hasn't said how long the fly-in is: nothing starts yet
     }
     i.t_s += dt;
     const float total = times_of(i, p).total;
@@ -89,6 +93,9 @@ float intro_elapsed_s(const Intro& i) noexcept {
 IntroPhase intro_phase(const Intro& i, const IntroParams& p) noexcept {
     if (i.live) {
         return IntroPhase::Live;
+    }
+    if (!i.fly_in_set) {
+        return IntroPhase::Wait;
     }
     const Times t = times_of(i, p);
     return i.t_s < t.appears   ? IntroPhase::Wait

@@ -41,6 +41,7 @@ enum class IntroPhase : std::uint8_t {
 struct Intro {
     float t_s = 0.0f;          // seconds since the run started, up to the end of the swing
     float fly_in_s = 0.0f;     // the fly-in's length: set from the view, until the fly-in's over
+    bool fly_in_set = false;   // it has been (the clock holds at the start until it is)
     float since_live_s = 0.0f; // seconds since the controls went live (for the title's fade)
     bool live = false;         // latched: once live, always live
 
@@ -59,8 +60,10 @@ struct Intro {
 // The fly-in's length in seconds: the distance the plane comes at its start speed. 0 with no speed.
 [[nodiscard]] float fly_in_seconds(float distance_u, float speed_u_s) noexcept;
 
-// Sets the fly-in's length. It only takes effect before the fly-in has ended: a window resized
-// later changes nothing, and never takes the controls back.
+// Sets the fly-in's length. Until it's first set the clock holds at the start, so it makes no
+// difference whether a tick or the first drawing comes first. After that it only takes effect
+// before the fly-in has ended: a window resized later changes nothing, and never takes the
+// controls back.
 void intro_set_fly_in(Intro& i, const IntroParams& p, float seconds) noexcept;
 
 // One tick (`dt` seconds). Returns whether the world takes it: false until your controls are live,
