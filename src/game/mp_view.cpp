@@ -313,13 +313,13 @@ void score_table(SDL_Renderer* r, const MpSample& m, float x, float top, bool pi
     for (std::size_t i = 0; i < m.scores.size(); ++i) {
         const ScoreRow& s = m.scores[i];
         const float y = top + 12.0f + fw(i) * 13.0f;
-        const SDL_Color c = s.down ? kDim : kText;
+        const SDL_Color c = s.down && ping ? kDim : kText;
         swatch(r, x, y + 1.0f, s.colour);
         text(r, x + 10.0f, y, fit_text(s.name, 11), c);
         const PlaneType& t = plane_type(s.plane);
         text(r, x + 104.0f, y,
              std::string(nation_tag(t.nation)) + " " + fit_text(short_plane_name(s.plane), 12), c);
-        if (s.down) {
+        if (s.down && ping) { // the game's end has everyone down: no mark there
             text(r, x + 230.0f, y, "DOWN", kBad);
         }
         text_right(r, x + 280.0f, y, std::to_string(s.kills), c);
