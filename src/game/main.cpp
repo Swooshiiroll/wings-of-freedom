@@ -34,6 +34,9 @@
 //                     with --shot, hangar: the hangar; end: a run just ended (#234); slots: the
 //                     save slots with a sample list (slots-pick has a slot lit; slots-name,
 //                     -older, -newer or -delete have that dialog open)
+//                     mp-name, mp, mp-host, mp-join, mp-password, mp-refused, mp-lobby,
+//                     scoreboard, spectate, mp-base, mp-base-sos or mp-summary: multiplayer's
+//                     screens from samples (design/multiplayer.md)
 //     --game-dir DIR  developer tool: the save slots and settings.txt in DIR instead of the
 //                     game directory (design/saves.md)
 //     --fits LIST     developer tool: fly with fits (all, or part=step,...: engine=2,guns=1,
@@ -156,6 +159,7 @@
 #include "game/ground_view.hpp"
 #include "game/hangar_view.hpp"
 #include "game/menu_view.hpp"
+#include "game/mp_view.hpp"
 #include "game/pad_view.hpp"
 #include "game/plane_sprites.hpp"
 #include "game/showcase_view.hpp"
@@ -217,6 +221,10 @@ struct Options {
     bool showcase_looks = false;
     FrontPage front = FrontPage::Title;
     std::string slot_dialog; // --menu slots-pick|slots-name|slots-older|slots-newer|slots-delete
+    // --menu mp-name, mp-lobby, scoreboard and the rest (core/mp_screens.hpp): a multiplayer
+    // screen, from samples, for a shot (design/multiplayer.md)
+    bool show_mp = false;
+    MpScreen mp_screen = MpScreen::Menu;
     const char* game_dir = nullptr;    // --game-dir DIR: the saves and settings there instead
     bool show_training_hangar = false; // --menu training-hangar (or training, upgrades)
     bool show_fitting = false; // --menu fitting, upgrades or shop: the fitting screen open (#262)
@@ -437,6 +445,10 @@ int parse_options(int argc, char** argv, Options& out) {
                         : slots            ? FrontPage::Slots
                                            : FrontPage::Title;
             out.slot_dialog = slots && page != "slots" ? page.substr(6) : "";
+            MpScreen mp = MpScreen::Menu;
+            out.show_mp = parse_mp_screen(page, mp);
+            out.mp_screen = mp;
+            out.show_front = out.show_front || (out.show_mp && !over_battle(mp));
             if (!out.slot_dialog.empty() && out.slot_dialog != "name" &&
                 out.slot_dialog != "older" && out.slot_dialog != "newer" &&
                 out.slot_dialog != "delete" && out.slot_dialog != "pick") {
@@ -455,12 +467,15 @@ int parse_options(int argc, char** argv, Options& out) {
                        : page == "shop"       ? MenuPage::Base
                        : page == "end"        ? MenuPage::End
                                               : MenuPage::Closed;
-            if (out.menu == MenuPage::Closed && !out.show_hangar && !out.show_front) {
+            if (out.menu == MenuPage::Closed && !out.show_hangar && !out.show_front &&
+                !out.show_mp) {
                 std::fprintf(stderr,
                              "--menu takes title, slots, single, modes, showcase, showcase-looks, "
                              "pause, options, display, controls, controller, "
                              "hangar, fitting, fits, training-hangar, training, upgrades, base, "
-                             "shop or end\n");
+                             "shop, end, mp-name, mp, mp-host, mp-join, mp-password, "
+                             "mp-refused, mp-lobby, scoreboard, spectate, mp-base, mp-base-sos "
+                             "or mp-summary\n");
                 return 2;
             }
         } else if (std::strcmp(argv[i], "--fits") == 0 && has_value) {
@@ -596,6 +611,11 @@ int parse_options(int argc, char** argv, Options& out) {
                          "[--version]\n");
             return 2;
         }
+    }
+    if (out.show_mp && out.shot == nullptr) {
+        // The multiplayer screens are mock-ups from samples, only for a shot (#338).
+        std::fprintf(stderr, "--menu %s needs --shot\n", mp_screen_name(out.mp_screen));
+        return 2;
     }
     return 0;
 }
@@ -3748,7 +3768,11 @@ int main(int argc, char** argv) {
             if (at_front || in_hangar) {
                 playing = false;
                 SDL_SetRenderTarget(renderer, screen.target);
-                if (at_front && in_showcase) {
+                if (at_front && opts.show_mp) {
+                    // Multiplayer's screens, from samples: the mock-ups (#338).
+                    game::draw_mp_screen(renderer, opts.mp_screen, mp_sample(), screen.fit.w,
+                                         screen.fit.h, true);
+                } else if (at_front && in_showcase) {
                     game::draw_showcase(renderer, showcase_art, showcase, progress, screen.fit.w,
                                         screen.fit.h);
                 } else if (at_front && front.page == FrontPage::Slots) {
@@ -4195,6 +4219,14 @@ int main(int argc, char** argv) {
             const Message message = panel_message(said);
             gauges.message = message.text;
             gauges.tone = message.tone;
+            if (opts.show_mp && opts.mp_screen == MpScreen::Spectate) {
+                // The respawn view's mock-up: its words on the strip (#338).
+                const MpSample sample = mp_sample();
+                gauges.message =
+                    spectate_message(sample.scores[static_cast<std::size_t>(sample.watching)].name,
+                                     sample.respawn_s);
+                gauges.tone = Tone::Notice;
+            }
             gauges.hold = message.hold;
             gauges.pad_family = game::ui::prompting().value_or(PadFamily::Xbox);
             // The needles' wag (design/dashboard.md), before the damage, which holds stuck ones
@@ -4294,6 +4326,9 @@ int main(int argc, char** argv) {
                             world.waves.waiting),
                      flak_line(world, plane)},
                     SDL_Color{236, 232, 200, 255});
+            }
+            if (opts.show_mp) { // a multiplayer screen over the battle, from samples (#338)
+                game::draw_mp_screen(renderer, opts.mp_screen, mp_sample(), fit.w, fit.h, true);
             }
             game::draw_menu(renderer, menu, settings, tuning.rules.weapon, fit.w, fit.h);
             draw_fit(fit.w, fit.h); // the shop at base, or training's upgrades (#262)

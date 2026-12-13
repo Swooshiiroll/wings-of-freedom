@@ -105,8 +105,10 @@ The singleplayer Escalation (`flight.md`, Waves; `base.md`), flown together agai
     holds while that player is still among the most.
 - **Shot down:** you **respawn 10 s after your crash** (`mp.respawn_s`; owner: from the plane
   hitting the ground, not from being shot down), taking off from your formation spot. Meanwhile
-  the view **follows a teammate's plane**, Left and Right to switch, with the countdown on screen.
-  What you earned since your last landing is lost, as in singleplayer.
+  the view **follows a teammate's plane**, Left and Right to switch. The countdown and whom you're
+  watching are on the dashboard's **message strip** (owner, 2026-12-12): `RESPAWN IN 7 - WATCHING
+  OSPREY - LEFT/RIGHT: SWITCH`. What you earned since your last landing is lost, as in
+  singleplayer.
 - **Joining a game already flying:** you join when the current wave is cleared, and take off in
   the break before the next one. (proposed) Until then the view follows a teammate.
 - **The mission intro** (#233): it plays for everyone as the game starts, and for a late joiner's
@@ -258,6 +260,7 @@ A mock-up of each, in the game's pixel style, goes to the owner before phase 1's
   (`mp.countdown_s`). The host can also start at once, once everyone is Ready.
 - **The host's settings:**
   - the mode;
+  - (proposed) the most players, 2 to 8;
   - the enemy nation (Co-op);
   - friendly fire, which covers teammate collisions too;
   - the teamkill penalty;
@@ -384,7 +387,7 @@ In Squadrons, the team totals sit at the top.
   channels).
   - It's pulled in by CMake like SDL3 and doctest.
   - The LAN list is a UDP broadcast on the game's port. Hosts answer with their name, mode,
-    players and version.
+    players and version, and (proposed) whether the game has a password.
 - **Where the code lives (proposed):**
   - The message format is pure encoding and decoding, unit-tested: `src/core/net_msg.*`, no I/O.
   - Sockets, the session, the lobby and prediction: a new `src/net`.
@@ -411,7 +414,8 @@ In Squadrons, the team totals sit at the top.
   - The name and key live in `multiplayer.txt` (above), changed from Options.
 - **The world's options** (owner), which today come from each player's `settings.txt` into
   `Rules`:
-  - **the aim height rule** stays each player's own, for their own rounds;
+  - **the aim height rule** stays each player's own, for their own rounds (proposed: from their
+    own Options, as in singleplayer);
   - **the enemy height rule** and **Mid-air collisions** (with enemies) become lobby settings.
     Friendly fire covers teammates.
 - **Tuning** (format 43, #338): `mp.base_s`, `mp.respawn_s`, `mp.wave_per_player`,

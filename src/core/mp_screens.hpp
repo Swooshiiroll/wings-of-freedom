@@ -1,0 +1,193 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "core/colour.hpp"
+#include "core/planes.hpp"
+#include "core/weapons.hpp"
+
+namespace wof {
+
+// Multiplayer's screens (design/multiplayer.md, The screens and The lobby): what each shows, for
+// the front end to draw. Phase 1's mock-ups draw them from samples (mp_sample) for the owner to
+// approve before they're wired in.
+
+// The edge arrows' colours the players' must stand apart from (game/main.cpp draws them): the
+// enemy's red-orange, the escort's green, and the white of the target you've locked.
+inline constexpr Colour kEnemyArrow = rgb(255, 97, 64);
+inline constexpr Colour kEscortArrow = rgb(110, 219, 89);
+inline constexpr Colour kLockedArrow = rgb(255, 255, 255);
+
+// The player colours, in lobby order: each player's edge arrow, name tag and scoreboard row.
+// Each stands apart from the arrows above and from the others.
+inline constexpr std::array<Colour, 8> kPlayerColours = {
+    rgb(255, 210, 80),  // gold
+    rgb(100, 200, 255), // sky
+    rgb(255, 130, 200), // pink
+    rgb(170, 140, 255), // violet
+    rgb(60, 210, 190),  // teal
+    rgb(210, 180, 130), // tan
+    rgb(210, 60, 220),  // magenta
+    rgb(150, 180, 200), // steel
+};
+[[nodiscard]] Colour player_colour(int index) noexcept;
+// How far apart two colours are, in RGB.
+[[nodiscard]] float colour_distance(Colour a, Colour b) noexcept;
+
+// A line of typing: a pilot's name, an address or a password.
+enum class FieldKind : std::uint8_t {
+    Name,     // the slot-name rules (core/slots.hpp): up to 24, letters, digits, - _ ' ( ) . !
+    Address,  // an IPv4 address or host name, and :port, up to 40
+    Password, // anything printable but space, up to 24, shown as stars
+};
+struct TextField {
+    FieldKind kind = FieldKind::Name;
+    std::string text;
+};
+[[nodiscard]] std::size_t field_max(FieldKind kind) noexcept;
+[[nodiscard]] bool field_char_ok(FieldKind kind, char c) noexcept;
+// Types what it can of `typed` (SDL's text input) into the field; returns whether any went in.
+bool field_type(TextField& f, std::string_view typed);
+void field_backspace(TextField& f) noexcept;
+// What the field shows: a password as stars.
+[[nodiscard]] std::string field_shown(const TextField& f);
+// Whether the field holds something it can use: a name by the slot-name rules (proposed in
+// design/multiplayer.md), an address with a host.
+[[nodiscard]] bool field_ok(const TextField& f) noexcept;
+// Text cut to `chars`, a cut one ending in ~ so two long names don't look the same.
+[[nodiscard]] std::string fit_text(std::string_view s, std::size_t chars);
+
+enum class MpMode : std::uint8_t { CoopEscalation };
+[[nodiscard]] const char* mp_mode_name(MpMode m) noexcept;
+
+// The host's settings for a game (design/multiplayer.md, The lobby).
+struct LobbySettings {
+    MpMode mode = MpMode::CoopEscalation;
+    Nation enemy = Nation::Germany;
+    bool friendly_fire = true;
+    bool teamkill_penalty = false;
+    HeightRule enemy_height_rule = HeightRule::Forgiving;
+    bool enemy_collisions = true;
+    int max_players = 8;    // (proposed) 2 to 8
+    std::string password;   // empty: none
+    bool whitelist = false; // the IP list's mode: off, a blacklist
+    int ping_limit_ms = 0;  // 0: no limit
+    int port = 47815;
+};
+
+// A setting's row: its label and value.
+struct SettingRow {
+    std::string label;
+    std::string value;
+};
+// Host setup's rows, in its order.
+[[nodiscard]] std::vector<SettingRow> host_rows(const LobbySettings& s);
+// What host setup says about row `row` while it's lit.
+[[nodiscard]] std::string host_hint(const LobbySettings& s, int row);
+// The lobby's settings panel: host setup's rows the players care about, the same labels, the
+// password only as whether there is one.
+[[nodiscard]] std::vector<SettingRow> lobby_rows(const LobbySettings& s);
+
+// A player in the lobby.
+struct LobbyPlayer {
+    std::string name;
+    int colour = 0;
+    PlaneId plane = PlaneId::P12E;
+    bool ready = false;
+    bool host = false;
+    int ping_ms = 0;
+};
+// Everyone is ready: the countdown runs.
+[[nodiscard]] bool all_ready(const std::vector<LobbyPlayer>& players) noexcept;
+// Who the lobby still waits for, in at most `chars`: names while they fit, then "+N".
+[[nodiscard]] std::string waiting_for(const std::vector<LobbyPlayer>& players, std::size_t chars);
+
+// A plane's short name for a list (core/planes.hpp model_name): P-36A, Gladiator I, Bf 109B.
+[[nodiscard]] std::string short_plane_name(PlaneId id);
+// A nation's tag for a list: US, UK, DE.
+[[nodiscard]] const char* nation_tag(Nation n) noexcept;
+
+// The message strip while you wait to respawn (owner, 2026-12-12): the countdown and whom you're
+// watching. RESPAWN IN 7 - WATCHING OSPREY - LEFT/RIGHT: SWITCH
+[[nodiscard]] std::string spectate_message(const std::string& watching, float respawn_s);
+
+// A game found on the LAN.
+struct LanGame {
+    std::string host;
+    MpMode mode = MpMode::CoopEscalation;
+    int players = 1;
+    int max_players = 8;
+    std::string version;
+    bool locked = false; // a password
+};
+
+// A scoreboard row (design/multiplayer.md, The scoreboard).
+struct ScoreRow {
+    std::string name;
+    int colour = 0;
+    PlaneId plane = PlaneId::P12E;
+    int kills = 0;
+    int deaths = 0;
+    int sortie = 0; // unbanked points
+    int banked = 0;
+    int ping_ms = 0;
+    bool down = false; // waiting to respawn
+    bool host = false;
+};
+
+// The screens the mock-ups show.
+enum class MpScreen : std::uint8_t {
+    Name,       // your pilot name, the first time
+    Menu,       // the Multiplayer menu
+    Host,       // host setup
+    Join,       // the LAN list and an address
+    Password,   // joining a game with a password
+    Refused,    // a host said no, and why
+    Lobby,      // the lobby
+    Scoreboard, // Tab held, over the battle
+    Spectate,   // waiting to respawn, following a teammate (its words on the message strip)
+    Base,       // at base while the battle goes on
+    BaseSos,    // an SOS landing: service only
+    Summary,    // the game's end, over the battle
+};
+inline constexpr int kMpScreens = 12;
+// The --menu name of each, and back.
+[[nodiscard]] const char* mp_screen_name(MpScreen s) noexcept;
+[[nodiscard]] bool parse_mp_screen(std::string_view text, MpScreen& out) noexcept;
+// Whether it's drawn over the battle rather than in place of it.
+[[nodiscard]] bool over_battle(MpScreen s) noexcept;
+
+// Everything the mock-ups draw: sample players and games.
+struct MpSample {
+    std::string version = "0.1.1"; // this build's
+    TextField name{FieldKind::Name, "KESTREL"};
+    TextField address{FieldKind::Address, "203.0.113.7:47815"};
+    TextField password{FieldKind::Password, "hawk"};
+    int menu_row = 0;
+    LobbySettings settings;
+    int host_row = 3; // friendly fire
+    std::string lan_address = "192.168.1.20";
+    std::vector<LanGame> lan;
+    int join_row = 0;
+    std::string refused_by = "WREN";
+    std::string refused_why = "THE HOST RUNS v0.1.2; YOU HAVE v0.1.1";
+    std::vector<LobbyPlayer> players;
+    int lobby_row = 2;
+    float countdown_s = -1.0f; // the countdown, once all are ready; negative: not running
+    std::vector<ScoreRow> scores;
+    int wave = 4;
+    int watching = 1; // the scoreboard row the respawn view follows
+    float respawn_s = 7.0f;
+    float base_left_s = 24.0f;
+    int base_row = 0;
+    std::vector<std::string> report;
+    std::vector<std::string> sos_report;
+};
+[[nodiscard]] MpSample mp_sample();
+
+} // namespace wof

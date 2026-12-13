@@ -33,6 +33,7 @@ add_library(wof_core STATIC
   insignia.cpp
   layout.cpp
   menu.cpp
+  mp_screens.cpp
   menu_nav.cpp
   needle_wag.cpp
   notes_text.cpp

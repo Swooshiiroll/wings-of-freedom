@@ -27,6 +27,13 @@ them under its version (see CLAUDE.md, "Releasing").
     are match settings.
   - **Per player:** each player's aim height rule, and teammates on the radar.
   - **Tuning:** format 43 (`mp.*`, `net.*`).
+- **Multiplayer 2, the screens' mock-ups** (#338): `--shot` with `--menu mp-name`, `mp-lobby`,
+  `scoreboard` and the rest draws multiplayer's screens from samples, for the owner to approve
+  before they're wired in.
+  - **The screens:** your name, the Multiplayer menu, host setup, join (the LAN list and an
+    address), the password and refusal dialogs, the lobby, the scoreboard, the respawn view (on the
+    message strip), the base panel and its SOS landing, and the game's end.
+  - **Colours:** each player has a colour of their own (`core/mp_screens.*`).
 
 ## [0.1.0] - 2026-12-12
 

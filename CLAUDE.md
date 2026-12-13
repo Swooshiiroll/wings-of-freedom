@@ -1,7 +1,7 @@
 # Wings of Freedom: working in this repo
 
 A pixel-art isometric air-combat game: fly strike missions behind enemy lines, solo or in co-op. Built with C++20, SDL3 3.4.18 and CMake (tests: doctest). Two people work on it: the owner, who decides and tests, and
-Claude, who implements.
+Claude, who i`--menu mp-name|mp|mp-host|mp-join|mp-password|mp-refused|mp-lobby|scoreboard|spectate|mp-base|mp-base-sos|mp-summary` (with `--shot`) shows a multiplayer screen from samples (design/multiplayer.md; scoreboard and after over the battle)lements.
 
 - Repo: https://github.com/Swooshiiroll/wings-of-freedom
 - Board: https://github.com/users/Swooshiiroll/projects/5
@@ -149,7 +149,7 @@ coordinates, integer-only ground), `src/game/CLAUDE.md` (pixel-perfect drawing, 
   fit; with `--plane ID` that plane, owned and flown, `--fits` bought and fitted), `--menu title|slots|single|modes|training-hangar`
   those screens (`slots` a sample slot list, `single` the Singleplayer Menu; `--menu showcase` the Hangar on your plane, `showcase-looks` with its looks open; `--look plain|ace|tour` paints your plane in a shot or sheet, #290; `--game-dir DIR` keeps a run's save slots and
   `settings.txt` in DIR). `--training` flies the practice range
-  (`--range fighters=3,flak=mg` sets it up; `--menu training|upgrades` shows its setup, upgrades with the fitting screen open). Shots
+  (`--range fighters=3,flak=mg` sets it up; `--menu training|upgrades` shows its setup, upgrades with the fitting screen open). `--menu mp-name|mp|mp-host|mp-join|mp-lobby|scoreboard|spectate|mp-base` shows a multiplayer screen from samples (design/multiplayer.md: the first five in place of the battle, the rest over it). Shots
   use the default settings, not `settings.txt`. `--units nation|imperial|metric`
   sets the dashboard's units; `--zoom close|medium|far` the play area (a shot is composed as at
   1080p); the cockpit clock reads 10:10 in a shot.

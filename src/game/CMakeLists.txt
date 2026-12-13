@@ -12,6 +12,7 @@ add_executable(wof
   plane_sprites.cpp
   main.cpp
   menu_view.cpp
+  mp_view.cpp
   pad_view.cpp
   slots_view.cpp
   ui_draw.cpp)
