@@ -170,8 +170,7 @@ struct MpSample {
     TextField password{FieldKind::Password, "hawk"};
     int menu_row = 0;
     LobbySettings settings;
-    int host_row = 3;              // friendly fire
-    std::string aim = "FORGIVING"; // your aim height rule, picked in the lobby
+    int host_row = 3; // friendly fire
     std::string lan_address = "192.168.1.20";
     std::vector<LanGame> lan;
     int join_row = 0;

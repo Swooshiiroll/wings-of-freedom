@@ -269,8 +269,9 @@ A mock-up of each, in the game's pixel style, goes to the owner before phase 1's
   - the win rule and its time or kill count (the versus modes);
   - squadrons, planes per squadron and teams (Squadrons);
   - the lowest and highest plane rank, and planes allowed or denied (the versus modes).
-- **Each player** sees the list of players and picks their plane from their multiplayer save
-  (Co-op), and their own aim height rule (owner).
+- **Each player** sees the list of players and picks their plane (Co-op) with the lobby's
+  **HANGAR** button: the singleplayer hangar's own screen, on their multiplayer save (owner,
+  2026-12-12).
 - **Colours:** each player gets a colour of their own, in lobby order. It marks their edge arrow,
   their name tag and their scoreboard row. There are 8; players 9 to 16 (Squadrons) take them again
   with a mark on their tag and arrow (owner, 2026-12-12).
@@ -416,8 +417,8 @@ In Squadrons, the team totals sit at the top.
   - The name and key live in `multiplayer.txt` (above), changed from Options.
 - **The world's options** (owner), which today come from each player's `settings.txt` into
   `Rules`:
-  - **the aim height rule** stays each player's own, for their own rounds, chosen in the lobby
-    (owner, 2026-12-12);
+  - **the aim height rule** stays each player's own, for their own rounds, from their own Options
+    as in singleplayer (owner, 2026-12-12: not in the lobby);
   - **the enemy height rule** and **Mid-air collisions** (with enemies) become lobby settings.
     Friendly fire covers teammates.
 - **Tuning** (format 43, #338): `mp.base_s`, `mp.respawn_s`, `mp.wave_per_player`,

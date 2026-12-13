@@ -262,10 +262,9 @@ void lobby_screen(SDL_Renderer* r, const MpSample& m, int w, int h) {
     }
     // Yours, and who it waits for.
     if (!m.players.empty()) {
+        // Picked in the hangar, on your multiplayer save (owner, 2026-12-12).
         text(r, x, 172.0f, "YOUR PLANE", kDim);
-        text(r, x + 96.0f, 172.0f, "< " + short_plane_name(m.players.front().plane) + " >", kTitle);
-        text(r, x, 184.0f, "YOUR AIM", kDim); // each player's own (owner, 2026-12-12)
-        text(r, x + 96.0f, 184.0f, "< " + m.aim + " >", kText);
+        text(r, x + 96.0f, 172.0f, std::string(plane_type(m.players.front().plane).name), kTitle);
     }
     const bool ready = all_ready(m.players);
     centred(r, px, pw, 172.0f,
@@ -278,16 +277,17 @@ void lobby_screen(SDL_Renderer* r, const MpSample& m, int w, int h) {
     }
     const float by = 206.0f;
     button(r, {x, by, 64.0f, 16.0f}, "READY", false, true);
-    button(r, {x + 72.0f, by, 64.0f, 16.0f}, "START", false, ready);
-    button(r, {x + 144.0f, by, 56.0f, 16.0f}, "KICK", true, true);
-    button(r, {x + 208.0f, by, 48.0f, 16.0f}, "BAN", false, true);
-    button(r, {x + 264.0f, by, 64.0f, 16.0f}, "LEAVE", false, true);
+    button(r, {x + 72.0f, by, 72.0f, 16.0f}, "HANGAR", false, true);
+    button(r, {x + 152.0f, by, 64.0f, 16.0f}, "START", false, ready);
+    button(r, {x + 224.0f, by, 56.0f, 16.0f}, "KICK", true, true);
+    button(r, {x + 288.0f, by, 48.0f, 16.0f}, "BAN", false, true);
+    button(r, {x + 344.0f, by, 64.0f, 16.0f}, "LEAVE", false, true);
     const auto lit = static_cast<std::size_t>(m.lobby_row);
     if (lit < m.players.size() && !m.players[lit].host) {
         centred(r, 0.0f, fw(w), 230.0f,
                 "Host: kick " + fit_text(m.players[lit].name, 16) + " out of the game.", kDim);
     }
-    hint(r, w, h, "UP/DOWN: PILOT   LEFT/RIGHT: PLANE   ESC: LEAVE");
+    hint(r, w, h, "ARROWS OR MOUSE   ENTER: CHOOSE   ESC: LEAVE");
 }
 
 // The battle's shade and a panel centred over it.
