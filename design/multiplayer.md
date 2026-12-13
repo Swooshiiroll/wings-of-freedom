@@ -230,8 +230,8 @@ planes each squadron has, and the teams.
 - **A lost key file** (a new PC, a reinstall):
   - joining with the **same name from the same IP** as on record hands the save to the new key by
     itself;
-  - otherwise **the host can hand it over**: they pick the old save in the player list and give it
-    to the player's new key.
+  - otherwise **the host can hand it over** with the lobby's SAVE button (below, The host's
+    powers).
 - **A new multiplayer save** starts like a new singleplayer slot: each nation's first fighter,
   its factory fits, no points.
 - **Format:** the slot format (`saves.md`), stamped with the version that wrote it.
@@ -274,7 +274,8 @@ Then:
 - **Versions:** a player whose version differs from the host's is **refused**. The message names
   both (THE HOST RUNS v0.1.2; YOU HAVE v0.1.1), and the player switches version with the launcher.
 - **Password:** optional, set by the host.
-- **Ping limit:** a lobby setting, **off** by default. Players above it can't join.
+- **Ping limit:** a lobby setting, **off** by default. Players above it can't join (judged once,
+  at join: The host's powers).
 - **Time-out:** a player whose connection is silent for **20 s** (`net.timeout_s`) drops out.
   Meanwhile their plane gets no commands and flies straight on.
 
@@ -302,8 +303,9 @@ The owner approved a mock-up of each on 2026-12-12 (#338, PR 2); they're built i
 - **Main menu** on the pause menu leaves a network game for the Multiplayer menu (the host's
   closes it for everyone).
 - **Joining a battle under way** goes straight into it, as a late joiner.
-- **Greyed until they're built:** the host's powers: the IP list, the
-  ping limit, Kick and Ban (PR 7). As everywhere, what can't be chosen is greyed and never lit.
+- **The host's powers** (PR 7): KICK, BAN and SAVE in the lobby, PLAYERS on the pause menu, and
+  the IP list and ping limit on Host setup (The host's powers). As everywhere, what can't be chosen
+  is greyed and never lit.
 
 ## The lobby
 
@@ -395,13 +397,44 @@ In Squadrons, the team totals sit at the top.
 
 ### The host's powers
 
+Built in #338's PR 7; the owner's answers of 2026-12-13 are marked (owner).
+
 - **Password:** optional.
-- **Kick:** removes a player.
-- **Ban:** kicks a player and refuses them again on that host, by their key and IP (owner).
-- **The IP list** has two modes (owner):
-  - **Blacklist:** anyone can join except banned IPs. (proposed) The default.
-  - **Whitelist:** only allowed IPs can join. (proposed) The host adds them from the player list,
-    or types one.
+- **Kick:** removes a player. They can join again straight away (owner): only a ban keeps them
+  out. In a battle their plane goes down as if they'd left.
+- **Ban:** kicks a player and refuses them again on that host, by their key and IP (owner): **by
+  either** (owner), so a new key from the same IP is still refused. Over the internet that keeps
+  out everyone behind the same router; on a LAN or the VPN each PC has its own IP. Bans hold in
+  both of the IP list's modes, and are kept in `multiplayer.txt` (owner).
+- **Picking whom** (owner): in the lobby, Up from the buttons goes into the pilot list (or click a
+  pilot), and KICK and BAN act on the lit pilot. They're greyed, and never lit, until a pilot other
+  than you is lit. Each asks for a second press: KICK OSPREY? PRESS AGAIN (as the Hangar's
+  purchases do).
+- **In a battle** (owner): the host's pause menu has a **PLAYERS** page: each pilot's colour, name
+  and ping, with KICK and BAN on the lit pilot (pressed twice). Players have no PLAYERS page (their
+  scoreboard lists everyone), and in a network game neither the host's nor a player's pause menu
+  shows Restart, which a network game can't do (owner).
+- **The IP list** has two modes (owner), switched on Host setup's IP LIST row with Left and Right:
+  - **Blacklist:** anyone can join except the banned. The default.
+  - **Whitelist:** only the listed IPs can join, one exact IP each (owner; no ranges). The host's
+    own PC is always let in.
+  - **Enter on the row opens the IP LIST screen** (owner): the list of the mode showing (bans, or
+    the IPs allowed), each with its pilot's name (if any) and IP. REMOVE takes the lit one off (a
+    ban lifted), ADD IP types one in, and ADD PILOT picks from the pilots who have played on this
+    host (their last IP; in blacklist mode, their key too). BACK goes back to Host setup.
+- **Ping limit** (owner): Left and Right go OFF, 50, 75, 100, 150, 200, 250, 300 ms. It's judged
+  **once, as a player joins**: the middle of 3 pings the host sends them after their key checks out.
+  Over the limit, they're refused (PING TOO HIGH). It's never checked again, so a lag spike in a
+  battle throws nobody out.
+- **Names** (owner): a name belongs to the save that has it. A player is refused (THAT NAME IS
+  TAKEN HERE) when a pilot in the game has the name, or a save here has it and neither their key nor
+  their name and IP match that save.
+- **Handing a save to a new key** (owner): a pilot who lost their key file and joins from a new IP
+  is refused by the name rule, so they join under another name (WREN2) and get a new save. The host
+  lights them in the lobby and presses **SAVE**: a list of the saves kept here (pilot, last IP, last
+  played), the saves of pilots in the game greyed. Picking WREN's moves that save to WREN2's key and
+  name, and the new save they came in with is removed. They can then take back their name with
+  Pilot name. SAVE is the host's, in the lobby only, between KICK/BAN and LEAVE.
 - **Mute:** silences a player's text and voice for everyone (phase 2).
 
 ## Leaving and dropping out
@@ -529,8 +562,8 @@ In Squadrons, the team totals sit at the top.
 
 - **Wrong password, full game, banned, not on the whitelist, ping over the limit, or another
   version:** refused, with the reason.
-- **Two players with the same name:** (proposed) the second is refused, unless their key, or the
-  name and IP, match a save there.
+- **Two players with the same name:** the second is refused (owner, 2026-12-13), unless their
+  key, or the name and IP, match the save that has it (The host's powers, Names).
 - **Lag:** a laggy player's own plane still answers at once (prediction). Only their view of
   others is late.
 - **Players on Windows and Linux together:** supported, and tested (Acceptance).
