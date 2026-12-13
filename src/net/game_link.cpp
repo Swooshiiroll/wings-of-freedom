@@ -150,7 +150,7 @@ void HostLink::service(World& w, const Rules& rules) {
             std::erase(out_early_, e.seat);
             // What they sent or came in with that the game hasn't taken yet is theirs, not the
             // seat's next pilot's.
-            std::erase_if(wanted_, [&e](const SaveWanted& w) { return w.seat == e.seat; });
+            std::erase_if(wanted_, [&e](const SaveWanted& sw) { return sw.seat == e.seat; });
             std::erase_if(joined_, [&e](const PeerInfo& p) { return p.seat == e.seat; });
             if (lobby_.in_game) {
                 leave_seat(w, rules, e.seat);
