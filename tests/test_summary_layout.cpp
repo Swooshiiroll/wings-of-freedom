@@ -43,8 +43,8 @@ bool any_spacer(const std::vector<SummaryRow>& rows) {
     return std::any_of(rows.begin(), rows.end(), [](const SummaryRow& r) { return r.spacer(); });
 }
 
-constexpr float kRoom1080 = 108.0f; // above the end menu at the smallest view, 480x270
-constexpr float kRoom288 = 126.0f;  // and at a view 288 high (the owner's window)
+constexpr float kRoom1080 = 112.0f; // above the end menu at the smallest view, 480x270: 114 - 2
+constexpr float kRoom288 = 130.0f;  // and at a view 288 high (the owner's window): 132 - 2
 
 } // namespace
 
@@ -108,67 +108,115 @@ TEST_CASE("A run that's still flying has no summary") {
 TEST_CASE("The real plain end screen is ten rows and fits above the menu at 1080p as it is") {
     const std::vector<SummaryRow> rows = summary_rows(screenshot_run({}), 58);
     CHECK(rows.size() == 10);
-    CHECK(summary_height(rows.size()) == kRoom1080);
-    std::vector<SummaryRow> kept = rows;
-    compact_summary(kept, kRoom1080);
-    CHECK(kept == rows); // its blank row stays when it fits
+    CHECK(summary_height(rows.size()) == 108.0f);
+    CHECK(fit_summary(screenshot_run({}), 58, kRoom1080) == rows); // nothing changes when it fits
     CHECK(rows.front().label == "TAIL CUT LOOSE");
     CHECK(rows.back().label == "UK POINTS");
     CHECK(rows.back().value == "25,186");
 }
 
-TEST_CASE("The owner's screenshot: one unlock was thirteen rows, now twelve, and they fit") {
-    // Before: the notice on two rows (a view of 30 characters, here, makes it so).
-    const std::vector<SummaryRow> before = summary_rows(screenshot_run({kTour}), 30);
-    REQUIRE(before.size() == 13);
-    CHECK(summary_height(before.size()) > kRoom288); // it ran under the menu there too
-    // Now: the notice on one row.
-    std::vector<SummaryRow> rows = summary_rows(screenshot_run({kTour}), summary_chars(480));
-    REQUIRE(rows.size() == 12);
-    CHECK(summary_height(rows.size()) == 128.0f);
-    const std::size_t content = real_rows(rows);
+TEST_CASE("Blank rows go one at a time, the first first, only until the rest fit") {
+    // The owner's screenshot (#348): one unlock with its notice on two rows is thirteen rows, 138
+    // px.
+    const std::vector<SummaryRow> full = summary_rows(screenshot_run({kTour}), 0);
+    REQUIRE(full.size() == 13);
+    REQUIRE(summary_height(full.size()) == 138.0f);
+    // Two blank rows: one before the unlock (row 5), one before the points block.
+    REQUIRE(full[5].spacer());
 
-    SUBCASE("At 1080p, 108 px: the blanks go and it is ten rows") {
-        compact_summary(rows, kRoom1080);
-        CHECK(rows.size() == 10);
-        CHECK(summary_height(rows.size()) <= kRoom1080);
-        CHECK(real_rows(rows) == content); // only the blanks went
-        CHECK_FALSE(any_spacer(rows));
-        CHECK(rows.back().label == "UK POINTS");
-    }
-    SUBCASE("At 288 high, 126 px: it's 2 px too tall, so the blanks go there too") {
-        compact_summary(rows, kRoom288);
-        CHECK(rows.size() == 10);
+    SUBCASE("A little too tall: only the first blank goes") {
+        std::vector<SummaryRow> rows = full;
+        compact_summary(rows, kRoom288); // 130: one blank row is enough
+        CHECK(rows.size() == 12);
         CHECK(summary_height(rows.size()) <= kRoom288);
+        CHECK_FALSE(rows[5].spacer());         // the one before the notice went
+        CHECK(rows[rows.size() - 5].spacer()); // the one before the points stayed
+        CHECK(real_rows(rows) == real_rows(full));
     }
-    SUBCASE("With room for all twelve (128 px) the blanks stay") {
-        const std::vector<SummaryRow> same = rows;
-        compact_summary(rows, 128.0f);
-        CHECK(rows == same);
+    SUBCASE("More too tall: both go") {
+        std::vector<SummaryRow> rows = full;
+        compact_summary(rows, 120.0f);
+        CHECK(rows.size() == 11);
+        CHECK_FALSE(any_spacer(rows));
+        CHECK(real_rows(rows) == real_rows(full));
+    }
+    SUBCASE("With room for all of them, none go") {
+        std::vector<SummaryRow> rows = full;
+        compact_summary(rows, 138.0f);
+        CHECK(rows == full);
         compact_summary(rows, 400.0f);
-        CHECK(rows == same);
+        CHECK(rows == full);
+    }
+    SUBCASE("Too tall even without the blanks: only the blanks ever went") {
+        std::vector<SummaryRow> rows = full;
+        compact_summary(rows, kRoom1080);
+        CHECK(real_rows(rows) == real_rows(full));
+        CHECK(rows.size() == real_rows(full));
+        CHECK(summary_height(rows.size()) > kRoom1080); // 118: the notice goes on one row next
     }
 }
 
-TEST_CASE("Ending at base with two unlocks fits at 1080p: no NOT HOME row") {
+TEST_CASE("The ladder at the owner's window, 288 high: the notice keeps its two rows") {
+    const std::vector<SummaryRow> rows = fit_summary(screenshot_run({kTour}), 58, kRoom288);
+    CHECK(rows.size() == 12);
+    CHECK(summary_height(rows.size()) <= kRoom288);
+    const auto has = [&rows](const std::string& label) {
+        return std::any_of(rows.begin(), rows.end(),
+                           [&label](const SummaryRow& r) { return r.label == label; });
+    };
+    CHECK(has("TOUR COMPLETE -"));
+    CHECK(has("NO. 87 SQN NIGHT FIGHTER UNLOCKED"));
+    CHECK(rows.back().label == "UK POINTS"); // the last line is whole, with its row
+}
+
+TEST_CASE("The ladder at 1080p: the blanks go, and the notice goes on one row if it must") {
+    const std::vector<SummaryRow> rows = fit_summary(screenshot_run({kTour}), 58, kRoom1080);
+    CHECK(rows.size() == 10);
+    CHECK(summary_height(rows.size()) <= kRoom1080);
+    CHECK_FALSE(any_spacer(rows));
+    const auto notice = std::find_if(rows.begin(), rows.end(), [](const SummaryRow& r) {
+        return r.label.find("TOUR COMPLETE") != std::string::npos;
+    });
+    REQUIRE(notice != rows.end());
+    CHECK(notice->label == kTour);
+    CHECK(rows.back().label == "UK POINTS");
+}
+
+TEST_CASE("Ending at base with two unlocks fits at 1080p, the notices on one row each") {
     Summary s = screenshot_run({kTour, kAce});
     s.outcome = Outcome::ReturnedHome;
-    s.stood_down = true;
+    s.stood_down = true; // no NOT HOME row
     s.reason.clear();
-    std::vector<SummaryRow> rows = summary_rows(s, 58);
-    REQUIRE(rows.size() == 13);
-    compact_summary(rows, kRoom1080);
-    CHECK(summary_height(rows.size()) <= kRoom1080);
+    // With two rows each they would be twelve rows even without the blanks (128 px).
+    std::vector<SummaryRow> two_rows = summary_rows(s, 0);
+    compact_summary(two_rows, kRoom1080);
+    CHECK(summary_height(two_rows.size()) > kRoom1080);
+    const std::vector<SummaryRow> rows = fit_summary(s, 58, kRoom1080);
     CHECK(rows.size() == 10);
+    CHECK(summary_height(rows.size()) <= kRoom1080);
+    CHECK(std::count_if(rows.begin(), rows.end(), [](const SummaryRow& r) {
+              return r.label.find("UNLOCKED") != std::string::npos;
+          }) == 2);
 }
 
-TEST_CASE("The limit: two unlocks on a run that didn't end at base need one row more at 1080p") {
-    std::vector<SummaryRow> rows = summary_rows(screenshot_run({kTour, kAce}), 58);
-    const std::size_t content = real_rows(rows);
-    compact_summary(rows, kRoom1080);
-    CHECK(real_rows(rows) == content); // nothing but the blanks ever goes
-    CHECK(rows.size() == content);
-    CHECK(rows.size() == 11); // 118 px against 108: known, in #348 and design/paint_unlocks.md
+TEST_CASE("Two unlocks on a run that didn't end at base are eleven rows at 1080p, 6 px over") {
+    // The most a run can unlock is two (a plane's Ace and Tour looks). The window then runs 4 px
+    // off the top of the screen, whose padding hides it, rather than under the menu.
+    const std::vector<SummaryRow> rows = fit_summary(screenshot_run({kTour, kAce}), 58, kRoom1080);
+    CHECK(rows.size() == 11);
+    CHECK(summary_height(rows.size()) == 118.0f);
+    CHECK_FALSE(any_spacer(rows));
+    CHECK(real_rows(rows) == rows.size()); // nothing real was dropped
+    // Both notices went to one row each.
+    CHECK(std::count_if(rows.begin(), rows.end(), [](const SummaryRow& r) {
+              return r.label.find("UNLOCKED") != std::string::npos;
+          }) == 2);
+}
+
+TEST_CASE("Training's end is one line") {
+    const std::vector<SummaryRow> rows = {SummaryRow{"FLIGHT OVER: ENGINE DESTROYED", ""}};
+    CHECK(summary_height(rows.size()) == 18.0f);
+    CHECK(summary_width(rows, 340.0f, 476.0f) == 340.0f); // 29 characters: inside the 340
 }
 
 TEST_CASE("Every real look's unlock notice fits on one row across the smallest view") {

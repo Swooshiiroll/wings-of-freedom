@@ -49,7 +49,4 @@ void draw_fitting(SDL_Renderer* r, const Fitting& f, const NationProgress& n, co
 // What the end screen's summary says about the run (core/summary_layout.hpp).
 using wof::Summary;
 
-// Centred across the view, ending just above `bottom`: the end menu is under it (#234).
-void draw_summary(SDL_Renderer* r, const Summary& s, int view_w, float bottom);
-
 } // namespace wof::game

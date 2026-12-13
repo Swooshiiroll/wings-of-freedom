@@ -768,37 +768,4 @@ bool fitting_hit(int view_w, int view_h, const Fitting& f, float x, float y, boo
     return false;
 }
 
-void draw_summary(SDL_Renderer* r, const Summary& s, int view_w, float bottom) {
-    // The rows (core/summary_layout.hpp). The end menu is under the box: if the rows are taller
-    // than the room above it, the blank rows between blocks go (#348), and the box widens for a
-    // long unlock notice.
-    std::vector<SummaryRow> rows = summary_rows(s, summary_chars(view_w));
-    if (rows.empty()) {
-        return; // still flying
-    }
-    compact_summary(rows, bottom - 2.0f);
-    constexpr float kColumnsW = 340.0f; // the label and value columns sit in this, centred
-    const float box_w = summary_width(rows, kColumnsW, static_cast<float>(view_w) - 4.0f);
-    const float height = summary_height(rows.size());
-    const float x = std::floor((static_cast<float>(view_w) - box_w) * 0.5f);
-    const float columns = std::floor((static_cast<float>(view_w) - kColumnsW) * 0.5f);
-    const float y = std::max(2.0f, std::floor(bottom - height));
-    const SDL_FRect back{x, y, box_w, height};
-    SDL_SetRenderDrawColor(r, 0, 0, 0, 190);
-    SDL_RenderFillRect(r, &back);
-    float line = y + 5.0f;
-    for (const auto& [label, value] : rows) {
-        const bool total = label == "BANKED" || label == "WOULD BANK";
-        const bool lost = label == "NOT HOME: LOST";
-        const SDL_Color c = total ? kGood : lost ? kWarn : kTitle;
-        if (value.empty()) {
-            centred(r, view_w, line, label, c);
-        } else {
-            text(r, columns + 60.0f, line, label, c);
-            right(r, columns + kColumnsW - 60.0f, line, value, c);
-        }
-        line += kSummaryRowH;
-    }
-}
-
 } // namespace wof::game

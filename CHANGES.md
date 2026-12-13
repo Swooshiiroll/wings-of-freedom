@@ -6,7 +6,7 @@ changes the game adds a line under Unreleased.
 
 ## [Unreleased]
 
-- The end screen no longer cuts off its last lines after a run that unlocks a paint look: each unlock is one line now, and the blank lines between blocks go if the summary would run under the menu.
+- The end screen is one window now: the stats above the menu, with a thin line between them. A run that unlocks a paint look no longer cuts off the last lines under the menu: the blank lines between blocks go if the window is too tall, and an unlock notice goes on one line only if it still doesn't fit.
 
 ## [0.1.0] - 2026-12-12
 

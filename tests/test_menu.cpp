@@ -532,6 +532,54 @@ TEST_CASE("Changing their nation keeps a saved bomber choice while bombers are o
     CHECK(s.range.bomber_plane == static_cast<int>(PlaneId::Heyford));
 }
 
+TEST_CASE("The end screen is one window: the stats over the menu, which doesn't move") {
+    for (const int view_h : {270, 288}) {
+        CAPTURE(view_h);
+        Menu m;
+        open_end(m, true);
+        const MenuLayout l = menu_layout(m, 480, view_h);
+        const float top = end_menu_top(m, view_h);
+        const int menu_rows_n = menu_rows(m);
+
+        // With no stats it is the menu's own panel, as it always was.
+        const EndWindow bare = end_window(m, 480, view_h);
+        CHECK(bare.w == 340.0f);
+        CHECK(bare.x == 70.0f);
+        CHECK(bare.y == doctest::Approx(top));
+        CHECK(bare.h == doctest::Approx(static_cast<float>(menu_rows_n) * l.row_h + 12.0f));
+
+        // Ten stats rows (a plain summary) grow it upward from the same bottom.
+        for (int n = 0; n < 10; ++n) {
+            m.end_rows.push_back(SummaryRow{"A STATS ROW", ""});
+        }
+        const EndWindow win = end_window(m, 480, view_h);
+        CHECK(win.w == 340.0f);
+        CHECK(win.divider_y == doctest::Approx(top)); // the menu's own panel starts here
+        CHECK(win.y == doctest::Approx(top - 108.0f));
+        CHECK(win.y + win.h == doctest::Approx(bare.y + bare.h)); // the bottom hasn't moved
+        CHECK(win.stats_x == 70.0f);
+        CHECK(win.y >= 2.0f); // it fits under the top of the screen, with room to spare
+        // And the menu's own rows are exactly where they were: the mouse still finds them.
+        const MenuLayout after = menu_layout(m, 480, view_h);
+        CHECK(after.y == doctest::Approx(l.y));
+        CHECK(after.row_h == doctest::Approx(l.row_h));
+        CHECK(win.y + win.h <= static_cast<float>(view_h) - static_cast<float>(kPanelH));
+    }
+}
+
+TEST_CASE("The end window widens for a long notice, and the menu stays centred in it") {
+    Menu m;
+    open_end(m, true);
+    m.end_rows.push_back(SummaryRow{"TOUR COMPLETE - NO. 87 SQN NIGHT FIGHTER UNLOCKED", ""});
+    const EndWindow win = end_window(m, 480, 270);
+    CHECK(win.w == doctest::Approx(49.0f * 8.0f + 16.0f));  // 408
+    CHECK(win.x + win.w * 0.5f == doctest::Approx(240.0f)); // centred, as the menu is
+    CHECK(win.stats_x == 70.0f); // the label and value columns keep their 340 px frame
+    // Never wider than the view.
+    const EndWindow narrow = end_window(m, 300, 270);
+    CHECK(narrow.w <= 296.0f);
+}
+
 TEST_CASE("The Controller page: pick your pad, bind a button, clear one, reset and back") {
     Menu m;
     Settings s;

@@ -85,9 +85,27 @@ void compact_summary(std::vector<SummaryRow>& rows, float room) {
     if (summary_height(rows.size()) <= room) {
         return;
     }
-    rows.erase(
-        std::remove_if(rows.begin(), rows.end(), [](const SummaryRow& r) { return r.spacer(); }),
-        rows.end());
+    // The blank rows one at a time, the first first, until the rest fit.
+    while (summary_height(rows.size()) > room) {
+        const auto blank =
+            std::find_if(rows.begin(), rows.end(), [](const SummaryRow& r) { return r.spacer(); });
+        if (blank == rows.end()) {
+            return;
+        }
+        rows.erase(blank);
+    }
+}
+
+std::vector<SummaryRow> fit_summary(const Summary& s, std::size_t fits_across, float room) {
+    // As designed: a notice on two rows (a width of 0 splits any notice with a dash).
+    std::vector<SummaryRow> rows = summary_rows(s, 0);
+    compact_summary(rows, room);
+    if (summary_height(rows.size()) <= room) {
+        return rows;
+    }
+    rows = summary_rows(s, fits_across);
+    compact_summary(rows, room);
+    return rows;
 }
 
 float summary_width(const std::vector<SummaryRow>& rows, float least, float most) {

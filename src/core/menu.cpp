@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <vector>
 
@@ -789,6 +790,23 @@ MenuHit menu_hit(const Menu& m, int view_w, int view_h, float px, float py) noex
 float end_menu_top(const Menu& m, int view_h) noexcept {
     const int rows = rows_of(MenuPage::End, m.training, m.preflight, m.foe_choice, m.end_hangar);
     return layout_of(MenuPage::End, 0, view_h, rows).y - kEndPad;
+}
+
+EndWindow end_window(const Menu& m, int view_w, int view_h) noexcept {
+    constexpr float kFrameW = kEndW + 16.0f; // the menu's panel, and the stats' columns' frame
+    const int rows = rows_of(MenuPage::End, m.training, m.preflight, m.foe_choice, m.end_hangar);
+    const float top = end_menu_top(m, view_h);
+    const float stats_h = m.end_rows.empty() ? 0.0f : summary_height(m.end_rows.size());
+    EndWindow w;
+    w.w = m.end_rows.empty()
+              ? kFrameW
+              : summary_width(m.end_rows, kFrameW, static_cast<float>(view_w) - 4.0f);
+    w.x = std::floor((static_cast<float>(view_w) - w.w) * 0.5f);
+    w.y = top - stats_h;
+    w.h = stats_h + static_cast<float>(rows) * kEndRowH + 2.0f * kEndPad;
+    w.divider_y = top;
+    w.stats_x = std::floor((static_cast<float>(view_w) - kFrameW) * 0.5f);
+    return w;
 }
 
 } // namespace wof
