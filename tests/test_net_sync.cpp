@@ -146,6 +146,7 @@ TEST_CASE("Another plane crosses as it's drawn, close enough not to show") {
     CHECK(s.damage.rammed == b.damage.rammed);
     CHECK(s.damage.engines == b.damage.engines);
     CHECK(s.damage.wounds == b.damage.wounds);
+    CHECK(s.sinking == b.sinking); // a wreck's angle reads it, and the climb
     // Close: angles to a hundredth of a degree, health to an eighth, times to a twentieth.
     CHECK(std::abs(s.heading_deg - b.heading_deg) < 0.01f);
     CHECK(std::abs(s.pitch_deg - b.pitch_deg) <= 0.005f);
@@ -165,13 +166,22 @@ TEST_CASE("Another plane crosses as it's drawn, close enough not to show") {
         CHECK(std::abs(s.damage.charred_s[e] - b.damage.charred_s[e]) <= 0.025f);
     }
     CHECK(std::abs(s.damage.fall_s - b.damage.fall_s) <= 0.025f);
-    // A lost part stays lost: none left is none.
+    CHECK(std::abs(s.climb_u_s - b.climb_u_s) <= 1.0f / 16.0f);
+    CHECK(std::abs(s.fuel - b.fuel) <= 1.0f / 255.0f);
+    // A lost part stays lost: none left is none; and any left is some, however little.
     Body lost = b;
     lost.damage.left_wing = 0.0f;
+    lost.damage.tail = 0.01f;
+    lost.fuel = 0.001f;
     CHECK(seen_body(lost).damage.left_wing == 0.0f);
+    CHECK(seen_body(lost).damage.tail > 0.0f);
+    CHECK(seen_body(lost).fuel > 0.0f); // a leak still sprays
+    // A new plane crosses exactly.
+    const Body fresh;
+    CHECK(seen_body(fresh) == fresh);
     // What isn't drawn doesn't cross.
     CHECK(s.loadout == Loadout{});
-    CHECK(s.fuel == Body{}.fuel);
+    CHECK(s.edge_countdown_s == Body{}.edge_countdown_s);
 }
 
 TEST_CASE("A plane between two snapshots: the short way round, the rest from the earlier") {
@@ -191,6 +201,18 @@ TEST_CASE("A plane between two snapshots: the short way round, the rest from the
     CHECK_FALSE(mid.damage.burning[0]);
     CHECK(body_between(a, b, 1.0f) == b);
     CHECK(body_between(a, b, 0.0f) == a);
+    // A falling plane rolling past upside down: through 180, not back through level.
+    Body roll_a = a;
+    Body roll_b = a;
+    roll_a.bank_deg = 170.0f;
+    roll_b.bank_deg = -170.0f;
+    roll_a.pitch_deg = -175.0f;
+    roll_b.pitch_deg = 175.0f;
+    const Body rolled = body_between(roll_a, roll_b, 0.5f);
+    CHECK(std::abs(rolled.bank_deg) == doctest::Approx(180.0f));
+    CHECK(std::abs(rolled.pitch_deg) == doctest::Approx(180.0f));
+    roll_b.bank_deg = 30.0f; // an ordinary turn is a straight blend
+    CHECK(body_between(roll_a, roll_b, 0.5f).bank_deg == doctest::Approx(100.0f));
     // Into a crash: no sliding in between.
     b.outcome = Outcome::Crashed;
     CHECK(body_between(a, b, 0.5f).x == 0.0f);
@@ -288,6 +310,13 @@ TEST_CASE("A snapshot leaves out planes long gone, but always has the players") 
         sent.push_back(o.index);
     }
     CHECK(sent == std::vector<int>{1, 3});
+    // With the tick each stopped flying, for its wreck.
+    CHECK(s.others[0].ended == 990);
+    CHECK(s.others[1].ended == 990);
+    Snapshot got;
+    REQUIRE(decode(encode(s), got));
+    CHECK(got.others[1].ended == 990);
+    CHECK(got.others[1].body == seen_body(s.others[1].body));
 }
 
 TEST_CASE("A snapshot with something wrong in it is refused") {
@@ -304,6 +333,10 @@ TEST_CASE("A snapshot with something wrong in it is refused") {
     // Another plane past them.
     bad = s;
     bad.others.front().index = 9;
+    CHECK_FALSE(decode(encode(bad), got));
+    // Your own plane as another (it's yours to fly).
+    bad = s;
+    bad.others.front().index = bad.you;
     CHECK_FALSE(decode(encode(bad), got));
     // An outcome that doesn't exist.
     std::vector<std::uint8_t> bytes = encode(s);
@@ -381,4 +414,19 @@ TEST_CASE("The battle's setup, a tick's events and the flak cross whole") {
     moved = field;
     moved.guns[0].wait_s = 3.0f; // not news: nobody sees it
     CHECK(same_guns(flak_news(moved), news));
+}
+
+TEST_CASE("Another plane's fall and fire cost bytes only while it has them") {
+    Rules r;
+    World w = game(r, 2);
+    const std::vector<std::uint32_t> ended(w.bodies.size(), 0);
+    const std::size_t healthy = encode(make_snapshot(w, 0, 0, 0, ended)).size();
+    Damage& d = w.bodies[1].damage;
+    d.going_down = true;
+    d.fall = Fall::Wing;
+    d.burning[0] = true;
+    d.burn_s[0] = 2.0f;
+    const std::size_t hurt = encode(make_snapshot(w, 0, 0, 0, ended)).size();
+    CHECK(hurt == healthy + 11 + 8); // the fall, then the fire's times
+    MESSAGE("a healthy plane: ", healthy, " bytes of snapshot with 2 seats");
 }

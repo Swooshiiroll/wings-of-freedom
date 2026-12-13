@@ -195,20 +195,8 @@ bool open_msg(std::span<const std::uint8_t> msg, MsgKind kind, ByteReader& r) {
     return r.u8() == static_cast<std::uint8_t>(kind);
 }
 
-namespace {
-
-ByteWriter start(MsgKind kind) {
-    return start_msg(kind);
-}
-
-bool open(std::span<const std::uint8_t> msg, MsgKind kind, ByteReader& r) {
-    return open_msg(msg, kind, r);
-}
-
-} // namespace
-
 std::vector<std::uint8_t> encode(const Hello& m) {
-    ByteWriter w = start(MsgKind::Hello);
+    ByteWriter w = start_msg(MsgKind::Hello);
     w.u32(m.protocol);
     w.str(m.version);
     w.str(m.name);
@@ -218,7 +206,7 @@ std::vector<std::uint8_t> encode(const Hello& m) {
 
 bool decode(std::span<const std::uint8_t> msg, Hello& out) {
     ByteReader r(msg);
-    if (!open(msg, MsgKind::Hello, r)) {
+    if (!open_msg(msg, MsgKind::Hello, r)) {
         return false;
     }
     Hello m;
@@ -235,7 +223,7 @@ bool decode(std::span<const std::uint8_t> msg, Hello& out) {
 
 bool peek_hello(std::span<const std::uint8_t> msg, std::uint32_t& protocol, std::string& version) {
     ByteReader r(msg);
-    if (!open(msg, MsgKind::Hello, r)) {
+    if (!open_msg(msg, MsgKind::Hello, r)) {
         return false;
     }
     const std::uint32_t p = r.u32();
@@ -249,7 +237,7 @@ bool peek_hello(std::span<const std::uint8_t> msg, std::uint32_t& protocol, std:
 }
 
 std::vector<std::uint8_t> encode(const Challenge& m) {
-    ByteWriter w = start(MsgKind::Challenge);
+    ByteWriter w = start_msg(MsgKind::Challenge);
     w.bytes(m.nonce);
     w.u8(m.password ? 1 : 0);
     return w.take();
@@ -257,7 +245,7 @@ std::vector<std::uint8_t> encode(const Challenge& m) {
 
 bool decode(std::span<const std::uint8_t> msg, Challenge& out) {
     ByteReader r(msg);
-    if (!open(msg, MsgKind::Challenge, r)) {
+    if (!open_msg(msg, MsgKind::Challenge, r)) {
         return false;
     }
     Challenge m;
@@ -272,7 +260,7 @@ bool decode(std::span<const std::uint8_t> msg, Challenge& out) {
 }
 
 std::vector<std::uint8_t> encode(const Proof& m) {
-    ByteWriter w = start(MsgKind::Proof);
+    ByteWriter w = start_msg(MsgKind::Proof);
     w.bytes(m.signature);
     w.bytes(m.password);
     return w.take();
@@ -280,7 +268,7 @@ std::vector<std::uint8_t> encode(const Proof& m) {
 
 bool decode(std::span<const std::uint8_t> msg, Proof& out) {
     ByteReader r(msg);
-    if (!open(msg, MsgKind::Proof, r)) {
+    if (!open_msg(msg, MsgKind::Proof, r)) {
         return false;
     }
     Proof m;
@@ -294,7 +282,7 @@ bool decode(std::span<const std::uint8_t> msg, Proof& out) {
 }
 
 std::vector<std::uint8_t> encode(const Refuse& m) {
-    ByteWriter w = start(MsgKind::Refuse);
+    ByteWriter w = start_msg(MsgKind::Refuse);
     w.u8(static_cast<std::uint8_t>(m.reason));
     w.str(m.host_version);
     return w.take();
@@ -302,7 +290,7 @@ std::vector<std::uint8_t> encode(const Refuse& m) {
 
 bool decode(std::span<const std::uint8_t> msg, Refuse& out) {
     ByteReader r(msg);
-    if (!open(msg, MsgKind::Refuse, r)) {
+    if (!open_msg(msg, MsgKind::Refuse, r)) {
         return false;
     }
     Refuse m;
@@ -342,7 +330,7 @@ std::string refuse_text(const Refuse& r, std::string_view our_version) {
 }
 
 std::vector<std::uint8_t> encode(const Welcome& m) {
-    ByteWriter w = start(MsgKind::Welcome);
+    ByteWriter w = start_msg(MsgKind::Welcome);
     w.u8(m.seat);
     w.u8(m.max_players);
     w.str(m.tuning);
@@ -352,7 +340,7 @@ std::vector<std::uint8_t> encode(const Welcome& m) {
 
 bool decode(std::span<const std::uint8_t> msg, Welcome& out) {
     ByteReader r(msg);
-    if (!open(msg, MsgKind::Welcome, r)) {
+    if (!open_msg(msg, MsgKind::Welcome, r)) {
         return false;
     }
     Welcome m;
@@ -368,7 +356,7 @@ bool decode(std::span<const std::uint8_t> msg, Welcome& out) {
 }
 
 std::vector<std::uint8_t> encode(const Inputs& m) {
-    ByteWriter w = start(MsgKind::Inputs);
+    ByteWriter w = start_msg(MsgKind::Inputs);
     w.u32(m.first);
     w.u32(m.seen);
     w.u8(static_cast<std::uint8_t>(std::min(m.commands.size(), kMaxInputs)));
@@ -380,7 +368,7 @@ std::vector<std::uint8_t> encode(const Inputs& m) {
 
 bool decode(std::span<const std::uint8_t> msg, Inputs& out) {
     ByteReader r(msg);
-    if (!open(msg, MsgKind::Inputs, r)) {
+    if (!open_msg(msg, MsgKind::Inputs, r)) {
         return false;
     }
     Inputs m;
@@ -401,11 +389,11 @@ bool decode(std::span<const std::uint8_t> msg, Inputs& out) {
 }
 
 std::vector<std::uint8_t> encode_bye() {
-    return start(MsgKind::Bye).take();
+    return start_msg(MsgKind::Bye).take();
 }
 
 std::vector<std::uint8_t> encode_lan_query() {
-    ByteWriter w = start(MsgKind::LanQuery);
+    ByteWriter w = start_msg(MsgKind::LanQuery);
     w.u32(kLanMagic);
     w.u32(kNetProtocol);
     std::vector<std::uint8_t> q = w.take();
@@ -415,7 +403,7 @@ std::vector<std::uint8_t> encode_lan_query() {
 
 bool decode_lan_query(std::span<const std::uint8_t> msg) {
     ByteReader r(msg);
-    if (!open(msg, MsgKind::LanQuery, r)) {
+    if (!open_msg(msg, MsgKind::LanQuery, r)) {
         return false;
     }
     const std::uint32_t magic = r.u32();
@@ -425,7 +413,7 @@ bool decode_lan_query(std::span<const std::uint8_t> msg) {
 }
 
 std::vector<std::uint8_t> encode(const LanReply& m) {
-    ByteWriter w = start(MsgKind::LanReply);
+    ByteWriter w = start_msg(MsgKind::LanReply);
     w.u32(kLanMagic);
     w.u32(m.protocol);
     w.str(m.version);
@@ -440,7 +428,7 @@ std::vector<std::uint8_t> encode(const LanReply& m) {
 
 bool decode(std::span<const std::uint8_t> msg, LanReply& out) {
     ByteReader r(msg);
-    if (!open(msg, MsgKind::LanReply, r)) {
+    if (!open_msg(msg, MsgKind::LanReply, r)) {
         return false;
     }
     LanReply m;

@@ -7,6 +7,7 @@
 
 #include "core/net_play.hpp"
 #include "core/seats.hpp"
+#include "core/waves.hpp"
 #include "core/world.hpp"
 
 #include <doctest/doctest.h>
@@ -211,12 +212,67 @@ TEST_CASE("The host flies a seat's commands in order, each once, and the last he
 }
 
 TEST_CASE("A player's game far ahead of the host has its oldest commands dropped") {
+    static_assert(InputQueue::kMaxWaiting == kMaxInputs, "the steps below fill it exactly");
     InputQueue q;
-    std::vector<InputCommand> many(InputQueue::kMaxWaiting + 3, turn_right());
-    q.add(inputs(1, many));
+    const std::vector<InputCommand> eight(kMaxInputs, turn_right());
+    q.add(inputs(1, eight)); // 1-8 waiting: full
+    CHECK(q.waiting() == 8);
+    q.add(inputs(2, eight)); // 9 too: over, so down to the newest two, 8 and 9
     CHECK(q.waiting() == InputQueue::kKeep);
+    // The next message repeats the dropped ones: they stay dropped, and only 10 is new.
+    q.add(inputs(3, eight));
+    CHECK(q.waiting() == InputQueue::kKeep + 1);
     (void)q.next();
-    CHECK(q.ack() == InputQueue::kMaxWaiting + 3 - InputQueue::kKeep + 1);
+    CHECK(q.ack() == 8);
+}
+
+TEST_CASE("A player's game seated past the setup's fits still has a plane to fly") {
+    Rules r;
+    r.add_fit(Fit{PlaneId::P12E, Outfit{}});
+    GameStart g;
+    g.fits = r.fits;
+    ClientSync c;
+    c.start(g, 2, r);
+    REQUIRE(c.world().bodies.size() >= 3);
+    (void)c.tick(turn_right(), r);
+    CHECK(c.drawn_own().outcome != Outcome::Flying); // not until a snapshot says so
+}
+
+TEST_CASE("A heavy gun's muzzle flash shows when the time shown reaches the tick it fired") {
+    Rules r;
+    r.add_fit(Fit{PlaneId::P12E, Outfit{}});
+    World w;
+    start_seats(w, r, 1, 0b1u);
+    w.flak.guns.resize(2);
+    w.flak.guns[0].kind = FlakKind::Heavy;
+    GameStart g;
+    g.fits = r.fits;
+    ClientSync c;
+    c.start(g, 0, r);
+    c.on_flak(flak_news(w.flak));
+    const std::vector<std::uint32_t> ended(w.bodies.size(), 0);
+    bool flashed = false;
+    for (std::uint32_t t = 90; t <= 130; t += 2) {
+        // Gun 0 fired in the tick that made tick 100 (and never again); gun 1 never.
+        w.tick = t;
+        w.flak.guns[0].since_fired_s = t >= 100 ? static_cast<float>(t - 100) * kTickSeconds : 1e9f;
+        const Snapshot s = make_snapshot(w, 0, 0, t > 4 ? t - 4 : 0, ended);
+        Snapshot got;
+        REQUIRE(decode(encode(s), got));
+        c.on_snapshot(got, r);
+        for (int k = 0; k < 2; ++k) {
+            (void)c.tick({}, r);
+            const float since = c.world().flak.guns[0].since_fired_s;
+            if (c.shown() < 100) {
+                CHECK(since > 1.0f);
+            } else {
+                CHECK(since == doctest::Approx(static_cast<float>(c.shown() - 100) * kTickSeconds));
+                flashed = true;
+            }
+            CHECK(c.world().flak.guns[1].since_fired_s > 1.0f);
+        }
+    }
+    CHECK(flashed);
 }
 
 TEST_CASE("Snapshots go out net.snapshot_hz times a second") {
@@ -301,6 +357,37 @@ TEST_CASE("The others are shown a little behind, where the host had them, and th
         }
     }
     CHECK(checked > 500);
+    CHECK(rounds_checked > 1000);
+}
+
+TEST_CASE("With jitter, the others' rounds stay where the host had them") {
+    Pair p;
+    std::uint32_t seed = 777;
+    const auto jitter = [&seed](bool) {
+        seed = seed * 1664525u + 1013904223u;
+        return 3 + static_cast<int>((seed >> 8u) % 6);
+    };
+    const auto none = [](bool) { return false; };
+    int rounds_checked = 0;
+    for (int t = 0; t < 600; ++t) {
+        p.tick(script(t), host_script(t), jitter, none);
+        if (t < 60) {
+            continue;
+        }
+        const auto& host_rounds = p.host_rounds0[p.player.shown()];
+        for (const Round& r : p.player.world().rounds) {
+            if (r.owner != 0) {
+                continue;
+            }
+            const bool there =
+                std::any_of(host_rounds.begin(), host_rounds.end(), [&](const Round& h) {
+                    return std::abs(h.x - r.x) < 0.05f && std::abs(h.y - r.y) < 0.05f &&
+                           std::abs(h.z - r.z) < 0.05f;
+                });
+            CHECK(there);
+            ++rounds_checked;
+        }
+    }
     CHECK(rounds_checked > 1000);
 }
 
@@ -416,4 +503,43 @@ TEST_CASE("The host sends the flak when a gun changes, and the player's game sho
     CHECK_FALSE(c.world().flak.guns[0].alive);
     CHECK(c.world().flak.guns[1].x == 300.0f);
     CHECK(c.world().flak.destroyed == 1);
+}
+
+TEST_CASE("A full game's snapshots: eight players firing into a wave") {
+    Rules r;
+    for (int s = 0; s < 8; ++s) {
+        r.add_fit(Fit{PlaneId::P12E, Outfit{}});
+    }
+    World w;
+    start_seats(w, r, 8, 0xffu);
+    w.waves = start_waves(r, Nation::Germany, 3);
+    w.waves.timer_s = 0.0f;
+    HostSync host(8);
+    std::size_t biggest = 0;
+    std::size_t total = 0;
+    int sent = 0;
+    std::size_t most_planes = 0;
+    for (int t = 0; t < 60 * 30; ++t) {
+        std::vector<InputCommand> cmds(8);
+        for (std::size_t s = 0; s < cmds.size(); ++s) {
+            cmds[s].guns = (t / 40 + static_cast<int>(s)) % 3 != 0;
+            cmds[s].turn = static_cast<std::int8_t>((t / 90 + static_cast<int>(s)) % 3 * 40 - 40);
+        }
+        step(w, cmds, r);
+        host.stepped(w);
+        most_planes = std::max(most_planes, w.bodies.size());
+        if (HostSync::snapshot_tick(w.tick, 30.0f)) {
+            // The player has every snapshot so far (they say so with each tick's Inputs).
+            host.inputs(1, Inputs{static_cast<std::uint32_t>(t + 1),
+                                  {InputCommand{}},
+                                  static_cast<std::uint32_t>(w.tick) - 2});
+            const std::size_t bytes = encode(host.snapshot(w, 1)).size();
+            biggest = std::max(biggest, bytes);
+            total += bytes;
+            ++sent;
+        }
+    }
+    MESSAGE("8 players, up to ", most_planes, " planes: snapshots average ", total / sent,
+            " bytes, biggest ", biggest, " (", total * 8 / 30 / 1000, " kbit/s to each player)");
+    CHECK(biggest < 16384);
 }

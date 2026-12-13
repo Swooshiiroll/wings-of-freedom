@@ -9,10 +9,11 @@ namespace wof {
 
 void InputQueue::add(const Inputs& in) {
     seen_ = std::max(seen_, in.seen);
+    const std::uint32_t done = std::max(last_, dropped_);
     for (std::size_t k = 0; k < in.commands.size(); ++k) {
         const std::uint32_t seq = in.first + static_cast<std::uint32_t>(k);
-        if (seq <= last_) {
-            continue; // flown already
+        if (seq <= done) {
+            continue; // flown or dropped already
         }
         const auto at = std::lower_bound(queue_.begin(), queue_.end(), seq,
                                          [](const std::pair<std::uint32_t, InputCommand>& e,
@@ -22,7 +23,9 @@ void InputQueue::add(const Inputs& in) {
         }
     }
     if (queue_.size() > kMaxWaiting) {
-        queue_.erase(queue_.begin(), queue_.end() - static_cast<std::ptrdiff_t>(kKeep));
+        const auto keep = queue_.end() - static_cast<std::ptrdiff_t>(kKeep);
+        dropped_ = (keep - 1)->first;
+        queue_.erase(queue_.begin(), keep);
     }
 }
 
@@ -46,7 +49,8 @@ InputCommand InputQueue::next() {
     return c;
 }
 
-HostSync::HostSync(int seats) : queues_(static_cast<std::size_t>(std::max(seats, 1))) {}
+HostSync::HostSync(int seats)
+    : queues_(static_cast<std::size_t>(std::max(seats, 1))), sent_(queues_.size()) {}
 
 void HostSync::inputs(int seat, const Inputs& in) {
     if (seat > 0 && static_cast<std::size_t>(seat) < queues_.size()) {
@@ -57,6 +61,7 @@ void HostSync::inputs(int seat, const Inputs& in) {
 void HostSync::reset_seat(int seat) {
     if (seat >= 0 && static_cast<std::size_t>(seat) < queues_.size()) {
         queues_[static_cast<std::size_t>(seat)] = InputQueue{};
+        sent_[static_cast<std::size_t>(seat)] = {};
     }
 }
 
@@ -85,9 +90,15 @@ void HostSync::stepped(const World& w) {
     }
 }
 
-Snapshot HostSync::snapshot(const World& w, int seat) const {
-    const InputQueue& q = queues_[static_cast<std::size_t>(seat)];
-    return make_snapshot(w, seat, q.ack(), q.seen(), ended_);
+Snapshot HostSync::snapshot(const World& w, int seat) {
+    const auto s = static_cast<std::size_t>(seat);
+    auto& [before_last, last] = sent_[s];
+    // What's new since the one before last: so everything goes twice, unless the player has
+    // already said they have it.
+    const std::uint32_t since = std::max(queues_[s].seen(), before_last);
+    before_last = last;
+    last = static_cast<std::uint32_t>(w.tick);
+    return make_snapshot(w, seat, queues_[s].ack(), since, ended_);
 }
 
 std::uint32_t HostSync::ack(int seat) const noexcept {
@@ -135,6 +146,11 @@ Body unseen() {
     return b;
 }
 
+// Your own guns' rounds and your bombs: flown here at your time, not the others'.
+bool own_shot(const Round& r, int you) {
+    return r.owner == you && !r.gunner;
+}
+
 } // namespace
 
 void ClientSync::start(const GameStart& g, int you, const Rules& rules) {
@@ -146,14 +162,16 @@ void ClientSync::start(const GameStart& g, int you, const Rules& rules) {
     world_.match.friendly_fire = g.friendly_fire;
     world_.match.teamkill_penalty = g.teamkill_penalty;
     world_.match.enemy_collisions = g.enemy_collisions;
-    world_.seats.resize(g.fits.size());
-    for (std::size_t s = 0; s < g.fits.size(); ++s) {
-        Body b = new_plane(rules, g.fits[s].type, 0.0f, 0.0f, 0.0f, static_cast<int>(s));
+    world_.seats.resize(std::max(g.fits.size(), static_cast<std::size_t>(you) + 1));
+    for (std::size_t s = 0; s < world_.seats.size(); ++s) {
+        const PlaneId type = s < g.fits.size() ? g.fits[s].type : PlaneId::P12E;
+        Body b = new_plane(rules, type, 0.0f, 0.0f, 0.0f, static_cast<int>(s));
         b.outcome = Outcome::ReturnedHome; // until the first snapshot
         world_.bodies.push_back(b);
     }
     history_.resize(world_.bodies.size());
     pilots_.resize(world_.bodies.size());
+    ended_.resize(world_.bodies.size());
 }
 
 void ClientSync::on_snapshot(const Snapshot& s, const Rules& rules) {
@@ -169,6 +187,7 @@ void ClientSync::on_snapshot(const Snapshot& s, const Rules& rules) {
         world_.bodies.resize(s.bodies, unseen());
         history_.resize(s.bodies);
         pilots_.resize(s.bodies);
+        ended_.resize(s.bodies);
     }
     for (const OtherBody& o : s.others) {
         auto& h = history_[o.index];
@@ -177,6 +196,7 @@ void ClientSync::on_snapshot(const Snapshot& s, const Rules& rules) {
             h.pop_front();
         }
         pilots_[o.index] = o.pilot;
+        ended_[o.index] = o.ended;
     }
     world_.pilots.clear();
     for (std::size_t i = 0; i < pilots_.size(); ++i) {
@@ -189,32 +209,36 @@ void ClientSync::on_snapshot(const Snapshot& s, const Rules& rules) {
             world_.pilots.push_back(p);
         }
     }
-    // New rounds and bombs: from before this tick, and not in hand already.
+    // New rounds, bombs and flashes: from before this tick, and not in hand already.
     for (const Round& r : s.rounds) {
         if (r.born >= shots_through_) {
-            waiting_.push_back(Shot{s.tick, r, {}, false});
+            waiting_.push_back(Shot{Shot::Kind::Round, s.tick, r, {}, 0});
         }
     }
     for (const Bomb& b : s.bombs) {
         if (b.born >= shots_through_) {
-            waiting_.push_back(Shot{s.tick, {}, b, true});
+            waiting_.push_back(Shot{Shot::Kind::Bomb, s.tick, {}, b, 0});
+        }
+    }
+    for (const auto& [gun, fired] : s.flashes) {
+        if (fired >= shots_through_) {
+            // Shown as the time shown reaches the tick after it fired, when the host's flash began.
+            waiting_.push_back(Shot{Shot::Kind::Flash, fired + 1, {}, {}, gun});
         }
     }
     shots_through_ = std::max(shots_through_, s.tick);
 
     // Your plane: the host's, flown on again with your commands it hasn't flown yet. When this
     // game flew it to just the same place, there's nothing to do.
-    Body& own = world_.bodies[static_cast<std::size_t>(you_)];
     const bool in_ring = s.ack <= seq_ && seq_ - s.ack < kRing;
     if (in_ring && s.ack != 0) {
         const Slot& slot = ring_[s.ack % kRing];
         if (slot.seq == s.ack && slot.after == s.own) {
             return;
         }
-    }
-    if (in_ring && s.ack != 0) {
         ++corrections_;
     }
+    Body& own = world_.bodies[static_cast<std::size_t>(you_)];
     const Body before = own;
     own = s.own;
     if (in_ring) {
@@ -275,24 +299,77 @@ void ClientSync::fly_own(const InputCommand& cmd, const Rules& rules, bool keep_
     }
 }
 
-// Everything in the air one tick on, as the host moves it, but hitting nothing: hits are the
-// host's, and come as events.
-void ClientSync::move_shots(const Rules& rules) {
-    std::erase_if(world_.rounds, [](Round& r) {
-        r.x += r.vx * kTickSeconds;
-        r.y += r.vy * kTickSeconds;
-        r.z += r.vz * kTickSeconds;
-        r.life_s -= kTickSeconds;
-        return r.life_s <= 0.0f || r.z <= 0.0f;
-    });
-    std::erase_if(world_.bombs, [&](Bomb& m) {
-        float gx = 0.0f;
-        float gy = 0.0f;
-        return bomb_fall(m, rules.flight.gravity, gx, gy);
-    });
-    for (FlakGun& g : world_.flak.guns) {
-        g.since_fired_s += kTickSeconds;
+// Everything in the air moved on, as the host moves it, but hitting nothing (hits are the host's,
+// and come as events): your own guns' rounds and your bombs a tick, at your time; everything else
+// `others_ticks`, as far as the time shown moved.
+void ClientSync::move_shots(const Rules& rules, std::uint32_t others_ticks) {
+    for (Round& r : world_.rounds) {
+        const std::uint32_t n = own_shot(r, you_) ? 1 : others_ticks;
+        for (std::uint32_t k = 0; k < n && r.life_s > 0.0f && r.z > 0.0f; ++k) {
+            r.x += r.vx * kTickSeconds;
+            r.y += r.vy * kTickSeconds;
+            r.z += r.vz * kTickSeconds;
+            r.life_s -= kTickSeconds;
+        }
     }
+    std::erase_if(world_.rounds, [](const Round& r) { return r.life_s <= 0.0f || r.z <= 0.0f; });
+    std::vector<Bomb> bombs;
+    bombs.reserve(world_.bombs.size());
+    for (Bomb m : world_.bombs) {
+        const std::uint32_t n = m.owner == you_ ? 1 : others_ticks;
+        bool down = false;
+        for (std::uint32_t k = 0; k < n && !down; ++k) {
+            float gx = 0.0f;
+            float gy = 0.0f;
+            down = bomb_fall(m, rules.flight.gravity, gx, gy);
+        }
+        if (!down) {
+            bombs.push_back(m);
+        }
+    }
+    world_.bombs = std::move(bombs);
+    for (FlakGun& g : world_.flak.guns) {
+        g.since_fired_s += static_cast<float>(others_ticks) * kTickSeconds;
+    }
+}
+
+// Rounds, bombs and flashes whose tick the time shown has reached: caught up to it, then flying.
+void ClientSync::release_shots(const Rules& rules) {
+    std::vector<Shot> still;
+    for (const Shot& s : waiting_) {
+        if (s.at > shown_) {
+            still.push_back(s);
+            continue;
+        }
+        const std::uint32_t late = shown_ - s.at;
+        if (s.kind == Shot::Kind::Bomb) {
+            Bomb m = s.bomb;
+            bool down = false;
+            for (std::uint32_t k = 0; k < late && !down; ++k) {
+                float gx = 0.0f;
+                float gy = 0.0f;
+                down = bomb_fall(m, rules.flight.gravity, gx, gy);
+            }
+            if (!down) {
+                world_.bombs.push_back(m);
+            }
+        } else if (s.kind == Shot::Kind::Round) {
+            Round r = s.round;
+            const float ahead = static_cast<float>(late) * kTickSeconds;
+            r.x += r.vx * ahead;
+            r.y += r.vy * ahead;
+            r.z += r.vz * ahead;
+            r.life_s -= ahead;
+            if (r.life_s > 0.0f && r.z > 0.0f) {
+                world_.rounds.push_back(r);
+            }
+        } else if (s.gun < world_.flak.guns.size()) {
+            // A flash: unless the gun has fired since.
+            float& since = world_.flak.guns[s.gun].since_fired_s;
+            since = std::min(since, static_cast<float>(late) * kTickSeconds);
+        }
+    }
+    waiting_ = std::move(still);
 }
 
 void ClientSync::show_others() {
@@ -325,10 +402,10 @@ Inputs ClientSync::tick(const InputCommand& cmd, const Rules& rules) {
     slot.cmd = cmd;
     fly_own(cmd, rules, true);
     slot.after = world_.bodies[static_cast<std::size_t>(you_)];
-    move_shots(rules);
 
     // The time shown moves on a tick, kept kBehindTicks behind the newest snapshot: catching up
     // when it has fallen behind, waiting when it has run ahead, and jumping after a long gap.
+    const std::uint32_t was = shown_;
     if (newest_ != 0) {
         const std::uint32_t target = newest_ > kBehindTicks ? newest_ - kBehindTicks : 0;
         if (shown_ == 0 || shown_ + 2 * kBehindTicks < target) {
@@ -340,40 +417,9 @@ Inputs ClientSync::tick(const InputCommand& cmd, const Rules& rules) {
         }
         shown_ = std::min(shown_, newest_);
     }
-    // Rounds and bombs whose snapshot's time has come: caught up to now, then flying.
-    std::erase_if(waiting_, [&](Shot& s) {
-        if (s.at > shown_) {
-            return false;
-        }
-        if (s.is_bomb) {
-            Bomb m = s.bomb;
-            float gx = 0.0f;
-            float gy = 0.0f;
-            bool down = false;
-            for (std::uint32_t k = s.at; k < shown_ && !down; ++k) {
-                down = bomb_fall(m, rules.flight.gravity, gx, gy);
-            }
-            if (!down) {
-                world_.bombs.push_back(m);
-            }
-            return true;
-        }
-        Round r = s.round;
-        const float ahead = static_cast<float>(shown_ - s.at) * kTickSeconds;
-        r.x += r.vx * ahead;
-        r.y += r.vy * ahead;
-        r.z += r.vz * ahead;
-        r.life_s -= ahead;
-        if (r.life_s > 0.0f && r.z > 0.0f) {
-            world_.rounds.push_back(r);
-        }
-        // A flak gun's round: its muzzle flashes.
-        const int gun = -2 - r.owner;
-        if (gun >= 0 && static_cast<std::size_t>(gun) < world_.flak.guns.size()) {
-            world_.flak.guns[static_cast<std::size_t>(gun)].since_fired_s = 0.0f;
-        }
-        return true;
-    });
+    // Everything in the air moves on with it (yours a tick), then what's come due joins it.
+    move_shots(rules, was == 0 ? 0 : shown_ - was);
+    release_shots(rules);
     // The events of the ticks shown.
     world_.events.clear();
     while (!events_.empty() && events_.front().tick <= shown_) {
@@ -402,6 +448,12 @@ Inputs ClientSync::tick(const InputCommand& cmd, const Rules& rules) {
         in.commands.push_back(ring_[q % kRing].cmd);
     }
     return in;
+}
+
+std::uint32_t ClientSync::ended(int body) const noexcept {
+    return body >= 0 && static_cast<std::size_t>(body) < ended_.size()
+               ? ended_[static_cast<std::size_t>(body)]
+               : 0;
 }
 
 Body ClientSync::drawn_own() const noexcept {

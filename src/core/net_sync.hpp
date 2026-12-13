@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <span>
+#include <utility>
 #include <vector>
 
 #include "core/net_msg.hpp"
@@ -43,14 +44,16 @@ struct PilotView {
 };
 [[nodiscard]] PilotView pilot_view(const World& w, int body) noexcept;
 
-// Another plane in a snapshot: as a player's game draws it, in about 60 bytes. Where it is and how
-// it sits, its speed and throttle, the damage you can see (each part's health, a fall, fire), and
-// its pilot. Angles go to a hundredth of a degree, health to an eighth of a point; the rest of a
-// Body (its guns, fuel, the edge's countdown) stays at its defaults.
+// Another plane in a snapshot, as a player's game draws it: about 45 bytes, more while it falls or
+// burns. Where it is, how it sits and moves, the damage you can see (each part's health, a fall, a
+// fire, a leak), its pilot, and when it stopped flying (a wreck's look comes from that tick).
+// Angles go to a hundredth of a degree, health to an eighth of a point (any left stays some); the
+// rest of a Body (its guns, the edge's countdown) stays at its defaults.
 struct OtherBody {
     std::uint16_t index = 0; // in World::bodies
     Body body;
     PilotView pilot;
+    std::uint32_t ended = 0; // the host's tick it stopped flying (0: flying)
     friend constexpr bool operator==(const OtherBody&, const OtherBody&) = default;
 };
 // A body as a snapshot carries another plane: what's left of it after the trip.
@@ -75,20 +78,25 @@ struct Snapshot {
     Body own;
     // The other planes flying, a player's always, and any that stopped flying in the last 2 s.
     std::vector<OtherBody> others;
-    // Rounds fired and bombs dropped since the player's last snapshot, still in the air now; not
-    // their own guns' or bombs' (their game has those already), their gunner's yes.
+    // Rounds fired and bombs dropped lately (each goes in two snapshots, against one lost), still
+    // in the air now; not their own guns' or bombs' (their game has those already), their gunner's
+    // yes.
     std::vector<Round> rounds;
     std::vector<Bomb> bombs;
+    // The flak guns that fired lately, for their muzzle flash: each gun's index and the tick it
+    // fired.
+    std::vector<std::pair<std::uint16_t, std::uint32_t>> flashes;
 };
 // Planes that stopped flying are sent this long after (for their fall to finish on screen).
 inline constexpr std::uint32_t kEndedTicks = 120;
-// A player behind by more than this misses the older rounds (a lost few look like a short pause).
+// Rounds, bombs and flashes from further back than this are never sent (a long gap looks like a
+// short pause in the firing).
 inline constexpr std::uint32_t kRoundsBackTicks = 30;
 
-// The snapshot of `w` for seat `you`, who has flown up to command `ack` and has snapshots up to
-// tick `seen`. `ended[i]` is the tick body i stopped flying (0: flying, or long gone).
-[[nodiscard]] Snapshot make_snapshot(const World& w, int you, std::uint32_t ack, std::uint32_t seen,
-                                     std::span<const std::uint32_t> ended);
+// The snapshot of `w` for seat `you`, who has flown up to command `ack`, with the rounds, bombs and
+// flashes fired from tick `since` on. `ended[i]` is the tick body i stopped flying (0: flying).
+[[nodiscard]] Snapshot make_snapshot(const World& w, int you, std::uint32_t ack,
+                                     std::uint32_t since, std::span<const std::uint32_t> ended);
 
 // A tick's events, for every player: tick is the World::tick after it (its snapshot's).
 struct TickEvents {

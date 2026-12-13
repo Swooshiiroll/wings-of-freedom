@@ -45,7 +45,9 @@ them under its version (see CLAUDE.md, "Releasing").
     of players, a lost key's save found again by name and IP.
 - **Multiplayer 4, the world in sync** (#338): headless, no game uses it yet.
   - **Messages** (`core/net_sync.*`): the battle's setup, snapshots (your own plane whole, the
-    others as they're drawn, new rounds and bombs), a tick's events, and the flak guns.
+    others as they're drawn, new rounds, bombs and flak flashes, each sent twice), a tick's events,
+    and the flak guns. Eight players firing into a wave: about 1.9 KB a snapshot, 450 kbit/s to
+    each player.
   - **Play** (`core/net_play.*`): the host flies each seat's commands in order, holding the last
     through a gap; a player's game flies its own plane ahead on its commands, bit for bit as the
     host will, eases in a correction, and shows the others 6 ticks behind, between snapshots.

@@ -44,6 +44,7 @@ class InputQueue {
   private:
     std::deque<std::pair<std::uint32_t, InputCommand>> queue_; // by number, oldest first
     std::uint32_t last_ = 0;
+    std::uint32_t dropped_ = 0; // the newest dropped: older never come back in
     std::uint32_t seen_ = 0;
     InputCommand held_;
     int missed_ = 0;
@@ -61,7 +62,9 @@ class HostSync {
     [[nodiscard]] std::vector<InputCommand> commands(const InputCommand& host_own);
     // After step(): notes the planes that stopped flying this tick.
     void stepped(const World& w);
-    [[nodiscard]] Snapshot snapshot(const World& w, int seat) const;
+    // The snapshot for a seat. Each round, bomb and flash goes in two of its snapshots (against one
+    // lost), or until the player says they have it.
+    [[nodiscard]] Snapshot snapshot(const World& w, int seat);
     // The last of a seat's own commands flown.
     [[nodiscard]] std::uint32_t ack(int seat) const noexcept;
     // This tick's events, for everyone (after step()).
@@ -73,8 +76,9 @@ class HostSync {
 
   private:
     std::vector<InputQueue> queues_;
-    std::vector<std::uint32_t> ended_; // by body: the tick it stopped flying
-    std::vector<Outcome> outcomes_;    // by body, as last seen
+    std::vector<std::array<std::uint32_t, 2>> sent_; // by seat: its last two snapshots' ticks
+    std::vector<std::uint32_t> ended_;               // by body: the tick it stopped flying
+    std::vector<Outcome> outcomes_;                  // by body, as last seen
     std::optional<FlakNews> flak_sent_;
 };
 
@@ -113,8 +117,13 @@ class ClientSync {
     // The host tick the other planes are shown at.
     [[nodiscard]] std::uint32_t shown() const noexcept { return shown_; }
     [[nodiscard]] std::uint32_t sequence() const noexcept { return seq_; }
+    // The host tick another plane stopped flying (0: flying, or not seen to stop): its wreck's look
+    // comes from that tick, as the host's does.
+    [[nodiscard]] std::uint32_t ended(int body) const noexcept;
     // Snapshots that found your plane somewhere other than where this game had flown it (a hit, a
-    // landing, a command the host flew late): for the tests and a network readout.
+    // landing, a command the host flew late): for the tests and a network readout. Between a host
+    // and a player on different systems (Windows and Linux) the last bit of a sine can differ, so
+    // there every snapshot may correct a hair's breadth: harmless, but this counts it.
     [[nodiscard]] int corrections() const noexcept { return corrections_; }
 
   private:
@@ -123,15 +132,18 @@ class ClientSync {
         InputCommand cmd;
         Body after; // your plane after this command, as flown here
     };
-    struct Shot { // a round or bomb waiting until the time shown reaches its snapshot
+    // A round, a bomb or a flak gun's flash, waiting until the time shown reaches its tick.
+    struct Shot {
+        enum class Kind : std::uint8_t { Round, Bomb, Flash } kind = Kind::Round;
         std::uint32_t at = 0;
         Round round;
         Bomb bomb;
-        bool is_bomb = false;
+        std::uint16_t gun = 0;
     };
 
     void fly_own(const InputCommand& cmd, const Rules& rules, bool keep_shots);
-    void move_shots(const Rules& rules);
+    void move_shots(const Rules& rules, std::uint32_t others_ticks);
+    void release_shots(const Rules& rules);
     void show_others();
 
     World world_;
@@ -143,6 +155,7 @@ class ClientSync {
     std::uint32_t shots_through_ = 0; // rounds and bombs fired before this tick are in hand
     std::vector<std::deque<std::pair<std::uint32_t, Body>>> history_; // by body
     std::vector<PilotView> pilots_;                                   // by body
+    std::vector<std::uint32_t> ended_;                                // by body
     std::vector<Shot> waiting_;
     std::deque<TickEvents> events_;
     float ease_x_ = 0.0f, ease_y_ = 0.0f, ease_z_ = 0.0f; // the correction left to ease in
