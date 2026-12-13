@@ -45,7 +45,11 @@ The numbers come from the plane's **rank**, its step in its line (1 to 12; owner
   - `ACE ACHIEVED - <LOOK> UNLOCKED`
   - `EXPERTE ACHIEVED - <LOOK> UNLOCKED` (German planes)
   - `TOUR COMPLETE - <LOOK> UNLOCKED`
-- **The end screen** lists the run's unlocks the same way.
+- **The end screen** lists the run's unlocks the same way, each on one line (two, split at the dash,
+  only if it's wider than the view). If the summary is then taller than the room above the end menu
+  (108 px at the smallest view, 480x270), its blank lines between blocks go (#348); two unlocks in
+  one run on a saved game, which also shows the nation's points, still need one line more than there is
+  there.
 - **It's saved at once,** so it stays unlocked even if the run ends badly.
 
 ## The Hangar (#310)

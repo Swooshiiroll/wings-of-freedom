@@ -10,6 +10,7 @@
 
 #include "core/plane_rules.hpp"
 #include "core/planes.hpp"
+#include "core/summary_layout.hpp"
 #include "core/upgrades.hpp"
 #include "game/ui_draw.hpp"
 
@@ -792,8 +793,8 @@ void draw_summary(SDL_Renderer* r, const Summary& s, int view_w, float bottom) {
         how = s.reason;
     }
     const auto number = [](int v) { return grouped(static_cast<float>(v), 1); };
-    // Rows of label and value; an empty value centres the label.
-    std::vector<std::pair<std::string, std::string>> rows;
+    // Rows of label and value; an empty value centres the label (core/summary_layout.hpp).
+    std::vector<SummaryRow> rows;
     rows.emplace_back(how, "");
     rows.emplace_back("TIME " + std::to_string(s.seconds / 60) + ":" +
                           (s.seconds % 60 < 10 ? "0" : "") + std::to_string(s.seconds % 60) +
@@ -804,13 +805,14 @@ void draw_summary(SDL_Renderer* r, const Summary& s, int view_w, float bottom) {
                       "");
     rows.emplace_back("BOMBERS THROUGH TO YOUR BASE: " + std::to_string(s.through), "");
     rows.emplace_back("FLAK GUNS DESTROYED: " + std::to_string(s.guns), "");
-    // The paint looks unlocked this run (#290): "ACE ACHIEVED -" over "<LOOK> UNLOCKED".
+    // The paint looks unlocked this run (#290), each as the message strip said it, on one row (two,
+    // "ACE ACHIEVED -" over "<LOOK> UNLOCKED", only if it's wider than the view).
+    const auto fits_across = static_cast<std::size_t>(
+        std::max(0.0f, (static_cast<float>(view_w) - 16.0f) / kSummaryGlyph));
     for (const std::string& u : s.unlocks) {
-        const std::size_t dash = u.find(" - ");
         rows.emplace_back("", "");
-        rows.emplace_back(dash == std::string::npos ? u : u.substr(0, dash + 2), "");
-        if (dash != std::string::npos) {
-            rows.emplace_back(u.substr(dash + 3), "");
+        for (SummaryRow& row : unlock_rows(u, fits_across)) {
+            rows.push_back(std::move(row));
         }
     }
     rows.emplace_back("", "");
@@ -824,10 +826,13 @@ void draw_summary(SDL_Renderer* r, const Summary& s, int view_w, float bottom) {
                           number(s.points_now));
     }
 
-    constexpr float kW = 340.0f;
-    const float height = static_cast<float>(rows.size()) * 10.0f + 8.0f;
+    // The end menu is under it: if the rows are taller than the room above, the blank rows between
+    // blocks go (#348), and the box widens for a long notice.
+    compact_summary(rows, bottom - 2.0f);
+    const float kW = summary_width(rows, 340.0f, static_cast<float>(view_w) - 4.0f);
+    const float height = summary_height(rows.size());
     const float x = std::floor((static_cast<float>(view_w) - kW) * 0.5f);
-    const float y = std::max(2.0f, std::floor(bottom - height)); // the end menu is under it
+    const float y = std::max(2.0f, std::floor(bottom - height));
     const SDL_FRect back{x, y, kW, height};
     SDL_SetRenderDrawColor(r, 0, 0, 0, 190);
     SDL_RenderFillRect(r, &back);
@@ -842,7 +847,7 @@ void draw_summary(SDL_Renderer* r, const Summary& s, int view_w, float bottom) {
             text(r, x + 60.0f, line, label, c);
             right(r, x + kW - 60.0f, line, value, c);
         }
-        line += 10.0f;
+        line += kSummaryRowH;
     }
 }
 

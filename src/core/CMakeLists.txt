@@ -34,6 +34,7 @@ add_library(wof_core STATIC
   layout.cpp
   menu.cpp
   menu_nav.cpp
+  summary_layout.cpp
   needle_wag.cpp
   notes_text.cpp
   pixel_font.cpp
