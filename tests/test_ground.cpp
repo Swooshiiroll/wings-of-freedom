@@ -32,8 +32,8 @@ std::uint64_t hash_area(const GroundParams& p, std::uint64_t seed, int x0, int y
 
 TEST_CASE("The ground is the same on every compiler (golden hash)") {
     // Pinned on MSVC and GCC. If the generator changes on purpose, update this in the same pull
-    // request and say why. (#342: the land grew to about real size, so the defaults changed; the area
-    // moved to one where river 0 and a road crossing it still run through.)
+    // request and say why. (#342: the land grew to about real size, so the defaults changed; the
+    // area moved to one where river 0 and a road crossing it still run through.)
     const GroundParams p;
     CHECK(hash_area(p, kSeed, 1762, 1756, 512) == 0xd865ce9f8d950cddull);
 }

@@ -232,3 +232,40 @@ TEST_CASE("A ring on the ground: half as high as it's wide, shrinking with the g
         }
     }
 }
+
+TEST_CASE("Which ground to warm: the far one climbing, the near one diving (#341)") {
+    const float c = 600.0f;
+    const float top = 1300.0f;
+    // Low down: nothing.
+    CHECK(ground_to_warm(0.0f, c, top, false) == GroundWarm::None);
+    CHECK(ground_to_warm(0.7f * c, c, top, false) == GroundWarm::None);
+    // Nearing 30,000 ft from below: the far ground, up to the switch.
+    CHECK(ground_to_warm(0.71f * c, c, top, false) == GroundWarm::Far);
+    CHECK(ground_to_warm(c, c, top, false) == GroundWarm::Far);
+    // Just above it: the near ground, for the dive back down.
+    CHECK(ground_to_warm(c + 1.0f, c, top, true) == GroundWarm::Near);
+    CHECK(ground_to_warm(1.29f * c, c, top, true) == GroundWarm::Near);
+    // Well above it: nothing, and the dive makes the near ground long before it crosses.
+    CHECK(ground_to_warm(1.3f * c, c, top, true) == GroundWarm::None);
+    CHECK(ground_to_warm(top, c, top, true) == GroundWarm::None);
+    // No ceiling above 30,000 ft: no switch, so nothing to warm.
+    CHECK(ground_to_warm(0.9f * c, c, c, false) == GroundWarm::None);
+    CHECK(ground_to_warm(0.9f * c, 0.0f, top, false) == GroundWarm::None);
+}
+
+TEST_CASE("The warm rectangle is what a level's pixels show at 30,000 ft, plus 4 pixels round") {
+    const ViewXf xf = make_view({1000.0f, 500.0f}, 600.0f, 600.0f, 0.25f, 480, 270);
+    // Near ground (step 1): 4 near pixels to a view pixel at 30,000 ft.
+    const WarmRect near = warm_rect(xf, 480, 270, 1);
+    CHECK(near.w == 480 * 4 + 8);
+    CHECK(near.h == 270 * 4 + 8);
+    CHECK(near.x == static_cast<int>(std::floor(xf.focus.x - 240.0f * 4.0f)) - 4);
+    CHECK(near.y == static_cast<int>(std::floor(xf.focus.y - 135.0f * 4.0f)) - 4);
+    // Far ground (step 2): half as many pixels each way, over the same ground.
+    const WarmRect far = warm_rect(xf, 480, 270, 2);
+    CHECK(far.w == 480 * 2 + 8);
+    CHECK(far.h == 270 * 2 + 8);
+    CHECK(far.x == static_cast<int>(std::floor(xf.focus.x / 2.0f - 240.0f * 2.0f)) - 4);
+    // The same ground: the far rectangle's span is half the near one's, less the margins.
+    CHECK((near.w - 8) == 2 * (far.w - 8));
+}

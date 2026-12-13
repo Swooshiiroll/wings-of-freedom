@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 
 #include "core/iso.hpp"
 
@@ -107,6 +108,51 @@ struct ViewXf {
     v.top = top;
     v.at_top = at_top;
     return v;
+}
+
+// Which ground the view is about to need, so the game can make its tiles a few a frame ahead of the
+// switch at 30,000 ft (look.zoom_height_u) instead of all in the one frame it crosses (#341).
+//   Far:  below 30,000 ft and getting near it (above 0.7 ceilings): the far ground, from every
+//         other pixel, climbing through it.
+//   Near: just above 30,000 ft (below 1.3 ceilings): the near ground, for the dive back through it.
+// `high` is whether the far ground is the one drawn (the ground seen smaller than at the ceiling);
+// `top` is the game's highest ceiling (no switch at all if it is no higher than `ceiling`).
+enum class GroundWarm : std::uint8_t { None, Far, Near };
+inline constexpr float kWarmFarFrom = 0.7f;  // ceilings: from here up, the far ground warms
+inline constexpr float kWarmNearUpTo = 1.3f; // ceilings: up to here, the near ground warms
+
+[[nodiscard]] constexpr GroundWarm ground_to_warm(float eye_z, float ceiling, float top,
+                                                  bool high) noexcept {
+    if (ceiling <= 0.0f || top <= ceiling) {
+        return GroundWarm::None;
+    }
+    if (!high) {
+        return eye_z > kWarmFarFrom * ceiling ? GroundWarm::Far : GroundWarm::None;
+    }
+    return eye_z < kWarmNearUpTo * ceiling ? GroundWarm::Near : GroundWarm::None;
+}
+
+// The pixels of a ground level (one pixel every `step` iso pixels, 1 for the near ground) the view
+// will show when it is at 30,000 ft: its top-left corner and size, with a margin of 4 pixels, which
+// is what the level's tiles are warmed over.
+struct WarmRect {
+    int x = 0;
+    int y = 0;
+    int w = 0;
+    int h = 0;
+
+    friend constexpr bool operator==(const WarmRect&, const WarmRect&) = default;
+};
+
+[[nodiscard]] inline WarmRect warm_rect(const ViewXf& xf, int view_w, int view_h,
+                                        int step) noexcept {
+    const float wide =
+        xf.at_ceiling * static_cast<float>(step); // a level pixel's size at 30,000 ft
+    const float f = 1.0f / static_cast<float>(step);
+    return {static_cast<int>(std::floor(xf.focus.x * f - xf.cx / wide)) - 4,
+            static_cast<int>(std::floor(xf.focus.y * f - xf.cy / wide)) - 4,
+            static_cast<int>(static_cast<float>(view_w) / wide) + 8,
+            static_cast<int>(static_cast<float>(view_h) / wide) + 8};
 }
 
 } // namespace wof

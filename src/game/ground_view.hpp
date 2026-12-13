@@ -20,8 +20,8 @@ class GroundView {
   public:
     static constexpr int kTile = 128;
 
-    // With a `step` of 2 or more it takes every step-th iso pixel, for ground seen from very high:
-    // draw() then works in those coarser pixels.
+    // With a `step` of 2 or more each of its pixels is the average of the step x step iso pixels it
+    // stands for, for ground seen from very high: draw() then works in those coarser pixels.
     explicit GroundView(SDL_Renderer* renderer, int step = 1) noexcept
         : renderer_(renderer), step_(step) {}
     [[nodiscard]] int step() const noexcept { return step_; }

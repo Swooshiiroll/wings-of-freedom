@@ -698,6 +698,9 @@ float highest_ceiling(const Rules& rules) {
     return top;
 }
 
+// Tiles made ahead a frame while nearing 30,000 ft (draw_ground).
+constexpr int kWarmTilesPerFrame = 3;
+
 // The ground for a view. At full size it's drawn straight in, pixel for pixel. Zoomed out (up
 // high), it's drawn at full size into the ground target, then shrunk smoothly into the view. Below
 // half size it's halved first (each pixel of the half the average of four), so it doesn't shimmer.
@@ -707,15 +710,21 @@ void draw_ground(SDL_Renderer* r, const Screen& s, game::GroundView& near_ground
                  game::GroundView& far_ground, const ViewXf& xf, int view_w, int view_h) {
     const float seen = xf.scale_at(0.0f);
     const bool high = seen < xf.at_ceiling - 0.0005f;
-    // Nearing 30,000 ft: the view from above is made ahead, a few tiles a frame, so crossing it
-    // doesn't stall.
-    if (!high && xf.top > xf.ceiling && xf.eye_z > 0.7f * xf.ceiling) {
-        const float wide = xf.at_ceiling * static_cast<float>(far_ground.step());
-        const float f = 1.0f / static_cast<float>(far_ground.step());
-        far_ground.warm({static_cast<int>(std::floor(xf.focus.x * f - xf.cx / wide)) - 4,
-                         static_cast<int>(std::floor(xf.focus.y * f - xf.cy / wide)) - 4},
-                        static_cast<int>(static_cast<float>(view_w) / wide) + 8,
-                        static_cast<int>(static_cast<float>(view_h) / wide) + 8, 3);
+    // Nearing 30,000 ft either way, the ground on the other side of it is made ahead, a few tiles a
+    // frame, so crossing it doesn't stall (#341): the far one climbing, the near one diving.
+    switch (ground_to_warm(xf.eye_z, xf.ceiling, xf.top, high)) {
+    case GroundWarm::Far: {
+        const WarmRect w = warm_rect(xf, view_w, view_h, far_ground.step());
+        far_ground.warm({w.x, w.y}, w.w, w.h, kWarmTilesPerFrame);
+        break;
+    }
+    case GroundWarm::Near: {
+        const WarmRect w = warm_rect(xf, view_w, view_h, near_ground.step());
+        near_ground.warm({w.x, w.y}, w.w, w.h, kWarmTilesPerFrame);
+        break;
+    }
+    case GroundWarm::None:
+        break;
     }
     game::GroundView& ground = high ? far_ground : near_ground;
     // The size one of its pixels is drawn, and the focus in its pixels.
