@@ -86,6 +86,9 @@ TEST_CASE("Addresses take a host and an optional port") {
     CHECK_FALSE(parse_address("host:99999"));
     CHECK_FALSE(parse_address("host:"));
     CHECK_FALSE(parse_address("bad host"));
+    // And back: the port only when it isn't the default.
+    CHECK(address_text(*a) == "192.168.1.20:5000");
+    CHECK(address_text(Address{"192.168.1.20", kDefaultPort}) == "192.168.1.20");
 }
 
 TEST_CASE("Keys sign and verify; another key or another message fails") {

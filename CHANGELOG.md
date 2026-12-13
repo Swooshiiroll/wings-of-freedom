@@ -64,9 +64,12 @@ them under its version (see CLAUDE.md, "Releasing").
   `--join ADDRESS[:PORT]` (with `--name` and `--password`), until the menus.
   - **Play:** players join a running game (at once before wave 1, else at a wave's clear), fly by the
     host's tuning, and leave or drop out (their plane goes down); the host closing tells them.
-  - **Screens:** the scoreboard (Tab / Select held), the 30 s base panel (Enter, Space or A takes
-    off), the respawn view on the strip (Left and Right switch the teammate), a teammate's SOS to
-    confirm, join and leave news, and the game's end.
+  - **Screens:** the scoreboard (Tab / Select held), the 30 s base panel (Up and Down choose a row,
+    Enter, Space or A takes it; the Hangar row greyed until the menus), the respawn view on the
+    strip (Left and Right switch the teammate), a late joiner's wait on the strip, watching a
+    teammate the same way, a teammate's SOS to confirm, join and leave news, and the game's end.
+  - **Joining nowhere:** an address with no game says NO GAME FOUND AT it (`LostReason::NoAnswer`),
+    not that contact was lost.
   - **Network:** `net/game_link` joins the session and the world's sync; big snapshots go as
     unreliable pieces (ENet would otherwise send them reliably); a Roster of names and a take-off
     Request.

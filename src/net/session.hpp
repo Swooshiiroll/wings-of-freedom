@@ -33,6 +33,8 @@ struct Address {
     std::uint16_t port = kDefaultPort;
 };
 [[nodiscard]] std::optional<Address> parse_address(std::string_view text);
+// And back, as a player would type it: the port only when it isn't the default.
+[[nodiscard]] std::string address_text(const Address& a);
 
 // Someone who has proved their key and been let in.
 struct PeerInfo {
@@ -113,9 +115,10 @@ struct Player {
 
 // Why the host went away.
 enum class LostReason : std::uint8_t {
-    TimedOut, // silent past the time-out, or never answered
+    TimedOut, // silent past the time-out
     Removed,  // the host sent you away (kick, ban)
     Closed,   // the host closed the game
+    NoAnswer, // nothing answered at that address: no game there (or a firewall in the way)
 };
 
 struct ClientEvent {

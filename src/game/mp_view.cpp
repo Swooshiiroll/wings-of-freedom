@@ -362,7 +362,7 @@ void base_panel(SDL_Renderer* r, const MpSample& m, int w, int h, bool sos) {
     y = p.y + rows_y;
     for (int i = 0; i < rows; ++i) {
         const float ry = y + fw(i) * 14.0f;
-        const bool shut = sos && i > 0; // greyed: it can't be chosen
+        const bool shut = !base_row_open(i, sos, m.hangar_open); // greyed, never lit
         if (i == m.base_row && !shut) {
             fill(r, {p.x + 8.0f, ry, p.w - 16.0f, 13.0f}, kRowLit);
         }

@@ -106,6 +106,7 @@ class JoinLink {
     int seat_ = 0;
     bool started_ = false;
     std::string version_;
+    std::string to_; // the address joined, as the player gave it: "192.168.1.20" or "host:47900"
     std::vector<std::string> names_;
 };
 

@@ -181,6 +181,27 @@ TEST_CASE("The host closing the game tells the player why") {
     CHECK_FALSE(p.link.playing());
 }
 
+TEST_CASE("Joining an address with no game there says so, not that contact was lost") {
+    Net net;
+    // A port nothing listens on: a host's, closed again.
+    std::uint16_t port = 0;
+    {
+        HostGame h(2);
+        port = h.link.port();
+        h.link.close();
+    }
+    PlayerGame p;
+    REQUIRE(p.link.join(Address{"127.0.0.1", port}, player("WREN", 4), "0.1.1", "", 300));
+    const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    while (p.news.empty() && std::chrono::steady_clock::now() < end) {
+        p.service();
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    REQUIRE(p.news.size() == 1);
+    CHECK(p.news[0].kind == JoinNews::Kind::Lost);
+    CHECK(p.news[0].text == "NO GAME FOUND AT " + address_text(Address{"127.0.0.1", port}));
+}
+
 TEST_CASE("A player back before their old plane is down waits for it, then flies again") {
     Net net;
     HostGame h(2);

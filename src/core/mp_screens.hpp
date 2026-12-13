@@ -116,6 +116,24 @@ struct LobbyPlayer {
 // The message strip while you wait to respawn (owner, 2026-12-12): the countdown and whom you're
 // watching. RESPAWN IN 7 - WATCHING OSPREY - LEFT/RIGHT: SWITCH
 [[nodiscard]] std::string spectate_message(const std::string& watching, float respawn_s);
+// The strip while a late joiner waits for the wave to end (design/multiplayer.md): whom they're
+// watching meanwhile, if anyone is flying. JOINING AFTER THIS WAVE - WATCHING OSPREY - LEFT/RIGHT:
+// SWITCH
+[[nodiscard]] std::string joining_message(const std::string& watching);
+
+// The base panel's rows (the approved mock-up): Take off, then the Hangar (after an SOS landing,
+// the greyed Emergency Services Only).
+inline constexpr int kMpBaseRows = 2;
+inline constexpr int kMpBaseTakeOff = 0;
+inline constexpr int kMpBaseHangar = 1;
+// Whether the Hangar at base is wired in a game in play: it comes with the menus (#338, PR 6).
+inline constexpr bool kMpHangarWired = false;
+// Whether a row can be chosen: Take off always; the Hangar when it's open, and never after an SOS
+// landing. One that can't is greyed and never lit (core/front.hpp's rule, owner, 2026-12-09).
+[[nodiscard]] bool base_row_open(int row, bool sos, bool hangar_open) noexcept;
+// The row Up (`dir` -1) or Down (+1) from `row`, past the rows that can't be chosen; `row` itself
+// if there's none that way.
+[[nodiscard]] int base_row_step(int row, int dir, bool sos, bool hangar_open) noexcept;
 
 // A game found on the LAN.
 struct LanGame {
@@ -185,7 +203,8 @@ struct MpSample {
     int watching = 1; // the scoreboard row the respawn view follows
     float respawn_s = 7.0f;
     float base_left_s = 24.0f;
-    int base_row = 0;
+    int base_row = kMpBaseTakeOff;
+    bool hangar_open = true; // false: the Hangar row greyed (a game in play, until it's wired)
     std::vector<std::string> report;
     std::vector<std::string> sos_report;
 };

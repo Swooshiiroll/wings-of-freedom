@@ -114,7 +114,9 @@ The singleplayer Escalation (`flight.md`, Waves; `base.md`), flown together agai
   OSPREY - LEFT/RIGHT: SWITCH`. What you earned since your last landing is lost, as in
   singleplayer.
 - **Joining a game already flying:** you join when the current wave is cleared, and take off in
-  the break before the next one. (proposed) Until then the view follows a teammate.
+  the break before the next one. Until then the view follows a teammate, as the respawn view does
+  (accepted with the phase-1 plan, 2026-12-12), and the message strip says so (proposed wording):
+  `JOINING AFTER THIS WAVE - WATCHING OSPREY - LEFT/RIGHT: SWITCH`.
 - **The mission intro** (#233): it plays for everyone as the game starts, and for a late joiner's
   first take-off. Respawns and landings take off live.
 - **The game ends when every player is down at once** (all waiting to respawn), or when the host

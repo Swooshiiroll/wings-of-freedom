@@ -146,6 +146,7 @@ bool JoinLink::join(const Address& to, const Player& me, std::string version, st
     names_.clear();
     held_.clear();
     version_ = version;
+    to_ = address_text(to);
     return client_.join(to, me, std::move(version), std::move(password), timeout_ms);
 }
 
@@ -177,9 +178,10 @@ std::vector<JoinNews> JoinLink::service(const Rules& rules) {
         case ClientEvent::Kind::Lost: {
             JoinNews n;
             n.kind = JoinNews::Kind::Lost;
-            n.text = e.lost == LostReason::Closed    ? "THE HOST CLOSED THE GAME"
-                     : e.lost == LostReason::Removed ? "THE HOST SENT YOU AWAY"
-                                                     : "LOST CONTACT WITH THE HOST";
+            n.text = e.lost == LostReason::Closed     ? "THE HOST CLOSED THE GAME"
+                     : e.lost == LostReason::Removed  ? "THE HOST SENT YOU AWAY"
+                     : e.lost == LostReason::NoAnswer ? "NO GAME FOUND AT " + to_
+                                                      : "LOST CONTACT WITH THE HOST";
             out.push_back(std::move(n));
             started_ = false;
             break;

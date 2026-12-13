@@ -2205,11 +2205,12 @@ int main(int argc, char** argv) {
         const bool mp_join = opts.join != nullptr;
         net::HostLink host_link;
         net::JoinLink join_link;
-        bool joined = false;       // a player's game: the battle has started here
-        std::string net_notice;    // joining, a player's news, or why the game ended
-        float net_notice_s = 0.0f; // how long it shows
-        bool net_over = false;     // the game has ended for us (lost, refused): the game closes
-        int watching = -1;         // the respawn view's teammate (a seat)
+        bool joined = false;           // a player's game: the battle has started here
+        std::string net_notice;        // joining, a player's news, or why the game ended
+        float net_notice_s = 0.0f;     // how long it shows
+        bool net_over = false;         // the game has ended for us (lost, refused): the game closes
+        int watching = -1;             // the teammate watched while respawning or joining (a seat)
+        int base_row = kMpBaseTakeOff; // the base panel's cursor
         std::optional<HeightRule> aim_sent; // a player's aim rule, as last sent to the host
         std::uint64_t mp_seed = seed;       // the battle's ground: the host's
         if (mp_host || mp_join) {
@@ -2255,10 +2256,15 @@ int main(int argc, char** argv) {
             }
             return -1;
         };
-        // The body the view follows: yours, or while you wait to respawn, the teammate you watch
+        // Whether you watch a teammate: while you wait to respawn, or to join at the wave's end
         // (design/multiplayer.md: Left and Right to switch).
+        const auto spectating = [&]() {
+            const SeatState s = my_state();
+            return s == SeatState::Down || s == SeatState::Joining;
+        };
+        // The body the view follows: yours, or while you're spectating, the teammate you watch.
         const auto view_body = [&]() {
-            if (my_state() == SeatState::Down && watching >= 0 &&
+            if (spectating() && watching >= 0 &&
                 static_cast<std::size_t>(watching) < world.bodies.size() &&
                 world.bodies[static_cast<std::size_t>(watching)].outcome == Outcome::Flying) {
                 return static_cast<std::size_t>(watching);
@@ -3848,10 +3854,21 @@ int main(int argc, char** argv) {
                     } else if ((mp_host || mp_join) && world.match.over &&
                                (e.key.key == SDLK_RETURN || e.key.key == SDLK_ESCAPE)) {
                         running = false; // the battle's over: one game a launch, for now
-                    } else if (my_state() == SeatState::AtBase &&
-                               (e.key.key == SDLK_RETURN || e.key.key == SDLK_SPACE)) {
-                        take_off_now();
-                    } else if (my_state() == SeatState::Down &&
+                    } else if (const auto in = menu_input_of(e.key.scancode);
+                               my_state() == SeatState::AtBase && in &&
+                               (*in == MenuInput::Up || *in == MenuInput::Down ||
+                                *in == MenuInput::Select)) {
+                        // The base panel: Up and Down choose a row (past greyed ones: the Hangar
+                        // until it's wired), Enter takes it.
+                        if (*in == MenuInput::Select) {
+                            if (base_row == kMpBaseTakeOff) {
+                                take_off_now();
+                            }
+                        } else {
+                            base_row = base_row_step(base_row, *in == MenuInput::Up ? -1 : 1,
+                                                     world.seats[you].sos_landing, kMpHangarWired);
+                        }
+                    } else if (spectating() &&
                                (e.key.key == SDLK_LEFT || e.key.key == SDLK_RIGHT)) {
                         const int from = watching < 0 ? static_cast<int>(you) : watching;
                         const int next = next_watch(from, e.key.key == SDLK_LEFT ? -1 : 1);
@@ -3921,9 +3938,10 @@ int main(int argc, char** argv) {
             }
             PadState pad_started;
             pad_started.buttons = pad_new;
-            // A network game's pad, first: A or Start leaves once the battle is over; A takes off
-            // from base; the d-pad switches the teammate you watch while you wait to respawn. A
-            // button used here goes no further (not to the pause menu, nor its flight binding).
+            // A network game's pad, first: A or Start leaves once the battle is over; at base the
+            // d-pad's Up and Down choose a row and A takes it; Left and Right switch the teammate
+            // you watch while you wait to respawn or join. A button used here goes no further (not
+            // to the pause menu, nor its flight binding).
             if ((mp_host || mp_join) && menu.page == MenuPage::Closed) {
                 const auto use = [&](PadButton b) {
                     pad_started.buttons &= ~(1u << static_cast<unsigned>(b));
@@ -3934,11 +3952,19 @@ int main(int argc, char** argv) {
                     use(PadButton::A);
                     use(PadButton::Start);
                 } else if (my_state() == SeatState::AtBase && pad_started.down(PadButton::A)) {
-                    take_off_now();
+                    if (base_row == kMpBaseTakeOff) {
+                        take_off_now();
+                    }
                     use(PadButton::A);
-                } else if (my_state() == SeatState::Down &&
-                           (pad_started.down(PadButton::DpadLeft) ||
-                            pad_started.down(PadButton::DpadRight))) {
+                } else if (my_state() == SeatState::AtBase &&
+                           (pad_started.down(PadButton::DpadUp) ||
+                            pad_started.down(PadButton::DpadDown))) {
+                    base_row = base_row_step(base_row, pad_started.down(PadButton::DpadUp) ? -1 : 1,
+                                             world.seats[you].sos_landing, kMpHangarWired);
+                    use(PadButton::DpadUp);
+                    use(PadButton::DpadDown);
+                } else if (spectating() && (pad_started.down(PadButton::DpadLeft) ||
+                                            pad_started.down(PadButton::DpadRight))) {
                     const int from = watching < 0 ? static_cast<int>(you) : watching;
                     const int next =
                         next_watch(from, pad_started.down(PadButton::DpadLeft) ? -1 : 1);
@@ -4176,6 +4202,9 @@ int main(int argc, char** argv) {
                     aim_sent = settings.your_aim;
                 }
             }
+            if (my_state() != SeatState::AtBase) {
+                base_row = kMpBaseTakeOff; // each landing's panel opens on Take off
+            }
             // The host's tuning holds for the whole network game.
             if (!mp_host && !mp_join && watch_tuning(tuning, tuning_file)) {
                 ground.reset(tuning.ground, seed);
@@ -4350,8 +4379,9 @@ int main(int argc, char** argv) {
                 } else {
                     wof::step(world, commands, tuning.rules);
                 }
-                // Waiting to respawn: the view follows a teammate (the next if they go down).
-                if (my_state() == SeatState::Down &&
+                // Waiting to respawn or join: the view follows a teammate (the next if they go
+                // down).
+                if (spectating() &&
                     (watching < 0 || static_cast<std::size_t>(watching) >= world.bodies.size() ||
                      world.bodies[static_cast<std::size_t>(watching)].outcome != Outcome::Flying)) {
                     watching = next_watch(watching < 0 ? static_cast<int>(you) : watching, 1);
@@ -4508,8 +4538,8 @@ int main(int argc, char** argv) {
             const int ui_h = std::max(60, fit.h - kPanelH); // the view above the dashboard
             const Body plane = between(previous[you], world.bodies[you], alpha);
             // The plane the view is framed from: yours, or the teammate you watch while you wait
-            // to respawn (its height sizes the view, its shakes and jolts shake it, and the edge
-            // arrows measure from it). The dashboard stays yours.
+            // to respawn or join (its height sizes the view, its shakes and jolts shake it, and the
+            // edge arrows measure from it). The dashboard stays yours.
             const std::size_t eye_body = view_body();
             const Body eye = eye_body == you ? plane
                              : eye_body < previous.size()
@@ -4721,8 +4751,8 @@ int main(int argc, char** argv) {
                 gauges.tone = Tone::Notice;
             }
             if (mp_host || mp_join) {
-                // A network game's words on the strip: its news, the respawn view, and a
-                // teammate's SOS waiting for you to confirm it (design/multiplayer.md).
+                // A network game's words on the strip: its news, the respawn view, a late joiner's
+                // wait, and a teammate's SOS waiting for you to confirm it (design/multiplayer.md).
                 const SeatState seat_state = my_state();
                 const auto name_of = [&](std::size_t s) {
                     return s < seat_names.size() && !seat_names[s].empty()
@@ -4737,6 +4767,10 @@ int main(int argc, char** argv) {
                     const std::size_t seen = view_body();
                     gauges.message = spectate_message(seen != you ? name_of(seen) : "NOBODY",
                                                       world.seats[you].timer_s);
+                    gauges.tone = Tone::Notice;
+                } else if (seat_state == SeatState::Joining) {
+                    const std::size_t seen = view_body();
+                    gauges.message = joining_message(seen != you ? name_of(seen) : "");
                     gauges.tone = Tone::Notice;
                 } else if (seat_state == SeatState::Flying && asked.caller >= 0 &&
                            asked.caller != static_cast<int>(you) &&
@@ -4764,9 +4798,10 @@ int main(int argc, char** argv) {
             // Cockpit damage (design/dashboard.md): the marks your damage leaves, and shot down,
             // the wreck, which keeps twitching under the run's summary.
             const Body& mine = world.bodies[you];
-            // (Waiting to respawn in a network game isn't the end: the strip says when you're back
-            // and whom you watch, with no broken canopy over the teammate's view.)
-            const bool shot_down = wrecked(mine) && my_state() != SeatState::Down;
+            // (Waiting to respawn or to join in a network game isn't the end: the strip says when
+            // you're in and whom you watch, with no broken canopy over the teammate's view. A
+            // joiner's seat may still hold its last pilot's wreck.)
+            const bool shot_down = wrecked(mine) && !spectating();
             cockpit.update(mine, plane_of(tuning.rules, mine).damage, tuning.cockpit,
                            plane_type(mine.type).panel);
             cockpit.apply(gauges, tuning.cockpit, settings.cockpit, shot_down);
@@ -4871,7 +4906,8 @@ int main(int argc, char** argv) {
                 if (mp_join) {
                     pings[you] = std::max(0, join_link.ping_ms());
                 }
-                const MpSample live = live_sample(world, you, seat_names, pings, watching);
+                MpSample live = live_sample(world, you, seat_names, pings, watching);
+                live.base_row = base_row;
                 const bool board = keys[SDL_SCANCODE_TAB] || pad_now.down(PadButton::Back);
                 const Seat& my_seat = world.seats[you];
                 if (world.match.over) {

@@ -106,6 +106,10 @@ std::optional<Address> parse_address(std::string_view text) {
     return a;
 }
 
+std::string address_text(const Address& a) {
+    return a.port == kDefaultPort ? a.host : a.host + ":" + std::to_string(a.port);
+}
+
 // --- Host ---------------------------------------------------------------------------------------
 
 namespace {
@@ -649,9 +653,11 @@ std::vector<ClientEvent> Client::service() {
             if (m.stage != Impl::Stage::Done) {
                 ClientEvent lost;
                 lost.kind = ClientEvent::Kind::Lost;
-                lost.lost = e.data == kRemoved  ? LostReason::Removed
-                            : e.data == kClosed ? LostReason::Closed
-                                                : LostReason::TimedOut;
+                // Never connected at all (still Connecting): nothing there answered.
+                lost.lost = m.stage == Impl::Stage::Connecting ? LostReason::NoAnswer
+                            : e.data == kRemoved               ? LostReason::Removed
+                            : e.data == kClosed                ? LostReason::Closed
+                                                               : LostReason::TimedOut;
                 out.push_back(std::move(lost));
             }
             m.stage = Impl::Stage::Done;

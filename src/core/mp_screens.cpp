@@ -238,6 +238,30 @@ std::string spectate_message(const std::string& watching, float respawn_s) {
            " - LEFT/RIGHT: SWITCH";
 }
 
+std::string joining_message(const std::string& watching) {
+    std::string said = "JOINING AFTER THIS WAVE";
+    if (!watching.empty()) {
+        said += " - WATCHING " + watching + " - LEFT/RIGHT: SWITCH";
+    }
+    return said;
+}
+
+bool base_row_open(int row, bool sos, bool hangar_open) noexcept {
+    if (row == kMpBaseTakeOff) {
+        return true;
+    }
+    return row == kMpBaseHangar && hangar_open && !sos;
+}
+
+int base_row_step(int row, int dir, bool sos, bool hangar_open) noexcept {
+    for (int r = row + dir; r >= 0 && r < kMpBaseRows; r += dir) {
+        if (base_row_open(r, sos, hangar_open)) {
+            return r;
+        }
+    }
+    return row;
+}
+
 namespace {
 constexpr std::array<const char*, kMpScreens> kScreenNames = {
     "mp-name",  "mp",         "mp-host",  "mp-join", "mp-password", "mp-refused",
@@ -341,7 +365,8 @@ MpSample live_sample(const World& w, std::size_t you, const std::vector<std::str
         const Seat& mine = w.seats[you];
         m.respawn_s = mine.state == SeatState::Down ? mine.timer_s : 0.0f;
         m.base_left_s = mine.state == SeatState::AtBase ? mine.timer_s : 0.0f;
-        m.base_row = 0;
+        m.base_row = kMpBaseTakeOff; // the game sets its own
+        m.hangar_open = kMpHangarWired;
         m.report = landing_report(mine.last);
         m.sos_report = m.report;
     }

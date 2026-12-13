@@ -178,6 +178,27 @@ TEST_CASE("Waiting to respawn, the message strip counts down and says whom you'r
     CHECK(spectate_message("WREN", -1.0f).starts_with("RESPAWN IN 0 - WATCHING WREN"));
 }
 
+TEST_CASE("A late joiner's strip says when they come in, and whom they watch meanwhile") {
+    CHECK(joining_message("OSPREY") ==
+          "JOINING AFTER THIS WAVE - WATCHING OSPREY - LEFT/RIGHT: SWITCH");
+    CHECK(joining_message("") == "JOINING AFTER THIS WAVE"); // nobody flying to watch
+}
+
+TEST_CASE("The base panel's cursor moves between its rows, never onto a greyed one") {
+    // The Hangar open: Up and Down move, stopping at the ends.
+    CHECK(base_row_step(kMpBaseTakeOff, 1, false, true) == kMpBaseHangar);
+    CHECK(base_row_step(kMpBaseHangar, 1, false, true) == kMpBaseHangar);
+    CHECK(base_row_step(kMpBaseHangar, -1, false, true) == kMpBaseTakeOff);
+    CHECK(base_row_step(kMpBaseTakeOff, -1, false, true) == kMpBaseTakeOff);
+    // Greyed (not wired yet, or after an SOS landing): the cursor stays on Take off.
+    CHECK(base_row_step(kMpBaseTakeOff, 1, false, false) == kMpBaseTakeOff);
+    CHECK(base_row_step(kMpBaseTakeOff, 1, true, true) == kMpBaseTakeOff);
+    CHECK(base_row_open(kMpBaseTakeOff, true, false));
+    CHECK_FALSE(base_row_open(kMpBaseHangar, false, false));
+    CHECK_FALSE(base_row_open(kMpBaseHangar, true, true));
+    CHECK(base_row_open(kMpBaseHangar, false, true));
+}
+
 TEST_CASE("The live screens' data comes from the seats: each player's row, your base and respawn") {
     Rules r;
     for (int s = 0; s < 4; ++s) {
@@ -216,6 +237,8 @@ TEST_CASE("The live screens' data comes from the seats: each player's row, your 
     CHECK(m.wave == 3);
     CHECK(m.watching == 2);
     CHECK(m.base_left_s == 21.0f);
+    CHECK_FALSE(m.hangar_open);     // greyed in a game in play until it's wired (#338, PR 6)
+    CHECK(mp_sample().hangar_open); // the mock-ups show it open
     CHECK(m.report == std::vector<std::string>{"SORTIE: 300 POINTS",
                                                "BATTLE TORN +25%   WAVES +10%", "BANKED 1,450"});
     // Seat 1's view: respawning.
