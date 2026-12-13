@@ -23,8 +23,12 @@ constexpr enet_uint32 kClosed = 3;  // the host closed the game
 constexpr enet_uint32 kHandshakeMs = 10000;  // a joiner not in by then is dropped
 constexpr std::size_t kMaxPacket = 4u << 20; // a Welcome (tuning and a save) fits well under
 
+// An unreliable packet bigger than one datagram (a busy snapshot) goes as unreliable pieces too:
+// without the flag ENet sends those pieces reliably, and a lost one would hold up the next
+// snapshots behind it.
 ENetPacket* packet(std::span<const std::uint8_t> data, bool reliable) {
-    const enet_uint32 flags = reliable ? static_cast<enet_uint32>(ENET_PACKET_FLAG_RELIABLE) : 0u;
+    const auto flags = static_cast<enet_uint32>(reliable ? ENET_PACKET_FLAG_RELIABLE
+                                                         : ENET_PACKET_FLAG_UNRELIABLE_FRAGMENT);
     return enet_packet_create(data.data(), data.size(), flags);
 }
 

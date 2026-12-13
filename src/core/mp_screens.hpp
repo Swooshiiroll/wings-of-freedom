@@ -9,6 +9,7 @@
 
 #include "core/colour.hpp"
 #include "core/planes.hpp"
+#include "core/score.hpp"
 #include "core/weapons.hpp"
 
 namespace wof {
@@ -189,5 +190,16 @@ struct MpSample {
     std::vector<std::string> sos_report;
 };
 [[nodiscard]] MpSample mp_sample();
+
+struct World;
+// The screens' data from a game in play (#338): the scoreboard's rows (each seat with a player in
+// it), the wave, your base panel's time and landing report, and the respawn view's teammate.
+// `names` and `pings` by seat; `watching` the seat the respawn view follows.
+[[nodiscard]] MpSample live_sample(const World& w, std::size_t you,
+                                   const std::vector<std::string>& names,
+                                   const std::vector<int>& pings, int watching);
+// A landing's report on the base panel, as the mock-ups have it: the sortie's points, the bonuses
+// (or the SOS landing's share), and what was banked.
+[[nodiscard]] std::vector<std::string> landing_report(const Payout& paid);
 
 } // namespace wof

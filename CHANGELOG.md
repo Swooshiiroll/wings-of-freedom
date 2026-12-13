@@ -60,6 +60,16 @@ them under its version (see CLAUDE.md, "Releasing").
   - **Teammates:** a name tag over each in their colour, and edge arrows in it (`arrow_sides`,
     `core/radar.*`). Multiplayer never pauses.
   - **`--seats N --seat S`** (with `--shot`): a game of seats on this PC, to see it.
+- **Multiplayer 6, quick co-op over the network** (#338): `--host [PORT] --players N` and
+  `--join ADDRESS[:PORT]` (with `--name` and `--password`), until the menus.
+  - **Play:** players join a running game (at once before wave 1, else at a wave's clear), fly by the
+    host's tuning, and leave or drop out (their plane goes down); the host closing tells them.
+  - **Screens:** the scoreboard (Tab / Select held), the 30 s base panel (Enter, Space or A takes
+    off), the respawn view on the strip (Left and Right switch the teammate), a teammate's SOS to
+    confirm, join and leave news, and the game's end.
+  - **Network:** `net/game_link` joins the session and the world's sync; big snapshots go as
+    unreliable pieces (ENet would otherwise send them reliably); a Roster of names and a take-off
+    Request.
 
 ## [0.1.0] - 2026-12-12
 

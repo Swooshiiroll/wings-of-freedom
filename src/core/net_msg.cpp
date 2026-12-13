@@ -392,6 +392,54 @@ std::vector<std::uint8_t> encode_bye() {
     return start_msg(MsgKind::Bye).take();
 }
 
+std::vector<std::uint8_t> encode(const Roster& m) {
+    ByteWriter w = start_msg(MsgKind::Roster);
+    w.varint(static_cast<std::uint32_t>(m.names.size()));
+    for (const std::string& n : m.names) {
+        w.str(n);
+    }
+    return w.take();
+}
+
+bool decode(std::span<const std::uint8_t> msg, Roster& out) {
+    ByteReader r(msg);
+    if (!open_msg(msg, MsgKind::Roster, r)) {
+        return false;
+    }
+    Roster m;
+    const std::uint32_t n = r.varint();
+    if (n > 64) {
+        return false;
+    }
+    for (std::uint32_t i = 0; i < n && r.ok(); ++i) {
+        m.names.push_back(r.str(kSlotNameMax));
+    }
+    if (!r.done()) {
+        return false;
+    }
+    out = std::move(m);
+    return true;
+}
+
+std::vector<std::uint8_t> encode(Request req) {
+    ByteWriter w = start_msg(MsgKind::Request);
+    w.u8(static_cast<std::uint8_t>(req));
+    return w.take();
+}
+
+bool decode(std::span<const std::uint8_t> msg, Request& out) {
+    ByteReader r(msg);
+    if (!open_msg(msg, MsgKind::Request, r)) {
+        return false;
+    }
+    const std::uint8_t v = r.u8();
+    if (!r.done() || v > static_cast<std::uint8_t>(Request::TakeOff)) {
+        return false;
+    }
+    out = static_cast<Request>(v);
+    return true;
+}
+
 std::vector<std::uint8_t> encode_lan_query() {
     ByteWriter w = start_msg(MsgKind::LanQuery);
     w.u32(kLanMagic);

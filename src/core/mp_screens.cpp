@@ -5,6 +5,8 @@
 #include <cmath>
 
 #include "core/slots.hpp"
+#include "core/units.hpp"
+#include "core/world.hpp"
 
 namespace wof {
 
@@ -283,6 +285,66 @@ MpSample mp_sample() {
     };
     m.report = {"SORTIE: 2 FIGHTERS, 1 FLAK GUN", "BATTLE TORN +25%   WAVES +10%", "BANKED 1,450"};
     m.sos_report = {"SORTIE: 1 FIGHTER", "ESCORT'S KILLS +50", "SOS: HALF BANKED, 340"};
+    return m;
+}
+
+} // namespace wof
+
+namespace wof {
+
+std::vector<std::string> landing_report(const Payout& paid) {
+    const auto pct = [](float share) { return std::to_string(std::lround(share * 100.0f)); };
+    std::vector<std::string> out = {"SORTIE: " + grouped(static_cast<float>(paid.points), 1) +
+                                    " POINTS"};
+    if (paid.sos) {
+        out.push_back("SOS LANDING: A SHARE BANKED");
+    } else {
+        out.push_back(std::string(tier_name(paid.tier)) + " +" + pct(paid.tier_share) +
+                      "%   WAVES +" + pct(paid.wave_share) + "%");
+    }
+    out.push_back("BANKED " + grouped(static_cast<float>(paid.total), 1));
+    return out;
+}
+
+MpSample live_sample(const World& w, std::size_t you, const std::vector<std::string>& names,
+                     const std::vector<int>& pings, int watching) {
+    MpSample m;
+    m.scores.clear();
+    m.players.clear();
+    m.lan.clear();
+    m.watching = 0;
+    for (std::size_t s = 0; s < w.seats.size() && s < w.bodies.size(); ++s) {
+        const Seat& seat = w.seats[s];
+        if (seat.state == SeatState::Empty) {
+            continue;
+        }
+        if (static_cast<int>(s) == watching) {
+            m.watching = static_cast<int>(m.scores.size());
+        }
+        ScoreRow row;
+        row.name =
+            s < names.size() && !names[s].empty() ? names[s] : "PILOT " + std::to_string(s + 1);
+        row.colour = static_cast<int>(s);
+        row.plane = static_cast<PlaneId>(w.bodies[s].type);
+        row.kills =
+            seat.tally.fighters + seat.tally.bombers + seat.score.fighters + seat.score.bombers;
+        row.deaths = seat.deaths;
+        row.sortie = seat.score.points;
+        row.banked = seat.tally.banked;
+        row.ping_ms = s < pings.size() ? pings[s] : 0;
+        row.down = seat.state == SeatState::Down;
+        row.host = s == 0;
+        m.scores.push_back(std::move(row));
+    }
+    m.wave = w.waves.current;
+    if (you < w.seats.size()) {
+        const Seat& mine = w.seats[you];
+        m.respawn_s = mine.state == SeatState::Down ? mine.timer_s : 0.0f;
+        m.base_left_s = mine.state == SeatState::AtBase ? mine.timer_s : 0.0f;
+        m.base_row = 0;
+        m.report = landing_report(mine.last);
+        m.sos_report = m.report;
+    }
     return m;
 }
 

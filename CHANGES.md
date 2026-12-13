@@ -7,6 +7,7 @@ changes the game adds a line under Unreleased.
 ## [Unreleased]
 
 - Groundwork for multiplayer: the battle can now hold several players. Nothing changes in singleplayer, which plays exactly as before.
+- A first multiplayer test: two or more copies can fly co-op together over the network, started from the command line with `--host` and `--join ADDRESS`. There are no multiplayer menus yet.
 
 ## [0.1.0] - 2026-12-12
 

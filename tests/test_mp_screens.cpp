@@ -1,4 +1,6 @@
 #include "core/mp_screens.hpp"
+#include "core/seats.hpp"
+#include "core/world.hpp"
 
 #include <algorithm>
 #include <set>
@@ -174,4 +176,57 @@ TEST_CASE("Waiting to respawn, the message strip counts down and says whom you'r
     CHECK(spectate_message("OSPREY", 6.2f) ==
           "RESPAWN IN 7 - WATCHING OSPREY - LEFT/RIGHT: SWITCH");
     CHECK(spectate_message("WREN", -1.0f).starts_with("RESPAWN IN 0 - WATCHING WREN"));
+}
+
+TEST_CASE("The live screens' data comes from the seats: each player's row, your base and respawn") {
+    Rules r;
+    for (int s = 0; s < 4; ++s) {
+        r.add_fit(Fit{s == 2 ? PlaneId::Bf109E3 : PlaneId::P12E, Outfit{}});
+    }
+    World w;
+    start_seats(w, r, 4, 0b0111u); // seat 3 empty
+    w.waves.current = 3;
+    w.seats[0].tally = RunTally{4, 1, 2, 900};
+    w.seats[0].score.fighters = 1;
+    w.seats[0].score.points = 150;
+    w.seats[1].state = SeatState::Down;
+    w.seats[1].timer_s = 6.5f;
+    w.seats[1].deaths = 2;
+    w.seats[2].state = SeatState::AtBase;
+    w.seats[2].timer_s = 21.0f;
+    w.seats[2].last.points = 300;
+    w.seats[2].last.total = 1450;
+    w.seats[2].last.tier = DamageTier::Torn;
+    w.seats[2].last.tier_share = 0.25f;
+    w.seats[2].last.wave_share = 0.1f;
+    const std::vector<std::string> names = {"KESTREL", "WREN", "", ""};
+    const MpSample m = live_sample(w, 2, names, {0, 35, 12, 0}, 2);
+    REQUIRE(m.scores.size() == 3);
+    CHECK(m.scores[0].name == "KESTREL");
+    CHECK(m.scores[0].host);
+    CHECK(m.scores[0].kills == 6); // banked 4 + 1, and 1 this sortie
+    CHECK(m.scores[0].sortie == 150);
+    CHECK(m.scores[0].banked == 900);
+    CHECK(m.scores[1].down);
+    CHECK(m.scores[1].deaths == 2);
+    CHECK(m.scores[1].ping_ms == 35);
+    CHECK(m.scores[2].name == "PILOT 3"); // no name heard yet
+    CHECK(m.scores[2].plane == PlaneId::Bf109E3);
+    CHECK(m.scores[2].colour == 2);
+    CHECK(m.wave == 3);
+    CHECK(m.watching == 2);
+    CHECK(m.base_left_s == 21.0f);
+    CHECK(m.report == std::vector<std::string>{"SORTIE: 300 POINTS",
+                                               "BATTLE TORN +25%   WAVES +10%", "BANKED 1,450"});
+    // Seat 1's view: respawning.
+    const MpSample down = live_sample(w, 1, names, {}, 0);
+    CHECK(down.respawn_s == 6.5f);
+    CHECK(down.base_left_s == 0.0f);
+    Payout sos;
+    sos.sos = true;
+    sos.points = 100;
+    sos.total = 340;
+    CHECK(landing_report(sos) == std::vector<std::string>{"SORTIE: 100 POINTS",
+                                                          "SOS LANDING: A SHARE BANKED",
+                                                          "BANKED 340"});
 }

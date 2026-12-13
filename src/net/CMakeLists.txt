@@ -2,6 +2,7 @@
 # No SDL, so the server program (phase 4) can use it too.
 add_library(wof_net STATIC
   crypto.cpp
+  game_link.cpp
   lan.cpp
   session.cpp)
 target_include_directories(wof_net PUBLIC ${PROJECT_SOURCE_DIR}/src)

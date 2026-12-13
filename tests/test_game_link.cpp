@@ -1,0 +1,182 @@
+#include <array>
+#include <chrono>
+#include <cmath>
+#include <string>
+#include <thread>
+#include <vector>
+
+#include "core/seats.hpp"
+#include "core/tuning.hpp"
+#include "core/world.hpp"
+#include "net/crypto.hpp"
+#include "net/game_link.hpp"
+
+#include <doctest/doctest.h>
+
+using namespace wof;
+using namespace wof::net;
+
+// A multiplayer game on this machine's loopback: a host stepping its world and a player's game
+// joining it (design/multiplayer.md, The network; #338).
+
+namespace {
+
+struct Net {
+    Net() { REQUIRE(startup()); }
+    ~Net() { shutdown(); }
+};
+
+Player player(std::string name, std::uint8_t seed) {
+    std::array<std::uint8_t, 32> s{};
+    s.fill(seed);
+    return Player{std::move(name), key_pair(s)};
+}
+
+// A host's game of `seats` seats, the host alone in seat 0, all in P-12Es.
+struct HostGame {
+    Rules rules;
+    World w;
+    HostLink link;
+    GameStart start;
+
+    explicit HostGame(int seats) {
+        for (int s = 0; s < seats; ++s) {
+            rules.add_fit(Fit{PlaneId::P12E, Outfit{}});
+        }
+        start_seats(w, rules, seats, 0b1u);
+        start.seed = 99;
+        start.fits = rules.fits;
+        HostOptions o;
+        o.port = 0;
+        o.version = "0.1.1";
+        o.name = "KESTREL";
+        o.tuning = to_tuning(Tuning{});
+        REQUIRE(link.open(o, start));
+    }
+
+    void tick(const InputCommand& own = {}) {
+        link.service(w, rules);
+        step(w, link.commands(own), rules);
+        link.stepped(w, 30.0f);
+    }
+};
+
+// A player's game: what the game does with the host's news.
+struct PlayerGame {
+    Rules rules;
+    JoinLink link;
+    std::vector<JoinNews> news;
+
+    void service() {
+        for (JoinNews& n : link.service(rules)) {
+            if (n.kind == JoinNews::Kind::Welcomed) {
+                Tuning t;
+                std::string errors;
+                REQUIRE(from_tuning(n.tuning, t, errors));
+                rules = t.rules;
+            } else if (n.kind == JoinNews::Kind::Started) {
+                add_fits(rules, n.start);
+                link.start(n.start, rules);
+            }
+            news.push_back(std::move(n));
+        }
+    }
+};
+
+// Both, a tick each, for up to `seconds` of real time or until `done`.
+template <typename Done>
+void play(HostGame& h, PlayerGame& p, const InputCommand& mine, Done done, double seconds = 5.0) {
+    const auto end = std::chrono::steady_clock::now() + std::chrono::duration<double>(seconds);
+    while (!done() && std::chrono::steady_clock::now() < end) {
+        h.tick();
+        p.service();
+        p.link.tick(mine, p.rules);
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+}
+
+} // namespace
+
+TEST_CASE("A player joins a game over the network and flies in it, as the host has them") {
+    Net net;
+    HostGame h(3);
+    PlayerGame p;
+    REQUIRE(
+        p.link.join(Address{"127.0.0.1", h.link.port()}, player("WREN", 4), "0.1.1", "", 20000));
+    // In: seated, started, and flying (before the first wave, a joiner takes off at once).
+    play(h, p, {}, [&] { return p.link.playing() && p.link.sync().newest() > 60; });
+    REQUIRE(p.link.playing());
+    CHECK(p.link.seat() == 1);
+    CHECK(h.w.seats[1].state == SeatState::Flying);
+    CHECK(p.link.names() == std::vector<std::string>{"KESTREL", "WREN", ""});
+    CHECK(h.link.names()[1] == "WREN");
+    const std::vector<std::string> news = h.link.take_news();
+    CHECK(news == std::vector<std::string>{"WREN JOINED"});
+    // Turning hard right for a while: the host flies the player's plane by their commands...
+    InputCommand right;
+    right.turn = kAxisFull;
+    const float heading = h.w.bodies[1].heading_deg;
+    int ticks = 0;
+    play(h, p, right, [&] { return ++ticks > 240; });
+    CHECK(std::abs(h.w.bodies[1].heading_deg - heading) > 30.0f);
+    // ...and the player's game has it where the host does (a few ticks ahead, so near).
+    const Body& mine = p.link.world().bodies[1];
+    CHECK(std::hypot(mine.x - h.w.bodies[1].x, mine.y - h.w.bodies[1].y) < 60.0f);
+    // The host's plane, a teammate, is shown where it was a moment ago.
+    const Body& host_plane = p.link.world().bodies[0];
+    CHECK(host_plane.outcome == Outcome::Flying);
+    CHECK(std::hypot(host_plane.x - h.w.bodies[0].x, host_plane.y - h.w.bodies[0].y) < 60.0f);
+}
+
+TEST_CASE("A player at base asks the host to take off now, and leaving empties their seat") {
+    Net net;
+    HostGame h(2);
+    PlayerGame p;
+    REQUIRE(
+        p.link.join(Address{"127.0.0.1", h.link.port()}, player("WREN", 4), "0.1.1", "", 20000));
+    play(h, p, {}, [&] { return p.link.playing() && h.w.seats[1].state == SeatState::Flying; });
+    REQUIRE(h.w.seats[1].state == SeatState::Flying);
+    // At base (as a landing leaves it): the request goes through.
+    h.w.seats[1].state = SeatState::AtBase;
+    h.w.seats[1].timer_s = 25.0f;
+    p.link.request(Request::TakeOff);
+    play(h, p, {}, [&] { return h.w.seats[1].state != SeatState::AtBase; });
+    CHECK(h.w.seats[1].state == SeatState::Flying);
+    (void)h.link.take_news();
+    // Leaving: the host hears it, and the plane goes down as its pilot's would.
+    p.link.leave();
+    const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    std::vector<std::string> news;
+    while (news.empty() && std::chrono::steady_clock::now() < end) {
+        h.tick();
+        news = h.link.take_news();
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    CHECK(news == std::vector<std::string>{"WREN LEFT"});
+    CHECK(h.w.seats[1].leaving);
+    CHECK(h.link.names()[1].empty());
+}
+
+TEST_CASE("The host closing the game tells the player why") {
+    Net net;
+    auto h = std::make_unique<HostGame>(2);
+    PlayerGame p;
+    REQUIRE(
+        p.link.join(Address{"127.0.0.1", h->link.port()}, player("WREN", 4), "0.1.1", "", 20000));
+    play(*h, p, {}, [&] { return p.link.playing(); });
+    REQUIRE(p.link.playing());
+    h->link.close();
+    const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    while (std::chrono::steady_clock::now() < end &&
+           std::none_of(p.news.begin(), p.news.end(),
+                        [](const JoinNews& n) { return n.kind == JoinNews::Kind::Lost; })) {
+        p.service();
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    const auto lost = std::find_if(p.news.begin(), p.news.end(), [](const JoinNews& n) {
+        return n.kind == JoinNews::Kind::Lost;
+    });
+    REQUIRE(lost != p.news.end());
+    CHECK(lost->text == "THE HOST CLOSED THE GAME");
+    CHECK_FALSE(p.link.playing());
+}

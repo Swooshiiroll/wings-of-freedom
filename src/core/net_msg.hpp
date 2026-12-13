@@ -95,6 +95,8 @@ enum class MsgKind : std::uint8_t {
     Snapshot,  // host to player, 30 times a second: the world now
     Events,    // host to player: a tick's events
     FlakGuns,  // host to player: the enemy's guns on the ground, when they change
+    Roster,    // host to player: every seat's pilot, when one joins or leaves
+    Request,   // player to host: something that isn't a command (take off now)
 };
 // The kind a message starts with, or none (0) for one too short.
 [[nodiscard]] MsgKind msg_kind(std::span<const std::uint8_t> msg) noexcept;
@@ -178,6 +180,21 @@ struct LanReply {
 [[nodiscard]] std::vector<std::uint8_t> encode(const Welcome& m);
 [[nodiscard]] std::vector<std::uint8_t> encode(const Inputs& m);
 [[nodiscard]] std::vector<std::uint8_t> encode_bye();
+
+// Every seat's pilot name, by seat ("" for an empty seat).
+struct Roster {
+    std::vector<std::string> names;
+    friend bool operator==(const Roster&, const Roster&) = default;
+};
+[[nodiscard]] std::vector<std::uint8_t> encode(const Roster& m);
+[[nodiscard]] bool decode(std::span<const std::uint8_t> msg, Roster& out);
+
+// A player's request to the host, sent reliably.
+enum class Request : std::uint8_t {
+    TakeOff, // at base: take off now, before the time there is up
+};
+[[nodiscard]] std::vector<std::uint8_t> encode(Request r);
+[[nodiscard]] bool decode(std::span<const std::uint8_t> msg, Request& out);
 [[nodiscard]] std::vector<std::uint8_t> encode_lan_query();
 [[nodiscard]] std::vector<std::uint8_t> encode(const LanReply& m);
 
