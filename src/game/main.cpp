@@ -776,13 +776,15 @@ void draw_ground(SDL_Renderer* r, const Screen& s, game::GroundView& near_ground
         break;
     }
     const float seen = xf.scale_at(0.0f);
-    const float far_share = ground_blend(xf.eye_z, xf.ceiling, xf.top);
-    if (far_share < 1.0f) {
+    // The far level's opacity: a level that wouldn't show (nothing of it, or all of it over the
+    // other) isn't drawn, or its tiles made.
+    const auto far_alpha =
+        static_cast<Uint8>(std::lround(ground_blend(xf.eye_z, xf.ceiling, xf.top) * 255.0f));
+    if (far_alpha < 255) {
         draw_ground_level(r, s, near_ground, xf, seen, view_w, view_h, 255);
     }
-    if (far_share > 0.0f) {
-        draw_ground_level(r, s, far_ground, xf, seen, view_w, view_h,
-                          static_cast<Uint8>(std::lround(far_share * 255.0f)));
+    if (far_alpha > 0) {
+        draw_ground_level(r, s, far_ground, xf, seen, view_w, view_h, far_alpha);
     }
 }
 
