@@ -8,6 +8,7 @@ changes the game adds a line under Unreleased.
 
 - Groundwork for multiplayer: the battle can now hold several players. Nothing changes in singleplayer, which plays exactly as before.
 - A first multiplayer test: two or more copies can fly co-op together over the network, started from the command line with `--host` and `--join ADDRESS`. There are no multiplayer menus yet.
+- Multiplayer is on the title screen: pick your pilot name, host a co-op game or join one from your network's list or by address, meet in the lobby and press Ready. When everyone is down, the game goes back to the lobby for the next one. Everyone flies the host's first fighter for now, and nothing is banked yet.
 
 ## [0.1.0] - 2026-12-12
 

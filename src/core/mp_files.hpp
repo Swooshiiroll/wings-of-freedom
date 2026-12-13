@@ -6,6 +6,7 @@
 #include <string_view>
 #include <vector>
 
+#include "core/mp_screens.hpp"
 #include "core/net_msg.hpp"
 #include "core/progress.hpp"
 #include "core/slots.hpp"
@@ -16,13 +17,18 @@ namespace wof {
 // the game directory's `multiplayer.txt`, and the saves a host keeps in `mp_saves/`.
 
 // Who you are: your pilot name and the secret seed your key pair comes from (src/net makes the
-// pair). Keep the seed secret: a host only ever sees the public key.
+// pair). Keep the seed secret: a host only ever sees the public key. The same file remembers Host
+// setup as you last left it, the password too (owner, 2026-12-13), and the last address you typed
+// on Join.
 struct MpIdentity {
     std::string name;
     std::array<std::uint8_t, 32> seed{};
+    LobbySettings host;
+    std::string address;
 };
 [[nodiscard]] std::string to_identity(const MpIdentity& id);
-// False, with "line N: ..." in `errors`, if the text has no usable name or seed.
+// False, with "line N: ..." in `errors`, if the text has no usable name or seed. A bad host
+// setting or address is reported and left at its default.
 bool from_identity(std::string_view text, MpIdentity& id, std::string& errors);
 
 // A player's multiplayer save on a host: whose it is (name, key, last IP) and their progress, in

@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 
+#include "core/lobby.hpp"
 #include "core/net_play.hpp"
 #include "core/net_sync.hpp"
 #include "core/world.hpp"
@@ -19,15 +20,32 @@ namespace wof::net {
 
 class HostLink {
   public:
-    // Opens the game: `start` is the battle's setup (its fits one a seat; seat 0 is the host's),
-    // and the world it describes is already seated (start_seats).
+    // Opens the game in its lobby (design/multiplayer.md, The lobby): `lobby` has a seat for each
+    // player (its settings' most players), the host in seat 0. Players join it there.
+    bool open(const HostOptions& options, const Lobby& lobby);
+    // Quick co-op (--host): the game opens with its battle under way. `start` is the battle's
+    // setup (its fits one a seat; seat 0 is the host's), and the world it describes is already
+    // seated (start_seats).
     bool open(const HostOptions& options, const GameStart& start);
     void close();
     [[nodiscard]] bool is_open() const noexcept { return host_.is_open(); }
     [[nodiscard]] std::uint16_t port() const noexcept { return host_.port(); }
 
-    // Before the tick: players joining (into their seat), leaving or gone silent (their plane goes
-    // down, core/seats.hpp), their commands and requests.
+    // The battle starts (the countdown ran out, or the host's Start): everyone in the lobby gets
+    // its setup. `start.occupied` is who's in it; the world is seated to match (start_seats).
+    void start(const World& w, const GameStart& start);
+    // The battle is over: back to the lobby, nobody Ready, and everyone told.
+    void end();
+    [[nodiscard]] bool in_game() const noexcept { return lobby_.in_game; }
+    // The lobby: the host's own Ready and the countdown are the game's to set.
+    [[nodiscard]] Lobby& lobby() noexcept { return lobby_; }
+    [[nodiscard]] const Lobby& lobby() const noexcept { return lobby_; }
+    // Each frame: the lobby to everyone when it has changed, and its pings once a second.
+    void lobby_frame(float dt);
+
+    // Before the tick (each frame, in the lobby): players joining (into their seat, or in a
+    // battle straight into it), leaving or gone silent (their plane goes down, core/seats.hpp),
+    // their commands and requests. `w` is the battle's, untouched in the lobby.
     void service(World& w, const Rules& rules);
     // This tick's commands for step(), by seat: the host's own in seat 0.
     [[nodiscard]] std::vector<InputCommand> commands(const InputCommand& own);
@@ -45,10 +63,15 @@ class HostLink {
 
   private:
     void send_roster();
+    // The battle's setup as it stands, to a player coming into it.
+    void send_start(int seat, const World& w);
 
     Host host_;
     HostSync sync_{1};
     GameStart start_;
+    Lobby lobby_;
+    std::vector<std::uint8_t> lobby_sent_; // the lobby as last sent
+    float ping_s_ = 0.0f;                  // until the pings are next read
     std::vector<std::string> names_;
     std::vector<std::string> news_;
     std::vector<bool> flak_due_; // by seat: the guns to send with their first commands
@@ -62,9 +85,12 @@ struct JoinNews {
     enum class Kind : std::uint8_t {
         Welcomed, // in: `tuning` is the host's, to fly by
         Started,  // the battle's setup: apply it (add_fits), then start()
-        Refused,  // not let in: `text` says why
+        Ended,    // the battle is over: the game is back in its lobby (lobby())
+        Refused,  // not let in: `text` says why, and `refuse` (with `host_version`) how
         Lost,     // the game is gone: `text` says why
     } kind = Kind::Welcomed;
+    RefuseReason refuse = RefuseReason::Version;
+    std::string host_version;
     std::string tuning;
     int seat = 0;
     GameStart start;
@@ -89,6 +115,11 @@ class JoinLink {
     void flush();
 
     [[nodiscard]] bool playing() const noexcept { return started_ && client_.in(); }
+    // In the game (welcomed and still connected), in its lobby or its battle.
+    [[nodiscard]] bool in() const noexcept { return client_.in(); }
+    // The game's lobby as the host last sent it (has_lobby: one has come).
+    [[nodiscard]] const Lobby& lobby() const noexcept { return lobby_; }
+    [[nodiscard]] bool has_lobby() const noexcept { return lobby_seen_; }
     [[nodiscard]] int seat() const noexcept { return seat_; }
     [[nodiscard]] const World& world() const noexcept { return sync_.world(); }
     [[nodiscard]] Body drawn_own() const noexcept { return sync_.drawn_own(); }
@@ -103,8 +134,11 @@ class JoinLink {
     Client client_;
     ClientSync sync_;
     std::vector<std::vector<std::uint8_t>> held_;
+    Lobby lobby_;
+    bool lobby_seen_ = false;
     int seat_ = 0;
     bool started_ = false;
+    bool between_ = false; // a battle has ended: its last messages are dropped until the next one
     std::string version_;
     std::string to_; // the address joined, as the player gave it: "192.168.1.20" or "host:47900"
     std::vector<std::string> names_;

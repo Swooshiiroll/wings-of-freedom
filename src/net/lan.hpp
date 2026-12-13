@@ -17,6 +17,10 @@ struct LanGame {
     std::string ip; // where the answer came from
 };
 
+// This PC's address on its network (the one its default route goes out of), for Host setup to
+// show; "" if there's none. Call startup() first.
+[[nodiscard]] std::string local_address();
+
 class LanSearch {
   public:
     LanSearch();

@@ -57,13 +57,15 @@
 //                     (design/multiplayer.md)
 //     --seat S        with --seats: the seat you fly and the view follows (0 the leader)
 //                     (each seat starts at its formation spot, so --at and --heading don't apply)
-//     --host [PORT]   multiplayer for developers (until the menus): host a co-op game (port 47815,
-//                     --players N seats, 2-8, default 4); --join ADDRESS[:PORT] joins one; --name
-//                     NAME and --password P for either. In it: Tab (pad Select) held shows the
-//                     scoreboard; at base Enter, Space or A takes off; waiting to respawn, Left and
-//                     Right (d-pad) switch the teammate you watch; once it's over Enter, Esc or A
-//                     closes the game. With --shot it runs hidden in real time and saves at
-//                     --ticks of the host's battle (give the host more --ticks than its players).
+//     --host [PORT]   multiplayer from the command line (the title's Multiplayer has its screens):
+//                     host a co-op game (port 47815, --players N seats, 2-8, default 4), its
+//                     battle at once, or with --lobby its lobby first; --join ADDRESS[:PORT] joins
+//                     one; --name NAME and --password P for either; --ready is Ready in the lobby
+//                     at once. In it: Tab (pad Select) held shows the scoreboard; at base Enter,
+//                     Space or A takes off; waiting to respawn, Left and Right (d-pad) switch the
+//                     teammate you watch; once it's over Enter, Esc or A goes back to the lobby.
+//                     With --shot it runs hidden in real time and saves at --ticks of the host's
+//                     battle (give the host more --ticks than its players).
 //     --fire, --bomb  developer tool: with --shot, hold the guns or the bomb release throughout
 //     --hold NAME=S   developer tool: with --shot, the message strip as a held button shows it,
 //                     its bar S full (0..1)
@@ -137,6 +139,8 @@
 #include "core/map.hpp"
 #include "core/menu.hpp"
 #include "core/menu_nav.hpp"
+#include "core/mp_files.hpp"
+#include "core/mp_front.hpp"
 #include "core/mp_screens.hpp"
 #include "core/net_play.hpp"
 #include "core/pad_icons.hpp"
@@ -182,6 +186,7 @@
 #include "game/ui_draw.hpp"
 #include "net/crypto.hpp"
 #include "net/game_link.hpp"
+#include "net/lan.hpp"
 
 namespace {
 
@@ -218,10 +223,13 @@ struct Options {
     int wave = 1;                     // --wave N: the first wave's number
     int seats = 0;                    // --seats N: a multiplayer game of N seats (a shot)
     int seat = 0;                     // --seat S: yours in it
-    // Multiplayer for developers (#338, until the menus come): host a co-op game, or join one.
+    // Multiplayer from the command line (#338; the title's Multiplayer has its screens): host a
+    // co-op game, or join one.
     bool host = false;                 // --host [PORT]
     std::uint16_t port = kDefaultPort; // its port
     int players = 4;                   // --players N: the game's seats, yours with them
+    bool lobby = false;                // --lobby: the host opens its lobby, not the battle at once
+    bool ready = false;                // --ready: Ready in the lobby at once (hidden tests)
     const char* join = nullptr;        // --join ADDRESS[:PORT]
     std::string pilot_name;            // --name NAME: yours in it
     std::string password;              // --password P
@@ -406,6 +414,10 @@ int parse_options(int argc, char** argv, Options& out) {
                 }
                 out.port = static_cast<std::uint16_t>(p);
             }
+        } else if (std::strcmp(argv[i], "--lobby") == 0) {
+            out.lobby = true;
+        } else if (std::strcmp(argv[i], "--ready") == 0) {
+            out.ready = true;
         } else if (std::strcmp(argv[i], "--players") == 0 && has_value) {
             out.players = static_cast<int>(std::strtol(argv[++i], nullptr, 10));
             if (out.players < 2 || out.players > kMaxSeats) {
@@ -668,8 +680,8 @@ int parse_options(int argc, char** argv, Options& out) {
                          "usage: WingsOfFreedom [--seed N] [--window WxH] [--shot FILE.png] "
                          "[--ticks N] [--heading DEG] [--height U] [--pitch DEG] [--throttle PCT] "
                          "[--at X,Y] [--overlay] [--height-rule forgiving|strict|auto] "
-                         "[--targets] [--wave N] [--host [PORT] [--players N] | --join "
-                         "ADDRESS[:PORT]] [--name NAME] "
+                         "[--targets] [--wave N] [--host [PORT] [--players N] [--lobby] | --join "
+                         "ADDRESS[:PORT]] [--ready] [--name NAME] "
                          "[--password P] [--menu pause|options|controls] [--fire] [--bomb] "
                          "[--wrecks AGE] [--wreck-plane ID] "
                          "[--nation us|de|uk] [--plane ID] [--fits LIST] [--points N] "
@@ -712,6 +724,10 @@ int parse_options(int argc, char** argv, Options& out) {
          out.show_front || out.show_hangar || out.menu != MenuPage::Closed)) {
         std::fprintf(stderr, "--host and --join are one or the other, and never with "
                              "--training, --seats or --menu\n");
+        return 2;
+    }
+    if ((out.lobby && !out.host) || (out.ready && !out.host && out.join == nullptr)) {
+        std::fprintf(stderr, "--lobby goes with --host, and --ready with --host or --join\n");
         return 2;
     }
     return 0;
@@ -2199,32 +2215,46 @@ int main(int argc, char** argv) {
         game::GroundView far_ground(renderer, 2); // from above 30,000 ft
         far_ground.reset(tuning.ground, seed);
 
-        // Multiplayer for developers (#338, until the menus): a co-op game hosted (--host) or
-        // joined (--join) from the command line. Factory planes, nothing banked, no lobby.
-        const bool mp_host = opts.host;
-        const bool mp_join = opts.join != nullptr;
+        // Multiplayer (#338): a co-op game hosted or joined from its screens (the title's
+        // Multiplayer, core/mp_front.hpp), or from the command line (--host, --join). Factory
+        // planes (the host's first fighter) and nothing banked until the multiplayer saves.
+        bool mp_host = false; // hosting: the battle is ours to run
+        bool mp_join = false; // in someone else's game (or knocking)
         net::HostLink host_link;
         net::JoinLink join_link;
         bool joined = false;           // a player's game: the battle has started here
-        std::string net_notice;        // joining, a player's news, or why the game ended
+        std::string net_notice;        // a player's news on the message strip
         float net_notice_s = 0.0f;     // how long it shows
-        bool net_over = false;         // the game has ended for us (lost, refused): the game closes
         int watching = -1;             // the teammate watched while respawning or joining (a seat)
         int base_row = kMpBaseTakeOff; // the base panel's cursor
         std::optional<HeightRule> aim_sent; // a player's aim rule, as last sent to the host
         std::uint64_t mp_seed = seed;       // the battle's ground: the host's
-        if (mp_host || mp_join) {
-            if (!net::startup()) {
-                SDL_Log("multiplayer: the network didn't start");
-                exit_code = 1;
-            }
-        }
-        // Your pilot: --name, or one of the defaults; a new key each game (until the menus keep
-        // one in multiplayer.txt).
-        const std::string pilot_name = !opts.pilot_name.empty() ? opts.pilot_name
-                                       : mp_host
-                                           ? std::string("HOST")
-                                           : "PILOT-" + std::to_string(100 + random_seed() % 900);
+        bool net_up = false;                // the network started (net::startup)
+        // The host's battle: its seats, who's in them, and its enemy (from the lobby).
+        int mp_seats = opts.players;
+        std::uint32_t mp_occupied = 1u;
+        std::optional<Nation> mp_enemy;
+        // The Multiplayer screens, and who you are there (multiplayer.txt).
+        bool in_mp = false;
+        MpFront mp;
+        mp.version = WOF_BUILD;
+        MpIdentity mp_id;
+        bool mp_known = false; // multiplayer.txt has your name and key (or they were just made)
+        // The Join screen's LAN list: the answers heard, and how long since each.
+        net::LanSearch lan;
+        bool lan_on = false;
+        float lan_ask_s = 0.0f;
+        struct HeardGame {
+            LanGame game;
+            float age_s = 0.0f;
+        };
+        std::vector<HeardGame> lan_heard;
+        std::string lan_address;            // this PC's, for Host setup
+        Uint64 lobby_at = SDL_GetTicksNS(); // the lobby's own clock (the countdown, the pings)
+        // Your pilot from the command line: --name, or one of the defaults (or multiplayer.txt's).
+        std::string pilot_name = !opts.pilot_name.empty() ? opts.pilot_name
+                                 : opts.host ? std::string("HOST")
+                                             : "PILOT-" + std::to_string(100 + random_seed() % 900);
 
         // A run: one player for now, in the air near the south edge heading north (or where the
         // options say). The world itself takes any number of planes.
@@ -2451,9 +2481,9 @@ int main(int argc, char** argv) {
             }
         };
         // Before flying: the title and campaign modes, then the plane screen.
-        bool at_front =
-            (hangar_mode && !opts.training && !opts.show_hangar && !mp_host && !mp_join) ||
-            opts.show_front;
+        bool at_front = (hangar_mode && !opts.training && !opts.show_hangar && !opts.host &&
+                         opts.join == nullptr) ||
+                        opts.show_front;
         Front front{opts.front, 0};
         bool in_hangar = opts.show_hangar;
         // The Hangar showcase, over the front screens (#310).
@@ -2577,9 +2607,9 @@ int main(int argc, char** argv) {
                 b.damage.burning[0] = true;
                 b.damage.burn_s[0] = opts.burn_s;
             }
-            // An Escalation run's enemy is kept for the run.
+            // An Escalation run's enemy is kept for the run (a network game's, the lobby's).
             if (!training) {
-                const Nation against = run_enemy();
+                const Nation against = mp_host && mp_enemy ? *mp_enemy : run_enemy();
                 if (against != enemy_nation) {
                     enemy_nation = against;
                     if (!prepare_sprites()) {
@@ -2591,13 +2621,14 @@ int main(int argc, char** argv) {
             world.rng = Rng(splitmix64(seed + runs++)); // where hits land, different each run
             seat_names.clear();
             if (mp_host) {
-                // A network game's host (--host): --players seats, all in your plane with no
-                // upgrades (factory planes until the menus), you flying seat 0 and the rest empty
-                // until players join.
-                tuning.rules.fits.assign(static_cast<std::size_t>(opts.players),
+                // A network game's host: a seat for each player (the lobby's, or --players), all
+                // in your plane with no upgrades (factory planes until the multiplayer saves), you
+                // flying seat 0, the lobby's players in formation, and the rest empty until
+                // players join.
+                tuning.rules.fits.assign(static_cast<std::size_t>(mp_seats),
                                          Fit{player_type, Outfit{}});
                 tuning.rules.rederive();
-                start_seats(world, tuning.rules, opts.players, 1u);
+                start_seats(world, tuning.rules, mp_seats, mp_occupied | 1u);
                 you = 0;
             } else if (opts.seats > 0) {
                 // A multiplayer game on this PC, for a shot (--seats): every seat in your plane, in
@@ -2662,46 +2693,363 @@ int main(int argc, char** argv) {
         if (exit_code == 0 && !refresh()) {
             exit_code = 1;
         }
-        new_run();
-        // The network game: the host opens it with the battle new_run() set up; a player's game
-        // knocks, and waits on that run (still) until the host's battle starts here.
-        if (mp_host && exit_code == 0) {
+
+        // --- Multiplayer (#338): its screens, and its games hosted and joined ---------------
+        // Who you are (multiplayer.txt): read when Multiplayer opens; written when it changes.
+        const auto load_mp_id = [&]() {
+            std::string text;
+            std::string errors;
+            if (game_dir && game_dir->ok() &&
+                game_dir->read_file(game_dir->multiplayer_path(), text)) {
+                mp_known = from_identity(text, mp_id, errors);
+                if (!errors.empty()) {
+                    SDL_Log("multiplayer.txt: %s", errors.c_str());
+                }
+            }
+        };
+        const auto save_mp_id = [&]() {
+            if (mp_known && game_dir && game_dir->ok()) {
+                (void)game_dir->write_file(game_dir->multiplayer_path(), to_identity(mp_id));
+            }
+        };
+        const auto start_net = [&]() {
+            if (!net_up) {
+                net_up = net::startup();
+                if (!net_up) {
+                    SDL_Log("multiplayer: the network didn't start");
+                }
+            }
+            return net_up;
+        };
+        // Singleplayer's plane and enemy, kept while a network game flies the host's, and put
+        // back with your own tuning after it.
+        struct Kept {
+            Nation nation = Nation::US;
+            PlaneId plane = PlaneId::P12E;
+            Outfit fits{};
+            Nation enemy = Nation::Germany;
+        } kept;
+        const auto keep_singleplayer = [&]() {
+            kept = Kept{nation, player_type, player_fits, enemy_nation};
+        };
+        // Out of the network game (left, lost, refused, or closed by us): its link shut, and
+        // singleplayer as it was.
+        const auto end_network = [&]() {
+            if (mp_host) {
+                host_link.close();
+            }
+            if (mp_join) {
+                join_link.leave();
+            }
+            const bool was = mp_host || mp_join;
+            mp_host = false;
+            mp_join = false;
+            joined = false;
+            watching = -1;
+            base_row = kMpBaseTakeOff;
+            aim_sent.reset();
+            mp_enemy.reset();
+            net_notice_s = 0.0f;
+            seat_names.clear();
+            if (!was) {
+                return;
+            }
+            open_tuning(tuning, tuning_file); // the host's numbers were the game's
+            ground.reset(tuning.ground, seed);
+            far_ground.reset(tuning.ground, seed);
+            nation = kept.nation;
+            player_type = kept.plane;
+            player_fits = kept.fits;
+            enemy_nation = kept.enemy;
+            if (!prepare_sprites()) {
+                SDL_Log("multiplayer: singleplayer's planes couldn't be drawn");
+            }
+            new_run(); // a world of one, as singleplayer expects
+        };
+        const auto timeout_ms = [&]() {
+            return static_cast<std::uint32_t>(tuning.net.timeout_s * 1000.0f);
+        };
+        // Host setup's OPEN LOBBY (or --host --lobby): the game opens, the host in seat 0.
+        const auto host_lobby = [&]() {
+            if (!start_net()) {
+                mp_notice(mp, "CAN'T HOST", "THE NETWORK DIDN'T START", "", MpPage::Host);
+                return;
+            }
+            // Everyone flies the host's first fighter until the multiplayer saves (#338 PR 6b).
+            const PlaneId plane = fighter_line(settings.nation).front();
+            net::HostOptions o;
+            o.port = static_cast<std::uint16_t>(mp.settings.port);
+            o.max_players = mp.settings.max_players;
+            o.version = WOF_BUILD;
+            o.password = mp.settings.password;
+            o.name = mp.pilot;
+            o.mode = static_cast<std::uint8_t>(mp.settings.mode);
+            o.timeout_ms = timeout_ms();
+            o.tuning = to_tuning(tuning);
+            if (!host_link.open(o, open_lobby(mp.settings, mp.pilot, plane))) {
+                SDL_Log("multiplayer: can't host on port %d", mp.settings.port);
+                mp_notice(mp, "CAN'T HOST",
+                          format("PORT %d IS IN USE, OR BLOCKED", mp.settings.port),
+                          "Try another port.", MpPage::Host);
+                return;
+            }
+            SDL_Log("multiplayer: hosting as %s on port %u, %d seats", mp.pilot.c_str(),
+                    static_cast<unsigned>(host_link.port()), mp.settings.max_players);
+            keep_singleplayer();
+            player_type = plane;
+            mp_host = true;
+            pilot_name = mp.pilot;
+            seat_names = host_link.names();
+            mp_to_lobby(mp);
+            if (opts.ready) {
+                lobby_ready(host_link.lobby(), 0, true);
+            }
+        };
+        // Joining a game: the joining screen waits for the host's answer.
+        const auto join_game = [&](const std::string& address, const std::string& password) {
+            const std::optional<net::Address> to = net::parse_address(address);
+            if (!to) {
+                mp_notice(mp, "CAN'T JOIN", "NOT AN ADDRESS: " + address, "", MpPage::Join);
+                return;
+            }
+            if (!start_net()) {
+                mp_notice(mp, "CAN'T JOIN", "THE NETWORK DIDN'T START", "", MpPage::Join);
+                return;
+            }
+            if (!mp_known) { // from the command line, with no multiplayer.txt: a key for now
+                mp_id.seed = net::random_bytes();
+            }
+            const net::Player me{mp.pilot, net::key_pair(mp_id.seed)};
+            if (!join_link.join(*to, me, WOF_BUILD, password, timeout_ms())) {
+                mp_notice(mp, "CAN'T JOIN", "CAN'T REACH " + address, "", MpPage::Join);
+                return;
+            }
+            SDL_Log("multiplayer: joining %s:%u as %s", to->host.c_str(),
+                    static_cast<unsigned>(to->port), mp.pilot.c_str());
+            keep_singleplayer();
+            mp_join = true;
+            joined = false;
+            pilot_name = mp.pilot;
+            mp_joining(mp, address, mp.page == MpPage::Joining ? mp.joining_host : "");
+        };
+        // The battle starts: the countdown ran out, or the host's Start. Everyone in the lobby
+        // takes off in formation, in seat order.
+        const auto start_battle = [&]() {
+            const Lobby& l = host_link.lobby();
+            mp_seats = static_cast<int>(l.seats.size());
+            mp_occupied = lobby_taken(l);
+            mp_enemy = l.settings.enemy;
+            player_type = l.seats[0].plane;
+            player_fits = Outfit{};
+            nation = plane_type(player_type).nation;
+            new_run();
+            world.match.friendly_fire = l.settings.friendly_fire;
+            world.match.teamkill_penalty = l.settings.teamkill_penalty;
+            world.match.enemy_collisions = l.settings.enemy_collisions;
             GameStart g;
             g.seed = seed;
             g.enemy = enemy_nation;
-            g.occupied = 1;
-            g.enemy_height_rule = settings.enemy_aim;
-            g.enemy_collisions = settings.collisions;
+            g.occupied = mp_occupied | 1u;
+            g.friendly_fire = l.settings.friendly_fire;
+            g.teamkill_penalty = l.settings.teamkill_penalty;
+            g.enemy_collisions = l.settings.enemy_collisions;
+            g.enemy_height_rule = l.settings.enemy_height_rule;
             g.fits = tuning.rules.fits;
-            world.match.enemy_collisions = settings.collisions;
-            net::HostOptions o;
-            o.port = opts.port;
-            o.max_players = opts.players;
-            o.version = WOF_BUILD;
-            o.password = opts.password;
-            o.name = pilot_name;
-            o.timeout_ms = static_cast<std::uint32_t>(tuning.net.timeout_s * 1000.0f);
-            o.tuning = to_tuning(tuning);
-            if (host_link.open(o, g)) {
-                SDL_Log("multiplayer: hosting as %s on port %u, %d seats", pilot_name.c_str(),
-                        static_cast<unsigned>(host_link.port()), opts.players);
-                net_notice = format("HOSTING ON PORT %u", static_cast<unsigned>(host_link.port()));
-                net_notice_s = 6.0f;
-            } else {
-                SDL_Log("multiplayer: can't host on port %u (in use?)",
-                        static_cast<unsigned>(opts.port));
-                exit_code = 1;
+            host_link.start(world, g);
+            SDL_Log("multiplayer: the battle starts, %d in it", lobby_count(l));
+            at_front = false;
+            watching = -1;
+            base_row = kMpBaseTakeOff;
+        };
+        // The game's end: BACK TO LOBBY (each on their own, owner 2026-12-13).
+        const auto back_to_lobby = [&]() {
+            at_front = true;
+            in_mp = true;
+            mp_to_lobby(mp);
+            if (opts.ready) { // a hidden test: Ready again at once
+                if (mp_host) {
+                    lobby_ready(host_link.lobby(), 0, true);
+                } else if (mp_join) {
+                    join_link.request(Request::Ready);
+                }
             }
-        } else if (mp_join && exit_code == 0) {
-            const std::optional<net::Address> to = net::parse_address(opts.join);
-            const net::Player me{pilot_name, net::key_pair(net::random_bytes())};
-            if (to && join_link.join(*to, me, WOF_BUILD, opts.password,
-                                     static_cast<std::uint32_t>(tuning.net.timeout_s * 1000.0f))) {
-                SDL_Log("multiplayer: joining %s:%u as %s", to->host.c_str(),
-                        static_cast<unsigned>(to->port), pilot_name.c_str());
-                net_notice = "JOINING " + to->host + "...";
-                net_notice_s = 1e9f; // until we're in, or not
+        };
+        // Out of the game, back to the Multiplayer menu: the lobby's Leave, or the pause menu's
+        // Main menu (the host's closes the game for everyone).
+        const auto leave_game = [&]() {
+            end_network();
+            at_front = true;
+            in_mp = true;
+            mp_to_menu(mp);
+        };
+        // What the lobby's buttons can do for you now.
+        const auto the_lobby = [&]() -> const Lobby* {
+            return mp_host                            ? &host_link.lobby()
+                   : mp_join && join_link.has_lobby() ? &join_link.lobby()
+                                                      : nullptr;
+        };
+        const auto my_lobby_seat = [&]() { return mp_host ? 0 : join_link.seat(); };
+        const auto lobby_view = [&]() {
+            LobbyView v;
+            v.host = mp_host;
+            if (const Lobby* l = the_lobby()) {
+                const auto s = static_cast<std::size_t>(my_lobby_seat());
+                v.ready = s < l->seats.size() && l->seats[s].ready;
+                v.all_ready = lobby_all_ready(*l);
+            }
+            return v;
+        };
+        const auto toggle_ready = [&]() {
+            const bool ready = lobby_view().ready;
+            if (mp_host) {
+                lobby_ready(host_link.lobby(), 0, !ready);
+            } else if (mp_join) {
+                join_link.request(ready ? Request::NotReady : Request::Ready);
+            }
+        };
+        // The LAN list: asked again now, from empty.
+        const auto lan_refresh = [&]() {
+            lan_heard.clear();
+            mp_found(mp, {});
+            lan_ask_s = 0.0f;
+        };
+        // The title's Multiplayer: the name screen the first time, else the menu.
+        const auto open_multiplayer = [&]() {
+            load_mp_id();
+            mp.pilot = mp_known ? mp_id.name : std::string();
+            mp.settings = mp_id.host;
+            mp.address.text = mp_id.address;
+            mp_open(mp, mp_known);
+            in_mp = true;
+            if (start_net()) {
+                lan_address = net::local_address();
+            }
+        };
+        // The Multiplayer menu's Back: the title, Multiplayer lit.
+        const auto leave_multiplayer = [&]() {
+            end_network();
+            in_mp = false;
+            front = Front{FrontPage::Title, kTitleMultiplayer};
+            if (!tool_mode && SDL_TextInputActive(window)) {
+                SDL_StopTextInput(window); // the name may have been being typed
+            }
+        };
+        const auto mp_act = [&](MpAction a) {
+            switch (a) {
+            case MpAction::Title:
+                leave_multiplayer();
+                break;
+            case MpAction::NameSaved:
+                mp_id.name = mp.pilot;
+                if (!mp_known) { // the first time: your key, kept with your name
+                    mp_id.seed = net::random_bytes();
+                    mp_known = true;
+                }
+                save_mp_id();
+                break;
+            case MpAction::Options:
+                open_options(menu); // its Back comes back here
+                break;
+            case MpAction::HostSaved:
+                mp_id.host = mp.settings;
+                save_mp_id();
+                break;
+            case MpAction::OpenLobby:
+                host_lobby();
+                break;
+            case MpAction::Join:
+                if (mp.joining_host.empty()) { // typed: remembered for next time
+                    mp_id.address = mp.joining;
+                    save_mp_id();
+                }
+                join_game(mp.joining, mp.password.text);
+                break;
+            case MpAction::Refresh:
+                lan_refresh();
+                break;
+            case MpAction::CancelJoin:
+                end_network();
+                break;
+            case MpAction::Ready:
+                toggle_ready();
+                break;
+            case MpAction::Start:
+                if (mp_host && !host_link.in_game() && lobby_all_ready(host_link.lobby())) {
+                    start_battle();
+                }
+                break;
+            case MpAction::Leave:
+                leave_game();
+                break;
+            case MpAction::Hangar: // the multiplayer saves' (#338 PR 6b)
+            case MpAction::None:
+                break;
+            }
+        };
+
+        new_run();
+        // From the command line: the host opens with its battle under way (or with --lobby its
+        // lobby); a player's game knocks, on the joining screen.
+        if (opts.host && exit_code == 0) {
+            load_mp_id();
+            mp.pilot = pilot_name;
+            mp.settings = mp_id.host;
+            mp.settings.max_players = opts.players;
+            mp.settings.port = opts.port;
+            mp.settings.password = opts.password;
+            if (opts.lobby) {
+                at_front = true;
+                in_mp = true;
+                host_lobby();
+                if (!mp_host) {
+                    exit_code = 1;
+                }
+            } else if (!start_net()) {
+                exit_code = 1;
             } else {
+                keep_singleplayer();
+                mp_host = true;
+                mp_enemy = enemy_nation;
+                new_run(); // seats: --players, you in seat 0
+                world.match.enemy_collisions = settings.collisions;
+                GameStart g;
+                g.seed = seed;
+                g.enemy = enemy_nation;
+                g.occupied = 1;
+                g.enemy_height_rule = settings.enemy_aim;
+                g.enemy_collisions = settings.collisions;
+                g.fits = tuning.rules.fits;
+                net::HostOptions o;
+                o.port = opts.port;
+                o.max_players = opts.players;
+                o.version = WOF_BUILD;
+                o.password = opts.password;
+                o.name = pilot_name;
+                o.timeout_ms = timeout_ms();
+                o.tuning = to_tuning(tuning);
+                if (host_link.open(o, g)) {
+                    SDL_Log("multiplayer: hosting as %s on port %u, %d seats", pilot_name.c_str(),
+                            static_cast<unsigned>(host_link.port()), opts.players);
+                    net_notice =
+                        format("HOSTING ON PORT %u", static_cast<unsigned>(host_link.port()));
+                    net_notice_s = 6.0f;
+                    seat_names = host_link.names();
+                } else {
+                    SDL_Log("multiplayer: can't host on port %u (in use?)",
+                            static_cast<unsigned>(opts.port));
+                    exit_code = 1;
+                }
+            }
+        } else if (opts.join != nullptr && exit_code == 0) {
+            load_mp_id();
+            mp.pilot = !opts.pilot_name.empty() ? opts.pilot_name
+                       : mp_known               ? mp_id.name
+                                                : pilot_name;
+            at_front = true;
+            in_mp = true;
+            mp_joining(mp, opts.join, "");
+            join_game(opts.join, opts.password);
+            if (!mp_join) {
                 SDL_Log("multiplayer: can't reach %s", opts.join);
                 exit_code = 1;
             }
@@ -3096,10 +3444,11 @@ int main(int argc, char** argv) {
         const auto apply_menu = [&](MenuAction action) {
             if ((mp_host || mp_join) &&
                 (action == MenuAction::Restart || action == MenuAction::MainMenu)) {
-                // A network game can't start over, and leaving it ends this run of the game
-                // (one game a launch, until the menus).
+                // A network game can't start over; Main menu leaves it, for the Multiplayer menu
+                // (the host's closes it for everyone).
                 if (action == MenuAction::MainMenu) {
-                    running = false;
+                    menu.page = MenuPage::Closed;
+                    leave_game();
                 }
             } else if (action == MenuAction::Restart) {
                 new_run();
@@ -3379,8 +3728,55 @@ int main(int argc, char** argv) {
                 inside_save = false;
             } else if (action == FrontAction::Options) {
                 open_options(menu);
+            } else if (action == FrontAction::Multiplayer) {
+                open_multiplayer();
             } else if (action == FrontAction::Exit) {
                 running = false;
+            }
+        };
+        // The Multiplayer screens' keys, typing and mouse (core/mp_front.hpp). While a line is
+        // typed into, letters are text: only the arrows, Enter, Esc, Tab and Backspace are keys.
+        const auto mp_event = [&](const SDL_Event& e) {
+            const LobbyView v = lobby_view();
+            if (e.type == SDL_EVENT_TEXT_INPUT) {
+                mp_act(mp_type(mp, e.text.text));
+            } else if (e.type == SDL_EVENT_MOUSE_MOTION || e.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
+                const bool click =
+                    e.type == SDL_EVENT_MOUSE_BUTTON_DOWN && e.button.button == SDL_BUTTON_LEFT;
+                if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN && !click) {
+                    return;
+                }
+                const SDL_FPoint at = mouse_view(renderer, e, screen.fit);
+                mp_act(mp_point(mp, at.x, at.y, click, click ? e.button.clicks : 0, v, screen.fit.w,
+                                screen.fit.h));
+            } else if (e.type == SDL_EVENT_KEY_DOWN) {
+                const SDL_Scancode key = e.key.scancode;
+                if (key == SDL_SCANCODE_BACKSPACE) { // held, it repeats
+                    mp_act(mp_backspace(mp));
+                    return;
+                }
+                if (e.key.repeat) {
+                    return;
+                }
+                std::optional<MenuInput> in;
+                if (key == SDL_SCANCODE_F11) {
+                    toggle_fullscreen();
+                } else if (key == SDL_SCANCODE_TAB) {
+                    mp_tab(mp);
+                } else if (!mp_typing(mp)) {
+                    in = menu_input_of(key);
+                } else if (key == SDL_SCANCODE_UP || key == SDL_SCANCODE_DOWN ||
+                           key == SDL_SCANCODE_LEFT || key == SDL_SCANCODE_RIGHT ||
+                           key == SDL_SCANCODE_RETURN || key == SDL_SCANCODE_KP_ENTER ||
+                           key == SDL_SCANCODE_ESCAPE) {
+                    in = menu_input_of(key);
+                }
+                if (in) {
+                    if (*in == MenuInput::Select) {
+                        closed_by = static_cast<int>(key);
+                    }
+                    mp_act(mp_input(mp, *in, v));
+                }
             }
         };
         const auto front_event = [&](const SDL_Event& e) {
@@ -3764,10 +4160,12 @@ int main(int argc, char** argv) {
             const auto busy = [&]() {
                 return at_front || in_hangar || fitting || menu.page != MenuPage::Closed;
             };
-            // A slot's name being typed: letters are text, not keys.
+            // A slot's name being typed, or a line on the Multiplayer screens: letters are text,
+            // not keys.
             const auto typing = [&]() {
                 return at_front && menu.page == MenuPage::Closed &&
-                       front.page == FrontPage::Slots && slot_list.mode == SlotMode::Naming;
+                       ((in_mp && mp_typing(mp)) || (!in_mp && front.page == FrontPage::Slots &&
+                                                     slot_list.mode == SlotMode::Naming));
             };
             // Each event, real or the game's own (kGameKeys), goes to the screen showing.
             const auto on_event = [&](const SDL_Event& e) {
@@ -3811,6 +4209,8 @@ int main(int argc, char** argv) {
                     fitting_event(e); // over the hangar, the base or Training Options (#262)
                 } else if (at_front && in_showcase && !in_menu) {
                     showcase_event(e);
+                } else if (at_front && in_mp && !in_menu) {
+                    mp_event(e);
                 } else if (at_front && !in_menu && front.page == FrontPage::Slots) {
                     slots_event(e);
                 } else if (at_front && !in_menu) {
@@ -3822,6 +4222,17 @@ int main(int argc, char** argv) {
                     // and end screens (#234).
                     if (!in_menu && !tool_mode && !in_hangar && !at_front && pausable()) {
                         open_menu(menu);
+                    }
+                } else if (!in_menu && (mp_host || mp_join) && world.match.over &&
+                           e.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
+                           e.button.button == SDL_BUTTON_LEFT) {
+                    // The game's end: its BACK TO LOBBY button (a row for each player in it).
+                    const SDL_FPoint at = mouse_view(renderer, e, screen.fit);
+                    const auto rows = static_cast<int>(
+                        std::count_if(world.seats.begin(), world.seats.end(),
+                                      [](const Seat& s) { return s.state != SeatState::Empty; }));
+                    if (mp_summary_button(screen.fit.w, rows).contains(at.x, at.y)) {
+                        back_to_lobby();
                     }
                 } else if (in_menu && e.type == SDL_EVENT_MOUSE_MOTION) {
                     const SDL_FPoint at = mouse_view(renderer, e, screen.fit);
@@ -3852,8 +4263,10 @@ int main(int argc, char** argv) {
                         }
                         apply_menu(action);
                     } else if ((mp_host || mp_join) && world.match.over &&
-                               (e.key.key == SDLK_RETURN || e.key.key == SDLK_ESCAPE)) {
-                        running = false; // the battle's over: one game a launch, for now
+                               (e.key.key == SDLK_RETURN || e.key.key == SDLK_KP_ENTER ||
+                                e.key.key == SDLK_SPACE || e.key.key == SDLK_ESCAPE)) {
+                        closed_by = static_cast<int>(e.key.scancode);
+                        back_to_lobby(); // the battle's over (each on their own)
                     } else if (const auto in = menu_input_of(e.key.scancode);
                                my_state() == SeatState::AtBase && in &&
                                (*in == MenuInput::Up || *in == MenuInput::Down ||
@@ -3948,7 +4361,7 @@ int main(int argc, char** argv) {
                 };
                 if (world.match.over &&
                     (pad_started.down(PadButton::A) || pad_started.down(PadButton::Start))) {
-                    running = false;
+                    back_to_lobby();
                     use(PadButton::A);
                     use(PadButton::Start);
                 } else if (my_state() == SeatState::AtBase && pad_started.down(PadButton::A)) {
@@ -4125,19 +4538,75 @@ int main(int argc, char** argv) {
                 exit_code = 1;
                 break;
             }
+            // The lobby's own clock: the countdown and the pings run on whatever screen shows.
+            const Uint64 lobby_now = SDL_GetTicksNS();
+            const float lobby_dt = std::min(0.25f, static_cast<float>(lobby_now - lobby_at) / 1e9f);
+            lobby_at = lobby_now;
+            // Why a network game didn't work, or ended: on the Multiplayer screens (a hidden
+            // test run ends there, one that never reached its --ticks).
+            const auto net_gone = [&](std::string title, std::string why, std::string advice,
+                                      MpPage back) {
+                SDL_Log("multiplayer: %s", why.c_str());
+                end_network();
+                at_front = true;
+                in_mp = true;
+                mp_notice(mp, std::move(title), std::move(why), std::move(advice), back);
+                if (shot_mode) {
+                    exit_code = 1;
+                    running = false;
+                }
+            };
             // The network game, once a frame: players joining and leaving and their commands (the
             // host), or the host's news, snapshots and events (a player's game).
             if (mp_host) {
                 host_link.service(world, tuning.rules);
-                world.seats[0].aim = settings.your_aim;
+                if (host_link.in_game() && !world.seats.empty()) {
+                    world.seats[0].aim = settings.your_aim;
+                }
                 for (std::string& n : host_link.take_news()) {
                     net_notice = std::move(n);
                     net_notice_s = 4.0f;
                 }
                 seat_names = host_link.names();
+                if (host_link.in_game() && world.match.over) {
+                    host_link.end(); // everyone down: back to the lobby (each on their own)
+                } else if (!host_link.in_game() &&
+                           lobby_tick(host_link.lobby(), lobby_dt, tuning.rules.mp.countdown_s)) {
+                    start_battle(); // the countdown ran out
+                }
+                host_link.lobby_frame(lobby_dt);
             } else if (mp_join) {
                 for (net::JoinNews& n : join_link.service(tuning.rules)) {
-                    if (n.kind == net::JoinNews::Kind::Welcomed) {
+                    if (n.kind == net::JoinNews::Kind::Ended) {
+                        // The battle is over: its end shows over it, until you go back.
+                        world.match.over = true;
+                        joined = false;
+                    } else if (n.kind == net::JoinNews::Kind::Refused) {
+                        const bool password = n.refuse == RefuseReason::Password;
+                        const std::string who =
+                            fit_text(mp.joining_host.empty() ? mp.joining : mp.joining_host, 20);
+                        if (password && mp.password.text.empty() && !shot_mode) {
+                            // It has a password: ask for it, and try again.
+                            end_network();
+                            mp.joining_host = who;
+                            mp.page = MpPage::Password;
+                            mp.dialog_button = 0;
+                        } else {
+                            net_gone("CAN'T JOIN " + who, n.text,
+                                     n.refuse == RefuseReason::Version ||
+                                             n.refuse == RefuseReason::Protocol
+                                         ? "Switch versions in the launcher."
+                                         : "",
+                                     password ? MpPage::Password : MpPage::Join);
+                        }
+                        break;
+                    } else if (n.kind == net::JoinNews::Kind::Lost) {
+                        const bool knocking = !join_link.has_lobby() && !joined;
+                        net_gone(knocking ? "CAN'T JOIN " + fit_text(mp.joining, 20)
+                                          : std::string("THE GAME IS OVER"),
+                                 n.text, "", MpPage::Join);
+                        break;
+                    } else if (n.kind == net::JoinNews::Kind::Welcomed) {
                         // Everyone flies by the host's numbers. The fits stay until the battle's
                         // own come (the waiting world's plane flies one).
                         const std::vector<Fit> fits = tuning.rules.fits;
@@ -4148,7 +4617,6 @@ int main(int argc, char** argv) {
                         tuning.rules.fits = fits;
                         tuning.rules.rederive();
                         SDL_Log("multiplayer: in, seat %d", n.seat);
-                        net_notice = "IN: WAITING FOR THE BATTLE";
                     } else if (n.kind == net::JoinNews::Kind::Started) {
                         add_fits(tuning.rules, n.start);
                         join_link.start(n.start, tuning.rules);
@@ -4173,15 +4641,24 @@ int main(int argc, char** argv) {
                         lock = TargetLock{};
                         joined = true;
                         aim_sent.reset(); // your aim rule goes to the host below
+                        watching = -1;
+                        base_row = kMpBaseTakeOff;
                         SDL_Log("multiplayer: the battle started, %zu planes", world.bodies.size());
                         net_notice = "YOU'RE IN";
                         net_notice_s = 3.0f;
-                    } else {
-                        net_notice = n.text; // refused, or lost
-                        net_notice_s = 5.0f;
-                        net_over = true;
-                        joined = false;
-                        SDL_Log("multiplayer: %s", n.text.c_str());
+                        at_front = false; // the battle shows
+                        menu.page = MenuPage::Closed;
+                    }
+                }
+                // In the game's lobby: from the joining screen (or the command line's join) to
+                // the lobby screen. Back from a battle, you come to it from its end yourself.
+                if (mp_join && !joined && join_link.in() && join_link.has_lobby() &&
+                    !join_link.lobby().in_game && (!in_mp || mp.page == MpPage::Joining)) {
+                    at_front = true;
+                    in_mp = true;
+                    mp_to_lobby(mp);
+                    if (opts.ready) {
+                        join_link.request(Request::Ready);
                     }
                 }
                 // Who came and went, from the host's roster.
@@ -4215,6 +4692,70 @@ int main(int argc, char** argv) {
                 tuning.rules.rederive();
             }
 
+            // The Join screen's LAN list: asked every 2 s, a game gone quiet for 7 s dropped.
+            if (in_mp && at_front && mp.page == MpPage::Join && net_up) {
+                if (!lan_on) {
+                    lan_on = lan.start();
+                }
+                lan_ask_s -= lobby_dt;
+                if (lan_on && lan_ask_s <= 0.0f) {
+                    lan_ask_s = 2.0f;
+                    lan.ask(kDefaultPort);
+                }
+                for (HeardGame& h : lan_heard) {
+                    h.age_s += lobby_dt;
+                }
+                bool changed =
+                    std::erase_if(lan_heard, [](const HeardGame& h) { return h.age_s > 7.0f; }) > 0;
+                for (const net::LanGame& g : lan.found()) {
+                    LanGame seen;
+                    seen.host = g.reply.host;
+                    seen.players = g.reply.players;
+                    seen.max_players = g.reply.max_players;
+                    // Another message protocol is another version, whatever it says.
+                    seen.version =
+                        g.reply.protocol == kNetProtocol ? g.reply.version : g.reply.version + "?";
+                    seen.locked = g.reply.password;
+                    seen.address = net::address_text(net::Address{g.ip, g.reply.port});
+                    const auto same =
+                        std::find_if(lan_heard.begin(), lan_heard.end(), [&](const HeardGame& h) {
+                            return h.game.address == seen.address;
+                        });
+                    if (same == lan_heard.end()) {
+                        lan_heard.push_back({seen, 0.0f});
+                        changed = true;
+                    } else {
+                        changed = changed || !(same->game.host == seen.host &&
+                                               same->game.players == seen.players &&
+                                               same->game.locked == seen.locked);
+                        *same = HeardGame{seen, 0.0f};
+                    }
+                }
+                if (changed) {
+                    std::vector<LanGame> games;
+                    for (const HeardGame& h : lan_heard) {
+                        games.push_back(h.game);
+                    }
+                    mp_found(mp, std::move(games));
+                }
+            }
+            // The lobby: a button that can't be chosen now isn't left lit.
+            if (in_mp && mp.page == MpPage::Lobby) {
+                mp_settle(mp, lobby_view());
+            }
+            // Text input is on while a Multiplayer line is typed into (an on-screen keyboard where
+            // there is one).
+            if (in_mp && !tool_mode) {
+                const bool typing_now = at_front && menu.page == MenuPage::Closed && mp_typing(mp);
+                if (typing_now != SDL_TextInputActive(window)) {
+                    if (typing_now) {
+                        SDL_StartTextInput(window);
+                    } else {
+                        SDL_StopTextInput(window);
+                    }
+                }
+            }
+
             if (at_front || in_hangar) {
                 playing = false;
                 SDL_SetRenderTarget(renderer, screen.target);
@@ -4222,6 +4763,13 @@ int main(int argc, char** argv) {
                     // Multiplayer's screens, from samples: the mock-ups (#338).
                     game::draw_mp_screen(renderer, opts.mp_screen, mp_sample(), screen.fit.w,
                                          screen.fit.h, true);
+                } else if (at_front && in_mp) {
+                    // Multiplayer's screens, live (core/mp_front.hpp).
+                    MpSample m = front_sample(mp, the_lobby(), my_lobby_seat());
+                    m.lan_address = lan_address.empty() ? "?" : lan_address;
+                    const bool caret = shot_mode || (SDL_GetTicks() / 400) % 2 == 0;
+                    game::draw_mp_screen(renderer, screen_of(mp.page), m, screen.fit.w,
+                                         screen.fit.h, caret);
                 } else if (at_front && in_showcase) {
                     game::draw_showcase(renderer, showcase_art, showcase, progress, screen.fit.w,
                                         screen.fit.h);
@@ -4246,9 +4794,17 @@ int main(int argc, char** argv) {
                     game::draw_pad_offer(renderer, pads.family(), pads.name_of(*offered),
                                          screen.fit.w, screen.fit.h);
                 }
-                if (shot_mode) {
+                // (A network game's test run waits here, hidden, for its battle.)
+                if (shot_mode && !opts.host && opts.join == nullptr) {
                     exit_code = save_shot() ? exit_code : 1;
                     break;
+                }
+                if (mp_host || mp_join) { // the lobby's news goes now, not a frame on
+                    if (mp_host) {
+                        host_link.flush();
+                    } else {
+                        join_link.flush();
+                    }
                 }
                 present();
                 last = SDL_GetTicksNS();
@@ -4273,12 +4829,6 @@ int main(int argc, char** argv) {
             const float frame_s = std::min(0.25f, static_cast<float>(now - last) / 1e9f);
             if (net_notice_s > 0.0f) {
                 net_notice_s -= frame_s;
-                if (net_notice_s <= 0.0f && net_over) {
-                    running = false; // the game is gone: this run of the game ends with it
-                    if (shot_mode) {
-                        exit_code = 1; // a test run that never reached its --ticks
-                    }
-                }
             }
             last = now;
             // The keys held, less the one that closed the menu until it's let go (so choosing
@@ -4303,7 +4853,9 @@ int main(int argc, char** argv) {
                 sos_pressed = false;
             }
             tuning.rules.height_rule = settings.your_aim;
-            if (!mp_join) { // a player's game flies by the host's (the lobby's)
+            if (mp_host) { // the lobby's, in a network game (a player's game has the host's)
+                tuning.rules.enemy_height_rule = host_link.lobby().settings.enemy_height_rule;
+            } else if (!mp_join) {
                 tuning.rules.enemy_height_rule = settings.enemy_aim;
             }
             tuning.rules.player_collisions = settings.collisions;
@@ -4372,11 +4924,12 @@ int main(int argc, char** argv) {
                         world = join_link.world();
                         world.bodies[you] = join_link.drawn_own();
                     }
-                } else if (mp_host) {
+                } else if (mp_host && host_link.in_game()) {
                     const std::vector<InputCommand> all = host_link.commands(commands[0]);
                     wof::step(world, all, tuning.rules);
                     host_link.stepped(world, static_cast<float>(tuning.net.snapshot_hz));
                 } else {
+                    // (A host's battle that's over plays out its fire and smoke under its end.)
                     wof::step(world, commands, tuning.rules);
                 }
                 // Waiting to respawn or join: the view follows a teammate (the next if they go

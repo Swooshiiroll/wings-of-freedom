@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <string>
 
+#include "core/mp_front.hpp"
 #include "core/slots.hpp"
 #include "core/units.hpp"
 #include "game/ui_draw.hpp"
@@ -90,50 +91,70 @@ SDL_FRect dialog(SDL_Renderer* r, int w, int h, float dw, float dh) {
     return box;
 }
 
+SDL_FRect rect(const MpBox& b) {
+    return {b.x, b.y, b.w, b.h};
+}
+
+// Host setup's rows and the like as the screens' model has them (core/mp_front.hpp).
+MpFront model_of(const MpSample& m) {
+    MpFront f;
+    f.settings = m.settings;
+    f.version = m.version;
+    f.lan = m.lan;
+    return f;
+}
+
 void name_screen(SDL_Renderer* r, const MpSample& m, int w, int h, bool caret) {
     backdrop(r, w, "MULTIPLAYER", "");
     centred(r, 0.0f, fw(w), 84.0f, "YOUR PILOT NAME", kText);
-    const float bw = fw(kSlotNameMax) * kGlyph + 10.0f;
-    field_box(r, {std::floor((fw(w) - bw) * 0.5f), 98.0f, bw, 16.0f}, m.name, true, caret);
-    centred(r, 0.0f, fw(w), 124.0f, "The others see it. Change it in Options.", kDim);
-    const float x = std::floor(fw(w) * 0.5f);
-    button(r, {x - 70.0f, 150.0f, 64.0f, 16.0f}, "OK", true, field_ok(m.name));
-    button(r, {x + 6.0f, 150.0f, 64.0f, 16.0f}, "BACK", false, true);
+    field_box(r, rect(mp_name_field(w)), m.name, true, caret);
+    centred(r, 0.0f, fw(w), 124.0f, m.name_note, kDim);
+    button(r, rect(mp_name_button(w, 0)), "OK", m.name_button == 0, field_ok(m.name));
+    button(r, rect(mp_name_button(w, 1)), "BACK", m.name_button == 1, true);
     hint(r, w, h, "TYPE A NAME   ENTER: OK   ESC: BACK");
 }
 
 void menu_screen(SDL_Renderer* r, const MpSample& m, int w, int h) {
     backdrop(r, w, "MULTIPLAYER", "PILOT: " + m.name.text);
-    constexpr const char* kRows[] = {"Host game", "Join game", "Options", "Back"};
-    constexpr const char* kSays[] = {"Your PC runs the battle; friends join it.",
-                                     "A game on your network, or an address.", "", ""};
-    const float rw = 160.0f;
-    const float x = std::floor((fw(w) - rw) * 0.5f);
-    for (int i = 0; i < 4; ++i) {
-        const float y = 84.0f + fw(i) * 16.0f;
-        if (i == m.menu_row) {
-            fill(r, {x, y, rw, 14.0f}, kLitFill);
+    // Your pilot name is changed here (owner, 2026-12-13).
+    constexpr const char* kRows[kMpMenuRows] = {"Host game", "Join game", "Pilot name", "Options",
+                                                "Back"};
+    constexpr const char* kSays[kMpMenuRows] = {"Your PC runs the battle; friends join it.",
+                                                "A game on your network, or an address.",
+                                                "The name the others see.", "", ""};
+    const int lit = std::clamp(m.menu_row, 0, kMpMenuRows - 1);
+    for (int i = 0; i < kMpMenuRows; ++i) {
+        const MpBox b = mp_menu_row(w, i);
+        if (i == lit) {
+            fill(r, rect(b), kLitFill);
         }
-        centred(r, x, rw, y + 3.0f, kRows[i], i == m.menu_row ? kTitle : kText);
+        centred(r, b.x, b.w, b.y + 3.0f, kRows[i], i == lit ? kTitle : kText);
     }
-    centred(r, 0.0f, fw(w), 160.0f, kSays[m.menu_row], kDim);
+    centred(r, 0.0f, fw(w), 176.0f, kSays[lit], kDim);
     hint(r, w, h, "ARROWS OR MOUSE   ENTER: CHOOSE   ESC: BACK");
 }
 
-void host_screen(SDL_Renderer* r, const MpSample& m, int w, int h) {
+void host_screen(SDL_Renderer* r, const MpSample& m, int w, int h, bool caret) {
     backdrop(r, w, "HOST GAME", "");
+    const MpFront f = model_of(m);
     const std::vector<SettingRow> rows = host_rows(m.settings);
-    const float x = 16.0f;
-    const float rw = 272.0f;
     for (std::size_t i = 0; i < rows.size(); ++i) {
-        const float y = 44.0f + fw(i) * 13.0f;
-        const bool lit = static_cast<int>(i) == m.host_row;
+        const auto row = static_cast<int>(i);
+        const MpBox b = mp_host_row(row);
+        const bool open = host_row_open(f, row); // greyed, never lit (the host's powers, PR 7)
+        const bool lit = row == m.host_row && open;
+        const bool typed = row == kHostPassword || row == kHostPort;
         if (lit) {
-            fill(r, {x, y, rw, 12.0f}, kRowLit);
+            fill(r, rect(b), kRowLit);
         }
-        text(r, x + 4.0f, y + 2.0f, rows[i].label, lit ? kTitle : kText);
-        const std::string value = lit ? "< " + rows[i].value + " >" : rows[i].value;
-        text_right(r, x + rw - 4.0f, y + 2.0f, value, lit ? kTitle : kText);
+        const SDL_Color c = !open ? kOff : lit ? kTitle : kText;
+        text(r, b.x + 4.0f, b.y + 2.0f, rows[i].label, c);
+        const std::string value = lit && !typed ? "< " + rows[i].value + " >" : rows[i].value;
+        const float right = b.x + b.w - 4.0f - (lit && typed ? 4.0f : 0.0f);
+        text_right(r, right, b.y + 2.0f, value, c);
+        if (lit && typed && caret) { // typed: the caret after it
+            fill(r, {right + 1.0f, b.y + 1.0f, 1.0f, b.h - 2.0f}, kTitle);
+        }
     }
     // Where friends find you.
     const float px = 300.0f;
@@ -151,30 +172,44 @@ void host_screen(SDL_Renderer* r, const MpSample& m, int w, int h) {
     y += 6.0f;
     lines(r, px + 6.0f, y, "Your PC runs the battle: keep the game running while you host.",
           pw - 12.0f, kWarn);
-    const float by = 194.0f;
-    button(r, {x, by, 120.0f, 16.0f}, "OPEN LOBBY", false, true);
-    button(r, {x + 128.0f, by, 64.0f, 16.0f}, "BACK", false, true);
+    button(r, rect(mp_host_row(kHostOpen)), "OPEN LOBBY", m.host_row == kHostOpen,
+           host_row_open(f, kHostOpen));
+    button(r, rect(mp_host_row(kHostBack)), "BACK", m.host_row == kHostBack, true);
     centred(r, 0.0f, fw(w), 236.0f, host_hint(m.settings, m.host_row), kDim);
-    hint(r, w, h, "UP/DOWN: SETTING   LEFT/RIGHT: CHANGE   ESC: BACK");
+    hint(r, w, h,
+         m.host_row == kHostPassword || m.host_row == kHostPort
+             ? "UP/DOWN: SETTING   TYPE IT   ESC: BACK"
+             : "UP/DOWN: SETTING   LEFT/RIGHT: CHANGE   ESC: BACK");
 }
 
 void join_screen(SDL_Renderer* r, const MpSample& m, int w, int h, bool caret) {
     backdrop(r, w, "JOIN GAME", "");
+    const MpFront f = model_of(m);
+    const auto focus = static_cast<JoinFocus>(m.join_focus);
     const float x = 24.0f;
     const float lw = fw(w) - 48.0f;
     text(r, x, 44.0f, "GAMES ON YOUR NETWORK", kTitle);
     fill(r, {x, 56.0f, lw, 76.0f}, kPanel);
     std::string other_version; // a host running another version, to say so
+    int shown = 0;
     for (std::size_t i = 0; i < m.lan.size(); ++i) {
         const LanGame& g = m.lan[i];
-        const float y = 58.0f + fw(i) * 14.0f;
-        const bool lit = static_cast<int>(i) == m.join_row;
-        const bool same = g.version == m.version;
+        const bool same = join_row_open(f, static_cast<int>(i));
         if (!same && other_version.empty()) {
             other_version = fit_text(g.host, 11) + " runs v" + g.version;
         }
+        const int at = static_cast<int>(i) - m.join_top;
+        if (at < 0 || at >= kMpListShown) {
+            continue;
+        }
+        ++shown;
+        const MpBox b = mp_join_game(w, at);
+        const float y = b.y;
+        // Lit while the list is where you are (never a game you can't join).
+        const bool lit = static_cast<int>(i) == m.join_row && same &&
+                         (focus == JoinFocus::List || (focus == JoinFocus::Join && !m.join_typed));
         if (lit) {
-            fill(r, {x, y, lw, 13.0f}, kLitFill);
+            fill(r, rect(b), kLitFill);
         }
         const SDL_Color c = !same ? kOff : lit ? kTitle : kText;
         text(r, x + 6.0f, y + 3.0f, fit_text(g.host, 11), c);
@@ -187,13 +222,20 @@ void join_screen(SDL_Renderer* r, const MpSample& m, int w, int h, bool caret) {
                    : g.locked ? kWarn
                               : kGood);
     }
-    text(r, x + 6.0f, 58.0f + fw(m.lan.size()) * 14.0f + 3.0f, "SEARCHING...", kDim);
+    if (shown < kMpListShown) {
+        text(r, x + 6.0f, mp_join_game(w, shown).y + 3.0f, "SEARCHING...", kDim);
+    }
     text(r, x, 144.0f, "OR TYPE AN ADDRESS", kTitle);
-    field_box(r, {x, 156.0f, 42.0f * kGlyph, 16.0f}, m.address, false, caret);
-    const float by = 184.0f;
-    button(r, {x, by, 64.0f, 16.0f}, "JOIN", true, true);
-    button(r, {x + 72.0f, by, 80.0f, 16.0f}, "REFRESH", false, true);
-    button(r, {x + 160.0f, by, 64.0f, 16.0f}, "BACK", false, true);
+    field_box(r, rect(mp_join_address()), m.address, focus == JoinFocus::Address, caret);
+    // JOIN is lit with what it joins: the game lit, or the address being typed.
+    const bool can_join = m.join_typed ? field_ok(m.address) : join_row_open(f, m.join_row);
+    button(r, rect(mp_join_button(JoinFocus::Join)), "JOIN",
+           focus == JoinFocus::Join ||
+               (can_join && (focus == JoinFocus::List || focus == JoinFocus::Address)),
+           can_join);
+    button(r, rect(mp_join_button(JoinFocus::Refresh)), "REFRESH", focus == JoinFocus::Refresh,
+           true);
+    button(r, rect(mp_join_button(JoinFocus::Back)), "BACK", focus == JoinFocus::Back, true);
     if (!other_version.empty()) {
         centred(r, 0.0f, fw(w), 214.0f, other_version + ": switch in the launcher to join.", kDim);
     }
@@ -203,20 +245,45 @@ void join_screen(SDL_Renderer* r, const MpSample& m, int w, int h, bool caret) {
 void password_dialog(SDL_Renderer* r, const MpSample& m, int w, int h, bool caret) {
     join_screen(r, m, w, h, false);
     const SDL_FRect b = dialog(r, w, h, 260.0f, 90.0f);
-    const std::string host = m.lan.size() > 1 ? m.lan[1].host : "THE HOST";
-    centred(r, b.x, b.w, b.y + 8.0f, fit_text(host, 14) + "'S GAME HAS A PASSWORD", kTitle);
-    field_box(r, {b.x + 20.0f, b.y + 26.0f, b.w - 40.0f, 16.0f}, m.password, true, caret);
-    button(r, {b.x + b.w * 0.5f - 70.0f, b.y + 58.0f, 64.0f, 16.0f}, "JOIN", true, true);
-    button(r, {b.x + b.w * 0.5f + 6.0f, b.y + 58.0f, 64.0f, 16.0f}, "BACK", false, true);
+    centred(r, b.x, b.w, b.y + 8.0f, fit_text(m.dialog_host, 14) + "'S GAME HAS A PASSWORD",
+            kTitle);
+    field_box(r, rect(mp_password_field(w, h)), m.password, true, caret);
+    button(r, rect(mp_dialog_button(w, h, MpPage::Password, 0)), "JOIN", m.dialog_button == 0,
+           true);
+    button(r, rect(mp_dialog_button(w, h, MpPage::Password, 1)), "BACK", m.dialog_button == 1,
+           true);
 }
 
-void refused_dialog(SDL_Renderer* r, const MpSample& m, int w, int h) {
+void joining_dialog(SDL_Renderer* r, const MpSample& m, int w, int h) {
     join_screen(r, m, w, h, false);
+    const SDL_FRect b = dialog(r, w, h, 260.0f, 64.0f);
+    centred(r, b.x, b.w, b.y + 8.0f, "JOINING " + fit_text(m.dialog_host, 22) + "...", kTitle);
+    centred(r, b.x, b.w, b.y + 22.0f, "Waiting for the host's answer.", kDim);
+    button(r, rect(mp_dialog_button(w, h, MpPage::Joining, 0)), "CANCEL", true, true);
+}
+
+// Why it didn't work, over the screen it goes back to.
+void notice_dialog(SDL_Renderer* r, const MpSample& m, int w, int h) {
+    switch (m.notice_behind) {
+    case MpScreen::Host:
+        host_screen(r, m, w, h, false);
+        break;
+    case MpScreen::Menu:
+        menu_screen(r, m, w, h);
+        break;
+    case MpScreen::Password:
+    case MpScreen::Join:
+    default:
+        join_screen(r, m, w, h, false);
+        break;
+    }
     const SDL_FRect b = dialog(r, w, h, 340.0f, 84.0f);
-    centred(r, b.x, b.w, b.y + 8.0f, "CAN'T JOIN " + fit_text(m.refused_by, 14), kBad);
-    centred(r, b.x, b.w, b.y + 24.0f, m.refused_why, kText);
-    centred(r, b.x, b.w, b.y + 36.0f, "Switch versions in the launcher.", kDim);
-    button(r, {b.x + b.w * 0.5f - 32.0f, b.y + 56.0f, 64.0f, 16.0f}, "OK", true, true);
+    centred(r, b.x, b.w, b.y + 8.0f, fit_text(m.notice_title, 40), kBad);
+    centred(r, b.x, b.w, b.y + 24.0f, fit_text(m.notice_why, 40), kText);
+    if (!m.notice_advice.empty()) {
+        centred(r, b.x, b.w, b.y + 36.0f, fit_text(m.notice_advice, 40), kDim);
+    }
+    button(r, rect(mp_dialog_button(w, h, MpPage::Notice, 0)), "OK", true, true);
 }
 
 void lobby_screen(SDL_Renderer* r, const MpSample& m, int w, int h) {
@@ -238,7 +305,7 @@ void lobby_screen(SDL_Renderer* r, const MpSample& m, int w, int h) {
             continue;
         }
         const LobbyPlayer& p = m.players[i];
-        const bool lit = static_cast<int>(i) == m.lobby_row;
+        const bool lit = static_cast<int>(i) == m.lobby_row; // the host's powers' (PR 7)
         if (lit) {
             fill(r, {x, y, lw, 12.0f}, kRowLit);
         }
@@ -261,32 +328,40 @@ void lobby_screen(SDL_Renderer* r, const MpSample& m, int w, int h) {
         y += 12.0f;
     }
     // Yours, and who it waits for.
-    if (!m.players.empty()) {
-        // Picked in the hangar, on your multiplayer save (owner, 2026-12-12).
+    const auto you = static_cast<std::size_t>(std::max(0, m.you));
+    if (you < m.players.size()) {
+        // Picked in the hangar, on your multiplayer save (owner, 2026-12-12; #338 PR 6b: until
+        // then everyone flies the host's first fighter).
         text(r, x, 172.0f, "YOUR PLANE", kDim);
-        text(r, x + 96.0f, 172.0f, std::string(plane_type(m.players.front().plane).name), kTitle);
+        text(r, x + 96.0f, 172.0f, std::string(plane_type(m.players[you].plane).name), kTitle);
     }
     const bool ready = all_ready(m.players);
     centred(r, px, pw, 172.0f,
             ready && m.countdown_s >= 0.0f
                 ? "STARTING IN " + std::to_string(static_cast<int>(std::ceil(m.countdown_s)))
-                : "WAITING FOR",
+            : ready ? std::string("EVERYONE IS READY")
+                    : std::string("WAITING FOR"),
             ready ? kGood : kWarn);
     if (!ready) {
         centred(r, px, pw, 184.0f, waiting_for(m.players, chars_in(pw - 8.0f)), kText);
     }
-    const float by = 206.0f;
-    button(r, {x, by, 64.0f, 16.0f}, "READY", false, true);
-    button(r, {x + 72.0f, by, 72.0f, 16.0f}, "HANGAR", false, true);
-    button(r, {x + 152.0f, by, 64.0f, 16.0f}, "START", false, ready);
-    button(r, {x + 224.0f, by, 56.0f, 16.0f}, "KICK", true, true);
-    button(r, {x + 288.0f, by, 48.0f, 16.0f}, "BAN", false, true);
-    button(r, {x + 344.0f, by, 64.0f, 16.0f}, "LEAVE", false, true);
-    const auto lit = static_cast<std::size_t>(m.lobby_row);
-    if (lit < m.players.size() && !m.players[lit].host) {
-        centred(r, 0.0f, fw(w), 230.0f,
-                "Host: kick " + fit_text(m.players[lit].name, 16) + " out of the game.", kDim);
+    // A player has no Start, Kick or Ban; what can't be chosen now is greyed, and never lit.
+    const LobbyView v{m.you == 0 && you < m.players.size() && m.players[you].host, m.you_ready,
+                      ready};
+    constexpr const char* kLabels[kLobbyButtons] = {"READY", "HANGAR", "START",
+                                                    "KICK",  "BAN",    "LEAVE"};
+    for (int b = 0; b < kLobbyButtons; ++b) {
+        if (!lobby_button_shown(b, v)) {
+            continue;
+        }
+        const bool open = lobby_button_open(b, v);
+        button(r, rect(mp_lobby_button(b)), kLabels[b], open && b == m.lobby_button, open);
+        if (b == kLobbyReady && m.you_ready) { // you're Ready: a tick on the button
+            const MpBox box = mp_lobby_button(b);
+            fill(r, {box.x + 4.0f, box.y + 4.0f, 3.0f, box.h - 8.0f}, kGood);
+        }
     }
+    centred(r, 0.0f, fw(w), 230.0f, m.lobby_says, kDim);
     hint(r, w, h, "ARROWS OR MOUSE   ENTER: CHOOSE   ESC: LEAVE");
 }
 
@@ -375,14 +450,14 @@ void base_panel(SDL_Renderer* r, const MpSample& m, int w, int h, bool sos) {
 }
 
 void summary(SDL_Renderer* r, const MpSample& m, int w, int h) {
-    const float ph = 76.0f + fw(m.scores.size()) * 13.0f;
-    const SDL_FRect p = over(r, w, h, 468.0f, ph, 34.0f);
+    const auto rows = static_cast<int>(m.scores.size());
+    const MpBox at = mp_summary_panel(w, rows);
+    const SDL_FRect p = over(r, w, h, at.w, at.h, at.y);
     centred(r, p.x, p.w, p.y + 6.0f, "GAME OVER", kBad);
     centred(r, p.x, p.w, p.y + 18.0f,
             "SQUADRON KILLED IN ACTION - WAVE " + std::to_string(m.wave) + " REACHED", kText);
     score_table(r, m, p.x + 6.0f, p.y + 34.0f, false);
-    const float by = p.y + p.h - 22.0f;
-    button(r, {p.x + p.w * 0.5f - 64.0f, by, 128.0f, 16.0f}, "BACK TO LOBBY", true, true);
+    button(r, rect(mp_summary_button(w, rows)), "BACK TO LOBBY", true, true);
 }
 
 } // namespace
@@ -397,7 +472,7 @@ void draw_mp_screen(SDL_Renderer* r, MpScreen screen, const MpSample& m, int vie
         menu_screen(r, m, view_w, view_h);
         break;
     case MpScreen::Host:
-        host_screen(r, m, view_w, view_h);
+        host_screen(r, m, view_w, view_h, caret);
         break;
     case MpScreen::Join:
         join_screen(r, m, view_w, view_h, caret);
@@ -405,8 +480,11 @@ void draw_mp_screen(SDL_Renderer* r, MpScreen screen, const MpSample& m, int vie
     case MpScreen::Password:
         password_dialog(r, m, view_w, view_h, caret);
         break;
+    case MpScreen::Joining:
+        joining_dialog(r, m, view_w, view_h);
+        break;
     case MpScreen::Refused:
-        refused_dialog(r, m, view_w, view_h);
+        notice_dialog(r, m, view_w, view_h);
         break;
     case MpScreen::Lobby:
         lobby_screen(r, m, view_w, view_h);

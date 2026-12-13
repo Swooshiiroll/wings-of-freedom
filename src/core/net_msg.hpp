@@ -19,7 +19,7 @@ namespace wof {
 
 // The messages' version: a change to any message bumps it, and a host refuses a player whose
 // protocol differs, as it does another game version.
-inline constexpr std::uint32_t kNetProtocol = 1;
+inline constexpr std::uint32_t kNetProtocol = 2;        // 2: the lobby (#338)
 inline constexpr std::uint16_t kDefaultPort = 47815;    // (proposed, design/multiplayer.md)
 inline constexpr std::uint32_t kLanMagic = 0x4C464F57u; // "WOFL": a LAN query or reply
 inline constexpr std::size_t kKeyBytes = 32;            // a public key
@@ -99,6 +99,7 @@ enum class MsgKind : std::uint8_t {
     FlakGuns,  // host to player: the enemy's guns on the ground, when they change
     Roster,    // host to player: every seat's pilot, when one joins or leaves
     Request,   // player to host: something that isn't a command (take off now)
+    Lobby,     // host to player: the lobby, when it changes (core/lobby.hpp)
 };
 // The kind a message starts with, or none (0) for one too short.
 [[nodiscard]] MsgKind msg_kind(std::span<const std::uint8_t> msg) noexcept;
@@ -198,6 +199,9 @@ enum class Request : std::uint8_t {
     AimForgiving,
     AimStrict,
     AimAuto,
+    // In the lobby: Ready, or not (design/multiplayer.md, The lobby).
+    Ready,
+    NotReady,
 };
 // The request that sets an aim rule, and the rule a request sets (none for another request).
 [[nodiscard]] Request aim_request(HeightRule rule) noexcept;

@@ -1,5 +1,6 @@
 #include "net/game_link.hpp"
 
+#include <algorithm>
 #include <utility>
 
 #include "core/seats.hpp"
@@ -8,24 +9,48 @@ namespace wof::net {
 
 // --- The host -----------------------------------------------------------------------------------
 
-bool HostLink::open(const HostOptions& options, const GameStart& start) {
-    start_ = start;
+bool HostLink::open(const HostOptions& options, const Lobby& lobby) {
+    lobby_ = lobby;
+    lobby_.in_game = false;
     HostOptions o = options;
-    o.max_players = static_cast<int>(start.fits.size());
+    o.max_players = static_cast<int>(lobby_.seats.size());
     if (!host_.open(o)) {
         return false;
     }
     sync_ = HostSync(o.max_players);
-    names_.assign(start.fits.size(), std::string());
-    flak_due_.assign(start.fits.size(), false);
+    start_ = GameStart{};
+    names_.assign(lobby_.seats.size(), std::string());
+    flak_due_.assign(lobby_.seats.size(), false);
     waiting_.clear();
     names_[0] = options.name;
     news_.clear();
+    lobby_sent_.clear();
+    ping_s_ = 0.0f;
+    return true;
+}
+
+bool HostLink::open(const HostOptions& options, const GameStart& start) {
+    LobbySettings s;
+    s.max_players = static_cast<int>(std::max<std::size_t>(1, start.fits.size()));
+    s.enemy = start.enemy;
+    s.friendly_fire = start.friendly_fire;
+    s.teamkill_penalty = start.teamkill_penalty;
+    s.enemy_height_rule = start.enemy_height_rule;
+    s.enemy_collisions = start.enemy_collisions;
+    s.password = options.password;
+    s.port = options.port;
+    if (!open(options, open_lobby(s, options.name,
+                                  start.fits.empty() ? PlaneId::P12E : start.fits[0].type))) {
+        return false;
+    }
+    start_ = start;
+    lobby_start(lobby_);
     return true;
 }
 
 void HostLink::close() {
     host_.close();
+    lobby_.in_game = false;
 }
 
 void HostLink::send_roster() {
@@ -33,49 +58,102 @@ void HostLink::send_roster() {
     host_.broadcast(Channel::Session, roster, true);
 }
 
+void HostLink::send_start(int seat, const World& w) {
+    // The battle's setup as it stands (who's in it now), and the guns on the ground.
+    GameStart g = start_;
+    g.occupied = 0;
+    for (std::size_t s = 0; s < w.seats.size(); ++s) {
+        if (w.seats[s].state != SeatState::Empty) {
+            g.occupied |= 1u << s;
+        }
+    }
+    host_.send(seat, Channel::Session, encode(g), true);
+    host_.send(seat, Channel::Events, encode(flak_news(w.flak)), true);
+}
+
+void HostLink::start(const World& w, const GameStart& start) {
+    start_ = start;
+    sync_ = HostSync(static_cast<int>(names_.size()));
+    waiting_.clear();
+    lobby_start(lobby_);
+    for (std::size_t s = 1; s < names_.size(); ++s) {
+        flak_due_[s] = !names_[s].empty();
+        if (!names_[s].empty()) {
+            send_start(static_cast<int>(s), w);
+        }
+    }
+}
+
+void HostLink::end() {
+    lobby_end(lobby_);
+    waiting_.clear();
+}
+
+void HostLink::lobby_frame(float dt) {
+    ping_s_ -= dt;
+    if (ping_s_ <= 0.0f) {
+        ping_s_ = 1.0f;
+        for (std::size_t s = 1; s < lobby_.seats.size(); ++s) {
+            if (lobby_.seats[s].taken) {
+                lobby_.seats[s].ping_ms = std::max(0, host_.ping_ms(static_cast<int>(s)));
+            }
+        }
+    }
+    std::vector<std::uint8_t> now = encode(lobby_);
+    if (now != lobby_sent_) {
+        host_.broadcast(Channel::Session, now, true);
+        lobby_sent_ = std::move(now);
+    }
+}
+
 void HostLink::service(World& w, const Rules& rules) {
     for (HostEvent& e : host_.service()) {
         const auto seat = static_cast<std::size_t>(e.seat);
         switch (e.kind) {
         case HostEvent::Kind::Joined: {
-            // A seat whose last pilot left in the air is still theirs until their plane is down
-            // (core/seats.hpp): the newcomer waits for it.
-            if (w.seats[seat].state == SeatState::Empty) {
-                join_seat(w, e.seat);
-            } else {
-                waiting_.push_back(e.seat);
-            }
-            sync_.reset_seat(e.seat);
             if (seat < names_.size()) {
                 names_[seat] = e.info.name;
             }
-            if (seat < flak_due_.size()) {
-                flak_due_[seat] = true;
-            }
-            // The battle's setup as it stands, and the guns on the ground.
-            GameStart g = start_;
-            g.occupied = 0;
-            for (std::size_t s = 0; s < w.seats.size(); ++s) {
-                if (w.seats[s].state != SeatState::Empty) {
-                    g.occupied |= 1u << s;
+            // The plane they'll fly: their seat's in a battle (factory planes, the host's, until
+            // the multiplayer saves: #338 PR 6b).
+            lobby_join(lobby_, e.seat, e.info.name,
+                       seat < start_.fits.size() ? start_.fits[seat].type
+                       : !lobby_.seats.empty()   ? lobby_.seats[0].plane
+                                                 : PlaneId::P12E);
+            sync_.reset_seat(e.seat);
+            if (lobby_.in_game) {
+                // A seat whose last pilot left in the air is still theirs until their plane is
+                // down (core/seats.hpp): the newcomer waits for it.
+                if (w.seats[seat].state == SeatState::Empty) {
+                    join_seat(w, e.seat);
+                } else {
+                    waiting_.push_back(e.seat);
                 }
+                if (seat < flak_due_.size()) {
+                    flak_due_[seat] = true;
+                }
+                send_start(e.seat, w);
             }
-            host_.send(e.seat, Channel::Session, encode(g), true);
-            host_.send(e.seat, Channel::Events, encode(flak_news(w.flak)), true);
             send_roster();
             news_.push_back(e.info.name + " JOINED");
             break;
         }
         case HostEvent::Kind::Left:
             std::erase(waiting_, e.seat);
-            leave_seat(w, rules, e.seat);
+            if (lobby_.in_game) {
+                leave_seat(w, rules, e.seat);
+            }
             if (seat < names_.size()) {
                 names_[seat].clear();
             }
+            lobby_leave(lobby_, e.seat);
             send_roster();
             news_.push_back(e.info.name + (e.timed_out ? " LOST CONTACT" : " LEFT"));
             break;
         case HostEvent::Kind::Inputs:
+            if (!lobby_.in_game) {
+                break; // the last of a battle that's over
+            }
             sync_.inputs(e.seat, e.inputs);
             // Their first commands say their battle has started: the guns on the ground now, in
             // case those sent with the setup came before it (another channel) and were dropped.
@@ -86,16 +164,24 @@ void HostLink::service(World& w, const Rules& rules) {
             break;
         case HostEvent::Kind::Data: {
             Request r;
-            if (decode(e.data, r)) {
-                if (r == Request::TakeOff) {
-                    request_take_off(w, e.seat);
-                } else if (const auto aim = requested_aim(r)) {
-                    w.seats[seat].aim = *aim;
-                }
+            if (!decode(e.data, r)) {
+                break;
+            }
+            if (r == Request::Ready || r == Request::NotReady) {
+                lobby_ready(lobby_, e.seat, r == Request::Ready);
+            } else if (!lobby_.in_game || seat >= w.seats.size()) {
+                break; // a battle's request, with none on
+            } else if (r == Request::TakeOff) {
+                request_take_off(w, e.seat);
+            } else if (const auto aim = requested_aim(r)) {
+                w.seats[seat].aim = *aim;
             }
             break;
         }
         }
+    }
+    if (!lobby_.in_game) {
+        return;
     }
     // Newcomers waiting for their seat's last plane to come down.
     std::erase_if(waiting_, [&w](int s) {
@@ -142,9 +228,12 @@ std::vector<std::string> HostLink::take_news() {
 bool JoinLink::join(const Address& to, const Player& me, std::string version, std::string password,
                     std::uint32_t timeout_ms) {
     started_ = false;
+    between_ = false;
     seat_ = 0;
     names_.clear();
     held_.clear();
+    lobby_ = Lobby{};
+    lobby_seen_ = false;
     version_ = version;
     to_ = address_text(to);
     return client_.join(to, me, std::move(version), std::move(password), timeout_ms);
@@ -172,6 +261,8 @@ std::vector<JoinNews> JoinLink::service(const Rules& rules) {
             JoinNews n;
             n.kind = JoinNews::Kind::Refused;
             n.text = refuse_text(e.refuse, version_);
+            n.refuse = e.refuse.reason;
+            n.host_version = e.refuse.host_version;
             out.push_back(std::move(n));
             break;
         }
@@ -194,6 +285,26 @@ std::vector<JoinNews> JoinLink::service(const Rules& rules) {
                 if (decode(m, n.start)) {
                     n.kind = JoinNews::Kind::Started;
                     n.seat = seat_;
+                    between_ = false;
+                    out.push_back(std::move(n));
+                }
+                break;
+            }
+            case MsgKind::Lobby: {
+                Lobby l;
+                if (!decode(m, l)) {
+                    break;
+                }
+                lobby_ = std::move(l);
+                lobby_seen_ = true;
+                if (started_ && !lobby_.in_game) {
+                    // The battle is over: what's still on its way from it is dropped.
+                    started_ = false;
+                    between_ = true;
+                    held_.clear();
+                    JoinNews n;
+                    n.kind = JoinNews::Kind::Ended;
+                    n.seat = seat_;
                     out.push_back(std::move(n));
                 }
                 break;
@@ -202,7 +313,7 @@ std::vector<JoinNews> JoinLink::service(const Rules& rules) {
             case MsgKind::Events:
                 if (started_) {
                     take(m, rules);
-                } else if (held_.size() < kHeld) {
+                } else if (!between_ && held_.size() < kHeld) {
                     // Before the battle has started here (the setup may be in this same batch):
                     // kept for start().
                     held_.push_back(std::move(e.data));

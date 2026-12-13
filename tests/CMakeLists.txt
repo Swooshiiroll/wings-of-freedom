@@ -13,7 +13,9 @@ add_executable(wof_tests
   test_ai.cpp
   test_base.cpp
   test_seats.cpp
+  test_lobby.cpp
   test_mp_files.cpp
+  test_mp_front.cpp
   test_mp_screens.cpp
   test_game_link.cpp
   test_net_msg.cpp

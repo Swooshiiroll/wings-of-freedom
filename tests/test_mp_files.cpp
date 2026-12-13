@@ -29,6 +29,58 @@ TEST_CASE("multiplayer.txt keeps your name and secret seed, and refuses a bad on
     CHECK_FALSE(from_identity("seed = " + std::string(64, 'a') + "\n", back, no_name));
 }
 
+TEST_CASE("multiplayer.txt remembers Host setup, the password too, and the last address") {
+    MpIdentity id;
+    id.name = "Kestrel";
+    id.seed.fill(9);
+    id.host.enemy = Nation::UK;
+    id.host.max_players = 3;
+    id.host.friendly_fire = false;
+    id.host.teamkill_penalty = true;
+    id.host.enemy_height_rule = HeightRule::AutoAim;
+    id.host.enemy_collisions = false;
+    id.host.password = "h#wk=1"; // a # would start a comment, an = would end the key
+    id.host.port = 47900;
+    id.address = "192.168.0.50:47900";
+    MpIdentity back;
+    std::string errors;
+    REQUIRE(from_identity(to_identity(id), back, errors));
+    CHECK(errors.empty());
+    CHECK(back.host.enemy == Nation::UK);
+    CHECK(back.host.max_players == 3);
+    CHECK_FALSE(back.host.friendly_fire);
+    CHECK(back.host.teamkill_penalty);
+    CHECK(back.host.enemy_height_rule == HeightRule::AutoAim);
+    CHECK_FALSE(back.host.enemy_collisions);
+    CHECK(back.host.password == "h#wk=1");
+    CHECK(back.host.port == 47900);
+    CHECK(back.address == "192.168.0.50:47900");
+    // No password: an empty line, read back as none.
+    id.host.password.clear();
+    REQUIRE(from_identity(to_identity(id), back, errors));
+    CHECK(back.host.password.empty());
+    CHECK(errors.empty());
+    // The first file (just a name and a seed): the defaults.
+    const std::string first = "name = Kestrel\nseed = " + std::string(64, 'a') + "\n";
+    REQUIRE(from_identity(first, back, errors));
+    CHECK(back.host.max_players == LobbySettings{}.max_players);
+    CHECK(back.host.port == 47815);
+    CHECK(back.address.empty());
+    // Bad lines are reported and left at their defaults; the name and key still count.
+    std::string bad;
+    REQUIRE(from_identity(first + "host.players = 12\nhost.enemy = mars\nhost.port = 0\n"
+                                  "host.password = zz\naddress = a b\n",
+                          back, bad));
+    CHECK(back.host.max_players == LobbySettings{}.max_players);
+    CHECK(back.host.enemy == Nation::Germany);
+    CHECK(back.host.port == 47815);
+    CHECK(back.host.password.empty());
+    CHECK(back.address.empty());
+    for (const char* line : {"line 3", "line 4", "line 5", "line 6", "line 7"}) {
+        CHECK(bad.find(line) != std::string::npos);
+    }
+}
+
 TEST_CASE("A host's save of a player keeps whose it is and their progress") {
     MpSave s;
     s.pilot = "Osprey";

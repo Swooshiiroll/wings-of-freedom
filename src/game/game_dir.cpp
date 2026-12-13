@@ -180,6 +180,20 @@ bool GameDir::save(const std::string& name, const Progress& g, const std::string
     return true;
 }
 
+bool GameDir::read_file(const std::string& path, std::string& out) const {
+    return read_text(path, out);
+}
+
+bool GameDir::write_file(const std::string& path, const std::string& text) const {
+    const std::string next = path + ".new";
+    if (!SDL_SaveFile(next.c_str(), text.data(), text.size()) ||
+        !SDL_RenamePath(next.c_str(), path.c_str())) {
+        SDL_Log("can't save %s: %s", path.c_str(), SDL_GetError());
+        return false;
+    }
+    return true;
+}
+
 bool GameDir::create(const std::string& name, const std::string& version) const {
     return save(name, Progress{}, version);
 }

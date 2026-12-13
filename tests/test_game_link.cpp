@@ -95,7 +95,145 @@ void play(HostGame& h, PlayerGame& p, const InputCommand& mine, Done done, doubl
     }
 }
 
+// A host's game opened in its lobby (design/multiplayer.md, The lobby): the battle starts when the
+// game says so.
+struct LobbyHost {
+    int seats;
+    Rules rules;
+    World w;
+    HostLink link;
+
+    explicit LobbyHost(int n) : seats(n) {
+        LobbySettings s;
+        s.max_players = n;
+        HostOptions o;
+        o.port = 0;
+        o.version = "0.1.1";
+        o.name = "KESTREL";
+        o.tuning = to_tuning(Tuning{});
+        REQUIRE(link.open(o, open_lobby(s, "KESTREL", PlaneId::P12E)));
+    }
+
+    // A frame: the network, the lobby, and a tick of the battle when there is one.
+    void frame() {
+        link.service(w, rules);
+        link.lobby_frame(1.0f / 60.0f);
+        if (link.in_game()) {
+            step(w, link.commands({}), rules);
+            link.stepped(w, 30.0f);
+        }
+    }
+
+    // The battle, for everyone in the lobby.
+    void start() {
+        rules = Rules{};
+        for (int s = 0; s < seats; ++s) {
+            rules.add_fit(Fit{PlaneId::P12E, Outfit{}});
+        }
+        w = World{};
+        start_seats(w, rules, seats, lobby_taken(link.lobby()));
+        GameStart g;
+        g.seed = 77;
+        g.fits = rules.fits;
+        link.start(w, g);
+    }
+};
+
+template <typename Done> void run(LobbyHost& h, PlayerGame& p, Done done, double seconds = 5.0) {
+    const auto end = std::chrono::steady_clock::now() + std::chrono::duration<double>(seconds);
+    while (!done() && std::chrono::steady_clock::now() < end) {
+        h.frame();
+        p.service();
+        p.link.tick({}, p.rules);
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+}
+
+bool heard(const PlayerGame& p, JoinNews::Kind kind) {
+    return std::any_of(p.news.begin(), p.news.end(),
+                       [kind](const JoinNews& n) { return n.kind == kind; });
+}
+
 } // namespace
+
+TEST_CASE("Players meet in the lobby, Ready up, fly the battle, and come back to the lobby") {
+    Net net;
+    LobbyHost h(3);
+    PlayerGame p;
+    REQUIRE(
+        p.link.join(Address{"127.0.0.1", h.link.port()}, player("WREN", 4), "0.1.1", "", 20000));
+    // In the lobby: both listed, nobody Ready, no battle.
+    run(h, p, [&] { return p.link.has_lobby() && lobby_count(p.link.lobby()) == 2; });
+    REQUIRE(p.link.has_lobby());
+    CHECK(p.link.in());
+    CHECK_FALSE(p.link.playing());
+    CHECK_FALSE(p.link.lobby().in_game);
+    REQUIRE(p.link.lobby().seats.size() == 3);
+    CHECK(p.link.lobby().seats[0].name == "KESTREL");
+    CHECK(p.link.lobby().seats[1].name == "WREN");
+    CHECK_FALSE(heard(p, JoinNews::Kind::Started));
+    // WREN is Ready; the host sees it, and everyone sees it.
+    p.link.request(Request::Ready);
+    run(h, p, [&] { return p.link.lobby().seats[1].ready; });
+    CHECK(h.link.lobby().seats[1].ready);
+    CHECK_FALSE(lobby_all_ready(h.link.lobby()));
+    // The host too: the countdown runs, and everyone sees it.
+    lobby_ready(h.link.lobby(), 0, true);
+    CHECK_FALSE(lobby_tick(h.link.lobby(), 1.0f, 10.0f));
+    run(h, p, [&] { return p.link.lobby().countdown_s > 0.0f; });
+    CHECK(p.link.lobby().countdown_s == doctest::Approx(9.0f));
+    // It ran out: the battle starts for both, in formation.
+    h.start();
+    run(h, p, [&] { return p.link.playing() && p.link.sync().newest() > 30; });
+    REQUIRE(p.link.playing());
+    CHECK(p.link.seat() == 1);
+    CHECK(h.w.seats[1].state == SeatState::Flying);
+    CHECK(p.link.lobby().in_game);
+    // Ready means nothing in a battle.
+    p.link.request(Request::NotReady);
+    // Over: back to the lobby, nobody Ready, and the player told.
+    h.link.end();
+    run(h, p, [&] { return heard(p, JoinNews::Kind::Ended); });
+    CHECK(heard(p, JoinNews::Kind::Ended));
+    CHECK_FALSE(p.link.playing());
+    CHECK(p.link.in());
+    CHECK_FALSE(p.link.lobby().in_game);
+    CHECK_FALSE(p.link.lobby().seats[1].ready);
+    CHECK_FALSE(h.link.lobby().seats[0].ready);
+    // And again: a second battle, from its start.
+    p.news.clear();
+    p.link.request(Request::Ready);
+    run(h, p, [&] { return h.link.lobby().seats[1].ready; });
+    lobby_ready(h.link.lobby(), 0, true);
+    h.start();
+    run(h, p, [&] { return p.link.playing() && p.link.sync().newest() > 30; });
+    REQUIRE(p.link.playing());
+    CHECK(p.link.world().tick < 600); // this battle's, not the last one's
+}
+
+TEST_CASE("A player joining while the battle is on goes straight into it") {
+    Net net;
+    LobbyHost h(2);
+    lobby_ready(h.link.lobby(), 0, true);
+    h.start();
+    REQUIRE(h.link.in_game());
+    PlayerGame p;
+    REQUIRE(
+        p.link.join(Address{"127.0.0.1", h.link.port()}, player("WREN", 4), "0.1.1", "", 20000));
+    run(h, p, [&] { return p.link.playing() && h.w.seats[1].state == SeatState::Flying; });
+    REQUIRE(p.link.playing());
+    CHECK(h.w.seats[1].state == SeatState::Flying); // before wave 1: at once
+    CHECK(h.link.lobby().seats[1].name == "WREN");
+    CHECK(p.link.lobby().in_game);
+    // Leaving frees the lobby's seat as well.
+    p.link.leave();
+    const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    while (h.link.lobby().seats[1].taken && std::chrono::steady_clock::now() < end) {
+        h.frame();
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    CHECK_FALSE(h.link.lobby().seats[1].taken);
+}
 
 TEST_CASE("A player joins a game over the network and flies in it, as the host has them") {
     Net net;

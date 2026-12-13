@@ -191,9 +191,12 @@ planes each squadron has, and the teams.
 
 ## Players, names and saves
 
-- **Your name:** asked the first time you open Multiplayer; changed later in Options.
+- **Your name:** asked the first time you open Multiplayer; changed later with the Multiplayer
+  menu's **Pilot name** row (owner, 2026-12-13).
 - **Your key:** on first opening, the game makes a **secret key**.
-  - It's kept with your name in the game directory, as `multiplayer.txt` (proposed).
+  - It's kept with your name in the game directory, as `multiplayer.txt` (#338). The same file
+    remembers Host setup as you last left it, the password too, and the last address you typed on
+    Join (owner, 2026-12-13).
   - It's a key pair (#338): a host only ever gets the public half, and you prove you hold the
     secret half by signing its own fresh nonce when you join. What a host keeps (your public key,
     a used signature) can't make you join anywhere else later. One limit: a host that's set out to
@@ -248,7 +251,7 @@ Then:
 - **Time-out:** a player whose connection is silent for **20 s** (`net.timeout_s`) drops out.
   Meanwhile their plane gets no commands and flies straight on.
 
-## The screens (proposed)
+## The screens
 
 ```
 TITLE ──► Multiplayer ──► (the first time) YOUR NAME
@@ -257,13 +260,23 @@ TITLE ──► Multiplayer ──► (the first time) YOUR NAME
                             │                  your addresses) ──► LOBBY
                             ├─► Join game ──► JOIN (the LAN list, and an address to type)
                             │                  ──► (the password) ──► LOBBY
+                            ├─► Pilot name ──► YOUR NAME
                             ├─► Options
                             └─► Back ──► TITLE
 LOBBY ──► countdown ──► the game ──► the summary ──► LOBBY
 ```
 
-A mock-up of each, in the game's pixel style, goes to the owner before phase 1's menus are built
-(Open questions 8).
+The owner approved a mock-up of each on 2026-12-12 (#338, PR 2); they're built in PR 6a.
+
+- **Pilot name** on the menu changes your name (owner, 2026-12-13: here, not in Options).
+- **Back to the lobby:** the battle ends for everyone when everyone is down. Each player goes back
+  to the lobby on their own from the summary (owner, 2026-12-13); nobody is Ready there until
+  they say so again, so the next battle waits for everyone.
+- **Main menu** on the pause menu leaves a network game for the Multiplayer menu (the host's
+  closes it for everyone).
+- **Joining a battle under way** goes straight into it, as a late joiner.
+- **Greyed until they're built:** the Hangar (PR 6b), and the host's powers: the IP list, the
+  ping limit, Kick and Ban (PR 7). As everywhere, what can't be chosen is greyed and never lit.
 
 ## The lobby
 
@@ -280,6 +293,9 @@ A mock-up of each, in the game's pixel style, goes to the owner before phase 1's
   - the win rule and its time or kill count (the versus modes);
   - squadrons, planes per squadron and teams (Squadrons);
   - the lowest and highest plane rank, and planes allowed or denied (the versus modes).
+  - They're set on Host setup and remembered for next time, the password too (owner,
+    2026-12-13), in `multiplayer.txt`. The lobby shows them; to change them, the host goes back
+    to Host setup (which closes the lobby).
 - **Each player** sees the list of players and picks their plane (Co-op) with the lobby's
   **HANGAR** button: the singleplayer hangar's own screen, on their multiplayer save (owner,
   2026-12-12).
@@ -433,7 +449,8 @@ In Squadrons, the team totals sit at the top.
   - the voice mode and its level;
   - the new keys (scoreboard, chat, wheel, push to talk), on the Controls page and, for the pad,
     the Controller page.
-  - The name and key live in `multiplayer.txt` (above), changed from Options.
+  - The name and key live in `multiplayer.txt` (above); your name is changed with the
+    Multiplayer menu's Pilot name row.
 - **The world's options** (owner), which today come from each player's `settings.txt` into
   `Rules`:
   - **the aim height rule** stays each player's own, for their own rounds, from their own Options
@@ -502,7 +519,8 @@ Phase 1's were answered on 2026-12-12 (owner). Left:
 6. **Players on one PC:** each needs their own name, key and multiplayer save, but a game
    directory has one `multiplayer.txt`. How are they set up? (phase 4)
 7. **Same PC's place:** after the server program, or before? (phase 4)
-8. **The screens:** the flow above, and the look of each, from a mock-up. (phase 1)
+8. ~~**The screens:** the flow above, and the look of each, from a mock-up.~~ Answered: the
+   mock-ups were approved on 2026-12-12 and built in #338 PR 6a. (phase 1)
 9. **The wheel on the pad:** L3 is the left stick's click, and the left stick flies the plane
     (the right stick is the throttle). Which stick points while the wheel is open? Does the plane
     fly on, or hold its controls? Is L3 held, or tapped to open? (phase 2)

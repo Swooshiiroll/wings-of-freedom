@@ -264,8 +264,8 @@ int base_row_step(int row, int dir, bool sos, bool hangar_open) noexcept {
 
 namespace {
 constexpr std::array<const char*, kMpScreens> kScreenNames = {
-    "mp-name",  "mp",         "mp-host",  "mp-join", "mp-password", "mp-refused",
-    "mp-lobby", "scoreboard", "spectate", "mp-base", "mp-base-sos", "mp-summary"};
+    "mp-name",    "mp",       "mp-host", "mp-join",     "mp-password", "mp-refused", "mp-lobby",
+    "scoreboard", "spectate", "mp-base", "mp-base-sos", "mp-summary",  "mp-joining"};
 } // namespace
 
 const char* mp_screen_name(MpScreen s) noexcept {
@@ -291,9 +291,9 @@ MpSample mp_sample() {
     MpSample m;
     m.settings.password = "hawk";
     m.lan = {
-        {"OSPREY", MpMode::CoopEscalation, 3, 8, "0.1.1", false},
-        {"HARRIER", MpMode::CoopEscalation, 6, 8, "0.1.1", true},
-        {"WREN", MpMode::CoopEscalation, 2, 4, "0.1.2", false},
+        {"OSPREY", MpMode::CoopEscalation, 3, 8, "0.1.1", false, "192.168.1.20"},
+        {"HARRIER", MpMode::CoopEscalation, 6, 8, "0.1.1", true, "192.168.1.22"},
+        {"WREN", MpMode::CoopEscalation, 2, 4, "0.1.2", false, "192.168.1.23"},
     };
     m.players = {
         {"KESTREL", 0, PlaneId::P36A, true, true, 0},
@@ -308,6 +308,9 @@ MpSample mp_sample() {
         {"BADGER", 3, PlaneId::Bf109B, 2, 1, 900, 875, 112, false, false},
     };
     m.report = {"SORTIE: 2 FIGHTERS, 1 FLAK GUN", "BATTLE TORN +25%   WAVES +10%", "BANKED 1,450"};
+    // The lobby as it plays: no player lit until the host's powers (#338 PR 7), READY lit.
+    m.lobby_row = -1;
+    m.lobby_says = "You're Ready. Press again if you're not.";
     m.sos_report = {"SORTIE: 1 FIGHTER", "ESCORT'S KILLS +50", "SOS: HALF BANKED, 340"};
     return m;
 }

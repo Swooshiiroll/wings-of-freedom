@@ -2,15 +2,100 @@
 
 #include <cctype>
 #include <span>
+#include <vector>
 
+#include "core/planes.hpp"
 #include "core/text.hpp"
+#include "core/weapons.hpp"
 
 namespace wof {
 
+namespace {
+
+std::string lower(std::string_view s) {
+    std::string out(s);
+    for (char& c : out) {
+        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    }
+    return out;
+}
+
+const char* on_off(bool on) {
+    return on ? "on" : "off";
+}
+
+bool parse_on_off(std::string_view v, bool& out) {
+    if (v == "on" || v == "off") {
+        out = v == "on";
+        return true;
+    }
+    return false;
+}
+
+// Host setup's lines (`host.` keys): true if `key` is one, the value read (or reported).
+bool read_host(std::string_view key, std::string_view v, LobbySettings& s, std::string& errors,
+               int line) {
+    bool ok = true;
+    if (key == "host.enemy") {
+        ok = false;
+        for (const Nation n : kRosterNations) {
+            if (v == lower(nation_name(n))) {
+                s.enemy = n;
+                ok = true;
+            }
+        }
+    } else if (key == "host.players") {
+        int n = 0;
+        ok = parse_int(v, n) && n >= 1 && n <= kMpMostPlayers;
+        s.max_players = ok ? n : s.max_players;
+    } else if (key == "host.friendly_fire") {
+        ok = parse_on_off(v, s.friendly_fire);
+    } else if (key == "host.teamkill_penalty") {
+        ok = parse_on_off(v, s.teamkill_penalty);
+    } else if (key == "host.enemy_aim") {
+        ok = parse_height_rule(v, s.enemy_height_rule);
+    } else if (key == "host.enemy_collisions") {
+        ok = parse_on_off(v, s.enemy_collisions);
+    } else if (key == "host.password") {
+        // In hex: a password may hold a #, which starts a comment here.
+        std::vector<std::uint8_t> bytes(v.size() / 2);
+        ok = v.size() % 2 == 0 && v.size() / 2 <= field_max(FieldKind::Password) &&
+             from_hex(v, bytes);
+        std::string password(bytes.begin(), bytes.end());
+        TextField f{FieldKind::Password, ""};
+        ok = ok && field_type(f, password) && f.text == password;
+        s.password = ok ? password : s.password;
+        ok = ok || v.empty();
+    } else if (key == "host.port") {
+        int port = 0;
+        ok = parse_int(v, port) && port >= 1 && port <= 65535;
+        s.port = ok ? port : s.port;
+    } else {
+        return false;
+    }
+    if (!ok) {
+        report_line(errors, line, "not a usable " + std::string(key));
+    }
+    return true;
+}
+
+} // namespace
+
 std::string to_identity(const MpIdentity& id) {
+    const LobbySettings& h = id.host;
     return "# Wings of Freedom: who you are in multiplayer. Keep the seed secret.\n"
            "name = " +
-           id.name + "\nseed = " + to_hex(id.seed) + "\n";
+           id.name + "\nseed = " + to_hex(id.seed) +
+           "\n# Host setup as you last left it (the password in hex).\nhost.enemy = " +
+           lower(nation_name(h.enemy)) + "\nhost.players = " + std::to_string(h.max_players) +
+           "\nhost.friendly_fire = " + on_off(h.friendly_fire) +
+           "\nhost.teamkill_penalty = " + on_off(h.teamkill_penalty) +
+           "\nhost.enemy_aim = " + height_rule_name(h.enemy_height_rule) +
+           "\nhost.enemy_collisions = " + on_off(h.enemy_collisions) + "\nhost.password = " +
+           to_hex(std::span<const std::uint8_t>(
+               reinterpret_cast<const std::uint8_t*>(h.password.data()), h.password.size())) +
+           "\nhost.port = " + std::to_string(h.port) +
+           "\n# The last address typed on Join.\naddress = " + id.address + "\n";
 }
 
 bool from_identity(std::string_view text, MpIdentity& id, std::string& errors) {
@@ -21,6 +106,15 @@ bool from_identity(std::string_view text, MpIdentity& id, std::string& errors) {
     while (lines.next()) {
         if (lines.bad()) {
             report_line(errors, lines.line(), "not key = value");
+        } else if (read_host(lines.key(), lines.value(), read.host, errors, lines.line())) {
+            // Host setup's
+        } else if (lines.key() == "address") {
+            TextField f{FieldKind::Address, ""};
+            if (field_type(f, lines.value()) && f.text == lines.value()) {
+                read.address = f.text;
+            } else if (!lines.value().empty()) {
+                report_line(errors, lines.line(), "not a usable address");
+            }
         } else if (lines.key() == "name") {
             read.name = std::string(lines.value());
             name = check_slot_name(read.name, {}) == NameProblem::None;

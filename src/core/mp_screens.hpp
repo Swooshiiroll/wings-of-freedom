@@ -65,6 +65,8 @@ void field_backspace(TextField& f) noexcept;
 
 enum class MpMode : std::uint8_t { CoopEscalation };
 [[nodiscard]] const char* mp_mode_name(MpMode m) noexcept;
+// The most players in a Co-op game, the host included (16 in Squadrons, phase 3).
+inline constexpr int kMpMostPlayers = 8;
 
 // The host's settings for a game (design/multiplayer.md, The lobby).
 struct LobbySettings {
@@ -143,6 +145,7 @@ struct LanGame {
     int max_players = 8;
     std::string version;
     bool locked = false; // a password
+    std::string address; // where to join it, as typed: "192.168.1.20" (or with :port)
 };
 
 // A scoreboard row (design/multiplayer.md, The scoreboard).
@@ -173,8 +176,9 @@ enum class MpScreen : std::uint8_t {
     Base,       // at base while the battle goes on
     BaseSos,    // an SOS landing: service only
     Summary,    // the game's end, over the battle
+    Joining,    // waiting for the host's answer
 };
-inline constexpr int kMpScreens = 12;
+inline constexpr int kMpScreens = 13;
 // The --menu name of each, and back.
 [[nodiscard]] const char* mp_screen_name(MpScreen s) noexcept;
 [[nodiscard]] bool parse_mp_screen(std::string_view text, MpScreen& out) noexcept;
@@ -193,10 +197,25 @@ struct MpSample {
     std::string lan_address = "192.168.1.20";
     std::vector<LanGame> lan;
     int join_row = 0;
-    std::string refused_by = "WREN";
-    std::string refused_why = "THE HOST RUNS v0.1.2; YOU HAVE v0.1.1";
+    int join_top = 0;        // the first game the list shows
+    int join_focus = 0;      // JoinFocus (core/mp_front.hpp): the list, the address, or a button
+    bool join_typed = false; // JOIN takes the address typed
+    int name_button = 0;     // the name screen's OK (0) or BACK (1)
+    std::string name_note = "The others see it. Change it on the Multiplayer menu.";
+    std::string dialog_host = "HARRIER";  // the game the password is for
+    std::string joining = "192.168.1.20"; // the address being joined
+    int dialog_button = 0;                // the password's JOIN (0) or BACK (1)
+    // A notice: why a join didn't work, or a game was lost; drawn over the screen it goes back to.
+    MpScreen notice_behind = MpScreen::Join;
+    std::string notice_title = "CAN'T JOIN WREN";
+    std::string notice_why = "THE HOST RUNS v0.1.2; YOU HAVE v0.1.1";
+    std::string notice_advice = "Switch versions in the launcher.";
     std::vector<LobbyPlayer> players;
-    int lobby_row = 2;
+    int lobby_row = -1;        // a player lit (for the host's powers, #338 PR 7); -1 for none
+    int you = 0;               // your place in `players`
+    int lobby_button = 0;      // MpLobbyButton: the button lit
+    bool you_ready = true;     // the READY button undoes it
+    std::string lobby_says;    // under the buttons: what the lit one does
     float countdown_s = -1.0f; // the countdown, once all are ready; negative: not running
     std::vector<ScoreRow> scores;
     int wave = 4;

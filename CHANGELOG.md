@@ -73,6 +73,27 @@ them under its version (see CLAUDE.md, "Releasing").
   - **Network:** `net/game_link` joins the session and the world's sync; big snapshots go as
     unreliable pieces (ENet would otherwise send them reliably); a Roster of names and a take-off
     Request.
+- **Multiplayer 7, the menus and the lobby** (#338, PR 6a): the title's Multiplayer lights up.
+  - **Screens** (the approved mock-ups, live, `core/mp_front.*`): your pilot name the first time
+    (changed with the menu's new Pilot name row), the Multiplayer menu, Host setup (the IP list and
+    the ping limit greyed until the host's powers), Join (the LAN list asked every 2 s, other
+    versions greyed; a typed address; the password when a game has one), the joining wait, and why
+    a join failed. Keys, mouse and pad; greyed rows and buttons are never lit.
+  - **The lobby** (`core/lobby.*`, a `Lobby` message): players by seat with their colour, plane,
+    ping and Ready; the countdown (`mp.countdown_s`) once everyone is Ready, which anyone
+    un-Readying or joining stops; the host's Start; Leave (the host's closes the game). A player
+    joining a battle under way goes straight into it.
+  - **After a battle:** everyone down ends it for all; each player goes back to the lobby on their
+    own (owner, 2026-12-13), nobody Ready. Main menu leaves a network game for the Multiplayer
+    menu; nothing quits the program now.
+  - **`multiplayer.txt`:** your name and key (made the first time), Host setup as you last left it,
+    the password too (in hex), and the last address typed (owner, 2026-12-13).
+  - **Still factory planes:** everyone flies the host's first fighter, and nothing is banked, until
+    the multiplayer saves and the Hangar (PR 6b). Kick, Ban, the IP list and the ping limit are
+    PR 7.
+  - **Command line:** `--host --lobby` opens the lobby first, `--ready` is Ready at once (hidden
+    tests); `--join` shows the joining screen, then the lobby or the battle. The message protocol
+    is 2.
 
 ## [0.1.0] - 2026-12-12
 

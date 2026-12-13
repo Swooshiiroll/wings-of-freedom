@@ -34,6 +34,7 @@ started without the launcher uses the same saves.
 | `saves/<name>.txt` | one slot: points, planes, their fits and paint looks (format 3, #290), for every nation | every version |
 | `saves/backups/<name>.txt` | that slot's backup (below) | |
 | `settings.txt` | options, key bindings, training choices, the nation tab | every slot and version |
+| `multiplayer.txt` | your pilot name and secret key, Host setup as last left, the last address joined (`multiplayer.md`, #338) | every version |
 | `versions/<tag>/tuning.txt` | gameplay numbers | that version only (its format changes) |
 
 - **Settings are copied once:** when the game directory has no `settings.txt` and there is one

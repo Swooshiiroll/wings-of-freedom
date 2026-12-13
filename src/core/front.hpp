@@ -13,7 +13,7 @@ enum class FrontPage : std::uint8_t { Title, Slots, Single, Modes };
 
 enum TitleRow : int {
     kTitleSingle,
-    kTitleMultiplayer, // Under Construction: greyed out, never lit (owner, 2026-12-09)
+    kTitleMultiplayer, // design/multiplayer.md (lit with #338's menus)
     kTitleOptions,
     kTitleQuit,
     kTitleRows
@@ -48,7 +48,8 @@ enum class FrontAction : std::uint8_t {
     Training,   // to training's plane screen, inside the save
     Hangar,     // to the showcase of the save's planes and their paint (paint_unlocks.md)
     Options,
-    Title, // the Singleplayer Menu's Quit: back to the title, out of the save
+    Title,       // the Singleplayer Menu's Quit: back to the title, out of the save
+    Multiplayer, // the title's Multiplayer: its screens (core/mp_front.hpp)
     Exit,
 };
 // Enter or a click on the lit row.

@@ -21,6 +21,12 @@ class GameDir {
     [[nodiscard]] bool ok() const noexcept { return ok_; }
     [[nodiscard]] const std::string& root() const noexcept { return root_; } // ends in a separator
     [[nodiscard]] std::string settings_path() const { return root_ + "settings.txt"; }
+    // Who you are in multiplayer (core/mp_files.hpp, design/multiplayer.md).
+    [[nodiscard]] std::string multiplayer_path() const { return root_ + "multiplayer.txt"; }
+    // A text file read whole (false if it's missing or isn't text); and one written beside itself
+    // first, then moved into place, so a crash can't lose it.
+    [[nodiscard]] bool read_file(const std::string& path, std::string& out) const;
+    bool write_file(const std::string& path, const std::string& text) const;
     [[nodiscard]] std::string slot_path(const std::string& name) const;
     [[nodiscard]] std::string backup_path(const std::string& name) const;
 

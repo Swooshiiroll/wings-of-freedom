@@ -433,7 +433,7 @@ bool decode(std::span<const std::uint8_t> msg, Request& out) {
         return false;
     }
     const std::uint8_t v = r.u8();
-    if (!r.done() || v > static_cast<std::uint8_t>(Request::AimAuto)) {
+    if (!r.done() || v > static_cast<std::uint8_t>(Request::NotReady)) {
         return false;
     }
     out = static_cast<Request>(v);
@@ -563,6 +563,8 @@ std::optional<HeightRule> requested_aim(Request r) noexcept {
     case Request::AimAuto:
         return HeightRule::AutoAim;
     case Request::TakeOff:
+    case Request::Ready:
+    case Request::NotReady:
         break;
     }
     return std::nullopt;
