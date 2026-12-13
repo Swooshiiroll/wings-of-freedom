@@ -208,11 +208,19 @@ struct Roster {
 // A player's multiplayer save between the host and their game (#338, PR 6b): the nation tab and
 // the progress, in progress.txt's text (core/progress.hpp). As a SaveUpdate, the host's copy, to
 // the player; as a SaveChange, the player's Hangar's, to the host (core/mp_files.hpp checks it).
+// `change` numbers them: a SaveChange's is the Hangar's count of changes sent (1, 2, ...), and a
+// SaveUpdate's the last change the host has taken (0 for none), so the player's game knows the
+// answer to its last change from an update the host sent of its own (a landing banked).
 struct SaveText {
     Nation nation = Nation::US;
     std::string progress;
+    std::uint32_t change = 0;
     friend bool operator==(const SaveText&, const SaveText&) = default;
 };
+// The same save, whatever their numbers.
+[[nodiscard]] inline bool same_save(const SaveText& a, const SaveText& b) noexcept {
+    return a.nation == b.nation && a.progress == b.progress;
+}
 inline constexpr std::size_t kSaveTextMax = 1u << 16;
 [[nodiscard]] std::vector<std::uint8_t> encode(const SaveText& m, MsgKind kind);
 // False for another kind (`kind` is SaveUpdate or SaveChange), a nation not on the roster, or a

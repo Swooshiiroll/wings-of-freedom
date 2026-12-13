@@ -73,9 +73,10 @@ struct SaveMatch {
 // The Hangar's changes to a save, from a player's game (#338, PR 6b): `wanted` is the save as
 // their Hangar left it. The host makes the same purchases again, in order, on its own copy (planes,
 // then fits, each at its price from `prices` and `weapon`), and takes the choices (the plane to
-// fly, the fits on each, the paint) only where the save owns them. Points left must match; paint
-// looks and bests can't come this way (they're earned). False, and `save` unchanged, for anything
-// else: a modified game can't buy what it can't afford, or pick what it doesn't own.
+// fly, the fits on each, the paint) only where the save owns them. The points are the host's own
+// count, never `wanted`'s (owner, 2026-12-13); paint looks and bests can't come this way (they're
+// earned). False, and `save` unchanged, for anything else: a modified game can't buy what it
+// can't afford, or pick what it doesn't own.
 bool hangar_change(Progress& save, const Progress& wanted, const Prices& prices,
                    const WeaponParams& weapon);
 

@@ -121,9 +121,10 @@ them under its version (see CLAUDE.md, "Releasing").
     Hangar row (the 30 s run on; at 0 you take off with what you picked), and a late joiner's first
     stop.
     PAINT opens the showcase on the save's looks.
-  - **Checked on the host** (`hangar_change`): the purchases made again in order at their prices,
-    only owned choices kept, points matching; else refused, the save untouched. Each change is sent
-    as it's made (SaveChange); the host answers with its copy (SaveUpdate).
+  - **Checked on the host** (`hangar_change`): the purchases made again in order at their prices
+    with the host's own points (owner, 2026-12-13), only owned choices kept; else refused, the save
+    untouched. Each change is sent as it's made (SaveChange, numbered); the host answers with its
+    copy and the last change it took (SaveUpdate).
   - **Each seat flies its save's plane, fits and paint:** from the battle's start, and a Hangar's
     change for the seat's next take-off on every game (FitChange, `Rules::set_fit`); a seat in the
     air gets it once it's down.

@@ -244,9 +244,11 @@ planes each squadron has, and the teams.
 - **Your game never writes your save** (#338, PR 6b): the host sends you its copy, your Hangar
   changes a copy of it, and each change goes back to the host. The host makes the same purchases
   again on its own copy (the planes, then the fits, each at its price) and keeps only the choices
-  the save owns; points must come out the same. Anything else is refused, and the save stays as it
-  was: a modified game can't buy what it can't afford. Paint looks and bests only ever come from
-  the host's own judging (earned).
+  the save owns; the points are its own count (owner, 2026-12-13), never the player's figure, so a
+  copy a landing hadn't reached yet still buys what the save affords. Anything else is refused,
+  and the save stays as it was: a modified game can't buy what it can't afford. Paint looks and
+  bests only ever come from the host's own judging (earned). A Hangar shown a copy the host didn't
+  keep takes the host's, once the host has taken its last change (each change is numbered).
 - **The host's own multiplayer save** is kept on their PC like anyone else's.
 - **Players on one PC** (phase 4) each need a name, a key and a save (Open questions 6).
 

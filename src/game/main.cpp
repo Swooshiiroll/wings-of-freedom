@@ -35,7 +35,8 @@
 //                     save slots with a sample list (slots-pick has a slot lit; slots-name,
 //                     -older, -newer or -delete have that dialog open)
 //                     mp-name, mp, mp-host, mp-join, mp-password, mp-refused, mp-lobby,
-//                     scoreboard, spectate, mp-base, mp-base-sos or mp-summary: multiplayer's
+//                     scoreboard, spectate, mp-base, mp-base-sos, mp-summary, mp-joining,
+//                     mp-hangar or mp-hangar-base (opened at base, its clock): multiplayer's
 //                     screens from samples (design/multiplayer.md)
 //     --game-dir DIR  developer tool: the save slots and settings.txt in DIR instead of the
 //                     game directory (design/saves.md)
@@ -549,8 +550,8 @@ int parse_options(int argc, char** argv, Options& out) {
                              "pause, options, display, controls, controller, "
                              "hangar, fitting, fits, training-hangar, training, upgrades, base, "
                              "shop, end, mp-name, mp, mp-host, mp-join, mp-password, "
-                             "mp-refused, mp-lobby, scoreboard, spectate, mp-base, mp-base-sos "
-                             "or mp-summary\n");
+                             "mp-refused, mp-lobby, scoreboard, spectate, mp-base, mp-base-sos, "
+                             "mp-summary, mp-joining, mp-hangar or mp-hangar-base\n");
                 return 2;
             }
         } else if (std::strcmp(argv[i], "--fits") == 0 && has_value) {
@@ -2249,8 +2250,9 @@ int main(int argc, char** argv) {
         std::vector<std::optional<Fit>> due_fit; // host: by seat, a plane to fit once it's down
         int battle_cleared = 0;                  // host: the highest wave cleared this battle
         std::vector<int> waves_from;             // host: by seat, the waves cleared at its start
-        SaveText save_sent;                      // your Hangar's last change, as sent
-        int saves_pending = 0;                   // changes sent the host hasn't answered yet
+        SaveText save_sent;                      // your Hangar's last change, as sent (numbered)
+        std::uint32_t changes_sent = 0;          // the Hangar's changes sent this game
+        std::vector<std::uint32_t> seat_change;  // host: by seat, the last change it took
         SaveText my_save;                        // your save as the host last sent it
         bool my_save_known = false;
         // The Hangar on your multiplayer save: in the lobby, at base, or a late joiner's first.
@@ -2793,7 +2795,8 @@ int main(int argc, char** argv) {
             joiner_hangar_seen = false;
             seat_save.clear();
             waves_from.clear();
-            saves_pending = 0;
+            changes_sent = 0;
+            seat_change.clear();
             due_fit.clear();
             host_saves.clear();
             mp_fits.clear();
@@ -2974,7 +2977,9 @@ int main(int argc, char** argv) {
                 my_save = text_of(save);
                 my_save_known = true;
             } else {
-                host_link.send_save(s, text_of(save));
+                SaveText t = text_of(save);
+                t.change = i < seat_change.size() ? seat_change[i] : 0; // the last it took
+                host_link.send_save(s, t);
             }
         };
         // A Hangar's changes (a player's, or the host's own): what the save may have is kept
@@ -2985,6 +2990,10 @@ int main(int argc, char** argv) {
                 return;
             }
             MpSave& save = host_saves[static_cast<std::size_t>(seat_save[i])];
+            if (seat_change.size() <= i) {
+                seat_change.resize(i + 1, 0);
+            }
+            seat_change[i] = wanted.change; // answered below, taken or not
             const Progress was = save.progress;
             const Nation was_nation = save.nation;
             if (hangar_change(save.progress, progress_from(wanted.progress), tuning.rules.price,
@@ -3007,6 +3016,9 @@ int main(int argc, char** argv) {
             if (seat_save.size() <= i) {
                 seat_save.resize(i + 1, -1);
                 due_fit.resize(i + 1);
+            }
+            if (i < seat_change.size()) {
+                seat_change[i] = 0; // a new pilot's game counts its own changes from 1
             }
             seat_save[i] = save_for(name, key, ip, home);
             seat_save_changed(s);
@@ -3062,28 +3074,32 @@ int main(int argc, char** argv) {
             if (!mp_hangar) {
                 return;
             }
+            const Nation was_nation = nation;
+            const Hangar was = hangar;
             progress = progress_from(my_save.progress);
             nation = my_save.nation;
-            const int row = hangar.row;
             hangar = open_hangar(my_progress());
             hangar.multiplayer = true;
-            hangar_point(hangar, row);
+            if (nation == was_nation) { // the same tab: the same page, plane and row
+                hangar.page = was.page;
+                hangar.step = was.step;
+                hangar.row = was.row;
+            }
             save_sent = my_save;
         };
         const auto send_mp_save = [&]() {
             if (!mp_hangar) {
                 return;
             }
-            const SaveText t{nation, to_progress(progress)};
+            const SaveText t{nation, to_progress(progress), ++changes_sent};
             save_sent = t;
             if (mp_host) {
                 save_change(0, t);
-                if (!(my_save == save_sent)) {
+                if (!same_save(my_save, save_sent)) {
                     mp_hangar_resync(); // its own check refused some of it
                 }
             } else if (mp_join) {
                 join_link.send_save_change(t);
-                ++saves_pending;
                 my_save = t; // as sent: the host answers with its own
             }
         };
@@ -5082,10 +5098,11 @@ int main(int argc, char** argv) {
                         }
                         my_save = n.save;
                         my_save_known = true;
-                        // (The answer to the last change sent: earlier answers are on their way
-                        // to it, not a refusal.)
-                        saves_pending = std::max(0, saves_pending - 1);
-                        if (mp_hangar && saves_pending == 0 && !(n.save == save_sent)) {
+                        // Once it has taken the last change sent (n.save.change), a copy unlike
+                        // the Hangar's is the host's word: some of it refused, or points banked.
+                        // An earlier number is on its way there, not a refusal.
+                        if (mp_hangar && n.save.change == changes_sent &&
+                            !same_save(n.save, save_sent)) {
                             mp_hangar_resync();
                         }
                     } else if (n.kind == net::JoinNews::Kind::Fitted) {

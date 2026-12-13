@@ -156,13 +156,35 @@ TEST_CASE("A multiplayer save keeps the nation it flies from") {
     CHECK(odd.nation == Nation::US);
 }
 
+TEST_CASE("A save with a line it can't read is kept, what it could read with it; one without a "
+          "key isn't") {
+    MpSave s;
+    s.pilot = "WREN";
+    s.key.fill(5);
+    us(s.progress).points = 50;
+    const std::string text = to_mp_save(s) + "mystery = 1\n"; // a newer version's line, say
+    MpSave back;
+    std::string errors;
+    CHECK(from_mp_save(text, back, errors));
+    CHECK(us(back.progress).points == 50);
+    CHECK(back.key == s.key);
+    CHECK(errors.find("mystery") != std::string::npos);
+    // Without its key, whose it is can't be known: no save.
+    MpSave none;
+    std::string why;
+    CHECK_FALSE(from_mp_save("pilot = WREN\nus.points = 50\n", none, why));
+}
+
 TEST_CASE("The save and plane messages come through whole, and bad ones are refused") {
-    const SaveText t{Nation::Germany, "format = 3\nus.points = 10\n"};
+    const SaveText t{Nation::Germany, "format = 3\nus.points = 10\n", 300};
     for (const MsgKind kind : {MsgKind::SaveUpdate, MsgKind::SaveChange}) {
         SaveText back;
         REQUIRE(decode(encode(t, kind), kind, back));
         CHECK(back == t);
+        CHECK(back.change == 300);
     }
+    CHECK(same_save(t, SaveText{Nation::Germany, t.progress, 7})); // the same, numbered apart
+    CHECK_FALSE(same_save(t, SaveText{Nation::UK, t.progress, 300}));
     SaveText wrong;
     CHECK_FALSE(decode(encode(t, MsgKind::SaveUpdate), MsgKind::SaveChange, wrong));
     std::vector<std::uint8_t> bad_nation = encode(t, MsgKind::SaveUpdate);
@@ -304,9 +326,13 @@ TEST_CASE("A seat's battle tick: the paint looks its plane earns, by singleplaye
     Progress save;
     const PlaneId plane = PlaneId::P12E;
     REQUIRE(w.seats[1].state == SeatState::Flying);
-    if (!has_looks(plane)) {
-        return; // (the first fighter wears no looks)
-    }
+    REQUIRE(has_looks(plane));
+    // Tour Complete by the waves cleared since its take-off (the host counts them from a late
+    // joiner's take-off): one short isn't it.
+    (void)seat_save_tick(save, w, 1, tour_goal(plane) - 1); // (its best wave noted)
+    CHECK_FALSE(owns_look(us(save).planes[0], Look::Tour));
+    CHECK(seat_save_tick(save, w, 1, tour_goal(plane)));
+    CHECK(owns_look(us(save).planes[0], Look::Tour));
     w.seats[1].score.fighters = ace_goal(plane);
     CHECK(seat_save_tick(save, w, 1, 0));
     CHECK(owns_look(us(save).planes[0], Look::Ace));
