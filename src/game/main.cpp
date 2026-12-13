@@ -2223,6 +2223,7 @@ int main(int argc, char** argv) {
         net::HostLink host_link;
         net::JoinLink join_link;
         bool joined = false;           // a player's game: the battle has started here
+        bool net_ended = false;        // a player's game: the battle is over (the host said so)
         std::string net_notice;        // a player's news on the message strip
         float net_notice_s = 0.0f;     // how long it shows
         int watching = -1;             // the teammate watched while respawning or joining (a seat)
@@ -2734,6 +2735,11 @@ int main(int argc, char** argv) {
         };
         // Out of the network game (left, lost, refused, or closed by us): its link shut, and
         // singleplayer as it was.
+        // A network battle is over: its end shows over it until BACK TO LOBBY (the host's world
+        // says so; a player's, the host's word, never their copy of the world).
+        const auto battle_over = [&]() {
+            return (mp_host && world.match.over) || (mp_join && net_ended);
+        };
         const auto end_network = [&]() {
             if (mp_host) {
                 host_link.close();
@@ -2745,6 +2751,7 @@ int main(int argc, char** argv) {
             mp_host = false;
             mp_join = false;
             joined = false;
+            net_ended = false;
             watching = -1;
             base_row = kMpBaseTakeOff;
             aim_sent.reset();
@@ -2754,6 +2761,8 @@ int main(int argc, char** argv) {
             if (!was) {
                 return;
             }
+            menu.page = MenuPage::Closed; // the pause menu, if the game went under it
+            menu.capturing = false;
             open_tuning(tuning, tuning_file); // the host's numbers were the game's
             ground.reset(tuning.ground, seed);
             far_ground.reset(tuning.ground, seed);
@@ -2992,7 +3001,11 @@ int main(int argc, char** argv) {
         // lobby); a player's game knocks, on the joining screen.
         if (opts.host && exit_code == 0) {
             load_mp_id();
+            if (opts.pilot_name.empty() && mp_known) {
+                pilot_name = mp_id.name; // as the menus would
+            }
             mp.pilot = pilot_name;
+            mp.address.text = mp_id.address;
             mp.settings = mp_id.host;
             mp.settings.max_players = opts.players;
             mp.settings.port = opts.port;
@@ -3045,6 +3058,8 @@ int main(int argc, char** argv) {
             mp.pilot = !opts.pilot_name.empty() ? opts.pilot_name
                        : mp_known               ? mp_id.name
                                                 : pilot_name;
+            mp.address.text = mp_id.address;
+            mp.password.text = opts.password; // so a wrong one is refused as wrong
             at_front = true;
             in_mp = true;
             mp_joining(mp, opts.join, "");
@@ -4223,7 +4238,7 @@ int main(int argc, char** argv) {
                     if (!in_menu && !tool_mode && !in_hangar && !at_front && pausable()) {
                         open_menu(menu);
                     }
-                } else if (!in_menu && (mp_host || mp_join) && world.match.over &&
+                } else if (!in_menu && (mp_host || mp_join) && battle_over() && !at_front &&
                            e.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
                            e.button.button == SDL_BUTTON_LEFT) {
                     // The game's end: its BACK TO LOBBY button (a row for each player in it).
@@ -4262,7 +4277,7 @@ int main(int argc, char** argv) {
                             closed_by = static_cast<int>(e.key.scancode);
                         }
                         apply_menu(action);
-                    } else if ((mp_host || mp_join) && world.match.over &&
+                    } else if (battle_over() &&
                                (e.key.key == SDLK_RETURN || e.key.key == SDLK_KP_ENTER ||
                                 e.key.key == SDLK_SPACE || e.key.key == SDLK_ESCAPE)) {
                         closed_by = static_cast<int>(e.key.scancode);
@@ -4355,11 +4370,11 @@ int main(int argc, char** argv) {
             // d-pad's Up and Down choose a row and A takes it; Left and Right switch the teammate
             // you watch while you wait to respawn or join. A button used here goes no further (not
             // to the pause menu, nor its flight binding).
-            if ((mp_host || mp_join) && menu.page == MenuPage::Closed) {
+            if ((mp_host || mp_join) && !at_front && menu.page == MenuPage::Closed) {
                 const auto use = [&](PadButton b) {
                     pad_started.buttons &= ~(1u << static_cast<unsigned>(b));
                 };
-                if (world.match.over &&
+                if (battle_over() &&
                     (pad_started.down(PadButton::A) || pad_started.down(PadButton::Start))) {
                     back_to_lobby();
                     use(PadButton::A);
@@ -4579,7 +4594,7 @@ int main(int argc, char** argv) {
                 for (net::JoinNews& n : join_link.service(tuning.rules)) {
                     if (n.kind == net::JoinNews::Kind::Ended) {
                         // The battle is over: its end shows over it, until you go back.
-                        world.match.over = true;
+                        net_ended = true;
                         joined = false;
                     } else if (n.kind == net::JoinNews::Kind::Refused) {
                         const bool password = n.refuse == RefuseReason::Password;
@@ -4640,6 +4655,7 @@ int main(int argc, char** argv) {
                         effects.clear();
                         lock = TargetLock{};
                         joined = true;
+                        net_ended = false;
                         aim_sent.reset(); // your aim rule goes to the host below
                         watching = -1;
                         base_row = kMpBaseTakeOff;
@@ -5463,7 +5479,7 @@ int main(int argc, char** argv) {
                 live.base_row = base_row;
                 const bool board = keys[SDL_SCANCODE_TAB] || pad_now.down(PadButton::Back);
                 const Seat& my_seat = world.seats[you];
-                if (world.match.over) {
+                if (battle_over()) {
                     game::draw_mp_screen(renderer, MpScreen::Summary, live, fit.w, fit.h, false);
                 } else if (board) {
                     game::draw_mp_screen(renderer, MpScreen::Scoreboard, live, fit.w, fit.h, false);

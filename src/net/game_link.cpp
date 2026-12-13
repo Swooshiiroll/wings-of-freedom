@@ -297,11 +297,20 @@ std::vector<JoinNews> JoinLink::service(const Rules& rules) {
                 }
                 lobby_ = std::move(l);
                 lobby_seen_ = true;
-                if (started_ && !lobby_.in_game) {
-                    // The battle is over: what's still on its way from it is dropped.
-                    started_ = false;
+                if (lobby_.in_game) {
+                    break;
+                }
+                // No battle on. One whose setup came in this same batch ended as it came (you
+                // joined as the last of them went down): it's never started here.
+                const auto unstarted = std::erase_if(
+                    out, [](const JoinNews& n) { return n.kind == JoinNews::Kind::Started; });
+                if (started_ || unstarted > 0) {
+                    // What's still on its way from it is dropped.
                     between_ = true;
                     held_.clear();
+                }
+                if (started_) { // the battle you're in is over
+                    started_ = false;
                     JoinNews n;
                     n.kind = JoinNews::Kind::Ended;
                     n.seat = seat_;

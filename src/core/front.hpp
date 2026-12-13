@@ -7,7 +7,8 @@ namespace wof {
 // The screens before the plane screen (design/menus.md, #310): the title, Save Selection
 // (design/saves.md: its own model, core/slot_list.hpp), the Singleplayer Menu inside the save
 // chosen, and the Campaign Menu (its modes). Which row is lit and what pressing it does. No SDL;
-// the front end draws them.
+// the front end draws them. On every screen, a row or button that can't be chosen is greyed out
+// and never lit, and the cursor passes it by (owner, 2026-12-09).
 
 enum class FrontPage : std::uint8_t { Title, Slots, Single, Modes };
 

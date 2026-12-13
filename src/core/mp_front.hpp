@@ -81,7 +81,8 @@ struct MpFront {
     int join_row = 0;
     int join_top = 0; // the first game the list shows
     JoinFocus join_focus = JoinFocus::List;
-    bool join_typed = false; // JOIN takes the address typed, not the game lit
+    bool join_typed = false;   // JOIN takes the address typed, not the game lit
+    bool join_touched = false; // a key or click on Join since it opened: the list takes nothing
     TextField address{FieldKind::Address, ""};
     TextField password{FieldKind::Password, ""};
     std::string joining;      // the address being joined
@@ -123,6 +124,9 @@ struct LobbyView {
 // Host setup's rows that can be chosen; and whether a game in the list can (this version's).
 [[nodiscard]] bool host_row_open(const MpFront& f, int row) noexcept;
 [[nodiscard]] bool join_row_open(const MpFront& f, int i) noexcept;
+// Whether JOIN has something to join: the address typed (when that's what it takes), or the game
+// lit. Greyed, and never lit, when not.
+[[nodiscard]] bool join_can_join(const MpFront& f) noexcept;
 
 // Multiplayer opens (the title's Multiplayer): the name screen the first time, else the menu.
 void mp_open(MpFront& f, bool have_name);

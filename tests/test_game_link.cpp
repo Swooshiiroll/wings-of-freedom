@@ -211,6 +211,58 @@ TEST_CASE("Players meet in the lobby, Ready up, fly the battle, and come back to
     CHECK(p.link.world().tick < 600); // this battle's, not the last one's
 }
 
+TEST_CASE("In the lobby a battle's requests are ignored: there's no battle for them") {
+    Net net;
+    LobbyHost h(2);
+    PlayerGame p;
+    REQUIRE(
+        p.link.join(Address{"127.0.0.1", h.link.port()}, player("WREN", 4), "0.1.1", "", 20000));
+    run(h, p, [&] { return lobby_count(h.link.lobby()) == 2; });
+    REQUIRE(lobby_count(h.link.lobby()) == 2);
+    REQUIRE(h.w.seats.empty()); // the lobby has no seated world
+    p.link.request(Request::TakeOff);
+    p.link.request(aim_request(HeightRule::Strict));
+    p.link.request(Request::Ready);
+    run(h, p, [&] { return h.link.lobby().seats[1].ready; });
+    CHECK(h.link.lobby().seats[1].ready); // the requests after them came through
+    CHECK(h.w.seats.empty());
+}
+
+TEST_CASE("Joining just as a battle ends never starts it: the player waits in the lobby") {
+    Net net;
+    LobbyHost h(2);
+    lobby_ready(h.link.lobby(), 0, true);
+    h.start();
+    PlayerGame p;
+    REQUIRE(
+        p.link.join(Address{"127.0.0.1", h.link.port()}, player("WREN", 4), "0.1.1", "", 20000));
+    // The handshake, up to the host letting them in (and sending the battle's setup)...
+    const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    while (h.link.names()[1].empty() && std::chrono::steady_clock::now() < end) {
+        p.service();
+        h.link.service(h.w, h.rules);
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    REQUIRE_FALSE(h.link.names()[1].empty());
+    // ...and in the same moment the battle ends: the lobby says so right behind the setup.
+    h.link.end();
+    h.link.lobby_frame(0.0f);
+    h.link.flush();
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    run(h, p, [&] { return p.link.has_lobby() && !p.link.lobby().in_game; });
+    for (int i = 0; i < 20; ++i) {
+        h.frame();
+        p.service();
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+    CHECK(p.link.in());
+    CHECK_FALSE(p.link.playing()); // not stuck in a battle that's over
+    REQUIRE(p.link.has_lobby());
+    CHECK_FALSE(p.link.lobby().in_game);
+    // A battle that did start here has ended here too.
+    CHECK(heard(p, JoinNews::Kind::Started) == heard(p, JoinNews::Kind::Ended));
+}
+
 TEST_CASE("A player joining while the battle is on goes straight into it") {
     Net net;
     LobbyHost h(2);

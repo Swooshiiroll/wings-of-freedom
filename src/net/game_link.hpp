@@ -84,7 +84,8 @@ class HostLink {
 struct JoinNews {
     enum class Kind : std::uint8_t {
         Welcomed, // in: `tuning` is the host's, to fly by
-        Started,  // the battle's setup: apply it (add_fits), then start()
+        Started,  // the battle's setup: apply it (add_fits), then start() (never one that a
+                  // lobby in the same batch says is already over)
         Ended,    // the battle is over: the game is back in its lobby (lobby())
         Refused,  // not let in: `text` says why, and `refuse` (with `host_version`) how
         Lost,     // the game is gone: `text` says why

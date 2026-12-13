@@ -231,6 +231,99 @@ TEST_CASE("Join takes a typed address: Tab, or down past the list") {
     CHECK(f.page == MpPage::Menu);
 }
 
+TEST_CASE("JOIN with nothing to join is greyed: the keys and the mouse pass it by") {
+    MpFront f = at_menu();
+    f.menu_row = kMpMenuJoin;
+    key(f, MenuInput::Select);
+    // Nothing found, nothing typed: on the address, and Down goes past JOIN to REFRESH.
+    CHECK(f.join_focus == JoinFocus::Address);
+    CHECK_FALSE(join_can_join(f));
+    key(f, MenuInput::Down);
+    CHECK(f.join_focus == JoinFocus::Refresh);
+    key(f, MenuInput::Left);
+    CHECK(f.join_focus == JoinFocus::Refresh);
+    const MpBox join = mp_join_button(JoinFocus::Join);
+    mp_point(f, mid_x(join), mid_y(join), false, 0, {}, kW, kH);
+    CHECK(f.join_focus == JoinFocus::Refresh);
+    CHECK(mp_point(f, mid_x(join), mid_y(join), true, 1, {}, kW, kH) == MpAction::None);
+    // Something typed: JOIN can be chosen.
+    key(f, MenuInput::Up);
+    mp_type(f, "10.0.0.5");
+    CHECK(join_can_join(f));
+    key(f, MenuInput::Down);
+    CHECK(f.join_focus == JoinFocus::Join);
+    // The game JOIN would join drops off the list: the cursor moves off the greyed JOIN.
+    MpFront g = at_menu();
+    g.menu_row = kMpMenuJoin;
+    key(g, MenuInput::Select);
+    mp_found(g, games());
+    REQUIRE(g.join_focus == JoinFocus::List);
+    g.join_focus = JoinFocus::Join;
+    mp_found(g, {});
+    CHECK(g.join_focus == JoinFocus::Refresh);
+}
+
+TEST_CASE("Join starts on the address; the first game found takes the focus unless you've begun") {
+    MpFront f = at_menu();
+    f.address.text = "192.168.0.50"; // remembered: Enter joins it
+    f.menu_row = kMpMenuJoin;
+    key(f, MenuInput::Select);
+    CHECK(f.join_focus == JoinFocus::Address);
+    CHECK(mp_typing(f));
+    // Only another version's game: nothing to light, still on the address.
+    mp_found(f, {games()[1]});
+    CHECK(f.join_focus == JoinFocus::Address);
+    // One to join, before you've done anything: it's lit.
+    mp_found(f, games());
+    CHECK(f.join_focus == JoinFocus::List);
+    CHECK(f.join_row == 0);
+    // Typing first: the list takes nothing from you.
+    MpFront g = at_menu();
+    g.menu_row = kMpMenuJoin;
+    key(g, MenuInput::Select);
+    mp_type(g, "10.");
+    mp_found(g, games());
+    CHECK(g.join_focus == JoinFocus::Address);
+    // Pointing at a button doesn't take the focus off the line being typed; a click does.
+    const MpBox refresh = mp_join_button(JoinFocus::Refresh);
+    mp_point(g, mid_x(refresh), mid_y(refresh), false, 0, {}, kW, kH);
+    CHECK(g.join_focus == JoinFocus::Address);
+    CHECK(mp_typing(g));
+}
+
+TEST_CASE("The screens' data: the page's state, and the lobby's from your seat") {
+    MpFront f = at_menu();
+    f.joining = "10.0.0.5:47900";
+    f.joining_host = "";
+    MpSample m = front_sample(f, nullptr, 0);
+    CHECK(m.dialog_host == "10.0.0.5:47900"); // a typed address names itself
+    CHECK(m.players.empty());
+    CHECK(m.scores.empty());
+    CHECK(m.lobby_row == -1);
+    LobbySettings s;
+    s.max_players = 3;
+    s.enemy = Nation::UK;
+    Lobby l = open_lobby(s, "KESTREL", PlaneId::P36A);
+    lobby_join(l, 2, "WREN", PlaneId::P26A);
+    lobby_ready(l, 2, true);
+    mp_to_lobby(f);
+    m = front_sample(f, &l, 2); // WREN's view
+    REQUIRE(m.players.size() == 2);
+    CHECK(m.you == 1);
+    CHECK(m.players[static_cast<std::size_t>(m.you)].name == "WREN");
+    CHECK(m.you_ready);
+    CHECK(m.settings.enemy == Nation::UK);
+    CHECK(m.lobby_says == "You're Ready. Press again if you're not.");
+    m = front_sample(f, &l, 0); // the host's
+    CHECK(m.you == 0);
+    CHECK_FALSE(m.you_ready);
+    // Off the lobby page, Host setup's own settings show.
+    f.page = MpPage::Host;
+    m = front_sample(f, &l, 0);
+    CHECK(m.settings.enemy == f.settings.enemy);
+    CHECK(m.players.empty());
+}
+
 TEST_CASE("A long list scrolls to keep the lit game in sight") {
     MpFront f = at_menu();
     f.menu_row = kMpMenuJoin;

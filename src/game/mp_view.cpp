@@ -109,7 +109,9 @@ void name_screen(SDL_Renderer* r, const MpSample& m, int w, int h, bool caret) {
     centred(r, 0.0f, fw(w), 84.0f, "YOUR PILOT NAME", kText);
     field_box(r, rect(mp_name_field(w)), m.name, true, caret);
     centred(r, 0.0f, fw(w), 124.0f, m.name_note, kDim);
-    button(r, rect(mp_name_button(w, 0)), "OK", m.name_button == 0, field_ok(m.name));
+    // OK is greyed, and never lit, until the name is one that can be used.
+    button(r, rect(mp_name_button(w, 0)), "OK", m.name_button == 0 && field_ok(m.name),
+           field_ok(m.name));
     button(r, rect(mp_name_button(w, 1)), "BACK", m.name_button == 1, true);
     hint(r, w, h, "TYPE A NAME   ENTER: OK   ESC: BACK");
 }
@@ -230,9 +232,9 @@ void join_screen(SDL_Renderer* r, const MpSample& m, int w, int h, bool caret) {
     // JOIN is lit with what it joins: the game lit, or the address being typed.
     const bool can_join = m.join_typed ? field_ok(m.address) : join_row_open(f, m.join_row);
     button(r, rect(mp_join_button(JoinFocus::Join)), "JOIN",
-           focus == JoinFocus::Join ||
-               (can_join && (focus == JoinFocus::List || focus == JoinFocus::Address)),
-           can_join);
+           can_join && (focus == JoinFocus::Join || focus == JoinFocus::List ||
+                        focus == JoinFocus::Address),
+           can_join); // greyed, never lit, with nothing to join
     button(r, rect(mp_join_button(JoinFocus::Refresh)), "REFRESH", focus == JoinFocus::Refresh,
            true);
     button(r, rect(mp_join_button(JoinFocus::Back)), "BACK", focus == JoinFocus::Back, true);

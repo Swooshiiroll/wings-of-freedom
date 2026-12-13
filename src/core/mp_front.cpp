@@ -175,7 +175,8 @@ void join_move(MpFront& f, MenuInput in) {
                 f.join_row = first_open_game(f, 0, 1);
             }
         } else if (in == MenuInput::Down) {
-            f.join_focus = JoinFocus::Join;
+            // JOIN greyed (nothing typed) is passed by, to REFRESH.
+            f.join_focus = join_can_join(f) ? JoinFocus::Join : JoinFocus::Refresh;
         }
         break;
     case JoinFocus::Join:
@@ -184,8 +185,10 @@ void join_move(MpFront& f, MenuInput in) {
         const int b = static_cast<int>(f.join_focus) - static_cast<int>(JoinFocus::Join);
         if (in == MenuInput::Up) {
             f.join_focus = JoinFocus::Address;
+            f.join_typed = true;
         } else if (in == MenuInput::Left || in == MenuInput::Right) {
-            const int to = std::clamp(b + (in == MenuInput::Left ? -1 : 1), 0, 2);
+            const int lowest = join_can_join(f) ? 0 : 1; // past a greyed JOIN
+            const int to = std::clamp(b + (in == MenuInput::Left ? -1 : 1), lowest, 2);
             f.join_focus = static_cast<JoinFocus>(static_cast<int>(JoinFocus::Join) + to);
         }
         break;
@@ -302,6 +305,10 @@ bool join_row_open(const MpFront& f, int i) noexcept {
            f.lan[static_cast<std::size_t>(i)].version == f.version;
 }
 
+bool join_can_join(const MpFront& f) noexcept {
+    return f.join_typed ? field_ok(f.address) : join_row_open(f, f.join_row);
+}
+
 void mp_open(MpFront& f, bool have_name) {
     f.first_name = !have_name;
     f.name.text = f.pilot;
@@ -319,8 +326,11 @@ void mp_to_join(MpFront& f) noexcept {
     f.lan.clear();
     f.join_row = 0;
     f.join_top = 0;
-    f.join_focus = JoinFocus::List;
-    f.join_typed = false;
+    // On the address while the list is empty (Enter joins the one remembered); the first game
+    // found takes the focus, unless you've done something here first.
+    f.join_focus = JoinFocus::Address;
+    f.join_typed = true;
+    f.join_touched = false;
 }
 
 void mp_to_lobby(MpFront& f) noexcept {
@@ -356,10 +366,15 @@ void mp_found(MpFront& f, std::vector<LanGame> games) {
     if (f.join_row < 0) {
         f.join_row = std::max(0, first_open_game(f, 0, 1));
     }
-    // Nothing left to light in the list: the address.
-    if (f.join_focus == JoinFocus::List && first_open_game(f, 0, 1) < 0 && !f.lan.empty()) {
-        f.join_focus = JoinFocus::Address;
+    const bool any = first_open_game(f, 0, 1) >= 0;
+    if (!f.join_touched && any && f.join_focus == JoinFocus::Address) {
+        f.join_focus = JoinFocus::List; // the first game found, lit
+        f.join_typed = false;
+    } else if (f.join_focus == JoinFocus::List && !any) {
+        f.join_focus = JoinFocus::Address; // nothing left to light in the list
         f.join_typed = true;
+    } else if (f.join_focus == JoinFocus::Join && !join_can_join(f)) {
+        f.join_focus = JoinFocus::Refresh; // what JOIN would join has gone: it's greyed
     }
     show_lit(f);
 }
@@ -423,6 +438,7 @@ MpAction mp_input(MpFront& f, MenuInput in, const LobbyView& lobby) {
         }
         return MpAction::None;
     case MpPage::Join:
+        f.join_touched = true;
         if (in == MenuInput::Select) {
             return join_select(f);
         }
@@ -475,6 +491,7 @@ void mp_tab(MpFront& f) noexcept {
     if (f.page != MpPage::Join) {
         return;
     }
+    f.join_touched = true;
     if (f.join_focus == JoinFocus::Address) {
         if (first_open_game(f, 0, 1) >= 0) {
             f.join_focus = JoinFocus::List;
@@ -501,6 +518,7 @@ MpAction mp_type(MpFront& f, std::string_view text) {
     case MpPage::Join:
         if (f.join_focus == JoinFocus::Address && field_type(f.address, text)) {
             f.join_typed = true;
+            f.join_touched = true;
         }
         break;
     case MpPage::Host:
@@ -542,6 +560,7 @@ MpAction mp_backspace(MpFront& f) {
         if (f.join_focus == JoinFocus::Address) {
             field_backspace(f.address);
             f.join_typed = true;
+            f.join_touched = true;
         }
         break;
     case MpPage::Host:
@@ -801,6 +820,7 @@ MpAction mp_point(MpFront& f, float x, float y, bool click, int clicks, const Lo
             if (click && mp_join_game(view_w, i).contains(x, y) && join_row_open(f, game)) {
                 // A click lights a game, a double click joins it (as the save list, owner,
                 // 2026-12-11).
+                f.join_touched = true;
                 f.join_row = game;
                 f.join_focus = JoinFocus::List;
                 f.join_typed = false;
@@ -808,19 +828,25 @@ MpAction mp_point(MpFront& f, float x, float y, bool click, int clicks, const Lo
             }
         }
         if (click && mp_join_address().contains(x, y)) {
+            f.join_touched = true;
             f.join_focus = JoinFocus::Address;
             f.join_typed = true;
             return MpAction::None;
         }
         for (const JoinFocus b : {JoinFocus::Join, JoinFocus::Refresh, JoinFocus::Back}) {
-            if (mp_join_button(b).contains(x, y)) {
-                if (f.join_focus == JoinFocus::List || f.join_focus == JoinFocus::Address) {
-                    f.join_typed = f.join_focus == JoinFocus::Address;
-                }
+            if (!mp_join_button(b).contains(x, y) || (b == JoinFocus::Join && !join_can_join(f))) {
+                continue; // a greyed JOIN doesn't light
+            }
+            // Pointing lights a button only once the keys are among them: it never takes the
+            // focus off the list or the line being typed; a click does.
+            const bool on_buttons =
+                f.join_focus != JoinFocus::List && f.join_focus != JoinFocus::Address;
+            if (on_buttons || click) {
+                f.join_touched = true;
                 f.join_focus = b;
-                if (click) {
-                    return join_select(f);
-                }
+            }
+            if (click) {
+                return join_select(f);
             }
         }
         return MpAction::None;
