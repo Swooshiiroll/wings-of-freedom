@@ -19,7 +19,8 @@ namespace wof {
 
 // The messages' version: a change to any message bumps it, and a host refuses a player whose
 // protocol differs, as it does another game version.
-inline constexpr std::uint32_t kNetProtocol = 2;        // 2: the lobby (#338)
+// 2: the lobby; 3: the secure connection (#338).
+inline constexpr std::uint32_t kNetProtocol = 3;
 inline constexpr std::uint16_t kDefaultPort = 47815;    // (proposed, design/multiplayer.md)
 inline constexpr std::uint32_t kLanMagic = 0x4C464F57u; // "WOFL": a LAN query or reply
 inline constexpr std::size_t kKeyBytes = 32;            // a public key
@@ -32,6 +33,9 @@ using PublicKey = std::array<std::uint8_t, kKeyBytes>;
 using Signature = std::array<std::uint8_t, kSignatureBytes>;
 using Nonce = std::array<std::uint8_t, kNonceBytes>;
 using Hash = std::array<std::uint8_t, kHashBytes>;
+// A one-time public key for a join's key exchange (X25519, design/multiplayer.md, The secure
+// connection).
+using Exchange = std::array<std::uint8_t, 32>;
 
 // Little-endian bytes, floats as their bits.
 class ByteWriter {
@@ -115,15 +119,20 @@ struct Hello {
     std::string version; // the game's (WOF_BUILD)
     std::string name;
     PublicKey key{};
+    Exchange exchange{}; // the player's one-time key for this join
     friend bool operator==(const Hello&, const Hello&) = default;
 };
 struct Challenge {
     Nonce nonce{};
-    bool password = false; // the game has one: answer with its hash
+    bool password = false;      // the game has one: answer with its hash
+    PublicKey host_key{};       // the host's own key
+    Exchange exchange{};        // the host's one-time key for this join
+    Signature host_signature{}; // the host's, over the join's record (signed_by_host)
     friend bool operator==(const Challenge&, const Challenge&) = default;
 };
+// Sent sealed, under the keys the join agreed.
 struct Proof {
-    Signature signature{}; // over the nonce and the player's key
+    Signature signature{}; // the player's, over the join's record (signed_by_player)
     Hash password{};       // the password hashed with the nonce (zeros: none)
     friend bool operator==(const Proof&, const Proof&) = default;
 };
@@ -229,9 +238,24 @@ enum class Request : std::uint8_t {
 // traffic aimed at someone else.
 inline constexpr std::size_t kLanQueryBytes = 128;
 
-// What a player signs to prove their key: a fixed tag (so a host's nonce can never make a signature
-// that means anything else), the host's nonce, then their key.
-[[nodiscard]] std::vector<std::uint8_t> proof_message(const Nonce& nonce, const PublicKey& key);
+// A join's record (design/multiplayer.md, The secure connection), the bytes both ends hash: a
+// fixed tag and the protocol, then the host's nonce, the player's key and one-time key, and the
+// host's key and one-time key. Both sign its hash, and the session's keys come from it, so a join
+// relayed by a third party with its own one-time key can't agree.
+[[nodiscard]] std::vector<std::uint8_t> join_record(const Nonce& nonce, const PublicKey& player,
+                                                    const Exchange& player_exchange,
+                                                    const PublicKey& host,
+                                                    const Exchange& host_exchange);
+// What each end signs: its own fixed tag, then the record's hash. Neither signature can be taken
+// for the other's, nor for anything else.
+[[nodiscard]] std::vector<std::uint8_t> signed_by_player(const Hash& record);
+[[nodiscard]] std::vector<std::uint8_t> signed_by_host(const Hash& record);
+
+// A sealed packet: its counter (8 bytes, little-endian), the encrypted message, then its 16-byte
+// tamper check. Its nonce (24 bytes) is the counter and the channel, so none repeats under a key.
+inline constexpr std::size_t kSealBytes = 8 + 16;
+[[nodiscard]] std::array<std::uint8_t, 24> seal_nonce(std::uint64_t counter,
+                                                      std::uint8_t channel) noexcept;
 
 // Bytes as lower-case hex, and back (false for anything but hex of the right length).
 [[nodiscard]] std::string to_hex(std::span<const std::uint8_t> b);

@@ -50,9 +50,12 @@ struct HostOptions {
     std::string version;               // this game's: a player with another is refused
     std::string password;              // empty: none
     std::string name;                  // the host's pilot name, for the LAN list
-    std::uint8_t mode = 0;             // its MpMode (core/mp_screens.hpp), for the LAN list
-    std::uint32_t timeout_ms = 20000;  // a player silent this long drops out (net.timeout_s)
-    std::string tuning;                // sent to each player at Welcome
+    // The host's own key (its multiplayer key), which signs each join; none: a new one for the
+    // game.
+    KeyPair keys;
+    std::uint8_t mode = 0;            // its MpMode (core/mp_screens.hpp), for the LAN list
+    std::uint32_t timeout_ms = 20000; // a player silent this long drops out (net.timeout_s)
+    std::string tuning;               // sent to each player at Welcome
     // Who may come in, once their key checks out: nothing to let them in, or why not (a ban, the
     // whitelist, a taken name: the game's rules). Optional.
     std::function<std::optional<RefuseReason>(const PeerInfo&)> admit;
@@ -119,6 +122,7 @@ enum class LostReason : std::uint8_t {
     Removed,  // the host sent you away (kick, ban)
     Closed,   // the host closed the game
     NoAnswer, // nothing answered at that address: no game there (or a firewall in the way)
+    Unproved, // the host's challenge didn't check out: someone in between changed it
 };
 
 struct ClientEvent {

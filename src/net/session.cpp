@@ -121,10 +121,21 @@ struct Joiner {
     enet_uint32 since_ms = 0; // when it connected
     Hello hello;
     Nonce nonce{};
+    Hash record{}; // the join's record (net/crypto.hpp): what the player must sign
+    Sealer seal;   // from the Challenge on, every packet both ways
     PeerInfo info;
     bool leaving = false; // said Bye
     bool removed = false; // the host sent it away
 };
+
+// To a joiner, sealed under its join's keys (nothing before it has them).
+void send_sealed(ENetPeer* peer, Channel channel, std::span<const std::uint8_t> data,
+                 bool reliable) {
+    auto* j = peer != nullptr ? static_cast<Joiner*>(peer->data) : nullptr;
+    if (j != nullptr && j->seal.ready()) {
+        send_to(peer, channel, j->seal.seal(static_cast<std::uint8_t>(channel), data), reliable);
+    }
+}
 
 } // namespace
 
@@ -154,9 +165,15 @@ struct Host::Impl {
         });
     }
 
+    // Sealed once the join has its keys (a refusal at the Hello, another version say, can't be).
     void refuse(ENetPeer* peer, Joiner& j, RefuseReason why) {
         j.stage = Joiner::Stage::Refused;
-        send_to(peer, Channel::Session, encode(Refuse{why, options.version}), true);
+        const std::vector<std::uint8_t> said = encode(Refuse{why, options.version});
+        if (j.seal.ready()) {
+            send_sealed(peer, Channel::Session, said, true);
+        } else {
+            send_to(peer, Channel::Session, said, true);
+        }
         enet_peer_disconnect_later(peer, 0);
     }
 
@@ -195,9 +212,9 @@ struct Host::Impl {
     }
 
     void on_hello(ENetPeer* peer, Joiner& j, std::span<const std::uint8_t> msg);
-    void on_proof(ENetPeer* peer, Joiner& j, std::span<const std::uint8_t> msg,
+    void on_proof(ENetPeer* peer, Joiner& j, std::span<const std::uint8_t> sealed,
                   std::vector<HostEvent>& out);
-    void on_receive(ENetPeer* peer, enet_uint8 channel, std::span<const std::uint8_t> msg,
+    void on_receive(ENetPeer* peer, enet_uint8 channel, std::span<const std::uint8_t> sealed,
                     std::vector<HostEvent>& out);
 };
 
@@ -256,22 +273,42 @@ void Host::Impl::on_hello(ENetPeer* peer, Joiner& j, std::span<const std::uint8_
                })) {
         refuse(peer, j, RefuseReason::Full);
     } else {
+        // The Challenge, signed by the host's own key, and the join's keys (design/multiplayer.md,
+        // The secure connection). A one-time key that makes no secret isn't a real game's.
         j.hello = hello;
         j.nonce = random_bytes();
+        OneTime mine = one_time();
+        std::optional<HostSide> side =
+            host_side(options.keys, hello, j.nonce, !options.password.empty(), mine);
+        net::forget(mine); // (not Impl::forget, which drops a joiner)
+        if (!side) {
+            enet_peer_disconnect(peer, 0);
+            return;
+        }
+        j.record = side->record;
+        j.seal.start(side->keys, true);
+        net::forget(side->keys);
         j.stage = Joiner::Stage::Proof;
-        send_to(peer, Channel::Session, encode(Challenge{j.nonce, !options.password.empty()}),
-                true);
+        send_to(peer, Channel::Session, encode(side->challenge), true);
     }
 }
 
-void Host::Impl::on_proof(ENetPeer* peer, Joiner& j, std::span<const std::uint8_t> msg,
+void Host::Impl::on_proof(ENetPeer* peer, Joiner& j, std::span<const std::uint8_t> sealed,
                           std::vector<HostEvent>& out) {
+    // Sealed under the join's keys: one that won't open wasn't sealed by the one who said Hello
+    // (a relay passing it on can't).
+    std::vector<std::uint8_t> msg;
+    if (!j.seal.open(static_cast<std::uint8_t>(Channel::Session), sealed, msg)) {
+        refuse(peer, j, RefuseReason::BadProof);
+        return;
+    }
     Proof proof;
     if (!decode(msg, proof)) {
         enet_peer_disconnect(peer, 0);
         return;
     }
-    if (!verify(j.hello.key, proof.signature, proof_message(j.nonce, j.hello.key))) {
+    // Signed over this join's record: one a relay put its own one-time key into isn't.
+    if (!proof_checks(j.hello.key, proof, j.record)) {
         refuse(peer, j, RefuseReason::BadProof);
         return;
     }
@@ -314,7 +351,7 @@ void Host::Impl::on_proof(ENetPeer* peer, Joiner& j, std::span<const std::uint8_
     welcome.max_players = static_cast<std::uint8_t>(options.max_players);
     welcome.tuning = options.tuning;
     welcome.save = options.save_for ? options.save_for(info) : std::string();
-    send_to(peer, Channel::Session, encode(welcome), true);
+    send_sealed(peer, Channel::Session, encode(welcome), true);
     HostEvent e;
     e.kind = HostEvent::Kind::Joined;
     e.seat = seat;
@@ -322,20 +359,26 @@ void Host::Impl::on_proof(ENetPeer* peer, Joiner& j, std::span<const std::uint8_
     out.push_back(std::move(e));
 }
 
-void Host::Impl::on_receive(ENetPeer* peer, enet_uint8 channel, std::span<const std::uint8_t> msg,
-                            std::vector<HostEvent>& out) {
+void Host::Impl::on_receive(ENetPeer* peer, enet_uint8 channel,
+                            std::span<const std::uint8_t> sealed, std::vector<HostEvent>& out) {
     auto* j = static_cast<Joiner*>(peer->data);
     if (j == nullptr) {
         return;
     }
     switch (j->stage) {
     case Joiner::Stage::Hello:
-        on_hello(peer, *j, msg);
+        on_hello(peer, *j, sealed); // (not sealed yet: there are no keys)
         return;
     case Joiner::Stage::Proof:
-        on_proof(peer, *j, msg, out);
+        on_proof(peer, *j, sealed, out);
         return;
     case Joiner::Stage::In: {
+        // Sealed: one forged, damaged or replayed is dropped, as a lost one would be.
+        std::vector<std::uint8_t> opened;
+        if (!j->seal.open(channel, sealed, opened)) {
+            return;
+        }
+        const std::span<const std::uint8_t> msg(opened);
         HostEvent e;
         e.seat = j->info.seat;
         e.info = j->info;
@@ -371,6 +414,9 @@ bool Host::open(const HostOptions& options) {
     Impl& m = *impl_;
     m.options = options;
     m.options.max_players = std::clamp(options.max_players, 1, 64);
+    if (m.options.keys.public_key == PublicKey{}) {
+        m.options.keys = key_pair(random_bytes()); // none given: a new one for this game
+    }
     ENetAddress address;
     address.host = ENET_HOST_ANY;
     address.port = options.port;
@@ -483,13 +529,13 @@ std::vector<HostEvent> Host::service() {
 void Host::send(int seat, Channel channel, std::span<const std::uint8_t> data, bool reliable) {
     const Impl& m = *impl_;
     if (seat > 0 && static_cast<std::size_t>(seat) < m.seats.size()) {
-        send_to(m.seats[static_cast<std::size_t>(seat)], channel, data, reliable);
+        send_sealed(m.seats[static_cast<std::size_t>(seat)], channel, data, reliable);
     }
 }
 
 void Host::broadcast(Channel channel, std::span<const std::uint8_t> data, bool reliable) {
-    for (ENetPeer* peer : impl_->seats) {
-        send_to(peer, channel, data, reliable);
+    for (ENetPeer* peer : impl_->seats) { // sealed for each under its own keys
+        send_sealed(peer, channel, data, reliable);
     }
 }
 
@@ -533,6 +579,8 @@ struct Client::Impl {
     std::string version;
     std::string password;
     std::uint32_t timeout_ms = 20000;
+    OneTime mine; // this join's one-time key, until the Challenge
+    Sealer seal;  // from the Proof on, every packet both ways
 
     void end() {
         if (host != nullptr) {
@@ -574,6 +622,8 @@ bool Client::join(const Address& to, const Player& me, std::string version, std:
     m.version = std::move(version);
     m.password = std::move(password);
     m.timeout_ms = timeout_ms;
+    m.mine = one_time();
+    m.seal.reset(); // nothing is sealed until the Challenge brings the join's keys
     m.stage = Impl::Stage::Connecting;
     return true;
 }
@@ -583,7 +633,8 @@ void Client::leave() {
     if (m.peer != nullptr && m.stage != Impl::Stage::Done) {
         // A Bye first, then the disconnect: if that one datagram is lost, the Bye still says it.
         if (m.stage == Impl::Stage::In) {
-            send_to(m.peer, Channel::Session, encode_bye(), false);
+            send_to(m.peer, Channel::Session,
+                    m.seal.seal(static_cast<std::uint8_t>(Channel::Session), encode_bye()), false);
             enet_host_flush(m.host);
         }
         enet_peer_disconnect(m.peer, kLeaving);
@@ -604,12 +655,23 @@ std::vector<ClientEvent> Client::service() {
             hello.version = m.version;
             hello.name = m.me.name;
             hello.key = m.me.keys.public_key;
+            hello.exchange = m.mine.public_key;
             send_to(e.peer, Channel::Session, encode(hello), true);
             m.stage = Impl::Stage::Challenge;
             break;
         }
         case ENET_EVENT_TYPE_RECEIVE: {
-            const std::span<const std::uint8_t> msg(e.packet->data, e.packet->dataLength);
+            const std::span<const std::uint8_t> raw(e.packet->data, e.packet->dataLength);
+            // From the Proof on, everything is sealed: one that doesn't open (forged, damaged,
+            // replayed) is dropped. Before it, only the Challenge or a refusal at the Hello.
+            std::vector<std::uint8_t> opened;
+            const bool sealed = m.stage == Impl::Stage::Welcome || m.stage == Impl::Stage::In;
+            if (sealed && !m.seal.open(e.channelID, raw, opened)) {
+                enet_packet_destroy(e.packet);
+                break;
+            }
+            const std::span<const std::uint8_t> msg =
+                sealed ? std::span<const std::uint8_t>(opened) : raw;
             Refuse refuse;
             if ((m.stage == Impl::Stage::Challenge || m.stage == Impl::Stage::Welcome) &&
                 decode(msg, refuse)) {
@@ -621,14 +683,28 @@ std::vector<ClientEvent> Client::service() {
             } else if (m.stage == Impl::Stage::Challenge) {
                 Challenge challenge;
                 if (decode(msg, challenge)) {
-                    Proof proof;
-                    const std::vector<std::uint8_t> signed_part =
-                        proof_message(challenge.nonce, m.me.keys.public_key);
-                    proof.signature = sign(m.me.keys, signed_part);
-                    proof.password =
-                        challenge.password ? password_hash(m.password, challenge.nonce) : Hash{};
-                    send_to(e.peer, Channel::Session, encode(proof), true);
-                    m.stage = Impl::Stage::Welcome;
+                    // The host's signature over this join's record, and the join's keys
+                    // (design/multiplayer.md, The secure connection).
+                    std::optional<PlayerSide> side =
+                        player_side(m.me.keys, m.mine, challenge, m.password);
+                    forget(m.mine);
+                    if (!side) {
+                        // Not the record the host signed: someone in between changed it.
+                        ClientEvent lost;
+                        lost.kind = ClientEvent::Kind::Lost;
+                        lost.lost = LostReason::Unproved;
+                        out.push_back(std::move(lost));
+                        m.stage = Impl::Stage::Done;
+                        enet_peer_disconnect(e.peer, kLeaving);
+                    } else {
+                        m.seal.start(side->keys, false);
+                        forget(side->keys);
+                        send_to(e.peer, Channel::Session,
+                                m.seal.seal(static_cast<std::uint8_t>(Channel::Session),
+                                            encode(side->proof)),
+                                true);
+                        m.stage = Impl::Stage::Welcome;
+                    }
                 }
             } else if (m.stage == Impl::Stage::Welcome) {
                 Welcome welcome;
@@ -671,9 +747,9 @@ std::vector<ClientEvent> Client::service() {
 }
 
 void Client::send(Channel channel, std::span<const std::uint8_t> data, bool reliable) {
-    const Impl& m = *impl_;
+    Impl& m = *impl_;
     if (m.stage == Impl::Stage::In) {
-        send_to(m.peer, channel, data, reliable);
+        send_to(m.peer, channel, m.seal.seal(static_cast<std::uint8_t>(channel), data), reliable);
     }
 }
 

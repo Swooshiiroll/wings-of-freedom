@@ -9,5 +9,9 @@ Rules for this directory, on top of the root CLAUDE.md (design/multiplayer.md, T
   there are still no platform `#ifdef`s in `src/`.
 - **Everything runs on the main thread:** `service()` is called once a frame and never waits.
 - **Keys:** a player's secret seed never leaves their game. A host sees only the public key and a
-  signature over its own nonce (`crypto.*`, Monocypher). Passwords cross only as a hash with the
-  host's nonce.
+  signature over the join's record (`crypto.*`, Monocypher). Passwords cross only as a hash with
+  the host's nonce, and sealed.
+- **Every packet after the handshake is sealed** (`Sealer`, design/multiplayer.md, The secure
+  connection): never send or read one raw past the Challenge. Only the Hello, the Challenge, a
+  refusal at the Hello and the LAN list go open. One-time keys and session keys are wiped
+  (`forget`) once used.

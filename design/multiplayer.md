@@ -199,9 +199,10 @@ planes each squadron has, and the teams.
     Join (owner, 2026-12-13).
   - It's a key pair (#338): a host only ever gets the public half, and you prove you hold the
     secret half by signing its own fresh nonce when you join. What a host keeps (your public key,
-    a used signature) can't make you join anywhere else later. One limit: a host that's set out to
-    cheat could pass another host's challenge on to you while you join it, and so join that other
-    host as you, live. Only join hosts you know.
+    a used signature) can't make you join anywhere else later.
+  - **The connection is locked to that proof** (owner, 2026-12-13: against a host passing another
+    host's challenge on to you, to join that host as you). Below, The network: the secure
+    connection.
 - **Telling players apart:** a host knows you by your **name, your IP address and your key**
   (owner). The IP identifies you, and it's what the host's IP list works by (The host's powers).
 - **Multiplayer saves live on the host** (the server program, or a player's PC when they host).
@@ -426,6 +427,32 @@ In Squadrons, the team totals sit at the top.
   - The LAN list is a UDP broadcast on the game's port. Hosts answer with their name, mode,
     players and version, and whether the game has a password: PASSWORD or OPEN in the list
     (owner).
+- **The secure connection** (owner, 2026-12-13, #338). Joining proves who you are and agrees a
+  secret only the two ends know; everything after it is locked to that secret.
+  - **The keys:** a player's key, and the host's own (its multiplayer key from `multiplayer.txt`).
+    Each join also makes a fresh one-time key pair on each side (X25519).
+  - **The handshake:**
+    - The player's Hello carries their one-time public key.
+    - The host's Challenge carries its nonce, its one-time public key, its own public key, and its
+      signature over the join's record.
+    - The record is a hash of the nonce, both one-time public keys and both players' keys.
+    - The player checks the host's signature, signs the same record, and sends that as the Proof,
+      already sealed.
+    - Both sides work out the shared secret from the one-time keys (X25519), and from it and the
+      record a key for each direction (BLAKE2b).
+  - **Every packet after that** is sealed (XChaCha20-Poly1305, Monocypher): encrypted, with a tamper
+    check. It carries a counter that must grow on its channel, so a packet that's forged, damaged
+    or replayed is dropped. About 24 bytes a packet.
+  - **Against a relay:**
+    - A host passing another host's challenge on to you can only pass the packets on unread. It
+      can't send a word as you.
+    - Putting its own one-time key in makes the record you sign differ from the real host's, and
+      the real host refuses the join.
+  - **It also means:**
+    - nobody listening on the network sees the password's hash, to guess it offline;
+    - nobody can slip in packets as another player.
+  - **The LAN list and a version refusal** stay open: there's nothing secret in them.
+  - **It doesn't solve** a lost key by name and IP behind a shared router (The host's powers).
 - **Where the code lives (proposed):**
   - The message format is pure encoding and decoding, unit-tested: `src/core/net_msg.*`, no I/O.
   - Sockets, the session, the lobby and prediction: a new `src/net`.

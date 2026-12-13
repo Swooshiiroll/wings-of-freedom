@@ -21,6 +21,7 @@ add_executable(wof_tests
   test_net_msg.cpp
   test_net_play.cpp
   test_net_session.cpp
+  test_secure.cpp
   test_net_sync.cpp
   test_blast_fx.cpp
   test_bomb_model.cpp

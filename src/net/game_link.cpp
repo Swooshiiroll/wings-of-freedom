@@ -272,6 +272,7 @@ std::vector<JoinNews> JoinLink::service(const Rules& rules) {
             n.text = e.lost == LostReason::Closed     ? "THE HOST CLOSED THE GAME"
                      : e.lost == LostReason::Removed  ? "THE HOST SENT YOU AWAY"
                      : e.lost == LostReason::NoAnswer ? "NO GAME FOUND AT " + to_
+                     : e.lost == LostReason::Unproved ? std::string("THE HOST DIDN'T PROVE ITS KEY")
                                                       : "LOST CONTACT WITH THE HOST";
             out.push_back(std::move(n));
             started_ = false;

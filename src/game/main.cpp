@@ -2778,6 +2778,11 @@ int main(int argc, char** argv) {
         const auto timeout_ms = [&]() {
             return static_cast<std::uint32_t>(tuning.net.timeout_s * 1000.0f);
         };
+        // The host's own key, which signs each join (design/multiplayer.md, The secure
+        // connection): your multiplayer key, or without multiplayer.txt a new one for the game.
+        const auto host_keys = [&]() {
+            return net::key_pair(mp_known ? mp_id.seed : net::random_bytes());
+        };
         // Host setup's OPEN LOBBY (or --host --lobby): the game opens, the host in seat 0.
         const auto host_lobby = [&]() {
             if (!start_net()) {
@@ -2795,6 +2800,7 @@ int main(int argc, char** argv) {
             o.mode = static_cast<std::uint8_t>(mp.settings.mode);
             o.timeout_ms = timeout_ms();
             o.tuning = to_tuning(tuning);
+            o.keys = host_keys();
             if (!host_link.open(o, open_lobby(mp.settings, mp.pilot, plane))) {
                 SDL_Log("multiplayer: can't host on port %d", mp.settings.port);
                 mp_notice(mp, "CAN'T HOST",
@@ -3040,6 +3046,7 @@ int main(int argc, char** argv) {
                 o.name = pilot_name;
                 o.timeout_ms = timeout_ms();
                 o.tuning = to_tuning(tuning);
+                o.keys = host_keys();
                 if (host_link.open(o, g)) {
                     SDL_Log("multiplayer: hosting as %s on port %u, %d seats", pilot_name.c_str(),
                             static_cast<unsigned>(host_link.port()), opts.players);

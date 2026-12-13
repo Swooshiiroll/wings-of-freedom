@@ -91,6 +91,7 @@ TEST_CASE("Every message round-trips, and a cut or padded one is refused") {
     Hello hello{kNetProtocol, "0.1.1", "Kestrel", {}};
     hello.key[0] = 7;
     hello.key[31] = 9;
+    hello.exchange[3] = 11; // the one-time key (the secure connection)
     Hello h2;
     REQUIRE(decode(encode(hello), h2));
     CHECK(h2 == hello);
@@ -98,6 +99,9 @@ TEST_CASE("Every message round-trips, and a cut or padded one is refused") {
 
     Challenge challenge{{}, true};
     challenge.nonce[5] = 42;
+    challenge.host_key[1] = 3;
+    challenge.exchange[30] = 4;
+    challenge.host_signature[62] = 5;
     Challenge c2;
     REQUIRE(decode(encode(challenge), c2));
     CHECK(c2 == challenge);

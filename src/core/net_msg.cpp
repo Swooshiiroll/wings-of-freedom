@@ -201,6 +201,7 @@ std::vector<std::uint8_t> encode(const Hello& m) {
     w.str(m.version);
     w.str(m.name);
     w.bytes(m.key);
+    w.bytes(m.exchange);
     return w.take();
 }
 
@@ -214,6 +215,7 @@ bool decode(std::span<const std::uint8_t> msg, Hello& out) {
     m.version = r.str(kVersionMax);
     m.name = r.str(kSlotNameMax);
     r.bytes(m.key);
+    r.bytes(m.exchange);
     if (!r.done()) {
         return false;
     }
@@ -240,6 +242,9 @@ std::vector<std::uint8_t> encode(const Challenge& m) {
     ByteWriter w = start_msg(MsgKind::Challenge);
     w.bytes(m.nonce);
     w.u8(m.password ? 1 : 0);
+    w.bytes(m.host_key);
+    w.bytes(m.exchange);
+    w.bytes(m.host_signature);
     return w.take();
 }
 
@@ -251,6 +256,9 @@ bool decode(std::span<const std::uint8_t> msg, Challenge& out) {
     Challenge m;
     r.bytes(m.nonce);
     const std::uint8_t password = r.u8();
+    r.bytes(m.host_key);
+    r.bytes(m.exchange);
+    r.bytes(m.host_signature);
     if (!r.done() || password > 1) {
         return false;
     }
@@ -498,12 +506,44 @@ bool decode(std::span<const std::uint8_t> msg, LanReply& out) {
     return true;
 }
 
-std::vector<std::uint8_t> proof_message(const Nonce& nonce, const PublicKey& key) {
-    constexpr std::string_view kTag = "WOF join v1";
-    std::vector<std::uint8_t> m(kTag.begin(), kTag.end());
-    m.insert(m.end(), nonce.begin(), nonce.end());
-    m.insert(m.end(), key.begin(), key.end());
+namespace {
+
+std::vector<std::uint8_t> tagged(std::string_view tag, std::span<const std::uint8_t> body) {
+    std::vector<std::uint8_t> m(tag.begin(), tag.end());
+    m.insert(m.end(), body.begin(), body.end());
     return m;
+}
+
+} // namespace
+
+std::vector<std::uint8_t> join_record(const Nonce& nonce, const PublicKey& player,
+                                      const Exchange& player_exchange, const PublicKey& host,
+                                      const Exchange& host_exchange) {
+    ByteWriter w;
+    w.u32(kNetProtocol);
+    w.bytes(nonce);
+    w.bytes(player);
+    w.bytes(player_exchange);
+    w.bytes(host);
+    w.bytes(host_exchange);
+    return tagged("WOF join record v3", w.data());
+}
+
+std::vector<std::uint8_t> signed_by_player(const Hash& record) {
+    return tagged("WOF join v3: the player", record);
+}
+
+std::vector<std::uint8_t> signed_by_host(const Hash& record) {
+    return tagged("WOF join v3: the host", record);
+}
+
+std::array<std::uint8_t, 24> seal_nonce(std::uint64_t counter, std::uint8_t channel) noexcept {
+    std::array<std::uint8_t, 24> n{};
+    for (std::size_t i = 0; i < 8; ++i) {
+        n[i] = static_cast<std::uint8_t>((counter >> (8u * i)) & 0xffu);
+    }
+    n[8] = channel;
+    return n;
 }
 
 std::string to_hex(std::span<const std::uint8_t> b) {
