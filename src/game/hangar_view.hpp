@@ -16,8 +16,9 @@
 
 namespace wof::game {
 
-// Draws the hangar (core/hangar.hpp) and the run summary (design/aircraft_tree.md, Screens), in art
-// pixels, with the debug font.
+// Draws the hangar (core/hangar.hpp) and the fitting screen (design/aircraft_tree.md, Screens), in
+// art pixels, with the debug font. The run's summary is in the end menu's window
+// (game/menu_view.hpp).
 
 // Which way a click at `x` on the nation tab goes: -1 on its left half, else 1.
 [[nodiscard]] int hangar_tab_dir(int view_w, float x) noexcept;

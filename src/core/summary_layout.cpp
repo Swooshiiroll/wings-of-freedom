@@ -48,8 +48,8 @@ std::vector<SummaryRow> summary_rows(const Summary& s, std::size_t fits_across) 
                     ""});
     rows.push_back({"BOMBERS THROUGH TO YOUR BASE: " + std::to_string(s.through), ""});
     rows.push_back({"FLAK GUNS DESTROYED: " + std::to_string(s.guns), ""});
-    // The paint looks unlocked this run (#290), each as the message strip said it, on one row (two,
-    // "ACE ACHIEVED -" over "<LOOK> UNLOCKED", only if it's wider than the view).
+    // The paint looks unlocked this run (#290), each as the message strip said it: on two rows,
+    // "ACE ACHIEVED -" over "<LOOK> UNLOCKED", or one if it's no wider than `fits_across`.
     for (const std::string& u : s.unlocks) {
         rows.push_back({"", ""});
         for (SummaryRow& row : unlock_rows(u, fits_across)) {
@@ -94,6 +94,10 @@ void compact_summary(std::vector<SummaryRow>& rows, float room) {
         }
         rows.erase(blank);
     }
+}
+
+std::vector<SummaryRow> training_rows(std::string_view how) {
+    return {SummaryRow{"FLIGHT OVER: " + std::string(how), ""}};
 }
 
 std::vector<SummaryRow> fit_summary(const Summary& s, std::size_t fits_across, float room) {

@@ -249,7 +249,8 @@ struct EndWindow {
     float w = 0.0f; // and its size
     float h = 0.0f;
     float divider_y = 0.0f; // the line between the stats and the menu (the menu panel's top)
-    float stats_x = 0.0f;   // the stats' columns: a 340 px frame centred, where they always were
+    float stats_x = 0.0f;   // the stats' columns: a frame centred, where they always were,
+    float frame_w = 0.0f;   // this wide (340 px)
 };
 [[nodiscard]] EndWindow end_window(const Menu& m, int view_w, int view_h) noexcept;
 

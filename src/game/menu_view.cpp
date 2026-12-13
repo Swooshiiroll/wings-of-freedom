@@ -533,7 +533,7 @@ void draw_menu(SDL_Renderer* r, const Menu& m, const Settings& s, const WeaponPa
                     centred(r, view_w, line, row.label, c);
                 } else {
                     text(r, win.stats_x + 60.0f, line, row.label, c);
-                    ui::text_right(r, win.stats_x + 340.0f - 60.0f, line, row.value, c);
+                    ui::text_right(r, win.stats_x + win.frame_w - 60.0f, line, row.value, c);
                 }
                 line += kSummaryRowH;
             }

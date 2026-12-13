@@ -4247,7 +4247,7 @@ int main(int argc, char** argv) {
                     const std::string how = plane.outcome == Outcome::LeftArea
                                                 ? std::string("LEFT THE BATTLE AREA")
                                                 : loss_report(plane);
-                    menu.end_rows = {SummaryRow{"FLIGHT OVER: " + how, ""}};
+                    menu.end_rows = training_rows(how);
                 } else {
                     menu.end_rows = fit_summary(summary, summary_chars(fit.w),
                                                 end_menu_top(menu, fit.h) - 2.0f);

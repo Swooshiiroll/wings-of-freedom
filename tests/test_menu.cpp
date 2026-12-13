@@ -473,9 +473,9 @@ TEST_CASE("The end menu sits under the summary, above the dashboard, and the mou
         // The panel, 6 px round the rows, ends inside the play area.
         CHECK(end_menu_top(m, 270) == doctest::Approx(l.y - 6.0f));
         CHECK(l.y + static_cast<float>(rows) * l.row_h + 6.0f <= play_h);
-        // Room above it for the plain summary (ten lines, 108 px) and its 4 px gap (an unlock's
-        // blank lines go to keep it there: core/summary_layout, #348).
-        CHECK(end_menu_top(m, 270) - 4.0f >= 108.0f + 2.0f);
+        // Room above it, in the one window, for the plain summary (ten lines, 108 px): from 2 px
+        // down to the top of the menu part (an unlock's blank lines go to keep it there, #348).
+        CHECK(end_menu_top(m, 270) - 2.0f >= 108.0f);
         // As wide as the plain summary (340 px) with its panel, centred.
         CHECK(l.w + 16.0f == doctest::Approx(340.0f));
         CHECK(l.x == doctest::Approx((480.0f - l.w) * 0.5f));
@@ -565,6 +565,41 @@ TEST_CASE("The end screen is one window: the stats over the menu, which doesn't 
         CHECK(after.row_h == doctest::Approx(l.row_h));
         CHECK(win.y + win.h <= static_cast<float>(view_h) - static_cast<float>(kPanelH));
     }
+}
+
+TEST_CASE("The room the game gives the stats, and what fits in it, at the two windows we know") {
+    // main.cpp fits the stats into `end_menu_top - 2`: the room from 2 px down to the menu part.
+    Menu m;
+    open_end(m, true);
+    CHECK(end_menu_top(m, 270) - 2.0f == 112.0f); // a 1080p window, the smallest view
+    CHECK(end_menu_top(m, 288) - 2.0f == 130.0f); // the owner's window
+
+    const auto window_of = [&m](int unlocks, bool at_base, int view_h) {
+        Summary s;
+        s.outcome = at_base ? Outcome::ReturnedHome : Outcome::ShotDown;
+        s.stood_down = at_base;
+        s.kept = true; // a saved game: the nation's points row
+        s.nation = Nation::UK;
+        s.reason = at_base ? "" : "TAIL CUT LOOSE";
+        const std::vector<std::string> notices = {
+            "TOUR COMPLETE - NO. 87 SQN NIGHT FIGHTER UNLOCKED", "ACE ACHIEVED - P-26A UNLOCKED"};
+        s.unlocks.assign(notices.begin(), notices.begin() + unlocks);
+        m.end_rows = fit_summary(s, summary_chars(480), end_menu_top(m, view_h) - 2.0f);
+        return end_window(m, 480, view_h);
+    };
+    for (const int view_h : {270, 288}) {
+        CAPTURE(view_h);
+        CHECK(window_of(0, false, view_h).y >= 2.0f); // a plain run
+        CHECK(window_of(1, false, view_h).y >= 2.0f); // the owner's screenshot
+        CHECK(window_of(2, true, view_h).y >= 2.0f);  // two unlocks, ending at base
+    }
+    CHECK(window_of(2, false, 288).y >= 2.0f);
+    // The documented limit: two unlocks, not at base, at the smallest view, 6 px over: the window
+    // runs 4 px off the top of the screen, which its 5 px of padding hides, never under the menu.
+    const EndWindow tight = window_of(2, false, 270);
+    CHECK(tight.y == doctest::Approx(-4.0f));
+    CHECK(tight.y + 5.0f >= 0.0f);
+    CHECK(tight.divider_y == doctest::Approx(end_menu_top(m, 270)));
 }
 
 TEST_CASE("The end window widens for a long notice, and the menu stays centred in it") {

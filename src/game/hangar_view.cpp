@@ -10,7 +10,6 @@
 
 #include "core/plane_rules.hpp"
 #include "core/planes.hpp"
-#include "core/summary_layout.hpp"
 #include "core/upgrades.hpp"
 #include "game/ui_draw.hpp"
 

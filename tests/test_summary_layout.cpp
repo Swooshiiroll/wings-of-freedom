@@ -80,7 +80,7 @@ TEST_CASE("A notice exactly as wide as the room is one row, a character more is 
     CHECK(split[1].label == "BB");
 }
 
-TEST_CASE("A notice too wide for the view is two rows, split at its dash, as it used to be") {
+TEST_CASE("A notice too wide for the view is two rows, split at its dash") {
     const std::vector<SummaryRow> rows = unlock_rows(kTour, 30);
     REQUIRE(rows.size() == 2);
     CHECK(rows[0].label == "TOUR COMPLETE -");
@@ -214,14 +214,32 @@ TEST_CASE("Two unlocks on a run that didn't end at base are eleven rows at 1080p
 }
 
 TEST_CASE("Training's end is one line") {
-    const std::vector<SummaryRow> rows = {SummaryRow{"FLIGHT OVER: ENGINE DESTROYED", ""}};
+    const std::vector<SummaryRow> rows = training_rows("ENGINE DESTROYED");
+    REQUIRE(rows.size() == 1);
+    CHECK(rows[0].label == "FLIGHT OVER: ENGINE DESTROYED");
+    CHECK(rows[0].value.empty());
     CHECK(summary_height(rows.size()) == 18.0f);
     CHECK(summary_width(rows, 340.0f, 476.0f) == 340.0f); // 29 characters: inside the 340
 }
 
+TEST_CASE("With the notices on one row, a blank can be back that dropping them first had removed") {
+    // The owner's window (130 px), a saved game, shot down with two unlocks. Step 2 (blanks only)
+    // is 13 rows, 138 px: too tall. Step 3 puts both notices on one row: 14 rows with the blanks,
+    // so as few blanks go as the room needs, which leaves one.
+    const std::vector<SummaryRow> rows = fit_summary(screenshot_run({kTour, kAce}), 58, kRoom288);
+    CHECK(rows.size() == 12);
+    CHECK(summary_height(rows.size()) <= kRoom288);
+    CHECK(std::count_if(rows.begin(), rows.end(), [](const SummaryRow& r) { return r.spacer(); }) ==
+          1);
+    CHECK(std::count_if(rows.begin(), rows.end(), [](const SummaryRow& r) {
+              return r.label.find("UNLOCKED") != std::string::npos;
+          }) == 2);
+}
+
 TEST_CASE("Every real look's unlock notice fits on one row across the smallest view") {
     // The guarantee above holds because no notice is wider than a 480 view's 58 characters: a
-    // future look with a longer name would split, and one unlock would run under the menu again.
+    // future look with a longer name would split, and one unlock would then need more room than the
+    // window has above the menu at the smallest view (it would run off the top of the screen).
     int checked = 0;
     for (int i = 0; i < kPlaneTypes; ++i) {
         const auto id = static_cast<PlaneId>(i);

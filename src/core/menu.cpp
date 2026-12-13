@@ -806,6 +806,7 @@ EndWindow end_window(const Menu& m, int view_w, int view_h) noexcept {
     w.h = stats_h + static_cast<float>(rows) * kEndRowH + 2.0f * kEndPad;
     w.divider_y = top;
     w.stats_x = std::floor((static_cast<float>(view_w) - kFrameW) * 0.5f);
+    w.frame_w = kFrameW;
     return w;
 }
 

@@ -54,6 +54,9 @@ inline constexpr float kSummaryGlyph = 8.0f; // a character's width
 // An unlock notice wider than `fits_across` characters takes two rows.
 [[nodiscard]] std::vector<SummaryRow> summary_rows(const Summary& s, std::size_t fits_across);
 
+// Training's end: the one line its window has for stats.
+[[nodiscard]] std::vector<SummaryRow> training_rows(std::string_view how);
+
 // The box's height for so many rows.
 [[nodiscard]] float summary_height(std::size_t rows) noexcept;
 
@@ -72,7 +75,9 @@ void compact_summary(std::vector<SummaryRow>& rows, float room);
 // The rows that fit `room`, as the owner chose (#348): as designed (an unlock notice on two rows,
 // blank rows between blocks) if that fits; else with the blank rows going one at a time; only if it
 // still doesn't fit, each unlock notice on one row (if it's no wider than `fits_across`
-// characters, as in unlock_rows). Whatever still doesn't fit after that is returned as it is.
+// characters, as in unlock_rows), and then only as many blank rows go as that needs (so with the
+// notices on one row a blank can be back that step 2 had removed). Whatever still doesn't fit after
+// that is returned as it is.
 [[nodiscard]] std::vector<SummaryRow> fit_summary(const Summary& s, std::size_t fits_across,
                                                   float room);
 
