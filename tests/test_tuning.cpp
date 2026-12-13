@@ -90,7 +90,7 @@ TEST_CASE("An old tuning file's stand-in keys are reported, and the rest still l
 
 TEST_CASE("The file says its format; files from before real planes are format 1") {
     const std::string text = to_tuning(Tuning{});
-    CHECK(text.find("format = 43\n") != std::string::npos);
+    CHECK(text.find("format = 47\n") != std::string::npos);
     // Armour by zone (#315): an armoured zone's share, the weight's costs, the zone's price.
     CHECK(text.find("upgrade.armour_share = 0.5\n") != std::string::npos);
     CHECK(text.find("upgrade.armour_pilot") == std::string::npos);

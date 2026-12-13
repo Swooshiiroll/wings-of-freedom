@@ -163,7 +163,7 @@ own issue and design rounds after this one (owner, 2026-12-10), using these zone
    aren't the engine's.
 3. **The code** (built 2026-12-12, closing #315), one pull request: the zones in the damage
    model, the fitting screen's zone list, TANKS, weight costs, prices, progress format 4 (the paint
-   looks took 3) and the conversion, tuning keys (`kTuningFormat` 43: `upgrade.armour_pilot`
+   looks took 3) and the conversion, tuning keys (`kTuningFormat` 47: `upgrade.armour_pilot`
    becomes `upgrade.armour_share`, `price.armour` becomes `price.armour_zone`, and
    `price.sealed_tanks` and `upgrade.weight_*` are new). The armour fits' names, notes and weights
    are generated from the ladders' Armour-by-zone tables, as `tools/fit-data/gen.pl` does for the

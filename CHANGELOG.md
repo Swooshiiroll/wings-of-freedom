@@ -15,7 +15,7 @@ them under its version (see CLAUDE.md, "Releasing").
   - The fits come from every ladder's "Armour by zone" section, through `tools/fit-data/gen.pl`.
   - The fitting screen's ARMOUR row opens the zone list. Left, BACK and Esc go up one level.
   - Saves move to progress format 4: an old armour step becomes its kit (and sealed tanks if it sealed them), owned and fitted.
-  - Tuning format 43: `upgrade.armour_share` and `upgrade.weight_*`; `price.armour_zone` and `price.sealed_tanks` replace `price.armour`.
+  - Tuning format 47 (43 to 46 are on other open branches): `upgrade.armour_share` and `upgrade.weight_*`; `price.armour_zone` and `price.sealed_tanks` replace `price.armour`.
   - Screenshots: `--menu armour` and `--menu armour-fits`.
 - **Design: multiplayer** (#336): `design/multiplayer.md`, the spec for Co-op Escalation, Versus
   free-for-all and Squadrons, up to 8 players, with the host's PC running the battle. It covers
