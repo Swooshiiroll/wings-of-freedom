@@ -69,10 +69,6 @@ RadarPicture radar_picture(const World& w, std::size_t me, int locked, float mil
     return picture;
 }
 
-} // namespace wof
-
-namespace wof {
-
 std::vector<int> arrow_sides(const World& w, std::size_t you) {
     std::vector<int> side(w.bodies.size(), kEnemyArrows);
     for (const Pilot& p : w.pilots) {

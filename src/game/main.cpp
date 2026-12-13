@@ -56,6 +56,7 @@
 //                     all flying your plane in formation, the others hands-off
 //                     (design/multiplayer.md)
 //     --seat S        with --seats: the seat you fly and the view follows (0 the leader)
+//                     (each seat starts at its formation spot, so --at and --heading don't apply)
 //     --fire, --bomb  developer tool: with --shot, hold the guns or the bomb release throughout
 //     --hold NAME=S   developer tool: with --shot, the message strip as a held button shows it,
 //                     its bar S full (0..1)
@@ -641,6 +642,11 @@ int parse_options(int argc, char** argv, Options& out) {
     // A game of seats on one PC is for a shot until multiplayer is wired in (#338).
     if (out.seats > 0 && (out.shot == nullptr || out.training)) {
         std::fprintf(stderr, "--seats needs --shot (and no --training)\n");
+        return 2;
+    }
+    // Multiplayer's base and end screens come with its wiring: singleplayer's don't fit a seat.
+    if (out.seats > 0 && (out.menu == MenuPage::Base || out.menu == MenuPage::End)) {
+        std::fprintf(stderr, "--seats can't show --menu base, shop or end\n");
         return 2;
     }
     if (out.seat > 0 && out.seat >= out.seats) {
@@ -1278,7 +1284,7 @@ void draw_edge_arrows(SDL_Renderer* r, const ViewXf& xf, const Body& plane,
     for (std::size_t i = 0; i < drawn.size() && i < side.size(); ++i) {
         const Body& b = drawn[i];
         if (!in_the_fight(b) || side[i] != want) {
-            continue; // shot down: no arrow while it falls
+            continue; // another side's, or shot down: no arrow while it falls
         }
         const SDL_FPoint at = on_view(xf, b.x, b.y, b.z);
         const EdgeArrow a = edge_arrow(at.x, at.y, view_w, view_h, 12.0f);
@@ -2141,8 +2147,8 @@ int main(int argc, char** argv) {
         std::size_t you = 0;
         // Each seat's name over its plane (multiplayer), by seat.
         std::vector<std::string> seat_names;
-        // Whether the battle can pause now: never in multiplayer (design/multiplayer.md), else not
-        // on the death and end screens.
+        // Whether looking away (the window losing focus, a pad unplugged) pauses the battle: never
+        // in multiplayer (design/multiplayer.md), and not on the death and end screens.
         const auto pausable = [&]() { return !seated(world) && can_pause(world.bodies[you]); };
         Camera camera;
         game::Effects effects;
@@ -2863,6 +2869,8 @@ int main(int argc, char** argv) {
             menu.training = training;
             menu.report = report;
         };
+        // Singleplayer's take-off from the base screen: your plane is body 0 there by
+        // construction (multiplayer's take-offs are its seats', core/seats.hpp).
         const auto fly_out = [&]() {
             tuning.rules.fits = {Fit{player_type, player_fits}};
             tuning.rules.rederive();
@@ -3489,7 +3497,7 @@ int main(int argc, char** argv) {
         }
         if (opts.sos) {
             world.base.closed_s = std::max(world.base.closed_s, tuning.rules.base.closed_s);
-            call_sos(world, tuning.rules);
+            call_sos(world, tuning.rules, static_cast<int>(you));
         }
         // --menu fitting or upgrades: the fitting screen over the hangar or Training Options.
         if (opts.show_fitting && in_hangar) {
@@ -3655,8 +3663,9 @@ int main(int argc, char** argv) {
                         apply_menu(action);
                     } else if (e.key.key == SDLK_ESCAPE) {
                         // Nothing to pause on the death screen: Esc does nothing there. (Once the
-                        // run has ended, the end menu is open and takes the keys.)
-                        if (pausable()) {
+                        // run has ended, the end menu is open and takes the keys.) In multiplayer
+                        // the menu opens over the battle, which goes on (held_still).
+                        if (can_pause(world.bodies[you])) {
                             open_menu(menu);
                         }
                     } else if (training && e.key.key == SDLK_F4) {
@@ -3719,8 +3728,8 @@ int main(int argc, char** argv) {
             if (pad_started.down(PadButton::Start) && !at_front && !in_hangar && !fitting) {
                 if (menu.page == MenuPage::Pause) {
                     apply_menu(menu_input(menu, MenuInput::Back, settings));
-                } else if (menu.page == MenuPage::Closed && pausable()) {
-                    open_menu(menu);
+                } else if (menu.page == MenuPage::Closed && can_pause(world.bodies[you])) {
+                    open_menu(menu); // over the battle in multiplayer, as Esc
                 }
             } else if (unplugged && !busy() && pausable()) {
                 open_menu(menu);
@@ -3870,7 +3879,9 @@ int main(int argc, char** argv) {
             if (watch_tuning(tuning, tuning_file)) {
                 ground.reset(tuning.ground, seed);
                 far_ground.reset(tuning.ground, seed);
-                tuning.rules.fits = {Fit{player_type, player_fits}};
+                // Your fit again, one a seat in a game of seats (--seats: every seat flies yours).
+                tuning.rules.fits.assign(std::max<std::size_t>(1, world.seats.size()),
+                                         Fit{player_type, player_fits});
                 tuning.rules.rederive();
             }
 
@@ -3919,7 +3930,9 @@ int main(int argc, char** argv) {
             // and while a menu is open (a screenshot flies on under one).
             const Uint64 now = SDL_GetTicksNS();
             // The end menu doesn't hold it: the fire and smoke play out under it.
-            const bool held_still = menu.page != MenuPage::Closed && !run_ended && !shot_mode;
+            // Nor in multiplayer, where the battle never pauses (design/multiplayer.md).
+            const bool held_still =
+                menu.page != MenuPage::Closed && !run_ended && !shot_mode && !seated(world);
             const int ticks = shot_mode    ? 1
                               : held_still ? 0
                                            : step.advance(static_cast<std::int64_t>(now - last));
@@ -3955,10 +3968,12 @@ int main(int argc, char** argv) {
             scripted.heavy = opts.hold_bomb;
             // After a crash of yours the battle goes on a moment before the death screen
             // (look.death_wait_s), so you see your plane burning on the ground.
+            // In multiplayer the battle goes on regardless: your seat respawns (core/seats.hpp).
             const auto stepping = [&]() {
-                return !run_ended &&
-                       (world.bodies[you].outcome == Outcome::Flying ||
-                        !death_screen_due(world.bodies[you], dying_s, tuning.look.death_wait_s));
+                return seated(world) ||
+                       (!run_ended &&
+                        (world.bodies[you].outcome == Outcome::Flying ||
+                         !death_screen_due(world.bodies[you], dying_s, tuning.look.death_wait_s)));
             };
             for (int t = 0; t < ticks && stepping(); ++t) {
                 if (world.bodies[you].outcome != Outcome::Flying) {
@@ -4011,6 +4026,8 @@ int main(int argc, char** argv) {
                 const int points_before = score.points;
                 if (training) {
                     range_tick(range, world, tuning.rules, flown, nation);
+                } else if (seated(world)) {
+                    score = world.seats[you].score; // step() scored every seat (core/seats.hpp)
                 } else {
                     score_tick(score, world, tuning.rules.score, kTickSeconds);
                 }
@@ -4084,9 +4101,10 @@ int main(int argc, char** argv) {
                             world.events.begin(), world.events.end(),
                             [](const Event& x) { return x.kind == EventKind::EnemyDown; });
                         const std::string what =
-                            downs > 1   ? format("%d ENEMIES DOWN", static_cast<int>(downs))
-                            : ev.by > 0 ? std::string("YOUR ESCORT GOT ONE")
-                                        : std::string("ENEMY DOWN");
+                            downs > 1 ? format("%d ENEMIES DOWN", static_cast<int>(downs))
+                            : ev.by > 0 && seat_of(world, ev.by) < 0
+                                ? std::string("YOUR ESCORT GOT ONE")
+                                : std::string("ENEMY DOWN");
                         banner = training || !score.earns ? format("%s: %s", what.c_str(), how)
                                                           : format("%s: %s  +%d", what.c_str(), how,
                                                                    score.points - points_before);
@@ -4113,7 +4131,10 @@ int main(int argc, char** argv) {
                     note_unlocks(); // after the tick's kills and clears
                 }
                 show_unlocks();
-                if (!run_ended && !at_base && world.bodies[you].outcome != Outcome::Flying) {
+                // Singleplayer's base and death screens; multiplayer's landings, respawns and base
+                // panel are the seats' (core/seats.hpp, and its screens with the game's wiring).
+                if (!run_ended && !at_base && !seated(world) &&
+                    world.bodies[you].outcome != Outcome::Flying) {
                     if (got_home(world.bodies[you])) {
                         arrive();
                     } else if (death_screen_due(world.bodies[you], dying_s,
