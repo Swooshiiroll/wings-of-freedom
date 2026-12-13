@@ -2,13 +2,16 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <span>
 #include <vector>
 
 #include "core/fitting.hpp"
 #include "core/look.hpp"
 #include "core/planes.hpp"
+#include "core/seats.hpp"
 #include "core/text.hpp"
+#include "core/unlocks.hpp"
 #include "core/weapons.hpp"
 
 namespace wof {
@@ -190,8 +193,10 @@ bool from_mp_save(std::string_view text, MpSave& s, std::string& errors, const P
         }
         rest.push_back('\n');
     }
-    const bool progress = from_slot(rest, s.progress, s.stamp, errors, prices);
-    return key && progress;
+    // What its progress couldn't say (a newer version's line, say) is in `errors`, and the rest is
+    // kept: only a save without its key is no save.
+    (void)from_slot(rest, s.progress, s.stamp, errors, prices);
+    return key;
 }
 
 std::string mp_save_file(const PublicKey& key) {
@@ -263,9 +268,9 @@ bool hangar_change(Progress& save, const Progress& wanted, const Prices& prices,
                 }
             }
         }
-        if (n.points != w.points) {
-            return false; // their game did other sums: not a change the Hangar made
-        }
+        // The points are the host's own sums (its replay above), never the player's: a copy a
+        // banking hadn't reached yet, or a price worked out a hair apart on another system, can't
+        // turn a fair purchase away.
         // The choices: only what the save owns.
         if (w.flying < 0 || static_cast<std::size_t>(w.flying) >= line.size() ||
             !n.planes[static_cast<std::size_t>(w.flying)].owned) {
@@ -293,6 +298,36 @@ bool hangar_change(Progress& save, const Progress& wanted, const Prices& prices,
     }
     save = next;
     return true;
+}
+
+bool seat_save_tick(Progress& save, const World& w, int seat, int waves_cleared) {
+    const auto i = static_cast<std::size_t>(seat);
+    if (seat < 0 || i >= w.seats.size() || i >= w.bodies.size()) {
+        return false;
+    }
+    const Seat& s = w.seats[i];
+    if (s.state == SeatState::Empty || s.leaving) {
+        return false;
+    }
+    const auto flown = static_cast<PlaneId>(w.bodies[i].type);
+    NationProgress& n =
+        save.nations[static_cast<std::size_t>(nation_slot(plane_type(flown).nation))];
+    bool changed = false;
+    for (const Event& e : w.events) {
+        if (e.kind == EventKind::SeatLanded && e.who == seat) {
+            n.points += static_cast<int>(std::lround(e.damage)); // its payout (core/seats.cpp)
+            changed = true;
+        }
+    }
+    const int step = line_step(flown);
+    if (s.state == SeatState::Flying && step >= 0 && has_looks(flown) &&
+        !plane_type(flown).secret) {
+        PlaneProgress& p = n.planes[static_cast<std::size_t>(step)];
+        const PlaneProgress before = p;
+        (void)note_progress(p, flown, s.score.fighters + s.score.bombers, waves_cleared);
+        changed = changed || !(p == before);
+    }
+    return changed;
 }
 
 SaveMatch match_save(const std::vector<MpSave>& saves, std::string_view name, const PublicKey& key,

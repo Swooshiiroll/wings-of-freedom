@@ -43,7 +43,16 @@ struct MpSave {
     SlotStamp stamp;
 };
 [[nodiscard]] std::string to_mp_save(const MpSave& s);
+// False only for a save without its key (whose it is unknown). Anything else it couldn't read (a
+// newer version's line, say) goes in `errors`, and the rest is kept, as a slot's is.
 bool from_mp_save(std::string_view text, MpSave& s, std::string& errors, const Prices& prices = {});
+
+// One battle tick for a seat's save (#338, PR 6b): its landing banked into the nation of the plane
+// flown (as singleplayer banks), and the paint looks that plane earned by singleplayer's goals
+// (core/unlocks.hpp), its sortie's kills and `waves_cleared` the waves cleared since it took off.
+// Nothing for an empty seat, a leaving one (its pilot gone, the seat perhaps someone else's now)
+// or one not flying. True if the save changed.
+bool seat_save_tick(Progress& save, const World& w, int seat, int waves_cleared);
 // The file a save goes in, under mp_saves/: the key's first 8 bytes in hex.
 [[nodiscard]] std::string mp_save_file(const PublicKey& key);
 

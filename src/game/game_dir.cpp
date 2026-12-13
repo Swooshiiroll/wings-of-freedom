@@ -194,8 +194,8 @@ bool GameDir::write_file(const std::string& path, const std::string& text) const
     return true;
 }
 
-std::vector<std::string> GameDir::read_mp_saves() const {
-    std::vector<std::string> out;
+std::vector<GameDir::MpSaveFile> GameDir::read_mp_saves() const {
+    std::vector<MpSaveFile> out;
     const std::string folder = mp_saves_dir();
     if (!ok_ || !SDL_CreateDirectory(folder.c_str())) {
         return out;
@@ -210,7 +210,7 @@ std::vector<std::string> GameDir::read_mp_saves() const {
         std::string text;
         if (file.find('/') == std::string_view::npos &&
             read_text(folder + std::string(file), text)) {
-            out.push_back(std::move(text));
+            out.push_back({std::string(file), std::move(text)});
         }
     }
     SDL_free(files);
@@ -219,6 +219,17 @@ std::vector<std::string> GameDir::read_mp_saves() const {
 
 bool GameDir::remove_mp_save(const std::string& file) const {
     return ok_ && SDL_RemovePath((mp_saves_dir() + file).c_str());
+}
+
+void GameDir::keep_bad_mp_save(const std::string& file) const {
+    if (ok_) {
+        const std::string path = mp_saves_dir() + file;
+        SDL_CopyFile(path.c_str(), (path + ".bad").c_str());
+    }
+}
+
+bool GameDir::has_mp_save(const std::string& file) const {
+    return ok_ && exists(mp_saves_dir() + file);
 }
 
 bool GameDir::create(const std::string& name, const std::string& version) const {

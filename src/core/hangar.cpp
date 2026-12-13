@@ -6,6 +6,27 @@
 #include "core/planes.hpp"
 
 namespace wof {
+
+int hangar_buttons(const Hangar& h) noexcept {
+    return h.multiplayer ? 2 : 3;
+}
+
+int hangar_button(const Hangar& h, int slot) noexcept {
+    if (h.multiplayer) {
+        return slot == 0 ? kHangarReset : kHangarFly; // PAINT, then DONE
+    }
+    return kHangarFly + slot;
+}
+
+int hangar_button_slot(const Hangar& h, int row) noexcept {
+    for (int b = 0; b < hangar_buttons(h); ++b) {
+        if (hangar_button(h, b) == row) {
+            return b;
+        }
+    }
+    return -1;
+}
+
 namespace {
 
 // The list, top to bottom (training has Rules in Reset's place): the page's planes and the
@@ -15,10 +36,8 @@ namespace {
     if (h.secret && !h.multiplayer) {
         out.push_back(kHangarSecret);
     }
-    out.push_back(kHangarFly);   // DONE, in multiplayer
-    out.push_back(kHangarReset); // Rules, in training; PAINT, in multiplayer
-    if (!h.multiplayer) {
-        out.push_back(kHangarQuit);
+    for (int b = 0; b < hangar_buttons(h); ++b) {
+        out.push_back(hangar_button(h, b));
     }
     return out;
 }
@@ -129,6 +148,7 @@ Hangar open_training_hangar(Nation nation, const RangeSetup& s,
 }
 
 void hangar_secret(Hangar& h, bool shown, bool chosen) noexcept {
+    shown = shown && !h.multiplayer; // never on a multiplayer save
     h.secret = shown;
     h.secret_flying = shown && chosen;
     if (!shown) {

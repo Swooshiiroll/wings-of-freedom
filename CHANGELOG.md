@@ -110,13 +110,16 @@ them under its version (see CLAUDE.md, "Releasing").
   - **Tests:** the handshake through a relay every way it could try (`test_secure`), and a raw
     ENet peer sending an unsealed Proof, open or damaged packets once in, and a changed Challenge
     (`test_net_sealed`; the tests now link ENet).
+  - A Challenge that doesn't check out says THE HOST DIDN'T PROVE ITS KEY
+    (`LostReason::Unproved`). The message protocol is 3.
 - **Multiplayer 9, multiplayer saves and the Hangar** (#338, PR 6b; owner, 2026-12-13).
   - **Saves on the host:** `mp_saves/<key>.txt`, one a player (the host's own too), found by key,
     or for a lost key by the same name from the same IP (handed to the new key), else new. Each
     keeps its nation tab (`MpSave::nation`).
   - **The Hangar** (singleplayer's plane screen on your multiplayer save, `Hangar::multiplayer`:
-    DONE, PAINT, no Quit, reset or secret plane): the lobby's HANGAR, the base panel's Hangar row
-    (the 30 s run on; at 0 you take off with what you picked), and a late joiner's first stop.
+    PAINT, DONE under it, no Quit, reset or secret plane): the lobby's HANGAR, the base panel's
+    Hangar row (the 30 s run on; at 0 you take off with what you picked), and a late joiner's first
+    stop.
     PAINT opens the showcase on the save's looks.
   - **Checked on the host** (`hangar_change`): the purchases made again in order at their prices,
     only owned choices kept, points matching; else refused, the save untouched. Each change is sent
@@ -128,10 +131,19 @@ them under its version (see CLAUDE.md, "Releasing").
     are earned into it by singleplayer's goals, and said on the strip.
   - **A late joiner** goes to the Hangar first (`Seat::hangar`, held until `Request::HangarDone`),
     in the game meanwhile and counted in the waves; out of it, they take off at the wave's clear.
+    They earn from their take-off (a Joining seat isn't paid), and their Tour counts the waves
+    cleared since it (owner, 2026-12-13).
+  - **The base Hangar shows its clock** (owner, 2026-12-13): its title, and its fitting screen's,
+    reads AT BASE: BACK IN THE AIR IN 0:17 (`--menu mp-hangar-base` shows it from a sample). A key
+    held as the take-off closes it isn't a flight key until let go.
+  - **Your plane's changes** (a Hangar's, the battle's start) move the dashboard's nation, the
+    escort's and the bomb sight with it; a wreck keeps its paint until its take-off.
+  - **The host's sums:** a change's points are the host's replay, so a copy that a landing's
+    points hadn't reached yet isn't refused; a Hangar shown a copy the host didn't keep takes the
+    host's. A save with a line it can't read is kept (a copy beside it as `.bad`), never written
+    over.
   - **The battle goes on** while a player (or the host) is in the Hangar: its ticks run behind it.
   - `--menu mp-hangar` shows the Hangar as a multiplayer save does. The message protocol is 4.
-  - A Challenge that doesn't check out says THE HOST DIDN'T PROVE ITS KEY
-    (`LostReason::Unproved`). The message protocol is 3.
 
 ## [0.1.0] - 2026-12-12
 

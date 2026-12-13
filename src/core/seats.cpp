@@ -87,9 +87,11 @@ void score_seats(World& w, const Rules& rules) {
             }
         }
     }
+    // Everyone in the fight; a joiner not yet off the ground (in the Hangar, or waiting for the
+    // wave's clear) earns from their take-off (owner, 2026-12-13).
     const auto pay_all = [&](int base) {
         for (Seat& seat : w.seats) {
-            if (seat.state != SeatState::Empty) {
+            if (seat.state != SeatState::Empty && seat.state != SeatState::Joining) {
                 score_points(seat.score, base, p);
             }
         }

@@ -25,6 +25,8 @@ bool HostLink::open(const HostOptions& options, const Lobby& lobby) {
     out_early_.clear();
     names_[0] = options.name;
     news_.clear();
+    joined_.clear();
+    wanted_.clear();
     lobby_sent_.clear();
     ping_s_ = 0.0f;
     return true;
@@ -117,8 +119,8 @@ void HostLink::service(World& w, const Rules& rules) {
             if (seat < names_.size()) {
                 names_[seat] = e.info.name;
             }
-            // The plane they'll fly: their seat's in a battle (factory planes, the host's, until
-            // the multiplayer saves: #338 PR 6b).
+            // The plane they'll fly: their seat's in a battle, else the host's (until the game
+            // finds their save: take_joined, then a SaveUpdate and the lobby's plane).
             lobby_join(lobby_, e.seat, e.info.name,
                        seat < start_.fits.size() ? start_.fits[seat].type
                        : !lobby_.seats.empty()   ? lobby_.seats[0].plane
@@ -146,6 +148,10 @@ void HostLink::service(World& w, const Rules& rules) {
         case HostEvent::Kind::Left:
             std::erase(waiting_, e.seat);
             std::erase(out_early_, e.seat);
+            // What they sent or came in with that the game hasn't taken yet is theirs, not the
+            // seat's next pilot's.
+            std::erase_if(wanted_, [&e](const SaveWanted& w) { return w.seat == e.seat; });
+            std::erase_if(joined_, [&e](const PeerInfo& p) { return p.seat == e.seat; });
             if (lobby_.in_game) {
                 leave_seat(w, rules, e.seat);
             }

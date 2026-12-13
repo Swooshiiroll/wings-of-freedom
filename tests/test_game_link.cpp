@@ -441,6 +441,10 @@ TEST_CASE("A late joiner waits in the Hangar, and the save and plane go between 
     // In the game (counted), but in the Hangar: no take-off yet.
     CHECK(h.w.seats[1].state == SeatState::Joining);
     CHECK(h.w.seats[1].hangar);
+    // Their own game sees it too (the seat flags' hangar bit): the base panel and the scoreboard
+    // read it there.
+    REQUIRE(p.link.world().seats.size() > 1);
+    CHECK(p.link.world().seats[1].hangar);
     int ticks = 0;
     play(h, p, {}, [&] { return ++ticks > 60; });
     CHECK(h.w.seats[1].state == SeatState::Joining);
@@ -488,4 +492,26 @@ TEST_CASE("A late joiner waits in the Hangar, and the save and plane go between 
     p.link.request(Request::HangarDone);
     play(h, p, {}, [&] { return h.w.seats[1].state == SeatState::Flying; });
     CHECK(h.w.seats[1].state == SeatState::Flying);
+    CHECK_FALSE(h.w.seats[1].hangar);
+    play(h, p, {}, [&] { return p.link.world().seats[1].state == SeatState::Flying; });
+    CHECK_FALSE(p.link.world().seats[1].hangar);
+}
+
+TEST_CASE("A player gone before the game took their Hangar change: it's dropped with them") {
+    Net net;
+    HostGame h(2);
+    PlayerGame p;
+    p.leave_hangar = false;
+    REQUIRE(
+        p.link.join(Address{"127.0.0.1", h.link.port()}, player("WREN", 4), "0.1.1", "", 20000));
+    play(h, p, {}, [&] { return p.link.playing() && p.link.sync().newest() > 30; });
+    REQUIRE(p.link.playing());
+    p.link.send_save_change(SaveText{Nation::Germany, "format = 3\n"});
+    int ticks = 0;
+    play(h, p, {}, [&] { return ++ticks > 30; }); // arrived, not taken
+    p.link.leave();
+    ticks = 0;
+    play(h, p, {}, [&] { return ++ticks > 60; });
+    CHECK(h.link.take_save_changes().empty());
+    CHECK(h.link.take_joined().empty());
 }

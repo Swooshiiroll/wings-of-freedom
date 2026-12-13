@@ -47,6 +47,14 @@ inline constexpr int kHangarPage = kHangarFly + 5; // the page tab row
 inline constexpr int kHangarRows = kHangarFly + 6;
 [[nodiscard]] HangarRow hangar_row(int row) noexcept;
 
+struct Hangar;
+// The buttons under the planes, top to bottom: Fly, Reset (training: Rules), Quit; on a
+// multiplayer save PAINT then DONE (owner, 2026-12-13), no Quit. The count, and the row of each.
+[[nodiscard]] int hangar_buttons(const Hangar& h) noexcept;
+[[nodiscard]] int hangar_button(const Hangar& h, int slot) noexcept;
+// Where a button row sits among them (0 the top), or -1 for a row that isn't a button shown.
+[[nodiscard]] int hangar_button_slot(const Hangar& h, int row) noexcept;
+
 struct Hangar {
     FighterLine line = fighter_line(Nation::US); // the nation tab's planes
     int row = 0;

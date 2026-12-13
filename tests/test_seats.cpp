@@ -396,6 +396,25 @@ TEST_CASE("A kill counts for the player who did it the most damage, and pays eve
     CHECK(w.waves.kills == 1);
 }
 
+TEST_CASE("A joiner not yet off the ground earns nothing: they earn from their take-off") {
+    Rules r;
+    World w = game(r, 3, 0b011u);
+    join_seat(w, 2, true); // a late joiner, in the Hangar (owner, 2026-12-13)
+    for (Body& b : w.bodies) {
+        b.unhurt = true;
+    }
+    const int e = enemy(w, r, 3000.0f);
+    Pilot& p = w.pilots.back();
+    p.hurt = true;
+    p.damage_by[0] = 10.0f;
+    w.bodies[static_cast<std::size_t>(e)].damage.going_down = true;
+    fly(w, r, kTickSeconds);
+    CHECK(w.seats[0].score.points == r.score.fighter_points);
+    CHECK(w.seats[1].score.points == r.score.fighter_points);
+    CHECK(w.seats[2].state == SeatState::Joining);
+    CHECK(w.seats[2].score.points == 0);
+}
+
 TEST_CASE("Friendly fire off: players' fire passes through each other, and they don't collide") {
     Rules r;
     World w = game(r, 2);

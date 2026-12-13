@@ -8,6 +8,7 @@
 #include "core/net_sync.hpp"
 #include "core/seats.hpp"
 #include "core/tuning.hpp"
+#include "core/unlocks.hpp"
 
 #include <doctest/doctest.h>
 
@@ -81,19 +82,9 @@ TEST_CASE("A save change the Hangar couldn't make is refused whole, the save unt
         return !ok;
     };
     {
-        Progress w = save; // points out of thin air
-        us(w).points = 50'000;
-        CHECK(refused(w));
-    }
-    {
         Progress w = save; // a plane it can't afford
         us(w).planes[5].owned = true;
         us(w).points -= plane_price(5, kPrices);
-        CHECK(refused(w));
-    }
-    {
-        Progress w = save; // a plane for free
-        us(w).planes[1].owned = true;
         CHECK(refused(w));
     }
     {
@@ -220,7 +211,7 @@ TEST_CASE("A late joiner in the Hangar is in the game, and takes off only once o
     CHECK(w2.seats[1].state == SeatState::Flying);
 }
 
-TEST_CASE("The Hangar on a multiplayer save: DONE and PAINT, no Quit, reset or secret plane") {
+TEST_CASE("The Hangar on a multiplayer save: PAINT then DONE, no Quit, reset or secret plane") {
     Progress p;
     Hangar h = open_hangar(us(p));
     h.multiplayer = true;
@@ -235,9 +226,93 @@ TEST_CASE("The Hangar on a multiplayer save: DONE and PAINT, no Quit, reset or s
     CHECK(hangar_select(h, us(p), kPrices) == HangarAction::Paint);
     CHECK(hangar_select(h, us(p), kPrices) == HangarAction::Paint); // never a reset
     CHECK(us(p).points == points);
-    // Down from PAINT goes round to the nation tab, past where Quit would be.
+    // PAINT above DONE (owner, 2026-12-13): down from PAINT is DONE, and down from DONE goes
+    // round to the nation tab, past where Quit would be.
+    hangar_move(h, 1);
+    CHECK(h.row == kHangarFly);
+    CHECK(hangar_select(h, us(p), kPrices) == HangarAction::Fly);
     hangar_move(h, 1);
     CHECK(h.row == kHangarNation);
-    hangar_point(h, kHangarFly);
-    CHECK(hangar_select(h, us(p), kPrices) == HangarAction::Fly);
+    // Up from PAINT is the last plane of the page.
+    hangar_point(h, kHangarReset);
+    hangar_move(h, -1);
+    CHECK(hangar_row(h.row).kind == HangarKind::Plane);
+    CHECK(hangar_buttons(h) == 2);
+    CHECK(hangar_button_slot(h, kHangarReset) == 0);
+    CHECK(hangar_button_slot(h, kHangarFly) == 1);
+    CHECK(hangar_button_slot(h, kHangarQuit) == -1);
+    // Singleplayer's stay FLY, RESET PROGRESS, QUIT.
+    Hangar sp = open_hangar(us(p));
+    CHECK(hangar_button_slot(sp, kHangarFly) == 0);
+    CHECK(hangar_button_slot(sp, kHangarReset) == 1);
+    CHECK(hangar_button_slot(sp, kHangarQuit) == 2);
+}
+
+TEST_CASE("The points are the host's own sums: a player's copy can't make them") {
+    Progress save;
+    us(save).points = 5'000;
+    Progress wanted = save;
+    us(wanted).points = 50'000; // out of thin air
+    REQUIRE(hangar_change(save, wanted, kPrices, kWeapons));
+    CHECK(us(save).points == 5'000);
+    // A copy a landing's points hadn't reached yet still buys what the host's points afford.
+    Progress behind = save;
+    us(behind).points = 0;
+    us(behind).planes[1].owned = true;
+    us(save).points = 5'000; // the host's, banked meanwhile
+    REQUIRE(hangar_change(save, behind, kPrices, kWeapons));
+    CHECK(us(save).planes[1].owned);
+    CHECK(us(save).points == 5'000 - plane_price(1, kPrices));
+}
+
+namespace {
+
+World two_seats(Rules& rules) {
+    rules.add_fit(Fit{PlaneId::P12E, Outfit{}});
+    rules.add_fit(Fit{PlaneId::P12E, Outfit{}});
+    World w;
+    start_seats(w, rules, 2, 0b11u);
+    return w;
+}
+
+} // namespace
+
+TEST_CASE("A seat's battle tick: its landing banked into the flown plane's nation") {
+    Tuning t;
+    World w = two_seats(t.rules);
+    Progress save;
+    w.events.push_back(Event{EventKind::SeatLanded, 1, -1, 0.0f, 0.0f, 0.0f, 1234.0f});
+    CHECK(seat_save_tick(save, w, 1, 0));
+    CHECK(us(save).points == 1234);
+    CHECK_FALSE(seat_save_tick(save, w, 0, 0)); // seat 0 didn't land
+    // In another nation's plane, into that nation's points.
+    w.bodies[1].type = static_cast<std::uint8_t>(PlaneId::Bf109B);
+    CHECK(seat_save_tick(save, w, 1, 0));
+    CHECK(save.nations[static_cast<std::size_t>(nation_slot(Nation::Germany))].points == 1234);
+    CHECK(us(save).points == 1234);
+    // A leaving seat (its pilot gone, the seat perhaps another's now), or an empty one: nothing.
+    w.seats[1].leaving = true;
+    CHECK_FALSE(seat_save_tick(save, w, 1, 0));
+    w.seats[1] = Seat{};
+    CHECK_FALSE(seat_save_tick(save, w, 1, 0));
+    CHECK_FALSE(seat_save_tick(save, w, 7, 0)); // no such seat
+}
+
+TEST_CASE("A seat's battle tick: the paint looks its plane earns, by singleplayer's goals") {
+    Tuning t;
+    World w = two_seats(t.rules);
+    Progress save;
+    const PlaneId plane = PlaneId::P12E;
+    REQUIRE(w.seats[1].state == SeatState::Flying);
+    if (!has_looks(plane)) {
+        return; // (the first fighter wears no looks)
+    }
+    w.seats[1].score.fighters = ace_goal(plane);
+    CHECK(seat_save_tick(save, w, 1, 0));
+    CHECK(owns_look(us(save).planes[0], Look::Ace));
+    CHECK(us(save).planes[0].best_kills == ace_goal(plane));
+    // Not flying (a joiner, say): nothing judged.
+    Progress other;
+    w.seats[1].state = SeatState::Joining;
+    CHECK_FALSE(seat_save_tick(other, w, 1, 0));
 }

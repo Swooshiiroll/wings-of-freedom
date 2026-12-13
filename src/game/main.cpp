@@ -260,6 +260,7 @@ struct Options {
     bool show_mp = false;
     MpScreen mp_screen = MpScreen::Menu;
     bool mp_hangar = false;         // --menu mp-hangar: the Hangar as a multiplayer save shows it
+    bool mp_hangar_base = false;    // --menu mp-hangar-base: opened at base, a sample clock
     const char* game_dir = nullptr; // --game-dir DIR: the saves and settings there instead
     bool show_training_hangar = false; // --menu training-hangar (or training, upgrades)
     bool show_fitting = false; // --menu fitting, upgrades or shop: the fitting screen open (#262)
@@ -500,7 +501,9 @@ int parse_options(int argc, char** argv, Options& out) {
             out.show_training_hangar =
                 page == "training-hangar" || page == "training" || page == "upgrades";
             out.fitting_fits = page == "fits";
-            out.mp_hangar = page == "mp-hangar"; // the Hangar on a multiplayer save (#338)
+            // The Hangar on a multiplayer save (#338); -base: opened at base, its clock showing.
+            out.mp_hangar_base = page == "mp-hangar-base";
+            out.mp_hangar = page == "mp-hangar" || out.mp_hangar_base;
             out.show_hangar = page == "hangar" || page == "fitting" || out.fitting_fits ||
                               out.show_training_hangar || out.mp_hangar;
             // The fitting screen: over the hangar, Training Options or the base (#262).
@@ -2245,6 +2248,9 @@ int main(int argc, char** argv) {
         std::vector<int> seat_save;              // host: by seat, its save's place (-1: none)
         std::vector<std::optional<Fit>> due_fit; // host: by seat, a plane to fit once it's down
         int battle_cleared = 0;                  // host: the highest wave cleared this battle
+        std::vector<int> waves_from;             // host: by seat, the waves cleared at its start
+        SaveText save_sent;                      // your Hangar's last change, as sent
+        int saves_pending = 0;                   // changes sent the host hasn't answered yet
         SaveText my_save;                        // your save as the host last sent it
         bool my_save_known = false;
         // The Hangar on your multiplayer save: in the lobby, at base, or a late joiner's first.
@@ -2642,8 +2648,8 @@ int main(int argc, char** argv) {
             world.rng = Rng(splitmix64(seed + runs++)); // where hits land, different each run
             seat_names.clear();
             if (mp_host) {
-                // A network game's host: a seat for each player (the lobby's, or --players), all
-                // in your plane with no upgrades (factory planes until the multiplayer saves), you
+                // A network game's host: a seat for each player (the lobby's, or --players), each
+                // in its player's save's plane (mp_fits; the host's plane, if none), you
                 // flying seat 0, the lobby's players in formation, and the rest empty until
                 // players join.
                 if (mp_fits.size() == static_cast<std::size_t>(mp_seats)) {
@@ -2786,6 +2792,8 @@ int main(int argc, char** argv) {
             my_save_known = false;
             joiner_hangar_seen = false;
             seat_save.clear();
+            waves_from.clear();
+            saves_pending = 0;
             due_fit.clear();
             host_saves.clear();
             mp_fits.clear();
@@ -2864,13 +2872,17 @@ int main(int argc, char** argv) {
             if (!game_dir || !game_dir->ok()) {
                 return;
             }
-            for (const std::string& text : game_dir->read_mp_saves()) {
+            for (const game::GameDir::MpSaveFile& f : game_dir->read_mp_saves()) {
                 MpSave s;
                 std::string errors;
-                if (from_mp_save(text, s, errors, tuning.rules.price)) {
+                const bool keyed = from_mp_save(f.text, s, errors, tuning.rules.price);
+                if (!errors.empty()) { // kept as read, and a copy of it as it was (as slots)
+                    game_dir->keep_bad_mp_save(f.file);
+                    SDL_Log("mp_saves: %s has problems (a copy is kept as %s.bad):\n%s",
+                            f.file.c_str(), f.file.c_str(), errors.c_str());
+                }
+                if (keyed) {
                     host_saves.push_back(std::move(s));
-                } else {
-                    SDL_Log("mp_saves: a save that couldn't be read:\n%s", errors.c_str());
                 }
             }
         };
@@ -2885,6 +2897,11 @@ int main(int argc, char** argv) {
                 s.key = key;
                 s.ip = ip;
                 s.nation = home;
+                // A file by that key that couldn't be read at all is kept aside, never written
+                // over unseen.
+                if (game_dir && game_dir->has_mp_save(mp_save_file(key))) {
+                    game_dir->keep_bad_mp_save(mp_save_file(key));
+                }
                 host_saves.push_back(std::move(s));
                 write_host_save(host_saves.back());
                 return static_cast<int>(host_saves.size()) - 1;
@@ -2899,22 +2916,35 @@ int main(int argc, char** argv) {
             write_host_save(s);
             return m.index;
         };
-        // A seat's plane, for its next take-off, on every game: never one flying now.
+        // Your own plane changed (a Hangar's, the battle's start): the dashboard's nation, the
+        // escort and the bomb sight follow it (while the Hangar shows, its nation comes back with
+        // you).
+        const auto own_plane = [&](const Fit& fit) {
+            player_type = fit.type;
+            player_fits = fit.outfit;
+            marker = fit.outfit.at(FitPart::Sight) >= 1;
+            (mp_hangar ? nation_kept : nation) = plane_type(fit.type).nation;
+        };
+        // A seat's plane, for its next take-off, on every game: never one flying now. Its paint
+        // goes on now unless it's a wreck (down: on at its take-off, host_ticked).
         const auto fit_seat = [&](int s, const Fit& fit, Look look) {
             const auto i = static_cast<std::size_t>(s);
-            if (i >= tuning.rules.fits.size() || i >= world.bodies.size()) {
+            if (i >= tuning.rules.fits.size() || i >= world.bodies.size() ||
+                i >= world.seats.size()) {
                 return;
             }
-            if (tuning.rules.fits[i] == fit && world.bodies[i].look == look) {
+            const bool wreck = world.seats[i].state == SeatState::Down;
+            if (tuning.rules.fits[i] == fit && (wreck || world.bodies[i].look == look)) {
                 return;
             }
             tuning.rules.set_fit(i, fit);
-            world.bodies[i].look = look; // (a body at base, or parked: its paint flies out)
+            if (!wreck) {
+                world.bodies[i].look = look; // (a body at base, or parked: its paint flies out)
+            }
             host_link.send_fit(s, fit);
             sprites.queue(plane_type(fit.type).model, look);
-            if (s == 0) { // the host's own: its dashboard and escort follow it
-                player_type = fit.type;
-                player_fits = fit.outfit;
+            if (s == 0) {
+                own_plane(fit);
             }
         };
         // A seat's save changed (its Hangar, a landing, a look earned): its plane in the lobby, or
@@ -2955,10 +2985,14 @@ int main(int argc, char** argv) {
                 return;
             }
             MpSave& save = host_saves[static_cast<std::size_t>(seat_save[i])];
+            const Progress was = save.progress;
+            const Nation was_nation = save.nation;
             if (hangar_change(save.progress, progress_from(wanted.progress), tuning.rules.price,
                               tuning.rules.weapon)) {
                 save.nation = wanted.nation;
-                write_host_save(save);
+                if (!(save.progress == was) || save.nation != was_nation) {
+                    write_host_save(save); // (nothing new: nothing written)
+                }
             } else {
                 SDL_Log(
                     "multiplayer: %s's Hangar changes didn't check out: the save stays as it was",
@@ -2981,9 +3015,24 @@ int main(int argc, char** argv) {
         // singleplayer slots are), the paint looks earned (singleplayer's goals, owner 2026-12-13),
         // and the seats out of the air given the planes their Hangars picked.
         const auto host_ticked = [&]() {
+            if (waves_from.size() < world.seats.size()) {
+                waves_from.resize(world.seats.size(), 0);
+            }
             for (const Event& ev : world.events) {
                 if (ev.kind == EventKind::WaveCleared) {
                     battle_cleared = std::max(battle_cleared, ev.who);
+                } else if (ev.kind == EventKind::SeatTookOff && ev.who >= 0 &&
+                           static_cast<std::size_t>(ev.who) < waves_from.size()) {
+                    const auto i = static_cast<std::size_t>(ev.who);
+                    // A late joiner's Tour counts from their take-off (owner, 2026-12-13).
+                    if (static_cast<TakeOff>(std::lround(ev.damage)) == TakeOff::Join) {
+                        waves_from[i] = battle_cleared;
+                    }
+                    // Its paint on, if a wreck's kept it off (fit_seat).
+                    if (i < seat_save.size() && seat_save[i] >= 0) {
+                        const MpSave& save = host_saves[static_cast<std::size_t>(seat_save[i])];
+                        world.bodies[i].look = save_look(save.progress, save.nation);
+                    }
                 }
             }
             for (std::size_t i = 0; i < seat_save.size() && i < world.seats.size(); ++i) {
@@ -2991,32 +3040,12 @@ int main(int argc, char** argv) {
                     continue;
                 }
                 MpSave& save = host_saves[static_cast<std::size_t>(seat_save[i])];
-                const Seat& seat = world.seats[i];
-                const auto flown = static_cast<PlaneId>(world.bodies[i].type);
-                NationProgress& n =
-                    save.progress
-                        .nations[static_cast<std::size_t>(nation_slot(plane_type(flown).nation))];
-                bool changed = false;
-                for (const Event& ev : world.events) {
-                    if (ev.kind == EventKind::SeatLanded && ev.who == static_cast<int>(i)) {
-                        n.points += seat.last.total;
-                        changed = true;
-                    }
-                }
-                const int at = line_step(flown);
-                if (seat.state == SeatState::Flying && at >= 0 && has_looks(flown) &&
-                    !plane_type(flown).secret) {
-                    PlaneProgress& p = n.planes[static_cast<std::size_t>(at)];
-                    const PlaneProgress before = p;
-                    (void)note_progress(p, flown, seat.score.fighters + seat.score.bombers,
-                                        battle_cleared);
-                    changed = changed || !(p == before);
-                }
-                if (changed) {
+                if (seat_save_tick(save.progress, world, static_cast<int>(i),
+                                   battle_cleared - waves_from[i])) {
                     write_host_save(save);
                     seat_save_changed(static_cast<int>(i));
                 }
-                if (due_fit[i] && seat.state != SeatState::Flying) {
+                if (due_fit[i] && world.seats[i].state != SeatState::Flying) {
                     fit_seat(static_cast<int>(i), *due_fit[i],
                              save_look(save.progress, save.nation));
                     due_fit[i].reset();
@@ -3027,15 +3056,34 @@ int main(int argc, char** argv) {
         // panel's Hangar row, or a late joiner's first stop. Singleplayer's progress is set aside
         // while it shows. Each change goes to the host as it's made (at base the clock runs on, and
         // you take off with what you've picked); the host checks it (core/mp_files.hpp).
+        // The host's copy came back other than the Hangar's (a change it refused, a landing's
+        // points that hadn't reached it yet): the Hangar showing takes it, on the same row.
+        const auto mp_hangar_resync = [&]() {
+            if (!mp_hangar) {
+                return;
+            }
+            progress = progress_from(my_save.progress);
+            nation = my_save.nation;
+            const int row = hangar.row;
+            hangar = open_hangar(my_progress());
+            hangar.multiplayer = true;
+            hangar_point(hangar, row);
+            save_sent = my_save;
+        };
         const auto send_mp_save = [&]() {
             if (!mp_hangar) {
                 return;
             }
             const SaveText t{nation, to_progress(progress)};
+            save_sent = t;
             if (mp_host) {
                 save_change(0, t);
+                if (!(my_save == save_sent)) {
+                    mp_hangar_resync(); // its own check refused some of it
+                }
             } else if (mp_join) {
                 join_link.send_save_change(t);
+                ++saves_pending;
                 my_save = t; // as sent: the host answers with its own
             }
         };
@@ -3056,7 +3104,10 @@ int main(int argc, char** argv) {
             at_front = false;
             menu.page = MenuPage::Closed;
         };
-        const auto close_mp_hangar = [&]() {
+        // DONE, Esc, the battle's start, the take-off at base, the battle's end: closed, its
+        // changes sent, singleplayer's progress back. `to_battle`: a late joiner's DONE (off at the
+        // wave's clear); not when the battle it was for is over.
+        const auto close_mp_hangar = [&](bool to_battle = true) {
             if (!mp_hangar) {
                 return;
             }
@@ -3070,8 +3121,17 @@ int main(int argc, char** argv) {
             mp_hangar = false;
             if (mp_hangar_from == MpHangarFrom::Lobby) {
                 at_front = true;
-            } else if (mp_hangar_from == MpHangarFrom::Joining && mp_join) {
+            } else if (mp_hangar_from == MpHangarFrom::Joining && mp_join && to_battle) {
                 join_link.request(Request::HangarDone); // to the battle, at the wave's clear
+            }
+            // A key held as it closed (the take-off at 0 can come mid-press) isn't a flight key
+            // until it's let go.
+            const bool* held = SDL_GetKeyboardState(nullptr);
+            for (const SDL_Scancode k :
+                 {SDL_SCANCODE_RETURN, SDL_SCANCODE_KP_ENTER, SDL_SCANCODE_SPACE}) {
+                if (held != nullptr && held[k]) {
+                    closed_by = static_cast<int>(k);
+                }
             }
         };
         // Host setup's OPEN LOBBY (or --host --lobby): the game opens, the host in seat 0.
@@ -3105,6 +3165,11 @@ int main(int argc, char** argv) {
                 mp_notice(mp, "CAN'T HOST",
                           format("PORT %d IS IN USE, OR BLOCKED", mp.settings.port),
                           "Try another port.", MpPage::Host);
+                // Not hosting after all: nothing of its saves stays about.
+                host_saves.clear();
+                seat_save.clear();
+                due_fit.clear();
+                my_save_known = false;
                 return;
             }
             SDL_Log("multiplayer: hosting as %s on port %u, %d seats", mp.pilot.c_str(),
@@ -3166,9 +3231,8 @@ int main(int argc, char** argv) {
                 due_fit[s].reset();
             }
             battle_cleared = 0;
-            player_type = mp_fits[0].type;
-            player_fits = mp_fits[0].outfit;
-            nation = plane_type(player_type).nation;
+            waves_from.assign(static_cast<std::size_t>(mp_seats), 0);
+            own_plane(mp_fits[0]); // the dashboard, escort and bomb sight follow it
             new_run();
             for (std::size_t s = 0; s < mp_looks.size() && s < world.bodies.size(); ++s) {
                 world.bodies[s].look = mp_looks[s];
@@ -3347,7 +3411,22 @@ int main(int argc, char** argv) {
                 keep_singleplayer();
                 mp_host = true;
                 mp_enemy = enemy_nation;
+                // The saves kept here, and the host's own, as Host setup's game has them: each seat
+                // flies its save's plane (joiners' found as they come in).
+                load_host_saves();
+                const net::KeyPair keys = host_keys();
+                seat_save.assign(static_cast<std::size_t>(opts.players), -1);
+                due_fit.assign(static_cast<std::size_t>(opts.players), std::nullopt);
+                waves_from.assign(static_cast<std::size_t>(opts.players), 0);
+                seat_save[0] = save_for(pilot_name, keys.public_key, "", settings.nation);
+                const MpSave& own = host_saves[static_cast<std::size_t>(seat_save[0])];
+                my_save = text_of(own);
+                my_save_known = true;
+                mp_fits.assign(static_cast<std::size_t>(opts.players),
+                               save_fit(own.progress, own.nation));
+                own_plane(mp_fits[0]);
                 new_run(); // seats: --players, you in seat 0
+                world.bodies[0].look = save_look(own.progress, own.nation);
                 world.match.enemy_collisions = settings.collisions;
                 GameStart g;
                 g.seed = seed;
@@ -3364,7 +3443,7 @@ int main(int argc, char** argv) {
                 o.name = pilot_name;
                 o.timeout_ms = timeout_ms();
                 o.tuning = to_tuning(tuning);
-                o.keys = host_keys();
+                o.keys = keys; // the key the host's own save is under
                 if (host_link.open(o, g)) {
                     SDL_Log("multiplayer: hosting as %s on port %u, %d seats", pilot_name.c_str(),
                             static_cast<unsigned>(host_link.port()), opts.players);
@@ -4066,6 +4145,18 @@ int main(int argc, char** argv) {
                 }
             }
         };
+        // A multiplayer Hangar opened at base: the 30 s run on, so their clock shows in its title
+        // row and its fitting screen's (owner, 2026-12-13). Empty for any other.
+        const auto base_clock = [&]() -> std::string {
+            std::optional<int> left; // seconds
+            if (mp_hangar && mp_hangar_from == MpHangarFrom::Base && you < world.seats.size()) {
+                left = static_cast<int>(std::ceil(std::max(0.0f, world.seats[you].timer_s)));
+            } else if (opts.mp_hangar_base) {
+                left = 17; // --menu mp-hangar-base's sample
+            }
+            return left ? format("BACK IN THE AIR IN %d:%02d", *left / 60, *left % 60)
+                        : std::string();
+        };
         // Draws the fitting screen over whatever is behind it, when it's open.
         const auto draw_fit = [&](int view_w, int view_h) {
             if (!fitting) {
@@ -4078,7 +4169,7 @@ int main(int argc, char** argv) {
             const bool open = fit_free() && !inside_save;
             game::draw_fitting(renderer, *fitting, open ? all_owned(of_plane) : of_plane,
                                fit_fitted(), tuning.rules, units_of(settings.units, nation), view_w,
-                               view_h);
+                               view_h, base_clock());
         };
         const auto front_do = [&](FrontAction action) {
             if (action == FrontAction::Slots) {
@@ -4652,7 +4743,7 @@ int main(int argc, char** argv) {
                                (*in == MenuInput::Up || *in == MenuInput::Down ||
                                 *in == MenuInput::Select)) {
                         // The base panel: Up and Down choose a row (past greyed ones: the Hangar
-                        // until it's wired), Enter takes it.
+                        // after an SOS landing), Enter takes it.
                         if (*in == MenuInput::Select) {
                             if (base_row == kMpBaseTakeOff) {
                                 take_off_now();
@@ -4737,7 +4828,8 @@ int main(int argc, char** argv) {
             // d-pad's Up and Down choose a row and A takes it; Left and Right switch the teammate
             // you watch while you wait to respawn or join. A button used here goes no further (not
             // to the pause menu, nor its flight binding).
-            if ((mp_host || mp_join) && !at_front && menu.page == MenuPage::Closed) {
+            if ((mp_host || mp_join) && !at_front && !in_hangar && !fitting &&
+                menu.page == MenuPage::Closed) { // (the Hangar takes its own pad presses)
                 const auto use = [&](PadButton b) {
                     pad_started.buttons &= ~(1u << static_cast<unsigned>(b));
                 };
@@ -4846,13 +4938,15 @@ int main(int argc, char** argv) {
                         break; // the last one closed the menu: the rest aren't flight input
                     }
                     const bool plane_screen =
-                        !fitting && !at_front && in_hangar && menu.page == MenuPage::Closed;
+                        !fitting && !at_front && in_hangar && !in_showcase &&
+                        menu.page == MenuPage::Closed; // (not under the PAINT showcase)
                     const SDL_Scancode key = key_of(k);
                     if (k == NavKey::PrevNation || k == NavKey::NextNation) {
                         if (plane_screen) { // from anywhere on it, as Left/Right on its tab
                             hangar_do(k == NavKey::NextNation ? HangarAction::NextNation
                                                               : HangarAction::PrevNation);
-                        } else if (at_front && in_showcase && menu.page == MenuPage::Closed) {
+                        } else if ((at_front || mp_hangar) && in_showcase &&
+                                   menu.page == MenuPage::Closed) {
                             // The Hangar's nations too (owner, 2026-12-10, #310/#320).
                             showcase_nation(showcase, progress, k == NavKey::NextNation ? 1 : -1);
                         }
@@ -4961,6 +5055,9 @@ int main(int argc, char** argv) {
                 }
                 if (host_link.in_game() && world.match.over) {
                     host_link.end(); // everyone down: back to the lobby (each on their own)
+                    if (mp_hangar && mp_hangar_from != MpHangarFrom::Lobby) {
+                        close_mp_hangar(false); // the battle it was open in is over
+                    }
                 } else if (!host_link.in_game() &&
                            lobby_tick(host_link.lobby(), lobby_dt, tuning.rules.mp.countdown_s)) {
                     start_battle(); // the countdown ran out
@@ -4969,17 +5066,28 @@ int main(int argc, char** argv) {
             } else if (mp_join) {
                 for (net::JoinNews& n : join_link.service(tuning.rules)) {
                     if (n.kind == net::JoinNews::Kind::Ended) {
-                        // The battle is over: its end shows over it, until you go back.
+                        // The battle is over: its end shows over it, until you go back (a
+                        // Hangar open for it, closed: it has no take-off to wait for now).
                         net_ended = true;
                         joined = false;
+                        if (mp_hangar && mp_hangar_from != MpHangarFrom::Lobby) {
+                            close_mp_hangar(false);
+                        }
                     } else if (n.kind == net::JoinNews::Kind::Saved) {
-                        // The host's copy of your save: the paint looks it earned said.
+                        // The host's copy of your save: the paint looks it earned said; a Hangar
+                        // showing a copy it didn't keep takes the host's.
                         if (my_save_known) {
                             new_looks(progress_from(my_save.progress),
                                       progress_from(n.save.progress));
                         }
                         my_save = n.save;
                         my_save_known = true;
+                        // (The answer to the last change sent: earlier answers are on their way
+                        // to it, not a refusal.)
+                        saves_pending = std::max(0, saves_pending - 1);
+                        if (mp_hangar && saves_pending == 0 && !(n.save == save_sent)) {
+                            mp_hangar_resync();
+                        }
                     } else if (n.kind == net::JoinNews::Kind::Fitted) {
                         // A seat's plane for its next take-off (a Hangar's): the rules every
                         // game flies it by, and its sprites in each paint look.
@@ -4991,8 +5099,7 @@ int main(int argc, char** argv) {
                             sprites.queue(plane_type(n.fit.fit.type).model, look);
                         }
                         if (s == you) {
-                            player_type = n.fit.fit.type;
-                            player_fits = n.fit.fit.outfit;
+                            own_plane(n.fit.fit); // the dashboard, escort and bomb sight too
                         }
                     } else if (n.kind == net::JoinNews::Kind::Refused) {
                         const bool password = n.refuse == RefuseReason::Password;
@@ -5047,9 +5154,7 @@ int main(int argc, char** argv) {
                         // Your plane is your seat's fit, against the host's enemy: the
                         // dashboard, the sprites and the escort follow them.
                         if (static_cast<std::size_t>(n.seat) < n.start.fits.size()) {
-                            player_type = n.start.fits[static_cast<std::size_t>(n.seat)].type;
-                            player_fits = n.start.fits[static_cast<std::size_t>(n.seat)].outfit;
-                            nation = plane_type(player_type).nation;
+                            own_plane(n.start.fits[static_cast<std::size_t>(n.seat)]);
                         }
                         enemy_nation = n.start.enemy;
                         if (!prepare_sprites()) {
@@ -5223,11 +5328,11 @@ int main(int argc, char** argv) {
                     game::draw_showcase(renderer, showcase_art, showcase, progress, screen.fit.w,
                                         screen.fit.h);
                 } else {
-                    game::draw_hangar(renderer, hangar,
-                                      training_hangar && !inside_save ? all_owned(my_progress())
-                                                                      : my_progress(),
-                                      nation, settings.range, tuning.rules,
-                                      units_of(settings.units, nation), screen.fit.w, screen.fit.h);
+                    game::draw_hangar(
+                        renderer, hangar,
+                        training_hangar && !inside_save ? all_owned(my_progress()) : my_progress(),
+                        nation, settings.range, tuning.rules, units_of(settings.units, nation),
+                        screen.fit.w, screen.fit.h, base_clock());
                 }
                 game::draw_menu(renderer, menu, settings, tuning.rules.weapon, screen.fit.w,
                                 screen.fit.h); // the options, or Training Options
@@ -5241,8 +5346,8 @@ int main(int argc, char** argv) {
                     exit_code = save_shot() ? exit_code : 1;
                     break;
                 }
-                // A network battle goes on while you're in the Hangar (or on the lobby screen
-                // waiting for the next): the host flies everyone's commands (its own neutral), a
+                // A network battle goes on while you're in the Hangar (at base, or a late
+                // joiner's): the host flies everyone's commands (its own neutral), a
                 // player's game keeps up with the host's.
                 if ((mp_host && host_link.in_game()) || (mp_join && joined)) {
                     const Uint64 bg_now = SDL_GetTicksNS();
@@ -5258,6 +5363,11 @@ int main(int argc, char** argv) {
                             world = join_link.world();
                             world.bodies[you] = join_link.drawn_own();
                         }
+                        // Its blasts, fires and trails go on too, there when you're back.
+                        effects.add(world.events, tuning.rules.weapon.blast_radius_u,
+                                    static_cast<int>(std::lround(tuning.look.crater_max)));
+                        effects.tick(kTickSeconds);
+                        emit_trails(world, previous, effects, tuning.rules, tuning.look);
                     }
                 }
                 if (mp_host || mp_join) { // the lobby's news goes now, not a frame on
@@ -5510,7 +5620,7 @@ int main(int argc, char** argv) {
                         cleared_wave = std::max(cleared_wave, ev.who);
                     }
                 }
-                // Unlocks are a save's: a network game keeps none (yet).
+                // Unlocks are a save's: a network game's go to its multiplayer saves (host_ticked).
                 if (!training && !mp_host && !mp_join) {
                     note_unlocks(); // after the tick's kills and clears
                 }

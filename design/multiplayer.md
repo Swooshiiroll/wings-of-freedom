@@ -55,11 +55,13 @@ The singleplayer Escalation (`flight.md`, Waves; `base.md`), flown together agai
   can switch to another plane you own.
   - **The Hangar** (the lobby's HANGAR, the base panel's Hangar row, #338 PR 6b) is singleplayer's
     plane screen on your multiplayer save: buy planes and fits with its points, pick the plane to
-    fly, fit it. Its Fly is **DONE**, its Reset is **PAINT**, and it has no Quit.
+    fly, fit it. Its Fly is **DONE**, its Reset is **PAINT**, with DONE under PAINT (owner,
+    2026-12-13), and it has no Quit.
   - **Paint looks:** PAINT picks any look your multiplayer save owns, and multiplayer games
     **earn** the Ace and Tour Complete looks into it, by singleplayer's goals (owner, 2026-12-13).
-  - **At base the clock runs on** in the Hangar (owner, 2026-12-13): at 0 you take off with what
-    you've picked, and the Hangar closes. Each change goes to the host as it's made.
+  - **At base the clock runs on** in the Hangar (owner, 2026-12-13), and shows there (BACK IN THE
+    AIR IN 0:17): at 0 you take off with what you've picked, and the Hangar closes. Each change
+    goes to the host as it's made.
 - **The battle never pauses** for a landing. (proposed) The Esc menu doesn't pause it either.
 - **Landing:** crossing the south edge lands you, as in singleplayer, with full service
   (`base.md`). The battle goes on, and after **30 s** at base (`mp.base_s`) you're put back in
@@ -128,6 +130,9 @@ The singleplayer Escalation (`flight.md`, Waves; `base.md`), flown together agai
     game from the start meanwhile: on the scoreboard, and counted in the waves' size. There's no
     time limit there; the battle goes on. Leaving it (DONE), you wait for the wave's clear as
     above (before wave 1, you take off at once).
+  - **You earn from your take-off** (owner, 2026-12-13): the kills made while you're in the
+    Hangar or waiting for the wave's clear don't pay you, and your Tour Complete counts only the
+    waves cleared since you took off.
 - **The mission intro** (#233): it plays for everyone as the game starts, and for a late joiner's
   first take-off. Respawns and landings take off live.
 - **The game ends when every player is down at once** (all waiting to respawn), or when the host
