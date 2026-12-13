@@ -4323,8 +4323,8 @@ int main(int argc, char** argv) {
             if (panel_shown(intro, tuning.intro)) {
                 gauges.diagram_glow =
                     diagram_lit(intro, tuning.intro) ? 1.0f : tuning.intro.dark_share;
-                gauges.swing = needle_swing(intro, tuning.intro,
-                                            settings.needle_wag ? tuning.look.wag.overshoot : 0.0f);
+                // The needles always spring past their readings, whatever the Needle wag option.
+                gauges.swing = needle_swing(intro, tuning.intro, tuning.look.wag.overshoot);
                 dashboard.draw(gauges, fit.w, fit.h, panel_slide(intro, tuning.intro));
             }
 

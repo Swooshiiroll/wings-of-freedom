@@ -139,8 +139,10 @@ void stall_arcs(const PanelState& s, Painter& p, UnitSystem units) {
     }
 }
 
-// At power-on (PanelState::swing) the needles below swing up from where each dial reads zero; the
-// compass card, the clock and the targeting gauge don't.
+// At power-on (PanelState::swing) the needles below swing up from where each dial reads zero, but
+// the altimeter rounds to the altitude like a real one climbing: it reads the height swung up, so
+// its needles go round through whole turns, past the height by the swing's overshoot and back. The
+// compass card, the clock and the targeting gauge don't swing.
 void dials(const PanelState& s, Painter& p) {
     const UnitSystem units = nation_units(s.nation);
     const int engines = std::clamp(s.engines, 1, 2);
@@ -153,10 +155,10 @@ void dials(const PanelState& s, Painter& p) {
     p.image("airspeed_hub");
 
     const ArtRect alt = p.rect("altimeter_face");
-    const AltimeterAngles heights = altimeter_angles(s.height_u, units);
+    // The height swung up (exactly the height at 1), not the needles: no swings_from here.
+    const AltimeterAngles heights = altimeter_angles(s.height_u * s.swing, units);
     face(p, "altimeter", units);
     p.use(s, Gauge::Altimeter, 205.0f);
-    p.swings_from(altimeter_angles(0.0f, units).hundreds, s.swing); // all three point up at zero
     // A three-pointer: the small third needle (tens of thousands) under the other two.
     p.needle("altimeter_needle_third", alt, heights.ten_thousands, Painter::Tip::Triangle);
     p.needle("altimeter_needle_short", alt, heights.thousands);

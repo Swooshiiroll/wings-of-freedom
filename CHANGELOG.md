@@ -10,7 +10,7 @@ them under its version (see CLAUDE.md, "Releasing").
   after a second your plane flies up from below the view to its place; from there it flies on, with
   no controls, while the dashboard slides up from the bottom, its damage diagram flickers alive and
   its needles come up slowly; then your controls go live and the world starts. Only your plane
-  moves until then, and a take-off from base starts at once. Tuning format 44 (`intro.*`);
+  moves until then, and a take-off from base starts at once. Tuning format 45 (`intro.*`);
   `--intro S` for shots.
 - **Design: multiplayer** (#336): `design/multiplayer.md`, the spec for Co-op Escalation, Versus
   free-for-all and Squadrons, up to 8 players, with the host's PC running the battle. It covers

@@ -359,7 +359,8 @@ TEST_CASE(
     CHECK(peak == doctest::Approx(1.25f).epsilon(0.01));
     CHECK(last == doctest::Approx(1.0f).epsilon(0.02));
     CHECK(needle_swing(i, p, overshoot) == 1.0f); // live: on its reading
-    // With no overshoot (the Needle wag option off) they come up to the reading and no further.
+    // With no overshoot they come up to the reading and no further (the game always passes the
+    // wag's own overshoot, whatever the Needle wag option says).
     Intro plain = fresh(p, 1.0f);
     float top = 0.0f;
     while (!intro_live(plain)) {

@@ -25,7 +25,7 @@ struct IntroParams {
     float flicker_s = 0.5f;    // the damage diagram flickering alive, over the start of the swing
     float swing_s = 2.0f;      // the needles swinging up from zero
     float title_fade_s = 0.3f; // the title fading once your controls are live
-    float dark_share = 0.3f;   // how bright the diagram is while it's dark, of its lit brightness
+    float dark_share = 0.5f;   // how bright the diagram is while it's dark, of its lit brightness
 
     friend constexpr bool operator==(const IntroParams&, const IntroParams&) = default;
 };

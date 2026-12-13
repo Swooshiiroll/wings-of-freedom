@@ -867,7 +867,7 @@ TEST_CASE("Power-on: the needles swing up from where their dials read zero to th
         CHECK_FALSE(points(wagged, dial, -75.0f, r, needle));
     }
 
-    SUBCASE("The altimeter's three pointers, each from straight up") {
+    SUBCASE("The altimeter rounds to the height swung up, its needles through whole turns") {
         const ArtRect dial = *p.layout.find("altimeter_face");
         const Colour tens = rgb(1, 2, 3);
         const Colour thousands = rgb(4, 5, 6);
@@ -880,26 +880,45 @@ TEST_CASE("Power-on: the needles swing up from where their dials read zero to th
              {"altimeter_needle_short", thousands},
              {"altimeter_needle_third", tens}}};
         PanelState s;
-        s.height_u = 46300.0f / kFeetPerU;
+        s.height_u = 8700.0f / kFeetPerU;
+        // Where each needle points for the height swung up: long, short, third.
+        const auto angles = [&s](float swing) {
+            const AltimeterAngles a = altimeter_angles(s.height_u * swing, UnitSystem::Imperial);
+            return std::array<float, 3>{a.hundreds, a.thousands, a.ten_thousands};
+        };
+        // At 1 it's exactly the height's reading, bit for bit.
         const AltimeterAngles reading = altimeter_angles(s.height_u, UnitSystem::Imperial);
         const std::array<float, 3> full = {reading.hundreds, reading.thousands,
                                            reading.ten_thousands};
-        REQUIRE(full[0] == doctest::Approx(108.0f).epsilon(0.001));
-        REQUIRE(full[1] == doctest::Approx(226.8f).epsilon(0.001));
-        REQUIRE(full[2] == doctest::Approx(166.68f).epsilon(0.001));
+        CHECK(angles(1.0f) == full);
+        REQUIRE(full[0] == doctest::Approx(252.0f).epsilon(0.001));
+        REQUIRE(full[1] == doctest::Approx(313.2f).epsilon(0.001));
+        REQUIRE(full[2] == doctest::Approx(31.32f).epsilon(0.001));
+        // 0.3 of the way is 2,610 ft: the long needle has been round twice and is at 610.
+        REQUIRE(angles(0.3f)[0] == doctest::Approx(219.6f).epsilon(0.001));
+        // 1.25 (the overshoot) is 10,875 ft.
+        REQUIRE(angles(1.25f)[0] == doctest::Approx(315.0f).epsilon(0.001));
+
+        // At 0 the dial is as at zero.
         CHECK(same_in(p.paint(at(s, 0.0f)), p.paint(PanelState{}), dial));
-        const Canvas half = p.paint(at(s, 0.5f));
-        const Canvas whole = p.paint(s);
-        for (std::size_t i = 0; i < needles.size(); ++i) {
-            const char* name = needles[i].first;
-            const Colour colour = needles[i].second;
-            CAPTURE(name);
-            const float r = reach("altimeter_face", name) * 0.6f;
-            CHECK(points(half, dial, full[i] * 0.5f, r, colour));
-            CHECK_FALSE(points(half, dial, full[i], r, colour));
-            CHECK(points(whole, dial, full[i], r, colour));
-            CHECK_FALSE(points(whole, dial, full[i] * 0.5f, r, colour));
+        for (const float swing : {0.3f, 1.0f, 1.25f}) {
+            CAPTURE(swing);
+            const Canvas c = p.paint(at(s, swing));
+            const std::array<float, 3> want = angles(swing);
+            for (std::size_t i = 0; i < needles.size(); ++i) {
+                const char* name = needles[i].first;
+                CAPTURE(name);
+                const float r = reach("altimeter_face", name) * 0.6f;
+                CHECK(points(c, dial, want[i], r, needles[i].second));
+            }
         }
+        // Not slid straight from up to its reading: 0.3 of 252 degrees would be 75.6.
+        const float r = reach("altimeter_face", "altimeter_needle_long") * 0.6f;
+        const Canvas early = p.paint(at(s, 0.3f));
+        CHECK_FALSE(points(early, dial, 75.6f, r, hundreds));
+        CHECK_FALSE(points(early, dial, full[0], r, hundreds));
+        CHECK_FALSE(points(p.paint(s), dial, 219.6f, r, hundreds));
+        CHECK_FALSE(points(p.paint(at(s, 1.25f)), dial, full[0], r, hundreds));
     }
 
     SUBCASE("The tachometer: from 0 rpm, at the bottom, up to full throttle") {

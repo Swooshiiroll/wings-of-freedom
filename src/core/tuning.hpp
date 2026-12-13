@@ -109,7 +109,8 @@ struct Tuning {
 // 43 (#233): the mission intro (intro.delay_s, flicker_s, swing_s, title_fade_s, dark_share).
 // 44 (#233): the intro's dashboard slides up (intro.slide_s), only the damage diagram flickers, and
 // the needles take longer (intro.swing_s 0.5 to 2).
-inline constexpr int kTuningFormat = 44;
+// 45 (#233): the dark diagram is half as bright (intro.dark_share 0.3 to 0.5).
+inline constexpr int kTuningFormat = 45;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.
