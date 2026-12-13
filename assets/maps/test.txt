@@ -1,6 +1,9 @@
 # The test layout (design/map_layout.md, #202): every kind of feature, to build the ground's look
-# and the buildings against. The names are made up. The battle area runs 0-28800 both ways, the
-# front is at y = 14400, and the layout covers 6912 u past every edge (the default).
+# and the buildings against. The names are made up. Drawn for the first, 28,800 u battle area; the
+# battle area is now 0-36864 both ways with the front at y = 18432 (#342), and the layout covers
+# 6912 u past every edge (the default). It still reads and previews, but only fills the south-west
+# 28,800 u and its margin: redrawing it at the new size is part of #202-#206. Its enemy sites sit
+# north of the new front.
 layout 1
 name Test Valley
 
@@ -54,4 +57,4 @@ airfield "North Field" enemy 21000,29400 70 1300
 base "Barracks" enemy 8800,22000
 depot "Rail Depot" enemy 15400,25800
 aa "AA Hillford" enemy 11600,21400
-aa "AA Bridge" enemy 13900,17600
+aa "AA Bridge" enemy 13900,19800

@@ -55,8 +55,9 @@ inline constexpr int kLayoutFormat = 1;
 // 2026-12-02). Past it the generated farmland carries on.
 inline constexpr int kLayoutMarginU = 6912;
 inline constexpr int kRailwayWidthU = 6;
-// A mile of the battle area: 28,800 u is 12.5 miles (core/map.hpp).
-inline constexpr int kMileU = kMapWidthU * 2 / 25;
+// A mile of the battle area: 2,304 u (about 2.29 ft a unit, as the ground and the speeds go), so
+// the 36,864 u battle area is 16 miles (core/map.hpp).
+inline constexpr int kMileU = 2304;
 
 struct LayoutPoint {
     int x = 0;

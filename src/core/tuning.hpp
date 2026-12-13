@@ -104,7 +104,10 @@ struct Tuning {
 // 41 (#239): the death screen waits look.death_wait_s after a crash of yours.
 // 42 (#305): bombs a little bigger than their real size (look.bomb_px 8 to 4.5, down to 2), never
 // shorter than look.bomb_min_px.
-inline constexpr int kTuningFormat = 42;
+// 45 (#342): the land at about real size (ground.field_min_u 144, field_max_u 576, block_u 2048,
+// road_u 8, river_u 96, river_bank_u 6, river_step_u 1024, river_swing_u 512, front_depth_u 800).
+// (43 and 44 belong to open pull requests #339 and #335.)
+inline constexpr int kTuningFormat = 45;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.

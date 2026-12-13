@@ -49,19 +49,19 @@ inline constexpr int kRiverEveryU = 6000;
 
 // The ground's numbers (tuning.txt, `ground.*`), all (start) values, in world units.
 struct GroundParams {
-    int block_u = 512;          // road grid spacing
-    int road_u = 4;             // road width
+    int block_u = 2048;         // road grid spacing
+    int road_u = 8;             // road width
     int road_skip_pct = 25;     // share of road stretches that are missing
-    int field_min_u = 64;       // a field's sides are at least this
-    int field_max_u = 160;      // and at most this (kept at least twice the minimum)
+    int field_min_u = 144;      // a field's sides are at least this
+    int field_max_u = 576;      // and at most this (kept at least twice the minimum)
     int hedge_u = 2;            // hedgerow width
     int hedge_missing_pct = 15; // share of field sides with no hedge
     int row_u = 4;              // crop and plough row width
-    int front_depth_u = 400;    // the front line's band of trenches, across the map (0: none)
-    int river_u = 24;           // river width
-    int river_bank_u = 3;       // bank width on each side
-    int river_step_u = 256;     // the river bends once per this much distance north
-    int river_swing_u = 128;    // and swings up to this far east or west at each bend
+    int front_depth_u = 800;    // the front line's band of trenches, across the map (0: none)
+    int river_u = 96;           // river width
+    int river_bank_u = 6;       // bank width on each side
+    int river_step_u = 1024;    // the river bends once per this much distance north
+    int river_swing_u = 512;    // and swings up to this far east or west at each bend
     // How often each field kind comes up, relative to the others: wheat, barley, ploughed,
     // pasture, meadow, woods.
     std::array<int, kFieldKinds> weights{20, 15, 15, 20, 15, 15};

@@ -32,9 +32,10 @@ std::uint64_t hash_area(const GroundParams& p, std::uint64_t seed, int x0, int y
 
 TEST_CASE("The ground is the same on every compiler (golden hash)") {
     // Pinned on MSVC and GCC. If the generator changes on purpose, update this in the same pull
-    // request and say why.
+    // request and say why. (#342: the land grew to about real size, so the defaults changed; the area
+    // moved to one where river 0 and a road crossing it still run through.)
     const GroundParams p;
-    CHECK(hash_area(p, kSeed, 2100, 2200, 512) == 0x2e1151cdb513e63bull); // river 0 runs through it
+    CHECK(hash_area(p, kSeed, 1762, 1756, 512) == 0xd865ce9f8d950cddull);
 }
 
 TEST_CASE("The same seed always gives the same ground, and another seed different ground") {
@@ -196,4 +197,32 @@ TEST_CASE("The front line is a band of mud, trenches and shell holes halfway up 
         CHECK(on[static_cast<std::size_t>(g)] > 100);
         CHECK(off[static_cast<std::size_t>(g)] == 0);
     }
+}
+
+TEST_CASE("The front's three trench lines sit a quarter of its depth apart") {
+    const GroundParams p; // the band is front_depth_u deep (800 u: about 550 m)
+    CHECK(p.front_depth_u == 800);
+    // The farmland unit under world (wx, wy): turned 45 degrees.
+    const auto at = [](int x, int y) {
+        const int fx = static_cast<int>(static_cast<float>(x - y) * 0.7071f);
+        const int fy = static_cast<int>(static_cast<float>(x + y) * 0.7071f);
+        return std::pair{fx, fy};
+    };
+    const auto trenches = [&](int off_lo, int off_hi) {
+        int n = 0;
+        for (int wx = 2400; wx < 2450; ++wx) { // the zigzag's middle: 24 u into its 96 u period
+            for (int off = off_lo; off <= off_hi; ++off) {
+                const auto [fx, fy] = at(wx, kFrontU + off);
+                n += sample_ground(p, kSeed, fx, fy).kind == Ground::Trench ? 1 : 0;
+            }
+        }
+        return n;
+    };
+    const int quarter = p.front_depth_u / 4;
+    for (const int line : {-quarter, 0, quarter}) {
+        CAPTURE(line);
+        CHECK(trenches(line - 6, line + 6) > 0);
+    }
+    CHECK(trenches(-quarter + 40, -40) == 0); // between the lines: no trench
+    CHECK(trenches(40, quarter - 40) == 0);
 }
