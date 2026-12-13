@@ -90,9 +90,11 @@ TEST_CASE("An old tuning file's stand-in keys are reported, and the rest still l
 
 TEST_CASE("The file says its format; files from before real planes are format 1") {
     const std::string text = to_tuning(Tuning{});
-    CHECK(text.find("format = 43\n") != std::string::npos);
+    CHECK(text.find("format = 44\n") != std::string::npos);
     // The mission intro (#233).
     CHECK(text.find("intro.delay_s = 1\n") != std::string::npos);
+    CHECK(text.find("intro.slide_s = 1\n") != std::string::npos);
+    CHECK(text.find("intro.swing_s = 2\n") != std::string::npos);
     CHECK(text.find("intro.dark_share = 0.3\n") != std::string::npos);
     // Crash sites C (#239): the death screen's wait.
     CHECK(text.find("look.death_wait_s = 1.5\n") != std::string::npos);

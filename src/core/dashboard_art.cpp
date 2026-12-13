@@ -774,11 +774,13 @@ void paint_panel(Canvas& c, const ArtLayout& layout, const ArtPictures& art, con
         damage_diagram(s, p);
         wear(s, p);
     }
-    // Powering on (the mission intro): the whole panel dark, everything on it alike.
-    if (s.glow < 1.0f) {
-        for (int y = 0; y < c.height(); ++y) {
-            for (int x = 0; x < c.width(); ++x) {
-                c.put(x, y, dimmed(c.at(x, y), s.glow));
+    // Powering on (the mission intro): the damage diagram's box dark, everything in it alike (the
+    // plane, the PILOT light, any crack); the rest of the panel lit.
+    if (s.diagram_glow < 1.0f) {
+        const ArtRect box = p.rect("damage_background");
+        for (int y = std::max(box.y, 0); y < std::min(box.y + box.h, c.height()); ++y) {
+            for (int x = std::max(box.x, 0); x < std::min(box.x + box.w, c.width()); ++x) {
+                c.put(x, y, dimmed(c.at(x, y), s.diagram_glow));
             }
         }
     }

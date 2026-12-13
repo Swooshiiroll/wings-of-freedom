@@ -380,6 +380,13 @@ void debug_damage(World& w, std::size_t body, Part part, const Rules& rules) {
 
 namespace {
 
+// One tick of a plane's flight on a command, by its own type's rules: all step() and fly_players()
+// do to fly it.
+void fly_body(Body& b, const InputCommand& cmd, const PlaneRules& plane) {
+    const Handling h = handling_of(b, plane.damage);
+    fly(b, cmd, plane.flight, aero_now(b, plane, h), kTickSeconds, h);
+}
+
 // The pilot flying body `i`, or nullptr (a player's).
 Pilot* pilot_of(World& w, std::size_t i) noexcept {
     for (Pilot& p : w.pilots) {
@@ -482,8 +489,7 @@ void step(World& world, std::span<const InputCommand> commands, const Rules& rul
             cmd.pitch_follows = false;
             cmd.level = AutoLevel::On;
         }
-        const Handling h = handling_of(b, plane.damage);
-        fly(b, cmd, plane.flight, aero_now(b, plane, h), kTickSeconds, h);
+        fly_body(b, cmd, plane);
         if (!b.damage.going_down) {
             fire_weapons(world, i, cmd, rules);
             if (plane.damage.gunners > 0) { // a bomber's, or a fighter's rear gunner (yours too)
@@ -533,6 +539,16 @@ void step(World& world, std::span<const InputCommand> commands, const Rules& rul
     credit_kills(world);
     count_through(world, rules);
     ++world.tick;
+}
+
+void fly_players(World& world, std::span<const InputCommand> commands, const Rules& rules) {
+    const std::size_t players = std::min(commands.size(), world.bodies.size());
+    for (std::size_t i = 0; i < players; ++i) {
+        Body& b = world.bodies[i];
+        if (b.outcome == Outcome::Flying) {
+            fly_body(b, commands[i], plane_of(rules, b));
+        }
+    }
 }
 
 } // namespace wof

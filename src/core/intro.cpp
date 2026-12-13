@@ -7,7 +7,7 @@
 namespace wof {
 namespace {
 
-// Where in the flicker (0 to 1) the panel is lit: short blips that grow, then on for good.
+// Where in the diagram's flicker (0 to 1) it's lit: short blips that grow, then on for good.
 struct Span {
     float from;
     float to;
@@ -17,9 +17,21 @@ constexpr Span kLit[] = {{0.15f, 0.25f}, {0.40f, 0.50f}, {0.60f, 0.75f}, {0.85f,
 // The needle swing's shape: out to the overshoot by this share of the swing, then back.
 constexpr float kPeakAt = 0.6f;
 
-float total_s(const Intro& i, const IntroParams& p) noexcept {
-    return std::max(0.0f, p.delay_s) + i.fly_in_s + std::max(0.0f, p.flicker_s) +
-           std::max(0.0f, p.swing_s);
+// When each part of the opening begins, in seconds from the run's start.
+struct Times {
+    float appears; // the plane appears below the view
+    float arrives; // it reaches its spot; the dashboard starts to slide up
+    float slid;    // the dashboard is up; the swing and the diagram's flicker begin
+    float total;   // the needles have settled: your controls go live
+};
+
+Times times_of(const Intro& i, const IntroParams& p) noexcept {
+    Times t{};
+    t.appears = std::max(0.0f, p.delay_s);
+    t.arrives = t.appears + i.fly_in_s;
+    t.slid = t.arrives + std::max(0.0f, p.slide_s);
+    t.total = t.slid + std::max(0.0f, p.swing_s);
+    return t;
 }
 
 } // namespace
@@ -49,7 +61,7 @@ float fly_in_seconds(float distance_u, float speed_u_s) noexcept {
 
 void intro_set_fly_in(Intro& i, const IntroParams& p, float seconds) noexcept {
     // Not once the fly-in's flown (a length of 0 is only "not set yet").
-    if (i.live || (i.fly_in_s > 0.0f && i.t_s >= std::max(0.0f, p.delay_s) + i.fly_in_s)) {
+    if (i.live || (i.fly_in_s > 0.0f && i.t_s >= times_of(i, p).arrives)) {
         return;
     }
     i.fly_in_s = std::max(0.0f, seconds);
@@ -61,8 +73,9 @@ bool intro_tick(Intro& i, const IntroParams& p, float dt) noexcept {
         return true;
     }
     i.t_s += dt;
-    if (i.t_s >= total_s(i, p)) {
-        i.t_s = total_s(i, p);
+    const float total = times_of(i, p).total;
+    if (i.t_s >= total) {
+        i.t_s = total;
         i.live = true;
         i.since_live_s = 0.0f;
     }
@@ -77,32 +90,51 @@ IntroPhase intro_phase(const Intro& i, const IntroParams& p) noexcept {
     if (i.live) {
         return IntroPhase::Live;
     }
-    const float appears = std::max(0.0f, p.delay_s);
-    const float arrives = appears + i.fly_in_s;
-    const float lit = arrives + std::max(0.0f, p.flicker_s);
-    return i.t_s < appears   ? IntroPhase::Wait
-           : i.t_s < arrives ? IntroPhase::FlyIn
-           : i.t_s < lit     ? IntroPhase::Flicker
-                             : IntroPhase::Swing;
+    const Times t = times_of(i, p);
+    return i.t_s < t.appears   ? IntroPhase::Wait
+           : i.t_s < t.arrives ? IntroPhase::FlyIn
+           : i.t_s < t.slid    ? IntroPhase::SlideIn
+                               : IntroPhase::Swing;
 }
 
 bool intro_live(const Intro& i) noexcept {
     return i.live;
 }
 
-float slide_remaining_s(const Intro& i, const IntroParams& p) noexcept {
+bool intro_flying(const Intro& i, const IntroParams& p) noexcept {
+    const IntroPhase phase = intro_phase(i, p);
+    return phase == IntroPhase::SlideIn || phase == IntroPhase::Swing;
+}
+
+float fly_in_remaining_s(const Intro& i, const IntroParams& p) noexcept {
     switch (intro_phase(i, p)) {
     case IntroPhase::Wait:
         return i.fly_in_s;
     case IntroPhase::FlyIn:
-        return std::max(0.0f, std::max(0.0f, p.delay_s) + i.fly_in_s - i.t_s);
+        return std::max(0.0f, times_of(i, p).arrives - i.t_s);
     default:
         return 0.0f;
     }
 }
 
-float slide_share(const Intro& i, const IntroParams& p) noexcept {
-    return i.fly_in_s > 0.0f ? std::clamp(slide_remaining_s(i, p) / i.fly_in_s, 0.0f, 1.0f) : 0.0f;
+float fly_in_share(const Intro& i, const IntroParams& p) noexcept {
+    return i.fly_in_s > 0.0f ? std::clamp(fly_in_remaining_s(i, p) / i.fly_in_s, 0.0f, 1.0f) : 0.0f;
+}
+
+float panel_slide(const Intro& i, const IntroParams& p) noexcept {
+    switch (intro_phase(i, p)) {
+    case IntroPhase::Wait:
+    case IntroPhase::FlyIn:
+        return 1.0f;
+    case IntroPhase::SlideIn: {
+        const Times t = times_of(i, p);
+        const float u =
+            std::clamp((i.t_s - t.arrives) / std::max(t.slid - t.arrives, 1.0e-6f), 0.0f, 1.0f);
+        return (1.0f - u) * (1.0f - u); // quick at first, easing in to its place
+    }
+    default:
+        return 0.0f;
+    }
 }
 
 bool panel_shown(const Intro& i, const IntroParams& p) noexcept {
@@ -110,22 +142,30 @@ bool panel_shown(const Intro& i, const IntroParams& p) noexcept {
     return phase != IntroPhase::Wait && phase != IntroPhase::FlyIn;
 }
 
-bool panel_lit(const Intro& i, const IntroParams& p) noexcept {
-    if (intro_phase(i, p) != IntroPhase::Flicker) {
-        return panel_shown(i, p); // lit from the swing on, and there's no panel before the flicker
+bool diagram_lit(const Intro& i, const IntroParams& p) noexcept {
+    switch (intro_phase(i, p)) {
+    case IntroPhase::Live:
+        return true;
+    case IntroPhase::Swing: {
+        const float since = i.t_s - times_of(i, p).slid;
+        if (p.flicker_s <= 0.0f || since >= p.flicker_s) {
+            return true;
+        }
+        const float u = std::clamp(since / p.flicker_s, 0.0f, 1.0f);
+        return std::any_of(std::begin(kLit), std::end(kLit),
+                           [u](const Span& s) { return u >= s.from && u < s.to; });
     }
-    const float start = std::max(0.0f, p.delay_s) + i.fly_in_s;
-    const float u = std::clamp((i.t_s - start) / std::max(p.flicker_s, 1.0e-6f), 0.0f, 1.0f);
-    return std::any_of(std::begin(kLit), std::end(kLit),
-                       [u](const Span& s) { return u >= s.from && u < s.to; });
+    default:
+        return false; // no panel yet, or it's still sliding in
+    }
 }
 
 float needle_swing(const Intro& i, const IntroParams& p, float overshoot) noexcept {
     if (intro_phase(i, p) != IntroPhase::Swing) {
         return i.live ? 1.0f : 0.0f;
     }
-    const float start = std::max(0.0f, p.delay_s) + i.fly_in_s + std::max(0.0f, p.flicker_s);
-    const float u = std::clamp((i.t_s - start) / std::max(p.swing_s, 1.0e-6f), 0.0f, 1.0f);
+    const float u =
+        std::clamp((i.t_s - times_of(i, p).slid) / std::max(p.swing_s, 1.0e-6f), 0.0f, 1.0f);
     const float peak = 1.0f + std::max(0.0f, overshoot);
     if (u < kPeakAt) {
         const float q = u / kPeakAt;

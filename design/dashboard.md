@@ -155,20 +155,25 @@ damage), so the simulation is the same with it or without. All numbers are (star
 
 ## Power-on
 
-(owner, 2026-12-11, #233) In a run's opening (`flight.md`, A run's opening) the panel comes up
-**dark** at your plane's spot (`intro.dark_share`, 0.3 of its brightness), **flickers on**
-(`intro.flicker_s`) and then its needles **swing up from zero** to their readings
-(`intro.swing_s`), springing past them by the wag's overshoot and settling back (no overshoot with
-Options > Display > Needle wag off). The needles that
+(owner, 2026-12-11, #233; reworked 2026-12-12) In a run's opening (`flight.md`, A run's opening)
+the panel **slides up from the bottom** of the screen, **lit**, its colour beside it on a wide
+screen coming up with it. Its needles sit at zero until they **swing up** to their readings,
+springing past them by the wag's overshoot and settling back (no overshoot with Options > Display >
+Needle wag off); the timing is the opening's (`flight.md`). The needles that
 swing are the airspeed, the altimeter's three, climb, the turn needle, pitch, the tachometer, fuel,
 oil and the runway timer, each from where its dial reads zero; the swing acts on the needle as the
 wag, a crack's jitter or a stuck gauge leaves it. The compass card, the clock, the targeting gauge,
-the slip ball, the weapons box, the lamps, the message strip and the damage diagram are simply there,
-dimmed with the rest while dark. The jet panel does the same: its speed and altitude tapes and
-figures (Mach and the climb too) count up from 0, and its engine and fuel bars and their figures rise
-from empty, never past full. `core/intro.*` drives it through two numbers on the panel's state:
-`glow`, the whole panel's brightness (the panel colour beside it on a wide screen too), and `swing`,
-how far the needles have come; at 1 and 1 the panel is as it always is.
+the slip ball, the weapons box, the lamps and the message strip are simply there. Only the **damage
+diagram** is dark, its whole box (the plane, the PILOT light, any crack), and it **flickers alive**;
+nothing else on the panel is ever dimmed. The jet panel does the same, its own diagram box dark:
+its speed and altitude tapes and figures (Mach and the climb too) count up from 0, and its engine
+and fuel bars and their figures rise from empty, never past full.
+
+`core/intro.*` drives it through two numbers on the panel's state: `diagram_glow`, the diagram
+box's brightness (it replaced `glow`, which dimmed the whole panel), and `swing`, how far the
+needles have come. At 1 and 1 the panel is as it always is. The slide is only where the panel is
+drawn: `DashboardView::draw`'s `slide`, the share of the panel still below the bottom (1 all, 0
+none), pushes it and its colour beside it down whole rows.
 
 ## The targeting gauge (an aid, not a period instrument)
 

@@ -414,44 +414,71 @@ TEST_CASE("The speed and altitude tapes always show a number beside the readout"
     }
 }
 
-TEST_CASE("Power-on: both panels dim by their glow, to black at none, as they are at 1") {
+TEST_CASE("Power-on: only the damage diagram's box dims, on both panels; the rest stays lit") {
     const ArtLayout war = war_layout();
     const ArtLayout jet = jet_layout();
     const ArtPictures war_art = stand_in(war);
     const ArtPictures jet_art = stand_in(jet);
     const auto painted = [&](PanelState s, float glow) {
-        s.glow = glow;
+        s.diagram_glow = glow;
         const bool is_jet = s.panel == PanelKind::Jet;
         Canvas c(kPanelW, kPanelH);
         paint_panel(c, is_jet ? jet : war, is_jet ? jet_art : war_art, s);
         return c;
     };
-    const auto light = [](const Canvas& c) {
-        std::uint64_t sum = 0;
-        for (const Colour p : c.pixels()) {
-            sum += ((p >> 16u) & 0xffu) + ((p >> 8u) & 0xffu) + (p & 0xffu);
-        }
-        return sum;
+    // The box as it's drawn: the pre-war one grown to 79 x 79 beside the taller strip, the jet's
+    // 3 px taller (arrange_layout).
+    const ArtRect war_box = *war.find("damage_background");
+    const ArtRect jet_box = *jet.find("damage_background");
+    CHECK(war_box.x == 399);
+    CHECK(war_box.y == 2);
+    CHECK(war_box.w == 79);
+    CHECK(war_box.h == 79);
+    CHECK(jet_box.x == 402);
+    CHECK(jet_box.y == 2);
+    CHECK(jet_box.w == 76);
+    CHECK(jet_box.h == 79);
+
+    // Each panel flying, and with its diagram's glass cracked twice and the pilot hurt: the
+    // cracks and the PILOT light dim with the rest of the box.
+    const auto cracked = [](PanelState s) {
+        s.diagram_cracks = 2;
+        s.health[static_cast<std::size_t>(Part::Cockpit)] = 0.4f;
+        return s;
     };
-    for (const PanelState& s : {busy(), jet_state()}) {
-        CAPTURE(static_cast<int>(s.panel));
+    for (const PanelState& s : {busy(), cracked(busy()), jet_state(), cracked(jet_state())}) {
+        const bool is_jet = s.panel == PanelKind::Jet;
+        CAPTURE(is_jet);
+        CAPTURE(s.diagram_cracks);
+        const ArtRect box = is_jet ? jet_box : war_box;
+        const auto inside = [&box](int x, int y) {
+            return x >= box.x && x < box.x + box.w && y >= box.y && y < box.y + box.h;
+        };
         const Canvas lit = painted(s, 1.0f);
+        CHECK(lit.pixels() == painted(s, 1.5f).pixels()); // no brighter than lit
         const Canvas dark = painted(s, 0.3f);
         const Canvas off = painted(s, 0.0f);
-        CHECK(lit.pixels() == painted(s, 1.5f).pixels()); // no brighter than lit
-        CHECK(light(dark) < light(lit));
-        CHECK(static_cast<double>(light(dark)) ==
-              doctest::Approx(0.3 * static_cast<double>(light(lit))).epsilon(0.02));
-        CHECK(light(off) == 0u);
-        // Every pixel alike, the wide screen's fill colour among them; the alpha kept.
-        bool each = true;
-        bool alpha = true;
-        for (std::size_t i = 0; i < lit.pixels().size(); ++i) {
-            each = each && dark.pixels()[i] == dimmed(lit.pixels()[i], 0.3f);
-            alpha = alpha && (off.pixels()[i] >> 24u) == (lit.pixels()[i] >> 24u);
+        int dimmed_wrong = 0;
+        int black_wrong = 0;
+        int outside_changed = 0;
+        int changed = 0;
+        for (int y = 0; y < kPanelH; ++y) {
+            for (int x = 0; x < kPanelW; ++x) {
+                const Colour was = lit.at(x, y);
+                if (inside(x, y)) {
+                    dimmed_wrong += dark.at(x, y) == dimmed(was, 0.3f) ? 0 : 1;
+                    // Black, its alpha kept.
+                    black_wrong += off.at(x, y) == (was & 0xff000000u) ? 0 : 1;
+                    changed += dark.at(x, y) != was ? 1 : 0;
+                } else {
+                    outside_changed += dark.at(x, y) != was || off.at(x, y) != was ? 1 : 0;
+                }
+            }
         }
-        CHECK(each);
-        CHECK(alpha);
+        CHECK(dimmed_wrong == 0);
+        CHECK(black_wrong == 0);
+        CHECK(outside_changed == 0);
+        CHECK(changed > box.w * box.h / 2); // the box really is darker
     }
 }
 

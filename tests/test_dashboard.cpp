@@ -30,6 +30,29 @@ TEST_CASE("Units: gauges read the nation's, and the setting rules arrows and ban
     CHECK(grouped(1005.0f, 1) == "1,005");
 }
 
+TEST_CASE("Sliding in, the panel is pushed down whole rows: all of it at 1, none at 0") {
+    CHECK(panel_slide_rows(0.0f, kPanelH) == 0); // in place, as always
+    CHECK(panel_slide_rows(1.0f, kPanelH) == kPanelH);
+    CHECK(panel_slide_rows(0.5f, kPanelH) == kPanelH / 2);
+    CHECK(panel_slide_rows(0.5f, 80) == 40);
+    CHECK(panel_slide_rows(0.25f, 82) == 21); // 20.5 to the nearest row
+    CHECK(panel_slide_rows(0.004f, 82) == 0);
+    CHECK(panel_slide_rows(0.995f, 82) == 82);
+    // Held to the panel: never above its place, never further than all of it.
+    CHECK(panel_slide_rows(-0.5f, kPanelH) == 0);
+    CHECK(panel_slide_rows(1.7f, kPanelH) == kPanelH);
+    CHECK(panel_slide_rows(std::nanf(""), kPanelH) == 0);
+    CHECK(panel_slide_rows(0.5f, 0) == 0);
+    // Every share in between is a whole row, falling as the panel comes up.
+    int last = kPanelH;
+    for (int i = 100; i >= 0; --i) {
+        const int rows = panel_slide_rows(static_cast<float>(i) / 100.0f, kPanelH);
+        CHECK(rows <= last);
+        CHECK(rows >= 0);
+        last = rows;
+    }
+}
+
 TEST_CASE("An ammunition counter has five drums, up to 99,999 rounds, and holds there") {
     CHECK(kAmmoDrums == 5);
     CHECK(kAmmoCounterMax == 99999);

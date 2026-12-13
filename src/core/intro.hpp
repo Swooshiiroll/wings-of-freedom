@@ -6,12 +6,14 @@
 
 namespace wof {
 
-// The mission intro (design/flight.md, A run's opening; #233): a run opens with a second's
-// wait, then your plane flies in from below the screen to its spot over ground that fills the
-// panel's strip; the dashboard comes up dark, flickers on, and its needles swing up from zero; then
-// your controls go live and the world starts moving. Nothing else moves until then: the plane isn't
-// really travelling, it's only drawn sliding in. A run's start plays it (a new run, Fly again,
-// Restart, the training range); a take-off from base starts live.
+// The mission intro (design/flight.md, A run's opening; #233): a run opens with a second's wait,
+// then your plane flies in from below the screen to its spot over ground that fills the panel's
+// strip. There the dashboard slides up from the bottom; its damage diagram flickers alive and its
+// needles swing up from zero while your plane flies on, with no controls; then your controls go
+// live and the world starts moving. Until then the world holds still (no wave clock, enemies, flak
+// or drones): in the fly-in the plane isn't really travelling, only drawn sliding in; after it your
+// plane really flies and nothing else does. A run's start plays it (a new run, Fly again, Restart,
+// the training range); a take-off from base starts live.
 //
 // The intro's clock is here, pure, one for each player. It reads no input: the front end asks
 // intro_tick whether the world takes the tick, and draws what the phase says.
@@ -19,19 +21,20 @@ namespace wof {
 // tuning.txt `intro.*`, all (start) values.
 struct IntroParams {
     float delay_s = 1.0f;      // the wait before your plane appears
-    float flicker_s = 0.5f;    // the panel flickering up from dark
-    float swing_s = 0.5f;      // its needles swinging up from zero
+    float slide_s = 1.0f;      // the dashboard sliding up from the bottom of the screen
+    float flicker_s = 0.5f;    // the damage diagram flickering alive, over the start of the swing
+    float swing_s = 2.0f;      // the needles swinging up from zero
     float title_fade_s = 0.3f; // the title fading once your controls are live
-    float dark_share = 0.3f;   // how bright the panel is while it's dark, of its lit brightness
+    float dark_share = 0.3f;   // how bright the diagram is while it's dark, of its lit brightness
 
     friend constexpr bool operator==(const IntroParams&, const IntroParams&) = default;
 };
 
 enum class IntroPhase : std::uint8_t {
     Wait,    // the view sits still; the plane hasn't appeared
-    FlyIn,   // the plane slides up the screen to its spot
-    Flicker, // the panel is up, flickering between dark and lit
-    Swing,   // lit, its needles swinging up from zero
+    FlyIn,   // the plane slides up the screen to its spot, the world held
+    SlideIn, // the dashboard slides up; your plane flies on, with no controls
+    Swing,   // the needles swing up and the diagram flickers alive; your plane flies on
     Live     // your controls work and the world runs
 };
 
@@ -70,15 +73,23 @@ void intro_set_fly_in(Intro& i, const IntroParams& p, float seconds) noexcept;
 [[nodiscard]] IntroPhase intro_phase(const Intro& i, const IntroParams& p) noexcept;
 [[nodiscard]] bool intro_live(const Intro& i) noexcept;
 
-// How long the plane still has to fly before it reaches its spot: all of the fly-in while it waits,
-// 0 from then on. And as a share of the fly-in, 1 to 0.
-[[nodiscard]] float slide_remaining_s(const Intro& i, const IntroParams& p) noexcept;
-[[nodiscard]] float slide_share(const Intro& i, const IntroParams& p) noexcept;
+// Whether your plane really flies, with no controls, while the world still holds: from the
+// dashboard's slide up to the end of the swing.
+[[nodiscard]] bool intro_flying(const Intro& i, const IntroParams& p) noexcept;
 
-// Whether the dashboard is on screen: from the flicker on. The ground fills its strip before.
+// How long the plane still has to fly in before it reaches its spot: all of the fly-in while it
+// waits, 0 from then on. And as a share of the fly-in, 1 to 0.
+[[nodiscard]] float fly_in_remaining_s(const Intro& i, const IntroParams& p) noexcept;
+[[nodiscard]] float fly_in_share(const Intro& i, const IntroParams& p) noexcept;
+
+// How much of the dashboard is still below the bottom of the screen, 1 to 0: all of it until the
+// slide starts, easing in over `slide_s`, none from then on.
+[[nodiscard]] float panel_slide(const Intro& i, const IntroParams& p) noexcept;
+// Whether the dashboard is on screen at all: from its slide on.
 [[nodiscard]] bool panel_shown(const Intro& i, const IntroParams& p) noexcept;
-// Whether it's lit at this moment: dark and lit by turns through the flicker, always lit after.
-[[nodiscard]] bool panel_lit(const Intro& i, const IntroParams& p) noexcept;
+// Whether the damage diagram is lit at this moment: dark while the panel slides in, then dark and
+// lit by turns over the first `flicker_s` of the swing, always lit after.
+[[nodiscard]] bool diagram_lit(const Intro& i, const IntroParams& p) noexcept;
 
 // How far the needles have swung from zero to their readings, 0 to 1, in the swing: they spring
 // past the reading by `overshoot` (the wag's own, look.wag_overshoot) and settle back. 0 before

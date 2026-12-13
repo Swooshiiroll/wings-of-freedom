@@ -6,7 +6,7 @@ changes the game adds a line under Unreleased.
 
 ## [Unreleased]
 
-- A run now opens with a fly-in. Your plane flies up the screen to its place, the dashboard comes up dark and flickers on, its needles swing up from zero, and only then do your controls work and the battle start. It plays for a new run, Fly again, Restart and the training range; taking off from base is as quick as before.
+- A run now opens with a fly-in. Your plane flies up the screen to its place and flies on while the dashboard slides up, its damage diagram flickers alive and its needles come up slowly; only then do your controls work and the battle start. It plays for a new run, Fly again, Restart and the training range; taking off from base is as quick as before.
 
 ## [0.1.0] - 2026-12-12
 

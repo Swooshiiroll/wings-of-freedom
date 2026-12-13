@@ -814,7 +814,8 @@ TEST_CASE("Power-on: a reading swings from its rest to itself, past it, and is e
     for (const float reading : {0.1f, -14.999f, 123.456f, 359.9f}) {
         CHECK(swung(-150.0f, reading, 1.0f) == reading); // bit for bit
     }
-    // The panel's brightness: each colour scaled, its alpha kept; black at none, as it was at 1.
+    // The damage diagram's brightness: each colour scaled, its alpha kept; black at none, as it
+    // was at 1.
     CHECK(dimmed(rgb(200, 100, 50, 128), 0.5f) == rgb(100, 50, 25, 128));
     CHECK(dimmed(rgb(200, 100, 50), 0.3f) == rgb(60, 30, 15));
     CHECK(dimmed(rgb(200, 100, 50), 0.0f) == rgb(0, 0, 0));
@@ -968,6 +969,50 @@ TEST_CASE(
         // The needles do.
         CHECK_FALSE(same_in(c, lit, *p.layout.find("airspeed_face")));
         CHECK_FALSE(same_in(c, lit, *p.layout.find("runway_face")));
+    }
+}
+
+TEST_CASE("Power-on: the damage diagram dims alone, plane and PILOT light too, needles or not") {
+    const Painted p;
+    const ArtRect box = *p.layout.find("damage_background");
+    const auto inside = [&box](int x, int y) {
+        return x >= box.x && x < box.x + box.w && y >= box.y && y < box.y + box.h;
+    };
+    PanelState s = armed_plane();
+    s.speed_mph = 187.0f;
+    s.throttle = 0.8f;
+    s.edge = true;
+    s.message = "WAVE 1";
+    s.health[static_cast<std::size_t>(Part::Cockpit)] = 0.4f;
+    for (const float swing : {0.0f, 1.0f}) { // the needles at rest, and on their readings
+        CAPTURE(swing);
+        PanelState t = s;
+        t.swing = swing;
+        const Canvas lit = p.paint(t);
+        t.diagram_glow = 0.3f;
+        const Canvas dark = p.paint(t);
+        // The box's own art, the plane on it and the PILOT light, each at 0.3 of its brightness.
+        CHECK(lit.at(box.x, box.y) == p.own.at("damage_background"));
+        CHECK(dark.at(box.x, box.y) == dimmed(p.own.at("damage_background"), 0.3f));
+        const int plane = count(lit, damage_tint(1.0f), box);
+        CHECK(plane > 100);
+        CHECK(count(dark, dimmed(damage_tint(1.0f), 0.3f), box) == plane);
+        CHECK(count(dark, damage_tint(1.0f), box) == 0);
+        CHECK(p.middle(dark, "damage_pilot_light") == dimmed(damage_tint(0.4f), 0.3f));
+        // Everything else as lit: the dials, the lamps, the weapons box, the strip.
+        int outside = 0;
+        int in_box = 0;
+        for (int y = 0; y < kPanelH; ++y) {
+            for (int x = 0; x < kPanelW; ++x) {
+                if (inside(x, y)) {
+                    in_box += dark.at(x, y) == dimmed(lit.at(x, y), 0.3f) ? 0 : 1;
+                } else {
+                    outside += dark.at(x, y) == lit.at(x, y) ? 0 : 1;
+                }
+            }
+        }
+        CHECK(in_box == 0);
+        CHECK(outside == 0);
     }
 }
 
