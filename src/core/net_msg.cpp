@@ -429,6 +429,34 @@ bool decode(std::span<const std::uint8_t> msg, Roster& out) {
     return true;
 }
 
+std::vector<std::uint8_t> encode(const SaveText& m, MsgKind kind) {
+    ByteWriter w = start_msg(kind);
+    w.u8(static_cast<std::uint8_t>(m.nation));
+    w.str(m.progress);
+    return w.take();
+}
+
+bool decode(std::span<const std::uint8_t> msg, MsgKind kind, SaveText& out) {
+    if (kind != MsgKind::SaveUpdate && kind != MsgKind::SaveChange) {
+        return false;
+    }
+    ByteReader r(msg);
+    if (!open_msg(msg, kind, r)) {
+        return false;
+    }
+    SaveText m;
+    const std::uint8_t nation = r.u8();
+    m.progress = r.str(kSaveTextMax);
+    if (!r.done() || std::none_of(kRosterNations.begin(), kRosterNations.end(), [nation](Nation n) {
+            return static_cast<std::uint8_t>(n) == nation;
+        })) {
+        return false;
+    }
+    m.nation = static_cast<Nation>(nation);
+    out = std::move(m);
+    return true;
+}
+
 std::vector<std::uint8_t> encode(Request req) {
     ByteWriter w = start_msg(MsgKind::Request);
     w.u8(static_cast<std::uint8_t>(req));
@@ -441,7 +469,7 @@ bool decode(std::span<const std::uint8_t> msg, Request& out) {
         return false;
     }
     const std::uint8_t v = r.u8();
-    if (!r.done() || v > static_cast<std::uint8_t>(Request::NotReady)) {
+    if (!r.done() || v > static_cast<std::uint8_t>(Request::HangarDone)) {
         return false;
     }
     out = static_cast<Request>(v);
@@ -608,6 +636,7 @@ std::optional<HeightRule> requested_aim(Request r) noexcept {
     case Request::TakeOff:
     case Request::Ready:
     case Request::NotReady:
+    case Request::HangarDone:
         break;
     }
     return std::nullopt;

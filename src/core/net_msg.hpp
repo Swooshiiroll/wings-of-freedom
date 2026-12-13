@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "core/input.hpp"
+#include "core/planes.hpp"
 #include "core/weapons.hpp"
 
 namespace wof {
@@ -19,8 +20,8 @@ namespace wof {
 
 // The messages' version: a change to any message bumps it, and a host refuses a player whose
 // protocol differs, as it does another game version.
-// 2: the lobby; 3: the secure connection (#338).
-inline constexpr std::uint32_t kNetProtocol = 3;
+// 2: the lobby; 3: the secure connection; 4: multiplayer saves (#338).
+inline constexpr std::uint32_t kNetProtocol = 4;
 inline constexpr std::uint16_t kDefaultPort = 47815;    // (proposed, design/multiplayer.md)
 inline constexpr std::uint32_t kLanMagic = 0x4C464F57u; // "WOFL": a LAN query or reply
 inline constexpr std::size_t kKeyBytes = 32;            // a public key
@@ -97,13 +98,16 @@ enum class MsgKind : std::uint8_t {
     LanQuery,  // a player's broadcast: any games here?
     LanReply,  // a host's answer
     // The game itself (core/net_sync.hpp).
-    GameStart, // host to player: the battle's setup
-    Snapshot,  // host to player, 30 times a second: the world now
-    Events,    // host to player: a tick's events
-    FlakGuns,  // host to player: the enemy's guns on the ground, when they change
-    Roster,    // host to player: every seat's pilot, when one joins or leaves
-    Request,   // player to host: something that isn't a command (take off now)
-    Lobby,     // host to player: the lobby, when it changes (core/lobby.hpp)
+    GameStart,  // host to player: the battle's setup
+    Snapshot,   // host to player, 30 times a second: the world now
+    Events,     // host to player: a tick's events
+    FlakGuns,   // host to player: the enemy's guns on the ground, when they change
+    Roster,     // host to player: every seat's pilot, when one joins or leaves
+    Request,    // player to host: something that isn't a command (take off now)
+    Lobby,      // host to player: the lobby, when it changes (core/lobby.hpp)
+    SaveUpdate, // host to player: their multiplayer save (SaveText)
+    SaveChange, // player to host: their Hangar's changes to it (SaveText)
+    FitChange, // host to player: a seat's plane and fits, for its next take-off (core/net_sync.hpp)
 };
 // The kind a message starts with, or none (0) for one too short.
 [[nodiscard]] MsgKind msg_kind(std::span<const std::uint8_t> msg) noexcept;
@@ -201,6 +205,20 @@ struct Roster {
 [[nodiscard]] std::vector<std::uint8_t> encode(const Roster& m);
 [[nodiscard]] bool decode(std::span<const std::uint8_t> msg, Roster& out);
 
+// A player's multiplayer save between the host and their game (#338, PR 6b): the nation tab and
+// the progress, in progress.txt's text (core/progress.hpp). As a SaveUpdate, the host's copy, to
+// the player; as a SaveChange, the player's Hangar's, to the host (core/mp_files.hpp checks it).
+struct SaveText {
+    Nation nation = Nation::US;
+    std::string progress;
+    friend bool operator==(const SaveText&, const SaveText&) = default;
+};
+inline constexpr std::size_t kSaveTextMax = 1u << 16;
+[[nodiscard]] std::vector<std::uint8_t> encode(const SaveText& m, MsgKind kind);
+// False for another kind (`kind` is SaveUpdate or SaveChange), a nation not on the roster, or a
+// message cut short or too long.
+[[nodiscard]] bool decode(std::span<const std::uint8_t> msg, MsgKind kind, SaveText& out);
+
 // A player's request to the host, sent reliably.
 enum class Request : std::uint8_t {
     TakeOff, // at base: take off now, before the time there is up
@@ -211,6 +229,8 @@ enum class Request : std::uint8_t {
     // In the lobby: Ready, or not (design/multiplayer.md, The lobby).
     Ready,
     NotReady,
+    // A late joiner out of the Hangar: take off at the wave's clear (core/seats.hpp).
+    HangarDone,
 };
 // The request that sets an aim rule, and the rule a request sets (none for another request).
 [[nodiscard]] Request aim_request(HeightRule rule) noexcept;

@@ -1,9 +1,12 @@
 #include "core/mp_files.hpp"
 
+#include <algorithm>
 #include <cctype>
 #include <span>
 #include <vector>
 
+#include "core/fitting.hpp"
+#include "core/look.hpp"
 #include "core/planes.hpp"
 #include "core/text.hpp"
 #include "core/weapons.hpp"
@@ -139,7 +142,8 @@ bool from_identity(std::string_view text, MpIdentity& id, std::string& errors) {
 
 std::string to_mp_save(const MpSave& s) {
     return "# Wings of Freedom multiplayer save, kept by the host\npilot = " + s.pilot +
-           "\nkey = " + to_hex(s.key) + "\nip = " + s.ip + "\n" + to_slot(s.progress, s.stamp);
+           "\nkey = " + to_hex(s.key) + "\nip = " + s.ip +
+           "\nnation = " + lower(nation_name(s.nation)) + "\n" + to_slot(s.progress, s.stamp);
 }
 
 bool from_mp_save(std::string_view text, MpSave& s, std::string& errors, const Prices& prices) {
@@ -170,6 +174,17 @@ bool from_mp_save(std::string_view text, MpSave& s, std::string& errors, const P
             }
         } else if (eq != std::string_view::npos && k == "ip") {
             s.ip = std::string(v);
+        } else if (eq != std::string_view::npos && k == "nation") {
+            bool known = false;
+            for (const Nation n : kRosterNations) {
+                if (v == lower(nation_name(n))) {
+                    s.nation = n;
+                    known = true;
+                }
+            }
+            if (!known) {
+                report_line(errors, line, "not a nation on the roster");
+            }
         } else {
             rest.append(raw);
         }
@@ -181,6 +196,103 @@ bool from_mp_save(std::string_view text, MpSave& s, std::string& errors, const P
 
 std::string mp_save_file(const PublicKey& key) {
     return to_hex(std::span<const std::uint8_t>(key.data(), 8)) + ".txt";
+}
+
+Fit save_fit(const Progress& p, Nation n) noexcept {
+    const NationProgress& np = p.nations[static_cast<std::size_t>(nation_slot(n))];
+    const FighterLine line = fighter_line(np.nation);
+    const auto step =
+        static_cast<std::size_t>(std::clamp(np.flying, 0, static_cast<int>(line.size()) - 1));
+    return Fit{line[step], np.planes[step].owned ? np.planes[step].fitted : Outfit{}};
+}
+
+Look save_look(const Progress& p, Nation n) noexcept {
+    const NationProgress& np = p.nations[static_cast<std::size_t>(nation_slot(n))];
+    const FighterLine line = fighter_line(np.nation);
+    const auto step =
+        static_cast<std::size_t>(std::clamp(np.flying, 0, static_cast<int>(line.size()) - 1));
+    const PlaneProgress& plane = np.planes[step];
+    return has_looks(line[step]) && owns_look(plane, plane.look) ? plane.look : Look::Plain;
+}
+
+bool hangar_change(Progress& save, const Progress& wanted, const Prices& prices,
+                   const WeaponParams& weapon) {
+    Progress next = save;
+    for (std::size_t k = 0; k < next.nations.size(); ++k) {
+        NationProgress& n = next.nations[k];
+        const NationProgress& w = wanted.nations[k];
+        if (w.nation != n.nation) {
+            return false;
+        }
+        const FighterLine line = fighter_line(n.nation);
+        // Nothing past the line's end changes, and nothing owned is given up.
+        for (std::size_t s = line.size(); s < n.planes.size(); ++s) {
+            if (!(w.planes[s] == n.planes[s])) {
+                return false;
+            }
+        }
+        // The planes bought, in the line's order (cheapest first), as the Hangar buys them.
+        for (std::size_t s = 0; s < line.size(); ++s) {
+            const bool had = n.planes[s].owned;
+            if (had && !w.planes[s].owned) {
+                return false;
+            }
+            if (!had && w.planes[s].owned && !buy_plane(n, static_cast<int>(s), prices)) {
+                return false;
+            }
+        }
+        // Then the fits bought on each, step by step (a stacked fit after the one below it).
+        for (std::size_t s = 0; s < line.size(); ++s) {
+            for (int part = 0; part < kFitParts; ++part) {
+                const auto i = static_cast<std::size_t>(part);
+                const std::uint16_t had = n.planes[s].fits[i];
+                const std::uint16_t has = w.planes[s].fits[i];
+                if ((had & ~has) != 0u) {
+                    return false;
+                }
+                for (int step = 1; step < 16; ++step) {
+                    const auto bit = static_cast<std::uint16_t>(1u << static_cast<unsigned>(step));
+                    if ((has & bit) == 0u || (had & bit) != 0u) {
+                        continue;
+                    }
+                    const auto fp = static_cast<FitPart>(part);
+                    const int price = fit_price(line[s], fp, step, prices, weapon);
+                    if (!buy_fit(n, static_cast<int>(s), fp, step, price)) {
+                        return false;
+                    }
+                }
+            }
+        }
+        if (n.points != w.points) {
+            return false; // their game did other sums: not a change the Hangar made
+        }
+        // The choices: only what the save owns.
+        if (w.flying < 0 || static_cast<std::size_t>(w.flying) >= line.size() ||
+            !n.planes[static_cast<std::size_t>(w.flying)].owned) {
+            return false;
+        }
+        n.flying = w.flying;
+        for (std::size_t s = 0; s < line.size(); ++s) {
+            PlaneProgress& p = n.planes[s];
+            const PlaneProgress& want = w.planes[s];
+            if (!(want.fitted == p.fitted) && !p.owned) {
+                return false;
+            }
+            for (int part = 0; part < kFitParts; ++part) {
+                const auto fp = static_cast<FitPart>(part);
+                if (!owns_fit(p, fp, want.fitted.at(fp))) {
+                    return false;
+                }
+            }
+            if (!owns_look(p, want.look)) {
+                return false;
+            }
+            p.fitted = want.fitted;
+            p.look = want.look;
+        }
+    }
+    save = next;
+    return true;
 }
 
 SaveMatch match_save(const std::vector<MpSave>& saves, std::string_view name, const PublicKey& key,

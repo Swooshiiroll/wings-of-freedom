@@ -244,7 +244,8 @@ void write_seat(ByteWriter& w, const Seat& s) {
     put_enum(w, s.state);
     w.u16(to_u16(s.timer_s, kTime));
     put_enum(w, s.aim);
-    w.u8(pack({s.sos_landing, s.go_now, s.leaving, s.score.earns, s.last.banked, s.last.sos}));
+    w.u8(pack(
+        {s.sos_landing, s.go_now, s.leaving, s.score.earns, s.last.banked, s.last.sos, s.hangar}));
     for (const int v :
          {s.score.fighters, s.score.bombers, s.score.guns, s.score.points, s.score.chain,
           s.score.waves, s.tally.fighters, s.tally.bombers, s.tally.landings, s.tally.banked,
@@ -269,6 +270,7 @@ Seat read_seat(ByteReader& r) {
     s.score.earns = bit(flags, 3);
     s.last.banked = bit(flags, 4);
     s.last.sos = bit(flags, 5);
+    s.hangar = bit(flags, 6);
     for (int* v :
          {&s.score.fighters, &s.score.bombers, &s.score.guns, &s.score.points, &s.score.chain,
           &s.score.waves, &s.tally.fighters, &s.tally.bombers, &s.tally.landings, &s.tally.banked,
@@ -767,6 +769,30 @@ bool decode(std::span<const std::uint8_t> msg, GameStart& out) {
         return false;
     }
     out = std::move(m);
+    return true;
+}
+
+std::vector<std::uint8_t> encode(const FitChange& m) {
+    ByteWriter w = start_msg(MsgKind::FitChange);
+    w.u8(m.seat);
+    put_enum(w, m.fit.type);
+    w.bytes(m.fit.outfit.step);
+    return w.take();
+}
+
+bool decode(std::span<const std::uint8_t> msg, FitChange& out) {
+    ByteReader r(msg);
+    if (!open_msg(msg, MsgKind::FitChange, r)) {
+        return false;
+    }
+    FitChange m;
+    m.seat = r.u8();
+    m.fit.type = get_type(r);
+    r.bytes(m.fit.outfit.step);
+    if (!r.done() || m.seat >= kMaxSeats) {
+        return false;
+    }
+    out = m;
     return true;
 }
 

@@ -122,6 +122,16 @@ struct FlakNews {
 [[nodiscard]] std::vector<std::uint8_t> encode(const FlakNews& m);
 // Each reads a whole message of its kind, or returns false (core/net_msg.hpp's rules).
 [[nodiscard]] bool decode(std::span<const std::uint8_t> msg, GameStart& out);
+
+// A seat's plane and fits changed in the Hangar (#338, PR 6b): for its next take-off, on every
+// game (Rules::fits). Its paint goes with its body in the snapshots.
+struct FitChange {
+    std::uint8_t seat = 0;
+    Fit fit;
+    friend bool operator==(const FitChange&, const FitChange&) = default;
+};
+[[nodiscard]] std::vector<std::uint8_t> encode(const FitChange& m);
+[[nodiscard]] bool decode(std::span<const std::uint8_t> msg, FitChange& out);
 [[nodiscard]] bool decode(std::span<const std::uint8_t> msg, Snapshot& out);
 [[nodiscard]] bool decode(std::span<const std::uint8_t> msg, TickEvents& out);
 [[nodiscard]] bool decode(std::span<const std::uint8_t> msg, FlakNews& out);

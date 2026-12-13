@@ -15,6 +15,7 @@ add_executable(wof_tests
   test_seats.cpp
   test_lobby.cpp
   test_mp_files.cpp
+  test_mp_saves.cpp
   test_mp_front.cpp
   test_mp_screens.cpp
   test_game_link.cpp

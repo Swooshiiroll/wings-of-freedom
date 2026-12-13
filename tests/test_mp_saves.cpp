@@ -1,0 +1,243 @@
+#include <string>
+#include <vector>
+
+#include "core/fitting.hpp"
+#include "core/hangar.hpp"
+#include "core/mp_files.hpp"
+#include "core/net_msg.hpp"
+#include "core/net_sync.hpp"
+#include "core/seats.hpp"
+#include "core/tuning.hpp"
+
+#include <doctest/doctest.h>
+
+using namespace wof;
+
+// Multiplayer saves (design/multiplayer.md, Players, names and saves; #338 PR 6b): the Hangar's
+// changes checked on the host, what a save flies, and the late joiner's stop in the Hangar.
+
+namespace {
+
+const Prices kPrices{};
+const WeaponParams kWeapons{};
+
+NationProgress& us(Progress& p) {
+    return p.nations[static_cast<std::size_t>(nation_slot(Nation::US))];
+}
+
+// A fit a plane can take (a part's first step past the factory's), with its price; step 0 if
+// there's none.
+struct CheapFit {
+    FitPart part = FitPart::Engine;
+    int step = 0;
+    int price = 0;
+};
+CheapFit cheap_fit(PlaneId plane) {
+    for (int part = 0; part < kFitParts; ++part) {
+        const auto fp = static_cast<FitPart>(part);
+        const int price = fit_price(plane, fp, 1, kPrices, kWeapons);
+        Progress p;
+        us(p).points = 1'000'000;
+        if (buy_fit(us(p), 0, fp, 1, price)) {
+            return {fp, 1, price};
+        }
+    }
+    return {};
+}
+
+} // namespace
+
+TEST_CASE("The Hangar's changes to a save: what it bought, paid for, and picked from its own") {
+    Progress save;
+    us(save).points = 20'000;
+    Progress wanted = save;
+    // Bought the second plane, picked it, and bought and fitted a fit on the first.
+    NationProgress& w = us(wanted);
+    REQUIRE(buy_plane(w, 1, kPrices));
+    w.flying = 1;
+    const PlaneId first = fighter_line(Nation::US)[0];
+    const CheapFit fit = cheap_fit(first);
+    REQUIRE(fit.step > 0);
+    REQUIRE(buy_fit(w, 0, fit.part, fit.step, fit.price));
+    w.planes[0].fitted.set(fit.part, fit.step);
+    REQUIRE(hangar_change(save, wanted, kPrices, kWeapons));
+    CHECK(us(save).points == 20'000 - plane_price(1, kPrices) - fit.price);
+    CHECK(us(save).planes[1].owned);
+    CHECK(us(save).flying == 1);
+    CHECK(us(save).planes[0].fitted.at(fit.part) == fit.step);
+    CHECK(save == wanted);
+    // Nothing new: the same save again is fine.
+    CHECK(hangar_change(save, wanted, kPrices, kWeapons));
+}
+
+TEST_CASE("A save change the Hangar couldn't make is refused whole, the save untouched") {
+    Progress save;
+    us(save).points = 5'000;
+    const Progress before = save;
+    const auto refused = [&](const Progress& wanted) {
+        Progress s = save;
+        const bool ok = hangar_change(s, wanted, kPrices, kWeapons);
+        CHECK(s == before); // untouched
+        return !ok;
+    };
+    {
+        Progress w = save; // points out of thin air
+        us(w).points = 50'000;
+        CHECK(refused(w));
+    }
+    {
+        Progress w = save; // a plane it can't afford
+        us(w).planes[5].owned = true;
+        us(w).points -= plane_price(5, kPrices);
+        CHECK(refused(w));
+    }
+    {
+        Progress w = save; // a plane for free
+        us(w).planes[1].owned = true;
+        CHECK(refused(w));
+    }
+    {
+        Progress w = save; // flying one it doesn't own
+        us(w).flying = 3;
+        CHECK(refused(w));
+    }
+    {
+        Progress w = save; // a fit fitted that it doesn't own
+        const CheapFit fit = cheap_fit(fighter_line(Nation::US)[0]);
+        us(w).planes[0].fitted.set(fit.part, fit.step);
+        CHECK(refused(w));
+    }
+    {
+        Progress w = save; // a paint look earned out of thin air
+        us(w).planes[0].looks = 0xff;
+        us(w).planes[0].look = Look::Ace;
+        CHECK(refused(w));
+    }
+    {
+        Progress w = save; // the first plane given up
+        us(w).planes[0].owned = false;
+        CHECK(refused(w));
+    }
+    {
+        Progress w = save; // another nation's slot claiming another nation
+        w.nations[1].nation = Nation::US;
+        CHECK(refused(w));
+    }
+}
+
+TEST_CASE("A save's own paint look and bests stay the host's; it flies the look it owns") {
+    Progress save;
+    us(save).planes[0].looks = static_cast<std::uint8_t>(1u << static_cast<unsigned>(Look::Ace));
+    us(save).planes[0].best_kills = 7;
+    Progress wanted = save;
+    us(wanted).planes[0].look = Look::Ace; // owned: picked
+    REQUIRE(hangar_change(save, wanted, kPrices, kWeapons));
+    CHECK(us(save).planes[0].look == Look::Ace);
+    CHECK(us(save).planes[0].best_kills == 7);
+    const PlaneId first = fighter_line(Nation::US)[0];
+    CHECK(save_look(save, Nation::US) == (has_looks(first) ? Look::Ace : Look::Plain));
+    // What it flies: the nation's chosen plane, its fits.
+    us(save).planes[0].fitted = Outfit{};
+    const Fit f = save_fit(save, Nation::US);
+    CHECK(f.type == first);
+    CHECK(f.outfit == Outfit{});
+    CHECK(save_fit(save, Nation::Germany).type == fighter_line(Nation::Germany)[0]);
+}
+
+TEST_CASE("A multiplayer save keeps the nation it flies from") {
+    MpSave s;
+    s.pilot = "WREN";
+    s.key.fill(3);
+    s.ip = "192.168.0.50";
+    s.nation = Nation::UK;
+    us(s.progress).points = 1234;
+    MpSave back;
+    std::string errors;
+    REQUIRE(from_mp_save(to_mp_save(s), back, errors));
+    CHECK(errors.empty());
+    CHECK(back.nation == Nation::UK);
+    CHECK(us(back.progress).points == 1234);
+    std::string bad;
+    MpSave odd;
+    CHECK(from_mp_save("pilot = WREN\nkey = " + std::string(64, 'a') + "\nnation = mars\n", odd,
+                       bad));
+    CHECK(bad.find("nation") != std::string::npos);
+    CHECK(odd.nation == Nation::US);
+}
+
+TEST_CASE("The save and plane messages come through whole, and bad ones are refused") {
+    const SaveText t{Nation::Germany, "format = 3\nus.points = 10\n"};
+    for (const MsgKind kind : {MsgKind::SaveUpdate, MsgKind::SaveChange}) {
+        SaveText back;
+        REQUIRE(decode(encode(t, kind), kind, back));
+        CHECK(back == t);
+    }
+    SaveText wrong;
+    CHECK_FALSE(decode(encode(t, MsgKind::SaveUpdate), MsgKind::SaveChange, wrong));
+    std::vector<std::uint8_t> bad_nation = encode(t, MsgKind::SaveUpdate);
+    bad_nation[1] = static_cast<std::uint8_t>(Nation::USSR); // not on the roster
+    CHECK_FALSE(decode(bad_nation, MsgKind::SaveUpdate, wrong));
+    FitChange f;
+    f.seat = 3;
+    f.fit.type = PlaneId::Bf109B;
+    f.fit.outfit.set(FitPart::Engine, 2);
+    FitChange fb;
+    REQUIRE(decode(encode(f), fb));
+    CHECK(fb == f);
+    std::vector<std::uint8_t> far = encode(f);
+    far[1] = 200; // no such seat
+    CHECK_FALSE(decode(far, fb));
+    Request r = Request::TakeOff;
+    REQUIRE(decode(encode(Request::HangarDone), r));
+    CHECK(r == Request::HangarDone);
+}
+
+TEST_CASE("A late joiner in the Hangar is in the game, and takes off only once out of it") {
+    Tuning t;
+    Rules& rules = t.rules;
+    rules.add_fit(Fit{PlaneId::P12E, Outfit{}});
+    rules.add_fit(Fit{PlaneId::P12E, Outfit{}});
+    World w;
+    start_seats(w, rules, 2, 0b1u);
+    w.waves.enabled = false; // nothing to wait for: a joiner would go at once
+    join_seat(w, 1, true);
+    CHECK(w.seats[1].state == SeatState::Joining);
+    CHECK(w.seats[1].hangar);
+    CHECK(players_in_game(w) == 2); // counted from the start (owner, 2026-12-13)
+    for (int i = 0; i < 30; ++i) {
+        step(w, std::vector<InputCommand>(2), rules);
+    }
+    CHECK(w.seats[1].state == SeatState::Joining); // still choosing
+    leave_hangar(w, 1);
+    step(w, std::vector<InputCommand>(2), rules);
+    CHECK(w.seats[1].state == SeatState::Flying);
+    // A joiner without the Hangar (the default) goes at once, as before.
+    World w2;
+    start_seats(w2, rules, 2, 0b1u);
+    w2.waves.enabled = false;
+    join_seat(w2, 1);
+    step(w2, std::vector<InputCommand>(2), rules);
+    CHECK(w2.seats[1].state == SeatState::Flying);
+}
+
+TEST_CASE("The Hangar on a multiplayer save: DONE and PAINT, no Quit, reset or secret plane") {
+    Progress p;
+    Hangar h = open_hangar(us(p));
+    h.multiplayer = true;
+    hangar_secret(h, true, false); // even unlocked, it isn't offered
+    hangar_point(h, kHangarQuit);
+    CHECK(h.row != kHangarQuit);
+    hangar_point(h, kHangarSecret);
+    CHECK(h.row != kHangarSecret);
+    hangar_point(h, kHangarReset);
+    REQUIRE(h.row == kHangarReset);
+    const int points = us(p).points;
+    CHECK(hangar_select(h, us(p), kPrices) == HangarAction::Paint);
+    CHECK(hangar_select(h, us(p), kPrices) == HangarAction::Paint); // never a reset
+    CHECK(us(p).points == points);
+    // Down from PAINT goes round to the nation tab, past where Quit would be.
+    hangar_move(h, 1);
+    CHECK(h.row == kHangarNation);
+    hangar_point(h, kHangarFly);
+    CHECK(hangar_select(h, us(p), kPrices) == HangarAction::Fly);
+}

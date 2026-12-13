@@ -55,9 +55,12 @@ struct Seat {
     bool sos_landing = false;               // the last landing was under the SOS
     bool go_now = false;                    // asked to take off before its time at base is up
     bool leaving = false;                   // leaving the game: empty once down or landed
-    RunScore score;                         // this sortie, unbanked
-    RunTally tally;                         // the whole game
-    Payout last;                            // the last landing's
+    // Joining: still in the Hangar, choosing a plane (owner, 2026-12-13: a late joiner goes there
+    // first, in the game meanwhile). Out of it, they take off at the wave's clear as any joiner.
+    bool hangar = false;
+    RunScore score; // this sortie, unbanked
+    RunTally tally; // the whole game
+    Payout last;    // the last landing's
     int deaths = 0;
     int teamkills = 0;
     // What has hit this plane since it took off: the body (or -2 for flak) and how much. The
@@ -107,8 +110,11 @@ struct Match {
 // world) and fit s (rules.fits). The seats in `occupied` (a bit per seat) take off together in
 // formation; the others are empty, their planes parked.
 void start_seats(World& w, const Rules& rules, int count, std::uint32_t occupied);
-// A player arrives in an empty seat: they take off when the current wave is cleared.
-void join_seat(World& w, int s);
+// A player arrives in an empty seat: they take off when the current wave is cleared. `hangar`:
+// they go to the Hangar first (a late joiner, owner 2026-12-13), and take off only once out of it.
+void join_seat(World& w, int s, bool hangar = false);
+// A late joiner is out of the Hangar: they take off at the wave's clear (at once, if it's clear).
+void leave_hangar(World& w, int s) noexcept;
 // A player leaves: in the air their plane goes down as if its pilot were killed, and the seat is
 // empty once it has crashed; at base or down, at once.
 void leave_seat(World& w, const Rules& rules, int s);

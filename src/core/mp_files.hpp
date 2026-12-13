@@ -10,6 +10,7 @@
 #include "core/net_msg.hpp"
 #include "core/progress.hpp"
 #include "core/slots.hpp"
+#include "core/world.hpp"
 
 namespace wof {
 
@@ -37,6 +38,7 @@ struct MpSave {
     std::string pilot;
     PublicKey key{};
     std::string ip;
+    Nation nation = Nation::US; // the nation tab: whose line the save flies from
     Progress progress;
     SlotStamp stamp;
 };
@@ -53,5 +55,19 @@ struct SaveMatch {
 };
 [[nodiscard]] SaveMatch match_save(const std::vector<MpSave>& saves, std::string_view name,
                                    const PublicKey& key, std::string_view ip) noexcept;
+
+// What a save flies (its nation's chosen plane, the fits on it), and the paint that plane wears
+// (one the save owns).
+[[nodiscard]] Fit save_fit(const Progress& p, Nation n) noexcept;
+[[nodiscard]] Look save_look(const Progress& p, Nation n) noexcept;
+
+// The Hangar's changes to a save, from a player's game (#338, PR 6b): `wanted` is the save as
+// their Hangar left it. The host makes the same purchases again, in order, on its own copy (planes,
+// then fits, each at its price from `prices` and `weapon`), and takes the choices (the plane to
+// fly, the fits on each, the paint) only where the save owns them. Points left must match; paint
+// looks and bests can't come this way (they're earned). False, and `save` unchanged, for anything
+// else: a modified game can't buy what it can't afford, or pick what it doesn't own.
+bool hangar_change(Progress& save, const Progress& wanted, const Prices& prices,
+                   const WeaponParams& weapon);
 
 } // namespace wof

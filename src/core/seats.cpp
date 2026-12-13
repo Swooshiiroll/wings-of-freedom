@@ -248,12 +248,19 @@ void start_seats(World& w, const Rules& rules, int count, std::uint32_t occupied
     update_middle(w);
 }
 
-void join_seat(World& w, int s) {
+void join_seat(World& w, int s, bool hangar) {
     if (seat_of(w, s) < 0 || w.seats[at(s)].state != SeatState::Empty) {
         return;
     }
     w.seats[at(s)] = Seat{};
     w.seats[at(s)].state = SeatState::Joining;
+    w.seats[at(s)].hangar = hangar;
+}
+
+void leave_hangar(World& w, int s) noexcept {
+    if (seat_of(w, s) >= 0) {
+        w.seats[at(s)].hangar = false;
+    }
 }
 
 void leave_seat(World& w, const Rules& rules, int s) {
@@ -391,7 +398,7 @@ void seats_tick(World& w, const Rules& rules) {
         case SeatState::Empty:
             break;
         case SeatState::Joining:
-            if (join_now && !w.match.over) {
+            if (join_now && !w.match.over && !seat.hangar) {
                 lift_off(w, rules, s, TakeOff::Join);
             }
             break;

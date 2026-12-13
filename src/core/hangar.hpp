@@ -54,6 +54,9 @@ struct Hangar {
     int page = 0;         // the page of planes shown (line_page)
     bool confirm = false; // pressed once on a purchase or reset: press again to do it
     bool training = false;
+    // On a multiplayer save (#338, PR 6b): Fly is DONE (back to the lobby, the base or the
+    // battle), Reset is PAINT (its looks), and there's no Quit, reset or secret plane.
+    bool multiplayer = false;
     // The secret plane: whether its row shows (the front end says: unlocked, and on the US tab),
     // whether it's the plane being looked at (it has no fitting screen), and whether it's the one
     // picked.
@@ -92,6 +95,7 @@ enum class HangarAction : std::uint8_t {
     NextNation, // the nation tab
     PrevNation,
     Changed, // the progress (campaign) or the range setup (training) changed: save it
+    Paint,   // multiplayer: the plane's paint looks (the Hangar showcase), in Reset's place
     // A plane was chosen (or bought): it's the one to fly, so save, then open its fitting screen
     // (#262). Leaving it, the cursor goes on to Fly (hangar_fitted).
     Fit,
