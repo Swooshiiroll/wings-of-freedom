@@ -22,6 +22,7 @@ bool HostLink::open(const HostOptions& options, const Lobby& lobby) {
     names_.assign(lobby_.seats.size(), std::string());
     flak_due_.assign(lobby_.seats.size(), false);
     waiting_.clear();
+    out_early_.clear();
     names_[0] = options.name;
     news_.clear();
     lobby_sent_.clear();
@@ -75,6 +76,7 @@ void HostLink::start(const World& w, const GameStart& start) {
     start_ = start;
     sync_ = HostSync(static_cast<int>(names_.size()));
     waiting_.clear();
+    out_early_.clear();
     lobby_start(lobby_);
     for (std::size_t s = 1; s < names_.size(); ++s) {
         flak_due_[s] = !names_[s].empty();
@@ -87,6 +89,7 @@ void HostLink::start(const World& w, const GameStart& start) {
 void HostLink::end() {
     lobby_end(lobby_);
     waiting_.clear();
+    out_early_.clear();
 }
 
 void HostLink::lobby_frame(float dt) {
@@ -121,11 +124,13 @@ void HostLink::service(World& w, const Rules& rules) {
                        : !lobby_.seats.empty()   ? lobby_.seats[0].plane
                                                  : PlaneId::P12E);
             sync_.reset_seat(e.seat);
+            joined_.push_back(e.info);
             if (lobby_.in_game) {
-                // A seat whose last pilot left in the air is still theirs until their plane is
-                // down (core/seats.hpp): the newcomer waits for it.
+                // Into the battle by way of the Hangar (owner, 2026-12-13). A seat whose last
+                // pilot left in the air is still theirs until their plane is down
+                // (core/seats.hpp): the newcomer waits for it.
                 if (w.seats[seat].state == SeatState::Empty) {
-                    join_seat(w, e.seat);
+                    join_seat(w, e.seat, true);
                 } else {
                     waiting_.push_back(e.seat);
                 }
@@ -140,6 +145,7 @@ void HostLink::service(World& w, const Rules& rules) {
         }
         case HostEvent::Kind::Left:
             std::erase(waiting_, e.seat);
+            std::erase(out_early_, e.seat);
             if (lobby_.in_game) {
                 leave_seat(w, rules, e.seat);
             }
@@ -163,6 +169,10 @@ void HostLink::service(World& w, const Rules& rules) {
             }
             break;
         case HostEvent::Kind::Data: {
+            if (SaveText save; decode(e.data, MsgKind::SaveChange, save)) {
+                wanted_.push_back({e.seat, std::move(save)}); // the game checks it
+                break;
+            }
             Request r;
             if (!decode(e.data, r)) {
                 break;
@@ -173,6 +183,12 @@ void HostLink::service(World& w, const Rules& rules) {
                 break; // a battle's request, with none on
             } else if (r == Request::TakeOff) {
                 request_take_off(w, e.seat);
+            } else if (r == Request::HangarDone) {
+                if (std::find(waiting_.begin(), waiting_.end(), e.seat) != waiting_.end()) {
+                    out_early_.push_back(e.seat); // before their seat is theirs: kept for then
+                } else {
+                    leave_hangar(w, e.seat);
+                }
             } else if (const auto aim = requested_aim(r)) {
                 w.seats[seat].aim = *aim;
             }
@@ -184,13 +200,35 @@ void HostLink::service(World& w, const Rules& rules) {
         return;
     }
     // Newcomers waiting for their seat's last plane to come down.
-    std::erase_if(waiting_, [&w](int s) {
+    std::erase_if(waiting_, [&](int s) {
         if (w.seats[static_cast<std::size_t>(s)].state != SeatState::Empty) {
             return false;
         }
-        join_seat(w, s);
+        const bool out = std::find(out_early_.begin(), out_early_.end(), s) != out_early_.end();
+        std::erase(out_early_, s);
+        join_seat(w, s, !out);
         return true;
     });
+}
+
+std::vector<PeerInfo> HostLink::take_joined() {
+    return std::exchange(joined_, {});
+}
+
+std::vector<HostLink::SaveWanted> HostLink::take_save_changes() {
+    return std::exchange(wanted_, {});
+}
+
+void HostLink::send_save(int seat, const SaveText& save) {
+    host_.send(seat, Channel::Session, encode(save, MsgKind::SaveUpdate), true);
+}
+
+void HostLink::send_fit(int seat, const Fit& fit) {
+    if (seat >= 0 && static_cast<std::size_t>(seat) < start_.fits.size()) {
+        start_.fits[static_cast<std::size_t>(seat)] = fit; // a newcomer's setup has it too
+    }
+    host_.broadcast(Channel::Session, encode(FitChange{static_cast<std::uint8_t>(seat), fit}),
+                    true);
 }
 
 void HostLink::flush() {
@@ -336,6 +374,24 @@ std::vector<JoinNews> JoinLink::service(const Rules& rules) {
                 }
                 break;
             }
+            case MsgKind::SaveUpdate: {
+                JoinNews n;
+                if (decode(m, MsgKind::SaveUpdate, n.save)) {
+                    n.kind = JoinNews::Kind::Saved;
+                    n.seat = seat_;
+                    out.push_back(std::move(n));
+                }
+                break;
+            }
+            case MsgKind::FitChange: {
+                JoinNews n;
+                if (decode(m, n.fit)) {
+                    n.kind = JoinNews::Kind::Fitted;
+                    n.seat = seat_;
+                    out.push_back(std::move(n));
+                }
+                break;
+            }
             case MsgKind::Roster: {
                 Roster r;
                 if (decode(m, r)) {
@@ -389,6 +445,10 @@ void JoinLink::tick(const InputCommand& cmd, const Rules& rules) {
     }
     const Inputs in = sync_.tick(cmd, rules);
     client_.send(Channel::Fast, encode(in), false);
+}
+
+void JoinLink::send_save_change(const SaveText& save) {
+    client_.send(Channel::Session, encode(save, MsgKind::SaveChange), true);
 }
 
 void JoinLink::request(Request r) {

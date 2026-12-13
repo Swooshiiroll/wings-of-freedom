@@ -55,6 +55,18 @@ class HostLink {
 
     // Each seat's pilot (the host's first; "" for an empty seat).
     [[nodiscard]] const std::vector<std::string>& names() const noexcept { return names_; }
+
+    // Multiplayer saves (#338, PR 6b): who came in since the last call (the game finds their save,
+    // core/mp_files.hpp), the Hangar changes players sent, and the host's answers.
+    [[nodiscard]] std::vector<PeerInfo> take_joined();
+    struct SaveWanted {
+        int seat = 0;
+        SaveText save;
+    };
+    [[nodiscard]] std::vector<SaveWanted> take_save_changes();
+    void send_save(int seat, const SaveText& save);
+    // A seat's plane for its next take-off, to every player's game.
+    void send_fit(int seat, const Fit& fit);
     [[nodiscard]] int ping_ms(int seat) const noexcept { return host_.ping_ms(seat); }
     // What happened since the last call, for the message strip: "WREN JOINED".
     [[nodiscard]] std::vector<std::string> take_news();
@@ -74,8 +86,11 @@ class HostLink {
     float ping_s_ = 0.0f;                  // until the pings are next read
     std::vector<std::string> names_;
     std::vector<std::string> news_;
+    std::vector<PeerInfo> joined_;
+    std::vector<SaveWanted> wanted_;
     std::vector<bool> flak_due_; // by seat: the guns to send with their first commands
     std::vector<int> waiting_;   // newcomers whose seat's last plane is still coming down
+    std::vector<int> out_early_; // of those, the ones already out of the Hangar
 };
 
 // --- A player's game ----------------------------------------------------------------------------
@@ -87,11 +102,15 @@ struct JoinNews {
         Started,  // the battle's setup: apply it (add_fits), then start() (never one that a
                   // lobby in the same batch says is already over)
         Ended,    // the battle is over: the game is back in its lobby (lobby())
+        Saved,    // the host's copy of your multiplayer save: `save`
+        Fitted,   // a seat's plane for its next take-off: `fit` (apply it to Rules::fits)
         Refused,  // not let in: `text` says why, and `refuse` (with `host_version`) how
         Lost,     // the game is gone: `text` says why
     } kind = Kind::Welcomed;
     RefuseReason refuse = RefuseReason::Version;
     std::string host_version;
+    SaveText save;
+    FitChange fit;
     std::string tuning;
     int seat = 0;
     GameStart start;
@@ -112,6 +131,8 @@ class JoinLink {
     void tick(const InputCommand& cmd, const Rules& rules);
     // Asks the host for something that isn't a command.
     void request(Request r);
+    // Your Hangar's changes to your multiplayer save (the host checks them, and answers Saved).
+    void send_save_change(const SaveText& save);
     // Sends what the tick queued now, rather than at the next service().
     void flush();
 

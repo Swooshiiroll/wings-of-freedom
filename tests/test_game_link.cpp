@@ -66,6 +66,7 @@ struct PlayerGame {
     Rules rules;
     JoinLink link;
     std::vector<JoinNews> news;
+    bool leave_hangar = true; // a late joiner out of the Hangar at once
 
     void service() {
         for (JoinNews& n : link.service(rules)) {
@@ -77,6 +78,11 @@ struct PlayerGame {
             } else if (n.kind == JoinNews::Kind::Started) {
                 add_fits(rules, n.start);
                 link.start(n.start, rules);
+                // A late joiner goes to the Hangar first (#338, PR 6b): this one leaves it at
+                // once. (The lobby's start has nobody in it: the request is nothing then.)
+                if (leave_hangar) {
+                    link.request(Request::HangarDone);
+                }
             }
             news.push_back(std::move(n));
         }
@@ -421,4 +427,65 @@ TEST_CASE("A player back before their old plane is down waits for it, then flies
         [&] { return !h.w.seats[1].leaving && h.w.seats[1].state == SeatState::Flying; }, 60.0);
     CHECK(h.w.seats[1].state == SeatState::Flying);
     CHECK_FALSE(h.w.seats[1].leaving);
+}
+
+TEST_CASE("A late joiner waits in the Hangar, and the save and plane go between the games") {
+    Net net;
+    HostGame h(2);
+    PlayerGame p;
+    p.leave_hangar = false; // choosing a plane
+    REQUIRE(
+        p.link.join(Address{"127.0.0.1", h.link.port()}, player("WREN", 4), "0.1.1", "", 20000));
+    play(h, p, {}, [&] { return p.link.playing() && p.link.sync().newest() > 30; });
+    REQUIRE(p.link.playing());
+    // In the game (counted), but in the Hangar: no take-off yet.
+    CHECK(h.w.seats[1].state == SeatState::Joining);
+    CHECK(h.w.seats[1].hangar);
+    int ticks = 0;
+    play(h, p, {}, [&] { return ++ticks > 60; });
+    CHECK(h.w.seats[1].state == SeatState::Joining);
+    // Who came in, for the game to find their save.
+    const std::vector<PeerInfo> joined = h.link.take_joined();
+    REQUIRE(joined.size() == 1);
+    CHECK(joined[0].name == "WREN");
+    CHECK(joined[0].seat == 1);
+    // The host's copy of their save reaches them...
+    h.link.send_save(1, SaveText{Nation::UK, "format = 3\n"});
+    play(h, p, {}, [&] {
+        return std::any_of(p.news.begin(), p.news.end(),
+                           [](const JoinNews& n) { return n.kind == JoinNews::Kind::Saved; });
+    });
+    const auto saved = std::find_if(p.news.begin(), p.news.end(), [](const JoinNews& n) {
+        return n.kind == JoinNews::Kind::Saved;
+    });
+    REQUIRE(saved != p.news.end());
+    CHECK(saved->save.nation == Nation::UK);
+    // ...their Hangar's changes reach the host...
+    p.link.send_save_change(SaveText{Nation::Germany, "format = 3\n"});
+    std::vector<HostLink::SaveWanted> wanted;
+    play(h, p, {}, [&] {
+        for (HostLink::SaveWanted& w : h.link.take_save_changes()) {
+            wanted.push_back(std::move(w));
+        }
+        return !wanted.empty();
+    });
+    REQUIRE(wanted.size() == 1);
+    CHECK(wanted[0].seat == 1);
+    CHECK(wanted[0].save.nation == Nation::Germany);
+    // ...and the plane it flies next reaches every game.
+    h.link.send_fit(1, Fit{PlaneId::Bf109B, Outfit{}});
+    play(h, p, {}, [&] {
+        return std::any_of(p.news.begin(), p.news.end(),
+                           [](const JoinNews& n) { return n.kind == JoinNews::Kind::Fitted; });
+    });
+    const auto fitted = std::find_if(p.news.begin(), p.news.end(), [](const JoinNews& n) {
+        return n.kind == JoinNews::Kind::Fitted;
+    });
+    REQUIRE(fitted != p.news.end());
+    CHECK(fitted->fit.seat == 1);
+    CHECK(fitted->fit.fit.type == PlaneId::Bf109B);
+    // Out of the Hangar: before wave 1, they take off at once.
+    p.link.request(Request::HangarDone);
+    play(h, p, {}, [&] { return h.w.seats[1].state == SeatState::Flying; });
+    CHECK(h.w.seats[1].state == SeatState::Flying);
 }
