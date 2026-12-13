@@ -6,6 +6,8 @@ changes the game adds a line under Unreleased.
 
 ## [Unreleased]
 
+- The land is now about real size beside your plane (fields 100 to 400 m across, wider roads and river), and the map is 16 miles square instead of 12.5, with the front line still halfway up, so it is a little further from your base. Diving back below 30,000 ft no longer freezes the game for a moment, and the ground no longer blurs all at once as you pass 30,000 ft: it softens gradually between 24,000 and 36,000 ft.
+
 ## [0.1.0] - 2026-12-12
 
 - The first stable release of Wings of Freedom.

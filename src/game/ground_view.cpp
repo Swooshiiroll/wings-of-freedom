@@ -4,7 +4,6 @@
 #include <array>
 #include <limits>
 
-#include "core/colour.hpp"
 #include "core/hash.hpp"
 #include "core/iso.hpp"
 
@@ -123,46 +122,17 @@ void GroundView::bake(SDL_Texture* texture, int tx, int ty) {
     const int sx0 = tx * kTile;
     const int sy0 = ty * kTile;
     std::size_t i = 0;
-    if (step_ <= 1) {
-        for (int py = 0; py < kTile; ++py) {
-            GroundCell last{std::numeric_limits<int>::min(), 0};
-            std::uint32_t last_colour = 0;
-            for (int px = 0; px < kTile; ++px) {
-                // Neighbouring pixels are often over the same ground unit: reuse its colour.
-                const GroundCell c = ground_of_pixel(sx0 + px, sy0 + py);
-                if (!(c == last)) {
-                    last = c;
-                    last_colour = colour(sample_ground(params_, seed_, c.x, c.y), c.x, c.y);
-                }
-                pixels_[i++] = last_colour;
+    for (int py = 0; py < kTile; ++py) {
+        GroundCell last{std::numeric_limits<int>::min(), 0};
+        std::uint32_t last_colour = 0;
+        for (int px = 0; px < kTile; ++px) {
+            // Neighbouring pixels are often over the same ground unit: reuse its colour.
+            const GroundCell c = ground_of_pixel((sx0 + px) * step_, (sy0 + py) * step_);
+            if (!(c == last)) {
+                last = c;
+                last_colour = colour(sample_ground(params_, seed_, c.x, c.y), c.x, c.y);
             }
-        }
-    } else {
-        // A coarser level (the ground seen from very high): each pixel is the average of the
-        // step x step iso pixels it stands for, not the one at its corner, so a field's edge or the
-        // grain doesn't jump to hard steps the moment this level takes over (#341).
-        const auto step = static_cast<std::size_t>(step_);
-        std::vector<Colour> block(step * step);
-        std::vector<GroundCell> last(step, GroundCell{std::numeric_limits<int>::min(), 0});
-        std::vector<Colour> last_colour(step, 0);
-        for (int py = 0; py < kTile; ++py) {
-            std::fill(last.begin(), last.end(), GroundCell{std::numeric_limits<int>::min(), 0});
-            for (int px = 0; px < kTile; ++px) {
-                for (std::size_t dy = 0; dy < step; ++dy) {
-                    for (std::size_t dx = 0; dx < step; ++dx) {
-                        const GroundCell c =
-                            ground_of_pixel((sx0 + px) * step_ + static_cast<int>(dx),
-                                            (sy0 + py) * step_ + static_cast<int>(dy));
-                        if (!(c == last[dy])) {
-                            last[dy] = c;
-                            last_colour[dy] =
-                                colour(sample_ground(params_, seed_, c.x, c.y), c.x, c.y);
-                        }
-                        block[dy * step + dx] = last_colour[dy];
-                    }
-                }
-                pixels_[i++] = average(block);
-            }
+            pixels_[i++] = last_colour;
         }
     }
     SDL_UpdateTexture(texture, nullptr, pixels_.data(), kTile * 4);

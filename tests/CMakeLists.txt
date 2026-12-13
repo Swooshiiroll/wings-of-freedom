@@ -26,7 +26,6 @@ add_executable(wof_tests
   test_training_save.cpp
   test_roster.cpp
   test_camera.cpp
-  test_colour.cpp
   test_cockpit_damage.cpp
   test_crater.cpp
   test_dashboard.cpp

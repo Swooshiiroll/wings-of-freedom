@@ -698,40 +698,23 @@ float highest_ceiling(const Rules& rules) {
     return top;
 }
 
-// Tiles made ahead a frame while nearing 30,000 ft (draw_ground).
-constexpr int kWarmTilesPerFrame = 3;
+// Tiles made ahead a frame while nearing 30,000 ft (draw_ground). A tile takes 2 to 10 ms, so one a
+// frame keeps the frame short, and is plenty: the 230 or so tiles of the near ground take about 4 s
+// at 60 frames a second, a good deal less than the 180 u of height they are made over take to dive.
+constexpr int kWarmTilesPerFrame = 1;
 
-// The ground for a view. At full size it's drawn straight in, pixel for pixel. Zoomed out (up
+// One level of the ground (the near one, or the far one from every other pixel) for a view, at
+// `alpha` (255: opaque). At full size it's drawn straight in, pixel for pixel. Zoomed out (up
 // high), it's drawn at full size into the ground target, then shrunk smoothly into the view. Below
 // half size it's halved first (each pixel of the half the average of four), so it doesn't shimmer.
-// Higher than 30,000 ft (`look.zoom_height_u`), `far_ground` makes it from every other pixel, which
-// keeps the tiles to make about as many as at 30,000 ft.
-void draw_ground(SDL_Renderer* r, const Screen& s, game::GroundView& near_ground,
-                 game::GroundView& far_ground, const ViewXf& xf, int view_w, int view_h) {
-    const float seen = xf.scale_at(0.0f);
-    const bool high = seen < xf.at_ceiling - 0.0005f;
-    // Nearing 30,000 ft either way, the ground on the other side of it is made ahead, a few tiles a
-    // frame, so crossing it doesn't stall (#341): the far one climbing, the near one diving.
-    switch (ground_to_warm(xf.eye_z, xf.ceiling, xf.top, high)) {
-    case GroundWarm::Far: {
-        const WarmRect w = warm_rect(xf, view_w, view_h, far_ground.step());
-        far_ground.warm({w.x, w.y}, w.w, w.h, kWarmTilesPerFrame);
-        break;
-    }
-    case GroundWarm::Near: {
-        const WarmRect w = warm_rect(xf, view_w, view_h, near_ground.step());
-        near_ground.warm({w.x, w.y}, w.w, w.h, kWarmTilesPerFrame);
-        break;
-    }
-    case GroundWarm::None:
-        break;
-    }
-    game::GroundView& ground = high ? far_ground : near_ground;
+// `seen` is the ground's depth scale.
+void draw_ground_level(SDL_Renderer* r, const Screen& s, game::GroundView& ground, const ViewXf& xf,
+                       float seen, int view_w, int view_h, Uint8 alpha) {
     // The size one of its pixels is drawn, and the focus in its pixels.
     const auto step = static_cast<float>(ground.step());
     const float k = seen * step;
     const ScreenPt focus{xf.focus.x / step, xf.focus.y / step};
-    if (!high && k >= 0.999f) {
+    if (ground.step() == 1 && k >= 0.999f && alpha == 255) {
         const PixelPt origin{static_cast<int>(std::lround(xf.focus.x - xf.cx)),
                              static_cast<int>(std::lround(xf.focus.y - xf.cy))};
         ground.draw(origin, view_w, view_h);
@@ -763,7 +746,44 @@ void draw_ground(SDL_Renderer* r, const Screen& s, game::GroundView& near_ground
     const SDL_FRect dst{(static_cast<float>(origin.x) - focus.x) * k + xf.cx,
                         (static_cast<float>(origin.y) - focus.y) * k + xf.cy,
                         static_cast<float>(w) * k, static_cast<float>(h) * k};
+    SDL_SetTextureAlphaMod(source, alpha);
     SDL_RenderTexture(r, source, &src, &dst);
+    SDL_SetTextureAlphaMod(source, 255);
+}
+
+// The ground for a view. Up to 30,000 ft (`look.zoom_height_u`) it's the near ground, from every
+// pixel; far above, the far ground, from every other pixel, which keeps the tiles to make about as
+// many. The two are filtered differently, so at once they showed as a sudden blur as you passed
+// 30,000 ft: instead they cross-fade over the 6,000 ft either side of it (core/view_xf.hpp,
+// ground_blend), the far one drawn over the near at a rising opacity (#341).
+void draw_ground(SDL_Renderer* r, const Screen& s, game::GroundView& near_ground,
+                 game::GroundView& far_ground, const ViewXf& xf, int view_w, int view_h) {
+    // Nearing the switch either way, the ground on the other side of it is made ahead, a little
+    // each frame, so the change doesn't stall (#341): the far one for the climb, the near one for
+    // the dive back.
+    switch (ground_to_warm(xf.eye_z, xf.ceiling, xf.top)) {
+    case GroundWarm::Far: {
+        const WarmRect w = warm_rect(xf, view_w, view_h, far_ground.step());
+        far_ground.warm({w.x, w.y}, w.w, w.h, kWarmTilesPerFrame);
+        break;
+    }
+    case GroundWarm::Near: {
+        const WarmRect w = warm_rect(xf, view_w, view_h, near_ground.step());
+        near_ground.warm({w.x, w.y}, w.w, w.h, kWarmTilesPerFrame);
+        break;
+    }
+    case GroundWarm::None:
+        break;
+    }
+    const float seen = xf.scale_at(0.0f);
+    const float far_share = ground_blend(xf.eye_z, xf.ceiling, xf.top);
+    if (far_share < 1.0f) {
+        draw_ground_level(r, s, near_ground, xf, seen, view_w, view_h, 255);
+    }
+    if (far_share > 0.0f) {
+        draw_ground_level(r, s, far_ground, xf, seen, view_w, view_h,
+                          static_cast<Uint8>(std::lround(far_share * 255.0f)));
+    }
 }
 
 // Saves the current render target as a PNG.
