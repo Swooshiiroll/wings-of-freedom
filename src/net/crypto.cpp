@@ -36,6 +36,10 @@ std::array<std::uint8_t, 32> random_bytes() {
     return out;
 }
 
+bool same_hash(const Hash& a, const Hash& b) noexcept {
+    return crypto_verify32(a.data(), b.data()) == 0;
+}
+
 Hash password_hash(std::string_view password, const Nonce& nonce) {
     Hash h{};
     if (password.empty()) {

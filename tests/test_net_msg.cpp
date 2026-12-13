@@ -133,12 +133,53 @@ TEST_CASE("Every message round-trips, and a cut or padded one is refused") {
     CHECK(i2 == inputs);
     cut_and_padded_fail<Inputs>(encode(inputs));
 
-    const LanReply lan{"Kestrel", 0, 3, 8, "0.1.1", true, 47815};
+    const LanReply lan{kNetProtocol, "0.1.1", "Kestrel", 0, 3, 8, true, 47815};
     LanReply l2;
     REQUIRE(decode(encode(lan), l2));
     CHECK(l2 == lan);
-    cut_and_padded_fail<LanReply>(encode(lan));
-    CHECK(decode_lan_query(encode_lan_query()));
+    const std::vector<std::uint8_t> reply = encode(lan);
+    for (std::size_t n = 0; n < reply.size(); ++n) {
+        LanReply cut;
+        CHECK_FALSE(decode(std::span<const std::uint8_t>(reply.data(), n), cut));
+    }
+}
+
+TEST_CASE("Messages stay readable across versions where they must") {
+    // A newer LAN answer with more after it still lists (greyed by its version).
+    LanReply newer{kNetProtocol + 1, "0.2.0", "Osprey", 0, 2, 8, false, 47815};
+    std::vector<std::uint8_t> bytes = encode(newer);
+    bytes.push_back(0x42);
+    LanReply read;
+    REQUIRE(decode(bytes, read));
+    CHECK(read.version == "0.2.0");
+    CHECK(read.protocol == kNetProtocol + 1);
+    // A newer Hello's layout fails a full read, but its protocol and version still show.
+    std::vector<std::uint8_t> hello = encode(Hello{kNetProtocol + 1, "0.2.0", "Wren", {}});
+    hello.push_back(7);
+    Hello h;
+    CHECK_FALSE(decode(hello, h));
+    std::uint32_t protocol = 0;
+    std::string version;
+    REQUIRE(peek_hello(hello, protocol, version));
+    CHECK(protocol == kNetProtocol + 1);
+    CHECK(version == "0.2.0");
+    // A refusal for a reason added later reads, and says plain REFUSED.
+    std::vector<std::uint8_t> refuse = encode(Refuse{});
+    refuse[1] = 200;
+    Refuse r;
+    REQUIRE(decode(refuse, r));
+    CHECK(refuse_text(r, "0.1.1") == "REFUSED");
+}
+
+TEST_CASE("A LAN query is padded to the size of an answer, so it can't multiply traffic") {
+    const std::vector<std::uint8_t> query = encode_lan_query();
+    CHECK(query.size() == kLanQueryBytes);
+    CHECK(decode_lan_query(query));
+    const LanReply biggest{kNetProtocol, std::string(40, '9'), std::string(24, 'K'), 0, 8, 8, true,
+                           47815};
+    CHECK(encode(biggest).size() <= kLanQueryBytes);
+    // An unpadded one is ignored.
+    CHECK_FALSE(decode_lan_query(std::span<const std::uint8_t>(query.data(), 9)));
 }
 
 TEST_CASE("A message of another kind, or a bad value, is refused") {
@@ -156,11 +197,6 @@ TEST_CASE("A message of another kind, or a bad value, is refused") {
     bytes[9] = static_cast<std::uint8_t>(kMaxInputs + 1);
     Inputs i;
     CHECK_FALSE(decode(bytes, i));
-    // A refusal for a reason that doesn't exist.
-    std::vector<std::uint8_t> refuse = encode(Refuse{});
-    refuse[1] = 200;
-    Refuse r;
-    CHECK_FALSE(decode(refuse, r));
 }
 
 TEST_CASE("Random garbage never decodes into a message, nor crashes") {

@@ -192,8 +192,11 @@ planes each squadron has, and the teams.
 - **Your name:** asked the first time you open Multiplayer; changed later in Options.
 - **Your key:** on first opening, the game makes a **secret key**.
   - It's kept with your name in the game directory, as `multiplayer.txt` (proposed).
-  - (proposed) It's a key pair: a host only ever gets the public half, and you prove you hold the
-    secret half when you join. So no host can use what it holds to be you on another host.
+  - It's a key pair (#338): a host only ever gets the public half, and you prove you hold the
+    secret half by signing its own fresh nonce when you join. What a host keeps (your public key,
+    a used signature) can't make you join anywhere else later. One limit: a host that's set out to
+    cheat could pass another host's challenge on to you while you join it, and so join that other
+    host as you, live. Only join hosts you know.
 - **Telling players apart:** a host knows you by your **name, your IP address and your key**
   (owner). The IP identifies you, and it's what the host's IP list works by (The host's powers).
 - **Multiplayer saves live on the host** (the server program, or a player's PC when they host).
@@ -362,7 +365,9 @@ In Squadrons, the team totals sit at the top.
   the plane goes down.
 - **A player drops out** (silent for 20 s):
   - In Co-op and free-for-all, their **plane goes down as if the pilot were killed**. What they
-    hadn't banked is lost. They can join again as a late joiner.
+    hadn't banked is lost. They can join again as a late joiner. A player whose game crashed
+    can join again at once: their key takes over from their old connection before it times out
+    (#338).
   - In Squadrons, an AI pilot takes their seat.
 - **The host quits or drops out:** the game ends for everyone. What wasn't banked is lost.
 

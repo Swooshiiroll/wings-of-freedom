@@ -94,6 +94,8 @@ enum class MsgKind : std::uint8_t {
 // The kind a message starts with, or none (0) for one too short.
 [[nodiscard]] MsgKind msg_kind(std::span<const std::uint8_t> msg) noexcept;
 
+// Hello's first fields, its protocol and the game's version, never move: a host reads just those
+// (peek_hello) to refuse another version with its message, whatever else a newer Hello holds.
 struct Hello {
     std::uint32_t protocol = kNetProtocol;
     std::string version; // the game's (WOF_BUILD)
@@ -124,6 +126,8 @@ enum class RefuseReason : std::uint8_t {
     Closed,    // the host isn't taking players now
 };
 inline constexpr int kRefuseReasons = 10;
+// Refuse's layout never changes, and any reason byte is read: an older game shows a newer reason
+// as plain REFUSED.
 struct Refuse {
     RefuseReason reason = RefuseReason::Version;
     std::string host_version;
@@ -144,12 +148,15 @@ struct Inputs {
     std::uint32_t seen = 0;             // the last snapshot the player has
     friend bool operator==(const Inputs&, const Inputs&) = default;
 };
+// A LAN answer: its protocol and version first, and anything a newer one adds after is skipped, so
+// a host of another version still shows in the list, greyed.
 struct LanReply {
+    std::uint32_t protocol = kNetProtocol;
+    std::string version;
     std::string host;
     std::uint8_t mode = 0;
     std::uint8_t players = 0;
     std::uint8_t max_players = 8;
-    std::string version;
     bool password = false;
     std::uint16_t port = kDefaultPort;
     friend bool operator==(const LanReply&, const LanReply&) = default;
@@ -168,6 +175,9 @@ struct LanReply {
 // Each reads a whole message of its kind, or returns false (another kind, cut short, too long, or
 // a bad value).
 [[nodiscard]] bool decode(std::span<const std::uint8_t> msg, Hello& out);
+// Just a Hello's protocol and version, from any Hello, however much else it holds.
+[[nodiscard]] bool peek_hello(std::span<const std::uint8_t> msg, std::uint32_t& protocol,
+                              std::string& version);
 [[nodiscard]] bool decode(std::span<const std::uint8_t> msg, Challenge& out);
 [[nodiscard]] bool decode(std::span<const std::uint8_t> msg, Proof& out);
 [[nodiscard]] bool decode(std::span<const std::uint8_t> msg, Refuse& out);
@@ -176,7 +186,12 @@ struct LanReply {
 [[nodiscard]] bool decode_lan_query(std::span<const std::uint8_t> msg);
 [[nodiscard]] bool decode(std::span<const std::uint8_t> msg, LanReply& out);
 
-// What a player signs to prove their key: the host's nonce, then their key.
+// A LAN query is padded to the size of the largest answer, so the answer can't be used to multiply
+// traffic aimed at someone else.
+inline constexpr std::size_t kLanQueryBytes = 128;
+
+// What a player signs to prove their key: a fixed tag (so a host's nonce can never make a signature
+// that means anything else), the host's nonce, then their key.
 [[nodiscard]] std::vector<std::uint8_t> proof_message(const Nonce& nonce, const PublicKey& key);
 
 // Bytes as lower-case hex, and back (false for anything but hex of the right length).

@@ -1,5 +1,6 @@
 #include "core/net_msg.hpp"
 
+#include <algorithm>
 #include <bit>
 #include <utility>
 
@@ -225,6 +226,21 @@ bool decode(std::span<const std::uint8_t> msg, Hello& out) {
     return true;
 }
 
+bool peek_hello(std::span<const std::uint8_t> msg, std::uint32_t& protocol, std::string& version) {
+    ByteReader r(msg);
+    if (!open(msg, MsgKind::Hello, r)) {
+        return false;
+    }
+    const std::uint32_t p = r.u32();
+    std::string v = r.str(kVersionMax);
+    if (!r.ok()) {
+        return false;
+    }
+    protocol = p;
+    version = std::move(v);
+    return true;
+}
+
 std::vector<std::uint8_t> encode(const Challenge& m) {
     ByteWriter w = start(MsgKind::Challenge);
     w.bytes(m.nonce);
@@ -283,9 +299,9 @@ bool decode(std::span<const std::uint8_t> msg, Refuse& out) {
         return false;
     }
     Refuse m;
-    const std::uint8_t reason = r.u8();
+    const std::uint8_t reason = r.u8(); // any: a newer reason reads as plain REFUSED
     m.host_version = r.str(kVersionMax);
-    if (!r.done() || reason >= kRefuseReasons) {
+    if (!r.done()) {
         return false;
     }
     m.reason = static_cast<RefuseReason>(reason);
@@ -385,7 +401,9 @@ std::vector<std::uint8_t> encode_lan_query() {
     ByteWriter w = start(MsgKind::LanQuery);
     w.u32(kLanMagic);
     w.u32(kNetProtocol);
-    return w.take();
+    std::vector<std::uint8_t> q = w.take();
+    q.resize(kLanQueryBytes, 0); // as big as an answer: no use for multiplying traffic
+    return q;
 }
 
 bool decode_lan_query(std::span<const std::uint8_t> msg) {
@@ -395,17 +413,19 @@ bool decode_lan_query(std::span<const std::uint8_t> msg) {
     }
     const std::uint32_t magic = r.u32();
     (void)r.u32(); // the asker's protocol: a host answers anyway, and the list greys another one
-    return r.done() && magic == kLanMagic;
+    // Padded to at least kLanQueryBytes (the rest is zeros, or whatever a newer query adds).
+    return r.ok() && msg.size() >= kLanQueryBytes && magic == kLanMagic;
 }
 
 std::vector<std::uint8_t> encode(const LanReply& m) {
     ByteWriter w = start(MsgKind::LanReply);
     w.u32(kLanMagic);
+    w.u32(m.protocol);
+    w.str(m.version);
     w.str(m.host);
     w.u8(m.mode);
     w.u8(m.players);
     w.u8(m.max_players);
-    w.str(m.version);
     w.u8(m.password ? 1 : 0);
     w.u16(m.port);
     return w.take();
@@ -418,14 +438,16 @@ bool decode(std::span<const std::uint8_t> msg, LanReply& out) {
     }
     LanReply m;
     const std::uint32_t magic = r.u32();
+    m.protocol = r.u32();
+    m.version = r.str(kVersionMax);
     m.host = r.str(kSlotNameMax);
     m.mode = r.u8();
     m.players = r.u8();
     m.max_players = r.u8();
-    m.version = r.str(kVersionMax);
     const std::uint8_t password = r.u8();
     m.port = r.u16();
-    if (!r.done() || magic != kLanMagic || password > 1) {
+    // Whatever a newer host adds after is skipped (ok, not done), so it still lists, greyed.
+    if (!r.ok() || magic != kLanMagic || password > 1) {
         return false;
     }
     m.password = password == 1;
@@ -434,7 +456,9 @@ bool decode(std::span<const std::uint8_t> msg, LanReply& out) {
 }
 
 std::vector<std::uint8_t> proof_message(const Nonce& nonce, const PublicKey& key) {
-    std::vector<std::uint8_t> m(nonce.begin(), nonce.end());
+    constexpr std::string_view kTag = "WOF join v1";
+    std::vector<std::uint8_t> m(kTag.begin(), kTag.end());
+    m.insert(m.end(), nonce.begin(), nonce.end());
     m.insert(m.end(), key.begin(), key.end());
     return m;
 }

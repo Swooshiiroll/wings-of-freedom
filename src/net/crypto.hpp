@@ -23,6 +23,9 @@ struct KeyPair {
 // Bytes from the system's random source (std::random_device): a new seed, a host's nonce.
 [[nodiscard]] std::array<std::uint8_t, 32> random_bytes();
 
+// Whether two hashes match, in constant time (Monocypher's crypto_verify32).
+[[nodiscard]] bool same_hash(const Hash& a, const Hash& b) noexcept;
+
 // A game password as the player proves it: hashed with the host's nonce, so it never crosses the
 // network as it is and a heard hash is no use for the next join. Zeros for no password.
 [[nodiscard]] Hash password_hash(std::string_view password, const Nonce& nonce);

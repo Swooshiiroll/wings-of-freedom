@@ -24,7 +24,7 @@ class LanSearch {
     LanSearch(const LanSearch&) = delete;
     LanSearch& operator=(const LanSearch&) = delete;
 
-    // A socket to ask from; false if there's no network.
+    // A socket to ask from; false if there's no network. Call startup() first (as for a session).
     bool start();
     // Asks every host on the network, on `port`.
     void ask(std::uint16_t port = kDefaultPort);

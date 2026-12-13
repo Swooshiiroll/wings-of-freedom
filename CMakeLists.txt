@@ -16,7 +16,7 @@ set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 # Static MSVC runtime: the exe runs without the player installing the VC++ redistributable.
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
-option(WOF_BUILD_GAME "Build the SDL3 game executable (tests only need the core library)" ON)
+option(WOF_BUILD_GAME "Build the SDL3 game executable (tests only need the core and network libraries)" ON)
 option(WOF_WERROR "Treat compiler warnings in this project's code as errors" OFF)
 
 include(CTest)
@@ -68,6 +68,8 @@ add_library(enet STATIC
 target_include_directories(enet SYSTEM PUBLIC ${enet_SOURCE_DIR}/include)
 if(WIN32)
   target_compile_definitions(enet PRIVATE _WINSOCK_DEPRECATED_NO_WARNINGS _CRT_SECURE_NO_WARNINGS)
+  # Its headers pull in windows.h: no min/max macros, and only what sockets need.
+  target_compile_definitions(enet PUBLIC NOMINMAX WIN32_LEAN_AND_MEAN)
   target_link_libraries(enet PUBLIC ws2_32 winmm)
 else()
   # What ENet's own configure would find on Linux.

@@ -36,7 +36,7 @@ HostOptions options() {
     o.max_players = 4;
     o.version = "0.1.1";
     o.name = "Kestrel";
-    o.timeout_ms = 1500;
+    o.timeout_ms = 20000; // (the time-out test sets its own short one)
     o.tuning = "format = 43\n";
     return o;
 }
@@ -49,7 +49,7 @@ Address at(const Host& h) {
 template <typename Done>
 void pump(Host& h, std::vector<HostEvent>& host_events, Client& c,
           std::vector<ClientEvent>& client_events, Done done) {
-    const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+    const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(5);
     while (!done() && std::chrono::steady_clock::now() < end) {
         for (HostEvent& e : h.service()) {
             host_events.push_back(std::move(e));
@@ -65,7 +65,7 @@ void pump(Host& h, std::vector<HostEvent>& host_events, Client& c,
 std::optional<ClientEvent> join(Host& h, Client& c, const Player& me,
                                 std::vector<HostEvent>& host_events, std::string version = "0.1.1",
                                 std::string password = "") {
-    REQUIRE(c.join(at(h), me, std::move(version), std::move(password), 1500));
+    REQUIRE(c.join(at(h), me, std::move(version), std::move(password), 20000));
     std::vector<ClientEvent> got;
     pump(h, host_events, c, got, [&] { return !got.empty(); });
     if (got.empty()) {
@@ -189,6 +189,16 @@ TEST_CASE("A full game, or the host's own rule (a ban), refuses") {
     const auto no = join(h, banned, player("Badger", 3), events);
     REQUIRE(no);
     CHECK(no->refuse.reason == RefuseReason::Banned);
+    // Its connection closes (every client here shares 127.0.0.1, and one address holds at most
+    // max_players connections).
+    std::vector<ClientEvent> after;
+    pump(h, events, banned, after, [&] { return h.players() == 0 && events.empty(); });
+    const auto settle = std::chrono::steady_clock::now() + std::chrono::milliseconds(300);
+    while (std::chrono::steady_clock::now() < settle) {
+        (void)h.service();
+        (void)banned.service();
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
     Client first;
     REQUIRE(join(h, first, player("Osprey", 5), events)->kind == ClientEvent::Kind::Welcomed);
     Client second;
@@ -227,7 +237,9 @@ TEST_CASE("Inputs reach the host from their seat, and the host's data reaches th
 TEST_CASE("A player leaving is told apart from one going silent past the time-out") {
     Net net;
     Host h;
-    REQUIRE(h.open(options()));
+    HostOptions o = options();
+    o.timeout_ms = 1500; // a short one, for the silent player
+    REQUIRE(h.open(o));
     std::vector<HostEvent> events;
     {
         Client c;
@@ -268,7 +280,7 @@ TEST_CASE("A LAN search finds the host, with its name, players, version and pass
     REQUIRE(search.start());
     search.ask(at(h));
     std::vector<LanGame> found;
-    const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+    const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(5);
     while (found.empty() && std::chrono::steady_clock::now() < end) {
         (void)h.service();
         found = search.found();
@@ -282,4 +294,124 @@ TEST_CASE("A LAN search finds the host, with its name, players, version and pass
     CHECK(found.front().reply.password);
     CHECK(found.front().reply.port == h.port());
     CHECK(found.front().ip == "127.0.0.1");
+}
+
+TEST_CASE("A player the host sends away isn't counted as timed out, and hears why") {
+    Net net;
+    Host h;
+    REQUIRE(h.open(options()));
+    Client c;
+    std::vector<HostEvent> events;
+    REQUIRE(join(h, c, player("Osprey", 5), events)->kind == ClientEvent::Kind::Welcomed);
+    events.clear();
+    h.remove(1);
+    std::vector<ClientEvent> got;
+    pump(h, events, c, got, [&] { return !events.empty() && !got.empty(); });
+    REQUIRE(!events.empty());
+    CHECK(events.front().kind == HostEvent::Kind::Left);
+    CHECK_FALSE(events.front().timed_out);
+    REQUIRE(!got.empty());
+    CHECK(got.front().kind == ClientEvent::Kind::Lost);
+    CHECK(got.front().lost == LostReason::Removed);
+    CHECK(h.players() == 0);
+}
+
+TEST_CASE("The host closing tells its players the game has closed") {
+    Net net;
+    Host h;
+    REQUIRE(h.open(options()));
+    Client c;
+    std::vector<HostEvent> events;
+    REQUIRE(join(h, c, player("Osprey", 5), events)->kind == ClientEvent::Kind::Welcomed);
+    h.close();
+    std::vector<ClientEvent> got;
+    const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    while (got.empty() && std::chrono::steady_clock::now() < end) {
+        for (ClientEvent& e : c.service()) {
+            got.push_back(std::move(e));
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    REQUIRE(!got.empty());
+    CHECK(got.front().kind == ClientEvent::Kind::Lost);
+    CHECK(got.front().lost == LostReason::Closed);
+}
+
+TEST_CASE("A player whose old connection hasn't timed out yet can join again by the same key") {
+    Net net;
+    Host h;
+    REQUIRE(h.open(options()));
+    std::vector<HostEvent> events;
+    auto old = std::make_unique<Client>();
+    REQUIRE(join(h, *old, player("Osprey", 5), events)->kind == ClientEvent::Kind::Welcomed);
+    events.clear();
+    // Their game crashed: the old connection still looks in to the host.
+    Client again;
+    const auto answer = join(h, again, player("Osprey", 5), events);
+    REQUIRE(answer);
+    CHECK(answer->kind == ClientEvent::Kind::Welcomed);
+    REQUIRE(events.size() >= 2);
+    CHECK(events[0].kind == HostEvent::Kind::Left); // the stale seat made way
+    CHECK(events[1].kind == HostEvent::Kind::Joined);
+    CHECK(h.players() == 1);
+    // Another key with that name is still refused.
+    Client other;
+    const auto no = join(h, other, player("osprey", 9), events);
+    REQUIRE(no);
+    CHECK(no->refuse.reason == RefuseReason::Name);
+}
+
+TEST_CASE("Two joiners with one name at once: only the first gets in") {
+    Net net;
+    Host h;
+    REQUIRE(h.open(options()));
+    Client a;
+    Client b;
+    REQUIRE(a.join(at(h), player("Wren", 1), "0.1.1", "", 20000));
+    REQUIRE(b.join(at(h), player("Wren", 2), "0.1.1", "", 20000));
+    std::vector<HostEvent> events;
+    std::vector<ClientEvent> got_a;
+    std::vector<ClientEvent> got_b;
+    const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    while ((got_a.empty() || got_b.empty()) && std::chrono::steady_clock::now() < end) {
+        for (HostEvent& e : h.service()) {
+            events.push_back(std::move(e));
+        }
+        for (ClientEvent& e : a.service()) {
+            got_a.push_back(std::move(e));
+        }
+        for (ClientEvent& e : b.service()) {
+            got_b.push_back(std::move(e));
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    REQUIRE(!got_a.empty());
+    REQUIRE(!got_b.empty());
+    const int welcomed = (got_a.front().kind == ClientEvent::Kind::Welcomed ? 1 : 0) +
+                         (got_b.front().kind == ClientEvent::Kind::Welcomed ? 1 : 0);
+    CHECK(welcomed == 1);
+    CHECK(h.players() == 1);
+}
+
+TEST_CASE("A malformed message from a player in is dropped, and they stay in") {
+    Net net;
+    Host h;
+    REQUIRE(h.open(options()));
+    Client c;
+    std::vector<HostEvent> events;
+    REQUIRE(join(h, c, player("Osprey", 5), events)->kind == ClientEvent::Kind::Welcomed);
+    events.clear();
+    const std::vector<std::uint8_t> junk = {static_cast<std::uint8_t>(MsgKind::Inputs), 1, 2};
+    c.send(Channel::Fast, junk, true);
+    const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds(500);
+    while (std::chrono::steady_clock::now() < end) { // nothing should come of it
+        for (HostEvent& e : h.service()) {
+            events.push_back(std::move(e));
+        }
+        (void)c.service();
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    CHECK(events.empty());
+    CHECK(c.in());
+    CHECK(h.players() == 1);
 }

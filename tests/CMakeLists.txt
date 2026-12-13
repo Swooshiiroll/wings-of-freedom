@@ -1,4 +1,5 @@
-# Unit tests: core library only, so they run headless (no window, no GPU) locally and on CI.
+# Unit tests: the core and network libraries, so they run headless (no window, no GPU) locally and on
+# CI. The network tests use this machine's loopback (127.0.0.1) only.
 add_executable(wof_tests
   test_main.cpp
   test_controls.cpp

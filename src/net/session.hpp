@@ -48,6 +48,7 @@ struct HostOptions {
     std::string version;               // this game's: a player with another is refused
     std::string password;              // empty: none
     std::string name;                  // the host's pilot name, for the LAN list
+    std::uint8_t mode = 0;             // its MpMode (core/mp_screens.hpp), for the LAN list
     std::uint32_t timeout_ms = 20000;  // a player silent this long drops out (net.timeout_s)
     std::string tuning;                // sent to each player at Welcome
     // Who may come in, once their key checks out: nothing to let them in, or why not (a ban, the
@@ -69,7 +70,8 @@ struct HostEvent {
     PeerInfo info;
     Inputs inputs;
     std::vector<std::uint8_t> data;
-    bool timed_out = false;
+    Channel channel = Channel::Session;
+    bool timed_out = false; // Left: went silent, rather than leaving or being sent away
 };
 
 class Host {
@@ -107,6 +109,13 @@ struct Player {
     KeyPair keys;
 };
 
+// Why the host went away.
+enum class LostReason : std::uint8_t {
+    TimedOut, // silent past the time-out, or never answered
+    Removed,  // the host sent you away (kick, ban)
+    Closed,   // the host closed the game
+};
+
 struct ClientEvent {
     enum class Kind : std::uint8_t {
         Welcomed, // in: `welcome`
@@ -119,6 +128,7 @@ struct ClientEvent {
     Refuse refuse;
     std::vector<std::uint8_t> data;
     Channel channel = Channel::Session;
+    LostReason lost = LostReason::TimedOut;
 };
 
 class Client {

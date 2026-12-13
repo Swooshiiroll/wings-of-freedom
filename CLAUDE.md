@@ -113,7 +113,8 @@ Logs go to `out/`.
 ## Project-specific rules
 
 The rules for one directory are in its own CLAUDE.md: `src/core/CLAUDE.md` (no SDL or I/O,
-coordinates, integer-only ground), `src/game/CLAUDE.md` (pixel-perfect drawing, threads) and
+coordinates, integer-only ground), `src/game/CLAUDE.md` (pixel-perfect drawing, threads),
+`src/net/CLAUDE.md` (multiplayer's network: no SDL, ENet the only socket code, keys) and
 `tools/CLAUDE.md` (the art converters). Read them before working there.
 
 - **CI has two required checks, `check` and `build`** (no separate `unit-tests` check). `check`

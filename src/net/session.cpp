@@ -1,20 +1,27 @@
 #include "net/session.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
+#include <cstring>
 #include <utility>
 
-#include <enet/enet.h>
-
 #include "core/slots.hpp"
+
+#include <enet/enet.h>
 
 namespace wof::net {
 namespace {
 
 int g_users = 0; // startup() calls not yet shut down
 
-constexpr enet_uint32 kLeaving = 1; // a disconnect's data: left on purpose
-constexpr enet_uint32 kRemoved = 2; // sent away by the host
+// A disconnect's data: why.
+constexpr enet_uint32 kLeaving = 1; // the player left
+constexpr enet_uint32 kRemoved = 2; // the host sent them away
+constexpr enet_uint32 kClosed = 3;  // the host closed the game
+
+constexpr enet_uint32 kHandshakeMs = 10000;  // a joiner not in by then is dropped
+constexpr std::size_t kMaxPacket = 4u << 20; // a Welcome (tuning and a save) fits well under
 
 ENetPacket* packet(std::span<const std::uint8_t> data, bool reliable) {
     const enet_uint32 flags = reliable ? static_cast<enet_uint32>(ENET_PACKET_FLAG_RELIABLE) : 0u;
@@ -22,14 +29,29 @@ ENetPacket* packet(std::span<const std::uint8_t> data, bool reliable) {
 }
 
 void send_to(ENetPeer* peer, Channel channel, std::span<const std::uint8_t> data, bool reliable) {
-    if (peer != nullptr) {
-        enet_peer_send(peer, static_cast<enet_uint8>(channel), packet(data, reliable));
+    if (peer == nullptr) {
+        return;
+    }
+    ENetPacket* p = packet(data, reliable);
+    if (enet_peer_send(peer, static_cast<enet_uint8>(channel), p) < 0) {
+        enet_packet_destroy(p); // not connected: ENet didn't take it
     }
 }
 
 std::string ip_of(const ENetAddress& a) {
     char buf[64] = {};
     return enet_address_get_host_ip(&a, buf, sizeof buf) == 0 ? std::string(buf) : std::string();
+}
+
+// A LAN answer goes only to this network's own: loopback, the private ranges (RFC 1918),
+// link-local, and the shared range VPNs such as Tailscale use (100.64/10). Never to the internet,
+// where the port may be forwarded.
+bool local_sender(const ENetAddress& a) noexcept {
+    std::array<std::uint8_t, 4> o{};
+    std::memcpy(o.data(), &a.host, o.size()); // network order: a.b.c.d in memory
+    return o[0] == 127 || o[0] == 10 || (o[0] == 172 && (o[1] & 0xf0u) == 16) ||
+           (o[0] == 192 && o[1] == 168) || (o[0] == 169 && o[1] == 254) ||
+           (o[0] == 100 && (o[1] & 0xc0u) == 64);
 }
 
 } // namespace
@@ -87,10 +109,13 @@ namespace {
 // Where a connection is in joining.
 struct Joiner {
     enum class Stage : std::uint8_t { Hello, Proof, In, Refused } stage = Stage::Hello;
+    ENetPeer* peer = nullptr;
+    enet_uint32 since_ms = 0; // when it connected
     Hello hello;
     Nonce nonce{};
     PeerInfo info;
-    bool leaving = false;
+    bool leaving = false; // said Bye
+    bool removed = false; // the host sent it away
 };
 
 } // namespace
@@ -110,16 +135,15 @@ struct Host::Impl {
         return -1;
     }
 
-    [[nodiscard]] bool name_taken(std::string_view name) const {
+    // A player in (or the host) with this name, other than one with this key.
+    [[nodiscard]] bool name_taken(std::string_view name, const PublicKey* key) const {
         if (same_name(name, options.name)) {
             return true;
         }
-        for (const auto& j : joiners) {
-            if (j->stage == Joiner::Stage::In && same_name(j->info.name, name)) {
-                return true;
-            }
-        }
-        return false;
+        return std::any_of(joiners.begin(), joiners.end(), [&](const auto& j) {
+            return j->stage == Joiner::Stage::In && same_name(j->info.name, name) &&
+                   (key == nullptr || j->info.key != *key);
+        });
     }
 
     void refuse(ENetPeer* peer, Joiner& j, RefuseReason why) {
@@ -134,20 +158,39 @@ struct Host::Impl {
                       joiners.end());
     }
 
+    // A seated player's connection dropped here and now: their seat freed, a Left event.
+    void drop_now(Joiner& j, std::vector<HostEvent>& out) {
+        seats[static_cast<std::size_t>(j.info.seat)] = nullptr;
+        HostEvent left;
+        left.kind = HostEvent::Kind::Left;
+        left.seat = j.info.seat;
+        left.info = j.info;
+        out.push_back(std::move(left));
+        ENetPeer* peer = j.peer;
+        peer->data = nullptr;
+        enet_peer_disconnect_now(peer, kRemoved);
+        forget(&j);
+    }
+
     [[nodiscard]] LanReply lan_reply() const {
         LanReply r;
+        r.version = options.version;
         r.host = options.name;
+        r.mode = options.mode;
         r.players =
             static_cast<std::uint8_t>(1 + std::count_if(seats.begin(), seats.end(),
                                                         [](ENetPeer* p) { return p != nullptr; }));
         r.max_players = static_cast<std::uint8_t>(options.max_players);
-        r.version = options.version;
         r.password = !options.password.empty();
         r.port = host != nullptr ? host->address.port : options.port;
         return r;
     }
 
-    void receive(ENetPeer* peer, std::span<const std::uint8_t> msg, std::vector<HostEvent>& out);
+    void on_hello(ENetPeer* peer, Joiner& j, std::span<const std::uint8_t> msg);
+    void on_proof(ENetPeer* peer, Joiner& j, std::span<const std::uint8_t> msg,
+                  std::vector<HostEvent>& out);
+    void on_receive(ENetPeer* peer, enet_uint8 channel, std::span<const std::uint8_t> msg,
+                    std::vector<HostEvent>& out);
 };
 
 namespace {
@@ -160,6 +203,9 @@ int ENET_CALLBACK intercept(ENetHost* h, ENetEvent* /*event*/) {
     const std::span<const std::uint8_t> msg(h->receivedData, h->receivedDataLength);
     if (!decode_lan_query(msg)) {
         return 0;
+    }
+    if (!local_sender(h->receivedAddress)) {
+        return 1; // swallowed: no answers to the internet
     }
     for (const auto& [host, impl] : g_hosts) {
         if (host == h) {
@@ -175,83 +221,117 @@ int ENET_CALLBACK intercept(ENetHost* h, ENetEvent* /*event*/) {
 
 } // namespace
 
-void Host::Impl::receive(ENetPeer* peer, std::span<const std::uint8_t> msg,
-                         std::vector<HostEvent>& out) {
+void Host::Impl::on_hello(ENetPeer* peer, Joiner& j, std::span<const std::uint8_t> msg) {
+    Hello hello;
+    if (!decode(msg, hello)) {
+        // Another layout: a newer (or older) game. Its first fields still say which.
+        std::uint32_t protocol = 0;
+        std::string version;
+        if (peek_hello(msg, protocol, version)) {
+            refuse(peer, j,
+                   protocol != kNetProtocol ? RefuseReason::Protocol : RefuseReason::Version);
+        } else {
+            enet_peer_disconnect(peer, 0);
+        }
+        return;
+    }
+    if (hello.protocol != kNetProtocol) {
+        refuse(peer, j, RefuseReason::Protocol);
+    } else if (hello.version != options.version) {
+        refuse(peer, j, RefuseReason::Version);
+    } else if (check_slot_name(hello.name, {}) != NameProblem::None ||
+               name_taken(hello.name, &hello.key)) {
+        refuse(peer, j, RefuseReason::Name);
+    } else if (free_seat() < 0 &&
+               std::none_of(joiners.begin(), joiners.end(), [&](const auto& other) {
+                   return other->stage == Joiner::Stage::In && other->info.key == hello.key;
+               })) {
+        refuse(peer, j, RefuseReason::Full);
+    } else {
+        j.hello = hello;
+        j.nonce = random_bytes();
+        j.stage = Joiner::Stage::Proof;
+        send_to(peer, Channel::Session, encode(Challenge{j.nonce, !options.password.empty()}),
+                true);
+    }
+}
+
+void Host::Impl::on_proof(ENetPeer* peer, Joiner& j, std::span<const std::uint8_t> msg,
+                          std::vector<HostEvent>& out) {
+    Proof proof;
+    if (!decode(msg, proof)) {
+        enet_peer_disconnect(peer, 0);
+        return;
+    }
+    if (!verify(j.hello.key, proof.signature, proof_message(j.nonce, j.hello.key))) {
+        refuse(peer, j, RefuseReason::BadProof);
+        return;
+    }
+    if (!options.password.empty() &&
+        !same_hash(proof.password, password_hash(options.password, j.nonce))) {
+        refuse(peer, j, RefuseReason::Password);
+        return;
+    }
+    // Again now the key is proved: a name another joiner took meanwhile.
+    if (name_taken(j.hello.name, &j.hello.key)) {
+        refuse(peer, j, RefuseReason::Name);
+        return;
+    }
+    // The same key already in: that's this player's old connection, gone stale (their game
+    // crashed, say). It makes way for the new one.
+    for (const auto& other : joiners) {
+        if (other.get() != &j && other->stage == Joiner::Stage::In &&
+            other->info.key == j.hello.key) {
+            drop_now(*other, out);
+            break;
+        }
+    }
+    const int seat = free_seat();
+    if (seat < 0) {
+        refuse(peer, j, RefuseReason::Full);
+        return;
+    }
+    PeerInfo info{seat, j.hello.name, j.hello.key, ip_of(peer->address)};
+    if (options.admit) {
+        if (const std::optional<RefuseReason> why = options.admit(info)) {
+            refuse(peer, j, *why);
+            return;
+        }
+    }
+    seats[static_cast<std::size_t>(seat)] = peer;
+    j.info = info;
+    j.stage = Joiner::Stage::In;
+    Welcome welcome;
+    welcome.seat = static_cast<std::uint8_t>(seat);
+    welcome.max_players = static_cast<std::uint8_t>(options.max_players);
+    welcome.tuning = options.tuning;
+    welcome.save = options.save_for ? options.save_for(info) : std::string();
+    send_to(peer, Channel::Session, encode(welcome), true);
+    HostEvent e;
+    e.kind = HostEvent::Kind::Joined;
+    e.seat = seat;
+    e.info = info;
+    out.push_back(std::move(e));
+}
+
+void Host::Impl::on_receive(ENetPeer* peer, enet_uint8 channel, std::span<const std::uint8_t> msg,
+                            std::vector<HostEvent>& out) {
     auto* j = static_cast<Joiner*>(peer->data);
     if (j == nullptr) {
         return;
     }
     switch (j->stage) {
-    case Joiner::Stage::Hello: {
-        Hello hello;
-        if (!decode(msg, hello)) {
-            enet_peer_disconnect(peer, 0);
-            return;
-        }
-        if (hello.protocol != kNetProtocol) {
-            refuse(peer, *j, RefuseReason::Protocol);
-        } else if (hello.version != options.version) {
-            refuse(peer, *j, RefuseReason::Version);
-        } else if (check_slot_name(hello.name, {}) != NameProblem::None || name_taken(hello.name)) {
-            refuse(peer, *j, RefuseReason::Name);
-        } else if (free_seat() < 0) {
-            refuse(peer, *j, RefuseReason::Full);
-        } else {
-            j->hello = hello;
-            j->nonce = random_bytes();
-            j->stage = Joiner::Stage::Proof;
-            send_to(peer, Channel::Session, encode(Challenge{j->nonce, !options.password.empty()}),
-                    true);
-        }
+    case Joiner::Stage::Hello:
+        on_hello(peer, *j, msg);
         return;
-    }
-    case Joiner::Stage::Proof: {
-        Proof proof;
-        if (!decode(msg, proof)) {
-            enet_peer_disconnect(peer, 0);
-            return;
-        }
-        if (!verify(j->hello.key, proof.signature, proof_message(j->nonce, j->hello.key))) {
-            refuse(peer, *j, RefuseReason::BadProof);
-            return;
-        }
-        if (!options.password.empty() &&
-            proof.password != password_hash(options.password, j->nonce)) {
-            refuse(peer, *j, RefuseReason::Password);
-            return;
-        }
-        const int seat = free_seat();
-        if (seat < 0) {
-            refuse(peer, *j, RefuseReason::Full);
-            return;
-        }
-        PeerInfo info{seat, j->hello.name, j->hello.key, ip_of(peer->address)};
-        if (options.admit) {
-            if (const std::optional<RefuseReason> why = options.admit(info)) {
-                refuse(peer, *j, *why);
-                return;
-            }
-        }
-        seats[static_cast<std::size_t>(seat)] = peer;
-        j->info = info;
-        j->stage = Joiner::Stage::In;
-        Welcome welcome;
-        welcome.seat = static_cast<std::uint8_t>(seat);
-        welcome.max_players = static_cast<std::uint8_t>(options.max_players);
-        welcome.tuning = options.tuning;
-        welcome.save = options.save_for ? options.save_for(info) : std::string();
-        send_to(peer, Channel::Session, encode(welcome), true);
-        HostEvent e;
-        e.kind = HostEvent::Kind::Joined;
-        e.seat = seat;
-        e.info = info;
-        out.push_back(std::move(e));
+    case Joiner::Stage::Proof:
+        on_proof(peer, *j, msg, out);
         return;
-    }
     case Joiner::Stage::In: {
         HostEvent e;
         e.seat = j->info.seat;
         e.info = j->info;
+        e.channel = static_cast<Channel>(channel);
         if (msg_kind(msg) == MsgKind::Inputs) {
             if (!decode(msg, e.inputs)) {
                 return; // a bad one is dropped, as a lost one would be
@@ -292,6 +372,10 @@ bool Host::open(const HostOptions& options) {
     if (m.host == nullptr) {
         return false;
     }
+    // One address can't hold every slot, and nobody buffers more than a game needs.
+    m.host->duplicatePeers = static_cast<std::size_t>(m.options.max_players);
+    m.host->maximumPacketSize = kMaxPacket;
+    m.host->maximumWaitingData = kMaxPacket;
     m.host->intercept = intercept;
     g_hosts.emplace_back(m.host, &m);
     m.seats.assign(static_cast<std::size_t>(m.options.max_players), nullptr);
@@ -303,9 +387,12 @@ void Host::close() {
     if (m.host == nullptr) {
         return;
     }
-    for (ENetPeer* peer : m.seats) {
-        if (peer != nullptr) {
-            enet_peer_disconnect_now(peer, kRemoved);
+    // Everyone connected, seated or still joining, is told the game has closed.
+    for (std::size_t i = 0; i < m.host->peerCount; ++i) {
+        ENetPeer* peer = &m.host->peers[i];
+        if (peer->state != ENET_PEER_STATE_DISCONNECTED) {
+            peer->data = nullptr;
+            enet_peer_disconnect_now(peer, kClosed);
         }
     }
     g_hosts.erase(std::remove_if(g_hosts.begin(), g_hosts.end(),
@@ -333,14 +420,16 @@ std::vector<HostEvent> Host::service() {
         switch (e.type) {
         case ENET_EVENT_TYPE_CONNECT: {
             auto j = std::make_unique<Joiner>();
+            j->peer = e.peer;
+            j->since_ms = enet_time_get();
             e.peer->data = j.get();
             m.joiners.push_back(std::move(j));
             enet_peer_timeout(e.peer, 0, m.options.timeout_ms, m.options.timeout_ms);
             break;
         }
         case ENET_EVENT_TYPE_RECEIVE:
-            m.receive(e.peer, std::span<const std::uint8_t>(e.packet->data, e.packet->dataLength),
-                      out);
+            m.on_receive(e.peer, e.channelID,
+                         std::span<const std::uint8_t>(e.packet->data, e.packet->dataLength), out);
             enet_packet_destroy(e.packet);
             break;
         case ENET_EVENT_TYPE_DISCONNECT: {
@@ -351,8 +440,9 @@ std::vector<HostEvent> Host::service() {
                 left.kind = HostEvent::Kind::Left;
                 left.seat = j->info.seat;
                 left.info = j->info;
-                // Silent past the time-out, rather than leaving or being sent away.
-                left.timed_out = !j->leaving && e.data != kLeaving && e.data != kRemoved;
+                // Silent past the time-out, rather than leaving or being sent away (ENet gives a
+                // disconnect the host made itself data 0, so `removed` is kept here).
+                left.timed_out = !j->leaving && !j->removed && e.data != kLeaving;
                 out.push_back(std::move(left));
             }
             m.forget(j);
@@ -361,6 +451,22 @@ std::vector<HostEvent> Host::service() {
         }
         case ENET_EVENT_TYPE_NONE:
             break;
+        }
+    }
+    // A joiner not in by the deadline (connected, then nothing) gives its place back.
+    if (m.host != nullptr) {
+        const enet_uint32 now = enet_time_get();
+        std::vector<Joiner*> late;
+        for (const auto& j : m.joiners) {
+            if ((j->stage == Joiner::Stage::Hello || j->stage == Joiner::Stage::Proof) &&
+                now - j->since_ms > kHandshakeMs) {
+                late.push_back(j.get());
+            }
+        }
+        for (Joiner* j : late) {
+            j->peer->data = nullptr;
+            enet_peer_disconnect_now(j->peer, 0);
+            m.forget(j);
         }
     }
     return out;
@@ -381,10 +487,17 @@ void Host::broadcast(Channel channel, std::span<const std::uint8_t> data, bool r
 
 void Host::remove(int seat) {
     Impl& m = *impl_;
-    if (seat > 0 && static_cast<std::size_t>(seat) < m.seats.size() &&
-        m.seats[static_cast<std::size_t>(seat)] != nullptr) {
-        enet_peer_disconnect(m.seats[static_cast<std::size_t>(seat)], kRemoved);
+    if (seat <= 0 || static_cast<std::size_t>(seat) >= m.seats.size()) {
+        return;
     }
+    ENetPeer* peer = m.seats[static_cast<std::size_t>(seat)];
+    if (peer == nullptr) {
+        return;
+    }
+    if (auto* j = static_cast<Joiner*>(peer->data); j != nullptr) {
+        j->removed = true;
+    }
+    enet_peer_disconnect(peer, kRemoved);
 }
 
 int Host::ping_ms(int seat) const noexcept {
@@ -460,6 +573,11 @@ bool Client::join(const Address& to, const Player& me, std::string version, std:
 void Client::leave() {
     Impl& m = *impl_;
     if (m.peer != nullptr && m.stage != Impl::Stage::Done) {
+        // A Bye first, then the disconnect: if that one datagram is lost, the Bye still says it.
+        if (m.stage == Impl::Stage::In) {
+            send_to(m.peer, Channel::Session, encode_bye(), false);
+            enet_host_flush(m.host);
+        }
         enet_peer_disconnect(m.peer, kLeaving);
         enet_host_flush(m.host);
     }
@@ -527,6 +645,9 @@ std::vector<ClientEvent> Client::service() {
             if (m.stage != Impl::Stage::Done) {
                 ClientEvent lost;
                 lost.kind = ClientEvent::Kind::Lost;
+                lost.lost = e.data == kRemoved  ? LostReason::Removed
+                            : e.data == kClosed ? LostReason::Closed
+                                                : LostReason::TimedOut;
                 out.push_back(std::move(lost));
             }
             m.stage = Impl::Stage::Done;
