@@ -28,12 +28,15 @@ is on main.
 - **`fit-data/gen.pl` writes the researched fits** (#267): every built fighter's engine, guns, fuel,
   bombs and flaps ladders in `src/core/fit_data.cpp`, between its `BEGIN GENERATED` and
   `END GENERATED` lines: each fit's name, year and note from `design/ladders/<id>.md` (the
-  owner-approved research) and its numbers from `design/fit_figures.md`. Edit the docs, never the
-  table: `perl tools/fit-data/gen.pl`, then clang-format the file.
-- **`fit-text/gen.pl` writes the other parts' words** (#262): the factory armour and ammunition
-  names and the notes of armour, ammunition and the parts every plane shares, in
-  `src/core/fit_text.cpp`, from `design/factory_fits.md` section 3. The same way:
-  `perl tools/fit-text/gen.pl`, then clang-format the file.
+  owner-approved research) and its numbers from `design/fit_figures.md`. Each ladder's "Armour by
+  zone" section (#315) gives its armour fits by zone, their weights and the plane's gross weight;
+  the script dies on a table the game can't take (a zone without NONE, a kit that differs between
+  its zones, a name over 21 characters). Edit the docs, never the table:
+  `perl tools/fit-data/gen.pl`, then clang-format the file.
+- **`fit-text/gen.pl` writes the other parts' words** (#262): the ammunition names and the notes of
+  ammunition, the rear gunner and the parts every plane shares, in `src/core/fit_text.cpp`, from
+  `design/factory_fits.md` section 3 (armour's words come from the ladders since #315). The same
+  way: `perl tools/fit-text/gen.pl`, then clang-format the file.
 - **`ci-scope.sh` decides whether CI runs the unit tests** (only when a system or object changed).
   Anything under `tools/` counts as one, so a change here runs the full tests.
 - **`installer/` makes the launcher's installers** (#270): `launcher.iss` (Inno Setup 6, the
