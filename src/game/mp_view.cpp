@@ -374,7 +374,7 @@ void summary(SDL_Renderer* r, const MpSample& m, int w, int h) {
     const SDL_FRect p = over(r, w, h, 468.0f, ph, 34.0f);
     centred(r, p.x, p.w, p.y + 6.0f, "GAME OVER", kBad);
     centred(r, p.x, p.w, p.y + 18.0f,
-            "EVERY PLAYER DOWN AT ONCE - WAVE " + std::to_string(m.wave) + " REACHED", kText);
+            "SQUADRON KILLED IN ACTION - WAVE " + std::to_string(m.wave) + " REACHED", kText);
     score_table(r, m, p.x + 6.0f, p.y + 34.0f, false);
     const float by = p.y + p.h - 22.0f;
     button(r, {p.x + p.w * 0.5f - 64.0f, by, 128.0f, 16.0f}, "BACK TO LOBBY", true, true);

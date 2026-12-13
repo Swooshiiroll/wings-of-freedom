@@ -114,7 +114,9 @@ The singleplayer Escalation (`flight.md`, Waves; `base.md`), flown together agai
 - **The mission intro** (#233): it plays for everyone as the game starts, and for a late joiner's
   first take-off. Respawns and landings take off live.
 - **The game ends when every player is down at once** (all waiting to respawn), or when the host
-  quits. A player can leave at any time, keeping what they've banked.
+  quits. A player can leave at any time, keeping what they've banked. The game-over screen says
+  `GAME OVER` / `SQUADRON KILLED IN ACTION - WAVE 4 REACHED` (owner, 2026-12-12), over the
+  players' table, with Back to lobby.
 - **Points go to everyone** (owner, 2026-12-12): each kill's value (and each flak gun's) goes into
   **every player's** unbanked sortie points, each in their own chain. Each player banks their own
   at their landings, with `base.md`'s damage tiers and wave bonus, and loses their own if they
