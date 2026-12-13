@@ -26,7 +26,7 @@ struct IntKey {
 };
 
 // Every value, in the file's order. The int ranges match validate(GroundParams&).
-constexpr std::array<FloatKey, 240> kFloats = {{
+constexpr std::array<FloatKey, 243> kFloats = {{
     {"Camera: how far ahead it looks (u), and how fast that swings round after a turn (per s)",
      "camera.lead_u", [](Tuning& t) -> float& { return t.camera.lead_u; }, 0.0f, 400.0f},
     {nullptr, "camera.lead_ease", [](Tuning& t) -> float& { return t.camera.lead_ease; }, 0.1f,
@@ -460,12 +460,19 @@ constexpr std::array<FloatKey, 240> kFloats = {{
      0.0f, 1.0f},
     {nullptr, "score.wave_bonus", [](Tuning& t) -> float& { return t.rules.score.wave_bonus; },
      0.0f, 10.0f},
-    {"Upgrades: the shares of hits on the pilot and of a fuel leak that armour and a sealed tank "
-     "let through",
-     "upgrade.armour_pilot", [](Tuning& t) -> float& { return t.rules.upgrade.armour_pilot; }, 0.1f,
+    {"Upgrades: the shares of a round or burst an armoured zone, and of a fuel leak sealed tanks, "
+     "let through; and for each 1% of the plane's weight armour adds, the percent off its climb "
+     "and top speed and on its stall speed",
+     "upgrade.armour_share", [](Tuning& t) -> float& { return t.rules.upgrade.armour_share; }, 0.1f,
      1.0f},
     {nullptr, "upgrade.sealed_leak",
      [](Tuning& t) -> float& { return t.rules.upgrade.sealed_leak; }, 0.1f, 1.0f},
+    {nullptr, "upgrade.weight_climb",
+     [](Tuning& t) -> float& { return t.rules.upgrade.weight_climb; }, 0.0f, 5.0f},
+    {nullptr, "upgrade.weight_speed",
+     [](Tuning& t) -> float& { return t.rules.upgrade.weight_speed; }, 0.0f, 5.0f},
+    {nullptr, "upgrade.weight_stall",
+     [](Tuning& t) -> float& { return t.rules.upgrade.weight_stall; }, 0.0f, 5.0f},
     {nullptr, "upgrade.ammo_step", [](Tuning& t) -> float& { return t.rules.upgrade.ammo_step; },
      0.0f, 3.0f},
     {nullptr, "upgrade.flap_stall", [](Tuning& t) -> float& { return t.rules.upgrade.flap_stall; },
@@ -581,7 +588,7 @@ constexpr std::array<FloatKey, 240> kFloats = {{
      5.0f},
 }};
 
-constexpr std::array<IntKey, 71> kInts = {{
+constexpr std::array<IntKey, 72> kInts = {{
     {"The SOS escort's fighters", "base.escorts",
      [](Tuning& t) -> int& { return t.rules.base.escorts; }, 0, 8},
     {"Waves: enemy fighters in the air at once, at most", "wave.max_alive",
@@ -670,7 +677,10 @@ constexpr std::array<IntKey, 71> kInts = {{
     {nullptr, "price.engine", [](Tuning& t) -> int& { return t.rules.price.engine; }, 0, 1000000},
     {nullptr, "price.fuel", [](Tuning& t) -> int& { return t.rules.price.fuel; }, 0, 1000000},
     {nullptr, "price.bombs", [](Tuning& t) -> int& { return t.rules.price.bombs; }, 0, 1000000},
-    {nullptr, "price.armour", [](Tuning& t) -> int& { return t.rules.price.armour; }, 0, 1000000},
+    {nullptr, "price.armour_zone", [](Tuning& t) -> int& { return t.rules.price.armour_zone; }, 0,
+     1000000},
+    {nullptr, "price.sealed_tanks", [](Tuning& t) -> int& { return t.rules.price.sealed_tanks; }, 0,
+     1000000},
     {nullptr, "price.sight", [](Tuning& t) -> int& { return t.rules.price.sight; }, 0, 1000000},
     {"Bomber raids: every this many waves (0: none), the later bombers from this wave; and the "
      "gunners' shares of hits (percent) from ahead and, each, from behind",

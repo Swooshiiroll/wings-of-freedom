@@ -101,9 +101,21 @@ struct DamageParams {
     int side_cockpit_pilot_pct = 60;            // from the side through the cockpit: the pilot
     std::array<int, 4> burst{{15, 10, 45, 30}}; // flak and bombs: engine, pilot, wings, fuselage
     float enemy_engine_share = 0.625f;          // of an engine's health, for enemy planes
+    // The zones a plane's armour covers (#315, design/armour.md; zone_bit in core/fit_data.hpp:
+    // pilot and gunners, engines, wings, tail, fuselage), set from its fits, and the share of a
+    // round or burst an armoured zone lets through.
+    std::uint8_t armour = 0;
+    float armour_share = 0.5f;
 
     friend constexpr bool operator==(const DamageParams&, const DamageParams&) = default;
 };
+
+// The bits of DamageParams::armour (the order of the zones in core/fit_data.hpp).
+inline constexpr std::uint8_t kArmourPilot = 1U << 0;
+inline constexpr std::uint8_t kArmourEngine = 1U << 1;
+inline constexpr std::uint8_t kArmourWings = 1U << 2;
+inline constexpr std::uint8_t kArmourTail = 1U << 3;
+inline constexpr std::uint8_t kArmourFuselage = 1U << 4;
 
 // A part's stage from its HP: OK above 75%, WARNING 50-75%, DANGER 25-50%, CRITICAL below, and
 // destroyed at 0.
@@ -145,7 +157,8 @@ struct DamageParams {
 [[nodiscard]] float damage_share(const Body& b, const DamageParams& d) noexcept;
 // The share the landing bonus judges: damage_share() less what your own bombs did.
 [[nodiscard]] float bonus_share(const Body& b, const DamageParams& d) noexcept;
-// apply_hit() for a hit from your own bomb's blast: the same damage, remembered as your own.
+// apply_hit() for a hit from your own bomb's blast (a burst, so armour counts): the same damage,
+// remembered as your own.
 void apply_own_hit(Body& b, Part p, float damage, const DamageParams& d) noexcept;
 
 // A new (or mended) plane: every part at full HP, the pilot unhurt, not going down; and the
@@ -164,12 +177,19 @@ void repair(Body& b, const DamageParams& d) noexcept;
 // The part a piece of a blast (flak, bombs) lands on, drawn from the burst odds.
 [[nodiscard]] Part burst_part(const Body& b, const DamageParams& d, Rng& rng) noexcept;
 
+// The share of a round or burst a part takes through its zone's armour (#315): armour_share where
+// the plane's armour covers it (the pilot's zone covers the gunners too), else 1.
+[[nodiscard]] float armour_share(Part p, const DamageParams& d) noexcept;
+
 // Applies damage to a part and what follows from it:
 // - the engine at 0 stops (the plane glides);
 // - the fuselage at 0 loses all the fuel (any extra goes to the tail);
 // - a wing or the tail at 0 sends the plane down (ShotDown), spinning toward a lost wing;
 // - every wound_damage on the pilot is a wound, and the last one sends it down (PilotKilled).
-void apply_hit(Body& b, Part p, float damage, const DamageParams& d) noexcept;
+// `armoured`: a round or a burst, which the part's armour takes its share of (armour_share; a
+// fuselage's overflow reaches the tail through the tail's own). Collisions and fire aren't.
+void apply_hit(Body& b, Part p, float damage, const DamageParams& d,
+               bool armoured = false) noexcept;
 
 // How damage changes flying, gradually as HP falls.
 struct Handling {

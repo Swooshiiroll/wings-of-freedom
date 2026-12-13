@@ -104,7 +104,10 @@ struct Tuning {
 // 41 (#239): the death screen waits look.death_wait_s after a crash of yours.
 // 42 (#305): bombs a little bigger than their real size (look.bomb_px 8 to 4.5, down to 2), never
 // shorter than look.bomb_min_px.
-inline constexpr int kTuningFormat = 42;
+// 43 (#315): armour by zone: upgrade.armour_share (an armoured zone's share of a round or burst)
+// replaces upgrade.armour_pilot; armour's weight costs climb, speed and stall (upgrade.weight_*);
+// price.armour_zone (each zone a fit covers) and price.sealed_tanks replace price.armour.
+inline constexpr int kTuningFormat = 43;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.

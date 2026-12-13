@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
 #include <cstddef>
 #include <string>
@@ -188,7 +189,7 @@ using StatLines = std::vector<StatLine>;
                                    UnitSystem units) {
     const PlaneRules pr =
         fit_plane(id, fitted, rules.flight, rules.damage, rules.scale, rules.upgrade);
-    const PlaneStats s = plane_stats(pr, armoured(id, fitted), rules.scale, rules.weapon);
+    const PlaneStats s = plane_stats(pr, armour_zones(id, fitted), rules.scale, rules.weapon);
     const bool imperial = units == UnitSystem::Imperial;
     const std::string guns = guns_text(pr, plane_type(id).nation, units);
     StatLines out;
@@ -218,7 +219,8 @@ using StatLines = std::vector<StatLine>;
         {"GUNS", guns.empty() ? std::string("NONE") : guns, s.fire},
         {"FIRE", grouped(s.fire, 1) + " A SECOND", s.fire},
         {"FIRING TIME", std::to_string(std::lround(s.fire_s)) + " S", s.fire_s},
-        {"ARMOUR", s.armour ? "FITTED" : "NONE", s.armour ? 1.0f : 0.0f},
+        // The zones armoured, and sealed tanks (#315).
+        {"ARMOUR", armour_summary(s.armour), static_cast<float>(std::popcount(s.armour))},
         {"BOMBS", bombs_text(pr, units), bombs},
     };
     out.insert(out.end(), rest.begin(), rest.end());
@@ -476,9 +478,9 @@ namespace {
             kFitRowH};
 }
 
-// BACK, under the last part (owner, 2026-12-06).
+// BACK, under the last part (owner, 2026-12-06), or the last of ARMOUR's zones.
 [[nodiscard]] SDL_FRect back_rect(int view_w, int view_h, const Fitting& f) noexcept {
-    SDL_FRect rc = part_rect(view_w, view_h, fit_parts(f.plane));
+    SDL_FRect rc = part_rect(view_w, view_h, fitting_rows(f));
     rc.y += 4.0f;
     return rc;
 }
@@ -543,10 +545,16 @@ namespace {
 }
 
 // What a fit's state says after its name.
-[[nodiscard]] std::string fit_status(const Fitting& f, FitState state, int price, SDL_Color& c) {
-    if (factory_part(f.plane, fitting_part(f))) {
+[[nodiscard]] std::string fit_status(const Fitting& f, int step, FitState state, int price,
+                                     SDL_Color& c) {
+    const FitPart part = fitting_part(f);
+    if (factory_part(f.plane, part) || factory_fit(f.plane, part, step)) {
         c = kGood;
-        return "FACTORY";
+        return "FACTORY"; // armour it left the factory with, free (#315)
+    }
+    if (state != FitState::Fitted && free_fit(f.plane, part, step)) {
+        c = kText;
+        return "FREE"; // an armour zone's NONE
     }
     switch (state) {
     case FitState::Fitted:
@@ -567,9 +575,15 @@ namespace {
 }
 
 // What Enter does on the highlighted fit.
-[[nodiscard]] std::string fit_action(const Fitting& f, FitState state, int price, int points) {
-    if (factory_part(f.plane, fitting_part(f))) {
+[[nodiscard]] std::string fit_action(const Fitting& f, int step, FitState state, int price,
+                                     int points) {
+    const FitPart part = fitting_part(f);
+    if (factory_part(f.plane, part) ||
+        (state == FitState::Fitted && factory_fit(f.plane, part, step))) {
         return "FITTED AT THE FACTORY";
+    }
+    if (state != FitState::Fitted && free_fit(f.plane, part, step)) {
+        return "ENTER: FIT, FREE";
     }
     switch (state) {
     case FitState::Fitted:
@@ -607,7 +621,8 @@ void draw_fitting(SDL_Renderer* r, const Fitting& f, const NationProgress& n, co
             // `n` is the plane's own nation's: its step in that line, not the hangar's.
             const int at = line_step(f.plane);
             const bool bought =
-                at >= 0 && owns_fit(n.planes[static_cast<std::size_t>(at)], shown, step);
+                free_fit(f.plane, shown, step) ||
+                (at >= 0 && owns_fit(n.planes[static_cast<std::size_t>(at)], shown, step));
             return fitted.at(shown) == step ? FitState::Fitted
                    : bought                 ? FitState::Open
                                             : FitState::Locked;
@@ -643,33 +658,38 @@ void draw_fitting(SDL_Renderer* r, const Fitting& f, const NationProgress& n, co
     // The cursor.
     const SDL_FRect at = f.in_fits            ? fit_rect(view_w, view_h, f.fit)
                          : fitting_on_back(f) ? back_rect(view_w, view_h, f)
-                                              : part_rect(view_w, view_h, f.part);
+                                              : part_rect(view_w, view_h, fitting_row(f));
     SDL_SetRenderDrawColor(r, 255, 220, 120, 60);
     SDL_RenderFillRect(r, &at);
 
-    // Left: the parts, each with its fit; or, while picking a fit, the stats with it.
+    // What a part or zone has on it, by name: the factory part, or the fit chosen (owner,
+    // 2026-12-06); ARMOUR, how many zones are armoured (#315).
+    const auto on_it = [&](FitPart pt) {
+        return pt == FitPart::Armour ? armour_summary(armour_zones(f.plane, fitted))
+                                     : fit_name(f.plane, pt, fitted.at(pt));
+    };
+    // Left: the parts (or ARMOUR's zones), each with its fit; or, while picking a fit, the stats
+    // with it.
     const float lx = o.x + 8.0f;
     if (!f.in_fits) {
-        text(r, lx + 2.0f, o.y + kFitTop, "PARTS", kDim);
-        for (int part = 0; part < fit_parts(f.plane); ++part) {
-            const SDL_FRect rc = part_rect(view_w, view_h, part);
-            const std::string label = part_name(static_cast<FitPart>(part));
-            const bool on = part == f.part;
+        text(r, lx + 2.0f, o.y + kFitTop, f.in_zones ? "ARMOUR: ITS ZONES" : "PARTS", kDim);
+        for (int row = 0; row < fitting_rows(f); ++row) {
+            const SDL_FRect rc = part_rect(view_w, view_h, row);
+            const FitPart pt = f.in_zones ? zone_part(row) : static_cast<FitPart>(row);
+            const std::string label = part_name(pt);
+            const bool on = row == fitting_row(f);
             text(r, rc.x + 2.0f, rc.y + 3.0f, label, on ? kTitle : kText);
-            // What is on it, by name: the factory part, or the fit chosen (owner, 2026-12-06).
-            const auto pt = static_cast<FitPart>(part);
-            const std::string fit = fit_name(f.plane, pt, fitted.at(pt));
             const std::size_t room =
                 static_cast<std::size_t>(kFitLeftW / kGlyph) - label.size() - 2;
-            right(r, rc.x + rc.w - 2.0f, rc.y + 3.0f, fit_to(fit, room), on ? kText : kDim);
+            right(r, rc.x + rc.w - 2.0f, rc.y + 3.0f, fit_to(on_it(pt), room), on ? kText : kDim);
         }
         const SDL_FRect back = back_rect(view_w, view_h, f);
         text(r, back.x + 2.0f, back.y + 3.0f, "BACK", fitting_on_back(f) ? kTitle : kText);
     } else {
         text(r, lx + 2.0f, o.y + kFitTop, "WITH THIS FIT", kDim);
         const StatLines was = stat_lines(f.plane, fitted, rules, units);
-        Outfit next = fitted;
-        next.set(shown, fitting_step(f));
+        // The fit on (an armour kit in every zone it covers).
+        const Outfit next = fitting_preview(f, fitted);
         const StatLines with = stat_lines(f.plane, next, rules, units);
         float y = o.y + kFitTop + 14.0f;
         for (std::size_t i = 0; i < with.size() && i < was.size(); ++i) {
@@ -692,12 +712,29 @@ void draw_fitting(SDL_Renderer* r, const Fitting& f, const NationProgress& n, co
     }
 
     if (fitting_on_back(f)) {
-        centred(r, view_w, o.y + kPanelH - 16.0f, ui::prompt("UP: PARTS  ENTER OR ESC: BACK"),
+        centred(r, view_w, o.y + kPanelH - 16.0f,
+                ui::prompt(f.in_zones ? "UP: ZONES  ENTER OR ESC: PARTS"
+                                      : "UP: PARTS  ENTER OR ESC: BACK"),
                 kDim);
         return;
     }
-    // Right: the part's fits, then the highlighted fit's details.
     const float rx = o.x + kFitRightX;
+    if (shown == FitPart::Armour) {
+        // ARMOUR: its zones and what each has on (#315); Right or Enter goes in.
+        text(r, rx + 2.0f, o.y + kFitTop, "ARMOUR: ITS ZONES", kDim);
+        for (int z = 0; z < kArmourZones; ++z) {
+            const SDL_FRect rc = fit_rect(view_w, view_h, z);
+            const std::string label = part_name(zone_part(z));
+            const std::size_t room =
+                static_cast<std::size_t>(kFitRightW / kGlyph) - label.size() - 2;
+            text(r, rc.x + 2.0f, rc.y + 3.0f, label, kText);
+            right(r, rc.x + rc.w - 2.0f, rc.y + 3.0f, fit_to(on_it(zone_part(z)), room), kDim);
+        }
+        centred(r, view_w, o.y + kPanelH - 16.0f,
+                ui::prompt("UP/DOWN: PART  RIGHT: ITS ZONES  ESC: BACK"), kDim);
+        return;
+    }
+    // Right: the part's fits, then the highlighted fit's details.
     text(r, rx + 2.0f, o.y + kFitTop, std::string(part_name(shown)) + ": ITS FITS", kDim);
     const int steps = ladder_steps(f.plane, shown);
     // Least to most beneficial, the factory fit first (owner, 2026-12-07).
@@ -706,7 +743,7 @@ void draw_fitting(SDL_Renderer* r, const Fitting& f, const NationProgress& n, co
         const int step = fit_step_at(f.plane, shown, row);
         const FitState state = state_of(step);
         SDL_Color c = kText;
-        const std::string s = fit_status(f, state, price_of(f, step, rules), c);
+        const std::string s = fit_status(f, step, state, price_of(f, step, rules), c);
         const std::size_t room = static_cast<std::size_t>(kFitRightW / kGlyph) - s.size() - 2;
         text(r, rc.x + 2.0f, rc.y + 3.0f, fit_to(fit_name(f.plane, shown, step), room),
              state == FitState::Locked ? kDim : kText);
@@ -724,8 +761,21 @@ void draw_fitting(SDL_Renderer* r, const Fitting& f, const NationProgress& n, co
     for (const std::string& l : wrapped(fit_note(f.plane, shown, picked), chars)) {
         lines.emplace_back(l, kDim);
     }
-    for (const std::string& l :
-         wrapped(ui::prompt(fit_action(f, state, price_of(f, picked, rules), points)), chars)) {
+    // An armour kit covering more than one zone says which: fitting it fills them all (#315).
+    if (const ArmourStep* a = is_zone(shown) ? armour_step(f.plane, shown, picked) : nullptr;
+        a != nullptr && std::popcount(a->covers) > 1) {
+        std::string zones;
+        for (int z = 0; z < kArmourZones; ++z) {
+            if (((a->covers >> z) & 1) != 0) {
+                zones += (zones.empty() ? "" : ", ") + std::string(part_name(zone_part(z)));
+            }
+        }
+        for (const std::string& l : wrapped("COVERS " + zones, chars)) {
+            lines.emplace_back(l, kText);
+        }
+    }
+    for (const std::string& l : wrapped(
+             ui::prompt(fit_action(f, picked, state, price_of(f, picked, rules), points)), chars)) {
         lines.emplace_back(l, f.confirm ? kWarn : kText);
     }
     const SDL_FRect frame{box.x, box.y, box.w, 8.0f + static_cast<float>(lines.size()) * 10.0f};
@@ -736,31 +786,39 @@ void draw_fitting(SDL_Renderer* r, const Fitting& f, const NationProgress& n, co
         text(r, frame.x + 6.0f, y, l, c);
         y += 10.0f;
     }
-    centred(r, view_w, o.y + kPanelH - 16.0f,
-            ui::prompt(f.in_fits ? "UP/DOWN: FIT  LEFT: PARTS  ENTER: BUY OR FIT  ESC: BACK"
-                                 : "UP/DOWN: PART  RIGHT: ITS FITS  ESC: BACK"),
-            kDim);
+    const char* prompt = nullptr;
+    if (f.in_zones) {
+        prompt = f.in_fits ? "UP/DOWN: FIT  LEFT: ZONES  ENTER: BUY OR FIT  ESC: ZONES"
+                           : "UP/DOWN: ZONE  RIGHT: ITS FITS  LEFT OR ESC: PARTS";
+    } else {
+        prompt = f.in_fits ? "UP/DOWN: FIT  LEFT: PARTS  ENTER: BUY OR FIT  ESC: BACK"
+                           : "UP/DOWN: PART  RIGHT: ITS FITS  ESC: BACK";
+    }
+    centred(r, view_w, o.y + kPanelH - 16.0f, ui::prompt(prompt), kDim);
 }
 
 bool fitting_hit(int view_w, int view_h, const Fitting& f, float x, float y, bool& in_fits,
                  int& index) {
-    for (int row = 0; row < ladder_steps(f.plane, fitting_part(f)); ++row) {
-        if (inside(fit_rect(view_w, view_h, row), x, y)) {
-            in_fits = true;
-            index = row;
-            return true;
+    // On ARMOUR the right side lists its zones, not fits: a click there goes in on that zone.
+    if (fitting_part(f) != FitPart::Armour || f.in_zones || f.in_fits) {
+        for (int row = 0; row < ladder_steps(f.plane, fitting_part(f)); ++row) {
+            if (inside(fit_rect(view_w, view_h, row), x, y)) {
+                in_fits = true;
+                index = row;
+                return true;
+            }
         }
     }
     if (inside(back_rect(view_w, view_h, f), x, y)) {
         in_fits = false;
-        index = f.in_fits ? f.part : fit_parts(f.plane);
+        index = f.in_fits ? fitting_row(f) : fitting_rows(f);
         return true;
     }
-    for (int part = 0; part < fit_parts(f.plane); ++part) {
-        if (inside(part_rect(view_w, view_h, part), x, y)) {
-            // Picking a fit, the left side is the stats: a click there goes back to the parts.
+    for (int row = 0; row < fitting_rows(f); ++row) {
+        if (inside(part_rect(view_w, view_h, row), x, y)) {
+            // Picking a fit, the left side is the stats: a click there goes back to the column.
             in_fits = false;
-            index = f.in_fits ? f.part : part;
+            index = f.in_fits ? fitting_row(f) : row;
             return true;
         }
     }

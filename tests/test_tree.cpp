@@ -221,28 +221,30 @@ TEST_CASE("Each fit changes what it says, on every fighter") {
             // The factory fits are the plane as everyone flies it.
             CHECK(stock.flight == r.planes[static_cast<std::size_t>(id)].flight);
 
-            // Armour: from the factory it's in effect already (owner, C6), else its step adds it.
-            const PlaneRules bare =
-                fit_plane(PlaneId::P12E, Outfit{}, r.flight, r.damage, r.scale, r.upgrade);
-            if (factory_armour(id)) {
-                CHECK(ladder_steps(id, FitPart::Armour) == 1);
-                CHECK(stock.damage.wound_damage ==
-                      doctest::Approx(bare.damage.wound_damage * 2.0f));
-            } else {
-                const PlaneRules armour = fit(FitPart::Armour, 1);
-                CHECK(armour.damage.wound_damage ==
-                      doctest::Approx(stock.damage.wound_damage * 2.0f));
-                // The kits that sealed the tanks: the P-36A's and P-40B's, and every 1943-45
-                // fighter's real kit but the Spitfire IX's (#247).
-                bool sealed = id == PlaneId::P36A || id == PlaneId::P40B;
-                for (const PlaneId kit :
-                     {PlaneId::Bf109G6, PlaneId::Fw190A8, PlaneId::Fw190F8, PlaneId::Fw190D9,
-                      PlaneId::Typhoon1b, PlaneId::Mosquito6, PlaneId::Tempest5, PlaneId::P47D,
-                      PlaneId::F6F3, PlaneId::P51B, PlaneId::F4U1D, PlaneId::P51D}) {
-                    sealed = sealed || id == kit;
+            // Armour by zone (#315): each zone's fits armour the zones they cover, and sealed
+            // tanks halve a leak; the factory's are in effect already (owner, C6).
+            for (int z = 0; z < kArmourZones; ++z) {
+                const FitPart zone = zone_part(z);
+                CAPTURE(part_name(zone));
+                for (int s = 0; s < ladder_steps(id, zone); ++s) {
+                    const ArmourStep* a = armour_step(id, zone, s);
+                    REQUIRE(a != nullptr);
+                    Outfit l;
+                    fit_armour(id, l, zone, s);
+                    const PlaneRules armour =
+                        fit_plane(id, l, r.flight, r.damage, r.scale, r.upgrade);
+                    if (zone == FitPart::Tanks) {
+                        CHECK(
+                            armour.damage.leak_tank_s ==
+                            doctest::Approx(r.damage.leak_tank_s * (a->covers != 0 ? 2.0f : 1.0f)));
+                    } else {
+                        CHECK(armour.damage.armour ==
+                              static_cast<std::uint8_t>(armour_zones(id, l) &
+                                                        ~zone_bit(FitPart::Tanks)));
+                        CHECK(((armour.damage.armour & zone_bit(zone)) != 0) == (a->covers != 0));
+                    }
+                    CHECK(armour.damage.wound_damage == doctest::Approx(r.damage.wound_damage));
                 }
-                CHECK(armour.damage.leak_tank_s ==
-                      doctest::Approx(stock.damage.leak_tank_s * (sealed ? 2.0f : 1.0f)));
             }
             // The bomb sight changes nothing in flight.
             CHECK(fit(FitPart::Sight, 1).flight == stock.flight);
@@ -627,20 +629,30 @@ TEST_CASE("The rear gunner is a part, on the planes that carried one (#246)") {
     CHECK(fit(PlaneId::Bf109E3, gunner).guns == fit(PlaneId::Bf109E3, Outfit{}).guns);
 }
 
-TEST_CASE("Armour the plane came with is its only armour fit, and in effect") {
+TEST_CASE("Armour the plane came with is fitted, in effect, and can be taken off (#315)") {
     const Rules r;
     // Owner, C6: the P-40E's, F4F-4's and P-38F's armour and sealed tanks.
     for (const PlaneId id : {PlaneId::P40E, PlaneId::F4F4, PlaneId::P38F}) {
         CAPTURE(std::string(plane_type(id).id));
         CHECK(factory_armour(id));
-        CHECK(factory_part(id, FitPart::Armour));
+        CHECK(factory_fit(id, FitPart::ArmourPilot, 0));
+        CHECK(factory_fit(id, FitPart::Tanks, 0));
+        CHECK_FALSE(factory_part(id, FitPart::Armour)); // it opens the zones
         const PlaneRules stock = fit_plane(id, Outfit{}, r.flight, r.damage, r.scale, r.upgrade);
-        // In effect without buying: a wound takes more hitting, a leak runs slower.
-        CHECK(stock.damage.wound_damage ==
-              doctest::Approx(r.damage.wound_damage / r.upgrade.armour_pilot));
+        // In effect without buying: the pilot armoured, a leak running slower.
+        CHECK((stock.damage.armour & kArmourPilot) != 0);
         CHECK(stock.damage.leak_tank_s ==
               doctest::Approx(r.damage.leak_tank_s / r.upgrade.sealed_leak));
+        // NONE takes it off (owner, 2026-12-10).
+        Outfit off;
+        fit_armour(id, off, FitPart::ArmourPilot, armour_none_step(id, FitPart::ArmourPilot));
+        fit_armour(id, off, FitPart::Tanks, armour_none_step(id, FitPart::Tanks));
+        const PlaneRules bare = fit_plane(id, off, r.flight, r.damage, r.scale, r.upgrade);
+        CHECK(bare.damage.armour == 0);
+        CHECK(bare.damage.leak_tank_s == doctest::Approx(r.damage.leak_tank_s));
     }
+    // The F4F-4's kit covers the engine too (owner, Q5).
+    CHECK(factory_fit(PlaneId::F4F4, FitPart::ArmourEngine, 0));
     CHECK_FALSE(factory_armour(PlaneId::P40B)); // its sealed tanks are a fit
     CHECK(factory_part(PlaneId::P36A, FitPart::Flaps));
     CHECK_FALSE(factory_part(PlaneId::P36A, FitPart::Armour));
@@ -652,14 +664,13 @@ TEST_CASE("Factory armour is part of the plane whoever flies it, enemies and esc
     for (const PlaneId id : {PlaneId::P40E, PlaneId::F4F4, PlaneId::P38F}) {
         CAPTURE(std::string(plane_type(id).id));
         const auto i = static_cast<std::size_t>(id);
-        CHECK(r.planes[i].damage.wound_damage ==
-              doctest::Approx(r.damage.wound_damage / r.upgrade.armour_pilot));
-        CHECK(r.enemy_planes[i].damage.wound_damage ==
-              doctest::Approx(r.damage.wound_damage / r.upgrade.armour_pilot));
+        CHECK((r.planes[i].damage.armour & kArmourPilot) != 0);
+        CHECK((r.enemy_planes[i].damage.armour & kArmourPilot) != 0);
         CHECK(r.planes[i].damage.leak_tank_s ==
               doctest::Approx(r.damage.leak_tank_s / r.upgrade.sealed_leak));
     }
-    // Every other plane flies its stock damage.
+    // Every other plane flies unarmoured.
+    CHECK(r.planes[static_cast<std::size_t>(PlaneId::P40B)].damage.armour == 0);
     CHECK(r.planes[static_cast<std::size_t>(PlaneId::P40B)].damage.wound_damage ==
           doctest::Approx(r.damage.wound_damage));
 }

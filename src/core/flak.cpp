@@ -207,9 +207,9 @@ void burst(World& w, const Rules& rules, const FlakShell& shell) {
         }
         const DamageParams& dp = plane_of(rules, b).damage;
         const Part part = burst_part(b, dp, w.rng);
-        apply_hit(b, part, damage, dp);
-        Event e{
-            EventKind::BlastHitPlane, static_cast<int>(j), -2 - shell.gun, b.x, b.y, b.z, damage};
+        apply_hit(b, part, damage, dp, true); // a burst: armour takes its share (#315)
+        Event e{EventKind::BlastHitPlane,       static_cast<int>(j), -2 - shell.gun, b.x, b.y, b.z,
+                damage * armour_share(part, dp)};
         e.part = static_cast<std::int8_t>(part);
         w.events.push_back(e);
     }
