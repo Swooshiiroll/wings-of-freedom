@@ -10,7 +10,7 @@ them under its version (see CLAUDE.md, "Releasing").
   roads 8 u wide on a 2,048 u grid, the river 96 u wide with a bend every 1,024 u, and the front
   line's band of mud 800 u deep (it was 400). The battle area grows from 12.5 to 16 miles square,
   the front line still halfway up (about 2.6 minutes from your base, up from 2). The planes, your
-  speed and the zoom are as before. Tuning format 45, so an older `tuning.txt` is kept aside and
+  speed and the zoom are as before. Tuning format 46, so an older `tuning.txt` is kept aside and
   the new numbers written. The test layout `assets/maps/test.txt` was drawn for the old size and
   only fills its south-west corner now.
 - **Fix: the ground no longer blurs all at once at 30,000 ft, and diving back below it no longer
