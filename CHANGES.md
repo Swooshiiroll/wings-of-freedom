@@ -7,6 +7,7 @@ changes the game adds a line under Unreleased.
 ## [Unreleased]
 
 - A run now opens with a fly-in. Your plane flies up the screen to its place and flies on while the dashboard slides up, its damage diagram flickers alive and its needles come up slowly; only then do your controls work and the battle start. It plays for a new run, Fly again, Restart and the training range; taking off from base is as quick as before.
+- The end screen is one window now: the stats above the menu, with a thin line between them. A run that unlocks a paint look no longer cuts off the last lines under the menu: the blank lines between blocks go if the window is too tall, and an unlock notice goes on one line only if it still doesn't fit.
 
 ## [0.1.0] - 2026-12-12
 

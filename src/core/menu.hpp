@@ -10,6 +10,7 @@
 #include "core/planes.hpp"
 #include "core/progress.hpp"
 #include "core/settings.hpp"
+#include "core/summary_layout.hpp"
 
 namespace wof {
 
@@ -159,6 +160,9 @@ struct Menu {
     bool sos_landing = false;  // at base after an SOS: no shop
     bool secret_plane = false; // at base in the secret F-22: it takes no upgrades, so no shop
     std::vector<std::string> report; // at base: what the sortie earned
+    // The end menu's stats, above its rows in the same window (#348): the run's summary, or
+    // training's one line. Set each frame from the room the view has (core/summary_layout.hpp).
+    std::vector<SummaryRow> end_rows;
     // Training inside a save (#310): its progress, so the Plane row offers only the planes it owns.
     const Progress* own = nullptr;
     std::vector<std::string> pads;       // the connected pads' names: Controller, and Options'
@@ -233,7 +237,21 @@ struct MenuHit {
 [[nodiscard]] int menu_rows(const Menu& m) noexcept;
 [[nodiscard]] MenuLayout menu_layout(const Menu& m, int view_w, int view_h) noexcept;
 [[nodiscard]] MenuHit menu_hit(const Menu& m, int view_w, int view_h, float px, float py) noexcept;
-// The top of the end menu's panel in a view `view_h` tall: the run's summary sits above it.
+// The top of the end menu's panel in a view `view_h` tall: the run's stats sit above it, in the
+// same window (#348). The room for them is from 2 px down to here.
 [[nodiscard]] float end_menu_top(const Menu& m, int view_h) noexcept;
+
+// The end screen's one window in a view `view_w` x `view_h`: the stats (`m.end_rows`) over the
+// menu's panel, which stays where it always was, with a divider between them.
+struct EndWindow {
+    float x = 0.0f; // the window's left and top,
+    float y = 0.0f;
+    float w = 0.0f; // and its size
+    float h = 0.0f;
+    float divider_y = 0.0f; // the line between the stats and the menu (the menu panel's top)
+    float stats_x = 0.0f;   // the stats' columns: a frame centred, where they always were,
+    float frame_w = 0.0f;   // this wide (340 px)
+};
+[[nodiscard]] EndWindow end_window(const Menu& m, int view_w, int view_h) noexcept;
 
 } // namespace wof

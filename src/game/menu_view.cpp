@@ -515,12 +515,33 @@ void draw_menu(SDL_Renderer* r, const Menu& m, const Settings& s, const WeaponPa
 
     SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
     if (end) {
-        // The end screen's own menu, under the run's summary: no shade, title or hint (#234).
-        const float top = end_menu_top(m, view_h);
-        const SDL_FRect panel{l.x - 8.0f, top, l.w + 16.0f,
-                              static_cast<float>(rows) * l.row_h + 2.0f * (l.y - top)};
+        // The end screen's one window (#348): the run's stats over its menu, no shade, title or
+        // hint (#234). The menu's rows stay where they were; the stats sit above them.
+        const EndWindow win = end_window(m, view_w, view_h);
+        const SDL_FRect panel{win.x, win.y, win.w, win.h};
         colour(r, SDL_Color{18, 24, 32, 232});
         SDL_RenderFillRect(r, &panel);
+        if (!m.end_rows.empty()) {
+            const SDL_Color good{160, 220, 140, 255};
+            const SDL_Color warn{240, 170, 90, 255};
+            float line = win.y + 5.0f;
+            for (const SummaryRow& row : m.end_rows) {
+                const bool total = row.label == "BANKED" || row.label == "WOULD BANK";
+                const bool lost = row.label == "NOT HOME: LOST";
+                const SDL_Color c = total ? good : lost ? warn : title;
+                if (row.value.empty()) {
+                    centred(r, view_w, line, row.label, c);
+                } else {
+                    text(r, win.stats_x + 60.0f, line, row.label, c);
+                    ui::text_right(r, win.stats_x + win.frame_w - 60.0f, line, row.value, c);
+                }
+                line += kSummaryRowH;
+            }
+            // A thin line between the stats and the menu.
+            const SDL_FRect divider{win.x + 8.0f, win.divider_y, win.w - 16.0f, 1.0f};
+            colour(r, SDL_Color{70, 82, 104, 255});
+            SDL_RenderFillRect(r, &divider);
+        }
     } else {
         const SDL_FRect shade{0.0f, 0.0f, static_cast<float>(view_w), static_cast<float>(view_h)};
         colour(r, SDL_Color{0, 0, 0, 130});

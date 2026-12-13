@@ -87,6 +87,13 @@ highlighted plane's stats beside them. A plane's upgrades are on its **fitting s
   losing focus doesn't pause it. Main menu and Quit act at once, as the run is already over.
   Options' Back returns to it. Hangar is left out of a developer's `--plane` run, which didn't come
   from the plane screen. `--menu end` shoots it (always with Hangar, to show the whole menu).
+  **The stats and the menu are one window** (owner, 2026-12-13, #348): the run's summary (or
+  training's FLIGHT OVER line) on top, a thin divider, then the menu, all on one dark panel. The menu's
+  rows stay at the bottom of the play area where they were, and the window grows upward from them, 10 px
+  a stats row (`core/summary_layout`). If the stats are taller than the room above the menu (112 px at
+  the smallest view, 480x270; 130 at a view 288 high), the blank lines between blocks go one at a time,
+  and only if that isn't enough each unlock notice goes on one line (`paint_unlocks.md`). The window is
+  as wide as the menu's panel (340 px), wider only for a long one-line notice.
 
 ## Options, Display
 

@@ -45,7 +45,13 @@ The numbers come from the plane's **rank**, its step in its line (1 to 12; owner
   - `ACE ACHIEVED - <LOOK> UNLOCKED`
   - `EXPERTE ACHIEVED - <LOOK> UNLOCKED` (German planes)
   - `TOUR COMPLETE - <LOOK> UNLOCKED`
-- **The end screen** lists the run's unlocks the same way.
+- **The end screen** lists the run's unlocks the same way, each on two lines (`ACE ACHIEVED -` over
+  `<LOOK> UNLOCKED`), in the one end window with the menu (`menus.md`, #348). If the stats are taller
+  than the room above the menu (112 px at the smallest view, 480x270), the blank lines between blocks
+  go one at a time, and only if that isn't enough each notice goes on one line. A run can unlock two
+  looks at most (a plane's Ace and Tour): at the smallest view, on a saved game that didn't end at base
+  (the NOT HOME row and the nation's points row), that is 6 px more than the room, and the window runs
+  4 px off the top of the screen, hidden by its padding, rather than under the menu.
 - **It's saved at once,** so it stays unlocked even if the run ends badly.
 
 ## The Hangar (#310)
