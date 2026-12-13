@@ -182,9 +182,10 @@ void join_screen(SDL_Renderer* r, const MpSample& m, int w, int h, bool caret) {
         text(r, x + 248.0f, y + 3.0f,
              std::to_string(g.players) + "/" + std::to_string(g.max_players), c);
         text(r, x + 290.0f, y + 3.0f, "v" + g.version, same ? kDim : kBad);
-        if (g.locked) {
-            text_right(r, x + lw - 6.0f, y + 3.0f, "PASSWORD", kWarn);
-        }
+        text_right(r, x + lw - 6.0f, y + 3.0f, g.locked ? "PASSWORD" : "OPEN",
+                   !same      ? kOff
+                   : g.locked ? kWarn
+                              : kGood);
     }
     text(r, x + 6.0f, 58.0f + fw(m.lan.size()) * 14.0f + 3.0f, "SEARCHING...", kDim);
     text(r, x, 144.0f, "OR TYPE AN ADDRESS", kTitle);
@@ -224,7 +225,7 @@ void lobby_screen(SDL_Renderer* r, const MpSample& m, int w, int h) {
                  (m.players.empty() ? "?" : fit_text(m.players.front().name, 16)));
     const float x = 12.0f;
     const float lw = 278.0f;
-    const auto places = static_cast<std::size_t>(std::clamp(m.settings.max_players, 2, 8));
+    const auto places = static_cast<std::size_t>(std::clamp(m.settings.max_players, 1, 8));
     fill(r, {x, 48.0f, lw, 14.0f + 8.0f * 13.0f}, kPanel);
     text(r, x + 14.0f, 52.0f, "PILOT", kDim);
     text(r, x + 104.0f, 52.0f, "PLANE", kDim);
@@ -263,6 +264,8 @@ void lobby_screen(SDL_Renderer* r, const MpSample& m, int w, int h) {
     if (!m.players.empty()) {
         text(r, x, 172.0f, "YOUR PLANE", kDim);
         text(r, x + 96.0f, 172.0f, "< " + short_plane_name(m.players.front().plane) + " >", kTitle);
+        text(r, x, 184.0f, "YOUR AIM", kDim); // each player's own (owner, 2026-12-12)
+        text(r, x + 96.0f, 184.0f, "< " + m.aim + " >", kText);
     }
     const bool ready = all_ready(m.players);
     centred(r, px, pw, 172.0f,

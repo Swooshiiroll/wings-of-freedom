@@ -126,7 +126,7 @@ std::vector<SettingRow> host_rows(const LobbySettings& s) {
         {"FRIENDLY FIRE", on_off(s.friendly_fire)},
         {"TEAMKILL PENALTY", on_off(s.teamkill_penalty)},
         {"ENEMY AIM", upper(height_rule_name(s.enemy_height_rule))},
-        {"MID-AIR COLLISIONS", on_off(s.enemy_collisions)},
+        {"ENEMY COLLISIONS", on_off(s.enemy_collisions)},
         {"PASSWORD", s.password.empty() ? "NONE" : std::string(s.password.size(), '*')},
         {"IP LIST", s.whitelist ? "WHITELIST" : "BLACKLIST"},
         {"PING LIMIT", ping_limit(s.ping_limit_ms)},
@@ -141,7 +141,7 @@ std::string host_hint(const LobbySettings& s, int row) {
     case 1:
         return "The nation the waves come from.";
     case 2:
-        return "The most players in the game, you included.";
+        return "The most players, you included: 1 to 8.";
     case 3:
         return s.friendly_fire ? "Your fire and collisions reach your teammates."
                                : "Your fire and planes pass through your teammates.";

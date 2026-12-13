@@ -12,7 +12,7 @@ in Open questions; nothing there is built until it's answered.
 Fly Wings of Freedom with friends: hold off the waves together, dogfight each other, or fight
 squadron against squadron with AI pilots in the empty seats.
 
-- Up to **8 players** in one game.
+- Up to **8 players** in a Co-op game, and **16** in Squadrons (owner, 2026-12-12).
 - Windows and Linux players in the same game.
 - Progress of its own: a **multiplayer save** for each player, apart from their singleplayer
   slots.
@@ -260,7 +260,7 @@ A mock-up of each, in the game's pixel style, goes to the owner before phase 1's
   (`mp.countdown_s`). The host can also start at once, once everyone is Ready.
 - **The host's settings:**
   - the mode;
-  - (proposed) the most players, 2 to 8;
+  - the most players (owner): 1 to 8 in Co-op (16 in Squadrons);
   - the enemy nation (Co-op);
   - friendly fire, which covers teammate collisions too;
   - the teamkill penalty;
@@ -270,9 +270,10 @@ A mock-up of each, in the game's pixel style, goes to the owner before phase 1's
   - squadrons, planes per squadron and teams (Squadrons);
   - the lowest and highest plane rank, and planes allowed or denied (the versus modes).
 - **Each player** sees the list of players and picks their plane from their multiplayer save
-  (Co-op).
+  (Co-op), and their own aim height rule (owner).
 - **Colours:** each player gets a colour of their own, in lobby order. It marks their edge arrow,
-  their name tag and their scoreboard row.
+  their name tag and their scoreboard row. There are 8; players 9 to 16 (Squadrons) take them again
+  with a mark on their tag and arrow (owner, 2026-12-12).
 
 ## In the game
 
@@ -387,7 +388,8 @@ In Squadrons, the team totals sit at the top.
   channels).
   - It's pulled in by CMake like SDL3 and doctest.
   - The LAN list is a UDP broadcast on the game's port. Hosts answer with their name, mode,
-    players and version, and (proposed) whether the game has a password.
+    players and version, and whether the game has a password: PASSWORD or OPEN in the list
+    (owner).
 - **Where the code lives (proposed):**
   - The message format is pure encoding and decoding, unit-tested: `src/core/net_msg.*`, no I/O.
   - Sockets, the session, the lobby and prediction: a new `src/net`.
@@ -414,8 +416,8 @@ In Squadrons, the team totals sit at the top.
   - The name and key live in `multiplayer.txt` (above), changed from Options.
 - **The world's options** (owner), which today come from each player's `settings.txt` into
   `Rules`:
-  - **the aim height rule** stays each player's own, for their own rounds (proposed: from their
-    own Options, as in singleplayer);
+  - **the aim height rule** stays each player's own, for their own rounds, chosen in the lobby
+    (owner, 2026-12-12);
   - **the enemy height rule** and **Mid-air collisions** (with enemies) become lobby settings.
     Friendly fire covers teammates.
 - **Tuning** (format 43, #338): `mp.base_s`, `mp.respawn_s`, `mp.wave_per_player`,

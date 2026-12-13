@@ -62,7 +62,7 @@ TEST_CASE("The host setup lists every setting the lobby has, with a word on the 
     CHECK(value("FRIENDLY FIRE") == "ON");
     CHECK(value("TEAMKILL PENALTY") == "OFF");
     CHECK(value("ENEMY AIM") == "FORGIVING");
-    CHECK(value("MID-AIR COLLISIONS") == "ON");
+    CHECK(value("ENEMY COLLISIONS") == "ON");
     CHECK(value("PASSWORD") == "NONE");
     CHECK(value("IP LIST") == "WHITELIST");
     CHECK(value("PING LIMIT") == "150 MS");
@@ -83,7 +83,7 @@ TEST_CASE("The lobby shows host setup's settings by the same labels, the passwor
         labels.push_back(r.label);
     }
     CHECK(labels == std::vector<std::string>{"ENEMY", "PLAYERS", "FRIENDLY FIRE",
-                                             "TEAMKILL PENALTY", "ENEMY AIM", "MID-AIR COLLISIONS",
+                                             "TEAMKILL PENALTY", "ENEMY AIM", "ENEMY COLLISIONS",
                                              "PASSWORD", "PING LIMIT"});
     CHECK(rows[6].value == "YES");
     CHECK(rows[7].value == "150 MS");

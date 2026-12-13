@@ -73,7 +73,7 @@ struct LobbySettings {
     bool teamkill_penalty = false;
     HeightRule enemy_height_rule = HeightRule::Forgiving;
     bool enemy_collisions = true;
-    int max_players = 8;    // (proposed) 2 to 8
+    int max_players = 8;    // 1 to 8 in Co-op (16 in Squadrons, phase 3)
     std::string password;   // empty: none
     bool whitelist = false; // the IP list's mode: off, a blacklist
     int ping_limit_ms = 0;  // 0: no limit
@@ -170,7 +170,8 @@ struct MpSample {
     TextField password{FieldKind::Password, "hawk"};
     int menu_row = 0;
     LobbySettings settings;
-    int host_row = 3; // friendly fire
+    int host_row = 3;              // friendly fire
+    std::string aim = "FORGIVING"; // your aim height rule, picked in the lobby
     std::string lan_address = "192.168.1.20";
     std::vector<LanGame> lan;
     int join_row = 0;
