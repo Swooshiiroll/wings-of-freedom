@@ -103,11 +103,11 @@ struct PlayerSide {
     SessionKeys keys;
     Hash record{};
 };
-// The player, from the host's Challenge (`mine`: the one-time key their Hello carried): their
-// Proof and the join's keys. Nothing if the host's signature doesn't check out, or its one-time
-// key makes no secret.
+// The player, from the host's Challenge to the Hello they `sent` (with `mine`, the one-time key it
+// carried): their Proof and the join's keys. Nothing if the host's signature doesn't check out
+// over that Hello, or its one-time key makes no secret.
 [[nodiscard]] std::optional<PlayerSide> player_side(const KeyPair& me, const OneTime& mine,
-                                                    const Challenge& challenge,
+                                                    const Hello& sent, const Challenge& challenge,
                                                     std::string_view password);
 // The host checks a Proof's signature against its own record of the join.
 [[nodiscard]] bool proof_checks(const PublicKey& player, const Proof& proof, const Hash& record);

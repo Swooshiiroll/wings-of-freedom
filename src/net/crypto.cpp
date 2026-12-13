@@ -71,25 +71,25 @@ Hash hash_of(std::span<const std::uint8_t> bytes) {
     return h;
 }
 
-// The join's keys from the exchange: nothing for their one-time key making an all-zero secret
-// (a low-order point, which anyone could have sent to fix the secret).
-std::optional<SessionKeys> keys_of(const OneTime& mine, const Exchange& theirs,
-                                   const Hash& record) {
+// The join's keys from the exchange, written straight where they're kept (no copies left about);
+// false for their one-time key making an all-zero secret (a low-order point, which anyone could
+// have sent to fix the secret).
+bool keys_of(const OneTime& mine, const Exchange& theirs, const Hash& record, SessionKeys& out) {
     Key32 shared{};
     crypto_x25519(shared.data(), mine.secret.data(), theirs.data());
     const Key32 zero{};
     if (crypto_verify32(shared.data(), zero.data()) == 0) {
-        return std::nullopt;
+        crypto_wipe(shared.data(), shared.size());
+        return false;
     }
     std::array<std::uint8_t, 64> both{};
     crypto_blake2b_keyed(both.data(), both.size(), shared.data(), shared.size(), record.data(),
                          record.size());
-    SessionKeys k;
-    std::copy(both.begin(), both.begin() + 32, k.to_host.begin());
-    std::copy(both.begin() + 32, both.end(), k.to_player.begin());
+    std::copy(both.begin(), both.begin() + 32, out.to_host.begin());
+    std::copy(both.begin() + 32, both.end(), out.to_player.begin());
     crypto_wipe(shared.data(), shared.size());
     crypto_wipe(both.data(), both.size());
-    return k;
+    return true;
 }
 
 std::uint64_t counter_of(std::span<const std::uint8_t> sealed) noexcept {
@@ -170,40 +170,40 @@ bool Sealer::open(std::uint8_t channel, std::span<const std::uint8_t> sealed,
     return true;
 }
 
+// (Each builds its answer in the one object it returns, so no copy of the keys is left behind.)
 std::optional<HostSide> host_side(const KeyPair& host, const Hello& hello, const Nonce& nonce,
                                   bool password, const OneTime& mine) {
-    HostSide h;
-    h.record =
-        hash_of(join_record(nonce, hello.key, hello.exchange, host.public_key, mine.public_key));
-    const std::optional<SessionKeys> keys = keys_of(mine, hello.exchange, h.record);
-    if (!keys) {
-        return std::nullopt;
+    std::optional<HostSide> out(std::in_place);
+    HostSide& h = *out;
+    h.record = hash_of(join_record(nonce, password, hello, host.public_key, mine.public_key));
+    if (!keys_of(mine, hello.exchange, h.record, h.keys)) {
+        out.reset();
+        return out;
     }
-    h.keys = *keys;
     h.challenge.nonce = nonce;
     h.challenge.password = password;
     h.challenge.host_key = host.public_key;
     h.challenge.exchange = mine.public_key;
     h.challenge.host_signature = sign(host, signed_by_host(h.record));
-    return h;
+    return out;
 }
 
-std::optional<PlayerSide> player_side(const KeyPair& me, const OneTime& mine,
+std::optional<PlayerSide> player_side(const KeyPair& me, const OneTime& mine, const Hello& sent,
                                       const Challenge& challenge, std::string_view password) {
-    PlayerSide p;
-    p.record = hash_of(join_record(challenge.nonce, me.public_key, mine.public_key,
-                                   challenge.host_key, challenge.exchange));
-    if (!verify(challenge.host_key, challenge.host_signature, signed_by_host(p.record))) {
-        return std::nullopt; // not the record the host signed: someone in between changed it
+    std::optional<PlayerSide> out(std::in_place);
+    PlayerSide& p = *out;
+    p.record = hash_of(join_record(challenge.nonce, challenge.password, sent, challenge.host_key,
+                                   challenge.exchange));
+    // Not the record the host signed (someone in between changed it), or not our own Hello.
+    if (sent.key != me.public_key || sent.exchange != mine.public_key ||
+        !verify(challenge.host_key, challenge.host_signature, signed_by_host(p.record)) ||
+        !keys_of(mine, challenge.exchange, p.record, p.keys)) {
+        out.reset();
+        return out;
     }
-    const std::optional<SessionKeys> keys = keys_of(mine, challenge.exchange, p.record);
-    if (!keys) {
-        return std::nullopt;
-    }
-    p.keys = *keys;
     p.proof.signature = sign(me, signed_by_player(p.record));
     p.proof.password = challenge.password ? password_hash(password, challenge.nonce) : Hash{};
-    return p;
+    return out;
 }
 
 bool proof_checks(const PublicKey& player, const Proof& proof, const Hash& record) {

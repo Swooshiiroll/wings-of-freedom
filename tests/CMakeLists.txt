@@ -22,6 +22,7 @@ add_executable(wof_tests
   test_net_play.cpp
   test_net_session.cpp
   test_secure.cpp
+  test_net_sealed.cpp
   test_net_sync.cpp
   test_blast_fx.cpp
   test_bomb_model.cpp
@@ -81,5 +82,6 @@ add_executable(wof_tests
   test_wreck_fx.cpp
   test_wreck_site.cpp)
 target_compile_definitions(wof_tests PRIVATE WOF_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets")
-target_link_libraries(wof_tests PRIVATE wof_core wof_net doctest::doctest wof_warnings)
+# ENet too: the session tests play a raw peer, to send what no real game would (test_net_session).
+target_link_libraries(wof_tests PRIVATE wof_core wof_net enet doctest::doctest wof_warnings)
 add_test(NAME core COMMAND wof_tests)

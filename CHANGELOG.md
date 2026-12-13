@@ -97,13 +97,19 @@ them under its version (see CLAUDE.md, "Releasing").
 - **Multiplayer 8, the secure connection** (#338; owner, 2026-12-13): against a host relaying
   another host's challenge to join it as you.
   - **The handshake** agrees keys (X25519 one-time keys on both sides) over a record of the join:
-    the nonce, both one-time keys, and the player's and the host's own keys. The host signs it
-    with its multiplayer key; the player checks that, signs it, and sends the Proof sealed.
+    the nonce, the password flag, the player's whole Hello (version, name, key, one-time key), and
+    the host's key and one-time key. The host signs it with its multiplayer key; the player checks
+    that, signs it, and sends the Proof sealed.
   - **Every packet after it is sealed** (XChaCha20-Poly1305, `net::Sealer`), with a counter that
     must grow on its channel: forged, damaged or replayed packets are dropped. About 24 bytes a
     packet.
-  - **A relay** can only pass the packets on unread; one that puts its own one-time key in breaks
-    the join. Nobody listening sees the password's hash any more.
+  - **A relay** can only pass the packets on unread; one that puts its own one-time key in, or
+    changes the name or version in the Hello, breaks the join. Nobody listening sees the
+    password's hash any more. ENet's own connection control stays open (a forger can cut a link,
+    never speak on it).
+  - **Tests:** the handshake through a relay every way it could try (`test_secure`), and a raw
+    ENet peer sending an unsealed Proof, open or damaged packets once in, and a changed Challenge
+    (`test_net_sealed`; the tests now link ENet).
   - A Challenge that doesn't check out says THE HOST DIDN'T PROVE ITS KEY
     (`LostReason::Unproved`). The message protocol is 3.
 

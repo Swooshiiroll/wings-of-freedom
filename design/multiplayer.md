@@ -198,7 +198,8 @@ planes each squadron has, and the teams.
     remembers Host setup as you last left it, the password too, and the last address you typed on
     Join (owner, 2026-12-13).
   - It's a key pair (#338): a host only ever gets the public half, and you prove you hold the
-    secret half by signing its own fresh nonce when you join. What a host keeps (your public key,
+    secret half by signing a record of the join, with the host's fresh nonce in it, when you join
+    (below, The secure connection). What a host keeps (your public key,
     a used signature) can't make you join anywhere else later.
   - **The connection is locked to that proof** (owner, 2026-12-13: against a host passing another
     host's challenge on to you, to join that host as you). Below, The network: the secure
@@ -435,7 +436,9 @@ In Squadrons, the team totals sit at the top.
     - The player's Hello carries their one-time public key.
     - The host's Challenge carries its nonce, its one-time public key, its own public key, and its
       signature over the join's record.
-    - The record is a hash of the nonce, both one-time public keys and both players' keys.
+    - The record is a hash of the nonce, whether the game asks for a password, the player's whole
+      Hello (version, name, key, one-time key), and the host's key and one-time key. So a relay
+      can't even change the name you join under.
     - The player checks the host's signature, signs the same record, and sends that as the Proof,
       already sealed.
     - Both sides work out the shared secret from the one-time keys (X25519), and from it and the
@@ -450,8 +453,11 @@ In Squadrons, the team totals sit at the top.
       the real host refuses the join.
   - **It also means:**
     - nobody listening on the network sees the password's hash, to guess it offline;
-    - nobody can slip in packets as another player.
-  - **The LAN list and a version refusal** stay open: there's nothing secret in them.
+    - nobody can slip in messages as another player.
+  - **Open, as there's nothing secret in them:** the Hello, the Challenge, a refusal at the Hello
+    (another version, a taken name, a full game) and the LAN list.
+  - **ENet's own connection control stays open too:** someone on the path can cut a link (a forged
+    disconnect), never speak on it.
   - **It doesn't solve** a lost key by name and IP behind a shared router (The host's powers).
 - **Where the code lives (proposed):**
   - The message format is pure encoding and decoding, unit-tested: `src/core/net_msg.*`, no I/O.

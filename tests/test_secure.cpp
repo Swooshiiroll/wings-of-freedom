@@ -47,7 +47,8 @@ TEST_CASE("An honest join: both ends agree the keys, and each opens what the oth
     REQUIRE(h);
     CHECK(h->challenge.host_key == host.public_key);
     CHECK(h->challenge.password);
-    const std::optional<PlayerSide> p = player_side(wren, wrens, h->challenge, "hawk");
+    const std::optional<PlayerSide> p =
+        player_side(wren, wrens, hello_of(wren, wrens), h->challenge, "hawk");
     REQUIRE(p);
     CHECK(p->record == h->record);
     CHECK(proof_checks(wren.public_key, p->proof, h->record));
@@ -122,7 +123,8 @@ TEST_CASE("A relay passing a join on untouched can't send a word as the player")
     const std::optional<HostSide> h =
         host_side(kestrel, hello_of(wren, wrens), nonce, false, kestrels);
     REQUIRE(h);
-    const std::optional<PlayerSide> p = player_side(wren, wrens, h->challenge, "");
+    const std::optional<PlayerSide> p =
+        player_side(wren, wrens, hello_of(wren, wrens), h->challenge, "");
     REQUIRE(p);
     REQUIRE(proof_checks(wren.public_key, p->proof, h->record)); // KESTREL lets "WREN" in...
     Sealer at_kestrel;
@@ -161,7 +163,7 @@ TEST_CASE("A relay putting its own one-time key in breaks the join, whichever wa
     swapped.exchange = mallorys.public_key;
     const std::optional<HostSide> h = host_side(kestrel, swapped, nonce, false, kestrels);
     REQUIRE(h);
-    CHECK_FALSE(player_side(wren, wrens, h->challenge, ""));
+    CHECK_FALSE(player_side(wren, wrens, hello_of(wren, wrens), h->challenge, ""));
     // Toward the player: MALLORY's one-time key in KESTREL's Challenge. Its signature no longer
     // fits it.
     const std::optional<HostSide> real =
@@ -169,21 +171,22 @@ TEST_CASE("A relay putting its own one-time key in breaks the join, whichever wa
     REQUIRE(real);
     Challenge changed = real->challenge;
     changed.exchange = mallorys.public_key;
-    CHECK_FALSE(player_side(wren, wrens, changed, ""));
+    CHECK_FALSE(player_side(wren, wrens, hello_of(wren, wrens), changed, ""));
     // MALLORY's own Challenge, as its own host: WREN signs a record with MALLORY's key in it,
     // which KESTREL's record of the join isn't.
     const std::optional<HostSide> fake =
         host_side(mallory, hello_of(wren, wrens), nonce, false, mallorys);
     REQUIRE(fake);
     const std::optional<PlayerSide> signed_for_mallory =
-        player_side(wren, wrens, fake->challenge, "");
+        player_side(wren, wrens, hello_of(wren, wrens), fake->challenge, "");
     REQUIRE(signed_for_mallory); // WREN joins MALLORY's game: that's fine
     CHECK_FALSE(proof_checks(wren.public_key, signed_for_mallory->proof, real->record));
     // An old Proof, from another join, is no use either: another nonce, another record.
     const std::optional<HostSide> later =
         host_side(kestrel, hello_of(wren, wrens), random_bytes(), false, kestrels);
     REQUIRE(later);
-    const std::optional<PlayerSide> earlier = player_side(wren, wrens, real->challenge, "");
+    const std::optional<PlayerSide> earlier =
+        player_side(wren, wrens, hello_of(wren, wrens), real->challenge, "");
     REQUIRE(earlier);
     CHECK_FALSE(proof_checks(wren.public_key, earlier->proof, later->record));
 }
@@ -202,7 +205,39 @@ TEST_CASE("A one-time key that makes no secret is refused, at either end") {
     const std::optional<HostSide> h =
         host_side(host, hello_of(wren, wrens), random_bytes(), false, bad_host);
     REQUIRE(h);
-    CHECK_FALSE(player_side(wren, wrens, h->challenge, ""));
+    CHECK_FALSE(player_side(wren, wrens, hello_of(wren, wrens), h->challenge, ""));
+}
+
+TEST_CASE("A relay changing the Hello (the name you join under, the version) breaks the join") {
+    const KeyPair kestrel = keys(1);
+    const KeyPair wren = keys(2);
+    const OneTime kestrels = one_time();
+    const OneTime wrens = one_time();
+    const Nonce nonce = random_bytes();
+    const Hello sent = hello_of(wren, wrens);
+    for (int field = 0; field < 2; ++field) {
+        Hello passed_on = sent;
+        if (field == 0) {
+            passed_on.name = "MALLORY'S PICK";
+        } else {
+            passed_on.version = "0.1.2";
+        }
+        const std::optional<HostSide> h = host_side(kestrel, passed_on, nonce, false, kestrels);
+        REQUIRE(h);
+        CHECK_FALSE(player_side(wren, wrens, sent, h->challenge, ""));
+    }
+    // A password flag turned off on the way, the same (and its hash stays sealed anyway).
+    const std::optional<HostSide> asks = host_side(kestrel, sent, nonce, true, kestrels);
+    REQUIRE(asks);
+    Challenge quiet = asks->challenge;
+    quiet.password = false;
+    CHECK_FALSE(player_side(wren, wrens, sent, quiet, ""));
+    // And a Hello that isn't the player's own is never signed for.
+    Hello other = sent;
+    other.key = keys(3).public_key;
+    const std::optional<HostSide> h = host_side(kestrel, other, nonce, false, kestrels);
+    REQUIRE(h);
+    CHECK_FALSE(player_side(wren, wrens, other, h->challenge, ""));
 }
 
 TEST_CASE("The join's record covers every field, and each end signs it under its own tag") {
@@ -213,16 +248,44 @@ TEST_CASE("The join's record covers every field, and each end signs it under its
     Exchange x{};
     Exchange y{};
     y[31] = 2;
-    const std::vector<std::uint8_t> base = join_record(n, a, x, a, x);
+    Hello h;
+    h.version = "0.1.1";
+    h.name = "WREN";
+    h.key = a;
+    h.exchange = x;
+    const std::vector<std::uint8_t> base = join_record(n, false, h, a, x);
     Nonce n2{};
     n2[5] = 1;
-    CHECK(join_record(n2, a, x, a, x) != base);
-    CHECK(join_record(n, b, x, a, x) != base);
-    CHECK(join_record(n, a, y, a, x) != base);
-    CHECK(join_record(n, a, x, b, x) != base);
-    CHECK(join_record(n, a, x, a, y) != base);
-    // The player's and the host's key swapped is another record.
-    CHECK(join_record(n, a, x, b, y) != join_record(n, b, y, a, x));
+    CHECK(join_record(n2, false, h, a, x) != base);
+    CHECK(join_record(n, true, h, a, x) != base);
+    CHECK(join_record(n, false, h, b, x) != base);
+    CHECK(join_record(n, false, h, a, y) != base);
+    for (int field = 0; field < 5; ++field) {
+        Hello changed = h;
+        switch (field) {
+        case 0:
+            changed.key = b;
+            break;
+        case 1:
+            changed.exchange = y;
+            break;
+        case 2:
+            changed.name = "WRE";
+            break;
+        case 3:
+            changed.version = "0.1.2";
+            break;
+        default:
+            changed.protocol = kNetProtocol + 1;
+            break;
+        }
+        CHECK(join_record(n, false, changed, a, x) != base);
+    }
+    // Text can't slide from one field to the next: "0.1.1W" + "REN" isn't "0.1.1" + "WREN".
+    Hello slid = h;
+    slid.version = "0.1.1W";
+    slid.name = "REN";
+    CHECK(join_record(n, false, slid, a, x) != base);
     const Hash r{};
     CHECK(signed_by_player(r) != signed_by_host(r));
     // A packet's nonce: its counter and channel.

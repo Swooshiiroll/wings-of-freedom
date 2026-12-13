@@ -89,7 +89,7 @@ void write_command(ByteWriter& w, const InputCommand& c);
 enum class MsgKind : std::uint8_t {
     Hello = 1, // player to host: who they are
     Challenge, // host to player: prove it
-    Proof,     // player to host: the signed nonce, and the password's hash
+    Proof,     // player to host, sealed: the signed join record, and the password's hash
     Welcome,   // host to player: in, in this seat
     Refuse,    // host to player: not in, and why
     Inputs,    // player to host: the last few ticks' commands
@@ -239,12 +239,12 @@ enum class Request : std::uint8_t {
 inline constexpr std::size_t kLanQueryBytes = 128;
 
 // A join's record (design/multiplayer.md, The secure connection), the bytes both ends hash: a
-// fixed tag and the protocol, then the host's nonce, the player's key and one-time key, and the
-// host's key and one-time key. Both sign its hash, and the session's keys come from it, so a join
-// relayed by a third party with its own one-time key can't agree.
-[[nodiscard]] std::vector<std::uint8_t> join_record(const Nonce& nonce, const PublicKey& player,
-                                                    const Exchange& player_exchange,
-                                                    const PublicKey& host,
+// fixed tag and the protocol, the host's nonce and whether it asks for a password, the player's
+// whole Hello (version, name, key and one-time key), and the host's key and one-time key. Both
+// sign its hash, and the session's keys come from it: a third party relaying the join can't change
+// any of it (not even the name you join under) and still have it agree.
+[[nodiscard]] std::vector<std::uint8_t> join_record(const Nonce& nonce, bool password,
+                                                    const Hello& hello, const PublicKey& host,
                                                     const Exchange& host_exchange);
 // What each end signs: its own fixed tag, then the record's hash. Neither signature can be taken
 // for the other's, nor for anything else.

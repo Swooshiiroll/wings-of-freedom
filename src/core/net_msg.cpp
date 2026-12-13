@@ -516,14 +516,17 @@ std::vector<std::uint8_t> tagged(std::string_view tag, std::span<const std::uint
 
 } // namespace
 
-std::vector<std::uint8_t> join_record(const Nonce& nonce, const PublicKey& player,
-                                      const Exchange& player_exchange, const PublicKey& host,
-                                      const Exchange& host_exchange) {
+std::vector<std::uint8_t> join_record(const Nonce& nonce, bool password, const Hello& hello,
+                                      const PublicKey& host, const Exchange& host_exchange) {
     ByteWriter w;
     w.u32(kNetProtocol);
     w.bytes(nonce);
-    w.bytes(player);
-    w.bytes(player_exchange);
+    w.u8(password ? 1 : 0);
+    w.u32(hello.protocol);
+    w.str(hello.version); // (strings carry their length: no two field lists read the same)
+    w.str(hello.name);
+    w.bytes(hello.key);
+    w.bytes(hello.exchange);
     w.bytes(host);
     w.bytes(host_exchange);
     return tagged("WOF join record v3", w.data());

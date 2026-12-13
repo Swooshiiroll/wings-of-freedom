@@ -20,7 +20,9 @@ constexpr enet_uint32 kLeaving = 1; // the player left
 constexpr enet_uint32 kRemoved = 2; // the host sent them away
 constexpr enet_uint32 kClosed = 3;  // the host closed the game
 
-constexpr enet_uint32 kHandshakeMs = 10000;  // a joiner not in by then is dropped
+constexpr enet_uint32 kHandshakeMs = 10000; // a joiner not in by then is dropped
+// Each ENet channel is sealed on its own (net/crypto.hpp).
+static_assert(kChannels <= Sealer::kChannelCount);
 constexpr std::size_t kMaxPacket = 4u << 20; // a Welcome (tuning and a save) fits well under
 
 // An unreliable packet bigger than one datagram (a busy snapshot) goes as unreliable pieces too:
@@ -212,8 +214,8 @@ struct Host::Impl {
     }
 
     void on_hello(ENetPeer* peer, Joiner& j, std::span<const std::uint8_t> msg);
-    void on_proof(ENetPeer* peer, Joiner& j, std::span<const std::uint8_t> sealed,
-                  std::vector<HostEvent>& out);
+    void on_proof(ENetPeer* peer, Joiner& j, enet_uint8 channel,
+                  std::span<const std::uint8_t> sealed, std::vector<HostEvent>& out);
     void on_receive(ENetPeer* peer, enet_uint8 channel, std::span<const std::uint8_t> sealed,
                     std::vector<HostEvent>& out);
 };
@@ -293,13 +295,14 @@ void Host::Impl::on_hello(ENetPeer* peer, Joiner& j, std::span<const std::uint8_
     }
 }
 
-void Host::Impl::on_proof(ENetPeer* peer, Joiner& j, std::span<const std::uint8_t> sealed,
-                          std::vector<HostEvent>& out) {
-    // Sealed under the join's keys: one that won't open wasn't sealed by the one who said Hello
-    // (a relay passing it on can't).
+void Host::Impl::on_proof(ENetPeer* peer, Joiner& j, enet_uint8 channel,
+                          std::span<const std::uint8_t> sealed, std::vector<HostEvent>& out) {
+    // Sealed under the join's keys, on the session's channel: anything else wasn't sealed by the
+    // one who said Hello (a relay passing it on can't), and is dropped as the joined player's
+    // would be. A joiner that never proves itself is dropped at the deadline (kHandshakeMs).
     std::vector<std::uint8_t> msg;
-    if (!j.seal.open(static_cast<std::uint8_t>(Channel::Session), sealed, msg)) {
-        refuse(peer, j, RefuseReason::BadProof);
+    if (channel != static_cast<enet_uint8>(Channel::Session) ||
+        !j.seal.open(channel, sealed, msg)) {
         return;
     }
     Proof proof;
@@ -370,7 +373,7 @@ void Host::Impl::on_receive(ENetPeer* peer, enet_uint8 channel,
         on_hello(peer, *j, sealed); // (not sealed yet: there are no keys)
         return;
     case Joiner::Stage::Proof:
-        on_proof(peer, *j, sealed, out);
+        on_proof(peer, *j, channel, sealed, out);
         return;
     case Joiner::Stage::In: {
         // Sealed: one forged, damaged or replayed is dropped, as a lost one would be.
@@ -580,7 +583,14 @@ struct Client::Impl {
     std::string password;
     std::uint32_t timeout_ms = 20000;
     OneTime mine; // this join's one-time key, until the Challenge
+    Hello hello;  // as sent: the join's record holds it
     Sealer seal;  // from the Proof on, every packet both ways
+
+    // The join over (left, lost, refused): its keys wiped.
+    void forget_keys() noexcept {
+        forget(mine);
+        seal.reset();
+    }
 
     void end() {
         if (host != nullptr) {
@@ -641,6 +651,7 @@ void Client::leave() {
         enet_host_flush(m.host);
     }
     m.stage = Impl::Stage::Done;
+    m.forget_keys();
 }
 
 std::vector<ClientEvent> Client::service() {
@@ -651,12 +662,12 @@ std::vector<ClientEvent> Client::service() {
         switch (e.type) {
         case ENET_EVENT_TYPE_CONNECT: {
             enet_peer_timeout(e.peer, 0, m.timeout_ms, m.timeout_ms);
-            Hello hello;
-            hello.version = m.version;
-            hello.name = m.me.name;
-            hello.key = m.me.keys.public_key;
-            hello.exchange = m.mine.public_key;
-            send_to(e.peer, Channel::Session, encode(hello), true);
+            m.hello = Hello{};
+            m.hello.version = m.version;
+            m.hello.name = m.me.name;
+            m.hello.key = m.me.keys.public_key;
+            m.hello.exchange = m.mine.public_key;
+            send_to(e.peer, Channel::Session, encode(m.hello), true);
             m.stage = Impl::Stage::Challenge;
             break;
         }
@@ -680,13 +691,14 @@ std::vector<ClientEvent> Client::service() {
                 r.refuse = refuse;
                 out.push_back(std::move(r));
                 m.stage = Impl::Stage::Done;
+                m.forget_keys();
             } else if (m.stage == Impl::Stage::Challenge) {
                 Challenge challenge;
                 if (decode(msg, challenge)) {
                     // The host's signature over this join's record, and the join's keys
                     // (design/multiplayer.md, The secure connection).
                     std::optional<PlayerSide> side =
-                        player_side(m.me.keys, m.mine, challenge, m.password);
+                        player_side(m.me.keys, m.mine, m.hello, challenge, m.password);
                     forget(m.mine);
                     if (!side) {
                         // Not the record the host signed: someone in between changed it.
@@ -695,6 +707,7 @@ std::vector<ClientEvent> Client::service() {
                         lost.lost = LostReason::Unproved;
                         out.push_back(std::move(lost));
                         m.stage = Impl::Stage::Done;
+                        m.forget_keys();
                         enet_peer_disconnect(e.peer, kLeaving);
                     } else {
                         m.seal.start(side->keys, false);
@@ -729,7 +742,10 @@ std::vector<ClientEvent> Client::service() {
             if (m.stage != Impl::Stage::Done) {
                 ClientEvent lost;
                 lost.kind = ClientEvent::Kind::Lost;
-                // Never connected at all (still Connecting): nothing there answered.
+                // Never connected at all (still Connecting): nothing there answered. (A join
+                // whose Proof the host couldn't open, someone in between, ends here too, after the
+                // host's deadline: told apart from a time-out it can't be, as ENet gives both
+                // data 0.)
                 lost.lost = m.stage == Impl::Stage::Connecting ? LostReason::NoAnswer
                             : e.data == kRemoved               ? LostReason::Removed
                             : e.data == kClosed                ? LostReason::Closed
@@ -738,6 +754,7 @@ std::vector<ClientEvent> Client::service() {
             }
             m.stage = Impl::Stage::Done;
             m.peer = nullptr;
+            m.forget_keys();
             break;
         case ENET_EVENT_TYPE_NONE:
             break;
