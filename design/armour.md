@@ -125,7 +125,8 @@ code (owner):
 
 ## Old saves
 
-- The progress format moves on (format 3).
+- The progress format moves on (format 4; the paint looks took 3). An old file is known by its
+  `<id>.armour` line.
 - **The mapping, plane by plane,** is in `armour_old_saves.md`.
 - **Each owned armour step converts** (owner): it becomes the nearest researched kit of the same
   name, or the closest one, in all the zones that kit covers, **owned and fitted**. A step that
@@ -151,13 +152,13 @@ own issue and design rounds after this one (owner, 2026-12-10), using these zone
    2026-12-10** (version 3): each ladder's "Armour by zone" section, 200 armour fits and SEALED
    TANKS on all 36 fighters. `tools/fit-data/gen.pl` stops at that section, as its ENGINE rows
    aren't the engine's.
-3. **The code,** one pull request: the zones in the damage model, the fitting screen's zone list,
-   TANKS, weight costs, prices, progress format 3 and the conversion, tuning keys
-   (`kTuningFormat` bumped: `upgrade.armour_pilot` becomes `upgrade.armour_share`, `price.armour`
-   becomes `price.armour_zone`, and `price.sealed_tanks` and `upgrade.weight_*` are new).
-   The armour fits' names, notes and weights are generated from the ladders' Armour-by-zone
-   tables, as `tools/fit-data/gen.pl` does for the other researched parts; `factory_fits.md`
-   section 3's armour rows are then retired.
+3. **The code** (built 2026-12-12, closing #315), one pull request: the zones in the damage
+   model, the fitting screen's zone list, TANKS, weight costs, prices, progress format 4 (the paint
+   looks took 3) and the conversion, tuning keys (`kTuningFormat` 43: `upgrade.armour_pilot`
+   becomes `upgrade.armour_share`, `price.armour` becomes `price.armour_zone`, and
+   `price.sealed_tanks` and `upgrade.weight_*` are new). The armour fits' names, notes and weights
+   are generated from the ladders' Armour-by-zone tables, as `tools/fit-data/gen.pl` does for the
+   other researched parts; `factory_fits.md` section 3's armour rows are retired.
 
 ## Acceptance
 

@@ -5,6 +5,18 @@ them under its version (see CLAUDE.md, "Releasing").
 
 ## [Unreleased]
 
+- **Armour by zone** (#315, `design/armour.md`):
+  - Five zones (pilot, engine, wings, tail and fuselage), one fit each and all at once. Each armoured zone takes half the damage of rounds (fighters, gunners and flak streams) and of flak and bomb bursts, but not of collisions or fire.
+  - Pilot armour covers gunners too.
+  - A kit covering two or three zones fills them all, and comes off whole when any of them gets another fit.
+  - A TANKS row (SEALED TANKS) on every plane halves leaks.
+  - Armour's weight costs climb, top speed and stall speed, and taking factory armour off gives the weight back.
+  - Prices: 500 a zone covered and 700 for sealed tanks.
+  - The fits come from every ladder's "Armour by zone" section, through `tools/fit-data/gen.pl`.
+  - The fitting screen's ARMOUR row opens the zone list. Left, BACK and Esc go up one level.
+  - Saves move to progress format 4: an old armour step becomes its kit (and sealed tanks if it sealed them), owned and fitted.
+  - Tuning format 43: `upgrade.armour_share` and `upgrade.weight_*`; `price.armour_zone` and `price.sealed_tanks` replace `price.armour`.
+  - Screenshots: `--menu armour` and `--menu armour-fits`.
 - **Design: multiplayer** (#336): `design/multiplayer.md`, the spec for Co-op Escalation, Versus
   free-for-all and Squadrons, up to 8 players, with the host's PC running the battle. It covers
   multiplayer saves, the lobby, chat and the order of the phases, for the owner to confirm.

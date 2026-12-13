@@ -120,8 +120,8 @@ fighter from each line's third on. That's eleven a plane.
 
 **What a plane came with** (owner, 2026-12-04, #246: C6 and E3) shows as **Factory** too, already
 in effect, with nothing to buy (`factory_fit`): the armour and sealed tanks of the P-40E, F4F-4
-and P-38F (`ARMOUR, SEALED TANKS`, the wound and leak effects in force from the start), and the
-P-40E's six .50s, its guns row.
+and P-38F (in force from the start; since armour by zone, #315, they can be taken off to save
+their weight, `armour.md`), and the P-40E's six .50s, its guns row.
 
 **The rear gunner** (owner, 2026-12-04, #246) is a twelfth upgrade, **REAR GUNNER**, on its own
 row shown only on the planes that carried one (the Bf 110C, and the Ju 87D's `REAR GUNNER (MG
@@ -134,8 +134,8 @@ screen (`hangar_parts.md`, #262) each row is a part, its tiers the steps of its 
 ten on a plane with a rear gunner.
 
 **Effects (start):** engine about +10% speed and +13% climb (owner, 2026-11-29); fuel +40-50%
-endurance; armour halves damage to your pilot (the P-36's also halves fuel leaks). Tanks can't be
-dropped.
+endurance; armour, by zone since #315 (`armour.md`), halves the rounds and bursts on each zone it
+covers, and sealed tanks halve fuel leaks. Tanks can't be dropped.
 
 ## Screens
 

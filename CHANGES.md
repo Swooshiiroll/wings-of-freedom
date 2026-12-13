@@ -6,6 +6,8 @@ changes the game adds a line under Unreleased.
 
 ## [Unreleased]
 
+- Armour by zone: in the Hangar, ARMOUR now opens five zones (pilot, engine, wings, tail and fuselage), and every one can be armoured at once. An armoured zone takes half the damage of gun rounds, flak and bomb blasts, and pilot armour protects gunners too. A new TANKS row seals every plane's fuel tanks against leaks. Armour costs speed and climb by its weight, and armour your plane came with can be taken off to save it. Armour you'd already bought carries over as its nearest kit, fitted.
+
 ## [0.1.0] - 2026-12-12
 
 - The first stable release of Wings of Freedom.
