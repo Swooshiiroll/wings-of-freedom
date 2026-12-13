@@ -87,9 +87,9 @@ highlighted plane's stats beside them. A plane's upgrades are on its **fitting s
   losing focus doesn't pause it. Main menu and Quit act at once, as the run is already over.
   Options' Back returns to it. Hangar is left out of a developer's `--plane` run, which didn't come
   from the plane screen. `--menu end` shoots it (always with Hangar, to show the whole menu).
-  The summary above the menu ends just over it and never runs under it: its rows are 10 px each
-  (`core/summary_layout`), the blank rows between blocks go when it would be taller than the room
-  (#348), and a paint look's unlock notice is one row (`paint_unlocks.md`).
+  The summary above the menu ends just over it: its rows are 10 px each (`core/summary_layout`), the
+  blank rows between blocks go when it would be taller than the room (#348), and a paint look's
+  unlock notice is one row. What still doesn't fit is in `paint_unlocks.md`.
 
 ## Options, Display
 

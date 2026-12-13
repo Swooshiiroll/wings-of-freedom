@@ -473,9 +473,10 @@ TEST_CASE("The end menu sits under the summary, above the dashboard, and the mou
         // The panel, 6 px round the rows, ends inside the play area.
         CHECK(end_menu_top(m, 270) == doctest::Approx(l.y - 6.0f));
         CHECK(l.y + static_cast<float>(rows) * l.row_h + 6.0f <= play_h);
-        // Room above it for the longest summary (ten lines, 108 px) and its 4 px gap.
+        // Room above it for the plain summary (ten lines, 108 px) and its 4 px gap (an unlock's
+        // blank lines go to keep it there: core/summary_layout, #348).
         CHECK(end_menu_top(m, 270) - 4.0f >= 108.0f + 2.0f);
-        // As wide as the summary (340 px) with its panel, centred.
+        // As wide as the plain summary (340 px) with its panel, centred.
         CHECK(l.w + 16.0f == doctest::Approx(340.0f));
         CHECK(l.x == doctest::Approx((480.0f - l.w) * 0.5f));
 

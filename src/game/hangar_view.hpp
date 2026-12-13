@@ -10,6 +10,7 @@
 #include "core/hangar.hpp"
 #include "core/progress.hpp"
 #include "core/score.hpp"
+#include "core/summary_layout.hpp"
 #include "core/units.hpp"
 #include "core/world.hpp"
 
@@ -45,22 +46,8 @@ void draw_fitting(SDL_Renderer* r, const Fitting& f, const NationProgress& n, co
 [[nodiscard]] bool fitting_hit(int view_w, int view_h, const Fitting& f, float x, float y,
                                bool& in_fits, int& index);
 
-struct Summary {
-    Outcome outcome = Outcome::Flying;
-    long seconds = 0;
-    int wave = 0;
-    RunTally tally; // kills and banked points over every sortie
-    Payout payout;  // the last sortie's, when it didn't get home
-    Nation nation = Nation::US;
-    bool kept = false; // progress is saved: the banked points are the nation's now
-    int points_now = 0;
-    int through = 0;         // enemy bombers that reached your base
-    int guns = 0;            // flak guns destroyed
-    bool stood_down = false; // ended at base
-    std::string reason;      // how the plane was lost, as the message strip says it
-    // The paint looks unlocked this run (#290), as the message strip said them.
-    std::vector<std::string> unlocks{};
-};
+// What the end screen's summary says about the run (core/summary_layout.hpp).
+using wof::Summary;
 
 // Centred across the view, ending just above `bottom`: the end menu is under it (#234).
 void draw_summary(SDL_Renderer* r, const Summary& s, int view_w, float bottom);

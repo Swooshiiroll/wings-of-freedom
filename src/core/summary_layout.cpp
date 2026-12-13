@@ -1,8 +1,72 @@
 #include "core/summary_layout.hpp"
 
 #include <algorithm>
+#include <utility>
+
+#include "core/units.hpp"
 
 namespace wof {
+
+std::size_t summary_chars(int view_w) noexcept {
+    return static_cast<std::size_t>(
+        std::max(0.0f, (static_cast<float>(view_w) - 16.0f) / kSummaryGlyph));
+}
+
+std::vector<SummaryRow> summary_rows(const Summary& s, std::size_t fits_across) {
+    std::string how;
+    switch (s.outcome) {
+    case Outcome::Crashed:
+        how = "CRASHED";
+        break;
+    case Outcome::LeftArea:
+        how = "LEFT THE BATTLE AREA";
+        break;
+    case Outcome::ReturnedHome:
+        how = s.stood_down ? "STOOD DOWN" : "RETURNED TO BASE";
+        break;
+    case Outcome::ShotDown:
+        how = "SHOT DOWN";
+        break;
+    case Outcome::PilotKilled:
+        how = "PILOT KILLED";
+        break;
+    case Outcome::Flying:
+        return {};
+    }
+    if (!s.reason.empty() && s.outcome != Outcome::ReturnedHome && s.outcome != Outcome::LeftArea) {
+        how = s.reason;
+    }
+    const auto number = [](int v) { return grouped(static_cast<float>(v), 1); };
+    std::vector<SummaryRow> rows;
+    rows.push_back({how, ""});
+    rows.push_back({"TIME " + std::to_string(s.seconds / 60) + ":" +
+                        (s.seconds % 60 < 10 ? "0" : "") + std::to_string(s.seconds % 60) +
+                        "   WAVE " + std::to_string(s.wave),
+                    ""});
+    rows.push_back({"SHOT DOWN: " + std::to_string(s.tally.fighters) + " FIGHTERS, " +
+                        std::to_string(s.tally.bombers) + " BOMBERS",
+                    ""});
+    rows.push_back({"BOMBERS THROUGH TO YOUR BASE: " + std::to_string(s.through), ""});
+    rows.push_back({"FLAK GUNS DESTROYED: " + std::to_string(s.guns), ""});
+    // The paint looks unlocked this run (#290), each as the message strip said it, on one row (two,
+    // "ACE ACHIEVED -" over "<LOOK> UNLOCKED", only if it's wider than the view).
+    for (const std::string& u : s.unlocks) {
+        rows.push_back({"", ""});
+        for (SummaryRow& row : unlock_rows(u, fits_across)) {
+            rows.push_back(std::move(row));
+        }
+    }
+    rows.push_back({"", ""});
+    if (!s.stood_down) { // what you'd earned since your last landing is gone
+        rows.push_back({"NOT HOME: LOST", number(s.payout.points)});
+    }
+    rows.push_back({"LANDINGS", number(s.tally.landings)});
+    rows.push_back({s.kept ? "BANKED" : "WOULD BANK", number(s.tally.banked)});
+    if (s.kept) {
+        rows.push_back({std::string(nation_adjective(s.nation)) + " POINTS", number(s.points_now)});
+    }
+    return rows;
+}
 
 float summary_height(std::size_t rows) noexcept {
     return static_cast<float>(rows) * kSummaryRowH + kSummaryPad;

@@ -769,71 +769,21 @@ bool fitting_hit(int view_w, int view_h, const Fitting& f, float x, float y, boo
 }
 
 void draw_summary(SDL_Renderer* r, const Summary& s, int view_w, float bottom) {
-    std::string how;
-    switch (s.outcome) {
-    case Outcome::Crashed:
-        how = "CRASHED";
-        break;
-    case Outcome::LeftArea:
-        how = "LEFT THE BATTLE AREA";
-        break;
-    case Outcome::ReturnedHome:
-        how = s.stood_down ? "STOOD DOWN" : "RETURNED TO BASE";
-        break;
-    case Outcome::ShotDown:
-        how = "SHOT DOWN";
-        break;
-    case Outcome::PilotKilled:
-        how = "PILOT KILLED";
-        break;
-    case Outcome::Flying:
-        return;
+    // The rows (core/summary_layout.hpp). The end menu is under the box: if the rows are taller
+    // than the room above it, the blank rows between blocks go (#348), and the box widens for a
+    // long unlock notice.
+    std::vector<SummaryRow> rows = summary_rows(s, summary_chars(view_w));
+    if (rows.empty()) {
+        return; // still flying
     }
-    if (!s.reason.empty() && s.outcome != Outcome::ReturnedHome && s.outcome != Outcome::LeftArea) {
-        how = s.reason;
-    }
-    const auto number = [](int v) { return grouped(static_cast<float>(v), 1); };
-    // Rows of label and value; an empty value centres the label (core/summary_layout.hpp).
-    std::vector<SummaryRow> rows;
-    rows.emplace_back(how, "");
-    rows.emplace_back("TIME " + std::to_string(s.seconds / 60) + ":" +
-                          (s.seconds % 60 < 10 ? "0" : "") + std::to_string(s.seconds % 60) +
-                          "   WAVE " + std::to_string(s.wave),
-                      "");
-    rows.emplace_back("SHOT DOWN: " + std::to_string(s.tally.fighters) + " FIGHTERS, " +
-                          std::to_string(s.tally.bombers) + " BOMBERS",
-                      "");
-    rows.emplace_back("BOMBERS THROUGH TO YOUR BASE: " + std::to_string(s.through), "");
-    rows.emplace_back("FLAK GUNS DESTROYED: " + std::to_string(s.guns), "");
-    // The paint looks unlocked this run (#290), each as the message strip said it, on one row (two,
-    // "ACE ACHIEVED -" over "<LOOK> UNLOCKED", only if it's wider than the view).
-    const auto fits_across = static_cast<std::size_t>(
-        std::max(0.0f, (static_cast<float>(view_w) - 16.0f) / kSummaryGlyph));
-    for (const std::string& u : s.unlocks) {
-        rows.emplace_back("", "");
-        for (SummaryRow& row : unlock_rows(u, fits_across)) {
-            rows.push_back(std::move(row));
-        }
-    }
-    rows.emplace_back("", "");
-    if (!s.stood_down) { // what you'd earned since your last landing is gone
-        rows.emplace_back("NOT HOME: LOST", number(s.payout.points));
-    }
-    rows.emplace_back("LANDINGS", number(s.tally.landings));
-    rows.emplace_back(s.kept ? "BANKED" : "WOULD BANK", number(s.tally.banked));
-    if (s.kept) {
-        rows.emplace_back(std::string(nation_adjective(s.nation)) + " POINTS",
-                          number(s.points_now));
-    }
-
-    // The end menu is under it: if the rows are taller than the room above, the blank rows between
-    // blocks go (#348), and the box widens for a long notice.
     compact_summary(rows, bottom - 2.0f);
-    const float kW = summary_width(rows, 340.0f, static_cast<float>(view_w) - 4.0f);
+    constexpr float kColumnsW = 340.0f; // the label and value columns sit in this, centred
+    const float box_w = summary_width(rows, kColumnsW, static_cast<float>(view_w) - 4.0f);
     const float height = summary_height(rows.size());
-    const float x = std::floor((static_cast<float>(view_w) - kW) * 0.5f);
+    const float x = std::floor((static_cast<float>(view_w) - box_w) * 0.5f);
+    const float columns = std::floor((static_cast<float>(view_w) - kColumnsW) * 0.5f);
     const float y = std::max(2.0f, std::floor(bottom - height));
-    const SDL_FRect back{x, y, kW, height};
+    const SDL_FRect back{x, y, box_w, height};
     SDL_SetRenderDrawColor(r, 0, 0, 0, 190);
     SDL_RenderFillRect(r, &back);
     float line = y + 5.0f;
@@ -844,8 +794,8 @@ void draw_summary(SDL_Renderer* r, const Summary& s, int view_w, float bottom) {
         if (value.empty()) {
             centred(r, view_w, line, label, c);
         } else {
-            text(r, x + 60.0f, line, label, c);
-            right(r, x + kW - 60.0f, line, value, c);
+            text(r, columns + 60.0f, line, label, c);
+            right(r, columns + kColumnsW - 60.0f, line, value, c);
         }
         line += kSummaryRowH;
     }

@@ -5,11 +5,33 @@
 #include <string_view>
 #include <vector>
 
+#include "core/body.hpp"
+#include "core/planes.hpp"
+#include "core/score.hpp"
+
 namespace wof {
 
 // The end screen's summary (design/menus.md; #234, #290, #348): rows of text in a box that ends
 // just above the end menu. The rows are made here so how they fit the room above the menu can be
 // tested; game/hangar_view.cpp draws them.
+
+// What a finished run says about itself, for the end screen's summary.
+struct Summary {
+    Outcome outcome = Outcome::Flying;
+    long seconds = 0;
+    int wave = 0;
+    RunTally tally; // kills and banked points over every sortie
+    Payout payout;  // the last sortie's, when it didn't get home
+    Nation nation = Nation::US;
+    bool kept = false; // progress is saved: the banked points are the nation's now
+    int points_now = 0;
+    int through = 0;         // enemy bombers that reached your base
+    int guns = 0;            // flak guns destroyed
+    bool stood_down = false; // ended at base
+    std::string reason;      // how the plane was lost, as the message strip says it
+    // The paint looks unlocked this run (#290), as the message strip said them.
+    std::vector<std::string> unlocks{};
+};
 
 // A row: a label and a value (the label on the left, the value on the right), or an empty value to
 // centre the label. A row with both empty is a blank spacer between blocks.
@@ -24,6 +46,13 @@ struct SummaryRow {
 inline constexpr float kSummaryRowH = 10.0f; // each row
 inline constexpr float kSummaryPad = 8.0f;   // the box's padding, top and bottom together
 inline constexpr float kSummaryGlyph = 8.0f; // a character's width
+
+// How many characters fit across a view `view_w` wide, 8 px each, with 8 px to spare on each side.
+[[nodiscard]] std::size_t summary_chars(int view_w) noexcept;
+
+// The summary's rows, blank spacers between blocks included (none while the run is still flying).
+// An unlock notice wider than `fits_across` characters takes two rows.
+[[nodiscard]] std::vector<SummaryRow> summary_rows(const Summary& s, std::size_t fits_across);
 
 // The box's height for so many rows.
 [[nodiscard]] float summary_height(std::size_t rows) noexcept;

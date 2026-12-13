@@ -7,6 +7,7 @@ changes the game adds a line under Unreleased.
 ## [Unreleased]
 
 - The end screen no longer cuts off its last lines after a run that unlocks a paint look: each unlock is one line now, and the blank lines between blocks go if the summary would run under the menu.
+
 ## [0.1.0] - 2026-12-12
 
 - The first stable release of Wings of Freedom.
