@@ -1,6 +1,6 @@
 # Armour by zone: old saves (#315)
 
-How each plane's armour step today (`kArmour` in `src/core/upgrades.cpp`) converts to the regrouped fits in
+How each plane's armour step before #315 (the old `kArmour` in `src/core/upgrades.cpp`; `kOldArmour` there since) converts to the regrouped fits in
 `design/ladders/<id>.md` (Armour by zone), by `design/armour.md` (Old saves), revised for the owner's decisions of
 2026-12-10. It becomes the nearest researched kit of the same name, or the closest one, in every zone it covers;
 and SEALED TANKS when today's step sealed the tanks (its `sealed` flag, or `factory_armour()`). Every converted
@@ -62,7 +62,7 @@ kit's name changed under Q2, the mapping follows the fit, not the name.
    the 110C's ARMOUR 1, the IIc's ARMOUR 5 through ARMOUR 1). armour.md says a step that sealed the tanks gives
    SEALED TANKS, so these don't. (On the F-4, A-3, 110C and IIc the SEALED TANKS fit would now weigh nothing, Q6.)
 2. **P-40B, a judgment call.** Today's step is named for the sealed tanks, but it also armours the pilot
-   (`armoured()` is true for any armour step), and the ladder made it the whole P-40C kit: its plates and the
+   (the old `armoured()` was true for any armour step), and the ladder made it the whole P-40C kit: its plates and the
    sealing. Both halves carry over: PILOT ARMOUR PLATES and SEALED TANKS. The alternative is SEALED TANKS alone.
 3. **Beaufighter I, the closest kit.** Today's field-mod seat plate isn't in the ladder any more: the real crew
    armour replaced it in the PILOT zone, so it converts to that.

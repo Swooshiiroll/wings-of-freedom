@@ -3005,6 +3005,15 @@ int main(int argc, char** argv) {
                 if (!click && fitting->in_fits && !fits) {
                     return;
                 }
+                // On ARMOUR the right side is its zones (#315): a click goes in on that zone.
+                if (fits && !fitting->in_zones && !fitting->in_fits &&
+                    fitting_part(*fitting) == FitPart::Armour) {
+                    if (click) {
+                        fitting_side(*fitting, 1, fit_fitted());
+                        fitting_point(*fitting, false, index, fit_fitted());
+                    }
+                    return;
+                }
                 fitting_point(*fitting, fits, index, fit_fitted());
                 if (click && (fits || fitting_on_back(*fitting))) {
                     fit_press(); // a fit is bought or fitted; BACK closes

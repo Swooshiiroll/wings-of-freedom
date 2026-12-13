@@ -105,7 +105,7 @@ struct DamageParams {
     // pilot and gunners, engines, wings, tail, fuselage), set from its fits, and the share of a
     // round or burst an armoured zone lets through.
     std::uint8_t armour = 0;
-    float armour_share = 0.5f;
+    float armour_share = 0.5f; // set from upgrade.armour_share with the zones (armour_effect)
 
     friend constexpr bool operator==(const DamageParams&, const DamageParams&) = default;
 };

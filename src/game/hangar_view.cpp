@@ -799,14 +799,15 @@ void draw_fitting(SDL_Renderer* r, const Fitting& f, const NationProgress& n, co
 
 bool fitting_hit(int view_w, int view_h, const Fitting& f, float x, float y, bool& in_fits,
                  int& index) {
-    // On ARMOUR the right side lists its zones, not fits: a click there goes in on that zone.
-    if (fitting_part(f) != FitPart::Armour || f.in_zones || f.in_fits) {
-        for (int row = 0; row < ladder_steps(f.plane, fitting_part(f)); ++row) {
-            if (inside(fit_rect(view_w, view_h, row), x, y)) {
-                in_fits = true;
-                index = row;
-                return true;
-            }
+    // On ARMOUR the right side lists its zones, not fits: a hit there is reported as one of its
+    // rows (in_fits, the zone's index), for the front end to go in on that zone with a click.
+    const bool zones_shown = fitting_part(f) == FitPart::Armour && !f.in_zones && !f.in_fits;
+    const int rows = zones_shown ? kArmourZones : ladder_steps(f.plane, fitting_part(f));
+    for (int row = 0; row < rows; ++row) {
+        if (inside(fit_rect(view_w, view_h, row), x, y)) {
+            in_fits = true;
+            index = row;
+            return true;
         }
     }
     if (inside(back_rect(view_w, view_h, f), x, y)) {

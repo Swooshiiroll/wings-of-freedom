@@ -1,15 +1,20 @@
 // Armour by zone (#315, design/armour.md): the zones' fits from the ladders, the kit rule, what
 // armour does to rounds and bursts, its weight, prices, old saves and the fitting screen's zones.
+#include <array>
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "core/damage.hpp"
+#include "core/fire.hpp"
 #include "core/fit_data.hpp"
 #include "core/fitting.hpp"
+#include "core/flak.hpp"
 #include "core/plane_rules.hpp"
 #include "core/progress.hpp"
 #include "core/upgrades.hpp"
+#include "core/weapons.hpp"
 #include "core/world.hpp"
 
 #include <doctest/doctest.h>
@@ -31,6 +36,51 @@ int step_named(PlaneId plane, FitPart zone, std::string_view name) {
 PlaneRules fitted(PlaneId plane, const Outfit& l) {
     const Rules r;
     return fit_plane(plane, l, r.flight, r.damage, r.scale, r.upgrade);
+}
+
+// Rules with every P-26A armoured in all five zones, or none.
+Rules p26a_rules(bool armoured) {
+    Rules r;
+    if (armoured) {
+        r.planes[static_cast<std::size_t>(PlaneId::P26A)].damage.armour =
+            kArmourPilot | kArmourEngine | kArmourWings | kArmourTail | kArmourFuselage;
+    }
+    return r;
+}
+
+World with_p26a(const Rules& r, float z) {
+    World w;
+    Body b = new_plane(r, PlaneId::P26A, 1440.0f, 2400.0f, 0.0f);
+    b.z = z;
+    b.speed_u_s = 150.0f;
+    b.throttle = 1.0f;
+    w.bodies.push_back(b);
+    return w;
+}
+
+// Everything a hit can take away.
+float everything(const Body& b) {
+    return total_hp(b) - b.damage.pilot;
+}
+
+// What another plane's rounds take from a P-26A in 40 ticks, armoured or not.
+float rounds_taken(bool armoured, float& event_damage) {
+    const Rules r = p26a_rules(armoured);
+    World w = with_p26a(r, 100.0f);
+    Body target = w.bodies[0];
+    target.y += 150.0f;
+    w.bodies.push_back(target);
+    const float before = everything(w.bodies[1]);
+    InputCommand fire;
+    fire.guns = true;
+    event_damage = 0.0f;
+    for (int i = 0; i < 40; ++i) {
+        step(w, std::vector<InputCommand>{fire, InputCommand{}}, r);
+        for (const Event& e : w.events) {
+            event_damage += e.kind == EventKind::RoundHitPlane ? e.damage : 0.0f;
+        }
+    }
+    return before - everything(w.bodies[1]);
 }
 
 } // namespace
@@ -172,6 +222,96 @@ TEST_CASE("An armoured zone takes half a round or burst; collisions and fire hit
     apply_hit(b, Part::DorsalGunner, 10.0f, d, true);
     CHECK(b.damage.gunner[1] == doctest::Approx(5.0f));
     CHECK(armour_share(Part::NoseGunner, d) == doctest::Approx(0.5f));
+
+    // The tail's own armour.
+    d.armour = kArmourTail;
+    repair(b, d);
+    apply_hit(b, Part::Tail, 10.0f, d, true);
+    CHECK(b.damage.tail == doctest::Approx(25.0f));
+    apply_hit(b, Part::Fuselage, 10.0f, d, true); // the fuselage isn't armoured
+    CHECK(b.damage.fuselage == doctest::Approx(50.0f));
+}
+
+TEST_CASE("In the world: rounds, bombs and flak bursts are halved; collisions and fire aren't") {
+    // Another plane's rounds (fighters', gunners' and flak guns' streams all fly as rounds).
+    float bare_events = 0.0f;
+    float armoured_events = 0.0f;
+    const float bare = rounds_taken(false, bare_events);
+    const float armoured = rounds_taken(true, armoured_events);
+    REQUIRE(bare > 0.0f);
+    CHECK(armoured == doctest::Approx(bare * 0.5f).epsilon(0.001));
+    CHECK(armoured_events == doctest::Approx(armoured)); // the hits say what they took
+
+    // Your own bomb's blast.
+    const auto own_bomb = [](bool armour) {
+        const Rules r = p26a_rules(armour);
+        World w = with_p26a(r, 10.0f);
+        const float before = everything(w.bodies[0]);
+        InputCommand drop;
+        drop.heavy = true;
+        step(w, std::vector<InputCommand>{drop}, r);
+        for (int i = 0; i < 60; ++i) {
+            step(w, std::vector<InputCommand>{InputCommand{}}, r);
+        }
+        return before - everything(w.bodies[0]);
+    };
+    REQUIRE(own_bomb(false) > 0.0f);
+    CHECK(own_bomb(true) == doctest::Approx(own_bomb(false) * 0.5f).epsilon(0.001));
+
+    // A heavy flak gun's bursts.
+    const auto flak = [](bool armour) {
+        const Rules r = p26a_rules(armour);
+        World w;
+        Body b = new_plane(r, PlaneId::P26A, 5000.0f, 5000.0f, 0.0f);
+        b.z = 100.0f;
+        b.speed_u_s = 0.0f;
+        w.bodies.push_back(b);
+        w.flak.nation = Nation::Germany;
+        w.flak.places.push_back(FlakPlace{});
+        FlakGun g;
+        g.kind = FlakKind::Heavy;
+        g.x = 4900.0f;
+        g.y = 5000.0f;
+        g.hp = flak_stats(Nation::Germany, FlakKind::Heavy).hp;
+        w.flak.guns.push_back(g);
+        const float before = everything(w.bodies[0]);
+        for (int i = 0; i < 6 * kTicksPerSecond; ++i) {
+            update_flak(w, r);
+        }
+        return before - everything(w.bodies[0]);
+    };
+    REQUIRE(flak(false) > 0.0f);
+    CHECK(flak(true) == doctest::Approx(flak(false) * 0.5f).epsilon(0.001));
+
+    // A collision: in full.
+    const auto collision = [](bool armour) {
+        const Rules r = p26a_rules(armour);
+        World w = with_p26a(r, 100.0f);
+        Body other = w.bodies[0];
+        other.x += 5.0f;
+        other.z += 2.0f;
+        other.damage.fuselage = 20.0f;
+        w.bodies.push_back(other);
+        const float before = everything(w.bodies[0]);
+        collide(w, r);
+        return before - everything(w.bodies[0]);
+    };
+    REQUIRE(collision(false) > 0.0f);
+    CHECK(collision(true) == doctest::Approx(collision(false)));
+
+    // A fire spreading: in full.
+    const auto burning = [](bool armour) {
+        const Rules r = p26a_rules(armour);
+        World w = with_p26a(r, 400.0f);
+        start_fire(w.bodies[0], r.damage);
+        const float before = everything(w.bodies[0]);
+        for (int i = 0; i < 15 * kTicksPerSecond; ++i) {
+            step(w, std::vector<InputCommand>{InputCommand{}}, r);
+        }
+        return before - everything(w.bodies[0]);
+    };
+    REQUIRE(burning(false) > 0.0f);
+    CHECK(burning(true) == doctest::Approx(burning(false)));
 }
 
 TEST_CASE("A plane's fits set the zones its damage armours, and sealed tanks") {
@@ -207,7 +347,8 @@ TEST_CASE("Armour's weight costs climb, speed and stall; the factory's taken off
           doctest::Approx(stock.flight.max_level_u_s * (1.0f - 0.3f * pct)).epsilon(0.001));
     CHECK(plated.flight.stall_u_s ==
           doctest::Approx(stock.flight.stall_u_s * (1.0f + 0.5f * pct)).epsilon(0.001));
-    CHECK(best_climb(plated.flight) < best_climb(stock.flight));
+    CHECK(best_climb(plated.flight) ==
+          doctest::Approx(best_climb(stock.flight) * (1.0f - 1.0f * pct)).epsilon(0.01));
     // NONE on its factory kit and tanks makes it lighter than it came.
     Outfit off;
     fit_armour(p, off, FitPart::ArmourPilot, armour_none_step(p, FitPart::ArmourPilot));
@@ -302,6 +443,104 @@ TEST_CASE("An old save's armour step becomes its kit, owned and fitted (owner, Q
             CHECK(old_armour(plane, kit) == !factory_armour(plane));
             if (!factory_armour(plane)) {
                 CHECK((armour_zones(plane, kit) & zone_bit(FitPart::ArmourPilot)) != 0);
+            }
+        }
+    }
+}
+
+TEST_CASE("Every old armour step converts as design/armour_old_saves.md maps it") {
+    constexpr std::uint8_t P = kArmourPilot;
+    constexpr std::uint8_t E = kArmourEngine;
+    constexpr std::uint8_t F = kArmourFuselage;
+    struct Row {
+        PlaneId plane;
+        const char* kit;
+        std::uint8_t zones;
+        bool sealed;
+    };
+    const std::array<Row, 33> rows{{
+        {PlaneId::P12E, "SEAT ARMOUR PLATE", P, false},
+        {PlaneId::P26A, "SEAT ARMOUR PLATE", P, false},
+        {PlaneId::P36A, "SEAT ARMOUR PLATE", P, true},
+        {PlaneId::Ar65E, "SEAT ARMOUR PLATE", P, false},
+        {PlaneId::He51B, "SEAT ARMOUR PLATE", P, false},
+        {PlaneId::Bf109B, "SEAT ARMOUR PLATE", P, false},
+        {PlaneId::Fury1, "SEAT ARMOUR PLATE", P, false},
+        {PlaneId::Gauntlet2, "SEAT ARMOUR PLATE", P, false},
+        {PlaneId::Gladiator1, "SEAT ARMOUR PLATE", P, false},
+        {PlaneId::Hurricane1, "ARMOUR AND SCREEN", P, false},
+        {PlaneId::Spitfire1, "SEAT AND HEAD ARMOUR", P | E, false},
+        {PlaneId::Bf109E3, "HEAD AND BACK ARMOUR", P, false},
+        {PlaneId::Bf109F4, "ARMOUR GLASS, PLATES", P | F, false},
+        {PlaneId::Fw190A3, "GROUND-ATTACK ARMOUR", P | E | F, false},
+        {PlaneId::Bf110C, "CREW ARMOUR", P, false},
+        {PlaneId::Ju87D, "GROUND-ATTACK ARMOUR", P | E | F, false},
+        {PlaneId::P40B, "PILOT ARMOUR PLATES", P, true},
+        {PlaneId::Beaufighter1, "ARMOUR DOORS, SCREEN", P, false},
+        {PlaneId::Hurricane2c, "350 LB EXTRA ARMOUR", P | E, false},
+        {PlaneId::Spitfire5b, "UNDER-SEAT ARMOUR", P | E, false},
+        {PlaneId::Bf109G6, "SEAT, RADIATOR ARMOUR", P | E | F, true},
+        {PlaneId::Fw190A8, "PILOT AND COWL ARMOUR", P | E, true},
+        {PlaneId::Fw190F8, "GROUND-ATTACK ARMOUR", P | E | F, true},
+        {PlaneId::Fw190D9, "PILOT AND RING ARMOUR", P | E, true},
+        {PlaneId::Typhoon1b, "SEAT ARMOUR, SCREEN", P, true},
+        {PlaneId::Spitfire9, "PILOT ARMOUR PLATES", P | E, false},
+        {PlaneId::Mosquito6, "ARMOURED SCREEN", P, true},
+        {PlaneId::Tempest5, "HEAD AND BACK ARMOUR", P, true},
+        {PlaneId::P47D, "PILOT ARMOUR, GLASS", P, true},
+        {PlaneId::F6F3, "COCKPIT, OIL ARMOUR", P | E, true},
+        {PlaneId::P51B, "SEAT AND HEAD ARMOUR", P, true},
+        {PlaneId::F4U1D, "PILOT ARMOUR, GLASS", P, true},
+        {PlaneId::P51D, "HEAD AND BACK ARMOUR", P, true},
+    }};
+    int sealed = 0;
+    for (const Row& row : rows) {
+        const PlaneType& t = plane_type(row.plane);
+        CAPTURE(std::string(t.id));
+        sealed += row.sealed ? 1 : 0;
+        // A save of the plane owning its old step, not fitted.
+        const std::string id(t.id);
+        Progress g;
+        std::string errors;
+        CHECK(from_progress(id + ".owned = 1\n" + id + ".armour = 1\n", g, errors));
+        const PlaneProgress& p = g.nations[static_cast<std::size_t>(nation_slot(t.nation))]
+                                     .planes[static_cast<std::size_t>(line_step(row.plane))];
+        CHECK(fit_name(row.plane, FitPart::ArmourPilot, p.fitted.at(FitPart::ArmourPilot)) ==
+              row.kit);
+        const std::uint8_t zones = armour_zones(row.plane, p.fitted);
+        CHECK((zones & ~zone_bit(FitPart::Tanks)) == row.zones);
+        CHECK(((zones & zone_bit(FitPart::Tanks)) != 0) == row.sealed);
+        // Owned (or free) in every zone it's fitted in.
+        for (int z = 0; z < kArmourZones; ++z) {
+            const FitPart zone = zone_part(z);
+            CHECK((owns_fit(p, zone, p.fitted.at(zone)) ||
+                   free_fit(row.plane, zone, p.fitted.at(zone))));
+        }
+    }
+    CHECK(sealed == 14);
+}
+
+TEST_CASE("Each zone's ladder: NONE, the factory kit, then lightest first by what it costs") {
+    for (const Nation nation : kRosterNations) {
+        for (const PlaneId plane : fighter_line(nation)) {
+            CAPTURE(std::string(plane_type(plane).id));
+            for (int z = 0; z < kArmourZones; ++z) {
+                const FitPart zone = zone_part(z);
+                CAPTURE(part_name(zone));
+                const LadderOrder o = ladder_order(plane, zone);
+                CHECK(o.step[0] == armour_none_step(plane, zone));
+                float last = -1.0f;
+                for (int row = 1; row < o.count; ++row) {
+                    const ArmourStep* a =
+                        armour_step(plane, zone, o.step[static_cast<std::size_t>(row)]);
+                    REQUIRE(a != nullptr);
+                    if (row == 1 && factory_fit(plane, zone, 0)) {
+                        CHECK(a->factory);
+                        continue;
+                    }
+                    CHECK(a->weight_lb >= last);
+                    last = a->weight_lb;
+                }
             }
         }
     }
