@@ -12,7 +12,10 @@ add_executable(wof_tests
   test_ai.cpp
   test_base.cpp
   test_seats.cpp
+  test_mp_files.cpp
   test_mp_screens.cpp
+  test_net_msg.cpp
+  test_net_session.cpp
   test_blast_fx.cpp
   test_bomb_model.cpp
   test_bombers.cpp
@@ -71,5 +74,5 @@ add_executable(wof_tests
   test_wreck_fx.cpp
   test_wreck_site.cpp)
 target_compile_definitions(wof_tests PRIVATE WOF_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets")
-target_link_libraries(wof_tests PRIVATE wof_core doctest::doctest wof_warnings)
+target_link_libraries(wof_tests PRIVATE wof_core wof_net doctest::doctest wof_warnings)
 add_test(NAME core COMMAND wof_tests)

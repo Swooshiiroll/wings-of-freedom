@@ -1,0 +1,474 @@
+#include "core/net_msg.hpp"
+
+#include <bit>
+#include <utility>
+
+#include "core/slots.hpp"
+
+namespace wof {
+namespace {
+
+constexpr std::size_t kVersionMax = 40;
+constexpr std::size_t kTextMax = 1u << 20; // tuning.txt or a save: a megabyte at most
+
+} // namespace
+
+// --- Bytes ------------------------------------------------------------------------------------
+
+void ByteWriter::u8(std::uint8_t v) {
+    out_.push_back(v);
+}
+
+void ByteWriter::u16(std::uint16_t v) {
+    u8(static_cast<std::uint8_t>(v & 0xffu));
+    u8(static_cast<std::uint8_t>(v >> 8u));
+}
+
+void ByteWriter::u32(std::uint32_t v) {
+    for (unsigned i = 0; i < 4; ++i) {
+        u8(static_cast<std::uint8_t>((v >> (8u * i)) & 0xffu));
+    }
+}
+
+void ByteWriter::u64(std::uint64_t v) {
+    u32(static_cast<std::uint32_t>(v & 0xffffffffu));
+    u32(static_cast<std::uint32_t>(v >> 32u));
+}
+
+void ByteWriter::i8(std::int8_t v) {
+    u8(static_cast<std::uint8_t>(v));
+}
+
+void ByteWriter::f32(float v) {
+    u32(std::bit_cast<std::uint32_t>(v));
+}
+
+void ByteWriter::varint(std::uint32_t v) {
+    while (v >= 0x80u) {
+        u8(static_cast<std::uint8_t>((v & 0x7fu) | 0x80u));
+        v >>= 7u;
+    }
+    u8(static_cast<std::uint8_t>(v));
+}
+
+void ByteWriter::str(std::string_view s) {
+    varint(static_cast<std::uint32_t>(s.size()));
+    for (const char c : s) {
+        u8(static_cast<std::uint8_t>(c));
+    }
+}
+
+void ByteWriter::bytes(std::span<const std::uint8_t> b) {
+    out_.insert(out_.end(), b.begin(), b.end());
+}
+
+bool ByteReader::have(std::size_t n) noexcept {
+    if (!ok_ || in_.size() - at_ < n) {
+        ok_ = false;
+        return false;
+    }
+    return true;
+}
+
+std::uint8_t ByteReader::u8() noexcept {
+    return have(1) ? in_[at_++] : 0;
+}
+
+std::uint16_t ByteReader::u16() noexcept {
+    const std::uint16_t lo = u8();
+    const std::uint16_t hi = u8();
+    return static_cast<std::uint16_t>(lo | (hi << 8u));
+}
+
+std::uint32_t ByteReader::u32() noexcept {
+    std::uint32_t v = 0;
+    for (unsigned i = 0; i < 4; ++i) {
+        v |= static_cast<std::uint32_t>(u8()) << (8u * i);
+    }
+    return v;
+}
+
+std::uint64_t ByteReader::u64() noexcept {
+    const std::uint64_t lo = u32();
+    const std::uint64_t hi = u32();
+    return lo | (hi << 32u);
+}
+
+std::int8_t ByteReader::i8() noexcept {
+    return static_cast<std::int8_t>(u8());
+}
+
+float ByteReader::f32() noexcept {
+    return std::bit_cast<float>(u32());
+}
+
+std::uint32_t ByteReader::varint() noexcept {
+    std::uint32_t v = 0;
+    for (unsigned shift = 0; shift < 35; shift += 7) {
+        const std::uint8_t b = u8();
+        v |= static_cast<std::uint32_t>(b & 0x7fu) << shift;
+        if ((b & 0x80u) == 0) {
+            return v;
+        }
+    }
+    fail(); // more than five bytes: no u32
+    return 0;
+}
+
+std::string ByteReader::str(std::size_t cap) {
+    const std::uint32_t n = varint();
+    if (n > cap || !have(n)) {
+        fail();
+        return {};
+    }
+    std::string s(reinterpret_cast<const char*>(in_.data() + at_), n);
+    at_ += n;
+    return s;
+}
+
+void ByteReader::bytes(std::span<std::uint8_t> out) noexcept {
+    if (!have(out.size())) {
+        std::fill(out.begin(), out.end(), std::uint8_t{0});
+        return;
+    }
+    std::copy(in_.begin() + static_cast<std::ptrdiff_t>(at_),
+              in_.begin() + static_cast<std::ptrdiff_t>(at_ + out.size()), out.begin());
+    at_ += out.size();
+}
+
+// --- Commands ---------------------------------------------------------------------------------
+
+void write_command(ByteWriter& w, const InputCommand& c) {
+    w.i8(c.turn);
+    w.i8(c.pitch);
+    w.i8(c.throttle);
+    const bool flags[] = {c.guns,       c.cannons, c.heavy, c.switch_heavy, c.next_wave,
+                          c.extinguish, c.sos,     c.tight, c.pitch_follows};
+    std::uint16_t word = 0;
+    for (unsigned i = 0; i < 9; ++i) {
+        word = static_cast<std::uint16_t>(word | (flags[i] ? 1u << i : 0u));
+    }
+    word = static_cast<std::uint16_t>(word | (static_cast<unsigned>(c.level) << 9u));
+    w.u16(word);
+}
+
+InputCommand read_command(ByteReader& r) noexcept {
+    InputCommand c;
+    c.turn = r.i8();
+    c.pitch = r.i8();
+    c.throttle = r.i8();
+    const std::uint16_t word = r.u16();
+    const auto bit = [word](unsigned i) { return ((word >> i) & 1u) != 0; };
+    c.guns = bit(0);
+    c.cannons = bit(1);
+    c.heavy = bit(2);
+    c.switch_heavy = bit(3);
+    c.next_wave = bit(4);
+    c.extinguish = bit(5);
+    c.sos = bit(6);
+    c.tight = bit(7);
+    c.pitch_follows = bit(8);
+    const unsigned level = (word >> 9u) & 0x7u;
+    if (level > static_cast<unsigned>(AutoLevel::Joystick) || (word >> 12u) != 0) {
+        r.fail(); // no such auto-level, or bits nothing uses
+        return {};
+    }
+    c.level = static_cast<AutoLevel>(level);
+    return c;
+}
+
+// --- Messages ---------------------------------------------------------------------------------
+
+MsgKind msg_kind(std::span<const std::uint8_t> msg) noexcept {
+    return msg.empty() ? MsgKind{} : static_cast<MsgKind>(msg[0]);
+}
+
+namespace {
+
+ByteWriter start(MsgKind kind) {
+    ByteWriter w;
+    w.u8(static_cast<std::uint8_t>(kind));
+    return w;
+}
+
+// A reader past the message's kind byte, if it's the kind wanted.
+bool open(std::span<const std::uint8_t> msg, MsgKind kind, ByteReader& r) {
+    r = ByteReader(msg);
+    return r.u8() == static_cast<std::uint8_t>(kind);
+}
+
+} // namespace
+
+std::vector<std::uint8_t> encode(const Hello& m) {
+    ByteWriter w = start(MsgKind::Hello);
+    w.u32(m.protocol);
+    w.str(m.version);
+    w.str(m.name);
+    w.bytes(m.key);
+    return w.take();
+}
+
+bool decode(std::span<const std::uint8_t> msg, Hello& out) {
+    ByteReader r(msg);
+    if (!open(msg, MsgKind::Hello, r)) {
+        return false;
+    }
+    Hello m;
+    m.protocol = r.u32();
+    m.version = r.str(kVersionMax);
+    m.name = r.str(kSlotNameMax);
+    r.bytes(m.key);
+    if (!r.done()) {
+        return false;
+    }
+    out = std::move(m);
+    return true;
+}
+
+std::vector<std::uint8_t> encode(const Challenge& m) {
+    ByteWriter w = start(MsgKind::Challenge);
+    w.bytes(m.nonce);
+    w.u8(m.password ? 1 : 0);
+    return w.take();
+}
+
+bool decode(std::span<const std::uint8_t> msg, Challenge& out) {
+    ByteReader r(msg);
+    if (!open(msg, MsgKind::Challenge, r)) {
+        return false;
+    }
+    Challenge m;
+    r.bytes(m.nonce);
+    const std::uint8_t password = r.u8();
+    if (!r.done() || password > 1) {
+        return false;
+    }
+    m.password = password == 1;
+    out = m;
+    return true;
+}
+
+std::vector<std::uint8_t> encode(const Proof& m) {
+    ByteWriter w = start(MsgKind::Proof);
+    w.bytes(m.signature);
+    w.bytes(m.password);
+    return w.take();
+}
+
+bool decode(std::span<const std::uint8_t> msg, Proof& out) {
+    ByteReader r(msg);
+    if (!open(msg, MsgKind::Proof, r)) {
+        return false;
+    }
+    Proof m;
+    r.bytes(m.signature);
+    r.bytes(m.password);
+    if (!r.done()) {
+        return false;
+    }
+    out = m;
+    return true;
+}
+
+std::vector<std::uint8_t> encode(const Refuse& m) {
+    ByteWriter w = start(MsgKind::Refuse);
+    w.u8(static_cast<std::uint8_t>(m.reason));
+    w.str(m.host_version);
+    return w.take();
+}
+
+bool decode(std::span<const std::uint8_t> msg, Refuse& out) {
+    ByteReader r(msg);
+    if (!open(msg, MsgKind::Refuse, r)) {
+        return false;
+    }
+    Refuse m;
+    const std::uint8_t reason = r.u8();
+    m.host_version = r.str(kVersionMax);
+    if (!r.done() || reason >= kRefuseReasons) {
+        return false;
+    }
+    m.reason = static_cast<RefuseReason>(reason);
+    out = std::move(m);
+    return true;
+}
+
+std::string refuse_text(const Refuse& r, std::string_view our_version) {
+    switch (r.reason) {
+    case RefuseReason::Version:
+    case RefuseReason::Protocol:
+        return "THE HOST RUNS v" + r.host_version + "; YOU HAVE v" + std::string(our_version);
+    case RefuseReason::Password:
+        return "WRONG PASSWORD";
+    case RefuseReason::Full:
+        return "THE GAME IS FULL";
+    case RefuseReason::Banned:
+        return "YOU'RE BANNED FROM THIS GAME";
+    case RefuseReason::NotListed:
+        return "THE HOST ONLY LETS LISTED PLAYERS IN";
+    case RefuseReason::Ping:
+        return "YOUR PING IS OVER THE HOST'S LIMIT";
+    case RefuseReason::Name:
+        return "A PLAYER THERE ALREADY HAS YOUR NAME";
+    case RefuseReason::BadProof:
+        return "YOUR KEY DIDN'T CHECK OUT";
+    case RefuseReason::Closed:
+        return "THE HOST ISN'T TAKING PLAYERS NOW";
+    }
+    return "REFUSED";
+}
+
+std::vector<std::uint8_t> encode(const Welcome& m) {
+    ByteWriter w = start(MsgKind::Welcome);
+    w.u8(m.seat);
+    w.u8(m.max_players);
+    w.str(m.tuning);
+    w.str(m.save);
+    return w.take();
+}
+
+bool decode(std::span<const std::uint8_t> msg, Welcome& out) {
+    ByteReader r(msg);
+    if (!open(msg, MsgKind::Welcome, r)) {
+        return false;
+    }
+    Welcome m;
+    m.seat = r.u8();
+    m.max_players = r.u8();
+    m.tuning = r.str(kTextMax);
+    m.save = r.str(kTextMax);
+    if (!r.done() || m.max_players == 0 || m.seat >= m.max_players) {
+        return false;
+    }
+    out = std::move(m);
+    return true;
+}
+
+std::vector<std::uint8_t> encode(const Inputs& m) {
+    ByteWriter w = start(MsgKind::Inputs);
+    w.u32(m.first);
+    w.u32(m.seen);
+    w.u8(static_cast<std::uint8_t>(std::min(m.commands.size(), kMaxInputs)));
+    for (std::size_t i = 0; i < m.commands.size() && i < kMaxInputs; ++i) {
+        write_command(w, m.commands[i]);
+    }
+    return w.take();
+}
+
+bool decode(std::span<const std::uint8_t> msg, Inputs& out) {
+    ByteReader r(msg);
+    if (!open(msg, MsgKind::Inputs, r)) {
+        return false;
+    }
+    Inputs m;
+    m.first = r.u32();
+    m.seen = r.u32();
+    const std::uint8_t n = r.u8();
+    if (n > kMaxInputs) {
+        return false;
+    }
+    for (std::uint8_t i = 0; i < n; ++i) {
+        m.commands.push_back(read_command(r));
+    }
+    if (!r.done()) {
+        return false;
+    }
+    out = std::move(m);
+    return true;
+}
+
+std::vector<std::uint8_t> encode_bye() {
+    return start(MsgKind::Bye).take();
+}
+
+std::vector<std::uint8_t> encode_lan_query() {
+    ByteWriter w = start(MsgKind::LanQuery);
+    w.u32(kLanMagic);
+    w.u32(kNetProtocol);
+    return w.take();
+}
+
+bool decode_lan_query(std::span<const std::uint8_t> msg) {
+    ByteReader r(msg);
+    if (!open(msg, MsgKind::LanQuery, r)) {
+        return false;
+    }
+    const std::uint32_t magic = r.u32();
+    (void)r.u32(); // the asker's protocol: a host answers anyway, and the list greys another one
+    return r.done() && magic == kLanMagic;
+}
+
+std::vector<std::uint8_t> encode(const LanReply& m) {
+    ByteWriter w = start(MsgKind::LanReply);
+    w.u32(kLanMagic);
+    w.str(m.host);
+    w.u8(m.mode);
+    w.u8(m.players);
+    w.u8(m.max_players);
+    w.str(m.version);
+    w.u8(m.password ? 1 : 0);
+    w.u16(m.port);
+    return w.take();
+}
+
+bool decode(std::span<const std::uint8_t> msg, LanReply& out) {
+    ByteReader r(msg);
+    if (!open(msg, MsgKind::LanReply, r)) {
+        return false;
+    }
+    LanReply m;
+    const std::uint32_t magic = r.u32();
+    m.host = r.str(kSlotNameMax);
+    m.mode = r.u8();
+    m.players = r.u8();
+    m.max_players = r.u8();
+    m.version = r.str(kVersionMax);
+    const std::uint8_t password = r.u8();
+    m.port = r.u16();
+    if (!r.done() || magic != kLanMagic || password > 1) {
+        return false;
+    }
+    m.password = password == 1;
+    out = std::move(m);
+    return true;
+}
+
+std::vector<std::uint8_t> proof_message(const Nonce& nonce, const PublicKey& key) {
+    std::vector<std::uint8_t> m(nonce.begin(), nonce.end());
+    m.insert(m.end(), key.begin(), key.end());
+    return m;
+}
+
+std::string to_hex(std::span<const std::uint8_t> b) {
+    constexpr char kDigits[] = "0123456789abcdef";
+    std::string s;
+    s.reserve(b.size() * 2);
+    for (const std::uint8_t v : b) {
+        s += kDigits[v >> 4u];
+        s += kDigits[v & 0xfu];
+    }
+    return s;
+}
+
+bool from_hex(std::string_view s, std::span<std::uint8_t> out) noexcept {
+    if (s.size() != out.size() * 2) {
+        return false;
+    }
+    const auto digit = [](char c) -> int {
+        return c >= '0' && c <= '9'   ? c - '0'
+               : c >= 'a' && c <= 'f' ? c - 'a' + 10
+               : c >= 'A' && c <= 'F' ? c - 'A' + 10
+                                      : -1;
+    };
+    for (std::size_t i = 0; i < out.size(); ++i) {
+        const int hi = digit(s[2 * i]);
+        const int lo = digit(s[2 * i + 1]);
+        if (hi < 0 || lo < 0) {
+            return false;
+        }
+        out[i] = static_cast<std::uint8_t>(hi * 16 + lo);
+    }
+    return true;
+}
+
+} // namespace wof

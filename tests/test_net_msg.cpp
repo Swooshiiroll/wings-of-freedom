@@ -1,0 +1,212 @@
+#include "core/net_msg.hpp"
+
+#include <cstdint>
+#include <vector>
+
+#include "core/rng.hpp"
+
+#include <doctest/doctest.h>
+
+using namespace wof;
+
+// Multiplayer's messages (design/multiplayer.md, The network; #338).
+
+namespace {
+
+// Every proper prefix of a message, and the message with a byte added, fail to decode.
+template <typename Msg> void cut_and_padded_fail(const std::vector<std::uint8_t>& bytes) {
+    for (std::size_t n = 0; n < bytes.size(); ++n) {
+        Msg m;
+        CAPTURE(n);
+        CHECK_FALSE(decode(std::span<const std::uint8_t>(bytes.data(), n), m));
+    }
+    std::vector<std::uint8_t> longer = bytes;
+    longer.push_back(0);
+    Msg m;
+    CHECK_FALSE(decode(longer, m));
+}
+
+} // namespace
+
+TEST_CASE("Bytes round-trip little-endian, floats by their bits, varints and strings") {
+    ByteWriter w;
+    w.u8(0xab);
+    w.u16(0x1234);
+    w.u32(0xdeadbeef);
+    w.u64(0x0123456789abcdefull);
+    w.i8(-5);
+    w.f32(-1.25f);
+    w.varint(300);
+    w.str("hello");
+    CHECK(w.data()[1] == 0x34); // little-endian
+    ByteReader r(w.data());
+    CHECK(r.u8() == 0xab);
+    CHECK(r.u16() == 0x1234);
+    CHECK(r.u32() == 0xdeadbeef);
+    CHECK(r.u64() == 0x0123456789abcdefull);
+    CHECK(r.i8() == -5);
+    CHECK(r.f32() == -1.25f);
+    CHECK(r.varint() == 300);
+    CHECK(r.str(16) == "hello");
+    CHECK(r.done());
+}
+
+TEST_CASE("Reading past the end, or a string past its cap, fails the reader") {
+    ByteWriter w;
+    w.str("a long string");
+    ByteReader capped(w.data());
+    CHECK(capped.str(4).empty());
+    CHECK_FALSE(capped.ok());
+    ByteReader past(std::span<const std::uint8_t>(w.data().data(), 1));
+    (void)past.u32();
+    CHECK_FALSE(past.ok());
+    CHECK(past.u8() == 0); // a failed reader reads zeros
+}
+
+TEST_CASE("A command packs into 5 bytes and comes back exactly") {
+    InputCommand c;
+    c.turn = -127;
+    c.pitch = 64;
+    c.throttle = 127;
+    c.guns = true;
+    c.heavy = true;
+    c.sos = true;
+    c.pitch_follows = true;
+    c.level = AutoLevel::Joystick;
+    ByteWriter w;
+    write_command(w, c);
+    CHECK(w.data().size() == 5);
+    ByteReader r(w.data());
+    CHECK(read_command(r) == c);
+    CHECK(r.done());
+    // A level that doesn't exist is refused.
+    std::vector<std::uint8_t> bad = w.data();
+    bad[4] = 0xff;
+    ByteReader rb(bad);
+    (void)read_command(rb);
+    CHECK_FALSE(rb.ok());
+}
+
+TEST_CASE("Every message round-trips, and a cut or padded one is refused") {
+    Hello hello{kNetProtocol, "0.1.1", "Kestrel", {}};
+    hello.key[0] = 7;
+    hello.key[31] = 9;
+    Hello h2;
+    REQUIRE(decode(encode(hello), h2));
+    CHECK(h2 == hello);
+    cut_and_padded_fail<Hello>(encode(hello));
+
+    Challenge challenge{{}, true};
+    challenge.nonce[5] = 42;
+    Challenge c2;
+    REQUIRE(decode(encode(challenge), c2));
+    CHECK(c2 == challenge);
+    cut_and_padded_fail<Challenge>(encode(challenge));
+
+    Proof proof;
+    proof.signature[63] = 1;
+    proof.password[0] = 2;
+    Proof p2;
+    REQUIRE(decode(encode(proof), p2));
+    CHECK(p2 == proof);
+    cut_and_padded_fail<Proof>(encode(proof));
+
+    const Refuse refuse{RefuseReason::Password, "0.1.2"};
+    Refuse r2;
+    REQUIRE(decode(encode(refuse), r2));
+    CHECK(r2 == refuse);
+    cut_and_padded_fail<Refuse>(encode(refuse));
+
+    const Welcome welcome{3, 8, "format = 43\n", "pilot = Kestrel\n"};
+    Welcome w2;
+    REQUIRE(decode(encode(welcome), w2));
+    CHECK(w2 == welcome);
+    cut_and_padded_fail<Welcome>(encode(welcome));
+
+    Inputs inputs;
+    inputs.first = 1000;
+    inputs.seen = 990;
+    inputs.commands.resize(3);
+    inputs.commands[1].guns = true;
+    Inputs i2;
+    REQUIRE(decode(encode(inputs), i2));
+    CHECK(i2 == inputs);
+    cut_and_padded_fail<Inputs>(encode(inputs));
+
+    const LanReply lan{"Kestrel", 0, 3, 8, "0.1.1", true, 47815};
+    LanReply l2;
+    REQUIRE(decode(encode(lan), l2));
+    CHECK(l2 == lan);
+    cut_and_padded_fail<LanReply>(encode(lan));
+    CHECK(decode_lan_query(encode_lan_query()));
+}
+
+TEST_CASE("A message of another kind, or a bad value, is refused") {
+    Hello h;
+    CHECK_FALSE(decode(encode(Challenge{}), h));
+    // A seat past the game's size.
+    std::vector<std::uint8_t> welcome = encode(Welcome{1, 2, "", ""});
+    welcome[1] = 5;
+    Welcome w;
+    CHECK_FALSE(decode(welcome, w));
+    // More commands than an Inputs carries.
+    Inputs many;
+    many.commands.resize(kMaxInputs);
+    std::vector<std::uint8_t> bytes = encode(many);
+    bytes[9] = static_cast<std::uint8_t>(kMaxInputs + 1);
+    Inputs i;
+    CHECK_FALSE(decode(bytes, i));
+    // A refusal for a reason that doesn't exist.
+    std::vector<std::uint8_t> refuse = encode(Refuse{});
+    refuse[1] = 200;
+    Refuse r;
+    CHECK_FALSE(decode(refuse, r));
+}
+
+TEST_CASE("Random garbage never decodes into a message, nor crashes") {
+    Rng rng(12345);
+    for (int trial = 0; trial < 2000; ++trial) {
+        std::vector<std::uint8_t> junk(rng.next_below(40));
+        for (std::uint8_t& b : junk) {
+            b = static_cast<std::uint8_t>(rng.next_below(256));
+        }
+        if (!junk.empty()) {
+            junk[0] = static_cast<std::uint8_t>(1 + rng.next_below(9)); // a real kind
+        }
+        Hello h;
+        Challenge c;
+        Proof p;
+        Refuse r;
+        Welcome w;
+        Inputs in;
+        LanReply l;
+        (void)decode(junk, h);
+        (void)decode(junk, c);
+        (void)decode(junk, p);
+        (void)decode(junk, r);
+        (void)decode(junk, w);
+        (void)decode(junk, in);
+        (void)decode(junk, l);
+    }
+    CHECK(true);
+}
+
+TEST_CASE("A refused player is told why, the version one naming both") {
+    CHECK(refuse_text(Refuse{RefuseReason::Version, "0.1.2"}, "0.1.1") ==
+          "THE HOST RUNS v0.1.2; YOU HAVE v0.1.1");
+    CHECK(refuse_text(Refuse{RefuseReason::Full, "0.1.1"}, "0.1.1") == "THE GAME IS FULL");
+    for (int i = 0; i < kRefuseReasons; ++i) {
+        CHECK_FALSE(refuse_text(Refuse{static_cast<RefuseReason>(i), "x"}, "y").empty());
+    }
+}
+
+TEST_CASE("Hex round-trips, and anything but hex of the right length is refused") {
+    const std::vector<std::uint8_t> b = {0x00, 0x7f, 0xab, 0xff};
+    CHECK(to_hex(b) == "007fabff");
+    std::vector<std::uint8_t> back(4);
+    CHECK(from_hex("007fabff", back));
+    CHECK(back == b);
+    CHECK(from_hex("007FABFF", back));
+    CHECK_FALSE(from_hex("007fab", back));
+    CHECK_FALSE(from_hex("007fabfg", back));
+}

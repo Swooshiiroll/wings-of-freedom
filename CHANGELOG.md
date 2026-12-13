@@ -34,6 +34,15 @@ them under its version (see CLAUDE.md, "Releasing").
     address), the password and refusal dialogs, the lobby, the scoreboard, the respawn view (on the
     message strip), the base panel and its SOS landing, and the game's end.
   - **Colours:** each player has a colour of their own (`core/mp_screens.*`).
+- **Multiplayer 3, the network base** (#338): no game uses it yet.
+  - **Libraries:** ENet (UDP) and Monocypher (keys) built from pinned sources.
+  - **Messages** (`core/net_msg.*`): the join handshake, inputs, refusals and the LAN list.
+  - **Sessions** (`src/net`): a host and a player's link. A player proves their key by signing
+    the host's nonce, and a password only crosses hashed with it. Refusals cover another
+    version, a wrong password, a taken name, a full game and the host's own rules; a player
+    who leaves is told apart from one gone silent past the time-out.
+  - **Files** (`core/mp_files.*`): `multiplayer.txt` (name and secret seed) and the host's saves
+    of players, a lost key's save found again by name and IP.
 
 ## [0.1.0] - 2026-12-12
 
