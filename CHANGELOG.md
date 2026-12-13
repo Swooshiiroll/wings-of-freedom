@@ -110,6 +110,26 @@ them under its version (see CLAUDE.md, "Releasing").
   - **Tests:** the handshake through a relay every way it could try (`test_secure`), and a raw
     ENet peer sending an unsealed Proof, open or damaged packets once in, and a changed Challenge
     (`test_net_sealed`; the tests now link ENet).
+- **Multiplayer 9, multiplayer saves and the Hangar** (#338, PR 6b; owner, 2026-12-13).
+  - **Saves on the host:** `mp_saves/<key>.txt`, one a player (the host's own too), found by key,
+    or for a lost key by the same name from the same IP (handed to the new key), else new. Each
+    keeps its nation tab (`MpSave::nation`).
+  - **The Hangar** (singleplayer's plane screen on your multiplayer save, `Hangar::multiplayer`:
+    DONE, PAINT, no Quit, reset or secret plane): the lobby's HANGAR, the base panel's Hangar row
+    (the 30 s run on; at 0 you take off with what you picked), and a late joiner's first stop.
+    PAINT opens the showcase on the save's looks.
+  - **Checked on the host** (`hangar_change`): the purchases made again in order at their prices,
+    only owned choices kept, points matching; else refused, the save untouched. Each change is sent
+    as it's made (SaveChange); the host answers with its copy (SaveUpdate).
+  - **Each seat flies its save's plane, fits and paint:** from the battle's start, and a Hangar's
+    change for the seat's next take-off on every game (FitChange, `Rules::set_fit`); a seat in the
+    air gets it once it's down.
+  - **Banking:** each landing's payout into the save, the flown plane's nation. **Paint looks**
+    are earned into it by singleplayer's goals, and said on the strip.
+  - **A late joiner** goes to the Hangar first (`Seat::hangar`, held until `Request::HangarDone`),
+    in the game meanwhile and counted in the waves; out of it, they take off at the wave's clear.
+  - **The battle goes on** while a player (or the host) is in the Hangar: its ticks run behind it.
+  - `--menu mp-hangar` shows the Hangar as a multiplayer save does. The message protocol is 4.
   - A Challenge that doesn't check out says THE HOST DIDN'T PROVE ITS KEY
     (`LostReason::Unproved`). The message protocol is 3.
 

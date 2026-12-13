@@ -194,6 +194,33 @@ bool GameDir::write_file(const std::string& path, const std::string& text) const
     return true;
 }
 
+std::vector<std::string> GameDir::read_mp_saves() const {
+    std::vector<std::string> out;
+    const std::string folder = mp_saves_dir();
+    if (!ok_ || !SDL_CreateDirectory(folder.c_str())) {
+        return out;
+    }
+    int count = 0;
+    char** files = SDL_GlobDirectory(folder.c_str(), "*.txt", 0, &count);
+    if (files == nullptr) {
+        return out;
+    }
+    for (int i = 0; i < count; ++i) {
+        const std::string_view file = files[i];
+        std::string text;
+        if (file.find('/') == std::string_view::npos &&
+            read_text(folder + std::string(file), text)) {
+            out.push_back(std::move(text));
+        }
+    }
+    SDL_free(files);
+    return out;
+}
+
+bool GameDir::remove_mp_save(const std::string& file) const {
+    return ok_ && SDL_RemovePath((mp_saves_dir() + file).c_str());
+}
+
 bool GameDir::create(const std::string& name, const std::string& version) const {
     return save(name, Progress{}, version);
 }

@@ -98,6 +98,14 @@ struct Rules {
         fitted.push_back(fit_plane(f.type, f.outfit, flight, damage, scale, upgrade));
         return static_cast<int>(fits.size()) - 1;
     }
+    // Puts another plane in fit `i` (a multiplayer seat's, from its Hangar): for the next body
+    // made with it, never one flying it now.
+    void set_fit(std::size_t i, const Fit& f) {
+        if (i < fits.size() && i < fitted.size()) {
+            fits[i] = f;
+            fitted[i] = fit_plane(f.type, f.outfit, flight, damage, scale, upgrade);
+        }
+    }
 
     friend bool operator==(const Rules&, const Rules&) = default;
 };

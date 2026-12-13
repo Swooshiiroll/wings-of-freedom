@@ -8,8 +8,9 @@ changes the game adds a line under Unreleased.
 
 - Groundwork for multiplayer: the battle can now hold several players. Nothing changes in singleplayer, which plays exactly as before.
 - A first multiplayer test: two or more copies can fly co-op together over the network, started from the command line with `--host` and `--join ADDRESS`. There are no multiplayer menus yet.
-- Multiplayer is on the title screen: pick your pilot name, host a co-op game or join one from your network's list or by address, meet in the lobby and press Ready. When everyone is down the game is over, and Back to lobby takes you to the lobby for the next one. Everyone flies the host's first fighter for now, and nothing is banked yet.
+- Multiplayer is on the title screen: pick your pilot name, host a co-op game or join one from your network's list or by address, meet in the lobby and press Ready. When everyone is down the game is over, and Back to lobby takes you to the lobby for the next one.
 - Multiplayer connections are now encrypted, and nobody can join a game pretending to be you by passing your join on from another game.
+- Multiplayer saves: each player now has their own save on the host, with its own points, planes, fits and paint. Use the Hangar in the lobby or at base (the 30 seconds keep running) to buy and pick your plane; landings bank your points, and the Ace and Tour Complete looks can be earned. Joining a game already flying takes you to the Hangar first.
 
 ## [0.1.0] - 2026-12-12
 

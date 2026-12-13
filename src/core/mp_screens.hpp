@@ -128,8 +128,8 @@ struct LobbyPlayer {
 inline constexpr int kMpBaseRows = 2;
 inline constexpr int kMpBaseTakeOff = 0;
 inline constexpr int kMpBaseHangar = 1;
-// Whether the Hangar at base is wired in a game in play: it comes with the menus (#338, PR 6).
-inline constexpr bool kMpHangarWired = false;
+// Whether the Hangar at base is wired in a game in play (#338: with the multiplayer saves, PR 6b).
+inline constexpr bool kMpHangarWired = true;
 // Whether a row can be chosen: Take off always; the Hangar when it's open, and never after an SOS
 // landing. One that can't is greyed and never lit (core/front.hpp's rule, owner, 2026-12-09).
 [[nodiscard]] bool base_row_open(int row, bool sos, bool hangar_open) noexcept;

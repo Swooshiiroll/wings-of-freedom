@@ -27,6 +27,14 @@ class GameDir {
     // first, then moved into place, so a crash can't lose it.
     [[nodiscard]] bool read_file(const std::string& path, std::string& out) const;
     bool write_file(const std::string& path, const std::string& text) const;
+
+    // A host's multiplayer saves (design/multiplayer.md, Players, names and saves): mp_saves/,
+    // one file for each player who has played here, named by their key (core/mp_files.hpp).
+    [[nodiscard]] std::string mp_saves_dir() const { return root_ + "mp_saves/"; }
+    // Each file's text (the folder is made if it isn't there).
+    [[nodiscard]] std::vector<std::string> read_mp_saves() const;
+    // Removes one, by its file name (a save handed to a new key moves to its new name).
+    bool remove_mp_save(const std::string& file) const;
     [[nodiscard]] std::string slot_path(const std::string& name) const;
     [[nodiscard]] std::string backup_path(const std::string& name) const;
 

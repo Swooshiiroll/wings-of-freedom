@@ -390,6 +390,8 @@ std::string lobby_hint(const MpFront& f, const LobbyView& lobby) {
     case kLobbyReady:
         return lobby.ready ? "You're Ready. Press again if you're not."
                            : "Ready: the countdown starts when everyone is.";
+    case kLobbyHangar:
+        return "Your plane, its fits and its paint, on your save here.";
     case kLobbyStart:
         return "Start now, without the countdown.";
     case kLobbyLeave:

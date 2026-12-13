@@ -366,10 +366,14 @@ TEST_CASE("The lobby's buttons: a player's and the host's, greyed ones never lit
     CHECK_FALSE(lobby_button_shown(kLobbyStart, player));
     CHECK_FALSE(lobby_button_shown(kLobbyKick, player));
     CHECK(lobby_button_shown(kLobbyHangar, player));
-    CHECK_FALSE(lobby_button_open(kLobbyHangar, player)); // PR 6b
+    CHECK(lobby_button_open(kLobbyHangar, player)); // your multiplayer save's (PR 6b)
     CHECK(f.lobby_button == kLobbyReady);
     key(f, MenuInput::Right, player);
-    CHECK(f.lobby_button == kLobbyLeave); // past the Hangar
+    CHECK(f.lobby_button == kLobbyHangar);
+    CHECK(key(f, MenuInput::Select, player) == MpAction::Hangar);
+    CHECK(lobby_hint(f, player) == "Your plane, its fits and its paint, on your save here.");
+    key(f, MenuInput::Right, player);
+    CHECK(f.lobby_button == kLobbyLeave); // past the host's buttons
     key(f, MenuInput::Right, player);
     CHECK(f.lobby_button == kLobbyReady); // round
     CHECK(key(f, MenuInput::Select, player) == MpAction::Ready);
@@ -384,11 +388,13 @@ TEST_CASE("The lobby's buttons: a player's and the host's, greyed ones never lit
     CHECK_FALSE(lobby_button_open(kLobbyKick, all));
     CHECK_FALSE(lobby_button_open(kLobbyBan, all));
     key(f, MenuInput::Right, all);
+    key(f, MenuInput::Right, all);
     CHECK(f.lobby_button == kLobbyStart);
     CHECK(key(f, MenuInput::Select, all) == MpAction::Start);
     // Someone isn't Ready any more: Start isn't left lit.
     mp_settle(f, waiting);
     CHECK(f.lobby_button == kLobbyReady);
+    key(f, MenuInput::Right, waiting);
     key(f, MenuInput::Right, waiting);
     CHECK(f.lobby_button == kLobbyLeave);
     CHECK(lobby_hint(f, waiting) == "Close the game: everyone leaves it.");

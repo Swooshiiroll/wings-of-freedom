@@ -237,8 +237,8 @@ TEST_CASE("The live screens' data comes from the seats: each player's row, your 
     CHECK(m.wave == 3);
     CHECK(m.watching == 2);
     CHECK(m.base_left_s == 21.0f);
-    CHECK_FALSE(m.hangar_open);     // greyed in a game in play until it's wired (#338, PR 6)
-    CHECK(mp_sample().hangar_open); // the mock-ups show it open
+    CHECK(m.hangar_open);           // the Hangar at base, with the multiplayer saves (PR 6b)
+    CHECK(mp_sample().hangar_open); // as the mock-ups showed it
     CHECK(m.report == std::vector<std::string>{"SORTIE: 300 POINTS",
                                                "BATTLE TORN +25%   WAVES +10%", "BANKED 1,450"});
     // Seat 1's view: respawning.

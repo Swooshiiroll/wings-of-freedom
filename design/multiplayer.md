@@ -53,6 +53,13 @@ The singleplayer Escalation (`flight.md`, Waves; `base.md`), flown together agai
   too: Bf 109s can fight Bf 109s.
 - **Your plane:** picked in the lobby from your multiplayer save. At a landing (in your 30 s) you
   can switch to another plane you own.
+  - **The Hangar** (the lobby's HANGAR, the base panel's Hangar row, #338 PR 6b) is singleplayer's
+    plane screen on your multiplayer save: buy planes and fits with its points, pick the plane to
+    fly, fit it. Its Fly is **DONE**, its Reset is **PAINT**, and it has no Quit.
+  - **Paint looks:** PAINT picks any look your multiplayer save owns, and multiplayer games
+    **earn** the Ace and Tour Complete looks into it, by singleplayer's goals (owner, 2026-12-13).
+  - **At base the clock runs on** in the Hangar (owner, 2026-12-13): at 0 you take off with what
+    you've picked, and the Hangar closes. Each change goes to the host as it's made.
 - **The battle never pauses** for a landing. (proposed) The Esc menu doesn't pause it either.
 - **Landing:** crossing the south edge lands you, as in singleplayer, with full service
   (`base.md`). The battle goes on, and after **30 s** at base (`mp.base_s`) you're put back in
@@ -117,6 +124,10 @@ The singleplayer Escalation (`flight.md`, Waves; `base.md`), flown together agai
   the break before the next one. Until then the view follows a teammate, as the respawn view does
   (accepted with the phase-1 plan, 2026-12-12), and the message strip says so (proposed wording):
   `JOINING AFTER THIS WAVE - WATCHING OSPREY - LEFT/RIGHT: SWITCH`.
+  - **You load into the Hangar first** (owner, 2026-12-13), to pick your plane. You're in the
+    game from the start meanwhile: on the scoreboard, and counted in the waves' size. There's no
+    time limit there; the battle goes on. Leaving it (DONE), you wait for the wave's clear as
+    above (before wave 1, you take off at once).
 - **The mission intro** (#233): it plays for everyone as the game starts, and for a late joiner's
   first take-off. Respawns and landings take off live.
 - **The game ends when every player is down at once** (all waiting to respawn), or when the host
@@ -221,9 +232,16 @@ planes each squadron has, and the teams.
 - **Format:** the slot format (`saves.md`), stamped with the version that wrote it.
   - (proposed) A newer version backs up and updates a host's multiplayer saves, as it does slots.
   - (proposed) Names follow the slot-name rules (`saves.md`, Slots).
-  - When built, `saves.md`'s table of game-directory files gains `multiplayer.txt` and
-    `mp_saves/`.
-- **Banking:** saved on the host at each landing, as singleplayer slots are.
+  - `saves.md`'s table of game-directory files has `multiplayer.txt` and `mp_saves/` (#338).
+  - Each save also keeps the nation tab it flies from.
+- **Banking:** saved on the host at each landing, as singleplayer slots are. Points go to the
+  nation of the plane flown.
+- **Your game never writes your save** (#338, PR 6b): the host sends you its copy, your Hangar
+  changes a copy of it, and each change goes back to the host. The host makes the same purchases
+  again on its own copy (the planes, then the fits, each at its price) and keeps only the choices
+  the save owns; points must come out the same. Anything else is refused, and the save stays as it
+  was: a modified game can't buy what it can't afford. Paint looks and bests only ever come from
+  the host's own judging (earned).
 - **The host's own multiplayer save** is kept on their PC like anyone else's.
 - **Players on one PC** (phase 4) each need a name, a key and a save (Open questions 6).
 
@@ -277,7 +295,7 @@ The owner approved a mock-up of each on 2026-12-12 (#338, PR 2); they're built i
 - **Main menu** on the pause menu leaves a network game for the Multiplayer menu (the host's
   closes it for everyone).
 - **Joining a battle under way** goes straight into it, as a late joiner.
-- **Greyed until they're built:** the Hangar (PR 6b), and the host's powers: the IP list, the
+- **Greyed until they're built:** the host's powers: the IP list, the
   ping limit, Kick and Ban (PR 7). As everywhere, what can't be chosen is greyed and never lit.
 
 ## The lobby

@@ -275,9 +275,15 @@ using StatLines = std::vector<StatLine>;
     case HangarKind::Secret:
         return "FREE. NO POINTS ARE EARNED IN IT";
     case HangarKind::Fly:
+        if (h.multiplayer) {
+            return "DONE: FLY THE " + short_name(tree[static_cast<std::size_t>(n.flying)]);
+        }
         return "FLY THE " + short_name(h.secret_flying ? PlaneId::F22A
                                                        : tree[static_cast<std::size_t>(n.flying)]);
     case HangarKind::Reset:
+        if (h.multiplayer) {
+            return "ITS PAINT LOOKS";
+        }
         return h.confirm ? "PRESS ENTER AGAIN TO ERASE THIS NATION"
                          : "ERASE THIS NATION'S POINTS AND PLANES";
     case HangarKind::Quit:
@@ -354,7 +360,11 @@ void draw_hangar(SDL_Renderer* r, const Hangar& h, const NationProgress& n, Nati
     const SDL_FRect panel{o.x, o.y, kPanelW, kPanelH};
     SDL_SetRenderDrawColor(r, 10, 14, 18, 255);
     SDL_RenderFillRect(r, &panel);
-    text(r, o.x + 8.0f, o.y + 8.0f, h.training ? "TRAINING HANGAR" : "HANGAR", kTitle);
+    text(r, o.x + 8.0f, o.y + 8.0f,
+         h.training      ? "TRAINING HANGAR"
+         : h.multiplayer ? "MULTIPLAYER HANGAR" // your save on this host (#338, PR 6b)
+                         : "HANGAR",
+         kTitle);
     right(r, o.x + kPanelW - 8.0f, o.y + 8.0f,
           h.training ? std::string("NOTHING AT STAKE")
                      : "POINTS " + grouped(static_cast<float>(n.points), 1),
@@ -422,10 +432,14 @@ void draw_hangar(SDL_Renderer* r, const Hangar& h, const NationProgress& n, Nati
             h.secret_flying ? (h.training ? "CHOSEN" : "FLYING") : (h.training ? "" : "FREE");
         right(r, rc.x + rc.w - 4.0f, rc.y + 3.0f, s, kGood);
     }
-    // Training has Rules in Reset's place (#234).
-    const std::array<const char*, 3> buttons{"FLY", h.training ? "RULES" : "RESET PROGRESS",
+    // Training has Rules in Reset's place (#234); a multiplayer save DONE and PAINT, and no Quit
+    // (#338, PR 6b).
+    const std::array<const char*, 3> buttons{h.multiplayer ? "DONE" : "FLY",
+                                             h.multiplayer ? "PAINT"
+                                             : h.training  ? "RULES"
+                                                           : "RESET PROGRESS",
                                              "QUIT"};
-    for (int i = 0; i < 3; ++i) {
+    for (int i = 0; i < (h.multiplayer ? 2 : 3); ++i) {
         const SDL_FRect rc = row_rect(view_w, view_h, h, kHangarFly + i);
         text(r, rc.x + 10.0f, rc.y + 3.0f, buttons[static_cast<std::size_t>(i)],
              i == 0 ? kTitle : kText);
