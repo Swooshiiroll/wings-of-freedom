@@ -17,7 +17,8 @@ constexpr enet_uint32 kLeaving = 1; // a disconnect's data: left on purpose
 constexpr enet_uint32 kRemoved = 2; // sent away by the host
 
 ENetPacket* packet(std::span<const std::uint8_t> data, bool reliable) {
-    return enet_packet_create(data.data(), data.size(), reliable ? ENET_PACKET_FLAG_RELIABLE : 0u);
+    const enet_uint32 flags = reliable ? static_cast<enet_uint32>(ENET_PACKET_FLAG_RELIABLE) : 0u;
+    return enet_packet_create(data.data(), data.size(), flags);
 }
 
 void send_to(ENetPeer* peer, Channel channel, std::span<const std::uint8_t> data, bool reliable) {
