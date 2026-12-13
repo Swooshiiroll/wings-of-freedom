@@ -180,3 +180,34 @@ TEST_CASE("The host closing the game tells the player why") {
     CHECK(lost->text == "THE HOST CLOSED THE GAME");
     CHECK_FALSE(p.link.playing());
 }
+
+TEST_CASE("A player back before their old plane is down waits for it, then flies again") {
+    Net net;
+    HostGame h(2);
+    PlayerGame p;
+    REQUIRE(
+        p.link.join(Address{"127.0.0.1", h.link.port()}, player("WREN", 4), "0.1.1", "", 20000));
+    play(h, p, {}, [&] { return p.link.playing() && h.w.seats[1].state == SeatState::Flying; });
+    REQUIRE(h.w.seats[1].state == SeatState::Flying);
+    // Gone in the air: the plane goes down as its pilot's would...
+    p.link.leave();
+    const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    while (!h.w.seats[1].leaving && std::chrono::steady_clock::now() < end) {
+        h.tick();
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    REQUIRE(h.w.seats[1].leaving);
+    // ...and they're back (the same seat) before it has crashed.
+    PlayerGame again;
+    REQUIRE(again.link.join(Address{"127.0.0.1", h.link.port()}, player("WREN", 4), "0.1.1", "",
+                            20000));
+    play(h, again, {}, [&] { return again.link.playing(); });
+    REQUIRE(again.link.playing());
+    CHECK(again.link.seat() == 1);
+    // Once the old plane is down, the seat is theirs: they take off (before wave 1, at once).
+    play(
+        h, again, {},
+        [&] { return !h.w.seats[1].leaving && h.w.seats[1].state == SeatState::Flying; }, 60.0);
+    CHECK(h.w.seats[1].state == SeatState::Flying);
+    CHECK_FALSE(h.w.seats[1].leaving);
+}

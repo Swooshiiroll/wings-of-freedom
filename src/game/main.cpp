@@ -57,6 +57,13 @@
 //                     (design/multiplayer.md)
 //     --seat S        with --seats: the seat you fly and the view follows (0 the leader)
 //                     (each seat starts at its formation spot, so --at and --heading don't apply)
+//     --host [PORT]   multiplayer for developers (until the menus): host a co-op game (port 47815,
+//                     --players N seats, 2-8, default 4); --join ADDRESS[:PORT] joins one; --name
+//                     NAME and --password P for either. In it: Tab (pad Select) held shows the
+//                     scoreboard; at base Enter, Space or A takes off; waiting to respawn, Left and
+//                     Right (d-pad) switch the teammate you watch; once it's over Enter, Esc or A
+//                     closes the game. With --shot it runs hidden in real time and saves at
+//                     --ticks of the host's battle (give the host more --ticks than its players).
 //     --fire, --bomb  developer tool: with --shot, hold the guns or the bomb release throughout
 //     --hold NAME=S   developer tool: with --shot, the message strip as a held button shows it,
 //                     its bar S full (0..1)
@@ -414,7 +421,8 @@ int parse_options(int argc, char** argv, Options& out) {
         } else if (std::strcmp(argv[i], "--name") == 0 && has_value) {
             out.pilot_name = argv[++i];
             if (check_slot_name(out.pilot_name, {}) != NameProblem::None) {
-                std::fprintf(stderr, "--name takes a pilot name: letters, digits, up to 24\n");
+                std::fprintf(stderr, "--name takes a pilot name: up to 24 letters, digits, "
+                                     "spaces and - _ ' ( ) . !\n");
                 return 2;
             }
         } else if (std::strcmp(argv[i], "--password") == 0 && has_value) {
@@ -660,7 +668,9 @@ int parse_options(int argc, char** argv, Options& out) {
                          "usage: WingsOfFreedom [--seed N] [--window WxH] [--shot FILE.png] "
                          "[--ticks N] [--heading DEG] [--height U] [--pitch DEG] [--throttle PCT] "
                          "[--at X,Y] [--overlay] [--height-rule forgiving|strict|auto] "
-                         "[--targets] [--wave N] [--menu pause|options|controls] [--fire] [--bomb] "
+                         "[--targets] [--wave N] [--host [PORT] [--players N] | --join "
+                         "ADDRESS[:PORT]] [--name NAME] "
+                         "[--password P] [--menu pause|options|controls] [--fire] [--bomb] "
                          "[--wrecks AGE] [--wreck-plane ID] "
                          "[--nation us|de|uk] [--plane ID] [--fits LIST] [--points N] "
                          "[--unlock-all] "
@@ -699,7 +709,7 @@ int parse_options(int argc, char** argv, Options& out) {
     // battle).
     if ((out.host || out.join != nullptr) &&
         (out.host == (out.join != nullptr) || out.training || out.seats > 0 || out.show_mp ||
-         out.show_front || out.show_hangar)) {
+         out.show_front || out.show_hangar || out.menu != MenuPage::Closed)) {
         std::fprintf(stderr, "--host and --join are one or the other, and never with "
                              "--training, --seats or --menu\n");
         return 2;
@@ -2195,12 +2205,13 @@ int main(int argc, char** argv) {
         const bool mp_join = opts.join != nullptr;
         net::HostLink host_link;
         net::JoinLink join_link;
-        bool joined = false;          // a player's game: the battle has started here
-        std::string net_notice;       // joining, a player's news, or why the game ended
-        float net_notice_s = 0.0f;    // how long it shows
-        bool net_over = false;        // the game has ended for us (lost, refused): back to title
-        int watching = -1;            // the respawn view's teammate (a seat)
-        std::uint64_t mp_seed = seed; // the battle's ground: the host's
+        bool joined = false;       // a player's game: the battle has started here
+        std::string net_notice;    // joining, a player's news, or why the game ended
+        float net_notice_s = 0.0f; // how long it shows
+        bool net_over = false;     // the game has ended for us (lost, refused): the game closes
+        int watching = -1;         // the respawn view's teammate (a seat)
+        std::optional<HeightRule> aim_sent; // a player's aim rule, as last sent to the host
+        std::uint64_t mp_seed = seed;       // the battle's ground: the host's
         if (mp_host || mp_join) {
             if (!net::startup()) {
                 SDL_Log("multiplayer: the network didn't start");
@@ -3910,6 +3921,32 @@ int main(int argc, char** argv) {
             }
             PadState pad_started;
             pad_started.buttons = pad_new;
+            // A network game's pad, first: A or Start leaves once the battle is over; A takes off
+            // from base; the d-pad switches the teammate you watch while you wait to respawn. A
+            // button used here goes no further (not to the pause menu, nor its flight binding).
+            if ((mp_host || mp_join) && menu.page == MenuPage::Closed) {
+                const auto use = [&](PadButton b) {
+                    pad_started.buttons &= ~(1u << static_cast<unsigned>(b));
+                };
+                if (world.match.over &&
+                    (pad_started.down(PadButton::A) || pad_started.down(PadButton::Start))) {
+                    running = false;
+                    use(PadButton::A);
+                    use(PadButton::Start);
+                } else if (my_state() == SeatState::AtBase && pad_started.down(PadButton::A)) {
+                    take_off_now();
+                    use(PadButton::A);
+                } else if (my_state() == SeatState::Down &&
+                           (pad_started.down(PadButton::DpadLeft) ||
+                            pad_started.down(PadButton::DpadRight))) {
+                    const int from = watching < 0 ? static_cast<int>(you) : watching;
+                    const int next =
+                        next_watch(from, pad_started.down(PadButton::DpadLeft) ? -1 : 1);
+                    watching = next >= 0 ? next : watching;
+                    use(PadButton::DpadLeft);
+                    use(PadButton::DpadRight);
+                }
+            }
             if (pad_started.down(PadButton::Start) && !at_front && !in_hangar && !fitting) {
                 if (menu.page == MenuPage::Pause) {
                     apply_menu(menu_input(menu, MenuInput::Back, settings));
@@ -3919,23 +3956,6 @@ int main(int argc, char** argv) {
                 }
             } else if (unplugged && !busy() && pausable()) {
                 open_menu(menu);
-            }
-            // A network game's pad: A takes off from base; the d-pad switches the teammate you
-            // watch while you wait to respawn; A or Start leaves once the battle is over.
-            if ((mp_host || mp_join) && menu.page == MenuPage::Closed) {
-                if (world.match.over &&
-                    (pad_started.down(PadButton::A) || pad_started.down(PadButton::Start))) {
-                    running = false;
-                } else if (my_state() == SeatState::AtBase && pad_started.down(PadButton::A)) {
-                    take_off_now();
-                } else if (my_state() == SeatState::Down &&
-                           (pad_started.down(PadButton::DpadLeft) ||
-                            pad_started.down(PadButton::DpadRight))) {
-                    const int from = watching < 0 ? static_cast<int>(you) : watching;
-                    const int next =
-                        next_watch(from, pad_started.down(PadButton::DpadLeft) ? -1 : 1);
-                    watching = next >= 0 ? next : watching;
-                }
             }
             // Menus by pad (#320), and the keyboard's held direction repeating. A menu that has
             // just come up takes nothing already held on the pad until it's let go.
@@ -4109,12 +4129,24 @@ int main(int argc, char** argv) {
                         mp_seed = n.start.seed;
                         ground.reset(tuning.ground, mp_seed);
                         far_ground.reset(tuning.ground, mp_seed);
+                        // Your plane is your seat's fit, against the host's enemy: the
+                        // dashboard, the sprites and the escort follow them.
+                        if (static_cast<std::size_t>(n.seat) < n.start.fits.size()) {
+                            player_type = n.start.fits[static_cast<std::size_t>(n.seat)].type;
+                            player_fits = Outfit{};
+                            nation = plane_type(player_type).nation;
+                        }
+                        enemy_nation = n.start.enemy;
+                        if (!prepare_sprites()) {
+                            SDL_Log("multiplayer: the battle's planes couldn't be drawn");
+                        }
                         you = static_cast<std::size_t>(n.seat);
                         world = join_link.world();
                         previous = world.bodies;
                         effects.clear();
                         lock = TargetLock{};
                         joined = true;
+                        aim_sent.reset(); // your aim rule goes to the host below
                         SDL_Log("multiplayer: the battle started, %zu planes", world.bodies.size());
                         net_notice = "YOU'RE IN";
                         net_notice_s = 3.0f;
@@ -4126,7 +4158,23 @@ int main(int argc, char** argv) {
                         SDL_Log("multiplayer: %s", n.text.c_str());
                     }
                 }
-                seat_names = join_link.names();
+                // Who came and went, from the host's roster.
+                const std::vector<std::string>& now_names = join_link.names();
+                for (std::size_t s = 0; joined && !seat_names.empty() && s < now_names.size();
+                     ++s) {
+                    const std::string was = s < seat_names.size() ? seat_names[s] : std::string();
+                    if (s != you && was != now_names[s]) {
+                        net_notice =
+                            now_names[s].empty() ? was + " LEFT" : now_names[s] + " JOINED";
+                        net_notice_s = 4.0f;
+                    }
+                }
+                seat_names = now_names;
+                // Your aim rule (Options) is how the host judges your rounds.
+                if (joined && aim_sent != settings.your_aim) {
+                    join_link.request(aim_request(settings.your_aim));
+                    aim_sent = settings.your_aim;
+                }
             }
             // The host's tuning holds for the whole network game.
             if (!mp_host && !mp_join && watch_tuning(tuning, tuning_file)) {
@@ -4198,6 +4246,9 @@ int main(int argc, char** argv) {
                 net_notice_s -= frame_s;
                 if (net_notice_s <= 0.0f && net_over) {
                     running = false; // the game is gone: this run of the game ends with it
+                    if (shot_mode) {
+                        exit_code = 1; // a test run that never reached its --ticks
+                    }
                 }
             }
             last = now;
@@ -4380,7 +4431,9 @@ int main(int argc, char** argv) {
                                    count == 1 ? "" : "S",
                                    height_text(ev.z, units_of(settings.units, nation)).c_str());
                         banner_s = 4.0f;
-                    } else if (ev.kind == EventKind::EnemyDown) {
+                    } else if (ev.kind == EventKind::EnemyDown && ev.who >= 0 &&
+                               static_cast<std::size_t>(ev.who) < world.bodies.size()) {
+                        // (In a network game the plane is the host's word: checked.)
                         const char* how = downed_by(world.bodies[static_cast<std::size_t>(ev.who)]);
                         const auto downs = std::count_if(
                             world.events.begin(), world.events.end(),
@@ -4412,10 +4465,13 @@ int main(int argc, char** argv) {
                         cleared_wave = std::max(cleared_wave, ev.who);
                     }
                 }
-                if (!training) {
+                // Unlocks are a save's: a network game keeps none (yet).
+                if (!training && !mp_host && !mp_join) {
                     note_unlocks(); // after the tick's kills and clears
                 }
-                show_unlocks();
+                if (!mp_host && !mp_join) {
+                    show_unlocks();
+                }
                 // Singleplayer's base and death screens; multiplayer's landings, respawns and base
                 // panel are the seats' (core/seats.hpp, and its screens with the game's wiring).
                 if (!run_ended && !at_base && !seated(world) &&
@@ -4427,6 +4483,12 @@ int main(int argc, char** argv) {
                         end_run();
                     }
                 }
+            }
+            // A network game sends what the ticks queued (commands, snapshots) now, not a frame on.
+            if (mp_host) {
+                host_link.flush();
+            } else if (mp_join) {
+                join_link.flush();
             }
             // The run is over and the world waits (the ticks above stop).
             const bool waiting = !stepping();
@@ -4445,19 +4507,27 @@ int main(int argc, char** argv) {
             const ViewFit& area = screen.world;
             const int ui_h = std::max(60, fit.h - kPanelH); // the view above the dashboard
             const Body plane = between(previous[you], world.bodies[you], alpha);
-            ViewXf xf = make_view(camera.focus(alpha), plane.z, tuning.look.zoom_height_u,
+            // The plane the view is framed from: yours, or the teammate you watch while you wait
+            // to respawn (its height sizes the view, its shakes and jolts shake it, and the edge
+            // arrows measure from it). The dashboard stays yours.
+            const std::size_t eye_body = view_body();
+            const Body eye = eye_body == you ? plane
+                             : eye_body < previous.size()
+                                 ? between(previous[eye_body], world.bodies[eye_body], alpha)
+                                 : world.bodies[eye_body];
+            ViewXf xf = make_view(camera.focus(alpha), eye.z, tuning.look.zoom_height_u,
                                   tuning.look.zoom_at_ceiling, area.w, area.h, camera.drop(alpha),
                                   highest_ceiling(tuning.rules), tuning.look.zoom_at_top);
             // Close to stalling, the view shakes by a pixel (design/flight.md, Stall speed).
-            if (stall_warning(world.bodies[you],
-                              plane_of(tuning.rules, world.bodies[you]).flight)) {
+            if (stall_warning(world.bodies[eye_body],
+                              plane_of(tuning.rules, world.bodies[eye_body]).flight)) {
                 xf.cx += (world.tick / 3) % 2 == 0 ? 1.0f : 0.0f;
                 xf.cy += (world.tick / 4) % 2 == 0 ? 1.0f : 0.0f;
             }
             // A bomb going off near you jolts it too, a pixel or two (design/bomb_effects.md).
             const ShakePx jolt =
-                effects.shake(world.bodies[you].x, world.bodies[you].y, world.bodies[you].z,
-                              static_cast<std::uint32_t>(world.tick / 2));
+                effects.shake(world.bodies[eye_body].x, world.bodies[eye_body].y,
+                              world.bodies[eye_body].z, static_cast<std::uint32_t>(world.tick / 2));
             xf.cx += static_cast<float>(jolt.x);
             xf.cy += static_cast<float>(jolt.y);
             sprites.pump();
@@ -4491,14 +4561,13 @@ int main(int argc, char** argv) {
                                     auto_holding);
             }
             const std::vector<int> side = arrow_sides(world, you);
-            draw_edge_arrows(renderer, xf, plane, drawn, side, kEnemyArrows,
-                             sdl_colour(kEnemyArrow), SDL_Color{255, 204, 178, 255}, area.w, area.h,
-                             locked);
-            draw_edge_arrows(renderer, xf, plane, drawn, side, kEscortArrows,
+            draw_edge_arrows(renderer, xf, eye, drawn, side, kEnemyArrows, sdl_colour(kEnemyArrow),
+                             SDL_Color{255, 204, 178, 255}, area.w, area.h, locked);
+            draw_edge_arrows(renderer, xf, eye, drawn, side, kEscortArrows,
                              sdl_colour(kEscortArrow), SDL_Color{204, 255, 191, 255}, area.w,
                              area.h, -1);
             for (std::size_t s = 0; s < world.seats.size(); ++s) {
-                draw_edge_arrows(renderer, xf, plane, drawn, side,
+                draw_edge_arrows(renderer, xf, eye, drawn, side,
                                  kPlayerArrows + static_cast<int>(s), teammate_colour(s),
                                  teammate_mark(s), area.w, area.h, -1);
             }
@@ -4695,7 +4764,9 @@ int main(int argc, char** argv) {
             // Cockpit damage (design/dashboard.md): the marks your damage leaves, and shot down,
             // the wreck, which keeps twitching under the run's summary.
             const Body& mine = world.bodies[you];
-            const bool shot_down = wrecked(mine);
+            // (Waiting to respawn in a network game isn't the end: the strip says when you're back
+            // and whom you watch, with no broken canopy over the teammate's view.)
+            const bool shot_down = wrecked(mine) && my_state() != SeatState::Down;
             cockpit.update(mine, plane_of(tuning.rules, mine).damage, tuning.cockpit,
                            plane_type(mine.type).panel);
             cockpit.apply(gauges, tuning.cockpit, settings.cockpit, shot_down);

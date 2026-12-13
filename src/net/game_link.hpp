@@ -40,6 +40,8 @@ class HostLink {
     [[nodiscard]] int ping_ms(int seat) const noexcept { return host_.ping_ms(seat); }
     // What happened since the last call, for the message strip: "WREN JOINED".
     [[nodiscard]] std::vector<std::string> take_news();
+    // Sends what the tick queued now, rather than at the next service().
+    void flush();
 
   private:
     void send_roster();
@@ -49,6 +51,8 @@ class HostLink {
     GameStart start_;
     std::vector<std::string> names_;
     std::vector<std::string> news_;
+    std::vector<bool> flak_due_; // by seat: the guns to send with their first commands
+    std::vector<int> waiting_;   // newcomers whose seat's last plane is still coming down
 };
 
 // --- A player's game ----------------------------------------------------------------------------
@@ -81,6 +85,8 @@ class JoinLink {
     void tick(const InputCommand& cmd, const Rules& rules);
     // Asks the host for something that isn't a command.
     void request(Request r);
+    // Sends what the tick queued now, rather than at the next service().
+    void flush();
 
     [[nodiscard]] bool playing() const noexcept { return started_ && client_.in(); }
     [[nodiscard]] int seat() const noexcept { return seat_; }
@@ -91,8 +97,12 @@ class JoinLink {
     [[nodiscard]] int ping_ms() const noexcept { return client_.ping_ms(); }
 
   private:
+    void take(std::span<const std::uint8_t> m, const Rules& rules);
+    static constexpr std::size_t kHeld = 256; // messages kept before the start, at most
+
     Client client_;
     ClientSync sync_;
+    std::vector<std::vector<std::uint8_t>> held_;
     int seat_ = 0;
     bool started_ = false;
     std::string version_;

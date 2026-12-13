@@ -680,3 +680,19 @@ int Client::ping_ms() const noexcept {
 }
 
 } // namespace wof::net
+
+namespace wof::net {
+
+void Host::flush() {
+    if (impl_->host != nullptr) {
+        enet_host_flush(impl_->host);
+    }
+}
+
+void Client::flush() {
+    if (impl_->host != nullptr) {
+        enet_host_flush(impl_->host);
+    }
+}
+
+} // namespace wof::net

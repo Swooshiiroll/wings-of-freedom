@@ -717,7 +717,8 @@ bool decode(std::span<const std::uint8_t> msg, Snapshot& out) {
         }
         m.flashes.emplace_back(gun, m.tick - ago);
     }
-    if (!r.done() || m.you >= m.bodies || m.you >= m.seats.size()) {
+    // Every seat flies a plane of the world: more seats than planes is refused.
+    if (!r.done() || m.you >= m.bodies || m.you >= m.seats.size() || m.seats.size() > m.bodies) {
         return false;
     }
     out = std::move(m);

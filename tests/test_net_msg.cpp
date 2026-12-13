@@ -246,3 +246,36 @@ TEST_CASE("Hex round-trips, and anything but hex of the right length is refused"
     CHECK_FALSE(from_hex("007fab", back));
     CHECK_FALSE(from_hex("007fabfg", back));
 }
+
+TEST_CASE("The roster and a player's requests cross whole; anything else is refused") {
+    const Roster roster{{"KESTREL", "", "WREN"}};
+    Roster got;
+    REQUIRE(decode(encode(roster), got));
+    CHECK(got == roster);
+    const std::vector<std::uint8_t> bytes = encode(roster);
+    for (std::size_t n = 0; n < bytes.size(); ++n) {
+        CHECK_FALSE(decode(std::span<const std::uint8_t>(bytes.data(), n), got));
+    }
+    std::vector<std::uint8_t> padded = bytes;
+    padded.push_back(0);
+    CHECK_FALSE(decode(padded, got));
+    CHECK_FALSE(decode(encode(Roster{std::vector<std::string>(65, "A")}), got)); // too many seats
+    CHECK_FALSE(decode(encode(Roster{{std::string(80, 'A')}}), got));            // too long a name
+
+    for (const Request r :
+         {Request::TakeOff, Request::AimForgiving, Request::AimStrict, Request::AimAuto}) {
+        Request back = Request::TakeOff;
+        REQUIRE(decode(encode(r), back));
+        CHECK(back == r);
+    }
+    std::vector<std::uint8_t> unknown = encode(Request::TakeOff);
+    unknown[1] = 99;
+    Request r;
+    CHECK_FALSE(decode(unknown, r));
+    CHECK_FALSE(decode(std::span<const std::uint8_t>(unknown.data(), 1), r));
+    // The aim rules and their requests, both ways.
+    for (const HeightRule rule : {HeightRule::Forgiving, HeightRule::Strict, HeightRule::AutoAim}) {
+        CHECK(requested_aim(aim_request(rule)) == rule);
+    }
+    CHECK_FALSE(requested_aim(Request::TakeOff));
+}

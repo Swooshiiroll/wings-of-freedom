@@ -433,7 +433,7 @@ bool decode(std::span<const std::uint8_t> msg, Request& out) {
         return false;
     }
     const std::uint8_t v = r.u8();
-    if (!r.done() || v > static_cast<std::uint8_t>(Request::TakeOff)) {
+    if (!r.done() || v > static_cast<std::uint8_t>(Request::AimAuto)) {
         return false;
     }
     out = static_cast<Request>(v);
@@ -536,6 +536,36 @@ bool from_hex(std::string_view s, std::span<std::uint8_t> out) noexcept {
         out[i] = static_cast<std::uint8_t>(hi * 16 + lo);
     }
     return true;
+}
+
+} // namespace wof
+
+namespace wof {
+
+Request aim_request(HeightRule rule) noexcept {
+    switch (rule) {
+    case HeightRule::Strict:
+        return Request::AimStrict;
+    case HeightRule::AutoAim:
+        return Request::AimAuto;
+    case HeightRule::Forgiving:
+        break;
+    }
+    return Request::AimForgiving;
+}
+
+std::optional<HeightRule> requested_aim(Request r) noexcept {
+    switch (r) {
+    case Request::AimForgiving:
+        return HeightRule::Forgiving;
+    case Request::AimStrict:
+        return HeightRule::Strict;
+    case Request::AimAuto:
+        return HeightRule::AutoAim;
+    case Request::TakeOff:
+        break;
+    }
+    return std::nullopt;
 }
 
 } // namespace wof

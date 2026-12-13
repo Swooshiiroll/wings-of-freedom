@@ -3,12 +3,14 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "core/input.hpp"
+#include "core/weapons.hpp"
 
 namespace wof {
 
@@ -192,7 +194,14 @@ struct Roster {
 // A player's request to the host, sent reliably.
 enum class Request : std::uint8_t {
     TakeOff, // at base: take off now, before the time there is up
+    // Your own aim height rule (Options): how the host judges your rounds (design/multiplayer.md).
+    AimForgiving,
+    AimStrict,
+    AimAuto,
 };
+// The request that sets an aim rule, and the rule a request sets (none for another request).
+[[nodiscard]] Request aim_request(HeightRule rule) noexcept;
+[[nodiscard]] std::optional<HeightRule> requested_aim(Request r) noexcept;
 [[nodiscard]] std::vector<std::uint8_t> encode(Request r);
 [[nodiscard]] bool decode(std::span<const std::uint8_t> msg, Request& out);
 [[nodiscard]] std::vector<std::uint8_t> encode_lan_query();

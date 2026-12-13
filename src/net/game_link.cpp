@@ -17,6 +17,8 @@ bool HostLink::open(const HostOptions& options, const GameStart& start) {
     }
     sync_ = HostSync(o.max_players);
     names_.assign(start.fits.size(), std::string());
+    flak_due_.assign(start.fits.size(), false);
+    waiting_.clear();
     names_[0] = options.name;
     news_.clear();
     return true;
@@ -36,10 +38,19 @@ void HostLink::service(World& w, const Rules& rules) {
         const auto seat = static_cast<std::size_t>(e.seat);
         switch (e.kind) {
         case HostEvent::Kind::Joined: {
-            join_seat(w, e.seat);
+            // A seat whose last pilot left in the air is still theirs until their plane is down
+            // (core/seats.hpp): the newcomer waits for it.
+            if (w.seats[seat].state == SeatState::Empty) {
+                join_seat(w, e.seat);
+            } else {
+                waiting_.push_back(e.seat);
+            }
             sync_.reset_seat(e.seat);
             if (seat < names_.size()) {
                 names_[seat] = e.info.name;
+            }
+            if (seat < flak_due_.size()) {
+                flak_due_[seat] = true;
             }
             // The battle's setup as it stands, and the guns on the ground.
             GameStart g = start_;
@@ -56,6 +67,7 @@ void HostLink::service(World& w, const Rules& rules) {
             break;
         }
         case HostEvent::Kind::Left:
+            std::erase(waiting_, e.seat);
             leave_seat(w, rules, e.seat);
             if (seat < names_.size()) {
                 names_[seat].clear();
@@ -65,16 +77,38 @@ void HostLink::service(World& w, const Rules& rules) {
             break;
         case HostEvent::Kind::Inputs:
             sync_.inputs(e.seat, e.inputs);
+            // Their first commands say their battle has started: the guns on the ground now, in
+            // case those sent with the setup came before it (another channel) and were dropped.
+            if (seat < flak_due_.size() && flak_due_[seat]) {
+                flak_due_[seat] = false;
+                host_.send(e.seat, Channel::Events, encode(flak_news(w.flak)), true);
+            }
             break;
         case HostEvent::Kind::Data: {
             Request r;
-            if (decode(e.data, r) && r == Request::TakeOff) {
-                request_take_off(w, e.seat);
+            if (decode(e.data, r)) {
+                if (r == Request::TakeOff) {
+                    request_take_off(w, e.seat);
+                } else if (const auto aim = requested_aim(r)) {
+                    w.seats[seat].aim = *aim;
+                }
             }
             break;
         }
         }
     }
+    // Newcomers waiting for their seat's last plane to come down.
+    std::erase_if(waiting_, [&w](int s) {
+        if (w.seats[static_cast<std::size_t>(s)].state != SeatState::Empty) {
+            return false;
+        }
+        join_seat(w, s);
+        return true;
+    });
+}
+
+void HostLink::flush() {
+    host_.flush();
 }
 
 std::vector<InputCommand> HostLink::commands(const InputCommand& own) {
@@ -110,6 +144,7 @@ bool JoinLink::join(const Address& to, const Player& me, std::string version, st
     started_ = false;
     seat_ = 0;
     names_.clear();
+    held_.clear();
     version_ = version;
     return client_.join(to, me, std::move(version), std::move(password), timeout_ms);
 }
@@ -161,20 +196,16 @@ std::vector<JoinNews> JoinLink::service(const Rules& rules) {
                 }
                 break;
             }
-            case MsgKind::Snapshot: {
-                Snapshot s;
-                if (started_ && decode(m, s)) {
-                    sync_.on_snapshot(s, rules);
+            case MsgKind::Snapshot:
+            case MsgKind::Events:
+                if (started_) {
+                    take(m, rules);
+                } else if (held_.size() < kHeld) {
+                    // Before the battle has started here (the setup may be in this same batch):
+                    // kept for start().
+                    held_.push_back(std::move(e.data));
                 }
                 break;
-            }
-            case MsgKind::Events: {
-                TickEvents t;
-                if (started_ && decode(m, t)) {
-                    sync_.on_events(std::move(t));
-                }
-                break;
-            }
             case MsgKind::FlakGuns: {
                 FlakNews f;
                 if (decode(m, f)) {
@@ -199,12 +230,34 @@ std::vector<JoinNews> JoinLink::service(const Rules& rules) {
     return out;
 }
 
+void JoinLink::take(std::span<const std::uint8_t> m, const Rules& rules) {
+    if (msg_kind(m) == MsgKind::Snapshot) {
+        Snapshot s;
+        if (decode(m, s)) {
+            sync_.on_snapshot(s, rules);
+        }
+    } else {
+        TickEvents t;
+        if (decode(m, t)) {
+            sync_.on_events(std::move(t));
+        }
+    }
+}
+
 void JoinLink::start(const GameStart& g, const Rules& rules) {
     // The flak came before the setup: keep it across the start.
     const FlakNews flak = flak_news(sync_.world().flak);
     sync_.start(g, seat_, rules);
     sync_.on_flak(flak);
     started_ = true;
+    // What came before it, in order (older snapshots than one in hand are skipped).
+    for (const std::vector<std::uint8_t>& m : std::exchange(held_, {})) {
+        take(m, rules);
+    }
+}
+
+void JoinLink::flush() {
+    client_.flush();
 }
 
 void JoinLink::tick(const InputCommand& cmd, const Rules& rules) {

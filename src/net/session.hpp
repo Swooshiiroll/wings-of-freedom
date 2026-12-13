@@ -93,6 +93,8 @@ class Host {
     // To one player, or to everyone in.
     void send(int seat, Channel channel, std::span<const std::uint8_t> data, bool reliable);
     void broadcast(Channel channel, std::span<const std::uint8_t> data, bool reliable);
+    // Sends what's queued now (else it goes at the next service()).
+    void flush();
     // Sends a player away (kick, ban).
     void remove(int seat);
     // A player's round trip in ms, or -1.
@@ -144,6 +146,7 @@ class Client {
     void leave();
     std::vector<ClientEvent> service();
     void send(Channel channel, std::span<const std::uint8_t> data, bool reliable);
+    void flush();
     [[nodiscard]] bool in() const noexcept; // welcomed and still connected
     [[nodiscard]] int ping_ms() const noexcept;
 
