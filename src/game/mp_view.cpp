@@ -143,7 +143,7 @@ void host_screen(SDL_Renderer* r, const MpSample& m, int w, int h, bool caret) {
     for (std::size_t i = 0; i < rows.size(); ++i) {
         const auto row = static_cast<int>(i);
         const MpBox b = mp_host_row(row);
-        const bool open = host_row_open(f, row); // greyed, never lit (the host's powers, PR 7)
+        const bool open = host_row_open(f, row); // greyed, never lit (OPEN LOBBY with no port)
         const bool lit = row == m.host_row && open;
         const bool typed = row == kHostPassword || row == kHostPort;
         if (lit) {
@@ -356,6 +356,7 @@ void lobby_screen(SDL_Renderer* r, const MpSample& m, int w, int h) {
     v.host = m.you == 0 && you < m.players.size() && m.players[you].host;
     v.ready = m.you_ready;
     v.all_ready = ready;
+    v.pilot_new_save = m.lobby_pilot_new;
     if (m.lobby_row > 0 && static_cast<std::size_t>(m.lobby_row) < m.players.size()) {
         v.pilot = m.players[static_cast<std::size_t>(m.lobby_row)].colour;
     }

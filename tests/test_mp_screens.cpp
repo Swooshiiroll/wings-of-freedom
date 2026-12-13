@@ -72,7 +72,7 @@ TEST_CASE("The host setup lists every setting the lobby has, with a word on the 
     for (int row = 0; row < static_cast<int>(rows.size()); ++row) {
         CHECK_FALSE(host_hint(s, row).empty());
     }
-    CHECK(host_hint(s, 8) == "Only the listed IPs can join.");
+    CHECK(host_hint(s, 8) == "Only listed IPs join. Enter or click IP LIST: the list.");
 }
 
 TEST_CASE("The lobby shows host setup's settings by the same labels, the password as yes or no") {

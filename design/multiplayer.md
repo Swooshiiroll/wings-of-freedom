@@ -418,23 +418,28 @@ Built in #338's PR 7; the owner's answers of 2026-12-13 are marked (owner).
   - **Blacklist:** anyone can join except the banned. The default.
   - **Whitelist:** only the listed IPs can join, one exact IP each (owner; no ranges). The host's
     own PC is always let in.
-  - **Enter on the row opens the IP LIST screen** (owner): the list of the mode showing (bans, or
-    the IPs allowed), each with its pilot's name (if any) and IP. REMOVE takes the lit one off (a
-    ban lifted), ADD IP types one in, and ADD PILOT picks from the pilots who have played on this
-    host (their last IP; in blacklist mode, their key too). BACK goes back to Host setup.
+  - **Enter on the row, or a click on its name, opens the IP LIST screen** (owner; a click on its
+    value switches the mode): the list of the mode showing (bans, or the IPs allowed), each with its
+    pilot's name (if any) and IP. REMOVE takes the lit one off (a ban lifted), ADD IP types one in,
+    and ADD PILOT picks from the pilots who have played on this host (their last IP; in blacklist
+    mode, their key too). BACK goes back to Host setup.
 - **Ping limit** (owner): Left and Right go OFF, 50, 75, 100, 150, 200, 250, 300 ms. It's judged
-  **once, as a player joins**: the middle of 3 pings the host sends them after their key checks out.
-  Over the limit, they're refused (PING TOO HIGH). It's never checked again, so a lag spike in a
-  battle throws nobody out.
+  **once, as a player joins**: the middle of 3 pings the host sends them after their key checks out,
+  less one frame (17 ms: the pings are timed in each game's frame loop, owner 2026-12-13). Over the
+  limit, or not back by the join's 10 s deadline, they're refused (PING TOO HIGH). It's never
+  checked again, so a lag spike in a battle throws nobody out.
 - **Names** (owner): a name belongs to the save that has it. A player is refused (THAT NAME IS
   TAKEN HERE) when a pilot in the game has the name, or a save here has it and neither their key nor
-  their name and IP match that save.
+  their name and IP match that save. A key that has a save is always that save's pilot (owner,
+  2026-12-13: key first), so it can't take another save's name.
 - **Handing a save to a new key** (owner): a pilot who lost their key file and joins from a new IP
   is refused by the name rule, so they join under another name (WREN2) and get a new save. The host
   lights them in the lobby and presses **SAVE**: a list of the saves kept here (pilot, last IP, last
   played), the saves of pilots in the game greyed. Picking WREN's moves that save to WREN2's key and
   name, and the new save they came in with is removed. They can then take back their name with
-  Pilot name. SAVE is the host's, in the lobby only, between KICK/BAN and LEAVE.
+  Pilot name. SAVE is the host's, in the lobby only, between KICK/BAN and LEAVE, and only for a
+  pilot who came in on a new save this game (owner, 2026-12-13): an established save is never
+  thrown away by it.
 - **Mute:** silences a player's text and voice for everyone (phase 2).
 
 ## Leaving and dropping out

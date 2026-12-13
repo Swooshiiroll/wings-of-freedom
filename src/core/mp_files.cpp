@@ -94,8 +94,9 @@ bool read_host(std::string_view key, std::string_view v, LobbySettings& s, std::
     return true;
 }
 
-// The IP list's lines: `ban = <ip> <key hex, or -> [pilot]` and `allow = <ip> [pilot]` (names
-// have no spaces: the slot-name rules).
+// The IP list's lines: `ban = <ip> <key hex, or -> [pilot]` and `allow = <ip> [pilot]`. The
+// pilot is the rest of the line: a name may hold spaces inside it (the slot-name rules), never at
+// its ends.
 std::string ip_lines(const IpList& lists) {
     std::string out = "# Your IP list (Host setup): bans, and the IPs a whitelist lets in.\n";
     for (const IpEntry& b : lists.bans) {
@@ -108,11 +109,12 @@ std::string ip_lines(const IpList& lists) {
     return out;
 }
 
-// The words of a line, split at spaces.
-std::vector<std::string_view> words(std::string_view v) {
+// The first `n` words of a line, split at spaces, and in `rest` what follows them (its leading
+// spaces skipped).
+std::vector<std::string_view> words(std::string_view v, std::size_t n, std::string_view& rest) {
     std::vector<std::string_view> out;
     std::size_t i = 0;
-    while (i < v.size()) {
+    while (out.size() < n && i < v.size()) {
         while (i < v.size() && v[i] == ' ') {
             ++i;
         }
@@ -124,16 +126,21 @@ std::vector<std::string_view> words(std::string_view v) {
             out.push_back(v.substr(start, i - start));
         }
     }
+    while (i < v.size() && v[i] == ' ') {
+        ++i;
+    }
+    rest = v.substr(i);
     return out;
 }
 
 // One `ban` or `allow` line into the lists (one already there is fine); false if it isn't a usable
 // one.
 bool read_ip_line(std::string_view key, std::string_view v, IpList& lists) {
-    const std::vector<std::string_view> w = words(v);
     const bool ban = key == "ban";
     const std::size_t fixed = ban ? 2 : 1; // the IP, and a ban's key
-    if (w.size() != fixed && w.size() != fixed + 1) {
+    std::string_view rest;
+    const std::vector<std::string_view> w = words(v, fixed, rest);
+    if (w.size() != fixed) {
         return false;
     }
     IpEntry e;
@@ -145,7 +152,7 @@ bool read_ip_line(std::string_view key, std::string_view v, IpList& lists) {
         }
         e.key = k;
     }
-    e.pilot = w.size() > fixed ? std::string(w[fixed]) : std::string();
+    e.pilot = std::string(rest);
     if (!ip_ok(e.ip) || (!e.pilot.empty() && check_slot_name(e.pilot, {}) != NameProblem::None)) {
         return false;
     }

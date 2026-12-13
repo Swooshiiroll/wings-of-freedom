@@ -482,3 +482,81 @@ TEST_CASE("A malformed message from a player in is dropped, and they stay in") {
     CHECK(c.in());
     CHECK(h.players() == 1);
 }
+
+TEST_CASE("The ping limit: two measured at once for the last seat, only one gets it") {
+    Net net;
+    Host h;
+    HostOptions o = options();
+    o.max_players = 2; // the host and one more
+    o.ping_limit_ms = 300;
+    REQUIRE(h.open(o));
+    Client a;
+    Client b;
+    REQUIRE(a.join(at(h), player("Osprey", 5), "0.1.1", "", 20000));
+    REQUIRE(b.join(at(h), player("Wren", 7), "0.1.1", "", 20000));
+    std::vector<HostEvent> events;
+    std::vector<ClientEvent> got_a;
+    std::vector<ClientEvent> got_b;
+    const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    while ((got_a.empty() || got_b.empty()) && std::chrono::steady_clock::now() < end) {
+        for (HostEvent& e : h.service()) {
+            events.push_back(std::move(e));
+        }
+        for (ClientEvent& e : a.service()) {
+            got_a.push_back(std::move(e));
+        }
+        for (ClientEvent& e : b.service()) {
+            got_b.push_back(std::move(e));
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    REQUIRE(!got_a.empty());
+    REQUIRE(!got_b.empty());
+    const int welcomed = (got_a.front().kind == ClientEvent::Kind::Welcomed ? 1 : 0) +
+                         (got_b.front().kind == ClientEvent::Kind::Welcomed ? 1 : 0);
+    CHECK(welcomed == 1);
+    const ClientEvent& no =
+        got_a.front().kind == ClientEvent::Kind::Refused ? got_a.front() : got_b.front();
+    CHECK(no.kind == ClientEvent::Kind::Refused);
+    CHECK(no.refuse.reason == RefuseReason::Full);
+    CHECK(h.players() == 1);
+}
+
+TEST_CASE("The ping limit: one key joining twice at once ends with one seat, the last in") {
+    Net net;
+    Host h;
+    HostOptions o = options();
+    o.ping_limit_ms = 300;
+    REQUIRE(h.open(o));
+    Client a;
+    Client b;
+    REQUIRE(a.join(at(h), player("Osprey", 5), "0.1.1", "", 20000));
+    REQUIRE(b.join(at(h), player("Osprey", 5), "0.1.1", "", 20000));
+    std::vector<HostEvent> events;
+    std::vector<ClientEvent> got_a;
+    std::vector<ClientEvent> got_b;
+    const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    while ((got_a.empty() || got_b.empty()) && std::chrono::steady_clock::now() < end) {
+        for (HostEvent& e : h.service()) {
+            events.push_back(std::move(e));
+        }
+        for (ClientEvent& e : a.service()) {
+            got_a.push_back(std::move(e));
+        }
+        for (ClientEvent& e : b.service()) {
+            got_b.push_back(std::move(e));
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    // Let the first one's removal settle.
+    const auto settle = std::chrono::steady_clock::now() + std::chrono::milliseconds(300);
+    while (std::chrono::steady_clock::now() < settle) {
+        for (HostEvent& e : h.service()) {
+            events.push_back(std::move(e));
+        }
+        (void)a.service();
+        (void)b.service();
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    CHECK(h.players() == 1);
+}

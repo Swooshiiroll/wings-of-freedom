@@ -511,7 +511,10 @@ TEST_CASE("The host lights a pilot from the buttons; KICK and BAN ask twice, nev
     CHECK_FALSE(f.lobby_in_list);
     CHECK(f.lobby_button == kLobbyKick);
     CHECK(lobby_button_open(kLobbyBan, view()));
-    CHECK(lobby_button_open(kLobbySave, view()));
+    CHECK_FALSE(lobby_button_open(kLobbySave, view())); // OSPREY's save isn't a new one
+    LobbyView fresh = view();
+    fresh.pilot_new_save = true;
+    CHECK(lobby_button_open(kLobbySave, fresh)); // SAVE is for a new save alone (owner)
     // The first press asks; anything else and it asks again; the second press kicks.
     CHECK(key(f, MenuInput::Select, view()) == MpAction::None);
     CHECK(lobby_hint(f, view()) == "KICK OSPREY? PRESS AGAIN");
@@ -541,7 +544,11 @@ TEST_CASE("A click on a pilot lights them; SAVE opens the saves and CANCEL comes
     MpFront f = at_menu();
     mp_to_lobby(f);
     const Lobby l = three();
-    const auto view = [&] { return lobby_view_of(f, &l, 0, true); };
+    const auto view = [&] {
+        LobbyView v = lobby_view_of(f, &l, 0, true);
+        v.pilot_new_save = true; // WREN came in on a new save
+        return v;
+    };
     const MpBox wren = mp_lobby_pilot(2); // the third row drawn
     CHECK(mp_point(f, mid_x(wren), mid_y(wren), true, 1, view(), kW, kH) == MpAction::None);
     CHECK(f.lobby_pilot == 2);
@@ -667,6 +674,7 @@ TEST_CASE("PLAYERS over the battle: KICK and BAN on the lit pilot, twice; BACK t
     CHECK(key(f, MenuInput::Select, view()) == MpAction::None);
     MpSample m = mp_sample();
     players_onto(m, f, view());
+    CHECK(m.scores.size() == 3); // BADGER (seat 3) isn't in this game: not drawn, not clicked
     CHECK(m.players_row == 2);
     CHECK(m.players_says == "KICK WREN? PRESS AGAIN");
     CHECK(key(f, MenuInput::Select, view()) == MpAction::Kick);
@@ -688,4 +696,38 @@ TEST_CASE("PLAYERS over the battle: KICK and BAN on the lit pilot, twice; BACK t
     const MpBox ban = mp_players_button(kW, 3, kPlayersBan);
     CHECK(mp_point(f, mid_x(ban), mid_y(ban), true, 1, view(), kW, kH) == MpAction::None);
     CHECK(mp_point(f, mid_x(ban), mid_y(ban), true, 1, view(), kW, kH) == MpAction::Ban);
+}
+
+TEST_CASE("A click on IP LIST's name opens the list; on its value, the mode switches") {
+    MpFront f = at_menu();
+    f.menu_row = kMpMenuHost;
+    key(f, MenuInput::Select);
+    const MpBox ip = mp_host_row(kHostIpList);
+    CHECK(mp_point(f, ip.x + 8.0f, mid_y(ip), true, 1, {}, kW, kH) == MpAction::IpList);
+    CHECK(f.page == MpPage::IpList);
+    key(f, MenuInput::Back);
+    REQUIRE(f.page == MpPage::Host);
+    CHECK(f.host_row == kHostIpList);
+    CHECK(mp_point(f, ip.x + ip.w - 8.0f, mid_y(ip), true, 1, {}, kW, kH) == MpAction::HostSaved);
+    CHECK(f.settings.whitelist);
+    CHECK(f.page == MpPage::Host);
+}
+
+TEST_CASE("Back in the lobby after a battle, nobody is lit and the keys are on the buttons") {
+    MpFront f = at_menu();
+    f.lobby_pilot = 2;
+    f.lobby_in_list = true;
+    f.lobby_confirm = kLobbyKick;
+    mp_to_lobby(f);
+    CHECK(f.lobby_pilot == -1);
+    CHECK_FALSE(f.lobby_in_list);
+    CHECK(f.lobby_confirm == -1);
+    // SAVE's list closes when its pilot goes.
+    const Lobby l = three();
+    f.lobby_pilot = 2;
+    f.page = MpPage::GiveSave;
+    Lobby gone = l;
+    lobby_leave(gone, 2);
+    mp_settle(f, lobby_view_of(f, &gone, 0, true));
+    CHECK(f.page == MpPage::Lobby);
 }

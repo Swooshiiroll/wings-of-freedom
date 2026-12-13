@@ -226,13 +226,14 @@ struct MpSample {
     std::string notice_why = "THE HOST RUNS v0.1.2; YOU HAVE v0.1.1";
     std::string notice_advice = "Switch versions in the launcher.";
     std::vector<LobbyPlayer> players;
-    int lobby_row = -1;         // a player lit (for the host's powers, #338 PR 7); -1 for none
-    bool lobby_in_list = false; // the keys are on the pilot list (the lit one shows its cursor)
-    int you = 0;                // your place in `players`
-    int lobby_button = 0;       // MpLobbyButton: the button lit
-    bool you_ready = true;      // the READY button undoes it
-    std::string lobby_says;     // under the buttons: what the lit one does
-    float countdown_s = -1.0f;  // the countdown, once all are ready; negative: not running
+    int lobby_row = -1;           // a player lit (for the host's powers, #338 PR 7); -1 for none
+    bool lobby_in_list = false;   // the keys are on the pilot list (the lit one shows its cursor)
+    bool lobby_pilot_new = false; // the pilot lit came in on a new save: SAVE can be chosen
+    int you = 0;                  // your place in `players`
+    int lobby_button = 0;         // MpLobbyButton: the button lit
+    bool you_ready = true;        // the READY button undoes it
+    std::string lobby_says;       // under the buttons: what the lit one does
+    float countdown_s = -1.0f;    // the countdown, once all are ready; negative: not running
     std::vector<ScoreRow> scores;
     int wave = 4;
     int watching = 1; // the scoreboard row the respawn view follows

@@ -53,5 +53,10 @@ inline constexpr std::array<int, 8> kPingSteps{0, 50, 75, 100, 150, 200, 250, 30
 // one slow packet refuses nobody). -1 for none.
 inline constexpr int kPingChecks = 3;
 [[nodiscard]] int judged_ping(std::span<const int> samples);
+// The pings are timed in each game's frame loop, up to a frame at each end over the network's own
+// time: the limit allows one (owner, 2026-12-13: "take a frame off").
+inline constexpr int kPingFrameMs = 17;
+// Whether a joiner's pings put them over `limit_ms` (0: no limit): the middle one, less a frame.
+[[nodiscard]] bool ping_over(std::span<const int> samples, int limit_ms);
 
 } // namespace wof

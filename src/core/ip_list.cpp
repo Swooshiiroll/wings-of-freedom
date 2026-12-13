@@ -82,4 +82,8 @@ int judged_ping(std::span<const int> samples) {
     return sorted[sorted.size() / 2];
 }
 
+bool ping_over(std::span<const int> samples, int limit_ms) {
+    return limit_ms > 0 && !samples.empty() && judged_ping(samples) - kPingFrameMs > limit_ms;
+}
+
 } // namespace wof

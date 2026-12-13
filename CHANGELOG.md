@@ -156,12 +156,14 @@ them under its version (see CLAUDE.md, "Releasing").
     in both modes; the host's own PC is always let in. Kept in `multiplayer.txt` (`ban`/`allow`
     lines, `host.ip_list`, `host.ping_limit`).
   - **The ping limit:** OFF or 50-300 ms, judged once as a player joins, on the middle of 3 pings
-    the host sends after their key checks out (a `PingCheck` stage in the join). Over it: PING TOO
-    HIGH.
-  - **Names:** a name belongs to the save that has it (`name_refused`): anyone else by that name is
-    refused, THAT NAME IS TAKEN HERE.
+    the host sends after their key checks out (a `PingCheck` stage in the join), less a frame
+    (owner). Over it, or not back by the join's deadline: PING TOO HIGH. Two joiners measured at
+    once for the last seat, or with one key, end with one seat.
+  - **Names:** a name belongs to the save that has it (`name_refused`, key first): anyone else by
+    that name is refused, THAT NAME IS TAKEN HERE.
   - **SAVE** in the lobby hands a save kept here to the lit pilot's key and name (a lost key's;
-    `hand_save`), and the new save they came in with goes.
+    `hand_save`), and the new save they came in with goes. Only for a pilot on a new save (owner),
+    and re-checked when picked.
   - `--menu mp-give-save|mp-ip-list|mp-ip-add|mp-ip-pilots|players` show the new screens from
     samples. The message protocol is 5.
 

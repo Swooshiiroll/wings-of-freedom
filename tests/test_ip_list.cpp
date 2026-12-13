@@ -93,6 +93,12 @@ TEST_CASE("A joiner's ping is the middle of their pings: one slow packet refuses
     const std::array<int, 3> slow{180, 210, 190};
     CHECK(judged_ping(slow) == 190);
     CHECK(judged_ping(std::span<const int>{}) == -1);
+    // Judged less a frame (owner, 2026-12-13): 65 measured is under a 50 limit; 70 is over.
+    const std::array<int, 3> close{64, 65, 66};
+    CHECK_FALSE(ping_over(close, 50));
+    const std::array<int, 3> over{69, 70, 71};
+    CHECK(ping_over(over, 50));
+    CHECK_FALSE(ping_over(over, 0)); // no limit
 }
 
 TEST_CASE("multiplayer.txt keeps the IP list, its mode and the ping limit") {
@@ -103,8 +109,10 @@ TEST_CASE("multiplayer.txt keeps the IP list, its mode and the ping limit") {
     id.host.ping_limit_ms = 150;
     id.lists.bans.push_back({"203.0.113.7", "BADGER", key_of(9)});
     id.lists.bans.push_back({"198.51.100.20", "", std::nullopt});
+    id.lists.bans.push_back({"192.0.2.8", "RED BARON", key_of(3)}); // a name with spaces in it
     id.lists.allowed.push_back({"10.0.0.5", "OSPREY", std::nullopt});
     id.lists.allowed.push_back({"10.0.0.6", "", std::nullopt});
+    id.lists.allowed.push_back({"10.0.0.7", "THE RED BARON", std::nullopt});
     MpIdentity back;
     std::string errors;
     REQUIRE(from_identity(to_identity(id), back, errors));
@@ -116,7 +124,7 @@ TEST_CASE("multiplayer.txt keeps the IP list, its mode and the ping limit") {
     MpIdentity odd;
     std::string bad;
     REQUIRE(from_identity(to_identity(id) +
-                              "ban = 1.2.3 -\nallow = 10.0.0.9 two words\nhost.ping_limit = 120\n",
+                              "ban = 1.2.3 -\nallow = 10.0.0.300 WREN\nhost.ping_limit = 120\n",
                           odd, bad));
     CHECK(bad.find("ban") != std::string::npos);
     CHECK(bad.find("allow") != std::string::npos);

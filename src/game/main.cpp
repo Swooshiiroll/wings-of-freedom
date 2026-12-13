@@ -2252,10 +2252,12 @@ int main(int argc, char** argv) {
         std::vector<std::optional<Fit>> due_fit; // host: by seat, a plane to fit once it's down
         int battle_cleared = 0;                  // host: the highest wave cleared this battle
         std::vector<int> waves_from;             // host: by seat, the waves cleared at its start
-        SaveText save_sent;                      // your Hangar's last change, as sent (numbered)
-        std::uint32_t changes_sent = 0;          // the Hangar's changes sent this game
-        std::vector<std::uint32_t> seat_change;  // host: by seat, the last change it took
-        SaveText my_save;                        // your save as the host last sent it
+        std::vector<bool> seat_new_save;        // host: by seat, came in on a new save (SAVE, PR 7)
+        std::optional<PublicKey> give_key;      // host: SAVE's pilot, as it opened
+        SaveText save_sent;                     // your Hangar's last change, as sent (numbered)
+        std::uint32_t changes_sent = 0;         // the Hangar's changes sent this game
+        std::vector<std::uint32_t> seat_change; // host: by seat, the last change it took
+        SaveText my_save;                       // your save as the host last sent it
         bool my_save_known = false;
         // The Hangar on your multiplayer save: in the lobby, at base, or a late joiner's first.
         enum class MpHangarFrom : std::uint8_t { Lobby, Base, Joining };
@@ -2797,6 +2799,8 @@ int main(int argc, char** argv) {
             joiner_hangar_seen = false;
             seat_save.clear();
             waves_from.clear();
+            seat_new_save.clear();
+            give_key.reset();
             changes_sent = 0;
             seat_change.clear();
             due_fit.clear();
@@ -2864,12 +2868,13 @@ int main(int argc, char** argv) {
             }
         };
         // The host writes a save as it changes (with no game directory, a test's, it stays here).
-        const auto write_host_save = [&](const MpSave& s) {
+        // Written stamped with now, and its copy here too (SAVE's list shows when it was last
+        // played).
+        const auto write_host_save = [&](MpSave& s) {
+            s.stamp = SlotStamp{WOF_BUILD, game::now_stamp()};
             if (game_dir && game_dir->ok()) {
-                MpSave stamped = s;
-                stamped.stamp = SlotStamp{WOF_BUILD, game::now_stamp()};
                 (void)game_dir->write_file(game_dir->mp_saves_dir() + mp_save_file(s.key),
-                                           to_mp_save(stamped));
+                                           to_mp_save(s));
             }
         };
         const auto load_host_saves = [&]() {
@@ -3022,7 +3027,12 @@ int main(int argc, char** argv) {
             if (i < seat_change.size()) {
                 seat_change[i] = 0; // a new pilot's game counts its own changes from 1
             }
+            const std::size_t had = host_saves.size();
             seat_save[i] = save_for(name, key, ip, home);
+            if (seat_new_save.size() <= i) {
+                seat_new_save.resize(i + 1, false);
+            }
+            seat_new_save[i] = host_saves.size() > had; // a new pilot here (SAVE is for them)
             seat_save_changed(s);
         };
         // After each of the host's battle ticks: landings banked into their players' saves (as
@@ -3157,7 +3167,7 @@ int main(int argc, char** argv) {
         const auto admit = [&](const net::PeerInfo& p) -> std::optional<RefuseReason> {
             const bool own = p.ip == "127.0.0.1" || (!lan_address.empty() && p.ip == lan_address);
             if (const auto why =
-                    list_refuses(mp_id.lists, mp_id.host.whitelist, p.key, p.ip, own)) {
+                    list_refuses(mp_id.lists, mp.settings.whitelist, p.key, p.ip, own)) {
                 return why;
             }
             if (name_refused(host_saves, p.name, p.key, p.ip)) {
@@ -3321,7 +3331,10 @@ int main(int argc, char** argv) {
         };
         const auto my_lobby_seat = [&]() { return mp_host ? 0 : join_link.seat(); };
         const auto lobby_view = [&]() {
-            return lobby_view_of(mp, the_lobby(), my_lobby_seat(), mp_host);
+            LobbyView v = lobby_view_of(mp, the_lobby(), my_lobby_seat(), mp_host);
+            const auto lit = static_cast<std::size_t>(v.pilot);
+            v.pilot_new_save = v.pilot > 0 && lit < seat_new_save.size() && seat_new_save[lit];
+            return v;
         };
         // PLAYERS over the battle, the pause menu under it (the host's, #338 PR 7).
         const auto players_up = [&]() {
@@ -3346,21 +3359,33 @@ int main(int argc, char** argv) {
             mp.lobby_pilot = -1;
             mp.lobby_in_list = false;
         };
-        // SAVE: the saves kept here for the pilot lit, the ones whose pilots are in the game
-        // greyed (their own too, left out).
+        // Whether save `i` is a pilot's in the game now (other than seat `but`'s).
+        const auto save_in_use = [&](int i, std::size_t but) {
+            const Lobby& l = host_link.lobby();
+            for (std::size_t s = 0; s < seat_save.size() && s < l.seats.size(); ++s) {
+                if (s != but && l.seats[s].taken && seat_save[s] == i) {
+                    return true;
+                }
+            }
+            return false;
+        };
+        // SAVE: the saves kept here for the pilot lit (a new save's, owner 2026-12-13), the ones
+        // whose pilots are in the game greyed (their own left out).
         const auto save_list = [&]() {
             const auto seat = static_cast<std::size_t>(mp.lobby_pilot);
-            if (!mp_host || seat >= seat_save.size() || seat_save[seat] < 0) {
+            const net::PeerInfo* who = mp_host ? host_link.peer(mp.lobby_pilot) : nullptr;
+            if (who == nullptr || seat >= seat_save.size() || seat_save[seat] < 0 ||
+                seat >= seat_new_save.size() || !seat_new_save[seat]) {
                 return;
             }
+            give_key = who->key; // the pick goes to them, still them then
             mp.picks.clear();
             mp.pick_saves.clear();
             for (std::size_t i = 0; i < host_saves.size(); ++i) {
                 if (static_cast<int>(i) == seat_save[seat]) {
                     continue;
                 }
-                const bool in_game = std::find(seat_save.begin(), seat_save.end(),
-                                               static_cast<int>(i)) != seat_save.end();
+                const bool in_game = save_in_use(static_cast<int>(i), seat);
                 const std::string& when = host_saves[i].stamp.saved; // "2026-12-11 14:32"
                 mp.picks.push_back({host_saves[i].pilot, host_saves[i].ip,
                                     when.size() >= 10 ? when.substr(5, 5) : when, in_game});
@@ -3379,8 +3404,15 @@ int main(int argc, char** argv) {
         const auto give_save = [&]() {
             const auto seat = static_cast<std::size_t>(mp.lobby_pilot);
             const auto row = static_cast<std::size_t>(mp.pick_row);
-            if (!mp_host || seat >= seat_save.size() || seat_save[seat] < 0 ||
-                row >= mp.pick_saves.size()) {
+            // Still the pilot SAVE opened for, still on their new save, and the pick nobody's in
+            // the game now (all may have changed while the list showed).
+            const net::PeerInfo* who = mp_host ? host_link.peer(mp.lobby_pilot) : nullptr;
+            const bool same = who != nullptr && give_key && who->key == *give_key;
+            give_key.reset();
+            if (!same || seat >= seat_save.size() || seat_save[seat] < 0 ||
+                seat >= seat_new_save.size() || !seat_new_save[seat] ||
+                row >= mp.pick_saves.size() || save_in_use(mp.pick_saves[row], seat)) {
+                SDL_Log("multiplayer: SAVE's pick no longer fits: nothing handed over");
                 return;
             }
             const int to = seat_save[seat];
@@ -3400,6 +3432,7 @@ int main(int argc, char** argv) {
             write_host_save(host_saves[static_cast<std::size_t>(moved)]);
             SDL_Log("multiplayer: a save handed to %s",
                     host_saves[static_cast<std::size_t>(moved)].pilot.c_str());
+            seat_new_save[seat] = false;               // theirs now, not a new one
             seat_save_changed(static_cast<int>(seat)); // their plane, and their copy
         };
         // ADD PILOT's list: who has played here, as their saves have them.
@@ -5480,6 +5513,7 @@ int main(int argc, char** argv) {
                 } else if (at_front && in_mp) {
                     // Multiplayer's screens, live (core/mp_front.hpp).
                     MpSample m = front_sample(mp, the_lobby(), my_lobby_seat());
+                    m.lobby_pilot_new = lobby_view().pilot_new_save; // (SAVE: the game knows)
                     m.lan_address = lan_address.empty() ? "?" : lan_address;
                     const bool caret = shot_mode || (SDL_GetTicks() / 400) % 2 == 0;
                     game::draw_mp_screen(renderer, screen_of(mp.page), m, screen.fit.w,

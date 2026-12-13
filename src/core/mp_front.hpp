@@ -169,6 +169,9 @@ struct LobbyView {
     std::uint32_t taken = 0;
     int pilot = -1;
     std::string pilot_name;
+    // The pilot lit came in on a new save, made this game: SAVE is for them alone (a lost key's
+    // new one, owner 2026-12-13). The game says (it keeps the saves).
+    bool pilot_new_save = false;
 };
 // The lobby as the screens' keys and buttons see it: `you` your seat, the pilot lit `f`'s.
 [[nodiscard]] LobbyView lobby_view_of(const MpFront& f, const Lobby* lobby, int you, bool host);

@@ -596,8 +596,9 @@ bool lobby_button_open(int b, const LobbyView& v) noexcept {
         return v.all_ready;
     case kLobbyKick:
     case kLobbyBan:
-    case kLobbySave:
         return v.pilot > 0; // a pilot lit, and not you (owner, 2026-12-13)
+    case kLobbySave:
+        return v.pilot > 0 && v.pilot_new_save; // only for a new save (owner, 2026-12-13)
     default:
         return true;
     }
@@ -648,6 +649,9 @@ void mp_to_join(MpFront& f) noexcept {
 void mp_to_lobby(MpFront& f) noexcept {
     f.page = MpPage::Lobby;
     f.lobby_button = kLobbyReady;
+    f.lobby_pilot = -1; // the keys back on the buttons, nobody lit
+    f.lobby_in_list = false;
+    f.lobby_confirm = -1;
 }
 
 void mp_joining(MpFront& f, std::string address, std::string host) {
@@ -692,11 +696,14 @@ void mp_found(MpFront& f, std::vector<LanGame> games) {
 }
 
 void mp_settle(MpFront& f, const LobbyView& lobby) noexcept {
-    // A pilot gone (left, kicked) is lit no more, nor asked about.
+    // A pilot gone (left, kicked) is lit no more, nor asked about, nor offered a save.
     if (!taken(lobby.taken, f.lobby_pilot) || !lobby.host) {
         f.lobby_pilot = -1;
         f.lobby_in_list = false;
         f.lobby_confirm = -1;
+        if (f.page == MpPage::GiveSave) {
+            f.page = MpPage::Lobby;
+        }
     }
     if (!taken(lobby.taken, f.players_seat)) {
         f.players_seat = next_taken(lobby.taken, -1, 1);
@@ -1082,6 +1089,9 @@ MpSample front_sample(const MpFront& f, const Lobby* lobby, int you) {
 }
 
 void players_onto(MpSample& m, const MpFront& f, const LobbyView& v) {
+    // The pilots in the game now (a seat still coming down after its pilot left isn't one): the
+    // rows drawn, and the rows the keys and the mouse go by.
+    std::erase_if(m.scores, [&v](const ScoreRow& r) { return !taken(v.taken, r.colour); });
     m.players_row = -1;
     for (std::size_t i = 0; i < m.scores.size(); ++i) {
         m.players_row = m.scores[i].colour == f.players_seat ? static_cast<int>(i) : m.players_row;
@@ -1285,6 +1295,12 @@ MpAction mp_point(MpFront& f, float x, float y, bool click, int clicks, const Lo
             }
             if (r == kHostOpen || r == kHostBack) {
                 return host_select(f);
+            }
+            if (r == kHostIpList && x < box.x + box.w * 0.5f) {
+                // A click on its name opens the list; on its value, the mode switches (owner,
+                // 2026-12-13).
+                ip_to_list(f);
+                return MpAction::IpList;
             }
             if (!was_lit || typed_row(r)) {
                 return MpAction::None; // the first click lights it

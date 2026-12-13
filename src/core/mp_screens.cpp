@@ -156,9 +156,11 @@ std::string host_hint(const LobbySettings& s, int row) {
     case 7:
         return "Players type it to join. None: anyone can.";
     case 8:
-        return s.whitelist ? "Only the listed IPs can join." : "Anyone but banned IPs can join.";
+        // (Enter, or a click on the row's name, opens the list; #338 PR 7.)
+        return s.whitelist ? "Only listed IPs join. Enter or click IP LIST: the list."
+                           : "All but the banned join. Enter or click IP LIST: the list.";
     case 9:
-        return "Players slower than this can't join.";
+        return "Players slower than this can't join (judged as they join).";
     case 10:
         return "The port players join on (UDP).";
     default:
@@ -309,7 +311,7 @@ MpSample mp_sample() {
         {"BADGER", 3, PlaneId::Bf109B, 2, 1, 900, 875, 112, false, false},
     };
     m.report = {"SORTIE: 2 FIGHTERS, 1 FLAK GUN", "BATTLE TORN +25%   WAVES +10%", "BANKED 1,450"};
-    // The lobby as it plays: no player lit until the host's powers (#338 PR 7), READY lit.
+    // The lobby as it plays: no pilot lit (the host lights one for KICK, BAN, SAVE), READY lit.
     m.lobby_row = -1;
     m.lobby_says = "You're Ready. Press again if you're not.";
     m.sos_report = {"SORTIE: 1 FIGHTER", "ESCORT'S KILLS +50", "SOS: HALF BANKED, 340"};
@@ -336,6 +338,11 @@ MpSample mp_sample_for(MpScreen s) {
                    {"WREN", "203.0.113.9", "", false},
                    {"HARRIER", "192.168.1.22", "", false}};
         m.pick_row = 1;
+    }
+    if (s == MpScreen::GiveSave) { // WREN2, a new save, lit for SAVE
+        m.players.push_back({"WREN2", 4, PlaneId::P12E, false, false, 80});
+        m.lobby_row = 4;
+        m.lobby_pilot_new = true;
     }
     return m;
 }

@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cmath>
@@ -514,4 +515,40 @@ TEST_CASE("A player gone before the game took their Hangar change: it's dropped 
     play(h, p, {}, [&] { return ++ticks > 60; });
     CHECK(h.link.take_save_changes().empty());
     CHECK(h.link.take_joined().empty());
+}
+
+TEST_CASE("The host sends a pilot away: their seat's key and IP known, the news says which") {
+    Net net;
+    HostGame h(3);
+    PlayerGame p;
+    REQUIRE(
+        p.link.join(Address{"127.0.0.1", h.link.port()}, player("WREN", 4), "0.1.1", "", 20000));
+    play(h, p, {}, [&] { return p.link.playing() && p.link.sync().newest() > 10; });
+    REQUIRE(p.link.playing());
+    (void)h.link.take_news();
+    // Who's in seat 1 (for a ban, or SAVE): nobody else, and never the host's own seat.
+    const PeerInfo* wren = h.link.peer(1);
+    REQUIRE(wren != nullptr);
+    CHECK(wren->name == "WREN");
+    CHECK(wren->ip == "127.0.0.1");
+    CHECK(h.link.peer(0) == nullptr);
+    CHECK(h.link.peer(2) == nullptr);
+    // Banned: they hear it was a ban, and the strip says so.
+    h.link.remove(1, true);
+    bool lost = false;
+    play(h, p, {}, [&] {
+        for (const JoinNews& n : p.news) {
+            lost = lost || n.kind == JoinNews::Kind::Lost;
+        }
+        return lost && h.link.peer(1) == nullptr;
+    });
+    CHECK(lost);
+    const auto said = std::find_if(p.news.begin(), p.news.end(), [](const JoinNews& n) {
+        return n.kind == JoinNews::Kind::Lost;
+    });
+    REQUIRE(said != p.news.end());
+    CHECK(said->text == "THE HOST BANNED YOU FROM THIS GAME");
+    CHECK(h.link.take_news() == std::vector<std::string>{"WREN WAS BANNED"});
+    CHECK(h.link.peer(1) == nullptr);
+    h.link.remove(1, false); // nobody there: nothing happens
 }

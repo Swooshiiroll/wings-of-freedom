@@ -342,17 +342,14 @@ void Host::Impl::on_proof(ENetPeer* peer, Joiner& j, enet_uint8 channel,
         refuse(peer, j, RefuseReason::Name);
         return;
     }
-    // The same key already in: that's this player's old connection, gone stale (their game
-    // crashed, say). It makes way for the new one.
-    for (const auto& other : joiners) {
-        if (other.get() != &j && other->stage == Joiner::Stage::In &&
-            other->info.key == j.hello.key) {
-            drop_now(*other, out);
-            break;
-        }
-    }
+    // (A seat is found at let_in: their old connection, if they have one, makes way only then.)
+    const bool rejoining =
+        std::any_of(joiners.begin(), joiners.end(), [&](const std::unique_ptr<Joiner>& other) {
+            return other.get() != &j && other->stage == Joiner::Stage::In &&
+                   other->info.key == j.hello.key;
+        });
     const int seat = free_seat();
-    if (seat < 0) {
+    if (seat < 0 && !rejoining) {
         refuse(peer, j, RefuseReason::Full);
         return;
     }
@@ -385,7 +382,7 @@ void Host::Impl::on_ping(ENetPeer* peer, Joiner& j, enet_uint8 channel,
         send_ping(peer, j);
         return;
     }
-    if (judged_ping(j.pings) > options.ping_limit_ms) {
+    if (ping_over(j.pings, options.ping_limit_ms)) {
         refuse(peer, j, RefuseReason::Ping);
         return;
     }
@@ -393,6 +390,16 @@ void Host::Impl::on_ping(ENetPeer* peer, Joiner& j, enet_uint8 channel,
 }
 
 void Host::Impl::let_in(ENetPeer* peer, Joiner& j, std::vector<HostEvent>& out) {
+    // The same key already in: that's this player's old connection, gone stale (their game
+    // crashed, say). It makes way for the new one, now that the new one is let in (two joining
+    // with one key at once: the last in has it).
+    for (const auto& other : joiners) {
+        if (other.get() != &j && other->stage == Joiner::Stage::In &&
+            other->info.key == j.info.key) {
+            drop_now(*other, out);
+            break;
+        }
+    }
     // (While their ping was measured, the last seat may have gone, or their name.)
     const int seat = free_seat();
     if (seat < 0) {
@@ -582,6 +589,12 @@ std::vector<HostEvent> Host::service() {
             }
         }
         for (Joiner* j : late) {
+            if (j->stage == Joiner::Stage::Ping) {
+                // Their key checked out but their pings never came back in time: too slow for
+                // the host's limit, and told so (sealed), rather than dropped unsaid.
+                m.refuse(j->peer, *j, RefuseReason::Ping);
+                continue;
+            }
             j->peer->data = nullptr;
             enet_peer_disconnect_now(j->peer, 0);
             m.forget(j);
