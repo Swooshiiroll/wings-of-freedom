@@ -67,14 +67,23 @@ bool change_setting(LobbySettings& s, int row, int dir) {
     case kHostPort:
         s.port = std::clamp(s.port + dir, 1, 65535);
         break;
+    case kHostIpList: // blacklist or whitelist (owner, 2026-12-13); Enter opens the list
+        s.whitelist = !s.whitelist;
+        break;
+    case kHostPingLimit:
+        s.ping_limit_ms = ping_step(s.ping_limit_ms, dir);
+        break;
     default:
         break; // the mode (Co-op Escalation only, for now), and the rows that are typed
     }
     return s.max_players != was.max_players || s.enemy != was.enemy ||
            s.friendly_fire != was.friendly_fire || s.teamkill_penalty != was.teamkill_penalty ||
            s.enemy_height_rule != was.enemy_height_rule ||
-           s.enemy_collisions != was.enemy_collisions || s.port != was.port;
+           s.enemy_collisions != was.enemy_collisions || s.port != was.port ||
+           s.whitelist != was.whitelist || s.ping_limit_ms != was.ping_limit_ms;
 }
+
+void ip_to_list(MpFront& f) noexcept;
 
 MpAction host_select(MpFront& f) {
     if (f.host_row == kHostOpen) {
@@ -83,6 +92,10 @@ MpAction host_select(MpFront& f) {
     if (f.host_row == kHostBack) {
         mp_to_menu(f);
         return MpAction::None;
+    }
+    if (f.host_row == kHostIpList) {
+        ip_to_list(f);
+        return MpAction::IpList; // the game fills `known` (the pilots who have played here)
     }
     return !typed_row(f.host_row) && change_setting(f.settings, f.host_row, 1) ? MpAction::HostSaved
                                                                                : MpAction::None;
@@ -199,6 +212,39 @@ void join_move(MpFront& f, MenuInput in) {
 
 // --- The lobby ---
 
+bool taken(std::uint32_t mask, int seat) noexcept {
+    return seat >= 0 && seat < 32 && (mask & (1u << static_cast<unsigned>(seat))) != 0;
+}
+
+// The next seat taken from `seat` by `dir` (no wrapping); `seat` itself if there's none that way.
+int next_taken(std::uint32_t mask, int seat, int dir) noexcept {
+    for (int s = seat + dir; s >= 0 && s < 32; s += dir) {
+        if (taken(mask, s)) {
+            return s;
+        }
+    }
+    return seat;
+}
+
+int last_taken(std::uint32_t mask) noexcept {
+    for (int s = 31; s >= 0; --s) {
+        if (taken(mask, s)) {
+            return s;
+        }
+    }
+    return -1;
+}
+
+// KICK and BAN ask for a second press (owner, 2026-12-13): the first lights the question.
+MpAction confirmed(int& confirm, int button, MpAction action) noexcept {
+    if (confirm != button) {
+        confirm = button;
+        return MpAction::None;
+    }
+    confirm = -1;
+    return action;
+}
+
 MpAction lobby_select(MpFront& f, const LobbyView& v) {
     if (!lobby_button_open(f.lobby_button, v)) {
         return MpAction::None;
@@ -212,9 +258,254 @@ MpAction lobby_select(MpFront& f, const LobbyView& v) {
         return MpAction::Start;
     case kLobbyLeave:
         return MpAction::Leave;
+    case kLobbyKick:
+        return confirmed(f.lobby_confirm, kLobbyKick, MpAction::Kick);
+    case kLobbyBan:
+        return confirmed(f.lobby_confirm, kLobbyBan, MpAction::Ban);
+    case kLobbySave:
+        f.pick_row = 0;
+        f.pick_top = 0;
+        return MpAction::SaveList; // the game fills the list and shows it
     default:
-        return MpAction::None; // Kick and Ban: the host's powers (PR 7)
+        return MpAction::None;
     }
+}
+
+// Keys on the lobby's pilot list (the host's): Up and Down through the pilots, and Down past the
+// last (or Enter, or Esc) back to the buttons, the pilot still lit.
+MpAction lobby_list_input(MpFront& f, MenuInput in, const LobbyView& v) {
+    if (in == MenuInput::Up || in == MenuInput::Down) {
+        const int to = next_taken(v.taken, f.lobby_pilot, in == MenuInput::Up ? -1 : 1);
+        if (in == MenuInput::Down && to == f.lobby_pilot) {
+            f.lobby_in_list = false; // past the last
+        }
+        f.lobby_pilot = to;
+    } else if (in == MenuInput::Select || in == MenuInput::Back || in == MenuInput::Left ||
+               in == MenuInput::Right) {
+        f.lobby_in_list = false;
+        const LobbyView lit = [&] {
+            LobbyView w = v;
+            w.pilot = f.lobby_pilot;
+            return w;
+        }();
+        if (in == MenuInput::Select && lobby_button_open(kLobbyKick, lit)) {
+            f.lobby_button = kLobbyKick;
+        }
+    }
+    return MpAction::None;
+}
+
+// --- The host's lists: SAVE's, ADD PILOT's, the IP list ---
+
+std::vector<IpEntry>& shown_list(MpFront& f) noexcept {
+    return f.settings.whitelist ? f.lists.allowed : f.lists.bans;
+}
+
+const std::vector<IpEntry>& shown_list(const MpFront& f) noexcept {
+    return f.settings.whitelist ? f.lists.allowed : f.lists.bans;
+}
+
+// A pick list's row lit `dir` on, past the greyed; the last (picks.size()) is CANCEL.
+void pick_move(MpFront& f, int dir) noexcept {
+    const auto n = static_cast<int>(f.picks.size());
+    for (int r = f.pick_row + dir; r >= 0 && r <= n; r += dir) {
+        if (r == n || !f.picks[static_cast<std::size_t>(r)].off) {
+            f.pick_row = r;
+            break;
+        }
+    }
+    if (f.pick_row < n) { // the rows shown follow the one lit
+        f.pick_top = std::clamp(f.pick_top, f.pick_row - kPicksShown + 1, f.pick_row);
+    }
+}
+
+void ip_settle(MpFront& f) noexcept {
+    const auto n = static_cast<int>(shown_list(f).size());
+    f.ip_row = std::clamp(f.ip_row, 0, std::max(0, n - 1));
+    f.ip_top = std::clamp(f.ip_top, std::max(0, f.ip_row - kIpRowsShown + 1), f.ip_row);
+    if (n == 0 && f.ip_button < 0) {
+        f.ip_button = kIpAdd; // nothing to light on an empty list
+    }
+    if (f.ip_button == kIpRemove && n == 0) {
+        f.ip_button = kIpAdd;
+    }
+}
+
+void ip_to_list(MpFront& f) noexcept {
+    f.page = MpPage::IpList;
+    f.ip_row = 0;
+    f.ip_top = 0;
+    f.ip_button = -1;
+    ip_settle(f);
+}
+
+// ADD PILOT: the pilots who have played here, those already on the list greyed.
+void ip_pilots(MpFront& f) {
+    f.page = MpPage::IpPilots;
+    f.pick_title = f.settings.whitelist ? "LET A PILOT IN" : "BAN A PILOT";
+    f.picks.clear();
+    for (const IpEntry& k : f.known) {
+        const bool listed =
+            std::any_of(shown_list(f).begin(), shown_list(f).end(), [&](const IpEntry& e) {
+                return e.ip == k.ip && (f.settings.whitelist || e.key == k.key);
+            });
+        f.picks.push_back({k.pilot, k.ip, listed ? "LISTED" : "", listed});
+    }
+    f.pick_row = -1;
+    f.pick_top = 0;
+    pick_move(f, 1);
+}
+
+MpAction ip_select(MpFront& f) {
+    std::vector<IpEntry>& list = shown_list(f);
+    switch (f.ip_button) {
+    case -1: // on a row: to its REMOVE
+        f.ip_button = list.empty() ? kIpAdd : kIpRemove;
+        return MpAction::None;
+    case kIpRemove:
+        if (static_cast<std::size_t>(f.ip_row) < list.size()) {
+            list.erase(list.begin() + f.ip_row); // a ban lifted, or an IP let in no more
+            ip_settle(f);
+            return MpAction::HostSaved;
+        }
+        return MpAction::None;
+    case kIpAdd:
+        f.page = MpPage::IpAdd;
+        f.ip_typed.text.clear();
+        f.ip_add_button = 0;
+        return MpAction::None;
+    case kIpPilot:
+        ip_pilots(f);
+        return MpAction::None;
+    default: // BACK
+        f.page = MpPage::Host;
+        f.host_row = kHostIpList;
+        return MpAction::None;
+    }
+}
+
+MpAction ip_list_input(MpFront& f, MenuInput in) {
+    const auto n = static_cast<int>(shown_list(f).size());
+    if (in == MenuInput::Back) {
+        f.page = MpPage::Host;
+        f.host_row = kHostIpList;
+        return MpAction::None;
+    }
+    if (in == MenuInput::Select) {
+        return ip_select(f);
+    }
+    if (f.ip_button < 0) { // the keys on the list
+        if (in == MenuInput::Up) {
+            f.ip_row = std::max(0, f.ip_row - 1);
+        } else if (in == MenuInput::Down) {
+            if (f.ip_row + 1 < n) {
+                ++f.ip_row;
+            } else {
+                f.ip_button = n > 0 ? kIpRemove : kIpAdd;
+            }
+        }
+        ip_settle(f);
+        return MpAction::None;
+    }
+    if (in == MenuInput::Up && n > 0) {
+        f.ip_button = -1;
+    } else if (in == MenuInput::Left || in == MenuInput::Right) {
+        f.ip_button = step_rows(f.ip_button, in == MenuInput::Left ? -1 : 1, kIpButtons,
+                                [n](int b) { return b != kIpRemove || n > 0; });
+    }
+    return MpAction::None;
+}
+
+MpAction ip_add_ok(MpFront& f) {
+    if (!ip_ok(f.ip_typed.text)) {
+        return MpAction::None; // OK is greyed until it's an IP
+    }
+    (void)add_entry(shown_list(f), IpEntry{f.ip_typed.text, "", std::nullopt});
+    f.page = MpPage::IpList;
+    ip_settle(f);
+    return MpAction::HostSaved;
+}
+
+MpAction pick_select(MpFront& f) {
+    const auto n = static_cast<int>(f.picks.size());
+    const bool cancel = f.pick_row >= n || f.pick_row < 0;
+    if (f.page == MpPage::GiveSave) {
+        f.page = MpPage::Lobby;
+        return cancel || f.picks[static_cast<std::size_t>(f.pick_row)].off ? MpAction::None
+                                                                           : MpAction::GiveSave;
+    }
+    // ADD PILOT: on the list by their IP (and, for a ban, their key too).
+    f.page = MpPage::IpList;
+    const auto i = static_cast<std::size_t>(f.pick_row);
+    if (cancel || f.picks[i].off || i >= f.known.size()) {
+        return MpAction::None;
+    }
+    IpEntry e = f.known[i];
+    if (f.settings.whitelist) {
+        e.key.reset();
+    }
+    (void)add_entry(shown_list(f), std::move(e));
+    ip_settle(f);
+    return MpAction::HostSaved;
+}
+
+MpAction pick_input(MpFront& f, MenuInput in) {
+    if (in == MenuInput::Up || in == MenuInput::Down) {
+        pick_move(f, in == MenuInput::Up ? -1 : 1);
+    } else if (in == MenuInput::Select) {
+        return pick_select(f);
+    } else if (in == MenuInput::Back) {
+        f.page = f.page == MpPage::GiveSave ? MpPage::Lobby : MpPage::IpList;
+    }
+    return MpAction::None;
+}
+
+// --- PLAYERS, over the battle ---
+
+bool players_open(const MpFront& f, int b, const LobbyView& v) noexcept {
+    return b == kPlayersBack || (f.players_seat > 0 && taken(v.taken, f.players_seat));
+}
+
+MpAction players_input(MpFront& f, MenuInput in, const LobbyView& v) {
+    if (in == MenuInput::Back) {
+        f.players_confirm = -1;
+        return MpAction::PlayersBack;
+    }
+    if (f.players_button < 0) { // on the list
+        if (in == MenuInput::Up || in == MenuInput::Down) {
+            const int to = next_taken(v.taken, f.players_seat, in == MenuInput::Up ? -1 : 1);
+            if (in == MenuInput::Down && to == f.players_seat) {
+                f.players_button = players_open(f, kPlayersKick, v) ? kPlayersKick : kPlayersBack;
+            }
+            f.players_seat = to;
+        } else if (in == MenuInput::Select || in == MenuInput::Right) {
+            f.players_button = players_open(f, kPlayersKick, v) ? kPlayersKick : kPlayersBack;
+        }
+        f.players_confirm = -1;
+        return MpAction::None;
+    }
+    if (in == MenuInput::Up) {
+        f.players_button = -1;
+        f.players_confirm = -1;
+    } else if (in == MenuInput::Left || in == MenuInput::Right) {
+        f.players_button = step_rows(f.players_button, in == MenuInput::Left ? -1 : 1,
+                                     kPlayersButtons, [&](int b) { return players_open(f, b, v); });
+        f.players_confirm = -1;
+    } else if (in == MenuInput::Select) {
+        switch (f.players_button) {
+        case kPlayersKick:
+            return players_open(f, kPlayersKick, v)
+                       ? confirmed(f.players_confirm, kPlayersKick, MpAction::Kick)
+                       : MpAction::None;
+        case kPlayersBan:
+            return players_open(f, kPlayersBan, v)
+                       ? confirmed(f.players_confirm, kPlayersBan, MpAction::Ban)
+                       : MpAction::None;
+        default:
+            return MpAction::PlayersBack;
+        }
+    }
+    return MpAction::None;
 }
 
 // --- The name ---
@@ -264,8 +555,31 @@ MpAction menu_select(MpFront& f) {
 
 } // namespace
 
+LobbyView lobby_view_of(const MpFront& f, const Lobby* lobby, int you, bool host) {
+    LobbyView v;
+    v.host = host;
+    if (lobby == nullptr) {
+        return v;
+    }
+    for (std::size_t s = 0; s < lobby->seats.size() && s < 32; ++s) {
+        if (lobby->seats[s].taken) {
+            v.taken |= 1u << s;
+        }
+    }
+    const auto me = static_cast<std::size_t>(you);
+    v.ready = you >= 0 && me < lobby->seats.size() && lobby->seats[me].ready;
+    v.all_ready = lobby_all_ready(*lobby);
+    // The pilot lit: the lobby's, or PLAYERS' over the battle.
+    const int lit = f.page == MpPage::Players ? f.players_seat : f.lobby_pilot;
+    if (host && taken(v.taken, lit)) {
+        v.pilot = lit;
+        v.pilot_name = lobby->seats[static_cast<std::size_t>(lit)].name;
+    }
+    return v;
+}
+
 bool lobby_button_shown(int b, const LobbyView& v) noexcept {
-    if (b == kLobbyStart || b == kLobbyKick || b == kLobbyBan) {
+    if (b == kLobbyStart || b == kLobbyKick || b == kLobbyBan || b == kLobbySave) {
         return v.host;
     }
     return b >= 0 && b < kLobbyButtons;
@@ -282,7 +596,8 @@ bool lobby_button_open(int b, const LobbyView& v) noexcept {
         return v.all_ready;
     case kLobbyKick:
     case kLobbyBan:
-        return kMpHostPowers;
+    case kLobbySave:
+        return v.pilot > 0; // a pilot lit, and not you (owner, 2026-12-13)
     default:
         return true;
     }
@@ -290,9 +605,6 @@ bool lobby_button_open(int b, const LobbyView& v) noexcept {
 
 bool host_row_open(const MpFront& f, int row) noexcept {
     switch (row) {
-    case kHostIpList:
-    case kHostPingLimit:
-        return kMpHostPowers;
     case kHostOpen:
         return f.settings.port >= 1 && f.settings.port <= 65535;
     default:
@@ -380,12 +692,42 @@ void mp_found(MpFront& f, std::vector<LanGame> games) {
 }
 
 void mp_settle(MpFront& f, const LobbyView& lobby) noexcept {
+    // A pilot gone (left, kicked) is lit no more, nor asked about.
+    if (!taken(lobby.taken, f.lobby_pilot) || !lobby.host) {
+        f.lobby_pilot = -1;
+        f.lobby_in_list = false;
+        f.lobby_confirm = -1;
+    }
+    if (!taken(lobby.taken, f.players_seat)) {
+        f.players_seat = next_taken(lobby.taken, -1, 1);
+        f.players_confirm = -1;
+        if (f.players_button >= 0 && f.players_button != kPlayersBack) {
+            f.players_button = kPlayersBack;
+        }
+    }
     if (!lobby_button_open(f.lobby_button, lobby)) {
         f.lobby_button = kLobbyReady;
+        f.lobby_confirm = -1;
     }
 }
 
 std::string lobby_hint(const MpFront& f, const LobbyView& lobby) {
+    const std::string who = fit_text(lobby.pilot_name, 16);
+    if (f.lobby_in_list) {
+        return lobby.pilot > 0 ? who + ": KICK, BAN or SAVE below." : "You: pick another pilot.";
+    }
+    switch (f.lobby_button) {
+    case kLobbyKick:
+        return f.lobby_confirm == kLobbyKick ? "KICK " + who + "? PRESS AGAIN"
+                                             : "Send " + who + " away; they can join again.";
+    case kLobbyBan:
+        return f.lobby_confirm == kLobbyBan ? "BAN " + who + "? PRESS AGAIN"
+                                            : "Send " + who + " away, and keep them out.";
+    case kLobbySave:
+        return "Give " + who + " a save kept here (a lost key's).";
+    default:
+        break;
+    }
     switch (f.lobby_button) {
     case kLobbyReady:
         return lobby.ready ? "You're Ready. Press again if you're not."
@@ -472,11 +814,24 @@ MpAction mp_input(MpFront& f, MenuInput in, const LobbyView& lobby) {
         }
         return MpAction::None;
     case MpPage::Lobby:
+        if (f.lobby_in_list) {
+            f.lobby_confirm = -1;
+            return lobby_list_input(f, in, lobby);
+        }
         if (in == MenuInput::Select) {
             return lobby_select(f, lobby);
         }
+        f.lobby_confirm = -1; // anything but the second press asks again
         if (in == MenuInput::Back) {
             return MpAction::Leave;
+        }
+        if (in == MenuInput::Up && lobby.host && last_taken(lobby.taken) >= 0) {
+            // Up from the buttons: the pilot list, on the pilot lit (or the last one).
+            f.lobby_in_list = true;
+            if (!taken(lobby.taken, f.lobby_pilot)) {
+                f.lobby_pilot = last_taken(lobby.taken);
+            }
+            return MpAction::None;
         }
         if (in == MenuInput::Left || in == MenuInput::Right || in == MenuInput::Up ||
             in == MenuInput::Down) {
@@ -485,6 +840,22 @@ MpAction mp_input(MpFront& f, MenuInput in, const LobbyView& lobby) {
                                        [&lobby](int b) { return lobby_button_open(b, lobby); });
         }
         return MpAction::None;
+    case MpPage::GiveSave:
+    case MpPage::IpPilots:
+        return pick_input(f, in);
+    case MpPage::IpList:
+        return ip_list_input(f, in);
+    case MpPage::IpAdd:
+        if (in == MenuInput::Left || in == MenuInput::Right) {
+            f.ip_add_button = in == MenuInput::Left ? 0 : 1;
+        } else if (in == MenuInput::Select && f.ip_add_button == 0) {
+            return ip_add_ok(f);
+        } else if (in == MenuInput::Select || in == MenuInput::Back) {
+            f.page = MpPage::IpList;
+        }
+        return MpAction::None;
+    case MpPage::Players:
+        return players_input(f, in, lobby);
     }
     return MpAction::None;
 }
@@ -544,6 +915,9 @@ MpAction mp_type(MpFront& f, std::string_view text) {
             }
         }
         break;
+    case MpPage::IpAdd:
+        field_type(f.ip_typed, text);
+        break;
     default:
         break;
     }
@@ -575,6 +949,9 @@ MpAction mp_backspace(MpFront& f) {
             return MpAction::HostSaved;
         }
         break;
+    case MpPage::IpAdd:
+        field_backspace(f.ip_typed);
+        break;
     default:
         break;
     }
@@ -585,6 +962,7 @@ bool mp_typing(const MpFront& f) noexcept {
     switch (f.page) {
     case MpPage::Name:
     case MpPage::Password:
+    case MpPage::IpAdd:
         return true;
     case MpPage::Join:
         return f.join_focus == JoinFocus::Address;
@@ -601,6 +979,8 @@ const TextField* mp_field(const MpFront& f) noexcept {
         return &f.name;
     case MpPage::Password:
         return &f.password;
+    case MpPage::IpAdd:
+        return &f.ip_typed;
     case MpPage::Join:
         return f.join_focus == JoinFocus::Address ? &f.address : nullptr;
     default:
@@ -626,6 +1006,16 @@ MpScreen screen_of(MpPage p) noexcept {
         return MpScreen::Refused;
     case MpPage::Lobby:
         return MpScreen::Lobby;
+    case MpPage::GiveSave:
+        return MpScreen::GiveSave;
+    case MpPage::IpList:
+        return MpScreen::IpList;
+    case MpPage::IpAdd:
+        return MpScreen::IpAdd;
+    case MpPage::IpPilots:
+        return MpScreen::IpPilots;
+    case MpPage::Players:
+        return MpScreen::Players;
     }
     return MpScreen::Menu;
 }
@@ -658,23 +1048,58 @@ MpSample front_sample(const MpFront& f, const Lobby* lobby, int you) {
     m.report.clear();
     m.sos_report.clear();
     m.lobby_row = -1;
+    m.lobby_in_list = f.lobby_in_list;
     m.lobby_button = f.lobby_button;
     m.you = 0;
     m.you_ready = false;
     m.lobby_says.clear();
-    if (lobby != nullptr && f.page == MpPage::Lobby) {
+    if (lobby != nullptr && (f.page == MpPage::Lobby || f.page == MpPage::GiveSave)) {
         m.settings = lobby->settings;
         m.players = lobby_players(*lobby);
         m.countdown_s = lobby->countdown_s;
         for (std::size_t i = 0; i < m.players.size(); ++i) {
             m.you = m.players[i].colour == you ? static_cast<int>(i) : m.you;
+            m.lobby_row = m.players[i].colour == f.lobby_pilot ? static_cast<int>(i) : m.lobby_row;
         }
-        const bool ready = you >= 0 && static_cast<std::size_t>(you) < lobby->seats.size() &&
-                           lobby->seats[static_cast<std::size_t>(you)].ready;
-        m.you_ready = ready;
-        m.lobby_says = lobby_hint(f, LobbyView{you == 0, ready, lobby_all_ready(*lobby)});
+        const LobbyView v = lobby_view_of(f, lobby, you, you == 0);
+        m.you_ready = v.ready;
+        m.lobby_says = lobby_hint(f, v);
     }
+    // The host's lists (#338 PR 7).
+    for (const IpEntry& e : shown_list(f)) {
+        m.ip_rows.push_back({e.pilot, e.ip, f.settings.whitelist ? "ALLOWED" : "BANNED", false});
+    }
+    m.ip_row = f.ip_row;
+    m.ip_top = f.ip_top;
+    m.ip_button = f.ip_button;
+    m.ip_typed = f.ip_typed;
+    m.ip_add_button = f.ip_add_button;
+    m.pick_title = f.pick_title;
+    m.picks = f.picks;
+    m.pick_row = f.pick_row;
+    m.pick_top = f.pick_top;
     return m;
+}
+
+void players_onto(MpSample& m, const MpFront& f, const LobbyView& v) {
+    m.players_row = -1;
+    for (std::size_t i = 0; i < m.scores.size(); ++i) {
+        m.players_row = m.scores[i].colour == f.players_seat ? static_cast<int>(i) : m.players_row;
+    }
+    m.players_button = f.players_button;
+    const std::string who = fit_text(v.pilot_name, 16);
+    if (f.players_confirm == kPlayersKick || f.players_confirm == kPlayersBan) {
+        m.players_says =
+            (f.players_confirm == kPlayersKick ? "KICK " : "BAN ") + who + "? PRESS AGAIN";
+    } else if (v.pilot <= 0) {
+        m.players_says = "UP/DOWN: A PILOT (NOT YOU)";
+    } else if (f.players_button == kPlayersBan) {
+        m.players_says = "Send " + who + " away, and keep them out.";
+    } else if (f.players_button == kPlayersKick) {
+        m.players_says = "Send " + who + " away; they can join again.";
+    } else {
+        m.players_says = who + ": KICK OR BAN BELOW";
+    }
 }
 
 // --- Where things are ---
@@ -736,7 +1161,7 @@ MpBox mp_password_field(int view_w, int view_h) noexcept {
 }
 
 MpBox mp_dialog_button(int view_w, int view_h, MpPage page, int b) noexcept {
-    if (page == MpPage::Password) {
+    if (page == MpPage::Password || page == MpPage::IpAdd) { // (ADD IP is laid out alike)
         const MpBox d = mp_dialog(view_w, view_h, 260.0f, 90.0f);
         return {d.x + d.w * 0.5f + (b == 0 ? -70.0f : 6.0f), d.y + 58.0f, 64.0f, 16.0f};
     }
@@ -749,12 +1174,68 @@ MpBox mp_dialog_button(int view_w, int view_h, MpPage page, int b) noexcept {
 }
 
 MpBox mp_lobby_button(int b) noexcept {
+    // READY, HANGAR, START, KICK, BAN, SAVE, LEAVE (SAVE joined them in #338 PR 7).
     constexpr MpBox kButtons[kLobbyButtons] = {
-        {12.0f, 206.0f, 64.0f, 16.0f},  {84.0f, 206.0f, 72.0f, 16.0f},
-        {164.0f, 206.0f, 64.0f, 16.0f}, {236.0f, 206.0f, 56.0f, 16.0f},
-        {300.0f, 206.0f, 48.0f, 16.0f}, {356.0f, 206.0f, 64.0f, 16.0f},
+        {12.0f, 206.0f, 60.0f, 16.0f},  {79.0f, 206.0f, 68.0f, 16.0f},
+        {154.0f, 206.0f, 60.0f, 16.0f}, {221.0f, 206.0f, 52.0f, 16.0f},
+        {280.0f, 206.0f, 44.0f, 16.0f}, {331.0f, 206.0f, 52.0f, 16.0f},
+        {390.0f, 206.0f, 60.0f, 16.0f},
     };
     return kButtons[std::clamp(b, 0, kLobbyButtons - 1)];
+}
+
+MpBox mp_lobby_pilot(int i) noexcept {
+    return {12.0f, 63.0f + static_cast<float>(i) * 13.0f, 278.0f, 12.0f};
+}
+
+MpBox mp_ip_row(int view_w, int i) noexcept {
+    return {24.0f, 64.0f + static_cast<float>(i) * 13.0f, static_cast<float>(view_w) - 48.0f,
+            12.0f};
+}
+
+MpBox mp_ip_button(int b) noexcept {
+    constexpr MpBox kButtons[kIpButtons] = {{24.0f, 184.0f, 72.0f, 16.0f},
+                                            {104.0f, 184.0f, 72.0f, 16.0f},
+                                            {184.0f, 184.0f, 88.0f, 16.0f},
+                                            {280.0f, 184.0f, 64.0f, 16.0f}};
+    return kButtons[std::clamp(b, 0, kIpButtons - 1)];
+}
+
+namespace {
+MpBox pick_dialog(int view_w, int view_h) noexcept {
+    return mp_dialog(view_w, view_h, 300.0f,
+                     24.0f + static_cast<float>(kPicksShown) * 13.0f + 30.0f);
+}
+} // namespace
+
+MpBox mp_pick_row(int view_w, int view_h, int i) noexcept {
+    const MpBox d = pick_dialog(view_w, view_h);
+    if (i >= kPicksShown) { // CANCEL
+        return {d.x + d.w * 0.5f - 40.0f, d.y + d.h - 22.0f, 80.0f, 16.0f};
+    }
+    return {d.x + 8.0f, d.y + 22.0f + static_cast<float>(i) * 13.0f, d.w - 16.0f, 12.0f};
+}
+
+MpBox mp_ip_add_field(int view_w, int view_h) noexcept {
+    return mp_password_field(view_w, view_h); // laid out as the password's
+}
+
+MpBox mp_players_panel(int view_w, int rows) noexcept {
+    constexpr float kW = 300.0f;
+    return {std::floor((static_cast<float>(view_w) - kW) * 0.5f), 40.0f, kW,
+            78.0f + static_cast<float>(rows) * 13.0f};
+}
+
+MpBox mp_players_row(int view_w, int rows, int i) noexcept {
+    const MpBox p = mp_players_panel(view_w, rows);
+    return {p.x + 8.0f, p.y + 32.0f + static_cast<float>(i) * 13.0f, p.w - 16.0f, 12.0f};
+}
+
+MpBox mp_players_button(int view_w, int rows, int b) noexcept {
+    const MpBox p = mp_players_panel(view_w, rows);
+    const float x = p.x + (p.w - (3.0f * 64.0f + 2.0f * 8.0f)) * 0.5f;
+    return {x + static_cast<float>(b) * 72.0f,
+            p.y + 36.0f + static_cast<float>(rows) * 13.0f + 4.0f, 64.0f, 16.0f};
 }
 
 MpBox mp_summary_panel(int view_w, int rows) noexcept {
@@ -868,16 +1349,115 @@ MpAction mp_point(MpFront& f, float x, float y, bool click, int clicks, const Lo
             return mp_input(f, MenuInput::Select, lobby);
         }
         return MpAction::None;
-    case MpPage::Lobby:
+    case MpPage::Lobby: {
+        // The host's click on a pilot lights them for KICK, BAN and SAVE (#338 PR 7).
+        int row = 0;
+        for (int s = 0; s < 32 && lobby.host; ++s) {
+            if (!taken(lobby.taken, s)) {
+                continue;
+            }
+            if (click && mp_lobby_pilot(row).contains(x, y)) {
+                f.lobby_pilot = s;
+                f.lobby_in_list = false;
+                f.lobby_confirm = -1;
+                return MpAction::None;
+            }
+            ++row;
+        }
         for (int b = 0; b < kLobbyButtons; ++b) {
             if (mp_lobby_button(b).contains(x, y) && lobby_button_open(b, lobby)) {
+                if (f.lobby_button != b) {
+                    f.lobby_confirm = -1;
+                }
                 f.lobby_button = b;
+                f.lobby_in_list = false;
                 if (click) {
                     return lobby_select(f, lobby);
                 }
             }
         }
         return MpAction::None;
+    }
+    case MpPage::GiveSave:
+    case MpPage::IpPilots: {
+        // A click lights a row, a double click takes it (as the LAN list); CANCEL at once.
+        if (mp_pick_row(view_w, view_h, kPicksShown).contains(x, y)) {
+            f.pick_row = static_cast<int>(f.picks.size());
+            return click ? pick_select(f) : MpAction::None;
+        }
+        for (int i = 0; i < kPicksShown; ++i) {
+            const auto r = static_cast<std::size_t>(f.pick_top + i);
+            if (click && r < f.picks.size() && !f.picks[r].off &&
+                mp_pick_row(view_w, view_h, i).contains(x, y)) {
+                f.pick_row = static_cast<int>(r);
+                return clicks >= 2 ? pick_select(f) : MpAction::None;
+            }
+        }
+        return MpAction::None;
+    }
+    case MpPage::IpList: {
+        const auto n = static_cast<int>(shown_list(f).size());
+        for (int i = 0; i < kIpRowsShown; ++i) {
+            if (click && f.ip_top + i < n && mp_ip_row(view_w, i).contains(x, y)) {
+                f.ip_row = f.ip_top + i;
+                f.ip_button = -1;
+                return MpAction::None;
+            }
+        }
+        for (int b = 0; b < kIpButtons; ++b) {
+            if (!mp_ip_button(b).contains(x, y) || (b == kIpRemove && n == 0)) {
+                continue; // a greyed REMOVE doesn't light
+            }
+            f.ip_button = b;
+            if (click) {
+                return ip_select(f);
+            }
+        }
+        return MpAction::None;
+    }
+    case MpPage::IpAdd:
+        for (int b = 0; b < 2; ++b) {
+            if (mp_dialog_button(view_w, view_h, f.page, b).contains(x, y) &&
+                (b == 1 || ip_ok(f.ip_typed.text))) {
+                f.ip_add_button = b;
+                if (click) {
+                    return mp_input(f, MenuInput::Select, lobby);
+                }
+            }
+        }
+        return MpAction::None;
+    case MpPage::Players: {
+        int rows = 0;
+        for (int s = 0; s < 32; ++s) {
+            rows += taken(lobby.taken, s) ? 1 : 0;
+        }
+        int row = 0;
+        for (int s = 0; s < 32; ++s) {
+            if (!taken(lobby.taken, s)) {
+                continue;
+            }
+            if (click && mp_players_row(view_w, rows, row).contains(x, y)) {
+                f.players_seat = s;
+                f.players_button = -1;
+                f.players_confirm = -1;
+                return MpAction::None;
+            }
+            ++row;
+        }
+        for (int b = 0; b < kPlayersButtons; ++b) {
+            if (!mp_players_button(view_w, rows, b).contains(x, y) || !players_open(f, b, lobby)) {
+                continue;
+            }
+            if (f.players_button != b) {
+                f.players_confirm = -1;
+            }
+            f.players_button = b;
+            if (click) {
+                return players_input(f, MenuInput::Select, lobby);
+            }
+        }
+        return MpAction::None;
+    }
     }
     return MpAction::None;
 }

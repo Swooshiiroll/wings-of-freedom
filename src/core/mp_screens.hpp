@@ -162,6 +162,15 @@ struct ScoreRow {
     bool host = false;
 };
 
+// A row of the host's lists (#338 PR 7): the IP list's entries, SAVE's saves, ADD PILOT's pilots.
+struct ListRow {
+    std::string pilot; // "" for an IP typed in
+    std::string ip;
+    std::string note; // BANNED, ALLOWED, or when a save was last played
+    bool off = false; // greyed, never lit: a save whose pilot is in the game
+    friend bool operator==(const ListRow&, const ListRow&) = default;
+};
+
 // The screens the mock-ups show.
 enum class MpScreen : std::uint8_t {
     Name,       // your pilot name, the first time
@@ -177,8 +186,14 @@ enum class MpScreen : std::uint8_t {
     BaseSos,    // an SOS landing: service only
     Summary,    // the game's end, over the battle
     Joining,    // waiting for the host's answer
+    // The host's powers (#338 PR 7):
+    GiveSave, // the lobby's SAVE: a save kept here for the pilot lit
+    IpList,   // Host setup's IP list: its bans, or the IPs its whitelist lets in
+    IpAdd,    // the IP list's ADD IP: one typed in
+    IpPilots, // the IP list's ADD PILOT: a pilot who has played here
+    Players,  // the pause menu's PLAYERS, over the battle: kick or ban
 };
-inline constexpr int kMpScreens = 13;
+inline constexpr int kMpScreens = 18;
 // The --menu name of each, and back.
 [[nodiscard]] const char* mp_screen_name(MpScreen s) noexcept;
 [[nodiscard]] bool parse_mp_screen(std::string_view text, MpScreen& out) noexcept;
@@ -211,12 +226,13 @@ struct MpSample {
     std::string notice_why = "THE HOST RUNS v0.1.2; YOU HAVE v0.1.1";
     std::string notice_advice = "Switch versions in the launcher.";
     std::vector<LobbyPlayer> players;
-    int lobby_row = -1;        // a player lit (for the host's powers, #338 PR 7); -1 for none
-    int you = 0;               // your place in `players`
-    int lobby_button = 0;      // MpLobbyButton: the button lit
-    bool you_ready = true;     // the READY button undoes it
-    std::string lobby_says;    // under the buttons: what the lit one does
-    float countdown_s = -1.0f; // the countdown, once all are ready; negative: not running
+    int lobby_row = -1;         // a player lit (for the host's powers, #338 PR 7); -1 for none
+    bool lobby_in_list = false; // the keys are on the pilot list (the lit one shows its cursor)
+    int you = 0;                // your place in `players`
+    int lobby_button = 0;       // MpLobbyButton: the button lit
+    bool you_ready = true;      // the READY button undoes it
+    std::string lobby_says;     // under the buttons: what the lit one does
+    float countdown_s = -1.0f;  // the countdown, once all are ready; negative: not running
     std::vector<ScoreRow> scores;
     int wave = 4;
     int watching = 1; // the scoreboard row the respawn view follows
@@ -226,8 +242,30 @@ struct MpSample {
     bool hangar_open = true; // false: the Hangar row greyed (a game in play, until it's wired)
     std::vector<std::string> report;
     std::vector<std::string> sos_report;
+    // The host's powers (#338 PR 7). The IP list: the rows of the mode showing (settings'
+    // whitelist), the one lit, and its buttons (REMOVE, ADD IP, ADD PILOT, BACK; -1: the keys are
+    // on the list).
+    std::vector<ListRow> ip_rows;
+    int ip_row = 0;
+    int ip_top = 0; // the first row shown
+    int ip_button = -1;
+    TextField ip_typed{FieldKind::Address, "203.0.113.40"}; // ADD IP's line
+    int ip_add_button = 0;                                  // its OK (0) or BACK (1)
+    // SAVE's and ADD PILOT's list: its title, rows, the one lit (rows.size(): CANCEL), the first
+    // shown.
+    std::string pick_title;
+    std::vector<ListRow> picks;
+    int pick_row = 0;
+    int pick_top = 0;
+    // PLAYERS: the pilot lit (in `scores`; -1 none), its buttons (KICK, BAN, BACK; -1: the keys
+    // are on the list), and what it says under them.
+    int players_row = -1;
+    int players_button = -1;
+    std::string players_says;
 };
 [[nodiscard]] MpSample mp_sample();
+// And as screen `s` shows it (ADD PILOT's list is pilots, not SAVE's saves).
+[[nodiscard]] MpSample mp_sample_for(MpScreen s);
 
 struct World;
 // The screens' data from a game in play (#338): the scoreboard's rows (each seat with a player in

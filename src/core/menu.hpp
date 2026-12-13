@@ -55,6 +55,8 @@ enum class MenuAction : std::uint8_t {
     // Open the fitting screen for the plane (#262): the Shop row at base, or training's Upgrades
     // row. The menu stays on its page, to come back to.
     Fit,
+    Players, // a network game's host: the PLAYERS page over the battle and the pause menu,
+             // which stays open under it (kick, ban; #338 PR 7)
 };
 
 // The rows of each page. The pause page's are for a mission; in training it has more (PauseItem).
@@ -66,7 +68,17 @@ enum PauseRow : int {
     kPauseQuit,
     kPauseRows
 };
-enum class PauseItem : std::uint8_t { Resume, Restart, Setup, Options, Leave, MainMenu, Quit };
+// A network game (#338 PR 7) has no Restart; the host's has Players (kick and ban in a battle).
+enum class PauseItem : std::uint8_t {
+    Resume,
+    Restart,
+    Setup,
+    Options,
+    Leave,
+    MainMenu,
+    Quit,
+    Players
+};
 // The end menu, under the run's summary (#234). Hangar is left out when the run didn't come from
 // the plane screen (a developer's --plane run).
 enum class EndItem : std::uint8_t { FlyAgain, Hangar, Options, MainMenu, Quit };
@@ -158,6 +170,9 @@ struct Menu {
     Nation home = Nation::US;  // the hangar's nation: whose first fighter training starts with
     bool sos_landing = false;  // at base after an SOS: no shop
     bool secret_plane = false; // at base in the secret F-22: it takes no upgrades, so no shop
+    // A network game (#338): 0 none, 1 a player's, 2 the host's. Its pause page has no Restart,
+    // and the host's has Players.
+    int network = 0;
     std::vector<std::string> report; // at base: what the sortie earned
     // Training inside a save (#310): its progress, so the Plane row offers only the planes it owns.
     const Progress* own = nullptr;
@@ -168,8 +183,8 @@ struct Menu {
 };
 
 // What a pause row does, and the row of an item.
-[[nodiscard]] PauseItem pause_item(bool training, int row) noexcept;
-[[nodiscard]] int pause_row(bool training, PauseItem item) noexcept;
+[[nodiscard]] PauseItem pause_item(bool training, int row, int network = 0) noexcept;
+[[nodiscard]] int pause_row(bool training, PauseItem item, int network = 0) noexcept;
 // The same for the end menu (`hangar`: it has the Hangar row).
 [[nodiscard]] EndItem end_item(bool hangar, int row) noexcept;
 [[nodiscard]] int end_row(bool hangar, EndItem item) noexcept;

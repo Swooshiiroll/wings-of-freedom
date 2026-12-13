@@ -36,7 +36,8 @@
 //                     -older, -newer or -delete have that dialog open)
 //                     mp-name, mp, mp-host, mp-join, mp-password, mp-refused, mp-lobby,
 //                     scoreboard, spectate, mp-base, mp-base-sos, mp-summary, mp-joining,
-//                     mp-hangar or mp-hangar-base (opened at base, its clock): multiplayer's
+//                     mp-hangar, mp-hangar-base (opened at base, its clock), mp-give-save,
+//                     mp-ip-list, mp-ip-add, mp-ip-pilots or players: multiplayer's
 //                     screens from samples (design/multiplayer.md)
 //     --game-dir DIR  developer tool: the save slots and settings.txt in DIR instead of the
 //                     game directory (design/saves.md)
@@ -551,7 +552,8 @@ int parse_options(int argc, char** argv, Options& out) {
                              "hangar, fitting, fits, training-hangar, training, upgrades, base, "
                              "shop, end, mp-name, mp, mp-host, mp-join, mp-password, "
                              "mp-refused, mp-lobby, scoreboard, spectate, mp-base, mp-base-sos, "
-                             "mp-summary, mp-joining, mp-hangar or mp-hangar-base\n");
+                             "mp-summary, mp-joining, mp-hangar, mp-hangar-base, mp-give-save, "
+                             "mp-ip-list, mp-ip-add, mp-ip-pilots or players\n");
                 return 2;
             }
         } else if (std::strcmp(argv[i], "--fits") == 0 && has_value) {
@@ -3150,11 +3152,27 @@ int main(int argc, char** argv) {
                 }
             }
         };
+        // Who may come in, once their key checks out (#338 PR 7): the IP list, then the name rule.
+        // The host's own PC is always let in by the whitelist.
+        const auto admit = [&](const net::PeerInfo& p) -> std::optional<RefuseReason> {
+            const bool own = p.ip == "127.0.0.1" || (!lan_address.empty() && p.ip == lan_address);
+            if (const auto why =
+                    list_refuses(mp_id.lists, mp_id.host.whitelist, p.key, p.ip, own)) {
+                return why;
+            }
+            if (name_refused(host_saves, p.name, p.key, p.ip)) {
+                return RefuseReason::Name;
+            }
+            return std::nullopt;
+        };
         // Host setup's OPEN LOBBY (or --host --lobby): the game opens, the host in seat 0.
         const auto host_lobby = [&]() {
             if (!start_net()) {
                 mp_notice(mp, "CAN'T HOST", "THE NETWORK DIDN'T START", "", MpPage::Host);
                 return;
+            }
+            if (lan_address.empty()) {
+                lan_address = net::local_address(); // (the whitelist lets this PC in)
             }
             // The saves kept here, and the host's own (by its key, as anyone's).
             load_host_saves();
@@ -3176,6 +3194,8 @@ int main(int argc, char** argv) {
             o.timeout_ms = timeout_ms();
             o.tuning = to_tuning(tuning);
             o.keys = keys;
+            o.admit = admit; // the IP list and the name rule (#338 PR 7)
+            o.ping_limit_ms = mp.settings.ping_limit_ms;
             if (!host_link.open(o, open_lobby(mp.settings, mp.pilot, plane))) {
                 SDL_Log("multiplayer: can't host on port %d", mp.settings.port);
                 mp_notice(mp, "CAN'T HOST",
@@ -3301,14 +3321,101 @@ int main(int argc, char** argv) {
         };
         const auto my_lobby_seat = [&]() { return mp_host ? 0 : join_link.seat(); };
         const auto lobby_view = [&]() {
-            LobbyView v;
-            v.host = mp_host;
-            if (const Lobby* l = the_lobby()) {
-                const auto s = static_cast<std::size_t>(my_lobby_seat());
-                v.ready = s < l->seats.size() && l->seats[s].ready;
-                v.all_ready = lobby_all_ready(*l);
+            return lobby_view_of(mp, the_lobby(), my_lobby_seat(), mp_host);
+        };
+        // PLAYERS over the battle, the pause menu under it (the host's, #338 PR 7).
+        const auto players_up = [&]() {
+            return mp_host && !at_front && mp.page == MpPage::Players;
+        };
+        // --- The host's powers (#338 PR 7; design/multiplayer.md, The host's powers) ---
+        // KICK or BAN on the pilot lit (the lobby's, or PLAYERS'): a ban kept in multiplayer.txt,
+        // by their key and IP, before they're sent away.
+        const auto send_away = [&](bool ban) {
+            const int seat = mp.page == MpPage::Players ? mp.players_seat : mp.lobby_pilot;
+            const net::PeerInfo* who = mp_host ? host_link.peer(seat) : nullptr;
+            if (who == nullptr) {
+                return;
             }
-            return v;
+            if (ban) {
+                (void)add_entry(mp_id.lists.bans, IpEntry{who->ip, who->name, who->key});
+                mp.lists = mp_id.lists;
+                save_mp_id();
+            }
+            SDL_Log("multiplayer: %s %s", who->name.c_str(), ban ? "banned" : "kicked");
+            host_link.remove(seat, ban);
+            mp.lobby_pilot = -1;
+            mp.lobby_in_list = false;
+        };
+        // SAVE: the saves kept here for the pilot lit, the ones whose pilots are in the game
+        // greyed (their own too, left out).
+        const auto save_list = [&]() {
+            const auto seat = static_cast<std::size_t>(mp.lobby_pilot);
+            if (!mp_host || seat >= seat_save.size() || seat_save[seat] < 0) {
+                return;
+            }
+            mp.picks.clear();
+            mp.pick_saves.clear();
+            for (std::size_t i = 0; i < host_saves.size(); ++i) {
+                if (static_cast<int>(i) == seat_save[seat]) {
+                    continue;
+                }
+                const bool in_game = std::find(seat_save.begin(), seat_save.end(),
+                                               static_cast<int>(i)) != seat_save.end();
+                const std::string& when = host_saves[i].stamp.saved; // "2026-12-11 14:32"
+                mp.picks.push_back({host_saves[i].pilot, host_saves[i].ip,
+                                    when.size() >= 10 ? when.substr(5, 5) : when, in_game});
+                mp.pick_saves.push_back(static_cast<int>(i));
+            }
+            const Lobby& l = host_link.lobby();
+            mp.pick_title =
+                "GIVE " + fit_text(seat < l.seats.size() ? l.seats[seat].name : "", 16) + " A SAVE";
+            mp.page = MpPage::GiveSave;
+            mp.pick_row = -1;
+            mp.pick_top = 0;
+            mp_input(mp, MenuInput::Down, lobby_view()); // onto the first that can be given
+        };
+        // SAVE's pick: that save moves to the lit pilot's key and name, and the new one they came
+        // in with goes (core/mp_files.hpp, hand_save).
+        const auto give_save = [&]() {
+            const auto seat = static_cast<std::size_t>(mp.lobby_pilot);
+            const auto row = static_cast<std::size_t>(mp.pick_row);
+            if (!mp_host || seat >= seat_save.size() || seat_save[seat] < 0 ||
+                row >= mp.pick_saves.size()) {
+                return;
+            }
+            const int to = seat_save[seat];
+            const int from = mp.pick_saves[row];
+            const std::string old_file =
+                mp_save_file(host_saves[static_cast<std::size_t>(from)].key);
+            const int moved = hand_save(host_saves, from, to);
+            if (moved < 0) {
+                return;
+            }
+            for (int& s : seat_save) {
+                s = s == to ? moved : s > to ? s - 1 : s;
+            }
+            if (game_dir && game_dir->ok()) {
+                (void)game_dir->remove_mp_save(old_file); // it lives under the new key now
+            }
+            write_host_save(host_saves[static_cast<std::size_t>(moved)]);
+            SDL_Log("multiplayer: a save handed to %s",
+                    host_saves[static_cast<std::size_t>(moved)].pilot.c_str());
+            seat_save_changed(static_cast<int>(seat)); // their plane, and their copy
+        };
+        // ADD PILOT's list: who has played here, as their saves have them.
+        const auto known_pilots = [&]() {
+            std::vector<IpEntry> out;
+            if (!game_dir || !game_dir->ok()) {
+                return out;
+            }
+            for (const game::GameDir::MpSaveFile& f : game_dir->read_mp_saves()) {
+                MpSave s;
+                std::string errors;
+                if (from_mp_save(f.text, s, errors, tuning.rules.price) && ip_ok(s.ip)) {
+                    out.push_back({s.ip, s.pilot, s.key});
+                }
+            }
+            return out;
         };
         const auto toggle_ready = [&]() {
             const bool ready = lobby_view().ready;
@@ -3329,6 +3436,7 @@ int main(int argc, char** argv) {
             load_mp_id();
             mp.pilot = mp_known ? mp_id.name : std::string();
             mp.settings = mp_id.host;
+            mp.lists = mp_id.lists;
             mp.address.text = mp_id.address;
             mp_open(mp, mp_known);
             in_mp = true;
@@ -3363,6 +3471,7 @@ int main(int argc, char** argv) {
                 break;
             case MpAction::HostSaved:
                 mp_id.host = mp.settings;
+                mp_id.lists = mp.lists; // (the IP list's changes too)
                 save_mp_id();
                 break;
             case MpAction::OpenLobby:
@@ -3395,6 +3504,23 @@ int main(int argc, char** argv) {
             case MpAction::Hangar: // your multiplayer save's (#338 PR 6b)
                 open_mp_hangar(MpHangarFrom::Lobby);
                 break;
+            case MpAction::Kick:
+            case MpAction::Ban:
+                send_away(a == MpAction::Ban);
+                break;
+            case MpAction::SaveList:
+                save_list();
+                break;
+            case MpAction::GiveSave:
+                give_save();
+                break;
+            case MpAction::IpList:
+                mp.lists = mp_id.lists;
+                mp.known = known_pilots();
+                break;
+            case MpAction::PlayersBack:
+                mp.page = MpPage::Lobby; // the pause menu, still open under it
+                break;
             case MpAction::None:
                 break;
             }
@@ -3414,6 +3540,7 @@ int main(int argc, char** argv) {
             mp.settings.max_players = opts.players;
             mp.settings.port = opts.port;
             mp.settings.password = opts.password;
+            mp.lists = mp_id.lists;
             if (opts.lobby) {
                 at_front = true;
                 in_mp = true;
@@ -3459,7 +3586,12 @@ int main(int argc, char** argv) {
                 o.name = pilot_name;
                 o.timeout_ms = timeout_ms();
                 o.tuning = to_tuning(tuning);
-                o.keys = keys; // the key the host's own save is under
+                o.keys = keys;   // the key the host's own save is under
+                o.admit = admit; // the IP list and the name rule (#338 PR 7)
+                o.ping_limit_ms = mp.settings.ping_limit_ms;
+                if (lan_address.empty()) {
+                    lan_address = net::local_address(); // (the whitelist lets this PC in)
+                }
                 if (host_link.open(o, g)) {
                     SDL_Log("multiplayer: hosting as %s on port %u, %d seats", pilot_name.c_str(),
                             static_cast<unsigned>(host_link.port()), opts.players);
@@ -3881,6 +4013,25 @@ int main(int argc, char** argv) {
         };
         // What a menu choice asks of the game.
         const auto apply_menu = [&](MenuAction action) {
+            if (action == MenuAction::Players && mp_host) {
+                // PLAYERS over the battle, the pause menu kept under it (#338 PR 7): on the first
+                // pilot that isn't you, if there is one.
+                mp.page = MpPage::Players;
+                mp.players_seat = -1;
+                mp.players_button = -1;
+                mp.players_confirm = -1;
+                const LobbyView v = lobby_view();
+                for (int s = 1; s < 32 && mp.players_seat < 0; ++s) {
+                    if ((v.taken & (1u << static_cast<unsigned>(s))) != 0) {
+                        mp.players_seat = s;
+                    }
+                }
+                if (mp.players_seat < 0) {
+                    mp.players_seat = 0;
+                    mp.players_button = kPlayersBack;
+                }
+                return;
+            }
             if ((mp_host || mp_join) &&
                 (action == MenuAction::Restart || action == MenuAction::MainMenu)) {
                 // A network game can't start over; Main menu leaves it, for the Multiplayer menu
@@ -4696,6 +4847,8 @@ int main(int argc, char** argv) {
                     fitting_event(e); // over the hangar, the base or Training Options (#262)
                 } else if ((at_front || mp_hangar) && in_showcase && !in_menu) {
                     showcase_event(e);
+                } else if (players_up()) {
+                    mp_event(e); // PLAYERS, over the pause menu (#338 PR 7)
                 } else if (at_front && in_mp && !in_menu) {
                     mp_event(e);
                 } else if (at_front && !in_menu && front.page == FrontPage::Slots) {
@@ -5295,9 +5448,14 @@ int main(int argc, char** argv) {
                     mp_found(mp, std::move(games));
                 }
             }
-            // The lobby: a button that can't be chosen now isn't left lit.
-            if (in_mp && mp.page == MpPage::Lobby) {
+            // The lobby: a button that can't be chosen now isn't left lit (nor a pilot gone).
+            if ((in_mp || mp_host) && (mp.page == MpPage::Lobby || mp.page == MpPage::Players)) {
                 mp_settle(mp, lobby_view());
+            }
+            // A network game's pause page: no Restart; the host's has Players (#338 PR 7).
+            menu.network = mp_host ? 2 : mp_join ? 1 : 0;
+            if (mp.page == MpPage::Players && (!players_up() || menu.page == MenuPage::Closed)) {
+                mp.page = MpPage::Lobby; // the menu under it went (the battle's end, say)
             }
             // Text input is on while a Multiplayer line is typed into (an on-screen keyboard where
             // there is one).
@@ -5317,8 +5475,8 @@ int main(int argc, char** argv) {
                 SDL_SetRenderTarget(renderer, screen.target);
                 if (at_front && opts.show_mp) {
                     // Multiplayer's screens, from samples: the mock-ups (#338).
-                    game::draw_mp_screen(renderer, opts.mp_screen, mp_sample(), screen.fit.w,
-                                         screen.fit.h, true);
+                    game::draw_mp_screen(renderer, opts.mp_screen, mp_sample_for(opts.mp_screen),
+                                         screen.fit.w, screen.fit.h, true);
                 } else if (at_front && in_mp) {
                     // Multiplayer's screens, live (core/mp_front.hpp).
                     MpSample m = front_sample(mp, the_lobby(), my_lobby_seat());
@@ -6031,7 +6189,8 @@ int main(int argc, char** argv) {
                     SDL_Color{236, 232, 200, 255});
             }
             if (opts.show_mp) { // a multiplayer screen over the battle, from samples (#338)
-                game::draw_mp_screen(renderer, opts.mp_screen, mp_sample(), fit.w, fit.h, true);
+                game::draw_mp_screen(renderer, opts.mp_screen, mp_sample_for(opts.mp_screen), fit.w,
+                                     fit.h, true);
             }
             if ((mp_host || mp_join) && seated(world) && you < world.seats.size()) {
                 // A network game's screens over the battle (the approved mock-ups, #338): the
@@ -6057,8 +6216,14 @@ int main(int argc, char** argv) {
                                          my_seat.sos_landing ? MpScreen::BaseSos : MpScreen::Base,
                                          live, fit.w, fit.h, false);
                 }
+                if (players_up()) { // PLAYERS, in the pause menu's place (#338 PR 7)
+                    players_onto(live, mp, lobby_view());
+                    game::draw_mp_screen(renderer, MpScreen::Players, live, fit.w, fit.h, false);
+                }
             }
-            game::draw_menu(renderer, menu, settings, tuning.rules.weapon, fit.w, fit.h);
+            if (!players_up()) {
+                game::draw_menu(renderer, menu, settings, tuning.rules.weapon, fit.w, fit.h);
+            }
             draw_fit(fit.w, fit.h); // the shop at base, or training's upgrades (#262)
             if (offered) {
                 game::draw_pad_offer(renderer, pads.family(), pads.name_of(*offered), fit.w, fit.h);

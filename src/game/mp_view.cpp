@@ -310,6 +310,9 @@ void lobby_screen(SDL_Renderer* r, const MpSample& m, int w, int h) {
         const bool lit = static_cast<int>(i) == m.lobby_row; // the host's powers' (PR 7)
         if (lit) {
             fill(r, {x, y, lw, 12.0f}, kRowLit);
+            if (m.lobby_in_list) { // the keys are here
+                frame(r, {x, y, lw, 12.0f}, kTitle);
+            }
         }
         swatch(r, x + 4.0f, y + 3.0f, p.colour);
         text(r, x + 14.0f, y + 2.0f, fit_text(p.name, 11), lit ? kTitle : kText);
@@ -347,24 +350,129 @@ void lobby_screen(SDL_Renderer* r, const MpSample& m, int w, int h) {
     if (!ready) {
         centred(r, px, pw, 184.0f, waiting_for(m.players, chars_in(pw - 8.0f)), kText);
     }
-    // A player has no Start, Kick or Ban; what can't be chosen now is greyed, and never lit.
-    const LobbyView v{m.you == 0 && you < m.players.size() && m.players[you].host, m.you_ready,
-                      ready};
-    constexpr const char* kLabels[kLobbyButtons] = {"READY", "HANGAR", "START",
-                                                    "KICK",  "BAN",    "LEAVE"};
+    // A player has no Start, Kick, Ban or Save; what can't be chosen now is greyed, and never lit
+    // (Kick, Ban and Save until a pilot other than you is lit).
+    LobbyView v;
+    v.host = m.you == 0 && you < m.players.size() && m.players[you].host;
+    v.ready = m.you_ready;
+    v.all_ready = ready;
+    if (m.lobby_row > 0 && static_cast<std::size_t>(m.lobby_row) < m.players.size()) {
+        v.pilot = m.players[static_cast<std::size_t>(m.lobby_row)].colour;
+    }
+    constexpr const char* kLabels[kLobbyButtons] = {"READY", "HANGAR", "START", "KICK",
+                                                    "BAN",   "SAVE",   "LEAVE"};
     for (int b = 0; b < kLobbyButtons; ++b) {
         if (!lobby_button_shown(b, v)) {
             continue;
         }
         const bool open = lobby_button_open(b, v);
-        button(r, rect(mp_lobby_button(b)), kLabels[b], open && b == m.lobby_button, open);
+        button(r, rect(mp_lobby_button(b)), kLabels[b],
+               open && b == m.lobby_button && !m.lobby_in_list, open);
         if (b == kLobbyReady && m.you_ready) { // you're Ready: a tick on the button
             const MpBox box = mp_lobby_button(b);
             fill(r, {box.x + 4.0f, box.y + 4.0f, 3.0f, box.h - 8.0f}, kGood);
         }
     }
-    centred(r, 0.0f, fw(w), 230.0f, m.lobby_says, kDim);
-    hint(r, w, h, "ARROWS OR MOUSE   ENTER: CHOOSE   ESC: LEAVE");
+    const bool asking = m.lobby_says.find("PRESS AGAIN") != std::string::npos;
+    centred(r, 0.0f, fw(w), 230.0f, m.lobby_says, asking ? kWarn : kDim);
+    hint(r, w, h,
+         m.lobby_in_list ? "UP/DOWN: PILOT   ENTER: TO THE BUTTONS"
+         : v.host        ? "ARROWS OR MOUSE   UP: A PILOT   ESC: LEAVE"
+                         : "ARROWS OR MOUSE   ENTER: CHOOSE   ESC: LEAVE");
+}
+
+// --- The host's powers (#338 PR 7; design/multiplayer.md, The host's powers) ---
+
+// A list's row: the pilot, the IP and its note.
+void list_row(SDL_Renderer* r, const MpBox& b, const ListRow& row, bool lit) {
+    if (lit) {
+        fill(r, rect(b), kRowLit);
+    }
+    const SDL_Color c = row.off ? kOff : lit ? kTitle : kText;
+    text(r, b.x + 6.0f, b.y + 2.0f, row.pilot.empty() ? "-" : fit_text(row.pilot, 12), c);
+    text(r, b.x + 112.0f, b.y + 2.0f, fit_text(row.ip, 15), row.off ? kOff : kDim);
+    text_right(r, b.x + b.w - 6.0f, b.y + 2.0f, row.note,
+               row.off                ? kOff
+               : row.note == "BANNED" ? kBad
+                                      : kDim);
+}
+
+// SAVE's or ADD PILOT's list, over the screen it came from: a row to pick, or CANCEL.
+void pick_dialog(SDL_Renderer* r, const MpSample& m, int w, int h, const std::string& none) {
+    const MpBox cancel = mp_pick_row(w, h, kPicksShown);
+    const MpBox first = mp_pick_row(w, h, 0);
+    const SDL_FRect d = dialog(r, w, h, 300.0f, 24.0f + fw(kPicksShown) * 13.0f + 30.0f);
+    centred(r, d.x, d.w, d.y + 8.0f, fit_text(m.pick_title, 34), kTitle);
+    for (int i = 0; i < kPicksShown; ++i) {
+        const auto at = static_cast<std::size_t>(m.pick_top + i);
+        if (at < m.picks.size()) {
+            list_row(r, mp_pick_row(w, h, i), m.picks[at],
+                     static_cast<int>(at) == m.pick_row && !m.picks[at].off);
+        }
+    }
+    if (m.picks.empty()) {
+        centred(r, d.x, d.w, first.y + 2.0f, none, kDim);
+    }
+    button(r, rect(cancel), "CANCEL", m.pick_row >= static_cast<int>(m.picks.size()), true);
+}
+
+void give_save_dialog(SDL_Renderer* r, const MpSample& m, int w, int h) {
+    lobby_screen(r, m, w, h);
+    pick_dialog(r, m, w, h, "NO OTHER SAVES KEPT HERE");
+}
+
+void ip_list_screen(SDL_Renderer* r, const MpSample& m, int w, int h) {
+    const bool white = m.settings.whitelist;
+    backdrop(r, w, "IP LIST",
+             white ? "WHITELIST: ONLY THESE CAN JOIN, AND YOU" : "BLACKLIST: THE BANNED STAY OUT");
+    const float x = 24.0f;
+    const float lw = fw(w) - 48.0f;
+    fill(r, {x, 50.0f, lw, 14.0f + fw(kIpRowsShown) * 13.0f}, kPanel);
+    text(r, x + 6.0f, 52.0f, "PILOT", kDim);
+    text(r, x + 112.0f, 52.0f, "IP", kDim);
+    for (int i = 0; i < kIpRowsShown; ++i) {
+        const auto at = static_cast<std::size_t>(m.ip_top + i);
+        if (at < m.ip_rows.size()) {
+            list_row(r, mp_ip_row(w, i), m.ip_rows[at],
+                     static_cast<int>(at) == m.ip_row && m.ip_button < 0);
+        }
+    }
+    if (m.ip_rows.empty()) {
+        centred(r, x, lw, mp_ip_row(w, 0).y + 2.0f,
+                white ? "NOBODY LISTED: ONLY YOU CAN JOIN" : "NOBODY BANNED", kDim);
+    } else if (static_cast<std::size_t>(m.ip_top + kIpRowsShown) < m.ip_rows.size()) {
+        text_right(r, x + lw - 6.0f, 52.0f, "MORE BELOW", kDim);
+    }
+    constexpr const char* kLabels[kIpButtons] = {"REMOVE", "ADD IP", "ADD PILOT", "BACK"};
+    for (int b = 0; b < kIpButtons; ++b) {
+        const bool open = b != kIpRemove || !m.ip_rows.empty(); // greyed, never lit, if empty
+        button(r, rect(mp_ip_button(b)), kLabels[b], open && b == m.ip_button, open);
+    }
+    const std::string says =
+        m.ip_button == kIpRemove  ? (white ? "Take that IP off the list." : "Lift that ban.")
+        : m.ip_button == kIpAdd   ? "Type an IP: four numbers, as 192.168.0.5."
+        : m.ip_button == kIpPilot ? (white ? "A pilot who has played here: their last IP."
+                                           : "A pilot who has played here: their key and IP.")
+        : m.ip_button == kIpBack  ? "Back to Host setup."
+        : white                   ? "Left and Right on Host setup switch to the blacklist."
+                                  : "Bans hold in both modes. A ban keeps out a key or an IP.";
+    centred(r, 0.0f, fw(w), 212.0f, says, kDim);
+    hint(r, w, h, "UP/DOWN: ENTRY   LEFT/RIGHT: BUTTON   ESC: BACK");
+}
+
+void ip_add_dialog(SDL_Renderer* r, const MpSample& m, int w, int h, bool caret) {
+    ip_list_screen(r, m, w, h);
+    const SDL_FRect b = dialog(r, w, h, 260.0f, 90.0f);
+    centred(r, b.x, b.w, b.y + 8.0f, m.settings.whitelist ? "LET AN IP IN" : "BAN AN IP", kTitle);
+    field_box(r, rect(mp_ip_add_field(w, h)), m.ip_typed, true, caret);
+    const bool ok = ip_ok(m.ip_typed.text); // greyed, never lit, until it's an IP
+    button(r, rect(mp_dialog_button(w, h, MpPage::IpAdd, 0)), "OK", ok && m.ip_add_button == 0, ok);
+    button(r, rect(mp_dialog_button(w, h, MpPage::IpAdd, 1)), "BACK", m.ip_add_button == 1, true);
+}
+
+void ip_pilots_dialog(SDL_Renderer* r, const MpSample& m, int w, int h) {
+    ip_list_screen(r, m, w, h);
+    pick_dialog(r, m, w, h, "NOBODY HAS PLAYED HERE YET");
 }
 
 // The battle's shade and a panel centred over it.
@@ -418,6 +526,46 @@ void scoreboard(SDL_Renderer* r, const MpSample& m, int w, int h) {
             kTitle);
     score_table(r, m, p.x + 6.0f, p.y + 22.0f, true);
     centred(r, p.x, p.w, p.y + p.h - 12.0f, prompt("HOLD TAB"), kDim);
+}
+
+// PLAYERS (the host's pause menu, #338 PR 7): each pilot and their ping, KICK or BAN the lit one.
+void players_panel(SDL_Renderer* r, const MpSample& m, int w, int h) {
+    const auto rows = static_cast<int>(m.scores.size());
+    const MpBox p = mp_players_panel(w, rows);
+    SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
+    fill(r, {0.0f, 0.0f, fw(w), fw(h)}, kShade);
+    fill(r, rect(p), kPanelFill);
+    centred(r, p.x, p.w, p.y + 6.0f, "PLAYERS", kTitle);
+    text(r, p.x + 22.0f, p.y + 20.0f, "PILOT", kDim);
+    text_right(r, p.x + p.w - 14.0f, p.y + 20.0f, "PING", kDim);
+    for (int i = 0; i < rows; ++i) {
+        const ScoreRow& s = m.scores[static_cast<std::size_t>(i)];
+        const MpBox b = mp_players_row(w, rows, i);
+        const bool lit = i == m.players_row;
+        if (lit) {
+            fill(r, rect(b), kRowLit);
+            if (m.players_button < 0) {
+                frame(r, rect(b), kTitle);
+            }
+        }
+        swatch(r, b.x + 4.0f, b.y + 3.0f, s.colour);
+        text(r, b.x + 14.0f, b.y + 2.0f, fit_text(s.name, 20), lit ? kTitle : kText);
+        text_right(r, b.x + b.w - 6.0f, b.y + 2.0f, s.host ? "HOST" : std::to_string(s.ping_ms),
+                   s.ping_ms > 100 ? kWarn : kDim);
+    }
+    // KICK and BAN act on the lit pilot, never you: greyed, and never lit, otherwise.
+    const bool other = m.players_row >= 0 && m.players_row < rows &&
+                       !m.scores[static_cast<std::size_t>(m.players_row)].host;
+    constexpr const char* kLabels[kPlayersButtons] = {"KICK", "BAN", "BACK"};
+    float under = p.y + p.h;
+    for (int b = 0; b < kPlayersButtons; ++b) {
+        const bool open = b == kPlayersBack || other;
+        const MpBox box = mp_players_button(w, rows, b);
+        button(r, rect(box), kLabels[b], open && b == m.players_button, open);
+        under = box.y + box.h + 4.0f;
+    }
+    const bool asking = m.players_says.find("PRESS AGAIN") != std::string::npos;
+    centred(r, p.x, p.w, under, m.players_says, asking ? kWarn : kDim);
 }
 
 void base_panel(SDL_Renderer* r, const MpSample& m, int w, int h, bool sos) {
@@ -504,6 +652,21 @@ void draw_mp_screen(SDL_Renderer* r, MpScreen screen, const MpSample& m, int vie
         break;
     case MpScreen::Summary:
         summary(r, m, view_w, view_h);
+        break;
+    case MpScreen::GiveSave:
+        give_save_dialog(r, m, view_w, view_h);
+        break;
+    case MpScreen::IpList:
+        ip_list_screen(r, m, view_w, view_h);
+        break;
+    case MpScreen::IpAdd:
+        ip_add_dialog(r, m, view_w, view_h, caret);
+        break;
+    case MpScreen::IpPilots:
+        ip_pilots_dialog(r, m, view_w, view_h);
+        break;
+    case MpScreen::Players:
+        players_panel(r, m, view_w, view_h);
         break;
     }
 }

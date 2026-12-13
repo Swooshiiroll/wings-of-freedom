@@ -264,8 +264,9 @@ int base_row_step(int row, int dir, bool sos, bool hangar_open) noexcept {
 
 namespace {
 constexpr std::array<const char*, kMpScreens> kScreenNames = {
-    "mp-name",    "mp",       "mp-host", "mp-join",     "mp-password", "mp-refused", "mp-lobby",
-    "scoreboard", "spectate", "mp-base", "mp-base-sos", "mp-summary",  "mp-joining"};
+    "mp-name",    "mp",           "mp-host",    "mp-join",   "mp-password",  "mp-refused",
+    "mp-lobby",   "scoreboard",   "spectate",   "mp-base",   "mp-base-sos",  "mp-summary",
+    "mp-joining", "mp-give-save", "mp-ip-list", "mp-ip-add", "mp-ip-pilots", "players"};
 } // namespace
 
 const char* mp_screen_name(MpScreen s) noexcept {
@@ -284,7 +285,7 @@ bool parse_mp_screen(std::string_view text, MpScreen& out) noexcept {
 
 bool over_battle(MpScreen s) noexcept {
     return s == MpScreen::Scoreboard || s == MpScreen::Spectate || s == MpScreen::Base ||
-           s == MpScreen::BaseSos || s == MpScreen::Summary;
+           s == MpScreen::BaseSos || s == MpScreen::Summary || s == MpScreen::Players;
 }
 
 MpSample mp_sample() {
@@ -312,6 +313,30 @@ MpSample mp_sample() {
     m.lobby_row = -1;
     m.lobby_says = "You're Ready. Press again if you're not.";
     m.sos_report = {"SORTIE: 1 FIGHTER", "ESCORT'S KILLS +50", "SOS: HALF BANKED, 340"};
+    // The host's powers (#338 PR 7): the IP list's bans, the saves SAVE offers (OSPREY's greyed:
+    // they're in the game), the pilots ADD PILOT offers, and PLAYERS on BADGER.
+    m.ip_rows = {{"BADGER", "203.0.113.7", "BANNED", false},
+                 {"OSPREY2", "198.51.100.20", "BANNED", false},
+                 {"", "192.0.2.66", "BANNED", false}};
+    m.picks = {{"WREN", "203.0.113.9", "12-11", false},
+               {"OSPREY", "198.51.100.2", "12-12", true},
+               {"HARRIER", "192.168.1.22", "12-09", false}};
+    m.pick_title = "GIVE WREN2 A SAVE";
+    m.players_row = 3;
+    m.players_button = 0;
+    m.players_says = "KICK BADGER? PRESS AGAIN";
+    return m;
+}
+
+MpSample mp_sample_for(MpScreen s) {
+    MpSample m = mp_sample();
+    if (s == MpScreen::IpPilots) { // ADD PILOT: the pilots who have played here
+        m.pick_title = "BAN A PILOT";
+        m.picks = {{"BADGER", "203.0.113.7", "LISTED", true},
+                   {"WREN", "203.0.113.9", "", false},
+                   {"HARRIER", "192.168.1.22", "", false}};
+        m.pick_row = 1;
+    }
     return m;
 }
 

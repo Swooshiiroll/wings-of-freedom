@@ -145,6 +145,25 @@ them under its version (see CLAUDE.md, "Releasing").
     over.
   - **The battle goes on** while a player (or the host) is in the Hangar: its ticks run behind it.
   - `--menu mp-hangar` shows the Hangar as a multiplayer save does. The message protocol is 4.
+- **Multiplayer 10, the host's powers** (#338, PR 7; owner, 2026-12-13).
+  - **Kick and ban:** in the lobby, Up from the buttons (or a click) lights a pilot, and KICK, BAN
+    and SAVE act on them (never you), each KICK or BAN pressed twice. In a battle the host's pause
+    menu has PLAYERS (each pilot's ping, KICK and BAN), and a network game's pause menu has no
+    Restart. A kicked player can join again; a ban keeps them out by key or IP
+    (`HostLink::remove`, `LostReason::Banned`, THE HOST BANNED YOU FROM THIS GAME).
+  - **The IP list** (`core/ip_list`): blacklist or whitelist on Host setup (Left/Right), and Enter
+    opens its screen: REMOVE, ADD IP (one exact IPv4), ADD PILOT (who has played here). Bans hold
+    in both modes; the host's own PC is always let in. Kept in `multiplayer.txt` (`ban`/`allow`
+    lines, `host.ip_list`, `host.ping_limit`).
+  - **The ping limit:** OFF or 50-300 ms, judged once as a player joins, on the middle of 3 pings
+    the host sends after their key checks out (a `PingCheck` stage in the join). Over it: PING TOO
+    HIGH.
+  - **Names:** a name belongs to the save that has it (`name_refused`): anyone else by that name is
+    refused, THAT NAME IS TAKEN HERE.
+  - **SAVE** in the lobby hands a save kept here to the lit pilot's key and name (a lost key's;
+    `hand_save`), and the new save they came in with goes.
+  - `--menu mp-give-save|mp-ip-list|mp-ip-add|mp-ip-pilots|players` show the new screens from
+    samples. The message protocol is 5.
 
 ## [0.1.0] - 2026-12-12
 

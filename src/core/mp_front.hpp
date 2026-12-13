@@ -5,6 +5,7 @@
 #include <string_view>
 #include <vector>
 
+#include "core/ip_list.hpp"
 #include "core/lobby.hpp"
 #include "core/menu.hpp"
 #include "core/mp_screens.hpp"
@@ -24,6 +25,12 @@ enum class MpPage : std::uint8_t {
     Joining,  // waiting for the host's answer
     Notice,   // why it didn't work: a refusal, no game there, the game lost
     Lobby,
+    // The host's powers (#338 PR 7; design/multiplayer.md, The host's powers):
+    GiveSave, // the lobby's SAVE: a save kept here, for the pilot lit
+    IpList,   // Host setup's IP list
+    IpAdd,    // its ADD IP: one typed in
+    IpPilots, // its ADD PILOT: a pilot who has played here
+    Players,  // the pause menu's PLAYERS, over the battle
 };
 
 // The Multiplayer menu (owner, 2026-12-13: your pilot name is changed here).
@@ -47,9 +54,15 @@ enum MpHostRow : int {
     kHostBack,
 };
 inline constexpr int kHostRows = 13;
-// The host's powers (the IP list, the ping limit, Kick, Ban) come in #338's PR 7: greyed until
-// then.
-inline constexpr bool kMpHostPowers = false;
+
+// The IP list's buttons, left to right.
+enum MpIpButton : int { kIpRemove, kIpAdd, kIpPilot, kIpBack };
+inline constexpr int kIpButtons = 4;
+inline constexpr int kIpRowsShown = 8; // the most entries the list shows at once
+inline constexpr int kPicksShown = 6;  // and SAVE's or ADD PILOT's list
+// PLAYERS' buttons, left to right.
+enum MpPlayersButton : int { kPlayersKick, kPlayersBan, kPlayersBack };
+inline constexpr int kPlayersButtons = 3;
 
 // Join: a game in the list, the address, or a button.
 enum class JoinFocus : std::uint8_t { List, Address, Join, Refresh, Back };
@@ -61,9 +74,10 @@ enum MpLobbyButton : int {
     kLobbyStart,
     kLobbyKick,
     kLobbyBan,
+    kLobbySave, // the host's: a save kept here for the pilot lit (#338 PR 7)
     kLobbyLeave,
 };
-inline constexpr int kLobbyButtons = 6;
+inline constexpr int kLobbyButtons = 7;
 // The Hangar in the lobby (and at base) comes with the multiplayer saves (#338, PR 6b).
 inline constexpr bool kMpHangarOpen = kMpHangarWired;
 
@@ -93,6 +107,33 @@ struct MpFront {
     std::string notice_advice;
     MpPage notice_back = MpPage::Join; // where the notice's OK goes
     int lobby_button = kLobbyReady;
+    // The host's powers (#338 PR 7). The lobby's pilot list: the pilot lit, by seat (-1 none),
+    // whether the keys are on the list, and KICK or BAN pressed once (it asks for a second press).
+    int lobby_pilot = -1;
+    bool lobby_in_list = false;
+    int lobby_confirm = -1;
+    // SAVE's and ADD PILOT's list (the game fills it as it opens): its title and rows, the one lit
+    // (picks.size(): CANCEL), the first shown; SAVE's rows' saves (the game's own numbering).
+    std::string pick_title;
+    std::vector<ListRow> picks;
+    int pick_row = 0;
+    int pick_top = 0;
+    std::vector<int> pick_saves;
+    // The IP list (Host setup's): the lists themselves (kept in multiplayer.txt), the pilots who
+    // have played here (ADD PILOT's), the entry lit, the first shown, the button lit (-1: the keys
+    // are on the list), and ADD IP's line and button.
+    IpList lists;
+    std::vector<IpEntry> known;
+    int ip_row = 0;
+    int ip_top = 0;
+    int ip_button = -1;
+    TextField ip_typed{FieldKind::Address, ""};
+    int ip_add_button = 0;
+    // PLAYERS, over the battle: the pilot lit (by seat), the button lit (-1: the keys are on the
+    // list), and KICK or BAN pressed once.
+    int players_seat = -1;
+    int players_button = -1;
+    int players_confirm = -1;
 };
 
 enum class MpAction : std::uint8_t {
@@ -109,14 +150,28 @@ enum class MpAction : std::uint8_t {
     Start,      // the host starts the battle now
     Leave,      // out of the lobby (the host's closes the game for everyone)
     Hangar,     // the Hangar on your multiplayer save (PR 6b)
+    // The host's powers (#338 PR 7):
+    Kick,        // send away the pilot lit (the lobby's, or PLAYERS')
+    Ban,         // and ban them
+    SaveList,    // SAVE: the game fills `picks` with the saves kept here, then GiveSave shows
+    GiveSave,    // SAVE's save picked: pick_saves[pick_row] goes to the pilot lit
+    IpList,      // Host setup's IP LIST: the game fills `known`, then the IP list shows
+    PlayersBack, // PLAYERS' BACK: back to the pause menu
 };
 
 // What the lobby's buttons can do now.
 struct LobbyView {
-    bool host = false;      // you're the host: Start, Kick and Ban are yours
+    bool host = false;      // you're the host: Start, Kick, Ban and Save are yours
     bool ready = false;     // you're Ready: the button undoes it
     bool all_ready = false; // everyone is: Start can start
+    // Who's in the lobby, by seat (bit s: seat s taken), and the pilot lit in its list, if they
+    // are (-1 none): Kick, Ban and Save act on them, never on you (seat 0).
+    std::uint32_t taken = 0;
+    int pilot = -1;
+    std::string pilot_name;
 };
+// The lobby as the screens' keys and buttons see it: `you` your seat, the pilot lit `f`'s.
+[[nodiscard]] LobbyView lobby_view_of(const MpFront& f, const Lobby* lobby, int you, bool host);
 // Whether a lobby button shows (a player has no Start, Kick or Ban), and whether it can be chosen
 // (core/front.hpp's rule: one that can't is greyed, and never lit).
 [[nodiscard]] bool lobby_button_shown(int b, const LobbyView& v) noexcept;
@@ -160,6 +215,9 @@ MpAction mp_backspace(MpFront& f);
 // lobby's when there is one (`you`: your seat in it).
 [[nodiscard]] MpScreen screen_of(MpPage p) noexcept;
 [[nodiscard]] MpSample front_sample(const MpFront& f, const Lobby* lobby, int you);
+// PLAYERS over the battle (#338 PR 7): its lit row in `m.scores` (the battle's scoreboard), its
+// button, and what it says.
+void players_onto(MpSample& m, const MpFront& f, const LobbyView& v);
 
 // --- Where things are, in view pixels (the mock-ups' places): drawn there, and found there by
 // the mouse.
@@ -184,6 +242,18 @@ struct MpBox {
 [[nodiscard]] MpBox mp_password_field(int view_w, int view_h) noexcept;
 [[nodiscard]] MpBox mp_dialog_button(int view_w, int view_h, MpPage page, int b) noexcept;
 [[nodiscard]] MpBox mp_lobby_button(int b) noexcept;
+// The host's powers (#338 PR 7): the lobby's pilot row `i` (in the list as drawn); the IP list's
+// row `i` (of those shown) and button; SAVE's or ADD PILOT's row `i` of those shown (kPicksShown:
+// CANCEL); ADD IP's line (its buttons: mp_dialog_button with MpPage::IpAdd); and PLAYERS' panel
+// for `rows` pilots, its row `i` and its buttons.
+[[nodiscard]] MpBox mp_lobby_pilot(int i) noexcept;
+[[nodiscard]] MpBox mp_ip_row(int view_w, int i) noexcept;
+[[nodiscard]] MpBox mp_ip_button(int b) noexcept;
+[[nodiscard]] MpBox mp_pick_row(int view_w, int view_h, int i) noexcept;
+[[nodiscard]] MpBox mp_ip_add_field(int view_w, int view_h) noexcept;
+[[nodiscard]] MpBox mp_players_panel(int view_w, int rows) noexcept;
+[[nodiscard]] MpBox mp_players_row(int view_w, int rows, int i) noexcept;
+[[nodiscard]] MpBox mp_players_button(int view_w, int rows, int b) noexcept;
 // The game's end over the battle: its panel for `rows` players, and its BACK TO LOBBY button.
 [[nodiscard]] MpBox mp_summary_panel(int view_w, int rows) noexcept;
 [[nodiscard]] MpBox mp_summary_button(int view_w, int rows) noexcept;
