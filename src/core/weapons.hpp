@@ -151,6 +151,14 @@ enum class EventKind : std::uint8_t {
     SosCalled,      // who: the player (design/base.md)
     EscortArrived,  // the escort is here
     RunwayOpened,   // the runway's closed time ran out
+    // Multiplayer (core/seats.hpp); `who` is a seat.
+    SeatLanded,   // damage: what the landing banked; part: 1 for an SOS landing
+    SeatTookOff,  // damage: the TakeOff kind
+    PlayerDown,   // by: who did it the most damage (-1: nobody); damage: 1 for a teamkill
+    SosAsked,     // who: the player asking the others to confirm the SOS
+    SosConfirmed, // who: a player confirming it
+    SosLapsed,    // who: the player who asked: not confirmed in time
+    GameOver,     // every player was down at once
 };
 
 struct Event {

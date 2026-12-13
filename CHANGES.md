@@ -6,6 +6,8 @@ changes the game adds a line under Unreleased.
 
 ## [Unreleased]
 
+- Groundwork for multiplayer: the battle can now hold several players. Nothing changes in singleplayer, which plays exactly as before.
+
 ## [0.1.0] - 2026-12-12
 
 - The first stable release of Wings of Freedom.

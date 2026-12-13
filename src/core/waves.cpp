@@ -30,9 +30,24 @@ PlaneId fighter_for(World& w, const Rules& rules, int n) {
     return line[static_cast<std::size_t>(step)];
 }
 
+// Where waves are aimed: the player, or in multiplayer the flying players' middle at their average
+// height (design/multiplayer.md).
+struct Focus {
+    float x = 0.0f;
+    float y = 0.0f;
+    float z = 0.0f;
+};
+[[nodiscard]] Focus focus_of(const World& w) noexcept {
+    if (seated(w)) {
+        return {w.match.mid_x, w.match.mid_y, w.match.mid_z};
+    }
+    const Body& player = w.bodies.front();
+    return {player.x, player.y, player.z};
+}
+
 // A side with room on the map for fighters to appear out_u from the player, at random.
 Side pick_side(World& w, const Rules& rules) {
-    const Body& player = w.bodies.front();
+    const Focus player = focus_of(w);
     const float out = rules.wave.out_u;
     const float margin = rules.edge.warning_u;
     std::array<Side, kSides> room{};
@@ -54,7 +69,7 @@ Side pick_side(World& w, const Rules& rules) {
 // abreast of the player or north of them (design/flight.md, Waves). Returns its height.
 float arrive(World& w, const Rules& rules, Side side, int index) {
     const WaveParams& p = rules.wave;
-    const Body& player = w.bodies.front();
+    const Focus player = focus_of(w);
     const float margin = rules.edge.warning_u;
     const float along = static_cast<float>(index) * p.spread_u;
     // North: within 40 degrees either way. East and west: up to 30 degrees north of abreast.
@@ -234,23 +249,37 @@ bool wave_up(const World& w) noexcept {
 
 bool can_call_wave(const World& w, const Rules& rules) noexcept {
     const WaveState& s = w.waves;
-    return s.enabled && s.current > 0 && !w.bodies.empty() &&
+    // Multiplayer never calls a wave early (owner, 2026-12-12).
+    return s.enabled && s.current > 0 && !w.bodies.empty() && !seated(w) &&
            w.bodies.front().outcome == Outcome::Flying && s.since_s >= rules.wave.call_after_s &&
            wave_up(w);
 }
 
 void update_waves(World& w, const Rules& rules, bool called) {
     WaveState& s = w.waves;
-    if (!s.enabled || w.bodies.empty() || w.bodies.front().outcome != Outcome::Flying) {
+    if (seated(w)) {
+        // Multiplayer's waves carry on while anyone's in the game, whoever is flying.
+        if (!s.enabled || players_in_game(w) == 0 || w.match.over) {
+            return;
+        }
+        called = false;
+    } else if (!s.enabled || w.bodies.empty() || w.bodies.front().outcome != Outcome::Flying) {
         return;
     }
+    // More enemies for more players: a wave and the most in the air grow by mp.wave_per_player
+    // for each player in the game after the first (singleplayer's stay as they are).
+    const int players = players_in_game(w);
+    const auto grown = [&](int n) {
+        return scaled_for_players(n, players, rules.mp.wave_per_player);
+    };
+    const int max_alive = grown(rules.wave.max_alive);
     bool new_wave = false;
     if (s.current == 0 || !wave_up(w)) {
         // The first wave's delay, or the break after everything's down.
         if (s.current > 0 && !s.cleared) {
             s.cleared = true;
             s.timer_s = rules.wave.break_s;
-            const Body& player = w.bodies.front();
+            const Focus player = focus_of(w);
             w.events.push_back(
                 Event{EventKind::WaveCleared, s.current, -1, player.x, player.y, player.z, 0.0f});
         }
@@ -262,18 +291,17 @@ void update_waves(World& w, const Rules& rules, bool called) {
     }
     if (new_wave) {
         s.current = s.next++;
-        s.waiting += wave_fighters(s.current, rules.wave.raid_every);
+        s.waiting += grown(wave_fighters(s.current, rules.wave.raid_every));
         s.since_s = 0.0f;
         s.cleared = false;
         w.base.sos_used = false; // an SOS for each wave (design/base.md)
     }
     int arrived = 0;
-    float height = w.bodies.front().z;
+    float height = focus_of(w).z;
     int alive = enemies_alive(w);
     // Those arriving together come in from one side.
-    const Side side =
-        s.waiting > 0 && alive < rules.wave.max_alive ? pick_side(w, rules) : Side::North;
-    while (s.waiting > 0 && alive < rules.wave.max_alive) {
+    const Side side = s.waiting > 0 && alive < max_alive ? pick_side(w, rules) : Side::North;
+    while (s.waiting > 0 && alive < max_alive) {
         const float z = arrive(w, rules, side, arrived);
         if (arrived == 0) {
             height = z;
@@ -287,10 +315,10 @@ void update_waves(World& w, const Rules& rules, bool called) {
             raid(w, rules, s.current);
         }
         // who: the wave's number; damage: how many it brings; z: about their height.
-        const Body& player = w.bodies.front();
+        const Focus player = focus_of(w);
         w.events.push_back(
             Event{EventKind::WaveArrived, s.current, -1, player.x, player.y, height,
-                  static_cast<float>(wave_fighters(s.current, rules.wave.raid_every))});
+                  static_cast<float>(grown(wave_fighters(s.current, rules.wave.raid_every)))});
     }
 }
 

@@ -11,6 +11,7 @@ add_executable(wof_tests
   test_needle_wag.cpp
   test_ai.cpp
   test_base.cpp
+  test_seats.cpp
   test_blast_fx.cpp
   test_bomb_model.cpp
   test_bombers.cpp

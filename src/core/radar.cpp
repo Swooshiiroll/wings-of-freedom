@@ -58,6 +58,14 @@ RadarPicture radar_picture(const World& w, std::size_t me, int locked, float mil
                                                                         : BlipKind::Fighter;
         add(b.x, b.y, b.z, kind, !p.friendly && p.body == locked);
     }
+    // Multiplayer: your teammates (design/multiplayer.md).
+    for (std::size_t s = 0; s < w.seats.size(); ++s) {
+        if (s == me || w.seats[s].state != SeatState::Flying || !in_the_fight(w.bodies[s])) {
+            continue;
+        }
+        const Body& b = w.bodies[s];
+        add(b.x, b.y, b.z, BlipKind::Teammate, false);
+    }
     return picture;
 }
 

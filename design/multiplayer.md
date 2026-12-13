@@ -56,50 +56,77 @@ The singleplayer Escalation (`flight.md`, Waves; `base.md`), flown together agai
 - **The battle never pauses** for a landing. (proposed) The Esc menu doesn't pause it either.
 - **Landing:** crossing the south edge lands you, as in singleplayer, with full service and the
   shop (`base.md`). The battle goes on, and after **30 s** at base (`mp.base_s`) you're put back in
-  the air, taking off as `base.md` describes.
+  the air. **Take off** leaves sooner. An SOS landing has no shop and no change of plane, as in
+  singleplayer.
+- **Taking off** (owner, 2026-12-12): at the game's start everyone takes off **together in
+  formation**, in lobby order: the leader in the middle, then right and left of it, a rank further
+  back each (`mp.formation_right_u`, `mp.formation_back_u`). Every later take-off, after a landing,
+  a respawn or a join, starts from **your own spot in that formation**, so take-offs never collide.
 - **One runway for the team:**
   - It closes for **2 minutes** after anyone's take-off **from a landing**, with `base.md`'s 30 s
     added for each bomber that reaches the base.
   - Respawns and late joiners take off without closing it.
   - While it's closed, nobody can land.
 - **SOS:** one per wave **for the whole team**.
-  - Any player can call it (hold P, 1 s) while the runway is closed and the team's SOS is unused.
+  - **It needs confirming** (owner, 2026-12-12). Any player can ask for it (hold P, 1 s) while
+    the runway is closed and the team's SOS is unused.
+    - The others see `<NAME> CALLS SOS - HOLD P TO CONFIRM` on the message strip (the pad's SOS
+      button for a pad player), with the time left. An alert sound comes with sound (v0.3).
+    - **Every other player flying** must hold SOS to confirm. Then the runway opens and the
+      escort comes.
+    - Not confirmed in **15 s** (`mp.sos_confirm_s`), the request lapses, and the team's SOS is
+      still unused.
+    - With nobody else flying, the caller's SOS is called at once.
   - It opens the runway until the next take-off from a landing closes it. **Everyone who lands
     meanwhile** gets an SOS landing: half the sortie's points banked, no shop.
+  - **The escort's kills** pay half their value to **anyone who lands under that SOS** (owner).
+    They go into the SOS's own pot, added to each SOS landing's points before its half is banked.
   - The escort covers everyone (`base.md`, The escort). Its four fighters are **shared among the
     players' nations**. (proposed) As evenly as they go, the caller's nation first.
   - (proposed) After the SOS, the escort stays 30 s past the take-off that closes the runway, then
     heads home.
 - **Waves:**
-  - **More enemies for each player:** each player after the first adds **50%** to every wave's
-    fighters (`mp.wave_per_player`), and the 6-in-the-air limit grows by the same share. The
-    pilots' skill is as in singleplayer.
+  - **More enemies for each player:** each player **in the game** (flying, at base or waiting to
+    respawn) after the first adds **50%** to every wave's fighters (`mp.wave_per_player`), and the
+    6-in-the-air limit grows by the same share, both rounded half up (wave 1 for two players: 1.5,
+    so 2). The pilots' skill is as in singleplayer.
   - **Where they come from:** measured from the **middle of the flying players**, at their average
-    height (today's 6,000 u away, within about 3,000 ft).
+    height (today's 6,000 u away, within about 3,000 ft). With nobody flying (all at base, or
+    falling), the waves carry on from the players' last middle.
   - **No calling the next wave early:** in multiplayer a wave comes only when the last is cleared.
     N does nothing, and the pad's L3 is the quick-message wheel.
 - **Who the enemies go for:**
   - **The escort first** (owner): while the SOS escort is flying, enemy fighters go for its
     fighters before any player. (proposed) Each goes for the escort fighter nearest it.
-  - Otherwise the **biggest threat**: the player with the most kills this sortie. With no kills
-    yet, or a tie, it's a random pick among the tied players.
-- **Shot down:** you **respawn after 10 s** (`mp.respawn_s`), taking off from base as after a
-  landing. Meanwhile the view **follows a teammate's plane**, Left and Right to switch, with the
-  countdown on screen. What you earned since your last landing is lost, as in singleplayer.
+  - Otherwise the **biggest threat**: the player with the most kills this sortie (planes, not
+    flak). With no kills yet, or a tie, it's a random pick among the tied players, and the pick
+    holds while that player is still among the most.
+- **Shot down:** you **respawn 10 s after your crash** (`mp.respawn_s`; owner: from the plane
+  hitting the ground, not from being shot down), taking off from your formation spot. Meanwhile
+  the view **follows a teammate's plane**, Left and Right to switch, with the countdown on screen.
+  What you earned since your last landing is lost, as in singleplayer.
 - **Joining a game already flying:** you join when the current wave is cleared, and take off in
-  the break before the next one.
+  the break before the next one. (proposed) Until then the view follows a teammate.
 - **The mission intro** (#233): it plays for everyone as the game starts, and for a late joiner's
   first take-off. Respawns and landings take off live.
 - **The game ends when every player is down at once** (all waiting to respawn), or when the host
   quits. A player can leave at any time, keeping what they've banked.
-- **Points:** each player's own. (proposed) They're banked at each landing into the player's
-  multiplayer save, with `base.md`'s damage tiers and wave bonus, as in singleplayer. Kills belong
-  to whoever shot the plane down, as now.
+- **Points go to everyone** (owner, 2026-12-12): each kill's value (and each flak gun's) goes into
+  **every player's** unbanked sortie points, each in their own chain. Each player banks their own
+  at their landings, with `base.md`'s damage tiers and wave bonus, and loses their own if they
+  crash first.
+- **The kill itself** counts for the player who did **the most damage** to that plane (owner): on
+  the scoreboard, and for the enemies' biggest threat. Rams count as damage: what the rammed plane
+  lost. A plane brought down by enemies colliding with each other counts for nobody, but still
+  pays everyone.
 - **Friendly fire:** a lobby setting, **on** by default. On, your rounds, bombs and blasts hit
   teammates, and teammates **collide**. Off, they pass through each other, as the escort does
   today. The same setting covers both (owner).
 - **Teamkills:** a lobby setting: no penalty, or a penalty. The penalty takes **that plane's kill
-  value** off your unbanked sortie points.
+  value** off your unbanked sortie points, down to 0.
+  - A teamkill is a player going down when a teammate did their plane the most damage in that life
+    (collisions count).
+  - It counts as a death for them, and as a kill for nobody.
 
 ### Versus free-for-all (phase 3)
 
@@ -318,7 +345,8 @@ In Squadrons, the team totals sit at the top.
 
 ## Leaving and dropping out
 
-- **A player leaves:** they keep what they've banked.
+- **A player leaves:** they keep what they've banked. Leaving in the air is like dropping out:
+  the plane goes down.
 - **A player drops out** (silent for 20 s):
   - In Co-op and free-for-all, their **plane goes down as if the pilot were killed**. What they
     hadn't banked is lost. They can join again as a late joiner.
@@ -384,10 +412,10 @@ In Squadrons, the team totals sit at the top.
   - **the aim height rule** stays each player's own, for their own rounds;
   - **the enemy height rule** and **Mid-air collisions** (with enemies) become lobby settings.
     Friendly fire covers teammates.
-- **Tuning:** `mp.base_s`, `mp.respawn_s`, `mp.countdown_s`, `mp.wave_per_player`,
-  `net.snapshot_hz` and `net.timeout_s`. Adding them bumps `kTuningFormat`. (proposed) The host's
-  tuning is the game's: the host sends its numbers in the lobby, so everyone flies by the same
-  rules.
+- **Tuning** (format 43, #338): `mp.base_s`, `mp.respawn_s`, `mp.wave_per_player`,
+  `mp.sos_confirm_s`, `mp.formation_right_u`, `mp.formation_back_u`, `mp.countdown_s`,
+  `net.snapshot_hz` and `net.timeout_s`. The host's tuning is the game's: the host sends its
+  numbers at join, so everyone flies by the same rules.
 - **The base, SOS and escort** (`base.md`): one runway and one SOS for the team in Co-op.
 - **Waves** (`flight.md`, Waves): more per player, from the players' middle, never called early.
 - **The mission intro** (#233): at the game's start, and for a late joiner's first take-off.

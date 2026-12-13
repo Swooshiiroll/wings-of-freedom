@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <vector>
 
 #include "core/map.hpp"
 #include "core/world.hpp"
@@ -23,27 +24,69 @@ namespace {
 
 constexpr float kSpacingU = 60.0f; // between the escort's places
 
-// Four escorts (design/base.md, design/aircraft_roster.md).
-void spawn_escort(World& w, const Rules& rules) {
-    const Body me = w.bodies.front(); // a copy: the vector grows
-    const PlaneId type = escort_type(static_cast<PlaneId>(me.type));
-    const Skill skill = skill_of(rules.ai, std::max(1, w.waves.current));
+// The escort's `i`th fighter (of rules.base.escorts), a `type`, covering body `ward`: from the
+// south of it, in its place across the line.
+void escort_fighter(World& w, const Rules& rules, PlaneId type, int ward, int i, Skill skill) {
+    const Body me = w.bodies[static_cast<std::size_t>(ward)]; // a copy: the vector grows
     const BaseParams& p = rules.base;
     const float y = std::max(50.0f, me.y - p.escort_behind_u); // from the south
-    for (int i = 0; i < p.escorts; ++i) {
-        const float side = static_cast<float>(i) - static_cast<float>(p.escorts - 1) * 0.5f;
-        const float x = me.x + side * kSpacingU;
-        const float heading = std::atan2(me.x - x, me.y - y) * 180.0f / std::numbers::pi_v<float>;
-        spawn_fighter(w, rules, type, Style::Turn, skill, x, y, me.z,
-                      std::fmod(heading + 360.0f, 360.0f));
-        Body& flown = w.bodies.back(); // spawned as an enemy: yours has a full engine
-        flown.enemy = false;
-        repair(flown, plane_of(rules, flown).damage);
-        Pilot& pilot = w.pilots.back();
-        pilot.friendly = true;
-        pilot.duty = Duty::Cover;
-        pilot.station_right_u = side * kSpacingU * 1.5f;
-        pilot.station_ahead_u = -40.0f - 30.0f * std::abs(side);
+    const float side = static_cast<float>(i) - static_cast<float>(p.escorts - 1) * 0.5f;
+    const float x = me.x + side * kSpacingU;
+    const float heading = std::atan2(me.x - x, me.y - y) * 180.0f / std::numbers::pi_v<float>;
+    spawn_fighter(w, rules, type, Style::Turn, skill, x, y, me.z,
+                  std::fmod(heading + 360.0f, 360.0f));
+    Body& flown = w.bodies.back(); // spawned as an enemy: yours has a full engine
+    flown.enemy = false;
+    repair(flown, plane_of(rules, flown).damage);
+    Pilot& pilot = w.pilots.back();
+    pilot.friendly = true;
+    pilot.duty = Duty::Cover;
+    pilot.ward = ward;
+    pilot.station_right_u = side * kSpacingU * 1.5f;
+    pilot.station_ahead_u = -40.0f - 30.0f * std::abs(side);
+}
+
+// Four escorts (design/base.md, design/aircraft_roster.md). In multiplayer they're shared out
+// over the players flying, the SOS's caller first, each covering one; and their planes over the
+// players' nations, the caller's first (owner, 2026-12-12).
+void spawn_escort(World& w, const Rules& rules) {
+    const Skill skill = skill_of(rules.ai, std::max(1, w.waves.current));
+    const int escorts = rules.base.escorts;
+    if (!seated(w)) {
+        const PlaneId type = escort_type(static_cast<PlaneId>(w.bodies.front().type));
+        for (int i = 0; i < escorts; ++i) {
+            escort_fighter(w, rules, type, 0, i, skill);
+        }
+        return;
+    }
+    const int seats = static_cast<int>(w.seats.size());
+    const int caller = std::clamp(w.match.sos_caller, 0, seats - 1);
+    std::vector<int> wards; // the players flying, from the caller round
+    for (int k = 0; k < seats; ++k) {
+        const int s = (caller + k) % seats;
+        if (w.seats[static_cast<std::size_t>(s)].state == SeatState::Flying &&
+            w.bodies[static_cast<std::size_t>(s)].outcome == Outcome::Flying) {
+            wards.push_back(s);
+        }
+    }
+    if (wards.empty()) {
+        return;
+    }
+    std::vector<int> by_nation; // the first of the wards of each nation, in the same order
+    for (const int s : wards) {
+        const Nation n = plane_type(w.bodies[static_cast<std::size_t>(s)].type).nation;
+        if (std::none_of(by_nation.begin(), by_nation.end(), [&](int other) {
+                return plane_type(w.bodies[static_cast<std::size_t>(other)].type).nation == n;
+            })) {
+            by_nation.push_back(s);
+        }
+    }
+    for (int i = 0; i < escorts; ++i) {
+        const int ward = wards[static_cast<std::size_t>(i) % wards.size()];
+        const int of = by_nation[static_cast<std::size_t>(i) % by_nation.size()];
+        const PlaneId type =
+            escort_type(static_cast<PlaneId>(w.bodies[static_cast<std::size_t>(of)].type));
+        escort_fighter(w, rules, type, ward, i, skill);
     }
 }
 
@@ -55,45 +98,58 @@ void dismiss_escort(World& w) noexcept {
     }
 }
 
-void say(World& w, EventKind kind) {
-    const Body& me = w.bodies.front();
-    w.events.push_back(Event{kind, 0, -1, me.x, me.y, me.z, 0.0f});
+// A base event, at body `who` (singleplayer's: body 0, yours); in multiplayer -1 puts it at the
+// players' middle.
+void say(World& w, EventKind kind, int who = 0) {
+    if (who < 0) {
+        w.events.push_back(Event{kind, -1, -1, w.match.mid_x, w.match.mid_y, w.match.mid_z, 0.0f});
+        return;
+    }
+    const Body& me = w.bodies[static_cast<std::size_t>(who)];
+    w.events.push_back(Event{kind, who, -1, me.x, me.y, me.z, 0.0f});
 }
 
 } // namespace
 
-bool call_sos(World& w, const Rules& rules) {
+bool call_sos(World& w, const Rules& rules, int caller) {
     BaseState& s = w.base;
-    if (w.bodies.empty() || w.bodies.front().outcome != Outcome::Flying || s.closed_s <= 0.0f ||
-        s.sos_used) {
+    if (caller < 0 || static_cast<std::size_t>(caller) >= w.bodies.size() ||
+        w.bodies[static_cast<std::size_t>(caller)].outcome != Outcome::Flying ||
+        s.closed_s <= 0.0f || s.sos_used) {
         return false;
     }
     s.closed_s = 0.0f;
     s.sos_used = true;
     s.sos_open = true;
     s.escort_in_s = rules.base.sos_escort_s;
-    say(w, EventKind::SosCalled);
+    if (seated(w)) {
+        w.match.sos_caller = caller;
+        w.match.escort_pot = 0; // this SOS's escort starts with nothing earned
+    }
+    say(w, EventKind::SosCalled, caller);
     return true;
 }
 
 void base_tick(World& w, const Rules& rules, float dt) {
-    if (w.bodies.empty() || w.bodies.front().outcome != Outcome::Flying) {
+    const bool seats = seated(w);
+    if (!seats && (w.bodies.empty() || w.bodies.front().outcome != Outcome::Flying)) {
         return;
     }
+    const int at = seats ? -1 : 0; // where its events are
     BaseState& s = w.base;
     if (s.closed_s > 0.0f) {
         s.closed_s -= dt;
         if (s.closed_s <= 0.0f) {
             s.closed_s = 0.0f;
-            say(w, EventKind::RunwayOpened);
+            say(w, EventKind::RunwayOpened, at);
         }
     }
-    if (s.escort_in_s >= 0.0f) {
+    if (s.escort_in_s >= 0.0f && (!seats || players_flying(w) > 0)) {
         s.escort_in_s -= dt;
         if (s.escort_in_s <= 0.0f) {
             s.escort_in_s = -1.0f;
             spawn_escort(w, rules);
-            say(w, EventKind::EscortArrived);
+            say(w, EventKind::EscortArrived, at);
         }
     }
     if (s.escort_leave_s >= 0.0f) {
@@ -105,9 +161,10 @@ void base_tick(World& w, const Rules& rules, float dt) {
     }
 }
 
-bool land(World& w) noexcept {
+bool land(World& w, int body) noexcept {
+    (void)body; // whose landing: one base for everyone; the seat keeps its own SOS landing
     BaseState& s = w.base;
-    if (s.escort_in_s >= 0.0f) {
+    if (!seated(w) && s.escort_in_s >= 0.0f) {
         s.escort_in_s = -1.0f;
         s.escort_waiting = true;
     }
@@ -146,6 +203,30 @@ void take_off(World& w, const Rules& rules, int fit) {
     if (!sos_landing) {
         dismiss_escort(w);
     }
+}
+
+void take_off(World& w, const Rules& rules, int body, TakeOff kind) {
+    if (body < 0 || static_cast<std::size_t>(body) >= w.bodies.size()) {
+        return;
+    }
+    Body& me = w.bodies[static_cast<std::size_t>(body)];
+    const Look look = me.look; // its paint flies out again with it
+    const PlaneId type = static_cast<std::size_t>(body) < rules.fits.size()
+                             ? rules.fits[static_cast<std::size_t>(body)].type
+                             : static_cast<PlaneId>(me.type);
+    const auto [x, y] = formation_spot(rules, body);
+    me = new_plane(rules, type, x, y, 0.0f, body);
+    me.look = look;
+    if (kind == TakeOff::Landing) {
+        BaseState& s = w.base;
+        s.closed_s = rules.base.closed_s;
+        if (s.sos_open) { // the take-off that ends the SOS: the escort stays a while longer
+            s.sos_open = false;
+            s.escort_leave_s = rules.base.escort_after_s;
+        }
+    }
+    w.events.push_back(
+        Event{EventKind::SeatTookOff, body, -1, me.x, me.y, me.z, static_cast<float>(kind)});
 }
 
 int escorts_flying(const World& w) noexcept {

@@ -285,6 +285,9 @@ void collide(World& w, const Rules& rules) {
             w.touching.push_back(pair);
             blame_collision(a, ran_a, fell_a);
             blame_collision(b, ran_b, fell_b);
+            // Multiplayer: what each lost, against the other (kills and teamkills go by damage).
+            note_hurt(w, ia, jb, ta - total_hp(a));
+            note_hurt(w, jb, ia, tb - total_hp(b));
             w.events.push_back(
                 Event{EventKind::Collision, broken,
                       broken == static_cast<int>(i) ? static_cast<int>(j) : static_cast<int>(i),
@@ -401,9 +404,26 @@ void top_up(Body& b, const PlaneRules& plane) noexcept {
     b.fuel = 1.0f;
 }
 
+// The player who did the most damage to a pilot's plane (multiplayer), or -1 if none did (it went
+// down in a collision of enemies).
+int most_damage(const Pilot& p) noexcept {
+    int pick = -1;
+    float best = 0.0f;
+    for (int s = 0; s < kMaxSeats; ++s) {
+        if (p.damage_by[static_cast<std::size_t>(s)] > best) {
+            best = p.damage_by[static_cast<std::size_t>(s)];
+            pick = s;
+        }
+    }
+    return pick;
+}
+
 // A kill is an enemy going down (or gone) after the player or the escort damaged it, or after any
-// collision (marked in collide). EnemyDown's `by` is 0 for yours, or the escort plane's.
+// collision (marked in collide). EnemyDown's `by` is 0 for yours, or the escort plane's. In
+// multiplayer every player's hits count, and `by` is the player who did it the most damage
+// (design/multiplayer.md), or -1 when no player hurt it.
 void credit_kills(World& w) {
+    const bool seats = seated(w);
     for (const Event& e : w.events) {
         if ((e.kind != EventKind::RoundHitPlane && e.kind != EventKind::BlastHitPlane) ||
             e.who <= 0 || e.by < 0) {
@@ -411,8 +431,11 @@ void credit_kills(World& w) {
         }
         const Team from = team_of(w, e.by);
         if (Pilot* p = pilot_of(w, static_cast<std::size_t>(e.who)); p != nullptr) {
-            if (from == Team::Player && e.by == 0) {
+            if (from == Team::Player && (seats ? seat_of(w, e.by) >= 0 : e.by == 0)) {
                 p->hurt = true;
+                if (seats) {
+                    p->damage_by[static_cast<std::size_t>(e.by)] += e.damage;
+                }
             } else if (from == Team::Escort) {
                 p->escort_by = e.by;
             }
@@ -424,8 +447,8 @@ void credit_kills(World& w) {
                           b.outcome == Outcome::ShotDown || b.outcome == Outcome::PilotKilled;
         if (!p.friendly && (p.hurt || p.escort_by >= 0) && !p.counted && lost) {
             p.counted = true;
-            const int by = p.hurt ? 0 : p.escort_by;
-            w.waves.kills += by == 0 ? 1 : 0;
+            const int by = p.hurt ? (seats ? most_damage(p) : 0) : p.escort_by;
+            w.waves.kills += (seats ? p.hurt : by == 0) ? 1 : 0;
             w.events.push_back(Event{EventKind::EnemyDown, p.body, by, b.x, b.y, b.z, 0.0f});
         }
     }
@@ -456,8 +479,10 @@ void step(World& world, std::span<const InputCommand> commands, const Rules& rul
     const bool called = std::any_of(commands.begin(), commands.end(),
                                     [](const InputCommand& c) { return c.next_wave; });
     update_waves(world, rules, called);
-    if (std::any_of(commands.begin(), commands.end(),
-                    [](const InputCommand& c) { return c.sos; })) {
+    if (seated(world)) {
+        seats_sos(world, rules, commands); // asked for, then confirmed by the others flying
+    } else if (std::any_of(commands.begin(), commands.end(),
+                           [](const InputCommand& c) { return c.sos; })) {
         call_sos(world, rules);
     }
     base_tick(world, rules, kTickSeconds);
@@ -532,6 +557,7 @@ void step(World& world, std::span<const InputCommand> commands, const Rules& rul
     }
     credit_kills(world);
     count_through(world, rules);
+    seats_tick(world, rules); // multiplayer's landings, crashes, take-offs and points
     ++world.tick;
 }
 

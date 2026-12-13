@@ -63,6 +63,11 @@ void score_kill(RunScore& s, Role role, const ScoreParams& p) noexcept;
 void score_kill(RunScore& s, const PlaneType& t, const ScoreParams& p) noexcept;
 // A flak gun destroyed: in the chain like a kill.
 void score_gun(RunScore& s, bool heavy, const ScoreParams& p) noexcept;
+// Points worth `base` into the chain, with nothing added to the tally: multiplayer pays each kill
+// to every player, while the kill counts only for whoever did the most damage (core/seats.hpp).
+void score_points(RunScore& s, int base, const ScoreParams& p) noexcept;
+// A kill of a plane of type `t` in the tally only, without its points.
+void count_kill(RunScore& s, const PlaneType& t) noexcept;
 
 // One tick, after the world's step: the chain's clock, new waves and the player's kills.
 void score_tick(RunScore& s, const World& w, const ScoreParams& p, float dt) noexcept;

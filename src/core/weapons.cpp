@@ -71,6 +71,10 @@ struct Vec {
             return rules.enemy_height_rule;
         }
     }
+    // Multiplayer: each player's own aim height rule (design/multiplayer.md).
+    if (const int s = seat_of(w, owner); s >= 0) {
+        return w.seats[static_cast<std::size_t>(s)].aim;
+    }
     return rules.height_rule;
 }
 
@@ -117,7 +121,10 @@ void auto_aim(const World& w, std::size_t shooter, const WeaponParams& p, Round&
     };
     for (std::size_t j = 0; j < w.bodies.size(); ++j) {
         const Body& o = w.bodies[j];
-        if (j != shooter && o.outcome == Outcome::Flying &&
+        // Never at a teammate in multiplayer, friendly fire or not.
+        const bool teammate =
+            seat_of(w, static_cast<int>(shooter)) >= 0 && seat_of(w, static_cast<int>(j)) >= 0;
+        if (j != shooter && o.outcome == Outcome::Flying && !teammate &&
             !spared(w, static_cast<int>(shooter), static_cast<int>(j))) {
             consider(o.x, o.y, o.z);
         }

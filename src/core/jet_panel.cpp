@@ -203,7 +203,7 @@ void radar(const PanelState& s, Painter& p) {
     for (const Blip& b : seen.blips) {
         const int x = inside(cx + b.x * half, m.x, m.w);
         const int y = inside(cy - b.y * half, m.y, m.h);
-        if (b.kind == BlipKind::Escort) {
+        if (b.kind == BlipKind::Escort || b.kind == BlipKind::Teammate) {
             c.fill({x - 1, y - 1, 3, 3}, kGood);
             continue;
         }

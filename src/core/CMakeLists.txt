@@ -46,6 +46,7 @@ add_library(wof_core STATIC
   raster.cpp
   releases.cpp
   score.cpp
+  seats.cpp
   secret.cpp
   self_update.cpp
   settings.cpp

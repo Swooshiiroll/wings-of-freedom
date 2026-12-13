@@ -1,0 +1,128 @@
+#pragma once
+
+#include <cstdint>
+#include <span>
+#include <utility>
+#include <vector>
+
+#include "core/ai.hpp"
+#include "core/input.hpp"
+#include "core/score.hpp"
+#include "core/weapons.hpp"
+
+namespace wof {
+
+struct World;
+struct Rules;
+
+// Multiplayer's seats (design/multiplayer.md, Co-op Escalation): one per player, seat s flying
+// body s. A world without seats is singleplayer, and every rule here sits behind seated(w), so
+// singleplayer plays exactly as it always has.
+
+// tuning.txt `mp.*`, all (start) values.
+struct MpParams {
+    float base_s = 30.0f;            // at base this long while the battle goes on, then back up
+    float respawn_s = 10.0f;         // after your crash, this long until you take off again
+    float wave_per_player = 0.5f;    // each player after the first adds this share to a wave
+    float sos_confirm_s = 15.0f;     // an SOS request waits this long for the others to confirm
+    float formation_right_u = 60.0f; // take-off spots: this far apart across,
+    float formation_back_u = 40.0f;  // and each rank this far behind the one ahead
+    float countdown_s = 10.0f;       // the lobby's countdown once everyone is ready
+
+    friend constexpr bool operator==(const MpParams&, const MpParams&) = default;
+};
+
+enum class SeatState : std::uint8_t {
+    Empty,   // nobody in it: its plane parked off the battle
+    Joining, // in the game, waiting for the wave to be cleared to take off
+    Flying,
+    AtBase, // landed: serviced and shopping for mp.base_s
+    Down,   // crashed: respawning in mp.respawn_s
+};
+
+// How a seat's plane takes off (core/base.hpp, take_off).
+enum class TakeOff : std::uint8_t {
+    Start,   // the game's start: everyone together, in formation
+    Landing, // after a landing: this closes the runway
+    Respawn, // after a crash
+    Join,    // a late joiner's first
+};
+
+struct Seat {
+    SeatState state = SeatState::Empty;
+    float timer_s = 0.0f;                   // AtBase: until the take-off; Down: until the respawn
+    HeightRule aim = HeightRule::Forgiving; // this player's own aim height rule
+    bool sos_landing = false;               // the last landing was under the SOS
+    bool go_now = false;                    // asked to take off before its time at base is up
+    bool leaving = false;                   // leaving the game: empty once down or landed
+    RunScore score;                         // this sortie, unbanked
+    RunTally tally;                         // the whole game
+    Payout last;                            // the last landing's
+    int deaths = 0;
+    int teamkills = 0;
+    // What has hit this plane since it took off: the body (or -2 for flak) and how much. The
+    // teamkill rule reads it when the plane goes down.
+    std::vector<std::pair<int, float>> hurt_by;
+};
+
+// An SOS asked for and waiting for the other players to confirm it (owner, 2026-12-12).
+struct SosRequest {
+    int caller = -1; // -1: none
+    float timer_s = 0.0f;
+    std::uint32_t confirmed = 0; // a bit per seat
+};
+
+// The game's own rules, set in the lobby, and where it's up to.
+struct Match {
+    bool friendly_fire = true;     // players' fire, blasts and collisions reach each other
+    bool teamkill_penalty = false; // a teamkill takes its plane's kill value off the killer
+    bool enemy_collisions = true;  // players and enemies collide (the Mid-air collisions option)
+    bool over = false;             // every player was down at once
+    SosRequest sos;
+    int sos_caller = 0; // who called the last SOS: their escort fighters come first
+    int escort_pot = 0; // the escort's kills' share this SOS: paid into each SOS landing
+    // The flying players' middle, and their average height; kept when nobody is flying.
+    float mid_x = 0.0f;
+    float mid_y = 0.0f;
+    float mid_z = 0.0f;
+};
+
+// Whether the world has seats: a multiplayer game.
+[[nodiscard]] bool seated(const World& w) noexcept;
+// The seat flying `body`, or -1 (an AI's plane, or singleplayer).
+[[nodiscard]] int seat_of(const World& w, int body) noexcept;
+// Players in the game: every seat that isn't empty, flying or not.
+[[nodiscard]] int players_in_game(const World& w) noexcept;
+// Players flying now.
+[[nodiscard]] int players_flying(const World& w) noexcept;
+// A number of enemies grown for the players in the game: each after the first adds
+// mp.wave_per_player of it, rounded half up. One player (or singleplayer) leaves it as it is.
+[[nodiscard]] int scaled_for_players(int n, int players, float per_player) noexcept;
+
+// Where seat `s` takes off: its place in the formation (lobby order: the leader in the middle,
+// then right and left of it a rank further back each), just north of the south edge.
+[[nodiscard]] std::pair<float, float> formation_spot(const Rules& rules, int s) noexcept;
+
+// Starts a game: `count` seats, seat s flying body s (so call it before any other plane is in the
+// world) and fit s (rules.fits). The seats in `occupied` (a bit per seat) take off together in
+// formation; the others are empty, their planes parked.
+void start_seats(World& w, const Rules& rules, int count, std::uint32_t occupied);
+// A player arrives in an empty seat: they take off when the current wave is cleared.
+void join_seat(World& w, int s);
+// A player leaves: in the air their plane goes down as if its pilot were killed, and the seat is
+// empty once it has crashed; at base or down, at once.
+void leave_seat(World& w, const Rules& rules, int s);
+// A player at base asks to take off before their time there is up.
+void request_take_off(World& w, int s) noexcept;
+
+// The SOS from the players' commands this tick (step() calls it): a request any player flying
+// starts, which the others flying confirm; with nobody else flying it's called at once.
+void seats_sos(World& w, const Rules& rules, std::span<const InputCommand> commands);
+// A collision's damage, `amount` of hit points lost by body `body` to body `by`: a player's for the
+// teamkill rule, or an enemy's against the player who rammed it (its kill goes by damage done).
+void note_hurt(World& w, int body, int by, float amount);
+// One tick, at the end of step(): the players' landings, crashes and take-offs, their points
+// (everyone's, the kill counted for whoever did the most damage), the middle, and the game's end.
+void seats_tick(World& w, const Rules& rules);
+
+} // namespace wof

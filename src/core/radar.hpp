@@ -18,7 +18,7 @@ inline constexpr std::array<float, 3> kRadarMiles{2.0f, 5.0f, 12.0f};
 inline constexpr int kRadarStart = 1;        // every flight starts on 5 miles
 inline constexpr float kRadarLevelU = 20.0f; // within this of your height reads as level
 
-enum class BlipKind : std::uint8_t { Fighter, Bomber, Escort };
+enum class BlipKind : std::uint8_t { Fighter, Bomber, Escort, Teammate };
 
 struct Blip {
     float x = 0.0f; // east of you

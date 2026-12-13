@@ -123,6 +123,9 @@ enum class Escape : std::uint8_t {
     Dive,
 };
 
+// The most players in one game (design/multiplayer.md): seat s flies body s (core/seats.hpp).
+inline constexpr int kMaxSeats = 8;
+
 // One enemy pilot.
 struct Pilot {
     int body = -1;  // the plane it flies (World::bodies)
@@ -167,6 +170,10 @@ struct Pilot {
     bool friendly = false;  // your escort, not an enemy
     bool leaving = false;   // the escort heading home
     int escort_by = -1;     // an escort plane that has damaged or rammed it
+    // Multiplayer (core/seats.hpp): the player an escort covers, and how much damage each player
+    // has done to this plane (its kill goes to whoever did the most).
+    int ward = 0;
+    std::array<float, kMaxSeats> damage_by{};
 };
 
 // A new pilot for the body, hunting body 0 (the player), starting its style's first phase.

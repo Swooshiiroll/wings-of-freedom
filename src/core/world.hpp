@@ -18,6 +18,7 @@
 #include "core/progress.hpp"
 #include "core/rng.hpp"
 #include "core/score.hpp"
+#include "core/seats.hpp"
 #include "core/targeting.hpp"
 #include "core/targets.hpp"
 #include "core/upgrades.hpp"
@@ -68,6 +69,7 @@ struct Rules {
     Prices price;
     AutoTargetParams autotarget;
     BaseParams base;
+    MpParams mp;
     // Game options (settings.txt), not tuning: how the players' and the AI pilots' rounds judge
     // height.
     HeightRule height_rule = HeightRule::Forgiving;
@@ -125,6 +127,10 @@ struct World {
     std::vector<std::pair<int, int>> touching;
     Rng rng{0x5eedu}; // where hits land; seed it per run
     std::int64_t tick = 0;
+    // Multiplayer (core/seats.hpp): a seat per player, seat s flying body s. Empty in
+    // singleplayer, which then plays exactly as it always has.
+    std::vector<Seat> seats;
+    Match match;
 };
 
 // A plane of a type, ready for a run: in the air with the start values, armed with its guns and

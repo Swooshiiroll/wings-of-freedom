@@ -8,6 +8,25 @@ them under its version (see CLAUDE.md, "Releasing").
 - **Design: multiplayer** (#336): `design/multiplayer.md`, the spec for Co-op Escalation, Versus
   free-for-all and Squadrons, up to 8 players, with the host's PC running the battle. It covers
   multiplayer saves, the lobby, chat and the order of the phases, for the owner to confirm.
+- **Multiplayer 1, seats in the simulation** (#338): the world can now hold a seat per player
+  (`core/seats.*`) for Co-op Escalation. Nothing in the game uses it yet, and singleplayer plays
+  exactly as before: a scripted Escalation run gives the same trace on main and on this change.
+  - **Landing:** the battle goes on while you're at base (30 s, or Take off sooner).
+  - **Runway and SOS:** one runway and one SOS a wave for the team. Only a take-off from a
+    landing closes the runway. The SOS is asked for and must be confirmed by every other player
+    flying within 15 s, unless nobody else is flying.
+  - **Respawns and the end:** a respawn 10 s after your crash, from your own formation spot. Late
+    joiners come in when a wave is cleared. The game ends when every player is down at once.
+  - **Waves:** +50% fighters for each player in the game after the first, coming from the flying
+    players' middle, and never called early.
+  - **Enemies:** they go for the SOS escort first, then the player with the most kills.
+  - **The escort:** shared out over the players and their nations, the caller's first.
+  - **Points:** every kill pays every player. The kill counts for whoever did it the most damage.
+    The escort's kills pay into each SOS landing.
+  - **Friendly fire and teamkills:** friendly fire (fire and collisions) and the teamkill penalty
+    are match settings.
+  - **Per player:** each player's aim height rule, and teammates on the radar.
+  - **Tuning:** format 43 (`mp.*`, `net.*`).
 
 ## [0.1.0] - 2026-12-12
 
