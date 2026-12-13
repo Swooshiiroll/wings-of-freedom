@@ -20,6 +20,8 @@ bool HostLink::open(const HostOptions& options, const Lobby& lobby) {
     sync_ = HostSync(o.max_players);
     start_ = GameStart{};
     names_.assign(lobby_.seats.size(), std::string());
+    peers_.assign(lobby_.seats.size(), PeerInfo{});
+    sent_away_.assign(lobby_.seats.size(), 0);
     flak_due_.assign(lobby_.seats.size(), false);
     waiting_.clear();
     out_early_.clear();
@@ -118,6 +120,8 @@ void HostLink::service(World& w, const Rules& rules) {
         case HostEvent::Kind::Joined: {
             if (seat < names_.size()) {
                 names_[seat] = e.info.name;
+                peers_[seat] = e.info;
+                sent_away_[seat] = 0;
             }
             // The plane they'll fly: their seat's in a battle, else the host's (until the game
             // finds their save: take_joined, then a SaveUpdate and the lobby's plane).
@@ -157,10 +161,20 @@ void HostLink::service(World& w, const Rules& rules) {
             }
             if (seat < names_.size()) {
                 names_[seat].clear();
+                peers_[seat] = PeerInfo{};
             }
             lobby_leave(lobby_, e.seat);
             send_roster();
-            news_.push_back(e.info.name + (e.timed_out ? " LOST CONTACT" : " LEFT"));
+            {
+                const std::uint8_t away = seat < sent_away_.size() ? sent_away_[seat] : 0;
+                news_.push_back(e.info.name + (away == 2     ? " WAS BANNED"
+                                               : away == 1   ? " WAS KICKED"
+                                               : e.timed_out ? " LOST CONTACT"
+                                                             : " LEFT"));
+                if (seat < sent_away_.size()) {
+                    sent_away_[seat] = 0;
+                }
+            }
             break;
         case HostEvent::Kind::Inputs:
             if (!lobby_.in_game) {
@@ -267,6 +281,20 @@ std::vector<std::string> HostLink::take_news() {
     return std::exchange(news_, {});
 }
 
+void HostLink::remove(int seat, bool banned) {
+    const auto s = static_cast<std::size_t>(seat);
+    if (peer(seat) == nullptr) {
+        return;
+    }
+    sent_away_[s] = banned ? 2 : 1;
+    host_.remove(seat, banned);
+}
+
+const PeerInfo* HostLink::peer(int seat) const noexcept {
+    const auto s = static_cast<std::size_t>(seat);
+    return seat > 0 && s < peers_.size() && peers_[s].seat == seat ? &peers_[s] : nullptr;
+}
+
 // --- A player's game ----------------------------------------------------------------------------
 
 bool JoinLink::join(const Address& to, const Player& me, std::string version, std::string password,
@@ -315,6 +343,7 @@ std::vector<JoinNews> JoinLink::service(const Rules& rules) {
             n.kind = JoinNews::Kind::Lost;
             n.text = e.lost == LostReason::Closed     ? "THE HOST CLOSED THE GAME"
                      : e.lost == LostReason::Removed  ? "THE HOST SENT YOU AWAY"
+                     : e.lost == LostReason::Banned   ? "THE HOST BANNED YOU FROM THIS GAME"
                      : e.lost == LostReason::NoAnswer ? "NO GAME FOUND AT " + to_
                      : e.lost == LostReason::Unproved ? std::string("THE HOST DIDN'T PROVE ITS KEY")
                                                       : "LOST CONTACT WITH THE HOST";

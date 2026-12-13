@@ -326,15 +326,29 @@ std::string refuse_text(const Refuse& r, std::string_view our_version) {
     case RefuseReason::NotListed:
         return "THE HOST ONLY LETS LISTED PLAYERS IN";
     case RefuseReason::Ping:
-        return "YOUR PING IS OVER THE HOST'S LIMIT";
+        return "PING TOO HIGH: OVER THE HOST'S LIMIT";
     case RefuseReason::Name:
-        return "A PLAYER THERE ALREADY HAS YOUR NAME";
+        return "THAT NAME IS TAKEN HERE";
     case RefuseReason::BadProof:
         return "YOUR KEY DIDN'T CHECK OUT";
     case RefuseReason::Closed:
         return "THE HOST ISN'T TAKING PLAYERS NOW";
     }
     return "REFUSED";
+}
+
+std::string refuse_advice(RefuseReason r) {
+    switch (r) {
+    case RefuseReason::Version:
+    case RefuseReason::Protocol:
+        return "Switch versions in the launcher.";
+    case RefuseReason::NotListed:
+        return "Ask the host to add your IP to their list.";
+    case RefuseReason::Name:
+        return "Change it with Pilot name on the Multiplayer menu.";
+    default:
+        return "";
+    }
 }
 
 std::vector<std::uint8_t> encode(const Welcome& m) {
@@ -426,6 +440,26 @@ bool decode(std::span<const std::uint8_t> msg, Roster& out) {
         return false;
     }
     out = std::move(m);
+    return true;
+}
+
+std::vector<std::uint8_t> encode(const PingCheck& m) {
+    ByteWriter w = start_msg(MsgKind::PingCheck);
+    w.u8(m.n);
+    return w.take();
+}
+
+bool decode(std::span<const std::uint8_t> msg, PingCheck& out) {
+    ByteReader r(msg);
+    if (!open_msg(msg, MsgKind::PingCheck, r)) {
+        return false;
+    }
+    PingCheck m;
+    m.n = r.u8();
+    if (!r.done()) {
+        return false;
+    }
+    out = m;
     return true;
 }
 

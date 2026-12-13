@@ -6,6 +6,7 @@
 #include <cstring>
 #include <utility>
 
+#include "core/ip_list.hpp"
 #include "core/slots.hpp"
 
 #include <enet/enet.h>
@@ -19,6 +20,7 @@ int g_users = 0; // startup() calls not yet shut down
 constexpr enet_uint32 kLeaving = 1; // the player left
 constexpr enet_uint32 kRemoved = 2; // the host sent them away
 constexpr enet_uint32 kClosed = 3;  // the host closed the game
+constexpr enet_uint32 kBanned = 4;  // the host sent them away and banned them
 
 constexpr enet_uint32 kHandshakeMs = 10000; // a joiner not in by then is dropped
 // Each ENet channel is sealed on its own (net/crypto.hpp).
@@ -118,7 +120,8 @@ namespace {
 
 // Where a connection is in joining.
 struct Joiner {
-    enum class Stage : std::uint8_t { Hello, Proof, In, Refused } stage = Stage::Hello;
+    // Ping: their key checked out, and the host's ping limit measures them before they're in.
+    enum class Stage : std::uint8_t { Hello, Proof, Ping, In, Refused } stage = Stage::Hello;
     ENetPeer* peer = nullptr;
     enet_uint32 since_ms = 0; // when it connected
     Hello hello;
@@ -128,6 +131,9 @@ struct Joiner {
     PeerInfo info;
     bool leaving = false; // said Bye
     bool removed = false; // the host sent it away
+    // The ping limit's measure: the round trips so far, and the one on its way.
+    std::vector<int> pings;
+    enet_uint32 ping_sent_ms = 0;
 };
 
 // To a joiner, sealed under its join's keys (nothing before it has them).
@@ -216,6 +222,17 @@ struct Host::Impl {
     void on_hello(ENetPeer* peer, Joiner& j, std::span<const std::uint8_t> msg);
     void on_proof(ENetPeer* peer, Joiner& j, enet_uint8 channel,
                   std::span<const std::uint8_t> sealed, std::vector<HostEvent>& out);
+    // The ping limit (design/multiplayer.md, The host's powers): kPingChecks pings, one at a time,
+    // judged on the middle one.
+    void send_ping(ENetPeer* peer, Joiner& j) {
+        j.ping_sent_ms = enet_time_get();
+        send_sealed(peer, Channel::Session,
+                    encode(PingCheck{static_cast<std::uint8_t>(j.pings.size())}), true);
+    }
+    void on_ping(ENetPeer* peer, Joiner& j, enet_uint8 channel,
+                 std::span<const std::uint8_t> sealed, std::vector<HostEvent>& out);
+    // In: a seat, the Welcome, and a Joined event (or Full, or Name, if that changed meanwhile).
+    void let_in(ENetPeer* peer, Joiner& j, std::vector<HostEvent>& out);
     void on_receive(ENetPeer* peer, enet_uint8 channel, std::span<const std::uint8_t> sealed,
                     std::vector<HostEvent>& out);
 };
@@ -346,19 +363,59 @@ void Host::Impl::on_proof(ENetPeer* peer, Joiner& j, enet_uint8 channel,
             return;
         }
     }
-    seats[static_cast<std::size_t>(seat)] = peer;
     j.info = info;
+    if (options.ping_limit_ms > 0) { // measured first (owner: once, as they join)
+        j.stage = Joiner::Stage::Ping;
+        send_ping(peer, j);
+        return;
+    }
+    let_in(peer, j, out);
+}
+
+void Host::Impl::on_ping(ENetPeer* peer, Joiner& j, enet_uint8 channel,
+                         std::span<const std::uint8_t> sealed, std::vector<HostEvent>& out) {
+    std::vector<std::uint8_t> msg;
+    PingCheck back;
+    if (channel != static_cast<enet_uint8>(Channel::Session) ||
+        !j.seal.open(channel, sealed, msg) || !decode(msg, back) || back.n != j.pings.size()) {
+        return; // not the answer to the ping on its way: dropped
+    }
+    j.pings.push_back(static_cast<int>(enet_time_get() - j.ping_sent_ms));
+    if (j.pings.size() < static_cast<std::size_t>(kPingChecks)) {
+        send_ping(peer, j);
+        return;
+    }
+    if (judged_ping(j.pings) > options.ping_limit_ms) {
+        refuse(peer, j, RefuseReason::Ping);
+        return;
+    }
+    let_in(peer, j, out);
+}
+
+void Host::Impl::let_in(ENetPeer* peer, Joiner& j, std::vector<HostEvent>& out) {
+    // (While their ping was measured, the last seat may have gone, or their name.)
+    const int seat = free_seat();
+    if (seat < 0) {
+        refuse(peer, j, RefuseReason::Full);
+        return;
+    }
+    if (name_taken(j.info.name, &j.info.key)) {
+        refuse(peer, j, RefuseReason::Name);
+        return;
+    }
+    j.info.seat = seat;
+    seats[static_cast<std::size_t>(seat)] = peer;
     j.stage = Joiner::Stage::In;
     Welcome welcome;
     welcome.seat = static_cast<std::uint8_t>(seat);
     welcome.max_players = static_cast<std::uint8_t>(options.max_players);
     welcome.tuning = options.tuning;
-    welcome.save = options.save_for ? options.save_for(info) : std::string();
+    welcome.save = options.save_for ? options.save_for(j.info) : std::string();
     send_sealed(peer, Channel::Session, encode(welcome), true);
     HostEvent e;
     e.kind = HostEvent::Kind::Joined;
     e.seat = seat;
-    e.info = info;
+    e.info = j.info;
     out.push_back(std::move(e));
 }
 
@@ -374,6 +431,9 @@ void Host::Impl::on_receive(ENetPeer* peer, enet_uint8 channel,
         return;
     case Joiner::Stage::Proof:
         on_proof(peer, *j, channel, sealed, out);
+        return;
+    case Joiner::Stage::Ping:
+        on_ping(peer, *j, channel, sealed, out);
         return;
     case Joiner::Stage::In: {
         // Sealed: one forged, damaged or replayed is dropped, as a lost one would be.
@@ -515,7 +575,8 @@ std::vector<HostEvent> Host::service() {
         const enet_uint32 now = enet_time_get();
         std::vector<Joiner*> late;
         for (const auto& j : m.joiners) {
-            if ((j->stage == Joiner::Stage::Hello || j->stage == Joiner::Stage::Proof) &&
+            if ((j->stage == Joiner::Stage::Hello || j->stage == Joiner::Stage::Proof ||
+                 j->stage == Joiner::Stage::Ping) &&
                 now - j->since_ms > kHandshakeMs) {
                 late.push_back(j.get());
             }
@@ -542,7 +603,7 @@ void Host::broadcast(Channel channel, std::span<const std::uint8_t> data, bool r
     }
 }
 
-void Host::remove(int seat) {
+void Host::remove(int seat, bool banned) {
     Impl& m = *impl_;
     if (seat <= 0 || static_cast<std::size_t>(seat) >= m.seats.size()) {
         return;
@@ -554,7 +615,7 @@ void Host::remove(int seat) {
     if (auto* j = static_cast<Joiner*>(peer->data); j != nullptr) {
         j->removed = true;
     }
-    enet_peer_disconnect(peer, kRemoved);
+    enet_peer_disconnect(peer, banned ? kBanned : kRemoved);
 }
 
 int Host::ping_ms(int seat) const noexcept {
@@ -721,7 +782,14 @@ std::vector<ClientEvent> Client::service() {
                 }
             } else if (m.stage == Impl::Stage::Welcome) {
                 Welcome welcome;
-                if (decode(msg, welcome)) {
+                PingCheck ping;
+                if (decode(msg, ping)) {
+                    // The host's ping limit measuring us: straight back.
+                    send_to(e.peer, Channel::Session,
+                            m.seal.seal(static_cast<std::uint8_t>(Channel::Session), encode(ping)),
+                            true);
+                    enet_host_flush(m.host);
+                } else if (decode(msg, welcome)) {
                     ClientEvent w;
                     w.kind = ClientEvent::Kind::Welcomed;
                     w.welcome = std::move(welcome);
@@ -748,6 +816,7 @@ std::vector<ClientEvent> Client::service() {
                 // data 0.)
                 lost.lost = m.stage == Impl::Stage::Connecting ? LostReason::NoAnswer
                             : e.data == kRemoved               ? LostReason::Removed
+                            : e.data == kBanned                ? LostReason::Banned
                             : e.data == kClosed                ? LostReason::Closed
                                                                : LostReason::TimedOut;
                 out.push_back(std::move(lost));

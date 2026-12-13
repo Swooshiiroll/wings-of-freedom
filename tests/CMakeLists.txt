@@ -13,6 +13,7 @@ add_executable(wof_tests
   test_ai.cpp
   test_base.cpp
   test_seats.cpp
+  test_ip_list.cpp
   test_lobby.cpp
   test_mp_files.cpp
   test_mp_saves.cpp

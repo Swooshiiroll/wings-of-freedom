@@ -6,6 +6,7 @@
 #include <string_view>
 #include <vector>
 
+#include "core/ip_list.hpp"
 #include "core/mp_screens.hpp"
 #include "core/net_msg.hpp"
 #include "core/progress.hpp"
@@ -26,6 +27,7 @@ struct MpIdentity {
     std::array<std::uint8_t, 32> seed{};
     LobbySettings host;
     std::string address;
+    IpList lists; // the host's bans and whitelist (#338 PR 7)
 };
 [[nodiscard]] std::string to_identity(const MpIdentity& id);
 // False, with "line N: ..." in `errors`, if the text has no usable name or seed. A bad host
@@ -64,6 +66,16 @@ struct SaveMatch {
 };
 [[nodiscard]] SaveMatch match_save(const std::vector<MpSave>& saves, std::string_view name,
                                    const PublicKey& key, std::string_view ip) noexcept;
+// The name rule (owner, 2026-12-13; design/multiplayer.md, The host's powers): a name belongs to
+// the save that has it, so a joiner is refused when a save here has their name (any case) and
+// isn't the one match_save finds for them (their key, or their name and IP). The pilots in the
+// game are the session's to check.
+[[nodiscard]] bool name_refused(const std::vector<MpSave>& saves, std::string_view name,
+                                const PublicKey& key, std::string_view ip) noexcept;
+// The host's SAVE (owner): the save at `from` (a lost key's) moves to the key, name and IP of the
+// one at `to` (the new save its pilot came in with, under another name), which is removed. Returns
+// the moved save's index afterwards (each index past `to` moves down one), or -1 for a bad pair.
+int hand_save(std::vector<MpSave>& saves, int from, int to);
 
 // What a save flies (its nation's chosen plane, the fits on it), and the paint that plane wears
 // (one the save owns).

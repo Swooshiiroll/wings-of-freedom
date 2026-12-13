@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "core/fitting.hpp"
+#include "core/ip_list.hpp"
 #include "core/look.hpp"
 #include "core/planes.hpp"
 #include "core/seats.hpp"
@@ -76,12 +77,79 @@ bool read_host(std::string_view key, std::string_view v, LobbySettings& s, std::
         int port = 0;
         ok = parse_int(v, port) && port >= 1 && port <= 65535;
         s.port = ok ? port : s.port;
+    } else if (key == "host.ip_list") {
+        ok = v == "blacklist" || v == "whitelist";
+        s.whitelist = ok ? v == "whitelist" : s.whitelist;
+    } else if (key == "host.ping_limit") {
+        int ms = 0;
+        ok = parse_int(v, ms) &&
+             std::find(kPingSteps.begin(), kPingSteps.end(), ms) != kPingSteps.end();
+        s.ping_limit_ms = ok ? ms : s.ping_limit_ms;
     } else {
         return false;
     }
     if (!ok) {
         report_line(errors, line, "not a usable " + std::string(key));
     }
+    return true;
+}
+
+// The IP list's lines: `ban = <ip> <key hex, or -> [pilot]` and `allow = <ip> [pilot]` (names
+// have no spaces: the slot-name rules).
+std::string ip_lines(const IpList& lists) {
+    std::string out = "# Your IP list (Host setup): bans, and the IPs a whitelist lets in.\n";
+    for (const IpEntry& b : lists.bans) {
+        out += "ban = " + b.ip + " " + (b.key ? to_hex(*b.key) : std::string("-"));
+        out += b.pilot.empty() ? "\n" : " " + b.pilot + "\n";
+    }
+    for (const IpEntry& a : lists.allowed) {
+        out += "allow = " + a.ip + (a.pilot.empty() ? "\n" : " " + a.pilot + "\n");
+    }
+    return out;
+}
+
+// The words of a line, split at spaces.
+std::vector<std::string_view> words(std::string_view v) {
+    std::vector<std::string_view> out;
+    std::size_t i = 0;
+    while (i < v.size()) {
+        while (i < v.size() && v[i] == ' ') {
+            ++i;
+        }
+        const std::size_t start = i;
+        while (i < v.size() && v[i] != ' ') {
+            ++i;
+        }
+        if (i > start) {
+            out.push_back(v.substr(start, i - start));
+        }
+    }
+    return out;
+}
+
+// One `ban` or `allow` line into the lists (one already there is fine); false if it isn't a usable
+// one.
+bool read_ip_line(std::string_view key, std::string_view v, IpList& lists) {
+    const std::vector<std::string_view> w = words(v);
+    const bool ban = key == "ban";
+    const std::size_t fixed = ban ? 2 : 1; // the IP, and a ban's key
+    if (w.size() != fixed && w.size() != fixed + 1) {
+        return false;
+    }
+    IpEntry e;
+    e.ip = std::string(w[0]);
+    if (ban && w[1] != "-") {
+        PublicKey k{};
+        if (!from_hex(w[1], k)) {
+            return false;
+        }
+        e.key = k;
+    }
+    e.pilot = w.size() > fixed ? std::string(w[fixed]) : std::string();
+    if (!ip_ok(e.ip) || (!e.pilot.empty() && check_slot_name(e.pilot, {}) != NameProblem::None)) {
+        return false;
+    }
+    (void)add_entry(ban ? lists.bans : lists.allowed, std::move(e));
     return true;
 }
 
@@ -101,7 +169,10 @@ std::string to_identity(const MpIdentity& id) {
            to_hex(std::span<const std::uint8_t>(
                reinterpret_cast<const std::uint8_t*>(h.password.data()), h.password.size())) +
            "\nhost.port = " + std::to_string(h.port) +
-           "\n# The last address typed on Join.\naddress = " + id.address + "\n";
+           "\nhost.ip_list = " + (h.whitelist ? "whitelist" : "blacklist") +
+           "\nhost.ping_limit = " + std::to_string(h.ping_limit_ms) +
+           "\n# The last address typed on Join.\naddress = " + id.address + "\n" +
+           ip_lines(id.lists);
 }
 
 bool from_identity(std::string_view text, MpIdentity& id, std::string& errors) {
@@ -114,6 +185,10 @@ bool from_identity(std::string_view text, MpIdentity& id, std::string& errors) {
             report_line(errors, lines.line(), "not key = value");
         } else if (read_host(lines.key(), lines.value(), read.host, errors, lines.line())) {
             // Host setup's
+        } else if (lines.key() == "ban" || lines.key() == "allow") {
+            if (!read_ip_line(lines.key(), lines.value(), read.lists)) {
+                report_line(errors, lines.line(), "not a usable " + std::string(lines.key()));
+            }
         } else if (lines.key() == "address") {
             TextField f{FieldKind::Address, ""};
             if (field_type(f, lines.value()) && f.text == lines.value()) {
@@ -343,6 +418,31 @@ SaveMatch match_save(const std::vector<MpSave>& saves, std::string_view name, co
         }
     }
     return {};
+}
+
+bool name_refused(const std::vector<MpSave>& saves, std::string_view name, const PublicKey& key,
+                  std::string_view ip) noexcept {
+    const int theirs = match_save(saves, name, key, ip).index;
+    for (std::size_t i = 0; i < saves.size(); ++i) {
+        if (static_cast<int>(i) != theirs && same_name(saves[i].pilot, name)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+int hand_save(std::vector<MpSave>& saves, int from, int to) {
+    const auto n = static_cast<int>(saves.size());
+    if (from < 0 || to < 0 || from >= n || to >= n || from == to) {
+        return -1;
+    }
+    MpSave& moved = saves[static_cast<std::size_t>(from)];
+    const MpSave& fresh = saves[static_cast<std::size_t>(to)];
+    moved.key = fresh.key;
+    moved.pilot = fresh.pilot;
+    moved.ip = fresh.ip;
+    saves.erase(saves.begin() + to);
+    return from > to ? from - 1 : from;
 }
 
 } // namespace wof

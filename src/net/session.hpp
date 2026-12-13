@@ -61,6 +61,9 @@ struct HostOptions {
     std::function<std::optional<RefuseReason>(const PeerInfo&)> admit;
     // Their multiplayer save there, as text, for Welcome. Optional.
     std::function<std::string(const PeerInfo&)> save_for;
+    // The ping limit in ms (0: none): judged once, as a player joins, on the middle of
+    // kPingChecks pings sent after their key checks out (core/ip_list.hpp; owner, 2026-12-13).
+    int ping_limit_ms = 0;
 };
 
 struct HostEvent {
@@ -100,8 +103,9 @@ class Host {
     void broadcast(Channel channel, std::span<const std::uint8_t> data, bool reliable);
     // Sends what's queued now (else it goes at the next service()).
     void flush();
-    // Sends a player away (kick, ban).
-    void remove(int seat);
+    // Sends a player away: a kick, or with `banned` a ban (their game says which). Keeping them out
+    // afterwards is the game's (HostOptions::admit).
+    void remove(int seat, bool banned = false);
     // A player's round trip in ms, or -1.
     [[nodiscard]] int ping_ms(int seat) const noexcept;
     [[nodiscard]] int players() const noexcept; // in, the host's own seat not counted
@@ -119,10 +123,11 @@ struct Player {
 // Why the host went away.
 enum class LostReason : std::uint8_t {
     TimedOut, // silent past the time-out
-    Removed,  // the host sent you away (kick, ban)
+    Removed,  // the host sent you away (a kick)
     Closed,   // the host closed the game
     NoAnswer, // nothing answered at that address: no game there (or a firewall in the way)
     Unproved, // the host's challenge didn't check out: someone in between changed it
+    Banned,   // the host sent you away and banned you
 };
 
 struct ClientEvent {

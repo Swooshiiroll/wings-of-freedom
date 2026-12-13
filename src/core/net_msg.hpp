@@ -20,8 +20,8 @@ namespace wof {
 
 // The messages' version: a change to any message bumps it, and a host refuses a player whose
 // protocol differs, as it does another game version.
-// 2: the lobby; 3: the secure connection; 4: multiplayer saves (#338).
-inline constexpr std::uint32_t kNetProtocol = 4;
+// 2: the lobby; 3: the secure connection; 4: multiplayer saves; 5: the host's powers (#338).
+inline constexpr std::uint32_t kNetProtocol = 5;
 inline constexpr std::uint16_t kDefaultPort = 47815;    // (proposed, design/multiplayer.md)
 inline constexpr std::uint32_t kLanMagic = 0x4C464F57u; // "WOFL": a LAN query or reply
 inline constexpr std::size_t kKeyBytes = 32;            // a public key
@@ -108,6 +108,7 @@ enum class MsgKind : std::uint8_t {
     SaveUpdate, // host to player: their multiplayer save (SaveText)
     SaveChange, // player to host: their Hangar's changes to it (SaveText)
     FitChange, // host to player: a seat's plane and fits, for its next take-off (core/net_sync.hpp)
+    PingCheck, // host to joiner, and back at once: the ping limit's measure (#338 PR 7)
 };
 // The kind a message starts with, or none (0) for one too short.
 [[nodiscard]] MsgKind msg_kind(std::span<const std::uint8_t> msg) noexcept;
@@ -162,6 +163,8 @@ struct Refuse {
 };
 // What a refused player is told: THE HOST RUNS v0.1.2; YOU HAVE v0.1.1.
 [[nodiscard]] std::string refuse_text(const Refuse& r, std::string_view our_version);
+// And what they can do about it, under that ("" for nothing to say).
+[[nodiscard]] std::string refuse_advice(RefuseReason r);
 struct Welcome {
     std::uint8_t seat = 0;
     std::uint8_t max_players = 8;
@@ -226,6 +229,15 @@ inline constexpr std::size_t kSaveTextMax = 1u << 16;
 // False for another kind (`kind` is SaveUpdate or SaveChange), a nation not on the roster, or a
 // message cut short or too long.
 [[nodiscard]] bool decode(std::span<const std::uint8_t> msg, MsgKind kind, SaveText& out);
+
+// The ping limit's measure (#338 PR 7): the host sends a joiner whose key checked out kPingChecks
+// of these one at a time, sealed, and the joiner sends each straight back. `n` tells them apart.
+struct PingCheck {
+    std::uint8_t n = 0;
+    friend bool operator==(const PingCheck&, const PingCheck&) = default;
+};
+[[nodiscard]] std::vector<std::uint8_t> encode(const PingCheck& m);
+[[nodiscard]] bool decode(std::span<const std::uint8_t> msg, PingCheck& out);
 
 // A player's request to the host, sent reliably.
 enum class Request : std::uint8_t {

@@ -137,6 +137,12 @@ TEST_CASE("Every message round-trips, and a cut or padded one is refused") {
     CHECK(i2 == inputs);
     cut_and_padded_fail<Inputs>(encode(inputs));
 
+    const PingCheck ping{2};
+    PingCheck p3;
+    REQUIRE(decode(encode(ping), p3));
+    CHECK(p3 == ping);
+    cut_and_padded_fail<PingCheck>(encode(ping));
+
     const LanReply lan{kNetProtocol, "0.1.1", "Kestrel", 0, 3, 8, true, 47815};
     LanReply l2;
     REQUIRE(decode(encode(lan), l2));

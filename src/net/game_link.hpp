@@ -68,6 +68,12 @@ class HostLink {
     // A seat's plane for its next take-off, to every player's game.
     void send_fit(int seat, const Fit& fit);
     [[nodiscard]] int ping_ms(int seat) const noexcept { return host_.ping_ms(seat); }
+    // The host's powers (#338 PR 7): a pilot sent away, kicked or (`banned`) banned; keeping them
+    // out after is the game's (HostOptions::admit). They leave as any player does, and the news
+    // says which. And who a seat's player is (their key and IP, for a ban or SAVE); none for an
+    // empty seat or the host's own.
+    void remove(int seat, bool banned);
+    [[nodiscard]] const PeerInfo* peer(int seat) const noexcept;
     // What happened since the last call, for the message strip: "WREN JOINED".
     [[nodiscard]] std::vector<std::string> take_news();
     // Sends what the tick queued now, rather than at the next service().
@@ -85,6 +91,8 @@ class HostLink {
     std::vector<std::uint8_t> lobby_sent_; // the lobby as last sent
     float ping_s_ = 0.0f;                  // until the pings are next read
     std::vector<std::string> names_;
+    std::vector<PeerInfo> peers_;         // by seat, as they joined (seat -1: none)
+    std::vector<std::uint8_t> sent_away_; // by seat: 1 kicked, 2 banned, until they've left
     std::vector<std::string> news_;
     std::vector<PeerInfo> joined_;
     std::vector<SaveWanted> wanted_;

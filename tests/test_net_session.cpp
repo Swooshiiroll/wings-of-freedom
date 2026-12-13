@@ -319,6 +319,70 @@ TEST_CASE("A player the host sends away isn't counted as timed out, and hears wh
     CHECK(h.players() == 0);
 }
 
+TEST_CASE("A banned player hears it was a ban, not a kick") {
+    Net net;
+    Host h;
+    REQUIRE(h.open(options()));
+    Client c;
+    std::vector<HostEvent> events;
+    REQUIRE(join(h, c, player("Badger", 5), events)->kind == ClientEvent::Kind::Welcomed);
+    events.clear();
+    h.remove(1, true);
+    std::vector<ClientEvent> got;
+    pump(h, events, c, got, [&] { return !events.empty() && !got.empty(); });
+    REQUIRE(!events.empty());
+    CHECK(events.front().kind == HostEvent::Kind::Left);
+    CHECK_FALSE(events.front().timed_out);
+    REQUIRE(!got.empty());
+    CHECK(got.front().lost == LostReason::Banned);
+}
+
+TEST_CASE("The ping limit: a quick player gets in after the host's pings") {
+    Net net;
+    Host h;
+    HostOptions o = options();
+    o.ping_limit_ms = 300; // loopback answers in a millisecond or two
+    REQUIRE(h.open(o));
+    Client c;
+    std::vector<HostEvent> events;
+    const auto in = join(h, c, player("Osprey", 5), events);
+    REQUIRE(in);
+    CHECK(in->kind == ClientEvent::Kind::Welcomed);
+    CHECK(h.players() == 1);
+}
+
+TEST_CASE("The ping limit: a player slower than it is refused, on the middle of their pings") {
+    Net net;
+    Host h;
+    HostOptions o = options();
+    o.ping_limit_ms = 50;
+    REQUIRE(h.open(o));
+    Client c;
+    REQUIRE(c.join(at(h), player("Osprey", 5), "0.1.1", "", 20000));
+    // The player's game answers every ping 120 ms late: the host is pumped all along, the
+    // player's only every 120 ms.
+    std::vector<HostEvent> events;
+    std::vector<ClientEvent> got;
+    const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    auto last = std::chrono::steady_clock::now() - std::chrono::seconds(1);
+    while (got.empty() && std::chrono::steady_clock::now() < end) {
+        for (HostEvent& e : h.service()) {
+            events.push_back(std::move(e));
+        }
+        if (std::chrono::steady_clock::now() - last >= std::chrono::milliseconds(120)) {
+            last = std::chrono::steady_clock::now();
+            for (ClientEvent& e : c.service()) {
+                got.push_back(std::move(e));
+            }
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    REQUIRE(!got.empty());
+    CHECK(got.front().kind == ClientEvent::Kind::Refused);
+    CHECK(got.front().refuse.reason == RefuseReason::Ping);
+    CHECK(h.players() == 0);
+}
+
 TEST_CASE("The host closing tells its players the game has closed") {
     Net net;
     Host h;

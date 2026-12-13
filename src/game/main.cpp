@@ -5129,11 +5129,7 @@ int main(int argc, char** argv) {
                             mp.page = MpPage::Password;
                             mp.dialog_button = 0;
                         } else {
-                            net_gone("CAN'T JOIN " + who, n.text,
-                                     n.refuse == RefuseReason::Version ||
-                                             n.refuse == RefuseReason::Protocol
-                                         ? "Switch versions in the launcher."
-                                         : "",
+                            net_gone("CAN'T JOIN " + who, n.text, refuse_advice(n.refuse),
                                      password ? MpPage::Password : MpPage::Join);
                         }
                         break;
