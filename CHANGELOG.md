@@ -20,6 +20,168 @@ them under its version (see CLAUDE.md, "Releasing").
 - **Design: multiplayer** (#336): `design/multiplayer.md`, the spec for Co-op Escalation, Versus
   free-for-all and Squadrons, up to 8 players, with the host's PC running the battle. It covers
   multiplayer saves, the lobby, chat and the order of the phases, for the owner to confirm.
+- **Multiplayer 1, seats in the simulation** (#338): the world can now hold a seat per player
+  (`core/seats.*`) for Co-op Escalation. Nothing in the game uses it yet, and singleplayer plays
+  exactly as before: a scripted Escalation run gives the same trace on main and on this change.
+  - **Landing:** the battle goes on while you're at base (30 s, or Take off sooner).
+  - **Runway and SOS:** one runway and one SOS a wave for the team. Only a take-off from a
+    landing closes the runway. The SOS is asked for and must be confirmed by every other player
+    flying within 15 s, unless nobody else is flying.
+  - **Respawns and the end:** a respawn 10 s after your crash, from your own formation spot. Late
+    joiners come in when a wave is cleared. The game ends when every player is down at once.
+  - **Waves:** +50% fighters for each player in the game after the first, coming from the flying
+    players' middle, and never called early.
+  - **Enemies:** they go for the SOS escort first, then the player with the most kills.
+  - **The escort:** shared out over the players and their nations, the caller's first.
+  - **Points:** every kill pays every player. The kill counts for whoever did it the most damage.
+    The escort's kills pay into each SOS landing.
+  - **Friendly fire and teamkills:** friendly fire (fire and collisions) and the teamkill penalty
+    are match settings.
+  - **Per player:** each player's aim height rule, and teammates on the radar.
+  - **Tuning:** format 43 (`mp.*`, `net.*`).
+- **Multiplayer 2, the screens' mock-ups** (#338): `--shot` with `--menu mp-name`, `mp-lobby`,
+  `scoreboard` and the rest draws multiplayer's screens from samples, for the owner to approve
+  before they're wired in.
+  - **The screens:** your name, the Multiplayer menu, host setup, join (the LAN list and an
+    address), the password and refusal dialogs, the lobby, the scoreboard, the respawn view (on the
+    message strip), the base panel and its SOS landing, and the game's end.
+  - **Colours:** each player has a colour of their own (`core/mp_screens.*`).
+- **Multiplayer 3, the network base** (#338): no game uses it yet.
+  - **Libraries:** ENet (UDP) and Monocypher (keys) built from pinned sources.
+  - **Messages** (`core/net_msg.*`): the join handshake, inputs, refusals and the LAN list.
+  - **Sessions** (`src/net`): a host and a player's link. A player proves their key by signing
+    the host's nonce, and a password only crosses hashed with it. Refusals cover another
+    version, a wrong password, a taken name, a full game and the host's own rules; a player
+    who leaves is told apart from one gone silent past the time-out.
+  - **Files** (`core/mp_files.*`): `multiplayer.txt` (name and secret seed) and the host's saves
+    of players, a lost key's save found again by name and IP.
+- **Multiplayer 4, the world in sync** (#338): headless, no game uses it yet.
+  - **Messages** (`core/net_sync.*`): the battle's setup, snapshots (your own plane whole, the
+    others as they're drawn, new rounds, bombs and flak flashes, each sent twice), a tick's events,
+    and the flak guns. Eight players firing into a wave: about 1.9 KB a snapshot, 450 kbit/s to
+    each player.
+  - **Play** (`core/net_play.*`): the host flies each seat's commands in order, holding the last
+    through a gap; a player's game flies its own plane ahead on its commands, bit for bit as the
+    host will, eases in a correction, and shows the others 6 ticks behind, between snapshots.
+  - **Simulation:** `fly_body()` is one plane's tick out of `step()` (singleplayer unchanged:
+    the trace hashes match), and rounds and bombs carry the tick they were fired.
+- **Multiplayer 5, the game follows your seat** (#338): singleplayer looks and plays as before (its
+  shots are byte for byte the same).
+  - **Your seat:** the camera, the dashboard, the radar, the targeting aid, the message strip and
+    the effects follow the seat you fly, not the first plane.
+  - **Teammates:** a name tag over each in their colour, and edge arrows in it (`arrow_sides`,
+    `core/radar.*`). Multiplayer never pauses.
+  - **`--seats N --seat S`** (with `--shot`): a game of seats on this PC, to see it.
+- **Multiplayer 6, quick co-op over the network** (#338): `--host [PORT] --players N` and
+  `--join ADDRESS[:PORT]` (with `--name` and `--password`), until the menus.
+  - **Play:** players join a running game (at once before wave 1, else at a wave's clear), fly by the
+    host's tuning, and leave or drop out (their plane goes down); the host closing tells them.
+  - **Screens:** the scoreboard (Tab / Select held), the 30 s base panel (Up and Down choose a row,
+    Enter, Space or A takes it; the Hangar row greyed until the menus), the respawn view on the
+    strip (Left and Right switch the teammate), a late joiner's wait on the strip, watching a
+    teammate the same way, a teammate's SOS to confirm, join and leave news, and the game's end.
+  - **Joining nowhere:** an address with no game says NO GAME FOUND AT it (`LostReason::NoAnswer`),
+    not that contact was lost.
+  - **Network:** `net/game_link` joins the session and the world's sync; big snapshots go as
+    unreliable pieces (ENet would otherwise send them reliably); a Roster of names and a take-off
+    Request.
+- **Multiplayer 7, the menus and the lobby** (#338, PR 6a): the title's Multiplayer lights up.
+  - **Screens** (the approved mock-ups, live, `core/mp_front.*`): your pilot name the first time
+    (changed with the menu's new Pilot name row), the Multiplayer menu, Host setup (the IP list and
+    the ping limit greyed until the host's powers), Join (the LAN list asked every 2 s, other
+    versions greyed; a typed address; the password when a game has one), the joining wait, and why
+    a join failed. Keys, mouse and pad; greyed rows and buttons are never lit.
+  - **The lobby** (`core/lobby.*`, a `Lobby` message): players by seat with their colour, plane,
+    ping and Ready; the countdown (`mp.countdown_s`) once everyone is Ready, which anyone
+    un-Readying or joining stops; the host's Start; Leave (the host's closes the game). A player
+    joining a battle under way goes straight into it.
+  - **After a battle:** everyone down ends it for all; each player goes back to the lobby on their
+    own (owner, 2026-12-13), nobody Ready. Main menu leaves a network game for the Multiplayer
+    menu; nothing quits the program now.
+  - **`multiplayer.txt`:** your name and key (made the first time), Host setup as you last left it,
+    the password too (in hex), and the last address typed (owner, 2026-12-13).
+  - **Still factory planes:** everyone flies the host's first fighter, and nothing is banked, until
+    the multiplayer saves and the Hangar (PR 6b). Kick, Ban, the IP list and the ping limit are
+    PR 7.
+  - **Command line:** `--host --lobby` opens the lobby first, `--ready` is Ready at once (hidden
+    tests); `--join` shows the joining screen, then the lobby or the battle. The message protocol
+    is 2.
+- **Multiplayer 8, the secure connection** (#338; owner, 2026-12-13): against a host relaying
+  another host's challenge to join it as you.
+  - **The handshake** agrees keys (X25519 one-time keys on both sides) over a record of the join:
+    the nonce, the password flag, the player's whole Hello (version, name, key, one-time key), and
+    the host's key and one-time key. The host signs it with its multiplayer key; the player checks
+    that, signs it, and sends the Proof sealed.
+  - **Every packet after it is sealed** (XChaCha20-Poly1305, `net::Sealer`), with a counter that
+    must grow on its channel: forged, damaged or replayed packets are dropped. About 24 bytes a
+    packet.
+  - **A relay** can only pass the packets on unread; one that puts its own one-time key in, or
+    changes the name or version in the Hello, breaks the join. Nobody listening sees the
+    password's hash any more. ENet's own connection control stays open (a forger can cut a link,
+    never speak on it).
+  - **Tests:** the handshake through a relay every way it could try (`test_secure`), and a raw
+    ENet peer sending an unsealed Proof, open or damaged packets once in, and a changed Challenge
+    (`test_net_sealed`; the tests now link ENet).
+  - A Challenge that doesn't check out says THE HOST DIDN'T PROVE ITS KEY
+    (`LostReason::Unproved`). The message protocol is 3.
+- **Multiplayer 9, multiplayer saves and the Hangar** (#338, PR 6b; owner, 2026-12-13).
+  - **Saves on the host:** `mp_saves/<key>.txt`, one a player (the host's own too), found by key,
+    or for a lost key by the same name from the same IP (handed to the new key), else new. Each
+    keeps its nation tab (`MpSave::nation`).
+  - **The Hangar** (singleplayer's plane screen on your multiplayer save, `Hangar::multiplayer`:
+    PAINT, DONE under it, no Quit, reset or secret plane): the lobby's HANGAR, the base panel's
+    Hangar row (the 30 s run on; at 0 you take off with what you picked), and a late joiner's first
+    stop.
+    PAINT opens the showcase on the save's looks.
+  - **Checked on the host** (`hangar_change`): the purchases made again in order at their prices
+    with the host's own points (owner, 2026-12-13), only owned choices kept; else refused, the save
+    untouched. Each change is sent as it's made (SaveChange, numbered); the host answers with its
+    copy and the last change it took (SaveUpdate).
+  - **Each seat flies its save's plane, fits and paint:** from the battle's start, and a Hangar's
+    change for the seat's next take-off on every game (FitChange, `Rules::set_fit`); a seat in the
+    air gets it once it's down.
+  - **Banking:** each landing's payout into the save, the flown plane's nation. **Paint looks**
+    are earned into it by singleplayer's goals, and said on the strip.
+  - **A late joiner** goes to the Hangar first (`Seat::hangar`, held until `Request::HangarDone`),
+    in the game meanwhile and counted in the waves; out of it, they take off at the wave's clear.
+    They earn from their take-off (a Joining seat isn't paid), and their Tour counts the waves
+    cleared since it (owner, 2026-12-13).
+  - **The base Hangar shows its clock** (owner, 2026-12-13): its title, and its fitting screen's,
+    reads AT BASE: BACK IN THE AIR IN 0:17 (`--menu mp-hangar-base` shows it from a sample). A key
+    held as the take-off closes it isn't a flight key until let go.
+  - **Your plane's changes** (a Hangar's, the battle's start) move the dashboard's nation, the
+    escort's and the bomb sight with it; a wreck keeps its paint until its take-off.
+  - **The host's sums:** a change's points are the host's replay, so a copy that a landing's
+    points hadn't reached yet isn't refused; a Hangar shown a copy the host didn't keep takes the
+    host's. A save with a line it can't read is kept (a copy beside it as `.bad`), never written
+    over.
+  - **The battle goes on** while a player (or the host) is in the Hangar: its ticks run behind it.
+  - `--menu mp-hangar` shows the Hangar as a multiplayer save does. The message protocol is 4.
+- **Multiplayer 10, the host's powers** (#338, PR 7; owner, 2026-12-13).
+  - **Kick and ban:** in the lobby, Up from the buttons (or a click) lights a pilot, and KICK, BAN
+    and SAVE act on them (never you), each KICK or BAN pressed twice. In a battle the host's pause
+    menu has PLAYERS (each pilot's ping, KICK and BAN), and a network game's pause menu has no
+    Restart. A kicked player can join again; a ban keeps them out by key or IP
+    (`HostLink::remove`, `LostReason::Banned`, THE HOST BANNED YOU FROM THIS GAME).
+  - **The IP list** (`core/ip_list`): blacklist or whitelist on Host setup (Left/Right), and Enter
+    opens its screen: REMOVE, ADD IP (one exact IPv4), ADD PILOT (who has played here). Bans hold
+    in both modes; the host's own PC is always let in. Kept in `multiplayer.txt` (`ban`/`allow`
+    lines, `host.ip_list`, `host.ping_limit`).
+  - **The ping limit:** OFF or 50-300 ms, judged once as a player joins, on the middle of 3 pings
+    the host sends after their key checks out (a `PingCheck` stage in the join), less a frame
+    (owner). Over it, or not back by the join's deadline: PING TOO HIGH. Two joiners measured at
+    once for the last seat, or with one key, end with one seat.
+  - **Names:** a name belongs to the save that has it (`name_refused`, key first): anyone else by
+    that name is refused, THAT NAME IS TAKEN HERE.
+  - **SAVE** in the lobby hands a save kept here to the lit pilot's key and name (a lost key's;
+    `hand_save`), and the new save they came in with goes. Only for a pilot on a new save (owner),
+    and re-checked when picked.
+  - `--menu mp-give-save|mp-ip-list|mp-ip-add|mp-ip-pilots|players` show the new screens from
+    samples. The message protocol is 5.
+- **Host setup: arrows on every row that steps, and text boxes** (#356; owner, 2026-12-13): the
+  stepped rows show `< >` lit or not, as Options does (MODE, one mode so far, none); PASSWORD and
+  PORT are text boxes showing at most 5 characters (a longer password shows 5 stars), centred in a
+  box a little wider, typed only (the port no longer steps with Left/Right).
 
 ## [0.1.0] - 2026-12-12
 

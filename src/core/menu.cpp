@@ -264,7 +264,7 @@ void show(Menu& m, MenuPage page, int row) noexcept {
     if (m.from_end) {
         show(m, MenuPage::End, end_row(m.end_hangar, EndItem::Options));
     } else {
-        show(m, MenuPage::Pause, pause_row(m.training, PauseItem::Options));
+        show(m, MenuPage::Pause, pause_row(m.training, PauseItem::Options, m.network));
     }
     return MenuAction::None;
 }
@@ -272,7 +272,7 @@ void show(Menu& m, MenuPage page, int row) noexcept {
 [[nodiscard]] MenuAction select(Menu& m, Settings& s) {
     switch (m.page) {
     case MenuPage::Pause:
-        switch (pause_item(m.training, m.row)) {
+        switch (pause_item(m.training, m.row, m.network)) {
         case PauseItem::MainMenu:
             if (!m.training && !m.confirm_main) {
                 m.confirm_main = true; // the run's points are lost: press again
@@ -294,6 +294,8 @@ void show(Menu& m, MenuPage page, int row) noexcept {
             return close(m, MenuAction::LeaveTraining);
         case PauseItem::Quit:
             return MenuAction::Quit;
+        case PauseItem::Players:
+            return MenuAction::Players; // the PLAYERS page, over the battle and this menu
         }
         return MenuAction::None;
     case MenuPage::Training: {
@@ -423,23 +425,34 @@ void show(Menu& m, MenuPage page, int row) noexcept {
 
 } // namespace
 
-PauseItem pause_item(bool training, int row) noexcept {
+PauseItem pause_item(bool training, int row, int network) noexcept {
     constexpr std::array<PauseItem, 5> kMission = {PauseItem::Resume, PauseItem::Restart,
                                                    PauseItem::Options, PauseItem::MainMenu,
                                                    PauseItem::Quit};
     constexpr std::array<PauseItem, 7> kRange = {
         PauseItem::Resume, PauseItem::Restart,  PauseItem::Setup, PauseItem::Options,
         PauseItem::Leave,  PauseItem::MainMenu, PauseItem::Quit};
+    // A network game can't start over (#338 PR 7); its host can send players away.
+    constexpr std::array<PauseItem, 4> kPlayer = {PauseItem::Resume, PauseItem::Options,
+                                                  PauseItem::MainMenu, PauseItem::Quit};
+    constexpr std::array<PauseItem, 5> kHost = {PauseItem::Resume, PauseItem::Players,
+                                                PauseItem::Options, PauseItem::MainMenu,
+                                                PauseItem::Quit};
     const auto i = static_cast<std::size_t>(row < 0 ? 0 : row);
+    const auto pick = [i](const auto& items) { return items[std::min(i, items.size() - 1)]; };
     if (training) {
-        return kRange[i < kRange.size() ? i : kRange.size() - 1];
+        return pick(kRange);
     }
-    return kMission[i < kMission.size() ? i : kMission.size() - 1];
+    return network == 2 ? pick(kHost) : network == 1 ? pick(kPlayer) : pick(kMission);
 }
 
-int pause_row(bool training, PauseItem item) noexcept {
-    for (int row = 0; row < menu_rows(MenuPage::Pause, training); ++row) {
-        if (pause_item(training, row) == item) {
+int pause_row(bool training, PauseItem item, int network) noexcept {
+    Menu m;
+    m.page = MenuPage::Pause;
+    m.training = training;
+    m.network = network;
+    for (int row = 0; row < menu_rows(m); ++row) {
+        if (pause_item(training, row, network) == item) {
             return row;
         }
     }
@@ -449,10 +462,11 @@ int pause_row(bool training, PauseItem item) noexcept {
 namespace {
 
 [[nodiscard]] int rows_of(MenuPage page, bool training, bool preflight, bool foe_choice,
-                          bool end_hangar) noexcept {
+                          bool end_hangar, int network = 0) noexcept {
     switch (page) {
     case MenuPage::Pause:
-        return training ? 7 : static_cast<int>(kPauseRows);
+        // A network game: no Restart (#338 PR 7); the host's has Players in its place.
+        return training ? 7 : network == 1 ? 4 : static_cast<int>(kPauseRows);
     case MenuPage::Training:
         return static_cast<int>(kTrainRows) - (preflight ? 2 : 0) - (foe_choice ? 0 : 1) -
                (kBombersInGame ? 0 : 3); // the bomber rows, out for now (#283)
@@ -562,7 +576,7 @@ int menu_rows(MenuPage page, bool training, bool preflight, bool foe_choice) noe
 }
 
 int menu_rows(const Menu& m) noexcept {
-    return rows_of(m.page, m.training, m.preflight, m.foe_choice, m.end_hangar);
+    return rows_of(m.page, m.training, m.preflight, m.foe_choice, m.end_hangar, m.network);
 }
 
 void open_menu(Menu& m) noexcept {

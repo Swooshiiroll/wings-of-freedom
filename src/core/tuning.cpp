@@ -26,7 +26,7 @@ struct IntKey {
 };
 
 // Every value, in the file's order. The int ranges match validate(GroundParams&).
-constexpr std::array<FloatKey, 240> kFloats = {{
+constexpr std::array<FloatKey, 248> kFloats = {{
     {"Camera: how far ahead it looks (u), and how fast that swings round after a turn (per s)",
      "camera.lead_u", [](Tuning& t) -> float& { return t.camera.lead_u; }, 0.0f, 400.0f},
     {nullptr, "camera.lead_ease", [](Tuning& t) -> float& { return t.camera.lead_ease; }, 0.1f,
@@ -288,6 +288,25 @@ constexpr std::array<FloatKey, 240> kFloats = {{
      0.0f, 10000.0f},
     {nullptr, "base.takeoff_u", [](Tuning& t) -> float& { return t.rules.base.takeoff_u; }, 10.0f,
      5000.0f},
+    {"Multiplayer (design/multiplayer.md): at base this long while the battle goes on (s), a "
+     "respawn this long after your crash (s), each player after the first adds this share to a "
+     "wave, an SOS request waits this long for the others (s), take-off spots this far apart "
+     "across and back (u), and the lobby's countdown (s)",
+     "mp.base_s", [](Tuning& t) -> float& { return t.rules.mp.base_s; }, 0.0f, 600.0f},
+    {nullptr, "mp.respawn_s", [](Tuning& t) -> float& { return t.rules.mp.respawn_s; }, 0.0f,
+     600.0f},
+    {nullptr, "mp.wave_per_player", [](Tuning& t) -> float& { return t.rules.mp.wave_per_player; },
+     0.0f, 4.0f},
+    {nullptr, "mp.sos_confirm_s", [](Tuning& t) -> float& { return t.rules.mp.sos_confirm_s; },
+     1.0f, 120.0f},
+    {nullptr, "mp.formation_right_u",
+     [](Tuning& t) -> float& { return t.rules.mp.formation_right_u; }, 20.0f, 500.0f},
+    {nullptr, "mp.formation_back_u",
+     [](Tuning& t) -> float& { return t.rules.mp.formation_back_u; }, 0.0f, 500.0f},
+    {nullptr, "mp.countdown_s", [](Tuning& t) -> float& { return t.rules.mp.countdown_s; }, 0.0f,
+     60.0f},
+    {"Network: a player silent this long drops out (s)", "net.timeout_s",
+     [](Tuning& t) -> float& { return t.net.timeout_s; }, 1.0f, 120.0f},
     {"Cockpit damage: a mark for each of this share of your hit points lost; the share of marks "
      "that crack a gauge; from this damage the panel tears rather than holes; a cracked gauge's "
      "faults worsen at these two",
@@ -581,9 +600,11 @@ constexpr std::array<FloatKey, 240> kFloats = {{
      5.0f},
 }};
 
-constexpr std::array<IntKey, 71> kInts = {{
+constexpr std::array<IntKey, 72> kInts = {{
     {"The SOS escort's fighters", "base.escorts",
      [](Tuning& t) -> int& { return t.rules.base.escorts; }, 0, 8},
+    {"Network: the host sends the world this many times a second", "net.snapshot_hz",
+     [](Tuning& t) -> int& { return t.net.snapshot_hz; }, 5, 60},
     {"Waves: enemy fighters in the air at once, at most", "wave.max_alive",
      [](Tuning& t) -> int& { return t.rules.wave.max_alive; }, 1, 64},
     {"Waves: the enemy's fighters move up a stage of its aircraft tree every this many waves",

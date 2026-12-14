@@ -1,0 +1,545 @@
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <deque>
+#include <map>
+#include <vector>
+
+#include "core/net_play.hpp"
+#include "core/seats.hpp"
+#include "core/waves.hpp"
+#include "core/world.hpp"
+
+#include <doctest/doctest.h>
+
+using namespace wof;
+
+// Multiplayer's play over the network (design/multiplayer.md, The network; #338): the host's
+// commands queue, and a player's game flying its own plane ahead and showing the others between
+// snapshots. A host and a player's game here talk through encoded messages on a pretend network
+// with a delay, losses and jitter.
+
+namespace {
+
+InputCommand turn_right() {
+    InputCommand c;
+    c.turn = kAxisFull;
+    return c;
+}
+
+Inputs inputs(std::uint32_t first, std::vector<InputCommand> cmds, std::uint32_t seen = 0) {
+    return Inputs{first, std::move(cmds), seen};
+}
+
+// The messages on their way one way, each arriving on its tick; some lost.
+class Link {
+  public:
+    void send(int now, int delay, std::vector<std::uint8_t> msg) {
+        on_way_.push_back({now + delay, std::move(msg)});
+    }
+    std::vector<std::vector<std::uint8_t>> arrived(int now) {
+        std::vector<std::vector<std::uint8_t>> out;
+        std::erase_if(on_way_, [&](auto& m) {
+            if (m.first > now) {
+                return false;
+            }
+            out.push_back(std::move(m.second));
+            return true;
+        });
+        return out;
+    }
+
+  private:
+    std::vector<std::pair<int, std::vector<std::uint8_t>>> on_way_;
+};
+
+// A host with two seats (0 its own, 1 a player's), and that player's game.
+struct Pair {
+    Rules host_rules;
+    Rules player_rules;
+    World w;
+    HostSync host{2};
+    ClientSync player;
+    Link up;                                   // the player's Inputs
+    Link down;                                 // snapshots, events and flak
+    std::map<std::uint32_t, Body> host_flew;   // seat 1's plane after the host flew each command
+    std::map<std::uint32_t, Body> player_flew; // and after the player's game did
+    std::map<std::uint32_t, std::size_t> host_own_rounds;
+    std::map<std::uint32_t, std::size_t> player_own_rounds;
+    std::map<std::uint32_t, Body> host_seat0;                 // by host tick
+    std::map<std::uint32_t, std::vector<Round>> host_rounds0; // seat 0's, by host tick
+    int now = 0;
+
+    Pair() {
+        for (int s = 0; s < 2; ++s) {
+            host_rules.add_fit(Fit{PlaneId::P12E, Outfit{}});
+        }
+        start_seats(w, host_rules, 2, 0b11u);
+        w.match.friendly_fire = false; // the two never touch, so only the network moves seat 1
+        GameStart g;
+        g.seed = 5;
+        g.occupied = 0b11u;
+        g.friendly_fire = false;
+        g.fits = host_rules.fits;
+        add_fits(player_rules, g);
+        player.start(g, 1, player_rules);
+    }
+
+    // One tick: the player's game, then the host, then what reaches the player. `up_delay` and
+    // `down_delay` (ticks) say when each message gets there; `lose` says which are lost.
+    template <typename Delay, typename Lose>
+    void tick(const InputCommand& mine, const InputCommand& host_own, Delay delay, Lose lose) {
+        const Inputs in = player.tick(mine, player_rules);
+        player_flew[player.sequence()] = player.world().bodies[1];
+        player_own_rounds[player.sequence()] = own_rounds(player.world(), 1);
+        if (!lose(true)) {
+            up.send(now, delay(true), encode(in));
+        }
+        for (const auto& m : up.arrived(now)) {
+            Inputs got;
+            REQUIRE(decode(m, got));
+            host.inputs(1, got);
+        }
+        const std::uint32_t before = host.ack(1);
+        step(w, host.commands(host_own), host_rules);
+        host.stepped(w);
+        if (host.ack(1) != before) {
+            host_flew[host.ack(1)] = w.bodies[1];
+            host_own_rounds[host.ack(1)] = own_rounds(w, 1);
+        }
+        const auto t = static_cast<std::uint32_t>(w.tick);
+        host_seat0[t] = w.bodies[0];
+        for (const Round& r : w.rounds) {
+            if (r.owner == 0) {
+                host_rounds0[t].push_back(r);
+            }
+        }
+        // Events and flak go reliably, in order: always delivered, after the longest delay.
+        if (!w.events.empty()) {
+            down.send(now, 8, encode(HostSync::events(w)));
+        }
+        if (const auto f = host.flak(w)) {
+            down.send(now, 8, encode(*f));
+        }
+        if (HostSync::snapshot_tick(w.tick, 30.0f) && !lose(false)) {
+            down.send(now, delay(false), encode(host.snapshot(w, 1)));
+        }
+        for (const auto& m : down.arrived(now)) {
+            switch (msg_kind(m)) {
+            case MsgKind::Snapshot: {
+                Snapshot s;
+                REQUIRE(decode(m, s));
+                player.on_snapshot(s, player_rules);
+                break;
+            }
+            case MsgKind::Events: {
+                TickEvents e;
+                REQUIRE(decode(m, e));
+                player.on_events(std::move(e));
+                break;
+            }
+            case MsgKind::FlakGuns: {
+                FlakNews f;
+                REQUIRE(decode(m, f));
+                player.on_flak(f);
+                break;
+            }
+            default:
+                FAIL("a message of an unexpected kind");
+            }
+        }
+        ++now;
+    }
+
+    static std::size_t own_rounds(const World& world, int owner) {
+        return static_cast<std::size_t>(
+            std::count_if(world.rounds.begin(), world.rounds.end(),
+                          [owner](const Round& r) { return r.owner == owner && !r.gunner; }));
+    }
+};
+
+// A pilot's script: turns this way and that, climbs and dives a little, opens up, and fires in
+// bursts.
+InputCommand script(int t) {
+    InputCommand c;
+    c.turn = static_cast<std::int8_t>(((t / 50) % 3 - 1) * kAxisFull);
+    c.pitch = static_cast<std::int8_t>(((t / 70) % 2 == 0 ? 1 : -1) * 40);
+    c.throttle = t < 120 ? static_cast<std::int8_t>(kAxisFull) : 0;
+    c.guns = (t / 30) % 2 == 0;
+    c.tight = (t / 90) % 2 == 1;
+    return c;
+}
+
+InputCommand host_script(int t) {
+    InputCommand c;
+    c.turn = static_cast<std::int8_t>((t / 120) % 2 == 0 ? 30 : -30);
+    c.guns = (t / 20) % 3 == 0;
+    return c;
+}
+
+} // namespace
+
+TEST_CASE("The host flies a seat's commands in order, each once, and the last held through a gap") {
+    InputQueue q;
+    InputCommand fire;
+    fire.guns = true;
+    fire.sos = true;
+    q.add(inputs(1, {turn_right(), fire}));
+    q.add(inputs(1, {turn_right(), fire})); // the same again (repeated against loss)
+    CHECK(q.waiting() == 2);
+    CHECK(q.next() == turn_right());
+    CHECK(q.ack() == 1);
+    CHECK(q.next() == fire);
+    CHECK(q.ack() == 2);
+    // A gap: the last again, still firing, without its press of SOS.
+    InputCommand held = q.next();
+    CHECK(held.guns);
+    CHECK_FALSE(held.sos);
+    CHECK(q.ack() == 2);
+    for (int k = 1; k < InputQueue::kHoldTicks; ++k) {
+        CHECK(q.next().guns);
+    }
+    CHECK(q.next() == InputCommand{}); // and then hands off
+    // Command 3 was lost for good: 4 and 5 fly in order.
+    q.add(inputs(4, {turn_right(), fire}, 99));
+    CHECK(q.seen() == 99);
+    CHECK(q.next() == turn_right());
+    CHECK(q.ack() == 4);
+    q.add(inputs(2, {fire, fire, fire})); // old ones: flown or skipped already
+    CHECK(q.next() == fire);
+    CHECK(q.ack() == 5);
+    CHECK(q.waiting() == 0);
+}
+
+TEST_CASE("A player's game far ahead of the host has its oldest commands dropped") {
+    static_assert(InputQueue::kMaxWaiting == kMaxInputs, "the steps below fill it exactly");
+    InputQueue q;
+    const std::vector<InputCommand> eight(kMaxInputs, turn_right());
+    q.add(inputs(1, eight)); // 1-8 waiting: full
+    CHECK(q.waiting() == 8);
+    q.add(inputs(2, eight)); // 9 too: over, so down to the newest two, 8 and 9
+    CHECK(q.waiting() == InputQueue::kKeep);
+    // The next message repeats the dropped ones: they stay dropped, and only 10 is new.
+    q.add(inputs(3, eight));
+    CHECK(q.waiting() == InputQueue::kKeep + 1);
+    (void)q.next();
+    CHECK(q.ack() == 8);
+}
+
+TEST_CASE("A player's game seated past the setup's fits still has a plane to fly") {
+    Rules r;
+    r.add_fit(Fit{PlaneId::P12E, Outfit{}});
+    GameStart g;
+    g.fits = r.fits;
+    ClientSync c;
+    c.start(g, 2, r);
+    REQUIRE(c.world().bodies.size() >= 3);
+    (void)c.tick(turn_right(), r);
+    CHECK(c.drawn_own().outcome != Outcome::Flying); // not until a snapshot says so
+}
+
+TEST_CASE("A heavy gun's muzzle flash shows when the time shown reaches the tick it fired") {
+    Rules r;
+    r.add_fit(Fit{PlaneId::P12E, Outfit{}});
+    World w;
+    start_seats(w, r, 1, 0b1u);
+    w.flak.guns.resize(2);
+    w.flak.guns[0].kind = FlakKind::Heavy;
+    GameStart g;
+    g.fits = r.fits;
+    ClientSync c;
+    c.start(g, 0, r);
+    c.on_flak(flak_news(w.flak));
+    const std::vector<std::uint32_t> ended(w.bodies.size(), 0);
+    bool flashed = false;
+    for (std::uint32_t t = 90; t <= 130; t += 2) {
+        // Gun 0 fired in the tick that made tick 100 (and never again); gun 1 never.
+        w.tick = t;
+        w.flak.guns[0].since_fired_s = t >= 100 ? static_cast<float>(t - 100) * kTickSeconds : 1e9f;
+        const Snapshot s = make_snapshot(w, 0, 0, t > 4 ? t - 4 : 0, ended);
+        Snapshot got;
+        REQUIRE(decode(encode(s), got));
+        c.on_snapshot(got, r);
+        for (int k = 0; k < 2; ++k) {
+            (void)c.tick({}, r);
+            const float since = c.world().flak.guns[0].since_fired_s;
+            if (c.shown() < 100) {
+                CHECK(since > 1.0f);
+            } else {
+                CHECK(since == doctest::Approx(static_cast<float>(c.shown() - 100) * kTickSeconds));
+                flashed = true;
+            }
+            CHECK(c.world().flak.guns[1].since_fired_s > 1.0f);
+        }
+    }
+    CHECK(flashed);
+}
+
+TEST_CASE("Snapshots go out net.snapshot_hz times a second") {
+    int sent = 0;
+    for (int t = 0; t < 60; ++t) {
+        sent += HostSync::snapshot_tick(t, 30.0f) ? 1 : 0;
+    }
+    CHECK(sent == 30);
+    CHECK(HostSync::snapshot_tick(7, 60.0f));
+    CHECK(HostSync::snapshot_tick(0, 0.0f)); // at least once a second
+}
+
+TEST_CASE("Your plane flies ahead exactly as the host will fly it") {
+    Pair p;
+    const auto fixed = [](bool up) { return up ? 4 : 5; }; // about 150 ms there and back
+    const auto none = [](bool) { return false; };
+    for (int t = 0; t < 120; ++t) {
+        p.tick(script(t), host_script(t), fixed, none);
+    }
+    // After the first snapshots, nothing more needs correcting, turning, climbing or firing.
+    const int settled = p.player.corrections();
+    for (int t = 120; t < 900; ++t) {
+        p.tick(script(t), host_script(t), fixed, none);
+    }
+    CHECK(p.player.corrections() == settled);
+    CHECK(p.player.drawn_own() == p.player.world().bodies[1]); // no correction being eased in
+    // Each command: the same plane after it here and on the host, bit for bit, and the same
+    // rounds of its own in the air.
+    int compared = 0;
+    for (const auto& [seq, body] : p.host_flew) {
+        if (seq < 200) {
+            continue;
+        }
+        REQUIRE(p.player_flew.count(seq) == 1);
+        CHECK(p.player_flew[seq] == body);
+        CHECK(p.player_own_rounds[seq] == p.host_own_rounds[seq]);
+        ++compared;
+    }
+    CHECK(compared > 600);
+    CHECK(p.player_own_rounds.rbegin()->second > 0);
+    // And it's really flying: well away from where it started.
+    CHECK(std::hypot(p.w.bodies[1].x - p.host_flew.begin()->second.x,
+                     p.w.bodies[1].y - p.host_flew.begin()->second.y) > 500.0f);
+}
+
+TEST_CASE("The others are shown a little behind, where the host had them, and their rounds too") {
+    Pair p;
+    const auto fixed = [](bool up) { return up ? 4 : 5; };
+    const auto none = [](bool) { return false; };
+    int checked = 0;
+    int rounds_checked = 0;
+    for (int t = 0; t < 600; ++t) {
+        p.tick(script(t), host_script(t), fixed, none);
+        if (t < 60) {
+            continue;
+        }
+        // kBehindTicks behind the newest snapshot, give or take one.
+        const std::uint32_t behind = p.player.newest() - p.player.shown();
+        CHECK(behind >= ClientSync::kBehindTicks - 1);
+        CHECK(behind <= ClientSync::kBehindTicks + 1);
+        // The host's plane where the host had it then: exactly on a snapshot's tick, and on the
+        // line between two in between.
+        const Body& seen = p.player.world().bodies[0];
+        const Body& was = p.host_seat0.at(p.player.shown());
+        CHECK(std::abs(seen.x - was.x) < 0.05f);
+        CHECK(std::abs(seen.y - was.y) < 0.05f);
+        CHECK(std::abs(seen.z - was.z) < 0.05f);
+        ++checked;
+        // Its rounds: each where one of the host's was then.
+        const auto& host_rounds = p.host_rounds0[p.player.shown()];
+        for (const Round& r : p.player.world().rounds) {
+            if (r.owner != 0) {
+                continue;
+            }
+            const bool there =
+                std::any_of(host_rounds.begin(), host_rounds.end(), [&](const Round& h) {
+                    return std::abs(h.x - r.x) < 0.01f && std::abs(h.y - r.y) < 0.01f &&
+                           std::abs(h.z - r.z) < 0.01f;
+                });
+            CHECK(there);
+            ++rounds_checked;
+        }
+    }
+    CHECK(checked > 500);
+    CHECK(rounds_checked > 1000);
+}
+
+TEST_CASE("With jitter, the others' rounds stay where the host had them") {
+    Pair p;
+    std::uint32_t seed = 777;
+    const auto jitter = [&seed](bool) {
+        seed = seed * 1664525u + 1013904223u;
+        return 3 + static_cast<int>((seed >> 8u) % 6);
+    };
+    const auto none = [](bool) { return false; };
+    int rounds_checked = 0;
+    for (int t = 0; t < 600; ++t) {
+        p.tick(script(t), host_script(t), jitter, none);
+        if (t < 60) {
+            continue;
+        }
+        const auto& host_rounds = p.host_rounds0[p.player.shown()];
+        for (const Round& r : p.player.world().rounds) {
+            if (r.owner != 0) {
+                continue;
+            }
+            const bool there =
+                std::any_of(host_rounds.begin(), host_rounds.end(), [&](const Round& h) {
+                    return std::abs(h.x - r.x) < 0.05f && std::abs(h.y - r.y) < 0.05f &&
+                           std::abs(h.z - r.z) < 0.05f;
+                });
+            CHECK(there);
+            ++rounds_checked;
+        }
+    }
+    CHECK(rounds_checked > 1000);
+}
+
+TEST_CASE("Through losses and jitter your plane stays close, and settles when they stop") {
+    Pair p;
+    std::uint32_t seed = 12345;
+    const auto rnd = [&seed] {
+        seed = seed * 1664525u + 1013904223u;
+        return seed >> 8u;
+    };
+    const auto jitter = [&](bool) { return 3 + static_cast<int>(rnd() % 6); };
+    const auto lossy = [&](bool) { return rnd() % 4 == 0; }; // a quarter of everything lost
+    float worst = 0.0f;
+    for (int t = 0; t < 900; ++t) {
+        p.tick(script(t), host_script(t), jitter, lossy);
+        if (t > 120) {
+            // Where you're drawn against where the host flies you, a command for a command.
+            const std::uint32_t seq = p.player.sequence();
+            const auto host = p.host_flew.find(seq - 10);
+            const auto mine = p.player_flew.find(seq - 10);
+            if (host != p.host_flew.end() && mine != p.player_flew.end()) {
+                worst = std::max(worst, std::hypot(host->second.x - mine->second.x,
+                                                   host->second.y - mine->second.y));
+            }
+        }
+    }
+    MESSAGE("worst gap with losses: ", worst, " u; corrections: ", p.player.corrections());
+    CHECK(worst < ClientSync::kEaseUnderU);
+    // The network clears up: corrections stop, and your plane is where the host has it.
+    const auto fixed = [](bool up) { return up ? 4 : 5; };
+    const auto none = [](bool) { return false; };
+    for (int t = 900; t < 1020; ++t) {
+        p.tick(script(t), host_script(t), fixed, none);
+    }
+    const int settled = p.player.corrections();
+    for (int t = 1020; t < 1200; ++t) {
+        p.tick(script(t), host_script(t), fixed, none);
+    }
+    CHECK(p.player.corrections() == settled);
+    const std::uint32_t last = p.host_flew.rbegin()->first;
+    CHECK(p.player_flew[last] == p.host_flew[last]);
+}
+
+TEST_CASE("A tick's events reach the player's game once, as the time shown reaches that tick") {
+    Pair p;
+    const auto fixed = [](bool up) { return up ? 4 : 5; };
+    const auto none = [](bool) { return false; };
+    for (int t = 0; t < 60; ++t) {
+        p.tick({}, {}, fixed, none);
+    }
+    const std::uint32_t at = p.player.newest() + 3;
+    p.player.on_events(TickEvents{at, {Event{EventKind::EnemyDown, 9, 0}}});
+    int seen = 0;
+    for (int t = 0; t < 30; ++t) {
+        p.tick({}, {}, fixed, none);
+        for (const Event& e : p.player.world().events) {
+            if (e.kind == EventKind::EnemyDown && e.who == 9) {
+                ++seen;
+                CHECK(p.player.shown() >= at);
+                CHECK(p.player.shown() <= at + 1);
+            }
+        }
+    }
+    CHECK(seen == 1);
+}
+
+TEST_CASE("Older snapshots, and one for another seat, change nothing") {
+    Rules r;
+    r.add_fit(Fit{PlaneId::P12E, Outfit{}});
+    r.add_fit(Fit{PlaneId::P12E, Outfit{}});
+    World w;
+    start_seats(w, r, 2, 0b11u);
+    GameStart g;
+    g.fits = r.fits;
+    ClientSync c;
+    c.start(g, 1, r);
+    w.tick = 100;
+    const std::vector<std::uint32_t> ended(w.bodies.size(), 0);
+    c.on_snapshot(make_snapshot(w, 1, 0, 0, ended), r);
+    CHECK(c.newest() == 100);
+    w.tick = 98;
+    w.bodies[0].x += 500.0f;
+    c.on_snapshot(make_snapshot(w, 1, 0, 0, ended), r);
+    CHECK(c.newest() == 100);
+    w.tick = 102;
+    c.on_snapshot(make_snapshot(w, 0, 0, 0, ended), r); // seat 0's
+    CHECK(c.newest() == 100);
+}
+
+TEST_CASE("The host sends the flak when a gun changes, and the player's game shows it") {
+    Rules r;
+    World w;
+    w.flak.nation = Nation::Germany;
+    w.flak.guns.resize(2);
+    w.flak.guns[1].x = 300.0f;
+    HostSync h(1);
+    const auto first = h.flak(w);
+    REQUIRE(first);
+    CHECK_FALSE(h.flak(w)); // nothing new
+    w.flak.guns[0].wait_s = 2.0f;
+    CHECK_FALSE(h.flak(w)); // nothing anyone sees
+    w.flak.guns[0].alive = false;
+    ++w.flak.destroyed;
+    const auto second = h.flak(w);
+    REQUIRE(second);
+    r.add_fit(Fit{PlaneId::P12E, Outfit{}});
+    GameStart g;
+    g.fits = r.fits;
+    ClientSync c;
+    c.start(g, 0, r);
+    c.on_flak(*second);
+    REQUIRE(c.world().flak.guns.size() == 2);
+    CHECK_FALSE(c.world().flak.guns[0].alive);
+    CHECK(c.world().flak.guns[1].x == 300.0f);
+    CHECK(c.world().flak.destroyed == 1);
+}
+
+TEST_CASE("A full game's snapshots: eight players firing into a wave") {
+    Rules r;
+    for (int s = 0; s < 8; ++s) {
+        r.add_fit(Fit{PlaneId::P12E, Outfit{}});
+    }
+    World w;
+    start_seats(w, r, 8, 0xffu);
+    w.waves = start_waves(r, Nation::Germany, 3);
+    w.waves.timer_s = 0.0f;
+    HostSync host(8);
+    std::size_t biggest = 0;
+    std::size_t total = 0;
+    int sent = 0;
+    std::size_t most_planes = 0;
+    for (int t = 0; t < 60 * 30; ++t) {
+        std::vector<InputCommand> cmds(8);
+        for (std::size_t s = 0; s < cmds.size(); ++s) {
+            cmds[s].guns = (t / 40 + static_cast<int>(s)) % 3 != 0;
+            cmds[s].turn = static_cast<std::int8_t>((t / 90 + static_cast<int>(s)) % 3 * 40 - 40);
+        }
+        step(w, cmds, r);
+        host.stepped(w);
+        most_planes = std::max(most_planes, w.bodies.size());
+        if (HostSync::snapshot_tick(w.tick, 30.0f)) {
+            // The player has every snapshot so far (they say so with each tick's Inputs).
+            host.inputs(1, Inputs{static_cast<std::uint32_t>(t + 1),
+                                  {InputCommand{}},
+                                  static_cast<std::uint32_t>(w.tick) - 2});
+            const std::size_t bytes = encode(host.snapshot(w, 1)).size();
+            biggest = std::max(biggest, bytes);
+            total += bytes;
+            ++sent;
+        }
+    }
+    MESSAGE("8 players, up to ", most_planes, " planes: snapshots average ", total / sent,
+            " bytes, biggest ", biggest, " (", total * 8 / 30 / 1000, " kbit/s to each player)");
+    CHECK(biggest < 16384);
+}

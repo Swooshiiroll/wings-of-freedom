@@ -374,7 +374,7 @@ void row_text(const Menu& m, const Settings& s, int i, std::string& label, std::
             break;
         }
     } else if (m.page == MenuPage::Pause) {
-        switch (pause_item(m.training, i)) {
+        switch (pause_item(m.training, i, m.network)) {
         case PauseItem::Resume:
             label = "Resume";
             break;
@@ -389,6 +389,9 @@ void row_text(const Menu& m, const Settings& s, int i, std::string& label, std::
             break;
         case PauseItem::Leave:
             label = "Leave training";
+            break;
+        case PauseItem::Players:
+            label = "Players";
             break;
         case PauseItem::MainMenu:
             label = "Main menu";

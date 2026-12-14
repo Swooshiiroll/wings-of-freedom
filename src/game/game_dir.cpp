@@ -180,6 +180,58 @@ bool GameDir::save(const std::string& name, const Progress& g, const std::string
     return true;
 }
 
+bool GameDir::read_file(const std::string& path, std::string& out) const {
+    return read_text(path, out);
+}
+
+bool GameDir::write_file(const std::string& path, const std::string& text) const {
+    const std::string next = path + ".new";
+    if (!SDL_SaveFile(next.c_str(), text.data(), text.size()) ||
+        !SDL_RenamePath(next.c_str(), path.c_str())) {
+        SDL_Log("can't save %s: %s", path.c_str(), SDL_GetError());
+        return false;
+    }
+    return true;
+}
+
+std::vector<GameDir::MpSaveFile> GameDir::read_mp_saves() const {
+    std::vector<MpSaveFile> out;
+    const std::string folder = mp_saves_dir();
+    if (!ok_ || !SDL_CreateDirectory(folder.c_str())) {
+        return out;
+    }
+    int count = 0;
+    char** files = SDL_GlobDirectory(folder.c_str(), "*.txt", 0, &count);
+    if (files == nullptr) {
+        return out;
+    }
+    for (int i = 0; i < count; ++i) {
+        const std::string_view file = files[i];
+        std::string text;
+        if (file.find('/') == std::string_view::npos &&
+            read_text(folder + std::string(file), text)) {
+            out.push_back({std::string(file), std::move(text)});
+        }
+    }
+    SDL_free(files);
+    return out;
+}
+
+bool GameDir::remove_mp_save(const std::string& file) const {
+    return ok_ && SDL_RemovePath((mp_saves_dir() + file).c_str());
+}
+
+void GameDir::keep_bad_mp_save(const std::string& file) const {
+    if (ok_) {
+        const std::string path = mp_saves_dir() + file;
+        SDL_CopyFile(path.c_str(), (path + ".bad").c_str());
+    }
+}
+
+bool GameDir::has_mp_save(const std::string& file) const {
+    return ok_ && exists(mp_saves_dir() + file);
+}
+
 bool GameDir::create(const std::string& name, const std::string& version) const {
     return save(name, Progress{}, version);
 }

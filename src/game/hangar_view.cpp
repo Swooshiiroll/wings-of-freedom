@@ -99,10 +99,13 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
     case HangarKind::Quit:
         break;
     }
+    const int slot = hangar_button_slot(h, row); // (multiplayer: PAINT above DONE)
+    if (slot < 0) {
+        return {};
+    }
     const float rows = count + (h.secret ? 1.0f : 0.0f);
     const float buttons = std::max(106.0f, list_top(h) + rows * kRowH + 2.0f);
-    return {o.x + 8.0f, o.y + buttons + static_cast<float>(row - kHangarFly) * kRowH, kLeftW,
-            kRowH};
+    return {o.x + 8.0f, o.y + buttons + static_cast<float>(slot) * kRowH, kLeftW, kRowH};
 }
 
 [[nodiscard]] std::string upper(std::string_view s) {
@@ -275,9 +278,15 @@ using StatLines = std::vector<StatLine>;
     case HangarKind::Secret:
         return "FREE. NO POINTS ARE EARNED IN IT";
     case HangarKind::Fly:
+        if (h.multiplayer) {
+            return "DONE: FLY THE " + short_name(tree[static_cast<std::size_t>(n.flying)]);
+        }
         return "FLY THE " + short_name(h.secret_flying ? PlaneId::F22A
                                                        : tree[static_cast<std::size_t>(n.flying)]);
     case HangarKind::Reset:
+        if (h.multiplayer) {
+            return "ITS PAINT LOOKS";
+        }
         return h.confirm ? "PRESS ENTER AGAIN TO ERASE THIS NATION"
                          : "ERASE THIS NATION'S POINTS AND PLANES";
     case HangarKind::Quit:
@@ -346,7 +355,7 @@ int hangar_page_at(int view_w, int view_h, const Hangar& h, float x, float y) {
 
 void draw_hangar(SDL_Renderer* r, const Hangar& h, const NationProgress& n, Nation nation,
                  const RangeSetup& range, const Rules& rules, UnitSystem units, int view_w,
-                 int view_h) {
+                 int view_h, const std::string& clock) {
     SDL_SetRenderDrawColor(r, 22, 30, 40, 255);
     SDL_RenderClear(r);
     SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
@@ -354,7 +363,15 @@ void draw_hangar(SDL_Renderer* r, const Hangar& h, const NationProgress& n, Nati
     const SDL_FRect panel{o.x, o.y, kPanelW, kPanelH};
     SDL_SetRenderDrawColor(r, 10, 14, 18, 255);
     SDL_RenderFillRect(r, &panel);
-    text(r, o.x + 8.0f, o.y + 8.0f, h.training ? "TRAINING HANGAR" : "HANGAR", kTitle);
+    if (!clock.empty()) { // opened at base: the title row is its clock
+        text(r, o.x + 8.0f, o.y + 8.0f, "AT BASE: " + clock, kWarn);
+    } else {
+        text(r, o.x + 8.0f, o.y + 8.0f,
+             h.training      ? "TRAINING HANGAR"
+             : h.multiplayer ? "MULTIPLAYER HANGAR" // your save on this host (#338, PR 6b)
+                             : "HANGAR",
+             kTitle);
+    }
     right(r, o.x + kPanelW - 8.0f, o.y + 8.0f,
           h.training ? std::string("NOTHING AT STAKE")
                      : "POINTS " + grouped(static_cast<float>(n.points), 1),
@@ -422,10 +439,14 @@ void draw_hangar(SDL_Renderer* r, const Hangar& h, const NationProgress& n, Nati
             h.secret_flying ? (h.training ? "CHOSEN" : "FLYING") : (h.training ? "" : "FREE");
         right(r, rc.x + rc.w - 4.0f, rc.y + 3.0f, s, kGood);
     }
-    // Training has Rules in Reset's place (#234).
-    const std::array<const char*, 3> buttons{"FLY", h.training ? "RULES" : "RESET PROGRESS",
+    // Training has Rules in Reset's place (#234); a multiplayer save PAINT above DONE, no Quit
+    // (#338, PR 6b).
+    const std::array<const char*, 3> buttons{h.multiplayer ? "DONE" : "FLY",
+                                             h.multiplayer ? "PAINT"
+                                             : h.training  ? "RULES"
+                                                           : "RESET PROGRESS",
                                              "QUIT"};
-    for (int i = 0; i < 3; ++i) {
+    for (int i = 0; i < (h.multiplayer ? 2 : 3); ++i) {
         const SDL_FRect rc = row_rect(view_w, view_h, h, kHangarFly + i);
         text(r, rc.x + 10.0f, rc.y + 3.0f, buttons[static_cast<std::size_t>(i)],
              i == 0 ? kTitle : kText);
@@ -598,7 +619,8 @@ namespace {
 } // namespace
 
 void draw_fitting(SDL_Renderer* r, const Fitting& f, const NationProgress& n, const Outfit& fitted,
-                  const Rules& rules, UnitSystem units, int view_w, int view_h) {
+                  const Rules& rules, UnitSystem units, int view_w, int view_h,
+                  const std::string& clock) {
     const int points = n.points;
     const FitPart shown = fitting_part(f);
     // A fit's state on the shown part: in training, fitted, or free if bought in the save (#310).
@@ -621,11 +643,15 @@ void draw_fitting(SDL_Renderer* r, const Fitting& f, const NationProgress& n, co
     const SDL_FRect panel{o.x, o.y, kPanelW, kPanelH};
     SDL_SetRenderDrawColor(r, 10, 14, 18, 255);
     SDL_RenderFillRect(r, &panel);
-    text(r, o.x + 8.0f, o.y + 8.0f,
-         f.training  ? "TRAINING: FITTING"
-         : f.at_base ? "AT BASE: FITTING"
-                     : "HANGAR: FITTING",
-         kTitle);
+    if (!clock.empty()) { // as the Hangar's
+        text(r, o.x + 8.0f, o.y + 8.0f, "AT BASE: " + clock, kWarn);
+    } else {
+        text(r, o.x + 8.0f, o.y + 8.0f,
+             f.training  ? "TRAINING: FITTING"
+             : f.at_base ? "AT BASE: FITTING"
+                         : "HANGAR: FITTING",
+             kTitle);
+    }
     right(r, o.x + kPanelW - 8.0f, o.y + 8.0f,
           f.training ? std::string("YOUR OWN FITS, FREE")
                      : "POINTS " + grouped(static_cast<float>(points), 1),

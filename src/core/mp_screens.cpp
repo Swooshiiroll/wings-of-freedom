@@ -1,0 +1,411 @@
+#include "core/mp_screens.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+
+#include "core/slots.hpp"
+#include "core/units.hpp"
+#include "core/world.hpp"
+
+namespace wof {
+
+Colour player_colour(int index) noexcept {
+    const auto n = static_cast<int>(kPlayerColours.size());
+    return kPlayerColours[static_cast<std::size_t>(((index % n) + n) % n)];
+}
+
+float colour_distance(Colour a, Colour b) noexcept {
+    const auto channel = [](Colour c, unsigned shift) {
+        return static_cast<float>((c >> shift) & 0xffu);
+    };
+    const float dr = channel(a, 16u) - channel(b, 16u);
+    const float dg = channel(a, 8u) - channel(b, 8u);
+    const float db = channel(a, 0u) - channel(b, 0u);
+    return std::sqrt(dr * dr + dg * dg + db * db);
+}
+
+std::size_t field_max(FieldKind kind) noexcept {
+    switch (kind) {
+    case FieldKind::Name:
+        return kSlotNameMax;
+    case FieldKind::Address:
+        return 40;
+    case FieldKind::Password:
+        return 24;
+    }
+    return kSlotNameMax;
+}
+
+bool field_char_ok(FieldKind kind, char c) noexcept {
+    const bool letter = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
+    const bool digit = c >= '0' && c <= '9';
+    switch (kind) {
+    case FieldKind::Name:
+        return slot_name_char(c);
+    case FieldKind::Address:
+        return letter || digit || c == '.' || c == ':' || c == '-';
+    case FieldKind::Password:
+        return c > ' ' && c < 127;
+    }
+    return false;
+}
+
+bool field_type(TextField& f, std::string_view typed) {
+    bool any = false;
+    for (const char c : typed) {
+        if (f.text.size() >= field_max(f.kind) || !field_char_ok(f.kind, c)) {
+            continue;
+        }
+        f.text += c;
+        any = true;
+    }
+    return any;
+}
+
+void field_backspace(TextField& f) noexcept {
+    if (!f.text.empty()) {
+        f.text.pop_back();
+    }
+}
+
+std::string field_shown(const TextField& f) {
+    return f.kind == FieldKind::Password ? std::string(f.text.size(), '*') : f.text;
+}
+
+bool field_ok(const TextField& f) noexcept {
+    switch (f.kind) {
+    case FieldKind::Name:
+        return check_slot_name(f.text, {}) == NameProblem::None;
+    case FieldKind::Address:
+        return !f.text.empty() && f.text.front() != ':' && f.text.front() != '.';
+    case FieldKind::Password:
+        return true;
+    }
+    return false;
+}
+
+std::string fit_text(std::string_view s, std::size_t chars) {
+    if (s.size() <= chars || chars == 0) {
+        return std::string(s.substr(0, chars));
+    }
+    return std::string(s.substr(0, chars - 1)) + "~";
+}
+
+const char* mp_mode_name(MpMode m) noexcept {
+    switch (m) {
+    case MpMode::CoopEscalation:
+        return "CO-OP ESCALATION";
+    }
+    return "?";
+}
+
+namespace {
+
+std::string upper(std::string_view s) {
+    std::string out(s);
+    for (char& c : out) {
+        c = c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c;
+    }
+    return out;
+}
+
+std::string on_off(bool on) {
+    return on ? "ON" : "OFF";
+}
+
+std::string ping_limit(int ms) {
+    return ms <= 0 ? "OFF" : std::to_string(ms) + " MS";
+}
+
+} // namespace
+
+std::vector<SettingRow> host_rows(const LobbySettings& s) {
+    return {
+        {"MODE", mp_mode_name(s.mode)},
+        {"ENEMY", upper(nation_name(s.enemy))},
+        {"PLAYERS", std::to_string(s.max_players)},
+        {"FRIENDLY FIRE", on_off(s.friendly_fire)},
+        {"TEAMKILL PENALTY", on_off(s.teamkill_penalty)},
+        {"ENEMY AIM", upper(height_rule_name(s.enemy_height_rule))},
+        {"ENEMY COLLISIONS", on_off(s.enemy_collisions)},
+        {"PASSWORD", s.password.empty() ? "NONE" : std::string(s.password.size(), '*')},
+        {"IP LIST", s.whitelist ? "WHITELIST" : "BLACKLIST"},
+        {"PING LIMIT", ping_limit(s.ping_limit_ms)},
+        {"PORT", std::to_string(s.port)},
+    };
+}
+
+std::string host_hint(const LobbySettings& s, int row) {
+    switch (row) {
+    case 0:
+        return "Co-op Escalation: the waves, together.";
+    case 1:
+        return "The nation the waves come from.";
+    case 2:
+        return "The most players, you included: 1 to 8.";
+    case 3:
+        return s.friendly_fire ? "Your fire and collisions reach your teammates."
+                               : "Your fire and planes pass through your teammates.";
+    case 4:
+        return "A teamkill costs that plane's kill value.";
+    case 5:
+        return "How the enemy's rounds judge height.";
+    case 6:
+        return "Whether players and enemies collide.";
+    case 7:
+        return "Players type it to join. None: anyone can.";
+    case 8:
+        // (Enter, or a click on the row's name, opens the list; #338 PR 7.)
+        return s.whitelist ? "Only listed IPs join. Enter or click IP LIST: the list."
+                           : "All but the banned join. Enter or click IP LIST: the list.";
+    case 9:
+        return "Players slower than this can't join (judged as they join).";
+    case 10:
+        return "The port players join on (UDP).";
+    default:
+        return "";
+    }
+}
+
+std::vector<SettingRow> lobby_rows(const LobbySettings& s) {
+    std::vector<SettingRow> rows;
+    for (SettingRow& row : host_rows(s)) {
+        if (row.label == "MODE" || row.label == "IP LIST" || row.label == "PORT") {
+            continue;
+        }
+        if (row.label == "PASSWORD") {
+            row.value = s.password.empty() ? "NONE" : "YES";
+        }
+        rows.push_back(std::move(row));
+    }
+    return rows;
+}
+
+bool all_ready(const std::vector<LobbyPlayer>& players) noexcept {
+    return !players.empty() && std::all_of(players.begin(), players.end(),
+                                           [](const LobbyPlayer& p) { return p.ready; });
+}
+
+std::string waiting_for(const std::vector<LobbyPlayer>& players, std::size_t chars) {
+    std::vector<std::string> names;
+    for (const LobbyPlayer& p : players) {
+        if (!p.ready) {
+            names.push_back(p.name);
+        }
+    }
+    std::string line;
+    for (std::size_t i = 0; i < names.size(); ++i) {
+        const std::string next = (line.empty() ? "" : ", ") + names[i];
+        const std::size_t after = names.size() - i - 1; // still to list after this one
+        const std::string more = after > 0 ? " +" + std::to_string(after) : "";
+        if (line.size() + next.size() + more.size() > chars) {
+            if (line.empty()) { // not even the first fits whole: cut it
+                const std::string rest = " +" + std::to_string(after);
+                return fit_text(names[i], chars - std::min(chars, after > 0 ? rest.size() : 0)) +
+                       (after > 0 ? rest : "");
+            }
+            return line + " +" + std::to_string(names.size() - i);
+        }
+        line += next;
+    }
+    return line;
+}
+
+std::string short_plane_name(PlaneId id) {
+    return std::string(model_name(id));
+}
+
+const char* nation_tag(Nation n) noexcept {
+    switch (n) {
+    case Nation::US:
+        return "US";
+    case Nation::UK:
+        return "UK";
+    case Nation::Germany:
+        return "DE";
+    case Nation::Italy:
+        return "IT";
+    case Nation::Japan:
+        return "JP";
+    case Nation::USSR:
+        return "SU";
+    }
+    return "?";
+}
+
+std::string spectate_message(const std::string& watching, float respawn_s) {
+    const int left = static_cast<int>(std::ceil(std::max(0.0f, respawn_s)));
+    return "RESPAWN IN " + std::to_string(left) + " - WATCHING " + watching +
+           " - LEFT/RIGHT: SWITCH";
+}
+
+std::string joining_message(const std::string& watching) {
+    std::string said = "JOINING AFTER THIS WAVE";
+    if (!watching.empty()) {
+        said += " - WATCHING " + watching + " - LEFT/RIGHT: SWITCH";
+    }
+    return said;
+}
+
+bool base_row_open(int row, bool sos, bool hangar_open) noexcept {
+    if (row == kMpBaseTakeOff) {
+        return true;
+    }
+    return row == kMpBaseHangar && hangar_open && !sos;
+}
+
+int base_row_step(int row, int dir, bool sos, bool hangar_open) noexcept {
+    for (int r = row + dir; r >= 0 && r < kMpBaseRows; r += dir) {
+        if (base_row_open(r, sos, hangar_open)) {
+            return r;
+        }
+    }
+    return row;
+}
+
+namespace {
+constexpr std::array<const char*, kMpScreens> kScreenNames = {
+    "mp-name",    "mp",           "mp-host",    "mp-join",   "mp-password",  "mp-refused",
+    "mp-lobby",   "scoreboard",   "spectate",   "mp-base",   "mp-base-sos",  "mp-summary",
+    "mp-joining", "mp-give-save", "mp-ip-list", "mp-ip-add", "mp-ip-pilots", "players"};
+} // namespace
+
+const char* mp_screen_name(MpScreen s) noexcept {
+    return kScreenNames[static_cast<std::size_t>(s)];
+}
+
+bool parse_mp_screen(std::string_view text, MpScreen& out) noexcept {
+    for (int i = 0; i < kMpScreens; ++i) {
+        if (text == kScreenNames[static_cast<std::size_t>(i)]) {
+            out = static_cast<MpScreen>(i);
+            return true;
+        }
+    }
+    return false;
+}
+
+bool over_battle(MpScreen s) noexcept {
+    return s == MpScreen::Scoreboard || s == MpScreen::Spectate || s == MpScreen::Base ||
+           s == MpScreen::BaseSos || s == MpScreen::Summary || s == MpScreen::Players;
+}
+
+MpSample mp_sample() {
+    MpSample m;
+    m.settings.password = "hawk";
+    m.lan = {
+        {"OSPREY", MpMode::CoopEscalation, 3, 8, "0.1.1", false, "192.168.1.20"},
+        {"HARRIER", MpMode::CoopEscalation, 6, 8, "0.1.1", true, "192.168.1.22"},
+        {"WREN", MpMode::CoopEscalation, 2, 4, "0.1.2", false, "192.168.1.23"},
+    };
+    m.players = {
+        {"KESTREL", 0, PlaneId::P36A, true, true, 0},
+        {"OSPREY", 1, PlaneId::Gladiator1, true, false, 38},
+        {"WREN", 2, PlaneId::P26A, false, false, 61},
+        {"BADGER", 3, PlaneId::Bf109B, true, false, 112},
+    };
+    m.scores = {
+        {"KESTREL", 0, PlaneId::P36A, 5, 1, 900, 1450, 0, false, true},
+        {"OSPREY", 1, PlaneId::Gladiator1, 3, 0, 900, 2100, 38, false, false},
+        {"WREN", 2, PlaneId::P26A, 1, 2, 0, 600, 61, true, false},
+        {"BADGER", 3, PlaneId::Bf109B, 2, 1, 900, 875, 112, false, false},
+    };
+    m.report = {"SORTIE: 2 FIGHTERS, 1 FLAK GUN", "BATTLE TORN +25%   WAVES +10%", "BANKED 1,450"};
+    // The lobby as it plays: no pilot lit (the host lights one for KICK, BAN, SAVE), READY lit.
+    m.lobby_row = -1;
+    m.lobby_says = "You're Ready. Press again if you're not.";
+    m.sos_report = {"SORTIE: 1 FIGHTER", "ESCORT'S KILLS +50", "SOS: HALF BANKED, 340"};
+    // The host's powers (#338 PR 7): the IP list's bans, the saves SAVE offers (OSPREY's greyed:
+    // they're in the game), the pilots ADD PILOT offers, and PLAYERS on BADGER.
+    m.ip_rows = {{"BADGER", "203.0.113.7", "BANNED", false},
+                 {"OSPREY2", "198.51.100.20", "BANNED", false},
+                 {"", "192.0.2.66", "BANNED", false}};
+    m.picks = {{"WREN", "203.0.113.9", "12-11", false},
+               {"OSPREY", "198.51.100.2", "12-12", true},
+               {"HARRIER", "192.168.1.22", "12-09", false}};
+    m.pick_title = "GIVE WREN2 A SAVE";
+    m.players_row = 3;
+    m.players_button = 0;
+    m.players_says = "KICK BADGER? PRESS AGAIN";
+    return m;
+}
+
+MpSample mp_sample_for(MpScreen s) {
+    MpSample m = mp_sample();
+    if (s == MpScreen::IpPilots) { // ADD PILOT: the pilots who have played here
+        m.pick_title = "BAN A PILOT";
+        m.picks = {{"BADGER", "203.0.113.7", "LISTED", true},
+                   {"WREN", "203.0.113.9", "", false},
+                   {"HARRIER", "192.168.1.22", "", false}};
+        m.pick_row = 1;
+    }
+    if (s == MpScreen::GiveSave) { // WREN2, a new save, lit for SAVE
+        m.players.push_back({"WREN2", 4, PlaneId::P12E, false, false, 80});
+        m.lobby_row = 4;
+        m.lobby_pilot_new = true;
+    }
+    return m;
+}
+
+} // namespace wof
+
+namespace wof {
+
+std::vector<std::string> landing_report(const Payout& paid) {
+    const auto pct = [](float share) { return std::to_string(std::lround(share * 100.0f)); };
+    std::vector<std::string> out = {"SORTIE: " + grouped(static_cast<float>(paid.points), 1) +
+                                    " POINTS"};
+    if (paid.sos) {
+        out.push_back("SOS LANDING: A SHARE BANKED");
+    } else {
+        out.push_back(std::string(tier_name(paid.tier)) + " +" + pct(paid.tier_share) +
+                      "%   WAVES +" + pct(paid.wave_share) + "%");
+    }
+    out.push_back("BANKED " + grouped(static_cast<float>(paid.total), 1));
+    return out;
+}
+
+MpSample live_sample(const World& w, std::size_t you, const std::vector<std::string>& names,
+                     const std::vector<int>& pings, int watching) {
+    MpSample m;
+    m.scores.clear();
+    m.players.clear();
+    m.lan.clear();
+    m.watching = 0;
+    for (std::size_t s = 0; s < w.seats.size() && s < w.bodies.size(); ++s) {
+        const Seat& seat = w.seats[s];
+        if (seat.state == SeatState::Empty) {
+            continue;
+        }
+        if (static_cast<int>(s) == watching) {
+            m.watching = static_cast<int>(m.scores.size());
+        }
+        ScoreRow row;
+        row.name =
+            s < names.size() && !names[s].empty() ? names[s] : "PILOT " + std::to_string(s + 1);
+        row.colour = static_cast<int>(s);
+        row.plane = static_cast<PlaneId>(w.bodies[s].type);
+        row.kills =
+            seat.tally.fighters + seat.tally.bombers + seat.score.fighters + seat.score.bombers;
+        row.deaths = seat.deaths;
+        row.sortie = seat.score.points;
+        row.banked = seat.tally.banked;
+        row.ping_ms = s < pings.size() ? pings[s] : 0;
+        row.down = seat.state == SeatState::Down;
+        row.host = s == 0;
+        m.scores.push_back(std::move(row));
+    }
+    m.wave = w.waves.current;
+    if (you < w.seats.size()) {
+        const Seat& mine = w.seats[you];
+        m.respawn_s = mine.state == SeatState::Down ? mine.timer_s : 0.0f;
+        m.base_left_s = mine.state == SeatState::AtBase ? mine.timer_s : 0.0f;
+        m.base_row = kMpBaseTakeOff; // the game sets its own
+        m.hangar_open = kMpHangarWired;
+        m.report = landing_report(mine.last);
+        m.sos_report = m.report;
+    }
+    return m;
+}
+
+} // namespace wof

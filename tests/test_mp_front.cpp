@@ -1,0 +1,733 @@
+#include <string>
+#include <vector>
+
+#include "core/mp_front.hpp"
+
+#include <doctest/doctest.h>
+
+using namespace wof;
+
+// Multiplayer's screens in play (design/multiplayer.md, The screens; #338): the pages, their keys
+// and their mouse.
+
+namespace {
+
+constexpr int kW = 480;
+constexpr int kH = 270;
+
+MpAction key(MpFront& f, MenuInput in, const LobbyView& v = {}) {
+    return mp_input(f, in, v);
+}
+
+MpFront at_menu() {
+    MpFront f;
+    f.pilot = "KESTREL";
+    f.version = "0.1.1";
+    mp_open(f, true);
+    return f;
+}
+
+std::vector<LanGame> games() {
+    return {
+        {"OSPREY", MpMode::CoopEscalation, 3, 8, "0.1.1", false, "192.168.1.20"},
+        {"WREN", MpMode::CoopEscalation, 2, 4, "0.1.2", false, "192.168.1.21"},
+        {"HARRIER", MpMode::CoopEscalation, 6, 8, "0.1.1", true, "192.168.1.22:47900"},
+    };
+}
+
+// A lobby as its buttons see it, with nobody lit.
+LobbyView view_of(bool host, bool ready, bool all_ready) {
+    LobbyView v;
+    v.host = host;
+    v.ready = ready;
+    v.all_ready = all_ready;
+    return v;
+}
+
+float mid_x(const MpBox& b) {
+    return b.x + b.w * 0.5f;
+}
+float mid_y(const MpBox& b) {
+    return b.y + b.h * 0.5f;
+}
+
+} // namespace
+
+TEST_CASE("The first time, Multiplayer asks your name; Back leaves, OK keeps a good one") {
+    MpFront f;
+    f.version = "0.1.1";
+    mp_open(f, false);
+    CHECK(f.page == MpPage::Name);
+    CHECK(mp_typing(f));
+    CHECK(mp_field(f) == &f.name);
+    CHECK(key(f, MenuInput::Back) == MpAction::Title);
+    mp_open(f, false);
+    CHECK(key(f, MenuInput::Select) == MpAction::None); // no name yet
+    CHECK(f.page == MpPage::Name);
+    mp_type(f, "Wren 2");
+    CHECK(f.name.text == "Wren 2");
+    mp_backspace(f);
+    mp_type(f, "!");
+    CHECK(key(f, MenuInput::Select) == MpAction::NameSaved);
+    CHECK(f.pilot == "Wren !");
+    CHECK(f.page == MpPage::Menu);
+    CHECK_FALSE(f.first_name);
+}
+
+TEST_CASE("The Multiplayer menu: Host, Join, Pilot name, Options and Back") {
+    MpFront f = at_menu();
+    CHECK(f.page == MpPage::Menu);
+    CHECK(f.menu_row == kMpMenuHost);
+    CHECK_FALSE(mp_typing(f));
+    key(f, MenuInput::Up);
+    CHECK(f.menu_row == kMpMenuBack); // round and round
+    CHECK(key(f, MenuInput::Select) == MpAction::Title);
+    CHECK(key(f, MenuInput::Back) == MpAction::Title);
+    // Pilot name: your name to change; Back keeps the old one.
+    f.menu_row = kMpMenuPilot;
+    CHECK(key(f, MenuInput::Select) == MpAction::None);
+    CHECK(f.page == MpPage::Name);
+    CHECK(f.name.text == "KESTREL");
+    mp_backspace(f);
+    CHECK(key(f, MenuInput::Back) == MpAction::None);
+    CHECK(f.page == MpPage::Menu);
+    CHECK(f.name.text == "KESTREL");
+    CHECK(f.pilot == "KESTREL");
+    f.menu_row = kMpMenuOptions;
+    CHECK(key(f, MenuInput::Select) == MpAction::Options);
+    f.menu_row = kMpMenuJoin;
+    CHECK(key(f, MenuInput::Select) == MpAction::Refresh); // the LAN list starts looking
+    CHECK(f.page == MpPage::Join);
+    key(f, MenuInput::Back);
+    f.menu_row = kMpMenuHost;
+    key(f, MenuInput::Select);
+    CHECK(f.page == MpPage::Host);
+}
+
+TEST_CASE("Host setup steps its settings, skips the host's powers until they come, and opens") {
+    MpFront f = at_menu();
+    key(f, MenuInput::Select);
+    REQUIRE(f.page == MpPage::Host);
+    CHECK(f.host_row == kHostEnemy);
+    CHECK(f.settings.enemy == Nation::Germany);
+    CHECK(key(f, MenuInput::Right) == MpAction::HostSaved);
+    CHECK(f.settings.enemy == Nation::UK);
+    CHECK(key(f, MenuInput::Right) == MpAction::HostSaved);
+    CHECK(f.settings.enemy == Nation::US); // round the three
+    key(f, MenuInput::Down);
+    CHECK(f.host_row == kHostPlayers);
+    CHECK(key(f, MenuInput::Right) == MpAction::None); // 8 is the most
+    for (int i = 0; i < 10; ++i) {
+        key(f, MenuInput::Left);
+    }
+    CHECK(f.settings.max_players == 1);
+    key(f, MenuInput::Down);
+    CHECK(key(f, MenuInput::Select) == MpAction::HostSaved); // Enter steps it too
+    CHECK_FALSE(f.settings.friendly_fire);
+    // Down to the password: typed, as stars on the screen.
+    while (f.host_row != kHostPassword) {
+        key(f, MenuInput::Down);
+    }
+    CHECK(mp_typing(f));
+    CHECK(mp_type(f, "hawk") == MpAction::HostSaved);
+    CHECK(f.settings.password == "hawk");
+    CHECK(mp_backspace(f) == MpAction::HostSaved);
+    CHECK(f.settings.password == "haw");
+    // The IP list's mode switches with Left and Right; the ping limit steps (#338 PR 7).
+    key(f, MenuInput::Down);
+    CHECK(f.host_row == kHostIpList);
+    CHECK_FALSE(f.settings.whitelist);
+    CHECK(key(f, MenuInput::Right) == MpAction::HostSaved);
+    CHECK(f.settings.whitelist);
+    CHECK(key(f, MenuInput::Left) == MpAction::HostSaved);
+    CHECK_FALSE(f.settings.whitelist);
+    key(f, MenuInput::Down);
+    CHECK(f.host_row == kHostPingLimit);
+    CHECK(f.settings.ping_limit_ms == 0);
+    CHECK(key(f, MenuInput::Right) == MpAction::HostSaved);
+    CHECK(f.settings.ping_limit_ms == 50);
+    CHECK(key(f, MenuInput::Left) == MpAction::HostSaved);
+    CHECK(key(f, MenuInput::Left) == MpAction::None); // OFF is the least
+    key(f, MenuInput::Down);
+    CHECK(f.host_row == kHostPort);
+    // The port: a text box, typed digits only (owner, 2026-12-13, #356: not stepped).
+    while (f.settings.port > 0) {
+        mp_backspace(f);
+    }
+    CHECK_FALSE(host_row_open(f, kHostOpen)); // no port, no lobby
+    mp_type(f, "479x00");
+    CHECK(f.settings.port == 47900);
+    mp_type(f, "9");
+    CHECK(f.settings.port == 47900); // past 65535
+    CHECK(key(f, MenuInput::Right) == MpAction::None);
+    CHECK(f.settings.port == 47900);
+    // OPEN LOBBY and BACK, side by side.
+    key(f, MenuInput::Down);
+    CHECK(f.host_row == kHostOpen);
+    CHECK_FALSE(mp_typing(f));
+    key(f, MenuInput::Right);
+    CHECK(f.host_row == kHostBack);
+    key(f, MenuInput::Left);
+    CHECK(key(f, MenuInput::Select) == MpAction::OpenLobby);
+    CHECK(key(f, MenuInput::Back) == MpAction::None);
+    CHECK(f.page == MpPage::Menu);
+}
+
+TEST_CASE("Join lists this version's games to join, and greys the others") {
+    MpFront f = at_menu();
+    f.menu_row = kMpMenuJoin;
+    key(f, MenuInput::Select);
+    mp_found(f, games());
+    CHECK(f.join_focus == JoinFocus::List);
+    CHECK(f.join_row == 0);
+    CHECK_FALSE(join_row_open(f, 1)); // v0.1.2
+    key(f, MenuInput::Down);
+    CHECK(f.join_row == 2); // past it
+    // The list again, in another order: the lit game stays lit.
+    std::vector<LanGame> again = games();
+    std::swap(again[0], again[2]);
+    mp_found(f, again);
+    CHECK(f.join_row == 0);
+    CHECK(f.lan[0].host == "HARRIER");
+    mp_found(f, games());
+    // An open game joins at once.
+    f.join_row = 0;
+    CHECK(key(f, MenuInput::Select) == MpAction::Join);
+    CHECK(f.page == MpPage::Joining);
+    CHECK(f.joining == "192.168.1.20");
+    CHECK(f.joining_host == "OSPREY");
+    CHECK(key(f, MenuInput::Back) == MpAction::CancelJoin);
+    CHECK(f.page == MpPage::Join);
+    // One with a password asks for it first.
+    f.join_row = 2;
+    CHECK(key(f, MenuInput::Select) == MpAction::None);
+    CHECK(f.page == MpPage::Password);
+    CHECK(mp_typing(f));
+    mp_type(f, "hawk");
+    CHECK(f.password.text == "hawk");
+    CHECK(key(f, MenuInput::Select) == MpAction::Join);
+    CHECK(f.joining == "192.168.1.22:47900");
+    CHECK(f.password.text == "hawk");
+}
+
+TEST_CASE("Join takes a typed address: Tab, or down past the list") {
+    MpFront f = at_menu();
+    f.menu_row = kMpMenuJoin;
+    key(f, MenuInput::Select);
+    mp_found(f, games());
+    key(f, MenuInput::Down); // HARRIER
+    key(f, MenuInput::Down); // the address
+    CHECK(f.join_focus == JoinFocus::Address);
+    CHECK(mp_typing(f));
+    CHECK(mp_field(f) == &f.address);
+    CHECK(key(f, MenuInput::Select) == MpAction::None); // nothing typed
+    mp_type(f, "203.0.113.7:47815 x");                  // a space isn't an address's
+    CHECK(f.address.text == "203.0.113.7:47815x");
+    mp_backspace(f);
+    CHECK(key(f, MenuInput::Select) == MpAction::Join);
+    CHECK(f.joining == "203.0.113.7:47815");
+    CHECK(f.joining_host.empty());
+    key(f, MenuInput::Back); // cancel
+    // Tab goes back to the list, and to the address again.
+    mp_tab(f);
+    CHECK(f.join_focus == JoinFocus::List);
+    mp_tab(f);
+    CHECK(f.join_focus == JoinFocus::Address);
+    // Down to the buttons: JOIN takes the address typed; REFRESH asks again; BACK leaves.
+    key(f, MenuInput::Down);
+    CHECK(f.join_focus == JoinFocus::Join);
+    CHECK(key(f, MenuInput::Select) == MpAction::Join);
+    CHECK(f.joining == "203.0.113.7:47815");
+    key(f, MenuInput::Back);
+    f.join_focus = JoinFocus::Join;
+    key(f, MenuInput::Right);
+    CHECK(key(f, MenuInput::Select) == MpAction::Refresh);
+    key(f, MenuInput::Right);
+    key(f, MenuInput::Right);
+    CHECK(f.join_focus == JoinFocus::Back);
+    CHECK(key(f, MenuInput::Select) == MpAction::None);
+    CHECK(f.page == MpPage::Menu);
+}
+
+TEST_CASE("JOIN with nothing to join is greyed: the keys and the mouse pass it by") {
+    MpFront f = at_menu();
+    f.menu_row = kMpMenuJoin;
+    key(f, MenuInput::Select);
+    // Nothing found, nothing typed: on the address, and Down goes past JOIN to REFRESH.
+    CHECK(f.join_focus == JoinFocus::Address);
+    CHECK_FALSE(join_can_join(f));
+    key(f, MenuInput::Down);
+    CHECK(f.join_focus == JoinFocus::Refresh);
+    key(f, MenuInput::Left);
+    CHECK(f.join_focus == JoinFocus::Refresh);
+    const MpBox join = mp_join_button(JoinFocus::Join);
+    mp_point(f, mid_x(join), mid_y(join), false, 0, {}, kW, kH);
+    CHECK(f.join_focus == JoinFocus::Refresh);
+    CHECK(mp_point(f, mid_x(join), mid_y(join), true, 1, {}, kW, kH) == MpAction::None);
+    // Something typed: JOIN can be chosen.
+    key(f, MenuInput::Up);
+    mp_type(f, "10.0.0.5");
+    CHECK(join_can_join(f));
+    key(f, MenuInput::Down);
+    CHECK(f.join_focus == JoinFocus::Join);
+    // The game JOIN would join drops off the list: the cursor moves off the greyed JOIN.
+    MpFront g = at_menu();
+    g.menu_row = kMpMenuJoin;
+    key(g, MenuInput::Select);
+    mp_found(g, games());
+    REQUIRE(g.join_focus == JoinFocus::List);
+    g.join_focus = JoinFocus::Join;
+    mp_found(g, {});
+    CHECK(g.join_focus == JoinFocus::Refresh);
+}
+
+TEST_CASE("Join starts on the address; the first game found takes the focus unless you've begun") {
+    MpFront f = at_menu();
+    f.address.text = "192.168.0.50"; // remembered: Enter joins it
+    f.menu_row = kMpMenuJoin;
+    key(f, MenuInput::Select);
+    CHECK(f.join_focus == JoinFocus::Address);
+    CHECK(mp_typing(f));
+    // Only another version's game: nothing to light, still on the address.
+    mp_found(f, {games()[1]});
+    CHECK(f.join_focus == JoinFocus::Address);
+    // One to join, before you've done anything: it's lit.
+    mp_found(f, games());
+    CHECK(f.join_focus == JoinFocus::List);
+    CHECK(f.join_row == 0);
+    // Typing first: the list takes nothing from you.
+    MpFront g = at_menu();
+    g.menu_row = kMpMenuJoin;
+    key(g, MenuInput::Select);
+    mp_type(g, "10.");
+    mp_found(g, games());
+    CHECK(g.join_focus == JoinFocus::Address);
+    // Pointing at a button doesn't take the focus off the line being typed; a click does.
+    const MpBox refresh = mp_join_button(JoinFocus::Refresh);
+    mp_point(g, mid_x(refresh), mid_y(refresh), false, 0, {}, kW, kH);
+    CHECK(g.join_focus == JoinFocus::Address);
+    CHECK(mp_typing(g));
+}
+
+TEST_CASE("The screens' data: the page's state, and the lobby's from your seat") {
+    MpFront f = at_menu();
+    f.joining = "10.0.0.5:47900";
+    f.joining_host = "";
+    MpSample m = front_sample(f, nullptr, 0);
+    CHECK(m.dialog_host == "10.0.0.5:47900"); // a typed address names itself
+    CHECK(m.players.empty());
+    CHECK(m.scores.empty());
+    CHECK(m.lobby_row == -1);
+    LobbySettings s;
+    s.max_players = 3;
+    s.enemy = Nation::UK;
+    Lobby l = open_lobby(s, "KESTREL", PlaneId::P36A);
+    lobby_join(l, 2, "WREN", PlaneId::P26A);
+    lobby_ready(l, 2, true);
+    mp_to_lobby(f);
+    m = front_sample(f, &l, 2); // WREN's view
+    REQUIRE(m.players.size() == 2);
+    CHECK(m.you == 1);
+    CHECK(m.players[static_cast<std::size_t>(m.you)].name == "WREN");
+    CHECK(m.you_ready);
+    CHECK(m.settings.enemy == Nation::UK);
+    CHECK(m.lobby_says == "You're Ready. Press again if you're not.");
+    m = front_sample(f, &l, 0); // the host's
+    CHECK(m.you == 0);
+    CHECK_FALSE(m.you_ready);
+    // Off the lobby page, Host setup's own settings show.
+    f.page = MpPage::Host;
+    m = front_sample(f, &l, 0);
+    CHECK(m.settings.enemy == f.settings.enemy);
+    CHECK(m.players.empty());
+}
+
+TEST_CASE("A long list scrolls to keep the lit game in sight") {
+    MpFront f = at_menu();
+    f.menu_row = kMpMenuJoin;
+    key(f, MenuInput::Select);
+    std::vector<LanGame> many;
+    for (int i = 0; i < 7; ++i) {
+        many.push_back({"HOST" + std::to_string(i), MpMode::CoopEscalation, 1, 8, "0.1.1", false,
+                        "10.0.0." + std::to_string(i)});
+    }
+    mp_found(f, many);
+    for (int i = 0; i < 6; ++i) {
+        key(f, MenuInput::Down);
+    }
+    CHECK(f.join_row == 6);
+    CHECK(f.join_top == 6 - kMpListShown + 1);
+    key(f, MenuInput::Up);
+    key(f, MenuInput::Up);
+    key(f, MenuInput::Up);
+    key(f, MenuInput::Up);
+    CHECK(f.join_row == 2);
+    CHECK(f.join_top == 2);
+}
+
+TEST_CASE("A notice's OK goes back where it says") {
+    MpFront f = at_menu();
+    mp_notice(f, "CAN'T JOIN WREN", "THE HOST RUNS v0.1.2; YOU HAVE v0.1.1",
+              "Switch versions in the launcher.", MpPage::Join);
+    CHECK(f.page == MpPage::Notice);
+    key(f, MenuInput::Select);
+    CHECK(f.page == MpPage::Join);
+    mp_notice(f, "CAN'T HOST", "PORT 80 IS IN USE", "", MpPage::Host);
+    key(f, MenuInput::Back);
+    CHECK(f.page == MpPage::Host);
+}
+
+TEST_CASE("The lobby's buttons: a player's and the host's, greyed ones never lit") {
+    MpFront f = at_menu();
+    mp_to_lobby(f);
+    const LobbyView player = view_of(false, false, false);
+    CHECK_FALSE(lobby_button_shown(kLobbyStart, player));
+    CHECK_FALSE(lobby_button_shown(kLobbyKick, player));
+    CHECK(lobby_button_shown(kLobbyHangar, player));
+    CHECK(lobby_button_open(kLobbyHangar, player)); // your multiplayer save's (PR 6b)
+    CHECK(f.lobby_button == kLobbyReady);
+    key(f, MenuInput::Right, player);
+    CHECK(f.lobby_button == kLobbyHangar);
+    CHECK(key(f, MenuInput::Select, player) == MpAction::Hangar);
+    CHECK(lobby_hint(f, player) == "Your plane, its fits and its paint, on your save here.");
+    key(f, MenuInput::Right, player);
+    CHECK(f.lobby_button == kLobbyLeave); // past the host's buttons
+    key(f, MenuInput::Right, player);
+    CHECK(f.lobby_button == kLobbyReady); // round
+    CHECK(key(f, MenuInput::Select, player) == MpAction::Ready);
+    CHECK(key(f, MenuInput::Back, player) == MpAction::Leave);
+    CHECK(lobby_hint(f, player) == "Ready: the countdown starts when everyone is.");
+    CHECK(lobby_hint(f, view_of(false, true, false)) == "You're Ready. Press again if you're not.");
+    // The host: Start once everyone is Ready; Kick, Ban and Save greyed with no pilot lit.
+    const LobbyView waiting = view_of(true, true, false);
+    const LobbyView all = view_of(true, true, true);
+    CHECK_FALSE(lobby_button_open(kLobbyStart, waiting));
+    CHECK(lobby_button_open(kLobbyStart, all));
+    CHECK_FALSE(lobby_button_open(kLobbyKick, all));
+    CHECK_FALSE(lobby_button_open(kLobbyBan, all));
+    key(f, MenuInput::Right, all);
+    key(f, MenuInput::Right, all);
+    CHECK(f.lobby_button == kLobbyStart);
+    CHECK(key(f, MenuInput::Select, all) == MpAction::Start);
+    // Someone isn't Ready any more: Start isn't left lit.
+    mp_settle(f, waiting);
+    CHECK(f.lobby_button == kLobbyReady);
+    key(f, MenuInput::Right, waiting);
+    key(f, MenuInput::Right, waiting);
+    CHECK(f.lobby_button == kLobbyLeave);
+    CHECK(lobby_hint(f, waiting) == "Close the game: everyone leaves it.");
+}
+
+TEST_CASE("The mouse lights what it points at, and a click does it") {
+    MpFront f = at_menu();
+    const MpBox options = mp_menu_row(kW, kMpMenuOptions);
+    CHECK(mp_point(f, mid_x(options), mid_y(options), false, 1, {}, kW, kH) == MpAction::None);
+    CHECK(f.menu_row == kMpMenuOptions);
+    CHECK(mp_point(f, mid_x(options), mid_y(options), true, 1, {}, kW, kH) == MpAction::Options);
+    // Host setup: a click lights a row, the next steps it; the greyed rows don't light.
+    f.menu_row = kMpMenuHost;
+    key(f, MenuInput::Select);
+    const MpBox ff = mp_host_row(kHostFriendlyFire);
+    mp_point(f, mid_x(ff), mid_y(ff), true, 1, {}, kW, kH);
+    CHECK(f.host_row == kHostFriendlyFire);
+    CHECK(f.settings.friendly_fire);
+    CHECK(mp_point(f, ff.x + ff.w - 8.0f, mid_y(ff), true, 1, {}, kW, kH) == MpAction::HostSaved);
+    CHECK_FALSE(f.settings.friendly_fire);
+    const MpBox ip = mp_host_row(kHostIpList); // open now (#338 PR 7)
+    mp_point(f, mid_x(ip), mid_y(ip), true, 1, {}, kW, kH);
+    CHECK(f.host_row == kHostIpList);
+    const MpBox players = mp_host_row(kHostPlayers);
+    mp_point(f, mid_x(players), mid_y(players), true, 1, {}, kW, kH);
+    // On the lit row, a click on the "<" steps it back.
+    const float back_x = players.x + players.w - 4.0f - (1.0f + 4.0f) * 8.0f + 2.0f;
+    mp_point(f, back_x, mid_y(players), true, 1, {}, kW, kH);
+    CHECK(f.settings.max_players == 7);
+    const MpBox open = mp_host_row(kHostOpen);
+    CHECK(mp_point(f, mid_x(open), mid_y(open), true, 1, {}, kW, kH) == MpAction::OpenLobby);
+    // Join: a click lights a game, a double click joins it.
+    mp_to_join(f);
+    mp_found(f, games());
+    const MpBox harrier = mp_join_game(kW, 2);
+    CHECK(mp_point(f, mid_x(harrier), mid_y(harrier), true, 1, {}, kW, kH) == MpAction::None);
+    CHECK(f.join_row == 2);
+    const MpBox wren = mp_join_game(kW, 1);
+    mp_point(f, mid_x(wren), mid_y(wren), true, 2, {}, kW, kH);
+    CHECK(f.join_row == 2); // another version's: not even lit
+    CHECK(f.page == MpPage::Join);
+    const MpBox osprey = mp_join_game(kW, 0);
+    CHECK(mp_point(f, mid_x(osprey), mid_y(osprey), true, 2, {}, kW, kH) == MpAction::Join);
+    CHECK(f.joining == "192.168.1.20");
+    const MpBox cancel = mp_dialog_button(kW, kH, MpPage::Joining, 0);
+    CHECK(mp_point(f, mid_x(cancel), mid_y(cancel), true, 1, {}, kW, kH) == MpAction::CancelJoin);
+    const MpBox refresh = mp_join_button(JoinFocus::Refresh);
+    CHECK(mp_point(f, mid_x(refresh), mid_y(refresh), true, 1, {}, kW, kH) == MpAction::Refresh);
+    // The lobby: only the buttons that can be chosen light.
+    mp_to_lobby(f);
+    const LobbyView v = view_of(true, false, false);
+    const MpBox start = mp_lobby_button(kLobbyStart);
+    mp_point(f, mid_x(start), mid_y(start), false, 1, v, kW, kH);
+    CHECK(f.lobby_button == kLobbyReady);
+    const MpBox leave = mp_lobby_button(kLobbyLeave);
+    CHECK(mp_point(f, mid_x(leave), mid_y(leave), true, 1, v, kW, kH) == MpAction::Leave);
+}
+
+// --- The host's powers (#338 PR 7; design/multiplayer.md, The host's powers) ---
+
+namespace {
+
+// A lobby with the host (KESTREL) in seat 0 and OSPREY and WREN in seats 1 and 2.
+Lobby three() {
+    LobbySettings s;
+    Lobby l = open_lobby(s, "KESTREL", PlaneId::P12E);
+    lobby_join(l, 1, "OSPREY", PlaneId::P12E);
+    lobby_join(l, 2, "WREN", PlaneId::P12E);
+    return l;
+}
+
+} // namespace
+
+TEST_CASE("The host lights a pilot from the buttons; KICK and BAN ask twice, never at you") {
+    MpFront f = at_menu();
+    mp_to_lobby(f);
+    const Lobby l = three();
+    const auto view = [&] { return lobby_view_of(f, &l, 0, true); };
+    CHECK(view().taken == 0b111u);
+    CHECK_FALSE(lobby_button_open(kLobbyKick, view())); // nobody lit
+    // Up from the buttons: the list, on the last pilot.
+    key(f, MenuInput::Up, view());
+    CHECK(f.lobby_in_list);
+    CHECK(f.lobby_pilot == 2);
+    key(f, MenuInput::Up, view());
+    CHECK(f.lobby_pilot == 1);
+    key(f, MenuInput::Up, view());
+    CHECK(f.lobby_pilot == 0);                          // you can be lit...
+    CHECK_FALSE(lobby_button_open(kLobbyKick, view())); // ...but not kicked
+    CHECK(lobby_hint(f, view()) == "You: pick another pilot.");
+    key(f, MenuInput::Down, view());
+    CHECK(f.lobby_pilot == 1);
+    CHECK(view().pilot_name == "OSPREY");
+    // Enter: to the buttons, on KICK, the pilot still lit.
+    key(f, MenuInput::Select, view());
+    CHECK_FALSE(f.lobby_in_list);
+    CHECK(f.lobby_button == kLobbyKick);
+    CHECK(lobby_button_open(kLobbyBan, view()));
+    CHECK_FALSE(lobby_button_open(kLobbySave, view())); // OSPREY's save isn't a new one
+    LobbyView fresh = view();
+    fresh.pilot_new_save = true;
+    CHECK(lobby_button_open(kLobbySave, fresh)); // SAVE is for a new save alone (owner)
+    // The first press asks; anything else and it asks again; the second press kicks.
+    CHECK(key(f, MenuInput::Select, view()) == MpAction::None);
+    CHECK(lobby_hint(f, view()) == "KICK OSPREY? PRESS AGAIN");
+    key(f, MenuInput::Right, view());
+    CHECK(f.lobby_button == kLobbyBan);
+    CHECK(key(f, MenuInput::Select, view()) == MpAction::None);
+    CHECK(lobby_hint(f, view()) == "BAN OSPREY? PRESS AGAIN");
+    CHECK(key(f, MenuInput::Select, view()) == MpAction::Ban);
+    key(f, MenuInput::Left, view());
+    CHECK(f.lobby_button == kLobbyKick);
+    CHECK(key(f, MenuInput::Select, view()) == MpAction::None);
+    CHECK(key(f, MenuInput::Select, view()) == MpAction::Kick);
+    // OSPREY gone: nobody lit, and KICK isn't left lit.
+    Lobby gone = l;
+    lobby_leave(gone, 1);
+    mp_settle(f, lobby_view_of(f, &gone, 0, true));
+    CHECK(f.lobby_pilot == -1);
+    CHECK(f.lobby_button == kLobbyReady);
+    // A player has no list: Up steps the buttons as before.
+    MpFront p = at_menu();
+    mp_to_lobby(p);
+    key(p, MenuInput::Up, lobby_view_of(p, &l, 1, false));
+    CHECK_FALSE(p.lobby_in_list);
+}
+
+TEST_CASE("A click on a pilot lights them; SAVE opens the saves and CANCEL comes back") {
+    MpFront f = at_menu();
+    mp_to_lobby(f);
+    const Lobby l = three();
+    const auto view = [&] {
+        LobbyView v = lobby_view_of(f, &l, 0, true);
+        v.pilot_new_save = true; // WREN came in on a new save
+        return v;
+    };
+    const MpBox wren = mp_lobby_pilot(2); // the third row drawn
+    CHECK(mp_point(f, mid_x(wren), mid_y(wren), true, 1, view(), kW, kH) == MpAction::None);
+    CHECK(f.lobby_pilot == 2);
+    const MpBox save = mp_lobby_button(kLobbySave);
+    CHECK(mp_point(f, mid_x(save), mid_y(save), true, 1, view(), kW, kH) == MpAction::SaveList);
+    // The game fills the list: OSPREY's greyed (in the game).
+    f.page = MpPage::GiveSave;
+    f.picks = {{"OSPREY", "10.0.0.3", "12-12", true}, {"WREN", "203.0.113.9", "12-11", false}};
+    f.pick_saves = {4, 7};
+    f.pick_row = -1;
+    key(f, MenuInput::Down, view());
+    CHECK(f.pick_row == 1); // past the greyed
+    key(f, MenuInput::Up, view());
+    CHECK(f.pick_row == 1); // nothing open above
+    key(f, MenuInput::Down, view());
+    CHECK(f.pick_row == 2); // CANCEL
+    CHECK(key(f, MenuInput::Select, view()) == MpAction::None);
+    CHECK(f.page == MpPage::Lobby);
+    f.page = MpPage::GiveSave;
+    f.pick_row = 1;
+    CHECK(key(f, MenuInput::Select, view()) == MpAction::GiveSave);
+    CHECK(f.page == MpPage::Lobby);
+    // The mouse: a click lights, a double click gives.
+    f.page = MpPage::GiveSave;
+    f.pick_row = 2;
+    const MpBox row = mp_pick_row(kW, kH, 1);
+    CHECK(mp_point(f, mid_x(row), mid_y(row), true, 1, view(), kW, kH) == MpAction::None);
+    CHECK(f.pick_row == 1);
+    CHECK(mp_point(f, mid_x(row), mid_y(row), true, 2, view(), kW, kH) == MpAction::GiveSave);
+}
+
+TEST_CASE("The IP list: the mode's entries, REMOVE lifts one, ADD IP takes only an IP") {
+    MpFront f = at_menu();
+    f.menu_row = kMpMenuHost;
+    key(f, MenuInput::Select);
+    f.lists.bans = {{"203.0.113.7", "BADGER", std::nullopt}, {"192.0.2.66", "", std::nullopt}};
+    f.lists.allowed = {{"10.0.0.5", "OSPREY", std::nullopt}};
+    while (f.host_row != kHostIpList) {
+        key(f, MenuInput::Down);
+    }
+    CHECK(key(f, MenuInput::Select) == MpAction::IpList); // the game fills the pilots known
+    REQUIRE(f.page == MpPage::IpList);
+    CHECK(f.ip_button == -1);
+    CHECK(front_sample(f, nullptr, 0).ip_rows.size() == 2); // the bans: blacklist mode
+    CHECK(front_sample(f, nullptr, 0).ip_rows[0].note == "BANNED");
+    key(f, MenuInput::Down);
+    CHECK(f.ip_row == 1);
+    key(f, MenuInput::Select); // to its REMOVE
+    CHECK(f.ip_button == kIpRemove);
+    CHECK(key(f, MenuInput::Select) == MpAction::HostSaved);
+    REQUIRE(f.lists.bans.size() == 1);
+    CHECK(f.lists.bans[0].pilot == "BADGER");
+    CHECK(f.ip_row == 0);
+    // ADD IP: OK only for an IP.
+    key(f, MenuInput::Right);
+    CHECK(f.ip_button == kIpAdd);
+    key(f, MenuInput::Select);
+    REQUIRE(f.page == MpPage::IpAdd);
+    CHECK(mp_typing(f));
+    mp_type(f, "203.0.113");
+    CHECK(key(f, MenuInput::Select) == MpAction::None);
+    CHECK(f.page == MpPage::IpAdd);
+    mp_type(f, ".40");
+    CHECK(key(f, MenuInput::Select) == MpAction::HostSaved);
+    CHECK(f.page == MpPage::IpList);
+    REQUIRE(f.lists.bans.size() == 2);
+    CHECK(f.lists.bans[1].ip == "203.0.113.40");
+    CHECK_FALSE(f.lists.bans[1].key);
+    // Removing every entry: REMOVE greys, and the keys go to ADD IP.
+    f.lists.bans.clear();
+    key(f, MenuInput::Up);
+    CHECK(f.ip_button != kIpRemove);
+    key(f, MenuInput::Left);
+    CHECK(f.ip_button != kIpRemove);
+    // BACK (or Esc): Host setup, on the IP LIST row.
+    CHECK(key(f, MenuInput::Back) == MpAction::None);
+    CHECK(f.page == MpPage::Host);
+    CHECK(f.host_row == kHostIpList);
+}
+
+TEST_CASE("ADD PILOT: a ban takes their key and IP, the whitelist their IP; the listed greyed") {
+    MpFront f = at_menu();
+    f.page = MpPage::IpList;
+    PublicKey wren{};
+    wren.fill(4);
+    PublicKey badger{};
+    badger.fill(9);
+    f.known = {{"203.0.113.7", "BADGER", badger}, {"203.0.113.9", "WREN", wren}};
+    f.lists.bans = {{"203.0.113.7", "BADGER", badger}};
+    f.ip_button = kIpPilot;
+    key(f, MenuInput::Select);
+    REQUIRE(f.page == MpPage::IpPilots);
+    REQUIRE(f.picks.size() == 2);
+    CHECK(f.picks[0].off); // banned already
+    CHECK(f.pick_row == 1);
+    CHECK(key(f, MenuInput::Select) == MpAction::HostSaved);
+    CHECK(f.page == MpPage::IpList);
+    REQUIRE(f.lists.bans.size() == 2);
+    CHECK(f.lists.bans[1].key == wren);
+    // In whitelist mode, their IP only.
+    f.settings.whitelist = true;
+    f.ip_button = kIpPilot;
+    key(f, MenuInput::Select);
+    REQUIRE(f.page == MpPage::IpPilots);
+    CHECK(f.pick_row == 0);
+    CHECK(key(f, MenuInput::Select) == MpAction::HostSaved);
+    REQUIRE(f.lists.allowed.size() == 1);
+    CHECK(f.lists.allowed[0].ip == "203.0.113.7");
+    CHECK_FALSE(f.lists.allowed[0].key);
+}
+
+TEST_CASE("PLAYERS over the battle: KICK and BAN on the lit pilot, twice; BACK to the menu") {
+    MpFront f = at_menu();
+    const Lobby l = three();
+    f.page = MpPage::Players;
+    f.players_seat = 1;
+    const auto view = [&] { return lobby_view_of(f, &l, 0, true); };
+    CHECK(view().pilot == 1);
+    key(f, MenuInput::Down, view());
+    CHECK(f.players_seat == 2);
+    key(f, MenuInput::Down, view()); // past the last: the buttons
+    CHECK(f.players_button == kPlayersKick);
+    CHECK(key(f, MenuInput::Select, view()) == MpAction::None);
+    MpSample m = mp_sample();
+    players_onto(m, f, view());
+    CHECK(m.scores.size() == 3); // BADGER (seat 3) isn't in this game: not drawn, not clicked
+    CHECK(m.players_row == 2);
+    CHECK(m.players_says == "KICK WREN? PRESS AGAIN");
+    CHECK(key(f, MenuInput::Select, view()) == MpAction::Kick);
+    // You: KICK and BAN greyed, BACK only.
+    key(f, MenuInput::Up, view());
+    key(f, MenuInput::Up, view());
+    key(f, MenuInput::Up, view());
+    CHECK(f.players_seat == 0);
+    key(f, MenuInput::Select, view());
+    CHECK(f.players_button == kPlayersBack);
+    key(f, MenuInput::Left, view());
+    CHECK(f.players_button == kPlayersBack);
+    CHECK(key(f, MenuInput::Select, view()) == MpAction::PlayersBack);
+    CHECK(key(f, MenuInput::Back, view()) == MpAction::PlayersBack);
+    // The mouse: a click lights a pilot, then BAN asks and bans.
+    const MpBox osprey = mp_players_row(kW, 3, 1);
+    mp_point(f, mid_x(osprey), mid_y(osprey), true, 1, view(), kW, kH);
+    CHECK(f.players_seat == 1);
+    const MpBox ban = mp_players_button(kW, 3, kPlayersBan);
+    CHECK(mp_point(f, mid_x(ban), mid_y(ban), true, 1, view(), kW, kH) == MpAction::None);
+    CHECK(mp_point(f, mid_x(ban), mid_y(ban), true, 1, view(), kW, kH) == MpAction::Ban);
+}
+
+TEST_CASE("A click on IP LIST's name opens the list; on its value, the mode switches") {
+    MpFront f = at_menu();
+    f.menu_row = kMpMenuHost;
+    key(f, MenuInput::Select);
+    const MpBox ip = mp_host_row(kHostIpList);
+    CHECK(mp_point(f, ip.x + 8.0f, mid_y(ip), true, 1, {}, kW, kH) == MpAction::IpList);
+    CHECK(f.page == MpPage::IpList);
+    key(f, MenuInput::Back);
+    REQUIRE(f.page == MpPage::Host);
+    CHECK(f.host_row == kHostIpList);
+    CHECK(mp_point(f, ip.x + ip.w - 8.0f, mid_y(ip), true, 1, {}, kW, kH) == MpAction::HostSaved);
+    CHECK(f.settings.whitelist);
+    CHECK(f.page == MpPage::Host);
+}
+
+TEST_CASE("Back in the lobby after a battle, nobody is lit and the keys are on the buttons") {
+    MpFront f = at_menu();
+    f.lobby_pilot = 2;
+    f.lobby_in_list = true;
+    f.lobby_confirm = kLobbyKick;
+    mp_to_lobby(f);
+    CHECK(f.lobby_pilot == -1);
+    CHECK_FALSE(f.lobby_in_list);
+    CHECK(f.lobby_confirm == -1);
+    // SAVE's list closes when its pilot goes.
+    const Lobby l = three();
+    f.lobby_pilot = 2;
+    f.page = MpPage::GiveSave;
+    Lobby gone = l;
+    lobby_leave(gone, 2);
+    mp_settle(f, lobby_view_of(f, &gone, 0, true));
+    CHECK(f.page == MpPage::Lobby);
+}

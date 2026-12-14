@@ -6,18 +6,39 @@
 #include "core/planes.hpp"
 
 namespace wof {
+
+int hangar_buttons(const Hangar& h) noexcept {
+    return h.multiplayer ? 2 : 3;
+}
+
+int hangar_button(const Hangar& h, int slot) noexcept {
+    if (h.multiplayer) {
+        return slot == 0 ? kHangarReset : kHangarFly; // PAINT, then DONE
+    }
+    return kHangarFly + slot;
+}
+
+int hangar_button_slot(const Hangar& h, int row) noexcept {
+    for (int b = 0; b < hangar_buttons(h); ++b) {
+        if (hangar_button(h, b) == row) {
+            return b;
+        }
+    }
+    return -1;
+}
+
 namespace {
 
 // The list, top to bottom (training has Rules in Reset's place): the page's planes and the
 // buttons.
 [[nodiscard]] std::vector<int> list_rows(const Hangar& h) {
     std::vector<int> out = page_steps(h.line, h.page);
-    if (h.secret) {
+    if (h.secret && !h.multiplayer) {
         out.push_back(kHangarSecret);
     }
-    out.push_back(kHangarFly);
-    out.push_back(kHangarReset); // Rules, in training
-    out.push_back(kHangarQuit);
+    for (int b = 0; b < hangar_buttons(h); ++b) {
+        out.push_back(hangar_button(h, b));
+    }
     return out;
 }
 
@@ -127,6 +148,7 @@ Hangar open_training_hangar(Nation nation, const RangeSetup& s,
 }
 
 void hangar_secret(Hangar& h, bool shown, bool chosen) noexcept {
+    shown = shown && !h.multiplayer; // never on a multiplayer save
     h.secret = shown;
     h.secret_flying = shown && chosen;
     if (!shown) {
@@ -139,8 +161,11 @@ void hangar_secret(Hangar& h, bool shown, bool chosen) noexcept {
 
 void hangar_point(Hangar& h, int row) {
     row = std::clamp(row, 0, kHangarRows - 1);
-    if (!h.secret && row == kHangarSecret) {
+    if ((!h.secret || h.multiplayer) && row == kHangarSecret) {
         return;
+    }
+    if (h.multiplayer && row == kHangarQuit) {
+        return; // none on a multiplayer save: DONE goes back
     }
     // A step past the line's end, or the page tab with only one page, isn't there.
     if ((row < kHangarFly && static_cast<std::size_t>(row) >= h.line.size()) ||
@@ -251,6 +276,9 @@ HangarAction hangar_select(Hangar& h, NationProgress& n, const Prices& p) {
     case HangarKind::Fly:
         return HangarAction::Fly;
     case HangarKind::Reset:
+        if (h.multiplayer) {
+            return HangarAction::Paint; // no reset on a multiplayer save: its paint looks
+        }
         if (confirmed()) {
             // The paint looks earned and the bests are achievements: they survive a reset (owner,
             // 2026-12-10, #290); a plane must be bought again to wear them.

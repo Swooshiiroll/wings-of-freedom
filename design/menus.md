@@ -13,15 +13,14 @@ TITLE ──► Singleplayer ──► SAVE SELECTION ──► SINGLEPLAYER MEN
       │                                        ├─► Hangar ──► the showcase (paint_unlocks.md)
       │                                        ├─► Options
       │                                        └─► Quit ──► TITLE
-      ├─► Multiplayer (Under Construction): greyed out, can't be chosen
+      ├─► Multiplayer ──► its screens (`multiplayer.md`, The screens)
       ├─► Options ──► the options and controls pages
       └─► Quit
 ```
 
 - **Title:** a plain dark screen (an animated opener comes later) with **Singleplayer**,
-  **Multiplayer (Under Construction)**, **Options** and **Quit**. Multiplayer is greyed out (owner,
-  2026-12-09) until multiplayer's phase 1 lands (`multiplayer.md`, #336). Up/Down and Enter, or
-  the mouse. Esc does nothing here; only Quit quits. The game's full version is in the bottom left corner (`saves.md`, Versions).
+  **Multiplayer**, **Options** and **Quit**. Multiplayer was greyed out (owner, 2026-12-09) until
+  its menus came with phase 1 (`multiplayer.md`, #338). Up/Down and Enter, or the mouse. Esc does nothing here; only Quit quits. The game's full version is in the bottom left corner (`saves.md`, Versions).
 - **Save Selection** (`saves.md`, #268): Singleplayer opens the list of save slots, each a named
   file in the game directory. Choose one (or make one with the + NEW SLOT row) to go on; Esc and
   its Back button return to the title. Nothing is lit when the list opens, and its buttons (Play,

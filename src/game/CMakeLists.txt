@@ -12,6 +12,7 @@ add_executable(wof
   plane_sprites.cpp
   main.cpp
   menu_view.cpp
+  mp_view.cpp
   pad_view.cpp
   slots_view.cpp
   ui_draw.cpp)
@@ -27,7 +28,7 @@ else()
 endif()
 target_compile_definitions(wof PRIVATE WOF_VERSION="${PROJECT_VERSION}" WOF_BUILD="${WOF_BUILD}")
 find_package(Threads REQUIRED) # the sprites bake on a background thread
-target_link_libraries(wof PRIVATE wof_core SDL3::SDL3-static Threads::Threads wof_warnings)
+target_link_libraries(wof PRIVATE wof_core wof_net SDL3::SDL3-static Threads::Threads wof_warnings)
 
 # The app icon (assets/icon). A Windows .exe carries it as a resource, which SDL also gives the
 # window and the taskbar; WOF_EXE_ICON tells the game not to replace that with a single picture.

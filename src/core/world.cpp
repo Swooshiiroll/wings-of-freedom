@@ -285,6 +285,15 @@ void collide(World& w, const Rules& rules) {
             w.touching.push_back(pair);
             blame_collision(a, ran_a, fell_a);
             blame_collision(b, ran_b, fell_b);
+            // Multiplayer: what each lost, against the other (kills and teamkills go by damage). A
+            // plane the blow sends down counts as all it had: a broken cockpit costs no hit points.
+            const auto lost = [](const Body& p, float before, bool was_falling) {
+                const bool downed = p.outcome != Outcome::Flying || p.damage.going_down;
+                const float loss = before - total_hp(p);
+                return downed && !was_falling ? std::max(loss, before) : loss;
+            };
+            note_hurt(w, ia, jb, lost(a, ta, fell_a));
+            note_hurt(w, jb, ia, lost(b, tb, fell_b));
             w.events.push_back(
                 Event{EventKind::Collision, broken,
                       broken == static_cast<int>(i) ? static_cast<int>(j) : static_cast<int>(i),
@@ -401,9 +410,26 @@ void top_up(Body& b, const PlaneRules& plane) noexcept {
     b.fuel = 1.0f;
 }
 
+// The player who did the most damage to a pilot's plane (multiplayer), or -1 if none did (it went
+// down in a collision of enemies).
+int most_damage(const Pilot& p) noexcept {
+    int pick = -1;
+    float best = 0.0f;
+    for (int s = 0; s < kMaxSeats; ++s) {
+        if (p.damage_by[static_cast<std::size_t>(s)] > best) {
+            best = p.damage_by[static_cast<std::size_t>(s)];
+            pick = s;
+        }
+    }
+    return pick;
+}
+
 // A kill is an enemy going down (or gone) after the player or the escort damaged it, or after any
-// collision (marked in collide). EnemyDown's `by` is 0 for yours, or the escort plane's.
+// collision (marked in collide). EnemyDown's `by` is 0 for yours, or the escort plane's. In
+// multiplayer every player's hits count, and `by` is the player who did it the most damage
+// (design/multiplayer.md), or -1 when no player hurt it.
 void credit_kills(World& w) {
+    const bool seats = seated(w);
     for (const Event& e : w.events) {
         if ((e.kind != EventKind::RoundHitPlane && e.kind != EventKind::BlastHitPlane) ||
             e.who <= 0 || e.by < 0) {
@@ -411,8 +437,11 @@ void credit_kills(World& w) {
         }
         const Team from = team_of(w, e.by);
         if (Pilot* p = pilot_of(w, static_cast<std::size_t>(e.who)); p != nullptr) {
-            if (from == Team::Player && e.by == 0) {
+            if (from == Team::Player && (seats ? seat_of(w, e.by) >= 0 : e.by == 0)) {
                 p->hurt = true;
+                if (seats) {
+                    p->damage_by[static_cast<std::size_t>(e.by)] += e.damage;
+                }
             } else if (from == Team::Escort) {
                 p->escort_by = e.by;
             }
@@ -424,8 +453,8 @@ void credit_kills(World& w) {
                           b.outcome == Outcome::ShotDown || b.outcome == Outcome::PilotKilled;
         if (!p.friendly && (p.hurt || p.escort_by >= 0) && !p.counted && lost) {
             p.counted = true;
-            const int by = p.hurt ? 0 : p.escort_by;
-            w.waves.kills += by == 0 ? 1 : 0;
+            const int by = p.hurt ? (seats ? most_damage(p) : 0) : p.escort_by;
+            w.waves.kills += (seats ? p.hurt : by == 0) ? 1 : 0;
             w.events.push_back(Event{EventKind::EnemyDown, p.body, by, b.x, b.y, b.z, 0.0f});
         }
     }
@@ -450,59 +479,67 @@ void count_through(World& w, const Rules& rules) {
 
 } // namespace
 
+void fly_body(World& world, const Rules& rules, std::size_t i, InputCommand cmd, bool gunners) {
+    Body& b = world.bodies[i];
+    const PlaneRules& plane = plane_of(rules, b);
+    const Pilot* pilot = pilot_of(world, i);
+    if (b.turning_back) {
+        // Over a closed runway: round to the north, whatever the keys say.
+        const float off = std::fmod(360.0f - b.heading_deg, 360.0f);
+        cmd.turn = off <= 180.0f ? kAxisFull : -kAxisFull;
+        cmd.pitch = 0;
+        cmd.pitch_follows = false;
+        cmd.level = AutoLevel::On;
+    }
+    const Handling h = handling_of(b, plane.damage);
+    fly(b, cmd, plane.flight, aero_now(b, plane, h), kTickSeconds, h);
+    if (!b.damage.going_down) {
+        fire_weapons(world, i, cmd, rules);
+        // A bomber's, or a fighter's rear gunner (yours too).
+        if (gunners && plane.damage.gunners > 0) {
+            fire_gunners(world, i, rules);
+        }
+    }
+    if (pilot != nullptr || world.bodies[i].endless) {
+        top_up(world.bodies[i], plane);
+    }
+    // The south edge turns you back while the runway is closed, and your escort back until it's
+    // heading home.
+    const bool closed =
+        pilot == nullptr ? world.base.closed_s > 0.0f : pilot->friendly && !pilot->leaving;
+    apply_edges(world.bodies[i], rules.edge, kTickSeconds, closed);
+    Body& moved = world.bodies[i];
+    const float north = std::min(moved.heading_deg, 360.0f - moved.heading_deg);
+    if (moved.turning_back && north < 8.0f && moved.y > 5.0f) {
+        moved.turning_back = false;
+    }
+}
+
 void step(World& world, std::span<const InputCommand> commands, const Rules& rules) {
     world.events.clear();
     // Only players' commands come in here, so any of them can call the next wave.
     const bool called = std::any_of(commands.begin(), commands.end(),
                                     [](const InputCommand& c) { return c.next_wave; });
     update_waves(world, rules, called);
-    if (std::any_of(commands.begin(), commands.end(),
-                    [](const InputCommand& c) { return c.sos; })) {
+    if (seated(world)) {
+        seats_sos(world, rules, commands); // asked for, then confirmed by the others flying
+    } else if (std::any_of(commands.begin(), commands.end(),
+                           [](const InputCommand& c) { return c.sos; })) {
         call_sos(world, rules);
     }
     base_tick(world, rules, kTickSeconds);
     update_flak(world, rules);
     move_targets(world.targets, rules.targets, kTickSeconds);
     for (std::size_t i = 0; i < world.bodies.size(); ++i) {
-        Body& b = world.bodies[i];
-        if (b.outcome != Outcome::Flying) {
+        if (world.bodies[i].outcome != Outcome::Flying) {
             continue;
         }
         // Each plane flies by its own type's rules, on its player's command or its AI pilot's.
-        const PlaneRules& plane = plane_of(rules, b);
         Pilot* pilot = pilot_of(world, i);
-        InputCommand cmd = pilot != nullptr      ? ai_command(*pilot, world, rules, world.rng)
-                           : i < commands.size() ? commands[i]
-                                                 : InputCommand{};
-        if (b.turning_back) {
-            // Over a closed runway: round to the north, whatever the keys say.
-            const float off = std::fmod(360.0f - b.heading_deg, 360.0f);
-            cmd.turn = off <= 180.0f ? kAxisFull : -kAxisFull;
-            cmd.pitch = 0;
-            cmd.pitch_follows = false;
-            cmd.level = AutoLevel::On;
-        }
-        const Handling h = handling_of(b, plane.damage);
-        fly(b, cmd, plane.flight, aero_now(b, plane, h), kTickSeconds, h);
-        if (!b.damage.going_down) {
-            fire_weapons(world, i, cmd, rules);
-            if (plane.damage.gunners > 0) { // a bomber's, or a fighter's rear gunner (yours too)
-                fire_gunners(world, i, rules);
-            }
-        }
-        if (pilot != nullptr || world.bodies[i].endless) {
-            top_up(world.bodies[i], plane);
-        }
-        // The south edge turns you back while the runway is closed, and your escort back until
-        // it's heading home.
-        const bool closed =
-            pilot == nullptr ? world.base.closed_s > 0.0f : pilot->friendly && !pilot->leaving;
-        apply_edges(world.bodies[i], rules.edge, kTickSeconds, closed);
-        Body& moved = world.bodies[i];
-        const float north = std::min(moved.heading_deg, 360.0f - moved.heading_deg);
-        if (moved.turning_back && north < 8.0f && moved.y > 5.0f) {
-            moved.turning_back = false;
-        }
+        const InputCommand cmd = pilot != nullptr      ? ai_command(*pilot, world, rules, world.rng)
+                                 : i < commands.size() ? commands[i]
+                                                       : InputCommand{};
+        fly_body(world, rules, i, cmd);
     }
     move_projectiles(world, rules);
     collide(world, rules);
@@ -532,6 +569,7 @@ void step(World& world, std::span<const InputCommand> commands, const Rules& rul
     }
     credit_kills(world);
     count_through(world, rules);
+    seats_tick(world, rules); // multiplayer's landings, crashes, take-offs and points
     ++world.tick;
 }
 

@@ -1,0 +1,255 @@
+#include "core/mp_screens.hpp"
+#include "core/seats.hpp"
+#include "core/world.hpp"
+
+#include <algorithm>
+#include <set>
+#include <string>
+
+#include "core/slots.hpp"
+
+#include <doctest/doctest.h>
+
+using namespace wof;
+
+// Multiplayer's screens (design/multiplayer.md, The screens; #338).
+
+TEST_CASE("A pilot name follows the slot-name rules") {
+    TextField f{FieldKind::Name, ""};
+    CHECK(field_type(f, "Red Leader (2)!"));
+    CHECK(f.text == "Red Leader (2)!"); // mixed case, brackets, as a slot's name
+    CHECK_FALSE(field_type(f, "@#$/"));
+    CHECK(field_ok(f));
+    field_type(f, std::string(40, 'x'));
+    CHECK(f.text.size() == kSlotNameMax);
+    field_backspace(f);
+    CHECK(f.text.size() == kSlotNameMax - 1);
+    CHECK_FALSE(field_ok(TextField{FieldKind::Name, ""}));
+    CHECK_FALSE(field_ok(TextField{FieldKind::Name, " Kestrel"})); // no leading space
+    CHECK_FALSE(field_ok(TextField{FieldKind::Name, "Kestrel."})); // nor a trailing dot
+    CHECK(field_ok(TextField{FieldKind::Name, "Kestrel"}));
+}
+
+TEST_CASE("An address takes a host and a port; a password shows as stars") {
+    TextField a{FieldKind::Address, ""};
+    field_type(a, "203.0.113.7:47815 ");
+    CHECK(a.text == "203.0.113.7:47815");
+    CHECK(field_ok(a));
+    CHECK_FALSE(field_ok(TextField{FieldKind::Address, ":47815"}));
+    TextField p{FieldKind::Password, ""};
+    field_type(p, "s3cret!");
+    CHECK(field_shown(p) == "*******");
+    CHECK(p.text == "s3cret!");
+}
+
+TEST_CASE("Long text is cut with a mark, so two long names don't look the same") {
+    CHECK(fit_text("KESTREL", 11) == "KESTREL");
+    CHECK(fit_text("SQUADRON LEADER A", 11) == "SQUADRON L~");
+    CHECK(fit_text("SQUADRON LEADER B", 11) == "SQUADRON L~");
+    CHECK(fit_text("ABC", 0).empty());
+}
+
+TEST_CASE("The host setup lists every setting the lobby has, with a word on the lit one") {
+    LobbySettings s;
+    s.ping_limit_ms = 150;
+    s.whitelist = true;
+    const std::vector<SettingRow> rows = host_rows(s);
+    const auto value = [&](const std::string& label) {
+        const auto it = std::find_if(rows.begin(), rows.end(),
+                                     [&](const SettingRow& r) { return r.label == label; });
+        return it == rows.end() ? std::string("missing") : it->value;
+    };
+    CHECK(value("MODE") == "CO-OP ESCALATION");
+    CHECK(value("ENEMY") == "GERMANY");
+    CHECK(value("FRIENDLY FIRE") == "ON");
+    CHECK(value("TEAMKILL PENALTY") == "OFF");
+    CHECK(value("ENEMY AIM") == "FORGIVING");
+    CHECK(value("ENEMY COLLISIONS") == "ON");
+    CHECK(value("PASSWORD") == "NONE");
+    CHECK(value("IP LIST") == "WHITELIST");
+    CHECK(value("PING LIMIT") == "150 MS");
+    CHECK(value("PORT") == "47815");
+    for (int row = 0; row < static_cast<int>(rows.size()); ++row) {
+        CHECK_FALSE(host_hint(s, row).empty());
+    }
+    CHECK(host_hint(s, 8) == "Only listed IPs join. Enter or click IP LIST: the list.");
+}
+
+TEST_CASE("The lobby shows host setup's settings by the same labels, the password as yes or no") {
+    LobbySettings s;
+    s.password = "hawk";
+    s.ping_limit_ms = 150;
+    const std::vector<SettingRow> rows = lobby_rows(s);
+    std::vector<std::string> labels;
+    for (const SettingRow& r : rows) {
+        labels.push_back(r.label);
+    }
+    CHECK(labels == std::vector<std::string>{"ENEMY", "PLAYERS", "FRIENDLY FIRE",
+                                             "TEAMKILL PENALTY", "ENEMY AIM", "ENEMY COLLISIONS",
+                                             "PASSWORD", "PING LIMIT"});
+    CHECK(rows[6].value == "YES");
+    CHECK(rows[7].value == "150 MS");
+}
+
+TEST_CASE("The lobby's countdown waits for everyone to be ready, and says who it waits for") {
+    std::vector<LobbyPlayer> players = {{"A", 0, PlaneId::P12E, true, true, 0},
+                                        {"WREN", 1, PlaneId::P12E, false, false, 30}};
+    CHECK_FALSE(all_ready(players));
+    CHECK(waiting_for(players, 21) == "WREN");
+    players.push_back({"OSPREY", 2, PlaneId::P12E, false, false, 30});
+    players.push_back({"HARRIER", 3, PlaneId::P12E, false, false, 30});
+    CHECK(waiting_for(players, 20) == "WREN, OSPREY +1");
+    CHECK(waiting_for(players, 21) == "WREN, OSPREY, HARRIER"); // just fits
+    CHECK(waiting_for(players, 40) == "WREN, OSPREY, HARRIER");
+    CHECK(waiting_for(players, 8).size() <= 8);
+    for (LobbyPlayer& p : players) {
+        p.ready = true;
+    }
+    CHECK(all_ready(players));
+    CHECK(waiting_for(players, 21).empty());
+    CHECK_FALSE(all_ready({}));
+}
+
+TEST_CASE("Each player's colour stands apart from the arrows and from the others") {
+    std::set<Colour> seen(kPlayerColours.begin(), kPlayerColours.end());
+    CHECK(seen.size() == kPlayerColours.size());
+    CHECK(player_colour(8) == player_colour(0));
+    for (std::size_t i = 0; i < kPlayerColours.size(); ++i) {
+        const Colour c = kPlayerColours[i];
+        CAPTURE(i);
+        CHECK(colour_distance(c, kEnemyArrow) > 80.0f);
+        CHECK(colour_distance(c, kEscortArrow) > 80.0f);
+        CHECK(colour_distance(c, kLockedArrow) > 80.0f);
+        for (std::size_t j = i + 1; j < kPlayerColours.size(); ++j) {
+            CAPTURE(j);
+            CHECK(colour_distance(c, kPlayerColours[j]) > 60.0f);
+        }
+    }
+}
+
+TEST_CASE("Every multiplayer screen has a --menu name, and the battle's are drawn over it") {
+    for (int i = 0; i < kMpScreens; ++i) {
+        const auto s = static_cast<MpScreen>(i);
+        MpScreen back = MpScreen::Menu;
+        REQUIRE(parse_mp_screen(mp_screen_name(s), back));
+        CHECK(back == s);
+    }
+    MpScreen s = MpScreen::Menu;
+    CHECK_FALSE(parse_mp_screen("lobby", s));
+    CHECK(over_battle(MpScreen::Scoreboard));
+    CHECK(over_battle(MpScreen::Base));
+    CHECK(over_battle(MpScreen::BaseSos));
+    CHECK(over_battle(MpScreen::Summary));
+    CHECK_FALSE(over_battle(MpScreen::Lobby));
+    CHECK_FALSE(over_battle(MpScreen::Password));
+}
+
+TEST_CASE("The mock-ups' samples have players in their own colours, and you aren't on the LAN") {
+    const MpSample m = mp_sample();
+    REQUIRE(m.players.size() == 4);
+    CHECK(m.players.front().host);
+    std::set<int> colours;
+    for (const LobbyPlayer& p : m.players) {
+        colours.insert(p.colour);
+    }
+    CHECK(colours.size() == m.players.size());
+    CHECK(m.scores.size() == m.players.size());
+    CHECK(field_ok(m.name));
+    CHECK(std::none_of(m.lan.begin(), m.lan.end(),
+                       [&](const LanGame& g) { return g.host == m.name.text; }));
+}
+
+TEST_CASE("A plane's short name is its model's, as the hangar shows it") {
+    CHECK(short_plane_name(PlaneId::P36A) == "P-36A");
+    CHECK(short_plane_name(PlaneId::Bf109B) == "Bf 109B");
+    CHECK(short_plane_name(PlaneId::P51B) == "P-51B");
+    CHECK(short_plane_name(PlaneId::P47D) == "P-47D");
+    for (int i = 0; i < kPlaneTypes; ++i) {
+        const auto id = static_cast<PlaneId>(i);
+        CHECK(short_plane_name(id) == std::string(model_name(id)));
+    }
+    CHECK(std::string(nation_tag(Nation::Germany)) == "DE");
+    CHECK(std::string(nation_tag(Nation::UK)) == "UK");
+}
+
+TEST_CASE("Waiting to respawn, the message strip counts down and says whom you're watching") {
+    CHECK(spectate_message("OSPREY", 6.2f) ==
+          "RESPAWN IN 7 - WATCHING OSPREY - LEFT/RIGHT: SWITCH");
+    CHECK(spectate_message("WREN", -1.0f).starts_with("RESPAWN IN 0 - WATCHING WREN"));
+}
+
+TEST_CASE("A late joiner's strip says when they come in, and whom they watch meanwhile") {
+    CHECK(joining_message("OSPREY") ==
+          "JOINING AFTER THIS WAVE - WATCHING OSPREY - LEFT/RIGHT: SWITCH");
+    CHECK(joining_message("") == "JOINING AFTER THIS WAVE"); // nobody flying to watch
+}
+
+TEST_CASE("The base panel's cursor moves between its rows, never onto a greyed one") {
+    // The Hangar open: Up and Down move, stopping at the ends.
+    CHECK(base_row_step(kMpBaseTakeOff, 1, false, true) == kMpBaseHangar);
+    CHECK(base_row_step(kMpBaseHangar, 1, false, true) == kMpBaseHangar);
+    CHECK(base_row_step(kMpBaseHangar, -1, false, true) == kMpBaseTakeOff);
+    CHECK(base_row_step(kMpBaseTakeOff, -1, false, true) == kMpBaseTakeOff);
+    // Greyed (not wired yet, or after an SOS landing): the cursor stays on Take off.
+    CHECK(base_row_step(kMpBaseTakeOff, 1, false, false) == kMpBaseTakeOff);
+    CHECK(base_row_step(kMpBaseTakeOff, 1, true, true) == kMpBaseTakeOff);
+    CHECK(base_row_open(kMpBaseTakeOff, true, false));
+    CHECK_FALSE(base_row_open(kMpBaseHangar, false, false));
+    CHECK_FALSE(base_row_open(kMpBaseHangar, true, true));
+    CHECK(base_row_open(kMpBaseHangar, false, true));
+}
+
+TEST_CASE("The live screens' data comes from the seats: each player's row, your base and respawn") {
+    Rules r;
+    for (int s = 0; s < 4; ++s) {
+        r.add_fit(Fit{s == 2 ? PlaneId::Bf109E3 : PlaneId::P12E, Outfit{}});
+    }
+    World w;
+    start_seats(w, r, 4, 0b0111u); // seat 3 empty
+    w.waves.current = 3;
+    w.seats[0].tally = RunTally{4, 1, 2, 900};
+    w.seats[0].score.fighters = 1;
+    w.seats[0].score.points = 150;
+    w.seats[1].state = SeatState::Down;
+    w.seats[1].timer_s = 6.5f;
+    w.seats[1].deaths = 2;
+    w.seats[2].state = SeatState::AtBase;
+    w.seats[2].timer_s = 21.0f;
+    w.seats[2].last.points = 300;
+    w.seats[2].last.total = 1450;
+    w.seats[2].last.tier = DamageTier::Torn;
+    w.seats[2].last.tier_share = 0.25f;
+    w.seats[2].last.wave_share = 0.1f;
+    const std::vector<std::string> names = {"KESTREL", "WREN", "", ""};
+    const MpSample m = live_sample(w, 2, names, {0, 35, 12, 0}, 2);
+    REQUIRE(m.scores.size() == 3);
+    CHECK(m.scores[0].name == "KESTREL");
+    CHECK(m.scores[0].host);
+    CHECK(m.scores[0].kills == 6); // banked 4 + 1, and 1 this sortie
+    CHECK(m.scores[0].sortie == 150);
+    CHECK(m.scores[0].banked == 900);
+    CHECK(m.scores[1].down);
+    CHECK(m.scores[1].deaths == 2);
+    CHECK(m.scores[1].ping_ms == 35);
+    CHECK(m.scores[2].name == "PILOT 3"); // no name heard yet
+    CHECK(m.scores[2].plane == PlaneId::Bf109E3);
+    CHECK(m.scores[2].colour == 2);
+    CHECK(m.wave == 3);
+    CHECK(m.watching == 2);
+    CHECK(m.base_left_s == 21.0f);
+    CHECK(m.hangar_open);           // the Hangar at base, with the multiplayer saves (PR 6b)
+    CHECK(mp_sample().hangar_open); // as the mock-ups showed it
+    CHECK(m.report == std::vector<std::string>{"SORTIE: 300 POINTS",
+                                               "BATTLE TORN +25%   WAVES +10%", "BANKED 1,450"});
+    // Seat 1's view: respawning.
+    const MpSample down = live_sample(w, 1, names, {}, 0);
+    CHECK(down.respawn_s == 6.5f);
+    CHECK(down.base_left_s == 0.0f);
+    Payout sos;
+    sos.sos = true;
+    sos.points = 100;
+    sos.total = 340;
+    CHECK(landing_report(sos) == std::vector<std::string>{"SORTIE: 100 POINTS",
+                                                          "SOS LANDING: A SHARE BANKED",
+                                                          "BANKED 340"});
+}

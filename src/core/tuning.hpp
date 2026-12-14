@@ -41,6 +41,14 @@ struct LookParams {
     friend constexpr bool operator==(const LookParams&, const LookParams&) = default;
 };
 
+// Multiplayer's network numbers (design/multiplayer.md, The network), (start) values.
+struct NetParams {
+    int snapshot_hz = 30;    // the host sends the world this many times a second
+    float timeout_s = 20.0f; // a player silent this long drops out
+
+    friend constexpr bool operator==(const NetParams&, const NetParams&) = default;
+};
+
 // Every gameplay number that playtesting tunes, as (start) values (design/flight.md). The game
 // keeps them in tuning.txt next to the executable and reloads that file whenever it changes.
 struct Tuning {
@@ -49,6 +57,7 @@ struct Tuning {
     GroundParams ground;
     LookParams look;
     CockpitParams cockpit;
+    NetParams net;
 
     friend bool operator==(const Tuning&, const Tuning&) = default;
 };
@@ -104,9 +113,11 @@ struct Tuning {
 // 41 (#239): the death screen waits look.death_wait_s after a crash of yours.
 // 42 (#305): bombs a little bigger than their real size (look.bomb_px 8 to 4.5, down to 2), never
 // shorter than look.bomb_min_px.
+// 43 (#338): multiplayer's numbers (mp.base_s, respawn_s, wave_per_player, sos_confirm_s,
+// formation_right_u, formation_back_u, countdown_s; net.snapshot_hz, net.timeout_s).
 // 46 (#342): the land at about real size (ground.field_min_u 144, field_max_u 576, block_u 2048,
 // road_u 8, river_u 96, river_bank_u 6, river_step_u 1024, river_swing_u 512, front_depth_u 800).
-// (43 and 45 belong to open pull requests #339 and #335.)
+// (45 belongs to open pull request #335; 44 and 47 to others still open.)
 inline constexpr int kTuningFormat = 46;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
