@@ -118,6 +118,8 @@ class Painter {
         wag_deg_ = s.wag_deg[i];
         quiver_px_ = s.quiver_px[i];
         slump_.reset();
+        rest_deg_ = 0.0f;
+        swing_ = 1.0f;
         if (s.wrecked) {
             const auto spell = static_cast<int>(s.shake / 6u);
             const auto twitch =
@@ -126,11 +128,19 @@ class Painter {
             slump_ = slump_deg + twitch;
         }
     }
+    // And they swing up at power-on (PanelState::swing): `share` of the way from `rest_deg`, where
+    // the dial reads zero, to where they'd point, wag, jitter and all. Until the next use().
+    void swings_from(float rest_deg, float share) {
+        rest_deg_ = rest_deg;
+        swing_ = share;
+    }
     void done() {
         fault_ = {};
         wag_deg_ = 0.0f;
         quiver_px_ = 0.0f;
         slump_.reset();
+        rest_deg_ = 0.0f;
+        swing_ = 1.0f;
     }
     [[nodiscard]] const GaugeFault& fault() const noexcept { return fault_; }
 
@@ -152,6 +162,7 @@ class Painter {
         } else {
             angle += fault_.jitter_deg + wag_deg_ + arc_deg(quiver_px_, length);
         }
+        angle = swung(rest_deg_, angle, swing_);
         const Colour colour = l_.colour(name);
         const Point tip = polar(dial, angle, length);
         const Point tail = polar(dial, angle + 180.0f, length * 0.2f);
@@ -265,6 +276,8 @@ class Painter {
     float wag_deg_ = 0.0f;
     float quiver_px_ = 0.0f;
     std::optional<float> slump_;
+    float rest_deg_ = 0.0f;
+    float swing_ = 1.0f;
 };
 
 // The plane's wireframe in "damage_background", each part shaded by what's left of it, and the

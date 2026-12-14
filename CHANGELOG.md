@@ -32,6 +32,14 @@ them under its version (see CLAUDE.md, "Releasing").
   - With multiplayer: a multiplayer save's Hangar check on the host takes the free fits too (a
     zone's NONE and the factory's armour), and the network protocol moves to 6, since every
     plane's fits carry the six new parts.
+- **A run opens with a fly-in** (#233): a new run, Fly again, Restart and the training range start
+  with the ground filling the screen and the title (ESCALATION, or TRAINING RANGE) at the centre;
+  after a second your plane flies up from below the view to its place; from there it flies on, with
+  no controls, while the dashboard slides up from the bottom, its damage diagram flickers alive and
+  its needles come up slowly; then your controls go live and the world starts. Only your plane
+  moves until then, and a take-off from base starts at once. Multiplayer has no opening (it would
+  hold the world still for every player): a network game and `--seats` start live. Tuning format
+  48 (`intro.*`); `--intro S` for shots.
 - **Design: multiplayer** (#336): `design/multiplayer.md`, the spec for Co-op Escalation, Versus
   free-for-all and Squadrons, up to 8 players, with the host's PC running the battle. It covers
   multiplayer saves, the lobby, chat and the order of the phases, for the owner to confirm.

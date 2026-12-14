@@ -153,6 +153,32 @@ It only reads the panel's readings (`src/core/needle_wag.*`, kept per player lik
 damage), so the simulation is the same with it or without. All numbers are (start) values in
 `tuning.txt`.
 
+## Power-on
+
+(owner, 2026-12-11, #233; reworked 2026-12-12) In a run's opening (`flight.md`, A run's opening)
+the panel **slides up from the bottom** of the screen, **lit**, its colour beside it on a wide
+screen coming up with it. Its needles sit at zero until they **swing up** to their readings,
+springing past them by the wag's overshoot and settling back, whatever Options > Display > Needle
+wag says; the timing is the opening's (`flight.md`). The needles that swing are the airspeed,
+climb, the turn needle, pitch, the tachometer, fuel, oil and the runway timer, each from where its
+dial reads zero; the swing acts on the needle as the wag, a crack's jitter or a stuck gauge leaves
+it. The **altimeter rounds to the altitude** instead, like a real one climbing (owner, 2026-12-13):
+it reads the height swung up, so its three needles go round through whole turns from zero, past
+the height by the swing's overshoot and back; the wag, a crack's jitter or a stuck gauge act on it
+as always. The compass card, the clock, the targeting gauge, the slip ball, the weapons box, the
+lamps and the message strip are simply there. Only the **damage diagram** is dark, its whole box
+(the plane, the PILOT light, any crack), at `intro.dark_share` of its brightness, and it
+**flickers alive**; nothing else on the panel is ever dimmed. The jet panel does the same, its own
+diagram box dark: its speed and altitude tapes and figures (Mach and the climb too) count up from
+0, and its engine and fuel bars and their figures rise from empty, never past full.
+
+`core/intro.*` drives it through two numbers on the panel's state: `diagram_glow`, the diagram
+box's brightness (it replaced `glow`, which dimmed the whole panel), and `swing`, how far the
+needles have come (the altimeter reads the height times it). At 1 and 1 the panel is as it always
+is. The slide is only where the panel is
+drawn: `DashboardView::draw`'s `slide`, the share of the panel still below the bottom (1 all, 0
+none), pushes it and its colour beside it down whole rows.
+
 ## The targeting gauge (an aid, not a period instrument)
 
 Unrealistic but helpful (owner, 2026-11-28): **Options → Targeting aid** (renamed from

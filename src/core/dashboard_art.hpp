@@ -50,7 +50,14 @@ bool parse_art_layout(std::string_view text, ArtLayout& layout, std::string& err
 // Paints the whole panel onto a canvas of kPanelW x kPanelH, the pre-war one or the jet's by
 // `s.panel` (with that panel's layout and art). A part with no picture is left out.
 // Cockpit damage is drawn from the damage art, which shares `art` under its own names.
+// At power-on (the mission intro) the needles swing up by `s.swing` (the altimeter rounds to the
+// height times it), and the damage diagram's box ("damage_background", everything painted in it)
+// is dimmed by `s.diagram_glow`; nothing else is.
 void paint_panel(Canvas& c, const ArtLayout& layout, const ArtPictures& art, const PanelState& s);
+
+// A colour at `glow` of its brightness (PanelState::diagram_glow): its red, green and blue scaled,
+// 0 black, its alpha kept; unchanged from 1 up.
+[[nodiscard]] Colour dimmed(Colour c, float glow) noexcept;
 
 // The damage art's names (assets/damage/NAME.png).
 [[nodiscard]] std::vector<std::string> damage_art_names();

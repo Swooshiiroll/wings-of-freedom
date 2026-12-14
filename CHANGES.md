@@ -15,6 +15,7 @@ changes the game adds a line under Unreleased.
 - Host setup shows the < > arrows on every setting you can change, not only the one picked, and the password and port are text boxes you type into.
 - The land is now about real size beside your plane (fields 100 to 400 m across, wider roads and river), and the map is 16 miles square instead of 12.5, with the front line still halfway up, so it is a little further from your base. Diving back below 30,000 ft no longer freezes the game for a moment, and the ground no longer blurs all at once as you pass 30,000 ft: it softens gradually between 24,000 and 36,000 ft.
 - Armour by zone: in the Hangar, ARMOUR now opens five zones (pilot, engine, wings, tail and fuselage), and every one can be armoured at once. An armoured zone takes half the damage of gun rounds, flak and bomb blasts, and pilot armour protects gunners too. A new TANKS row lets you seal any plane's fuel tanks, halving leaks. Armour's weight costs speed and climb and raises the stall speed, and armour your plane came with can be taken off to save it. Armour you'd already bought carries over as its nearest kit, fitted.
+- A run now opens with a fly-in. Your plane flies up the screen to its place and flies on while the dashboard slides up, its damage diagram flickers alive and its needles come up slowly; only then do your controls work and the battle start. It plays for a new run, Fly again, Restart and the training range; taking off from base is as quick as before, and multiplayer games start at once.
 
 ## [0.1.0] - 2026-12-12
 

@@ -6,6 +6,7 @@
 #include "core/camera.hpp"
 #include "core/cockpit_damage.hpp"
 #include "core/ground.hpp"
+#include "core/intro.hpp"
 #include "core/needle_wag.hpp"
 #include "core/world.hpp"
 #include "core/wreck.hpp"
@@ -58,6 +59,7 @@ struct Tuning {
     LookParams look;
     CockpitParams cockpit;
     NetParams net;
+    IntroParams intro; // the mission intro (intro.*)
 
     friend bool operator==(const Tuning&, const Tuning&) = default;
 };
@@ -121,7 +123,11 @@ struct Tuning {
 // burst) replaces upgrade.armour_pilot; armour's weight costs climb, speed and stall
 // (upgrade.weight_*); price.armour_zone (each zone a fit covers) and price.sealed_tanks replace
 // price.armour.
-inline constexpr int kTuningFormat = 47;
+// 48 (#233): the mission intro (intro.delay_s, flicker_s, swing_s, slide_s, title_fade_s,
+// dark_share), built on its own branch as 43 to 45: the dashboard slides up, the damage diagram
+// flickers alive at half brightness, and the needles come up slowly.
+// (44 and 45 were never used on main.)
+inline constexpr int kTuningFormat = 48;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.

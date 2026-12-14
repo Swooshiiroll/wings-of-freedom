@@ -26,6 +26,11 @@ inline constexpr int kPanelW = 480;
 inline constexpr int kStripExtra = 2;
 inline constexpr int kPanelH = 80 + kStripExtra;
 
+// How many of a panel `panel_h` rows tall are still below the bottom of the screen as it slides
+// in (the mission intro, core/intro.hpp's panel_slide): `slide` of them, 1 all and 0 none, to the
+// nearest whole row, held to 0..panel_h.
+[[nodiscard]] int panel_slide_rows(float slide, int panel_h) noexcept;
+
 // Needle angles in degrees, 0 straight up, clockwise.
 [[nodiscard]] float airspeed_angle(float mph, UnitSystem units) noexcept; // 600 mph / 1,000 km/h
 // The altimeter is a three-pointer (owner, 2026-12-05, #259), in feet, or metres in metric, on a
@@ -183,7 +188,20 @@ struct PanelState {
     float bank_deg = 0.0f;
     std::array<bool, 2> engine_burning{};
     RadarPicture radar;
+    // The power-on of the mission intro (core/intro.hpp, design/dashboard.md): how bright the
+    // damage diagram's box is, everything in it alike, 1 lit (the intro's dark_share while it's
+    // dark; the rest of the panel is always lit); and how far the swinging needles, and the jet's
+    // speed, height, engine and fuel readings, have come from their rest at zero to their readings:
+    // 0 at rest, past 1 as they spring beyond the reading, 1 on it. The altimeter reads the height
+    // times this instead, so it rounds to it, its needles going round through whole turns. Both 1:
+    // the panel as it always is.
+    float diagram_glow = 1.0f;
+    float swing = 1.0f;
 };
+
+// A reading `swing` of the way from its rest to where it is (PanelState::swing): the rest at 0,
+// the reading at 1, past it above 1. Exactly the reading at 1.
+[[nodiscard]] float swung(float rest, float reading, float swing) noexcept;
 
 // Where the slip ball rests in its tube, -1..1: centred, thrown to one side going down, sloshing
 // in a stall.

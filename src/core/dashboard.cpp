@@ -13,6 +13,17 @@ constexpr float kClimbMaxMs = 800.0f;
 
 } // namespace
 
+int panel_slide_rows(float slide, int panel_h) noexcept {
+    const int rows = std::max(panel_h, 0);
+    if (!(slide > 0.0f)) { // NaN too
+        return 0;
+    }
+    if (slide >= 1.0f) {
+        return rows;
+    }
+    return std::clamp(static_cast<int>(std::lround(slide * static_cast<float>(rows))), 0, rows);
+}
+
 float aim_needle(float deg, float full_deg) noexcept {
     const float share = std::min(1.0f, std::abs(deg) / std::max(1.0f, full_deg));
     return std::copysign(std::sqrt(share), deg);
@@ -44,6 +55,11 @@ float climb_angle(float vz_u_s, UnitSystem units) noexcept {
 
 float pitch_gauge_angle(float pitch_deg) noexcept {
     return 90.0f - std::clamp(pitch_deg, -40.0f, 40.0f) * 1.25f;
+}
+
+float swung(float rest, float reading, float swing) noexcept {
+    // Left alone at 1: rest + (reading - rest) needn't come back to the same float.
+    return swing == 1.0f ? reading : rest + (reading - rest) * swing;
 }
 
 float ball_place(const PanelState& s) noexcept {

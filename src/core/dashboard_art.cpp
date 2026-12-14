@@ -139,6 +139,10 @@ void stall_arcs(const PanelState& s, Painter& p, UnitSystem units) {
     }
 }
 
+// At power-on (PanelState::swing) the needles below swing up from where each dial reads zero, but
+// the altimeter rounds to the altitude like a real one climbing: it reads the height swung up, so
+// its needles go round through whole turns, past the height by the swing's overshoot and back. The
+// compass card, the clock and the targeting gauge don't swing.
 void dials(const PanelState& s, Painter& p) {
     const UnitSystem units = nation_units(s.nation);
     const int engines = std::clamp(s.engines, 1, 2);
@@ -146,11 +150,13 @@ void dials(const PanelState& s, Painter& p) {
     face(p, "airspeed", units);
     stall_arcs(s, p, units);
     p.use(s, Gauge::Airspeed, 163.0f);
+    p.swings_from(airspeed_angle(0.0f, units), s.swing);
     p.needle("airspeed_needle", p.rect("airspeed_face"), airspeed_angle(s.speed_mph, units));
     p.image("airspeed_hub");
 
     const ArtRect alt = p.rect("altimeter_face");
-    const AltimeterAngles heights = altimeter_angles(s.height_u, units);
+    // The height swung up (exactly the height at 1), not the needles: no swings_from here.
+    const AltimeterAngles heights = altimeter_angles(s.height_u * s.swing, units);
     face(p, "altimeter", units);
     p.use(s, Gauge::Altimeter, 205.0f);
     // A three-pointer: the small third needle (tens of thousands) under the other two.
@@ -165,6 +171,7 @@ void dials(const PanelState& s, Painter& p) {
     const ArtRect turn = p.rect("turnbank_face");
     face(p, "turnbank", units);
     p.use(s, Gauge::TurnBank, 160.0f);
+    p.swings_from(turn_angle(0.0f), s.swing); // the needle; the ball doesn't
     p.needle("turnbank_needle", turn, turn_angle(s.turn_deg_s));
     p.image("turnbank_hub");
     p.image("turnbank_tube");
@@ -174,11 +181,13 @@ void dials(const PanelState& s, Painter& p) {
 
     face(p, "climb", units);
     p.use(s, Gauge::Climb, 196.0f);
+    p.swings_from(climb_angle(0.0f, units), s.swing);
     p.needle("climb_needle", p.rect("climb_face"), climb_angle(s.vz_u_s, units));
     p.image("climb_hub");
 
     face(p, "pitch", units);
     p.use(s, Gauge::Pitch, 150.0f);
+    p.swings_from(pitch_gauge_angle(0.0f), s.swing);
     if (s.assisted) {
         p.image("pitch_assist_zone");
     }
@@ -188,6 +197,7 @@ void dials(const PanelState& s, Painter& p) {
     const ArtRect tach = p.rect("tach_face");
     face(p, "tach", units);
     p.use(s, Gauge::Tach, 215.0f);
+    p.swings_from(rpm_angle(0.0f), s.swing);
     for (int e = engines - 1; e >= 0; --e) {
         const auto i = static_cast<std::size_t>(e);
         p.needle(e == 0 ? "tach_needle" : "tach_needle_2", tach,
@@ -197,6 +207,7 @@ void dials(const PanelState& s, Painter& p) {
 
     face(p, "fuel", units);
     p.use(s, Gauge::Fuel, 170.0f);
+    p.swings_from(gauge_angle(0.0f), s.swing);
     p.needle("fuel_needle", p.rect("fuel_face"), gauge_angle(s.fuel));
     p.image("fuel_hub");
 
@@ -204,6 +215,7 @@ void dials(const PanelState& s, Painter& p) {
     const ArtRect oil = p.rect("oil_face");
     face(p, "oil", units);
     p.use(s, Gauge::Oil, 188.0f);
+    p.swings_from(gauge_angle(0.0f), s.swing);
     for (int e = engines - 1; e >= 0; --e) {
         const auto i = static_cast<std::size_t>(e);
         const float share = s.engine_running[i] ? s.engine_share[i] : 0.0f;
@@ -373,6 +385,7 @@ void runway(const PanelState& s, Painter& p) {
     }
     p.image("runway_face");
     p.use(s, Gauge::Runway, 180.0f);
+    p.swings_from(0.0f, s.swing); // from straight up, where it reads open
     if (s.runway_closed_s > 0.0f || s.wrecked) {
         const float share = s.runway_full_s > 0.0f ? s.runway_closed_s / s.runway_full_s : 0.0f;
         p.needle("runway_needle", dial, 360.0f * std::min(1.0f, share));
@@ -726,29 +739,53 @@ bool parse_art_layout(std::string_view text, ArtLayout& layout, std::string& err
     return errors.size() == errors_before;
 }
 
+Colour dimmed(Colour c, float glow) noexcept {
+    if (glow >= 1.0f) {
+        return c;
+    }
+    const float k = std::max(glow, 0.0f);
+    const auto channel = [c, k](unsigned shift) {
+        const auto v = static_cast<float>((c >> shift) & 0xffu) * k;
+        return static_cast<Colour>(std::lround(v)) << shift;
+    };
+    return (c & 0xff000000u) | channel(16u) | channel(8u) | channel(0u);
+}
+
 void paint_panel(Canvas& c, const ArtLayout& layout, const ArtPictures& art, const PanelState& s) {
     c.clear(layout.fill);
     Painter p(c, layout, art);
     if (s.panel == PanelKind::Jet) {
         paint_jet_panel(p, s);
-        return;
-    }
-    p.image("panel_background");
-    p.stretched("message_background");
-    const ArtRect strip = p.rect("message_background");
-    const Colour said = s.tone == Tone::Warning ? kWarn : s.tone == Tone::Notice ? kAccent : kInk;
-    if (s.wrecked) {
-        broken_words(c, strip, s.message, said, s.shake);
     } else {
-        p.strip_words(strip.cx(), strip.cy(), s.message, said, s.hold, s.pad_family);
+        p.image("panel_background");
+        p.stretched("message_background");
+        const ArtRect strip = p.rect("message_background");
+        const Colour said = s.tone == Tone::Warning  ? kWarn
+                            : s.tone == Tone::Notice ? kAccent
+                                                     : kInk;
+        if (s.wrecked) {
+            broken_words(c, strip, s.message, said, s.shake);
+        } else {
+            p.strip_words(strip.cx(), strip.cy(), s.message, said, s.hold, s.pad_family);
+        }
+        lamps(s, p);
+        weapons(s, p);
+        dials(s, p);
+        target(s, p);
+        runway(s, p);
+        damage_diagram(s, p);
+        wear(s, p);
     }
-    lamps(s, p);
-    weapons(s, p);
-    dials(s, p);
-    target(s, p);
-    runway(s, p);
-    damage_diagram(s, p);
-    wear(s, p);
+    // Powering on (the mission intro): the damage diagram's box dark, everything in it alike (the
+    // plane, the PILOT light, any crack); the rest of the panel lit.
+    if (s.diagram_glow < 1.0f) {
+        const ArtRect box = p.rect("damage_background");
+        for (int y = std::max(box.y, 0); y < std::min(box.y + box.h, c.height()); ++y) {
+            for (int x = std::max(box.x, 0); x < std::min(box.x + box.w, c.width()); ++x) {
+                c.put(x, y, dimmed(c.at(x, y), s.diagram_glow));
+            }
+        }
+    }
 }
 
 } // namespace wof
