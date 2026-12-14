@@ -71,19 +71,20 @@ void field_box(SDL_Renderer* r, SDL_FRect box, const TextField& f, bool active, 
     }
 }
 
-// Host setup's text boxes (the password and the port, #356): 5 characters wide, as a port is at
-// most 5 digits (owner, 2026-12-13), and drawn as a field box is. A longer password shows just 5
-// stars.
+// Host setup's text boxes (the password and the port, #356; owner, 2026-12-13): at most 5
+// characters show, as a port is at most 5 digits (a longer password shows just 5 stars), centred
+// in a box a little wider than them, drawn as a field box is.
 constexpr std::size_t kHostBoxChars = 5;
-constexpr float kHostBoxW = static_cast<float>(kHostBoxChars) * kGlyph + 10.0f;
+constexpr float kHostBoxW = 8.0f * kGlyph + 10.0f;
 void text_box(SDL_Renderer* r, SDL_FRect box, const TextField& f, bool active, bool caret) {
     fill(r, box, SDL_Color{255, 255, 255, 14});
     frame(r, box, active ? kTitle : kDim);
     std::string shown = field_shown(f);
     shown.resize(std::min(shown.size(), kHostBoxChars));
-    text(r, box.x + 4.0f, box.y + std::floor((box.h - kGlyph) * 0.5f), shown, kText);
+    const float x = box.x + std::floor((box.w - width_of(shown)) * 0.5f);
+    text(r, x, box.y + std::floor((box.h - kGlyph) * 0.5f), shown, kText);
     if (active && caret) {
-        fill(r, {box.x + 4.0f + width_of(shown), box.y + 2.0f, 1.0f, box.h - 4.0f}, kTitle);
+        fill(r, {x + width_of(shown), box.y + 2.0f, 1.0f, box.h - 4.0f}, kTitle);
     }
 }
 
