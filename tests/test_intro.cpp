@@ -474,3 +474,110 @@ TEST_CASE(
     CHECK(intro_phase(ticked_first, p) == IntroPhase::SlideIn);
     CHECK(intro_flying(ticked_first, p));
 }
+
+// The co-op opening (design/multiplayer.md, The co-op opening; owner, 2026-12-13).
+
+TEST_CASE("The co-op opening: wait, the formation's fixed fly-in, the glide, then the dashboard") {
+    const IntroParams p; // 1 s wait, 6 s fly-in, 1 s glide, 1 s slide, 2 s swing
+    Intro i = intro_co_op(p);
+    CHECK(i.co_op);
+    CHECK(intro_length_s(i, p) == doctest::Approx(11.0f));
+    CHECK(intro_phase(i, p) == IntroPhase::Wait);
+    // Its fly-in is fixed, timed for the furthest view: the view never changes it.
+    intro_set_fly_in(i, p, 2.0f);
+    CHECK(i.fly_in_s == doctest::Approx(6.0f));
+    run_to(i, p, 0.5f);
+    CHECK(intro_phase(i, p) == IntroPhase::Wait);
+    run_to(i, p, 4.0f);
+    CHECK(intro_phase(i, p) == IntroPhase::FlyIn);
+    CHECK(panel_slide(i, p) == doctest::Approx(1.0f));
+    CHECK_FALSE(intro_flying(i, p));
+    run_to(i, p, 7.5f);
+    CHECK(intro_phase(i, p) == IntroPhase::Glide);
+    CHECK(intro_flying(i, p));
+    CHECK_FALSE(panel_shown(i, p)); // the dashboard waits for the camera
+    CHECK(panel_slide(i, p) == doctest::Approx(1.0f));
+    run_to(i, p, 8.5f);
+    CHECK(intro_phase(i, p) == IntroPhase::SlideIn);
+    CHECK(panel_slide(i, p) < 1.0f);
+    CHECK(panel_slide(i, p) > 0.0f);
+    run_to(i, p, 9.5f);
+    CHECK(intro_phase(i, p) == IntroPhase::Swing);
+    CHECK_FALSE(intro_live(i));
+    run_to(i, p, 11.1f);
+    CHECK(intro_live(i));
+    CHECK(intro_elapsed_s(i) == doctest::Approx(11.0f).epsilon(0.01));
+}
+
+TEST_CASE("The co-op opening never holds the world; singleplayer's does until it's live") {
+    const IntroParams p;
+    Intro co_op = intro_co_op(p);
+    CHECK_FALSE(intro_holds_world(co_op));
+    Intro single = fresh(p);
+    CHECK(intro_holds_world(single));
+    run_to(single, p, 100.0f);
+    CHECK_FALSE(intro_holds_world(single));
+    CHECK_FALSE(intro_holds_world(intro_live_now()));
+    // With no glide, singleplayer goes from the fly-in straight to the dashboard, as before.
+    Intro sp = fresh(p, 3.0f);
+    run_to(sp, p, 4.05f);
+    CHECK(intro_phase(sp, p) == IntroPhase::SlideIn);
+    CHECK(glide_share(sp, p) == doctest::Approx(1.0f));
+}
+
+TEST_CASE("The camera's glide from the leader to your plane eases from 0 to 1") {
+    const IntroParams p;
+    Intro i = intro_co_op(p);
+    CHECK(glide_share(i, p) == doctest::Approx(0.0f));
+    run_to(i, p, 7.0f);
+    CHECK(glide_share(i, p) == doctest::Approx(0.0f).epsilon(0.01));
+    run_to(i, p, 7.5f);
+    CHECK(glide_share(i, p) == doctest::Approx(0.5f).epsilon(0.05));
+    run_to(i, p, 8.0f);
+    CHECK(glide_share(i, p) == doctest::Approx(1.0f).epsilon(0.01));
+    run_to(i, p, 9.0f);
+    CHECK(glide_share(i, p) == doctest::Approx(1.0f));
+}
+
+TEST_CASE("The co-op camera waits where the leader will arrive, then glides to your plane") {
+    const IntroParams p;
+    Body leader;
+    leader.x = 1000.0f;
+    leader.y = 100.0f;
+    leader.z = 160.0f;
+    leader.heading_deg = 0.0f; // north: +y
+    leader.speed_u_s = 110.0f;
+    Body yours = leader;
+    yours.x = 1060.0f;
+    yours.y = 40.0f;
+    yours.z = 150.0f;
+    Intro i = intro_co_op(p);
+    // At the start: 7 s (the wait and the fly-in) of the leader's flight ahead of it.
+    Body eye = opening_eye(i, p, leader, yours);
+    CHECK(eye.x == doctest::Approx(1000.0f));
+    CHECK(eye.y == doctest::Approx(100.0f + 110.0f * 7.0f));
+    CHECK(eye.z == doctest::Approx(160.0f));
+    // The spot stays put as the leader flies towards it.
+    run_to(i, p, 3.0f);
+    Body flown = leader;
+    flown.y += 110.0f * i.t_s;
+    CHECK(opening_eye(i, p, flown, yours).y == doctest::Approx(eye.y).epsilon(0.001));
+    // Halfway through the glide: halfway between the leader and you.
+    run_to(i, p, 7.5f);
+    const float g = glide_share(i, p);
+    eye = opening_eye(i, p, leader, yours);
+    CHECK(eye.x == doctest::Approx(1000.0f + 60.0f * g));
+    CHECK(eye.y == doctest::Approx(100.0f - 60.0f * g));
+    // After it, and in singleplayer: your plane.
+    run_to(i, p, 8.5f);
+    eye = opening_eye(i, p, leader, yours);
+    CHECK(eye.x == doctest::Approx(yours.x));
+    CHECK(eye.y == doctest::Approx(yours.y));
+    Intro single = fresh(p);
+    CHECK(opening_eye(single, p, leader, yours).y == doctest::Approx(yours.y));
+    // The leader's own view: it never moves off the leader.
+    Intro mine = intro_co_op(p);
+    run_to(mine, p, 7.5f);
+    CHECK(opening_eye(mine, p, leader, leader).x == doctest::Approx(leader.x));
+    CHECK(opening_eye(mine, p, leader, leader).y == doctest::Approx(leader.y));
+}

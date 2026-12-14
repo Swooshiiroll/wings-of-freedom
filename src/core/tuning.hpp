@@ -125,7 +125,8 @@ struct Tuning {
 // price.armour.
 // 48 (#233): the mission intro (intro.delay_s, flicker_s, swing_s, slide_s, title_fade_s,
 // dark_share), built on its own branch as 43 to 45: the dashboard slides up, the damage diagram
-// flickers alive at half brightness, and the needles come up slowly.
+// flickers alive at half brightness, and the needles come up slowly; and the co-op opening's
+// formation fly-in and camera glide (intro.co_op_fly_in_s, co_op_glide_s).
 // (44 and 45 were never used on main.)
 inline constexpr int kTuningFormat = 48;
 

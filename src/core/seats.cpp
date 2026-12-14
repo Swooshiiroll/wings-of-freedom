@@ -392,7 +392,9 @@ void seats_tick(World& w, const Rules& rules) {
         }
     }
     score_seats(w, rules);
-    const bool join_now = !w.waves.enabled || w.waves.current == 0 || w.waves.cleared;
+    // Not while the co-op opening plays: a late joiner takes off once it's over.
+    const bool join_now =
+        !w.match.opening && (!w.waves.enabled || w.waves.current == 0 || w.waves.cleared);
     for (int s = 0; s < static_cast<int>(w.seats.size()); ++s) {
         Seat& seat = w.seats[at(s)];
         const Body& b = w.bodies[at(s)];

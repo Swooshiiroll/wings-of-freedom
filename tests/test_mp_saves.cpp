@@ -9,6 +9,7 @@
 #include "core/seats.hpp"
 #include "core/tuning.hpp"
 #include "core/unlocks.hpp"
+#include "core/waves.hpp"
 
 #include <doctest/doctest.h>
 
@@ -278,6 +279,26 @@ TEST_CASE("A late joiner in the Hangar is in the game, and takes off only once o
     join_seat(w2, 1);
     step(w2, std::vector<InputCommand>(2), rules);
     CHECK(w2.seats[1].state == SeatState::Flying);
+}
+
+TEST_CASE("A late joiner out of the Hangar waits for the co-op opening to end, then takes off") {
+    Tuning t;
+    Rules& rules = t.rules;
+    rules.add_fit(Fit{PlaneId::P12E, Outfit{}});
+    rules.add_fit(Fit{PlaneId::P12E, Outfit{}});
+    World w;
+    start_seats(w, rules, 2, 0b1u);
+    w.waves = start_waves(rules, Nation::Germany, 1); // before wave 1: a joiner would go at once
+    w.match.opening = true;                           // but the opening is playing
+    join_seat(w, 1, true);
+    leave_hangar(w, 1);
+    for (int i = 0; i < 30; ++i) {
+        step(w, std::vector<InputCommand>(2), rules);
+    }
+    CHECK(w.seats[1].state == SeatState::Joining); // out of the Hangar, waiting
+    w.match.opening = false;                       // the controls are live
+    step(w, std::vector<InputCommand>(2), rules);
+    CHECK(w.seats[1].state == SeatState::Flying);
 }
 
 TEST_CASE("The Hangar on a multiplayer save: PAINT then DONE, no Quit, reset or secret plane") {

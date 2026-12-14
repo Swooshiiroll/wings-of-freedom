@@ -81,6 +81,9 @@ struct Match {
     bool teamkill_penalty = false; // a teamkill takes its plane's kill value off the killer
     bool enemy_collisions = true;  // players and enemies collide (the Mid-air collisions option)
     bool over = false;             // every player was down at once
+    // The co-op opening is playing (design/multiplayer.md): a late joiner out of the Hangar waits.
+    // The host's game sets it each tick; it isn't sent.
+    bool opening = false;
     SosRequest sos;
     int sos_caller = 0; // who called the last SOS: their escort fighters come first
     int escort_pot = 0; // the escort's kills' share this SOS: paid into each SOS landing
@@ -111,7 +114,8 @@ struct Match {
 // formation; the others are empty, their planes parked.
 void start_seats(World& w, const Rules& rules, int count, std::uint32_t occupied);
 // A player arrives in an empty seat: they take off when the current wave is cleared. `hangar`:
-// they go to the Hangar first (a late joiner, owner 2026-12-13), and take off only once out of it.
+// they go to the Hangar first (a late joiner, owner 2026-12-13), and take off only once out of it,
+// and never while the co-op opening plays (Match::opening).
 void join_seat(World& w, int s, bool hangar = false);
 // A late joiner is out of the Hangar: they take off at the wave's clear (at once, if it's clear).
 void leave_hangar(World& w, int s) noexcept;

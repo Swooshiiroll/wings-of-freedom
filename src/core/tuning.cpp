@@ -26,7 +26,7 @@ struct IntKey {
 };
 
 // Every value, in the file's order. The int ranges match validate(GroundParams&).
-constexpr std::array<FloatKey, 257> kFloats = {{
+constexpr std::array<FloatKey, 259> kFloats = {{
     {"Camera: how far ahead it looks (u), and how fast that swings round after a turn (per s)",
      "camera.lead_u", [](Tuning& t) -> float& { return t.camera.lead_u; }, 0.0f, 400.0f},
     {nullptr, "camera.lead_ease", [](Tuning& t) -> float& { return t.camera.lead_ease; }, 0.1f,
@@ -333,6 +333,12 @@ constexpr std::array<FloatKey, 257> kFloats = {{
      5.0f},
     {nullptr, "intro.dark_share", [](Tuning& t) -> float& { return t.intro.dark_share; }, 0.0f,
      1.0f},
+    {"The co-op opening (design/multiplayer.md): the formation's fly-in (s, timed for the "
+     "furthest view) and the camera's glide from the leader to your plane (s)",
+     "intro.co_op_fly_in_s", [](Tuning& t) -> float& { return t.intro.co_op_fly_in_s; }, 0.0f,
+     20.0f},
+    {nullptr, "intro.co_op_glide_s", [](Tuning& t) -> float& { return t.intro.co_op_glide_s; },
+     0.0f, 5.0f},
     {"Damage (each plane's HP is its own, design/planes.md): the pilot's wound size, what's left "
      "at 1 HP (shares), the leak (s for a tank), collisions (u), going down (degrees/s, degrees)",
      "damage.wound_damage", [](Tuning& t) -> float& { return t.rules.damage.wound_damage; }, 0.1f,

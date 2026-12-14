@@ -1583,7 +1583,7 @@ std::string intro_line(const Intro& intro, const IntroParams& p) {
     if (intro_live(intro)) {
         return {};
     }
-    constexpr std::array<const char*, 4> kPhases = {"waiting", "flying in", "sliding in",
+    constexpr std::array<const char*, 5> kPhases = {"waiting", "flying in", "gliding", "sliding in",
                                                     "swinging"};
     return format("intro %s  %.2f s  fly-in %.2f s",
                   kPhases[static_cast<std::size_t>(intro_phase(intro, p))],
@@ -2778,10 +2778,13 @@ int main(int argc, char** argv) {
             steering = AssistState{};
             cockpit = CockpitDamage(splitmix64(seed + runs) ^ 0xc0c4u);
             wag = NeedleWag{};
-            // Multiplayer has no opening: it would hold the world still for everyone, and nothing
-            // pauses in a network game (design/multiplayer.md).
-            const bool no_intro = (shot_mode && opts.intro_s < 0.0f) || mp_host || opts.seats > 0;
-            intro = no_intro ? intro_live_now() : Intro{};
+            // A game of seats opens with the co-op opening, the formation's
+            // (design/multiplayer.md), which never holds the world; a shot skips either unless
+            // --intro asks for it.
+            const bool co_op = mp_host || mp_join || opts.seats > 0;
+            intro = shot_mode && opts.intro_s < 0.0f ? intro_live_now()
+                    : co_op                          ? intro_co_op(tuning.intro)
+                                                     : Intro{};
             marker = player_fits.at(FitPart::Sight) >= 1;
             radar_range = kRadarStart;
             score = RunScore{};
@@ -2804,10 +2807,17 @@ int main(int argc, char** argv) {
                 if (opts.targets) {
                     world.targets = practice_targets(tuning.rules.targets);
                 }
+                if (intro.co_op && !intro_live(intro)) {
+                    // The battle's clock runs through the co-op opening, so the first wave waits
+                    // its length too: wave 1 still comes its delay after the controls go live.
+                    world.waves.timer_s += intro_length_s(intro, tuning.intro);
+                    world.match.opening = true;
+                }
             }
             previous = world.bodies;
-            camera.snap_to(world.bodies[you], tuning.camera, static_cast<float>(world_height()),
-                           ground_size(world.bodies[you].z));
+            const Body eye = opening_eye(intro, tuning.intro, world.bodies[0], world.bodies[you]);
+            camera.snap_to(eye, tuning.camera, static_cast<float>(world_height()),
+                           ground_size(eye.z));
             effects.clear();
             own_blast_s = 0.0f;
         };
@@ -3379,6 +3389,7 @@ int main(int argc, char** argv) {
             g.teamkill_penalty = l.settings.teamkill_penalty;
             g.enemy_collisions = l.settings.enemy_collisions;
             g.enemy_height_rule = l.settings.enemy_height_rule;
+            g.opening = intro.co_op && !intro_live(intro); // everyone in it opens together
             g.fits = tuning.rules.fits;
             host_link.start(world, g);
             SDL_Log("multiplayer: the battle starts, %d in it", lobby_count(l));
@@ -5505,7 +5516,17 @@ int main(int argc, char** argv) {
                         previous = world.bodies;
                         effects.clear();
                         lock = TargetLock{};
-                        intro = intro_live_now(); // no opening in multiplayer
+                        // The co-op opening for the players in from the battle's start; none for a
+                        // late joiner (design/multiplayer.md). A shot skips it unless --intro.
+                        intro = n.start.opening && !(shot_mode && opts.intro_s < 0.0f)
+                                    ? intro_co_op(tuning.intro)
+                                    : intro_live_now();
+                        if (!world.bodies.empty() && you < world.bodies.size()) {
+                            const Body eye = opening_eye(intro, tuning.intro, world.bodies[0],
+                                                         world.bodies[you]);
+                            camera.snap_to(eye, tuning.camera, static_cast<float>(world_height()),
+                                           ground_size(eye.z));
+                        }
                         joined = true;
                         net_ended = false;
                         aim_sent.reset(); // your aim rule goes to the host below
@@ -5701,8 +5722,17 @@ int main(int argc, char** argv) {
                     const int due = step.advance(static_cast<std::int64_t>(bg_now - last));
                     for (int t = 0; t < due; ++t) {
                         previous = world.bodies;
+                        // The co-op opening's clock goes on in here too: it never holds the world.
+                        if (intro.co_op && !intro_live(intro)) {
+                            static_cast<void>(intro_tick(intro, tuning.intro, kTickSeconds));
+                        }
                         if (mp_host) {
-                            wof::step(world, host_link.commands(InputCommand{}), tuning.rules);
+                            std::vector<InputCommand> all = host_link.commands(InputCommand{});
+                            world.match.opening = intro.co_op && !intro_live(intro);
+                            if (world.match.opening) { // everyone hands-off
+                                std::fill(all.begin(), all.end(), InputCommand{});
+                            }
+                            wof::step(world, all, tuning.rules);
                             host_link.stepped(world, static_cast<float>(tuning.net.snapshot_hz));
                             host_ticked();
                         } else {
@@ -5795,8 +5825,8 @@ int main(int argc, char** argv) {
                 // is read, until your controls are live. From its arrival at its spot your plane
                 // flies on, with no controls, while the dashboard slides in and the needles come
                 // up; nothing else does. Pausing stops the clock too: a paused game has no ticks.
-                // (Singleplayer and training only: multiplayer starts live.)
-                if (!intro_tick(intro, tuning.intro, kTickSeconds)) {
+                // (Singleplayer and training: the co-op opening never holds the world, below.)
+                if (!intro_tick(intro, tuning.intro, kTickSeconds) && intro_holds_world(intro)) {
                     if (intro_flying(intro, tuning.intro)) {
                         previous = world.bodies;
                         const std::array<InputCommand, 1> hands_off = {InputCommand{}};
@@ -5814,13 +5844,27 @@ int main(int argc, char** argv) {
                     sos_pressed = false;
                     continue;
                 }
+                // The co-op opening (design/multiplayer.md): the battle runs (a network game never
+                // pauses), but nobody's controls do anything yet: every plane flies hands-off, and
+                // a late joiner out of the Hangar waits (Match::opening).
+                const bool hands_off = !intro_live(intro);
+                world.match.opening = intro.co_op && hands_off;
+                if (hands_off) {
+                    holds = Holds{};
+                    tapped = {};
+                    switch_pressed = false;
+                    next_pressed = false;
+                    target_pressed = false;
+                    extinguish_pressed = false;
+                    sos_pressed = false;
+                }
                 if (world.bodies[you].outcome != Outcome::Flying) {
                     dying_s += kTickSeconds;
                 }
                 previous = world.bodies;
-                InputCommand asked = scripted;
+                InputCommand asked = hands_off ? InputCommand{} : scripted;
                 bool closest_pressed = false;
-                if (!shot_mode) {
+                if (!shot_mode && !hands_off) {
                     PadState pad = pad_now;
                     pad.buttons = pad_gate.flight(pad.buttons);
                     const auto down = [&](Action a) {
@@ -5852,8 +5896,9 @@ int main(int argc, char** argv) {
                 }
                 // Yours in your seat's place; in a --seats shot the others fly hands-off.
                 std::vector<InputCommand> commands(std::max(world.seats.size(), you + 1));
-                commands[you] = assist(steering, world, tuning.rules, you, lock.body,
-                                       auto_targeting_in_use(settings), asked);
+                commands[you] = hands_off ? InputCommand{}
+                                          : assist(steering, world, tuning.rules, you, lock.body,
+                                                   auto_targeting_in_use(settings), asked);
                 switch_pressed = false;
                 next_pressed = false;
                 extinguish_pressed = false;
@@ -5866,7 +5911,10 @@ int main(int argc, char** argv) {
                         world.bodies[you] = join_link.drawn_own();
                     }
                 } else if (mp_host && host_link.in_game()) {
-                    const std::vector<InputCommand> all = host_link.commands(commands[0]);
+                    std::vector<InputCommand> all = host_link.commands(commands[0]);
+                    if (hands_off) { // everyone's, in the co-op opening
+                        std::fill(all.begin(), all.end(), InputCommand{});
+                    }
                     wof::step(world, all, tuning.rules);
                     host_link.stepped(world, static_cast<float>(tuning.net.snapshot_hz));
                     host_ticked(); // landings banked, looks earned, Hangar picks fitted
@@ -5881,9 +5929,11 @@ int main(int argc, char** argv) {
                      world.bodies[static_cast<std::size_t>(watching)].outcome != Outcome::Flying)) {
                     watching = next_watch(watching < 0 ? static_cast<int>(you) : watching, 1);
                 }
-                camera.follow(world.bodies[view_body()], tuning.camera,
-                              static_cast<float>(world_height()),
-                              ground_size(world.bodies[view_body()].z));
+                // In the co-op opening the camera waits for the leader, then glides to you.
+                const Body framed =
+                    opening_eye(intro, tuning.intro, world.bodies[0], world.bodies[view_body()]);
+                camera.follow(framed, tuning.camera, static_cast<float>(world_height()),
+                              ground_size(framed.z));
                 const int points_before = score.points;
                 if (training) {
                     range_tick(range, world, tuning.rules, flown, nation);
@@ -6026,12 +6076,13 @@ int main(int argc, char** argv) {
             // and bombs rocked by a tick's flight as the time went by (#324).
             // The run's opening (#233) holds it still until your plane flies on from its arrival.
             const bool opening = !intro_live(intro);
-            const float alpha =
-                shot_mode || waiting || (opening && !intro_flying(intro, tuning.intro))
-                    ? 1.0f
-                    : step.alpha();
+            // (The co-op opening never holds the world: it's drawn moving like any tick.)
+            const bool held = intro_holds_world(intro);
+            const float alpha = shot_mode || waiting || (held && !intro_flying(intro, tuning.intro))
+                                    ? 1.0f
+                                    : step.alpha();
             // The rest of the scene (the drones in training) holds still, drawn as it stands.
-            const float scene_alpha = opening ? 1.0f : alpha;
+            const float scene_alpha = held ? 1.0f : alpha;
 
             // The world into the play area's target: 1:1 in its art pixels at your height, the
             // ground shrinking as you climb and everything else by its depth (design/planes.md).
@@ -6068,9 +6119,11 @@ int main(int argc, char** argv) {
             // of that fly-in is how long the plane and its shadow need, at that speed, to get
             // from clear of the view's bottom to their places (core/intro.hpp). From there it
             // really flies, and the camera follows.
+            // (In the co-op opening the formation really flies in: nothing is drawn out of place.)
             Body shown = plane;
             const IntroPhase opening_phase = intro_phase(intro, tuning.intro);
-            if (opening_phase == IntroPhase::Wait || opening_phase == IntroPhase::FlyIn) {
+            if (!intro.co_op &&
+                (opening_phase == IntroPhase::Wait || opening_phase == IntroPhase::FlyIn)) {
                 const float away = intro_distance_u(xf, plane.x, plane.y, plane.z, screen.full.h);
                 intro_set_fly_in(intro, tuning.intro, fly_in_seconds(away, plane.speed_u_s));
                 float to_fly_s = fly_in_remaining_s(intro, tuning.intro);
@@ -6360,7 +6413,9 @@ int main(int argc, char** argv) {
                     return c;
                 };
                 // Only the mode's name: a wave shows when it begins (its banner on the strip).
-                const std::string head = training ? "TRAINING RANGE" : "ESCALATION";
+                const std::string head = training      ? "TRAINING RANGE"
+                                         : intro.co_op ? "CO-OP ESCALATION"
+                                                       : "ESCALATION";
                 const float top = std::floor(static_cast<float>(fit.h) * 0.5f) - 8.0f;
                 const auto title = [&](float off, SDL_Color c) { // drawn `off` px right and down
                     game::ui::centred(renderer, off, static_cast<float>(fit.w), top + off, head,

@@ -133,8 +133,33 @@ The singleplayer Escalation (`flight.md`, Waves; `base.md`), flown together agai
   - **You earn from your take-off** (owner, 2026-12-13): the kills made while you're in the
     Hangar or waiting for the wave's clear don't pay you, and your Tour Complete counts only the
     waves cleared since you took off.
-- **The mission intro** (#233): it plays for everyone as the game starts, and for a late joiner's
-  first take-off. Respawns and landings take off live.
+- **The co-op opening** (#233, owner, 2026-12-13): the mission intro, for a formation. It plays
+  only at the game's start (each game from the lobby, and `--host`'s battle), never for a late
+  joiner; respawns and landings take off live.
+  1. **The title** `CO-OP ESCALATION` shows at the centre, and the view sits still for 1 s
+     (`intro.delay_s`) over the spot where the formation's leader (seat 0, the host: the middle
+     plane at the front of the V) will arrive.
+  2. **The formation flies in** from below the view, in its V, level and hands-off at the start
+     speed, the camera on the leader. It's **timed for the furthest view**: the leader reaches the
+     centre `intro.co_op_fly_in_s` (6 s) after the wait, about Far zoom's fly-in on a 1080p
+     window, so on a closer view the formation comes into sight a little later, and everyone's
+     reaches the centre at the same moment.
+  3. **The camera glides to your own plane** over `intro.co_op_glide_s` (1 s); the leader's view
+     doesn't move. The planes fly on, hands-off.
+  4. **Your dashboard comes up** as in singleplayer (`flight.md`, A run's opening): it slides up,
+     its damage diagram flickers alive and its needles swing up.
+  5. **Everyone's controls go live together,** and the title fades.
+  - **The world:** a network game never pauses, so the battle's clock runs through the opening.
+    But nothing happens in it: every plane flies hands-off, and the first wave waits the
+    opening's length too, so wave 1 still comes 10 s after the controls go live (about 11 s of
+    opening at the start values). The formation really flies the whole time; it isn't only drawn
+    sliding in, as singleplayer's fly-in is.
+  - **A player who joins while it plays** is a late joiner: no opening, the Hangar first, and their
+    DONE takes off only once the opening is over.
+  - **Esc** opens the network menu over it, and the opening goes on.
+  - Each player's opening runs from their battle's start, so a player's is about half a ping
+    behind the host's.
+  - `--seats N --intro S` shows it in a shot.
 - **The game ends when every player is down at once** (all waiting to respawn), or when the host
   quits. A player can leave at any time, keeping what they've banked. The game-over screen says
   `GAME OVER` / `SQUADRON KILLED IN ACTION - WAVE 4 REACHED` (owner, 2026-12-12), over the
@@ -559,7 +584,8 @@ Built in #338's PR 7; the owner's answers of 2026-12-13 are marked (owner).
   numbers at join, so everyone flies by the same rules.
 - **The base, SOS and escort** (`base.md`): one runway and one SOS for the team in Co-op.
 - **Waves** (`flight.md`, Waves): more per player, from the players' middle, never called early.
-- **The mission intro** (#233): at the game's start, and for a late joiner's first take-off.
+- **The mission intro** (#233): the co-op opening at the game's start (above, Co-op Escalation);
+  none for a late joiner. Tuning `intro.co_op_fly_in_s` and `intro.co_op_glide_s` (format 48).
 - **Controllers** (`controller.md`): in multiplayer, L3 is the wheel and Select the scoreboard.
   Each same-PC player has their own pad, rumble and row on the Controller page.
 

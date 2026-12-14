@@ -2,6 +2,7 @@
 
 #include <cstdint>
 
+#include "core/body.hpp"
 #include "core/view_xf.hpp"
 
 namespace wof {
@@ -17,6 +18,12 @@ namespace wof {
 //
 // The intro's clock is here, pure, one for each player. It reads no input: the front end asks
 // intro_tick whether the world takes the tick, and draws what the phase says.
+//
+// Co-op has its own opening (design/multiplayer.md, The co-op opening): at the game's start the
+// formation really flies in, hands-off, timed for the furthest view (a fixed fly-in), with the
+// camera on the leader; then the camera glides to your plane (the Glide phase) before your
+// dashboard comes up. A network game never pauses, so its world isn't held: everyone flies
+// hands-off and the first wave waits the opening's length.
 
 // tuning.txt `intro.*`, all (start) values.
 struct IntroParams {
@@ -26,13 +33,18 @@ struct IntroParams {
     float swing_s = 2.0f;      // the needles swinging up from zero
     float title_fade_s = 0.3f; // the title fading once your controls are live
     float dark_share = 0.5f;   // how bright the diagram is while it's dark, of its lit brightness
+    // Co-op (owner, 2026-12-13): the formation's fly-in, timed for a Far zoom on a 1080p window,
+    // and the camera's glide from the leader to your plane.
+    float co_op_fly_in_s = 6.0f;
+    float co_op_glide_s = 1.0f;
 
     friend constexpr bool operator==(const IntroParams&, const IntroParams&) = default;
 };
 
 enum class IntroPhase : std::uint8_t {
     Wait,    // the view sits still; the plane hasn't appeared
-    FlyIn,   // the plane slides up the screen to its spot, the world held
+    FlyIn,   // the plane slides up the screen to its spot, the world held (co-op: really flies)
+    Glide,   // co-op only: the camera glides from the leader to your plane; the planes fly on
     SlideIn, // the dashboard slides up; your plane flies on, with no controls
     Swing,   // the needles swing up and the diagram flickers alive; your plane flies on
     Live     // your controls work and the world runs
@@ -44,12 +56,38 @@ struct Intro {
     bool fly_in_set = false;   // it has been (the clock holds at the start until it is)
     float since_live_s = 0.0f; // seconds since the controls went live (for the title's fade)
     bool live = false;         // latched: once live, always live
+    bool co_op = false;        // the co-op opening: a fixed fly-in, a glide, the world not held
+    float glide_s = 0.0f;      // the camera's glide (co-op; none in singleplayer)
 
     friend constexpr bool operator==(const Intro&, const Intro&) = default;
 };
 
 // An intro that's over already: a take-off from base, a screenshot.
 [[nodiscard]] Intro intro_live_now() noexcept;
+
+// The co-op opening, from its start: its fly-in fixed (intro_set_fly_in leaves it), and its glide.
+[[nodiscard]] Intro intro_co_op(const IntroParams& p) noexcept;
+
+// Whether the intro holds the world still: singleplayer's, until your controls are live. The co-op
+// opening never does (a network game never pauses).
+[[nodiscard]] bool intro_holds_world(const Intro& i) noexcept;
+
+// The whole opening's length, from the run's start to the controls going live: what co-op's first
+// wave waits on top of its own delay.
+[[nodiscard]] float intro_length_s(const Intro& i, const IntroParams& p) noexcept;
+
+// Seconds until the plane (co-op: the leader) arrives at its spot, the wait included; 0 from then.
+[[nodiscard]] float to_arrival_s(const Intro& i, const IntroParams& p) noexcept;
+
+// How far the camera's glide from the leader to your plane has got, 0 to 1, eased: 0 before it
+// and 1 after (and always 1 with no glide).
+[[nodiscard]] float glide_share(const Intro& i, const IntroParams& p) noexcept;
+
+// The plane the camera frames in the co-op opening: the leader where it will be when it arrives
+// (the camera waits there while the formation flies in, the leader flying level at its speed),
+// then partway to yours over the glide, then yours. Outside it, and in singleplayer, yours.
+[[nodiscard]] Body opening_eye(const Intro& i, const IntroParams& p, const Body& leader,
+                               const Body& yours) noexcept;
 
 // How far south of its spot, in ground units, a plane at world (x, y) and height z has to start to
 // be clear of the bottom of a play area `full_h` pixels tall in the view `xf`: the further of the
@@ -63,7 +101,7 @@ struct Intro {
 // Sets the fly-in's length. Until it's first set the clock holds at the start, so it makes no
 // difference whether a tick or the first drawing comes first. After that it only takes effect
 // before the fly-in has ended: a window resized later changes nothing, and never takes the
-// controls back.
+// controls back. The co-op opening's is fixed: this leaves it.
 void intro_set_fly_in(Intro& i, const IntroParams& p, float seconds) noexcept;
 
 // One tick (`dt` seconds). Returns whether the world takes it: false until your controls are live,
@@ -77,7 +115,7 @@ void intro_set_fly_in(Intro& i, const IntroParams& p, float seconds) noexcept;
 [[nodiscard]] bool intro_live(const Intro& i) noexcept;
 
 // Whether your plane really flies, with no controls, while the world still holds: from the
-// dashboard's slide up to the end of the swing.
+// dashboard's slide up (co-op: the glide) to the end of the swing.
 [[nodiscard]] bool intro_flying(const Intro& i, const IntroParams& p) noexcept;
 
 // How long the plane still has to fly in before it reaches its spot: all of the fly-in while it
@@ -86,7 +124,7 @@ void intro_set_fly_in(Intro& i, const IntroParams& p, float seconds) noexcept;
 [[nodiscard]] float fly_in_share(const Intro& i, const IntroParams& p) noexcept;
 
 // How much of the dashboard is still below the bottom of the screen, 1 to 0: all of it until the
-// slide starts, easing in over `slide_s`, none from then on.
+// slide starts (after co-op's glide), easing in over `slide_s`, none from then on.
 [[nodiscard]] float panel_slide(const Intro& i, const IntroParams& p) noexcept;
 // Whether the dashboard is on screen at all: from its slide on.
 [[nodiscard]] bool panel_shown(const Intro& i, const IntroParams& p) noexcept;

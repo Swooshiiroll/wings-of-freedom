@@ -259,10 +259,8 @@ The simulation runs at a fixed **60 ticks per second**.
     range's drones all wait, and so does the world's clock, so wave 1 still comes 10 s after your
     controls go live. No key or button does anything (zoom and the Training developer keys
     included); Esc and a pad's Start still pause, and the opening carries on after.
-  - **No skipping.** Multiplayer: each player's plane gets its own opening (how a world waits for
-    players who start at different times is left to the multiplayer design). **Not built yet:**
-    until that's designed, a network game and `--seats` start live, since holding the world for
-    one player's opening would hold it for everyone.
+  - **No skipping.** Multiplayer has its own opening, a formation's, at the game's start only
+    (`multiplayer.md`, The co-op opening).
   - **How long:** the wait, the fly-in, then 3 s more, so about 6.8 s at Close zoom, 7.6 s at Medium
     and 9.4 s at Far.
   - **Tuning:** `intro.delay_s`, `slide_s`, `flicker_s`, `swing_s`, `title_fade_s` and `dark_share`

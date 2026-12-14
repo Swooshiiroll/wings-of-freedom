@@ -1,6 +1,8 @@
 #include "core/intro.hpp"
 
 #include <algorithm>
+#include <cmath>
+#include <numbers>
 
 #include "core/camera.hpp"
 
@@ -20,7 +22,8 @@ constexpr float kPeakAt = 0.6f;
 // When each part of the opening begins, in seconds from the run's start.
 struct Times {
     float appears; // the plane appears below the view
-    float arrives; // it reaches its spot; the dashboard starts to slide up
+    float arrives; // it reaches its spot (co-op: the camera starts its glide)
+    float glided;  // the camera is on your plane; the dashboard starts to slide up
     float slid;    // the dashboard is up; the swing and the diagram's flicker begin
     float total;   // the needles have settled: your controls go live
 };
@@ -29,7 +32,8 @@ Times times_of(const Intro& i, const IntroParams& p) noexcept {
     Times t{};
     t.appears = std::max(0.0f, p.delay_s);
     t.arrives = t.appears + i.fly_in_s;
-    t.slid = t.arrives + std::max(0.0f, p.slide_s);
+    t.glided = t.arrives + std::max(0.0f, i.glide_s);
+    t.slid = t.glided + std::max(0.0f, p.slide_s);
     t.total = t.slid + std::max(0.0f, p.swing_s);
     return t;
 }
@@ -41,6 +45,67 @@ Intro intro_live_now() noexcept {
     i.live = true;
     i.since_live_s = 1.0e6f; // long ago: the title is gone
     return i;
+}
+
+Intro intro_co_op(const IntroParams& p) noexcept {
+    Intro i;
+    i.co_op = true;
+    i.fly_in_s = std::max(0.0f, p.co_op_fly_in_s);
+    i.fly_in_set = true;
+    i.glide_s = std::max(0.0f, p.co_op_glide_s);
+    return i;
+}
+
+bool intro_holds_world(const Intro& i) noexcept {
+    return !i.live && !i.co_op;
+}
+
+float intro_length_s(const Intro& i, const IntroParams& p) noexcept {
+    return times_of(i, p).total;
+}
+
+float to_arrival_s(const Intro& i, const IntroParams& p) noexcept {
+    if (i.live) {
+        return 0.0f;
+    }
+    if (!i.fly_in_set) {
+        return times_of(i, p).arrives; // the clock hasn't started
+    }
+    return std::max(0.0f, times_of(i, p).arrives - i.t_s);
+}
+
+float glide_share(const Intro& i, const IntroParams& p) noexcept {
+    switch (intro_phase(i, p)) {
+    case IntroPhase::Wait:
+    case IntroPhase::FlyIn:
+        return i.glide_s > 0.0f ? 0.0f : 1.0f;
+    case IntroPhase::Glide: {
+        const Times t = times_of(i, p);
+        const float u =
+            std::clamp((i.t_s - t.arrives) / std::max(t.glided - t.arrives, 1.0e-6f), 0.0f, 1.0f);
+        return u * u * (3.0f - 2.0f * u); // eased in and out
+    }
+    default:
+        return 1.0f;
+    }
+}
+
+Body opening_eye(const Intro& i, const IntroParams& p, const Body& leader,
+                 const Body& yours) noexcept {
+    if (!i.co_op || i.live) {
+        return yours;
+    }
+    // The leader's spot on arrival: along its heading, level, at its speed.
+    const float ahead = leader.speed_u_s * to_arrival_s(i, p);
+    const float heading = leader.heading_deg * std::numbers::pi_v<float> / 180.0f;
+    const float lead_x = leader.x + std::sin(heading) * ahead;
+    const float lead_y = leader.y + std::cos(heading) * ahead;
+    const float g = glide_share(i, p);
+    Body eye = yours;
+    eye.x = lead_x + (yours.x - lead_x) * g;
+    eye.y = lead_y + (yours.y - lead_y) * g;
+    eye.z = leader.z + (yours.z - leader.z) * g;
+    return eye;
 }
 
 float intro_distance_u(const ViewXf& xf, float x, float y, float z, int full_h) noexcept {
@@ -60,8 +125,8 @@ float fly_in_seconds(float distance_u, float speed_u_s) noexcept {
 }
 
 void intro_set_fly_in(Intro& i, const IntroParams& p, float seconds) noexcept {
-    // Not once the fly-in's flown.
-    if (i.live || (i.fly_in_set && i.t_s >= times_of(i, p).arrives)) {
+    // Not once the fly-in's flown, nor ever for co-op's fixed one.
+    if (i.live || i.co_op || (i.fly_in_set && i.t_s >= times_of(i, p).arrives)) {
         return;
     }
     i.fly_in_s = std::max(0.0f, seconds);
@@ -100,6 +165,7 @@ IntroPhase intro_phase(const Intro& i, const IntroParams& p) noexcept {
     const Times t = times_of(i, p);
     return i.t_s < t.appears   ? IntroPhase::Wait
            : i.t_s < t.arrives ? IntroPhase::FlyIn
+           : i.t_s < t.glided  ? IntroPhase::Glide
            : i.t_s < t.slid    ? IntroPhase::SlideIn
                                : IntroPhase::Swing;
 }
@@ -110,7 +176,7 @@ bool intro_live(const Intro& i) noexcept {
 
 bool intro_flying(const Intro& i, const IntroParams& p) noexcept {
     const IntroPhase phase = intro_phase(i, p);
-    return phase == IntroPhase::SlideIn || phase == IntroPhase::Swing;
+    return phase == IntroPhase::Glide || phase == IntroPhase::SlideIn || phase == IntroPhase::Swing;
 }
 
 float fly_in_remaining_s(const Intro& i, const IntroParams& p) noexcept {
@@ -132,11 +198,12 @@ float panel_slide(const Intro& i, const IntroParams& p) noexcept {
     switch (intro_phase(i, p)) {
     case IntroPhase::Wait:
     case IntroPhase::FlyIn:
+    case IntroPhase::Glide:
         return 1.0f;
     case IntroPhase::SlideIn: {
         const Times t = times_of(i, p);
         const float u =
-            std::clamp((i.t_s - t.arrives) / std::max(t.slid - t.arrives, 1.0e-6f), 0.0f, 1.0f);
+            std::clamp((i.t_s - t.glided) / std::max(t.slid - t.glided, 1.0e-6f), 0.0f, 1.0f);
         return (1.0f - u) * (1.0f - u); // quick at first, easing in to its place
     }
     default:
@@ -146,7 +213,7 @@ float panel_slide(const Intro& i, const IntroParams& p) noexcept {
 
 bool panel_shown(const Intro& i, const IntroParams& p) noexcept {
     const IntroPhase phase = intro_phase(i, p);
-    return phase != IntroPhase::Wait && phase != IntroPhase::FlyIn;
+    return phase != IntroPhase::Wait && phase != IntroPhase::FlyIn && phase != IntroPhase::Glide;
 }
 
 bool diagram_lit(const Intro& i, const IntroParams& p) noexcept {

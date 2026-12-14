@@ -371,12 +371,20 @@ TEST_CASE("The battle's setup, a tick's events and the flak cross whole") {
     g.teamkill_penalty = true;
     g.enemy_collisions = false;
     g.enemy_height_rule = HeightRule::Strict;
+    g.opening = true; // the co-op opening (#233)
     Fit fit{PlaneId::Bf109E3, Outfit{}};
     fit.outfit.step[2] = 3;
+    fit.outfit.set(FitPart::Tanks, 1); // armour by zone's parts cross too (#315)
     g.fits = {Fit{PlaneId::P12E, Outfit{}}, fit};
     GameStart g2;
     REQUIRE(decode(encode(g), g2));
     CHECK(g2 == g);
+    CHECK(g2.opening);
+    CHECK(g2.fits[1].outfit.at(FitPart::Tanks) == 1);
+    GameStart late = g; // a late joiner's: no opening
+    late.opening = false;
+    REQUIRE(decode(encode(late), g2));
+    CHECK_FALSE(g2.opening);
     cut_and_padded_fail<GameStart>(encode(g));
     GameStart none = g;
     none.fits.clear();

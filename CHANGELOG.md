@@ -37,9 +37,21 @@ them under its version (see CLAUDE.md, "Releasing").
   after a second your plane flies up from below the view to its place; from there it flies on, with
   no controls, while the dashboard slides up from the bottom, its damage diagram flickers alive and
   its needles come up slowly; then your controls go live and the world starts. Only your plane
-  moves until then, and a take-off from base starts at once. Multiplayer has no opening (it would
-  hold the world still for every player): a network game and `--seats` start live. Tuning format
-  48 (`intro.*`); `--intro S` for shots.
+  moves until then, and a take-off from base starts at once. Tuning format 48 (`intro.*`);
+  `--intro S` for shots.
+- **The co-op opening** (#233; owner, 2026-12-13; `design/multiplayer.md`, The co-op opening): a
+  co-op game's start opens with the formation flying in, under `CO-OP ESCALATION`.
+  - The camera waits where the leader (seat 0) will arrive. The formation really flies in,
+    hands-off, timed for the furthest view (`intro.co_op_fly_in_s`, 6 s).
+  - The camera then glides to your plane (`intro.co_op_glide_s`, 1 s), and your dashboard comes
+    up as in singleplayer. Everyone's controls go live together, about 11 s in.
+  - A network game never pauses, so the battle runs through it with every plane hands-off, and
+    the first wave waits the opening's length.
+  - A late joiner gets none. One out of the Hangar while it plays waits for its end
+    (`Match::opening`), and `GameStart` says which players open (protocol 6).
+  - The opening is a new `Glide` phase in `core/intro`, with `intro_co_op`, `opening_eye` and
+    `intro_holds_world`. Screenshots: `--seats N --seat S --intro T`, or `--host`/`--join` with
+    `--intro T`.
 - **End screen** (#348): the run's stats and the menu are one window now, the stats above the
   menu with a thin line between them, instead of two panels. A run that unlocks a paint look no
   longer pushes the last stats under the menu: if the stats are taller than the room above the menu,

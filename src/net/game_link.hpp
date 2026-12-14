@@ -81,8 +81,9 @@ class HostLink {
 
   private:
     void send_roster();
-    // The battle's setup as it stands, to a player coming into it.
-    void send_start(int seat, const World& w);
+    // The battle's setup as it stands, to a player coming into it: `opening` for one in it from
+    // its start (the co-op opening), never for a late joiner.
+    void send_start(int seat, const World& w, bool opening);
 
     Host host_;
     HostSync sync_{1};

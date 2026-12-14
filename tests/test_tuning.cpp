@@ -112,6 +112,9 @@ TEST_CASE("The file says its format; files from before real planes are format 1"
     CHECK(text.find("intro.slide_s = 1\n") != std::string::npos);
     CHECK(text.find("intro.swing_s = 2\n") != std::string::npos);
     CHECK(text.find("intro.dark_share = 0.5\n") != std::string::npos);
+    // The co-op opening (#233): the formation's fly-in and the camera's glide.
+    CHECK(text.find("intro.co_op_fly_in_s = 6\n") != std::string::npos);
+    CHECK(text.find("intro.co_op_glide_s = 1\n") != std::string::npos);
     // Crash sites C (#239): the death screen's wait.
     CHECK(text.find("look.death_wait_s = 1.5\n") != std::string::npos);
     // Crash sites B (#238): the wreck's fire, charring and smoke.
