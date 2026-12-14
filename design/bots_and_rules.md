@@ -78,7 +78,9 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
     Loose, strict → Tight; `host.teamkill_penalty` on → 1:1 (today's penalty, the downed plane's
     kill value, goes), off → None.
   - A change to a rule clears everyone's Ready and stops the countdown, so nobody starts under
-    rules they haven't seen. The lobby's settings panel shows a short summary of the rules (owner).
+    rules they haven't seen. The lobby's settings panel shows a short summary of the rules (owner):
+    only the rules changed from their defaults, red values in red; DEFAULT RULES when none is;
+    and past the panel's lines, + N MORE (owner).
 - **Singleplayer** (owner): below, Singleplayer's page.
 
 ### The page
@@ -90,6 +92,8 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
   some of its parent's choices is shown only then (Delay) or greyed (the others), as each row
   says. As everywhere, a greyed row is never lit.
 - **Reset to defaults** at the bottom, above **Back** (owner).
+- **It scrolls** (owner), keeping the lit row in view, as the slot list does: it's longer than the
+  screen.
 - **Red-Settings** (owner): each choice in the Red column of the table in Red-Settings and the
   looks (below) shows its value in red.
 
@@ -97,6 +101,8 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
 
 - **Enemy Nation(s):** a tick for each nation the enemy can be: United States, Germany, United
   Kingdom. Default: **Germany**.
+  - On the page (owner): a heading row, then an indented row for each nation with its box; Enter
+    or Left/Right ticks the lit one.
   - With more than one ticked, **each enemy fighter** picks one of them at random (owner), so a
     wave can hold Bf 109s and Spitfires together.
   - At least one stays ticked: the last tick can't be taken off.
@@ -418,8 +424,9 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
   (owner). Yes opens **the bot's panel**, set per bot (owner). The look of the prompt, the panel
   and the bot's rows (WINGS FOR OSPREY, BOT, below) is settled by the step-1 mock-ups.
   - **BEHAVIOUR:** Hunter / Wingman / Wingman, then hunter / Bomber hunter. Bomber hunter is greyed
-    until bombers are back in the waves (owner).
-  - **SKILL:** Rookie / Seasoned / Veteran / Ace (owner).
+    until bombers are back in the waves (owner). A new bot starts as a **Wingman** (owner), on the
+    host, whose plane PLANE copies.
+  - **SKILL:** Rookie / Seasoned / Veteran / Ace (owner). A new bot starts **Seasoned** (owner).
   - **PLANE:** whose plane it copies, picked from the players (owner), the host's by default
     (owner). A Wingman, or Wingman then hunter, copies **the player it flies with** (owner), so
     for them this row picks that player: WINGS FOR OSPREY.
