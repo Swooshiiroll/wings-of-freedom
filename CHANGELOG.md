@@ -40,6 +40,11 @@ them under its version (see CLAUDE.md, "Releasing").
   moves until then, and a take-off from base starts at once. Multiplayer has no opening (it would
   hold the world still for every player): a network game and `--seats` start live. Tuning format
   48 (`intro.*`); `--intro S` for shots.
+- **End screen** (#348): the run's stats and the menu are one window now, the stats above the
+  menu with a thin line between them, instead of two panels. A run that unlocks a paint look no
+  longer pushes the last stats under the menu: if the stats are taller than the room above the menu,
+  the blank lines between blocks go one at a time, and only if that isn't enough each unlock notice
+  goes on one line.
 - **Design: multiplayer** (#336): `design/multiplayer.md`, the spec for Co-op Escalation, Versus
   free-for-all and Squadrons, up to 8 players, with the host's PC running the battle. It covers
   multiplayer saves, the lobby, chat and the order of the phases, for the owner to confirm.

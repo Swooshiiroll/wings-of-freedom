@@ -6364,16 +6364,20 @@ int main(int argc, char** argv) {
                                 SDL_Color{236, 232, 200, 255});
             }
 
+            // The end screen is one window (#348): the run's stats go into the menu's, above its
+            // rows, fitted to the room above them (core/summary_layout.hpp).
             if (plane.outcome != Outcome::Flying && run_ended) {
                 if (training) {
                     const std::string how = plane.outcome == Outcome::LeftArea
                                                 ? std::string("LEFT THE BATTLE AREA")
                                                 : loss_report(plane);
-                    draw_text_centred(renderer, fit.w, end_menu_top(menu, fit.h) - 14.0f,
-                                      {"FLIGHT OVER: " + how}, SDL_Color{255, 236, 170, 255});
+                    menu.end_rows = training_rows(how);
                 } else {
-                    game::draw_summary(renderer, summary, fit.w, end_menu_top(menu, fit.h) - 4.0f);
+                    menu.end_rows = fit_summary(summary, summary_chars(fit.w),
+                                                end_menu_top(menu, fit.h) - 2.0f);
                 }
+            } else {
+                menu.end_rows.clear();
             }
 
             if (overlay) {

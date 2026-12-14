@@ -40,6 +40,7 @@ add_library(wof_core STATIC
   mp_screens.cpp
   menu_nav.cpp
   intro.cpp
+  summary_layout.cpp
   needle_wag.cpp
   net_msg.cpp
   net_play.cpp

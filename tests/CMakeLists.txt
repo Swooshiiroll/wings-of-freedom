@@ -10,6 +10,7 @@ add_executable(wof_tests
   test_menu.cpp
   test_intro.cpp
   test_menu_nav.cpp
+  test_summary_layout.cpp
   test_needle_wag.cpp
   test_ai.cpp
   test_armour.cpp

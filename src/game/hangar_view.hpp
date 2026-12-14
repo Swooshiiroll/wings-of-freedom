@@ -10,13 +10,15 @@
 #include "core/hangar.hpp"
 #include "core/progress.hpp"
 #include "core/score.hpp"
+#include "core/summary_layout.hpp"
 #include "core/units.hpp"
 #include "core/world.hpp"
 
 namespace wof::game {
 
-// Draws the hangar (core/hangar.hpp) and the run summary (design/aircraft_tree.md, Screens), in art
-// pixels, with the debug font.
+// Draws the hangar (core/hangar.hpp) and the fitting screen (design/aircraft_tree.md, Screens), in
+// art pixels, with the debug font. The run's summary is in the end menu's window
+// (game/menu_view.hpp).
 
 // Which way a click at `x` on the nation tab goes: -1 on its left half, else 1.
 [[nodiscard]] int hangar_tab_dir(int view_w, float x) noexcept;
@@ -47,24 +49,7 @@ void draw_fitting(SDL_Renderer* r, const Fitting& f, const NationProgress& n, co
 [[nodiscard]] bool fitting_hit(int view_w, int view_h, const Fitting& f, float x, float y,
                                bool& in_fits, int& index);
 
-struct Summary {
-    Outcome outcome = Outcome::Flying;
-    long seconds = 0;
-    int wave = 0;
-    RunTally tally; // kills and banked points over every sortie
-    Payout payout;  // the last sortie's, when it didn't get home
-    Nation nation = Nation::US;
-    bool kept = false; // progress is saved: the banked points are the nation's now
-    int points_now = 0;
-    int through = 0;         // enemy bombers that reached your base
-    int guns = 0;            // flak guns destroyed
-    bool stood_down = false; // ended at base
-    std::string reason;      // how the plane was lost, as the message strip says it
-    // The paint looks unlocked this run (#290), as the message strip said them.
-    std::vector<std::string> unlocks{};
-};
-
-// Centred across the view, ending just above `bottom`: the end menu is under it (#234).
-void draw_summary(SDL_Renderer* r, const Summary& s, int view_w, float bottom);
+// What the end screen's summary says about the run (core/summary_layout.hpp).
+using wof::Summary;
 
 } // namespace wof::game
