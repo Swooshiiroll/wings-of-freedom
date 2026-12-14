@@ -40,7 +40,7 @@ builds it.
 - **`wof-sound`'s:** the synth voices, the mixer and the sound board (`core/synth.*`,
   `game/audio.*`, `game/sound_board.*`). If a tune needs a voice that isn't there, or a change to
   one, stop and report it for `wof-sound`.
-- **The main session's:** the Options > Sound page and its music volume (menus and settings).
+- **The main session's:** the Options > Audio page and its music volume (menus and settings).
 
 ## Read first
 

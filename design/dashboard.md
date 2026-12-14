@@ -179,7 +179,8 @@ big dial in the middle of the panel, under your plane.
 
 ## Auto-targeting (an aid)
 
-(owner, 2026-11-29) **Options → Auto-targeting: Off / Slight / Hard**, Off by default. It needs
+(owner, 2026-11-29) **Options → Gameplay → Target Assistance: Off / Slight / Hard** (named
+Auto-targeting until #358), Off by default. It needs
 the targeting aid on: with it off the row reads "Off (needs aid)" and can't be changed,
 and your choice comes back with the gauge. Players only, in battles and training; points are the
 same. All numbers are (start) values, `tuning.txt` `autotarget.*`.

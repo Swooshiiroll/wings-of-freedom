@@ -30,7 +30,7 @@
 //     --wreck-plane ID  developer tool: --wrecks lays that plane's crash sites, any plane by
 //                     its --plane id, bombers too (b10b, he111b, b6a, do23g)
 //     --menu PAGE     developer tool: start with a menu page open (pause, options, display,
-//     controls), or
+//     gameplay, controls or controller: the Controls page's two tabs), or
 //                     with --shot, hangar: the hangar; end: a run just ended (#234); slots: the
 //                     save slots with a sample list (slots-pick has a slot lit; slots-name,
 //                     -older, -newer or -delete have that dialog open)
@@ -549,7 +549,7 @@ int parse_options(int argc, char** argv, Options& out) {
                 !out.show_mp) {
                 std::fprintf(stderr,
                              "--menu takes title, slots, single, modes, showcase, showcase-looks, "
-                             "pause, options, display, controls, controller, "
+                             "pause, options, display, gameplay, controls, controller, "
                              "hangar, fitting, fits, training-hangar, training, upgrades, base, "
                              "shop, end, mp-name, mp, mp-host, mp-join, mp-password, "
                              "mp-refused, mp-lobby, scoreboard, spectate, mp-base, mp-base-sos, "
@@ -4849,6 +4849,7 @@ int main(int argc, char** argv) {
                 if ((e.type == SDL_EVENT_KEY_DOWN && e.key.which != kGameKeys) ||
                     e.type == SDL_EVENT_MOUSE_MOTION || e.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
                     pad_last = false;
+                    menu.pad_last = opts.pad_model.has_value(); // before this press acts (#358)
                 }
                 if (e.type == SDL_EVENT_MOUSE_MOTION) {
                     SDL_ShowCursor();
@@ -5122,6 +5123,12 @@ int main(int argc, char** argv) {
             pad_row_shown = menu.pads.empty() ? 0 : pads.yours();
             menu.pad = static_cast<int>(pad_row_shown);
             menu.pad_model = opts.pad_model.value_or(pads.model());
+            // The pad touched now is the device used last before its presses act, so the Controls
+            // page opens on its tab from the press that chooses it (#358).
+            if (pad_touched(pad_now, pad_new)) {
+                pad_last = true;
+                menu.pad_last = true;
+            }
             // A binding on the Controller page takes the next button pressed.
             const bool binding = menu.page == MenuPage::Controller && menu.capturing;
             if (binding && !offered) {
@@ -5192,9 +5199,6 @@ int main(int argc, char** argv) {
                                   std::abs(pad_now.right_y) > kStickMenu;
             if (pad_used) {
                 SDL_HideCursor();
-            }
-            if (pad_touched(pad_now, pad_new)) {
-                pad_last = true;
             }
             game::ui::set_prompting(opts.pad_model ? std::optional(family_of(*opts.pad_model))
                                     : pad_last     ? std::optional(pads.family())

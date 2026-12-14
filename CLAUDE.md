@@ -214,7 +214,7 @@ talk to the owner.
   WAVs from `--sound-sheet`, which it sends with `SendUserFile`.
 - **Approval:** the owner's approval of every new or changed sound and tune goes to
   `wof-reviewer`, and nothing merges before it.
-- **Menus and settings:** the Options > Sound page, its settings, the menu hooks for menu sounds,
+- **Menus and settings:** the Options > Audio page, its settings, the menu hooks for menu sounds,
   and any new simulation event a sound needs (weapons) stay the main session's.
 - **A new plane** (from v0.3): after `wof-plane`'s second dispatch, dispatch `wof-sound` for
   its engine recipe (`assets/sound/engine-<id>.txt`), and the owner listens to it.

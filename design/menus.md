@@ -121,10 +121,13 @@ value, hint and `settings.txt` key.
   `Target assistance / aid`), the in-flight banners (`AIMING TOLERANCE:`, `TARGET ASSISTANCE:`),
   the Controller tab's button jobs (`ASSIST`) and these docs.
 - **Navigation Tips Off** hides the key-prompt lines along the bottom of the menu screens: the
-  title and its menus, the slot list, the hangar, the fitting screen, the Hangar (PAINT), the
-  multiplayer screens and every menu page (the pause menu, Options and its pages, Training Options
-  and the base). A row's own hint stays: what a setting does, a plane's price or state, a binding's
-  wait. It's saved as `navigation_tips = on|off` in `settings.txt`; a file without it reads On.
+  title and its menus, the hangar, the fitting screen, the Hangar (PAINT), the multiplayer screens
+  and every menu page (the pause menu, Options and its pages, Training Options and the base). A
+  highlighted row's hint that only names keys goes too (the hangar's `LEFT/RIGHT: CHOOSE YOUR
+  NATION`, a Back row's). A row's own hint stays: what a setting does, a plane's price or state, a
+  binding's wait. The slot list has no bottom line; its dialogs keep their `ENTER: OK   ESC:
+  CANCEL`, as the dialog's buttons. It's saved as `navigation_tips = on|off` in `settings.txt`; a
+  file without it reads On.
 
 ### Controls
 
@@ -133,8 +136,9 @@ value, hint and `settings.txt` key.
 - **The Keyboard tab** is the key-binding page as before; **the Controller tab** is the pad page
   (`controller.md`, "The Controller page"), unchanged.
 - **Switching tabs:** click a tab; Left/Right with the cursor on the tab row (Up from the first row,
-  or Down from the last, reaches it); Q/E on the keyboard; LB/RB on a pad. Q/E and the bumpers go to
-  the other tab's first row; a click, or Left/Right on the tabs, stays on the tabs.
+  or Down from the last, reaches it); Q/E on the keyboard; LB/RB on a pad. The other tab opens on
+  its first row, and asking for the tab already shown changes nothing. The cursor stays on the tab
+  row if it was there, and a click puts it there.
 - **It opens on the device used last,** the one the prompts follow: the pad's tab when a pad was
   touched last, the keyboard's otherwise.
 - **Back** (Esc or B) from either tab, or its Back row, returns to Options on Controls.

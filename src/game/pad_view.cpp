@@ -148,10 +148,12 @@ void draw_controller_page(SDL_Renderer* r, const ControllerPage& page, int view_
     const std::string b{pad_token(PadButton::B)};
     const std::string lb{pad_token(PadButton::LeftShoulder)};
     const std::string rb{pad_token(PadButton::RightShoulder)};
+    const std::string d_left{pad_token(PadButton::DpadLeft)};
+    const std::string d_right{pad_token(PadButton::DpadRight)};
     const std::string start{pad_token(PadButton::Start)};
     // The keys, unless Navigation Tips is off (#358); a binding's wait is always said.
     const std::string keys =
-        page.on_tabs ? "Left/Right: tabs   " + b + " back"
+        page.on_tabs ? d_left + d_right + " Keyboard or Controller   " + b + " back"
                      : a + " rebind   " + x + " clear   " + lb + rb + " tabs   " + b + " back";
     const std::string hint = page.capturing ? "PRESS A BUTTON   " + start + " cancel"
                              : ui::tips()   ? keys

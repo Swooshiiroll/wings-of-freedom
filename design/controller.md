@@ -113,8 +113,8 @@ the Controls page (keys) and the Controller page (pad).
 | LB / L1 | Maneuver (tight turn; the dive brakes where fitted), held | Space |
 | B / Circle | Tap: next target. Hold 1 s: closest target (new) | T (tap / hold) |
 | D-pad Up / Down | Zoom the play area in / out | + / - |
-| D-pad Left | Cycle aim forgiveness (new as a key) | **G** (was F3) |
-| D-pad Right | Tap: cycle auto-targeting strength. Hold 1 s: targeting aid on/off (new) | **H** (tap / hold) |
+| D-pad Left | Cycle Aiming Tolerance (aim forgiveness; new as a key) | **G** (was F3) |
+| D-pad Right | Tap: cycle Target Assistance (auto-targeting) strength. Hold 1 s: Targeting Aid on/off (new) | **H** (tap / hold) |
 | LT / L2 | Extinguisher, hold 1 s | F, hold 1 s |
 | Y / Triangle | SOS, hold 1 s | P, hold 1 s |
 | L3 (left stick click) | Next wave (singleplayer; in multiplayer, the quick-message wheel) | N |
@@ -226,7 +226,7 @@ end menus.
 | B / Circle | Back (Esc), wherever Esc goes back |
 | X / Square | Clear a binding (Delete), on the Controls and Controller pages |
 | LT / RT (L2 / R2) | Plane screen: previous / next nation |
-| LB / RB (L1 / R1) | Plane screen: previous / next era page (when the pages show) |
+| LB / RB (L1 / R1) | Plane screen: previous / next era page (when the pages show). Controls: the Keyboard / Controller tab (#358) |
 | Start / Options | In flight, opens the pause menu, and closes it again (Resume) |
 | Right stick | Scrolls long text (the launcher's notes) |
 | Y / Triangle, Select / Share | Unused in menus |

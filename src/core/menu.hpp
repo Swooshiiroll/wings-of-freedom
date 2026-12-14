@@ -203,7 +203,8 @@ struct Menu {
 // The Controls page's tab now shown, or none on another page.
 [[nodiscard]] std::optional<ControlsTab> controls_tab(const Menu& m) noexcept;
 // Switches the Controls page to a tab (Q/E, the pad's bumpers, a click on it, or Left/Right on the
-// tab row), on its first row. `onto_tabs`: the cursor goes to the tab row (a click on a tab).
+// tab row): the other tab opens on its first row, and the tab already shown stays as it is. The
+// cursor stays on the tab row if it was there; `onto_tabs` puts it there (a click on a tab).
 void menu_tab(Menu& m, ControlsTab tab, bool onto_tabs = false) noexcept;
 
 // What a pause row does, and the row of an item.

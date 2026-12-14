@@ -131,8 +131,8 @@ flies the plane too (`controller.md`, its layout there).
 | Switch heavy weapon | C |
 | Fire extinguisher (`damage.md`) | F, held 1 s |
 | SOS (`base.md`) | P, held 1 s |
-| Cycle your gun aim (below) | G |
-| Cycle auto-targeting; held 1 s, the targeting aid on or off | H |
+| Cycle Aiming Tolerance, your gun aim (below) | G |
+| Cycle Target Assistance; held 1 s, the Targeting Aid on or off | H |
 | Zoom the play area in / out | + / - |
 | Next wave (once it's offered; see Waves) | N |
 | Next target; held 1 s, the closest (the targeting gauge, `dashboard.md`) | T |
@@ -482,7 +482,8 @@ fuselage 30%.
   - A pair collides once while the two overlap (the broken one flies on, falling), and afresh only
     once they've been apart (#239).
   - Practice drones don't collide.
-- **Mid-air collisions option** (owner, 2026-11-27; options menu, On by default): switched Off,
+- **Collisions option** (owner, 2026-11-27, named Mid-air collisions until #358; Options >
+  Gameplay, On by default): switched Off,
   nothing collides with your plane. Enemy planes can still collide with each other, and the ground
   is unchanged.
 - **Friendly fire** is always on. In v0.1 that only matters for bombers' gunners and the flak,
@@ -729,9 +730,10 @@ from the same sides and in the same count, taking one of the 6 places.
     you're shot down, while you fall) there's nothing to pause, so neither Esc nor losing focus
     opens it. Once the run has ended, the end screen's own menu takes over, and Esc does nothing
     there either.
-  - **Options:** controls, auto-leveling, your gun aim, enemy gun aim, mid-air collisions,
-    targeting gauge, auto-targeting, cockpit damage (`dashboard.md`), and **Display** (zoom, fullscreen, units,
-    frame rate, VSync; `menus.md`).
+  - **Options** (grouped in #358, `menus.md`): **Display** (zoom, fullscreen, units, frame rate,
+    VSync, needle wag), **Audio** (from #210), **Controls** (Keyboard and Controller tabs) and
+    **Gameplay** (Auto-Leveling, Aiming Tolerance, Enemy Aim, Collisions, Targeting Aid, Target
+    Assistance, Cockpit Damage (`dashboard.md`), Navigation Tips).
   - **Controls:** two keys per action. Binding a key already in use moves it here; Delete clears
     one; reset to defaults. Esc and F1-F12 are reserved.
   - Menus take arrows (or W/S), Enter and Esc, and the mouse. The title and plane screens (`menus.md`) work

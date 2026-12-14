@@ -271,10 +271,10 @@ using StatLines = std::vector<StatLine>;
         }
         return "";
     }
-    case HangarKind::Nation:
-        return "LEFT/RIGHT: CHOOSE YOUR NATION";
+    case HangarKind::Nation: // only keys: none with Navigation Tips off (#358)
+        return ui::tips() ? "LEFT/RIGHT: CHOOSE YOUR NATION" : "";
     case HangarKind::Page:
-        return "LEFT/RIGHT: CHOOSE THE YEARS";
+        return ui::tips() ? "LEFT/RIGHT: CHOOSE THE YEARS" : "";
     case HangarKind::Secret:
         return "FREE. NO POINTS ARE EARNED IN IT";
     case HangarKind::Fly:
@@ -299,10 +299,10 @@ using StatLines = std::vector<StatLine>;
 [[nodiscard]] std::string training_hangar_hint(const Hangar& h, const NationProgress& n) {
     const FighterLine tree = h.line;
     switch (hangar_row(h.row).kind) {
-    case HangarKind::Nation:
-        return "LEFT/RIGHT: CHOOSE THE NATION";
+    case HangarKind::Nation: // only keys: none with Navigation Tips off (#358)
+        return ui::tips() ? "LEFT/RIGHT: CHOOSE THE NATION" : "";
     case HangarKind::Page:
-        return "LEFT/RIGHT: CHOOSE THE YEARS";
+        return ui::tips() ? "LEFT/RIGHT: CHOOSE THE YEARS" : "";
     case HangarKind::Plane:
         if (!n.planes[static_cast<std::size_t>(h.step)].owned) {
             return "NOT OWNED IN THIS SAVE: BUY IT IN THE CAMPAIGN";
