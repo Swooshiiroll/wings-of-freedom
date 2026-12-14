@@ -8,8 +8,8 @@ lobby, which singleplayer Escalation gets too.
 
 Marks, as in the other design docs: **(owner)** is the owner's decision; **(proposed)** is a
 suggestion for the owner to confirm. Every proposed point has now been confirmed or changed by the
-owner. The only thing left to decide is in Open questions, and nothing there is built until it's
-answered. Numbers not set by a rule are **(start)** values in `tuning.txt`.
+owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not set by a rule are
+**(start)** values in `tuning.txt`.
 
 ## Purpose
 
@@ -250,7 +250,7 @@ answered. Numbers not set by a rule are **(start)** values in `tuning.txt`.
     SOS.*
   - **Democratic** is today's confirming (`multiplayer.md`, SOS): every other player flying must
     hold SOS to confirm. Bots flying vote too (owner; below, Bots). A bot's no ends the call at
-    once, and the strip says so (owner): OSPREY CALLS SOS - SKUA SAYS NO.
+    once, and the strip says so (owner): OSPREY CALLS SOS - ROBIN SAYS NO.
   - **Vote Timer** (a sub-row; greyed under Open): 10 s / 15 s / 20 s / 30 s. Default **15 s**.
     How long the others have to confirm before the call lapses.
 - **SOS Window:** 15 s / 30 s / 45 s / 1 min. Default: **30 s**. Greyed under Runway Usage Open,
@@ -522,8 +522,19 @@ The owner's rule (2026-12-14):
 
 ### Names and the scoreboard
 
-- **Callsigns from a built-in list** (owner), never one a player in the game has. The owner is
-  giving the list (Open questions 1). The examples in this doc (SKUA) are placeholders.
+- **Callsigns from a built-in list** (owner), never one a player in the game has. The list is the
+  owner's (2026-12-14), 46 birds, shown in capitals:
+
+  ORIOLE, SPARROW, SWALLOW, ROBIN, WREN, CRANE, JACKDAW, PENGUIN, PUFFIN, TOUCAN, PARROT, MACAW,
+  CROW, VULTURE, FINCH, CUCKOO, MALLARD, BLUEJAY, HERON, KIWI, GOOSE, SWAN, FALCON, CARDINAL,
+  HAWK, EAGLE, PELICAN, ALBATROSS, WIGEON, GROUSE, ROADRUNNER, SWIFT, RAIL, SANDPIPER, WHIMBREL,
+  GODWIT, TURNSTONE, JAEGER, GULL, PETREL, KINGFISHER, MERLIN, KESTREL, VIREO, SHRIKE, RAVEN.
+
+  - **Each bot draws one at random** when it's filled, never one already used in that game, so
+    the names vary from game to game (owner).
+  - **A player joining with a bot's callsign** (ROBIN while the bot ROBIN flies): the bot takes
+    another free name from the list, and the player keeps theirs (owner). Names are compared
+    without regard to case.
 - In the pilot list, the scoreboard and the PLAYERS page, a bot's ping column says **BOT** (owner).
   It has its seat's colour, name tag and edge arrow, as a player does.
 - The scoreboard shows its kills and deaths; its points columns are blank (owner).
@@ -602,9 +613,5 @@ The owner's rule (2026-12-14):
 
 ## Open questions
 
-The ten earlier open questions and every proposed point were answered by the owner on
-2026-12-14; each answer is written into its section above. One is left:
-
-1. **The bots' callsigns:** the owner will give their own list, in place of the bird names
-   proposed (FALCON, MERLIN, HOBBY, SHRIKE, SWIFT, TERN, PETREL, SKUA, GANNET, PIPIT, SISKIN,
-   LINNET, DUNLIN, ROOK, JAY, SNIPE).
+None. The ten earlier open questions, every proposed point and the bots' callsigns were answered
+by the owner on 2026-12-14; each answer is written into its section above.
