@@ -54,16 +54,12 @@ void draw_rules_page(SDL_Renderer* r, const RulesContext& ctx, const GameRules& 
     // The list's height: with Navigation Tips off, the key line's room too (owner, 2026-12-14).
     const float area = fw(rules_area(tips()));
     SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
-    if (ctx.multiplayer) { // the lobby's: a full screen, as the other multiplayer screens
-        colour(r, kBackground);
-        SDL_RenderClear(r);
-    } else { // the slot's: over the campaign plane screen, as Training's Rules is
-        fill(r, {0.0f, 0.0f, w, h}, kShade);
-        // To the bottom, over the plane screen's own key line; this page's is in it.
-        const SDL_FRect panel{x - kPanelMargin, 4.0f, kListW + 2.0f * kPanelMargin, h - 8.0f};
-        fill(r, panel, kPanelFill);
-        frame(r, panel, kDim);
-    }
+    // One style for both (owner, 2026-12-14): a framed panel over the screen it opens from, the
+    // lobby or the campaign plane screen, shaded; to the bottom, over that screen's key line.
+    fill(r, {0.0f, 0.0f, w, h}, kShade);
+    const SDL_FRect panel{x - kPanelMargin, 4.0f, kListW + 2.0f * kPanelMargin, h - 8.0f};
+    fill(r, panel, kPanelFill);
+    frame(r, panel, kDim);
     centred(r, 0.0f, w, 14.0f, "GAME RULES", kTitle, 2.0f);
     // A line under the title for a player reading the host's, and for the slot's; none on the
     // host's own (owner, 2026-12-14).
@@ -72,9 +68,6 @@ void draw_rules_page(SDL_Renderer* r, const RulesContext& ctx, const GameRules& 
                                                : "";
     if (!under.empty()) {
         centred(r, 0.0f, w, 33.0f, under, kDim);
-    }
-    if (ctx.multiplayer) { // the list's panel, clear of the line under the title
-        fill(r, {x - 4.0f, kListY - 2.0f, kListW + 8.0f, area + 4.0f}, kPanel);
     }
 
     const std::vector<RuleLine> lines = rules_lines(ctx, rules);
@@ -147,11 +140,9 @@ void draw_rules_page(SDL_Renderer* r, const RulesContext& ctx, const GameRules& 
     // What the lit rule's choice does.
     if (lit_line != nullptr) {
         float y = kListY + area + 8.0f;
-        // Across the screen in the lobby's; within the panel in the slot's.
-        const std::size_t chars =
-            ctx.multiplayer
-                ? 54
-                : static_cast<std::size_t>((kListW + 2.0f * kPanelMargin - 16.0f) / kGlyph);
+        // Within the panel.
+        const auto chars =
+            static_cast<std::size_t>((kListW + 2.0f * kPanelMargin - 16.0f) / kGlyph);
         const std::vector<std::string> said = wrap(rule_hint(ctx, lit_line->id, rules), chars);
         for (std::size_t i = 0; i < said.size() && i < kHintLines; ++i) {
             centred(r, 0.0f, w, y, said[i], kDim);

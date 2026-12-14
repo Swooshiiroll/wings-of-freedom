@@ -898,6 +898,7 @@ void draw_mp_screen(SDL_Renderer* r, MpScreen screen, const MpSample& m, int vie
     case MpScreen::RulesMid:
     case MpScreen::RulesEnd:
     case MpScreen::RulesGuest: {
+        lobby_361(r, m, view_w, view_h); // it opens over the lobby, as the slot's over its hangar
         RulesContext ctx;
         ctx.read_only = m.rules_read_only;
         draw_rules_page(r, ctx, m.rules, m.rules_page,

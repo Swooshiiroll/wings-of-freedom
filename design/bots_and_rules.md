@@ -96,6 +96,9 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
   screen.
 - **Spacing** (owner, from the step-1 mock-ups): a blank line between the sections, a gap between
   the options, and a much smaller one between an option and its sub-rows, so they read as one.
+- **One style for both pages** (owner, from the step-1 mock-ups): a large framed panel over the
+  screen it opens from (the lobby, or the campaign plane screen), shaded behind. With Navigation
+  Tips off the list also takes the key line's room.
 - **Red-Settings** (owner): each choice in the Red column of the table in Red-Settings and the
   looks (below) shows its value in red.
 
