@@ -160,7 +160,7 @@ struct RulesPage {
 // The lines' spacing in view pixels (owner, 2026-12-14): a gap between options, and a sub-row (a
 // tick, Penalty, Delay...) close under the row it belongs to. Each line is its gap above, then
 // its 8-high text.
-inline constexpr int kRuleRowGap = 10;
+inline constexpr int kRuleRowGap = 6;
 inline constexpr int kRuleSubGap = 3;
 inline constexpr int kRuleLineH = kRuleRowGap + 8;
 inline constexpr int kRuleSubLineH = kRuleSubGap + 8;
