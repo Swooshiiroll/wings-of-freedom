@@ -2808,10 +2808,9 @@ int main(int argc, char** argv) {
                     world.targets = practice_targets(tuning.rules.targets);
                 }
                 if (intro.co_op && !intro_live(intro)) {
-                    // The battle's clock runs through the co-op opening, so the first wave waits
-                    // its length too: wave 1 still comes its delay after the controls go live.
-                    world.waves.timer_s += intro_length_s(intro, tuning.intro);
-                    world.match.opening = true;
+                    // The co-op opening's rules (core/seats.hpp): the first wave waits its
+                    // length, and so does a late joiner out of the Hangar.
+                    start_opening(world, intro_length_s(intro, tuning.intro));
                 }
             }
             previous = world.bodies;
@@ -5727,12 +5726,7 @@ int main(int argc, char** argv) {
                             static_cast<void>(intro_tick(intro, tuning.intro, kTickSeconds));
                         }
                         if (mp_host) {
-                            std::vector<InputCommand> all = host_link.commands(InputCommand{});
-                            world.match.opening = intro.co_op && !intro_live(intro);
-                            if (world.match.opening) { // everyone hands-off
-                                std::fill(all.begin(), all.end(), InputCommand{});
-                            }
-                            wof::step(world, all, tuning.rules);
+                            wof::step(world, host_link.commands(InputCommand{}), tuning.rules);
                             host_link.stepped(world, static_cast<float>(tuning.net.snapshot_hz));
                             host_ticked();
                         } else {
@@ -5775,7 +5769,8 @@ int main(int argc, char** argv) {
                               : held_still ? 0
                                            : step.advance(static_cast<std::int64_t>(now - last));
             const float frame_s = std::min(0.25f, static_cast<float>(now - last) / 1e9f);
-            if (net_notice_s > 0.0f) {
+            // (Held while the opening has the dashboard, and its strip, still down.)
+            if (net_notice_s > 0.0f && panel_shown(intro, tuning.intro)) {
                 net_notice_s -= frame_s;
             }
             last = now;
@@ -5845,10 +5840,9 @@ int main(int argc, char** argv) {
                     continue;
                 }
                 // The co-op opening (design/multiplayer.md): the battle runs (a network game never
-                // pauses), but nobody's controls do anything yet: every plane flies hands-off, and
-                // a late joiner out of the Hangar waits (Match::opening).
+                // pauses), but your controls do nothing yet: your plane flies hands-off, as every
+                // player's own game flies theirs (its rules are core's, start_opening).
                 const bool hands_off = !intro_live(intro);
-                world.match.opening = intro.co_op && hands_off;
                 if (hands_off) {
                     holds = Holds{};
                     tapped = {};
@@ -5911,10 +5905,7 @@ int main(int argc, char** argv) {
                         world.bodies[you] = join_link.drawn_own();
                     }
                 } else if (mp_host && host_link.in_game()) {
-                    std::vector<InputCommand> all = host_link.commands(commands[0]);
-                    if (hands_off) { // everyone's, in the co-op opening
-                        std::fill(all.begin(), all.end(), InputCommand{});
-                    }
+                    const std::vector<InputCommand> all = host_link.commands(commands[0]);
                     wof::step(world, all, tuning.rules);
                     host_link.stepped(world, static_cast<float>(tuning.net.snapshot_hz));
                     host_ticked(); // landings banked, looks earned, Hangar picks fitted

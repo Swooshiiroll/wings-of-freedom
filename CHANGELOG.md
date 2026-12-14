@@ -45,10 +45,11 @@ them under its version (see CLAUDE.md, "Releasing").
     hands-off, timed for the furthest view (`intro.co_op_fly_in_s`, 6 s).
   - The camera then glides to your plane (`intro.co_op_glide_s`, 1 s), and your dashboard comes
     up as in singleplayer. Everyone's controls go live together, about 11 s in.
-  - A network game never pauses, so the battle runs through it with every plane hands-off, and
-    the first wave waits the opening's length.
-  - A late joiner gets none. One out of the Hangar while it plays waits for its end
-    (`Match::opening`), and `GameStart` says which players open (protocol 6).
+  - A network game never pauses, so the battle runs through it, each player's game flying them
+    hands-off, and the first wave waits the opening's length.
+  - A late joiner gets none. One out of the Hangar while it plays waits for its end. Both rules
+    are core's, set once at the battle's start (`start_opening`, `Match::opening_until`), and
+    `GameStart` says which players open (protocol 6).
   - The opening is a new `Glide` phase in `core/intro`, with `intro_co_op`, `opening_eye` and
     `intro_holds_world`. Screenshots: `--seats N --seat S --intro T`, or `--host`/`--join` with
     `--intro T`.

@@ -259,6 +259,16 @@ void join_seat(World& w, int s, bool hangar) {
     w.seats[at(s)].hangar = hangar;
 }
 
+void start_opening(World& w, float opening_s) noexcept {
+    const float s = std::max(0.0f, opening_s);
+    w.waves.timer_s += s;
+    w.match.opening_until = w.tick + static_cast<std::int64_t>(std::lround(s / kTickSeconds));
+}
+
+bool opening_now(const World& w) noexcept {
+    return w.tick < w.match.opening_until;
+}
+
 void leave_hangar(World& w, int s) noexcept {
     if (seat_of(w, s) >= 0) {
         w.seats[at(s)].hangar = false;
@@ -394,7 +404,7 @@ void seats_tick(World& w, const Rules& rules) {
     score_seats(w, rules);
     // Not while the co-op opening plays: a late joiner takes off once it's over.
     const bool join_now =
-        !w.match.opening && (!w.waves.enabled || w.waves.current == 0 || w.waves.cleared);
+        !opening_now(w) && (!w.waves.enabled || w.waves.current == 0 || w.waves.cleared);
     for (int s = 0; s < static_cast<int>(w.seats.size()); ++s) {
         Seat& seat = w.seats[at(s)];
         const Body& b = w.bodies[at(s)];

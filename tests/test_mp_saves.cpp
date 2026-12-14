@@ -1,3 +1,4 @@
+#include <cmath>
 #include <string>
 #include <vector>
 
@@ -289,16 +290,47 @@ TEST_CASE("A late joiner out of the Hangar waits for the co-op opening to end, t
     World w;
     start_seats(w, rules, 2, 0b1u);
     w.waves = start_waves(rules, Nation::Germany, 1); // before wave 1: a joiner would go at once
-    w.match.opening = true;                           // but the opening is playing
+    start_opening(w, 1.0f);                           // but a second of opening is playing
+    CHECK(opening_now(w));
     join_seat(w, 1, true);
     leave_hangar(w, 1);
     for (int i = 0; i < 30; ++i) {
         step(w, std::vector<InputCommand>(2), rules);
     }
     CHECK(w.seats[1].state == SeatState::Joining); // out of the Hangar, waiting
-    w.match.opening = false;                       // the controls are live
+    while (opening_now(w)) {
+        step(w, std::vector<InputCommand>(2), rules);
+    }
+    CHECK(w.tick == kTicksPerSecond); // it ends on time
     step(w, std::vector<InputCommand>(2), rules);
     CHECK(w.seats[1].state == SeatState::Flying);
+}
+
+TEST_CASE("The co-op opening holds the first wave back by its length, and only the first") {
+    Tuning t;
+    Rules& rules = t.rules;
+    rules.add_fit(Fit{PlaneId::P12E, Outfit{}});
+    World w;
+    start_seats(w, rules, 1, 0b1u);
+    w.waves = start_waves(rules, Nation::Germany, 1);
+    start_opening(w, 11.0f);
+    CHECK(w.waves.timer_s == doctest::Approx(rules.wave.first_s + 11.0f));
+    // Wave 1 sets out the first wave's delay after the opening, not before.
+    const auto ticks_of = [](float s) {
+        return static_cast<int>(std::lround(s * kTicksPerSecond));
+    };
+    for (int i = 0; i < ticks_of(11.0f + rules.wave.first_s) - 2; ++i) {
+        step(w, std::vector<InputCommand>(1), rules);
+    }
+    CHECK(w.waves.current == 0);
+    for (int i = 0; i < 4; ++i) {
+        step(w, std::vector<InputCommand>(1), rules);
+    }
+    CHECK(w.waves.current == 1);
+    // No opening: nothing waits.
+    World plain;
+    start_seats(plain, rules, 1, 0b1u);
+    CHECK_FALSE(opening_now(plain));
 }
 
 TEST_CASE("The Hangar on a multiplayer save: PAINT then DONE, no Quit, reset or secret plane") {
