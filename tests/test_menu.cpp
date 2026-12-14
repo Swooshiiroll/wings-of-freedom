@@ -612,3 +612,41 @@ TEST_CASE("Auto-leveling offers Joystick Relative only with a pad, and changes t
     CHECK(auto_level_in_use(s, true) == AutoLevel::Off);
     CHECK(auto_level_in_use(s, false) == AutoLevel::On);
 }
+
+TEST_CASE("A network game's pause page has no Restart; the host's has Players (#338 PR 7)") {
+    Settings s;
+    Menu player;
+    player.network = 1;
+    open_menu(player);
+    CHECK(menu_rows(player) == 4);
+    CHECK(pause_item(false, 0, 1) == PauseItem::Resume);
+    CHECK(pause_item(false, 1, 1) == PauseItem::Options);
+    CHECK(pause_item(false, 2, 1) == PauseItem::MainMenu);
+    CHECK(pause_item(false, 3, 1) == PauseItem::Quit);
+    for (int row = 0; row < menu_rows(player); ++row) {
+        CHECK(pause_item(false, row, 1) != PauseItem::Restart);
+        CHECK(pause_item(false, row, 1) != PauseItem::Players);
+    }
+    Menu host;
+    host.network = 2;
+    open_menu(host);
+    CHECK(menu_rows(host) == 5);
+    press(host, s, MenuInput::Down);
+    CHECK(pause_item(false, host.row, 2) == PauseItem::Players);
+    // Players keeps the menu open under its page.
+    CHECK(menu_input(host, MenuInput::Select, s) == MenuAction::Players);
+    CHECK(host.page == MenuPage::Pause);
+    // Options' Back comes back to Options' row on the host's page.
+    host.row = pause_row(false, PauseItem::Options, 2);
+    CHECK(host.row == 2);
+    (void)menu_input(host, MenuInput::Select, s);
+    REQUIRE(host.page == MenuPage::Options);
+    (void)menu_input(host, MenuInput::Back, s);
+    CHECK(host.page == MenuPage::Pause);
+    CHECK(host.row == 2);
+    // Singleplayer's is as it was.
+    Menu solo;
+    open_menu(solo);
+    CHECK(menu_rows(solo) == kPauseRows);
+    CHECK(pause_item(false, 1) == PauseItem::Restart);
+}

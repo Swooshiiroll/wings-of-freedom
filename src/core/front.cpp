@@ -17,8 +17,7 @@ int front_rows(FrontPage page) noexcept {
 }
 
 bool front_enabled(FrontPage page, int row) noexcept {
-    return row >= 0 && row < front_rows(page) &&
-           !(page == FrontPage::Title && row == kTitleMultiplayer);
+    return row >= 0 && row < front_rows(page);
 }
 
 void front_move(Front& f, int by) noexcept {
@@ -73,6 +72,8 @@ FrontAction front_select(Front& f) noexcept {
     case kTitleSingle:
         f = {FrontPage::Slots, 0};
         return FrontAction::Slots;
+    case kTitleMultiplayer:
+        return FrontAction::Multiplayer;
     case kTitleOptions:
         return FrontAction::Options;
     case kTitleQuit:

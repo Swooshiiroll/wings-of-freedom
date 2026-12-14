@@ -50,8 +50,8 @@ void draw_front(SDL_Renderer* r, const Front& f, int view_w, int view_h, const c
         }
     }
 
-    constexpr std::array<const char*, kTitleRows> kTitleLabels = {
-        "Singleplayer", "Multiplayer (Under Construction)", "Options", "Quit"};
+    constexpr std::array<const char*, kTitleRows> kTitleLabels = {"Singleplayer", "Multiplayer",
+                                                                  "Options", "Quit"};
     constexpr std::array<const char*, kSingleRows> kSingleLabels = {"Campaign", "Training",
                                                                     "Hangar", "Options", "Quit"};
     constexpr std::array<const char*, kModeRows> kModeLabels = {"Escalation", "Back"};

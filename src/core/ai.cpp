@@ -651,6 +651,81 @@ constexpr float kBaseY = 0.0f;
     return pick;
 }
 
+// A multiplayer enemy fighter's choice (design/multiplayer.md): the nearest of your escort while
+// it's flying; otherwise the biggest threat, the player flying with the most kills this sortie,
+// a tie picked at random but kept while its pick is still among the most. With nobody to hunt,
+// as singleplayer.
+[[nodiscard]] int pick_prey(const World& w, const Body& self, int current, Rng& rng) {
+    int pick = -1;
+    float best = 1e12f;
+    for (const Pilot& p : w.pilots) {
+        const Body& o = w.bodies[static_cast<std::size_t>(p.body)];
+        if (!p.friendly || !fighting_fit(o)) {
+            continue;
+        }
+        const float d = std::hypot(o.x - self.x, o.y - self.y);
+        if (d < best) {
+            best = d;
+            pick = p.body;
+        }
+    }
+    if (pick >= 0) {
+        return pick;
+    }
+    int most = -1;
+    std::array<int, kMaxSeats> tied{};
+    std::size_t ties = 0;
+    for (int s = 0; s < static_cast<int>(w.seats.size()); ++s) {
+        const Seat& seat = w.seats[static_cast<std::size_t>(s)];
+        if (seat.state != SeatState::Flying ||
+            !fighting_fit(w.bodies[static_cast<std::size_t>(s)])) {
+            continue;
+        }
+        const int kills = seat.score.fighters + seat.score.bombers;
+        if (kills > most) {
+            most = kills;
+            ties = 0;
+        }
+        if (kills == most) {
+            tied[ties++] = s;
+        }
+    }
+    if (ties == 0) {
+        return nearest_foe(w, self);
+    }
+    for (std::size_t i = 0; i < ties; ++i) {
+        if (tied[i] == current) {
+            return current;
+        }
+    }
+    return ties == 1 ? tied[0] : tied[rng.next_below(static_cast<std::uint32_t>(ties))];
+}
+
+// The player an escort covers: its ward while flying; in multiplayer, else the nearest player
+// flying (or its ward still, with nobody flying).
+[[nodiscard]] int ward_of(const World& w, const Pilot& p, const Body& self) noexcept {
+    if (!seated(w)) {
+        return p.ward;
+    }
+    if (fighting_fit(w.bodies[static_cast<std::size_t>(p.ward)])) {
+        return p.ward;
+    }
+    int pick = p.ward;
+    float best = 1e12f;
+    for (int s = 0; s < static_cast<int>(w.seats.size()); ++s) {
+        const Body& o = w.bodies[static_cast<std::size_t>(s)];
+        if (w.seats[static_cast<std::size_t>(s)].state != SeatState::Flying || !fighting_fit(o)) {
+            continue;
+        }
+        const float d = std::hypot(o.x - self.x, o.y - self.y);
+        if (d < best) {
+            best = d;
+            pick = s;
+        }
+    }
+    return pick;
+}
+
 // An escort's choice: the enemy plane nearest the player it covers, within `range`; -1 for none.
 [[nodiscard]] int threat_to(const World& w, const Body& player, float range) noexcept {
     int pick = -1;
@@ -686,8 +761,11 @@ Team team_of(const World& w, int body) noexcept {
 bool spared(const World& w, int shooter, int body) noexcept {
     const Team from = team_of(w, shooter);
     const Team to = team_of(w, body);
+    // Multiplayer with friendly fire off: players' fire passes through each other.
+    const bool teammates = seated(w) && !w.match.friendly_fire && from == Team::Player &&
+                           to == Team::Player && shooter != body;
     return (from == Team::Escort && to != Team::Enemy) ||
-           (from == Team::Player && to == Team::Escort);
+           (from == Team::Player && to == Team::Escort) || teammates;
 }
 
 bool opposed(const World& w, int a, int b) noexcept {
@@ -702,7 +780,17 @@ bool can_collide(const World& w, const Rules& rules, int a, int b) noexcept {
     }
     const Team side_a = team_of(w, a);
     const Team side_b = team_of(w, b);
-    if (!rules.player_collisions && (side_a == Team::Player || side_b == Team::Player)) {
+    if (seated(w)) {
+        // Multiplayer: friendly fire covers teammates' collisions, the lobby's Mid-air collisions
+        // players' with enemies (design/multiplayer.md).
+        if (side_a == Team::Player && side_b == Team::Player) {
+            return w.match.friendly_fire;
+        }
+        if ((side_a == Team::Player || side_b == Team::Player) && !w.match.enemy_collisions &&
+            (side_a == Team::Enemy || side_b == Team::Enemy)) {
+            return false;
+        }
+    } else if (!rules.player_collisions && (side_a == Team::Player || side_b == Team::Player)) {
         return false;
     }
     return side_a == Team::Enemy || side_b == Team::Enemy ||
@@ -783,11 +871,13 @@ InputCommand ai_command(Pilot& p, const World& world, const Rules& rules, Rng& r
     // Who it's after: an enemy fighter picks again when it next looks; your escort goes for
     // whatever threatens you.
     int threat = -1;
+    const int ward = p.duty == Duty::Cover ? ward_of(world, p, self) : 0;
     if (p.duty == Duty::Cover) {
-        threat = threat_to(world, world.bodies.front(), rules.base.cover_range_u);
-        p.target = threat >= 0 ? threat : 0;
+        threat = threat_to(world, world.bodies[static_cast<std::size_t>(ward)],
+                           rules.base.cover_range_u);
+        p.target = threat >= 0 ? threat : ward;
     } else if (p.duty != Duty::Bomb && p.duty != Duty::Attack && p.look_s <= kTickSeconds) {
-        p.target = nearest_foe(world, self);
+        p.target = seated(world) ? pick_prey(world, self, p.target, rng) : nearest_foe(world, self);
     }
     const Body& target = world.bodies[static_cast<std::size_t>(p.target)];
     const PlaneRules& plane = plane_of(rules, self);
@@ -819,7 +909,7 @@ InputCommand ai_command(Pilot& p, const World& world, const Rules& rules, Rng& r
             return c;
         }
         if (threat < 0) {
-            const Body& me = world.bodies.front();
+            const Body& me = world.bodies[static_cast<std::size_t>(ward)];
             const float h = me.heading_deg * kToRad;
             // Never past the edges: you fly home over the south one, your escort doesn't.
             const float inside = a.edge_margin_u;

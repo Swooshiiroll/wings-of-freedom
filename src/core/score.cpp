@@ -49,6 +49,14 @@ void score_gun(RunScore& s, bool heavy, const ScoreParams& p) noexcept {
     ++s.guns;
 }
 
+void score_points(RunScore& s, int base, const ScoreParams& p) noexcept {
+    chain_add(s, base, p);
+}
+
+void count_kill(RunScore& s, const PlaneType& t) noexcept {
+    ++(t.role == Role::Bomber || t.attacker ? s.bombers : s.fighters);
+}
+
 void score_tick(RunScore& s, const World& w, const ScoreParams& p, float dt) noexcept {
     if (s.chain_s > 0.0f) {
         s.chain_s -= dt;

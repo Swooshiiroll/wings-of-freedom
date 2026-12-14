@@ -18,6 +18,7 @@
 #include "core/progress.hpp"
 #include "core/rng.hpp"
 #include "core/score.hpp"
+#include "core/seats.hpp"
 #include "core/targeting.hpp"
 #include "core/targets.hpp"
 #include "core/upgrades.hpp"
@@ -68,11 +69,14 @@ struct Rules {
     Prices price;
     AutoTargetParams autotarget;
     BaseParams base;
+    MpParams mp;
     // Game options (settings.txt), not tuning: how the players' and the AI pilots' rounds judge
     // height.
     HeightRule height_rule = HeightRule::Forgiving;
     HeightRule enemy_height_rule = HeightRule::Forgiving;
-    bool player_collisions = true; // off: nothing collides with a player's plane in mid-air
+    // Off: nothing collides with a player's plane in mid-air. Singleplayer's; multiplayer has the
+    // lobby's Match::enemy_collisions, and friendly fire for teammates (core/seats.hpp).
+    bool player_collisions = true;
     std::vector<PlaneRules> planes =
         with_factory_fits(derive_roster(flight, damage, scale), upgrade);
     // The same planes as enemies fly them: weaker engines.
@@ -93,6 +97,14 @@ struct Rules {
         fits.push_back(f);
         fitted.push_back(fit_plane(f.type, f.outfit, flight, damage, scale, upgrade));
         return static_cast<int>(fits.size()) - 1;
+    }
+    // Puts another plane in fit `i` (a multiplayer seat's, from its Hangar): for the next body
+    // made with it, never one flying it now.
+    void set_fit(std::size_t i, const Fit& f) {
+        if (i < fits.size() && i < fitted.size()) {
+            fits[i] = f;
+            fitted[i] = fit_plane(f.type, f.outfit, flight, damage, scale, upgrade);
+        }
     }
 
     friend bool operator==(const Rules&, const Rules&) = default;
@@ -125,6 +137,10 @@ struct World {
     std::vector<std::pair<int, int>> touching;
     Rng rng{0x5eedu}; // where hits land; seed it per run
     std::int64_t tick = 0;
+    // Multiplayer (core/seats.hpp): a seat per player, seat s flying body s, at most kMaxSeats
+    // (start_seats keeps to it). Empty in singleplayer, which then plays exactly as it always has.
+    std::vector<Seat> seats;
+    Match match;
 };
 
 // A plane of a type, ready for a run: in the air with the start values, armed with its guns and
@@ -138,7 +154,9 @@ struct World {
 // rule (design/crash_sites.md, Mid-air collisions); the other takes damage equal to what it had
 // left, spread evenly over its parts. Equal totals break both. A pair collides once while it
 // overlaps (World::touching). Practice drones don't collide. With player_collisions off,
-// pairs with a player's plane in them pass through each other; enemies still collide.
+// pairs with a player's plane in them pass through each other; enemies still collide
+// (multiplayer: can_collide's lobby settings). In multiplayer each plane's loss counts against the
+// other (note_hurt).
 void collide(World& w, const Rules& rules);
 
 // The part of `b` nearest `other` (design/crash_sites.md, Mid-air collisions): the line from the
@@ -168,6 +186,13 @@ void debug_damage(World& w, std::size_t body, Part part, const Rules& rules);
 // - near the east, west or north edge a warning shows, and past one a countdown runs: flying
 //   back in stops it (it starts from the top next time), and at 0 the plane self-destructs.
 void apply_edges(Body& b, const EdgeParams& e, float dt, bool closed = false) noexcept;
+
+// One flying plane's tick on its command, as step() runs it: it flies, fires its guns and bombs
+// (its gunners too, unless `gunners` is false), and meets the edges. A multiplayer client runs it
+// for its own plane, ahead of the host (core/net_play.hpp), without the gunners, whose aim is
+// the host's.
+void fly_body(World& world, const Rules& rules, std::size_t i, InputCommand cmd,
+              bool gunners = true);
 
 // Advances the world one tick (1/60 s): the targets move, each plane flies and fires, then the
 // rounds and bombs move and hit. commands[i] drives bodies[i]; a body without a command gets no

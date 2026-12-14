@@ -1,0 +1,124 @@
+#include "core/mp_files.hpp"
+
+#include <string>
+#include <vector>
+
+#include <doctest/doctest.h>
+
+using namespace wof;
+
+// Multiplayer's files (design/multiplayer.md, Players, names and saves; #338).
+
+TEST_CASE("multiplayer.txt keeps your name and secret seed, and refuses a bad one") {
+    MpIdentity id;
+    id.name = "Kestrel";
+    for (std::size_t i = 0; i < id.seed.size(); ++i) {
+        id.seed[i] = static_cast<std::uint8_t>(i * 7);
+    }
+    MpIdentity back;
+    std::string errors;
+    REQUIRE(from_identity(to_identity(id), back, errors));
+    CHECK(errors.empty());
+    CHECK(back.name == id.name);
+    CHECK(back.seed == id.seed);
+
+    std::string bad;
+    CHECK_FALSE(from_identity("name = Kestrel\nseed = 1234\n", back, bad));
+    CHECK(bad.find("line 2") != std::string::npos);
+    std::string no_name;
+    CHECK_FALSE(from_identity("seed = " + std::string(64, 'a') + "\n", back, no_name));
+}
+
+TEST_CASE("multiplayer.txt remembers Host setup, the password too, and the last address") {
+    MpIdentity id;
+    id.name = "Kestrel";
+    id.seed.fill(9);
+    id.host.enemy = Nation::UK;
+    id.host.max_players = 3;
+    id.host.friendly_fire = false;
+    id.host.teamkill_penalty = true;
+    id.host.enemy_height_rule = HeightRule::AutoAim;
+    id.host.enemy_collisions = false;
+    id.host.password = "h#wk=1"; // a # would start a comment, an = would end the key
+    id.host.port = 47900;
+    id.address = "192.168.0.50:47900";
+    MpIdentity back;
+    std::string errors;
+    REQUIRE(from_identity(to_identity(id), back, errors));
+    CHECK(errors.empty());
+    CHECK(back.host.enemy == Nation::UK);
+    CHECK(back.host.max_players == 3);
+    CHECK_FALSE(back.host.friendly_fire);
+    CHECK(back.host.teamkill_penalty);
+    CHECK(back.host.enemy_height_rule == HeightRule::AutoAim);
+    CHECK_FALSE(back.host.enemy_collisions);
+    CHECK(back.host.password == "h#wk=1");
+    CHECK(back.host.port == 47900);
+    CHECK(back.address == "192.168.0.50:47900");
+    // No password: an empty line, read back as none.
+    id.host.password.clear();
+    REQUIRE(from_identity(to_identity(id), back, errors));
+    CHECK(back.host.password.empty());
+    CHECK(errors.empty());
+    // The first file (just a name and a seed): the defaults.
+    const std::string first = "name = Kestrel\nseed = " + std::string(64, 'a') + "\n";
+    REQUIRE(from_identity(first, back, errors));
+    CHECK(back.host.max_players == LobbySettings{}.max_players);
+    CHECK(back.host.port == 47815);
+    CHECK(back.address.empty());
+    // Bad lines are reported and left at their defaults; the name and key still count.
+    std::string bad;
+    REQUIRE(from_identity(first + "host.players = 12\nhost.enemy = mars\nhost.port = 0\n"
+                                  "host.password = zz\naddress = a b\n",
+                          back, bad));
+    CHECK(back.host.max_players == LobbySettings{}.max_players);
+    CHECK(back.host.enemy == Nation::Germany);
+    CHECK(back.host.port == 47815);
+    CHECK(back.host.password.empty());
+    CHECK(back.address.empty());
+    for (const char* line : {"line 3", "line 4", "line 5", "line 6", "line 7"}) {
+        CHECK(bad.find(line) != std::string::npos);
+    }
+}
+
+TEST_CASE("A host's save of a player keeps whose it is and their progress") {
+    MpSave s;
+    s.pilot = "Osprey";
+    s.key[0] = 0xab;
+    s.key[31] = 0x01;
+    s.ip = "192.168.1.30";
+    s.progress.nations[0].points = 1450;
+    s.stamp.version = "0.1.1";
+    s.stamp.saved = "2026-12-12 21:00";
+    MpSave back;
+    std::string errors;
+    REQUIRE(from_mp_save(to_mp_save(s), back, errors));
+    CHECK(errors.empty());
+    CHECK(back.pilot == "Osprey");
+    CHECK(back.key == s.key);
+    CHECK(back.ip == "192.168.1.30");
+    CHECK(back.progress.nations[0].points == 1450);
+    CHECK(back.stamp.version == "0.1.1");
+    CHECK(mp_save_file(s.key) == "ab00000000000000.txt");
+}
+
+TEST_CASE("A joining player's save: by key, else by name and IP for a lost key, else new") {
+    std::vector<MpSave> saves(2);
+    saves[0].pilot = "Osprey";
+    saves[0].key[0] = 1;
+    saves[0].ip = "192.168.1.30";
+    saves[1].pilot = "Wren";
+    saves[1].key[0] = 2;
+    saves[1].ip = "192.168.1.31";
+    PublicKey mine{};
+    mine[0] = 2;
+    CHECK(match_save(saves, "Wren", mine, "10.0.0.9").index == 1); // the key, from anywhere
+    CHECK_FALSE(match_save(saves, "Wren", mine, "10.0.0.9").rekey);
+    PublicKey lost{};
+    lost[0] = 9;
+    const SaveMatch found = match_save(saves, "osprey", lost, "192.168.1.30");
+    CHECK(found.index == 0); // a new key: the same name (any case) from the same IP
+    CHECK(found.rekey);
+    CHECK(match_save(saves, "Osprey", lost, "192.168.1.99").index == -1); // another IP: new
+    CHECK(match_save(saves, "Kestrel", lost, "192.168.1.30").index == -1);
+}

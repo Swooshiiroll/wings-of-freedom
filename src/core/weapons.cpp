@@ -71,6 +71,10 @@ struct Vec {
             return rules.enemy_height_rule;
         }
     }
+    // Multiplayer: each player's own aim height rule (design/multiplayer.md).
+    if (const int s = seat_of(w, owner); s >= 0) {
+        return w.seats[static_cast<std::size_t>(s)].aim;
+    }
     return rules.height_rule;
 }
 
@@ -117,7 +121,10 @@ void auto_aim(const World& w, std::size_t shooter, const WeaponParams& p, Round&
     };
     for (std::size_t j = 0; j < w.bodies.size(); ++j) {
         const Body& o = w.bodies[j];
-        if (j != shooter && o.outcome == Outcome::Flying &&
+        // Never at a teammate in multiplayer, friendly fire or not.
+        const bool teammate =
+            seat_of(w, static_cast<int>(shooter)) >= 0 && seat_of(w, static_cast<int>(j)) >= 0;
+        if (j != shooter && o.outcome == Outcome::Flying && !teammate &&
             !spared(w, static_cast<int>(shooter), static_cast<int>(j))) {
             consider(o.x, o.y, o.z);
         }
@@ -269,6 +276,10 @@ bool fall(Bomb& m, float gravity, float& gx, float& gy) noexcept {
 
 } // namespace
 
+bool bomb_fall(Bomb& m, float gravity, float& gx, float& gy) noexcept {
+    return fall(m, gravity, gx, gy);
+}
+
 float tracer_lift_px(const Round& r) noexcept {
     return r.lift_u * kModelHeightPxPerU;
 }
@@ -371,6 +382,7 @@ void fire_weapons(World& w, std::size_t body, const InputCommand& cmd, const Rul
             if (rule_of(w, rules, r.owner) == HeightRule::AutoAim) {
                 auto_aim(w, body, p, r);
             }
+            r.born = static_cast<std::uint32_t>(w.tick);
             w.rounds.push_back(r);
             --gun.rounds;
             ++gun.fired;
@@ -390,6 +402,7 @@ void fire_weapons(World& w, std::size_t body, const InputCommand& cmd, const Rul
         const Blast blast = blast_of(plane.bomb_lb, p);
         m.radius_u = blast.radius_u;
         m.damage = blast.damage;
+        m.born = static_cast<std::uint32_t>(w.tick);
         w.bombs.push_back(m);
         --l.bombs;
         l.bomb_cooldown = ticks_of(p.bomb_interval_s);

@@ -1,4 +1,5 @@
-# Unit tests: core library only, so they run headless (no window, no GPU) locally and on CI.
+# Unit tests: the core and network libraries, so they run headless (no window, no GPU) locally and on
+# CI. The network tests use this machine's loopback (127.0.0.1) only.
 add_executable(wof_tests
   test_main.cpp
   test_controls.cpp
@@ -11,6 +12,20 @@ add_executable(wof_tests
   test_needle_wag.cpp
   test_ai.cpp
   test_base.cpp
+  test_seats.cpp
+  test_ip_list.cpp
+  test_lobby.cpp
+  test_mp_files.cpp
+  test_mp_saves.cpp
+  test_mp_front.cpp
+  test_mp_screens.cpp
+  test_game_link.cpp
+  test_net_msg.cpp
+  test_net_play.cpp
+  test_net_session.cpp
+  test_secure.cpp
+  test_net_sealed.cpp
+  test_net_sync.cpp
   test_blast_fx.cpp
   test_bomb_model.cpp
   test_bombers.cpp
@@ -69,5 +84,6 @@ add_executable(wof_tests
   test_wreck_fx.cpp
   test_wreck_site.cpp)
 target_compile_definitions(wof_tests PRIVATE WOF_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets")
-target_link_libraries(wof_tests PRIVATE wof_core doctest::doctest wof_warnings)
+# ENet too: the session tests play a raw peer, to send what no real game would (test_net_session).
+target_link_libraries(wof_tests PRIVATE wof_core wof_net enet doctest::doctest wof_warnings)
 add_test(NAME core COMMAND wof_tests)

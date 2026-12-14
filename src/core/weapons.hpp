@@ -100,6 +100,10 @@ struct Round {
     // closer in. Looks only too: the round keeps the guns' own spacing.
     float drawn_dx_u = 0.0f;
     float drawn_dy_u = 0.0f;
+    // Multiplayer: the tick it was fired (World::tick), so a snapshot sends only new ones, and
+    // whether a gunner fired it (a client predicts its own guns, not its gunner's).
+    std::uint32_t born = 0;
+    bool gunner = false;
 
     friend constexpr bool operator==(const Round&, const Round&) = default;
 };
@@ -120,6 +124,7 @@ struct Bomb {
     int owner = -1;
     float radius_u = 20.0f; // its blast, by its weight
     float damage = 40.0f;
+    std::uint32_t born = 0; // multiplayer: the tick it was dropped (World::tick)
 
     friend constexpr bool operator==(const Bomb&, const Bomb&) = default;
 };
@@ -151,6 +156,15 @@ enum class EventKind : std::uint8_t {
     SosCalled,      // who: the player (design/base.md)
     EscortArrived,  // the escort is here
     RunwayOpened,   // the runway's closed time ran out
+    // Multiplayer (core/seats.hpp); `who` is a seat.
+    SeatLanded,   // damage: what the landing banked; part: 1 for an SOS landing
+    SeatTookOff,  // damage: the TakeOff kind
+    PlayerDown,   // by: what did it the most damage (a body, -2 flak, -1 nothing); damage: 1 for a
+                  // teamkill
+    SosAsked,     // who: the player asking the others to confirm the SOS
+    SosConfirmed, // who: a player confirming it
+    SosLapsed,    // who: the player who asked: not confirmed in time
+    GameOver,     // every player was down at once
 };
 
 struct Event {
@@ -194,6 +208,10 @@ struct GroundSpot {
 // behind. Every round is fired before the tick's move (`fire_weapons`, the gunners and flak run
 // before `move_projectiles`), so a new one never steps back behind the point it was fired from.
 [[nodiscard]] Round round_between(const Round& r, float alpha) noexcept;
+
+// One tick of a bomb's fall, as the simulation moves it. True when it reaches the ground, with
+// (gx, gy) where. A multiplayer client moves the bombs it's shown with it (core/net_play.hpp).
+bool bomb_fall(Bomb& m, float gravity, float& gx, float& gy) noexcept;
 
 // One tick of a body's weapons: guns while held, bombs while held (one every bomb_interval_s), and
 // switching the heavy weapon. New rounds and bombs go into the world.

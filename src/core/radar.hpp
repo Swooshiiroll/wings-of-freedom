@@ -18,7 +18,7 @@ inline constexpr std::array<float, 3> kRadarMiles{2.0f, 5.0f, 12.0f};
 inline constexpr int kRadarStart = 1;        // every flight starts on 5 miles
 inline constexpr float kRadarLevelU = 20.0f; // within this of your height reads as level
 
-enum class BlipKind : std::uint8_t { Fighter, Bomber, Escort };
+enum class BlipKind : std::uint8_t { Fighter, Bomber, Escort, Teammate };
 
 struct Blip {
     float x = 0.0f; // east of you
@@ -48,5 +48,14 @@ struct RadarPicture {
 // aid's body, or -1.
 [[nodiscard]] RadarPicture radar_picture(const World& w, std::size_t me, int locked, float miles,
                                          const PlaneScale& scale);
+
+// Whose arrow each plane gets at the view's edge, by body (design/flight.md, Enemies;
+// design/multiplayer.md, Teammates): the enemy's, your escort's (none once it's heading home), each
+// teammate's in their own colour (kPlayerArrows + their seat), and none for you or an empty seat.
+inline constexpr int kNoArrow = -1;
+inline constexpr int kEnemyArrows = 0;
+inline constexpr int kEscortArrows = 1;
+inline constexpr int kPlayerArrows = 10;
+[[nodiscard]] std::vector<int> arrow_sides(const World& w, std::size_t you);
 
 } // namespace wof

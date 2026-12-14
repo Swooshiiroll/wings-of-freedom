@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 
 #include "core/planes.hpp"
 
@@ -8,6 +9,7 @@ namespace wof {
 
 struct World;
 struct Rules;
+enum class TakeOff : std::uint8_t;
 
 // The SOS escort's fighter for a pilot of `mine`: two steps above it in its nation's line, the
 // line's last past its end, and for a plane outside the line (the secret one) too
@@ -45,18 +47,28 @@ struct BaseState {
     friend constexpr bool operator==(const BaseState&, const BaseState&) = default;
 };
 
-// Calls the SOS if it can be: the runway is closed and this wave's SOS is unused. True if called.
-bool call_sos(World& w, const Rules& rules);
+// Calls the SOS if it can be: the runway is closed, this wave's SOS is unused and the caller's
+// plane (body `caller`; singleplayer's is 0) is flying. True if called.
+bool call_sos(World& w, const Rules& rules, int caller = 0);
 
-// One tick, while you fly: the runway's clock and the escort's arrival and leaving.
+// One tick: the runway's clock and the escort's arrival and leaving. Singleplayer's waits while
+// you're not flying; multiplayer's runway clock always runs, and the escort's arrival waits only
+// while nobody is flying (core/seats.hpp).
 void base_tick(World& w, const Rules& rules, float dt);
 
-// You have landed. True if it was an SOS landing.
-bool land(World& w) noexcept;
+// Body `body` has landed (singleplayer's is 0). True if it was an SOS landing. In singleplayer an
+// escort not yet arrived waits for your take-off; in multiplayer it comes on for the others.
+bool land(World& w, int body = 0) noexcept;
 
 // Takes off again: a serviced plane (body 0, with fit `fit`) just north of the south edge, the
 // runway closed behind it, and after an SOS landing the escort for a while longer.
 void take_off(World& w, const Rules& rules, int fit);
+
+// Multiplayer's take-off (core/seats.hpp): seat `body`'s plane, fit `body`, from its formation
+// spot. Only a take-off after a landing closes the runway; the one that does after an SOS
+// landing ends the SOS, and the escort stays escort_after_s more. Rounds and bombs in the air fly
+// on.
+void take_off(World& w, const Rules& rules, int body, TakeOff kind);
 
 // The escort fighters still flying and with you.
 [[nodiscard]] int escorts_flying(const World& w) noexcept;

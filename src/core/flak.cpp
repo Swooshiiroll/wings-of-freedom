@@ -182,6 +182,7 @@ void fire(World& w, const Rules& rules, std::size_t index) {
         r.owner = -2 - static_cast<int>(index); // no plane's
         r.tracer = true;                        // streams you can see
         r.damage = s.damage;
+        r.born = static_cast<std::uint32_t>(w.tick);
         w.rounds.push_back(r);
     }
     g.wait_s += 60.0f / std::max(1.0f, s.rpm);

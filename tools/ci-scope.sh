@@ -3,8 +3,9 @@
 # tests only runs when a system or object is implemented or changed). Prints "full" or "skip".
 #   tools/ci-scope.sh <previous head sha, or empty>
 #
-# Systems and objects: the simulation core and its tests, plus anything that changes how they're
-# built or checked: src/core/, tests/, cmake/, any CMakeLists.txt, .github/workflows/, tools/.
+# Systems and objects: the simulation core, the network (and the server program) and their tests,
+# plus anything that changes how they're built or checked: src/core/, src/net/, src/server/,
+# tests/, cmake/, any CMakeLists.txt, .github/workflows/, tools/.
 # Front-end tweaks (src/game), docs and design files skip the tests; the format checks and the
 # warnings-as-errors build still run.
 #
@@ -18,7 +19,7 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 
 before=${1:-}
-pattern='^(src/core/|tests/|cmake/|\.github/workflows/|tools/)|(^|/)CMakeLists\.txt$'
+pattern='^(src/core/|src/net/|src/server/|tests/|cmake/|\.github/workflows/|tools/)|(^|/)CMakeLists\.txt$'
 head=$(git rev-parse HEAD)
 base=""
 

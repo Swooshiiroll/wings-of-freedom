@@ -33,8 +33,16 @@ add_library(wof_core STATIC
   insignia.cpp
   layout.cpp
   menu.cpp
+  ip_list.cpp
+  lobby.cpp
+  mp_files.cpp
+  mp_front.cpp
+  mp_screens.cpp
   menu_nav.cpp
   needle_wag.cpp
+  net_msg.cpp
+  net_play.cpp
+  net_sync.cpp
   notes_text.cpp
   pixel_font.cpp
   plane_rules.cpp
@@ -46,6 +54,7 @@ add_library(wof_core STATIC
   raster.cpp
   releases.cpp
   score.cpp
+  seats.cpp
   secret.cpp
   self_update.cpp
   settings.cpp

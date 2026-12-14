@@ -7,13 +7,14 @@ namespace wof {
 // The screens before the plane screen (design/menus.md, #310): the title, Save Selection
 // (design/saves.md: its own model, core/slot_list.hpp), the Singleplayer Menu inside the save
 // chosen, and the Campaign Menu (its modes). Which row is lit and what pressing it does. No SDL;
-// the front end draws them.
+// the front end draws them. On every screen, a row or button that can't be chosen is greyed out
+// and never lit, and the cursor passes it by (owner, 2026-12-09).
 
 enum class FrontPage : std::uint8_t { Title, Slots, Single, Modes };
 
 enum TitleRow : int {
     kTitleSingle,
-    kTitleMultiplayer, // Under Construction: greyed out, never lit (owner, 2026-12-09)
+    kTitleMultiplayer, // design/multiplayer.md (lit with #338's menus)
     kTitleOptions,
     kTitleQuit,
     kTitleRows
@@ -48,7 +49,8 @@ enum class FrontAction : std::uint8_t {
     Training,   // to training's plane screen, inside the save
     Hangar,     // to the showcase of the save's planes and their paint (paint_unlocks.md)
     Options,
-    Title, // the Singleplayer Menu's Quit: back to the title, out of the save
+    Title,       // the Singleplayer Menu's Quit: back to the title, out of the save
+    Multiplayer, // the title's Multiplayer: its screens (core/mp_front.hpp)
     Exit,
 };
 // Enter or a click on the lit row.

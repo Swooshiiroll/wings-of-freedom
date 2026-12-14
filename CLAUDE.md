@@ -113,7 +113,8 @@ Logs go to `out/`.
 ## Project-specific rules
 
 The rules for one directory are in its own CLAUDE.md: `src/core/CLAUDE.md` (no SDL or I/O,
-coordinates, integer-only ground), `src/game/CLAUDE.md` (pixel-perfect drawing, threads) and
+coordinates, integer-only ground), `src/game/CLAUDE.md` (pixel-perfect drawing, threads),
+`src/net/CLAUDE.md` (multiplayer's network: no SDL, ENet the only socket code, keys) and
 `tools/CLAUDE.md` (the art converters). Read them before working there.
 
 - **CI has two required checks, `check` and `build`** (no separate `unit-tests` check). `check`
@@ -149,7 +150,7 @@ coordinates, integer-only ground), `src/game/CLAUDE.md` (pixel-perfect drawing, 
   fit; with `--plane ID` that plane, owned and flown, `--fits` bought and fitted), `--menu title|slots|single|modes|training-hangar`
   those screens (`slots` a sample slot list, `single` the Singleplayer Menu; `--menu showcase` the Hangar on your plane, `showcase-looks` with its looks open; `--look plain|ace|tour` paints your plane in a shot or sheet, #290; `--game-dir DIR` keeps a run's save slots and
   `settings.txt` in DIR). `--training` flies the practice range
-  (`--range fighters=3,flak=mg` sets it up; `--menu training|upgrades` shows its setup, upgrades with the fitting screen open). Shots
+  (`--range fighters=3,flak=mg` sets it up; `--menu training|upgrades` shows its setup, upgrades with the fitting screen open). `--menu mp-name|mp|mp-host|mp-join|mp-password|mp-refused|mp-lobby|scoreboard|spectate|mp-base|mp-base-sos|mp-summary|mp-joining|mp-give-save|mp-ip-list|mp-ip-add|mp-ip-pilots|players` (with `--shot`) shows a multiplayer screen from samples (design/multiplayer.md; scoreboard, players and after over the battle), and `--menu mp-hangar` the Hangar as a multiplayer save shows it (DONE and PAINT; `mp-hangar-base` opened at base, its clock its title). `--seats N` (2-8, with `--shot`) flies a multiplayer game on this PC, every seat in your plane in formation and the others hands-off, and `--seat S` is yours (each starts at its formation spot, so `--at` and `--heading` don't apply): teammates show with their name tags and edge arrows. `--host [PORT] [--players N]` hosts a co-op game on the network, its battle at once (`--lobby`: its lobby first), and `--join ADDRESS[:PORT]` joins one, on the joining screen and then its lobby or battle (`--name`, `--password`, `--ready` for Ready in the lobby at once; two copies on one PC need their own `--game-dir`); the title's Multiplayer has the same in its screens. Each player flies their multiplayer save's plane, kept by the host (in memory in a shot, which has no game directory); a late joiner's Hangar is left at once in a shot; with `--shot` they run hidden in real time and save the shot at `--ticks` of the host's battle. Shots
   use the default settings, not `settings.txt`. `--units nation|imperial|metric`
   sets the dashboard's units; `--zoom close|medium|far` the play area (a shot is composed as at
   1080p); the cockpit clock reads 10:10 in a shot.

@@ -8,20 +8,22 @@
 
 using namespace wof;
 
-TEST_CASE("The title: Singleplayer, a greyed-out Multiplayer, Options and Quit (#310)") {
+TEST_CASE("The title: Singleplayer, Multiplayer, Options and Quit (#310, #338)") {
     Front f;
     CHECK(front_rows(f.page) == kTitleRows);
     CHECK(kTitleRows == 4);
-    CHECK_FALSE(front_enabled(f.page, kTitleMultiplayer));
+    CHECK(front_enabled(f.page, kTitleMultiplayer)); // lit with its menus (#338)
     front_move(f, 1);
-    CHECK(f.row == kTitleOptions); // past multiplayer
+    CHECK(f.row == kTitleMultiplayer);
+    CHECK(front_select(f) == FrontAction::Multiplayer);
+    CHECK(f.page == FrontPage::Title); // its screens are its own (core/mp_front.hpp)
     front_move(f, -1);
     CHECK(f.row == kTitleSingle);
     front_move(f, -1); // round to Quit
     CHECK(f.row == kTitleQuit);
     CHECK(front_select(f) == FrontAction::Exit);
     front_point(f, kTitleMultiplayer);
-    CHECK(f.row == kTitleQuit);
+    CHECK(f.row == kTitleMultiplayer);
     front_point(f, kTitleOptions);
     CHECK(front_select(f) == FrontAction::Options);
     CHECK(front_back(f) == FrontAction::None); // Esc does nothing on the title

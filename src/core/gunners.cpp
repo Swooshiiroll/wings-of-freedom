@@ -208,6 +208,8 @@ void fire_crew(World& w, std::size_t body, std::array<GunnerState, kGunners>& cr
         r.tracer = cal.all_tracers ||
                    (rules.weapon.tracer_every > 0 && gun.fired % rules.weapon.tracer_every == 0);
         r.damage = cal.damage;
+        r.born = static_cast<std::uint32_t>(w.tick);
+        r.gunner = true;
         w.rounds.push_back(r);
         --gun.rounds;
         ++gun.fired;
