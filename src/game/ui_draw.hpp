@@ -33,6 +33,11 @@ inline constexpr SDL_Color kLitFill{255, 220, 120, 60};
 // mouse was touched last. Set once a frame by the game.
 void set_prompting(std::optional<PadFamily> family) noexcept;
 [[nodiscard]] std::optional<PadFamily> prompting() noexcept;
+// Navigation Tips (#358): whether the menus show their key-prompt lines, set from the settings.
+void set_tips(bool shown) noexcept;
+[[nodiscard]] bool tips() noexcept;
+// A key-prompt line: the hint as prompt() has it, or "" with Navigation Tips off.
+[[nodiscard]] std::string tip(std::string hint);
 // A hint written for the keyboard, with the pad's buttons in place of the keys while prompting.
 [[nodiscard]] std::string prompt(std::string hint);
 // A pad button's picture, 9 px high; returns its width.

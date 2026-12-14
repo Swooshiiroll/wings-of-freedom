@@ -26,6 +26,9 @@ struct GameStart {
     bool teamkill_penalty = false;
     bool enemy_collisions = true;
     HeightRule enemy_height_rule = HeightRule::Forgiving;
+    // The battle starts now with the co-op opening (design/multiplayer.md, The co-op opening):
+    // true for the players in it at its start, false for a late joiner.
+    bool opening = false;
     // Each seat's plane: seat s flies fit s (Rules::fits), so a player's game flies its own plane
     // by the same rules as the host.
     std::vector<Fit> fits;

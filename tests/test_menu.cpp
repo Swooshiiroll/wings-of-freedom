@@ -35,14 +35,19 @@ TEST_CASE("The pause page: resume, restart, options and quit, wrapping round") {
     CHECK(menu_input(m, MenuInput::Back, s) == MenuAction::Resume); // Esc resumes
 }
 
-TEST_CASE("Options: values change with left, right and select, and Back returns") {
+TEST_CASE("Gameplay settings: values change with left, right and select, and Back returns") {
     Menu m;
     Settings s;
     open_menu(m);
     press(m, s, MenuInput::Down, 2);
     press(m, s, MenuInput::Select);
     REQUIRE(m.page == MenuPage::Options);
-    press(m, s, MenuInput::Down, 3); // past Controller and Display, to auto-leveling
+    press(m, s, MenuInput::Down, 2); // past the greyed Audio and Controls, to Gameplay
+    REQUIRE(m.row == kOptionsGameplay);
+    press(m, s, MenuInput::Select);
+    REQUIRE(m.page == MenuPage::Gameplay);
+    CHECK(menu_rows(m.page) == kGameplayRows);
+    REQUIRE(m.row == kGameplayAutoLevel);
     CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::SettingsChanged);
     CHECK(s.auto_level == AutoLevel::Assisted);
     press(m, s, MenuInput::Right);
@@ -81,15 +86,174 @@ TEST_CASE("Options: values change with left, right and select, and Back returns"
     CHECK(s.auto_targeting == AutoTargeting::Hard);
     CHECK(auto_targeting_in_use(s) == AutoTargeting::Off);
     press(m, s, MenuInput::Down, 2); // cockpit damage
+    REQUIRE(m.row == kGameplayCockpit);
     press(m, s, MenuInput::Right);
     CHECK(s.cockpit == CockpitMode::LooksOnly);
     press(m, s, MenuInput::Right);
     CHECK(s.cockpit == CockpitMode::Off);
     press(m, s, MenuInput::Right); // round again
     CHECK(s.cockpit == CockpitMode::Full);
+    press(m, s, MenuInput::Down); // Navigation Tips: on until turned off
+    REQUIRE(m.row == kGameplayTips);
+    CHECK(s.nav_tips);
+    CHECK(menu_input(m, MenuInput::Right, s) == MenuAction::SettingsChanged);
+    CHECK_FALSE(s.nav_tips);
+    CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::SettingsChanged);
+    CHECK(s.nav_tips);
+    press(m, s, MenuInput::Down);
+    REQUIRE(m.row == kGameplayBack);
+    CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::None);
+    CHECK(m.page == MenuPage::Options); // back on Gameplay
+    CHECK(m.row == kOptionsGameplay);
+    press(m, s, MenuInput::Select);
+    press(m, s, MenuInput::Back); // Esc from it does the same
+    CHECK(m.page == MenuPage::Options);
+    CHECK(m.row == kOptionsGameplay);
     press(m, s, MenuInput::Back);
     CHECK(m.page == MenuPage::Pause);
     CHECK(m.row == kPauseOptions);
+}
+
+TEST_CASE("Options: Display, a greyed Audio, Controls, Gameplay and Back (#358)") {
+    Menu m;
+    Settings s;
+    open_options(m);
+    CHECK(menu_rows(m.page) == kOptionsRows);
+    CHECK(m.row == kOptionsDisplay);
+    CHECK_FALSE(menu_row_open(m, kOptionsAudio)); // until #210
+    CHECK(menu_row_open(m, kOptionsControls));
+    press(m, s, MenuInput::Down); // Audio is passed over
+    CHECK(m.row == kOptionsControls);
+    press(m, s, MenuInput::Up);
+    CHECK(m.row == kOptionsDisplay);
+    press(m, s, MenuInput::Up); // round to Back
+    CHECK(m.row == kOptionsBack);
+    // Nor can the mouse light it or choose it.
+    menu_hover(m, kOptionsAudio, 0);
+    CHECK(m.row == kOptionsBack);
+    CHECK(menu_click(m, kOptionsAudio, 0, s) == MenuAction::None);
+    CHECK(m.page == MenuPage::Options);
+    CHECK(m.row == kOptionsBack);
+    m.row = kOptionsAudio; // and if it were lit, choosing it does nothing
+    CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::None);
+    CHECK(m.page == MenuPage::Options);
+}
+
+TEST_CASE("Controls opens on the tab of the device used last (#358)") {
+    Menu m;
+    Settings s;
+    open_options(m);
+    m.row = kOptionsControls;
+    press(m, s, MenuInput::Select);
+    CHECK(m.page == MenuPage::Controls);
+    CHECK(controls_tab(m) == ControlsTab::Keyboard);
+    CHECK(m.row == 0);
+    CHECK_FALSE(m.on_tabs);
+    press(m, s, MenuInput::Back);
+    CHECK(m.page == MenuPage::Options);
+    CHECK(m.row == kOptionsControls);
+    m.pad_last = true;
+    press(m, s, MenuInput::Select);
+    CHECK(m.page == MenuPage::Controller);
+    CHECK(controls_tab(m) == ControlsTab::Controller);
+    press(m, s, MenuInput::Back); // Esc from either tab: Options, on Controls
+    CHECK(m.page == MenuPage::Options);
+    CHECK(m.row == kOptionsControls);
+    CHECK_FALSE(controls_tab(m).has_value());
+}
+
+TEST_CASE("The Controls tabs: Up and Down pass through them, Left and Right on them switch") {
+    Menu m;
+    Settings s;
+    open_options(m);
+    m.row = kOptionsControls;
+    press(m, s, MenuInput::Select);
+    REQUIRE(m.page == MenuPage::Controls);
+    press(m, s, MenuInput::Up); // from the first row onto the tabs
+    CHECK(m.on_tabs);
+    CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::None); // nothing to choose there
+    CHECK_FALSE(m.capturing);
+    press(m, s, MenuInput::Right);
+    CHECK(m.page == MenuPage::Controller);
+    CHECK(m.on_tabs);              // still on the tabs
+    press(m, s, MenuInput::Right); // already there
+    CHECK(m.page == MenuPage::Controller);
+    press(m, s, MenuInput::Down); // into the page, on its first row
+    CHECK_FALSE(m.on_tabs);
+    CHECK(m.row == 0);
+    press(m, s, MenuInput::Up);
+    REQUIRE(m.on_tabs);
+    press(m, s, MenuInput::Up); // round to the last row
+    CHECK_FALSE(m.on_tabs);
+    CHECK(m.row == kPadBack);
+    press(m, s, MenuInput::Down); // and from the last row onto the tabs
+    CHECK(m.on_tabs);
+    press(m, s, MenuInput::Left);
+    CHECK(m.page == MenuPage::Controls);
+    CHECK(m.on_tabs);
+    CHECK(menu_input(m, MenuInput::Back, s) == MenuAction::None); // Esc on the tabs: Options
+    CHECK(m.page == MenuPage::Options);
+    CHECK(m.row == kOptionsControls);
+    CHECK_FALSE(m.on_tabs);
+}
+
+TEST_CASE("Q/E, the bumpers and a click switch the Controls tab, wherever the cursor is") {
+    Menu m;
+    Settings s;
+    open_options(m);
+    m.row = kOptionsControls;
+    press(m, s, MenuInput::Select);
+    m.row = static_cast<int>(Action::Guns);
+    menu_tab(m, ControlsTab::Controller); // E or RB from a row: the other tab, on its first row
+    CHECK(m.page == MenuPage::Controller);
+    CHECK(m.row == 0);
+    CHECK_FALSE(m.on_tabs);
+    menu_tab(m, ControlsTab::Controller); // already shown: nothing moves
+    CHECK(m.page == MenuPage::Controller);
+    m.row = kPadInvert;
+    menu_tab(m, ControlsTab::Controller);
+    CHECK(m.row == kPadInvert);
+    menu_tab(m, ControlsTab::Keyboard, true); // a click puts the cursor on the tabs
+    CHECK(m.page == MenuPage::Controls);
+    CHECK(m.on_tabs);
+    // Not on any other page.
+    open_options(m);
+    menu_tab(m, ControlsTab::Controller);
+    CHECK(m.page == MenuPage::Options);
+
+    // Where the tabs are: the title line, Keyboard to the left of Controller.
+    open_options(m);
+    m.row = kOptionsControls;
+    press(m, s, MenuInput::Select);
+    for (const MenuPage page : {MenuPage::Controls, MenuPage::Controller}) {
+        m.page = page;
+        const MenuTabs t = menu_tabs(m, 480, 270);
+        CHECK(t.y >= 0.0f);
+        CHECK(t.x[0] + t.w[0] < t.x[1]);
+        CHECK(menu_tab_hit(m, 480, 270, t.x[0] + 2.0f, t.y + 2.0f) == ControlsTab::Keyboard);
+        CHECK(menu_tab_hit(m, 480, 270, t.x[1] + t.w[1] - 2.0f, t.y + t.h - 1.0f) ==
+              ControlsTab::Controller);
+        CHECK_FALSE(menu_tab_hit(m, 480, 270, t.x[1] + 2.0f, t.y + t.h + 1.0f).has_value());
+        CHECK_FALSE(menu_tab_hit(m, 480, 270, t.x[0] + t.w[0] + 1.0f, t.y + 2.0f).has_value());
+    }
+    // Above the Keyboard tab's first row, and clear of it.
+    m.page = MenuPage::Controls;
+    CHECK(menu_tabs(m, 480, 270).y + 12.0f <= menu_layout(MenuPage::Controls, 480, 270).y);
+    m.page = MenuPage::Options;
+    CHECK_FALSE(menu_tab_hit(m, 480, 270, 240.0f, 20.0f).has_value());
+}
+
+TEST_CASE("Pointing at a row takes the cursor off the Controls tabs") {
+    Menu m;
+    Settings s;
+    open_options(m);
+    m.row = kOptionsControls;
+    press(m, s, MenuInput::Select);
+    press(m, s, MenuInput::Up);
+    REQUIRE(m.on_tabs);
+    menu_hover(m, 3, 0);
+    CHECK_FALSE(m.on_tabs);
+    CHECK(m.row == 3);
 }
 
 TEST_CASE("Controls: select captures a key; Esc cancels, Delete clears, reserved are ignored") {
@@ -272,8 +436,8 @@ TEST_CASE("Clicking a value's < steps back; anywhere else on the row steps on") 
     Settings s;
     Menu m;
     open_menu(m);
-    m.page = MenuPage::Options;
-    const MenuLayout l = menu_layout(MenuPage::Options, 480, 270);
+    m.page = MenuPage::Gameplay;
+    const MenuLayout l = menu_layout(MenuPage::Gameplay, 480, 270);
     const int chars = 8;                                                        // as "Assisted"
     const float left = l.x + l.w - static_cast<float>(chars + 4) * 8.0f - 6.0f; // the "<"
     const float right = l.x + l.w - 10.0f;                                      // the ">"
@@ -283,12 +447,12 @@ TEST_CASE("Clicking a value's < steps back; anywhere else on the row steps on") 
     CHECK(arrow_dir(l, 0, left + 3.0f) == 1);     // no value, no arrows
 
     const AutoLevel start = s.auto_level;
-    CHECK(menu_click(m, kOptionsAutoLevel, 0, s, 1) == MenuAction::SettingsChanged);
+    CHECK(menu_click(m, kGameplayAutoLevel, 0, s, 1) == MenuAction::SettingsChanged);
     const AutoLevel next = s.auto_level;
     CHECK(next != start);
-    CHECK(menu_click(m, kOptionsAutoLevel, 0, s, -1) == MenuAction::SettingsChanged);
+    CHECK(menu_click(m, kGameplayAutoLevel, 0, s, -1) == MenuAction::SettingsChanged);
     CHECK(s.auto_level == start);
-    CHECK(menu_click(m, kOptionsAutoLevel, 0, s, -1) == MenuAction::SettingsChanged);
+    CHECK(menu_click(m, kGameplayAutoLevel, 0, s, -1) == MenuAction::SettingsChanged);
     CHECK(s.auto_level != next); // more than two choices: back is not on
 }
 
@@ -296,8 +460,7 @@ TEST_CASE("Options, Display: zoom, fullscreen, units, frame rate, VSync, needle 
     Menu m;
     Settings s;
     open_options(m);
-    press(m, s, MenuInput::Down, 2);
-    REQUIRE(m.row == kOptionsDisplay);
+    REQUIRE(m.row == kOptionsDisplay); // the first row (#358)
     CHECK(menu_input(m, MenuInput::Select, s) == MenuAction::None);
     REQUIRE(m.page == MenuPage::Display);
     CHECK(menu_rows(m.page) == kDisplayRows);
@@ -473,9 +636,10 @@ TEST_CASE("The end menu sits under the summary, above the dashboard, and the mou
         // The panel, 6 px round the rows, ends inside the play area.
         CHECK(end_menu_top(m, 270) == doctest::Approx(l.y - 6.0f));
         CHECK(l.y + static_cast<float>(rows) * l.row_h + 6.0f <= play_h);
-        // Room above it for the longest summary (ten lines, 108 px) and its 4 px gap.
-        CHECK(end_menu_top(m, 270) - 4.0f >= 108.0f + 2.0f);
-        // As wide as the summary (340 px) with its panel, centred.
+        // Room above it, in the one window, for the plain summary (ten lines, 108 px): from 2 px
+        // down to the top of the menu part (an unlock's blank lines go to keep it there, #348).
+        CHECK(end_menu_top(m, 270) - 2.0f >= 108.0f);
+        // As wide as the plain summary (340 px) with its panel, centred.
         CHECK(l.w + 16.0f == doctest::Approx(340.0f));
         CHECK(l.x == doctest::Approx((480.0f - l.w) * 0.5f));
 
@@ -531,12 +695,96 @@ TEST_CASE("Changing their nation keeps a saved bomber choice while bombers are o
     CHECK(s.range.bomber_plane == static_cast<int>(PlaneId::Heyford));
 }
 
-TEST_CASE("The Controller page: pick your pad, bind a button, clear one, reset and back") {
+TEST_CASE("The end screen is one window: the stats over the menu, which doesn't move") {
+    for (const int view_h : {270, 288}) {
+        CAPTURE(view_h);
+        Menu m;
+        open_end(m, true);
+        const MenuLayout l = menu_layout(m, 480, view_h);
+        const float top = end_menu_top(m, view_h);
+        const int menu_rows_n = menu_rows(m);
+
+        // With no stats it is the menu's own panel, as it always was.
+        const EndWindow bare = end_window(m, 480, view_h);
+        CHECK(bare.w == 340.0f);
+        CHECK(bare.x == 70.0f);
+        CHECK(bare.y == doctest::Approx(top));
+        CHECK(bare.h == doctest::Approx(static_cast<float>(menu_rows_n) * l.row_h + 12.0f));
+
+        // Ten stats rows (a plain summary) grow it upward from the same bottom.
+        for (int n = 0; n < 10; ++n) {
+            m.end_rows.push_back(SummaryRow{"A STATS ROW", ""});
+        }
+        const EndWindow win = end_window(m, 480, view_h);
+        CHECK(win.w == 340.0f);
+        CHECK(win.divider_y == doctest::Approx(top)); // the menu's own panel starts here
+        CHECK(win.y == doctest::Approx(top - 108.0f));
+        CHECK(win.y + win.h == doctest::Approx(bare.y + bare.h)); // the bottom hasn't moved
+        CHECK(win.stats_x == 70.0f);
+        CHECK(win.y >= 2.0f); // it fits under the top of the screen, with room to spare
+        // And the menu's own rows are exactly where they were: the mouse still finds them.
+        const MenuLayout after = menu_layout(m, 480, view_h);
+        CHECK(after.y == doctest::Approx(l.y));
+        CHECK(after.row_h == doctest::Approx(l.row_h));
+        CHECK(win.y + win.h <= static_cast<float>(view_h) - static_cast<float>(kPanelH));
+    }
+}
+
+TEST_CASE("The room the game gives the stats, and what fits in it, at the two windows we know") {
+    // main.cpp fits the stats into `end_menu_top - 2`: the room from 2 px down to the menu part.
+    Menu m;
+    open_end(m, true);
+    CHECK(end_menu_top(m, 270) - 2.0f == 112.0f); // a 1080p window, the smallest view
+    CHECK(end_menu_top(m, 288) - 2.0f == 130.0f); // the owner's window
+
+    const auto window_of = [&m](int unlocks, bool at_base, int view_h) {
+        Summary s;
+        s.outcome = at_base ? Outcome::ReturnedHome : Outcome::ShotDown;
+        s.stood_down = at_base;
+        s.kept = true; // a saved game: the nation's points row
+        s.nation = Nation::UK;
+        s.reason = at_base ? "" : "TAIL CUT LOOSE";
+        const std::vector<std::string> notices = {
+            "TOUR COMPLETE - NO. 87 SQN NIGHT FIGHTER UNLOCKED", "ACE ACHIEVED - P-26A UNLOCKED"};
+        s.unlocks.assign(notices.begin(), notices.begin() + unlocks);
+        m.end_rows = fit_summary(s, summary_chars(480), end_menu_top(m, view_h) - 2.0f);
+        return end_window(m, 480, view_h);
+    };
+    for (const int view_h : {270, 288}) {
+        CAPTURE(view_h);
+        CHECK(window_of(0, false, view_h).y >= 2.0f); // a plain run
+        CHECK(window_of(1, false, view_h).y >= 2.0f); // the owner's screenshot
+        CHECK(window_of(2, true, view_h).y >= 2.0f);  // two unlocks, ending at base
+    }
+    CHECK(window_of(2, false, 288).y >= 2.0f);
+    // The documented limit: two unlocks, not at base, at the smallest view, 6 px over: the window
+    // runs 4 px off the top of the screen, which its 5 px of padding hides, never under the menu.
+    const EndWindow tight = window_of(2, false, 270);
+    CHECK(tight.y == doctest::Approx(-4.0f));
+    CHECK(tight.y + 5.0f >= 0.0f);
+    CHECK(tight.divider_y == doctest::Approx(end_menu_top(m, 270)));
+}
+
+TEST_CASE("The end window widens for a long notice, and the menu stays centred in it") {
+    Menu m;
+    open_end(m, true);
+    m.end_rows.push_back(SummaryRow{"TOUR COMPLETE - NO. 87 SQN NIGHT FIGHTER UNLOCKED", ""});
+    const EndWindow win = end_window(m, 480, 270);
+    CHECK(win.w == doctest::Approx(49.0f * 8.0f + 16.0f));  // 408
+    CHECK(win.x + win.w * 0.5f == doctest::Approx(240.0f)); // centred, as the menu is
+    CHECK(win.stats_x == 70.0f); // the label and value columns keep their 340 px frame
+    // Never wider than the view.
+    const EndWindow narrow = end_window(m, 300, 270);
+    CHECK(narrow.w <= 296.0f);
+}
+
+TEST_CASE("The Controller tab: pick your pad, bind a button, clear one, reset and back") {
     Menu m;
     Settings s;
     open_options(m);
     press(m, s, MenuInput::Down);
-    CHECK(m.row == kOptionsController);
+    CHECK(m.row == kOptionsControls);
+    m.pad_last = true; // a pad touched last: Controls opens on its Controller tab (#358)
     press(m, s, MenuInput::Select);
     REQUIRE(m.page == MenuPage::Controller);
     CHECK(menu_rows(m) == kPadRows);
@@ -560,17 +808,19 @@ TEST_CASE("The Controller page: pick your pad, bind a button, clear one, reset a
     m.row = kPadReset;
     press(m, s, MenuInput::Select);
     CHECK(s.pad.buttons == default_pad_buttons());
-    press(m, s, MenuInput::Back);
+    m.row = kPadBack;
+    press(m, s, MenuInput::Select);
     CHECK(m.page == MenuPage::Options);
-    CHECK(m.row == kOptionsController);
+    CHECK(m.row == kOptionsControls);
 }
 
-TEST_CASE("The Controller page's dead zone goes round all four, from Small") {
+TEST_CASE("The Controller tab's dead zone goes round all four, from Small") {
     Menu m;
     Settings s;
     open_options(m);
-    press(m, s, MenuInput::Down);
+    m.row = kOptionsControls;
     press(m, s, MenuInput::Select);
+    menu_tab(m, ControlsTab::Controller); // E or RB
     REQUIRE(m.page == MenuPage::Controller);
     m.row = kPadDeadZone;
     CHECK(s.pad.dead_zone == DeadZone::Small);
@@ -591,7 +841,10 @@ TEST_CASE("Auto-leveling offers Joystick Relative only with a pad, and changes t
     Menu m;
     Settings s;
     open_options(m);
-    m.row = kOptionsAutoLevel;
+    m.row = kOptionsGameplay;
+    press(m, s, MenuInput::Select);
+    REQUIRE(m.page == MenuPage::Gameplay);
+    REQUIRE(m.row == kGameplayAutoLevel);
     // No pad: the keyboard's four, round and round; the pad's choice is untouched.
     for (int i = 0; i < 8; ++i) {
         CHECK(menu_input(m, MenuInput::Right, s) == MenuAction::SettingsChanged);

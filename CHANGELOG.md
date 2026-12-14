@@ -17,6 +17,47 @@ them under its version (see CLAUDE.md, "Releasing").
   freezes** (#341): the near and far ground cross-fade over the 6,000 ft either side of 30,000 ft
   instead of switching, and the near ground is made ahead, a tile a frame, as you come down. The
   dive back used to make about 230 tiles in a single frame (three quarters of a second).
+- **Armour by zone** (#315, `design/armour.md`):
+  - Five zones (pilot, engine, wings, tail and fuselage), one fit each and all at once. Each armoured zone takes half the damage of rounds (fighters, gunners and flak streams) and of flak and bomb bursts, but not of collisions or fire.
+  - Pilot armour covers gunners too.
+  - A kit covering two or three zones fills them all, and comes off whole when any of them gets another fit.
+  - A TANKS row (SEALED TANKS) on every plane halves leaks.
+  - Armour's weight costs climb, top speed and stall speed, and taking factory armour off gives the weight back.
+  - Prices: 500 a zone covered and 700 for sealed tanks.
+  - The fits come from every ladder's "Armour by zone" section, through `tools/fit-data/gen.pl`.
+  - The fitting screen's ARMOUR row opens the zone list. Left, BACK and Esc go up one level.
+  - Saves move to progress format 4: an old armour step becomes its kit (and sealed tanks if it sealed them), owned and fitted.
+  - Tuning format 47: `upgrade.armour_share` and `upgrade.weight_*`; `price.armour_zone` and `price.sealed_tanks` replace `price.armour`.
+  - Screenshots: `--menu armour` and `--menu armour-fits`.
+  - With multiplayer: a multiplayer save's Hangar check on the host takes the free fits too (a
+    zone's NONE and the factory's armour), and the network protocol moves to 6, since every
+    plane's fits carry the six new parts.
+- **A run opens with a fly-in** (#233): a new run, Fly again, Restart and the training range start
+  with the ground filling the screen and the title (ESCALATION, or TRAINING RANGE) at the centre;
+  after a second your plane flies up from below the view to its place; from there it flies on, with
+  no controls, while the dashboard slides up from the bottom, its damage diagram flickers alive and
+  its needles come up slowly; then your controls go live and the world starts. Only your plane
+  moves until then, and a take-off from base starts at once. Tuning format 48 (`intro.*`);
+  `--intro S` for shots.
+- **The co-op opening** (#233; owner, 2026-12-13; `design/multiplayer.md`, The co-op opening): a
+  co-op game's start opens with the formation flying in, under `CO-OP ESCALATION`.
+  - The camera waits where the leader (seat 0) will arrive. The formation really flies in,
+    hands-off, timed for the furthest view (`intro.co_op_fly_in_s`, 6 s).
+  - The camera then glides to your plane (`intro.co_op_glide_s`, 1 s), and your dashboard comes
+    up as in singleplayer. Everyone's controls go live together, about 11 s in.
+  - A network game never pauses, so the battle runs through it, each player's game flying them
+    hands-off, and the first wave waits the opening's length.
+  - A late joiner gets none. One out of the Hangar while it plays waits for its end. Both rules
+    are core's, set once at the battle's start (`start_opening`, `Match::opening_until`), and
+    `GameStart` says which players open (protocol 6).
+  - The opening is a new `Glide` phase in `core/intro`, with `intro_co_op`, `opening_eye` and
+    `intro_holds_world`. Screenshots: `--seats N --seat S --intro T`, or `--host`/`--join` with
+    `--intro T`.
+- **End screen** (#348): the run's stats and the menu are one window now, the stats above the
+  menu with a thin line between them, instead of two panels. A run that unlocks a paint look no
+  longer pushes the last stats under the menu: if the stats are taller than the room above the menu,
+  the blank lines between blocks go one at a time, and only if that isn't enough each unlock notice
+  goes on one line.
 - **Design: multiplayer** (#336): `design/multiplayer.md`, the spec for Co-op Escalation, Versus
   free-for-all and Squadrons, up to 8 players, with the host's PC running the battle. It covers
   multiplayer saves, the lobby, chat and the order of the phases, for the owner to confirm.
@@ -182,6 +223,24 @@ them under its version (see CLAUDE.md, "Releasing").
   stepped rows show `< >` lit or not, as Options does (MODE, one mode so far, none); PASSWORD and
   PORT are text boxes showing at most 5 characters (a longer password shows 5 stars), centred in a
   box a little wider, typed only (the port no longer steps with Left/Right).
+- **Options in groups, Controls tabs, Navigation Tips** (#358; owner, 2026-12-13;
+  `design/menus.md`, Options):
+  - **Options:** Display..., Audio... (greyed and skipped until #210), Controls..., Gameplay...,
+    Back.
+  - **Gameplay settings:** the flying settings move from Options to a page of their own, under the
+    owner's names: Auto-Leveling, Aiming Tolerance (was Your gun aim), Enemy Aim (was Enemy gun
+    aim), Collisions (was Mid-air collisions), Targeting Aid, Target Assistance (was
+    Auto-targeting), Cockpit Damage. Values, hints and `settings.txt` keys are unchanged.
+  - **Renames apply everywhere:** the action names (`Aiming tolerance`, `Target assistance /
+    aid`), the banners (`AIMING TOLERANCE:`, `TARGET ASSISTANCE:`) and the pad's `ASSIST` job.
+  - **Navigation Tips** (new, On): Off hides the key-prompt lines along the bottom of every menu
+    screen (`ui::tip`), keeping each row's own hint. Saved as `navigation_tips`; a missing key
+    reads On.
+  - **Controls:** a KEYBOARD | CONTROLLER tab row on its title line, replacing Options'
+    Controller row. Tabs switch by a click, Left/Right on the tab row (Up from the first row or
+    Down from the last), Q/E or LB/RB. Controls opens on the tab of the device used last (the
+    prompts' `pad_last`), and Back from either returns to Options on Controls.
+  - `--menu gameplay` shows the new page; `--menu controls` and `controller` show the two tabs.
 
 ## [0.1.0] - 2026-12-12
 

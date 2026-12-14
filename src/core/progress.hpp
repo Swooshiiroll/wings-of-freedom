@@ -30,8 +30,10 @@ struct Prices {
     float gain_fuel = 0.45f;      // +45% endurance
     float gain_bombs_lb = 500.0f; // 500 lb more carried
     float fit_floor = 0.25f;      // no fit costs less than this share of its part's base price
+    // Armour by zone (#315, design/armour.md): each zone a fit covers, and sealed tanks.
+    int armour_zone = 500;
+    int sealed_tanks = 700;
     // The other parts' set prices.
-    int armour = 400;
     int sight = 300;
     int suppression = 500;
     int bottle = 400;
@@ -46,8 +48,10 @@ struct Prices {
 // first is free, then step2, then step3, and from the fourth step3 times step_growth for each step
 // past the third, rounded to the nearest 500.
 [[nodiscard]] int plane_price(int step, const Prices& p) noexcept;
-// What an old upgrade cost, refunded when an old progress.txt is read (owner, 2026-12-07).
+// What an old upgrade cost, refunded when an old progress.txt is read (owner, 2026-12-07). Armour
+// at the 400 it was sold for: its price is no longer tuned (#315).
 [[nodiscard]] int upgrade_price(Upgrade u, const Prices& p) noexcept;
+inline constexpr int kOldArmourPrice = 400;
 
 struct PlaneProgress {
     bool owned = false;
@@ -66,6 +70,9 @@ struct PlaneProgress {
 // Whether a look is unlocked (Plain always is).
 [[nodiscard]] bool owns_look(const PlaneProgress& p, Look look) noexcept;
 [[nodiscard]] bool owns_fit(const PlaneProgress& p, FitPart part, int step) noexcept;
+// Whether a fit is free to fit without buying: an armour zone's NONE, or the armour it left the
+// factory with (#315).
+[[nodiscard]] bool free_fit(PlaneId plane, FitPart part, int step) noexcept;
 
 // One nation's points and planes, by their step in its line. You always own the first fighter.
 struct NationProgress {
@@ -112,15 +119,19 @@ bool buy_plane(NationProgress& n, int step, const Prices& p) noexcept;
 // stacked one only on the step below it (owner, 2026-12-07).
 [[nodiscard]] BuyState fit_buy_state(const NationProgress& n, int step, FitPart part, int fit,
                                      int price) noexcept;
-// Buys if open, owned but not fitted; false (and nothing changes) otherwise.
+// Buys if open, owned but not fitted; false (and nothing changes) otherwise. An armour kit is
+// owned in every zone it covers (#315).
 bool buy_fit(NationProgress& n, int step, FitPart part, int fit, int price) noexcept;
 
-// progress.txt: `key = value` lines (format 3: format 2's (#267) and the paint looks, #290).
+// progress.txt: `key = value` lines (format 4: format 2's (#267), the paint looks (#290, format
+// 3) and armour by zone, #315).
 [[nodiscard]] std::string to_progress(const Progress& g);
 // Reads a progress text over `g`: what it doesn't mention keeps its value. Each unknown line or
 // bad value adds a line to `errors`. True if there were none. An old file's upgrades (format 1)
 // are refunded at their price (owner, 2026-12-07): the planes go back to their factory fits, the
-// points onto the nation's, and NationProgress::refunded says how many.
+// points onto the nation's, and NationProgress::refunded says how many. An armour step from before
+// armour by zone (format 2 and 3, `<id>.armour = 1`) becomes its kit, and sealed tanks if it sealed
+// them, owned and fitted (owner, 2026-12-10, design/armour_old_saves.md).
 bool from_progress(std::string_view text, Progress& g, std::string& errors,
                    const Prices& prices = Prices{});
 

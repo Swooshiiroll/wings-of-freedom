@@ -11,8 +11,12 @@ namespace wof {
 namespace {
 
 constexpr std::array<const char*, kFitParts> kPartNames{
-    "ENGINE",     "GUNS",       "FUEL",       "ARMOUR",           "BOMBS",
-    "WING FLAPS", "AMMUNITION", "BOMB SIGHT", "FIRE SUPPRESSION", "REAR GUNNER"};
+    "ENGINE",      "GUNS",       "FUEL",
+    "ARMOUR",      "BOMBS",      "WING FLAPS",
+    "AMMUNITION",  "BOMB SIGHT", "FIRE SUPPRESSION",
+    "REAR GUNNER", "PILOT",      "ENGINE",
+    "WINGS",       "TAIL",       "FUSELAGE",
+    "TANKS"};
 
 // The row of the screen's ladder the fitted step of `part` is on.
 [[nodiscard]] int fitted_row(PlaneId plane, const Outfit& l, int part) noexcept {
@@ -21,6 +25,30 @@ constexpr std::array<const char*, kFitParts> kPartNames{
     }
     const auto pt = static_cast<FitPart>(part);
     return fit_row_of(plane, pt, l.at(pt));
+}
+
+// The highlighted part's or zone's fitted row, or 0 on BACK.
+[[nodiscard]] int highlighted_row(const Fitting& f, const Outfit& l) noexcept {
+    return fitting_on_back(f) ? 0 : fitted_row(f.plane, l, part_index(fitting_part(f)));
+}
+
+// Into ARMOUR's zones, on PILOT; and back out onto ARMOUR.
+void open_zones(Fitting& f, const Outfit& l) noexcept {
+    f.in_zones = true;
+    f.in_fits = false;
+    f.zone = 0;
+    f.fit = highlighted_row(f, l);
+}
+void close_zones(Fitting& f, const Outfit& l) noexcept {
+    f.in_zones = false;
+    f.in_fits = false;
+    f.part = part_index(FitPart::Armour);
+    f.fit = highlighted_row(f, l);
+}
+
+// Whether the cursor is on ARMOUR in the parts list.
+[[nodiscard]] bool on_armour(const Fitting& f) noexcept {
+    return !f.in_zones && !f.in_fits && f.part == part_index(FitPart::Armour);
 }
 
 // An outfit with one part on `step`, the rest at the factory's.
@@ -43,7 +71,7 @@ constexpr std::array<const char*, kFitParts> kPartNames{
 } // namespace
 
 int fit_parts(PlaneId plane) noexcept {
-    return takes_rear_gunner(plane) ? kFitParts : kFitParts - 1;
+    return takes_rear_gunner(plane) ? kListParts : kListParts - 1;
 }
 
 const char* part_name(FitPart part) noexcept {
@@ -51,21 +79,38 @@ const char* part_name(FitPart part) noexcept {
 }
 
 bool factory_part(PlaneId plane, FitPart part) noexcept {
+    if (part == FitPart::Armour) {
+        return false; // it opens the zones
+    }
     return ladder_steps(plane, part) <= 1;
+}
+
+std::string armour_summary(std::uint8_t zones) {
+    const bool sealed = (zones & zone_bit(FitPart::Tanks)) != 0;
+    int n = 0;
+    for (int z = 0; z < kArmourZones; ++z) {
+        n += zone_part(z) != FitPart::Tanks && ((zones >> z) & 1) != 0 ? 1 : 0;
+    }
+    if (n == 0) {
+        return sealed ? "SEALED" : "NONE";
+    }
+    std::string out = std::to_string(n) + (n == 1 ? " ZONE" : " ZONES");
+    return sealed ? out + ", SEALED" : out;
 }
 
 std::string fit_note(PlaneId plane, FitPart part, int step) {
     if (const LadderStep* f = find_step(plane, part, step)) {
         return f->note;
     }
+    if (is_zone(part)) {
+        const ArmourStep* a = armour_step(plane, part, step);
+        return a != nullptr ? a->note : "";
+    }
     if (const char* note = fit_text_note(plane, part_index(part), step)) {
         return note;
     }
     if (part == FitPart::Flaps && factory_flaps(plane)) {
         return factory_flaps_note();
-    }
-    if (part == FitPart::Armour && factory_armour(plane)) {
-        return "FITTED AT THE FACTORY.";
     }
     return {}; // a part the factory left empty: its name says NONE, and no note claims more
 }
@@ -109,6 +154,22 @@ float fit_gain(PlaneId plane, FitPart part, int step, const WeaponParams& w) noe
 
 int fit_price(PlaneId plane, FitPart part, int step, const Prices& p,
               const WeaponParams& w) noexcept {
+    if (is_zone(part)) {
+        // Armour by zone (#315): each zone a fit covers, and sealed tanks; NONE and factory armour
+        // free.
+        const ArmourStep* a = armour_step(plane, part, step);
+        if (a == nullptr || a->covers == 0 || a->factory) {
+            return 0;
+        }
+        if (part == FitPart::Tanks) {
+            return p.sealed_tanks;
+        }
+        int zones = 0;
+        for (int z = 0; z < kArmourZones; ++z) {
+            zones += (a->covers >> z) & 1;
+        }
+        return p.armour_zone * zones;
+    }
     if (step <= 0) {
         return 0;
     }
@@ -129,7 +190,13 @@ int fit_price(PlaneId plane, FitPart part, int step, const Prices& p,
     case FitPart::Bombs:
         return by_gain(p.bombs, p.gain_bombs_lb);
     case FitPart::Armour:
-        return p.armour;
+    case FitPart::ArmourPilot:
+    case FitPart::ArmourEngine:
+    case FitPart::ArmourWings:
+    case FitPart::ArmourTail:
+    case FitPart::ArmourFuselage:
+    case FitPart::Tanks:
+        return 0; // ARMOUR opens the zones, priced above
     case FitPart::Flaps:
         return p.flaps;
     case FitPart::Ammo:
@@ -149,6 +216,16 @@ LadderOrder ladder_order(PlaneId plane, FitPart part) noexcept {
     o.count = std::clamp(ladder_steps(plane, part), 1, kMaxSteps);
     for (int s = 0; s < o.count; ++s) {
         o.step[static_cast<std::size_t>(s)] = s;
+    }
+    if (is_zone(part) && armour_steps(plane, part) == o.count) {
+        // An armour zone: the order of its table (NONE, the factory kit, then lightest first).
+        int row = 0;
+        for (const ArmourStep& a : all_armour()) {
+            if (a.plane == plane && a.part == part_index(part) && row < o.count) {
+                o.step[static_cast<std::size_t>(row++)] = a.step;
+            }
+        }
+        return o;
     }
     if (find_step(plane, part, 1) == nullptr) {
         return o; // a generic part: its steps already go up
@@ -211,8 +288,16 @@ FitState fit_state(const NationProgress& n, int line_step, FitPart part, int ste
     return FitState::Locked;
 }
 
+int fitting_rows(const Fitting& f) noexcept {
+    return f.in_zones ? kArmourZones : fit_parts(f.plane);
+}
+
+int fitting_row(const Fitting& f) noexcept {
+    return f.in_zones ? f.zone : f.part;
+}
+
 bool fitting_on_back(const Fitting& f) noexcept {
-    return !f.in_fits && f.part >= fit_parts(f.plane);
+    return !f.in_fits && fitting_row(f) >= fitting_rows(f);
 }
 
 Fitting open_fitting(PlaneId plane, int line_step, const Outfit& fitted, bool training) noexcept {
@@ -230,22 +315,44 @@ void fitting_move(Fitting& f, int by, const Outfit& fitted) noexcept {
         f.fit = std::clamp(f.fit + by, 0, ladder_steps(f.plane, fitting_part(f)) - 1);
         return;
     }
-    const int part = std::clamp(f.part + by, 0, fit_parts(f.plane)); // the last is BACK
-    if (part != f.part) {
-        f.part = part;
-        f.fit = fitting_on_back(f) ? 0 : fitted_row(f.plane, fitted, part);
+    int& row = f.in_zones ? f.zone : f.part;
+    const int to = std::clamp(row + by, 0, fitting_rows(f)); // the last is BACK
+    if (to != row) {
+        row = to;
+        f.fit = highlighted_row(f, fitted);
     }
 }
 
-FitAction fitting_side(Fitting& f, int dir) noexcept {
+FitAction fitting_side(Fitting& f, int dir, const Outfit& fitted) noexcept {
     f.confirm = false;
+    if (dir < 0 && !f.in_fits && f.in_zones) {
+        close_zones(f, fitted); // up one level, onto ARMOUR (owner, 2026-12-10)
+        return FitAction::None;
+    }
     if (dir < 0 && !f.in_fits && f.left_closes) { // on the parts or BACK (#298)
         return FitAction::Back;
+    }
+    if (dir > 0 && on_armour(f)) {
+        open_zones(f, fitted);
+        return FitAction::None;
     }
     if (!fitting_on_back(f)) {
         f.in_fits = dir > 0;
     }
     return FitAction::None;
+}
+
+bool fitting_back(Fitting& f, const Outfit& fitted) noexcept {
+    if (!f.in_zones) {
+        return false;
+    }
+    f.confirm = false;
+    if (f.in_fits) {
+        f.in_fits = false; // a zone's fits: back to the zones
+    } else {
+        close_zones(f, fitted);
+    }
+    return true;
 }
 
 void fitting_point(Fitting& f, bool in_fits, int index, const Outfit& fitted) noexcept {
@@ -260,35 +367,58 @@ void fitting_point(Fitting& f, bool in_fits, int index, const Outfit& fitted) no
         f.fit = index;
         return;
     }
-    if (index < 0 || index > fit_parts(f.plane)) {
+    if (index < 0 || index > fitting_rows(f)) {
         return;
     }
-    if (f.in_fits || index != f.part) {
+    int& row = f.in_zones ? f.zone : f.part;
+    if (f.in_fits || index != row) {
         f.confirm = false;
     }
     f.in_fits = false;
-    if (index != f.part) {
-        f.part = index;
-        f.fit = fitting_on_back(f) ? 0 : fitted_row(f.plane, fitted, index);
+    if (index != row) {
+        row = index;
+        f.fit = highlighted_row(f, fitted);
     }
+}
+
+Outfit fitting_preview(const Fitting& f, const Outfit& fitted) noexcept {
+    Outfit next = fitted;
+    if (fitting_on_back(f)) {
+        return next;
+    }
+    const FitPart part = fitting_part(f);
+    if (is_zone(part)) {
+        fit_armour(f.plane, next, part, fitting_step(f));
+    } else if (part != FitPart::Armour) {
+        next.set(part, fitting_step(f));
+    }
+    return next;
 }
 
 FitAction fitting_select(Fitting& f, NationProgress& n, const Prices& prices,
                          const WeaponParams& w) {
+    PlaneProgress& p = n.planes[static_cast<std::size_t>(f.line_step)];
     if (fitting_on_back(f)) {
+        if (f.in_zones) {
+            close_zones(f, p.fitted); // the zones' BACK: back to the parts (owner, 2026-12-10)
+            return FitAction::None;
+        }
         return FitAction::Back;
     }
     if (!f.in_fits) {
-        fitting_side(f, 1);
+        fitting_side(f, 1, p.fitted);
         return FitAction::None;
     }
     const FitPart part = fitting_part(f);
     const int step = fitting_step(f);
     const int price = fit_price(f.plane, part, step, prices, w);
-    PlaneProgress& p = n.planes[static_cast<std::size_t>(f.line_step)];
     switch (fit_state(n, f.line_step, part, step, price)) {
     case FitState::Owned:
-        p.fitted.set(part, step);
+        if (is_zone(part)) {
+            fit_armour(f.plane, p.fitted, part, step); // a kit into every zone it covers
+        } else {
+            p.fitted.set(part, step);
+        }
         f.confirm = false;
         return FitAction::Changed;
     case FitState::Open:
@@ -309,22 +439,31 @@ FitAction fitting_select(Fitting& f, NationProgress& n, const Prices& prices,
 
 FitAction fitting_select_training(Fitting& f, Outfit& fitted, const PlaneProgress* bought) {
     if (fitting_on_back(f)) {
+        if (f.in_zones) {
+            close_zones(f, fitted);
+            return FitAction::None;
+        }
         return FitAction::Back;
     }
     if (!f.in_fits) {
-        fitting_side(f, 1);
+        fitting_side(f, 1, fitted);
         return FitAction::None;
     }
     const FitPart part = fitting_part(f);
     const int step = fitting_step(f);
-    if (fitted.at(part) == step || (bought != nullptr && !owns_fit(*bought, part, step))) {
+    if (fitted.at(part) == step ||
+        (bought != nullptr && !owns_fit(*bought, part, step) && !free_fit(f.plane, part, step))) {
         return FitAction::None; // on already, or not bought in this save (#310)
     }
-    fitted.set(part, step);
+    if (is_zone(part)) {
+        fit_armour(f.plane, fitted, part, step);
+    } else {
+        fitted.set(part, step);
+    }
     return FitAction::Changed;
 }
 
-PlaneStats plane_stats(const PlaneRules& pr, bool armour, const PlaneScale& s,
+PlaneStats plane_stats(const PlaneRules& pr, std::uint8_t armour, const PlaneScale& s,
                        const WeaponParams& w) noexcept {
     PlaneStats out;
     out.mph = mph_of(pr.flight.max_level_u_s, s);

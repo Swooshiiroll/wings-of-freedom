@@ -419,9 +419,56 @@ Part burst_part(const Body& b, const DamageParams& d, Rng& rng) noexcept {
     }
 }
 
-void apply_hit(Body& b, Part p, float damage, const DamageParams& d) noexcept {
+float armour_share(Part p, const DamageParams& d) noexcept {
+    std::uint8_t zone = 0;
+    switch (p) {
+    case Part::Engine:
+    case Part::Engine2:
+        zone = kArmourEngine; // one fit covers both of a twin's
+        break;
+    case Part::LeftWing:
+    case Part::RightWing:
+        zone = kArmourWings;
+        break;
+    case Part::Fuselage:
+        zone = kArmourFuselage;
+        break;
+    case Part::Tail:
+        zone = kArmourTail;
+        break;
+    case Part::Cockpit:
+    case Part::NoseGunner:
+    case Part::DorsalGunner:
+    case Part::VentralGunner:
+        zone = kArmourPilot; // crew armour: the gunners too (owner, 2026-12-10)
+        break;
+    }
+    return (d.armour & zone) != 0 ? std::clamp(d.armour_share, 0.0f, 1.0f) : 1.0f;
+}
+
+void apply_hit(Body& b, Part p, float damage, const DamageParams& d, bool armoured) noexcept {
     if (b.unhurt) {
         return;
+    }
+    if (armoured && p == Part::Fuselage && b.damage.fuselage > 0.0f) {
+        // The fuselage's armour on what it takes; what's left over reaches the tail as it came,
+        // for the tail's own armour.
+        const float share = armour_share(Part::Fuselage, d);
+        const float taken = damage * share;
+        if (taken <= b.damage.fuselage || share <= 0.0f) {
+            apply_hit(b, Part::Fuselage, taken, d);
+            return;
+        }
+        const float spare = (taken - b.damage.fuselage) / share;
+        apply_hit(b, Part::Fuselage, b.damage.fuselage, d);
+        hit_tail(b, spare * armour_share(Part::Tail, d));
+        return;
+    }
+    if (armoured) {
+        // A round or a burst (#315, design/armour.md): an armoured zone takes its share. A hit on a
+        // destroyed fuselage reaches the tail.
+        const Part zone = p == Part::Fuselage ? Part::Tail : p;
+        damage *= armour_share(zone, d);
     }
     Damage& m = b.damage;
     switch (p) {
@@ -521,7 +568,7 @@ float bonus_share(const Body& b, const DamageParams& d) noexcept {
 void apply_own_hit(Body& b, Part p, float damage, const DamageParams& d) noexcept {
     const float before = damage_share(b, d);
     const std::array<bool, 2> struck = b.damage.struck;
-    apply_hit(b, p, damage, d);
+    apply_hit(b, p, damage, d, true); // a burst: armour takes its share
     b.damage.self_share += damage_share(b, d) - before;
     for (std::size_t e = 0; e < struck.size(); ++e) {
         b.damage.own_strike[e] = b.damage.own_strike[e] || (!struck[e] && b.damage.struck[e]);

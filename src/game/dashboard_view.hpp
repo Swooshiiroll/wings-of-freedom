@@ -22,8 +22,11 @@ class DashboardView {
     DashboardView(const DashboardView&) = delete;
     DashboardView& operator=(const DashboardView&) = delete;
 
-    // At the bottom of the current render target, view_w x view_h art pixels.
-    void draw(const PanelState& s, int view_w, int view_h);
+    // At the bottom of the current render target, view_w x view_h art pixels. `slide` is how much
+    // of the panel is still below the bottom (the mission intro's slide up, core/intro.hpp's
+    // panel_slide): 1 all of it, 0 none, the panel and its colour beside it pushed down by that
+    // share of its height in whole rows (panel_slide_rows).
+    void draw(const PanelState& s, int view_w, int view_h, float slide = 0.0f);
 
     // Shot down: the shattered canopy over the w x h play area at the target's top left.
     void draw_canopy(int w, int h);

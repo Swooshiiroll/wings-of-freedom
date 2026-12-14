@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -10,6 +11,7 @@
 #include "core/planes.hpp"
 #include "core/progress.hpp"
 #include "core/settings.hpp"
+#include "core/summary_layout.hpp"
 
 namespace wof {
 
@@ -21,12 +23,13 @@ enum class MenuPage : std::uint8_t {
     Closed,
     Pause,
     Options,
-    Controls,
-    Controller, // pads: which is yours, its options and buttons (design/controller.md)
+    Controls,   // the Controls page's Keyboard tab (#358)
+    Controller, // its Controller tab: your pad, its options and buttons (design/controller.md)
     Training,
     Display,
-    Base, // landed: take off, shop (the fitting screen, #262) or stand down (design/base.md)
-    End   // the run's end screen: fly again, the hangar, options, main menu, quit (#234)
+    Gameplay, // Gameplay settings (#358): the flying and menu options
+    Base,     // landed: take off, shop (the fitting screen, #262) or stand down (design/base.md)
+    End       // the run's end screen: fly again, the hangar, options, main menu, quit (#234)
 };
 
 enum class MenuInput : std::uint8_t {
@@ -119,20 +122,30 @@ enum DisplayRow : int {
     kDisplayBack,
     kDisplayRows
 };
+// Options: its groups (owner, 2026-12-13, #358). Audio is greyed until #210 fills it.
 enum OptionsRow : int {
-    kOptionsControls,
-    kOptionsController,
     kOptionsDisplay,
-    kOptionsAutoLevel,
-    kOptionsYourAim,
-    kOptionsEnemyAim,
-    kOptionsCollisions,
-    kOptionsTargeting,
-    kOptionsAutoTargeting,
-    kOptionsCockpit,
+    kOptionsAudio,
+    kOptionsControls,
+    kOptionsGameplay,
     kOptionsBack,
     kOptionsRows
 };
+// Gameplay settings (#358), in the owner's order.
+enum GameplayRow : int {
+    kGameplayAutoLevel,
+    kGameplayAim,        // Aiming Tolerance: your gun aim's height rule
+    kGameplayEnemyAim,   // Enemy Aim
+    kGameplayCollisions, // Collisions
+    kGameplayTargeting,  // Targeting Aid
+    kGameplayAssistance, // Target Assistance: auto-targeting
+    kGameplayCockpit,    // Cockpit Damage
+    kGameplayTips,       // Navigation Tips
+    kGameplayBack,
+    kGameplayRows
+};
+// The Controls page's tabs (#358).
+enum class ControlsTab : std::uint8_t { Keyboard, Controller };
 // At base: a campaign run's rows. In training: Take off, then Leave training.
 enum BaseRow : int { kBaseTakeOff, kBaseShop, kBaseStandDown, kBaseRows };
 // Controls: one row per action, then reset and back.
@@ -174,13 +187,29 @@ struct Menu {
     // and the host's has Players.
     int network = 0;
     std::vector<std::string> report; // at base: what the sortie earned
+    // The end menu's stats, above its rows in the same window (#348): the run's summary, or
+    // training's one line. Set each frame from the room the view has (core/summary_layout.hpp).
+    std::vector<SummaryRow> end_rows;
     // Training inside a save (#310): its progress, so the Plane row offers only the planes it owns.
     const Progress* own = nullptr;
-    std::vector<std::string> pads;       // the connected pads' names: Controller, and Options'
+    std::vector<std::string> pads;       // the connected pads' names: Controller, and Gameplay's
                                          // auto-leveling (Joystick Relative only with one, #325)
     int pad = 0;                         // and which of them is yours
     PadModel pad_model = PadModel::Xbox; // Controller: whose buttons it shows
+    // The Controls page (#358): the cursor on its tab row; and whether the pad was used last,
+    // which the page opens on (set by the front end, as the prompts follow it).
+    bool on_tabs = false;
+    bool pad_last = false;
 };
+
+// Whether a row can be chosen: Options' Audio is greyed until #210.
+[[nodiscard]] bool menu_row_open(const Menu& m, int row) noexcept;
+// The Controls page's tab now shown, or none on another page.
+[[nodiscard]] std::optional<ControlsTab> controls_tab(const Menu& m) noexcept;
+// Switches the Controls page to a tab (Q/E, the pad's bumpers, a click on it, or Left/Right on the
+// tab row): the other tab opens on its first row, and the tab already shown stays as it is. The
+// cursor stays on the tab row if it was there; `onto_tabs` puts it there (a click on a tab).
+void menu_tab(Menu& m, ControlsTab tab, bool onto_tabs = false) noexcept;
 
 // What a pause row does, and the row of an item.
 [[nodiscard]] PauseItem pause_item(bool training, int row, int network = 0) noexcept;
@@ -243,12 +272,38 @@ struct MenuHit {
                                bool training = false, bool preflight = false,
                                bool foe_choice = false) noexcept;
 
+// The Controls page's tab row (#358): where it is (the page's title line), and the tab under a view
+// position (none if none).
+struct MenuTabs {
+    float y = 0.0f; // the labels' top
+    float h = 12.0f;
+    std::array<float, 2> x{}; // each tab's left, Keyboard then Controller
+    std::array<float, 2> w{};
+};
+[[nodiscard]] MenuTabs menu_tabs(const Menu& m, int view_w, int view_h) noexcept;
+[[nodiscard]] std::optional<ControlsTab> menu_tab_hit(const Menu& m, int view_w, int view_h,
+                                                      float px, float py) noexcept;
+
 // The same for the menu as it is: its page, with that page's rows (Pause and Base in training, the
 // end menu with or without Hangar).
 [[nodiscard]] int menu_rows(const Menu& m) noexcept;
 [[nodiscard]] MenuLayout menu_layout(const Menu& m, int view_w, int view_h) noexcept;
 [[nodiscard]] MenuHit menu_hit(const Menu& m, int view_w, int view_h, float px, float py) noexcept;
-// The top of the end menu's panel in a view `view_h` tall: the run's summary sits above it.
+// The top of the end menu's panel in a view `view_h` tall: the run's stats sit above it, in the
+// same window (#348). The room for them is from 2 px down to here.
 [[nodiscard]] float end_menu_top(const Menu& m, int view_h) noexcept;
+
+// The end screen's one window in a view `view_w` x `view_h`: the stats (`m.end_rows`) over the
+// menu's panel, which stays where it always was, with a divider between them.
+struct EndWindow {
+    float x = 0.0f; // the window's left and top,
+    float y = 0.0f;
+    float w = 0.0f; // and its size
+    float h = 0.0f;
+    float divider_y = 0.0f; // the line between the stats and the menu (the menu panel's top)
+    float stats_x = 0.0f;   // the stats' columns: a frame centred, where they always were,
+    float frame_w = 0.0f;   // this wide (340 px)
+};
+[[nodiscard]] EndWindow end_window(const Menu& m, int view_w, int view_h) noexcept;
 
 } // namespace wof

@@ -287,9 +287,9 @@ const char* action_name(Action a) noexcept {
     case Action::Cannons:
         return "Cannons";
     case Action::AimForgiveness:
-        return "Aim forgiveness";
+        return "Aiming tolerance"; // the Gameplay settings' names (#358)
     case Action::AutoTargeting:
-        return "Auto-target / aid";
+        return "Target assistance / aid";
     case Action::Extinguish:
         return "Extinguisher";
     case Action::ZoomIn:
@@ -507,6 +507,7 @@ std::string to_settings(const Settings& s) {
     out += std::string("frame_rate = ") + (s.show_fps ? "on" : "off") + "\n";
     out += std::string("vsync = ") + (s.vsync ? "on" : "off") + "\n";
     out += std::string("needle_wag = ") + (s.needle_wag ? "on" : "off") + "\n";
+    out += std::string("navigation_tips = ") + (s.nav_tips ? "on" : "off") + "\n";
     out += std::string("nation = ") + nation_word(s.nation) + "\n";
     out += range_lines(s.range);
     out += std::string("pad_invert = ") + (s.pad.invert ? "on" : "off") + "\n";
@@ -572,6 +573,8 @@ bool from_settings(std::string_view text, Settings& s, std::string& errors) {
             ok = parse_cockpit_mode(value, s.cockpit);
         } else if (key == "needle_wag") {
             ok = parse_switch(value, s.needle_wag);
+        } else if (key == "navigation_tips") {
+            ok = parse_switch(value, s.nav_tips);
         } else if (key == "panel_size") {
             ok = true; // the size option of before the pixel dashboard: ignored
         } else if (key == "nation") {

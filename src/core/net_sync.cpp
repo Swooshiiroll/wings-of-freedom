@@ -734,7 +734,7 @@ std::vector<std::uint8_t> encode(const GameStart& m) {
     w.u64(m.seed);
     put_enum(w, m.enemy);
     w.u32(m.occupied);
-    w.u8(pack({m.friendly_fire, m.teamkill_penalty, m.enemy_collisions}));
+    w.u8(pack({m.friendly_fire, m.teamkill_penalty, m.enemy_collisions, m.opening}));
     put_enum(w, m.enemy_height_rule);
     w.varint(static_cast<std::uint32_t>(m.fits.size()));
     for (const Fit& f : m.fits) {
@@ -757,6 +757,7 @@ bool decode(std::span<const std::uint8_t> msg, GameStart& out) {
     m.friendly_fire = bit(f, 0);
     m.teamkill_penalty = bit(f, 1);
     m.enemy_collisions = bit(f, 2);
+    m.opening = bit(f, 3);
     m.enemy_height_rule = get_enum(r, HeightRule::AutoAim);
     const std::uint32_t fits = get_count(r, static_cast<std::uint32_t>(kMaxSeats));
     for (std::uint32_t i = 0; i < fits && r.ok(); ++i) {

@@ -121,7 +121,7 @@ void DashboardView::draw_canopy(int w, int h) {
     SDL_RenderTexture(renderer_, canopy_, nullptr, &dst);
 }
 
-void DashboardView::draw(const PanelState& s, int view_w, int view_h) {
+void DashboardView::draw(const PanelState& s, int view_w, int view_h, float slide) {
     if (texture_ == nullptr) {
         texture_ = SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_ARGB8888,
                                      SDL_TEXTUREACCESS_STREAMING, kPanelW, kPanelH);
@@ -137,8 +137,9 @@ void DashboardView::draw(const PanelState& s, int view_w, int view_h) {
     SDL_UpdateTexture(texture_, nullptr, canvas_.pixels().data(),
                       kPanelW * static_cast<int>(sizeof(Colour)));
 
-    const auto top = static_cast<float>(view_h - kPanelH);
-    // A wider screen: the panel's colour (and its top edge) out to both sides.
+    // Sliding in, it's pushed down whole rows, the part below the bottom cut off.
+    const auto top = static_cast<float>(view_h - kPanelH + panel_slide_rows(slide, kPanelH));
+    // A wider screen: the panel's colour (and its top edge) out to both sides, sliding with it.
     const auto band = [this](Colour c, const SDL_FRect& r) {
         SDL_SetRenderDrawColor(renderer_, static_cast<Uint8>((c >> 16u) & 0xffu),
                                static_cast<Uint8>((c >> 8u) & 0xffu), static_cast<Uint8>(c & 0xffu),

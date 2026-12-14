@@ -131,7 +131,7 @@ std::optional<float> HoldTimer::share() const noexcept {
 
 SettingNotice cycle_aim(Settings& s) {
     s.your_aim = static_cast<HeightRule>((static_cast<int>(s.your_aim) + 1) % kHeightRules);
-    return {std::string("GUN AIM: ") + height_rule_name(s.your_aim), false};
+    return {std::string("AIMING TOLERANCE: ") + height_rule_name(s.your_aim), false};
 }
 
 SettingNotice cycle_auto_targeting(Settings& s) {
@@ -140,7 +140,7 @@ SettingNotice cycle_auto_targeting(Settings& s) {
     }
     s.auto_targeting =
         static_cast<AutoTargeting>((static_cast<int>(s.auto_targeting) + 1) % kAutoTargetings);
-    return {std::string("AUTO-TARGETING: ") + auto_targeting_name(s.auto_targeting), false};
+    return {std::string("TARGET ASSISTANCE: ") + auto_targeting_name(s.auto_targeting), false};
 }
 
 SettingNotice toggle_targeting_aid(Settings& s) {

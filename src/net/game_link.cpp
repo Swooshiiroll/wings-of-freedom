@@ -63,9 +63,10 @@ void HostLink::send_roster() {
     host_.broadcast(Channel::Session, roster, true);
 }
 
-void HostLink::send_start(int seat, const World& w) {
+void HostLink::send_start(int seat, const World& w, bool opening) {
     // The battle's setup as it stands (who's in it now), and the guns on the ground.
     GameStart g = start_;
+    g.opening = opening;
     g.occupied = 0;
     for (std::size_t s = 0; s < w.seats.size(); ++s) {
         if (w.seats[s].state != SeatState::Empty) {
@@ -85,7 +86,7 @@ void HostLink::start(const World& w, const GameStart& start) {
     for (std::size_t s = 1; s < names_.size(); ++s) {
         flak_due_[s] = !names_[s].empty();
         if (!names_[s].empty()) {
-            send_start(static_cast<int>(s), w);
+            send_start(static_cast<int>(s), w, start.opening);
         }
     }
 }
@@ -143,7 +144,7 @@ void HostLink::service(World& w, const Rules& rules) {
                 if (seat < flak_due_.size()) {
                     flak_due_[seat] = true;
                 }
-                send_start(e.seat, w);
+                send_start(e.seat, w, false); // a late joiner: no opening
             }
             send_roster();
             news_.push_back(e.info.name + " JOINED");

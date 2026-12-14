@@ -122,7 +122,7 @@ int upgrade_price(Upgrade u, const Prices& p) noexcept {
     case Upgrade::Fuel:
         return p.fuel;
     case Upgrade::Armour:
-        return p.armour;
+        return kOldArmourPrice;
     case Upgrade::Bombs:
         return p.bombs;
     case Upgrade::Suppression:
@@ -177,6 +177,13 @@ bool owns_fit(const PlaneProgress& p, FitPart part, int step) noexcept {
             (1u << static_cast<unsigned>(step))) != 0;
 }
 
+bool free_fit(PlaneId plane, FitPart part, int step) noexcept {
+    if (!is_zone(part)) {
+        return false;
+    }
+    return step == armour_none_step(plane, part) || factory_fit(plane, part, step);
+}
+
 BuyState fit_buy_state(const NationProgress& n, int step, FitPart part, int fit,
                        int price) noexcept {
     if (!valid_step(n, step) || !n.planes[static_cast<std::size_t>(step)].owned) {
@@ -187,7 +194,7 @@ BuyState fit_buy_state(const NationProgress& n, int step, FitPart part, int fit,
     if (fit < 0 || fit >= ladder_steps(plane, part)) {
         return BuyState::Locked;
     }
-    if (owns_fit(p, part, fit)) {
+    if (owns_fit(p, part, fit) || free_fit(plane, part, fit)) {
         return BuyState::Owned;
     }
     if (fit_stacks(part) && !owns_fit(p, part, fit - 1)) {
@@ -201,16 +208,29 @@ bool buy_fit(NationProgress& n, int step, FitPart part, int fit, int price) noex
         return false;
     }
     n.points -= price;
-    std::uint16_t& owned =
-        n.planes[static_cast<std::size_t>(step)].fits[static_cast<std::size_t>(part_index(part))];
-    owned = static_cast<std::uint16_t>(owned | (1u << static_cast<unsigned>(fit)));
+    PlaneProgress& p = n.planes[static_cast<std::size_t>(step)];
+    const auto own = [&p](FitPart pt, int s) {
+        std::uint16_t& owned = p.fits[static_cast<std::size_t>(part_index(pt))];
+        owned = static_cast<std::uint16_t>(owned | (1u << static_cast<unsigned>(s)));
+    };
+    if (is_zone(part)) {
+        // An armour kit is owned in every zone it covers (#315).
+        const PlaneId plane = fighter_line(n.nation)[static_cast<std::size_t>(step)];
+        for (int z = 0; z < kArmourZones; ++z) {
+            if (const int s = kit_step_in(plane, part, fit, zone_part(z)); s > 0) {
+                own(zone_part(z), s);
+            }
+        }
+    } else {
+        own(part, fit);
+    }
     return true;
 }
 
 std::string to_progress(const Progress& g) {
     std::string out =
         "# Wings of Freedom progress: points, planes, their fits and their paint, per "
-        "nation.\nformat = 3\n";
+        "nation.\nformat = 4\n";
     for (const Nation nation : kRosterNations) {
         const NationProgress& n = g.nations[static_cast<std::size_t>(nation_slot(nation))];
         const FighterLine line = fighter_line(nation);
@@ -263,6 +283,8 @@ std::string to_progress(const Progress& g) {
 bool from_progress(std::string_view text, Progress& g, std::string& errors, const Prices& prices) {
     const std::size_t errors_before = errors.size();
     std::array<int, kRosterNations.size()> refund{};
+    // The planes with an armour step from before armour by zone (#315), converted once read.
+    std::array<std::array<bool, kMaxLine>, kRosterNations.size()> old_armour_step{};
     KeyValueLines lines(text);
     while (lines.next()) {
         if (lines.bad()) {
@@ -272,7 +294,7 @@ bool from_progress(std::string_view text, Progress& g, std::string& errors, cons
         const std::string_view key = lines.key();
         const std::string_view value = lines.value();
         if (key == "format") {
-            continue; // format 2 and 3's line; a file without one is format 1, upgrades refunded
+            continue; // format 2 to 4's line; a file without one is format 1, upgrades refunded
         }
         const auto dot = key.find('.');
         const std::string_view who = key.substr(0, dot);
@@ -328,6 +350,10 @@ bool from_progress(std::string_view text, Progress& g, std::string& errors, cons
                     if (known) {
                         (what == "best_kills" ? p.best_kills : p.best_wave) = v;
                     }
+                } else if (what == "armour") {
+                    // Format 2 and 3's one armour step (#315): its kit, owned and fitted, below.
+                    known = value == "1" || trim(value).empty();
+                    old_armour_step[slot][step] = known && value == "1";
                 } else if (parse_part(what, part)) {
                     known = parse_owned_list(value, line[step], part, p);
                 }
@@ -344,12 +370,34 @@ bool from_progress(std::string_view text, Progress& g, std::string& errors, cons
         n.points += refund[slot];
         n.refunded += refund[slot];
         n.planes[0].owned = true;
-        for (PlaneProgress& p : n.planes) {
+        const FighterLine line = fighter_line(n.nation);
+        for (std::size_t step = 0; step < n.planes.size(); ++step) {
+            PlaneProgress& p = n.planes[step];
+            const PlaneId plane = step < line.size() ? line[step] : PlaneId::P26A;
+            if (step < line.size() && old_armour_step[slot][step]) {
+                // An armour step from before armour by zone: its kit, and sealed tanks if it sealed
+                // them, owned and fitted whether or not it was on (owner, 2026-12-10).
+                Outfit kit;
+                old_armour(plane, kit);
+                for (int z = 0; z < kArmourZones; ++z) {
+                    const FitPart zp = zone_part(z);
+                    if (kit.at(zp) != 0 && !free_fit(plane, zp, kit.at(zp))) {
+                        std::uint16_t& owned = p.fits[static_cast<std::size_t>(part_index(zp))];
+                        owned = static_cast<std::uint16_t>(
+                            owned | (1u << static_cast<unsigned>(kit.at(zp))));
+                    }
+                }
+                old_armour(plane, p.fitted);
+            }
             for (int part = 0; part < kFitParts; ++part) {
                 const auto pt = static_cast<FitPart>(part);
-                if (!owns_fit(p, pt, p.fitted.at(pt))) {
+                if (!owns_fit(p, pt, p.fitted.at(pt)) &&
+                    !(step < line.size() && free_fit(plane, pt, p.fitted.at(pt)))) {
                     p.fitted.set(pt, 0);
                 }
+            }
+            if (step < line.size()) {
+                p.fitted = clamp_outfit(plane, p.fitted);
             }
             if (!owns_look(p, p.look)) {
                 p.look = Look::Plain; // a look worn has to be one unlocked

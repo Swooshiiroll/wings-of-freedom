@@ -49,7 +49,7 @@ your spec is #210, which builds them.
 **Not yours:**
 - **The music:** `core/music.*`, `game/music_player.*` and `assets/music/` are `wof-music`'s. It
   plays through your voices and bus.
-- **The main session's:** the Options > Sound page and its settings, the menu hooks for menu
+- **The main session's:** the Options > Audio page and its settings, the menu hooks for menu
   sounds (#212), and new simulation events such as "shot fired" (weapons are its area). If a
   sound needs one, stop and report it.
 - **The visual effects:** `game/effects.*` is `wof-texture`'s. Never hook into it; read the

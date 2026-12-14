@@ -1,3 +1,4 @@
+#include <cmath>
 #include <string>
 #include <vector>
 
@@ -9,6 +10,7 @@
 #include "core/seats.hpp"
 #include "core/tuning.hpp"
 #include "core/unlocks.hpp"
+#include "core/waves.hpp"
 
 #include <doctest/doctest.h>
 
@@ -114,6 +116,53 @@ TEST_CASE("A save change the Hangar couldn't make is refused whole, the save unt
         w.nations[1].nation = Nation::US;
         CHECK(refused(w));
     }
+}
+
+TEST_CASE("Armour by zone on a multiplayer save: factory armour off for free, a kit bought once") {
+    const FighterLine line = fighter_line(Nation::US);
+    bool took_off = false;
+    bool bought_kit = false;
+    for (std::size_t s = 0; s < line.size(); ++s) {
+        const PlaneId plane = line[s];
+        for (int z = 0; z < kArmourZones; ++z) {
+            const FitPart zone = zone_part(z);
+            // The factory's armour taken off: NONE is free, never bought, so the host takes it.
+            const int none = armour_none_step(plane, zone);
+            if (!took_off && factory_fit(plane, zone, 0) && none > 0) {
+                Progress save;
+                us(save).planes[s].owned = true;
+                Progress wanted = save;
+                fit_armour(plane, us(wanted).planes[s].fitted, zone, none);
+                REQUIRE(hangar_change(save, wanted, kPrices, kWeapons));
+                CHECK(us(save).planes[s].fitted.at(zone) == none);
+                CHECK(us(save).points == us(wanted).points);
+                took_off = true;
+            }
+            // A kit covering more than one zone: bought once, owned and fitted in all of them.
+            for (int step = 1; !bought_kit && step < ladder_steps(plane, zone); ++step) {
+                int covered = 0;
+                for (int o = 0; o < kArmourZones; ++o) {
+                    covered += kit_step_in(plane, zone, step, zone_part(o)) > 0 ? 1 : 0;
+                }
+                if (covered < 2) {
+                    continue;
+                }
+                Progress save;
+                us(save).points = 1'000'000;
+                us(save).planes[s].owned = true;
+                Progress wanted = save;
+                const int price = fit_price(plane, zone, step, kPrices, kWeapons);
+                REQUIRE(buy_fit(us(wanted), static_cast<int>(s), zone, step, price));
+                fit_armour(plane, us(wanted).planes[s].fitted, zone, step);
+                REQUIRE(hangar_change(save, wanted, kPrices, kWeapons));
+                CHECK(us(save).points == 1'000'000 - price);
+                CHECK(save == wanted);
+                bought_kit = true;
+            }
+        }
+    }
+    CHECK(took_off);
+    CHECK(bought_kit);
 }
 
 TEST_CASE("A save's own paint look and bests stay the host's; it flies the look it owns") {
@@ -231,6 +280,57 @@ TEST_CASE("A late joiner in the Hangar is in the game, and takes off only once o
     join_seat(w2, 1);
     step(w2, std::vector<InputCommand>(2), rules);
     CHECK(w2.seats[1].state == SeatState::Flying);
+}
+
+TEST_CASE("A late joiner out of the Hangar waits for the co-op opening to end, then takes off") {
+    Tuning t;
+    Rules& rules = t.rules;
+    rules.add_fit(Fit{PlaneId::P12E, Outfit{}});
+    rules.add_fit(Fit{PlaneId::P12E, Outfit{}});
+    World w;
+    start_seats(w, rules, 2, 0b1u);
+    w.waves = start_waves(rules, Nation::Germany, 1); // before wave 1: a joiner would go at once
+    start_opening(w, 1.0f);                           // but a second of opening is playing
+    CHECK(opening_now(w));
+    join_seat(w, 1, true);
+    leave_hangar(w, 1);
+    for (int i = 0; i < 30; ++i) {
+        step(w, std::vector<InputCommand>(2), rules);
+    }
+    CHECK(w.seats[1].state == SeatState::Joining); // out of the Hangar, waiting
+    while (opening_now(w)) {
+        step(w, std::vector<InputCommand>(2), rules);
+    }
+    CHECK(w.tick == kTicksPerSecond); // it ends on time
+    step(w, std::vector<InputCommand>(2), rules);
+    CHECK(w.seats[1].state == SeatState::Flying);
+}
+
+TEST_CASE("The co-op opening holds the first wave back by its length, and only the first") {
+    Tuning t;
+    Rules& rules = t.rules;
+    rules.add_fit(Fit{PlaneId::P12E, Outfit{}});
+    World w;
+    start_seats(w, rules, 1, 0b1u);
+    w.waves = start_waves(rules, Nation::Germany, 1);
+    start_opening(w, 11.0f);
+    CHECK(w.waves.timer_s == doctest::Approx(rules.wave.first_s + 11.0f));
+    // Wave 1 sets out the first wave's delay after the opening, not before.
+    const auto ticks_of = [](float s) {
+        return static_cast<int>(std::lround(s * kTicksPerSecond));
+    };
+    for (int i = 0; i < ticks_of(11.0f + rules.wave.first_s) - 2; ++i) {
+        step(w, std::vector<InputCommand>(1), rules);
+    }
+    CHECK(w.waves.current == 0);
+    for (int i = 0; i < 4; ++i) {
+        step(w, std::vector<InputCommand>(1), rules);
+    }
+    CHECK(w.waves.current == 1);
+    // No opening: nothing waits.
+    World plain;
+    start_seats(plain, rules, 1, 0b1u);
+    CHECK_FALSE(opening_now(plain));
 }
 
 TEST_CASE("The Hangar on a multiplayer save: PAINT then DONE, no Quit, reset or secret plane") {

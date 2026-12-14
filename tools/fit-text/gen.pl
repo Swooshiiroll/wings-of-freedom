@@ -1,7 +1,8 @@
 #!/usr/bin/env perl
 # Regenerates the fitting screen's words (src/core/fit_text.cpp) from design/factory_fits.md,
-# section 3 (#262), for the parts the ladders don't cover yet (armour, ammunition and the shared
-# ones): the text between the "BEGIN GENERATED" and "END GENERATED" lines is replaced.
+# section 3 (#262), for the parts the ladders don't cover (ammunition, the rear gunner and the
+# shared ones; armour comes from the ladders since #315, tools/fit-data/gen.pl): the text between
+# the "BEGIN GENERATED" and "END GENERATED" lines is replaced.
 # Run from the repo root, then clang-format the file:
 #   perl tools/fit-text/gen.pl && clang-format -i src/core/fit_text.cpp
 use strict;
@@ -21,7 +22,7 @@ my %id = (
     'Fw 190D-9' => 'Fw190D9', 'Typhoon Ib' => 'Typhoon1b', 'Spitfire IX' => 'Spitfire9',
     'Mosquito FB.VI' => 'Mosquito6', 'Tempest V' => 'Tempest5', 'P-47D' => 'P47D', 'F6F-3' => 'F6F3',
     'P-51B' => 'P51B', 'F4U-1D' => 'F4U1D', 'P-51D' => 'P51D');
-# The fitting screen's parts (core/fitting.cpp, kPartRows).
+# The fitting screen's parts (FitPart, core/fit_data.hpp).
 my %part = ('ENGINE' => 0, 'GUNS' => 1, 'FUEL' => 2, 'ARMOUR' => 3, 'BOMBS' => 4, 'WING FLAPS' => 5,
     'AMMUNITION' => 6, 'BOMB SIGHT' => 7, 'FIRE SUPPRESSION' => 8, 'REAR GUNNER' => 9);
 

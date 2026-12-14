@@ -133,7 +133,10 @@ coordinates, integer-only ground), `src/game/CLAUDE.md` (pixel-perfect drawing, 
   as a 1920 x 1080 PNG and exits. `--window`, `--plane ID` (or `--nation us|de|uk`), `--fits LIST` (`engine=2,guns=1`, or `all`),
   `--heading`, `--height`, `--pitch`, `--throttle`, `--at`, `--overlay`, `--wave N` and
   `--targets` set up the shot (the first wave arrives at 10 s, so `--ticks 600` or more shows
-  enemies). `--sprite-sheet out/sheet.png` saves every baked pose of your plane, at
+  enemies). `--intro S` keeps the run's opening in a shot (design/flight.md, A run's opening) and
+  takes it S seconds in; without it a shot skips the opening. With `--seats`, `--host` or `--join`
+  it's the co-op opening (design/multiplayer.md; a late joiner has none, so its shot comes at
+  once). `--sprite-sheet out/sheet.png` saves every baked pose of your plane, at
   `--sprite-scale PCT`; `--model-views out/views.png` saves its model from the side, top and
   front on a u grid (`--views-scale N`, `--views-half U`), the layout `tools/plane-ref/draw.ps1`
   draws reference drawings in. `--layout-preview out/map.png --layout assets/maps/test.txt`
@@ -143,10 +146,11 @@ coordinates, integer-only ground), `src/game/CLAUDE.md` (pixel-perfect drawing, 
   (steep, middle, shallow) side by side ahead of where the shot ends, AGE seconds old when the
   shot is saved, with its fire, charring and smoke at that age; `--wreck-plane ID` lays any
   plane's instead, bombers too (`b10b`, `he111b`, `b6a`, `do23g`). Shots and sheets skip the title
-  and the hangar, and never save progress. `--menu pause|options|display|controls|base|shop|end` shows a menu page over the shot (base and shop
+  and the hangar, and never save progress. `--menu pause|options|display|gameplay|controls|controller|base|shop|end` shows a menu page over the shot (controls and controller are the Controls page's Keyboard and Controller tabs; base and shop
   land you first, shop with the fitting screen open; end ends the run), `--runway S` closes the runway and `--sos` calls the SOS; `--menu hangar`
   (with `--points N` or `--unlock-all`) shows the hangar (`--raptor` with the secret plane
-  unlocked), `--menu fitting` its fitting screen (`--menu fits` with the cursor on the engine's next
+  unlocked), `--menu fitting` its fitting screen (`--menu armour` with ARMOUR's zones open,
+  `--menu armour-fits` on PILOT's next fit, #315; `--menu fits` with the cursor on the engine's next
   fit; with `--plane ID` that plane, owned and flown, `--fits` bought and fitted), `--menu title|slots|single|modes|training-hangar`
   those screens (`slots` a sample slot list, `single` the Singleplayer Menu; `--menu showcase` the Hangar on your plane, `showcase-looks` with its looks open; `--look plain|ace|tour` paints your plane in a shot or sheet, #290; `--game-dir DIR` keeps a run's save slots and
   `settings.txt` in DIR). `--training` flies the practice range
@@ -214,7 +218,7 @@ talk to the owner.
   WAVs from `--sound-sheet`, which it sends with `SendUserFile`.
 - **Approval:** the owner's approval of every new or changed sound and tune goes to
   `wof-reviewer`, and nothing merges before it.
-- **Menus and settings:** the Options > Sound page, its settings, the menu hooks for menu sounds,
+- **Menus and settings:** the Options > Audio page, its settings, the menu hooks for menu sounds,
   and any new simulation event a sound needs (weapons) stay the main session's.
 - **A new plane** (from v0.3): after `wof-plane`'s second dispatch, dispatch `wof-sound` for
   its engine recipe (`assets/sound/engine-<id>.txt`), and the owner listens to it.

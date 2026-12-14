@@ -131,9 +131,20 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
         const Outfit& fits = r.fits[static_cast<std::size_t>(plane)];
         int n = 0;
         int of = 0;
-        for (int p = 0; p < kFitParts; ++p) {
+        for (int p = 0; p < kListParts; ++p) {
             const auto part = static_cast<FitPart>(p);
-            if (ladder_steps(plane, part) > 1) {
+            if (part == FitPart::Armour) {
+                // ARMOUR counts once, as its one row (owner, 2026-12-12): off the factory's if
+                // any zone or TANKS is (#315).
+                bool zones = false;
+                bool changed = false;
+                for (int z = 0; z < kArmourZones; ++z) {
+                    zones = zones || ladder_steps(plane, zone_part(z)) > 1;
+                    changed = changed || fits.at(zone_part(z)) != 0;
+                }
+                of += zones ? 1 : 0;
+                n += zones && changed ? 1 : 0;
+            } else if (ladder_steps(plane, part) > 1) {
                 ++of;
                 n += fits.at(part) > 0 ? 1 : 0;
             }
@@ -229,8 +240,14 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
     case kTrainSupplies:
         return "Ammunition, bombs and fuel";
     default:
-        return "Left/Right: change   Esc: back";
+        return nullptr; // the keys (hint)
     }
+}
+
+// A line that only says which keys to press: none with Navigation Tips off (#358). A row's own
+// hint (what a setting does) stays.
+[[nodiscard]] std::string nav(const char* keys) {
+    return ui::tips() ? std::string(keys) : std::string();
 }
 
 // The line under the menu: what the highlighted row means, or how to use the page.
@@ -243,8 +260,11 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
                " (Esc: cancel)";
     }
     if (m.page == MenuPage::Options) {
+        return nav("Enter: open   Esc: back");
+    }
+    if (m.page == MenuPage::Gameplay) {
         switch (m.row) {
-        case kOptionsAutoLevel: {
+        case kGameplayAutoLevel: {
             const AutoLevel level = auto_level_in_use(s, !m.pads.empty());
             return level == AutoLevel::On            ? "The nose levels when you let go"
                    : level == AutoLevel::Assisted    ? "Levels when let go near level"
@@ -252,14 +272,14 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
                    : level == AutoLevel::Joystick    ? "Follows the stick, levels when centred"
                                                      : "The nose stays where you leave it";
         }
-        case kOptionsYourAim:
+        case kGameplayAim:
             return aim_hint(s.your_aim, w);
-        case kOptionsEnemyAim:
+        case kGameplayEnemyAim:
             return aim_hint(s.enemy_aim, w);
-        case kOptionsCollisions:
+        case kGameplayCollisions:
             return s.collisions ? "Planes that touch yours collide with it"
                                 : "Enemies pass through you (not each other)";
-        case kOptionsTargeting: {
+        case kGameplayTargeting: {
             const std::optional<PadButton> next = pad_button_of(s.pad, Action::NextTarget);
             if (!ui::prompting()) {
                 return "A dial to line up on enemies (T: next)";
@@ -268,23 +288,27 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
                               ": next)"
                         : std::string("A dial to line up on enemies");
         }
-        case kOptionsAutoTargeting:
+        case kGameplayAssistance:
             return !s.targeting ? "Turn the targeting aid on to use it"
                    : s.auto_targeting == AutoTargeting::Slight
                        ? "A gentle pull onto a lined-up enemy"
                    : s.auto_targeting == AutoTargeting::Hard ? "Holds your aim; steer to take over"
                                                              : "You do all the aiming";
-        case kOptionsCockpit:
+        case kGameplayCockpit:
             return s.cockpit == CockpitMode::Full        ? "Hits mark the panel and upset gauges"
                    : s.cockpit == CockpitMode::LooksOnly ? "Marks only: gauges read true"
                                                          : "No marks (shot down still shows)";
+        case kGameplayTips:
+            return s.nav_tips ? "Key hints along the bottom of the menus"
+                              : "No key hints in the menus";
         default:
             break;
         }
-        return "Left/Right: change   Esc: back";
+        return nav("Left/Right: change   Esc: back");
     }
     if (m.page == MenuPage::Controls) {
-        return "Enter: rebind   Delete: clear   Esc: back";
+        return m.on_tabs ? nav("Left/Right: Keyboard or Controller   Esc: back")
+                         : nav("Enter: rebind   Delete: clear   Q/E: tabs   Esc: back");
     }
     if (m.page == MenuPage::Display) {
         switch (m.row) {
@@ -292,7 +316,7 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
             return ui::prompting() ? "The play area (zoom in flight too)"
                                    : "The play area (+ and - in flight)";
         case kDisplayFullscreen:
-            return ui::prompting() ? "Left/Right: change   Esc: back" : "F11 does the same";
+            return ui::prompting() ? nav("Left/Right: change   Esc: back") : "F11 does the same";
         case kDisplayUnits:
             return "Arrows and banners (gauges keep theirs)";
         case kDisplayVsync:
@@ -300,7 +324,7 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
         case kDisplayWag:
             return "Springy, quivering dashboard needles";
         default:
-            return "Left/Right: change   Esc: back";
+            return nav("Left/Right: change   Esc: back");
         }
     }
     if (m.page == MenuPage::Pause && m.confirm_main) {
@@ -313,9 +337,10 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
                                 : "The battle waits for you";
     }
     if (m.page == MenuPage::Training) {
-        return training_hint(training_item(m, m.row));
+        const char* about = training_hint(training_item(m, m.row));
+        return about != nullptr ? std::string(about) : nav("Left/Right: change   Esc: back");
     }
-    return "Esc: resume";
+    return nav("Esc: resume");
 }
 
 // The Controller page's rows (design/controller.md).
@@ -349,6 +374,24 @@ void controller_row(const Menu& m, const Settings& s, int i, std::string& label,
     default:
         label = action_name(kPadActions[static_cast<std::size_t>(i - kPadFirstAction)]);
         break;
+    }
+}
+
+// The Controls page's tab row (#358), where its title would be: KEYBOARD and CONTROLLER, the
+// shown one lit (in the row colour while the cursor is on the tabs).
+void draw_tabs(SDL_Renderer* r, const Menu& m, int view_w, int view_h) {
+    const MenuTabs t = menu_tabs(m, view_w, view_h);
+    const std::optional<ControlsTab> shown = controls_tab(m);
+    constexpr std::array<const char*, 2> kNames = {"KEYBOARD", "CONTROLLER"};
+    for (std::size_t i = 0; i < kNames.size(); ++i) {
+        const bool on = shown && static_cast<std::size_t>(*shown) == i;
+        const SDL_FRect box{t.x[i], t.y, t.w[i], t.h};
+        if (on) {
+            colour(r, m.on_tabs ? SDL_Color{70, 82, 104, 255} : SDL_Color{40, 48, 62, 255});
+            SDL_RenderFillRect(r, &box);
+        }
+        text(r, t.x[i] + 4.0f, t.y + 2.0f, kNames[i],
+             on ? SDL_Color{255, 236, 170, 255} : SDL_Color{150, 150, 135, 255});
     }
 }
 
@@ -422,27 +465,28 @@ void row_text(const Menu& m, const Settings& s, int i, std::string& label, std::
                 : i == kDisplayWag        ? on_off(s.needle_wag)
                                           : "";
     } else if (m.page == MenuPage::Options) {
-        label = i == kOptionsControls        ? "Controls"
-                : i == kOptionsController    ? "Controller"
-                : i == kOptionsCockpit       ? "Cockpit damage"
-                : i == kOptionsDisplay       ? "Display..."
-                : i == kOptionsAutoLevel     ? "Auto-leveling"
-                : i == kOptionsYourAim       ? "Your gun aim"
-                : i == kOptionsEnemyAim      ? "Enemy gun aim"
-                : i == kOptionsCollisions    ? "Mid-air collisions"
-                : i == kOptionsTargeting     ? "Targeting aid"
-                : i == kOptionsAutoTargeting ? "Auto-targeting"
-                                             : "Back";
+        // Its groups (owner, 2026-12-13, #358); Audio is greyed until #210.
+        constexpr std::array<const char*, kOptionsRows> kLabels = {
+            "Display...", "Audio...", "Controls...", "Gameplay...", "Back"};
+        label = kLabels[static_cast<std::size_t>(i)];
+    } else if (m.page == MenuPage::Gameplay) {
+        // The owner's names (#358).
+        constexpr std::array<const char*, kGameplayRows> kLabels = {
+            "Auto-Leveling",  "Aiming Tolerance", "Enemy Aim",
+            "Collisions",     "Targeting Aid",    "Target Assistance",
+            "Cockpit Damage", "Navigation Tips",  "Back"};
+        label = kLabels[static_cast<std::size_t>(i)];
         constexpr std::array<const char*, kCockpitModes> kCockpitLabels = {"Full", "Looks only",
                                                                            "Off"};
-        value = i == kOptionsCockpit         ? kCockpitLabels[static_cast<std::size_t>(s.cockpit)]
-                : i == kOptionsAutoLevel     ? level_label(auto_level_in_use(s, !m.pads.empty()))
-                : i == kOptionsYourAim       ? aim_label(s.your_aim)
-                : i == kOptionsEnemyAim      ? aim_label(s.enemy_aim)
-                : i == kOptionsCollisions    ? (s.collisions ? "On" : "Off")
-                : i == kOptionsTargeting     ? (s.targeting ? "On" : "Off")
-                : i == kOptionsAutoTargeting ? auto_targeting_label(s)
-                                             : "";
+        value = i == kGameplayCockpit      ? kCockpitLabels[static_cast<std::size_t>(s.cockpit)]
+                : i == kGameplayAutoLevel  ? level_label(auto_level_in_use(s, !m.pads.empty()))
+                : i == kGameplayAim        ? aim_label(s.your_aim)
+                : i == kGameplayEnemyAim   ? aim_label(s.enemy_aim)
+                : i == kGameplayCollisions ? on_off(s.collisions)
+                : i == kGameplayTargeting  ? on_off(s.targeting)
+                : i == kGameplayAssistance ? auto_targeting_label(s)
+                : i == kGameplayTips       ? on_off(s.nav_tips)
+                                           : "";
     } else if (m.page == MenuPage::Controller) {
         controller_row(m, s, i, label, value);
     } else {
@@ -500,9 +544,11 @@ void draw_menu(SDL_Renderer* r, const Menu& m, const Settings& s, const WeaponPa
     if (m.page == MenuPage::Controller) {
         ControllerPage page;
         page.model = m.pad_model;
-        page.lit = m.row;
+        page.lit = m.on_tabs ? -1 : m.row;
         page.capturing = m.capturing;
         page.buttons = s.pad.buttons;
+        page.tabs = true; // the Controls page's tab (#358): the tabs are its title
+        page.on_tabs = m.on_tabs;
         for (int i = 0; i < rows; ++i) {
             ControllerRow row;
             row_text(m, s, i, row.label, row.value);
@@ -513,17 +559,39 @@ void draw_menu(SDL_Renderer* r, const Menu& m, const Settings& s, const WeaponPa
             page.rows.push_back(std::move(row));
         }
         draw_controller_page(r, page, view_w, view_h);
+        draw_tabs(r, m, view_w, view_h);
         return;
     }
 
     SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
     if (end) {
-        // The end screen's own menu, under the run's summary: no shade, title or hint (#234).
-        const float top = end_menu_top(m, view_h);
-        const SDL_FRect panel{l.x - 8.0f, top, l.w + 16.0f,
-                              static_cast<float>(rows) * l.row_h + 2.0f * (l.y - top)};
+        // The end screen's one window (#348): the run's stats over its menu, no shade, title or
+        // hint (#234). The menu's rows stay where they were; the stats sit above them.
+        const EndWindow win = end_window(m, view_w, view_h);
+        const SDL_FRect panel{win.x, win.y, win.w, win.h};
         colour(r, SDL_Color{18, 24, 32, 232});
         SDL_RenderFillRect(r, &panel);
+        if (!m.end_rows.empty()) {
+            const SDL_Color good{160, 220, 140, 255};
+            const SDL_Color warn{240, 170, 90, 255};
+            float line = win.y + 5.0f;
+            for (const SummaryRow& row : m.end_rows) {
+                const bool total = row.label == "BANKED" || row.label == "WOULD BANK";
+                const bool lost = row.label == "NOT HOME: LOST";
+                const SDL_Color c = total ? good : lost ? warn : title;
+                if (row.value.empty()) {
+                    centred(r, view_w, line, row.label, c);
+                } else {
+                    text(r, win.stats_x + 60.0f, line, row.label, c);
+                    ui::text_right(r, win.stats_x + win.frame_w - 60.0f, line, row.value, c);
+                }
+                line += kSummaryRowH;
+            }
+            // A thin line between the stats and the menu.
+            const SDL_FRect divider{win.x + 8.0f, win.divider_y, win.w - 16.0f, 1.0f};
+            colour(r, SDL_Color{70, 82, 104, 255});
+            SDL_RenderFillRect(r, &divider);
+        }
     } else {
         const SDL_FRect shade{0.0f, 0.0f, static_cast<float>(view_w), static_cast<float>(view_h)};
         colour(r, SDL_Color{0, 0, 0, 130});
@@ -542,28 +610,35 @@ void draw_menu(SDL_Renderer* r, const Menu& m, const Settings& s, const WeaponPa
                 line += 10.0f;
             }
         }
-        centred(r, view_w, l.y - 20.0f - above,
-                m.page == MenuPage::Pause      ? (m.training ? "TRAINING - PAUSED" : "PAUSED")
-                : m.page == MenuPage::Options  ? "OPTIONS"
-                : m.page == MenuPage::Display  ? "DISPLAY"
-                : m.page == MenuPage::Training ? "TRAINING OPTIONS"
-                : m.page == MenuPage::Base
-                    ? (m.sos_landing && !m.training ? "SOS LANDING" : "AT BASE")
-                    : "CONTROLS",
-                title);
+        if (m.page == MenuPage::Controls) {
+            draw_tabs(r, m, view_w, view_h); // the Controls page's tabs are its title (#358)
+        } else {
+            centred(r, view_w, l.y - 20.0f - above,
+                    m.page == MenuPage::Pause      ? (m.training ? "TRAINING - PAUSED" : "PAUSED")
+                    : m.page == MenuPage::Options  ? "OPTIONS"
+                    : m.page == MenuPage::Display  ? "DISPLAY"
+                    : m.page == MenuPage::Gameplay ? "GAMEPLAY SETTINGS"
+                    : m.page == MenuPage::Training
+                        ? "TRAINING OPTIONS"
+                        : (m.sos_landing && !m.training ? "SOS LANDING" : "AT BASE"),
+                    title);
+        }
     }
 
     for (int i = 0; i < rows; ++i) {
         const float y = l.y + static_cast<float>(i) * l.row_h;
-        const bool lit = i == m.row;
+        const bool lit = i == m.row && !m.on_tabs;
         const bool action = m.page == MenuPage::Controls && i < static_cast<int>(kActions);
         if (lit) {
             const SDL_FRect bar{l.x, y, l.w, l.row_h - 1.0f};
             colour(r, SDL_Color{70, 82, 104, 255});
             SDL_RenderFillRect(r, &bar);
         }
-        const bool shut = m.page == MenuPage::Base && (m.sos_landing || m.secret_plane) &&
-                          !m.training && i == kBaseShop;
+        // A row that can't be chosen is dimmed: the base's shop after an SOS or in the F-22, and
+        // Options' Audio until #210.
+        const bool shut = (m.page == MenuPage::Base && (m.sos_landing || m.secret_plane) &&
+                           !m.training && i == kBaseShop) ||
+                          !menu_row_open(m, i);
         const SDL_Color c = shut ? dim : lit ? title : plain;
         const float ty = y + (l.row_h < 10.0f   ? 1.0f
                               : l.row_h < 12.0f ? 2.0f
@@ -575,7 +650,7 @@ void draw_menu(SDL_Renderer* r, const Menu& m, const Settings& s, const WeaponPa
         if (!value.empty()) {
             // A row that can't be changed just now has no arrows and is dimmed.
             const bool fixed =
-                m.page == MenuPage::Options && i == kOptionsAutoTargeting && !s.targeting;
+                m.page == MenuPage::Gameplay && i == kGameplayAssistance && !s.targeting;
             const std::string shown = fixed ? value : "< " + value + " >";
             text(r, l.x + l.w - static_cast<float>(shown.size()) * kGlyph - 6.0f, ty, shown,
                  fixed ? dim : c);

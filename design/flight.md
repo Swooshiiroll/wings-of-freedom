@@ -138,8 +138,8 @@ flies the plane too (`controller.md`, its layout there).
 | Switch heavy weapon | C |
 | Fire extinguisher (`damage.md`) | F, held 1 s |
 | SOS (`base.md`) | P, held 1 s |
-| Cycle your gun aim (below) | G |
-| Cycle auto-targeting; held 1 s, the targeting aid on or off | H |
+| Cycle Aiming Tolerance, your gun aim (below) | G |
+| Cycle Target Assistance; held 1 s, the Targeting Aid on or off | H |
 | Zoom the play area in / out | + / - |
 | Next wave (once it's offered; see Waves) | N |
 | Next target; held 1 s, the closest (the targeting gauge, `dashboard.md`) | T |
@@ -235,6 +235,37 @@ The simulation runs at a fixed **60 ticks per second**.
   back to level (design/planes.md, Height).
 - **A run starts** in the air near the middle of the south edge, heading north at **160 u**
   (8,000 ft; owner, 2026-11-27) and **110 u/s**, with **80%** throttle.
+- **A run's opening** (owner, 2026-12-11, reworked 2026-12-12, #233): a run doesn't start at once.
+  It plays for a new Escalation run, Fly again, Restart run or Restart flight, and the training
+  range; a take-off from base starts live (`base.md`).
+  1. **The run starts and everything waits.** The view sits still over where you'll fly from. The
+     ground runs right down to the bottom of the screen, with no dashboard yet, and a title shows
+     at the dead centre: `ESCALATION`, or `TRAINING RANGE`. (A wave shows only when it begins, by
+     its banner on the message strip.)
+  2. **After 1 s** (`intro.delay_s`) your plane flies up the screen from below the view, with its
+     shadow, level and heading north, at its real start speed (110 u/s), to where it holds. The
+     fly-in takes as long as that distance does: about 2.8 s at Close zoom, 3.6 s at Medium and
+     5.4 s at Far on a 1080p screen. The world is held: the plane isn't really travelling, it's
+     only drawn sliding to its place.
+  3. **From there your plane really flies,** level, at its start speed and with no controls; the
+     camera follows it and the ground scrolls. **The dashboard slides up** from the bottom of the
+     screen over 1 s (`intro.slide_s`), lit, its needles at zero and its damage diagram dark.
+  4. **Then the needles swing up** from zero to their readings over 2 s (`intro.swing_s`,
+     design/dashboard.md, Power-on), and **the damage diagram flickers alive** over the first 0.5 s
+     of that (`intro.flicker_s`). The jet panel does the same. Your plane flies on.
+  5. **Then your controls go live,** the world starts, and the title fades over 0.3 s
+     (`intro.title_fade_s`).
+  - **Only your plane flies before then.** The wave clock, the enemies, the flak and the training
+    range's drones all wait, and so does the world's clock, so wave 1 still comes 10 s after your
+    controls go live. No key or button does anything (zoom and the Training developer keys
+    included); Esc and a pad's Start still pause, and the opening carries on after.
+  - **No skipping.** Multiplayer has its own opening, a formation's, at the game's start only
+    (`multiplayer.md`, The co-op opening).
+  - **How long:** the wait, the fly-in, then 3 s more, so about 6.8 s at Close zoom, 7.6 s at Medium
+    and 9.4 s at Far.
+  - **Tuning:** `intro.delay_s`, `slide_s`, `flicker_s`, `swing_s`, `title_fade_s` and `dark_share`
+    (how bright the diagram is while dark). `--intro S` takes a shot S seconds in (a plain `--shot`
+    skips it).
 - **The ground:** touching it is a crash, and the run ends.
 
 ### Fuel
@@ -489,7 +520,8 @@ fuselage 30%.
   - A pair collides once while the two overlap (the broken one flies on, falling), and afresh only
     once they've been apart (#239).
   - Practice drones don't collide.
-- **Mid-air collisions option** (owner, 2026-11-27; options menu, On by default): switched Off,
+- **Collisions option** (owner, 2026-11-27, named Mid-air collisions until #358; Options >
+  Gameplay, On by default): switched Off,
   nothing collides with your plane. Enemy planes can still collide with each other, and the ground
   is unchanged.
 - **Friendly fire** is always on. In v0.1 that only matters for bombers' gunners and the flak,
@@ -738,9 +770,10 @@ from the same sides and in the same count, taking one of the 6 places.
     you're shot down, while you fall) there's nothing to pause, so neither Esc nor losing focus
     opens it. Once the run has ended, the end screen's own menu takes over, and Esc does nothing
     there either.
-  - **Options:** controls, auto-leveling, your gun aim, enemy gun aim, mid-air collisions,
-    targeting gauge, auto-targeting, cockpit damage (`dashboard.md`), and **Display** (zoom, fullscreen, units,
-    frame rate, VSync; `menus.md`).
+  - **Options** (grouped in #358, `menus.md`): **Display** (zoom, fullscreen, units, frame rate,
+    VSync, needle wag), **Audio** (from #210), **Controls** (Keyboard and Controller tabs) and
+    **Gameplay** (Auto-Leveling, Aiming Tolerance, Enemy Aim, Collisions, Targeting Aid, Target
+    Assistance, Cockpit Damage (`dashboard.md`), Navigation Tips).
   - **Controls:** two keys per action. Binding a key already in use moves it here; Delete clears
     one; reset to defaults. Esc and F1-F12 are reserved.
   - Menus take arrows (or W/S), Enter and Esc, and the mouse. The title and plane screens (`menus.md`) work
@@ -832,6 +865,8 @@ from the same sides and in the same count, taking one of the 6 places.
   - `--heading DEG`, `--height U`, `--pitch DEG`, `--throttle PCT` and `--at X,Y` set how the
     plane starts.
   - `--overlay` starts with the F1 overlay shown.
+  - `--intro S` keeps the run's opening in the shot and takes it S seconds in (a shot skips it
+    otherwise, so existing shots don't change).
   - `--fire` and `--bomb` hold the guns or the bomb release throughout.
   - `--menu pause|options|controls` shows a menu page over the shot (shots use the default
     settings); `--menu title|modes|hangar|training-hangar` saves those screens.

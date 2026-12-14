@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
 #include <cstddef>
 #include <string>
@@ -191,7 +192,7 @@ using StatLines = std::vector<StatLine>;
                                    UnitSystem units) {
     const PlaneRules pr =
         fit_plane(id, fitted, rules.flight, rules.damage, rules.scale, rules.upgrade);
-    const PlaneStats s = plane_stats(pr, armoured(id, fitted), rules.scale, rules.weapon);
+    const PlaneStats s = plane_stats(pr, armour_zones(id, fitted), rules.scale, rules.weapon);
     const bool imperial = units == UnitSystem::Imperial;
     const std::string guns = guns_text(pr, plane_type(id).nation, units);
     StatLines out;
@@ -221,7 +222,8 @@ using StatLines = std::vector<StatLine>;
         {"GUNS", guns.empty() ? std::string("NONE") : guns, s.fire},
         {"FIRE", grouped(s.fire, 1) + " A SECOND", s.fire},
         {"FIRING TIME", std::to_string(std::lround(s.fire_s)) + " S", s.fire_s},
-        {"ARMOUR", s.armour ? "FITTED" : "NONE", s.armour ? 1.0f : 0.0f},
+        // The zones armoured, and sealed tanks (#315).
+        {"ARMOUR", armour_summary(s.armour), static_cast<float>(std::popcount(s.armour))},
         {"BOMBS", bombs_text(pr, units), bombs},
     };
     out.insert(out.end(), rest.begin(), rest.end());
@@ -271,10 +273,10 @@ using StatLines = std::vector<StatLine>;
         }
         return "";
     }
-    case HangarKind::Nation:
-        return "LEFT/RIGHT: CHOOSE YOUR NATION";
+    case HangarKind::Nation: // only keys: none with Navigation Tips off (#358)
+        return ui::tips() ? "LEFT/RIGHT: CHOOSE YOUR NATION" : "";
     case HangarKind::Page:
-        return "LEFT/RIGHT: CHOOSE THE YEARS";
+        return ui::tips() ? "LEFT/RIGHT: CHOOSE THE YEARS" : "";
     case HangarKind::Secret:
         return "FREE. NO POINTS ARE EARNED IN IT";
     case HangarKind::Fly:
@@ -299,10 +301,10 @@ using StatLines = std::vector<StatLine>;
 [[nodiscard]] std::string training_hangar_hint(const Hangar& h, const NationProgress& n) {
     const FighterLine tree = h.line;
     switch (hangar_row(h.row).kind) {
-    case HangarKind::Nation:
-        return "LEFT/RIGHT: CHOOSE THE NATION";
+    case HangarKind::Nation: // only keys: none with Navigation Tips off (#358)
+        return ui::tips() ? "LEFT/RIGHT: CHOOSE THE NATION" : "";
     case HangarKind::Page:
-        return "LEFT/RIGHT: CHOOSE THE YEARS";
+        return ui::tips() ? "LEFT/RIGHT: CHOOSE THE YEARS" : "";
     case HangarKind::Plane:
         if (!n.planes[static_cast<std::size_t>(h.step)].owned) {
             return "NOT OWNED IN THIS SAVE: BUY IT IN THE CAMPAIGN";
@@ -485,7 +487,7 @@ void draw_hangar(SDL_Renderer* r, const Hangar& h, const NationProgress& n, Nati
                 kGood);
     }
     centred(r, view_w, o.y + kPanelH - 16.0f,
-            ui::prompt("ARROWS OR MOUSE   ENTER: CHOOSE   ESC: BACK"), kDim);
+            ui::tip("ARROWS OR MOUSE   ENTER: CHOOSE   ESC: BACK"), kDim);
 }
 
 namespace {
@@ -497,9 +499,9 @@ namespace {
             kFitRowH};
 }
 
-// BACK, under the last part (owner, 2026-12-06).
+// BACK, under the last part (owner, 2026-12-06), or the last of ARMOUR's zones.
 [[nodiscard]] SDL_FRect back_rect(int view_w, int view_h, const Fitting& f) noexcept {
-    SDL_FRect rc = part_rect(view_w, view_h, fit_parts(f.plane));
+    SDL_FRect rc = part_rect(view_w, view_h, fitting_rows(f));
     rc.y += 4.0f;
     return rc;
 }
@@ -564,10 +566,16 @@ namespace {
 }
 
 // What a fit's state says after its name.
-[[nodiscard]] std::string fit_status(const Fitting& f, FitState state, int price, SDL_Color& c) {
-    if (factory_part(f.plane, fitting_part(f))) {
+[[nodiscard]] std::string fit_status(const Fitting& f, int step, FitState state, int price,
+                                     SDL_Color& c) {
+    const FitPart part = fitting_part(f);
+    if (factory_part(f.plane, part) || factory_fit(f.plane, part, step)) {
         c = kGood;
-        return "FACTORY";
+        return "FACTORY"; // armour it left the factory with, free (#315)
+    }
+    if (state != FitState::Fitted && free_fit(f.plane, part, step)) {
+        c = kText;
+        return "FREE"; // an armour zone's NONE
     }
     switch (state) {
     case FitState::Fitted:
@@ -588,9 +596,15 @@ namespace {
 }
 
 // What Enter does on the highlighted fit.
-[[nodiscard]] std::string fit_action(const Fitting& f, FitState state, int price, int points) {
-    if (factory_part(f.plane, fitting_part(f))) {
+[[nodiscard]] std::string fit_action(const Fitting& f, int step, FitState state, int price,
+                                     int points) {
+    const FitPart part = fitting_part(f);
+    if (factory_part(f.plane, part) ||
+        (state == FitState::Fitted && factory_fit(f.plane, part, step))) {
         return "FITTED AT THE FACTORY";
+    }
+    if (state != FitState::Fitted && free_fit(f.plane, part, step)) {
+        return "ENTER: FIT, FREE";
     }
     switch (state) {
     case FitState::Fitted:
@@ -629,7 +643,8 @@ void draw_fitting(SDL_Renderer* r, const Fitting& f, const NationProgress& n, co
             // `n` is the plane's own nation's: its step in that line, not the hangar's.
             const int at = line_step(f.plane);
             const bool bought =
-                at >= 0 && owns_fit(n.planes[static_cast<std::size_t>(at)], shown, step);
+                free_fit(f.plane, shown, step) ||
+                (at >= 0 && owns_fit(n.planes[static_cast<std::size_t>(at)], shown, step));
             return fitted.at(shown) == step ? FitState::Fitted
                    : bought                 ? FitState::Open
                                             : FitState::Locked;
@@ -669,33 +684,38 @@ void draw_fitting(SDL_Renderer* r, const Fitting& f, const NationProgress& n, co
     // The cursor.
     const SDL_FRect at = f.in_fits            ? fit_rect(view_w, view_h, f.fit)
                          : fitting_on_back(f) ? back_rect(view_w, view_h, f)
-                                              : part_rect(view_w, view_h, f.part);
+                                              : part_rect(view_w, view_h, fitting_row(f));
     SDL_SetRenderDrawColor(r, 255, 220, 120, 60);
     SDL_RenderFillRect(r, &at);
 
-    // Left: the parts, each with its fit; or, while picking a fit, the stats with it.
+    // What a part or zone has on it, by name: the factory part, or the fit chosen (owner,
+    // 2026-12-06); ARMOUR, how many zones are armoured (#315).
+    const auto on_it = [&](FitPart pt) {
+        return pt == FitPart::Armour ? armour_summary(armour_zones(f.plane, fitted))
+                                     : fit_name(f.plane, pt, fitted.at(pt));
+    };
+    // Left: the parts (or ARMOUR's zones), each with its fit; or, while picking a fit, the stats
+    // with it.
     const float lx = o.x + 8.0f;
     if (!f.in_fits) {
-        text(r, lx + 2.0f, o.y + kFitTop, "PARTS", kDim);
-        for (int part = 0; part < fit_parts(f.plane); ++part) {
-            const SDL_FRect rc = part_rect(view_w, view_h, part);
-            const std::string label = part_name(static_cast<FitPart>(part));
-            const bool on = part == f.part;
+        text(r, lx + 2.0f, o.y + kFitTop, f.in_zones ? "ARMOUR: ITS ZONES" : "PARTS", kDim);
+        for (int row = 0; row < fitting_rows(f); ++row) {
+            const SDL_FRect rc = part_rect(view_w, view_h, row);
+            const FitPart pt = f.in_zones ? zone_part(row) : static_cast<FitPart>(row);
+            const std::string label = part_name(pt);
+            const bool on = row == fitting_row(f);
             text(r, rc.x + 2.0f, rc.y + 3.0f, label, on ? kTitle : kText);
-            // What is on it, by name: the factory part, or the fit chosen (owner, 2026-12-06).
-            const auto pt = static_cast<FitPart>(part);
-            const std::string fit = fit_name(f.plane, pt, fitted.at(pt));
             const std::size_t room =
                 static_cast<std::size_t>(kFitLeftW / kGlyph) - label.size() - 2;
-            right(r, rc.x + rc.w - 2.0f, rc.y + 3.0f, fit_to(fit, room), on ? kText : kDim);
+            right(r, rc.x + rc.w - 2.0f, rc.y + 3.0f, fit_to(on_it(pt), room), on ? kText : kDim);
         }
         const SDL_FRect back = back_rect(view_w, view_h, f);
         text(r, back.x + 2.0f, back.y + 3.0f, "BACK", fitting_on_back(f) ? kTitle : kText);
     } else {
         text(r, lx + 2.0f, o.y + kFitTop, "WITH THIS FIT", kDim);
         const StatLines was = stat_lines(f.plane, fitted, rules, units);
-        Outfit next = fitted;
-        next.set(shown, fitting_step(f));
+        // The fit on (an armour kit in every zone it covers).
+        const Outfit next = fitting_preview(f, fitted);
         const StatLines with = stat_lines(f.plane, next, rules, units);
         float y = o.y + kFitTop + 14.0f;
         for (std::size_t i = 0; i < with.size() && i < was.size(); ++i) {
@@ -718,12 +738,29 @@ void draw_fitting(SDL_Renderer* r, const Fitting& f, const NationProgress& n, co
     }
 
     if (fitting_on_back(f)) {
-        centred(r, view_w, o.y + kPanelH - 16.0f, ui::prompt("UP: PARTS  ENTER OR ESC: BACK"),
+        centred(r, view_w, o.y + kPanelH - 16.0f,
+                ui::tip(f.in_zones ? "UP: ZONES  ENTER OR ESC: PARTS"
+                                   : "UP: PARTS  ENTER OR ESC: BACK"),
                 kDim);
         return;
     }
-    // Right: the part's fits, then the highlighted fit's details.
     const float rx = o.x + kFitRightX;
+    if (shown == FitPart::Armour) {
+        // ARMOUR: its zones and what each has on (#315); Right or Enter goes in.
+        text(r, rx + 2.0f, o.y + kFitTop, "ARMOUR: ITS ZONES", kDim);
+        for (int z = 0; z < kArmourZones; ++z) {
+            const SDL_FRect rc = fit_rect(view_w, view_h, z);
+            const std::string label = part_name(zone_part(z));
+            const std::size_t room =
+                static_cast<std::size_t>(kFitRightW / kGlyph) - label.size() - 2;
+            text(r, rc.x + 2.0f, rc.y + 3.0f, label, kText);
+            right(r, rc.x + rc.w - 2.0f, rc.y + 3.0f, fit_to(on_it(zone_part(z)), room), kDim);
+        }
+        centred(r, view_w, o.y + kPanelH - 16.0f,
+                ui::tip("UP/DOWN: PART  RIGHT: ITS ZONES  ESC: BACK"), kDim);
+        return;
+    }
+    // Right: the part's fits, then the highlighted fit's details.
     text(r, rx + 2.0f, o.y + kFitTop, std::string(part_name(shown)) + ": ITS FITS", kDim);
     const int steps = ladder_steps(f.plane, shown);
     // Least to most beneficial, the factory fit first (owner, 2026-12-07).
@@ -732,7 +769,7 @@ void draw_fitting(SDL_Renderer* r, const Fitting& f, const NationProgress& n, co
         const int step = fit_step_at(f.plane, shown, row);
         const FitState state = state_of(step);
         SDL_Color c = kText;
-        const std::string s = fit_status(f, state, price_of(f, step, rules), c);
+        const std::string s = fit_status(f, step, state, price_of(f, step, rules), c);
         const std::size_t room = static_cast<std::size_t>(kFitRightW / kGlyph) - s.size() - 2;
         text(r, rc.x + 2.0f, rc.y + 3.0f, fit_to(fit_name(f.plane, shown, step), room),
              state == FitState::Locked ? kDim : kText);
@@ -750,8 +787,21 @@ void draw_fitting(SDL_Renderer* r, const Fitting& f, const NationProgress& n, co
     for (const std::string& l : wrapped(fit_note(f.plane, shown, picked), chars)) {
         lines.emplace_back(l, kDim);
     }
-    for (const std::string& l :
-         wrapped(ui::prompt(fit_action(f, state, price_of(f, picked, rules), points)), chars)) {
+    // An armour kit covering more than one zone says which: fitting it fills them all (#315).
+    if (const ArmourStep* a = is_zone(shown) ? armour_step(f.plane, shown, picked) : nullptr;
+        a != nullptr && std::popcount(a->covers) > 1) {
+        std::string zones;
+        for (int z = 0; z < kArmourZones; ++z) {
+            if (((a->covers >> z) & 1) != 0) {
+                zones += (zones.empty() ? "" : ", ") + std::string(part_name(zone_part(z)));
+            }
+        }
+        for (const std::string& l : wrapped("COVERS " + zones, chars)) {
+            lines.emplace_back(l, kText);
+        }
+    }
+    for (const std::string& l : wrapped(
+             ui::prompt(fit_action(f, picked, state, price_of(f, picked, rules), points)), chars)) {
         lines.emplace_back(l, f.confirm ? kWarn : kText);
     }
     const SDL_FRect frame{box.x, box.y, box.w, 8.0f + static_cast<float>(lines.size()) * 10.0f};
@@ -762,15 +812,24 @@ void draw_fitting(SDL_Renderer* r, const Fitting& f, const NationProgress& n, co
         text(r, frame.x + 6.0f, y, l, c);
         y += 10.0f;
     }
-    centred(r, view_w, o.y + kPanelH - 16.0f,
-            ui::prompt(f.in_fits ? "UP/DOWN: FIT  LEFT: PARTS  ENTER: BUY OR FIT  ESC: BACK"
-                                 : "UP/DOWN: PART  RIGHT: ITS FITS  ESC: BACK"),
-            kDim);
+    const char* prompt = nullptr;
+    if (f.in_zones) {
+        prompt = f.in_fits ? "UP/DOWN: FIT  LEFT: ZONES  ENTER: BUY OR FIT  ESC: ZONES"
+                           : "UP/DOWN: ZONE  RIGHT: ITS FITS  LEFT OR ESC: PARTS";
+    } else {
+        prompt = f.in_fits ? "UP/DOWN: FIT  LEFT: PARTS  ENTER: BUY OR FIT  ESC: BACK"
+                           : "UP/DOWN: PART  RIGHT: ITS FITS  ESC: BACK";
+    }
+    centred(r, view_w, o.y + kPanelH - 16.0f, ui::tip(prompt), kDim);
 }
 
 bool fitting_hit(int view_w, int view_h, const Fitting& f, float x, float y, bool& in_fits,
                  int& index) {
-    for (int row = 0; row < ladder_steps(f.plane, fitting_part(f)); ++row) {
+    // On ARMOUR the right side lists its zones, not fits: a hit there is reported as one of its
+    // rows (in_fits, the zone's index), for the front end to go in on that zone with a click.
+    const bool zones_shown = fitting_part(f) == FitPart::Armour && !f.in_zones && !f.in_fits;
+    const int rows = zones_shown ? kArmourZones : ladder_steps(f.plane, fitting_part(f));
+    for (int row = 0; row < rows; ++row) {
         if (inside(fit_rect(view_w, view_h, row), x, y)) {
             in_fits = true;
             index = row;
@@ -779,97 +838,18 @@ bool fitting_hit(int view_w, int view_h, const Fitting& f, float x, float y, boo
     }
     if (inside(back_rect(view_w, view_h, f), x, y)) {
         in_fits = false;
-        index = f.in_fits ? f.part : fit_parts(f.plane);
+        index = f.in_fits ? fitting_row(f) : fitting_rows(f);
         return true;
     }
-    for (int part = 0; part < fit_parts(f.plane); ++part) {
-        if (inside(part_rect(view_w, view_h, part), x, y)) {
-            // Picking a fit, the left side is the stats: a click there goes back to the parts.
+    for (int row = 0; row < fitting_rows(f); ++row) {
+        if (inside(part_rect(view_w, view_h, row), x, y)) {
+            // Picking a fit, the left side is the stats: a click there goes back to the column.
             in_fits = false;
-            index = f.in_fits ? f.part : part;
+            index = f.in_fits ? fitting_row(f) : row;
             return true;
         }
     }
     return false;
-}
-
-void draw_summary(SDL_Renderer* r, const Summary& s, int view_w, float bottom) {
-    std::string how;
-    switch (s.outcome) {
-    case Outcome::Crashed:
-        how = "CRASHED";
-        break;
-    case Outcome::LeftArea:
-        how = "LEFT THE BATTLE AREA";
-        break;
-    case Outcome::ReturnedHome:
-        how = s.stood_down ? "STOOD DOWN" : "RETURNED TO BASE";
-        break;
-    case Outcome::ShotDown:
-        how = "SHOT DOWN";
-        break;
-    case Outcome::PilotKilled:
-        how = "PILOT KILLED";
-        break;
-    case Outcome::Flying:
-        return;
-    }
-    if (!s.reason.empty() && s.outcome != Outcome::ReturnedHome && s.outcome != Outcome::LeftArea) {
-        how = s.reason;
-    }
-    const auto number = [](int v) { return grouped(static_cast<float>(v), 1); };
-    // Rows of label and value; an empty value centres the label.
-    std::vector<std::pair<std::string, std::string>> rows;
-    rows.emplace_back(how, "");
-    rows.emplace_back("TIME " + std::to_string(s.seconds / 60) + ":" +
-                          (s.seconds % 60 < 10 ? "0" : "") + std::to_string(s.seconds % 60) +
-                          "   WAVE " + std::to_string(s.wave),
-                      "");
-    rows.emplace_back("SHOT DOWN: " + std::to_string(s.tally.fighters) + " FIGHTERS, " +
-                          std::to_string(s.tally.bombers) + " BOMBERS",
-                      "");
-    rows.emplace_back("BOMBERS THROUGH TO YOUR BASE: " + std::to_string(s.through), "");
-    rows.emplace_back("FLAK GUNS DESTROYED: " + std::to_string(s.guns), "");
-    // The paint looks unlocked this run (#290): "ACE ACHIEVED -" over "<LOOK> UNLOCKED".
-    for (const std::string& u : s.unlocks) {
-        const std::size_t dash = u.find(" - ");
-        rows.emplace_back("", "");
-        rows.emplace_back(dash == std::string::npos ? u : u.substr(0, dash + 2), "");
-        if (dash != std::string::npos) {
-            rows.emplace_back(u.substr(dash + 3), "");
-        }
-    }
-    rows.emplace_back("", "");
-    if (!s.stood_down) { // what you'd earned since your last landing is gone
-        rows.emplace_back("NOT HOME: LOST", number(s.payout.points));
-    }
-    rows.emplace_back("LANDINGS", number(s.tally.landings));
-    rows.emplace_back(s.kept ? "BANKED" : "WOULD BANK", number(s.tally.banked));
-    if (s.kept) {
-        rows.emplace_back(std::string(nation_adjective(s.nation)) + " POINTS",
-                          number(s.points_now));
-    }
-
-    constexpr float kW = 340.0f;
-    const float height = static_cast<float>(rows.size()) * 10.0f + 8.0f;
-    const float x = std::floor((static_cast<float>(view_w) - kW) * 0.5f);
-    const float y = std::max(2.0f, std::floor(bottom - height)); // the end menu is under it
-    const SDL_FRect back{x, y, kW, height};
-    SDL_SetRenderDrawColor(r, 0, 0, 0, 190);
-    SDL_RenderFillRect(r, &back);
-    float line = y + 5.0f;
-    for (const auto& [label, value] : rows) {
-        const bool total = label == "BANKED" || label == "WOULD BANK";
-        const bool lost = label == "NOT HOME: LOST";
-        const SDL_Color c = total ? kGood : lost ? kWarn : kTitle;
-        if (value.empty()) {
-            centred(r, view_w, line, label, c);
-        } else {
-            text(r, x + 60.0f, line, label, c);
-            right(r, x + kW - 60.0f, line, value, c);
-        }
-        line += 10.0f;
-    }
 }
 
 } // namespace wof::game

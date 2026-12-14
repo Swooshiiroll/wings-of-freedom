@@ -12,6 +12,7 @@ namespace wof::game::ui {
 namespace {
 
 std::optional<PadFamily> prompting_family; // set once a frame (set_prompting)
+bool tips_shown = true;                    // Navigation Tips (set_tips)
 
 // Words with pad buttons among them (pad_token): the buttons as pictures, the rest in the font.
 void write(SDL_Renderer* r, float x, float y, const std::string& s, SDL_Color c) {
@@ -45,6 +46,18 @@ std::optional<PadFamily> prompting() noexcept {
     return prompting_family;
 }
 
+void set_tips(bool shown) noexcept {
+    tips_shown = shown;
+}
+
+bool tips() noexcept {
+    return tips_shown;
+}
+
+std::string tip(std::string hint) {
+    return tips_shown ? prompt(std::move(hint)) : std::string();
+}
+
 std::string prompt(std::string hint) {
     if (!prompting_family) {
         return hint;
@@ -54,9 +67,10 @@ std::string prompt(std::string hint) {
     const std::string down = t(PadButton::DpadDown);
     const std::string left = t(PadButton::DpadLeft);
     const std::string right = t(PadButton::DpadRight);
-    const std::array<std::pair<std::string_view, std::string>, 12> swaps{{
+    const std::array<std::pair<std::string_view, std::string>, 13> swaps{{
         {"N NEW   R RENAME   C COPY   DEL DELETE", t(PadButton::A) + " CHOOSE"},
         {"ARROWS OR MOUSE", "D-PAD"},
+        {"Q/E", t(PadButton::LeftShoulder) + t(PadButton::RightShoulder)}, // the Controls tabs
         {"Left/Right", left + right},
         {"UP/DOWN", up + down},
         {"LEFT: PARTS", left + ": PARTS"},

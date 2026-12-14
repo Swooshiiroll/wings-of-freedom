@@ -81,6 +81,9 @@ struct Match {
     bool teamkill_penalty = false; // a teamkill takes its plane's kill value off the killer
     bool enemy_collisions = true;  // players and enemies collide (the Mid-air collisions option)
     bool over = false;             // every player was down at once
+    // The tick the co-op opening ends (design/multiplayer.md, start_opening): until then a late
+    // joiner out of the Hangar waits. The host's alone: it isn't sent.
+    std::int64_t opening_until = 0;
     SosRequest sos;
     int sos_caller = 0; // who called the last SOS: their escort fighters come first
     int escort_pot = 0; // the escort's kills' share this SOS: paid into each SOS landing
@@ -111,8 +114,16 @@ struct Match {
 // formation; the others are empty, their planes parked.
 void start_seats(World& w, const Rules& rules, int count, std::uint32_t occupied);
 // A player arrives in an empty seat: they take off when the current wave is cleared. `hangar`:
-// they go to the Hangar first (a late joiner, owner 2026-12-13), and take off only once out of it.
+// they go to the Hangar first (a late joiner, owner 2026-12-13), and take off only once out of it,
+// and never while the co-op opening plays (start_opening).
 void join_seat(World& w, int s, bool hangar = false);
+// The co-op opening, `opening_s` long from now (design/multiplayer.md, The co-op opening). The
+// battle's clock runs through it, since a network game never pauses, so the first wave waits its
+// length too (wave 1 still comes its delay after the controls go live), and a late joiner out of
+// the Hangar waits for its end. Each player's own game flies them hands-off meanwhile.
+void start_opening(World& w, float opening_s) noexcept;
+// Whether the co-op opening is still playing.
+[[nodiscard]] bool opening_now(const World& w) noexcept;
 // A late joiner is out of the Hangar: they take off at the wave's clear (at once, if it's clear).
 void leave_hangar(World& w, int s) noexcept;
 // A player leaves: in the air their plane goes down as if its pilot were killed, and the seat is

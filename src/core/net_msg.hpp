@@ -20,8 +20,10 @@ namespace wof {
 
 // The messages' version: a change to any message bumps it, and a host refuses a player whose
 // protocol differs, as it does another game version.
-// 2: the lobby; 3: the secure connection; 4: multiplayer saves; 5: the host's powers (#338).
-inline constexpr std::uint32_t kNetProtocol = 5;
+// 2: the lobby; 3: the secure connection; 4: multiplayer saves; 5: the host's powers (#338);
+// 6: armour by zone's six more fit parts in every plane's fits (#315), and GameStart's co-op
+// opening flag (#233).
+inline constexpr std::uint32_t kNetProtocol = 6;
 inline constexpr std::uint16_t kDefaultPort = 47815;    // (proposed, design/multiplayer.md)
 inline constexpr std::uint32_t kLanMagic = 0x4C464F57u; // "WOFL": a LAN query or reply
 inline constexpr std::size_t kKeyBytes = 32;            // a public key

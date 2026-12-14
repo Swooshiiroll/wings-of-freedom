@@ -28,6 +28,8 @@ struct ControllerPage {
     int lit = 0;
     bool capturing = false;                      // waiting for a button
     PadBindings buttons = default_pad_buttons(); // for the picture's words
+    bool tabs = false;    // the Controls page's tab (#358): its tabs, drawn over it, are the title
+    bool on_tabs = false; // the cursor on the tabs
 };
 
 void draw_controller_page(SDL_Renderer* r, const ControllerPage& page, int view_w, int view_h);
