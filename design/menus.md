@@ -63,7 +63,8 @@ highlighted plane's stats beside them. A plane's upgrades are on its **fitting s
   (or on Back) returns too, the cursor on the plane rather than Fly (#298). The mouse reaches all of
   it.
 - **Campaign:** buying and flying as in `aircraft_tree.md`. Buttons: **Fly**, **Reset progress**,
-  **Quit** (to the Singleplayer Menu, #310). Esc goes back to the Campaign Menu. What it buys or banks is saved in the
+  **Quit** (to the Singleplayer Menu, #310). (#361: a **Rules** button for the slot's game rules,
+  `bots_and_rules.md`.) Esc goes back to the Campaign Menu. What it buys or banks is saved in the
   save slot chosen (`saves.md`).
 - **Training** (`training.md`): inside the save, only the planes you own there and the fits you've
   bought for them (owner, 2026-12-09, #310), free to choose among; nothing you choose changes the
@@ -123,6 +124,9 @@ value, hint and `settings.txt` key.
 | Target Assistance (Auto-targeting) | Off, Slight, Hard; fixed while the Targeting Aid is off |
 | Cockpit Damage | Full, Looks only, Off |
 | Navigation Tips (new) | On, Off |
+
+(#361, `bots_and_rules.md`: Forgiving and Strict become Loose and Tight, and Enemy Aim and
+Collisions leave this page for each save slot's game rules.)
 
 - **The new names are used everywhere:** the Controls action names (`Aiming tolerance`,
   `Target assistance / aid`), the in-flight banners (`AIMING TOLERANCE:`, `TARGET ASSISTANCE:`),

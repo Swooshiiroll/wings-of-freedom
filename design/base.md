@@ -41,6 +41,9 @@ going home a choice. Numbers are (start) values in `tuning.txt` (`base.*`, `scor
 
 ## The runway
 
+(#361: in singleplayer the runway and the SOS become game rules on the run's Rules page, with
+what's written here as their defaults; `bots_and_rules.md`.)
+
 - Open at the start of a run. After each take-off it is **closed for 2 minutes**.
 - Each enemy bomber reaching your base adds **30 s**, only while it is already closed.
 - While it is closed, flying **toward** the south edge within **20 s** of it shows
