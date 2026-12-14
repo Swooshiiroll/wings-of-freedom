@@ -17,7 +17,8 @@ owner wants a pad to do everything the keyboard does, with a layout of their own
 ## Scope
 
 - **In:** pads in flight and in every menu; prompts that show the pad's buttons; a Controller page
-  in Options (which pad is yours, its options, its bindings, each button's job); a pad keyboard
+  in Options (which pad is yours, its options, its bindings, each button's job; since #358 the
+  Controls page's Controller tab); a pad keyboard
   for naming; rumble; the launcher's pad support.
 - **Also in, for the keyboard too:** the split between guns and cannons, and four more new actions
   (closest target, aim forgiveness, auto-targeting, the targeting aid), each with a rebindable key.
@@ -137,7 +138,7 @@ the Controls page (keys) and the Controller page (pad).
   - **Flying:** a centred stick brings the nose level, or to the glide angle when you're slow or
     the engine has stopped. It flies exactly as On does, and the glide is always on.
   - **When it's offered:** only while your pad is connected; on the keyboard there's no such
-    choice. Options > Auto-leveling then has five choices, the row reading `Joystick Rel.` (the
+    choice. Options > Gameplay > Auto-Leveling then has five choices, the row reading `Joystick Rel.` (the
     full name runs into the label) with the hint "Follows the stick, levels when centred".
   - **When it's set:** each time your pad connects, at start too, auto-leveling switches to it.
     Another mode picked with the pad lasts until the pad disconnects or connects again.
@@ -193,8 +194,12 @@ Today every gun a plane carries fires on one key. Now (owner, 2026-12-09):
 - **Closest target:** the targeting gauge's lock jumps to the closest enemy plane by distance
   (today's Next target steps outwards from your nose, `dashboard.md`).
 - **Aim forgiveness:** cycles your gun aim's height rule, as F3 does today. F3 is retired in favour
-  of G, so the developer keys stay F-keys only. The banner shows `GUN AIM: ...` as now.
-- **Auto-targeting strength:** cycles Off, Slight, Hard, with a banner.
+  of G, so the developer keys stay F-keys only. The banner shows `GUN AIM: ...` as now. Since #358
+  the setting is **Aiming Tolerance** (`menus.md`, Gameplay settings): the action is `Aiming
+  tolerance` and the banner `AIMING TOLERANCE: ...`.
+- **Auto-targeting strength:** cycles Off, Slight, Hard, with a banner. Since #358 the setting is
+  **Target Assistance**: the action is `Target assistance / aid`, the banner `TARGET ASSISTANCE:
+  ...` and the button's job `ASSIST`.
 - **Targeting aid:** the targeting gauge and its bracket on or off, with a banner.
 - **With the targeting aid off,** cycling auto-targeting changes nothing; the banner says
   `TARGETING AID OFF` in red (owner, 2026-12-09).
@@ -278,8 +283,10 @@ Windows, Linux and the Deck.
 
 ## The Controller page
 
-**Options > Controller...**, beside Controls, from the title, the pause menu and the end menu. The
-Controls page stays keys only (owner: "Separate Controller page").
+**Options > Controls..., its Controller tab** (#358, 2026-12-13; `menus.md`, Controls), from the
+title, the pause menu and the end menu. The Keyboard tab stays keys only (owner: "Separate
+Controller page"). It was an Options row of its own, **Controller...**, until the Options were
+grouped. Controls opens on this tab when a pad was touched last; LB/RB switch tabs.
 
 - **Rows, top to bottom:**
   1. **Pad:** which is yours (Which pad is yours, above). With none connected: `NO PAD CONNECTED`.

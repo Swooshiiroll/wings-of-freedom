@@ -87,10 +87,61 @@ highlighted plane's stats beside them. A plane's upgrades are on its **fitting s
   Options' Back returns to it. Hangar is left out of a developer's `--plane` run, which didn't come
   from the plane screen. `--menu end` shoots it (always with Hangar, to show the whole menu).
 
-## Options, Display
+## Options
 
-Agreed with the owner on 2026-11-29. **Options** has **Display...**, from the title, the pause
-menu and the end menu.
+Grouped with the owner on 2026-12-13 (#358). **Options**, from the title, the pause menu and the
+end menu, has five rows:
+
+1. **Display...** (below).
+2. **Audio...**: greyed and can't be chosen until the sound arrives (#210), whose page is named
+   Audio. Up/Down skip it and the mouse can't light it.
+3. **Controls...**: the keys and the pad, on two tabs (below).
+4. **Gameplay...**: the Gameplay settings page (below).
+5. **Back**.
+
+Back from any of its pages returns to Options on that page's row.
+
+### Gameplay settings
+
+The settings that change how the game plays, under the owner's names. Each row keeps its old
+value, hint and `settings.txt` key.
+
+| Row (was) | Choices (default first) |
+|---|---|
+| Auto-Leveling (Auto-leveling) | On, Assisted, Assist + Glide, Off; Joystick Rel. too with a pad (`controller.md`) |
+| Aiming Tolerance (Your gun aim) | Forgiving, Strict, Auto-aim |
+| Enemy Aim (Enemy gun aim) | Forgiving, Strict, Auto-aim |
+| Collisions (Mid-air collisions) | On, Off |
+| Targeting Aid | On, Off |
+| Target Assistance (Auto-targeting) | Off, Slight, Hard; fixed while the Targeting Aid is off |
+| Cockpit Damage | Full, Looks only, Off |
+| Navigation Tips (new) | On, Off |
+
+- **The new names are used everywhere:** the Controls action names (`Aiming tolerance`,
+  `Target assistance / aid`), the in-flight banners (`AIMING TOLERANCE:`, `TARGET ASSISTANCE:`),
+  the Controller tab's button jobs (`ASSIST`) and these docs.
+- **Navigation Tips Off** hides the key-prompt lines along the bottom of the menu screens: the
+  title and its menus, the slot list, the hangar, the fitting screen, the Hangar (PAINT), the
+  multiplayer screens and every menu page (the pause menu, Options and its pages, Training Options
+  and the base). A row's own hint stays: what a setting does, a plane's price or state, a binding's
+  wait. It's saved as `navigation_tips = on|off` in `settings.txt`; a file without it reads On.
+
+### Controls
+
+**A tab row at the top, KEYBOARD | CONTROLLER**, where the page's title was.
+
+- **The Keyboard tab** is the key-binding page as before; **the Controller tab** is the pad page
+  (`controller.md`, "The Controller page"), unchanged.
+- **Switching tabs:** click a tab; Left/Right with the cursor on the tab row (Up from the first row,
+  or Down from the last, reaches it); Q/E on the keyboard; LB/RB on a pad. Q/E and the bumpers go to
+  the other tab's first row; a click, or Left/Right on the tabs, stays on the tabs.
+- **It opens on the device used last,** the one the prompts follow: the pad's tab when a pad was
+  touched last, the keyboard's otherwise.
+- **Back** (Esc or B) from either tab, or its Back row, returns to Options on Controls.
+
+### Display
+
+Agreed with the owner on 2026-11-29.
 
 | Row | Choices (default first) |
 |---|---|
@@ -121,6 +172,8 @@ Controls page.
 title|slots|modes|hangar|training-hangar` with `--shot` saves those screens (`--menu display` for
 Display, over the flight); `slots` shows a sample list (nothing lit), `slots-pick` the same with a
 slot lit, and `slots-name`, `slots-older`, `slots-newer` and `slots-delete` open that dialog over
-it (lighting the slot the dialog is about). `--zoom close|medium|far` sets the play
+it (lighting the slot the dialog is about). `--menu options`, `gameplay`, `controls` and
+`controller` show Options, the Gameplay settings and the two Controls tabs over the flight
+(`--pad xbox|ps|steam|steam2015|deck` shows that pad's prompts). `--zoom close|medium|far` sets the play
 area; a shot is composed as on a 1080p screen. `--game-dir DIR` keeps the save slots and
 `settings.txt` in DIR instead of the game directory.
