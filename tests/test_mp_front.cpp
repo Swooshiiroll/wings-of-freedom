@@ -150,7 +150,7 @@ TEST_CASE("Host setup steps its settings, skips the host's powers until they com
     CHECK(key(f, MenuInput::Left) == MpAction::None); // OFF is the least
     key(f, MenuInput::Down);
     CHECK(f.host_row == kHostPort);
-    // The port: typed digits, or stepped.
+    // The port: a text box, typed digits only (owner, 2026-12-13, #356: not stepped).
     while (f.settings.port > 0) {
         mp_backspace(f);
     }
@@ -159,8 +159,8 @@ TEST_CASE("Host setup steps its settings, skips the host's powers until they com
     CHECK(f.settings.port == 47900);
     mp_type(f, "9");
     CHECK(f.settings.port == 47900); // past 65535
-    key(f, MenuInput::Right);
-    CHECK(f.settings.port == 47901);
+    CHECK(key(f, MenuInput::Right) == MpAction::None);
+    CHECK(f.settings.port == 47900);
     // OPEN LOBBY and BACK, side by side.
     key(f, MenuInput::Down);
     CHECK(f.host_row == kHostOpen);
