@@ -153,6 +153,32 @@ TEST_CASE("The display settings: medium zoom, a window, no counter, VSync, and +
     CHECK(back == chosen);
 }
 
+TEST_CASE("Navigation Tips: on by default, saved, and on for a file from before it (#358)") {
+    const Settings s;
+    CHECK(s.nav_tips);
+    CHECK(to_settings(s).find("navigation_tips = on\n") != std::string::npos);
+    Settings off;
+    off.nav_tips = false;
+    const std::string text = to_settings(off);
+    CHECK(text.find("navigation_tips = off\n") != std::string::npos);
+    Settings back;
+    std::string errors;
+    CHECK(from_settings(text, back, errors));
+    CHECK_FALSE(back.nav_tips);
+    CHECK(back == off);
+    Settings old; // no key: the tips show
+    CHECK(from_settings("vsync = off\n", old, errors));
+    CHECK(old.nav_tips);
+    Settings bad;
+    CHECK_FALSE(from_settings("navigation_tips = maybe\n", bad, errors));
+    CHECK(bad.nav_tips);
+}
+
+TEST_CASE("The aiming actions carry the owner's names (#358)") {
+    CHECK(std::string(action_name(Action::AimForgiveness)) == "Aiming tolerance");
+    CHECK(std::string(action_name(Action::AutoTargeting)) == "Target assistance / aid");
+}
+
 TEST_CASE("Space is the tight turn, and gives way to a key you've already put there") {
     const Settings s;
     CHECK(keys_of(s, Action::TightTurn) == KeyPair{44, 0});

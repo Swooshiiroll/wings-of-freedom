@@ -95,7 +95,7 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
   - **Handing over voices and notes:** through a lock-free queue or SDL's stream API.
   - **Only pure core code** runs on that thread (`src/game/CLAUDE.md`).
 - **Menus and settings** are the main session's.
-  - **Its parts:** the Options > Sound page, and the hooks that make a menu move play a sound
+  - **Its parts:** the Options > Audio page, and the hooks that make a menu move play a sound
     (#212).
   - **The agents' parts:** they provide the sounds and an interface to play them.
 
@@ -116,7 +116,7 @@ Claude can't listen to a sound, so nobody ships a sound or a tune the owner hasn
 
 ## Settings
 
-**Options > Sound:** master, effects and music sliders and a mute, saved in `settings.txt`. The
+**Options > Audio:** master, effects and music sliders and a mute, saved in `settings.txt`. The
 page and its settings are the main session's, like the other menus.
 
 ## The sound board
@@ -142,7 +142,7 @@ page and its settings are the main session's, like the other menus.
 
 | Issue | What | Agent |
 |---|---|---|
-| #210 S1 | The audio engine: synth, recipe format, sound board and `--sound-sheet`, position, Doppler and muffling. The Options > Sound page (main session). | `wof-sound` |
+| #210 S1 | The audio engine: synth, recipe format, sound board and `--sound-sheet`, position, Doppler and muffling. The Options > Audio page (main session). | `wof-sound` |
 | #211 S2 | Weapons, every plane's engine, explosions, flak and hits | `wof-sound` |
 | #212 S3 | Cockpit and menu sounds, and wind | `wof-sound` |
 | #213 M1 | The music engine; the title and menu theme with national touches; the hangar tune | `wof-music` |

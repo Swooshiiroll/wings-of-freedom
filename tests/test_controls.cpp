@@ -140,7 +140,7 @@ TEST_CASE("A plane with both kinds fires each from its own button; one kind fire
 
 TEST_CASE("Auto-targeting cycles only with the targeting aid on") {
     Settings s;
-    CHECK(cycle_auto_targeting(s).text == "AUTO-TARGETING: slight");
+    CHECK(cycle_auto_targeting(s).text == "TARGET ASSISTANCE: slight"); // the owner's name (#358)
     CHECK(s.auto_targeting == AutoTargeting::Slight);
     CHECK_FALSE(toggle_targeting_aid(s).refused);
     CHECK_FALSE(s.targeting);

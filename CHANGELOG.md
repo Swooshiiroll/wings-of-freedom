@@ -210,6 +210,24 @@ them under its version (see CLAUDE.md, "Releasing").
   stepped rows show `< >` lit or not, as Options does (MODE, one mode so far, none); PASSWORD and
   PORT are text boxes showing at most 5 characters (a longer password shows 5 stars), centred in a
   box a little wider, typed only (the port no longer steps with Left/Right).
+- **Options in groups, Controls tabs, Navigation Tips** (#358; owner, 2026-12-13;
+  `design/menus.md`, Options):
+  - **Options:** Display..., Audio... (greyed and skipped until #210), Controls..., Gameplay...,
+    Back.
+  - **Gameplay settings:** the flying settings move from Options to a page of their own, under the
+    owner's names: Auto-Leveling, Aiming Tolerance (was Your gun aim), Enemy Aim (was Enemy gun
+    aim), Collisions (was Mid-air collisions), Targeting Aid, Target Assistance (was
+    Auto-targeting), Cockpit Damage. Values, hints and `settings.txt` keys are unchanged.
+  - **Renames apply everywhere:** the action names (`Aiming tolerance`, `Target assistance /
+    aid`), the banners (`AIMING TOLERANCE:`, `TARGET ASSISTANCE:`) and the pad's `ASSIST` job.
+  - **Navigation Tips** (new, On): Off hides the key-prompt lines along the bottom of every menu
+    screen (`ui::tip`), keeping each row's own hint. Saved as `navigation_tips`; a missing key
+    reads On.
+  - **Controls:** a KEYBOARD | CONTROLLER tab row on its title line, replacing Options'
+    Controller row. Tabs switch by a click, Left/Right on the tab row (Up from the first row or
+    Down from the last), Q/E or LB/RB. Controls opens on the tab of the device used last (the
+    prompts' `pad_last`), and Back from either returns to Options on Controls.
+  - `--menu gameplay` shows the new page; `--menu controls` and `controller` show the two tabs.
 
 ## [0.1.0] - 2026-12-12
 

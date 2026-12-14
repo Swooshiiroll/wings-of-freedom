@@ -141,6 +141,7 @@ struct Settings {
     bool show_fps = false;
     bool vsync = true;
     bool needle_wag = true; // the dashboard's needles wag (design/dashboard.md)
+    bool nav_tips = true;   // the menus' key-prompt lines (Navigation Tips, #358)
     KeyBindings keys = default_keys();
     PadSettings pad;
 

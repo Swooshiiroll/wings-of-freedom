@@ -273,10 +273,10 @@ using StatLines = std::vector<StatLine>;
         }
         return "";
     }
-    case HangarKind::Nation:
-        return "LEFT/RIGHT: CHOOSE YOUR NATION";
+    case HangarKind::Nation: // only keys: none with Navigation Tips off (#358)
+        return ui::tips() ? "LEFT/RIGHT: CHOOSE YOUR NATION" : "";
     case HangarKind::Page:
-        return "LEFT/RIGHT: CHOOSE THE YEARS";
+        return ui::tips() ? "LEFT/RIGHT: CHOOSE THE YEARS" : "";
     case HangarKind::Secret:
         return "FREE. NO POINTS ARE EARNED IN IT";
     case HangarKind::Fly:
@@ -301,10 +301,10 @@ using StatLines = std::vector<StatLine>;
 [[nodiscard]] std::string training_hangar_hint(const Hangar& h, const NationProgress& n) {
     const FighterLine tree = h.line;
     switch (hangar_row(h.row).kind) {
-    case HangarKind::Nation:
-        return "LEFT/RIGHT: CHOOSE THE NATION";
+    case HangarKind::Nation: // only keys: none with Navigation Tips off (#358)
+        return ui::tips() ? "LEFT/RIGHT: CHOOSE THE NATION" : "";
     case HangarKind::Page:
-        return "LEFT/RIGHT: CHOOSE THE YEARS";
+        return ui::tips() ? "LEFT/RIGHT: CHOOSE THE YEARS" : "";
     case HangarKind::Plane:
         if (!n.planes[static_cast<std::size_t>(h.step)].owned) {
             return "NOT OWNED IN THIS SAVE: BUY IT IN THE CAMPAIGN";
@@ -487,7 +487,7 @@ void draw_hangar(SDL_Renderer* r, const Hangar& h, const NationProgress& n, Nati
                 kGood);
     }
     centred(r, view_w, o.y + kPanelH - 16.0f,
-            ui::prompt("ARROWS OR MOUSE   ENTER: CHOOSE   ESC: BACK"), kDim);
+            ui::tip("ARROWS OR MOUSE   ENTER: CHOOSE   ESC: BACK"), kDim);
 }
 
 namespace {
@@ -739,8 +739,8 @@ void draw_fitting(SDL_Renderer* r, const Fitting& f, const NationProgress& n, co
 
     if (fitting_on_back(f)) {
         centred(r, view_w, o.y + kPanelH - 16.0f,
-                ui::prompt(f.in_zones ? "UP: ZONES  ENTER OR ESC: PARTS"
-                                      : "UP: PARTS  ENTER OR ESC: BACK"),
+                ui::tip(f.in_zones ? "UP: ZONES  ENTER OR ESC: PARTS"
+                                   : "UP: PARTS  ENTER OR ESC: BACK"),
                 kDim);
         return;
     }
@@ -757,7 +757,7 @@ void draw_fitting(SDL_Renderer* r, const Fitting& f, const NationProgress& n, co
             right(r, rc.x + rc.w - 2.0f, rc.y + 3.0f, fit_to(on_it(zone_part(z)), room), kDim);
         }
         centred(r, view_w, o.y + kPanelH - 16.0f,
-                ui::prompt("UP/DOWN: PART  RIGHT: ITS ZONES  ESC: BACK"), kDim);
+                ui::tip("UP/DOWN: PART  RIGHT: ITS ZONES  ESC: BACK"), kDim);
         return;
     }
     // Right: the part's fits, then the highlighted fit's details.
@@ -820,7 +820,7 @@ void draw_fitting(SDL_Renderer* r, const Fitting& f, const NationProgress& n, co
         prompt = f.in_fits ? "UP/DOWN: FIT  LEFT: PARTS  ENTER: BUY OR FIT  ESC: BACK"
                            : "UP/DOWN: PART  RIGHT: ITS FITS  ESC: BACK";
     }
-    centred(r, view_w, o.y + kPanelH - 16.0f, ui::prompt(prompt), kDim);
+    centred(r, view_w, o.y + kPanelH - 16.0f, ui::tip(prompt), kDim);
 }
 
 bool fitting_hit(int view_w, int view_h, const Fitting& f, float x, float y, bool& in_fits,

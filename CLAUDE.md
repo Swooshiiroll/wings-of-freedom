@@ -144,7 +144,7 @@ coordinates, integer-only ground), `src/game/CLAUDE.md` (pixel-perfect drawing, 
   (steep, middle, shallow) side by side ahead of where the shot ends, AGE seconds old when the
   shot is saved, with its fire, charring and smoke at that age; `--wreck-plane ID` lays any
   plane's instead, bombers too (`b10b`, `he111b`, `b6a`, `do23g`). Shots and sheets skip the title
-  and the hangar, and never save progress. `--menu pause|options|display|controls|base|shop|end` shows a menu page over the shot (base and shop
+  and the hangar, and never save progress. `--menu pause|options|display|gameplay|controls|controller|base|shop|end` shows a menu page over the shot (controls and controller are the Controls page's Keyboard and Controller tabs; base and shop
   land you first, shop with the fitting screen open; end ends the run), `--runway S` closes the runway and `--sos` calls the SOS; `--menu hangar`
   (with `--points N` or `--unlock-all`) shows the hangar (`--raptor` with the secret plane
   unlocked), `--menu fitting` its fitting screen (`--menu armour` with ARMOUR's zones open,
@@ -216,7 +216,7 @@ talk to the owner.
   WAVs from `--sound-sheet`, which it sends with `SendUserFile`.
 - **Approval:** the owner's approval of every new or changed sound and tune goes to
   `wof-reviewer`, and nothing merges before it.
-- **Menus and settings:** the Options > Sound page, its settings, the menu hooks for menu sounds,
+- **Menus and settings:** the Options > Audio page, its settings, the menu hooks for menu sounds,
   and any new simulation event a sound needs (weapons) stay the main session's.
 - **A new plane** (from v0.3): after `wof-plane`'s second dispatch, dispatch `wof-sound` for
   its engine recipe (`assets/sound/engine-<id>.txt`), and the owner listens to it.
