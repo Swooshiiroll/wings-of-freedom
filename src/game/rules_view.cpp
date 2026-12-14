@@ -17,12 +17,13 @@ constexpr SDL_Color kShade{0, 0, 0, 130};
 constexpr SDL_Color kPanelFill{18, 24, 32, 255};
 constexpr SDL_Color kRowLit{70, 82, 104, 255};
 
-constexpr float kListW = 340.0f; // wide enough for ENEMY FIGHTING STYLE < CLIMB & DIVE >
-constexpr float kListY = 48.0f;
+// The list, made large (owner, 2026-12-14): most of the screen's width, and down to the hint.
+constexpr float kListW = 400.0f;
+constexpr float kListY = 44.0f;
 constexpr float kArea = static_cast<float>(kRulesArea); // the list's height (core/game_rules)
 constexpr float kSubIndent = 2.0f * kGlyph;             // a sub-row's label, two characters in
 constexpr float kPanelMargin = 28.0f;                   // the slot's panel, each side of the list
-constexpr std::size_t kHintLines = 3;
+constexpr std::size_t kHintLines = 2;                   // the longest hint takes two
 
 float fw(int v) {
     return static_cast<float>(v);
@@ -63,12 +64,16 @@ void draw_rules_page(SDL_Renderer* r, const RulesContext& ctx, const GameRules& 
         frame(r, panel, kDim);
     }
     centred(r, 0.0f, w, 14.0f, "GAME RULES", kTitle, 2.0f);
+    // A line under the title for a player reading the host's, and for the slot's; none on the
+    // host's own (owner, 2026-12-14).
     const std::string under = !ctx.multiplayer ? "THIS SAVE SLOT'S RULES"
                               : ctx.read_only  ? "SET BY " + host + " - READ ONLY"
-                                               : "A CHANGE CLEARS EVERYONE'S READY";
-    centred(r, 0.0f, w, 34.0f, under, kDim);
-    if (ctx.multiplayer) {
-        fill(r, {x - 4.0f, kListY - 4.0f, kListW + 8.0f, kArea + 6.0f}, kPanel);
+                                               : "";
+    if (!under.empty()) {
+        centred(r, 0.0f, w, 33.0f, under, kDim);
+    }
+    if (ctx.multiplayer) { // the list's panel, clear of the line under the title
+        fill(r, {x - 4.0f, kListY - 2.0f, kListW + 8.0f, kArea + 4.0f}, kPanel);
     }
 
     const std::vector<RuleLine> lines = rules_lines(ctx, rules);
