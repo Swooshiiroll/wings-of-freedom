@@ -94,6 +94,8 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
 - **Reset to defaults** at the bottom, above **Back** (owner).
 - **It scrolls** (owner), keeping the lit row in view, as the slot list does: it's longer than the
   screen.
+- **Spacing** (owner, from the step-1 mock-ups): a blank line between the sections, and a small gap
+  between the rows.
 - **Red-Settings** (owner): each choice in the Red column of the table in Red-Settings and the
   looks (below) shows its value in red.
 

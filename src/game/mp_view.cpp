@@ -9,6 +9,7 @@
 #include "core/mp_front.hpp"
 #include "core/slots.hpp"
 #include "core/units.hpp"
+#include "game/rules_view.hpp"
 #include "game/ui_draw.hpp"
 
 namespace wof::game {
@@ -408,6 +409,193 @@ void lobby_screen(SDL_Renderer* r, const MpSample& m, int w, int h) {
                          : "ARROWS OR MOUSE   ENTER: CHOOSE   ESC: LEAVE");
 }
 
+// --- Bots and the game rules (#361's mock-ups; design/bots_and_rules.md) ---
+
+// The lobby as #361 has it: bots in the pilot list, a free seat between taken ones, and the
+// settings panel's GAME RULES button over a summary of the rules changed. Today's lobby_screen
+// stays as it is until step 2 wires this in.
+void lobby_361(SDL_Renderer* r, const MpSample& m, int w, int h) {
+    backdrop(r, w, "LOBBY",
+             std::string(mp_mode_name(m.settings.mode)) + " - HOSTED BY " +
+                 (m.players.empty() ? "?" : fit_text(m.players.front().name, 16)));
+    const float x = 12.0f;
+    const float lw = 278.0f;
+    const auto places = static_cast<std::size_t>(std::clamp(m.settings.max_players, 1, 8));
+    fill(r, {x, 48.0f, lw, 14.0f + 8.0f * 13.0f}, kPanel);
+    text(r, x + 14.0f, 52.0f, "PILOT", kDim);
+    text(r, x + 104.0f, 52.0f, "PLANE", kDim);
+    text_right(r, x + 230.0f, 52.0f, "PING", kDim);
+    text_right(r, x + lw - 4.0f, 52.0f, "READY", kDim);
+    std::vector<LobbyPlayer> people; // the players, for READY and WAITING FOR
+    for (std::size_t i = 0; i < places; ++i) {
+        const float y = 63.0f + fw(i) * 13.0f;
+        const bool lit = static_cast<int>(i) == m.lobby_row;
+        if (lit) {
+            fill(r, {x, y, lw, 12.0f}, kRowLit);
+            if (m.lobby_in_list) { // the keys are here
+                frame(r, {x, y, lw, 12.0f}, kTitle);
+            }
+        }
+        if (i >= m.players.size() || m.players[i].empty) {
+            // A free seat: the host lights it to fill it with a bot.
+            text(r, x + 14.0f, y + 2.0f, "-", lit ? kTitle : kOff);
+            continue;
+        }
+        const LobbyPlayer& p = m.players[i];
+        if (!p.bot) {
+            people.push_back(p);
+        }
+        swatch(r, x + 4.0f, y + 3.0f, p.colour);
+        text(r, x + 14.0f, y + 2.0f, fit_text(p.name, 11), lit ? kTitle : kText);
+        text(r, x + 104.0f, y + 2.0f, fit_text(short_plane_name(p.plane), 12), kText);
+        // A bot's ping column says BOT (owner).
+        text_right(r, x + 230.0f, y + 2.0f,
+                   p.bot    ? std::string("BOT")
+                   : p.host ? std::string("HOST")
+                            : std::to_string(p.ping_ms),
+                   !p.bot && p.ping_ms > 100 ? kWarn : kDim);
+        text_right(r, x + lw - 4.0f, y + 2.0f, p.ready ? "READY" : "...", p.ready ? kGood : kDim);
+    }
+
+    // The connection's settings, then GAME RULES and what's changed in them.
+    const float px = 298.0f;
+    const float pw = fw(w) - px - 10.0f;
+    fill(r, {px, 48.0f, pw, 148.0f}, kPanel);
+    text(r, px + 6.0f, 52.0f, "SETTINGS", kTitle);
+    float y = 64.0f;
+    for (const SettingRow& row : lobby_rows(m.settings)) {
+        if (row.label != "PLAYERS" && row.label != "PASSWORD" && row.label != "PING LIMIT") {
+            continue; // the rest moved to GAME RULES
+        }
+        text(r, px + 6.0f, y, row.label, kDim);
+        text_right(r, px + pw - 6.0f, y, row.value, kText);
+        y += 10.0f;
+    }
+    button(r, {px + 6.0f, 96.0f, pw - 12.0f, 14.0f}, "GAME RULES", false, true);
+    y = 116.0f;
+    for (const SummaryLine& s : rules_summary(m.rules, 8, chars_in(pw - 12.0f))) {
+        // A rule's name dim, as the settings' are; DEFAULT RULES and + N MORE plain.
+        const bool note = s.label == "DEFAULT RULES" || s.label.starts_with("+ ");
+        text(r, px + 6.0f, y, s.label, note ? kText : kDim);
+        text_right(r, px + pw - 6.0f, y, s.value, s.red ? kBad : kText);
+        y += 10.0f;
+    }
+
+    // Yours, and who it waits for.
+    const auto you = static_cast<std::size_t>(std::max(0, m.you));
+    if (you < m.players.size()) {
+        text(r, x, 172.0f, "YOUR PLANE", kDim);
+        text(r, x + 96.0f, 172.0f, std::string(plane_type(m.players[you].plane).name), kTitle);
+    }
+    const bool ready = all_ready(people);
+    const std::string waiting = "WAITING FOR ";
+    text(r, x, 186.0f,
+         ready && m.countdown_s >= 0.0f
+             ? "STARTING IN " + std::to_string(static_cast<int>(std::ceil(m.countdown_s)))
+         : ready ? std::string("EVERYONE IS READY")
+                 : waiting + waiting_for(people, chars_in(lw - width_of(waiting))),
+         ready ? kGood : kWarn);
+
+    LobbyView v;
+    v.host = m.you == 0 && you < m.players.size() && m.players[you].host;
+    v.ready = m.you_ready;
+    v.all_ready = ready;
+    v.pilot_new_save = m.lobby_pilot_new;
+    // KICK, BAN and SAVE are greyed for a bot, or a free seat (owner).
+    if (m.lobby_row > 0 && static_cast<std::size_t>(m.lobby_row) < m.players.size()) {
+        const LobbyPlayer& lit = m.players[static_cast<std::size_t>(m.lobby_row)];
+        if (!lit.bot && !lit.empty) {
+            v.pilot = lit.colour;
+        }
+    }
+    constexpr const char* kLabels[kLobbyButtons] = {"READY", "HANGAR", "START", "KICK",
+                                                    "BAN",   "SAVE",   "LEAVE"};
+    for (int b = 0; b < kLobbyButtons; ++b) {
+        if (!lobby_button_shown(b, v)) {
+            continue;
+        }
+        const bool open = lobby_button_open(b, v);
+        button(r, rect(mp_lobby_button(b)), kLabels[b],
+               open && b == m.lobby_button && !m.lobby_in_list, open);
+        if (b == kLobbyReady && m.you_ready) {
+            const MpBox box = mp_lobby_button(b);
+            fill(r, {box.x + 4.0f, box.y + 4.0f, 3.0f, box.h - 8.0f}, kGood);
+        }
+    }
+    const bool asking = m.lobby_says.find("PRESS AGAIN") != std::string::npos ||
+                        m.lobby_says.find("CHANGED THE RULES") != std::string::npos;
+    centred(r, 0.0f, fw(w), 230.0f, m.lobby_says, asking ? kWarn : kDim);
+    hint(r, w, h,
+         m.lobby_in_list ? "UP/DOWN: SEAT   ENTER: CHOOSE   ESC: TO THE BUTTONS"
+         : v.host        ? "ARROWS OR MOUSE   UP: A SEAT   ESC: LEAVE"
+                         : "ARROWS OR MOUSE   ENTER: CHOOSE   ESC: LEAVE");
+}
+
+// Two buttons side by side, centred in a dialog at `y`.
+void button_pair(SDL_Renderer* r, const SDL_FRect& d, float y, const char* a, float aw,
+                 const char* b, float bw, int lit) {
+    const float gap = 8.0f;
+    const float left = d.x + std::floor((d.w - aw - gap - bw) * 0.5f);
+    button(r, {left, y, aw, 16.0f}, a, lit == 0, true);
+    button(r, {left + aw + gap, y, bw, 16.0f}, b, lit == 1, true);
+}
+
+// The host lit a free seat (owner: FILL THIS SEAT WITH A BOT?).
+void fill_dialog(SDL_Renderer* r, const MpSample& m, int w, int h) {
+    lobby_361(r, m, w, h);
+    const SDL_FRect d = dialog(r, w, h, 310.0f, 72.0f);
+    centred(r, d.x, d.w, d.y + 10.0f, "FILL THIS SEAT WITH A BOT?", kTitle);
+    centred(r, d.x, d.w, d.y + 24.0f, "A player joining later takes its seat.", kDim);
+    button_pair(r, d, d.y + 46.0f, "YES", 64.0f, "NO", 64.0f, m.fill_button);
+}
+
+// The bot's panel: its behaviour, skill and whose plane it copies (owner); a new one's ADD BOT or
+// CANCEL, a reopened one's DONE or REMOVE.
+void bot_dialog(SDL_Renderer* r, const MpSample& m, int w, int h) {
+    lobby_361(r, m, w, h);
+    const SDL_FRect d = dialog(r, w, h, 320.0f, 140.0f);
+    centred(r, d.x, d.w, d.y + 8.0f, (m.bot_new ? "NEW BOT: " : "BOT: ") + m.bot_name, kTitle);
+    const std::size_t copies = static_cast<std::size_t>(std::max(0, m.bot.copies));
+    const LobbyPlayer* whose = copies < m.players.size() ? &m.players[copies] : nullptr;
+    const std::string pilot = whose != nullptr ? whose->name : "?";
+    const bool wing = flies_wing(m.bot.behaviour);
+    // A wingman copies the player it flies with, so PLANE picks that player (owner).
+    const std::string rows[3][2] = {
+        {"BEHAVIOUR", bot_behaviour_name(m.bot.behaviour)},
+        {"SKILL", bot_skill_name(m.bot.skill)},
+        {wing ? "WINGS FOR" : "PLANE", wing ? pilot : pilot + "'S"},
+    };
+    for (int i = 0; i < 3; ++i) {
+        const SDL_FRect b{d.x + 8.0f, d.y + 24.0f + fw(i) * 13.0f, d.w - 16.0f, 12.0f};
+        const bool lit = i == m.bot_row;
+        if (lit) {
+            fill(r, b, kRowLit);
+        }
+        text(r, b.x + 4.0f, b.y + 2.0f, rows[i][0], lit ? kTitle : kText);
+        text_right(r, b.x + b.w - 4.0f, b.y + 2.0f, "< " + rows[i][1] + " >", lit ? kTitle : kText);
+    }
+    if (whose != nullptr) {
+        centred(r, d.x, d.w, d.y + 68.0f,
+                fit_text("Flies a copy of " + pilot + "'s " + short_plane_name(whose->plane) + ".",
+                         chars_in(d.w - 16.0f)),
+                kDim);
+    }
+    const std::string said = m.bot_row == 0   ? bot_behaviour_hint(m.bot.behaviour)
+                             : m.bot_row == 1 ? bot_skill_hint(m.bot.skill)
+                             : m.bot_row == 2
+                                 ? (wing ? "The player it flies with: it copies their "
+                                           "plane and fits."
+                                         : "The player whose plane and fits it copies.")
+                                 : std::string();
+    float y = d.y + 84.0f;
+    lines(r, d.x + 10.0f, y, said, d.w - 20.0f, kDim);
+    if (m.bot_new) {
+        button_pair(r, d, d.y + 114.0f, "ADD BOT", 72.0f, "CANCEL", 64.0f, m.bot_row - 3);
+    } else {
+        button_pair(r, d, d.y + 114.0f, "DONE", 64.0f, "REMOVE", 72.0f, m.bot_row - 3);
+    }
+}
+
 // --- The host's powers (#338 PR 7; design/multiplayer.md, The host's powers) ---
 
 // A list's row: the pilot, the IP and its note.
@@ -536,11 +724,16 @@ void score_table(SDL_Renderer* r, const MpSample& m, float x, float top, bool pi
         }
         text_right(r, x + 280.0f, y, std::to_string(s.kills), c);
         text_right(r, x + 304.0f, y, std::to_string(s.deaths), c);
-        text_right(r, x + 360.0f, y, grouped(fw(s.sortie), 1), c);
-        text_right(r, x + 416.0f, y, grouped(fw(s.banked), 1), c);
+        if (!s.bot) { // a bot banks nothing: its points are blank (#361, owner)
+            text_right(r, x + 360.0f, y, grouped(fw(s.sortie), 1), c);
+            text_right(r, x + 416.0f, y, grouped(fw(s.banked), 1), c);
+        }
         if (ping) {
-            text_right(r, x + 452.0f, y, s.host ? "HOST" : std::to_string(s.ping_ms),
-                       s.ping_ms > 100 ? kWarn : kDim);
+            text_right(r, x + 452.0f, y,
+                       s.bot    ? std::string("BOT")
+                       : s.host ? std::string("HOST")
+                                : std::to_string(s.ping_ms),
+                       !s.bot && s.ping_ms > 100 ? kWarn : kDim);
         }
     }
 }
@@ -577,12 +770,17 @@ void players_panel(SDL_Renderer* r, const MpSample& m, int w, int h) {
         }
         swatch(r, b.x + 4.0f, b.y + 3.0f, s.colour);
         text(r, b.x + 14.0f, b.y + 2.0f, fit_text(s.name, 20), lit ? kTitle : kText);
-        text_right(r, b.x + b.w - 6.0f, b.y + 2.0f, s.host ? "HOST" : std::to_string(s.ping_ms),
-                   s.ping_ms > 100 ? kWarn : kDim);
+        text_right(r, b.x + b.w - 6.0f, b.y + 2.0f,
+                   s.bot    ? std::string("BOT")
+                   : s.host ? std::string("HOST")
+                            : std::to_string(s.ping_ms),
+                   !s.bot && s.ping_ms > 100 ? kWarn : kDim);
     }
-    // KICK and BAN act on the lit pilot, never you: greyed, and never lit, otherwise.
+    // KICK and BAN act on the lit pilot, never you, nor a bot (bots are the lobby's, #361):
+    // greyed, and never lit, otherwise.
     const bool other = m.players_row >= 0 && m.players_row < rows &&
-                       !m.scores[static_cast<std::size_t>(m.players_row)].host;
+                       !m.scores[static_cast<std::size_t>(m.players_row)].host &&
+                       !m.scores[static_cast<std::size_t>(m.players_row)].bot;
     constexpr const char* kLabels[kPlayersButtons] = {"KICK", "BAN", "BACK"};
     float under = p.y + p.h;
     for (int b = 0; b < kPlayersButtons; ++b) {
@@ -693,7 +891,33 @@ void draw_mp_screen(SDL_Renderer* r, MpScreen screen, const MpSample& m, int vie
         ip_pilots_dialog(r, m, view_w, view_h);
         break;
     case MpScreen::Players:
+    case MpScreen::PlayersBots:
         players_panel(r, m, view_w, view_h);
+        break;
+    case MpScreen::Rules:
+    case MpScreen::RulesMid:
+    case MpScreen::RulesEnd:
+    case MpScreen::RulesGuest: {
+        RulesContext ctx;
+        ctx.read_only = m.rules_read_only;
+        draw_rules_page(r, ctx, m.rules, m.rules_page,
+                        m.players.empty() ? "?" : fit_text(m.players.front().name, 16), view_w,
+                        view_h);
+        break;
+    }
+    case MpScreen::LobbyBots:
+    case MpScreen::LobbyRuled:
+        lobby_361(r, m, view_w, view_h);
+        break;
+    case MpScreen::BotFill:
+        fill_dialog(r, m, view_w, view_h);
+        break;
+    case MpScreen::BotPanel:
+    case MpScreen::BotEdit:
+        bot_dialog(r, m, view_w, view_h);
+        break;
+    case MpScreen::ScoreboardBots:
+        scoreboard(r, m, view_w, view_h);
         break;
     }
 }

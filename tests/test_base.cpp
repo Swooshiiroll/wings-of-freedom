@@ -354,6 +354,15 @@ TEST_CASE("The strip warns of a closed runway with the time left and the SOS key
     CHECK(panel_message(in).text == "RUNWAY CLOSED: TURNING BACK");
 }
 
+TEST_CASE("Under Runway Usage Once the strip says to clear the wave, with no time (#361)") {
+    MessageInput in;
+    in.runway_warn_s = 3600.0f;
+    in.runway_once = true;
+    CHECK(panel_message(in).text == "RUNWAY CLOSED - CLEAR THE WAVE");
+    in.sos_key = "P";
+    CHECK(panel_message(in).text == "RUNWAY CLOSED - CLEAR THE WAVE   HOLD P: SOS");
+}
+
 TEST_CASE("The base panel: take off, shop or stand down; no shop after an SOS") {
     Menu m;
     Settings s;

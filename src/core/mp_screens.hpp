@@ -7,7 +7,9 @@
 #include <string_view>
 #include <vector>
 
+#include "core/bots.hpp"
 #include "core/colour.hpp"
+#include "core/game_rules.hpp"
 #include "core/planes.hpp"
 #include "core/score.hpp"
 #include "core/weapons.hpp"
@@ -104,6 +106,11 @@ struct LobbyPlayer {
     bool ready = false;
     bool host = false;
     int ping_ms = 0;
+    // #361's mock-ups: a bot in the seat (always Ready, BOT for its ping), and its panel's setup;
+    // or a free seat between taken ones.
+    bool bot = false;
+    BotSetup setup{};
+    bool empty = false;
 };
 // Everyone is ready: the countdown runs.
 [[nodiscard]] bool all_ready(const std::vector<LobbyPlayer>& players) noexcept;
@@ -160,6 +167,7 @@ struct ScoreRow {
     int ping_ms = 0;
     bool down = false; // waiting to respawn
     bool host = false;
+    bool bot = false; // #361: BOT for its ping, its points blank (owner)
 };
 
 // A row of the host's lists (#338 PR 7): the IP list's entries, SAVE's saves, ADD PILOT's pilots.
@@ -192,8 +200,20 @@ enum class MpScreen : std::uint8_t {
     IpAdd,    // the IP list's ADD IP: one typed in
     IpPilots, // the IP list's ADD PILOT: a pilot who has played here
     Players,  // the pause menu's PLAYERS, over the battle: kick or ban
+    // Bots and the game rules (#361, step 1's mock-ups; design/bots_and_rules.md):
+    Rules,          // the lobby's GAME RULES, the host's, at its top
+    RulesMid,       // scrolled to the spawning and base rows
+    RulesEnd,       // scrolled to its end
+    RulesGuest,     // a player reading the host's rules
+    LobbyBots,      // the lobby with bots, the host lighting one
+    LobbyRuled,     // a player's lobby after the host changed the rules
+    BotFill,        // FILL THIS SEAT WITH A BOT?
+    BotPanel,       // a new bot's panel
+    BotEdit,        // a bot's panel reopened, with REMOVE
+    ScoreboardBots, // the scoreboard with bots
+    PlayersBots,    // PLAYERS with a bot lit
 };
-inline constexpr int kMpScreens = 18;
+inline constexpr int kMpScreens = 29;
 // The --menu name of each, and back.
 [[nodiscard]] const char* mp_screen_name(MpScreen s) noexcept;
 [[nodiscard]] bool parse_mp_screen(std::string_view text, MpScreen& out) noexcept;
@@ -263,6 +283,20 @@ struct MpSample {
     int players_row = -1;
     int players_button = -1;
     std::string players_says;
+    // Bots and the game rules (#361's mock-ups): the rules, and their page's scroll. Only the new
+    // screens draw the lobby as #361 has it (GAME RULES and its summary), so today's mp-lobby
+    // shot is unchanged.
+    GameRules rules{};
+    RulesPage rules_page{};
+    bool rules_read_only = false;
+    // The seat being filled (FILL THIS SEAT WITH A BOT?: YES 0, NO 1), and the bot's panel: its
+    // callsign, its setup, the row lit (BEHAVIOUR, SKILL, PLANE, then its two buttons), and
+    // whether it's new (ADD BOT, CANCEL) or reopened (DONE, REMOVE).
+    int fill_button = 0;
+    std::string bot_name = "ROBIN";
+    BotSetup bot{};
+    int bot_row = 0;
+    bool bot_new = true;
 };
 [[nodiscard]] MpSample mp_sample();
 // And as screen `s` shows it (ADD PILOT's list is pilots, not SAVE's saves).

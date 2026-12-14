@@ -1,0 +1,165 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace wof {
+
+// The game rules (design/bots_and_rules.md, #361): the host's in multiplayer, each save slot's in
+// singleplayer. Their defaults are today's game. Step 1 of #361 draws them on the mock-ups; step 2
+// wires them into the battle.
+
+// The nations the enemy can be: a bit for each playable one. At least one is always ticked.
+inline constexpr std::uint8_t kEnemyUS = 1u;
+inline constexpr std::uint8_t kEnemyGermany = 2u;
+inline constexpr std::uint8_t kEnemyUK = 4u;
+
+enum class FightStyle : std::uint8_t { TurnFight, ClimbDive, HitRun, Mixed };
+enum class WaveScaling : std::uint8_t { Quarter, Half, Standard, Double }; // 1:4 1:2 1:1 2:1
+enum class FriendlyFire : std::uint8_t { None, CollisionsOnly, WeaponsOnly, All };
+enum class Penalty : std::uint8_t { OneOne, PlusMinus, None }; // 1:1, +1:-1, None
+enum class EnemyAim : std::uint8_t { Loose, Tight };
+enum class PlayerAim : std::uint8_t { None, Loose, Tight, User };
+enum class Collisions : std::uint8_t { Off, EnemiesOnly, On };
+enum class LifeRule : std::uint8_t { Permadeath, WaveClear, TimeDelay, Instant };
+enum class RunwayUsage : std::uint8_t { Once, Cooldown, Open };
+enum class SosRule : std::uint8_t { Disabled, OncePerGame, OncePerPlayer, EveryWave, Unlimited };
+enum class SosVoting : std::uint8_t { Open, Democratic };
+enum class PointsRule : std::uint8_t { Individual, Split, Shared };
+enum class BanksRule : std::uint8_t { Individual, Shared };
+enum class MultiplierRule : std::uint8_t { Timed, PerWave, Persistent };
+
+// Every rule, each at its default: multiplayer's (singleplayer's differ only in the nations,
+// default_rules).
+struct GameRules {
+    std::uint8_t enemy_nations = kEnemyGermany;
+    FightStyle style = FightStyle::Mixed;
+    WaveScaling waves = WaveScaling::Standard;
+    FriendlyFire friendly_fire = FriendlyFire::All;
+    Penalty penalty = Penalty::None;
+    EnemyAim enemy_aim = EnemyAim::Loose;
+    PlayerAim player_aim = PlayerAim::User;
+    Collisions collisions = Collisions::On;
+    LifeRule life = LifeRule::TimeDelay;
+    int delay_s = 10;       // 5 to 60, in 5s
+    int runway_time_s = 30; // 15, 30, 45, 60
+    RunwayUsage runway = RunwayUsage::Cooldown;
+    int return_window_s = 30; // 15, 30, 45, 60, 90, 120
+    int cooldown_s = 120;     // 30, 45, 60, 90, 120, 150, 180
+    SosRule sos = SosRule::EveryWave;
+    SosVoting voting = SosVoting::Democratic;
+    int vote_s = 15;       // 10, 15, 20, 30
+    int sos_window_s = 30; // 15, 30, 45, 60
+    PointsRule points = PointsRule::Shared;
+    BanksRule banks = BanksRule::Individual;
+    MultiplierRule multiplier = MultiplierRule::Timed;
+    int mult_timer_s = 20; // 10, 15, 20, 30, 45, 60
+    friend bool operator==(const GameRules&, const GameRules&) = default;
+};
+
+// Whose page it is.
+struct RulesContext {
+    bool multiplayer = true;
+    // Singleplayer: the slot's plane screen is on an Allied nation, which fights only Germany.
+    bool allied_pilot = false;
+    // A player reading the host's rules: shown, never changed (owner).
+    bool read_only = false;
+};
+
+// The defaults: multiplayer's enemy is Germany; a slot's German pilot fights both the United
+// States and the United Kingdom (owner).
+[[nodiscard]] GameRules default_rules(const RulesContext& ctx) noexcept;
+
+// A line of the page.
+enum class RuleId : std::uint8_t {
+    Gameplay, // the three sections' headings
+    Spawning,
+    Scoring,
+    EnemyNations, // Enemy Nation(s): the heading row over its ticks (owner, 2026-12-14)
+    EnemyUS,
+    EnemyGermany,
+    EnemyUK,
+    Style,
+    Waves,
+    FriendlyFire,
+    Penalty,
+    EnemyAim,
+    PlayerAim,
+    Collisions,
+    Life,
+    Delay,
+    RunwayTime,
+    Runway,
+    ReturnWindow,
+    Cooldown,
+    Sos,
+    Voting,
+    VoteTimer,
+    SosWindow,
+    Points,
+    Banks,
+    Multiplier,
+    MultTimer,
+    Reset,
+    Back,
+};
+
+enum class RuleKind : std::uint8_t {
+    Space,   // a blank line between two sections (owner, 2026-12-14)
+    Heading, // a section's: GAMEPLAY
+    Group,   // a row that heads others and has no value of its own: ENEMY NATION(S)
+    Row,     // a rule, changed with Left and Right
+    Tick,    // a nation's tick
+    Button,  // RESET TO DEFAULTS, BACK
+};
+
+struct RuleLine {
+    RuleKind kind = RuleKind::Row;
+    RuleId id = RuleId::Back;
+    std::string label;
+    std::string value;   // a row's choice; a tick's "X" or ""
+    bool sub = false;    // indented under the row it belongs to
+    bool greyed = false; // doesn't apply now: never lit, and never red
+    bool red = false;    // easier than the defaults (Red-Settings): its value is drawn red
+    bool fixed = false;  // shown but can't be changed: an Allied pilot's GERMANY
+};
+
+// The page's lines, in the spec's order. A row that applies only under some of its parent's
+// choices is greyed (or, Delay, left out) otherwise; a read-only page ends with BACK alone.
+[[nodiscard]] std::vector<RuleLine> rules_lines(const RulesContext& ctx, const GameRules& r);
+// Whether a line can be lit: a rule, a tick or a button that isn't greyed.
+[[nodiscard]] bool line_choosable(const RuleLine& l) noexcept;
+// The line showing `id`, or -1.
+[[nodiscard]] int line_of(const std::vector<RuleLine>& lines, RuleId id) noexcept;
+// What the page says about the lit line's choice: the owner's hints where the spec gives them.
+[[nodiscard]] std::string rule_hint(const RulesContext& ctx, RuleId id, const GameRules& r);
+// Whether any rule is red: the game earns no looks (design/bots_and_rules.md, Red-Settings).
+[[nodiscard]] bool rules_red(const RulesContext& ctx, const GameRules& r);
+
+// The lobby's short summary (owner, 2026-12-14): the rules changed from their defaults, red ones
+// flagged, fitted to `lines` lines of `chars` characters. A value that doesn't fit beside its
+// label, two spaces apart, goes on the next line, right-aligned (an empty label). A rule greyed
+// (it doesn't apply) isn't listed. DEFAULT RULES when none is changed; the last line says + N
+// MORE when they don't all fit.
+struct SummaryLine {
+    std::string label;
+    std::string value;
+    bool red = false;
+};
+[[nodiscard]] std::vector<SummaryLine> rules_summary(const GameRules& r, std::size_t lines,
+                                                     std::size_t chars);
+
+// The page's scroll (it's longer than the screen; owner, 2026-12-14): the lit line and the first
+// shown.
+struct RulesPage {
+    int lit = 0;
+    int top = 0;
+};
+// The lines the page shows at once, at both its sizes (the lobby's page and the slot's).
+inline constexpr int kRulesShown = 11;
+// Keeps the lit line among the `shown` from `top`, as the slot list does.
+void rules_keep_visible(RulesPage& p, int lines, int shown) noexcept;
+
+} // namespace wof

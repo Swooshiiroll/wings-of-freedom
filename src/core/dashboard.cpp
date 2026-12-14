@@ -221,7 +221,8 @@ Message panel_message(const MessageInput& in) {
     if (in.runway_warn_s >= 0.0f) {
         const int s = static_cast<int>(std::ceil(in.runway_warn_s));
         const auto two = [](int v) { return (v < 10 ? "0" : "") + std::to_string(v); };
-        std::string text = "RUNWAY CLOSED - " + two(s / 60) + ":" + two(s % 60);
+        std::string text = in.runway_once ? std::string("RUNWAY CLOSED - CLEAR THE WAVE")
+                                          : "RUNWAY CLOSED - " + two(s / 60) + ":" + two(s % 60);
         if (!in.sos_key.empty()) {
             text += "   HOLD " + in.sos_key + ": SOS";
         }
