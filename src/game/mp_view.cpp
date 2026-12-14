@@ -146,16 +146,20 @@ void host_screen(SDL_Renderer* r, const MpSample& m, int w, int h, bool caret) {
         const bool open = host_row_open(f, row); // greyed, never lit (OPEN LOBBY with no port)
         const bool lit = row == m.host_row && open;
         const bool typed = row == kHostPassword || row == kHostPort;
+        // Every row Left and Right step shows its arrows, lit or not, as Options' rows do (owner,
+        // 2026-12-13, #356): all but MODE (one mode so far) and PASSWORD (typed only).
+        const bool steps = row != kHostMode && row != kHostPassword;
         if (lit) {
             fill(r, rect(b), kRowLit);
         }
         const SDL_Color c = !open ? kOff : lit ? kTitle : kText;
         text(r, b.x + 4.0f, b.y + 2.0f, rows[i].label, c);
-        const std::string value = lit && !typed ? "< " + rows[i].value + " >" : rows[i].value;
-        const float right = b.x + b.w - 4.0f - (lit && typed ? 4.0f : 0.0f);
+        const std::string value = steps ? "< " + rows[i].value + " >" : rows[i].value;
+        const float right = b.x + b.w - 4.0f - (lit && typed && !steps ? 4.0f : 0.0f);
         text_right(r, right, b.y + 2.0f, value, c);
-        if (lit && typed && caret) { // typed: the caret after it
-            fill(r, {right + 1.0f, b.y + 1.0f, 1.0f, b.h - 2.0f}, kTitle);
+        if (lit && typed && caret) { // typed: the caret after it (the port's, inside its arrows)
+            const float at = steps ? right - width_of(" >") + 1.0f : right + 1.0f;
+            fill(r, {at, b.y + 1.0f, 1.0f, b.h - 2.0f}, kTitle);
         }
     }
     // Where friends find you.

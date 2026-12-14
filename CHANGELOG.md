@@ -166,6 +166,8 @@ them under its version (see CLAUDE.md, "Releasing").
     and re-checked when picked.
   - `--menu mp-give-save|mp-ip-list|mp-ip-add|mp-ip-pilots|players` show the new screens from
     samples. The message protocol is 5.
+- **Host setup shows its arrows on every row that steps** (#356; owner, 2026-12-13), lit or not, as
+  Options does; MODE (one mode so far) and PASSWORD (typed) have none.
 
 ## [0.1.0] - 2026-12-12
 
