@@ -71,6 +71,23 @@ void field_box(SDL_Renderer* r, SDL_FRect box, const TextField& f, bool active, 
     }
 }
 
+// Host setup's text boxes (the password and the port, #356; owner, 2026-12-13): at most 5
+// characters show, as a port is at most 5 digits (a longer password shows just 5 stars), centred
+// in a box a little wider than them, drawn as a field box is.
+constexpr std::size_t kHostBoxChars = 5;
+constexpr float kHostBoxW = 8.0f * kGlyph + 10.0f;
+void text_box(SDL_Renderer* r, SDL_FRect box, const TextField& f, bool active, bool caret) {
+    fill(r, box, SDL_Color{255, 255, 255, 14});
+    frame(r, box, active ? kTitle : kDim);
+    std::string shown = field_shown(f);
+    shown.resize(std::min(shown.size(), kHostBoxChars));
+    const float x = box.x + std::floor((box.w - width_of(shown)) * 0.5f);
+    text(r, x, box.y + std::floor((box.h - kGlyph) * 0.5f), shown, kText);
+    if (active && caret) {
+        fill(r, {x + width_of(shown), box.y + 2.0f, 1.0f, box.h - 4.0f}, kTitle);
+    }
+}
+
 void swatch(SDL_Renderer* r, float x, float y, int colour_index) {
     fill(r, {x, y, 6.0f, 6.0f}, sdl(player_colour(colour_index)));
 }
@@ -145,18 +162,27 @@ void host_screen(SDL_Renderer* r, const MpSample& m, int w, int h, bool caret) {
         const MpBox b = mp_host_row(row);
         const bool open = host_row_open(f, row); // greyed, never lit (OPEN LOBBY with no port)
         const bool lit = row == m.host_row && open;
+        // The password and the port are text boxes; every other row Left and Right step shows
+        // its arrows, lit or not, as Options' rows do; MODE (one mode so far) none (owner,
+        // 2026-12-13, #356).
         const bool typed = row == kHostPassword || row == kHostPort;
+        const bool steps = !typed && row != kHostMode;
         if (lit) {
             fill(r, rect(b), kRowLit);
         }
         const SDL_Color c = !open ? kOff : lit ? kTitle : kText;
         text(r, b.x + 4.0f, b.y + 2.0f, rows[i].label, c);
-        const std::string value = lit && !typed ? "< " + rows[i].value + " >" : rows[i].value;
-        const float right = b.x + b.w - 4.0f - (lit && typed ? 4.0f : 0.0f);
-        text_right(r, right, b.y + 2.0f, value, c);
-        if (lit && typed && caret) { // typed: the caret after it
-            fill(r, {right + 1.0f, b.y + 1.0f, 1.0f, b.h - 2.0f}, kTitle);
+        if (typed) {
+            const TextField t =
+                row == kHostPassword
+                    ? TextField{FieldKind::Password, m.settings.password}
+                    : TextField{FieldKind::Address,
+                                m.settings.port > 0 ? std::to_string(m.settings.port) : ""};
+            text_box(r, {b.x + b.w - kHostBoxW - 2.0f, b.y, kHostBoxW, b.h}, t, lit, caret);
+            continue;
         }
+        const std::string value = steps ? "< " + rows[i].value + " >" : rows[i].value;
+        text_right(r, b.x + b.w - 4.0f, b.y + 2.0f, value, c);
     }
     // Where friends find you.
     const float px = 300.0f;

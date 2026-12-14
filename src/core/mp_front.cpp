@@ -64,9 +64,6 @@ bool change_setting(LobbySettings& s, int row, int dir) {
     case kHostCollisions:
         s.enemy_collisions = !s.enemy_collisions;
         break;
-    case kHostPort:
-        s.port = std::clamp(s.port + dir, 1, 65535);
-        break;
     case kHostIpList: // blacklist or whitelist (owner, 2026-12-13); Enter opens the list
         s.whitelist = !s.whitelist;
         break;
@@ -74,7 +71,8 @@ bool change_setting(LobbySettings& s, int row, int dir) {
         s.ping_limit_ms = ping_step(s.ping_limit_ms, dir);
         break;
     default:
-        break; // the mode (Co-op Escalation only, for now), and the rows that are typed
+        break; // the mode (Co-op Escalation only, for now), and the text boxes (password, port:
+               // #356)
     }
     return s.max_players != was.max_players || s.enemy != was.enemy ||
            s.friendly_fire != was.friendly_fire || s.teamkill_penalty != was.teamkill_penalty ||
