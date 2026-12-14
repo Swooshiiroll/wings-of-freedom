@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 
 #include "core/iso.hpp"
 
@@ -107,6 +108,69 @@ struct ViewXf {
     v.top = top;
     v.at_top = at_top;
     return v;
+}
+
+// The ground at 30,000 ft (look.zoom_height_u) changes level: below it the near ground (one pixel
+// to the iso pixel), above it the far ground (one to every other iso pixel, which keeps the tiles
+// to make about as many). The two are filtered differently, so switching at once showed as a sudden
+// blur (#341). Instead the game cross-fades them over kBlendHalf ceilings either side of 30,000 ft.
+// How far through that: 0 is the near ground alone, 1 the far ground alone, a smooth step between
+// (0.5 at 30,000 ft). Always 0 if the game has no ceiling above 30,000 ft (`top`).
+inline constexpr float kBlendHalf = 0.2f;
+
+[[nodiscard]] constexpr float ground_blend(float eye_z, float ceiling, float top) noexcept {
+    if (ceiling <= 0.0f || top <= ceiling) {
+        return 0.0f;
+    }
+    const float t =
+        std::clamp((eye_z / ceiling - (1.0f - kBlendHalf)) / (2.0f * kBlendHalf), 0.0f, 1.0f);
+    return t * t * (3.0f - 2.0f * t);
+}
+
+// Which ground the view is about to need, so the game can make its tiles a few a frame ahead of
+// being drawn (#341), instead of all in the one frame they first are:
+//   Far:  from 0.7 ceilings up to the top of the cross-fade: the far ground, for the climb.
+//   Near: from the top of the cross-fade up to 1.5 ceilings: the near ground, for the dive back.
+enum class GroundWarm : std::uint8_t { None, Far, Near };
+inline constexpr float kWarmFarFrom = 0.7f;  // ceilings
+inline constexpr float kWarmNearUpTo = 1.5f; // ceilings
+
+[[nodiscard]] constexpr GroundWarm ground_to_warm(float eye_z, float ceiling, float top) noexcept {
+    if (ceiling <= 0.0f || top <= ceiling) {
+        return GroundWarm::None;
+    }
+    const float up = 1.0f + kBlendHalf;
+    if (eye_z > kWarmFarFrom * ceiling && eye_z < up * ceiling) {
+        return GroundWarm::Far;
+    }
+    return eye_z >= up * ceiling && eye_z < kWarmNearUpTo * ceiling ? GroundWarm::Near
+                                                                    : GroundWarm::None;
+}
+
+// The pixels of a ground level (one pixel every `step` iso pixels, 1 for the near ground) the view
+// shows at the top of the cross-fade, 1.2 ceilings (36,000 ft), where both levels are drawn and the
+// ground is seen smallest: its top-left corner and size, with a margin of 4 pixels. The tiles of
+// the level about to be drawn are warmed over it.
+struct WarmRect {
+    int x = 0;
+    int y = 0;
+    int w = 0;
+    int h = 0;
+
+    friend constexpr bool operator==(const WarmRect&, const WarmRect&) = default;
+};
+
+[[nodiscard]] inline WarmRect warm_rect(const ViewXf& xf, int view_w, int view_h,
+                                        int step) noexcept {
+    // A level pixel's size in the view there.
+    const float wide = depth_scale(0.0f, (1.0f + kBlendHalf) * xf.ceiling, xf.ceiling,
+                                   xf.at_ceiling, xf.top, xf.at_top) *
+                       static_cast<float>(step);
+    const float f = 1.0f / static_cast<float>(step);
+    return {static_cast<int>(std::floor(xf.focus.x * f - xf.cx / wide)) - 4,
+            static_cast<int>(std::floor(xf.focus.y * f - xf.cy / wide)) - 4,
+            static_cast<int>(static_cast<float>(view_w) / wide) + 8,
+            static_cast<int>(static_cast<float>(view_h) / wide) + 8};
 }
 
 } // namespace wof

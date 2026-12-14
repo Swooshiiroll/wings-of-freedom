@@ -13,6 +13,7 @@ changes the game adds a line under Unreleased.
 - Multiplayer saves: each player now has their own save on the host, with its own points, planes, fits and paint. Use the Hangar in the lobby or at base (the 30 seconds keep running, and its title shows them) to buy and pick your plane; landings bank your points, and the Ace and Tour Complete looks can be earned. Joining a game already flying takes you to the Hangar first, and you earn from your take-off.
 - Hosts can kick and ban players: light a pilot in the lobby (or use Players on the pause menu in a battle) and press KICK or BAN twice. Host setup's IP list keeps bans or a whitelist of IPs, and its ping limit turns away slow connections as they join. Each name belongs to one pilot's save, and a host can hand a save to a pilot who lost their key with SAVE in the lobby.
 - Host setup shows the < > arrows on every setting you can change, not only the one picked, and the password and port are text boxes you type into.
+- The land is now about real size beside your plane (fields 100 to 400 m across, wider roads and river), and the map is 16 miles square instead of 12.5, with the front line still halfway up, so it is a little further from your base. Diving back below 30,000 ft no longer freezes the game for a moment, and the ground no longer blurs all at once as you pass 30,000 ft: it softens gradually between 24,000 and 36,000 ft.
 
 ## [0.1.0] - 2026-12-12
 

@@ -1037,8 +1037,13 @@ The owner's answers (2026-12-04):
   30,000 ft (`look.zoom_at_ceiling`) and goes on shrinking to a tenth at 65,000 ft
   (`look.zoom_at_top`). The height these sizes are measured from is its own value
   (`look.zoom_height_u`, 600 u = 30,000 ft), no longer the ceiling. Planes below 30,000 ft stay at
-  the smallest size, a quarter. The ground up there is made from every other pixel, a few tiles at a
-  time as you near 30,000 ft.
+  the smallest size, a quarter. The ground up there is made from every other pixel. The two levels are
+  filtered differently, so they **cross-fade** over the 6,000 ft either side of 30,000 ft (36,000
+  down to 24,000 ft; `core/view_xf.hpp`, `ground_blend`) instead of switching at once, which
+  showed as a sudden blur (#341). Each is made a tile a frame ahead of being drawn (the far
+  ground from 0.7 ceilings up, the near ground from 1.5 ceilings down), because a tile takes 2 to
+  10 ms to make and the near ground's 230 or so tiles, all in one frame on the dive back, froze
+  the game for three quarters of a second.
 - **The sky is tall to climb** (owner, 2026-11-27: "too quick to climb to that altitude"): a third
   of every climb and dive becomes height (`flight.height_share`). The P-26A and He 51 climb about
   30,000 ft in 2 minutes, the bombers in 3.5 to 4.5, until their climb starts to fade near their

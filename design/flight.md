@@ -46,13 +46,20 @@ shop, pilots, saving, other planes and eras, trucks and tanks, sound, gamepad, c
     eighth steps; the ground is drawn smooth (the one exception to pixel-perfect).
   - **The shadow gap** grows to **100 px** by about 17,000 ft, then holds (owner, 2026-11-27, so
     your plane can stay near the middle).
-- **Map:** **28,800 u by 28,800 u**, about 12.5 miles square: about 2 minutes at cruising speed
-  from the middle to any side (owner, 2026-11-27). The ground is flat in v0.1, with drawn detail
-  only.
+- **Map:** **36,864 u by 36,864 u**, 16 miles square: about 2.5 minutes at cruising speed from
+  the middle to any side (owner, 2026-12-12, #342; it was 28,800 u, 12.5 miles and 2 minutes
+  from 2026-11-27, when the land was smaller). A mile is 2,304 u (about 2.29 ft a unit, as the
+  ground and the speeds go). The ground is flat in v0.1, with drawn detail only.
 - **The ground** is a **farmland patchwork** (placeholder look until v0.3's art).
   - Rectangular fields of wheat, barley, ploughed earth, pasture and meadow, plus woods.
   - Hedgerows between fields, dirt roads on a grid, and a winding river every 6000 u, as
     landmarks.
+  - **At about real size** (owner, 2026-12-12, #342; the plane models are 1.3 ft a unit against
+    the ground's 2.29, so the planes looked far too big for the land, and the owner chose a
+    bigger land over smaller planes, picking the size from preview pictures): fields **144 to
+    576 u** (100 to 400 m) a side, roads **8 u** wide on a **2,048 u** grid, the river **96 u**
+    wide with a bend every **1,024 u**. Hedges (2 u), crop rows (4 u) and the tree clumps in
+    woods keep their size. The numbers are `ground.*` start values.
   - It's made from the seed, the same on every computer.
 - **Edges:**
   - **Nothing on the ground marks them.** The farmland carries on past every edge, and only the
@@ -616,10 +623,12 @@ fighters can catch them (owner, 2026-11-27).
 
 The enemy nation's real guns (`planes.md`; owner, 2026-11-27).
 
-- **Where:** a **front line halfway up** the map (about 2 minutes' flying from your base), **14
+- **Where:** a **front line halfway up** the map (about 2.6 minutes' flying from your base), **14
   groups of 3** spread across it with gaps to slip through, four of them **strongpoints**; and **6
   sites** of 3 guns farther north, where ground targets will go (`flak.*`, start values).
-- **The front line shows:** a 400 u band of mud, zigzag trenches and shell holes.
+- **The front line shows:** an **800 u** band of mud, zigzag trenches and shell holes (it was 400 u
+  on the smaller land, #342; the trenches and shell holes are already about real size, so only
+  the band is deeper, its three trench lines a quarter of it apart).
 - **They step up with the waves:**
   - waves 1-4: **machine guns**;
   - from wave 5, surviving machine guns are **swapped in place** for **light cannon**;

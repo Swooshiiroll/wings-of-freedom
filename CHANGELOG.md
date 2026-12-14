@@ -5,6 +5,18 @@ them under its version (see CLAUDE.md, "Releasing").
 
 ## [Unreleased]
 
+- **Bigger land, and a 16-mile map** (#342): the land is drawn at about real size next to your
+  plane, which looked far too big for it: fields 100 to 400 m a side (they were 45 to 110 m),
+  roads 8 u wide on a 2,048 u grid, the river 96 u wide with a bend every 1,024 u, and the front
+  line's band of mud 800 u deep (it was 400). The battle area grows from 12.5 to 16 miles square,
+  the front line still halfway up (about 2.6 minutes from your base, up from 2). The planes, your
+  speed and the zoom are as before. Tuning format 46, so an older `tuning.txt` is kept aside and
+  the new numbers written. The test layout `assets/maps/test.txt` was drawn for the old size and
+  only fills its south-west corner now.
+- **Fix: the ground no longer blurs all at once at 30,000 ft, and diving back below it no longer
+  freezes** (#341): the near and far ground cross-fade over the 6,000 ft either side of 30,000 ft
+  instead of switching, and the near ground is made ahead, a tile a frame, as you come down. The
+  dive back used to make about 230 tiles in a single frame (three quarters of a second).
 - **Design: multiplayer** (#336): `design/multiplayer.md`, the spec for Co-op Escalation, Versus
   free-for-all and Squadrons, up to 8 players, with the host's PC running the battle. It covers
   multiplayer saves, the lobby, chat and the order of the phases, for the owner to confirm.

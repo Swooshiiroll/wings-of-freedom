@@ -54,7 +54,7 @@ TEST_CASE("A layout file reads every kind of item") {
     const Layout& l = p.layout;
     CHECK(l.name == "Every Item");
     CHECK(l.covers == default_covers());
-    CHECK(l.covers == LayoutRect{-6912, -6912, 28800 + 6912, 28800 + 6912});
+    CHECK(l.covers == LayoutRect{-6912, -6912, kMapWidthU + 6912, kMapDepthU + 6912});
 
     REQUIRE(l.areas.size() == 6);
     CHECK(l.areas[0].kind == AreaKind::Woods);
@@ -179,8 +179,8 @@ TEST_CASE("The test layout reads cleanly and has every kind of feature on both s
 TEST_CASE("The annotated map is the covered area at its scale, plus the legend") {
     const Layout plain = parse_layout("layout 1\n").layout;
     const Canvas c = layout_preview(plain, 32);
-    CHECK(c.width() == (28800 + 2 * 6912) / 32 + kPreviewLegendPx);
-    CHECK(c.height() == (28800 + 2 * 6912) / 32);
+    CHECK(c.width() == (kMapWidthU + 2 * 6912) / 32 + kPreviewLegendPx);
+    CHECK(c.height() == (kMapDepthU + 2 * 6912) / 32);
     // Inside the battle area, away from the grid and the front: plain farmland.
     const PreviewPixel inside = preview_pixel(plain, 32, 1000, 1000);
     CHECK(c.at(inside.x, inside.y) == kPreviewFarmland);

@@ -16,7 +16,7 @@ TEST_CASE("The tuning file round-trips every value exactly") {
     t.rules.flight.ceiling_u = 543.25f;
     t.rules.scale.u_per_mph = 0.7f;
     t.rules.edge.countdown_s = 7.5f;
-    t.ground.field_max_u = 199;
+    t.ground.field_max_u = 599;
     t.ground.weights[2] = 7;
     t.rules.rederive(); // the planes follow the base and the scale, as loading does
     const std::string text = to_tuning(t);
@@ -55,7 +55,7 @@ TEST_CASE("Unknown keys, bad values and bad lines are reported by line") {
                             t, errors));
     CHECK(t.camera.lead_u == doctest::Approx(20.0f));
     CHECK(t.rules.flight.gravity == doctest::Approx(90.0f)); // unchanged
-    CHECK(t.ground.block_u == 512);
+    CHECK(t.ground.block_u == 2048);
     CHECK(errors.find("line 2: unknown key camera.nope") != std::string::npos);
     CHECK(errors.find("line 3: flight.gravity: not a number") != std::string::npos);
     CHECK(errors.find("line 4: ground.block_u: not a whole number") != std::string::npos);
@@ -90,7 +90,7 @@ TEST_CASE("An old tuning file's stand-in keys are reported, and the rest still l
 
 TEST_CASE("The file says its format; files from before real planes are format 1") {
     const std::string text = to_tuning(Tuning{});
-    CHECK(text.find("format = 43\n") != std::string::npos);
+    CHECK(text.find("format = 46\n") != std::string::npos);
     // Multiplayer (#338): its numbers.
     CHECK(text.find("mp.base_s = 30\n") != std::string::npos);
     CHECK(text.find("mp.respawn_s = 10\n") != std::string::npos);

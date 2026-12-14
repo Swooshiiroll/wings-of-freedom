@@ -27,7 +27,7 @@ the owner in five question rounds, 2026-12-01/02 (#201).
 
 ## What a layout covers
 
-- **The battle area** (28,800 u, 12.5 miles square, `core/map.hpp`) **plus about 3 miles
+- **The battle area** (36,864 u, 16 miles square, `core/map.hpp`; 28,800 u and 12.5 miles until #342) **plus about 3 miles
   (6,912 u) past every edge.** So, in a v0.1 plane, towns, rivers and railways carry on past any
   edge you can see or reach.
   - **Past an edge:** past the east, west or north edge you get 10 s to fly back in, at most about
@@ -96,7 +96,7 @@ the width of a runway, its apron, and a military compound.
 `WingsOfFreedom --layout-preview out.png --layout assets/maps/test.txt` renders the layout from
 above, at 1 px per 32 u by default (`--preview-scale U`).
 - **The features:** colour-coded, with their names where they have one.
-- **Guides:** a grid line every mile (2,304 u: 28,800 u is 12.5 miles), the margin washed paler,
+- **Guides:** a grid line every mile (2,304 u: 36,864 u is 16 miles), the margin washed paler,
   the battle area outlined, and the front line.
 - **A legend** of every kind.
 

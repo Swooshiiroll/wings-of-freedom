@@ -232,3 +232,73 @@ TEST_CASE("A ring on the ground: half as high as it's wide, shrinking with the g
         }
     }
 }
+
+TEST_CASE("The ground cross-fades from the near level to the far one around 30,000 ft (#341)") {
+    const float c = 600.0f;
+    const float top = 1300.0f;
+    CHECK(ground_blend(0.0f, c, top) == 0.0f);
+    CHECK(ground_blend(0.8f * c, c, top) == 0.0f); // the near ground alone up to here
+    CHECK(ground_blend(c, c, top) == doctest::Approx(0.5f));
+    CHECK(ground_blend(1.2f * c, c, top) == 1.0f); // the far ground alone from here
+    CHECK(ground_blend(top, c, top) == 1.0f);
+    // Smooth and rising all the way across.
+    float last = 0.0f;
+    for (float z = 0.8f * c; z <= 1.2f * c; z += 4.0f) {
+        const float now = ground_blend(z, c, top);
+        CHECK(now >= last);
+        CHECK(now - last < 0.06f); // no jump
+        last = now;
+    }
+    // No ceiling above 30,000 ft, so no far ground to fade to.
+    CHECK(ground_blend(top, c, c) == 0.0f);
+    CHECK(ground_blend(top, 0.0f, top) == 0.0f);
+}
+
+TEST_CASE("Which ground to make ahead: the far one for the climb, the near one for the dive") {
+    const float c = 600.0f;
+    const float top = 1300.0f;
+    CHECK(ground_to_warm(0.0f, c, top) == GroundWarm::None);
+    CHECK(ground_to_warm(0.7f * c, c, top) == GroundWarm::None);
+    // From 0.7 ceilings up to the top of the cross-fade: the far ground.
+    CHECK(ground_to_warm(0.71f * c, c, top) == GroundWarm::Far);
+    CHECK(ground_to_warm(c, c, top) == GroundWarm::Far);
+    CHECK(ground_to_warm(1.19f * c, c, top) == GroundWarm::Far);
+    // Above it, until 1.5 ceilings: the near ground, ready before the dive's cross-fade starts.
+    CHECK(ground_to_warm(1.2f * c, c, top) == GroundWarm::Near);
+    CHECK(ground_to_warm(1.49f * c, c, top) == GroundWarm::Near);
+    CHECK(ground_to_warm(1.5f * c, c, top) == GroundWarm::None);
+    CHECK(ground_to_warm(top, c, top) == GroundWarm::None);
+    // No ceiling above 30,000 ft: no switch, so nothing to make ahead.
+    CHECK(ground_to_warm(0.9f * c, c, c) == GroundWarm::None);
+    CHECK(ground_to_warm(0.9f * c, 0.0f, top) == GroundWarm::None);
+    // The near ground is never warmed while it is being drawn below the cross-fade, nor the far one
+    // while it is drawn alone: each only the stretch before it is.
+    for (float z = 0.0f; z < 1.6f * c; z += 5.0f) {
+        const bool far_range = z > 0.7f * c && z < 1.2f * c;
+        const bool near_range = z >= 1.2f * c && z < 1.5f * c;
+        CAPTURE(z);
+        CHECK((ground_to_warm(z, c, top) == GroundWarm::Far) == far_range);
+        CHECK((ground_to_warm(z, c, top) == GroundWarm::Near) == near_range);
+    }
+}
+
+TEST_CASE("The warm rectangle is what a level's pixels show at 36,000 ft, plus 4 pixels round") {
+    const ViewXf xf =
+        make_view({1000.0f, 500.0f}, 700.0f, 600.0f, 0.25f, 480, 270, 0.0f, 1300.0f, 0.1f);
+    // The ground's size 36,000 ft up: 0.25 - 0.15 x (120 / 700).
+    const float seen = depth_scale(0.0f, 720.0f, 600.0f, 0.25f, 1300.0f, 0.1f);
+    CHECK(seen == doctest::Approx(0.25f - 0.15f * 120.0f / 700.0f));
+    // Near ground (step 1): a near pixel is `seen` view pixels there.
+    const WarmRect near = warm_rect(xf, 480, 270, 1);
+    CHECK(near.w == static_cast<int>(480.0f / seen) + 8);
+    CHECK(near.h == static_cast<int>(270.0f / seen) + 8);
+    CHECK(near.x == static_cast<int>(std::floor(xf.focus.x - 240.0f / seen)) - 4);
+    CHECK(near.y == static_cast<int>(std::floor(xf.focus.y - 135.0f / seen)) - 4);
+    // Far ground (step 2): half as many pixels each way, over the same ground.
+    const WarmRect far = warm_rect(xf, 480, 270, 2);
+    CHECK(far.w == static_cast<int>(480.0f / (2.0f * seen)) + 8);
+    CHECK(far.x == static_cast<int>(std::floor(xf.focus.x / 2.0f - 240.0f / (2.0f * seen))) - 4);
+    CHECK(std::abs((near.w - 8) - 2 * (far.w - 8)) <= 1);
+    // It covers what the view needs when drawn there, which is more than at 30,000 ft.
+    CHECK(near.w > 480 * 4 + 8);
+}

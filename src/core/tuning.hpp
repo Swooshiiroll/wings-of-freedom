@@ -115,7 +115,10 @@ struct Tuning {
 // shorter than look.bomb_min_px.
 // 43 (#338): multiplayer's numbers (mp.base_s, respawn_s, wave_per_player, sos_confirm_s,
 // formation_right_u, formation_back_u, countdown_s; net.snapshot_hz, net.timeout_s).
-inline constexpr int kTuningFormat = 43;
+// 46 (#342): the land at about real size (ground.field_min_u 144, field_max_u 576, block_u 2048,
+// road_u 8, river_u 96, river_bank_u 6, river_step_u 1024, river_swing_u 512, front_depth_u 800).
+// (45 belongs to open pull request #335; 44 and 47 to others still open.)
+inline constexpr int kTuningFormat = 46;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.
