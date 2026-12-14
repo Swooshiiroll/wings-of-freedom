@@ -10,7 +10,8 @@ them under its version (see CLAUDE.md, "Releasing").
   plane, flies by its behaviour and skill, and gives its seat to a player who joins) and a GAME
   RULES page in the lobby (enemies, wave scaling, friendly fire and its penalty, aim tolerances,
   collisions, the life rule, the runway, the SOS, points, banks and the multiplier), which
-  singleplayer runs get too. Defaults are today's game, apart from a few differences the doc
+  singleplayer runs get too. Easier choices show red (Red-Settings), and the paint looks are
+  earned only without them. Defaults are today's game, apart from a few differences the doc
   lists. No code yet.
 - **Bigger land, and a 16-mile map** (#342): the land is drawn at about real size next to your
   plane, which looked far too big for it: fields 100 to 400 m a side (they were 45 to 110 m),

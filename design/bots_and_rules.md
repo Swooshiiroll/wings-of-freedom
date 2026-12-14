@@ -1,14 +1,15 @@
 # Bots and the game rules
 
 Issue #361. Written from the owner's design rounds of 2026-12-14 (eleven rounds, plus the owner's
-own list of the game rules). Two features designed together, as the owner asked: **bots**, AI
-teammates in multiplayer, and **the game rules**, a page of rules the host sets in the lobby, which
-singleplayer Escalation gets too.
+own list of the game rules). The owner then answered the ten open questions and every proposed
+point in fifteen more rounds the same day. Two features designed together, as the owner asked:
+**bots**, AI teammates in multiplayer, and **the game rules**, a page of rules the host sets in the
+lobby, which singleplayer Escalation gets too.
 
 Marks, as in the other design docs: **(owner)** is the owner's decision; **(proposed)** is a
-suggestion for the owner to confirm with this spec. Anything still to decide is in Open questions;
-nothing there is built until it's answered. Numbers not set by a rule are **(start)** values in
-`tuning.txt`.
+suggestion for the owner to confirm. Every proposed point has now been confirmed or changed by the
+owner. The only thing left to decide is in Open questions, and nothing there is built until it's
+answered. Numbers not set by a rule are **(start)** values in `tuning.txt`.
 
 ## Purpose
 
@@ -23,22 +24,32 @@ nothing there is built until it's answered. Numbers not set by a rule are **(sta
 - **In:**
   - the multiplayer GAME RULES page, opened from the lobby;
   - singleplayer's GAME RULES page, opened from the campaign plane screen;
-  - bots in Co-op Escalation, and in the versus modes when they come (phase 3);
-  - renaming the aim rules Loose and Tight everywhere.
+  - bots in Co-op Escalation, and in Versus free-for-all when it comes (phase 3);
+  - renaming the aim rules Loose and Tight everywhere;
+  - **Red-Settings:** easier choices shown in red, and the looks earned only without them.
 - **Out:**
   - bots in singleplayer;
   - changing the rules during a battle (owner: lobby only);
-  - Training: it keeps its own Rules page (`training.md`).
+  - adding or removing bots during a battle (owner: lobby only);
+  - Training: it keeps its own Rules page (`training.md`);
+  - Squadrons' seats and bots: specced with phase 3 (owner).
 - **Defaults are today's game** (owner): a host or a player who never opens the page plays as
   before. Each row below gives its default. Even on the defaults, a few things differ from today,
   each said where it comes up:
   - **In multiplayer a landing keeps your multiplier** (owner); today it starts a fresh chain
     (`core/seats.cpp`, `landed()`).
   - **The enemy's Auto-aim goes:** Enemy Aiming Tolerance has only Loose and Tight (owner).
-  - **The Return Window (and the SOS Window)** may stay open longer than today's runway does
-    (Open questions 8).
-  - **Singleplayer's enemy** may mix nations (Open questions 5).
-- **Built in steps (proposed):**
+  - **The Return Window and the SOS Window run their full time** (owner): an early take-off from
+    base no longer shuts the runway, as today's first take-off from a landing does.
+  - **The SOS ends only with its window** (owner): today any take-off from a landing ends it, even
+    an on-time one after a normal landing made before the call, or before anyone has made an SOS
+    landing.
+  - **In multiplayer, kills while no player is in the air** pay x1 and build no multiplier
+    (owner); today they pay every seat into its chain, at base or down too (`core/seats.cpp`,
+    `pay_all`).
+  - **The runway dial,** between a window's end and the last lander's take-off, shows the longest
+    the wait can still be (owner).
+- **Built in steps (owner):**
   1. **Mock-ups** of the new screens for the owner's approval, as multiplayer's were (#338 PR 2):
      the multiplayer GAME RULES page, the bot's prompt and panel, the lobby with bots, the
      scoreboard with a bot, and singleplayer's Rules page.
@@ -52,20 +63,22 @@ nothing there is built until it's answered. Numbers not set by a rule are **(sta
 ### Where they are
 
 - **Multiplayer** (owner): a **GAME RULES** button in the lobby.
-  - The host changes the rules there **between battles**, without closing the lobby. (proposed)
-    Players open it to read; for them every row is shown but can't be changed.
+  - The host changes the rules there **between battles**, without closing the lobby. Players
+    open it to read: for them every row is shown, red values included, but can't be changed
+    (owner).
   - The rules can't be changed during a battle (owner).
   - **Host setup keeps only the game's connection:** Mode, Players, Password, IP list, Ping limit
     and Port. Its game rows (Enemy, Friendly fire, Teamkill penalty, Enemy aim, Enemy collisions)
     move to GAME RULES (owner).
   - The host's rules are remembered for next time in `multiplayer.txt`, as Host setup's are
-    (proposed).
-  - (proposed) A kept `multiplayer.txt` reads its old values as the nearest new ones:
-    `host.friendly_fire` on → All, off → None; `host.enemy_collisions` on → On, off → Enemies
-    Only; `host.enemy_aim` forgiving or auto → Loose, strict → Tight; `host.teamkill_penalty` on →
-    1:1 (today's penalty, the downed plane's kill value, goes), off → None.
-  - (proposed) A change to a rule clears everyone's Ready and stops the countdown, so nobody starts
-    under rules they haven't seen. The lobby's settings panel shows a short summary of the rules.
+    (owner).
+  - A kept `multiplayer.txt` reads its old values as the nearest new ones (owner): `host.enemy`
+    → that nation alone ticked; `host.friendly_fire` on → All, off → None;
+    `host.enemy_collisions` on → On, off → Enemies Only; `host.enemy_aim` forgiving or auto →
+    Loose, strict → Tight; `host.teamkill_penalty` on → 1:1 (today's penalty, the downed plane's
+    kill value, goes), off → None.
+  - A change to a rule clears everyone's Ready and stops the countdown, so nobody starts under
+    rules they haven't seen. The lobby's settings panel shows a short summary of the rules (owner).
 - **Singleplayer** (owner): below, Singleplayer's page.
 
 ### The page
@@ -76,7 +89,9 @@ nothing there is built until it's answered. Numbers not set by a rule are **(sta
 - **Sub-rows:** a row that belongs to another sits indented under it. One that applies only to
   some of its parent's choices is shown only then (Delay) or greyed (the others), as each row
   says. As everywhere, a greyed row is never lit.
-- **Reset to defaults** at the bottom (proposed), then **Back**.
+- **Reset to defaults** at the bottom, above **Back** (owner).
+- **Red-Settings** (owner): each choice in the Red column of the table in Red-Settings and the
+  looks (below) shows its value in red.
 
 ### Gameplay
 
@@ -85,22 +100,22 @@ nothing there is built until it's answered. Numbers not set by a rule are **(sta
   - With more than one ticked, **each enemy fighter** picks one of them at random (owner), so a
     wave can hold Bf 109s and Spitfires together.
   - At least one stays ticked: the last tick can't be taken off.
-  - (proposed) The flak guns pick from the ticked nations the same way, one at random each.
+  - The flak guns pick from the ticked nations the same way, one at random each (owner).
   - Players may fly a nation they fight, as today (`multiplayer.md`).
 - **Enemy Fighting Style:** Turn-Fight / Climb & Dive / Hit & Run / Mixed. Default: **Mixed**.
   - Every enemy fighter of the waves flies that style. They're today's three styles
     (`flight.md`): Turn-Fight is the turn-fighter, Climb & Dive the dive-and-climb, and Hit & Run
     the head-on (owner). Mixed is today's random pick for each fighter.
-  - (proposed) The style covers every enemy fighter: a raid's escorts too, and an attack plane
-    once it's provoked into hunting (today each draws a random style for that). Bombers, and attack
+  - The style covers every enemy fighter (owner): a raid's escorts too, and an attack plane once
+    it's provoked into hunting (today each draws a random style for that). Bombers, and attack
     planes on their run, fly their own duty.
 - **Wave Scaling:** 1:4 / 1:2 / 1:1 / 2:1. Default: **1:1**.
   - Hint: *1:4: a quarter of the enemies. 1:2: half the enemies. 1:1: standard scaling. 2:1:
     double the enemies.*
   - It scales **the whole wave** (owner): the wave's size after every player's and bot's add
     (`multiplayer.md`, Waves) times ¼, ½, 1 or 2. So even one player meets more or fewer.
-  - (proposed) Rounded half up, never below 1. The most enemies in the air at once (6, and its
-    per-player share) is scaled the same way.
+  - Rounded half up, never below 1 (owner). The most enemies in the air at once (6, and its
+    per-player share) is scaled the same way (owner).
 - **Friendly Fire:** None / Collisions Only / Weapons Only / All. Default: **All** (today's On).
   - What teammates, players and bots, do to each other.
   - **Weapons:** rounds, bombs and their blasts, and rear gunners' rounds (owner: Weapons, not
@@ -114,28 +129,30 @@ nothing there is built until it's answered. Numbers not set by a rule are **(sta
     round hits within ±10 u of a plane's height), Tight today's Strict (±3 u). Tight makes the
     enemy miss you more.
   - **Today's third choice for the enemy, Auto-aim, goes:** the owner's list has only Loose and
-    Tight. (proposed) A kept `enemy_aim = auto` (`settings.txt`) or `host.enemy_aim = auto`
-    (`multiplayer.txt`) reads as Loose, the nearest: auto-aimed rounds are tested with the
-    forgiving band.
+    Tight. A kept `enemy_aim = auto` (`settings.txt`) or `host.enemy_aim = auto`
+    (`multiplayer.txt`) reads as Loose (owner): auto-aimed rounds are tested with the forgiving
+    band, and Tight would be a red choice.
 - **Player Aiming Tolerance:** None / Loose / Tight / User. Default: **User**.
   - The height rule for every player's own rounds.
   - **None:** auto-aim (owner): rounds angle toward the target's height, so no tolerance is
     needed.
   - **Loose** and **Tight:** every player's rounds follow that rule, whatever their own Options say.
   - **User:** each player's own Options > Gameplay > Aiming Tolerance, as today.
-  - (proposed) Under None, Loose or Tight, the G key (which cycles your own rule) does nothing; its
-    notice names the host's rule: AIMING TOLERANCE: TIGHT (GAME RULES).
+  - Under None, Loose or Tight, the G key (which cycles your own rule) does nothing, and its notice
+    names the host's rule (owner): **AIMING TOLERANCE: <RULE> (GAME RULE)**, where `<RULE>` is the
+    page's name for it (NONE, LOOSE or TIGHT), e.g. AIMING TOLERANCE: TIGHT (GAME RULE). AIMING, as
+    today's banner and the Options row say (owner).
   - This puts the players' aim rule in the lobby, which `multiplayer.md` had left to each player
     (owner, 2026-12-12); User keeps that as the default.
-  - (proposed) **Bots' rounds** follow the Enemy Aiming Tolerance, as every AI pilot's do today,
-    the SOS escort's included.
+  - **Bots' rounds** follow the Enemy Aiming Tolerance, as every AI pilot's do today, the SOS
+    escort's included (owner).
 - **Collisions:** Off / Enemies Only / On. Default: **On**.
   - Collisions **with and among enemies**. Teammates with each other are Friendly Fire's.
   - **Off:** nothing collides with an enemy, and enemies pass through each other.
   - **Enemies Only:** enemies collide with each other, and nothing else does with them (owner).
   - **On:** players and bots collide with enemies too, as today (today's Enemy collisions On;
-    enemies always collide with each other today). (proposed) The SOS escort follows this row as
-    the players do.
+    enemies always collide with each other today). The SOS escort follows this row as the players
+    do (owner).
   - **Today's Off is the new Enemies Only:** today's option stops only your collisions with
     enemies, and enemies still collide with each other. The new Off is new.
 
@@ -154,13 +171,13 @@ nothing there is built until it's answered. Numbers not set by a rule are **(sta
     guilty player's unbanked points (owner). Example: the victim had 400, the guilty player 300.
     The victim ends with 700, the guilty player with 0.
   - **None:** the victim loses their unbanked points as in any crash; nothing else moves.
-  - Only unbanked points move; banked points never do (proposed, as today's penalty).
+  - Only unbanked points move; banked points never do (owner, as today's penalty).
   - It replaces today's penalty (the downed plane's kill value).
 - **Bots** (owner): a bot shooting down a player, or a player shooting down a bot, is counted on
   the scoreboard as a teamkill, but no points move.
-  - (proposed) A player downed by a bot keeps or loses their own unbanked points as the Penalty
-    says for a victim (lost under 1:1 and None, kept under +1:-1), but nothing is taken from a bot
-    or paid by one. A bot downing a bot is counted, and nothing more.
+  - A player downed by a bot keeps or loses their own unbanked points as the Penalty says for a
+    victim (lost under 1:1 and None, kept under +1:-1), but nothing is taken from a bot or paid by
+    one. A bot downing a bot is counted, and nothing more (owner).
 
 ### Spawning and base
 
@@ -192,8 +209,9 @@ nothing there is built until it's answered. Numbers not set by a rule are **(sta
     Default **30 s**. Hint: *How long players have to land after the first player lands.*
     - The **first landing** while the runway is open starts it: a player's or a bot's (owner).
       Everyone who lands before it ends gets a normal landing. When it ends, **the runway shuts**.
-  - **Once:** one use **per wave** (owner). After the window the runway stays shut until the next
-    wave (proposed: it opens as the next wave arrives).
+  - **Once:** one use **per wave** (owner). After the window the runway stays shut until **the
+    wave is cleared** (owner): it opens the moment the wave's last enemy is down, so the break
+    between waves can be used to land.
   - **Cooldown:** the runway opens again after the **Runway Cooldown**.
     - **Runway Cooldown** (a sub-row; only under Cooldown): 30 s / 45 s / 1 min / 1.5 min / 2 min
       / 2.5 min / 3 min. Default **2 min**.
@@ -201,16 +219,20 @@ nothing there is built until it's answered. Numbers not set by a rule are **(sta
   - **Open:** the runway is never shut. There's nothing for an SOS to open, so the SOS rows are
     greyed (owner).
   - While the runway is shut, the dashboard's runway dial and lamp, and the strip's RUNWAY CLOSED,
-    work as today (`base.md`). (proposed) Between the window's end and the last lander's take-off,
-    when the cooldown hasn't started, they show the longest it can still be: that lander's time
-    left at base plus the cooldown. Under Once, the dial shows full and the strip says RUNWAY
-    CLOSED - NEXT WAVE. (Settled by the step-1 mock-ups.)
-  - (proposed) Each enemy bomber reaching the base adds 30 s while the runway is shut, as today
-    (asleep while bombers are out of the waves).
+    work as today (`base.md`). Between the window's end and the last lander's take-off, when the
+    cooldown hasn't started, they show the longest it can still be: that lander's time left at
+    base plus the cooldown (owner). Under Once, the dial shows full and the strip says **RUNWAY
+    CLOSED - CLEAR THE WAVE** (owner). The step-1 mock-ups settle the look.
+  - Each enemy bomber reaching the base adds 30 s while the runway is shut, as today (owner;
+    asleep while bombers are out of the waves). What it does under Once (no timer), or before a
+    cooldown has started, is decided with #248, when bombers come back (owner).
+  - **The windows run their full time** (owner): an early take-off (the base panel's Take off)
+    doesn't end the Return Window, so a teammate leaving base early never shuts the runway on
+    someone still coming home.
   - **Against today:** today the runway shuts at **the first take-off from a landing**, for 2
     minutes. That take-off comes after 30 s at base, or sooner with the base panel's Take off. So
-    the defaults match today when the first lander stays their 30 s. Whether an early take-off
-    also ends the Return Window is Open questions 8.
+    the Return Window's default matches today when the first lander stays their 30 s, and differs
+    only when someone leaves base early. (The SOS differs more: Scope.)
 - **SOS:** Disabled / Once per Game / Once per Player / Every Wave / Unlimited. Default: **Every
   Wave**. Greyed under Runway Usage Open.
   - Called only while the runway is shut, as today; it opens the runway and calls the escort.
@@ -219,15 +241,16 @@ nothing there is built until it's answered. Numbers not set by a rule are **(sta
   - **Every Wave:** one for the team each wave (today).
   - **Unlimited:** any time the runway is shut (owner).
   - **Disabled:** none.
-  - (proposed) **Bots' calls** (below, Bots) use the team's SOS under Once per Game and Every Wave.
-    Under Once per Player bots get none of their own, so they can't call.
+  - **Bots' calls** (below, Bots) use the team's SOS under Once per Game and Every Wave, and can
+    come any time the runway is shut under Unlimited. Under Once per Player bots get none of their
+    own, so they can't call (owner).
 - **SOS Voting:** Open / Democratic. Default: **Democratic** (today). Greyed under Runway Usage
   Open, or SOS Disabled.
   - Hint: *Open: the SOS is called when anyone calls it. Democratic: all players must confirm the
     SOS.*
   - **Democratic** is today's confirming (`multiplayer.md`, SOS): every other player flying must
-    hold SOS to confirm. Bots flying vote too (owner; below, Bots). (proposed) A bot's no ends the
-    call at once, and the strip says so: OSPREY CALLS SOS - SKUA SAYS NO.
+    hold SOS to confirm. Bots flying vote too (owner; below, Bots). A bot's no ends the call at
+    once, and the strip says so (owner): OSPREY CALLS SOS - SKUA SAYS NO.
   - **Vote Timer** (a sub-row; greyed under Open): 10 s / 15 s / 20 s / 30 s. Default **15 s**.
     How long the others have to confirm before the call lapses.
 - **SOS Window:** 15 s / 30 s / 45 s / 1 min. Default: **30 s**. Greyed under Runway Usage Open,
@@ -235,11 +258,11 @@ nothing there is built until it's answered. Numbers not set by a rule are **(sta
   - Hint: *How long players have to land after the first player lands under the SOS.*
   - The SOS opens the runway until it's used: the **first SOS landing** starts this window, and
     everyone who lands in it gets an SOS landing (half the sortie banked, no Hangar, as today).
-    When it ends, the runway shuts again: (proposed) under Cooldown its cooldown counts from the
-    last of those take-offs, as after a normal window; under Once it stays shut until the next
-    wave.
-  - Against today: today the SOS ends at the first take-off from any landing, even a normal one made
-    before the SOS was called. Open questions 8 covers this window too.
+    When it ends, the runway shuts again (owner): under Cooldown its cooldown counts from the last
+    of those take-offs, as after a normal window; under Once it stays shut until the wave is
+    cleared.
+  - It runs its full time, as the Return Window does (owner). Against today: today the SOS ends at
+    the first take-off from any landing, even a normal one made before the SOS was called.
   - The escort comes and goes as today (`base.md`, The escort).
 
 ### Points and scoring
@@ -250,13 +273,18 @@ nothing there is built until it's answered. Numbers not set by a rule are **(sta
   - **Individual:** a kill's value goes only to the player credited with the kill (the most damage,
     as today).
   - **Split:** a kill's value is divided evenly among **the players flying** when it's made (owner).
-    (proposed) Each share rounded half up.
+    Each share is rounded half up (owner).
   - **Shared:** every player gets its full value, as today.
   - **Bots' kills** (owner): under Shared they pay every player in full; under Split they're split
     among the players flying; under Individual a wingman's pay the player it flies with, and a
-    hunter's are split with everyone (owner). (proposed) "Everyone" read as Split's: the players
-    flying. A Wingman-then-hunter's kills while it hunts, and a Bomber hunter's, pay as a hunter's.
-  - (proposed) A flak gun destroyed pays by the same rule as a kill.
+    hunter's are split with everyone (owner). "Everyone" is Split's: the players flying (owner).
+    A Wingman-then-hunter's kills while it hunts, and a Bomber hunter's, pay as a hunter's
+    (owner). Under Individual, a Wingman guarding another player while its own isn't flying pays
+    the player it guards (owner).
+  - A flak gun destroyed pays by the same rule as a kill (owner).
+  - **While no player is flying,** "the players flying" (Split, and a hunter's kills under
+    Individual) means every player in the game: at base, waiting to respawn or joining (owner).
+    Such kills pay at x1 (Multiplier, below).
   - Whatever a player is paid goes into their own multiplier, as today.
 - **Banks:** Individual / Shared. Default: **Individual** (today).
   - Hint: *Individual: points are banked by each player. Shared: players bank points into a shared
@@ -267,8 +295,9 @@ nothing there is built until it's answered. Numbers not set by a rule are **(sta
     - anyone spends it in the Hangar, on any nation's planes and fits, as much as they like: one
       player can spend all of it (owner);
     - what they buy goes into their own multiplayer save;
-    - when the game ends, what's left is split evenly into the players' saves, each share to the
-      nation that player flew last (owner).
+    - when the game ends, what's left is split evenly into the saves of **the players still in the
+      game** (owner), each share to the nation that player flew last (owner). A player who left
+      before the end gets no share (owner).
     - The Hangar shows the purse in place of the save's points. The host keeps the purse and checks
       every purchase from it, as it checks a save's (`multiplayer.md`, Your game never writes your
       save).
@@ -288,25 +317,28 @@ nothing there is built until it's answered. Numbers not set by a rule are **(sta
     - it carries on only while **at least one player is in the air**. When every player is off the
       air at once (at base, waiting to respawn, or joining; owner), everyone's resets;
     - a bot in the air doesn't keep it going (owner).
-  - (proposed) **Being shot down** resets your own multiplier under Timed and Per Wave, as today
-    (you lose your unbanked points too). Under Persistent it resets everyone's (owner). A **bot**
-    shot down resets nobody's: the owner's rule is a player's.
-  - (proposed) While no player is in the air, kills (bots' kills, or a falling player's rounds)
-    pay at x1 and don't build anyone's multiplier.
+  - **Being shot down** resets your own multiplier under Timed and Per Wave, as today (you lose
+    your unbanked points too; owner). Under Persistent it resets everyone's (owner). A **bot** shot
+    down resets nobody's (owner).
+  - While no player is in the air, kills (bots' kills, or a falling player's rounds) pay at x1 and
+    don't build anyone's multiplier (owner).
   - The steps stay as today: x1, x1.5, x2 … up to x4.
 
 ### Singleplayer's page
 
-- **Where** (owner): a **Rules** button on the campaign plane screen, as Training has. (proposed)
-  The buttons become Fly, Rules, Reset progress, Quit.
+- **Where** (owner): a **Rules** button on the campaign plane screen, as Training has. The
+  buttons become Fly, Rules, Reset progress, Quit (owner).
 - **Kept per save slot** (owner): each slot keeps its own rules, so one slot can be a hard run and
   another an easy one. New slots start on the defaults.
 - **Its rows:**
-  - Enemy Nation(s): only the other side's nations (owner). Default: Open questions 5.
+  - Enemy Nation(s): only the other side's nations (owner).
     - Today the United States and the United Kingdom fight only Germany, so the list offers a
-      choice only to a German pilot: the United States, the United Kingdom, or both.
-    - (proposed) A slot flies every nation (the plane screen's nation tab), so the slot keeps the
-      Axis pilot's ticks; for an Allied pilot the row shows Germany, unchangeable.
+      choice only to a German pilot: the United States, the United Kingdom, or both. Default:
+      both.
+    - **One nation per run** (owner): with both ticked, a run picks one of them at random and
+      fights only it, as today. (Multiplayer mixes them fighter by fighter, above.)
+    - A slot flies every nation (the plane screen's nation tab), so the slot keeps the Axis
+      pilot's ticks; for an Allied pilot the row shows Germany, unchangeable (owner).
   - Enemy Fighting Style, Wave Scaling, Enemy Aiming Tolerance and Collisions, as above.
   - Runway Usage (no Return Window: one pilot) and Runway Cooldown.
   - SOS: Disabled / Once per Game / Every Wave / Unlimited.
@@ -316,67 +348,95 @@ nothing there is built until it's answered. Numbers not set by a rule are **(sta
   - Player Aiming Tolerance: your aim stays in Options (owner);
   - the Life Rule: singleplayer stays Permadeath, a crash ends the run (owner);
   - Runway Time: singleplayer's battle waits while you're at base (`base.md`);
-  - (proposed) SOS Window: the SOS opens the runway until you land, as today.
+  - SOS Window: the SOS opens the runway until you land, as today (owner).
 - **Options > Gameplay** (owner): Aiming Tolerance stays there. Enemy Aim and Collisions leave
   Options for the game rules.
-  - (proposed) The first time a slot is loaded, it takes their values from `settings.txt`:
+  - The first time an **older slot** (saved before the game rules) is loaded, it takes their
+    values from `settings.txt` (owner):
     `enemy_aim` forgiving or auto becomes Loose and strict becomes Tight; `mid_air_collisions` on
     becomes On and off becomes **Enemies Only** (today's Off).
-  - A slot that comes in with Tight or Enemies Only stops earning the looks (below) until the row
-    is set back. The page says so.
-- **Training** keeps its own Rules page. (proposed) Its runway and SOS keep today's numbers, and
-  its enemy aim and collisions come from the slot's game rules.
+  - `settings.txt` **keeps carrying** `enemy_aim` and `mid_air_collisions`, though Options no
+    longer shows them, so an older slot imports them whenever it's first opened, however late
+    (owner). A save file is only touched when it's opened.
+  - A slot that comes in with Tight or Enemies Only shows them red and stops earning the looks
+    (below) until the row is set back.
+- **Training** keeps its own Rules page. Its runway and SOS keep today's numbers, and its enemy aim
+  and collisions come from the slot's game rules (owner).
 - **The multiplier alone:** a landing is everyone on the ground, so in singleplayer a landing
   resets it under every choice, as today; Persistent lasts until you land.
-- **The looks** (owner): the Ace and Tour Complete looks (`paint_unlocks.md`) are earned only under
-  rules that are the defaults **or harder**. Any easier choice on any row stops them (owner: the
-  page says which). Points and planes are earned as usual under any rules. The rows (proposed):
 
-  | Row | Easier: no looks | Harder: looks still earned |
+### Red-Settings and the looks
+
+- **The looks** (owner): the Ace and Tour Complete looks (`paint_unlocks.md`) are earned only under
+  rules that are the defaults **or harder**, in singleplayer and multiplayer alike (owner). Any
+  choice in the table's Red column stops them for that run or game. Points and planes are earned
+  as usual under any rules.
+- **Red-Settings** (owner): each choice in the table's Red column shows its value in **red**, on
+  both pages: the
+  lobby's GAME RULES (players reading it see the red too) and singleplayer's Rules page. Only the
+  value turns red; there's no notice line (owner).
+- **The red choices** (owner). Every other choice, the default's and harder ones, isn't red:
+
+  | Row | Red (easier: no looks) | Not red besides the default |
   |---|---|---|
   | Wave Scaling | 1:4, 1:2 | 2:1 |
-  | Enemy Aiming Tolerance | Tight | (none: Loose is the default) |
-  | Collisions | Off, Enemies Only | (none: On is the default) |
-  | Runway Usage | Open; Cooldown under 2 min | Once; Cooldown over 2 min |
-  | SOS | Unlimited | Disabled, Once per Game |
+  | Enemy Aiming Tolerance | Tight | none |
+  | Collisions | Off, Enemies Only | none |
+  | Runway Usage, Runway Cooldown | Open; Cooldown under 2 min | Once; Cooldown over 2 min |
+  | SOS | Unlimited | Disabled, Once per Game, Once per Player (multiplayer) |
+  | Player Aiming Tolerance (multiplayer) | None (auto-aim) | Loose, Tight |
+  | Life Rule, Delay (multiplayer) | Instant; Time Delay under 10 s | Wave Clear, Permadeath; Delay over 10 s |
+  | Return Window (multiplayer) | over 30 s | 15 s |
+  | SOS Voting (multiplayer) | Open | none |
+  | SOS Window (multiplayer) | over 30 s | 15 s |
 
-  Enemy Nation(s), Enemy Fighting Style and the Multiplier never stop them: the looks count kills
-  and waves, not points.
-  - (proposed) The page's top line says **LOOKS: EARNED** or **LOOKS: NOT EARNED UNDER THESE
-    RULES**, and an easier choice is marked on its row.
+- **A greyed row is never red** (owner): it doesn't apply, so its value can't make the game
+  easier. SOS Voting Open with SOS Disabled, for example, isn't red and doesn't stop the looks.
+- **Rows never red** (owner), whatever their choice: Enemy Nation(s), Enemy Fighting Style,
+  Friendly Fire, Penalty, Runway Time, Vote Timer, Points, Banks, Multiplier and Mult. Timer. (The
+  points rows can't matter: the looks count kills and waves, not points.)
+- **Bots never make a game red** (owner): they fill seats players would, and the waves grow with
+  them.
+- Under Player Aiming Tolerance User, each player's own Options choice, auto-aim included, doesn't
+  stop the looks, as in singleplayer: only the host forcing None on everyone is red. (This
+  follows from the owner's choice that User isn't red.)
 
 ### Aim rule names
 
 - **Forgiving becomes Loose, Strict becomes Tight, everywhere** (owner): Options > Gameplay's
   Aiming Tolerance, the G key's notice, the game rules. Options' third choice for your own aim
   stays AUTO-AIM; the enemy's Auto-aim goes (above).
-- (proposed) `settings.txt` and `--height-rule` read the old names too, so nothing kept breaks.
+- `settings.txt` and `--height-rule` read the old names too, so nothing kept breaks, and files are
+  written with the new names (owner).
 
 ## Bots
 
 ### Filling a seat
 
 - **In the lobby** (owner), the host clicks an empty seat (a "—" row in the pilot list), or lights
-  it from the keys, and is asked whether to fill it with a bot (proposed wording: FILL THIS SEAT
-  WITH A BOT?). Yes opens **the bot's panel**, set per bot (owner). The words and look of the
-  prompt, the panel and the bot's rows (WINGS FOR OSPREY, BOT, below) are settled by the step-1
-  mock-ups.
+  it from the keys, and is asked whether to fill it with a bot: **FILL THIS SEAT WITH A BOT?**
+  (owner). Yes opens **the bot's panel**, set per bot (owner). The look of the prompt, the panel
+  and the bot's rows (WINGS FOR OSPREY, BOT, below) is settled by the step-1 mock-ups.
   - **BEHAVIOUR:** Hunter / Wingman / Wingman, then hunter / Bomber hunter. Bomber hunter is greyed
     until bombers are back in the waves (owner).
   - **SKILL:** Rookie / Seasoned / Veteran / Ace (owner).
-  - **PLANE:** whose plane it copies, picked from the players (owner; proposed: the host's by
-    default). A Wingman, or Wingman then hunter, copies **the player it flies with** (owner), so
+  - **PLANE:** whose plane it copies, picked from the players (owner), the host's by default
+    (owner). A Wingman, or Wingman then hunter, copies **the player it flies with** (owner), so
     for them this row picks that player: WINGS FOR OSPREY.
-- (proposed) Lighting a bot's row later and pressing Enter (or clicking it) reopens its panel,
-  with **REMOVE**; KICK, BAN and SAVE are greyed for a bot. Only the host fills, changes and
-  removes bots. Bots are always Ready.
+- Lighting a bot's row later and pressing Enter (or clicking it) reopens its panel, with
+  **REMOVE**; KICK, BAN and SAVE are greyed for a bot. Only the host fills, changes and removes
+  bots. Bots are always Ready (owner).
+- **Lobby only** (owner): bots are added, changed and removed only in the lobby, never during a
+  battle. So during a battle a bot's row on the PLAYERS page has KICK and BAN greyed too.
 - **Bots take seats:** the Players setting (the most players) counts players and bots together.
 
 ### What a bot flies
 
 - **The copied player's plane and fits** (owner). If that player changes plane or fits at base,
   the bot takes the change at its next take-off (owner).
-- (proposed) It flies that plane's plain look.
+- **That player leaves the game:** the bot keeps the plane and fits it last copied (owner).
+- It flies that plane's **plain** look (owner), as enemies and the escort do, so the earned looks
+  stay the players' own.
 
 ### Behaviour
 
@@ -384,20 +444,32 @@ As the owner picked them from the rounds' descriptions:
 
 - **Hunter:** goes after the enemies on its own, picking its own targets, like a player.
 - **Wingman:** keeps station on its player's wing, as the SOS escort keeps station on the players
-  (`base.md`), and breaks off to fight enemies near that player. (What it does while its player
-  isn't flying: Open questions 1.)
-- **Wingman, then hunter:** a Wingman that hunts on its own while its player is at base or waiting
-  to respawn (and, proposed, while they're joining).
+  (`base.md`), and breaks off to fight enemies near that player.
+  - **While its player isn't flying** (at base, waiting to respawn, or joining), it guards **the
+    nearest other flying player** the same way, and goes back to its own player when they're in
+    the air again (owner).
+  - **While no player is flying** (all at base, down or joining), it circles the base and fights
+    what comes near it, until a player takes off (owner).
+  - **Its player leaves the game:** it becomes a **Hunter** (owner), keeping the plane it last
+    copied.
+- **Wingman, then hunter:** a Wingman that hunts on its own while its player is at base, waiting
+  to respawn or joining (owner).
 - **Bomber hunter** (greyed for now): goes for the bombers and attack planes making for the base
   first, and fighters only when none are left.
 
 ### Skill
 
-- Four levels (owner). (proposed) As good as these waves' enemies (`skill_of`, `core/ai`), on
-  Training's waves for its rookie, regular, veteran and ace (`training.md`): **Rookie** wave 1's,
-  **Seasoned** wave 4's, **Veteran** wave 7's, **Ace** wave 12's. Tuning keys, (start) values.
-- Today's enemies are at their best by wave 7, so Veteran and Ace would fly alike, as Training's
-  veteran and ace already do: Open questions 10.
+- **How enemy skill works today** (`skill_of`, `core/ai`): an enemy pilot's aim, reaction and
+  collision look-ahead depend only on the wave number, and are at their best by wave 7. The plane
+  doesn't change them. Separately, every 3 waves the enemy climbs its nation's line of planes.
+- **Four fixed levels** (owner): a bot's skill doesn't change with the waves, and its plane is
+  the copied player's, whatever the wave.
+  - **Rookie:** as wave 1's enemies.
+  - **Seasoned:** as wave 4's.
+  - **Veteran:** as wave 7's, the best an enemy gets.
+  - **Ace:** a step past any enemy (owner): (start) 1° aim error and 0.1 s reaction, with the
+    full collision look-ahead.
+  - Tuning keys, (start) values. Training's rookie to ace levels are unchanged (`training.md`).
 
 ### In the battle
 
@@ -407,19 +479,23 @@ As the owner picked them from the rounds' descriptions:
   south and lands while the runway is open. Its landing starts the Return Window like a player's
   (owner), it stays the Runway Time at base for full service, and its take-off counts toward the
   cooldown.
-  - (proposed) Low means: guns out of rounds, fuel under 25%, or hit points under 50% (tuning).
-  - (proposed) A bot that needs to land while the runway is shut calls an SOS if one can be called
-    (below). Otherwise it fights on while it has rounds, or keeps close to the nearest player while
-    it has none, until the runway opens.
+  - **Low** means: guns out of rounds, fuel under 25%, or hit points under 50% (owner; (start)
+    values in tuning).
+  - A bot that needs to land while the runway is shut calls an SOS if one can be called (below).
+    Otherwise it fights on while it has rounds, or keeps close to the nearest player while it has
+    none, until the runway opens (owner).
 - **The SOS** (owner): a bot **can call one** when it's low on rounds, fuel or health and the
   runway is shut. In a **Democratic** vote, a bot votes **yes** when it **or the caller** is low on
-  rounds, fuel or health (owner), and (proposed) no otherwise. A bot's own call needs the same
-  confirming. Which SOS a bot's call uses, and what a no does: above, SOS and SOS Voting.
-- **The SOS escort** (proposed) covers bots as it covers players; its fighters are shared among the
+  rounds, fuel or health (owner), and **no** otherwise (owner), which ends the call. A bot's own
+  call needs the same confirming. Which SOS a bot's call uses, and what a no does: above, SOS and
+  SOS Voting.
+- **The SOS escort** covers bots as it covers players (owner); its fighters are shared among the
   players' nations only, as today.
-- **Waves:** a bot counts like a player toward every wave's size (owner). (proposed) A seat counts
-  once: from the moment a player joins into a bot's seat, the player counts and the bot doesn't,
-  though it flies on until they take off; a neutral bot doesn't count.
+- **Waves:** a bot counts like a player toward every wave's size (owner). A seat counts once: from
+  the moment a player joins into a bot's seat, the player counts and the bot doesn't, though it
+  flies on until they take off; a neutral bot doesn't count (owner).
+- **The enemies' biggest threat** (the pilot with the most kills this sortie, `multiplayer.md`)
+  counts bots too (owner): enemies go after a bot that's racking up kills.
 - **Its kills** pay like a player's (owner), by the Points rule above.
 - **The multiplier:** a bot in the air doesn't keep it going (owner).
 - **Friendly fire:** bots are teammates under Friendly Fire. Their teamkills count, but nobody is
@@ -439,27 +515,24 @@ The owner's rule (2026-12-14):
   Meanwhile the bot **flies on**; the moment the player takes off, it turns **neutral**: it no
   longer attacks, and heads home and lands. Shot down on its way, nothing comes of it (no death
   counted, nothing lost). Then it waits, off the battle.
-  - (proposed) Enemies don't pick a neutral bot as a target, though stray rounds can still hit it.
+  - Enemies don't pick a neutral bot as a target, though stray rounds can still hit it (owner).
 - **That player leaves** (or drops out): their plane goes down, and the bot **comes back in by the
   Life Rule**, as if it had just been shot down (owner). Under Permadeath it doesn't come back.
 - **Every seat taken by players:** the joiner is refused (GAME FULL), as today.
 
 ### Names and the scoreboard
 
-- **Callsigns from a built-in list** (owner), never one a player in the game has. (proposed) The
-  list: FALCON, MERLIN, HOBBY, SHRIKE, SWIFT, TERN, PETREL, SKUA, GANNET, PIPIT, SISKIN, LINNET,
-  DUNLIN, ROOK, JAY, SNIPE.
-- (proposed) In the pilot list, the scoreboard and the PLAYERS page, a bot's ping column says
-  **BOT**. It has its seat's colour, name tag and edge arrow, as a player does.
-- (proposed) The scoreboard shows its kills and deaths; its points columns are blank.
+- **Callsigns from a built-in list** (owner), never one a player in the game has. The owner is
+  giving the list (Open questions 1). The examples in this doc (SKUA) are placeholders.
+- In the pilot list, the scoreboard and the PLAYERS page, a bot's ping column says **BOT** (owner).
+  It has its seat's colour, name tag and edge arrow, as a player does.
+- The scoreboard shows its kills and deaths; its points columns are blank (owner).
 
 ### The versus modes (phase 3)
 
 - **Free-for-all:** a bot is one more pilot, flying for itself against everyone (owner).
-- **Squadrons:** (proposed) seats get bots only as the host fills them, by the same prompt, and a
-  player taking a bot's seat, and giving it back, works as above. That would replace
-  `multiplayer.md`'s seats filled by AI pilots on their own: Open questions 9. The rest is
-  designed with phase 3.
+- **Squadrons:** specced later, with phase 3 (owner). Until then `multiplayer.md`'s rule stands
+  there (its seats are filled by AI pilots on their own).
 
 ## Interactions
 
@@ -471,25 +544,29 @@ The owner's rule (2026-12-14):
     RULES and gain choices.
   - The players' own aim rule, which it left to each player, gets a lobby rule whose default
     (User) keeps that.
-  - Squadrons' AI seats and drop-outs: Open questions 9.
+  - Squadrons' AI seats and drop-outs: unchanged until phase 3 is specced (owner).
 - **`base.md`:** the runway and SOS become singleplayer game rules, today's as defaults.
+- **`training.md`:** Training keeps today's runway and SOS; its enemy aim and collisions come from
+  the slot's game rules.
 - **`flight.md`:** the enemy's styles and nations, the height rule's names, and the Collisions
   option's choices.
 - **`menus.md`:** the campaign plane screen's Rules button; Options > Gameplay loses Enemy Aim and
   Collisions, and says Loose and Tight.
-- **`paint_unlocks.md`:** singleplayer's looks need default or harder rules.
+- **`paint_unlocks.md`:** the looks need default or harder rules, in singleplayer and multiplayer
+  (Red-Settings).
 - **`saves.md`:** each slot keeps its game rules (owner), which `saves.md` had left out ("per-slot
-  settings" were out of its scope). The slot format changes: (proposed) an older slot reads as the
-  defaults, with Enemy Aim and Collisions from `settings.txt`.
-- **`settings.txt`:** (proposed) `enemy_aim` and `mid_air_collisions` leave Options, read once
-  into each slot.
+  settings" were out of its scope). The slot format changes: an older slot reads as the defaults,
+  with Enemy Aim and Collisions from `settings.txt` (owner).
+- **`settings.txt`:** `enemy_aim` and `mid_air_collisions` leave Options, read once into each older
+  slot; the file keeps carrying them for slots opened later (owner).
 - **`multiplayer.txt`:** the host's game rules.
 - **Tuning:**
-  - (proposed) The rules replace the tuning keys they now set: `mp.base_s` (Runway Time),
+  - The rules replace the tuning keys they now set (owner): `mp.base_s` (Runway Time),
     `mp.respawn_s` (Delay), `mp.sos_confirm_s` (Vote Timer), `base.closed_s` (Runway Cooldown) and
     `score.chain_window_s` (Mult. Timer). `mp.wave_per_player` stays: each player's add, before
     Wave Scaling.
-  - New keys: the bots' skill waves and their "low" thresholds.
+  - New keys: the bots' four skill levels (the waves Rookie, Seasoned and Veteran fly as, and Ace's
+    aim and reaction) and their "low" thresholds.
   - `kTuningFormat` goes up, with its history line.
 - **The network:** the lobby's message carries the rules and the bots; the game's start carries
   the rules. The protocol number goes up.
@@ -498,12 +575,14 @@ The owner's rule (2026-12-14):
 
 - **Every nation but one unticked:** the last tick stays.
 - **Wave Scaling 1:4 at wave 1:** still one fighter.
-- **A bot's copied player leaves the game:** (proposed) it keeps the plane and fits it last copied.
+- **A bot's copied player leaves the game:** it keeps the plane and fits it last copied (owner).
+  A Wingman's player leaving also makes it a Hunter (owner).
 - **The host fills every seat with bots:** a player joining takes a random bot's seat.
 - **Permadeath and a rejoin:** kept out until the game ends, watching.
-- **An old slot:** (proposed) loads with the default rules, but Enemy Aim and Collisions from
-  `settings.txt`.
+- **An old slot:** loads with the default rules, but Enemy Aim and Collisions from `settings.txt`
+  (owner).
 - **A player on an older version:** refused as today (the protocol changes).
+- **A player leaves before the game ends under Banks Shared:** no share of the purse (owner).
 
 ## Acceptance
 
@@ -511,6 +590,8 @@ The owner's rule (2026-12-14):
   trace on main and on the branch (as #338's PR 1 checked), apart from the differences listed in
   Scope. Each of those gets a test of its own.
 - Each rule's choices do what this doc says, and unit tests check each.
+- **Red-Settings:** each red choice in the table shows red and stops the looks; every other choice
+  doesn't, in singleplayer and multiplayer; bots never do.
 - **Singleplayer:** each slot keeps its own rules; the looks come only under default or harder
   rules.
 - **Bots:** filled, changed and removed in the lobby; they fly, land, respawn by the Life Rule,
@@ -521,29 +602,9 @@ The owner's rule (2026-12-14):
 
 ## Open questions
 
-1. **A plain Wingman whose player isn't flying** (at base, waiting to respawn, or joining): what
-   does it do? Follow its player home and land with them; hold over the base; or guard the nearest
-   other player?
-2. **A wingman whose player leaves the game:** does it become a hunter, fly for another player, or
-   leave the battle?
-3. **Bots during a battle:** can the host add or remove bots mid-battle (from the pause menu's
-   PLAYERS page), or only in the lobby?
-4. **The enemies' biggest threat** (the player with the most kills this sortie): do bots count, so
-   enemies go after a bot that's racking up kills?
-5. **Singleplayer's enemy:** today a German pilot's run fights **one** of the United States and the
-   United Kingdom, picked at random. With both ticked, the new rule mixes them fighter by fighter
-   (as Training's Mixed does). Keep the mix as the default, or keep today's one nation per run?
-6. **Multiplayer looks:** multiplayer games earn the Ace and Tour Complete looks too
-   (`multiplayer.md`). Do they need default-or-harder rules, as singleplayer's do?
-7. **The team purse's split:** among the players in the game when it ends, or everyone who banked
-   into it (a player who left early too)?
-8. **An early take-off and the windows:** today the runway shuts at the first take-off from a
-   landing, which the base panel's Take off can bring before the 30 s are up; the SOS ends the same
-   way. Does an early take-off end the Return Window (and the SOS Window), or do the windows always
-   run their full time?
-9. **Squadrons' empty seats** (phase 3): `multiplayer.md` has AI pilots fill them on their own,
-   and a joiner take one over at its next respawn. Should Squadrons work as Co-op now does (bots
-   only as the host fills them, and this doc's hand-over), or keep its own rule?
-10. **Veteran and Ace:** today's enemies reach their best skill by wave 7, so a Veteran and an Ace
-    bot would fly alike (as Training's veteran and ace already do). Should an Ace be better than
-    any enemy, or the levels be spread over the first seven waves?
+The ten earlier open questions and every proposed point were answered by the owner on
+2026-12-14; each answer is written into its section above. One is left:
+
+1. **The bots' callsigns:** the owner will give their own list, in place of the bird names
+   proposed (FALCON, MERLIN, HOBBY, SHRIKE, SWIFT, TERN, PETREL, SKUA, GANNET, PIPIT, SISKIN,
+   LINNET, DUNLIN, ROOK, JAY, SNIPE).

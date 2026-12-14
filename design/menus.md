@@ -64,7 +64,7 @@ highlighted plane's stats beside them. A plane's upgrades are on its **fitting s
   it.
 - **Campaign:** buying and flying as in `aircraft_tree.md`. Buttons: **Fly**, **Reset progress**,
   **Quit** (to the Singleplayer Menu, #310). (#361: a **Rules** button for the slot's game rules,
-  `bots_and_rules.md`.) Esc goes back to the Campaign Menu. What it buys or banks is saved in the
+  making them Fly, Rules, Reset progress, Quit; `bots_and_rules.md`.) Esc goes back to the Campaign Menu. What it buys or banks is saved in the
   save slot chosen (`saves.md`).
 - **Training** (`training.md`): inside the save, only the planes you own there and the fits you've
   bought for them (owner, 2026-12-09, #310), free to choose among; nothing you choose changes the

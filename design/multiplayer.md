@@ -66,6 +66,8 @@ The singleplayer Escalation (`flight.md`, Waves; `base.md`), flown together agai
     2026-12-13), and it has no Quit.
   - **Paint looks:** PAINT picks any look your multiplayer save owns, and multiplayer games
     **earn** the Ace and Tour Complete looks into it, by singleplayer's goals (owner, 2026-12-13).
+    (#361: only under default or harder game rules; easier choices show red, Red-Settings;
+    `bots_and_rules.md`.)
   - **At base the clock runs on** in the Hangar (owner, 2026-12-13), and shows there (BACK IN THE
     AIR IN 0:17): at 0 you take off with what you've picked, and the Hangar closes. Each change
     goes to the host as it's made.
@@ -122,7 +124,8 @@ The singleplayer Escalation (`flight.md`, Waves; `base.md`), flown together agai
     fighters before any player. (proposed) Each goes for the escort fighter nearest it.
   - Otherwise the **biggest threat**: the player with the most kills this sortie (planes, not
     flak). With no kills yet, or a tie, it's a random pick among the tied players, and the pick
-    holds while that player is still among the most.
+    holds while that player is still among the most. (#361: bots count too, a neutral bot never;
+    `bots_and_rules.md`.)
 - **Shot down:** you **respawn 10 s after your crash** (`mp.respawn_s`; owner: from the plane
   hitting the ground, not from being shot down), taking off from your formation spot. Meanwhile
   the view **follows a teammate's plane**, Left and Right to switch. The countdown and whom you're
@@ -215,8 +218,8 @@ planes each squadron has, and the teams.
   | 4 | 4 |
 
 - **Seats** without a player are flown by **AI pilots** (the enemy pilots of `flight.md`, flying
-  for the squadron's side). (#361 proposes bots only as the host fills them, with that doc's
-  hand-over: `bots_and_rules.md`, Open questions 9.)
+  for the squadron's side). (#361, `bots_and_rules.md`: Squadrons' seats and bots are specced
+  later, with phase 3; owner, 2026-12-14.)
 - **Teams:** the host groups squadrons into teams, or leaves each squadron on its own: with 4
   squadrons, two against two or three against one; with 3, two against one.
 - **Sides:** each squadron has **a side** (an edge) of the map. You take off, respawn and land

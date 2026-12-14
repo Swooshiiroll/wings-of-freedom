@@ -53,7 +53,8 @@ setting brings none; they come back with the bombers (#248).
   the ground or off the map still ends the flight. Its end screen's menu (`menus.md`) flies again,
   goes back to the training hangar, or opens Options, the main menu or Quit.
 - **Base** (`base.md`): flying home lands you, and the runway, SOS and escort work as in
-  Escalation.
+  Escalation. (#361, `bots_and_rules.md`: Training keeps today's runway and SOS whatever the slot's
+  game rules say; its enemy aim and collisions come from the slot's game rules.)
 - **Feedback** (top left): rounds fired, hits on planes and targets, accuracy; the last and best
   bomb miss from a ground target; enemies downed and how long the last lot took; hits you've
   taken. A rear gunner's rounds, hits and kills count with yours (owner, 2026-12-05, #246).

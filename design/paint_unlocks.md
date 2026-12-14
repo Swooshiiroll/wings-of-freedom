@@ -35,9 +35,10 @@ The numbers come from the plane's **rank**, its step in its line (1 to 12; owner
 - **A sortie** runs from take-off until you land at base or go down. Landing to rearm starts a
   new one.
 - **A wave is cleared** when its last enemy is down (the next wave waits for that).
-- **Only the campaign counts.** Training never unlocks anything.
-- **Game rules** (#361, `bots_and_rules.md`): only under a singleplayer run's default rules, or
-  harder ones (multiplayer: that doc's Open questions 6).
+- **Only the campaign counts,** and multiplayer games (`multiplayer.md`). Training never unlocks
+  anything.
+- **Game rules** (#361, `bots_and_rules.md`): only under default game rules, or harder ones, in
+  singleplayer and multiplayer alike. An easier choice shows red on the rules page (Red-Settings).
 - **Bests:** each plane's best kills in one sortie and best wave cleared are kept (Reset
   progress keeps them), for the later Achievements page to show against the goals.
 
