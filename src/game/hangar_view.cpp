@@ -485,7 +485,7 @@ void draw_hangar(SDL_Renderer* r, const Hangar& h, const NationProgress& n, Nati
                 kGood);
     }
     centred(r, view_w, o.y + kPanelH - 16.0f,
-            ui::prompt("ARROWS OR MOUSE   ENTER: CHOOSE   ESC: BACK"), kDim);
+            ui::tip("ARROWS OR MOUSE   ENTER: CHOOSE   ESC: BACK"), kDim);
 }
 
 namespace {
@@ -718,8 +718,7 @@ void draw_fitting(SDL_Renderer* r, const Fitting& f, const NationProgress& n, co
     }
 
     if (fitting_on_back(f)) {
-        centred(r, view_w, o.y + kPanelH - 16.0f, ui::prompt("UP: PARTS  ENTER OR ESC: BACK"),
-                kDim);
+        centred(r, view_w, o.y + kPanelH - 16.0f, ui::tip("UP: PARTS  ENTER OR ESC: BACK"), kDim);
         return;
     }
     // Right: the part's fits, then the highlighted fit's details.
@@ -763,8 +762,8 @@ void draw_fitting(SDL_Renderer* r, const Fitting& f, const NationProgress& n, co
         y += 10.0f;
     }
     centred(r, view_w, o.y + kPanelH - 16.0f,
-            ui::prompt(f.in_fits ? "UP/DOWN: FIT  LEFT: PARTS  ENTER: BUY OR FIT  ESC: BACK"
-                                 : "UP/DOWN: PART  RIGHT: ITS FITS  ESC: BACK"),
+            ui::tip(f.in_fits ? "UP/DOWN: FIT  LEFT: PARTS  ENTER: BUY OR FIT  ESC: BACK"
+                              : "UP/DOWN: PART  RIGHT: ITS FITS  ESC: BACK"),
             kDim);
 }
 

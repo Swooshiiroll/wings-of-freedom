@@ -76,8 +76,8 @@ void draw_front(SDL_Renderer* r, const Front& f, int view_w, int view_h, const c
                 f.row == kModeEscalation ? "Waves that keep growing. Get home to bank." : "", kDim);
     }
     centred(r, view_w, static_cast<float>(view_h) - 16.0f,
-            ui::prompt(title ? "ARROWS OR MOUSE   ENTER: CHOOSE"
-                             : "ARROWS OR MOUSE   ENTER: CHOOSE   ESC: BACK"),
+            ui::tip(title ? "ARROWS OR MOUSE   ENTER: CHOOSE"
+                          : "ARROWS OR MOUSE   ENTER: CHOOSE   ESC: BACK"),
             kDim);
     if (title) {
         // The full version, in the bottom left corner.

@@ -51,7 +51,7 @@ float icon(SDL_Renderer* r, float x, float y, PadFamily f, PadButton b, bool str
     }
     constexpr std::array<const char*, kActions> kWords = {
         "",        "",        "",         "",     "",       "",     "GUNS",
-        "CANNONS", "HEAVY",   "SWITCH",   "WAVE", "TARGET", "AIM",  "AUTO",
+        "CANNONS", "HEAVY",   "SWITCH",   "WAVE", "TARGET", "AIM",  "ASSIST",
         "EXTING.", "ZOOM IN", "ZOOM OUT", "SOS",  "TURN",   "RADAR"};
     for (std::size_t i = 0; i < kActions; ++i) {
         if (buttons[i] == static_cast<std::int8_t>(b)) {
@@ -97,7 +97,9 @@ void draw_controller_page(SDL_Renderer* r, const ControllerPage& page, int view_
     ui::fill(r, {0.0f, 0.0f, w, static_cast<float>(view_h)}, {0, 0, 0, 130});
     ui::fill(r, {ox + 4.0f, oy + 4.0f, 472.0f, 262.0f}, {18, 24, 32, 240});
     const PadFamily family = family_of(page.model);
-    ui::centred(r, 0.0f, w, oy + 10.0f, "CONTROLLER", ui::kTitle);
+    if (!page.tabs) {
+        ui::centred(r, 0.0f, w, oy + 10.0f, "CONTROLLER", ui::kTitle);
+    }
 
     const float left = ox + 10.0f;
     constexpr float kListW = 212.0f;
@@ -144,9 +146,16 @@ void draw_controller_page(SDL_Renderer* r, const ControllerPage& page, int view_
     const std::string a{pad_token(PadButton::A)};
     const std::string x{pad_token(PadButton::X)};
     const std::string b{pad_token(PadButton::B)};
+    const std::string lb{pad_token(PadButton::LeftShoulder)};
+    const std::string rb{pad_token(PadButton::RightShoulder)};
     const std::string start{pad_token(PadButton::Start)};
+    // The keys, unless Navigation Tips is off (#358); a binding's wait is always said.
+    const std::string keys =
+        page.on_tabs ? "Left/Right: tabs   " + b + " back"
+                     : a + " rebind   " + x + " clear   " + lb + rb + " tabs   " + b + " back";
     const std::string hint = page.capturing ? "PRESS A BUTTON   " + start + " cancel"
-                                            : a + " rebind   " + x + " clear   " + b + " back";
+                             : ui::tips()   ? keys
+                                            : std::string();
     prompt_centred(r, w * 0.5f, oy + 252.0f, hint, family, ui::kDim);
 }
 

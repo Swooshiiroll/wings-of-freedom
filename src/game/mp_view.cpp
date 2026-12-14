@@ -55,9 +55,9 @@ void backdrop(SDL_Renderer* r, int w, const std::string& title, const std::strin
     }
 }
 
-// The keys, along the bottom (at most 58 characters).
+// The keys, along the bottom (at most 58 characters); none with Navigation Tips off (#358).
 void hint(SDL_Renderer* r, int w, int h, const std::string& s) {
-    centred(r, 0.0f, fw(w), fw(h) - 14.0f, prompt(s), kDim);
+    centred(r, 0.0f, fw(w), fw(h) - 14.0f, tip(s), kDim);
 }
 
 // A line of typing in its box, with a caret.

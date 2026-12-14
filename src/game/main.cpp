@@ -538,6 +538,7 @@ int parse_options(int argc, char** argv, Options& out) {
                        : page == "controls"   ? MenuPage::Controls
                        : page == "controller" ? MenuPage::Controller
                        : page == "display"    ? MenuPage::Display
+                       : page == "gameplay"   ? MenuPage::Gameplay
                        : page == "training"   ? MenuPage::Training
                        : page == "upgrades"   ? MenuPage::Training
                        : page == "base"       ? MenuPage::Base
@@ -690,7 +691,8 @@ int parse_options(int argc, char** argv, Options& out) {
                          "[--at X,Y] [--overlay] [--height-rule forgiving|strict|auto] "
                          "[--targets] [--wave N] [--host [PORT] [--players N] [--lobby] | --join "
                          "ADDRESS[:PORT]] [--ready] [--name NAME] "
-                         "[--password P] [--menu pause|options|controls] [--fire] [--bomb] "
+                         "[--password P] [--menu pause|options|controls|controller|gameplay] "
+                         "[--fire] [--bomb] "
                          "[--wrecks AGE] [--wreck-plane ID] "
                          "[--nation us|de|uk] [--plane ID] [--fits LIST] [--points N] "
                          "[--unlock-all] "
@@ -4914,11 +4916,16 @@ int main(int argc, char** argv) {
                 } else if (in_menu && e.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
                            e.button.button == SDL_BUTTON_LEFT) {
                     const SDL_FPoint at = mouse_view(renderer, e, screen.fit);
-                    const MenuHit hit = menu_hit(menu, screen.fit.w, screen.fit.h, at.x, at.y);
-                    const int dir =
-                        arrow_dir(menu_layout(menu, screen.fit.w, screen.fit.h),
-                                  game::menu_value_chars(menu, settings, hit.row), at.x);
-                    apply_menu(menu_click(menu, hit.row, hit.slot, settings, dir));
+                    if (const auto tab =
+                            menu_tab_hit(menu, screen.fit.w, screen.fit.h, at.x, at.y)) {
+                        menu_tab(menu, *tab, true); // a click on the Controls page's tabs (#358)
+                    } else {
+                        const MenuHit hit = menu_hit(menu, screen.fit.w, screen.fit.h, at.x, at.y);
+                        const int dir =
+                            arrow_dir(menu_layout(menu, screen.fit.w, screen.fit.h),
+                                      game::menu_value_chars(menu, settings, hit.row), at.x);
+                        apply_menu(menu_click(menu, hit.row, hit.slot, settings, dir));
+                    }
                 } else if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) {
                     if (e.key.key == SDLK_F1) {
                         overlay = !overlay;
@@ -4928,6 +4935,12 @@ int main(int argc, char** argv) {
                         MenuAction action = MenuAction::None;
                         if (menu.capturing) {
                             action = menu_key(menu, static_cast<int>(e.key.scancode), settings);
+                        } else if (controls_tab(menu) && (e.key.scancode == SDL_SCANCODE_Q ||
+                                                          e.key.scancode == SDL_SCANCODE_E)) {
+                            // The Controls page's tabs (#358): Q Keyboard, E Controller.
+                            menu_tab(menu, e.key.scancode == SDL_SCANCODE_Q
+                                               ? ControlsTab::Keyboard
+                                               : ControlsTab::Controller);
                         } else if (const auto in = menu_input_of(e.key.scancode)) {
                             action = menu_input(menu, *in, settings);
                         }
@@ -5155,6 +5168,10 @@ int main(int argc, char** argv) {
                     } else if (k == NavKey::PrevPage || k == NavKey::NextPage) {
                         if (plane_screen) {
                             hangar_page_step(hangar, k == NavKey::NextPage ? 1 : -1);
+                        } else if (controls_tab(menu) && !menu.capturing) {
+                            // The Controls page's tabs (#358): LB Keyboard, RB Controller.
+                            menu_tab(menu, k == NavKey::NextPage ? ControlsTab::Controller
+                                                                 : ControlsTab::Keyboard);
                         }
                     } else if (k == NavKey::Clear && menu.page != MenuPage::Controls) {
                         // X clears a key binding, and is nothing elsewhere (the slot list's
@@ -5182,6 +5199,10 @@ int main(int argc, char** argv) {
             game::ui::set_prompting(opts.pad_model ? std::optional(family_of(*opts.pad_model))
                                     : pad_last     ? std::optional(pads.family())
                                                    : std::nullopt);
+            // The Controls page opens on the tab of the device used last, as the prompts follow
+            // it; and Navigation Tips shows or hides the menus' key lines (#358).
+            menu.pad_last = pad_last || opts.pad_model.has_value();
+            game::ui::set_tips(settings.nav_tips);
             if (held_key.key != SDL_SCANCODE_UNKNOWN) {
                 const bool* keys_down = SDL_GetKeyboardState(nullptr);
                 const auto still = [&]() {
