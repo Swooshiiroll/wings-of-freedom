@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <vector>
 
@@ -152,6 +153,12 @@ void show(Menu& m, MenuPage page, int row) noexcept {
     m.row = row;
     m.slot = 0;
     m.capturing = false;
+    m.on_tabs = false;
+}
+
+// Whether a page is one of the Controls page's tabs (#358).
+[[nodiscard]] bool tabbed(MenuPage page) noexcept {
+    return page == MenuPage::Controls || page == MenuPage::Controller;
 }
 
 // Changes the value on a Controller row, if it has one.
@@ -188,37 +195,40 @@ void show(Menu& m, MenuPage page, int row) noexcept {
     return kPadActions[static_cast<std::size_t>(row - kPadFirstAction)];
 }
 
-// Changes the value on an Options row, if it has one. With your pad connected (`pad`), the
-// auto-leveling row changes the pad's choice, Joystick Relative among them (#325).
+// Changes the value on a Gameplay settings row, if it has one (#358). With your pad connected
+// (`pad`), the auto-leveling row changes the pad's choice, Joystick Relative among them (#325).
 [[nodiscard]] bool change(int row, int dir, Settings& s, bool pad) noexcept {
     switch (row) {
-    case kOptionsAutoLevel:
+    case kGameplayAutoLevel:
         if (pad) {
             s.pad_level = cycled(s.pad_level, kPadAutoLevels, dir);
         } else {
             s.auto_level = cycled(s.auto_level, kAutoLevels, dir);
         }
         return true;
-    case kOptionsYourAim:
+    case kGameplayAim:
         s.your_aim = cycled(s.your_aim, kHeightRules, dir);
         return true;
-    case kOptionsEnemyAim:
+    case kGameplayEnemyAim:
         s.enemy_aim = cycled(s.enemy_aim, kHeightRules, dir);
         return true;
-    case kOptionsCollisions:
+    case kGameplayCollisions:
         s.collisions = !s.collisions;
         return true;
-    case kOptionsTargeting:
+    case kGameplayTargeting:
         s.targeting = !s.targeting;
         return true;
-    case kOptionsAutoTargeting:
+    case kGameplayAssistance:
         if (!s.targeting) {
             return false; // it needs the gauge: your choice is kept for when that is on
         }
         s.auto_targeting = cycled(s.auto_targeting, kAutoTargetings, dir);
         return true;
-    case kOptionsCockpit:
+    case kGameplayCockpit:
         s.cockpit = cycled(s.cockpit, kCockpitModes, dir);
+        return true;
+    case kGameplayTips:
+        s.nav_tips = !s.nav_tips;
         return true;
     default:
         return false;
@@ -317,14 +327,20 @@ void show(Menu& m, MenuPage page, int row) noexcept {
         return MenuAction::None;
     }
     case MenuPage::Options:
-        if (m.row == kOptionsControls) {
-            show(m, MenuPage::Controls, 0);
-        } else if (m.row == kOptionsController) {
-            show(m, MenuPage::Controller, 0);
-        } else if (m.row == kOptionsDisplay) {
+        if (m.row == kOptionsDisplay) {
             show(m, MenuPage::Display, 0);
+        } else if (m.row == kOptionsControls) {
+            // On the tab of the device used last (owner, 2026-12-13, #358).
+            show(m, m.pad_last ? MenuPage::Controller : MenuPage::Controls, 0);
+        } else if (m.row == kOptionsGameplay) {
+            show(m, MenuPage::Gameplay, 0);
         } else if (m.row == kOptionsBack) {
             return leave_options(m);
+        }
+        return MenuAction::None; // Audio: greyed until #210
+    case MenuPage::Gameplay:
+        if (m.row == kGameplayBack) {
+            show(m, MenuPage::Options, kOptionsGameplay);
         } else if (change(m.row, 1, s, !m.pads.empty())) {
             return MenuAction::SettingsChanged;
         }
@@ -364,7 +380,7 @@ void show(Menu& m, MenuPage page, int row) noexcept {
             return MenuAction::SettingsChanged;
         }
         if (m.row == kPadBack) {
-            show(m, MenuPage::Options, kOptionsController);
+            show(m, MenuPage::Options, kOptionsControls);
         } else if (pad_action_row(m.row)) {
             m.capturing = true;
         } else if (change_pad(m, m.row, 1, s)) {
@@ -407,11 +423,12 @@ void show(Menu& m, MenuPage page, int row) noexcept {
     case MenuPage::Display:
         show(m, MenuPage::Options, kOptionsDisplay);
         break;
-    case MenuPage::Controls:
-        show(m, MenuPage::Options, kOptionsControls);
+    case MenuPage::Gameplay:
+        show(m, MenuPage::Options, kOptionsGameplay);
         break;
+    case MenuPage::Controls:
     case MenuPage::Controller:
-        show(m, MenuPage::Options, kOptionsController);
+        show(m, MenuPage::Options, kOptionsControls); // either tab (#358)
         break;
     case MenuPage::Base:
         break; // choose one: take off, or end it
@@ -478,6 +495,8 @@ namespace {
         return kPadRows;
     case MenuPage::Display:
         return kDisplayRows;
+    case MenuPage::Gameplay:
+        return kGameplayRows;
     case MenuPage::Base:
         return training ? 2 : static_cast<int>(kBaseRows);
     case MenuPage::End:
@@ -611,7 +630,33 @@ void open_options(Menu& m) noexcept {
     m.from_title = true;
     m.from_end = false;
     m.training = false;
-    show(m, MenuPage::Options, kOptionsControls);
+    show(m, MenuPage::Options, kOptionsDisplay);
+}
+
+bool menu_row_open(const Menu& m, int row) noexcept {
+    return !(m.page == MenuPage::Options && row == kOptionsAudio); // greyed until #210
+}
+
+std::optional<ControlsTab> controls_tab(const Menu& m) noexcept {
+    if (m.page == MenuPage::Controls) {
+        return ControlsTab::Keyboard;
+    }
+    if (m.page == MenuPage::Controller) {
+        return ControlsTab::Controller;
+    }
+    return std::nullopt;
+}
+
+void menu_tab(Menu& m, ControlsTab tab, bool onto_tabs) noexcept {
+    if (!tabbed(m.page)) {
+        return;
+    }
+    const bool tabs = m.on_tabs || onto_tabs;
+    if (controls_tab(m) != tab) {
+        show(m, tab == ControlsTab::Keyboard ? MenuPage::Controls : MenuPage::Controller, 0);
+    }
+    m.capturing = false;
+    m.on_tabs = tabs;
 }
 
 int training_item(const Menu& m, int row) noexcept {
@@ -664,15 +709,48 @@ MenuAction menu_input(Menu& m, MenuInput in, Settings& s) {
         }
         return MenuAction::None;
     }
+    // The Controls page's tab row (#358), above its first row: Up and Down pass through it, Left
+    // and Right on it change the tab.
+    if (tabbed(m.page) && m.on_tabs) {
+        switch (in) {
+        case MenuInput::Up:
+            m.on_tabs = false;
+            m.row = rows - 1;
+            return MenuAction::None;
+        case MenuInput::Down:
+            m.on_tabs = false;
+            m.row = 0;
+            return MenuAction::None;
+        case MenuInput::Left:
+        case MenuInput::Right:
+            menu_tab(m, in == MenuInput::Left ? ControlsTab::Keyboard : ControlsTab::Controller);
+            return MenuAction::None;
+        case MenuInput::Back:
+            return back(m);
+        case MenuInput::Select:
+        case MenuInput::Clear:
+            return MenuAction::None;
+        }
+    }
+    if (tabbed(m.page) &&
+        ((in == MenuInput::Up && m.row == 0) || (in == MenuInput::Down && m.row == rows - 1))) {
+        m.on_tabs = true;
+        return MenuAction::None;
+    }
     switch (in) {
     case MenuInput::Up:
-        m.row = (m.row + rows - 1) % rows;
+    case MenuInput::Down: {
+        const int step = in == MenuInput::Up ? rows - 1 : 1;
+        // Past a greyed row (Options' Audio, until #210).
+        for (int tries = 0; tries < rows; ++tries) {
+            m.row = (m.row + step) % rows;
+            if (menu_row_open(m, m.row)) {
+                break;
+            }
+        }
         m.confirm_main = false;
         break;
-    case MenuInput::Down:
-        m.row = (m.row + 1) % rows;
-        m.confirm_main = false;
-        break;
+    }
     case MenuInput::Left:
     case MenuInput::Right: {
         if (m.page == MenuPage::Controls) {
@@ -680,7 +758,7 @@ MenuAction menu_input(Menu& m, MenuInput in, Settings& s) {
         } else if (m.page == MenuPage::Controller &&
                    change_pad(m, m.row, in == MenuInput::Left ? -1 : 1, s)) {
             return MenuAction::SettingsChanged;
-        } else if (m.page == MenuPage::Options &&
+        } else if (m.page == MenuPage::Gameplay &&
                    change(m.row, in == MenuInput::Left ? -1 : 1, s, !m.pads.empty())) {
             return MenuAction::SettingsChanged;
         } else if (m.page == MenuPage::Display &&
@@ -746,7 +824,7 @@ MenuAction menu_key(Menu& m, int scancode, Settings& s) {
 }
 
 void menu_hover(Menu& m, int row, int slot) noexcept {
-    if (m.capturing || row < 0 || row >= menu_rows(m)) {
+    if (m.capturing || row < 0 || row >= menu_rows(m) || !menu_row_open(m, row)) {
         return;
     }
     if (row != m.row) {
@@ -754,16 +832,17 @@ void menu_hover(Menu& m, int row, int slot) noexcept {
     }
     m.row = row;
     m.slot = slot;
+    m.on_tabs = false;
 }
 
 MenuAction menu_click(Menu& m, int row, int slot, Settings& s, int dir) {
     refresh_foes(m, s);
-    if (row < 0 || row >= menu_rows(m)) {
+    if (row < 0 || row >= menu_rows(m) || !menu_row_open(m, row)) {
         return MenuAction::None;
     }
     m.capturing = false;
     menu_hover(m, row, slot);
-    if (dir < 0 && (m.page == MenuPage::Options || m.page == MenuPage::Display ||
+    if (dir < 0 && (m.page == MenuPage::Gameplay || m.page == MenuPage::Display ||
                     m.page == MenuPage::Controller || m.page == MenuPage::Training)) {
         return menu_input(m, MenuInput::Left, s); // the "<": the value before
     }
@@ -798,6 +877,41 @@ MenuHit menu_hit(MenuPage page, int view_w, int view_h, float px, float py, bool
 MenuHit menu_hit(const Menu& m, int view_w, int view_h, float px, float py) noexcept {
     const int rows = menu_rows(m);
     return hit_of(m.page, layout_of(m.page, view_w, view_h, rows), rows, px, py);
+}
+
+MenuTabs menu_tabs(const Menu& m, int view_w, int view_h) noexcept {
+    // On the page's title line (#358): the Keyboard tab's list has its title 20 px over its rows;
+    // the Controller tab's, 10 px into its panel (game/pad_view.cpp).
+    MenuTabs t;
+    t.y = m.page == MenuPage::Controller
+              ? static_cast<float>(std::max(0, view_h - 270) / 2) + 10.0f
+              : layout_of(MenuPage::Controls, view_w, view_h, kControlsRows).y - 20.0f;
+    constexpr float kChar = 8.0f;
+    constexpr float kGap = 32.0f;
+    constexpr std::array<float, 2> kWords{8.0f * kChar, 10.0f * kChar}; // KEYBOARD, CONTROLLER
+    const float left =
+        std::floor((static_cast<float>(view_w) - kWords[0] - kGap - kWords[1]) * 0.5f);
+    t.x = {left - 4.0f, left + kWords[0] + kGap - 4.0f};
+    t.w = {kWords[0] + 8.0f, kWords[1] + 8.0f};
+    t.y -= 2.0f;
+    return t;
+}
+
+std::optional<ControlsTab> menu_tab_hit(const Menu& m, int view_w, int view_h, float px,
+                                        float py) noexcept {
+    if (!tabbed(m.page)) {
+        return std::nullopt;
+    }
+    const MenuTabs t = menu_tabs(m, view_w, view_h);
+    if (py < t.y || py >= t.y + t.h) {
+        return std::nullopt;
+    }
+    for (std::size_t i = 0; i < 2; ++i) {
+        if (px >= t.x[i] && px < t.x[i] + t.w[i]) {
+            return static_cast<ControlsTab>(i);
+        }
+    }
+    return std::nullopt;
 }
 
 float end_menu_top(const Menu& m, int view_h) noexcept {
