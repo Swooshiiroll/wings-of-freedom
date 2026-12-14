@@ -168,7 +168,8 @@ them under its version (see CLAUDE.md, "Releasing").
     samples. The message protocol is 5.
 - **Host setup: arrows on every row that steps, and text boxes** (#356; owner, 2026-12-13): the
   stepped rows show `< >` lit or not, as Options does (MODE, one mode so far, none); PASSWORD and
-  PORT are text boxes, typed only (the port no longer steps with Left/Right).
+  PORT are text boxes 5 characters wide, typed only (the port no longer steps with Left/Right; a
+  longer password shows 5 stars).
 
 ## [0.1.0] - 2026-12-12
 
