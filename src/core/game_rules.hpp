@@ -157,9 +157,21 @@ struct RulesPage {
     int lit = 0;
     int top = 0;
 };
-// The lines the page shows at once, at both its sizes (the lobby's page and the slot's).
-inline constexpr int kRulesShown = 11;
-// Keeps the lit line among the `shown` from `top`, as the slot list does.
-void rules_keep_visible(RulesPage& p, int lines, int shown) noexcept;
+// The lines' spacing in view pixels (owner, 2026-12-14): a gap between options, and a sub-row (a
+// tick, Penalty, Delay...) close under the row it belongs to. Each line is its gap above, then
+// its 8-high text.
+inline constexpr int kRuleRowGap = 10;
+inline constexpr int kRuleSubGap = 3;
+inline constexpr int kRuleLineH = kRuleRowGap + 8;
+inline constexpr int kRuleSubLineH = kRuleSubGap + 8;
+[[nodiscard]] int line_height(const RuleLine& l) noexcept;
+[[nodiscard]] int line_text_y(const RuleLine& l) noexcept;
+// The list's height, the same on the lobby's page and the slot's.
+inline constexpr int kRulesArea = 160;
+// How many lines from `top` fit in `area` pixels.
+[[nodiscard]] int rules_shown(const std::vector<RuleLine>& lines, int top, int area) noexcept;
+// Keeps the lit line among those shown from `top`, as the slot list does, never scrolling past
+// the end.
+void rules_keep_visible(RulesPage& p, const std::vector<RuleLine>& lines, int area) noexcept;
 
 } // namespace wof

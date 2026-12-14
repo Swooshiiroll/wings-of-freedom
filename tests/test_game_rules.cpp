@@ -430,19 +430,41 @@ TEST_CASE("The lobby's summary: only what's changed, red flagged, and + N MORE p
     }
 }
 
-TEST_CASE("The page keeps the lit line in view as it scrolls") {
-    const int lines = static_cast<int>(rules_lines(RulesContext{}, GameRules{}).size());
-    REQUIRE(lines > kRulesShown); // it's longer than the screen (owner: it scrolls)
+TEST_CASE("A sub-row sits closer to its row, and the page keeps the lit line in view") {
+    const std::vector<RuleLine> lines = rules_lines(RulesContext{}, GameRules{});
+    const auto count = static_cast<int>(lines.size());
+    // A gap above each option; a narrower one above a sub-row (owner: closer to its row).
+    CHECK(kRuleSubGap < kRuleRowGap);
+    CHECK(line_height(*find(lines, RuleId::Waves)) == kRuleLineH);
+    CHECK(line_height(*find(lines, RuleId::Penalty)) == kRuleSubLineH);
+    CHECK(line_height(*find(lines, RuleId::EnemyUS)) == kRuleSubLineH);
+    CHECK(line_text_y(*find(lines, RuleId::Waves)) == kRuleRowGap);
+    CHECK(line_text_y(*find(lines, RuleId::Penalty)) == kRuleSubGap);
+
+    // It's longer than the screen (owner: it scrolls).
+    const int first = rules_shown(lines, 0, kRulesArea);
+    REQUIRE(first < count);
+    CHECK(first > kRulesArea / kRuleLineH); // the sub-rows' saving shows more than full rows would
+    int used = 0;
+    for (int i = 0; i < first; ++i) {
+        used += line_height(lines[static_cast<std::size_t>(i)]);
+    }
+    CHECK(used <= kRulesArea);
+    CHECK(used + line_height(lines[static_cast<std::size_t>(first)]) > kRulesArea);
+
+    // Every line lit stays in view, and it never scrolls past the end.
     RulesPage p;
-    p.lit = lines - 1;
-    rules_keep_visible(p, lines, kRulesShown);
-    CHECK(p.top == lines - kRulesShown);
+    for (int lit = 0; lit < count; ++lit) {
+        p.lit = lit;
+        rules_keep_visible(p, lines, kRulesArea);
+        CAPTURE(lit);
+        CHECK(p.top <= lit);
+        CHECK(lit < p.top + rules_shown(lines, p.top, kRulesArea));
+    }
+    CHECK(p.top + rules_shown(lines, p.top, kRulesArea) == count); // the last at the bottom
     p.lit = 0;
-    rules_keep_visible(p, lines, kRulesShown);
+    rules_keep_visible(p, lines, kRulesArea);
     CHECK(p.top == 0);
-    p.lit = kRulesShown; // one past the first screen
-    rules_keep_visible(p, lines, kRulesShown);
-    CHECK(p.top == 1);
 }
 
 TEST_CASE("Bots: the owner's 46 callsigns, and a new bot is a Seasoned Wingman on the host") {
@@ -500,6 +522,7 @@ TEST_CASE("The mock-ups' bot samples: bots and a free seat in the lobby, bots bl
         REQUIRE(page.rules_page.lit < static_cast<int>(lines.size()));
         CHECK(line_choosable(lines[static_cast<std::size_t>(page.rules_page.lit)]));
         CHECK(page.rules_page.lit >= page.rules_page.top);
-        CHECK(page.rules_page.lit < page.rules_page.top + kRulesShown);
+        CHECK(page.rules_page.lit <
+              page.rules_page.top + rules_shown(lines, page.rules_page.top, kRulesArea));
     }
 }

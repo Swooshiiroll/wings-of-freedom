@@ -312,11 +312,10 @@ void with_bots(MpSample& m) {
 // more as it takes to show it.
 void rules_on(MpSample& m, const RulesContext& ctx, RuleId id, RuleId from) {
     const std::vector<RuleLine> lines = rules_lines(ctx, m.rules);
-    const auto count = static_cast<int>(lines.size());
     m.rules_page.lit = std::max(0, line_of(lines, id));
     m.rules_page.top =
-        from == RuleId::Back ? count - kRulesShown : std::max(0, line_of(lines, from));
-    rules_keep_visible(m.rules_page, count, kRulesShown);
+        from == RuleId::Back ? static_cast<int>(lines.size()) : std::max(0, line_of(lines, from));
+    rules_keep_visible(m.rules_page, lines, kRulesArea);
 }
 
 } // namespace

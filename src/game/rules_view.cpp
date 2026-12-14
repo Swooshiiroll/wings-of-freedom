@@ -19,10 +19,9 @@ constexpr SDL_Color kRowLit{70, 82, 104, 255};
 
 constexpr float kListW = 340.0f; // wide enough for ENEMY FIGHTING STYLE < CLIMB & DIVE >
 constexpr float kListY = 48.0f;
-constexpr float kRowH = 14.0f;              // a small gap between the rows (owner, 2026-12-14)
-constexpr float kTextY = 3.0f;              // the text, centred in its row
-constexpr float kSubIndent = 2.0f * kGlyph; // a sub-row's label, two characters in
-constexpr float kPanelMargin = 28.0f;       // the slot's panel, each side of the list
+constexpr float kArea = static_cast<float>(kRulesArea); // the list's height (core/game_rules)
+constexpr float kSubIndent = 2.0f * kGlyph;             // a sub-row's label, two characters in
+constexpr float kPanelMargin = 28.0f;                   // the slot's panel, each side of the list
 constexpr std::size_t kHintLines = 3;
 
 float fw(int v) {
@@ -69,39 +68,49 @@ void draw_rules_page(SDL_Renderer* r, const RulesContext& ctx, const GameRules& 
                                                : "A CHANGE CLEARS EVERYONE'S READY";
     centred(r, 0.0f, w, 34.0f, under, kDim);
     if (ctx.multiplayer) {
-        fill(r, {x - 4.0f, kListY - 4.0f, kListW + 8.0f, fw(kRulesShown) * kRowH + 6.0f}, kPanel);
+        fill(r, {x - 4.0f, kListY - 4.0f, kListW + 8.0f, kArea + 6.0f}, kPanel);
     }
 
     const std::vector<RuleLine> lines = rules_lines(ctx, rules);
     const auto count = static_cast<int>(lines.size());
+    const int shown = rules_shown(lines, page.top, kRulesArea);
     const RuleLine* lit_line = nullptr;
-    for (int i = 0; i < kRulesShown; ++i) {
+    float first_text = kListY; // where the first line shown has its text
+    float row_y = kListY;
+    for (int i = 0; i < shown; ++i) {
         const int at = page.top + i;
         if (at < 0 || at >= count) {
             break;
         }
         const RuleLine& l = lines[static_cast<std::size_t>(at)];
-        const float y = kListY + fw(i) * kRowH;
+        // Each line's text sits below its gap: an option's wide, a sub-row's narrow, so it hangs
+        // close under its row (owner, 2026-12-14).
+        const float y = row_y;
+        const float ty = y + fw(line_text_y(l));
+        row_y += fw(line_height(l));
+        if (i == 0) {
+            first_text = ty;
+        }
         const bool lit = at == page.lit && line_choosable(l);
         if (lit) {
             lit_line = &l;
-            fill(r, {x, y + 1.0f, kListW, kRowH - 2.0f}, kRowLit);
+            fill(r, {x, ty - 2.0f, kListW, 12.0f}, kRowLit);
         }
         switch (l.kind) {
         case RuleKind::Space: // between two sections
             break;
         case RuleKind::Heading: // a section: its name, underlined
-            text(r, x + 2.0f, y + kTextY, l.label, kTitle);
-            fill(r, {x + 2.0f, y + 12.0f, kListW - 4.0f, 1.0f}, kOff);
+            text(r, x + 2.0f, ty, l.label, kTitle);
+            fill(r, {x + 2.0f, ty + 9.0f, kListW - 4.0f, 1.0f}, kOff);
             break;
         case RuleKind::Group: // ENEMY NATION(S), over its ticks
-            text(r, x + 6.0f, y + kTextY, l.label, kText);
+            text(r, x + 6.0f, ty, l.label, kText);
             break;
         case RuleKind::Row:
         case RuleKind::Tick: {
             // Greyed: doesn't apply, never lit, never red (owner).
             const SDL_Color label = l.greyed ? kOff : lit ? kTitle : kText;
-            text(r, x + 6.0f + (l.sub ? kSubIndent : 0.0f), y + kTextY, l.label, label);
+            text(r, x + 6.0f + (l.sub ? kSubIndent : 0.0f), ty, l.label, label);
             std::string value =
                 l.kind == RuleKind::Tick ? (l.value.empty() ? "[ ]" : "[X]") : l.value;
             const bool steps = l.kind == RuleKind::Row && !ctx.read_only && !l.fixed && !l.greyed;
@@ -113,25 +122,25 @@ void draw_rules_page(SDL_Renderer* r, const RulesContext& ctx, const GameRules& 
                                 : l.fixed ? kDim
                                 : lit     ? kTitle
                                           : kText;
-            text_right(r, x + kListW - 6.0f, y + kTextY, value, c);
+            text_right(r, x + kListW - 6.0f, ty, value, c);
             break;
         }
         case RuleKind::Button:
-            centred(r, x, kListW, y + kTextY, l.label, lit ? kTitle : kText);
+            centred(r, x, kListW, ty, l.label, lit ? kTitle : kText);
             break;
         }
     }
     // More above or below: a small arrow at the list's edge, as the slot list has.
     if (page.top > 0) {
-        text(r, x + kListW + 4.0f, kListY + kTextY, "^", kDim);
+        text(r, x + kListW + 4.0f, first_text, "^", kDim);
     }
-    if (page.top + kRulesShown < count) {
-        text(r, x + kListW + 4.0f, kListY + fw(kRulesShown - 1) * kRowH + kTextY, "v", kDim);
+    if (page.top + shown < count) { // at the list's foot, under whatever the last line is
+        text(r, x + kListW + 4.0f, kListY + kArea - 8.0f, "v", kDim);
     }
 
     // What the lit rule's choice does.
     if (lit_line != nullptr) {
-        float y = kListY + fw(kRulesShown) * kRowH + 8.0f;
+        float y = kListY + kArea + 8.0f;
         // Across the screen in the lobby's; within the panel in the slot's.
         const std::size_t chars =
             ctx.multiplayer
@@ -157,7 +166,7 @@ void draw_rules_sample(SDL_Renderer* r, bool allied_pilot, int view_w, int view_
     const std::vector<RuleLine> lines = rules_lines(ctx, rules);
     RulesPage page;
     page.lit = std::max(0, line_of(lines, RuleId::Collisions));
-    rules_keep_visible(page, static_cast<int>(lines.size()), kRulesShown);
+    rules_keep_visible(page, lines, kRulesArea);
     draw_rules_page(r, ctx, rules, page, "", view_w, view_h);
 }
 

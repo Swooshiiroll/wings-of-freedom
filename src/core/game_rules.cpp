@@ -620,13 +620,42 @@ std::vector<SummaryLine> rules_summary(const GameRules& r, std::size_t lines, st
     return out;
 }
 
-void rules_keep_visible(RulesPage& p, int lines, int shown) noexcept {
+int line_height(const RuleLine& l) noexcept {
+    return l.sub ? kRuleSubLineH : kRuleLineH;
+}
+
+int line_text_y(const RuleLine& l) noexcept {
+    return l.sub ? kRuleSubGap : kRuleRowGap;
+}
+
+int rules_shown(const std::vector<RuleLine>& lines, int top, int area) noexcept {
+    const auto count = static_cast<int>(lines.size());
+    int used = 0;
+    int shown = 0;
+    for (int i = std::max(0, top); i < count; ++i) {
+        used += line_height(lines[static_cast<std::size_t>(i)]);
+        if (used > area) {
+            break;
+        }
+        ++shown;
+    }
+    return shown;
+}
+
+void rules_keep_visible(RulesPage& p, const std::vector<RuleLine>& lines, int area) noexcept {
+    const auto count = static_cast<int>(lines.size());
+    // The furthest it scrolls: the last line at the bottom.
+    int last_top = 0;
+    while (last_top < count && last_top + rules_shown(lines, last_top, area) < count) {
+        ++last_top;
+    }
     if (p.lit < p.top) {
         p.top = p.lit;
-    } else if (p.lit >= p.top + shown) {
-        p.top = p.lit - shown + 1;
     }
-    p.top = std::clamp(p.top, 0, std::max(0, lines - shown));
+    while (p.top < p.lit && p.lit >= p.top + rules_shown(lines, p.top, area)) {
+        ++p.top;
+    }
+    p.top = std::clamp(p.top, 0, last_top);
 }
 
 } // namespace wof
