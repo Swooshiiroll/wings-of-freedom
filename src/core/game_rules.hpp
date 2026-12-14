@@ -166,8 +166,13 @@ inline constexpr int kRuleLineH = kRuleRowGap + 8;
 inline constexpr int kRuleSubLineH = kRuleSubGap + 8;
 [[nodiscard]] int line_height(const RuleLine& l) noexcept;
 [[nodiscard]] int line_text_y(const RuleLine& l) noexcept;
-// The list's height, the same on the lobby's page and the slot's.
+// The list's height, the same on the lobby's page and the slot's; with Navigation Tips off it
+// takes the key line's room too (owner, 2026-12-14).
 inline constexpr int kRulesArea = 180;
+inline constexpr int kRulesAreaNoTips = kRulesArea + 14;
+[[nodiscard]] constexpr int rules_area(bool tips) noexcept {
+    return tips ? kRulesArea : kRulesAreaNoTips;
+}
 // How many lines from `top` fit in `area` pixels.
 [[nodiscard]] int rules_shown(const std::vector<RuleLine>& lines, int top, int area) noexcept;
 // Keeps the lit line among those shown from `top`, as the slot list does, never scrolling past

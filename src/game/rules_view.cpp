@@ -20,10 +20,9 @@ constexpr SDL_Color kRowLit{70, 82, 104, 255};
 // The list, made large (owner, 2026-12-14): most of the screen's width, and down to the hint.
 constexpr float kListW = 400.0f;
 constexpr float kListY = 44.0f;
-constexpr float kArea = static_cast<float>(kRulesArea); // the list's height (core/game_rules)
-constexpr float kSubIndent = 2.0f * kGlyph;             // a sub-row's label, two characters in
-constexpr float kPanelMargin = 28.0f;                   // the slot's panel, each side of the list
-constexpr std::size_t kHintLines = 2;                   // the longest hint takes two
+constexpr float kSubIndent = 2.0f * kGlyph; // a sub-row's label, two characters in
+constexpr float kPanelMargin = 28.0f;       // the slot's panel, each side of the list
+constexpr std::size_t kHintLines = 2;       // the longest hint takes two
 
 float fw(int v) {
     return static_cast<float>(v);
@@ -52,6 +51,8 @@ void draw_rules_page(SDL_Renderer* r, const RulesContext& ctx, const GameRules& 
     const float w = fw(view_w);
     const float h = fw(view_h);
     const float x = std::floor((w - kListW) * 0.5f);
+    // The list's height: with Navigation Tips off, the key line's room too (owner, 2026-12-14).
+    const float area = fw(rules_area(tips()));
     SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
     if (ctx.multiplayer) { // the lobby's: a full screen, as the other multiplayer screens
         colour(r, kBackground);
@@ -73,12 +74,12 @@ void draw_rules_page(SDL_Renderer* r, const RulesContext& ctx, const GameRules& 
         centred(r, 0.0f, w, 33.0f, under, kDim);
     }
     if (ctx.multiplayer) { // the list's panel, clear of the line under the title
-        fill(r, {x - 4.0f, kListY - 2.0f, kListW + 8.0f, kArea + 4.0f}, kPanel);
+        fill(r, {x - 4.0f, kListY - 2.0f, kListW + 8.0f, area + 4.0f}, kPanel);
     }
 
     const std::vector<RuleLine> lines = rules_lines(ctx, rules);
     const auto count = static_cast<int>(lines.size());
-    const int shown = rules_shown(lines, page.top, kRulesArea);
+    const int shown = rules_shown(lines, page.top, rules_area(tips()));
     const RuleLine* lit_line = nullptr;
     float first_text = kListY; // where the first line shown has its text
     float row_y = kListY;
@@ -140,12 +141,12 @@ void draw_rules_page(SDL_Renderer* r, const RulesContext& ctx, const GameRules& 
         text(r, x + kListW + 4.0f, first_text, "^", kDim);
     }
     if (page.top + shown < count) { // at the list's foot, under whatever the last line is
-        text(r, x + kListW + 4.0f, kListY + kArea - 8.0f, "v", kDim);
+        text(r, x + kListW + 4.0f, kListY + area - 8.0f, "v", kDim);
     }
 
     // What the lit rule's choice does.
     if (lit_line != nullptr) {
-        float y = kListY + kArea + 8.0f;
+        float y = kListY + area + 8.0f;
         // Across the screen in the lobby's; within the panel in the slot's.
         const std::size_t chars =
             ctx.multiplayer
@@ -171,7 +172,7 @@ void draw_rules_sample(SDL_Renderer* r, bool allied_pilot, int view_w, int view_
     const std::vector<RuleLine> lines = rules_lines(ctx, rules);
     RulesPage page;
     page.lit = std::max(0, line_of(lines, RuleId::Collisions));
-    rules_keep_visible(page, lines, kRulesArea);
+    rules_keep_visible(page, lines, rules_area(tips()));
     draw_rules_page(r, ctx, rules, page, "", view_w, view_h);
 }
 

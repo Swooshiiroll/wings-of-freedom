@@ -241,6 +241,7 @@ struct Options {
     std::string password;              // --password P
     float runway_s = 0.0f;             // --runway S: start with it closed
     bool runway_once = false;          // --runway once: shut until the wave's clear (#361 mock-up)
+    bool tips_off = false;             // --tips off: Navigation Tips off, for a shot (#358)
     float intro_s = -1.0f;             // --intro S: a shot S seconds into the mission intro
     bool sos = false;                  // --sos: call it at the start
     bool hold_fire = false;            // --shot: hold the guns
@@ -506,6 +507,13 @@ int parse_options(int argc, char** argv, Options& out) {
             out.runway_once = std::strcmp(argv[i], "once") == 0;
             // Once has no clock: shut past any shot's end.
             out.runway_s = out.runway_once ? 3600.0f : std::strtof(argv[i], nullptr);
+        } else if (std::strcmp(argv[i], "--tips") == 0 && has_value) {
+            ++i;
+            if (std::strcmp(argv[i], "off") != 0 && std::strcmp(argv[i], "on") != 0) {
+                std::fprintf(stderr, "--tips takes on or off\n");
+                return 2;
+            }
+            out.tips_off = std::strcmp(argv[i], "off") == 0;
         } else if (std::strcmp(argv[i], "--sos") == 0) {
             out.sos = true;
         } else if (std::strcmp(argv[i], "--range") == 0 && has_value) {
@@ -2455,6 +2463,9 @@ int main(int argc, char** argv) {
         }
         if (opts.has_height_rule) {
             settings.your_aim = opts.height_rule;
+        }
+        if (opts.tips_off) {
+            settings.nav_tips = false;
         }
         Menu menu;
         menu.home = nation;

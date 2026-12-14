@@ -451,6 +451,10 @@ TEST_CASE("A sub-row sits closer to its row, and the page keeps the lit line in 
     }
     CHECK(used <= kRulesArea);
     CHECK(used + line_height(lines[static_cast<std::size_t>(first)]) > kRulesArea);
+    // With Navigation Tips off the list takes the key line's room: at least as many lines.
+    CHECK(rules_area(true) == kRulesArea);
+    CHECK(rules_area(false) > rules_area(true));
+    CHECK(rules_shown(lines, 0, rules_area(false)) >= first);
 
     // Every line lit stays in view, and it never scrolls past the end.
     RulesPage p;
