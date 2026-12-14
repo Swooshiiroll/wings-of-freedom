@@ -11,6 +11,7 @@ add_executable(wof_tests
   test_menu_nav.cpp
   test_needle_wag.cpp
   test_ai.cpp
+  test_armour.cpp
   test_base.cpp
   test_seats.cpp
   test_ip_list.cpp

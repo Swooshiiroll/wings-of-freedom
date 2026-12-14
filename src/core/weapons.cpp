@@ -155,9 +155,10 @@ void burst(World& w, const Rules& rules, float gx, float gy, int owner, const Bl
             if (owner == static_cast<int>(j)) {
                 apply_own_hit(b, part, damage, dp);
             } else {
-                apply_hit(b, part, damage, dp);
+                apply_hit(b, part, damage, dp, true); // a burst: armour takes its share (#315)
             }
-            Event e{EventKind::BlastHitPlane, static_cast<int>(j), owner, b.x, b.y, b.z, damage};
+            Event e{EventKind::BlastHitPlane,       static_cast<int>(j), owner, b.x, b.y, b.z,
+                    damage * armour_share(part, dp)};
             e.part = static_cast<std::int8_t>(part);
             w.events.push_back(e);
         }
@@ -469,8 +470,9 @@ void move_projectiles(World& w, const Rules& rules) {
             const DamageParams& dp = plane_of(rules, target).damage;
             const Part part =
                 strike_part(target, struck, hit_from(target, -r.vx, -r.vy), dp, w.rng);
-            apply_hit(target, part, damage, dp);
-            Event e{EventKind::RoundHitPlane, hit_body, r.owner, hx, hy, hz, damage};
+            apply_hit(target, part, damage, dp, true); // a round: armour takes its share (#315)
+            Event e{EventKind::RoundHitPlane,       hit_body, r.owner, hx, hy, hz,
+                    damage * armour_share(part, dp)};
             e.part = static_cast<std::int8_t>(part);
             w.events.push_back(e);
             continue;

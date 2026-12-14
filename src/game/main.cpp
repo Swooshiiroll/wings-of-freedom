@@ -267,11 +267,14 @@ struct Options {
     bool show_training_hangar = false; // --menu training-hangar (or training, upgrades)
     bool show_fitting = false; // --menu fitting, upgrades or shop: the fitting screen open (#262)
     bool fitting_fits = false; // --menu fits: and the cursor on the engine's next fit
-    bool has_fits = false;     // --fits LIST
-    bool raptor = false;       // --raptor: the secret plane already unlocked
-    std::string fits;          // --fits LIST, read once the plane is known
-    int points = -1;           // --points N: the hangar's points
-    bool unlock_all = false;   // --unlock-all
+    // --menu armour: ARMOUR's zones open (#315); armour-fits: PILOT's fits, on the next one.
+    bool fitting_armour = false;
+    bool fitting_armour_fits = false;
+    bool has_fits = false;   // --fits LIST
+    bool raptor = false;     // --raptor: the secret plane already unlocked
+    std::string fits;        // --fits LIST, read once the plane is known
+    int points = -1;         // --points N: the hangar's points
+    bool unlock_all = false; // --unlock-all
     PlaneId plane = PlaneId::P12E;
     Look look = Look::Plain; // --look plain|ace|tour: your plane's paint (#290)
     Nation nation = Nation::US;
@@ -506,11 +509,13 @@ int parse_options(int argc, char** argv, Options& out) {
             // The Hangar on a multiplayer save (#338); -base: opened at base, its clock showing.
             out.mp_hangar_base = page == "mp-hangar-base";
             out.mp_hangar = page == "mp-hangar" || out.mp_hangar_base;
+            out.fitting_armour_fits = page == "armour-fits";
+            out.fitting_armour = page == "armour" || out.fitting_armour_fits;
             out.show_hangar = page == "hangar" || page == "fitting" || out.fitting_fits ||
-                              out.show_training_hangar || out.mp_hangar;
+                              out.fitting_armour || out.show_training_hangar || out.mp_hangar;
             // The fitting screen: over the hangar, Training Options or the base (#262).
-            out.show_fitting =
-                page == "fitting" || out.fitting_fits || page == "upgrades" || page == "shop";
+            out.show_fitting = page == "fitting" || out.fitting_fits || out.fitting_armour ||
+                               page == "upgrades" || page == "shop";
             // The save slots, with a sample list (design/saves.md); slots-<dialog> opens one.
             const bool slots = page == "slots" || page.starts_with("slots-");
             out.show_showcase = page == "showcase" || page == "showcase-looks";
@@ -1128,15 +1133,20 @@ void load_settings(Settings& s, const std::string& path) {
     SDL_free(data);
 }
 
-// --fits on a plane: `all` puts every part on its last step.
+// --fits on a plane: `all` puts every part on its last step (armour zone by zone, a later kit
+// taking the place of an earlier one, #315).
 [[nodiscard]] Outfit cli_outfit(const std::string& text, PlaneId plane) {
     Outfit out;
     if (text == "all") {
         for (int p = 0; p < kFitParts; ++p) {
             const auto part = static_cast<FitPart>(p);
-            out.set(part, ladder_steps(plane, part) - 1);
+            if (is_zone(part)) {
+                fit_armour(plane, out, part, ladder_steps(plane, part) - 1);
+            } else {
+                out.set(part, ladder_steps(plane, part) - 1);
+            }
         }
-        return out;
+        return clamp_outfit(plane, out);
     }
     (void)parse_outfit(text, plane, out); // checked as the command line was read
     return out;
@@ -2631,10 +2641,12 @@ int main(int argc, char** argv) {
                         n.planes[static_cast<std::size_t>(line_step(player_type))];
                     for (int part = 0; part < kFitParts; ++part) {
                         const auto pt = static_cast<FitPart>(part);
-                        if (!owns_fit(mine, pt, player_fits.at(pt))) {
+                        if (!owns_fit(mine, pt, player_fits.at(pt)) &&
+                            !free_fit(player_type, pt, player_fits.at(pt))) {
                             player_fits.set(pt, 0);
                         }
                     }
+                    player_fits = clamp_outfit(player_type, player_fits); // whole kits only
                 }
             }
             if (plane_type(player_type).secret) {
@@ -4349,9 +4361,21 @@ int main(int argc, char** argv) {
                 if (!click && fitting->in_fits && !fits) {
                     return;
                 }
+                // On ARMOUR the right side is its zones (#315): a click goes in on that zone.
+                if (fits && !fitting->in_zones && !fitting->in_fits &&
+                    fitting_part(*fitting) == FitPart::Armour) {
+                    if (click) {
+                        fitting_side(*fitting, 1, fit_fitted());
+                        fitting_point(*fitting, false, index, fit_fitted());
+                    }
+                    return;
+                }
                 fitting_point(*fitting, fits, index, fit_fitted());
                 if (click && (fits || fitting_on_back(*fitting))) {
                     fit_press(); // a fit is bought or fitted; BACK closes
+                } else if (click && !fitting->in_zones &&
+                           fitting_part(*fitting) == FitPart::Armour) {
+                    fitting_side(*fitting, 1, fit_fitted()); // ARMOUR opens its zones (#315)
                 }
             } else if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) {
                 const SDL_Scancode key = e.key.scancode;
@@ -4362,9 +4386,9 @@ int main(int argc, char** argv) {
                 } else if (key == SDL_SCANCODE_DOWN || key == SDL_SCANCODE_S) {
                     fitting_move(*fitting, 1, fit_fitted());
                 } else if (key == SDL_SCANCODE_RIGHT || key == SDL_SCANCODE_D) {
-                    fitting_side(*fitting, 1);
+                    fitting_side(*fitting, 1, fit_fitted()); // on ARMOUR: its zones (#315)
                 } else if (key == SDL_SCANCODE_LEFT || key == SDL_SCANCODE_A) {
-                    if (fitting_side(*fitting, -1) == FitAction::Back) {
+                    if (fitting_side(*fitting, -1, fit_fitted()) == FitAction::Back) {
                         close_fit(true); // from a hangar's parts: back onto the plane (#298)
                     }
                 } else if (key == SDL_SCANCODE_RETURN || key == SDL_SCANCODE_KP_ENTER ||
@@ -4372,7 +4396,10 @@ int main(int argc, char** argv) {
                     closed_by = static_cast<int>(key); // not a flight key until let go
                     fit_press();
                 } else if (key == SDL_SCANCODE_ESCAPE) {
-                    close_fit();
+                    // Up one level from ARMOUR's zones or a zone's fits (owner, 2026-12-10).
+                    if (!fitting_back(*fitting, fit_fitted())) {
+                        close_fit();
+                    }
                 }
             }
         };
@@ -4793,6 +4820,15 @@ int main(int argc, char** argv) {
             if (fitting && opts.fitting_fits) {
                 fitting_side(*fitting, 1);
                 fitting_move(*fitting, 1, fit_fitted());
+            }
+            if (fitting && opts.fitting_armour) {
+                // ARMOUR's zones (#315), and with armour-fits PILOT's fits, on the next one.
+                fitting_point(*fitting, false, part_index(FitPart::Armour), fit_fitted());
+                fitting_side(*fitting, 1, fit_fitted());
+                if (opts.fitting_armour_fits) {
+                    fitting_side(*fitting, 1, fit_fitted());
+                    fitting_move(*fitting, 1, fit_fitted());
+                }
             }
         }
         if (opts.menu == MenuPage::Base) {

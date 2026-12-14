@@ -2,8 +2,9 @@
 # Regenerates the researched fits (src/core/fit_data.cpp) from the ladders, design/ladders/<id>.md
 # (each fit's name, year, real or field mod, and note), and design/fit_figures.md (its numbers),
 # #267: the text between the "BEGIN GENERATED" and "END GENERATED" lines is replaced. A ladder step
-# the game can't fit yet is listed in the figures' LEFT OUT section and skipped. Run from the
-# repo root, then clang-format the file:
+# the game can't fit yet is listed in the figures' LEFT OUT section and skipped. Each ladder's
+# "Armour by zone" section (#315, design/armour.md) gives the armour fits by zone, with their
+# weights, and the plane's normal gross weight. Run from the repo root, then clang-format the file:
 #   perl tools/fit-data/gen.pl && clang-format -i src/core/fit_data.cpp
 use strict;
 use warnings;
@@ -26,6 +27,10 @@ my @planes = (
 my %enum = map { $_->[0] => $_->[1] } @planes;
 # The researched parts, as the fitting screen numbers them (core/fit_data.hpp).
 my %part = ('ENGINE' => 0, 'GUNS' => 1, 'FUEL' => 2, 'BOMBS' => 4, 'WING FLAPS' => 5);
+# The armour zones (#315), in their order: each its own part after the rear gunner (FitPart).
+my @zones = qw(PILOT ENGINE WINGS TAIL FUSELAGE TANKS);
+my %zone = map { $zones[$_] => $_ } 0 .. $#zones;
+my $first_zone_part = 10;
 my %calibre = map { $_ => 1 } qw(Rifle Heavy Cannon20 Cannon40 Cannon23 Cannon30 Cannon30L Cannon37 Cannon57);
 
 sub cq {
@@ -72,16 +77,98 @@ while (my $l = <$fh>) {
 }
 close $fh;
 
-my (@fits, @guns);
+# A ladder's "Armour by zone" section: its table rows and the plane's normal gross weight, read up
+# to the next heading after the table. Dies on anything the game can't take.
+sub armour_section {
+    my ($in, $md, $en, $armour, $gross) = @_;
+    my ($lb, $in_table, @rows);
+    while (my $l = <$in>) {
+        chomp $l;
+        last if $in_table && $l =~ /^#/;
+        if ($l =~ /^\*\*Normal gross weight: ([\d,]+) lb\*\*/) {
+            die "$md: two gross weights\n" if defined $lb;
+            ($lb = $1) =~ s/,//g;
+            next;
+        }
+        next unless $l =~ /^\| /;
+        $in_table = 1;
+        next if $l =~ /^\| (Zone|---)/;
+        my @c = map { s/^\s+|\s+$//gr } split /\|/, $l;
+        shift @c;
+        die "$md: an armour row without 9 columns: $l\n" unless @c == 9;
+        push @rows, [@c];
+    }
+    die "$md: no normal gross weight in the armour section\n" unless defined $lb;
+    die "$md: no armour table\n" unless @rows;
+    push @$gross, "    {PlaneId::$en, " . fl($lb) . "},";
+
+    my (%steps, %none, %kit);
+    for my $r (@rows) {
+        my ($zname, $step, $name, $year, $rf, $covers, $weight, $note) = @$r;
+        die "$md: unknown zone $zname\n" unless exists $zone{$zname};
+        my $z = $zone{$zname};
+        die "$md: $zname $step twice\n" if $steps{$z}{$step}++;
+        my $factory = ($name =~ s/ \(FACTORY\)$//) ? 'true' : 'false';
+        die "$md: name over 21 characters: $name\n" if length($name) > 21;
+        $year = 0 if $year eq '' || $year eq "\x{2014}";
+        die "$md: year $year\n" unless $year =~ /^\d+$/;
+        my $real = ($rf eq 'F') ? 'false' : 'true';
+        my $bits = 0;
+        if ($covers ne "\x{2014}") {
+            (my $list = $covers) =~ s/\s*\(.*$//;
+            for my $c (split /,\s*/, $list) {
+                die "$md: $zname $step covers $c\n" unless exists $zone{$c};
+                $bits |= 1 << $zone{$c};
+            }
+        }
+        die "$md: $zname $step: weight $weight\n" unless $weight =~ /^(-?\d+)/;
+        my $charged = $1;
+        if ($name eq 'NONE') {
+            die "$md: $zname NONE twice\n" if $none{$z}++;
+            die "$md: $zname NONE covers zones\n" if $bits;
+        } else {
+            die "$md: $zname $step doesn't cover its own zone\n" unless $bits & (1 << $z);
+            my $k = $kit{$name} //= { covers => $bits, weight => $charged, year => $year,
+                note => $note, real => $real, factory => $factory, in => 0 };
+            die "$md: $name differs between its zones\n"
+                if $k->{covers} != $bits || $k->{weight} != $charged || $k->{year} != $year
+                || $k->{note} ne $note || $k->{real} ne $real || $k->{factory} ne $factory;
+            die "$md: $name twice in $zname\n" if $k->{in} & (1 << $z);
+            $k->{in} |= 1 << $z;
+        }
+        die "$md: a backslash or quote in a note\n" if $note =~ /["\\]/;
+        die "$md: a non-ASCII character in $zname $step\n" if "$name$note" =~ /[^\x20-\x7e]/;
+        push @$armour, "    {PlaneId::$en, " . ($first_zone_part + $z) . ", $step, " . cq($name)
+            . ", $year, $real, $factory, $bits, " . fl($charged) . ",\n     " . cq($note) . "},";
+    }
+    for my $z (0 .. $#zones) {
+        die "$md: $zones[$z] has no NONE\n" unless $none{$z};
+        my $n = scalar keys %{ $steps{$z} };
+        for my $s (0 .. $n - 1) {
+            die "$md: $zones[$z] skips step $s\n" unless $steps{$z}{$s};
+        }
+    }
+    for my $name (sort keys %kit) {
+        die "$md: $name isn't listed in every zone it covers\n" if $kit{$name}{in} != $kit{$name}{covers};
+    }
+}
+
+my (@fits, @guns, @armour, @gross);
 for my $p (@planes) {
     my ($id, $en) = @$p;
     my $md = "design/ladders/$id.md";
     open my $in, '<:encoding(UTF-8)', $md or die "$md: $!\n";
     my (%seen, %skipped);
+    my $had_armour = 0;
     while (my $l = <$in>) {
         chomp $l;
-        # Armour has its own table by zone (#315, design/armour.md), whose ENGINE rows aren't the engine's.
-        last if $l =~ /^## Armour by zone/;
+        # Armour has its own table by zone (#315, design/armour.md), whose ENGINE rows aren't the
+        # engine's: read it on its own. The other parts' ladder table comes before it.
+        if ($l =~ /^## Armour by zone/) {
+            armour_section($in, $md, $en, \@armour, \@gross);
+            $had_armour = 1;
+            last;
+        }
         next unless $l =~ /^\| ([A-Z ]+?) \| (\d+) \|/;
         my $pname = $1;
         next unless exists $part{$pname};
@@ -149,13 +236,16 @@ for my $p (@planes) {
             fl($speed), fl($climb)) . ", $bombs, " . fl($lb) . ", $first, $count},";
     }
     close $in;
+    die "$md: no Armour by zone section\n" unless $had_armour;
 }
 die "figures without a ladder row: " . join(', ', sort keys %fig) . "\n" if %fig;
 die "left out without a ladder row: " . join(', ', sort keys %left) . "\n" if %left;
 
 my $table = "// BEGIN GENERATED by tools/fit-data/gen.pl from design/ladders and design/fit_figures.md.\n"
     . "constexpr std::array<FitGun, " . scalar(@guns) . "> kGuns{{\n" . join("\n", @guns) . "\n}};\n\n"
-    . "constexpr std::array<LadderStep, " . scalar(@fits) . "> kFits{{\n" . join("\n", @fits) . "\n}};\n"
+    . "constexpr std::array<LadderStep, " . scalar(@fits) . "> kFits{{\n" . join("\n", @fits) . "\n}};\n\n"
+    . "constexpr std::array<ArmourStep, " . scalar(@armour) . "> kArmour{{\n" . join("\n", @armour) . "\n}};\n\n"
+    . "constexpr std::array<PlaneGross, " . scalar(@gross) . "> kGross{{\n" . join("\n", @gross) . "\n}};\n"
     . "// END GENERATED\n";
 
 open my $src, '<:encoding(UTF-8)', $cpp or die "$cpp: $!\n";
@@ -166,4 +256,5 @@ $text =~ s{// BEGIN GENERATED.*?// END GENERATED\n}{$table}s or die "no generate
 open my $out, '>:encoding(UTF-8)', $cpp or die "$cpp: $!\n";
 print $out $text;
 close $out;
-print scalar(@fits), " fits, ", scalar(@guns), " gun entries\n";
+print scalar(@fits), " fits, ", scalar(@guns), " gun entries, ", scalar(@armour), " armour rows, ",
+    scalar(@gross), " gross weights\n";

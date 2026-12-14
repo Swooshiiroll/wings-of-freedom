@@ -90,7 +90,7 @@ TEST_CASE("An old tuning file's stand-in keys are reported, and the rest still l
 
 TEST_CASE("The file says its format; files from before real planes are format 1") {
     const std::string text = to_tuning(Tuning{});
-    CHECK(text.find("format = 46\n") != std::string::npos);
+    CHECK(text.find("format = 47\n") != std::string::npos);
     // Multiplayer (#338): its numbers.
     CHECK(text.find("mp.base_s = 30\n") != std::string::npos);
     CHECK(text.find("mp.respawn_s = 10\n") != std::string::npos);
@@ -98,6 +98,15 @@ TEST_CASE("The file says its format; files from before real planes are format 1"
     CHECK(text.find("mp.sos_confirm_s = 15\n") != std::string::npos);
     CHECK(text.find("net.snapshot_hz = 30\n") != std::string::npos);
     CHECK(text.find("net.timeout_s = 20\n") != std::string::npos);
+    // Armour by zone (#315): an armoured zone's share, the weight's costs, the zone's price.
+    CHECK(text.find("upgrade.armour_share = 0.5\n") != std::string::npos);
+    CHECK(text.find("upgrade.armour_pilot") == std::string::npos);
+    CHECK(text.find("upgrade.weight_climb = 1\n") != std::string::npos);
+    CHECK(text.find("upgrade.weight_speed = 0.3\n") != std::string::npos);
+    CHECK(text.find("upgrade.weight_stall = 0.5\n") != std::string::npos);
+    CHECK(text.find("price.armour_zone = 500\n") != std::string::npos);
+    CHECK(text.find("price.sealed_tanks = 700\n") != std::string::npos);
+    CHECK(text.find("price.armour =") == std::string::npos);
     // Crash sites C (#239): the death screen's wait.
     CHECK(text.find("look.death_wait_s = 1.5\n") != std::string::npos);
     // Crash sites B (#238): the wreck's fire, charring and smoke.
@@ -177,6 +186,7 @@ TEST_CASE("The file says its format; files from before real planes are format 1"
     CHECK(36 < kTuningFormat); // and the 65,000 ft ceiling's (format 36, with the flat engine step)
     CHECK(38 < kTuningFormat); // and the scorch-disc crashes' (look.scorch_fade_s, until format 39)
     CHECK(39 < kTuningFormat); // and crash sites A's, before the wrecks burned (look.wreck_fire_s)
+    CHECK(42 < kTuningFormat); // and the one-step armour's (upgrade.armour_pilot, price.armour)
     CHECK(text.find("flight.level_power = ") != std::string::npos);
     CHECK(text.find("damage.enemy_engine_share = 0.625\n") != std::string::npos);
     CHECK(text.find("hit.behind.tail = 25\n") != std::string::npos);

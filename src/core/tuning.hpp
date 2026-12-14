@@ -117,8 +117,11 @@ struct Tuning {
 // formation_right_u, formation_back_u, countdown_s; net.snapshot_hz, net.timeout_s).
 // 46 (#342): the land at about real size (ground.field_min_u 144, field_max_u 576, block_u 2048,
 // road_u 8, river_u 96, river_bank_u 6, river_step_u 1024, river_swing_u 512, front_depth_u 800).
-// (45 belongs to open pull request #335; 44 and 47 to others still open.)
-inline constexpr int kTuningFormat = 46;
+// 47 (#315): armour by zone: upgrade.armour_share (an armoured zone's share of a round or
+// burst) replaces upgrade.armour_pilot; armour's weight costs climb, speed and stall
+// (upgrade.weight_*); price.armour_zone (each zone a fit covers) and price.sealed_tanks replace
+// price.armour.
+inline constexpr int kTuningFormat = 47;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.

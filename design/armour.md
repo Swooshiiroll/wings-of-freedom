@@ -18,7 +18,7 @@ The zones are the parts of the damage model (`damage.md`):
 
 | Zone | Covers |
 |---|---|
-| PILOT | the pilot (a two-seater's crew armour counts here; there is no gunner zone) |
+| PILOT | the pilot, and the plane's gunners (crew armour: a two-seater's counts here; there is no gunner zone of its own; owner, PQ3) |
 | ENGINE | the engine, or both of a twin's: one fit covers both |
 | WINGS | both wings |
 | TAIL | the tail |
@@ -40,7 +40,8 @@ The zones are the parts of the damage model (`damage.md`):
 - **A zone holds one fit** (owner: no doubling up). A kit that covers two or three zones (the
   Typhoon's 780 LB EXTRA ARMOUR: ENGINE and PILOT; the Fw 190A-3's GROUND-ATTACK ARMOUR: PILOT,
   ENGINE and FUSELAGE) fills every zone it covers, and fitting it takes off what each of them held.
-  It shows in each zone it covers.
+  It shows in each zone it covers. **A kit comes off whole** (owner, PQ1): fitting anything into
+  one of its zones takes it off all of them, and its other zones go back to NONE.
 - **TANKS** is a row of its own inside ARMOUR (owner): **NONE** or **SEALED TANKS**, on **every plane**,
   as a field mod where the plane never had them. Sealed tanks halve leaks (`upgrade.sealed_leak`,
   0.5, as today). Kits no longer bring sealing with them: a kit that sealed the tanks is split into
@@ -90,10 +91,18 @@ These replace the gain rule's armour price (`hangar_parts.md`, prices by gain) a
   ZONES`, plus `SEALED` when the tanks are).
 - **Choosing it opens the zones:** PILOT, ENGINE, WINGS, TAIL, FUSELAGE, TANKS and BACK, each with
   what's fitted. Choosing a zone shows its fits as any part's ladder: **NONE on the top line,
-  then the rest lightest first** (owner, Q1). A factory kit is marked FACTORY. Step numbers keep
-  the research's order.
-- **The stats line** shows the changes in speed, climb and stall as for any fit, and ARMOUR lists
-  the zones covered.
+  then the rest lightest first** (owner, Q1). A factory kit is marked FACTORY, even while it's
+  taken off (owner, R2); NONE reads FREE while it isn't fitted. Step numbers keep the research's
+  order.
+- **Going back** (owner, PQ2): Left, BACK and Esc on the zones go up one level, to the parts list
+  on ARMOUR; Esc (or Left) from a zone's fits goes back to the zones. Left from a hangar's parts
+  still closes the screen (#298), never from the zones. With the mouse, a click on ARMOUR, or on a
+  zone in its list on the right, opens the zones.
+- **The stats line** shows the changes in speed, climb and stall as for any fit, and ARMOUR the
+  number of zones armoured (`2 ZONES, SEALED`; owner, R1: the zone list and a kit's `COVERS ...`
+  line in its details say which).
+- **Training Options' "Upgrades... N of M"** counts ARMOUR once, off the factory's if any zone or
+  TANKS is (owner, R3).
 - The same screen in the hangar, the base shop and training.
 - **Nothing new shows in flight** (owner): no wireframe marks.
 
@@ -120,12 +129,13 @@ code (owner):
 - **Notes** keep their history. Those that said a plate was "added to the factory armour" are
   reworded, as each fit now stands alone.
 - **The plane's gross weight** heads the table.
-- **Old saves:** each plane gets the nearest-kit mapping from today's armour step (`kArmour` in
-  `core/upgrades.cpp`) to its new fits.
+- **Old saves:** each plane gets the nearest-kit mapping from its armour step before #315 (the old
+  `kArmour` table; `kOldArmour` in `core/upgrades.cpp` since) to its new fits.
 
 ## Old saves
 
-- The progress format moves on (format 3).
+- The progress format moves on (format 4; the paint looks took 3). An old file is known by its
+  `<id>.armour` line.
 - **The mapping, plane by plane,** is in `armour_old_saves.md`.
 - **Each owned armour step converts** (owner): it becomes the nearest researched kit of the same
   name, or the closest one, in all the zones that kit covers, **owned and fitted**. A step that
@@ -151,13 +161,13 @@ own issue and design rounds after this one (owner, 2026-12-10), using these zone
    2026-12-10** (version 3): each ladder's "Armour by zone" section, 200 armour fits and SEALED
    TANKS on all 36 fighters. `tools/fit-data/gen.pl` stops at that section, as its ENGINE rows
    aren't the engine's.
-3. **The code,** one pull request: the zones in the damage model, the fitting screen's zone list,
-   TANKS, weight costs, prices, progress format 3 and the conversion, tuning keys
-   (`kTuningFormat` bumped: `upgrade.armour_pilot` becomes `upgrade.armour_share`, `price.armour`
-   becomes `price.armour_zone`, and `price.sealed_tanks` and `upgrade.weight_*` are new).
-   The armour fits' names, notes and weights are generated from the ladders' Armour-by-zone
-   tables, as `tools/fit-data/gen.pl` does for the other researched parts; `factory_fits.md`
-   section 3's armour rows are then retired.
+3. **The code** (built 2026-12-12, closing #315), one pull request: the zones in the damage
+   model, the fitting screen's zone list, TANKS, weight costs, prices, progress format 4 (the paint
+   looks took 3) and the conversion, tuning keys (`kTuningFormat` 47: `upgrade.armour_pilot`
+   becomes `upgrade.armour_share`, `price.armour` becomes `price.armour_zone`, and
+   `price.sealed_tanks` and `upgrade.weight_*` are new). The armour fits' names, notes and weights
+   are generated from the ladders' Armour-by-zone tables, as `tools/fit-data/gen.pl` does for the
+   other researched parts; `factory_fits.md` section 3's armour rows are retired.
 
 ## Acceptance
 
@@ -196,6 +206,17 @@ version 1, NQ1-NQ4 (raised by applying them) on version 2. All are answered.
 | NQ2 | Q6's borderline cases | The Bf 110C (only its sealing weightless), Spitfire Vb and P-40B stay as regrouped. The **Beaufighter is charged in full** (303 and 470 lb), as the evidence that its figures include the armour is weak. |
 | NQ3 | Q9 plates heavier than a weightless kit covering more | Keep them all: cheaper to buy, heavier to carry |
 | NQ4 | The Spitfire I's sealed tanks | A real 1940 fit like the Vb's and IX's: the lower tank's Linatex cover, 40 lb |
+
+Asked while the code was planned (PQ, 2026-12-10) and reviewed (R, 2026-12-12):
+
+| | Question | Decision |
+|---|---|---|
+| PQ1 | A fit into one zone of a multi-zone kit | The **whole kit comes off**; its other zones go to NONE |
+| PQ2 | Esc and Left in the zone list | **Up one level**: from a zone's fits to the zones, from the zones to the parts on ARMOUR |
+| PQ3 | Two-seaters' gunners | PILOT armour **covers the gunners** too (crew armour) |
+| R1 | The stats line's ARMOUR | The **count** (`2 ZONES, SEALED`); the zone list and the COVERS line give which |
+| R2 | A factory kit's row while it's taken off | Still **FACTORY** |
+| R3 | Training Options' "N of M" | ARMOUR **counts once** |
 
 ## Open questions
 

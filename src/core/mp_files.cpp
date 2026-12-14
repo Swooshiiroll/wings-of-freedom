@@ -367,7 +367,9 @@ bool hangar_change(Progress& save, const Progress& wanted, const Prices& prices,
             }
             for (int part = 0; part < kFitParts; ++part) {
                 const auto fp = static_cast<FitPart>(part);
-                if (!owns_fit(p, fp, want.fitted.at(fp))) {
+                // An armour zone's NONE and the factory's armour are free, never bought (#315).
+                const int fit = want.fitted.at(fp);
+                if (!owns_fit(p, fp, fit) && !free_fit(line[s], fp, fit)) {
                     return false;
                 }
             }

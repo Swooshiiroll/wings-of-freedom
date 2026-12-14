@@ -14,6 +14,7 @@ changes the game adds a line under Unreleased.
 - Hosts can kick and ban players: light a pilot in the lobby (or use Players on the pause menu in a battle) and press KICK or BAN twice. Host setup's IP list keeps bans or a whitelist of IPs, and its ping limit turns away slow connections as they join. Each name belongs to one pilot's save, and a host can hand a save to a pilot who lost their key with SAVE in the lobby.
 - Host setup shows the < > arrows on every setting you can change, not only the one picked, and the password and port are text boxes you type into.
 - The land is now about real size beside your plane (fields 100 to 400 m across, wider roads and river), and the map is 16 miles square instead of 12.5, with the front line still halfway up, so it is a little further from your base. Diving back below 30,000 ft no longer freezes the game for a moment, and the ground no longer blurs all at once as you pass 30,000 ft: it softens gradually between 24,000 and 36,000 ft.
+- Armour by zone: in the Hangar, ARMOUR now opens five zones (pilot, engine, wings, tail and fuselage), and every one can be armoured at once. An armoured zone takes half the damage of gun rounds, flak and bomb blasts, and pilot armour protects gunners too. A new TANKS row lets you seal any plane's fuel tanks, halving leaks. Armour's weight costs speed and climb and raises the stall speed, and armour your plane came with can be taken off to save it. Armour you'd already bought carries over as its nearest kit, fitted.
 
 ## [0.1.0] - 2026-12-12
 

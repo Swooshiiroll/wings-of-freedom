@@ -116,6 +116,53 @@ TEST_CASE("A save change the Hangar couldn't make is refused whole, the save unt
     }
 }
 
+TEST_CASE("Armour by zone on a multiplayer save: factory armour off for free, a kit bought once") {
+    const FighterLine line = fighter_line(Nation::US);
+    bool took_off = false;
+    bool bought_kit = false;
+    for (std::size_t s = 0; s < line.size(); ++s) {
+        const PlaneId plane = line[s];
+        for (int z = 0; z < kArmourZones; ++z) {
+            const FitPart zone = zone_part(z);
+            // The factory's armour taken off: NONE is free, never bought, so the host takes it.
+            const int none = armour_none_step(plane, zone);
+            if (!took_off && factory_fit(plane, zone, 0) && none > 0) {
+                Progress save;
+                us(save).planes[s].owned = true;
+                Progress wanted = save;
+                fit_armour(plane, us(wanted).planes[s].fitted, zone, none);
+                REQUIRE(hangar_change(save, wanted, kPrices, kWeapons));
+                CHECK(us(save).planes[s].fitted.at(zone) == none);
+                CHECK(us(save).points == us(wanted).points);
+                took_off = true;
+            }
+            // A kit covering more than one zone: bought once, owned and fitted in all of them.
+            for (int step = 1; !bought_kit && step < ladder_steps(plane, zone); ++step) {
+                int covered = 0;
+                for (int o = 0; o < kArmourZones; ++o) {
+                    covered += kit_step_in(plane, zone, step, zone_part(o)) > 0 ? 1 : 0;
+                }
+                if (covered < 2) {
+                    continue;
+                }
+                Progress save;
+                us(save).points = 1'000'000;
+                us(save).planes[s].owned = true;
+                Progress wanted = save;
+                const int price = fit_price(plane, zone, step, kPrices, kWeapons);
+                REQUIRE(buy_fit(us(wanted), static_cast<int>(s), zone, step, price));
+                fit_armour(plane, us(wanted).planes[s].fitted, zone, step);
+                REQUIRE(hangar_change(save, wanted, kPrices, kWeapons));
+                CHECK(us(save).points == 1'000'000 - price);
+                CHECK(save == wanted);
+                bought_kit = true;
+            }
+        }
+    }
+    CHECK(took_off);
+    CHECK(bought_kit);
+}
+
 TEST_CASE("A save's own paint look and bests stay the host's; it flies the look it owns") {
     Progress save;
     us(save).planes[0].looks = static_cast<std::uint8_t>(1u << static_cast<unsigned>(Look::Ace));

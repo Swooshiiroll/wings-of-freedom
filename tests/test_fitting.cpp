@@ -25,8 +25,12 @@ TEST_CASE("The parts come in the mock-up's order, the rear gunner only where it 
     CHECK(std::string(part_name(FitPart::Engine)) == "ENGINE");
     CHECK(std::string(part_name(FitPart::Guns)) == "GUNS");
     CHECK(std::string(part_name(FitPart::Ammo)) == "AMMUNITION");
-    CHECK(fit_parts(PlaneId::P12E) == kFitParts - 1);
-    CHECK(fit_parts(PlaneId::Bf110C) == kFitParts);
+    CHECK(fit_parts(PlaneId::P12E) == kListParts - 1);
+    CHECK(fit_parts(PlaneId::Bf110C) == kListParts);
+    // ARMOUR's zones are parts of their own, shown inside it (#315).
+    CHECK(std::string(part_name(FitPart::ArmourPilot)) == "PILOT");
+    CHECK(std::string(part_name(FitPart::Tanks)) == "TANKS");
+    CHECK(std::string(part_key(FitPart::ArmourFuselage)) == "armour_fuselage");
     CHECK(std::string(part_name(FitPart::Gunner)) == "REAR GUNNER");
     for (int p = 0; p < kFitParts; ++p) {
         FitPart back{};
@@ -44,7 +48,7 @@ TEST_CASE("A part's ladder: the factory part, then each researched fit (#267)") 
     CHECK(ladder_steps(PlaneId::P12E, FitPart::Ammo) == 3);
     CHECK(fit_name(PlaneId::P12E, FitPart::Ammo, 0) == "600 ROUNDS A GUN");
     CHECK(fit_name(PlaneId::P12E, FitPart::Ammo, 2) == "EXTRA AMMO BOXES");
-    CHECK(fit_name(PlaneId::P12E, FitPart::Armour, 0) == "NONE"); // no armour from the factory
+    CHECK(fit_name(PlaneId::P12E, FitPart::ArmourPilot, 0) == "NONE"); // none from the factory
     CHECK(fit_name(PlaneId::P12E, FitPart::Bombs, 0) == "2 x 122 LB BOMBS");
     CHECK(fit_name(PlaneId::He51B, FitPart::Bombs, 0) == "NONE"); // its bombs were the C-1's
     // The P-40E's six .50s came from the factory, and no other fit was found: one step.
@@ -65,31 +69,31 @@ TEST_CASE("The fighters of 1943-45: factory flaps, and their real armour kit to 
         CHECK_FALSE(takes_flaps(plane));
         CHECK(fit_name(plane, FitPart::Flaps, 0) == "WING FLAPS");
         CHECK_FALSE(takes_rear_gunner(plane));
-        // No factory armour (owner, 2026-12-07): NONE, then the real kit as the step to buy.
+        // No factory armour (owner, 2026-12-07): each zone NONE, the real kit a fit to buy, its
+        // weight already in the plane's figures (owner, Q6, #315).
         CHECK_FALSE(factory_armour(plane));
-        CHECK(ladder_steps(plane, FitPart::Armour) == 2);
-        CHECK(fit_name(plane, FitPart::Armour, 0) == "NONE");
-        CHECK(fit_real(plane, FitPart::Armour, 1));
-        CHECK_FALSE(fit_note(plane, FitPart::Armour, 1).empty());
-        CHECK_FALSE(armoured(plane, Outfit{}));
-        CHECK(fit_price(plane, FitPart::Armour, 1, r.price, r.weapon) == r.price.armour);
+        CHECK(armour_zones(plane, Outfit{}) == 0);
+        CHECK(fit_name(plane, FitPart::ArmourPilot, 0) == "NONE");
+        CHECK(fit_real(plane, FitPart::ArmourPilot, 1));
+        CHECK_FALSE(fit_note(plane, FitPart::ArmourPilot, 1).empty());
+        CHECK(armour_step(plane, FitPart::ArmourPilot, 1)->weight_lb == 0.0f);
         // The ammunition's factory boxes are named.
         CHECK(fit_name(plane, FitPart::Ammo, 0) != "NONE");
     }
-    CHECK(fit_name(PlaneId::P47D, FitPart::Armour, 1) == "ARMOUR, SEALED TANKS");
-    CHECK(fit_name(PlaneId::Bf109G6, FitPart::Armour, 1) == "ARMOUR, SEALED TANK");
-    CHECK(fit_name(PlaneId::Fw190A8, FitPart::Armour, 1) == "PILOT AND COWL ARMOUR"); // ARMOUR 1
-    CHECK(fit_name(PlaneId::Spitfire9, FitPart::Armour, 1) == "PILOT ARMOUR PLATES");
+    CHECK(fit_name(PlaneId::P47D, FitPart::ArmourPilot, 1) == "PILOT ARMOUR, GLASS");
+    CHECK(fit_name(PlaneId::Bf109G6, FitPart::ArmourPilot, 1) == "SEAT, RADIATOR ARMOUR");
+    CHECK(fit_name(PlaneId::Fw190A8, FitPart::ArmourPilot, 1) == "PILOT AND COWL ARMOUR");
+    CHECK(fit_name(PlaneId::Spitfire9, FitPart::ArmourPilot, 1) == "PILOT ARMOUR PLATES");
     CHECK(fit_name(PlaneId::P47D, FitPart::Ammo, 0) == "267 ROUNDS A GUN");
     CHECK(fit_name(PlaneId::Fw190A8, FitPart::Ammo, 0) == "475 + 250 + 140 RDS");
-    // A kit that sealed the tanks halves a leak; the Spitfire IX's had no sealing.
-    const auto leak = [&r](PlaneId plane, int armour) {
-        return fit_plane(plane, outfit_with(FitPart::Armour, armour), r.flight, r.damage, r.scale,
+    // Sealed tanks halve a leak (#315: a row of their own, the Spitfire IX's lower tank too).
+    const auto leak = [&r](PlaneId plane, int tanks) {
+        return fit_plane(plane, outfit_with(FitPart::Tanks, tanks), r.flight, r.damage, r.scale,
                          r.upgrade)
             .damage.leak_tank_s;
     };
     CHECK(leak(PlaneId::Tempest5, 1) == doctest::Approx(leak(PlaneId::Tempest5, 0) * 2.0f));
-    CHECK(leak(PlaneId::Spitfire9, 1) == doctest::Approx(leak(PlaneId::Spitfire9, 0)));
+    CHECK(leak(PlaneId::Spitfire9, 1) == doctest::Approx(leak(PlaneId::Spitfire9, 0) * 2.0f));
 }
 
 TEST_CASE("Buying a fit takes two presses and leaves it owned; another press fits it") {
@@ -229,21 +233,27 @@ TEST_CASE("A plane's stats come from its rules as fitted") {
     const PlaneId plane = PlaneId::P26A;
     const PlaneRules stock =
         fit_plane(plane, Outfit{}, rules.flight, rules.damage, rules.scale, rules.upgrade);
-    const PlaneStats s = plane_stats(stock, armoured(plane, Outfit{}), rules.scale, rules.weapon);
+    const PlaneStats s =
+        plane_stats(stock, armour_zones(plane, Outfit{}), rules.scale, rules.weapon);
     const PlaneType& t = plane_type(plane);
     CHECK(s.mph == doctest::Approx(t.top_mph).epsilon(0.01));
     CHECK(s.turn_s == doctest::Approx(t.turn_s).epsilon(0.01));
     CHECK(s.endurance_h == doctest::Approx(t.endurance_h).epsilon(0.01));
     CHECK(s.stall_mph == doctest::Approx(t.stall_mph).epsilon(0.01));
-    CHECK_FALSE(s.armour);
+    CHECK(s.armour == 0);
     CHECK(s.fire == doctest::Approx(pilot_fire(t, rules.weapon)));
     CHECK(s.fire_s > 0.0f);
-    // With the engine fitted it's faster; armour shows; and the factory armour is always there.
+    // With the engine fitted it's faster; armour shows by zone; and the factory armour is always
+    // there (#315).
     const PlaneRules engine = fit_plane(plane, outfit_with(FitPart::Engine, 1), rules.flight,
                                         rules.damage, rules.scale, rules.upgrade);
-    CHECK(plane_stats(engine, false, rules.scale, rules.weapon).mph > s.mph);
-    CHECK(armoured(plane, outfit_with(FitPart::Armour, 1)));
-    CHECK(armoured(PlaneId::P40E, Outfit{}));
+    CHECK(plane_stats(engine, 0, rules.scale, rules.weapon).mph > s.mph);
+    CHECK(armour_zones(plane, outfit_with(FitPart::ArmourPilot, 1)) ==
+          zone_bit(FitPart::ArmourPilot));
+    CHECK(armour_zones(PlaneId::P40E, Outfit{}) ==
+          (zone_bit(FitPart::ArmourPilot) | zone_bit(FitPart::Tanks)));
+    CHECK(armour_summary(armour_zones(PlaneId::P40E, Outfit{})) == "1 ZONE, SEALED");
+    CHECK(armour_summary(0) == "NONE");
 }
 
 TEST_CASE("The parts list ends in BACK: Enter or a click there closes, and it has no fits") {
@@ -294,16 +304,16 @@ TEST_CASE("Left from a hangar's parts or BACK closes the screen; elsewhere it st
 }
 
 TEST_CASE("A factory fit alone is Fitted, and Enter does nothing") {
-    // The P-40E's armour came from the factory: a ladder of one.
+    // The P-40E's six .50s came from the factory: a ladder of one.
     Outfit range;
     Fitting f = open_fitting(PlaneId::P40E, 0, range, true);
-    fitting_point(f, false, part_index(FitPart::Armour), range);
+    fitting_point(f, false, kGuns, range);
     CHECK(fitting_select_training(f, range) == FitAction::None);
     CHECK(f.in_fits);
     CHECK(fitting_select_training(f, range) == FitAction::None);
     CHECK(range == Outfit{});
     NationProgress n{Nation::US};
-    CHECK(fit_state(n, 0, FitPart::Armour, 0, 0) == FitState::Fitted);
+    CHECK(fit_state(n, 0, FitPart::Guns, 0, 0) == FitState::Fitted);
 }
 
 TEST_CASE("The screen opens on the engine at its fitted step") {
@@ -323,9 +333,10 @@ TEST_CASE("Each fit's note: what it bettered on the fit before, and why it came 
           fit_note(PlaneId::Bf109E3, FitPart::Ammo, 2));
     // A factory row: its own note (the P-40E's guns and armour), or the factory flaps' line.
     CHECK(fit_note(PlaneId::P40E, FitPart::Guns, 0).find("BROWNINGS") != std::string::npos);
-    CHECK(fit_note(PlaneId::P40E, FitPart::Armour, 0).find("ARMOUR") != std::string::npos);
+    CHECK(fit_note(PlaneId::P40E, FitPart::ArmourPilot, 0).find("ARMOUR") != std::string::npos);
     CHECK(fit_note(PlaneId::P36A, FitPart::Flaps, 0) == std::string(factory_flaps_note()));
     // A part the factory left empty: NONE, and no note that would claim history.
+    CHECK(fit_note(PlaneId::P12E, FitPart::ArmourPilot, 0).empty());
     CHECK(fit_note(PlaneId::P12E, FitPart::Armour, 0).empty());
 }
 
@@ -333,21 +344,23 @@ TEST_CASE("Every fighter's every fit has a name and a note that fit the screen")
     for (const Nation nation : kRosterNations) {
         for (const PlaneId plane : fighter_line(nation)) {
             CAPTURE(std::string(plane_type(plane).id));
-            for (int part = 0; part < fit_parts(plane); ++part) {
-                CAPTURE(part);
+            for (int part = 0; part < kFitParts; ++part) {
                 const auto pt = static_cast<FitPart>(part);
+                if (part >= fit_parts(plane) && !is_zone(pt)) {
+                    continue; // a rear gunner it never carried
+                }
+                CAPTURE(part);
                 for (int step = 0; step < ladder_steps(plane, pt); ++step) {
                     CAPTURE(step);
                     const std::string name = fit_name(plane, pt, step);
                     const std::string note = fit_note(plane, pt, step);
                     CAPTURE(name);
                     CHECK_FALSE(name.empty());
-                    // Only a part the factory left empty has no note.
-                    CHECK(note.empty() == (step == 0 && name == "NONE"));
+                    // Only a part the factory left empty (an armour zone's NONE) has no note.
+                    CHECK(note.empty() == (name == "NONE" && (step == 0 || is_zone(pt))));
                     CHECK(note.size() <= 140u);
-                    // Its row holds 21 beside FITTED; today's armour names, up to 24, are cut
-                    // until the armour ladders come.
-                    CHECK(name.size() <= (pt == FitPart::Armour ? 24u : 21u));
+                    // Its row holds 21 beside FITTED.
+                    CHECK(name.size() <= 21u);
                 }
             }
         }
@@ -364,7 +377,8 @@ TEST_CASE("Each ladder goes from least to most beneficial, so its prices go up (
                 CAPTURE(p);
                 const LadderOrder o = ladder_order(plane, part);
                 CHECK(o.count == ladder_steps(plane, part));
-                CHECK(o.step[0] == 0); // the factory fit first
+                // The factory fit first; an armour zone's NONE (#315, owner Q1).
+                CHECK(o.step[0] == (is_zone(part) ? armour_none_step(plane, part) : 0));
                 int last_price = 0;
                 float last_gain = -1e9f;
                 for (int row = 0; row < o.count; ++row) {

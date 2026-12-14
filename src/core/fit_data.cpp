@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstddef>
+#include <string_view>
 
 namespace wof {
 namespace {
@@ -1801,6 +1802,913 @@ constexpr std::array<LadderStep, 434> kFits{{
      "DESIGNED FOR IT.",
      0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 2, 1000.0f, 0, 0},
 }};
+
+constexpr std::array<ArmourStep, 477> kArmour{{
+    {PlaneId::P26A, 10, 0, "NONE", 1934, true, false, 0, 0.0f, ""},
+    {PlaneId::P26A, 10, 1, "SEAT ARMOUR PLATE", 1934, false, false, 1, 30.0f,
+     "A FIELD MOD, WITH NO RECORD OF ONE: THE P-26A HAD NO ARMOUR, SO A PLATE BEHIND THE SEAT "
+     "GUARDS THE PILOT."},
+    {PlaneId::P26A, 11, 0, "NONE", 1934, true, false, 0, 0.0f, ""},
+    {PlaneId::P26A, 11, 1, "ENGINE ARMOUR PLATE", 1934, false, false, 2, 60.0f,
+     "A FIELD MOD: STEEL PLATE BEHIND THE WASP AND ROUND ITS OIL TANK, SO HITS DO THE ENGINE LESS "
+     "HARM."},
+    {PlaneId::P26A, 12, 0, "NONE", 1934, true, false, 0, 0.0f, ""},
+    {PlaneId::P26A, 12, 1, "WING ARMOUR PLATE", 1934, false, false, 4, 45.0f,
+     "A FIELD MOD: THIN STEEL OVER THE WING ROOTS AND THE BRACING-WIRE FITTINGS, SO HITS THERE DO "
+     "LESS HARM."},
+    {PlaneId::P26A, 13, 0, "NONE", 1934, true, false, 0, 0.0f, ""},
+    {PlaneId::P26A, 13, 1, "TAIL ARMOUR PLATE", 1934, false, false, 8, 15.0f,
+     "A FIELD MOD: A SMALL PLATE OVER THE TAIL'S CONTROL CABLES AND HINGES, SO HITS THERE DO LESS "
+     "HARM."},
+    {PlaneId::P26A, 14, 0, "NONE", 1934, true, false, 0, 0.0f, ""},
+    {PlaneId::P26A, 14, 1, "FUSELAGE ARMOUR PLATE", 1934, false, false, 16, 45.0f,
+     "A FIELD MOD: A PLATE UNDER THE BELLY TANK, SO HITS FROM BELOW DO THE FUSELAGE LESS HARM."},
+    {PlaneId::P26A, 15, 0, "NONE", 1934, true, false, 0, 0.0f, ""},
+    {PlaneId::P26A, 15, 1, "SEALED TANKS", 1934, false, false, 32, 45.0f,
+     "A FIELD MOD, WITH NO RECORD OF ONE: NO P-26 HAD SELF-SEALING TANKS, SO COVERS ON THE BELLY "
+     "TANK HALVE LEAKS."},
+    {PlaneId::He51B, 10, 0, "NONE", 1935, true, false, 0, 0.0f, ""},
+    {PlaneId::He51B, 10, 1, "SEAT ARMOUR PLATE", 1936, false, false, 1, 40.0f,
+     "A FIELD MOD: NO HE 51 CARRIED ARMOUR, SO A PLATE BEHIND THE SEAT GUARDS THE PILOT."},
+    {PlaneId::He51B, 11, 0, "NONE", 1935, true, false, 0, 0.0f, ""},
+    {PlaneId::He51B, 11, 1, "ENGINE ARMOUR PLATE", 1936, false, false, 2, 85.0f,
+     "A FIELD MOD: STEEL PLATES UNDER THE ENGINE AND RADIATOR, FOR THE LOW ATTACKS OF SPAIN. NO HE "
+     "51 HAD ANY."},
+    {PlaneId::He51B, 12, 0, "NONE", 1935, true, false, 0, 0.0f, ""},
+    {PlaneId::He51B, 12, 1, "WING ARMOUR PLATE", 1936, false, false, 4, 65.0f,
+     "A FIELD MOD: STEEL PLATES OVER THE WING ROOTS, WHERE THE SPARS AND STRUTS MEET. NO HE 51 HAD "
+     "WING ARMOUR."},
+    {PlaneId::He51B, 13, 0, "NONE", 1935, true, false, 0, 0.0f, ""},
+    {PlaneId::He51B, 13, 1, "TAIL ARMOUR PLATE", 1936, false, false, 8, 20.0f,
+     "A FIELD MOD: A PLATE ROUND THE TAIL'S CONTROL CABLES AND TAILPLANE ROOTS, SO HITS THERE DO "
+     "LESS HARM."},
+    {PlaneId::He51B, 14, 0, "NONE", 1935, true, false, 0, 0.0f, ""},
+    {PlaneId::He51B, 14, 1, "FUSELAGE ARMOUR PLATE", 1936, false, false, 16, 65.0f,
+     "A FIELD MOD: PLATES ROUND THE FUSELAGE BEHIND THE COCKPIT, GUARDING THE TANK AND THE CONTROL "
+     "RUNS."},
+    {PlaneId::He51B, 15, 0, "NONE", 1935, true, false, 0, 0.0f, ""},
+    {PlaneId::He51B, 15, 1, "SEALED TANKS", 1936, false, false, 32, 50.0f,
+     "A FIELD MOD: NO HE 51 TANK SEALING WAS FOUND, SO SELF-SEALING COVERS ON ITS TANKS HALVE "
+     "LEAKS."},
+    {PlaneId::P12E, 10, 0, "NONE", 1931, true, false, 0, 0.0f, ""},
+    {PlaneId::P12E, 10, 1, "SEAT ARMOUR PLATE", 1931, false, false, 1, 25.0f,
+     "A FIELD MOD, WITH NO RECORD OF ONE: THE P-12E HAD NO ARMOUR, SO A STEEL PLATE BEHIND THE "
+     "SEAT GUARDS THE PILOT."},
+    {PlaneId::P12E, 11, 0, "NONE", 1931, true, false, 0, 0.0f, ""},
+    {PlaneId::P12E, 11, 1, "ENGINE ARMOUR PLATE", 1931, false, false, 2, 55.0f,
+     "A FIELD MOD: STEEL PLATE BEHIND THE WASP AND ROUND ITS OIL TANK, SO HITS DO THE ENGINE LESS "
+     "HARM."},
+    {PlaneId::P12E, 12, 0, "NONE", 1931, true, false, 0, 0.0f, ""},
+    {PlaneId::P12E, 12, 1, "WING ARMOUR PLATE", 1931, false, false, 4, 40.0f,
+     "A FIELD MOD: THIN STEEL OVER THE SPAR ROOTS AND STRUT FITTINGS OF BOTH WINGS, SO HITS THERE "
+     "DO LESS HARM."},
+    {PlaneId::P12E, 13, 0, "NONE", 1931, true, false, 0, 0.0f, ""},
+    {PlaneId::P12E, 13, 1, "TAIL ARMOUR PLATE", 1931, false, false, 8, 15.0f,
+     "A FIELD MOD: A SMALL PLATE OVER THE TAIL'S CONTROL CABLES AND HINGES, SO HITS THERE DO LESS "
+     "HARM."},
+    {PlaneId::P12E, 14, 0, "NONE", 1931, true, false, 0, 0.0f, ""},
+    {PlaneId::P12E, 14, 1, "FUSELAGE ARMOUR PLATE", 1931, false, false, 16, 40.0f,
+     "A FIELD MOD: A PLATE UNDER THE FUEL TANK AND ALONG THE FUSELAGE FLOOR, SO HITS FROM BELOW DO "
+     "LESS HARM."},
+    {PlaneId::P12E, 15, 0, "NONE", 1931, true, false, 0, 0.0f, ""},
+    {PlaneId::P12E, 15, 1, "SEALED TANKS", 1931, false, false, 32, 50.0f,
+     "A FIELD MOD, WITH NO RECORD OF ONE: SELF-SEALING TANKS WERE UNKNOWN ON THE P-12, SO COVERS "
+     "ON ITS TANK HALVE LEAKS."},
+    {PlaneId::Ar65E, 10, 0, "NONE", 1933, true, false, 0, 0.0f, ""},
+    {PlaneId::Ar65E, 10, 1, "SEAT ARMOUR PLATE", 1934, false, false, 1, 45.0f,
+     "A FIELD MOD: NO AR 65 CARRIED ARMOUR, SO A PLATE BEHIND THE SEAT GUARDS THE PILOT."},
+    {PlaneId::Ar65E, 11, 0, "NONE", 1933, true, false, 0, 0.0f, ""},
+    {PlaneId::Ar65E, 11, 1, "ENGINE ARMOUR PLATE", 1934, false, false, 2, 85.0f,
+     "A FIELD MOD: STEEL PLATES UNDER THE ENGINE AND ITS CHIN RADIATOR, AGAINST FIRE FROM BELOW. "
+     "NO AR 65 HAD ANY."},
+    {PlaneId::Ar65E, 12, 0, "NONE", 1933, true, false, 0, 0.0f, ""},
+    {PlaneId::Ar65E, 12, 1, "WING ARMOUR PLATE", 1934, false, false, 4, 65.0f,
+     "A FIELD MOD: STEEL PLATES OVER THE WING ROOTS, WHERE THE SPARS AND STRUTS MEET. NO AR 65 HAD "
+     "WING ARMOUR."},
+    {PlaneId::Ar65E, 13, 0, "NONE", 1933, true, false, 0, 0.0f, ""},
+    {PlaneId::Ar65E, 13, 1, "TAIL ARMOUR PLATE", 1934, false, false, 8, 20.0f,
+     "A FIELD MOD: A PLATE ROUND THE TAIL'S CONTROL CABLES AND TAILPLANE ROOTS, SO HITS THERE DO "
+     "LESS HARM."},
+    {PlaneId::Ar65E, 14, 0, "NONE", 1933, true, false, 0, 0.0f, ""},
+    {PlaneId::Ar65E, 14, 1, "FUSELAGE ARMOUR PLATE", 1934, false, false, 16, 65.0f,
+     "A FIELD MOD: PLATES ROUND THE FUSELAGE BEHIND THE COCKPIT, GUARDING THE TANK AND THE CONTROL "
+     "RUNS."},
+    {PlaneId::Ar65E, 15, 0, "NONE", 1933, true, false, 0, 0.0f, ""},
+    {PlaneId::Ar65E, 15, 1, "SEALED TANKS", 1934, false, false, 32, 50.0f,
+     "A FIELD MOD: NO AR 65 TANK SEALING WAS FOUND, SO SELF-SEALING COVERS ON ITS TANKS HALVE "
+     "LEAKS."},
+    {PlaneId::P36A, 10, 0, "NONE", 1938, true, false, 0, 0.0f, ""},
+    {PlaneId::P36A, 10, 1, "SEAT ARMOUR PLATE", 1938, false, false, 1, 55.0f,
+     "A FIELD MOD, WITH NO RECORD OF ONE: A PLATE BEHIND THE SEAT GUARDS THE PILOT."},
+    {PlaneId::P36A, 11, 0, "NONE", 1938, true, false, 0, 0.0f, ""},
+    {PlaneId::P36A, 11, 1, "ENGINE ARMOUR PLATE", 1938, false, false, 2, 110.0f,
+     "A FIELD MOD: STEEL PLATE BEHIND THE TWIN WASP AND ROUND ITS OIL TANK, SO HITS DO THE ENGINE "
+     "LESS HARM."},
+    {PlaneId::P36A, 12, 0, "NONE", 1938, true, false, 0, 0.0f, ""},
+    {PlaneId::P36A, 12, 1, "WING ARMOUR PLATE", 1938, false, false, 4, 80.0f,
+     "A FIELD MOD: PLATES UNDER THE WING TANKS AND OVER THE SPAR ROOTS, SO HITS IN THE WINGS DO "
+     "LESS HARM."},
+    {PlaneId::P36A, 13, 0, "NONE", 1938, true, false, 0, 0.0f, ""},
+    {PlaneId::P36A, 13, 1, "TAIL ARMOUR PLATE", 1938, false, false, 8, 25.0f,
+     "A FIELD MOD: A SMALL PLATE OVER THE TAIL'S CONTROL RUNS AND HINGES, SO HITS THERE DO LESS "
+     "HARM."},
+    {PlaneId::P36A, 14, 0, "NONE", 1938, true, false, 0, 0.0f, ""},
+    {PlaneId::P36A, 14, 1, "FUSELAGE ARMOUR PLATE", 1938, false, false, 16, 80.0f,
+     "A FIELD MOD: A PLATE ROUND THE FUSELAGE TANK AND THE RADIO BAY, SO HITS THERE DO LESS HARM."},
+    {PlaneId::P36A, 15, 0, "NONE", 1938, true, false, 0, 0.0f, ""},
+    {PlaneId::P36A, 15, 1, "SEALED TANKS", 1938, false, false, 32, 90.0f,
+     "A FIELD MOD, WITH NO RECORD OF ONE: SELF-SEALING COVERS ON THE 105 GAL WING TANKS HALVE "
+     "LEAKS."},
+    {PlaneId::Bf109B, 10, 0, "NONE", 1937, true, false, 0, 0.0f, ""},
+    {PlaneId::Bf109B, 10, 1, "SEAT ARMOUR PLATE", 1938, false, false, 1, 50.0f,
+     "A FIELD MOD: THE JUMO BF 109S HAD NO ARMOUR, SO A STEEL PLATE BEHIND THE SEAT GUARDS THE "
+     "PILOT."},
+    {PlaneId::Bf109B, 11, 0, "NONE", 1937, true, false, 0, 0.0f, ""},
+    {PlaneId::Bf109B, 11, 1, "ENGINE ARMOUR PLATE", 1938, false, false, 2, 95.0f,
+     "A FIELD MOD: 5 MM PLATES UNDER THE ENGINE, OIL COOLER AND RADIATOR, AS ON THE 1941 E-7/U2. "
+     "NO JUMO 109 HAD ANY."},
+    {PlaneId::Bf109B, 12, 0, "NONE", 1937, true, false, 0, 0.0f, ""},
+    {PlaneId::Bf109B, 12, 1, "WING ARMOUR PLATE", 1938, false, false, 4, 75.0f,
+     "A FIELD MOD: STEEL PLATES OVER THE WING ROOTS, ROUND THE SPAR AND THE UNDERCARRIAGE MOUNTS. "
+     "NO BF 109B HAD ANY."},
+    {PlaneId::Bf109B, 13, 0, "NONE", 1937, true, false, 0, 0.0f, ""},
+    {PlaneId::Bf109B, 13, 1, "TAIL ARMOUR PLATE", 1938, false, false, 8, 25.0f,
+     "A FIELD MOD: A PLATE ROUND THE TAIL'S CONTROL RUNS AND TAILPLANE ROOTS, SO HITS THERE DO "
+     "LESS HARM."},
+    {PlaneId::Bf109B, 14, 0, "NONE", 1937, true, false, 0, 0.0f, ""},
+    {PlaneId::Bf109B, 14, 1, "FUSELAGE ARMOUR PLATE", 1938, false, false, 16, 75.0f,
+     "A FIELD MOD: PLATES ROUND THE FUSELAGE BEHIND THE COCKPIT, GUARDING THE TANK AND THE CONTROL "
+     "RUNS."},
+    {PlaneId::Bf109B, 15, 0, "NONE", 1937, true, false, 0, 0.0f, ""},
+    {PlaneId::Bf109B, 15, 1, "SEALED TANKS", 1938, false, false, 32, 55.0f,
+     "A FIELD MOD: THE BF 109'S SELF-SEALING TANK ONLY CAME WITH THE F, SO A SELF-SEALING COVER ON "
+     "THE B'S TANK HALVES LEAKS."},
+    {PlaneId::Fury1, 10, 0, "NONE", 1931, true, false, 0, 0.0f, ""},
+    {PlaneId::Fury1, 10, 1, "SEAT ARMOUR PLATE", 1931, false, false, 1, 35.0f,
+     "A FIELD MOD: THE FURY CARRIED NO ARMOUR, SO A PLATE BEHIND THE SEAT GUARDS THE PILOT."},
+    {PlaneId::Fury1, 11, 0, "NONE", 1931, true, false, 0, 0.0f, ""},
+    {PlaneId::Fury1, 11, 1, "ENGINE ARMOUR PLATE", 1931, false, false, 2, 70.0f,
+     "A FIELD MOD: NO FURY HAD ENGINE ARMOUR, SO STEEL PLATES UNDER AND BESIDE THE KESTREL GUARD "
+     "IT."},
+    {PlaneId::Fury1, 12, 0, "NONE", 1931, true, false, 0, 0.0f, ""},
+    {PlaneId::Fury1, 12, 1, "WING ARMOUR PLATE", 1931, false, false, 4, 50.0f,
+     "A FIELD MOD: PLATES OVER THE WING ROOTS AND STRUT FITTINGS, WHICH NO FURY EVER HAD "
+     "ARMOURED."},
+    {PlaneId::Fury1, 13, 0, "NONE", 1931, true, false, 0, 0.0f, ""},
+    {PlaneId::Fury1, 13, 1, "TAIL ARMOUR PLATE", 1931, false, false, 8, 15.0f,
+     "A FIELD MOD: PLATES OVER THE TAIL'S CONTROL RUNS AND FITTINGS, WHICH NO FURY EVER HAD "
+     "ARMOURED."},
+    {PlaneId::Fury1, 14, 0, "NONE", 1931, true, false, 0, 0.0f, ""},
+    {PlaneId::Fury1, 14, 1, "FUSELAGE ARMOUR PLATE", 1931, false, false, 16, 50.0f,
+     "A FIELD MOD: PLATES ALONG THE FUSELAGE SIDES, OVER THE MAIN TANK, WHERE NO FURY EVER HAD "
+     "ANY."},
+    {PlaneId::Fury1, 15, 0, "NONE", 1931, true, false, 0, 0.0f, ""},
+    {PlaneId::Fury1, 15, 1, "SEALED TANKS", 1931, false, false, 32, 55.0f,
+     "A FIELD MOD, WITH NO RECORD OF ONE: SELF-SEALING COVERS ON THE MAIN AND GRAVITY TANKS HALVE "
+     "LEAKS."},
+    {PlaneId::Gauntlet2, 10, 0, "NONE", 1936, true, false, 0, 0.0f, ""},
+    {PlaneId::Gauntlet2, 10, 1, "SEAT ARMOUR PLATE", 1936, false, false, 1, 40.0f,
+     "A FIELD MOD: THE GAUNTLET CARRIED NO ARMOUR, SO A PLATE BEHIND THE SEAT GUARDS THE PILOT."},
+    {PlaneId::Gauntlet2, 11, 0, "NONE", 1936, true, false, 0, 0.0f, ""},
+    {PlaneId::Gauntlet2, 11, 1, "ENGINE ARMOUR PLATE", 1936, false, false, 2, 80.0f,
+     "A FIELD MOD: NO GAUNTLET HAD ENGINE ARMOUR, SO STEEL PLATES BEHIND AND BELOW THE MERCURY "
+     "GUARD IT."},
+    {PlaneId::Gauntlet2, 12, 0, "NONE", 1936, true, false, 0, 0.0f, ""},
+    {PlaneId::Gauntlet2, 12, 1, "WING ARMOUR PLATE", 1936, false, false, 4, 60.0f,
+     "A FIELD MOD: PLATES OVER THE WING ROOTS AND STRUT FITTINGS, WHICH NO GAUNTLET EVER HAD "
+     "ARMOURED."},
+    {PlaneId::Gauntlet2, 13, 0, "NONE", 1936, true, false, 0, 0.0f, ""},
+    {PlaneId::Gauntlet2, 13, 1, "TAIL ARMOUR PLATE", 1936, false, false, 8, 20.0f,
+     "A FIELD MOD: PLATES OVER THE TAIL'S CONTROL RUNS AND FITTINGS, WHICH NO GAUNTLET EVER HAD "
+     "ARMOURED."},
+    {PlaneId::Gauntlet2, 14, 0, "NONE", 1936, true, false, 0, 0.0f, ""},
+    {PlaneId::Gauntlet2, 14, 1, "FUSELAGE ARMOUR PLATE", 1936, false, false, 16, 60.0f,
+     "A FIELD MOD: PLATES ALONG THE FUSELAGE SIDES, OVER THE TANKS, WHERE NO GAUNTLET EVER HAD "
+     "ANY."},
+    {PlaneId::Gauntlet2, 15, 0, "NONE", 1936, true, false, 0, 0.0f, ""},
+    {PlaneId::Gauntlet2, 15, 1, "SEALED TANKS", 1936, false, false, 32, 85.0f,
+     "A FIELD MOD, WITH NO RECORD OF ONE: SELF-SEALING COVERS ON THE GAUNTLET'S TANKS HALVE "
+     "LEAKS."},
+    {PlaneId::Gladiator1, 10, 0, "NONE", 1937, true, false, 0, 0.0f, ""},
+    {PlaneId::Gladiator1, 10, 1, "SEAT ARMOUR PLATE", 1940, false, false, 1, 45.0f,
+     "A FIELD MOD MALTA REALLY MADE IN 1940: A PLATE BEHIND THE SEAT OF ITS SEA GLADIATORS, TO "
+     "GUARD THE PILOT'S BACK."},
+    {PlaneId::Gladiator1, 11, 0, "NONE", 1937, true, false, 0, 0.0f, ""},
+    {PlaneId::Gladiator1, 11, 1, "ENGINE ARMOUR PLATE", 1937, false, false, 2, 90.0f,
+     "A FIELD MOD: NO GLADIATOR HAD ENGINE ARMOUR, SO STEEL PLATES BEHIND AND BELOW THE MERCURY "
+     "GUARD IT."},
+    {PlaneId::Gladiator1, 12, 0, "NONE", 1937, true, false, 0, 0.0f, ""},
+    {PlaneId::Gladiator1, 12, 1, "WING ARMOUR PLATE", 1937, false, false, 4, 70.0f,
+     "A FIELD MOD: PLATES OVER THE WING ROOTS AND STRUT FITTINGS, WHICH NO GLADIATOR EVER HAD "
+     "ARMOURED."},
+    {PlaneId::Gladiator1, 13, 0, "NONE", 1937, true, false, 0, 0.0f, ""},
+    {PlaneId::Gladiator1, 13, 1, "TAIL ARMOUR PLATE", 1937, false, false, 8, 25.0f,
+     "A FIELD MOD: PLATES OVER THE TAIL'S CONTROL RUNS AND FITTINGS, WHICH NO GLADIATOR EVER HAD "
+     "ARMOURED."},
+    {PlaneId::Gladiator1, 14, 0, "NONE", 1937, true, false, 0, 0.0f, ""},
+    {PlaneId::Gladiator1, 14, 1, "FUSELAGE ARMOUR PLATE", 1937, false, false, 16, 70.0f,
+     "A FIELD MOD: PLATES ALONG THE FUSELAGE SIDES, OVER THE MAIN TANK, WHERE NO GLADIATOR EVER "
+     "HAD ANY."},
+    {PlaneId::Gladiator1, 15, 0, "NONE", 1937, true, false, 0, 0.0f, ""},
+    {PlaneId::Gladiator1, 15, 1, "SEALED TANKS", 1937, false, false, 32, 90.0f,
+     "A FIELD MOD, WITH NO RECORD OF ONE: SELF-SEALING COVERS ON THE MAIN AND GRAVITY TANKS HALVE "
+     "LEAKS."},
+    {PlaneId::Hurricane1, 10, 0, "NONE", 1938, true, false, 0, 0.0f, ""},
+    {PlaneId::Hurricane1, 10, 1, "ARMOUR AND SCREEN", 1940, true, false, 1, 70.0f,
+     "A REAL 1940 FIT: ABOUT 70 LB OF HEAD AND BACK ARMOUR AND AN ARMOURED-GLASS WINDSCREEN, FROM "
+     "ABOUT MAY."},
+    {PlaneId::Hurricane1, 11, 0, "NONE", 1938, true, false, 0, 0.0f, ""},
+    {PlaneId::Hurricane1, 11, 1, "ENGINE ARMOUR PLATE", 1938, false, false, 2, 130.0f,
+     "A FIELD MOD: NO HURRICANE I HAD ENGINE ARMOUR, SO STEEL PLATES UNDER THE MERLIN AND ITS "
+     "RADIATOR GUARD IT."},
+    {PlaneId::Hurricane1, 12, 0, "NONE", 1938, true, false, 0, 0.0f, ""},
+    {PlaneId::Hurricane1, 12, 1, "WING ARMOUR PLATE", 1938, false, false, 4, 95.0f,
+     "A FIELD MOD: PLATES OVER THE WING TANKS AND GUN BAYS, WHICH NO HURRICANE I EVER HAD "
+     "ARMOURED."},
+    {PlaneId::Hurricane1, 13, 0, "NONE", 1938, true, false, 0, 0.0f, ""},
+    {PlaneId::Hurricane1, 13, 1, "TAIL ARMOUR PLATE", 1938, false, false, 8, 30.0f,
+     "A FIELD MOD: PLATES OVER THE TAIL'S CONTROL RUNS AND FITTINGS, WHICH NO HURRICANE I EVER HAD "
+     "ARMOURED."},
+    {PlaneId::Hurricane1, 14, 0, "NONE", 1938, true, false, 0, 0.0f, ""},
+    {PlaneId::Hurricane1, 14, 1, "FUSELAGE ARMOUR PLATE", 1938, false, false, 16, 95.0f,
+     "A FIELD MOD: PLATES ALONG THE FUSELAGE SIDES, OVER THE RESERVE TANK, WHERE NO HURRICANE I "
+     "EVER HAD ANY."},
+    {PlaneId::Hurricane1, 15, 0, "NONE", 1938, true, false, 0, 0.0f, ""},
+    {PlaneId::Hurricane1, 15, 1, "SEALED TANKS", 1940, true, false, 32, 30.0f,
+     "A REAL 1940 FIT: LINATEX ON THE TANK AHEAD OF THE COCKPIT, AS ON THE WING TANKS, AFTER "
+     "PILOTS WERE BADLY BURNED."},
+    {PlaneId::Spitfire1, 10, 0, "NONE", 1939, true, false, 0, 0.0f, ""},
+    {PlaneId::Spitfire1, 10, 2, "SEAT ARMOUR PLATE", 1939, false, false, 1, 60.0f,
+     "A FIELD MOD: A PLATE BEHIND THE SEAT, FOR THE PILOT ALONE."},
+    {PlaneId::Spitfire1, 10, 1, "SEAT AND HEAD ARMOUR", 1940, true, false, 3, 73.0f,
+     "A REAL MID-1940 FIT: 73 LB OF STEEL FOR THE PILOT'S HEAD AND BACK AND THE GLYCOL TANK, BUILT "
+     "INTO THE MK II."},
+    {PlaneId::Spitfire1, 11, 0, "NONE", 1939, true, false, 0, 0.0f, ""},
+    {PlaneId::Spitfire1, 11, 1, "SEAT AND HEAD ARMOUR", 1940, true, false, 3, 73.0f,
+     "A REAL MID-1940 FIT: 73 LB OF STEEL FOR THE PILOT'S HEAD AND BACK AND THE GLYCOL TANK, BUILT "
+     "INTO THE MK II."},
+    {PlaneId::Spitfire1, 11, 2, "ENGINE ARMOUR PLATE", 1939, false, false, 2, 120.0f,
+     "A FIELD MOD: STEEL PLATES UNDER THE MERLIN AND ROUND ITS RADIATOR, FOR THE ENGINE ALONE."},
+    {PlaneId::Spitfire1, 12, 0, "NONE", 1939, true, false, 0, 0.0f, ""},
+    {PlaneId::Spitfire1, 12, 1, "WING ARMOUR PLATE", 1939, false, false, 4, 90.0f,
+     "A FIELD MOD: PLATES OVER THE WING SPAR AND GUN BAYS, WHICH NO SPITFIRE I EVER HAD ARMOURED."},
+    {PlaneId::Spitfire1, 13, 0, "NONE", 1939, true, false, 0, 0.0f, ""},
+    {PlaneId::Spitfire1, 13, 1, "TAIL ARMOUR PLATE", 1939, false, false, 8, 30.0f,
+     "A FIELD MOD: PLATES OVER THE TAIL'S CONTROL RUNS AND FITTINGS, WHICH NO SPITFIRE I EVER HAD "
+     "ARMOURED."},
+    {PlaneId::Spitfire1, 14, 0, "NONE", 1939, true, false, 0, 0.0f, ""},
+    {PlaneId::Spitfire1, 14, 1, "FUSELAGE ARMOUR PLATE", 1939, false, false, 16, 90.0f,
+     "A FIELD MOD: STEEL PLATES ALONG THE FUSELAGE SIDES AND UNDER THE TANKS, BEYOND THE THIN "
+     "COVER ON TOP."},
+    {PlaneId::Spitfire1, 15, 0, "NONE", 1939, true, false, 0, 0.0f, ""},
+    {PlaneId::Spitfire1, 15, 1, "SEALED TANKS", 1940, true, false, 32, 40.0f,
+     "A REAL FIT: A LINATEX SELF-SEALING COVER ON THE LOWER TANK, FITTED FROM 1940; THE UPPER TANK "
+     "STAYED BARE."},
+    {PlaneId::Bf109E3, 10, 0, "NONE", 1939, true, false, 0, 0.0f, ""},
+    {PlaneId::Bf109E3, 10, 1, "HEAD AND BACK ARMOUR", 1940, true, false, 1, 44.0f,
+     "A REAL RETROFIT: THE E-3 WAS BUILT WITHOUT ARMOUR, AND THE E-4'S HEAD ARMOUR WAS ADDED TO "
+     "MANY."},
+    {PlaneId::Bf109E3, 10, 2, "PILOT, ENGINE ARMOUR", 1941, true, false, 3, 148.0f,
+     "A CLOSE VARIANT'S FIT: THE E-7/U2'S 5 MM PLATES UNDER THE OIL COOLER, RADIATORS AND FUEL "
+     "PUMP, AND THE PILOT'S."},
+    {PlaneId::Bf109E3, 11, 0, "NONE", 1939, true, false, 0, 0.0f, ""},
+    {PlaneId::Bf109E3, 11, 2, "ENGINE ARMOUR PLATE", 1941, false, false, 2, 115.0f,
+     "A FIELD MOD: STEEL PLATES UNDER THE ENGINE AND RADIATORS, WITHOUT THE E-7/U2'S PILOT "
+     "ARMOUR."},
+    {PlaneId::Bf109E3, 11, 1, "PILOT, ENGINE ARMOUR", 1941, true, false, 3, 148.0f,
+     "A CLOSE VARIANT'S FIT: THE E-7/U2'S 5 MM PLATES UNDER THE OIL COOLER, RADIATORS AND FUEL "
+     "PUMP, AND THE PILOT'S."},
+    {PlaneId::Bf109E3, 12, 0, "NONE", 1939, true, false, 0, 0.0f, ""},
+    {PlaneId::Bf109E3, 12, 1, "WING ARMOUR PLATE", 1941, false, false, 4, 85.0f,
+     "A FIELD MOD: STEEL PLATES OVER THE WING ROOTS, ROUND THE CANNON AND THEIR DRUMS. NO BF 109E "
+     "HAD WING ARMOUR."},
+    {PlaneId::Bf109E3, 13, 0, "NONE", 1939, true, false, 0, 0.0f, ""},
+    {PlaneId::Bf109E3, 13, 1, "TAIL ARMOUR PLATE", 1941, false, false, 8, 30.0f,
+     "A FIELD MOD: A PLATE ROUND THE TAIL'S CONTROL RUNS AND TAILPLANE ROOTS, SO HITS THERE DO "
+     "LESS HARM."},
+    {PlaneId::Bf109E3, 14, 0, "NONE", 1939, true, false, 0, 0.0f, ""},
+    {PlaneId::Bf109E3, 14, 1, "FUSELAGE ARMOUR PLATE", 1941, false, false, 16, 85.0f,
+     "A FIELD MOD: PLATES ROUND THE FUSELAGE BEHIND THE COCKPIT AND TANK. THE E'S OWN ARMOUR "
+     "GUARDED ONLY THE PILOT."},
+    {PlaneId::Bf109E3, 15, 0, "NONE", 1939, true, false, 0, 0.0f, ""},
+    {PlaneId::Bf109E3, 15, 1, "SEALED TANKS", 1941, false, false, 32, 90.0f,
+     "A FIELD MOD: THE E'S TANK WAS SHEET METAL, AND THE SELF-SEALING ONE CAME WITH THE F, SO A "
+     "COVER HALVES LEAKS."},
+    {PlaneId::Bf109F4, 10, 0, "NONE", 1941, true, false, 0, 0.0f, ""},
+    {PlaneId::Bf109F4, 10, 1, "HEAD AND BACK ARMOUR", 1941, true, false, 1, 0.0f,
+     "A REAL FIT, AS THE F LEFT THE FACTORY: A 9 MM HEAD PLATE AND 8 AND 6 MM BACK PLATES."},
+    {PlaneId::Bf109F4, 10, 2, "ARMOUR GLASS, PLATES", 1942, true, false, 17, 106.0f,
+     "A REAL FIT: A BULLET-RESISTANT WINDSCREEN AND LAYERED ARMOUR BEHIND THE PILOT AND TANK, "
+     "ADDED ABOUT 1942."},
+    {PlaneId::Bf109F4, 11, 0, "NONE", 1941, true, false, 0, 0.0f, ""},
+    {PlaneId::Bf109F4, 11, 1, "ENGINE ARMOUR PLATE", 1942, false, false, 2, 125.0f,
+     "A FIELD MOD: 5 MM PLATES UNDER THE ENGINE, OIL COOLER AND WING RADIATORS. NO F-4 ENGINE "
+     "ARMOUR WAS FOUND."},
+    {PlaneId::Bf109F4, 12, 0, "NONE", 1941, true, false, 0, 0.0f, ""},
+    {PlaneId::Bf109F4, 12, 1, "WING ARMOUR PLATE", 1942, false, false, 4, 95.0f,
+     "A FIELD MOD: STEEL PLATES OVER THE WING ROOTS, ROUND THE SPAR AND THE UNDERCARRIAGE MOUNTS. "
+     "NO BF 109F HAD ANY."},
+    {PlaneId::Bf109F4, 13, 0, "NONE", 1941, true, false, 0, 0.0f, ""},
+    {PlaneId::Bf109F4, 13, 1, "TAIL ARMOUR PLATE", 1942, false, false, 8, 30.0f,
+     "A FIELD MOD: A PLATE ROUND THE TAIL'S CONTROL RUNS AND TAILPLANE ROOTS, SO HITS THERE DO "
+     "LESS HARM."},
+    {PlaneId::Bf109F4, 14, 0, "NONE", 1941, true, false, 0, 0.0f, ""},
+    {PlaneId::Bf109F4, 14, 2, "FUSELAGE ARMOUR PLATE", 1942, false, false, 16, 95.0f,
+     "A FIELD MOD: PLATES ROUND THE FUSELAGE BEHIND THE COCKPIT, GUARDING THE TANK AND THE CONTROL "
+     "RUNS."},
+    {PlaneId::Bf109F4, 14, 1, "ARMOUR GLASS, PLATES", 1942, true, false, 17, 106.0f,
+     "A REAL FIT: A BULLET-RESISTANT WINDSCREEN AND LAYERED ARMOUR BEHIND THE PILOT AND TANK, "
+     "ADDED ABOUT 1942."},
+    {PlaneId::Bf109F4, 15, 0, "NONE", 1941, true, false, 0, 0.0f, ""},
+    {PlaneId::Bf109F4, 15, 1, "SEALED TANKS", 1941, true, false, 32, 0.0f,
+     "A REAL FIT, AS THE F LEFT THE FACTORY: THE SELF-SEALING TANK DEVELOPED FOR IT, THE FIRST ON "
+     "A BF 109."},
+    {PlaneId::Fw190A3, 10, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Fw190A3, 10, 1, "PILOT AND COWL ARMOUR", 1942, true, false, 3, 0.0f,
+     "A REAL FIT, THE A-3'S OWN: SEAT AND HEAD PLATES, ARMOURED GLASS AND A RING ROUND THE OIL "
+     "COOLER AND TANK."},
+    {PlaneId::Fw190A3, 10, 3, "SEAT ARMOUR PLATE", 1942, false, false, 1, 85.0f,
+     "A FIELD MOD: A STEEL PLATE BEHIND THE SEAT, FOR THE PILOT ALONE (EST.)."},
+    {PlaneId::Fw190A3, 10, 2, "GROUND-ATTACK ARMOUR", 1942, true, false, 19, 555.0f,
+     "A REAL FIT OF THE A-3/U3 JABO OF 1942: THE 109 KG AS BUILT, AND PLATES UNDER THE ENGINE, "
+     "TANKS AND COCKPIT."},
+    {PlaneId::Fw190A3, 11, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Fw190A3, 11, 1, "PILOT AND COWL ARMOUR", 1942, true, false, 3, 0.0f,
+     "A REAL FIT, THE A-3'S OWN: SEAT AND HEAD PLATES, ARMOURED GLASS AND A RING ROUND THE OIL "
+     "COOLER AND TANK."},
+    {PlaneId::Fw190A3, 11, 3, "ENGINE ARMOUR PLATE", 1942, false, false, 2, 170.0f,
+     "A FIELD MOD: PLATES UNDER THE BMW 801 AND ROUND ITS OIL COOLER, FOR THE ENGINE ALONE "
+     "(EST.)."},
+    {PlaneId::Fw190A3, 11, 2, "GROUND-ATTACK ARMOUR", 1942, true, false, 19, 555.0f,
+     "A REAL FIT OF THE A-3/U3 JABO OF 1942: THE 109 KG AS BUILT, AND PLATES UNDER THE ENGINE, "
+     "TANKS AND COCKPIT."},
+    {PlaneId::Fw190A3, 12, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Fw190A3, 12, 1, "WING ARMOUR PLATE", 1942, false, false, 4, 125.0f,
+     "A FIELD MOD: NO A-3 KIT ARMOURED THE WINGS, SO PLATES UNDER THE WING ROOTS AND GUN BAYS "
+     "GUARD THEM (EST.)."},
+    {PlaneId::Fw190A3, 13, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Fw190A3, 13, 1, "TAIL ARMOUR PLATE", 1942, false, false, 8, 40.0f,
+     "A FIELD MOD: NO A-3 KIT ARMOURED THE TAIL, SO PLATES ROUND THE CONTROL RUNS AND TAILPLANE "
+     "ROOT GUARD IT (EST.)."},
+    {PlaneId::Fw190A3, 14, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Fw190A3, 14, 2, "FUSELAGE ARMOUR PLATE", 1942, false, false, 16, 125.0f,
+     "A FIELD MOD: A PLATE UNDER THE FUSELAGE TANKS, FOR THE FUSELAGE ALONE (EST.)."},
+    {PlaneId::Fw190A3, 14, 1, "GROUND-ATTACK ARMOUR", 1942, true, false, 19, 555.0f,
+     "A REAL FIT OF THE A-3/U3 JABO OF 1942: THE 109 KG AS BUILT, AND PLATES UNDER THE ENGINE, "
+     "TANKS AND COCKPIT."},
+    {PlaneId::Fw190A3, 15, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Fw190A3, 15, 1, "SEALED TANKS", 1942, true, false, 32, 0.0f,
+     "A REAL FIT, THE A-3'S OWN: SELF-SEALING COVERS ON ITS TWO FUSELAGE TANKS."},
+    {PlaneId::Bf110C, 10, 0, "NONE", 1940, true, false, 0, 0.0f, ""},
+    {PlaneId::Bf110C, 10, 1, "CREW ARMOUR", 1940, true, false, 1, 77.0f,
+     "A REAL FIT OF THE C-4: BETTER ARMOUR FOR THE CREW, WITH 9 MM OF PLATE FOR THE PILOT."},
+    {PlaneId::Bf110C, 11, 0, "NONE", 1940, true, false, 0, 0.0f, ""},
+    {PlaneId::Bf110C, 11, 1, "ENGINE ARMOUR PLATE", 1941, false, false, 2, 530.0f,
+     "A FIELD MOD: STEEL PLATES UNDER EACH ENGINE, ITS RADIATOR AND OIL COOLER. NO BF 110 ENGINE "
+     "ARMOUR WAS FOUND."},
+    {PlaneId::Bf110C, 12, 0, "NONE", 1940, true, false, 0, 0.0f, ""},
+    {PlaneId::Bf110C, 12, 1, "WING ARMOUR PLATE", 1941, false, false, 4, 200.0f,
+     "A FIELD MOD: STEEL PLATES OVER THE WING ROOTS, ROUND THE SPAR AND THE FOUR TANKS INSIDE. NO "
+     "BF 110 HAD ANY."},
+    {PlaneId::Bf110C, 13, 0, "NONE", 1940, true, false, 0, 0.0f, ""},
+    {PlaneId::Bf110C, 13, 1, "TAIL ARMOUR PLATE", 1941, false, false, 8, 65.0f,
+     "A FIELD MOD: A PLATE ROUND THE CONTROL RUNS TO THE TWIN TAIL AND THE TAILPLANE ROOTS, SO "
+     "HITS DO LESS HARM."},
+    {PlaneId::Bf110C, 14, 0, "NONE", 1940, true, false, 0, 0.0f, ""},
+    {PlaneId::Bf110C, 14, 1, "FUSELAGE ARMOUR PLATE", 1941, false, false, 16, 200.0f,
+     "A FIELD MOD: PLATES ROUND THE FUSELAGE BEHIND THE CREW, OVER THE RADIO AND CONTROL RUNS. NO "
+     "BF 110 HAD ANY."},
+    {PlaneId::Bf110C, 15, 0, "NONE", 1940, true, false, 0, 0.0f, ""},
+    {PlaneId::Bf110C, 15, 1, "SEALED TANKS", 1940, true, false, 32, 0.0f,
+     "A REAL FIT: THE C'S FOUR WING TANKS WERE SELF-SEALING, AS ITS MANUALS OF 1939 AND 1940 GIVE "
+     "THEM."},
+    {PlaneId::Ju87D, 10, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Ju87D, 10, 1, "CREW, RADIATOR ARMOUR", 1942, true, false, 3, 0.0f,
+     "A REAL FIT, THE D-1'S OWN: 8 MM BEHIND THE CREW, A 12 MM HEAD PLATE, AND 4 MM PLATE ROUND "
+     "THE RADIATORS."},
+    {PlaneId::Ju87D, 10, 3, "SEAT ARMOUR PLATE", 1942, false, false, 1, 105.0f,
+     "A FIELD MOD: A STEEL PLATE BEHIND THE PILOT'S SEAT, FOR THE PILOT ALONE (EST.)."},
+    {PlaneId::Ju87D, 10, 2, "GROUND-ATTACK ARMOUR", 1942, true, false, 19, 110.0f,
+     "A REAL FIT OF THE D-3: A 2-INCH WINDSCREEN, 8 MM SIDE PLATES AND STEEL UNDER THE OIL COOLER "
+     "AND ROUND THE TANKS."},
+    {PlaneId::Ju87D, 11, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Ju87D, 11, 1, "CREW, RADIATOR ARMOUR", 1942, true, false, 3, 0.0f,
+     "A REAL FIT, THE D-1'S OWN: 8 MM BEHIND THE CREW, A 12 MM HEAD PLATE, AND 4 MM PLATE ROUND "
+     "THE RADIATORS."},
+    {PlaneId::Ju87D, 11, 2, "GROUND-ATTACK ARMOUR", 1942, true, false, 19, 110.0f,
+     "A REAL FIT OF THE D-3: A 2-INCH WINDSCREEN, 8 MM SIDE PLATES AND STEEL UNDER THE OIL COOLER "
+     "AND ROUND THE TANKS."},
+    {PlaneId::Ju87D, 11, 3, "ENGINE ARMOUR PLATE", 1942, false, false, 2, 215.0f,
+     "A FIELD MOD: PLATES UNDER THE RADIATORS AND OIL COOLER, FOR THE ENGINE ALONE (EST.)."},
+    {PlaneId::Ju87D, 12, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Ju87D, 12, 1, "WING ARMOUR PLATE", 1942, false, false, 4, 160.0f,
+     "A FIELD MOD: NO JU 87D KIT ARMOURED THE OUTER WINGS, SO PLATES UNDER THE SPARS AND GUN BAYS "
+     "GUARD THEM (EST.)."},
+    {PlaneId::Ju87D, 13, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Ju87D, 13, 1, "TAIL ARMOUR PLATE", 1942, false, false, 8, 55.0f,
+     "A FIELD MOD: NO JU 87D KIT ARMOURED THE TAIL, SO PLATES ROUND THE CONTROL RUNS AND TAILPLANE "
+     "GUARD IT (EST.)."},
+    {PlaneId::Ju87D, 14, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Ju87D, 14, 1, "GROUND-ATTACK ARMOUR", 1942, true, false, 19, 110.0f,
+     "A REAL FIT OF THE D-3: A 2-INCH WINDSCREEN, 8 MM SIDE PLATES AND STEEL UNDER THE OIL COOLER "
+     "AND ROUND THE TANKS."},
+    {PlaneId::Ju87D, 14, 2, "FUSELAGE ARMOUR PLATE", 1942, false, false, 16, 160.0f,
+     "A FIELD MOD: PLATES ROUND THE CENTRE-SECTION TANKS, FOR THE FUSELAGE ALONE (EST.)."},
+    {PlaneId::Ju87D, 15, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Ju87D, 15, 1, "SEALED TANKS", 1942, false, false, 32, 185.0f,
+     "A FIELD MOD: NO SELF-SEALING COVER WAS FOUND FOR THE D'S TANKS, ONLY PLATES, SO COVERS ON "
+     "THEM HALVE LEAKS (EST.)."},
+    {PlaneId::P40B, 10, 0, "NONE", 1941, true, false, 0, 0.0f, ""},
+    {PlaneId::P40B, 10, 1, "PILOT ARMOUR PLATES", 1941, true, false, 1, 0.0f,
+     "THE P-40B'S OWN ARMOUR, AS BUILT: 7 MM PLATES FORE AND AFT, 9 MM BEHIND THE HEAD, 1.5 IN "
+     "GLASS AT THE SCREEN."},
+    {PlaneId::P40B, 11, 0, "NONE", 1941, true, false, 0, 0.0f, ""},
+    {PlaneId::P40B, 11, 1, "ENGINE ARMOUR PLATE", 1941, false, false, 2, 145.0f,
+     "A FIELD MOD: PLATE UNDER THE ALLISON AND ROUND ITS CHIN RADIATOR, SO HITS FROM BELOW DO THE "
+     "ENGINE LESS HARM."},
+    {PlaneId::P40B, 12, 0, "NONE", 1941, true, false, 0, 0.0f, ""},
+    {PlaneId::P40B, 12, 1, "WING ARMOUR PLATE", 1941, false, false, 4, 110.0f,
+     "A FIELD MOD: PLATES UNDER THE WING TANKS AND OVER THE GUN BAYS, SO HITS IN THE WINGS DO LESS "
+     "HARM."},
+    {PlaneId::P40B, 13, 0, "NONE", 1941, true, false, 0, 0.0f, ""},
+    {PlaneId::P40B, 13, 1, "TAIL ARMOUR PLATE", 1941, false, false, 8, 35.0f,
+     "A FIELD MOD: A SMALL PLATE OVER THE TAIL'S CONTROL RUNS AND HINGES, SO HITS THERE DO LESS "
+     "HARM."},
+    {PlaneId::P40B, 14, 0, "NONE", 1941, true, false, 0, 0.0f, ""},
+    {PlaneId::P40B, 14, 1, "FUSELAGE ARMOUR PLATE", 1941, false, false, 16, 110.0f,
+     "A FIELD MOD: A PLATE ROUND THE FUSELAGE TANK BEHIND THE PILOT, SO HITS THERE DO LESS HARM."},
+    {PlaneId::P40B, 15, 0, "NONE", 1941, true, false, 0, 0.0f, ""},
+    {PlaneId::P40B, 15, 1, "SEALED TANKS", 1941, true, false, 32, 115.0f,
+     "A CLOSE VARIANT'S FIT: THE P-40C'S BETTER SELF-SEALING TANKS, WHERE THE B'S WERE ONLY PARTLY "
+     "SEALED."},
+    {PlaneId::P40E, 10, 1, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::P40E, 10, 0, "ARMOUR AND GLASS", 1941, true, true, 1, 109.0f,
+     "109 LB OF ARMOUR AND BULLET-PROOF GLASS CAME FROM THE FACTORY ON THE P-40E."},
+    {PlaneId::P40E, 11, 0, "NONE", 1941, true, false, 0, 0.0f, ""},
+    {PlaneId::P40E, 11, 1, "ENGINE ARMOUR PLATE", 1941, false, false, 2, 165.0f,
+     "A FIELD MOD: PLATE UNDER THE ALLISON AND ROUND ITS CHIN RADIATOR, WHICH HAD NONE."},
+    {PlaneId::P40E, 12, 0, "NONE", 1941, true, false, 0, 0.0f, ""},
+    {PlaneId::P40E, 12, 1, "WING ARMOUR PLATE", 1941, false, false, 4, 125.0f,
+     "A FIELD MOD: PLATES UNDER THE WING TANKS AND OVER THE GUN BAYS, WHICH HAD NONE."},
+    {PlaneId::P40E, 13, 0, "NONE", 1941, true, false, 0, 0.0f, ""},
+    {PlaneId::P40E, 13, 1, "TAIL ARMOUR PLATE", 1941, false, false, 8, 40.0f,
+     "A FIELD MOD: A SMALL PLATE OVER THE TAIL'S CONTROL RUNS AND HINGES."},
+    {PlaneId::P40E, 14, 0, "NONE", 1941, true, false, 0, 0.0f, ""},
+    {PlaneId::P40E, 14, 1, "FUSELAGE ARMOUR PLATE", 1941, false, false, 16, 125.0f,
+     "A FIELD MOD: A PLATE ROUND THE 62 GAL FUSELAGE TANK BEHIND THE PILOT."},
+    {PlaneId::P40E, 15, 1, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::P40E, 15, 0, "SEALED TANKS", 1941, true, true, 32, 130.0f,
+     "LEAK-PROOF TANKS CAME FROM THE FACTORY ON THE P-40E: BOTH WING TANKS AND THE FUSELAGE TANK."},
+    {PlaneId::F4F4, 10, 1, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::F4F4, 10, 0, "PILOT AND OIL ARMOUR", 1942, true, true, 3, 164.0f,
+     "ARMOUR FORE AND AFT, AN ARMOURED OIL TANK AND A BULLET-RESISTANT WINDSCREEN, AS BUILT."},
+    {PlaneId::F4F4, 10, 2, "SEAT ARMOUR PLATE", 1942, false, false, 1, 80.0f,
+     "A FIELD MOD: A PLATE BEHIND THE SEAT, FOR THE PILOT ALONE, LIGHTER THAN THE FACTORY KIT."},
+    {PlaneId::F4F4, 11, 1, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::F4F4, 11, 0, "PILOT AND OIL ARMOUR", 1942, true, true, 3, 164.0f,
+     "ARMOUR FORE AND AFT, AN ARMOURED OIL TANK AND A BULLET-RESISTANT WINDSCREEN, AS BUILT."},
+    {PlaneId::F4F4, 11, 2, "ENGINE ARMOUR PLATE", 1942, false, false, 2, 160.0f,
+     "A FIELD MOD: PLATE ROUND THE OIL TANK AND UNDER THE TWIN WASP, FOR THE ENGINE ALONE."},
+    {PlaneId::F4F4, 12, 0, "NONE", 1942, true, false, 0, 0.0f, ""},
+    {PlaneId::F4F4, 12, 1, "WING ARMOUR PLATE", 1942, false, false, 4, 120.0f,
+     "A FIELD MOD: PLATES OVER THE WING GUN BAYS AND AMMUNITION BOXES, WHICH HAD NONE."},
+    {PlaneId::F4F4, 13, 0, "NONE", 1942, true, false, 0, 0.0f, ""},
+    {PlaneId::F4F4, 13, 1, "TAIL ARMOUR PLATE", 1942, false, false, 8, 40.0f,
+     "A FIELD MOD: A SMALL PLATE OVER THE TAIL'S CONTROL RUNS AND HINGES."},
+    {PlaneId::F4F4, 14, 0, "NONE", 1942, true, false, 0, 0.0f, ""},
+    {PlaneId::F4F4, 14, 1, "FUSELAGE ARMOUR PLATE", 1942, false, false, 16, 120.0f,
+     "A FIELD MOD: A PLATE UNDER THE FUSELAGE TANKS BENEATH THE COCKPIT."},
+    {PlaneId::F4F4, 15, 1, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::F4F4, 15, 0, "SEALED TANKS", 1942, true, true, 32, 126.0f,
+     "SELF-SEALING TANKS, AS BUILT: 117 GALLONS IN THE MAIN TANK AND 27 UNDER THE PILOT'S SEAT."},
+    {PlaneId::P38F, 10, 1, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::P38F, 10, 0, "COCKPIT ARMOUR, GLASS", 1942, true, true, 1, 160.0f,
+     "ARMOUR GLASS AND COCKPIT ARMOUR CAME FROM THE FACTORY, AS ON EVERY LIGHTNING SINCE THE "
+     "P-38D."},
+    {PlaneId::P38F, 11, 0, "NONE", 1942, true, false, 0, 0.0f, ""},
+    {PlaneId::P38F, 11, 1, "ENGINE ARMOUR PLATE", 1942, false, false, 2, 640.0f,
+     "A FIELD MOD: PLATE UNDER EACH ALLISON AND ROUND ITS RADIATORS, LEFT BARE AS BUILT."},
+    {PlaneId::P38F, 12, 0, "NONE", 1942, true, false, 0, 0.0f, ""},
+    {PlaneId::P38F, 12, 1, "WING ARMOUR PLATE", 1942, false, false, 4, 240.0f,
+     "A FIELD MOD: PLATE UNDER THE CENTRE-WING TANKS AND OUTER PANELS, WHICH HAD NONE."},
+    {PlaneId::P38F, 13, 0, "NONE", 1942, true, false, 0, 0.0f, ""},
+    {PlaneId::P38F, 13, 1, "TAIL ARMOUR PLATE", 1942, false, false, 8, 80.0f,
+     "A FIELD MOD: PLATE ROUND THE TAIL'S CONTROL RUNS AND HINGES, WHICH HAD NONE."},
+    {PlaneId::P38F, 14, 0, "NONE", 1942, true, false, 0, 0.0f, ""},
+    {PlaneId::P38F, 14, 1, "FUSELAGE ARMOUR PLATE", 1942, false, false, 16, 240.0f,
+     "A FIELD MOD: PLATE ROUND THE NACELLE'S GUN BAY AND AMMUNITION, WHICH HAD NONE."},
+    {PlaneId::P38F, 15, 1, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::P38F, 15, 0, "SEALED TANKS", 1942, true, true, 32, 265.0f,
+     "SELF-SEALING TANKS CAME FROM THE FACTORY, AS ON EVERY LIGHTNING SINCE THE P-38D."},
+    {PlaneId::Beaufighter1, 10, 0, "NONE", 1940, true, false, 0, 0.0f, ""},
+    {PlaneId::Beaufighter1, 10, 1, "ARMOUR DOORS, SCREEN", 1940, true, false, 1, 303.0f,
+     "A REAL FIT: AN ARMOURED WINDSCREEN, PLATES AHEAD OF THE PANEL AND ARMOUR DOORS IN THE "
+     "BULKHEAD BEHIND THE PILOT."},
+    {PlaneId::Beaufighter1, 10, 2, "CREW AND TANK ARMOUR", 1943, true, false, 21, 470.0f,
+     "A REAL FIT OF LATER MARKS: ABOUT 470 LB IN ALL, WITH MORE IN THE WINGS AND REAR FUSELAGE FOR "
+     "CREW AND TANKS."},
+    {PlaneId::Beaufighter1, 11, 0, "NONE", 1940, true, false, 0, 0.0f, ""},
+    {PlaneId::Beaufighter1, 11, 1, "ENGINE ARMOUR PLATES", 1940, false, false, 2, 830.0f,
+     "A FIELD MOD: NO BEAUFIGHTER HAD ENGINE ARMOUR, SO STEEL PLATES BEHIND AND BELOW EACH "
+     "HERCULES GUARD THEM."},
+    {PlaneId::Beaufighter1, 12, 0, "NONE", 1940, true, false, 0, 0.0f, ""},
+    {PlaneId::Beaufighter1, 12, 2, "WING ARMOUR PLATE", 1940, false, false, 4, 310.0f,
+     "A FIELD MOD: PLATES UNDER THE WING TANKS AND OVER THE GUN BAYS, FOR THE WINGS ALONE."},
+    {PlaneId::Beaufighter1, 12, 1, "CREW AND TANK ARMOUR", 1943, true, false, 21, 470.0f,
+     "A REAL FIT OF LATER MARKS: ABOUT 470 LB IN ALL, WITH MORE IN THE WINGS AND REAR FUSELAGE FOR "
+     "CREW AND TANKS."},
+    {PlaneId::Beaufighter1, 13, 0, "NONE", 1940, true, false, 0, 0.0f, ""},
+    {PlaneId::Beaufighter1, 13, 1, "TAIL ARMOUR PLATE", 1940, false, false, 8, 105.0f,
+     "A FIELD MOD: PLATES OVER THE TAIL'S CONTROL RUNS AND FITTINGS, WHICH NO BEAUFIGHTER EVER HAD "
+     "ARMOURED."},
+    {PlaneId::Beaufighter1, 14, 0, "NONE", 1940, true, false, 0, 0.0f, ""},
+    {PlaneId::Beaufighter1, 14, 2, "FUSELAGE ARMOUR PLATE", 1940, false, false, 16, 310.0f,
+     "A FIELD MOD: PLATES ON THE REAR FUSELAGE'S SIDES AND FLOOR, ROUND THE OBSERVER'S BAY."},
+    {PlaneId::Beaufighter1, 14, 1, "CREW AND TANK ARMOUR", 1943, true, false, 21, 470.0f,
+     "A REAL FIT OF LATER MARKS: ABOUT 470 LB IN ALL, WITH MORE IN THE WINGS AND REAR FUSELAGE FOR "
+     "CREW AND TANKS."},
+    {PlaneId::Beaufighter1, 15, 0, "NONE", 1940, true, false, 0, 0.0f, ""},
+    {PlaneId::Beaufighter1, 15, 1, "SEALED TANKS", 1940, false, false, 32, 580.0f,
+     "A FIELD MOD: NO SELF-SEALING TANKS WERE FOUND FOR ANY BEAUFIGHTER, SO COVERS ON ITS FOUR "
+     "TANKS HALVE LEAKS."},
+    {PlaneId::Hurricane2c, 10, 0, "NONE", 1941, true, false, 0, 0.0f, ""},
+    {PlaneId::Hurricane2c, 10, 1, "ARMOUR AND SCREEN", 1941, true, false, 1, 0.0f,
+     "A REAL FIT, AS EVERY IIC LEFT THE FACTORY: HEAD AND BACK ARMOUR AND AN ARMOURED SCREEN."},
+    {PlaneId::Hurricane2c, 10, 2, "350 LB EXTRA ARMOUR", 1943, true, false, 3, 350.0f,
+     "A REAL FIT OF THE MK IV, THE LOW-LEVEL HURRICANE: 350 LB MORE ARMOUR ROUND THE RADIATOR, "
+     "COCKPIT AND FUEL TANKS."},
+    {PlaneId::Hurricane2c, 11, 0, "NONE", 1941, true, false, 0, 0.0f, ""},
+    {PlaneId::Hurricane2c, 11, 2, "ENGINE ARMOUR PLATE", 1941, false, false, 2, 150.0f,
+     "A FIELD MOD: STEEL PLATES UNDER THE MERLIN AND ROUND ITS RADIATOR, FOR THE ENGINE ALONE."},
+    {PlaneId::Hurricane2c, 11, 1, "350 LB EXTRA ARMOUR", 1943, true, false, 3, 350.0f,
+     "A REAL FIT OF THE MK IV, THE LOW-LEVEL HURRICANE: 350 LB MORE ARMOUR ROUND THE RADIATOR, "
+     "COCKPIT AND FUEL TANKS."},
+    {PlaneId::Hurricane2c, 12, 0, "NONE", 1941, true, false, 0, 0.0f, ""},
+    {PlaneId::Hurricane2c, 12, 1, "WING ARMOUR PLATE", 1941, false, false, 4, 115.0f,
+     "A FIELD MOD: STEEL PLATES UNDER THE WING ROOTS AND GUN BAYS, WHERE NO HURRICANE HAD ARMOUR."},
+    {PlaneId::Hurricane2c, 13, 0, "NONE", 1941, true, false, 0, 0.0f, ""},
+    {PlaneId::Hurricane2c, 13, 1, "TAIL ARMOUR PLATE", 1941, false, false, 8, 40.0f,
+     "A FIELD MOD: STEEL PLATES ROUND THE TAIL'S CONTROL RUNS, WHERE NO HURRICANE HAD ARMOUR."},
+    {PlaneId::Hurricane2c, 14, 0, "NONE", 1941, true, false, 0, 0.0f, ""},
+    {PlaneId::Hurricane2c, 14, 1, "FUSELAGE ARMOUR PLATE", 1941, false, false, 16, 115.0f,
+     "A FIELD MOD: STEEL PLATES ON THE REAR FUSELAGE'S SIDES AND FLOOR, WHERE NO HURRICANE HAD "
+     "ARMOUR."},
+    {PlaneId::Hurricane2c, 15, 0, "NONE", 1941, true, false, 0, 0.0f, ""},
+    {PlaneId::Hurricane2c, 15, 1, "SEALED TANKS", 1941, true, false, 32, 0.0f,
+     "A REAL FIT, AS EVERY IIC LEFT THE FACTORY: SELF-SEALING MAIN AND RESERVE TANKS."},
+    {PlaneId::Spitfire5b, 10, 0, "NONE", 1941, true, false, 0, 0.0f, ""},
+    {PlaneId::Spitfire5b, 10, 1, "UNDER-SEAT ARMOUR", 1941, true, false, 3, 25.0f,
+     "A REAL FIT OF THE VC: THE VB'S HEAD AND BACK PLATES, WITH MORE UNDER THE SEAT AND OVER THE "
+     "WINGS' AMMUNITION."},
+    {PlaneId::Spitfire5b, 10, 2, "SEAT ARMOUR PLATE", 1941, false, false, 1, 65.0f,
+     "A FIELD MOD: A PLATE BEHIND THE SEAT, FOR THE PILOT ALONE, LIGHTER THAN THE VC'S WHOLE KIT."},
+    {PlaneId::Spitfire5b, 11, 0, "NONE", 1941, true, false, 0, 0.0f, ""},
+    {PlaneId::Spitfire5b, 11, 1, "UNDER-SEAT ARMOUR", 1941, true, false, 3, 25.0f,
+     "A REAL FIT OF THE VC: THE VB'S HEAD AND BACK PLATES, WITH MORE UNDER THE SEAT AND OVER THE "
+     "WINGS' AMMUNITION."},
+    {PlaneId::Spitfire5b, 11, 2, "ENGINE ARMOUR PLATE", 1941, false, false, 2, 130.0f,
+     "A FIELD MOD: STEEL PLATES UNDER THE ENGINE AND ROUND THE RADIATORS, LIGHTER THAN THE VC'S "
+     "WHOLE KIT."},
+    {PlaneId::Spitfire5b, 12, 0, "NONE", 1941, true, false, 0, 0.0f, ""},
+    {PlaneId::Spitfire5b, 12, 1, "WING ARMOUR PLATE", 1941, false, false, 4, 100.0f,
+     "A FIELD MOD: STEEL PLATES UNDER THE WING ROOTS AND GUN BAYS, A ZONE NO SPITFIRE'S ARMOUR "
+     "COVERED."},
+    {PlaneId::Spitfire5b, 13, 0, "NONE", 1941, true, false, 0, 0.0f, ""},
+    {PlaneId::Spitfire5b, 13, 1, "TAIL ARMOUR PLATE", 1941, false, false, 8, 35.0f,
+     "A FIELD MOD: STEEL PLATES ROUND THE TAIL'S CONTROL RUNS, A ZONE NO SPITFIRE'S ARMOUR "
+     "COVERED."},
+    {PlaneId::Spitfire5b, 14, 0, "NONE", 1941, true, false, 0, 0.0f, ""},
+    {PlaneId::Spitfire5b, 14, 1, "FUSELAGE ARMOUR PLATE", 1941, false, false, 16, 100.0f,
+     "A FIELD MOD: STEEL PLATES ON THE REAR FUSELAGE'S SIDES AND FLOOR, A ZONE NO SPITFIRE'S "
+     "ARMOUR COVERED."},
+    {PlaneId::Spitfire5b, 15, 0, "NONE", 1941, true, false, 0, 0.0f, ""},
+    {PlaneId::Spitfire5b, 15, 1, "SEALED TANKS", 1941, true, false, 32, 0.0f,
+     "A REAL FIT: A SELF-SEALING COVER ON THE LOWER TANK, AS ON EVERY SPITFIRE SINCE 1940; THE "
+     "UPPER TANK STAYED BARE."},
+    {PlaneId::Bf109G6, 10, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Bf109G6, 10, 1, "SEAT, RADIATOR ARMOUR", 1943, true, false, 19, 0.0f,
+     "THE REAL FACTORY KIT, 78 KG: BACK AND HEAD ARMOUR, AN ARMOURED SCREEN AND RADIATOR ARMOUR."},
+    {PlaneId::Bf109G6, 10, 2, "SEAT ARMOUR PLATE", 1943, false, false, 1, 70.0f,
+     "A FIELD MOD: A PLATE BEHIND THE SEAT, FOR THE PILOT ALONE (EST.)."},
+    {PlaneId::Bf109G6, 11, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Bf109G6, 11, 1, "SEAT, RADIATOR ARMOUR", 1943, true, false, 19, 0.0f,
+     "THE REAL FACTORY KIT, 78 KG: BACK AND HEAD ARMOUR, AN ARMOURED SCREEN AND RADIATOR ARMOUR."},
+    {PlaneId::Bf109G6, 11, 2, "ENGINE ARMOUR PLATE", 1943, false, false, 2, 140.0f,
+     "A FIELD MOD: PLATES UNDER THE DB 605 AND ITS RADIATORS, FOR THE ENGINE ALONE (EST.)."},
+    {PlaneId::Bf109G6, 12, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Bf109G6, 12, 1, "WING ARMOUR PLATE", 1943, false, false, 4, 105.0f,
+     "A FIELD MOD: NO G-6 KIT ARMOURED THE WINGS, SO PLATES UNDER THE ROOTS GUARD THEM (EST.)."},
+    {PlaneId::Bf109G6, 13, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Bf109G6, 13, 1, "TAIL ARMOUR PLATE", 1943, false, false, 8, 35.0f,
+     "A FIELD MOD: NO G-6 KIT ARMOURED THE TAIL, SO PLATES ROUND ITS CONTROL RUNS GUARD IT "
+     "(EST.)."},
+    {PlaneId::Bf109G6, 14, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Bf109G6, 14, 1, "SEAT, RADIATOR ARMOUR", 1943, true, false, 19, 0.0f,
+     "THE REAL FACTORY KIT, 78 KG: BACK AND HEAD ARMOUR, AN ARMOURED SCREEN AND RADIATOR ARMOUR."},
+    {PlaneId::Bf109G6, 14, 2, "FUSELAGE ARMOUR PLATE", 1943, false, false, 16, 105.0f,
+     "A FIELD MOD: A PLATE BEHIND THE TANK, FOR THE FUSELAGE ALONE (EST.)."},
+    {PlaneId::Bf109G6, 15, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Bf109G6, 15, 1, "SEALED TANKS", 1943, true, false, 32, 0.0f,
+     "THE REAL FACTORY KIT: A SELF-SEALING 400 L TANK, AS ON EVERY BF 109 SINCE THE F."},
+    {PlaneId::Fw190A8, 10, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Fw190A8, 10, 1, "PILOT AND COWL ARMOUR", 1944, true, false, 3, 0.0f,
+     "A REAL FIT, THE A-8'S OWN: SEAT, SHOULDER AND HEAD PLATES, A 50 MM SCREEN, RINGS ROUND THE "
+     "OIL COOLER AND TANK."},
+    {PlaneId::Fw190A8, 10, 2, "SEAT ARMOUR PLATE", 1944, false, false, 1, 95.0f,
+     "A FIELD MOD: A PLATE BEHIND THE SEAT, FOR THE PILOT ALONE (EST.)."},
+    {PlaneId::Fw190A8, 11, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Fw190A8, 11, 1, "PILOT AND COWL ARMOUR", 1944, true, false, 3, 0.0f,
+     "A REAL FIT, THE A-8'S OWN: SEAT, SHOULDER AND HEAD PLATES, A 50 MM SCREEN, RINGS ROUND THE "
+     "OIL COOLER AND TANK."},
+    {PlaneId::Fw190A8, 11, 2, "ENGINE ARMOUR PLATE", 1944, false, false, 2, 195.0f,
+     "A FIELD MOD: PLATES ROUND THE OIL COOLER AND UNDER THE BMW 801, FOR THE ENGINE ALONE "
+     "(EST.)."},
+    {PlaneId::Fw190A8, 12, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Fw190A8, 12, 1, "WING ARMOUR PLATE", 1944, false, false, 4, 145.0f,
+     "A FIELD MOD: THE A-9'S WING ARMOUR NEVER LEFT THE DRAWING BOARD, SO PLATES UNDER THE WING "
+     "ROOTS STAND IN (EST.)."},
+    {PlaneId::Fw190A8, 13, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Fw190A8, 13, 1, "TAIL ARMOUR PLATE", 1944, false, false, 8, 50.0f,
+     "A FIELD MOD: NO A-8 KIT ARMOURED THE TAIL, SO PLATES ROUND THE CONTROL RUNS AND TAILPLANE "
+     "GUARD IT (EST.)."},
+    {PlaneId::Fw190A8, 14, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Fw190A8, 14, 1, "FUSELAGE ARMOUR PLATE", 1944, false, false, 16, 145.0f,
+     "A FIELD MOD: NO A-8 KIT ARMOURED THE TANKS FROM BELOW, SO A PLATE UNDER THEM GUARDS THE "
+     "FUSELAGE (EST.)."},
+    {PlaneId::Fw190A8, 15, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Fw190A8, 15, 1, "SEALED TANKS", 1944, true, false, 32, 0.0f,
+     "A REAL FIT, THE A-8'S OWN: PROTECTED, SELF-SEALING TANKS FOR ALL 640 LITRES."},
+    {PlaneId::Fw190F8, 10, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Fw190F8, 10, 1, "GROUND-ATTACK ARMOUR", 1944, true, false, 19, 0.0f,
+     "ABOUT 360 KG OF PLATE ROUND THE PILOT, ENGINE, TANKS AND GEAR, OVER THREE TIMES THE A-3'S."},
+    {PlaneId::Fw190F8, 10, 2, "SEAT ARMOUR PLATE", 1944, false, false, 1, 100.0f,
+     "A FIELD MOD: A PLATE BEHIND THE SEAT, FOR THE PILOT ALONE (EST.)."},
+    {PlaneId::Fw190F8, 11, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Fw190F8, 11, 1, "GROUND-ATTACK ARMOUR", 1944, true, false, 19, 0.0f,
+     "ABOUT 360 KG OF PLATE ROUND THE PILOT, ENGINE, TANKS AND GEAR, OVER THREE TIMES THE A-3'S."},
+    {PlaneId::Fw190F8, 11, 2, "ENGINE ARMOUR PLATE", 1944, false, false, 2, 200.0f,
+     "A FIELD MOD: PLATES UNDER THE LOWER COWLING, FOR THE ENGINE ALONE (EST.)."},
+    {PlaneId::Fw190F8, 12, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Fw190F8, 12, 1, "WING ARMOUR PLATE", 1944, false, false, 4, 150.0f,
+     "A FIELD MOD: THE F-8'S PLATE STOPPED AT THE GEAR, SO PLATES UNDER THE WING ROOTS GUARD THEM "
+     "(EST.)."},
+    {PlaneId::Fw190F8, 13, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Fw190F8, 13, 1, "TAIL ARMOUR PLATE", 1944, false, false, 8, 50.0f,
+     "A FIELD MOD: NO F-8 KIT ARMOURED THE TAIL, SO PLATES ROUND ITS CONTROL RUNS GUARD IT "
+     "(EST.)."},
+    {PlaneId::Fw190F8, 14, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Fw190F8, 14, 1, "GROUND-ATTACK ARMOUR", 1944, true, false, 19, 0.0f,
+     "ABOUT 360 KG OF PLATE ROUND THE PILOT, ENGINE, TANKS AND GEAR, OVER THREE TIMES THE A-3'S."},
+    {PlaneId::Fw190F8, 14, 2, "FUSELAGE ARMOUR PLATE", 1944, false, false, 16, 150.0f,
+     "A FIELD MOD: A PLATE UNDER THE TANKS, FOR THE FUSELAGE ALONE (EST.)."},
+    {PlaneId::Fw190F8, 15, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Fw190F8, 15, 1, "SEALED TANKS", 1944, true, false, 32, 0.0f,
+     "THE F-8'S OWN: TWO SELF-SEALING TANKS UNDER THE COCKPIT FLOOR, 232 AND 291 LITRES."},
+    {PlaneId::Fw190D9, 10, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Fw190D9, 10, 1, "PILOT AND RING ARMOUR", 1944, true, false, 3, 0.0f,
+     "THE REAL FACTORY KIT: SEAT AND HEAD ARMOUR, AN ARMOURED WINDSCREEN AND AN ARMOURED RING "
+     "ROUND THE RADIATOR."},
+    {PlaneId::Fw190D9, 10, 2, "SEAT ARMOUR PLATE", 1944, false, false, 1, 95.0f,
+     "A FIELD MOD: A PLATE BEHIND THE SEAT, FOR THE PILOT ALONE (EST.)."},
+    {PlaneId::Fw190D9, 11, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Fw190D9, 11, 1, "PILOT AND RING ARMOUR", 1944, true, false, 3, 0.0f,
+     "THE REAL FACTORY KIT: SEAT AND HEAD ARMOUR, AN ARMOURED WINDSCREEN AND AN ARMOURED RING "
+     "ROUND THE RADIATOR."},
+    {PlaneId::Fw190D9, 11, 2, "ENGINE ARMOUR PLATE", 1944, false, false, 2, 190.0f,
+     "A FIELD MOD: PLATES UNDER THE JUMO AND ROUND ITS RING RADIATOR, FOR THE ENGINE ALONE "
+     "(EST.)."},
+    {PlaneId::Fw190D9, 12, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Fw190D9, 12, 1, "WING ARMOUR PLATE", 1944, false, false, 4, 140.0f,
+     "A FIELD MOD: NO D-9 KIT ARMOURED THE WINGS, SO PLATES UNDER THE WING ROOTS GUARD THEM "
+     "(EST.)."},
+    {PlaneId::Fw190D9, 13, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Fw190D9, 13, 1, "TAIL ARMOUR PLATE", 1944, false, false, 8, 45.0f,
+     "A FIELD MOD: NO D-9 KIT ARMOURED THE TAIL, SO PLATES ROUND ITS CONTROL RUNS GUARD IT "
+     "(EST.)."},
+    {PlaneId::Fw190D9, 14, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Fw190D9, 14, 1, "FUSELAGE ARMOUR PLATE", 1944, false, false, 16, 140.0f,
+     "A FIELD MOD: NO D-9 KIT ARMOURED THE TANKS FROM BELOW, SO A PLATE UNDER THEM GUARDS THE "
+     "FUSELAGE (EST.)."},
+    {PlaneId::Fw190D9, 15, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Fw190D9, 15, 1, "SEALED TANKS", 1944, true, false, 32, 0.0f,
+     "THE REAL FACTORY KIT: SELF-SEALING TANKS FOR ITS 525 LITRES, AS ON THE FW 190A."},
+    {PlaneId::Typhoon1b, 10, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Typhoon1b, 10, 1, "SEAT ARMOUR, SCREEN", 1942, true, false, 1, 0.0f,
+     "THE REAL FACTORY KIT: AN ARMOURED-GLASS SCREEN AND AN ARMOURED SEAT BACK."},
+    {PlaneId::Typhoon1b, 10, 2, "780 LB EXTRA ARMOUR", 1943, true, false, 3, 780.0f,
+     "A REAL FIT FOR LOW-LEVEL WORK: ABOUT 780 LB MORE ARMOUR ROUND THE COCKPIT, ENGINE AND "
+     "RADIATOR, AGAINST FLAK."},
+    {PlaneId::Typhoon1b, 11, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Typhoon1b, 11, 2, "ENGINE ARMOUR PLATE", 1942, false, false, 2, 230.0f,
+     "A FIELD MOD: STEEL PLATES UNDER THE ENGINE AND ROUND THE RADIATOR."},
+    {PlaneId::Typhoon1b, 11, 1, "780 LB EXTRA ARMOUR", 1943, true, false, 3, 780.0f,
+     "A REAL FIT FOR LOW-LEVEL WORK: ABOUT 780 LB MORE ARMOUR ROUND THE COCKPIT, ENGINE AND "
+     "RADIATOR, AGAINST FLAK."},
+    {PlaneId::Typhoon1b, 12, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Typhoon1b, 12, 1, "WING ARMOUR PLATE", 1942, false, false, 4, 170.0f,
+     "A FIELD MOD: STEEL PLATES UNDER THE WING ROOTS AND GUN BAYS."},
+    {PlaneId::Typhoon1b, 13, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Typhoon1b, 13, 1, "TAIL ARMOUR PLATE", 1942, false, false, 8, 55.0f,
+     "A FIELD MOD: STEEL PLATES ROUND THE TAIL'S CONTROL RUNS."},
+    {PlaneId::Typhoon1b, 14, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Typhoon1b, 14, 1, "FUSELAGE ARMOUR PLATE", 1942, false, false, 16, 170.0f,
+     "A FIELD MOD: STEEL PLATES ON THE REAR FUSELAGE'S SIDES AND FLOOR."},
+    {PlaneId::Typhoon1b, 15, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Typhoon1b, 15, 1, "SEALED TANKS", 1942, true, false, 32, 0.0f,
+     "THE REAL FACTORY KIT: FOUR SELF-SEALING WING TANKS."},
+    {PlaneId::Spitfire9, 10, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Spitfire9, 10, 1, "PILOT ARMOUR PLATES", 1942, true, false, 3, 0.0f,
+     "THE REAL FACTORY KIT OF A VC AIRFRAME, AS THE IX WAS: HEAD, BACK AND UNDER-SEAT ARMOUR AND A "
+     "BULLET-PROOF SCREEN."},
+    {PlaneId::Spitfire9, 10, 2, "SEAT ARMOUR PLATE", 1942, false, false, 1, 75.0f,
+     "A FIELD MOD: A PLATE BEHIND THE SEAT, FOR THE PILOT ALONE."},
+    {PlaneId::Spitfire9, 11, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Spitfire9, 11, 1, "PILOT ARMOUR PLATES", 1942, true, false, 3, 0.0f,
+     "THE REAL FACTORY KIT OF A VC AIRFRAME, AS THE IX WAS: HEAD, BACK AND UNDER-SEAT ARMOUR AND A "
+     "BULLET-PROOF SCREEN."},
+    {PlaneId::Spitfire9, 11, 2, "ENGINE ARMOUR PLATE", 1942, false, false, 2, 150.0f,
+     "A FIELD MOD: STEEL PLATES UNDER THE ENGINE AND ROUND THE RADIATORS."},
+    {PlaneId::Spitfire9, 12, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Spitfire9, 12, 1, "WING ARMOUR PLATE", 1942, false, false, 4, 110.0f,
+     "A FIELD MOD: STEEL PLATES UNDER THE WING ROOTS AND GUN BAYS."},
+    {PlaneId::Spitfire9, 13, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Spitfire9, 13, 1, "TAIL ARMOUR PLATE", 1942, false, false, 8, 35.0f,
+     "A FIELD MOD: STEEL PLATES ROUND THE TAIL'S CONTROL RUNS."},
+    {PlaneId::Spitfire9, 14, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Spitfire9, 14, 1, "FUSELAGE ARMOUR PLATE", 1942, false, false, 16, 110.0f,
+     "A FIELD MOD: STEEL PLATES ON THE REAR FUSELAGE'S SIDES AND FLOOR."},
+    {PlaneId::Spitfire9, 15, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Spitfire9, 15, 1, "SEALED TANKS", 1942, true, false, 32, 0.0f,
+     "THE REAL FACTORY KIT OF A VC AIRFRAME: A SELF-SEALING COVER ON THE LOWER TANK; THE UPPER "
+     "TANK STAYED BARE."},
+    {PlaneId::Mosquito6, 10, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Mosquito6, 10, 1, "ARMOURED SCREEN", 1943, true, false, 1, 0.0f,
+     "THE REAL FACTORY KIT: A BULLET-PROOF WINDSCREEN WITH A DEFLECTOR PLATE AHEAD OF IT."},
+    {PlaneId::Mosquito6, 10, 2, "900 LB EXTRA ARMOUR", 1943, true, false, 3, 900.0f,
+     "A REAL FIT OF THE FB.XVIII: 900 LB MORE ARMOUR ROUND THE ENGINES, NOSE AND COCKPIT FLOOR, "
+     "AGAINST U-BOAT FIRE."},
+    {PlaneId::Mosquito6, 11, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Mosquito6, 11, 2, "ENGINE ARMOUR PLATES", 1943, false, false, 2, 840.0f,
+     "A FIELD MOD: STEEL PLATES UNDER EACH MERLIN AND ROUND THE RADIATORS IN THE WING ROOTS."},
+    {PlaneId::Mosquito6, 11, 1, "900 LB EXTRA ARMOUR", 1943, true, false, 3, 900.0f,
+     "A REAL FIT OF THE FB.XVIII: 900 LB MORE ARMOUR ROUND THE ENGINES, NOSE AND COCKPIT FLOOR, "
+     "AGAINST U-BOAT FIRE."},
+    {PlaneId::Mosquito6, 12, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Mosquito6, 12, 1, "WING ARMOUR PLATE", 1943, false, false, 4, 315.0f,
+     "A FIELD MOD: STEEL PLATES UNDER THE WING ROOTS AND SPARS."},
+    {PlaneId::Mosquito6, 13, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Mosquito6, 13, 1, "TAIL ARMOUR PLATE", 1943, false, false, 8, 105.0f,
+     "A FIELD MOD: STEEL PLATES ROUND THE TAIL'S CONTROL RUNS."},
+    {PlaneId::Mosquito6, 14, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Mosquito6, 14, 1, "FUSELAGE ARMOUR PLATE", 1943, false, false, 16, 315.0f,
+     "A FIELD MOD: STEEL PLATES ON THE FUSELAGE'S SIDES AND FLOOR BEHIND THE CREW."},
+    {PlaneId::Mosquito6, 15, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Mosquito6, 15, 1, "SEALED TANKS", 1943, true, false, 32, 0.0f,
+     "THE REAL FACTORY KIT: SELF-SEALING FUEL TANKS IN THE FUSELAGE AND WINGS, ALL 452 GALLONS."},
+    {PlaneId::Tempest5, 10, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Tempest5, 10, 1, "HEAD AND BACK ARMOUR", 1944, true, false, 1, 0.0f,
+     "THE REAL FACTORY KIT: 9 MM HEAD AND 6 MM BACK PLATES AND A BULLET-PROOF SCREEN."},
+    {PlaneId::Tempest5, 11, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Tempest5, 11, 1, "ENGINE ARMOUR PLATE", 1944, false, false, 2, 230.0f,
+     "A FIELD MOD: STEEL PLATES UNDER THE ENGINE AND ROUND THE RADIATOR."},
+    {PlaneId::Tempest5, 12, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Tempest5, 12, 1, "WING ARMOUR PLATE", 1944, false, false, 4, 170.0f,
+     "A FIELD MOD: STEEL PLATES UNDER THE WING ROOTS AND GUN BAYS."},
+    {PlaneId::Tempest5, 13, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Tempest5, 13, 1, "TAIL ARMOUR PLATE", 1944, false, false, 8, 55.0f,
+     "A FIELD MOD: STEEL PLATES ROUND THE TAIL'S CONTROL RUNS."},
+    {PlaneId::Tempest5, 14, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Tempest5, 14, 1, "FUSELAGE ARMOUR PLATE", 1944, false, false, 16, 170.0f,
+     "A FIELD MOD: STEEL PLATES ON THE REAR FUSELAGE'S SIDES AND FLOOR."},
+    {PlaneId::Tempest5, 15, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::Tempest5, 15, 1, "SEALED TANKS", 1944, true, false, 32, 0.0f,
+     "THE REAL FACTORY KIT: ALL THREE TANKS SELF-SEALING, THE MAIN TANK AND BOTH WING TANKS."},
+    {PlaneId::P47D, 10, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::P47D, 10, 1, "PILOT ARMOUR, GLASS", 1943, true, false, 1, 0.0f,
+     "THE REAL FACTORY KIT: 3/8 IN PLATE FORE AND AFT OF THE PILOT AND BULLET-RESISTANT GLASS."},
+    {PlaneId::P47D, 11, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::P47D, 11, 1, "ENGINE ARMOUR PLATE", 1943, false, false, 2, 270.0f,
+     "A FIELD MOD: PLATE UNDER THE DOUBLE WASP'S OIL COOLERS AND SUMP, WHICH HAD NONE."},
+    {PlaneId::P47D, 12, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::P47D, 12, 1, "WING ARMOUR PLATE", 1943, false, false, 4, 205.0f,
+     "A FIELD MOD: PLATE UNDER THE WING GUN BAYS AND AMMUNITION BOXES, WHICH HAD NONE."},
+    {PlaneId::P47D, 13, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::P47D, 13, 1, "TAIL ARMOUR PLATE", 1943, false, false, 8, 70.0f,
+     "A FIELD MOD: PLATE ROUND THE TAIL'S CONTROL RUNS AND HINGES, WHICH HAD NONE."},
+    {PlaneId::P47D, 14, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::P47D, 14, 1, "FUSELAGE ARMOUR PLATE", 1943, false, false, 16, 205.0f,
+     "A FIELD MOD: PLATE ROUND THE TURBO AND ITS DUCTS IN THE REAR FUSELAGE, LEFT BARE."},
+    {PlaneId::P47D, 15, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::P47D, 15, 1, "SEALED TANKS", 1943, true, false, 32, 0.0f,
+     "THE REAL FACTORY KIT: SELF-SEALING TANKS FOR ALL 305 GALLONS INSIDE."},
+    {PlaneId::F6F3, 10, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::F6F3, 10, 1, "COCKPIT, OIL ARMOUR", 1943, true, false, 3, 0.0f,
+     "THE REAL FACTORY KIT: 212 LB OF COCKPIT ARMOUR, AN ARMOURED OIL TANK AND COOLER, AND ARMOUR "
+     "GLASS."},
+    {PlaneId::F6F3, 10, 2, "SEAT ARMOUR PLATE", 1943, false, false, 1, 120.0f,
+     "A FIELD MOD: PLATE BEHIND THE SEAT, FOR THE PILOT ALONE."},
+    {PlaneId::F6F3, 11, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::F6F3, 11, 1, "COCKPIT, OIL ARMOUR", 1943, true, false, 3, 0.0f,
+     "THE REAL FACTORY KIT: 212 LB OF COCKPIT ARMOUR, AN ARMOURED OIL TANK AND COOLER, AND ARMOUR "
+     "GLASS."},
+    {PlaneId::F6F3, 11, 2, "ENGINE ARMOUR PLATE", 1943, false, false, 2, 245.0f,
+     "A FIELD MOD: PLATE ROUND THE OIL TANK AND COOLER AND UNDER THE DOUBLE WASP, FOR THE ENGINE "
+     "ALONE."},
+    {PlaneId::F6F3, 12, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::F6F3, 12, 1, "WING ARMOUR PLATE", 1943, false, false, 4, 185.0f,
+     "A FIELD MOD: PLATE UNDER THE WING-ROOT TANKS AND GUN BAYS, WHICH HAD NONE."},
+    {PlaneId::F6F3, 13, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::F6F3, 13, 1, "TAIL ARMOUR PLATE", 1943, false, false, 8, 60.0f,
+     "A FIELD MOD: PLATE ROUND THE TAIL'S CONTROL RUNS AND HINGES, WHICH HAD NONE."},
+    {PlaneId::F6F3, 14, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::F6F3, 14, 1, "FUSELAGE ARMOUR PLATE", 1943, false, false, 16, 185.0f,
+     "A FIELD MOD: PLATE ROUND THE MAIN TANK AND THE CONTROL RUNS, WHICH HAD NONE."},
+    {PlaneId::F6F3, 15, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::F6F3, 15, 1, "SEALED TANKS", 1943, true, false, 32, 0.0f,
+     "THE REAL FACTORY KIT: SEALED CELLS FOR ALL 250 GALLONS, 190 LB OF THEM ON THE NAVY'S SHEET."},
+    {PlaneId::P51B, 10, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::P51B, 10, 1, "SEAT AND HEAD ARMOUR", 1943, true, false, 1, 0.0f,
+     "THE REAL FACTORY KIT: SEAT AND HEAD ARMOUR AND A BULLET-RESISTANT WINDSCREEN."},
+    {PlaneId::P51B, 11, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::P51B, 11, 1, "ENGINE ARMOUR PLATE", 1943, false, false, 2, 180.0f,
+     "A FIELD MOD: PLATE UNDER THE MERLIN, ITS SUMP AND ITS COOLANT PIPES."},
+    {PlaneId::P51B, 12, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::P51B, 12, 1, "WING ARMOUR PLATE", 1943, false, false, 4, 135.0f,
+     "A FIELD MOD: PLATE UNDER THE WING TANKS AND GUN BAYS, WHICH HAD NONE."},
+    {PlaneId::P51B, 13, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::P51B, 13, 1, "TAIL ARMOUR PLATE", 1943, false, false, 8, 45.0f,
+     "A FIELD MOD: PLATE ROUND THE TAIL'S CONTROL RUNS AND HINGES, WHICH HAD NONE."},
+    {PlaneId::P51B, 14, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::P51B, 14, 1, "FUSELAGE ARMOUR PLATE", 1943, false, false, 16, 135.0f,
+     "A FIELD MOD: PLATE ROUND THE BELLY RADIATOR AND THE CONTROL RUNS, WHICH HAD NONE."},
+    {PlaneId::P51B, 15, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::P51B, 15, 1, "SEALED TANKS", 1943, true, false, 32, 0.0f,
+     "THE REAL FACTORY KIT: TWO 92 GAL SELF-SEALING WING TANKS."},
+    {PlaneId::F4U1D, 10, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::F4U1D, 10, 1, "PILOT ARMOUR, GLASS", 1944, true, false, 1, 0.0f,
+     "THE REAL FACTORY KIT: PLATE BEFORE AND BEHIND THE PILOT, A DEFLECTION PLATE AND "
+     "BULLET-RESISTANT GLASS."},
+    {PlaneId::F4U1D, 10, 2, "OIL TANK ARMOUR", 1943, true, false, 3, 32.0f,
+     "A REAL FIT OF THE EARLY F4U-1: A 32 LB PLATE GUARDING THE OIL TANK AHEAD OF THE COCKPIT, "
+     "WHICH THE -1D DROPPED."},
+    {PlaneId::F4U1D, 11, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::F4U1D, 11, 1, "OIL TANK ARMOUR", 1943, true, false, 3, 32.0f,
+     "A REAL FIT OF THE EARLY F4U-1: A 32 LB PLATE GUARDING THE OIL TANK AHEAD OF THE COCKPIT, "
+     "WHICH THE -1D DROPPED."},
+    {PlaneId::F4U1D, 11, 2, "ENGINE ARMOUR PLATE", 1944, false, false, 2, 245.0f,
+     "A FIELD MOD: PLATE UNDER THE DOUBLE WASP AND ROUND ITS OIL COOLERS, FOR THE ENGINE ALONE."},
+    {PlaneId::F4U1D, 12, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::F4U1D, 12, 1, "WING ARMOUR PLATE", 1944, false, false, 4, 185.0f,
+     "A FIELD MOD: PLATE UNDER THE WING GUN BAYS AND AMMUNITION, WHICH HAD NONE."},
+    {PlaneId::F4U1D, 13, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::F4U1D, 13, 1, "TAIL ARMOUR PLATE", 1944, false, false, 8, 60.0f,
+     "A FIELD MOD: PLATE ROUND THE TAIL'S CONTROL RUNS AND HINGES, WHICH HAD NONE."},
+    {PlaneId::F4U1D, 14, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::F4U1D, 14, 1, "FUSELAGE ARMOUR PLATE", 1944, false, false, 16, 185.0f,
+     "A FIELD MOD: PLATE ROUND THE FUSELAGE TANK'S SIDES AND THE CONTROL RUNS."},
+    {PlaneId::F4U1D, 15, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::F4U1D, 15, 1, "SEALED TANKS", 1944, true, false, 32, 0.0f,
+     "THE REAL FACTORY KIT: A SELF-SEALING FUSELAGE TANK, 179 LB OF CELLS ON THE NAVY'S SHEET."},
+    {PlaneId::P51D, 10, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::P51D, 10, 1, "HEAD AND BACK ARMOUR", 1944, true, false, 1, 0.0f,
+     "ARMOUR GLASS IN THE WINDSCREEN, HEAD AND BACK PLATES AND A FIREWALL PLATE."},
+    {PlaneId::P51D, 11, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::P51D, 11, 1, "ENGINE ARMOUR PLATE", 1944, false, false, 2, 200.0f,
+     "A FIELD MOD: PLATE UNDER THE MERLIN, ITS SUMP AND ITS COOLANT PIPES."},
+    {PlaneId::P51D, 12, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::P51D, 12, 1, "WING ARMOUR PLATE", 1944, false, false, 4, 150.0f,
+     "A FIELD MOD: PLATE UNDER THE WING TANKS AND GUN BAYS, WHICH HAD NONE."},
+    {PlaneId::P51D, 13, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::P51D, 13, 1, "TAIL ARMOUR PLATE", 1944, false, false, 8, 50.0f,
+     "A FIELD MOD: PLATE ROUND THE TAIL'S CONTROL RUNS AND HINGES, WHICH HAD NONE."},
+    {PlaneId::P51D, 14, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::P51D, 14, 1, "FUSELAGE ARMOUR PLATE", 1944, false, false, 16, 150.0f,
+     "A FIELD MOD: PLATE ROUND THE BELLY RADIATOR AND THE CONTROL RUNS, WHICH HAD NONE."},
+    {PlaneId::P51D, 15, 0, "NONE", 0, true, false, 0, 0.0f, ""},
+    {PlaneId::P51D, 15, 1, "SEALED TANKS", 1944, true, false, 32, 0.0f,
+     "SELF-SEALING TANKS AND FUEL LINES, FOR ALL 269 GALLONS INSIDE."},
+}};
+
+constexpr std::array<PlaneGross, 36> kGross{{
+    {PlaneId::P26A, 2955.0f},          {PlaneId::He51B, 4189.0f},
+    {PlaneId::P12E, 2701.0f},          {PlaneId::Ar65E, 4255.0f},
+    {PlaneId::P36A, 5470.0f},          {PlaneId::Bf109B, 4850.0f},
+    {PlaneId::Fury1, 3490.0f},         {PlaneId::Gauntlet2, 3970.0f},
+    {PlaneId::Gladiator1, 4594.0f},    {PlaneId::Hurricane1, 6440.0f},
+    {PlaneId::Spitfire1, 6050.0f},     {PlaneId::Bf109E3, 5750.0f},
+    {PlaneId::Bf109F4, 6371.0f},       {PlaneId::Fw190A3, 8488.0f},
+    {PlaneId::Bf110C, 13289.0f},       {PlaneId::Ju87D, 10659.0f},
+    {PlaneId::P40B, 7326.0f},          {PlaneId::P40E, 8280.0f},
+    {PlaneId::F4F4, 7975.0f},          {PlaneId::P38F, 15900.0f},
+    {PlaneId::Beaufighter1, 20800.0f}, {PlaneId::Hurricane2c, 7560.0f},
+    {PlaneId::Spitfire5b, 6525.0f},    {PlaneId::Bf109G6, 7046.0f},
+    {PlaneId::Fw190A8, 9700.0f},       {PlaneId::Fw190F8, 9994.0f},
+    {PlaneId::Fw190D9, 9480.0f},       {PlaneId::Typhoon1b, 11400.0f},
+    {PlaneId::Spitfire9, 7450.0f},     {PlaneId::Mosquito6, 21020.0f},
+    {PlaneId::Tempest5, 11400.0f},     {PlaneId::P47D, 13500.0f},
+    {PlaneId::F6F3, 12243.0f},         {PlaneId::P51B, 9000.0f},
+    {PlaneId::F4U1D, 12175.0f},        {PlaneId::P51D, 10100.0f},
+}};
 // END GENERATED
 
 } // namespace
@@ -1834,6 +2742,65 @@ std::span<const FitGun> fit_guns(const LadderStep& fit) noexcept {
 
 std::span<const LadderStep> all_fits() noexcept {
     return kFits;
+}
+
+const ArmourStep* armour_step(PlaneId plane, FitPart zone, int step) noexcept {
+    for (const ArmourStep& a : kArmour) {
+        if (a.plane == plane && a.part == part_index(zone) && a.step == step) {
+            return &a;
+        }
+    }
+    return nullptr;
+}
+
+int armour_steps(PlaneId plane, FitPart zone) noexcept {
+    int n = 0;
+    for (const ArmourStep& a : kArmour) {
+        if (a.plane == plane && a.part == part_index(zone)) {
+            ++n;
+        }
+    }
+    return n;
+}
+
+int armour_none_step(PlaneId plane, FitPart zone) noexcept {
+    for (const ArmourStep& a : kArmour) {
+        if (a.plane == plane && a.part == part_index(zone) && a.covers == 0) {
+            return a.step;
+        }
+    }
+    return 0;
+}
+
+int kit_step_in(PlaneId plane, FitPart zone, int step, FitPart other) noexcept {
+    const ArmourStep* a = armour_step(plane, zone, step);
+    if (a == nullptr || (a->covers & zone_bit(other)) == 0) {
+        return -1;
+    }
+    if (other == zone) {
+        return step;
+    }
+    // The same kit in the other zone: the same name (the generator checks they agree).
+    for (const ArmourStep& b : kArmour) {
+        if (b.plane == plane && b.part == part_index(other) &&
+            std::string_view(b.name) == a->name) {
+            return b.step;
+        }
+    }
+    return -1;
+}
+
+float gross_lb(PlaneId plane) noexcept {
+    for (const PlaneGross& g : kGross) {
+        if (g.plane == plane) {
+            return g.lb;
+        }
+    }
+    return 0.0f;
+}
+
+std::span<const ArmourStep> all_armour() noexcept {
+    return kArmour;
 }
 
 } // namespace wof

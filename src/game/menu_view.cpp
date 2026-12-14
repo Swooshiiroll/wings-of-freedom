@@ -131,9 +131,20 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
         const Outfit& fits = r.fits[static_cast<std::size_t>(plane)];
         int n = 0;
         int of = 0;
-        for (int p = 0; p < kFitParts; ++p) {
+        for (int p = 0; p < kListParts; ++p) {
             const auto part = static_cast<FitPart>(p);
-            if (ladder_steps(plane, part) > 1) {
+            if (part == FitPart::Armour) {
+                // ARMOUR counts once, as its one row (owner, 2026-12-12): off the factory's if
+                // any zone or TANKS is (#315).
+                bool zones = false;
+                bool changed = false;
+                for (int z = 0; z < kArmourZones; ++z) {
+                    zones = zones || ladder_steps(plane, zone_part(z)) > 1;
+                    changed = changed || fits.at(zone_part(z)) != 0;
+                }
+                of += zones ? 1 : 0;
+                n += zones && changed ? 1 : 0;
+            } else if (ladder_steps(plane, part) > 1) {
                 ++of;
                 n += fits.at(part) > 0 ? 1 : 0;
             }
