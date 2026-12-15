@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -62,6 +63,19 @@ struct GameRules {
     int mult_timer_s = 20; // 10, 15, 20, 30, 45, 60
     friend bool operator==(const GameRules&, const GameRules&) = default;
 };
+
+// Each timed row's choices, in seconds, in the page's order.
+inline constexpr std::array<int, 12> kDelayChoices{5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60};
+inline constexpr std::array<int, 4> kRunwayTimeChoices{15, 30, 45, 60};
+inline constexpr std::array<int, 6> kReturnWindowChoices{15, 30, 45, 60, 90, 120};
+inline constexpr std::array<int, 7> kCooldownChoices{30, 45, 60, 90, 120, 150, 180};
+inline constexpr std::array<int, 4> kVoteChoices{10, 15, 20, 30};
+inline constexpr std::array<int, 4> kSosWindowChoices{15, 30, 45, 60};
+inline constexpr std::array<int, 6> kMultTimerChoices{10, 15, 20, 30, 45, 60};
+
+// Whether every rule is one of its choices: at least one nation ticked, each timed row one of its
+// own (a network message's rules are checked with it).
+[[nodiscard]] bool rules_valid(const GameRules& r) noexcept;
 
 // Whose page it is.
 struct RulesContext {

@@ -179,7 +179,13 @@ void ClientSync::on_snapshot(const Snapshot& s, const Rules& rules) {
     newest_ = s.tick;
     world_.waves = s.waves;
     world_.base = s.base;
-    world_.match = s.match;
+    {
+        // The game rules came with GameStart and aren't in a snapshot (they can't change in a
+        // battle), so they're kept.
+        const GameRules rules_kept = world_.match.rules;
+        world_.match = s.match;
+        world_.match.rules = rules_kept;
+    }
     world_.seats = s.seats;
     if (world_.bodies.size() < s.bodies) {
         world_.bodies.resize(s.bodies, unseen());

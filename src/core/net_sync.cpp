@@ -289,18 +289,19 @@ Seat read_seat(ByteReader& r) {
 void write_state(ByteWriter& w, const WaveState& v, const BaseState& b, const Match& m) {
     w.u8(pack({v.enabled, v.cleared, b.sos_used, b.sos_open, b.escort_waiting, b.shut_for_wave,
                b.pending, b.window_sos}));
-    w.u8(pack({m.over}));
+    w.u8(pack({m.over, b.window_cleared}));
     put_enum(w, v.enemy);
     for (const int n : {v.next, v.current, v.waiting, v.kills, v.raids, v.through, m.sos.caller,
                         m.sos_caller, m.escort_pot}) {
         put_vint(w, n);
     }
-    for (const float f : {v.timer_s, v.since_s, b.closed_s, b.window_s, b.escort_in_s,
+    for (const float f : {v.timer_s, v.since_s, b.closed_s, b.window_s, b.out_s, b.escort_in_s,
                           b.escort_leave_s, m.sos.timer_s, m.mid_x, m.mid_y, m.mid_z}) {
         w.f32(f);
     }
     w.u32(m.sos.confirmed);
     w.u32(b.landers);
+    w.u32(b.landed);
 }
 
 void read_state(ByteReader& r, WaveState& v, BaseState& b, Match& m) {
@@ -313,18 +314,21 @@ void read_state(ByteReader& r, WaveState& v, BaseState& b, Match& m) {
     b.shut_for_wave = bit(f, 5);
     b.pending = bit(f, 6);
     b.window_sos = bit(f, 7);
-    m.over = bit(r.u8(), 0);
+    const std::uint8_t f2 = r.u8();
+    m.over = bit(f2, 0);
+    b.window_cleared = bit(f2, 1);
     v.enemy = get_enum(r, Nation::USSR);
     for (int* n : {&v.next, &v.current, &v.waiting, &v.kills, &v.raids, &v.through, &m.sos.caller,
                    &m.sos_caller, &m.escort_pot}) {
         *n = get_vint(r);
     }
-    for (float* x : {&v.timer_s, &v.since_s, &b.closed_s, &b.window_s, &b.escort_in_s,
+    for (float* x : {&v.timer_s, &v.since_s, &b.closed_s, &b.window_s, &b.out_s, &b.escort_in_s,
                      &b.escort_leave_s, &m.sos.timer_s, &m.mid_x, &m.mid_y, &m.mid_z}) {
         *x = r.f32();
     }
     m.sos.confirmed = r.u32();
     b.landers = r.u32();
+    b.landed = r.u32();
 }
 
 // --- Rounds, bombs and events -----------------------------------------------------------------
@@ -758,9 +762,6 @@ void write_rules(ByteWriter& w, const GameRules& g) {
 GameRules read_rules(ByteReader& r) {
     GameRules g;
     g.enemy_nations = r.u8();
-    if (g.enemy_nations == 0 || g.enemy_nations > (kEnemyUS | kEnemyGermany | kEnemyUK)) {
-        r.fail(); // one always stays ticked
-    }
     g.style = get_enum(r, FightStyle::Mixed);
     g.waves = get_enum(r, WaveScaling::Double);
     g.friendly_fire = get_enum(r, FriendlyFire::All);
@@ -778,6 +779,9 @@ GameRules read_rules(ByteReader& r) {
     for (int* v : {&g.delay_s, &g.runway_time_s, &g.return_window_s, &g.cooldown_s, &g.vote_s,
                    &g.sos_window_s, &g.mult_timer_s}) {
         *v = r.u16();
+    }
+    if (!rules_valid(g)) {
+        r.fail(); // a nation always ticked, each timed row one of its choices
     }
     return g;
 }

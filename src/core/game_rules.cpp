@@ -1,6 +1,7 @@
 #include "core/game_rules.hpp"
 
 #include <algorithm>
+#include <span>
 #include <utility>
 
 namespace wof {
@@ -256,6 +257,18 @@ std::uint8_t enemy_bit(Nation n) noexcept {
     default:
         return 0;
     }
+}
+
+bool rules_valid(const GameRules& r) noexcept {
+    const auto one_of = [](int v, std::span<const int> choices) {
+        return std::find(choices.begin(), choices.end(), v) != choices.end();
+    };
+    return r.enemy_nations != 0 &&
+           (r.enemy_nations & ~(kEnemyUS | kEnemyGermany | kEnemyUK)) == 0 &&
+           one_of(r.delay_s, kDelayChoices) && one_of(r.runway_time_s, kRunwayTimeChoices) &&
+           one_of(r.return_window_s, kReturnWindowChoices) &&
+           one_of(r.cooldown_s, kCooldownChoices) && one_of(r.vote_s, kVoteChoices) &&
+           one_of(r.sos_window_s, kSosWindowChoices) && one_of(r.mult_timer_s, kMultTimerChoices);
 }
 
 std::vector<Nation> ticked_nations(const GameRules& r) {

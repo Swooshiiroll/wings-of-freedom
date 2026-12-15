@@ -484,3 +484,218 @@ TEST_CASE("The Multiplier: Timed's window, Per Wave's clear, Persistent's shot d
     fly(w, r, kTickSeconds);
     CHECK(w.seats[1].score.chain == 0);
 }
+
+TEST_CASE("Every default rule is one of its choices, and nothing else is") {
+    CHECK(rules_valid(GameRules{}));
+    CHECK(rules_valid(default_rules(RulesContext{false, false, false})));
+    GameRules r;
+    r.enemy_nations = 0;
+    CHECK_FALSE(rules_valid(r));
+    r = GameRules{};
+    r.enemy_nations = 8; // no such nation
+    CHECK_FALSE(rules_valid(r));
+    for (int* v : {&r.delay_s, &r.runway_time_s, &r.return_window_s, &r.cooldown_s, &r.vote_s,
+                   &r.sos_window_s, &r.mult_timer_s}) {
+        r = GameRules{};
+        const int kept = *v;
+        *v = 0;
+        CHECK_FALSE(rules_valid(r));
+        *v = kept + 1;
+        CHECK_FALSE(rules_valid(r));
+    }
+}
+
+TEST_CASE(
+    "The runway dial: the cooldown its full turn, the longest wait while pending, Once full") {
+    World w;
+    w.match.rules.cooldown_s = 90;
+    CHECK(runway_dial(w).closed_s == 0.0f); // open
+    CHECK(runway_dial(w).full_s == doctest::Approx(90.0f));
+    w.base.closed_s = 40.0f;
+    CHECK(runway_dial(w).closed_s == doctest::Approx(40.0f));
+    CHECK(runway_dial(w).full_s == doctest::Approx(90.0f));
+    w.base.pending = true; // a lander's 25 s left at base, then the cooldown
+    w.base.closed_s = 115.0f;
+    CHECK(runway_dial(w).closed_s == doctest::Approx(115.0f));
+    CHECK(runway_dial(w).full_s == doctest::Approx(115.0f));
+    w.base = BaseState{};
+    w.base.shut_for_wave = true; // Once: full until the clear
+    CHECK(runway_dial(w).closed_s == doctest::Approx(90.0f));
+    CHECK(runway_dial(w).full_s == doctest::Approx(90.0f));
+}
+
+TEST_CASE("Wave Scaling scales the players' grown wave once, and the most in the air with it") {
+    // Three players: each after the first adds half (mp.wave_per_player), so twice the wave; Half
+    // makes it the wave again, rounded once.
+    Rules r;
+    World w = game(r, 3);
+    w.match.rules.waves = WaveScaling::Half;
+    w.waves = start_waves(r, Nation::Germany, 5);
+    int brought = -1;
+    for (int t = 0; t < 30 * kTicksPerSecond && brought < 0; ++t) {
+        step(w, std::vector<InputCommand>(3), r);
+        for (const Event& e : w.events) {
+            brought = e.kind == EventKind::WaveArrived ? static_cast<int>(e.damage) : brought;
+        }
+    }
+    const int n = wave_fighters(5, r.wave.raid_every);
+    CHECK(brought == static_cast<int>(std::floor(static_cast<float>(n) * 2.0f * 0.5f + 0.5f)));
+
+    // The most in the air at once is scaled too.
+    for (const WaveScaling s : {WaveScaling::Standard, WaveScaling::Double}) {
+        Rules few;
+        few.wave.max_alive = 2;
+        World v = alone(few);
+        v.match.rules.waves = s;
+        v.waves = start_waves(few, Nation::Germany, 9);
+        REQUIRE(wave_fighters(9, few.wave.raid_every) > 4);
+        for (int t = 0; t < 15 * kTicksPerSecond; ++t) {
+            step(v, std::vector<InputCommand>(1), few);
+        }
+        CAPTURE(static_cast<int>(s));
+        CHECK(static_cast<int>(v.pilots.size()) == (s == WaveScaling::Double ? 4 : 2));
+    }
+}
+
+TEST_CASE("A flak gun pays by the Points rule") {
+    for (const PointsRule rule : {PointsRule::Individual, PointsRule::Split}) {
+        Rules r;
+        World w = game(r, 2);
+        w.match.rules.points = rule;
+        w.events.clear();
+        w.events.push_back(Event{EventKind::FlakDown, 0, 1, 0.0f, 0.0f, 0.0f, 1.0f}); // heavy
+        seats_score(w, r);
+        CAPTURE(static_cast<int>(rule));
+        const int heavy = r.score.flak_heavy;
+        if (rule == PointsRule::Individual) {
+            CHECK(w.seats[0].score.points == 0);
+            CHECK(w.seats[1].score.points == heavy);
+        } else {
+            const int half = static_cast<int>(std::floor(static_cast<float>(heavy) / 2.0f + 0.5f));
+            CHECK(w.seats[0].score.points == half);
+            CHECK(w.seats[1].score.points == half);
+        }
+    }
+}
+
+TEST_CASE("Multiplier Per Wave in a co-op game: a wave's clear ends everyone's chain") {
+    Rules r;
+    World w = game(r, 2);
+    w.match.rules.multiplier = MultiplierRule::PerWave;
+    for (Seat& seat : w.seats) {
+        seat.score.chain = 3;
+    }
+    w.events.clear();
+    w.events.push_back(Event{EventKind::WaveCleared, 1, -1, 0.0f, 0.0f, 0.0f, 0.0f});
+    seats_score(w, r);
+    CHECK(w.seats[0].score.chain == 0);
+    CHECK(w.seats[1].score.chain == 0);
+    // Under Timed a clear leaves it.
+    w.match.rules.multiplier = MultiplierRule::Timed;
+    w.seats[0].score.chain = 3;
+    w.seats[0].score.chain_s = 10.0f;
+    seats_score(w, r);
+    CHECK(w.seats[0].score.chain == 3);
+}
+
+TEST_CASE("Life Rule Wave Clear: shot down in the break, back at once") {
+    Rules r;
+    World w = game(r, 2);
+    w.match.rules.life = LifeRule::WaveClear;
+    w.waves = start_waves(r, Nation::Germany, 1);
+    w.waves.current = 1;
+    w.waves.cleared = true; // the break: no wave in the air
+    w.waves.timer_s = 1000.0f;
+    w.bodies[0].outcome = Outcome::Crashed;
+    fly(w, r, kTickSeconds);
+    REQUIRE(w.seats[0].deaths == 1);
+    fly(w, r, kTickSeconds);
+    CHECK(w.seats[0].state == SeatState::Flying);
+}
+
+TEST_CASE("SOS Once per Player under Democratic: the asker's is spent, not the confirmer's") {
+    Rules r;
+    World w = game(r, 2);
+    w.match.rules.sos = SosRule::OncePerPlayer;
+    w.base.closed_s = 60.0f;
+    press_sos(w, r, 0);
+    REQUIRE(has_event(w, EventKind::SosAsked));
+    press_sos(w, r, 1); // the other one confirms
+    REQUIRE(w.base.sos_open);
+    CHECK(w.seats[0].sos_used);
+    CHECK_FALSE(w.seats[1].sos_used);
+}
+
+TEST_CASE("A window closes once its landers are off again and nobody flying is left to land") {
+    Rules r;
+    World w = game(r, 2);
+    const float cooldown = static_cast<float>(w.match.rules.cooldown_s);
+    land_seat(w, 0);
+    land_seat(w, 1);
+    fly(w, r, 0.2f);
+    REQUIRE(w.seats[0].state == SeatState::AtBase);
+    REQUIRE(w.seats[1].state == SeatState::AtBase);
+    request_take_off(w, 0);
+    request_take_off(w, 1);
+    fly(w, r, 3.0f * kTickSeconds);
+    CHECK(w.base.window_s < 0.0f);            // closed: everyone has landed in it
+    CHECK(w.base.closed_s > cooldown - 1.0f); // the cooldown from the last take-off
+    CHECK(runway_shut(w.base));
+}
+
+TEST_CASE(
+    "While someone flying can still land, the window runs to its end, the cooldown from there") {
+    Rules r;
+    World w = game(r, 2);
+    const float cooldown = static_cast<float>(w.match.rules.cooldown_s);
+    const float window = static_cast<float>(w.match.rules.return_window_s);
+    land_seat(w, 0);
+    fly(w, r, 0.2f);
+    REQUIRE(w.seats[0].state == SeatState::AtBase);
+    request_take_off(w, 0);
+    fly(w, r, 1.0f);
+    REQUIRE(w.seats[0].state == SeatState::Flying);
+    CHECK(w.base.window_s > 0.0f); // seat 1 hasn't landed: it runs on
+    CHECK_FALSE(runway_shut(w.base));
+    fly(w, r, window - 1.0f);
+    CHECK(w.base.window_s < 0.0f);
+    CHECK(w.base.closed_s > cooldown - 1.0f); // from the window's end
+}
+
+TEST_CASE(
+    "If the last who could land is shot down, the window closes, its cooldown from the take-off") {
+    Rules r;
+    World w = game(r, 2);
+    const float cooldown = static_cast<float>(w.match.rules.cooldown_s);
+    land_seat(w, 0);
+    fly(w, r, 0.2f);
+    REQUIRE(w.seats[0].state == SeatState::AtBase);
+    request_take_off(w, 0);
+    fly(w, r, 10.0f);
+    REQUIRE(w.base.window_s > 0.0f);
+    w.bodies[1].outcome = Outcome::Crashed; // seat 1, the only one who could still land
+    fly(w, r, 2.0f * kTickSeconds);
+    CHECK(w.base.window_s < 0.0f);
+    CHECK(w.base.closed_s == doctest::Approx(cooldown - 10.0f).epsilon(0.02));
+}
+
+TEST_CASE("Runway Usage Once: a wave's clear while the window runs counts, and leaves it open") {
+    Rules r;
+    World w = game(r, 2);
+    w.match.rules.runway = RunwayUsage::Once;
+    w.waves = start_waves(r, Nation::Germany, 1);
+    w.waves.current = 1;
+    w.waves.timer_s = 1000.0f;
+    const int e = far_enemy(w, r);
+    land_seat(w, 0);
+    fly(w, r, 5.0f);
+    REQUIRE(w.base.window_s > 0.0f);
+    w.bodies[static_cast<std::size_t>(e)].outcome = Outcome::ShotDown; // cleared in the window
+    fly(w, r, 0.1f);
+    REQUIRE(w.waves.cleared);
+    REQUIRE(w.base.window_s > 0.0f);
+    fly(w, r, static_cast<float>(w.match.rules.return_window_s));
+    CHECK(w.base.window_s < 0.0f);
+    CHECK_FALSE(w.base.shut_for_wave); // the break can be used to land
+    CHECK_FALSE(runway_shut(w.base));
+}

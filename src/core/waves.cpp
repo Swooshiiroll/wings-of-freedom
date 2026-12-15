@@ -36,13 +36,18 @@ Nation nation_for(World& w) {
     return ticked[w.rng.next_below(static_cast<std::uint32_t>(ticked.size()))];
 }
 
-// The type a fighter of wave n flies: from its nation's line's steps for it, either when there
+// The type a fighter of wave n of `nation` flies: from that line's steps for it, either when there
 // are two.
-PlaneId fighter_for(World& w, const Rules& rules, int n) {
-    const FighterLine line = fighter_line(nation_for(w));
+PlaneId fighter_of(World& w, const Rules& rules, int n, Nation nation) {
+    const FighterLine line = fighter_line(nation);
     const TierSpan span = enemy_steps(n, rules.wave.tier_every, static_cast<int>(line.size()));
     const int step = span.lo == span.hi || w.rng.next_below(2) == 0 ? span.lo : span.hi;
     return line[static_cast<std::size_t>(step)];
+}
+
+// The same, its nation from the ticked ones (nation_for).
+PlaneId fighter_for(World& w, const Rules& rules, int n) {
+    return fighter_of(w, rules, n, nation_for(w));
 }
 
 // An enemy fighter's style (Enemy Fighting Style, #361): Mixed is today's random pick; any other
@@ -145,7 +150,7 @@ void raid(World& w, const Rules& rules, int n) {
 
     std::vector<PlaneId> guard;
     for (int e = 0; e < escorts; ++e) {
-        guard.push_back(fighter_for(w, rules, n));
+        guard.push_back(fighter_of(w, rules, n, w.waves.enemy)); // one nation per raid (#361)
     }
     spawn_raid(w, rules, type, count, guard, skill_of(rules.ai, n), x, y, z, heading);
     // who: the wave; by: its escorts; damage: its bombers; x, y, z: the formation.

@@ -564,7 +564,8 @@ TEST_CASE("The escort's kills pay whoever lands under its SOS, and nobody else")
     CHECK(w.seats[0].last.points == r.score.fighter_points / 2); // before the SOS's half
 }
 
-TEST_CASE("An escort not here yet meets the take-off that ends the SOS, and leaves on time") {
+TEST_CASE(
+    "An escort not here yet meets the first take-off from an SOS landing, and leaves on time") {
     Rules r;
     World w = game(r, 2);
     w.base.closed_s = 60.0f;
@@ -579,6 +580,7 @@ TEST_CASE("An escort not here yet meets the take-off that ends the SOS, and leav
     fly(w, r, kTickSeconds);
     CHECK(escorts_flying(w) == r.base.escorts);
     CHECK(w.base.escort_in_s < 0.0f);
+    CHECK(w.base.sos_open); // the SOS Window still runs: the escort's leaving goes by the take-off
     fly(w, r, r.base.escort_after_s + 1.0f);
     CHECK(escorts_flying(w) == 0); // all heading home
 }

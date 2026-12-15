@@ -478,6 +478,30 @@ TEST_CASE("Older snapshots, and one for another seat, change nothing") {
     CHECK(c.newest() == 100);
 }
 
+TEST_CASE("The host's game rules stay in the player's game through its snapshots") {
+    Rules r;
+    r.add_fit(Fit{PlaneId::P12E, Outfit{}});
+    r.add_fit(Fit{PlaneId::P12E, Outfit{}});
+    World w;
+    start_seats(w, r, 2, 0b11u);
+    w.match.rules.sos = SosRule::Disabled;
+    w.match.rules.player_aim = PlayerAim::Tight;
+    w.match.rules.cooldown_s = 90;
+    GameStart g;
+    g.fits = r.fits;
+    g.rules = w.match.rules;
+    ClientSync c;
+    c.start(g, 1, r);
+    CHECK(c.world().match.rules == g.rules);
+    w.tick = 100;
+    w.match.over = true; // the snapshot's own match news still comes through
+    const std::vector<std::uint32_t> ended(w.bodies.size(), 0);
+    c.on_snapshot(make_snapshot(w, 1, 0, 0, ended), r);
+    REQUIRE(c.newest() == 100);
+    CHECK(c.world().match.rules == g.rules); // a snapshot doesn't carry them (#361)
+    CHECK(c.world().match.over);
+}
+
 TEST_CASE("The host sends the flak when a gun changes, and the player's game shows it") {
     Rules r;
     World w;

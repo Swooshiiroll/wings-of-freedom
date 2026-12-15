@@ -73,7 +73,7 @@ The singleplayer Escalation (`flight.md`, Waves; `base.md`), flown together agai
     goes to the host as it's made.
 - **The battle never pauses** for a landing. (proposed) The Esc menu doesn't pause it either.
 - **Landing:** crossing the south edge lands you, as in singleplayer, with full service
-  (`base.md`). The battle goes on, and after **30 s** at base (`mp.base_s`) you're put back in
+  (`base.md`). The battle goes on, and after **30 s** at base (the Runway Time game rule; was `mp.base_s`) you're put back in
   the air. The panel (owner, 2026-12-12):
   - **Take off** leaves sooner;
   - **Hangar** opens the hangar on your multiplayer save, for fits and a change of plane (it
@@ -96,7 +96,7 @@ The singleplayer Escalation (`flight.md`, Waves; `base.md`), flown together agai
       button for a pad player), with the time left. An alert sound comes with sound (v0.3).
     - **Every other player flying** must hold SOS to confirm. Then the runway opens and the
       escort comes.
-    - Not confirmed in **15 s** (`mp.sos_confirm_s`), the request lapses, and the team's SOS is
+    - Not confirmed in **15 s** (the Vote Timer game rule; was `mp.sos_confirm_s`), the request lapses, and the team's SOS is
       still unused.
     - With nobody else flying, the caller's SOS is called at once.
   - It opens the runway until the next take-off from a landing closes it. **Everyone who lands
@@ -126,7 +126,7 @@ The singleplayer Escalation (`flight.md`, Waves; `base.md`), flown together agai
     flak). With no kills yet, or a tie, it's a random pick among the tied players, and the pick
     holds while that player is still among the most. (#361: bots count too, a neutral bot never;
     `bots_and_rules.md`.)
-- **Shot down:** you **respawn 10 s after your crash** (`mp.respawn_s`; owner: from the plane
+- **Shot down:** you **respawn 10 s after your crash** (the Delay game rule; was `mp.respawn_s`; owner: from the plane
   hitting the ground, not from being shot down), taking off from your formation spot. Meanwhile
   the view **follows a teammate's plane**, Left and Right to switch. The countdown and whom you're
   watching are on the dashboard's **message strip** (owner, 2026-12-12): `RESPAWN IN 7 - WATCHING
@@ -591,10 +591,10 @@ Built in #338's PR 7; the owner's answers of 2026-12-13 are marked (owner).
     Tolerance can now set it for everyone; its default, User, keeps this);
   - **the enemy height rule** and **Mid-air collisions** (with enemies) become lobby settings.
     Friendly fire covers teammates.
-- **Tuning** (format 43, #338): `mp.base_s`, `mp.respawn_s`, `mp.wave_per_player`,
-  `mp.sos_confirm_s`, `mp.formation_right_u`, `mp.formation_back_u`, `mp.countdown_s`,
+- **Tuning** (format 43, #338): `mp.wave_per_player`, `mp.formation_right_u`, `mp.formation_back_u`, `mp.countdown_s`,
   `net.snapshot_hz` and `net.timeout_s`. The host's tuning is the game's: the host sends its
-  numbers at join, so everyone flies by the same rules.
+  numbers at join, so everyone flies by the same rules. (`mp.base_s`, `mp.respawn_s` and
+  `mp.sos_confirm_s` went in format 49: the game rules set them, #361.)
 - **The base, SOS and escort** (`base.md`): one runway and one SOS for the team in Co-op.
 - **Waves** (`flight.md`, Waves): more per player, from the players' middle, never called early.
 - **The mission intro** (#233): the co-op opening at the game's start (above, Co-op Escalation);

@@ -44,11 +44,17 @@ struct BaseState {
     // Multiplayer: a window ran out with planes that landed in it still at base: the runway is
     // shut, and its cooldown starts at the last of their take-offs.
     bool pending = false;
-    // Multiplayer: the Return Window, or the SOS Window, running out (negative: none), and the
-    // seats that landed in it still at base (a bit each).
+    // Multiplayer: the Return Window, or the SOS Window, running out (negative: none); the seats
+    // that landed in it still at base, and every seat that landed in it (a bit each).
     float window_s = -1.0f;
     bool window_sos = false;
     std::uint32_t landers = 0;
+    std::uint32_t landed = 0;
+    // While a window runs with every lander off again: how long since the last took off (negative:
+    // one is still at base). With nobody flying left who hasn't landed in it, the window closes and
+    // its cooldown counts from that take-off (owner, #361).
+    float out_s = -1.0f;
+    bool window_cleared = false;  // a wave's clear came while it ran: under Once it counts (owner)
     bool sos_used = false;        // the team's SOS: this wave (Every Wave), or this game
     bool sos_open = false;        // the SOS opened it: landings are SOS landings
     float escort_in_s = -1.0f;    // until the escort arrives; negative: none coming
@@ -63,6 +69,14 @@ inline constexpr float kTrainingRunwayS = 120.0f;
 
 // Whether the runway is shut: landing turns you back, and an SOS can open it.
 [[nodiscard]] bool runway_shut(const BaseState& s) noexcept;
+// The dashboard's runway dial (#361): how long the runway is still shut (0: open), and the
+// needle's whole turn. Its full mark is the Runway Cooldown, or more while a window's landers are
+// still at base (the longest the wait can still be); under Once it reads full until the clear.
+struct RunwayDial {
+    float closed_s = 0.0f;
+    float full_s = 0.0f;
+};
+[[nodiscard]] RunwayDial runway_dial(const World& w) noexcept;
 // Whether an SOS can be called for seat `seat` (singleplayer: 0) by the SOS rule: not Disabled,
 // the team's unused (Every Wave, Once per Game) or that player's (Once per Player), or any time
 // (Unlimited). The runway must also be shut (call_sos).

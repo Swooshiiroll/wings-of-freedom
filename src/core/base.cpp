@@ -119,27 +119,35 @@ void open_runway(BaseState& s) noexcept {
     s.window_s = -1.0f;
     s.window_sos = false;
     s.landers = 0;
+    s.landed = 0;
+    s.out_s = -1.0f;
+    s.window_cleared = false;
 }
 
-// Multiplayer: the Return or SOS Window has run out. The SOS ends with its own (owner), and the
-// runway shuts by Runway Usage: until the next wave's clear (Once), or for the cooldown from its
-// landers' last take-off (Cooldown).
-void end_window(World& w) {
+// Multiplayer: the Return or SOS Window is over: run out, or closed with nobody left to land in it
+// (base_tick). The SOS ends with its own (owner), and the runway shuts by Runway Usage: until the
+// next wave's clear (Once; a clear while the window ran counts, and leaves it open, owner), or for
+// the cooldown from its landers' last take-off (Cooldown), `since_out` seconds ago.
+void end_window(World& w, float since_out = 0.0f) {
     BaseState& s = w.base;
     const GameRules& g = w.match.rules;
+    const bool cleared = s.window_cleared;
     s.window_s = -1.0f;
+    s.landed = 0;
+    s.out_s = -1.0f;
+    s.window_cleared = false;
     if (s.window_sos) {
         s.sos_open = false;
         s.window_sos = false;
     }
     switch (g.runway) {
     case RunwayUsage::Once:
-        s.shut_for_wave = true;
+        s.shut_for_wave = !cleared;
         s.landers = 0;
         break;
     case RunwayUsage::Cooldown:
         if (s.landers == 0) {
-            s.closed_s = static_cast<float>(g.cooldown_s);
+            s.closed_s = std::max(0.0f, static_cast<float>(g.cooldown_s) - since_out);
         } else {
             s.pending = true;
         }
@@ -150,10 +158,29 @@ void end_window(World& w) {
     }
 }
 
+// Whether a player is flying who hasn't landed in the window: someone who can still land in it.
+[[nodiscard]] bool someone_to_land(const World& w) noexcept {
+    for (std::size_t i = 0; i < w.seats.size() && i < 32; ++i) {
+        const Body& b = w.bodies[i];
+        if (w.seats[i].state == SeatState::Flying && b.outcome == Outcome::Flying &&
+            !b.damage.going_down && ((w.base.landed >> i) & 1u) == 0u) {
+            return true;
+        }
+    }
+    return false;
+}
+
 } // namespace
 
 bool runway_shut(const BaseState& s) noexcept {
     return s.closed_s > 0.0f || s.shut_for_wave || s.pending;
+}
+
+RunwayDial runway_dial(const World& w) noexcept {
+    RunwayDial d;
+    d.full_s = std::max(static_cast<float>(w.match.rules.cooldown_s), w.base.closed_s);
+    d.closed_s = w.base.shut_for_wave ? d.full_s : w.base.closed_s;
+    return d;
 }
 
 bool sos_available(const World& w, int seat) noexcept {
@@ -216,20 +243,34 @@ void base_tick(World& w, const Rules& rules, float dt) {
         say(w, EventKind::RunwayOpened, at);
     }
     if (seats) {
-        // The Return or SOS Window runs its full time (owner).
-        if (s.window_s >= 0.0f) {
-            s.window_s -= dt;
-            if (s.window_s <= 0.0f) {
-                end_window(w);
-            }
+        if (s.window_s >= 0.0f && std::any_of(w.events.begin(), w.events.end(), [](const Event& e) {
+                return e.kind == EventKind::WaveCleared;
+            })) {
+            s.window_cleared = true;
         }
-        // Its landers still at base: shut, for the longest the wait can still be, until the last
-        // takes off and the cooldown starts (owner).
-        for (std::size_t i = 0; i < w.seats.size(); ++i) {
+        for (std::size_t i = 0; i < w.seats.size() && i < 32; ++i) {
             if (w.seats[i].state != SeatState::AtBase) {
                 s.landers &= ~(1u << i);
             }
         }
+        // The Return or SOS Window runs its full time while someone can still land in it (owner):
+        // once every lander is off again and nobody flying is left who hasn't landed, it closes,
+        // its cooldown from the last take-off.
+        if (s.window_s >= 0.0f) {
+            if (s.landers != 0u) {
+                s.out_s = -1.0f;
+            } else {
+                s.out_s = s.out_s < 0.0f ? 0.0f : s.out_s + dt;
+            }
+            s.window_s -= dt;
+            if (s.window_s <= 0.0f) {
+                end_window(w);
+            } else if (s.landers == 0u && s.landed != 0u && !someone_to_land(w)) {
+                end_window(w, s.out_s);
+            }
+        }
+        // Its landers still at base: shut, for the longest the wait can still be, until the last
+        // takes off and the cooldown starts (owner).
         if (s.pending) {
             if (s.landers == 0) {
                 s.pending = false;
@@ -284,9 +325,13 @@ bool land(World& w, int body) noexcept {
         s.window_sos = s.sos_open;
         s.window_s = static_cast<float>(s.sos_open ? w.match.rules.sos_window_s
                                                    : w.match.rules.return_window_s);
+        s.landed = 0;
+        s.out_s = -1.0f;
+        s.window_cleared = false;
     }
     if (s.window_s >= 0.0f && body >= 0 && body < 32) {
         s.landers |= 1u << static_cast<unsigned>(body);
+        s.landed |= 1u << static_cast<unsigned>(body);
     }
     return s.sos_open;
 }

@@ -34,12 +34,21 @@ them under its version (see CLAUDE.md, "Releasing").
   `settings.txt` and the host from the lobby's settings until the pages go live (B, C). The
   singleplayer trace (`test_trace.cpp`, skipped) is the same hash as on main. Multiplayer's
   defaults change by the spec's Scope list: a landing keeps your multiplier, the windows run
-  their full time (the runway no longer shuts at a take-off), the SOS ends with its window, kills
-  while no player is in the air pay x1 and build nothing, the teamkill penalty docks what the
-  victim lost, and Enemy Aim's Auto-aim acts as Loose (Forgiving). Tuning keys `mp.base_s`,
-  `mp.respawn_s`, `mp.sos_confirm_s`, `base.closed_s` and `score.chain_window_s` are gone (tuning
-  format 49); Training keeps its 2-minute runway. `GameStart` carries the rules and the flak's
-  nations, the snapshot the runway's new state (network protocol 7).
+  their full time (the runway no longer shuts at a take-off), the SOS ends with its window, and
+  kills while no player is in the air pay x1 and build nothing. A window closes early once its
+  landers are off again and nobody flying is left who hasn't landed in it, its cooldown then from
+  the last take-off (otherwise from the window's end); under Once, a clear during the window
+  leaves the runway open (the owner's answers to the review, written into the spec with four
+  more for later steps). On today's non-default settings:
+  the lobby's Teamkill penalty On is now 1:1 (docks what the victim lost, not a fighter's worth),
+  Enemy Aim's Auto-aim acts as Loose (Forgiving), and Mid-air collisions Off (Enemies Only) stops
+  the SOS escort colliding with or dodging enemies too, as the spec has it. A raid's escorts fly
+  its bombers' nation. Tuning keys `mp.base_s`, `mp.respawn_s`, `mp.sos_confirm_s`,
+  `base.closed_s` and `score.chain_window_s` are gone (tuning format 49); Training keeps its
+  2-minute runway. `GameStart` carries the rules (checked against each row's choices,
+  `rules_valid`), FlakNews each gun's nation, and the snapshot the runway's new state and each
+  seat's SOS (network protocol 7); a player's game keeps the rules through its snapshots. The
+  runway dial's numbers are `runway_dial` (core/base).
 - **Bigger land, and a 16-mile map** (#342): the land is drawn at about real size next to your
   plane, which looked far too big for it: fields 100 to 400 m a side (they were 45 to 110 m),
   roads 8 u wide on a 2,048 u grid, the river 96 u wide with a bend every 1,024 u, and the front

@@ -110,14 +110,15 @@ struct TickEvents {
 struct FlakNews {
     Nation nation = Nation::Germany;
     int destroyed = 0;
-    std::vector<FlakGun> guns; // kind, x, y and alive; the rest at its defaults
+    std::vector<FlakGun> guns; // kind, nation, x, y and alive; the rest at its defaults
 };
 [[nodiscard]] FlakNews flak_news(const FlakField& f);
-// Whether two fields' guns look the same (kind, place, alive): no news to send.
+// Whether two fields' guns look the same (kind, nation, place, alive): no news to send.
 [[nodiscard]] bool same_guns(const FlakNews& a, const FlakNews& b) noexcept;
 
-// The game rules, in a message (GameStart's, and the lobby's from #361's step 2C). A rule out of
-// range fails the reader.
+// The game rules, in a message (GameStart's, and the lobby's from #361's step 2C). Rules that
+// aren't valid (rules_valid: an enum out of range, no nation ticked, a time not one of its row's
+// choices) fail the reader.
 void write_rules(ByteWriter& w, const GameRules& g);
 [[nodiscard]] GameRules read_rules(ByteReader& r);
 

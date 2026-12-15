@@ -131,17 +131,21 @@ void leave_seat(World& w, const Rules& rules, int s);
 // A player at base asks to take off before their time there is up.
 void request_take_off(World& w, int s) noexcept;
 
-// The SOS from the players' commands this tick (step() calls it): a request any player flying
-// starts, which the others flying confirm; with nobody else flying it's called at once.
+// The SOS from the players' commands this tick (step() calls it), by the SOS and SOS Voting rules
+// (#361): under Democratic a request any player flying starts, which the others flying confirm
+// within the Vote Timer (with nobody else flying it's called at once); under Open it's called at
+// once.
 void seats_sos(World& w, const Rules& rules, std::span<const InputCommand> commands);
 // A collision's damage, `amount` of hit points lost by body `body` to body `by`: a player's for the
 // teamkill rule, or an enemy's against the player who rammed it (its kill goes by damage done).
 void note_hurt(World& w, int body, int by, float amount);
-// This tick's points from its events (seats_tick runs it): every kill and flak gun pays every
-// player in the game; the kill counts for its `by`; the escort's kills go into the SOS's pot.
+// This tick's points from its events (seats_tick runs it): every kill and flak gun pays by the
+// Points rule (#361), at x1 and building no multiplier while no player is in the air; the kill
+// counts for its `by`; the escort's kills go into the SOS's pot.
 void seats_score(World& w, const Rules& rules);
-// One tick, at the end of step(): the players' landings, crashes and take-offs, their points
-// (everyone's, the kill counted for whoever did the most damage), the middle, and the game's end.
+// One tick, at the end of step(): the players' landings, crashes and take-offs (by the Life Rule
+// and Runway Time), their points (seats_score: the kill counted for whoever did the most damage),
+// the middle, and the game's end.
 void seats_tick(World& w, const Rules& rules);
 
 } // namespace wof

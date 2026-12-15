@@ -2119,11 +2119,9 @@ PanelState panel_state(const World& w, std::size_t you, const Body& before, cons
         s.engine_burning[i] = now.damage.burning[i] && now.outcome == Outcome::Flying;
     }
     s.tick = static_cast<std::uint32_t>(w.tick);
-    // The runway dial (#361): its full mark the cooldown; past it, while a window's landers are
-    // still at base, the longest the wait can still be; under Once, full until the wave's clear.
-    const float cooldown = static_cast<float>(w.match.rules.cooldown_s);
-    s.runway_full_s = std::max(cooldown, w.base.closed_s);
-    s.runway_closed_s = w.base.shut_for_wave ? s.runway_full_s : w.base.closed_s;
+    const RunwayDial dial = runway_dial(w); // (#361)
+    s.runway_full_s = dial.full_s;
+    s.runway_closed_s = dial.closed_s;
     s.sos_used = !sos_available(w, static_cast<int>(you)); // the lamp: red with none to call
     (void)rules;
     return s;
@@ -2800,6 +2798,11 @@ int main(int argc, char** argv) {
                                          Fit{player_type, player_fits});
                 tuning.rules.rederive();
                 start_seats(world, tuning.rules, opts.seats, (1u << opts.seats) - 1u);
+                // The run's enemy, as the game rules' one nation ticked (#361): a seated world's
+                // fighters come from the ticked nations.
+                if (const std::uint8_t bit = enemy_bit(enemy_nation); bit != 0) {
+                    world.match.rules.enemy_nations = bit;
+                }
                 you = static_cast<std::size_t>(opts.seat);
                 for (int s = 0; s < opts.seats; ++s) {
                     world.bodies[static_cast<std::size_t>(s)].look = b.look;

@@ -62,9 +62,10 @@ enum class Team : std::uint8_t { Player, Escort, Enemy };
 // escorts'. Gunners fire only at the other side.
 [[nodiscard]] bool opposed(const World& w, int a, int b) noexcept;
 
-// Whether planes `a` and `b` can run into each other at all, by who they are: not your escort and
-// you or itself, nothing training keeps unhurt, and with the Mid-air collisions option off nothing
-// with a player. collide() (core/world.cpp) uses it too, so pilots evade exactly what can hit them.
+// Whether planes `a` and `b` can run into each other at all, by who they are and the game rules
+// (#361): not your escort and you or itself, nothing training keeps unhurt; enemies with each other
+// unless Collisions is Off, an enemy with a player or the SOS escort only under On, teammates by
+// Friendly Fire. collide() (core/world.cpp) uses it too, so pilots evade exactly what can hit them.
 [[nodiscard]] bool can_collide(const World& w, const Rules& rules, int a, int b) noexcept;
 [[nodiscard]] const char* phase_name(Phase p) noexcept;
 

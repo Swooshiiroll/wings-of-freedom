@@ -584,6 +584,36 @@ TEST_CASE("Your rounds follow your aim rule, an AI pilot's the enemy's") {
     }
 }
 
+TEST_CASE("Player Aiming Tolerance: the host's rule for every player's rounds, or their own") {
+    // The same drone 6 u above the line of fire: Loose (Forgiving) hits it, Tight (Strict) doesn't.
+    // The seat's own choice is the opposite of the rule each time, so only the rule can decide.
+    struct Case {
+        PlayerAim rule;
+        HeightRule own;
+        bool hits;
+    };
+    for (const Case c : {Case{PlayerAim::Loose, HeightRule::Strict, true},
+                         Case{PlayerAim::Tight, HeightRule::Forgiving, false},
+                         Case{PlayerAim::User, HeightRule::Forgiving, true},
+                         Case{PlayerAim::User, HeightRule::Strict, false}}) {
+        Rules r = fifty_rules();
+        r.height_rule = HeightRule::AutoAim; // singleplayer's own: not a seat's
+        World w = one_plane(r);
+        w.seats.resize(1); // a network game's seat 0, flying body 0
+        w.seats[0].state = SeatState::Flying;
+        w.seats[0].aim = c.own;
+        w.match.rules.player_aim = c.rule;
+        w.targets.push_back(drone_at(1440.0f, 2150.0f, 106.0f));
+        fire_weapons(w, 0, fire(true), r);
+        for (int i = 0; i < 50; ++i) {
+            move_projectiles(w, r);
+        }
+        CAPTURE(static_cast<int>(c.rule));
+        CAPTURE(static_cast<int>(c.own));
+        CHECK((w.targets[0].hits > 0) == c.hits);
+    }
+}
+
 TEST_CASE("The wings are part of the target; a round out to one side strikes that wing") {
     const Rules r;
     Body b = new_plane(r, PlaneId::P26A, 1000.0f, 1000.0f, 0.0f); // heading north

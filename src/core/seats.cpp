@@ -14,7 +14,8 @@ namespace {
     return static_cast<std::size_t>(s);
 }
 
-// A seat's plane in the fight: flying, and not falling.
+// A seat's plane in the fight: flying, and not falling (design/bots_and_rules.md's "players
+// flying").
 [[nodiscard]] bool fit_to_fly(const World& w, int s) noexcept {
     const Body& b = w.bodies[at(s)];
     return w.seats[at(s)].state == SeatState::Flying && b.outcome == Outcome::Flying &&
@@ -72,14 +73,6 @@ void update_middle(World& w) noexcept {
     }
 }
 
-// Whether seat `s` is in the air: flying, and not on its way down (design/bots_and_rules.md, the
-// players flying).
-bool in_air(const World& w, int s) noexcept {
-    const Body& b = w.bodies[at(s)];
-    return w.seats[at(s)].state == SeatState::Flying && b.outcome == Outcome::Flying &&
-           !b.damage.going_down;
-}
-
 // Every seat's chain ends: the multiplier starts again.
 void reset_chains(World& w) noexcept {
     for (Seat& seat : w.seats) {
@@ -109,7 +102,7 @@ void score_seats(World& w, const Rules& rules) {
     // resets, and kills pay x1 and build nothing.
     std::vector<int> flying;
     for (int s = 0; s < static_cast<int>(w.seats.size()); ++s) {
-        if (in_air(w, s)) {
+        if (fit_to_fly(w, s)) {
             flying.push_back(s);
         }
     }

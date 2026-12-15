@@ -199,11 +199,16 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
     **10 s**. It counts from the crash, as today's respawn does.
   - **Permadeath:** shot down, you're out until the game ends. Leaving and joining again doesn't
     bring you back (owner): the host knows you by your key (and by name and IP, as for saves), and
-    you watch the battle until the next game.
+    you watch the battle until the next game. A player out for good still counts as in the game
+    for the waves' size (owner, 2026-12-14), so losing players makes it harder.
   - **Wave Clear:** you take off again when the current wave is cleared. Shot down in the break
     between waves, when no wave is in the air, you take off at once (owner).
   - **Instant:** you take off again the moment your plane hits the ground.
   - Respawning takes off from your formation spot, as today.
+  - **The message strip** while you're down (owner, 2026-12-14; it replaces today's `RESPAWN IN 7 -
+    WATCHING OSPREY`): Permadeath `DEAD - WATCHING: OSPREY`, Wave Clear `OUT: STAND-BY -
+    WATCHING: OSPREY`, Time Delay `OUT: 7 - WATCHING: OSPREY` (the respawn's countdown).
+    Left/Right still switch whom you watch.
   - **Bots** follow it too (owner).
   - **The game ends** when every player is down at once, as today (owner): bots don't keep it
     going. Under Permadeath, that's when the last player is shot down. (Under Wave Clear, every
@@ -220,13 +225,21 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
     Default **30 s**. Hint: *How long players have to land after the first player lands.*
     - The **first landing** while the runway is open starts it: a player's or a bot's (owner).
       Everyone who lands before it ends gets a normal landing. When it ends, **the runway shuts**.
+    - **It closes early** once every plane that landed in it has taken off again and nobody flying
+      is left who hasn't landed in it (owner, 2026-12-14): players down or joining don't count,
+      and if the last who could still land is shot down, it closes then. While someone can still
+      land, it runs to its end.
   - **Once:** one use **per wave** (owner). After the window the runway stays shut until **the
     wave is cleared** (owner): it opens the moment the wave's last enemy is down, so the break
-    between waves can be used to land.
+    between waves can be used to land. A wave cleared while the window is still running counts
+    (owner, 2026-12-14): the runway stays open when the window ends, and the next wave starts with
+    a fresh use.
   - **Cooldown:** the runway opens again after the **Runway Cooldown**.
     - **Runway Cooldown** (a sub-row; only under Cooldown): 30 s / 45 s / 1 min / 1.5 min / 2 min
       / 2.5 min / 3 min. Default **2 min**.
-    - It counts from **the last take-off** of the planes that landed in that window (owner).
+    - It counts from **the last take-off** of the planes that landed in that window (owner), or
+      from the window's end if someone could still land until then (owner, 2026-12-14; the window
+      closing early, above).
   - **Open:** the runway is never shut. There's nothing for an SOS to open, so the SOS rows are
     greyed (owner).
   - While the runway is shut, the dashboard's runway dial and lamp, and the strip's RUNWAY CLOSED,
@@ -248,7 +261,9 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
   Wave**. Greyed under Runway Usage Open.
   - Called only while the runway is shut, as today; it opens the runway and calls the escort.
   - **Once per Game:** one SOS for the team for the whole game (owner).
-  - **Once per Player:** each player one SOS for the whole game (owner).
+  - **Once per Player:** each player one SOS for the whole game (owner). It sticks to the
+    player, by their key as Permadeath does (owner, 2026-12-14): leaving and joining again doesn't
+    give a new one; a new player in that seat has their own.
   - **Every Wave:** one for the team each wave (today).
   - **Unlimited:** any time the runway is shut (owner).
   - **Disabled:** none.
@@ -294,7 +309,8 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
     the player it guards (owner).
   - A flak gun destroyed pays by the same rule as a kill (owner).
   - **While no player is flying,** "the players flying" (Split, and a hunter's kills under
-    Individual) means every player in the game: at base, waiting to respawn or joining (owner).
+    Individual) means every player at base or waiting to respawn (owner). Joiners are left out
+    (owner, 2026-12-14): they earn from their take-off under every Points rule.
     Such kills pay at x1 (Multiplier, below).
   - Whatever a player is paid goes into their own multiplier, as today.
 - **Banks:** Individual / Shared. Default: **Individual** (today).
@@ -627,4 +643,7 @@ The owner's rule (2026-12-14):
 ## Open questions
 
 None. The ten earlier open questions, every proposed point and the bots' callsigns were answered
-by the owner on 2026-12-14; each answer is written into its section above.
+by the owner on 2026-12-14; each answer is written into its section above. Six more from the
+first pull request's review were answered the same day and are written in too: the window
+closing early, a wave cleared during the window under Once, Permadeath and the waves' size, Split
+and joiners, Once per Player and a rejoin, and the message strip while down.
