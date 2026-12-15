@@ -67,6 +67,10 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
     open it to read: for them every row is shown, red values included, but can't be changed
     (owner).
   - The rules can't be changed during a battle (owner).
+  - **Fixed per co-op save** (owner, 2026-12-15; `coop_saves.md`): a Co-op Escalation game is a
+    save the host keeps; its rules are the host's to change only until the save's first battle
+    takes off, then read-only for everyone. (Step 2C, built before this, lets the host change them
+    between battles; the co-op saves pull request fixes them.)
   - **The keys** reach it by Up from the right-hand buttons (KICK, BAN, SAVE, LEAVE); Up from
     READY, HANGAR and START goes to the pilot list as before, and Down comes back (owner,
     2026-12-15). The mouse clicks it.
@@ -331,18 +335,18 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
 - **Banks:** Individual / Shared. Default: **Individual** (today).
   - Hint: *Individual: points are banked by each player. Shared: players bank points into a shared
     pool.*
-  - **Shared** makes a **team purse** (owner):
+  - **Shared** makes a **team purse**, kept on the co-op save and **never split** (owner,
+    2026-12-15; `coop_saves.md`, which replaces the purse split at a game's end planned before):
     - every landing's banked points (after the bonuses) go into the purse, whatever the nation of
       the plane flown;
-    - anyone spends it in the Hangar, on any nation's planes and fits, as much as they like: one
-      player can spend all of it (owner);
-    - what they buy goes into their own multiplayer save;
-    - when the game ends, what's left is split evenly into the saves of **the players still in the
-      game** (owner), each share to the nation that player flew last (owner). A player who left
-      before the end gets no share (owner).
-    - The Hangar shows the purse in place of the save's points. The host keeps the purse and checks
-      every purchase from it, as it checks a save's (`multiplayer.md`, Your game never writes your
-      save).
+    - anyone in the save spends it in the Hangar, on any nation's planes and fits, as much as they
+      like: one player can spend all of it (owner);
+    - what they buy goes into their own data file in the save;
+    - The Hangar shows the purse in place of the player's points. The host keeps the purse and
+      checks every purchase from it, as it checks a save's (`multiplayer.md`, Your game never
+      writes your save).
+  - **Individual** keeps each player's points in their own data file for the save (owner,
+    2026-12-15).
 - **Multiplier:** Timed / Per Wave / Persistent. Default: **Timed**.
   - Hint: *Timed: the multiplier climbs with kills within a time frame; each kill resets the timer.
     Per Wave: the multiplier resets when the wave ends. Persistent: the multiplier climbs until a
@@ -376,7 +380,9 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
 - **RESET TO DEFAULTS** resets every rule of the slot, the German pilot's enemy ticks too, even on
   an Allied pilot's page where they don't show (owner, 2026-12-15).
 - **Kept per save slot** (owner): each slot keeps its own rules, so one slot can be a hard run and
-  another an easy one. New slots start on the defaults.
+  another an easy one. New slots start on the defaults. They're **fixed once the slot's first
+  campaign run takes off** (owner, 2026-12-15; Training never fixes them); a slot from before the
+  rules is fixed at once (owner). After that RULES shows them read-only (`coop_saves.md`).
 - **Its rows:**
   - Enemy Nation(s): only the other side's nations (owner).
     - Today the United States and the United Kingdom fight only Germany, so the list offers a

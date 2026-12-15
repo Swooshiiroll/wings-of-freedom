@@ -7,6 +7,11 @@ here. Numbers are **(start)** values, set in `tuning.txt` and changed by playtes
 **(proposed)** is a suggestion for the owner to confirm with this spec. Anything still to decide is
 in Open questions; nothing there is built until it's answered.
 
+**Co-op saves** (owner, 2026-12-15, `coop_saves.md`): Co-op Escalation's games become saves the
+host keeps, with their rules fixed after the first battle and each player's planes, fits, paint
+and points in a data file inside each save; today's one-per-player multiplayer saves below start
+fresh.
+
 **Game rules and bots** (#361, `bots_and_rules.md`, 2026-12-14): many of Co-op's fixed rules below
 (the respawn, the 30 s at base, the runway, the team SOS and its confirming, points, the waves'
 growth) become **game rules** the host sets in the lobby, with the values here as their defaults;
