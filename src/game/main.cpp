@@ -39,7 +39,8 @@
 //                     mp-name, mp, mp-host, mp-join, mp-password, mp-refused, mp-lobby,
 //                     scoreboard, spectate, mp-base, mp-base-sos, mp-summary, mp-joining,
 //                     mp-hangar, mp-hangar-base (opened at base, its clock), mp-give-save,
-//                     mp-ip-list, mp-ip-add, mp-ip-pilots or players: multiplayer's
+//                     mp-ip-list, mp-ip-add, mp-ip-pilots, mp-coop-saves (Host game's
+//                     list) or players: multiplayer's
 //                     screens from samples (design/multiplayer.md)
 //     --game-dir DIR  developer tool: the save slots and settings.txt in DIR instead of the
 //                     game directory (design/saves.md)
@@ -588,7 +589,8 @@ int parse_options(int argc, char** argv, Options& out) {
                              "shop, end, mp-name, mp, mp-host, mp-join, mp-password, "
                              "mp-refused, mp-lobby, scoreboard, spectate, mp-base, mp-base-sos, "
                              "mp-summary, mp-joining, mp-hangar, mp-hangar-base, mp-give-save, "
-                             "mp-ip-list, mp-ip-add, mp-ip-pilots, players, rules, mp-rules, "
+                             "mp-ip-list, mp-ip-add, mp-ip-pilots, mp-coop-saves, players, "
+                             "rules, mp-rules, "
                              "mp-rules-mid, mp-rules-end, mp-rules-guest, mp-lobby-bots, "
                              "mp-lobby-ruled, mp-bot-fill, mp-bot-panel, mp-bot-edit, "
                              "scoreboard-bots or players-bots\n");

@@ -122,7 +122,7 @@ data file for the save.
   (owner).
 - Test builds pre.21 and pre.22 kept co-op saves in `coop_saves/` and their backups in
   `coop_backups/`: the game moves them into `mp_saves/` once, at start (owner). A save whose name
-  is taken there already stays where it was.
+  is taken there already stays where it was, and its backup with it.
 - `multiplayer.txt` stops keeping the lobby's rules (`host.rules.*`, step 2C): the save keeps its
   own, and a new one starts on the defaults (owner).
 - The developer's `--host` flies the co-op save `--coop NAME` ('Co-op 1' by default, made if it's

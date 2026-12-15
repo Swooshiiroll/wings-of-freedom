@@ -107,8 +107,9 @@ them under its version (see CLAUDE.md, "Releasing").
   (`next_slot_name`'s base, `SlotList::new_base`); an older version's save is backed up whole to
   `mp_saves/backups/coop/<name>/` (outside the saves, so no name collides), a newer one's
   blocked, `--coop` included. Co-op saves from test builds pre.21 and pre.22 (`coop_saves/`,
-  `coop_backups/`) are moved into `mp_saves/` once, at start (`move_old_coop_saves`). A save.txt with no lock line counts as locked; a folder with a name a save can't have
-  isn't listed, and the name is sent cut to 24 characters.
+  `coop_backups/`) are moved into `mp_saves/` once, at start (`move_old_coop_saves`). A save.txt
+  with no lock line counts as locked; a folder with a name a save can't have isn't listed, and the
+  name is sent cut to 24 characters.
 - **Bigger land, and a 16-mile map** (#342): the land is drawn at about real size next to your
   plane, which looked far too big for it: fields 100 to 400 m a side (they were 45 to 110 m),
   roads 8 u wide on a 2,048 u grid, the river 96 u wide with a bend every 1,024 u, and the front
