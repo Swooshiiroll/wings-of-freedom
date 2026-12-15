@@ -228,7 +228,7 @@ RulesContext lobby_rules_ctx(const LobbyView& v) noexcept {
 
 void mp_open_rules(MpFront& f, const LobbyView& v) {
     f.page = MpPage::Rules;
-    f.rules_page = rules_open(lobby_rules_ctx(v), v.host ? f.settings.rules : v.rules);
+    f.rules_page = rules_open(lobby_rules_ctx(v), v.rules);
 }
 
 MpAction lobby_select(MpFront& f, const LobbyView& v) {
@@ -647,6 +647,8 @@ void mp_to_lobby(MpFront& f) noexcept {
 
 void mp_joining(MpFront& f, std::string address, std::string host) {
     f.page = MpPage::Joining;
+    f.seen_rules.reset(); // a new game's lobby
+    f.seen_ready = false;
     f.joining = std::move(address);
     f.joining_host = std::move(host);
 }
@@ -709,13 +711,34 @@ void mp_settle(MpFront& f, const LobbyView& lobby) noexcept {
     }
 }
 
+void mp_lobby_seen(MpFront& f, const GameRules& rules, bool ready) {
+    if (f.seen_rules && !(*f.seen_rules == rules)) {
+        f.rules_changed = f.rules_changed || f.seen_ready; // only if it cancelled their Ready
+        if (f.page == MpPage::Rules) { // the page stays on its rule as rows come and go
+            RulesContext ctx;
+            ctx.read_only = true;
+            const std::vector<RuleLine> before = rules_lines(ctx, *f.seen_rules);
+            const auto lit = static_cast<std::size_t>(std::max(0, f.rules_page.lit));
+            const RuleId id = lit < before.size() ? before[lit].id : RuleId::Back;
+            const std::vector<RuleLine> now = rules_lines(ctx, rules);
+            const int at = line_of(now, id);
+            f.rules_page.lit = at >= 0 && line_choosable(now[static_cast<std::size_t>(at)])
+                                   ? at
+                                   : rules_open(ctx, rules).lit;
+            rules_keep_visible(f.rules_page, now, f.rules_area);
+        }
+    }
+    f.seen_rules = rules;
+    f.seen_ready = ready;
+}
+
 std::string lobby_hint(const MpFront& f, const LobbyView& lobby) {
     const std::string who = fit_text(lobby.pilot_name, 16);
     if (f.rules_changed) { // a player: the host changed the rules (#361, owner)
         return "RULES CHANGED - READY CANCELED";
     }
     if (f.lobby_on_rules) {
-        return lobby.host ? "Set the game's rules." : "The host's game rules, to read.";
+        return lobby.host ? "Modify game rules." : "Read game rules."; // (owner, 2026-12-15)
     }
     if (f.lobby_in_list) {
         return lobby.pilot > 0 ? who + ": KICK, BAN or SAVE below." : "You: pick another pilot.";
@@ -826,9 +849,10 @@ MpAction mp_input(MpFront& f, MenuInput in, const LobbyView& lobby) {
             if (in == MenuInput::Select) {
                 mp_open_rules(f, lobby);
             } else if (in == MenuInput::Down) {
-                f.lobby_on_rules = false;
-                f.lobby_button =
-                    lobby_button_open(f.lobby_rules_from, lobby) ? f.lobby_rules_from : kLobbyLeave;
+                f.lobby_on_rules = false; // back to the button lit before, if it still can be
+                if (!lobby_button_open(f.lobby_button, lobby)) {
+                    f.lobby_button = kLobbyLeave;
+                }
             } else if (in == MenuInput::Back) {
                 return MpAction::Leave;
             }
@@ -843,8 +867,7 @@ MpAction mp_input(MpFront& f, MenuInput in, const LobbyView& lobby) {
         }
         if (in == MenuInput::Up && f.lobby_button >= kLobbyKick) {
             // Up from the right-hand buttons: GAME RULES, over them (owner, 2026-12-15).
-            f.lobby_on_rules = true;
-            f.lobby_rules_from = f.lobby_button;
+            f.lobby_on_rules = true; // (the button stays lit underneath, for Down)
             return MpAction::None;
         }
         if (in == MenuInput::Up && lobby.host && last_taken(lobby.taken) >= 0) {
@@ -881,7 +904,7 @@ MpAction mp_input(MpFront& f, MenuInput in, const LobbyView& lobby) {
     case MpPage::Rules: {
         // The host changes Host setup's own rules (kept in multiplayer.txt), which go to the lobby;
         // a player's page only reads the host's.
-        GameRules shown = lobby.host ? f.settings.rules : lobby.rules;
+        GameRules shown = lobby.rules;
         const RulesDo did =
             rules_input(f.rules_page, lobby_rules_ctx(lobby), shown, in, f.rules_area);
         if (did == RulesDo::Back) {
@@ -1227,8 +1250,7 @@ MpBox mp_lobby_rules(int view_w) noexcept {
 
 void mp_wheel(MpFront& f, int notches, const LobbyView& lobby) {
     if (f.page == MpPage::Rules) {
-        rules_wheel(f.rules_page, lobby_rules_ctx(lobby),
-                    lobby.host ? f.settings.rules : lobby.rules, notches, f.rules_area);
+        rules_wheel(f.rules_page, lobby_rules_ctx(lobby), lobby.rules, notches, f.rules_area);
     }
 }
 
@@ -1459,7 +1481,7 @@ MpAction mp_point(MpFront& f, float x, float y, bool click, int clicks, const Lo
         return MpAction::None;
     }
     case MpPage::Rules: { // as the slot's page (core/rules_page.hpp), over the lobby
-        GameRules shown = lobby.host ? f.settings.rules : lobby.rules;
+        GameRules shown = lobby.rules;
         const RulesContext ctx = lobby_rules_ctx(lobby);
         const std::vector<RuleLine> lines = rules_lines(ctx, shown);
         const int line = rules_hit(f.rules_page, lines, view_w, f.rules_area, x, y);

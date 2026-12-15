@@ -95,7 +95,7 @@ void lobby_end(Lobby& l) noexcept {
 }
 
 bool lobby_rules(Lobby& l, const GameRules& rules) noexcept {
-    if (l.settings.rules == rules) {
+    if (l.in_game || l.settings.rules == rules) { // never during a battle (owner)
         return false;
     }
     l.settings.rules = rules;

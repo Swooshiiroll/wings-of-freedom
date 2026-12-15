@@ -4,6 +4,7 @@
 #include <utility>
 
 #include "core/seats.hpp"
+#include "core/slots.hpp"
 
 namespace wof::net {
 
@@ -34,34 +35,60 @@ bool HostLink::open(const HostOptions& options, const Lobby& lobby) {
     return true;
 }
 
+namespace {
+
+// The same pilot: their key, or their name from the same IP (as a save is found, match_save).
+bool same_pilot(const PeerInfo& a, const PeerInfo& b) {
+    return a.key == b.key || (!a.ip.empty() && a.ip == b.ip && same_name(a.name, b.name));
+}
+
+} // namespace
+
+PilotMemory::Entry& PilotMemory::entry(const PeerInfo& who) {
+    for (Entry& e : entries_) {
+        if (same_pilot(e.who, who)) {
+            return e;
+        }
+    }
+    entries_.push_back({who, {}});
+    return entries_.back();
+}
+
+void PilotMemory::mark(const PeerInfo& who, bool out, bool sos_used) {
+    if (!out && !sos_used) {
+        return;
+    }
+    Entry& e = entry(who);
+    e.kept.out = e.kept.out || out;
+    e.kept.sos_used = e.kept.sos_used || sos_used;
+}
+
 void PilotMemory::note(const World& w, const std::vector<PeerInfo>& peers) {
     const bool permadeath = w.match.rules.life == LifeRule::Permadeath;
     for (std::size_t s = 0; s < peers.size() && s < w.seats.size(); ++s) {
-        if (peers[s].seat < 0) {
-            continue;
-        }
         const Seat& seat = w.seats[s];
-        // Down, or already falling (leaving then doesn't escape it).
+        if (peers[s].seat < 0 || seat.leaving) {
+            continue; // (a leaving pilot's plane: noted while they were in it)
+        }
+        // Down, or already falling.
         const bool falling =
             seat.state == SeatState::Flying && s < w.bodies.size() && w.bodies[s].damage.going_down;
-        const bool out = permadeath && (seat.state == SeatState::Down || falling);
-        if (!out && !seat.sos_used) {
-            continue;
-        }
-        auto it = std::find_if(entries_.begin(), entries_.end(),
-                               [&](const Entry& e) { return e.key == peers[s].key; });
-        if (it == entries_.end()) {
-            entries_.push_back({peers[s].key, {}});
-            it = entries_.end() - 1;
-        }
-        it->kept.out = it->kept.out || out;
-        it->kept.sos_used = it->kept.sos_used || seat.sos_used;
+        mark(peers[s], permadeath && (seat.state == SeatState::Down || falling), seat.sos_used);
     }
 }
 
-PilotMemory::Kept PilotMemory::of(const PublicKey& key) const noexcept {
+void PilotMemory::left(const World& w, const PeerInfo& who, int seat) {
+    const auto s = static_cast<std::size_t>(seat);
+    if (seat < 0 || s >= w.seats.size() || who.seat < 0 || w.seats[s].leaving) {
+        return;
+    }
+    const bool in_air = w.seats[s].state == SeatState::Flying;
+    mark(who, w.match.rules.life == LifeRule::Permadeath && in_air, w.seats[s].sos_used);
+}
+
+PilotMemory::Kept PilotMemory::of(const PeerInfo& who) const {
     for (const Entry& e : entries_) {
-        if (e.key == key) {
+        if (same_pilot(e.who, who)) {
             return e.kept;
         }
     }
@@ -171,7 +198,7 @@ void HostLink::service(World& w, const Rules& rules) {
                 // pilot left in the air is still theirs until their plane is down
                 // (core/seats.hpp): the newcomer waits for it.
                 if (w.seats[seat].state == SeatState::Empty) {
-                    const PilotMemory::Kept kept = memory_.of(e.info.key);
+                    const PilotMemory::Kept kept = memory_.of(e.info);
                     join_seat(w, e.seat, true, kept.out, kept.sos_used);
                 } else {
                     waiting_.push_back(e.seat);
@@ -193,6 +220,9 @@ void HostLink::service(World& w, const Rules& rules) {
             std::erase_if(wanted_, [&e](const SaveWanted& sw) { return sw.seat == e.seat; });
             std::erase_if(joined_, [&e](const PeerInfo& p) { return p.seat == e.seat; });
             if (lobby_.in_game) {
+                if (seat < peers_.size()) {
+                    memory_.left(w, peers_[seat], e.seat); // (Permadeath: leaving in the air)
+                }
                 leave_seat(w, rules, e.seat);
             }
             if (seat < names_.size()) {
@@ -264,7 +294,7 @@ void HostLink::service(World& w, const Rules& rules) {
         std::erase(out_early_, s);
         const auto at = static_cast<std::size_t>(s);
         const PilotMemory::Kept kept =
-            at < peers_.size() ? memory_.of(peers_[at].key) : PilotMemory::Kept{};
+            at < peers_.size() ? memory_.of(peers_[at]) : PilotMemory::Kept{};
         join_seat(w, s, !out, kept.out, kept.sos_used);
         return true;
     });

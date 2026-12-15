@@ -435,7 +435,7 @@ void lobby_361(SDL_Renderer* r, const MpSample& m, int w, int h) {
     centred(r, 0.0f, fw(w), 230.0f, m.lobby_says, asking ? kWarn : kDim);
     hint(r, w, h,
          m.lobby_in_list ? "UP/DOWN: SEAT   ENTER: CHOOSE   ESC: TO THE BUTTONS"
-         : v.host        ? "ARROWS OR MOUSE   UP: A SEAT   ESC: LEAVE"
+         : v.host        ? "ARROWS OR MOUSE   UP: SELECT SEATS   ESC: CLOSE LOBBY" // (owner)
                          : "ARROWS OR MOUSE   ENTER: CHOOSE   ESC: LEAVE");
 }
 

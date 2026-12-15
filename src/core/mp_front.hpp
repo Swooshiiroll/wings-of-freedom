@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -38,19 +39,7 @@ enum class MpPage : std::uint8_t {
 enum MpMenuRow : int { kMpMenuHost, kMpMenuJoin, kMpMenuPilot, kMpMenuOptions, kMpMenuBack };
 inline constexpr int kMpMenuRows = 5;
 
-// Host setup: the settings in host_rows' order, then its two buttons. The game's own rows (the
-// enemy, friendly fire, the penalty, enemy aim, collisions) are the lobby's GAME RULES now (#361).
-enum MpHostRow : int {
-    kHostMode,
-    kHostPlayers,
-    kHostPassword,
-    kHostIpList,
-    kHostPingLimit,
-    kHostPort,
-    kHostOpen, // OPEN LOBBY
-    kHostBack,
-};
-inline constexpr int kHostRows = 8;
+// (Host setup's rows, MpHostRow, are core/mp_screens.hpp's, beside host_rows.)
 
 // The IP list's buttons, left to right.
 enum MpIpButton : int { kIpRemove, kIpAdd, kIpPilot, kIpBack };
@@ -136,10 +125,12 @@ struct MpFront {
     // scroll, and its list's height (rules_area: the game sets it, by Navigation Tips); and, for a
     // player, the host changed the rules since they were Ready (the lobby says so).
     bool lobby_on_rules = false;
-    int lobby_rules_from = kLobbyLeave;
     RulesPage rules_page{};
     int rules_area = kRulesArea;
     bool rules_changed = false;
+    // What a player last saw of the host's lobby: its rules, and whether they were Ready then.
+    std::optional<GameRules> seen_rules;
+    bool seen_ready = false;
 };
 
 enum class MpAction : std::uint8_t {
@@ -207,6 +198,10 @@ void mp_found(MpFront& f, std::vector<LanGame> games);
 // Each frame in the lobby: a button that can't be chosen now (Start, once someone isn't Ready)
 // isn't left lit.
 void mp_settle(MpFront& f, const LobbyView& lobby) noexcept;
+// A player's copy of the lobby came in (each frame in a game's lobby; #361): a change of the host's
+// rules that cancelled their Ready says so until they're Ready again (owner), and their GAME RULES
+// page, if it's open, stays on its rule.
+void mp_lobby_seen(MpFront& f, const GameRules& rules, bool ready);
 // What the lobby says under its buttons about the one lit.
 [[nodiscard]] std::string lobby_hint(const MpFront& f, const LobbyView& lobby);
 

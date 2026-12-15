@@ -18,9 +18,10 @@ namespace wof::net {
 
 // --- The host -----------------------------------------------------------------------------------
 
-// Who has been out for good (shot down under Permadeath) or has spent their own SOS (Once per
-// Player) in this battle, by their key (#361, owner): leaving and joining again doesn't undo
-// either; a new player in that seat has their own.
+// Who has been out for good (shot down, or left in the air, under Permadeath) or has spent their
+// own SOS (Once per Player) in this battle (#361, owner): leaving and joining again doesn't undo
+// either. A pilot is known by their key, or by their name from the same IP, as saves are
+// (core/mp_files.hpp match_save); a new player in that seat has their own.
 class PilotMemory {
   public:
     struct Kept {
@@ -28,15 +29,20 @@ class PilotMemory {
         bool sos_used = false;
     };
     void clear() noexcept { entries_.clear(); }
-    // What the battle shows now, of the seats with a player (`peers` by seat; seat -1: none).
+    // What the battle shows now, of the seats with a player (`peers` by seat; seat -1: none). A
+    // seat whose pilot is leaving is skipped: its plane is theirs, not a newcomer's.
     void note(const World& w, const std::vector<PeerInfo>& peers);
-    [[nodiscard]] Kept of(const PublicKey& key) const noexcept;
+    // Pilot `who` leaves seat `seat` now: under Permadeath, leaving in the air is out (owner).
+    void left(const World& w, const PeerInfo& who, int seat);
+    [[nodiscard]] Kept of(const PeerInfo& who) const;
 
   private:
     struct Entry {
-        PublicKey key{};
+        PeerInfo who;
         Kept kept{};
     };
+    Entry& entry(const PeerInfo& who);
+    void mark(const PeerInfo& who, bool out, bool sos_used);
     std::vector<Entry> entries_;
 };
 

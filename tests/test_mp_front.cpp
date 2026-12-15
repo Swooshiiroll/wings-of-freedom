@@ -733,14 +733,20 @@ TEST_CASE("The lobby's GAME RULES: Up from the right-hand buttons, the host's to
     MpFront f = at_menu();
     mp_to_lobby(f);
     LobbyView host = view_of(true, false, false);
-    // Up from READY, HANGAR or START goes to the pilot list (there's nobody else here: no move).
+    host.taken = 0b11u; // the host and one player
+    // Up from READY, HANGAR or START goes to the pilot list, as before.
     f.lobby_button = kLobbyStart;
     key(f, MenuInput::Up, host);
+    CHECK(f.lobby_in_list);
     CHECK_FALSE(f.lobby_on_rules);
+    key(f, MenuInput::Back, host); // back to the buttons
+    REQUIRE_FALSE(f.lobby_in_list);
+    CHECK(lobby_hint(f, host) != "Modify game rules.");
     // Up from LEAVE (or KICK, BAN, SAVE): GAME RULES (owner, 2026-12-15); Down goes back.
     f.lobby_button = kLobbyLeave;
     key(f, MenuInput::Up, host);
     CHECK(f.lobby_on_rules);
+    CHECK(lobby_hint(f, host) == "Modify game rules."); // (owner)
     key(f, MenuInput::Down, host);
     CHECK_FALSE(f.lobby_on_rules);
     CHECK(f.lobby_button == kLobbyLeave);
@@ -782,14 +788,25 @@ TEST_CASE("A player reads the host's GAME RULES; a change of them says so until 
         key(f, MenuInput::Down, player);
     }
     CHECK(f.settings.rules == mine);
+    CHECK(lobby_hint(f, player) == "Read game rules.");
     const RulesPage was = f.rules_page;
+    f.rules_page.top = 0;
     mp_wheel(f, 3, player); // the wheel scrolls it
-    CHECK(f.rules_page.top >= was.top);
+    CHECK(f.rules_page.top == 3);
+    CHECK(f.rules_page.lit == was.lit);
     key(f, MenuInput::Back, player);
     REQUIRE(f.page == MpPage::Lobby);
-    // The host changed the rules: the game says so, and Ready again clears it.
-    f.rules_changed = true;
+    // The host changed the rules: a player whose Ready it cancelled is told (owner).
     f.lobby_on_rules = false;
+    GameRules host_rules = player.rules;
+    mp_lobby_seen(f, host_rules, false);
+    host_rules.sos = SosRule::Disabled;
+    mp_lobby_seen(f, host_rules, false); // not Ready: no notice
+    CHECK_FALSE(f.rules_changed);
+    mp_lobby_seen(f, host_rules, true);
+    host_rules.sos = SosRule::Unlimited;
+    mp_lobby_seen(f, host_rules, false); // the change that cancelled it
+    REQUIRE(f.rules_changed);
     CHECK(lobby_hint(f, player) == "RULES CHANGED - READY CANCELED");
     f.lobby_button = kLobbyReady;
     CHECK(key(f, MenuInput::Select, player) == MpAction::Ready);

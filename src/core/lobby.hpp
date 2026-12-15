@@ -58,7 +58,7 @@ void lobby_start(Lobby& l) noexcept;
 // from the game's end (owner, 2026-12-13).
 void lobby_end(Lobby& l) noexcept;
 // The host changed the game rules (#361): a change clears everyone's Ready and the countdown
-// (owner). True if they changed.
+// (owner). Never during a battle. True if they changed.
 bool lobby_rules(Lobby& l, const GameRules& rules) noexcept;
 
 // The lobby screen's players, in seat order (their colour is their seat).

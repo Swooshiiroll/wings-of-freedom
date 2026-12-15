@@ -553,44 +553,89 @@ TEST_CASE("The host sends a pilot away: their seat's key and IP known, the news 
     h.link.remove(1, false); // nobody there: nothing happens
 }
 
-TEST_CASE("The host remembers by key who is out for good and whose SOS is spent (#361)") {
+namespace {
+
+// Three seats, two players besides the host, each with their own key, name and IP.
+struct Remembering {
     Rules r;
-    r.add_fit(Fit{PlaneId::P12E, Outfit{}});
-    r.add_fit(Fit{PlaneId::P12E, Outfit{}});
-    r.add_fit(Fit{PlaneId::P12E, Outfit{}});
     World w;
-    start_seats(w, r, 3, 0b111u);
-    w.match.rules.life = LifeRule::Permadeath;
-    std::vector<PeerInfo> peers(3);
-    for (int s = 1; s < 3; ++s) {
-        peers[static_cast<std::size_t>(s)].seat = s;
-        peers[static_cast<std::size_t>(s)].key.fill(static_cast<std::uint8_t>(s));
+    std::vector<PeerInfo> peers = std::vector<PeerInfo>(3);
+    Remembering() {
+        for (int s = 0; s < 3; ++s) {
+            r.add_fit(Fit{PlaneId::P12E, Outfit{}});
+        }
+        start_seats(w, r, 3, 0b111u);
+        w.match.rules.life = LifeRule::Permadeath;
+        for (int s = 1; s < 3; ++s) {
+            PeerInfo& p = peers[static_cast<std::size_t>(s)];
+            p.seat = s;
+            p.key.fill(static_cast<std::uint8_t>(s));
+            p.name = s == 1 ? "WREN" : "OSPREY";
+            p.ip = "192.168.0." + std::to_string(20 + s);
+        }
     }
-    w.seats[1].state = SeatState::Down;   // shot down
-    w.bodies[2].damage.going_down = true; // falling: leaving now wouldn't escape it
-    w.seats[2].sos_used = true;           // and spent their own SOS
+};
+
+} // namespace
+
+TEST_CASE("The host remembers who is out for good and whose SOS is spent (#361)") {
+    Remembering g;
+    g.w.seats[1].state = SeatState::Down;   // shot down
+    g.w.bodies[2].damage.going_down = true; // falling: leaving now wouldn't escape it
+    g.w.seats[2].sos_used = true;           // and spent their own SOS
     net::PilotMemory memory;
-    memory.note(w, peers);
-    CHECK(memory.of(peers[1].key).out);
-    CHECK(memory.of(peers[2].key).out);
-    CHECK(memory.of(peers[2].key).sos_used);
-    PublicKey stranger{};
-    stranger.fill(9);
+    memory.note(g.w, g.peers);
+    CHECK(memory.of(g.peers[1]).out);
+    CHECK(memory.of(g.peers[2]).out);
+    CHECK(memory.of(g.peers[2]).sos_used);
+    // The same pilot by name from the same IP, with a new key (as a save is found, owner).
+    PeerInfo again = g.peers[1];
+    again.key.fill(7);
+    CHECK(memory.of(again).out);
+    again.ip = "10.0.0.9"; // another IP: someone else
+    CHECK_FALSE(memory.of(again).out);
+    PeerInfo stranger;
+    stranger.seat = 1;
+    stranger.key.fill(9);
+    stranger.name = "KESTREL";
+    stranger.ip = "192.168.0.21";
     CHECK_FALSE(memory.of(stranger).out); // a new player has their own
     // Back in an empty seat: down, watching; and their SOS still spent.
-    w.seats[1] = Seat{};
-    join_seat(w, 1, true, memory.of(peers[1].key).out, memory.of(peers[1].key).sos_used);
-    CHECK(w.seats[1].state == SeatState::Down);
-    w.seats[2] = Seat{};
-    join_seat(w, 2, true, false, true);
-    CHECK(w.seats[2].state == SeatState::Joining);
-    CHECK(w.seats[2].sos_used);
-    // Outside Permadeath nobody is out for good.
-    net::PilotMemory easy;
-    w.match.rules.life = LifeRule::TimeDelay;
-    w.seats[1].state = SeatState::Down;
-    easy.note(w, peers);
-    CHECK_FALSE(easy.of(peers[1].key).out);
+    g.w.seats[1] = Seat{};
+    const net::PilotMemory::Kept back = memory.of(g.peers[1]);
+    join_seat(g.w, 1, true, back.out, back.sos_used);
+    CHECK(g.w.seats[1].state == SeatState::Down);
+    g.w.seats[2] = Seat{};
+    join_seat(g.w, 2, true, false, true);
+    CHECK(g.w.seats[2].state == SeatState::Joining);
+    CHECK(g.w.seats[2].sos_used);
     memory.clear();
-    CHECK_FALSE(memory.of(peers[1].key).out);
+    CHECK_FALSE(memory.of(g.peers[1]).out);
+}
+
+TEST_CASE("Leaving in the air under Permadeath is out; a newcomer isn't blamed for that plane") {
+    Remembering g;
+    net::PilotMemory memory;
+    memory.left(g.w, g.peers[1], 1); // WREN leaves, flying (owner: it counts)
+    leave_seat(g.w, g.r, 1);
+    CHECK(memory.of(g.peers[1]).out);
+    // A newcomer gets WREN's seat while the plane still falls: never their plane, nor their SOS.
+    g.w.seats[1].sos_used = true;
+    PeerInfo newcomer;
+    newcomer.seat = 1;
+    newcomer.key.fill(5);
+    newcomer.name = "HARRIER";
+    newcomer.ip = "192.168.0.40";
+    g.peers[1] = newcomer;
+    memory.note(g.w, g.peers);
+    CHECK_FALSE(memory.of(newcomer).out);
+    CHECK_FALSE(memory.of(newcomer).sos_used);
+    // Outside Permadeath leaving isn't out, though a spent SOS still counts.
+    Remembering easy;
+    easy.w.match.rules.life = LifeRule::TimeDelay;
+    easy.w.seats[2].sos_used = true;
+    net::PilotMemory calm;
+    calm.left(easy.w, easy.peers[2], 2);
+    CHECK_FALSE(calm.of(easy.peers[2]).out);
+    CHECK(calm.of(easy.peers[2]).sos_used);
 }

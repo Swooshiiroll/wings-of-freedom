@@ -445,3 +445,18 @@ TEST_CASE("A seat's battle tick: the paint looks its plane earns, by singleplaye
     w.seats[1].state = SeatState::Joining;
     CHECK_FALSE(seat_save_tick(other, w, 1, 0));
 }
+
+TEST_CASE("Under red game rules a seat still banks, but earns no looks or bests (#361)") {
+    Tuning t;
+    World w = two_seats(t.rules);
+    const PlaneId plane = PlaneId::P12E;
+    REQUIRE(has_looks(plane));
+    Progress save;
+    w.seats[1].score.fighters = ace_goal(plane);
+    w.events.push_back(Event{EventKind::SeatLanded, 1, -1, 0.0f, 0.0f, 0.0f, 500.0f});
+    CHECK(seat_save_tick(save, w, 1, tour_goal(plane), false));
+    CHECK(us(save).points == 500); // banked
+    CHECK_FALSE(owns_look(us(save).planes[0], Look::Ace));
+    CHECK_FALSE(owns_look(us(save).planes[0], Look::Tour));
+    CHECK(us(save).planes[0].best_kills == 0);
+}

@@ -2355,10 +2355,8 @@ int main(int argc, char** argv) {
         int mp_seats = opts.players;
         std::uint32_t mp_occupied = 1u;
         std::optional<Nation> mp_enemy;
-        // And its game rules (#361): the lobby's settings as their nearest rules, until step 2C.
+        // And its game rules (#361): the lobby's GAME RULES.
         std::optional<GameRules> mp_rules;
-        // The host's game rules as a player last saw them in its lobby (#361): a change says so.
-        std::optional<GameRules> seen_rules;
         std::vector<Fit> mp_fits;   // each seat's plane and fits (its save's); none: the host's
         std::vector<Look> mp_looks; // and its paint
         // Multiplayer saves (#338, PR 6b). The host keeps every player's (mp_saves/), its own too,
@@ -3459,8 +3457,8 @@ int main(int argc, char** argv) {
                 world.bodies[s].look = mp_looks[s];
                 sprites.queue(plane_type(mp_fits[s].type).model, mp_looks[s]);
             }
-            // The game rules (#361): the lobby's settings as their nearest rules, until step 2C
-            // gives the lobby GAME RULES. new_run placed the waves and flak for them.
+            // The game rules (#361): the lobby's GAME RULES; new_run placed the waves and flak for
+            // them.
             GameStart g;
             g.seed = seed;
             g.enemy = enemy_nation;
@@ -3680,7 +3678,7 @@ int main(int argc, char** argv) {
                 if (mp_host) {
                     (void)lobby_rules(host_link.lobby(), mp.settings.rules);
                 }
-                mp_id.host = mp.settings;
+                mp_id.host.rules = mp.settings.rules; // (only the rules: not the command line's)
                 save_mp_id();
                 break;
             case MpAction::HostSaved:
@@ -5714,17 +5712,13 @@ int main(int argc, char** argv) {
                         join_link.request(Request::Ready);
                     }
                 }
-                // The host changed the game rules (#361): a player's lobby says so (their Ready
-                // went).
+                // The host changed the game rules (#361): a player whose Ready it cancelled is told
+                // (owner), and their GAME RULES page keeps its place.
                 if (mp_join && join_link.has_lobby()) {
-                    const GameRules& now = join_link.lobby().settings.rules;
-                    if (seen_rules && !(*seen_rules == now) && in_mp &&
-                        (mp.page == MpPage::Lobby || mp.page == MpPage::Rules)) {
-                        mp.rules_changed = true;
-                    }
-                    seen_rules = now;
-                } else {
-                    seen_rules.reset();
+                    const Lobby& seen = join_link.lobby();
+                    const auto me = static_cast<std::size_t>(std::max(0, join_link.seat()));
+                    mp_lobby_seen(mp, seen.settings.rules,
+                                  me < seen.seats.size() && seen.seats[me].ready);
                 }
                 // Who came and went, from the host's roster.
                 const std::vector<std::string>& now_names = join_link.names();

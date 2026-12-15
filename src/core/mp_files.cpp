@@ -28,10 +28,6 @@ std::string lower(std::string_view s) {
     return out;
 }
 
-const char* on_off(bool on) {
-    return on ? "on" : "off";
-}
-
 bool parse_on_off(std::string_view v, bool& out) {
     if (v == "on" || v == "off") {
         out = v == "on";

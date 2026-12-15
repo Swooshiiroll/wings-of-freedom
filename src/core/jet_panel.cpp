@@ -477,7 +477,7 @@ void clocks(const PanelState& s, Painter& p) {
     const int left = static_cast<int>(std::ceil(s.runway_closed_s));
     // Under Runway Usage Once there's no clock: it opens with the wave's clear (#361).
     const std::string words = open            ? std::string("OPEN")
-                              : s.runway_once ? std::string("CLEAR")
+                              : s.runway_once ? std::string("CLOSED") // (owner)
                                               : std::to_string(left / 60) + ":" + two(left % 60);
     c.text_centred(r.cx(), r.y + 52, words, open ? kGood : s.sos_used ? kWarn : kAccent);
 }

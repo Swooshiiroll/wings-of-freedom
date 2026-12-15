@@ -70,6 +70,13 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
   - **The keys** reach it by Up from the right-hand buttons (KICK, BAN, SAVE, LEAVE); Up from
     READY, HANGAR and START goes to the pilot list as before, and Down comes back (owner,
     2026-12-15). The mouse clicks it.
+  - **Its words** (owner, 2026-12-15): lit, the line under the buttons says *Modify game rules.*
+    (the host) or *Read game rules.* (a player); the key line is ARROWS OR MOUSE   UP: SELECT
+    SEATS   ESC: CLOSE LOBBY for the host, and ARROWS OR MOUSE   ENTER: CHOOSE   ESC: LEAVE for a
+    player. A change of the rules tells a player whose Ready it cancelled: RULES CHANGED - READY
+    CANCELED, until they're Ready again (owner).
+  - Host setup's OPEN LOBBY and BACK stay where they were (owner, 2026-12-15). `--host` without
+    a lobby (the developer's start) flies the default rules (owner).
   - **Host setup keeps only the game's connection:** Mode, Players, Password, IP list, Ping limit
     and Port. Its game rows (Enemy, Friendly fire, Teamkill penalty, Enemy aim, Enemy collisions)
     move to GAME RULES (owner).
@@ -115,6 +122,8 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
     wave can hold Bf 109s and Spitfires together.
   - At least one stays ticked: the last tick can't be taken off.
   - The flak guns pick from the ticked nations the same way, one at random each (owner).
+  - A raid (when bombers come back, #248) is one nation, at random among those ticked (owner,
+    2026-12-15), its escorts too.
   - Players may fly a nation they fight, as today (`multiplayer.md`).
 - **Enemy Fighting Style:** Turn-Fight / Climb & Dive / Hit & Run / Mixed. Default: **Mixed**.
   - Every enemy fighter of the waves flies that style. They're today's three styles
@@ -203,7 +212,9 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
   - **Permadeath:** shot down, you're out until the game ends. Leaving and joining again doesn't
     bring you back (owner): the host knows you by your key (and by name and IP, as for saves), and
     you watch the battle until the next game. A player out for good still counts as in the game
-    for the waves' size (owner, 2026-12-14), so losing players makes it harder.
+    for the waves' size (owner, 2026-12-14), so losing players makes it harder. Leaving while
+    flying counts as out too, and Once per Player's spent SOS is kept the same way, by key or by
+    name from the same IP (owner, 2026-12-15).
   - **Wave Clear:** you take off again when the current wave is cleared. Shot down in the break
     between waves, when no wave is in the air, you take off at once (owner).
   - **Instant:** you take off again the moment your plane hits the ground.
@@ -249,7 +260,8 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
     work as today (`base.md`). Between the window's end and the last lander's take-off, when the
     cooldown hasn't started, they show the longest it can still be: that lander's time left at
     base plus the cooldown (owner). Under Once, the dial shows full and the strip says **RUNWAY
-    CLOSED - CLEAR THE WAVE** (owner). The step-1 mock-ups settle the look.
+    CLOSED - CLEAR THE WAVE** (owner). The step-1 mock-ups settle the look. The F-22's small runway
+    screen, which has no dial, reads CLOSED then (owner, 2026-12-15).
   - Each enemy bomber reaching the base adds 30 s while the runway is shut, as today (owner;
     asleep while bombers are out of the waves). What it does under Once (no timer), or before a
     cooldown has started, is decided with #248, when bombers come back (owner).

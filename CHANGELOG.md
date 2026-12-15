@@ -67,17 +67,20 @@ them under its version (see CLAUDE.md, "Releasing").
   list, Ping limit and Port (`kHostRows` 8, its hints by row name, and its mouse no longer steps
   back on a click left of "<"). The live lobby is #361's (`lobby_361`): the GAME RULES button
   (`mp_lobby_rules`; keys: Up from KICK, BAN, SAVE or LEAVE, owner) opens `MpPage::Rules` over
-  it, the host's to change (`MpAction::RulesChanged`: `lobby_rules` clears every Ready and the
-  countdown) and a player's to read; a player's lobby says RULES CHANGED - READY CANCELED until
-  they're Ready again. The lobby message carries the rules (protocol 8); `multiplayer.txt` keeps
+  it, the host's to change (the lobby's own rules; `MpAction::RulesChanged`: `lobby_rules` clears
+  every Ready and the countdown, never in a battle, and only the rules go to `multiplayer.txt`)
+  and a player's to read; a player whose Ready a change cancelled is told RULES CHANGED - READY
+  CANCELED until they're Ready again (`mp_lobby_seen`, owner). Its words are the owner's.
+  Host setup's row enum `MpHostRow` moved to core/mp_screens.hpp, beside its hints. The lobby message carries the rules (protocol 8); `multiplayer.txt` keeps
   them as `host.rules.*` and reads the old game rows by the spec's mapping. Under Permadeath and
-  Once per Player the host remembers by key who's out and whose SOS is spent
-  (`net::PilotMemory`; `join_seat`'s `out_for_good` and `sos_used`). The strip while down is
+  Once per Player the host remembers who's out (shot down, or left in the air) and whose SOS is
+  spent, by key or by name from the same IP (`net::PilotMemory`, never a seat's leftover plane;
+  `join_seat`'s `out_for_good` and `sos_used`). A raid is one ticked nation at random. The strip while down is
   OUT: 7 / OUT: STAND-BY / DEAD by the Life Rule; the aim key under a forced Player Aiming
   Tolerance says AIMING TOLERANCE: X (GAME RULE); a pilot whose own SOS is spent can still hold
   to confirm a teammate's; red rules earn no looks on multiplayer saves either
   (`seat_save_tick`'s `looks`). Under Once, RUNWAY OPEN joins WAVE N CLEARED on the banner and the
-  jet panel reads CLEAR; a bomber adds RUNWAY +30 S only while a cooldown runs.
+  jet panel reads CLOSED (owner); a bomber adds RUNWAY +30 S only while a cooldown runs.
 - **Bigger land, and a 16-mile map** (#342): the land is drawn at about real size next to your
   plane, which looked far too big for it: fields 100 to 400 m a side (they were 45 to 110 m),
   roads 8 u wide on a 2,048 u grid, the river 96 u wide with a bend every 1,024 u, and the front

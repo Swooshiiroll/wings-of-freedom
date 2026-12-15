@@ -102,18 +102,6 @@ const char* mp_mode_name(MpMode m) noexcept {
 
 namespace {
 
-std::string upper(std::string_view s) {
-    std::string out(s);
-    for (char& c : out) {
-        c = c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c;
-    }
-    return out;
-}
-
-std::string on_off(bool on) {
-    return on ? "ON" : "OFF";
-}
-
 std::string ping_limit(int ms) {
     return ms <= 0 ? "OFF" : std::to_string(ms) + " MS";
 }
@@ -132,22 +120,20 @@ std::vector<SettingRow> host_rows(const LobbySettings& s) {
 }
 
 std::string host_hint(const LobbySettings& s, int row) {
-    // By Host setup's rows (core/mp_front.hpp, MpHostRow), in host_rows' order.
-    enum : int { kMode, kPlayers, kPassword, kIpList, kPingLimit, kPort };
-    switch (row) {
-    case kMode:
+    switch (row) { // by Host setup's rows (MpHostRow)
+    case kHostMode:
         return "Co-op Escalation: the waves, together.";
-    case kPlayers:
+    case kHostPlayers:
         return "The most players, you included: 1 to 8.";
-    case kPassword:
+    case kHostPassword:
         return "Players type it to join. None: anyone can.";
-    case kIpList:
+    case kHostIpList:
         // (Enter, or a click on the row's name, opens the list; #338 PR 7.)
         return s.whitelist ? "Only listed IPs join. Enter or click IP LIST: the list."
                            : "All but the banned join. Enter or click IP LIST: the list.";
-    case kPingLimit:
+    case kHostPingLimit:
         return "Players slower than this can't join (judged as they join).";
-    case kPort:
+    case kHostPort:
         return "The port players join on (UDP).";
     default:
         return "";

@@ -88,6 +88,19 @@ struct SettingRow {
     std::string label;
     std::string value;
 };
+// Host setup: the settings in host_rows' order, then its two buttons. The game's own rows (the
+// enemy, friendly fire, the penalty, enemy aim, collisions) are the lobby's GAME RULES now (#361).
+enum MpHostRow : int {
+    kHostMode,
+    kHostPlayers,
+    kHostPassword,
+    kHostIpList,
+    kHostPingLimit,
+    kHostPort,
+    kHostOpen, // OPEN LOBBY
+    kHostBack,
+};
+inline constexpr int kHostRows = 8;
 // Host setup's rows, in its order.
 [[nodiscard]] std::vector<SettingRow> host_rows(const LobbySettings& s);
 // What host setup says about row `row` while it's lit.

@@ -133,7 +133,9 @@ void raid(World& w, const Rules& rules, int n) {
     const WaveParams& p = rules.wave;
     const int count = raid_size(n, p.raid_every);
     const int escorts = raid_escorts(n, p.raid_every);
-    const Bombers fleet = bombers_of(w.waves.enemy);
+    // One nation per raid: at random among those ticked in a network game (owner, #361).
+    const Nation nation = nation_for(w);
+    const Bombers fleet = bombers_of(nation);
     const PlaneId type = n >= p.raid_later ? fleet.later : fleet.early;
     const PlaneType& t = plane_type(type);
 
@@ -150,7 +152,7 @@ void raid(World& w, const Rules& rules, int n) {
 
     std::vector<PlaneId> guard;
     for (int e = 0; e < escorts; ++e) {
-        guard.push_back(fighter_of(w, rules, n, w.waves.enemy)); // one nation per raid (#361)
+        guard.push_back(fighter_of(w, rules, n, nation)); // the raid's nation
     }
     spawn_raid(w, rules, type, count, guard, skill_of(rules.ai, n), x, y, z, heading);
     // who: the wave; by: its escorts; damage: its bombers; x, y, z: the formation.
