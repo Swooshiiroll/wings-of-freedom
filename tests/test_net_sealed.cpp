@@ -30,7 +30,7 @@ struct Net {
     ~Net() { shutdown(); }
 };
 
-KeyPair keys(std::uint8_t fill) {
+net::KeyPair keys(std::uint8_t fill) {
     std::array<std::uint8_t, 32> seed{};
     seed.fill(fill);
     return key_pair(seed);
@@ -129,7 +129,7 @@ bool any_of(const std::vector<HostEvent>& events, HostEvent::Kind kind) {
                        [kind](const HostEvent& e) { return e.kind == kind; });
 }
 
-Hello hello_of(const KeyPair& me, const OneTime& mine) {
+Hello hello_of(const net::KeyPair& me, const OneTime& mine) {
     Hello h;
     h.version = "0.1.1";
     h.name = "WREN";
@@ -161,7 +161,7 @@ TEST_CASE("A Proof sent unsealed (an older game's way) never gets the joiner in"
     REQUIRE(h.open(options()));
     Raw raw(h.port());
     std::vector<HostEvent> events;
-    const KeyPair wren = keys(2);
+    const net::KeyPair wren = keys(2);
     const OneTime mine = one_time();
     const Hello hello = hello_of(wren, mine);
     const std::optional<Challenge> c = knock(h, events, raw, hello);
@@ -180,7 +180,7 @@ TEST_CASE("A seated player's packets that aren't sealed under the join's keys ar
     REQUIRE(h.open(options()));
     Raw raw(h.port());
     std::vector<HostEvent> events;
-    const KeyPair wren = keys(2);
+    const net::KeyPair wren = keys(2);
     const OneTime mine = one_time();
     const Hello hello = hello_of(wren, mine);
     const std::optional<Challenge> c = knock(h, events, raw, hello);
@@ -221,7 +221,7 @@ TEST_CASE("A Challenge changed on the way stops the join: THE HOST DIDN'T PROVE 
     Raw fake(0); // a "host" that changes its Challenge's one-time key after signing
     JoinLink link;
     Rules rules;
-    const KeyPair wren = keys(2);
+    const net::KeyPair wren = keys(2);
     REQUIRE(link.join(Address{"127.0.0.1", fake.port()}, Player{"WREN", wren}, "0.1.1", "", 20000));
     std::vector<JoinNews> news;
     bool challenged = false;

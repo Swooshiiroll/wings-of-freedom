@@ -29,6 +29,7 @@ add_library(wof_core STATIC
   flight.cpp
   game_rules.cpp
   rules_page.cpp
+  coop_saves.cpp
   ground.cpp
   gunners.cpp
   front.cpp

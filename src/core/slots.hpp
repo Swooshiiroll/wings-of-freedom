@@ -50,8 +50,9 @@ enum class NameProblem : std::uint8_t { None, Empty, TooLong, BadChar, Edges, Re
                                           const std::vector<std::string>& others);
 // What to tell the player, in capitals: "THAT NAME IS TAKEN".
 [[nodiscard]] std::string_view name_problem_text(NameProblem p) noexcept;
-// "Campaign 1", or the next number that's free.
-[[nodiscard]] std::string next_slot_name(const std::vector<std::string>& existing);
+// "Campaign 1" (or `base` 1: "Co-op 1" for a co-op save, #361), or the next number that's free.
+[[nodiscard]] std::string next_slot_name(const std::vector<std::string>& existing,
+                                         std::string_view base = "Campaign");
 // A copy's starting name: "<name> (copy)", shortened to fit (the player can change it).
 [[nodiscard]] std::string copy_slot_name(std::string_view name);
 [[nodiscard]] bool same_name(std::string_view a, std::string_view b) noexcept;
@@ -72,6 +73,9 @@ struct SlotInfo {
     std::string saved;   // "" if never
     std::array<int, kRosterNations.size()> points{};
     bool readable = true; // false: the file couldn't be read at all
+    // A co-op save's row (design/coop_saves.md): its pilots and best wave cleared; -1 on a slot's.
+    int pilots = -1;
+    int best_wave = -1;
 };
 
 // Last played first (by `saved`), then by name.

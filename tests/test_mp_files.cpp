@@ -34,12 +34,8 @@ TEST_CASE("multiplayer.txt remembers Host setup, the password too, and the last 
     id.name = "Kestrel";
     id.seed.fill(9);
     id.host.max_players = 3;
-    id.host.rules.enemy_nations = kEnemyUK; // the lobby's GAME RULES (#361)
-    id.host.rules.friendly_fire = FriendlyFire::None;
-    id.host.rules.penalty = Penalty::OneOne;
-    id.host.rules.sos = SosRule::OncePerPlayer;
-    id.host.rules.mult_timer_s = 60;
-    id.host.password = "h#wk=1"; // a # would start a comment, an = would end the key
+    id.host.rules.waves = WaveScaling::Double; // not kept here: each co-op save keeps its own
+    id.host.password = "h#wk=1";               // a # would start a comment, an = would end the key
     id.host.port = 47900;
     id.address = "192.168.0.50:47900";
     MpIdentity back;
@@ -47,7 +43,8 @@ TEST_CASE("multiplayer.txt remembers Host setup, the password too, and the last 
     REQUIRE(from_identity(to_identity(id), back, errors));
     CHECK(errors.empty());
     CHECK(back.host.max_players == 3);
-    CHECK(back.host.rules == id.host.rules);
+    CHECK(back.host.rules == GameRules{}); // (design/coop_saves.md)
+    CHECK(to_identity(id).find("rules.") == std::string::npos);
     CHECK(back.host.password == "h#wk=1");
     CHECK(back.host.port == 47900);
     CHECK(back.address == "192.168.0.50:47900");
@@ -133,8 +130,8 @@ TEST_CASE("An older multiplayer.txt's game rows read as their nearest game rules
     CHECK(back.host.rules.penalty == Penalty::OneOne);
     CHECK(back.host.rules.enemy_aim == EnemyAim::Tight);
     CHECK(back.host.rules.collisions == Collisions::EnemiesOnly);
-    // Written again, it has the rules' own lines, not the old ones.
+    // Written again, neither: the rules are each co-op save's own now (design/coop_saves.md).
     const std::string now = to_identity(back);
-    CHECK(now.find("host.rules.enemy_aim = tight\n") != std::string::npos);
+    CHECK(now.find("rules.") == std::string::npos);
     CHECK(now.find("host.enemy_aim") == std::string::npos);
 }

@@ -85,7 +85,7 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
     and Port. Its game rows (Enemy, Friendly fire, Teamkill penalty, Enemy aim, Enemy collisions)
     move to GAME RULES (owner).
   - The host's rules are remembered for next time in `multiplayer.txt`, as Host setup's are
-    (owner).
+    (owner). (Since co-op saves, each save keeps its own instead: `coop_saves.md`.)
   - A kept `multiplayer.txt` reads its old values as the nearest new ones (owner): `host.enemy`
     → that nation alone ticked; `host.friendly_fire` on → All, off → None;
     `host.enemy_collisions` on → On, off → Enemies Only; `host.enemy_aim` forgiving or auto →
@@ -631,7 +631,8 @@ The owner's rule (2026-12-14):
   with Enemy Aim and Collisions from `settings.txt` (owner).
 - **`settings.txt`:** `enemy_aim` and `mid_air_collisions` leave Options, read once into each older
   slot; the file keeps carrying them for slots opened later (owner).
-- **`multiplayer.txt`:** the host's game rules.
+- **`multiplayer.txt`:** the host's game rules (until co-op saves, `coop_saves.md`, which keep
+  them in each save's `save.txt`).
 - **Tuning:**
   - The rules replace the tuning keys they now set (owner): `mp.base_s` (Runway Time),
     `mp.respawn_s` (Delay), `mp.sos_confirm_s` (Vote Timer), `base.closed_s` (Runway Cooldown) and

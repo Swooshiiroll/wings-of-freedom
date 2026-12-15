@@ -27,6 +27,15 @@ MpFront at_menu() {
     return f;
 }
 
+// Multiplayer > Host game: the co-op saves (design/coop_saves.md), then Host setup, as the game
+// goes on once a save is picked.
+void host_game(MpFront& f) {
+    f.menu_row = kMpMenuHost;
+    REQUIRE(key(f, MenuInput::Select) == MpAction::CoopSaves);
+    REQUIRE(f.page == MpPage::CoopSaves);
+    mp_to_host(f);
+}
+
 std::vector<LanGame> games() {
     return {
         {"OSPREY", MpMode::CoopEscalation, 3, 8, "0.1.1", false, "192.168.1.20"},
@@ -99,14 +108,14 @@ TEST_CASE("The Multiplayer menu: Host, Join, Pilot name, Options and Back") {
     CHECK(key(f, MenuInput::Select) == MpAction::Refresh); // the LAN list starts looking
     CHECK(f.page == MpPage::Join);
     key(f, MenuInput::Back);
-    f.menu_row = kMpMenuHost;
-    key(f, MenuInput::Select);
-    CHECK(f.page == MpPage::Host);
+    f.menu_row = kMpMenuHost; // Host game: its co-op saves first (design/coop_saves.md)
+    CHECK(key(f, MenuInput::Select) == MpAction::CoopSaves);
+    CHECK(f.page == MpPage::CoopSaves);
 }
 
 TEST_CASE("Host setup steps its settings, skips the host's powers until they come, and opens") {
     MpFront f = at_menu();
-    key(f, MenuInput::Select);
+    host_game(f);
     REQUIRE(f.page == MpPage::Host);
     CHECK(f.host_row == kHostMode);                    // the first row (#361)
     CHECK(key(f, MenuInput::Right) == MpAction::None); // Co-op Escalation only, for now
@@ -165,7 +174,7 @@ TEST_CASE("Host setup steps its settings, skips the host's powers until they com
     key(f, MenuInput::Left);
     CHECK(key(f, MenuInput::Select) == MpAction::OpenLobby);
     CHECK(key(f, MenuInput::Back) == MpAction::None);
-    CHECK(f.page == MpPage::Menu);
+    CHECK(f.page == MpPage::CoopSaves); // back to the co-op saves (design/coop_saves.md)
 }
 
 TEST_CASE("Join lists this version's games to join, and greys the others") {
@@ -421,8 +430,7 @@ TEST_CASE("The mouse lights what it points at, and a click does it") {
     CHECK(f.menu_row == kMpMenuOptions);
     CHECK(mp_point(f, mid_x(options), mid_y(options), true, 1, {}, kW, kH) == MpAction::Options);
     // Host setup: a click lights a row, the next steps it; the greyed rows don't light.
-    f.menu_row = kMpMenuHost;
-    key(f, MenuInput::Select);
+    host_game(f);
     const MpBox list = mp_host_row(kHostIpList);
     mp_point(f, mid_x(list), mid_y(list), true, 1, {}, kW, kH);
     CHECK(f.host_row == kHostIpList);
@@ -579,8 +587,7 @@ TEST_CASE("A click on a pilot lights them; SAVE opens the saves and CANCEL comes
 
 TEST_CASE("The IP list: the mode's entries, REMOVE lifts one, ADD IP takes only an IP") {
     MpFront f = at_menu();
-    f.menu_row = kMpMenuHost;
-    key(f, MenuInput::Select);
+    host_game(f);
     f.lists.bans = {{"203.0.113.7", "BADGER", std::nullopt}, {"192.0.2.66", "", std::nullopt}};
     f.lists.allowed = {{"10.0.0.5", "OSPREY", std::nullopt}};
     while (f.host_row != kHostIpList) {
@@ -697,8 +704,7 @@ TEST_CASE("PLAYERS over the battle: KICK and BAN on the lit pilot, twice; BACK t
 
 TEST_CASE("A click on IP LIST's name opens the list; on its value, the mode switches") {
     MpFront f = at_menu();
-    f.menu_row = kMpMenuHost;
-    key(f, MenuInput::Select);
+    host_game(f);
     const MpBox ip = mp_host_row(kHostIpList);
     CHECK(mp_point(f, ip.x + 8.0f, mid_y(ip), true, 1, {}, kW, kH) == MpAction::IpList);
     CHECK(f.page == MpPage::IpList);
@@ -811,4 +817,77 @@ TEST_CASE("A player reads the host's GAME RULES; a change of them says so until 
     f.lobby_button = kLobbyReady;
     CHECK(key(f, MenuInput::Select, player) == MpAction::Ready);
     CHECK_FALSE(f.rules_changed);
+}
+
+TEST_CASE("Host game's co-op saves: a new one named and made, a save played, BACK to the menu") {
+    MpFront f = at_menu();
+    f.menu_row = kMpMenuHost;
+    REQUIRE(key(f, MenuInput::Select) == MpAction::CoopSaves);
+    // The game fills the list (design/coop_saves.md): one save, as Host game reads them.
+    std::vector<SlotInfo> saves(1);
+    saves[0].name = "THURSDAY CREW";
+    saves[0].version = "0.1.1";
+    saves[0].pilots = 3;
+    saves[0].best_wave = 12;
+    f.coop = open_slot_list(saves, "0.1.1");
+    f.coop.new_base = "Co-op";
+    f.coop.coop = true;
+    CHECK(screen_of(f.page) == MpScreen::CoopSaves);
+    CHECK(front_sample(f, nullptr, 0).coop.slots.size() == 1);
+    // Up from none lit: + NEW SAVE; Enter names it "Co-op 1" (owner), typed over.
+    key(f, MenuInput::Up);
+    REQUIRE(slot_on_new(f.coop));
+    CHECK(key(f, MenuInput::Select) == MpAction::None);
+    REQUIRE(mp_typing(f));
+    CHECK(f.coop.text == "Co-op 1");
+    mp_backspace(f);
+    mp_type(f, "9");
+    CHECK(f.coop.text == "Co-op 9");
+    CHECK(key(f, MenuInput::Select) == MpAction::CoopSave); // the game makes it, then hosts it
+    CHECK(f.coop_do.what == SlotDo::Create);
+    CHECK(f.coop_do.name == "Co-op 9");
+    // A save lit and played: the game opens it, then Host setup.
+    f.coop.mode = SlotMode::Browse;
+    f.coop.row = 0;
+    f.coop.button = kSlotPlay;
+    CHECK(key(f, MenuInput::Select) == MpAction::CoopSave);
+    CHECK(f.coop_do.what == SlotDo::Play);
+    CHECK(f.coop_do.name == "THURSDAY CREW");
+    mp_to_host(f);
+    CHECK(f.page == MpPage::Host);
+    CHECK(key(f, MenuInput::Back) == MpAction::None); // Host setup's Esc: the saves again
+    CHECK(f.page == MpPage::CoopSaves);
+    CHECK(key(f, MenuInput::Back) == MpAction::None); // the list's Esc: the menu
+    CHECK(f.page == MpPage::Menu);
+}
+
+TEST_CASE("Once a co-op save has flown, its rules are the host's to read only") {
+    MpFront f = at_menu();
+    mp_to_lobby(f);
+    LobbyView host = view_of(true, false, false);
+    f.lobby_button = kLobbyLeave;
+    key(f, MenuInput::Up, host);
+    REQUIRE(f.lobby_on_rules);
+    CHECK(lobby_hint(f, host) == "Modify game rules.");
+    host.rules_locked = true; // its first battle has flown
+    CHECK(lobby_hint(f, host) == "Read game rules.");
+    key(f, MenuInput::Select, host);
+    REQUIRE(f.page == MpPage::Rules);
+    for (int i = 0; i < 30; ++i) {
+        CHECK(key(f, MenuInput::Right, host) == MpAction::None); // nothing changes
+        key(f, MenuInput::Down, host);
+    }
+    // The page as drawn: read-only, no warning; before the lock, the yellow warning for the host.
+    Lobby l = open_lobby(LobbySettings{}, "KESTREL", PlaneId::P12E);
+    f.rules_locked = true;
+    MpSample m = front_sample(f, &l, 0);
+    CHECK(m.rules_read_only);
+    CHECK_FALSE(m.rules_fixed_later);
+    f.rules_locked = false;
+    m = front_sample(f, &l, 0);
+    CHECK_FALSE(m.rules_read_only);
+    CHECK(m.rules_fixed_later);
+    m = front_sample(f, &l, 2); // a player: read only, never warned
+    CHECK(m.rules_read_only);
+    CHECK_FALSE(m.rules_fixed_later);
 }

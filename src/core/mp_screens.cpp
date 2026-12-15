@@ -245,7 +245,8 @@ constexpr std::array<const char*, kMpScreens> kScreenNames = {
     "mp-ip-add", "mp-ip-pilots", "players",
     // #361's mock-ups
     "mp-rules", "mp-rules-mid", "mp-rules-end", "mp-rules-guest", "mp-lobby-bots", "mp-lobby-ruled",
-    "mp-bot-fill", "mp-bot-panel", "mp-bot-edit", "scoreboard-bots", "players-bots"};
+    "mp-bot-fill", "mp-bot-panel", "mp-bot-edit", "scoreboard-bots", "players-bots",
+    "mp-coop-saves"}; // (design/coop_saves.md)
 
 // #361's samples: a lobby of three players and two bots, three seats free (one between them).
 void with_bots(MpSample& m) {
@@ -317,8 +318,9 @@ bool over_battle(MpScreen s) noexcept {
 MpSample mp_sample() {
     MpSample m;
     m.settings.password = "hawk";
+    m.settings.save_name = "THURSDAY CREW";
     m.lan = {
-        {"OSPREY", MpMode::CoopEscalation, 3, 8, "0.1.1", false, "192.168.1.20"},
+        {"OSPREY", MpMode::CoopEscalation, 3, 8, "0.1.1", false, "192.168.1.20", "THURSDAY CREW"},
         {"HARRIER", MpMode::CoopEscalation, 6, 8, "0.1.1", true, "192.168.1.22"},
         {"WREN", MpMode::CoopEscalation, 2, 4, "0.1.2", false, "192.168.1.23"},
     };
@@ -453,6 +455,24 @@ MpSample mp_sample_for(MpScreen s) {
         m.players_button = -1;
         m.players_says.clear(); // no line for a bot lit (owner, 2026-12-14)
         break;
+    case MpScreen::CoopSaves: { // two saves, the first lit (design/coop_saves.md)
+        std::vector<SlotInfo> saves(2);
+        saves[0].name = "THURSDAY CREW";
+        saves[0].version = m.version;
+        saves[0].saved = "2026-12-14 21:05";
+        saves[0].pilots = 3;
+        saves[0].best_wave = 12;
+        saves[1].name = "RAID NIGHT";
+        saves[1].version = m.version;
+        saves[1].saved = "2026-12-10 20:30";
+        saves[1].pilots = 5;
+        saves[1].best_wave = 7;
+        m.coop = open_slot_list(std::move(saves), m.version);
+        m.coop.new_base = "Co-op";
+        m.coop.coop = true;
+        slot_select(m.coop, "THURSDAY CREW");
+        break;
+    }
     default:
         break;
     }

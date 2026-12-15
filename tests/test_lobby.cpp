@@ -120,6 +120,7 @@ TEST_CASE("A player's copy of the lobby comes through whole, the password only a
     s.rules.collisions = Collisions::Off;
     s.rules.life = LifeRule::Permadeath;
     s.rules.cooldown_s = 90;
+    s.save_name = "THURSDAY CREW"; // its co-op save (design/coop_saves.md)
     s.password = "hawk#1";
     s.ping_limit_ms = 150;
     s.port = 47900;
@@ -132,6 +133,7 @@ TEST_CASE("A player's copy of the lobby comes through whole, the password only a
     REQUIRE(decode(encode(l), got));
     CHECK(got.settings.max_players == 3);
     CHECK(got.settings.rules == s.rules);
+    CHECK(got.settings.save_name == "THURSDAY CREW");
     CHECK(got.settings.password == kPasswordMark); // never the password itself
     CHECK(got.settings.ping_limit_ms == 150);
     CHECK(got.settings.port == 47900);

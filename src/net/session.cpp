@@ -216,6 +216,7 @@ struct Host::Impl {
         r.max_players = static_cast<std::uint8_t>(options.max_players);
         r.password = !options.password.empty();
         r.port = host != nullptr ? host->address.port : options.port;
+        r.save = options.save;
         return r;
     }
 

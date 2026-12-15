@@ -10,6 +10,7 @@
 #include "core/slots.hpp"
 #include "core/units.hpp"
 #include "game/rules_view.hpp"
+#include "game/slots_view.hpp"
 #include "game/ui_draw.hpp"
 
 namespace wof::game {
@@ -242,7 +243,10 @@ void join_screen(SDL_Renderer* r, const MpSample& m, int w, int h, bool caret) {
         }
         const SDL_Color c = !same ? kOff : lit ? kTitle : kText;
         text(r, x + 6.0f, y + 3.0f, fit_text(g.host, 11), c);
-        text(r, x + 100.0f, y + 3.0f, mp_mode_name(g.mode), same ? kDim : kOff);
+        // The co-op save it plays, beside the host (owner); else its mode.
+        text(r, x + 100.0f, y + 3.0f,
+             g.save.empty() ? std::string(mp_mode_name(g.mode)) : fit_text(g.save, 18),
+             same ? kDim : kOff);
         text(r, x + 248.0f, y + 3.0f,
              std::to_string(g.players) + "/" + std::to_string(g.max_players), c);
         text(r, x + 290.0f, y + 3.0f, "v" + g.version, same ? kDim : kBad);
@@ -321,8 +325,11 @@ void notice_dialog(SDL_Renderer* r, const MpSample& m, int w, int h) {
 // summary of the rules changed, and (step 3's mock-ups) bots in the pilot list and a free seat
 // between taken ones.
 void lobby_361(SDL_Renderer* r, const MpSample& m, int w, int h) {
+    // CO-OP ESCALATION - THURSDAY CREW - HOSTED BY KESTREL: the co-op save played (owner).
+    const std::string save =
+        m.settings.save_name.empty() ? "" : " - " + fit_text(m.settings.save_name, 16);
     backdrop(r, w, "LOBBY",
-             std::string(mp_mode_name(m.settings.mode)) + " - HOSTED BY " +
+             std::string(mp_mode_name(m.settings.mode)) + save + " - HOSTED BY " +
                  (m.players.empty() ? "?" : fit_text(m.players.front().name, 16)));
     const float x = 12.0f;
     const float lw = 278.0f;
@@ -819,6 +826,7 @@ void draw_mp_screen(SDL_Renderer* r, MpScreen screen, const MpSample& m, int vie
         lobby_361(r, m, view_w, view_h); // it opens over the lobby, as the slot's over its hangar
         RulesContext ctx;
         ctx.read_only = m.rules_read_only;
+        ctx.fixed_later = m.rules_fixed_later; // the host's, before its save's first battle
         draw_rules_page(r, ctx, m.rules, m.rules_page,
                         m.players.empty() ? "?" : fit_text(m.players.front().name, 16), view_w,
                         view_h);
@@ -837,6 +845,10 @@ void draw_mp_screen(SDL_Renderer* r, MpScreen screen, const MpSample& m, int vie
         break;
     case MpScreen::ScoreboardBots:
         scoreboard(r, m, view_w, view_h);
+        break;
+    case MpScreen::CoopSaves: // the slot list's own drawing, in its co-op words
+                              // (design/coop_saves.md)
+        draw_slots(r, m.coop, view_w, view_h, caret);
         break;
     }
 }

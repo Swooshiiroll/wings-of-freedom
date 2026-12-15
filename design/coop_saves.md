@@ -73,8 +73,13 @@ data file for the save.
     -> Host setup -> Lobby
   ```
 
-  - Each row (owner): the name, its pilots (data files), its best wave, and when it was last
-    played: `THURSDAY CREW   3 PILOTS  BEST WAVE 12  2026-12-14`.
+  - Each row, on one line (owner): the name, its pilots (data files), its best wave, and when it
+    was last played: `THURSDAY CREW   3 PILOTS  BEST WAVE 12  2026-12-14`.
+  - A new save's suggested name is **Co-op 1**, Co-op 2 and so on (owner), typed over as a slot's.
+  - A save from another version is treated as a slot is (owner): an older one warns, and is backed
+    up whole (`coop_saves/backups/<name>/`) before it opens; a newer one can't be opened.
+  - The best wave is recorded whatever the rules: it's the save's history, not a look.
+  - Host setup's IP list is the host's: its ADD PILOT lists the pilots of every co-op save.
   - Names follow the slot names' rules (1 to 24 characters, `saves.md`; owner).
   - DELETE asks for a second press, as the slot list's does; COPY copies everything: the rules and
     whether they're locked, the vault, the best wave, every data file (owner).
@@ -106,6 +111,9 @@ data file for the save.
 - `mp_saves/` stays where it is, no longer read (owner).
 - `multiplayer.txt` stops keeping the lobby's rules (`host.rules.*`, step 2C): the save keeps its
   own, and a new one starts on the defaults (owner).
+- The developer's `--host` flies the co-op save `--coop NAME` ('Co-op 1' by default, made if it's
+  new) on its rules (a new one's: the defaults), against the run's enemy; its battle starts at once,
+  so they're fixed then. `--host --lobby` opens that save's lobby.
 
 ## Landing it
 

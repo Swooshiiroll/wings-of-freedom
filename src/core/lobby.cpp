@@ -128,6 +128,7 @@ std::vector<std::uint8_t> encode(const Lobby& l) {
     w.u8(static_cast<std::uint8_t>((!s.password.empty() ? 1u : 0u) | (s.whitelist ? 2u : 0u) |
                                    (l.in_game ? 4u : 0u)));
     write_rules(w, s.rules); // the game rules (#361)
+    w.str(s.save_name);      // the co-op save played (design/coop_saves.md)
     w.u16(static_cast<std::uint16_t>(std::clamp(s.ping_limit_ms, 0, 0xffff)));
     w.u16(static_cast<std::uint16_t>(std::clamp(s.port, 0, 0xffff)));
     // The countdown in tenths of a second, 0 when not running (it shows whole seconds).
@@ -158,6 +159,7 @@ bool decode(std::span<const std::uint8_t> msg, Lobby& out) {
     const std::uint8_t most = r.u8();
     const std::uint8_t flags = r.u8();
     s.rules = read_rules(r); // (it fails the reader for rules that aren't valid)
+    s.save_name = r.str(kSlotNameMax);
     s.ping_limit_ms = r.u16();
     s.port = r.u16();
     const std::uint16_t countdown = r.u16();

@@ -27,12 +27,13 @@ enum class MpPage : std::uint8_t {
     Notice,   // why it didn't work: a refusal, no game there, the game lost
     Lobby,
     // The host's powers (#338 PR 7; design/multiplayer.md, The host's powers):
-    GiveSave, // the lobby's SAVE: a save kept here, for the pilot lit
-    IpList,   // Host setup's IP list
-    IpAdd,    // its ADD IP: one typed in
-    IpPilots, // its ADD PILOT: a pilot who has played here
-    Players,  // the pause menu's PLAYERS, over the battle
-    Rules,    // the lobby's GAME RULES (#361): the host's to change, a player's to read
+    GiveSave,  // the lobby's SAVE: a save kept here, for the pilot lit
+    IpList,    // Host setup's IP list
+    IpAdd,     // its ADD IP: one typed in
+    IpPilots,  // its ADD PILOT: a pilot who has played here
+    Players,   // the pause menu's PLAYERS, over the battle
+    Rules,     // the lobby's GAME RULES (#361): the host's to change, a player's to read
+    CoopSaves, // Host game's list of co-op saves (design/coop_saves.md), before Host setup
 };
 
 // The Multiplayer menu (owner, 2026-12-13: your pilot name is changed here).
@@ -131,6 +132,12 @@ struct MpFront {
     // What a player last saw of the host's lobby: its rules, and whether they were Ready then.
     std::optional<GameRules> seen_rules;
     bool seen_ready = false;
+    // Host game's co-op saves (design/coop_saves.md): the list (the slot list's own model), what
+    // the game is to do with it, and whether the save hosted has its rules fixed (its first battle
+    // has flown: the host reads them then, as a player does).
+    SlotList coop;
+    SlotAction coop_do;
+    bool rules_locked = false;
 };
 
 enum class MpAction : std::uint8_t {
@@ -155,6 +162,8 @@ enum class MpAction : std::uint8_t {
     IpList,       // Host setup's IP LIST: the game fills `known`, then the IP list shows
     PlayersBack,  // PLAYERS' BACK: back to the pause menu
     RulesChanged, // the host changed a game rule (`settings.rules`): to the lobby, and keep it
+    CoopSaves,    // Host game: the game fills `coop`, the co-op saves (design/coop_saves.md)
+    CoopSave,     // a co-op save picked, made, renamed, copied or deleted: the game does `coop_do`
 };
 
 // What the lobby's buttons can do now.
@@ -170,7 +179,8 @@ struct LobbyView {
     // The pilot lit came in on a new save, made this game: SAVE is for them alone (a lost key's
     // new one, owner 2026-12-13). The game says (it keeps the saves).
     bool pilot_new_save = false;
-    GameRules rules{}; // the lobby's game rules (#361): the host's, as everyone sees them
+    GameRules rules{};         // the lobby's game rules (#361): the host's, as everyone sees them
+    bool rules_locked = false; // fixed: its co-op save's first battle has flown
 };
 // The lobby as the screens' keys and buttons see it: `you` your seat, the pilot lit `f`'s.
 [[nodiscard]] LobbyView lobby_view_of(const MpFront& f, const Lobby* lobby, int you, bool host);
@@ -189,6 +199,8 @@ struct LobbyView {
 void mp_open(MpFront& f, bool have_name);
 // The pages the front end moves to.
 void mp_to_menu(MpFront& f) noexcept;
+// On to Host setup, a co-op save picked (design/coop_saves.md).
+void mp_to_host(MpFront& f) noexcept;
 void mp_to_join(MpFront& f) noexcept;
 void mp_to_lobby(MpFront& f) noexcept;
 void mp_joining(MpFront& f, std::string address, std::string host);

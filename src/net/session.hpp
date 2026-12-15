@@ -50,6 +50,7 @@ struct HostOptions {
     std::string version;               // this game's: a player with another is refused
     std::string password;              // empty: none
     std::string name;                  // the host's pilot name, for the LAN list
+    std::string save;                  // the co-op save it plays, for the LAN list (#361)
     // The host's own key (its multiplayer key), which signs each join; none: a new one for the
     // game.
     KeyPair keys;

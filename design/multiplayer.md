@@ -265,10 +265,12 @@ planes each squadron has, and the teams.
 - **Telling players apart:** a host knows you by your **name, your IP address and your key**
   (owner). The IP identifies you, and it's what the host's IP list works by (The host's powers).
 - **Multiplayer saves live on the host** (the server program, or a player's PC when they host).
-  - The host keeps one save for each player who has played there, in its game directory under
-    `mp_saves/` (proposed).
+  - The host keeps one save for each player who has played there, inside each of its **co-op
+    saves** (`coop_saves/<name>/pilots/`, `coop_saves.md`, #361; before that, one under
+    `mp_saves/`, now left unread).
   - Each save also records the name, the public key and the last IP.
-  - So a player's multiplayer progress is per host: a new host means a new save.
+  - So a player's multiplayer progress is per host and per co-op save: a new host, or a new
+    co-op save, means a new data file.
 - **A lost key file** (a new PC, a reinstall):
   - joining with the **same name from the same IP** as on record hands the save to the new key by
     itself;
@@ -279,7 +281,8 @@ planes each squadron has, and the teams.
 - **Format:** the slot format (`saves.md`), stamped with the version that wrote it.
   - (proposed) A newer version backs up and updates a host's multiplayer saves, as it does slots.
   - (proposed) Names follow the slot-name rules (`saves.md`, Slots).
-  - `saves.md`'s table of game-directory files has `multiplayer.txt` and `mp_saves/` (#338).
+  - `saves.md`'s table of game-directory files has `multiplayer.txt`, `coop_saves/` and the old
+    `mp_saves/` (#338, #361).
   - Each save also keeps the nation tab it flies from.
 - **Banking:** saved on the host at each landing, as singleplayer slots are. Points go to the
   nation of the plane flown.
@@ -326,8 +329,9 @@ Then:
 ```
 TITLE ──► Multiplayer ──► (the first time) YOUR NAME
                       ──► MULTIPLAYER MENU
-                            ├─► Host game ──► HOST SETUP (the mode, its settings, the port and
-                            │                  your addresses) ──► LOBBY
+                            ├─► Host game ──► CO-OP SAVES (pick, or + NEW SAVE; coop_saves.md)
+                            │                  ──► HOST SETUP (the mode, its settings, the port
+                            │                  and your addresses) ──► LOBBY
                             ├─► Join game ──► JOIN (the LAN list, and an address to type)
                             │                  ──► (the password) ──► LOBBY
                             ├─► Pilot name ──► YOUR NAME
@@ -364,8 +368,9 @@ The owner approved a mock-up of each on 2026-12-12 (#338, PR 2); they're built i
   - the lowest and highest plane rank, and planes allowed or denied (the versus modes).
   - They're set on Host setup and remembered for next time, the password too (owner,
     2026-12-13), in `multiplayer.txt`. The lobby shows them; to change them, the host goes back
-    to Host setup (which closes the lobby). The GAME RULES are changed in the lobby itself, and
-    remembered there too (`host.rules.*`; a change cancels everyone's Ready, #361).
+    to Host setup (which closes the lobby). The GAME RULES are changed in the lobby itself and kept
+    in the co-op save, until its first battle fixes them (`coop_saves.md`; a change cancels
+    everyone's Ready, #361).
 - **Each player** sees the list of players and picks their plane (Co-op) with the lobby's
   **HANGAR** button: the singleplayer hangar's own screen, on their multiplayer save (owner,
   2026-12-12).

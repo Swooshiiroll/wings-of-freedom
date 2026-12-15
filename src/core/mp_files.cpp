@@ -176,10 +176,11 @@ std::string to_identity(const MpIdentity& id) {
     return "# Wings of Freedom: who you are in multiplayer. Keep the seed secret.\n"
            "name = " +
            id.name + "\nseed = " + to_hex(id.seed) +
-           "\n# Host setup as you last left it (the password in hex), and the lobby's GAME RULES "
-           "(#361).\n" +
-           rules_to_text(h.rules, "host.rules.") +
-           "host.players = " + std::to_string(h.max_players) + "\nhost.password = " +
+           "\n# Host setup as you last left it (the password in hex). (The game rules are each "
+           "co-op\n"
+           "# save's own, design/coop_saves.md.)\n"
+           "host.players = " +
+           std::to_string(h.max_players) + "\nhost.password = " +
            to_hex(std::span<const std::uint8_t>(
                reinterpret_cast<const std::uint8_t*>(h.password.data()), h.password.size())) +
            "\nhost.port = " + std::to_string(h.port) +

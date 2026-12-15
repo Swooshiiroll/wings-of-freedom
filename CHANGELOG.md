@@ -92,6 +92,18 @@ them under its version (see CLAUDE.md, "Releasing").
   ! RULES CANNOT BE CHANGED LATER ! (`RulesContext::fixed_later`) in place of its old THIS SAVE
   SLOT'S RULES line; once locked it's read-only, as a player reads the host's, BACK back to the
   plane screen.
+- **Co-op saves** (#361, `design/coop_saves.md`, step F1): Host game opens CO-OP SAVES
+  (`MpPage::CoopSaves`, the slot list's own model and drawing in its co-op words, one-line
+  rows; `MpAction::CoopSaves`/`CoopSave`), then Host setup. Each save is
+  `coop_saves/<name>/save.txt` (`core/coop_saves.*`: the rules and their lock, the vault, the
+  best wave) and `pilots/`, the players' files the host reads and writes in place of `mp_saves/`
+  (`GameDir::*_coop`, folder copy and delete; ADD PILOT lists every save's pilots). A save's
+  first battle fixes its rules (`lock_coop`; the lobby page read-only for the host too, the yellow
+  warning before), each wave cleared can raise its best wave, and a rule change is kept in it;
+  `multiplayer.txt` no longer keeps the rules. The lobby message and the LAN reply carry the save's
+  name (protocol 9; an older host's reply still reads), shown in the lobby's subtitle and the
+  Join list. `--host` plays `--coop NAME` ("Co-op 1" by default). New saves are named "Co-op N"
+  (`next_slot_name`'s base, `SlotList::new_base`); an older version's save is backed up whole.
 - **Bigger land, and a 16-mile map** (#342): the land is drawn at about real size next to your
   plane, which looked far too big for it: fields 100 to 400 m a side (they were 45 to 110 m),
   roads 8 u wide on a 2,048 u grid, the river 96 u wide with a bend every 1,024 u, and the front

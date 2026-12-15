@@ -33,8 +33,11 @@ enum SlotButton : int { kSlotPlay, kSlotRename, kSlotCopy, kSlotDelete, kSlotBac
 inline constexpr int kSlotVisibleRows = 8;
 
 struct SlotList {
-    std::vector<SlotInfo> slots; // sorted (sort_slots)
-    std::string game_version;    // this build's
+    std::vector<SlotInfo> slots;       // sorted (sort_slots)
+    std::string game_version;          // this build's
+    std::string new_base = "Campaign"; // a new one's suggested name: "Co-op" for co-op saves (#361)
+    bool coop =
+        false;    // Host game's co-op saves: their words and one-line rows (design/coop_saves.md)
     int row = -1; // -1 none lit (it opens so); 0 to slots.size(), which is "+ NEW SLOT"
     int top = 0;  // the first row shown
     int button = kSlotPlay;

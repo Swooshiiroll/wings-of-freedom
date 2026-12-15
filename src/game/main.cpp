@@ -129,6 +129,7 @@
 #include "core/camera.hpp"
 #include "core/cockpit_damage.hpp"
 #include "core/controls.hpp"
+#include "core/coop_saves.hpp"
 #include "core/crash_sheet.hpp"
 #include "core/damage.hpp"
 #include "core/dashboard.hpp"
@@ -236,17 +237,18 @@ struct Options {
     std::uint16_t port = kDefaultPort; // its port
     int players = 4;                   // --players N: the game's seats, yours with them
     bool lobby = false;                // --lobby: the host opens its lobby, not the battle at once
-    bool ready = false;                // --ready: Ready in the lobby at once (hidden tests)
-    const char* join = nullptr;        // --join ADDRESS[:PORT]
-    std::string pilot_name;            // --name NAME: yours in it
-    std::string password;              // --password P
-    float runway_s = 0.0f;             // --runway S: start with it closed
-    bool runway_once = false;          // --runway once: shut until the wave's clear (#361 mock-up)
-    bool tips_off = false;             // --tips off: Navigation Tips off, for a shot (#358)
-    float intro_s = -1.0f;             // --intro S: a shot S seconds into the mission intro
-    bool sos = false;                  // --sos: call it at the start
-    bool hold_fire = false;            // --shot: hold the guns
-    bool hold_bomb = false;            // --shot: hold the bomb release
+    std::string coop = "Co-op 1"; // --coop NAME: the co-op save --host plays (made if it's new)
+    bool ready = false;           // --ready: Ready in the lobby at once (hidden tests)
+    const char* join = nullptr;   // --join ADDRESS[:PORT]
+    std::string pilot_name;       // --name NAME: yours in it
+    std::string password;         // --password P
+    float runway_s = 0.0f;        // --runway S: start with it closed
+    bool runway_once = false;     // --runway once: shut until the wave's clear (#361 mock-up)
+    bool tips_off = false;        // --tips off: Navigation Tips off, for a shot (#358)
+    float intro_s = -1.0f;        // --intro S: a shot S seconds into the mission intro
+    bool sos = false;             // --sos: call it at the start
+    bool hold_fire = false;       // --shot: hold the guns
+    bool hold_bomb = false;       // --shot: hold the bomb release
     std::optional<PadModel> pad_model; // --pad: show a pad's prompts, for shots
     std::string hold_name;             // --hold: the strip's held button
     float hold_share = 0.0f;
@@ -432,6 +434,8 @@ int parse_options(int argc, char** argv, Options& out) {
                 }
                 out.port = static_cast<std::uint16_t>(p);
             }
+        } else if (std::strcmp(argv[i], "--coop") == 0 && has_value) {
+            out.coop = argv[++i]; // (design/coop_saves.md)
         } else if (std::strcmp(argv[i], "--lobby") == 0) {
             out.lobby = true;
         } else if (std::strcmp(argv[i], "--ready") == 0) {
@@ -2361,6 +2365,10 @@ int main(int argc, char** argv) {
         std::vector<Look> mp_looks; // and its paint
         // Multiplayer saves (#338, PR 6b). The host keeps every player's (mp_saves/), its own too,
         // and knows whose each seat is; a player's game has the host's copy of its own.
+        // The co-op save hosted (design/coop_saves.md): its name and its save.txt; the players'
+        // files are its pilots/.
+        std::string coop_name;
+        CoopSave coop;
         std::vector<MpSave> host_saves;
         std::vector<int> seat_save;              // host: by seat, its save's place (-1: none)
         std::vector<std::optional<Fit>> due_fit; // host: by seat, a plane to fit once it's down
@@ -3042,6 +3050,24 @@ int main(int argc, char** argv) {
                 }
             }
         };
+        // The co-op save hosted (design/coop_saves.md): its players' files are in its pilots/.
+        const auto pilots_dir = [&]() {
+            return game_dir ? game_dir->coop_pilots(coop_name) : std::string();
+        };
+        // Its save.txt, written as it changes (nothing without a game directory).
+        const auto keep_coop = [&]() {
+            if (game_dir && game_dir->ok() && !coop_name.empty()) {
+                (void)game_dir->save_coop(coop_name, coop, WOF_BUILD);
+            }
+        };
+        // Its first battle fixes its rules, for the host too (owner, design/coop_saves.md).
+        const auto lock_coop = [&]() {
+            if (!coop.stamp.rules_locked) {
+                coop.stamp.rules_locked = true;
+                mp.rules_locked = true;
+                keep_coop();
+            }
+        };
         // The host writes a save as it changes (with no game directory, a test's, it stays here).
         // Written stamped with now, and its copy here too (SAVE's list shows when it was last
         // played).
@@ -3049,8 +3075,7 @@ int main(int argc, char** argv) {
             s.stamp.version = WOF_BUILD;
             s.stamp.saved = game::now_stamp();
             if (game_dir && game_dir->ok()) {
-                (void)game_dir->write_file(game_dir->mp_saves_dir() + mp_save_file(s.key),
-                                           to_mp_save(s));
+                (void)game_dir->write_file(pilots_dir() + mp_save_file(s.key), to_mp_save(s));
             }
         };
         const auto load_host_saves = [&]() {
@@ -3058,12 +3083,12 @@ int main(int argc, char** argv) {
             if (!game_dir || !game_dir->ok()) {
                 return;
             }
-            for (const game::GameDir::MpSaveFile& f : game_dir->read_mp_saves()) {
+            for (const game::GameDir::MpSaveFile& f : game_dir->read_mp_saves(pilots_dir())) {
                 MpSave s;
                 std::string errors;
                 const bool keyed = from_mp_save(f.text, s, errors, tuning.rules.price);
                 if (!errors.empty()) { // kept as read, and a copy of it as it was (as slots)
-                    game_dir->keep_bad_mp_save(f.file);
+                    game_dir->keep_bad_mp_save(pilots_dir(), f.file);
                     SDL_Log("mp_saves: %s has problems (a copy is kept as %s.bad):\n%s",
                             f.file.c_str(), f.file.c_str(), errors.c_str());
                 }
@@ -3085,8 +3110,8 @@ int main(int argc, char** argv) {
                 s.nation = home;
                 // A file by that key that couldn't be read at all is kept aside, never written
                 // over unseen.
-                if (game_dir && game_dir->has_mp_save(mp_save_file(key))) {
-                    game_dir->keep_bad_mp_save(mp_save_file(key));
+                if (game_dir && game_dir->has_mp_save(pilots_dir(), mp_save_file(key))) {
+                    game_dir->keep_bad_mp_save(pilots_dir(), mp_save_file(key));
                 }
                 host_saves.push_back(std::move(s));
                 write_host_save(host_saves.back());
@@ -3094,7 +3119,8 @@ int main(int argc, char** argv) {
             }
             MpSave& s = host_saves[static_cast<std::size_t>(m.index)];
             if (m.rekey && game_dir && game_dir->ok()) {
-                (void)game_dir->remove_mp_save(mp_save_file(s.key)); // it moves to the new key
+                (void)game_dir->remove_mp_save(pilots_dir(),
+                                               mp_save_file(s.key)); // it moves to the new key
             }
             s.key = key;
             s.pilot = name;
@@ -3221,6 +3247,10 @@ int main(int argc, char** argv) {
             for (const Event& ev : world.events) {
                 if (ev.kind == EventKind::WaveCleared) {
                     battle_cleared = std::max(battle_cleared, ev.who);
+                    if (ev.who > coop.best_wave) { // the co-op save's best (owner)
+                        coop.best_wave = ev.who;
+                        keep_coop();
+                    }
                 } else if (ev.kind == EventKind::SeatTookOff && ev.who >= 0 &&
                            static_cast<std::size_t>(ev.who) < waves_from.size()) {
                     const auto i = static_cast<std::size_t>(ev.who);
@@ -3376,6 +3406,7 @@ int main(int argc, char** argv) {
             o.version = WOF_BUILD;
             o.password = mp.settings.password;
             o.name = mp.pilot;
+            o.save = coop_name; // the LAN list shows it (owner)
             o.mode = static_cast<std::uint8_t>(mp.settings.mode);
             o.timeout_ms = timeout_ms();
             o.tuning = to_tuning(tuning);
@@ -3442,6 +3473,7 @@ int main(int argc, char** argv) {
             mp_occupied = lobby_taken(l);
             mp_rules = l.settings.rules;                         // the lobby's GAME RULES (#361)
             mp_enemy = ticked_nations(l.settings.rules).front(); // the waves' own (raids, flak)
+            lock_coop(); // its first battle fixes its rules (owner)
             // Each seat's plane, fits and paint from its player's save.
             mp_fits.assign(static_cast<std::size_t>(mp_seats), Fit{l.seats[0].plane, Outfit{}});
             mp_looks.assign(static_cast<std::size_t>(mp_seats), Look::Plain);
@@ -3601,7 +3633,8 @@ int main(int argc, char** argv) {
                 s = s == to ? moved : s > to ? s - 1 : s;
             }
             if (game_dir && game_dir->ok()) {
-                (void)game_dir->remove_mp_save(old_file); // it lives under the new key now
+                (void)game_dir->remove_mp_save(pilots_dir(),
+                                               old_file); // it lives under the new key now
             }
             write_host_save(host_saves[static_cast<std::size_t>(moved)]);
             SDL_Log("multiplayer: a save handed to %s",
@@ -3615,11 +3648,21 @@ int main(int argc, char** argv) {
             if (!game_dir || !game_dir->ok()) {
                 return out;
             }
-            for (const game::GameDir::MpSaveFile& f : game_dir->read_mp_saves()) {
-                MpSave s;
-                std::string errors;
-                if (from_mp_save(f.text, s, errors, tuning.rules.price) && ip_ok(s.ip)) {
-                    out.push_back({s.ip, s.pilot, s.key});
+            // (Every co-op save's pilots: the IP list is the host's, not a save's.)
+            for (const SlotInfo& save : game_dir->list_coop()) {
+                for (const game::GameDir::MpSaveFile& f :
+                     game_dir->read_mp_saves(game_dir->coop_pilots(save.name))) {
+                    MpSave s;
+                    std::string errors;
+                    if (!from_mp_save(f.text, s, errors, tuning.rules.price) || !ip_ok(s.ip)) {
+                        continue;
+                    }
+                    const bool seen = std::any_of(out.begin(), out.end(), [&](const IpEntry& e) {
+                        return e.key && *e.key == s.key; // (in another save too)
+                    });
+                    if (!seen) {
+                        out.push_back({s.ip, s.pilot, s.key});
+                    }
                 }
             }
             return out;
@@ -3660,6 +3703,78 @@ int main(int argc, char** argv) {
                 SDL_StopTextInput(window); // the name may have been being typed
             }
         };
+        // Host game's co-op saves (design/coop_saves.md): the list read again, `lit` lit.
+        const auto open_coop = [&](const std::string& lit) {
+            mp.coop = open_slot_list(game_dir && game_dir->ok() ? game_dir->list_coop()
+                                                                : std::vector<SlotInfo>{},
+                                     WOF_BUILD);
+            mp.coop.new_base = "Co-op"; // (owner)
+            mp.coop.coop = true;
+            slot_select(mp.coop, lit);
+            if (!game_dir || !game_dir->ok()) {
+                mp.coop.notice = "NO GAME DIRECTORY: NOTHING IS KEPT";
+            }
+        };
+        // Hosts a co-op save: read (backed up first if it's from an older version, as a slot is),
+        // stamped as played now, its rules the lobby's, on to Host setup. False if it can't be
+        // read.
+        const auto host_coop = [&](const std::string& name, bool backup) {
+            CoopSave read;
+            if (game_dir && game_dir->ok()) {
+                if ((backup && !game_dir->backup_coop(name)) || !game_dir->load_coop(name, read)) {
+                    return false;
+                }
+                (void)game_dir->save_coop(name, read, WOF_BUILD);
+            }
+            coop_name = name;
+            coop = read;
+            mp.settings.rules = coop.stamp.rules;
+            mp.settings.save_name = name;
+            mp.rules_locked = coop.stamp.rules_locked;
+            mp_to_host(mp);
+            return true;
+        };
+        // The list's action, as the slot list's slot_do.
+        const auto coop_do = [&](const SlotAction& a) {
+            const bool dir = game_dir && game_dir->ok();
+            const auto redo = [&](bool ok, const std::string& lit, const char* failed) {
+                open_coop(lit);
+                if (!ok) {
+                    mp.coop.notice = std::string(failed) + " " + a.name;
+                }
+            };
+            switch (a.what) {
+            case SlotDo::None:
+            case SlotDo::Back:
+                return;
+            case SlotDo::Play:
+                if (!host_coop(a.name, a.backup)) {
+                    redo(false, a.name, "CAN'T OPEN");
+                }
+                return;
+            case SlotDo::Create:
+                if ((dir && !game_dir->create_coop(a.name, WOF_BUILD)) ||
+                    !host_coop(a.name, false)) {
+                    redo(false, a.name, "CAN'T MAKE");
+                }
+                return;
+            case SlotDo::Rename: {
+                const bool ok = dir && game_dir->rename_coop(a.name, a.to);
+                redo(ok, ok ? a.to : a.name, "CAN'T RENAME");
+                return;
+            }
+            case SlotDo::Copy: {
+                const bool ok = dir && game_dir->copy_coop(a.name, a.to);
+                redo(ok, ok ? a.to : a.name, "CAN'T COPY");
+                return;
+            }
+            case SlotDo::Delete: {
+                const bool ok = dir && game_dir->remove_coop(a.name);
+                redo(ok, "", "CAN'T DELETE");
+                return;
+            }
+            }
+        };
         const auto mp_act = [&](MpAction a) {
             switch (a) {
             case MpAction::Title:
@@ -3682,8 +3797,17 @@ int main(int argc, char** argv) {
                 if (mp_host) {
                     (void)lobby_rules(host_link.lobby(), mp.settings.rules);
                 }
-                mp_id.host.rules = mp.settings.rules; // (only the rules: not the command line's)
-                save_mp_id();
+                coop.stamp.rules =
+                    mp.settings.rules; // the co-op save keeps them (design/coop_saves.md)
+                if (game_dir && game_dir->ok() && !coop_name.empty()) {
+                    (void)game_dir->save_coop(coop_name, coop, WOF_BUILD);
+                }
+                break;
+            case MpAction::CoopSaves:
+                open_coop(coop_name);
+                break;
+            case MpAction::CoopSave:
+                coop_do(mp.coop_do);
                 break;
             case MpAction::HostSaved:
                 mp_id.host = mp.settings;
@@ -3757,6 +3881,18 @@ int main(int argc, char** argv) {
             mp.settings.port = opts.port;
             mp.settings.password = opts.password;
             mp.lists = mp_id.lists;
+            // Its co-op save (--coop, "Co-op 1" by default): made if it's new, as Host game does.
+            coop_name = opts.coop;
+            coop = CoopSave{};
+            if (game_dir && game_dir->ok()) {
+                if (!game_dir->has_coop(coop_name)) {
+                    (void)game_dir->create_coop(coop_name, WOF_BUILD);
+                }
+                (void)game_dir->load_coop(coop_name, coop);
+            }
+            mp.settings.rules = coop.stamp.rules;
+            mp.settings.save_name = coop_name;
+            mp.rules_locked = coop.stamp.rules_locked;
             if (opts.lobby) {
                 at_front = true;
                 in_mp = true;
@@ -3771,11 +3907,14 @@ int main(int argc, char** argv) {
                 mp_host = true;
                 mp_enemy = enemy_nation;
                 {
-                    GameRules g; // (--host, no lobby) the default rules, against the run's enemy
+                    // (--host, no lobby) the co-op save's rules (a new one's: the defaults, owner),
+                    // against the run's enemy; the battle starts now, so they're fixed.
+                    GameRules g = coop.stamp.rules;
                     if (enemy_bit(enemy_nation) != 0) {
                         g.enemy_nations = enemy_bit(enemy_nation);
                     }
                     mp_rules = g;
+                    lock_coop();
                 }
                 // The saves kept here, and the host's own, as Host setup's game has them: each seat
                 // flies its save's plane (joiners' found as they come in).
@@ -3805,6 +3944,7 @@ int main(int argc, char** argv) {
                 o.version = WOF_BUILD;
                 o.password = opts.password;
                 o.name = pilot_name;
+                o.save = coop_name;
                 o.timeout_ms = timeout_ms();
                 o.tuning = to_tuning(tuning);
                 o.keys = keys;   // the key the host's own save is under
@@ -5802,6 +5942,7 @@ int main(int argc, char** argv) {
                     seen.version =
                         g.reply.protocol == kNetProtocol ? g.reply.version : g.reply.version + "?";
                     seen.locked = g.reply.password;
+                    seen.save = g.reply.save; // its co-op save (design/coop_saves.md)
                     seen.address = net::address_text(net::Address{g.ip, g.reply.port});
                     const auto same =
                         std::find_if(lan_heard.begin(), lan_heard.end(), [&](const HeardGame& h) {
@@ -5811,9 +5952,10 @@ int main(int argc, char** argv) {
                         lan_heard.push_back({seen, 0.0f});
                         changed = true;
                     } else {
-                        changed = changed || !(same->game.host == seen.host &&
-                                               same->game.players == seen.players &&
-                                               same->game.locked == seen.locked);
+                        changed =
+                            changed ||
+                            !(same->game.host == seen.host && same->game.players == seen.players &&
+                              same->game.locked == seen.locked && same->game.save == seen.save);
                         *same = HeardGame{seen, 0.0f};
                     }
                 }

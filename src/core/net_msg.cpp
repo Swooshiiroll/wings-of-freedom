@@ -543,6 +543,7 @@ std::vector<std::uint8_t> encode(const LanReply& m) {
     w.u8(m.max_players);
     w.u8(m.password ? 1 : 0);
     w.u16(m.port);
+    w.str(m.save); // (#361: an older game skips it)
     return w.take();
 }
 
@@ -561,6 +562,9 @@ bool decode(std::span<const std::uint8_t> msg, LanReply& out) {
     m.max_players = r.u8();
     const std::uint8_t password = r.u8();
     m.port = r.u16();
+    if (r.ok() && !r.done()) {
+        m.save = r.str(kSlotNameMax); // a co-op save's name (protocol 9)
+    }
     // Whatever a newer host adds after is skipped (ok, not done), so it still lists, greyed.
     if (!r.ok() || magic != kLanMagic || password > 1) {
         return false;

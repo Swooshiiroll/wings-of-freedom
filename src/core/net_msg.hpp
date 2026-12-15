@@ -24,8 +24,9 @@ namespace wof {
 // 6: armour by zone's six more fit parts in every plane's fits (#315), and GameStart's co-op
 // opening flag (#233); 7: the game rules in GameStart, the runway's windows in the snapshot, a
 // seat's own SOS, and each flak gun's nation (#361); 8: the game rules in the lobby message, in
-// place of its enemy, friendly fire, penalty, aim and collisions (#361, step 2C).
-inline constexpr std::uint32_t kNetProtocol = 8;
+// place of its enemy, friendly fire, penalty, aim and collisions (#361, step 2C); 9: the co-op
+// save's name in the lobby message and the LAN reply (design/coop_saves.md).
+inline constexpr std::uint32_t kNetProtocol = 9;
 inline constexpr std::uint16_t kDefaultPort = 47815;    // (proposed, design/multiplayer.md)
 inline constexpr std::uint32_t kLanMagic = 0x4C464F57u; // "WOFL": a LAN query or reply
 inline constexpr std::size_t kKeyBytes = 32;            // a public key
@@ -193,6 +194,7 @@ struct LanReply {
     std::uint8_t max_players = 8;
     bool password = false;
     std::uint16_t port = kDefaultPort;
+    std::string save; // the co-op save it plays (design/coop_saves.md); after the rest
     friend bool operator==(const LanReply&, const LanReply&) = default;
 };
 

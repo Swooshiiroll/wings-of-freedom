@@ -143,15 +143,22 @@ TEST_CASE("Every message round-trips, and a cut or padded one is refused") {
     CHECK(p3 == ping);
     cut_and_padded_fail<PingCheck>(encode(ping));
 
-    const LanReply lan{kNetProtocol, "0.1.1", "Kestrel", 0, 3, 8, true, 47815};
+    LanReply lan{kNetProtocol, "0.1.1", "Kestrel", 0, 3, 8, true, 47815};
+    lan.save = "THURSDAY CREW"; // its co-op save (design/coop_saves.md)
     LanReply l2;
     REQUIRE(decode(encode(lan), l2));
     CHECK(l2 == lan);
     const std::vector<std::uint8_t> reply = encode(lan);
+    // Cut short it fails, except where an older host's reply ends: before the save's name.
+    const std::size_t older = reply.size() - 1 - lan.save.size();
     for (std::size_t n = 0; n < reply.size(); ++n) {
         LanReply cut;
-        CHECK_FALSE(decode(std::span<const std::uint8_t>(reply.data(), n), cut));
+        CAPTURE(n);
+        CHECK(decode(std::span<const std::uint8_t>(reply.data(), n), cut) == (n == older));
     }
+    LanReply old;
+    REQUIRE(decode(std::span<const std::uint8_t>(reply.data(), older), old));
+    CHECK(old.save.empty());
 }
 
 TEST_CASE("Messages stay readable across versions where they must") {

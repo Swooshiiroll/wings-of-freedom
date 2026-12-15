@@ -1,5 +1,6 @@
 #include "game/slots_view.hpp"
 
+#include <algorithm>
 #include <array>
 #include <string>
 
@@ -24,10 +25,29 @@ void draw_row(SDL_Renderer* r, const SlotList& l, const SlotLayout& s, int row, 
     const float left = s.list_x + 6.0f;
     const float right = s.list_x + s.list_w - 6.0f;
     if (row >= static_cast<int>(l.slots.size())) {
-        text(r, left, y + 7.0f, "+ NEW SLOT", lit ? kTitle : kText);
+        text(r, left, y + 7.0f, l.coop ? "+ NEW SAVE" : "+ NEW SLOT", lit ? kTitle : kText);
         return;
     }
     const SlotInfo& slot = l.slots[static_cast<std::size_t>(row)];
+    if (l.coop) { // one line (owner): THURSDAY CREW   3 PILOTS  BEST WAVE 12  2026-12-14
+        text(r, left, y + 7.0f, slot.name, lit ? kTitle : kText);
+        if (!slot.readable) {
+            text(r, right - width_of("CAN'T READ"), y + 7.0f, "CAN'T READ", kBad);
+            return;
+        }
+        // Its date, marked as a slot's version is when another version saved it.
+        const SlotOpen open = slot_open(l.game_version, slot.version);
+        const std::string when = slot.saved.empty() ? "NEVER PLAYED" : slot.saved.substr(0, 10);
+        const std::string facts = std::to_string(std::max(0, slot.pilots)) + " PILOT" +
+                                  (slot.pilots == 1 ? "  " : "S ") + " BEST WAVE " +
+                                  std::to_string(std::max(0, slot.best_wave)) + "  ";
+        text(r, right - width_of(when), y + 7.0f, when,
+             open == SlotOpen::Block       ? kBad
+             : open == SlotOpen::WarnOlder ? kWarn
+                                           : kDim);
+        text(r, right - width_of(when) - width_of(facts), y + 7.0f, facts, kDim);
+        return;
+    }
     text(r, left, y + 3.0f, slot.name, lit ? kTitle : kText);
     if (!slot.readable) {
         const std::string bad = "CAN'T READ";
@@ -88,7 +108,7 @@ void draw_dialog(SDL_Renderer* r, const SlotList& l, const SlotLayout& s, bool c
     case SlotMode::Browse:
         return; // no dialog
     case SlotMode::Naming: {
-        const char* what = l.naming == Naming::New      ? "NEW SLOT"
+        const char* what = l.naming == Naming::New      ? (l.coop ? "NEW SAVE" : "NEW SLOT")
                            : l.naming == Naming::Rename ? "RENAME"
                                                         : "COPY";
         centred(r, s.box_x, s.box_w, y, what, kTitle);
@@ -139,7 +159,7 @@ void draw_slots(SDL_Renderer* r, const SlotList& l, int view_w, int view_h, bool
     SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
     const SlotLayout s = slot_layout(view_w, view_h);
     const auto w = static_cast<float>(view_w);
-    centred(r, 0.0f, w, s.list_y - 30.0f, "SAVE SLOTS", kTitle, 2.0f);
+    centred(r, 0.0f, w, s.list_y - 30.0f, l.coop ? "CO-OP SAVES" : "SAVE SLOTS", kTitle, 2.0f);
     const std::string mine = "v" + l.game_version;
     text(r, s.list_x + s.list_w - width_of(mine), s.list_y - 12.0f, mine, kDim);
     if (!l.notice.empty()) {

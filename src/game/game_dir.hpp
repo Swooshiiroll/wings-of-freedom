@@ -3,6 +3,7 @@
 #include <string>
 #include <vector>
 
+#include "core/coop_saves.hpp"
 #include "core/progress.hpp"
 #include "core/slots.hpp"
 
@@ -28,20 +29,39 @@ class GameDir {
     [[nodiscard]] bool read_file(const std::string& path, std::string& out) const;
     bool write_file(const std::string& path, const std::string& text) const;
 
-    // A host's multiplayer saves (design/multiplayer.md, Players, names and saves): mp_saves/,
-    // one file for each player who has played here, named by their key (core/mp_files.hpp).
-    [[nodiscard]] std::string mp_saves_dir() const { return root_ + "mp_saves/"; }
-    // Each file's name and text (the folder is made if it isn't there).
+    // A host's players' files (design/multiplayer.md, Players, names and saves): one for each
+    // player who has played, named by their key (core/mp_files.hpp), in `folder`: a co-op save's
+    // pilots/ (design/coop_saves.md; mp_saves/, before co-op saves, is no longer read, owner). Each
+    // file's name and text (the folder is made if it isn't there).
     struct MpSaveFile {
         std::string file;
         std::string text;
     };
-    [[nodiscard]] std::vector<MpSaveFile> read_mp_saves() const;
+    [[nodiscard]] std::vector<MpSaveFile> read_mp_saves(const std::string& folder) const;
     // Removes one, by its file name (a save handed to a new key moves to its new name).
-    bool remove_mp_save(const std::string& file) const;
+    bool remove_mp_save(const std::string& folder, const std::string& file) const;
     // Keeps a copy of one beside it (<file>.bad), before what wasn't understood in it is lost.
-    void keep_bad_mp_save(const std::string& file) const;
-    [[nodiscard]] bool has_mp_save(const std::string& file) const;
+    void keep_bad_mp_save(const std::string& folder, const std::string& file) const;
+    [[nodiscard]] bool has_mp_save(const std::string& folder, const std::string& file) const;
+
+    // Co-op saves (design/coop_saves.md): coop_saves/<name>/, its save.txt (core/coop_saves.hpp)
+    // and pilots/; their backups in coop_saves/backups/<name>/.
+    [[nodiscard]] std::string coop_dir(const std::string& name) const;
+    [[nodiscard]] std::string coop_pilots(const std::string& name) const;
+    // Every co-op save, as the list shows it (unsorted): its pilots and best wave too.
+    [[nodiscard]] std::vector<SlotInfo> list_coop() const;
+    [[nodiscard]] bool has_coop(const std::string& name) const;
+    // Reads save.txt. False if it can't be read; problems are logged, and a copy kept
+    // (save.txt.bad).
+    bool load_coop(const std::string& name, CoopSave& s) const;
+    // Writes save.txt, stamped with `version` and the time now.
+    bool save_coop(const std::string& name, CoopSave& s, const std::string& version) const;
+    // A new co-op save on the default rules, with no pilots yet.
+    bool create_coop(const std::string& name, const std::string& version) const;
+    bool rename_coop(const std::string& from, const std::string& to) const; // its backup along
+    bool copy_coop(const std::string& from, const std::string& to) const;   // everything in it
+    bool remove_coop(const std::string& name) const;                        // and its backup
+    bool backup_coop(const std::string& name) const; // replaces its backup with it
     [[nodiscard]] std::string slot_path(const std::string& name) const;
     [[nodiscard]] std::string backup_path(const std::string& name) const;
 

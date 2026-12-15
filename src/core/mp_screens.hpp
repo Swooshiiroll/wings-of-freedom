@@ -12,6 +12,7 @@
 #include "core/game_rules.hpp"
 #include "core/planes.hpp"
 #include "core/score.hpp"
+#include "core/slot_list.hpp"
 #include "core/weapons.hpp"
 
 namespace wof {
@@ -78,6 +79,7 @@ struct LobbySettings {
     GameRules rules{};
     int max_players = 8;    // 1 to 8 in Co-op (16 in Squadrons, phase 3)
     std::string password;   // empty: none
+    std::string save_name;  // the co-op save hosted (design/coop_saves.md): the lobby shows it
     bool whitelist = false; // the IP list's mode: off, a blacklist
     int ping_limit_ms = 0;  // 0: no limit
     int port = 47815;
@@ -166,6 +168,7 @@ struct LanGame {
     std::string version;
     bool locked = false; // a password
     std::string address; // where to join it, as typed: "192.168.1.20" (or with :port)
+    std::string save;    // the co-op save it plays (design/coop_saves.md): the list shows it
 };
 
 // A scoreboard row (design/multiplayer.md, The scoreboard).
@@ -225,8 +228,9 @@ enum class MpScreen : std::uint8_t {
     BotEdit,        // a bot's panel reopened, with REMOVE
     ScoreboardBots, // the scoreboard with bots
     PlayersBots,    // PLAYERS with a bot lit
+    CoopSaves,      // Host game's co-op saves (design/coop_saves.md)
 };
-inline constexpr int kMpScreens = 29;
+inline constexpr int kMpScreens = 30;
 // The --menu name of each, and back.
 [[nodiscard]] const char* mp_screen_name(MpScreen s) noexcept;
 [[nodiscard]] bool parse_mp_screen(std::string_view text, MpScreen& out) noexcept;
@@ -303,6 +307,9 @@ struct MpSample {
     GameRules rules{};
     RulesPage rules_page{};
     bool rules_read_only = false;
+    bool rules_fixed_later = false; // the host's, before its co-op save's first battle: the warning
+    // Host game's co-op saves (design/coop_saves.md).
+    SlotList coop;
     // The seat being filled (ADD A BOT?: YES 0, NO 1), and the bot's panel: its
     // callsign, its setup, the row lit (BEHAVIOUR, SKILL, PLANE, then its two buttons), and
     // whether it's new (ADD BOT, CANCEL) or reopened (DONE, REMOVE).

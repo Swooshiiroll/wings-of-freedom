@@ -153,9 +153,9 @@ std::string_view name_problem_text(NameProblem p) noexcept {
     return "";
 }
 
-std::string next_slot_name(const std::vector<std::string>& existing) {
+std::string next_slot_name(const std::vector<std::string>& existing, std::string_view base) {
     for (int n = 1;; ++n) {
-        std::string name = "Campaign " + std::to_string(n);
+        std::string name = std::string(base) + " " + std::to_string(n);
         const bool taken = std::any_of(existing.begin(), existing.end(),
                                        [&](const std::string& e) { return same_name(e, name); });
         if (!taken) {

@@ -98,7 +98,8 @@ PilotMemory::Kept PilotMemory::of(const PeerInfo& who) const {
 bool HostLink::open(const HostOptions& options, const GameStart& start) {
     LobbySettings s;
     s.max_players = static_cast<int>(std::max<std::size_t>(1, start.fits.size()));
-    s.rules = start.rules; // the lobby's GAME RULES (#361)
+    s.rules = start.rules;      // the lobby's GAME RULES (#361)
+    s.save_name = options.save; // its co-op save (design/coop_saves.md)
     s.password = options.password;
     s.port = options.port;
     if (!open(options, open_lobby(s, options.name,

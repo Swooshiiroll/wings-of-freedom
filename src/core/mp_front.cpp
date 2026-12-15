@@ -64,7 +64,7 @@ MpAction host_select(MpFront& f) {
         return host_row_open(f, kHostOpen) ? MpAction::OpenLobby : MpAction::None;
     }
     if (f.host_row == kHostBack) {
-        mp_to_menu(f);
+        f.page = MpPage::CoopSaves; // back to the co-op saves (design/coop_saves.md)
         return MpAction::None;
     }
     if (f.host_row == kHostIpList) {
@@ -222,8 +222,25 @@ MpAction confirmed(int& confirm, int button, MpAction action) noexcept {
 // The lobby's GAME RULES page opens (#361): the host's to change, a player's to read.
 RulesContext lobby_rules_ctx(const LobbyView& v) noexcept {
     RulesContext ctx;
-    ctx.read_only = !v.host;
+    // Fixed once its co-op save's first battle has flown, for the host too (owner); until then
+    // the host's page warns (design/coop_saves.md).
+    ctx.read_only = !v.host || v.rules_locked;
+    ctx.fixed_later = v.host && !v.rules_locked;
     return ctx;
+}
+
+// The co-op saves list's action (design/coop_saves.md): BACK to the menu here; the rest for the
+// game to do (the files are its).
+MpAction coop_act(MpFront& f, const SlotAction& a) {
+    if (a.what == SlotDo::None) {
+        return MpAction::None;
+    }
+    if (a.what == SlotDo::Back) {
+        mp_to_menu(f);
+        return MpAction::None;
+    }
+    f.coop_do = a;
+    return MpAction::CoopSave;
 }
 
 void mp_open_rules(MpFront& f, const LobbyView& v) {
@@ -518,10 +535,9 @@ MpAction name_back(MpFront& f) {
 
 MpAction menu_select(MpFront& f) {
     switch (f.menu_row) {
-    case kMpMenuHost:
-        f.page = MpPage::Host;
-        f.host_row = kHostMode;
-        return MpAction::None;
+    case kMpMenuHost: // the co-op saves first (design/coop_saves.md): the game fills the list
+        f.page = MpPage::CoopSaves;
+        return MpAction::CoopSaves;
     case kMpMenuJoin:
         mp_to_join(f);
         return MpAction::Refresh;
@@ -546,6 +562,7 @@ LobbyView lobby_view_of(const MpFront& f, const Lobby* lobby, int you, bool host
     LobbyView v;
     v.host = host;
     v.rules = f.settings.rules;
+    v.rules_locked = f.rules_locked;
     if (lobby == nullptr) {
         return v;
     }
@@ -621,6 +638,11 @@ void mp_open(MpFront& f, bool have_name) {
 
 void mp_to_menu(MpFront& f) noexcept {
     f.page = MpPage::Menu;
+}
+
+void mp_to_host(MpFront& f) noexcept {
+    f.page = MpPage::Host;
+    f.host_row = kHostMode;
 }
 
 void mp_to_join(MpFront& f) noexcept {
@@ -738,7 +760,8 @@ std::string lobby_hint(const MpFront& f, const LobbyView& lobby) {
         return "RULES CHANGED - READY CANCELED";
     }
     if (f.lobby_on_rules) {
-        return lobby.host ? "Modify game rules." : "Read game rules."; // (owner, 2026-12-15)
+        // (owner, 2026-12-15; once its co-op save has flown, the host reads them too)
+        return lobby.host && !lobby.rules_locked ? "Modify game rules." : "Read game rules.";
     }
     if (f.lobby_in_list) {
         return lobby.pilot > 0 ? who + ": KICK, BAN or SAVE below." : "You: pick another pilot.";
@@ -805,7 +828,7 @@ MpAction mp_input(MpFront& f, MenuInput in, const LobbyView& lobby) {
         } else if (in == MenuInput::Select) {
             return host_select(f);
         } else if (in == MenuInput::Back) {
-            mp_to_menu(f);
+            f.page = MpPage::CoopSaves; // back to the co-op saves
         }
         return MpAction::None;
     case MpPage::Join:
@@ -902,8 +925,8 @@ MpAction mp_input(MpFront& f, MenuInput in, const LobbyView& lobby) {
     case MpPage::Players:
         return players_input(f, in, lobby);
     case MpPage::Rules: {
-        // The host changes Host setup's own rules (kept in multiplayer.txt), which go to the lobby;
-        // a player's page only reads the host's.
+        // The host changes the co-op save's rules until its first battle (kept in its save.txt),
+        // which go to the lobby; a player's page only reads the host's.
         GameRules shown = lobby.rules;
         const RulesDo did =
             rules_input(f.rules_page, lobby_rules_ctx(lobby), shown, in, f.rules_area);
@@ -915,6 +938,8 @@ MpAction mp_input(MpFront& f, MenuInput in, const LobbyView& lobby) {
         }
         return MpAction::None;
     }
+    case MpPage::CoopSaves: // the slot list's own keys (design/coop_saves.md)
+        return coop_act(f, slot_input(f.coop, in));
     }
     return MpAction::None;
 }
@@ -943,6 +968,9 @@ MpAction mp_type(MpFront& f, std::string_view text) {
     switch (f.page) {
     case MpPage::Name:
         field_type(f.name, text);
+        break;
+    case MpPage::CoopSaves: // a save's name, as a slot's is typed
+        slot_type(f.coop, text);
         break;
     case MpPage::Password:
         field_type(f.password, text);
@@ -988,6 +1016,9 @@ MpAction mp_backspace(MpFront& f) {
     case MpPage::Name:
         field_backspace(f.name);
         break;
+    case MpPage::CoopSaves:
+        slot_backspace(f.coop);
+        break;
     case MpPage::Password:
         field_backspace(f.password);
         break;
@@ -1023,6 +1054,8 @@ bool mp_typing(const MpFront& f) noexcept {
     case MpPage::Password:
     case MpPage::IpAdd:
         return true;
+    case MpPage::CoopSaves:
+        return f.coop.mode == SlotMode::Naming;
     case MpPage::Join:
         return f.join_focus == JoinFocus::Address;
     case MpPage::Host:
@@ -1077,6 +1110,8 @@ MpScreen screen_of(MpPage p) noexcept {
         return MpScreen::Players;
     case MpPage::Rules:
         return MpScreen::Rules; // over the lobby (#361)
+    case MpPage::CoopSaves:
+        return MpScreen::CoopSaves;
     }
     return MpScreen::Menu;
 }
@@ -1112,6 +1147,7 @@ MpSample front_sample(const MpFront& f, const Lobby* lobby, int you) {
     m.lobby_in_list = f.lobby_in_list;
     m.lobby_button = f.lobby_button;
     m.lobby_on_rules = f.lobby_on_rules;
+    m.coop = f.coop; // Host game's co-op saves (design/coop_saves.md)
     m.you = 0;
     m.you_ready = false;
     m.lobby_says.clear();
@@ -1120,7 +1156,8 @@ MpSample front_sample(const MpFront& f, const Lobby* lobby, int you) {
         m.settings = lobby->settings;
         m.rules = lobby->settings.rules; // the summary, and the page (#361)
         m.rules_page = f.rules_page;
-        m.rules_read_only = you != 0;
+        m.rules_read_only = you != 0 || f.rules_locked; // fixed since its save's first battle
+        m.rules_fixed_later = you == 0 && !f.rules_locked;
         m.players = lobby_players(*lobby);
         m.countdown_s = lobby->countdown_s;
         for (std::size_t i = 0; i < m.players.size(); ++i) {
@@ -1477,6 +1514,37 @@ MpAction mp_point(MpFront& f, float x, float y, bool click, int clicks, const Lo
                     return lobby_select(f, lobby);
                 }
             }
+        }
+        return MpAction::None;
+    }
+    case MpPage::CoopSaves: { // as the slot list's mouse (game/main.cpp slots_event)
+        SlotList& l = f.coop;
+        switch (l.mode) {
+        case SlotMode::Browse: {
+            // Pointing lights only a button; a click lights a save, a double click plays it.
+            const int b = slot_button_at(view_w, view_h, x, y);
+            slot_mouse_moved(l, b);
+            if (!click) {
+                return MpAction::None;
+            }
+            if (const int row = slot_row_at(l, view_w, view_h, x, y); row >= 0) {
+                return coop_act(f, slot_click_row(l, row, clicks));
+            }
+            return b >= 0 ? coop_act(f, slot_press(l, b)) : MpAction::None;
+        }
+        case SlotMode::ConfirmDelete:
+        case SlotMode::WarnOlder:
+            if (const int c = slot_choice_at(view_w, view_h, x, y); c >= 0) {
+                slot_point_choice(l, c);
+                if (click) {
+                    return coop_act(f, slot_choose(l, c));
+                }
+            }
+            return MpAction::None;
+        case SlotMode::Blocked:
+            return click ? coop_act(f, slot_choose(l, 1)) : MpAction::None;
+        case SlotMode::Naming:
+            return MpAction::None; // Enter or Esc
         }
         return MpAction::None;
     }

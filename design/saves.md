@@ -34,8 +34,10 @@ started without the launcher uses the same saves.
 | `saves/<name>.txt` | one slot: points, planes, their fits and paint looks (format 3, #290), for every nation | every version |
 | `saves/backups/<name>.txt` | that slot's backup (below) | |
 | `settings.txt` | options, key bindings, training choices, the nation tab | every slot and version |
-| `multiplayer.txt` | your pilot name and secret key, Host setup as last left and the lobby's GAME RULES (`host.rules.*`, #361), the last address typed on Join (`multiplayer.md`, #338) | every version |
-| `mp_saves/<key>.txt` | as a host: each player's multiplayer save here (name, key, last IP, nation tab, then the slot format), yours too (`multiplayer.md`, #338) | every version |
+| `multiplayer.txt` | your pilot name and secret key, Host setup as last left (its game rules are each co-op save's now; older files' `host.rules.*` are read, not written, #361), the last address typed on Join (`multiplayer.md`, #338) | every version |
+| `coop_saves/<name>/save.txt` | as a host: a co-op save, its rules and whether they're fixed, its vault and best wave (`coop_saves.md`, #361) | every version |
+| `coop_saves/<name>/pilots/<key>.txt` | as a host: each player's data file in that co-op save (name, key, last IP, nation tab, then the slot format), yours too | every version |
+| `mp_saves/<key>.txt` | before co-op saves: each player's one multiplayer save (`multiplayer.md`, #338); left in place, no longer read (owner) | |
 | `versions/<tag>/tuning.txt` | gameplay numbers | that version only (its format changes) |
 
 - **Settings are copied once:** when the game directory has no `settings.txt` and there is one
