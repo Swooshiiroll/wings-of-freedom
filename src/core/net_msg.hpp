@@ -25,8 +25,9 @@ namespace wof {
 // opening flag (#233); 7: the game rules in GameStart, the runway's windows in the snapshot, a
 // seat's own SOS, and each flak gun's nation (#361); 8: the game rules in the lobby message, in
 // place of its enemy, friendly fire, penalty, aim and collisions (#361, step 2C); 9: the co-op
-// save's name in the lobby message and the LAN reply (design/coop_saves.md).
-inline constexpr std::uint32_t kNetProtocol = 9;
+// save's name in the lobby message and the LAN reply (design/coop_saves.md); 10: a SaveUpdate says
+// whether the host refused the Hangar change it answers (INSUFFICIENT FUNDS, coop_saves.md).
+inline constexpr std::uint32_t kNetProtocol = 10;
 inline constexpr std::uint16_t kDefaultPort = 47815;    // (proposed, design/multiplayer.md)
 inline constexpr std::uint32_t kLanMagic = 0x4C464F57u; // "WOFL": a LAN query or reply
 inline constexpr std::size_t kKeyBytes = 32;            // a public key
@@ -224,6 +225,10 @@ struct SaveText {
     Nation nation = Nation::US;
     std::string progress;
     std::uint32_t change = 0;
+    // A SaveUpdate's: the host refused that change (it costs more than the points, or the vault,
+    // hold now: a teammate spent it first), and the player's Hangar says INSUFFICIENT FUNDS (owner,
+    // design/coop_saves.md). Always false in a SaveChange.
+    bool refused = false;
     friend bool operator==(const SaveText&, const SaveText&) = default;
 };
 // The same save, whatever their numbers.

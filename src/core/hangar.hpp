@@ -71,6 +71,9 @@ struct Hangar {
     bool multiplayer = false;
     // Under Banks Shared (design/coop_saves.md): its points are the co-op save's VAULT (owner).
     bool vault = false;
+    // The host just refused a purchase (the vault spent first): INSUFFICIENT FUNDS shows in the
+    // hint's place for a moment (owner; the front end times it).
+    bool refused = false;
     // The secret plane: whether its row shows (the front end says: unlocked, and on the US tab),
     // whether it's the plane being looked at (it has no fitting screen), and whether it's the one
     // picked.

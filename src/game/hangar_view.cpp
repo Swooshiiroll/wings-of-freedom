@@ -482,9 +482,13 @@ void draw_hangar(SDL_Renderer* r, const Hangar& h, const NationProgress& n, Nati
         right(r, rx + kRightW, y, grouped(static_cast<float>(plane_price(h.step, rules.price)), 1),
               kTitle);
     }
-    centred(r, view_w, o.y + kPanelH - 36.0f,
-            ui::prompt(h.training ? training_hangar_hint(h, n) : hint(h, n, rules.price)),
-            h.confirm ? kWarn : kText);
+    if (h.refused) { // the host refused a purchase (owner, design/coop_saves.md)
+        centred(r, view_w, o.y + kPanelH - 36.0f, "INSUFFICIENT FUNDS", kWorse);
+    } else {
+        centred(r, view_w, o.y + kPanelH - 36.0f,
+                ui::prompt(h.training ? training_hangar_hint(h, n) : hint(h, n, rules.price)),
+                h.confirm ? kWarn : kText);
+    }
     // An old save's upgrades came back as points (owner, 2026-12-07): said once, on the way in.
     if (!h.training && n.refunded > 0) {
         centred(r, view_w, o.y + kPanelH - 26.0f,
@@ -826,7 +830,11 @@ void draw_fitting(SDL_Renderer* r, const Fitting& f, const NationProgress& n, co
         prompt = f.in_fits ? "UP/DOWN: FIT  LEFT: PARTS  ENTER: BUY OR FIT  ESC: BACK"
                            : "UP/DOWN: PART  RIGHT: ITS FITS  ESC: BACK";
     }
-    centred(r, view_w, o.y + kPanelH - 16.0f, ui::tip(prompt), kDim);
+    if (f.refused) { // the host refused a purchase (owner, design/coop_saves.md)
+        centred(r, view_w, o.y + kPanelH - 16.0f, "INSUFFICIENT FUNDS", kWorse);
+    } else {
+        centred(r, view_w, o.y + kPanelH - 16.0f, ui::tip(prompt), kDim);
+    }
 }
 
 bool fitting_hit(int view_w, int view_h, const Fitting& f, float x, float y, bool& in_fits,

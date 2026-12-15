@@ -239,6 +239,22 @@ TEST_CASE("The save and plane messages come through whole, and bad ones are refu
     std::vector<std::uint8_t> bad_nation = encode(t, MsgKind::SaveUpdate);
     bad_nation[1] = static_cast<std::uint8_t>(Nation::USSR); // not on the roster
     CHECK_FALSE(decode(bad_nation, MsgKind::SaveUpdate, wrong));
+    // The host's answer to a change it refused (INSUFFICIENT FUNDS, design/coop_saves.md).
+    SaveText no = t;
+    no.refused = true;
+    SaveText back;
+    REQUIRE(decode(encode(no, MsgKind::SaveUpdate), MsgKind::SaveUpdate, back));
+    CHECK(back.refused);
+    CHECK(back == no);
+    CHECK(same_save(no, t)); // the same save: refused or not
+    REQUIRE(decode(encode(t, MsgKind::SaveUpdate), MsgKind::SaveUpdate, back));
+    CHECK_FALSE(back.refused);
+    std::vector<std::uint8_t> bad_flag = encode(no, MsgKind::SaveUpdate);
+    bad_flag.back() = 2; // neither yes nor no
+    CHECK_FALSE(decode(bad_flag, MsgKind::SaveUpdate, wrong));
+    std::vector<std::uint8_t> short_one = encode(t, MsgKind::SaveUpdate);
+    short_one.pop_back(); // an older game's, without it
+    CHECK_FALSE(decode(short_one, MsgKind::SaveUpdate, wrong));
     FitChange f;
     f.seat = 3;
     f.fit.type = PlaneId::Bf109B;

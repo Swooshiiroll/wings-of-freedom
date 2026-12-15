@@ -38,7 +38,9 @@
 //                     -older, -newer or -delete have that dialog open)
 //                     mp-name, mp, mp-host, mp-join, mp-password, mp-refused, mp-lobby,
 //                     scoreboard, spectate, mp-base, mp-base-sos, mp-summary, mp-joining,
-//                     mp-hangar, mp-hangar-base (opened at base, its clock), mp-give-save,
+//                     mp-hangar, mp-hangar-base (opened at base, its clock),
+//                     mp-hangar-vault (Banks Shared's VAULT), mp-hangar-refused (and
+//                     INSUFFICIENT FUNDS), mp-give-save,
 //                     mp-ip-list, mp-ip-add, mp-ip-pilots or players: multiplayer's
 //                     screens from samples (design/multiplayer.md)
 //     --game-dir DIR  developer tool: the save slots and settings.txt in DIR instead of the
@@ -279,6 +281,7 @@ struct Options {
     bool mp_hangar = false;         // --menu mp-hangar: the Hangar as a multiplayer save shows it
     bool mp_hangar_base = false;    // --menu mp-hangar-base: opened at base, a sample clock
     bool mp_hangar_vault = false;   // --menu mp-hangar-vault: its points a co-op save's VAULT
+    bool mp_hangar_refused = false; // --menu mp-hangar-refused: and a purchase just refused
     const char* game_dir = nullptr; // --game-dir DIR: the saves and settings there instead
     bool show_training_hangar = false; // --menu training-hangar (or training, upgrades)
     bool show_fitting = false; // --menu fitting, upgrades or shop: the fitting screen open (#262)
@@ -536,7 +539,9 @@ int parse_options(int argc, char** argv, Options& out) {
             out.fitting_fits = page == "fits";
             // The Hangar on a multiplayer save (#338); -base: opened at base, its clock showing.
             out.mp_hangar_base = page == "mp-hangar-base";
-            out.mp_hangar_vault = page == "mp-hangar-vault"; // (Banks Shared, design/coop_saves.md)
+            // (Banks Shared, design/coop_saves.md; -refused: INSUFFICIENT FUNDS showing)
+            out.mp_hangar_refused = page == "mp-hangar-refused";
+            out.mp_hangar_vault = page == "mp-hangar-vault" || out.mp_hangar_refused;
             out.mp_hangar = page == "mp-hangar" || out.mp_hangar_base || out.mp_hangar_vault;
             out.fitting_armour_fits = page == "armour-fits";
             out.fitting_armour = page == "armour" || out.fitting_armour_fits;
@@ -589,7 +594,8 @@ int parse_options(int argc, char** argv, Options& out) {
                              "hangar, fitting, fits, training-hangar, training, upgrades, base, "
                              "shop, end, mp-name, mp, mp-host, mp-join, mp-password, "
                              "mp-refused, mp-lobby, scoreboard, spectate, mp-base, mp-base-sos, "
-                             "mp-summary, mp-joining, mp-hangar, mp-hangar-base, mp-give-save, "
+                             "mp-summary, mp-joining, mp-hangar, mp-hangar-base, "
+                             "mp-hangar-vault, mp-hangar-refused, mp-give-save, "
                              "mp-ip-list, mp-ip-add, mp-ip-pilots, players, rules, mp-rules, "
                              "mp-rules-mid, mp-rules-end, mp-rules-guest, mp-lobby-bots, "
                              "mp-lobby-ruled, mp-bot-fill, mp-bot-panel, mp-bot-edit, "
@@ -2704,6 +2710,9 @@ int main(int argc, char** argv) {
         show_secret();
         hangar.multiplayer = opts.mp_hangar; // --menu mp-hangar: DONE and PAINT, no Quit
         hangar.vault = opts.mp_hangar_vault;
+        // How long the Hangar's INSUFFICIENT FUNDS has left (the host refused a purchase; owner).
+        constexpr float kRefusedShowS = 3.0f;
+        float refused_s = opts.mp_hangar_refused ? 1e6f : 0.0f;
         RunScore score;                       // this sortie's
         RunTally tally;                       // the run's, over every sortie
         std::vector<std::string> run_unlocks; // the paint looks unlocked this run (#290)
@@ -3188,8 +3197,9 @@ int main(int argc, char** argv) {
             }
         };
         // A seat's save changed (its Hangar, a landing, a look earned): its plane in the lobby, or
-        // for its next take-off; and its player told (the host's own: its copy).
-        const auto seat_save_changed = [&](int s) {
+        // for its next take-off; and its player told (the host's own: its copy). `refused`: the
+        // answer to a Hangar change the host refused, so their Hangar says INSUFFICIENT FUNDS.
+        const auto seat_save_changed = [&](int s, bool refused = false) {
             const auto i = static_cast<std::size_t>(s);
             if (i >= seat_save.size() || seat_save[i] < 0) {
                 return;
@@ -3213,9 +3223,11 @@ int main(int argc, char** argv) {
                 }
                 my_save = text_of(save);
                 my_save_known = true;
+                refused_s = refused ? kRefusedShowS : refused_s;
             } else {
                 SaveText t = text_of(save);
                 t.change = i < seat_change.size() ? seat_change[i] : 0; // the last it took
+                t.refused = refused;
                 host_link.send_save(s, t);
             }
         };
@@ -3257,6 +3269,7 @@ int main(int argc, char** argv) {
             const int vault_was = coop.vault;
             const Progress want = progress_from(wanted.progress);
             const bool shared = banks_shared();
+            bool refused = false;
             if (shared
                     ? hangar_change_from_vault(save.progress, want, tuning.rules.price,
                                                tuning.rules.weapon, coop.vault)
@@ -3269,8 +3282,9 @@ int main(int argc, char** argv) {
                 SDL_Log(
                     "multiplayer: %s's Hangar changes didn't check out: the save stays as it was",
                     save.pilot.c_str());
+                refused = true; // (from a game as made: the points or vault were spent first)
             }
-            seat_save_changed(s);
+            seat_save_changed(s, refused);
             if (coop.vault != vault_was) {
                 send_vault(); // everyone's tabs show what's left
             }
@@ -3435,6 +3449,7 @@ int main(int argc, char** argv) {
             }
             send_mp_save();
             fitting.reset();
+            refused_s = 0.0f; // INSUFFICIENT FUNDS is the Hangar's own
             in_showcase = false;
             showcase_art.clear();
             progress = sp_progress_kept;
@@ -4895,6 +4910,7 @@ int main(int argc, char** argv) {
             const NationProgress& of_plane = progress.nations[static_cast<std::size_t>(
                 nation_slot(plane_type(fitting->plane).nation))];
             const bool open = fit_free() && !inside_save;
+            fitting->refused = refused_s > 0.0f; // INSUFFICIENT FUNDS (only multiplayer sets it)
             game::draw_fitting(renderer, *fitting, open ? all_owned(of_plane) : of_plane,
                                fit_fitted(), tuning.rules, units_of(settings.units, nation), view_w,
                                view_h, base_clock());
@@ -5805,6 +5821,8 @@ int main(int argc, char** argv) {
             const Uint64 lobby_now = SDL_GetTicksNS();
             const float lobby_dt = std::min(0.25f, static_cast<float>(lobby_now - lobby_at) / 1e9f);
             lobby_at = lobby_now;
+            // INSUFFICIENT FUNDS runs down on every screen, the Hangar's above all.
+            refused_s = std::max(0.0f, refused_s - lobby_dt);
             // Why a network game didn't work, or ended: on the Multiplayer screens (a hidden
             // test run ends there, one that never reached its --ticks).
             const auto net_gone = [&](std::string title, std::string why, std::string advice,
@@ -5875,6 +5893,11 @@ int main(int argc, char** argv) {
                         }
                         my_save = n.save;
                         my_save_known = true;
+                        // A purchase the host refused (owner): only the answer to the last change
+                        // sent says so, as below (a later one may have gone through since).
+                        if (mp_hangar && n.save.refused && n.save.change == changes_sent) {
+                            refused_s = kRefusedShowS;
+                        }
                         if (mp_hangar) { // (the lobby's rules may have come after it opened)
                             hangar.vault = banks_shared();
                             if (fitting) {
@@ -6152,6 +6175,8 @@ int main(int argc, char** argv) {
                     game::draw_showcase(renderer, showcase_art, showcase, progress, screen.fit.w,
                                         screen.fit.h);
                 } else {
+                    hangar.refused =
+                        refused_s > 0.0f; // INSUFFICIENT FUNDS (only multiplayer sets it)
                     game::draw_hangar(
                         renderer, hangar,
                         training_hangar && !inside_save ? all_owned(my_progress()) : my_progress(),

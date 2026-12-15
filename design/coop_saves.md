@@ -61,6 +61,12 @@ data file for the save.
     the Hangar prices against it as it does against points; a purchase on one tab takes it down on
     every tab; the host replays the purchases and takes their total, across the tabs, from the
     vault (more than it holds is refused whole), and sends everyone their copy again.
+  - A purchase the host refuses (a teammate spent the vault first) is undone in the buyer's Hangar,
+    which says **INSUFFICIENT FUNDS** in red for 3 seconds, in its hint's place (the fitting
+    screen's: in its key tips' place) (owner). The host's answer says it refused (protocol 10).
+    Any refusal says it: in a game as made, the only ones are a purchase the points or vault no
+    longer cover. Only the answer to the last change sent shows it, and closing the Hangar
+    clears it.
 
 ## Hosting
 
@@ -155,4 +161,5 @@ questions from building it the same day:
 - A vault purchase the host refuses (a teammate spent it first) says "INSUFFICIENT FUNDS" (F2).
 - Shared saves flown on pre.21, before the vault, banked into each pilot's points: left as they
   are (owner).
-- The launcher's Saves page restores multiplayer backups too: a later launcher release (owner).
+- The launcher's Saves page restores multiplayer backups too: a later launcher release (owner,
+  #371).

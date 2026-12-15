@@ -294,7 +294,8 @@ planes each squadron has, and the teams.
   copy a landing hadn't reached yet still buys what the save affords. Anything else is refused,
   and the save stays as it was: a modified game can't buy what it can't afford. Paint looks and
   bests only ever come from the host's own judging (earned). A Hangar shown a copy the host didn't
-  keep takes the host's, once the host has taken its last change (each change is numbered).
+  keep takes the host's, once the host has taken its last change (each change is numbered); if
+  the host refused that change, the Hangar says INSUFFICIENT FUNDS (`coop_saves.md`, owner).
 - **The host's own multiplayer save** is kept on their PC like anyone else's.
 - **Players on one PC** (phase 4) each need a name, a key and a save (Open questions 6).
 

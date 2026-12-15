@@ -119,7 +119,9 @@ them under its version (see CLAUDE.md, "Releasing").
   (`Hangar::vault`, `Fitting::vault`; `--menu mp-hangar-vault`). The host reads Banks from its co-op
   save's rules (so its own first copy has the vault); a Hangar whose copy changed only in its
   figure keeps its place, a purchase waiting on its second press too; a plane the host refused
-  closes its fitting screen.
+  closes its fitting screen. A refused change's answer says so (`SaveText::refused`, protocol 10),
+  and the Hangar or fitting screen shows INSUFFICIENT FUNDS for 3 seconds (`Hangar::refused`,
+  `Fitting::refused`; `--menu mp-hangar-refused`).
 - **Bigger land, and a 16-mile map** (#342): the land is drawn at about real size next to your
   plane, which looked far too big for it: fields 100 to 400 m a side (they were 45 to 110 m),
   roads 8 u wide on a 2,048 u grid, the river 96 u wide with a bend every 1,024 u, and the front

@@ -468,6 +468,7 @@ std::vector<std::uint8_t> encode(const SaveText& m, MsgKind kind) {
     w.u8(static_cast<std::uint8_t>(m.nation));
     w.str(m.progress);
     w.varint(m.change);
+    w.u8(m.refused ? 1 : 0);
     return w.take();
 }
 
@@ -483,9 +484,11 @@ bool decode(std::span<const std::uint8_t> msg, MsgKind kind, SaveText& out) {
     const std::uint8_t nation = r.u8();
     m.progress = r.str(kSaveTextMax);
     m.change = r.varint();
-    if (!r.done() || std::none_of(kRosterNations.begin(), kRosterNations.end(), [nation](Nation n) {
-            return static_cast<std::uint8_t>(n) == nation;
-        })) {
+    const std::uint8_t refused = r.u8();
+    m.refused = refused == 1;
+    if (!r.done() || refused > 1 ||
+        std::none_of(kRosterNations.begin(), kRosterNations.end(),
+                     [nation](Nation n) { return static_cast<std::uint8_t>(n) == nation; })) {
         return false;
     }
     m.nation = static_cast<Nation>(nation);
