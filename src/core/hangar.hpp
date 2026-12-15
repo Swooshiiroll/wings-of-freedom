@@ -28,13 +28,14 @@ inline constexpr int kHangarPages = 3;
 // The line steps on a page, in order.
 [[nodiscard]] std::vector<int> page_steps(FighterLine line, int page);
 
-enum class HangarKind : std::uint8_t { Nation, Page, Plane, Fly, Reset, Quit, Secret };
+// Rules: the campaign's GAME RULES button (#361); training's Rules is its Reset row.
+enum class HangarKind : std::uint8_t { Nation, Page, Plane, Fly, Reset, Quit, Secret, Rules };
 struct HangarRow {
     HangarKind kind = HangarKind::Plane;
     int index = 0; // the line step
 };
 // The rows: the planes by their line step, Fly, Reset progress (in training: Rules), Quit, the
-// nation tab, the secret plane and the page tab.
+// nation tab, the secret plane, the page tab and the campaign's Rules.
 inline constexpr int kHangarFly = kMaxLine;
 inline constexpr int kHangarReset = kHangarFly + 1;
 // Training's Rules button, in Reset's place: the range's options (#234).
@@ -44,12 +45,15 @@ inline constexpr int kHangarNation = kHangarFly + 3;
 // The secret plane's row, under the page's planes once it's unlocked (design/aircraft_tree.md).
 inline constexpr int kHangarSecret = kHangarFly + 4;
 inline constexpr int kHangarPage = kHangarFly + 5; // the page tab row
-inline constexpr int kHangarRows = kHangarFly + 6;
+// The campaign's Rules button (#361), under Fly: its save slot's GAME RULES.
+inline constexpr int kHangarSlotRules = kHangarFly + 6;
+inline constexpr int kHangarRows = kHangarFly + 7;
 [[nodiscard]] HangarRow hangar_row(int row) noexcept;
 
 struct Hangar;
-// The buttons under the planes, top to bottom: Fly, Reset (training: Rules), Quit; on a
-// multiplayer save PAINT then DONE (owner, 2026-12-13), no Quit. The count, and the row of each.
+// The buttons under the planes, top to bottom: the campaign's Fly, Rules, Reset progress, Quit
+// (owner, #361); training's Fly, Rules (in Reset's row), Quit; on a multiplayer save PAINT then
+// DONE (owner, 2026-12-13), no Quit. The count, and the row of each.
 [[nodiscard]] int hangar_buttons(const Hangar& h) noexcept;
 [[nodiscard]] int hangar_button(const Hangar& h, int slot) noexcept;
 // Where a button row sits among them (0 the top), or -1 for a row that isn't a button shown.
@@ -100,6 +104,7 @@ enum class HangarAction : std::uint8_t {
     Fly,
     Quit,       // to the Singleplayer Menu (#310), or the title outside a save
     Rules,      // training: the range's options (Training Options)
+    SlotRules,  // the campaign: its save slot's GAME RULES (#361)
     NextNation, // the nation tab
     PrevNation,
     Changed, // the progress (campaign) or the range setup (training) changed: save it

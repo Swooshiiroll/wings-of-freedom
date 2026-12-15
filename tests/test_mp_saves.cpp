@@ -363,11 +363,14 @@ TEST_CASE("The Hangar on a multiplayer save: PAINT then DONE, no Quit, reset or 
     CHECK(hangar_button_slot(h, kHangarReset) == 0);
     CHECK(hangar_button_slot(h, kHangarFly) == 1);
     CHECK(hangar_button_slot(h, kHangarQuit) == -1);
-    // Singleplayer's stay FLY, RESET PROGRESS, QUIT.
+    // Singleplayer's are FLY, RULES, RESET PROGRESS, QUIT (owner, #361).
     Hangar sp = open_hangar(us(p));
+    CHECK(hangar_buttons(sp) == 4);
     CHECK(hangar_button_slot(sp, kHangarFly) == 0);
-    CHECK(hangar_button_slot(sp, kHangarReset) == 1);
-    CHECK(hangar_button_slot(sp, kHangarQuit) == 2);
+    CHECK(hangar_button_slot(sp, kHangarSlotRules) == 1);
+    CHECK(hangar_button_slot(sp, kHangarReset) == 2);
+    CHECK(hangar_button_slot(sp, kHangarQuit) == 3);
+    CHECK(hangar_button_slot(h, kHangarSlotRules) == -1); // the lobby has its own (step 2C)
 }
 
 TEST_CASE("The points are the host's own sums: a player's copy can't make them") {

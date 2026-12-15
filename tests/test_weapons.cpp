@@ -537,12 +537,20 @@ TEST_CASE("The same commands give exactly the same rounds, bombs and hits") {
 
 TEST_CASE("Height rules have names for the option and the command line") {
     HeightRule h = HeightRule::Forgiving;
-    CHECK(parse_height_rule("strict", h));
+    CHECK(parse_height_rule("tight", h));
     CHECK(h == HeightRule::Strict);
+    h = HeightRule::AutoAim;
+    CHECK(parse_height_rule("loose", h));
+    CHECK(h == HeightRule::Forgiving);
+    CHECK(parse_height_rule("strict", h)); // the old names still read (#361)
+    CHECK(h == HeightRule::Strict);
+    CHECK(parse_height_rule("forgiving", h));
+    CHECK(h == HeightRule::Forgiving);
     CHECK(parse_height_rule("auto", h));
     CHECK(h == HeightRule::AutoAim);
     CHECK_FALSE(parse_height_rule("sometimes", h));
-    CHECK(std::string(height_rule_name(HeightRule::Forgiving)) == "forgiving");
+    CHECK(std::string(height_rule_name(HeightRule::Forgiving)) == "loose");
+    CHECK(std::string(height_rule_name(HeightRule::Strict)) == "tight");
 }
 
 TEST_CASE("A bomb leaves with the plane's real up or down speed; a round keeps the nose angle") {

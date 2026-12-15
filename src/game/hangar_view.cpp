@@ -98,6 +98,7 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
     case HangarKind::Fly:
     case HangarKind::Reset:
     case HangarKind::Quit:
+    case HangarKind::Rules:
         break;
     }
     const int slot = hangar_button_slot(h, row); // (multiplayer: PAINT above DONE)
@@ -291,6 +292,8 @@ using StatLines = std::vector<StatLine>;
         }
         return h.confirm ? "PRESS ENTER AGAIN TO ERASE THIS NATION"
                          : "ERASE THIS NATION'S POINTS AND PLANES";
+    case HangarKind::Rules:
+        return "ENTER: THIS SLOT'S GAME RULES";
     case HangarKind::Quit:
         return "BACK TO THE SINGLEPLAYER MENU";
     }
@@ -318,6 +321,8 @@ using StatLines = std::vector<StatLine>;
         return "ENTER: SET UP THE RANGE";
     case HangarKind::Quit:
         return "BACK TO THE SINGLEPLAYER MENU";
+    case HangarKind::Rules: // the campaign's only
+        return "";
     }
     return "";
 }
@@ -441,17 +446,18 @@ void draw_hangar(SDL_Renderer* r, const Hangar& h, const NationProgress& n, Nati
             h.secret_flying ? (h.training ? "CHOSEN" : "FLYING") : (h.training ? "" : "FREE");
         right(r, rc.x + rc.w - 4.0f, rc.y + 3.0f, s, kGood);
     }
-    // Training has Rules in Reset's place (#234); a multiplayer save PAINT above DONE, no Quit
-    // (#338, PR 6b).
-    const std::array<const char*, 3> buttons{h.multiplayer ? "DONE" : "FLY",
-                                             h.multiplayer ? "PAINT"
-                                             : h.training  ? "RULES"
-                                                           : "RESET PROGRESS",
-                                             "QUIT"};
-    for (int i = 0; i < (h.multiplayer ? 2 : 3); ++i) {
-        const SDL_FRect rc = row_rect(view_w, view_h, h, kHangarFly + i);
-        text(r, rc.x + 10.0f, rc.y + 3.0f, buttons[static_cast<std::size_t>(i)],
-             i == 0 ? kTitle : kText);
+    // The campaign's Fly, Rules, Reset progress, Quit (#361); training has its Rules in Reset's
+    // place (#234); a multiplayer save PAINT above DONE, no Quit (#338, PR 6b).
+    for (int slot = 0; slot < hangar_buttons(h); ++slot) {
+        const int row = hangar_button(h, slot);
+        const char* label = row == kHangarFly         ? (h.multiplayer ? "DONE" : "FLY")
+                            : row == kHangarSlotRules ? "RULES"
+                            : row == kHangarReset     ? (h.multiplayer ? "PAINT"
+                                                         : h.training  ? "RULES"
+                                                                       : "RESET PROGRESS")
+                                                      : "QUIT";
+        const SDL_FRect rc = row_rect(view_w, view_h, h, row);
+        text(r, rc.x + 10.0f, rc.y + 3.0f, label, row == kHangarFly ? kTitle : kText);
     }
 
     // The shown plane's stats as fitted (#262): factory for one you don't own; in training what the

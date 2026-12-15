@@ -62,9 +62,9 @@ highlighted plane's stats beside them. A plane's upgrades are on its **fitting s
   plane screen, the base panel or Training Options. Opened from the plane screen, Left on the parts
   (or on Back) returns too, the cursor on the plane rather than Fly (#298). The mouse reaches all of
   it.
-- **Campaign:** buying and flying as in `aircraft_tree.md`. Buttons: **Fly**, **Reset progress**,
-  **Quit** (to the Singleplayer Menu, #310). (#361: a **Rules** button for the slot's game rules,
-  making them Fly, Rules, Reset progress, Quit; `bots_and_rules.md`.) Esc goes back to the Campaign Menu. What it buys or banks is saved in the
+- **Campaign:** buying and flying as in `aircraft_tree.md`. Buttons: **Fly**, **Rules** (the save
+  slot's GAME RULES, #361, `bots_and_rules.md`), **Reset progress**, **Quit** (to the Singleplayer
+  Menu, #310). Esc goes back to the Campaign Menu. What it buys or banks is saved in the
   save slot chosen (`saves.md`).
 - **Training** (`training.md`): inside the save, only the planes you own there and the fits you've
   bought for them (owner, 2026-12-09, #310), free to choose among; nothing you choose changes the
@@ -117,16 +117,14 @@ value, hint and `settings.txt` key.
 | Row (was) | Choices (default first) |
 |---|---|
 | Auto-Leveling (Auto-leveling) | On, Assisted, Assist + Glide, Off; Joystick Rel. too with a pad (`controller.md`) |
-| Aiming Tolerance (Your gun aim) | Forgiving, Strict, Auto-aim |
-| Enemy Aim (Enemy gun aim) | Forgiving, Strict, Auto-aim |
-| Collisions (Mid-air collisions) | On, Off |
+| Aiming Tolerance (Your gun aim) | Loose, Tight, Auto-aim (Forgiving and Strict before #361) |
 | Targeting Aid | On, Off |
 | Target Assistance (Auto-targeting) | Off, Slight, Hard; fixed while the Targeting Aid is off |
 | Cockpit Damage | Full, Looks only, Off |
 | Navigation Tips (new) | On, Off |
 
-(#361, `bots_and_rules.md`: Forgiving and Strict become Loose and Tight, and Enemy Aim and
-Collisions leave this page for each save slot's game rules.)
+(#361, `bots_and_rules.md`: Enemy Aim and Collisions left this page for each save slot's GAME
+RULES; settings.txt keeps their keys, which a slot from before them reads once.)
 
 - **The new names are used everywhere:** the Controls action names (`Aiming tolerance`,
   `Target assistance / aid`), the in-flight banners (`AIMING TOLERANCE:`, `TARGET ASSISTANCE:`),

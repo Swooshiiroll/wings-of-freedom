@@ -59,12 +59,16 @@ class GameDir {
     bool restore(const std::string& name) const;
     // Reads a slot. Problems are logged, and a copy of a slot that wasn't fully understood is
     // kept beside it (<name>.txt.bad), as the next save would drop what wasn't. A slot from
-    // before the real fits has its upgrades refunded at `prices` (#267).
-    bool load(const std::string& name, Progress& g, const Prices& prices) const;
-    // Writes a slot stamped with `version` and the time now: beside it first, then moved into
-    // place, so a crash can't lose it.
-    bool save(const std::string& name, const Progress& g, const std::string& version) const;
+    // before the real fits has its upgrades refunded at `prices` (#267). `stamp`, if given, gets
+    // the slot's stamp and game rules (#361; has_rules false for a slot from before them).
+    bool load(const std::string& name, Progress& g, const Prices& prices,
+              SlotStamp* stamp = nullptr) const;
+    // Writes a slot stamped with `version` and the time now, with its game rules (#361): beside it
+    // first, then moved into place, so a crash can't lose it.
+    bool save(const std::string& name, const Progress& g, const std::string& version,
+              const GameRules& rules) const;
 
+    // A new slot: an empty campaign on the default rules (owner, #361).
     bool create(const std::string& name, const std::string& version) const;
     bool rename(const std::string& from, const std::string& to) const; // its backup goes along
     bool copy(const std::string& from, const std::string& to) const;   // the slot alone

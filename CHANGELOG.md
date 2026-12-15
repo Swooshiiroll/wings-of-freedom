@@ -49,6 +49,18 @@ them under its version (see CLAUDE.md, "Releasing").
   `rules_valid`), FlakNews each gun's nation, and the snapshot the runway's new state and each
   seat's SOS (network protocol 7); a player's game keeps the rules through its snapshots. The
   runway dial's numbers are `runway_dial` (core/base).
+- **Singleplayer's GAME RULES page, live** (#361, step 2B): the campaign plane screen's buttons
+  are FLY, RULES, RESET PROGRESS, QUIT (`kHangarSlotRules`, `HangarAction::SlotRules`). RULES
+  opens the save slot's page over it, with keys, the mouse (a click steps a rule, back on its
+  "<"), the wheel and the pad (`core/rules_page.*`: `rules_open`, `rules_input`, `rules_step`,
+  `rules_hit`, `rules_click`, `rules_wheel`). Each change is saved at once: a slot keeps its rules
+  as `rules.*` lines (`SlotStamp::rules`, `rules_to_text`/`rule_from_text`, which C's
+  multiplayer.txt will share). A slot from before them takes Enemy Aim and Collisions from
+  settings.txt once; new slots start on the defaults. A run flies the slot's rules (Training
+  only their Enemy Aim and Collisions) and fights one of its ticked nations (`pick_run_enemy`:
+  both ticked is today's draw); the per-frame settings mapping from A is gone. Red rules earn no
+  looks or bests (`note_unlocks`). Options > Gameplay loses Enemy Aim and Collisions (settings.txt
+  keeps the keys), and the aim rules are named loose/tight/auto (forgiving and strict still read).
 - **Bigger land, and a 16-mile map** (#342): the land is drawn at about real size next to your
   plane, which looked far too big for it: fields 100 to 400 m a side (they were 45 to 110 m),
   roads 8 u wide on a 2,048 u grid, the river 96 u wide with a bend every 1,024 u, and the front

@@ -63,7 +63,7 @@ TEST_CASE("The host setup lists every setting the lobby has, with a word on the 
     CHECK(value("ENEMY") == "GERMANY");
     CHECK(value("FRIENDLY FIRE") == "ON");
     CHECK(value("TEAMKILL PENALTY") == "OFF");
-    CHECK(value("ENEMY AIM") == "FORGIVING");
+    CHECK(value("ENEMY AIM") == "LOOSE"); // the game rules' name (#361)
     CHECK(value("ENEMY COLLISIONS") == "ON");
     CHECK(value("PASSWORD") == "NONE");
     CHECK(value("IP LIST") == "WHITELIST");

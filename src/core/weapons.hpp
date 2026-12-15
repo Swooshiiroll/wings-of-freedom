@@ -23,6 +23,8 @@ enum class HeightRule : std::uint8_t {
 };
 inline constexpr int kHeightRules = 3;
 
+// A rule's name in settings.txt and on the command line: loose, tight or auto (#361; it was
+// forgiving and strict, which still read).
 [[nodiscard]] const char* height_rule_name(HeightRule r) noexcept;
 bool parse_height_rule(std::string_view text, HeightRule& out) noexcept;
 

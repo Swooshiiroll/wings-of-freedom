@@ -5,7 +5,7 @@
 //
 //   WingsOfFreedom [--seed N] [--window WxH] [--shot FILE.png] [--ticks N] [--heading DEG]
 //                  [--height U] [--pitch DEG] [--throttle PCT] [--at X,Y] [--overlay]
-//                  [--height-rule forgiving|strict|auto] [--targets] [--wave N] [--fire] [--bomb]
+//                  [--height-rule loose|tight|auto] [--targets] [--wave N] [--fire] [--bomb]
 //                  [--nation us|de|uk] [--plane ID] [--sprite-sheet FILE.png] [--sprite-scale PCT]
 //                  [--version]
 //     --seed N        developer tool: the ground from seed N (decimal, or 0x hex)
@@ -19,7 +19,7 @@
 //     --at X,Y        developer tool: the plane's starting ground position in u (default: the
 //                     middle of the battle area's south end, 1440,480)
 //     --overlay       developer tool: start with the F1 overlay shown
-//     --height-rule R your gun aim: forgiving, strict or auto (else settings.txt's)
+//     --height-rule R your gun aim: loose, tight or auto (else settings.txt's)
 //     --runway S      developer tool: start with the runway closed for S seconds
 //     --intro S       developer tool: a shot keeps the mission intro (design/flight.md, A run's
 //                     opening) and is taken S seconds into it; without it a shot skips the intro
@@ -152,6 +152,7 @@
 #include "core/progress.hpp"
 #include "core/radar.hpp"
 #include "core/rng.hpp"
+#include "core/rules_page.hpp"
 #include "core/score.hpp"
 #include "core/secret.hpp"
 #include "core/settings.hpp"
@@ -496,7 +497,7 @@ int parse_options(int argc, char** argv, Options& out) {
             out.overlay = true;
         } else if (std::strcmp(argv[i], "--height-rule") == 0 && has_value) {
             if (!parse_height_rule(argv[++i], out.height_rule)) {
-                std::fprintf(stderr, "--height-rule takes forgiving, strict or auto\n");
+                std::fprintf(stderr, "--height-rule takes loose, tight or auto\n");
                 return 2;
             }
             out.has_height_rule = true;
@@ -724,7 +725,7 @@ int parse_options(int argc, char** argv, Options& out) {
             std::fprintf(stderr,
                          "usage: WingsOfFreedom [--seed N] [--window WxH] [--shot FILE.png] "
                          "[--ticks N] [--heading DEG] [--height U] [--pitch DEG] [--throttle PCT] "
-                         "[--at X,Y] [--overlay] [--height-rule forgiving|strict|auto] "
+                         "[--at X,Y] [--overlay] [--height-rule loose|tight|auto] "
                          "[--targets] [--wave N] [--host [PORT] [--players N] [--lobby] | --join "
                          "ADDRESS[:PORT]] [--ready] [--name NAME] "
                          "[--password P] [--menu pause|options|controls|controller|gameplay] "
@@ -2592,6 +2593,18 @@ int main(int argc, char** argv) {
         // where the campaign's progress is saved (none chosen: nothing is).
         SlotList slot_list;
         std::string slot_name;
+        // The slot's game rules (design/bots_and_rules.md, #361): saved with it, the defaults
+        // outside a save (and in a shot).
+        GameRules slot_rules = default_rules(RulesContext{false, false, false});
+        // Its GAME RULES page, over the campaign plane screen while it's open.
+        std::optional<RulesPage> rules_page;
+        // Whose page it is: a pilot of the plane screen's nation (an Allied one's enemy is fixed).
+        const auto slot_rules_ctx = [&]() {
+            RulesContext c;
+            c.multiplayer = false;
+            c.allied_pilot = alliance_of(nation) != Alliance::Axis;
+            return c;
+        };
         // Inside a save (#310): Training offers only its planes, fits and looks; you fly its looks.
         bool inside_save = false;
         // Training's view of what's yours (#310): the save's planes and fits inside a save; outside
@@ -2623,7 +2636,7 @@ int main(int argc, char** argv) {
         };
         const auto save_slot = [&]() {
             if (keep_progress && game_dir && game_dir->ok() && !slot_name.empty() &&
-                !game_dir->save(slot_name, progress, WOF_BUILD)) {
+                !game_dir->save(slot_name, progress, WOF_BUILD, slot_rules)) {
                 SDL_Log("progress not saved: can't write %s", game_dir->root().c_str());
             }
         };
@@ -2693,9 +2706,23 @@ int main(int argc, char** argv) {
         Intro intro = intro_live_now();
         // The next Escalation run's enemy, picked at random from your other side
         // (design/aircraft_roster.md), from the run's seed so it repeats.
+        // A singleplayer battle's game rules (#361): the slot's, or the defaults outside a save
+        // (and in a shot). Training takes only their Enemy Aim and Collisions (owner).
+        const auto sp_rules = [&](bool for_training) {
+            const GameRules defaults = default_rules(RulesContext{false, false, false});
+            const GameRules& slot = inside_save ? slot_rules : defaults;
+            if (!for_training) {
+                return slot;
+            }
+            GameRules r = defaults;
+            r.enemy_aim = slot.enemy_aim;
+            r.collisions = slot.collisions;
+            return r;
+        };
+        // The next Escalation run's enemy: one of the slot's nations ticked (#361), at random.
         const auto run_enemy = [&]() {
             Rng pick(splitmix64(seed + runs) ^ 0x3e17u);
-            return pick_enemy(plane_type(player_type).nation, pick);
+            return pick_run_enemy(plane_type(player_type).nation, sp_rules(false), pick);
         };
         const auto new_run = [&]() {
             const float x =
@@ -2775,6 +2802,8 @@ int main(int argc, char** argv) {
             if (mp_host && mp_rules) {
                 world.match.rules = *mp_rules; // fixed for the battle (#361)
                 queue_nations(world.match.rules);
+            } else {
+                world.match.rules = sp_rules(training); // the slot's (#361)
             }
             seat_names.clear();
             if (mp_host) {
@@ -3018,7 +3047,8 @@ int main(int argc, char** argv) {
         // Written stamped with now, and its copy here too (SAVE's list shows when it was last
         // played).
         const auto write_host_save = [&](MpSave& s) {
-            s.stamp = SlotStamp{WOF_BUILD, game::now_stamp()};
+            s.stamp.version = WOF_BUILD;
+            s.stamp.saved = game::now_stamp();
             if (game_dir && game_dir->ok()) {
                 (void)game_dir->write_file(game_dir->mp_saves_dir() + mp_save_file(s.key),
                                            to_mp_save(s));
@@ -3936,13 +3966,21 @@ int main(int argc, char** argv) {
                 return;
             }
             Progress loaded;
+            SlotStamp stamp;
             if ((backup && !game_dir->backup(name)) ||
-                !game_dir->load(name, loaded, tuning.rules.price)) {
+                !game_dir->load(name, loaded, tuning.rules.price, &stamp)) {
                 open_slots(name);
                 slot_list.notice = "CAN'T OPEN " + name;
                 return;
             }
             progress = loaded;
+            // Its game rules (#361). A slot from before them takes Enemy Aim and Collisions from
+            // settings.txt, once (owner): the save just below writes them into it.
+            slot_rules = stamp.rules;
+            if (!stamp.has_rules) {
+                slot_rules.enemy_aim = enemy_aim_of(settings.enemy_aim);
+                slot_rules.collisions = collisions_of(settings.collisions);
+            }
             dev_progress();
             slot_name = name;
             save_slot();
@@ -3957,6 +3995,7 @@ int main(int argc, char** argv) {
                     // No game directory: the game carries on, with a campaign that isn't saved
                     // (the list says so).
                     progress = Progress{};
+                    slot_rules = default_rules(RulesContext{false, false, false});
                     dev_progress();
                     inside_save = true;
                     front = single_menu();
@@ -4351,6 +4390,8 @@ int main(int argc, char** argv) {
                 }
             } else if (action == HangarAction::Rules) {
                 open_training(menu, nation, settings.range); // the range's options; Back returns
+            } else if (action == HangarAction::SlotRules) {
+                rules_page = rules_open(slot_rules_ctx(), slot_rules); // the slot's GAME RULES
             } else if (action == HangarAction::Quit) {
                 to_title();
             } else if (action == HangarAction::NextNation || action == HangarAction::PrevNation) {
@@ -4450,6 +4491,57 @@ int main(int argc, char** argv) {
                         front = Front{FrontPage::Modes, kModeEscalation};
                     }
                 }
+            }
+        };
+        // The slot's GAME RULES page (#361): its keys, mouse and wheel (core/rules_page.hpp). A
+        // change is saved at once; Esc or BACK closes it, back to the plane screen.
+        const auto rules_event = [&](const SDL_Event& e) {
+            const RulesContext ctx = slot_rules_ctx();
+            const int area = rules_area(settings.nav_tips);
+            RulesDo did = RulesDo::None;
+            if (e.type == SDL_EVENT_MOUSE_MOTION || e.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
+                const SDL_FPoint at = mouse_view(renderer, e, screen.fit);
+                const std::vector<RuleLine> lines = rules_lines(ctx, slot_rules);
+                const int line = rules_hit(*rules_page, lines, screen.fit.w, area, at.x, at.y);
+                if (e.type == SDL_EVENT_MOUSE_MOTION) {
+                    rules_hover(*rules_page, lines, line);
+                } else if (e.button.button == SDL_BUTTON_LEFT && line >= 0) {
+                    did = rules_click(*rules_page, ctx, slot_rules, line, at.x, screen.fit.w, area);
+                }
+            } else if (e.type == SDL_EVENT_MOUSE_WHEEL && e.wheel.y != 0.0f) {
+                const bool flipped = e.wheel.direction == SDL_MOUSEWHEEL_FLIPPED;
+                rules_wheel(*rules_page, ctx, slot_rules, (e.wheel.y > 0.0f) != flipped ? -1 : 1,
+                            area);
+            } else if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) {
+                const SDL_Scancode key = e.key.scancode;
+                if (key == SDL_SCANCODE_F11) {
+                    toggle_fullscreen();
+                    return;
+                }
+                std::optional<MenuInput> in;
+                if (key == SDL_SCANCODE_UP || key == SDL_SCANCODE_W) {
+                    in = MenuInput::Up;
+                } else if (key == SDL_SCANCODE_DOWN || key == SDL_SCANCODE_S) {
+                    in = MenuInput::Down;
+                } else if (key == SDL_SCANCODE_LEFT || key == SDL_SCANCODE_A) {
+                    in = MenuInput::Left;
+                } else if (key == SDL_SCANCODE_RIGHT || key == SDL_SCANCODE_D) {
+                    in = MenuInput::Right;
+                } else if (key == SDL_SCANCODE_RETURN || key == SDL_SCANCODE_KP_ENTER ||
+                           key == SDL_SCANCODE_SPACE) {
+                    closed_by = static_cast<int>(key); // not a flight key until let go
+                    in = MenuInput::Select;
+                } else if (key == SDL_SCANCODE_ESCAPE) {
+                    in = MenuInput::Back;
+                }
+                if (in) {
+                    did = rules_input(*rules_page, ctx, slot_rules, *in, area);
+                }
+            }
+            if (did == RulesDo::Changed) {
+                save_slot();
+            } else if (did == RulesDo::Back) {
+                rules_page.reset();
             }
         };
         // The fitting screen's keys and mouse (#262): up and down within a column, left and right
@@ -4782,7 +4874,10 @@ int main(int argc, char** argv) {
         // new bests. Never in training, and never in a shot.
         const auto note_unlocks = [&]() {
             const int line_at = line_step(player_type);
-            if (shot_mode || line_at < 0 || !has_looks(player_type)) {
+            // Easier rules than the defaults (Red-Settings, #361) earn no looks, nor the bests
+            // that would unlock one later.
+            const bool red = rules_red(RulesContext{false, false, false}, world.match.rules);
+            if (shot_mode || red || line_at < 0 || !has_looks(player_type)) {
                 return;
             }
             PlaneProgress& p =
@@ -5074,6 +5169,8 @@ int main(int argc, char** argv) {
                     slots_event(e);
                 } else if (at_front && !in_menu) {
                     front_event(e);
+                } else if (in_hangar && !in_menu && rules_page) {
+                    rules_event(e); // the slot's GAME RULES, over the plane screen (#361)
                 } else if (in_hangar && !in_menu) {
                     hangar_event(e);
                 } else if (e.type == SDL_EVENT_WINDOW_FOCUS_LOST) {
@@ -5324,7 +5421,7 @@ int main(int argc, char** argv) {
                 }
             }
             // The secret code, with Select held on the plane screen: nothing else answers then.
-            const bool coding = !fitting && !at_front && in_hangar &&
+            const bool coding = !fitting && !at_front && in_hangar && !rules_page &&
                                 menu.page == MenuPage::Closed && pad_now.down(PadButton::Back);
             if (pad_code.feed(coding ? pad_now.buttons : 0u, pad_new) && !raptor_unlocked) {
                 raptor_unlocked = true;
@@ -5343,9 +5440,9 @@ int main(int argc, char** argv) {
                     if (!busy()) {
                         break; // the last one closed the menu: the rest aren't flight input
                     }
-                    const bool plane_screen =
-                        !fitting && !at_front && in_hangar && !in_showcase &&
-                        menu.page == MenuPage::Closed; // (not under the PAINT showcase)
+                    const bool plane_screen = !fitting && !at_front && in_hangar && !in_showcase &&
+                                              !rules_page && menu.page == MenuPage::Closed;
+                    // (not under the PAINT showcase or the GAME RULES page)
                     const SDL_Scancode key = key_of(k);
                     if (k == NavKey::PrevNation || k == NavKey::NextNation) {
                         if (plane_screen) { // from anywhere on it, as Left/Right on its tab
@@ -5762,7 +5859,11 @@ int main(int argc, char** argv) {
                 }
                 game::draw_menu(renderer, menu, settings, tuning.rules.weapon, screen.fit.w,
                                 screen.fit.h); // the options, or Training Options
-                if (opts.sp_rules) {           // #361's mock-up: the save slot's GAME RULES
+                if (rules_page) { // the slot's GAME RULES (#361), over the plane screen
+                    game::draw_rules_page(renderer, slot_rules_ctx(), slot_rules, *rules_page, "",
+                                          screen.fit.w, screen.fit.h);
+                }
+                if (opts.sp_rules) { // #361's mock-up: the save slot's GAME RULES
                     game::draw_rules_sample(renderer, nation != Nation::Germany, screen.fit.w,
                                             screen.fit.h);
                 }
@@ -5859,13 +5960,6 @@ int main(int argc, char** argv) {
                 sos_pressed = false;
             }
             tuning.rules.height_rule = settings.your_aim;
-            if (!seated(world)) {
-                // Singleplayer's game rules: until each save slot keeps its own (#361's step 2B),
-                // Options' Enemy Aim and Collisions, as their nearest rules. (A network game's are
-                // fixed at its start.)
-                world.match.rules.enemy_aim = enemy_aim_of(settings.enemy_aim);
-                world.match.rules.collisions = collisions_of(settings.collisions);
-            }
             InputCommand scripted;
             scripted.guns = opts.hold_fire;
             scripted.cannons = opts.hold_fire;

@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <vector>
 
+#include "core/rules_page.hpp"
 #include "game/ui_draw.hpp"
 
 namespace wof::game {
@@ -17,9 +18,10 @@ constexpr SDL_Color kShade{0, 0, 0, 130};
 constexpr SDL_Color kPanelFill{18, 24, 32, 255};
 constexpr SDL_Color kRowLit{70, 82, 104, 255};
 
-// The list, made large (owner, 2026-12-14): most of the screen's width, and down to the hint.
-constexpr float kListW = 400.0f;
-constexpr float kListY = 44.0f;
+// The list, made large (owner, 2026-12-14): most of the screen's width, and down to the hint
+// (core/rules_page.hpp, where the mouse finds its lines too).
+constexpr float kListW = kRulesListW;
+constexpr float kListY = kRulesListY;
 constexpr float kSubIndent = 2.0f * kGlyph; // a sub-row's label, two characters in
 constexpr float kPanelMargin = 28.0f;       // the slot's panel, each side of the list
 constexpr std::size_t kHintLines = 2;       // the longest hint takes two
@@ -50,7 +52,7 @@ void draw_rules_page(SDL_Renderer* r, const RulesContext& ctx, const GameRules& 
                      const RulesPage& page, const std::string& host, int view_w, int view_h) {
     const float w = fw(view_w);
     const float h = fw(view_h);
-    const float x = std::floor((w - kListW) * 0.5f);
+    const float x = rules_list_x(view_w);
     // The list's height: with Navigation Tips off, the key line's room too (owner, 2026-12-14).
     const float area = fw(rules_area(tips()));
     SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);

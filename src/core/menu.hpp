@@ -134,9 +134,8 @@ enum OptionsRow : int {
 // Gameplay settings (#358), in the owner's order.
 enum GameplayRow : int {
     kGameplayAutoLevel,
-    kGameplayAim,        // Aiming Tolerance: your gun aim's height rule
-    kGameplayEnemyAim,   // Enemy Aim
-    kGameplayCollisions, // Collisions
+    kGameplayAim, // Aiming Tolerance: your gun aim's height rule
+    // (Enemy Aim and Collisions moved to the save slot's GAME RULES, #361.)
     kGameplayTargeting,  // Targeting Aid
     kGameplayAssistance, // Target Assistance: auto-targeting
     kGameplayCockpit,    // Cockpit Damage

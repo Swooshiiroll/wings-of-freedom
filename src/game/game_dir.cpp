@@ -150,7 +150,8 @@ std::vector<SlotInfo> GameDir::list_in(const std::string& folder) const {
     return slots;
 }
 
-bool GameDir::load(const std::string& name, Progress& g, const Prices& prices) const {
+bool GameDir::load(const std::string& name, Progress& g, const Prices& prices,
+                   SlotStamp* stamp_out) const {
     const std::string path = slot_path(name);
     std::string text;
     if (!read_text(path, text)) {
@@ -165,12 +166,21 @@ bool GameDir::load(const std::string& name, Progress& g, const Prices& prices) c
         SDL_Log("slot %s has problems (a copy is kept as %s):\n%s", name.c_str(), kept.c_str(),
                 errors.c_str());
     }
+    if (stamp_out != nullptr) {
+        *stamp_out = stamp;
+    }
     return true;
 }
 
-bool GameDir::save(const std::string& name, const Progress& g, const std::string& version) const {
+bool GameDir::save(const std::string& name, const Progress& g, const std::string& version,
+                   const GameRules& rules) const {
     const std::string path = slot_path(name);
-    const std::string text = to_slot(g, {version, now_stamp()});
+    SlotStamp stamp;
+    stamp.version = version;
+    stamp.saved = now_stamp();
+    stamp.rules = rules;
+    stamp.has_rules = true;
+    const std::string text = to_slot(g, stamp);
     const std::string next = path + ".new";
     if (!SDL_SaveFile(next.c_str(), text.data(), text.size()) ||
         !SDL_RenamePath(next.c_str(), path.c_str())) {
@@ -233,7 +243,7 @@ bool GameDir::has_mp_save(const std::string& file) const {
 }
 
 bool GameDir::create(const std::string& name, const std::string& version) const {
-    return save(name, Progress{}, version);
+    return save(name, Progress{}, version, default_rules(RulesContext{false, false, false}));
 }
 
 bool GameDir::rename(const std::string& from, const std::string& to) const {

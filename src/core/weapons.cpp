@@ -195,9 +195,9 @@ void burst(World& w, const Rules& rules, float gx, float gy, int owner, const Bl
 const char* height_rule_name(HeightRule r) noexcept {
     switch (r) {
     case HeightRule::Forgiving:
-        return "forgiving";
+        return "loose"; // the game rules' names (#361); "forgiving" before
     case HeightRule::Strict:
-        return "strict";
+        return "tight"; // "strict" before
     case HeightRule::AutoAim:
         return "auto";
     }
@@ -205,6 +205,11 @@ const char* height_rule_name(HeightRule r) noexcept {
 }
 
 bool parse_height_rule(std::string_view text, HeightRule& out) noexcept {
+    // The old names still read (a kept settings.txt or multiplayer.txt).
+    if (text == "forgiving" || text == "strict") {
+        out = text == "strict" ? HeightRule::Strict : HeightRule::Forgiving;
+        return true;
+    }
     for (int i = 0; i < kHeightRules; ++i) {
         const auto r = static_cast<HeightRule>(i);
         if (text == height_rule_name(r)) {

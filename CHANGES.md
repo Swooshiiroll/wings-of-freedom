@@ -6,6 +6,7 @@ changes the game adds a line under Unreleased.
 
 ## [Unreleased]
 
+- The campaign plane screen has a RULES button: each save slot keeps its own GAME RULES (a German pilot's enemy nations, the enemy's fighting style, wave scaling, enemy aim, collisions, the runway, the SOS and the multiplier). Easier choices show in red and earn no paint looks while they're set. Enemy Aim and Collisions moved there from Options (an older save takes yours from Options the first time it's opened), and the aiming tolerances are now called Loose and Tight.
 - Co-op battles now play by the new game rules' defaults: landing keeps your score multiplier; the first landing keeps the runway open for 30 seconds so others can land too (it shuts sooner once everyone flying has landed), and then it's shut for 2 minutes, counted from the last of them taking off or the 30 seconds' end; an SOS stays open for 30 seconds from the first SOS landing instead of ending at a take-off; and kills while no player is in the air pay without a multiplier. With the teamkill penalty on, a teamkill now costs the teammate what the victim lost. Enemy Aim's Auto-aim now aims as Forgiving, and with Mid-air collisions off your SOS escort no longer collides with enemies either, in singleplayer too.
 - In a co-op game the scoreboard and the host's PLAYERS list no longer darken the battle behind them, and PLAYERS is narrower and shorter.
 - Groundwork for multiplayer: the battle can now hold several players. Nothing changes in singleplayer, which plays exactly as before.

@@ -6,6 +6,7 @@
 #include <string_view>
 #include <vector>
 
+#include "core/game_rules.hpp"
 #include "core/progress.hpp"
 
 namespace wof {
@@ -15,17 +16,21 @@ namespace wof {
 // and writes the files (game/game_dir.hpp).
 
 // The lines a slot adds to progress.txt's: which version last saved it, and when (local time,
-// "2026-12-05 14:32").
+// "2026-12-05 14:32"), and its game rules (design/bots_and_rules.md, #361): `rules.*` lines,
+// written when `has_rules`. A slot from before them has none: its rules are the defaults, and it
+// takes Enemy Aim and Collisions from settings.txt the first time it's opened (owner).
 struct SlotStamp {
     std::string version;
     std::string saved;
+    GameRules rules = default_rules(RulesContext{false, false, false});
+    bool has_rules = false;
 };
 
-// A slot file's text: the stamp, then the progress (to_progress).
+// A slot file's text: the stamp (and its rules), then the progress (to_progress).
 [[nodiscard]] std::string to_slot(const Progress& g, const SlotStamp& stamp);
-// Reads a slot file: the stamp's lines, and the rest as progress (from_progress). False, with
-// "line N: ..." in `errors`, if anything wasn't understood; what was read is kept.
-// An old slot's upgrades are refunded at `prices` (#267, from_progress).
+// Reads a slot file: the stamp's lines and its rules, and the rest as progress (from_progress).
+// False, with "line N: ..." in `errors`, if anything wasn't understood; what was read is kept. An
+// old slot's upgrades are refunded at `prices` (#267, from_progress).
 bool from_slot(std::string_view text, Progress& g, SlotStamp& stamp, std::string& errors,
                const Prices& prices = {});
 
