@@ -2596,7 +2596,9 @@ int main(int argc, char** argv) {
         std::string slot_name;
         // The slot's game rules (design/bots_and_rules.md, #361): saved with it, the defaults
         // outside a save (and in a shot).
-        GameRules slot_rules = default_rules(RulesContext{false, false, false});
+        GameRules slot_rules = default_rules(RulesContext{false, false, false, false});
+        // Whether they're fixed: since the slot's first campaign run (owner, 2026-12-15).
+        bool slot_locked = false;
         // Its GAME RULES page, over the campaign plane screen while it's open.
         std::optional<RulesPage> rules_page;
         // Whose page it is: a pilot of the plane screen's nation (an Allied one's enemy is fixed).
@@ -2604,6 +2606,8 @@ int main(int argc, char** argv) {
             RulesContext c;
             c.multiplayer = false;
             c.allied_pilot = alliance_of(nation) != Alliance::Axis;
+            c.read_only = slot_locked;    // fixed since its first campaign run (owner)
+            c.fixed_later = !slot_locked; // until then, the yellow warning
             return c;
         };
         // Inside a save (#310): Training offers only its planes, fits and looks; you fly its looks.
@@ -2637,7 +2641,7 @@ int main(int argc, char** argv) {
         };
         const auto save_slot = [&]() {
             if (keep_progress && game_dir && game_dir->ok() && !slot_name.empty() &&
-                !game_dir->save(slot_name, progress, WOF_BUILD, slot_rules)) {
+                !game_dir->save(slot_name, progress, WOF_BUILD, slot_rules, slot_locked)) {
                 SDL_Log("progress not saved: can't write %s", game_dir->root().c_str());
             }
         };
@@ -2799,7 +2803,7 @@ int main(int argc, char** argv) {
                 world.match.rules = sp_rules(training); // the slot's (#361)
             }
             // (A network game's by the lobby's page, its rows the multiplayer ones.)
-            run_red = rules_red(RulesContext{mp_host, false, false}, world.match.rules);
+            run_red = rules_red(RulesContext{mp_host, false, false, false}, world.match.rules);
             seat_names.clear();
             if (mp_host) {
                 // A network game's host: a seat for each player (the lobby's, or --players), each
@@ -3981,6 +3985,7 @@ int main(int argc, char** argv) {
             // Its game rules (#361). A slot from before them takes Enemy Aim and Collisions from
             // settings.txt, once (owner): the save just below writes them into it.
             slot_rules = slot_rules_from(stamp, settings.enemy_aim, settings.collisions);
+            slot_locked = slot_rules_locked(stamp); // (a slot from before the rules: at once)
             dev_progress();
             slot_name = name;
             save_slot();
@@ -3995,7 +4000,8 @@ int main(int argc, char** argv) {
                     // No game directory: the game carries on, with a campaign that isn't saved
                     // (the list says so).
                     progress = Progress{};
-                    slot_rules = default_rules(RulesContext{false, false, false});
+                    slot_rules = default_rules(RulesContext{false, false, false, false});
+                    slot_locked = false;
                     dev_progress();
                     inside_save = true;
                     front = single_menu();
@@ -4317,6 +4323,11 @@ int main(int argc, char** argv) {
 
         // Leaving the hangar to fly the chosen plane.
         const auto fly_from_hangar = [&]() {
+            // A campaign run fixes the slot's rules (owner, 2026-12-15; Training never does).
+            if (inside_save && !slot_locked) {
+                slot_locked = true;
+                save_slot();
+            }
             const NationProgress& n = my_progress();
             const auto step_index = static_cast<std::size_t>(n.flying);
             player_type = fighter_line(nation)[step_index];

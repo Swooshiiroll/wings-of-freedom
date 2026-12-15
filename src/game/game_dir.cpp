@@ -173,13 +173,14 @@ bool GameDir::load(const std::string& name, Progress& g, const Prices& prices,
 }
 
 bool GameDir::save(const std::string& name, const Progress& g, const std::string& version,
-                   const GameRules& rules) const {
+                   const GameRules& rules, bool rules_locked) const {
     const std::string path = slot_path(name);
     SlotStamp stamp;
     stamp.version = version;
     stamp.saved = now_stamp();
     stamp.rules = rules;
     stamp.has_rules = true;
+    stamp.rules_locked = rules_locked;
     const std::string text = to_slot(g, stamp);
     const std::string next = path + ".new";
     if (!SDL_SaveFile(next.c_str(), text.data(), text.size()) ||
@@ -243,7 +244,9 @@ bool GameDir::has_mp_save(const std::string& file) const {
 }
 
 bool GameDir::create(const std::string& name, const std::string& version) const {
-    return save(name, Progress{}, version, default_rules(RulesContext{false, false, false}));
+    // (Its rules changeable until its first campaign run, owner.)
+    return save(name, Progress{}, version, default_rules(RulesContext{false, false, false, false}),
+                false);
 }
 
 bool GameDir::rename(const std::string& from, const std::string& to) const {

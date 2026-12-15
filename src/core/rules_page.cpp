@@ -536,8 +536,12 @@ GameRules slot_rules_from(const SlotStamp& stamp, HeightRule enemy_aim, bool col
     return r;
 }
 
+bool slot_rules_locked(const SlotStamp& stamp) noexcept {
+    return !stamp.has_rules || stamp.rules_locked;
+}
+
 GameRules run_rules(const GameRules& slot, bool inside_save, bool training) noexcept {
-    const GameRules defaults = default_rules(RulesContext{false, false, false});
+    const GameRules defaults = default_rules(RulesContext{false, false, false, false});
     const GameRules& mine = inside_save ? slot : defaults;
     if (!training) {
         return mine;

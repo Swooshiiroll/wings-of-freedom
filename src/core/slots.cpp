@@ -28,6 +28,8 @@ std::string to_slot(const Progress& g, const SlotStamp& stamp) {
     out += "saved = " + stamp.saved + "\n";
     if (stamp.has_rules) {
         out += rules_to_text(stamp.rules, "rules.");
+        // Fixed since the slot's first campaign run (owner, 2026-12-15).
+        out += std::string("rules.locked = ") + (stamp.rules_locked ? "yes" : "no") + "\n";
     }
     out += to_progress(g);
     return out;
@@ -61,7 +63,9 @@ bool from_slot(std::string_view text, Progress& g, SlotStamp& stamp, std::string
         } else if (eq != std::string_view::npos && key.starts_with("rules.")) {
             // The game rules (#361): read here, so progress never sees them.
             stamp.has_rules = true;
-            if (!rule_from_text(key.substr(6), value, stamp.rules)) {
+            const bool lock_line = key == "rules.locked" && (value == "yes" || value == "no");
+            stamp.rules_locked = lock_line ? value == "yes" : stamp.rules_locked;
+            if (!lock_line && !rule_from_text(key.substr(6), value, stamp.rules)) {
                 errors += "line " + std::to_string(line) + ": " + std::string(key) + " = " +
                           std::string(value) + " isn't understood\n";
                 ok = false;

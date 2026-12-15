@@ -28,6 +28,8 @@ data file for the save.
   - a new save starts on the **default** rules;
   - the host changes them in the lobby **until the save's first battle takes off**; from then on
     they're read-only for everyone, the host included (the page shows them as a player's does).
+    Until then the host's page warns, in yellow under its title: **! RULES CANNOT BE CHANGED
+    LATER !** (owner, 2026-12-15), as a slot's does before its first campaign run.
 - **Who plays in it:** **anyone** (owner). A player joining a save for the first time gets a new
   data file in it.
 

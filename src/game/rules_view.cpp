@@ -65,11 +65,12 @@ void draw_rules_page(SDL_Renderer* r, const RulesContext& ctx, const GameRules& 
     centred(r, 0.0f, w, 14.0f, "GAME RULES", kTitle, 2.0f);
     // A line under the title for a player reading the host's, and for the slot's; none on the
     // host's own (owner, 2026-12-14).
-    const std::string under = !ctx.multiplayer ? "THIS SAVE SLOT'S RULES"
-                              : ctx.read_only  ? "SET BY " + host + " - READ ONLY"
-                                               : "";
-    if (!under.empty()) {
-        centred(r, 0.0f, w, 33.0f, under, kDim);
+    // A player reading the host's says whose they are; rules still to be fixed once flown warn, in
+    // yellow (owner, 2026-12-15; the slot's has no line otherwise).
+    if (ctx.fixed_later && !ctx.read_only) {
+        centred(r, 0.0f, w, 33.0f, "! RULES CANNOT BE CHANGED LATER !", kWarn);
+    } else if (ctx.multiplayer && ctx.read_only) {
+        centred(r, 0.0f, w, 33.0f, "SET BY " + host + " - READ ONLY", kDim);
     }
 
     const std::vector<RuleLine> lines = rules_lines(ctx, rules);
@@ -158,6 +159,7 @@ void draw_rules_sample(SDL_Renderer* r, bool allied_pilot, int view_w, int view_
     RulesContext ctx;
     ctx.multiplayer = false;
     ctx.allied_pilot = allied_pilot;
+    ctx.fixed_later = true; // a slot not flown yet: the yellow warning
     GameRules rules = default_rules(ctx);
     // Half the enemies, and an older slot's collisions come in as Enemies Only: both red.
     rules.waves = WaveScaling::Half;

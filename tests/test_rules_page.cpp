@@ -338,3 +338,46 @@ TEST_CASE("A run flies the slot's rules; outside a save the defaults; Training o
     CHECK(training.runway == RunwayUsage::Cooldown);
     CHECK(run_rules(slot, false, true) == default_rules(slot_ctx()));
 }
+
+TEST_CASE("A slot's rules are fixed after its first campaign run; an older slot's at once") {
+    Progress g;
+    SlotStamp stamp;
+    stamp.version = "0.1.1";
+    stamp.saved = "2026-12-15 10:00";
+    stamp.has_rules = true;
+    // Not flown yet: changeable.
+    Progress back;
+    SlotStamp read;
+    std::string errors;
+    CHECK(from_slot(to_slot(g, stamp), back, read, errors));
+    CHECK_FALSE(read.rules_locked);
+    CHECK_FALSE(slot_rules_locked(read));
+    // Flown: fixed, and kept so.
+    stamp.rules_locked = true;
+    const std::string text = to_slot(g, stamp);
+    CHECK(text.find("rules.locked = yes\n") != std::string::npos);
+    SlotStamp again;
+    CHECK(from_slot(text, back, again, errors));
+    CHECK(slot_rules_locked(again));
+    // From before the rules: fixed at once (owner).
+    SlotStamp old;
+    CHECK(from_slot("version = 0.1.0\nus.points = 5\n", back, old, errors));
+    CHECK(slot_rules_locked(old));
+    // A bad lock line is reported.
+    SlotStamp bad;
+    std::string said;
+    CHECK_FALSE(from_slot("rules.locked = maybe\n", back, bad, said));
+}
+
+TEST_CASE("A fixed slot's page is read-only and goes back to the plane screen") {
+    RulesContext fixed = slot_ctx();
+    fixed.read_only = true;
+    GameRules r = default_rules(fixed);
+    const GameRules kept = r;
+    RulesPage p = lit_on(fixed, r, RuleId::Waves);
+    CHECK(rules_input(p, fixed, r, MenuInput::Right, kRulesArea) == RulesDo::None);
+    CHECK(r == kept);
+    CHECK(rule_hint(fixed, RuleId::Back, r) == "Back to the plane screen.");
+    const std::vector<RuleLine> lines = rules_lines(fixed, r);
+    CHECK(line_of(lines, RuleId::Reset) < 0); // no RESET TO DEFAULTS
+}

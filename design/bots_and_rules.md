@@ -383,6 +383,9 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
   another an easy one. New slots start on the defaults. They're **fixed once the slot's first
   campaign run takes off** (owner, 2026-12-15; Training never fixes them); a slot from before the
   rules is fixed at once (owner). After that RULES shows them read-only (`coop_saves.md`).
+  Until then the page warns, in yellow under its title: **! RULES CANNOT BE CHANGED LATER !**;
+  once fixed it reads as a player reads the host's, with no line under the title (owner,
+  2026-12-15: the slot's page has no THIS SAVE SLOT'S RULES line).
 - **Its rows:**
   - Enemy Nation(s): only the other side's nations (owner).
     - Today the United States and the United Kingdom fight only Germany, so the list offers a

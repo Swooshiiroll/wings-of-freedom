@@ -82,8 +82,11 @@ struct RulesContext {
     bool multiplayer = true;
     // Singleplayer: the slot's plane screen is on an Allied nation, which fights only Germany.
     bool allied_pilot = false;
-    // A player reading the host's rules: shown, never changed (owner).
+    // A player reading the host's rules, or rules fixed since (a slot's after its first campaign
+    // run, a co-op save's after its first battle; owner): shown, never changed.
     bool read_only = false;
+    // Changeable now, but fixed once flown (owner, 2026-12-15): the page warns, in yellow.
+    bool fixed_later = false;
 };
 
 // The defaults: multiplayer's enemy is Germany; a slot's German pilot fights both the United

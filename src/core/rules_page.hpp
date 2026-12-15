@@ -76,6 +76,9 @@ bool rule_from_text(std::string_view key, std::string_view value, GameRules& r);
 // as their nearest rules (owner).
 [[nodiscard]] GameRules slot_rules_from(const SlotStamp& stamp, HeightRule enemy_aim,
                                         bool collisions) noexcept;
+// Whether a slot's rules are fixed as it opens (owner, 2026-12-15): since its first campaign run,
+// or at once for a slot from before the rules (it has been played already).
+[[nodiscard]] bool slot_rules_locked(const SlotStamp& stamp) noexcept;
 // The rules a singleplayer battle flies: the slot's, or the defaults outside a save (and in a
 // shot). Training takes only their Enemy Aim and Collisions, on the defaults (owner).
 [[nodiscard]] GameRules run_rules(const GameRules& slot, bool inside_save, bool training) noexcept;

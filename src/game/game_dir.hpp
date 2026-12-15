@@ -66,7 +66,7 @@ class GameDir {
     // Writes a slot stamped with `version` and the time now, with its game rules (#361): beside it
     // first, then moved into place, so a crash can't lose it.
     bool save(const std::string& name, const Progress& g, const std::string& version,
-              const GameRules& rules) const;
+              const GameRules& rules, bool rules_locked) const;
 
     // A new slot: an empty campaign on the default rules (owner, #361).
     bool create(const std::string& name, const std::string& version) const;
