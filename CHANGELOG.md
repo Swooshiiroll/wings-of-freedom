@@ -81,9 +81,14 @@ them under its version (see CLAUDE.md, "Releasing").
   to confirm a teammate's; red rules earn no looks on multiplayer saves either
   (`seat_save_tick`'s `looks`). Under Once, RUNWAY OPEN joins WAVE N CLEARED on the banner and the
   jet panel reads CLOSED (owner); a bomber adds RUNWAY +30 S only while a cooldown runs.
+- **Design: co-op saves** (#361, `design/coop_saves.md`, owner 2026-12-15): Co-op Escalation's
+  games become saves the host keeps, their rules fixed after the first battle, each player's
+  planes, fits, paint and points in a data file inside each save, Banks Shared a vault on the save
+  that is never split. It replaces step 2D. No code.
 - **A slot's GAME RULES fixed after its first campaign run** (#361, owner 2026-12-15): the slot
   keeps `rules.locked`, set as a campaign run starts (Training never sets it); a slot from before
-  the rules is locked at once (`slot_rules_locked`). Until then the page shows a yellow
+  the rules is locked at once (`slot_rules_locked`), and so is one whose rules pre.18 or pre.19
+  wrote (no lock line); a lock line not understood fails closed. Until then the page shows a yellow
   ! RULES CANNOT BE CHANGED LATER ! (`RulesContext::fixed_later`) in place of its old THIS SAVE
   SLOT'S RULES line; once locked it's read-only, as a player reads the host's, BACK back to the
   plane screen.
