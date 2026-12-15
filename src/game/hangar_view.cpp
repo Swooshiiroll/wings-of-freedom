@@ -381,7 +381,7 @@ void draw_hangar(SDL_Renderer* r, const Hangar& h, const NationProgress& n, Nati
     }
     right(r, o.x + kPanelW - 8.0f, o.y + 8.0f,
           h.training ? std::string("NOTHING AT STAKE")
-                     : "POINTS " + grouped(static_cast<float>(n.points), 1),
+                     : (h.vault ? "VAULT " : "POINTS ") + grouped(static_cast<float>(n.points), 1),
           kTitle);
 
     // The cursor (the tab is drawn lit by its own colour too).
@@ -675,7 +675,7 @@ void draw_fitting(SDL_Renderer* r, const Fitting& f, const NationProgress& n, co
     }
     right(r, o.x + kPanelW - 8.0f, o.y + 8.0f,
           f.training ? std::string("YOUR OWN FITS, FREE")
-                     : "POINTS " + grouped(static_cast<float>(points), 1),
+                     : (f.vault ? "VAULT " : "POINTS ") + grouped(static_cast<float>(points), 1),
           kTitle);
     // The plane's name and key figures, as fitted now.
     const PlaneRules now =

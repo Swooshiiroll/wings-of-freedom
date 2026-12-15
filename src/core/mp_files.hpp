@@ -55,8 +55,11 @@ bool from_mp_save(std::string_view text, MpSave& s, std::string& errors, const P
 // (core/unlocks.hpp), its sortie's kills and `waves_cleared` the waves cleared since it took off.
 // Nothing for an empty seat, a leaving one (its pilot gone, the seat perhaps someone else's now)
 // or one not flying. `looks`: the game's rules aren't red (Red-Settings, #361), so the looks and
-// bests can be earned; points are banked under any rules. True if the save changed.
-bool seat_save_tick(Progress& save, const World& w, int seat, int waves_cleared, bool looks = true);
+// bests can be earned; points are banked under any rules. `vault`: under Banks Shared, the co-op
+// save's vault (design/coop_saves.md), which takes the landing's points in place of the save. True
+// if the save (or the vault) changed.
+bool seat_save_tick(Progress& save, const World& w, int seat, int waves_cleared, bool looks = true,
+                    int* vault = nullptr);
 // The file a save goes in, under a co-op save's pilots/: the key's first 8 bytes in hex.
 [[nodiscard]] std::string mp_save_file(const PublicKey& key);
 
@@ -93,5 +96,20 @@ int hand_save(std::vector<MpSave>& saves, int from, int to);
 // can't afford, or pick what it doesn't own.
 bool hangar_change(Progress& save, const Progress& wanted, const Prices& prices,
                    const WeaponParams& weapon);
+
+// Banks Shared (design/coop_saves.md, owner): the co-op save's VAULT is the team's points, never
+// split; anyone spends it, and what they buy goes in their own file.
+// - The copy a player is sent: their save with every nation's points the vault, so the Hangar
+//   prices against it as it does against points.
+[[nodiscard]] Progress vault_view(Progress save, int vault);
+// - A Hangar showing it: a purchase on one nation's tab takes the vault down on them all (each tab
+//   to the lowest). True if a tab changed.
+bool even_vault(Progress& p) noexcept;
+// - The host's check of a Hangar's changes (hangar_change), paid from the vault: the purchases
+//   replayed on the vault's view, what they cost on every tab together taken from `vault`, and the
+//   save's own points left as they were. False, and nothing changed, for anything hangar_change
+//   refuses or for more than the vault holds.
+bool hangar_change_from_vault(Progress& save, const Progress& wanted, const Prices& prices,
+                              const WeaponParams& weapon, int& vault);
 
 } // namespace wof

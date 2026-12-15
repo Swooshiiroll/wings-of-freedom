@@ -278,6 +278,7 @@ struct Options {
     bool sp_rules = false;
     bool mp_hangar = false;         // --menu mp-hangar: the Hangar as a multiplayer save shows it
     bool mp_hangar_base = false;    // --menu mp-hangar-base: opened at base, a sample clock
+    bool mp_hangar_vault = false;   // --menu mp-hangar-vault: its points a co-op save's VAULT
     const char* game_dir = nullptr; // --game-dir DIR: the saves and settings there instead
     bool show_training_hangar = false; // --menu training-hangar (or training, upgrades)
     bool show_fitting = false; // --menu fitting, upgrades or shop: the fitting screen open (#262)
@@ -535,7 +536,8 @@ int parse_options(int argc, char** argv, Options& out) {
             out.fitting_fits = page == "fits";
             // The Hangar on a multiplayer save (#338); -base: opened at base, its clock showing.
             out.mp_hangar_base = page == "mp-hangar-base";
-            out.mp_hangar = page == "mp-hangar" || out.mp_hangar_base;
+            out.mp_hangar_vault = page == "mp-hangar-vault"; // (Banks Shared, design/coop_saves.md)
+            out.mp_hangar = page == "mp-hangar" || out.mp_hangar_base || out.mp_hangar_vault;
             out.fitting_armour_fits = page == "armour-fits";
             out.fitting_armour = page == "armour" || out.fitting_armour_fits;
             out.sp_rules = page == "rules";
@@ -2375,6 +2377,7 @@ int main(int argc, char** argv) {
         // files are its pilots/.
         std::string coop_name;
         CoopSave coop;
+        bool host_vault_moved = false; // Banks Shared: the vault changed, the host's Hangar not yet
         std::vector<MpSave> host_saves;
         std::vector<int> seat_save;              // host: by seat, its save's place (-1: none)
         std::vector<std::optional<Fit>> due_fit; // host: by seat, a plane to fit once it's down
@@ -2698,7 +2701,8 @@ int main(int argc, char** argv) {
             hangar_secret(hangar, raptor_unlocked && nation == Nation::US, chosen);
         };
         show_secret();
-        hangar.multiplayer = opts.mp_hangar;  // --menu mp-hangar: DONE and PAINT, no Quit
+        hangar.multiplayer = opts.mp_hangar; // --menu mp-hangar: DONE and PAINT, no Quit
+        hangar.vault = opts.mp_hangar_vault;
         RunScore score;                       // this sortie's
         RunTally tally;                       // the run's, over every sortie
         std::vector<std::string> run_unlocks; // the paint looks unlocked this run (#290)
@@ -3036,8 +3040,18 @@ int main(int argc, char** argv) {
             (void)from_progress(text, p, errors, tuning.rules.price);
             return p;
         };
-        const auto text_of = [](const MpSave& s) {
-            return SaveText{s.nation, to_progress(s.progress)};
+        // Banks Shared (design/coop_saves.md): the lobby's rules, the host's or a player's copy.
+        const auto banks_shared = [&]() {
+            const Lobby* l = mp_host                            ? &host_link.lobby()
+                             : mp_join && join_link.has_lobby() ? &join_link.lobby()
+                                                                : nullptr;
+            return l != nullptr && l->settings.rules.banks == BanksRule::Shared;
+        };
+        // The copy of a save its player is sent: under Banks Shared, the vault on every tab.
+        const auto text_of = [&](const MpSave& s) {
+            return SaveText{
+                s.nation,
+                to_progress(banks_shared() ? vault_view(s.progress, coop.vault) : s.progress)};
         };
         // The paint looks a save change brought (earned in the battle): said on the strip, as
         // singleplayer says them (unlock_queue).
@@ -3197,8 +3211,29 @@ int main(int argc, char** argv) {
                 host_link.send_save(s, t);
             }
         };
+        // The vault changed (Banks Shared: a landing, a purchase): kept in the co-op save, and
+        // every player's copy sent again with it (each with the last change it took, so a Hangar
+        // showing takes it); the host's own Hangar takes its copy next frame.
+        const auto send_vault = [&]() {
+            keep_coop();
+            for (std::size_t i = 0; i < seat_save.size(); ++i) {
+                if (seat_save[i] < 0) {
+                    continue;
+                }
+                SaveText t = text_of(host_saves[static_cast<std::size_t>(seat_save[i])]);
+                if (i == 0) {
+                    my_save = t;
+                    my_save_known = true;
+                    host_vault_moved = true;
+                } else {
+                    t.change = i < seat_change.size() ? seat_change[i] : 0;
+                    host_link.send_save(static_cast<int>(i), t);
+                }
+            }
+        };
         // A Hangar's changes (a player's, or the host's own): what the save may have is kept
-        // (core/mp_files.hpp, hangar_change), and the player is told what it is now.
+        // (core/mp_files.hpp, hangar_change; under Banks Shared paid from the vault), and the
+        // player is told what it is now.
         const auto save_change = [&](int s, const SaveText& wanted) {
             const auto i = static_cast<std::size_t>(s);
             if (i >= seat_save.size() || seat_save[i] < 0) {
@@ -3211,8 +3246,13 @@ int main(int argc, char** argv) {
             seat_change[i] = wanted.change; // answered below, taken or not
             const Progress was = save.progress;
             const Nation was_nation = save.nation;
-            if (hangar_change(save.progress, progress_from(wanted.progress), tuning.rules.price,
-                              tuning.rules.weapon)) {
+            const int vault_was = coop.vault;
+            const Progress want = progress_from(wanted.progress);
+            const bool shared = banks_shared();
+            if (shared
+                    ? hangar_change_from_vault(save.progress, want, tuning.rules.price,
+                                               tuning.rules.weapon, coop.vault)
+                    : hangar_change(save.progress, want, tuning.rules.price, tuning.rules.weapon)) {
                 save.nation = wanted.nation;
                 if (!(save.progress == was) || save.nation != was_nation) {
                     write_host_save(save); // (nothing new: nothing written)
@@ -3223,6 +3263,9 @@ int main(int argc, char** argv) {
                     save.pilot.c_str());
             }
             seat_save_changed(s);
+            if (coop.vault != vault_was) {
+                send_vault(); // everyone's tabs show what's left
+            }
         };
         // A player in: their save found (or made), and sent them.
         const auto seat_joined = [&](int s, const std::string& name, const PublicKey& key,
@@ -3271,13 +3314,16 @@ int main(int argc, char** argv) {
                     }
                 }
             }
+            // Under Banks Shared the landings bank into the co-op save's vault (owner).
+            const int vault_was = coop.vault;
+            int* const vault = banks_shared() ? &coop.vault : nullptr;
             for (std::size_t i = 0; i < seat_save.size() && i < world.seats.size(); ++i) {
                 if (seat_save[i] < 0) {
                     continue;
                 }
                 MpSave& save = host_saves[static_cast<std::size_t>(seat_save[i])];
                 if (seat_save_tick(save.progress, world, static_cast<int>(i),
-                                   battle_cleared - waves_from[i], !run_red)) {
+                                   battle_cleared - waves_from[i], !run_red, vault)) {
                     write_host_save(save);
                     seat_save_changed(static_cast<int>(i));
                 }
@@ -3286,6 +3332,9 @@ int main(int argc, char** argv) {
                              save_look(save.progress, save.nation));
                     due_fit[i].reset();
                 }
+            }
+            if (coop.vault != vault_was) {
+                send_vault(); // everyone's tabs show it
             }
         };
         // The Hangar on your multiplayer save (owner, 2026-12-12/13): the lobby's HANGAR, the base
@@ -3304,7 +3353,8 @@ int main(int argc, char** argv) {
             nation = my_save.nation;
             hangar = open_hangar(my_progress());
             hangar.multiplayer = true;
-            if (nation == was_nation) { // the same tab: the same page, plane and row
+            hangar.vault = banks_shared(); // VAULT for POINTS (Banks Shared)
+            if (nation == was_nation) {    // the same tab: the same page, plane and row
                 hangar.page = was.page;
                 hangar.step = was.step;
                 hangar.row = was.row;
@@ -3314,6 +3364,9 @@ int main(int argc, char** argv) {
         const auto send_mp_save = [&]() {
             if (!mp_hangar) {
                 return;
+            }
+            if (hangar.vault) {
+                (void)even_vault(progress); // a purchase on one tab spends the vault on them all
             }
             const SaveText t{nation, to_progress(progress), ++changes_sent};
             save_sent = t;
@@ -3337,6 +3390,7 @@ int main(int argc, char** argv) {
             nation = my_save.nation;
             hangar = open_hangar(my_progress());
             hangar.multiplayer = true;
+            hangar.vault = banks_shared(); // VAULT for POINTS (Banks Shared)
             training_hangar = false;
             in_hangar = true;
             mp_hangar = true;
@@ -4284,6 +4338,7 @@ int main(int argc, char** argv) {
             fitting = open_fitting(fighter_line(nation)[slot], at,
                                    my_progress().planes[slot].fitted, false);
             fitting->at_base = from == FitFrom::Base;
+            fitting->vault = mp_hangar && banks_shared();   // VAULT for POINTS (Banks Shared)
             fitting->left_closes = from == FitFrom::Hangar; // #298
         };
         // Closes the fitting screen. Back to the hangar the cursor goes on to Fly, or by Left
@@ -4557,6 +4612,7 @@ int main(int argc, char** argv) {
                     nation = next_playable(nation, action == HangarAction::NextNation ? 1 : -1);
                     hangar = open_hangar(my_progress());
                     hangar.multiplayer = true;
+                    hangar.vault = banks_shared(); // VAULT for POINTS (Banks Shared)
                     hangar_point(hangar, kHangarNation);
                     send_mp_save();
                 } else if (action == HangarAction::Changed || action == HangarAction::Fit) {
@@ -4935,6 +4991,7 @@ int main(int argc, char** argv) {
                 } else {
                     hangar = open_hangar(my_progress()); // back on the plane it flies
                     hangar.multiplayer = true;
+                    hangar.vault = banks_shared(); // VAULT for POINTS (Banks Shared)
                     hangar_point(hangar, kHangarReset);
                 }
             }
@@ -5752,6 +5809,14 @@ int main(int argc, char** argv) {
                 }
                 for (const net::HostLink::SaveWanted& w : host_link.take_save_changes()) {
                     save_change(w.seat, w.save);
+                }
+                // Banks Shared: another player's landing or purchase moved the vault; the host's
+                // own Hangar, if it shows another figure, takes its copy (as a player's does).
+                if (host_vault_moved) {
+                    host_vault_moved = false;
+                    if (mp_hangar && !same_save(my_save, save_sent)) {
+                        mp_hangar_resync();
+                    }
                 }
                 if (host_link.in_game() && world.match.over) {
                     host_link.end(); // everyone down: back to the lobby (each on their own)

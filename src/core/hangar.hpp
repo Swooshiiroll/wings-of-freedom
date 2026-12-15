@@ -69,6 +69,8 @@ struct Hangar {
     // On a multiplayer save (#338, PR 6b): Fly is DONE (back to the lobby, the base or the
     // battle), Reset is PAINT (its looks), and there's no Quit, reset or secret plane.
     bool multiplayer = false;
+    // Under Banks Shared (design/coop_saves.md): its points are the co-op save's VAULT (owner).
+    bool vault = false;
     // The secret plane: whether its row shows (the front end says: unlocked, and on the US tab),
     // whether it's the plane being looked at (it has no fitting screen), and whether it's the one
     // picked.

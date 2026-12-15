@@ -72,6 +72,7 @@ struct Fitting {
     bool confirm = false;  // pressed once on a purchase: press again to buy
     bool training = false; // everything free
     bool at_base = false;  // opened from the base's Shop row
+    bool vault = false;    // its points are a co-op save's VAULT (Banks Shared, owner)
     // Opened from a hangar (the campaign's or training's): Left on the parts closes it (owner,
     // 2026-12-09, #298; not the base shop's or Training Options').
     bool left_closes = false;

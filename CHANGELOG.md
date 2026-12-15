@@ -107,6 +107,14 @@ them under its version (see CLAUDE.md, "Releasing").
   `coop_backups/<name>/` (beside the saves, so no name collides), a newer one's blocked, `--coop`
   included. A save.txt with no lock line counts as locked; a folder with a name a save can't have
   isn't listed, and the name is sent cut to 24 characters.
+- **The vault** (#361, `design/coop_saves.md`, step F2): under Banks Shared, landings bank into the
+  co-op save's vault (`seat_save_tick`'s `vault`), never split. The copy a player is sent shows it
+  on every nation's tab (`vault_view`); a Hangar purchase on one tab takes it down on them all
+  (`even_vault`); the host replays the purchases on the vault's view and takes their total across
+  the tabs from it (`hangar_change_from_vault`; more than it holds is refused whole), the buyer's
+  file keeping its own points. A vault change is kept in save.txt and every copy sent again; the
+  host's own Hangar takes its copy next frame. The Hangar and fitting screen show VAULT for POINTS
+  (`Hangar::vault`, `Fitting::vault`; `--menu mp-hangar-vault`).
 - **Bigger land, and a 16-mile map** (#342): the land is drawn at about real size next to your
   plane, which looked far too big for it: fields 100 to 400 m a side (they were 45 to 110 m),
   roads 8 u wide on a 2,048 u grid, the river 96 u wide with a bend every 1,024 u, and the front

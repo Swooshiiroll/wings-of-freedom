@@ -392,7 +392,50 @@ bool hangar_change(Progress& save, const Progress& wanted, const Prices& prices,
     return true;
 }
 
-bool seat_save_tick(Progress& save, const World& w, int seat, int waves_cleared, bool looks) {
+Progress vault_view(Progress save, int vault) {
+    for (NationProgress& n : save.nations) {
+        n.points = vault;
+    }
+    return save;
+}
+
+bool even_vault(Progress& p) noexcept {
+    int lowest = p.nations.front().points;
+    for (const NationProgress& n : p.nations) {
+        lowest = std::min(lowest, n.points);
+    }
+    bool changed = false;
+    for (NationProgress& n : p.nations) {
+        changed = changed || n.points != lowest;
+        n.points = lowest;
+    }
+    return changed;
+}
+
+bool hangar_change_from_vault(Progress& save, const Progress& wanted, const Prices& prices,
+                              const WeaponParams& weapon, int& vault) {
+    Progress view = vault_view(save, vault);
+    if (!hangar_change(view, wanted, prices, weapon)) {
+        return false;
+    }
+    // Each tab could spend the whole vault on its own: together they mustn't.
+    long long spent = 0;
+    for (const NationProgress& n : view.nations) {
+        spent += vault - n.points;
+    }
+    if (spent < 0 || spent > vault) {
+        return false;
+    }
+    for (std::size_t k = 0; k < view.nations.size(); ++k) {
+        view.nations[k].points = save.nations[k].points; // the save's own, untouched
+    }
+    save = view;
+    vault -= static_cast<int>(spent);
+    return true;
+}
+
+bool seat_save_tick(Progress& save, const World& w, int seat, int waves_cleared, bool looks,
+                    int* vault) {
     const auto i = static_cast<std::size_t>(seat);
     if (seat < 0 || i >= w.seats.size() || i >= w.bodies.size()) {
         return false;
@@ -407,7 +450,8 @@ bool seat_save_tick(Progress& save, const World& w, int seat, int waves_cleared,
     bool changed = false;
     for (const Event& e : w.events) {
         if (e.kind == EventKind::SeatLanded && e.who == seat) {
-            n.points += static_cast<int>(std::lround(e.damage)); // its payout (core/seats.cpp)
+            // Its payout (core/seats.cpp): the vault's under Banks Shared, else the save's.
+            (vault != nullptr ? *vault : n.points) += static_cast<int>(std::lround(e.damage));
             changed = true;
         }
     }

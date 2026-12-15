@@ -6,8 +6,8 @@ planes, fits, paint and points inside it. It replaces #361's planned step 2D (Ba
 purse split at a game's end) and changes how the game rules are fixed in both modes.
 
 Status: **confirmed by the owner (2026-12-15); being built.** The owner's answers are written in,
-the main session's proposals among them once the owner accepted them. Step F1 (the saves, the
-list, the lock, the best wave, the names in the lobby and LAN list) is built; F2 (the vault) is next.
+the main session's proposals among them once the owner accepted them. Steps F1 (the saves, the
+list, the lock, the best wave, the names in the lobby and LAN list) and F2 (the vault) are built.
 
 Related: `bots_and_rules.md` (the game rules, Red-Settings), `multiplayer.md` (Co-op Escalation,
 the lobby, saves on the host), `saves.md` (singleplayer slots), `menus.md`.
@@ -57,6 +57,10 @@ data file for the save.
   - it's **never split** (owner): it stays on the save for later sessions.
   - The host keeps it and checks every purchase from it, as it checks a save's today.
   - The Hangar shows **VAULT 1,234** where it shows POINTS (owner).
+  - How (step F2): the copy of a save a player is sent shows the vault on every nation's tab, so
+    the Hangar prices against it as it does against points; a purchase on one tab takes it down on
+    every tab; the host replays the purchases and takes their total, across the tabs, from the
+    vault (more than it holds is refused whole), and sends everyone their copy again.
 
 ## Hosting
 
