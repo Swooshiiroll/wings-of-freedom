@@ -8,7 +8,7 @@
 namespace wof {
 
 // Co-op saves (design/coop_saves.md, #361): Co-op Escalation's games, kept by the host like
-// singleplayer's slots. Each is a folder, coop_saves/<name>/: save.txt (this file's text) and
+// singleplayer's slots. Each is a folder, mp_saves/coop/<name>/: save.txt (this file's text) and
 // pilots/, a data file for each player who has flown in it (core/mp_files.hpp, MpSave). Pure: the
 // front end reads and writes the files (game/game_dir.hpp).
 

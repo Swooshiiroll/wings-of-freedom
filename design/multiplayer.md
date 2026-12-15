@@ -266,7 +266,7 @@ planes each squadron has, and the teams.
   (owner). The IP identifies you, and it's what the host's IP list works by (The host's powers).
 - **Multiplayer saves live on the host** (the server program, or a player's PC when they host).
   - The host keeps one save for each player who has played there, inside each of its **co-op
-    saves** (`coop_saves/<name>/pilots/`, `coop_saves.md`, #361; before that, one under
+    saves** (`mp_saves/coop/<name>/pilots/`, `coop_saves.md`, #361; before that, one loose in
     `mp_saves/`, now left unread).
   - Each save also records the name, the public key and the last IP.
   - So a player's multiplayer progress is per host and per co-op save: a new host, or a new
@@ -282,8 +282,8 @@ planes each squadron has, and the teams.
   - A newer version backs up a co-op save whole before opening it, and a newer version's can't be
     opened, as with slots (`coop_saves.md`, owner).
   - A co-op save's name follows the slot-name rules (`saves.md`, Slots; owner).
-  - `saves.md`'s table of game-directory files has `multiplayer.txt`, `coop_saves/` and the old
-    `mp_saves/` (#338, #361).
+  - `saves.md`'s table of game-directory files has `multiplayer.txt`, `mp_saves/coop/` and the
+    old files loose in `mp_saves/` (#338, #361).
   - Each save also keeps the nation tab it flies from.
 - **Banking:** saved on the host at each landing, as singleplayer slots are. Points go to the
   nation of the plane flown.

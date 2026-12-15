@@ -87,6 +87,9 @@ struct RulesContext {
     bool read_only = false;
     // Changeable now, but fixed once flown (owner, 2026-12-15): the page warns, in yellow.
     bool fixed_later = false;
+    // The host reading their co-op save's rules once its first battle has fixed them: BACK's hint
+    // says they're locked, not that the host sets them (owner, 2026-12-15).
+    bool host_locked = false;
 };
 
 // The defaults: multiplayer's enemy is Germany; a slot's German pilot fights both the United

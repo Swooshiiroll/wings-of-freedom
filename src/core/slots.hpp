@@ -22,7 +22,7 @@ namespace wof {
 struct SlotStamp {
     std::string version;
     std::string saved;
-    GameRules rules = default_rules(RulesContext{false, false, false, false});
+    GameRules rules = default_rules(RulesContext{false, false, false, false, false});
     bool has_rules = false;
     // Fixed since the slot's first campaign run (owner, 2026-12-15): `rules.locked = yes`.
     bool rules_locked = false;

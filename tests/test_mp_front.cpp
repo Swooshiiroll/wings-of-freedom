@@ -883,13 +883,18 @@ TEST_CASE("Once a co-op save has flown, its rules are the host's to read only") 
     MpSample m = front_sample(f, &l, 0);
     CHECK(m.rules_read_only);
     CHECK_FALSE(m.rules_fixed_later);
+    CHECK(m.rules_host_locked); // BACK: "Rules are locked." (owner)
+    m = front_sample(f, &l, 2);
+    CHECK_FALSE(m.rules_host_locked); // a player's BACK still says the host sets them
     f.rules_locked = false;
     m = front_sample(f, &l, 0);
     CHECK_FALSE(m.rules_read_only);
     CHECK(m.rules_fixed_later);
+    CHECK_FALSE(m.rules_host_locked);
     m = front_sample(f, &l, 2); // a player: read only, never warned
     CHECK(m.rules_read_only);
     CHECK_FALSE(m.rules_fixed_later);
+    CHECK_FALSE(m.rules_host_locked);
 }
 
 TEST_CASE("The co-op saves' mouse: as the slot list's, then Host setup's BACK to it again") {

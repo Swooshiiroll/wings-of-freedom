@@ -31,8 +31,8 @@ class GameDir {
 
     // A host's players' files (design/multiplayer.md, Players, names and saves): one for each
     // player who has played, named by their key (core/mp_files.hpp), in `folder`: a co-op save's
-    // pilots/ (design/coop_saves.md; mp_saves/, before co-op saves, is no longer read, owner). Each
-    // file's name and text (the folder is made if it isn't there).
+    // pilots/ (design/coop_saves.md; the files loose in mp_saves/, from before co-op saves, are no
+    // longer read, owner). Each file's name and text (the folder is made if it isn't there).
     struct MpSaveFile {
         std::string file;
         std::string text;
@@ -44,10 +44,14 @@ class GameDir {
     void keep_bad_mp_save(const std::string& folder, const std::string& file) const;
     [[nodiscard]] bool has_mp_save(const std::string& folder, const std::string& file) const;
 
-    // Co-op saves (design/coop_saves.md): coop_saves/<name>/, its save.txt (core/coop_saves.hpp)
-    // and pilots/; their backups in coop_backups/<name>/ (beside, so no save name can be theirs).
+    // Co-op saves (design/coop_saves.md): mp_saves/coop/<name>/, its save.txt
+    // (core/coop_saves.hpp) and pilots/; their backups in mp_saves/backups/coop/<name>/ (owner:
+    // multiplayer saves in mp_saves/<game type>/, a backup outside them so no save name is theirs).
     [[nodiscard]] std::string coop_dir(const std::string& name) const;
     [[nodiscard]] std::string coop_pilots(const std::string& name) const;
+    // Once, at start: co-op saves (and backups) of test builds pre.21 and pre.22, in coop_saves/
+    // and coop_backups/, moved to their places in mp_saves/ (owner).
+    void move_old_coop_saves() const;
     // Every co-op save, as the list shows it (unsorted): its pilots and best wave too.
     [[nodiscard]] std::vector<SlotInfo> list_coop() const;
     [[nodiscard]] bool has_coop(const std::string& name) const;
@@ -98,6 +102,9 @@ class GameDir {
   private:
     // The slot files in `folder` (ending in a separator).
     [[nodiscard]] std::vector<SlotInfo> list_in(const std::string& folder) const;
+    // The co-op saves' folder, and their backups' (each ending in a separator).
+    [[nodiscard]] std::string coop_root() const;
+    [[nodiscard]] std::string coop_backups() const;
 
     std::string root_;
     bool ok_ = false;

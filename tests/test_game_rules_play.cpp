@@ -488,7 +488,7 @@ TEST_CASE("The Multiplier: Timed's window, Per Wave's clear, Persistent's shot d
 
 TEST_CASE("Every default rule is one of its choices, and nothing else is") {
     CHECK(rules_valid(GameRules{}));
-    CHECK(rules_valid(default_rules(RulesContext{false, false, false, false})));
+    CHECK(rules_valid(default_rules(RulesContext{false, false, false, false, false})));
     GameRules r;
     r.enemy_nations = 0;
     CHECK_FALSE(rules_valid(r));

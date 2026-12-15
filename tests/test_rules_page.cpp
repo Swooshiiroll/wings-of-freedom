@@ -387,6 +387,9 @@ TEST_CASE("A fixed slot's page is read-only and goes back to the plane screen") 
     RulesContext guest; // the lobby's, as before
     guest.read_only = true;
     CHECK(rule_hint(guest, RuleId::Back, r) == "The host sets the rules. Back to the lobby.");
+    RulesContext host = guest; // the host's own co-op save, once its first battle has flown
+    host.host_locked = true;
+    CHECK(rule_hint(host, RuleId::Back, r) == "Rules are locked. Back to the lobby.");
     CHECK(rule_hint(RulesContext{}, RuleId::Back, r) == "Back to the lobby.");
     const std::vector<RuleLine> lines = rules_lines(fixed, r);
     CHECK(line_of(lines, RuleId::Reset) < 0); // no RESET TO DEFAULTS

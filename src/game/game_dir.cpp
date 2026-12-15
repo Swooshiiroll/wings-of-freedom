@@ -58,6 +58,19 @@ bool is_folder(const std::string& path) {
     return SDL_GetPathInfo(path.c_str(), &info) && info.type == SDL_PATHTYPE_DIRECTORY;
 }
 
+// The names in `dir` (ending in a separator), its own files and folders only: not the tree.
+std::vector<std::string> names_in(const std::string& dir) {
+    std::vector<std::string> names;
+    const auto each = [](void* data, const char*, const char* entry) {
+        static_cast<std::vector<std::string>*>(data)->emplace_back(entry);
+        return SDL_ENUM_CONTINUE;
+    };
+    if (!SDL_EnumerateDirectory(dir.c_str(), each, &names)) {
+        names.clear();
+    }
+    return names;
+}
+
 // A folder and everything in it, gone.
 bool remove_tree(const std::string& dir) {
     bool ok = true;
@@ -303,8 +316,8 @@ bool GameDir::has_mp_save(const std::string& folder, const std::string& file) co
 
 bool GameDir::create(const std::string& name, const std::string& version) const {
     // (Its rules changeable until its first campaign run, owner.)
-    return save(name, Progress{}, version, default_rules(RulesContext{false, false, false, false}),
-                false);
+    return save(name, Progress{}, version,
+                default_rules(RulesContext{false, false, false, false, false}), false);
 }
 
 bool GameDir::rename(const std::string& from, const std::string& to) const {
@@ -347,31 +360,65 @@ bool GameDir::backup(const std::string& name) const {
 
 // --- Co-op saves (design/coop_saves.md) ----------------------------------------------------
 
+std::string GameDir::coop_root() const {
+    return root_ + "mp_saves/coop/";
+}
+
+std::string GameDir::coop_backups() const {
+    return root_ + "mp_saves/backups/coop/";
+}
+
 std::string GameDir::coop_dir(const std::string& name) const {
-    return root_ + "coop_saves/" + name + "/";
+    return coop_root() + name + "/";
 }
 
 std::string GameDir::coop_pilots(const std::string& name) const {
     return coop_dir(name) + "pilots/";
 }
 
+void GameDir::move_old_coop_saves() const {
+    // Test builds pre.21 and pre.22 kept them in coop_saves/ and coop_backups/: moved once (owner,
+    // 2026-12-15), each save whole. One whose name is taken here already stays where it was, and so
+    // does its old folder then.
+    const auto move_all = [](const std::string& from, const std::string& to) {
+        if (!is_folder(from)) {
+            return;
+        }
+        if (!SDL_CreateDirectory(to.c_str())) {
+            SDL_Log("can't move %s to %s: %s", from.c_str(), to.c_str(), SDL_GetError());
+            return;
+        }
+        for (const std::string& name : names_in(from)) {
+            if (!is_folder(from + name)) {
+                continue;
+            }
+            if (exists(to + name)) {
+                SDL_Log("co-op save %s is in %s already: the one in %s is left there", name.c_str(),
+                        to.c_str(), from.c_str());
+            } else if (!SDL_RenamePath((from + name).c_str(), (to + name).c_str())) {
+                SDL_Log("can't move co-op save %s to %s: %s", name.c_str(), to.c_str(),
+                        SDL_GetError());
+            } else {
+                SDL_Log("co-op save %s moved to %s", name.c_str(), to.c_str());
+            }
+        }
+        (void)SDL_RemovePath(from.c_str()); // only once it's empty
+    };
+    if (ok_) {
+        move_all(root_ + "coop_saves/", coop_root());
+        move_all(root_ + "coop_backups/", coop_backups());
+    }
+}
+
 std::vector<SlotInfo> GameDir::list_coop() const {
     std::vector<SlotInfo> saves;
-    const std::string folder = root_ + "coop_saves/";
+    const std::string folder = coop_root();
     if (!ok_ || !SDL_CreateDirectory(folder.c_str())) {
         return saves;
     }
     // Its own folders only (not the tree): each a save, if the game could have named it so (a
     // folder made by hand with a longer name would break the lobby's message, #361).
-    std::vector<std::string> names;
-    const auto each = [](void* data, const char*, const char* entry) {
-        static_cast<std::vector<std::string>*>(data)->emplace_back(entry);
-        return SDL_ENUM_CONTINUE;
-    };
-    if (!SDL_EnumerateDirectory(folder.c_str(), each, &names)) {
-        return saves;
-    }
-    for (const std::string& name : names) {
+    for (const std::string& name : names_in(folder)) {
         if (!is_folder(folder + name) || check_slot_name(name, {}) != NameProblem::None) {
             continue;
         }
@@ -444,7 +491,7 @@ bool GameDir::rename_coop(const std::string& from, const std::string& to) const 
         SDL_Log("can't rename co-op save %s: %s", from.c_str(), SDL_GetError());
         return false;
     }
-    const std::string kept = root_ + "coop_backups/";
+    const std::string kept = coop_backups();
     if (exists(kept + from)) {
         SDL_RenamePath((kept + from).c_str(), (kept + to).c_str());
     }
@@ -469,7 +516,7 @@ bool GameDir::remove_coop(const std::string& name) const {
         SDL_Log("can't delete co-op save %s: %s", name.c_str(), SDL_GetError());
         return false;
     }
-    const std::string kept = root_ + "coop_backups/" + name + "/";
+    const std::string kept = coop_backups() + name + "/";
     if (exists(kept)) {
         (void)remove_tree(kept);
     }
@@ -477,7 +524,7 @@ bool GameDir::remove_coop(const std::string& name) const {
 }
 
 bool GameDir::backup_coop(const std::string& name) const {
-    const std::string folder = root_ + "coop_backups/";
+    const std::string folder = coop_backups();
     const std::string kept = folder + name + "/";
     if (!SDL_CreateDirectory(folder.c_str()) || (exists(kept) && !remove_tree(kept)) ||
         !copy_tree(coop_dir(name), kept)) {

@@ -227,6 +227,7 @@ RulesContext lobby_rules_ctx(const LobbyView& v) noexcept {
     // the host's page warns (design/coop_saves.md).
     ctx.read_only = !v.host || v.rules_locked;
     ctx.fixed_later = v.host && !v.rules_locked;
+    ctx.host_locked = v.host && v.rules_locked;
     return ctx;
 }
 
@@ -1160,6 +1161,7 @@ MpSample front_sample(const MpFront& f, const Lobby* lobby, int you) {
         m.rules_page = f.rules_page;
         m.rules_read_only = you != 0 || f.rules_locked; // fixed since its save's first battle
         m.rules_fixed_later = you == 0 && !f.rules_locked;
+        m.rules_host_locked = you == 0 && f.rules_locked;
         m.players = lobby_players(*lobby);
         m.countdown_s = lobby->countdown_s;
         for (std::size_t i = 0; i < m.players.size(); ++i) {

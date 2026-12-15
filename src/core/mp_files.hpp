@@ -17,7 +17,7 @@ namespace wof {
 
 // Multiplayer's files (design/multiplayer.md, Players, names and saves), as text, with no I/O:
 // the game directory's `multiplayer.txt`, and the saves a host keeps in each co-op save's `pilots/`
-// (design/coop_saves.md; `mp_saves/` before them).
+// (design/coop_saves.md, in `mp_saves/coop/`; loose in `mp_saves/` before them).
 
 // Who you are: your pilot name and the secret seed your key pair comes from (src/net makes the
 // pair). Keep the seed secret: a host only ever sees the public key. The same file remembers Host

@@ -541,7 +541,7 @@ bool slot_rules_locked(const SlotStamp& stamp) noexcept {
 }
 
 GameRules run_rules(const GameRules& slot, bool inside_save, bool training) noexcept {
-    const GameRules defaults = default_rules(RulesContext{false, false, false, false});
+    const GameRules defaults = default_rules(RulesContext{false, false, false, false, false});
     const GameRules& mine = inside_save ? slot : defaults;
     if (!training) {
         return mine;
