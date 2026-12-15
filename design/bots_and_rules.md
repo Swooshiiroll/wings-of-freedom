@@ -335,7 +335,7 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
 - **Banks:** Individual / Shared. Default: **Individual** (today).
   - Hint: *Individual: points are banked by each player. Shared: players bank points into a shared
     pool.*
-  - **Shared** makes a **team purse**, kept on the co-op save and **never split** (owner,
+  - **Shared** makes a **team purse**, kept on the co-op save as its **vault** and **never split** (owner,
     2026-12-15; `coop_saves.md`, which replaces the purse split at a game's end planned before):
     - every landing's banked points (after the bonuses) go into the purse, whatever the nation of
       the plane flown;

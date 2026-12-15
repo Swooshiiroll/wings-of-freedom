@@ -5,9 +5,8 @@ save has its own GAME RULES, fixed once its first battle flies, and each player 
 planes, fits, paint and points inside it. It replaces #361's planned step 2D (Banks Shared as a
 purse split at a game's end) and changes how the game rules are fixed in both modes.
 
-Status: **spec, for the owner's confirmation.** The owner's answers (2026-12-15) are written in;
-the points marked *Proposed* are the main session's suggestions for what wasn't decided, gathered
-in Open questions.
+Status: **spec, for the owner's confirmation.** The owner's answers (2026-12-15) are written in,
+the main session's proposals among them once the owner accepted them.
 
 Related: `bots_and_rules.md` (the game rules, Red-Settings), `multiplayer.md` (Co-op Escalation,
 the lobby, saves on the host), `saves.md` (singleplayer slots), `menus.md`.
@@ -48,13 +47,13 @@ data file for the save.
 
 - **Individual** (owner): every landing's banked points go into the player's own data file for the
   save, as today's multiplayer saves bank.
-- **Shared** (owner): the save keeps one **purse**:
+- **Shared** (owner): the save keeps one **vault** (the owner's name for it, 2026-12-15):
   - every landing's banked points (after the bonuses) go into it, whatever the nation flown;
   - **anyone in the save spends it** in the Hangar (the lobby's or at base), on any nation's planes
     and fits; what they buy goes into their own data file;
   - it's **never split** (owner): it stays on the save for later sessions.
   - The host keeps it and checks every purchase from it, as it checks a save's today.
-  - *Proposed:* the Hangar shows **PURSE 1,234** where it shows POINTS.
+  - The Hangar shows **VAULT 1,234** where it shows POINTS (owner).
 
 ## Hosting
 
@@ -72,21 +71,21 @@ data file for the save.
     -> Host setup -> Lobby
   ```
 
-  - *Proposed* columns: the name, its pilots (data files), its best wave, and when it was last
-    played, as the slot list shows the version and date.
-  - *Proposed:* names follow the slot names' rules (1 to 24 characters, `saves.md`).
-  - *Proposed:* DELETE asks for a second press, as the slot list's does; COPY copies everything
-    (rules and whether they're locked, the purse, the best wave, every data file).
+  - Each row (owner): the name, its pilots (data files), its best wave, and when it was last
+    played: `THURSDAY CREW   3 PILOTS  BEST WAVE 12  2026-12-14`.
+  - Names follow the slot names' rules (1 to 24 characters, `saves.md`; owner).
+  - DELETE asks for a second press, as the slot list's does; COPY copies everything: the rules and
+    whether they're locked, the vault, the best wave, every data file (owner).
 - **Host setup** stays as step 2C made it (the connection only).
-- **The lobby** shows the save: *Proposed* subtitle `CO-OP ESCALATION - THURSDAY CREW - HOSTED BY
-  KESTREL`. GAME RULES is the host's to change until the save's first battle, then read-only for
+- **The lobby** shows the save in its subtitle: `CO-OP ESCALATION - THURSDAY CREW - HOSTED BY
+  KESTREL` (owner). GAME RULES is the host's to change until the save's first battle, then read-only for
   all; a change before then cancels everyone's Ready, as step 2C made it.
-- *Proposed:* the LAN list shows the save's name beside the host's.
+- The LAN list shows the save's name beside the host's (owner).
 
 ## Today's multiplayer saves
 
-- **Start fresh** (owner): today's one-per-player saves (`mp_saves/`) are kept aside in a backup
-  folder and not read; co-op saves start empty.
+- **Start fresh** (owner): today's one-per-player saves stay where they are (`mp_saves/`), no
+  longer read; co-op saves start empty.
 
 ## Singleplayer's rules, fixed too
 
@@ -96,13 +95,13 @@ data file for the save.
   Enemy Aim and Collisions, and they're **locked at once** (owner).
 - The plane screen's RULES still opens the page: read-only once locked.
 
-## Files (*Proposed*)
+## Files (owner)
 
 - `coop_saves/<name>/save.txt`: the version and time last saved, the rules (`rules.*`, as a slot
-  keeps them) and whether they're locked, the purse (Shared), the best wave.
+  keeps them) and whether they're locked, the vault (Shared), the best wave.
 - `coop_saves/<name>/pilots/<key>.txt`: each player's data file, in today's multiplayer save format
   (name, key, last IP, nation tab, then the slot format).
-- `mp_saves/` is renamed `mp_saves_old/` once, the first time this version hosts.
+- `mp_saves/` stays where it is, no longer read (owner).
 - `multiplayer.txt` stops keeping the lobby's rules (`host.rules.*`, step 2C): the save keeps its
   own, and a new one starts on the defaults (owner).
 
@@ -115,11 +114,5 @@ data file for the save.
 
 ## Open questions
 
-The *Proposed* points above, for the owner:
-
-1. The co-op saves list's columns (name, pilots, best wave, last played).
-2. Save names by the slot names' rules; DELETE asking twice; COPY copying everything.
-3. The Hangar's **PURSE** label under Shared.
-4. The lobby's subtitle with the save's name, and the LAN list showing it.
-5. The file layout, `mp_saves/` renamed `mp_saves_old/`, and `multiplayer.txt` dropping
-   `host.rules.*`.
+None: the owner answered the five proposals on 2026-12-15 (the list's rows, names and COPY and
+DELETE, the save's name in the lobby and the LAN list, the vault's name, the files).
