@@ -836,6 +836,7 @@ void draw_mp_screen(SDL_Renderer* r, MpScreen screen, const MpSample& m, int vie
         RulesContext ctx;
         ctx.read_only = m.rules_read_only;
         ctx.fixed_later = m.rules_fixed_later; // the host's, before its save's first battle
+        ctx.host_locked = m.rules_host_locked; // and after it
         draw_rules_page(r, ctx, m.rules, m.rules_page,
                         m.players.empty() ? "?" : fit_text(m.players.front().name, 16), view_w,
                         view_h);

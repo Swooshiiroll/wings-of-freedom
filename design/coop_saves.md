@@ -82,7 +82,7 @@ data file for the save.
     was last played: `THURSDAY CREW   3 PILOTS  BEST WAVE 12  2026-12-14`.
   - A new save's suggested name is **Co-op 1**, Co-op 2 and so on (owner), typed over as a slot's.
   - A save from another version is treated as a slot is (owner): an older one warns, and is backed
-    up whole (`coop_backups/<name>/`) before it opens; a newer one can't be opened.
+    up whole (`mp_saves/backups/coop/<name>/`) before it opens; a newer one can't be opened.
   - The best wave is recorded whatever the rules: it's the save's history, not a look.
   - Host setup's IP list is the host's: its ADD PILOT lists the pilots of every co-op save.
   - Names follow the slot names' rules (1 to 24 characters, `saves.md`; owner).
@@ -91,13 +91,15 @@ data file for the save.
 - **Host setup** stays as step 2C made it (the connection only).
 - **The lobby** shows the save in its subtitle: `CO-OP ESCALATION - THURSDAY CREW - HOSTED BY
   KESTREL` (owner). GAME RULES is the host's to change until the save's first battle, then read-only for
-  all; a change before then cancels everyone's Ready, as step 2C made it.
+  all; a change before then cancels everyone's Ready, as step 2C made it. Once they're fixed, the
+  host's BACK says "Rules are locked. Back to the lobby." (owner); a player's still says the host
+  sets them.
 - The LAN list shows the save's name beside the host's (owner).
 
 ## Today's multiplayer saves
 
-- **Start fresh** (owner): today's one-per-player saves stay where they are (`mp_saves/`), no
-  longer read; co-op saves start empty.
+- **Start fresh** (owner): today's one-per-player saves stay where they are (loose in
+  `mp_saves/`), no longer read; co-op saves start empty.
 
 ## Singleplayer's rules, fixed too
 
@@ -109,15 +111,22 @@ data file for the save.
 
 ## Files (owner)
 
-- `coop_saves/<name>/save.txt`: the version and time last saved, the rules (`rules.*`, as a slot
+- Every multiplayer save is in `mp_saves/<game type>/` (owner, 2026-12-15): Co-op Escalation's are
+  in `mp_saves/coop/`.
+- `mp_saves/coop/<name>/save.txt`: the version and time last saved, the rules (`rules.*`, as a slot
   keeps them) and whether they're locked, the vault (Shared), the best wave.
-- `coop_saves/<name>/pilots/<key>.txt`: each player's data file, in today's multiplayer save format
-  (name, key, last IP, nation tab, then the slot format).
-- `coop_backups/<name>/`: a save's backup, whole, taken before an older version's save is opened;
-  beside `coop_saves/`, not in it, so no save's name can be the backups' folder.
-- A folder in `coop_saves/` whose name a save couldn't have (too long, a character the game
+- `mp_saves/coop/<name>/pilots/<key>.txt`: each player's data file, in today's multiplayer save
+  format (name, key, last IP, nation tab, then the slot format).
+- `mp_saves/backups/coop/<name>/`: a save's backup, whole, taken before an older version's save is
+  opened (owner); outside `mp_saves/coop/`, so no save's name can be the backups' folder, as
+  singleplayer's are in `saves/backups/`.
+- A folder in `mp_saves/coop/` whose name a save couldn't have (too long, a character the game
   doesn't allow) isn't listed: its name would break the lobby's message.
-- `mp_saves/` stays where it is, no longer read (owner).
+- The one-per-player files from before co-op saves stay loose in `mp_saves/`, no longer read
+  (owner).
+- Test builds pre.21 and pre.22 kept co-op saves in `coop_saves/` and their backups in
+  `coop_backups/`: the game moves them into `mp_saves/` once, at start (owner). A save whose name
+  is taken there already stays where it was.
 - `multiplayer.txt` stops keeping the lobby's rules (`host.rules.*`, step 2C): the save keeps its
   own, and a new one starts on the defaults (owner).
 - The developer's `--host` flies the co-op save `--coop NAME` ('Co-op 1' by default, made if it's
@@ -138,4 +147,12 @@ data file for the save.
 ## Open questions
 
 None: the owner answered the five proposals on 2026-12-15 (the list's rows, names and COPY and
-DELETE, the save's name in the lobby and the LAN list, the vault's name, the files).
+DELETE, the save's name in the lobby and the LAN list, the vault's name, the files), and the
+questions from building it the same day:
+
+- The host's BACK hint on locked rules: "Rules are locked." (above).
+- Under Shared the Hangar still says "NEED 900 MORE POINTS" (owner: keep it).
+- A vault purchase the host refuses (a teammate spent it first) says "INSUFFICIENT FUNDS" (F2).
+- Shared saves flown on pre.21, before the vault, banked into each pilot's points: left as they
+  are (owner).
+- The launcher's Saves page restores multiplayer backups too: a later launcher release (owner).

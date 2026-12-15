@@ -642,9 +642,10 @@ std::string rule_hint(const RulesContext& ctx, RuleId id, const GameRules& r) {
     case RuleId::Reset:
         return "Every rule back to its default.";
     case RuleId::Back:
-        return !mp             ? "Back to the plane screen."
-               : ctx.read_only ? "The host sets the rules. Back to the lobby."
-                               : "Back to the lobby.";
+        return !mp               ? "Back to the plane screen."
+               : ctx.host_locked ? "Rules are locked. Back to the lobby."
+               : ctx.read_only   ? "The host sets the rules. Back to the lobby."
+                                 : "Back to the lobby.";
     case RuleId::Gameplay:
     case RuleId::Spawning:
     case RuleId::Scoring:

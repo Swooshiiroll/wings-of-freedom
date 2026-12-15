@@ -2483,6 +2483,7 @@ int main(int argc, char** argv) {
         if (!tool_mode) {
             game_dir.emplace(opts.game_dir != nullptr ? opts.game_dir : "");
             game_dir->copy_settings_once(exe_dir);
+            game_dir->move_old_coop_saves();
         }
         // The player's choices (the options menu); screenshots use the defaults.
         const std::string settings_path =
@@ -2613,7 +2614,7 @@ int main(int argc, char** argv) {
         std::string slot_name;
         // The slot's game rules (design/bots_and_rules.md, #361): saved with it, the defaults
         // outside a save (and in a shot).
-        GameRules slot_rules = default_rules(RulesContext{false, false, false, false});
+        GameRules slot_rules = default_rules(RulesContext{false, false, false, false, false});
         // Whether they're fixed: since the slot's first campaign run (owner, 2026-12-15).
         bool slot_locked = false;
         // Its GAME RULES page, over the campaign plane screen while it's open.
@@ -2821,7 +2822,8 @@ int main(int argc, char** argv) {
                 world.match.rules = sp_rules(training); // the slot's (#361)
             }
             // (A network game's by the lobby's page, its rows the multiplayer ones.)
-            run_red = rules_red(RulesContext{mp_host, false, false, false}, world.match.rules);
+            run_red =
+                rules_red(RulesContext{mp_host, false, false, false, false}, world.match.rules);
             seat_names.clear();
             if (mp_host) {
                 // A network game's host: a seat for each player (the lobby's, or --players), each
@@ -4254,7 +4256,7 @@ int main(int argc, char** argv) {
                     // No game directory: the game carries on, with a campaign that isn't saved
                     // (the list says so).
                     progress = Progress{};
-                    slot_rules = default_rules(RulesContext{false, false, false, false});
+                    slot_rules = default_rules(RulesContext{false, false, false, false, false});
                     slot_locked = false;
                     dev_progress();
                     inside_save = true;

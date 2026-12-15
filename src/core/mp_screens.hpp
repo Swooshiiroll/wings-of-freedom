@@ -308,6 +308,7 @@ struct MpSample {
     RulesPage rules_page{};
     bool rules_read_only = false;
     bool rules_fixed_later = false; // the host's, before its co-op save's first battle: the warning
+    bool rules_host_locked = false; // the host's, after it: BACK says they're locked
     // Host game's co-op saves (design/coop_saves.md).
     SlotList coop;
     // The seat being filled (ADD A BOT?: YES 0, NO 1), and the bot's panel: its
