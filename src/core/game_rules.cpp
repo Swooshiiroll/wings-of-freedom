@@ -219,6 +219,88 @@ std::string short_label(const RuleLine& l) {
 
 } // namespace
 
+HeightRule enemy_height_rule(const GameRules& r) noexcept {
+    return r.enemy_aim == EnemyAim::Tight ? HeightRule::Strict : HeightRule::Forgiving;
+}
+
+std::optional<HeightRule> forced_player_rule(const GameRules& r) noexcept {
+    switch (r.player_aim) {
+    case PlayerAim::None:
+        return HeightRule::AutoAim;
+    case PlayerAim::Loose:
+        return HeightRule::Forgiving;
+    case PlayerAim::Tight:
+        return HeightRule::Strict;
+    case PlayerAim::User:
+        break;
+    }
+    return std::nullopt;
+}
+
+bool teammates_hit(const GameRules& r) noexcept {
+    return r.friendly_fire == FriendlyFire::WeaponsOnly || r.friendly_fire == FriendlyFire::All;
+}
+
+bool teammates_collide(const GameRules& r) noexcept {
+    return r.friendly_fire == FriendlyFire::CollisionsOnly || r.friendly_fire == FriendlyFire::All;
+}
+
+std::uint8_t enemy_bit(Nation n) noexcept {
+    switch (n) {
+    case Nation::US:
+        return kEnemyUS;
+    case Nation::Germany:
+        return kEnemyGermany;
+    case Nation::UK:
+        return kEnemyUK;
+    default:
+        return 0;
+    }
+}
+
+std::vector<Nation> ticked_nations(const GameRules& r) {
+    std::vector<Nation> out;
+    for (const Nation n : {Nation::US, Nation::Germany, Nation::UK}) {
+        if ((r.enemy_nations & enemy_bit(n)) != 0) {
+            out.push_back(n);
+        }
+    }
+    if (out.empty()) {
+        out.push_back(Nation::Germany); // one always stays ticked
+    }
+    return out;
+}
+
+float wave_factor(WaveScaling w) noexcept {
+    switch (w) {
+    case WaveScaling::Quarter:
+        return 0.25f;
+    case WaveScaling::Half:
+        return 0.5f;
+    case WaveScaling::Standard:
+        return 1.0f;
+    case WaveScaling::Double:
+        return 2.0f;
+    }
+    return 1.0f;
+}
+
+EnemyAim enemy_aim_of(HeightRule old) noexcept {
+    return old == HeightRule::Strict ? EnemyAim::Tight : EnemyAim::Loose;
+}
+
+Collisions collisions_of(bool mid_air_on) noexcept {
+    return mid_air_on ? Collisions::On : Collisions::EnemiesOnly;
+}
+
+FriendlyFire friendly_fire_of(bool on) noexcept {
+    return on ? FriendlyFire::All : FriendlyFire::None;
+}
+
+Penalty penalty_of(bool on) noexcept {
+    return on ? Penalty::OneOne : Penalty::None;
+}
+
 GameRules default_rules(const RulesContext& ctx) noexcept {
     GameRules r;
     if (!ctx.multiplayer) {

@@ -85,6 +85,12 @@ struct LobbySettings {
     int port = 47815;
 };
 
+// The game rules today's lobby settings stand for (design/bots_and_rules.md, the old values'
+// mapping): the enemy nation alone ticked, friendly fire All or None, the penalty 1:1 or None, the
+// enemy's aim Loose or Tight, collisions On or Enemies Only. (#361's step 2C gives the lobby the
+// rules themselves.)
+[[nodiscard]] GameRules rules_from_lobby(const LobbySettings& s) noexcept;
+
 // A setting's row: its label and value.
 struct SettingRow {
     std::string label;

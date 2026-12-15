@@ -56,6 +56,7 @@ struct FlakParams {
 
 struct FlakGun {
     FlakKind kind = FlakKind::MachineGun;
+    Nation nation = Nation::Germany; // whose gun: its stats (#361: each picks from those ticked)
     float x = 0.0f;
     float y = 0.0f;
     float hp = 20.0f;
@@ -96,6 +97,9 @@ struct FlakPlace {
 // All the flak of a run. Empty places: no flak (tests, practice).
 struct FlakField {
     Nation nation = Nation::Germany;
+    // Multiplayer with more than one enemy nation ticked: each new gun is one of these at random
+    // (owner, #361). Otherwise every gun is `nation`'s.
+    std::vector<Nation> mixed;
     std::vector<FlakPlace> places;
     std::vector<FlakGun> guns;
     std::vector<FlakShell> shells;
@@ -105,7 +109,8 @@ struct FlakField {
 };
 
 // The field at a run's start: machine guns on the front line's groups and the sites.
-[[nodiscard]] FlakField place_flak(Nation enemy, const FlakParams& p, Rng& rng);
+[[nodiscard]] FlakField place_flak(Nation enemy, const FlakParams& p, Rng& rng,
+                                   std::vector<Nation> mixed = {});
 
 // One tick: step-ups and reinforcements as waves arrive, the guns firing, shells bursting.
 void update_flak(World& w, const Rules& rules);

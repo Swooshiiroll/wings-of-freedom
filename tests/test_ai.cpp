@@ -355,18 +355,18 @@ TEST_CASE("Every player is evaded, not just the first") {
 TEST_CASE("A player's plane is evaded even when nothing can run into it") {
     const Rules r = sharp_rules();
     // An enemy head-on with you, 300 u off: does it break for you?
-    const auto breaks = [](const Rules& rules, bool unhurt) {
+    const auto breaks = [](const Rules& rules, bool unhurt, Collisions c = Collisions::On) {
         World w = with_player(rules, 14400.0f, 14400.0f);
+        w.match.rules.collisions = c;
         w.bodies[0].unhurt = unhurt;
         add_enemy(w, rules, Style::Turn, 14400.0f, 14700.0f, 200.0f, 180.0f);
         Pilot p = w.pilots[0];
         (void)ai_command(p, w, rules, w.rng);
         return p.doing == Phase::Break && p.dodge_from == 0;
     };
-    // With Mid-air collisions Off (owner, 2026-12-02).
-    Rules off = r;
-    off.player_collisions = false;
-    CHECK(breaks(off, false));
+    // With Mid-air collisions Off (owner, 2026-12-02): the Collisions rule's Enemies Only, and Off.
+    CHECK(breaks(r, false, Collisions::EnemiesOnly));
+    CHECK(breaks(r, false, Collisions::Off));
     // On the practice range with Damage off, where your plane is unhurt.
     CHECK(breaks(r, true));
 
@@ -409,17 +409,17 @@ TEST_CASE("Two AI planes that can't collide don't evade each other") {
     CHECK(p.dodge_from == 2);
 }
 
-TEST_CASE("Which planes can collide is as collisions have it") {
+TEST_CASE("Which planes can collide is as the Collisions rule has it") {
     enum class Who { Player, Unhurt, Escort, Enemy };
-    for (const bool on : {true, false}) {
+    for (const Collisions on : {Collisions::On, Collisions::EnemiesOnly, Collisions::Off}) {
         for (const Who a : {Who::Player, Who::Unhurt, Who::Escort, Who::Enemy}) {
             for (const Who b : {Who::Player, Who::Unhurt, Who::Escort, Who::Enemy}) {
-                CAPTURE(on);
+                CAPTURE(static_cast<int>(on));
                 CAPTURE(static_cast<int>(a));
                 CAPTURE(static_cast<int>(b));
                 Rules r;
-                r.player_collisions = on;
                 World w = with_player(r, 14400.0f, 14400.0f);
+                w.match.rules.collisions = on;
                 w.bodies.push_back(w.bodies[0]); // on top of each other
                 for (int i = 0; i < 2; ++i) {
                     const Who who = i == 0 ? a : b;

@@ -785,8 +785,7 @@ float share_hit(World& w, const Rules& r, std::size_t shooter, std::size_t targe
 // at the middling skill.
 Rules strict_rules() {
     Rules r = rear_rules();
-    r.height_rule = HeightRule::Strict;
-    r.enemy_height_rule = HeightRule::Strict;
+    r.height_rule = HeightRule::Strict; // (the enemy's is the world's game rule: Tight)
     r.ai.aim_error_first_deg = 0.0f;
     r.ai.aim_error_best_deg = 0.0f;
     return r;
@@ -813,7 +812,8 @@ TEST_CASE("A bomber's gunners lead a steady target well enough to hit under the 
         const Case& c = cases[i];
         CAPTURE(i);
         World w;
-        add_plane(w, r, PlaneId::P36A, false); // you
+        w.match.rules.enemy_aim = EnemyAim::Tight; // the Strict band for the gunners
+        add_plane(w, r, PlaneId::P36A, false);     // you
         w.bodies[0].unhurt = true;
         const std::size_t he = add_plane(w, r, PlaneId::He111B2, true, false,
                                          Skill{0.0f, gunner_skill(r.ai).reaction_s});
@@ -845,6 +845,7 @@ TEST_CASE("Your rear gunner leads a steady target well enough to hit under the S
         const Case& c = cases[i];
         CAPTURE(i);
         World w;
+        w.match.rules.enemy_aim = EnemyAim::Tight;
         add_plane(w, r, c.mine, false, false, {}, gunner_fit(r, c.mine));
         const std::size_t enemy = add_plane(w, r, PlaneId::He51B, true);
         w.bodies[enemy].unhurt = true;

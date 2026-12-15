@@ -111,17 +111,84 @@ void say(World& w, EventKind kind, int who = 0) {
     w.events.push_back(Event{kind, who, -1, me.x, me.y, me.z, 0.0f});
 }
 
+// The runway opens: what shut it, and any window or wait, is over.
+void open_runway(BaseState& s) noexcept {
+    s.closed_s = 0.0f;
+    s.shut_for_wave = false;
+    s.pending = false;
+    s.window_s = -1.0f;
+    s.window_sos = false;
+    s.landers = 0;
+}
+
+// Multiplayer: the Return or SOS Window has run out. The SOS ends with its own (owner), and the
+// runway shuts by Runway Usage: until the next wave's clear (Once), or for the cooldown from its
+// landers' last take-off (Cooldown).
+void end_window(World& w) {
+    BaseState& s = w.base;
+    const GameRules& g = w.match.rules;
+    s.window_s = -1.0f;
+    if (s.window_sos) {
+        s.sos_open = false;
+        s.window_sos = false;
+    }
+    switch (g.runway) {
+    case RunwayUsage::Once:
+        s.shut_for_wave = true;
+        s.landers = 0;
+        break;
+    case RunwayUsage::Cooldown:
+        if (s.landers == 0) {
+            s.closed_s = static_cast<float>(g.cooldown_s);
+        } else {
+            s.pending = true;
+        }
+        break;
+    case RunwayUsage::Open:
+        s.landers = 0;
+        break;
+    }
+}
+
 } // namespace
 
-bool call_sos(World& w, const Rules& rules, int caller) {
+bool runway_shut(const BaseState& s) noexcept {
+    return s.closed_s > 0.0f || s.shut_for_wave || s.pending;
+}
+
+bool sos_available(const World& w, int seat) noexcept {
+    switch (w.match.rules.sos) {
+    case SosRule::Disabled:
+        return false;
+    case SosRule::Unlimited:
+        return true;
+    case SosRule::OncePerPlayer:
+        if (seated(w)) {
+            return seat >= 0 && static_cast<std::size_t>(seat) < w.seats.size() &&
+                   !w.seats[static_cast<std::size_t>(seat)].sos_used;
+        }
+        return !w.base.sos_used; // (not offered in singleplayer: one pilot, one SOS)
+    case SosRule::OncePerGame:
+    case SosRule::EveryWave:
+        return !w.base.sos_used;
+    }
+    return false;
+}
+
+bool call_sos(World& w, const Rules& rules, int caller, int user) {
     BaseState& s = w.base;
+    const int whose = user >= 0 ? user : caller;
     if (caller < 0 || static_cast<std::size_t>(caller) >= w.bodies.size() ||
-        w.bodies[static_cast<std::size_t>(caller)].outcome != Outcome::Flying ||
-        s.closed_s <= 0.0f || s.sos_used) {
+        w.bodies[static_cast<std::size_t>(caller)].outcome != Outcome::Flying || !runway_shut(s) ||
+        !sos_available(w, whose)) {
         return false;
     }
-    s.closed_s = 0.0f;
-    s.sos_used = true;
+    open_runway(s);
+    if (w.match.rules.sos == SosRule::OncePerPlayer && seated(w)) {
+        w.seats[static_cast<std::size_t>(whose)].sos_used = true;
+    } else if (w.match.rules.sos != SosRule::Unlimited) {
+        s.sos_used = true;
+    }
     s.sos_open = true;
     s.escort_in_s = rules.base.sos_escort_s;
     if (seated(w)) {
@@ -140,7 +207,45 @@ void base_tick(World& w, const Rules& rules, float dt) {
     }
     const int at = seats ? -1 : 0; // where its events are
     BaseState& s = w.base;
-    if (s.closed_s > 0.0f) {
+    const GameRules& g = w.match.rules;
+    // Once: a wave's clear opens it (owner).
+    if (s.shut_for_wave && std::any_of(w.events.begin(), w.events.end(), [](const Event& e) {
+            return e.kind == EventKind::WaveCleared;
+        })) {
+        s.shut_for_wave = false;
+        say(w, EventKind::RunwayOpened, at);
+    }
+    if (seats) {
+        // The Return or SOS Window runs its full time (owner).
+        if (s.window_s >= 0.0f) {
+            s.window_s -= dt;
+            if (s.window_s <= 0.0f) {
+                end_window(w);
+            }
+        }
+        // Its landers still at base: shut, for the longest the wait can still be, until the last
+        // takes off and the cooldown starts (owner).
+        for (std::size_t i = 0; i < w.seats.size(); ++i) {
+            if (w.seats[i].state != SeatState::AtBase) {
+                s.landers &= ~(1u << i);
+            }
+        }
+        if (s.pending) {
+            if (s.landers == 0) {
+                s.pending = false;
+                s.closed_s = static_cast<float>(g.cooldown_s);
+            } else {
+                float longest = 0.0f;
+                for (std::size_t i = 0; i < w.seats.size(); ++i) {
+                    if (((s.landers >> i) & 1u) != 0u) {
+                        longest = std::max(longest, w.seats[i].timer_s);
+                    }
+                }
+                s.closed_s = longest + static_cast<float>(g.cooldown_s);
+            }
+        }
+    }
+    if (s.closed_s > 0.0f && !s.pending) {
         s.closed_s -= dt;
         if (s.closed_s <= 0.0f) {
             s.closed_s = 0.0f;
@@ -165,16 +270,28 @@ void base_tick(World& w, const Rules& rules, float dt) {
 }
 
 bool land(World& w, int body) noexcept {
-    (void)body; // whose landing: one base for everyone; the seat keeps its own SOS landing
     BaseState& s = w.base;
-    if (!seated(w) && s.escort_in_s >= 0.0f) {
-        s.escort_in_s = -1.0f;
-        s.escort_waiting = true;
+    if (!seated(w)) {
+        if (s.escort_in_s >= 0.0f) {
+            s.escort_in_s = -1.0f;
+            s.escort_waiting = true;
+        }
+        return s.sos_open;
+    }
+    // Multiplayer: the first landing while the runway is open starts its window, the SOS's under
+    // the SOS (owner); everyone landing before it ends lands the same way.
+    if (w.match.rules.runway != RunwayUsage::Open && s.window_s < 0.0f && !runway_shut(s)) {
+        s.window_sos = s.sos_open;
+        s.window_s = static_cast<float>(s.sos_open ? w.match.rules.sos_window_s
+                                                   : w.match.rules.return_window_s);
+    }
+    if (s.window_s >= 0.0f && body >= 0 && body < 32) {
+        s.landers |= 1u << static_cast<unsigned>(body);
     }
     return s.sos_open;
 }
 
-void take_off(World& w, const Rules& rules, int fit) {
+void take_off(World& w, const Rules& rules, int fit, float training_s) {
     if (w.bodies.empty()) {
         return;
     }
@@ -192,8 +309,23 @@ void take_off(World& w, const Rules& rules, int fit) {
 
     BaseState& s = w.base;
     const bool sos_landing = s.sos_open;
-    s.sos_open = false;
-    s.closed_s = rules.base.closed_s;
+    s.sos_open = false; // singleplayer's SOS opens the runway until you land (owner)
+    // Runway Usage (#361); Training keeps today's runway (training_s).
+    open_runway(s);
+    if (training_s > 0.0f) {
+        s.closed_s = training_s;
+    } else {
+        switch (w.match.rules.runway) {
+        case RunwayUsage::Cooldown:
+            s.closed_s = static_cast<float>(w.match.rules.cooldown_s);
+            break;
+        case RunwayUsage::Once:
+            s.shut_for_wave = true;
+            break;
+        case RunwayUsage::Open:
+            break;
+        }
+    }
     if (!w.waves.enabled) {
         s.sos_used = false; // the training range has no waves: one SOS a flight out
     }
@@ -222,11 +354,13 @@ void take_off(World& w, const Rules& rules, int body, TakeOff kind) {
     me.look = look;
     w.events.push_back(
         Event{EventKind::SeatTookOff, body, -1, me.x, me.y, me.z, static_cast<float>(kind)});
-    if (kind == TakeOff::Landing) {
+    const bool from_sos = static_cast<std::size_t>(body) < w.seats.size() &&
+                          w.seats[static_cast<std::size_t>(body)].sos_landing;
+    if (kind == TakeOff::Landing && from_sos) {
+        // The windows run their full time (owner): no take-off shuts the runway or ends the SOS.
+        // The first from an SOS landing sends the escort home a while later, as before.
         BaseState& s = w.base;
-        s.closed_s = rules.base.closed_s;
-        if (s.sos_open) { // the take-off that ends the SOS: the escort stays a while longer
-            s.sos_open = false;
+        if (s.escort_leave_s < 0.0f) {
             s.escort_leave_s = rules.base.escort_after_s;
             if (s.escort_in_s >= 0.0f) {
                 // Not here yet: it meets this take-off, as singleplayer's waits for yours, so it

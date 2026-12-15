@@ -120,6 +120,16 @@ std::string ping_limit(int ms) {
 
 } // namespace
 
+GameRules rules_from_lobby(const LobbySettings& s) noexcept {
+    GameRules g;
+    g.enemy_nations = enemy_bit(s.enemy) != 0 ? enemy_bit(s.enemy) : kEnemyGermany;
+    g.friendly_fire = friendly_fire_of(s.friendly_fire);
+    g.penalty = penalty_of(s.teamkill_penalty);
+    g.enemy_aim = enemy_aim_of(s.enemy_height_rule);
+    g.collisions = collisions_of(s.enemy_collisions);
+    return g;
+}
+
 std::vector<SettingRow> host_rows(const LobbySettings& s) {
     return {
         {"MODE", mp_mode_name(s.mode)},

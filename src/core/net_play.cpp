@@ -132,7 +132,6 @@ void add_fits(Rules& rules, const GameStart& g) {
     for (const Fit& f : g.fits) {
         rules.add_fit(f);
     }
-    rules.enemy_height_rule = g.enemy_height_rule;
 }
 
 // --- A player's game ----------------------------------------------------------------------------
@@ -159,9 +158,8 @@ void ClientSync::start(const GameStart& g, int you, const Rules& rules) {
     world_.rng = Rng{g.seed};
     world_.waves.enemy = g.enemy;
     world_.flak.nation = g.enemy;
-    world_.match.friendly_fire = g.friendly_fire;
-    world_.match.teamkill_penalty = g.teamkill_penalty;
-    world_.match.enemy_collisions = g.enemy_collisions;
+    world_.match.rules = g.rules; // the game rules (#361): fixed for the battle
+    world_.flak.mixed = ticked_nations(g.rules);
     world_.seats.resize(std::max(g.fits.size(), static_cast<std::size_t>(you) + 1));
     for (std::size_t s = 0; s < world_.seats.size(); ++s) {
         const PlaneId type = s < g.fits.size() ? g.fits[s].type : PlaneId::P12E;

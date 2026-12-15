@@ -24,6 +24,22 @@ them under its version (see CLAUDE.md, "Releasing").
   scoreboard and PLAYERS change (owner, from the mock-ups): no shade over the battle behind them,
   as the end screen, and PLAYERS 232 px wide (was 300) and tight at the bottom (a line taller
   only while it asks KICK X? PRESS AGAIN).
+- **The game rules in the battle** (#361, step 2A): `Match::rules` (a `GameRules`) replaces
+  the lobby's three flags and `Rules::enemy_height_rule`/`player_collisions`, and the simulation
+  runs every row: enemy nations (per fighter and per flak gun in a network game), fighting style,
+  wave scaling, friendly fire, penalty (1:1, +1:-1), enemy and player aiming tolerance,
+  collisions (Off, Enemies Only, On), the life rule, runway time and usage with multiplayer's
+  Return Window, the SOS rule, voting and SOS Window, points (Individual, Split, Shared) and the
+  multiplier (Timed, Per Wave, Persistent). Singleplayer still takes its two rules from
+  `settings.txt` and the host from the lobby's settings until the pages go live (B, C). The
+  singleplayer trace (`test_trace.cpp`, skipped) is the same hash as on main. Multiplayer's
+  defaults change by the spec's Scope list: a landing keeps your multiplier, the windows run
+  their full time (the runway no longer shuts at a take-off), the SOS ends with its window, kills
+  while no player is in the air pay x1 and build nothing, the teamkill penalty docks what the
+  victim lost, and Enemy Aim's Auto-aim acts as Loose (Forgiving). Tuning keys `mp.base_s`,
+  `mp.respawn_s`, `mp.sos_confirm_s`, `base.closed_s` and `score.chain_window_s` are gone (tuning
+  format 49); Training keeps its 2-minute runway. `GameStart` carries the rules and the flak's
+  nations, the snapshot the runway's new state (network protocol 7).
 - **Bigger land, and a 16-mile map** (#342): the land is drawn at about real size next to your
   plane, which looked far too big for it: fields 100 to 400 m a side (they were 45 to 110 m),
   roads 8 u wide on a 2,048 u grid, the river 96 u wide with a bend every 1,024 u, and the front

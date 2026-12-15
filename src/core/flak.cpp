@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <numbers>
+#include <utility>
 
 #include "core/map.hpp"
 #include "core/progress.hpp"
@@ -36,7 +37,10 @@ void add_gun(FlakField& f, FlakKind kind, const FlakPlace& at, float spread, Rng
     g.kind = kind;
     g.x = at.x + std::sin(a) * d;
     g.y = at.y + std::cos(a) * d;
-    g.hp = flak_stats(f.nation, kind).hp;
+    g.nation = f.mixed.size() > 1
+                   ? f.mixed[rng.next_below(static_cast<std::uint32_t>(f.mixed.size()))]
+                   : f.nation;
+    g.hp = flak_stats(g.nation, kind).hp;
     f.guns.push_back(g);
 }
 
@@ -46,7 +50,7 @@ void apply_wave(FlakField& f, const FlakParams& p, int n, Rng& rng) {
         for (FlakGun& g : f.guns) {
             if (g.alive && g.kind == FlakKind::MachineGun) {
                 g.kind = FlakKind::Cannon;
-                g.hp = flak_stats(f.nation, FlakKind::Cannon).hp;
+                g.hp = flak_stats(g.nation, FlakKind::Cannon).hp;
             }
         }
     }
@@ -92,7 +96,7 @@ void apply_wave(FlakField& f, const FlakParams& p, int n, Rng& rng) {
 
 void fire(World& w, const Rules& rules, std::size_t index) {
     FlakGun& g = w.flak.guns[index];
-    const FlakStats& s = flak_stats(w.flak.nation, g.kind);
+    const FlakStats& s = flak_stats(g.nation, g.kind);
     const FlakParams& p = rules.flak;
     g.wait_s -= kTickSeconds;
 
@@ -223,9 +227,10 @@ const FlakStats& flak_stats(Nation n, FlakKind k) noexcept {
     return kStats[slot][static_cast<std::size_t>(k)];
 }
 
-FlakField place_flak(Nation enemy, const FlakParams& p, Rng& rng) {
+FlakField place_flak(Nation enemy, const FlakParams& p, Rng& rng, std::vector<Nation> mixed) {
     FlakField f;
     f.nation = enemy;
+    f.mixed = std::move(mixed);
     const auto width = static_cast<float>(kMapWidthU);
     const auto front = static_cast<float>(kFrontU);
     const int groups = std::max(0, p.front_groups);

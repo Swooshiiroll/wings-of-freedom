@@ -367,10 +367,29 @@ TEST_CASE("The battle's setup, a tick's events and the flak cross whole") {
     g.seed = 0x1234567890abcdefull;
     g.enemy = Nation::Japan;
     g.occupied = 0b1011;
-    g.friendly_fire = false;
-    g.teamkill_penalty = true;
-    g.enemy_collisions = false;
-    g.enemy_height_rule = HeightRule::Strict;
+    // The game rules (#361), every row off its default.
+    g.rules.enemy_nations = kEnemyUS | kEnemyUK;
+    g.rules.style = FightStyle::HitRun;
+    g.rules.waves = WaveScaling::Double;
+    g.rules.friendly_fire = FriendlyFire::CollisionsOnly;
+    g.rules.penalty = Penalty::PlusMinus;
+    g.rules.enemy_aim = EnemyAim::Tight;
+    g.rules.player_aim = PlayerAim::None;
+    g.rules.collisions = Collisions::Off;
+    g.rules.life = LifeRule::WaveClear;
+    g.rules.delay_s = 25;
+    g.rules.runway_time_s = 60;
+    g.rules.runway = RunwayUsage::Once;
+    g.rules.return_window_s = 90;
+    g.rules.cooldown_s = 150;
+    g.rules.sos = SosRule::OncePerPlayer;
+    g.rules.voting = SosVoting::Open;
+    g.rules.vote_s = 30;
+    g.rules.sos_window_s = 60;
+    g.rules.points = PointsRule::Split;
+    g.rules.banks = BanksRule::Shared;
+    g.rules.multiplier = MultiplierRule::Persistent;
+    g.rules.mult_timer_s = 45;
     g.opening = true; // the co-op opening (#233)
     Fit fit{PlaneId::Bf109E3, Outfit{}};
     fit.outfit.step[2] = 3;
@@ -389,6 +408,9 @@ TEST_CASE("The battle's setup, a tick's events and the flak cross whole") {
     GameStart none = g;
     none.fits.clear();
     CHECK_FALSE(decode(encode(none), g2)); // a game has a seat at least
+    GameStart unticked = g;                // one enemy nation always stays ticked
+    unticked.rules.enemy_nations = 0;
+    CHECK_FALSE(decode(encode(unticked), g2));
 
     TickEvents e;
     e.tick = 4242;

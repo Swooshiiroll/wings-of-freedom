@@ -128,7 +128,10 @@ struct Tuning {
 // flickers alive at half brightness, and the needles come up slowly; and the co-op opening's
 // formation fly-in and camera glide (intro.co_op_fly_in_s, co_op_glide_s).
 // (44 and 45 were never used on main.)
-inline constexpr int kTuningFormat = 48;
+// 49 (#361): the game rules set what mp.base_s, mp.respawn_s, mp.sos_confirm_s, base.closed_s
+// and score.chain_window_s did (Runway Time, Delay, Vote Timer, Runway Cooldown, Mult. Timer), so
+// those keys go.
+inline constexpr int kTuningFormat = 49;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.

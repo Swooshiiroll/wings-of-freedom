@@ -75,11 +75,12 @@ struct Pair {
             host_rules.add_fit(Fit{PlaneId::P12E, Outfit{}});
         }
         start_seats(w, host_rules, 2, 0b11u);
-        w.match.friendly_fire = false; // the two never touch, so only the network moves seat 1
+        // The two never touch, so only the network moves seat 1.
+        w.match.rules.friendly_fire = FriendlyFire::None;
         GameStart g;
         g.seed = 5;
         g.occupied = 0b11u;
-        g.friendly_fire = false;
+        g.rules = w.match.rules;
         g.fits = host_rules.fits;
         add_fits(player_rules, g);
         player.start(g, 1, player_rules);

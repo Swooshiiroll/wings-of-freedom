@@ -761,8 +761,9 @@ Team team_of(const World& w, int body) noexcept {
 bool spared(const World& w, int shooter, int body) noexcept {
     const Team from = team_of(w, shooter);
     const Team to = team_of(w, body);
-    // Multiplayer with friendly fire off: players' fire passes through each other.
-    const bool teammates = seated(w) && !w.match.friendly_fire && from == Team::Player &&
+    // Multiplayer, Friendly Fire None or Collisions Only: players' weapons pass through each
+    // other.
+    const bool teammates = seated(w) && !teammates_hit(w.match.rules) && from == Team::Player &&
                            to == Team::Player && shooter != body;
     return (from == Team::Escort && to != Team::Enemy) ||
            (from == Team::Player && to == Team::Escort) || teammates;
@@ -772,7 +773,7 @@ bool opposed(const World& w, int a, int b) noexcept {
     return (team_of(w, a) == Team::Enemy) != (team_of(w, b) == Team::Enemy);
 }
 
-bool can_collide(const World& w, const Rules& rules, int a, int b) noexcept {
+bool can_collide(const World& w, const Rules& /*rules*/, int a, int b) noexcept {
     const Body& one = w.bodies[static_cast<std::size_t>(a)];
     const Body& two = w.bodies[static_cast<std::size_t>(b)];
     if (one.unhurt || two.unhurt) {
@@ -780,21 +781,21 @@ bool can_collide(const World& w, const Rules& rules, int a, int b) noexcept {
     }
     const Team side_a = team_of(w, a);
     const Team side_b = team_of(w, b);
-    if (seated(w)) {
-        // Multiplayer: friendly fire covers teammates' collisions, the lobby's Mid-air collisions
-        // players' with enemies (design/multiplayer.md).
-        if (side_a == Team::Player && side_b == Team::Player) {
-            return w.match.friendly_fire;
-        }
-        if ((side_a == Team::Player || side_b == Team::Player) && !w.match.enemy_collisions &&
-            (side_a == Team::Enemy || side_b == Team::Enemy)) {
-            return false;
-        }
-    } else if (!rules.player_collisions && (side_a == Team::Player || side_b == Team::Player)) {
-        return false;
+    // The game rules (design/bots_and_rules.md): Collisions covers enemies with each other and
+    // with everything else, the SOS escort included; Friendly Fire covers teammates.
+    const Collisions rule = w.match.rules.collisions;
+    const bool enemy_a = side_a == Team::Enemy;
+    const bool enemy_b = side_b == Team::Enemy;
+    if (enemy_a && enemy_b) {
+        return rule != Collisions::Off;
     }
-    return side_a == Team::Enemy || side_b == Team::Enemy ||
-           (side_a != Team::Escort && side_b != Team::Escort);
+    if (enemy_a || enemy_b) {
+        return rule == Collisions::On;
+    }
+    if (seated(w) && side_a == Team::Player && side_b == Team::Player) {
+        return teammates_collide(w.match.rules);
+    }
+    return side_a != Team::Escort && side_b != Team::Escort;
 }
 
 const char* style_name(Style s) noexcept {

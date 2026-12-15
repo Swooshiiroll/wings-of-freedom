@@ -2,8 +2,12 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
+
+#include "core/planes.hpp"
+#include "core/weapons.hpp"
 
 namespace wof {
 
@@ -71,6 +75,33 @@ struct RulesContext {
 // The defaults: multiplayer's enemy is Germany; a slot's German pilot fights both the United
 // States and the United Kingdom (owner).
 [[nodiscard]] GameRules default_rules(const RulesContext& ctx) noexcept;
+
+// --- In the battle (step 2) ---
+
+// The height rule the enemy's rounds (AI pilots', flak's, the SOS escort's) are judged by: Loose is
+// the forgiving band, Tight the strict one.
+[[nodiscard]] HeightRule enemy_height_rule(const GameRules& r) noexcept;
+// The rule every player's rounds follow when the host sets one (None is auto-aim); nothing under
+// User, where each player's own Options choice stands.
+[[nodiscard]] std::optional<HeightRule> forced_player_rule(const GameRules& r) noexcept;
+// Whether teammates' weapons hit each other, and whether teammates collide (Friendly Fire).
+[[nodiscard]] bool teammates_hit(const GameRules& r) noexcept;
+[[nodiscard]] bool teammates_collide(const GameRules& r) noexcept;
+// The nations ticked, in the order United States, Germany, United Kingdom; at least one.
+[[nodiscard]] std::vector<Nation> ticked_nations(const GameRules& r);
+// The tick for a nation (0 for one that can't be the enemy).
+[[nodiscard]] std::uint8_t enemy_bit(Nation n) noexcept;
+// The wave scaling's factor: ¼, ½, 1 or 2.
+[[nodiscard]] float wave_factor(WaveScaling w) noexcept;
+
+// Today's options read as the nearest rules (owner, design/bots_and_rules.md): an enemy aim of
+// forgiving or auto is Loose and strict Tight; mid-air collisions on are On and off Enemies Only
+// (today's Off stops only your collisions with enemies); friendly fire on is All, off None; the
+// teamkill penalty on is 1:1, off None.
+[[nodiscard]] EnemyAim enemy_aim_of(HeightRule old) noexcept;
+[[nodiscard]] Collisions collisions_of(bool mid_air_on) noexcept;
+[[nodiscard]] FriendlyFire friendly_fire_of(bool on) noexcept;
+[[nodiscard]] Penalty penalty_of(bool on) noexcept;
 
 // A line of the page.
 enum class RuleId : std::uint8_t {

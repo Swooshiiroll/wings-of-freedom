@@ -74,12 +74,12 @@ TEST_CASE("The rules' defaults are today's game, and nothing on them is red") {
     CHECK(r.multiplier == MultiplierRule::Timed);
     CHECK(r.mult_timer_s == 20);
     CHECK_FALSE(rules_red(mp, r));
-    // The timed rules are today's tuning defaults, until step 2 makes the rules set them.
-    CHECK(static_cast<float>(r.delay_s) == MpParams{}.respawn_s);
-    CHECK(static_cast<float>(r.runway_time_s) == MpParams{}.base_s);
-    CHECK(static_cast<float>(r.vote_s) == MpParams{}.sos_confirm_s);
-    CHECK(static_cast<float>(r.cooldown_s) == BaseParams{}.closed_s);
+    // The timed rules are what the tuning keys they replace were (#361, step 2): Delay 10 s
+    // (mp.respawn_s), Runway Time 30 s (mp.base_s), Vote Timer 15 s (mp.sos_confirm_s), Runway
+    // Cooldown 2 min (base.closed_s), Mult. Timer 20 s (score.chain_window_s, still the chain's own
+    // default), and Training keeps today's 2 min.
     CHECK(static_cast<float>(r.mult_timer_s) == ScoreParams{}.chain_window_s);
+    CHECK(static_cast<float>(r.cooldown_s) == kTrainingRunwayS);
     // A slot's German pilot fights both Allied nations by default (owner).
     CHECK(default_rules(single()).enemy_nations == (kEnemyUS | kEnemyUK));
     CHECK_FALSE(rules_red(single(), default_rules(single())));

@@ -568,8 +568,7 @@ TEST_CASE("Your rounds follow your aim rule, an AI pilot's the enemy's") {
     for (const bool ai : {false, true}) {
         Rules r = fifty_rules();
         r.height_rule = HeightRule::Strict;
-        r.enemy_height_rule = HeightRule::Forgiving;
-        World w = one_plane(r);
+        World w = one_plane(r); // the enemy's rule: the game rules' default, Loose (Forgiving)
         if (ai) {
             Pilot p;
             p.body = 0;

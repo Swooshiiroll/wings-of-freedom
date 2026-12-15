@@ -38,10 +38,11 @@ bool HostLink::open(const HostOptions& options, const GameStart& start) {
     LobbySettings s;
     s.max_players = static_cast<int>(std::max<std::size_t>(1, start.fits.size()));
     s.enemy = start.enemy;
-    s.friendly_fire = start.friendly_fire;
-    s.teamkill_penalty = start.teamkill_penalty;
-    s.enemy_height_rule = start.enemy_height_rule;
-    s.enemy_collisions = start.enemy_collisions;
+    // The lobby shows the game rules by today's rows until #361's step 2C gives it GAME RULES.
+    s.friendly_fire = start.rules.friendly_fire != FriendlyFire::None;
+    s.teamkill_penalty = start.rules.penalty != Penalty::None;
+    s.enemy_height_rule = enemy_height_rule(start.rules);
+    s.enemy_collisions = start.rules.collisions == Collisions::On;
     s.password = options.password;
     s.port = options.port;
     if (!open(options, open_lobby(s, options.name,

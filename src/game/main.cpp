@@ -2119,9 +2119,13 @@ PanelState panel_state(const World& w, std::size_t you, const Body& before, cons
         s.engine_burning[i] = now.damage.burning[i] && now.outcome == Outcome::Flying;
     }
     s.tick = static_cast<std::uint32_t>(w.tick);
-    s.runway_closed_s = w.base.closed_s;
-    s.runway_full_s = rules.base.closed_s;
-    s.sos_used = w.base.sos_used;
+    // The runway dial (#361): its full mark the cooldown; past it, while a window's landers are
+    // still at base, the longest the wait can still be; under Once, full until the wave's clear.
+    const float cooldown = static_cast<float>(w.match.rules.cooldown_s);
+    s.runway_full_s = std::max(cooldown, w.base.closed_s);
+    s.runway_closed_s = w.base.shut_for_wave ? s.runway_full_s : w.base.closed_s;
+    s.sos_used = !sos_available(w, static_cast<int>(you)); // the lamp: red with none to call
+    (void)rules;
     return s;
 }
 
@@ -2301,6 +2305,18 @@ int main(int argc, char** argv) {
             }
             return true;
         };
+        // A network game's other enemy nations (#361: with more than one ticked, each fighter is
+        // one of them): their lines' fighters too, baked in the background.
+        const auto queue_nations = [&](const GameRules& g) {
+            for (const Nation n : ticked_nations(g)) {
+                if (n == enemy_nation) {
+                    continue;
+                }
+                for (const PlaneId id : fighter_line(n)) {
+                    sprites.queue(plane_type(id).model);
+                }
+            }
+        };
         // The practice drones are the P-26.
         if (!prepare_sprites() || (opts.targets && !sprites.bake(ModelId::P26))) {
             exit_code = 1;
@@ -2339,6 +2355,8 @@ int main(int argc, char** argv) {
         int mp_seats = opts.players;
         std::uint32_t mp_occupied = 1u;
         std::optional<Nation> mp_enemy;
+        // And its game rules (#361): the lobby's settings as their nearest rules, until step 2C.
+        std::optional<GameRules> mp_rules;
         std::vector<Fit> mp_fits;   // each seat's plane and fits (its save's); none: the host's
         std::vector<Look> mp_looks; // and its paint
         // Multiplayer saves (#338, PR 6b). The host keeps every player's (mp_saves/), its own too,
@@ -2756,6 +2774,10 @@ int main(int argc, char** argv) {
             }
             world = World{};
             world.rng = Rng(splitmix64(seed + runs++)); // where hits land, different each run
+            if (mp_host && mp_rules) {
+                world.match.rules = *mp_rules; // fixed for the battle (#361)
+                queue_nations(world.match.rules);
+            }
             seat_names.clear();
             if (mp_host) {
                 // A network game's host: a seat for each player (the lobby's, or --players), each
@@ -2827,7 +2849,11 @@ int main(int argc, char** argv) {
                 flown = settings.range;
             } else {
                 world.waves = start_waves(tuning.rules, enemy_nation, opts.wave);
-                world.flak = place_flak(enemy_nation, tuning.rules.flak, world.rng);
+                // In a network game with more than one enemy nation ticked, each gun is one of
+                // them (#361).
+                world.flak = place_flak(enemy_nation, tuning.rules.flak, world.rng,
+                                        seated(world) ? ticked_nations(world.match.rules)
+                                                      : std::vector<Nation>{});
                 if (opts.targets) {
                     world.targets = practice_targets(tuning.rules.targets);
                 }
@@ -2928,6 +2954,7 @@ int main(int argc, char** argv) {
             base_row = kMpBaseTakeOff;
             aim_sent.reset();
             mp_enemy.reset();
+            mp_rules.reset();
             net_notice_s = 0.0f;
             seat_names.clear();
             if (!was) {
@@ -3382,6 +3409,7 @@ int main(int argc, char** argv) {
             mp_seats = static_cast<int>(l.seats.size());
             mp_occupied = lobby_taken(l);
             mp_enemy = l.settings.enemy;
+            mp_rules = rules_from_lobby(l.settings);
             // Each seat's plane, fits and paint from its player's save.
             mp_fits.assign(static_cast<std::size_t>(mp_seats), Fit{l.seats[0].plane, Outfit{}});
             mp_looks.assign(static_cast<std::size_t>(mp_seats), Look::Plain);
@@ -3401,17 +3429,13 @@ int main(int argc, char** argv) {
                 world.bodies[s].look = mp_looks[s];
                 sprites.queue(plane_type(mp_fits[s].type).model, mp_looks[s]);
             }
-            world.match.friendly_fire = l.settings.friendly_fire;
-            world.match.teamkill_penalty = l.settings.teamkill_penalty;
-            world.match.enemy_collisions = l.settings.enemy_collisions;
+            // The game rules (#361): the lobby's settings as their nearest rules, until step 2C
+            // gives the lobby GAME RULES. new_run placed the waves and flak for them.
             GameStart g;
             g.seed = seed;
             g.enemy = enemy_nation;
             g.occupied = mp_occupied | 1u;
-            g.friendly_fire = l.settings.friendly_fire;
-            g.teamkill_penalty = l.settings.teamkill_penalty;
-            g.enemy_collisions = l.settings.enemy_collisions;
-            g.enemy_height_rule = l.settings.enemy_height_rule;
+            g.rules = world.match.rules;
             g.opening = intro.co_op && !intro_live(intro); // everyone in it opens together
             g.fits = tuning.rules.fits;
             host_link.start(world, g);
@@ -3705,6 +3729,13 @@ int main(int argc, char** argv) {
                 keep_singleplayer();
                 mp_host = true;
                 mp_enemy = enemy_nation;
+                {
+                    GameRules g; // the defaults, with Options' Enemy Aim and Collisions
+                    g.enemy_nations = enemy_bit(enemy_nation);
+                    g.enemy_aim = enemy_aim_of(settings.enemy_aim);
+                    g.collisions = collisions_of(settings.collisions);
+                    mp_rules = g;
+                }
                 // The saves kept here, and the host's own, as Host setup's game has them: each seat
                 // flies its save's plane (joiners' found as they come in).
                 load_host_saves();
@@ -3721,13 +3752,11 @@ int main(int argc, char** argv) {
                 own_plane(mp_fits[0]);
                 new_run(); // seats: --players, you in seat 0
                 world.bodies[0].look = save_look(own.progress, own.nation);
-                world.match.enemy_collisions = settings.collisions;
-                GameStart g;
+                GameStart g; // (the game rules are mp_rules', set as new_run made the world)
                 g.seed = seed;
                 g.enemy = enemy_nation;
                 g.occupied = 1;
-                g.enemy_height_rule = settings.enemy_aim;
-                g.enemy_collisions = settings.collisions;
+                g.rules = world.match.rules;
                 g.fits = tuning.rules.fits;
                 net::HostOptions o;
                 o.port = opts.port;
@@ -4127,7 +4156,7 @@ int main(int argc, char** argv) {
         const auto fly_out = [&]() {
             tuning.rules.fits = {Fit{player_type, player_fits}};
             tuning.rules.rederive();
-            wof::take_off(world, tuning.rules, 0);
+            wof::take_off(world, tuning.rules, 0, training ? kTrainingRunwayS : 0.0f);
             marker = player_fits.at(FitPart::Sight) >= 1;
             radar_range = kRadarStart;
             at_base = false;
@@ -4884,7 +4913,8 @@ int main(int argc, char** argv) {
             return ok;
         };
 
-        world.base.closed_s = opts.runway_s;
+        world.base.closed_s = opts.runway_once ? 0.0f : opts.runway_s;
+        world.base.shut_for_wave = opts.runway_once; // (--runway once: Runway Usage Once's shut)
         if (opts.wrecks_s >= 0.0f) {
             place_wrecks(effects, world.bodies[you],
                          opts.has_wreck_plane ? opts.wreck_plane
@@ -4892,7 +4922,8 @@ int main(int argc, char** argv) {
                          opts.ticks, opts.wrecks_s, tuning.look);
         }
         if (opts.sos) {
-            world.base.closed_s = std::max(world.base.closed_s, tuning.rules.base.closed_s);
+            world.base.closed_s =
+                std::max(world.base.closed_s, static_cast<float>(world.match.rules.cooldown_s));
             call_sos(world, tuning.rules, static_cast<int>(you));
         }
         // --menu fitting or upgrades: the fitting screen over the hangar or Training Options.
@@ -5534,6 +5565,7 @@ int main(int argc, char** argv) {
                         if (!prepare_sprites()) {
                             SDL_Log("multiplayer: the battle's planes couldn't be drawn");
                         }
+                        queue_nations(n.start.rules);
                         you = static_cast<std::size_t>(n.seat);
                         world = join_link.world();
                         previous = world.bodies;
@@ -5824,12 +5856,13 @@ int main(int argc, char** argv) {
                 sos_pressed = false;
             }
             tuning.rules.height_rule = settings.your_aim;
-            if (mp_host) { // the lobby's, in a network game (a player's game has the host's)
-                tuning.rules.enemy_height_rule = host_link.lobby().settings.enemy_height_rule;
-            } else if (!mp_join) {
-                tuning.rules.enemy_height_rule = settings.enemy_aim;
+            if (!seated(world)) {
+                // Singleplayer's game rules: until each save slot keeps its own (#361's step 2B),
+                // Options' Enemy Aim and Collisions, as their nearest rules. (A network game's are
+                // fixed at its start.)
+                world.match.rules.enemy_aim = enemy_aim_of(settings.enemy_aim);
+                world.match.rules.collisions = collisions_of(settings.collisions);
             }
-            tuning.rules.player_collisions = settings.collisions;
             InputCommand scripted;
             scripted.guns = opts.hold_fire;
             scripted.cannons = opts.hold_fire;
@@ -5959,7 +5992,8 @@ int main(int argc, char** argv) {
                 } else if (seated(world)) {
                     score = world.seats[you].score; // step() scored every seat (core/seats.hpp)
                 } else {
-                    score_tick(score, world, tuning.rules.score, kTickSeconds);
+                    score_tick(score, world, score_params(tuning.rules.score, world.match.rules),
+                               kTickSeconds);
                 }
                 update_lock(lock, world, you, target_pressed, closest_pressed);
                 target_pressed = false;
@@ -6212,9 +6246,6 @@ int main(int argc, char** argv) {
             const Nation flying_for = training ? plane_type(plane.type).nation : nation;
             PanelState gauges =
                 panel_state(world, you, previous[you], plane, tuning.rules, flying_for);
-            if (opts.runway_once) { // #361's mock-up: shut until the wave's clear, the dial full
-                gauges.runway_closed_s = gauges.runway_full_s;
-            }
             const AutoLevel level_now = auto_level_in_use(settings, pads.any()); // #325
             gauges.assisted =
                 level_now == AutoLevel::Assisted || level_now == AutoLevel::AssistGlide;
@@ -6268,12 +6299,12 @@ int main(int argc, char** argv) {
                 said.turning_back = world.bodies[you].turning_back;
                 const float reach = std::max(plane.speed_u_s, 60.0f) * tuning.rules.base.warning_s;
                 const bool southward = std::cos(plane.heading_deg * 3.14159265f / 180.0f) < 0.0f;
-                if (base.closed_s > 0.0f && southward && plane.y <= reach) {
+                if (runway_shut(base) && southward && plane.y <= reach) {
                     said.runway_warn_s = base.closed_s;
-                    said.runway_once = opts.runway_once;
+                    said.runway_once = base.shut_for_wave; // Once: until the wave's clear (#361)
                     const KeyPair& call = settings.keys[static_cast<std::size_t>(Action::Sos)];
                     const int code = call.main != kNoKey ? call.main : call.alt;
-                    if (!base.sos_used && code != kNoKey) {
+                    if (sos_available(world, static_cast<int>(you)) && code != kNoKey) {
                         said.sos_key = game::key_label(code);
                     }
                 }
@@ -6323,7 +6354,8 @@ int main(int argc, char** argv) {
             const Body& flown_now = world.bodies[you];
             filling(holds.extinguish, "EXTINGUISHER",
                     on_fire(flown_now) && flown_now.damage.bottles > 0);
-            filling(holds.sos, "SOS", world.base.closed_s > 0.0f && !world.base.sos_used);
+            filling(holds.sos, "SOS",
+                    runway_shut(world.base) && sos_available(world, static_cast<int>(you)));
             filling(holds.target, "CLOSEST TARGET", true);
             filling(holds.auto_aim, "TARGETING AID", true);
             if (shot_mode) {

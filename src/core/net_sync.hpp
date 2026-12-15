@@ -21,11 +21,8 @@ struct GameStart {
     std::uint64_t seed = 0; // the battle's: its ground
     Nation enemy = Nation::Germany;
     std::uint32_t occupied = 1; // a bit per seat with a player in it now
-    // The lobby's settings (core/seats.hpp, Match; Rules::enemy_height_rule).
-    bool friendly_fire = true;
-    bool teamkill_penalty = false;
-    bool enemy_collisions = true;
-    HeightRule enemy_height_rule = HeightRule::Forgiving;
+    // The game rules (core/game_rules.hpp, Match::rules): fixed for the battle (#361).
+    GameRules rules{};
     // The battle starts now with the co-op opening (design/multiplayer.md, The co-op opening):
     // true for the players in it at its start, false for a late joiner.
     bool opening = false;
@@ -118,6 +115,11 @@ struct FlakNews {
 [[nodiscard]] FlakNews flak_news(const FlakField& f);
 // Whether two fields' guns look the same (kind, place, alive): no news to send.
 [[nodiscard]] bool same_guns(const FlakNews& a, const FlakNews& b) noexcept;
+
+// The game rules, in a message (GameStart's, and the lobby's from #361's step 2C). A rule out of
+// range fails the reader.
+void write_rules(ByteWriter& w, const GameRules& g);
+[[nodiscard]] GameRules read_rules(ByteReader& r);
 
 [[nodiscard]] std::vector<std::uint8_t> encode(const GameStart& m);
 [[nodiscard]] std::vector<std::uint8_t> encode(const Snapshot& m);

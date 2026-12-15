@@ -63,16 +63,21 @@ struct Vec {
 
 // The rule that judges a body's rounds: the AI pilots' or the players'. Flak uses the pilots'.
 [[nodiscard]] HeightRule rule_of(const World& w, const Rules& rules, int owner) noexcept {
+    // The enemy's, the escort's and flak's: Enemy Aiming Tolerance (#361).
     if (owner < 0) {
-        return rules.enemy_height_rule;
+        return enemy_height_rule(w.match.rules);
     }
     for (const Pilot& pilot : w.pilots) {
         if (pilot.body == owner) {
-            return rules.enemy_height_rule;
+            return enemy_height_rule(w.match.rules);
         }
     }
-    // Multiplayer: each player's own aim height rule (design/multiplayer.md).
+    // Multiplayer: Player Aiming Tolerance, or under User each player's own
+    // (design/multiplayer.md).
     if (const int s = seat_of(w, owner); s >= 0) {
+        if (const std::optional<HeightRule> forced = forced_player_rule(w.match.rules)) {
+            return *forced;
+        }
         return w.seats[static_cast<std::size_t>(s)].aim;
     }
     return rules.height_rule;

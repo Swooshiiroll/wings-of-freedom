@@ -23,6 +23,8 @@ add_executable(wof_tests
   test_mp_front.cpp
   test_mp_screens.cpp
   test_game_rules.cpp
+  test_game_rules_play.cpp
+  test_trace.cpp
   test_game_link.cpp
   test_net_msg.cpp
   test_net_play.cpp

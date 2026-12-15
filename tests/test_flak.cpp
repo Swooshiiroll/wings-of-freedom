@@ -35,6 +35,7 @@ World under_a_gun(const Rules& r, Nation nation, FlakKind kind, float z, float a
     w.flak.places.push_back(FlakPlace{});
     FlakGun g;
     g.kind = kind;
+    g.nation = nation; // each gun's own (#361)
     g.x = 5000.0f - away;
     g.y = 5000.0f;
     g.hp = flak_stats(nation, kind).hp;

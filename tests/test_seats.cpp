@@ -183,14 +183,15 @@ TEST_CASE("Landing gives you the base's time while the battle goes on, then you'
     land_seat(w, 0);
     fly(w, r, 0.2f);
     REQUIRE(w.seats[0].state == SeatState::AtBase);
-    CHECK(w.seats[1].state == SeatState::Flying); // the battle goes on
-    fly(w, r, r.mp.base_s - 1.0f);
+    CHECK(w.seats[1].state == SeatState::Flying);                      // the battle goes on
+    fly(w, r, static_cast<float>(w.match.rules.runway_time_s) - 1.0f); // Runway Time (#361)
     CHECK(w.seats[0].state == SeatState::AtBase);
     fly(w, r, 1.5f);
     CHECK(w.seats[0].state == SeatState::Flying);
     CHECK(w.bodies[0].outcome == Outcome::Flying);
-    // A take-off from a landing closes the runway behind it.
-    CHECK(w.base.closed_s > r.base.closed_s - 2.0f);
+    // Its landing started the Return Window, which ran its full time: the runway is shut.
+    fly(w, r, 1.0f);
+    CHECK(runway_shut(w.base));
 }
 
 TEST_CASE("Take off leaves the base before the time is up") {
@@ -215,7 +216,7 @@ TEST_CASE("You respawn the respawn time after your crash, and it doesn't close t
     REQUIRE(w.seats[0].state == SeatState::Down);
     CHECK(w.seats[0].deaths == 1);
     CHECK(has_event(w, EventKind::PlayerDown));
-    fly(w, r, r.mp.respawn_s - 0.5f);
+    fly(w, r, static_cast<float>(w.match.rules.delay_s) - 0.5f); // Delay (#361)
     CHECK(w.seats[0].state == SeatState::Down);
     fly(w, r, 1.0f);
     CHECK(w.seats[0].state == SeatState::Flying);
@@ -235,7 +236,7 @@ TEST_CASE("The game ends when every player is down at once") {
     fly(w, r, kTickSeconds);
     CHECK(w.match.over);
     CHECK(has_event(w, EventKind::GameOver));
-    fly(w, r, r.mp.respawn_s + 1.0f);
+    fly(w, r, static_cast<float>(w.match.rules.delay_s) + 1.0f);
     CHECK(w.seats[0].state == SeatState::Down); // no respawns after the end
 }
 
@@ -265,7 +266,8 @@ TEST_CASE("An SOS not confirmed in time lapses, and the team's SOS is still unus
     press_sos(w, r, 1);
     REQUIRE(w.match.sos.caller == 1);
     bool lapsed = false;
-    for (int t = 0; t < static_cast<int>((r.mp.sos_confirm_s + 1.0f) * kTicksPerSecond); ++t) {
+    const float vote = static_cast<float>(w.match.rules.vote_s); // Vote Timer (#361)
+    for (int t = 0; t < static_cast<int>((vote + 1.0f) * kTicksPerSecond); ++t) {
         fly(w, r, kTickSeconds);
         lapsed = lapsed || has_event(w, EventKind::SosLapsed);
     }
@@ -286,7 +288,7 @@ TEST_CASE("With nobody else flying, the SOS is called at once") {
     CHECK_FALSE(has_event(w, EventKind::SosAsked));
 }
 
-TEST_CASE("Everyone landing under the SOS gets an SOS landing, until a take-off ends it") {
+TEST_CASE("Everyone landing under the SOS gets an SOS landing, until its window ends") {
     Rules r;
     World w = game(r, 3);
     w.base.sos_open = true;
@@ -299,12 +301,15 @@ TEST_CASE("Everyone landing under the SOS gets an SOS landing, until a take-off 
     CHECK(w.seats[0].sos_landing);
     CHECK(w.seats[1].sos_landing);
     CHECK(w.base.sos_open);
+    CHECK(w.base.window_sos); // the first SOS landing started the SOS Window
     request_take_off(w, 0);
     fly(w, r, kTickSeconds);
-    CHECK_FALSE(w.base.sos_open);
+    CHECK(w.base.sos_open); // a take-off doesn't end it: the window runs its full time (owner)
     CHECK(w.base.escort_leave_s > 0.0f);
-    CHECK(w.base.closed_s > 0.0f); // and it closed the runway
-    w.base.closed_s = 0.0f;        // open again, for the next landing
+    fly(w, r, static_cast<float>(w.match.rules.sos_window_s));
+    CHECK_FALSE(w.base.sos_open);
+    CHECK(runway_shut(w.base)); // and the runway shut again
+    w.base = BaseState{};       // open again, for the next landing
     land_seat(w, 2);
     fly(w, r, 0.2f);
     REQUIRE(w.seats[2].state == SeatState::AtBase);
@@ -420,20 +425,22 @@ TEST_CASE("Friendly fire off: players' fire passes through each other, and they 
     World w = game(r, 2);
     CHECK_FALSE(spared(w, 0, 1));
     CHECK(can_collide(w, r, 0, 1));
-    w.match.friendly_fire = false;
+    w.match.rules.friendly_fire = FriendlyFire::None;
     CHECK(spared(w, 0, 1));
     CHECK_FALSE(spared(w, 0, 0)); // your own bombs still reach you
     CHECK_FALSE(can_collide(w, r, 0, 1));
     const int e = enemy(w, r);
     CHECK(can_collide(w, r, 0, e));
-    w.match.enemy_collisions = false; // the lobby's Mid-air collisions
+    w.match.rules.collisions = Collisions::EnemiesOnly; // the lobby's Mid-air collisions off
     CHECK_FALSE(can_collide(w, r, 0, e));
 }
 
-TEST_CASE("A teamkill counts against the teammate, and with the penalty on it costs them") {
+TEST_CASE(
+    "A teamkill counts against the teammate, and the 1:1 Penalty docks what the victim lost") {
     Rules r;
     World w = game(r, 2);
-    w.match.teamkill_penalty = true;
+    w.match.rules.penalty = Penalty::OneOne;
+    w.seats[0].score.points = 100; // the victim's unbanked points, lost
     w.seats[1].score.points = 150;
     w.seats[0].hurt_by = {{-2, 10.0f}, {1, 40.0f}};
     w.bodies[0].outcome = Outcome::ShotDown;
@@ -441,7 +448,8 @@ TEST_CASE("A teamkill counts against the teammate, and with the penalty on it co
     CHECK(w.seats[1].teamkills == 1);
     CHECK(w.seats[0].deaths == 1);
     CHECK(w.seats[0].teamkills == 0);
-    CHECK(w.seats[1].score.points == 50); // a fighter's 100 off
+    CHECK(w.seats[1].score.points == 50); // the 100 the victim lost
+    CHECK(w.seats[0].score.points == 0);
     bool teamkill = false;
     for (const Event& e : w.events) {
         teamkill = teamkill || (e.kind == EventKind::PlayerDown && e.by == 1 && e.damage > 0.5f);
@@ -496,7 +504,8 @@ TEST_CASE("A player leaving in the air goes down, and the seat empties once cras
 TEST_CASE("A teamkill's penalty takes no one below nothing") {
     Rules r;
     World w = game(r, 2);
-    w.match.teamkill_penalty = true;
+    w.match.rules.penalty = Penalty::OneOne;
+    w.seats[0].score.points = 100;
     w.seats[1].score.points = 30;
     w.seats[0].hurt_by = {{1, 40.0f}};
     w.bodies[0].outcome = Outcome::ShotDown;

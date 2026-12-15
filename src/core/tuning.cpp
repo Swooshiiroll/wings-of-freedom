@@ -26,7 +26,7 @@ struct IntKey {
 };
 
 // Every value, in the file's order. The int ranges match validate(GroundParams&).
-constexpr std::array<FloatKey, 259> kFloats = {{
+constexpr std::array<FloatKey, 254> kFloats = {{
     {"Camera: how far ahead it looks (u), and how fast that swings round after a turn (per s)",
      "camera.lead_u", [](Tuning& t) -> float& { return t.camera.lead_u; }, 0.0f, 400.0f},
     {nullptr, "camera.lead_ease", [](Tuning& t) -> float& { return t.camera.lead_ease; }, 0.1f,
@@ -269,13 +269,12 @@ constexpr std::array<FloatKey, 259> kFloats = {{
     {"The death screen waits this long after a crash of yours (s), the battle going on, so you see "
      "your plane burning on the ground",
      "look.death_wait_s", [](Tuning& t) -> float& { return t.look.death_wait_s; }, 0.0f, 10.0f},
-    {"Base visits: the runway closes this long after a take-off (s), longer by this for each "
-     "bomber through; the strip warns this many seconds' flying out; the SOS escort arrives "
+    {"Base visits (the runway's cooldown is a game rule): each bomber through adds this to a "
+     "closed runway (s); the strip warns this many seconds' flying out; the SOS escort arrives "
      "after (s) and stays after an SOS take-off (s), appearing this far south (u), and goes for "
      "enemies this near you (u); you take off this far north of the edge (u)",
-     "base.closed_s", [](Tuning& t) -> float& { return t.rules.base.closed_s; }, 0.0f, 3600.0f},
-    {nullptr, "base.bomber_delay_s",
-     [](Tuning& t) -> float& { return t.rules.base.bomber_delay_s; }, 0.0f, 600.0f},
+     "base.bomber_delay_s", [](Tuning& t) -> float& { return t.rules.base.bomber_delay_s; }, 0.0f,
+     600.0f},
     {nullptr, "base.warning_s", [](Tuning& t) -> float& { return t.rules.base.warning_s; }, 0.0f,
      600.0f},
     {nullptr, "base.sos_escort_s", [](Tuning& t) -> float& { return t.rules.base.sos_escort_s; },
@@ -288,17 +287,11 @@ constexpr std::array<FloatKey, 259> kFloats = {{
      0.0f, 10000.0f},
     {nullptr, "base.takeoff_u", [](Tuning& t) -> float& { return t.rules.base.takeoff_u; }, 10.0f,
      5000.0f},
-    {"Multiplayer (design/multiplayer.md): at base this long while the battle goes on (s), a "
-     "respawn this long after your crash (s), each player after the first adds this share to a "
-     "wave, an SOS request waits this long for the others (s), take-off spots this far apart "
-     "across and back (u), and the lobby's countdown (s)",
-     "mp.base_s", [](Tuning& t) -> float& { return t.rules.mp.base_s; }, 0.0f, 600.0f},
-    {nullptr, "mp.respawn_s", [](Tuning& t) -> float& { return t.rules.mp.respawn_s; }, 0.0f,
-     600.0f},
-    {nullptr, "mp.wave_per_player", [](Tuning& t) -> float& { return t.rules.mp.wave_per_player; },
-     0.0f, 4.0f},
-    {nullptr, "mp.sos_confirm_s", [](Tuning& t) -> float& { return t.rules.mp.sos_confirm_s; },
-     1.0f, 120.0f},
+    {"Multiplayer (design/multiplayer.md; the time at base, the respawn and the SOS vote are game "
+     "rules): each player after the first adds this share to a wave, take-off spots this far "
+     "apart across and back (u), and the lobby's countdown (s)",
+     "mp.wave_per_player", [](Tuning& t) -> float& { return t.rules.mp.wave_per_player; }, 0.0f,
+     4.0f},
     {nullptr, "mp.formation_right_u",
      [](Tuning& t) -> float& { return t.rules.mp.formation_right_u; }, 20.0f, 500.0f},
     {nullptr, "mp.formation_back_u",
@@ -473,12 +466,10 @@ constexpr std::array<FloatKey, 259> kFloats = {{
      1000.0f},
     {nullptr, "wave.edge_inset_u", [](Tuning& t) -> float& { return t.rules.wave.edge_inset_u; },
      0.0f, 2000.0f},
-    {"Points: a kill within the window keeps the chain, raising the multiplier by the step up to "
-     "the most; getting home adds up to the condition share, plus the wave share per wave",
-     "score.chain_window_s", [](Tuning& t) -> float& { return t.rules.score.chain_window_s; }, 1.0f,
-     600.0f},
-    {nullptr, "score.chain_step", [](Tuning& t) -> float& { return t.rules.score.chain_step; },
-     0.0f, 10.0f},
+    {"Points (the chain's window is the Multiplier game rule's): each kill in the chain raises the "
+     "multiplier by the step up to the most; getting home adds up to the condition share, plus "
+     "the wave share per wave",
+     "score.chain_step", [](Tuning& t) -> float& { return t.rules.score.chain_step; }, 0.0f, 10.0f},
     {nullptr, "score.chain_max", [](Tuning& t) -> float& { return t.rules.score.chain_max; }, 1.0f,
      100.0f},
     {nullptr, "score.tier_untouched",

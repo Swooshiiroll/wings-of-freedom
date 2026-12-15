@@ -244,8 +244,8 @@ void write_seat(ByteWriter& w, const Seat& s) {
     put_enum(w, s.state);
     w.u16(to_u16(s.timer_s, kTime));
     put_enum(w, s.aim);
-    w.u8(pack(
-        {s.sos_landing, s.go_now, s.leaving, s.score.earns, s.last.banked, s.last.sos, s.hangar}));
+    w.u8(pack({s.sos_landing, s.go_now, s.leaving, s.score.earns, s.last.banked, s.last.sos,
+               s.hangar, s.sos_used}));
     for (const int v :
          {s.score.fighters, s.score.bombers, s.score.guns, s.score.points, s.score.chain,
           s.score.waves, s.tally.fighters, s.tally.bombers, s.tally.landings, s.tally.banked,
@@ -271,6 +271,7 @@ Seat read_seat(ByteReader& r) {
     s.last.banked = bit(flags, 4);
     s.last.sos = bit(flags, 5);
     s.hangar = bit(flags, 6);
+    s.sos_used = bit(flags, 7);
     for (int* v :
          {&s.score.fighters, &s.score.bombers, &s.score.guns, &s.score.points, &s.score.chain,
           &s.score.waves, &s.tally.fighters, &s.tally.bombers, &s.tally.landings, &s.tally.banked,
@@ -284,20 +285,22 @@ Seat read_seat(ByteReader& r) {
     return s;
 }
 
+// (The game rules aren't here: GameStart carries them, fixed for the battle.)
 void write_state(ByteWriter& w, const WaveState& v, const BaseState& b, const Match& m) {
-    w.u8(pack({v.enabled, v.cleared, b.sos_used, b.sos_open, b.escort_waiting, m.friendly_fire,
-               m.teamkill_penalty, m.enemy_collisions}));
+    w.u8(pack({v.enabled, v.cleared, b.sos_used, b.sos_open, b.escort_waiting, b.shut_for_wave,
+               b.pending, b.window_sos}));
     w.u8(pack({m.over}));
     put_enum(w, v.enemy);
     for (const int n : {v.next, v.current, v.waiting, v.kills, v.raids, v.through, m.sos.caller,
                         m.sos_caller, m.escort_pot}) {
         put_vint(w, n);
     }
-    for (const float f : {v.timer_s, v.since_s, b.closed_s, b.escort_in_s, b.escort_leave_s,
-                          m.sos.timer_s, m.mid_x, m.mid_y, m.mid_z}) {
+    for (const float f : {v.timer_s, v.since_s, b.closed_s, b.window_s, b.escort_in_s,
+                          b.escort_leave_s, m.sos.timer_s, m.mid_x, m.mid_y, m.mid_z}) {
         w.f32(f);
     }
     w.u32(m.sos.confirmed);
+    w.u32(b.landers);
 }
 
 void read_state(ByteReader& r, WaveState& v, BaseState& b, Match& m) {
@@ -307,20 +310,21 @@ void read_state(ByteReader& r, WaveState& v, BaseState& b, Match& m) {
     b.sos_used = bit(f, 2);
     b.sos_open = bit(f, 3);
     b.escort_waiting = bit(f, 4);
-    m.friendly_fire = bit(f, 5);
-    m.teamkill_penalty = bit(f, 6);
-    m.enemy_collisions = bit(f, 7);
+    b.shut_for_wave = bit(f, 5);
+    b.pending = bit(f, 6);
+    b.window_sos = bit(f, 7);
     m.over = bit(r.u8(), 0);
     v.enemy = get_enum(r, Nation::USSR);
     for (int* n : {&v.next, &v.current, &v.waiting, &v.kills, &v.raids, &v.through, &m.sos.caller,
                    &m.sos_caller, &m.escort_pot}) {
         *n = get_vint(r);
     }
-    for (float* x : {&v.timer_s, &v.since_s, &b.closed_s, &b.escort_in_s, &b.escort_leave_s,
-                     &m.sos.timer_s, &m.mid_x, &m.mid_y, &m.mid_z}) {
+    for (float* x : {&v.timer_s, &v.since_s, &b.closed_s, &b.window_s, &b.escort_in_s,
+                     &b.escort_leave_s, &m.sos.timer_s, &m.mid_x, &m.mid_y, &m.mid_z}) {
         *x = r.f32();
     }
     m.sos.confirmed = r.u32();
+    b.landers = r.u32();
 }
 
 // --- Rounds, bombs and events -----------------------------------------------------------------
@@ -729,13 +733,62 @@ bool decode(std::span<const std::uint8_t> msg, Snapshot& out) {
 
 // --- Setup, events and flak ---------------------------------------------------------------------
 
+void write_rules(ByteWriter& w, const GameRules& g) {
+    w.u8(g.enemy_nations);
+    put_enum(w, g.style);
+    put_enum(w, g.waves);
+    put_enum(w, g.friendly_fire);
+    put_enum(w, g.penalty);
+    put_enum(w, g.enemy_aim);
+    put_enum(w, g.player_aim);
+    put_enum(w, g.collisions);
+    put_enum(w, g.life);
+    put_enum(w, g.runway);
+    put_enum(w, g.sos);
+    put_enum(w, g.voting);
+    put_enum(w, g.points);
+    put_enum(w, g.banks);
+    put_enum(w, g.multiplier);
+    for (const int v : {g.delay_s, g.runway_time_s, g.return_window_s, g.cooldown_s, g.vote_s,
+                        g.sos_window_s, g.mult_timer_s}) {
+        w.u16(static_cast<std::uint16_t>(std::clamp(v, 0, 65535)));
+    }
+}
+
+GameRules read_rules(ByteReader& r) {
+    GameRules g;
+    g.enemy_nations = r.u8();
+    if (g.enemy_nations == 0 || g.enemy_nations > (kEnemyUS | kEnemyGermany | kEnemyUK)) {
+        r.fail(); // one always stays ticked
+    }
+    g.style = get_enum(r, FightStyle::Mixed);
+    g.waves = get_enum(r, WaveScaling::Double);
+    g.friendly_fire = get_enum(r, FriendlyFire::All);
+    g.penalty = get_enum(r, Penalty::None);
+    g.enemy_aim = get_enum(r, EnemyAim::Tight);
+    g.player_aim = get_enum(r, PlayerAim::User);
+    g.collisions = get_enum(r, Collisions::On);
+    g.life = get_enum(r, LifeRule::Instant);
+    g.runway = get_enum(r, RunwayUsage::Open);
+    g.sos = get_enum(r, SosRule::Unlimited);
+    g.voting = get_enum(r, SosVoting::Democratic);
+    g.points = get_enum(r, PointsRule::Shared);
+    g.banks = get_enum(r, BanksRule::Shared);
+    g.multiplier = get_enum(r, MultiplierRule::Persistent);
+    for (int* v : {&g.delay_s, &g.runway_time_s, &g.return_window_s, &g.cooldown_s, &g.vote_s,
+                   &g.sos_window_s, &g.mult_timer_s}) {
+        *v = r.u16();
+    }
+    return g;
+}
+
 std::vector<std::uint8_t> encode(const GameStart& m) {
     ByteWriter w = start_msg(MsgKind::GameStart);
     w.u64(m.seed);
     put_enum(w, m.enemy);
     w.u32(m.occupied);
-    w.u8(pack({m.friendly_fire, m.teamkill_penalty, m.enemy_collisions, m.opening}));
-    put_enum(w, m.enemy_height_rule);
+    w.u8(pack({m.opening}));
+    write_rules(w, m.rules);
     w.varint(static_cast<std::uint32_t>(m.fits.size()));
     for (const Fit& f : m.fits) {
         put_enum(w, f.type);
@@ -753,12 +806,8 @@ bool decode(std::span<const std::uint8_t> msg, GameStart& out) {
     m.seed = r.u64();
     m.enemy = get_enum(r, Nation::USSR);
     m.occupied = r.u32();
-    const std::uint8_t f = r.u8();
-    m.friendly_fire = bit(f, 0);
-    m.teamkill_penalty = bit(f, 1);
-    m.enemy_collisions = bit(f, 2);
-    m.opening = bit(f, 3);
-    m.enemy_height_rule = get_enum(r, HeightRule::AutoAim);
+    m.opening = bit(r.u8(), 0);
+    m.rules = read_rules(r);
     const std::uint32_t fits = get_count(r, static_cast<std::uint32_t>(kMaxSeats));
     for (std::uint32_t i = 0; i < fits && r.ok(); ++i) {
         Fit fit;
@@ -833,6 +882,7 @@ FlakNews flak_news(const FlakField& f) {
     for (const FlakGun& g : f.guns) {
         FlakGun seen;
         seen.kind = g.kind;
+        seen.nation = g.nation;
         seen.x = g.x;
         seen.y = g.y;
         seen.alive = g.alive;
@@ -845,7 +895,8 @@ bool same_guns(const FlakNews& a, const FlakNews& b) noexcept {
     return a.nation == b.nation && a.destroyed == b.destroyed &&
            std::equal(a.guns.begin(), a.guns.end(), b.guns.begin(), b.guns.end(),
                       [](const FlakGun& x, const FlakGun& y) {
-                          return x.kind == y.kind && x.x == y.x && x.y == y.y && x.alive == y.alive;
+                          return x.kind == y.kind && x.nation == y.nation && x.x == y.x &&
+                                 x.y == y.y && x.alive == y.alive;
                       });
 }
 
@@ -856,6 +907,7 @@ std::vector<std::uint8_t> encode(const FlakNews& m) {
     w.varint(static_cast<std::uint32_t>(m.guns.size()));
     for (const FlakGun& g : m.guns) {
         put_enum(w, g.kind);
+        put_enum(w, g.nation);
         w.f32(g.x);
         w.f32(g.y);
         w.u8(g.alive ? 1 : 0);
@@ -875,6 +927,7 @@ bool decode(std::span<const std::uint8_t> msg, FlakNews& out) {
     for (std::uint32_t i = 0; i < n && r.ok(); ++i) {
         FlakGun g;
         g.kind = get_enum(r, FlakKind::Heavy);
+        g.nation = get_enum(r, Nation::USSR);
         g.x = r.f32();
         g.y = r.f32();
         const std::uint8_t alive = r.u8();

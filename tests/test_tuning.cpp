@@ -90,12 +90,15 @@ TEST_CASE("An old tuning file's stand-in keys are reported, and the rest still l
 
 TEST_CASE("The file says its format; files from before real planes are format 1") {
     const std::string text = to_tuning(Tuning{});
-    CHECK(text.find("format = 48\n") != std::string::npos);
-    // Multiplayer (#338): its numbers.
-    CHECK(text.find("mp.base_s = 30\n") != std::string::npos);
-    CHECK(text.find("mp.respawn_s = 10\n") != std::string::npos);
+    CHECK(text.find("format = 49\n") != std::string::npos);
+    // Multiplayer (#338): its numbers. The game rules (#361) set the time at base, the respawn,
+    // the SOS vote, the runway's cooldown and the chain's window: those keys are gone.
     CHECK(text.find("mp.wave_per_player = 0.5\n") != std::string::npos);
-    CHECK(text.find("mp.sos_confirm_s = 15\n") != std::string::npos);
+    for (const char* key : {"mp.base_s", "mp.respawn_s", "mp.sos_confirm_s", "base.closed_s",
+                            "score.chain_window_s"}) {
+        CAPTURE(key);
+        CHECK(text.find(key) == std::string::npos);
+    }
     CHECK(text.find("net.snapshot_hz = 30\n") != std::string::npos);
     CHECK(text.find("net.timeout_s = 20\n") != std::string::npos);
     // Armour by zone (#315): an armoured zone's share, the weight's costs, the zone's price.
@@ -158,7 +161,7 @@ TEST_CASE("The file says its format; files from before real planes are format 1"
     CHECK(text.find("damage.fall_engine_pitch_deg") == std::string::npos);
     CHECK(text.find("upgrade.engine_speed") == std::string::npos); // the fits set it (#267)
     CHECK(text.find("upgrade.ammo_step = 0.5\n") != std::string::npos);
-    CHECK(text.find("base.closed_s = 120\n") != std::string::npos);
+    CHECK(text.find("base.bomber_delay_s = 30\n") != std::string::npos);
     CHECK(text.find("score.tier_untouched = 0.5\n") != std::string::npos);
     CHECK(text.find("cockpit.mark_step = 0.08\n") != std::string::npos);
     CHECK(text.find("autotarget.slight_strength = 0.25\n") != std::string::npos);

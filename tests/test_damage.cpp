@@ -621,10 +621,10 @@ TEST_CASE("Equal planes break each other; planes apart in height or across don't
     CHECK(wide.bodies[1].outcome == Outcome::Flying);
 }
 
-TEST_CASE("With your collisions off, nothing collides with you, but enemies still do") {
+TEST_CASE("With Collisions Enemies Only, nothing collides with you, but enemies still do") {
     Rules r;
-    r.player_collisions = false;
     World w = with_plane(r, 100.0f);
+    w.match.rules.collisions = Collisions::EnemiesOnly; // today's singleplayer Off
     // Two enemies on top of each other and of you.
     for (int i = 1; i <= 2; ++i) {
         w.bodies.push_back(w.bodies[0]);
@@ -637,7 +637,7 @@ TEST_CASE("With your collisions off, nothing collides with you, but enemies stil
     CHECK(w.bodies[2].damage.going_down);
     REQUIRE(w.events.size() == 1u);
     // Switched back on, an enemy on you hits again.
-    r.player_collisions = true;
+    w.match.rules.collisions = Collisions::On;
     w.bodies[1] = w.bodies[0];
     collide(w, r);
     CHECK(w.bodies[0].damage.going_down);

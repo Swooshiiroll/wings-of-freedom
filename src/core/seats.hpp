@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "core/ai.hpp"
+#include "core/game_rules.hpp"
 #include "core/input.hpp"
 #include "core/score.hpp"
 #include "core/weapons.hpp"
@@ -21,10 +22,7 @@ struct Rules;
 
 // tuning.txt `mp.*`, all (start) values.
 struct MpParams {
-    float base_s = 30.0f;            // at base this long while the battle goes on, then back up
-    float respawn_s = 10.0f;         // after your crash, this long until you take off again
     float wave_per_player = 0.5f;    // each player after the first adds this share to a wave
-    float sos_confirm_s = 15.0f;     // an SOS request waits this long for the others to confirm
     float formation_right_u = 60.0f; // take-off spots: this far apart across,
     float formation_back_u = 40.0f;  // and each rank this far behind the one ahead
     float countdown_s = 10.0f;       // the lobby's countdown once everyone is ready
@@ -36,8 +34,8 @@ enum class SeatState : std::uint8_t {
     Empty,   // nobody in it: its plane parked off the battle
     Joining, // in the game, waiting for the wave to be cleared to take off
     Flying,
-    AtBase, // landed: serviced and shopping for mp.base_s
-    Down,   // crashed: respawning in mp.respawn_s
+    AtBase, // landed: serviced and shopping for the Runway Time (#361)
+    Down,   // crashed: back by the Life Rule (#361)
 };
 
 // How a seat's plane takes off (core/base.hpp, take_off).
@@ -53,6 +51,7 @@ struct Seat {
     float timer_s = 0.0f;                   // AtBase: until the take-off; Down: until the respawn
     HeightRule aim = HeightRule::Forgiving; // this player's own aim height rule
     bool sos_landing = false;               // the last landing was under the SOS
+    bool sos_used = false;                  // SOS Once per Player: this player's is used (#361)
     bool go_now = false;                    // asked to take off before its time at base is up
     bool leaving = false;                   // leaving the game: empty once down or landed
     // Joining: still in the Hangar, choosing a plane (owner, 2026-12-13: a late joiner goes there
@@ -75,12 +74,12 @@ struct SosRequest {
     std::uint32_t confirmed = 0; // a bit per seat
 };
 
-// The game's own rules, set in the lobby, and where it's up to.
+// The game's own rules, and where it's up to.
 struct Match {
-    bool friendly_fire = true;     // players' fire, blasts and collisions reach each other
-    bool teamkill_penalty = false; // a teamkill takes its plane's kill value off the killer
-    bool enemy_collisions = true;  // players and enemies collide (the Mid-air collisions option)
-    bool over = false;             // every player was down at once
+    // The game rules (design/bots_and_rules.md, #361): the host's from the lobby in multiplayer,
+    // the save slot's in singleplayer. Fixed for a battle.
+    GameRules rules{};
+    bool over = false; // every player was down at once
     // The tick the co-op opening ends (design/multiplayer.md, start_opening): until then a late
     // joiner out of the Hangar waits. The host's alone: it isn't sent.
     std::int64_t opening_until = 0;
