@@ -114,7 +114,10 @@ them under its version (see CLAUDE.md, "Releasing").
   the tabs from it (`hangar_change_from_vault`; more than it holds is refused whole), the buyer's
   file keeping its own points. A vault change is kept in save.txt and every copy sent again; the
   host's own Hangar takes its copy next frame. The Hangar and fitting screen show VAULT for POINTS
-  (`Hangar::vault`, `Fitting::vault`; `--menu mp-hangar-vault`).
+  (`Hangar::vault`, `Fitting::vault`; `--menu mp-hangar-vault`). The host reads Banks from its co-op
+  save's rules (so its own first copy has the vault); a Hangar whose copy changed only in its
+  figure keeps its place, a purchase waiting on its second press too; a plane the host refused
+  closes its fitting screen.
 - **Bigger land, and a 16-mile map** (#342): the land is drawn at about real size next to your
   plane, which looked far too big for it: fields 100 to 400 m a side (they were 45 to 110 m),
   roads 8 u wide on a 2,048 u grid, the river 96 u wide with a bend every 1,024 u, and the front

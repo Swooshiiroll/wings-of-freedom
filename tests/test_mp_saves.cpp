@@ -541,8 +541,67 @@ TEST_CASE(
     REQUIRE(hangar_change_from_vault(save, one, kPrices, kWeapons, vault));
     CHECK(vault == price / 2);
     // Anything hangar_change refuses (a plane not paid for, say) is refused here too.
-    Progress free = vault_view(save, 0);
-    free.nations[static_cast<std::size_t>(nation_slot(Nation::Germany))].planes[1].owned = true;
+    Progress unpaid = vault_view(save, 0);
+    unpaid.nations[static_cast<std::size_t>(nation_slot(Nation::Germany))].planes[1].owned = true;
+    unpaid.nations[static_cast<std::size_t>(nation_slot(Nation::Germany))].flying = 1;
     int empty = 0;
-    CHECK_FALSE(hangar_change_from_vault(save, free, kPrices, kWeapons, empty));
+    const Progress kept = save;
+    CHECK_FALSE(hangar_change_from_vault(save, unpaid, kPrices, kWeapons, empty));
+    CHECK(empty == 0);
+    CHECK(save == kept);
+}
+
+TEST_CASE("Banks Shared: the host's vault, not the copy's, pays; exactly all of it is fine") {
+    const int price = plane_price(1, kPrices);
+    Progress save;
+    // A copy showing more than the vault holds (a modified game, or a teammate spent it first).
+    int vault = price - 1;
+    Progress rich = vault_view(save, 1'000'000);
+    REQUIRE(buy_plane(us(rich), 1, kPrices));
+    CHECK_FALSE(hangar_change_from_vault(save, rich, kPrices, kWeapons, vault));
+    CHECK(vault == price - 1);
+    CHECK_FALSE(us(save).planes[1].owned);
+    // A copy behind the vault (a landing banked meanwhile): the purchase goes through, at the
+    // host's price, and spending exactly what it holds is fine.
+    vault = price;
+    Progress behind = vault_view(save, 0);
+    us(behind).planes[1].owned = true;
+    REQUIRE(hangar_change_from_vault(save, behind, kPrices, kWeapons, vault));
+    CHECK(vault == 0);
+    CHECK(us(save).planes[1].owned);
+}
+
+TEST_CASE("Banks Shared: a plane on one tab and a fit on another cost their sum") {
+    Progress save;
+    const CheapFit fit = cheap_fit(fighter_line(Nation::US)[0]);
+    REQUIRE(fit.step > 0);
+    const int price = plane_price(1, kPrices);
+    int vault = price + fit.price + 5;
+    Progress wanted = vault_view(save, vault);
+    REQUIRE(buy_fit(us(wanted), 0, fit.part, fit.step, fit.price));
+    NationProgress& de = wanted.nations[static_cast<std::size_t>(nation_slot(Nation::Germany))];
+    REQUIRE(buy_plane(de, 1, kPrices));
+    REQUIRE(hangar_change_from_vault(save, wanted, kPrices, kWeapons, vault));
+    CHECK(vault == 5);
+    CHECK(save.nations[static_cast<std::size_t>(nation_slot(Nation::Germany))].planes[1].owned);
+    CHECK(owns_fit(us(save).planes[0], fit.part, fit.step));
+}
+
+TEST_CASE("Banks Shared: two landings in one tick, in two nations' planes, both go to the vault") {
+    Tuning t;
+    World w = two_seats(t.rules);
+    w.bodies[1].type = static_cast<std::uint8_t>(PlaneId::Bf109B);
+    Progress first;
+    Progress second;
+    int vault = 0;
+    w.events.push_back(Event{EventKind::SeatLanded, 0, -1, 0.0f, 0.0f, 0.0f, 300.0f});
+    w.events.push_back(Event{EventKind::SeatLanded, 1, -1, 0.0f, 0.0f, 0.0f, 700.0f});
+    CHECK(seat_save_tick(first, w, 0, 0, true, &vault));
+    CHECK(seat_save_tick(second, w, 1, 0, true, &vault));
+    CHECK(vault == 1'000);
+    for (const Progress* p : {&first, &second}) {
+        for (const NationProgress& n : p->nations) {
+            CHECK(n.points == 0);
+        }
+    }
 }

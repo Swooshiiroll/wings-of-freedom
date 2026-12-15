@@ -2972,6 +2972,7 @@ int main(int argc, char** argv) {
             if (mp_host) {
                 host_link.close();
             }
+            host_vault_moved = false;
             if (mp_join) {
                 join_link.leave();
             }
@@ -3040,12 +3041,15 @@ int main(int argc, char** argv) {
             (void)from_progress(text, p, errors, tuning.rules.price);
             return p;
         };
-        // Banks Shared (design/coop_saves.md): the lobby's rules, the host's or a player's copy.
+        // Banks Shared (design/coop_saves.md). A player: their copy of the lobby's rules. The host:
+        // its co-op save's, kept as they change (RulesChanged) and set before hosting opens, so its
+        // own first copy (built before the link is up) has the vault too.
         const auto banks_shared = [&]() {
-            const Lobby* l = mp_host                            ? &host_link.lobby()
-                             : mp_join && join_link.has_lobby() ? &join_link.lobby()
-                                                                : nullptr;
-            return l != nullptr && l->settings.rules.banks == BanksRule::Shared;
+            if (mp_join) {
+                return join_link.has_lobby() &&
+                       join_link.lobby().settings.rules.banks == BanksRule::Shared;
+            }
+            return coop.stamp.rules.banks == BanksRule::Shared;
         };
         // The copy of a save its player is sent: under Banks Shared, the vault on every tab.
         const auto text_of = [&](const MpSave& s) {
@@ -3076,8 +3080,10 @@ int main(int argc, char** argv) {
         };
         // Its save.txt, written as it changes (nothing without a game directory).
         const auto keep_coop = [&]() {
-            if (game_dir && game_dir->ok() && !coop_name.empty()) {
-                (void)game_dir->save_coop(coop_name, coop, WOF_BUILD);
+            if (game_dir && game_dir->ok() && !coop_name.empty() &&
+                !game_dir->save_coop(coop_name, coop, WOF_BUILD)) {
+                SDL_Log("multiplayer: can't write co-op save %s (vault %d, best wave %d)",
+                        coop_name.c_str(), coop.vault, coop.best_wave);
             }
         };
         // Its first battle fixes its rules, for the host too (owner, design/coop_saves.md).
@@ -3349,7 +3355,20 @@ int main(int argc, char** argv) {
             }
             const Nation was_nation = nation;
             const Hangar was = hangar;
-            progress = progress_from(my_save.progress);
+            const Progress fresh = progress_from(my_save.progress);
+            save_sent = my_save;
+            // Only the figure moved (a landing, a teammate's purchase from the vault): taken as it
+            // is, the Hangar left as it was (a purchase waiting on its second press too).
+            Progress figures_aside = fresh;
+            for (std::size_t k = 0; k < figures_aside.nations.size(); ++k) {
+                figures_aside.nations[k].points = progress.nations[k].points;
+            }
+            if (my_save.nation == nation && figures_aside == progress) {
+                progress = fresh;
+                hangar.vault = banks_shared();
+                return;
+            }
+            progress = fresh;
             nation = my_save.nation;
             hangar = open_hangar(my_progress());
             hangar.multiplayer = true;
@@ -3359,7 +3378,13 @@ int main(int argc, char** argv) {
                 hangar.step = was.step;
                 hangar.row = was.row;
             }
-            save_sent = my_save;
+            // A plane the host didn't let it buy (the vault spent first): its fitting screen,
+            // opened on buying it, closed.
+            if (fitting &&
+                (nation != was_nation ||
+                 !my_progress().planes[static_cast<std::size_t>(fitting->line_step)].owned)) {
+                fitting.reset();
+            }
         };
         const auto send_mp_save = [&]() {
             if (!mp_hangar) {
@@ -3392,6 +3417,7 @@ int main(int argc, char** argv) {
             hangar.multiplayer = true;
             hangar.vault = banks_shared(); // VAULT for POINTS (Banks Shared)
             training_hangar = false;
+            save_sent = my_save; // what it shows (a copy unlike it is the host's word)
             in_hangar = true;
             mp_hangar = true;
             mp_hangar_from = from;
@@ -5847,6 +5873,12 @@ int main(int argc, char** argv) {
                         }
                         my_save = n.save;
                         my_save_known = true;
+                        if (mp_hangar) { // (the lobby's rules may have come after it opened)
+                            hangar.vault = banks_shared();
+                            if (fitting) {
+                                fitting->vault = hangar.vault;
+                            }
+                        }
                         // Once it has taken the last change sent (n.save.change), a copy unlike
                         // the Hangar's is the host's word: some of it refused, or points banked.
                         // An earlier number is on its way there, not a refusal.

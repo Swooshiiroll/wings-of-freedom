@@ -335,14 +335,14 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
 - **Banks:** Individual / Shared. Default: **Individual** (today).
   - Hint: *Individual: points are banked by each player. Shared: players bank points into a shared
     pool.*
-  - **Shared** makes a **team purse**, kept on the co-op save as its **vault** and **never split** (owner,
+  - **Shared** makes the co-op save's **vault** (the owner's word), **never split** (owner,
     2026-12-15; `coop_saves.md`, which replaces the purse split at a game's end planned before):
-    - every landing's banked points (after the bonuses) go into the purse, whatever the nation of
+    - every landing's banked points (after the bonuses) go into the vault, whatever the nation of
       the plane flown;
     - anyone in the save spends it in the Hangar, on any nation's planes and fits, as much as they
       like: one player can spend all of it (owner);
     - what they buy goes into their own data file in the save;
-    - The Hangar shows the purse in place of the player's points. The host keeps the purse and
+    - The Hangar shows VAULT in place of the player's points. The host keeps the vault and
       checks every purchase from it, as it checks a save's (`multiplayer.md`, Your game never
       writes your save).
   - **Individual** keeps each player's points in their own data file for the save (owner,
@@ -655,7 +655,8 @@ The owner's rule (2026-12-14):
 - **An old slot:** loads with the default rules, but Enemy Aim and Collisions from `settings.txt`
   (owner).
 - **A player on an older version:** refused as today (the protocol changes).
-- **A player leaves before the game ends under Banks Shared:** no share of the purse (owner).
+- **A player leaves before the game ends under Banks Shared:** nothing to share: the vault stays on
+  the co-op save (`coop_saves.md`; before, no share of the purse, owner).
 
 ## Acceptance
 
