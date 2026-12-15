@@ -359,8 +359,8 @@ TEST_CASE("Under Runway Usage Once the strip says to clear the wave, with no tim
     in.runway_warn_s = 3600.0f;
     in.runway_once = true;
     CHECK(panel_message(in).text == "RUNWAY CLOSED - CLEAR THE WAVE");
-    in.sos_key = "P";
-    CHECK(panel_message(in).text == "RUNWAY CLOSED - CLEAR THE WAVE   HOLD P: SOS");
+    in.sos_key = "P"; // no SOS key after it under Once (owner, 2026-12-14)
+    CHECK(panel_message(in).text == "RUNWAY CLOSED - CLEAR THE WAVE");
 }
 
 TEST_CASE("The base panel: take off, shop or stand down; no shop after an SOS") {

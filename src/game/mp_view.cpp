@@ -487,14 +487,16 @@ void lobby_361(SDL_Renderer* r, const MpSample& m, int w, int h) {
         text(r, x, 172.0f, "YOUR PLANE", kDim);
         text(r, x + 96.0f, 172.0f, std::string(plane_type(m.players[you].plane).name), kTitle);
     }
+    // The countdown once everyone's Ready; no WAITING FOR line before (owner, 2026-12-14): the
+    // READY column says who isn't.
     const bool ready = all_ready(people);
-    const std::string waiting = "WAITING FOR ";
-    text(r, x, 186.0f,
-         ready && m.countdown_s >= 0.0f
-             ? "STARTING IN " + std::to_string(static_cast<int>(std::ceil(m.countdown_s)))
-         : ready ? std::string("EVERYONE IS READY")
-                 : waiting + waiting_for(people, chars_in(lw - width_of(waiting))),
-         ready ? kGood : kWarn);
+    if (ready) {
+        text(r, x, 186.0f,
+             m.countdown_s >= 0.0f
+                 ? "STARTING IN " + std::to_string(static_cast<int>(std::ceil(m.countdown_s)))
+                 : std::string("EVERYONE IS READY"),
+             kGood);
+    }
 
     LobbyView v;
     v.host = m.you == 0 && you < m.players.size() && m.players[you].host;
@@ -523,7 +525,7 @@ void lobby_361(SDL_Renderer* r, const MpSample& m, int w, int h) {
         }
     }
     const bool asking = m.lobby_says.find("PRESS AGAIN") != std::string::npos ||
-                        m.lobby_says.find("CHANGED THE RULES") != std::string::npos;
+                        m.lobby_says.find("RULES CHANGED") != std::string::npos;
     centred(r, 0.0f, fw(w), 230.0f, m.lobby_says, asking ? kWarn : kDim);
     hint(r, w, h,
          m.lobby_in_list ? "UP/DOWN: SEAT   ENTER: CHOOSE   ESC: TO THE BUTTONS"
@@ -540,13 +542,12 @@ void button_pair(SDL_Renderer* r, const SDL_FRect& d, float y, const char* a, fl
     button(r, {left + aw + gap, y, bw, 16.0f}, b, lit == 1, true);
 }
 
-// The host lit a free seat (owner: FILL THIS SEAT WITH A BOT?).
+// The host lit a free seat (owner, 2026-12-14: ADD A BOT?, and nothing more).
 void fill_dialog(SDL_Renderer* r, const MpSample& m, int w, int h) {
     lobby_361(r, m, w, h);
-    const SDL_FRect d = dialog(r, w, h, 310.0f, 72.0f);
-    centred(r, d.x, d.w, d.y + 10.0f, "FILL THIS SEAT WITH A BOT?", kTitle);
-    centred(r, d.x, d.w, d.y + 24.0f, "A player joining later takes its seat.", kDim);
-    button_pair(r, d, d.y + 46.0f, "YES", 64.0f, "NO", 64.0f, m.fill_button);
+    const SDL_FRect d = dialog(r, w, h, 200.0f, 56.0f);
+    centred(r, d.x, d.w, d.y + 10.0f, "ADD A BOT?", kTitle);
+    button_pair(r, d, d.y + 30.0f, "YES", 64.0f, "NO", 64.0f, m.fill_button);
 }
 
 // The bot's panel: its behaviour, skill and whose plane it copies (owner); a new one's ADD BOT or
@@ -587,8 +588,11 @@ void bot_dialog(SDL_Renderer* r, const MpSample& m, int w, int h) {
                                            "plane and fits."
                                          : "The player whose plane and fits it copies.")
                                  : std::string();
-    float y = d.y + 84.0f;
-    lines(r, d.x + 10.0f, y, said, d.w - 20.0f, kDim);
+    float y = d.y + 84.0f; // centred, as the line above it (owner, 2026-12-14)
+    for (const std::string& line : wrap(said, chars_in(d.w - 20.0f))) {
+        centred(r, d.x, d.w, y, line, kDim);
+        y += 10.0f;
+    }
     if (m.bot_new) {
         button_pair(r, d, d.y + 114.0f, "ADD BOT", 72.0f, "CANCEL", 64.0f, m.bot_row - 3);
     } else {
@@ -690,10 +694,13 @@ void ip_pilots_dialog(SDL_Renderer* r, const MpSample& m, int w, int h) {
     pick_dialog(r, m, w, h, "NOBODY HAS PLAYED HERE YET");
 }
 
-// The battle's shade and a panel centred over it.
-SDL_FRect over(SDL_Renderer* r, int w, int h, float pw, float ph, float top) {
+// A panel centred over the battle, the battle shaded behind it unless `shade` is false (the
+// scoreboard, which the owner wants as see-through as the end screen; 2026-12-14, #361).
+SDL_FRect over(SDL_Renderer* r, int w, int h, float pw, float ph, float top, bool shade = true) {
     SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
-    fill(r, {0.0f, 0.0f, fw(w), fw(h)}, kShade);
+    if (shade) {
+        fill(r, {0.0f, 0.0f, fw(w), fw(h)}, kShade);
+    }
     const SDL_FRect panel{std::floor((fw(w) - pw) * 0.5f), top, pw, ph};
     fill(r, panel, kPanelFill);
     return panel;
@@ -740,7 +747,7 @@ void score_table(SDL_Renderer* r, const MpSample& m, float x, float top, bool pi
 
 void scoreboard(SDL_Renderer* r, const MpSample& m, int w, int h) {
     const float ph = 54.0f + fw(m.scores.size()) * 13.0f;
-    const SDL_FRect p = over(r, w, h, 468.0f, ph, 30.0f);
+    const SDL_FRect p = over(r, w, h, 468.0f, ph, 30.0f, false); // no shade, as the end screen
     centred(r, p.x, p.w, p.y + 6.0f,
             std::string(mp_mode_name(m.settings.mode)) + " - WAVE " + std::to_string(m.wave),
             kTitle);
@@ -749,11 +756,11 @@ void scoreboard(SDL_Renderer* r, const MpSample& m, int w, int h) {
 }
 
 // PLAYERS (the host's pause menu, #338 PR 7): each pilot and their ping, KICK or BAN the lit one.
-void players_panel(SDL_Renderer* r, const MpSample& m, int w, int h) {
+void players_panel(SDL_Renderer* r, const MpSample& m, int w, int /*h*/) {
     const auto rows = static_cast<int>(m.scores.size());
     const MpBox p = mp_players_panel(w, rows);
     SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
-    fill(r, {0.0f, 0.0f, fw(w), fw(h)}, kShade);
+    // No shade over the battle, as the end screen (owner, 2026-12-14, #361).
     fill(r, rect(p), kPanelFill);
     centred(r, p.x, p.w, p.y + 6.0f, "PLAYERS", kTitle);
     text(r, p.x + 22.0f, p.y + 20.0f, "PILOT", kDim);
@@ -769,7 +776,7 @@ void players_panel(SDL_Renderer* r, const MpSample& m, int w, int h) {
             }
         }
         swatch(r, b.x + 4.0f, b.y + 3.0f, s.colour);
-        text(r, b.x + 14.0f, b.y + 2.0f, fit_text(s.name, 20), lit ? kTitle : kText);
+        text(r, b.x + 14.0f, b.y + 2.0f, fit_text(s.name, 16), lit ? kTitle : kText);
         text_right(r, b.x + b.w - 6.0f, b.y + 2.0f,
                    s.bot    ? std::string("BOT")
                    : s.host ? std::string("HOST")

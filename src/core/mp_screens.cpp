@@ -430,7 +430,7 @@ MpSample mp_sample_for(MpScreen s) {
         with_bots(m);
         m.lobby_row = 2;
         m.lobby_in_list = true;
-        m.lobby_says = "ROBIN: WINGMAN FOR KESTREL, SEASONED. ENTER: ITS PANEL";
+        m.lobby_says.clear(); // no line for a bot lit (owner, 2026-12-14)
         break;
     case MpScreen::LobbyRuled: // OSPREY's lobby: the host changed the rules, so nobody's Ready
         with_bots(m);
@@ -444,8 +444,8 @@ MpSample mp_sample_for(MpScreen s) {
         m.rules.friendly_fire = FriendlyFire::WeaponsOnly;
         m.rules.sos = SosRule::Unlimited;
         m.rules.banks = BanksRule::Shared;
-        m.lobby_button = 0; // READY
-        m.lobby_says = "THE HOST CHANGED THE RULES: READY AGAIN WHEN YOU ARE";
+        m.lobby_button = 0;                              // READY
+        m.lobby_says = "RULES CHANGED - READY CANCELED"; // (owner, 2026-12-14)
         break;
     case MpScreen::BotFill: // the free seat lit, and its question
         with_bots(m);
@@ -477,7 +477,7 @@ MpSample mp_sample_for(MpScreen s) {
         with_bots(m);
         m.players_row = 2;
         m.players_button = -1;
-        m.players_says = "Bots are changed in the lobby.";
+        m.players_says.clear(); // no line for a bot lit (owner, 2026-12-14)
         break;
     default:
         break;

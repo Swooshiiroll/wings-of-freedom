@@ -20,7 +20,9 @@ them under its version (see CLAUDE.md, "Releasing").
   `--runway once` (RUNWAY CLOSED - CLEAR THE WAVE), drawn from samples for the owner's approval.
   The rules' data (`core/game_rules.*`: rows, defaults, greying, Red-Settings, hints, the lobby's
   summary) and the bots' (`core/bots.*`: behaviours, skills, the owner's 46 callsigns) are in the
-  core for step 2. Nothing in the game changes yet.
+  core for step 2. `--tips off` turns Navigation Tips off for a shot. In the game, only the co-op
+  scoreboard and PLAYERS change (owner, from the mock-ups): no shade over the battle behind them,
+  as the end screen, and PLAYERS 232 px wide (was 300).
 - **Bigger land, and a 16-mile map** (#342): the land is drawn at about real size next to your
   plane, which looked far too big for it: fields 100 to 400 m a side (they were 45 to 110 m),
   roads 8 u wide on a 2,048 u grid, the river 96 u wide with a bend every 1,024 u, and the front

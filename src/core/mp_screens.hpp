@@ -207,7 +207,7 @@ enum class MpScreen : std::uint8_t {
     RulesGuest,     // a player reading the host's rules
     LobbyBots,      // the lobby with bots, the host lighting one
     LobbyRuled,     // a player's lobby after the host changed the rules
-    BotFill,        // FILL THIS SEAT WITH A BOT?
+    BotFill,        // ADD A BOT?
     BotPanel,       // a new bot's panel
     BotEdit,        // a bot's panel reopened, with REMOVE
     ScoreboardBots, // the scoreboard with bots
@@ -289,7 +289,7 @@ struct MpSample {
     GameRules rules{};
     RulesPage rules_page{};
     bool rules_read_only = false;
-    // The seat being filled (FILL THIS SEAT WITH A BOT?: YES 0, NO 1), and the bot's panel: its
+    // The seat being filled (ADD A BOT?: YES 0, NO 1), and the bot's panel: its
     // callsign, its setup, the row lit (BEHAVIOUR, SKILL, PLANE, then its two buttons), and
     // whether it's new (ADD BOT, CANCEL) or reopened (DONE, REMOVE).
     int fill_button = 0;

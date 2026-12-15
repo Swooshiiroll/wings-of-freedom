@@ -1229,7 +1229,8 @@ MpBox mp_ip_add_field(int view_w, int view_h) noexcept {
 }
 
 MpBox mp_players_panel(int view_w, int rows) noexcept {
-    constexpr float kW = 300.0f;
+    constexpr float kW = 232.0f; // thinner (owner, 2026-12-14, #361): its three buttons, and a
+                                 // little room
     return {std::floor((static_cast<float>(view_w) - kW) * 0.5f), 40.0f, kW,
             78.0f + static_cast<float>(rows) * 13.0f};
 }

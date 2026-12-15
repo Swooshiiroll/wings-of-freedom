@@ -425,9 +425,10 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
 ### Filling a seat
 
 - **In the lobby** (owner), the host clicks an empty seat (a "—" row in the pilot list), or lights
-  it from the keys, and is asked whether to fill it with a bot: **FILL THIS SEAT WITH A BOT?**
-  (owner). Yes opens **the bot's panel**, set per bot (owner). The look of the prompt, the panel
-  and the bot's rows (WINGS FOR OSPREY, BOT, below) is settled by the step-1 mock-ups.
+  it from the keys, and is asked whether to fill it with a bot: **ADD A BOT?**, YES or NO, and
+  nothing more (owner, from the step-1 mock-ups; it was FILL THIS SEAT WITH A BOT?). Yes opens
+  **the bot's panel**, set per bot (owner). The look of the prompt, the panel and the bot's rows
+  (WINGS FOR OSPREY, BOT, below) is settled by the step-1 mock-ups.
   - **BEHAVIOUR:** Hunter / Wingman / Wingman, then hunter / Bomber hunter. Bomber hunter is greyed
     until bombers are back in the waves (owner). A new bot starts as a **Wingman** (owner), on the
     host, whose plane PLANE copies.
