@@ -55,7 +55,10 @@ started without the launcher uses the same saves.
   - `version = 0.1.1-pre.3`: the version that last saved it;
   - `saved = 2026-12-05 14:32`: when (local time);
   - `rules.style = mixed` and the like: its game rules, one line a rule (#361,
-    `bots_and_rules.md`). A slot without them is from before the rules.
+    `bots_and_rules.md`). A slot without them is from before the rules, and its rules are fixed at
+    once;
+  - `rules.locked = yes|no`: fixed since its first campaign run (`coop_saves.md`); rules without
+    this line (written by v0.1.1-pre.18 or pre.19) count as fixed.
 - **Names** (proposed): 1 to 24 characters of letters, digits, spaces and `- _ ' ( ) . !`; not
   starting or ending with a space or dot; no two the same ignoring case (Windows can't tell them
   apart); and not a name Windows reserves (CON, PRN, AUX, NUL, COM1-9, LPT1-9).

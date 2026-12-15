@@ -363,10 +363,16 @@ TEST_CASE("A slot's rules are fixed after its first campaign run; an older slot'
     SlotStamp old;
     CHECK(from_slot("version = 0.1.0\nus.points = 5\n", back, old, errors));
     CHECK(slot_rules_locked(old));
-    // A bad lock line is reported.
+    // Rules written before the lock (v0.1.1-pre.18 or pre.19, no lock line): fixed (owner).
+    SlotStamp early;
+    CHECK(from_slot("rules.waves = 1:1\nus.points = 5\n", back, early, errors));
+    CHECK(slot_rules_locked(early));
+    // A bad lock line is reported, and fails closed: fixed.
     SlotStamp bad;
     std::string said;
     CHECK_FALSE(from_slot("rules.locked = maybe\n", back, bad, said));
+    CHECK(said.find("line 1") != std::string::npos);
+    CHECK(slot_rules_locked(bad));
 }
 
 TEST_CASE("A fixed slot's page is read-only and goes back to the plane screen") {
@@ -378,6 +384,10 @@ TEST_CASE("A fixed slot's page is read-only and goes back to the plane screen") 
     CHECK(rules_input(p, fixed, r, MenuInput::Right, kRulesArea) == RulesDo::None);
     CHECK(r == kept);
     CHECK(rule_hint(fixed, RuleId::Back, r) == "Back to the plane screen.");
+    RulesContext guest; // the lobby's, as before
+    guest.read_only = true;
+    CHECK(rule_hint(guest, RuleId::Back, r) == "The host sets the rules. Back to the lobby.");
+    CHECK(rule_hint(RulesContext{}, RuleId::Back, r) == "Back to the lobby.");
     const std::vector<RuleLine> lines = rules_lines(fixed, r);
     CHECK(line_of(lines, RuleId::Reset) < 0); // no RESET TO DEFAULTS
 }

@@ -4323,11 +4323,6 @@ int main(int argc, char** argv) {
 
         // Leaving the hangar to fly the chosen plane.
         const auto fly_from_hangar = [&]() {
-            // A campaign run fixes the slot's rules (owner, 2026-12-15; Training never does).
-            if (inside_save && !slot_locked) {
-                slot_locked = true;
-                save_slot();
-            }
             const NationProgress& n = my_progress();
             const auto step_index = static_cast<std::size_t>(n.flying);
             player_type = fighter_line(nation)[step_index];
@@ -4344,6 +4339,11 @@ int main(int argc, char** argv) {
             if (!prepare_sprites()) {
                 exit_code = 1;
                 running = false;
+            } else if (inside_save && !slot_locked) {
+                // The run starts: it fixes the slot's rules (owner, 2026-12-15; Training never
+                // does).
+                slot_locked = true;
+                save_slot();
             }
             new_run();
             in_hangar = false;

@@ -477,7 +477,9 @@ std::string rule_hint(const RulesContext& ctx, RuleId id, const GameRules& r) {
                    "stays ticked.";
         }
         if (ctx.allied_pilot) {
-            return "An Allied pilot always fights Germany. A German pilot can choose here.";
+            return ctx.read_only
+                       ? "An Allied pilot always fights Germany."
+                       : "An Allied pilot always fights Germany. A German pilot can choose here.";
         }
         return "Each run fights one of the nations ticked, picked at random. One always stays "
                "ticked.";

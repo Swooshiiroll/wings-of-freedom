@@ -414,8 +414,10 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
   - `settings.txt` **keeps carrying** `enemy_aim` and `mid_air_collisions`, though Options no
     longer shows them, so an older slot imports them whenever it's first opened, however late
     (owner). A save file is only touched when it's opened.
-  - A slot that comes in with Tight or Enemies Only shows them red and stops earning the looks
-    (below) until the row is set back.
+  - A slot that comes in with Tight or Enemies Only shows them red and, its rules fixed at once,
+    keeps them: it earns no looks from then on (owner, 2026-12-15).
+  - A slot whose rules were written by v0.1.1-pre.18 or pre.19 (no lock mark) counts as fixed
+    (owner, 2026-12-15).
 - **Training** keeps its own Rules page. Its runway and SOS keep today's numbers, and its enemy aim
   and collisions come from the slot's game rules (owner).
 - **The multiplier alone:** a landing is everyone on the ground, so in singleplayer a landing

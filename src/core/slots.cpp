@@ -44,6 +44,7 @@ bool from_slot(std::string_view text, Progress& g, SlotStamp& stamp, std::string
     std::string_view left = text;
     int line = 0;
     bool ok = true;
+    bool lock_seen = false; // a `rules.locked` line
     while (!left.empty()) {
         ++line;
         const auto nl = left.find('\n');
@@ -63,9 +64,12 @@ bool from_slot(std::string_view text, Progress& g, SlotStamp& stamp, std::string
         } else if (eq != std::string_view::npos && key.starts_with("rules.")) {
             // The game rules (#361): read here, so progress never sees them.
             stamp.has_rules = true;
-            const bool lock_line = key == "rules.locked" && (value == "yes" || value == "no");
-            stamp.rules_locked = lock_line ? value == "yes" : stamp.rules_locked;
-            if (!lock_line && !rule_from_text(key.substr(6), value, stamp.rules)) {
+            const bool lock_line = key == "rules.locked";
+            lock_seen = lock_seen || lock_line;
+            // (A value not understood fails closed: locked.)
+            stamp.rules_locked = lock_line ? value != "no" : stamp.rules_locked;
+            if (lock_line ? value != "yes" && value != "no"
+                          : !rule_from_text(key.substr(6), value, stamp.rules)) {
                 errors += "line " + std::to_string(line) + ": " + std::string(key) + " = " +
                           std::string(value) + " isn't understood\n";
                 ok = false;
@@ -74,6 +78,11 @@ bool from_slot(std::string_view text, Progress& g, SlotStamp& stamp, std::string
             rest.append(raw);
         }
         rest.push_back('\n');
+    }
+    // Rules with no lock line: written by v0.1.1-pre.18 or pre.19, before the lock; they count as
+    // fixed (owner, 2026-12-15).
+    if (stamp.has_rules && !lock_seen) {
+        stamp.rules_locked = true;
     }
     const bool rest_ok = from_progress(rest, g, errors, prices);
     return ok && rest_ok;
