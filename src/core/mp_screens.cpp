@@ -266,9 +266,58 @@ int base_row_step(int row, int dir, bool sos, bool hangar_open) noexcept {
 
 namespace {
 constexpr std::array<const char*, kMpScreens> kScreenNames = {
-    "mp-name",    "mp",           "mp-host",    "mp-join",   "mp-password",  "mp-refused",
-    "mp-lobby",   "scoreboard",   "spectate",   "mp-base",   "mp-base-sos",  "mp-summary",
-    "mp-joining", "mp-give-save", "mp-ip-list", "mp-ip-add", "mp-ip-pilots", "players"};
+    "mp-name", "mp", "mp-host", "mp-join", "mp-password", "mp-refused", "mp-lobby", "scoreboard",
+    "spectate", "mp-base", "mp-base-sos", "mp-summary", "mp-joining", "mp-give-save", "mp-ip-list",
+    "mp-ip-add", "mp-ip-pilots", "players",
+    // #361's mock-ups
+    "mp-rules", "mp-rules-mid", "mp-rules-end", "mp-rules-guest", "mp-lobby-bots", "mp-lobby-ruled",
+    "mp-bot-fill", "mp-bot-panel", "mp-bot-edit", "scoreboard-bots", "players-bots"};
+
+// #361's samples: a lobby of three players and two bots, three seats free (one between them).
+void with_bots(MpSample& m) {
+    m.lobby_says.clear(); // each screen says its own
+    LobbyPlayer robin{"ROBIN", 2, PlaneId::P36A, true, false, 0};
+    robin.bot = true; // a Seasoned Wingman on KESTREL, the host: a new bot's setup
+    LobbyPlayer open_seat{"", 3, PlaneId::P12E, false, false, 0};
+    open_seat.empty = true;
+    LobbyPlayer swift{"SWIFT", 5, PlaneId::Gladiator1, true, false, 0};
+    swift.bot = true;
+    swift.setup = {BotBehaviour::Hunter, BotSkill::Veteran, 1}; // OSPREY's plane
+    m.players = {
+        {"KESTREL", 0, PlaneId::P36A, true, true, 0},
+        {"OSPREY", 1, PlaneId::Gladiator1, true, false, 38},
+        robin,
+        open_seat,
+        {"WREN", 4, PlaneId::P26A, false, false, 61},
+        swift,
+    };
+    ScoreRow robin_score{"ROBIN", 2, PlaneId::P36A, 4, 1, 0, 0, 0, false, false};
+    robin_score.bot = true;
+    ScoreRow swift_score{"SWIFT", 5, PlaneId::Gladiator1, 2, 0, 0, 0, 0, false, false};
+    swift_score.bot = true;
+    m.scores = {
+        {"KESTREL", 0, PlaneId::P36A, 5, 1, 900, 1450, 0, false, true},
+        {"OSPREY", 1, PlaneId::Gladiator1, 3, 0, 900, 2100, 38, false, false},
+        robin_score,
+        {"WREN", 4, PlaneId::P26A, 1, 2, 0, 600, 61, true, false},
+        swift_score,
+    };
+    // Some rules changed, one of them red.
+    m.rules.waves = WaveScaling::Half;
+    m.rules.life = LifeRule::Permadeath;
+    m.rules.points = PointsRule::Split;
+}
+
+// The page lit on `id`, scrolled from the line `from` (RuleId::Back: to its end), or as little
+// more as it takes to show it.
+void rules_on(MpSample& m, const RulesContext& ctx, RuleId id, RuleId from) {
+    const std::vector<RuleLine> lines = rules_lines(ctx, m.rules);
+    m.rules_page.lit = std::max(0, line_of(lines, id));
+    m.rules_page.top =
+        from == RuleId::Back ? static_cast<int>(lines.size()) : std::max(0, line_of(lines, from));
+    rules_keep_visible(m.rules_page, lines, kRulesArea);
+}
+
 } // namespace
 
 const char* mp_screen_name(MpScreen s) noexcept {
@@ -287,7 +336,8 @@ bool parse_mp_screen(std::string_view text, MpScreen& out) noexcept {
 
 bool over_battle(MpScreen s) noexcept {
     return s == MpScreen::Scoreboard || s == MpScreen::Spectate || s == MpScreen::Base ||
-           s == MpScreen::BaseSos || s == MpScreen::Summary || s == MpScreen::Players;
+           s == MpScreen::BaseSos || s == MpScreen::Summary || s == MpScreen::Players ||
+           s == MpScreen::ScoreboardBots || s == MpScreen::PlayersBots;
 }
 
 MpSample mp_sample() {
@@ -343,6 +393,94 @@ MpSample mp_sample_for(MpScreen s) {
         m.players.push_back({"WREN2", 4, PlaneId::P12E, false, false, 80});
         m.lobby_row = 4;
         m.lobby_pilot_new = true;
+    }
+
+    // #361's mock-ups (design/bots_and_rules.md).
+    const RulesContext host;
+    switch (s) {
+    case MpScreen::Rules: // two nations ticked, half the enemies (red), Wave Scaling lit
+        with_bots(m);
+        m.rules.enemy_nations = kEnemyGermany | kEnemyUK;
+        rules_on(m, host, RuleId::Waves, RuleId::Gameplay);
+        break;
+    case MpScreen::RulesMid: // the runway always open (red): the SOS rows greyed, never red
+        with_bots(m);
+        m.rules.runway = RunwayUsage::Open;
+        m.rules.life = LifeRule::TimeDelay;
+        m.rules.delay_s = 5; // under 10 s: red
+        rules_on(m, host, RuleId::Runway, RuleId::Collisions);
+        break;
+    case MpScreen::RulesEnd: // the points rows, Per Wave greying Mult. Timer
+        with_bots(m);
+        m.rules.banks = BanksRule::Shared;
+        m.rules.multiplier = MultiplierRule::PerWave;
+        rules_on(m, host, RuleId::Banks, RuleId::Back);
+        break;
+    case MpScreen::RulesGuest: { // OSPREY reads KESTREL's rules
+        with_bots(m);
+        m.you = 1;
+        m.rules_read_only = true;
+        m.rules.enemy_nations = kEnemyGermany | kEnemyUK;
+        RulesContext guest;
+        guest.read_only = true;
+        rules_on(m, guest, RuleId::Waves, RuleId::Gameplay);
+        break;
+    }
+    case MpScreen::LobbyBots: // the host lights ROBIN
+        with_bots(m);
+        m.lobby_row = 2;
+        m.lobby_in_list = true;
+        m.lobby_says.clear(); // no line for a bot lit (owner, 2026-12-14)
+        break;
+    case MpScreen::LobbyRuled: // OSPREY's lobby: the host changed the rules, so nobody's Ready
+        with_bots(m);
+        m.you = 1;
+        m.you_ready = false;
+        for (LobbyPlayer& p : m.players) {
+            p.ready = p.bot; // bots are always Ready (owner)
+        }
+        m.rules.enemy_nations = kEnemyGermany | kEnemyUK;
+        m.rules.style = FightStyle::HitRun;
+        m.rules.friendly_fire = FriendlyFire::WeaponsOnly;
+        m.rules.sos = SosRule::Unlimited;
+        m.rules.banks = BanksRule::Shared;
+        m.lobby_button = 0;                              // READY
+        m.lobby_says = "RULES CHANGED - READY CANCELED"; // (owner, 2026-12-14)
+        break;
+    case MpScreen::BotFill: // the free seat lit, and its question
+        with_bots(m);
+        m.lobby_row = 3;
+        m.lobby_in_list = true;
+        break;
+    case MpScreen::BotPanel: // a new bot: a Seasoned Wingman on the host
+        with_bots(m);
+        m.lobby_row = 3;
+        m.lobby_in_list = true;
+        m.bot_name = "PUFFIN";
+        m.bot = BotSetup{};
+        m.bot_row = 0;
+        m.bot_new = true;
+        break;
+    case MpScreen::BotEdit: // SWIFT's panel reopened
+        with_bots(m);
+        m.lobby_row = 5;
+        m.lobby_in_list = true;
+        m.bot_name = "SWIFT";
+        m.bot = m.players[5].setup;
+        m.bot_row = 1;
+        m.bot_new = false;
+        break;
+    case MpScreen::ScoreboardBots:
+        with_bots(m);
+        break;
+    case MpScreen::PlayersBots: // the host lights ROBIN: no KICK or BAN for a bot
+        with_bots(m);
+        m.players_row = 2;
+        m.players_button = -1;
+        m.players_says.clear(); // no line for a bot lit (owner, 2026-12-14)
+        break;
+    default:
+        break;
     }
     return m;
 }

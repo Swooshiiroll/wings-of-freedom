@@ -186,6 +186,7 @@
 #include "game/mp_view.hpp"
 #include "game/pad_view.hpp"
 #include "game/plane_sprites.hpp"
+#include "game/rules_view.hpp"
 #include "game/showcase_view.hpp"
 #include "game/slots_view.hpp"
 #include "game/ui_draw.hpp"
@@ -239,6 +240,8 @@ struct Options {
     std::string pilot_name;            // --name NAME: yours in it
     std::string password;              // --password P
     float runway_s = 0.0f;             // --runway S: start with it closed
+    bool runway_once = false;          // --runway once: shut until the wave's clear (#361 mock-up)
+    bool tips_off = false;             // --tips off: Navigation Tips off, for a shot (#358)
     float intro_s = -1.0f;             // --intro S: a shot S seconds into the mission intro
     bool sos = false;                  // --sos: call it at the start
     bool hold_fire = false;            // --shot: hold the guns
@@ -265,6 +268,9 @@ struct Options {
     // screen, from samples, for a shot (design/multiplayer.md)
     bool show_mp = false;
     MpScreen mp_screen = MpScreen::Menu;
+    // --menu rules: a save slot's GAME RULES over the campaign plane screen, from a sample (#361's
+    // mock-up; --nation de for a German pilot's)
+    bool sp_rules = false;
     bool mp_hangar = false;         // --menu mp-hangar: the Hangar as a multiplayer save shows it
     bool mp_hangar_base = false;    // --menu mp-hangar-base: opened at base, a sample clock
     const char* game_dir = nullptr; // --game-dir DIR: the saves and settings there instead
@@ -497,7 +503,17 @@ int parse_options(int argc, char** argv, Options& out) {
         } else if (std::strcmp(argv[i], "--training") == 0) {
             out.training = true;
         } else if (std::strcmp(argv[i], "--runway") == 0 && has_value) {
-            out.runway_s = std::strtof(argv[++i], nullptr);
+            ++i;
+            out.runway_once = std::strcmp(argv[i], "once") == 0;
+            // Once has no clock: shut past any shot's end.
+            out.runway_s = out.runway_once ? 3600.0f : std::strtof(argv[i], nullptr);
+        } else if (std::strcmp(argv[i], "--tips") == 0 && has_value) {
+            ++i;
+            if (std::strcmp(argv[i], "off") != 0 && std::strcmp(argv[i], "on") != 0) {
+                std::fprintf(stderr, "--tips takes on or off\n");
+                return 2;
+            }
+            out.tips_off = std::strcmp(argv[i], "off") == 0;
         } else if (std::strcmp(argv[i], "--sos") == 0) {
             out.sos = true;
         } else if (std::strcmp(argv[i], "--range") == 0 && has_value) {
@@ -515,8 +531,10 @@ int parse_options(int argc, char** argv, Options& out) {
             out.mp_hangar = page == "mp-hangar" || out.mp_hangar_base;
             out.fitting_armour_fits = page == "armour-fits";
             out.fitting_armour = page == "armour" || out.fitting_armour_fits;
+            out.sp_rules = page == "rules";
             out.show_hangar = page == "hangar" || page == "fitting" || out.fitting_fits ||
-                              out.fitting_armour || out.show_training_hangar || out.mp_hangar;
+                              out.fitting_armour || out.show_training_hangar || out.mp_hangar ||
+                              out.sp_rules;
             // The fitting screen: over the hangar, Training Options or the base (#262).
             out.show_fitting = page == "fitting" || out.fitting_fits || out.fitting_armour ||
                                page == "upgrades" || page == "shop";
@@ -563,7 +581,10 @@ int parse_options(int argc, char** argv, Options& out) {
                              "shop, end, mp-name, mp, mp-host, mp-join, mp-password, "
                              "mp-refused, mp-lobby, scoreboard, spectate, mp-base, mp-base-sos, "
                              "mp-summary, mp-joining, mp-hangar, mp-hangar-base, mp-give-save, "
-                             "mp-ip-list, mp-ip-add, mp-ip-pilots or players\n");
+                             "mp-ip-list, mp-ip-add, mp-ip-pilots, players, rules, mp-rules, "
+                             "mp-rules-mid, mp-rules-end, mp-rules-guest, mp-lobby-bots, "
+                             "mp-lobby-ruled, mp-bot-fill, mp-bot-panel, mp-bot-edit, "
+                             "scoreboard-bots or players-bots\n");
                 return 2;
             }
         } else if (std::strcmp(argv[i], "--fits") == 0 && has_value) {
@@ -2442,6 +2463,9 @@ int main(int argc, char** argv) {
         }
         if (opts.has_height_rule) {
             settings.your_aim = opts.height_rule;
+        }
+        if (opts.tips_off) {
+            settings.nav_tips = false;
         }
         Menu menu;
         menu.home = nation;
@@ -5703,6 +5727,10 @@ int main(int argc, char** argv) {
                 }
                 game::draw_menu(renderer, menu, settings, tuning.rules.weapon, screen.fit.w,
                                 screen.fit.h); // the options, or Training Options
+                if (opts.sp_rules) {           // #361's mock-up: the save slot's GAME RULES
+                    game::draw_rules_sample(renderer, nation != Nation::Germany, screen.fit.w,
+                                            screen.fit.h);
+                }
                 draw_fit(screen.fit.w, screen.fit.h);
                 if (offered) {
                     game::draw_pad_offer(renderer, pads.family(), pads.name_of(*offered),
@@ -6184,6 +6212,9 @@ int main(int argc, char** argv) {
             const Nation flying_for = training ? plane_type(plane.type).nation : nation;
             PanelState gauges =
                 panel_state(world, you, previous[you], plane, tuning.rules, flying_for);
+            if (opts.runway_once) { // #361's mock-up: shut until the wave's clear, the dial full
+                gauges.runway_closed_s = gauges.runway_full_s;
+            }
             const AutoLevel level_now = auto_level_in_use(settings, pads.any()); // #325
             gauges.assisted =
                 level_now == AutoLevel::Assisted || level_now == AutoLevel::AssistGlide;
@@ -6239,6 +6270,7 @@ int main(int argc, char** argv) {
                 const bool southward = std::cos(plane.heading_deg * 3.14159265f / 180.0f) < 0.0f;
                 if (base.closed_s > 0.0f && southward && plane.y <= reach) {
                     said.runway_warn_s = base.closed_s;
+                    said.runway_once = opts.runway_once;
                     const KeyPair& call = settings.keys[static_cast<std::size_t>(Action::Sos)];
                     const int code = call.main != kNoKey ? call.main : call.alt;
                     if (!base.sos_used && code != kNoKey) {
@@ -6422,6 +6454,7 @@ int main(int argc, char** argv) {
                 MessageInput runway;
                 runway.turning_back = said.turning_back;
                 runway.runway_warn_s = said.runway_warn_s;
+                runway.runway_once = said.runway_once;
                 runway.sos_key = said.sos_key;
                 draw_text_centred(renderer, fit.w, static_cast<float>(ui_h) * 0.25f,
                                   {panel_message(runway).text}, SDL_Color{255, 96, 72, 255});

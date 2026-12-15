@@ -94,6 +94,11 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
 - **Reset to defaults** at the bottom, above **Back** (owner).
 - **It scrolls** (owner), keeping the lit row in view, as the slot list does: it's longer than the
   screen.
+- **Spacing** (owner, from the step-1 mock-ups): a blank line between the sections, a gap between
+  the options, and a much smaller one between an option and its sub-rows, so they read as one.
+- **One style for both pages** (owner, from the step-1 mock-ups): a large framed panel over the
+  screen it opens from (the lobby, or the campaign plane screen), shaded behind. With Navigation
+  Tips off the list also takes the key line's room.
 - **Red-Settings** (owner): each choice in the Red column of the table in Red-Settings and the
   looks (below) shows its value in red.
 
@@ -420,9 +425,10 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
 ### Filling a seat
 
 - **In the lobby** (owner), the host clicks an empty seat (a "—" row in the pilot list), or lights
-  it from the keys, and is asked whether to fill it with a bot: **FILL THIS SEAT WITH A BOT?**
-  (owner). Yes opens **the bot's panel**, set per bot (owner). The look of the prompt, the panel
-  and the bot's rows (WINGS FOR OSPREY, BOT, below) is settled by the step-1 mock-ups.
+  it from the keys, and is asked whether to fill it with a bot: **ADD A BOT?**, YES or NO, and
+  nothing more (owner, from the step-1 mock-ups; it was FILL THIS SEAT WITH A BOT?). Yes opens
+  **the bot's panel**, set per bot (owner). The look of the prompt, the panel and the bot's rows
+  (WINGS FOR OSPREY, BOT, below) is settled by the step-1 mock-ups.
   - **BEHAVIOUR:** Hunter / Wingman / Wingman, then hunter / Bomber hunter. Bomber hunter is greyed
     until bombers are back in the waves (owner). A new bot starts as a **Wingman** (owner), on the
     host, whose plane PLANE copies.

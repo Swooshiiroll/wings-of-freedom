@@ -13,6 +13,17 @@ them under its version (see CLAUDE.md, "Releasing").
   singleplayer runs get too. Easier choices show red (Red-Settings), and the paint looks are
   earned only without them. Defaults are today's game, apart from a few differences the doc
   lists. No code yet.
+- **Bots and the game rules, the screens' mock-ups** (#361, step 1): `--shot` with `--menu
+  mp-rules`, `mp-rules-mid`, `mp-rules-end`, `mp-rules-guest`, `mp-lobby-bots`, `mp-lobby-ruled`,
+  `mp-bot-fill`, `mp-bot-panel`, `mp-bot-edit`, `scoreboard-bots`, `players-bots` and `rules`
+  (a save slot's page over the campaign plane screen; `--nation de` for a German pilot's), and
+  `--runway once` (RUNWAY CLOSED - CLEAR THE WAVE), drawn from samples for the owner's approval.
+  The rules' data (`core/game_rules.*`: rows, defaults, greying, Red-Settings, hints, the lobby's
+  summary) and the bots' (`core/bots.*`: behaviours, skills, the owner's 46 callsigns) are in the
+  core for step 2. `--tips off` turns Navigation Tips off for a shot. In the game, only the co-op
+  scoreboard and PLAYERS change (owner, from the mock-ups): no shade over the battle behind them,
+  as the end screen, and PLAYERS 232 px wide (was 300) and tight at the bottom (a line taller
+  only while it asks KICK X? PRESS AGAIN).
 - **Bigger land, and a 16-mile map** (#342): the land is drawn at about real size next to your
   plane, which looked far too big for it: fields 100 to 400 m a side (they were 45 to 110 m),
   roads 8 u wide on a 2,048 u grid, the river 96 u wide with a bend every 1,024 u, and the front
