@@ -760,8 +760,13 @@ void players_panel(SDL_Renderer* r, const MpSample& m, int w, int /*h*/) {
     const auto rows = static_cast<int>(m.scores.size());
     const MpBox p = mp_players_panel(w, rows);
     SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
-    // No shade over the battle, as the end screen (owner, 2026-12-14, #361).
-    fill(r, rect(p), kPanelFill);
+    // No shade over the battle, as the end screen (owner, 2026-12-14, #361); a line taller only
+    // while it says something (KICK X? PRESS AGAIN).
+    SDL_FRect panel = rect(p);
+    if (!m.players_says.empty()) {
+        panel.h += 12.0f;
+    }
+    fill(r, panel, kPanelFill);
     centred(r, p.x, p.w, p.y + 6.0f, "PLAYERS", kTitle);
     text(r, p.x + 22.0f, p.y + 20.0f, "PILOT", kDim);
     text_right(r, p.x + p.w - 14.0f, p.y + 20.0f, "PING", kDim);
