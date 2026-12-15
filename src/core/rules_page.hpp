@@ -8,6 +8,7 @@
 #include "core/game_rules.hpp"
 #include "core/menu.hpp"
 #include "core/rng.hpp"
+#include "core/slots.hpp"
 
 namespace wof {
 
@@ -37,10 +38,10 @@ enum class RulesDo : std::uint8_t {
 bool rules_step(const RulesContext& ctx, GameRules& r, RuleId id, int dir);
 
 // Keys (as MenuInput): Up and Down light the next line that can be lit, round the ends, past the
-// greyed rows, headings and blank lines; Left and Right step the lit rule; Enter steps it on,
-// ticks a nation, or presses a button (RESET TO DEFAULTS: every rule back to its default; BACK);
-// Esc goes back. A read-only page only moves and goes back. The lit line stays on its rule when
-// the rows change round it, and shown in `area` pixels (rules_area).
+// greyed rows, headings and blank lines; Left and Right step the lit rule, or tick the lit nation
+// (owner); Enter steps it on, ticks a nation, or presses a button (RESET TO DEFAULTS: every rule
+// back to its default; BACK); Esc goes back. A read-only page only moves and goes back. The lit
+// line stays on its rule when the rows change round it, and shown in `area` pixels (rules_area).
 RulesDo rules_input(RulesPage& p, const RulesContext& ctx, GameRules& r, MenuInput in, int area);
 
 // The mouse, in view pixels: the line under a point (only one that can be lit), or -1.
@@ -48,11 +49,12 @@ RulesDo rules_input(RulesPage& p, const RulesContext& ctx, GameRules& r, MenuInp
                             int area, float px, float py) noexcept;
 // Pointing lights a line (one that can be lit).
 void rules_hover(RulesPage& p, const std::vector<RuleLine>& lines, int line) noexcept;
-// A click on line `line` at `px`: it's lit, then as Enter, except that a rule steps back on its
-// "<" and on anywhere else.
+// A click on line `line` at `px`: it's lit, then as Enter, except that a rule steps back on and
+// around its "<" (as the Options rows), and on anywhere else, its label too.
 RulesDo rules_click(RulesPage& p, const RulesContext& ctx, GameRules& r, int line, float px,
                     int view_w, int area);
-// The wheel: `notches` lines down (negative: up), as Down and Up without going round the ends.
+// The wheel: the list scrolls `notches` lines down (negative: up), never past its ends; the lit
+// line stays where it is (owner, 2026-12-15) until it's pointed at or a key moves it.
 void rules_wheel(RulesPage& p, const RulesContext& ctx, const GameRules& r, int notches, int area);
 
 // --- Saved -------------------------------------------------------------------------------------
@@ -68,5 +70,14 @@ bool rule_from_text(std::string_view key, std::string_view value, GameRules& r);
 // rules, at random; all of them when none is ticked. With every foe ticked it's pick_enemy's own
 // draw, and with one there's no draw.
 [[nodiscard]] Nation pick_run_enemy(Nation home, const GameRules& r, Rng& rng) noexcept;
+
+// A save slot's rules as it opens (#361): the ones it was saved with; a slot from before them
+// (no `rules.*` lines) the defaults, with Options' old Enemy Aim and Collisions from settings.txt
+// as their nearest rules (owner).
+[[nodiscard]] GameRules slot_rules_from(const SlotStamp& stamp, HeightRule enemy_aim,
+                                        bool collisions) noexcept;
+// The rules a singleplayer battle flies: the slot's, or the defaults outside a save (and in a
+// shot). Training takes only their Enemy Aim and Collisions, on the defaults (owner).
+[[nodiscard]] GameRules run_rules(const GameRules& slot, bool inside_save, bool training) noexcept;
 
 } // namespace wof

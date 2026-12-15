@@ -345,7 +345,7 @@ You judge other planes' heights from their **shadows only**. There are no height
 
 Under auto-aim, a round's climb is set when it's fired, toward the nearest plane or drone in the
 cone. Its hit is then tested with the forgiving band. **G** cycles your rule (`--height-rule
-forgiving|strict|auto` sets it for one run).
+loose|tight|auto` sets it for one run; forgiving and strict, the old names, still read, #361).
 
 ### Bombs
 
@@ -777,8 +777,9 @@ from the same sides and in the same count, taking one of the 6 places.
     there either.
   - **Options** (grouped in #358, `menus.md`): **Display** (zoom, fullscreen, units, frame rate,
     VSync, needle wag), **Audio** (from #210), **Controls** (Keyboard and Controller tabs) and
-    **Gameplay** (Auto-Leveling, Aiming Tolerance, Enemy Aim, Collisions, Targeting Aid, Target
-    Assistance, Cockpit Damage (`dashboard.md`), Navigation Tips).
+    **Gameplay** (Auto-Leveling, Aiming Tolerance, Targeting Aid, Target Assistance, Cockpit Damage
+    (`dashboard.md`), Navigation Tips; Enemy Aim and Collisions moved to each save slot's GAME
+    RULES, #361).
   - **Controls:** two keys per action. Binding a key already in use moves it here; Delete clears
     one; reset to defaults. Esc and F1-F12 are reserved.
   - Menus take arrows (or W/S), Enter and Esc, and the mouse. The title and plane screens (`menus.md`) work

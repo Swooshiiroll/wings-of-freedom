@@ -308,7 +308,10 @@ RulesDo rules_input(RulesPage& p, const RulesContext& ctx, GameRules& r, MenuInp
             return RulesDo::None;
         }
         const RuleLine& l = lines[static_cast<std::size_t>(p.lit)];
-        if (l.kind != RuleKind::Row) { // a tick changes with Enter, a button presses with it
+        if (l.kind == RuleKind::Tick) {
+            return press(p, ctx, r, 1, area); // Enter or Left/Right ticks it (owner)
+        }
+        if (l.kind != RuleKind::Row) { // a button presses with Enter only
             return RulesDo::None;
         }
         return press(p, ctx, r, in == MenuInput::Left ? -1 : 1, area);
@@ -337,9 +340,11 @@ int rules_hit(const RulesPage& p, const std::vector<RuleLine>& lines, int view_w
             break;
         }
         const RuleLine& l = lines[static_cast<std::size_t>(at)];
-        // The line with the gap above its text.
+        // The line's lit bar starts 2 px over its text (game/rules_view.cpp): its band, the line's
+        // height from there.
         const float h = static_cast<float>(line_height(l));
-        if (py >= y && py < y + h) {
+        const float top = y + static_cast<float>(line_text_y(l)) - 2.0f;
+        if (py >= top && py < top + h) {
             return line_choosable(l) ? at : -1;
         }
         y += h;
@@ -365,10 +370,11 @@ RulesDo rules_click(RulesPage& p, const RulesContext& ctx, GameRules& r, int lin
     const RuleLine& l = lines[static_cast<std::size_t>(line)];
     int dir = 1;
     if (l.kind == RuleKind::Row) {
-        // "< value >" at the list's right, 6 px in (game/rules_view.cpp): back on its "<".
+        // "< value >" at the list's right, 6 px in (game/rules_view.cpp): back on and around its
+        // "<", as the Options rows (arrow_dir); on anywhere else, the label too.
         const float right = rules_list_x(view_w) + kRulesListW - 6.0f;
         const float left = right - static_cast<float>(l.value.size() + 4) * kGlyphW;
-        dir = px < left + kGlyphW ? -1 : 1;
+        dir = px >= left - kGlyphW && px < left + 2.0f * kGlyphW ? -1 : 1;
     }
     return press(p, ctx, r, dir, area);
 }
@@ -378,11 +384,13 @@ void rules_wheel(RulesPage& p, const RulesContext& ctx, const GameRules& r, int 
     if (lines.empty()) {
         return;
     }
-    for (int i = notches < 0 ? -notches : notches; i > 0; --i) {
-        p.lit = next_lit(lines, std::clamp(p.lit, 0, static_cast<int>(lines.size()) - 1),
-                         notches < 0 ? -1 : 1, false);
+    // The list scrolls under the pointer; the lit line stays (owner, 2026-12-15).
+    const auto count = static_cast<int>(lines.size());
+    int last_top = 0;
+    while (last_top < count && last_top + rules_shown(lines, last_top, area) < count) {
+        ++last_top;
     }
-    rules_keep_visible(p, lines, area);
+    p.top = std::clamp(p.top + notches, 0, last_top);
 }
 
 std::string rules_to_text(const GameRules& r, std::string_view prefix) {
@@ -517,6 +525,27 @@ Nation pick_run_enemy(Nation home, const GameRules& r, Rng& rng) noexcept {
     }
     const std::uint32_t i = count > 1 ? rng.next_below(static_cast<std::uint32_t>(count)) : 0u;
     return ticked[static_cast<std::size_t>(i)];
+}
+
+GameRules slot_rules_from(const SlotStamp& stamp, HeightRule enemy_aim, bool collisions) noexcept {
+    GameRules r = stamp.rules;
+    if (!stamp.has_rules) { // from before the rules: Options' old two, once
+        r.enemy_aim = enemy_aim_of(enemy_aim);
+        r.collisions = collisions_of(collisions);
+    }
+    return r;
+}
+
+GameRules run_rules(const GameRules& slot, bool inside_save, bool training) noexcept {
+    const GameRules defaults = default_rules(RulesContext{false, false, false});
+    const GameRules& mine = inside_save ? slot : defaults;
+    if (!training) {
+        return mine;
+    }
+    GameRules r = defaults;
+    r.enemy_aim = mine.enemy_aim;
+    r.collisions = mine.collisions;
+    return r;
 }
 
 } // namespace wof

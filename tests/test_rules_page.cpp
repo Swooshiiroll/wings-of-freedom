@@ -96,13 +96,19 @@ TEST_CASE("Left and Right step a rule round its choices; a slot's SOS has no Onc
     CHECK(r.cooldown_s == 45);
 }
 
-TEST_CASE("Ticks: Enter ticks a nation, the last stays ticked; an Allied pilot's is fixed") {
+TEST_CASE(
+    "Ticks: Enter or Left/Right tick a nation, the last stays ticked; an Allied one's fixed") {
     const RulesContext german = slot_ctx();
     GameRules r = default_rules(german);
     RulesPage p = lit_on(german, r, RuleId::EnemyUS);
-    CHECK(rules_input(p, german, r, MenuInput::Right, kRulesArea) == RulesDo::None); // Enter only
+    CHECK(rules_input(p, german, r, MenuInput::Right, kRulesArea) == RulesDo::Changed);
+    CHECK(r.enemy_nations == kEnemyUK);
+    CHECK(rules_input(p, german, r, MenuInput::Left, kRulesArea) == RulesDo::Changed);
+    CHECK(r.enemy_nations == (kEnemyUS | kEnemyUK)); // ticked again
     CHECK(rules_input(p, german, r, MenuInput::Select, kRulesArea) == RulesDo::Changed);
     CHECK(r.enemy_nations == kEnemyUK);
+    p = lit_on(german, r, RuleId::Back);
+    CHECK(rules_input(p, german, r, MenuInput::Right, kRulesArea) == RulesDo::None); // Enter only
     p = lit_on(german, r, RuleId::EnemyUK);
     CHECK(rules_input(p, german, r, MenuInput::Select, kRulesArea) == RulesDo::None);
     CHECK(r.enemy_nations == kEnemyUK); // the last one stays
@@ -169,6 +175,8 @@ TEST_CASE("The mouse: pointing lights a rule, a click steps it, back on its <") 
     CHECK(rules_hit(p, lines, view_w, kRulesArea, x + 20.0f, text_y(waves)) == waves);
     CHECK(rules_hit(p, lines, view_w, kRulesArea, x - 5.0f, text_y(waves)) == -1); // off the list
     CHECK(rules_hit(p, lines, view_w, kRulesArea, x + 20.0f, text_y(0)) == -1);    // a heading
+    // The lit bar's foot (its text's foot plus 2 px) is still its line.
+    CHECK(rules_hit(p, lines, view_w, kRulesArea, x + 20.0f, text_y(waves) + 7.5f) == waves);
     rules_hover(p, lines, waves);
     CHECK(p.lit == waves);
     // "< 1:1 >" ends 6 px in from the list's right: its "<" is 7 characters from there.
@@ -178,12 +186,20 @@ TEST_CASE("The mouse: pointing lights a rule, a click steps it, back on its <") 
     CHECK(r.waves == WaveScaling::Half); // back
     CHECK(rules_click(p, ctx, r, waves, right - 2.0f, view_w, kRulesArea) == RulesDo::Changed);
     CHECK(r.waves == WaveScaling::Standard); // on
-    // The wheel moves down the rules without going round.
+    // A click on the label steps it on, never back (a stray click mustn't go easier).
+    CHECK(rules_click(p, ctx, r, waves, x + 20.0f, view_w, kRulesArea) == RulesDo::Changed);
+    CHECK(r.waves == WaveScaling::Double);
+    // The wheel scrolls the list, never past its ends; the lit line stays (owner).
     RulesPage w = rules_open(ctx, r);
+    const int lit = w.lit;
     rules_wheel(w, ctx, r, -3, kRulesArea);
-    CHECK(w.lit == rules_open(ctx, r).lit);
+    CHECK(w.top == 0);
+    rules_wheel(w, ctx, r, 2, kRulesArea);
+    CHECK(w.top == 2);
+    CHECK(w.lit == lit);
     rules_wheel(w, ctx, r, 100, kRulesArea);
-    CHECK(lit_line(w, ctx, r).id == RuleId::Back);
+    CHECK(w.top + rules_shown(lines, w.top, kRulesArea) == static_cast<int>(lines.size()));
+    CHECK(w.lit == lit);
 }
 
 TEST_CASE("The rules saved as text read back the same, and nothing wrong reads") {
@@ -290,4 +306,35 @@ TEST_CASE("A run's enemy is one of the slot's ticks; both ticked is today's draw
     any.enemy_nations = kEnemyUS;
     Rng e{3};
     CHECK(pick_run_enemy(Nation::US, any, e) == Nation::Germany);
+}
+
+TEST_CASE(
+    "An older slot takes Options' old Enemy Aim and Collisions once; one with rules keeps its") {
+    SlotStamp old; // no rules lines
+    const GameRules taken = slot_rules_from(old, HeightRule::Strict, false);
+    CHECK(taken.enemy_aim == EnemyAim::Tight);
+    CHECK(taken.collisions == Collisions::EnemiesOnly);
+    CHECK(taken.waves == WaveScaling::Standard); // the rest the defaults
+    SlotStamp saved;
+    saved.has_rules = true;
+    saved.rules.enemy_aim = EnemyAim::Loose;
+    saved.rules.collisions = Collisions::On;
+    saved.rules.sos = SosRule::Disabled;
+    CHECK(slot_rules_from(saved, HeightRule::Strict, false) == saved.rules); // settings.txt unread
+}
+
+TEST_CASE("A run flies the slot's rules; outside a save the defaults; Training only two of them") {
+    GameRules slot = default_rules(slot_ctx());
+    slot.waves = WaveScaling::Half;
+    slot.runway = RunwayUsage::Open;
+    slot.enemy_aim = EnemyAim::Tight;
+    slot.collisions = Collisions::Off;
+    CHECK(run_rules(slot, true, false) == slot);
+    CHECK(run_rules(slot, false, false) == default_rules(slot_ctx()));
+    const GameRules training = run_rules(slot, true, true);
+    CHECK(training.enemy_aim == EnemyAim::Tight);
+    CHECK(training.collisions == Collisions::Off);
+    CHECK(training.waves == WaveScaling::Standard); // not the slot's
+    CHECK(training.runway == RunwayUsage::Cooldown);
+    CHECK(run_rules(slot, false, true) == default_rules(slot_ctx()));
 }

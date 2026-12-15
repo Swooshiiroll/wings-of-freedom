@@ -354,7 +354,12 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
 ### Singleplayer's page
 
 - **Where** (owner): a **Rules** button on the campaign plane screen, as Training has. The
-  buttons become Fly, Rules, Reset progress, Quit (owner).
+  buttons become Fly, Rules, Reset progress, Quit (owner). Its hint: ENTER: SET THE GAME RULES
+  (owner, 2026-12-15).
+- **The mouse wheel** scrolls the list; the lit rule stays where it is until it's pointed at or a
+  key moves it (owner, 2026-12-15).
+- **RESET TO DEFAULTS** resets every rule of the slot, the German pilot's enemy ticks too, even on
+  an Allied pilot's page where they don't show (owner, 2026-12-15).
 - **Kept per save slot** (owner): each slot keeps its own rules, so one slot can be a hard run and
   another an easy one. New slots start on the defaults.
 - **Its rows:**
@@ -397,7 +402,8 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
 - **The looks** (owner): the Ace and Tour Complete looks (`paint_unlocks.md`) are earned only under
   rules that are the defaults **or harder**, in singleplayer and multiplayer alike (owner). Any
   choice in the table's Red column stops them for that run or game. Points and planes are earned
-  as usual under any rules.
+  as usual under any rules. A red run sets no bests either (BEST n in the looks' goals; owner,
+  2026-12-15).
 - **Red-Settings** (owner): each choice in the table's Red column shows its value in **red**, on
   both pages: the
   lobby's GAME RULES (players reading it see the red too) and singleplayer's Rules page. Only the

@@ -293,7 +293,7 @@ using StatLines = std::vector<StatLine>;
         return h.confirm ? "PRESS ENTER AGAIN TO ERASE THIS NATION"
                          : "ERASE THIS NATION'S POINTS AND PLANES";
     case HangarKind::Rules:
-        return "ENTER: THIS SLOT'S GAME RULES";
+        return "ENTER: SET THE GAME RULES"; // (owner, 2026-12-15)
     case HangarKind::Quit:
         return "BACK TO THE SINGLEPLAYER MENU";
     }

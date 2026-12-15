@@ -51,9 +51,10 @@ them under its version (see CLAUDE.md, "Releasing").
   runway dial's numbers are `runway_dial` (core/base).
 - **Singleplayer's GAME RULES page, live** (#361, step 2B): the campaign plane screen's buttons
   are FLY, RULES, RESET PROGRESS, QUIT (`kHangarSlotRules`, `HangarAction::SlotRules`). RULES
-  opens the save slot's page over it, with keys, the mouse (a click steps a rule, back on its
-  "<"), the wheel and the pad (`core/rules_page.*`: `rules_open`, `rules_input`, `rules_step`,
-  `rules_hit`, `rules_click`, `rules_wheel`). Each change is saved at once: a slot keeps its rules
+  opens the save slot's page over it, with keys (Left/Right tick a nation too), the mouse (a click
+  steps a rule, back on and around its "<"), the wheel (it scrolls the list) and the pad
+  (`core/rules_page.*`: `rules_open`, `rules_input`, `rules_step`, `rules_hit`, `rules_click`,
+  `rules_wheel`; `slot_rules_from` and `run_rules` decide a slot's and a run's rules). Each change is saved at once: a slot keeps its rules
   as `rules.*` lines (`SlotStamp::rules`, `rules_to_text`/`rule_from_text`, which C's
   multiplayer.txt will share). A slot from before them takes Enemy Aim and Collisions from
   settings.txt once; new slots start on the defaults. A run flies the slot's rules (Training

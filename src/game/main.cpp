@@ -2704,22 +2704,14 @@ int main(int argc, char** argv) {
         // The run's opening (design/flight.md, A run's opening): the world waits, and your
         // controls with it, until it's over. A shot skips it unless --intro asks for it.
         Intro intro = intro_live_now();
-        // The next Escalation run's enemy, picked at random from your other side
-        // (design/aircraft_roster.md), from the run's seed so it repeats.
-        // A singleplayer battle's game rules (#361): the slot's, or the defaults outside a save
-        // (and in a shot). Training takes only their Enemy Aim and Collisions (owner).
+        // A singleplayer battle's game rules (#361, core/rules_page.hpp run_rules).
         const auto sp_rules = [&](bool for_training) {
-            const GameRules defaults = default_rules(RulesContext{false, false, false});
-            const GameRules& slot = inside_save ? slot_rules : defaults;
-            if (!for_training) {
-                return slot;
-            }
-            GameRules r = defaults;
-            r.enemy_aim = slot.enemy_aim;
-            r.collisions = slot.collisions;
-            return r;
+            return run_rules(slot_rules, inside_save, for_training);
         };
-        // The next Escalation run's enemy: one of the slot's nations ticked (#361), at random.
+        // Whether this run's rules are easier than the defaults (Red-Settings): it earns no looks.
+        bool run_red = false;
+        // The next Escalation run's enemy (design/aircraft_roster.md): one of the slot's nations
+        // ticked (#361), at random from the run's seed so it repeats.
         const auto run_enemy = [&]() {
             Rng pick(splitmix64(seed + runs) ^ 0x3e17u);
             return pick_run_enemy(plane_type(player_type).nation, sp_rules(false), pick);
@@ -2805,6 +2797,7 @@ int main(int argc, char** argv) {
             } else {
                 world.match.rules = sp_rules(training); // the slot's (#361)
             }
+            run_red = rules_red(RulesContext{false, false, false}, world.match.rules);
             seat_names.clear();
             if (mp_host) {
                 // A network game's host: a seat for each player (the lobby's, or --players), each
@@ -3763,7 +3756,7 @@ int main(int argc, char** argv) {
                 mp_host = true;
                 mp_enemy = enemy_nation;
                 {
-                    GameRules g; // the defaults, with Options' Enemy Aim and Collisions
+                    GameRules g; // the defaults, with settings.txt's old Enemy Aim and Collisions
                     g.enemy_nations = enemy_bit(enemy_nation);
                     g.enemy_aim = enemy_aim_of(settings.enemy_aim);
                     g.collisions = collisions_of(settings.collisions);
@@ -3976,11 +3969,7 @@ int main(int argc, char** argv) {
             progress = loaded;
             // Its game rules (#361). A slot from before them takes Enemy Aim and Collisions from
             // settings.txt, once (owner): the save just below writes them into it.
-            slot_rules = stamp.rules;
-            if (!stamp.has_rules) {
-                slot_rules.enemy_aim = enemy_aim_of(settings.enemy_aim);
-                slot_rules.collisions = collisions_of(settings.collisions);
-            }
+            slot_rules = slot_rules_from(stamp, settings.enemy_aim, settings.collisions);
             dev_progress();
             slot_name = name;
             save_slot();
@@ -4508,10 +4497,11 @@ int main(int argc, char** argv) {
                 } else if (e.button.button == SDL_BUTTON_LEFT && line >= 0) {
                     did = rules_click(*rules_page, ctx, slot_rules, line, at.x, screen.fit.w, area);
                 }
-            } else if (e.type == SDL_EVENT_MOUSE_WHEEL && e.wheel.y != 0.0f) {
-                const bool flipped = e.wheel.direction == SDL_MOUSEWHEEL_FLIPPED;
-                rules_wheel(*rules_page, ctx, slot_rules, (e.wheel.y > 0.0f) != flipped ? -1 : 1,
-                            area);
+            } else if (e.type == SDL_EVENT_MOUSE_WHEEL && e.wheel.integer_y != 0) {
+                // Whole notches only (a touchpad's small moves add up to one).
+                const int up = e.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -e.wheel.integer_y
+                                                                           : e.wheel.integer_y;
+                rules_wheel(*rules_page, ctx, slot_rules, -up, area);
             } else if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) {
                 const SDL_Scancode key = e.key.scancode;
                 if (key == SDL_SCANCODE_F11) {
@@ -4874,10 +4864,9 @@ int main(int argc, char** argv) {
         // new bests. Never in training, and never in a shot.
         const auto note_unlocks = [&]() {
             const int line_at = line_step(player_type);
-            // Easier rules than the defaults (Red-Settings, #361) earn no looks, nor the bests
-            // that would unlock one later.
-            const bool red = rules_red(RulesContext{false, false, false}, world.match.rules);
-            if (shot_mode || red || line_at < 0 || !has_looks(player_type)) {
+            // Easier rules than the defaults (Red-Settings, #361) earn no looks, and set no bests
+            // either (owner, 2026-12-15).
+            if (shot_mode || run_red || line_at < 0 || !has_looks(player_type)) {
                 return;
             }
             PlaneProgress& p =
