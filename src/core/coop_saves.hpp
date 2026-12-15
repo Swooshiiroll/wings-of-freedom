@@ -31,6 +31,7 @@ struct CoopSave {
 // vault and the best wave.
 [[nodiscard]] std::string to_coop_save(const CoopSave& s);
 // Reads it. False, with "line N: ..." in `errors`, for anything not understood; the rest is kept.
+// With no `rules.locked` line its rules count as fixed, as a slot's (fails closed).
 bool from_coop_save(std::string_view text, CoopSave& s, std::string& errors);
 
 } // namespace wof

@@ -194,7 +194,7 @@ struct LanReply {
     std::uint8_t max_players = 8;
     bool password = false;
     std::uint16_t port = kDefaultPort;
-    std::string save; // the co-op save it plays (design/coop_saves.md); after the rest
+    std::string save{}; // the co-op save it plays (design/coop_saves.md); after the rest
     friend bool operator==(const LanReply&, const LanReply&) = default;
 };
 

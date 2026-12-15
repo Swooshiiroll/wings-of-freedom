@@ -134,6 +134,13 @@ TEST_CASE("A player's copy of the lobby comes through whole, the password only a
     CHECK(got.settings.max_players == 3);
     CHECK(got.settings.rules == s.rules);
     CHECK(got.settings.save_name == "THURSDAY CREW");
+    {
+        Lobby longer = l; // a longer name (a folder made by hand) is sent cut, so it still reads
+        longer.settings.save_name = std::string(40, 'S');
+        Lobby cut;
+        REQUIRE(decode(encode(longer), cut));
+        CHECK(cut.settings.save_name == std::string(24, 'S'));
+    }
     CHECK(got.settings.password == kPasswordMark); // never the password itself
     CHECK(got.settings.ping_limit_ms == 150);
     CHECK(got.settings.port == 47900);

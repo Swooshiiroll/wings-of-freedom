@@ -325,12 +325,21 @@ void notice_dialog(SDL_Renderer* r, const MpSample& m, int w, int h) {
 // summary of the rules changed, and (step 3's mock-ups) bots in the pilot list and a free seat
 // between taken ones.
 void lobby_361(SDL_Renderer* r, const MpSample& m, int w, int h) {
-    // CO-OP ESCALATION - THURSDAY CREW - HOSTED BY KESTREL: the co-op save played (owner).
-    const std::string save =
-        m.settings.save_name.empty() ? "" : " - " + fit_text(m.settings.save_name, 16);
-    backdrop(r, w, "LOBBY",
-             std::string(mp_mode_name(m.settings.mode)) + save + " - HOSTED BY " +
-                 (m.players.empty() ? "?" : fit_text(m.players.front().name, 16)));
+    // CO-OP ESCALATION - THURSDAY CREW - HOSTED BY KESTREL: the co-op save played (owner), cut
+    // (ending in ~) to the room the rest leaves it.
+    const std::string mode = mp_mode_name(m.settings.mode);
+    const std::string host =
+        " - HOSTED BY " + (m.players.empty() ? "?" : fit_text(m.players.front().name, 16));
+    std::string save;
+    if (!m.settings.save_name.empty()) {
+        const float room =
+            static_cast<float>(w) - 16.0f - width_of(mode) - width_of(host) - width_of(" - ");
+        const auto chars = static_cast<std::size_t>(std::max(0.0f, room) / width_of("M"));
+        if (chars >= 4) { // (else none: a name cut to a letter or two says nothing)
+            save = " - " + fit_text(m.settings.save_name, chars);
+        }
+    }
+    backdrop(r, w, "LOBBY", mode + save + host);
     const float x = 12.0f;
     const float lw = 278.0f;
     const auto places = static_cast<std::size_t>(std::clamp(m.settings.max_players, 1, 8));

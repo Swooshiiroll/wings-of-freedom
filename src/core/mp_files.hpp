@@ -16,7 +16,8 @@
 namespace wof {
 
 // Multiplayer's files (design/multiplayer.md, Players, names and saves), as text, with no I/O:
-// the game directory's `multiplayer.txt`, and the saves a host keeps in `mp_saves/`.
+// the game directory's `multiplayer.txt`, and the saves a host keeps in each co-op save's `pilots/`
+// (design/coop_saves.md; `mp_saves/` before them).
 
 // Who you are: your pilot name and the secret seed your key pair comes from (src/net makes the
 // pair). Keep the seed secret: a host only ever sees the public key. The same file remembers Host
@@ -56,7 +57,7 @@ bool from_mp_save(std::string_view text, MpSave& s, std::string& errors, const P
 // or one not flying. `looks`: the game's rules aren't red (Red-Settings, #361), so the looks and
 // bests can be earned; points are banked under any rules. True if the save changed.
 bool seat_save_tick(Progress& save, const World& w, int seat, int waves_cleared, bool looks = true);
-// The file a save goes in, under mp_saves/: the key's first 8 bytes in hex.
+// The file a save goes in, under a co-op save's pilots/: the key's first 8 bytes in hex.
 [[nodiscard]] std::string mp_save_file(const PublicKey& key);
 
 // Which save is a joining player's (owner, 2026-12-12): the one with their key; else, for a lost

@@ -77,11 +77,11 @@ struct LobbySettings {
     // The game rules (design/bots_and_rules.md, #361): the host sets them on the lobby's GAME RULES
     // page; they replace the enemy, friendly fire, penalty, enemy aim and collisions rows.
     GameRules rules{};
-    int max_players = 8;    // 1 to 8 in Co-op (16 in Squadrons, phase 3)
-    std::string password;   // empty: none
-    std::string save_name;  // the co-op save hosted (design/coop_saves.md): the lobby shows it
-    bool whitelist = false; // the IP list's mode: off, a blacklist
-    int ping_limit_ms = 0;  // 0: no limit
+    int max_players = 8;     // 1 to 8 in Co-op (16 in Squadrons, phase 3)
+    std::string password;    // empty: none
+    std::string save_name{}; // the co-op save hosted (design/coop_saves.md): the lobby shows it
+    bool whitelist = false;  // the IP list's mode: off, a blacklist
+    int ping_limit_ms = 0;   // 0: no limit
     int port = 47815;
 };
 
@@ -168,7 +168,7 @@ struct LanGame {
     std::string version;
     bool locked = false; // a password
     std::string address; // where to join it, as typed: "192.168.1.20" (or with :port)
-    std::string save;    // the co-op save it plays (design/coop_saves.md): the list shows it
+    std::string save{};  // the co-op save it plays (design/coop_saves.md): the list shows it
 };
 
 // A scoreboard row (design/multiplayer.md, The scoreboard).

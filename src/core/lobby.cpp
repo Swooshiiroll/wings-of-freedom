@@ -128,7 +128,8 @@ std::vector<std::uint8_t> encode(const Lobby& l) {
     w.u8(static_cast<std::uint8_t>((!s.password.empty() ? 1u : 0u) | (s.whitelist ? 2u : 0u) |
                                    (l.in_game ? 4u : 0u)));
     write_rules(w, s.rules); // the game rules (#361)
-    w.str(s.save_name);      // the co-op save played (design/coop_saves.md)
+    w.str(
+        std::string_view(s.save_name).substr(0, kSlotNameMax)); // its co-op save (clipped as read)
     w.u16(static_cast<std::uint16_t>(std::clamp(s.ping_limit_ms, 0, 0xffff)));
     w.u16(static_cast<std::uint16_t>(std::clamp(s.port, 0, 0xffff)));
     // The countdown in tenths of a second, 0 when not running (it shows whole seconds).

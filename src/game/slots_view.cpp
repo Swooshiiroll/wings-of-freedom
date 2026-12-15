@@ -4,6 +4,7 @@
 #include <array>
 #include <string>
 
+#include "core/mp_screens.hpp"
 #include "core/units.hpp"
 #include "game/ui_draw.hpp"
 
@@ -30,9 +31,15 @@ void draw_row(SDL_Renderer* r, const SlotList& l, const SlotLayout& s, int row, 
     }
     const SlotInfo& slot = l.slots[static_cast<std::size_t>(row)];
     if (l.coop) { // one line (owner): THURSDAY CREW   3 PILOTS  BEST WAVE 12  2026-12-14
-        text(r, left, y + 7.0f, slot.name, lit ? kTitle : kText);
+        // The name, cut (ending in ~) to the room the facts leave it.
+        const auto name_in = [&](float room) {
+            const float per = width_of("M");
+            return fit_text(slot.name, static_cast<std::size_t>(std::max(0.0f, room - per) / per));
+        };
         if (!slot.readable) {
-            text(r, right - width_of("CAN'T READ"), y + 7.0f, "CAN'T READ", kBad);
+            const float bad_x = right - width_of("CAN'T READ");
+            text(r, left, y + 7.0f, name_in(bad_x - left), lit ? kTitle : kText);
+            text(r, bad_x, y + 7.0f, "CAN'T READ", kBad);
             return;
         }
         // Its date, marked as a slot's version is when another version saved it.
@@ -41,11 +48,13 @@ void draw_row(SDL_Renderer* r, const SlotList& l, const SlotLayout& s, int row, 
         const std::string facts = std::to_string(std::max(0, slot.pilots)) + " PILOT" +
                                   (slot.pilots == 1 ? "  " : "S ") + " BEST WAVE " +
                                   std::to_string(std::max(0, slot.best_wave)) + "  ";
+        const float facts_x = right - width_of(when) - width_of(facts);
+        text(r, left, y + 7.0f, name_in(facts_x - left), lit ? kTitle : kText);
         text(r, right - width_of(when), y + 7.0f, when,
              open == SlotOpen::Block       ? kBad
              : open == SlotOpen::WarnOlder ? kWarn
                                            : kDim);
-        text(r, right - width_of(when) - width_of(facts), y + 7.0f, facts, kDim);
+        text(r, facts_x, y + 7.0f, facts, kDim);
         return;
     }
     text(r, left, y + 3.0f, slot.name, lit ? kTitle : kText);

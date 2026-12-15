@@ -5,8 +5,9 @@ save has its own GAME RULES, fixed once its first battle flies, and each player 
 planes, fits, paint and points inside it. It replaces #361's planned step 2D (Banks Shared as a
 purse split at a game's end) and changes how the game rules are fixed in both modes.
 
-Status: **spec, for the owner's confirmation.** The owner's answers (2026-12-15) are written in,
-the main session's proposals among them once the owner accepted them.
+Status: **confirmed by the owner (2026-12-15); being built.** The owner's answers are written in,
+the main session's proposals among them once the owner accepted them. Step F1 (the saves, the
+list, the lock, the best wave, the names in the lobby and LAN list) is built; F2 (the vault) is next.
 
 Related: `bots_and_rules.md` (the game rules, Red-Settings), `multiplayer.md` (Co-op Escalation,
 the lobby, saves on the host), `saves.md` (singleplayer slots), `menus.md`.
@@ -77,7 +78,7 @@ data file for the save.
     was last played: `THURSDAY CREW   3 PILOTS  BEST WAVE 12  2026-12-14`.
   - A new save's suggested name is **Co-op 1**, Co-op 2 and so on (owner), typed over as a slot's.
   - A save from another version is treated as a slot is (owner): an older one warns, and is backed
-    up whole (`coop_saves/backups/<name>/`) before it opens; a newer one can't be opened.
+    up whole (`coop_backups/<name>/`) before it opens; a newer one can't be opened.
   - The best wave is recorded whatever the rules: it's the save's history, not a look.
   - Host setup's IP list is the host's: its ADD PILOT lists the pilots of every co-op save.
   - Names follow the slot names' rules (1 to 24 characters, `saves.md`; owner).
@@ -108,19 +109,27 @@ data file for the save.
   keeps them) and whether they're locked, the vault (Shared), the best wave.
 - `coop_saves/<name>/pilots/<key>.txt`: each player's data file, in today's multiplayer save format
   (name, key, last IP, nation tab, then the slot format).
+- `coop_backups/<name>/`: a save's backup, whole, taken before an older version's save is opened;
+  beside `coop_saves/`, not in it, so no save's name can be the backups' folder.
+- A folder in `coop_saves/` whose name a save couldn't have (too long, a character the game
+  doesn't allow) isn't listed: its name would break the lobby's message.
 - `mp_saves/` stays where it is, no longer read (owner).
 - `multiplayer.txt` stops keeping the lobby's rules (`host.rules.*`, step 2C): the save keeps its
   own, and a new one starts on the defaults (owner).
 - The developer's `--host` flies the co-op save `--coop NAME` ('Co-op 1' by default, made if it's
   new) on its rules (a new one's: the defaults), against the run's enemy; its battle starts at once,
-  so they're fixed then. `--host --lobby` opens that save's lobby.
+  so they're fixed then (once hosting has opened). `--host --lobby` opens that save's lobby. As
+  Host game's PLAY: an older version's save is backed up first, a newer one's refused.
 
 ## Landing it
 
 - Steps 2A to 2C (#364, #365, #366) stay as they are, tested as v0.1.1-pre.17 to pre.19 (owner).
 - Then a small pull request: singleplayer's rules fixed after the first campaign run.
-- Then co-op saves, replacing step 2D (owner): the list, the save files, the data files, Banks
-  Individual and Shared, the rules' lock, the best wave.
+- Then co-op saves, replacing step 2D (owner), in two stacked pull requests, each with its own test
+  build:
+  - **F1:** the list, the save files, the data files (Banks Individual as before), the rules' lock,
+    the best wave, the save's name in the lobby and the LAN list.
+  - **F2:** Banks Shared's vault: landings bank into it, anyone spends it, VAULT in the Hangar.
 
 ## Open questions
 

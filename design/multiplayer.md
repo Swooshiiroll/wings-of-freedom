@@ -279,8 +279,9 @@ planes each squadron has, and the teams.
 - **A new multiplayer save** starts like a new singleplayer slot: each nation's first fighter,
   its factory fits, no points.
 - **Format:** the slot format (`saves.md`), stamped with the version that wrote it.
-  - (proposed) A newer version backs up and updates a host's multiplayer saves, as it does slots.
-  - (proposed) Names follow the slot-name rules (`saves.md`, Slots).
+  - A newer version backs up a co-op save whole before opening it, and a newer version's can't be
+    opened, as with slots (`coop_saves.md`, owner).
+  - A co-op save's name follows the slot-name rules (`saves.md`, Slots; owner).
   - `saves.md`'s table of game-directory files has `multiplayer.txt`, `coop_saves/` and the old
     `mp_saves/` (#338, #361).
   - Each save also keeps the nation tab it flies from.

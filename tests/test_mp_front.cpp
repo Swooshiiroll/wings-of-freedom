@@ -173,8 +173,8 @@ TEST_CASE("Host setup steps its settings, skips the host's powers until they com
     CHECK(f.host_row == kHostBack);
     key(f, MenuInput::Left);
     CHECK(key(f, MenuInput::Select) == MpAction::OpenLobby);
-    CHECK(key(f, MenuInput::Back) == MpAction::None);
-    CHECK(f.page == MpPage::CoopSaves); // back to the co-op saves (design/coop_saves.md)
+    CHECK(key(f, MenuInput::Back) == MpAction::CoopSaves); // the co-op saves, read again
+    CHECK(f.page == MpPage::CoopSaves);
 }
 
 TEST_CASE("Join lists this version's games to join, and greys the others") {
@@ -855,7 +855,7 @@ TEST_CASE("Host game's co-op saves: a new one named and made, a save played, BAC
     CHECK(f.coop_do.name == "THURSDAY CREW");
     mp_to_host(f);
     CHECK(f.page == MpPage::Host);
-    CHECK(key(f, MenuInput::Back) == MpAction::None); // Host setup's Esc: the saves again
+    CHECK(key(f, MenuInput::Back) == MpAction::CoopSaves); // Host setup's Esc: the list again
     CHECK(f.page == MpPage::CoopSaves);
     CHECK(key(f, MenuInput::Back) == MpAction::None); // the list's Esc: the menu
     CHECK(f.page == MpPage::Menu);
@@ -890,4 +890,77 @@ TEST_CASE("Once a co-op save has flown, its rules are the host's to read only") 
     m = front_sample(f, &l, 2); // a player: read only, never warned
     CHECK(m.rules_read_only);
     CHECK_FALSE(m.rules_fixed_later);
+}
+
+TEST_CASE("The co-op saves' mouse: as the slot list's, then Host setup's BACK to it again") {
+    MpFront f = at_menu();
+    f.menu_row = kMpMenuHost;
+    REQUIRE(key(f, MenuInput::Select) == MpAction::CoopSaves);
+    std::vector<SlotInfo> saves(3);
+    saves[0].name = "THURSDAY CREW";
+    saves[0].version = "0.1.1";
+    saves[0].saved = "2026-12-14 20:00";
+    saves[1].name = "OLD CREW";
+    saves[1].version = "0.1.0"; // an older version's: warned, backed up
+    saves[1].saved = "2026-12-13 20:00";
+    saves[2].name = "NEW CREW";
+    saves[2].version = "0.2.0"; // a newer version's: can't be opened
+    saves[2].saved = "2026-12-12 20:00";
+    f.coop = open_slot_list(saves, "0.1.1");
+    f.coop.coop = true;
+    const SlotLayout s = slot_layout(kW, kH);
+    const auto row_y = [&](int row) {
+        return s.list_y + (static_cast<float>(row) + 0.5f) * s.row_h;
+    };
+    const auto button_x = [&](int b) {
+        return s.button_x0 + static_cast<float>(b) * (s.button_w + s.button_gap) + 4.0f;
+    };
+    const float buttons_y = s.buttons_y + 4.0f;
+    // Pointing lights a button only; a click lights a save, a second click on it plays it.
+    CHECK(mp_point(f, 240.0f, row_y(0), false, 0, {}, kW, kH) == MpAction::None);
+    CHECK(slot_lit(f.coop) == nullptr);
+    CHECK(mp_point(f, 240.0f, row_y(0), true, 1, {}, kW, kH) == MpAction::None);
+    REQUIRE(slot_lit(f.coop) != nullptr);
+    CHECK(slot_lit(f.coop)->name == "THURSDAY CREW");
+    CHECK(mp_point(f, 240.0f, row_y(0), true, 2, {}, kW, kH) == MpAction::CoopSave);
+    CHECK(f.coop_do.what == SlotDo::Play);
+    CHECK(f.coop_do.name == "THURSDAY CREW");
+    CHECK_FALSE(f.coop_do.backup);
+    // An older save warns; its first choice, clicked, plays it backed up.
+    mp_point(f, 240.0f, row_y(1), true, 1, {}, kW, kH);
+    REQUIRE(slot_lit(f.coop)->name == "OLD CREW");
+    CHECK(mp_point(f, button_x(kSlotPlay), buttons_y, true, 1, {}, kW, kH) == MpAction::None);
+    REQUIRE(f.coop.mode == SlotMode::WarnOlder);
+    CHECK(mp_point(f, s.choice_x0 + 4.0f, s.choice_y + 4.0f, true, 1, {}, kW, kH) ==
+          MpAction::CoopSave);
+    CHECK(f.coop_do.what == SlotDo::Play);
+    CHECK(f.coop_do.backup);
+    // A newer one can't be opened: a click anywhere closes the notice.
+    f.coop.mode = SlotMode::Browse;
+    mp_point(f, 240.0f, row_y(2), true, 1, {}, kW, kH);
+    REQUIRE(slot_lit(f.coop)->name == "NEW CREW");
+    mp_point(f, button_x(kSlotPlay), buttons_y, true, 1, {}, kW, kH);
+    REQUIRE(f.coop.mode == SlotMode::Blocked);
+    CHECK(mp_point(f, 10.0f, 10.0f, true, 1, {}, kW, kH) == MpAction::None);
+    CHECK(f.coop.mode == SlotMode::Browse);
+    // DELETE asks first; its first choice, clicked, deletes; the second keeps it.
+    mp_point(f, 240.0f, row_y(0), true, 1, {}, kW, kH);
+    CHECK(mp_point(f, button_x(kSlotDelete), buttons_y, true, 1, {}, kW, kH) == MpAction::None);
+    REQUIRE(f.coop.mode == SlotMode::ConfirmDelete);
+    CHECK(mp_point(f, s.choice_x1 + 4.0f, s.choice_y + 4.0f, true, 1, {}, kW, kH) ==
+          MpAction::None);
+    CHECK(f.coop.mode == SlotMode::Browse);
+    mp_point(f, button_x(kSlotDelete), buttons_y, true, 1, {}, kW, kH);
+    REQUIRE(f.coop.mode == SlotMode::ConfirmDelete);
+    CHECK(mp_point(f, s.choice_x0 + 4.0f, s.choice_y + 4.0f, true, 1, {}, kW, kH) ==
+          MpAction::CoopSave);
+    CHECK(f.coop_do.what == SlotDo::Delete);
+    CHECK(f.coop_do.name == "THURSDAY CREW");
+    // BACK clicked: the menu. Then Host setup's BACK clicked: the list, read again.
+    CHECK(mp_point(f, button_x(kSlotBack), buttons_y, true, 1, {}, kW, kH) == MpAction::None);
+    CHECK(f.page == MpPage::Menu);
+    host_game(f);
+    const MpBox back = mp_host_row(kHostBack);
+    CHECK(mp_point(f, mid_x(back), mid_y(back), true, 1, {}, kW, kH) == MpAction::CoopSaves);
+    CHECK(f.page == MpPage::CoopSaves);
 }

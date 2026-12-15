@@ -543,7 +543,7 @@ std::vector<std::uint8_t> encode(const LanReply& m) {
     w.u8(m.max_players);
     w.u8(m.password ? 1 : 0);
     w.u16(m.port);
-    w.str(m.save); // (#361: an older game skips it)
+    w.str(std::string_view(m.save).substr(0, kSlotNameMax)); // (#361; clipped as it is read)
     return w.take();
 }
 

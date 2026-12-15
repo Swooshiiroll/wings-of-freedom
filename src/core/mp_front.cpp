@@ -64,8 +64,9 @@ MpAction host_select(MpFront& f) {
         return host_row_open(f, kHostOpen) ? MpAction::OpenLobby : MpAction::None;
     }
     if (f.host_row == kHostBack) {
-        f.page = MpPage::CoopSaves; // back to the co-op saves (design/coop_saves.md)
-        return MpAction::None;
+        // Back to the co-op saves (design/coop_saves.md), read again: the one hosted is stamped.
+        f.page = MpPage::CoopSaves;
+        return MpAction::CoopSaves;
     }
     if (f.host_row == kHostIpList) {
         ip_to_list(f);
@@ -828,7 +829,8 @@ MpAction mp_input(MpFront& f, MenuInput in, const LobbyView& lobby) {
         } else if (in == MenuInput::Select) {
             return host_select(f);
         } else if (in == MenuInput::Back) {
-            f.page = MpPage::CoopSaves; // back to the co-op saves
+            f.page = MpPage::CoopSaves; // back to the co-op saves, read again
+            return MpAction::CoopSaves;
         }
         return MpAction::None;
     case MpPage::Join:

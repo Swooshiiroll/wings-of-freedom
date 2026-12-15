@@ -45,7 +45,7 @@ class GameDir {
     [[nodiscard]] bool has_mp_save(const std::string& folder, const std::string& file) const;
 
     // Co-op saves (design/coop_saves.md): coop_saves/<name>/, its save.txt (core/coop_saves.hpp)
-    // and pilots/; their backups in coop_saves/backups/<name>/.
+    // and pilots/; their backups in coop_backups/<name>/ (beside, so no save name can be theirs).
     [[nodiscard]] std::string coop_dir(const std::string& name) const;
     [[nodiscard]] std::string coop_pilots(const std::string& name) const;
     // Every co-op save, as the list shows it (unsorted): its pilots and best wave too.

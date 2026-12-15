@@ -61,6 +61,17 @@ TEST_CASE("A line save.txt doesn't understand is reported; the rest is read") {
     CHECK(neg.vault == 0);
 }
 
+TEST_CASE("A save.txt with no lock line has its rules fixed; a new save's reads back open") {
+    CoopSave cut;
+    std::string errors;
+    CHECK(from_coop_save("version = 0.1.1\nbest_wave = 4\n", cut, errors));
+    CHECK(cut.stamp.rules_locked); // fails closed, as a slot's
+    CoopSave fresh;
+    CHECK(from_coop_save(to_coop_save(CoopSave{}), fresh, errors));
+    CHECK(errors.empty());
+    CHECK_FALSE(fresh.stamp.rules_locked);
+}
+
 TEST_CASE("The co-op list suggests Co-op 1, Co-op 2 for a new save (owner)") {
     CHECK(next_slot_name({}, "Co-op") == "Co-op 1");
     CHECK(next_slot_name({"co-op 1", "Co-op 3"}, "Co-op") == "Co-op 2");

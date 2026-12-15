@@ -63,9 +63,11 @@
 //                     (each seat starts at its formation spot, so --at and --heading don't apply)
 //     --host [PORT]   multiplayer from the command line (the title's Multiplayer has its screens):
 //                     host a co-op game (port 47815, --players N seats, 2-8, default 4), its
-//                     battle at once, or with --lobby its lobby first; --join ADDRESS[:PORT] joins
-//                     one; --name NAME and --password P for either; --ready is Ready in the lobby
-//                     at once. In it: Tab (pad Select) held shows the scoreboard; at base Enter,
+//                     battle at once, or with --lobby its lobby first, in the co-op save --coop
+//                     NAME ("Co-op 1" by default, made if it's new; design/coop_saves.md);
+//                     --join ADDRESS[:PORT] joins one; --name NAME and --password P for either;
+//                     --ready is Ready in the lobby at once. In it: Tab (pad Select) held shows
+//                     the scoreboard; at base Enter,
 //                     Space or A takes off; waiting to respawn, Left and Right (d-pad) switch the
 //                     teammate you watch; once it's over Enter, Esc or A goes back to the lobby.
 //                     With --shot it runs hidden in real time and saves at --ticks of the host's
@@ -237,18 +239,18 @@ struct Options {
     std::uint16_t port = kDefaultPort; // its port
     int players = 4;                   // --players N: the game's seats, yours with them
     bool lobby = false;                // --lobby: the host opens its lobby, not the battle at once
-    std::string coop = "Co-op 1"; // --coop NAME: the co-op save --host plays (made if it's new)
-    bool ready = false;           // --ready: Ready in the lobby at once (hidden tests)
-    const char* join = nullptr;   // --join ADDRESS[:PORT]
-    std::string pilot_name;       // --name NAME: yours in it
-    std::string password;         // --password P
-    float runway_s = 0.0f;        // --runway S: start with it closed
-    bool runway_once = false;     // --runway once: shut until the wave's clear (#361 mock-up)
-    bool tips_off = false;        // --tips off: Navigation Tips off, for a shot (#358)
-    float intro_s = -1.0f;        // --intro S: a shot S seconds into the mission intro
-    bool sos = false;             // --sos: call it at the start
-    bool hold_fire = false;       // --shot: hold the guns
-    bool hold_bomb = false;       // --shot: hold the bomb release
+    std::string coop;   // --coop NAME: the co-op save --host plays (none: "Co-op 1"; made if new)
+    bool ready = false; // --ready: Ready in the lobby at once (hidden tests)
+    const char* join = nullptr;        // --join ADDRESS[:PORT]
+    std::string pilot_name;            // --name NAME: yours in it
+    std::string password;              // --password P
+    float runway_s = 0.0f;             // --runway S: start with it closed
+    bool runway_once = false;          // --runway once: shut until the wave's clear (#361 mock-up)
+    bool tips_off = false;             // --tips off: Navigation Tips off, for a shot (#358)
+    float intro_s = -1.0f;             // --intro S: a shot S seconds into the mission intro
+    bool sos = false;                  // --sos: call it at the start
+    bool hold_fire = false;            // --shot: hold the guns
+    bool hold_bomb = false;            // --shot: hold the bomb release
     std::optional<PadModel> pad_model; // --pad: show a pad's prompts, for shots
     std::string hold_name;             // --hold: the strip's held button
     float hold_share = 0.0f;
@@ -730,7 +732,8 @@ int parse_options(int argc, char** argv, Options& out) {
                          "usage: WingsOfFreedom [--seed N] [--window WxH] [--shot FILE.png] "
                          "[--ticks N] [--heading DEG] [--height U] [--pitch DEG] [--throttle PCT] "
                          "[--at X,Y] [--overlay] [--height-rule loose|tight|auto] "
-                         "[--targets] [--wave N] [--host [PORT] [--players N] [--lobby] | --join "
+                         "[--targets] [--wave N] [--host [PORT] [--players N] [--lobby] [--coop "
+                         "NAME] | --join "
                          "ADDRESS[:PORT]] [--ready] [--name NAME] "
                          "[--password P] [--menu pause|options|controls|controller|gameplay] "
                          "[--fire] [--bomb] "
@@ -777,8 +780,10 @@ int parse_options(int argc, char** argv, Options& out) {
                              "--training, --seats or --menu\n");
         return 2;
     }
-    if ((out.lobby && !out.host) || (out.ready && !out.host && out.join == nullptr)) {
-        std::fprintf(stderr, "--lobby goes with --host, and --ready with --host or --join\n");
+    if (((out.lobby || !out.coop.empty()) && !out.host) ||
+        (out.ready && !out.host && out.join == nullptr)) {
+        std::fprintf(stderr,
+                     "--lobby and --coop go with --host, and --ready with --host or --join\n");
         return 2;
     }
     return 0;
@@ -2363,8 +2368,9 @@ int main(int argc, char** argv) {
         std::optional<GameRules> mp_rules;
         std::vector<Fit> mp_fits;   // each seat's plane and fits (its save's); none: the host's
         std::vector<Look> mp_looks; // and its paint
-        // Multiplayer saves (#338, PR 6b). The host keeps every player's (mp_saves/), its own too,
-        // and knows whose each seat is; a player's game has the host's copy of its own.
+        // Multiplayer saves (#338, PR 6b). The host keeps every player's (in the co-op save's
+        // pilots/), its own too, and knows whose each seat is; a player's game has the host's copy
+        // of its own.
         // The co-op save hosted (design/coop_saves.md): its name and its save.txt; the players'
         // files are its pilots/.
         std::string coop_name;
@@ -3089,7 +3095,7 @@ int main(int argc, char** argv) {
                 const bool keyed = from_mp_save(f.text, s, errors, tuning.rules.price);
                 if (!errors.empty()) { // kept as read, and a copy of it as it was (as slots)
                     game_dir->keep_bad_mp_save(pilots_dir(), f.file);
-                    SDL_Log("mp_saves: %s has problems (a copy is kept as %s.bad):\n%s",
+                    SDL_Log("pilots: %s has problems (a copy is kept as %s.bad):\n%s",
                             f.file.c_str(), f.file.c_str(), errors.c_str());
                 }
                 if (keyed) {
@@ -3648,8 +3654,13 @@ int main(int argc, char** argv) {
             if (!game_dir || !game_dir->ok()) {
                 return out;
             }
-            // (Every co-op save's pilots: the IP list is the host's, not a save's.)
+            // (Every co-op save's pilots: the IP list is the host's, not a save's. A pilot in
+            // several is listed once, as their newest file has them.)
+            std::vector<std::string> saved; // by entry: when that file was saved
             for (const SlotInfo& save : game_dir->list_coop()) {
+                if (!save.readable) {
+                    continue;
+                }
                 for (const game::GameDir::MpSaveFile& f :
                      game_dir->read_mp_saves(game_dir->coop_pilots(save.name))) {
                     MpSave s;
@@ -3657,11 +3668,16 @@ int main(int argc, char** argv) {
                     if (!from_mp_save(f.text, s, errors, tuning.rules.price) || !ip_ok(s.ip)) {
                         continue;
                     }
-                    const bool seen = std::any_of(out.begin(), out.end(), [&](const IpEntry& e) {
-                        return e.key && *e.key == s.key; // (in another save too)
+                    const auto seen = std::find_if(out.begin(), out.end(), [&](const IpEntry& e) {
+                        return e.key && *e.key == s.key;
                     });
-                    if (!seen) {
+                    if (seen == out.end()) {
                         out.push_back({s.ip, s.pilot, s.key});
+                        saved.push_back(s.stamp.saved);
+                    } else if (const auto at = static_cast<std::size_t>(seen - out.begin());
+                               s.stamp.saved > saved[at]) {
+                        *seen = {s.ip, s.pilot, s.key}; // (stamps sort as text: "2026-12-15 20:10")
+                        saved[at] = s.stamp.saved;
                     }
                 }
             }
@@ -3793,15 +3809,16 @@ int main(int argc, char** argv) {
                 break;
             case MpAction::RulesChanged:
                 // The host changed a game rule (#361): to the lobby, which clears everyone's Ready
-                // and the countdown and goes out to the players; and kept, as Host setup's.
+                // and the countdown and goes out to the players; and kept in the co-op save, while
+                // they can still change (design/coop_saves.md).
+                if (coop.stamp.rules_locked) {
+                    break; // (the page is read-only then: never here)
+                }
                 if (mp_host) {
                     (void)lobby_rules(host_link.lobby(), mp.settings.rules);
                 }
-                coop.stamp.rules =
-                    mp.settings.rules; // the co-op save keeps them (design/coop_saves.md)
-                if (game_dir && game_dir->ok() && !coop_name.empty()) {
-                    (void)game_dir->save_coop(coop_name, coop, WOF_BUILD);
-                }
+                coop.stamp.rules = mp.settings.rules;
+                keep_coop();
                 break;
             case MpAction::CoopSaves:
                 open_coop(coop_name);
@@ -3881,19 +3898,36 @@ int main(int argc, char** argv) {
             mp.settings.port = opts.port;
             mp.settings.password = opts.password;
             mp.lists = mp_id.lists;
-            // Its co-op save (--coop, "Co-op 1" by default): made if it's new, as Host game does.
-            coop_name = opts.coop;
+            // Its co-op save (--coop, "Co-op 1" by default): made if it's new, and opened as Host
+            // game's PLAY opens one (an older version's backed up first, a newer one's refused).
+            const std::string coop_arg = opts.coop.empty() ? std::string("Co-op 1") : opts.coop;
+            coop_name = coop_arg;
             coop = CoopSave{};
-            if (game_dir && game_dir->ok()) {
-                if (!game_dir->has_coop(coop_name)) {
-                    (void)game_dir->create_coop(coop_name, WOF_BUILD);
+            SlotOpen verdict = SlotOpen::Open;
+            if (check_slot_name(coop_arg, {}) != NameProblem::None) {
+                SDL_Log("--coop: \"%s\" isn't a name a save can have", coop_arg.c_str());
+                exit_code = 1;
+            } else if (game_dir && game_dir->ok()) {
+                if (!game_dir->has_coop(coop_arg)) {
+                    (void)game_dir->create_coop(coop_arg, WOF_BUILD);
                 }
-                (void)game_dir->load_coop(coop_name, coop);
+                CoopSave found;
+                if (game_dir->load_coop(coop_arg, found)) {
+                    verdict = slot_open(WOF_BUILD, found.stamp.version);
+                }
             }
-            mp.settings.rules = coop.stamp.rules;
-            mp.settings.save_name = coop_name;
-            mp.rules_locked = coop.stamp.rules_locked;
-            if (opts.lobby) {
+            if (exit_code != 0) {
+                // (a name it can't have)
+            } else if (verdict == SlotOpen::Block) {
+                SDL_Log("--coop: %s is from a newer version", coop_arg.c_str());
+                exit_code = 1;
+            } else if (!host_coop(coop_arg, verdict == SlotOpen::WarnOlder)) {
+                SDL_Log("--coop: can't open %s", coop_arg.c_str());
+                exit_code = 1;
+            }
+            if (exit_code != 0) {
+                // (nothing hosted)
+            } else if (opts.lobby) {
                 at_front = true;
                 in_mp = true;
                 host_lobby();
@@ -3914,7 +3948,6 @@ int main(int argc, char** argv) {
                         g.enemy_nations = enemy_bit(enemy_nation);
                     }
                     mp_rules = g;
-                    lock_coop();
                 }
                 // The saves kept here, and the host's own, as Host setup's game has them: each seat
                 // flies its save's plane (joiners' found as they come in).
@@ -3956,6 +3989,7 @@ int main(int argc, char** argv) {
                 if (host_link.open(o, g)) {
                     SDL_Log("multiplayer: hosting as %s on port %u, %d seats", pilot_name.c_str(),
                             static_cast<unsigned>(host_link.port()), opts.players);
+                    lock_coop(); // its battle is under way: its rules are fixed (owner)
                     net_notice =
                         format("HOSTING ON PORT %u", static_cast<unsigned>(host_link.port()));
                     net_notice_s = 6.0f;

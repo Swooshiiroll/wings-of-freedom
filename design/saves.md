@@ -37,6 +37,7 @@ started without the launcher uses the same saves.
 | `multiplayer.txt` | your pilot name and secret key, Host setup as last left (its game rules are each co-op save's now; older files' `host.rules.*` are read, not written, #361), the last address typed on Join (`multiplayer.md`, #338) | every version |
 | `coop_saves/<name>/save.txt` | as a host: a co-op save, its rules and whether they're fixed, its vault and best wave (`coop_saves.md`, #361) | every version |
 | `coop_saves/<name>/pilots/<key>.txt` | as a host: each player's data file in that co-op save (name, key, last IP, nation tab, then the slot format), yours too | every version |
+| `coop_backups/<name>/` | a co-op save's backup, whole, taken before an older version's save is opened (`coop_saves.md`) | every version |
 | `mp_saves/<key>.txt` | before co-op saves: each player's one multiplayer save (`multiplayer.md`, #338); left in place, no longer read (owner) | |
 | `versions/<tag>/tuning.txt` | gameplay numbers | that version only (its format changes) |
 

@@ -192,9 +192,13 @@ TEST_CASE("A LAN query is padded to the size of an answer, so it can't multiply 
     const std::vector<std::uint8_t> query = encode_lan_query();
     CHECK(query.size() == kLanQueryBytes);
     CHECK(decode_lan_query(query));
-    const LanReply biggest{kNetProtocol, std::string(40, '9'), std::string(24, 'K'), 0, 8, 8, true,
-                           47815};
+    LanReply biggest{kNetProtocol, std::string(40, '9'), std::string(24, 'K'), 0, 8, 8, true,
+                     47815};
+    biggest.save = std::string(40, 'S'); // a co-op save's name (#361): sent cut to 24
     CHECK(encode(biggest).size() <= kLanQueryBytes);
+    LanReply back;
+    REQUIRE(decode(encode(biggest), back));
+    CHECK(back.save == std::string(24, 'S'));
     // An unpadded one is ignored.
     CHECK_FALSE(decode_lan_query(std::span<const std::uint8_t>(query.data(), 9)));
 }

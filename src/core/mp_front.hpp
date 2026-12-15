@@ -162,7 +162,7 @@ enum class MpAction : std::uint8_t {
     IpList,       // Host setup's IP LIST: the game fills `known`, then the IP list shows
     PlayersBack,  // PLAYERS' BACK: back to the pause menu
     RulesChanged, // the host changed a game rule (`settings.rules`): to the lobby, and keep it
-    CoopSaves,    // Host game: the game fills `coop`, the co-op saves (design/coop_saves.md)
+    CoopSaves,    // Host game, or Host setup's BACK: the game fills `coop` (design/coop_saves.md)
     CoopSave,     // a co-op save picked, made, renamed, copied or deleted: the game does `coop_do`
 };
 

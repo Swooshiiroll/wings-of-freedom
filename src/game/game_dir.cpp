@@ -47,6 +47,12 @@ std::vector<std::string> tree_of(const std::string& dir) {
     return out;
 }
 
+// A glob entry inside a subfolder: an unfiltered SDL_GlobDirectory lists the whole tree, by
+// paths with the platform's separator (a backslash on Windows).
+bool nested(std::string_view entry) {
+    return entry.find_first_of("/\\") != std::string_view::npos;
+}
+
 bool is_folder(const std::string& path) {
     SDL_PathInfo info{};
     return SDL_GetPathInfo(path.c_str(), &info) && info.type == SDL_PATHTYPE_DIRECTORY;
@@ -355,15 +361,19 @@ std::vector<SlotInfo> GameDir::list_coop() const {
     if (!ok_ || !SDL_CreateDirectory(folder.c_str())) {
         return saves;
     }
-    int count = 0;
-    char** entries = SDL_GlobDirectory(folder.c_str(), nullptr, 0, &count);
-    if (entries == nullptr) {
+    // Its own folders only (not the tree): each a save, if the game could have named it so (a
+    // folder made by hand with a longer name would break the lobby's message, #361).
+    std::vector<std::string> names;
+    const auto each = [](void* data, const char*, const char* entry) {
+        static_cast<std::vector<std::string>*>(data)->emplace_back(entry);
+        return SDL_ENUM_CONTINUE;
+    };
+    if (!SDL_EnumerateDirectory(folder.c_str(), each, &names)) {
         return saves;
     }
-    for (int i = 0; i < count; ++i) {
-        const std::string name = entries[i];
-        if (name.find('/') != std::string::npos || name == "backups" || !is_folder(folder + name)) {
-            continue; // only the saves themselves
+    for (const std::string& name : names) {
+        if (!is_folder(folder + name) || check_slot_name(name, {}) != NameProblem::None) {
+            continue;
         }
         SlotInfo info;
         info.name = name;
@@ -381,12 +391,11 @@ std::vector<SlotInfo> GameDir::list_coop() const {
         char** files = SDL_GlobDirectory(coop_pilots(name).c_str(), "*.txt", 0, &pilots);
         info.pilots = 0;
         for (int k = 0; files != nullptr && k < pilots; ++k) {
-            info.pilots += std::string_view(files[k]).find('/') == std::string_view::npos ? 1 : 0;
+            info.pilots += nested(files[k]) ? 0 : 1;
         }
         SDL_free(files);
         saves.push_back(std::move(info));
     }
-    SDL_free(entries);
     return saves;
 }
 
@@ -426,11 +435,16 @@ bool GameDir::create_coop(const std::string& name, const std::string& version) c
 }
 
 bool GameDir::rename_coop(const std::string& from, const std::string& to) const {
+    // Never onto another save (a case-only rename is the same folder on Windows).
+    if (exists(coop_dir(to)) && !same_name(from, to)) {
+        SDL_Log("can't rename co-op save %s: %s is taken", from.c_str(), to.c_str());
+        return false;
+    }
     if (!SDL_RenamePath(coop_dir(from).c_str(), coop_dir(to).c_str())) {
         SDL_Log("can't rename co-op save %s: %s", from.c_str(), SDL_GetError());
         return false;
     }
-    const std::string kept = root_ + "coop_saves/backups/";
+    const std::string kept = root_ + "coop_backups/";
     if (exists(kept + from)) {
         SDL_RenamePath((kept + from).c_str(), (kept + to).c_str());
     }
@@ -438,8 +452,13 @@ bool GameDir::rename_coop(const std::string& from, const std::string& to) const 
 }
 
 bool GameDir::copy_coop(const std::string& from, const std::string& to) const {
-    if (exists(coop_dir(to)) || !copy_tree(coop_dir(from), coop_dir(to))) {
+    if (exists(coop_dir(to))) {
+        SDL_Log("can't copy co-op save %s: %s is taken", from.c_str(), to.c_str());
+        return false;
+    }
+    if (!has_coop(from) || !copy_tree(coop_dir(from), coop_dir(to))) {
         SDL_Log("can't copy co-op save %s: %s", from.c_str(), SDL_GetError());
+        (void)remove_tree(coop_dir(to)); // no half copy left to look like a save
         return false;
     }
     return true;
@@ -450,7 +469,7 @@ bool GameDir::remove_coop(const std::string& name) const {
         SDL_Log("can't delete co-op save %s: %s", name.c_str(), SDL_GetError());
         return false;
     }
-    const std::string kept = root_ + "coop_saves/backups/" + name + "/";
+    const std::string kept = root_ + "coop_backups/" + name + "/";
     if (exists(kept)) {
         (void)remove_tree(kept);
     }
@@ -458,7 +477,7 @@ bool GameDir::remove_coop(const std::string& name) const {
 }
 
 bool GameDir::backup_coop(const std::string& name) const {
-    const std::string folder = root_ + "coop_saves/backups/";
+    const std::string folder = root_ + "coop_backups/";
     const std::string kept = folder + name + "/";
     if (!SDL_CreateDirectory(folder.c_str()) || (exists(kept) && !remove_tree(kept)) ||
         !copy_tree(coop_dir(name), kept)) {
