@@ -49,7 +49,8 @@ started without the launcher uses the same saves.
 - **As many as you like**, each a plain text file you can open, read and edit: `saves/<name>.txt`,
   where the file name is the slot's name.
 - **A slot holds progress only:** banked points, owned planes and fitted upgrades, for each nation
-  (today's `progress.txt`). Options and keys stay shared in `settings.txt`.
+  (today's `progress.txt`). Options and keys stay shared in `settings.txt`. (#361: a slot also
+  keeps its game rules, owner, 2026-12-14; `bots_and_rules.md`.)
 - **The format:** today's `key = value` lines, plus:
   - `version = 0.1.1-pre.3`: the version that last saved it;
   - `saved = 2026-12-05 14:32`: when (local time).

@@ -332,6 +332,8 @@ The simulation runs at a fixed **60 ticks per second**.
 ### The height rule for gunnery (options menu)
 
 Your guns and the enemy's have **separate settings** (owner, 2026-11-27), both Forgiving by default.
+(#361: Forgiving and Strict are renamed **Loose** and **Tight** everywhere, and the enemy's rule
+becomes a game rule with only those two: the enemy's Auto-aim goes; `bots_and_rules.md`.)
 
 | Rule | A round hits a plane when | Default |
 |---|---|---|
@@ -523,7 +525,8 @@ fuselage 30%.
 - **Collisions option** (owner, 2026-11-27, named Mid-air collisions until #358; Options >
   Gameplay, On by default): switched Off,
   nothing collides with your plane. Enemy planes can still collide with each other, and the ground
-  is unchanged.
+  is unchanged. (#361: it becomes a game rule, Off / Enemies Only / On, where today's Off is
+  Enemies Only; `bots_and_rules.md`.)
 - **Friendly fire** is always on. In v0.1 that only matters for bombers' gunners and the flak,
   whose shots can hit their own side.
 
@@ -534,6 +537,8 @@ Enemy planes use the same flight and damage model as the player, driven by AI in
 The enemy is the **other side** (`planes.md`; `aircraft_roster.md`, The enemy): fly the US and
 you fight Germany's He 51s and He 111Bs over German flak; fly Germany and you fight US P-26As and
 B-10Bs over US flak.
+
+(#361, `bots_and_rules.md`: the game rules pick the enemy's nations and their fighters' style.)
 
 **Built in three steps** (owner, 2026-11-27): fighters and waves, then bombers and their gunners,
 then flak.

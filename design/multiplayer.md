@@ -7,6 +7,13 @@ here. Numbers are **(start)** values, set in `tuning.txt` and changed by playtes
 **(proposed)** is a suggestion for the owner to confirm with this spec. Anything still to decide is
 in Open questions; nothing there is built until it's answered.
 
+**Game rules and bots** (#361, `bots_and_rules.md`, 2026-12-14): many of Co-op's fixed rules below
+(the respawn, the 30 s at base, the runway, the team SOS and its confirming, points, the waves'
+growth) become **game rules** the host sets in the lobby, with the values here as their defaults;
+the lobby settings (friendly fire, the teamkill penalty, enemy aim and collisions) move there and
+gain choices. The host can also fill empty seats with **bots**. Where the two docs differ, that one
+is newer.
+
 ## Purpose
 
 Fly Wings of Freedom with friends: hold off the waves together, dogfight each other, or fight
@@ -59,6 +66,8 @@ The singleplayer Escalation (`flight.md`, Waves; `base.md`), flown together agai
     2026-12-13), and it has no Quit.
   - **Paint looks:** PAINT picks any look your multiplayer save owns, and multiplayer games
     **earn** the Ace and Tour Complete looks into it, by singleplayer's goals (owner, 2026-12-13).
+    (#361: only under default or harder game rules; easier choices show red, Red-Settings;
+    `bots_and_rules.md`.)
   - **At base the clock runs on** in the Hangar (owner, 2026-12-13), and shows there (BACK IN THE
     AIR IN 0:17): at 0 you take off with what you've picked, and the Hangar closes. Each change
     goes to the host as it's made.
@@ -115,7 +124,8 @@ The singleplayer Escalation (`flight.md`, Waves; `base.md`), flown together agai
     fighters before any player. (proposed) Each goes for the escort fighter nearest it.
   - Otherwise the **biggest threat**: the player with the most kills this sortie (planes, not
     flak). With no kills yet, or a tie, it's a random pick among the tied players, and the pick
-    holds while that player is still among the most.
+    holds while that player is still among the most. (#361: bots count too, a neutral bot never;
+    `bots_and_rules.md`.)
 - **Shot down:** you **respawn 10 s after your crash** (`mp.respawn_s`; owner: from the plane
   hitting the ground, not from being shot down), taking off from your formation spot. Meanwhile
   the view **follows a teammate's plane**, Left and Right to switch. The countdown and whom you're
@@ -208,7 +218,8 @@ planes each squadron has, and the teams.
   | 4 | 4 |
 
 - **Seats** without a player are flown by **AI pilots** (the enemy pilots of `flight.md`, flying
-  for the squadron's side).
+  for the squadron's side). (#361, `bots_and_rules.md`: Squadrons' seats and bots are specced
+  later, with phase 3; owner, 2026-12-14.)
 - **Teams:** the host groups squadrons into teams, or leaves each squadron on its own: with 4
   squadrons, two against two or three against one; with 3, two against one.
 - **Sides:** each squadron has **a side** (an edge) of the map. You take off, respawn and land
@@ -336,7 +347,8 @@ The owner approved a mock-up of each on 2026-12-12 (#338, PR 2); they're built i
 
 - **Ready:** players mark themselves **Ready**. When everyone is, a **10 s countdown** starts
   (`mp.countdown_s`). The host can also start at once, once everyone is Ready.
-- **The host's settings:**
+- **The host's settings** (#361: the game's rows move to the lobby's GAME RULES page, and Host
+  setup keeps the connection; `bots_and_rules.md`):
   - the mode;
   - the most players (owner): 1 to 8 in Co-op (16 in Squadrons);
   - the enemy nation (Co-op);
@@ -575,7 +587,8 @@ Built in #338's PR 7; the owner's answers of 2026-12-13 are marked (owner).
 - **The world's options** (owner), which today come from each player's `settings.txt` into
   `Rules`:
   - **the aim height rule** stays each player's own, for their own rounds, from their own Options
-    as in singleplayer (owner, 2026-12-12: not in the lobby);
+    as in singleplayer (owner, 2026-12-12: not in the lobby). (#361: the game rules' Player Aiming
+    Tolerance can now set it for everyone; its default, User, keeps this);
   - **the enemy height rule** and **Mid-air collisions** (with enemies) become lobby settings.
     Friendly fire covers teammates.
 - **Tuning** (format 43, #338): `mp.base_s`, `mp.respawn_s`, `mp.wave_per_player`,
