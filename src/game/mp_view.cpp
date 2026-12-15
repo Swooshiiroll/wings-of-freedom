@@ -315,105 +315,11 @@ void notice_dialog(SDL_Renderer* r, const MpSample& m, int w, int h) {
     button(r, rect(mp_dialog_button(w, h, MpPage::Notice, 0)), "OK", true, true);
 }
 
-void lobby_screen(SDL_Renderer* r, const MpSample& m, int w, int h) {
-    backdrop(r, w, "LOBBY",
-             std::string(mp_mode_name(m.settings.mode)) + " - HOSTED BY " +
-                 (m.players.empty() ? "?" : fit_text(m.players.front().name, 16)));
-    const float x = 12.0f;
-    const float lw = 278.0f;
-    const auto places = static_cast<std::size_t>(std::clamp(m.settings.max_players, 1, 8));
-    fill(r, {x, 48.0f, lw, 14.0f + 8.0f * 13.0f}, kPanel);
-    text(r, x + 14.0f, 52.0f, "PILOT", kDim);
-    text(r, x + 104.0f, 52.0f, "PLANE", kDim);
-    text_right(r, x + 230.0f, 52.0f, "PING", kDim);
-    text_right(r, x + lw - 4.0f, 52.0f, "READY", kDim);
-    for (std::size_t i = 0; i < places; ++i) {
-        const float y = 63.0f + fw(i) * 13.0f;
-        if (i >= m.players.size()) {
-            text(r, x + 14.0f, y + 2.0f, "-", kOff); // an empty place
-            continue;
-        }
-        const LobbyPlayer& p = m.players[i];
-        const bool lit = static_cast<int>(i) == m.lobby_row; // the host's powers' (PR 7)
-        if (lit) {
-            fill(r, {x, y, lw, 12.0f}, kRowLit);
-            if (m.lobby_in_list) { // the keys are here
-                frame(r, {x, y, lw, 12.0f}, kTitle);
-            }
-        }
-        swatch(r, x + 4.0f, y + 3.0f, p.colour);
-        text(r, x + 14.0f, y + 2.0f, fit_text(p.name, 11), lit ? kTitle : kText);
-        text(r, x + 104.0f, y + 2.0f, fit_text(short_plane_name(p.plane), 12), kText);
-        text_right(r, x + 230.0f, y + 2.0f, p.host ? "HOST" : std::to_string(p.ping_ms),
-                   p.ping_ms > 100 ? kWarn : kDim);
-        text_right(r, x + lw - 4.0f, y + 2.0f, p.ready ? "READY" : "...", p.ready ? kGood : kDim);
-    }
-    // The host's settings (changed only by the host, on Host game).
-    const float px = 298.0f;
-    const float pw = fw(w) - px - 10.0f;
-    fill(r, {px, 48.0f, pw, 118.0f}, kPanel);
-    text(r, px + 6.0f, 52.0f, "SETTINGS", kTitle);
-    float y = 66.0f;
-    for (const SettingRow& row : lobby_rows(m.settings)) {
-        text(r, px + 6.0f, y, row.label, kDim);
-        text_right(r, px + pw - 6.0f, y, row.value, kText);
-        y += 12.0f;
-    }
-    // Yours, and who it waits for.
-    const auto you = static_cast<std::size_t>(std::max(0, m.you));
-    if (you < m.players.size()) {
-        // Picked in the hangar, on your multiplayer save (owner, 2026-12-12; #338 PR 6b: until
-        // then everyone flies the host's first fighter).
-        text(r, x, 172.0f, "YOUR PLANE", kDim);
-        text(r, x + 96.0f, 172.0f, std::string(plane_type(m.players[you].plane).name), kTitle);
-    }
-    const bool ready = all_ready(m.players);
-    centred(r, px, pw, 172.0f,
-            ready && m.countdown_s >= 0.0f
-                ? "STARTING IN " + std::to_string(static_cast<int>(std::ceil(m.countdown_s)))
-            : ready ? std::string("EVERYONE IS READY")
-                    : std::string("WAITING FOR"),
-            ready ? kGood : kWarn);
-    if (!ready) {
-        centred(r, px, pw, 184.0f, waiting_for(m.players, chars_in(pw - 8.0f)), kText);
-    }
-    // A player has no Start, Kick, Ban or Save; what can't be chosen now is greyed, and never lit
-    // (Kick, Ban and Save until a pilot other than you is lit).
-    LobbyView v;
-    v.host = m.you == 0 && you < m.players.size() && m.players[you].host;
-    v.ready = m.you_ready;
-    v.all_ready = ready;
-    v.pilot_new_save = m.lobby_pilot_new;
-    if (m.lobby_row > 0 && static_cast<std::size_t>(m.lobby_row) < m.players.size()) {
-        v.pilot = m.players[static_cast<std::size_t>(m.lobby_row)].colour;
-    }
-    constexpr const char* kLabels[kLobbyButtons] = {"READY", "HANGAR", "START", "KICK",
-                                                    "BAN",   "SAVE",   "LEAVE"};
-    for (int b = 0; b < kLobbyButtons; ++b) {
-        if (!lobby_button_shown(b, v)) {
-            continue;
-        }
-        const bool open = lobby_button_open(b, v);
-        button(r, rect(mp_lobby_button(b)), kLabels[b],
-               open && b == m.lobby_button && !m.lobby_in_list, open);
-        if (b == kLobbyReady && m.you_ready) { // you're Ready: a tick on the button
-            const MpBox box = mp_lobby_button(b);
-            fill(r, {box.x + 4.0f, box.y + 4.0f, 3.0f, box.h - 8.0f}, kGood);
-        }
-    }
-    const bool asking = m.lobby_says.find("PRESS AGAIN") != std::string::npos;
-    centred(r, 0.0f, fw(w), 230.0f, m.lobby_says, asking ? kWarn : kDim);
-    hint(r, w, h,
-         m.lobby_in_list ? "UP/DOWN: PILOT   ENTER: TO THE BUTTONS"
-         : v.host        ? "ARROWS OR MOUSE   UP: A PILOT   ESC: LEAVE"
-                         : "ARROWS OR MOUSE   ENTER: CHOOSE   ESC: LEAVE");
-}
-
 // --- Bots and the game rules (#361's mock-ups; design/bots_and_rules.md) ---
 
-// The lobby as #361 has it: bots in the pilot list, a free seat between taken ones, and the
-// settings panel's GAME RULES button over a summary of the rules changed. Today's lobby_screen
-// stays as it is until step 2 wires this in.
+// The lobby as #361 has it (live from step 2C): the settings panel's GAME RULES button over a
+// summary of the rules changed, and (step 3's mock-ups) bots in the pilot list and a free seat
+// between taken ones.
 void lobby_361(SDL_Renderer* r, const MpSample& m, int w, int h) {
     backdrop(r, w, "LOBBY",
              std::string(mp_mode_name(m.settings.mode)) + " - HOSTED BY " +
@@ -471,7 +377,7 @@ void lobby_361(SDL_Renderer* r, const MpSample& m, int w, int h) {
         text_right(r, px + pw - 6.0f, y, row.value, kText);
         y += 10.0f;
     }
-    button(r, {px + 6.0f, 96.0f, pw - 12.0f, 14.0f}, "GAME RULES", false, true);
+    button(r, rect(mp_lobby_rules(w)), "GAME RULES", m.lobby_on_rules && !m.lobby_in_list, true);
     y = 116.0f;
     for (const SummaryLine& s : rules_summary(m.rules, 8, chars_in(pw - 12.0f))) {
         // A rule's name dim, as the settings' are; DEFAULT RULES and + N MORE plain.
@@ -518,7 +424,7 @@ void lobby_361(SDL_Renderer* r, const MpSample& m, int w, int h) {
         }
         const bool open = lobby_button_open(b, v);
         button(r, rect(mp_lobby_button(b)), kLabels[b],
-               open && b == m.lobby_button && !m.lobby_in_list, open);
+               open && b == m.lobby_button && !m.lobby_in_list && !m.lobby_on_rules, open);
         if (b == kLobbyReady && m.you_ready) {
             const MpBox box = mp_lobby_button(b);
             fill(r, {box.x + 4.0f, box.y + 4.0f, 3.0f, box.h - 8.0f}, kGood);
@@ -636,7 +542,7 @@ void pick_dialog(SDL_Renderer* r, const MpSample& m, int w, int h, const std::st
 }
 
 void give_save_dialog(SDL_Renderer* r, const MpSample& m, int w, int h) {
-    lobby_screen(r, m, w, h);
+    lobby_361(r, m, w, h);
     pick_dialog(r, m, w, h, "NO OTHER SAVES KEPT HERE");
 }
 
@@ -874,7 +780,7 @@ void draw_mp_screen(SDL_Renderer* r, MpScreen screen, const MpSample& m, int vie
         notice_dialog(r, m, view_w, view_h);
         break;
     case MpScreen::Lobby:
-        lobby_screen(r, m, view_w, view_h);
+        lobby_361(r, m, view_w, view_h); // #361's, live
         break;
     case MpScreen::Scoreboard:
         scoreboard(r, m, view_w, view_h);

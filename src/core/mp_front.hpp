@@ -31,21 +31,18 @@ enum class MpPage : std::uint8_t {
     IpAdd,    // its ADD IP: one typed in
     IpPilots, // its ADD PILOT: a pilot who has played here
     Players,  // the pause menu's PLAYERS, over the battle
+    Rules,    // the lobby's GAME RULES (#361): the host's to change, a player's to read
 };
 
 // The Multiplayer menu (owner, 2026-12-13: your pilot name is changed here).
 enum MpMenuRow : int { kMpMenuHost, kMpMenuJoin, kMpMenuPilot, kMpMenuOptions, kMpMenuBack };
 inline constexpr int kMpMenuRows = 5;
 
-// Host setup: the settings in host_rows' order, then its two buttons.
+// Host setup: the settings in host_rows' order, then its two buttons. The game's own rows (the
+// enemy, friendly fire, the penalty, enemy aim, collisions) are the lobby's GAME RULES now (#361).
 enum MpHostRow : int {
     kHostMode,
-    kHostEnemy,
     kHostPlayers,
-    kHostFriendlyFire,
-    kHostTeamkill,
-    kHostEnemyAim,
-    kHostCollisions,
     kHostPassword,
     kHostIpList,
     kHostPingLimit,
@@ -53,7 +50,7 @@ enum MpHostRow : int {
     kHostOpen, // OPEN LOBBY
     kHostBack,
 };
-inline constexpr int kHostRows = 13;
+inline constexpr int kHostRows = 8;
 
 // The IP list's buttons, left to right.
 enum MpIpButton : int { kIpRemove, kIpAdd, kIpPilot, kIpBack };
@@ -89,7 +86,7 @@ struct MpFront {
     TextField name{FieldKind::Name, ""}; // as typed on the name screen
     int name_button = 0;                 // OK (0) or BACK (1)
     LobbySettings settings;              // Host setup's
-    int host_row = kHostEnemy;
+    int host_row = kHostMode;            // the first row (#361)
     std::string version; // this game's: a game of another version is greyed in the list
     std::vector<LanGame> lan;
     int join_row = 0;
@@ -134,6 +131,15 @@ struct MpFront {
     int players_seat = -1;
     int players_button = -1;
     int players_confirm = -1;
+    // The lobby's GAME RULES (#361): its button lit (the keys there, reached by Up from the
+    // right-hand buttons, owner 2026-12-15) and the button Up came from; the page's lit line and
+    // scroll, and its list's height (rules_area: the game sets it, by Navigation Tips); and, for a
+    // player, the host changed the rules since they were Ready (the lobby says so).
+    bool lobby_on_rules = false;
+    int lobby_rules_from = kLobbyLeave;
+    RulesPage rules_page{};
+    int rules_area = kRulesArea;
+    bool rules_changed = false;
 };
 
 enum class MpAction : std::uint8_t {
@@ -151,12 +157,13 @@ enum class MpAction : std::uint8_t {
     Leave,      // out of the lobby (the host's closes the game for everyone)
     Hangar,     // the Hangar on your multiplayer save (PR 6b)
     // The host's powers (#338 PR 7):
-    Kick,        // send away the pilot lit (the lobby's, or PLAYERS')
-    Ban,         // and ban them
-    SaveList,    // SAVE: the game fills `picks` with the saves kept here, then GiveSave shows
-    GiveSave,    // SAVE's save picked: pick_saves[pick_row] goes to the pilot lit
-    IpList,      // Host setup's IP LIST: the game fills `known`, then the IP list shows
-    PlayersBack, // PLAYERS' BACK: back to the pause menu
+    Kick,         // send away the pilot lit (the lobby's, or PLAYERS')
+    Ban,          // and ban them
+    SaveList,     // SAVE: the game fills `picks` with the saves kept here, then GiveSave shows
+    GiveSave,     // SAVE's save picked: pick_saves[pick_row] goes to the pilot lit
+    IpList,       // Host setup's IP LIST: the game fills `known`, then the IP list shows
+    PlayersBack,  // PLAYERS' BACK: back to the pause menu
+    RulesChanged, // the host changed a game rule (`settings.rules`): to the lobby, and keep it
 };
 
 // What the lobby's buttons can do now.
@@ -172,6 +179,7 @@ struct LobbyView {
     // The pilot lit came in on a new save, made this game: SAVE is for them alone (a lost key's
     // new one, owner 2026-12-13). The game says (it keeps the saves).
     bool pilot_new_save = false;
+    GameRules rules{}; // the lobby's game rules (#361): the host's, as everyone sees them
 };
 // The lobby as the screens' keys and buttons see it: `you` your seat, the pilot lit `f`'s.
 [[nodiscard]] LobbyView lobby_view_of(const MpFront& f, const Lobby* lobby, int you, bool host);
@@ -245,6 +253,8 @@ struct MpBox {
 [[nodiscard]] MpBox mp_password_field(int view_w, int view_h) noexcept;
 [[nodiscard]] MpBox mp_dialog_button(int view_w, int view_h, MpPage page, int b) noexcept;
 [[nodiscard]] MpBox mp_lobby_button(int b) noexcept;
+// The lobby's GAME RULES button, in its settings panel (#361).
+[[nodiscard]] MpBox mp_lobby_rules(int view_w) noexcept;
 // The host's powers (#338 PR 7): the lobby's pilot row `i` (in the list as drawn); the IP list's
 // row `i` (of those shown) and button; SAVE's or ADD PILOT's row `i` of those shown (kPicksShown:
 // CANCEL); ADD IP's line (its buttons: mp_dialog_button with MpPage::IpAdd); and PLAYERS' panel
@@ -265,5 +275,7 @@ inline constexpr int kMpListShown = 4; // the most games the list shows at once
 // The mouse at a view point: lights what's under it; a click (`clicks` 2 for a double) does it.
 MpAction mp_point(MpFront& f, float x, float y, bool click, int clicks, const LobbyView& lobby,
                   int view_w, int view_h);
+// The wheel: on the GAME RULES page the list scrolls `notches` lines, as the slot's page (#361).
+void mp_wheel(MpFront& f, int notches, const LobbyView& lobby);
 
 } // namespace wof

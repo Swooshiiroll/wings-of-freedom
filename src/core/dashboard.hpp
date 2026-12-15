@@ -180,6 +180,7 @@ struct PanelState {
     // The runway (design/base.md): the timer dial's needle and the lamp.
     float runway_closed_s = 0.0f; // 0: open
     float runway_full_s = 120.0f; // the needle's whole turn
+    bool runway_once = false;     // shut until the wave's clear (Runway Usage Once, #361)
     bool sos_used = false;        // closed with no SOS left: red
     bool wrecked = false;         // shot down: everything smashed
     std::uint32_t shake = 0;      // the wreck's twitching, which runs on when the world stops

@@ -129,7 +129,11 @@ std::optional<float> HoldTimer::share() const noexcept {
     return std::min(1.0f, held_s / kHoldS);
 }
 
-SettingNotice cycle_aim(Settings& s) {
+SettingNotice cycle_aim(Settings& s, std::optional<HeightRule> forced) {
+    if (forced) {
+        return {std::string("AIMING TOLERANCE: ") + height_rule_name(*forced) + " (GAME RULE)",
+                true};
+    }
     s.your_aim = static_cast<HeightRule>((static_cast<int>(s.your_aim) + 1) % kHeightRules);
     return {std::string("AIMING TOLERANCE: ") + height_rule_name(s.your_aim), false};
 }

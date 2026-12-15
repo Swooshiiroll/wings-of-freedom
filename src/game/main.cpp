@@ -2123,6 +2123,7 @@ PanelState panel_state(const World& w, std::size_t you, const Body& before, cons
     const RunwayDial dial = runway_dial(w); // (#361)
     s.runway_full_s = dial.full_s;
     s.runway_closed_s = dial.closed_s;
+    s.runway_once = w.base.shut_for_wave;
     s.sos_used = !sos_available(w, static_cast<int>(you)); // the lamp: red with none to call
     (void)rules;
     return s;
@@ -2356,6 +2357,8 @@ int main(int argc, char** argv) {
         std::optional<Nation> mp_enemy;
         // And its game rules (#361): the lobby's settings as their nearest rules, until step 2C.
         std::optional<GameRules> mp_rules;
+        // The host's game rules as a player last saw them in its lobby (#361): a change says so.
+        std::optional<GameRules> seen_rules;
         std::vector<Fit> mp_fits;   // each seat's plane and fits (its save's); none: the host's
         std::vector<Look> mp_looks; // and its paint
         // Multiplayer saves (#338, PR 6b). The host keeps every player's (mp_saves/), its own too,
@@ -2797,7 +2800,8 @@ int main(int argc, char** argv) {
             } else {
                 world.match.rules = sp_rules(training); // the slot's (#361)
             }
-            run_red = rules_red(RulesContext{false, false, false}, world.match.rules);
+            // (A network game's by the lobby's page, its rows the multiplayer ones.)
+            run_red = rules_red(RulesContext{mp_host, false, false}, world.match.rules);
             seat_names.clear();
             if (mp_host) {
                 // A network game's host: a seat for each player (the lobby's, or --players), each
@@ -3235,7 +3239,7 @@ int main(int argc, char** argv) {
                 }
                 MpSave& save = host_saves[static_cast<std::size_t>(seat_save[i])];
                 if (seat_save_tick(save.progress, world, static_cast<int>(i),
-                                   battle_cleared - waves_from[i])) {
+                                   battle_cleared - waves_from[i], !run_red)) {
                     write_host_save(save);
                     seat_save_changed(static_cast<int>(i));
                 }
@@ -3434,8 +3438,8 @@ int main(int argc, char** argv) {
             const Lobby& l = host_link.lobby();
             mp_seats = static_cast<int>(l.seats.size());
             mp_occupied = lobby_taken(l);
-            mp_enemy = l.settings.enemy;
-            mp_rules = rules_from_lobby(l.settings);
+            mp_rules = l.settings.rules;                         // the lobby's GAME RULES (#361)
+            mp_enemy = ticked_nations(l.settings.rules).front(); // the waves' own (raids, flak)
             // Each seat's plane, fits and paint from its player's save.
             mp_fits.assign(static_cast<std::size_t>(mp_seats), Fit{l.seats[0].plane, Outfit{}});
             mp_looks.assign(static_cast<std::size_t>(mp_seats), Look::Plain);
@@ -3670,6 +3674,15 @@ int main(int argc, char** argv) {
             case MpAction::Options:
                 open_options(menu); // its Back comes back here
                 break;
+            case MpAction::RulesChanged:
+                // The host changed a game rule (#361): to the lobby, which clears everyone's Ready
+                // and the countdown and goes out to the players; and kept, as Host setup's.
+                if (mp_host) {
+                    (void)lobby_rules(host_link.lobby(), mp.settings.rules);
+                }
+                mp_id.host = mp.settings;
+                save_mp_id();
+                break;
             case MpAction::HostSaved:
                 mp_id.host = mp.settings;
                 mp_id.lists = mp.lists; // (the IP list's changes too)
@@ -3756,10 +3769,10 @@ int main(int argc, char** argv) {
                 mp_host = true;
                 mp_enemy = enemy_nation;
                 {
-                    GameRules g; // the defaults, with settings.txt's old Enemy Aim and Collisions
-                    g.enemy_nations = enemy_bit(enemy_nation);
-                    g.enemy_aim = enemy_aim_of(settings.enemy_aim);
-                    g.collisions = collisions_of(settings.collisions);
+                    GameRules g; // (--host, no lobby) the default rules, against the run's enemy
+                    if (enemy_bit(enemy_nation) != 0) {
+                        g.enemy_nations = enemy_bit(enemy_nation);
+                    }
                     mp_rules = g;
                 }
                 // The saves kept here, and the host's own, as Host setup's game has them: each seat
@@ -4647,6 +4660,13 @@ int main(int argc, char** argv) {
         // typed into, letters are text: only the arrows, Enter, Esc, Tab and Backspace are keys.
         const auto mp_event = [&](const SDL_Event& e) {
             const LobbyView v = lobby_view();
+            mp.rules_area = rules_area(settings.nav_tips); // the GAME RULES page's list (#361)
+            if (e.type == SDL_EVENT_MOUSE_WHEEL && e.wheel.integer_y != 0) {
+                const int up = e.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -e.wheel.integer_y
+                                                                           : e.wheel.integer_y;
+                mp_wheel(mp, -up, v);
+                return;
+            }
             if (e.type == SDL_EVENT_TEXT_INPUT) {
                 mp_act(mp_type(mp, e.text.text));
             } else if (e.type == SDL_EVENT_MOUSE_MOTION || e.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
@@ -5079,7 +5099,7 @@ int main(int argc, char** argv) {
                 next_pressed = true;
                 break;
             case Action::AimForgiveness:
-                say(cycle_aim(settings));
+                say(cycle_aim(settings, forced_player_rule(world.match.rules))); // (#361)
                 break;
             case Action::NextTarget: // a tap or a hold: the tick's timers decide
             case Action::AutoTargeting:
@@ -5694,6 +5714,18 @@ int main(int argc, char** argv) {
                         join_link.request(Request::Ready);
                     }
                 }
+                // The host changed the game rules (#361): a player's lobby says so (their Ready
+                // went).
+                if (mp_join && join_link.has_lobby()) {
+                    const GameRules& now = join_link.lobby().settings.rules;
+                    if (seen_rules && !(*seen_rules == now) && in_mp &&
+                        (mp.page == MpPage::Lobby || mp.page == MpPage::Rules)) {
+                        mp.rules_changed = true;
+                    }
+                    seen_rules = now;
+                } else {
+                    seen_rules.reset();
+                }
                 // Who came and went, from the host's roster.
                 const std::vector<std::string>& now_names = join_link.names();
                 for (std::size_t s = 0; joined && !seat_names.empty() && s < now_names.size();
@@ -6124,7 +6156,8 @@ int main(int argc, char** argv) {
                         banner_s = 2.0f;
                     } else if (ev.kind == EventKind::BomberThrough && !training) {
                         banner = format("BOMBER REACHED YOUR BASE (%d)", world.waves.through);
-                        if (world.base.closed_s > 0.0f) {
+                        if (world.base.closed_s > 0.0f &&
+                            !world.base.pending) { // (as the core adds)
                             banner += format("   RUNWAY +%.0f S",
                                              static_cast<double>(tuning.rules.base.bomber_delay_s));
                         }
@@ -6133,8 +6166,13 @@ int main(int argc, char** argv) {
                         banner = "SOS: RUNWAY OPEN, ESCORT ON THE WAY";
                         banner_s = 4.0f;
                     } else if (ev.kind == EventKind::RunwayOpened) {
-                        banner = "RUNWAY OPEN";
-                        banner_s = 3.0f;
+                        // A wave's clear opening it (Runway Usage Once, #361): both on the line.
+                        const bool cleared = std::any_of(
+                            world.events.begin(), world.events.end(),
+                            [](const Event& x) { return x.kind == EventKind::WaveCleared; });
+                        banner =
+                            cleared && banner_s > 0.0f ? banner + "   RUNWAY OPEN" : "RUNWAY OPEN";
+                        banner_s = std::max(banner_s, 3.0f);
                     } else if (ev.kind == EventKind::EscortArrived) {
                         banner = "ESCORT ARRIVED";
                         banner_s = 3.0f;
@@ -6440,8 +6478,15 @@ int main(int argc, char** argv) {
             const Body& flown_now = world.bodies[you];
             filling(holds.extinguish, "EXTINGUISHER",
                     on_fire(flown_now) && flown_now.damage.bottles > 0);
+            // Your own SOS, or confirming a teammate's call (even with your own spent under Once
+            // per Player, #361).
+            const SosRequest& asked_now = world.match.sos;
+            const bool confirming = seated(world) && asked_now.caller >= 0 &&
+                                    asked_now.caller != static_cast<int>(you) &&
+                                    ((asked_now.confirmed >> you) & 1u) == 0u;
             filling(holds.sos, "SOS",
-                    runway_shut(world.base) && sos_available(world, static_cast<int>(you)));
+                    runway_shut(world.base) &&
+                        (sos_available(world, static_cast<int>(you)) || confirming));
             filling(holds.target, "CLOSEST TARGET", true);
             filling(holds.auto_aim, "TARGETING AID", true);
             if (shot_mode) {
@@ -6485,8 +6530,9 @@ int main(int argc, char** argv) {
                     gauges.tone = Tone::Notice;
                 } else if (seat_state == SeatState::Down) {
                     const std::size_t seen = view_body();
-                    gauges.message = spectate_message(seen != you ? name_of(seen) : "NOBODY",
-                                                      world.seats[you].timer_s);
+                    gauges.message =
+                        spectate_message(seen != you ? name_of(seen) : "NOBODY",
+                                         world.seats[you].timer_s, world.match.rules.life);
                     gauges.tone = Tone::Notice;
                 } else if (seat_state == SeatState::Joining) {
                     const std::size_t seen = view_body();

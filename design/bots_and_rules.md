@@ -67,6 +67,9 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
     open it to read: for them every row is shown, red values included, but can't be changed
     (owner).
   - The rules can't be changed during a battle (owner).
+  - **The keys** reach it by Up from the right-hand buttons (KICK, BAN, SAVE, LEAVE); Up from
+    READY, HANGAR and START goes to the pilot list as before, and Down comes back (owner,
+    2026-12-15). The mouse clicks it.
   - **Host setup keeps only the game's connection:** Mode, Players, Password, IP list, Ping limit
     and Port. Its game rows (Enemy, Friendly fire, Teamkill penalty, Enemy aim, Enemy collisions)
     move to GAME RULES (owner).

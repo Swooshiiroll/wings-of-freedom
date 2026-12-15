@@ -62,6 +62,22 @@ them under its version (see CLAUDE.md, "Releasing").
   both ticked is today's draw); the per-frame settings mapping from A is gone. Red rules earn no
   looks or bests (`note_unlocks`). Options > Gameplay loses Enemy Aim and Collisions (settings.txt
   keeps the keys), and the aim rules are named loose/tight/auto (forgiving and strict still read).
+- **Multiplayer's GAME RULES, live** (#361, step 2C): `LobbySettings::rules` replaces its enemy,
+  friendly fire, penalty, enemy aim and collisions; Host setup keeps Mode, Players, Password, IP
+  list, Ping limit and Port (`kHostRows` 8, its hints by row name, and its mouse no longer steps
+  back on a click left of "<"). The live lobby is #361's (`lobby_361`): the GAME RULES button
+  (`mp_lobby_rules`; keys: Up from KICK, BAN, SAVE or LEAVE, owner) opens `MpPage::Rules` over
+  it, the host's to change (`MpAction::RulesChanged`: `lobby_rules` clears every Ready and the
+  countdown) and a player's to read; a player's lobby says RULES CHANGED - READY CANCELED until
+  they're Ready again. The lobby message carries the rules (protocol 8); `multiplayer.txt` keeps
+  them as `host.rules.*` and reads the old game rows by the spec's mapping. Under Permadeath and
+  Once per Player the host remembers by key who's out and whose SOS is spent
+  (`net::PilotMemory`; `join_seat`'s `out_for_good` and `sos_used`). The strip while down is
+  OUT: 7 / OUT: STAND-BY / DEAD by the Life Rule; the aim key under a forced Player Aiming
+  Tolerance says AIMING TOLERANCE: X (GAME RULE); a pilot whose own SOS is spent can still hold
+  to confirm a teammate's; red rules earn no looks on multiplayer saves either
+  (`seat_save_tick`'s `looks`). Under Once, RUNWAY OPEN joins WAVE N CLEARED on the banner and the
+  jet panel reads CLEAR; a bomber adds RUNWAY +30 S only while a cooldown runs.
 - **Bigger land, and a 16-mile map** (#342): the land is drawn at about real size next to your
   plane, which looked far too big for it: fields 100 to 400 m a side (they were 45 to 110 m),
   roads 8 u wide on a 2,048 u grid, the river 96 u wide with a bend every 1,024 u, and the front

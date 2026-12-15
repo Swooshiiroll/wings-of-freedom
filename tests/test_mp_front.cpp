@@ -108,12 +108,8 @@ TEST_CASE("Host setup steps its settings, skips the host's powers until they com
     MpFront f = at_menu();
     key(f, MenuInput::Select);
     REQUIRE(f.page == MpPage::Host);
-    CHECK(f.host_row == kHostEnemy);
-    CHECK(f.settings.enemy == Nation::Germany);
-    CHECK(key(f, MenuInput::Right) == MpAction::HostSaved);
-    CHECK(f.settings.enemy == Nation::UK);
-    CHECK(key(f, MenuInput::Right) == MpAction::HostSaved);
-    CHECK(f.settings.enemy == Nation::US); // round the three
+    CHECK(f.host_row == kHostMode);                    // the first row (#361)
+    CHECK(key(f, MenuInput::Right) == MpAction::None); // Co-op Escalation only, for now
     key(f, MenuInput::Down);
     CHECK(f.host_row == kHostPlayers);
     CHECK(key(f, MenuInput::Right) == MpAction::None); // 8 is the most
@@ -121,9 +117,8 @@ TEST_CASE("Host setup steps its settings, skips the host's powers until they com
         key(f, MenuInput::Left);
     }
     CHECK(f.settings.max_players == 1);
-    key(f, MenuInput::Down);
     CHECK(key(f, MenuInput::Select) == MpAction::HostSaved); // Enter steps it too
-    CHECK_FALSE(f.settings.friendly_fire);
+    CHECK(f.settings.max_players == 2);
     // Down to the password: typed, as stars on the screen.
     while (f.host_row != kHostPassword) {
         key(f, MenuInput::Down);
@@ -320,7 +315,7 @@ TEST_CASE("The screens' data: the page's state, and the lobby's from your seat")
     CHECK(m.lobby_row == -1);
     LobbySettings s;
     s.max_players = 3;
-    s.enemy = Nation::UK;
+    s.rules.enemy_nations = kEnemyUK;
     Lobby l = open_lobby(s, "KESTREL", PlaneId::P36A);
     lobby_join(l, 2, "WREN", PlaneId::P26A);
     lobby_ready(l, 2, true);
@@ -330,7 +325,8 @@ TEST_CASE("The screens' data: the page's state, and the lobby's from your seat")
     CHECK(m.you == 1);
     CHECK(m.players[static_cast<std::size_t>(m.you)].name == "WREN");
     CHECK(m.you_ready);
-    CHECK(m.settings.enemy == Nation::UK);
+    CHECK(m.settings.rules.enemy_nations == kEnemyUK);
+    CHECK(m.rules == s.rules); // the GAME RULES summary's (#361)
     CHECK(m.lobby_says == "You're Ready. Press again if you're not.");
     m = front_sample(f, &l, 0); // the host's
     CHECK(m.you == 0);
@@ -338,7 +334,7 @@ TEST_CASE("The screens' data: the page's state, and the lobby's from your seat")
     // Off the lobby page, Host setup's own settings show.
     f.page = MpPage::Host;
     m = front_sample(f, &l, 0);
-    CHECK(m.settings.enemy == f.settings.enemy);
+    CHECK(m.settings.rules == f.settings.rules);
     CHECK(m.players.empty());
 }
 
@@ -427,12 +423,13 @@ TEST_CASE("The mouse lights what it points at, and a click does it") {
     // Host setup: a click lights a row, the next steps it; the greyed rows don't light.
     f.menu_row = kMpMenuHost;
     key(f, MenuInput::Select);
-    const MpBox ff = mp_host_row(kHostFriendlyFire);
-    mp_point(f, mid_x(ff), mid_y(ff), true, 1, {}, kW, kH);
-    CHECK(f.host_row == kHostFriendlyFire);
-    CHECK(f.settings.friendly_fire);
-    CHECK(mp_point(f, ff.x + ff.w - 8.0f, mid_y(ff), true, 1, {}, kW, kH) == MpAction::HostSaved);
-    CHECK_FALSE(f.settings.friendly_fire);
+    const MpBox list = mp_host_row(kHostIpList);
+    mp_point(f, mid_x(list), mid_y(list), true, 1, {}, kW, kH);
+    CHECK(f.host_row == kHostIpList);
+    CHECK_FALSE(f.settings.whitelist);
+    CHECK(mp_point(f, list.x + list.w - 8.0f, mid_y(list), true, 1, {}, kW, kH) ==
+          MpAction::HostSaved);
+    CHECK(f.settings.whitelist);
     const MpBox ip = mp_host_row(kHostIpList); // open now (#338 PR 7)
     mp_point(f, mid_x(ip), mid_y(ip), true, 1, {}, kW, kH);
     CHECK(f.host_row == kHostIpList);
@@ -730,4 +727,71 @@ TEST_CASE("Back in the lobby after a battle, nobody is lit and the keys are on t
     lobby_leave(gone, 2);
     mp_settle(f, lobby_view_of(f, &gone, 0, true));
     CHECK(f.page == MpPage::Lobby);
+}
+
+TEST_CASE("The lobby's GAME RULES: Up from the right-hand buttons, the host's to change") {
+    MpFront f = at_menu();
+    mp_to_lobby(f);
+    LobbyView host = view_of(true, false, false);
+    // Up from READY, HANGAR or START goes to the pilot list (there's nobody else here: no move).
+    f.lobby_button = kLobbyStart;
+    key(f, MenuInput::Up, host);
+    CHECK_FALSE(f.lobby_on_rules);
+    // Up from LEAVE (or KICK, BAN, SAVE): GAME RULES (owner, 2026-12-15); Down goes back.
+    f.lobby_button = kLobbyLeave;
+    key(f, MenuInput::Up, host);
+    CHECK(f.lobby_on_rules);
+    key(f, MenuInput::Down, host);
+    CHECK_FALSE(f.lobby_on_rules);
+    CHECK(f.lobby_button == kLobbyLeave);
+    key(f, MenuInput::Up, host);
+    REQUIRE(f.lobby_on_rules);
+    CHECK(key(f, MenuInput::Select, host) == MpAction::None); // the page opens
+    REQUIRE(f.page == MpPage::Rules);
+    CHECK(screen_of(f.page) == MpScreen::Rules);
+    // The host steps a rule: their Host setup's rules change, for the game to send to the lobby.
+    const GameRules before = f.settings.rules;
+    MpAction did = MpAction::None;
+    for (int i = 0; i < 40 && did != MpAction::RulesChanged; ++i) {
+        did = key(f, MenuInput::Right, host); // the first rule that steps (past the ticks)
+        if (did != MpAction::RulesChanged) {
+            key(f, MenuInput::Down, host);
+        }
+    }
+    CHECK(did == MpAction::RulesChanged);
+    CHECK_FALSE(f.settings.rules == before);
+    CHECK(key(f, MenuInput::Back, host) == MpAction::None);
+    CHECK(f.page == MpPage::Lobby);
+    CHECK(f.lobby_on_rules); // still lit, back on the lobby
+}
+
+TEST_CASE("A player reads the host's GAME RULES; a change of them says so until they're Ready") {
+    MpFront f = at_menu();
+    mp_to_lobby(f);
+    LobbyView player = view_of(false, false, false);
+    player.rules.waves = WaveScaling::Double; // the host's
+    // The mouse: GAME RULES in the settings panel.
+    const MpBox box = mp_lobby_rules(kW);
+    mp_point(f, mid_x(box), mid_y(box), false, 0, player, kW, kH);
+    CHECK(f.lobby_on_rules);
+    mp_point(f, mid_x(box), mid_y(box), true, 1, player, kW, kH);
+    REQUIRE(f.page == MpPage::Rules);
+    const GameRules mine = f.settings.rules;
+    for (int i = 0; i < 30; ++i) {
+        CHECK(key(f, MenuInput::Right, player) == MpAction::None); // read only
+        key(f, MenuInput::Down, player);
+    }
+    CHECK(f.settings.rules == mine);
+    const RulesPage was = f.rules_page;
+    mp_wheel(f, 3, player); // the wheel scrolls it
+    CHECK(f.rules_page.top >= was.top);
+    key(f, MenuInput::Back, player);
+    REQUIRE(f.page == MpPage::Lobby);
+    // The host changed the rules: the game says so, and Ready again clears it.
+    f.rules_changed = true;
+    f.lobby_on_rules = false;
+    CHECK(lobby_hint(f, player) == "RULES CHANGED - READY CANCELED");
+    f.lobby_button = kLobbyReady;
+    CHECK(key(f, MenuInput::Select, player) == MpAction::Ready);
+    CHECK_FALSE(f.rules_changed);
 }

@@ -129,8 +129,9 @@ The singleplayer Escalation (`flight.md`, Waves; `base.md`), flown together agai
 - **Shot down:** you **respawn 10 s after your crash** (the Delay game rule; was `mp.respawn_s`; owner: from the plane
   hitting the ground, not from being shot down), taking off from your formation spot. Meanwhile
   the view **follows a teammate's plane**, Left and Right to switch. The countdown and whom you're
-  watching are on the dashboard's **message strip** (owner, 2026-12-12): `RESPAWN IN 7 - WATCHING
-  OSPREY - LEFT/RIGHT: SWITCH`. What you earned since your last landing is lost, as in
+  watching are on the dashboard's **message strip** (owner, 2026-12-12): `OUT: 7 - WATCHING: OSPREY -
+  LEFT/RIGHT: SWITCH` (worded by the Life Rule since #361: `OUT: STAND-BY` under Wave Clear, `DEAD`
+  under Permadeath; it was `RESPAWN IN 7 - WATCHING OSPREY`). What you earned since your last landing is lost, as in
   singleplayer.
 - **Joining a game already flying:** you join when the current wave is cleared, and take off in
   the break before the next one. Until then the view follows a teammate, as the respawn view does
@@ -347,21 +348,19 @@ The owner approved a mock-up of each on 2026-12-12 (#338, PR 2); they're built i
 
 - **Ready:** players mark themselves **Ready**. When everyone is, a **10 s countdown** starts
   (`mp.countdown_s`). The host can also start at once, once everyone is Ready.
-- **The host's settings** (#361: the game's rows move to the lobby's GAME RULES page, and Host
-  setup keeps the connection; `bots_and_rules.md`):
+- **The host's settings** (Host setup since #361: the connection; the game's own rows, the enemy
+  nations, friendly fire, the penalty, the aiming tolerances and collisions, are the lobby's GAME
+  RULES, `bots_and_rules.md`):
   - the mode;
   - the most players (owner): 1 to 8 in Co-op (16 in Squadrons);
-  - the enemy nation (Co-op);
-  - friendly fire, which covers teammate collisions too;
-  - the teamkill penalty;
-  - the enemy height rule and Mid-air collisions with enemies (below, Interactions);
-  - the password, the IP list's mode, and the ping limit;
+  - the password, the IP list's mode, the ping limit and the port;
   - the win rule and its time or kill count (the versus modes);
   - squadrons, planes per squadron and teams (Squadrons);
   - the lowest and highest plane rank, and planes allowed or denied (the versus modes).
   - They're set on Host setup and remembered for next time, the password too (owner,
     2026-12-13), in `multiplayer.txt`. The lobby shows them; to change them, the host goes back
-    to Host setup (which closes the lobby).
+    to Host setup (which closes the lobby). The GAME RULES are changed in the lobby itself, and
+    remembered there too (`host.rules.*`; a change cancels everyone's Ready, #361).
 - **Each player** sees the list of players and picks their plane (Co-op) with the lobby's
   **HANGAR** button: the singleplayer hangar's own screen, on their multiplayer save (owner,
   2026-12-12).

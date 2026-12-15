@@ -114,8 +114,11 @@ struct Match {
 void start_seats(World& w, const Rules& rules, int count, std::uint32_t occupied);
 // A player arrives in an empty seat: they take off when the current wave is cleared. `hangar`:
 // they go to the Hangar first (a late joiner, owner 2026-12-13), and take off only once out of it,
-// and never while the co-op opening plays (start_opening).
-void join_seat(World& w, int s, bool hangar = false);
+// and never while the co-op opening plays (start_opening). A player shot down under Permadeath who
+// left comes back `out_for_good`: down, watching, until the game ends; `sos_used`: their own SOS
+// under Once per Player is spent (#361: the host knows them by their key, owner).
+void join_seat(World& w, int s, bool hangar = false, bool out_for_good = false,
+               bool sos_used = false);
 // The co-op opening, `opening_s` long from now (design/multiplayer.md, The co-op opening). The
 // battle's clock runs through it, since a network game never pauses, so the first wave waits its
 // length too (wave 1 still comes its delay after the controls go live), and a late joiner out of

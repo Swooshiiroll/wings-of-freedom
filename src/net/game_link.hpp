@@ -18,6 +18,28 @@ namespace wof::net {
 
 // --- The host -----------------------------------------------------------------------------------
 
+// Who has been out for good (shot down under Permadeath) or has spent their own SOS (Once per
+// Player) in this battle, by their key (#361, owner): leaving and joining again doesn't undo
+// either; a new player in that seat has their own.
+class PilotMemory {
+  public:
+    struct Kept {
+        bool out = false;
+        bool sos_used = false;
+    };
+    void clear() noexcept { entries_.clear(); }
+    // What the battle shows now, of the seats with a player (`peers` by seat; seat -1: none).
+    void note(const World& w, const std::vector<PeerInfo>& peers);
+    [[nodiscard]] Kept of(const PublicKey& key) const noexcept;
+
+  private:
+    struct Entry {
+        PublicKey key{};
+        Kept kept{};
+    };
+    std::vector<Entry> entries_;
+};
+
 class HostLink {
   public:
     // Opens the game in its lobby (design/multiplayer.md, The lobby): `lobby` has a seat for each
@@ -100,6 +122,7 @@ class HostLink {
     std::vector<bool> flak_due_; // by seat: the guns to send with their first commands
     std::vector<int> waiting_;   // newcomers whose seat's last plane is still coming down
     std::vector<int> out_early_; // of those, the ones already out of the Hangar
+    PilotMemory memory_;         // the battle's Permadeath and Once per Player, by key (#361)
 };
 
 // --- A player's game ----------------------------------------------------------------------------

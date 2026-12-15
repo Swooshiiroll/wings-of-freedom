@@ -33,12 +33,12 @@ TEST_CASE("multiplayer.txt remembers Host setup, the password too, and the last 
     MpIdentity id;
     id.name = "Kestrel";
     id.seed.fill(9);
-    id.host.enemy = Nation::UK;
     id.host.max_players = 3;
-    id.host.friendly_fire = false;
-    id.host.teamkill_penalty = true;
-    id.host.enemy_height_rule = HeightRule::AutoAim;
-    id.host.enemy_collisions = false;
+    id.host.rules.enemy_nations = kEnemyUK; // the lobby's GAME RULES (#361)
+    id.host.rules.friendly_fire = FriendlyFire::None;
+    id.host.rules.penalty = Penalty::OneOne;
+    id.host.rules.sos = SosRule::OncePerPlayer;
+    id.host.rules.mult_timer_s = 60;
     id.host.password = "h#wk=1"; // a # would start a comment, an = would end the key
     id.host.port = 47900;
     id.address = "192.168.0.50:47900";
@@ -46,12 +46,8 @@ TEST_CASE("multiplayer.txt remembers Host setup, the password too, and the last 
     std::string errors;
     REQUIRE(from_identity(to_identity(id), back, errors));
     CHECK(errors.empty());
-    CHECK(back.host.enemy == Nation::UK);
     CHECK(back.host.max_players == 3);
-    CHECK_FALSE(back.host.friendly_fire);
-    CHECK(back.host.teamkill_penalty);
-    CHECK(back.host.enemy_height_rule == HeightRule::AutoAim);
-    CHECK_FALSE(back.host.enemy_collisions);
+    CHECK(back.host.rules == id.host.rules);
     CHECK(back.host.password == "h#wk=1");
     CHECK(back.host.port == 47900);
     CHECK(back.address == "192.168.0.50:47900");
@@ -72,7 +68,7 @@ TEST_CASE("multiplayer.txt remembers Host setup, the password too, and the last 
                                   "host.password = zz\naddress = a b\n",
                           back, bad));
     CHECK(back.host.max_players == LobbySettings{}.max_players);
-    CHECK(back.host.enemy == Nation::Germany);
+    CHECK(back.host.rules == GameRules{});
     CHECK(back.host.port == 47815);
     CHECK(back.host.password.empty());
     CHECK(back.address.empty());
@@ -121,4 +117,24 @@ TEST_CASE("A joining player's save: by key, else by name and IP for a lost key, 
     CHECK(found.rekey);
     CHECK(match_save(saves, "Osprey", lost, "192.168.1.99").index == -1); // another IP: new
     CHECK(match_save(saves, "Kestrel", lost, "192.168.1.30").index == -1);
+}
+
+TEST_CASE("An older multiplayer.txt's game rows read as their nearest game rules (#361)") {
+    const std::string old = "name = Kestrel\nseed = " + std::string(64, 'a') +
+                            "\nhost.enemy = united kingdom\nhost.friendly_fire = off\n"
+                            "host.teamkill_penalty = on\nhost.enemy_aim = strict\n"
+                            "host.enemy_collisions = off\n";
+    MpIdentity back;
+    std::string errors;
+    REQUIRE(from_identity(old, back, errors));
+    CHECK(errors.empty());
+    CHECK(back.host.rules.enemy_nations == kEnemyUK);
+    CHECK(back.host.rules.friendly_fire == FriendlyFire::None);
+    CHECK(back.host.rules.penalty == Penalty::OneOne);
+    CHECK(back.host.rules.enemy_aim == EnemyAim::Tight);
+    CHECK(back.host.rules.collisions == Collisions::EnemiesOnly);
+    // Written again, it has the rules' own lines, not the old ones.
+    const std::string now = to_identity(back);
+    CHECK(now.find("host.rules.enemy_aim = tight\n") != std::string::npos);
+    CHECK(now.find("host.enemy_aim") == std::string::npos);
 }

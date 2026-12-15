@@ -334,13 +334,19 @@ void start_seats(World& w, const Rules& rules, int count, std::uint32_t occupied
     update_middle(w);
 }
 
-void join_seat(World& w, int s, bool hangar) {
+void join_seat(World& w, int s, bool hangar, bool out_for_good, bool sos_used) {
     if (seat_of(w, s) < 0 || w.seats[at(s)].state != SeatState::Empty) {
         return;
     }
-    w.seats[at(s)] = Seat{};
-    w.seats[at(s)].state = SeatState::Joining;
-    w.seats[at(s)].hangar = hangar;
+    Seat& seat = w.seats[at(s)];
+    seat = Seat{};
+    seat.sos_used = sos_used; // Once per Player: theirs, by their key (#361, owner)
+    if (out_for_good) {
+        seat.state = SeatState::Down; // Permadeath: they watch until the game ends (owner)
+        return;
+    }
+    seat.state = SeatState::Joining;
+    seat.hangar = hangar;
 }
 
 void start_opening(World& w, float opening_s) noexcept {

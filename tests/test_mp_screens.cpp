@@ -6,6 +6,7 @@
 #include <set>
 #include <string>
 
+#include "core/mp_front.hpp"
 #include "core/slots.hpp"
 
 #include <doctest/doctest.h>
@@ -49,7 +50,7 @@ TEST_CASE("Long text is cut with a mark, so two long names don't look the same")
     CHECK(fit_text("ABC", 0).empty());
 }
 
-TEST_CASE("The host setup lists every setting the lobby has, with a word on the lit one") {
+TEST_CASE("Host setup lists the connection's settings, with a word on the lit one") {
     LobbySettings s;
     s.ping_limit_ms = 150;
     s.whitelist = true;
@@ -60,11 +61,13 @@ TEST_CASE("The host setup lists every setting the lobby has, with a word on the 
         return it == rows.end() ? std::string("missing") : it->value;
     };
     CHECK(value("MODE") == "CO-OP ESCALATION");
-    CHECK(value("ENEMY") == "GERMANY");
-    CHECK(value("FRIENDLY FIRE") == "ON");
-    CHECK(value("TEAMKILL PENALTY") == "OFF");
-    CHECK(value("ENEMY AIM") == "LOOSE"); // the game rules' name (#361)
-    CHECK(value("ENEMY COLLISIONS") == "ON");
+    // The game's own rows are the lobby's GAME RULES now (#361).
+    for (const char* gone :
+         {"ENEMY", "FRIENDLY FIRE", "TEAMKILL PENALTY", "ENEMY AIM", "ENEMY COLLISIONS"}) {
+        CHECK(value(gone) == "missing");
+    }
+    CHECK(rows.size() == 6);
+    CHECK(rows.size() + 2 == static_cast<std::size_t>(kHostRows)); // then OPEN LOBBY and BACK
     CHECK(value("PASSWORD") == "NONE");
     CHECK(value("IP LIST") == "WHITELIST");
     CHECK(value("PING LIMIT") == "150 MS");
@@ -72,7 +75,8 @@ TEST_CASE("The host setup lists every setting the lobby has, with a word on the 
     for (int row = 0; row < static_cast<int>(rows.size()); ++row) {
         CHECK_FALSE(host_hint(s, row).empty());
     }
-    CHECK(host_hint(s, 8) == "Only listed IPs join. Enter or click IP LIST: the list.");
+    CHECK(host_hint(s, kHostIpList) == "Only listed IPs join. Enter or click IP LIST: the list.");
+    CHECK(host_hint(s, kHostPort) == "The port players join on (UDP).");
 }
 
 TEST_CASE("The lobby shows host setup's settings by the same labels, the password as yes or no") {
@@ -84,11 +88,10 @@ TEST_CASE("The lobby shows host setup's settings by the same labels, the passwor
     for (const SettingRow& r : rows) {
         labels.push_back(r.label);
     }
-    CHECK(labels == std::vector<std::string>{"ENEMY", "PLAYERS", "FRIENDLY FIRE",
-                                             "TEAMKILL PENALTY", "ENEMY AIM", "ENEMY COLLISIONS",
-                                             "PASSWORD", "PING LIMIT"});
-    CHECK(rows[6].value == "YES");
-    CHECK(rows[7].value == "150 MS");
+    CHECK(labels == std::vector<std::string>{"PLAYERS", "PASSWORD", "PING LIMIT"});
+    REQUIRE(rows.size() == 3);
+    CHECK(rows[1].value == "YES");
+    CHECK(rows[2].value == "150 MS");
 }
 
 TEST_CASE("The lobby's countdown waits for everyone to be ready, and says who it waits for") {
@@ -173,9 +176,13 @@ TEST_CASE("A plane's short name is its model's, as the hangar shows it") {
 }
 
 TEST_CASE("Waiting to respawn, the message strip counts down and says whom you're watching") {
-    CHECK(spectate_message("OSPREY", 6.2f) ==
-          "RESPAWN IN 7 - WATCHING OSPREY - LEFT/RIGHT: SWITCH");
-    CHECK(spectate_message("WREN", -1.0f).starts_with("RESPAWN IN 0 - WATCHING WREN"));
+    CHECK(spectate_message("OSPREY", 6.2f) == "OUT: 7 - WATCHING: OSPREY - LEFT/RIGHT: SWITCH");
+    CHECK(spectate_message("WREN", -1.0f).starts_with("OUT: 0 - WATCHING: WREN"));
+    // By the Life Rule (owner, 2026-12-15, #361): no countdown under Wave Clear or Permadeath.
+    CHECK(spectate_message("WREN", 0.0f, LifeRule::WaveClear) ==
+          "OUT: STAND-BY - WATCHING: WREN - LEFT/RIGHT: SWITCH");
+    CHECK(spectate_message("WREN", 0.0f, LifeRule::Permadeath) ==
+          "DEAD - WATCHING: WREN - LEFT/RIGHT: SWITCH");
 }
 
 TEST_CASE("A late joiner's strip says when they come in, and whom they watch meanwhile") {

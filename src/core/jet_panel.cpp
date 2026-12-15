@@ -475,8 +475,10 @@ void clocks(const PanelState& s, Painter& p) {
         p.put_out(lamp); // shot down: it goes out (the cracked glass goes over it in wear)
     }
     const int left = static_cast<int>(std::ceil(s.runway_closed_s));
-    const std::string words =
-        open ? std::string("OPEN") : std::to_string(left / 60) + ":" + two(left % 60);
+    // Under Runway Usage Once there's no clock: it opens with the wave's clear (#361).
+    const std::string words = open            ? std::string("OPEN")
+                              : s.runway_once ? std::string("CLEAR")
+                                              : std::to_string(left / 60) + ":" + two(left % 60);
     c.text_centred(r.cx(), r.y + 52, words, open ? kGood : s.sos_used ? kWarn : kAccent);
 }
 

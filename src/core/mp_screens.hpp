@@ -73,23 +73,15 @@ inline constexpr int kMpMostPlayers = 8;
 // The host's settings for a game (design/multiplayer.md, The lobby).
 struct LobbySettings {
     MpMode mode = MpMode::CoopEscalation;
-    Nation enemy = Nation::Germany;
-    bool friendly_fire = true;
-    bool teamkill_penalty = false;
-    HeightRule enemy_height_rule = HeightRule::Forgiving;
-    bool enemy_collisions = true;
+    // The game rules (design/bots_and_rules.md, #361): the host sets them on the lobby's GAME RULES
+    // page; they replace the enemy, friendly fire, penalty, enemy aim and collisions rows.
+    GameRules rules{};
     int max_players = 8;    // 1 to 8 in Co-op (16 in Squadrons, phase 3)
     std::string password;   // empty: none
     bool whitelist = false; // the IP list's mode: off, a blacklist
     int ping_limit_ms = 0;  // 0: no limit
     int port = 47815;
 };
-
-// The game rules today's lobby settings stand for (design/bots_and_rules.md, the old values'
-// mapping): the enemy nation alone ticked, friendly fire All or None, the penalty 1:1 or None, the
-// enemy's aim Loose or Tight, collisions On or Enemies Only. (#361's step 2C gives the lobby the
-// rules themselves.)
-[[nodiscard]] GameRules rules_from_lobby(const LobbySettings& s) noexcept;
 
 // A setting's row: its label and value.
 struct SettingRow {
@@ -128,9 +120,11 @@ struct LobbyPlayer {
 // A nation's tag for a list: US, UK, DE.
 [[nodiscard]] const char* nation_tag(Nation n) noexcept;
 
-// The message strip while you wait to respawn (owner, 2026-12-12): the countdown and whom you're
-// watching. RESPAWN IN 7 - WATCHING OSPREY - LEFT/RIGHT: SWITCH
-[[nodiscard]] std::string spectate_message(const std::string& watching, float respawn_s);
+// The message strip while you're down (owner, 2026-12-12; worded by the Life Rule, owner
+// 2026-12-15, #361): OUT: 7 - WATCHING: OSPREY - LEFT/RIGHT: SWITCH, the respawn's countdown;
+// under Wave Clear OUT: STAND-BY; under Permadeath DEAD.
+[[nodiscard]] std::string spectate_message(const std::string& watching, float respawn_s,
+                                           LifeRule life = LifeRule::TimeDelay);
 // The strip while a late joiner waits for the wave to end (design/multiplayer.md): whom they're
 // watching meanwhile, if anyone is flying. JOINING AFTER THIS WAVE - WATCHING OSPREY - LEFT/RIGHT:
 // SWITCH
@@ -257,6 +251,7 @@ struct MpSample {
     bool lobby_pilot_new = false; // the pilot lit came in on a new save: SAVE can be chosen
     int you = 0;                  // your place in `players`
     int lobby_button = 0;         // MpLobbyButton: the button lit
+    bool lobby_on_rules = false;  // GAME RULES is lit (#361)
     bool you_ready = true;        // the READY button undoes it
     std::string lobby_says;       // under the buttons: what the lit one does
     float countdown_s = -1.0f;    // the countdown, once all are ready; negative: not running

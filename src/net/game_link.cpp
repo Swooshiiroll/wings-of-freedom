@@ -34,15 +34,44 @@ bool HostLink::open(const HostOptions& options, const Lobby& lobby) {
     return true;
 }
 
+void PilotMemory::note(const World& w, const std::vector<PeerInfo>& peers) {
+    const bool permadeath = w.match.rules.life == LifeRule::Permadeath;
+    for (std::size_t s = 0; s < peers.size() && s < w.seats.size(); ++s) {
+        if (peers[s].seat < 0) {
+            continue;
+        }
+        const Seat& seat = w.seats[s];
+        // Down, or already falling (leaving then doesn't escape it).
+        const bool falling =
+            seat.state == SeatState::Flying && s < w.bodies.size() && w.bodies[s].damage.going_down;
+        const bool out = permadeath && (seat.state == SeatState::Down || falling);
+        if (!out && !seat.sos_used) {
+            continue;
+        }
+        auto it = std::find_if(entries_.begin(), entries_.end(),
+                               [&](const Entry& e) { return e.key == peers[s].key; });
+        if (it == entries_.end()) {
+            entries_.push_back({peers[s].key, {}});
+            it = entries_.end() - 1;
+        }
+        it->kept.out = it->kept.out || out;
+        it->kept.sos_used = it->kept.sos_used || seat.sos_used;
+    }
+}
+
+PilotMemory::Kept PilotMemory::of(const PublicKey& key) const noexcept {
+    for (const Entry& e : entries_) {
+        if (e.key == key) {
+            return e.kept;
+        }
+    }
+    return {};
+}
+
 bool HostLink::open(const HostOptions& options, const GameStart& start) {
     LobbySettings s;
     s.max_players = static_cast<int>(std::max<std::size_t>(1, start.fits.size()));
-    s.enemy = start.enemy;
-    // The lobby shows the game rules by today's rows until #361's step 2C gives it GAME RULES.
-    s.friendly_fire = start.rules.friendly_fire != FriendlyFire::None;
-    s.teamkill_penalty = start.rules.penalty != Penalty::None;
-    s.enemy_height_rule = enemy_height_rule(start.rules);
-    s.enemy_collisions = start.rules.collisions == Collisions::On;
+    s.rules = start.rules; // the lobby's GAME RULES (#361)
     s.password = options.password;
     s.port = options.port;
     if (!open(options, open_lobby(s, options.name,
@@ -83,6 +112,7 @@ void HostLink::start(const World& w, const GameStart& start) {
     sync_ = HostSync(static_cast<int>(names_.size()));
     waiting_.clear();
     out_early_.clear();
+    memory_.clear(); // a new battle: everyone in it afresh
     lobby_start(lobby_);
     for (std::size_t s = 1; s < names_.size(); ++s) {
         flak_due_[s] = !names_[s].empty();
@@ -116,6 +146,9 @@ void HostLink::lobby_frame(float dt) {
 }
 
 void HostLink::service(World& w, const Rules& rules) {
+    if (lobby_.in_game) {
+        memory_.note(w, peers_); // before anyone leaves this frame (#361)
+    }
     for (HostEvent& e : host_.service()) {
         const auto seat = static_cast<std::size_t>(e.seat);
         switch (e.kind) {
@@ -138,7 +171,8 @@ void HostLink::service(World& w, const Rules& rules) {
                 // pilot left in the air is still theirs until their plane is down
                 // (core/seats.hpp): the newcomer waits for it.
                 if (w.seats[seat].state == SeatState::Empty) {
-                    join_seat(w, e.seat, true);
+                    const PilotMemory::Kept kept = memory_.of(e.info.key);
+                    join_seat(w, e.seat, true, kept.out, kept.sos_used);
                 } else {
                     waiting_.push_back(e.seat);
                 }
@@ -228,7 +262,10 @@ void HostLink::service(World& w, const Rules& rules) {
         }
         const bool out = std::find(out_early_.begin(), out_early_.end(), s) != out_early_.end();
         std::erase(out_early_, s);
-        join_seat(w, s, !out);
+        const auto at = static_cast<std::size_t>(s);
+        const PilotMemory::Kept kept =
+            at < peers_.size() ? memory_.of(peers_[at].key) : PilotMemory::Kept{};
+        join_seat(w, s, !out, kept.out, kept.sos_used);
         return true;
     });
 }

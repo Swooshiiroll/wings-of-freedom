@@ -113,11 +113,13 @@ TEST_CASE("A host alone starts their own game once they're Ready") {
 TEST_CASE("A player's copy of the lobby comes through whole, the password only as a mark") {
     LobbySettings s;
     s.max_players = 3;
-    s.enemy = Nation::UK;
-    s.friendly_fire = false;
-    s.teamkill_penalty = true;
-    s.enemy_height_rule = HeightRule::Strict;
-    s.enemy_collisions = false;
+    s.rules.enemy_nations = kEnemyUS | kEnemyUK; // the game rules (#361)
+    s.rules.friendly_fire = FriendlyFire::None;
+    s.rules.penalty = Penalty::PlusMinus;
+    s.rules.enemy_aim = EnemyAim::Tight;
+    s.rules.collisions = Collisions::Off;
+    s.rules.life = LifeRule::Permadeath;
+    s.rules.cooldown_s = 90;
     s.password = "hawk#1";
     s.ping_limit_ms = 150;
     s.port = 47900;
@@ -129,11 +131,7 @@ TEST_CASE("A player's copy of the lobby comes through whole, the password only a
     Lobby got;
     REQUIRE(decode(encode(l), got));
     CHECK(got.settings.max_players == 3);
-    CHECK(got.settings.enemy == Nation::UK);
-    CHECK_FALSE(got.settings.friendly_fire);
-    CHECK(got.settings.teamkill_penalty);
-    CHECK(got.settings.enemy_height_rule == HeightRule::Strict);
-    CHECK_FALSE(got.settings.enemy_collisions);
+    CHECK(got.settings.rules == s.rules);
     CHECK(got.settings.password == kPasswordMark); // never the password itself
     CHECK(got.settings.ping_limit_ms == 150);
     CHECK(got.settings.port == 47900);
@@ -180,4 +178,27 @@ TEST_CASE("Ready and Not ready are requests a player sends") {
         CHECK(got == r);
         CHECK_FALSE(requested_aim(r).has_value());
     }
+}
+
+TEST_CASE("A change of the game rules clears everyone's Ready and the countdown") {
+    Lobby l = four();
+    for (int s = 0; s < 4; ++s) {
+        lobby_ready(l, s, true);
+    }
+    l.countdown_s = 6.0f;
+    CHECK_FALSE(lobby_rules(l, l.settings.rules)); // the same: nothing changes
+    CHECK(lobby_all_ready(l));
+    GameRules harder = l.settings.rules;
+    harder.waves = WaveScaling::Double;
+    CHECK(lobby_rules(l, harder));
+    CHECK(l.settings.rules == harder);
+    CHECK(l.countdown_s < 0.0f);
+    for (const LobbySeat& seat : l.seats) {
+        CHECK_FALSE(seat.ready);
+    }
+    // A message whose rules aren't valid doesn't read.
+    Lobby bad = l;
+    bad.settings.rules.cooldown_s = 7;
+    Lobby got;
+    CHECK_FALSE(decode(encode(bad), got));
 }

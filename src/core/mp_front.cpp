@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "core/planes.hpp"
+#include "core/rules_page.hpp"
 #include "core/slots.hpp"
 
 namespace wof {
@@ -39,30 +40,8 @@ bool typed_row(int row) noexcept {
 bool change_setting(LobbySettings& s, int row, int dir) {
     const LobbySettings was = s;
     switch (row) {
-    case kHostEnemy: {
-        int at = 0;
-        for (std::size_t i = 0; i < kRosterNations.size(); ++i) {
-            at = kRosterNations[i] == s.enemy ? static_cast<int>(i) : at;
-        }
-        s.enemy = kRosterNations[static_cast<std::size_t>(
-            wrap(at + dir, static_cast<int>(kRosterNations.size())))];
-        break;
-    }
     case kHostPlayers:
         s.max_players = std::clamp(s.max_players + dir, 1, kMpMostPlayers);
-        break;
-    case kHostFriendlyFire:
-        s.friendly_fire = !s.friendly_fire;
-        break;
-    case kHostTeamkill:
-        s.teamkill_penalty = !s.teamkill_penalty;
-        break;
-    case kHostEnemyAim:
-        s.enemy_height_rule = static_cast<HeightRule>(
-            wrap(static_cast<int>(s.enemy_height_rule) + dir, kHeightRules));
-        break;
-    case kHostCollisions:
-        s.enemy_collisions = !s.enemy_collisions;
         break;
     case kHostIpList: // blacklist or whitelist (owner, 2026-12-13); Enter opens the list
         s.whitelist = !s.whitelist;
@@ -74,11 +53,8 @@ bool change_setting(LobbySettings& s, int row, int dir) {
         break; // the mode (Co-op Escalation only, for now), and the text boxes (password, port:
                // #356)
     }
-    return s.max_players != was.max_players || s.enemy != was.enemy ||
-           s.friendly_fire != was.friendly_fire || s.teamkill_penalty != was.teamkill_penalty ||
-           s.enemy_height_rule != was.enemy_height_rule ||
-           s.enemy_collisions != was.enemy_collisions || s.port != was.port ||
-           s.whitelist != was.whitelist || s.ping_limit_ms != was.ping_limit_ms;
+    return s.max_players != was.max_players || s.port != was.port || s.whitelist != was.whitelist ||
+           s.ping_limit_ms != was.ping_limit_ms;
 }
 
 void ip_to_list(MpFront& f) noexcept;
@@ -243,12 +219,25 @@ MpAction confirmed(int& confirm, int button, MpAction action) noexcept {
     return action;
 }
 
+// The lobby's GAME RULES page opens (#361): the host's to change, a player's to read.
+RulesContext lobby_rules_ctx(const LobbyView& v) noexcept {
+    RulesContext ctx;
+    ctx.read_only = !v.host;
+    return ctx;
+}
+
+void mp_open_rules(MpFront& f, const LobbyView& v) {
+    f.page = MpPage::Rules;
+    f.rules_page = rules_open(lobby_rules_ctx(v), v.host ? f.settings.rules : v.rules);
+}
+
 MpAction lobby_select(MpFront& f, const LobbyView& v) {
     if (!lobby_button_open(f.lobby_button, v)) {
         return MpAction::None;
     }
     switch (f.lobby_button) {
     case kLobbyReady:
+        f.rules_changed = false; // (Ready again after the host changed the rules)
         return MpAction::Ready;
     case kLobbyHangar:
         return MpAction::Hangar;
@@ -531,7 +520,7 @@ MpAction menu_select(MpFront& f) {
     switch (f.menu_row) {
     case kMpMenuHost:
         f.page = MpPage::Host;
-        f.host_row = kHostEnemy;
+        f.host_row = kHostMode;
         return MpAction::None;
     case kMpMenuJoin:
         mp_to_join(f);
@@ -556,9 +545,11 @@ MpAction menu_select(MpFront& f) {
 LobbyView lobby_view_of(const MpFront& f, const Lobby* lobby, int you, bool host) {
     LobbyView v;
     v.host = host;
+    v.rules = f.settings.rules;
     if (lobby == nullptr) {
         return v;
     }
+    v.rules = lobby->settings.rules;
     for (std::size_t s = 0; s < lobby->seats.size() && s < 32; ++s) {
         if (lobby->seats[s].taken) {
             v.taken |= 1u << s;
@@ -650,6 +641,8 @@ void mp_to_lobby(MpFront& f) noexcept {
     f.lobby_pilot = -1; // the keys back on the buttons, nobody lit
     f.lobby_in_list = false;
     f.lobby_confirm = -1;
+    f.lobby_on_rules = false;
+    f.rules_changed = false;
 }
 
 void mp_joining(MpFront& f, std::string address, std::string host) {
@@ -718,6 +711,12 @@ void mp_settle(MpFront& f, const LobbyView& lobby) noexcept {
 
 std::string lobby_hint(const MpFront& f, const LobbyView& lobby) {
     const std::string who = fit_text(lobby.pilot_name, 16);
+    if (f.rules_changed) { // a player: the host changed the rules (#361, owner)
+        return "RULES CHANGED - READY CANCELED";
+    }
+    if (f.lobby_on_rules) {
+        return lobby.host ? "Set the game's rules." : "The host's game rules, to read.";
+    }
     if (f.lobby_in_list) {
         return lobby.pilot > 0 ? who + ": KICK, BAN or SAVE below." : "You: pick another pilot.";
     }
@@ -823,12 +822,30 @@ MpAction mp_input(MpFront& f, MenuInput in, const LobbyView& lobby) {
             f.lobby_confirm = -1;
             return lobby_list_input(f, in, lobby);
         }
+        if (f.lobby_on_rules) { // GAME RULES (#361): Enter opens it, Down goes back
+            if (in == MenuInput::Select) {
+                mp_open_rules(f, lobby);
+            } else if (in == MenuInput::Down) {
+                f.lobby_on_rules = false;
+                f.lobby_button =
+                    lobby_button_open(f.lobby_rules_from, lobby) ? f.lobby_rules_from : kLobbyLeave;
+            } else if (in == MenuInput::Back) {
+                return MpAction::Leave;
+            }
+            return MpAction::None;
+        }
         if (in == MenuInput::Select) {
             return lobby_select(f, lobby);
         }
         f.lobby_confirm = -1; // anything but the second press asks again
         if (in == MenuInput::Back) {
             return MpAction::Leave;
+        }
+        if (in == MenuInput::Up && f.lobby_button >= kLobbyKick) {
+            // Up from the right-hand buttons: GAME RULES, over them (owner, 2026-12-15).
+            f.lobby_on_rules = true;
+            f.lobby_rules_from = f.lobby_button;
+            return MpAction::None;
         }
         if (in == MenuInput::Up && lobby.host && last_taken(lobby.taken) >= 0) {
             // Up from the buttons: the pilot list, on the pilot lit (or the last one).
@@ -861,6 +878,20 @@ MpAction mp_input(MpFront& f, MenuInput in, const LobbyView& lobby) {
         return MpAction::None;
     case MpPage::Players:
         return players_input(f, in, lobby);
+    case MpPage::Rules: {
+        // The host changes Host setup's own rules (kept in multiplayer.txt), which go to the lobby;
+        // a player's page only reads the host's.
+        GameRules shown = lobby.host ? f.settings.rules : lobby.rules;
+        const RulesDo did =
+            rules_input(f.rules_page, lobby_rules_ctx(lobby), shown, in, f.rules_area);
+        if (did == RulesDo::Back) {
+            f.page = MpPage::Lobby;
+        } else if (did == RulesDo::Changed && lobby.host) {
+            f.settings.rules = shown;
+            return MpAction::RulesChanged;
+        }
+        return MpAction::None;
+    }
     }
     return MpAction::None;
 }
@@ -1021,6 +1052,8 @@ MpScreen screen_of(MpPage p) noexcept {
         return MpScreen::IpPilots;
     case MpPage::Players:
         return MpScreen::Players;
+    case MpPage::Rules:
+        return MpScreen::Rules; // over the lobby (#361)
     }
     return MpScreen::Menu;
 }
@@ -1055,11 +1088,16 @@ MpSample front_sample(const MpFront& f, const Lobby* lobby, int you) {
     m.lobby_row = -1;
     m.lobby_in_list = f.lobby_in_list;
     m.lobby_button = f.lobby_button;
+    m.lobby_on_rules = f.lobby_on_rules;
     m.you = 0;
     m.you_ready = false;
     m.lobby_says.clear();
-    if (lobby != nullptr && (f.page == MpPage::Lobby || f.page == MpPage::GiveSave)) {
+    if (lobby != nullptr &&
+        (f.page == MpPage::Lobby || f.page == MpPage::GiveSave || f.page == MpPage::Rules)) {
         m.settings = lobby->settings;
+        m.rules = lobby->settings.rules; // the summary, and the page (#361)
+        m.rules_page = f.rules_page;
+        m.rules_read_only = you != 0;
         m.players = lobby_players(*lobby);
         m.countdown_s = lobby->countdown_s;
         for (std::size_t i = 0; i < m.players.size(); ++i) {
@@ -1179,6 +1217,19 @@ MpBox mp_dialog_button(int view_w, int view_h, MpPage page, int b) noexcept {
     }
     const MpBox d = mp_dialog(view_w, view_h, 340.0f, 84.0f); // a notice's OK
     return {d.x + d.w * 0.5f - 32.0f, d.y + 56.0f, 64.0f, 16.0f};
+}
+
+MpBox mp_lobby_rules(int view_w) noexcept {
+    // Across the settings panel (game/mp_view.cpp: 298 px in, 10 px from the right), under its
+    // three rows.
+    return {304.0f, 96.0f, static_cast<float>(view_w) - 320.0f, 14.0f};
+}
+
+void mp_wheel(MpFront& f, int notches, const LobbyView& lobby) {
+    if (f.page == MpPage::Rules) {
+        rules_wheel(f.rules_page, lobby_rules_ctx(lobby),
+                    lobby.host ? f.settings.rules : lobby.rules, notches, f.rules_area);
+    }
 }
 
 MpBox mp_lobby_button(int b) noexcept {
@@ -1305,11 +1356,13 @@ MpAction mp_point(MpFront& f, float x, float y, bool click, int clicks, const Lo
             if (!was_lit || typed_row(r)) {
                 return MpAction::None; // the first click lights it
             }
-            // On the lit row, a click on its "<" steps back, elsewhere on.
+            // On the lit row, a click on or around its "<" steps back, elsewhere on (its name too:
+            // a stray click never steps a setting back; as the Options rows, arrow_dir).
             const std::vector<SettingRow> rows = host_rows(f.settings);
             const float value_w =
                 static_cast<float>(rows[static_cast<std::size_t>(r)].value.size() + 4) * kGlyphPx;
-            const int dir = x < box.x + box.w - 4.0f - value_w + 12.0f ? -1 : 1;
+            const float left = box.x + box.w - 4.0f - value_w;
+            const int dir = x >= left - kGlyphPx && x < left + 2.0f * kGlyphPx ? -1 : 1;
             return change_setting(f.settings, r, dir) ? MpAction::HostSaved : MpAction::None;
         }
         return MpAction::None;
@@ -1375,10 +1428,20 @@ MpAction mp_point(MpFront& f, float x, float y, bool click, int clicks, const Lo
             if (click && mp_lobby_pilot(row).contains(x, y)) {
                 f.lobby_pilot = s;
                 f.lobby_in_list = false;
+                f.lobby_on_rules = false;
                 f.lobby_confirm = -1;
                 return MpAction::None;
             }
             ++row;
+        }
+        if (mp_lobby_rules(view_w).contains(x, y)) { // GAME RULES (#361)
+            f.lobby_on_rules = true;
+            f.lobby_in_list = false;
+            f.lobby_confirm = -1;
+            if (click) {
+                mp_open_rules(f, lobby);
+            }
+            return MpAction::None;
         }
         for (int b = 0; b < kLobbyButtons; ++b) {
             if (mp_lobby_button(b).contains(x, y) && lobby_button_open(b, lobby)) {
@@ -1387,10 +1450,32 @@ MpAction mp_point(MpFront& f, float x, float y, bool click, int clicks, const Lo
                 }
                 f.lobby_button = b;
                 f.lobby_in_list = false;
+                f.lobby_on_rules = false;
                 if (click) {
                     return lobby_select(f, lobby);
                 }
             }
+        }
+        return MpAction::None;
+    }
+    case MpPage::Rules: { // as the slot's page (core/rules_page.hpp), over the lobby
+        GameRules shown = lobby.host ? f.settings.rules : lobby.rules;
+        const RulesContext ctx = lobby_rules_ctx(lobby);
+        const std::vector<RuleLine> lines = rules_lines(ctx, shown);
+        const int line = rules_hit(f.rules_page, lines, view_w, f.rules_area, x, y);
+        if (!click) {
+            rules_hover(f.rules_page, lines, line);
+            return MpAction::None;
+        }
+        if (line < 0) {
+            return MpAction::None;
+        }
+        const RulesDo did = rules_click(f.rules_page, ctx, shown, line, x, view_w, f.rules_area);
+        if (did == RulesDo::Back) {
+            f.page = MpPage::Lobby;
+        } else if (did == RulesDo::Changed && lobby.host) {
+            f.settings.rules = shown;
+            return MpAction::RulesChanged;
         }
         return MpAction::None;
     }

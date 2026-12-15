@@ -552,3 +552,45 @@ TEST_CASE("The host sends a pilot away: their seat's key and IP known, the news 
     CHECK(h.link.peer(1) == nullptr);
     h.link.remove(1, false); // nobody there: nothing happens
 }
+
+TEST_CASE("The host remembers by key who is out for good and whose SOS is spent (#361)") {
+    Rules r;
+    r.add_fit(Fit{PlaneId::P12E, Outfit{}});
+    r.add_fit(Fit{PlaneId::P12E, Outfit{}});
+    r.add_fit(Fit{PlaneId::P12E, Outfit{}});
+    World w;
+    start_seats(w, r, 3, 0b111u);
+    w.match.rules.life = LifeRule::Permadeath;
+    std::vector<PeerInfo> peers(3);
+    for (int s = 1; s < 3; ++s) {
+        peers[static_cast<std::size_t>(s)].seat = s;
+        peers[static_cast<std::size_t>(s)].key.fill(static_cast<std::uint8_t>(s));
+    }
+    w.seats[1].state = SeatState::Down;   // shot down
+    w.bodies[2].damage.going_down = true; // falling: leaving now wouldn't escape it
+    w.seats[2].sos_used = true;           // and spent their own SOS
+    net::PilotMemory memory;
+    memory.note(w, peers);
+    CHECK(memory.of(peers[1].key).out);
+    CHECK(memory.of(peers[2].key).out);
+    CHECK(memory.of(peers[2].key).sos_used);
+    PublicKey stranger{};
+    stranger.fill(9);
+    CHECK_FALSE(memory.of(stranger).out); // a new player has their own
+    // Back in an empty seat: down, watching; and their SOS still spent.
+    w.seats[1] = Seat{};
+    join_seat(w, 1, true, memory.of(peers[1].key).out, memory.of(peers[1].key).sos_used);
+    CHECK(w.seats[1].state == SeatState::Down);
+    w.seats[2] = Seat{};
+    join_seat(w, 2, true, false, true);
+    CHECK(w.seats[2].state == SeatState::Joining);
+    CHECK(w.seats[2].sos_used);
+    // Outside Permadeath nobody is out for good.
+    net::PilotMemory easy;
+    w.match.rules.life = LifeRule::TimeDelay;
+    w.seats[1].state = SeatState::Down;
+    easy.note(w, peers);
+    CHECK_FALSE(easy.of(peers[1].key).out);
+    memory.clear();
+    CHECK_FALSE(memory.of(peers[1].key).out);
+}

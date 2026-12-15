@@ -10,6 +10,7 @@
 #include "core/ip_list.hpp"
 #include "core/look.hpp"
 #include "core/planes.hpp"
+#include "core/rules_page.hpp"
 #include "core/seats.hpp"
 #include "core/text.hpp"
 #include "core/unlocks.hpp"
@@ -43,26 +44,38 @@ bool parse_on_off(std::string_view v, bool& out) {
 bool read_host(std::string_view key, std::string_view v, LobbySettings& s, std::string& errors,
                int line) {
     bool ok = true;
-    if (key == "host.enemy") {
+    if (key.starts_with("host.rules.")) { // the game rules (#361)
+        ok = rule_from_text(key.substr(11), v, s.rules);
+    } else if (key == "host.enemy") {
+        // Before #361, Host setup's game rows: read as their nearest rules (the spec's mapping).
         ok = false;
         for (const Nation n : kRosterNations) {
             if (v == lower(nation_name(n))) {
-                s.enemy = n;
                 ok = true;
+                if (enemy_bit(n) != 0) {
+                    s.rules.enemy_nations = enemy_bit(n);
+                }
             }
         }
     } else if (key == "host.players") {
         int n = 0;
         ok = parse_int(v, n) && n >= 1 && n <= kMpMostPlayers;
         s.max_players = ok ? n : s.max_players;
-    } else if (key == "host.friendly_fire") {
-        ok = parse_on_off(v, s.friendly_fire);
-    } else if (key == "host.teamkill_penalty") {
-        ok = parse_on_off(v, s.teamkill_penalty);
+    } else if (key == "host.friendly_fire" || key == "host.teamkill_penalty" ||
+               key == "host.enemy_collisions") {
+        bool on = false;
+        ok = parse_on_off(v, on);
+        if (ok && key == "host.friendly_fire") {
+            s.rules.friendly_fire = friendly_fire_of(on);
+        } else if (ok && key == "host.teamkill_penalty") {
+            s.rules.penalty = penalty_of(on);
+        } else if (ok) {
+            s.rules.collisions = collisions_of(on);
+        }
     } else if (key == "host.enemy_aim") {
-        ok = parse_height_rule(v, s.enemy_height_rule);
-    } else if (key == "host.enemy_collisions") {
-        ok = parse_on_off(v, s.enemy_collisions);
+        HeightRule aim = HeightRule::Forgiving;
+        ok = parse_height_rule(v, aim);
+        s.rules.enemy_aim = ok ? enemy_aim_of(aim) : s.rules.enemy_aim;
     } else if (key == "host.password") {
         // In hex: a password may hold a #, which starts a comment here.
         std::vector<std::uint8_t> bytes(v.size() / 2);
@@ -167,12 +180,10 @@ std::string to_identity(const MpIdentity& id) {
     return "# Wings of Freedom: who you are in multiplayer. Keep the seed secret.\n"
            "name = " +
            id.name + "\nseed = " + to_hex(id.seed) +
-           "\n# Host setup as you last left it (the password in hex).\nhost.enemy = " +
-           lower(nation_name(h.enemy)) + "\nhost.players = " + std::to_string(h.max_players) +
-           "\nhost.friendly_fire = " + on_off(h.friendly_fire) +
-           "\nhost.teamkill_penalty = " + on_off(h.teamkill_penalty) +
-           "\nhost.enemy_aim = " + height_rule_name(h.enemy_height_rule) +
-           "\nhost.enemy_collisions = " + on_off(h.enemy_collisions) + "\nhost.password = " +
+           "\n# Host setup as you last left it (the password in hex), and the lobby's GAME RULES "
+           "(#361).\n" +
+           rules_to_text(h.rules, "host.rules.") +
+           "host.players = " + std::to_string(h.max_players) + "\nhost.password = " +
            to_hex(std::span<const std::uint8_t>(
                reinterpret_cast<const std::uint8_t*>(h.password.data()), h.password.size())) +
            "\nhost.port = " + std::to_string(h.port) +
@@ -384,7 +395,7 @@ bool hangar_change(Progress& save, const Progress& wanted, const Prices& prices,
     return true;
 }
 
-bool seat_save_tick(Progress& save, const World& w, int seat, int waves_cleared) {
+bool seat_save_tick(Progress& save, const World& w, int seat, int waves_cleared, bool looks) {
     const auto i = static_cast<std::size_t>(seat);
     if (seat < 0 || i >= w.seats.size() || i >= w.bodies.size()) {
         return false;
@@ -404,7 +415,7 @@ bool seat_save_tick(Progress& save, const World& w, int seat, int waves_cleared)
         }
     }
     const int step = line_step(flown);
-    if (s.state == SeatState::Flying && step >= 0 && has_looks(flown) &&
+    if (looks && s.state == SeatState::Flying && step >= 0 && has_looks(flown) &&
         !plane_type(flown).secret) {
         PlaneProgress& p = n.planes[static_cast<std::size_t>(step)];
         const PlaneProgress before = p;

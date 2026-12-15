@@ -57,6 +57,9 @@ void lobby_start(Lobby& l) noexcept;
 // The battle is over: back to the lobby, nobody Ready. Each player comes back to it on their own
 // from the game's end (owner, 2026-12-13).
 void lobby_end(Lobby& l) noexcept;
+// The host changed the game rules (#361): a change clears everyone's Ready and the countdown
+// (owner). True if they changed.
+bool lobby_rules(Lobby& l, const GameRules& rules) noexcept;
 
 // The lobby screen's players, in seat order (their colour is their seat).
 [[nodiscard]] std::vector<LobbyPlayer> lobby_players(const Lobby& l);

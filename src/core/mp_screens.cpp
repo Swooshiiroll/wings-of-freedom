@@ -120,25 +120,10 @@ std::string ping_limit(int ms) {
 
 } // namespace
 
-GameRules rules_from_lobby(const LobbySettings& s) noexcept {
-    GameRules g;
-    g.enemy_nations = enemy_bit(s.enemy) != 0 ? enemy_bit(s.enemy) : kEnemyGermany;
-    g.friendly_fire = friendly_fire_of(s.friendly_fire);
-    g.penalty = penalty_of(s.teamkill_penalty);
-    g.enemy_aim = enemy_aim_of(s.enemy_height_rule);
-    g.collisions = collisions_of(s.enemy_collisions);
-    return g;
-}
-
 std::vector<SettingRow> host_rows(const LobbySettings& s) {
     return {
         {"MODE", mp_mode_name(s.mode)},
-        {"ENEMY", upper(nation_name(s.enemy))},
         {"PLAYERS", std::to_string(s.max_players)},
-        {"FRIENDLY FIRE", on_off(s.friendly_fire)},
-        {"TEAMKILL PENALTY", on_off(s.teamkill_penalty)},
-        {"ENEMY AIM", upper(height_rule_name(s.enemy_height_rule))},
-        {"ENEMY COLLISIONS", on_off(s.enemy_collisions)},
         {"PASSWORD", s.password.empty() ? "NONE" : std::string(s.password.size(), '*')},
         {"IP LIST", s.whitelist ? "WHITELIST" : "BLACKLIST"},
         {"PING LIMIT", ping_limit(s.ping_limit_ms)},
@@ -147,31 +132,22 @@ std::vector<SettingRow> host_rows(const LobbySettings& s) {
 }
 
 std::string host_hint(const LobbySettings& s, int row) {
+    // By Host setup's rows (core/mp_front.hpp, MpHostRow), in host_rows' order.
+    enum : int { kMode, kPlayers, kPassword, kIpList, kPingLimit, kPort };
     switch (row) {
-    case 0:
+    case kMode:
         return "Co-op Escalation: the waves, together.";
-    case 1:
-        return "The nation the waves come from.";
-    case 2:
+    case kPlayers:
         return "The most players, you included: 1 to 8.";
-    case 3:
-        return s.friendly_fire ? "Your fire and collisions reach your teammates."
-                               : "Your fire and planes pass through your teammates.";
-    case 4:
-        return "A teamkill costs that plane's kill value.";
-    case 5:
-        return "How the enemy's rounds judge height.";
-    case 6:
-        return "Whether players and enemies collide.";
-    case 7:
+    case kPassword:
         return "Players type it to join. None: anyone can.";
-    case 8:
+    case kIpList:
         // (Enter, or a click on the row's name, opens the list; #338 PR 7.)
         return s.whitelist ? "Only listed IPs join. Enter or click IP LIST: the list."
                            : "All but the banned join. Enter or click IP LIST: the list.";
-    case 9:
+    case kPingLimit:
         return "Players slower than this can't join (judged as they join).";
-    case 10:
+    case kPort:
         return "The port players join on (UDP).";
     default:
         return "";
@@ -244,10 +220,12 @@ const char* nation_tag(Nation n) noexcept {
     return "?";
 }
 
-std::string spectate_message(const std::string& watching, float respawn_s) {
+std::string spectate_message(const std::string& watching, float respawn_s, LifeRule life) {
     const int left = static_cast<int>(std::ceil(std::max(0.0f, respawn_s)));
-    return "RESPAWN IN " + std::to_string(left) + " - WATCHING " + watching +
-           " - LEFT/RIGHT: SWITCH";
+    const std::string state = life == LifeRule::Permadeath  ? "DEAD"
+                              : life == LifeRule::WaveClear ? "OUT: STAND-BY"
+                                                            : "OUT: " + std::to_string(left);
+    return state + " - WATCHING: " + watching + " - LEFT/RIGHT: SWITCH";
 }
 
 std::string joining_message(const std::string& watching) {
