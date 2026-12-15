@@ -100,9 +100,10 @@ TEST_CASE("Wave Scaling scales the whole wave, rounded half up once and never be
     REQUIRE(n > 1);
     CHECK(arrived(WaveScaling::Standard, 4) == n);
     CHECK(arrived(WaveScaling::Double, 4) == 2 * n);
-    CHECK(arrived(WaveScaling::Half, 4) == static_cast<int>(std::floor(n * 0.5f + 0.5f)));
+    CHECK(arrived(WaveScaling::Half, 4) ==
+          static_cast<int>(std::floor(static_cast<float>(n) * 0.5f + 0.5f)));
     CHECK(arrived(WaveScaling::Quarter, 4) ==
-          std::max(1, static_cast<int>(std::floor(n * 0.25f + 0.5f))));
+          std::max(1, static_cast<int>(std::floor(static_cast<float>(n) * 0.25f + 0.5f))));
     CHECK(arrived(WaveScaling::Quarter, 1) == 1); // wave 1's one fighter stays one
 }
 
