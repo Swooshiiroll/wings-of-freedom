@@ -379,8 +379,10 @@ std::string GameDir::coop_pilots(const std::string& name) const {
 void GameDir::move_old_coop_saves() const {
     // Test builds pre.21 and pre.22 kept them in coop_saves/ and coop_backups/: moved once (owner,
     // 2026-12-15), each save whole. One whose name is taken here already stays where it was, and so
-    // does its old folder then.
-    const auto move_all = [](const std::string& from, const std::string& to) {
+    // does its old folder then; and so does its backup, which would otherwise sit beside another
+    // save of that name.
+    const std::string old_saves = root_ + "coop_saves/";
+    const auto move_all = [&old_saves](const std::string& from, const std::string& to) {
         if (!is_folder(from)) {
             return;
         }
@@ -391,6 +393,9 @@ void GameDir::move_old_coop_saves() const {
         for (const std::string& name : names_in(from)) {
             if (!is_folder(from + name)) {
                 continue;
+            }
+            if (from != old_saves && is_folder(old_saves + name)) {
+                continue; // a backup whose save stayed behind stays with it
             }
             if (exists(to + name)) {
                 SDL_Log("co-op save %s is in %s already: the one in %s is left there", name.c_str(),
@@ -405,7 +410,7 @@ void GameDir::move_old_coop_saves() const {
         (void)SDL_RemovePath(from.c_str()); // only once it's empty
     };
     if (ok_) {
-        move_all(root_ + "coop_saves/", coop_root());
+        move_all(old_saves, coop_root()); // the saves first: a backup follows only a moved save
         move_all(root_ + "coop_backups/", coop_backups());
     }
 }

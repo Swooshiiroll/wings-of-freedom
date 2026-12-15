@@ -107,8 +107,9 @@ them under its version (see CLAUDE.md, "Releasing").
   (`next_slot_name`'s base, `SlotList::new_base`); an older version's save is backed up whole to
   `mp_saves/backups/coop/<name>/` (outside the saves, so no name collides), a newer one's
   blocked, `--coop` included. Co-op saves from test builds pre.21 and pre.22 (`coop_saves/`,
-  `coop_backups/`) are moved into `mp_saves/` once, at start (`move_old_coop_saves`). A save.txt with no lock line counts as locked; a folder with a name a save can't have
-  isn't listed, and the name is sent cut to 24 characters.
+  `coop_backups/`) are moved into `mp_saves/` once, at start (`move_old_coop_saves`). A save.txt
+  with no lock line counts as locked; a folder with a name a save can't have isn't listed, and the
+  name is sent cut to 24 characters.
 - **The vault** (#361, `design/coop_saves.md`, step F2): under Banks Shared, landings bank into the
   co-op save's vault (`seat_save_tick`'s `vault`), never split. The copy a player is sent shows it
   on every nation's tab (`vault_view`); a Hangar purchase on one tab takes it down on them all
