@@ -222,6 +222,10 @@ std::string joining_message(const std::string& watching) {
     return said;
 }
 
+std::string sos_refused_message(const std::string& caller, const std::string& bot) {
+    return caller + " CALLS SOS - " + bot + " SAYS NO";
+}
+
 bool base_row_open(int row, bool sos, bool hangar_open) noexcept {
     if (row == kMpBaseTakeOff) {
         return true;

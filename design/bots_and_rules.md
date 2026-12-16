@@ -579,7 +579,7 @@ escort does (owner, 2026-12-16).
       besides is asked of them, and they answer at once. A bot's call with nobody else flying,
       or under Open voting, is called at once.
     - When a bot calls, the escort's planes are still the players' nations. With no player
-      flying, they're the first player in the game's.
+      flying, they're the first player in the game's: the host's (proposed).
 - **The SOS escort** covers bots as it covers players (owner); its fighters are shared among the
   players' nations only, as today.
 - **Waves:** a bot counts like a player toward every wave's size (owner). A seat counts once: from

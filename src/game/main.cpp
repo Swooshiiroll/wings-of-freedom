@@ -6751,7 +6751,7 @@ int main(int argc, char** argv) {
                                        ? seat_names[i]
                                        : "PILOT " + std::to_string(i + 1);
                         };
-                        net_notice = named(ev.who) + " CALLS SOS - " + named(ev.by) + " SAYS NO";
+                        net_notice = sos_refused_message(named(ev.who), named(ev.by));
                         net_notice_s = 4.0f;
                     } else if (ev.kind == EventKind::SosCalled) {
                         banner = "SOS: RUNWAY OPEN, ESCORT ON THE WAY";

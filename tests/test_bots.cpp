@@ -734,6 +734,75 @@ TEST_CASE("A bot's SOS brings the escort in the players' planes, never its own")
     CHECK(escorts > 0);
 }
 
+TEST_CASE("Under Open voting there's no vote: a bot that isn't low doesn't stop your call") {
+    Rules r;
+    World w = game(r, 2);
+    w.match.rules.voting = SosVoting::Open;
+    w.seats[1].bot = true;
+    w.base.closed_s = 90.0f;
+    std::vector<InputCommand> cmds(2);
+    cmds[0].sos = true;
+    step(w, cmds, r);
+    CHECK(has_event(w, EventKind::SosCalled, 0));
+    CHECK_FALSE(refused(w, 0, 1));
+}
+
+TEST_CASE("A bot's call with everyone down before it's called comes to nothing, and it waits") {
+    Rules r;
+    World w = game(r, 2);
+    seat_bot(w, r, 1, BotSetup{});
+    empty_guns(w, 1);
+    w.base.closed_s = 300.0f;
+    std::vector<InputCommand> cmds(2);
+    fly_bots(w, r, cmds);
+    step(w, cmds, r);
+    REQUIRE(w.match.sos.caller == 1); // asked, you yet to confirm
+    // You and the bot both go down: nobody is left flying to call it.
+    w.bodies[0].outcome = Outcome::Crashed;
+    w.bodies[1].outcome = Outcome::Crashed;
+    std::vector<InputCommand> none(2);
+    step(w, none, r);
+    CHECK(has_event(w, EventKind::SosLapsed, 1));
+    CHECK_FALSE(has_event(w, EventKind::SosCalled, 1));
+    CHECK(w.seats[1].sos_wait_s > 59.0f);
+}
+
+TEST_CASE("A bot's SOS with a player flying: the escort in that player's planes") {
+    Rules r;
+    r.fits.clear();
+    r.fitted.clear();
+    r.add_fit(Fit{PlaneId::P12E, Outfit{}});  // you: the US
+    r.add_fit(Fit{PlaneId::He51B, Outfit{}}); // the bot: Germany
+    World w;
+    start_seats(w, r, 2, 0b11u);
+    seat_bot(w, r, 1, BotSetup{});
+    empty_guns(w, 1);
+    w.base.closed_s = 300.0f;
+    bool arrived = false;
+    for (int t = 0; t < 60 * kTicksPerSecond && !arrived; ++t) {
+        std::vector<InputCommand> cmds(2);
+        fly_bots(w, r, cmds);
+        cmds[0].sos = w.match.sos.caller == 1; // you confirm its call
+        step(w, cmds, r);
+        arrived = std::any_of(w.events.begin(), w.events.end(),
+                              [](const Event& e) { return e.kind == EventKind::EscortArrived; });
+    }
+    REQUIRE(arrived);
+    CHECK(w.match.sos_caller == 1);
+    int escorts = 0;
+    for (const Pilot& p : w.pilots) {
+        if (p.friendly) {
+            ++escorts;
+            CHECK(plane_type(w.bodies[static_cast<std::size_t>(p.body)].type).nation == Nation::US);
+        }
+    }
+    CHECK(escorts > 0);
+}
+
+TEST_CASE("The strip names who called and which bot said no") {
+    CHECK(sos_refused_message("OSPREY", "ROBIN") == "OSPREY CALLS SOS - ROBIN SAYS NO");
+}
+
 TEST_CASE("A bot's no crosses to the players' games") {
     TickEvents m{120u, {Event{EventKind::SosRefused, 0, 2, 1.0f, 2.0f, 3.0f, 0.0f}}};
     TickEvents got;

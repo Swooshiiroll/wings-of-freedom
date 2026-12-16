@@ -155,7 +155,7 @@ enum class EventKind : std::uint8_t {
     FlakDown,       // who: the gun destroyed; by: the player; damage: 1 if heavy
     WaveCleared,    // who: the wave's number: everything of it is down or gone
     Fire,           // who: a plane whose fire changed; damage: the FireChange
-    SosCalled,      // who: the player (design/base.md)
+    SosCalled,      // who: the player, or the seat whose plane called it (a player's or a bot's)
     EscortArrived,  // the escort is here
     RunwayOpened,   // the runway's closed time ran out
     // Multiplayer (core/seats.hpp); `who` is a seat.
@@ -163,9 +163,9 @@ enum class EventKind : std::uint8_t {
     SeatTookOff,  // damage: the TakeOff kind
     PlayerDown,   // by: what did it the most damage (a body, -2 flak, -1 nothing); damage: 1 for a
                   // teamkill
-    SosAsked,     // who: the player asking the others to confirm the SOS
-    SosConfirmed, // who: a player confirming it
-    SosLapsed,    // who: the player who asked: not confirmed in time
+    SosAsked,     // who: the seat (a player or a bot) asking the others to confirm the SOS
+    SosConfirmed, // who: a seat confirming it (a player holding SOS, or a bot's yes)
+    SosLapsed,    // who: the seat that asked: not confirmed in time
     GameOver,     // every player was down at once
     SosRefused,   // who: the seat that asked; by: the bot that said no, ending it (#361 step 3B)
 };

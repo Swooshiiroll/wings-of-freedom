@@ -28,8 +28,8 @@ namespace {
     return !w.seats[at(s)].bot;
 }
 
-// A player flying (bots aren't "the players flying": a bot keeps nobody's multiplier going, takes
-// no share, and has no SOS vote yet, design/bots_and_rules.md).
+// A player flying (bots aren't "the players flying": a bot keeps nobody's multiplier going and
+// takes no share, design/bots_and_rules.md; it votes on an SOS by itself, seats_sos).
 [[nodiscard]] bool player_up(const World& w, int s) noexcept {
     return player(w, s) && fit_to_fly(w, s);
 }

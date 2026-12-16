@@ -144,6 +144,8 @@ struct LobbyPlayer {
 // watching meanwhile, if anyone is flying. JOINING AFTER THIS WAVE - WATCHING OSPREY - LEFT/RIGHT:
 // SWITCH
 [[nodiscard]] std::string joining_message(const std::string& watching);
+// The strip when a bot says no to an SOS (owner; #361 step 3B): OSPREY CALLS SOS - ROBIN SAYS NO
+[[nodiscard]] std::string sos_refused_message(const std::string& caller, const std::string& bot);
 
 // The base panel's rows (the approved mock-up): Take off, then the Hangar (after an SOS landing,
 // the greyed Emergency Services Only).

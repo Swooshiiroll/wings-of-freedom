@@ -79,7 +79,8 @@ struct Seat {
     float sos_wait_s = 0.0f; // a bot's call lapsed or turned down: until it may call again (3B)
 };
 
-// An SOS asked for and waiting for the other players to confirm it (owner, 2026-12-12).
+// An SOS asked for and waiting for the others flying to confirm it (owner, 2026-12-12): the
+// players by holding SOS, the bots by their vote (#361 step 3B). The caller may be a bot.
 struct SosRequest {
     int caller = -1; // -1: none
     float timer_s = 0.0f;
