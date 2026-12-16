@@ -11,6 +11,7 @@
 #include "core/map.hpp"
 #include "core/mp_front.hpp"
 #include "core/net_msg.hpp"
+#include "core/net_sync.hpp"
 #include "core/seats.hpp"
 #include "core/world.hpp"
 
@@ -223,7 +224,7 @@ TEST_CASE("The roster says which seats are bots', so their coming and going isn'
     Roster got;
     REQUIRE(decode(encode(r), got));
     CHECK(got == r);
-    CHECK(kNetProtocol == 11);
+    CHECK(kNetProtocol == 12); // (11 the bots' marks, 12 a bot's no to an SOS)
 }
 
 // --- The lobby's screens ---
@@ -509,17 +510,235 @@ TEST_CASE("Under Persistent a bot shot down resets nobody's multiplier") {
     CHECK(w.seats[0].score.chain == 4);
 }
 
-TEST_CASE("A bot doesn't hold up an SOS vote (#361 step 3B gives it its vote)") {
+// --- The SOS (#361 step 3B) ---
+
+namespace {
+
+// Out of rounds: "low" (owner), and no side effects on its flying.
+void empty_guns(World& w, int s) {
+    for (GunState& g : w.bodies[static_cast<std::size_t>(s)].loadout.guns) {
+        g.rounds = 0;
+    }
+}
+
+[[nodiscard]] bool refused(const World& w, int asked, int by) {
+    return std::any_of(w.events.begin(), w.events.end(), [&](const Event& e) {
+        return e.kind == EventKind::SosRefused && e.who == asked && e.by == by;
+    });
+}
+
+} // namespace
+
+TEST_CASE("A bot votes on your SOS at once: yes if you or it is low, else no, which ends it") {
+    const auto ask = [](bool you_low, bool bot_is_low) {
+        Rules r;
+        World w = game(r, 2);
+        w.seats[1].bot = true;
+        w.base.closed_s = 90.0f; // shut
+        if (you_low) {
+            empty_guns(w, 0);
+        }
+        if (bot_is_low) {
+            empty_guns(w, 1);
+        }
+        std::vector<InputCommand> cmds(2);
+        cmds[0].sos = true;
+        step(w, cmds, r);
+        CHECK(players_flying(w) == 1);
+        CHECK(seats_flying(w) == 2); // the bot counts among the others flying: it's asked
+        CHECK(has_event(w, EventKind::SosAsked, 0));
+        return w;
+    };
+    // Neither low: it says no, and the call ends there (OSPREY CALLS SOS - ROBIN SAYS NO).
+    World no = ask(false, false);
+    CHECK(refused(no, 0, 1));
+    CHECK(no.match.sos.caller == -1);
+    CHECK_FALSE(has_event(no, EventKind::SosCalled, 0));
+    CHECK_FALSE(no.base.sos_used);         // nothing spent: you can ask again
+    CHECK(no.seats[0].sos_wait_s == 0.0f); // (the wait is a bot's alone)
+    // You low, or it: yes, and with nobody else to ask, it's called.
+    for (const auto& [you_low, it_low] : {std::pair{true, false}, std::pair{false, true}}) {
+        World yes = ask(you_low, it_low);
+        CHECK(has_event(yes, EventKind::SosConfirmed, 1));
+        CHECK(has_event(yes, EventKind::SosCalled, 0));
+        CHECK(yes.base.sos_open);
+    }
+}
+
+TEST_CASE("A bot's yes isn't enough while another player flies: they hold SOS too") {
     Rules r;
-    World w = game(r, 2);
+    World w = game(r, 3);
     w.seats[1].bot = true;
-    w.base.closed_s = 90.0f; // shut
-    std::vector<InputCommand> cmds(2);
+    w.base.closed_s = 90.0f;
+    empty_guns(w, 0); // you're low: the bot says yes
+    std::vector<InputCommand> cmds(3);
     cmds[0].sos = true;
     step(w, cmds, r);
-    CHECK(has_event(w, EventKind::SosCalled, 0)); // the only player flying: called at once
-    CHECK(players_flying(w) == 1);
-    CHECK(seats_flying(w) == 2);
+    CHECK(has_event(w, EventKind::SosConfirmed, 1));
+    CHECK(w.match.sos.caller == 0); // waiting for seat 2
+    cmds[0].sos = false;
+    cmds[2].sos = true;
+    step(w, cmds, r);
+    CHECK(has_event(w, EventKind::SosCalled, 0));
+}
+
+TEST_CASE("A low bot calls an SOS while the runway is shut; the players confirm it") {
+    Rules r;
+    World w = game(r, 2);
+    seat_bot(w, r, 1, BotSetup{});
+    empty_guns(w, 1);
+    w.base.closed_s = 300.0f;
+    std::vector<InputCommand> cmds(2);
+    fly_bots(w, r, cmds);
+    CHECK(cmds[1].sos);
+    step(w, cmds, r);
+    CHECK(has_event(w, EventKind::SosAsked, 1));
+    REQUIRE(w.match.sos.caller == 1);
+    // You hold SOS: it's called; the runway opens, and the bot makes for home.
+    std::vector<InputCommand> yes(2);
+    yes[0].sos = true;
+    fly_bots(w, r, yes);
+    step(w, yes, r);
+    CHECK(has_event(w, EventKind::SosCalled, 1));
+    CHECK_FALSE(runway_shut(w.base));
+    std::vector<InputCommand> next(2);
+    fly_bots(w, r, next);
+    CHECK(w.seats[1].brain.leaving); // home, to land
+}
+
+TEST_CASE("A bot alone in the air calls its SOS at once, and under Open voting too") {
+    {
+        Rules r;
+        World w = game(r, 2);
+        w.seats[0].state = SeatState::AtBase; // you at base
+        w.seats[0].timer_s = 300.0f;
+        w.bodies[0].outcome = Outcome::ReturnedHome;
+        seat_bot(w, r, 1, BotSetup{});
+        empty_guns(w, 1);
+        w.base.closed_s = 300.0f;
+        std::vector<InputCommand> cmds(2);
+        fly_bots(w, r, cmds);
+        step(w, cmds, r);
+        CHECK(has_event(w, EventKind::SosCalled, 1));
+    }
+    {
+        Rules r;
+        World w = game(r, 2);
+        w.match.rules.voting = SosVoting::Open;
+        seat_bot(w, r, 1, BotSetup{});
+        empty_guns(w, 1);
+        w.base.closed_s = 300.0f;
+        std::vector<InputCommand> cmds(2);
+        fly_bots(w, r, cmds);
+        step(w, cmds, r);
+        CHECK(has_event(w, EventKind::SosCalled, 1)); // (it spends the team's SOS)
+        CHECK(w.base.sos_used);
+    }
+}
+
+TEST_CASE("Bots can't call under Once per Player or Disabled, with the team's spent, or waiting") {
+    const auto calls = [](SosRule rule, bool spent, float wait_s) {
+        Rules r;
+        World w = game(r, 2);
+        w.match.rules.sos = rule;
+        seat_bot(w, r, 1, BotSetup{});
+        empty_guns(w, 1);
+        w.base.closed_s = 300.0f;
+        w.base.sos_used = spent;
+        w.seats[1].sos_wait_s = wait_s;
+        std::vector<InputCommand> cmds(2);
+        fly_bots(w, r, cmds);
+        return cmds[1].sos;
+    };
+    CHECK(calls(SosRule::EveryWave, false, 0.0f));
+    CHECK(calls(SosRule::OncePerGame, false, 0.0f));
+    CHECK(calls(SosRule::Unlimited, true, 0.0f));            // any time the runway's shut
+    CHECK_FALSE(calls(SosRule::OncePerPlayer, false, 0.0f)); // none of its own (owner)
+    CHECK_FALSE(calls(SosRule::Disabled, false, 0.0f));
+    CHECK_FALSE(calls(SosRule::EveryWave, true, 0.0f));   // the team's used this wave
+    CHECK_FALSE(calls(SosRule::EveryWave, false, 10.0f)); // its wait still running
+    // A bot's press under Once per Player is nothing, even if it were made.
+    Rules r;
+    World w = game(r, 2);
+    w.match.rules.sos = SosRule::OncePerPlayer;
+    w.seats[1].bot = true;
+    w.base.closed_s = 300.0f;
+    std::vector<InputCommand> cmds(2);
+    cmds[1].sos = true;
+    step(w, cmds, r);
+    CHECK_FALSE(has_event(w, EventKind::SosAsked, 1));
+    CHECK_FALSE(has_event(w, EventKind::SosCalled, 1));
+}
+
+TEST_CASE("A bot's call that comes to nothing waits before the next (60 s, owner)") {
+    Rules r;
+    World w = game(r, 3);
+    seat_bot(w, r, 2, BotSetup{});
+    empty_guns(w, 2);
+    w.base.closed_s = 600.0f;
+    // It asks; nobody holds SOS, and the vote lapses.
+    int asked = 0;
+    int lapsed_at = -1;
+    int asked_again_at = -1;
+    for (int t = 0; t < 100 * kTicksPerSecond && asked_again_at < 0; ++t) {
+        std::vector<InputCommand> cmds(3);
+        fly_bots(w, r, cmds);
+        step(w, cmds, r);
+        if (has_event(w, EventKind::SosAsked, 2)) {
+            ++asked;
+            if (asked == 2) {
+                asked_again_at = t;
+            }
+        }
+        if (has_event(w, EventKind::SosLapsed, 2) && lapsed_at < 0) {
+            lapsed_at = t;
+            CHECK(w.seats[2].sos_wait_s > 59.0f);
+        }
+    }
+    REQUIRE(lapsed_at > 0);
+    REQUIRE(asked_again_at > 0);
+    const float waited = static_cast<float>(asked_again_at - lapsed_at) * kTickSeconds;
+    CHECK(waited == doctest::Approx(r.bots.sos_retry_s).epsilon(0.02));
+}
+
+TEST_CASE("A bot's SOS brings the escort in the players' planes, never its own") {
+    Rules r;
+    r.fits.clear();
+    r.fitted.clear();
+    r.add_fit(Fit{PlaneId::P12E, Outfit{}});  // you: the US
+    r.add_fit(Fit{PlaneId::He51B, Outfit{}}); // the bot: Germany
+    World w;
+    start_seats(w, r, 2, 0b11u);
+    w.seats[0].state = SeatState::AtBase; // nobody but the bot flying
+    w.seats[0].timer_s = 600.0f;
+    w.bodies[0].outcome = Outcome::ReturnedHome;
+    seat_bot(w, r, 1, BotSetup{});
+    empty_guns(w, 1);
+    w.base.closed_s = 300.0f;
+    bool arrived = false;
+    for (int t = 0; t < 60 * kTicksPerSecond && !arrived; ++t) {
+        std::vector<InputCommand> cmds(2);
+        fly_bots(w, r, cmds);
+        step(w, cmds, r);
+        arrived = std::any_of(w.events.begin(), w.events.end(),
+                              [](const Event& e) { return e.kind == EventKind::EscortArrived; });
+    }
+    REQUIRE(arrived);
+    int escorts = 0;
+    for (const Pilot& p : w.pilots) {
+        if (p.friendly) {
+            ++escorts;
+            CHECK(plane_type(w.bodies[static_cast<std::size_t>(p.body)].type).nation == Nation::US);
+        }
+    }
+    CHECK(escorts > 0);
+}
+
+TEST_CASE("A bot's no crosses to the players' games") {
+    TickEvents m{120u, {Event{EventKind::SosRefused, 0, 2, 1.0f, 2.0f, 3.0f, 0.0f}}};
+    TickEvents got;
+    REQUIRE(decode(encode(m), got));
+    CHECK(got == m);
 }
 
 // --- How bots fly ---
@@ -669,9 +888,10 @@ TEST_CASE("The SOS escort's planes are the players' nations, and it comes for a 
         start_seats(w, r, 2, 0b11u);
         w.seats[1].bot = bot;
         w.base.closed_s = 90.0f;
+        empty_guns(w, 0); // you're low: a bot votes yes
         std::vector<InputCommand> cmds(2);
         cmds[0].sos = true;
-        cmds[1].sos = true; // (two players: the other confirms; a bot's press is nothing yet)
+        cmds[1].sos = true; // (two players: the other confirms; a bot votes by itself)
         step(w, cmds, r);
         cmds[0].sos = false;
         cmds[1].sos = false;

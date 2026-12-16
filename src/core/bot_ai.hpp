@@ -27,13 +27,17 @@ void seat_bot(World& w, const Rules& rules, int s, const BotSetup& setup);
 // Each flying bot's command this tick, into `commands` (by seat), before step(). By its setup:
 // - the co-op opening, or the game over: hands-off;
 // - low with the runway open: home, to land (the Runway Time at base follows, as a player's);
-// - out of rounds with the runway shut: by the nearest player flying, guns cold;
+// - low with the runway shut: it calls an SOS if it can (the team's under Once per Game and Every
+//   Wave, any time under Unlimited, never under Once per Player; not again for bots.sos_retry_s
+//   after one came to nothing), and meanwhile fights on, or out of rounds keeps by the nearest
+//   player flying, guns cold;
 // - a Wingman: on its player's wing while they fly, else the nearest other player's, fighting what
 //   comes near; with no player flying, circling over the base;
 // - a Wingman, then hunter: a Wingman while its player flies, else a Hunter;
 // - a Hunter (and a bot whose player has left): after the nearest enemy plane; with none up, on
 //   the nearest player's wing (owner); with no player flying either, over the base.
 // It also says whose kills it earns under Points Individual (Seat::pays: the player it guards).
+// (Its votes on an SOS are seats_sos's, core/seats.hpp.)
 void fly_bots(World& w, const Rules& rules, std::span<InputCommand> commands);
 
 } // namespace wof

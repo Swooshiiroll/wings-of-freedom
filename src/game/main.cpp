@@ -6742,6 +6742,17 @@ int main(int argc, char** argv) {
                                              static_cast<double>(tuning.rules.base.bomber_delay_s));
                         }
                         banner_s = 4.0f;
+                    } else if (ev.kind == EventKind::SosRefused) {
+                        // A bot said no to an SOS (#361 step 3B): the strip says so (owner),
+                        // OSPREY CALLS SOS - ROBIN SAYS NO.
+                        const auto named = [&](int s) {
+                            const auto i = static_cast<std::size_t>(std::max(0, s));
+                            return i < seat_names.size() && !seat_names[i].empty()
+                                       ? seat_names[i]
+                                       : "PILOT " + std::to_string(i + 1);
+                        };
+                        net_notice = named(ev.who) + " CALLS SOS - " + named(ev.by) + " SAYS NO";
+                        net_notice_s = 4.0f;
                     } else if (ev.kind == EventKind::SosCalled) {
                         banner = "SOS: RUNWAY OPEN, ESCORT ON THE WAY";
                         banner_s = 4.0f;

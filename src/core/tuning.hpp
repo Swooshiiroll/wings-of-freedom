@@ -134,7 +134,8 @@ struct Tuning {
 // 50 (#361): the bots' skills, "low" and flying (bots.rookie_wave, seasoned_wave, veteran_wave,
 // ace_aim_deg, ace_reaction_s, low_fuel, low_hp, wing_right_u, wing_back_u, wing_back_step_u,
 // base_circle_u, circle_round_u, circle_speed).
-inline constexpr int kTuningFormat = 50;
+// 51 (#361 step 3B): a bot's wait before calling an SOS again (bots.sos_retry_s).
+inline constexpr int kTuningFormat = 51;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.

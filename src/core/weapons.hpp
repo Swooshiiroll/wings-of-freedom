@@ -167,6 +167,7 @@ enum class EventKind : std::uint8_t {
     SosConfirmed, // who: a player confirming it
     SosLapsed,    // who: the player who asked: not confirmed in time
     GameOver,     // every player was down at once
+    SosRefused,   // who: the seat that asked; by: the bot that said no, ending it (#361 step 3B)
 };
 
 struct Event {

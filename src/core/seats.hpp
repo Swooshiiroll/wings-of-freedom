@@ -76,6 +76,7 @@ struct Seat {
     BotSetup setup{};
     Pilot brain{};
     int pays = -1;
+    float sos_wait_s = 0.0f; // a bot's call lapsed or turned down: until it may call again (3B)
 };
 
 // An SOS asked for and waiting for the other players to confirm it (owner, 2026-12-12).
@@ -148,10 +149,12 @@ void leave_seat(World& w, const Rules& rules, int s);
 // A player at base asks to take off before their time there is up.
 void request_take_off(World& w, int s) noexcept;
 
-// The SOS from the players' commands this tick (step() calls it), by the SOS and SOS Voting rules
-// (#361): under Democratic a request any player flying starts, which the others flying confirm
-// within the Vote Timer (with nobody else flying it's called at once); under Open it's called at
-// once.
+// The SOS from the seats' commands this tick (step() calls it), by the SOS and SOS Voting rules
+// (#361): under Democratic a request anyone flying starts, which the others flying confirm within
+// the Vote Timer (with nobody else flying it's called at once); under Open it's called at once.
+// Bots (step 3B) call one when low (core/bot_ai.hpp), never under Once per Player; a bot flying
+// votes at once, yes if it or the caller is low, else no, which ends the call (SosRefused). A
+// bot's call that came to nothing waits bots.sos_retry_s before its next.
 void seats_sos(World& w, const Rules& rules, std::span<const InputCommand> commands);
 // A collision's damage, `amount` of hit points lost by body `body` to body `by`: a player's for the
 // teamkill rule, or an enemy's against the player who rammed it (its kill goes by damage done).

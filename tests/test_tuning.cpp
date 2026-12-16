@@ -90,7 +90,8 @@ TEST_CASE("An old tuning file's stand-in keys are reported, and the rest still l
 
 TEST_CASE("The file says its format; files from before real planes are format 1") {
     const std::string text = to_tuning(Tuning{});
-    CHECK(text.find("format = 50\n") != std::string::npos);
+    CHECK(text.find("format = 51\n") != std::string::npos);
+    CHECK(text.find("bots.sos_retry_s = 60\n") != std::string::npos); // (#361 step 3B)
     // The bots' skills and "low" (#361 step 3).
     CHECK(text.find("bots.seasoned_wave = 4\n") != std::string::npos);
     CHECK(text.find("bots.low_fuel = 0.25\n") != std::string::npos);

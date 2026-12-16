@@ -104,6 +104,9 @@ The singleplayer Escalation (`flight.md`, Waves; `base.md`), flown together agai
     - Not confirmed in **15 s** (the Vote Timer game rule; was `mp.sos_confirm_s`), the request lapses, and the team's SOS is
       still unused.
     - With nobody else flying, the caller's SOS is called at once.
+    - **Bots** (`bots_and_rules.md`, #361 step 3B) count among the others flying, and vote at
+      once: yes if the bot or the caller is low, otherwise no, which ends the call (`<NAME> CALLS
+      SOS - <BOT> SAYS NO`). A low bot calls one too, and the players confirm it as anyone's.
   - It opens the runway until the next take-off from a landing closes it. **Everyone who lands
     meanwhile** gets an SOS landing: half the sortie's points banked, no shop.
   - **The escort's kills** pay half their value to **anyone who lands under that SOS** (owner).

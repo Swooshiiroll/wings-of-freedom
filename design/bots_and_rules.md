@@ -571,6 +571,15 @@ escort does (owner, 2026-12-16).
   rounds, fuel or health (owner), and **no** otherwise (owner), which ends the call. A bot's own
   call needs the same confirming. Which SOS a bot's call uses, and what a no does: above, SOS and
   SOS Voting.
+  - **Calling again:** a bot's call that lapses, or that a bot says no to, comes to nothing. That
+    bot then waits **60 s** before it calls again (owner, 2026-12-16; `bots.sos_retry_s`). A no
+    spends nothing: the caller can ask again.
+  - **Built** (#361 step 3B):
+    - A bot flying counts among "the others flying". So a player's call with only bots up
+      besides is asked of them, and they answer at once. A bot's call with nobody else flying,
+      or under Open voting, is called at once.
+    - When a bot calls, the escort's planes are still the players' nations. With no player
+      flying, they're the first player in the game's.
 - **The SOS escort** covers bots as it covers players (owner); its fighters are shared among the
   players' nations only, as today.
 - **Waves:** a bot counts like a player toward every wave's size (owner). A seat counts once: from

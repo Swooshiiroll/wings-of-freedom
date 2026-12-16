@@ -75,7 +75,10 @@ void spawn_escort(World& w, const Rules& rules) {
     // A plane of each nation to take the escort's planes from: the caller's first, flying or not,
     // then the first of the wards of each other nation, in the same order. A bot's plane isn't
     // one (#361: the escort's fighters are the players' nations only, owner).
-    std::vector<int> by_nation{caller};
+    std::vector<int> by_nation;
+    if (!w.seats[static_cast<std::size_t>(caller)].bot) { // (a bot's call: #361 step 3B)
+        by_nation.push_back(caller);
+    }
     for (const int s : wards) {
         if (w.seats[static_cast<std::size_t>(s)].bot) {
             continue;
@@ -86,6 +89,16 @@ void spawn_escort(World& w, const Rules& rules) {
             })) {
             by_nation.push_back(s);
         }
+    }
+    // A bot called it with no player flying: the first player in the game's nation.
+    for (int s = 0; s < seats && by_nation.empty(); ++s) {
+        const Seat& seat = w.seats[static_cast<std::size_t>(s)];
+        if (!seat.bot && seat.state != SeatState::Empty) {
+            by_nation.push_back(s);
+        }
+    }
+    if (by_nation.empty()) {
+        by_nation.push_back(caller);
     }
     for (int i = 0; i < escorts; ++i) {
         const int ward = wards[static_cast<std::size_t>(i) % wards.size()];

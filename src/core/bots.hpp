@@ -52,6 +52,9 @@ struct BotParams {
     float base_circle_u = 900.0f;
     float circle_round_u = 400.0f;
     float circle_speed = 0.8f;
+    // A bot's SOS call that lapsed, or that another bot said no to: it doesn't call again for this
+    // long (owner, 2026-12-16).
+    float sos_retry_s = 60.0f;
 
     friend constexpr bool operator==(const BotParams&, const BotParams&) = default;
 };

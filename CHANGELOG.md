@@ -158,6 +158,18 @@ them under its version (see CLAUDE.md, "Releasing").
   - **Tuning:** `bots.*` (the skills' waves, Ace's aim and reaction, "low", a wingman's station,
     the circle over the base), format 50.
   - **Shots:** `--seats N --bots` (`--bot`, `--bot-skill`), and `--host --lobby --bots`.
+- **Bots and the SOS** (#361, step 3B, `design/bots_and_rules.md`):
+  - **A bot calls one:** low with the runway shut, it calls an SOS (`fly_bots` presses it). It
+    uses the team's SOS under Once per Game and Every Wave, or any time under Unlimited; never
+    under Once per Player (owner). The players confirm its call as anyone's.
+  - **Bots vote at once** (`seats_sos`): yes when the bot or the caller is low, else no. A no ends
+    the call with `EventKind::SosRefused`, and the strip says OSPREY CALLS SOS - ROBIN SAYS NO.
+    Bots count among the others flying.
+  - **Calling again:** a bot's call that lapses or is turned down waits `bots.sos_retry_s` (60 s,
+    owner) before its next (`Seat::sos_wait_s`).
+  - **The escort:** for a bot's call, its planes are still the players' nations (the first
+    player's, with none flying).
+  - Protocol 12 (the new event), tuning format 51.
 - **Bigger land, and a 16-mile map** (#342): the land is drawn at about real size next to your
   plane, which looked far too big for it: fields 100 to 400 m a side (they were 45 to 110 m),
   roads 8 u wide on a 2,048 u grid, the river 96 u wide with a bend every 1,024 u, and the front

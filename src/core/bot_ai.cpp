@@ -183,6 +183,14 @@ void fly_bots(World& w, const Rules& rules, std::span<InputCommand> commands) {
         seat.brain.hold_fire = guns_empty(w.bodies[at(s)]);
         const BotOrder o = order_for(w, rules, s, on_wing);
         c = bot_command(seat.brain, o, w, rules, w.rng);
+        // Low with the runway shut: an SOS, if there's one it can call (owner; #361 step 3B).
+        // seats_sos asks the others, and the bots among them vote at once.
+        const SosRule sos = w.match.rules.sos;
+        if (bot_low(w, rules, s) && runway_shut(w.base) && w.match.sos.caller < 0 &&
+            seat.sos_wait_s <= 0.0f && sos != SosRule::Disabled && sos != SosRule::OncePerPlayer &&
+            sos_available(w, s)) {
+            c.sos = true;
+        }
     }
 }
 

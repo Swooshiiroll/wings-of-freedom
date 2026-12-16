@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstddef>
 
+#include "core/bot_ai.hpp"
 #include "core/map.hpp"
 #include "core/world.hpp"
 
@@ -438,17 +439,31 @@ void seats_sos(World& w, const Rules& rules, std::span<const InputCommand> comma
     const int seats = static_cast<int>(w.seats.size());
     // The SOS rule says whose SOS there is to call (#361): the runway must be shut.
     const bool open_to_call = runway_shut(base) && w.match.rules.sos != SosRule::Disabled;
-    // (Bots neither call nor confirm an SOS yet: #361 step 3B gives them their vote.)
     const auto pressed = [&](int s) {
-        return at(s) < commands.size() && commands[at(s)].sos && player_up(w, s);
+        return at(s) < commands.size() && commands[at(s)].sos && fit_to_fly(w, s);
     };
+    // Who can call: a player whose SOS it is to call, or a bot (#361 step 3B) by the team's SOS
+    // (Once per Game, Every Wave) or any time (Unlimited); under Once per Player bots have none
+    // of their own, so they can't call (owner).
+    const auto can_call = [&](int s) {
+        return pressed(s) && sos_available(w, s) &&
+               (player(w, s) || w.match.rules.sos != SosRule::OncePerPlayer);
+    };
+    // Everyone flying has said yes: the players by holding SOS, the bots by their vote.
     const auto all_confirmed = [&] {
         for (int s = 0; s < seats; ++s) {
-            if (player_up(w, s) && ((m.sos.confirmed >> s) & 1u) == 0u) {
+            if (fit_to_fly(w, s) && ((m.sos.confirmed >> s) & 1u) == 0u) {
                 return false;
             }
         }
         return true;
+    };
+    // A bot's call that came to nothing (lapsed, or a bot said no): it waits before calling again
+    // (owner, 2026-12-16).
+    const auto came_to_nothing = [&](int asked) {
+        if (asked >= 0 && asked < seats && w.seats[at(asked)].bot) {
+            w.seats[at(asked)].sos_wait_s = rules.bots.sos_retry_s;
+        }
     };
     const auto call = [&] {
         // The caller's plane, or the first confirming one still flying, calls it.
@@ -460,6 +475,7 @@ void seats_sos(World& w, const Rules& rules, std::span<const InputCommand> comma
         m.sos = SosRequest{};
         if (by < 0 || !call_sos(w, rules, by, asked)) {
             say(w, EventKind::SosLapsed, asked); // nobody left flying to call it
+            came_to_nothing(asked);
         }
     };
     if (m.sos.caller < 0) {
@@ -468,15 +484,17 @@ void seats_sos(World& w, const Rules& rules, std::span<const InputCommand> comma
         }
         int caller = -1;
         for (int s = 0; s < seats && caller < 0; ++s) {
-            caller = pressed(s) && sos_available(w, s) ? s : -1;
+            caller = can_call(s) ? s : -1;
         }
         if (caller < 0) {
             return;
         }
         // SOS Voting Open: called at once by anyone (owner); Democratic: as before, unless nobody
-        // else is flying.
-        if (w.match.rules.voting == SosVoting::Open || players_flying(w) <= 1) {
-            call_sos(w, rules, caller);
+        // else is flying (bots count, #361 step 3B: they vote).
+        if (w.match.rules.voting == SosVoting::Open || seats_flying(w) <= 1) {
+            if (!call_sos(w, rules, caller)) {
+                came_to_nothing(caller);
+            }
             return;
         }
         m.sos = SosRequest{caller, static_cast<float>(w.match.rules.vote_s), 1u << caller};
@@ -487,11 +505,31 @@ void seats_sos(World& w, const Rules& rules, std::span<const InputCommand> comma
         m.sos = SosRequest{};
         return;
     }
+    // The players confirm by holding SOS.
     for (int s = 0; s < seats; ++s) {
-        if (pressed(s) && ((m.sos.confirmed >> s) & 1u) == 0u) {
+        if (player(w, s) && pressed(s) && ((m.sos.confirmed >> s) & 1u) == 0u) {
             m.sos.confirmed |= 1u << s;
             say(w, EventKind::SosConfirmed, s);
         }
+    }
+    // The bots flying vote at once (owner): yes when it or the caller is low on rounds, fuel or
+    // health; no otherwise, which ends the call (the strip: OSPREY CALLS SOS - ROBIN SAYS NO).
+    const int asked = m.sos.caller;
+    const bool asker_low = asked >= 0 && asked < seats && bot_low(w, rules, asked);
+    for (int s = 0; s < seats; ++s) {
+        if (!w.seats[at(s)].bot || !fit_to_fly(w, s) || ((m.sos.confirmed >> s) & 1u) != 0u) {
+            continue;
+        }
+        if (asker_low || bot_low(w, rules, s)) {
+            m.sos.confirmed |= 1u << s;
+            say(w, EventKind::SosConfirmed, s);
+            continue;
+        }
+        const Body& b = w.bodies[at(asked)];
+        w.events.push_back(Event{EventKind::SosRefused, asked, s, b.x, b.y, b.z, 0.0f});
+        m.sos = SosRequest{};
+        came_to_nothing(asked);
+        return;
     }
     if (all_confirmed()) {
         call();
@@ -500,6 +538,7 @@ void seats_sos(World& w, const Rules& rules, std::span<const InputCommand> comma
     m.sos.timer_s -= kTickSeconds;
     if (m.sos.timer_s <= 0.0f) {
         say(w, EventKind::SosLapsed, m.sos.caller);
+        came_to_nothing(m.sos.caller);
         m.sos = SosRequest{};
     }
 }
@@ -548,6 +587,7 @@ void seats_tick(World& w, const Rules& rules) {
     for (int s = 0; s < static_cast<int>(w.seats.size()); ++s) {
         Seat& seat = w.seats[at(s)];
         const Body& b = w.bodies[at(s)];
+        seat.sos_wait_s = std::max(0.0f, seat.sos_wait_s - kTickSeconds); // (a bot's, 3B)
         switch (seat.state) {
         case SeatState::Empty:
             break;
