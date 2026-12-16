@@ -269,7 +269,8 @@ int enemies_alive(const World& w) noexcept {
     int n = 0;
     for (const Pilot& p : w.pilots) {
         const Body& b = w.bodies[static_cast<std::size_t>(p.body)];
-        const bool wave_plane = p.duty == Duty::Hunt || p.duty == Duty::Attack;
+        // (Not a bot flying on off its seat, a friendly one: #361 step 3C.)
+        const bool wave_plane = !p.friendly && (p.duty == Duty::Hunt || p.duty == Duty::Attack);
         n += wave_plane && b.outcome == Outcome::Flying && !b.damage.going_down ? 1 : 0;
     }
     return n;

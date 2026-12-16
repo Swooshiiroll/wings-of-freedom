@@ -328,9 +328,58 @@ TEST_CASE("In a battle a joiner takes a bot's seat; it flies on, and carries on 
     run(h, p, [&] { return h.w.seats[1].bot; });
     CHECK(h.w.seats[1].bot);
     CHECK(h.w.seats[1].state == SeatState::Flying);
-    CHECK(
-        std::none_of(h.w.pilots.begin(), h.w.pilots.end(), [](const Pilot& pl) { return pl.bot; }));
+    CHECK(std::none_of(h.w.pilots.begin(), h.w.pilots.end(),
+                       [](const Pilot& pl) { return pl.bot && !pl.leaving; }));
     CHECK(h.link.names()[1] == "ROBIN");
+    CHECK(h.link.take_returned() == std::vector<int>{1});
+}
+
+TEST_CASE("In a battle: a joiner who took off leaves, and the bot comes back by the Life Rule") {
+    // (#361 step 3C: once their plane is down; a joiner coming meanwhile takes it again.)
+    Net net;
+    LobbyHost h(2);
+    REQUIRE(h.link.add_bot(1, "ROBIN", PlaneId::P12E, BotSetup{}));
+    lobby_ready(h.link.lobby(), 0, true);
+    h.start();
+    seat_bot(h.w, h.rules, 1, BotSetup{});
+    h.w.seats[1].tally.fighters = 3; // its row so far
+    PlayerGame p;                    // out of the Hangar at once: no wave up, they take off
+    REQUIRE(
+        p.link.join(Address{"127.0.0.1", h.link.port()}, player("WREN", 4), "0.1.1", "", 20000));
+    run(h, p,
+        [&] { return h.link.names()[1] == "WREN" && h.w.seats[1].state == SeatState::Flying; });
+    REQUIRE(h.w.seats[1].state == SeatState::Flying); // WREN, flying
+    CHECK_FALSE(h.w.seats[1].bot);
+    // They leave in the air: their plane goes down; once it's down, ROBIN is back, down by the
+    // Life Rule (Time Delay), its row as it was.
+    p.link.leave();
+    run(h, p, [&] { return h.w.seats[1].bot; }, 15.0);
+    REQUIRE(h.w.seats[1].bot);
+    CHECK(h.w.seats[1].state == SeatState::Down);
+    CHECK(h.w.seats[1].tally.fighters == 3);
+    CHECK(h.link.names()[1] == "ROBIN");
+    CHECK(h.link.take_returned() == std::vector<int>{1});
+}
+
+TEST_CASE("A battle's end with a bot's return still due: it's back in the lobby") {
+    Net net;
+    LobbyHost h(2);
+    REQUIRE(h.link.add_bot(1, "ROBIN", PlaneId::P12E, BotSetup{}));
+    lobby_ready(h.link.lobby(), 0, true);
+    h.start();
+    seat_bot(h.w, h.rules, 1, BotSetup{});
+    PlayerGame p;
+    REQUIRE(
+        p.link.join(Address{"127.0.0.1", h.link.port()}, player("WREN", 4), "0.1.1", "", 20000));
+    run(h, p,
+        [&] { return h.link.names()[1] == "WREN" && h.w.seats[1].state == SeatState::Flying; });
+    REQUIRE(h.w.seats[1].state == SeatState::Flying);
+    p.link.leave();
+    run(h, p, [&] { return h.link.lobby().seats[1].bot; });
+    REQUIRE(h.link.lobby().seats[1].bot); // its lobby seat at once; the battle's still to come
+    h.link.end();                         // the battle over before WREN's plane is down
+    CHECK(h.link.names()[1] == "ROBIN");
+    CHECK(h.link.lobby().seats[1].ready);
     CHECK(h.link.take_returned() == std::vector<int>{1});
 }
 

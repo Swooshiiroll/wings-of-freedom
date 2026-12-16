@@ -656,7 +656,7 @@ constexpr float kBaseY = 0.0f;
 
 // A bot gone neutral (#361 step 3C: its seat's new player took off): on its way home, and no
 // enemy's target (owner).
-[[nodiscard]] bool neutral_bot(const World& w, int body) noexcept {
+[[nodiscard]] bool is_neutral_bot(const World& w, int body) noexcept {
     return std::any_of(w.pilots.begin(), w.pilots.end(),
                        [body](const Pilot& p) { return p.body == body && p.bot && p.leaving; });
 }
@@ -668,7 +668,7 @@ constexpr float kBaseY = 0.0f;
     for (std::size_t i = 0; i < w.bodies.size(); ++i) {
         const Body& o = w.bodies[i];
         if (!fighting_fit(o) || team_of(w, static_cast<int>(i)) == Team::Enemy ||
-            neutral_bot(w, static_cast<int>(i))) {
+            is_neutral_bot(w, static_cast<int>(i))) {
             continue;
         }
         const float d = std::hypot(o.x - self.x, o.y - self.y);
@@ -689,7 +689,8 @@ constexpr float kBaseY = 0.0f;
     float best = 1e12f;
     for (const Pilot& p : w.pilots) {
         const Body& o = w.bodies[static_cast<std::size_t>(p.body)];
-        if (!p.friendly || !fighting_fit(o) || (p.bot && p.leaving)) { // (not a neutral bot)
+        // (A bot flying on off its seat isn't the escort: picked by the rules below, if at all.)
+        if (!p.friendly || !fighting_fit(o) || p.bot) {
             continue;
         }
         const float d = std::hypot(o.x - self.x, o.y - self.y);
@@ -892,11 +893,62 @@ Pilot new_pilot(int body, Style style, Skill skill, Rng& rng) noexcept {
     return p;
 }
 
+namespace {
+
+// A bot with nobody to hunt or guard (#361 step 3): circling over (x, y) at height z; what comes
+// near it, it goes for.
+InputCommand circle_over(Pilot& p, float x, float y, float z, const World& world,
+                         const Rules& rules, Rng& rng) noexcept {
+    InputCommand c;
+    const Body& self = world.bodies[static_cast<std::size_t>(p.body)];
+    if (!fighting_fit(self)) {
+        return c;
+    }
+    if (!p.hold_fire) {
+        const int near = threat_to(world, self, rules.base.cover_range_u);
+        if (near >= 0) {
+            p.duty = Duty::Hunt;
+            p.target = near;
+            p.look_s = 0.0f;
+            return ai_command(p, world, rules, rng);
+        }
+    }
+    const PlaneRules& plane = plane_of(rules, self);
+    const AiParams& a = rules.ai;
+    // From afar it flies to the point; nearer, round it (bots.circle_round_u).
+    const float dx = x - self.x;
+    const float dy = y - self.y;
+    Wish w{std::hypot(dx, dy) > rules.bots.circle_round_u ? bearing(dx, dy)
+                                                          : self.heading_deg + 30.0f,
+           climb_pitch(z - self.z), false, false};
+    if (on_fire(self)) { // as any fighter: a dive to blow it out
+        w = Wish{self.heading_deg, -plane.flight.pitch_limit_deg, false, false};
+        p.doing = Phase::Douse;
+    } else {
+        p.doing = Phase::Guard;
+    }
+    const bool evading = evade(p, world, rules, self, w);
+    keep_flying(p, self, plane, a, w);
+    steer(c, w, self, plane.flight,
+          evading || p.doing == Phase::Douse
+              ? to_axis(1.0f)
+              : throttle_for(self.speed_u_s, plane.flight.max_level_u_s * rules.bots.circle_speed));
+    return c;
+}
+
+} // namespace
+
 InputCommand ai_command(Pilot& p, const World& world, const Rules& rules, Rng& rng) noexcept {
     InputCommand c;
     const Body& self = world.bodies[static_cast<std::size_t>(p.body)];
     if (self.outcome != Outcome::Flying || self.damage.going_down) {
         return c;
+    }
+    // A bot flying on off its seat with nobody to hunt or guard (its orders' own body as its
+    // target, fly_bots; #361 step 3C): over the base, as a seat's bot with no player flying.
+    if (p.bot && p.duty == Duty::Hunt && p.target == p.body) {
+        return circle_over(p, static_cast<float>(kMapWidthU) * 0.5f, rules.bots.base_circle_u,
+                           world.match.mid_z, world, rules, rng);
     }
     // Who it's after: an enemy fighter picks again when it next looks; your escort goes for
     // whatever threatens you.
@@ -1225,42 +1277,14 @@ InputCommand bot_command(Pilot& p, const BotOrder& o, const World& world, const 
         p.duty = Duty::Hunt;
         p.target = o.body;
         return ai_command(p, world, rules, rng);
-    case BotDo::Circle:
+    case BotDo::Circle: // over a point (the base, with no player flying)
         break;
     }
-    // Circling over a point (the base, with no player flying): what comes near it is fought.
-    InputCommand c;
-    const Body& self = world.bodies[static_cast<std::size_t>(p.body)];
-    if (!fighting_fit(self)) {
-        return c;
-    }
-    if (!p.hold_fire) {
-        const int near = threat_to(world, self, rules.base.cover_range_u);
-        if (near >= 0) {
-            return bot_command(p, BotOrder{BotDo::Hunt, near}, world, rules, rng);
-        }
-    }
-    const PlaneRules& plane = plane_of(rules, self);
-    const AiParams& a = rules.ai;
-    // From afar it flies to the point; nearer, round it (bots.circle_round_u).
-    const float dx = o.x - self.x;
-    const float dy = o.y - self.y;
-    Wish w{std::hypot(dx, dy) > rules.bots.circle_round_u ? bearing(dx, dy)
-                                                          : self.heading_deg + 30.0f,
-           climb_pitch(o.z - self.z), false, false};
-    if (on_fire(self)) { // as any fighter: a dive to blow it out
-        w = Wish{self.heading_deg, -plane.flight.pitch_limit_deg, false, false};
-        p.doing = Phase::Douse;
-    } else {
-        p.doing = Phase::Guard;
-    }
-    const bool evading = evade(p, world, rules, self, w);
-    keep_flying(p, self, plane, a, w);
-    steer(c, w, self, plane.flight,
-          evading || p.doing == Phase::Douse
-              ? to_axis(1.0f)
-              : throttle_for(self.speed_u_s, plane.flight.max_level_u_s * rules.bots.circle_speed));
-    return c;
+    return circle_over(p, o.x, o.y, o.z, world, rules, rng);
+}
+
+bool neutral_bot(const World& w, int body) noexcept {
+    return is_neutral_bot(w, body);
 }
 
 void provoke_attackers(World& w, const Rules& rules) noexcept {
@@ -1278,10 +1302,11 @@ void provoke_attackers(World& w, const Rules& rules) noexcept {
                 break;
             }
         }
-        // Or a player or escort close by.
+        // Or a player or escort close by (not a neutral bot on its way home, #361 step 3C).
         for (std::size_t i = 0; i < w.bodies.size() && !provoked; ++i) {
             const Body& o = w.bodies[i];
             provoked = in_the_fight(o) && team_of(w, static_cast<int>(i)) != Team::Enemy &&
+                       !is_neutral_bot(w, static_cast<int>(i)) &&
                        std::hypot(o.x - self.x, o.y - self.y) < rules.ai.attack_break_u;
         }
         if (provoked) {

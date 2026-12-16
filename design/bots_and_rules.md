@@ -613,11 +613,21 @@ The owner's rule (2026-12-14):
   in its seat when they leave (owner, 2026-12-16).
 - **Every seat taken by players:** the joiner is refused (GAME FULL), as today.
 - **Built** (#361 step 3C):
-  - While it flies on, the bot is a plane of its own, flown as the SOS escort is: a teammate,
-    never an enemy or a kill. Its seat, with its name tag and scoreboard row, is the joiner's now.
-  - It flies its plane type stock (its fits were the seat's), and needs no landing.
-  - Its kills pay the players as a hunter's, and the escort leaving after an SOS doesn't send it
-    home.
+  - **While it flies on,** the bot is a plane of its own, flown as the SOS escort is: a
+    teammate, never an enemy or a kill.
+    - Its seat, with its name tag, is the joiner's now. Its scoreboard row is kept for its
+      return.
+    - It flies its plane type stock (its fits were the seat's), and needs no landing.
+    - It hunts the nearest enemy, or keeps by the nearest player. With neither up, it circles
+      the base.
+    - Enemy fighters go for it as for any teammate, not first as they do the escort.
+    - Its kills pay the players as a hunter's. The escort leaving after an SOS doesn't send it
+      home.
+    - It takes no place among the wave's.
+  - **Once neutral,** no enemy fighter, flak gun or bomber gunner aims at it, and it provokes no
+    attack plane.
+  - **"Simply carries on"** (the joiner never took off): a bot at base or down when they came is
+    back as it was, never put out for good.
 
 ### Names and the scoreboard
 

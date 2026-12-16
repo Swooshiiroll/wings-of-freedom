@@ -7,6 +7,7 @@
 
 #include "core/bot_ai.hpp"
 #include "core/bots.hpp"
+#include "core/flak.hpp"
 #include "core/lobby.hpp"
 #include "core/map.hpp"
 #include "core/mp_front.hpp"
@@ -1256,21 +1257,45 @@ TEST_CASE("Its player leaves before ever taking off: the bot simply carries on i
     World w = game(r, 2);
     const BotSetup hunter{BotBehaviour::Hunter, BotSkill::Ace, 0};
     seat_bot(w, r, 1, hunter);
+    w.seats[1].tally.fighters = 5; // its row so far
+    w.seats[1].deaths = 1;
+    const Seat kept = w.seats[1];
     const int loose = displace_bot(w, r, 1);
-    join_seat(w, 1, true); // in the Hangar
-    fly(w, r, 1.0f);       // the bot flies on meanwhile
+    CHECK(w.bodies[static_cast<std::size_t>(loose)].fit == -1); // stock while it flies on
+    join_seat(w, 1, true);                                      // in the Hangar
+    fly(w, r, 1.0f);                                            // the bot flies on meanwhile
     const Body flying = w.bodies[static_cast<std::size_t>(loose)];
     leave_seat(w, r, 1);
     REQUIRE(w.seats[1].state == SeatState::Empty);
-    bot_back(w, r, 1, hunter);
+    bot_back(w, r, 1, hunter, kept, false);
     CHECK(w.seats[1].bot);
     CHECK(w.seats[1].state == SeatState::Flying);
     CHECK(w.seats[1].setup == hunter);
+    CHECK(w.seats[1].tally.fighters == 5); // its scoreboard row as it was
+    CHECK(w.seats[1].deaths == 1);
     CHECK(w.bodies[1].outcome == Outcome::Flying);
     CHECK(w.bodies[1].x == doctest::Approx(flying.x)); // its own plane, where it was
-    CHECK(w.bodies[1].fit == 1);
     CHECK(w.bodies[static_cast<std::size_t>(loose)].outcome == Outcome::ReturnedHome);
-    CHECK(std::none_of(w.pilots.begin(), w.pilots.end(), [](const Pilot& p) { return p.bot; }));
+    CHECK(std::none_of(w.pilots.begin(), w.pilots.end(),
+                       [](const Pilot& p) { return p.bot && !p.leaving; }));
+}
+
+TEST_CASE("Its player leaves before taking off, the bot at base when they came: still at base") {
+    Rules r;
+    World w = game(r, 2);
+    w.match.rules.life = LifeRule::Permadeath; // (never "down for good" for a bot that wasn't)
+    seat_bot(w, r, 1, BotSetup{});
+    w.seats[1].state = SeatState::AtBase;
+    w.seats[1].timer_s = 12.0f;
+    w.bodies[1].outcome = Outcome::ReturnedHome;
+    const Seat kept = w.seats[1];
+    CHECK(displace_bot(w, r, 1) == -1); // nothing flies on
+    join_seat(w, 1, true);
+    leave_seat(w, r, 1);
+    bot_back(w, r, 1, BotSetup{}, kept, false);
+    CHECK(w.seats[1].bot);
+    CHECK(w.seats[1].state == SeatState::AtBase);
+    CHECK(w.seats[1].timer_s == doctest::Approx(12.0f));
 }
 
 TEST_CASE("Its player leaves after taking off: the bot comes back by the Life Rule") {
@@ -1279,6 +1304,7 @@ TEST_CASE("Its player leaves after taking off: the bot comes back by the Life Ru
         World w = game(r, 2);
         w.match.rules.life = life;
         seat_bot(w, r, 1, BotSetup{});
+        const Seat kept = w.seats[1];
         displace_bot(w, r, 1);
         join_seat(w, 1, false);
         std::vector<InputCommand> cmds(2);
@@ -1288,7 +1314,7 @@ TEST_CASE("Its player leaves after taking off: the bot comes back by the Life Ru
         w.bodies[1].outcome = Outcome::ReturnedHome;
         leave_seat(w, r, 1);
         REQUIRE(w.seats[1].state == SeatState::Empty);
-        bot_back(w, r, 1, BotSetup{});
+        bot_back(w, r, 1, BotSetup{}, kept, true);
         CHECK(w.seats[1].bot);
         CHECK(w.seats[1].state == SeatState::Down); // as if just shot down (owner)
         CHECK(w.seats[1].deaths == 0);
@@ -1336,4 +1362,66 @@ TEST_CASE("The roster's news: a player in or out, a bot's coming and going none"
     CHECK(roster_notice("ROBIN", true, "", false).empty());     // removed
     CHECK(roster_notice("ROBIN", true, "SWIFT", true).empty()); // renamed
     CHECK(roster_notice("WREN", false, "WREN", false).empty()); // no change
+}
+
+TEST_CASE("A loose bot fills no place in the wave, and with nobody up circles the base") {
+    Rules r;
+    World w = game(r, 2);
+    w.seats[0].state = SeatState::AtBase; // every player at base
+    w.seats[0].timer_s = 600.0f;
+    w.bodies[0].outcome = Outcome::ReturnedHome;
+    seat_bot(w, r, 1, BotSetup{});
+    const int loose = displace_bot(w, r, 1);
+    join_seat(w, 1, true);
+    CHECK(enemies_alive(w) == 0); // not one of the wave's planes
+    CHECK_FALSE(wave_up(w));
+    fly(w, r, 15.0f);
+    const Body& b = w.bodies[static_cast<std::size_t>(loose)];
+    CHECK(b.outcome == Outcome::Flying);
+    CHECK(std::hypot(b.x - static_cast<float>(kMapWidthU) * 0.5f, b.y - r.bots.base_circle_u) <
+          1200.0f);
+    CHECK(w.pilots[0].target == loose); // nobody to hunt or guard
+}
+
+TEST_CASE("Enemies don't take a loose bot for the escort: they go by the players") {
+    Rules r;
+    World w = game(r, 2);
+    seat_bot(w, r, 1, BotSetup{});
+    const int loose = displace_bot(w, r, 1);
+    join_seat(w, 1, true);
+    Body& b = w.bodies[static_cast<std::size_t>(loose)];
+    b.x += 3000.0f; // away from you
+    const int foe = static_cast<int>(w.bodies.size());
+    spawn_fighter(w, r, PlaneId::He51B, Style::Turn, Skill{}, b.x + 200.0f, b.y + 200.0f, b.z,
+                  180.0f);
+    Pilot& enemy_pilot = w.pilots.back();
+    REQUIRE(enemy_pilot.body == foe);
+    static_cast<void>(ai_command(enemy_pilot, w, r, w.rng));
+    CHECK(enemy_pilot.target == 0); // you, the player flying, not the bot beside it
+}
+
+TEST_CASE("Flak shoots at a bot flying on, never at a neutral one") {
+    const auto looked = [](bool neutral) {
+        Rules r;
+        World w = game(r, 2);
+        seat_bot(w, r, 1, BotSetup{});
+        const int loose = displace_bot(w, r, 1);
+        join_seat(w, 1, true);
+        if (neutral) {
+            bots_neutral(w, 1);
+        }
+        Body& b = w.bodies[static_cast<std::size_t>(loose)];
+        b.x += 5000.0f; // far from you
+        b.y += 5000.0f;
+        b.z = 40.0f; // (a machine gun's reach: 60 u up)
+        FlakGun g;
+        g.x = b.x;
+        g.y = b.y;
+        w.flak.guns.push_back(g);
+        w.flak.places.emplace_back(); // (a field with guns in it)
+        update_flak(w, r);
+        return w.flak.guns[0].seen_x == doctest::Approx(b.x);
+    };
+    CHECK(looked(false));
+    CHECK_FALSE(looked(true));
 }

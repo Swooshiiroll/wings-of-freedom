@@ -3381,6 +3381,11 @@ int main(int argc, char** argv) {
             if (i < seat_change.size()) {
                 seat_change[i] = 0; // a new pilot's game counts its own changes from 1
             }
+            // A plane due to the seat for its last pilot's next take-off (a bot's whose seat they
+            // took, say, #361 step 3C) isn't theirs.
+            if (i < due_fit.size()) {
+                due_fit[i].reset();
+            }
             const std::size_t had = host_saves.size();
             seat_save[i] = save_for(name, key, ip, home);
             if (seat_new_save.size() <= i) {
@@ -3425,6 +3430,11 @@ int main(int argc, char** argv) {
         const auto bots_lose = [&](int s) {
             Lobby& l = host_link.lobby();
             for (std::size_t b = 0; b < l.seats.size(); ++b) {
+                // A benched bot too (its seat a player's now, #361 step 3C): kept for its return.
+                if (BotSetup* benched = host_link.benched_setup(static_cast<int>(b));
+                    benched != nullptr && benched->copies == s) {
+                    lose(*benched);
+                }
                 BotSetup& setup = l.seats[b].setup;
                 if (!l.seats[b].bot || setup.copies != s) {
                     continue;
@@ -3472,11 +3482,14 @@ int main(int argc, char** argv) {
             const auto c = static_cast<std::size_t>(setup.copies);
             if (setup.copies >= 0 && (c >= l.seats.size() || !l.seats[c].taken || l.seats[c].bot)) {
                 lose(setup);
+            } else if (setup.copies >= 0 && i < bot_fit.size()) {
+                bot_fit[i] = copied_fit(setup.copies); // their plane as it is now
             }
             const bool in_battle =
                 host_link.in_game() && i < world.seats.size() && world.seats[i].bot;
             if (in_battle) {
                 world.seats[i].setup = setup;
+                world.bodies[i].look = Look::Plain; // (never its seat's last pilot's paint)
             }
             if (i < bot_fit.size()) {
                 l.seats[i].plane = bot_fit[i].type;
@@ -3600,10 +3613,13 @@ int main(int argc, char** argv) {
                     if (static_cast<TakeOff>(std::lround(ev.damage)) == TakeOff::Join) {
                         waves_from[i] = battle_cleared;
                     }
-                    // Its paint on, if a wreck's kept it off (fit_seat).
+                    // Its paint on, if a wreck's kept it off (fit_seat); a bot's plain, whoever's
+                    // paint its seat's last plane wore (#361 step 3C).
                     if (i < seat_save.size() && seat_save[i] >= 0) {
                         const MpSave& save = host_saves[static_cast<std::size_t>(seat_save[i])];
                         world.bodies[i].look = save_look(save.progress, save.nation);
+                    } else if (i < world.seats.size() && world.seats[i].bot) {
+                        world.bodies[i].look = Look::Plain;
                     }
                 }
             }

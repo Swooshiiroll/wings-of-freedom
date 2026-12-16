@@ -8,10 +8,11 @@ namespace wof {
 
 // Bots in a battle (#361 step 3; design/bots_and_rules.md, Bots): AI teammates in a multiplayer
 // game's seats. A bot's seat has no player: the host flies it, filling its command each tick
-// before step() (fly_bots), so a player's game never does. Its pilot is kept in its seat
-// (Seat::brain), never in World::pilots, so its plane is a teammate's: its rounds, collisions,
+// before step() (fly_bots), so a player's game never does. A seated bot's pilot is kept in its
+// seat (Seat::brain), not in World::pilots, so its plane is a teammate's: its rounds, collisions,
 // fuel and ammunition, and its kills' credit, all go as a player's. The rules that leave bots out
-// (pay, the multiplier, the game's end) are core/seats.cpp's.
+// (pay, the multiplier, the game's end) are core/seats.cpp's. (A bot whose seat a joiner took
+// flies on as a loose bot, a friendly pilot in World::pilots: displace_bot, step 3C.)
 
 // How well a bot flies (owner): Rookie, Seasoned and Veteran as the enemies of the waves
 // `bots.*_wave` (skill_of); Ace a step past any enemy, with the full look-ahead.
@@ -50,9 +51,12 @@ int displace_bot(World& w, const Rules& rules, int s);
 // That player took off: the loose bots from seat `s` turn neutral (owner): home to land, and no
 // enemy's target.
 void bots_neutral(World& w, int s) noexcept;
-// That player left and seat `s` is empty: its bot back in it, set up as `setup`. A loose bot from
-// it still flying and not yet neutral (its player never took off) simply carries on in its seat
-// (owner, 2026-12-16); otherwise it's down, back by the Life Rule (owner): never under Permadeath.
-void bot_back(World& w, const Rules& rules, int s, const BotSetup& setup);
+// That player left and seat `s` is empty: its bot back in it, set up as `setup`, its scoreboard
+// row (`kept`: its seat as the player came) as it was. If they never took off (`took_off` false)
+// it simply carries on (owner, 2026-12-16): a loose bot still flying back in its seat where it
+// is, or at base or down as it was. Otherwise it's down, back by the Life Rule (owner): never
+// under Permadeath.
+void bot_back(World& w, const Rules& rules, int s, const BotSetup& setup, const Seat& kept,
+              bool took_off);
 
 } // namespace wof

@@ -170,9 +170,10 @@ struct Pilot {
     bool counted = false;   // already counted as a kill
     bool friendly = false;  // your escort, not an enemy
     bool leaving = false;   // the escort heading home (a bot: home to land)
-    // A bot's pilot (#361 step 3, core/bot_ai.hpp): kept in its seat, never in World::pilots, so
-    // its plane is a teammate's. Its orders (bot_command) pick its target and ward, and it holds
-    // fire with a teammate in line its rounds could hit.
+    // A bot's pilot (#361 step 3, core/bot_ai.hpp). A seat's is kept in its seat, never in
+    // World::pilots, so its plane is a teammate's; its orders (bot_command) pick its target and
+    // ward, and it holds fire with a teammate in line its rounds could hit. (A loose bot's, below,
+    // is in World::pilots.)
     bool bot = false;
     // A bot flying on off its seat (step 3C): a player joined into seat `bot_seat` and waits in
     // the Hangar. It's in World::pilots, `friendly`, flown as the escort is (its orders
@@ -211,6 +212,9 @@ struct BotOrder {
 // it stays by the one it guards, whatever comes.
 [[nodiscard]] InputCommand bot_command(Pilot& p, const BotOrder& o, const World& world,
                                        const Rules& rules, Rng& rng) noexcept;
+// Body `body` is a bot gone neutral (#361 step 3C): on its way home, and no target of the enemy's
+// (fighters, flak or gunners), though stray rounds can hit it (owner).
+[[nodiscard]] bool neutral_bot(const World& w, int body) noexcept;
 
 // After a tick's moves and hits: an attack plane on its run that a player's or an escort's round
 // hit this tick (not a bomb's blast), or with a player or escort within attack_break_u of it, is

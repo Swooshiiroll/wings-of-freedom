@@ -210,10 +210,14 @@ void fly_bots(World& w, const Rules& rules, std::span<InputCommand> commands) {
             p.duty = Duty::Hunt;
             p.target = prey;
         } else if (const int ward = nearest_player(w, self); ward >= 0) {
-            p.duty = Duty::Cover; // none up: on a player's wing (owner)
+            // None up: on a player's wing (owner), out of a seat's wingmen's first places.
+            p.duty = Duty::Cover;
             p.ward = ward;
-            p.station_right_u = rules.bots.wing_right_u;
-            p.station_ahead_u = -rules.bots.wing_back_u - rules.bots.wing_back_step_u;
+            p.station_right_u = -2.0f * rules.bots.wing_right_u;
+            p.station_ahead_u = -rules.bots.wing_back_u - 2.0f * rules.bots.wing_back_step_u;
+        } else {
+            p.duty = Duty::Hunt; // nobody to hunt or guard: over the base (ai_command)
+            p.target = p.body;
         }
     }
 }
@@ -224,9 +228,11 @@ int displace_bot(World& w, const Rules& /*rules*/, int s) {
     }
     Seat& seat = w.seats[at(s)];
     int loose = -1;
-    if (seat.state == SeatState::Flying && fit(w.bodies[at(s)])) {
+    // (A plane going down falls on as the loose one: it was the bot's.)
+    if (seat.state == SeatState::Flying && w.bodies[at(s)].outcome == Outcome::Flying) {
         loose = static_cast<int>(w.bodies.size());
-        const Body flying = w.bodies[at(s)]; // (a copy: the vector grows)
+        Body flying = w.bodies[at(s)]; // (a copy: the vector grows)
+        flying.fit = -1; // its fits were the seat's, the new player's now: its plane stock
         w.bodies.push_back(flying);
         Pilot p = seat.brain; // its skill and what it was doing
         p.body = loose;
@@ -240,12 +246,12 @@ int displace_bot(World& w, const Rules& /*rules*/, int s) {
         p.target = loose; // (fly_bots gives it its orders before it flies)
         p.look_s = 0.0f;
         w.pilots.push_back(p);
+        // The seat's own plane parked off the battle (a wreck, or one at base, stays as it is).
+        Body& parked = w.bodies[at(s)];
+        parked.outcome = Outcome::ReturnedHome;
+        parked.damage.going_down = false;
     }
-    // The seat's own plane parked off the battle, and the seat empty for its new player.
-    Body& parked = w.bodies[at(s)];
-    parked.outcome = Outcome::ReturnedHome;
-    parked.damage.going_down = false;
-    seat = Seat{};
+    seat = Seat{}; // empty for its new player
     return loose;
 }
 
@@ -260,34 +266,49 @@ void bots_neutral(World& w, int s) noexcept {
     }
 }
 
-void bot_back(World& w, const Rules& rules, int s, const BotSetup& setup) {
+void bot_back(World& w, const Rules& rules, int s, const BotSetup& setup, const Seat& kept,
+              bool took_off) {
     if (s < 0 || at(s) >= w.seats.size() || at(s) >= w.bodies.size() ||
         w.seats[at(s)].state != SeatState::Empty) {
         return;
     }
-    // Its player never took off: the loose bot flying on simply carries on in its seat (owner).
-    for (auto it = w.pilots.begin(); it != w.pilots.end(); ++it) {
-        if (!it->bot || it->bot_seat != s || it->leaving || at(it->body) >= w.bodies.size() ||
-            !fit(w.bodies[at(it->body)])) {
-            continue;
-        }
-        Body& loose = w.bodies[at(it->body)];
-        Body back = loose;
-        back.fit = static_cast<std::int8_t>(s);
-        loose.outcome = Outcome::ReturnedHome; // (off the battle, as a plane landed)
-        loose.damage.going_down = false;
-        w.pilots.erase(it);
-        w.bodies[at(s)] = back;
+    // Its row comes back as it was: its kills, deaths and teamkills.
+    const auto back_in = [&](SeatState state, float timer_s) {
         seat_bot(w, rules, s, setup);
-        w.seats[at(s)].state = SeatState::Flying;
-        return;
+        Seat& seat = w.seats[at(s)];
+        seat.state = state;
+        seat.timer_s = timer_s;
+        seat.score = kept.score;
+        seat.tally = kept.tally;
+        seat.deaths = kept.deaths;
+        seat.teamkills = kept.teamkills;
+    };
+    if (!took_off) {
+        // Its player never took off: it simply carries on (owner). Flying on, back in its seat
+        // where it is (the loose plane gone off the battle; its pilot kept, leaving, so rounds
+        // it fired are still a teammate's).
+        for (Pilot& p : w.pilots) {
+            if (!p.bot || p.bot_seat != s || p.leaving || at(p.body) >= w.bodies.size() ||
+                !fit(w.bodies[at(p.body)])) {
+                continue;
+            }
+            Body& loose = w.bodies[at(p.body)];
+            w.bodies[at(s)] = loose; // (stock, fit -1, until its next take-off)
+            loose.outcome = Outcome::ReturnedHome;
+            loose.damage.going_down = false;
+            p.leaving = true;
+            back_in(SeatState::Flying, 0.0f);
+            return;
+        }
+        // At base or down when they came: as it was.
+        if (kept.state == SeatState::AtBase || kept.state == SeatState::Down) {
+            back_in(kept.state, kept.timer_s);
+            return;
+        }
     }
     // Otherwise as if it had just been shot down (owner): back by the Life Rule.
-    seat_bot(w, rules, s, setup);
-    Seat& seat = w.seats[at(s)];
     const GameRules& g = w.match.rules;
-    seat.state = SeatState::Down;
-    seat.timer_s = g.life == LifeRule::TimeDelay ? static_cast<float>(g.delay_s) : 0.0f;
+    back_in(SeatState::Down, g.life == LifeRule::TimeDelay ? static_cast<float>(g.delay_s) : 0.0f);
 }
 
 } // namespace wof

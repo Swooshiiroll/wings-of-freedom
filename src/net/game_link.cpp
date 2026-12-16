@@ -189,6 +189,10 @@ bool HostLink::benched(int seat) const noexcept {
     return seat >= 0 && s < benched_.size() && benched_[s].on;
 }
 
+BotSetup* HostLink::benched_setup(int seat) noexcept {
+    return benched(seat) ? &benched_[static_cast<std::size_t>(seat)].setup : nullptr;
+}
+
 void HostLink::send_start(int seat, const World& w, bool opening) {
     // The battle's setup as it stands (who's in it now), and the guns on the ground.
     GameStart g = start_;
@@ -209,6 +213,11 @@ void HostLink::start(const World& w, const GameStart& start) {
     waiting_.clear();
     out_early_.clear();
     memory_.clear(); // a new battle: everyone in it afresh
+    // A player in a bot's seat flies this battle from its start: their bot, benched, isn't in it.
+    for (Benched& b : benched_) {
+        b.kept = Seat{};
+        b.took_off = true;
+    }
     lobby_start(lobby_);
     for (std::size_t s = 1; s < names_.size(); ++s) {
         const bool player = !names_[s].empty() && !bit_of(bots_, s); // (a bot has no game)
@@ -224,7 +233,17 @@ void HostLink::end() {
     waiting_.clear();
     out_early_.clear();
     // A bot due back (#361 step 3C): its lobby seat is its own already; the battle is over.
-    returned_.insert(returned_.end(), returning_.begin(), returning_.end());
+    for (const Return& r : returning_) {
+        if (static_cast<std::size_t>(r.seat) < names_.size() &&
+            static_cast<std::size_t>(r.seat) < lobby_.seats.size()) {
+            names_[static_cast<std::size_t>(r.seat)] =
+                lobby_.seats[static_cast<std::size_t>(r.seat)].name;
+        }
+        returned_.push_back(r.seat);
+    }
+    if (!returning_.empty()) {
+        send_roster();
+    }
     returning_.clear();
 }
 
@@ -257,10 +276,19 @@ void HostLink::service(World& w, const Rules& rules) {
             // battle its plane flies on off the seat until they take off.
             if (seat < benched_.size() && seat < lobby_.seats.size() && bit_of(bots_, seat)) {
                 const LobbySeat& was = lobby_.seats[seat];
-                benched_[seat] = Benched{true, was.name, was.setup, was.plane};
+                Benched b{true, was.name, was.setup, was.plane};
+                // Its row as it is (a return still due: as it was kept for that).
+                const auto due = std::find_if(returning_.begin(), returning_.end(),
+                                              [&e](const Return& r) { return r.seat == e.seat; });
+                if (due != returning_.end()) {
+                    b.kept = due->kept;
+                    returning_.erase(due);
+                } else if (lobby_.in_game && seat < w.seats.size()) {
+                    b.kept = w.seats[seat];
+                }
+                benched_[seat] = std::move(b);
                 bots_ &= ~(1u << seat);
                 host_.set_bot_seats(bots_);
-                std::erase(returning_, e.seat);
                 if (lobby_.in_game && seat < w.seats.size()) {
                     static_cast<void>(displace_bot(w, rules, e.seat));
                 }
@@ -325,10 +353,15 @@ void HostLink::service(World& w, const Rules& rules) {
                 l = LobbySeat{true, b.name, b.plane, true, 0};
                 l.bot = true;
                 l.setup = b.setup;
-                names_[seat] = b.name;
                 bots_ |= 1u << seat;
                 host_.set_bot_seats(bots_);
-                (lobby_.in_game ? returning_ : returned_).push_back(e.seat);
+                if (lobby_.in_game) {
+                    // (Its name on the roster once it's back: their falling plane isn't it.)
+                    returning_.push_back(Return{e.seat, b.kept, b.took_off});
+                } else {
+                    names_[seat] = b.name;
+                    returned_.push_back(e.seat);
+                }
             }
             send_roster();
             {
@@ -400,15 +433,24 @@ void HostLink::service(World& w, const Rules& rules) {
     });
     // Bots due back (#361 step 3C), once their seat's last pilot's plane is down: as its own
     // plane flying on if they never took off, else by the Life Rule (core/bot_ai.hpp bot_back).
-    std::erase_if(returning_, [&](int s) {
-        const auto at = static_cast<std::size_t>(s);
-        if (at >= w.seats.size() || w.seats[at].state != SeatState::Empty) {
+    bool back = false;
+    std::erase_if(returning_, [&](const Return& r) {
+        const auto at = static_cast<std::size_t>(r.seat);
+        if (at >= w.seats.size() || w.seats[at].state != SeatState::Empty ||
+            at >= lobby_.seats.size()) {
             return false;
         }
-        bot_back(w, rules, s, at < lobby_.seats.size() ? lobby_.seats[at].setup : BotSetup{});
-        returned_.push_back(s);
+        bot_back(w, rules, r.seat, lobby_.seats[at].setup, r.kept, r.took_off);
+        if (at < names_.size()) {
+            names_[at] = lobby_.seats[at].name;
+        }
+        returned_.push_back(r.seat);
+        back = true;
         return true;
     });
+    if (back) {
+        send_roster();
+    }
 }
 
 std::vector<PeerInfo> HostLink::take_joined() {
@@ -441,6 +483,15 @@ std::vector<InputCommand> HostLink::commands(const InputCommand& own) {
 
 void HostLink::stepped(const World& w, float snapshot_hz) {
     sync_.stepped(w);
+    // A player in a bot's seat took off (#361 step 3C): if they leave now, their bot comes back by
+    // the Life Rule, no longer simply carrying on.
+    for (const Event& e : w.events) {
+        const auto s = static_cast<std::size_t>(e.who);
+        if (e.kind == EventKind::SeatTookOff && e.who >= 0 && s < benched_.size() &&
+            benched_[s].on) {
+            benched_[s].took_off = true;
+        }
+    }
     if (!w.events.empty()) {
         host_.broadcast(Channel::Events, encode(HostSync::events(w)), true);
     }

@@ -106,7 +106,8 @@ void fire(World& w, const Rules& rules, std::size_t index) {
     for (std::size_t j = 0; j < w.bodies.size(); ++j) {
         const Body& o = w.bodies[j];
         if (o.outcome != Outcome::Flying || o.z > s.reach_u ||
-            team_of(w, static_cast<int>(j)) == Team::Enemy) {
+            team_of(w, static_cast<int>(j)) == Team::Enemy ||
+            neutral_bot(w, static_cast<int>(j))) { // (no target: #361 step 3C)
             continue;
         }
         const float d = std::hypot(o.x - g.x, o.y - g.y);

@@ -177,13 +177,27 @@ them under its version (see CLAUDE.md, "Releasing").
     flies on off the seat (`displace_bot`) as a loose bot, a friendly pilot in `World::pilots`
     (`Pilot::bot`, `bot_seat`), with a Hunter's orders from `fly_bots`. The joiner waits in the
     Hangar as any late joiner.
-  - **When they take off,** it turns neutral (`bots_neutral`): home over the south edge, no
-    enemy's target (`pick_prey`, `nearest_foe`), and nothing counted if it's shot down. The
-    escort's dismissal leaves it alone, and its kills pay as a hunter's.
-  - **When they leave,** the bot is back: in the lobby at once; in a battle once their plane is
-    down (`bot_back`). If they never took off, it carries on in its seat where it was (owner);
-    otherwise it's down, back by the Life Rule. The game hears it through
-    `HostLink::take_returned` (its plane, its save state, a callsign taken meanwhile).
+  - **While it flies on:**
+    - It's no wave plane (`enemies_alive`), and enemies don't take it for the escort
+      (`pick_prey`).
+    - With nobody to hunt or guard, it circles the base (`circle_over`, shared with a seat's
+      bot).
+    - Its plane flies stock (fit -1).
+  - **When they take off,** it turns neutral (`bots_neutral`, `neutral_bot`):
+    - home over the south edge;
+    - no target for enemy fighters, flak or bomber gunners, and it provokes no attack plane;
+    - nothing counted if it's shot down.
+
+    The escort's dismissal leaves it alone, and its kills pay as a hunter's.
+  - **When they leave,** the bot is back, its scoreboard row as it was:
+    - in the lobby, at once;
+    - in a battle, once their plane is down (`bot_back`).
+
+    If they never took off (`HostLink::stepped` notes a take-off), it carries on as it was
+    (owner): flying where it is, or at base or down. Otherwise it's down, back by the Life Rule.
+    The game hears it through `HostLink::take_returned`: its plane (its copied player's as it is
+    now, plain), its save state, and a callsign taken meanwhile.
+  - **A joiner's seat:** a plane due to it for its last pilot (`due_fit`) isn't theirs.
   - **News:** a player's game words JOINED and LEFT with `roster_notice`, a bot's coming and
     going being no news.
 - **Bigger land, and a 16-mile map** (#342): the land is drawn at about real size next to your
