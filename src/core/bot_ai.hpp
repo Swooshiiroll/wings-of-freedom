@@ -1,0 +1,39 @@
+#pragma once
+
+#include <span>
+
+#include "core/world.hpp"
+
+namespace wof {
+
+// Bots in a battle (#361 step 3; design/bots_and_rules.md, Bots): AI teammates in a multiplayer
+// game's seats. A bot's seat has no player: the host flies it, filling its command each tick
+// before step() (fly_bots), so a player's game never does. Its pilot is kept in its seat
+// (Seat::brain), never in World::pilots, so its plane is a teammate's: its rounds, collisions,
+// fuel and ammunition, and its kills' credit, all go as a player's. The rules that leave bots out
+// (pay, the multiplier, the game's end) are core/seats.cpp's.
+
+// How well a bot flies (owner): Rookie, Seasoned and Veteran as the enemies of the waves
+// `bots.*_wave` (skill_of); Ace a step past any enemy, with the full look-ahead.
+[[nodiscard]] Skill bot_skill(const BotParams& b, const AiParams& ai, BotSkill s) noexcept;
+// Every gun and cannon on the plane is empty (owner, 2026-12-16: "out of rounds").
+[[nodiscard]] bool guns_empty(const Body& b) noexcept;
+// A bot is "low" (owner): out of rounds, fuel under bots.low_fuel, or hit points under
+// bots.low_hp. It goes home to land while the runway is open.
+[[nodiscard]] bool bot_low(const World& w, const Rules& rules, int s) noexcept;
+// Makes seat `s` a bot's (once start_seats has seated the world): its setup, and a Turn-Fight
+// pilot (owner) of its skill. Its plane is its seat's fit (Rules::fits), as a player's.
+void seat_bot(World& w, const Rules& rules, int s, const BotSetup& setup);
+// Each flying bot's command this tick, into `commands` (by seat), before step(). By its setup:
+// - the co-op opening: hands-off, as the players fly it;
+// - low with the runway open: home, to land (the Runway Time at base follows, as a player's);
+// - out of rounds with the runway shut: by the nearest player flying, guns cold;
+// - a Wingman: on its player's wing while they fly, else the nearest other player's, fighting what
+//   comes near; with no player flying, circling over the base;
+// - a Wingman, then hunter: a Wingman while its player flies, else a Hunter;
+// - a Hunter (and a bot whose player has left): after the nearest enemy plane; with none up, on
+//   the nearest player's wing (owner); with no player flying either, over the base.
+// It also says whose kills it earns under Points Individual (Seat::pays: the player it guards).
+void fly_bots(World& w, const Rules& rules, std::span<InputCommand> commands);
+
+} // namespace wof

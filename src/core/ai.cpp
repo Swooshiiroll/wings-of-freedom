@@ -610,6 +610,27 @@ constexpr float kBaseY = 0.0f;
     if (p.friendly) {
         return false;
     }
+    if (p.bot) {
+        // A bot's rounds pass through the escort, and through its teammates unless Friendly Fire
+        // lets weapons hit them (#361): then it holds fire with a teammate in line.
+        if (!teammates_hit(w.match.rules)) {
+            return false;
+        }
+        for (std::size_t s = 0; s < w.seats.size() && s < w.bodies.size(); ++s) {
+            const Body& o = w.bodies[s];
+            if (static_cast<int>(s) == p.body || w.seats[s].state != SeatState::Flying ||
+                o.outcome != Outcome::Flying) {
+                continue;
+            }
+            const float dx = o.x - self.x;
+            const float dy = o.y - self.y;
+            if (std::hypot(dx, dy) < range && std::abs(o.z - self.z) < 12.0f &&
+                std::abs(wrap180(bearing(dx, dy) - self.heading_deg)) < 5.0f) {
+                return true;
+            }
+        }
+        return false;
+    }
     for (const Pilot& other : w.pilots) {
         if (other.body == p.body || other.friendly) {
             continue;
@@ -874,10 +895,15 @@ InputCommand ai_command(Pilot& p, const World& world, const Rules& rules, Rng& r
     int threat = -1;
     const int ward = p.duty == Duty::Cover ? ward_of(world, p, self) : 0;
     if (p.duty == Duty::Cover) {
-        threat = threat_to(world, world.bodies[static_cast<std::size_t>(ward)],
-                           rules.base.cover_range_u);
+        // (A bot out of rounds keeps by the one it guards, whatever comes, #361.)
+        threat = p.bot && p.hold_fire
+                     ? -1
+                     : threat_to(world, world.bodies[static_cast<std::size_t>(ward)],
+                                 rules.base.cover_range_u);
         p.target = threat >= 0 ? threat : ward;
-    } else if (p.duty != Duty::Bomb && p.duty != Duty::Attack && p.look_s <= kTickSeconds) {
+    } else if (!p.bot && p.duty != Duty::Bomb && p.duty != Duty::Attack &&
+               p.look_s <= kTickSeconds) {
+        // (A bot's target is its orders', bot_command.)
         p.target = seated(world) ? pick_prey(world, self, p.target, rng) : nearest_foe(world, self);
     }
     const Body& target = world.bodies[static_cast<std::size_t>(p.target)];
@@ -1166,6 +1192,65 @@ InputCommand ai_command(Pilot& p, const World& world, const Rules& rules, Rng& r
              std::abs(aim_pitch - self.pitch_deg) < a.fire_cone_deg &&
              !friend_in_line(world, p, self, d);
     c.cannons = c.guns; // pilots fire everything together
+    return c;
+}
+
+InputCommand bot_command(Pilot& p, const BotOrder& o, const World& world, const Rules& rules,
+                         Rng& rng) noexcept {
+    p.bot = true;
+    p.friendly = false;    // (its plane is a teammate's by having no pilot in World::pilots)
+    p.style = Style::Turn; // every bot turn-fights, as the escort does (owner, 2026-12-16)
+    p.leaving = o.what == BotDo::Home;
+    switch (o.what) {
+    case BotDo::Home: // the escort's way home: due south, over the edge (a landing, for a seat)
+        p.duty = Duty::Cover;
+        p.ward = p.body;
+        return ai_command(p, world, rules, rng);
+    case BotDo::Guard:
+        p.duty = Duty::Cover;
+        p.ward = o.body;
+        return ai_command(p, world, rules, rng);
+    case BotDo::Hunt:
+        if (p.duty != Duty::Hunt || p.target != o.body) {
+            p.look_s = 0.0f; // a new target: a look at it now
+        }
+        p.duty = Duty::Hunt;
+        p.target = o.body;
+        return ai_command(p, world, rules, rng);
+    case BotDo::Circle:
+        break;
+    }
+    // Circling over a point (the base, with no player flying): what comes near it is fought.
+    InputCommand c;
+    const Body& self = world.bodies[static_cast<std::size_t>(p.body)];
+    if (!fighting_fit(self)) {
+        return c;
+    }
+    if (!p.hold_fire) {
+        const int near = threat_to(world, self, rules.base.cover_range_u);
+        if (near >= 0) {
+            return bot_command(p, BotOrder{BotDo::Hunt, near}, world, rules, rng);
+        }
+    }
+    const PlaneRules& plane = plane_of(rules, self);
+    const AiParams& a = rules.ai;
+    constexpr float kRoundU = 400.0f; // from this far, it flies to the point; nearer, round it
+    const float dx = o.x - self.x;
+    const float dy = o.y - self.y;
+    Wish w{std::hypot(dx, dy) > kRoundU ? bearing(dx, dy) : self.heading_deg + 30.0f,
+           climb_pitch(o.z - self.z), false, false};
+    if (on_fire(self)) { // as any fighter: a dive to blow it out
+        w = Wish{self.heading_deg, -plane.flight.pitch_limit_deg, false, false};
+        p.doing = Phase::Douse;
+    } else {
+        p.doing = Phase::Guard;
+    }
+    const bool evading = evade(p, world, rules, self, w);
+    keep_flying(p, self, plane, a, w);
+    steer(c, w, self, plane.flight,
+          evading || p.doing == Phase::Douse
+              ? to_axis(1.0f)
+              : throttle_for(self.speed_u_s, plane.flight.max_level_u_s * 0.8f));
     return c;
 }
 

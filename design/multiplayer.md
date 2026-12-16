@@ -379,6 +379,12 @@ The owner approved a mock-up of each on 2026-12-12 (#338, PR 2); they're built i
 - **Colours:** each player gets a colour of their own, in lobby order. It marks their edge arrow,
   their name tag and their scoreboard row. There are 8; players 9 to 16 (Squadrons) take them again
   with a mark on their tag and arrow (owner, 2026-12-12).
+- **Bots** (`bots_and_rules.md`, #361 step 3):
+  - The pilot list shows every seat in seat order, a free one as "—".
+  - The host lights a free seat and fills it with a bot (ADD A BOT?, then its panel). Lighting a
+    bot reopens its panel, to change or REMOVE it.
+  - Bots are always Ready, and the most players counts them.
+  - A joiner never takes a bot's seat until step 3C: with only bots' seats free, the game is full.
 
 ## In the game
 

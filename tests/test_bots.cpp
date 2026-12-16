@@ -1,0 +1,676 @@
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "core/bot_ai.hpp"
+#include "core/bots.hpp"
+#include "core/lobby.hpp"
+#include "core/mp_front.hpp"
+#include "core/net_msg.hpp"
+#include "core/seats.hpp"
+#include "core/world.hpp"
+
+#include <doctest/doctest.h>
+
+using namespace wof;
+
+// Bots (#361 step 3; design/bots_and_rules.md, Bots): AI teammates in a multiplayer game's seats.
+// Their names and skills, the lobby's bots and its screens, their messages, the rules that leave
+// them out, and how they fly.
+
+namespace {
+
+// A game of `n` seats, all flying P-12Es.
+World game(Rules& r, int n) {
+    r.fits.clear();
+    r.fitted.clear();
+    for (int s = 0; s < n; ++s) {
+        r.add_fit(Fit{PlaneId::P12E, Outfit{}});
+    }
+    World w;
+    start_seats(w, r, n, 0xffu);
+    return w;
+}
+
+// Steps the world: the bots' commands filled in (as the host fills them), the players hands-off.
+void fly(World& w, const Rules& r, float seconds) {
+    for (int t = 0; t < static_cast<int>(seconds * kTicksPerSecond); ++t) {
+        std::vector<InputCommand> cmds(w.seats.size());
+        fly_bots(w, r, cmds);
+        step(w, cmds, r);
+    }
+}
+
+[[nodiscard]] bool has_event(const World& w, EventKind kind, int who) {
+    return std::any_of(w.events.begin(), w.events.end(),
+                       [&](const Event& e) { return e.kind == kind && e.who == who; });
+}
+
+// An enemy fighter `dx` east and `dy` north of seat 0. Returns its body.
+int enemy(World& w, const Rules& r, float dx, float dy) {
+    const int body = static_cast<int>(w.bodies.size());
+    const Body& me = w.bodies.front();
+    spawn_fighter(w, r, PlaneId::He51B, Style::Turn, Skill{}, me.x + dx, me.y + dy, me.z, 180.0f);
+    return body;
+}
+
+[[nodiscard]] float apart(const World& w, int a, int b) {
+    const Body& one = w.bodies[static_cast<std::size_t>(a)];
+    const Body& two = w.bodies[static_cast<std::size_t>(b)];
+    return std::hypot(one.x - two.x, one.y - two.y);
+}
+
+// What a kill by seat 2, a bot, pays the players in seats 0 and 1 (and the bot), by the rule.
+std::vector<int> bot_kill_pays(PointsRule rule, int pays) {
+    Rules r;
+    World w = game(r, 3);
+    w.seats[2].bot = true;
+    w.seats[2].pays = pays;
+    w.match.rules.points = rule;
+    const int e = static_cast<int>(w.bodies.size());
+    spawn_fighter(w, r, PlaneId::He51B, Style::Turn, Skill{}, 30000.0f, 30000.0f, 200.0f, 180.0f);
+    w.events.clear();
+    w.events.push_back(Event{EventKind::EnemyDown, e, 2, 0.0f, 0.0f, 0.0f, 0.0f});
+    seats_score(w, r);
+    CHECK(w.seats[2].score.fighters == 1); // its kill, on its own row
+    return {w.seats[0].score.points, w.seats[1].score.points, w.seats[2].score.points};
+}
+
+} // namespace
+
+// --- Names and skills ---
+
+TEST_CASE("A bot's callsign is from the owner's list, never one in the game, in any case") {
+    Rng rng(42);
+    const std::vector<std::string> in_use{"KESTREL", "robin"};
+    for (int i = 0; i < 300; ++i) {
+        const std::string name = draw_callsign(in_use, rng);
+        CHECK(name != "KESTREL");
+        CHECK(name != "ROBIN");
+        CHECK(std::find(kBotCallsigns.begin(), kBotCallsigns.end(), name) != kBotCallsigns.end());
+    }
+    std::vector<std::string> all(kBotCallsigns.begin(), kBotCallsigns.end());
+    CHECK(draw_callsign(all, rng).empty()); // (never, with at most 8 seats)
+    all.pop_back();
+    CHECK(draw_callsign(all, rng) == "RAVEN"); // the only one left
+}
+
+TEST_CASE("Bots fly as the waves' enemies: Rookie wave 1, Seasoned 4, Veteran 7; Ace past any") {
+    const AiParams ai;
+    const BotParams b;
+    for (const auto& [skill, wave] :
+         {std::pair{BotSkill::Rookie, 1}, std::pair{BotSkill::Seasoned, 4},
+          std::pair{BotSkill::Veteran, 7}}) {
+        const Skill got = bot_skill(b, ai, skill);
+        const Skill want = skill_of(ai, wave);
+        CHECK(got.aim_error_deg == want.aim_error_deg);
+        CHECK(got.reaction_s == want.reaction_s);
+        CHECK(got.avoid_frac == want.avoid_frac);
+    }
+    const Skill ace = bot_skill(b, ai, BotSkill::Ace);
+    const Skill best = skill_of(ai, 99);
+    CHECK(ace.aim_error_deg < best.aim_error_deg);
+    CHECK(ace.reaction_s < best.reaction_s);
+    CHECK(ace.avoid_frac == ai.avoid_best_frac);
+}
+
+TEST_CASE("A bot is low with every gun empty, its fuel short, or badly hurt") {
+    Rules r;
+    World w = game(r, 2);
+    CHECK_FALSE(bot_low(w, r, 1));
+    Body& b = w.bodies[1];
+    // One gun with rounds left is enough to fight on; none, and it's low (owner).
+    for (GunState& g : b.loadout.guns) {
+        g.rounds = 0;
+    }
+    CHECK(bot_low(w, r, 1));
+    CHECK(guns_empty(b));
+    b.loadout.guns[0].rounds = 10;
+    CHECK_FALSE(bot_low(w, r, 1));
+    b.fuel = 0.2f; // under a quarter
+    CHECK(bot_low(w, r, 1));
+    b.fuel = 0.3f;
+    CHECK_FALSE(bot_low(w, r, 1));
+    // Under half its hit points.
+    const DamageParams& d = plane_of(r, b).damage;
+    b.damage.engine = d.engine_hp * 0.1f;
+    b.damage.left_wing = d.wing_hp * 0.1f;
+    b.damage.right_wing = d.wing_hp * 0.1f;
+    b.damage.fuselage = d.fuselage_hp * 0.1f;
+    b.damage.tail = d.tail_hp * 0.1f;
+    CHECK(bot_low(w, r, 1));
+}
+
+// --- The lobby ---
+
+TEST_CASE("The host fills a free seat with a bot, sets it up and takes it out; it's always Ready") {
+    LobbySettings s;
+    s.max_players = 4;
+    Lobby l = open_lobby(s, "KESTREL", PlaneId::P36A);
+    lobby_join(l, 1, "OSPREY", PlaneId::P26A);
+    CHECK(lobby_add_bot(l, 2, "ROBIN", PlaneId::P36A, BotSetup{}));
+    CHECK_FALSE(lobby_add_bot(l, 1, "SWIFT", PlaneId::P36A, BotSetup{})); // a player's
+    CHECK_FALSE(lobby_add_bot(l, 2, "SWIFT", PlaneId::P36A, BotSetup{})); // a bot's already
+    CHECK(l.seats[2].taken);
+    CHECK(l.seats[2].bot);
+    CHECK(l.seats[2].ready);
+    CHECK(lobby_count(l) == 3); // the most players counts bots too (owner)
+    CHECK(lobby_taken(l) == 0b111u);
+    CHECK(lobby_bots(l) == 0b100u);
+    lobby_ready(l, 2, false); // a bot's Ready isn't anyone's to take back
+    CHECK(l.seats[2].ready);
+    lobby_ready(l, 0, true);
+    lobby_ready(l, 1, true);
+    CHECK(lobby_all_ready(l));
+    // A rule changed: the players' Ready goes, the bot's stays.
+    GameRules g = l.settings.rules;
+    g.friendly_fire = FriendlyFire::None;
+    REQUIRE(lobby_rules(l, g));
+    CHECK_FALSE(l.seats[0].ready);
+    CHECK(l.seats[2].ready);
+    // Its panel's changes.
+    const BotSetup hunter{BotBehaviour::Hunter, BotSkill::Ace, 1};
+    CHECK(lobby_set_bot(l, 2, hunter, PlaneId::P26A));
+    CHECK(l.seats[2].setup == hunter);
+    CHECK(l.seats[2].plane == PlaneId::P26A);
+    CHECK_FALSE(lobby_set_bot(l, 1, hunter, PlaneId::P26A)); // a player isn't a bot
+    // The screen's list: every seat in order, the bot marked, the free one empty.
+    const std::vector<LobbyPlayer> p = lobby_players(l);
+    REQUIRE(p.size() == 4);
+    CHECK(p[2].bot);
+    CHECK(p[2].setup == hunter);
+    CHECK_FALSE(p[1].bot);
+    CHECK(p[3].empty);
+    // In a battle nothing changes (owner: the lobby's only); back, the bot is still Ready.
+    lobby_start(l);
+    CHECK_FALSE(lobby_add_bot(l, 3, "SWIFT", PlaneId::P36A, BotSetup{}));
+    CHECK_FALSE(lobby_remove_bot(l, 2));
+    CHECK_FALSE(lobby_set_bot(l, 2, BotSetup{}, PlaneId::P36A));
+    lobby_end(l);
+    CHECK(l.seats[2].ready);
+    CHECK_FALSE(l.seats[1].ready);
+    // Taken out: the seat is free again.
+    CHECK_FALSE(lobby_remove_bot(l, 1)); // a player isn't
+    CHECK(lobby_remove_bot(l, 2));
+    CHECK_FALSE(l.seats[2].taken);
+    CHECK(lobby_bots(l) == 0u);
+}
+
+TEST_CASE("The lobby message marks a bot's seat; its setup stays the host's") {
+    LobbySettings s;
+    s.max_players = 4;
+    Lobby l = open_lobby(s, "KESTREL", PlaneId::P36A);
+    REQUIRE(lobby_add_bot(l, 1, "ROBIN", PlaneId::P26A,
+                          BotSetup{BotBehaviour::Hunter, BotSkill::Ace, 0}));
+    Lobby got;
+    REQUIRE(decode(encode(l), got));
+    REQUIRE(got.seats.size() == 4);
+    CHECK(got.seats[1].bot);
+    CHECK(got.seats[1].ready);
+    CHECK(got.seats[1].name == "ROBIN");
+    CHECK(got.seats[1].plane == PlaneId::P26A);
+    CHECK(got.seats[1].setup == BotSetup{}); // (a player's copy has only the mark)
+    CHECK_FALSE(got.seats[0].bot);
+    CHECK_FALSE(got.seats[2].bot);
+}
+
+TEST_CASE("The roster says which seats are bots', so their coming and going isn't news") {
+    const Roster r{{"KESTREL", "", "ROBIN", "OSPREY"}, 0b0100u};
+    Roster got;
+    REQUIRE(decode(encode(r), got));
+    CHECK(got == r);
+    CHECK(kNetProtocol == 11);
+}
+
+// --- The lobby's screens ---
+
+namespace {
+
+constexpr int kW = 480;
+constexpr int kH = 270;
+
+// KESTREL hosting, OSPREY in seat 1, ROBIN (a bot) in seat 3, seats 2 and 4 free.
+Lobby with_a_bot() {
+    LobbySettings s;
+    s.max_players = 5;
+    Lobby l = open_lobby(s, "KESTREL", PlaneId::P12E);
+    lobby_join(l, 1, "OSPREY", PlaneId::P26A);
+    REQUIRE(lobby_add_bot(l, 3, "ROBIN", PlaneId::P12E, BotSetup{}));
+    return l;
+}
+
+MpFront in_lobby() {
+    MpFront f;
+    f.pilot = "KESTREL";
+    mp_open(f, true);
+    mp_to_lobby(f);
+    return f;
+}
+
+float mid_x(const MpBox& b) {
+    return b.x + b.w * 0.5f;
+}
+float mid_y(const MpBox& b) {
+    return b.y + b.h * 0.5f;
+}
+
+} // namespace
+
+TEST_CASE("The host lights a free seat: ADD A BOT? YES opens a new bot's panel, ADD BOT adds it") {
+    MpFront f = in_lobby();
+    const Lobby l = with_a_bot();
+    const auto view = [&] { return lobby_view_of(f, &l, 0, true); };
+    CHECK(view().seats == 5);
+    CHECK(view().bots == 0b1000u);
+    // Up from the buttons: the list, on the last pilot's seat; Up again, the free seat 2.
+    mp_input(f, MenuInput::Up, view());
+    REQUIRE(f.lobby_in_list);
+    CHECK(f.lobby_pilot == 3);
+    CHECK(lobby_hint(f, view()).empty()); // a bot lit: no line (owner)
+    mp_input(f, MenuInput::Up, view());
+    CHECK(f.lobby_pilot == 2);
+    CHECK(lobby_hint(f, view()) == "Enter: add a bot here.");
+    CHECK(view().pilot == -1); // nobody to kick
+    // Enter: ADD A BOT?, YES lit.
+    CHECK(mp_input(f, MenuInput::Select, view()) == MpAction::None);
+    REQUIRE(f.page == MpPage::BotFill);
+    CHECK(f.bot_seat == 2);
+    CHECK(f.fill_button == 0);
+    CHECK(screen_of(f.page) == MpScreen::BotFill);
+    // NO: back to the list.
+    mp_input(f, MenuInput::Right, view());
+    CHECK(mp_input(f, MenuInput::Select, view()) == MpAction::None);
+    CHECK(f.page == MpPage::Lobby);
+    CHECK(f.lobby_in_list);
+    // YES: a new bot's panel, a Seasoned Wingman on the host (owner); the game draws its name.
+    mp_input(f, MenuInput::Select, view());
+    mp_input(f, MenuInput::Left, view());
+    CHECK(mp_input(f, MenuInput::Select, view()) == MpAction::BotNew);
+    REQUIRE(f.page == MpPage::BotPanel);
+    CHECK(f.bot_new);
+    CHECK(f.bot_setup == BotSetup{});
+    CHECK(f.bot_row == kBotBehaviour);
+    // BEHAVIOUR: Right to Wingman, then hunter; Bomber hunter is skipped (greyed, owner).
+    mp_input(f, MenuInput::Right, view());
+    CHECK(f.bot_setup.behaviour == BotBehaviour::WingmanThenHunter);
+    mp_input(f, MenuInput::Right, view());
+    CHECK(f.bot_setup.behaviour == BotBehaviour::Hunter);
+    // SKILL: Left from Seasoned to Rookie.
+    mp_input(f, MenuInput::Down, view());
+    mp_input(f, MenuInput::Left, view());
+    CHECK(f.bot_setup.skill == BotSkill::Rookie);
+    // PLANE: round the players (not the bot, not a free seat): OSPREY, then back to KESTREL.
+    mp_input(f, MenuInput::Down, view());
+    mp_input(f, MenuInput::Right, view());
+    CHECK(f.bot_setup.copies == 1);
+    mp_input(f, MenuInput::Right, view());
+    CHECK(f.bot_setup.copies == 0);
+    // Down to the buttons: ADD BOT lit; Right, CANCEL; Left, ADD BOT, and it's added.
+    mp_input(f, MenuInput::Down, view());
+    CHECK(f.bot_row == kBotOk);
+    mp_input(f, MenuInput::Right, view());
+    CHECK(f.bot_row == kBotOther);
+    mp_input(f, MenuInput::Left, view());
+    CHECK(mp_input(f, MenuInput::Select, view()) == MpAction::BotAdd);
+    CHECK(f.page == MpPage::Lobby);
+    // Its screen's data: the seat lit is the one filled.
+    f.page = MpPage::BotPanel;
+    const MpSample m = front_sample(f, &l, 0);
+    CHECK(m.lobby_row == 2);
+    CHECK(m.bot == f.bot_setup);
+    CHECK_FALSE(m.bot_new == false);
+    CHECK(m.lobby_says.empty());
+}
+
+TEST_CASE("A bot's row reopens its panel: DONE keeps the changes, REMOVE takes it out, Esc none") {
+    MpFront f = in_lobby();
+    const Lobby l = with_a_bot();
+    const auto view = [&] { return lobby_view_of(f, &l, 0, true); };
+    mp_input(f, MenuInput::Up, view()); // the list, on ROBIN (seat 3)
+    REQUIRE(f.lobby_pilot == 3);
+    CHECK(mp_input(f, MenuInput::Select, view()) == MpAction::BotOpen);
+    REQUIRE(f.page == MpPage::BotPanel);
+    CHECK_FALSE(f.bot_new);
+    CHECK(f.bot_seat == 3);
+    // Esc: nothing changes.
+    CHECK(mp_input(f, MenuInput::Back, view()) == MpAction::None);
+    CHECK(f.page == MpPage::Lobby);
+    // Again, a change, and DONE.
+    mp_input(f, MenuInput::Select, view());
+    f.bot_setup = BotSetup{}; // (the game fills in its setup as the panel opens)
+    mp_input(f, MenuInput::Down, view());
+    mp_input(f, MenuInput::Right, view());
+    CHECK(f.bot_setup.skill == BotSkill::Veteran);
+    CHECK(mp_input(f, MenuInput::Select, view()) == MpAction::BotChange); // Enter on a row: DONE
+    // REMOVE.
+    mp_input(f, MenuInput::Select, view());
+    f.bot_row = kBotOther;
+    CHECK(mp_input(f, MenuInput::Select, view()) == MpAction::BotRemove);
+    CHECK(f.page == MpPage::Lobby);
+}
+
+TEST_CASE("KICK, BAN and SAVE are greyed for a bot, in the lobby and on PLAYERS") {
+    MpFront f = in_lobby();
+    const Lobby l = with_a_bot();
+    f.lobby_pilot = 3; // ROBIN
+    LobbyView v = lobby_view_of(f, &l, 0, true);
+    v.pilot_new_save = true;
+    CHECK(v.pilot == -1);
+    CHECK_FALSE(lobby_button_open(kLobbyKick, v));
+    CHECK_FALSE(lobby_button_open(kLobbyBan, v));
+    CHECK_FALSE(lobby_button_open(kLobbySave, v));
+    f.lobby_pilot = 1; // OSPREY: a player, KICK and BAN as ever
+    CHECK(lobby_button_open(kLobbyKick, lobby_view_of(f, &l, 0, true)));
+    // PLAYERS over the battle: the bot lit, KICK and BAN greyed, and no line for it.
+    f.page = MpPage::Players;
+    f.players_seat = 3;
+    f.players_button = -1;
+    const LobbyView p = lobby_view_of(f, &l, 0, true);
+    CHECK(p.pilot == -1);
+    mp_input(f, MenuInput::Select, p);
+    CHECK(f.players_button == kPlayersBack); // (KICK can't be lit)
+    MpSample m;
+    m.scores = {ScoreRow{"KESTREL", 0}, ScoreRow{"OSPREY", 1}, ScoreRow{"ROBIN", 3}};
+    m.scores[2].bot = true;
+    players_onto(m, f, p);
+    CHECK(m.players_says.empty());
+}
+
+TEST_CASE("The mouse: a click on a free seat asks ADD A BOT?, on a bot opens its panel") {
+    MpFront f = in_lobby();
+    const Lobby l = with_a_bot();
+    const auto view = [&] { return lobby_view_of(f, &l, 0, true); };
+    // Seat 4, free: its row (the list is in seat order).
+    const MpBox free_row = mp_lobby_pilot(4);
+    CHECK(mp_point(f, mid_x(free_row), mid_y(free_row), true, 1, view(), kW, kH) == MpAction::None);
+    REQUIRE(f.page == MpPage::BotFill);
+    CHECK(f.bot_seat == 4);
+    // YES, clicked.
+    const MpBox yes = mp_fill_button(kW, kH, 0);
+    CHECK(mp_point(f, mid_x(yes), mid_y(yes), true, 1, view(), kW, kH) == MpAction::BotNew);
+    REQUIRE(f.page == MpPage::BotPanel);
+    // The SKILL row: pointing lights it, a click on it lit steps it on.
+    const MpBox skill = mp_bot_row(kW, kH, kBotSkill);
+    mp_point(f, skill.x + 10.0f, mid_y(skill), false, 0, view(), kW, kH);
+    CHECK(f.bot_row == kBotSkill);
+    mp_point(f, skill.x + 10.0f, mid_y(skill), true, 1, view(), kW, kH);
+    CHECK(f.bot_setup.skill == BotSkill::Veteran);
+    // CANCEL: nothing added.
+    const MpBox cancel = mp_bot_button(kW, kH, true, kBotOther);
+    CHECK(mp_point(f, mid_x(cancel), mid_y(cancel), true, 1, view(), kW, kH) == MpAction::None);
+    CHECK(f.page == MpPage::Lobby);
+    // ROBIN's row: its panel, DONE and REMOVE.
+    const MpBox robin = mp_lobby_pilot(3);
+    CHECK(mp_point(f, mid_x(robin), mid_y(robin), true, 1, view(), kW, kH) == MpAction::BotOpen);
+    CHECK_FALSE(f.bot_new);
+    const MpBox remove = mp_bot_button(kW, kH, false, kBotOther);
+    CHECK(mp_point(f, mid_x(remove), mid_y(remove), true, 1, view(), kW, kH) ==
+          MpAction::BotRemove);
+}
+
+TEST_CASE("ADD A BOT? closes if a player takes the seat meanwhile; a gone bot's panel too") {
+    MpFront f = in_lobby();
+    Lobby l = with_a_bot();
+    f.page = MpPage::BotFill;
+    f.bot_seat = 2;
+    lobby_join(l, 2, "WREN", PlaneId::P12E);
+    mp_settle(f, lobby_view_of(f, &l, 0, true));
+    CHECK(f.page == MpPage::Lobby);
+    f.page = MpPage::BotPanel;
+    f.bot_new = false;
+    f.bot_seat = 3;
+    REQUIRE(lobby_remove_bot(l, 3));
+    mp_settle(f, lobby_view_of(f, &l, 0, true));
+    CHECK(f.page == MpPage::Lobby);
+}
+
+// --- The rules that leave bots out ---
+
+TEST_CASE("A bot is never paid: its kills pay the players by the Points rule") {
+    const int k = Rules{}.score.fighter_points;
+    const int half = static_cast<int>(std::floor(static_cast<float>(k) / 2.0f + 0.5f));
+    CHECK(bot_kill_pays(PointsRule::Shared, -1) == std::vector<int>{k, k, 0});
+    CHECK(bot_kill_pays(PointsRule::Split, -1) == std::vector<int>{half, half, 0});
+    // Individual: a wingman's pay the player it guards; a hunter's are split (owner).
+    CHECK(bot_kill_pays(PointsRule::Individual, 1) == std::vector<int>{0, k, 0});
+    CHECK(bot_kill_pays(PointsRule::Individual, -1) == std::vector<int>{half, half, 0});
+}
+
+TEST_CASE("A bot in the air keeps nobody's multiplier going, nor the game") {
+    Rules r;
+    World w = game(r, 2);
+    w.seats[1].bot = true;
+    // You at base, the bot flying: your chain resets, and its kill pays you x1.
+    w.seats[0].state = SeatState::AtBase;
+    w.seats[0].timer_s = 30.0f;
+    w.seats[0].score.chain = 3;
+    w.seats[0].score.chain_s = 10.0f;
+    const int e = static_cast<int>(w.bodies.size());
+    spawn_fighter(w, r, PlaneId::He51B, Style::Turn, Skill{}, 30000.0f, 30000.0f, 200.0f, 180.0f);
+    w.events.clear();
+    w.events.push_back(Event{EventKind::EnemyDown, e, 1, 0.0f, 0.0f, 0.0f, 0.0f});
+    seats_score(w, r);
+    CHECK(w.seats[0].score.chain == 0);
+    CHECK(w.seats[0].score.points == r.score.fighter_points);
+    // You down, the bot flying: the game is over (owner).
+    Rules r2;
+    World v = game(r2, 2);
+    v.seats[1].bot = true;
+    v.bodies[0].outcome = Outcome::Crashed;
+    std::vector<InputCommand> cmds(2);
+    step(v, cmds, r2);
+    CHECK(v.match.over);
+    CHECK(v.seats[1].state == SeatState::Flying);
+}
+
+TEST_CASE("A bot's teamkill is counted, but no points move to or from a bot") {
+    for (const Penalty p : {Penalty::OneOne, Penalty::PlusMinus, Penalty::None}) {
+        CAPTURE(static_cast<int>(p));
+        // The bot downs you: counted; you lose or keep yours as a victim does; it's docked nothing.
+        Rules r;
+        World w = game(r, 3);
+        w.seats[1].bot = true;
+        w.match.rules.penalty = p;
+        w.seats[0].score.points = 400;
+        w.seats[0].hurt_by = {{1, 40.0f}};
+        w.bodies[0].outcome = Outcome::ShotDown;
+        std::vector<InputCommand> cmds(3);
+        step(w, cmds, r);
+        CHECK(w.seats[1].teamkills == 1);
+        CHECK(w.seats[1].score.points == 0);
+        CHECK(w.seats[0].score.points == (p == Penalty::PlusMinus ? 400 : 0));
+        // You down the bot: counted, and nothing taken from you.
+        World v = game(r, 3);
+        v.seats[1].bot = true;
+        v.match.rules.penalty = p;
+        v.seats[0].score.points = 300;
+        v.seats[1].hurt_by = {{0, 40.0f}};
+        v.bodies[1].outcome = Outcome::ShotDown;
+        step(v, cmds, r);
+        CHECK(v.seats[0].teamkills == 1);
+        CHECK(v.seats[0].score.points == 300);
+    }
+}
+
+TEST_CASE("Under Persistent a bot shot down resets nobody's multiplier") {
+    Rules r;
+    World w = game(r, 2);
+    w.match.rules.multiplier = MultiplierRule::Persistent;
+    w.seats[1].bot = true;
+    w.seats[0].score.chain = 4;
+    w.bodies[1].outcome = Outcome::ShotDown;
+    std::vector<InputCommand> cmds(2);
+    step(w, cmds, r);
+    REQUIRE(w.seats[1].state == SeatState::Down);
+    CHECK(w.seats[0].score.chain == 4);
+}
+
+TEST_CASE("A bot doesn't hold up an SOS vote (#361 step 3B gives it its vote)") {
+    Rules r;
+    World w = game(r, 2);
+    w.seats[1].bot = true;
+    w.base.closed_s = 90.0f; // shut
+    std::vector<InputCommand> cmds(2);
+    cmds[0].sos = true;
+    step(w, cmds, r);
+    CHECK(has_event(w, EventKind::SosCalled, 0)); // the only player flying: called at once
+    CHECK(players_flying(w) == 1);
+    CHECK(seats_flying(w) == 2);
+}
+
+// --- How bots fly ---
+
+TEST_CASE("Bots fly hands-off in the co-op opening, as everyone does") {
+    Rules r;
+    World w = game(r, 2);
+    seat_bot(w, r, 1, BotSetup{});
+    start_opening(w, 5.0f);
+    const int e = enemy(w, r, 300.0f, 300.0f);
+    static_cast<void>(e);
+    std::vector<InputCommand> cmds(2);
+    cmds[1].guns = true;
+    cmds[1].turn = 100;
+    fly_bots(w, r, cmds);
+    CHECK(cmds[1].turn == 0);
+    CHECK(cmds[1].pitch == 0);
+    CHECK_FALSE(cmds[1].guns);
+}
+
+TEST_CASE("A Wingman keeps station on its player's wing, and its kills are theirs") {
+    Rules r;
+    World w = game(r, 2);
+    seat_bot(w, r, 1, BotSetup{BotBehaviour::Wingman, BotSkill::Veteran, 0});
+    REQUIRE(w.seats[1].bot);
+    fly(w, r, 20.0f);
+    REQUIRE(w.seats[1].state == SeatState::Flying);
+    CHECK(w.seats[1].brain.duty == Duty::Cover);
+    CHECK(w.seats[1].brain.ward == 0);
+    CHECK(w.seats[1].pays == 0);
+    CHECK(apart(w, 0, 1) < 400.0f);
+}
+
+TEST_CASE("A Hunter goes for the nearest enemy; with none up it forms up on a player") {
+    Rules r;
+    World w = game(r, 2);
+    seat_bot(w, r, 1, BotSetup{BotBehaviour::Hunter, BotSkill::Ace, 0});
+    fly(w, r, 1.0f);
+    CHECK(w.seats[1].brain.duty == Duty::Cover); // none up: on your wing (owner)
+    CHECK(w.seats[1].brain.ward == 0);
+    CHECK(w.seats[1].pays == -1);
+    const int near = enemy(w, r, 600.0f, 1200.0f);
+    const int far = enemy(w, r, -4000.0f, 6000.0f);
+    w.bodies[static_cast<std::size_t>(near)].unhurt = true; // (it stays up to be chased)
+    const float was = apart(w, 1, near);
+    fly(w, r, 3.0f);
+    CHECK(w.seats[1].brain.duty == Duty::Hunt);
+    CHECK(w.seats[1].brain.target == near);
+    CHECK(w.seats[1].brain.target != far);
+    CHECK(apart(w, 1, near) < was);
+}
+
+TEST_CASE("A Wingman, then hunter, hunts while its player is off the air") {
+    Rules r;
+    World w = game(r, 3);
+    seat_bot(w, r, 2, BotSetup{BotBehaviour::WingmanThenHunter, BotSkill::Seasoned, 0});
+    const int e = enemy(w, r, 600.0f, 1500.0f);
+    w.bodies[static_cast<std::size_t>(e)].unhurt = true;
+    fly(w, r, 0.5f);
+    CHECK(w.seats[2].brain.duty == Duty::Cover); // on your wing
+    CHECK(w.seats[2].pays == 0);
+    // You land: it hunts.
+    w.seats[0].state = SeatState::AtBase;
+    w.seats[0].timer_s = 300.0f;
+    w.bodies[0].outcome = Outcome::ReturnedHome;
+    fly(w, r, 0.5f);
+    CHECK(w.seats[2].brain.duty == Duty::Hunt);
+    CHECK(w.seats[2].pays == -1);
+    // A plain Wingman guards the other player meanwhile, and pays them.
+    seat_bot(w, r, 2, BotSetup{BotBehaviour::Wingman, BotSkill::Seasoned, 0});
+    fly(w, r, 0.5f);
+    CHECK(w.seats[2].brain.duty == Duty::Cover);
+    CHECK(w.seats[2].brain.ward == 1);
+    CHECK(w.seats[2].pays == 1);
+    // A bot whose player has left hunts.
+    seat_bot(w, r, 2, BotSetup{BotBehaviour::Wingman, BotSkill::Seasoned, -1});
+    fly(w, r, 0.5f);
+    CHECK(w.seats[2].brain.duty == Duty::Hunt);
+}
+
+TEST_CASE("A low bot lands while the runway is open, and takes off after the Runway Time") {
+    Rules r;
+    World w = game(r, 2);
+    seat_bot(w, r, 1, BotSetup{});
+    w.bodies[1].fuel = 0.1f;
+    REQUIRE(bot_low(w, r, 1));
+    bool landed = false;
+    for (int t = 0; t < 40 * kTicksPerSecond && !landed; ++t) {
+        std::vector<InputCommand> cmds(2);
+        fly_bots(w, r, cmds);
+        step(w, cmds, r);
+        landed = has_event(w, EventKind::SeatLanded, 1);
+    }
+    REQUIRE(landed);
+    CHECK(w.seats[1].state == SeatState::AtBase);
+    fly(w, r, static_cast<float>(w.match.rules.runway_time_s) + 1.0f);
+    CHECK(w.seats[1].state == SeatState::Flying);
+    CHECK_FALSE(bot_low(w, r, 1)); // full tanks again
+}
+
+TEST_CASE("Out of rounds with the runway shut, a bot keeps by a player, guns cold") {
+    Rules r;
+    World w = game(r, 2);
+    seat_bot(w, r, 1, BotSetup{BotBehaviour::Hunter, BotSkill::Seasoned, 0});
+    for (GunState& g : w.bodies[1].loadout.guns) {
+        g.rounds = 0;
+    }
+    w.base.closed_s = 120.0f;
+    const int e = enemy(w, r, 200.0f, 400.0f);
+    w.bodies[static_cast<std::size_t>(e)].unhurt = true;
+    std::vector<InputCommand> cmds(2);
+    fly_bots(w, r, cmds);
+    CHECK(w.seats[1].brain.hold_fire);
+    CHECK(w.seats[1].brain.duty == Duty::Cover);
+    CHECK(w.seats[1].brain.ward == 0);
+    CHECK_FALSE(cmds[1].guns);
+}
+
+TEST_CASE("A bot shot down comes back by the Life Rule, never under Permadeath") {
+    {
+        Rules r;
+        World w = game(r, 2);
+        seat_bot(w, r, 1, BotSetup{});
+        w.match.rules.life = LifeRule::Instant;
+        w.bodies[1].outcome = Outcome::Crashed;
+        fly(w, r, 2.0f * kTickSeconds);
+        CHECK(w.seats[1].state == SeatState::Flying);
+        CHECK(w.seats[1].deaths == 1);
+    }
+    {
+        Rules r;
+        World w = game(r, 2);
+        seat_bot(w, r, 1, BotSetup{});
+        w.match.rules.life = LifeRule::Permadeath;
+        w.bodies[1].outcome = Outcome::Crashed;
+        fly(w, r, 30.0f);
+        CHECK(w.seats[1].state == SeatState::Down);
+        CHECK_FALSE(w.match.over); // you still fly
+    }
+}
+
+TEST_CASE("Without bots, fly_bots changes nothing") {
+    Rules r;
+    World w = game(r, 2);
+    std::vector<InputCommand> cmds(2);
+    cmds[0].turn = 50;
+    cmds[1].guns = true;
+    fly_bots(w, r, cmds);
+    CHECK(cmds[0].turn == 50);
+    CHECK(cmds[1].guns);
+    World alone;
+    std::vector<InputCommand> one(1);
+    fly_bots(alone, r, one); // singleplayer: no seats, nothing to do
+    CHECK(one[0].turn == 0);
+}

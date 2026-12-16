@@ -420,6 +420,7 @@ std::vector<std::uint8_t> encode(const Roster& m) {
     for (const std::string& n : m.names) {
         w.str(n);
     }
+    w.u32(m.bots);
     return w.take();
 }
 
@@ -436,6 +437,7 @@ bool decode(std::span<const std::uint8_t> msg, Roster& out) {
     for (std::uint32_t i = 0; i < n && r.ok(); ++i) {
         m.names.push_back(r.str(kSlotNameMax));
     }
+    m.bots = r.u32();
     if (!r.done()) {
         return false;
     }

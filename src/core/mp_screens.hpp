@@ -317,6 +317,7 @@ struct MpSample {
     int fill_button = 0;
     std::string bot_name = "ROBIN";
     BotSetup bot{};
+    PlaneId bot_plane = PlaneId::P12E; // its own plane, once its player has left (copies -1)
     int bot_row = 0;
     bool bot_new = true;
 };

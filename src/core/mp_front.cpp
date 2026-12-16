@@ -277,15 +277,145 @@ MpAction lobby_select(MpFront& f, const LobbyView& v) {
     }
 }
 
-// Keys on the lobby's pilot list (the host's): Up and Down through the pilots, and Down past the
-// last (or Enter, or Esc) back to the buttons, the pilot still lit.
+// A seat with a player in it, not a bot (#361 step 3).
+[[nodiscard]] bool player_seat(const LobbyView& v, int s) noexcept {
+    return taken(v.taken, s) && !taken(v.bots, s);
+}
+
+// The host chose seat `s` in the pilot list (#361 step 3; design/bots_and_rules.md, Filling a
+// seat): a free seat asks ADD A BOT?, a bot's opens its panel. Else nothing.
+MpAction open_seat(MpFront& f, const LobbyView& v, int s) {
+    if (!v.host || s <= 0 || s >= v.seats) {
+        return MpAction::None;
+    }
+    f.lobby_confirm = -1;
+    f.lobby_on_rules = false;
+    if (!taken(v.taken, s)) {
+        f.page = MpPage::BotFill;
+        f.bot_seat = s;
+        f.fill_button = 0;
+        return MpAction::None;
+    }
+    if (taken(v.bots, s)) {
+        f.page = MpPage::BotPanel;
+        f.bot_seat = s;
+        f.bot_new = false;
+        f.bot_row = kBotBehaviour;
+        return MpAction::BotOpen; // the game fills in its callsign and setup
+    }
+    return MpAction::None;
+}
+
+// The players a bot can copy, from `from` by `dir`, round the seats; `from` if there's none.
+[[nodiscard]] int step_player(const LobbyView& v, int from, int dir) noexcept {
+    const int n = v.seats;
+    int s = from;
+    for (int k = 0; k < n; ++k) {
+        s = s < 0 ? (dir > 0 ? 0 : n - 1) : ((s + dir) % n + n) % n;
+        if (player_seat(v, s)) {
+            return s;
+        }
+    }
+    return from;
+}
+
+// The bot's panel's lit row, stepped by `dir` (Left or Right): its behaviour (Bomber hunter
+// greyed, owner), skill, or the player whose plane it copies (a wingman flies with them).
+void bot_change(MpFront& f, const LobbyView& v, int dir) {
+    BotSetup& b = f.bot_setup;
+    switch (f.bot_row) {
+    case kBotBehaviour: {
+        int i = static_cast<int>(b.behaviour);
+        for (int k = 0; k < kBotBehaviours; ++k) {
+            i = ((i + dir) % kBotBehaviours + kBotBehaviours) % kBotBehaviours;
+            if (bot_behaviour_open(static_cast<BotBehaviour>(i))) {
+                break;
+            }
+        }
+        b.behaviour = static_cast<BotBehaviour>(i);
+        if (flies_wing(b.behaviour) && b.copies < 0) {
+            b.copies = 0; // a wingman needs a player: the host, until another is picked
+        }
+        break;
+    }
+    case kBotSkill:
+        b.skill = static_cast<BotSkill>(
+            ((static_cast<int>(b.skill) + dir) % kBotSkills + kBotSkills) % kBotSkills);
+        break;
+    case kBotPlane:
+        b.copies = step_player(v, b.copies, dir);
+        break;
+    default:
+        break;
+    }
+}
+
+// The panel's choice: ADD BOT or DONE (Enter on a setting does the same), CANCEL or REMOVE. Back
+// to the lobby, its list as it was.
+MpAction bot_select(MpFront& f) {
+    f.page = MpPage::Lobby;
+    if (f.bot_row != kBotOther) {
+        return f.bot_new ? MpAction::BotAdd : MpAction::BotChange;
+    }
+    return f.bot_new ? MpAction::None : MpAction::BotRemove;
+}
+
+MpAction bot_panel_input(MpFront& f, MenuInput in, const LobbyView& v) {
+    switch (in) {
+    case MenuInput::Up:
+        f.bot_row = f.bot_row >= kBotOk ? static_cast<int>(kBotPlane) : std::max(0, f.bot_row - 1);
+        break;
+    case MenuInput::Down:
+        f.bot_row = f.bot_row < kBotOk ? f.bot_row + 1 : f.bot_row;
+        break;
+    case MenuInput::Left:
+    case MenuInput::Right:
+        if (f.bot_row >= kBotOk) {
+            f.bot_row = in == MenuInput::Left ? kBotOk : kBotOther;
+        } else {
+            bot_change(f, v, in == MenuInput::Left ? -1 : 1);
+        }
+        break;
+    case MenuInput::Select:
+        return bot_select(f);
+    case MenuInput::Back:
+        f.page = MpPage::Lobby; // as CANCEL: nothing changes
+        break;
+    case MenuInput::Clear:
+        break;
+    }
+    return MpAction::None;
+}
+
+MpAction bot_fill_input(MpFront& f, MenuInput in) {
+    if (in == MenuInput::Left || in == MenuInput::Right) {
+        f.fill_button = in == MenuInput::Left ? 0 : 1;
+    } else if (in == MenuInput::Select && f.fill_button == 0) {
+        // YES: a new bot's panel, a Seasoned Wingman on the host (owner).
+        f.page = MpPage::BotPanel;
+        f.bot_new = true;
+        f.bot_setup = BotSetup{};
+        f.bot_row = kBotBehaviour;
+        return MpAction::BotNew; // the game draws its callsign
+    } else if (in == MenuInput::Select || in == MenuInput::Back) {
+        f.page = MpPage::Lobby;
+    }
+    return MpAction::None;
+}
+
+// Keys on the lobby's pilot list (the host's): Up and Down through the seats, free ones too
+// (#361 step 3), and Down past the last (or Esc) back to the buttons, the seat still lit. Enter on
+// a free seat asks ADD A BOT?, on a bot opens its panel, on a pilot goes to KICK.
 MpAction lobby_list_input(MpFront& f, MenuInput in, const LobbyView& v) {
     if (in == MenuInput::Up || in == MenuInput::Down) {
-        const int to = next_taken(v.taken, f.lobby_pilot, in == MenuInput::Up ? -1 : 1);
+        const int to =
+            std::clamp(f.lobby_pilot + (in == MenuInput::Up ? -1 : 1), 0, std::max(0, v.seats - 1));
         if (in == MenuInput::Down && to == f.lobby_pilot) {
             f.lobby_in_list = false; // past the last
         }
         f.lobby_pilot = to;
+    } else if (in == MenuInput::Select && f.lobby_pilot > 0 && !player_seat(v, f.lobby_pilot)) {
+        return open_seat(f, v, f.lobby_pilot); // (the keys stay on the list for after)
     } else if (in == MenuInput::Select || in == MenuInput::Back || in == MenuInput::Left ||
                in == MenuInput::Right) {
         f.lobby_in_list = false;
@@ -469,7 +599,8 @@ MpAction pick_input(MpFront& f, MenuInput in) {
 // --- PLAYERS, over the battle ---
 
 bool players_open(const MpFront& f, int b, const LobbyView& v) noexcept {
-    return b == kPlayersBack || (f.players_seat > 0 && taken(v.taken, f.players_seat));
+    // (KICK and BAN greyed for a bot, owner: bots come and go in the lobby only.)
+    return b == kPlayersBack || (f.players_seat > 0 && player_seat(v, f.players_seat));
 }
 
 MpAction players_input(MpFront& f, MenuInput in, const LobbyView& v) {
@@ -569,17 +700,15 @@ LobbyView lobby_view_of(const MpFront& f, const Lobby* lobby, int you, bool host
         return v;
     }
     v.rules = lobby->settings.rules;
-    for (std::size_t s = 0; s < lobby->seats.size() && s < 32; ++s) {
-        if (lobby->seats[s].taken) {
-            v.taken |= 1u << s;
-        }
-    }
+    v.taken = lobby_taken(*lobby);
+    v.bots = lobby_bots(*lobby);
+    v.seats = static_cast<int>(std::min<std::size_t>(lobby->seats.size(), kMpMostPlayers));
     const auto me = static_cast<std::size_t>(you);
     v.ready = you >= 0 && me < lobby->seats.size() && lobby->seats[me].ready;
     v.all_ready = lobby_all_ready(*lobby);
-    // The pilot lit: the lobby's, or PLAYERS' over the battle.
+    // The pilot lit: the lobby's, or PLAYERS' over the battle (a bot's isn't one, #361).
     const int lit = f.page == MpPage::Players ? f.players_seat : f.lobby_pilot;
-    if (host && taken(v.taken, lit)) {
+    if (host && player_seat(v, lit)) {
         v.pilot = lit;
         v.pilot_name = lobby->seats[static_cast<std::size_t>(lit)].name;
     }
@@ -713,14 +842,23 @@ void mp_found(MpFront& f, std::vector<LanGame> games) {
 }
 
 void mp_settle(MpFront& f, const LobbyView& lobby) noexcept {
-    // A pilot gone (left, kicked) is lit no more, nor asked about, nor offered a save.
-    if (!taken(lobby.taken, f.lobby_pilot) || !lobby.host) {
+    // The host lights any seat, free ones too (#361 step 3); anyone else none.
+    if (!lobby.host || f.lobby_pilot >= lobby.seats) {
         f.lobby_pilot = -1;
         f.lobby_in_list = false;
+    }
+    // A pilot gone (left, kicked) is asked about no more, nor offered a save.
+    if (!player_seat(lobby, f.lobby_pilot)) {
         f.lobby_confirm = -1;
         if (f.page == MpPage::GiveSave) {
             f.page = MpPage::Lobby;
         }
+    }
+    // ADD A BOT? for a seat a player has come into meanwhile, or the panel of a bot gone: closed.
+    const bool fresh = f.page == MpPage::BotFill || (f.page == MpPage::BotPanel && f.bot_new);
+    if ((fresh && (!lobby.host || taken(lobby.taken, f.bot_seat))) ||
+        (f.page == MpPage::BotPanel && !f.bot_new && !taken(lobby.bots, f.bot_seat))) {
+        f.page = MpPage::Lobby;
     }
     if (!taken(lobby.taken, f.players_seat)) {
         f.players_seat = next_taken(lobby.taken, -1, 1);
@@ -766,6 +904,12 @@ std::string lobby_hint(const MpFront& f, const LobbyView& lobby) {
         return lobby.host && !lobby.rules_locked ? "Modify game rules." : "Read game rules.";
     }
     if (f.lobby_in_list) {
+        if (f.lobby_pilot > 0 && !taken(lobby.taken, f.lobby_pilot)) {
+            return "Enter: add a bot here."; // (#361 step 3)
+        }
+        if (taken(lobby.bots, f.lobby_pilot)) {
+            return ""; // no line for a bot lit (owner, 2026-12-14)
+        }
         return lobby.pilot > 0 ? who + ": KICK, BAN or SAVE below." : "You: pick another pilot.";
     }
     switch (f.lobby_button) {
@@ -897,9 +1041,9 @@ MpAction mp_input(MpFront& f, MenuInput in, const LobbyView& lobby) {
             return MpAction::None;
         }
         if (in == MenuInput::Up && lobby.host && last_taken(lobby.taken) >= 0) {
-            // Up from the buttons: the pilot list, on the pilot lit (or the last one).
+            // Up from the buttons: the pilot list, on the seat lit (or the last pilot's).
             f.lobby_in_list = true;
-            if (!taken(lobby.taken, f.lobby_pilot)) {
+            if (f.lobby_pilot < 0 || f.lobby_pilot >= lobby.seats) {
                 f.lobby_pilot = last_taken(lobby.taken);
             }
             return MpAction::None;
@@ -943,6 +1087,10 @@ MpAction mp_input(MpFront& f, MenuInput in, const LobbyView& lobby) {
     }
     case MpPage::CoopSaves: // the slot list's own keys (design/coop_saves.md)
         return coop_act(f, slot_input(f.coop, in));
+    case MpPage::BotFill:
+        return bot_fill_input(f, in);
+    case MpPage::BotPanel:
+        return bot_panel_input(f, in, lobby);
     }
     return MpAction::None;
 }
@@ -1115,6 +1263,10 @@ MpScreen screen_of(MpPage p) noexcept {
         return MpScreen::Rules; // over the lobby (#361)
     case MpPage::CoopSaves:
         return MpScreen::CoopSaves;
+    case MpPage::BotFill: // over the lobby (#361 step 3)
+        return MpScreen::BotFill;
+    case MpPage::BotPanel: // (a reopened bot's draws the same: DONE and REMOVE, by bot_new)
+        return MpScreen::BotPanel;
     }
     return MpScreen::Menu;
 }
@@ -1154,23 +1306,35 @@ MpSample front_sample(const MpFront& f, const Lobby* lobby, int you) {
     m.you = 0;
     m.you_ready = false;
     m.lobby_says.clear();
-    if (lobby != nullptr &&
-        (f.page == MpPage::Lobby || f.page == MpPage::GiveSave || f.page == MpPage::Rules)) {
+    // The bot's prompt and panel (#361 step 3).
+    m.fill_button = f.fill_button;
+    m.bot_name = f.bot_name;
+    m.bot = f.bot_setup;
+    m.bot_plane = f.bot_plane;
+    m.bot_row = f.bot_row;
+    m.bot_new = f.bot_new;
+    const bool over_lobby = f.page == MpPage::Lobby || f.page == MpPage::GiveSave ||
+                            f.page == MpPage::Rules || f.page == MpPage::BotFill ||
+                            f.page == MpPage::BotPanel;
+    if (lobby != nullptr && over_lobby) {
         m.settings = lobby->settings;
         m.rules = lobby->settings.rules; // the summary, and the page (#361)
         m.rules_page = f.rules_page;
         m.rules_read_only = you != 0 || f.rules_locked; // fixed since its save's first battle
         m.rules_fixed_later = you == 0 && !f.rules_locked;
         m.rules_host_locked = you == 0 && f.rules_locked;
-        m.players = lobby_players(*lobby);
+        m.players = lobby_players(*lobby); // every seat, in seat order (#361 step 3)
         m.countdown_s = lobby->countdown_s;
+        const bool bot_page = f.page == MpPage::BotFill || f.page == MpPage::BotPanel;
+        const int lit = bot_page ? f.bot_seat : f.lobby_pilot;
         for (std::size_t i = 0; i < m.players.size(); ++i) {
-            m.you = m.players[i].colour == you ? static_cast<int>(i) : m.you;
-            m.lobby_row = m.players[i].colour == f.lobby_pilot ? static_cast<int>(i) : m.lobby_row;
+            const int seat = m.players[i].colour;
+            m.you = seat == you && !m.players[i].empty ? static_cast<int>(i) : m.you;
+            m.lobby_row = seat == lit ? static_cast<int>(i) : m.lobby_row;
         }
         const LobbyView v = lobby_view_of(f, lobby, you, you == 0);
         m.you_ready = v.ready;
-        m.lobby_says = lobby_hint(f, v);
+        m.lobby_says = bot_page ? std::string() : lobby_hint(f, v);
     }
     // The host's lists (#338 PR 7).
     for (const IpEntry& e : shown_list(f)) {
@@ -1201,6 +1365,8 @@ void players_onto(MpSample& m, const MpFront& f, const LobbyView& v) {
     if (f.players_confirm == kPlayersKick || f.players_confirm == kPlayersBan) {
         m.players_says =
             (f.players_confirm == kPlayersKick ? "KICK " : "BAN ") + who + "? PRESS AGAIN";
+    } else if (taken(v.bots, f.players_seat)) {
+        m.players_says.clear(); // no line for a bot lit (owner, 2026-12-14)
     } else if (v.pilot <= 0) {
         m.players_says = "UP/DOWN: A PILOT (NOT YOU)";
     } else if (f.players_button == kPlayersBan) {
@@ -1308,6 +1474,36 @@ MpBox mp_lobby_button(int b) noexcept {
 
 MpBox mp_lobby_pilot(int i) noexcept {
     return {12.0f, 63.0f + static_cast<float>(i) * 13.0f, 278.0f, 12.0f};
+}
+
+MpBox mp_fill_dialog(int view_w, int view_h) noexcept {
+    return mp_dialog(view_w, view_h, 200.0f, 56.0f);
+}
+
+MpBox mp_fill_button(int view_w, int view_h, int b) noexcept {
+    // YES and NO side by side, 8 px apart, centred (the step-1 mock-up's places).
+    const MpBox d = mp_fill_dialog(view_w, view_h);
+    const float left = d.x + std::floor((d.w - 64.0f - 8.0f - 64.0f) * 0.5f);
+    return {left + (b == 0 ? 0.0f : 72.0f), d.y + 30.0f, 64.0f, 16.0f};
+}
+
+MpBox mp_bot_dialog(int view_w, int view_h) noexcept {
+    return mp_dialog(view_w, view_h, 320.0f, 140.0f);
+}
+
+MpBox mp_bot_row(int view_w, int view_h, int row) noexcept {
+    const MpBox d = mp_bot_dialog(view_w, view_h);
+    return {d.x + 8.0f, d.y + 24.0f + static_cast<float>(row) * 13.0f, d.w - 16.0f, 12.0f};
+}
+
+MpBox mp_bot_button(int view_w, int view_h, bool fresh, int row) noexcept {
+    // ADD BOT (72) and CANCEL (64), or DONE (64) and REMOVE (72), 8 px apart, centred.
+    const MpBox d = mp_bot_dialog(view_w, view_h);
+    const float a = fresh ? 72.0f : 64.0f;
+    const float b = fresh ? 64.0f : 72.0f;
+    const float left = d.x + std::floor((d.w - a - 8.0f - b) * 0.5f);
+    return row == kBotOk ? MpBox{left, d.y + 114.0f, a, 16.0f}
+                         : MpBox{left + a + 8.0f, d.y + 114.0f, b, 16.0f};
 }
 
 MpBox mp_ip_row(int view_w, int i) noexcept {
@@ -1482,20 +1678,16 @@ MpAction mp_point(MpFront& f, float x, float y, bool click, int clicks, const Lo
         }
         return MpAction::None;
     case MpPage::Lobby: {
-        // The host's click on a pilot lights them for KICK, BAN and SAVE (#338 PR 7).
-        int row = 0;
-        for (int s = 0; s < 32 && lobby.host; ++s) {
-            if (!taken(lobby.taken, s)) {
-                continue;
-            }
-            if (click && mp_lobby_pilot(row).contains(x, y)) {
+        // The host's click on a seat (the list is in seat order): a pilot lit for KICK, BAN and
+        // SAVE (#338 PR 7); a free seat asks ADD A BOT?, a bot's opens its panel (#361 step 3).
+        for (int s = 0; s < lobby.seats && lobby.host; ++s) {
+            if (click && mp_lobby_pilot(s).contains(x, y)) {
                 f.lobby_pilot = s;
                 f.lobby_in_list = false;
                 f.lobby_on_rules = false;
                 f.lobby_confirm = -1;
-                return MpAction::None;
+                return open_seat(f, lobby, s);
             }
-            ++row;
         }
         if (mp_lobby_rules(view_w).contains(x, y)) { // GAME RULES (#361)
             f.lobby_on_rules = true;
@@ -1549,6 +1741,49 @@ MpAction mp_point(MpFront& f, float x, float y, bool click, int clicks, const Lo
             return click ? coop_act(f, slot_choose(l, 1)) : MpAction::None;
         case SlotMode::Naming:
             return MpAction::None; // Enter or Esc
+        }
+        return MpAction::None;
+    }
+    case MpPage::BotFill: // ADD A BOT? (#361 step 3)
+        for (int b = 0; b < 2; ++b) {
+            if (mp_fill_button(view_w, view_h, b).contains(x, y)) {
+                f.fill_button = b;
+                if (click) {
+                    return bot_fill_input(f, MenuInput::Select);
+                }
+            }
+        }
+        return MpAction::None;
+    case MpPage::BotPanel: { // the bot's panel: pointing lights, a click chooses
+        for (const int b : {static_cast<int>(kBotOk), static_cast<int>(kBotOther)}) {
+            if (mp_bot_button(view_w, view_h, f.bot_new, b).contains(x, y)) {
+                f.bot_row = b;
+                return click ? bot_select(f) : MpAction::None;
+            }
+        }
+        for (int r = kBotBehaviour; r <= kBotPlane; ++r) {
+            const MpBox box = mp_bot_row(view_w, view_h, r);
+            if (!box.contains(x, y)) {
+                continue;
+            }
+            const bool was_lit = f.bot_row == r;
+            f.bot_row = r;
+            if (click && was_lit) {
+                // On the lit row, a click on or around its "<" steps back, elsewhere on (as Host
+                // setup's rows; PLANE's always on, round the players).
+                const std::string value = r == kBotBehaviour
+                                              ? bot_behaviour_name(f.bot_setup.behaviour)
+                                          : r == kBotSkill ? bot_skill_name(f.bot_setup.skill)
+                                                           : "";
+                int dir = 1;
+                if (!value.empty()) {
+                    const float value_w = static_cast<float>(value.size() + 4) * kGlyphPx;
+                    const float left = box.x + box.w - 4.0f - value_w;
+                    dir = x >= left - kGlyphPx && x < left + 2.0f * kGlyphPx ? -1 : 1;
+                }
+                bot_change(f, lobby, dir);
+            }
+            return MpAction::None;
         }
         return MpAction::None;
     }
@@ -1621,7 +1856,7 @@ MpAction mp_point(MpFront& f, float x, float y, bool click, int clicks, const Lo
             }
         }
         return MpAction::None;
-    case MpPage::Players: {
+    case MpPage::Players: { // (its rows are the pilots in the game, bots too, compacted)
         int rows = 0;
         for (int s = 0; s < 32; ++s) {
             rows += taken(lobby.taken, s) ? 1 : 0;

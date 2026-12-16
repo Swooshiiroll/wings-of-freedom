@@ -110,6 +110,9 @@ class Host {
     // A player's round trip in ms, or -1.
     [[nodiscard]] int ping_ms(int seat) const noexcept;
     [[nodiscard]] int players() const noexcept; // in, the host's own seat not counted
+    // The seats the host's bots fill (#361 step 3; a bit per seat): no player is put in one, and
+    // the LAN list counts them.
+    void set_bot_seats(std::uint32_t bots) noexcept;
 
   private:
     std::unique_ptr<Impl> impl_;

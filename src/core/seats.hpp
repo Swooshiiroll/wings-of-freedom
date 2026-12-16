@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "core/ai.hpp"
+#include "core/bots.hpp"
 #include "core/game_rules.hpp"
 #include "core/input.hpp"
 #include "core/score.hpp"
@@ -65,6 +66,16 @@ struct Seat {
     // What has hit this plane since it took off: the body (or -2 for flak) and how much. The
     // teamkill rule reads it when the plane goes down.
     std::vector<std::pair<int, float>> hurt_by;
+    // A bot's seat (#361 step 3; design/bots_and_rules.md, Bots): an AI teammate flies it, and
+    // the rules for players leave it out where the spec says (it's never paid, keeps nobody's
+    // multiplier going, and doesn't keep the game going). The rest is the host's alone, never
+    // sent: its panel's setup; its pilot, which is never in World::pilots, so its plane stays a
+    // teammate's (Team::Player), not the escort's; and the player its kills pay under Points
+    // Individual while it's on a wing (core/bot_ai.hpp; -1: hunting, its kills split).
+    bool bot = false;
+    BotSetup setup{};
+    Pilot brain{};
+    int pays = -1;
 };
 
 // An SOS asked for and waiting for the other players to confirm it (owner, 2026-12-12).
@@ -96,10 +107,13 @@ struct Match {
 [[nodiscard]] bool seated(const World& w) noexcept;
 // The seat flying `body`, or -1 (an AI's plane, or singleplayer).
 [[nodiscard]] int seat_of(const World& w, int body) noexcept;
-// Players in the game: every seat that isn't empty, flying or not.
+// Players in the game: every seat that isn't empty, flying or not (bots too: they grow the waves,
+// #361).
 [[nodiscard]] int players_in_game(const World& w) noexcept;
-// Players flying now.
+// Players flying now, bots not counted (#361: a bot keeps nobody's multiplier going).
 [[nodiscard]] int players_flying(const World& w) noexcept;
+// Seats flying now, players' and bots' (the SOS escort comes for either).
+[[nodiscard]] int seats_flying(const World& w) noexcept;
 // A number of enemies grown for the players in the game: each after the first adds
 // mp.wave_per_player of it, rounded half up. One player (or singleplayer) leaves it as it is.
 [[nodiscard]] int scaled_for_players(int n, int players, float per_player) noexcept;

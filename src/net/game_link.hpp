@@ -81,8 +81,22 @@ class HostLink {
     // `snapshot_hz` times a second.
     void stepped(const World& w, float snapshot_hz);
 
-    // Each seat's pilot (the host's first; "" for an empty seat).
+    // Each seat's pilot (the host's first; "" for an empty seat; a bot's callsign).
     [[nodiscard]] const std::vector<std::string>& names() const noexcept { return names_; }
+
+    // The host's bots (#361 step 3; design/bots_and_rules.md, Filling a seat), the lobby's alone
+    // (owner): one into free seat `seat` (named `name`, flying `plane`, set up as `setup`),
+    // changed, or taken out. The lobby, the roster and the session (no player is put in a bot's
+    // seat) follow. False if the seat isn't free, or not a bot's, or a battle is on.
+    bool add_bot(int seat, const std::string& name, PlaneId plane, const BotSetup& setup);
+    bool change_bot(int seat, const BotSetup& setup, PlaneId plane);
+    bool remove_bot(int seat);
+    // A bot's new callsign, at any time (a player came in with its name, owner).
+    void rename_bot(int seat, const std::string& name);
+    // The bots' seats, a bit each.
+    [[nodiscard]] std::uint32_t bots() const noexcept { return bots_; }
+    // The seats players left since the last call (the bots copying them keep their planes).
+    [[nodiscard]] std::vector<int> take_left();
 
     // Multiplayer saves (#338, PR 6b): who came in since the last call (the game finds their save,
     // core/mp_files.hpp), the Hangar changes players sent, and the host's answers.
@@ -120,6 +134,8 @@ class HostLink {
     std::vector<std::uint8_t> lobby_sent_; // the lobby as last sent
     float ping_s_ = 0.0f;                  // until the pings are next read
     std::vector<std::string> names_;
+    std::uint32_t bots_ = 0;              // the bots' seats (#361 step 3)
+    std::vector<int> left_;               // seats players left, for take_left
     std::vector<PeerInfo> peers_;         // by seat, as they joined (seat -1: none)
     std::vector<std::uint8_t> sent_away_; // by seat: 1 kicked, 2 banned, until they've left
     std::vector<std::string> news_;
@@ -185,6 +201,8 @@ class JoinLink {
     [[nodiscard]] Body drawn_own() const noexcept { return sync_.drawn_own(); }
     [[nodiscard]] const ClientSync& sync() const noexcept { return sync_; }
     [[nodiscard]] const std::vector<std::string>& names() const noexcept { return names_; }
+    // The bots' seats, from the roster (#361 step 3): a bit per seat.
+    [[nodiscard]] std::uint32_t bots() const noexcept { return bots_; }
     [[nodiscard]] int ping_ms() const noexcept { return client_.ping_ms(); }
 
   private:
@@ -202,6 +220,7 @@ class JoinLink {
     std::string version_;
     std::string to_; // the address joined, as the player gave it: "192.168.1.20" or "host:47900"
     std::vector<std::string> names_;
+    std::uint32_t bots_ = 0;
 };
 
 } // namespace wof::net

@@ -73,8 +73,12 @@ struct Vec {
         }
     }
     // Multiplayer: Player Aiming Tolerance, or under User each player's own
-    // (design/multiplayer.md).
+    // (design/multiplayer.md). A bot's rounds follow the Enemy Aiming Tolerance, as every AI
+    // pilot's do (#361, owner).
     if (const int s = seat_of(w, owner); s >= 0) {
+        if (w.seats[static_cast<std::size_t>(s)].bot) {
+            return enemy_height_rule(w.match.rules);
+        }
         if (const std::optional<HeightRule> forced = forced_player_rule(w.match.rules)) {
             return *forced;
         }

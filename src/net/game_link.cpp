@@ -26,6 +26,8 @@ bool HostLink::open(const HostOptions& options, const Lobby& lobby) {
     flak_due_.assign(lobby_.seats.size(), false);
     waiting_.clear();
     out_early_.clear();
+    bots_ = 0;
+    left_.clear();
     names_[0] = options.name;
     news_.clear();
     joined_.clear();
@@ -117,8 +119,61 @@ void HostLink::close() {
 }
 
 void HostLink::send_roster() {
-    const std::vector<std::uint8_t> roster = encode(Roster{names_});
+    const std::vector<std::uint8_t> roster = encode(Roster{names_, bots_});
     host_.broadcast(Channel::Session, roster, true);
+}
+
+namespace {
+
+[[nodiscard]] bool bit_of(std::uint32_t mask, std::size_t s) noexcept {
+    return s < 32 && ((mask >> s) & 1u) != 0;
+}
+
+} // namespace
+
+bool HostLink::add_bot(int seat, const std::string& name, PlaneId plane, const BotSetup& setup) {
+    const auto s = static_cast<std::size_t>(seat);
+    if (seat <= 0 || s >= names_.size() || peers_[s].seat >= 0 ||
+        !lobby_add_bot(lobby_, seat, name, plane, setup)) {
+        return false;
+    }
+    names_[s] = name;
+    bots_ |= 1u << s;
+    host_.set_bot_seats(bots_);
+    send_roster();
+    return true;
+}
+
+bool HostLink::change_bot(int seat, const BotSetup& setup, PlaneId plane) {
+    return lobby_set_bot(lobby_, seat, setup, plane);
+}
+
+bool HostLink::remove_bot(int seat) {
+    const auto s = static_cast<std::size_t>(seat);
+    if (s >= names_.size() || !bit_of(bots_, s) || !lobby_remove_bot(lobby_, seat)) {
+        return false;
+    }
+    names_[s].clear();
+    bots_ &= ~(1u << s);
+    host_.set_bot_seats(bots_);
+    send_roster();
+    return true;
+}
+
+void HostLink::rename_bot(int seat, const std::string& name) {
+    const auto s = static_cast<std::size_t>(seat);
+    if (s >= names_.size() || !bit_of(bots_, s)) {
+        return;
+    }
+    names_[s] = name;
+    if (s < lobby_.seats.size()) {
+        lobby_.seats[s].name = name;
+    }
+    send_roster();
+}
+
+std::vector<int> HostLink::take_left() {
+    return std::exchange(left_, {});
 }
 
 void HostLink::send_start(int seat, const World& w, bool opening) {
@@ -143,8 +198,9 @@ void HostLink::start(const World& w, const GameStart& start) {
     memory_.clear(); // a new battle: everyone in it afresh
     lobby_start(lobby_);
     for (std::size_t s = 1; s < names_.size(); ++s) {
-        flak_due_[s] = !names_[s].empty();
-        if (!names_[s].empty()) {
+        const bool player = !names_[s].empty() && !bit_of(bots_, s); // (a bot has no game)
+        flak_due_[s] = player;
+        if (player) {
             send_start(static_cast<int>(s), w, start.opening);
         }
     }
@@ -161,7 +217,7 @@ void HostLink::lobby_frame(float dt) {
     if (ping_s_ <= 0.0f) {
         ping_s_ = 1.0f;
         for (std::size_t s = 1; s < lobby_.seats.size(); ++s) {
-            if (lobby_.seats[s].taken) {
+            if (lobby_.seats[s].taken && !lobby_.seats[s].bot) {
                 lobby_.seats[s].ping_ms = std::max(0, host_.ping_ms(static_cast<int>(s)));
             }
         }
@@ -231,6 +287,7 @@ void HostLink::service(World& w, const Rules& rules) {
                 peers_[seat] = PeerInfo{};
             }
             lobby_leave(lobby_, e.seat);
+            left_.push_back(e.seat); // (the bots copying them keep their planes, #361)
             send_roster();
             {
                 const std::uint8_t away = seat < sent_away_.size() ? sent_away_[seat] : 0;
@@ -339,7 +396,7 @@ void HostLink::stepped(const World& w, float snapshot_hz) {
     }
     if (HostSync::snapshot_tick(w.tick, snapshot_hz)) {
         for (std::size_t s = 1; s < names_.size(); ++s) {
-            if (!names_[s].empty()) {
+            if (!names_[s].empty() && !bit_of(bots_, s)) { // (a bot has no game to send to)
                 host_.send(static_cast<int>(s), Channel::Fast,
                            encode(sync_.snapshot(w, static_cast<int>(s))), false);
             }
@@ -373,6 +430,7 @@ bool JoinLink::join(const Address& to, const Player& me, std::string version, st
     between_ = false;
     seat_ = 0;
     names_.clear();
+    bots_ = 0;
     held_.clear();
     lobby_ = Lobby{};
     lobby_seen_ = false;
@@ -501,6 +559,7 @@ std::vector<JoinNews> JoinLink::service(const Rules& rules) {
                 Roster r;
                 if (decode(m, r)) {
                     names_ = std::move(r.names);
+                    bots_ = r.bots;
                 }
                 break;
             }

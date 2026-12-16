@@ -64,6 +64,10 @@
 //                     (design/multiplayer.md)
 //     --seat S        with --seats: the seat you fly and the view follows (0 the leader)
 //                     (each seat starts at its formation spot, so --at and --heading don't apply)
+//     --bots          with --seats: the other seats are bots, on your wing; with --host --lobby:
+//                     every free seat a bot as the lobby opens (#361, design/bots_and_rules.md)
+//     --bot B         the bots' behaviour: hunter, wingman (the default) or wingman-hunter
+//     --bot-skill S   their skill: rookie, seasoned (the default), veteran or ace
 //     --host [PORT]   multiplayer from the command line (the title's Multiplayer has its screens):
 //                     host a co-op game (port 47815, --players N seats, 2-8, default 4), its
 //                     battle at once, or with --lobby its lobby first, in the co-op save --coop
@@ -131,6 +135,7 @@
 
 #include "core/body.hpp"
 #include "core/bomb_sheet.hpp"
+#include "core/bot_ai.hpp"
 #include "core/camera.hpp"
 #include "core/cockpit_damage.hpp"
 #include "core/controls.hpp"
@@ -236,6 +241,10 @@ struct Options {
     int wave = 1;                     // --wave N: the first wave's number
     int seats = 0;                    // --seats N: a multiplayer game of N seats (a shot)
     int seat = 0;                     // --seat S: yours in it
+    // --bots: the other seats are bots (#361 step 3), a --seats shot's, or with --host --lobby
+    // every free seat at the lobby's opening; --bot and --bot-skill set them up.
+    bool bots = false;
+    BotSetup bot{};
     // Multiplayer from the command line (#338; the title's Multiplayer has its screens): host a
     // co-op game, or join one.
     bool host = false;                 // --host [PORT]
@@ -654,6 +663,36 @@ int parse_options(int argc, char** argv, Options& out) {
                 return 2;
             }
             out.seat = static_cast<int>(n);
+        } else if (std::strcmp(argv[i], "--bots") == 0) {
+            out.bots = true;
+        } else if (std::strcmp(argv[i], "--bot") == 0 && has_value) {
+            const std::string_view v = argv[++i];
+            out.bots = true;
+            if (v == "hunter") {
+                out.bot.behaviour = BotBehaviour::Hunter;
+            } else if (v == "wingman") {
+                out.bot.behaviour = BotBehaviour::Wingman;
+            } else if (v == "wingman-hunter") {
+                out.bot.behaviour = BotBehaviour::WingmanThenHunter;
+            } else {
+                std::fprintf(stderr, "--bot takes hunter, wingman or wingman-hunter\n");
+                return 2;
+            }
+        } else if (std::strcmp(argv[i], "--bot-skill") == 0 && has_value) {
+            const std::string_view v = argv[++i];
+            out.bots = true;
+            if (v == "rookie") {
+                out.bot.skill = BotSkill::Rookie;
+            } else if (v == "seasoned") {
+                out.bot.skill = BotSkill::Seasoned;
+            } else if (v == "veteran") {
+                out.bot.skill = BotSkill::Veteran;
+            } else if (v == "ace") {
+                out.bot.skill = BotSkill::Ace;
+            } else {
+                std::fprintf(stderr, "--bot-skill takes rookie, seasoned, veteran or ace\n");
+                return 2;
+            }
         } else if (std::strcmp(argv[i], "--hold") == 0 && has_value) {
             const std::string value = argv[++i];
             const std::size_t eq = value.find('=');
@@ -2396,7 +2435,11 @@ int main(int argc, char** argv) {
         SaveText save_sent;                     // your Hangar's last change, as sent (numbered)
         std::uint32_t changes_sent = 0;         // the Hangar's changes sent this game
         std::vector<std::uint32_t> seat_change; // host: by seat, the last change it took
-        SaveText my_save;                       // your save as the host last sent it
+        // Bots (#361 step 3), the host's: by seat, the plane a bot flies, its copied player's (kept
+        // once that player has left, owner); and the dice its callsigns are drawn with.
+        std::vector<Fit> bot_fit;
+        Rng callsign_rng{splitmix64(seed ^ 0xb075ca11u)};
+        SaveText my_save; // your save as the host last sent it
         bool my_save_known = false;
         // The Hangar on your multiplayer save: in the lobby, at base, or a late joiner's first.
         enum class MpHangarFrom : std::uint8_t { Lobby, Base, Joining };
@@ -2434,8 +2477,10 @@ int main(int argc, char** argv) {
         // The seat (and body) you fly and the view follows: 0, but for a multiplayer guest or a
         // --seat shot (design/multiplayer.md).
         std::size_t you = 0;
-        // Each seat's name over its plane (multiplayer), by seat.
+        // Each seat's name over its plane (multiplayer), by seat; and which seats are bots' (a
+        // player's game, from the roster: their coming and going isn't news, #361 step 3).
         std::vector<std::string> seat_names;
+        std::uint32_t seat_bots = 0;
         // Whether looking away (the window losing focus, a pad unplugged) pauses the battle: never
         // in multiplayer (design/multiplayer.md), and not on the death and end screens.
         const auto pausable = [&]() { return !seated(world) && can_pause(world.bodies[you]); };
@@ -2877,6 +2922,19 @@ int main(int argc, char** argv) {
                 if (!opts.has_height) {
                     mine.z = spot.z;
                 }
+                // --bots: the others are bots (#361 step 3), on you, in the plain look, each
+                // with a callsign of the owner's list.
+                for (int s = 0; opts.bots && s < opts.seats; ++s) {
+                    if (static_cast<std::size_t>(s) == you) {
+                        continue;
+                    }
+                    BotSetup setup = opts.bot;
+                    setup.copies = static_cast<int>(you);
+                    seat_bot(world, tuning.rules, s, setup);
+                    world.bodies[static_cast<std::size_t>(s)].look = Look::Plain;
+                    seat_names[static_cast<std::size_t>(s)] =
+                        kBotCallsigns[static_cast<std::size_t>(s)];
+                }
             } else {
                 you = 0;
                 world.bodies.push_back(b);
@@ -3198,6 +3256,26 @@ int main(int argc, char** argv) {
                 own_plane(fit);
             }
         };
+        // The bots copying seat `s`'s plane take its new one (#361 step 3): in the lobby at once,
+        // in a battle at their next take-off (owner), always in the plain look.
+        const auto bots_follow = [&](int s, const Fit& fit) {
+            Lobby& l = host_link.lobby();
+            for (std::size_t b = 0; b < l.seats.size() && b < bot_fit.size(); ++b) {
+                if (!l.seats[b].bot || l.seats[b].setup.copies != s) {
+                    continue;
+                }
+                bot_fit[b] = fit;
+                l.seats[b].plane = fit.type;
+                if (host_link.in_game() && b < world.seats.size() && world.seats[b].bot &&
+                    b < due_fit.size()) {
+                    if (world.seats[b].state == SeatState::Flying) {
+                        due_fit[b] = fit;
+                    } else {
+                        fit_seat(static_cast<int>(b), fit, Look::Plain);
+                    }
+                }
+            }
+        };
         // A seat's save changed (its Hangar, a landing, a look earned): its plane in the lobby, or
         // for its next take-off; and its player told (the host's own: its copy). `refused`: the
         // answer to a Hangar change the host refused, so their Hangar says INSUFFICIENT FUNDS.
@@ -3212,6 +3290,7 @@ int main(int argc, char** argv) {
             if (i < l.seats.size() && l.seats[i].taken) {
                 l.seats[i].plane = fit.type;
             }
+            bots_follow(s, fit); // (#361 step 3)
             if (host_link.in_game() && i < world.seats.size()) {
                 if (world.seats[i].state == SeatState::Flying) {
                     due_fit[i] = fit; // its next take-off
@@ -3309,6 +3388,132 @@ int main(int argc, char** argv) {
             }
             seat_new_save[i] = host_saves.size() > had; // a new pilot here (SAVE is for them)
             seat_save_changed(s);
+            // A bot with their name takes another (owner): names are compared without case.
+            const Lobby& l = host_link.lobby();
+            for (std::size_t b = 0; b < l.seats.size(); ++b) {
+                if (l.seats[b].bot && same_name(l.seats[b].name, name)) {
+                    const std::string fresh = draw_callsign(host_link.names(), callsign_rng);
+                    host_link.rename_bot(static_cast<int>(b), fresh);
+                    if (mp.page == MpPage::BotPanel && mp.bot_seat == static_cast<int>(b)) {
+                        mp.bot_name = fresh;
+                    }
+                }
+            }
+        };
+        // --- Bots (#361 step 3; design/bots_and_rules.md, Bots), the host's ---
+        // The plane a bot copying seat `s` flies: that player's, from their save (the host's
+        // plane, before a save is found).
+        const auto copied_fit = [&](int s) -> Fit {
+            const auto i = static_cast<std::size_t>(s);
+            if (s >= 0 && i < seat_save.size() && seat_save[i] >= 0) {
+                const MpSave& save = host_saves[static_cast<std::size_t>(seat_save[i])];
+                return save_fit(save.progress, save.nation);
+            }
+            const Lobby& l = host_link.lobby();
+            return Fit{s >= 0 && i < l.seats.size() && l.seats[i].taken ? l.seats[i].plane
+                                                                        : l.seats[0].plane,
+                       Outfit{}};
+        };
+        // The player in seat `s` left: the bots copying them keep the plane they last copied, and
+        // a wingman among them hunts (owner, in the lobby as in a battle, 2026-12-16).
+        const auto bots_lose = [&](int s) {
+            Lobby& l = host_link.lobby();
+            for (std::size_t b = 0; b < l.seats.size(); ++b) {
+                BotSetup& setup = l.seats[b].setup;
+                if (!l.seats[b].bot || setup.copies != s) {
+                    continue;
+                }
+                setup.copies = -1;
+                if (flies_wing(setup.behaviour)) {
+                    setup.behaviour = BotBehaviour::Hunter;
+                }
+                if (b < world.seats.size() && world.seats[b].bot && host_link.in_game()) {
+                    world.seats[b].setup = setup;
+                }
+                if (mp.page == MpPage::BotPanel && mp.bot_seat == static_cast<int>(b) &&
+                    !mp.bot_new) {
+                    mp.bot_setup = setup; // (its panel, open, shows it)
+                }
+            }
+            if (mp.page == MpPage::BotPanel && mp.bot_new && mp.bot_setup.copies == s) {
+                mp.bot_setup.copies = 0; // a new bot copies the host until another is picked
+                mp.bot_plane = host_link.lobby().seats[0].plane;
+            }
+        };
+        // What the panel's setup flies: its copied player's plane, or the one it kept.
+        const auto bot_plane_of = [&](const BotSetup& setup, int seat) -> Fit {
+            if (setup.copies >= 0) {
+                return copied_fit(setup.copies);
+            }
+            const auto b = static_cast<std::size_t>(seat);
+            return b < bot_fit.size() ? bot_fit[b] : copied_fit(0);
+        };
+        // The panel's choices (MpAction::BotNew .. BotRemove): for seat mp.bot_seat.
+        const auto bot_act = [&](MpAction a) {
+            if (!mp_host) {
+                return;
+            }
+            const int seat = mp.bot_seat;
+            const auto b = static_cast<std::size_t>(seat);
+            if (bot_fit.size() < host_link.lobby().seats.size()) {
+                bot_fit.resize(host_link.lobby().seats.size(), copied_fit(0));
+            }
+            switch (a) {
+            case MpAction::BotNew: // a callsign none in the game has (owner)
+                mp.bot_name = draw_callsign(host_link.names(), callsign_rng);
+                mp.bot_plane = copied_fit(mp.bot_setup.copies).type;
+                break;
+            case MpAction::BotOpen:
+                if (b < host_link.lobby().seats.size()) {
+                    const LobbySeat& l = host_link.lobby().seats[b];
+                    mp.bot_name = l.name;
+                    mp.bot_setup = l.setup;
+                    mp.bot_plane = l.plane;
+                }
+                break;
+            case MpAction::BotAdd: {
+                if (b >= bot_fit.size()) {
+                    break;
+                }
+                // (A player may have come in meanwhile with the name drawn.)
+                const std::vector<std::string>& names = host_link.names();
+                if (std::any_of(names.begin(), names.end(),
+                                [&](const std::string& n) { return same_name(n, mp.bot_name); })) {
+                    mp.bot_name = draw_callsign(names, callsign_rng);
+                }
+                const Fit fit = bot_plane_of(mp.bot_setup, seat);
+                if (host_link.add_bot(seat, mp.bot_name, fit.type, mp.bot_setup)) {
+                    bot_fit[b] = fit;
+                    // No save of anyone's goes with the seat (a player's who left it, say).
+                    if (b < seat_save.size()) {
+                        seat_save[b] = -1;
+                    }
+                    if (b < due_fit.size()) {
+                        due_fit[b].reset();
+                    }
+                    if (b < seat_new_save.size()) {
+                        seat_new_save[b] = false;
+                    }
+                    SDL_Log("multiplayer: bot %s in seat %d", mp.bot_name.c_str(), seat);
+                }
+                break;
+            }
+            case MpAction::BotChange:
+                if (b < bot_fit.size()) {
+                    const Fit fit = bot_plane_of(mp.bot_setup, seat);
+                    if (host_link.change_bot(seat, mp.bot_setup, fit.type)) {
+                        bot_fit[b] = fit;
+                    }
+                }
+                break;
+            case MpAction::BotRemove:
+                if (host_link.remove_bot(seat)) {
+                    SDL_Log("multiplayer: bot in seat %d removed", seat);
+                }
+                break;
+            default:
+                break;
+            }
         };
         // After each of the host's battle ticks: landings banked into their players' saves (as
         // singleplayer slots are), the paint looks earned (singleplayer's goals, owner 2026-12-13),
@@ -3354,6 +3559,13 @@ int main(int argc, char** argv) {
                 if (due_fit[i] && world.seats[i].state != SeatState::Flying) {
                     fit_seat(static_cast<int>(i), *due_fit[i],
                              save_look(save.progress, save.nation));
+                    due_fit[i].reset();
+                }
+            }
+            // A bot's new plane (its player's, bots_follow), once it's off the air (#361 step 3).
+            for (std::size_t i = 0; i < due_fit.size() && i < world.seats.size(); ++i) {
+                if (world.seats[i].bot && due_fit[i] && world.seats[i].state != SeatState::Flying) {
+                    fit_seat(static_cast<int>(i), *due_fit[i], Look::Plain);
                     due_fit[i].reset();
                 }
             }
@@ -3536,6 +3748,17 @@ int main(int argc, char** argv) {
             player_type = plane;
             mp_host = true;
             pilot_name = mp.pilot;
+            // No bots yet: the host fills seats with them in the lobby (#361 step 3; a co-op save
+            // keeps none, owner). --bots fills every free seat now.
+            bot_fit.assign(static_cast<std::size_t>(mp.settings.max_players), Fit{plane, Outfit{}});
+            for (int s = 1; opts.bots && s < mp.settings.max_players; ++s) {
+                BotSetup setup = opts.bot;
+                setup.copies = 0;
+                if (host_link.add_bot(s, draw_callsign(host_link.names(), callsign_rng), plane,
+                                      setup)) {
+                    bot_fit[static_cast<std::size_t>(s)] = copied_fit(0);
+                }
+            }
             seat_names = host_link.names();
             mp_to_lobby(mp);
             if (opts.ready) {
@@ -3579,11 +3802,18 @@ int main(int argc, char** argv) {
             mp_rules = l.settings.rules;                         // the lobby's GAME RULES (#361)
             mp_enemy = ticked_nations(l.settings.rules).front(); // the waves' own (raids, flak)
             lock_coop(); // its first battle fixes its rules (owner)
-            // Each seat's plane, fits and paint from its player's save.
+            // Each seat's plane, fits and paint from its player's save; a bot's its copied
+            // player's as they stand now (or the one it kept), plain (#361 step 3).
             mp_fits.assign(static_cast<std::size_t>(mp_seats), Fit{l.seats[0].plane, Outfit{}});
             mp_looks.assign(static_cast<std::size_t>(mp_seats), Look::Plain);
             for (std::size_t s = 0; s < mp_fits.size() && s < seat_save.size(); ++s) {
-                if (seat_save[s] >= 0) {
+                if (s < l.seats.size() && l.seats[s].taken && l.seats[s].bot) {
+                    if (bot_fit.size() <= s) {
+                        bot_fit.resize(s + 1, mp_fits[s]);
+                    }
+                    bot_fit[s] = bot_plane_of(l.seats[s].setup, static_cast<int>(s));
+                    mp_fits[s] = bot_fit[s];
+                } else if (seat_save[s] >= 0) {
                     const MpSave& save = host_saves[static_cast<std::size_t>(seat_save[s])];
                     mp_fits[s] = save_fit(save.progress, save.nation);
                     mp_looks[s] = save_look(save.progress, save.nation);
@@ -3597,6 +3827,12 @@ int main(int argc, char** argv) {
             for (std::size_t s = 0; s < mp_looks.size() && s < world.bodies.size(); ++s) {
                 world.bodies[s].look = mp_looks[s];
                 sprites.queue(plane_type(mp_fits[s].type).model, mp_looks[s]);
+            }
+            // The bots, each in its seat, flown here (core/bot_ai.hpp).
+            for (std::size_t s = 0; s < l.seats.size() && s < world.seats.size(); ++s) {
+                if (l.seats[s].taken && l.seats[s].bot) {
+                    seat_bot(world, tuning.rules, static_cast<int>(s), l.seats[s].setup);
+                }
             }
             // The game rules (#361): the lobby's GAME RULES; new_run placed the waves and flak for
             // them.
@@ -3976,6 +4212,13 @@ int main(int argc, char** argv) {
                 break;
             case MpAction::PlayersBack:
                 mp.page = MpPage::Lobby; // the pause menu, still open under it
+                break;
+            case MpAction::BotNew:
+            case MpAction::BotOpen:
+            case MpAction::BotAdd:
+            case MpAction::BotChange:
+            case MpAction::BotRemove:
+                bot_act(a); // (#361 step 3)
                 break;
             case MpAction::None:
                 break;
@@ -5852,6 +6095,9 @@ int main(int argc, char** argv) {
                 }
                 seat_names = host_link.names();
                 // Who came in (their save found and sent them), and their Hangars' changes.
+                for (const int s : host_link.take_left()) {
+                    bots_lose(s); // the bots copying them keep their planes (#361 step 3)
+                }
                 for (const net::PeerInfo& p : host_link.take_joined()) {
                     seat_joined(p.seat, p.name, p.key, p.ip, Nation::US);
                 }
@@ -6029,18 +6275,22 @@ int main(int argc, char** argv) {
                     mp_lobby_seen(mp, seen.settings.rules,
                                   me < seen.seats.size() && seen.seats[me].ready);
                 }
-                // Who came and went, from the host's roster.
+                // Who came and went, from the host's roster (a bot coming, going or renamed isn't
+                // news, #361 step 3).
                 const std::vector<std::string>& now_names = join_link.names();
+                const std::uint32_t now_bots = join_link.bots();
                 for (std::size_t s = 0; joined && !seat_names.empty() && s < now_names.size();
                      ++s) {
                     const std::string was = s < seat_names.size() ? seat_names[s] : std::string();
-                    if (s != you && was != now_names[s]) {
+                    const bool bot = s < 32 && (((now_bots | seat_bots) >> s) & 1u) != 0;
+                    if (s != you && was != now_names[s] && !bot) {
                         net_notice =
                             now_names[s].empty() ? was + " LEFT" : now_names[s] + " JOINED";
                         net_notice_s = 4.0f;
                     }
                 }
                 seat_names = now_names;
+                seat_bots = now_bots;
                 // Your aim rule (Options) is how the host judges your rounds.
                 if (joined && aim_sent != settings.your_aim) {
                     join_link.request(aim_request(settings.your_aim));
@@ -6218,7 +6468,9 @@ int main(int argc, char** argv) {
                             static_cast<void>(intro_tick(intro, tuning.intro, kTickSeconds));
                         }
                         if (mp_host) {
-                            wof::step(world, host_link.commands(InputCommand{}), tuning.rules);
+                            std::vector<InputCommand> all = host_link.commands(InputCommand{});
+                            fly_bots(world, tuning.rules, all); // (#361 step 3)
+                            wof::step(world, all, tuning.rules);
                             host_link.stepped(world, static_cast<float>(tuning.net.snapshot_hz));
                             host_ticked();
                         } else {
@@ -6391,12 +6643,15 @@ int main(int argc, char** argv) {
                         world.bodies[you] = join_link.drawn_own();
                     }
                 } else if (mp_host && host_link.in_game()) {
-                    const std::vector<InputCommand> all = host_link.commands(commands[0]);
+                    std::vector<InputCommand> all = host_link.commands(commands[0]);
+                    fly_bots(world, tuning.rules, all); // the bots' seats (#361 step 3)
                     wof::step(world, all, tuning.rules);
                     host_link.stepped(world, static_cast<float>(tuning.net.snapshot_hz));
                     host_ticked(); // landings banked, looks earned, Hangar picks fitted
                 } else {
-                    // (A host's battle that's over plays out its fire and smoke under its end.)
+                    // (A host's battle that's over plays out its fire and smoke under its end; a
+                    // --seats shot's bots fly too.)
+                    fly_bots(world, tuning.rules, commands);
                     wof::step(world, commands, tuning.rules);
                 }
                 // Waiting to respawn or join: the view follows a teammate (the next if they go

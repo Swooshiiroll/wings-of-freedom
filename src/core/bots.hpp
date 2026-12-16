@@ -2,12 +2,15 @@
 
 #include <array>
 #include <cstdint>
+#include <span>
 #include <string>
+
+#include "core/rng.hpp"
 
 namespace wof {
 
 // Bots: AI teammates in a multiplayer game's empty seats (design/bots_and_rules.md, Bots; #361).
-// Step 1 draws their lobby rows and panel on the mock-ups; step 3 flies them.
+// Step 1 drew their lobby rows and panel on the mock-ups; step 3 flies them (core/bot_ai.hpp).
 
 enum class BotBehaviour : std::uint8_t { Hunter, Wingman, WingmanThenHunter, BomberHunter };
 inline constexpr int kBotBehaviours = 4;
@@ -19,7 +22,28 @@ inline constexpr int kBotSkills = 4;
 struct BotSetup {
     BotBehaviour behaviour = BotBehaviour::Wingman;
     BotSkill skill = BotSkill::Seasoned;
-    int copies = 0; // the seat whose plane it copies: a wingman's player; the host's (seat 0)
+    // The seat whose plane it copies: a wingman's player; the host's (seat 0) at first. -1 once
+    // that player has left: it keeps the plane it last copied, and hunts (owner, in the lobby as
+    // in a battle, 2026-12-16).
+    int copies = 0;
+    friend constexpr bool operator==(const BotSetup&, const BotSetup&) = default;
+};
+
+// tuning.txt `bots.*`, all (start) values (design/bots_and_rules.md, Skill and In the battle).
+struct BotParams {
+    // The waves whose enemies Rookie, Seasoned and Veteran fly as (core/ai.hpp skill_of).
+    float rookie_wave = 1.0f;
+    float seasoned_wave = 4.0f;
+    float veteran_wave = 7.0f;
+    // Ace, a step past any enemy (owner): its aim error each way, and between looks.
+    float ace_aim_deg = 1.0f;
+    float ace_reaction_s = 0.1f;
+    // "Low" (owner): fuel under this share of a full tank, or hit points under this share (or
+    // every gun and cannon empty): it goes home to land.
+    float low_fuel = 0.25f;
+    float low_hp = 0.5f;
+
+    friend constexpr bool operator==(const BotParams&, const BotParams&) = default;
 };
 
 [[nodiscard]] const char* bot_behaviour_name(BotBehaviour b) noexcept;
@@ -44,5 +68,10 @@ inline constexpr std::array<const char*, 46> kBotCallsigns = {
     "GODWIT",  "TURNSTONE", "JAEGER",     "GULL",    "PETREL", "KINGFISHER", "MERLIN",
     "KESTREL", "VIREO",     "SHRIKE",     "RAVEN",
 };
+
+// A new bot's callsign (owner): one from the list at random, never one already in use in the game
+// (`in_use`: everyone's names, compared without regard to case). "" if every one is (never, with 46
+// names and at most 8 seats).
+[[nodiscard]] std::string draw_callsign(std::span<const std::string> in_use, Rng& rng);
 
 } // namespace wof

@@ -246,6 +246,7 @@ void write_seat(ByteWriter& w, const Seat& s) {
     put_enum(w, s.aim);
     w.u8(pack({s.sos_landing, s.go_now, s.leaving, s.score.earns, s.last.banked, s.last.sos,
                s.hangar, s.sos_used}));
+    w.u8(pack({s.bot})); // a bot's seat (#361 step 3: its scoreboard row says BOT)
     for (const int v :
          {s.score.fighters, s.score.bombers, s.score.guns, s.score.points, s.score.chain,
           s.score.waves, s.tally.fighters, s.tally.bombers, s.tally.landings, s.tally.banked,
@@ -272,6 +273,11 @@ Seat read_seat(ByteReader& r) {
     s.last.sos = bit(flags, 5);
     s.hangar = bit(flags, 6);
     s.sos_used = bit(flags, 7);
+    const std::uint8_t more = r.u8();
+    if (more > 1) {
+        r.fail();
+    }
+    s.bot = bit(more, 0);
     for (int* v :
          {&s.score.fighters, &s.score.bombers, &s.score.guns, &s.score.points, &s.score.chain,
           &s.score.waves, &s.tally.fighters, &s.tally.bombers, &s.tally.landings, &s.tally.banked,

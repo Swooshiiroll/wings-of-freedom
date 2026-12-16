@@ -490,20 +490,40 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
 - **Lobby only** (owner): bots are added, changed and removed only in the lobby, never during a
   battle. So during a battle a bot's row on the PLAYERS page has KICK and BAN greyed too.
 - **Bots take seats:** the Players setting (the most players) counts players and bots together.
+- **Co-op saves** (`coop_saves.md`; owner, 2026-12-15): a save keeps **no bots**. The host fills
+  seats afresh each session. Bots aren't rules, so a save's locked rules don't lock them: the host
+  adds, changes and removes them in any lobby. The save list's PILOTS counts players only.
+- **Built** (#361 step 3, PR 3A):
+  - The host lights a free seat ("—") from the keys or with a click. Its hint reads **Enter: add
+    a bot here.** (proposed).
+  - A bot's panel steps BEHAVIOUR and SKILL with Left and Right. PLANE goes round the players in
+    the game.
+  - Enter on a setting does as ADD BOT or DONE.
+  - **Until step 3C,** a player can't join into a bot's seat: a game whose only free seats are
+    bots' says GAME FULL.
+  - `--seats N --bots` (with `--bot hunter|wingman|wingman-hunter` and `--bot-skill
+    rookie|seasoned|veteran|ace`) flies bots in a shot. `--host --lobby --bots` fills every free
+    seat with one as the lobby opens.
 
 ### What a bot flies
 
 - **The copied player's plane and fits** (owner). If that player changes plane or fits at base,
   the bot takes the change at its next take-off (owner).
-- **That player leaves the game:** the bot keeps the plane and fits it last copied (owner).
+- **That player leaves the game:** the bot keeps the plane and fits it last copied (owner). The
+  same in the lobby, before any battle: it keeps their plane, and a Wingman becomes a Hunter
+  (owner, 2026-12-16). Its panel's PLANE row then shows the plane it kept until the host picks a
+  player; picking a wingman's behaviour with none picked picks the host.
 - It flies that plane's **plain** look (owner), as enemies and the escort do, so the earned looks
   stay the players' own.
 
 ### Behaviour
 
-As the owner picked them from the rounds' descriptions:
+As the owner picked them from the rounds' descriptions. Every bot flies **Turn-Fight**, as the
+escort does (owner, 2026-12-16).
 
-- **Hunter:** goes after the enemies on its own, picking its own targets, like a player.
+- **Hunter:** goes after the enemies on its own, picking its own targets, like a player. It
+  picks the nearest enemy plane, and keeps it until its next look. **With no enemy up** (between
+  waves), it forms up on the nearest player flying until enemies come (owner, 2026-12-16).
 - **Wingman:** keeps station on its player's wing, as the SOS escort keeps station on the players
   (`base.md`), and breaks off to fight enemies near that player.
   - **While its player isn't flying** (at base, waiting to respawn, or joining), it guards **the
@@ -541,7 +561,8 @@ As the owner picked them from the rounds' descriptions:
   (owner), it stays the Runway Time at base for full service, and its take-off counts toward the
   cooldown.
   - **Low** means: guns out of rounds, fuel under 25%, or hit points under 50% (owner; (start)
-    values in tuning).
+    values in tuning). Out of rounds is **every gun and cannon empty** (owner, 2026-12-16): it
+    fights on while anything still fires.
   - A bot that needs to land while the runway is shut calls an SOS if one can be called (below).
     Otherwise it fights on while it has rounds, or keeps close to the nearest player while it has
     none, until the runway opens (owner).

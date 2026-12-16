@@ -525,6 +525,7 @@ MpSample live_sample(const World& w, std::size_t you, const std::vector<std::str
         row.ping_ms = s < pings.size() ? pings[s] : 0;
         row.down = seat.state == SeatState::Down;
         row.host = s == 0;
+        row.bot = seat.bot; // BOT for its ping, its points blank (#361 step 3)
         m.scores.push_back(std::move(row));
     }
     m.wave = w.waves.current;

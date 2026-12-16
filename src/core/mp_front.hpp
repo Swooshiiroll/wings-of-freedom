@@ -34,6 +34,9 @@ enum class MpPage : std::uint8_t {
     Players,   // the pause menu's PLAYERS, over the battle
     Rules,     // the lobby's GAME RULES (#361): the host's to change, a player's to read
     CoopSaves, // Host game's list of co-op saves (design/coop_saves.md), before Host setup
+    // Bots (#361 step 3; design/bots_and_rules.md, Filling a seat), the host's, over the lobby:
+    BotFill,  // a free seat lit: ADD A BOT? YES or NO (owner)
+    BotPanel, // a bot's panel: a new one's (ADD BOT, CANCEL), or a bot's reopened (DONE, REMOVE)
 };
 
 // The Multiplayer menu (owner, 2026-12-13: your pilot name is changed here).
@@ -138,7 +141,21 @@ struct MpFront {
     SlotList coop;
     SlotAction coop_do;
     bool rules_locked = false;
+    // Bots (#361 step 3): the seat being filled or set up; ADD A BOT?'s button (YES 0, NO 1); the
+    // panel's bot (its callsign, setup and plane: the game fills them as it opens), its row lit
+    // (kBotRows: BEHAVIOUR, SKILL, PLANE, then its two buttons), and whether it's new.
+    int bot_seat = -1;
+    int fill_button = 0;
+    std::string bot_name;
+    BotSetup bot_setup{};
+    PlaneId bot_plane = PlaneId::P12E;
+    int bot_row = 0;
+    bool bot_new = true;
 };
+// The bot's panel's rows: its three settings, then its two buttons (ADD BOT and CANCEL, or DONE
+// and REMOVE).
+enum MpBotRow : int { kBotBehaviour, kBotSkill, kBotPlane, kBotOk, kBotOther };
+inline constexpr int kBotRows = 5;
 
 enum class MpAction : std::uint8_t {
     None,
@@ -164,6 +181,12 @@ enum class MpAction : std::uint8_t {
     RulesChanged, // the host changed a game rule (`settings.rules`): to the lobby, and keep it
     CoopSaves,    // Host game, or Host setup's BACK: the game fills `coop` (design/coop_saves.md)
     CoopSave,     // a co-op save picked, made, renamed, copied or deleted: the game does `coop_do`
+    // Bots (#361 step 3), the host's, for seat `bot_seat`:
+    BotNew,    // ADD A BOT?'s YES: the panel opens on a new bot, the game drawing its callsign
+    BotOpen,   // a bot's row chosen: its panel opens, the game filling in its callsign and setup
+    BotAdd,    // the panel's ADD BOT: the bot goes into the seat, as `bot_setup` says
+    BotChange, // its DONE: `bot_setup` is the bot's now
+    BotRemove, // its REMOVE: the seat is free again
 };
 
 // What the lobby's buttons can do now.
@@ -171,9 +194,12 @@ struct LobbyView {
     bool host = false;      // you're the host: Start, Kick, Ban and Save are yours
     bool ready = false;     // you're Ready: the button undoes it
     bool all_ready = false; // everyone is: Start can start
-    // Who's in the lobby, by seat (bit s: seat s taken), and the pilot lit in its list, if they
-    // are (-1 none): Kick, Ban and Save act on them, never on you (seat 0).
+    // Who's in the lobby, by seat (bit s: seat s taken), which seats are bots' (#361 step 3), how
+    // many seats it has, and the pilot lit in its list, if they are one (-1 none, a free seat, or
+    // a bot): Kick, Ban and Save act on them, never on you (seat 0) or a bot.
     std::uint32_t taken = 0;
+    std::uint32_t bots = 0;
+    int seats = 0;
     int pilot = -1;
     std::string pilot_name;
     // The pilot lit came in on a new save, made this game: SAVE is for them alone (a lost key's
@@ -274,6 +300,14 @@ struct MpBox {
 [[nodiscard]] MpBox mp_players_panel(int view_w, int rows) noexcept;
 [[nodiscard]] MpBox mp_players_row(int view_w, int rows, int i) noexcept;
 [[nodiscard]] MpBox mp_players_button(int view_w, int rows, int b) noexcept;
+// Bots (#361 step 3; the step-1 mock-ups' places): ADD A BOT?'s dialog and its YES (0) and NO (1);
+// the bot's panel, its rows (kBotBehaviour..kBotPlane) and its two buttons (kBotOk, kBotOther),
+// a new bot's ADD BOT and CANCEL or a reopened one's DONE and REMOVE.
+[[nodiscard]] MpBox mp_fill_dialog(int view_w, int view_h) noexcept;
+[[nodiscard]] MpBox mp_fill_button(int view_w, int view_h, int b) noexcept;
+[[nodiscard]] MpBox mp_bot_dialog(int view_w, int view_h) noexcept;
+[[nodiscard]] MpBox mp_bot_row(int view_w, int view_h, int row) noexcept;
+[[nodiscard]] MpBox mp_bot_button(int view_w, int view_h, bool fresh, int row) noexcept;
 // The game's end over the battle: its panel for `rows` players, and its BACK TO LOBBY button.
 [[nodiscard]] MpBox mp_summary_panel(int view_w, int rows) noexcept;
 [[nodiscard]] MpBox mp_summary_button(int view_w, int rows) noexcept;

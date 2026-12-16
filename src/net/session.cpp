@@ -152,10 +152,17 @@ struct Host::Impl {
     HostOptions options;
     std::vector<ENetPeer*> seats; // a player's connection by seat; the host's own (0) is empty
     std::vector<std::unique_ptr<Joiner>> joiners;
+    std::uint32_t bots = 0; // the bots' seats (#361 step 3): a bit per seat
 
+    [[nodiscard]] bool bot_seat(std::size_t s) const noexcept {
+        return s < 32 && ((bots >> s) & 1u) != 0;
+    }
+
+    // The first seat with nobody in it: a bot's isn't free (until #361 step 3C, a game whose only
+    // free seats are bots' is full).
     [[nodiscard]] int free_seat() const noexcept {
         for (std::size_t s = 1; s < seats.size(); ++s) {
-            if (seats[s] == nullptr) {
+            if (seats[s] == nullptr && !bot_seat(s)) {
                 return static_cast<int>(s);
             }
         }
@@ -210,9 +217,12 @@ struct Host::Impl {
         r.version = options.version;
         r.host = options.name;
         r.mode = options.mode;
-        r.players =
-            static_cast<std::uint8_t>(1 + std::count_if(seats.begin(), seats.end(),
-                                                        [](ENetPeer* p) { return p != nullptr; }));
+        // The players in, and the bots: the most players counts both (#361, owner).
+        int in = 1;
+        for (std::size_t s = 1; s < seats.size(); ++s) {
+            in += seats[s] != nullptr || bot_seat(s) ? 1 : 0;
+        }
+        r.players = static_cast<std::uint8_t>(in);
         r.max_players = static_cast<std::uint8_t>(options.max_players);
         r.password = !options.password.empty();
         r.port = host != nullptr ? host->address.port : options.port;
@@ -504,6 +514,7 @@ bool Host::open(const HostOptions& options) {
     m.host->intercept = intercept;
     g_hosts.emplace_back(m.host, &m);
     m.seats.assign(static_cast<std::size_t>(m.options.max_players), nullptr);
+    m.bots = 0;
     return true;
 }
 
@@ -644,6 +655,10 @@ int Host::ping_ms(int seat) const noexcept {
 int Host::players() const noexcept {
     return static_cast<int>(std::count_if(impl_->seats.begin(), impl_->seats.end(),
                                           [](ENetPeer* p) { return p != nullptr; }));
+}
+
+void Host::set_bot_seats(std::uint32_t bots) noexcept {
+    impl_->bots = bots & ~1u; // (never the host's own seat)
 }
 
 // --- Client -------------------------------------------------------------------------------------

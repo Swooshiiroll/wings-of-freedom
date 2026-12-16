@@ -329,9 +329,10 @@ TEST_CASE("The screens' data: the page's state, and the lobby's from your seat")
     lobby_join(l, 2, "WREN", PlaneId::P26A);
     lobby_ready(l, 2, true);
     mp_to_lobby(f);
-    m = front_sample(f, &l, 2); // WREN's view
-    REQUIRE(m.players.size() == 2);
-    CHECK(m.you == 1);
+    m = front_sample(f, &l, 2);     // WREN's view
+    REQUIRE(m.players.size() == 3); // every seat, in seat order (#361 step 3)
+    CHECK(m.players[1].empty);      // (the free seat between)
+    CHECK(m.you == 2);
     CHECK(m.players[static_cast<std::size_t>(m.you)].name == "WREN");
     CHECK(m.you_ready);
     CHECK(m.settings.rules.enemy_nations == kEnemyUK);
@@ -532,11 +533,13 @@ TEST_CASE("The host lights a pilot from the buttons; KICK and BAN ask twice, nev
     CHECK(f.lobby_button == kLobbyKick);
     CHECK(key(f, MenuInput::Select, view()) == MpAction::None);
     CHECK(key(f, MenuInput::Select, view()) == MpAction::Kick);
-    // OSPREY gone: nobody lit, and KICK isn't left lit.
+    // OSPREY gone: their seat stays lit, free now (#361 step 3: the host lights free seats too,
+    // to fill them with bots), and KICK isn't left lit.
     Lobby gone = l;
     lobby_leave(gone, 1);
     mp_settle(f, lobby_view_of(f, &gone, 0, true));
-    CHECK(f.lobby_pilot == -1);
+    CHECK(f.lobby_pilot == 1);
+    CHECK(lobby_view_of(f, &gone, 0, true).pilot == -1); // nobody to kick
     CHECK(f.lobby_button == kLobbyReady);
     // A player has no list: Up steps the buttons as before.
     MpFront p = at_menu();

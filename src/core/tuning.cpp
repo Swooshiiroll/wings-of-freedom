@@ -26,7 +26,7 @@ struct IntKey {
 };
 
 // Every value, in the file's order. The int ranges match validate(GroundParams&).
-constexpr std::array<FloatKey, 254> kFloats = {{
+constexpr std::array<FloatKey, 261> kFloats = {{
     {"Camera: how far ahead it looks (u), and how fast that swings round after a turn (per s)",
      "camera.lead_u", [](Tuning& t) -> float& { return t.camera.lead_u; }, 0.0f, 400.0f},
     {nullptr, "camera.lead_ease", [](Tuning& t) -> float& { return t.camera.lead_ease; }, 0.1f,
@@ -298,6 +298,21 @@ constexpr std::array<FloatKey, 254> kFloats = {{
      [](Tuning& t) -> float& { return t.rules.mp.formation_back_u; }, 0.0f, 500.0f},
     {nullptr, "mp.countdown_s", [](Tuning& t) -> float& { return t.rules.mp.countdown_s; }, 0.0f,
      60.0f},
+    {"Bots (#361, design/bots_and_rules.md): the waves whose enemies Rookie, Seasoned and Veteran "
+     "fly as; Ace's aim error (degrees) and time between looks (s); and \"low\", when a bot goes "
+     "home to land: fuel under this share, or hit points under this share",
+     "bots.rookie_wave", [](Tuning& t) -> float& { return t.rules.bots.rookie_wave; }, 1.0f, 20.0f},
+    {nullptr, "bots.seasoned_wave", [](Tuning& t) -> float& { return t.rules.bots.seasoned_wave; },
+     1.0f, 20.0f},
+    {nullptr, "bots.veteran_wave", [](Tuning& t) -> float& { return t.rules.bots.veteran_wave; },
+     1.0f, 20.0f},
+    {nullptr, "bots.ace_aim_deg", [](Tuning& t) -> float& { return t.rules.bots.ace_aim_deg; },
+     0.0f, 20.0f},
+    {nullptr, "bots.ace_reaction_s",
+     [](Tuning& t) -> float& { return t.rules.bots.ace_reaction_s; }, 0.02f, 2.0f},
+    {nullptr, "bots.low_fuel", [](Tuning& t) -> float& { return t.rules.bots.low_fuel; }, 0.0f,
+     1.0f},
+    {nullptr, "bots.low_hp", [](Tuning& t) -> float& { return t.rules.bots.low_hp; }, 0.0f, 1.0f},
     {"Network: a player silent this long drops out (s)", "net.timeout_s",
      [](Tuning& t) -> float& { return t.net.timeout_s; }, 1.0f, 120.0f},
     {"Cockpit damage: a mark for each of this share of your hit points lost; the share of marks "

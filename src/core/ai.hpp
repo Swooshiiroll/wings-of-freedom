@@ -169,8 +169,12 @@ struct Pilot {
     bool hurt = false;      // the player has damaged or rammed it
     bool counted = false;   // already counted as a kill
     bool friendly = false;  // your escort, not an enemy
-    bool leaving = false;   // the escort heading home
-    int escort_by = -1;     // an escort plane that has damaged or rammed it
+    bool leaving = false;   // the escort heading home (a bot: home to land)
+    // A bot's pilot (#361 step 3, core/bot_ai.hpp): kept in its seat, never in World::pilots, so
+    // its plane is a teammate's. Its orders (bot_command) pick its target and ward, and it holds
+    // fire with a teammate in line its rounds could hit.
+    bool bot = false;
+    int escort_by = -1; // an escort plane that has damaged or rammed it
     // Multiplayer (core/seats.hpp): the player an escort covers, and how much damage each player
     // has done to this plane (its kill goes to whoever did the most).
     int ward = 0;
@@ -183,6 +187,26 @@ struct Pilot {
 // What the pilot asks of its plane this tick.
 [[nodiscard]] InputCommand ai_command(Pilot& p, const World& world, const Rules& rules,
                                       Rng& rng) noexcept;
+
+// A bot's orders for a tick (core/bot_ai.hpp, #361 step 3): what its pilot is to do.
+enum class BotDo : std::uint8_t {
+    Hunt,   // go after plane `body`, as an enemy fighter goes after you
+    Guard,  // keep station on plane `body`'s wing (Pilot::station_*), fighting what comes near it
+    Home,   // fly south, to land over the edge
+    Circle, // circle over (x, y) at height z, fighting what comes near
+};
+struct BotOrder {
+    BotDo what = BotDo::Guard;
+    int body = 0;
+    float x = 0.0f;
+    float y = 0.0f;
+    float z = 0.0f;
+};
+// What a bot's pilot asks of its plane this tick, on its orders: the enemy pilot's flying and
+// fighting (ai_command), its Turn-Fight style and skill its own. With `hold_fire` (out of rounds)
+// it stays by the one it guards, whatever comes.
+[[nodiscard]] InputCommand bot_command(Pilot& p, const BotOrder& o, const World& world,
+                                       const Rules& rules, Rng& rng) noexcept;
 
 // After a tick's moves and hits: an attack plane on its run that a player's or an escort's round
 // hit this tick (not a bomb's blast), or with a player or escort within attack_break_u of it, is

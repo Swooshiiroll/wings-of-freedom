@@ -210,6 +210,24 @@ TEST_CASE("A full game, or the host's own rule (a ban), refuses") {
     CHECK(full->refuse.reason == RefuseReason::Full);
 }
 
+TEST_CASE("A joiner never takes a bot's seat; with only bots' seats free the game is full") {
+    // (#361 step 3: until step 3C lets a joiner take a bot's seat.)
+    Net net;
+    Host h;
+    REQUIRE(h.open(options())); // four seats
+    h.set_bot_seats(0b0110u);   // bots in seats 1 and 2
+    std::vector<HostEvent> events;
+    Client first;
+    const auto in = join(h, first, player("Osprey", 5), events);
+    REQUIRE(in);
+    REQUIRE(in->kind == ClientEvent::Kind::Welcomed);
+    CHECK(in->welcome.seat == 3);
+    Client second;
+    const auto full = join(h, second, player("Wren", 7), events);
+    REQUIRE(full);
+    CHECK(full->refuse.reason == RefuseReason::Full);
+}
+
 TEST_CASE("Inputs reach the host from their seat, and the host's data reaches the player") {
     Net net;
     Host h;

@@ -70,6 +70,7 @@ struct Rules {
     AutoTargetParams autotarget;
     BaseParams base;
     MpParams mp;
+    BotParams bots; // the bots' skills and "low" (#361)
     // A game option (settings.txt), not tuning: how singleplayer's own rounds judge height. The
     // enemy's, and the collisions, are the game rules' (World::match.rules, #361).
     HeightRule height_rule = HeightRule::Forgiving;

@@ -241,6 +241,7 @@ TEST_CASE("A snapshot crosses whole, and is cut to the player") {
     w.base.out_s = 3.5f;
     w.base.window_cleared = true;
     w.seats[2].sos_used = true; // Once per Player
+    w.seats[2].bot = true;      // a bot's seat (#361 step 3)
     // Seat 1 has snapshots up to 60 ticks in.
     const std::vector<std::uint32_t> ended(w.bodies.size(), 0);
     const Snapshot s = make_snapshot(w, 1, 77, 60, ended);
@@ -284,7 +285,10 @@ TEST_CASE("A snapshot crosses whole, and is cut to the player") {
         CHECK(got.seats[i].tally == s.seats[i].tally);
         CHECK(got.seats[i].deaths == s.seats[i].deaths);
         CHECK(got.seats[i].sos_used == s.seats[i].sos_used);
+        CHECK(got.seats[i].bot == s.seats[i].bot);
     }
+    CHECK(got.seats[2].bot);
+    CHECK_FALSE(got.seats[1].bot);
     CHECK(got.own == s.own);
     REQUIRE(got.others.size() == s.others.size());
     for (std::size_t i = 0; i < s.others.size(); ++i) {

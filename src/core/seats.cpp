@@ -22,6 +22,17 @@ namespace {
            !b.damage.going_down;
 }
 
+// A player's seat, not a bot's (#361 step 3).
+[[nodiscard]] bool player(const World& w, int s) noexcept {
+    return !w.seats[at(s)].bot;
+}
+
+// A player flying (bots aren't "the players flying": a bot keeps nobody's multiplier going, takes
+// no share, and has no SOS vote yet, design/bots_and_rules.md).
+[[nodiscard]] bool player_up(const World& w, int s) noexcept {
+    return player(w, s) && fit_to_fly(w, s);
+}
+
 // A new sortie's score: nothing yet, earning as the last did (the secret plane's doesn't).
 [[nodiscard]] RunScore fresh(const RunScore& old) noexcept {
     RunScore s;
@@ -84,7 +95,8 @@ void reset_chains(World& w) noexcept {
 // This tick's points (design/multiplayer.md; the game rules' Points and Multiplier, #361): a kill
 // pays by the Points rule, into each player's own chain while a player is in the air, at x1
 // otherwise; the kill itself counts for whoever did it the most damage; the escort's kills go into
-// the SOS's pot.
+// the SOS's pot. A bot is never paid: its kills pay the players (design/bots_and_rules.md, Points
+// and scoring).
 void score_seats(World& w, const Rules& rules) {
     const GameRules& g = w.match.rules;
     const ScoreParams p = score_params(rules.score, g);
@@ -99,10 +111,10 @@ void score_seats(World& w, const Rules& rules) {
         }
     }
     // The multiplier carries on only while a player is in the air (owner): with none, everyone's
-    // resets, and kills pay x1 and build nothing.
+    // resets, and kills pay x1 and build nothing. A bot in the air doesn't keep it going (owner).
     std::vector<int> flying;
     for (int s = 0; s < static_cast<int>(w.seats.size()); ++s) {
-        if (fit_to_fly(w, s)) {
+        if (player_up(w, s)) {
             flying.push_back(s);
         }
     }
@@ -110,12 +122,12 @@ void score_seats(World& w, const Rules& rules) {
     if (!anyone_up) {
         reset_chains(w);
     }
-    // Everyone in the game: a joiner not yet off the ground (in the Hangar, or waiting for the
-    // wave's clear) earns from their take-off (owner, 2026-12-13).
+    // Every player in the game: a joiner not yet off the ground (in the Hangar, or waiting for the
+    // wave's clear) earns from their take-off (owner, 2026-12-13). Bots never earn.
     std::vector<int> playing;
     for (int s = 0; s < static_cast<int>(w.seats.size()); ++s) {
         const SeatState st = w.seats[at(s)].state;
-        if (st != SeatState::Empty && st != SeatState::Joining) {
+        if (player(w, s) && st != SeatState::Empty && st != SeatState::Joining) {
             playing.push_back(s);
         }
     }
@@ -127,6 +139,18 @@ void score_seats(World& w, const Rules& rules) {
             score.points += points; // x1, outside the chain
         }
     };
+    // Among the players flying; with none, every player in the game (owner), each share rounded
+    // half up.
+    const auto pay_split = [&](int base) {
+        const std::vector<int>& among = anyone_up ? flying : playing;
+        if (!among.empty()) {
+            const auto share = static_cast<int>(
+                std::floor(static_cast<float>(base) / static_cast<float>(among.size()) + 0.5f));
+            for (const int s : among) {
+                pay(s, share);
+            }
+        }
+    };
     // `base` by the Points rule; `by` the seat credited (-1: none).
     const auto pay_kill = [&](int base, int by) {
         switch (g.points) {
@@ -136,22 +160,22 @@ void score_seats(World& w, const Rules& rules) {
             }
             break;
         case PointsRule::Individual:
-            if (by >= 0) {
+            if (by >= 0 && w.seats[at(by)].bot) {
+                // A bot's (owner): a wingman's pay the player it's guarding; a hunter's are split
+                // as Split's.
+                const int to = w.seats[at(by)].pays;
+                if (std::find(playing.begin(), playing.end(), to) != playing.end()) {
+                    pay(to, base);
+                } else {
+                    pay_split(base);
+                }
+            } else if (by >= 0) {
                 pay(by, base);
             }
             break;
-        case PointsRule::Split: {
-            // Among the players flying; with none, every player in the game (owner).
-            const std::vector<int>& among = anyone_up ? flying : playing;
-            if (!among.empty()) {
-                const auto share = static_cast<int>(
-                    std::floor(static_cast<float>(base) / static_cast<float>(among.size()) + 0.5f));
-                for (const int s : among) {
-                    pay(s, share);
-                }
-            }
+        case PointsRule::Split:
+            pay_split(base);
             break;
-        }
         }
     };
     for (const Event& e : w.events) {
@@ -188,7 +212,8 @@ void landed(World& w, const Rules& rules, int s) {
     Seat& seat = w.seats[at(s)];
     const Body& b = w.bodies[at(s)];
     const bool sos = land(w, s);
-    if (sos && seat.score.earns) { // the secret plane earns nothing, as in singleplayer
+    // (The secret plane earns nothing, as in singleplayer; nor does a bot, #361.)
+    if (sos && seat.score.earns && !seat.bot) {
         seat.score.points += w.match.escort_pot;
     }
     seat.last = payout(seat.score, b, plane_of(rules, b).damage, rules.score, sos);
@@ -232,7 +257,14 @@ void crashed(World& w, const Rules& /*rules*/, int s) {
     // (Leaving the game sends a plane down: that's nobody's teamkill.)
     const bool teamkill = killer >= 0 && killer != s && !seat.leaving;
     int kept = 0; // the victim's unbanked points carried into the next life (+1:-1)
-    if (teamkill) {
+    if (teamkill && (seat.bot || w.seats[at(killer)].bot)) {
+        // A bot's teamkill, or a bot's down (owner): counted, but nothing taken from a bot or
+        // paid by one; a player downed by a bot loses or keeps their own as a victim does.
+        ++w.seats[at(killer)].teamkills;
+        if (!seat.bot && g.penalty == Penalty::PlusMinus) {
+            kept = seat.score.points;
+        }
+    } else if (teamkill) {
         Seat& k = w.seats[at(killer)];
         ++k.teamkills;
         // The Penalty (owner): only unbanked points move, never below 0.
@@ -255,8 +287,9 @@ void crashed(World& w, const Rules& /*rules*/, int s) {
     seat.score = fresh(seat.score); // your own multiplier resets (Timed and Per Wave)
     seat.score.points = kept;
     seat.hurt_by.clear();
-    if (g.multiplier == MultiplierRule::Persistent && !seat.leaving) {
-        reset_chains(w); // a player shot down resets everyone's (owner); leaving isn't that
+    if (g.multiplier == MultiplierRule::Persistent && !seat.leaving && !seat.bot) {
+        // A player shot down resets everyone's (owner); leaving isn't that, nor is a bot down.
+        reset_chains(w);
     }
     if (seat.leaving) {
         seat = Seat{};
@@ -287,6 +320,14 @@ int players_in_game(const World& w) noexcept {
 }
 
 int players_flying(const World& w) noexcept {
+    int n = 0;
+    for (int s = 0; s < static_cast<int>(w.seats.size()); ++s) {
+        n += player_up(w, s) ? 1 : 0;
+    }
+    return n;
+}
+
+int seats_flying(const World& w) noexcept {
     int n = 0;
     for (int s = 0; s < static_cast<int>(w.seats.size()); ++s) {
         n += fit_to_fly(w, s) ? 1 : 0;
@@ -397,12 +438,13 @@ void seats_sos(World& w, const Rules& rules, std::span<const InputCommand> comma
     const int seats = static_cast<int>(w.seats.size());
     // The SOS rule says whose SOS there is to call (#361): the runway must be shut.
     const bool open_to_call = runway_shut(base) && w.match.rules.sos != SosRule::Disabled;
+    // (Bots neither call nor confirm an SOS yet: #361 step 3B gives them their vote.)
     const auto pressed = [&](int s) {
-        return at(s) < commands.size() && commands[at(s)].sos && fit_to_fly(w, s);
+        return at(s) < commands.size() && commands[at(s)].sos && player_up(w, s);
     };
     const auto all_confirmed = [&] {
         for (int s = 0; s < seats; ++s) {
-            if (fit_to_fly(w, s) && ((m.sos.confirmed >> s) & 1u) == 0u) {
+            if (player_up(w, s) && ((m.sos.confirmed >> s) & 1u) == 0u) {
                 return false;
             }
         }
@@ -548,11 +590,11 @@ void seats_tick(World& w, const Rules& rules) {
         }
     }
     // The game ends when every player in the fight is down at once (joiners still waiting to take
-    // off aren't in it yet).
+    // off aren't in it yet). Bots don't keep it going (owner).
     bool any = false;
     bool all_down = true;
     for (const Seat& seat : w.seats) {
-        if (seat.state == SeatState::Empty || seat.state == SeatState::Joining) {
+        if (seat.bot || seat.state == SeatState::Empty || seat.state == SeatState::Joining) {
             continue;
         }
         any = true;

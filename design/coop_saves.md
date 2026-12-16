@@ -101,6 +101,9 @@ data file for the save.
   host's BACK says "Rules are locked. Back to the lobby." (owner); a player's still says the host
   sets them.
 - The LAN list shows the save's name beside the host's (owner).
+- **Bots** (`bots_and_rules.md`, #361 step 3; owner, 2026-12-15): a save keeps none, and the host
+  fills seats with them afresh each session, locked rules or not. PILOTS counts players only: a
+  bot has no data file and banks nothing (its kills pay the players by the Points rule).
 
 ## Today's multiplayer saves
 

@@ -131,7 +131,9 @@ struct Tuning {
 // 49 (#361): the game rules set what mp.base_s, mp.respawn_s, mp.sos_confirm_s, base.closed_s
 // and score.chain_window_s did (Runway Time, Delay, Vote Timer, Runway Cooldown, Mult. Timer), so
 // those keys go.
-inline constexpr int kTuningFormat = 49;
+// 50 (#361): the bots' skills and "low" (bots.rookie_wave, seasoned_wave, veteran_wave,
+// ace_aim_deg, ace_reaction_s, low_fuel, low_hp).
+inline constexpr int kTuningFormat = 50;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.

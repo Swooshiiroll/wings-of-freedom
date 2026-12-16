@@ -73,9 +73,13 @@ void spawn_escort(World& w, const Rules& rules) {
         return;
     }
     // A plane of each nation to take the escort's planes from: the caller's first, flying or not,
-    // then the first of the wards of each other nation, in the same order.
+    // then the first of the wards of each other nation, in the same order. A bot's plane isn't
+    // one (#361: the escort's fighters are the players' nations only, owner).
     std::vector<int> by_nation{caller};
     for (const int s : wards) {
+        if (w.seats[static_cast<std::size_t>(s)].bot) {
+            continue;
+        }
         const Nation n = plane_type(w.bodies[static_cast<std::size_t>(s)].type).nation;
         if (std::none_of(by_nation.begin(), by_nation.end(), [&](int other) {
                 return plane_type(w.bodies[static_cast<std::size_t>(other)].type).nation == n;
@@ -293,7 +297,8 @@ void base_tick(World& w, const Rules& rules, float dt) {
             say(w, EventKind::RunwayOpened, at);
         }
     }
-    if (s.escort_in_s >= 0.0f && (!seats || players_flying(w) > 0)) {
+    // (It covers bots as it covers players, #361: it comes for either.)
+    if (s.escort_in_s >= 0.0f && (!seats || seats_flying(w) > 0)) {
         s.escort_in_s -= dt;
         if (s.escort_in_s <= 0.0f) {
             s.escort_in_s = -1.0f;

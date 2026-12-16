@@ -26,8 +26,9 @@ namespace wof {
 // seat's own SOS, and each flak gun's nation (#361); 8: the game rules in the lobby message, in
 // place of its enemy, friendly fire, penalty, aim and collisions (#361, step 2C); 9: the co-op
 // save's name in the lobby message and the LAN reply (design/coop_saves.md); 10: a SaveUpdate says
-// whether the host refused the Hangar change it answers (INSUFFICIENT FUNDS, coop_saves.md).
-inline constexpr std::uint32_t kNetProtocol = 10;
+// whether the host refused the Hangar change it answers (INSUFFICIENT FUNDS, coop_saves.md); 11:
+// bots (#361 step 3): a bot's mark in the lobby message's seats, the roster's and the snapshot's.
+inline constexpr std::uint32_t kNetProtocol = 11;
 inline constexpr std::uint16_t kDefaultPort = 47815;    // (proposed, design/multiplayer.md)
 inline constexpr std::uint32_t kLanMagic = 0x4C464F57u; // "WOFL": a LAN query or reply
 inline constexpr std::size_t kKeyBytes = 32;            // a public key
@@ -207,9 +208,11 @@ struct LanReply {
 [[nodiscard]] std::vector<std::uint8_t> encode(const Inputs& m);
 [[nodiscard]] std::vector<std::uint8_t> encode_bye();
 
-// Every seat's pilot name, by seat ("" for an empty seat).
+// Every seat's pilot name, by seat ("" for an empty seat), and which are bots' (a bit per seat,
+// #361 step 3: a bot coming or going isn't news).
 struct Roster {
     std::vector<std::string> names;
+    std::uint32_t bots = 0;
     friend bool operator==(const Roster&, const Roster&) = default;
 };
 [[nodiscard]] std::vector<std::uint8_t> encode(const Roster& m);

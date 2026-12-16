@@ -39,7 +39,7 @@ TEST_CASE("Players come and go, and the screen lists them in seat order with the
     CHECK(lobby_count(l) == 3);
     CHECK(lobby_taken(l) == 0b111u);
     const std::vector<LobbyPlayer> p = lobby_players(l);
-    REQUIRE(p.size() == 3);
+    REQUIRE(p.size() == 4); // every seat, a free one as an empty row (#361 step 3)
     CHECK(p[0].name == "KESTREL");
     CHECK(p[0].host);
     CHECK(p[1].name == "OSPREY");
@@ -47,9 +47,17 @@ TEST_CASE("Players come and go, and the screen lists them in seat order with the
     CHECK(p[2].name == "WREN");
     CHECK(p[2].colour == 2);
     CHECK_FALSE(p[2].host);
+    CHECK_FALSE(p[2].empty);
+    CHECK(p[3].empty);
+    CHECK(p[3].colour == 3);
     lobby_leave(l, 1);
     CHECK(lobby_count(l) == 2);
     CHECK(lobby_taken(l) == 0b101u);
+    // A gap stays in its place: the list is in seat order, the free seat between.
+    const std::vector<LobbyPlayer> gap = lobby_players(l);
+    REQUIRE(gap.size() == 4);
+    CHECK(gap[1].empty);
+    CHECK(gap[2].name == "WREN");
     // A seat that isn't there is ignored.
     lobby_join(l, 9, "NOBODY", PlaneId::P26A);
     lobby_leave(l, -1);

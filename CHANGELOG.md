@@ -123,6 +123,38 @@ them under its version (see CLAUDE.md, "Releasing").
   closes its fitting screen. A refused change's answer says so (`SaveText::refused`, protocol 10),
   and the Hangar or fitting screen shows INSUFFICIENT FUNDS for 3 seconds (`Hangar::refused`,
   `Fitting::refused`; `--menu mp-hangar-refused`).
+- **Bots, in the lobby and the battle** (#361, step 3A, `design/bots_and_rules.md`):
+  - **The lobby:**
+    - The host lights any seat in the pilot list, which now lists every seat in seat order.
+      Enter or a click on a free one asks ADD A BOT? (`MpPage::BotFill`). YES opens the bot's panel
+      (`MpPage::BotPanel`: BEHAVIOUR, SKILL, PLANE; ADD BOT, CANCEL), its callsign drawn from the
+      owner's list (`draw_callsign`).
+    - A bot's row reopens it (DONE, REMOVE). Its dialogs' places are `mp_fill_*` and `mp_bot_*`,
+      shared by the mouse and the drawing.
+    - `LobbySeat::bot`/`setup` (`lobby_add_bot`, `lobby_set_bot`, `lobby_remove_bot`,
+      `lobby_bots`). A bot is always Ready, and the most players counts it. KICK, BAN and SAVE are
+      greyed for one (`LobbyView::bots`), PLAYERS too.
+    - The session puts no joiner in a bot's seat (`Host::set_bot_seats`). Until step 3C a game
+      whose only free seats are bots' is full.
+  - **Its plane:** a bot copies its player's plane and fits, plain, taking their changes at its
+    next take-off (`bots_follow`). When that player leaves, in the lobby or a battle, it keeps the
+    plane and a Wingman hunts (owner).
+  - **In the battle,** a bot is a seat flown by a pilot kept in it (`Seat::brain`, never in
+    `World::pilots`, so it's a teammate):
+    - `fly_bots` (new `core/bot_ai.*`) fills its command before `step()` on the host. It is
+      hands-off in the opening; low (every gun empty, fuel under 25%, hit points under 50%) and
+      the runway open, home to land; otherwise as a Hunter, Wingman or Wingman-then-hunter.
+    - Its flying and fighting are `ai.cpp`'s `bot_command` (Turn-Fight, owner; skill by
+      `bot_skill`). A Hunter with no enemy up forms up on the nearest player (owner).
+    - The rules leave it out: never paid, its kills paying the players by the Points rule
+      (Individual: a wingman's to its player, `Seat::pays`, a hunter's split). It keeps nobody's
+      multiplier going and doesn't keep the game going. Its teamkills move no points, and its
+      crash resets nobody under Persistent. No SOS vote yet (3B). Its rounds use the Enemy
+      Aiming Tolerance, and the escort's nations are the players'.
+  - **On the network:** a bot's mark in the lobby message, the roster (no JOINED news for one)
+    and the snapshot's seats (BOT on the scoreboard): protocol 11.
+  - **Tuning:** `bots.*` (the skills' waves, Ace's aim and reaction, "low"), format 50.
+  - **Shots:** `--seats N --bots` (`--bot`, `--bot-skill`), and `--host --lobby --bots`.
 - **Bigger land, and a 16-mile map** (#342): the land is drawn at about real size next to your
   plane, which looked far too big for it: fields 100 to 400 m a side (they were 45 to 110 m),
   roads 8 u wide on a 2,048 u grid, the river 96 u wide with a bend every 1,024 u, and the front

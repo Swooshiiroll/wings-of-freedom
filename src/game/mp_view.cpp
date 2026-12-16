@@ -455,41 +455,40 @@ void lobby_361(SDL_Renderer* r, const MpSample& m, int w, int h) {
                          : "ARROWS OR MOUSE   ENTER: CHOOSE   ESC: LEAVE");
 }
 
-// Two buttons side by side, centred in a dialog at `y`.
-void button_pair(SDL_Renderer* r, const SDL_FRect& d, float y, const char* a, float aw,
-                 const char* b, float bw, int lit) {
-    const float gap = 8.0f;
-    const float left = d.x + std::floor((d.w - aw - gap - bw) * 0.5f);
-    button(r, {left, y, aw, 16.0f}, a, lit == 0, true);
-    button(r, {left + aw + gap, y, bw, 16.0f}, b, lit == 1, true);
-}
-
 // The host lit a free seat (owner, 2026-12-14: ADD A BOT?, and nothing more).
 void fill_dialog(SDL_Renderer* r, const MpSample& m, int w, int h) {
     lobby_361(r, m, w, h);
-    const SDL_FRect d = dialog(r, w, h, 200.0f, 56.0f);
+    const SDL_FRect d = dialog(r, w, h, 200.0f, 56.0f); // (mp_fill_dialog's place)
     centred(r, d.x, d.w, d.y + 10.0f, "ADD A BOT?", kTitle);
-    button_pair(r, d, d.y + 30.0f, "YES", 64.0f, "NO", 64.0f, m.fill_button);
+    button(r, rect(mp_fill_button(w, h, 0)), "YES", m.fill_button == 0, true);
+    button(r, rect(mp_fill_button(w, h, 1)), "NO", m.fill_button == 1, true);
 }
 
 // The bot's panel: its behaviour, skill and whose plane it copies (owner); a new one's ADD BOT or
 // CANCEL, a reopened one's DONE or REMOVE.
 void bot_dialog(SDL_Renderer* r, const MpSample& m, int w, int h) {
     lobby_361(r, m, w, h);
-    const SDL_FRect d = dialog(r, w, h, 320.0f, 140.0f);
+    const SDL_FRect d = dialog(r, w, h, 320.0f, 140.0f); // (mp_bot_dialog's place)
     centred(r, d.x, d.w, d.y + 8.0f, (m.bot_new ? "NEW BOT: " : "BOT: ") + m.bot_name, kTitle);
-    const std::size_t copies = static_cast<std::size_t>(std::max(0, m.bot.copies));
-    const LobbyPlayer* whose = copies < m.players.size() ? &m.players[copies] : nullptr;
+    // The players list is in seat order, so its row is the seat's. Once its player has left
+    // (copies -1), it keeps the plane it last copied (owner, 2026-12-16).
+    const auto copies = static_cast<std::size_t>(std::max(0, m.bot.copies));
+    const LobbyPlayer* whose =
+        m.bot.copies >= 0 && copies < m.players.size() && !m.players[copies].empty
+            ? &m.players[copies]
+            : nullptr;
     const std::string pilot = whose != nullptr ? whose->name : "?";
     const bool wing = flies_wing(m.bot.behaviour);
     // A wingman copies the player it flies with, so PLANE picks that player (owner).
     const std::string rows[3][2] = {
         {"BEHAVIOUR", bot_behaviour_name(m.bot.behaviour)},
         {"SKILL", bot_skill_name(m.bot.skill)},
-        {wing ? "WINGS FOR" : "PLANE", wing ? pilot : pilot + "'S"},
+        {wing ? "WINGS FOR" : "PLANE", whose == nullptr ? short_plane_name(m.bot_plane)
+                                       : wing           ? pilot
+                                                        : pilot + "'S"},
     };
     for (int i = 0; i < 3; ++i) {
-        const SDL_FRect b{d.x + 8.0f, d.y + 24.0f + fw(i) * 13.0f, d.w - 16.0f, 12.0f};
+        const SDL_FRect b = rect(mp_bot_row(w, h, i));
         const bool lit = i == m.bot_row;
         if (lit) {
             fill(r, b, kRowLit);
@@ -500,6 +499,11 @@ void bot_dialog(SDL_Renderer* r, const MpSample& m, int w, int h) {
     if (whose != nullptr) {
         centred(r, d.x, d.w, d.y + 68.0f,
                 fit_text("Flies a copy of " + pilot + "'s " + short_plane_name(whose->plane) + ".",
+                         chars_in(d.w - 16.0f)),
+                kDim);
+    } else {
+        centred(r, d.x, d.w, d.y + 68.0f,
+                fit_text("Keeps the " + short_plane_name(m.bot_plane) + " it last copied.",
                          chars_in(d.w - 16.0f)),
                 kDim);
     }
@@ -515,11 +519,10 @@ void bot_dialog(SDL_Renderer* r, const MpSample& m, int w, int h) {
         centred(r, d.x, d.w, y, line, kDim);
         y += 10.0f;
     }
-    if (m.bot_new) {
-        button_pair(r, d, d.y + 114.0f, "ADD BOT", 72.0f, "CANCEL", 64.0f, m.bot_row - 3);
-    } else {
-        button_pair(r, d, d.y + 114.0f, "DONE", 64.0f, "REMOVE", 72.0f, m.bot_row - 3);
-    }
+    button(r, rect(mp_bot_button(w, h, m.bot_new, kBotOk)), m.bot_new ? "ADD BOT" : "DONE",
+           m.bot_row == kBotOk, true);
+    button(r, rect(mp_bot_button(w, h, m.bot_new, kBotOther)), m.bot_new ? "CANCEL" : "REMOVE",
+           m.bot_row == kBotOther, true);
 }
 
 // --- The host's powers (#338 PR 7; design/multiplayer.md, The host's powers) ---
