@@ -158,15 +158,24 @@ struct Host::Impl {
         return s < 32 && ((bots >> s) & 1u) != 0;
     }
 
-    // The first seat with nobody in it: a bot's isn't free (until #361 step 3C, a game whose only
-    // free seats are bots' is full).
-    [[nodiscard]] int free_seat() const noexcept {
+    // A joiner's seat: the first with nobody in it; with none, a random bot's (#361 step 3C,
+    // owner: the bot gives it up). -1: every seat is a player's, the game is full.
+    [[nodiscard]] int free_seat() const {
+        std::vector<int> bot_seats;
         for (std::size_t s = 1; s < seats.size(); ++s) {
-            if (seats[s] == nullptr && !bot_seat(s)) {
+            if (seats[s] != nullptr) {
+                continue;
+            }
+            if (!bot_seat(s)) {
                 return static_cast<int>(s);
             }
+            bot_seats.push_back(static_cast<int>(s));
         }
-        return -1;
+        if (bot_seats.empty()) {
+            return -1;
+        }
+        const auto pick = random_bytes()[0] % bot_seats.size();
+        return bot_seats[pick];
     }
 
     // A player in (or the host) with this name, other than one with this key.

@@ -111,7 +111,7 @@ void spawn_escort(World& w, const Rules& rules) {
 
 void dismiss_escort(World& w) noexcept {
     for (Pilot& p : w.pilots) {
-        if (p.friendly) {
+        if (p.friendly && !p.bot) { // (a bot flying on off its seat isn't the escort, #361 3C)
             p.leaving = true;
         }
     }
@@ -440,8 +440,10 @@ int escorts_flying(const World& w) noexcept {
     int n = 0;
     for (const Pilot& p : w.pilots) {
         const Body& b = w.bodies[static_cast<std::size_t>(p.body)];
-        n += p.friendly && !p.leaving && b.outcome == Outcome::Flying && !b.damage.going_down ? 1
-                                                                                              : 0;
+        n += p.friendly && !p.bot && !p.leaving && b.outcome == Outcome::Flying &&
+                     !b.damage.going_down
+                 ? 1
+                 : 0;
     }
     return n;
 }

@@ -387,7 +387,8 @@ The owner approved a mock-up of each on 2026-12-12 (#338, PR 2); they're built i
   - The host lights a free seat and fills it with a bot (ADD A BOT?, then its panel). Lighting a
     bot reopens its panel, to change or REMOVE it.
   - Bots are always Ready, and the most players counts them.
-  - A joiner never takes a bot's seat until step 3C: with only bots' seats free, the game is full.
+  - A joiner with no free seat takes a random bot's seat (step 3C), in the lobby or a battle. The
+    bot is back when they leave. The game is full only when every seat is a player's.
 
 ## In the game
 

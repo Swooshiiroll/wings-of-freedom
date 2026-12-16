@@ -210,22 +210,33 @@ TEST_CASE("A full game, or the host's own rule (a ban), refuses") {
     CHECK(full->refuse.reason == RefuseReason::Full);
 }
 
-TEST_CASE("A joiner never takes a bot's seat; with only bots' seats free the game is full") {
-    // (#361 step 3: until step 3C lets a joiner take a bot's seat.)
+TEST_CASE("A joiner takes an empty seat first; with none, a bot's; full only with players") {
+    // (#361 step 3C: a joiner with no empty seat takes a random bot's, owner.)
     Net net;
     Host h;
     REQUIRE(h.open(options())); // four seats
-    h.set_bot_seats(0b0110u);   // bots in seats 1 and 2
+    h.set_bot_seats(0b0110u);   // bots in seats 1 and 2, seat 3 empty
     std::vector<HostEvent> events;
     Client first;
     const auto in = join(h, first, player("Osprey", 5), events);
     REQUIRE(in);
     REQUIRE(in->kind == ClientEvent::Kind::Welcomed);
-    CHECK(in->welcome.seat == 3);
+    CHECK(in->welcome.seat == 3); // the empty seat, not a bot's
     Client second;
-    const auto full = join(h, second, player("Wren", 7), events);
+    const auto bot1 = join(h, second, player("Wren", 7), events);
+    REQUIRE(bot1);
+    REQUIRE(bot1->kind == ClientEvent::Kind::Welcomed);
+    const int took = bot1->welcome.seat;
+    CHECK((took == 1 || took == 2)); // a bot's
+    Client third;
+    const auto bot2 = join(h, third, player("Kite", 8), events);
+    REQUIRE(bot2);
+    REQUIRE(bot2->kind == ClientEvent::Kind::Welcomed);
+    CHECK(bot2->welcome.seat == 3 - took); // the other bot's
+    Client fourth;
+    const auto full = join(h, fourth, player("Hawk", 9), events);
     REQUIRE(full);
-    CHECK(full->refuse.reason == RefuseReason::Full);
+    CHECK(full->refuse.reason == RefuseReason::Full); // every seat a player's
 }
 
 TEST_CASE("Inputs reach the host from their seat, and the host's data reaches the player") {

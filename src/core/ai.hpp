@@ -174,6 +174,10 @@ struct Pilot {
     // its plane is a teammate's. Its orders (bot_command) pick its target and ward, and it holds
     // fire with a teammate in line its rounds could hit.
     bool bot = false;
+    // A bot flying on off its seat (step 3C): a player joined into seat `bot_seat` and waits in
+    // the Hangar. It's in World::pilots, `friendly`, flown as the escort is (its orders
+    // fly_bots's); `leaving` once that player takes off (neutral: home, and no enemy's target).
+    int bot_seat = -1;
     int escort_by = -1; // an escort plane that has damaged or rammed it
     // Multiplayer (core/seats.hpp): the player an escort covers, and how much damage each player
     // has done to this plane (its kill goes to whoever did the most).

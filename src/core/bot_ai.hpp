@@ -37,7 +37,22 @@ void seat_bot(World& w, const Rules& rules, int s, const BotSetup& setup);
 // - a Hunter (and a bot whose player has left): after the nearest enemy plane; with none up, on
 //   the nearest player's wing (owner); with no player flying either, over the base.
 // It also says whose kills it earns under Points Individual (Seat::pays: the player it guards).
-// (Its votes on an SOS are seats_sos's, core/seats.hpp.)
+// (Its votes on an SOS are seats_sos's, core/seats.hpp.) And it gives each loose bot (below) its
+// orders, as a Hunter's.
 void fly_bots(World& w, const Rules& rules, std::span<InputCommand> commands);
+
+// --- A player joins into a bot's seat (#361 step 3C; design/bots_and_rules.md, Seats) ---
+
+// A player joins into bot seat `s`: its plane, if flying, flies on off the seat as a loose bot, a
+// friendly pilot of its own in World::pilots (Pilot::bot, bot_seat = s) flown as the escort is;
+// the seat is empty, for join_seat. Returns the loose bot's body, or -1 (it wasn't flying).
+int displace_bot(World& w, const Rules& rules, int s);
+// That player took off: the loose bots from seat `s` turn neutral (owner): home to land, and no
+// enemy's target.
+void bots_neutral(World& w, int s) noexcept;
+// That player left and seat `s` is empty: its bot back in it, set up as `setup`. A loose bot from
+// it still flying and not yet neutral (its player never took off) simply carries on in its seat
+// (owner, 2026-12-16); otherwise it's down, back by the Life Rule (owner): never under Permadeath.
+void bot_back(World& w, const Rules& rules, int s, const BotSetup& setup);
 
 } // namespace wof

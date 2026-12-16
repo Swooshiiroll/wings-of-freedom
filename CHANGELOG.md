@@ -170,6 +170,22 @@ them under its version (see CLAUDE.md, "Releasing").
   - **The escort:** for a bot's call, its planes are still the players' nations (the first
     player's, with none flying).
   - Protocol 12 (the new event), tuning format 51.
+- **A joiner takes a bot's seat** (#361, step 3C, `design/bots_and_rules.md`, Seats):
+  - **Which seat:** with no empty seat, a joiner takes a random bot's (`free_seat`), in the lobby
+    or a battle. GAME FULL only when every seat is a player's.
+  - **The bot benched:** `HostLink` keeps its callsign, setup and plane. In a battle its plane
+    flies on off the seat (`displace_bot`) as a loose bot, a friendly pilot in `World::pilots`
+    (`Pilot::bot`, `bot_seat`), with a Hunter's orders from `fly_bots`. The joiner waits in the
+    Hangar as any late joiner.
+  - **When they take off,** it turns neutral (`bots_neutral`): home over the south edge, no
+    enemy's target (`pick_prey`, `nearest_foe`), and nothing counted if it's shot down. The
+    escort's dismissal leaves it alone, and its kills pay as a hunter's.
+  - **When they leave,** the bot is back: in the lobby at once; in a battle once their plane is
+    down (`bot_back`). If they never took off, it carries on in its seat where it was (owner);
+    otherwise it's down, back by the Life Rule. The game hears it through
+    `HostLink::take_returned` (its plane, its save state, a callsign taken meanwhile).
+  - **News:** a player's game words JOINED and LEFT with `roster_notice`, a bot's coming and
+    going being no news.
 - **Bigger land, and a 16-mile map** (#342): the land is drawn at about real size next to your
   plane, which looked far too big for it: fields 100 to 400 m a side (they were 45 to 110 m),
   roads 8 u wide on a 2,048 u grid, the river 96 u wide with a bend every 1,024 u, and the front

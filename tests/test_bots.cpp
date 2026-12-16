@@ -1148,3 +1148,192 @@ TEST_CASE("Without bots, fly_bots changes nothing") {
     fly_bots(alone, r, one); // singleplayer: no seats, nothing to do
     CHECK(one[0].turn == 0);
 }
+
+// --- A player joins into a bot's seat (#361 step 3C) ---
+
+TEST_CASE("A player into a bot's seat: its plane flies on off the seat, the seat theirs") {
+    Rules r;
+    World w = game(r, 3);
+    seat_bot(w, r, 2, BotSetup{});
+    const Body was = w.bodies[2];
+    const int loose = displace_bot(w, r, 2);
+    REQUIRE(loose == 3); // a body of its own, after the seats'
+    CHECK(w.seats[2].state == SeatState::Empty);
+    CHECK_FALSE(w.seats[2].bot);
+    CHECK(w.bodies[2].outcome != Outcome::Flying); // the seat's own, parked
+    const Body& b = w.bodies[3];
+    CHECK(b.outcome == Outcome::Flying);
+    CHECK(b.x == was.x);
+    CHECK(b.y == was.y);
+    CHECK(b.type == was.type);
+    CHECK(b.look == Look::Plain);
+    REQUIRE(w.pilots.size() == 1);
+    CHECK(w.pilots[0].bot);
+    CHECK(w.pilots[0].friendly);
+    CHECK(w.pilots[0].bot_seat == 2);
+    CHECK_FALSE(w.pilots[0].leaving);
+    CHECK(team_of(w, loose) == Team::Escort); // a teammate, never an enemy or a kill
+    // Their seat, in the Hangar: it counts once for the waves; the bot flying on doesn't.
+    join_seat(w, 2, true);
+    CHECK(w.seats[2].state == SeatState::Joining);
+    CHECK(players_in_game(w) == 3);
+    // Its orders, as a Hunter's: the nearest enemy.
+    const int e = enemy(w, r, 600.0f, 1200.0f);
+    w.bodies[static_cast<std::size_t>(e)].unhurt = true;
+    std::vector<InputCommand> cmds(3);
+    fly_bots(w, r, cmds);
+    CHECK(w.pilots[0].duty == Duty::Hunt);
+    CHECK(w.pilots[0].target == e);
+    // The escort sent home after an SOS isn't it.
+    w.base.escort_leave_s = 0.01f;
+    step(w, cmds, r);
+    CHECK_FALSE(w.pilots[0].leaving);
+    // A bot not flying: nothing flies on. A player's seat: nothing at all.
+    World v = game(r, 2);
+    seat_bot(v, r, 1, BotSetup{});
+    v.seats[1].state = SeatState::Down;
+    CHECK(displace_bot(v, r, 1) == -1);
+    CHECK(v.seats[1].state == SeatState::Empty);
+    CHECK(v.pilots.empty());
+    CHECK(displace_bot(v, r, 0) == -1);
+    CHECK(v.seats[0].state == SeatState::Flying);
+}
+
+TEST_CASE("When its seat's player takes off, the bot turns neutral: home, and no enemy's target") {
+    Rules r;
+    World w = game(r, 2);
+    seat_bot(w, r, 1, BotSetup{});
+    const int loose = displace_bot(w, r, 1);
+    REQUIRE(loose >= 0);
+    join_seat(w, 1, false); // out of the Hangar: they take off at once (no wave up)
+    std::vector<InputCommand> cmds(2);
+    step(w, cmds, r);
+    REQUIRE(w.seats[1].state == SeatState::Flying);
+    REQUIRE(w.pilots.size() == 1);
+    CHECK(w.pilots[0].leaving);
+    // An enemy beside it doesn't pick it: a player instead.
+    Body& home = w.bodies[static_cast<std::size_t>(loose)];
+    const int foe = static_cast<int>(w.bodies.size());
+    spawn_fighter(w, r, PlaneId::He51B, Style::Turn, Skill{}, home.x + 100.0f, home.y + 100.0f,
+                  home.z, 180.0f);
+    Pilot& enemy_pilot = w.pilots.back();
+    REQUIRE(enemy_pilot.body == foe);
+    static_cast<void>(ai_command(enemy_pilot, w, r, w.rng));
+    CHECK(enemy_pilot.target != loose);
+    CHECK(seat_of(w, enemy_pilot.target) >= 0);
+    // Shot down on its way: nothing comes of it.
+    World v = game(r, 2);
+    seat_bot(v, r, 1, BotSetup{});
+    const int down = displace_bot(v, r, 1);
+    join_seat(v, 1, false);
+    step(v, cmds, r);
+    v.bodies[static_cast<std::size_t>(down)].outcome = Outcome::ShotDown;
+    step(v, cmds, r);
+    CHECK_FALSE(std::any_of(v.events.begin(), v.events.end(), [down](const Event& e) {
+        return (e.kind == EventKind::EnemyDown || e.kind == EventKind::PlayerDown) && e.who == down;
+    }));
+    CHECK(v.seats[1].deaths == 0);
+}
+
+TEST_CASE("A neutral bot flies home over the south edge, and is gone") {
+    Rules r;
+    World w = game(r, 2);
+    seat_bot(w, r, 1, BotSetup{});
+    const int loose = displace_bot(w, r, 1);
+    join_seat(w, 1, false);
+    bool gone = false;
+    for (int t = 0; t < 60 * kTicksPerSecond && !gone; ++t) {
+        std::vector<InputCommand> cmds(2);
+        fly_bots(w, r, cmds);
+        step(w, cmds, r);
+        gone = w.bodies[static_cast<std::size_t>(loose)].outcome == Outcome::ReturnedHome;
+    }
+    CHECK(gone);
+}
+
+TEST_CASE("Its player leaves before ever taking off: the bot simply carries on in its seat") {
+    Rules r;
+    World w = game(r, 2);
+    const BotSetup hunter{BotBehaviour::Hunter, BotSkill::Ace, 0};
+    seat_bot(w, r, 1, hunter);
+    const int loose = displace_bot(w, r, 1);
+    join_seat(w, 1, true); // in the Hangar
+    fly(w, r, 1.0f);       // the bot flies on meanwhile
+    const Body flying = w.bodies[static_cast<std::size_t>(loose)];
+    leave_seat(w, r, 1);
+    REQUIRE(w.seats[1].state == SeatState::Empty);
+    bot_back(w, r, 1, hunter);
+    CHECK(w.seats[1].bot);
+    CHECK(w.seats[1].state == SeatState::Flying);
+    CHECK(w.seats[1].setup == hunter);
+    CHECK(w.bodies[1].outcome == Outcome::Flying);
+    CHECK(w.bodies[1].x == doctest::Approx(flying.x)); // its own plane, where it was
+    CHECK(w.bodies[1].fit == 1);
+    CHECK(w.bodies[static_cast<std::size_t>(loose)].outcome == Outcome::ReturnedHome);
+    CHECK(std::none_of(w.pilots.begin(), w.pilots.end(), [](const Pilot& p) { return p.bot; }));
+}
+
+TEST_CASE("Its player leaves after taking off: the bot comes back by the Life Rule") {
+    const auto back = [](LifeRule life, float seconds) {
+        Rules r;
+        World w = game(r, 2);
+        w.match.rules.life = life;
+        seat_bot(w, r, 1, BotSetup{});
+        displace_bot(w, r, 1);
+        join_seat(w, 1, false);
+        std::vector<InputCommand> cmds(2);
+        step(w, cmds, r); // they take off: the bot neutral
+        REQUIRE(w.seats[1].state == SeatState::Flying);
+        w.seats[1].state = SeatState::AtBase; // landed, then gone: the seat empty at once
+        w.bodies[1].outcome = Outcome::ReturnedHome;
+        leave_seat(w, r, 1);
+        REQUIRE(w.seats[1].state == SeatState::Empty);
+        bot_back(w, r, 1, BotSetup{});
+        CHECK(w.seats[1].bot);
+        CHECK(w.seats[1].state == SeatState::Down); // as if just shot down (owner)
+        CHECK(w.seats[1].deaths == 0);
+        fly(w, r, seconds);
+        return w.seats[1].state;
+    };
+    CHECK(back(LifeRule::Instant, 0.1f) == SeatState::Flying);
+    CHECK(back(LifeRule::TimeDelay, 5.0f) == SeatState::Down); // the Delay: 10 s
+    CHECK(back(LifeRule::TimeDelay, 11.0f) == SeatState::Flying);
+    CHECK(back(LifeRule::Permadeath, 30.0f) == SeatState::Down); // never under Permadeath
+}
+
+TEST_CASE("A bot flying on off its seat: its kills pay the players as a hunter's") {
+    const auto paid = [](PointsRule rule) {
+        Rules r;
+        World w = game(r, 3);
+        w.match.rules.points = rule;
+        seat_bot(w, r, 2, BotSetup{});
+        const int loose = displace_bot(w, r, 2);
+        join_seat(w, 2, true); // their seat, in the Hangar: not yet earning
+        const int e = static_cast<int>(w.bodies.size());
+        spawn_fighter(w, r, PlaneId::He51B, Style::Turn, Skill{}, 30000.0f, 30000.0f, 200.0f,
+                      180.0f);
+        w.events.clear();
+        w.events.push_back(Event{EventKind::EnemyDown, e, loose, 0.0f, 0.0f, 0.0f, 0.0f});
+        seats_score(w, r);
+        CHECK(w.match.escort_pot == 0); // not the SOS's escort
+        return std::vector<int>{w.seats[0].score.points, w.seats[1].score.points,
+                                w.seats[2].score.points};
+    };
+    const int k = Rules{}.score.fighter_points;
+    const int half = static_cast<int>(std::floor(static_cast<float>(k) / 2.0f + 0.5f));
+    CHECK(paid(PointsRule::Shared) == std::vector<int>{k, k, 0});
+    CHECK(paid(PointsRule::Individual) == std::vector<int>{half, half, 0});
+    CHECK(paid(PointsRule::Split) == std::vector<int>{half, half, 0});
+}
+
+TEST_CASE("The roster's news: a player in or out, a bot's coming and going none") {
+    CHECK(roster_notice("", false, "WREN", false) == "WREN JOINED");
+    CHECK(roster_notice("ROBIN", true, "WREN", false) == "WREN JOINED"); // into a bot's seat
+    CHECK(roster_notice("WREN", false, "", false) == "WREN LEFT");
+    CHECK(roster_notice("WREN", false, "ROBIN", true) == "WREN LEFT"); // its bot back
+    CHECK(roster_notice("WREN", false, "KITE", false) == "KITE JOINED");
+    CHECK(roster_notice("", false, "ROBIN", true).empty());     // a bot added
+    CHECK(roster_notice("ROBIN", true, "", false).empty());     // removed
+    CHECK(roster_notice("ROBIN", true, "SWIFT", true).empty()); // renamed
+    CHECK(roster_notice("WREN", false, "WREN", false).empty()); // no change
+}

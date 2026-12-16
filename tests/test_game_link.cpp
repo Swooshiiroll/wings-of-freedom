@@ -270,6 +270,70 @@ TEST_CASE("A bot in the lobby: a player sees it marked, joins past it, and flies
     CHECK_FALSE(p.link.lobby().seats[1].taken);
 }
 
+TEST_CASE("A full lobby: a joiner takes the bot's seat, and it's back when they leave") {
+    // (#361 step 3C; owner: in the lobby too.)
+    Net net;
+    LobbyHost h(2);
+    REQUIRE(h.link.add_bot(1, "ROBIN", PlaneId::P12E, BotSetup{BotBehaviour::Hunter}));
+    PlayerGame p;
+    REQUIRE(
+        p.link.join(Address{"127.0.0.1", h.link.port()}, player("WREN", 4), "0.1.1", "", 20000));
+    run(h, p, [&] { return p.link.has_lobby() && h.link.names()[1] == "WREN"; });
+    REQUIRE(h.link.names()[1] == "WREN");
+    CHECK(p.link.seat() == 1); // the bot's, the only one
+    CHECK(h.link.benched(1));
+    CHECK(h.link.bots() == 0u);
+    CHECK_FALSE(h.link.lobby().seats[1].bot);
+    CHECK(h.link.take_returned().empty());
+    // WREN leaves: ROBIN is back in its seat, as it was.
+    p.link.leave();
+    run(h, p, [&] { return h.link.lobby().seats[1].bot; });
+    REQUIRE(h.link.lobby().seats[1].bot);
+    CHECK(h.link.lobby().seats[1].name == "ROBIN");
+    CHECK(h.link.lobby().seats[1].ready);
+    CHECK(h.link.lobby().seats[1].setup.behaviour == BotBehaviour::Hunter);
+    CHECK(h.link.names()[1] == "ROBIN");
+    CHECK(h.link.bots() == 0b10u);
+    CHECK_FALSE(h.link.benched(1));
+    CHECK(h.link.take_returned() == std::vector<int>{1});
+}
+
+TEST_CASE("In a battle a joiner takes a bot's seat; it flies on, and carries on if they leave") {
+    // (#361 step 3C.)
+    Net net;
+    LobbyHost h(2);
+    REQUIRE(h.link.add_bot(1, "ROBIN", PlaneId::P12E, BotSetup{}));
+    lobby_ready(h.link.lobby(), 0, true);
+    h.start();
+    seat_bot(h.w, h.rules, 1, BotSetup{});
+    for (int i = 0; i < 30; ++i) {
+        h.frame();
+    }
+    REQUIRE(h.w.seats[1].bot);
+    PlayerGame p;
+    p.leave_hangar = false; // they stay in the Hangar: never off the ground
+    REQUIRE(
+        p.link.join(Address{"127.0.0.1", h.link.port()}, player("WREN", 4), "0.1.1", "", 20000));
+    run(h, p, [&] { return h.link.names()[1] == "WREN"; });
+    REQUIRE(h.link.names()[1] == "WREN");
+    // Their seat, in the Hangar; the bot flying on off it.
+    CHECK(h.w.seats[1].state == SeatState::Joining);
+    CHECK_FALSE(h.w.seats[1].bot);
+    const auto loose = std::find_if(h.w.pilots.begin(), h.w.pilots.end(),
+                                    [](const Pilot& pl) { return pl.bot && pl.bot_seat == 1; });
+    REQUIRE(loose != h.w.pilots.end());
+    CHECK_FALSE(loose->leaving);
+    // They leave before taking off: the bot carries on in its seat.
+    p.link.leave();
+    run(h, p, [&] { return h.w.seats[1].bot; });
+    CHECK(h.w.seats[1].bot);
+    CHECK(h.w.seats[1].state == SeatState::Flying);
+    CHECK(
+        std::none_of(h.w.pilots.begin(), h.w.pilots.end(), [](const Pilot& pl) { return pl.bot; }));
+    CHECK(h.link.names()[1] == "ROBIN");
+    CHECK(h.link.take_returned() == std::vector<int>{1});
+}
+
 TEST_CASE("In the lobby a battle's requests are ignored: there's no battle for them") {
     Net net;
     LobbyHost h(2);

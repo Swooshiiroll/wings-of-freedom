@@ -222,6 +222,20 @@ std::string joining_message(const std::string& watching) {
     return said;
 }
 
+std::string roster_notice(const std::string& was, bool was_bot, const std::string& now,
+                          bool now_bot) {
+    if (was == now && was_bot == now_bot) {
+        return "";
+    }
+    if (!now.empty() && !now_bot && (was != now || was_bot)) {
+        return now + " JOINED";
+    }
+    if (!was.empty() && !was_bot && (now.empty() || now_bot)) {
+        return was + " LEFT";
+    }
+    return "";
+}
+
 std::string sos_refused_message(const std::string& caller, const std::string& bot) {
     return caller + " CALLS SOS - " + bot + " SAYS NO";
 }

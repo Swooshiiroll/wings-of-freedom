@@ -144,6 +144,12 @@ struct LobbyPlayer {
 // watching meanwhile, if anyone is flying. JOINING AFTER THIS WAVE - WATCHING OSPREY - LEFT/RIGHT:
 // SWITCH
 [[nodiscard]] std::string joining_message(const std::string& watching);
+// What a player's game says when a seat's pilot changes in the roster (`was` before, `now` after,
+// each with whether it's a bot's; #361 step 3): "WREN JOINED" for a player in (a free seat or a
+// bot's), "WREN LEFT" for one out (the seat free, or its bot back); "" for a bot coming, going or
+// renamed, or no change.
+[[nodiscard]] std::string roster_notice(const std::string& was, bool was_bot,
+                                        const std::string& now, bool now_bot);
 // The strip when a bot says no to an SOS (owner; #361 step 3B): OSPREY CALLS SOS - ROBIN SAYS NO
 [[nodiscard]] std::string sos_refused_message(const std::string& caller, const std::string& bot);
 

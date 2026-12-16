@@ -97,6 +97,14 @@ class HostLink {
     [[nodiscard]] std::uint32_t bots() const noexcept { return bots_; }
     // The seats players left since the last call (the bots copying them keep their planes).
     [[nodiscard]] std::vector<int> take_left();
+    // A player with no free seat takes a random bot's (#361 step 3C): the bot is benched, its
+    // callsign and setup kept, and in a battle its plane flies on off the seat (core/bot_ai.hpp
+    // displace_bot) until they take off. When they leave it's back: in the lobby at once, in a
+    // battle once their plane is down (bot_back). The seats whose bot came back since the last
+    // call, for the game (its plane, its save state).
+    [[nodiscard]] std::vector<int> take_returned();
+    // Whether seat `seat`'s player sits in a bot's seat (its bot benched).
+    [[nodiscard]] bool benched(int seat) const noexcept;
 
     // Multiplayer saves (#338, PR 6b): who came in since the last call (the game finds their save,
     // core/mp_files.hpp), the Hangar changes players sent, and the host's answers.
@@ -134,9 +142,19 @@ class HostLink {
     std::vector<std::uint8_t> lobby_sent_; // the lobby as last sent
     float ping_s_ = 0.0f;                  // until the pings are next read
     std::vector<std::string> names_;
-    std::uint32_t bots_ = 0;              // the bots' seats (#361 step 3)
-    std::vector<int> left_;               // seats players left, for take_left
-    std::vector<PeerInfo> peers_;         // by seat, as they joined (seat -1: none)
+    std::uint32_t bots_ = 0; // the bots' seats (#361 step 3)
+    std::vector<int> left_;  // seats players left, for take_left
+    // A bot whose seat a player took (step 3C), by seat: its callsign, setup and plane.
+    struct Benched {
+        bool on = false;
+        std::string name;
+        BotSetup setup{};
+        PlaneId plane = PlaneId::P12E;
+    };
+    std::vector<Benched> benched_;
+    std::vector<int> returning_;  // in a battle: a bot due back once its seat's plane is down
+    std::vector<int> returned_;   // for take_returned
+    std::vector<PeerInfo> peers_; // by seat, as they joined (seat -1: none)
     std::vector<std::uint8_t> sent_away_; // by seat: 1 kicked, 2 banned, until they've left
     std::vector<std::string> news_;
     std::vector<PeerInfo> joined_;

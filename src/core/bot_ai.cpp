@@ -192,6 +192,102 @@ void fly_bots(World& w, const Rules& rules, std::span<InputCommand> commands) {
             c.sos = true;
         }
     }
+    // The loose bots flying on off their seats (step 3C): a Hunter's orders, for step()'s
+    // ai_command (they're pilots in the world). Once neutral they're on their way home.
+    for (Pilot& p : w.pilots) {
+        if (!p.bot || p.leaving || w.match.over || at(p.body) >= w.bodies.size() ||
+            !fit(w.bodies[at(p.body)])) {
+            continue;
+        }
+        const Body& self = w.bodies[at(p.body)];
+        if (p.duty == Duty::Hunt && p.look_s > kTickSeconds && enemy_up(w, p.target)) {
+            continue; // its target kept until its next look
+        }
+        if (const int prey = nearest_enemy(w, self); prey >= 0) {
+            if (p.duty != Duty::Hunt || p.target != prey) {
+                p.look_s = 0.0f;
+            }
+            p.duty = Duty::Hunt;
+            p.target = prey;
+        } else if (const int ward = nearest_player(w, self); ward >= 0) {
+            p.duty = Duty::Cover; // none up: on a player's wing (owner)
+            p.ward = ward;
+            p.station_right_u = rules.bots.wing_right_u;
+            p.station_ahead_u = -rules.bots.wing_back_u - rules.bots.wing_back_step_u;
+        }
+    }
+}
+
+int displace_bot(World& w, const Rules& /*rules*/, int s) {
+    if (s < 0 || at(s) >= w.seats.size() || at(s) >= w.bodies.size() || !w.seats[at(s)].bot) {
+        return -1;
+    }
+    Seat& seat = w.seats[at(s)];
+    int loose = -1;
+    if (seat.state == SeatState::Flying && fit(w.bodies[at(s)])) {
+        loose = static_cast<int>(w.bodies.size());
+        const Body flying = w.bodies[at(s)]; // (a copy: the vector grows)
+        w.bodies.push_back(flying);
+        Pilot p = seat.brain; // its skill and what it was doing
+        p.body = loose;
+        p.bot = true;
+        p.bot_seat = s;
+        p.friendly = true; // flown as the escort is: a teammate, never a kill
+        p.leaving = false;
+        p.hold_fire = false;
+        p.style = Style::Turn;
+        p.duty = Duty::Hunt;
+        p.target = loose; // (fly_bots gives it its orders before it flies)
+        p.look_s = 0.0f;
+        w.pilots.push_back(p);
+    }
+    // The seat's own plane parked off the battle, and the seat empty for its new player.
+    Body& parked = w.bodies[at(s)];
+    parked.outcome = Outcome::ReturnedHome;
+    parked.damage.going_down = false;
+    seat = Seat{};
+    return loose;
+}
+
+void bots_neutral(World& w, int s) noexcept {
+    for (Pilot& p : w.pilots) {
+        if (p.bot && p.bot_seat == s) {
+            p.leaving = true; // home over the south edge, and gone (as the escort leaves)
+            p.duty = Duty::Cover;
+            p.ward = p.body;
+            p.hold_fire = true;
+        }
+    }
+}
+
+void bot_back(World& w, const Rules& rules, int s, const BotSetup& setup) {
+    if (s < 0 || at(s) >= w.seats.size() || at(s) >= w.bodies.size() ||
+        w.seats[at(s)].state != SeatState::Empty) {
+        return;
+    }
+    // Its player never took off: the loose bot flying on simply carries on in its seat (owner).
+    for (auto it = w.pilots.begin(); it != w.pilots.end(); ++it) {
+        if (!it->bot || it->bot_seat != s || it->leaving || at(it->body) >= w.bodies.size() ||
+            !fit(w.bodies[at(it->body)])) {
+            continue;
+        }
+        Body& loose = w.bodies[at(it->body)];
+        Body back = loose;
+        back.fit = static_cast<std::int8_t>(s);
+        loose.outcome = Outcome::ReturnedHome; // (off the battle, as a plane landed)
+        loose.damage.going_down = false;
+        w.pilots.erase(it);
+        w.bodies[at(s)] = back;
+        seat_bot(w, rules, s, setup);
+        w.seats[at(s)].state = SeatState::Flying;
+        return;
+    }
+    // Otherwise as if it had just been shot down (owner): back by the Life Rule.
+    seat_bot(w, rules, s, setup);
+    Seat& seat = w.seats[at(s)];
+    const GameRules& g = w.match.rules;
+    seat.state = SeatState::Down;
+    seat.timer_s = g.life == LifeRule::TimeDelay ? static_cast<float>(g.delay_s) : 0.0f;
 }
 
 } // namespace wof

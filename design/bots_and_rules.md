@@ -499,8 +499,6 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
   - A bot's panel steps BEHAVIOUR and SKILL with Left and Right. PLANE goes round the players in
     the game.
   - Enter on a setting does as ADD BOT or DONE.
-  - **Until step 3C,** a player can't join into a bot's seat: a game whose only free seats are
-    bots' says GAME FULL.
   - `--seats N --bots` (with `--bot hunter|wingman|wingman-hunter` and `--bot-skill
     rookie|seasoned|veteran|ace`) flies bots in a shot. `--host --lobby --bots` fills every free
     seat with one as the lobby opens.
@@ -609,7 +607,17 @@ The owner's rule (2026-12-14):
   - Enemies don't pick a neutral bot as a target, though stray rounds can still hit it (owner).
 - **That player leaves** (or drops out): their plane goes down, and the bot **comes back in by the
   Life Rule**, as if it had just been shot down (owner). Under Permadeath it doesn't come back.
+  - **If they leave before ever taking off,** the bot simply carries on: back in its seat with
+    its name and scoreboard row, flying where it was (owner, 2026-12-16).
+- **In the lobby,** a joiner with no free seat takes a random bot's seat too, and the bot is back
+  in its seat when they leave (owner, 2026-12-16).
 - **Every seat taken by players:** the joiner is refused (GAME FULL), as today.
+- **Built** (#361 step 3C):
+  - While it flies on, the bot is a plane of its own, flown as the SOS escort is: a teammate,
+    never an enemy or a kill. Its seat, with its name tag and scoreboard row, is the joiner's now.
+  - It flies its plane type stock (its fits were the seat's), and needs no landing.
+  - Its kills pay the players as a hunter's, and the escort leaving after an SOS doesn't send it
+    home.
 
 ### Names and the scoreboard
 

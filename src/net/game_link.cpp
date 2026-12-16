@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <utility>
 
+#include "core/bot_ai.hpp"
 #include "core/seats.hpp"
 #include "core/slots.hpp"
 
@@ -28,6 +29,9 @@ bool HostLink::open(const HostOptions& options, const Lobby& lobby) {
     out_early_.clear();
     bots_ = 0;
     left_.clear();
+    benched_.assign(lobby_.seats.size(), Benched{});
+    returning_.clear();
+    returned_.clear();
     names_[0] = options.name;
     news_.clear();
     joined_.clear();
@@ -176,6 +180,15 @@ std::vector<int> HostLink::take_left() {
     return std::exchange(left_, {});
 }
 
+std::vector<int> HostLink::take_returned() {
+    return std::exchange(returned_, {});
+}
+
+bool HostLink::benched(int seat) const noexcept {
+    const auto s = static_cast<std::size_t>(seat);
+    return seat >= 0 && s < benched_.size() && benched_[s].on;
+}
+
 void HostLink::send_start(int seat, const World& w, bool opening) {
     // The battle's setup as it stands (who's in it now), and the guns on the ground.
     GameStart g = start_;
@@ -210,6 +223,9 @@ void HostLink::end() {
     lobby_end(lobby_);
     waiting_.clear();
     out_early_.clear();
+    // A bot due back (#361 step 3C): its lobby seat is its own already; the battle is over.
+    returned_.insert(returned_.end(), returning_.begin(), returning_.end());
+    returning_.clear();
 }
 
 void HostLink::lobby_frame(float dt) {
@@ -237,6 +253,18 @@ void HostLink::service(World& w, const Rules& rules) {
         const auto seat = static_cast<std::size_t>(e.seat);
         switch (e.kind) {
         case HostEvent::Kind::Joined: {
+            // Into a bot's seat (#361 step 3C: no seat was free): the bot is benched, and in a
+            // battle its plane flies on off the seat until they take off.
+            if (seat < benched_.size() && seat < lobby_.seats.size() && bit_of(bots_, seat)) {
+                const LobbySeat& was = lobby_.seats[seat];
+                benched_[seat] = Benched{true, was.name, was.setup, was.plane};
+                bots_ &= ~(1u << seat);
+                host_.set_bot_seats(bots_);
+                std::erase(returning_, e.seat);
+                if (lobby_.in_game && seat < w.seats.size()) {
+                    static_cast<void>(displace_bot(w, rules, e.seat));
+                }
+            }
             if (seat < names_.size()) {
                 names_[seat] = e.info.name;
                 peers_[seat] = e.info;
@@ -288,6 +316,20 @@ void HostLink::service(World& w, const Rules& rules) {
             }
             lobby_leave(lobby_, e.seat);
             left_.push_back(e.seat); // (the bots copying them keep their planes, #361)
+            // Out of a bot's seat (#361 step 3C): the bot is back, in the lobby at once, in a
+            // battle once their plane is down (below).
+            if (seat < benched_.size() && benched_[seat].on && seat < lobby_.seats.size()) {
+                const Benched b = benched_[seat];
+                benched_[seat] = Benched{};
+                LobbySeat& l = lobby_.seats[seat];
+                l = LobbySeat{true, b.name, b.plane, true, 0};
+                l.bot = true;
+                l.setup = b.setup;
+                names_[seat] = b.name;
+                bots_ |= 1u << seat;
+                host_.set_bot_seats(bots_);
+                (lobby_.in_game ? returning_ : returned_).push_back(e.seat);
+            }
             send_roster();
             {
                 const std::uint8_t away = seat < sent_away_.size() ? sent_away_[seat] : 0;
@@ -354,6 +396,17 @@ void HostLink::service(World& w, const Rules& rules) {
         const PilotMemory::Kept kept =
             at < peers_.size() ? memory_.of(peers_[at]) : PilotMemory::Kept{};
         join_seat(w, s, !out, kept.out, kept.sos_used);
+        return true;
+    });
+    // Bots due back (#361 step 3C), once their seat's last pilot's plane is down: as its own
+    // plane flying on if they never took off, else by the Life Rule (core/bot_ai.hpp bot_back).
+    std::erase_if(returning_, [&](int s) {
+        const auto at = static_cast<std::size_t>(s);
+        if (at >= w.seats.size() || w.seats[at].state != SeatState::Empty) {
+            return false;
+        }
+        bot_back(w, rules, s, at < lobby_.seats.size() ? lobby_.seats[at].setup : BotSetup{});
+        returned_.push_back(s);
         return true;
     });
 }

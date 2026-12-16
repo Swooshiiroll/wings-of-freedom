@@ -3449,6 +3449,52 @@ int main(int argc, char** argv) {
                 }
             }
         };
+        // A bot back in its seat, its player gone (#361 step 3C; HostLink::take_returned): no
+        // save of anyone's goes with the seat; a copied player gone meanwhile is lost to it (the
+        // plane it kept, a wingman hunting); its plane its own again, plain; and a callsign a
+        // player has taken meanwhile drawn anew.
+        const auto bot_returned = [&](int s) {
+            const auto i = static_cast<std::size_t>(s);
+            Lobby& l = host_link.lobby();
+            if (i >= l.seats.size() || !l.seats[i].bot) {
+                return;
+            }
+            if (i < seat_save.size()) {
+                seat_save[i] = -1;
+            }
+            if (i < due_fit.size()) {
+                due_fit[i].reset();
+            }
+            if (i < seat_new_save.size()) {
+                seat_new_save[i] = false;
+            }
+            BotSetup& setup = l.seats[i].setup;
+            const auto c = static_cast<std::size_t>(setup.copies);
+            if (setup.copies >= 0 && (c >= l.seats.size() || !l.seats[c].taken || l.seats[c].bot)) {
+                lose(setup);
+            }
+            const bool in_battle =
+                host_link.in_game() && i < world.seats.size() && world.seats[i].bot;
+            if (in_battle) {
+                world.seats[i].setup = setup;
+            }
+            if (i < bot_fit.size()) {
+                l.seats[i].plane = bot_fit[i].type;
+                if (in_battle) {
+                    if (world.seats[i].state == SeatState::Flying && i < due_fit.size()) {
+                        due_fit[i] = bot_fit[i]; // (its plane carries on: its own at its next)
+                    } else {
+                        fit_seat(s, bot_fit[i], Look::Plain);
+                    }
+                }
+            }
+            for (std::size_t o = 0; o < l.seats.size(); ++o) {
+                if (o != i && l.seats[o].taken && same_name(l.seats[o].name, l.seats[i].name)) {
+                    host_link.rename_bot(s, draw_callsign(host_link.names(), callsign_rng));
+                    break;
+                }
+            }
+        };
         // What the panel's setup flies: its copied player's plane, or the one it kept.
         const auto bot_plane_of = [&](const BotSetup& setup, int seat) -> Fit {
             if (setup.copies >= 0) {
@@ -6119,6 +6165,9 @@ int main(int argc, char** argv) {
                 for (const net::PeerInfo& p : host_link.take_joined()) {
                     seat_joined(p.seat, p.name, p.key, p.ip, Nation::US);
                 }
+                for (const int s : host_link.take_returned()) {
+                    bot_returned(s); // a bot back in its seat, its player gone (step 3C)
+                }
                 for (const net::HostLink::SaveWanted& w : host_link.take_save_changes()) {
                     save_change(w.seat, w.save);
                 }
@@ -6300,10 +6349,13 @@ int main(int argc, char** argv) {
                 for (std::size_t s = 0; joined && !seat_names.empty() && s < now_names.size();
                      ++s) {
                     const std::string was = s < seat_names.size() ? seat_names[s] : std::string();
-                    const bool bot = s < 32 && (((now_bots | seat_bots) >> s) & 1u) != 0;
-                    if (s != you && was != now_names[s] && !bot) {
-                        net_notice =
-                            now_names[s].empty() ? was + " LEFT" : now_names[s] + " JOINED";
+                    const auto bot_in = [s](std::uint32_t mask) {
+                        return s < 32 && ((mask >> s) & 1u) != 0;
+                    };
+                    const std::string said =
+                        roster_notice(was, bot_in(seat_bots), now_names[s], bot_in(now_bots));
+                    if (s != you && !said.empty()) {
+                        net_notice = said;
                         net_notice_s = 4.0f;
                     }
                 }

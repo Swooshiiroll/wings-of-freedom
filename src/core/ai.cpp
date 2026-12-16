@@ -654,13 +654,21 @@ constexpr float kBaseY = 0.0f;
     return b.outcome == Outcome::Flying && !b.damage.going_down;
 }
 
+// A bot gone neutral (#361 step 3C: its seat's new player took off): on its way home, and no
+// enemy's target (owner).
+[[nodiscard]] bool neutral_bot(const World& w, int body) noexcept {
+    return std::any_of(w.pilots.begin(), w.pilots.end(),
+                       [body](const Pilot& p) { return p.body == body && p.bot && p.leaving; });
+}
+
 // An enemy fighter's choice: you or an escort of yours, whichever is nearer.
 [[nodiscard]] int nearest_foe(const World& w, const Body& self) noexcept {
     int pick = 0;
     float best = 1e12f;
     for (std::size_t i = 0; i < w.bodies.size(); ++i) {
         const Body& o = w.bodies[i];
-        if (!fighting_fit(o) || team_of(w, static_cast<int>(i)) == Team::Enemy) {
+        if (!fighting_fit(o) || team_of(w, static_cast<int>(i)) == Team::Enemy ||
+            neutral_bot(w, static_cast<int>(i))) {
             continue;
         }
         const float d = std::hypot(o.x - self.x, o.y - self.y);
@@ -681,7 +689,7 @@ constexpr float kBaseY = 0.0f;
     float best = 1e12f;
     for (const Pilot& p : w.pilots) {
         const Body& o = w.bodies[static_cast<std::size_t>(p.body)];
-        if (!p.friendly || !fighting_fit(o)) {
+        if (!p.friendly || !fighting_fit(o) || (p.bot && p.leaving)) { // (not a neutral bot)
             continue;
         }
         const float d = std::hypot(o.x - self.x, o.y - self.y);

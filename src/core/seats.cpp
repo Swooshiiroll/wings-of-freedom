@@ -179,6 +179,18 @@ void score_seats(World& w, const Rules& rules) {
             break;
         }
     };
+    // A loose bot (flying on off its seat, #361 step 3C): its kills pay as a hunter's (owner).
+    const auto loose_bot = [&w](int body) {
+        return body >= 0 && std::any_of(w.pilots.begin(), w.pilots.end(),
+                                        [body](const Pilot& p) { return p.body == body && p.bot; });
+    };
+    const auto pay_hunter = [&](int base) {
+        if (g.points == PointsRule::Individual) {
+            pay_split(base);
+        } else {
+            pay_kill(base, -1);
+        }
+    };
     for (const Event& e : w.events) {
         if (e.kind == EventKind::WaveArrived) {
             for (Seat& seat : w.seats) {
@@ -189,6 +201,10 @@ void score_seats(World& w, const Rules& rules) {
         } else if (e.kind == EventKind::EnemyDown) {
             const PlaneType& type = plane_type(w.bodies[at(e.who)].type);
             const int base = kill_points(type, p);
+            if (loose_bot(e.by)) {
+                pay_hunter(base);
+                continue;
+            }
             if (e.by >= 0 && team_of(w, e.by) == Team::Escort) {
                 w.match.escort_pot +=
                     static_cast<int>(std::lround(static_cast<float>(base) * p.escort_share));
@@ -200,7 +216,9 @@ void score_seats(World& w, const Rules& rules) {
                 count_kill(w.seats[at(by)].score, type);
             }
         } else if (e.kind == EventKind::FlakDown) {
-            if (const int by = seat_of(w, e.by); by >= 0) {
+            if (loose_bot(e.by)) {
+                pay_hunter(e.damage > 0.5f ? p.flak_heavy : p.flak_light);
+            } else if (const int by = seat_of(w, e.by); by >= 0) {
                 pay_kill(e.damage > 0.5f ? p.flak_heavy : p.flak_light, by); // as a kill (owner)
                 ++w.seats[at(by)].score.guns;
             }
@@ -594,6 +612,7 @@ void seats_tick(World& w, const Rules& rules) {
         case SeatState::Joining:
             if (join_now && !w.match.over && !seat.hangar) {
                 lift_off(w, rules, s, TakeOff::Join);
+                bots_neutral(w, s); // a bot whose seat they took heads home (#361 step 3C)
             }
             break;
         case SeatState::Flying:
