@@ -1234,10 +1234,11 @@ InputCommand bot_command(Pilot& p, const BotOrder& o, const World& world, const 
     }
     const PlaneRules& plane = plane_of(rules, self);
     const AiParams& a = rules.ai;
-    constexpr float kRoundU = 400.0f; // from this far, it flies to the point; nearer, round it
+    // From afar it flies to the point; nearer, round it (bots.circle_round_u).
     const float dx = o.x - self.x;
     const float dy = o.y - self.y;
-    Wish w{std::hypot(dx, dy) > kRoundU ? bearing(dx, dy) : self.heading_deg + 30.0f,
+    Wish w{std::hypot(dx, dy) > rules.bots.circle_round_u ? bearing(dx, dy)
+                                                          : self.heading_deg + 30.0f,
            climb_pitch(o.z - self.z), false, false};
     if (on_fire(self)) { // as any fighter: a dive to blow it out
         w = Wish{self.heading_deg, -plane.flight.pitch_limit_deg, false, false};
@@ -1250,7 +1251,7 @@ InputCommand bot_command(Pilot& p, const BotOrder& o, const World& world, const 
     steer(c, w, self, plane.flight,
           evading || p.doing == Phase::Douse
               ? to_axis(1.0f)
-              : throttle_for(self.speed_u_s, plane.flight.max_level_u_s * 0.8f));
+              : throttle_for(self.speed_u_s, plane.flight.max_level_u_s * rules.bots.circle_speed));
     return c;
 }
 

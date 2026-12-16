@@ -6,6 +6,7 @@
 #include <thread>
 #include <vector>
 
+#include "core/bot_ai.hpp"
 #include "core/seats.hpp"
 #include "core/tuning.hpp"
 #include "core/world.hpp"
@@ -216,6 +217,57 @@ TEST_CASE("Players meet in the lobby, Ready up, fly the battle, and come back to
     run(h, p, [&] { return p.link.playing() && p.link.sync().newest() > 30; });
     REQUIRE(p.link.playing());
     CHECK(p.link.world().tick < 600); // this battle's, not the last one's
+}
+
+TEST_CASE("A bot in the lobby: a player sees it marked, joins past it, and flies with it") {
+    // (#361 step 3; design/bots_and_rules.md, Bots.)
+    Net net;
+    LobbyHost h(3);
+    REQUIRE(h.link.add_bot(1, "ROBIN", PlaneId::P12E, BotSetup{}));
+    CHECK_FALSE(h.link.add_bot(1, "SWIFT", PlaneId::P12E, BotSetup{})); // a bot's already
+    CHECK_FALSE(h.link.add_bot(0, "SWIFT", PlaneId::P12E, BotSetup{})); // the host's
+    CHECK(h.link.names()[1] == "ROBIN");
+    CHECK(h.link.bots() == 0b10u);
+    PlayerGame p;
+    REQUIRE(
+        p.link.join(Address{"127.0.0.1", h.link.port()}, player("WREN", 4), "0.1.1", "", 20000));
+    run(h, p, [&] { return p.link.has_lobby() && lobby_count(p.link.lobby()) == 3; });
+    REQUIRE(p.link.has_lobby());
+    CHECK(p.link.seat() == 2); // never the bot's seat
+    REQUIRE(p.link.lobby().seats.size() == 3);
+    CHECK(p.link.lobby().seats[1].bot);
+    CHECK(p.link.lobby().seats[1].ready);
+    CHECK(p.link.lobby().seats[1].name == "ROBIN");
+    CHECK_FALSE(p.link.lobby().seats[2].bot);
+    run(h, p, [&] { return p.link.names().size() == 3 && p.link.names()[1] == "ROBIN"; });
+    CHECK(p.link.bots() == 0b10u); // the roster says so: no JOINED news for it
+    // Renamed (a player came in with its name): everyone's roster has the new one.
+    h.link.rename_bot(1, "SWIFT");
+    CHECK(h.link.lobby().seats[1].name == "SWIFT");
+    run(h, p, [&] { return p.link.names()[1] == "SWIFT"; });
+    CHECK(p.link.names()[1] == "SWIFT");
+    // The battle: the bot's seat flies, and the player's world has its mark.
+    h.start();
+    seat_bot(h.w, h.rules, 1, BotSetup{});
+    run(h, p, [&] { return p.link.playing() && p.link.sync().newest() > 30; });
+    REQUIRE(p.link.playing());
+    CHECK(h.w.seats[1].state == SeatState::Flying);
+    REQUIRE(p.link.world().seats.size() == 3);
+    CHECK(p.link.world().seats[1].bot);
+    CHECK_FALSE(p.link.world().seats[2].bot);
+    // In a battle it stays: changed or taken out only in the lobby (owner).
+    CHECK_FALSE(h.link.remove_bot(1));
+    CHECK_FALSE(h.link.change_bot(1, BotSetup{BotBehaviour::Hunter}, PlaneId::P12E));
+    // Back in the lobby, it's taken out: the seat is free, for everyone.
+    h.link.end();
+    CHECK(h.link.lobby().seats[1].ready); // (still Ready after the battle)
+    CHECK(h.link.remove_bot(1));
+    CHECK(h.link.bots() == 0u);
+    CHECK(h.link.names()[1].empty());
+    CHECK_FALSE(h.link.remove_bot(1));
+    run(h, p, [&] { return p.link.names()[1].empty() && !p.link.lobby().seats[1].taken; });
+    CHECK(p.link.bots() == 0u);
+    CHECK_FALSE(p.link.lobby().seats[1].taken);
 }
 
 TEST_CASE("In the lobby a battle's requests are ignored: there's no battle for them") {

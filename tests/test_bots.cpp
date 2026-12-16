@@ -8,6 +8,7 @@
 #include "core/bot_ai.hpp"
 #include "core/bots.hpp"
 #include "core/lobby.hpp"
+#include "core/map.hpp"
 #include "core/mp_front.hpp"
 #include "core/net_msg.hpp"
 #include "core/seats.hpp"
@@ -550,6 +551,190 @@ TEST_CASE("A Wingman keeps station on its player's wing, and its kills are their
     CHECK(w.seats[1].brain.ward == 0);
     CHECK(w.seats[1].pays == 0);
     CHECK(apart(w, 0, 1) < 400.0f);
+}
+
+TEST_CASE("A Wingman breaks off to fight an enemy near its player") {
+    Rules r;
+    World w = game(r, 2);
+    seat_bot(w, r, 1, BotSetup{BotBehaviour::Wingman, BotSkill::Veteran, 0});
+    const int e = enemy(w, r, 500.0f, 700.0f); // within the cover range of you
+    std::vector<InputCommand> cmds(2);
+    fly_bots(w, r, cmds);
+    CHECK(w.seats[1].brain.duty == Duty::Cover);
+    CHECK(w.seats[1].brain.target == e); // after it, still your wingman
+    CHECK(w.seats[1].pays == 0);
+}
+
+TEST_CASE("With no player flying, a bot circles over the base, and fights what comes near") {
+    Rules r;
+    World w = game(r, 2);
+    w.seats[0].state = SeatState::AtBase; // you at base for a while
+    w.seats[0].timer_s = 300.0f;
+    w.bodies[0].outcome = Outcome::ReturnedHome;
+    seat_bot(w, r, 1, BotSetup{BotBehaviour::Wingman, BotSkill::Seasoned, 0});
+    const float base_x = static_cast<float>(kMapWidthU) * 0.5f;
+    const float base_y = r.bots.base_circle_u;
+    fly(w, r, 20.0f);
+    REQUIRE(w.seats[1].state == SeatState::Flying);
+    const Body& b = w.bodies[1];
+    CHECK(std::hypot(b.x - base_x, b.y - base_y) < 1200.0f); // round the base, not away
+    CHECK(w.seats[1].pays == -1);
+    // An enemy comes near: it goes for it.
+    const Body me = w.bodies[1];
+    const int e = static_cast<int>(w.bodies.size());
+    spawn_fighter(w, r, PlaneId::He51B, Style::Turn, Skill{}, me.x + 400.0f, me.y + 400.0f, me.z,
+                  180.0f);
+    std::vector<InputCommand> cmds(2);
+    fly_bots(w, r, cmds);
+    CHECK(w.seats[1].brain.duty == Duty::Hunt);
+    CHECK(w.seats[1].brain.target == e);
+}
+
+TEST_CASE("A bot's rounds judge height by the Enemy Aiming Tolerance, not the players'") {
+    // A plane dead ahead of each seat, between the Tight (Strict) band and the Loose (Forgiving)
+    // one above it; the players' rule forced Tight; seat 1 a bot.
+    const auto hits = [](EnemyAim enemy_aim) {
+        Rules r;
+        World w = game(r, 2);
+        w.seats[1].bot = true;
+        w.match.rules.player_aim = PlayerAim::Tight;
+        w.match.rules.enemy_aim = enemy_aim;
+        const float above = (r.weapon.band_strict_u + r.weapon.band_forgiving_u) * 0.5f;
+        for (int s = 0; s < 2; ++s) {
+            const Body me = w.bodies[static_cast<std::size_t>(s)];
+            Body t = new_plane(r, PlaneId::P12E, me.x, me.y + 60.0f, 0.0f);
+            t.z = me.z + above;
+            w.bodies.push_back(t);
+        }
+        std::vector<InputCommand> cmds(2);
+        cmds[0].guns = true;
+        cmds[1].guns = true;
+        std::pair<int, int> got{0, 0}; // the player's hits, the bot's
+        for (int t = 0; t < kTicksPerSecond; ++t) {
+            step(w, cmds, r);
+            for (const Event& e : w.events) {
+                if (e.kind == EventKind::RoundHitPlane) {
+                    got.first += e.by == 0 && e.who == 2 ? 1 : 0;
+                    got.second += e.by == 1 && e.who == 3 ? 1 : 0;
+                }
+            }
+        }
+        return got;
+    };
+    const auto loose = hits(EnemyAim::Loose);
+    CHECK(loose.first == 0); // the player's: Tight, a miss
+    CHECK(loose.second > 0); // the bot's: the enemy's Loose, a hit
+    const auto tight = hits(EnemyAim::Tight);
+    CHECK(tight.second == 0); // the enemy's Tight: the bot misses too
+}
+
+TEST_CASE("A bot holds fire with a teammate in line its rounds could hit") {
+    const auto fires = [](FriendlyFire ff) {
+        Rules r;
+        World w = game(r, 2);
+        w.match.rules.friendly_fire = ff;
+        seat_bot(w, r, 1, BotSetup{BotBehaviour::Hunter, BotSkill::Ace, 0});
+        Body& bot = w.bodies[1];
+        bot.heading_deg = 0.0f;
+        bot.pitch_deg = 0.0f;
+        // You between it and an enemy dead ahead, all at its height.
+        Body& you = w.bodies[0];
+        you.x = bot.x;
+        you.y = bot.y + 90.0f;
+        you.z = bot.z;
+        you.heading_deg = 0.0f;
+        const int e = static_cast<int>(w.bodies.size());
+        spawn_fighter(w, r, PlaneId::He51B, Style::Turn, Skill{}, bot.x, bot.y + 180.0f, bot.z,
+                      180.0f);
+        std::vector<InputCommand> cmds(2);
+        fly_bots(w, r, cmds);
+        CHECK(w.seats[1].brain.target == e);
+        return cmds[1].guns;
+    };
+    CHECK_FALSE(fires(FriendlyFire::All));
+    CHECK_FALSE(fires(FriendlyFire::WeaponsOnly));
+    CHECK(fires(FriendlyFire::None)); // its rounds pass through you: it fires
+    CHECK(fires(FriendlyFire::CollisionsOnly));
+}
+
+TEST_CASE("The SOS escort's planes are the players' nations, and it comes for a bot alone") {
+    // A US player calls it, a bot in a German plane flying too: only US planes come.
+    const auto nations = [](bool bot) {
+        Rules r;
+        r.fits.clear();
+        r.fitted.clear();
+        r.add_fit(Fit{PlaneId::P12E, Outfit{}});
+        r.add_fit(Fit{PlaneId::He51B, Outfit{}});
+        World w;
+        start_seats(w, r, 2, 0b11u);
+        w.seats[1].bot = bot;
+        w.base.closed_s = 90.0f;
+        std::vector<InputCommand> cmds(2);
+        cmds[0].sos = true;
+        cmds[1].sos = true; // (two players: the other confirms; a bot's press is nothing yet)
+        step(w, cmds, r);
+        cmds[0].sos = false;
+        cmds[1].sos = false;
+        bool arrived = false;
+        for (int t = 0; t < 60 * kTicksPerSecond && !arrived; ++t) {
+            step(w, cmds, r);
+            arrived = std::any_of(w.events.begin(), w.events.end(), [](const Event& e) {
+                return e.kind == EventKind::EscortArrived;
+            });
+        }
+        REQUIRE(arrived);
+        std::vector<Nation> out;
+        for (const Pilot& p : w.pilots) {
+            if (p.friendly) {
+                out.push_back(plane_type(w.bodies[static_cast<std::size_t>(p.body)].type).nation);
+            }
+        }
+        return out;
+    };
+    const std::vector<Nation> with_bot = nations(true);
+    REQUIRE_FALSE(with_bot.empty());
+    CHECK(std::all_of(with_bot.begin(), with_bot.end(), [](Nation n) { return n == Nation::US; }));
+    const std::vector<Nation> two_players = nations(false); // (a player's German plane: theirs too)
+    CHECK(std::any_of(two_players.begin(), two_players.end(),
+                      [](Nation n) { return n == Nation::Germany; }));
+
+    // Every player at base, a bot flying: the escort due still comes.
+    Rules r;
+    World w = game(r, 2);
+    w.seats[0].state = SeatState::AtBase;
+    w.seats[0].timer_s = 300.0f;
+    w.bodies[0].outcome = Outcome::ReturnedHome;
+    w.seats[1].bot = true;
+    w.base.escort_in_s = 0.5f;
+    bool arrived = false;
+    std::vector<InputCommand> cmds(2);
+    for (int t = 0; t < 2 * kTicksPerSecond && !arrived; ++t) {
+        step(w, cmds, r);
+        arrived = std::any_of(w.events.begin(), w.events.end(),
+                              [](const Event& e) { return e.kind == EventKind::EscortArrived; });
+    }
+    CHECK(arrived);
+}
+
+TEST_CASE("Once the game is over, bots fly hands-off and its seats stay as they were") {
+    Rules r;
+    World w = game(r, 2);
+    seat_bot(w, r, 1, BotSetup{BotBehaviour::Hunter, BotSkill::Ace, 0});
+    w.bodies[0].outcome = Outcome::Crashed;
+    std::vector<InputCommand> cmds(2);
+    step(w, cmds, r);
+    REQUIRE(w.match.over);
+    const int e = enemy(w, r, 300.0f, 500.0f);
+    static_cast<void>(e);
+    cmds[1].guns = true;
+    fly_bots(w, r, cmds);
+    CHECK(cmds[1].turn == 0);
+    CHECK_FALSE(cmds[1].guns);
+    // The bot shot down now: its row doesn't change under the end.
+    w.bodies[1].outcome = Outcome::ShotDown;
+    fly(w, r, 1.0f);
+    CHECK(w.seats[1].deaths == 0);
+    CHECK(w.seats[1].state == SeatState::Flying);
 }
 
 TEST_CASE("A Hunter goes for the nearest enemy; with none up it forms up on a player") {

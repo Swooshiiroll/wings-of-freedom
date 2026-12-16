@@ -70,12 +70,6 @@ namespace {
     return pick;
 }
 
-constexpr float kWingRightU = 90.0f;    // a wingman's station: this far out per place,
-constexpr float kWingBackU = 40.0f;     // this far behind,
-constexpr float kWingBackStepU = 30.0f; // and this much further per place out (as the escort's)
-constexpr float kBaseCircleU = 900.0f;  // with no player flying: circling this far north of the
-                                        // south edge, over the base
-
 // What bot `s` is to do this tick (fly_bots), and whom its kills pay under Individual.
 // `on_wing`: the wingmen given each player so far this tick, for their stations.
 BotOrder order_for(World& w, const Rules& rules, int s, std::array<int, kMaxSeats>& on_wing) {
@@ -86,15 +80,17 @@ BotOrder order_for(World& w, const Rules& rules, int s, std::array<int, kMaxSeat
         return {BotDo::Home, s};
     }
     const int nearest = nearest_player(w, self);
+    const BotParams& p = rules.bots;
     const auto guard = [&](int ward) {
+        // Several on one player take turns either side, each a place further out.
         const int k = on_wing[at(ward)]++;
         const float side = static_cast<float>(k / 2 + 1) * (k % 2 == 0 ? 1.0f : -1.0f);
-        seat.brain.station_right_u = side * kWingRightU;
-        seat.brain.station_ahead_u = -kWingBackU - kWingBackStepU * std::abs(side);
+        seat.brain.station_right_u = side * p.wing_right_u;
+        seat.brain.station_ahead_u = -p.wing_back_u - p.wing_back_step_u * std::abs(side);
         return BotOrder{BotDo::Guard, ward};
     };
-    const BotOrder over_base{BotDo::Circle, s, static_cast<float>(kMapWidthU) * 0.5f, kBaseCircleU,
-                             w.match.mid_z};
+    const BotOrder over_base{BotDo::Circle, s, static_cast<float>(kMapWidthU) * 0.5f,
+                             p.base_circle_u, w.match.mid_z};
     if (seat.brain.hold_fire) { // out of rounds, the runway shut: by a player, guns cold
         return nearest >= 0 ? guard(nearest) : over_base;
     }
@@ -178,8 +174,10 @@ void fly_bots(World& w, const Rules& rules, std::span<InputCommand> commands) {
         }
         InputCommand& c = commands[at(s)];
         c = InputCommand{};
-        if (opening_now(w) || !fit(w.bodies[at(s)])) {
-            continue; // hands-off in the co-op opening, as everyone is
+        // Hands-off in the co-op opening, as everyone is; and once the game is over, under its
+        // end (bots don't keep it going, nor fight on).
+        if (opening_now(w) || w.match.over || !fit(w.bodies[at(s)])) {
+            continue;
         }
         seat.brain.body = s;
         seat.brain.hold_fire = guns_empty(w.bodies[at(s)]);

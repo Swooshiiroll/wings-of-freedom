@@ -42,6 +42,16 @@ struct BotParams {
     // every gun and cannon empty): it goes home to land.
     float low_fuel = 0.25f;
     float low_hp = 0.5f;
+    // A wingman's station on its player: this far out per place (they take turns either side),
+    // this far behind, and this much further behind per place out (as the escort's).
+    float wing_right_u = 90.0f;
+    float wing_back_u = 40.0f;
+    float wing_back_step_u = 30.0f;
+    // With no player flying: circling over the base, this far north of the south edge; flying to
+    // it from further than this, round it nearer, at this share of its top level speed.
+    float base_circle_u = 900.0f;
+    float circle_round_u = 400.0f;
+    float circle_speed = 0.8f;
 
     friend constexpr bool operator==(const BotParams&, const BotParams&) = default;
 };

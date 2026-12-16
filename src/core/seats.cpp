@@ -530,6 +530,11 @@ void seats_tick(World& w, const Rules& rules) {
     if (!seated(w)) {
         return;
     }
+    // Over (every player was down at once): the seats stay as they were, so the end's scoreboard
+    // is final; a bot still flying changes nothing under it (#361 step 3).
+    if (w.match.over) {
+        return;
+    }
     for (const Event& e : w.events) {
         if ((e.kind == EventKind::RoundHitPlane || e.kind == EventKind::BlastHitPlane) &&
             seat_of(w, e.who) >= 0) {

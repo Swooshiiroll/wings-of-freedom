@@ -26,7 +26,7 @@ struct IntKey {
 };
 
 // Every value, in the file's order. The int ranges match validate(GroundParams&).
-constexpr std::array<FloatKey, 261> kFloats = {{
+constexpr std::array<FloatKey, 267> kFloats = {{
     {"Camera: how far ahead it looks (u), and how fast that swings round after a turn (per s)",
      "camera.lead_u", [](Tuning& t) -> float& { return t.camera.lead_u; }, 0.0f, 400.0f},
     {nullptr, "camera.lead_ease", [](Tuning& t) -> float& { return t.camera.lead_ease; }, 0.1f,
@@ -313,6 +313,21 @@ constexpr std::array<FloatKey, 261> kFloats = {{
     {nullptr, "bots.low_fuel", [](Tuning& t) -> float& { return t.rules.bots.low_fuel; }, 0.0f,
      1.0f},
     {nullptr, "bots.low_hp", [](Tuning& t) -> float& { return t.rules.bots.low_hp; }, 0.0f, 1.0f},
+    {"Bots' flying: a wingman's station, this far out per place, this far behind and this much "
+     "further behind per place out (u); with no player flying, circling over the base this far "
+     "north of the south edge (u), round it within this (u), at this share of top level speed",
+     "bots.wing_right_u", [](Tuning& t) -> float& { return t.rules.bots.wing_right_u; }, 20.0f,
+     500.0f},
+    {nullptr, "bots.wing_back_u", [](Tuning& t) -> float& { return t.rules.bots.wing_back_u; },
+     0.0f, 500.0f},
+    {nullptr, "bots.wing_back_step_u",
+     [](Tuning& t) -> float& { return t.rules.bots.wing_back_step_u; }, 0.0f, 500.0f},
+    {nullptr, "bots.base_circle_u", [](Tuning& t) -> float& { return t.rules.bots.base_circle_u; },
+     100.0f, 10000.0f},
+    {nullptr, "bots.circle_round_u",
+     [](Tuning& t) -> float& { return t.rules.bots.circle_round_u; }, 50.0f, 5000.0f},
+    {nullptr, "bots.circle_speed", [](Tuning& t) -> float& { return t.rules.bots.circle_speed; },
+     0.3f, 1.0f},
     {"Network: a player silent this long drops out (s)", "net.timeout_s",
      [](Tuning& t) -> float& { return t.net.timeout_s; }, 1.0f, 120.0f},
     {"Cockpit damage: a mark for each of this share of your hit points lost; the share of marks "

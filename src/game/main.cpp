@@ -3416,6 +3416,12 @@ int main(int argc, char** argv) {
         };
         // The player in seat `s` left: the bots copying them keep the plane they last copied, and
         // a wingman among them hunts (owner, in the lobby as in a battle, 2026-12-16).
+        const auto lose = [](BotSetup& setup) {
+            setup.copies = -1;
+            if (flies_wing(setup.behaviour)) {
+                setup.behaviour = BotBehaviour::Hunter;
+            }
+        };
         const auto bots_lose = [&](int s) {
             Lobby& l = host_link.lobby();
             for (std::size_t b = 0; b < l.seats.size(); ++b) {
@@ -3423,21 +3429,24 @@ int main(int argc, char** argv) {
                 if (!l.seats[b].bot || setup.copies != s) {
                     continue;
                 }
-                setup.copies = -1;
-                if (flies_wing(setup.behaviour)) {
-                    setup.behaviour = BotBehaviour::Hunter;
-                }
+                lose(setup);
                 if (b < world.seats.size() && world.seats[b].bot && host_link.in_game()) {
                     world.seats[b].setup = setup;
                 }
-                if (mp.page == MpPage::BotPanel && mp.bot_seat == static_cast<int>(b) &&
-                    !mp.bot_new) {
-                    mp.bot_setup = setup; // (its panel, open, shows it)
-                }
             }
-            if (mp.page == MpPage::BotPanel && mp.bot_new && mp.bot_setup.copies == s) {
-                mp.bot_setup.copies = 0; // a new bot copies the host until another is picked
-                mp.bot_plane = host_link.lobby().seats[0].plane;
+            // The panel open on a bot (new or not) with that player picked, saved or not: the
+            // same, its other changes kept. It keeps the plane it has (a new one: theirs).
+            if (mp.page == MpPage::BotPanel && mp.bot_setup.copies == s) {
+                lose(mp.bot_setup);
+                const auto b = static_cast<std::size_t>(mp.bot_seat);
+                if (mp.bot_new) {
+                    if (b < bot_fit.size()) {
+                        bot_fit[b] = copied_fit(s); // (their save, still known by the seat)
+                    }
+                    mp.bot_plane = copied_fit(s).type;
+                } else if (b < l.seats.size()) {
+                    mp.bot_plane = l.seats[b].plane;
+                }
             }
         };
         // What the panel's setup flies: its copied player's plane, or the one it kept.
@@ -3457,6 +3466,15 @@ int main(int argc, char** argv) {
             const auto b = static_cast<std::size_t>(seat);
             if (bot_fit.size() < host_link.lobby().seats.size()) {
                 bot_fit.resize(host_link.lobby().seats.size(), copied_fit(0));
+            }
+            // A pick of a seat with no player in it (they've just left) is theirs no more.
+            if (a == MpAction::BotAdd || a == MpAction::BotChange) {
+                const Lobby& l = host_link.lobby();
+                const auto c = static_cast<std::size_t>(mp.bot_setup.copies);
+                if (mp.bot_setup.copies >= 0 &&
+                    (c >= l.seats.size() || !l.seats[c].taken || l.seats[c].bot)) {
+                    lose(mp.bot_setup);
+                }
             }
             switch (a) {
             case MpAction::BotNew: // a callsign none in the game has (owner)

@@ -153,7 +153,10 @@ them under its version (see CLAUDE.md, "Releasing").
       Aiming Tolerance, and the escort's nations are the players'.
   - **On the network:** a bot's mark in the lobby message, the roster (no JOINED news for one)
     and the snapshot's seats (BOT on the scoreboard): protocol 11.
-  - **Tuning:** `bots.*` (the skills' waves, Ace's aim and reaction, "low"), format 50.
+  - **The game's end:** once it's over, bots fly hands-off and the seats stay as they were
+    (`seats_tick` stops), so the host's end screen is final while bots are still up.
+  - **Tuning:** `bots.*` (the skills' waves, Ace's aim and reaction, "low", a wingman's station,
+    the circle over the base), format 50.
   - **Shots:** `--seats N --bots` (`--bot`, `--bot-skill`), and `--host --lobby --bots`.
 - **Bigger land, and a 16-mile map** (#342): the land is drawn at about real size next to your
   plane, which looked far too big for it: fields 100 to 400 m a side (they were 45 to 110 m),

@@ -25,7 +25,7 @@ namespace wof {
 // pilot (owner) of its skill. Its plane is its seat's fit (Rules::fits), as a player's.
 void seat_bot(World& w, const Rules& rules, int s, const BotSetup& setup);
 // Each flying bot's command this tick, into `commands` (by seat), before step(). By its setup:
-// - the co-op opening: hands-off, as the players fly it;
+// - the co-op opening, or the game over: hands-off;
 // - low with the runway open: home, to land (the Runway Time at base follows, as a player's);
 // - out of rounds with the runway shut: by the nearest player flying, guns cold;
 // - a Wingman: on its player's wing while they fly, else the nearest other player's, fighting what
