@@ -181,8 +181,9 @@ void score_seats(World& w, const Rules& rules) {
     };
     // A loose bot (flying on off its seat, #361 step 3C): its kills pay as a hunter's (owner).
     const auto loose_bot = [&w](int body) {
-        return body >= 0 && std::any_of(w.pilots.begin(), w.pilots.end(),
-                                        [body](const Pilot& p) { return p.body == body && p.bot; });
+        return body >= 0 && std::any_of(w.pilots.begin(), w.pilots.end(), [body](const Pilot& who) {
+                   return who.body == body && who.bot;
+               });
     };
     const auto pay_hunter = [&](int base) {
         if (g.points == PointsRule::Individual) {
