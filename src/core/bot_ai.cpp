@@ -4,12 +4,17 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <numbers>
 
+#include "core/bot_fight.hpp"
 #include "core/damage.hpp"
 #include "core/map.hpp"
+#include "core/targeting.hpp"
 
 namespace wof {
 namespace {
+
+constexpr float kToDeg = 180.0f / std::numbers::pi_v<float>;
 
 [[nodiscard]] std::size_t at(int s) noexcept {
     return static_cast<std::size_t>(s);
@@ -52,22 +57,185 @@ namespace {
                        [body](const Pilot& p) { return p.body == body && !p.friendly; });
 }
 
-// The nearest enemy plane to `self` (-1: none).
-[[nodiscard]] int nearest_enemy(const World& w, const Body& self) noexcept {
-    int pick = -1;
-    float best = 1e12f;
+[[nodiscard]] float apart(const Body& a, const Body& b) noexcept {
+    return std::hypot(a.x - b.x, a.y - b.y);
+}
+
+// A plane on the players' side for an enemy to be attacking (#375): a seat's flying (a player's
+// or a bot's), or a bot flying on off its seat, not yet neutral.
+[[nodiscard]] bool teammate_up(const World& w, int body) noexcept {
+    if (body < 0 || at(body) >= w.bodies.size() || !fit(w.bodies[at(body)])) {
+        return false;
+    }
+    if (at(body) < w.seats.size()) {
+        return w.seats[at(body)].state == SeatState::Flying;
+    }
+    return std::any_of(w.pilots.begin(), w.pilots.end(),
+                       [body](const Pilot& p) { return p.body == body && p.bot && !p.leaving; });
+}
+
+// Each enemy plane in the fight, by body.
+template <typename F> void each_enemy(const World& w, F&& f) {
     for (const Pilot& p : w.pilots) {
-        const Body& o = w.bodies[at(p.body)];
-        if (p.friendly || !fit(o)) {
-            continue;
-        }
-        const float d = std::hypot(o.x - self.x, o.y - self.y);
-        if (d < best) {
-            best = d;
-            pick = p.body;
+        if (!p.friendly && fit(w.bodies[at(p.body)])) {
+            f(p.body, w.bodies[at(p.body)]);
         }
     }
-    return pick;
+}
+
+// An enemy attacking a player or a bot (any of the players' side flying).
+[[nodiscard]] bool attacking_any(const World& w, const Rules& rules, int enemy) noexcept {
+    for (std::size_t i = 0; i < w.bodies.size(); ++i) {
+        // (The cheap test first: the pilots' scan only for a plane it's attacking.)
+        if (attacking(w, rules, enemy, static_cast<int>(i)) &&
+            teammate_up(w, static_cast<int>(i))) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// A bot leaves off defending: no enemy on its tail, no break.
+void forget_attacker(Pilot& p) noexcept {
+    p.attacker = -1;
+    p.attacker_s = 0.0f;
+    p.noticed = false;
+    p.break_s = 0.0f;
+    p.break_from = -1;
+}
+
+// A bot on its shot (#375, owner): its own target within its guns' reach and within bots.shot_deg
+// of its nose (the gauge's lead), so it finishes that first.
+[[nodiscard]] bool on_its_shot(const Pilot& p, const World& w, const Rules& rules) noexcept {
+    if (p.duty != Duty::Hunt || !enemy_up(w, p.target)) {
+        return false;
+    }
+    const AimSolution aim =
+        aim_at(w, rules, at(p.body), p.target, enemy_height_rule(w.match.rules));
+    return aim.locked && aim.lead && std::abs(aim.turn_deg) <= rules.bots.shot_deg;
+}
+
+// Defending (#375): the nearest enemy behind the bot (within bots.tail_deg of its tail) and
+// attacking it. Once that one has been there the bot's notice time (its skill's; 0: at once),
+// it's the bot's target until it isn't on its tail any more, and the moment it's noticed the bot
+// breaks from it (Pilot::break_s, break_from). On its shot at another (on_its_shot) it finishes
+// that first, its notice clock still running, and breaks the moment the shot is over if that enemy
+// is still on its tail. -1: nothing noticed on its tail (or not yet acted on).
+[[nodiscard]] int defend(Pilot& p, const World& w, const Rules& rules, const Body& self) noexcept {
+    int foe = -1;
+    float best = 1e12f;
+    each_enemy(w, [&](int body, const Body& o) {
+        const float off = std::atan2(o.x - self.x, o.y - self.y) * kToDeg - self.heading_deg;
+        const float behind = std::abs(std::remainder(off, 360.0f));
+        const float d = apart(o, self);
+        if (behind >= 180.0f - rules.bots.tail_deg && d < best &&
+            attacking(w, rules, body, p.body)) {
+            best = d;
+            foe = body;
+        }
+    });
+    if (foe < 0) {
+        p.attacker = -1;
+        p.attacker_s = 0.0f;
+        p.noticed = false;
+        return -1;
+    }
+    if (foe != p.attacker) {
+        p.attacker = foe;
+        p.attacker_s = 0.0f;
+        p.noticed = false;
+    }
+    p.attacker_s += kTickSeconds;
+    if (p.attacker_s < bot_flying(rules.bots, p.bot_level).notice_s) {
+        return -1;
+    }
+    if (!p.noticed) {
+        if (p.target != foe && on_its_shot(p, w, rules)) {
+            return -1; // it has seen it, and acts the moment the shot is over
+        }
+        p.noticed = true; // just noticed: it breaks
+        p.break_s = rules.bots.break_s;
+        p.break_from = foe;
+    }
+    return foe;
+}
+
+// A Hunter's target (and a loose bot's, #375): the one it has, kept while it's up and within
+// bots.drop_u; else the nearest enemy attacking a player or a bot; else the best shot, the lowest
+// distance plus bots.pick_turn_u for each degree off its nose. -1: no enemy up.
+[[nodiscard]] int hunt_pick(const World& w, const Rules& rules, const Pilot& p,
+                            const Body& self) noexcept {
+    const BotParams& b = rules.bots;
+    if (p.duty == Duty::Hunt && enemy_up(w, p.target) &&
+        apart(w.bodies[at(p.target)], self) <= b.drop_u) {
+        return p.target;
+    }
+    int threat = -1;
+    float nearest = 1e12f;
+    int shot = -1;
+    float best = 1e12f;
+    each_enemy(w, [&](int body, const Body& o) {
+        const float d = apart(o, self);
+        if (d < nearest && attacking_any(w, rules, body)) {
+            nearest = d;
+            threat = body;
+        }
+        const float off = std::atan2(o.x - self.x, o.y - self.y) * kToDeg - self.heading_deg;
+        const float score = d + b.pick_turn_u * std::abs(std::remainder(off, 360.0f));
+        if (score < best) {
+            best = score;
+            shot = body;
+        }
+    });
+    return threat >= 0 ? threat : shot;
+}
+
+// A Wingman's target (#375): the enemy attacking the plane it guards (`ward`) nearest it, else the
+// enemy nearest it within the cover range. The one it has is kept while it's up and within
+// bots.wing_drop_share of the cover range of that plane, unless it isn't one of that plane's
+// attackers and another enemy is attacking it now: then it goes for that one (owner). An enemy
+// seen attacking that plane is remembered as its attacker (Pilot::wing_threat), and kept as the
+// target while its nose swings off it in the fight; it's forgotten once down or gone, or when the
+// bot's ward changes. (After defending itself, a bot fights on with the enemy it turned on, owner:
+// the one remembered doesn't call it back.) -1: none, back to the wing.
+[[nodiscard]] int wing_pick(const World& w, const Rules& rules, Pilot& p, int ward) noexcept {
+    const Body& guarded = w.bodies[at(ward)];
+    const float range = rules.base.cover_range_u;
+    const auto about = [&](int e) {
+        return enemy_up(w, e) &&
+               apart(w.bodies[at(e)], guarded) <= range * rules.bots.wing_drop_share;
+    };
+    if (p.wing_ward != ward || (p.wing_threat >= 0 && !about(p.wing_threat))) {
+        p.wing_threat = -1; // another player now, or that attacker down or gone
+        p.wing_ward = ward;
+    }
+    const bool kept = p.duty == Duty::Hunt && about(p.target);
+    if (kept && attacking(w, rules, p.target, ward)) {
+        p.wing_threat = p.target;
+    }
+    if (kept && p.wing_threat == p.target) {
+        return p.target; // on one of its player's attackers: kept till it's down or gone
+    }
+    int threat = -1;
+    float threat_d = 1e12f;
+    int near = -1;
+    float near_d = range;
+    each_enemy(w, [&](int body, const Body& o) {
+        const float d = apart(o, guarded);
+        if (d < threat_d && attacking(w, rules, body, ward)) {
+            threat_d = d;
+            threat = body;
+        }
+        if (d < near_d) {
+            near_d = d;
+            near = body;
+        }
+    });
+    if (threat >= 0) {
+        p.wing_threat = threat;
+        return threat;
+    }
+    return kept ? p.target : near;
 }
 
 // What bot `s` is to do this tick (fly_bots), and whom its kills pay under Individual.
@@ -75,44 +243,54 @@ namespace {
 BotOrder order_for(World& w, const Rules& rules, int s, std::array<int, kMaxSeats>& on_wing) {
     Seat& seat = w.seats[at(s)];
     const Body& self = w.bodies[at(s)];
+    Pilot& brain = seat.brain;
     seat.pays = -1;
     if (bot_low(w, rules, s) && !runway_shut(w.base)) {
+        forget_attacker(brain);
         return {BotDo::Home, s};
     }
     const int nearest = nearest_player(w, self);
     const BotParams& p = rules.bots;
-    const auto guard = [&](int ward) {
-        // Several on one player take turns either side, each a place further out.
+    // A place on player `ward`'s wing: several on one player take turns either side, each a place
+    // further out.
+    const auto take_place = [&](int ward) {
         const int k = on_wing[at(ward)]++;
         const float side = static_cast<float>(k / 2 + 1) * (k % 2 == 0 ? 1.0f : -1.0f);
-        seat.brain.station_right_u = side * p.wing_right_u;
-        seat.brain.station_ahead_u = -p.wing_back_u - p.wing_back_step_u * std::abs(side);
+        brain.station_right_u = side * p.wing_right_u;
+        brain.station_ahead_u = -p.wing_back_u - p.wing_back_step_u * std::abs(side);
+    };
+    const auto guard = [&](int ward) {
+        take_place(ward);
         return BotOrder{BotDo::Guard, ward};
     };
     const BotOrder over_base{BotDo::Circle, s, static_cast<float>(kMapWidthU) * 0.5f,
                              p.base_circle_u, w.match.mid_z};
-    if (seat.brain.hold_fire) { // out of rounds, the runway shut: by a player, guns cold
+    if (brain.hold_fire) { // out of rounds, the runway shut: by a player, guns cold
+        forget_attacker(brain);
         return nearest >= 0 ? guard(nearest) : over_base;
     }
     const BotSetup& b = seat.setup;
     const bool own_up = b.copies >= 0 && at(b.copies) < w.seats.size() && player_up(w, b.copies);
     const bool wing = flies_wing(b.behaviour) && b.copies >= 0 &&
                       (b.behaviour == BotBehaviour::Wingman || own_up);
-    if (wing) {
-        // Its player's wing; while they're off the air, the nearest other player's (owner).
-        const int ward = own_up ? b.copies : nearest;
-        if (ward < 0) {
-            return over_base;
-        }
+    // Its player's wing; while they're off the air, the nearest other player's (owner); with no
+    // player flying, round the base, fighting what comes near it.
+    const int ward = !wing ? -1 : own_up ? b.copies : nearest;
+    if (ward >= 0) {
         seat.pays = ward; // its kills pay the player it guards (owner)
-        return guard(ward);
+        take_place(ward); // its own place, kept while it's off fighting, to come back to
     }
-    // A hunter: its target kept until its next look, then the nearest enemy.
-    const Pilot& brain = seat.brain;
-    if (brain.duty == Duty::Hunt && brain.look_s > kTickSeconds && enemy_up(w, brain.target)) {
-        return {BotDo::Hunt, brain.target};
+    // An enemy on its tail, noticed: it defends itself first, whatever it does (#375).
+    if (const int foe = defend(brain, w, rules, self); foe >= 0) {
+        return {BotDo::Hunt, foe};
     }
-    if (const int prey = nearest_enemy(w, self); prey >= 0) {
+    if (wing) {
+        if (const int foe = wing_pick(w, rules, brain, ward >= 0 ? ward : s); foe >= 0) {
+            return {BotDo::Hunt, foe};
+        }
+        return ward >= 0 ? BotOrder{BotDo::Guard, ward} : over_base;
+    }
+    if (const int prey = hunt_pick(w, rules, brain, self); prey >= 0) {
         return {BotDo::Hunt, prey};
     }
     return nearest >= 0 ? guard(nearest) : over_base; // none up: forms up (owner, 2026-12-16)
@@ -120,19 +298,40 @@ BotOrder order_for(World& w, const Rules& rules, int s, std::array<int, kMaxSeat
 
 } // namespace
 
+bool attacking(const World& w, const Rules& rules, int enemy, int plane) noexcept {
+    if (enemy < 0 || plane < 0 || enemy == plane || at(enemy) >= w.bodies.size() ||
+        at(plane) >= w.bodies.size()) {
+        return false;
+    }
+    const Body& e = w.bodies[at(enemy)];
+    const Body& o = w.bodies[at(plane)];
+    if (std::hypot(o.x - e.x, o.y - e.y) > rules.bots.attack_u) {
+        return false;
+    }
+    const float off = std::atan2(o.x - e.x, o.y - e.y) * kToDeg - e.heading_deg;
+    return std::abs(std::remainder(off, 360.0f)) <= rules.bots.attack_deg;
+}
+
 Skill bot_skill(const BotParams& b, const AiParams& ai, BotSkill s) noexcept {
     const auto wave = [](float w) { return static_cast<int>(std::lround(w)); };
+    Skill out = skill_of(ai, 1);
     switch (s) {
     case BotSkill::Rookie:
-        return skill_of(ai, wave(b.rookie_wave));
+        out = skill_of(ai, wave(b.rookie_wave));
+        break;
     case BotSkill::Seasoned:
-        return skill_of(ai, wave(b.seasoned_wave));
+        out = skill_of(ai, wave(b.seasoned_wave));
+        break;
     case BotSkill::Veteran:
-        return skill_of(ai, wave(b.veteran_wave));
+        out = skill_of(ai, wave(b.veteran_wave));
+        break;
     case BotSkill::Ace:
-        return {b.ace_aim_deg, b.ace_reaction_s, ai.avoid_best_frac};
+        out = {b.ace_aim_deg, b.ace_reaction_s, ai.avoid_best_frac};
+        break;
     }
-    return skill_of(ai, 1);
+    // Its collision look-ahead is the bots' own, the same at every level (owner, #375).
+    out.avoid_frac = b.avoid_share;
+    return out;
 }
 
 bool guns_empty(const Body& b) noexcept {
@@ -161,6 +360,7 @@ void seat_bot(World& w, const Rules& rules, int s, const BotSetup& setup) {
     p.phase = Phase::Pursue;
     p.doing = Phase::Pursue;
     p.skill = bot_skill(rules.bots, rules.ai, setup.skill);
+    p.bot_level = setup.skill;          // how it flies a fight (#375)
     p.side = s % 2 == 0 ? 1.0f : -1.0f; // which way it breaks (no draw from the world's dice)
     seat.brain = p;
 }
@@ -193,19 +393,22 @@ void fly_bots(World& w, const Rules& rules, std::span<InputCommand> commands) {
         }
     }
     // The loose bots flying on off their seats (step 3C): a Hunter's orders, for step()'s
-    // ai_command (they're pilots in the world). Once neutral they're on their way home.
+    // ai_command (they're pilots in the world), picked as a seated Hunter picks (#375): an enemy
+    // on its tail, its target kept, a threat, the best shot. Once neutral they're on their way
+    // home.
     for (Pilot& p : w.pilots) {
         if (!p.bot || p.leaving || w.match.over || at(p.body) >= w.bodies.size() ||
             !fit(w.bodies[at(p.body)])) {
             continue;
         }
         const Body& self = w.bodies[at(p.body)];
-        if (p.duty == Duty::Hunt && p.look_s > kTickSeconds && enemy_up(w, p.target)) {
-            continue; // its target kept until its next look
+        int prey = defend(p, w, rules, self);
+        if (prey < 0) {
+            prey = hunt_pick(w, rules, p, self);
         }
-        if (const int prey = nearest_enemy(w, self); prey >= 0) {
+        if (prey >= 0) {
             if (p.duty != Duty::Hunt || p.target != prey) {
-                p.look_s = 0.0f;
+                p.look_s = 0.0f; // a new target: a look at it now
             }
             p.duty = Duty::Hunt;
             p.target = prey;
@@ -215,9 +418,11 @@ void fly_bots(World& w, const Rules& rules, std::span<InputCommand> commands) {
             p.ward = ward;
             p.station_right_u = -2.0f * rules.bots.wing_right_u;
             p.station_ahead_u = -rules.bots.wing_back_u - 2.0f * rules.bots.wing_back_step_u;
+            p.break_s = 0.0f; // (no break carried into its next fight)
         } else {
             p.duty = Duty::Hunt; // nobody to hunt or guard: over the base (ai_command)
             p.target = p.body;
+            p.break_s = 0.0f;
         }
     }
 }

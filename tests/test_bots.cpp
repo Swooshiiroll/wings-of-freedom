@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -6,6 +7,7 @@
 #include <vector>
 
 #include "core/bot_ai.hpp"
+#include "core/bot_fight.hpp"
 #include "core/bots.hpp"
 #include "core/flak.hpp"
 #include "core/lobby.hpp"
@@ -101,7 +103,7 @@ TEST_CASE("A bot's callsign is from the owner's list, never one in the game, in 
     CHECK(draw_callsign(all, rng) == "RAVEN"); // the only one left
 }
 
-TEST_CASE("Bots fly as the waves' enemies: Rookie wave 1, Seasoned 4, Veteran 7; Ace past any") {
+TEST_CASE("Bots aim as the waves' enemies: Rookie wave 1, Seasoned 4, Veteran 7; Ace past any") {
     const AiParams ai;
     const BotParams b;
     for (const auto& [skill, wave] :
@@ -111,13 +113,16 @@ TEST_CASE("Bots fly as the waves' enemies: Rookie wave 1, Seasoned 4, Veteran 7;
         const Skill want = skill_of(ai, wave);
         CHECK(got.aim_error_deg == want.aim_error_deg);
         CHECK(got.reaction_s == want.reaction_s);
-        CHECK(got.avoid_frac == want.avoid_frac);
     }
     const Skill ace = bot_skill(b, ai, BotSkill::Ace);
     const Skill best = skill_of(ai, 99);
     CHECK(ace.aim_error_deg < best.aim_error_deg);
     CHECK(ace.reaction_s < best.reaction_s);
-    CHECK(ace.avoid_frac == ai.avoid_best_frac);
+    // Their collision look-ahead is their own, the same at every level (owner, #375).
+    for (int s = 0; s < kBotSkills; ++s) {
+        CHECK(bot_skill(b, ai, static_cast<BotSkill>(s)).avoid_frac == b.avoid_share);
+    }
+    CHECK(b.avoid_share == doctest::Approx(0.4f));
 }
 
 TEST_CASE("A bot is low with every gun empty, its fuel short, or badly hurt") {
@@ -849,8 +854,9 @@ TEST_CASE("A Wingman breaks off to fight an enemy near its player") {
     const int e = enemy(w, r, 500.0f, 700.0f); // within the cover range of you
     std::vector<InputCommand> cmds(2);
     fly_bots(w, r, cmds);
-    CHECK(w.seats[1].brain.duty == Duty::Cover);
-    CHECK(w.seats[1].brain.target == e); // after it, still your wingman
+    // After it on a Hunt order (its orders pick it, #375), still your wingman.
+    CHECK(w.seats[1].brain.duty == Duty::Hunt);
+    CHECK(w.seats[1].brain.target == e);
     CHECK(w.seats[1].pays == 0);
 }
 
@@ -1027,7 +1033,7 @@ TEST_CASE("Once the game is over, bots fly hands-off and its seats stay as they 
     CHECK(w.seats[1].state == SeatState::Flying);
 }
 
-TEST_CASE("A Hunter goes for the nearest enemy; with none up it forms up on a player") {
+TEST_CASE("A Hunter goes for the best shot; with none up it forms up on a player") {
     Rules r;
     World w = game(r, 2);
     seat_bot(w, r, 1, BotSetup{BotBehaviour::Hunter, BotSkill::Ace, 0});
@@ -1062,13 +1068,21 @@ TEST_CASE("A Wingman, then hunter, hunts while its player is off the air") {
     fly(w, r, 0.5f);
     CHECK(w.seats[2].brain.duty == Duty::Hunt);
     CHECK(w.seats[2].pays == -1);
-    // A plain Wingman guards the other player meanwhile, and pays them.
+    // A plain Wingman guards the other player meanwhile, and pays them: the enemy has come near
+    // them by now, so it's after it (#375).
     seat_bot(w, r, 2, BotSetup{BotBehaviour::Wingman, BotSkill::Seasoned, 0});
     fly(w, r, 0.5f);
+    CHECK(w.seats[2].pays == 1);
+    CHECK(w.seats[2].brain.duty == Duty::Hunt);
+    CHECK(w.seats[2].brain.target == e);
+    w.bodies[static_cast<std::size_t>(e)].outcome = Outcome::ShotDown; // gone: on their wing
+    fly(w, r, kTickSeconds);
     CHECK(w.seats[2].brain.duty == Duty::Cover);
     CHECK(w.seats[2].brain.ward == 1);
     CHECK(w.seats[2].pays == 1);
     // A bot whose player has left hunts.
+    const int next = enemy(w, r, 600.0f, 3000.0f);
+    w.bodies[static_cast<std::size_t>(next)].unhurt = true;
     seat_bot(w, r, 2, BotSetup{BotBehaviour::Wingman, BotSkill::Seasoned, -1});
     fly(w, r, 0.5f);
     CHECK(w.seats[2].brain.duty == Duty::Hunt);
@@ -1424,4 +1438,847 @@ TEST_CASE("Flak shoots at a bot flying on, never at a neutral one") {
     };
     CHECK(looked(false));
     CHECK_FALSE(looked(true));
+}
+
+// --- Flying and fighting like a player (#375) ---
+
+namespace {
+
+constexpr float kDeg = 3.14159265f / 180.0f;
+
+// A game of 2 seats out in the middle of the map, a bot set up as `setup` in seat 1, both planes
+// heading north at their height.
+World out_there(Rules& r, const BotSetup& setup) {
+    World w = game(r, 2);
+    seat_bot(w, r, 1, setup);
+    for (Body& b : w.bodies) {
+        b.y += static_cast<float>(kMapDepthU) * 0.5f;
+        b.heading_deg = 0.0f;
+    }
+    return w;
+}
+
+// An enemy fighter `d` from body `from` at bearing `deg` (from its nose's north), heading
+// `heading`, at its height. Returns its body.
+int enemy_off(World& w, const Rules& r, int from, float deg, float d, float heading) {
+    const int body = static_cast<int>(w.bodies.size());
+    const Body me = w.bodies[static_cast<std::size_t>(from)];
+    spawn_fighter(w, r, PlaneId::He51B, Style::Turn, Skill{}, me.x + std::sin(deg * kDeg) * d,
+                  me.y + std::cos(deg * kDeg) * d, me.z, heading);
+    return body;
+}
+
+// The bots' orders and commands for one tick, nothing moving.
+std::vector<InputCommand> orders(World& w, const Rules& r) {
+    std::vector<InputCommand> cmds(w.seats.size());
+    fly_bots(w, r, cmds);
+    return cmds;
+}
+
+// A Hunter of `skill` heading north at `speed` (u/s), after an enemy `deg` off its nose 400 u away
+// flying straight away from it (so it's on its tail and aims at it): its command.
+InputCommand chase(BotSkill skill, float deg, float speed) {
+    Rules r;
+    World w = out_there(r, BotSetup{BotBehaviour::Hunter, skill, 0});
+    w.bodies[1].speed_u_s = speed;
+    enemy_off(w, r, 1, deg, 400.0f, deg);
+    return orders(w, r)[1];
+}
+
+} // namespace
+
+TEST_CASE("Each skill flies a fight better: Maneuver sooner, minding its speed, noticing sooner") {
+    const BotParams b;
+    for (int i = 1; i < kBotSkills; ++i) {
+        const auto lo = bot_flying(b, static_cast<BotSkill>(i - 1));
+        const auto hi = bot_flying(b, static_cast<BotSkill>(i));
+        CHECK(hi.maneuver_deg < lo.maneuver_deg);
+        CHECK(hi.speed_margin > lo.speed_margin);
+        CHECK(hi.regain_pitch_deg >= lo.regain_pitch_deg);
+        CHECK(hi.notice_s < lo.notice_s);
+    }
+    // The owner's ladder (start values).
+    CHECK(bot_flying(b, BotSkill::Rookie).maneuver_deg == doctest::Approx(60.0f));
+    CHECK(bot_flying(b, BotSkill::Seasoned).speed_margin == doctest::Approx(1.2f));
+    CHECK(bot_flying(b, BotSkill::Veteran).regain_pitch_deg == doctest::Approx(4.0f));
+    CHECK(bot_flying(b, BotSkill::Ace).notice_s == doctest::Approx(0.3f));
+    // A seat's bot flies by its own level, and keeps it flying on off its seat.
+    Rules r;
+    World w = game(r, 3);
+    seat_bot(w, r, 2, BotSetup{BotBehaviour::Hunter, BotSkill::Veteran, 0});
+    CHECK(w.seats[2].brain.bot_level == BotSkill::Veteran);
+    REQUIRE(displace_bot(w, r, 2) >= 0);
+    CHECK(w.pilots.back().bot_level == BotSkill::Veteran);
+}
+
+TEST_CASE("An enemy is attacking a plane close by with its nose on it") {
+    Rules r;
+    World w = out_there(r, BotSetup{BotBehaviour::Hunter, BotSkill::Seasoned, 0});
+    const int behind = enemy_off(w, r, 0, 180.0f, 200.0f, 0.0f); // on your tail, nose on you
+    const int beside = enemy_off(w, r, 0, 90.0f, 200.0f, 0.0f);  // beside you, nose ahead
+    const int far = enemy_off(w, r, 0, 180.0f, r.bots.attack_u + 100.0f, 0.0f);
+    CHECK(attacking(w, r, behind, 0));
+    CHECK_FALSE(attacking(w, r, beside, 0));
+    CHECK_FALSE(attacking(w, r, far, 0)); // nose on you, but too far
+}
+
+TEST_CASE("A Hunter keeps its target while a nearer one comes; lets it go out of reach or down") {
+    Rules r;
+    World w = out_there(r, BotSetup{BotBehaviour::Hunter, BotSkill::Seasoned, 0});
+    const int first = enemy_off(w, r, 1, 0.0f, 1500.0f, 0.0f); // dead ahead, flying away
+    static_cast<void>(orders(w, r));
+    REQUIRE(w.seats[1].brain.target == first);
+    // A nearer one turns up (attacking nobody): through several of its looks, it keeps the first.
+    const int nearer = enemy_off(w, r, 1, 20.0f, 400.0f, 20.0f);
+    for (int t = 0; t < kTicksPerSecond; ++t) {
+        static_cast<void>(orders(w, r));
+        CHECK(w.seats[1].brain.target == first);
+    }
+    // Out of reach, past bots.drop_u: the other.
+    w.bodies[static_cast<std::size_t>(first)].y = w.bodies[1].y + r.bots.drop_u + 100.0f;
+    static_cast<void>(orders(w, r));
+    CHECK(w.seats[1].brain.target == nearer);
+    // Down: it takes another (the first, nearer again).
+    w.bodies[static_cast<std::size_t>(first)].y = w.bodies[1].y + 1500.0f;
+    w.bodies[static_cast<std::size_t>(nearer)].outcome = Outcome::ShotDown;
+    static_cast<void>(orders(w, r));
+    CHECK(w.seats[1].brain.target == first);
+}
+
+TEST_CASE("A Hunter picks an enemy on a player's tail first, else its best shot") {
+    {
+        Rules r;
+        World w = out_there(r, BotSetup{BotBehaviour::Hunter, BotSkill::Seasoned, 0});
+        w.bodies[0].x += 1200.0f; // you, away east
+        const int on_you = enemy_off(w, r, 0, 190.0f, 150.0f, 10.0f);
+        const int near = enemy_off(w, r, 1, 0.0f, 500.0f, 0.0f); // nearer the bot, attacking nobody
+        REQUIRE(attacking(w, r, on_you, 0));
+        static_cast<void>(orders(w, r));
+        CHECK(w.seats[1].brain.target == on_you);
+        CHECK(w.seats[1].brain.target != near);
+    }
+    // Neither attacking: the one dead ahead at 900 u, not the one 90° off at 600 u (600 + 8 x 90).
+    const auto picks = [](float per_degree) {
+        Rules r;
+        r.bots.pick_turn_u = per_degree;
+        World w = out_there(r, BotSetup{BotBehaviour::Hunter, BotSkill::Seasoned, 0});
+        const int ahead = enemy_off(w, r, 1, 0.0f, 900.0f, 0.0f);
+        const int off = enemy_off(w, r, 1, 90.0f, 600.0f, 90.0f);
+        static_cast<void>(orders(w, r));
+        const int got = w.seats[1].brain.target;
+        return got == ahead ? 1 : got == off ? 2 : 0;
+    };
+    CHECK(picks(8.0f) == 1);
+    CHECK(picks(0.0f) == 2); // degrees counting nothing: the nearest
+}
+
+TEST_CASE("A Wingman goes for its player's attacker, keeps it, and goes back to the wing") {
+    Rules r;
+    World w = out_there(r, BotSetup{BotBehaviour::Wingman, BotSkill::Seasoned, 0});
+    const int attacker = enemy_off(w, r, 0, 180.0f, 220.0f, 0.0f); // on your tail
+    const int near = enemy_off(w, r, 0, 90.0f, 150.0f, 90.0f);     // nearer, flying off
+    static_cast<void>(orders(w, r));
+    const Pilot& bot = w.seats[1].brain;
+    CHECK(bot.duty == Duty::Hunt);
+    CHECK(bot.target == attacker);
+    CHECK(w.seats[1].pays == 0); // still your wingman: its kills are yours
+    // Another comes on your tail, nearer: it keeps the one it has.
+    const int second = enemy_off(w, r, 0, 170.0f, 120.0f, -10.0f);
+    REQUIRE(attacking(w, r, second, 0));
+    static_cast<void>(orders(w, r));
+    CHECK(bot.target == attacker);
+    // That one down: the other attacker next, then the one near you.
+    w.bodies[static_cast<std::size_t>(attacker)].outcome = Outcome::ShotDown;
+    static_cast<void>(orders(w, r));
+    CHECK(bot.target == second);
+    w.bodies[static_cast<std::size_t>(second)].outcome = Outcome::ShotDown;
+    static_cast<void>(orders(w, r));
+    CHECK(bot.target == near);
+    // Gone past bots.wing_drop_share of the cover range from you: back on your wing.
+    w.bodies[static_cast<std::size_t>(near)].x =
+        w.bodies[0].x + r.base.cover_range_u * r.bots.wing_drop_share + 100.0f;
+    static_cast<void>(orders(w, r));
+    CHECK(bot.duty == Duty::Cover);
+    CHECK(bot.ward == 0);
+}
+
+TEST_CASE("A Wingman leaves an enemy that isn't attacking its player for one that is (owner)") {
+    Rules r;
+    World w = out_there(r, BotSetup{BotBehaviour::Wingman, BotSkill::Seasoned, 0});
+    const int near = enemy_off(w, r, 0, 90.0f, 150.0f, 90.0f); // near you, flying off
+    for (int t = 0; t < kTicksPerSecond; ++t) {
+        static_cast<void>(orders(w, r));
+    }
+    const Pilot& bot = w.seats[1].brain;
+    REQUIRE(bot.target == near); // nobody attacking you: the one near you, kept
+    REQUIRE_FALSE(attacking(w, r, near, 0));
+    // One comes on your tail: it goes for that one.
+    const int attacker = enemy_off(w, r, 0, 180.0f, 250.0f, 0.0f);
+    REQUIRE(attacking(w, r, attacker, 0));
+    static_cast<void>(orders(w, r));
+    CHECK(bot.target == attacker);
+    // On an attacker, another attacker nearer you doesn't take it away.
+    const int nearer = enemy_off(w, r, 0, 170.0f, 120.0f, -10.0f);
+    REQUIRE(attacking(w, r, nearer, 0));
+    static_cast<void>(orders(w, r));
+    CHECK(bot.target == attacker);
+    // Nor when its nose swings off you in the fight: it's still one of your attackers.
+    w.bodies[static_cast<std::size_t>(attacker)].heading_deg = 90.0f;
+    REQUIRE_FALSE(attacking(w, r, attacker, 0));
+    static_cast<void>(orders(w, r));
+    CHECK(bot.target == attacker);
+    // Down: the other attacker next.
+    w.bodies[static_cast<std::size_t>(attacker)].outcome = Outcome::ShotDown;
+    static_cast<void>(orders(w, r));
+    CHECK(bot.target == nearer);
+}
+
+TEST_CASE("A bot holds Maneuver on a big turn with speed to spare, and lets go near the stall") {
+    Rules r;
+    const FlightParams& f = r.planes[static_cast<std::size_t>(PlaneId::P12E)].flight;
+    const float fast = f.max_level_u_s;
+    // Holding Maneuver on, in a full Maneuver turn, it would stall below this.
+    const float stall = stall_speed_at(f, f.tight_bank_deg);
+    // A big turn: held; a small one: not.
+    CHECK(chase(BotSkill::Seasoned, 120.0f, fast).tight);
+    CHECK_FALSE(chase(BotSkill::Seasoned, 0.0f, fast).tight);
+    CHECK(chase(BotSkill::Seasoned, -120.0f, fast).tight); // either way
+    // A Rookie only past 60 degrees (its aim off by up to 8 either way).
+    CHECK_FALSE(chase(BotSkill::Rookie, 45.0f, fast).tight);
+    CHECK(chase(BotSkill::Seasoned, 45.0f, fast).tight);
+    CHECK(chase(BotSkill::Rookie, 75.0f, fast).tight);
+    // Slow: a Seasoned lets go below 1.2 x that stall; a Rookie holds on to 1.05 x.
+    CHECK_FALSE(chase(BotSkill::Seasoned, 120.0f, stall * 1.12f).tight);
+    CHECK(chase(BotSkill::Rookie, 120.0f, stall * 1.12f).tight);
+    // An Ace lets go below 1.4 x, and puts its nose down to win speed back; a Seasoned doesn't.
+    const InputCommand ace = chase(BotSkill::Ace, 120.0f, stall * 1.3f);
+    CHECK_FALSE(ace.tight);
+    CHECK(ace.pitch < 0);
+    CHECK(chase(BotSkill::Seasoned, 120.0f, stall * 1.3f).pitch >= 0);
+}
+
+TEST_CASE("A bot never holds Maneuver as the dive brakes") {
+    const auto tight = [](float pitch_deg) {
+        Rules r;
+        r.fits.clear();
+        r.fitted.clear();
+        r.add_fit(Fit{PlaneId::P12E, Outfit{}});
+        r.add_fit(Fit{PlaneId::Ju87D, Outfit{}});
+        World w;
+        start_seats(w, r, 2, 0b11u);
+        seat_bot(w, r, 1, BotSetup{BotBehaviour::Hunter, BotSkill::Seasoned, 0});
+        Body& b = w.bodies[1];
+        REQUIRE(plane_of(r, b).flight.dive_brake_u_s > 0.0f); // a plane with dive brakes
+        b.y += static_cast<float>(kMapDepthU) * 0.5f;
+        b.z = 400.0f;
+        b.heading_deg = 0.0f;
+        b.pitch_deg = pitch_deg;
+        b.speed_u_s = plane_of(r, b).flight.max_level_u_s;
+        enemy_off(w, r, 1, 120.0f, 400.0f, 120.0f);
+        return orders(w, r)[1].tight;
+    };
+    CHECK(tight(-10.0f));       // nose less than 20 degrees down: Space is Maneuver
+    CHECK_FALSE(tight(-30.0f)); // 20 or more down: it would be the brakes
+}
+
+TEST_CASE("A bot fires when the gauge says a round would hit, out to its guns' reach") {
+    // An Ace (its aim 1 degree off at most) behind an enemy dead ahead, flying away from it.
+    const auto fires = [](float d, float nose_deg, float above, EnemyAim aim) {
+        Rules r;
+        World w = out_there(r, BotSetup{BotBehaviour::Hunter, BotSkill::Ace, 0});
+        w.match.rules.enemy_aim = aim;
+        Body& b = w.bodies[1];
+        b.heading_deg = nose_deg;
+        b.pitch_deg = 0.0f;
+        const int e = enemy_off(w, r, 1, 0.0f, d, 0.0f);
+        w.bodies[static_cast<std::size_t>(e)].z += above;
+        const bool guns = orders(w, r)[1].guns;
+        const AimSolution gauge = aim_at(w, r, 1, e, enemy_height_rule(w.match.rules));
+        CHECK(guns == gauge.on_target); // the gauge's word, nothing else
+        return guns;
+    };
+    CHECK(fires(150.0f, 0.0f, 0.0f, EnemyAim::Loose));
+    CHECK_FALSE(fires(150.0f, 10.0f, 0.0f, EnemyAim::Loose)); // its nose off the shot
+    // Past the enemy pilots' 220 u, in its guns' reach: it fires.
+    CHECK(fires(250.0f, 0.0f, 0.0f, EnemyAim::Loose));
+    CHECK_FALSE(fires(700.0f, 0.0f, 0.0f, EnemyAim::Loose)); // out of reach
+    // Its rounds are judged by the Enemy Aiming Tolerance: 6 u above, Loose hits, Tight misses.
+    CHECK(fires(150.0f, 0.0f, 6.0f, EnemyAim::Loose));
+    CHECK_FALSE(fires(150.0f, 0.0f, 6.0f, EnemyAim::Tight));
+}
+
+TEST_CASE("A bot notices an enemy on its tail after its skill's time, breaks, and fights it") {
+    // After an enemy far ahead, an enemy comes on its tail, a little to its right.
+    const auto run = [](BotSkill skill, float seconds) {
+        Rules r;
+        World w = out_there(r, BotSetup{BotBehaviour::Hunter, skill, 0});
+        const int ahead = enemy_off(w, r, 1, 0.0f, 1500.0f, 0.0f);
+        static_cast<void>(orders(w, r));
+        REQUIRE(w.seats[1].brain.target == ahead);
+        const int tail = enemy_off(w, r, 1, 165.0f, 200.0f, -15.0f);
+        REQUIRE(attacking(w, r, tail, 1));
+        InputCommand last;
+        for (int t = 0; t < static_cast<int>(seconds * kTicksPerSecond); ++t) {
+            last = orders(w, r)[1];
+        }
+        const Pilot& p = w.seats[1].brain;
+        return std::pair{p.target == tail, p.target == tail && p.doing == Phase::Defend &&
+                                               last.tight && last.turn > 0};
+    };
+    // Seasoned: not yet at half its second; by then, its target, breaking hard right toward it.
+    CHECK_FALSE(run(BotSkill::Seasoned, 0.5f).first);
+    CHECK(run(BotSkill::Seasoned, 1.05f).first);
+    CHECK(run(BotSkill::Seasoned, 1.05f).second);
+    // A Rookie takes 2 s; an Ace 0.3 s.
+    CHECK_FALSE(run(BotSkill::Rookie, 1.5f).first);
+    CHECK(run(BotSkill::Rookie, 2.05f).first);
+    CHECK(run(BotSkill::Ace, 0.35f).second);
+    // The break lasts bots.break_s; then it fights the one it broke from.
+    Rules r;
+    World w = out_there(r, BotSetup{BotBehaviour::Hunter, BotSkill::Ace, 0});
+    const int tail = enemy_off(w, r, 1, 165.0f, 200.0f, -15.0f);
+    for (int t = 0; t < static_cast<int>((0.3f + r.bots.break_s + 0.1f) * kTicksPerSecond); ++t) {
+        static_cast<void>(orders(w, r));
+    }
+    CHECK(w.seats[1].brain.target == tail);
+    CHECK(w.seats[1].brain.doing != Phase::Defend);
+}
+
+namespace {
+
+// A Seasoned Hunter after an enemy `d` off at `deg` from its nose (flying straight away from it),
+// then an enemy on its tail, a little to its right; the bot's orders for `seconds`, nothing moving.
+// Returns the world, the bot's target and its tail's bodies.
+struct OnTail {
+    World w;
+    Rules r;
+    int target = -1;
+    int tail = -1;
+};
+OnTail on_tail(float deg, float d, float seconds) {
+    OnTail o;
+    o.w = out_there(o.r, BotSetup{BotBehaviour::Hunter, BotSkill::Seasoned, 0});
+    o.target = enemy_off(o.w, o.r, 1, deg, d, deg);
+    static_cast<void>(orders(o.w, o.r));
+    REQUIRE(o.w.seats[1].brain.target == o.target);
+    o.tail = enemy_off(o.w, o.r, 1, 165.0f, 200.0f, -15.0f);
+    REQUIRE(attacking(o.w, o.r, o.tail, 1));
+    for (int t = 0; t < static_cast<int>(seconds * kTicksPerSecond); ++t) {
+        static_cast<void>(orders(o.w, o.r));
+    }
+    return o;
+}
+
+} // namespace
+
+TEST_CASE("On its shot, a bot finishes it before it breaks from an enemy on its tail (owner)") {
+    // Its target 150 u dead ahead, in its guns' reach: past its notice time (1 s), no break.
+    OnTail o = on_tail(0.0f, 150.0f, 1.5f);
+    const Pilot& p = o.w.seats[1].brain;
+    REQUIRE(aim_at(o.w, o.r, 1, o.target, enemy_height_rule(o.w.match.rules)).lead);
+    CHECK(p.target == o.target);
+    CHECK(p.break_s == 0.0f);
+    CHECK(p.doing != Phase::Defend);
+    CHECK(p.attacker == o.tail); // it has seen it, all the while
+    // The shot over (its target gone far off its nose): it breaks at once, its notice time already
+    // counted, and goes for the one on its tail.
+    Body& t = o.w.bodies[static_cast<std::size_t>(o.target)];
+    const Body& me = o.w.bodies[1];
+    t.x = me.x - 150.0f;
+    t.y = me.y;
+    const InputCommand c = orders(o.w, o.r)[1];
+    CHECK(p.target == o.tail);
+    CHECK(p.break_s > 0.0f);
+    CHECK(p.doing == Phase::Defend);
+    CHECK(c.tight);
+}
+
+TEST_CASE("Off its shot, a bot still breaks from an enemy on its tail after its notice time") {
+    // Its target 90 degrees off its nose, or dead ahead but out of its guns' reach.
+    for (const std::pair<float, float> off : {std::pair{90.0f, 150.0f}, std::pair{0.0f, 700.0f}}) {
+        const float deg = off.first;
+        const float d = off.second;
+        CAPTURE(deg);
+        CAPTURE(d);
+        const OnTail early = on_tail(deg, d, 0.5f);
+        CHECK(early.w.seats[1].brain.target == early.target); // not yet
+        const OnTail o = on_tail(deg, d, 1.05f);
+        CHECK(o.w.seats[1].brain.target == o.tail);
+        CHECK(o.w.seats[1].brain.doing == Phase::Defend);
+    }
+}
+
+TEST_CASE("With a notice time of 0 a bot breaks at once, holding Maneuver whatever its tuning") {
+    Rules r;
+    r.bots.notice_s[static_cast<std::size_t>(BotSkill::Seasoned)] = 0.0f;
+    r.bots.maneuver_deg[static_cast<std::size_t>(BotSkill::Seasoned)] = 180.0f; // (never, else)
+    World w = out_there(r, BotSetup{BotBehaviour::Hunter, BotSkill::Seasoned, 0});
+    const int ahead = enemy_off(w, r, 1, 0.0f, 1500.0f, 0.0f);
+    static_cast<void>(orders(w, r));
+    REQUIRE(w.seats[1].brain.target == ahead);
+    const int tail = enemy_off(w, r, 1, 165.0f, 200.0f, -15.0f);
+    const InputCommand c = orders(w, r)[1];
+    const Pilot& p = w.seats[1].brain;
+    CHECK(p.target == tail);
+    CHECK(p.break_s > 0.0f);
+    CHECK(p.doing == Phase::Defend);
+    CHECK(c.tight); // a break holds Maneuver
+}
+
+TEST_CASE("A break ends with its attacker: shot down, the bot goes for its next target") {
+    Rules r;
+    r.bots.notice_s[static_cast<std::size_t>(BotSkill::Seasoned)] = 0.0f;
+    World w = out_there(r, BotSetup{BotBehaviour::Hunter, BotSkill::Seasoned, 0});
+    const int ahead = enemy_off(w, r, 1, 0.0f, 1500.0f, 0.0f);
+    static_cast<void>(orders(w, r));
+    const int tail = enemy_off(w, r, 1, 165.0f, 200.0f, -15.0f);
+    static_cast<void>(orders(w, r));
+    const Pilot& p = w.seats[1].brain;
+    REQUIRE(p.doing == Phase::Defend);
+    // A teammate shoots it down mid-break.
+    w.bodies[static_cast<std::size_t>(tail)].outcome = Outcome::ShotDown;
+    static_cast<void>(orders(w, r));
+    CHECK(p.target == ahead);
+    CHECK(p.doing != Phase::Defend);
+    CHECK(p.break_s == 0.0f);
+}
+
+TEST_CASE("A break isn't carried over a Guard or a Circle order into the next fight") {
+    const auto carried = [](bool nobody_flying) {
+        Rules r;
+        r.bots.notice_s[static_cast<std::size_t>(BotSkill::Seasoned)] = 0.0f;
+        World w = out_there(r, BotSetup{BotBehaviour::Wingman, BotSkill::Seasoned, 0});
+        if (nobody_flying) { // you at base: it circles, fighting what comes near it
+            w.seats[0].state = SeatState::AtBase;
+            w.seats[0].timer_s = 300.0f;
+            w.bodies[0].outcome = Outcome::ReturnedHome;
+        }
+        const int tail = enemy_off(w, r, 1, 165.0f, 200.0f, -15.0f);
+        static_cast<void>(orders(w, r));
+        const Pilot& p = w.seats[1].brain;
+        REQUIRE(p.doing == Phase::Defend);
+        // It flies off, far: back on the wing, or circling.
+        Body& e = w.bodies[static_cast<std::size_t>(tail)];
+        e.x = w.bodies[1].x + 5000.0f;
+        static_cast<void>(orders(w, r));
+        CHECK(p.duty == Duty::Cover);
+        CHECK(p.break_s == 0.0f);
+        // It comes back near, attacking nobody: after it again, with no break left over.
+        e.x = w.bodies[1].x + 600.0f;
+        e.y = w.bodies[1].y;
+        e.heading_deg = 90.0f;
+        static_cast<void>(orders(w, r));
+        CHECK(p.target == tail);
+        return p.doing == Phase::Defend;
+    };
+    CHECK_FALSE(carried(false)); // through a Guard order
+    CHECK_FALSE(carried(true));  // through a Circle order
+}
+
+TEST_CASE("Wingmen keep their own places on the wing while one of them is off fighting") {
+    Rules r;
+    r.bots.notice_s[static_cast<std::size_t>(BotSkill::Seasoned)] = 0.0f;
+    World w = game(r, 4);
+    for (int s = 1; s < 4; ++s) {
+        seat_bot(w, r, s, BotSetup{BotBehaviour::Wingman, BotSkill::Seasoned, 0});
+    }
+    for (Body& b : w.bodies) {
+        b.y += static_cast<float>(kMapDepthU) * 0.5f;
+        b.heading_deg = 0.0f;
+    }
+    static_cast<void>(orders(w, r));
+    const auto place = [&](int s) {
+        const Pilot& p = w.seats[static_cast<std::size_t>(s)].brain;
+        return std::pair{p.station_right_u, p.station_ahead_u};
+    };
+    const auto first = place(1);
+    const auto third = place(3);
+    REQUIRE(first.first * third.first >
+            0.0f); // the first and third on one side, the second the other
+    // The middle one, far off, with an enemy on its tail: it fights; the others stay put.
+    w.bodies[2].x += 4000.0f;
+    enemy_off(w, r, 2, 180.0f, 150.0f, 0.0f);
+    static_cast<void>(orders(w, r));
+    CHECK(w.seats[2].brain.duty == Duty::Hunt);
+    CHECK(w.seats[1].brain.duty == Duty::Cover);
+    CHECK(place(1) == first);
+    CHECK(place(3) == third);
+}
+
+TEST_CASE("After defending itself a Wingman fights on with the enemy it turned on (owner)") {
+    Rules r;
+    r.bots.notice_s[static_cast<std::size_t>(BotSkill::Seasoned)] = 0.0f;
+    World w = out_there(r, BotSetup{BotBehaviour::Wingman, BotSkill::Seasoned, 0});
+    w.bodies[1].x = w.bodies[0].x + 400.0f; // the bot off to your right
+    w.bodies[1].y = w.bodies[0].y;
+    const int attacker = enemy_off(w, r, 0, 180.0f, 200.0f, 0.0f); // on your tail
+    static_cast<void>(orders(w, r));
+    const Pilot& p = w.seats[1].brain;
+    REQUIRE(p.target == attacker);
+    CHECK(p.wing_threat == attacker);
+    // One comes on its own tail: it defends itself, and still remembers who was on yours.
+    const int own = enemy_off(w, r, 1, 180.0f, 150.0f, 0.0f);
+    static_cast<void>(orders(w, r));
+    CHECK(p.target == own);
+    CHECK(p.wing_threat == attacker);
+    // That one off its tail now, your attacker's nose off you, another enemy nearer you and
+    // attacking nobody: it fights on with the one it turned on.
+    {
+        Body& turned_on = w.bodies[static_cast<std::size_t>(own)];
+        turned_on.x = w.bodies[1].x + 150.0f;
+        turned_on.y = w.bodies[1].y;
+        turned_on.heading_deg = 90.0f;
+    }
+    w.bodies[static_cast<std::size_t>(attacker)].heading_deg = 90.0f;
+    REQUIRE_FALSE(attacking(w, r, attacker, 0));
+    const int near = enemy_off(w, r, 0, 270.0f, 100.0f, 270.0f);
+    static_cast<void>(orders(w, r));
+    CHECK(p.target == own);
+    CHECK(p.wing_threat == attacker); // (remembered)
+    // That one down: it picks again, the remembered one calling it nowhere: the nearest to you.
+    w.bodies[static_cast<std::size_t>(own)].outcome = Outcome::ShotDown;
+    static_cast<void>(orders(w, r));
+    CHECK(p.target == near);
+    // That one down too: your remembered attacker, the one left, is kept while its nose is off
+    // you, as one of your attackers.
+    w.bodies[static_cast<std::size_t>(near)].outcome = Outcome::ShotDown;
+    static_cast<void>(orders(w, r));
+    CHECK(p.target == attacker);
+    const int another = enemy_off(w, r, 0, 90.0f, 50.0f, 90.0f); // nearer you, attacking nobody
+    static_cast<void>(another);
+    static_cast<void>(orders(w, r));
+    CHECK(p.target == attacker);
+}
+
+TEST_CASE("A Wingman forgets its player's attacker when it guards another, or itself") {
+    Rules r;
+    World w = game(r, 3);
+    seat_bot(w, r, 2, BotSetup{BotBehaviour::Wingman, BotSkill::Seasoned, 0});
+    for (Body& b : w.bodies) {
+        b.y += static_cast<float>(kMapDepthU) * 0.5f;
+        b.heading_deg = 0.0f;
+    }
+    w.bodies[1].x += 1000.0f; // the other player, away east
+    const int attacker = enemy_off(w, r, 0, 180.0f, 200.0f, 0.0f);
+    static_cast<void>(orders(w, r));
+    const Pilot& p = w.seats[2].brain;
+    REQUIRE(p.wing_threat == attacker);
+    CHECK(p.wing_ward == 0);
+    // You land: it guards the other player, and your attacker isn't theirs.
+    w.seats[0].state = SeatState::AtBase;
+    w.seats[0].timer_s = 300.0f;
+    w.bodies[0].outcome = Outcome::ReturnedHome;
+    static_cast<void>(orders(w, r));
+    CHECK(p.wing_ward == 1);
+    CHECK(p.wing_threat != attacker);
+    // Nobody flying: it guards itself, round the base (away from that enemy, attacking nobody).
+    w.seats[1].state = SeatState::AtBase;
+    w.seats[1].timer_s = 300.0f;
+    w.bodies[1].outcome = Outcome::ReturnedHome;
+    w.bodies[2].x -= 1000.0f;
+    static_cast<void>(orders(w, r));
+    CHECK(p.wing_ward == 2);
+    CHECK(p.wing_threat != attacker);
+}
+
+TEST_CASE("A loose bot picks and flies as a seated Hunter does") {
+    Rules r;
+    World w = game(r, 3);
+    for (Body& b : w.bodies) {
+        b.y += static_cast<float>(kMapDepthU) * 0.5f;
+        b.heading_deg = 0.0f;
+    }
+    seat_bot(w, r, 2, BotSetup{BotBehaviour::Hunter, BotSkill::Seasoned, 0});
+    const int loose = displace_bot(w, r, 2);
+    join_seat(w, 2, true);
+    REQUIRE(loose >= 0);
+    w.bodies[0].x += 1200.0f; // you, away east, with an enemy on your tail
+    const int on_you = enemy_off(w, r, 0, 190.0f, 150.0f, 10.0f);
+    const int near = enemy_off(w, r, loose, 0.0f, 500.0f, 0.0f);
+    static_cast<void>(orders(w, r));
+    Pilot& p = w.pilots[0];
+    REQUIRE(p.bot);
+    CHECK(p.duty == Duty::Hunt);
+    CHECK(p.target == on_you); // a threat first
+    CHECK(p.target != near);
+    // It flies the fight a player would: the turn to it is big, so Maneuver.
+    const InputCommand c = ai_command(p, w, r, w.rng);
+    CHECK(c.tight);
+    // And keeps its target as a Hunter does.
+    w.bodies[static_cast<std::size_t>(on_you)].x =
+        w.bodies[static_cast<std::size_t>(loose)].x + 2000.0f;
+    static_cast<void>(orders(w, r));
+    CHECK(p.target == on_you);
+}
+
+TEST_CASE("Enemy pilots and the SOS escort never hold Maneuver") {
+    Rules r;
+    World w = out_there(r, BotSetup{BotBehaviour::Hunter, BotSkill::Seasoned, 0});
+    const int e = enemy_off(w, r, 0, 90.0f, 400.0f, 0.0f); // you well off its nose
+    Pilot escort = new_pilot(1, Style::Turn, Skill{}, w.rng);
+    escort.duty = Duty::Cover;
+    escort.friendly = true;
+    for (int t = 0; t < 2 * kTicksPerSecond; ++t) {
+        Pilot& enemy_pilot = w.pilots.back();
+        REQUIRE(enemy_pilot.body == e);
+        CHECK_FALSE(ai_command(enemy_pilot, w, r, w.rng).tight);
+        CHECK_FALSE(ai_command(escort, w, r, w.rng).tight);
+    }
+}
+
+// --- The fixed-seed measures (#375) ---
+//
+// Limited, as test_ai's #198 measure is: fixed seeds of scripted fights, not balance data (that's
+// the headless runner's, #178).
+
+namespace {
+
+// Seven bots alone at 8 seats, waves from 1, your plane unhurt, unarmed and circling (#375's
+// measure): what they shot down and lost, and when wave 3 was cleared (-1: not).
+struct Squad {
+    int kills = 0;
+    int losses = 0;
+    int wave = 0;
+    float wave3_s = -1.0f;
+    float cleared3_s = -1.0f;
+};
+Squad squad(BotBehaviour how, BotSkill skill, WaveScaling scaling, float seconds,
+            std::uint64_t seed = 0) {
+    Rules r;
+    World w = game(r, 8);
+    if (seed != 0) {
+        w.rng = Rng(seed); // (0: the world's own seed)
+    }
+    w.match.rules.waves = scaling;
+    for (int s = 1; s < 8; ++s) {
+        seat_bot(w, r, s, BotSetup{how, skill, 0});
+    }
+    w.bodies[0].unhurt = true;
+    w.waves = start_waves(r, Nation::Germany, 1);
+    Squad out;
+    for (int t = 0; t < static_cast<int>(seconds * kTicksPerSecond); ++t) {
+        std::vector<InputCommand> cmds(8);
+        cmds[0].turn = 40;
+        fly_bots(w, r, cmds);
+        step(w, cmds, r);
+        const float now = static_cast<float>(t + 1) * kTickSeconds;
+        for (const Event& e : w.events) {
+            if (e.kind == EventKind::EnemyDown && e.by >= 1 && e.by <= 7) {
+                ++out.kills;
+            } else if (e.kind == EventKind::PlayerDown && e.who >= 1 && e.who <= 7) {
+                ++out.losses;
+            } else if (e.kind == EventKind::WaveArrived) {
+                out.wave = e.who;
+                out.wave3_s = e.who == 3 ? now : out.wave3_s;
+            } else if (e.kind == EventKind::WaveCleared && e.who == 3) {
+                out.cleared3_s = now;
+            }
+        }
+    }
+    return out;
+}
+
+// One bot against one enemy fighter (`plane`, of wave `wave`'s skill), its player at base, both out
+// in the middle of the map: whether the bot shot it down (1), went down first (-1) or neither (0)
+// within `seconds`, and when. The seed sets the world's dice, where the enemy comes from and its
+// style.
+struct Duel {
+    int result = 0;
+    float t_s = 0.0f;
+};
+Duel duel(BotSkill skill, std::uint64_t seed, float seconds, PlaneId plane = PlaneId::Ar65E,
+          int wave = 3) {
+    Rules r;
+    World w = game(r, 2);
+    w.rng = Rng(seed);
+    w.seats[0].state = SeatState::AtBase;
+    w.seats[0].timer_s = 1e6f;
+    w.bodies[0].outcome = Outcome::ReturnedHome;
+    seat_bot(w, r, 1, BotSetup{BotBehaviour::Hunter, skill, 0});
+    Body& me = w.bodies[1];
+    Rng place(seed * 7919u + 13u);
+    me.x = static_cast<float>(kMapWidthU) * 0.5f;
+    me.y = static_cast<float>(kMapDepthU) * 0.5f;
+    me.z = 200.0f;
+    me.heading_deg = place.next_float() * 360.0f;
+    const float from = place.next_float() * 360.0f * kDeg;
+    const float away = 1200.0f + place.next_float() * 600.0f;
+    const float ex = me.x + std::sin(from) * away;
+    const float ey = me.y + std::cos(from) * away;
+    const float toward = std::atan2(me.x - ex, me.y - ey) / kDeg;
+    const int e = static_cast<int>(w.bodies.size());
+    spawn_fighter(w, r, plane, static_cast<Style>(seed % 3u), skill_of(r.ai, wave), ex, ey,
+                  me.z + (place.next_float() - 0.5f) * 80.0f,
+                  toward + (place.next_float() - 0.5f) * 90.0f);
+    Duel out;
+    for (int t = 0; t < static_cast<int>(seconds * kTicksPerSecond); ++t) {
+        std::vector<InputCommand> cmds(2);
+        fly_bots(w, r, cmds);
+        step(w, cmds, r);
+        out.t_s = static_cast<float>(t + 1) * kTickSeconds;
+        if (has_event(w, EventKind::PlayerDown, 1)) {
+            out.result = -1;
+            return out;
+        }
+        const Body& them = w.bodies[static_cast<std::size_t>(e)];
+        if (them.outcome != Outcome::Flying || them.damage.going_down) {
+            out.result = 1;
+            return out;
+        }
+    }
+    return out;
+}
+
+// Three Wingmen on your plane (unhurt, unarmed and circling, out in the middle of the map), three
+// enemy fighters coming for you: when the last is down (-1: not within `seconds`), and how many
+// the bots shot down and lost.
+struct Cover {
+    float done_s = -1.0f;
+    int kills = 0;
+    int losses = 0;
+};
+Cover cover(BotSkill skill, float seconds) {
+    Rules r;
+    World w = game(r, 4);
+    for (int s = 1; s < 4; ++s) {
+        seat_bot(w, r, s, BotSetup{BotBehaviour::Wingman, skill, 0});
+    }
+    for (Body& b : w.bodies) {
+        b.y += static_cast<float>(kMapDepthU) * 0.5f;
+    }
+    w.bodies[0].unhurt = true;
+    w.seats[0].score.fighters = 5; // the biggest threat: they come for you
+    std::vector<int> foes;
+    for (int i = 0; i < 3; ++i) {
+        foes.push_back(enemy(w, r, -200.0f + 200.0f * static_cast<float>(i), 1800.0f));
+    }
+    Cover out;
+    for (int t = 0; t < static_cast<int>(seconds * kTicksPerSecond); ++t) {
+        std::vector<InputCommand> cmds(4);
+        cmds[0].turn = 40;
+        fly_bots(w, r, cmds);
+        step(w, cmds, r);
+        for (const Event& e : w.events) {
+            out.kills += e.kind == EventKind::EnemyDown && e.by >= 1 && e.by <= 3 ? 1 : 0;
+            out.losses += e.kind == EventKind::PlayerDown && e.who >= 1 && e.who <= 3 ? 1 : 0;
+        }
+        if (std::all_of(foes.begin(), foes.end(), [&](int f) {
+                const Body& b = w.bodies[static_cast<std::size_t>(f)];
+                return b.outcome != Outcome::Flying || b.damage.going_down;
+            })) {
+            out.done_s = static_cast<float>(t + 1) * kTickSeconds;
+            break;
+        }
+    }
+    return out;
+}
+
+} // namespace
+
+// Before #375 (the same set-ups): seven Seasoned Hunters 14 kills for 8 losses, wave 3 reached at
+// 5:30 and not cleared; seven Aces 14 for 10; seven Seasoned Wingmen 3 for 1, never past wave 1.
+// One bot against one wave-3 enemy (120 s, seeds 1-10): Rookie 10 wins, Seasoned 5, Veteran 6,
+// Ace 4; three Wingmen: Seasoned and Veteran 1 of the 3 attackers in 120 s.
+
+// The thresholds are the spec's own figures (owner), not the built numbers: CI runs these on GCC,
+// where libm and fused multiply-adds take a 6-minute fight its own way.
+
+TEST_CASE("Seven Seasoned Hunters clear wave 3 within 6 minutes (a measure, #375)") {
+    // Built (MSVC): 32 kills for 2 losses, wave 3 cleared at 5:15.
+    const Squad q = squad(BotBehaviour::Hunter, BotSkill::Seasoned, WaveScaling::Standard, 360.0f);
+    MESSAGE("7 Seasoned Hunters: " << q.kills << " kills, " << q.losses << " losses, wave 3 at "
+                                   << q.wave3_s << " s, cleared at " << q.cleared3_s << " s");
+    CHECK(q.cleared3_s > 0.0f);    // within the 6 minutes
+    CHECK(q.kills > 2 * q.losses); // more than 2 kills a loss
+}
+
+TEST_CASE("Ace Wingmen score about as well as Seasoned ones, not far below (a measure, #375)") {
+    // Quick-noticing Aces used to drop their fights for every enemy passing behind them: seven
+    // Ace Wingmen scored 2/3 of seven Seasoned ones' kills (57 to 85, seeds 1-4). Finishing the
+    // shot first (owner) fixed that. Built (MSVC), seeds 1-2: Ace 45, Seasoned 33 (seeds 1-8: 190
+    // and 161).
+    int ace = 0;
+    int seasoned = 0;
+    for (std::uint64_t seed = 1; seed <= 2; ++seed) {
+        ace +=
+            squad(BotBehaviour::Wingman, BotSkill::Ace, WaveScaling::Standard, 360.0f, seed).kills;
+        seasoned +=
+            squad(BotBehaviour::Wingman, BotSkill::Seasoned, WaveScaling::Standard, 360.0f, seed)
+                .kills;
+    }
+    MESSAGE("7 Wingmen, seeds 1-2: Ace " << ace << " kills, Seasoned " << seasoned);
+    CHECK(static_cast<float>(ace) >= 0.75f * static_cast<float>(seasoned));
+}
+
+TEST_CASE("Three Wingmen shoot down the three enemies coming for their player (a measure, #375)") {
+    // Built (MSVC): all three in 41 s, no losses.
+    const Cover c = cover(BotSkill::Seasoned, 90.0f);
+    MESSAGE("3 Seasoned wingmen: done at " << c.done_s << " s, " << c.kills << " kills, "
+                                           << c.losses << " losses");
+    CHECK(c.done_s > 0.0f); // all three down within 90 s
+    CHECK(c.kills == 3);
+}
+
+TEST_CASE("One Seasoned bot wins most fights against one wave-3 enemy (a measure, #375)") {
+    // Built (MSVC): 10 of 10 (seeds 1-10, 120 s each).
+    int wins = 0;
+    for (std::uint64_t seed = 1; seed <= 10; ++seed) {
+        wins += duel(BotSkill::Seasoned, seed, 120.0f).result > 0 ? 1 : 0;
+    }
+    MESSAGE("Seasoned: " << wins << " wins of 10");
+    CHECK(wins >= 6); // the spec: at least 6
+}
+
+TEST_CASE("Against a wave-7 enemy, each skill wins as many duels as the one below (a measure)") {
+    // A He 51B of wave 7's skill (the best an enemy gets), 30 seeds; a win is shooting it down
+    // within 20 s, so the skills show in how soon (every one wins every duel given 2 minutes).
+    // Built (MSVC): Rookie 8, Seasoned 21, Veteran 26, Ace 29; their times to win average 22.8,
+    // 18.3, 15.5 and 15.0 s.
+    std::array<int, kBotSkills> wins{};
+    for (int s = 0; s < kBotSkills; ++s) {
+        float total = 0.0f;
+        for (std::uint64_t seed = 1; seed <= 30; ++seed) {
+            const Duel d = duel(static_cast<BotSkill>(s), seed, 120.0f, PlaneId::He51B, 7);
+            wins[static_cast<std::size_t>(s)] += d.result > 0 && d.t_s <= 20.0f ? 1 : 0;
+            total += d.result > 0 ? d.t_s : 120.0f;
+        }
+        MESSAGE(std::string(bot_skill_name(static_cast<BotSkill>(s)))
+                << ": " << wins[static_cast<std::size_t>(s)] << " of 30 within 20 s, on average in "
+                << total / 30.0f << " s");
+    }
+    for (std::size_t s = 1; s < wins.size(); ++s) {
+        CHECK(wins[s] >= wins[s - 1]); // wins never fall from Rookie to Ace
+    }
+    CHECK(wins[3] >= wins[0] + 10); // the Ace clearly beats the Rookie
+}
+
+TEST_CASE("The #375 measures, printed" * doctest::skip()) {
+    const auto say = [](const std::string& what, const Squad& q) {
+        MESSAGE(what << ": kills " << q.kills << ", losses " << q.losses << ", wave " << q.wave
+                     << ", wave 3 at " << q.wave3_s << " s, cleared " << q.cleared3_s << " s");
+    };
+    say("Seasoned Hunter 1:1",
+        squad(BotBehaviour::Hunter, BotSkill::Seasoned, WaveScaling::Standard, 360.0f));
+    say("Ace Hunter 1:1",
+        squad(BotBehaviour::Hunter, BotSkill::Ace, WaveScaling::Standard, 360.0f));
+    say("Seasoned Wingman 1:1",
+        squad(BotBehaviour::Wingman, BotSkill::Seasoned, WaveScaling::Standard, 360.0f));
+    say("Seasoned Hunter 1:2",
+        squad(BotBehaviour::Hunter, BotSkill::Seasoned, WaveScaling::Half, 360.0f));
+    say("Rookie Hunter 1:1",
+        squad(BotBehaviour::Hunter, BotSkill::Rookie, WaveScaling::Standard, 360.0f));
+    say("Veteran Hunter 1:1",
+        squad(BotBehaviour::Hunter, BotSkill::Veteran, WaveScaling::Standard, 360.0f));
+    for (int s = 0; s < kBotSkills; ++s) {
+        const auto skill = static_cast<BotSkill>(s);
+        std::string line;
+        for (std::uint64_t seed = 1; seed <= 10; ++seed) {
+            const int d = duel(skill, seed, 120.0f).result;
+            line += d > 0 ? "W" : d < 0 ? "L" : "-";
+        }
+        const Cover c = cover(skill, 120.0f);
+        MESSAGE(std::string(bot_skill_name(skill))
+                << ": duels " << line << "; 3 wingmen: done at " << c.done_s << " s, " << c.kills
+                << " kills, " << c.losses << " losses");
+    }
 }

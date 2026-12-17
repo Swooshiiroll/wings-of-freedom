@@ -14,9 +14,13 @@ namespace wof {
 // (pay, the multiplier, the game's end) are core/seats.cpp's. (A bot whose seat a joiner took
 // flies on as a loose bot, a friendly pilot in World::pilots: displace_bot, step 3C.)
 
-// How well a bot flies (owner): Rookie, Seasoned and Veteran as the enemies of the waves
-// `bots.*_wave` (skill_of); Ace a step past any enemy, with the full look-ahead.
+// How well a bot flies (owner): Rookie, Seasoned and Veteran aim and react as the enemies of the
+// waves `bots.*_wave` (skill_of); Ace a step past any enemy. Every level looks ahead for collisions
+// by bots.avoid_share of ai.avoid_s (#375, owner: the same for all).
 [[nodiscard]] Skill bot_skill(const BotParams& b, const AiParams& ai, BotSkill s) noexcept;
+// Enemy plane `enemy` is attacking plane `plane` (#375): within bots.attack_u of it, with its nose
+// within bots.attack_deg of it.
+[[nodiscard]] bool attacking(const World& w, const Rules& rules, int enemy, int plane) noexcept;
 // Every gun and cannon on the plane is empty (owner, 2026-12-16: "out of rounds").
 [[nodiscard]] bool guns_empty(const Body& b) noexcept;
 // A bot is "low" (owner): out of rounds, fuel under bots.low_fuel, or hit points under
@@ -32,11 +36,22 @@ void seat_bot(World& w, const Rules& rules, int s, const BotSetup& setup);
 //   Wave, any time under Unlimited, never under Once per Player; not again for bots.sos_retry_s
 //   after one came to nothing), and meanwhile fights on, or out of rounds keeps by the nearest
 //   player flying, guns cold;
-// - a Wingman: on its player's wing while they fly, else the nearest other player's, fighting what
-//   comes near; with no player flying, circling over the base;
+// - an enemy on its tail (attacking it from within bots.tail_deg of its tail) for its skill's
+//   notice time (bots.<level>_notice_s): it breaks, and fights that enemy while it's still there
+//   (#375); on its shot at another (bots.shot_deg) it finishes that first;
+// - a Wingman: on its player's wing while they fly, else the nearest other player's, its own place
+//   there kept while it's off fighting; it goes for the attacker of that player nearest them, else
+//   the enemy nearest them within the cover range, and keeps it until it's down or past
+//   bots.wing_drop_share of the cover range from them (one that isn't their attacker it leaves for
+//   one attacking them now; one seen on their tail it keeps while its nose swings off them; after
+//   defending itself it fights on with the enemy it turned on; owner); with no player flying,
+//   circling over the base, fighting what comes near it the same way;
 // - a Wingman, then hunter: a Wingman while its player flies, else a Hunter;
-// - a Hunter (and a bot whose player has left): after the nearest enemy plane; with none up, on
-//   the nearest player's wing (owner); with no player flying either, over the base.
+// - a Hunter (and a bot whose player has left): keeps its target while it's up and within
+//   bots.drop_u; else the nearest enemy attacking a player or a bot, else the best shot (nearest,
+//   each degree off its nose counting bots.pick_turn_u); with none up, on the nearest player's
+//   wing (owner); with no player flying either, over the base.
+// A bot's fight itself is bot_fight's (core/bot_fight.hpp).
 // It also says whose kills it earns under Points Individual (Seat::pays: the player it guards).
 // (Its votes on an SOS are seats_sos's, core/seats.hpp.) And it gives each loose bot (below) its
 // orders, as a Hunter's.

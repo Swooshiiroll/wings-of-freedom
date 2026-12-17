@@ -87,7 +87,8 @@ shop, pilots, saving, other planes and eras, trucks and tanks, sound, gamepad, c
 off (about a quarter over a full circle at full throttle; turning slow you can stall). While it's
 held the plane also **rolls twice as fast**, so hard left to hard right takes about half a second
 (`flight.maneuver_roll`). A stalled wing can't. Without a turn Space only quickens the levelling
-out; climbing and diving are unchanged, and only players do it (`flight.tight_*`).
+out; climbing and diving are unchanged. Only players and bots do it (`flight.tight_*`; bots since
+#375, `bots_and_rules.md`). Enemy pilots and the SOS escort never do.
 
 **Dive brakes** (owner, 2026-12-04, #246; the Ju 87D and any later plane that had them): with the
 nose **20° or more down**, holding Space **locks the dive angle** and opens the brakes, which hold

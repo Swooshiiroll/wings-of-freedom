@@ -26,7 +26,7 @@ struct IntKey {
 };
 
 // Every value, in the file's order. The int ranges match validate(GroundParams&).
-constexpr std::array<FloatKey, 268> kFloats = {{
+constexpr std::array<FloatKey, 293> kFloats = {{
     {"Camera: how far ahead it looks (u), and how fast that swings round after a turn (per s)",
      "camera.lead_u", [](Tuning& t) -> float& { return t.camera.lead_u; }, 0.0f, 400.0f},
     {nullptr, "camera.lead_ease", [](Tuning& t) -> float& { return t.camera.lead_ease; }, 0.1f,
@@ -332,6 +332,64 @@ constexpr std::array<FloatKey, 268> kFloats = {{
      "(s)",
      "bots.sos_retry_s", [](Tuning& t) -> float& { return t.rules.bots.sos_retry_s; }, 0.0f,
      600.0f},
+    {"Bots' fighting by skill (#375): Maneuver held while the turn wanted is past this (degrees); "
+     "let go below this times the stall speed in a full Maneuver turn; so slow, the nose at least "
+     "this far down to win speed back (degrees); an enemy on its tail noticed after this long (s)",
+     "bots.rookie_maneuver_deg", [](Tuning& t) -> float& { return t.rules.bots.maneuver_deg[0]; },
+     0.0f, 180.0f},
+    {nullptr, "bots.seasoned_maneuver_deg",
+     [](Tuning& t) -> float& { return t.rules.bots.maneuver_deg[1]; }, 0.0f, 180.0f},
+    {nullptr, "bots.veteran_maneuver_deg",
+     [](Tuning& t) -> float& { return t.rules.bots.maneuver_deg[2]; }, 0.0f, 180.0f},
+    {nullptr, "bots.ace_maneuver_deg",
+     [](Tuning& t) -> float& { return t.rules.bots.maneuver_deg[3]; }, 0.0f, 180.0f},
+    {nullptr, "bots.rookie_speed_margin",
+     [](Tuning& t) -> float& { return t.rules.bots.speed_margin[0]; }, 0.5f, 3.0f},
+    {nullptr, "bots.seasoned_speed_margin",
+     [](Tuning& t) -> float& { return t.rules.bots.speed_margin[1]; }, 0.5f, 3.0f},
+    {nullptr, "bots.veteran_speed_margin",
+     [](Tuning& t) -> float& { return t.rules.bots.speed_margin[2]; }, 0.5f, 3.0f},
+    {nullptr, "bots.ace_speed_margin",
+     [](Tuning& t) -> float& { return t.rules.bots.speed_margin[3]; }, 0.5f, 3.0f},
+    {nullptr, "bots.rookie_regain_pitch_deg",
+     [](Tuning& t) -> float& { return t.rules.bots.regain_pitch_deg[0]; }, 0.0f, 30.0f},
+    {nullptr, "bots.seasoned_regain_pitch_deg",
+     [](Tuning& t) -> float& { return t.rules.bots.regain_pitch_deg[1]; }, 0.0f, 30.0f},
+    {nullptr, "bots.veteran_regain_pitch_deg",
+     [](Tuning& t) -> float& { return t.rules.bots.regain_pitch_deg[2]; }, 0.0f, 30.0f},
+    {nullptr, "bots.ace_regain_pitch_deg",
+     [](Tuning& t) -> float& { return t.rules.bots.regain_pitch_deg[3]; }, 0.0f, 30.0f},
+    {nullptr, "bots.rookie_notice_s", [](Tuning& t) -> float& { return t.rules.bots.notice_s[0]; },
+     0.0f, 10.0f},
+    {nullptr, "bots.seasoned_notice_s",
+     [](Tuning& t) -> float& { return t.rules.bots.notice_s[1]; }, 0.0f, 10.0f},
+    {nullptr, "bots.veteran_notice_s", [](Tuning& t) -> float& { return t.rules.bots.notice_s[2]; },
+     0.0f, 10.0f},
+    {nullptr, "bots.ace_notice_s", [](Tuning& t) -> float& { return t.rules.bots.notice_s[3]; },
+     0.0f, 10.0f},
+    {"Bots' targets (#375): an enemy is attacking a plane within this of it (u), its nose within "
+     "this of it (degrees); a Hunter lets its target go past this (u), a Wingman past this share "
+     "of the cover range from its player; each degree off the nose counts this far when picking "
+     "the best shot (u); a break from an enemy on its tail lasts this long (s)",
+     "bots.attack_u", [](Tuning& t) -> float& { return t.rules.bots.attack_u; }, 50.0f, 5000.0f},
+    {nullptr, "bots.attack_deg", [](Tuning& t) -> float& { return t.rules.bots.attack_deg; }, 1.0f,
+     90.0f},
+    {nullptr, "bots.drop_u", [](Tuning& t) -> float& { return t.rules.bots.drop_u; }, 100.0f,
+     20000.0f},
+    {nullptr, "bots.wing_drop_share",
+     [](Tuning& t) -> float& { return t.rules.bots.wing_drop_share; }, 1.0f, 5.0f},
+    {nullptr, "bots.pick_turn_u", [](Tuning& t) -> float& { return t.rules.bots.pick_turn_u; },
+     0.0f, 100.0f},
+    {nullptr, "bots.break_s", [](Tuning& t) -> float& { return t.rules.bots.break_s; }, 0.0f,
+     10.0f},
+    {"Bots' tail (#375): an enemy attacking a bot from within this of its tail is on its tail "
+     "(degrees)",
+     "bots.tail_deg", [](Tuning& t) -> float& { return t.rules.bots.tail_deg; }, 10.0f, 120.0f},
+    {"Bots finish their shot (#375): with their target in reach and within this of the nose "
+     "(degrees), they break from an enemy on their tail only once the shot is over",
+     "bots.shot_deg", [](Tuning& t) -> float& { return t.rules.bots.shot_deg; }, 0.0f, 90.0f},
+    {"Bots' collisions (#375): every bot looks this share of ai.avoid_s ahead, whatever its skill",
+     "bots.avoid_share", [](Tuning& t) -> float& { return t.rules.bots.avoid_share; }, 0.0f, 1.0f},
     {"Network: a player silent this long drops out (s)", "net.timeout_s",
      [](Tuning& t) -> float& { return t.net.timeout_s; }, 1.0f, 120.0f},
     {"Cockpit damage: a mark for each of this share of your hit points lost; the share of marks "

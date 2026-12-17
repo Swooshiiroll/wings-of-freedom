@@ -200,6 +200,22 @@ them under its version (see CLAUDE.md, "Releasing").
   - **A joiner's seat:** a plane due to it for its last pilot (`due_fit`) isn't theirs.
   - **News:** a player's game words JOINED and LEFT with `roster_notice`, a bot's coming and
     going being no news.
+- **Bots fly and fight like players** (#375, `design/bots_and_rules.md`, Flying and fighting like
+  a player). These rules are for bots only: enemy pilots and the SOS escort fly as before, and the
+  singleplayer fingerprint is unchanged.
+  - **Maneuver:** they hold it when the turn needs it, let go to win speed back, and never hold it
+    as the dive brakes.
+  - **Targets:** they commit to one. Hunters take threats to a teammate first, then the best
+    shot. Wingmen go for their player's attackers, switching to one from any other fight.
+  - **Aim:** they aim with the targeting gauge's lead (`lead_of`), and fire on its `on_target`.
+  - **Defending:** with an enemy on their tail, they break and fight it, but first they finish a
+    shot they have lined up (`bots.shot_deg`). Without that, an Ace dropped its fight for every
+    enemy passing behind it.
+  - **Skill:** it now sets how they fly too, from a per-level ladder (`bots.<level>_*`).
+  - **Collision look-ahead:** bots have their own, the same at every level (`bots.avoid_share`,
+    0.6 s), in place of the wave's. The longer look-ahead made better bots swerve off their own
+    targets, so Aces lost to Rookies.
+  - Tuning format 52.
 - **Bigger land, and a 16-mile map** (#342): the land is drawn at about real size next to your
   plane, which looked far too big for it: fields 100 to 400 m a side (they were 45 to 110 m),
   roads 8 u wide on a 2,048 u grid, the river 96 u wide with a bend every 1,024 u, and the front

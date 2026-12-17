@@ -9,6 +9,8 @@ namespace wof {
 
 struct World;
 struct Rules;
+struct Body;
+enum class HeightRule : std::uint8_t; // core/weapons.hpp
 
 // The targeting gauge (design/dashboard.md): which enemy it has locked, and how to line up on it.
 // The gauge only reads the world. Auto-targeting, an option, steers by adding to your input
@@ -34,8 +36,26 @@ struct AimSolution {
 };
 
 // How body `me` lines up on body `target` (-1 or gone: nothing locked). Out of gun reach it points
-// at the plane; in reach, at where the plane will be when a round gets there.
+// at the plane; in reach, at where the plane will be when a round gets there. Whether a shot would
+// hit is judged by the singleplayer gunnery rule (Rules::height_rule).
 [[nodiscard]] AimSolution aim_at(const World& w, const Rules& rules, std::size_t me, int target);
+// The same, judged by height rule `rule`: a bot's is the Enemy Aiming Tolerance, which its rounds
+// are judged by (#375).
+[[nodiscard]] AimSolution aim_at(const World& w, const Rules& rules, std::size_t me, int target,
+                                 HeightRule rule);
+
+// The lead (#375): where a plane at (x, y, z) moving at (vx, vy, vz) u/s will be when a round
+// from `self`'s first gun gets there (refined three times, from muzzle_u ahead of `self`), and
+// whether that's within the round's reach (its life_s). The gauge and the bots use the same sum.
+struct Lead {
+    float x = 0.0f;
+    float y = 0.0f;
+    float z = 0.0f;
+    float flight_s = 0.0f; // the round's time to get there
+    bool reach = false;    // within the round's life
+};
+[[nodiscard]] Lead lead_of(const Rules& rules, const Body& self, float x, float y, float z,
+                           float vx, float vy, float vz) noexcept;
 
 // Auto-targeting (design/dashboard.md): each player's own choice, in Options.
 enum class AutoTargeting : std::uint8_t {

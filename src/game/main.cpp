@@ -1598,14 +1598,28 @@ void draw_pilot_labels(SDL_Renderer* r, const ViewXf& xf, const World& world,
         }
         const Body& b = drawn[i];
         const SDL_FPoint at = on_view(xf, b.x, b.y, b.z);
-        const char* who = p.duty == Duty::Bomb     ? "bomber"
+        // (A bot flying on off its seat is a bot, the host's alone, #375.)
+        const char* who = p.bot                    ? "bot"
+                          : p.duty == Duty::Bomb   ? "bomber"
                           : p.duty == Duty::Escort ? "escort"
                           : p.duty == Duty::Cover  ? "your escort"
                           : p.duty == Duty::Attack ? "attack plane"
                                                    : style_name(p.style);
         const std::string text = format("%s: %s", who, phase_name(p.doing));
         draw_text_block(r, std::round(at.x - static_cast<float>(text.size()) * kGlyph * 0.5f),
-                        std::round(at.y - 34.0f), {text}, SDL_Color{255, 190, 160, 255});
+                        std::round(at.y - 34.0f), {text},
+                        p.bot ? SDL_Color{160, 220, 255, 255} : SDL_Color{255, 190, 160, 255});
+    }
+    // The bots in seats too (#375): their pilots are kept in their seats, the host's alone.
+    for (std::size_t s = 0; s < world.seats.size() && s < drawn.size(); ++s) {
+        const Pilot& p = world.seats[s].brain;
+        if (!world.seats[s].bot || !p.bot || drawn[s].outcome != Outcome::Flying) {
+            continue;
+        }
+        const SDL_FPoint at = on_view(xf, drawn[s].x, drawn[s].y, drawn[s].z);
+        const std::string text = format("bot: %s", phase_name(p.doing));
+        draw_text_block(r, std::round(at.x - static_cast<float>(text.size()) * kGlyph * 0.5f),
+                        std::round(at.y - 34.0f), {text}, SDL_Color{160, 220, 255, 255});
     }
 }
 

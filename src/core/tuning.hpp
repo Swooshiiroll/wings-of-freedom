@@ -135,7 +135,13 @@ struct Tuning {
 // ace_aim_deg, ace_reaction_s, low_fuel, low_hp, wing_right_u, wing_back_u, wing_back_step_u,
 // base_circle_u, circle_round_u, circle_speed).
 // 51 (#361 step 3B): a bot's wait before calling an SOS again (bots.sos_retry_s).
-inline constexpr int kTuningFormat = 51;
+// 52 (#375): bots fly and fight like players: by skill, Maneuver, speed and noticing an enemy on
+// its tail (bots.<level>_maneuver_deg, _speed_margin, _regain_pitch_deg, _notice_s); and picking
+// and keeping targets and the break (bots.attack_u, attack_deg, drop_u, wing_drop_share,
+// pick_turn_u, break_s); and the bots' own collision look-ahead, the same at every level
+// (bots.avoid_share); finishing their shot before a break (bots.shot_deg); and the cone of their
+// tail (bots.tail_deg).
+inline constexpr int kTuningFormat = 52;
 
 // The format a tuning text says it is (its `format = N` line), or 1 if it doesn't say: files from
 // before the line existed.

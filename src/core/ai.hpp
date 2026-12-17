@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "core/body.hpp"
+#include "core/bots.hpp"
 #include "core/gunners.hpp"
 #include "core/input.hpp"
 #include "core/rng.hpp"
@@ -39,6 +40,7 @@ enum class Phase : std::uint8_t {
     Course,  // a bomber holding its course
     Guard,   // an escort with its bombers
     Douse,   // diving to blow out its engine fire
+    Defend,  // a bot breaking from an enemy on its tail (#375)
 };
 
 // What a pilot is for.
@@ -179,6 +181,19 @@ struct Pilot {
     // the Hangar. It's in World::pilots, `friendly`, flown as the escort is (its orders
     // fly_bots's); `leaving` once that player takes off (neutral: home, and no enemy's target).
     int bot_seat = -1;
+    // A bot's fight (#375, core/bot_fight.hpp), the host's alone and never sent: its skill's
+    // level, which sets how it flies; the enemy on its tail, how long it's been there, and whether
+    // it has noticed it (and acted); what's left of its break, and the enemy it breaks from; and,
+    // on a wing, the enemy seen attacking the player it guards (`wing_ward`), that player's
+    // attacker till it's down or gone.
+    BotSkill bot_level = BotSkill::Seasoned;
+    int attacker = -1;
+    float attacker_s = 0.0f;
+    bool noticed = false;
+    float break_s = 0.0f;
+    int break_from = -1;
+    int wing_threat = -1;
+    int wing_ward = -1;
     int escort_by = -1; // an escort plane that has damaged or rammed it
     // Multiplayer (core/seats.hpp): the player an escort covers, and how much damage each player
     // has done to this plane (its kill goes to whoever did the most).
@@ -207,9 +222,10 @@ struct BotOrder {
     float y = 0.0f;
     float z = 0.0f;
 };
-// What a bot's pilot asks of its plane this tick, on its orders: the enemy pilot's flying and
-// fighting (ai_command), its Turn-Fight style and skill its own. With `hold_fire` (out of rounds)
-// it stays by the one it guards, whatever comes.
+// What a bot's pilot asks of its plane this tick, on its orders: on a Hunt, the fight a player
+// would fly (bot_fight, core/bot_fight.hpp, #375); on station, home or circling, the escort's
+// flying (ai_command). Its Turn-Fight style and skill are its own. With `hold_fire` (out of
+// rounds) it stays by the one it guards, whatever comes.
 [[nodiscard]] InputCommand bot_command(Pilot& p, const BotOrder& o, const World& world,
                                        const Rules& rules, Rng& rng) noexcept;
 // Body `body` is a bot gone neutral (#361 step 3C): on its way home, and no target of the enemy's

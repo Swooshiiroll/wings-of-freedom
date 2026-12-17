@@ -519,11 +519,14 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
 As the owner picked them from the rounds' descriptions. Every bot flies **Turn-Fight**, as the
 escort does (owner, 2026-12-16).
 
-- **Hunter:** goes after the enemies on its own, picking its own targets, like a player. It
-  picks the nearest enemy plane, and keeps it until its next look. **With no enemy up** (between
+- **Hunter:** goes after the enemies on its own, picking its own targets, like a player. Since
+  #375 it commits to a target, and picks threats to a teammate first, then its best shot ("Flying
+  and fighting like a player", below). Until #375 it picked the nearest enemy plane and kept it
+  only until its next look. **With no enemy up** (between
   waves), it forms up on the nearest player flying until enemies come (owner, 2026-12-16).
 - **Wingman:** keeps station on its player's wing, as the SOS escort keeps station on the players
-  (`base.md`), and breaks off to fight enemies near that player.
+  (`base.md`), and breaks off to fight enemies near that player, its player's attackers first
+  (#375, below).
   - **While its player isn't flying** (at base, waiting to respawn, or joining), it guards **the
     nearest other flying player** the same way, and goes back to its own player when they're in
     the air again (owner).
@@ -536,6 +539,66 @@ escort does (owner, 2026-12-16).
 - **Bomber hunter** (greyed for now): goes for the bombers and attack planes making for the base
   first, and fighters only when none are left.
 
+### Flying and fighting like a player (#375)
+
+The owner's playtest (2026-12-16): "By wave 3, with 8 players the wave is completely overrun with
+enemies". Bots count as players for wave size, but a fixed-seed measure showed they couldn't carry
+their share. Seven Seasoned Hunters, with your plane unhurt and unarmed, got 14 kills for 8 losses
+and only reached wave 3 after 5½ minutes. Ace did no better, and seven Wingmen got 3 kills in 6
+minutes. The owner asked for bots that "maneuver like the player". The answers below are from
+three design rounds (owner, 2026-12-16), for **bots only**: enemy pilots and the SOS escort fly as
+before.
+
+- **Maneuver** (Space, `design/flight.md`): a bot holds it **when it needs the turn**, like a good
+  player. That's while the turn it wants is past its skill's angle (either way, so a big
+  reversal counts too and it rolls over fast) and it has speed to spare. During a break it holds
+  Maneuver whatever the angle. It lets go to win speed back. It's never held as the dive brakes.
+- **A Hunter commits** to its target until it's down or clearly out of reach. When it picks,
+  **threats come first**: an enemy attacking a player or a bot. Otherwise it picks the enemy it
+  has the best shot at, near and close to its nose.
+- **A Wingman goes for its player's attackers** first: the enemy on or closing on its player's
+  tail, kept until it's down or gone. Then it goes for others near its player, committed to them
+  too. It goes back to the wing when none are near.
+  - **An attacker outranks the rest** (owner, 2026-12-17). If a Wingman is fighting an enemy
+    that isn't attacking its player and another enemy gets on its player's tail, it switches to
+    that one. If it's already fighting one of its player's attackers, it finishes that one first.
+  - **Once seen, an attacker stays an attacker** (owner, 2026-12-17). An enemy the Wingman has
+    seen on its player's tail counts as its player's attacker until it's down or gone, even while
+    its nose swings off the player in the turn fight. Measured with seven Seasoned Wingmen over
+    four runs: 85 kills with this, against 61 if it re-checks every moment. Re-checking, they
+    flip between attackers. It forgets that attacker when it guards another player, or itself.
+  - **After defending itself, it fights on** with the enemy it turned on, until that enemy is down
+    or gone, then picks again, with its player's attackers first (owner, 2026-12-17). Going back
+    to its player's earlier attacker instead put Ace Wingmen below Seasoned again: over 8 runs of
+    7 Wingmen, kills were 165 / 188 / 161 for Seasoned / Veteran / Ace that way, and
+    161 / 212 / 190 fighting on.
+- **It aims like the targeting gauge.** It uses the same lead sum players see, and fires when the
+  gauge says the shot would hit, out to its guns' real reach. Its skill sets how far off it is.
+- **It defends itself.** With an enemy on its tail, it breaks hard with Maneuver, turns the fight
+  round and takes that enemy as its target. Its skill sets how soon it notices.
+  - **It finishes the shot first** (owner, 2026-12-17). While its own target is in its sights
+    (within its guns' reach and 30° of its nose, `bots.shot_deg`), it holds off the break. If
+    the enemy is still on its tail once the shot is over, it breaks at once, since the noticing
+    time has already counted.
+  - **Why:** most enemies behind a bot are only passing; 97% are gone within 1 s. Before
+    this rule, an Ace noticed them after 0.3 s and dropped its own fight about 7 times a minute,
+    so seven Ace Wingmen got fewer kills than seven Seasoned ones (123 against 157 over 8 runs).
+    Measured with the rule: 189 against 161, with the notice times unchanged.
+- **Strength** (owner): a **Seasoned** bot is about **an average player**. It wins most fights
+  against waves 1–3, and seven of them clear wave 3 at 1:1 with 8 seats on their own. Fixed-seed
+  measures in `tests/test_bots.cpp` keep this true. They're limited, not balance data.
+- **Its own collision look-ahead, the same at every level** (owner, 2026-12-17): (start) 0.4 of
+  the full look-ahead, 0.6 s (`bots.avoid_share`).
+  - **Why:** the first build kept #361's look-ahead (the wave's, an Ace's full). Measured, a
+    bot that looks further ahead spends more of each fight swerving away from the plane it's
+    chasing. In a duel that was Ace 29% of the time, Veteran 27%, Seasoned 22% and Rookie 2%, so
+    the skills came out in the wrong order: Rookie squads beat Ace squads, and seven Seasoned
+    couldn't clear wave 3.
+  - **With 0.4,** every target above is met, and collisions stay rare: 0 to 2 in three
+    6-minute runs. With no look-ahead at all, there were about 20.
+  - Skill shows through aim, Maneuver, speed and noticing attackers instead.
+- **Wave Scaling stays 1:1** by default (owner). 1:2 can be picked in GAME RULES.
+
 ### Skill
 
 - **How enemy skill works today** (`skill_of`, `core/ai`): an enemy pilot's aim, reaction and
@@ -546,9 +609,34 @@ escort does (owner, 2026-12-16).
   - **Rookie:** as wave 1's enemies.
   - **Seasoned:** as wave 4's.
   - **Veteran:** as wave 7's, the best an enemy gets.
-  - **Ace:** a step past any enemy (owner): (start) 1° aim error and 0.1 s reaction, with the
-    full collision look-ahead.
+  - **Ace:** a step past any enemy (owner): (start) 1° aim error and 0.1 s reaction. It had the
+    full collision look-ahead until #375; every level now has the bots' own look-ahead (above).
   - Tuning keys, (start) values. Training's rookie to ace levels are unchanged (`training.md`).
+- **Skill sets how it flies too** (owner, 2026-12-16, #375). A Rookie uses Maneuver late and
+  clumsily. Each level uses it better and minds its speed more, up to an Ace that flies like a
+  good player. All of these are (start) values, as `bots.<level>_*` tuning keys:
+
+  | | Rookie | Seasoned | Veteran | Ace |
+  |---|---|---|---|---|
+  | Aim error / look (as above) | 8° / 0.5 s | 5° / 0.29 s | 2° / 0.15 s | 1° / 0.1 s |
+  | Maneuver when the turn is past | 60° | 30° | 20° | 10° |
+  | Lets go of it below (× stall speed) | 1.05 | 1.2 | 1.3 | 1.4 |
+  | Nose down to win speed back | 0° | 0° | 4° | 6° |
+  | Notices an enemy on its tail after | 2.0 s | 1.0 s | 0.6 s | 0.3 s |
+
+  The shared (start) values:
+  - an enemy is **attacking** a plane within 300 u of it with its nose within 30° of it. The
+    first build had 500 u, but at that range an enemy behind a bot is still out of gun range
+    (enemies fire inside 220 u). Aces broke at every enemy turning their way, and spent 17% of
+    their time defending;
+  - the collision look-ahead is 0.4 of the full one (0.6 s) at every level;
+  - an enemy is **on its tail** within 60° of its tail (`bots.tail_deg`);
+  - it's **on its shot** with its target in its guns' reach and the aim point within 30° of its
+    nose (`bots.shot_deg`);
+  - a target further than 2,500 u is let go;
+  - a Wingman lets go past 1.5 × the cover range from its player;
+  - each degree off the nose counts as 8 u when picking the best shot;
+  - a break lasts 1 s.
 
 ### In the battle
 
@@ -618,8 +706,8 @@ The owner's rule (2026-12-14):
     - Its seat, with its name tag, is the joiner's now. Its scoreboard row is kept for its
       return.
     - It flies its plane type stock (its fits were the seat's), and needs no landing.
-    - It hunts the nearest enemy, or keeps by the nearest player. With neither up, it circles
-      the base.
+    - It hunts as a seated Hunter does (committed, threats first, then its best shot; #375), or
+      keeps by the nearest player. With neither up, it circles the base.
     - Enemy fighters go for it as for any teammate, not first as they do the escort.
     - Its kills pay the players as a hunter's. The escort leaving after an SOS doesn't send it
       home.

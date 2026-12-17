@@ -56,6 +56,38 @@ struct BotParams {
     // long (owner, 2026-12-16).
     float sos_retry_s = 60.0f;
 
+    // How it flies a fight, by skill (#375; design/bots_and_rules.md, Skill), each indexed by
+    // BotSkill (Rookie, Seasoned, Veteran, Ace), its tuning keys `bots.<level>_*`:
+    // - it holds Maneuver while the turn it wants is past this (degrees);
+    std::array<float, kBotSkills> maneuver_deg{60.0f, 30.0f, 20.0f, 10.0f};
+    // - and lets go of it below this times its stall speed in a full Maneuver turn;
+    std::array<float, kBotSkills> speed_margin{1.05f, 1.2f, 1.3f, 1.4f};
+    // - so slow, it holds its nose at least this far down to win speed back (degrees);
+    std::array<float, kBotSkills> regain_pitch_deg{0.0f, 0.0f, 4.0f, 6.0f};
+    // - and it notices an enemy on its tail after this long (s).
+    std::array<float, kBotSkills> notice_s{2.0f, 1.0f, 0.6f, 0.3f};
+    // An enemy is attacking a plane within this of it (u), its nose within this of it (degrees).
+    // (The spec's start was 500 u; at that range an enemy behind is still out of its guns' reach,
+    // and quick-noticing bots broke and switched targets at every enemy turning their way.)
+    float attack_u = 300.0f;
+    float attack_deg = 30.0f;
+    // A Hunter lets its target go further than this (u); a Wingman its own past this share of the
+    // cover range (base.cover_range_u) from the player it guards.
+    float drop_u = 2500.0f;
+    float wing_drop_share = 1.5f;
+    // Picking the best shot: each degree off its nose counts as this far (u).
+    float pick_turn_u = 8.0f;
+    // An enemy is on a bot's tail within this of it (degrees), attacking it.
+    float tail_deg = 60.0f;
+    // A break, from an enemy on its tail, lasts this long (s).
+    float break_s = 1.0f;
+    // On its shot, its own target in its guns' reach and within this of its nose (degrees), a bot
+    // finishes the shot before it breaks from an enemy on its tail (owner).
+    float shot_deg = 30.0f;
+    // Every bot looks this share of ai.avoid_s ahead for a collision, whatever its skill (owner,
+    // #375): with the enemies' longer look-ahead it spent a quarter of a fight evading.
+    float avoid_share = 0.4f;
+
     friend constexpr bool operator==(const BotParams&, const BotParams&) = default;
 };
 

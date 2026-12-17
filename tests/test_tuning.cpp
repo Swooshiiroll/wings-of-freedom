@@ -90,8 +90,22 @@ TEST_CASE("An old tuning file's stand-in keys are reported, and the rest still l
 
 TEST_CASE("The file says its format; files from before real planes are format 1") {
     const std::string text = to_tuning(Tuning{});
-    CHECK(text.find("format = 51\n") != std::string::npos);
+    CHECK(text.find("format = 52\n") != std::string::npos);
     CHECK(text.find("bots.sos_retry_s = 60\n") != std::string::npos); // (#361 step 3B)
+    // The bots' fighting (#375): by skill, and their targets.
+    CHECK(text.find("bots.rookie_maneuver_deg = 60\n") != std::string::npos);
+    CHECK(text.find("bots.ace_maneuver_deg = 10\n") != std::string::npos);
+    CHECK(text.find("bots.seasoned_speed_margin = 1.2\n") != std::string::npos);
+    CHECK(text.find("bots.veteran_regain_pitch_deg = 4\n") != std::string::npos);
+    CHECK(text.find("bots.ace_notice_s = 0.3\n") != std::string::npos);
+    CHECK(text.find("bots.attack_u = 300\n") != std::string::npos);
+    CHECK(text.find("bots.drop_u = 2500\n") != std::string::npos);
+    CHECK(text.find("bots.wing_drop_share = 1.5\n") != std::string::npos);
+    CHECK(text.find("bots.pick_turn_u = 8\n") != std::string::npos);
+    CHECK(text.find("bots.break_s = 1\n") != std::string::npos);
+    CHECK(text.find("bots.avoid_share = 0.4\n") != std::string::npos);
+    CHECK(text.find("bots.shot_deg = 30\n") != std::string::npos);
+    CHECK(text.find("bots.tail_deg = 60\n") != std::string::npos);
     // The bots' skills and "low" (#361 step 3).
     CHECK(text.find("bots.seasoned_wave = 4\n") != std::string::npos);
     CHECK(text.find("bots.low_fuel = 0.25\n") != std::string::npos);
