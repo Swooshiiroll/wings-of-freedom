@@ -510,7 +510,7 @@ TEST_CASE("The host: Right from the seats to GAME RULES, Left back to the same s
     key(f, MenuInput::Left, host);
     CHECK(f.lobby_in_list);
     CHECK(f.lobby_pilot == 1);
-    // Right, then Enter: the page opens; Down from GAME RULES still goes to the buttons.
+    // Right, then Down: from GAME RULES, Down still goes to the buttons.
     key(f, MenuInput::Right, host);
     key(f, MenuInput::Down, host);
     CHECK_FALSE(f.lobby_on_rules);

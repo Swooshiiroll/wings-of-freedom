@@ -101,7 +101,8 @@ struct MpFront {
     MpPage notice_back = MpPage::Join; // where the notice's OK goes
     int lobby_button = kLobbyReady;
     // The host's powers (#338 PR 7). The lobby's pilot list: the pilot lit, by seat (-1 none),
-    // whether the keys are on the list, and KICK or BAN pressed once (it asks for a second press).
+    // whether the keys are on the list (a player's too, to look: #378), and KICK or BAN pressed
+    // once (it asks for a second press).
     int lobby_pilot = -1;
     bool lobby_in_list = false;
     int lobby_confirm = -1;
