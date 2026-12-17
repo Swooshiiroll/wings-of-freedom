@@ -610,7 +610,7 @@ int parse_options(int argc, char** argv, Options& out) {
                              "rules, mp-rules, "
                              "mp-rules-mid, mp-rules-end, mp-rules-guest, mp-lobby-bots, "
                              "mp-lobby-ruled, mp-bot-fill, mp-bot-panel, mp-bot-edit, "
-                             "scoreboard-bots or players-bots\n");
+                             "scoreboard-bots, players-bots, mp-leave or mp-leave-host\n");
                 return 2;
             }
         } else if (std::strcmp(argv[i], "--fits") == 0 && has_value) {
@@ -3939,6 +3939,7 @@ int main(int argc, char** argv) {
             g.fits = tuning.rules.fits;
             host_link.start(world, g);
             SDL_Log("multiplayer: the battle starts, %d in it", lobby_count(l));
+            mp_battle_started(mp); // the leave prompt, if it's open, closes unanswered (#377)
             at_front = false;
             watching = -1;
             base_row = kMpBaseTakeOff;
@@ -6349,7 +6350,8 @@ int main(int argc, char** argv) {
                         SDL_Log("multiplayer: the battle started, %zu planes", world.bodies.size());
                         net_notice = "YOU'RE IN";
                         net_notice_s = 3.0f;
-                        at_front = false; // the battle shows
+                        mp_battle_started(mp); // the leave prompt closes unanswered (#377)
+                        at_front = false;      // the battle shows
                         menu.page = MenuPage::Closed;
                     }
                 }

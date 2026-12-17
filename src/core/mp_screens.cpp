@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 
+#include "core/mp_front.hpp"
 #include "core/slots.hpp"
 #include "core/units.hpp"
 #include "core/world.hpp"
@@ -264,7 +265,8 @@ constexpr std::array<const char*, kMpScreens> kScreenNames = {
     // #361's mock-ups
     "mp-rules", "mp-rules-mid", "mp-rules-end", "mp-rules-guest", "mp-lobby-bots", "mp-lobby-ruled",
     "mp-bot-fill", "mp-bot-panel", "mp-bot-edit", "scoreboard-bots", "players-bots",
-    "mp-coop-saves"}; // (design/coop_saves.md)
+    "mp-coop-saves",              // (design/coop_saves.md)
+    "mp-leave", "mp-leave-host"}; // (#377)
 
 // #361's samples: a lobby of three players and two bots, three seats free (one between them).
 void with_bots(MpSample& m) {
@@ -491,6 +493,17 @@ MpSample mp_sample_for(MpScreen s) {
         slot_select(m.coop, "THURSDAY CREW");
         break;
     }
+    case MpScreen::LeaveAsk: // OSPREY pressed Esc: LEAVE THE GAME?, NO lit (#377)
+        with_bots(m);
+        m.you = 1;
+        m.lobby_button = kLobbyLeave;
+        m.leave_button = 1;
+        break;
+    case MpScreen::LeaveAskHost: // KESTREL, the host: CLOSE THE GAME?
+        with_bots(m);
+        m.lobby_button = kLobbyLeave;
+        m.leave_button = 1;
+        break;
     default:
         break;
     }

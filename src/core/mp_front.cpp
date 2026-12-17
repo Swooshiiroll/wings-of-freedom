@@ -245,6 +245,27 @@ MpAction coop_act(MpFront& f, const SlotAction& a) {
     return MpAction::CoopSave;
 }
 
+// The lobby's Esc, back or LEAVE (#377): the prompt opens, NO lit (owner); the button lit, and
+// GAME RULES if the keys were there, stay as they were for its NO.
+MpAction ask_leave(MpFront& f) noexcept {
+    f.page = MpPage::LeaveAsk;
+    f.leave_button = 1;
+    f.lobby_confirm = -1;
+    return MpAction::None;
+}
+
+// The prompt's keys: Left and Right pick, Enter chooses, Esc or back is NO (owner).
+MpAction leave_input(MpFront& f, MenuInput in) noexcept {
+    if (in == MenuInput::Left || in == MenuInput::Right) {
+        f.leave_button = in == MenuInput::Left ? 0 : 1;
+    } else if (in == MenuInput::Select || in == MenuInput::Back) {
+        const bool yes = in == MenuInput::Select && f.leave_button == 0;
+        f.page = MpPage::Lobby; // (YES leaves it anyway, as the game does the action)
+        return yes ? MpAction::Leave : MpAction::None;
+    }
+    return MpAction::None;
+}
+
 void mp_open_rules(MpFront& f, const LobbyView& v) {
     f.page = MpPage::Rules;
     f.rules_page = rules_open(lobby_rules_ctx(v), v.rules);
@@ -263,7 +284,7 @@ MpAction lobby_select(MpFront& f, const LobbyView& v) {
     case kLobbyStart:
         return MpAction::Start;
     case kLobbyLeave:
-        return MpAction::Leave;
+        return ask_leave(f); // LEAVE asks too (owner, #377)
     case kLobbyKick:
         return confirmed(f.lobby_confirm, kLobbyKick, MpAction::Kick);
     case kLobbyBan:
@@ -1024,7 +1045,7 @@ MpAction mp_input(MpFront& f, MenuInput in, const LobbyView& lobby) {
                     f.lobby_button = kLobbyLeave;
                 }
             } else if (in == MenuInput::Back) {
-                return MpAction::Leave;
+                return ask_leave(f); // (#377)
             }
             return MpAction::None;
         }
@@ -1033,7 +1054,7 @@ MpAction mp_input(MpFront& f, MenuInput in, const LobbyView& lobby) {
         }
         f.lobby_confirm = -1; // anything but the second press asks again
         if (in == MenuInput::Back) {
-            return MpAction::Leave;
+            return ask_leave(f); // LEAVE THE GAME? first (owner, #377)
         }
         if (in == MenuInput::Up && f.lobby_button >= kLobbyKick) {
             // Up from the right-hand buttons: GAME RULES, over them (owner, 2026-12-15).
@@ -1091,6 +1112,8 @@ MpAction mp_input(MpFront& f, MenuInput in, const LobbyView& lobby) {
         return bot_fill_input(f, in);
     case MpPage::BotPanel:
         return bot_panel_input(f, in, lobby);
+    case MpPage::LeaveAsk:
+        return leave_input(f, in);
     }
     return MpAction::None;
 }
@@ -1267,6 +1290,8 @@ MpScreen screen_of(MpPage p) noexcept {
         return MpScreen::BotFill;
     case MpPage::BotPanel: // (a reopened bot's draws the same: DONE and REMOVE, by bot_new)
         return MpScreen::BotPanel;
+    case MpPage::LeaveAsk: // over the lobby (#377)
+        return MpScreen::LeaveAsk;
     }
     return MpScreen::Menu;
 }
@@ -1313,9 +1338,10 @@ MpSample front_sample(const MpFront& f, const Lobby* lobby, int you) {
     m.bot_plane = f.bot_plane;
     m.bot_row = f.bot_row;
     m.bot_new = f.bot_new;
+    m.leave_button = f.leave_button; // the leave prompt's (#377)
     const bool over_lobby = f.page == MpPage::Lobby || f.page == MpPage::GiveSave ||
                             f.page == MpPage::Rules || f.page == MpPage::BotFill ||
-                            f.page == MpPage::BotPanel;
+                            f.page == MpPage::BotPanel || f.page == MpPage::LeaveAsk;
     if (lobby != nullptr && over_lobby) {
         m.settings = lobby->settings;
         m.rules = lobby->settings.rules; // the summary, and the page (#361)
@@ -1334,7 +1360,7 @@ MpSample front_sample(const MpFront& f, const Lobby* lobby, int you) {
         }
         const LobbyView v = lobby_view_of(f, lobby, you, you == 0);
         m.you_ready = v.ready;
-        m.lobby_says = bot_page ? std::string() : lobby_hint(f, v);
+        m.lobby_says = bot_page || f.page == MpPage::LeaveAsk ? std::string() : lobby_hint(f, v);
     }
     // The host's lists (#338 PR 7).
     for (const IpEntry& e : shown_list(f)) {
@@ -1485,6 +1511,26 @@ MpBox mp_fill_button(int view_w, int view_h, int b) noexcept {
     const MpBox d = mp_fill_dialog(view_w, view_h);
     const float left = d.x + std::floor((d.w - 64.0f - 8.0f - 64.0f) * 0.5f);
     return {left + (b == 0 ? 0.0f : 72.0f), d.y + 30.0f, 64.0f, 16.0f};
+}
+
+MpBox mp_leave_dialog(int view_w, int view_h, bool host) noexcept {
+    // The host's a line taller for what closing does, and wide enough for it (33 characters, with
+    // 16 px either side).
+    return host ? mp_dialog(view_w, view_h, 296.0f, 66.0f)
+                : mp_dialog(view_w, view_h, 200.0f, 56.0f);
+}
+
+MpBox mp_leave_button(int view_w, int view_h, bool host, int b) noexcept {
+    // YES and NO side by side, 8 px apart, centred, 10 px above the box's foot (as ADD A BOT?'s).
+    const MpBox d = mp_leave_dialog(view_w, view_h, host);
+    const float left = d.x + std::floor((d.w - 64.0f - 8.0f - 64.0f) * 0.5f);
+    return {left + (b == 0 ? 0.0f : 72.0f), d.y + d.h - 26.0f, 64.0f, 16.0f};
+}
+
+void mp_battle_started(MpFront& f) noexcept {
+    if (f.page == MpPage::LeaveAsk) {
+        f.page = MpPage::Lobby;
+    }
 }
 
 MpBox mp_bot_dialog(int view_w, int view_h) noexcept {
@@ -1750,6 +1796,16 @@ MpAction mp_point(MpFront& f, float x, float y, bool click, int clicks, const Lo
                 f.fill_button = b;
                 if (click) {
                     return bot_fill_input(f, MenuInput::Select);
+                }
+            }
+        }
+        return MpAction::None;
+    case MpPage::LeaveAsk: // LEAVE THE GAME? (#377): pointing lights, a click chooses
+        for (int b = 0; b < 2; ++b) {
+            if (mp_leave_button(view_w, view_h, lobby.host, b).contains(x, y)) {
+                f.leave_button = b;
+                if (click) {
+                    return leave_input(f, MenuInput::Select);
                 }
             }
         }

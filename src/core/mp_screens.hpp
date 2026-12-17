@@ -237,8 +237,11 @@ enum class MpScreen : std::uint8_t {
     ScoreboardBots, // the scoreboard with bots
     PlayersBots,    // PLAYERS with a bot lit
     CoopSaves,      // Host game's co-op saves (design/coop_saves.md)
+    // The lobby's leave prompt (#377): a player's LEAVE THE GAME?, and the host's CLOSE THE GAME?
+    LeaveAsk,
+    LeaveAskHost,
 };
-inline constexpr int kMpScreens = 30;
+inline constexpr int kMpScreens = 32;
 // The --menu name of each, and back.
 [[nodiscard]] const char* mp_screen_name(MpScreen s) noexcept;
 [[nodiscard]] bool parse_mp_screen(std::string_view text, MpScreen& out) noexcept;
@@ -328,6 +331,7 @@ struct MpSample {
     PlaneId bot_plane = PlaneId::P12E; // its own plane, once its player has left (copies -1)
     int bot_row = 0;
     bool bot_new = true;
+    int leave_button = 1; // the leave prompt's YES (0) or NO (1), NO lit as it opens (#377)
 };
 [[nodiscard]] MpSample mp_sample();
 // And as screen `s` shows it (ADD PILOT's list is pilots, not SAVE's saves).

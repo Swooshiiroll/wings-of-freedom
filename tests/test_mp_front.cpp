@@ -401,7 +401,10 @@ TEST_CASE("The lobby's buttons: a player's and the host's, greyed ones never lit
     key(f, MenuInput::Right, player);
     CHECK(f.lobby_button == kLobbyReady); // round
     CHECK(key(f, MenuInput::Select, player) == MpAction::Ready);
-    CHECK(key(f, MenuInput::Back, player) == MpAction::Leave);
+    CHECK(key(f, MenuInput::Back, player) == MpAction::None); // it asks first (#377)
+    CHECK(f.page == MpPage::LeaveAsk);
+    CHECK(key(f, MenuInput::Back, player) == MpAction::None); // Esc again: NO
+    REQUIRE(f.page == MpPage::Lobby);
     CHECK(lobby_hint(f, player) == "Ready: the countdown starts when everyone is.");
     CHECK(lobby_hint(f, view_of(false, true, false)) == "You're Ready. Press again if you're not.");
     // The host: Start once everyone is Ready; Kick, Ban and Save greyed with no pilot lit.
@@ -474,7 +477,149 @@ TEST_CASE("The mouse lights what it points at, and a click does it") {
     mp_point(f, mid_x(start), mid_y(start), false, 1, v, kW, kH);
     CHECK(f.lobby_button == kLobbyReady);
     const MpBox leave = mp_lobby_button(kLobbyLeave);
-    CHECK(mp_point(f, mid_x(leave), mid_y(leave), true, 1, v, kW, kH) == MpAction::Leave);
+    CHECK(mp_point(f, mid_x(leave), mid_y(leave), true, 1, v, kW, kH) == MpAction::None);
+    REQUIRE(f.page == MpPage::LeaveAsk); // LEAVE asks too (#377)
+    const MpBox yes = mp_leave_button(kW, kH, v.host, 0);
+    CHECK(mp_point(f, mid_x(yes), mid_y(yes), true, 1, v, kW, kH) == MpAction::Leave);
+}
+
+// --- Leaving the lobby asks first (#377; owner, 2026-12-17) ---
+
+TEST_CASE("Esc, back and LEAVE in the lobby ask LEAVE THE GAME?, NO lit, and Esc again is NO") {
+    MpFront f = at_menu();
+    mp_to_lobby(f);
+    const LobbyView player = view_of(false, false, false);
+    f.lobby_button = kLobbyHangar;
+    // Esc (or the pad's back): the prompt, NO lit, the lobby's lit button kept for NO.
+    CHECK(key(f, MenuInput::Back, player) == MpAction::None);
+    REQUIRE(f.page == MpPage::LeaveAsk);
+    CHECK(f.leave_button == 1);
+    CHECK(screen_of(f.page) == MpScreen::LeaveAsk);
+    // Enter on NO: back to the lobby, as it was.
+    CHECK(key(f, MenuInput::Select, player) == MpAction::None);
+    CHECK(f.page == MpPage::Lobby);
+    CHECK(f.lobby_button == kLobbyHangar);
+    // Esc again while it's open is NO (owner).
+    key(f, MenuInput::Back, player);
+    REQUIRE(f.page == MpPage::LeaveAsk);
+    CHECK(key(f, MenuInput::Back, player) == MpAction::None);
+    CHECK(f.page == MpPage::Lobby);
+    // Left lights YES, Right NO; Up and Down do nothing; Enter on YES leaves.
+    key(f, MenuInput::Back, player);
+    key(f, MenuInput::Left, player);
+    CHECK(f.leave_button == 0);
+    key(f, MenuInput::Right, player);
+    CHECK(f.leave_button == 1);
+    key(f, MenuInput::Up, player);
+    key(f, MenuInput::Down, player);
+    CHECK(f.leave_button == 1);
+    CHECK(f.page == MpPage::LeaveAsk);
+    key(f, MenuInput::Left, player);
+    CHECK(key(f, MenuInput::Select, player) == MpAction::Leave);
+    // It opens on NO each time, however it was left.
+    mp_to_lobby(f);
+    key(f, MenuInput::Back, player);
+    CHECK(f.leave_button == 1);
+    key(f, MenuInput::Back, player);
+    // The LEAVE button asks too (owner).
+    f.lobby_button = kLobbyLeave;
+    CHECK(key(f, MenuInput::Select, player) == MpAction::None);
+    CHECK(f.page == MpPage::LeaveAsk);
+    key(f, MenuInput::Back, player);
+    CHECK(f.lobby_button == kLobbyLeave);
+}
+
+TEST_CASE("The host's Esc on GAME RULES asks too, and a KICK half-pressed is forgotten") {
+    MpFront f = at_menu();
+    mp_to_lobby(f);
+    LobbyView host = view_of(true, false, false);
+    host.taken = 0b11u;
+    host.pilot = 1;
+    // KICK pressed once, then Esc: the prompt, and KICK asks again afterwards.
+    f.lobby_button = kLobbyKick;
+    REQUIRE(key(f, MenuInput::Select, host) == MpAction::None);
+    REQUIRE(f.lobby_confirm == kLobbyKick);
+    key(f, MenuInput::Back, host);
+    CHECK(f.page == MpPage::LeaveAsk);
+    CHECK(f.lobby_confirm == -1);
+    key(f, MenuInput::Back, host);
+    // On GAME RULES: Esc asks, and NO leaves the keys there.
+    f.lobby_button = kLobbyLeave;
+    key(f, MenuInput::Up, host);
+    REQUIRE(f.lobby_on_rules);
+    CHECK(key(f, MenuInput::Back, host) == MpAction::None);
+    CHECK(f.page == MpPage::LeaveAsk);
+    key(f, MenuInput::Select, host); // NO
+    CHECK(f.page == MpPage::Lobby);
+    CHECK(f.lobby_on_rules);
+    // YES: the host's closes the game (the game does it, as before).
+    key(f, MenuInput::Back, host);
+    key(f, MenuInput::Left, host);
+    CHECK(key(f, MenuInput::Select, host) == MpAction::Leave);
+}
+
+TEST_CASE("The leave prompt by mouse, its places, and a battle starting closes it") {
+    MpFront f = at_menu();
+    mp_to_lobby(f);
+    const LobbyView player = view_of(false, false, false);
+    const LobbyView host = view_of(true, false, false);
+    // The host's box is taller and wider (CLOSE THE GAME? and what it does); the buttons sit in it.
+    const MpBox small = mp_leave_dialog(kW, kH, false);
+    const MpBox big = mp_leave_dialog(kW, kH, true);
+    CHECK(big.w > small.w);
+    CHECK(big.h > small.h);
+    for (const bool h : {false, true}) {
+        const MpBox d = mp_leave_dialog(kW, kH, h);
+        for (int b = 0; b < 2; ++b) {
+            const MpBox button = mp_leave_button(kW, kH, h, b);
+            CHECK(button.x >= d.x);
+            CHECK(button.x + button.w <= d.x + d.w);
+            CHECK(button.y + button.h <= d.y + d.h);
+        }
+    }
+    key(f, MenuInput::Back, player);
+    // Pointing lights an answer; a click on NO stays, on YES leaves.
+    const MpBox yes = mp_leave_button(kW, kH, false, 0);
+    const MpBox no = mp_leave_button(kW, kH, false, 1);
+    CHECK(mp_point(f, mid_x(yes), mid_y(yes), false, 1, player, kW, kH) == MpAction::None);
+    CHECK(f.leave_button == 0);
+    CHECK(f.page == MpPage::LeaveAsk);
+    CHECK(mp_point(f, mid_x(no), mid_y(no), true, 1, player, kW, kH) == MpAction::None);
+    CHECK(f.page == MpPage::Lobby);
+    // A click elsewhere while it's open does nothing: the lobby's buttons under it don't answer.
+    key(f, MenuInput::Back, host);
+    const MpBox ready = mp_lobby_button(kLobbyReady);
+    CHECK(mp_point(f, mid_x(ready), mid_y(ready), true, 1, host, kW, kH) == MpAction::None);
+    CHECK(f.page == MpPage::LeaveAsk);
+    // The countdown runs out (or START): it closes unanswered (owner), and nothing else changes.
+    mp_battle_started(f);
+    CHECK(f.page == MpPage::Lobby);
+    f.page = MpPage::Rules;
+    mp_battle_started(f); // any other page is left alone
+    CHECK(f.page == MpPage::Rules);
+}
+
+TEST_CASE("The leave prompt as drawn: over the lobby, the host's own words") {
+    MpFront f = at_menu();
+    mp_to_lobby(f);
+    key(f, MenuInput::Back, view_of(false, false, false));
+    Lobby l = open_lobby(LobbySettings{}, "KESTREL", PlaneId::P12E);
+    const MpSample m = front_sample(f, &l, 0);
+    CHECK(m.leave_button == 1);
+    CHECK_FALSE(m.players.empty()); // the lobby under it
+    CHECK(m.lobby_says.empty());    // no line under the buttons while it asks
+    // The mock-ups: a player's and the host's.
+    MpScreen s{};
+    REQUIRE(parse_mp_screen("mp-leave", s));
+    CHECK(s == MpScreen::LeaveAsk);
+    const MpSample player = mp_sample_for(MpScreen::LeaveAsk);
+    CHECK(player.you == 1);
+    CHECK_FALSE(player.players[1].host);
+    REQUIRE(parse_mp_screen("mp-leave-host", s));
+    const MpSample hosting = mp_sample_for(s);
+    CHECK(hosting.you == 0);
+    CHECK(hosting.players[0].host);
+    CHECK(hosting.leave_button == 1);
 }
 
 // --- The host's powers (#338 PR 7; design/multiplayer.md, The host's powers) ---

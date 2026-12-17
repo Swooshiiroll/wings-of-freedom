@@ -324,7 +324,9 @@ void notice_dialog(SDL_Renderer* r, const MpSample& m, int w, int h) {
 // The lobby as #361 has it (live from step 2C): the settings panel's GAME RULES button over a
 // summary of the rules changed, and (step 3's mock-ups) bots in the pilot list and a free seat
 // between taken ones.
-void lobby_361(SDL_Renderer* r, const MpSample& m, int w, int h) {
+// `keys`: the hint line along the bottom, when a dialog over it has its own (#377); else the
+// lobby's.
+void lobby_361(SDL_Renderer* r, const MpSample& m, int w, int h, const char* keys = nullptr) {
     // CO-OP ESCALATION - THURSDAY CREW - HOSTED BY KESTREL: the co-op save played (owner), cut
     // (ending in ~) to the room the rest leaves it.
     const std::string mode = mp_mode_name(m.settings.mode);
@@ -450,9 +452,28 @@ void lobby_361(SDL_Renderer* r, const MpSample& m, int w, int h) {
                         m.lobby_says.find("RULES CHANGED") != std::string::npos;
     centred(r, 0.0f, fw(w), 230.0f, m.lobby_says, asking ? kWarn : kDim);
     hint(r, w, h,
-         m.lobby_in_list ? "UP/DOWN: SEAT   ENTER: CHOOSE   ESC: TO THE BUTTONS"
-         : v.host        ? "ARROWS OR MOUSE   UP: SELECT SEATS   ESC: CLOSE LOBBY" // (owner)
-                         : "ARROWS OR MOUSE   ENTER: CHOOSE   ESC: LEAVE");
+         keys != nullptr   ? keys
+         : m.lobby_in_list ? "UP/DOWN: SEAT   ENTER: CHOOSE   ESC: TO THE BUTTONS"
+         : v.host          ? "ARROWS OR MOUSE   UP: SELECT SEATS   ESC: CLOSE LOBBY" // (owner)
+                           : "ARROWS OR MOUSE   ENTER: CHOOSE   ESC: LEAVE");
+}
+
+// The lobby's Esc, back or LEAVE (#377, owner 2026-12-17): LEAVE THE GAME?, or the host's CLOSE
+// THE GAME? and what closing does; YES and NO, NO lit as it opens; Esc again is NO.
+void leave_dialog(SDL_Renderer* r, const MpSample& m, int w, int h) {
+    lobby_361(r, m, w, h, "ARROWS OR MOUSE   ENTER: CHOOSE   ESC: NO");
+    const auto you = static_cast<std::size_t>(std::max(0, m.you));
+    const bool host = m.you == 0 && you < m.players.size() && m.players[you].host;
+    const MpBox box = mp_leave_dialog(w, h, host);
+    const SDL_FRect d = dialog(r, w, h, box.w, box.h); // (mp_leave_dialog's place)
+    if (host) {
+        centred(r, d.x, d.w, d.y + 8.0f, "CLOSE THE GAME?", kTitle);
+        centred(r, d.x, d.w, d.y + 20.0f, "All players will be disconnected.", kText); // (owner)
+    } else {
+        centred(r, d.x, d.w, d.y + 10.0f, "LEAVE THE GAME?", kTitle);
+    }
+    button(r, rect(mp_leave_button(w, h, host, 0)), "YES", m.leave_button == 0, true);
+    button(r, rect(mp_leave_button(w, h, host, 1)), "NO", m.leave_button == 1, true);
 }
 
 // The host lit a free seat (owner, 2026-12-14: ADD A BOT?, and nothing more).
@@ -862,6 +883,10 @@ void draw_mp_screen(SDL_Renderer* r, MpScreen screen, const MpSample& m, int vie
     case MpScreen::CoopSaves: // the slot list's own drawing, in its co-op words
                               // (design/coop_saves.md)
         draw_slots(r, m.coop, view_w, view_h, caret);
+        break;
+    case MpScreen::LeaveAsk: // over the lobby (#377)
+    case MpScreen::LeaveAskHost:
+        leave_dialog(r, m, view_w, view_h);
         break;
     }
 }

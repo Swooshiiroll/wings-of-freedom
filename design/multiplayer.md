@@ -389,6 +389,20 @@ The owner approved a mock-up of each on 2026-12-12 (#338, PR 2); they're built i
   - Bots are always Ready, and the most players counts them.
   - A joiner with no free seat takes a random bot's seat (step 3C), in the lobby or a battle. The
     bot is back when they leave. The game is full only when every seat is a player's.
+- **Leaving asks first** (#377; owner, 2026-12-17). The lobby's Esc, the pad's back button and
+  its LEAVE button all open a box over the lobby with **YES** and **NO**. Nothing leaves the lobby
+  without it.
+  - **A player** sees **LEAVE THE GAME?**. **The host** sees **CLOSE THE GAME?**, with *All players
+    will be disconnected.* under it (owner's words).
+  - **NO is lit** as it opens. Left and Right, or the mouse, pick, and Enter or a click chooses.
+    **Esc or back again is NO**: the box closes, and the lobby is as it was (the button lit, and
+    your Ready). The hint line reads `ARROWS OR MOUSE   ENTER: CHOOSE   ESC: NO`.
+  - **YES** leaves, as leaving always has: a player leaves the game, and the host closes it.
+  - **While it's open,** a battle starting (the countdown running out, or START) closes it
+    unanswered, and the battle starts as usual (owner). Being kicked or banned, or the host closing
+    the game, shows its usual notice in its place.
+  - Leaving a battle (the pause menu's Main menu) doesn't ask; it's unchanged.
+  - Mock-ups: `--menu mp-leave` (a player's) and `mp-leave-host`.
 
 ## In the game
 

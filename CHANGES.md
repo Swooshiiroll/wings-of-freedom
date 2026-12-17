@@ -6,6 +6,7 @@ changes the game adds a line under Unreleased.
 
 ## [Unreleased]
 
+- Leaving a multiplayer lobby asks first: Esc, the pad's back button or LEAVE opens LEAVE THE GAME? (the host's CLOSE THE GAME?, as everyone leaves with them), with NO lit. Esc again is NO.
 - Bots fly and fight like players. They use Maneuver to turn tight, stick with one target, go first for whoever is attacking you or another teammate, and break and fight back when an enemy gets on their tail. Their skill now shows in how they fly, too: a Rookie fights clumsily, while an Ace flies like a good player.
 - Joining a game with bots: when no seat is free, you take a bot's seat (in the lobby or a battle). In a battle the bot flies on while you're in the Hangar, then heads home once you take off. When you leave, the bot comes back: straight away if you never took off, otherwise by the Life Rule. A game is full only when every seat is a player's.
 - Bots and the SOS: a bot that's low on ammunition, fuel or health while the runway is shut calls an SOS, which you confirm as you would a teammate's. When the vote is Democratic, bots vote at once: yes if they or the caller is low, otherwise no, which ends the call (the strip says who said no). Under Once per Player SOS, bots can't call one. A bot whose call came to nothing waits a minute before calling again.

@@ -200,6 +200,10 @@ them under its version (see CLAUDE.md, "Releasing").
   - **A joiner's seat:** a plane due to it for its last pilot (`due_fit`) isn't theirs.
   - **News:** a player's game words JOINED and LEFT with `roster_notice`, a bot's coming and
     going being no news.
+- **Leaving the lobby asks first** (#377, `design/multiplayer.md`, The lobby): Esc, the pad's back
+  button and LEAVE open LEAVE THE GAME? (the host's CLOSE THE GAME?, with what closing does) over
+  the lobby, YES or NO with NO lit. Esc again is NO. A battle starting closes it unanswered. New
+  `MpPage::LeaveAsk`, and the mock-ups `--menu mp-leave` and `mp-leave-host`.
 - **Bots fly and fight like players** (#375, `design/bots_and_rules.md`, Flying and fighting like
   a player). These rules are for bots only: enemy pilots and the SOS escort fly as before, and the
   singleplayer fingerprint is unchanged.

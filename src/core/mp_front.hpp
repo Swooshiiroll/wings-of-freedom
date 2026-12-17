@@ -37,6 +37,9 @@ enum class MpPage : std::uint8_t {
     // Bots (#361 step 3; design/bots_and_rules.md, Filling a seat), the host's, over the lobby:
     BotFill,  // a free seat lit: ADD A BOT? YES or NO (owner)
     BotPanel, // a bot's panel: a new one's (ADD BOT, CANCEL), or a bot's reopened (DONE, REMOVE)
+    // The lobby's Esc, back or LEAVE (#377, owner 2026-12-17), over the lobby: LEAVE THE GAME?
+    // (the host's CLOSE THE GAME?) YES or NO. Nothing leaves the lobby without it.
+    LeaveAsk,
 };
 
 // The Multiplayer menu (owner, 2026-12-13: your pilot name is changed here).
@@ -151,6 +154,8 @@ struct MpFront {
     PlaneId bot_plane = PlaneId::P12E;
     int bot_row = 0;
     bool bot_new = true;
+    // The leave prompt's button (#377): YES 0, NO 1, NO lit as it opens (owner).
+    int leave_button = 1;
 };
 // The bot's panel's rows: its three settings, then its two buttons (ADD BOT and CANCEL, or DONE
 // and REMOVE).
@@ -169,7 +174,7 @@ enum class MpAction : std::uint8_t {
     CancelJoin, // stop joining
     Ready,      // Ready, or not
     Start,      // the host starts the battle now
-    Leave,      // out of the lobby (the host's closes the game for everyone)
+    Leave,      // out of the lobby, its prompt's YES (the host's closes the game for everyone)
     Hangar,     // the Hangar on your multiplayer save (PR 6b)
     // The host's powers (#338 PR 7):
     Kick,         // send away the pilot lit (the lobby's, or PLAYERS')
@@ -308,6 +313,13 @@ struct MpBox {
 [[nodiscard]] MpBox mp_bot_dialog(int view_w, int view_h) noexcept;
 [[nodiscard]] MpBox mp_bot_row(int view_w, int view_h, int row) noexcept;
 [[nodiscard]] MpBox mp_bot_button(int view_w, int view_h, bool fresh, int row) noexcept;
+// The leave prompt (#377): its dialog, the host's a line taller and wider (CLOSE THE GAME? and
+// what it does), and its YES (0) and NO (1).
+[[nodiscard]] MpBox mp_leave_dialog(int view_w, int view_h, bool host) noexcept;
+[[nodiscard]] MpBox mp_leave_button(int view_w, int view_h, bool host, int b) noexcept;
+// A battle started (the countdown ran out, or START) while the leave prompt was open: it closes,
+// unanswered, and the battle goes on as usual (owner, 2026-12-17).
+void mp_battle_started(MpFront& f) noexcept;
 // The game's end over the battle: its panel for `rows` players, and its BACK TO LOBBY button.
 [[nodiscard]] MpBox mp_summary_panel(int view_w, int rows) noexcept;
 [[nodiscard]] MpBox mp_summary_button(int view_w, int rows) noexcept;
