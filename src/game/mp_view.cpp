@@ -451,11 +451,15 @@ void lobby_361(SDL_Renderer* r, const MpSample& m, int w, int h, const char* key
     const bool asking = m.lobby_says.find("PRESS AGAIN") != std::string::npos ||
                         m.lobby_says.find("RULES CHANGED") != std::string::npos;
     centred(r, 0.0f, fw(w), 230.0f, m.lobby_says, asking ? kWarn : kDim);
+    // In the list, Right goes to GAME RULES (#378); a player's list only looks, and a player's
+    // Up reaches it too.
+    const char* in_list = v.host ? "UP/DOWN: SEAT   ENTER: CHOOSE   RIGHT: RULES   ESC: BACK"
+                                 : "UP/DOWN: SEAT   RIGHT: GAME RULES   ESC: TO THE BUTTONS";
     hint(r, w, h,
          keys != nullptr   ? keys
-         : m.lobby_in_list ? "UP/DOWN: SEAT   ENTER: CHOOSE   ESC: TO THE BUTTONS"
+         : m.lobby_in_list ? in_list
          : v.host          ? "ARROWS OR MOUSE   UP: SELECT SEATS   ESC: CLOSE LOBBY" // (owner)
-                           : "ARROWS OR MOUSE   ENTER: CHOOSE   ESC: LEAVE");
+                           : "ARROWS OR MOUSE   UP: SELECT SEATS   ESC: LEAVE");
 }
 
 // The lobby's Esc, back or LEAVE (#377, owner 2026-12-17): LEAVE THE GAME?, or the host's CLOSE

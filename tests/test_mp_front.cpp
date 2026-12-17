@@ -483,6 +483,99 @@ TEST_CASE("The mouse lights what it points at, and a click does it") {
     CHECK(mp_point(f, mid_x(yes), mid_y(yes), true, 1, v, kW, kH) == MpAction::Leave);
 }
 
+// --- Left and Right between the seats and GAME RULES (#378; owner, 2026-12-17) ---
+
+TEST_CASE("The host: Right from the seats to GAME RULES, Left back to the same seat") {
+    MpFront f = at_menu();
+    mp_to_lobby(f);
+    LobbyView host = view_of(true, false, false);
+    host.taken = 0b111u; // the host and two players
+    host.seats = 4;
+    // GAME RULES first (Up from LEAVE), then Left: the last pilot's seat, the first time.
+    f.lobby_button = kLobbyLeave;
+    key(f, MenuInput::Up, host);
+    REQUIRE(f.lobby_on_rules);
+    key(f, MenuInput::Left, host);
+    CHECK_FALSE(f.lobby_on_rules);
+    CHECK(f.lobby_in_list);
+    CHECK(f.lobby_pilot == 2);
+    // Up to seat 1, Right to GAME RULES, Left back to seat 1.
+    key(f, MenuInput::Up, host);
+    REQUIRE(f.lobby_pilot == 1);
+    CHECK(key(f, MenuInput::Right, host) == MpAction::None);
+    CHECK(f.lobby_on_rules);
+    CHECK_FALSE(f.lobby_in_list);
+    CHECK(f.lobby_pilot == 1); // still lit, to come back to
+    CHECK(lobby_hint(f, host) == "Modify game rules.");
+    key(f, MenuInput::Left, host);
+    CHECK(f.lobby_in_list);
+    CHECK(f.lobby_pilot == 1);
+    // Right, then Enter: the page opens; Down from GAME RULES still goes to the buttons.
+    key(f, MenuInput::Right, host);
+    key(f, MenuInput::Down, host);
+    CHECK_FALSE(f.lobby_on_rules);
+    CHECK_FALSE(f.lobby_in_list);
+    CHECK(f.lobby_button == kLobbyLeave);
+    // Left in the list still goes back to the buttons, and the host's Enter on a free seat still
+    // asks ADD A BOT?.
+    key(f, MenuInput::Up, host);
+    REQUIRE(f.lobby_on_rules);
+    key(f, MenuInput::Left, host);
+    key(f, MenuInput::Left, host);
+    CHECK_FALSE(f.lobby_in_list);
+    key(f, MenuInput::Up, host); // (from LEAVE: GAME RULES again)
+    key(f, MenuInput::Left, host);
+    key(f, MenuInput::Down, host);
+    key(f, MenuInput::Down, host);
+    REQUIRE(f.lobby_pilot == 3); // the free seat
+    key(f, MenuInput::Select, host);
+    CHECK(f.page == MpPage::BotFill);
+}
+
+TEST_CASE("A player lights the seats to look, and moves between them and GAME RULES") {
+    MpFront f = at_menu();
+    mp_to_lobby(f);
+    LobbyView player = view_of(false, false, false);
+    player.taken = 0b111u;
+    player.seats = 4;
+    // Up from READY: the seats, on the last pilot's (a player's too now).
+    REQUIRE(f.lobby_button == kLobbyReady);
+    key(f, MenuInput::Up, player);
+    CHECK(f.lobby_in_list);
+    CHECK(f.lobby_pilot == 2);
+    CHECK(lobby_hint(f, player).empty()); // nothing to do with a seat
+    // Up and Down move; Enter does nothing, on a pilot or a free seat.
+    key(f, MenuInput::Down, player);
+    REQUIRE(f.lobby_pilot == 3);
+    CHECK(key(f, MenuInput::Select, player) == MpAction::None);
+    CHECK(f.page == MpPage::Lobby);
+    CHECK(f.lobby_in_list);
+    key(f, MenuInput::Up, player);
+    CHECK(key(f, MenuInput::Select, player) == MpAction::None);
+    CHECK(f.lobby_in_list);
+    // The frame's settling keeps a player's seat lit.
+    mp_settle(f, player);
+    CHECK(f.lobby_in_list);
+    CHECK(f.lobby_pilot == 2);
+    // Right to GAME RULES, Left back to the same seat.
+    key(f, MenuInput::Right, player);
+    CHECK(f.lobby_on_rules);
+    CHECK(lobby_hint(f, player) == "Read game rules.");
+    key(f, MenuInput::Left, player);
+    CHECK(f.lobby_in_list);
+    CHECK(f.lobby_pilot == 2);
+    // A click on a seat lights it, the keys in the list; it opens nothing.
+    mp_to_lobby(f);
+    const MpBox seat = mp_lobby_pilot(1);
+    CHECK(mp_point(f, mid_x(seat), mid_y(seat), true, 1, player, kW, kH) == MpAction::None);
+    CHECK(f.lobby_pilot == 1);
+    CHECK(f.lobby_in_list);
+    CHECK(f.page == MpPage::Lobby);
+    const MpBox free_seat = mp_lobby_pilot(3);
+    mp_point(f, mid_x(free_seat), mid_y(free_seat), true, 1, player, kW, kH);
+    CHECK(f.page == MpPage::Lobby); // no ADD A BOT? for a player
+}
+
 // --- Leaving the lobby asks first (#377; owner, 2026-12-17) ---
 
 TEST_CASE("Esc, back and LEAVE in the lobby ask LEAVE THE GAME?, NO lit, and Esc again is NO") {
@@ -686,11 +779,13 @@ TEST_CASE("The host lights a pilot from the buttons; KICK and BAN ask twice, nev
     CHECK(f.lobby_pilot == 1);
     CHECK(lobby_view_of(f, &gone, 0, true).pilot == -1); // nobody to kick
     CHECK(f.lobby_button == kLobbyReady);
-    // A player has no list: Up steps the buttons as before.
+    // A player's Up reaches the list too, to look (#378, owner 2026-12-17): no KICK for them.
     MpFront p = at_menu();
     mp_to_lobby(p);
     key(p, MenuInput::Up, lobby_view_of(p, &l, 1, false));
-    CHECK_FALSE(p.lobby_in_list);
+    CHECK(p.lobby_in_list);
+    CHECK(key(p, MenuInput::Select, lobby_view_of(p, &l, 1, false)) == MpAction::None);
+    CHECK(p.lobby_in_list);
 }
 
 TEST_CASE("A click on a pilot lights them; SAVE opens the saves and CANCEL comes back") {

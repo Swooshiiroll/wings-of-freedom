@@ -6,6 +6,7 @@ changes the game adds a line under Unreleased.
 
 ## [Unreleased]
 
+- In a multiplayer lobby, Right in the pilot list goes to GAME RULES and Left comes back to the same seat. Players can move through the seats too now (Up from READY or HANGAR), just to look.
 - Leaving a multiplayer lobby asks first: Esc, the pad's back button or LEAVE opens LEAVE THE GAME? (the host's CLOSE THE GAME?, as everyone leaves with them), with NO lit. Esc again is NO.
 - Bots fly and fight like players. They use Maneuver to turn tight, stick with one target, go first for whoever is attacking you or another teammate, and break and fight back when an enemy gets on their tail. Their skill now shows in how they fly, too: a Rookie fights clumsily, while an Ace flies like a good player.
 - Joining a game with bots: when no seat is free, you take a bot's seat (in the lobby or a battle). In a battle the bot flies on while you're in the Hangar, then heads home once you take off. When you leave, the bot comes back: straight away if you never took off, otherwise by the Life Rule. A game is full only when every seat is a player's.

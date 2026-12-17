@@ -424,9 +424,10 @@ MpAction bot_fill_input(MpFront& f, MenuInput in) {
     return MpAction::None;
 }
 
-// Keys on the lobby's pilot list (the host's): Up and Down through the seats, free ones too
-// (#361 step 3), and Down past the last (or Esc) back to the buttons, the seat still lit. Enter on
-// a free seat asks ADD A BOT?, on a bot opens its panel, on a pilot goes to KICK.
+// Keys on the lobby's pilot list (the host's; a player's to look, #378): Up and Down through the
+// seats, free ones too (#361 step 3), Down past the last (or Esc, or Left) back to the buttons,
+// and Right to GAME RULES (#378, owner 2026-12-17), the seat still lit. The host's Enter on a free
+// seat asks ADD A BOT?, on a bot opens its panel, on a pilot goes to KICK; a player's does nothing.
 MpAction lobby_list_input(MpFront& f, MenuInput in, const LobbyView& v) {
     if (in == MenuInput::Up || in == MenuInput::Down) {
         const int to =
@@ -435,10 +436,14 @@ MpAction lobby_list_input(MpFront& f, MenuInput in, const LobbyView& v) {
             f.lobby_in_list = false; // past the last
         }
         f.lobby_pilot = to;
+    } else if (in == MenuInput::Right) {
+        f.lobby_in_list = false; // GAME RULES, across from the seats (#378)
+        f.lobby_on_rules = true;
+    } else if (in == MenuInput::Select && !v.host) {
+        // A player only looks (#378).
     } else if (in == MenuInput::Select && f.lobby_pilot > 0 && !player_seat(v, f.lobby_pilot)) {
         return open_seat(f, v, f.lobby_pilot); // (the keys stay on the list for after)
-    } else if (in == MenuInput::Select || in == MenuInput::Back || in == MenuInput::Left ||
-               in == MenuInput::Right) {
+    } else if (in == MenuInput::Select || in == MenuInput::Back || in == MenuInput::Left) {
         f.lobby_in_list = false;
         const LobbyView lit = [&] {
             LobbyView w = v;
@@ -863,8 +868,9 @@ void mp_found(MpFront& f, std::vector<LanGame> games) {
 }
 
 void mp_settle(MpFront& f, const LobbyView& lobby) noexcept {
-    // The host lights any seat, free ones too (#361 step 3); anyone else none.
-    if (!lobby.host || f.lobby_pilot >= lobby.seats) {
+    // Anyone lights any seat, free ones too (#361 step 3), a player's to look (#378); none past the
+    // lobby's seats.
+    if (f.lobby_pilot >= lobby.seats) {
         f.lobby_pilot = -1;
         f.lobby_in_list = false;
     }
@@ -925,6 +931,9 @@ std::string lobby_hint(const MpFront& f, const LobbyView& lobby) {
         return lobby.host && !lobby.rules_locked ? "Modify game rules." : "Read game rules.";
     }
     if (f.lobby_in_list) {
+        if (!lobby.host) {
+            return ""; // a player only looks: nothing to do with a seat (#378)
+        }
         if (f.lobby_pilot > 0 && !taken(lobby.taken, f.lobby_pilot)) {
             return "Enter: add a bot here."; // (#361 step 3)
         }
@@ -1039,6 +1048,14 @@ MpAction mp_input(MpFront& f, MenuInput in, const LobbyView& lobby) {
         if (f.lobby_on_rules) { // GAME RULES (#361): Enter opens it, Down goes back
             if (in == MenuInput::Select) {
                 mp_open_rules(f, lobby);
+            } else if (in == MenuInput::Left && last_taken(lobby.taken) >= 0) {
+                // Left: the seats, across from it, on the seat lit before (else the last pilot's,
+                // as Up from the buttons; #378, owner 2026-12-17).
+                f.lobby_on_rules = false;
+                f.lobby_in_list = true;
+                if (f.lobby_pilot < 0 || f.lobby_pilot >= lobby.seats) {
+                    f.lobby_pilot = last_taken(lobby.taken);
+                }
             } else if (in == MenuInput::Down) {
                 f.lobby_on_rules = false; // back to the button lit before, if it still can be
                 if (!lobby_button_open(f.lobby_button, lobby)) {
@@ -1061,8 +1078,9 @@ MpAction mp_input(MpFront& f, MenuInput in, const LobbyView& lobby) {
             f.lobby_on_rules = true; // (the button stays lit underneath, for Down)
             return MpAction::None;
         }
-        if (in == MenuInput::Up && lobby.host && last_taken(lobby.taken) >= 0) {
-            // Up from the buttons: the pilot list, on the seat lit (or the last pilot's).
+        if (in == MenuInput::Up && last_taken(lobby.taken) >= 0) {
+            // Up from the buttons: the pilot list, on the seat lit (or the last pilot's); a
+            // player's too, to look (#378).
             f.lobby_in_list = true;
             if (f.lobby_pilot < 0 || f.lobby_pilot >= lobby.seats) {
                 f.lobby_pilot = last_taken(lobby.taken);
@@ -1726,13 +1744,14 @@ MpAction mp_point(MpFront& f, float x, float y, bool click, int clicks, const Lo
     case MpPage::Lobby: {
         // The host's click on a seat (the list is in seat order): a pilot lit for KICK, BAN and
         // SAVE (#338 PR 7); a free seat asks ADD A BOT?, a bot's opens its panel (#361 step 3).
-        for (int s = 0; s < lobby.seats && lobby.host; ++s) {
+        // A player's click lights the seat to look, the keys in the list (#378).
+        for (int s = 0; s < lobby.seats; ++s) {
             if (click && mp_lobby_pilot(s).contains(x, y)) {
                 f.lobby_pilot = s;
-                f.lobby_in_list = false;
+                f.lobby_in_list = !lobby.host;
                 f.lobby_on_rules = false;
                 f.lobby_confirm = -1;
-                return open_seat(f, lobby, s);
+                return open_seat(f, lobby, s); // (nothing for a player)
             }
         }
         if (mp_lobby_rules(view_w).contains(x, y)) { // GAME RULES (#361)

@@ -200,6 +200,10 @@ them under its version (see CLAUDE.md, "Releasing").
   - **A joiner's seat:** a plane due to it for its last pilot (`due_fit`) isn't theirs.
   - **News:** a player's game words JOINED and LEFT with `roster_notice`, a bot's coming and
     going being no news.
+- **Lobby: Left and Right between the seats and GAME RULES** (#378, `design/bots_and_rules.md`,
+  GAME RULES): Right in the pilot list goes to GAME RULES, and Left goes back to the seat that was
+  lit. Players light the seats too, only to look (Enter does nothing, the seats' actions stay the
+  host's), and `mp_settle` keeps their lit seat. New key lines for the list.
 - **Leaving the lobby asks first** (#377, `design/multiplayer.md`, The lobby): Esc, the pad's back
   button and LEAVE open LEAVE THE GAME? (the host's CLOSE THE GAME?, with what closing does) over
   the lobby, YES or NO with NO lit. Esc again is NO. A battle starting closes it unanswered. New

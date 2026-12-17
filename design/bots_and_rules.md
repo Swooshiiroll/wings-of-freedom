@@ -74,11 +74,19 @@ owner, and the owner gave the bots' callsigns; nothing is left open. Numbers not
   - **The keys** reach it by Up from the right-hand buttons (KICK, BAN, SAVE, LEAVE); Up from
     READY, HANGAR and START goes to the pilot list as before, and Down comes back (owner,
     2026-12-15). The mouse clicks it.
+    - **Across from the seats** (#378, owner 2026-12-17): Right in the pilot list goes to GAME
+      RULES, and Left on GAME RULES goes back to the seat that was lit (the first time, the last
+      pilot's, as Up from the buttons). A player can do this too, and light the seats to look
+      (Up from READY or HANGAR, or a click); Enter on a seat does nothing for them, and the
+      seats' actions stay the host's.
   - **Its words** (owner, 2026-12-15): lit, the line under the buttons says *Modify game rules.*
     (the host) or *Read game rules.* (a player); the key line is ARROWS OR MOUSE   UP: SELECT
-    SEATS   ESC: CLOSE LOBBY for the host, and ARROWS OR MOUSE   ENTER: CHOOSE   ESC: LEAVE for a
-    player. A change of the rules tells a player whose Ready it cancelled: RULES CHANGED - READY
-    CANCELED, until they're Ready again (owner).
+    SEATS   ESC: CLOSE LOBBY for the host, and (since #378) ARROWS OR MOUSE   UP: SELECT
+    SEATS   ESC: LEAVE for a player. In the list it's UP/DOWN: SEAT   ENTER: CHOOSE   RIGHT:
+    RULES   ESC: BACK for the host, and UP/DOWN: SEAT   RIGHT: GAME RULES   ESC: TO THE BUTTONS
+    for a player, with no line under the buttons for a player's lit seat. A change of the rules
+    tells a player whose Ready it cancelled: RULES CHANGED - READY CANCELED, until they're Ready
+    again (owner).
   - Host setup's OPEN LOBBY and BACK stay where they were (owner, 2026-12-15). `--host` without
     a lobby (the developer's start) flies the default rules (owner).
   - **Host setup keeps only the game's connection:** Mode, Players, Password, IP list, Ping limit
