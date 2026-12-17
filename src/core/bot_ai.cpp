@@ -238,9 +238,37 @@ void forget_attacker(Pilot& p) noexcept {
     return kept ? p.target : near;
 }
 
+// Bot `s` flies on a wing (a Wingman, or a Wingman, then hunter, while its player flies).
+[[nodiscard]] bool flies_on_wing(const World& w, int s) noexcept {
+    const BotSetup& b = w.seats[at(s)].setup;
+    const bool own_up = b.copies >= 0 && at(b.copies) < w.seats.size() && player_up(w, b.copies);
+    return flies_wing(b.behaviour) && b.copies >= 0 &&
+           (b.behaviour == BotBehaviour::Wingman || own_up);
+}
+
+// The player whose wing bot `s` flies on: its own while they fly, else the nearest other player
+// flying (owner). -1: it flies on no wing, or no player is flying.
+[[nodiscard]] int wing_ward(const World& w, int s) noexcept {
+    if (!flies_on_wing(w, s)) {
+        return -1;
+    }
+    const int copies = w.seats[at(s)].setup.copies;
+    const bool own_up = at(copies) < w.seats.size() && player_up(w, copies);
+    return own_up ? copies : nearest_player(w, w.bodies[at(s)]);
+}
+
+// The places on the players' wings this tick (fly_bots): each player's Wingmen first, in seat
+// order, counted before any bot is given its orders, so each keeps its own place whatever it's
+// doing; then any other bot forming up on that player (a Hunter with no enemy up, or one out of
+// rounds), after them, so its coming and going moves no Wingman.
+struct WingPlaces {
+    std::array<int, kMaxSeats> wingmen{}; // each player's Wingmen
+    std::array<int, kMaxSeats> others{};  // the others given a place on each so far
+    std::array<int, kMaxSeats> own{};     // each Wingman's own place (by its seat); -1: none
+};
+
 // What bot `s` is to do this tick (fly_bots), and whom its kills pay under Individual.
-// `on_wing`: the wingmen given each player so far this tick, for their stations.
-BotOrder order_for(World& w, const Rules& rules, int s, std::array<int, kMaxSeats>& on_wing) {
+BotOrder order_for(World& w, const Rules& rules, int s, WingPlaces& places) {
     Seat& seat = w.seats[at(s)];
     const Body& self = w.bodies[at(s)];
     Pilot& brain = seat.brain;
@@ -251,17 +279,26 @@ BotOrder order_for(World& w, const Rules& rules, int s, std::array<int, kMaxSeat
     }
     const int nearest = nearest_player(w, self);
     const BotParams& p = rules.bots;
-    // A place on player `ward`'s wing: several on one player take turns either side, each a place
+    // Its player's wing; while they're off the air, the nearest other player's (owner); with no
+    // player flying, round the base, fighting what comes near it.
+    const bool wing = flies_on_wing(w, s);
+    const int ward = wing_ward(w, s);
+    // Place k on a player's wing: several on one player take turns either side, each a place
     // further out.
-    const auto take_place = [&](int ward) {
-        const int k = on_wing[at(ward)]++;
+    const auto take_place = [&](int k) {
         const float side = static_cast<float>(k / 2 + 1) * (k % 2 == 0 ? 1.0f : -1.0f);
         brain.station_right_u = side * p.wing_right_u;
         brain.station_ahead_u = -p.wing_back_u - p.wing_back_step_u * std::abs(side);
     };
-    const auto guard = [&](int ward) {
-        take_place(ward);
-        return BotOrder{BotDo::Guard, ward};
+    // Its place on `player`'s wing: its own as their Wingman, else one after their Wingmen.
+    const auto place_on = [&](int player) {
+        const std::size_t i = at(player);
+        return player == ward && places.own[at(s)] >= 0 ? places.own[at(s)]
+                                                        : places.wingmen[i] + places.others[i]++;
+    };
+    const auto guard = [&](int player) {
+        take_place(place_on(player));
+        return BotOrder{BotDo::Guard, player};
     };
     const BotOrder over_base{BotDo::Circle, s, static_cast<float>(kMapWidthU) * 0.5f,
                              p.base_circle_u, w.match.mid_z};
@@ -269,16 +306,9 @@ BotOrder order_for(World& w, const Rules& rules, int s, std::array<int, kMaxSeat
         forget_attacker(brain);
         return nearest >= 0 ? guard(nearest) : over_base;
     }
-    const BotSetup& b = seat.setup;
-    const bool own_up = b.copies >= 0 && at(b.copies) < w.seats.size() && player_up(w, b.copies);
-    const bool wing = flies_wing(b.behaviour) && b.copies >= 0 &&
-                      (b.behaviour == BotBehaviour::Wingman || own_up);
-    // Its player's wing; while they're off the air, the nearest other player's (owner); with no
-    // player flying, round the base, fighting what comes near it.
-    const int ward = !wing ? -1 : own_up ? b.copies : nearest;
     if (ward >= 0) {
-        seat.pays = ward; // its kills pay the player it guards (owner)
-        take_place(ward); // its own place, kept while it's off fighting, to come back to
+        seat.pays = ward;           // its kills pay the player it guards (owner)
+        take_place(place_on(ward)); // its own place, kept while it's off fighting
     }
     // An enemy on its tail, noticed: it defends itself first, whatever it does (#375).
     if (const int foe = defend(brain, w, rules, self); foe >= 0) {
@@ -366,22 +396,37 @@ void seat_bot(World& w, const Rules& rules, int s, const BotSetup& setup) {
 }
 
 void fly_bots(World& w, const Rules& rules, std::span<InputCommand> commands) {
-    std::array<int, kMaxSeats> on_wing{};
-    for (int s = 0; s < static_cast<int>(w.seats.size()) && at(s) < commands.size(); ++s) {
+    const int seats = std::min(static_cast<int>(w.seats.size()), static_cast<int>(commands.size()));
+    // Which bots fly this tick: not in the co-op opening, as nobody does; nor once the game is
+    // over, under its end (bots don't keep it going, nor fight on).
+    const auto flies = [&](int s) {
+        const Seat& seat = w.seats[at(s)];
+        return seat.bot && seat.state == SeatState::Flying && at(s) < w.bodies.size() &&
+               !opening_now(w) && !w.match.over && fit(w.bodies[at(s)]);
+    };
+    // The Wingmen's places first (WingPlaces).
+    WingPlaces places;
+    places.own.fill(-1);
+    for (int s = 0; s < seats; ++s) {
+        if (flies(s)) {
+            if (const int ward = wing_ward(w, s); ward >= 0) {
+                places.own[at(s)] = places.wingmen[at(ward)]++;
+            }
+        }
+    }
+    for (int s = 0; s < seats; ++s) {
         Seat& seat = w.seats[at(s)];
         if (!seat.bot || seat.state != SeatState::Flying || at(s) >= w.bodies.size()) {
             continue;
         }
         InputCommand& c = commands[at(s)];
-        c = InputCommand{};
-        // Hands-off in the co-op opening, as everyone is; and once the game is over, under its
-        // end (bots don't keep it going, nor fight on).
-        if (opening_now(w) || w.match.over || !fit(w.bodies[at(s)])) {
+        c = InputCommand{}; // (hands-off while it doesn't fly, flies())
+        if (!flies(s)) {
             continue;
         }
         seat.brain.body = s;
         seat.brain.hold_fire = guns_empty(w.bodies[at(s)]);
-        const BotOrder o = order_for(w, rules, s, on_wing);
+        const BotOrder o = order_for(w, rules, s, places);
         c = bot_command(seat.brain, o, w, rules, w.rng);
         // Low with the runway shut: an SOS, if there's one it can call (owner; #361 step 3B).
         // seats_sos asks the others, and the bots among them vote at once.

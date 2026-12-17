@@ -563,12 +563,15 @@ before.
     that isn't attacking its player and another enemy gets on its player's tail, it switches to
     that one. If it's already fighting one of its player's attackers, it finishes that one first.
   - **Once seen, an attacker stays an attacker** (owner, 2026-12-17). An enemy the Wingman has
-    seen on its player's tail counts as its player's attacker until it's down or gone, even while
-    its nose swings off the player in the turn fight. Measured with seven Seasoned Wingmen over
+    seen on its player's tail, and is fighting, counts as its player's attacker until it's down or
+    gone, even while its nose swings off the player in the turn fight. At a new pick, only enemies
+    attacking its player at that moment count (below). Measured with seven Seasoned Wingmen over
     four runs: 85 kills with this, against 61 if it re-checks every moment. Re-checking, they
     flip between attackers. It forgets that attacker when it guards another player, or itself.
   - **After defending itself, it fights on** with the enemy it turned on, until that enemy is down
-    or gone, then picks again, with its player's attackers first (owner, 2026-12-17). Going back
+    or gone, then picks again, with its player's attackers first (owner, 2026-12-17). As with any
+    enemy that isn't attacking its player, an enemy that gets on its player's tail meanwhile takes
+    it off that fight. Going back
     to its player's earlier attacker instead put Ace Wingmen below Seasoned again: over 8 runs of
     7 Wingmen, kills were 165 / 188 / 161 for Seasoned / Veteran / Ace that way, and
     161 / 212 / 190 fighting on.

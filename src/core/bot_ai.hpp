@@ -50,7 +50,7 @@ void seat_bot(World& w, const Rules& rules, int s, const BotSetup& setup);
 // - a Hunter (and a bot whose player has left): keeps its target while it's up and within
 //   bots.drop_u; else the nearest enemy attacking a player or a bot, else the best shot (nearest,
 //   each degree off its nose counting bots.pick_turn_u); with none up, on the nearest player's
-//   wing (owner); with no player flying either, over the base.
+//   wing (owner), in a place after their Wingmen; with no player flying either, over the base.
 // A bot's fight itself is bot_fight's (core/bot_fight.hpp).
 // It also says whose kills it earns under Points Individual (Seat::pays: the player it guards).
 // (Its votes on an SOS are seats_sos's, core/seats.hpp.) And it gives each loose bot (below) its
