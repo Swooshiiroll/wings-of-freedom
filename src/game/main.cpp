@@ -610,7 +610,8 @@ int parse_options(int argc, char** argv, Options& out) {
                              "rules, mp-rules, "
                              "mp-rules-mid, mp-rules-end, mp-rules-guest, mp-lobby-bots, "
                              "mp-lobby-ruled, mp-bot-fill, mp-bot-panel, mp-bot-edit, "
-                             "scoreboard-bots, players-bots, mp-leave or mp-leave-host\n");
+                             "scoreboard-bots, players-bots, mp-leave, mp-leave-host or "
+                             "scoreboard-vault\n");
                 return 2;
             }
         } else if (std::strcmp(argv[i], "--fits") == 0 && has_value) {
@@ -3135,6 +3136,16 @@ int main(int argc, char** argv) {
                        join_link.lobby().settings.rules.banks == BanksRule::Shared;
             }
             return coop.stamp.rules.banks == BanksRule::Shared;
+        };
+        // The players' table's BANKED (#380, owner 2026-12-17): what each player can spend, worked
+        // out from their saves (under Banks Shared, the vault alone); a player's game has the
+        // host's.
+        const auto banked_now = [&]() {
+            if (mp_join) {
+                return join_link.banked();
+            }
+            return banked_points(host_saves, seat_save, host_link.names().size(),
+                                 banks_shared() ? &coop.vault : nullptr);
         };
         // The copy of a save its player is sent: under Banks Shared, the vault on every tab.
         const auto text_of = [&](const MpSave& s) {
@@ -5820,7 +5831,8 @@ int main(int argc, char** argv) {
                     const auto rows = static_cast<int>(
                         std::count_if(world.seats.begin(), world.seats.end(),
                                       [](const Seat& s) { return s.state != SeatState::Empty; }));
-                    if (mp_summary_button(screen.fit.w, rows).contains(at.x, at.y)) {
+                    if (mp_summary_button(screen.fit.w, rows, banked_now().vault >= 0)
+                            .contains(at.x, at.y)) {
                         back_to_lobby();
                     }
                 } else if (in_menu && e.type == SDL_EVENT_MOUSE_MOTION) {
@@ -6220,6 +6232,7 @@ int main(int argc, char** argv) {
                     start_battle(); // the countdown ran out
                 }
                 host_link.lobby_frame(lobby_dt);
+                host_link.bank(banked_now()); // BANKED's figures, when they change (#380)
             } else if (mp_join) {
                 for (net::JoinNews& n : join_link.service(tuning.rules)) {
                     if (n.kind == net::JoinNews::Kind::Ended) {
@@ -7385,7 +7398,9 @@ int main(int argc, char** argv) {
                 if (mp_join) {
                     pings[you] = std::max(0, join_link.ping_ms());
                 }
-                MpSample live = live_sample(world, you, seat_names, pings, watching);
+                const Banked banked = banked_now(); // what each can spend (#380)
+                MpSample live = live_sample(world, you, seat_names, pings, watching, banked.seats,
+                                            banked.vault);
                 live.base_row = base_row;
                 const bool board = keys[SDL_SCANCODE_TAB] || pad_now.down(PadButton::Back);
                 const Seat& my_seat = world.seats[you];

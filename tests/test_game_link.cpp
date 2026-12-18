@@ -219,6 +219,32 @@ TEST_CASE("Players meet in the lobby, Ready up, fly the battle, and come back to
     CHECK(p.link.world().tick < 600); // this battle's, not the last one's
 }
 
+TEST_CASE("BANKED's figures reach a player as they join, and again when they change (#380)") {
+    Net net;
+    LobbyHost h(3);
+    Banked figures{{1450, -1, -1}, -1};
+    h.link.bank(figures); // sent to nobody: nobody's in yet
+    PlayerGame p;
+    REQUIRE(
+        p.link.join(Address{"127.0.0.1", h.link.port()}, player("WREN", 4), "0.1.1", "", 20000));
+    CHECK(p.link.banked() == Banked{}); // none heard yet
+    // The game banks the figures every frame: unchanged, they still go to the newcomer.
+    const auto until_heard = [&] {
+        run(h, p, [&] {
+            h.link.bank(figures);
+            return p.link.banked() == figures;
+        });
+        CHECK(p.link.banked() == figures);
+    };
+    until_heard();
+    // WREN's save found: their figure.
+    figures.seats[1] = 600;
+    until_heard();
+    // Banks Shared: nobody's own, the vault alone.
+    figures = Banked{{-1, -1, -1}, 3200};
+    until_heard();
+}
+
 TEST_CASE("A bot in the lobby: a player sees it marked, joins past it, and flies with it") {
     // (#361 step 3; design/bots_and_rules.md, Bots.)
     Net net;

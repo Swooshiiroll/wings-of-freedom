@@ -418,6 +418,29 @@ World two_seats(Rules& rules) {
 
 } // namespace
 
+TEST_CASE("BANKED's figures: each save's points for the nation it flies, or the vault (#380)") {
+    std::vector<MpSave> saves(3);
+    us(saves[0].progress).points = 1450;
+    saves[0].progress.nations[static_cast<std::size_t>(nation_slot(Nation::Germany))].points = 99;
+    saves[1].nation = Nation::Germany; // its nation tab: what it flies and spends
+    saves[1].progress.nations[static_cast<std::size_t>(nation_slot(Nation::Germany))].points = 2100;
+    us(saves[1].progress).points = 7;
+    us(saves[2].progress).points = 600;
+    // Seat 0 the first save, seat 1 none (a bot's, or not found yet), seat 2 the third, seat 3 the
+    // second; seat 4 past the list.
+    const std::vector<int> seat_save = {0, -1, 2, 1};
+    const Banked b = banked_points(saves, seat_save, 5);
+    CHECK(b.seats == std::vector<int>{1450, -1, 600, 2100, -1});
+    CHECK(b.vault == -1);
+    // Banks Shared: nobody's own, the vault alone (owner).
+    const int vault = 3200;
+    const Banked shared = banked_points(saves, seat_save, 5, &vault);
+    CHECK(shared.seats == std::vector<int>(5, -1));
+    CHECK(shared.vault == 3200);
+    // A save index out of the list is none.
+    CHECK(banked_points(saves, {5}, 1).seats == std::vector<int>{-1});
+}
+
 TEST_CASE("A seat's battle tick: its landing banked into the flown plane's nation") {
     Tuning t;
     World w = two_seats(t.rules);

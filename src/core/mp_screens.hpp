@@ -187,7 +187,7 @@ struct ScoreRow {
     int kills = 0;
     int deaths = 0;
     int sortie = 0; // unbanked points
-    int banked = 0;
+    int banked = 0; // the points they can spend (#380, owner); -1: blank (Banks Shared, unknown)
     int ping_ms = 0;
     bool down = false; // waiting to respawn
     bool host = false;
@@ -240,8 +240,9 @@ enum class MpScreen : std::uint8_t {
     // The lobby's leave prompt (#377): a player's LEAVE THE GAME?, and the host's CLOSE THE GAME?
     LeaveAsk,
     LeaveAskHost,
+    ScoreboardVault, // the scoreboard under Banks Shared: BANKED blank, the VAULT under it (#380)
 };
-inline constexpr int kMpScreens = 32;
+inline constexpr int kMpScreens = 33;
 // The --menu name of each, and back.
 [[nodiscard]] const char* mp_screen_name(MpScreen s) noexcept;
 [[nodiscard]] bool parse_mp_screen(std::string_view text, MpScreen& out) noexcept;
@@ -284,6 +285,7 @@ struct MpSample {
     std::string lobby_says;       // under the buttons: what the lit one does
     float countdown_s = -1.0f;    // the countdown, once all are ready; negative: not running
     std::vector<ScoreRow> scores;
+    int vault = -1; // Banks Shared: the co-op save's vault, a line under the players' table (#380)
     int wave = 4;
     int watching = 1; // the scoreboard row the respawn view follows
     float respawn_s = 7.0f;
@@ -340,10 +342,12 @@ struct MpSample {
 struct World;
 // The screens' data from a game in play (#338): the scoreboard's rows (each seat with a player in
 // it), the wave, your base panel's time and landing report, and the respawn view's teammate.
-// `names` and `pings` by seat; `watching` the seat the respawn view follows.
+// `names` and `pings` by seat; `watching` the seat the respawn view follows. `banked` by seat, and
+// `vault`: the host's figures for BANKED (#380, net_msg.hpp Banked; -1 for none).
 [[nodiscard]] MpSample live_sample(const World& w, std::size_t you,
                                    const std::vector<std::string>& names,
-                                   const std::vector<int>& pings, int watching);
+                                   const std::vector<int>& pings, int watching,
+                                   const std::vector<int>& banked = {}, int vault = -1);
 // A landing's report on the base panel, as the mock-ups have it: the sortie's points, the bonuses
 // (or the SOS landing's share), and what was banked.
 [[nodiscard]] std::vector<std::string> landing_report(const Payout& paid);

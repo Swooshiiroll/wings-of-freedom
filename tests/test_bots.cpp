@@ -230,7 +230,7 @@ TEST_CASE("The roster says which seats are bots', so their coming and going isn'
     Roster got;
     REQUIRE(decode(encode(r), got));
     CHECK(got == r);
-    CHECK(kNetProtocol == 12); // (11 the bots' marks, 12 a bot's no to an SOS)
+    CHECK(kNetProtocol >= 12); // (11 the bots' marks, 12 a bot's no to an SOS)
 }
 
 // --- The lobby's screens ---

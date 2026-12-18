@@ -200,6 +200,14 @@ them under its version (see CLAUDE.md, "Releasing").
   - **A joiner's seat:** a plane due to it for its last pilot (`due_fit`) isn't theirs.
   - **News:** a player's game words JOINED and LEFT with `roster_notice`, a bot's coming and
     going being no news.
+- **The scoreboard's BANKED is the points to spend** (#380, `design/multiplayer.md`, The
+  scoreboard; owner, 2026-12-17): each player's save's points for the nation they fly, in place of
+  everything banked this game. The game's end table shows the same.
+  - **Banks Shared:** every row's BANKED is blank, with `VAULT 3,200` under the table.
+  - **From the host:** it keeps the saves, so it sends the figures to everyone in a new `Banked`
+    message, when they change and when a player joins. Protocol 13.
+  - **Code:** `banked_points` (core/mp_files) works them out; `live_sample` takes them;
+    `MpSample::vault` is the line. New mock-up: `--menu scoreboard-vault`.
 - **Lobby: Left and Right between the seats and GAME RULES** (#378, `design/bots_and_rules.md`,
   GAME RULES): Right in the pilot list goes to GAME RULES, and Left goes back to the seat that was
   lit. Players light the seats too, only to look (Enter does nothing, the seats' actions stay the

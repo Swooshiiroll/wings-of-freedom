@@ -265,8 +265,9 @@ constexpr std::array<const char*, kMpScreens> kScreenNames = {
     // #361's mock-ups
     "mp-rules", "mp-rules-mid", "mp-rules-end", "mp-rules-guest", "mp-lobby-bots", "mp-lobby-ruled",
     "mp-bot-fill", "mp-bot-panel", "mp-bot-edit", "scoreboard-bots", "players-bots",
-    "mp-coop-saves",              // (design/coop_saves.md)
-    "mp-leave", "mp-leave-host"}; // (#377)
+    "mp-coop-saves",             // (design/coop_saves.md)
+    "mp-leave", "mp-leave-host", // (#377)
+    "scoreboard-vault"};         // (#380)
 
 // #361's samples: a lobby of three players and two bots, three seats free (one between them).
 void with_bots(MpSample& m) {
@@ -332,7 +333,8 @@ bool parse_mp_screen(std::string_view text, MpScreen& out) noexcept {
 bool over_battle(MpScreen s) noexcept {
     return s == MpScreen::Scoreboard || s == MpScreen::Spectate || s == MpScreen::Base ||
            s == MpScreen::BaseSos || s == MpScreen::Summary || s == MpScreen::Players ||
-           s == MpScreen::ScoreboardBots || s == MpScreen::PlayersBots;
+           s == MpScreen::ScoreboardBots || s == MpScreen::PlayersBots ||
+           s == MpScreen::ScoreboardVault;
 }
 
 MpSample mp_sample() {
@@ -504,6 +506,13 @@ MpSample mp_sample_for(MpScreen s) {
         m.lobby_button = kLobbyLeave;
         m.leave_button = 1;
         break;
+    case MpScreen::ScoreboardVault: // Banks Shared: BANKED blank, the vault under it (#380)
+        m.settings.rules.banks = BanksRule::Shared;
+        for (ScoreRow& row : m.scores) {
+            row.banked = -1;
+        }
+        m.vault = 3200;
+        break;
     default:
         break;
     }
@@ -529,7 +538,8 @@ std::vector<std::string> landing_report(const Payout& paid) {
 }
 
 MpSample live_sample(const World& w, std::size_t you, const std::vector<std::string>& names,
-                     const std::vector<int>& pings, int watching) {
+                     const std::vector<int>& pings, int watching, const std::vector<int>& banked,
+                     int vault) {
     MpSample m;
     m.scores.clear();
     m.players.clear();
@@ -552,13 +562,14 @@ MpSample live_sample(const World& w, std::size_t you, const std::vector<std::str
             seat.tally.fighters + seat.tally.bombers + seat.score.fighters + seat.score.bombers;
         row.deaths = seat.deaths;
         row.sortie = seat.score.points;
-        row.banked = seat.tally.banked;
+        row.banked = s < banked.size() ? banked[s] : -1; // the points to spend (#380, owner)
         row.ping_ms = s < pings.size() ? pings[s] : 0;
         row.down = seat.state == SeatState::Down;
         row.host = s == 0;
         row.bot = seat.bot; // BOT for its ping, its points blank (#361 step 3)
         m.scores.push_back(std::move(row));
     }
+    m.vault = vault;
     m.wave = w.waves.current;
     if (you < w.seats.size()) {
         const Seat& mine = w.seats[you];

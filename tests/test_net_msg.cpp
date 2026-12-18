@@ -1,6 +1,7 @@
 #include "core/net_msg.hpp"
 
 #include <cstdint>
+#include <limits>
 #include <vector>
 
 #include "core/rng.hpp"
@@ -266,6 +267,25 @@ TEST_CASE("Hex round-trips, and anything but hex of the right length is refused"
     CHECK(from_hex("007FABFF", back));
     CHECK_FALSE(from_hex("007fab", back));
     CHECK_FALSE(from_hex("007fabfg", back));
+}
+
+TEST_CASE("BANKED's figures cross whole, blanks and the vault too; anything else is refused") {
+    // #380: by seat what each player can spend (-1 blank), and the vault under Banks Shared.
+    const Banked each{{1450, -1, 0, 2'000'000'000}, -1};
+    const Banked shared{{-1, -1, -1}, 3200};
+    for (const Banked& b : {each, shared, Banked{}}) {
+        Banked got;
+        REQUIRE(decode(encode(b), got));
+        CHECK(got == b);
+    }
+    CHECK(kNetProtocol == 13); // (13: this message)
+    cut_and_padded_fail<Banked>(encode(each));
+    Banked got;
+    CHECK_FALSE(decode(encode(Banked{std::vector<int>(65, 0), -1}), got)); // too many seats
+    CHECK_FALSE(decode(encode(Roster{{"KESTREL"}}), got));                 // another kind
+    // Below -1 is a blank; the largest figure still crosses.
+    REQUIRE(decode(encode(Banked{{-7, std::numeric_limits<int>::max()}, -1}), got));
+    CHECK(got.seats == std::vector<int>{-1, std::numeric_limits<int>::max() - 1});
 }
 
 TEST_CASE("The roster and a player's requests cross whole; anything else is refused") {

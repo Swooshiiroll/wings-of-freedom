@@ -37,6 +37,7 @@ bool HostLink::open(const HostOptions& options, const Lobby& lobby) {
     joined_.clear();
     wanted_.clear();
     lobby_sent_.clear();
+    banked_sent_.clear();
     ping_s_ = 0.0f;
     return true;
 }
@@ -264,6 +265,14 @@ void HostLink::lobby_frame(float dt) {
     }
 }
 
+void HostLink::bank(const Banked& b) {
+    std::vector<std::uint8_t> now = encode(b);
+    if (now != banked_sent_) {
+        host_.broadcast(Channel::Session, now, true);
+        banked_sent_ = std::move(now);
+    }
+}
+
 void HostLink::service(World& w, const Rules& rules) {
     if (lobby_.in_game) {
         memory_.note(w, peers_); // before anyone leaves this frame (#361)
@@ -306,6 +315,7 @@ void HostLink::service(World& w, const Rules& rules) {
                                                  : PlaneId::P12E);
             sync_.reset_seat(e.seat);
             joined_.push_back(e.info);
+            banked_sent_.clear(); // BANKED's figures to them too, at the next bank() (#380)
             if (lobby_.in_game) {
                 // Into the battle by way of the Hangar (owner, 2026-12-13). A seat whose last
                 // pilot left in the air is still theirs until their plane is down
@@ -535,6 +545,7 @@ bool JoinLink::join(const Address& to, const Player& me, std::string version, st
     seat_ = 0;
     names_.clear();
     bots_ = 0;
+    banked_ = Banked{};
     held_.clear();
     lobby_ = Lobby{};
     lobby_seen_ = false;
@@ -664,6 +675,13 @@ std::vector<JoinNews> JoinLink::service(const Rules& rules) {
                 if (decode(m, r)) {
                     names_ = std::move(r.names);
                     bots_ = r.bots;
+                }
+                break;
+            }
+            case MsgKind::Banked: {
+                Banked b;
+                if (decode(m, b)) {
+                    banked_ = std::move(b);
                 }
                 break;
             }

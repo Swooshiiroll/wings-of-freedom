@@ -683,7 +683,9 @@ void score_table(SDL_Renderer* r, const MpSample& m, float x, float top, bool pi
         text_right(r, x + 304.0f, y, std::to_string(s.deaths), c);
         if (!s.bot) { // a bot banks nothing: its points are blank (#361, owner)
             text_right(r, x + 360.0f, y, grouped(fw(s.sortie), 1), c);
-            text_right(r, x + 416.0f, y, grouped(fw(s.banked), 1), c);
+            if (s.banked >= 0) { // what they can spend (#380); blank under Banks Shared
+                text_right(r, x + 416.0f, y, grouped(fw(s.banked), 1), c);
+            }
         }
         if (ping) {
             text_right(r, x + 452.0f, y,
@@ -693,10 +695,15 @@ void score_table(SDL_Renderer* r, const MpSample& m, float x, float top, bool pi
                        !s.bot && s.ping_ms > 100 ? kWarn : kDim);
         }
     }
+    // Banks Shared: the one figure everyone spends, under the BANKED column (#380, owner).
+    if (m.vault >= 0) {
+        text_right(r, x + 416.0f, top + 12.0f + fw(m.scores.size()) * 13.0f,
+                   "VAULT " + grouped(fw(m.vault), 1), kText);
+    }
 }
 
 void scoreboard(SDL_Renderer* r, const MpSample& m, int w, int h) {
-    const float ph = 54.0f + fw(m.scores.size()) * 13.0f;
+    const float ph = 54.0f + fw(m.scores.size() + (m.vault >= 0 ? 1u : 0u)) * 13.0f;
     const SDL_FRect p = over(r, w, h, 468.0f, ph, 30.0f, false); // no shade, as the end screen
     centred(r, p.x, p.w, p.y + 6.0f,
             std::string(mp_mode_name(m.settings.mode)) + " - WAVE " + std::to_string(m.wave),
@@ -788,13 +795,13 @@ void base_panel(SDL_Renderer* r, const MpSample& m, int w, int h, bool sos) {
 
 void summary(SDL_Renderer* r, const MpSample& m, int w, int h) {
     const auto rows = static_cast<int>(m.scores.size());
-    const MpBox at = mp_summary_panel(w, rows);
+    const MpBox at = mp_summary_panel(w, rows, m.vault >= 0);
     const SDL_FRect p = over(r, w, h, at.w, at.h, at.y);
     centred(r, p.x, p.w, p.y + 6.0f, "GAME OVER", kBad);
     centred(r, p.x, p.w, p.y + 18.0f,
             "SQUADRON KILLED IN ACTION - WAVE " + std::to_string(m.wave) + " REACHED", kText);
     score_table(r, m, p.x + 6.0f, p.y + 34.0f, false);
-    button(r, rect(mp_summary_button(w, rows)), "BACK TO LOBBY", true, true);
+    button(r, rect(mp_summary_button(w, rows, m.vault >= 0)), "BACK TO LOBBY", true, true);
 }
 
 } // namespace
@@ -882,6 +889,7 @@ void draw_mp_screen(SDL_Renderer* r, MpScreen screen, const MpSample& m, int vie
         bot_dialog(r, m, view_w, view_h);
         break;
     case MpScreen::ScoreboardBots:
+    case MpScreen::ScoreboardVault:
         scoreboard(r, m, view_w, view_h);
         break;
     case MpScreen::CoopSaves: // the slot list's own drawing, in its co-op words

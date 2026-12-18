@@ -143,8 +143,28 @@ TEST_CASE("Every multiplayer screen has a --menu name, and the battle's are draw
     CHECK(over_battle(MpScreen::Base));
     CHECK(over_battle(MpScreen::BaseSos));
     CHECK(over_battle(MpScreen::Summary));
+    CHECK(over_battle(MpScreen::ScoreboardVault));
     CHECK_FALSE(over_battle(MpScreen::Lobby));
     CHECK_FALSE(over_battle(MpScreen::Password));
+}
+
+TEST_CASE("The scoreboard under Banks Shared: BANKED blank, the vault the one figure (#380)") {
+    const MpSample each = mp_sample_for(MpScreen::Scoreboard);
+    CHECK(each.vault == -1);
+    CHECK(each.scores[0].banked == 1450); // what KESTREL can spend
+    MpScreen s = MpScreen::Menu;
+    REQUIRE(parse_mp_screen("scoreboard-vault", s));
+    CHECK(s == MpScreen::ScoreboardVault);
+    const MpSample m = mp_sample_for(MpScreen::ScoreboardVault);
+    CHECK(m.settings.rules.banks == BanksRule::Shared);
+    CHECK(m.vault == 3200);
+    REQUIRE(m.scores.size() == each.scores.size());
+    for (const ScoreRow& row : m.scores) {
+        CHECK(row.banked == -1);
+    }
+    // The game's end makes room for the vault's line: its button a row lower.
+    CHECK(mp_summary_panel(1920, 4, true).h == mp_summary_panel(1920, 5).h);
+    CHECK(mp_summary_button(1920, 4, true).y == mp_summary_button(1920, 4).y + 13.0f);
 }
 
 TEST_CASE("The mock-ups' samples have players in their own colours, and you aren't on the LAN") {
@@ -228,13 +248,17 @@ TEST_CASE("The live screens' data comes from the seats: each player's row, your 
     w.seats[2].last.tier_share = 0.25f;
     w.seats[2].last.wave_share = 0.1f;
     const std::vector<std::string> names = {"KESTREL", "WREN", "", ""};
-    const MpSample m = live_sample(w, 2, names, {0, 35, 12, 0}, 2);
+    const MpSample m = live_sample(w, 2, names, {0, 35, 12, 0}, 2, {1450, 2100, -1, -1});
     REQUIRE(m.scores.size() == 3);
     CHECK(m.scores[0].name == "KESTREL");
     CHECK(m.scores[0].host);
     CHECK(m.scores[0].kills == 6); // banked 4 + 1, and 1 this sortie
     CHECK(m.scores[0].sortie == 150);
-    CHECK(m.scores[0].banked == 900);
+    // BANKED is what they can spend, the host's figure, not the 900 banked this game (#380).
+    CHECK(m.scores[0].banked == 1450);
+    CHECK(m.scores[1].banked == 2100);
+    CHECK(m.scores[2].banked == -1); // their save not found yet: blank
+    CHECK(m.vault == -1);
     CHECK(m.scores[1].down);
     CHECK(m.scores[1].deaths == 2);
     CHECK(m.scores[1].ping_ms == 35);
@@ -252,6 +276,12 @@ TEST_CASE("The live screens' data comes from the seats: each player's row, your 
     const MpSample down = live_sample(w, 1, names, {}, 0);
     CHECK(down.respawn_s == 6.5f);
     CHECK(down.base_left_s == 0.0f);
+    CHECK(down.scores[0].banked == -1); // no figures heard yet: blank
+    // Banks Shared: every row blank, and the vault the one figure (#380, owner).
+    const MpSample shared = live_sample(w, 0, names, {}, 0, {-1, -1, -1, -1}, 3200);
+    CHECK(std::all_of(shared.scores.begin(), shared.scores.end(),
+                      [](const ScoreRow& s) { return s.banked == -1; }));
+    CHECK(shared.vault == 3200);
     Payout sos;
     sos.sos = true;
     sos.points = 100;
