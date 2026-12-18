@@ -48,7 +48,7 @@ TEST_CASE("The Hangar steps only through the planes you own (#310)") {
     CHECK(s.plane == 0);
 }
 
-TEST_CASE("It opens on the plane you fly; Left and Right change nation") {
+TEST_CASE("It opens on the plane you fly; Q/E (or the nation row) change nation") {
     Progress g;
     us_of(g).planes[1].owned = true;
     us_of(g).flying = 1;

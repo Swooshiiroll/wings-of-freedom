@@ -78,9 +78,9 @@ constexpr float kNationY = 30.0f; // the nation row's words
 constexpr float kBackW = 72.0f;   // BACK, as wide as the save slots' buttons
 constexpr float kBackH = 13.0f;
 
-// The nation row's words, for the lit bar and the mouse.
-[[nodiscard]] std::string nation_words(const std::string& nation) {
-    return "<  " + nation + "  >";
+// The nation row's words: one helper for the drawing, its lit bar and the mouse.
+[[nodiscard]] std::string nation_words(const Showcase& s) {
+    return "<  " + capitals(nation_name(nation_of(s))) + "  >";
 }
 
 [[nodiscard]] Layout layout_of(int view_w, int view_h) {
@@ -233,7 +233,7 @@ void draw_showcase(SDL_Renderer* r, ShowcaseArt& art, const Showcase& s, const P
     // The nation row, lit when the keys are on it (#383).
     const bool on_nation = !s.in_looks && s.row == ShowcaseRow::Nation;
     const bool on_planes = !s.in_looks && s.row == ShowcaseRow::Planes;
-    const std::string words = nation_words(capitals(nation_name(nation_of(s))));
+    const std::string words = nation_words(s);
     if (on_nation) {
         const SDL_FRect bar = nation_box(view_w, words);
         SDL_SetRenderDrawColor(r, 255, 220, 120, 60);
@@ -307,9 +307,9 @@ void draw_showcase(SDL_Renderer* r, ShowcaseArt& art, const Showcase& s, const P
     // BACK, in the bottom-left corner wherever the plane list ends (#383).
     ui::button(r, l.back_box, "BACK", !s.in_looks && s.row == ShowcaseRow::Back, true);
 
-    // Two spaces between the hints, so each line fits the narrowest view (480 px); the longest
-    // is 52 characters, 416 px. None with Navigation Tips off (#358). Kept as words: this
-    // screen's centred() measures by characters, so it can't centre the pad's buttons that
+    // Two spaces between the hints, so each line fits the narrowest view (480 px); the longest,
+    // the looks', is 53 characters, 424 px. None with Navigation Tips off (#358). Kept as words:
+    // this screen's centred() measures by characters, so it can't centre the pad's buttons that
     // ui::prompt would put in.
     const char* keys = s.in_looks  ? "UP/DOWN: PAINT  LEFT: PLANES  ENTER: EQUIP  ESC: BACK"
                        : on_nation ? "LEFT/RIGHT: NATION  DOWN: PLANES  ESC: BACK"
@@ -327,7 +327,7 @@ ShowcaseHit showcase_hit(const Showcase& s, const Progress& g, int view_w, int v
     if (inside(l.back_box)) {
         return ShowcaseHit::Back;
     }
-    const SDL_FRect nation = nation_box(view_w, nation_words(nation_name(nation_of(s))));
+    const SDL_FRect nation = nation_box(view_w, nation_words(s));
     if (inside(nation)) {
         return x < nation.x + nation.w * 0.5f ? ShowcaseHit::NationPrev : ShowcaseHit::NationNext;
     }
