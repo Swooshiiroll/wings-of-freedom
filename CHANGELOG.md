@@ -216,6 +216,22 @@ them under its version (see CLAUDE.md, "Releasing").
   only, so pad tokens and the length stay). The title's version line, the Hangar showcase and the
   dev text blocks draw through it too. Typed names show in capitals and are saved as typed. The
   launcher shares `ui_draw` and leaves it off, so its screens are unchanged.
+- **The scoreboard's BANKED is the points to spend** (#380, `design/multiplayer.md`, The
+  scoreboard; owner, 2026-12-17): each player's save's points for the nation they fly, in place of
+  everything banked this game. The game's end table shows the same.
+  - **Banks Shared:** every row's BANKED is blank, with `VAULT 3,200` under the table.
+  - **A pilot who left in the air** (owner, 2026-12-18) keeps their row while their plane falls:
+    - their name, where the row used to read `PILOT 3`;
+    - `DIS.` in the PING column;
+    - their BANKED as it was, even if a newcomer is waiting for that seat.
+
+    How it works: the host's `table_keep` remembers each seat's name and figure, and `Banked`
+    carries the names to the players' games (`table_left`). PLAYERS keeps the roster's names. New
+    mock-up: `--menu scoreboard-left`.
+  - **From the host:** it keeps the saves, so it sends the figures to everyone in a new `Banked`
+    message, when they change and when a player joins. Protocol 13.
+  - **Code:** `banked_points` (core/mp_files) works them out; `live_sample` takes them;
+    `MpSample::vault` is the line. New mock-up: `--menu scoreboard-vault`.
 - **Lobby: Left and Right between the seats and GAME RULES** (#378, `design/bots_and_rules.md`,
   GAME RULES): Right in the pilot list goes to GAME RULES, and Left goes back to the seat that was
   lit. Players light the seats too, only to look (Enter does nothing, the seats' actions stay the

@@ -28,8 +28,9 @@ namespace wof {
 // save's name in the lobby message and the LAN reply (design/coop_saves.md); 10: a SaveUpdate says
 // whether the host refused the Hangar change it answers (INSUFFICIENT FUNDS, coop_saves.md); 11:
 // bots (#361 step 3): a bot's mark in the lobby message's seats, the roster's and the snapshot's;
-// 12: a bot saying no to an SOS (EventKind::SosRefused, #361 step 3B).
-inline constexpr std::uint32_t kNetProtocol = 12;
+// 12: a bot saying no to an SOS (EventKind::SosRefused, #361 step 3B); 13: Banked, each seat's
+// points to spend and the vault (#380).
+inline constexpr std::uint32_t kNetProtocol = 13;
 inline constexpr std::uint16_t kDefaultPort = 47815;    // (proposed, design/multiplayer.md)
 inline constexpr std::uint32_t kLanMagic = 0x4C464F57u; // "WOFL": a LAN query or reply
 inline constexpr std::size_t kKeyBytes = 32;            // a public key
@@ -117,6 +118,7 @@ enum class MsgKind : std::uint8_t {
     SaveChange, // player to host: their Hangar's changes to it (SaveText)
     FitChange, // host to player: a seat's plane and fits, for its next take-off (core/net_sync.hpp)
     PingCheck, // host to joiner, and back at once: the ping limit's measure (#338 PR 7)
+    Banked,    // host to player: each seat's points to spend, and the vault, when they change
 };
 // The kind a message starts with, or none (0) for one too short.
 [[nodiscard]] MsgKind msg_kind(std::span<const std::uint8_t> msg) noexcept;
@@ -218,6 +220,22 @@ struct Roster {
 };
 [[nodiscard]] std::vector<std::uint8_t> encode(const Roster& m);
 [[nodiscard]] bool decode(std::span<const std::uint8_t> msg, Roster& out);
+
+// The players' table's BANKED (#380, owner 2026-12-17): by seat, the points its player can spend,
+// their save's for the nation they fly (-1: none shown, for a seat that never had a save, a bot's
+// own, one whose save isn't found yet, or any seat under Banks Shared). Under Banks Shared, the
+// co-op save's vault (-1 if not). And by seat, the name of a pilot who left in the air while their
+// plane falls ("" for none; owner 2026-12-18): the roster has cleared it, and their row keeps it,
+// with their figure in `seats` as it was (core/mp_screens.hpp table_keep, the host's).
+struct Banked {
+    std::vector<int> seats;
+    int vault = -1;
+    std::vector<std::string> left{};
+    friend bool operator==(const Banked&, const Banked&) = default;
+};
+[[nodiscard]] std::vector<std::uint8_t> encode(const Banked& m);
+// False for a message cut short, too long, with more than 64 seats or too long a name.
+[[nodiscard]] bool decode(std::span<const std::uint8_t> msg, Banked& out);
 
 // A player's multiplayer save between the host and their game (#338, PR 6b): the nation tab and
 // the progress, in progress.txt's text (core/progress.hpp). As a SaveUpdate, the host's copy, to

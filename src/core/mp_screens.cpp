@@ -265,8 +265,9 @@ constexpr std::array<const char*, kMpScreens> kScreenNames = {
     // #361's mock-ups
     "mp-rules", "mp-rules-mid", "mp-rules-end", "mp-rules-guest", "mp-lobby-bots", "mp-lobby-ruled",
     "mp-bot-fill", "mp-bot-panel", "mp-bot-edit", "scoreboard-bots", "players-bots",
-    "mp-coop-saves",              // (design/coop_saves.md)
-    "mp-leave", "mp-leave-host"}; // (#377)
+    "mp-coop-saves",                        // (design/coop_saves.md)
+    "mp-leave", "mp-leave-host",            // (#377)
+    "scoreboard-vault", "scoreboard-left"}; // (#380)
 
 // #361's samples: a lobby of three players and two bots, three seats free (one between them).
 void with_bots(MpSample& m) {
@@ -332,7 +333,8 @@ bool parse_mp_screen(std::string_view text, MpScreen& out) noexcept {
 bool over_battle(MpScreen s) noexcept {
     return s == MpScreen::Scoreboard || s == MpScreen::Spectate || s == MpScreen::Base ||
            s == MpScreen::BaseSos || s == MpScreen::Summary || s == MpScreen::Players ||
-           s == MpScreen::ScoreboardBots || s == MpScreen::PlayersBots;
+           s == MpScreen::ScoreboardBots || s == MpScreen::PlayersBots ||
+           s == MpScreen::ScoreboardVault || s == MpScreen::ScoreboardLeft;
 }
 
 MpSample mp_sample() {
@@ -504,6 +506,16 @@ MpSample mp_sample_for(MpScreen s) {
         m.lobby_button = kLobbyLeave;
         m.leave_button = 1;
         break;
+    case MpScreen::ScoreboardVault: // Banks Shared: BANKED blank, the vault under it (#380)
+        m.settings.rules.banks = BanksRule::Shared;
+        for (ScoreRow& row : m.scores) {
+            row.banked = -1;
+        }
+        m.vault = 3200;
+        break;
+    case MpScreen::ScoreboardLeft: // BADGER left in the air: DIS., their BANKED kept (#380)
+        m.scores[3].left = true;
+        break;
     default:
         break;
     }
@@ -528,8 +540,46 @@ std::vector<std::string> landing_report(const Payout& paid) {
     return out;
 }
 
+std::string ping_text(const ScoreRow& row) {
+    return row.bot    ? std::string("BOT")
+           : row.left ? std::string("DIS.") // (owner, 2026-12-18)
+           : row.host ? std::string("HOST")
+                      : std::to_string(row.ping_ms);
+}
+
+void table_keep(TableKept& kept, const World& w, std::vector<std::string>& names, Banked& b) {
+    const std::size_t n = w.seats.size();
+    kept.names.resize(n);
+    kept.banked.resize(n, -1);
+    names.resize(std::max(names.size(), n));
+    b.seats.resize(std::max(b.seats.size(), n), -1);
+    b.left.clear();
+    for (std::size_t s = 0; s < n; ++s) {
+        const Seat& seat = w.seats[s];
+        if (seat.leaving) { // as they were before they left
+            names[s] = kept.names[s];
+            b.seats[s] = kept.banked[s];
+            b.left.resize(n);
+            b.left[s] = kept.names[s];
+        } else if (seat.state != SeatState::Empty && !names[s].empty()) {
+            kept.names[s] = names[s];
+            kept.banked[s] = b.seats[s];
+        }
+    }
+}
+
+void table_left(const Banked& b, std::vector<std::string>& names) {
+    for (std::size_t s = 0; s < b.left.size(); ++s) {
+        if (!b.left[s].empty()) {
+            names.resize(std::max(names.size(), s + 1));
+            names[s] = b.left[s];
+        }
+    }
+}
+
 MpSample live_sample(const World& w, std::size_t you, const std::vector<std::string>& names,
-                     const std::vector<int>& pings, int watching) {
+                     const std::vector<int>& pings, int watching, const std::vector<int>& banked,
+                     int vault) {
     MpSample m;
     m.scores.clear();
     m.players.clear();
@@ -552,13 +602,15 @@ MpSample live_sample(const World& w, std::size_t you, const std::vector<std::str
             seat.tally.fighters + seat.tally.bombers + seat.score.fighters + seat.score.bombers;
         row.deaths = seat.deaths;
         row.sortie = seat.score.points;
-        row.banked = seat.tally.banked;
+        row.banked = s < banked.size() ? banked[s] : -1; // the points to spend (#380, owner)
         row.ping_ms = s < pings.size() ? pings[s] : 0;
         row.down = seat.state == SeatState::Down;
         row.host = s == 0;
-        row.bot = seat.bot; // BOT for its ping, its points blank (#361 step 3)
+        row.bot = seat.bot;      // BOT for its ping, its points blank (#361 step 3)
+        row.left = seat.leaving; // its pilot gone, the plane falling: DIS. (#380)
         m.scores.push_back(std::move(row));
     }
+    m.vault = vault;
     m.wave = w.waves.current;
     if (you < w.seats.size()) {
         const Seat& mine = w.seats[you];

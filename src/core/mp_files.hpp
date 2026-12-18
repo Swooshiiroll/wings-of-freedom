@@ -60,6 +60,14 @@ bool from_mp_save(std::string_view text, MpSave& s, std::string& errors, const P
 // if the save (or the vault) changed.
 bool seat_save_tick(Progress& save, const World& w, int seat, int waves_cleared, bool looks = true,
                     int* vault = nullptr);
+// The players' table's BANKED (#380, owner 2026-12-17): for each of `seats` seats, the points its
+// player can spend, their save's for its nation tab (the nation they fly), from `saves` by
+// `seat_save` (a save's index, -1 for none: that seat's figure is -1; a seat its player left keeps
+// their save there, and so their figure, until another takes it). Under Banks Shared (`vault`
+// set) every seat's is -1 and the vault is the one figure.
+[[nodiscard]] Banked banked_points(const std::vector<MpSave>& saves,
+                                   const std::vector<int>& seat_save, std::size_t seats,
+                                   const int* vault = nullptr);
 // The file a save goes in, under a co-op save's pilots/: the key's first 8 bytes in hex.
 [[nodiscard]] std::string mp_save_file(const PublicKey& key);
 

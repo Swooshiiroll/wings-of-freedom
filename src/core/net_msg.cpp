@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <bit>
+#include <limits>
 #include <utility>
 
 #include "core/slots.hpp"
@@ -412,6 +413,66 @@ bool decode(std::span<const std::uint8_t> msg, Inputs& out) {
 
 std::vector<std::uint8_t> encode_bye() {
     return start_msg(MsgKind::Bye).take();
+}
+
+namespace {
+
+// A figure that may be -1 (none), as a varint of one more.
+void write_figure(ByteWriter& w, int v) {
+    w.varint(
+        static_cast<std::uint32_t>(std::clamp(v, -1, std::numeric_limits<int>::max() - 1) + 1));
+}
+[[nodiscard]] int read_figure(ByteReader& r) noexcept {
+    const std::uint32_t v = r.varint();
+    if (v > static_cast<std::uint32_t>(std::numeric_limits<int>::max())) {
+        r.fail();
+        return -1;
+    }
+    return static_cast<int>(v) - 1;
+}
+
+} // namespace
+
+std::vector<std::uint8_t> encode(const Banked& m) {
+    ByteWriter w = start_msg(MsgKind::Banked);
+    w.varint(static_cast<std::uint32_t>(m.seats.size()));
+    for (const int v : m.seats) {
+        write_figure(w, v);
+    }
+    write_figure(w, m.vault);
+    w.varint(static_cast<std::uint32_t>(m.left.size()));
+    for (const std::string& n : m.left) {
+        w.str(n);
+    }
+    return w.take();
+}
+
+bool decode(std::span<const std::uint8_t> msg, Banked& out) {
+    ByteReader r(msg);
+    if (!open_msg(msg, MsgKind::Banked, r)) {
+        return false;
+    }
+    Banked m;
+    const std::uint32_t n = r.varint();
+    if (n > 64) {
+        return false;
+    }
+    for (std::uint32_t i = 0; i < n && r.ok(); ++i) {
+        m.seats.push_back(read_figure(r));
+    }
+    m.vault = read_figure(r);
+    const std::uint32_t gone = r.varint();
+    if (gone > 64) {
+        return false;
+    }
+    for (std::uint32_t i = 0; i < gone && r.ok(); ++i) {
+        m.left.push_back(r.str(kSlotNameMax));
+    }
+    if (!r.done()) {
+        return false;
+    }
+    out = std::move(m);
+    return true;
 }
 
 std::vector<std::uint8_t> encode(const Roster& m) {

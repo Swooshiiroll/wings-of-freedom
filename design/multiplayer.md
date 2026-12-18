@@ -424,8 +424,26 @@ open question 2. One row a player:
 - name;
 - plane and nation;
 - kills and deaths;
-- points: Co-op shows the sortie's and what they've banked this game; the versus modes show the
-  kill score;
+- points:
+  - Co-op shows the **sortie's**, and under **BANKED** the points the player can spend (owner,
+    2026-12-17, #380). That's their save's points for the nation they fly, as their Hangar shows
+    POINTS, not everything banked this game. It goes up with a landing and down with a purchase.
+  - Under **Banks Shared**, BANKED is blank on every row, and one line under the table reads
+    `VAULT 3,200`: the vault everyone spends from (owner). The game's end shows the same.
+  - A bot's points are blank, and so is a player whose save the host hasn't found yet.
+  - **A pilot who left in the air** keeps their row while their plane falls (owner, 2026-12-18):
+    - their name, whole;
+    - `DIS.` in the PING column;
+    - their BANKED as it was, even if a newcomer is waiting for that seat.
+
+    The row goes once the plane is down. The host's PLAYERS panel still lists each seat's pilot
+    as they are now, the one KICK and BAN act on. Only the host sees at once who left in the air,
+    so it sends their names in the `Banked` message.
+  - The figures keep updating on the game's end too: players back in the lobby may be spending
+    (owner, 2026-12-18).
+  - The host keeps the saves, so it sends everyone the figures (the `Banked` message) when they
+    change and when a player joins.
+  - The versus modes show the kill score.
 - ping (ms).
 
 In Squadrons, the team totals sit at the top.

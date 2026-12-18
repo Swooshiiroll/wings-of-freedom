@@ -289,6 +289,25 @@ bool from_mp_save(std::string_view text, MpSave& s, std::string& errors, const P
     return key;
 }
 
+Banked banked_points(const std::vector<MpSave>& saves, const std::vector<int>& seat_save,
+                     std::size_t seats, const int* vault) {
+    Banked b;
+    b.seats.assign(seats, -1);
+    if (vault != nullptr) {
+        b.vault = *vault;
+        return b;
+    }
+    for (std::size_t s = 0; s < seats && s < seat_save.size(); ++s) {
+        const int i = seat_save[s];
+        if (i >= 0 && static_cast<std::size_t>(i) < saves.size()) {
+            const MpSave& save = saves[static_cast<std::size_t>(i)];
+            b.seats[s] =
+                save.progress.nations[static_cast<std::size_t>(nation_slot(save.nation))].points;
+        }
+    }
+    return b;
+}
+
 std::string mp_save_file(const PublicKey& key) {
     return to_hex(std::span<const std::uint8_t>(key.data(), 8)) + ".txt";
 }

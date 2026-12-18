@@ -321,9 +321,10 @@ struct MpBox {
 // A battle started (the countdown ran out, or START) while the leave prompt was open: it closes,
 // unanswered, and the battle goes on as usual (owner, 2026-12-17).
 void mp_battle_started(MpFront& f) noexcept;
-// The game's end over the battle: its panel for `rows` players, and its BACK TO LOBBY button.
-[[nodiscard]] MpBox mp_summary_panel(int view_w, int rows) noexcept;
-[[nodiscard]] MpBox mp_summary_button(int view_w, int rows) noexcept;
+// The game's end over the battle: its panel for `rows` players (and under Banks Shared, `vault`,
+// the VAULT's line under them, #380), and its BACK TO LOBBY button.
+[[nodiscard]] MpBox mp_summary_panel(int view_w, int rows, bool vault = false) noexcept;
+[[nodiscard]] MpBox mp_summary_button(int view_w, int rows, bool vault = false) noexcept;
 inline constexpr int kMpListShown = 4; // the most games the list shows at once
 
 // The mouse at a view point: lights what's under it; a click (`clicks` 2 for a double) does it.

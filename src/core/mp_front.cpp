@@ -1622,14 +1622,14 @@ MpBox mp_players_button(int view_w, int rows, int b) noexcept {
             p.y + 36.0f + static_cast<float>(rows) * 13.0f + 4.0f, 64.0f, 16.0f};
 }
 
-MpBox mp_summary_panel(int view_w, int rows) noexcept {
+MpBox mp_summary_panel(int view_w, int rows, bool vault) noexcept {
     constexpr float kW = 468.0f;
     return {std::floor((static_cast<float>(view_w) - kW) * 0.5f), 34.0f, kW,
-            76.0f + static_cast<float>(rows) * 13.0f};
+            76.0f + static_cast<float>(rows + (vault ? 1 : 0)) * 13.0f};
 }
 
-MpBox mp_summary_button(int view_w, int rows) noexcept {
-    const MpBox p = mp_summary_panel(view_w, rows);
+MpBox mp_summary_button(int view_w, int rows, bool vault) noexcept {
+    const MpBox p = mp_summary_panel(view_w, rows, vault);
     return {p.x + p.w * 0.5f - 64.0f, p.y + p.h - 22.0f, 128.0f, 16.0f};
 }
 

@@ -70,6 +70,9 @@ class HostLink {
     [[nodiscard]] const Lobby& lobby() const noexcept { return lobby_; }
     // Each frame: the lobby to everyone when it has changed, and its pings once a second.
     void lobby_frame(float dt);
+    // Each frame: the players' table's BANKED (#380; core/mp_files.hpp banked_points), to everyone
+    // when it has changed or a player has joined.
+    void bank(const Banked& b);
 
     // Before the tick (each frame, in the lobby): players joining (into their seat, or in a
     // battle straight into it), leaving or gone silent (their plane goes down, core/seats.hpp),
@@ -141,8 +144,9 @@ class HostLink {
     HostSync sync_{1};
     GameStart start_;
     Lobby lobby_;
-    std::vector<std::uint8_t> lobby_sent_; // the lobby as last sent
-    float ping_s_ = 0.0f;                  // until the pings are next read
+    std::vector<std::uint8_t> lobby_sent_;  // the lobby as last sent
+    std::vector<std::uint8_t> banked_sent_; // BANKED's figures as last sent (#380)
+    float ping_s_ = 0.0f;                   // until the pings are next read
     std::vector<std::string> names_;
     std::uint32_t bots_ = 0; // the bots' seats (#361 step 3)
     std::vector<int> left_;  // seats players left, for take_left
@@ -233,6 +237,8 @@ class JoinLink {
     [[nodiscard]] const std::vector<std::string>& names() const noexcept { return names_; }
     // The bots' seats, from the roster (#361 step 3): a bit per seat.
     [[nodiscard]] std::uint32_t bots() const noexcept { return bots_; }
+    // The players' table's BANKED, as the host last sent it (#380): none until it has.
+    [[nodiscard]] const Banked& banked() const noexcept { return banked_; }
     [[nodiscard]] int ping_ms() const noexcept { return client_.ping_ms(); }
 
   private:
@@ -251,6 +257,7 @@ class JoinLink {
     std::string to_; // the address joined, as the player gave it: "192.168.1.20" or "host:47900"
     std::vector<std::string> names_;
     std::uint32_t bots_ = 0;
+    Banked banked_;
 };
 
 } // namespace wof::net
