@@ -243,6 +243,9 @@ TEST_CASE("BANKED's figures reach a player as they join, and again when they cha
     // Banks Shared: nobody's own, the vault alone.
     figures = Banked{{-1, -1, -1}, 3200};
     until_heard();
+    // A pilot who left in the air: their name, for the players' games whose roster has cleared it.
+    figures.left = {"", "", "OSPREY"};
+    until_heard();
 }
 
 TEST_CASE("A bot in the lobby: a player sees it marked, joins past it, and flies with it") {

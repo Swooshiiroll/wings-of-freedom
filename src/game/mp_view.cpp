@@ -672,7 +672,7 @@ void score_table(SDL_Renderer* r, const MpSample& m, float x, float top, bool pi
         const float y = top + 12.0f + fw(i) * 13.0f;
         const SDL_Color c = s.down && ping ? kDim : kText;
         swatch(r, x, y + 1.0f, s.colour);
-        text(r, x + 10.0f, y, score_name(s, 11), c); // (dis.) for one who left in the air
+        text(r, x + 10.0f, y, fit_text(s.name, 11), c);
         const PlaneType& t = plane_type(s.plane);
         text(r, x + 104.0f, y,
              std::string(nation_tag(t.nation)) + " " + fit_text(short_plane_name(s.plane), 12), c);
@@ -688,11 +688,9 @@ void score_table(SDL_Renderer* r, const MpSample& m, float x, float top, bool pi
             }
         }
         if (ping) {
-            text_right(r, x + 452.0f, y,
-                       s.bot    ? std::string("BOT")
-                       : s.host ? std::string("HOST")
-                                : std::to_string(s.ping_ms),
-                       !s.bot && s.ping_ms > 100 ? kWarn : kDim);
+            // BOT, DIS. for a pilot who left in the air (#380), HOST, or the ping.
+            text_right(r, x + 452.0f, y, ping_text(s),
+                       !s.bot && !s.left && !s.host && s.ping_ms > 100 ? kWarn : kDim);
         }
     }
     // Banks Shared: the one figure everyone spends, under the BANKED column (#380, owner).

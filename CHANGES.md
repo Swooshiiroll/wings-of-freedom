@@ -6,7 +6,7 @@ changes the game adds a line under Unreleased.
 
 ## [Unreleased]
 
-- The multiplayer scoreboard's BANKED now shows the points each player can spend, the same figure their Hangar shows, rather than everything banked this game. Under Banks Shared it's blank, and VAULT under the table shows what everyone spends from. A player who leaves mid-air keeps their row, marked (dis.), until their plane is down.
+- The multiplayer scoreboard's BANKED now shows the points each player can spend, the same figure their Hangar shows, rather than everything banked this game. Under Banks Shared it's blank, and VAULT under the table shows what everyone spends from. A player who leaves mid-air keeps their row, with DIS. for their ping, until their plane is down.
 - In a multiplayer lobby, Right in the pilot list goes to GAME RULES and Left comes back to the same seat. Players can move through the seats too now (Up from READY or HANGAR), just to look.
 - Leaving a multiplayer lobby asks first: Esc, the pad's back button or LEAVE opens LEAVE THE GAME? (the host's CLOSE THE GAME?, as everyone leaves with them), with NO lit. Esc again is NO.
 - Bots fly and fight like players. They use Maneuver to turn tight, stick with one target, go first for whoever is attacking you or another teammate, and break and fight back when an enemy gets on their tail. Their skill now shows in how they fly, too: a Rookie fights clumsily, while an Ace flies like a good player.

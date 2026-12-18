@@ -162,16 +162,14 @@ TEST_CASE("The scoreboard under Banks Shared: BANKED blank, the vault the one fi
     for (const ScoreRow& row : m.scores) {
         CHECK(row.banked == -1);
     }
-    // A pilot who left in the air (owner, 2026-12-18): (dis.) after the name, their BANKED kept.
+    // A pilot who left in the air (owner, 2026-12-18): DIS. for their ping, the name whole, their
+    // BANKED kept.
     const MpSample left = mp_sample_for(MpScreen::ScoreboardLeft);
     CHECK(over_battle(MpScreen::ScoreboardLeft));
     CHECK(left.scores[3].left);
+    CHECK(left.scores[3].name == "BADGER");
+    CHECK(ping_text(left.scores[3]) == "DIS.");
     CHECK(left.scores[3].banked == each.scores[3].banked);
-    CHECK(score_name(left.scores[3], 11) == "BAD~ (dis.)"); // the name cut to make room
-    CHECK(score_name(left.scores[0], 11) == "KESTREL");
-    ScoreRow wren{"WREN", 2, PlaneId::P26A, 0, 0, 0, 600, 0, false, false};
-    wren.left = true;
-    CHECK(score_name(wren, 11) == "WREN (dis.)"); // a short name whole
     // The game's end makes room for the vault's line: its button a row lower.
     CHECK(mp_summary_panel(1920, 4, true).h == mp_summary_panel(1920, 5).h);
     CHECK(mp_summary_button(1920, 4, true).y == mp_summary_button(1920, 4).y + 13.0f);
@@ -292,6 +290,13 @@ TEST_CASE("The live screens' data comes from the seats: each player's row, your 
     CHECK(std::all_of(shared.scores.begin(), shared.scores.end(),
                       [](const ScoreRow& s) { return s.banked == -1; }));
     CHECK(shared.vault == 3200);
+    Payout sos;
+    sos.sos = true;
+    sos.points = 100;
+    sos.total = 340;
+    CHECK(landing_report(sos) == std::vector<std::string>{"SORTIE: 100 POINTS",
+                                                          "SOS LANDING: A SHARE BANKED",
+                                                          "BANKED 340"});
 }
 
 TEST_CASE("A pilot who left in the air keeps their name and BANKED while the plane falls (#380)") {
@@ -302,47 +307,54 @@ TEST_CASE("A pilot who left in the air keeps their name and BANKED while the pla
     World w;
     start_seats(w, r, 3, 0b0111u);
     TableKept kept;
-    // In the game: the names and figures as they are, and kept.
+    // The host, in the game: the names and figures as they are, kept, and nobody left.
     std::vector<std::string> names = {"KESTREL", "WREN", "OSPREY"};
-    std::vector<int> banked = {1450, 600, 2100};
-    table_keep(kept, w, names, banked);
+    Banked b{{1450, 600, 2100}, -1};
+    table_keep(kept, w, names, b);
     CHECK(names == std::vector<std::string>{"KESTREL", "WREN", "OSPREY"});
-    CHECK(banked == std::vector<int>{1450, 600, 2100});
-    // WREN leaves in the air: the roster clears their name before their plane is down.
+    CHECK(b.seats == std::vector<int>{1450, 600, 2100});
+    CHECK(b.left.empty());
+    // WREN leaves in the air: the roster clears their name at once, the plane still falling.
     leave_seat(w, r, 1);
     REQUIRE(w.seats[1].leaving);
     names = {"KESTREL", "", "OSPREY"};
-    table_keep(kept, w, names, banked);
+    table_keep(kept, w, names, b);
     CHECK(names[1] == "WREN");
-    CHECK(banked[1] == 600);
-    MpSample m = live_sample(w, 0, names, {}, 0, banked);
+    CHECK(b.seats[1] == 600);
+    CHECK(b.left == std::vector<std::string>{"", "WREN", ""}); // for the players' games
+    const MpSample m = live_sample(w, 0, names, {}, 0, b.seats);
+    CHECK(m.scores[1].name == "WREN"); // the name whole (owner)
     CHECK(m.scores[1].left);
-    CHECK(score_name(m.scores[1], 11) == "WREN (dis.)");
-    CHECK(m.scores[1].banked == 600); // their points stay (owner)
+    CHECK(ping_text(m.scores[1]) == "DIS."); // in the PING column (owner, 2026-12-18)
+    CHECK(m.scores[1].banked == 600);        // their points stay (owner)
     CHECK_FALSE(m.scores[0].left);
+    CHECK(ping_text(m.scores[0]) == "HOST");
     // A newcomer waiting for that plane to come down: the row is still WREN's, and their figure.
     names = {"KESTREL", "HARRIER", "OSPREY"};
-    banked = {1450, 75, 2100};
-    table_keep(kept, w, names, banked);
+    b = Banked{{1450, 75, 2100}, -1};
+    table_keep(kept, w, names, b);
     CHECK(names[1] == "WREN");
-    CHECK(banked[1] == 600);
-    // A name the roster cleared before the plane's leaving was heard (a player's game): kept too.
-    World w2;
-    start_seats(w2, r, 3, 0b0111u);
-    TableKept kept2;
-    names = {"KESTREL", "WREN", "OSPREY"};
-    banked = {1450, 600, 2100};
-    table_keep(kept2, w2, names, banked);
-    names = {"KESTREL", "", "OSPREY"};
-    table_keep(kept2, w2, names, banked); // the roster first: nothing lost
-    leave_seat(w2, r, 1);
-    table_keep(kept2, w2, names, banked);
-    CHECK(names[1] == "WREN");
-    Payout sos;
-    sos.sos = true;
-    sos.points = 100;
-    sos.total = 340;
-    CHECK(landing_report(sos) == std::vector<std::string>{"SORTIE: 100 POINTS",
-                                                          "SOS LANDING: A SHARE BANKED",
-                                                          "BANKED 340"});
+    CHECK(b.seats[1] == 600);
+    CHECK(b.left[1] == "WREN");
+    // A player's game takes the host's names, whatever its roster says or the order they come in.
+    std::vector<std::string> theirs = {"KESTREL", "HARRIER", "OSPREY"};
+    table_left(b, theirs);
+    CHECK(theirs == std::vector<std::string>{"KESTREL", "WREN", "OSPREY"});
+    theirs = {"KESTREL", ""};
+    table_left(Banked{{}, -1, {"", "", "OSPREY"}}, theirs); // a short roster: made room
+    CHECK(theirs == std::vector<std::string>{"KESTREL", "", "OSPREY"});
+    // The plane down: the seat empties, and nobody is kept.
+    w.seats[1] = Seat{};
+    names = {"KESTREL", "HARRIER", "OSPREY"};
+    b = Banked{{1450, 75, 2100}, -1};
+    table_keep(kept, w, names, b);
+    CHECK(b.left.empty());
+    CHECK(names[1] == "HARRIER");
+    // Others' rows: BOT, and a ping.
+    ScoreRow bot;
+    bot.bot = true;
+    CHECK(ping_text(bot) == "BOT");
+    ScoreRow far;
+    far.ping_ms = 120;
+    CHECK(ping_text(far) == "120");
 }

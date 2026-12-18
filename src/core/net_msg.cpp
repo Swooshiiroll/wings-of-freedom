@@ -440,6 +440,10 @@ std::vector<std::uint8_t> encode(const Banked& m) {
         write_figure(w, v);
     }
     write_figure(w, m.vault);
+    w.varint(static_cast<std::uint32_t>(m.left.size()));
+    for (const std::string& n : m.left) {
+        w.str(n);
+    }
     return w.take();
 }
 
@@ -457,6 +461,13 @@ bool decode(std::span<const std::uint8_t> msg, Banked& out) {
         m.seats.push_back(read_figure(r));
     }
     m.vault = read_figure(r);
+    const std::uint32_t gone = r.varint();
+    if (gone > 64) {
+        return false;
+    }
+    for (std::uint32_t i = 0; i < gone && r.ok(); ++i) {
+        m.left.push_back(r.str(kSlotNameMax));
+    }
     if (!r.done()) {
         return false;
     }

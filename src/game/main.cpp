@@ -6239,7 +6239,6 @@ int main(int argc, char** argv) {
                     start_battle(); // the countdown ran out
                 }
                 host_link.lobby_frame(lobby_dt);
-                host_link.bank(banked_now()); // BANKED's figures, when they change (#380)
             } else if (mp_join) {
                 for (net::JoinNews& n : join_link.service(tuning.rules)) {
                     if (n.kind == net::JoinNews::Kind::Ended) {
@@ -6420,11 +6419,17 @@ int main(int argc, char** argv) {
                 }
             }
             // The players' table this frame (#380): BANKED's figures, and a pilot who left in the
-            // air kept with their name and figure while their plane falls (owner, 2026-12-18).
-            if (mp_host || mp_join) {
+            // air kept with their name and figure while their plane falls (owner, 2026-12-18). The
+            // host keeps them and sends them on, when they change; a player's game has the host's.
+            if (mp_host) {
                 table_banked = banked_now();
                 table_names = seat_names;
-                table_keep(table_kept, world, table_names, table_banked.seats);
+                table_keep(table_kept, world, table_names, table_banked);
+                host_link.bank(table_banked);
+            } else if (mp_join) {
+                table_banked = banked_now();
+                table_names = seat_names;
+                table_left(table_banked, table_names);
             }
             if (my_state() != SeatState::AtBase) {
                 base_row = kMpBaseTakeOff; // each landing's panel opens on Take off
@@ -7428,8 +7433,11 @@ int main(int argc, char** argv) {
                                          live, fit.w, fit.h, false);
                 }
                 if (players_up()) { // PLAYERS, in the pause menu's place (#338 PR 7)
-                    players_onto(live, mp, lobby_view());
-                    game::draw_mp_screen(renderer, MpScreen::Players, live, fit.w, fit.h, false);
+                    // The roster's names: each seat's pilot now, never one kept for a plane still
+                    // falling (#380), so KICK and BAN name whom they act on.
+                    MpSample roll = live_sample(world, you, seat_names, pings, watching);
+                    players_onto(roll, mp, lobby_view());
+                    game::draw_mp_screen(renderer, MpScreen::Players, roll, fit.w, fit.h, false);
                 }
             }
             if (!players_up()) {

@@ -270,19 +270,24 @@ TEST_CASE("Hex round-trips, and anything but hex of the right length is refused"
 }
 
 TEST_CASE("BANKED's figures cross whole, blanks and the vault too; anything else is refused") {
-    // #380: by seat what each player can spend (-1 blank), and the vault under Banks Shared.
+    // #380: by seat what each player can spend (-1 blank), the vault under Banks Shared, and the
+    // names of pilots who left in the air.
     const Banked each{{1450, -1, 0, 2'000'000'000}, -1};
     const Banked shared{{-1, -1, -1}, 3200};
-    for (const Banked& b : {each, shared, Banked{}}) {
+    const Banked left{{1450, 600, 2100}, -1, {"", "WREN", ""}};
+    for (const Banked& b : {each, shared, left, Banked{}}) {
         Banked got;
         REQUIRE(decode(encode(b), got));
         CHECK(got == b);
     }
     CHECK(kNetProtocol == 13); // (13: this message)
     cut_and_padded_fail<Banked>(encode(each));
+    cut_and_padded_fail<Banked>(encode(left));
     Banked got;
     CHECK_FALSE(decode(encode(Banked{std::vector<int>(65, 0), -1}), got)); // too many seats
-    CHECK_FALSE(decode(encode(Roster{{"KESTREL"}}), got));                 // another kind
+    CHECK_FALSE(decode(encode(Banked{{}, -1, std::vector<std::string>(65)}), got));
+    CHECK_FALSE(decode(encode(Banked{{0}, -1, {std::string(80, 'A')}}), got)); // too long a name
+    CHECK_FALSE(decode(encode(Roster{{"KESTREL"}}), got));                     // another kind
     // Below -1 is a blank; the largest figure still crosses.
     REQUIRE(decode(encode(Banked{{-7, std::numeric_limits<int>::max()}, -1}), got));
     CHECK(got.seats == std::vector<int>{-1, std::numeric_limits<int>::max() - 1});

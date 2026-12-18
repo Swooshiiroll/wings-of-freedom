@@ -223,16 +223,18 @@ struct Roster {
 
 // The players' table's BANKED (#380, owner 2026-12-17): by seat, the points its player can spend,
 // their save's for the nation they fly (-1: none shown, for a seat that never had a save, a bot's
-// own, one whose save isn't found yet, or any seat under Banks Shared). A seat whose player has
-// left keeps their figure until another takes it (the table shows it while their plane falls).
-// Under Banks Shared, the co-op save's vault (-1 if not).
+// own, one whose save isn't found yet, or any seat under Banks Shared). Under Banks Shared, the
+// co-op save's vault (-1 if not). And by seat, the name of a pilot who left in the air while their
+// plane falls ("" for none; owner 2026-12-18): the roster has cleared it, and their row keeps it,
+// with their figure in `seats` as it was (core/mp_screens.hpp table_keep, the host's).
 struct Banked {
     std::vector<int> seats;
     int vault = -1;
+    std::vector<std::string> left{};
     friend bool operator==(const Banked&, const Banked&) = default;
 };
 [[nodiscard]] std::vector<std::uint8_t> encode(const Banked& m);
-// False for a message cut short, too long or with more than 64 seats.
+// False for a message cut short, too long, with more than 64 seats or too long a name.
 [[nodiscard]] bool decode(std::span<const std::uint8_t> msg, Banked& out);
 
 // A player's multiplayer save between the host and their game (#338, PR 6b): the nation tab and

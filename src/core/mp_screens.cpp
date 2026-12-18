@@ -513,7 +513,7 @@ MpSample mp_sample_for(MpScreen s) {
         }
         m.vault = 3200;
         break;
-    case MpScreen::ScoreboardLeft: // BADGER left in the air: (dis.), their BANKED kept (#380)
+    case MpScreen::ScoreboardLeft: // BADGER left in the air: DIS., their BANKED kept (#380)
         m.scores[3].left = true;
         break;
     default:
@@ -540,29 +540,39 @@ std::vector<std::string> landing_report(const Payout& paid) {
     return out;
 }
 
-std::string score_name(const ScoreRow& row, std::size_t chars) {
-    if (!row.left) {
-        return fit_text(row.name, chars);
-    }
-    const std::string mark = " (dis.)";
-    return fit_text(row.name, chars > mark.size() ? chars - mark.size() : 1) + mark;
+std::string ping_text(const ScoreRow& row) {
+    return row.bot    ? std::string("BOT")
+           : row.left ? std::string("DIS.") // (owner, 2026-12-18)
+           : row.host ? std::string("HOST")
+                      : std::to_string(row.ping_ms);
 }
 
-void table_keep(TableKept& kept, const World& w, std::vector<std::string>& names,
-                std::vector<int>& banked) {
+void table_keep(TableKept& kept, const World& w, std::vector<std::string>& names, Banked& b) {
     const std::size_t n = w.seats.size();
     kept.names.resize(n);
     kept.banked.resize(n, -1);
     names.resize(std::max(names.size(), n));
-    banked.resize(std::max(banked.size(), n), -1);
+    b.seats.resize(std::max(b.seats.size(), n), -1);
+    b.left.clear();
     for (std::size_t s = 0; s < n; ++s) {
         const Seat& seat = w.seats[s];
         if (seat.leaving) { // as they were before they left
             names[s] = kept.names[s];
-            banked[s] = kept.banked[s];
+            b.seats[s] = kept.banked[s];
+            b.left.resize(n);
+            b.left[s] = kept.names[s];
         } else if (seat.state != SeatState::Empty && !names[s].empty()) {
             kept.names[s] = names[s];
-            kept.banked[s] = banked[s];
+            kept.banked[s] = b.seats[s];
+        }
+    }
+}
+
+void table_left(const Banked& b, std::vector<std::string>& names) {
+    for (std::size_t s = 0; s < b.left.size(); ++s) {
+        if (!b.left[s].empty()) {
+            names.resize(std::max(names.size(), s + 1));
+            names[s] = b.left[s];
         }
     }
 }
@@ -597,7 +607,7 @@ MpSample live_sample(const World& w, std::size_t you, const std::vector<std::str
         row.down = seat.state == SeatState::Down;
         row.host = s == 0;
         row.bot = seat.bot;      // BOT for its ping, its points blank (#361 step 3)
-        row.left = seat.leaving; // its pilot gone, the plane falling: (dis.) (#380)
+        row.left = seat.leaving; // its pilot gone, the plane falling: DIS. (#380)
         m.scores.push_back(std::move(row));
     }
     m.vault = vault;
