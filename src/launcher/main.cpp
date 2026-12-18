@@ -177,6 +177,8 @@ struct Launcher {
     bool checking = false;         // reading GitHub's list now
     bool offline = false;          // reading it failed
     Download check;
+    int check_page = 0;             // the page of GitHub's list being read (from 1, #386)
+    std::vector<std::string> pages; // the pages read so far
     Install install;
     bool installing = false;
     bool install_banner = false;
@@ -275,9 +277,17 @@ void rebuild(Launcher& L, std::string_view keep) {
 
 // --- Reading GitHub's list -------------------------------------------------------------------
 
+// Reads GitHub's list a page at a time (#386): the next page while each comes back full, up to
+// kMaxReleasePages, then all of them as one list.
+bool start_page(Launcher& L, int page, std::string& error) {
+    L.check_page = page;
+    return L.check.start(releases_url(page), releases_path(L) + ".page", error);
+}
+
 void start_check(Launcher& L) {
     std::string error;
-    if (L.check.start(kReleasesUrl, releases_path(L) + ".part", error)) {
+    L.pages.clear();
+    if (start_page(L, 1, error)) {
         L.checking = true;
     } else {
         SDL_Log("no release list: %s", error.c_str());
@@ -294,19 +304,45 @@ bool poll_check(Launcher& L) {
     if (done == 0) {
         return false;
     }
+    const std::string page_file = releases_path(L) + ".page";
+    std::string text;
+    const bool read = done > 0 && read_file(page_file, text);
+    SDL_RemovePath(page_file.c_str());
+    const int count = read ? releases_on_page(text) : -1;
+    if (count >= 0) {
+        L.pages.push_back(std::move(text));
+        // A full page: there may be more.
+        std::string error;
+        if (count == kReleasesPerPage && L.check_page < kMaxReleasePages) {
+            if (start_page(L, L.check_page + 1, error)) {
+                return false;
+            }
+            SDL_Log("release list page %d: %s", L.check_page + 1, error.c_str());
+        }
+    } else if (L.pages.empty()) {
+        L.checking = false;
+        SDL_Log("offline (%s): showing the list as last seen", L.check.error().c_str());
+        L.offline = true;
+        return true;
+    } else {
+        // A later page failed: the pages read so far are still GitHub's newest releases.
+        SDL_Log("release list page %d failed (%s): using the first %d", L.check_page,
+                L.check.error().c_str(), static_cast<int>(L.pages.size()));
+    }
     L.checking = false;
     const std::string part = releases_path(L) + ".part";
-    if (done > 0 && read_releases(L, part)) {
+    if (write_file(part, join_release_pages(L.pages)) && read_releases(L, part)) {
         // Kept for offline use.
         if (!SDL_RenamePath(part.c_str(), releases_path(L).c_str())) {
             SDL_Log("can't keep the release list: %s", SDL_GetError());
         }
         L.offline = false;
     } else {
-        SDL_Log("offline (%s): showing the list as last seen", L.check.error().c_str());
+        SDL_Log("offline: showing the list as last seen");
         SDL_RemovePath(part.c_str());
         L.offline = true;
     }
+    L.pages.clear();
     return true;
 }
 

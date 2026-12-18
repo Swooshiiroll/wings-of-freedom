@@ -8,9 +8,14 @@
 
 namespace wof::launcher {
 
-// The releases on GitHub (the repository is public: no account), read once a start.
+// The releases on GitHub (the repository is public: no account), read once a start, a page of
+// kReleasesPerPage at a time (#386): releases_url(1), then 2... while each page is full.
 inline constexpr const char* kReleasesUrl =
-    "https://api.github.com/repos/Swooshiiroll/wings-of-freedom/releases?per_page=100";
+    "https://api.github.com/repos/Swooshiiroll/wings-of-freedom/releases";
+[[nodiscard]] inline std::string releases_url(int page) {
+    return std::string(kReleasesUrl) + "?per_page=" + std::to_string(kReleasesPerPage) +
+           "&page=" + std::to_string(page);
+}
 // GitHub's Latest release: always the launcher's own (launcher-vX.Y.Z), as game releases are
 // published "not latest" (design/launcher.md, The launcher's own releases).
 inline constexpr const char* kLatestUrl =

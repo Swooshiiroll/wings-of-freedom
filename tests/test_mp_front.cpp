@@ -181,6 +181,15 @@ TEST_CASE("Join lists this version's games to join, and greys the others") {
     CHECK(f.join_focus == JoinFocus::List);
     CHECK(f.join_row == 0);
     CHECK_FALSE(join_row_open(f, 1)); // v0.1.2
+    // A build of the same stable can be joined (#386): this game is v0.1.1.
+    std::vector<LanGame> fixes = games();
+    fixes[1].version = "0.1.1-2";
+    mp_found(f, fixes);
+    CHECK(join_row_open(f, 1));
+    fixes[1].version = "0.1.1-pre.4"; // a test build before it: not the same stable
+    mp_found(f, fixes);
+    CHECK_FALSE(join_row_open(f, 1));
+    mp_found(f, games());
     key(f, MenuInput::Down);
     CHECK(f.join_row == 2); // past it
     // The list again, in another order: the lit game stays lit.

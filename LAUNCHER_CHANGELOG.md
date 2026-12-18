@@ -15,7 +15,10 @@ installed, the launcher updates itself.
   FIX (blue: fixes to a stable, `v0.1.0-1`) or TEST (amber). Three boxes under the list,
   `[x] STABLE  [ ] FIX  [ ] TEST`, pick which are listed: S, F and T, a click, or Down from the
   list and Enter. STABLE starts ticked; SHOW TEST BUILDS's choice carries over to TEST. The update
-  on offer is the newest ticked STABLE or FIX, never a test build.
+  on offer is the newest ticked STABLE or FIX, never a test build, and never older than a test
+  build that's all you have installed.
+- **The whole release list** (#386): GitHub's list is read 100 at a time, up to 1,000 releases,
+  so older versions no longer fall off the end.
 
 ## [1.0.4] - 2026-12-12
 

@@ -139,6 +139,31 @@ TEST_CASE("Setup programs are preferred to the portable zip on Windows") {
           "wings-of-freedom-launcher-1.1.0-setup.exe");
 }
 
+TEST_CASE("Pages of GitHub's list: counted, and joined into one list in their order (#386)") {
+    CHECK(releases_on_page(kReleases) == 7); // drafts and the launcher's own count
+    CHECK(releases_on_page("[]") == 0);
+    CHECK(releases_on_page("{\"message\": \"API rate limit exceeded\"}") == -1);
+    CHECK(releases_on_page("<html>") == -1);
+
+    constexpr const char* kPage2 = R"(
+      [ {"tag_name": "v0.1.0", "draft": false, "prerelease": false, "assets": []},
+        {"tag_name": "v0.1.0-pre.75", "draft": false, "prerelease": true, "assets": []} ]
+    )";
+    const std::string joined = join_release_pages({kReleases, kPage2, "[]", "<html>"});
+    CHECK(releases_on_page(joined) == 9);
+    std::vector<Release> r;
+    std::string error;
+    REQUIRE_MESSAGE(parse_releases(joined, r, error), error);
+    REQUIRE(r.size() == 6);      // the four of page 1, and both of page 2
+    CHECK(r[0].tag == "v0.1.0"); // newest version first, whichever page it was on
+    CHECK(r[0].type == ReleaseType::Stable);
+    CHECK(r[5].tag == "v0.1.0-pre.75");
+
+    CHECK(join_release_pages({}) == "[]");
+    CHECK(join_release_pages({"[]", "[ ]"}) == "[]");
+    CHECK(releases_on_page(join_release_pages({kPage2})) == 2);
+}
+
 TEST_CASE("A release's type is its tag's, whatever GitHub's pre-release flag says (#386)") {
     constexpr const char* kTyped = R"([
       {"tag_name": "v0.1.0-1", "draft": false, "prerelease": true, "assets": []},
@@ -238,12 +263,16 @@ TEST_CASE("NEW on a stable or fix ignores installed test builds; on a test build
     CHECK_FALSE(later[3].fresh);
     CHECK_FALSE(later[4].fresh);
 
-    // Only test builds installed: no STABLE or FIX is NEW (there's nothing of theirs to be newer
-    // than; the banner offers one instead).
+    // Only test builds installed: a STABLE or FIX must be newer than them (owner), so none here.
     const std::vector<VersionEntry> tests_only = version_list(r, {"v0.1.1-pre.1"}, kAll, false);
     CHECK(tests_only[0].fresh);
     CHECK_FALSE(tests_only[2].fresh);
     CHECK_FALSE(tests_only[4].fresh);
+    // An older test build installed: the stable and its fixes are newer, so NEW.
+    const std::vector<VersionEntry> old_test = version_list(r, {"v0.1.0-pre.80"}, kAll, false);
+    REQUIRE(old_test.size() == 6);
+    CHECK(old_test[2].fresh); // v0.1.0-2
+    CHECK(old_test[4].fresh); // v0.1.0
 }
 
 TEST_CASE("Update available: the newest ticked STABLE or FIX, never a test build (#386)") {
@@ -263,6 +292,10 @@ TEST_CASE("Update available: the newest ticked STABLE or FIX, never a test build
     CHECK(update_available(r, {"v0.1.0"}, kNone, false) == nullptr);
     // Up to date: nothing.
     CHECK(update_available(r, {"v0.1.0-2"}, kAll, false) == nullptr);
+    // Only test builds installed: never an older stable or fix over them (owner).
+    CHECK(update_available(r, {"v0.1.1-pre.1"}, kAll, false) == nullptr);
+    REQUIRE(update_available(r, {"v0.1.0-pre.80"}, kAll, false) != nullptr);
+    CHECK(update_available(r, {"v0.1.0-pre.80"}, kAll, false)->tag == "v0.1.0-2");
     // Nothing installed ("Install the game"): the newest ticked STABLE or FIX.
     REQUIRE(update_available(r, {}, kStableOnly, false) != nullptr);
     CHECK(update_available(r, {}, kStableOnly, false)->tag == "v0.1.0");

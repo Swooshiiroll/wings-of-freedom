@@ -6,6 +6,7 @@
 
 #include "core/planes.hpp"
 #include "core/slots.hpp"
+#include "core/version.hpp"
 
 namespace wof {
 
@@ -612,8 +613,9 @@ bool host_row_open(const MpFront& f, int row) noexcept {
 }
 
 bool join_row_open(const MpFront& f, int i) noexcept {
+    // A game of another version is greyed, unless it's a build of the same stable (#386).
     return i >= 0 && static_cast<std::size_t>(i) < f.lan.size() &&
-           f.lan[static_cast<std::size_t>(i)].version == f.version;
+           play_together(f.lan[static_cast<std::size_t>(i)].version, f.version);
 }
 
 bool join_can_join(const MpFront& f) noexcept {

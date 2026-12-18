@@ -100,6 +100,15 @@ std::string version_text(const Version& v) {
     return out;
 }
 
+bool play_together(std::string_view a, std::string_view b) noexcept {
+    if (a == b) {
+        return true;
+    }
+    Version va;
+    Version vb;
+    return parse_version(a, va) && parse_version(b, vb) && same_stable(va, vb);
+}
+
 std::string_view release_type_name(ReleaseType t) noexcept {
     switch (t) {
     case ReleaseType::Stable:

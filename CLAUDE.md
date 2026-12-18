@@ -90,7 +90,8 @@ functionality, is a FIX; a bug only in unreleased work is fixed in the next TEST
    `git push origin "vX.Y.Z^{commit}:refs/heads/release/X.Y.Z"`. Ask the owner to protect it like
    main (pull requests and CI only). v0.1.0's tree knows nothing of fixes, so a first pull request
    into `release/0.1.0` brings #386's game parts: `core/version` (reading a fix's tag),
-   `core/slots` and `game/slots_view` (a stable and its fixes share saves), `release.yml` and
+   `core/slots` and `game/slots_view` (a stable and its fixes share saves), `net/session` and
+   `core/mp_front` where the stable has multiplayer (they play together), `release.yml` and
    `tools/release-notes.sh`. The launcher's parts stay on main: it's released from there.
 2. **Each fix:** a `fix/<issue>-slug` branch from `release/X.Y.Z`, and a pull request into it with
    its notes under a new `## [X.Y.Z-N] - date` heading in `CHANGELOG.md` and `CHANGES.md`.

@@ -92,6 +92,20 @@ TEST_CASE("Each version's release type: STABLE, FIX or TEST (#386)") {
     CHECK(std::string(release_type_name(ReleaseType::Test)) == "TEST");
 }
 
+TEST_CASE("Multiplayer: the same build, or builds of the same stable, play together (#386)") {
+    CHECK(play_together("0.1.0", "0.1.0"));
+    CHECK(play_together("0.1.0", "0.1.0-1"));
+    CHECK(play_together("0.1.0-2", "0.1.0-1"));
+    CHECK(play_together("0.1.1-pre.3", "0.1.1-pre.3"));
+    CHECK(play_together("0.1.1-dev", "0.1.1-dev"));
+    CHECK_FALSE(play_together("0.1.1-pre.3", "0.1.1-pre.4"));
+    CHECK_FALSE(play_together("0.1.0", "0.1.1"));
+    CHECK_FALSE(play_together("0.1.0-1", "0.1.1-1"));
+    CHECK_FALSE(play_together("0.1.1", "0.1.1-pre.3"));
+    CHECK_FALSE(play_together("0.1.0", "0.1.0-dev"));
+    CHECK_FALSE(play_together("", "0.1.0"));
+}
+
 TEST_CASE("Builds of the same stable: the stable itself and its fixes, nothing else") {
     CHECK(same_stable(v("0.1.0"), v("0.1.0-1")));
     CHECK(same_stable(v("0.1.0-1"), v("0.1.0-2")));

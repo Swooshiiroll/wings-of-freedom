@@ -36,6 +36,17 @@ enum class Platform : std::uint8_t { Windows, Linux };
 [[nodiscard]] bool parse_releases(std::string_view json, std::vector<Release>& out,
                                   std::string& error);
 
+// GitHub gives the list a page at a time, 100 releases a page (#386): a full page means there may
+// be more, so the launcher reads the next, up to 10 pages (1,000 releases, a request each, within
+// GitHub's 60 an hour). Older stables and fixes would otherwise fall off the first page.
+inline constexpr int kReleasesPerPage = 100;
+inline constexpr int kMaxReleasePages = 10;
+// How many releases (drafts and the launcher's own included) a page holds; -1 if it isn't a list.
+[[nodiscard]] int releases_on_page(std::string_view json);
+// The pages read, as one list (a JSON array) in their order: what releases.json keeps. A page
+// that isn't a list is left out.
+[[nodiscard]] std::string join_release_pages(const std::vector<std::string>& pages);
+
 // The launcher's own releases are tagged launcher-vX.Y.Z (design/launcher.md, The launcher's own
 // releases), apart from the game's.
 inline constexpr std::string_view kLauncherTagPrefix = "launcher-v";
@@ -77,7 +88,8 @@ struct VersionEntry {
     ReleaseType type = ReleaseType::Stable;
     bool installed = false;
     // NEW: a STABLE or FIX newer than every installed STABLE and FIX build (installed test builds
-    // don't count, as for the banner); a TEST build newer than every installed version.
+    // don't count, as for the banner; with only test builds installed, newer than all of them);
+    // a TEST build newer than every installed version.
     bool fresh = false;
     const Release* release = nullptr; // nullptr: installed, but not on GitHub's list
 };
@@ -90,9 +102,10 @@ struct VersionEntry {
                                                      const ShownTypes& shown, bool all_builds);
 
 // The update the banner offers (#386): the newest STABLE or FIX release whose type is ticked,
-// newer than every installed STABLE and FIX build (with none installed, the newest of them:
-// "Install the game" when nothing at all is installed). Test builds are never offered, and the
-// installed ones don't count. nullptr if there's none.
+// newer than every installed STABLE and FIX build. Test builds are never offered, and the
+// installed ones don't count, unless they're all that's installed: then it must be newer than
+// them, so an older stable is never offered over a test build (owner). With nothing installed,
+// the newest ticked STABLE or FIX ("Install the game"). nullptr if there's none.
 [[nodiscard]] const Release* update_available(const std::vector<Release>& releases,
                                               const std::vector<std::string>& installed,
                                               const ShownTypes& shown, bool all_builds);

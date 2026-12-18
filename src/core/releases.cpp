@@ -40,8 +40,7 @@ bool is_installed(const std::vector<std::string>& installed, std::string_view ta
     return std::find(installed.begin(), installed.end(), tag) != installed.end();
 }
 
-// The newest installed version, if any parses; with `skip_tests`, the newest STABLE or FIX build
-// (#386: installed test builds don't count for the banner, nor for NEW on a stable or fix).
+// The newest installed version, if any parses; with `skip_tests`, the newest STABLE or FIX build.
 bool newest_installed(const std::vector<std::string>& installed, Version& out, bool skip_tests) {
     bool any = false;
     for (const std::string& tag : installed) {
@@ -53,6 +52,14 @@ bool newest_installed(const std::vector<std::string>& installed, Version& out, b
         }
     }
     return any;
+}
+
+// What a STABLE or FIX must be newer than to be offered, and marked NEW (owner, #386): the newest
+// installed STABLE or FIX, so installed test builds don't count; but with none of those
+// installed, the newest installed test build, so an older stable is never offered over it. False
+// with nothing installed.
+bool update_floor(const std::vector<std::string>& installed, Version& out) {
+    return newest_installed(installed, out, true) || newest_installed(installed, out, false);
 }
 
 bool listed(const Release& r, const ShownTypes& shown, bool all_builds) noexcept {
@@ -134,6 +141,33 @@ bool parse_releases(std::string_view json, std::vector<Release>& out, std::strin
     return true;
 }
 
+int releases_on_page(std::string_view json) {
+    Json doc;
+    std::string error;
+    if (!parse_json(json, doc, error) || doc.kind != Json::Kind::Array) {
+        return -1;
+    }
+    return static_cast<int>(doc.items.size());
+}
+
+std::string join_release_pages(const std::vector<std::string>& pages) {
+    std::string out = "[";
+    bool any = false;
+    for (const std::string& page : pages) {
+        if (releases_on_page(page) <= 0) {
+            continue; // not a list, or an empty one
+        }
+        // Between the page's own brackets: its releases, as GitHub wrote them.
+        const auto open = page.find('[');
+        const auto close = page.rfind(']');
+        out += any ? "," : "";
+        out += page.substr(open + 1, close - open - 1);
+        any = true;
+    }
+    out += "]";
+    return out;
+}
+
 const ReleaseAsset* game_download(const Release& r, Platform p) noexcept {
     // The launcher's names start the same way: skip them.
     for (const ReleaseAsset& a : r.assets) {
@@ -169,8 +203,8 @@ std::vector<VersionEntry> version_list(const std::vector<Release>& releases,
                                        const ShownTypes& shown, bool all_builds) {
     Version newest{};
     const bool any_installed = newest_installed(installed, newest, false);
-    Version newest_kept{}; // the newest installed STABLE or FIX
-    const bool any_kept = newest_installed(installed, newest_kept, true);
+    Version floor{}; // what a STABLE or FIX must be newer than (update_floor)
+    const bool any_floor = update_floor(installed, floor);
     std::vector<VersionEntry> rows;
     for (const Release& r : releases) {
         const bool mine = is_installed(installed, r.tag);
@@ -184,7 +218,7 @@ std::vector<VersionEntry> version_list(const std::vector<Release>& releases,
         e.installed = mine;
         e.fresh = !mine && (r.type == ReleaseType::Test
                                 ? any_installed && compare_versions(r.version, newest) > 0
-                                : any_kept && compare_versions(r.version, newest_kept) > 0);
+                                : any_floor && compare_versions(r.version, floor) > 0);
         e.release = &r;
         rows.push_back(std::move(e));
     }
@@ -212,12 +246,12 @@ std::vector<VersionEntry> version_list(const std::vector<Release>& releases,
 const Release* update_available(const std::vector<Release>& releases,
                                 const std::vector<std::string>& installed, const ShownTypes& shown,
                                 bool all_builds) {
-    Version newest{};
-    const bool any_kept = newest_installed(installed, newest, true);
+    Version floor{};
+    const bool any_floor = update_floor(installed, floor);
     const Release* best = nullptr;
     for (const Release& r : releases) {
         if (r.type == ReleaseType::Test || !listed(r, shown, all_builds) ||
-            (any_kept && compare_versions(r.version, newest) <= 0)) {
+            (any_floor && compare_versions(r.version, floor) <= 0)) {
             continue;
         }
         if (best == nullptr || compare_versions(r.version, best->version) > 0) {

@@ -271,7 +271,11 @@ them under its version (see CLAUDE.md, "Releasing").
     three boxes under the list, `[x] STABLE  [ ] FIX  [ ] TEST`, pick which are listed (S, F, T,
     a click, or Down from the list and Enter; `launcher.txt`'s `show_stable` and `show_fix`).
     The update banner offers the newest ticked STABLE or FIX, never a test build, and installed
-    test builds don't count against it. The type is read from the tag, not GitHub's flag.
+    test builds don't count against it, unless they're all that's installed: an older stable is
+    never offered over them. The type is read from the tag, not GitHub's flag. The list is read
+    a page of 100 at a time, up to 10 pages, so older stables no longer fall off it.
+  - **Multiplayer:** a stable and its fixes join each other's games (`play_together`), and the
+    LAN list shows them as joinable; the network protocol must still match.
   - **Saves:** a stable and its fixes open each other's slots with a warning and a backup, never
     blocked ("My campaign was saved by v0.1.0-1, another build of v0.1.0."). The warning for a
     slot with no version no longer reads "saved by van unknown".

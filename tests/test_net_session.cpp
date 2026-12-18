@@ -129,6 +129,26 @@ TEST_CASE("A player joins: their key checks out, they're welcomed in a seat with
     CHECK(h.players() == 1);
 }
 
+TEST_CASE("A stable and its fixes play together; a test build of it doesn't (#386)") {
+    Net net;
+    Host h;
+    REQUIRE(h.open(options())); // v0.1.1
+    std::vector<HostEvent> events;
+    {
+        Client c;
+        const auto answer = join(h, c, player("Osprey", 5), events, "0.1.1-2", "");
+        REQUIRE(answer);
+        CHECK(answer->kind == ClientEvent::Kind::Welcomed);
+    }
+    {
+        Client c;
+        const auto answer = join(h, c, player("Merlin", 6), events, "0.1.1-pre.9", "");
+        REQUIRE(answer);
+        REQUIRE(answer->kind == ClientEvent::Kind::Refused);
+        CHECK(answer->refuse.reason == RefuseReason::Version);
+    }
+}
+
 TEST_CASE("A player with another version, a wrong password or a taken name is refused") {
     Net net;
     Host h;

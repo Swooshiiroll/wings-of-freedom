@@ -155,12 +155,16 @@ Proposed layout, to be drawn as that picture:
   own releases (`launcher-vX.Y.Z`) are never listed as game versions.
 - Each row shows the tag, its type, and **installed**, **new** or nothing. A STABLE or FIX is NEW
   when it's newer than every installed STABLE and FIX build (installed test builds don't count,
-  as for the banner); a TEST build when it's newer than everything installed.
+  as for the banner, unless they're all that's installed); a TEST build when it's newer than
+  everything installed.
 - **Installed versions are always listed:** even when older than the cut-off, gone from GitHub,
   or the launcher is offline (marked "not on GitHub" or "offline").
-- The list comes from GitHub's releases API, read once when the launcher opens (one request; the
-  repository is public, so no account), and is kept in `releases.json` so the launcher still shows
-  the list and notes offline.
+- The list comes from GitHub's releases API, read once when the launcher opens (the repository is
+  public, so no account), and is kept in `releases.json` so the launcher still shows the list and
+  notes offline. GitHub gives it 100 releases a page; while a page comes back full, the launcher
+  reads the next, up to 10 pages (owner, #386: there were already 150 game releases, and the
+  stables would have fallen off the first page). If a later page fails, the pages read so far are
+  the list.
 
 ## Installing and deleting versions
 
@@ -199,7 +203,9 @@ Proposed layout, to be drawn as that picture:
 - When it opens, the launcher looks for the newest **STABLE or FIX** release whose box is ticked,
   **newer than every installed STABLE and FIX build** (owner, #386). Test builds are never
   offered, and the installed ones don't count: with v0.1.0 and a v0.1.1 test build installed,
-  v0.1.0-1 is offered.
+  v0.1.0-1 is offered. But with **only** test builds installed, it must be newer than them: an
+  older stable is never offered over a test build (owner), so v0.1.1-pre.30 alone gets no banner
+  for v0.1.0.
 - If there is one, a banner offers it: **"Update available: v0.2.0"** with **Install** and **Not
   now**. Nothing is downloaded until you press Install.
 - Install puts it beside the others (nothing is replaced) and makes it the version Play starts.
@@ -406,8 +412,9 @@ Windows it can only remove the game directory of the user who uninstalls.
 
 - **Offline, or GitHub unreachable:** installed versions are listed and playable; notes come from
   the last copy; a line says the launcher is offline; Install and updates are greyed out.
-- **GitHub's limit** (60 unauthenticated requests an hour per network): the launcher makes one or
-  two a start, so only many restarts in an hour reach it; it then behaves as offline.
+- **GitHub's limit** (60 unauthenticated requests an hour per network): the launcher makes a few a
+  start (its own update, and a request per page of the list: two at 150 releases), so only many
+  restarts in an hour reach it; it then behaves as offline.
 - **Nothing of the ticked types on GitHub** (as before v0.1.0 with only STABLE ticked): the list
   holds only what's installed, with "NO VERSIONS TO SHOW YET." when that's nothing too.
 - **Every type box unticked:** installed versions are still listed, under "TICK STABLE, FIX OR

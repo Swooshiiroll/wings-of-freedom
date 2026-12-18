@@ -66,4 +66,9 @@ enum class ReleaseType : std::uint8_t { Stable, Fix, Test };
            stable_or_fix(b);
 }
 
+// Whether two builds, by their version text, can play multiplayer together: the same build, or
+// two builds of the same stable (owner, #386: v0.1.0, v0.1.0-1 and v0.1.0-2 join each other). The
+// network protocol is checked apart, so a fix that changes it still can't join.
+[[nodiscard]] bool play_together(std::string_view a, std::string_view b) noexcept;
+
 } // namespace wof
