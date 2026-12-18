@@ -79,11 +79,6 @@ TEST_CASE("Versions order from the oldest test build to the newest release") {
         CHECK(std::is_gt(compare_versions(v(order[i + 1]), v(order[i]))));
         CHECK(std::is_eq(compare_versions(v(order[i]), v(order[i]))));
     }
-    CHECK(is_test_build(v("0.1.0-pre.4")));
-    CHECK(is_test_build(v("0.1.0-alpha.4")));
-    CHECK_FALSE(is_test_build(v("0.1.0")));
-    CHECK_FALSE(is_test_build(v("0.1.0-dev")));
-    CHECK_FALSE(is_test_build(v("0.1.0-1")));
 }
 
 TEST_CASE("Each version's release type: STABLE, FIX or TEST (#386)") {

@@ -34,10 +34,6 @@ struct Version {
 // Older first: by major, minor and patch, then alpha < pre < dev < release < fix, then the number.
 [[nodiscard]] std::strong_ordering compare_versions(const Version& a, const Version& b) noexcept;
 
-[[nodiscard]] constexpr bool is_test_build(const Version& v) noexcept {
-    return v.stage == BuildStage::Alpha || v.stage == BuildStage::Pre;
-}
-
 // The three release types (#386, design/launcher.md, The version list): STABLE `vW.X.Y`, FIX
 // `vW.X.Y-Z` (fixes and small changes to a stable) and TEST (`-pre.N`: feature work). A dev build
 // is never released; it counts as TEST.

@@ -36,7 +36,7 @@ You review one change to Wings of Freedom against its own rules. You are **read-
 | The baker and audio threads | anything on the `std::thread` path that isn't a pure core function; SDL textures off the main thread; allocation or locking in the audio callback; a tool mode that opens an audio device |
 | Tests | a behaviour change with no added or updated unit test |
 | Spec | parts of the spec not done, and not listed as left for later; things done that the spec didn't ask for |
-| Housekeeping | a line under Unreleased in `CHANGELOG.md`; comments that point to design docs still true |
+| Housekeeping | a line under Unreleased in `CHANGELOG.md` (a fix to a stable: under its `## [X.Y.Z-N]` heading instead, CLAUDE.md, Releasing a fix); comments that point to design docs still true |
 
 Also note any real bug you see on the way, but this review is about the rules. Leave general
 style to `tools/dev.sh check`.

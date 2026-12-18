@@ -32,8 +32,8 @@
 //     --version        print the launcher's version and exit
 //
 // Keys: arrows and Tab move, Enter presses, Esc goes back, Page Up / Page Down scroll the notes,
-// T shows test builds, F11 fullscreen, Ctrl + / Ctrl - (or Ctrl and the wheel) the text size,
-// Ctrl 0 back to the window's own.
+// S, F and T tick the STABLE, FIX and TEST boxes (#386), F11 fullscreen, Ctrl + / Ctrl - (or Ctrl
+// and the wheel) the text size, Ctrl 0 back to the window's own.
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
@@ -617,7 +617,7 @@ void sample_screen(LauncherScreen& s, std::string_view page) {
                                       "- A wingman's tracers line up with its guns again.\n";
     launcher_set_rows(s,
                       {row("v0.1.1-pre.2", false, true, kNotes),
-                       row("v0.1.1-pre.1", false, false, kNotes),
+                       row("v0.1.1-pre.1", false, true, kNotes),
                        row("v0.1.0-2", false, true, kFixNotes),
                        row("v0.1.0-1", true, false, kFixNotes), row("v0.1.0", true, false, kNotes)},
                       {});

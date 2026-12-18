@@ -276,8 +276,9 @@ them under its version (see CLAUDE.md, "Releasing").
     blocked ("My campaign was saved by v0.1.0-1, another build of v0.1.0."). The warning for a
     slot with no version no longer reads "saved by van unknown".
   - **The release workflow:** a `vX.Y.Z-N` tag is a full release (not a pre-release) whose notes
-    are its own `[X.Y.Z-N]` sections, refused unless it comes after `vX.Y.Z` and `VERSION` says
-    `X.Y.Z`; a tag the game couldn't read (`v0.1.0-01`) is refused.
+    are its own `[X.Y.Z-N]` sections, refused unless it comes after `vX.Y.Z`, is on
+    `release/X.Y.Z` and `VERSION` says `X.Y.Z`; a tag the game couldn't read (`v0.1.0-01`) is
+    refused.
   - `--page types` draws the launcher with the keys on the FIX box.
 
 ## [0.1.0] - 2026-12-12

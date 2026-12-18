@@ -87,14 +87,17 @@ functionality, is a FIX; a bug only in unreleased work is fixed in the next TEST
 
 **Releasing a fix** (`vX.Y.Z-N`, a full release, never tested first: another go is the next N):
 1. **The first fix of a stable** starts its branch from the stable's tag:
-   `git push origin vX.Y.Z:refs/heads/release/X.Y.Z`. Ask the owner to protect it like main
-   (pull requests and CI only). v0.1.0's tree can't read a fix's tag, so a first pull request
-   into `release/0.1.0` brings #386's version reading, `release.yml` and `tools/release-notes.sh`.
+   `git push origin "vX.Y.Z^{commit}:refs/heads/release/X.Y.Z"`. Ask the owner to protect it like
+   main (pull requests and CI only). v0.1.0's tree knows nothing of fixes, so a first pull request
+   into `release/0.1.0` brings #386's game parts: `core/version` (reading a fix's tag),
+   `core/slots` and `game/slots_view` (a stable and its fixes share saves), `release.yml` and
+   `tools/release-notes.sh`. The launcher's parts stay on main: it's released from there.
 2. **Each fix:** a `fix/<issue>-slug` branch from `release/X.Y.Z`, and a pull request into it with
    its notes under a new `## [X.Y.Z-N] - date` heading in `CHANGELOG.md` and `CHANGES.md`.
    `VERSION` stays `X.Y.Z`. Merge on the owner's word, then tag the release branch:
    `git tag vX.Y.Z-N && git push origin vX.Y.Z-N`. The workflow refuses a fix that doesn't come
-   after `vX.Y.Z`, and publishes it as a full release with its own sections as the notes.
+   after `vX.Y.Z` or isn't on `release/X.Y.Z`, and publishes it as a full release with its own
+   sections as the notes.
 3. **Into main too:** the same fix in a pull request to main, its notes under the same
    `## [X.Y.Z-N]` heading (not Unreleased), so later versions keep it.
 
