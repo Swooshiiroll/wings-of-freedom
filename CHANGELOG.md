@@ -204,6 +204,10 @@ them under its version (see CLAUDE.md, "Releasing").
   scoreboard; owner, 2026-12-17): each player's save's points for the nation they fly, in place of
   everything banked this game. The game's end table shows the same.
   - **Banks Shared:** every row's BANKED is blank, with `VAULT 3,200` under the table.
+  - **A pilot who left in the air** (owner, 2026-12-18) keeps their row while their plane falls:
+    their name with `(dis.)` after it (it was `PILOT 3`), and their BANKED as it was, even if a
+    newcomer is waiting for that seat. `table_keep` remembers each seat's name and figure, and
+    `score_name` fits the name. New mock-up: `--menu scoreboard-left`.
   - **From the host:** it keeps the saves, so it sends the figures to everyone in a new `Banked`
     message, when they change and when a player joins. Protocol 13.
   - **Code:** `banked_points` (core/mp_files) works them out; `live_sample` takes them;

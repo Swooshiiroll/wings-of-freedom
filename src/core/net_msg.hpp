@@ -222,9 +222,10 @@ struct Roster {
 [[nodiscard]] bool decode(std::span<const std::uint8_t> msg, Roster& out);
 
 // The players' table's BANKED (#380, owner 2026-12-17): by seat, the points its player can spend,
-// their save's for the nation they fly (-1: none shown, for an empty seat, a bot's, a save not
-// found yet, or any seat under Banks Shared); and under Banks Shared the co-op save's vault (-1 if
-// not).
+// their save's for the nation they fly (-1: none shown, for a seat that never had a save, a bot's
+// own, one whose save isn't found yet, or any seat under Banks Shared). A seat whose player has
+// left keeps their figure until another takes it (the table shows it while their plane falls).
+// Under Banks Shared, the co-op save's vault (-1 if not).
 struct Banked {
     std::vector<int> seats;
     int vault = -1;

@@ -610,8 +610,8 @@ int parse_options(int argc, char** argv, Options& out) {
                              "rules, mp-rules, "
                              "mp-rules-mid, mp-rules-end, mp-rules-guest, mp-lobby-bots, "
                              "mp-lobby-ruled, mp-bot-fill, mp-bot-panel, mp-bot-edit, "
-                             "scoreboard-bots, players-bots, mp-leave, mp-leave-host or "
-                             "scoreboard-vault\n");
+                             "scoreboard-bots, players-bots, mp-leave, mp-leave-host, "
+                             "scoreboard-vault or scoreboard-left\n");
                 return 2;
             }
         } else if (std::strcmp(argv[i], "--fits") == 0 && has_value) {
@@ -2496,6 +2496,11 @@ int main(int argc, char** argv) {
         // player's game, from the roster: their coming and going isn't news, #361 step 3).
         std::vector<std::string> seat_names;
         std::uint32_t seat_bots = 0;
+        // The players' table (#380): its names and BANKED this frame, a pilot who left in the air
+        // kept as they were (table_keep).
+        TableKept table_kept;
+        std::vector<std::string> table_names;
+        Banked table_banked;
         // Whether looking away (the window losing focus, a pad unplugged) pauses the battle: never
         // in multiplayer (design/multiplayer.md), and not on the death and end screens.
         const auto pausable = [&]() { return !seated(world) && can_pause(world.bodies[you]); };
@@ -2896,6 +2901,7 @@ int main(int argc, char** argv) {
             run_red =
                 rules_red(RulesContext{mp_host, false, false, false, false}, world.match.rules);
             seat_names.clear();
+            table_kept = TableKept{};
             if (mp_host) {
                 // A network game's host: a seat for each player (the lobby's, or --players), each
                 // in its player's save's plane (mp_fits; the host's plane, if none), you
@@ -3093,6 +3099,7 @@ int main(int argc, char** argv) {
             mp_rules.reset();
             net_notice_s = 0.0f;
             seat_names.clear();
+            table_kept = TableKept{};
             if (!was) {
                 return;
             }
@@ -6412,6 +6419,13 @@ int main(int argc, char** argv) {
                     aim_sent = settings.your_aim;
                 }
             }
+            // The players' table this frame (#380): BANKED's figures, and a pilot who left in the
+            // air kept with their name and figure while their plane falls (owner, 2026-12-18).
+            if (mp_host || mp_join) {
+                table_banked = banked_now();
+                table_names = seat_names;
+                table_keep(table_kept, world, table_names, table_banked.seats);
+            }
             if (my_state() != SeatState::AtBase) {
                 base_row = kMpBaseTakeOff; // each landing's panel opens on Take off
                 // Back in the air (the 30 s ran out): the base's Hangar closes, its picks made.
@@ -7398,9 +7412,9 @@ int main(int argc, char** argv) {
                 if (mp_join) {
                     pings[you] = std::max(0, join_link.ping_ms());
                 }
-                const Banked banked = banked_now(); // what each can spend (#380)
-                MpSample live = live_sample(world, you, seat_names, pings, watching, banked.seats,
-                                            banked.vault);
+                // What each can spend, and who left in the air (#380; table_keep, above).
+                MpSample live = live_sample(world, you, table_names, pings, watching,
+                                            table_banked.seats, table_banked.vault);
                 live.base_row = base_row;
                 const bool board = keys[SDL_SCANCODE_TAB] || pad_now.down(PadButton::Back);
                 const Seat& my_seat = world.seats[you];

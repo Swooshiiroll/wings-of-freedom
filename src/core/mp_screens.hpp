@@ -191,8 +191,12 @@ struct ScoreRow {
     int ping_ms = 0;
     bool down = false; // waiting to respawn
     bool host = false;
-    bool bot = false; // #361: BOT for its ping, its points blank (owner)
+    bool bot = false;  // #361: BOT for its ping, its points blank (owner)
+    bool left = false; // its pilot left in the air, their plane still falling: (dis.) (#380)
 };
+// A row's name as the players' table shows it in `chars` (#380, owner 2026-12-18): a pilot who
+// left in the air has " (dis.)" after their name, the name cut to make room.
+[[nodiscard]] std::string score_name(const ScoreRow& row, std::size_t chars);
 
 // A row of the host's lists (#338 PR 7): the IP list's entries, SAVE's saves, ADD PILOT's pilots.
 struct ListRow {
@@ -241,8 +245,9 @@ enum class MpScreen : std::uint8_t {
     LeaveAsk,
     LeaveAskHost,
     ScoreboardVault, // the scoreboard under Banks Shared: BANKED blank, the VAULT under it (#380)
+    ScoreboardLeft,  // a pilot who left in the air: their name with (dis.), their BANKED kept
 };
-inline constexpr int kMpScreens = 33;
+inline constexpr int kMpScreens = 34;
 // The --menu name of each, and back.
 [[nodiscard]] const char* mp_screen_name(MpScreen s) noexcept;
 [[nodiscard]] bool parse_mp_screen(std::string_view text, MpScreen& out) noexcept;
@@ -348,6 +353,17 @@ struct World;
                                    const std::vector<std::string>& names,
                                    const std::vector<int>& pings, int watching,
                                    const std::vector<int>& banked = {}, int vault = -1);
+// What the players' table keeps of a pilot who left in the air (#380, owner 2026-12-18): while
+// their plane falls (Seat::leaving), their row keeps their name (with (dis.), score_name) and their
+// BANKED figure. `kept` holds each seat's name and figure while its pilot is in it, and the call
+// updates it; for a seat being left it puts the kept ones in `names` and `banked` (by seat), over
+// the roster's "" (or the name of someone waiting for that plane to come down).
+struct TableKept {
+    std::vector<std::string> names;
+    std::vector<int> banked;
+};
+void table_keep(TableKept& kept, const World& w, std::vector<std::string>& names,
+                std::vector<int>& banked);
 // A landing's report on the base panel, as the mock-ups have it: the sortie's points, the bonuses
 // (or the SOS landing's share), and what was banked.
 [[nodiscard]] std::vector<std::string> landing_report(const Payout& paid);

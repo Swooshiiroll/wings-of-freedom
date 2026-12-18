@@ -431,6 +431,11 @@ open question 2. One row a player:
   - Under **Banks Shared**, BANKED is blank on every row, and one line under the table reads
     `VAULT 3,200`: the vault everyone spends from (owner). The game's end shows the same.
   - A bot's points are blank, and so is a player whose save the host hasn't found yet.
+  - **A pilot who left in the air** keeps their row while their plane falls: their name with
+    `(dis.)` after it, cut to make room (`WREN (dis.)`), and their BANKED as it was (owner,
+    2026-12-18). The row goes once the plane is down.
+  - The figures keep updating on the game's end too: players back in the lobby may be spending
+    (owner, 2026-12-18).
   - The host keeps the saves, so it sends everyone the figures (the `Banked` message) when they
     change and when a player joins.
   - The versus modes show the kill score.

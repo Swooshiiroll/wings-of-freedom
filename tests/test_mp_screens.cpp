@@ -162,6 +162,16 @@ TEST_CASE("The scoreboard under Banks Shared: BANKED blank, the vault the one fi
     for (const ScoreRow& row : m.scores) {
         CHECK(row.banked == -1);
     }
+    // A pilot who left in the air (owner, 2026-12-18): (dis.) after the name, their BANKED kept.
+    const MpSample left = mp_sample_for(MpScreen::ScoreboardLeft);
+    CHECK(over_battle(MpScreen::ScoreboardLeft));
+    CHECK(left.scores[3].left);
+    CHECK(left.scores[3].banked == each.scores[3].banked);
+    CHECK(score_name(left.scores[3], 11) == "BAD~ (dis.)"); // the name cut to make room
+    CHECK(score_name(left.scores[0], 11) == "KESTREL");
+    ScoreRow wren{"WREN", 2, PlaneId::P26A, 0, 0, 0, 600, 0, false, false};
+    wren.left = true;
+    CHECK(score_name(wren, 11) == "WREN (dis.)"); // a short name whole
     // The game's end makes room for the vault's line: its button a row lower.
     CHECK(mp_summary_panel(1920, 4, true).h == mp_summary_panel(1920, 5).h);
     CHECK(mp_summary_button(1920, 4, true).y == mp_summary_button(1920, 4).y + 13.0f);
@@ -282,6 +292,52 @@ TEST_CASE("The live screens' data comes from the seats: each player's row, your 
     CHECK(std::all_of(shared.scores.begin(), shared.scores.end(),
                       [](const ScoreRow& s) { return s.banked == -1; }));
     CHECK(shared.vault == 3200);
+}
+
+TEST_CASE("A pilot who left in the air keeps their name and BANKED while the plane falls (#380)") {
+    Rules r;
+    for (int s = 0; s < 3; ++s) {
+        r.add_fit(Fit{PlaneId::P12E, Outfit{}});
+    }
+    World w;
+    start_seats(w, r, 3, 0b0111u);
+    TableKept kept;
+    // In the game: the names and figures as they are, and kept.
+    std::vector<std::string> names = {"KESTREL", "WREN", "OSPREY"};
+    std::vector<int> banked = {1450, 600, 2100};
+    table_keep(kept, w, names, banked);
+    CHECK(names == std::vector<std::string>{"KESTREL", "WREN", "OSPREY"});
+    CHECK(banked == std::vector<int>{1450, 600, 2100});
+    // WREN leaves in the air: the roster clears their name before their plane is down.
+    leave_seat(w, r, 1);
+    REQUIRE(w.seats[1].leaving);
+    names = {"KESTREL", "", "OSPREY"};
+    table_keep(kept, w, names, banked);
+    CHECK(names[1] == "WREN");
+    CHECK(banked[1] == 600);
+    MpSample m = live_sample(w, 0, names, {}, 0, banked);
+    CHECK(m.scores[1].left);
+    CHECK(score_name(m.scores[1], 11) == "WREN (dis.)");
+    CHECK(m.scores[1].banked == 600); // their points stay (owner)
+    CHECK_FALSE(m.scores[0].left);
+    // A newcomer waiting for that plane to come down: the row is still WREN's, and their figure.
+    names = {"KESTREL", "HARRIER", "OSPREY"};
+    banked = {1450, 75, 2100};
+    table_keep(kept, w, names, banked);
+    CHECK(names[1] == "WREN");
+    CHECK(banked[1] == 600);
+    // A name the roster cleared before the plane's leaving was heard (a player's game): kept too.
+    World w2;
+    start_seats(w2, r, 3, 0b0111u);
+    TableKept kept2;
+    names = {"KESTREL", "WREN", "OSPREY"};
+    banked = {1450, 600, 2100};
+    table_keep(kept2, w2, names, banked);
+    names = {"KESTREL", "", "OSPREY"};
+    table_keep(kept2, w2, names, banked); // the roster first: nothing lost
+    leave_seat(w2, r, 1);
+    table_keep(kept2, w2, names, banked);
+    CHECK(names[1] == "WREN");
     Payout sos;
     sos.sos = true;
     sos.points = 100;

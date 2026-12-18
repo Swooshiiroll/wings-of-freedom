@@ -672,7 +672,7 @@ void score_table(SDL_Renderer* r, const MpSample& m, float x, float top, bool pi
         const float y = top + 12.0f + fw(i) * 13.0f;
         const SDL_Color c = s.down && ping ? kDim : kText;
         swatch(r, x, y + 1.0f, s.colour);
-        text(r, x + 10.0f, y, fit_text(s.name, 11), c);
+        text(r, x + 10.0f, y, score_name(s, 11), c); // (dis.) for one who left in the air
         const PlaneType& t = plane_type(s.plane);
         text(r, x + 104.0f, y,
              std::string(nation_tag(t.nation)) + " " + fit_text(short_plane_name(s.plane), 12), c);
@@ -890,6 +890,7 @@ void draw_mp_screen(SDL_Renderer* r, MpScreen screen, const MpSample& m, int vie
         break;
     case MpScreen::ScoreboardBots:
     case MpScreen::ScoreboardVault:
+    case MpScreen::ScoreboardLeft:
         scoreboard(r, m, view_w, view_h);
         break;
     case MpScreen::CoopSaves: // the slot list's own drawing, in its co-op words
