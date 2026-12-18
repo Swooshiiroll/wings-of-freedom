@@ -11,6 +11,12 @@ installed, the launcher updates itself.
 
 ## [Unreleased]
 
+- **Three release types: STABLE, FIX and TEST** (#386): every version is marked STABLE (green),
+  FIX (blue: fixes to a stable, `v0.1.0-1`) or TEST (amber). Three boxes under the list,
+  `[x] STABLE  [ ] FIX  [ ] TEST`, pick which are listed: S, F and T, a click, or Down from the
+  list and Enter. STABLE starts ticked; SHOW TEST BUILDS's choice carries over to TEST. The update
+  on offer is the newest ticked STABLE or FIX, never a test build.
+
 ## [1.0.4] - 2026-12-12
 
 - **A short change log in the notes panel** (#313): the panel shows a version's short change log,

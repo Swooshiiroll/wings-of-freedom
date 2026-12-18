@@ -1,10 +1,13 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "core/releases.hpp"
+#include "core/version.hpp"
 #include "core/view.hpp"
 
 namespace wof {
@@ -15,14 +18,14 @@ namespace wof {
 
 // A row of the version list.
 struct LauncherRow {
-    std::string tag;          // "v0.1.0-pre.81"
-    bool test = false;        // a test build: marked TEST
-    bool installed = false;   // marked with a tick
-    bool fresh = false;       // newer than anything installed: marked NEW
-    bool installable = false; // there's a download for this computer
-    std::string remark;       // by the notes' heading: "NO LINUX BUILD", "NOT ON GITHUB"
-    std::string released;     // "2026-12-07"; empty when unknown
-    std::string notes;        // the release's notes (Markdown)
+    std::string tag;                        // "v0.1.0-pre.81"
+    ReleaseType type = ReleaseType::Stable; // marked STABLE, FIX or TEST (#386)
+    bool installed = false;                 // marked with a tick
+    bool fresh = false;                     // marked NEW (VersionEntry::fresh)
+    bool installable = false;               // there's a download for this computer
+    std::string remark;   // by the notes' heading: "NO LINUX BUILD", "NOT ON GITHUB"
+    std::string released; // "2026-12-07"; empty when unknown
+    std::string notes;    // the release's notes (Markdown)
 };
 
 // A slot backup on the Saves page (design/saves.md, Backups).
@@ -42,9 +45,17 @@ enum class LauncherMode : std::uint8_t {
     ConfirmRestore, // "Restore <slot>'s backup?"
 };
 
-// Where the keys are on the main screen: the update banner, the version list, the notes, or the
-// buttons.
-enum class LauncherFocus : std::uint8_t { Banner, List, Notes, Buttons };
+// Where the keys are on the main screen: the update banner, the version list, the type boxes
+// under it (#386), the notes, or the buttons.
+enum class LauncherFocus : std::uint8_t { Banner, List, Types, Notes, Buttons };
+
+// The type boxes under the list, left to right (#386): `[x] STABLE  [ ] FIX  [ ] TEST`.
+inline constexpr int kTypeStable = 0;
+inline constexpr int kTypeFix = 1;
+inline constexpr int kTypeTest = 2;
+inline constexpr int kTypeBoxes = 3;
+inline constexpr std::array<ReleaseType, kTypeBoxes> kTypeOfBox = {
+    ReleaseType::Stable, ReleaseType::Fix, ReleaseType::Test};
 
 // The buttons along the bottom; Play is on the right. On the Saves page the first two are
 // Restore and Back.
@@ -65,9 +76,10 @@ struct LauncherScreen {
 
     // The version list.
     std::vector<LauncherRow> rows;
-    int row = 0; // the lit row
-    int top = 0; // the first row shown
-    bool show_test = false;
+    int row = 0;             // the lit row
+    int top = 0;             // the first row shown
+    ShownTypes shown;        // the type boxes' ticks (#386)
+    int type_box = 0;        // the lit box, with the keys on them (kTypeStable...)
     bool online = false;     // the list is GitHub's own, just read: installing is possible
     std::string last_played; // launcher.txt's
     std::string play;        // the version Play starts: the lit one if installed, else the last
@@ -113,15 +125,15 @@ struct LauncherScreen {
 // What the front end has to do.
 enum class LauncherDo : std::uint8_t {
     None,
-    ToggleTest, // show_test changed: keep it in launcher.txt and list again (launcher_set_rows)
-    Install,    // install `tag` (launcher_busy, then launcher_done)
-    Delete,     // delete `tag` (confirmed), then list again
-    Play,       // play `tag` (it's now the last played: keep it in launcher.txt)
-    OpenSaves,  // read the backups and show the Saves page (launcher_open_saves)
-    Restore,    // swap slot `tag` and its backup (confirmed), then read the backups again
-    OpenLogs,   // open the logs folder
-    OpenNotes,  // open `tag`'s page on GitHub, with its release notes
-    Cancel,     // stop the install
+    ToggleTypes, // a type box changed (`shown`): keep it in launcher.txt and list again
+    Install,     // install `tag` (launcher_busy, then launcher_done)
+    Delete,      // delete `tag` (confirmed), then list again
+    Play,        // play `tag` (it's now the last played: keep it in launcher.txt)
+    OpenSaves,   // read the backups and show the Saves page (launcher_open_saves)
+    Restore,     // swap slot `tag` and its backup (confirmed), then read the backups again
+    OpenLogs,    // open the logs folder
+    OpenNotes,   // open `tag`'s page on GitHub, with its release notes
+    Cancel,      // stop the install
 };
 
 struct LauncherAction {
@@ -142,6 +154,8 @@ enum class LauncherKey : std::uint8_t {
     Back,
     PageUp,
     PageDown,
+    ToggleStable, // S, F and T tick the type boxes (#386)
+    ToggleFix,
     ToggleTest,
 };
 
@@ -164,7 +178,12 @@ struct LauncherLayout {
     float rows_y = 0.0f;
     float row_h = 12.0f;
     int rows = 0;         // how many fit
-    float check_y = 0.0f; // the Show test builds box
+    float check_y = 0.0f; // the type boxes' line (#386)
+    // Each type box's left edge, and its width with its word (an 8 px box, 6 px, the word); a
+    // click anywhere on that ticks it. 12 px between them, from the list's text edge: 170 px in
+    // all, clear of the list's "V" at its right.
+    std::array<float, kTypeBoxes> type_x{};
+    std::array<float, kTypeBoxes> type_w{};
     float notes_x = 0.0f;
     float notes_w = 0.0f;
     float notes_y = 0.0f; // the first line of the notes themselves

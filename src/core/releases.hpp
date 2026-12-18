@@ -22,9 +22,9 @@ struct ReleaseAsset {
 struct Release {
     std::string tag; // "v0.1.0-pre.81"
     Version version;
-    bool test = false; // a pre-release: a test build
-    std::string date;  // "2026-12-07", from published_at
-    std::string notes; // the release's Markdown body
+    ReleaseType type = ReleaseType::Stable; // from the tag (release_type), not GitHub's flag
+    std::string date;                       // "2026-12-07", from published_at
+    std::string notes;                      // the release's Markdown body
     std::vector<ReleaseAsset> assets;
 };
 
@@ -57,27 +57,44 @@ inline constexpr std::string_view kLauncherTagPrefix = "launcher-v";
 // with --all-builds.
 inline constexpr Version kOldestListed{0, 1, 0, BuildStage::Pre, 77};
 
+// The types the list shows: the STABLE, FIX and TEST boxes (#386; launcher.txt's show_stable,
+// show_fix and show_test). STABLE starts ticked, the others not.
+struct ShownTypes {
+    bool stable = true;
+    bool fix = false;
+    bool test = false;
+
+    friend bool operator==(const ShownTypes&, const ShownTypes&) = default;
+};
+[[nodiscard]] constexpr bool shows(const ShownTypes& shown, ReleaseType t) noexcept {
+    return t == ReleaseType::Stable ? shown.stable : t == ReleaseType::Fix ? shown.fix : shown.test;
+}
+
 // A row of the version list.
 struct VersionEntry {
     std::string tag;
     Version version;
-    bool test = false;
+    ReleaseType type = ReleaseType::Stable;
     bool installed = false;
-    bool fresh = false;               // newer than every installed version: NEW
+    // NEW: a STABLE or FIX newer than every installed STABLE and FIX build (installed test builds
+    // don't count, as for the banner); a TEST build newer than every installed version.
+    bool fresh = false;
     const Release* release = nullptr; // nullptr: installed, but not on GitHub's list
 };
 
-// The list, newest first: listed releases (stable always, test builds when `show_test`; only
-// those past the cut-off unless `all_builds`), and every installed version whatever it is.
-// `installed` holds tags ("v0.1.0-pre.81").
+// The list, newest version first (a stable's fixes just above it): the releases whose type is
+// ticked in `shown` (only those past the cut-off unless `all_builds`), and every installed version
+// whatever it is. `installed` holds tags ("v0.1.0-pre.81").
 [[nodiscard]] std::vector<VersionEntry> version_list(const std::vector<Release>& releases,
                                                      const std::vector<std::string>& installed,
-                                                     bool show_test, bool all_builds);
+                                                     const ShownTypes& shown, bool all_builds);
 
-// The update the banner offers: the newest listed release newer than every installed version
-// (with none installed, the newest listed: "Install the game"). nullptr if there's none.
+// The update the banner offers (#386): the newest STABLE or FIX release whose type is ticked,
+// newer than every installed STABLE and FIX build (with none installed, the newest of them:
+// "Install the game" when nothing at all is installed). Test builds are never offered, and the
+// installed ones don't count. nullptr if there's none.
 [[nodiscard]] const Release* update_available(const std::vector<Release>& releases,
                                               const std::vector<std::string>& installed,
-                                              bool show_test, bool all_builds);
+                                              const ShownTypes& shown, bool all_builds);
 
 } // namespace wof

@@ -112,6 +112,42 @@ TEST_CASE("Choosing a slot: the same version opens, an older one warns, a newer 
     CHECK(slot_open("v0.1.0-pre.80", "0.1.0-pre.80") == SlotOpen::Open); // a v is the same
 }
 
+TEST_CASE("A stable and its fixes open each other's saves, with a warning and a backup (#386)") {
+    CHECK(slot_open("0.1.0", "0.1.0-1") == SlotOpen::WarnOlder); // a newer fix: never blocked
+    CHECK(slot_open("0.1.0-1", "0.1.0") == SlotOpen::WarnOlder);
+    CHECK(slot_open("0.1.0-1", "0.1.0-2") == SlotOpen::WarnOlder);
+    CHECK(slot_open("0.1.0-2", "0.1.0-1") == SlotOpen::WarnOlder);
+    CHECK(slot_open("0.1.0-2", "0.1.0-2") == SlotOpen::Open);
+    // Between versions, as ever: older warns, newer is blocked.
+    CHECK(slot_open("0.1.1", "0.1.0-2") == SlotOpen::WarnOlder);
+    CHECK(slot_open("0.1.0-2", "0.1.1") == SlotOpen::Block);
+    CHECK(slot_open("0.1.0-2", "0.1.1-pre.3") == SlotOpen::Block);
+    CHECK(slot_open("0.1.1-pre.3", "0.1.0-2") == SlotOpen::WarnOlder);
+}
+
+TEST_CASE("The slot list's version mark, and the warning's words") {
+    CHECK(slot_version_mark("0.1.0", "0.1.0").empty());
+    CHECK(slot_version_mark("0.1.1", "0.1.0") == " older");
+    CHECK(slot_version_mark("0.1.0", "0.1.1") == " NEWER");
+    CHECK(slot_version_mark("0.1.0-1", "0.1.0") == " older");
+    CHECK(slot_version_mark("0.1.0", "0.1.0-1") == " newer"); // opened, with a warning
+    CHECK(slot_version_mark("0.1.0-1", "0.1.0-2") == " newer");
+    CHECK(slot_version_mark("0.1.0", "") == " older");
+
+    CHECK(slot_warn_text("My campaign", "0.1.0-1", "0.1.0") ==
+          "My campaign was saved by v0.1.0-1, another build of v0.1.0. A backup is kept before it "
+          "opens.");
+    CHECK(slot_warn_text("My campaign", "0.1.0", "0.1.0-2") ==
+          "My campaign was saved by v0.1.0, another build of v0.1.0. A backup is kept before it "
+          "opens.");
+    CHECK(slot_warn_text("Old", "0.1.0-pre.80", "0.1.0") ==
+          "Old was saved by v0.1.0-pre.80, an older version. It will be updated to v0.1.0; a "
+          "backup of it is kept.");
+    CHECK(slot_warn_text("Odd", "", "0.1.0") ==
+          "Odd was saved by an unknown version. It will be updated to v0.1.0; a backup of it is "
+          "kept.");
+}
+
 TEST_CASE("Builds that were never released are never blocked, nor do they block") {
     CHECK(slot_open("0.1.0-dev", "0.1.0-dev") == SlotOpen::Open);
     CHECK(slot_open("0.1.0-dev", "0.2.0") == SlotOpen::WarnOlder);        // a test build opens it

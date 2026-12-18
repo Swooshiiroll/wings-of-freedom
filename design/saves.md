@@ -117,15 +117,21 @@ choose a slot:
 |---|---|
 | this version | opens it |
 | an **older** version | warns, backs the slot up, and opens it on Play |
+| another build of **the same stable** (v0.1.0, v0.1.0-1, v0.1.0-2: a stable and its fixes, #386) | warns, backs the slot up, and opens it on Play, older or newer (owner, 2026-12-18) |
 | a **newer** version | **blocks it** (owner, 2026-12-05) |
 | no version (made by hand) | treats it as older |
 
 - **The warning** (older): "My campaign was saved by v0.1.0, an older version. It will be updated
   to v0.2.0; a backup of it is kept." with **Play** and **Back**.
+- **The warning** (the same stable): "My campaign was saved by v0.1.0-1, another build of v0.1.0.
+  A backup is kept before it opens." with **Play** and **Back**. The list marks the slot `older`,
+  or `newer` (amber, not the blocked NEWER) when it's a later fix. Co-op and multiplayer saves
+  follow the same rule. v0.1.0 itself can't read a fix's number: it takes a fix's save as one with
+  no version, which warns and keeps a backup the same way.
 - **The block** (newer): "My campaign was saved by v0.2.1, newer than this version (v0.2.0). Play
   it in v0.2.1 or later." with **Back** only. Nothing is written to the slot.
 - **The warnings are in the game only**, not the launcher (owner).
-- **Ordering:** `0.1.0` < `0.1.1-pre.1` < `0.1.1-pre.2` < `0.2.0` < `0.2.1` (shared with the
+- **Ordering:** `0.1.0` < `0.1.0-1` < `0.1.1-pre.1` < `0.1.1-pre.2` < `0.2.0` < `0.2.1` (shared with the
   launcher, `launcher.md`, How it's built).
 - **Builds that aren't released** (local builds, pull request test builds) call themselves
   `<VERSION>-dev`. Proposed: they warn but are never blocked, so a test build can open real slots.

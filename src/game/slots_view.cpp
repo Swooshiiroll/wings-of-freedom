@@ -39,19 +39,11 @@ void draw_row(SDL_Renderer* r, const SlotList& l, const SlotLayout& s, int row, 
 
     // The second line: the version that saved it, marked when it isn't this one, and the points.
     std::string version = slot.version.empty() ? "NO VERSION" : "v" + slot.version;
-    SDL_Color mark_colour = kDim;
-    switch (slot_open(l.game_version, slot.version)) {
-    case SlotOpen::Open:
-        break;
-    case SlotOpen::WarnOlder:
-        version += " older";
-        mark_colour = kWarn;
-        break;
-    case SlotOpen::Block:
-        version += " NEWER";
-        mark_colour = kBad;
-        break;
-    }
+    version += slot_version_mark(l.game_version, slot.version);
+    const SlotOpen open = slot_open(l.game_version, slot.version);
+    const SDL_Color mark_colour = open == SlotOpen::Block       ? kBad
+                                  : open == SlotOpen::WarnOlder ? kWarn
+                                                                : kDim;
     text(r, left, y + 12.0f, version, mark_colour);
     std::string points;
     for (std::size_t n = 0; n < slot.points.size(); ++n) {
@@ -112,10 +104,7 @@ void draw_dialog(SDL_Renderer* r, const SlotList& l, const SlotLayout& s, bool c
         choices("YES", "NO");
         return;
     case SlotMode::WarnOlder:
-        say(name + " was saved by v" +
-                (lit != nullptr && !lit->version.empty() ? lit->version : "an unknown") +
-                ", an older version. It will be updated to v" + l.game_version +
-                "; a backup of it is kept.",
+        say(slot_warn_text(name, lit != nullptr ? lit->version : std::string{}, l.game_version),
             kText);
         choices("PLAY", "BACK");
         return;

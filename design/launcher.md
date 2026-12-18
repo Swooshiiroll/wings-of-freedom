@@ -22,7 +22,7 @@ launcher, like Minecraft Java Edition's:
 ## Scope
 
 - **In:** the launcher program (Windows and Linux, Steam Deck included); the game directory; the
-  version list with stable and test channels; installing, deleting and playing versions; release
+  version list with its STABLE, FIX and TEST types; installing, deleting and playing versions; release
   notes; game updates offered on start; the launcher updating itself; installers for Windows and
   Linux; retiring the update scripts; the release pipeline changes these need.
 - **Out:**
@@ -80,7 +80,9 @@ Wings of Freedom/
 
 | Key | Meaning |
 |---|---|
-| `show_test` | `0` or `1`: test builds shown in the list |
+| `show_stable` | `0` or `1`: STABLE releases shown in the list (`1` to start, #386) |
+| `show_fix` | `0` or `1`: FIX releases shown in the list (`0` to start, #386) |
+| `show_test` | `0` or `1`: TEST builds shown in the list (`0` to start) |
 | `last_played` | the tag of the version Play starts |
 | `fullscreen` | `0` or `1`, as the game's F11 |
 | `text_size` | whole steps bigger (`1`, `2`) or smaller (`-1`, ...) than the window's own text size: Ctrl + / Ctrl - |
@@ -116,12 +118,12 @@ Proposed layout, to be drawn as that picture:
 | WINGS OF FREEDOM                               launcher 1.0.0 |
 | UPDATE AVAILABLE: v0.2.0          [ INSTALL ]  [ NOT NOW ]    |
 +------------------------+-------------------------------------+
-| VERSIONS               | v0.1.0   stable   installed         |
-|   v0.2.0      new      | released 2026-12-20                 |
-| > v0.1.0      installed|                                     |
-|   v0.1.1-pre.3  test   | release notes, scrolling            |
+| VERSIONS               | v0.1.0   STABLE   installed         |
+|   v0.1.1-pre.3 TEST new| released 2026-12-20                 |
+|   v0.1.0-1  FIX   new  |                                     |
+| > v0.1.0    STABLE inst| release notes, scrolling            |
 |                        | ...                                 |
-| [x] SHOW TEST BUILDS   |                                     |
+| [x] STABLE [ ] FIX [x] TEST                                  |
 +------------------------+-------------------------------------+
 | [ INSTALL ]  [ DELETE ]  [ SAVES ]          [ LAUNCH v0.1.0 ] |
 +--------------------------------------------------------------+
@@ -129,15 +131,31 @@ Proposed layout, to be drawn as that picture:
 
 ## The version list
 
-- **Stable releases** (tags `vX.Y.Z`) are always listed, newest first.
-- **Test builds** (pre-releases, `vX.Y.Z-pre.N`) are listed too when **Show test builds** is on
-  (off to start, remembered in `launcher.txt`), marked TEST.
+- **Three release types** (owner, 2026-12-18, #386), each marked on its row and beside the
+  version in the notes' heading:
+  - **STABLE** (`vX.Y.Z`, green): a full release version.
+  - **FIX** (`vX.Y.Z-N`, blue): bug fixes and small changes to the UI and functionality of a
+    stable, released without the features still in testing. `v0.1.0-1` is v0.1.0's first fix.
+    Fixes are made on the stable's `release/X.Y.Z` branch and released straight away, with no
+    test build (CLAUDE.md, Releasing a fix).
+  - **TEST** (`vX.Y.Z-pre.N`, amber): feature work in testing, and fixes to work that hasn't been
+    released as a stable yet.
+- **Three boxes on one line under the list:** `[x] STABLE  [ ] FIX  [ ] TEST`. STABLE starts
+  ticked, FIX and TEST not; each is remembered in `launcher.txt`. A type is listed only while its
+  box is ticked. S, F and T tick them (the keys aren't written on the line: there's no room), as
+  does a click on a box or its word. With nothing ticked, the line above the panels says "TICK
+  STABLE, FIX OR TEST TO LIST RELEASES."
+- **By version, newest first:** a stable's fixes sit just above it (v0.1.1-pre.3, v0.1.0-2,
+  v0.1.0-1, v0.1.0), and older fixes stay listed when a newer one comes out (owner).
+- **The type is the tag's,** not GitHub's pre-release flag. Launchers before 1.0.5 can't read a
+  fix's tag and leave fixes out; installed launchers update themselves to one that can.
 - **Which builds:** from **v0.1.0-pre.77** on, the first with save slots (`kOldestListed` in
   `core/releases.hpp`; owner, 2026-12-07, #274). This replaced the first cut-off, "the releases
   that carry the launcher's download", when game releases stopped carrying it. The launcher's
   own releases (`launcher-vX.Y.Z`) are never listed as game versions.
-- Each row shows the tag, stable or TEST, and **installed**, **new** (newer than anything
-  installed) or nothing.
+- Each row shows the tag, its type, and **installed**, **new** or nothing. A STABLE or FIX is NEW
+  when it's newer than every installed STABLE and FIX build (installed test builds don't count,
+  as for the banner); a TEST build when it's newer than everything installed.
 - **Installed versions are always listed:** even when older than the cut-off, gone from GitHub,
   or the launcher is offline (marked "not on GitHub" or "offline").
 - The list comes from GitHub's releases API, read once when the launcher opens (one request; the
@@ -178,14 +196,16 @@ Proposed layout, to be drawn as that picture:
 
 ## Updates on start
 
-- When it opens, the launcher looks for a release **newer than every installed version**, in the
-  channels shown: stable only, or stable and test with Show test builds on.
+- When it opens, the launcher looks for the newest **STABLE or FIX** release whose box is ticked,
+  **newer than every installed STABLE and FIX build** (owner, #386). Test builds are never
+  offered, and the installed ones don't count: with v0.1.0 and a v0.1.1 test build installed,
+  v0.1.0-1 is offered.
 - If there is one, a banner offers it: **"Update available: v0.2.0"** with **Install** and **Not
   now**. Nothing is downloaded until you press Install.
 - Install puts it beside the others (nothing is replaced) and makes it the version Play starts.
 - Not now hides the banner until the launcher next opens.
-- With nothing installed yet, the banner offers the newest version in the shown channels as
-  "Install the game".
+- With nothing installed yet, the banner offers the newest ticked STABLE or FIX as "Install the
+  game".
 
 ## The update check at start (#276)
 
@@ -264,11 +284,11 @@ support (step 4, matched to `controller.md` then):
 
 | Action | Keyboard | Mouse | Controller |
 |---|---|---|---|
-| Move in the list and buttons | arrows, Tab | point | D-pad, left stick |
-| Choose / press | Enter | click | A |
+| Move in the list, the type boxes and buttons | arrows, Tab | point | D-pad, left stick |
+| Choose / press, tick the lit type box | Enter | click | A |
 | Back, close a question | Esc | | B |
 | Scroll the notes | Page Up / Page Down | wheel | right stick |
-| Show test builds | T | click the box | Y |
+| Tick STABLE, FIX, TEST | S, F, T | click the box or its word | down from the list, then A |
 | Play | Enter on Play | click | Start |
 | Fullscreen | F11 | | |
 
@@ -324,7 +344,8 @@ Windows it can only remove the game directory of the user who uninstalls.
 - **The update scripts are retired** in step 3: `tools/update-game.*` are deleted, builds stop
   shipping them, and the "Updating" line in the release notes points to the launcher.
 - **Releases stay as they are otherwise:** test builds are tagged pre-releases, stable releases
-  `vX.Y.Z` (CLAUDE.md, Releasing).
+  `vX.Y.Z`, and fixes `vX.Y.Z-N`, full releases from the stable's `release/X.Y.Z` branch (#386;
+  CLAUDE.md, Releasing and Releasing a fix).
 
 ## Interactions
 
@@ -349,9 +370,9 @@ Windows it can only remove the game directory of the user who uninstalls.
   `WingsOfFreedomLauncher`, built by `tools/dev.sh build` and CI beside the game. It shares the
   game's drawing basics (pixel scaling, the font).
 - **Logic in `src/core`** (no SDL or I/O, unit-tested):
-  - **version tags:** reading and ordering them (`0.1.0-pre.72` < `0.1.0` < `0.1.1-pre.1` <
-    `0.2.0`, `-dev` handled), shared with the save stamps;
-  - **the release list:** reading GitHub's JSON (a small reader), stable and test filtering, the
+  - **version tags:** reading and ordering them (`0.1.0-pre.72` < `0.1.0` < `0.1.0-1` <
+    `0.1.1-pre.1` < `0.2.0`, `-dev` handled) and their release type, shared with the save stamps;
+  - **the release list:** reading GitHub's JSON (a small reader), filtering by the type boxes, the
     cut-off, picking the download for the platform;
   - **`launcher.txt`**, and cleaning the notes text for the panel;
   - **the splash** (`core/launcher_splash`): its steps and text, SKIP, the 10-second limit, and
@@ -387,8 +408,10 @@ Windows it can only remove the game directory of the user who uninstalls.
   the last copy; a line says the launcher is offline; Install and updates are greyed out.
 - **GitHub's limit** (60 unauthenticated requests an hour per network): the launcher makes one or
   two a start, so only many restarts in an hour reach it; it then behaves as offline.
-- **No stable release yet** (before v0.1.0): the list is empty with Show test builds off, with a
-  line saying so.
+- **Nothing of the ticked types on GitHub** (as before v0.1.0 with only STABLE ticked): the list
+  holds only what's installed, with "NO VERSIONS TO SHOW YET." when that's nothing too.
+- **Every type box unticked:** installed versions are still listed, under "TICK STABLE, FIX OR
+  TEST TO LIST RELEASES."; no update is offered.
 - **A download fails or is cancelled, or the PC switches off mid-install:** the `.part` folder is
   removed on the next start.
 - **The disk is full:** the install stops with a message, and nothing is left behind.
@@ -402,21 +425,24 @@ Windows it can only remove the game directory of the user who uninstalls.
 ## Acceptance
 
 - **Windows:** the setup program installs (for me, or for all users), with a Start menu entry. The
-  launcher opens in the game's pixel style and lists stable releases. Show test builds adds test
-  builds, from the cut-off on. Nothing is installed until Install; installs land in
+  launcher opens in the game's pixel style and lists stable releases. The FIX and TEST boxes add
+  fixes and test builds, from the cut-off on. Nothing is installed until Install; installs land in
   `versions/<tag>/`. Play hides the launcher and starts the game, and the launcher comes back when
   it closes. The last played version is remembered. Delete asks and removes the folder.
 - **Linux and the Deck:** `install.sh` adds an app-menu entry. Everything above works. On the Deck
   in Game Mode, the launcher is fully usable with the controller.
-- **Updates:** a newer build in the shown channels is offered on start, and Install puts it beside
+- **Updates:** a newer ticked STABLE or FIX is offered on start (never a test build), and Install puts it beside
   the others and selects it. An installed launcher shows its splash on start: a newer launcher (GitHub's
   Latest release) is installed before it opens (just me: silently; all users: one admin prompt),
   and no connection or no answer within 10 seconds opens it as it is.
 - **Offline:** installed versions play; nothing breaks.
 - **Uninstall** asks about the game directory and keeps it by default.
-- **Unit tests:** version ordering (stable, test, dev); reading a release list (filtering, cut-off,
-  the platform's download, a missing one); `launcher.txt` round trip; notes cleanup (Markdown marks,
-  characters, wrapping); "update available" (newer than every installed version, by channel); the
+- **Unit tests:** version ordering (stable, its fixes, test, dev); reading a release list (each
+  release's type from its tag, filtering by the type boxes, cut-off, the platform's download, a
+  missing one); `launcher.txt` round trip, and an older one without the new boxes; notes cleanup
+  (Markdown marks, characters, wrapping); "update available" (the newest ticked STABLE or FIX,
+  never a test build, installed test builds ignored); NEW by type; the type boxes' keys, mouse and
+  layout; the
   splash's steps, SKIP in each, the 10-second limit, and no splash for a portable copy.
 
 ## Open questions

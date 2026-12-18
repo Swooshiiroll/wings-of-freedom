@@ -22,8 +22,9 @@
 //                      FILE (PNG) and exit. Sample versions and notes, unless --game-dir or
 //                      --releases is given (then those, and that launcher.txt's text size,
 //                      without reading GitHub).
-//     --page PAGE      with --shot and the samples: main, delete, busy, message, saves, restore;
-//                      splash-check, splash-download, splash-install: the update check's splash
+//     --page PAGE      with --shot and the samples: main, types (the keys on the type boxes),
+//                      delete, busy, message, saves, restore; splash-check, splash-download,
+//                      splash-install: the update check's splash
 //     --list           print the version list (and the update on offer) and exit, no window
 //     --install TAG    install a version and exit, no window
 //     --play TAG       play an installed version, wait for it to close and exit, no window
@@ -73,9 +74,9 @@ constexpr int kShotH = 1080;
 constexpr Uint32 kGamePollMs = 100;    // while the game runs
 constexpr Uint32 kHeadlessPollMs = 50; // --list, --install, --play
 
-constexpr std::string_view kPages[] = {"main",         "delete",          "busy",
-                                       "message",      "saves",           "restore",
-                                       "splash-check", "splash-download", "splash-install"};
+constexpr std::string_view kPages[] = {
+    "main",    "types",        "delete",          "busy",          "message", "saves",
+    "restore", "splash-check", "splash-download", "splash-install"};
 
 struct Options {
     const char* shot = nullptr;
@@ -117,8 +118,8 @@ int parse_options(int argc, char** argv, Options& out) {
         } else if (a == "--page" && has_value) {
             out.page = argv[++i];
             if (std::find(std::begin(kPages), std::end(kPages), out.page) == std::end(kPages)) {
-                std::fprintf(stderr, "--page takes main, delete, busy, message, saves, restore, "
-                                     "splash-check, splash-download or splash-install\n");
+                std::fprintf(stderr, "--page takes main, types, delete, busy, message, saves, "
+                                     "restore, splash-check, splash-download or splash-install\n");
                 return 2;
             }
         } else if (a == "--game-dir" && has_value) {
@@ -231,10 +232,10 @@ void rebuild(Launcher& L, std::string_view keep) {
     const std::vector<std::string> installed = installed_versions(L.versions, L.platform);
     std::vector<LauncherRow> rows;
     for (const VersionEntry& e :
-         version_list(L.releases, installed, L.state.show_test, L.opts.all_builds)) {
+         version_list(L.releases, installed, L.state.shown, L.opts.all_builds)) {
         LauncherRow r;
         r.tag = e.tag;
-        r.test = e.test;
+        r.type = e.type;
         r.installed = e.installed;
         r.fresh = e.fresh;
         if (e.release != nullptr) {
@@ -249,11 +250,11 @@ void rebuild(Launcher& L, std::string_view keep) {
         }
         rows.push_back(std::move(r));
     }
-    s.show_test = L.state.show_test;
+    s.shown = L.state.shown;
     s.last_played = L.state.last_played;
     s.online = L.list_read && !L.checking && !L.offline;
     const Release* update =
-        s.online ? update_available(L.releases, installed, L.state.show_test, L.opts.all_builds)
+        s.online ? update_available(L.releases, installed, L.state.shown, L.opts.all_builds)
                  : nullptr;
     s.update = update != nullptr ? update->tag : std::string{};
     s.first_install = installed.empty();
@@ -263,8 +264,8 @@ void rebuild(Launcher& L, std::string_view keep) {
     } else if (L.offline) {
         s.line = L.list_read ? "OFFLINE: THE VERSIONS AS LAST SEEN. INSTALLING IS OFF."
                              : "OFFLINE: ONLY INSTALLED VERSIONS ARE SHOWN.";
-    } else if (s.rows.empty() && !L.state.show_test) {
-        s.line = "NO STABLE RELEASE YET: PRESS T TO SHOW TEST BUILDS.";
+    } else if (!L.state.shown.stable && !L.state.shown.fix && !L.state.shown.test) {
+        s.line = "TICK STABLE, FIX OR TEST TO LIST RELEASES."; // installed ones are still listed
     } else if (s.rows.empty()) {
         s.line = "NO VERSIONS TO SHOW YET.";
     } else {
@@ -461,8 +462,8 @@ void act(Launcher& L, SDL_Window* window, const LauncherAction& a) {
     switch (a.what) {
     case LauncherDo::None:
         return;
-    case LauncherDo::ToggleTest:
-        L.state.show_test = s.show_test;
+    case LauncherDo::ToggleTypes:
+        L.state.shown = s.shown;
         save_state(L);
         rebuild(L, lit_tag(s));
         return;
@@ -529,7 +530,10 @@ int run_headless(Launcher& L) {
     if (L.opts.list) {
         std::printf("%s\n", L.offline ? "offline" : "online");
         for (const LauncherRow& r : s.rows) {
-            std::printf("%-16s %-4s %-9s %s\n", r.tag.c_str(), r.test ? "test" : "",
+            const char* type = r.type == ReleaseType::Stable ? "stable"
+                               : r.type == ReleaseType::Fix  ? "fix"
+                                                             : "test";
+            std::printf("%-16s %-6s %-9s %s\n", r.tag.c_str(), type,
                         r.installed ? "installed"
                         : r.fresh   ? "new"
                                     : "",
@@ -576,18 +580,20 @@ int run_headless(Launcher& L) {
 
 // --- The window ------------------------------------------------------------------------------
 
-// The sample screen --shot draws without real data: test builds shown, two installed, a newer
-// one offered; --page opens a dialog or the Saves page over it.
+// The sample screen --shot draws without real data: every type shown (#386), a stable and its
+// first fix installed, a newer fix offered; --page opens a dialog or the Saves page over it, or
+// (types) puts the keys on the FIX box.
 void sample_screen(LauncherScreen& s, std::string_view page) {
     s.launcher_version = WOF_LAUNCHER_VERSION;
-    s.show_test = true;
+    s.shown = {true, true, true};
     s.online = true;
-    s.last_played = "v0.1.0-pre.81";
-    s.update = "v0.1.0-pre.82";
+    s.last_played = "v0.1.0-1";
+    s.update = "v0.1.0-2";
     const auto row = [](const char* tag, bool installed, bool fresh, const char* notes) {
         LauncherRow r;
         r.tag = tag;
-        r.test = true;
+        Version v;
+        r.type = parse_version(tag, v) ? release_type(v) : ReleaseType::Test;
         r.installed = installed;
         r.fresh = fresh;
         r.installable = true;
@@ -606,22 +612,28 @@ void sample_screen(LauncherScreen& s, std::string_view page) {
         "- The ceiling is 65,000 ft: each plane climbs to its own real service ceiling.\n"
         "- Four new gun calibres: 23, 30, 37 and 57 mm.\n"
         "- The fitting screen: buy and fit a plane's parts one by one.\n";
-    launcher_set_rows(
-        s,
-        {row("v0.1.0-pre.82", false, true, kNotes), row("v0.1.0-pre.81", true, false, kNotes),
-         row("v0.1.0-pre.80", true, false, kNotes), row("v0.1.0-pre.79", false, false, kNotes),
-         row("v0.1.0-pre.78", false, false, kNotes)},
-        {});
+    constexpr const char* kFixNotes = "### Fixes to v0.1.0\n\n"
+                                      "- The hangar's BACK no longer loses the paint you picked.\n"
+                                      "- A wingman's tracers line up with its guns again.\n";
+    launcher_set_rows(s,
+                      {row("v0.1.1-pre.2", false, true, kNotes),
+                       row("v0.1.1-pre.1", false, false, kNotes),
+                       row("v0.1.0-2", false, true, kFixNotes),
+                       row("v0.1.0-1", true, false, kFixNotes), row("v0.1.0", true, false, kNotes)},
+                      {});
     const std::vector<BackupRow> backups = {
-        {"Battle of Britain", "0.1.0-pre.80", "2026-12-07 14:32", true},
-        {"Campaign 2", "0.1.0-pre.79", "2026-12-06 21:05", true},
-        {"Old test", "0.1.0-pre.78", "2026-12-05 18:40", false}};
-    if (page == "delete") {
+        {"Battle of Britain", "0.1.0-1", "2026-12-07 14:32", true},
+        {"Campaign 2", "0.1.0", "2026-12-06 21:05", true},
+        {"Old test", "0.1.0-pre.80", "2026-12-05 18:40", false}};
+    if (page == "types") {
+        s.focus = LauncherFocus::Types;
+        s.type_box = kTypeFix;
+    } else if (page == "delete") {
         s.focus = LauncherFocus::Buttons;
         s.button = kLauncherDelete;
         launcher_key(s, LauncherKey::Enter);
     } else if (page == "busy") {
-        launcher_busy(s, "v0.1.0-pre.82");
+        launcher_busy(s, "v0.1.0-2");
         launcher_progress(s, 0.42f, "DOWNLOADING 0.8 OF 1.8 MB");
     } else if (page == "message") {
         launcher_message(s, "THE GAME CLOSED UNEXPECTEDLY.\nCODE 3: ITS LOG MAY SAY WHY.", true);
@@ -662,6 +674,10 @@ std::optional<LauncherKey> key_of(const SDL_KeyboardEvent& k) {
         return LauncherKey::Enter;
     case SDL_SCANCODE_ESCAPE:
         return LauncherKey::Back;
+    case SDL_SCANCODE_S:
+        return LauncherKey::ToggleStable;
+    case SDL_SCANCODE_F:
+        return LauncherKey::ToggleFix;
     case SDL_SCANCODE_T:
         return LauncherKey::ToggleTest;
     default:

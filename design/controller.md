@@ -343,12 +343,13 @@ controls are `launcher.md`'s Controls table, with the game's prompts and rules:
 
 | Pad | Launcher |
 |---|---|
-| D-pad, left stick | Move in the list and buttons (repeats while held) |
-| A | Choose / press |
+| D-pad, left stick | Move in the list, the type boxes under it (down from its last row, #386) and the buttons (repeats while held) |
+| A | Choose / press; ticks the lit type box (STABLE, FIX, TEST) |
 | B | Back, close a question |
 | Right stick | Scroll the notes |
-| Y | Show test builds |
 | Start | Play |
+
+Y did Show test builds; since the three type boxes (#386, owner), it does nothing.
 
 - **Rules:**
   - **The update splash's SKIP** takes B, as Esc skips it.

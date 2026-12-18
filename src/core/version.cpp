@@ -45,7 +45,14 @@ bool parse_version(std::string_view text, Version& out) noexcept {
         !read_number(core.substr(dot2 + 1), v.patch)) {
         return false;
     }
-    if (dash != std::string_view::npos) {
+    if (dash != std::string_view::npos && read_number(suffix, v.number)) {
+        // Digits alone: a stable's fix, from 1 (#386). `0.1.0-1`, never `-0` or `-01`: a tag is
+        // also matched as text, so it has one spelling.
+        if (v.number < 1 || suffix.front() == '0') {
+            return false;
+        }
+        v.stage = BuildStage::Fix;
+    } else if (dash != std::string_view::npos) {
         const auto dot = suffix.find('.');
         const std::string_view name = suffix.substr(0, dot);
         const std::string_view num =
@@ -86,8 +93,23 @@ std::string version_text(const Version& v) {
         break;
     case BuildStage::Release:
         break;
+    case BuildStage::Fix:
+        out += "-" + std::to_string(v.number);
+        break;
     }
     return out;
+}
+
+std::string_view release_type_name(ReleaseType t) noexcept {
+    switch (t) {
+    case ReleaseType::Stable:
+        return "STABLE";
+    case ReleaseType::Fix:
+        return "FIX";
+    case ReleaseType::Test:
+        break;
+    }
+    return "TEST";
 }
 
 std::strong_ordering compare_versions(const Version& a, const Version& b) noexcept {

@@ -52,10 +52,21 @@ enum class NameProblem : std::uint8_t { None, Empty, TooLong, BadChar, Edges, Re
 // --- Versions -------------------------------------------------------------------------------
 // What choosing a slot does, by the version that last saved it against this game's
 // (design/saves.md, Versions): the same opens it; an older one (or none) warns and backs it up; a
-// newer one is blocked. A build that was never released (-dev) is never blocked, and a slot a dev
-// build saved never counts as newer, so test builds can open real slots.
+// newer one is blocked. Another build of the same stable (v0.1.0, v0.1.0-1, v0.1.0-2: a stable and
+// its fixes, #386) warns and backs it up too, newer or not: WarnOlder covers it. A build that was
+// never released (-dev) is never blocked, and a slot a dev build saved never counts as newer, so
+// test builds can open real slots.
 enum class SlotOpen : std::uint8_t { Open, WarnOlder, Block };
 [[nodiscard]] SlotOpen slot_open(std::string_view game_version, std::string_view slot_version);
+// The mark after the version in the slot list: "" (this version), " older", " newer" (another
+// build of the same stable, newer: opened with a warning) or " NEWER" (blocked).
+[[nodiscard]] std::string slot_version_mark(std::string_view game_version,
+                                            std::string_view slot_version);
+// What the warning says before a WarnOlder slot is opened: "<name> was saved by v0.1.0, an older
+// version. ...", or for another build of the same stable "<name> was saved by v0.1.0-1, another
+// build of v0.1.0. A backup is kept before it opens." (#386).
+[[nodiscard]] std::string slot_warn_text(std::string_view name, std::string_view slot_version,
+                                         std::string_view game_version);
 
 // --- The list -------------------------------------------------------------------------------
 // One slot as the list shows it.

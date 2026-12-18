@@ -2,10 +2,14 @@ name: Release
 
 # Pushing a tag vX.Y.Z publishes that version of the game: checks, tests, Linux and Windows builds,
 # and a GitHub release whose notes are a short change log (CHANGES.md) and the release notes
-# (CHANGELOG.md): tools/release-notes.sh. A tag with a suffix (v0.1.0-pre.81) becomes a
-# pre-release (a test build) with the Unreleased notes. The launcher is
-# released apart (launcher-release.yml): game releases carry only the game and are never GitHub's
-# "Latest", which is always the launcher (design/launcher.md, The launcher's own releases).
+# (CHANGELOG.md): tools/release-notes.sh. Three types (#386, design/launcher.md):
+# - STABLE vX.Y.Z: a full release, its notes the [X.Y.Z] sections;
+# - FIX vX.Y.Z-N: a stable's fix, from its release/X.Y.Z branch: a full release too, its notes the
+#   [X.Y.Z-N] sections. VERSION must say X.Y.Z, and the commit must come after vX.Y.Z;
+# - TEST (any other suffix, v0.1.1-pre.3): a pre-release with the Unreleased notes.
+# The launcher is released apart (launcher-release.yml): game releases carry only the game and are
+# never GitHub's "Latest", which is always the launcher (design/launcher.md, The launcher's own
+# releases).
 on:
   push:
     tags: ["v*"]
@@ -49,16 +53,38 @@ jobs:
 
       - name: Version
         id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           tag=${GITHUB_REF_NAME#v}
           base=${tag%%-*}
-          pre=false; [ "$tag" != "$base" ] && pre=true
+          suffix=${tag#"$base"}; suffix=${suffix#-}
+          # The type (#386): no suffix STABLE, digits alone (from 1, no leading 0) FIX, pre.N or
+          # alpha.N TEST. Anything else (v0.1.0-01) the game couldn't read: refused.
+          if [ -z "$suffix" ]; then kind=stable
+          elif [[ "$suffix" =~ ^[1-9][0-9]*$ ]]; then kind=fix
+          elif [[ "$suffix" =~ ^(pre|alpha)(\.[1-9][0-9]*)?$ ]]; then kind=test
+          else
+            echo "::error::$GITHUB_REF_NAME isn't a release tag: vX.Y.Z, vX.Y.Z-N or vX.Y.Z-pre.N."
+            exit 1
+          fi
+          pre=false; [ "$kind" = test ] && pre=true
           echo "base=$base" >> "$GITHUB_OUTPUT"
           echo "pre=$pre" >> "$GITHUB_OUTPUT"
+          echo "kind=$kind" >> "$GITHUB_OUTPUT"
+          echo "$GITHUB_REF_NAME is a $kind release"
           have=$(tr -d '[:space:]' < VERSION)
-          if [ "$pre" = false ] && [ "$have" != "$base" ]; then
+          if [ "$kind" != test ] && [ "$have" != "$base" ]; then
             echo "::error::Tag $GITHUB_REF_NAME but VERSION says $have. Release from a merged pull request that ran 'tools/dev.sh version $base'."
             exit 1
+          fi
+          if [ "$kind" = fix ]; then
+            # A fix comes after its stable, on that stable's release/$base branch.
+            status=$(gh api "repos/$GITHUB_REPOSITORY/compare/v$base...$GITHUB_SHA" -q .status 2>/dev/null || true)
+            if [ "$status" != ahead ]; then
+              echo "::error::Fix $GITHUB_REF_NAME must come after v$base (GitHub says: ${status:-no such tag}). Tag release/$base."
+              exit 1
+            fi
           fi
           tools/dev.sh version "$base"
 
