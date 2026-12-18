@@ -200,6 +200,11 @@ them under its version (see CLAUDE.md, "Releasing").
   - **A joiner's seat:** a plane due to it for its last pilot (`due_fit`) isn't theirs.
   - **News:** a player's game words JOINED and LEFT with `roster_notice`, a bot's coming and
     going being no news.
+- **All the game's text in capitals** (#381; owner, 2026-12-17): `ui::set_capitals`, turned on by
+  the game at start-up, draws every run of menu text through `capitals()` (`core/text.hpp`: a to z
+  only, so pad tokens and the length stay). The title's version line, the Hangar showcase and the
+  dev text blocks draw through it too. Typed names show in capitals and are saved as typed. The
+  launcher shares `ui_draw` and leaves it off, so its screens are unchanged.
 - **Lobby: Left and Right between the seats and GAME RULES** (#378, `design/bots_and_rules.md`,
   GAME RULES): Right in the pilot list goes to GAME RULES, and Left goes back to the seat that was
   lit. Players light the seats too, only to look (Enter does nothing, the seats' actions stay the

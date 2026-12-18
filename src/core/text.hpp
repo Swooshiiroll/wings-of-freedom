@@ -120,6 +120,19 @@ class KeyValueLines {
     bool bad_ = false;
 };
 
+// The text in capitals, as the game shows all its text (#381): a to z only. Anything else is kept
+// byte for byte, so digits, punctuation and a pad button's token (a byte from 0x80) stay as they
+// are, and the length never changes.
+[[nodiscard]] inline std::string capitals(std::string_view s) {
+    std::string out(s);
+    for (char& c : out) {
+        if (c >= 'a' && c <= 'z') {
+            c = static_cast<char>(c - 'a' + 'A');
+        }
+    }
+    return out;
+}
+
 // Appends "line N: what" and a newline to `errors`.
 inline void report_line(std::string& errors, int line, std::string_view what) {
     errors.append("line ").append(std::to_string(line)).append(": ").append(what).append("\n");

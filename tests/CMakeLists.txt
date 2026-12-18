@@ -65,6 +65,7 @@ add_executable(wof_tests
   test_launcher_state.cpp
   test_launcher_ui.cpp
   test_notes_text.cpp
+  test_text.cpp
   test_releases.cpp
   test_self_update.cpp
   test_slot_list.cpp

@@ -8,6 +8,7 @@
 
 #include "core/fighter.hpp"
 #include "core/raster.hpp"
+#include "core/text.hpp"
 #include "core/unlocks.hpp"
 #include "game/ui_draw.hpp"
 
@@ -24,13 +25,8 @@ constexpr SDL_Color kText{236, 232, 200, 255};
 constexpr SDL_Color kDim{140, 140, 128, 255};
 constexpr SDL_Color kGood{150, 210, 130, 255};
 
-void colour(SDL_Renderer* r, SDL_Color c) {
-    SDL_SetRenderDrawColor(r, c.r, c.g, c.b, c.a);
-}
-
 void text(SDL_Renderer* r, float x, float y, const std::string& s, SDL_Color c) {
-    colour(r, c);
-    SDL_RenderDebugText(r, std::floor(x), std::floor(y), s.c_str());
+    ui::text(r, x, y, s, c); // (in capitals, as all text, #381)
 }
 
 void centred(SDL_Renderer* r, float cx, float y, const std::string& s, SDL_Color c,
@@ -42,16 +38,6 @@ void centred(SDL_Renderer* r, float cx, float y, const std::string& s, SDL_Color
     SDL_SetRenderScale(r, sx * size, sy * size);
     text(r, std::floor((cx - w * 0.5f) / size), std::floor(y / size), s, c);
     SDL_SetRenderScale(r, sx, sy);
-}
-
-[[nodiscard]] std::string upper(std::string_view s) {
-    std::string out(s);
-    for (char& c : out) {
-        if (c >= 'a' && c <= 'z') {
-            c = static_cast<char>(c - 'a' + 'A');
-        }
-    }
-    return out;
 }
 
 [[nodiscard]] Nation nation_of(const Showcase& s) {
@@ -226,7 +212,7 @@ void draw_showcase(SDL_Renderer* r, ShowcaseArt& art, const Showcase& s, const P
     const auto h = static_cast<float>(view_h);
     const Layout l = layout_of(view_w, view_h);
     centred(r, w * 0.5f, 8.0f, "HANGAR", kTitle, 2.0f);
-    const std::string nation = upper(nation_name(nation_of(s)));
+    const std::string nation = capitals(nation_name(nation_of(s)));
     centred(r, w * 0.5f, 30.0f, "<  " + nation + "  >", s.in_looks ? kDim : kText);
 
     // The planes you own.
@@ -242,7 +228,7 @@ void draw_showcase(SDL_Renderer* r, ShowcaseArt& art, const Showcase& s, const P
             SDL_RenderFillRect(r, &bar);
         }
         const PlaneId id = line[static_cast<std::size_t>(step)];
-        text(r, l.list_x + 4.0f, y, upper(model_name(id)), lit ? kTitle : kText);
+        text(r, l.list_x + 4.0f, y, capitals(model_name(id)), lit ? kTitle : kText);
     }
 
     // The lit plane in the look shown, from the side and from above, at one scale (owner,
@@ -251,7 +237,7 @@ void draw_showcase(SDL_Renderer* r, ShowcaseArt& art, const Showcase& s, const P
     const SDL_FRect panel{l.panel_x, l.panel_y, l.panel_w, l.panel_h};
     SDL_SetRenderDrawColor(r, 46, 58, 70, 255);
     SDL_RenderFillRect(r, &panel);
-    text(r, l.panel_x + 4.0f, l.panel_y + 4.0f, upper(plane_type(plane).name), kText);
+    text(r, l.panel_x + 4.0f, l.panel_y + 4.0f, capitals(plane_type(plane).name), kText);
     const float views_y = l.panel_y + kNameH;
     const float views_h = l.panel_h - kNameH;
     const ShowcaseArt::Views v = art.views(plane_type(plane).model, showcase_shown(s, g),

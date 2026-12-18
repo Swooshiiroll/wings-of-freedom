@@ -14,10 +14,6 @@ constexpr SDL_Color kText{236, 232, 200, 255};
 constexpr SDL_Color kDim{140, 140, 128, 255};
 constexpr SDL_Color kOff{84, 88, 90, 255}; // can't be chosen
 
-void colour(SDL_Renderer* r, SDL_Color c) {
-    SDL_SetRenderDrawColor(r, c.r, c.g, c.b, c.a);
-}
-
 // Text centred across the view, `size` view pixels to each of the font's.
 void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Color c,
              float size = 1.0f) {
@@ -80,10 +76,8 @@ void draw_front(SDL_Renderer* r, const Front& f, int view_w, int view_h, const c
                           : "ARROWS OR MOUSE   ENTER: CHOOSE   ESC: BACK"),
             kDim);
     if (title) {
-        // The full version, in the bottom left corner.
-        colour(r, kDim);
-        SDL_RenderDebugText(r, 6.0f, static_cast<float>(view_h) - 16.0f,
-                            (std::string("v") + version).c_str());
+        // The full version, in the bottom left corner (in capitals, as all text, #381).
+        ui::text(r, 6.0f, static_cast<float>(view_h) - 16.0f, std::string("v") + version, kDim);
     }
 }
 

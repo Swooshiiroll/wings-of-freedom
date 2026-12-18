@@ -7,12 +7,14 @@
 
 #include "core/canvas.hpp"
 #include "core/colour.hpp"
+#include "core/text.hpp"
 
 namespace wof::game::ui {
 namespace {
 
 std::optional<PadFamily> prompting_family; // set once a frame (set_prompting)
 bool tips_shown = true;                    // Navigation Tips (set_tips)
+bool all_capitals = false;                 // the game's text in capitals (set_capitals, #381)
 
 // Words with pad buttons among them (pad_token): the buttons as pictures, the rest in the font.
 void write(SDL_Renderer* r, float x, float y, const std::string& s, SDL_Color c) {
@@ -22,7 +24,8 @@ void write(SDL_Renderer* r, float x, float y, const std::string& s, SDL_Color c)
             continue;
         }
         if (i > from) {
-            const std::string run = s.substr(from, i - from);
+            const std::string run =
+                all_capitals ? capitals(s.substr(from, i - from)) : s.substr(from, i - from);
             colour(r, c);
             SDL_RenderDebugText(r, std::floor(x), std::floor(y), run.c_str());
             x += static_cast<float>(run.size()) * kGlyph;
@@ -52,6 +55,10 @@ void set_tips(bool shown) noexcept {
 
 bool tips() noexcept {
     return tips_shown;
+}
+
+void set_capitals(bool on) noexcept {
+    all_capitals = on;
 }
 
 std::string tip(std::string hint) {

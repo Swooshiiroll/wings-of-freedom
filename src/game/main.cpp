@@ -1463,7 +1463,7 @@ void draw_text_block(SDL_Renderer* r, float x, float y, const std::vector<std::s
     SDL_SetRenderDrawColor(r, colour.r, colour.g, colour.b, colour.a);
     float line_y = y + 2.0f;
     for (const std::string& l : lines) {
-        SDL_RenderDebugText(r, x + 2.0f, line_y, l.c_str());
+        SDL_RenderDebugText(r, x + 2.0f, line_y, capitals(l).c_str()); // as all text (#381)
         line_y += 10.0f;
     }
 }
@@ -2273,6 +2273,7 @@ int main(int argc, char** argv) {
         SDL_Log("SDL_Init failed: %s", SDL_GetError());
         return 1;
     }
+    game::ui::set_capitals(true); // the game's text, all in capitals (#381; not the launcher's)
 
     // The window opens at the largest 480x270 multiple that fits the screen (or --window).
     WindowSize size{opts.window_w, opts.window_h};
