@@ -19,7 +19,6 @@ TEST_CASE("Capitals: a typed name shows in capitals, the same length") {
     const std::string typed = "Battle of Britain (2)";
     CHECK(capitals(typed) == "BATTLE OF BRITAIN (2)");
     CHECK(capitals(typed).size() == typed.size()); // the fixed-width font: nothing moves
-    CHECK(typed == "Battle of Britain (2)");       // the name itself is left as typed
 }
 
 TEST_CASE("Capitals: digits, punctuation and pad button tokens are kept") {

@@ -280,8 +280,8 @@ void draw_showcase(SDL_Renderer* r, ShowcaseArt& art, const Showcase& s, const P
 
     // Two spaces between the hints: the plane list's line is 472 px, inside the narrowest view
     // (480 px); with three (496 px) it ran off both edges.
-    // None with Navigation Tips off (#358). Kept as words: this screen's own text can't draw the
-    // pad's buttons that ui::prompt would put in.
+    // None with Navigation Tips off (#358). Kept as words: this screen's centred() measures by
+    // characters, so it can't centre the pad's buttons that ui::prompt would put in.
     centred(r, w * 0.5f, h - 14.0f,
             !ui::tips() ? std::string()
             : s.in_looks

@@ -11,6 +11,7 @@
 
 #include "core/plane_rules.hpp"
 #include "core/planes.hpp"
+#include "core/text.hpp"
 #include "core/upgrades.hpp"
 #include "game/ui_draw.hpp"
 
@@ -110,20 +111,12 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
     return {o.x + 8.0f, o.y + buttons + static_cast<float>(slot) * kRowH, kLeftW, kRowH};
 }
 
-[[nodiscard]] std::string upper(std::string_view s) {
-    std::string out(s);
-    for (char& c : out) {
-        c = c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c;
-    }
-    return out;
-}
-
 // The plane's name without its maker: "P-12E", "HE 51B".
 [[nodiscard]] std::string short_name(PlaneId id) {
     if (plane_type(id).secret) {
         return "F-22A RAPTOR"; // "Lockheed Martin" is two words of maker
     }
-    return upper(model_name(id));
+    return capitals(model_name(id));
 }
 
 // "2 x .30 + 1 x .50" (7.9 for the German rifle calibre, .303 for the British), counting each
@@ -391,7 +384,7 @@ void draw_hangar(SDL_Renderer* r, const Hangar& h, const NationProgress& n, Nati
     const SDL_FRect tab = row_rect(view_w, view_h, h, kHangarNation);
     SDL_SetRenderDrawColor(r, 80, 90, 104, 255);
     SDL_RenderRect(r, &tab);
-    centred(r, view_w, tab.y + 3.0f, "<   " + upper(nation_name(nation)) + "   >",
+    centred(r, view_w, tab.y + 3.0f, "<   " + capitals(nation_name(nation)) + "   >",
             h.row == kHangarNation ? kTitle : kText);
     // The page tabs, when the line spans more than one: the page shown lit.
     const std::vector<int> pages = line_pages(h.line);
@@ -469,7 +462,7 @@ void draw_hangar(SDL_Renderer* r, const Hangar& h, const NationProgress& n, Nati
                           : mine.owned     ? mine.fitted
                                            : Outfit{};
     const float rx = o.x + kRightX;
-    text(r, rx, o.y + 40.0f, upper(plane_type(shown).name), kTitle);
+    text(r, rx, o.y + 40.0f, capitals(plane_type(shown).name), kTitle);
     float y = o.y + 56.0f;
     for (const StatLine& line : stat_lines(shown, fitted, rules, units)) {
         text(r, rx, y, line.label, kDim);
@@ -684,7 +677,8 @@ void draw_fitting(SDL_Renderer* r, const Fitting& f, const NationProgress& n, co
     // The plane's name and key figures, as fitted now.
     const PlaneRules now =
         fit_plane(f.plane, fitted, rules.flight, rules.damage, rules.scale, rules.upgrade);
-    std::string name = upper(plane_type(f.plane).name) + "  " + speed_text(now, rules.scale, units);
+    std::string name =
+        capitals(plane_type(f.plane).name) + "  " + speed_text(now, rules.scale, units);
     const std::string guns = guns_text(now, plane_type(f.plane).nation, units);
     if (name.size() + 2 + guns.size() <= 56) {
         name += "  " + guns;
