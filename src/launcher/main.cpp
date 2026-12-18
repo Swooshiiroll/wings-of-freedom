@@ -309,6 +309,10 @@ bool poll_check(Launcher& L) {
     const bool read = done > 0 && read_file(page_file, text);
     SDL_RemovePath(page_file.c_str());
     const int count = read ? releases_on_page(text) : -1;
+    if (read && count < 0) {
+        SDL_Log("page %d of the release list isn't a list", L.check_page);
+    }
+    bool short_read = false; // a later page failed
     if (count >= 0) {
         L.pages.push_back(std::move(text));
         // A full page: there may be more.
@@ -317,7 +321,8 @@ bool poll_check(Launcher& L) {
             if (start_page(L, L.check_page + 1, error)) {
                 return false;
             }
-            SDL_Log("release list page %d: %s", L.check_page + 1, error.c_str());
+            SDL_Log("release list page %d: %s", L.check_page, error.c_str());
+            short_read = true;
         }
     } else if (L.pages.empty()) {
         L.checking = false;
@@ -325,9 +330,17 @@ bool poll_check(Launcher& L) {
         L.offline = true;
         return true;
     } else {
-        // A later page failed: the pages read so far are still GitHub's newest releases.
-        SDL_Log("release list page %d failed (%s): using the first %d", L.check_page,
-                L.check.error().c_str(), static_cast<int>(L.pages.size()));
+        SDL_Log("release list page %d failed (%s)", L.check_page, L.check.error().c_str());
+        short_read = true;
+    }
+    if (short_read) {
+        // The pages read are GitHub's newest releases; the older ones come from the copy kept
+        // last time, so they don't drop off the list (a tag on both is GitHub's: parse_releases
+        // keeps the first).
+        std::string kept;
+        if (read_file(releases_path(L), kept)) {
+            L.pages.push_back(std::move(kept));
+        }
     }
     L.checking = false;
     const std::string part = releases_path(L) + ".part";

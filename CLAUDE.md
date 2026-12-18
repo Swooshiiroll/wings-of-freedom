@@ -102,6 +102,10 @@ functionality, is a FIX; a bug only in unreleased work is fixed in the next TEST
 3. **Into main too:** the same fix in a pull request to main, its notes under the same
    `## [X.Y.Z-N]` heading (not Unreleased), so later versions keep it.
 
+A stable and its fixes join each other's multiplayer games, so a fix that changes a message, or
+anything both ends must share (plane or fit lists, ids in `GameStart`), bumps `kNetProtocol`
+(`core/net_msg.hpp`): then the protocol check keeps them apart.
+
 **Releasing the launcher** (its own releases, design/launcher.md; stable only, from main only):
 1. A pull request that changes the launcher adds a line under Unreleased in
    `LAUNCHER_CHANGELOG.md` and bumps `LAUNCHER_VERSION`, so installed launchers see a newer one.

@@ -31,8 +31,9 @@ struct Release {
 enum class Platform : std::uint8_t { Windows, Linux };
 
 // GitHub's JSON (an array of releases) into releases, newest version first. Drafts and tags that
-// aren't game versions are left out: the launcher's own releases (launcher-vX.Y.Z) among them.
-// False, with a reason, if it isn't such a list.
+// aren't game versions are left out: the launcher's own releases (launcher-vX.Y.Z) among them. A
+// tag that comes again is left out too: the first is kept. False, with a reason, if it isn't such
+// a list.
 [[nodiscard]] bool parse_releases(std::string_view json, std::vector<Release>& out,
                                   std::string& error);
 

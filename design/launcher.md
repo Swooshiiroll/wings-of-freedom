@@ -163,8 +163,8 @@ Proposed layout, to be drawn as that picture:
   public, so no account), and is kept in `releases.json` so the launcher still shows the list and
   notes offline. GitHub gives it 100 releases a page; while a page comes back full, the launcher
   reads the next, up to 10 pages (owner, #386: there were already 150 game releases, and the
-  stables would have fallen off the first page). If a later page fails, the pages read so far are
-  the list.
+  stables would have fallen off the first page). If a later page fails, the pages read are topped
+  up with the older releases from the copy kept last time, so none drop off the list.
 
 ## Installing and deleting versions
 

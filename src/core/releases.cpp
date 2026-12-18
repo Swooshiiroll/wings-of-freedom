@@ -128,6 +128,12 @@ bool parse_releases(std::string_view json, std::vector<Release>& out, std::strin
         if (!read_release(item, r) || !parse_version(r.tag, r.version)) {
             continue;
         }
+        // A tag already read is left out (#386): pages joined from GitHub can repeat one when a
+        // release comes out between them, and a short read is topped up from the kept copy.
+        if (std::any_of(releases.begin(), releases.end(),
+                        [&](const Release& seen) { return seen.tag == r.tag; })) {
+            continue;
+        }
         // The type is the tag's (#386): a fix is a full release, and a test build is tagged -pre.N
         // whatever GitHub's pre-release flag says.
         r.type = release_type(r.version);

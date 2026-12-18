@@ -159,6 +159,17 @@ TEST_CASE("Pages of GitHub's list: counted, and joined into one list in their or
     CHECK(r[0].type == ReleaseType::Stable);
     CHECK(r[5].tag == "v0.1.0-pre.75");
 
+    // A release on two pages (one came out between reads, or a short read was topped up from the
+    // kept copy): listed once, as the first page has it.
+    constexpr const char* kAgain = R"([
+      {"tag_name": "v0.1.0", "draft": false, "prerelease": false, "body": "old copy",
+       "assets": []}])";
+    std::vector<Release> twice;
+    REQUIRE(parse_releases(join_release_pages({kPage2, kAgain}), twice, error));
+    REQUIRE(twice.size() == 2);
+    CHECK(twice[0].tag == "v0.1.0");
+    CHECK(twice[0].notes.empty()); // page 2's, not the copy's
+
     CHECK(join_release_pages({}) == "[]");
     CHECK(join_release_pages({"[]", "[ ]"}) == "[]");
     CHECK(releases_on_page(join_release_pages({kPage2})) == 2);
