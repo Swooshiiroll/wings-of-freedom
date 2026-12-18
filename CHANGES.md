@@ -6,6 +6,7 @@ changes the game adds a line under Unreleased.
 
 ## [Unreleased]
 
+- The Hangar's paint menu works like the fitting screen: Right opens a plane's paint, Left goes back (or leaves from the plane list), Enter equips, and Esc leaves from anywhere. Change nation with Q/E, or on the nation row at the top (Up from the first plane). A BACK button sits in the bottom-left corner.
 - All the game's text is in capitals now: menus, hints and messages. Names you type show in capitals too, but are kept as you typed them.
 - In a multiplayer lobby, Right in the pilot list goes to GAME RULES and Left comes back to the same seat. Players can move through the seats too now (Up from READY or HANGAR), just to look.
 - Leaving a multiplayer lobby asks first: Esc, the pad's back button or LEAVE opens LEAVE THE GAME? (the host's CLOSE THE GAME?, as everyone leaves with them), with NO lit. Esc again is NO.

@@ -25,10 +25,22 @@ TEST_CASE("The Hangar steps only through the planes you own (#310)") {
     CHECK(showcase_plane(s) == PlaneId::P12E);
     showcase_move(s, g, 1);
     CHECK(s.plane == 2); // past the P-26A
+    // Round through BACK and the nation row (#383).
     showcase_move(s, g, 1);
-    CHECK(s.plane == 0); // round again
+    CHECK(s.row == ShowcaseRow::Back);
+    CHECK(s.plane == 2); // still drawn
+    showcase_move(s, g, 1);
+    CHECK(s.row == ShowcaseRow::Nation);
+    showcase_move(s, g, 1);
+    CHECK(s.row == ShowcaseRow::Planes);
+    CHECK(s.plane == 0); // the first plane
     showcase_move(s, g, -1);
-    CHECK(s.plane == 2);
+    CHECK(s.row == ShowcaseRow::Nation);
+    showcase_move(s, g, -1);
+    CHECK(s.row == ShowcaseRow::Back);
+    showcase_move(s, g, -1);
+    CHECK(s.row == ShowcaseRow::Planes);
+    CHECK(s.plane == 2); // the last one you own
     // The mouse can't light a plane you don't own either.
     showcase_point_plane(s, g, 1);
     CHECK(s.plane == 2);
@@ -104,11 +116,72 @@ TEST_CASE("Selecting a plane shows the looks you have; locked ones are hidden (#
     CHECK(showcase_select(s, g) == ShowcaseAction::Equipped);
     CHECK(p12.look == Look::Tour);
     CHECK(showcase_select(s, g) == ShowcaseAction::None); // already on
-    // Esc: back to the planes, then out of the Hangar.
-    CHECK(showcase_back(s) == ShowcaseAction::None);
+    // Esc: out of the Hangar from the looks too, as fitting's Esc (#383).
+    CHECK(showcase_back(s) == ShowcaseAction::Back);
     CHECK_FALSE(s.in_looks);
     CHECK(showcase_shown(s, g) == Look::Tour);
-    CHECK(showcase_back(s) == ShowcaseAction::Back);
+}
+
+TEST_CASE("The Hangar's keys are the fitting screen's (#383)") {
+    Progress g;
+    PlaneProgress& p12 = us_of(g).planes[0];
+    p12.looks = static_cast<std::uint8_t>(1u << static_cast<unsigned>(Look::Tour));
+    p12.look = Look::Tour;
+    Showcase s = open_showcase(g, Nation::US);
+    REQUIRE(s.row == ShowcaseRow::Planes);
+
+    SUBCASE("Right opens the lit plane's looks, on the one worn; Left comes back") {
+        CHECK(showcase_side(s, g, 1) == ShowcaseAction::None);
+        CHECK(s.in_looks);
+        CHECK(s.look == static_cast<int>(Look::Tour));
+        CHECK(showcase_side(s, g, 1) == ShowcaseAction::None); // Right again: stays
+        CHECK(s.in_looks);
+        CHECK(showcase_side(s, g, -1) == ShowcaseAction::None);
+        CHECK_FALSE(s.in_looks);
+        CHECK(s.row == ShowcaseRow::Planes);
+    }
+    SUBCASE("Left from the planes leaves, as from fitting's parts") {
+        CHECK(showcase_side(s, g, -1) == ShowcaseAction::Back);
+    }
+    SUBCASE("The nation row: Left/Right switch nation, and it stays lit; Enter does nothing") {
+        showcase_move(s, g, -1); // Up from the first plane
+        REQUIRE(s.row == ShowcaseRow::Nation);
+        CHECK(showcase_side(s, g, 1) == ShowcaseAction::None);
+        CHECK(s.nation != nation_slot(Nation::US));
+        CHECK(s.row == ShowcaseRow::Nation);
+        CHECK(showcase_side(s, g, -1) == ShowcaseAction::None);
+        CHECK(s.nation == nation_slot(Nation::US));
+        CHECK(showcase_select(s, g) == ShowcaseAction::None);
+        CHECK_FALSE(s.in_looks);
+    }
+    SUBCASE("BACK: Enter or Left leaves, Right does nothing") {
+        showcase_move(s, g, 1); // Down from the only plane
+        REQUIRE(s.row == ShowcaseRow::Back);
+        CHECK(showcase_side(s, g, 1) == ShowcaseAction::None);
+        CHECK(showcase_side(s, g, -1) == ShowcaseAction::Back);
+        CHECK(showcase_select(s, g) == ShowcaseAction::Back);
+    }
+    SUBCASE("Q/E switch nation from the looks too, closing them") {
+        showcase_side(s, g, 1);
+        REQUIRE(s.in_looks);
+        showcase_nation(s, g, 1);
+        CHECK_FALSE(s.in_looks);
+        CHECK(s.nation != nation_slot(Nation::US));
+        CHECK(s.row == ShowcaseRow::Planes);
+        CHECK(s.plane == 0); // that nation's flown plane
+    }
+    SUBCASE("The mouse lights BACK or the nation row, and a plane brings the keys back") {
+        showcase_side(s, g, 1);
+        showcase_point_row(s, ShowcaseRow::Back);
+        CHECK(s.row == ShowcaseRow::Back);
+        CHECK_FALSE(s.in_looks);
+        showcase_point_row(s, ShowcaseRow::Nation);
+        CHECK(s.row == ShowcaseRow::Nation);
+        showcase_point_plane(s, g, 0);
+        CHECK(s.row == ShowcaseRow::Planes);
+        CHECK(showcase_select(s, g) == ShowcaseAction::None); // Enter on it: its looks
+        CHECK(s.in_looks);
+    }
 }
 
 TEST_CASE("The Hangar's side and top views share one scale and fit side by side (#290)") {

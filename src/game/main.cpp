@@ -5384,25 +5384,49 @@ int main(int argc, char** argv) {
         const auto showcase_event = [&](const SDL_Event& e) {
             if (e.type == SDL_EVENT_MOUSE_MOTION || e.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
                 const SDL_FPoint at = mouse_view(renderer, e, screen.fit);
-                bool look = false;
                 int index = 0;
-                if (!game::showcase_hit(showcase, progress, screen.fit.w, screen.fit.h, at.x, at.y,
-                                        look, index)) {
-                    return;
-                }
+                const game::ShowcaseHit hit = game::showcase_hit(showcase, progress, screen.fit.w,
+                                                                 screen.fit.h, at.x, at.y, index);
                 const bool click =
                     e.type == SDL_EVENT_MOUSE_BUTTON_DOWN && e.button.button == SDL_BUTTON_LEFT;
-                if (look) {
+                // Pointing lights what's under it, but never closes the looks: only a click
+                // there does.
+                const bool lights = !showcase.in_looks || click;
+                switch (hit) {
+                case game::ShowcaseHit::None:
+                    break;
+                case game::ShowcaseHit::Look:
                     showcase_point_look(showcase, progress, index);
                     if (click && showcase.in_looks) {
                         showcase_do(showcase_select(showcase, progress));
                     }
-                } else if (!showcase.in_looks || click) {
-                    // Over the planes: lights one; a click opens its looks.
-                    showcase_point_plane(showcase, progress, index);
+                    break;
+                case game::ShowcaseHit::Plane: // lights one; a click opens its looks
+                    if (lights) {
+                        showcase_point_plane(showcase, progress, index);
+                    }
                     if (click) {
                         showcase_do(showcase_select(showcase, progress));
                     }
+                    break;
+                case game::ShowcaseHit::Back: // BACK (#383): a click leaves
+                    if (lights) {
+                        showcase_point_row(showcase, ShowcaseRow::Back);
+                    }
+                    if (click) {
+                        showcase_do(showcase_select(showcase, progress));
+                    }
+                    break;
+                case game::ShowcaseHit::NationPrev: // the nation row (#383): a click steps it
+                case game::ShowcaseHit::NationNext:
+                    if (lights) {
+                        showcase_point_row(showcase, ShowcaseRow::Nation);
+                    }
+                    if (click) {
+                        showcase_nation(showcase, progress,
+                                        hit == game::ShowcaseHit::NationNext ? 1 : -1);
+                    }
+                    break;
                 }
             } else if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) {
                 const SDL_Scancode key = e.key.scancode;
@@ -5413,9 +5437,11 @@ int main(int argc, char** argv) {
                 } else if (key == SDL_SCANCODE_DOWN || key == SDL_SCANCODE_S) {
                     showcase_move(showcase, progress, 1);
                 } else if (key == SDL_SCANCODE_LEFT || key == SDL_SCANCODE_A) {
-                    showcase_nation(showcase, progress, -1);
+                    showcase_do(showcase_side(showcase, progress, -1)); // as fitting's (#383)
                 } else if (key == SDL_SCANCODE_RIGHT || key == SDL_SCANCODE_D) {
-                    showcase_nation(showcase, progress, 1);
+                    showcase_do(showcase_side(showcase, progress, 1));
+                } else if (key == SDL_SCANCODE_Q || key == SDL_SCANCODE_E) {
+                    showcase_nation(showcase, progress, key == SDL_SCANCODE_E ? 1 : -1);
                 } else if (key == SDL_SCANCODE_RETURN || key == SDL_SCANCODE_KP_ENTER ||
                            key == SDL_SCANCODE_SPACE) {
                     closed_by = static_cast<int>(key);

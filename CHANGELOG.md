@@ -200,6 +200,17 @@ them under its version (see CLAUDE.md, "Releasing").
   - **A joiner's seat:** a plane due to it for its last pilot (`due_fit`) isn't theirs.
   - **News:** a player's game words JOINED and LEFT with `roster_notice`, a bot's coming and
     going being no news.
+- **The Hangar paint menu takes the fitting screen's keys, and a BACK button** (#383; owner,
+  2026-12-17). `ShowcaseRow` (nation row, planes, BACK) and `showcase_side`:
+  - **Keys:** Right opens a plane's looks, and Left goes back from them or leaves from the planes.
+    Enter opens or equips. Esc leaves from anywhere; it used to go from the looks back to the
+    planes.
+  - **Nation:** Up from the first plane lights the nation row, whose Left/Right switch nation, and
+    Q/E switch it from anywhere, the looks included (the pad's LT/RT too).
+  - **BACK:** fixed in the bottom-left corner, reached with Down from the last plane, wrapping
+    round to the nation row.
+  - **Mouse:** `showcase_hit` returns a `ShowcaseHit`, so it can light BACK and the nation row; a
+    click on the row's left or right half steps the nation.
 - **All the game's text in capitals** (#381; owner, 2026-12-17): `ui::set_capitals`, turned on by
   the game at start-up, draws every run of menu text through `capitals()` (`core/text.hpp`: a to z
   only, so pad tokens and the length stay). The title's version line, the Hangar showcase and the

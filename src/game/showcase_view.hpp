@@ -2,6 +2,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <cstdint>
 #include <map>
 #include <tuple>
 #include <vector>
@@ -49,14 +50,22 @@ class ShowcaseArt {
     std::map<std::tuple<ModelId, Look, int, int>, Views> made_;
 };
 
-// Draws the Hangar over the whole view: the nation tab, the planes you own down the left, the lit
-// one on the right from the side and from above, and its looks under it: Plain and the ones earned
-// (a locked look isn't shown, owner, 2026-12-10).
+// Draws the Hangar over the whole view: the nation row, the planes you own down the left, the lit
+// one on the right from the side and from above, its looks under it (Plain and the ones earned; a
+// locked look isn't shown, owner, 2026-12-10), and BACK in the bottom-left corner (#383).
 void draw_showcase(SDL_Renderer* r, ShowcaseArt& art, const Showcase& s, const Progress& g,
                    int view_w, int view_h);
 
-// The mouse over the Hangar: a plane row (its step in the line) or a look row. False if neither.
-bool showcase_hit(const Showcase& s, const Progress& g, int view_w, int view_h, float x, float y,
-                  bool& look, int& index);
+// What the mouse is over in the Hangar.
+enum class ShowcaseHit : std::uint8_t {
+    None,
+    Plane,      // a plane row: `index` is its step in the line
+    Look,       // a look row: `index` is its row in the looks shown
+    Back,       // the BACK button (#383)
+    NationPrev, // the nation row's left half: the nation before
+    NationNext, // its right half: the nation after
+};
+[[nodiscard]] ShowcaseHit showcase_hit(const Showcase& s, const Progress& g, int view_w, int view_h,
+                                       float x, float y, int& index);
 
 } // namespace wof::game

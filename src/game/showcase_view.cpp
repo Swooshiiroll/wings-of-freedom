@@ -71,7 +71,17 @@ struct Layout {
     float panel_w = 0.0f;
     float panel_h = 0.0f;
     float looks_y = 0.0f;
+    SDL_FRect back_box{}; // BACK, in the bottom-left corner above the key line (#383)
 };
+
+constexpr float kNationY = 30.0f; // the nation row's words
+constexpr float kBackW = 72.0f;   // BACK, as wide as the save slots' buttons
+constexpr float kBackH = 13.0f;
+
+// The nation row's words, for the lit bar and the mouse.
+[[nodiscard]] std::string nation_words(const std::string& nation) {
+    return "<  " + nation + "  >";
+}
 
 [[nodiscard]] Layout layout_of(int view_w, int view_h) {
     Layout l;
@@ -86,7 +96,15 @@ struct Layout {
     // Taller since the looks are two lines each: three still end above the hint line.
     l.panel_h = std::floor((h - 46.0f - 28.0f) * 0.66f);
     l.looks_y = l.panel_y + l.panel_h + 8.0f;
+    l.back_box = {l.list_x, h - 32.0f, kBackW, kBackH};
     return l;
+}
+
+// The nation row's box, round `words` centred across the view.
+[[nodiscard]] SDL_FRect nation_box(int view_w, const std::string& words) {
+    const float tw = static_cast<float>(words.size()) * kGlyph;
+    return {std::floor((static_cast<float>(view_w) - tw) * 0.5f) - 6.0f, kNationY - 3.0f,
+            tw + 12.0f, kGlyph + 5.0f};
 }
 
 // A look's two lines, each short enough for the panel: its kind and whether it's on; and its name
@@ -212,10 +230,18 @@ void draw_showcase(SDL_Renderer* r, ShowcaseArt& art, const Showcase& s, const P
     const auto h = static_cast<float>(view_h);
     const Layout l = layout_of(view_w, view_h);
     centred(r, w * 0.5f, 8.0f, "HANGAR", kTitle, 2.0f);
-    const std::string nation = capitals(nation_name(nation_of(s)));
-    centred(r, w * 0.5f, 30.0f, "<  " + nation + "  >", s.in_looks ? kDim : kText);
+    // The nation row, lit when the keys are on it (#383).
+    const bool on_nation = !s.in_looks && s.row == ShowcaseRow::Nation;
+    const bool on_planes = !s.in_looks && s.row == ShowcaseRow::Planes;
+    const std::string words = nation_words(capitals(nation_name(nation_of(s))));
+    if (on_nation) {
+        const SDL_FRect bar = nation_box(view_w, words);
+        SDL_SetRenderDrawColor(r, 255, 220, 120, 60);
+        SDL_RenderFillRect(r, &bar);
+    }
+    centred(r, w * 0.5f, kNationY, words, on_nation ? kTitle : s.in_looks ? kDim : kText);
 
-    // The planes you own.
+    // The planes you own: the lit one's bar is faint while the keys are elsewhere.
     const std::vector<int> steps = owned_steps(s, g);
     const FighterLine line = fighter_line(nation_of(s));
     for (std::size_t i = 0; i < steps.size(); ++i) {
@@ -224,7 +250,7 @@ void draw_showcase(SDL_Renderer* r, ShowcaseArt& art, const Showcase& s, const P
         const bool lit = step == s.plane;
         if (lit) {
             const SDL_FRect bar{l.list_x, y - 2.0f, l.list_w, kRowH - 1.0f};
-            SDL_SetRenderDrawColor(r, 255, 220, 120, s.in_looks ? 30 : 60);
+            SDL_SetRenderDrawColor(r, 255, 220, 120, on_planes ? 60 : 30);
             SDL_RenderFillRect(r, &bar);
         }
         const PlaneId id = line[static_cast<std::size_t>(step)];
@@ -278,39 +304,49 @@ void draw_showcase(SDL_Renderer* r, ShowcaseArt& art, const Showcase& s, const P
         text(r, l.panel_x + 2.0f, y + 9.0f, second, kText);
     }
 
-    // Two spaces between the hints: the plane list's line is 472 px, inside the narrowest view
-    // (480 px); with three (496 px) it ran off both edges.
-    // None with Navigation Tips off (#358). Kept as words: this screen's centred() measures by
-    // characters, so it can't centre the pad's buttons that ui::prompt would put in.
-    centred(r, w * 0.5f, h - 14.0f,
-            !ui::tips() ? std::string()
-            : s.in_looks
-                ? std::string("UP/DOWN: PAINT  ENTER: EQUIP  ESC: PLANES")
-                : std::string("UP/DOWN: PLANE  LEFT/RIGHT: NATION  ENTER: PAINT  ESC: BACK"),
-            kDim);
+    // BACK, in the bottom-left corner wherever the plane list ends (#383).
+    ui::button(r, l.back_box, "BACK", !s.in_looks && s.row == ShowcaseRow::Back, true);
+
+    // Two spaces between the hints, so each line fits the narrowest view (480 px); the longest
+    // is 52 characters, 416 px. None with Navigation Tips off (#358). Kept as words: this
+    // screen's centred() measures by characters, so it can't centre the pad's buttons that
+    // ui::prompt would put in.
+    const char* keys = s.in_looks  ? "UP/DOWN: PAINT  LEFT: PLANES  ENTER: EQUIP  ESC: BACK"
+                       : on_nation ? "LEFT/RIGHT: NATION  DOWN: PLANES  ESC: BACK"
+                       : on_planes ? "UP/DOWN: PLANE  RIGHT: PAINT  Q/E: NATION  ESC: BACK"
+                                   : "UP/DOWN: PLANE  ENTER: BACK  ESC: BACK";
+    centred(r, w * 0.5f, h - 14.0f, ui::tips() ? std::string(keys) : std::string(), kDim);
 }
 
-bool showcase_hit(const Showcase& s, const Progress& g, int view_w, int view_h, float x, float y,
-                  bool& look, int& index) {
+ShowcaseHit showcase_hit(const Showcase& s, const Progress& g, int view_w, int view_h, float x,
+                         float y, int& index) {
     const Layout l = layout_of(view_w, view_h);
+    const auto inside = [&](const SDL_FRect& b) {
+        return x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h;
+    };
+    if (inside(l.back_box)) {
+        return ShowcaseHit::Back;
+    }
+    const SDL_FRect nation = nation_box(view_w, nation_words(nation_name(nation_of(s))));
+    if (inside(nation)) {
+        return x < nation.x + nation.w * 0.5f ? ShowcaseHit::NationPrev : ShowcaseHit::NationNext;
+    }
     if (x >= l.list_x && x < l.list_x + l.list_w && y >= l.list_y - 2.0f) {
         const std::vector<int> steps = owned_steps(s, g);
         const auto row = static_cast<std::size_t>((y - (l.list_y - 2.0f)) / kRowH);
         if (row < steps.size()) {
-            look = false;
             index = steps[row];
-            return true;
+            return ShowcaseHit::Plane;
         }
     }
     if (x >= l.panel_x && x < l.panel_x + l.panel_w && y >= l.looks_y - 2.0f) {
         const auto row = static_cast<int>((y - (l.looks_y - 2.0f)) / kLookH);
         if (row < showcase_looks(s, g)) {
-            look = true;
             index = row;
-            return true;
+            return ShowcaseHit::Look;
         }
     }
-    return false;
+    return ShowcaseHit::None;
 }
 
 } // namespace wof::game
