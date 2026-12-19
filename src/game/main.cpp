@@ -1507,6 +1507,10 @@ std::string format(const char* fmt, ...) {
 // a raw byte the debug font can't draw (#403: the runway pop-up's HOLD <button>: SOS).
 void draw_text_block(SDL_Renderer* r, float x, float y, const std::vector<std::string>& lines,
                      SDL_Color colour) {
+    // On whole pixels, so the backing and its text (which ui::text floors) snap together: the
+    // runway pop-up's y is a quarter of the view's height.
+    x = std::floor(x);
+    y = std::floor(y);
     const SDL_FRect back{x, y, widest_line(lines) + 4.0f,
                          static_cast<float>(lines.size()) * 10.0f + 2.0f};
     SDL_SetRenderDrawColor(r, 0, 0, 0, 160);
