@@ -38,7 +38,8 @@ is on main.
   `design/factory_fits.md` section 3 (armour's words come from the ladders since #315). The same
   way: `perl tools/fit-text/gen.pl`, then clang-format the file.
 - **`ci-scope.sh` decides whether CI runs the unit tests** (only when a system or object changed).
-  Anything under `tools/` counts as one, so a change here runs the full tests.
+  Anything under `tools/` counts as one, so a change here runs the full tests; so do the sound's
+  recipes and scores (`assets/sound/`, `assets/music/`), which a test reads (#210).
 - **`installer/` makes the launcher's installers** (#270): `launcher.iss` (Inno Setup 6, the
   Windows setup) and `install.sh` / `uninstall.sh` (Linux, in its tar.gz); `dev.sh build` (or
   `build launcher`, which the launcher's own release workflow runs, #274) uses them and signs

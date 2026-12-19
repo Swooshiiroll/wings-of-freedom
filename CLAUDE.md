@@ -140,7 +140,8 @@ Logs go to `out/`.
 ## Project-specific rules
 
 The rules for one directory are in its own CLAUDE.md: `src/core/CLAUDE.md` (no SDL or I/O,
-coordinates, integer-only ground), `src/game/CLAUDE.md` (pixel-perfect drawing, threads),
+coordinates, integer-only ground and synth, the audio thread's mixer), `src/game/CLAUDE.md`
+(pixel-perfect drawing, threads, the audio callback),
 `src/net/CLAUDE.md` (multiplayer's network: no SDL, ENet the only socket code, keys) and
 `tools/CLAUDE.md` (the art converters). Read them before working there.
 

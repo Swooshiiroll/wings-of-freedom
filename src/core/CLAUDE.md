@@ -16,3 +16,10 @@ Rules for this directory, on top of the root CLAUDE.md.
   in the same pull request and say why.
 - **The sprite baker's thread calls these functions,** so anything it uses (the models,
   `core/raster`) stays pure: no shared mutable state, no SDL.
+- **The synth is integer-only too** (`core/synth`, `core/sound_recipe`: no float, `sin`, `exp` or
+  `pow`), so a recipe gives the same samples on MSVC and GCC; the golden hashes in
+  `tests/test_synth.cpp` pin it. A deliberate change updates them in the same pull request and
+  says why (`design/sound.md`).
+- **SDL's audio thread calls the mixer** (`Mixer::mix`, `ContinuousVoice`, the synth's filters,
+  `core/spsc_ring`): no memory allocation, no locks and no freeing on that path (#210,
+  `src/game/CLAUDE.md`).
