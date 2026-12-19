@@ -175,7 +175,7 @@ TEST_CASE("The scoreboard under Banks Shared: BANKED blank, the vault the one fi
     CHECK(mp_summary_button(1920, 4, true).y == mp_summary_button(1920, 4).y + 13.0f);
 }
 
-TEST_CASE("The mock-ups' samples have players in their own colours, and you aren't on the LAN") {
+TEST_CASE("The mock-ups' samples have players in their own colours, and you host none of Join's") {
     const MpSample m = mp_sample();
     REQUIRE(m.players.size() == 4);
     CHECK(m.players.front().host);
@@ -186,8 +186,52 @@ TEST_CASE("The mock-ups' samples have players in their own colours, and you aren
     CHECK(colours.size() == m.players.size());
     CHECK(m.scores.size() == m.players.size());
     CHECK(field_ok(m.name));
-    CHECK(std::none_of(m.lan.begin(), m.lan.end(),
-                       [&](const LanGame& g) { return g.host == m.name.text; }));
+    CHECK(std::none_of(m.servers.begin(), m.servers.end(),
+                       [&](const ServerRow& s) { return s.game.host == m.name.text; }));
+    // Join's saved servers (#388) show each state: up, asking, offline and another version's.
+    REQUIRE(m.servers.size() == 5);
+    CHECK(m.servers[0].state == ServerState::Up);
+    CHECK(m.servers[2].state == ServerState::Asking);
+    CHECK(m.servers[3].state == ServerState::Offline);
+    CHECK(server_other_version(m.servers[4], m.version));
+    CHECK_FALSE(server_other_version(m.servers[0], m.version));
+    for (const ServerRow& s : m.servers) {
+        CHECK(field_ok(TextField{FieldKind::Name, s.server.name}));
+        CHECK(field_ok(TextField{FieldKind::Address, s.server.address}));
+    }
+}
+
+TEST_CASE("A saved server's status: ASKING..., its answer, then OFFLINE after 6 s of silence") {
+    ServerRow row{{"THURSDAY CREW", "203.0.113.7"}};
+    CHECK(row.state == ServerState::Asking);
+    server_tick(row, kServerOfflineS - 0.1f);
+    CHECK(row.state == ServerState::Asking);
+    server_tick(row, 0.2f);
+    CHECK(row.state == ServerState::Offline);
+    LanGame g{"OSPREY", MpMode::CoopEscalation, 3, 8, "0.1.1", true, "10.9.9.9"};
+    server_heard(row, g);
+    CHECK(row.state == ServerState::Up);
+    CHECK(row.quiet_s == 0.0f);
+    CHECK(row.game.host == "OSPREY");
+    CHECK(row.game.locked);
+    CHECK(row.game.address == "203.0.113.7"); // joined as saved
+    server_tick(row, kServerOfflineS - 0.1f);
+    CHECK(row.state == ServerState::Up); // still up until 6 s of silence
+    server_tick(row, 0.2f);
+    CHECK(row.state == ServerState::Offline);
+    CHECK_FALSE(server_other_version(row, "0.1.2")); // offline: no version to judge by
+}
+
+TEST_CASE("Join's new mock-ups have names") {
+    MpScreen s{};
+    CHECK(parse_mp_screen("mp-server-add", s));
+    CHECK(s == MpScreen::ServerAdd);
+    CHECK(parse_mp_screen("mp-server-edit", s));
+    CHECK(s == MpScreen::ServerEdit);
+    CHECK(parse_mp_screen("mp-server-remove", s));
+    CHECK(s == MpScreen::ServerRemove);
+    CHECK(std::string(mp_screen_name(MpScreen::ServerRemove)) == "mp-server-remove");
+    CHECK_FALSE(over_battle(MpScreen::ServerAdd));
 }
 
 TEST_CASE("A plane's short name is its model's, as the hangar shows it") {

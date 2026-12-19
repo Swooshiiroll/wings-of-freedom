@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdio>
 #include <string>
+#include <utility>
 
 #include "core/mp_front.hpp"
 #include "core/slots.hpp"
@@ -119,7 +120,10 @@ MpFront model_of(const MpSample& m) {
     MpFront f;
     f.settings = m.settings;
     f.version = m.version;
-    f.lan = m.lan;
+    f.servers = m.servers; // Join's (#388): what JOIN and the buttons beside the list can take
+    f.join_row = m.join_row;
+    f.join_typed = m.join_typed;
+    f.address = m.address;
     return f;
 }
 
@@ -212,67 +216,159 @@ void host_screen(SDL_Renderer* r, const MpSample& m, int w, int h, bool caret) {
              : "UP/DOWN: SETTING   LEFT/RIGHT: CHANGE   ESC: BACK");
 }
 
-void join_screen(SDL_Renderer* r, const MpSample& m, int w, int h, bool caret) {
+// Join (#388, owner 2026-12-18): the saved servers, each with what it last said (ASKING... until
+// it answers, OFFLINE after 6 s of silence), ADD, EDIT and REMOVE beside them, the lit one's whole
+// name and address under them, then a line for a one-off address and JOIN, REFRESH and BACK.
+// `keys`: its keys along the bottom (a box over it with its own leaves them out).
+void join_screen(SDL_Renderer* r, const MpSample& m, int w, int h, bool caret, bool keys = true) {
     backdrop(r, w, "JOIN GAME", "");
     const MpFront f = model_of(m);
     const auto focus = static_cast<JoinFocus>(m.join_focus);
-    const float x = 24.0f;
-    const float lw = fw(w) - 48.0f;
-    text(r, x, 44.0f, "GAMES ON YOUR NETWORK", kTitle);
-    fill(r, {x, 56.0f, lw, 76.0f}, kPanel);
-    std::string other_version; // a host running another version, to say so
-    int shown = 0;
-    for (std::size_t i = 0; i < m.lan.size(); ++i) {
-        const LanGame& g = m.lan[i];
-        const bool same = join_row_open(f, static_cast<int>(i));
-        if (!same && other_version.empty()) {
-            other_version = fit_text(g.host, 11) + " runs v" + g.version;
+    const MpBox panel = mp_join_list(w);
+    const float x = panel.x;
+    const float lw = panel.w;
+    const auto n = static_cast<int>(m.servers.size());
+    text(r, x, 44.0f, "SAVED SERVERS", kTitle);
+    if (m.join_top + kMpListShown < n) {
+        text_right(r, x + lw - 6.0f, 44.0f, "MORE BELOW", kDim);
+    }
+    fill(r, rect(panel), kPanel);
+    // The server lit shows while the keys are on the list, on EDIT or REMOVE (which take it), or
+    // on ADD beside them, or on JOIN taking it.
+    const bool side =
+        focus == JoinFocus::Add || focus == JoinFocus::Edit || focus == JoinFocus::Remove;
+    const bool row_lit_shown =
+        focus == JoinFocus::List || side || (focus == JoinFocus::Join && !m.join_typed);
+    for (int at = 0; at < kMpListShown; ++at) {
+        const int i = m.join_top + at;
+        if (i >= n) {
+            break;
         }
-        const int at = static_cast<int>(i) - m.join_top;
-        if (at < 0 || at >= kMpListShown) {
-            continue;
-        }
-        ++shown;
+        const ServerRow& s = m.servers[static_cast<std::size_t>(i)];
+        const bool other = server_other_version(s, m.version); // greyed, JOIN can't take it
         const MpBox b = mp_join_game(w, at);
-        const float y = b.y;
-        // Lit while the list is where you are (never a game you can't join).
-        const bool lit = static_cast<int>(i) == m.join_row && same &&
-                         (focus == JoinFocus::List || (focus == JoinFocus::Join && !m.join_typed));
+        const float y = b.y + 3.0f;
+        // Lit while the list is where you are; one of another version too, for EDIT and REMOVE.
+        const bool lit = i == m.join_row && row_lit_shown;
         if (lit) {
             fill(r, rect(b), kLitFill);
         }
-        const SDL_Color c = !same ? kOff : lit ? kTitle : kText;
-        text(r, x + 6.0f, y + 3.0f, fit_text(g.host, 11), c);
-        // The co-op save it plays, beside the host (owner); else its mode.
-        text(r, x + 100.0f, y + 3.0f,
-             g.save.empty() ? std::string(mp_mode_name(g.mode)) : fit_text(g.save, 18),
-             same ? kDim : kOff);
-        text(r, x + 248.0f, y + 3.0f,
-             std::to_string(g.players) + "/" + std::to_string(g.max_players), c);
-        text(r, x + 290.0f, y + 3.0f, "v" + g.version, same ? kDim : kBad);
-        text_right(r, x + lw - 6.0f, y + 3.0f, g.locked ? "PASSWORD" : "OPEN",
-                   !same      ? kOff
-                   : g.locked ? kWarn
-                              : kGood);
+        const SDL_Color c = other ? (lit ? kDim : kOff) : lit ? kTitle : kText;
+        text(r, x + 6.0f, y, fit_text(s.server.name, 11), c);
+        std::string right;
+        SDL_Color right_c = kDim;
+        switch (s.state) {
+        case ServerState::Asking:
+            right = "ASKING...";
+            break;
+        case ServerState::Offline:
+            right = "OFFLINE";
+            right_c = kOff;
+            break;
+        case ServerState::Up: {
+            const LanGame& g = s.game;
+            // The co-op save it plays (owner), else its mode; and its players.
+            text(r, x + 104.0f, y,
+                 fit_text(g.save.empty() ? std::string(mp_mode_name(g.mode)) : g.save, 12),
+                 other ? c : kDim);
+            text(r, x + 212.0f, y, std::to_string(g.players) + "/" + std::to_string(g.max_players),
+                 c);
+            // Its version only when it's another (owner): in red, in place of OPEN or PASSWORD.
+            right = other ? "v" + g.version : g.locked ? "PASSWORD" : "OPEN";
+            right_c = other ? kBad : g.locked ? kWarn : kGood;
+            break;
+        }
+        }
+        text_right(r, x + lw - 6.0f, y, right, right_c);
     }
-    if (shown < kMpListShown) {
-        text(r, x + 6.0f, mp_join_game(w, shown).y + 3.0f, "SEARCHING...", kDim);
+    if (n == 0) {
+        float y = mp_join_game(w, 0).y + 3.0f;
+        lines(r, x + 6.0f, y, "NO SAVED SERVERS: PRESS ADD, OR TYPE AN ADDRESS BELOW.", lw - 12.0f,
+              kDim);
     }
-    text(r, x, 144.0f, "OR TYPE AN ADDRESS", kTitle);
+    // Beside the list: ADD, EDIT and REMOVE, greyed (never lit) when they can't be chosen.
+    for (const auto& [b, label] :
+         {std::pair{JoinFocus::Add, "ADD"}, std::pair{JoinFocus::Edit, "EDIT"},
+          std::pair{JoinFocus::Remove, "REMOVE"}}) {
+        const bool open = join_side_open(f, b);
+        button(r, rect(mp_join_button(w, b)), label, open && focus == b, open);
+    }
+    // The server lit: its whole name, and its address.
+    if (m.join_row >= 0 && m.join_row < n) {
+        const SavedServer& s = m.servers[static_cast<std::size_t>(m.join_row)].server;
+        const std::string name = fit_text(s.name, kSlotNameMax) + "  ";
+        text(r, x, 135.0f, name, kText);
+        text(r, x + width_of(name), 135.0f,
+             fit_text(s.address, chars_in(fw(w) - 48.0f - width_of(name))), kDim);
+    }
+    text(r, x, 148.0f, "OR TYPE AN ADDRESS", kTitle);
     field_box(r, rect(mp_join_address()), m.address, focus == JoinFocus::Address, caret);
-    // JOIN is lit with what it joins: the game lit, or the address being typed.
-    const bool can_join = m.join_typed ? field_ok(m.address) : join_row_open(f, m.join_row);
-    button(r, rect(mp_join_button(JoinFocus::Join)), "JOIN",
+    // JOIN is lit with what it joins: the server lit, or the address being typed.
+    const bool can_join = join_can_join(f);
+    button(r, rect(mp_join_button(w, JoinFocus::Join)), "JOIN",
            can_join && (focus == JoinFocus::Join || focus == JoinFocus::List ||
                         focus == JoinFocus::Address),
            can_join); // greyed, never lit, with nothing to join
-    button(r, rect(mp_join_button(JoinFocus::Refresh)), "REFRESH", focus == JoinFocus::Refresh,
+    button(r, rect(mp_join_button(w, JoinFocus::Refresh)), "REFRESH", focus == JoinFocus::Refresh,
            true);
-    button(r, rect(mp_join_button(JoinFocus::Back)), "BACK", focus == JoinFocus::Back, true);
+    button(r, rect(mp_join_button(w, JoinFocus::Back)), "BACK", focus == JoinFocus::Back, true);
+    // A server of another version (the one lit, else the first): switch versions to join it.
+    std::string other_version;
+    for (int i = -1; i < n && other_version.empty(); ++i) {
+        const int k = i < 0 ? m.join_row : i;
+        if (k >= 0 && k < n &&
+            server_other_version(m.servers[static_cast<std::size_t>(k)], m.version)) {
+            const ServerRow& s = m.servers[static_cast<std::size_t>(k)];
+            other_version = fit_text(s.server.name, 12) + " runs v" + s.game.version;
+        }
+    }
     if (!other_version.empty()) {
         centred(r, 0.0f, fw(w), 214.0f, other_version + ": switch in the launcher to join.", kDim);
     }
-    hint(r, w, h, "UP/DOWN: GAME   TAB: ADDRESS   ENTER: JOIN   ESC: BACK");
+    if (keys) {
+        hint(r, w, h,
+             focus == JoinFocus::List ? "UP/DOWN: SERVER   RIGHT: ADD/EDIT/REMOVE   ENTER: JOIN"
+             : side                   ? "UP/DOWN: BUTTON   LEFT: LIST   ENTER: CHOOSE   ESC: BACK"
+             : focus == JoinFocus::Address
+                 ? "TYPE AN ADDRESS   TAB: SERVERS   ENTER: JOIN   ESC: BACK"
+                 : "ARROWS: BUTTON   TAB: ADDRESS   ENTER: CHOOSE   ESC: BACK");
+    }
+}
+
+// ADD A SERVER or EDIT SERVER, over Join (#388): its name and its address, OK greyed until both are
+// usable.
+void server_dialog(SDL_Renderer* r, const MpSample& m, int w, int h, bool caret) {
+    join_screen(r, m, w, h, false, false);
+    const MpBox box = mp_server_dialog(w, h);
+    const SDL_FRect d = dialog(r, w, h, box.w, box.h); // (mp_server_dialog's place)
+    centred(r, d.x, d.w, d.y + 8.0f, m.server_new ? "ADD A SERVER" : "EDIT SERVER", kTitle);
+    const MpBox name = mp_server_field(w, h, kServerName);
+    const MpBox address = mp_server_field(w, h, kServerAddress);
+    text(r, name.x, name.y - 10.0f, "NAME", kDim);
+    field_box(r, rect(name), m.server_name, m.server_row == kServerName, caret);
+    text(r, address.x, address.y - 10.0f, "ADDRESS (IP OR NAME, :PORT IF NOT 47815)", kDim);
+    field_box(r, rect(address), m.server_address, m.server_row == kServerAddress, caret);
+    const bool ok = field_ok(m.server_name) && field_ok(m.server_address);
+    button(r, rect(mp_dialog_button(w, h, MpPage::ServerEdit, 0)), "OK",
+           ok && m.server_row == kServerOk, ok);
+    button(r, rect(mp_dialog_button(w, h, MpPage::ServerEdit, 1)), "BACK",
+           m.server_row == kServerBack, true);
+    hint(r, w, h, "UP/DOWN OR TAB: LINE   ENTER: NEXT   ESC: BACK");
+}
+
+// REMOVE <NAME>? YES or NO, NO lit as it opens (owner), over Join.
+void remove_dialog(SDL_Renderer* r, const MpSample& m, int w, int h) {
+    join_screen(r, m, w, h, false, false);
+    const MpBox box = mp_remove_dialog(w, h);
+    const SDL_FRect d = dialog(r, w, h, box.w, box.h); // (mp_remove_dialog's place)
+    const std::string name =
+        m.join_row >= 0 && static_cast<std::size_t>(m.join_row) < m.servers.size()
+            ? m.servers[static_cast<std::size_t>(m.join_row)].server.name
+            : std::string();
+    centred(r, d.x, d.w, d.y + 10.0f, "REMOVE " + fit_text(name, kSlotNameMax) + "?", kTitle);
+    button(r, rect(mp_remove_button(w, h, 0)), "YES", m.remove_button == 0, true);
+    button(r, rect(mp_remove_button(w, h, 1)), "NO", m.remove_button == 1, true);
+    hint(r, w, h, "LEFT/RIGHT: YES OR NO   ENTER: CHOOSE   ESC: NO");
 }
 
 void password_dialog(SDL_Renderer* r, const MpSample& m, int w, int h, bool caret) {
@@ -898,6 +994,13 @@ void draw_mp_screen(SDL_Renderer* r, MpScreen screen, const MpSample& m, int vie
     case MpScreen::LeaveAsk: // over the lobby (#377)
     case MpScreen::LeaveAskHost:
         leave_dialog(r, m, view_w, view_h);
+        break;
+    case MpScreen::ServerAdd: // over Join (#388): ADD A SERVER or EDIT SERVER, by server_new
+    case MpScreen::ServerEdit:
+        server_dialog(r, m, view_w, view_h, caret);
+        break;
+    case MpScreen::ServerRemove:
+        remove_dialog(r, m, view_w, view_h);
         break;
     }
 }

@@ -180,6 +180,32 @@ struct LanGame {
     std::string save{};  // the co-op save it plays (design/coop_saves.md): the list shows it
 };
 
+// Join's saved servers (#388, owner 2026-12-18): a name of your choosing and an address, kept in
+// multiplayer.txt in the order you added them. The LAN list is hidden for now (its network side,
+// net::LanSearch's broadcast, is kept for when it comes back).
+struct SavedServer {
+    std::string name;    // the slot-name rules (FieldKind::Name), never empty
+    std::string address; // as typed: an IPv4 address or a host name, with :port
+    friend bool operator==(const SavedServer&, const SavedServer&) = default;
+};
+inline constexpr std::size_t kMaxServers = 50;
+// A saved server's status, asked every 2 s (owner: from the internet too): ASKING... until the
+// first answer, then its answer, and OFFLINE after kServerOfflineS of silence.
+enum class ServerState : std::uint8_t { Asking, Up, Offline };
+inline constexpr float kServerOfflineS = 6.0f;
+struct ServerRow {
+    SavedServer server;
+    ServerState state = ServerState::Asking;
+    LanGame game;         // its last answer (Up)
+    float quiet_s = 0.0f; // since it was last heard (or asked again from the start)
+};
+// Time passing for a row: silent for kServerOfflineS, it's OFFLINE.
+void server_tick(ServerRow& row, float dt) noexcept;
+// Its answer came: Up, with what it said, its clock from 0.
+void server_heard(ServerRow& row, LanGame game);
+// Whether an Up row runs another version than `version` (greyed, JOIN can't take it).
+[[nodiscard]] bool server_other_version(const ServerRow& row, std::string_view version) noexcept;
+
 // A scoreboard row (design/multiplayer.md, The scoreboard).
 struct ScoreRow {
     std::string name;
@@ -214,7 +240,7 @@ enum class MpScreen : std::uint8_t {
     Name,       // your pilot name, the first time
     Menu,       // the Multiplayer menu
     Host,       // host setup
-    Join,       // the LAN list and an address
+    Join,       // the saved servers (#388) and an address
     Password,   // joining a game with a password
     Refused,    // a host said no, and why
     Lobby,      // the lobby
@@ -248,8 +274,12 @@ enum class MpScreen : std::uint8_t {
     LeaveAskHost,
     ScoreboardVault, // the scoreboard under Banks Shared: BANKED blank, the VAULT under it (#380)
     ScoreboardLeft,  // a pilot who left in the air: DIS. for their ping, their BANKED kept
+    // Join's saved servers (#388): ADD A SERVER, EDIT SERVER, and REMOVE's YES or NO, over Join.
+    ServerAdd,
+    ServerEdit,
+    ServerRemove,
 };
-inline constexpr int kMpScreens = 34;
+inline constexpr int kMpScreens = 37;
 // The --menu name of each, and back.
 [[nodiscard]] const char* mp_screen_name(MpScreen s) noexcept;
 [[nodiscard]] bool parse_mp_screen(std::string_view text, MpScreen& out) noexcept;
@@ -266,12 +296,19 @@ struct MpSample {
     LobbySettings settings;
     int host_row = 3; // friendly fire
     std::string lan_address = "192.168.1.20";
-    std::vector<LanGame> lan;
+    std::vector<ServerRow> servers; // Join's saved servers (#388)
     int join_row = 0;
-    int join_top = 0;        // the first game the list shows
+    int join_top = 0;        // the first server the list shows
     int join_focus = 0;      // JoinFocus (core/mp_front.hpp): the list, the address, or a button
     bool join_typed = false; // JOIN takes the address typed
-    int name_button = 0;     // the name screen's OK (0) or BACK (1)
+    // ADD A SERVER / EDIT SERVER (#388): its lines, the row lit (NAME, ADDRESS, OK, BACK), and
+    // whether it's a new one; REMOVE's YES (0) or NO (1).
+    TextField server_name{FieldKind::Name, "THURSDAY CREW"};
+    TextField server_address{FieldKind::Address, "203.0.113.7"};
+    int server_row = 0;
+    bool server_new = true;
+    int remove_button = 1;
+    int name_button = 0; // the name screen's OK (0) or BACK (1)
     std::string name_note = "The others see it. Change it on the Multiplayer menu.";
     std::string dialog_host = "HARRIER";  // the game the password is for
     std::string joining = "192.168.1.20"; // the address being joined

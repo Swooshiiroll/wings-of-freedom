@@ -43,6 +43,12 @@ bool add_entry(std::vector<IpEntry>& list, IpEntry e);
 [[nodiscard]] std::optional<RefuseReason> list_refuses(const IpList& lists, bool whitelist,
                                                        const PublicKey& key, std::string_view ip,
                                                        bool own) noexcept;
+// Whether a status question (a saved server's, or the LAN list's) from `ip` gets an answer (#388,
+// owner 2026-12-18): from anywhere, the internet too, but not from an IP the lists keep out (a
+// ban's IP, or in whitelist mode one not listed), so to them the host shows OFFLINE. A question
+// carries no key, so a ban counts by its IP alone. `own`: the host's own PC, always answered.
+[[nodiscard]] bool status_answered(const IpList& lists, bool whitelist, std::string_view ip,
+                                   bool own) noexcept;
 
 // The ping limit's steps on Host setup (owner): OFF (0), then 50 to 300 ms.
 inline constexpr std::array<int, 8> kPingSteps{0, 50, 75, 100, 150, 200, 250, 300};

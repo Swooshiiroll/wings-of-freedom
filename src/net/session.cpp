@@ -51,17 +51,6 @@ std::string ip_of(const ENetAddress& a) {
     return enet_address_get_host_ip(&a, buf, sizeof buf) == 0 ? std::string(buf) : std::string();
 }
 
-// A LAN answer goes only to this network's own: loopback, the private ranges (RFC 1918),
-// link-local, and the shared range VPNs such as Tailscale use (100.64/10). Never to the internet,
-// where the port may be forwarded.
-bool local_sender(const ENetAddress& a) noexcept {
-    std::array<std::uint8_t, 4> o{};
-    std::memcpy(o.data(), &a.host, o.size()); // network order: a.b.c.d in memory
-    return o[0] == 127 || o[0] == 10 || (o[0] == 172 && (o[1] & 0xf0u) == 16) ||
-           (o[0] == 192 && o[1] == 168) || (o[0] == 169 && o[1] == 254) ||
-           (o[0] == 100 && (o[1] & 0xc0u) == 64);
-}
-
 } // namespace
 
 bool startup() {
@@ -262,17 +251,20 @@ namespace {
 // The hosts open now, for the LAN answer (ENet's intercept has no room for our own pointer).
 std::vector<std::pair<ENetHost*, Host::Impl*>> g_hosts;
 
-// Answers a LAN query on the game's own port; anything else goes on to ENet.
+// Answers a status question (a saved server's, or the LAN list's) on the game's own port; anything
+// else goes on to ENet. From anywhere, the internet too (#388, owner 2026-12-18), but not to an IP
+// the host's lists keep out (HostOptions::answers). The question is padded to the answer's size
+// (kLanQueryBytes), so a forged sender can't use the answer to multiply traffic at someone.
 int ENET_CALLBACK intercept(ENetHost* h, ENetEvent* /*event*/) {
     const std::span<const std::uint8_t> msg(h->receivedData, h->receivedDataLength);
     if (!decode_lan_query(msg)) {
         return 0;
     }
-    if (!local_sender(h->receivedAddress)) {
-        return 1; // swallowed: no answers to the internet
-    }
     for (const auto& [host, impl] : g_hosts) {
         if (host == h) {
+            if (impl->options.answers && !impl->options.answers(ip_of(h->receivedAddress))) {
+                return 1; // swallowed: kept out, the host shows OFFLINE to them
+            }
             const std::vector<std::uint8_t> reply = encode(impl->lan_reply());
             ENetBuffer buf;
             buf.data = const_cast<std::uint8_t*>(reply.data());

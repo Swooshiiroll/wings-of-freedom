@@ -78,40 +78,168 @@ MpAction host_select(MpFront& f) {
 
 // --- Join ---
 
-int first_open_game(const MpFront& f, int from, int dir) {
-    for (int i = from; i >= 0 && i < static_cast<int>(f.lan.size()); i += dir) {
-        if (join_row_open(f, i)) {
-            return i;
-        }
-    }
-    return -1;
+int server_count(const MpFront& f) noexcept {
+    return static_cast<int>(f.servers.size());
 }
 
+// The server lit kept in the list, and in view.
 void show_lit(MpFront& f) noexcept {
+    const int n = server_count(f);
+    f.join_row = std::clamp(f.join_row, 0, std::max(0, n - 1));
     if (f.join_row < f.join_top) {
         f.join_top = f.join_row;
     } else if (f.join_row >= f.join_top + kMpListShown) {
         f.join_top = f.join_row - kMpListShown + 1;
     }
-    f.join_top =
-        std::clamp(f.join_top, 0, std::max(0, static_cast<int>(f.lan.size()) - kMpListShown));
+    f.join_top = std::clamp(f.join_top, 0, std::max(0, n - kMpListShown));
+}
+
+bool on_side(JoinFocus b) noexcept {
+    return b == JoinFocus::Add || b == JoinFocus::Edit || b == JoinFocus::Remove;
+}
+
+int side_index(JoinFocus b) noexcept {
+    return static_cast<int>(b) - static_cast<int>(JoinFocus::Add);
+}
+
+JoinFocus side_button(int i) noexcept {
+    return static_cast<JoinFocus>(static_cast<int>(JoinFocus::Add) + i);
+}
+
+// The first button beside the list that can be chosen, from `from` by `dir`; List for none.
+JoinFocus side_from(const MpFront& f, int from, int dir) noexcept {
+    for (int i = from; i >= 0 && i < 3; i += dir) {
+        if (join_side_open(f, side_button(i))) {
+            return side_button(i);
+        }
+    }
+    return JoinFocus::List;
 }
 
 MpAction join_game(MpFront& f, int i) {
     if (!join_row_open(f, i)) {
         return MpAction::None;
     }
-    const LanGame& g = f.lan[static_cast<std::size_t>(i)];
+    const ServerRow& s = f.servers[static_cast<std::size_t>(i)];
     f.password.text.clear();
-    if (g.locked) { // its password first
-        f.joining = g.address;
-        f.joining_host = g.host;
+    if (s.state == ServerState::Up && s.game.locked) { // its password first
+        f.joining = s.server.address;
+        f.joining_host = s.server.name;
         f.dialog_button = 0;
         f.page = MpPage::Password;
         return MpAction::None;
     }
-    mp_joining(f, g.address, g.host);
+    // (Its name for the boxes, JOINING THURSDAY CREW...; the game remembers only a typed address.)
+    mp_joining(f, s.server.address, s.server.name);
     return MpAction::Join;
+}
+
+// ADD A SERVER (`editing` -1) or EDIT SERVER on server `editing`, on its NAME.
+void server_open(MpFront& f, int editing) {
+    f.page = MpPage::ServerEdit;
+    f.server_editing = editing;
+    f.server_row = kServerName;
+    const bool known = editing >= 0 && editing < server_count(f);
+    f.server_name.text = known ? f.servers[static_cast<std::size_t>(editing)].server.name : "";
+    f.server_address.text =
+        known ? f.servers[static_cast<std::size_t>(editing)].server.address : "";
+}
+
+// OK: a new server on the end of the list, or the one edited changed where it is (asked again
+// from the start if its address changed); lit in the list either way.
+MpAction server_save(MpFront& f) {
+    if (!server_ok(f)) {
+        return MpAction::None; // greyed
+    }
+    SavedServer s{f.server_name.text, f.server_address.text};
+    if (f.server_editing >= 0 && f.server_editing < server_count(f)) {
+        ServerRow& row = f.servers[static_cast<std::size_t>(f.server_editing)];
+        if (row.server.address != s.address) {
+            row = ServerRow{std::move(s)};
+        } else {
+            row.server = std::move(s);
+        }
+        f.join_row = f.server_editing;
+    } else if (f.servers.size() < kMaxServers) {
+        f.servers.push_back(ServerRow{std::move(s)});
+        f.join_row = server_count(f) - 1;
+    } else {
+        return MpAction::None;
+    }
+    f.page = MpPage::Join;
+    f.join_focus = JoinFocus::List;
+    f.join_typed = false;
+    show_lit(f);
+    return MpAction::ServersSaved;
+}
+
+MpAction server_input(MpFront& f, MenuInput in) {
+    const bool ok = server_ok(f);
+    switch (in) {
+    case MenuInput::Back:
+        f.page = MpPage::Join;
+        return MpAction::None;
+    case MenuInput::Up:
+        f.server_row = f.server_row >= kServerOk ? static_cast<int>(kServerAddress)
+                                                 : static_cast<int>(kServerName);
+        return MpAction::None;
+    case MenuInput::Down:
+        if (f.server_row == kServerName) {
+            f.server_row = kServerAddress;
+        } else if (f.server_row == kServerAddress) {
+            f.server_row = ok ? kServerOk : kServerBack; // past a greyed OK
+        }
+        return MpAction::None;
+    case MenuInput::Left:
+    case MenuInput::Right:
+        if (f.server_row >= kServerOk) {
+            f.server_row = in == MenuInput::Left && ok ? kServerOk : kServerBack;
+        }
+        return MpAction::None;
+    case MenuInput::Select:
+        switch (f.server_row) {
+        case kServerName:
+            f.server_row = kServerAddress;
+            return MpAction::None;
+        case kServerAddress: // on to OK, or back to a line that isn't usable yet
+            f.server_row = ok                         ? static_cast<int>(kServerOk)
+                           : !field_ok(f.server_name) ? static_cast<int>(kServerName)
+                                                      : static_cast<int>(kServerAddress);
+            return MpAction::None;
+        case kServerOk:
+            return server_save(f);
+        default: // BACK
+            f.page = MpPage::Join;
+            return MpAction::None;
+        }
+    }
+    return MpAction::None;
+}
+
+// REMOVE <NAME>?: YES takes the server lit off the list; NO (lit as it opens) or Esc keeps it.
+MpAction remove_input(MpFront& f, MenuInput in) {
+    if (in == MenuInput::Left || in == MenuInput::Right) {
+        f.remove_button = in == MenuInput::Left ? 0 : 1;
+        return MpAction::None;
+    }
+    if (in != MenuInput::Select && in != MenuInput::Back) {
+        return MpAction::None;
+    }
+    f.page = MpPage::Join;
+    if (in == MenuInput::Back || f.remove_button != 0 || f.join_row < 0 ||
+        f.join_row >= server_count(f)) {
+        return MpAction::None;
+    }
+    f.servers.erase(f.servers.begin() + f.join_row);
+    show_lit(f);
+    if (!join_side_open(f, f.join_focus)) {
+        f.join_focus = side_from(f, 0, 1); // the list emptied: ADD
+    }
+    if (f.join_focus == JoinFocus::List) {
+        f.join_focus = JoinFocus::Address;
+        f.join_typed = true;
+    }
+    return MpAction::ServersSaved;
 }
 
 MpAction join_typed(MpFront& f) {
@@ -136,32 +264,63 @@ MpAction join_select(MpFront& f) {
     case JoinFocus::Back:
         mp_to_menu(f);
         return MpAction::None;
+    case JoinFocus::Add:
+    case JoinFocus::Edit:
+        if (join_side_open(f, f.join_focus)) {
+            server_open(f, f.join_focus == JoinFocus::Add ? -1 : f.join_row);
+        }
+        return MpAction::None;
+    case JoinFocus::Remove:
+        if (join_side_open(f, f.join_focus)) {
+            f.page = MpPage::ServerRemove;
+            f.remove_button = 1; // NO lit as it opens (owner)
+        }
+        return MpAction::None;
     }
     return MpAction::None;
 }
 
 void join_move(MpFront& f, MenuInput in) {
-    const bool any = first_open_game(f, 0, 1) >= 0;
+    const int n = server_count(f);
     switch (f.join_focus) {
-    case JoinFocus::List:
-        if (in == MenuInput::Up || in == MenuInput::Down) {
-            const int dir = in == MenuInput::Up ? -1 : 1;
-            const int next = first_open_game(f, f.join_row + dir, dir);
-            if (next >= 0) {
-                f.join_row = next;
-            } else if (dir > 0) {
+    case JoinFocus::List: // every server can be lit (to EDIT or REMOVE one of another version)
+        if (in == MenuInput::Up) {
+            f.join_row = std::max(0, f.join_row - 1);
+        } else if (in == MenuInput::Down) {
+            if (f.join_row + 1 < n) {
+                ++f.join_row;
+            } else {
                 f.join_focus = JoinFocus::Address;
             }
+        } else if (in == MenuInput::Right) {
+            const JoinFocus b = side_from(f, 0, 1);
+            f.join_focus = b == JoinFocus::List ? f.join_focus : b;
         }
         f.join_typed = f.join_focus == JoinFocus::Address;
         break;
+    case JoinFocus::Add:
+    case JoinFocus::Edit:
+    case JoinFocus::Remove:
+        if (in == MenuInput::Up || in == MenuInput::Down) {
+            const int dir = in == MenuInput::Up ? -1 : 1;
+            const JoinFocus b = side_from(f, side_index(f.join_focus) + dir, dir);
+            if (b != JoinFocus::List) {
+                f.join_focus = b;
+            } else if (dir > 0) { // past the last: the address line
+                f.join_focus = JoinFocus::Address;
+                f.join_typed = true;
+            }
+        } else if (in == MenuInput::Left) {
+            f.join_focus = n > 0 ? JoinFocus::List : JoinFocus::Address;
+            f.join_typed = n == 0;
+        }
+        break;
     case JoinFocus::Address:
-        if (in == MenuInput::Up && any) {
+        if (in == MenuInput::Up && n > 0) {
             f.join_focus = JoinFocus::List;
             f.join_typed = false;
-            if (!join_row_open(f, f.join_row)) {
-                f.join_row = first_open_game(f, 0, 1);
-            }
+        } else if (in == MenuInput::Up && join_side_open(f, JoinFocus::Add)) {
+            f.join_focus = JoinFocus::Add; // an empty list: ADD, over the line
         } else if (in == MenuInput::Down) {
             // JOIN greyed (nothing typed) is passed by, to REFRESH.
             f.join_focus = join_can_join(f) ? JoinFocus::Join : JoinFocus::Refresh;
@@ -777,12 +936,28 @@ bool host_row_open(const MpFront& f, int row) noexcept {
 }
 
 bool join_row_open(const MpFront& f, int i) noexcept {
-    return i >= 0 && static_cast<std::size_t>(i) < f.lan.size() &&
-           f.lan[static_cast<std::size_t>(i)].version == f.version;
+    return i >= 0 && i < server_count(f) &&
+           !server_other_version(f.servers[static_cast<std::size_t>(i)], f.version);
 }
 
 bool join_can_join(const MpFront& f) noexcept {
     return f.join_typed ? field_ok(f.address) : join_row_open(f, f.join_row);
+}
+
+bool join_side_open(const MpFront& f, JoinFocus b) noexcept {
+    switch (b) {
+    case JoinFocus::Add:
+        return f.servers.size() < kMaxServers;
+    case JoinFocus::Edit:
+    case JoinFocus::Remove:
+        return !f.servers.empty();
+    default:
+        return false;
+    }
+}
+
+bool server_ok(const MpFront& f) noexcept {
+    return field_ok(f.server_name) && field_ok(f.server_address);
 }
 
 void mp_open(MpFront& f, bool have_name) {
@@ -804,14 +979,16 @@ void mp_to_host(MpFront& f) noexcept {
 
 void mp_to_join(MpFront& f) noexcept {
     f.page = MpPage::Join;
-    f.lan.clear();
     f.join_row = 0;
     f.join_top = 0;
-    // On the address while the list is empty (Enter joins the one remembered); the first game
-    // found takes the focus, unless you've done something here first.
-    f.join_focus = JoinFocus::Address;
-    f.join_typed = true;
-    f.join_touched = false;
+    // Each server asked again from the start (what it said last visit may be old news).
+    for (ServerRow& row : f.servers) {
+        row.state = ServerState::Asking;
+        row.quiet_s = 0.0f;
+    }
+    // On the first saved server; with none, on the address (Enter joins the one remembered).
+    f.join_focus = f.servers.empty() ? JoinFocus::Address : JoinFocus::List;
+    f.join_typed = f.servers.empty();
 }
 
 void mp_to_lobby(MpFront& f) noexcept {
@@ -840,31 +1017,54 @@ void mp_notice(MpFront& f, std::string title, std::string why, std::string advic
     f.notice_back = back;
 }
 
-void mp_found(MpFront& f, std::vector<LanGame> games) {
-    const std::string lit = f.join_row >= 0 && static_cast<std::size_t>(f.join_row) < f.lan.size()
-                                ? f.lan[static_cast<std::size_t>(f.join_row)].address
-                                : std::string();
-    f.lan = std::move(games);
-    f.join_row = -1;
-    for (std::size_t i = 0; i < f.lan.size(); ++i) {
-        if (!lit.empty() && f.lan[i].address == lit && join_row_open(f, static_cast<int>(i))) {
-            f.join_row = static_cast<int>(i);
+void mp_set_servers(MpFront& f, const std::vector<SavedServer>& servers) {
+    f.servers.clear();
+    for (const SavedServer& s : servers) {
+        if (f.servers.size() < kMaxServers) {
+            f.servers.push_back(ServerRow{s});
         }
     }
-    if (f.join_row < 0) {
-        f.join_row = std::max(0, first_open_game(f, 0, 1));
-    }
-    const bool any = first_open_game(f, 0, 1) >= 0;
-    if (!f.join_touched && any && f.join_focus == JoinFocus::Address) {
-        f.join_focus = JoinFocus::List; // the first game found, lit
-        f.join_typed = false;
-    } else if (f.join_focus == JoinFocus::List && !any) {
-        f.join_focus = JoinFocus::Address; // nothing left to light in the list
-        f.join_typed = true;
-    } else if (f.join_focus == JoinFocus::Join && !join_can_join(f)) {
-        f.join_focus = JoinFocus::Refresh; // what JOIN would join has gone: it's greyed
-    }
     show_lit(f);
+    // Nothing left to light in the list, nor to EDIT or REMOVE: the address line.
+    if (f.servers.empty() && (f.join_focus == JoinFocus::List || f.join_focus == JoinFocus::Edit ||
+                              f.join_focus == JoinFocus::Remove)) {
+        f.join_focus = JoinFocus::Address;
+        f.join_typed = true;
+    }
+}
+
+std::vector<SavedServer> mp_saved_servers(const MpFront& f) {
+    std::vector<SavedServer> out;
+    out.reserve(f.servers.size());
+    for (const ServerRow& row : f.servers) {
+        out.push_back(row.server);
+    }
+    return out;
+}
+
+void mp_servers_tick(MpFront& f, float dt) noexcept {
+    for (ServerRow& row : f.servers) {
+        server_tick(row, dt);
+    }
+}
+
+void mp_server_heard(MpFront& f, std::size_t i, const LanGame& game) {
+    if (i >= f.servers.size()) {
+        return;
+    }
+    server_heard(f.servers[i], game);
+    if (f.join_focus == JoinFocus::Join && !join_can_join(f)) {
+        f.join_focus = JoinFocus::Refresh; // what JOIN would join runs another version: greyed
+    }
+}
+
+void mp_servers_refresh(MpFront& f) noexcept {
+    for (ServerRow& row : f.servers) {
+        row.quiet_s = 0.0f;
+        if (row.state == ServerState::Offline) {
+            row.state = ServerState::Asking;
+        }
+    }
 }
 
 void mp_settle(MpFront& f, const LobbyView& lobby) noexcept {
@@ -1009,7 +1209,6 @@ MpAction mp_input(MpFront& f, MenuInput in, const LobbyView& lobby) {
         }
         return MpAction::None;
     case MpPage::Join:
-        f.join_touched = true;
         if (in == MenuInput::Select) {
             return join_select(f);
         }
@@ -1132,22 +1331,30 @@ MpAction mp_input(MpFront& f, MenuInput in, const LobbyView& lobby) {
         return bot_panel_input(f, in, lobby);
     case MpPage::LeaveAsk:
         return leave_input(f, in);
+    case MpPage::ServerEdit:
+        return server_input(f, in);
+    case MpPage::ServerRemove:
+        return remove_input(f, in);
     }
     return MpAction::None;
 }
 
 void mp_tab(MpFront& f) noexcept {
+    if (f.page == MpPage::ServerEdit) { // on to the next line (or OK, or BACK), and round
+        f.server_row =
+            f.server_row == kServerName ? static_cast<int>(kServerAddress)
+            : f.server_row == kServerAddress
+                ? (server_ok(f) ? static_cast<int>(kServerOk) : static_cast<int>(kServerBack))
+                : static_cast<int>(kServerName);
+        return;
+    }
     if (f.page != MpPage::Join) {
         return;
     }
-    f.join_touched = true;
     if (f.join_focus == JoinFocus::Address) {
-        if (first_open_game(f, 0, 1) >= 0) {
+        if (!f.servers.empty()) {
             f.join_focus = JoinFocus::List;
             f.join_typed = false;
-            if (!join_row_open(f, f.join_row)) {
-                f.join_row = first_open_game(f, 0, 1);
-            }
         }
     } else {
         f.join_focus = JoinFocus::Address;
@@ -1170,7 +1377,13 @@ MpAction mp_type(MpFront& f, std::string_view text) {
     case MpPage::Join:
         if (f.join_focus == JoinFocus::Address && field_type(f.address, text)) {
             f.join_typed = true;
-            f.join_touched = true;
+        }
+        break;
+    case MpPage::ServerEdit:
+        if (f.server_row == kServerName) {
+            field_type(f.server_name, text);
+        } else if (f.server_row == kServerAddress) {
+            field_type(f.server_address, text);
         }
         break;
     case MpPage::Host:
@@ -1218,7 +1431,13 @@ MpAction mp_backspace(MpFront& f) {
         if (f.join_focus == JoinFocus::Address) {
             field_backspace(f.address);
             f.join_typed = true;
-            f.join_touched = true;
+        }
+        break;
+    case MpPage::ServerEdit:
+        if (f.server_row == kServerName) {
+            field_backspace(f.server_name);
+        } else if (f.server_row == kServerAddress) {
+            field_backspace(f.server_address);
         }
         break;
     case MpPage::Host:
@@ -1250,6 +1469,8 @@ bool mp_typing(const MpFront& f) noexcept {
         return f.coop.mode == SlotMode::Naming;
     case MpPage::Join:
         return f.join_focus == JoinFocus::Address;
+    case MpPage::ServerEdit:
+        return f.server_row == kServerName || f.server_row == kServerAddress;
     case MpPage::Host:
         return typed_row(f.host_row);
     default:
@@ -1267,6 +1488,10 @@ const TextField* mp_field(const MpFront& f) noexcept {
         return &f.ip_typed;
     case MpPage::Join:
         return f.join_focus == JoinFocus::Address ? &f.address : nullptr;
+    case MpPage::ServerEdit:
+        return f.server_row == kServerName      ? &f.server_name
+               : f.server_row == kServerAddress ? &f.server_address
+                                                : nullptr;
     default:
         return nullptr;
     }
@@ -1310,6 +1535,10 @@ MpScreen screen_of(MpPage p) noexcept {
         return MpScreen::BotPanel;
     case MpPage::LeaveAsk: // over the lobby (#377)
         return MpScreen::LeaveAsk;
+    case MpPage::ServerEdit: // over Join (#388): ADD A SERVER's or EDIT SERVER's, by server_new
+        return MpScreen::ServerEdit;
+    case MpPage::ServerRemove:
+        return MpScreen::ServerRemove;
     }
     return MpScreen::Menu;
 }
@@ -1325,11 +1554,16 @@ MpSample front_sample(const MpFront& f, const Lobby* lobby, int you) {
     m.settings = f.settings;
     m.host_row = f.host_row;
     m.lan_address.clear();
-    m.lan = f.lan;
+    m.servers = f.servers;
     m.join_row = f.join_row;
     m.join_top = f.join_top;
     m.join_focus = static_cast<int>(f.join_focus);
     m.join_typed = f.join_typed;
+    m.server_name = f.server_name; // ADD A SERVER / EDIT SERVER, and REMOVE's prompt (#388)
+    m.server_address = f.server_address;
+    m.server_row = f.server_row;
+    m.server_new = f.server_editing < 0;
+    m.remove_button = f.remove_button;
     m.joining = f.joining;
     m.dialog_host = f.joining_host.empty() ? f.joining : f.joining_host;
     m.dialog_button = f.dialog_button;
@@ -1450,24 +1684,61 @@ MpBox mp_host_row(int row) noexcept {
     return {16.0f, 44.0f + static_cast<float>(row) * 13.0f, 272.0f, 12.0f};
 }
 
+// Join (#388, owner: ADD, EDIT and REMOVE beside the list): the list's panel, 80 px narrower than
+// the screen's margins for the column of buttons, 8 px to its right.
+constexpr float kSideW = 72.0f;
+constexpr float kSideGap = 8.0f;
+
+MpBox mp_join_list(int view_w) noexcept {
+    return {24.0f, 56.0f, static_cast<float>(view_w) - 48.0f - kSideW - kSideGap, 76.0f};
+}
+
 MpBox mp_join_game(int view_w, int i) noexcept {
-    return {24.0f, 58.0f + static_cast<float>(i) * 14.0f, static_cast<float>(view_w) - 48.0f,
-            13.0f};
+    const MpBox list = mp_join_list(view_w);
+    return {list.x, 58.0f + static_cast<float>(i) * 14.0f, list.w, 13.0f};
 }
 
 MpBox mp_join_address() noexcept {
-    return {24.0f, 156.0f, 42.0f * kGlyphPx, 16.0f};
+    return {24.0f, 158.0f, 42.0f * kGlyphPx, 16.0f}; // (under the lit server's address line)
 }
 
-MpBox mp_join_button(JoinFocus b) noexcept {
+MpBox mp_join_button(int view_w, JoinFocus b) noexcept {
     switch (b) {
     case JoinFocus::Refresh:
         return {96.0f, 184.0f, 80.0f, 16.0f};
     case JoinFocus::Back:
         return {184.0f, 184.0f, 64.0f, 16.0f};
+    case JoinFocus::Add:
+    case JoinFocus::Edit:
+    case JoinFocus::Remove: {
+        const MpBox list = mp_join_list(view_w);
+        return {list.x + list.w + kSideGap,
+                list.y + 2.0f + static_cast<float>(side_index(b)) * 20.0f, kSideW, 16.0f};
+    }
     default:
         return {24.0f, 184.0f, 64.0f, 16.0f};
     }
+}
+
+// ADD A SERVER / EDIT SERVER: wide enough for a whole address (40 characters) in its line.
+MpBox mp_server_dialog(int view_w, int view_h) noexcept {
+    return mp_dialog(view_w, view_h, 360.0f, 112.0f);
+}
+
+MpBox mp_server_field(int view_w, int view_h, int row) noexcept {
+    const MpBox d = mp_server_dialog(view_w, view_h);
+    return {d.x + 10.0f, d.y + (row == kServerName ? 32.0f : 62.0f), d.w - 20.0f, 16.0f};
+}
+
+// REMOVE <NAME>? (a name of up to 24): as wide as the host's leave prompt, and laid out as it is.
+MpBox mp_remove_dialog(int view_w, int view_h) noexcept {
+    return mp_dialog(view_w, view_h, 296.0f, 56.0f);
+}
+
+MpBox mp_remove_button(int view_w, int view_h, int b) noexcept {
+    const MpBox d = mp_remove_dialog(view_w, view_h);
+    const float left = d.x + std::floor((d.w - 64.0f - 8.0f - 64.0f) * 0.5f);
+    return {left + (b == 0 ? 0.0f : 72.0f), d.y + d.h - 26.0f, 64.0f, 16.0f};
 }
 
 MpBox mp_dialog(int view_w, int view_h, float w, float h) noexcept {
@@ -1488,6 +1759,10 @@ MpBox mp_dialog_button(int view_w, int view_h, MpPage page, int b) noexcept {
     if (page == MpPage::Joining) {
         const MpBox d = mp_dialog(view_w, view_h, 260.0f, 64.0f);
         return {d.x + d.w * 0.5f - 40.0f, d.y + 40.0f, 80.0f, 16.0f};
+    }
+    if (page == MpPage::ServerEdit) { // OK and BACK under its two lines (#388)
+        const MpBox d = mp_server_dialog(view_w, view_h);
+        return {d.x + d.w * 0.5f + (b == 0 ? -70.0f : 6.0f), d.y + 88.0f, 64.0f, 16.0f};
     }
     const MpBox d = mp_dialog(view_w, view_h, 340.0f, 84.0f); // a notice's OK
     return {d.x + d.w * 0.5f - 32.0f, d.y + 56.0f, 64.0f, 16.0f};
@@ -1691,37 +1966,70 @@ MpAction mp_point(MpFront& f, float x, float y, bool click, int clicks, const Lo
         return MpAction::None;
     case MpPage::Join:
         for (int i = 0; i < kMpListShown; ++i) {
-            const int game = f.join_top + i;
-            if (click && mp_join_game(view_w, i).contains(x, y) && join_row_open(f, game)) {
-                // A click lights a game, a double click joins it (as the save list, owner,
-                // 2026-12-11).
-                f.join_touched = true;
-                f.join_row = game;
+            const int row = f.join_top + i;
+            if (click && mp_join_game(view_w, i).contains(x, y) && row < server_count(f)) {
+                // A click lights a server (any: EDIT and REMOVE take it), a double click joins it
+                // (as the save list, owner, 2026-12-11).
+                f.join_row = row;
                 f.join_focus = JoinFocus::List;
                 f.join_typed = false;
-                return clicks >= 2 ? join_game(f, game) : MpAction::None;
+                return clicks >= 2 ? join_game(f, row) : MpAction::None;
             }
         }
         if (click && mp_join_address().contains(x, y)) {
-            f.join_touched = true;
             f.join_focus = JoinFocus::Address;
             f.join_typed = true;
             return MpAction::None;
         }
-        for (const JoinFocus b : {JoinFocus::Join, JoinFocus::Refresh, JoinFocus::Back}) {
-            if (!mp_join_button(b).contains(x, y) || (b == JoinFocus::Join && !join_can_join(f))) {
-                continue; // a greyed JOIN doesn't light
+        for (const JoinFocus b : {JoinFocus::Join, JoinFocus::Refresh, JoinFocus::Back,
+                                  JoinFocus::Add, JoinFocus::Edit, JoinFocus::Remove}) {
+            const bool greyed = (b == JoinFocus::Join && !join_can_join(f)) ||
+                                (on_side(b) && !join_side_open(f, b));
+            if (!mp_join_button(view_w, b).contains(x, y) || greyed) {
+                continue; // a greyed button doesn't light
             }
-            // Pointing lights a button only once the keys are among them: it never takes the
-            // focus off the list or the line being typed; a click does.
-            const bool on_buttons =
-                f.join_focus != JoinFocus::List && f.join_focus != JoinFocus::Address;
-            if (on_buttons || click) {
-                f.join_touched = true;
+            // Pointing lights a button only once the keys are among them (those under the line,
+            // or those beside the list): it never takes the focus off the list or the line being
+            // typed; a click does.
+            const bool among =
+                on_side(b) ? on_side(f.join_focus)
+                           : f.join_focus >= JoinFocus::Join && f.join_focus <= JoinFocus::Back;
+            if (among || click) {
                 f.join_focus = b;
             }
             if (click) {
                 return join_select(f);
+            }
+        }
+        return MpAction::None;
+    case MpPage::ServerEdit: // its lines take the keys on a click; OK and BACK light by pointing
+        for (const int row : {static_cast<int>(kServerName), static_cast<int>(kServerAddress)}) {
+            if (click && mp_server_field(view_w, view_h, row).contains(x, y)) {
+                f.server_row = row;
+                return MpAction::None;
+            }
+        }
+        for (const int b : {0, 1}) {
+            if (!mp_dialog_button(view_w, view_h, f.page, b).contains(x, y) ||
+                (b == 0 && !server_ok(f))) {
+                continue; // a greyed OK doesn't light
+            }
+            const bool among = f.server_row >= kServerOk;
+            if (among || click) {
+                f.server_row = b == 0 ? kServerOk : kServerBack;
+            }
+            if (click) {
+                return server_input(f, MenuInput::Select);
+            }
+        }
+        return MpAction::None;
+    case MpPage::ServerRemove:
+        for (const int b : {0, 1}) {
+            if (mp_remove_button(view_w, view_h, b).contains(x, y)) {
+                f.remove_button = b;
+                if (click) {
+                    return remove_input(f, MenuInput::Select);
+                }
             }
         }
         return MpAction::None;

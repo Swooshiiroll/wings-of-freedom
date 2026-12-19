@@ -326,6 +326,43 @@ TEST_CASE("A LAN search finds the host, with its name, players, version and pass
     CHECK(found.front().reply.password);
     CHECK(found.front().reply.port == h.port());
     CHECK(found.front().ip == "127.0.0.1");
+    CHECK(found.front().port == h.port()); // where it answered from: the port it was asked at
+}
+
+TEST_CASE("A host answers a saved server's question unless its IP list keeps the asker out") {
+    Net net;
+    for (const bool kept_out : {true, false}) {
+        CAPTURE(kept_out);
+        Host h;
+        HostOptions o = options();
+        std::string asked_by;
+        o.answers = [&](std::string_view ip) {
+            asked_by = std::string(ip);
+            return !kept_out;
+        };
+        REQUIRE(h.open(o));
+        LanSearch search;
+        REQUIRE(search.start());
+        search.ask(at(h));
+        std::vector<LanGame> found;
+        // Kept out: nothing comes back however long it's given; else the answer, at once.
+        const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds(600);
+        while (found.empty() && std::chrono::steady_clock::now() < end) {
+            (void)h.service();
+            found = search.found();
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        CHECK(asked_by == "127.0.0.1");
+        CHECK(found.size() == (kept_out ? 0u : 1u));
+    }
+}
+
+TEST_CASE("A host name is looked up to its address; one that can't be found gives none") {
+    Net net;
+    CHECK(lookup("127.0.0.1") == "127.0.0.1");
+    CHECK(lookup("localhost") == "127.0.0.1");
+    CHECK(lookup("").empty());
+    CHECK(lookup("no-such-host.invalid").empty()); // .invalid never resolves (RFC 2606)
 }
 
 TEST_CASE("A player the host sends away isn't counted as timed out, and hears why") {

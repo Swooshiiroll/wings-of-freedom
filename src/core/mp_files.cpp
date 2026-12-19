@@ -169,6 +169,33 @@ bool read_ip_line(std::string_view key, std::string_view v, IpList& lists) {
     return true;
 }
 
+// Join's saved servers (#388): `server = <address> <name>`, in their order. The name is the rest
+// of the line (a name may hold spaces inside it); an address has none.
+std::string server_lines(const std::vector<SavedServer>& servers) {
+    std::string out = "# Join's saved servers, in their order: the address, then the name.\n";
+    for (const SavedServer& s : servers) {
+        out += "server = " + s.address + " " + s.name + "\n";
+    }
+    return out;
+}
+
+// One `server` line onto the list; false if it isn't a usable one.
+bool read_server_line(std::string_view v, std::vector<SavedServer>& servers) {
+    std::string_view rest;
+    const std::vector<std::string_view> w = words(v, 1, rest);
+    if (w.size() != 1) {
+        return false;
+    }
+    TextField address{FieldKind::Address, ""};
+    const TextField name{FieldKind::Name, std::string(rest)};
+    if (!field_type(address, w[0]) || address.text != w[0] || !field_ok(address) ||
+        !field_ok(name)) {
+        return false;
+    }
+    servers.push_back({name.text, address.text});
+    return true;
+}
+
 } // namespace
 
 std::string to_identity(const MpIdentity& id) {
@@ -187,7 +214,7 @@ std::string to_identity(const MpIdentity& id) {
            "\nhost.ip_list = " + (h.whitelist ? "whitelist" : "blacklist") +
            "\nhost.ping_limit = " + std::to_string(h.ping_limit_ms) +
            "\n# The last address typed on Join.\naddress = " + id.address + "\n" +
-           ip_lines(id.lists);
+           ip_lines(id.lists) + server_lines(id.servers);
 }
 
 bool from_identity(std::string_view text, MpIdentity& id, std::string& errors) {
@@ -203,6 +230,13 @@ bool from_identity(std::string_view text, MpIdentity& id, std::string& errors) {
         } else if (lines.key() == "ban" || lines.key() == "allow") {
             if (!read_ip_line(lines.key(), lines.value(), read.lists)) {
                 report_line(errors, lines.line(), "not a usable " + std::string(lines.key()));
+            }
+        } else if (lines.key() == "server") {
+            if (read.servers.size() >= kMaxServers) {
+                report_line(errors, lines.line(),
+                            "more than " + std::to_string(kMaxServers) + " saved servers");
+            } else if (!read_server_line(lines.value(), read.servers)) {
+                report_line(errors, lines.line(), "not a usable server");
             }
         } else if (lines.key() == "address") {
             TextField f{FieldKind::Address, ""};

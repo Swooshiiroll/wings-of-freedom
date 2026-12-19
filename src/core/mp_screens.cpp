@@ -265,9 +265,10 @@ constexpr std::array<const char*, kMpScreens> kScreenNames = {
     // #361's mock-ups
     "mp-rules", "mp-rules-mid", "mp-rules-end", "mp-rules-guest", "mp-lobby-bots", "mp-lobby-ruled",
     "mp-bot-fill", "mp-bot-panel", "mp-bot-edit", "scoreboard-bots", "players-bots",
-    "mp-coop-saves",                        // (design/coop_saves.md)
-    "mp-leave", "mp-leave-host",            // (#377)
-    "scoreboard-vault", "scoreboard-left"}; // (#380)
+    "mp-coop-saves",                                        // (design/coop_saves.md)
+    "mp-leave", "mp-leave-host",                            // (#377)
+    "scoreboard-vault", "scoreboard-left",                  // (#380)
+    "mp-server-add", "mp-server-edit", "mp-server-remove"}; // (#388)
 
 // #361's samples: a lobby of three players and two bots, three seats free (one between them).
 void with_bots(MpSample& m) {
@@ -330,6 +331,24 @@ bool parse_mp_screen(std::string_view text, MpScreen& out) noexcept {
     return false;
 }
 
+void server_tick(ServerRow& row, float dt) noexcept {
+    row.quiet_s += dt;
+    if (row.quiet_s >= kServerOfflineS) {
+        row.state = ServerState::Offline;
+    }
+}
+
+void server_heard(ServerRow& row, LanGame game) {
+    row.state = ServerState::Up;
+    row.game = std::move(game);
+    row.game.address = row.server.address; // joined as saved, whatever answered
+    row.quiet_s = 0.0f;
+}
+
+bool server_other_version(const ServerRow& row, std::string_view version) noexcept {
+    return row.state == ServerState::Up && row.game.version != version;
+}
+
 bool over_battle(MpScreen s) noexcept {
     return s == MpScreen::Scoreboard || s == MpScreen::Spectate || s == MpScreen::Base ||
            s == MpScreen::BaseSos || s == MpScreen::Summary || s == MpScreen::Players ||
@@ -341,10 +360,23 @@ MpSample mp_sample() {
     MpSample m;
     m.settings.password = "hawk";
     m.settings.save_name = "THURSDAY CREW";
-    m.lan = {
-        {"OSPREY", MpMode::CoopEscalation, 3, 8, "0.1.1", false, "192.168.1.20", "THURSDAY CREW"},
-        {"HARRIER", MpMode::CoopEscalation, 6, 8, "0.1.1", true, "192.168.1.22"},
-        {"WREN", MpMode::CoopEscalation, 2, 4, "0.1.2", false, "192.168.1.23"},
+    // Join's saved servers (#388): each of the list's states, THURSDAY CREW lit.
+    const auto up = [](std::string name, std::string address, LanGame g) {
+        ServerRow row{{std::move(name), std::move(address)}};
+        server_heard(row, std::move(g));
+        return row;
+    };
+    const ServerRow asking{{"MIKE'S BOX", "mikesbox.example.net"}};
+    ServerRow offline{{"OLD BOX", "10.0.0.12"}};
+    server_tick(offline, kServerOfflineS);
+    m.servers = {
+        up("THURSDAY CREW", "203.0.113.7",
+           {"OSPREY", MpMode::CoopEscalation, 3, 8, "0.1.1", false, "", "THURSDAY CREW"}),
+        up("HARRIER'S", "harrier.example.net:47900",
+           {"HARRIER", MpMode::CoopEscalation, 6, 8, "0.1.1", true, ""}),
+        asking,
+        offline,
+        up("WREN", "198.51.100.4", {"WREN", MpMode::CoopEscalation, 2, 4, "0.1.2", false, ""}),
     };
     m.players = {
         {"KESTREL", 0, PlaneId::P36A, true, true, 0},
@@ -516,6 +548,26 @@ MpSample mp_sample_for(MpScreen s) {
     case MpScreen::ScoreboardLeft: // BADGER left in the air: DIS., their BANKED kept (#380)
         m.scores[3].left = true;
         break;
+    case MpScreen::ServerAdd: // ADD A SERVER, the address being typed (#388)
+        m.join_focus = static_cast<int>(JoinFocus::Add);
+        m.server_new = true;
+        m.server_name.text = "THURSDAY CREW";
+        m.server_address.text = "203.0.113.7";
+        m.server_row = 1;
+        break;
+    case MpScreen::ServerEdit: // EDIT SERVER on HARRIER'S, its name lit
+        m.join_focus = static_cast<int>(JoinFocus::Edit);
+        m.join_row = 1;
+        m.server_new = false;
+        m.server_name.text = "HARRIER'S";
+        m.server_address.text = "harrier.example.net:47900";
+        m.server_row = 0;
+        break;
+    case MpScreen::ServerRemove: // REMOVE OLD BOX? with NO lit (owner)
+        m.join_focus = static_cast<int>(JoinFocus::Remove);
+        m.join_row = 3;
+        m.remove_button = 1;
+        break;
     default:
         break;
     }
@@ -583,7 +635,7 @@ MpSample live_sample(const World& w, std::size_t you, const std::vector<std::str
     MpSample m;
     m.scores.clear();
     m.players.clear();
-    m.lan.clear();
+    m.servers.clear();
     m.watching = 0;
     for (std::size_t s = 0; s < w.seats.size() && s < w.bodies.size(); ++s) {
         const Seat& seat = w.seats[s];

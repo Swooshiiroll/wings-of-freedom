@@ -21,14 +21,15 @@ namespace wof {
 
 // Who you are: your pilot name and the secret seed your key pair comes from (src/net makes the
 // pair). Keep the seed secret: a host only ever sees the public key. The same file remembers Host
-// setup as you last left it, the password too (owner, 2026-12-13), and the last address you typed
-// on Join.
+// setup as you last left it, the password too (owner, 2026-12-13), the last address you typed
+// on Join, and Join's saved servers in their order (#388; at most kMaxServers).
 struct MpIdentity {
     std::string name;
     std::array<std::uint8_t, 32> seed{};
     LobbySettings host;
     std::string address;
     IpList lists; // the host's bans and whitelist (#338 PR 7)
+    std::vector<SavedServer> servers;
 };
 [[nodiscard]] std::string to_identity(const MpIdentity& id);
 // False, with "line N: ..." in `errors`, if the text has no usable name or seed. A bad host

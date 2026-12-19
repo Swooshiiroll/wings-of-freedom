@@ -74,6 +74,51 @@ TEST_CASE("multiplayer.txt remembers Host setup, the password too, and the last 
     }
 }
 
+TEST_CASE("multiplayer.txt keeps Join's saved servers in their order (#388)") {
+    MpIdentity id;
+    id.name = "Kestrel";
+    id.seed.fill(4);
+    id.servers = {{"THURSDAY CREW", "203.0.113.7"},
+                  {"HARRIER'S (OLD)", "harrier.example.net:47900"},
+                  {"A", "10.0.0.1"}};
+    MpIdentity back;
+    std::string errors;
+    REQUIRE(from_identity(to_identity(id), back, errors));
+    CHECK(errors.empty());
+    CHECK(back.servers == id.servers);
+    CHECK(to_identity(id).find("server = 203.0.113.7 THURSDAY CREW\n") != std::string::npos);
+    // None: none read back. An older file has no server lines.
+    id.servers.clear();
+    REQUIRE(from_identity(to_identity(id), back, errors));
+    CHECK(back.servers.empty());
+    // A bad line is reported and skipped, the rest kept in order; past 50, the rest are dropped.
+    const std::string first = "name = Kestrel\nseed = " + std::string(64, 'a') + "\n";
+    std::string bad;
+    REQUIRE(from_identity(first + "server = 10.0.0.1 ONE\n"
+                                  "server = 10.0.0.2\n"          // no name
+                                  "server = :47815 BAD\n"        // no host
+                                  "server = 10.0.0.3 BAD#NAME\n" // (a comment cuts it: BAD)
+                                  "server = 10.0.0.4 T~O\n"      // a letter a name can't hold
+                                  "server = 10.0.0.5 TWO\n",
+                          back, bad));
+    REQUIRE(back.servers.size() == 3);
+    CHECK(back.servers[0] == SavedServer{"ONE", "10.0.0.1"});
+    CHECK(back.servers[1] == SavedServer{"BAD", "10.0.0.3"});
+    CHECK(back.servers[2] == SavedServer{"TWO", "10.0.0.5"});
+    for (const char* line : {"line 4", "line 5", "line 7"}) {
+        CHECK(bad.find(line) != std::string::npos);
+    }
+    std::string many = first;
+    for (std::size_t i = 0; i < kMaxServers + 2; ++i) {
+        many += "server = 10.0.1." + std::to_string(i) + " BOX " + std::to_string(i) + "\n";
+    }
+    std::string over;
+    REQUIRE(from_identity(many, back, over));
+    CHECK(back.servers.size() == kMaxServers);
+    CHECK(back.servers.back().name == "BOX 49");
+    CHECK(over.find("more than 50 saved servers") != std::string::npos);
+}
+
 TEST_CASE("A host's save of a player keeps whose it is and their progress") {
     MpSave s;
     s.pilot = "Osprey";

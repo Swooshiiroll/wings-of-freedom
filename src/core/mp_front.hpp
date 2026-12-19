@@ -21,7 +21,7 @@ enum class MpPage : std::uint8_t {
     Name,     // your pilot name: the first time, or the menu's Pilot name
     Menu,     // the Multiplayer menu
     Host,     // host setup
-    Join,     // the LAN list and an address
+    Join,     // the saved servers (#388) and an address
     Password, // joining a game with a password
     Joining,  // waiting for the host's answer
     Notice,   // why it didn't work: a refusal, no game there, the game lost
@@ -40,6 +40,10 @@ enum class MpPage : std::uint8_t {
     // The lobby's Esc, back or LEAVE (#377, owner 2026-12-17), over the lobby: LEAVE THE GAME?
     // (the host's CLOSE THE GAME?) YES or NO. Nothing leaves the lobby without it.
     LeaveAsk,
+    // Join's saved servers (#388, owner 2026-12-18), over Join: ADD A SERVER or EDIT SERVER (a
+    // name and an address), and REMOVE's REMOVE <NAME>? YES or NO, NO lit as it opens.
+    ServerEdit,
+    ServerRemove,
 };
 
 // The Multiplayer menu (owner, 2026-12-13: your pilot name is changed here).
@@ -57,8 +61,11 @@ inline constexpr int kPicksShown = 6;  // and SAVE's or ADD PILOT's list
 enum MpPlayersButton : int { kPlayersKick, kPlayersBan, kPlayersBack };
 inline constexpr int kPlayersButtons = 3;
 
-// Join: a game in the list, the address, or a button.
-enum class JoinFocus : std::uint8_t { List, Address, Join, Refresh, Back };
+// Join: a server in the list, the address, a button under it, or one of the buttons beside the
+// list (ADD, EDIT, REMOVE; #388, owner: beside it).
+enum class JoinFocus : std::uint8_t { List, Address, Join, Refresh, Back, Add, Edit, Remove };
+// ADD A SERVER / EDIT SERVER's rows: its two lines, then OK and BACK side by side.
+enum MpServerRow : int { kServerName, kServerAddress, kServerOk, kServerBack };
 
 // The lobby's buttons, left to right.
 enum MpLobbyButton : int {
@@ -83,13 +90,21 @@ struct MpFront {
     int name_button = 0;                 // OK (0) or BACK (1)
     LobbySettings settings;              // Host setup's
     int host_row = kHostMode;            // the first row (#361)
-    std::string version; // this game's: a game of another version is greyed in the list
-    std::vector<LanGame> lan;
+    std::string version; // this game's: a server of another version is greyed in the list
+    // Join's saved servers (#388) in the order added, each with its status; the one lit (-1 with
+    // none), the first shown.
+    std::vector<ServerRow> servers;
     int join_row = 0;
-    int join_top = 0; // the first game the list shows
+    int join_top = 0;
     JoinFocus join_focus = JoinFocus::List;
-    bool join_typed = false;   // JOIN takes the address typed, not the game lit
-    bool join_touched = false; // a key or click on Join since it opened: the list takes nothing
+    bool join_typed = false; // JOIN takes the address typed, not the server lit
+    // ADD A SERVER / EDIT SERVER: its lines, the row lit (MpServerRow), the server being edited
+    // (-1: a new one); REMOVE's YES (0) or NO (1).
+    TextField server_name{FieldKind::Name, ""};
+    TextField server_address{FieldKind::Address, ""};
+    int server_row = kServerName;
+    int server_editing = -1;
+    int remove_button = 1;
     TextField address{FieldKind::Address, ""};
     TextField password{FieldKind::Password, ""};
     std::string joining;      // the address being joined
@@ -165,18 +180,19 @@ inline constexpr int kBotRows = 5;
 
 enum class MpAction : std::uint8_t {
     None,
-    Title,      // out of Multiplayer, to the title
-    NameSaved,  // the name screen's OK: keep `name` (multiplayer.txt)
-    Options,    // the Options menu, over the Multiplayer menu
-    HostSaved,  // host setup changed: keep it (multiplayer.txt)
-    OpenLobby,  // host a game with `settings`
-    Join,       // join `joining`, with `password`
-    Refresh,    // ask the network for games again
-    CancelJoin, // stop joining
-    Ready,      // Ready, or not
-    Start,      // the host starts the battle now
-    Leave,      // out of the lobby, its prompt's YES (the host's closes the game for everyone)
-    Hangar,     // the Hangar on your multiplayer save (PR 6b)
+    Title,        // out of Multiplayer, to the title
+    NameSaved,    // the name screen's OK: keep `name` (multiplayer.txt)
+    Options,      // the Options menu, over the Multiplayer menu
+    HostSaved,    // host setup changed: keep it (multiplayer.txt)
+    OpenLobby,    // host a game with `settings`
+    Join,         // join `joining`, with `password`
+    Refresh,      // ask the saved servers again, at once
+    ServersSaved, // a saved server added, changed or removed: keep them (multiplayer.txt, #388)
+    CancelJoin,   // stop joining
+    Ready,        // Ready, or not
+    Start,        // the host starts the battle now
+    Leave,        // out of the lobby, its prompt's YES (the host's closes the game for everyone)
+    Hangar,       // the Hangar on your multiplayer save (PR 6b)
     // The host's powers (#338 PR 7):
     Kick,         // send away the pilot lit (the lobby's, or PLAYERS')
     Ban,          // and ban them
@@ -222,10 +238,17 @@ struct LobbyView {
 [[nodiscard]] bool lobby_button_open(int b, const LobbyView& v) noexcept;
 // Host setup's rows that can be chosen; and whether a game in the list can (this version's).
 [[nodiscard]] bool host_row_open(const MpFront& f, int row) noexcept;
+// Whether JOIN can take saved server `i`: any but one that answered with another version (ASKING
+// and OFFLINE try anyway, owner). Every server can be lit, for EDIT and REMOVE.
 [[nodiscard]] bool join_row_open(const MpFront& f, int i) noexcept;
-// Whether JOIN has something to join: the address typed (when that's what it takes), or the game
-// lit. Greyed, and never lit, when not.
+// Whether JOIN has something to join: the address typed (when that's what it takes), or the
+// server lit. Greyed, and never lit, when not.
 [[nodiscard]] bool join_can_join(const MpFront& f) noexcept;
+// Whether a button beside the list can be chosen: ADD until there are kMaxServers, EDIT and
+// REMOVE while there's a server.
+[[nodiscard]] bool join_side_open(const MpFront& f, JoinFocus b) noexcept;
+// Whether ADD A SERVER / EDIT SERVER's OK can be chosen: a name and an address both usable.
+[[nodiscard]] bool server_ok(const MpFront& f) noexcept;
 
 // Multiplayer opens (the title's Multiplayer): the name screen the first time, else the menu.
 void mp_open(MpFront& f, bool have_name);
@@ -237,8 +260,15 @@ void mp_to_join(MpFront& f) noexcept;
 void mp_to_lobby(MpFront& f) noexcept;
 void mp_joining(MpFront& f, std::string address, std::string host);
 void mp_notice(MpFront& f, std::string title, std::string why, std::string advice, MpPage back);
-// The games the network answered with, the lit one kept lit.
-void mp_found(MpFront& f, std::vector<LanGame> games);
+// Join's saved servers (#388): set from multiplayer.txt (all ASKING, the lit one kept in range),
+// and back out to keep them.
+void mp_set_servers(MpFront& f, const std::vector<SavedServer>& servers);
+[[nodiscard]] std::vector<SavedServer> mp_saved_servers(const MpFront& f);
+// Their status: time passing (OFFLINE after kServerOfflineS of silence), server `i`'s answer, and
+// REFRESH (each asked again from the start: OFFLINE back to ASKING).
+void mp_servers_tick(MpFront& f, float dt) noexcept;
+void mp_server_heard(MpFront& f, std::size_t i, const LanGame& game);
+void mp_servers_refresh(MpFront& f) noexcept;
 // Each frame in the lobby: a button that can't be chosen now (Start, once someone isn't Ready)
 // isn't left lit.
 void mp_settle(MpFront& f, const LobbyView& lobby) noexcept;
@@ -285,9 +315,17 @@ struct MpBox {
 [[nodiscard]] MpBox mp_name_field(int view_w) noexcept;
 [[nodiscard]] MpBox mp_name_button(int view_w, int b) noexcept; // OK, BACK
 [[nodiscard]] MpBox mp_host_row(int row) noexcept;              // settings, then the buttons
-[[nodiscard]] MpBox mp_join_game(int view_w, int i) noexcept;
+[[nodiscard]] MpBox mp_join_game(int view_w, int i) noexcept;   // the list's row i (of those shown)
+[[nodiscard]] MpBox mp_join_list(int view_w) noexcept;          // the list's panel
 [[nodiscard]] MpBox mp_join_address() noexcept;
-[[nodiscard]] MpBox mp_join_button(JoinFocus b) noexcept; // Join, Refresh, Back
+// Join, Refresh and Back under the address; Add, Edit and Remove beside the list (#388).
+[[nodiscard]] MpBox mp_join_button(int view_w, JoinFocus b) noexcept;
+// ADD A SERVER / EDIT SERVER: its box, its NAME and ADDRESS lines (MpServerRow), and its OK and
+// BACK (mp_dialog_button with MpPage::ServerEdit). REMOVE's prompt and its YES (0) and NO (1).
+[[nodiscard]] MpBox mp_server_dialog(int view_w, int view_h) noexcept;
+[[nodiscard]] MpBox mp_server_field(int view_w, int view_h, int row) noexcept;
+[[nodiscard]] MpBox mp_remove_dialog(int view_w, int view_h) noexcept;
+[[nodiscard]] MpBox mp_remove_button(int view_w, int view_h, int b) noexcept;
 [[nodiscard]] MpBox mp_dialog(int view_w, int view_h, float w, float h) noexcept;
 [[nodiscard]] MpBox mp_password_field(int view_w, int view_h) noexcept;
 [[nodiscard]] MpBox mp_dialog_button(int view_w, int view_h, MpPage page, int b) noexcept;
@@ -325,7 +363,7 @@ void mp_battle_started(MpFront& f) noexcept;
 // the VAULT's line under them, #380), and its BACK TO LOBBY button.
 [[nodiscard]] MpBox mp_summary_panel(int view_w, int rows, bool vault = false) noexcept;
 [[nodiscard]] MpBox mp_summary_button(int view_w, int rows, bool vault = false) noexcept;
-inline constexpr int kMpListShown = 4; // the most games the list shows at once
+inline constexpr int kMpListShown = 5; // the most saved servers the list shows at once
 
 // The mouse at a view point: lights what's under it; a click (`clicks` 2 for a double) does it.
 MpAction mp_point(MpFront& f, float x, float y, bool click, int clicks, const LobbyView& lobby,

@@ -33,7 +33,8 @@ squadron against squadron with AI pilots in the empty seats.
 
 - **In:**
   - three modes: **Co-op Escalation**, **Versus free-for-all** and **Squadrons**;
-  - ways to connect: direct IP, a LAN list, a server program, and players on the same PC;
+  - ways to connect: direct IP, saved servers (#388; a LAN list hidden for now), a server
+    program, and players on the same PC;
   - multiplayer saves;
   - the lobby;
   - the scoreboard, text chat, a quick-message wheel and voice chat;
@@ -307,7 +308,17 @@ planes each squadron has, and the teams.
 The host's PC runs the battle; the others join it. Built in this order:
 
 1. **Direct IP:** type the host's address (a LAN, a VPN, or the internet).
-2. **The LAN list:** games hosted on your network show up by themselves.
+2. **Saved servers** (#388, owner 2026-12-18, in place of the LAN list for now): Join lists the
+   servers you've saved, each a name of your choosing and an address (an IP or a host name, with
+   `:port` when it isn't 47815), in the order you added them, at most 50, kept in
+   `multiplayer.txt`. ADD, EDIT and REMOVE sit beside the list; ADD and EDIT ask for the name and
+   the address, and REMOVE asks REMOVE <NAME>? with NO lit. Each server is asked for its status
+   every 2 s (REFRESH: at once): ASKING... until it answers, then its save or mode, players, and
+   OPEN or PASSWORD (a server of another version: its version in red, greyed, and JOIN can't take
+   it, though it still lights for EDIT and REMOVE); OFFLINE after 6 s of silence, which JOIN still
+   tries. A host name is looked up off the main thread. The line to type an address stays, for a
+   one-off join. **The LAN list** (games on your network showing up by themselves) is hidden for
+   now; its broadcast is kept, to come back.
 3. **The server program:** a small program of its own, built from the same simulation code. It
    runs games and keeps their saves, with no window (phase 4).
 4. **Same PC:** one monitor for each player. Each extra player brings a pad or their own keyboard.
@@ -337,7 +348,7 @@ TITLE ──► Multiplayer ──► (the first time) YOUR NAME
                             ├─► Host game ──► CO-OP SAVES (pick, or + NEW SAVE; coop_saves.md)
                             │                  ──► HOST SETUP (the mode, its settings, the port
                             │                  and your addresses) ──► LOBBY
-                            ├─► Join game ──► JOIN (the LAN list, and an address to type)
+                            ├─► Join game ──► JOIN (the saved servers, and an address to type)
                             │                  ──► (the password) ──► LOBBY
                             ├─► Pilot name ──► YOUR NAME
                             ├─► Options
@@ -580,9 +591,13 @@ Built in #338's PR 7; the owner's answers of 2026-12-13 are marked (owner).
 - **Transport (proposed):** UDP through **ENet** (MIT licence, small, with reliable and unreliable
   channels).
   - It's pulled in by CMake like SDL3 and doctest.
-  - The LAN list is a UDP broadcast on the game's port. Hosts answer with their name, mode,
-    players and version, and whether the game has a password: PASSWORD or OPEN in the list
-    (owner).
+  - A status question goes to the game's port: to each saved server's address (#388), or as a
+    broadcast for the LAN list (hidden for now). Hosts answer with their name, mode, players and
+    version, and whether the game has a password: PASSWORD or OPEN in the list (owner). They
+    answer anyone, the internet too (owner, 2026-12-18; until #388 only LAN and VPN addresses),
+    but not an IP their IP list keeps out (a ban's IP, or in whitelist mode one not listed), to
+    whom the host shows OFFLINE. The question is padded to the answer's size, so it can't be used
+    to multiply traffic aimed at someone else.
 - **The secure connection** (owner, 2026-12-13, #338). Joining proves who you are and agrees a
   secret only the two ends know; everything after it is locked to that secret.
   - **The keys:** a player's key, and the host's own (its multiplayer key from `multiplayer.txt`).
@@ -610,7 +625,8 @@ Built in #338's PR 7; the owner's answers of 2026-12-13 are marked (owner).
     - nobody listening on the network sees the password's hash, to guess it offline;
     - nobody can slip in messages as another player.
   - **Open, as there's nothing secret in them:** the Hello, the Challenge, a refusal at the Hello
-    (another version, a taken name, a full game) and the LAN list.
+    (another version, a taken name, a full game), and the status question and answer (the saved
+    servers' and the LAN list's).
   - **ENet's own connection control stays open too:** someone on the path can cut a link (a forged
     disconnect), never speak on it.
   - **It doesn't solve** a lost key by name and IP behind a shared router (The host's powers).

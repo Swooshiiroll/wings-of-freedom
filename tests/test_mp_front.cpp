@@ -36,12 +36,32 @@ void host_game(MpFront& f) {
     mp_to_host(f);
 }
 
+// Join's saved servers (#388), and what each answers: THURSDAY CREW open, WREN'S another version,
+// HARRIER with a password.
+std::vector<SavedServer> saved() {
+    return {{"THURSDAY CREW", "192.168.1.20"},
+            {"WREN'S", "192.168.1.21"},
+            {"HARRIER", "harrier.example.net:47900"}};
+}
+
 std::vector<LanGame> games() {
     return {
-        {"OSPREY", MpMode::CoopEscalation, 3, 8, "0.1.1", false, "192.168.1.20"},
-        {"WREN", MpMode::CoopEscalation, 2, 4, "0.1.2", false, "192.168.1.21"},
-        {"HARRIER", MpMode::CoopEscalation, 6, 8, "0.1.1", true, "192.168.1.22:47900"},
+        {"OSPREY", MpMode::CoopEscalation, 3, 8, "0.1.1", false, ""},
+        {"WREN", MpMode::CoopEscalation, 2, 4, "0.1.2", false, ""},
+        {"HARRIER", MpMode::CoopEscalation, 6, 8, "0.1.1", true, ""},
     };
+}
+
+// Multiplayer > Join, with the saved servers, each answered as games() says.
+void open_join(MpFront& f) {
+    mp_set_servers(f, saved());
+    f.menu_row = kMpMenuJoin;
+    REQUIRE(key(f, MenuInput::Select) == MpAction::Refresh); // the game asks each one at once
+    REQUIRE(f.page == MpPage::Join);
+    const std::vector<LanGame> g = games();
+    for (std::size_t i = 0; i < g.size(); ++i) {
+        mp_server_heard(f, i, g[i]);
+    }
 }
 
 // A lobby as its buttons see it, with nobody lit.
@@ -177,48 +197,73 @@ TEST_CASE("Host setup steps its settings, skips the host's powers until they com
     CHECK(f.page == MpPage::CoopSaves);
 }
 
-TEST_CASE("Join lists this version's games to join, and greys the others") {
+TEST_CASE("Join lists the saved servers: every one lights, JOIN takes this version's") {
     MpFront f = at_menu();
-    f.menu_row = kMpMenuJoin;
-    key(f, MenuInput::Select);
-    mp_found(f, games());
+    open_join(f);
     CHECK(f.join_focus == JoinFocus::List);
     CHECK(f.join_row == 0);
+    CHECK(join_row_open(f, 0));
     CHECK_FALSE(join_row_open(f, 1)); // v0.1.2
+    // Another version's server lights (EDIT and REMOVE take it), but nothing joins it.
     key(f, MenuInput::Down);
-    CHECK(f.join_row == 2); // past it
-    // The list again, in another order: the lit game stays lit.
-    std::vector<LanGame> again = games();
-    std::swap(again[0], again[2]);
-    mp_found(f, again);
-    CHECK(f.join_row == 0);
-    CHECK(f.lan[0].host == "HARRIER");
-    mp_found(f, games());
-    // An open game joins at once.
-    f.join_row = 0;
-    CHECK(key(f, MenuInput::Select) == MpAction::Join);
-    CHECK(f.page == MpPage::Joining);
-    CHECK(f.joining == "192.168.1.20");
-    CHECK(f.joining_host == "OSPREY");
-    CHECK(key(f, MenuInput::Back) == MpAction::CancelJoin);
+    CHECK(f.join_row == 1);
+    CHECK_FALSE(join_can_join(f));
+    CHECK(key(f, MenuInput::Select) == MpAction::None);
     CHECK(f.page == MpPage::Join);
-    // One with a password asks for it first.
-    f.join_row = 2;
+    // One with a password asks for it first; the boxes name it by its saved name.
+    key(f, MenuInput::Down);
+    CHECK(f.join_row == 2);
     CHECK(key(f, MenuInput::Select) == MpAction::None);
     CHECK(f.page == MpPage::Password);
+    CHECK(f.joining == "harrier.example.net:47900");
+    CHECK(f.joining_host == "HARRIER");
     CHECK(mp_typing(f));
     mp_type(f, "hawk");
     CHECK(f.password.text == "hawk");
     CHECK(key(f, MenuInput::Select) == MpAction::Join);
-    CHECK(f.joining == "192.168.1.22:47900");
     CHECK(f.password.text == "hawk");
+    CHECK(key(f, MenuInput::Back) == MpAction::CancelJoin);
+    CHECK(f.page == MpPage::Join);
+    // An open one joins at once, at its address as saved.
+    f.join_row = 0;
+    CHECK(key(f, MenuInput::Select) == MpAction::Join);
+    CHECK(f.page == MpPage::Joining);
+    CHECK(f.joining == "192.168.1.20");
+    CHECK(f.joining_host == "THURSDAY CREW");
+}
+
+TEST_CASE("Join tries a server that hasn't answered: ASKING... and OFFLINE (owner)") {
+    MpFront f = at_menu();
+    mp_set_servers(f, saved());
+    f.menu_row = kMpMenuJoin;
+    key(f, MenuInput::Select);
+    CHECK(f.servers[0].state == ServerState::Asking);
+    CHECK(join_row_open(f, 0));
+    CHECK(key(f, MenuInput::Select) == MpAction::Join);
+    CHECK(f.joining == "192.168.1.20");
+    key(f, MenuInput::Back);
+    mp_servers_tick(f, kServerOfflineS);
+    CHECK(f.servers[0].state == ServerState::Offline);
+    CHECK(join_row_open(f, 0));
+    CHECK(key(f, MenuInput::Select) == MpAction::Join);
+    key(f, MenuInput::Back);
+    // REFRESH: asked again from the start, OFFLINE back to ASKING; one that answered stays up.
+    mp_server_heard(f, 2, games()[2]);
+    mp_servers_refresh(f);
+    CHECK(f.servers[0].state == ServerState::Asking);
+    CHECK(f.servers[2].state == ServerState::Up);
+    CHECK(f.servers[2].quiet_s == 0.0f);
+    // Opening Join again asks every one afresh.
+    key(f, MenuInput::Back);
+    REQUIRE(f.page == MpPage::Menu);
+    key(f, MenuInput::Select);
+    CHECK(f.servers[2].state == ServerState::Asking);
 }
 
 TEST_CASE("Join takes a typed address: Tab, or down past the list") {
     MpFront f = at_menu();
-    f.menu_row = kMpMenuJoin;
-    key(f, MenuInput::Select);
-    mp_found(f, games());
+    open_join(f);
+    key(f, MenuInput::Down); // WREN'S
     key(f, MenuInput::Down); // HARRIER
     key(f, MenuInput::Down); // the address
     CHECK(f.join_focus == JoinFocus::Address);
@@ -230,8 +275,8 @@ TEST_CASE("Join takes a typed address: Tab, or down past the list") {
     mp_backspace(f);
     CHECK(key(f, MenuInput::Select) == MpAction::Join);
     CHECK(f.joining == "203.0.113.7:47815");
-    CHECK(f.joining_host.empty());
-    key(f, MenuInput::Back); // cancel
+    CHECK(f.joining_host.empty()); // typed: the game remembers it for next time
+    key(f, MenuInput::Back);       // cancel
     // Tab goes back to the list, and to the address again.
     mp_tab(f);
     CHECK(f.join_focus == JoinFocus::List);
@@ -257,14 +302,14 @@ TEST_CASE("JOIN with nothing to join is greyed: the keys and the mouse pass it b
     MpFront f = at_menu();
     f.menu_row = kMpMenuJoin;
     key(f, MenuInput::Select);
-    // Nothing found, nothing typed: on the address, and Down goes past JOIN to REFRESH.
+    // No saved servers, nothing typed: on the address, and Down goes past JOIN to REFRESH.
     CHECK(f.join_focus == JoinFocus::Address);
     CHECK_FALSE(join_can_join(f));
     key(f, MenuInput::Down);
     CHECK(f.join_focus == JoinFocus::Refresh);
     key(f, MenuInput::Left);
     CHECK(f.join_focus == JoinFocus::Refresh);
-    const MpBox join = mp_join_button(JoinFocus::Join);
+    const MpBox join = mp_join_button(kW, JoinFocus::Join);
     mp_point(f, mid_x(join), mid_y(join), false, 0, {}, kW, kH);
     CHECK(f.join_focus == JoinFocus::Refresh);
     CHECK(mp_point(f, mid_x(join), mid_y(join), true, 1, {}, kW, kH) == MpAction::None);
@@ -274,43 +319,229 @@ TEST_CASE("JOIN with nothing to join is greyed: the keys and the mouse pass it b
     CHECK(join_can_join(f));
     key(f, MenuInput::Down);
     CHECK(f.join_focus == JoinFocus::Join);
-    // The game JOIN would join drops off the list: the cursor moves off the greyed JOIN.
+    // The server JOIN would join answers with another version: the cursor moves off the greyed
+    // JOIN.
     MpFront g = at_menu();
+    mp_set_servers(g, saved());
     g.menu_row = kMpMenuJoin;
     key(g, MenuInput::Select);
-    mp_found(g, games());
     REQUIRE(g.join_focus == JoinFocus::List);
     g.join_focus = JoinFocus::Join;
-    mp_found(g, {});
+    CHECK(join_can_join(g)); // ASKING: it tries
+    mp_server_heard(g, 0, games()[1]);
     CHECK(g.join_focus == JoinFocus::Refresh);
 }
 
-TEST_CASE("Join starts on the address; the first game found takes the focus unless you've begun") {
+TEST_CASE("Join starts on the first saved server, or on the address with none") {
     MpFront f = at_menu();
     f.address.text = "192.168.0.50"; // remembered: Enter joins it
     f.menu_row = kMpMenuJoin;
     key(f, MenuInput::Select);
     CHECK(f.join_focus == JoinFocus::Address);
     CHECK(mp_typing(f));
-    // Only another version's game: nothing to light, still on the address.
-    mp_found(f, {games()[1]});
-    CHECK(f.join_focus == JoinFocus::Address);
-    // One to join, before you've done anything: it's lit.
-    mp_found(f, games());
-    CHECK(f.join_focus == JoinFocus::List);
-    CHECK(f.join_row == 0);
-    // Typing first: the list takes nothing from you.
+    CHECK(key(f, MenuInput::Select) == MpAction::Join);
+    CHECK(f.joining == "192.168.0.50");
+    // Pointing at a button doesn't take the focus off the line being typed; a click does.
     MpFront g = at_menu();
     g.menu_row = kMpMenuJoin;
     key(g, MenuInput::Select);
-    mp_type(g, "10.");
-    mp_found(g, games());
-    CHECK(g.join_focus == JoinFocus::Address);
-    // Pointing at a button doesn't take the focus off the line being typed; a click does.
-    const MpBox refresh = mp_join_button(JoinFocus::Refresh);
+    const MpBox refresh = mp_join_button(kW, JoinFocus::Refresh);
     mp_point(g, mid_x(refresh), mid_y(refresh), false, 0, {}, kW, kH);
     CHECK(g.join_focus == JoinFocus::Address);
     CHECK(mp_typing(g));
+    // With saved servers: the first one lit.
+    MpFront h = at_menu();
+    open_join(h);
+    CHECK(h.join_focus == JoinFocus::List);
+    CHECK(h.join_row == 0);
+    CHECK_FALSE(h.join_typed);
+    CHECK_FALSE(mp_typing(h));
+}
+
+TEST_CASE("ADD, EDIT and REMOVE beside the list: Right to them, Left back") {
+    MpFront f = at_menu();
+    open_join(f);
+    key(f, MenuInput::Down); // WREN'S
+    key(f, MenuInput::Right);
+    CHECK(f.join_focus == JoinFocus::Add);
+    CHECK(f.join_row == 1); // still the one EDIT and REMOVE take
+    key(f, MenuInput::Up);
+    CHECK(f.join_focus == JoinFocus::Add);
+    key(f, MenuInput::Down);
+    CHECK(f.join_focus == JoinFocus::Edit);
+    key(f, MenuInput::Down);
+    CHECK(f.join_focus == JoinFocus::Remove);
+    key(f, MenuInput::Left);
+    CHECK(f.join_focus == JoinFocus::List);
+    CHECK(f.join_row == 1);
+    // Down past REMOVE: the address line; Up from it: the list.
+    f.join_focus = JoinFocus::Remove;
+    key(f, MenuInput::Down);
+    CHECK(f.join_focus == JoinFocus::Address);
+    CHECK(f.join_typed);
+    key(f, MenuInput::Up);
+    CHECK(f.join_focus == JoinFocus::List);
+}
+
+TEST_CASE("ADD A SERVER: a name and an address, OK greyed until both are usable") {
+    MpFront f = at_menu();
+    open_join(f);
+    f.join_focus = JoinFocus::Add;
+    CHECK(key(f, MenuInput::Select) == MpAction::None);
+    REQUIRE(f.page == MpPage::ServerEdit);
+    CHECK(f.server_editing == -1);
+    CHECK(f.server_row == kServerName);
+    CHECK(f.server_name.text.empty());
+    CHECK(f.server_address.text.empty());
+    CHECK(mp_typing(f));
+    CHECK(mp_field(f) == &f.server_name);
+    CHECK_FALSE(server_ok(f));
+    // Enter goes on to the next line; on ADDRESS, back to a line that isn't usable yet.
+    key(f, MenuInput::Select);
+    CHECK(f.server_row == kServerAddress);
+    CHECK(mp_field(f) == &f.server_address);
+    mp_type(f, "10.0.0.9");
+    key(f, MenuInput::Select);
+    CHECK(f.server_row == kServerName); // no name yet
+    mp_type(f, "NEW BOX");
+    CHECK(server_ok(f));
+    key(f, MenuInput::Down);
+    key(f, MenuInput::Down);
+    CHECK(f.server_row == kServerOk);
+    CHECK_FALSE(mp_typing(f));
+    CHECK(key(f, MenuInput::Select) == MpAction::ServersSaved);
+    CHECK(f.page == MpPage::Join);
+    REQUIRE(f.servers.size() == 4);
+    CHECK(f.servers[3].server == SavedServer{"NEW BOX", "10.0.0.9"}); // on the end
+    CHECK(f.servers[3].state == ServerState::Asking);
+    CHECK(f.join_row == 3); // lit in the list
+    CHECK(f.join_focus == JoinFocus::List);
+    CHECK(mp_saved_servers(f).back() == SavedServer{"NEW BOX", "10.0.0.9"});
+    // Down past a greyed OK goes to BACK; Tab goes round the lines; Esc keeps nothing.
+    f.join_focus = JoinFocus::Add;
+    key(f, MenuInput::Select);
+    mp_type(f, "X");
+    key(f, MenuInput::Down);
+    key(f, MenuInput::Down);
+    CHECK(f.server_row == kServerBack);
+    key(f, MenuInput::Left);
+    CHECK(f.server_row == kServerBack); // OK greyed: never lit
+    mp_tab(f);
+    CHECK(f.server_row == kServerName);
+    mp_tab(f);
+    CHECK(f.server_row == kServerAddress);
+    mp_type(f, "1.2.3.4");
+    mp_tab(f);
+    CHECK(f.server_row == kServerOk);
+    CHECK(key(f, MenuInput::Back) == MpAction::None);
+    CHECK(f.page == MpPage::Join);
+    CHECK(f.servers.size() == 4);
+}
+
+TEST_CASE("EDIT SERVER changes the lit one where it is; a new address asks again") {
+    MpFront f = at_menu();
+    open_join(f);
+    f.join_row = 2; // HARRIER, up with a password
+    f.join_focus = JoinFocus::Edit;
+    key(f, MenuInput::Select);
+    REQUIRE(f.page == MpPage::ServerEdit);
+    CHECK(f.server_editing == 2);
+    CHECK(f.server_name.text == "HARRIER");
+    CHECK(f.server_address.text == "harrier.example.net:47900");
+    CHECK(front_sample(f, nullptr, 0).server_new == false);
+    for (int i = 0; i < 7; ++i) {
+        mp_backspace(f);
+    }
+    mp_type(f, "HAWK'S");
+    key(f, MenuInput::Select); // to ADDRESS
+    key(f, MenuInput::Select); // to OK
+    CHECK(key(f, MenuInput::Select) == MpAction::ServersSaved);
+    REQUIRE(f.servers.size() == 3);
+    CHECK(f.servers[2].server.name == "HAWK'S");
+    CHECK(f.servers[2].state == ServerState::Up); // the same address: what it said still holds
+    CHECK(f.join_row == 2);
+    // A new address: asked again from the start.
+    f.join_focus = JoinFocus::Edit;
+    key(f, MenuInput::Select);
+    key(f, MenuInput::Down);
+    mp_type(f, "0");
+    key(f, MenuInput::Select);
+    CHECK(key(f, MenuInput::Select) == MpAction::ServersSaved);
+    CHECK(f.servers[2].server.address == "harrier.example.net:479000");
+    CHECK(f.servers[2].state == ServerState::Asking);
+    CHECK(f.servers[1].server.name == "WREN'S"); // the others where they were
+}
+
+TEST_CASE("REMOVE asks first, NO lit; YES takes the lit server off the list") {
+    MpFront f = at_menu();
+    open_join(f);
+    f.join_row = 1;
+    f.join_focus = JoinFocus::Remove;
+    CHECK(key(f, MenuInput::Select) == MpAction::None);
+    REQUIRE(f.page == MpPage::ServerRemove);
+    CHECK(f.remove_button == 1); // NO (owner)
+    CHECK(key(f, MenuInput::Select) == MpAction::None);
+    CHECK(f.page == MpPage::Join);
+    CHECK(f.servers.size() == 3);
+    key(f, MenuInput::Select);
+    key(f, MenuInput::Left);
+    CHECK(key(f, MenuInput::Back) == MpAction::None); // Esc: NO, whatever's lit
+    CHECK(f.servers.size() == 3);
+    key(f, MenuInput::Select);
+    key(f, MenuInput::Left);
+    CHECK(f.remove_button == 0);
+    CHECK(key(f, MenuInput::Select) == MpAction::ServersSaved);
+    CHECK(f.page == MpPage::Join);
+    REQUIRE(f.servers.size() == 2);
+    CHECK(f.servers[0].server.name == "THURSDAY CREW");
+    CHECK(f.servers[1].server.name == "HARRIER");
+    CHECK(f.join_row == 1);
+    CHECK(f.join_focus == JoinFocus::Remove);
+    // The last one gone: EDIT and REMOVE greyed, the keys on ADD.
+    key(f, MenuInput::Select);
+    key(f, MenuInput::Left);
+    key(f, MenuInput::Select);
+    key(f, MenuInput::Select);
+    key(f, MenuInput::Left);
+    CHECK(key(f, MenuInput::Select) == MpAction::ServersSaved);
+    CHECK(f.servers.empty());
+    CHECK(f.join_focus == JoinFocus::Add);
+}
+
+TEST_CASE("ADD is greyed at 50 saved servers; EDIT and REMOVE with none") {
+    MpFront f = at_menu();
+    f.menu_row = kMpMenuJoin;
+    key(f, MenuInput::Select);
+    CHECK(join_side_open(f, JoinFocus::Add));
+    CHECK_FALSE(join_side_open(f, JoinFocus::Edit));
+    CHECK_FALSE(join_side_open(f, JoinFocus::Remove));
+    // An empty list: Up from the address is ADD, and past it (EDIT, REMOVE greyed) the address.
+    key(f, MenuInput::Up);
+    CHECK(f.join_focus == JoinFocus::Add);
+    key(f, MenuInput::Down);
+    CHECK(f.join_focus == JoinFocus::Address);
+    key(f, MenuInput::Up);
+    key(f, MenuInput::Left);
+    CHECK(f.join_focus == JoinFocus::Address);
+    f.join_focus = JoinFocus::Edit; // (never lit with none, but its Enter does nothing)
+    CHECK(key(f, MenuInput::Select) == MpAction::None);
+    CHECK(f.page == MpPage::Join);
+    // 50: ADD greyed, Right from the list goes to EDIT; more than 50 from the file are dropped.
+    std::vector<SavedServer> many;
+    for (std::size_t i = 0; i < kMaxServers + 3; ++i) {
+        many.push_back({"BOX " + std::to_string(i), "10.0.0." + std::to_string(i)});
+    }
+    mp_set_servers(f, many);
+    CHECK(f.servers.size() == kMaxServers);
+    CHECK_FALSE(join_side_open(f, JoinFocus::Add));
+    f.join_focus = JoinFocus::List;
+    key(f, MenuInput::Right);
+    CHECK(f.join_focus == JoinFocus::Edit);
+    key(f, MenuInput::Up);
+    CHECK(f.join_focus == JoinFocus::Edit); // past the greyed ADD: nowhere
+    f.join_focus = JoinFocus::Add;
+    CHECK(key(f, MenuInput::Select) == MpAction::None);
+    CHECK(f.page == MpPage::Join);
 }
 
 TEST_CASE("The screens' data: the page's state, and the lobby's from your seat") {
@@ -348,25 +579,23 @@ TEST_CASE("The screens' data: the page's state, and the lobby's from your seat")
     CHECK(m.players.empty());
 }
 
-TEST_CASE("A long list scrolls to keep the lit game in sight") {
+TEST_CASE("A long list scrolls to keep the lit server in sight") {
     MpFront f = at_menu();
+    std::vector<SavedServer> many;
+    for (int i = 0; i < 7; ++i) {
+        many.push_back({"BOX " + std::to_string(i), "10.0.0." + std::to_string(i)});
+    }
+    mp_set_servers(f, many);
     f.menu_row = kMpMenuJoin;
     key(f, MenuInput::Select);
-    std::vector<LanGame> many;
-    for (int i = 0; i < 7; ++i) {
-        many.push_back({"HOST" + std::to_string(i), MpMode::CoopEscalation, 1, 8, "0.1.1", false,
-                        "10.0.0." + std::to_string(i)});
-    }
-    mp_found(f, many);
     for (int i = 0; i < 6; ++i) {
         key(f, MenuInput::Down);
     }
     CHECK(f.join_row == 6);
     CHECK(f.join_top == 6 - kMpListShown + 1);
-    key(f, MenuInput::Up);
-    key(f, MenuInput::Up);
-    key(f, MenuInput::Up);
-    key(f, MenuInput::Up);
+    for (int i = 0; i < 4; ++i) {
+        key(f, MenuInput::Up);
+    }
     CHECK(f.join_row == 2);
     CHECK(f.join_top == 2);
 }
@@ -453,23 +682,57 @@ TEST_CASE("The mouse lights what it points at, and a click does it") {
     CHECK(f.settings.max_players == 7);
     const MpBox open = mp_host_row(kHostOpen);
     CHECK(mp_point(f, mid_x(open), mid_y(open), true, 1, {}, kW, kH) == MpAction::OpenLobby);
-    // Join: a click lights a game, a double click joins it.
+    // Join: a click lights a server, a double click joins it.
+    mp_set_servers(f, saved());
     mp_to_join(f);
-    mp_found(f, games());
+    const std::vector<LanGame> heard = games();
+    for (std::size_t i = 0; i < heard.size(); ++i) {
+        mp_server_heard(f, i, heard[i]);
+    }
     const MpBox harrier = mp_join_game(kW, 2);
     CHECK(mp_point(f, mid_x(harrier), mid_y(harrier), true, 1, {}, kW, kH) == MpAction::None);
     CHECK(f.join_row == 2);
     const MpBox wren = mp_join_game(kW, 1);
-    mp_point(f, mid_x(wren), mid_y(wren), true, 2, {}, kW, kH);
-    CHECK(f.join_row == 2); // another version's: not even lit
+    CHECK(mp_point(f, mid_x(wren), mid_y(wren), true, 2, {}, kW, kH) == MpAction::None);
+    CHECK(f.join_row == 1); // another version's: lit (for EDIT and REMOVE), never joined
     CHECK(f.page == MpPage::Join);
     const MpBox osprey = mp_join_game(kW, 0);
     CHECK(mp_point(f, mid_x(osprey), mid_y(osprey), true, 2, {}, kW, kH) == MpAction::Join);
     CHECK(f.joining == "192.168.1.20");
     const MpBox cancel = mp_dialog_button(kW, kH, MpPage::Joining, 0);
     CHECK(mp_point(f, mid_x(cancel), mid_y(cancel), true, 1, {}, kW, kH) == MpAction::CancelJoin);
-    const MpBox refresh = mp_join_button(JoinFocus::Refresh);
+    const MpBox refresh = mp_join_button(kW, JoinFocus::Refresh);
     CHECK(mp_point(f, mid_x(refresh), mid_y(refresh), true, 1, {}, kW, kH) == MpAction::Refresh);
+    // Beside the list (#388): pointing lights one only once the keys are among them; a click
+    // presses it.
+    f.join_focus = JoinFocus::List;
+    const MpBox edit_box = mp_join_button(kW, JoinFocus::Edit);
+    CHECK(edit_box.x >= mp_join_list(kW).x + mp_join_list(kW).w); // beside the list, not on it
+    CHECK(edit_box.x + edit_box.w <= static_cast<float>(kW) - 24.0f);
+    mp_point(f, mid_x(edit_box), mid_y(edit_box), false, 0, {}, kW, kH);
+    CHECK(f.join_focus == JoinFocus::List);
+    f.join_row = 0;
+    CHECK(mp_point(f, mid_x(edit_box), mid_y(edit_box), true, 1, {}, kW, kH) == MpAction::None);
+    REQUIRE(f.page == MpPage::ServerEdit);
+    CHECK(f.server_name.text == "THURSDAY CREW");
+    const MpBox address_box = mp_server_field(kW, kH, kServerAddress);
+    mp_point(f, mid_x(address_box), mid_y(address_box), true, 1, {}, kW, kH);
+    CHECK(f.server_row == kServerAddress);
+    const MpBox ok_box = mp_dialog_button(kW, kH, MpPage::ServerEdit, 0);
+    mp_point(f, mid_x(ok_box), mid_y(ok_box), false, 0, {}, kW, kH);
+    CHECK(f.server_row == kServerAddress); // pointing doesn't take the line being typed
+    CHECK(mp_point(f, mid_x(ok_box), mid_y(ok_box), true, 1, {}, kW, kH) == MpAction::ServersSaved);
+    CHECK(f.page == MpPage::Join);
+    const MpBox remove_box = mp_join_button(kW, JoinFocus::Remove);
+    mp_point(f, mid_x(remove_box), mid_y(remove_box), true, 1, {}, kW, kH);
+    REQUIRE(f.page == MpPage::ServerRemove);
+    const MpBox no_box = mp_remove_button(kW, kH, 1);
+    const MpBox yes_box = mp_remove_button(kW, kH, 0);
+    CHECK(no_box.x > yes_box.x);
+    CHECK(mp_point(f, mid_x(yes_box), mid_y(yes_box), true, 1, {}, kW, kH) ==
+          MpAction::ServersSaved);
+    CHECK(f.servers.size() == 2);
+    CHECK(f.servers[0].server.name == "WREN'S");
     // The lobby: only the buttons that can be chosen light.
     mp_to_lobby(f);
     const LobbyView v = view_of(true, false, false);

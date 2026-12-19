@@ -42,7 +42,8 @@
 //                     mp-hangar-vault (Banks Shared's VAULT), mp-hangar-refused (and
 //                     INSUFFICIENT FUNDS), mp-give-save,
 //                     mp-ip-list, mp-ip-add, mp-ip-pilots, mp-coop-saves (Host game's
-//                     list) or players: multiplayer's
+//                     list), mp-server-add, mp-server-edit, mp-server-remove (Join's
+//                     saved servers, #388) or players: multiplayer's
 //                     screens from samples (design/multiplayer.md)
 //     --game-dir DIR  developer tool: the save slots and settings.txt in DIR instead of the
 //                     game directory (design/saves.md)
@@ -120,6 +121,7 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <cstdarg>
 #include <cstddef>
@@ -128,7 +130,9 @@
 #include <cstdlib>
 #include <cstring>
 #include <deque>
+#include <future>
 #include <initializer_list>
+#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -611,7 +615,8 @@ int parse_options(int argc, char** argv, Options& out) {
                              "mp-rules-mid, mp-rules-end, mp-rules-guest, mp-lobby-bots, "
                              "mp-lobby-ruled, mp-bot-fill, mp-bot-panel, mp-bot-edit, "
                              "scoreboard-bots, players-bots, mp-leave, mp-leave-host, "
-                             "scoreboard-vault or scoreboard-left\n");
+                             "scoreboard-vault, scoreboard-left, mp-server-add, "
+                             "mp-server-edit or mp-server-remove\n");
                 return 2;
             }
         } else if (std::strcmp(argv[i], "--fits") == 0 && has_value) {
@@ -2470,15 +2475,21 @@ int main(int argc, char** argv) {
         mp.version = WOF_BUILD;
         MpIdentity mp_id;
         bool mp_known = false; // multiplayer.txt has your name and key (or they were just made)
-        // The Join screen's LAN list: the answers heard, and how long since each.
+        // Join's saved servers (#388): each asked for its status every 2 s (the LAN list's
+        // broadcast is hidden for now). A host name's address is looked up on a worker, as
+        // net::lookup waits on DNS, once a visit (and again on REFRESH); a lookup dropped while
+        // still waiting is kept until it's done, as a std::async future waits as it goes.
         net::LanSearch lan;
         bool lan_on = false;
         float lan_ask_s = 0.0f;
-        struct HeardGame {
-            LanGame game;
-            float age_s = 0.0f;
+        bool was_on_join = false;
+        struct Lookup {
+            std::future<std::string> pending;
+            std::string ip; // "" until found, or if it can't be
+            bool done = false;
         };
-        std::vector<HeardGame> lan_heard;
+        std::map<std::string, Lookup> lookups;
+        std::vector<std::future<std::string>> lookups_dropped;
         std::string lan_address;            // this PC's, for Host setup
         Uint64 lobby_at = SDL_GetTicksNS(); // the lobby's own clock (the countdown, the pings)
         // Your pilot from the command line: --name, or one of the defaults (or multiplayer.txt's).
@@ -3806,6 +3817,12 @@ int main(int argc, char** argv) {
             }
             return std::nullopt;
         };
+        // Whom a status question (a saved server's, the LAN list's) is answered from (#388):
+        // anyone, the internet too, but those the IP list keeps out; the host's own PC always.
+        const auto answers = [&](std::string_view ip) {
+            const bool own = ip == "127.0.0.1" || (!lan_address.empty() && ip == lan_address);
+            return status_answered(mp_id.lists, mp.settings.whitelist, ip, own);
+        };
         // Host setup's OPEN LOBBY (or --host --lobby): the game opens, the host in seat 0.
         const auto host_lobby = [&]() {
             if (!start_net()) {
@@ -3836,7 +3853,8 @@ int main(int argc, char** argv) {
             o.timeout_ms = timeout_ms();
             o.tuning = to_tuning(tuning);
             o.keys = keys;
-            o.admit = admit; // the IP list and the name rule (#338 PR 7)
+            o.admit = admit;     // the IP list and the name rule (#338 PR 7)
+            o.answers = answers; // and who hears its status (#388)
             o.ping_limit_ms = mp.settings.ping_limit_ms;
             if (!host_link.open(o, open_lobby(mp.settings, mp.pilot, plane))) {
                 SDL_Log("multiplayer: can't host on port %d", mp.settings.port);
@@ -4135,10 +4153,19 @@ int main(int argc, char** argv) {
                 join_link.request(ready ? Request::NotReady : Request::Ready);
             }
         };
-        // The LAN list: asked again now, from empty.
-        const auto lan_refresh = [&]() {
-            lan_heard.clear();
-            mp_found(mp, {});
+        // Join's host names looked up afresh (a lookup still waiting is kept until it's done).
+        const auto forget_lookups = [&]() {
+            for (auto& [host, l] : lookups) {
+                if (l.pending.valid()) {
+                    lookups_dropped.push_back(std::move(l.pending));
+                }
+            }
+            lookups.clear();
+        };
+        // REFRESH: every saved server asked again, at once (#388).
+        const auto servers_refresh = [&]() {
+            mp_servers_refresh(mp);
+            forget_lookups();
             lan_ask_s = 0.0f;
         };
         // The title's Multiplayer: the name screen the first time, else the menu.
@@ -4148,6 +4175,7 @@ int main(int argc, char** argv) {
             mp.settings = mp_id.host;
             mp.lists = mp_id.lists;
             mp.address.text = mp_id.address;
+            mp_set_servers(mp, mp_id.servers); // Join's saved servers (#388)
             mp_open(mp, mp_known);
             in_mp = true;
             if (start_net()) {
@@ -4286,7 +4314,12 @@ int main(int argc, char** argv) {
                 join_game(mp.joining, mp.password.text);
                 break;
             case MpAction::Refresh:
-                lan_refresh();
+                servers_refresh();
+                break;
+            case MpAction::ServersSaved: // a saved server added, changed or removed (#388)
+                mp_id.servers = mp_saved_servers(mp);
+                save_mp_id();
+                lan_ask_s = 0.0f; // a new or changed one asked at once
                 break;
             case MpAction::CancelJoin:
                 end_network();
@@ -4431,8 +4464,9 @@ int main(int argc, char** argv) {
                 o.save = coop_name;
                 o.timeout_ms = timeout_ms();
                 o.tuning = to_tuning(tuning);
-                o.keys = keys;   // the key the host's own save is under
-                o.admit = admit; // the IP list and the name rule (#338 PR 7)
+                o.keys = keys;       // the key the host's own save is under
+                o.admit = admit;     // the IP list and the name rule (#338 PR 7)
+                o.answers = answers; // and who hears its status (#388)
                 o.ping_limit_ms = mp.settings.ping_limit_ms;
                 if (lan_address.empty()) {
                     lan_address = net::local_address(); // (the whitelist lets this PC in)
@@ -4457,7 +4491,8 @@ int main(int argc, char** argv) {
                        : mp_known               ? mp_id.name
                                                 : pilot_name;
             mp.address.text = mp_id.address;
-            mp.password.text = opts.password; // so a wrong one is refused as wrong
+            mp_set_servers(mp, mp_id.servers); // for Join, if the join doesn't work
+            mp.password.text = opts.password;  // so a wrong one is refused as wrong
             at_front = true;
             in_mp = true;
             mp_joining(mp, opts.join, "");
@@ -6481,21 +6516,59 @@ int main(int argc, char** argv) {
                 tuning.rules.rederive();
             }
 
-            // The Join screen's LAN list: asked every 2 s, a game gone quiet for 7 s dropped.
-            if (in_mp && at_front && mp.page == MpPage::Join && net_up) {
+            // Join's saved servers (#388): each asked every 2 s at its IP and port (a host name's
+            // looked up first, and asked as soon as it's found); silent for 6 s, OFFLINE.
+            std::erase_if(lookups_dropped, [](const std::future<std::string>& p) {
+                return p.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
+            });
+            const bool on_join = in_mp && at_front && net_up &&
+                                 (mp.page == MpPage::Join || mp.page == MpPage::ServerEdit ||
+                                  mp.page == MpPage::ServerRemove || mp.page == MpPage::Password);
+            if (on_join && !was_on_join) { // Join opened: host names looked up afresh
+                forget_lookups();
+                lan_ask_s = 0.0f;
+            }
+            was_on_join = on_join;
+            if (on_join) {
                 if (!lan_on) {
                     lan_on = lan.start();
                 }
+                mp_servers_tick(mp, lobby_dt);
                 lan_ask_s -= lobby_dt;
-                if (lan_on && lan_ask_s <= 0.0f) {
+                const bool ask_all = lan_on && lan_ask_s <= 0.0f;
+                if (ask_all) {
                     lan_ask_s = 2.0f;
-                    lan.ask(kDefaultPort);
                 }
-                for (HeardGame& h : lan_heard) {
-                    h.age_s += lobby_dt;
+                std::vector<std::optional<net::Address>> asked_at(mp.servers.size());
+                for (std::size_t i = 0; i < mp.servers.size(); ++i) {
+                    const std::optional<net::Address> a =
+                        net::parse_address(mp.servers[i].server.address);
+                    if (!a) {
+                        continue; // never answers: OFFLINE
+                    }
+                    std::string ip = a->host;
+                    bool found_now = false;
+                    if (!ip_ok(ip)) {
+                        Lookup& l = lookups[a->host];
+                        if (!l.done && !l.pending.valid()) {
+                            l.pending = std::async(std::launch::async, net::lookup, a->host);
+                        }
+                        if (l.pending.valid() && l.pending.wait_for(std::chrono::seconds(0)) ==
+                                                     std::future_status::ready) {
+                            l.ip = l.pending.get();
+                            l.done = true;
+                            found_now = true;
+                        }
+                        ip = l.ip;
+                    }
+                    if (ip.empty()) {
+                        continue; // still looking, or not found: OFFLINE in time
+                    }
+                    asked_at[i] = net::Address{ip, a->port};
+                    if (lan_on && (ask_all || found_now)) {
+                        lan.ask(*asked_at[i]);
+                    }
                 }
-                bool changed =
-                    std::erase_if(lan_heard, [](const HeardGame& h) { return h.age_s > 7.0f; }) > 0;
                 for (const net::LanGame& g : lan.found()) {
                     LanGame seen;
                     seen.host = g.reply.host;
@@ -6506,28 +6579,13 @@ int main(int argc, char** argv) {
                         g.reply.protocol == kNetProtocol ? g.reply.version : g.reply.version + "?";
                     seen.locked = g.reply.password;
                     seen.save = g.reply.save; // its co-op save (design/coop_saves.md)
-                    seen.address = net::address_text(net::Address{g.ip, g.reply.port});
-                    const auto same =
-                        std::find_if(lan_heard.begin(), lan_heard.end(), [&](const HeardGame& h) {
-                            return h.game.address == seen.address;
-                        });
-                    if (same == lan_heard.end()) {
-                        lan_heard.push_back({seen, 0.0f});
-                        changed = true;
-                    } else {
-                        changed =
-                            changed ||
-                            !(same->game.host == seen.host && same->game.players == seen.players &&
-                              same->game.locked == seen.locked && same->game.save == seen.save);
-                        *same = HeardGame{seen, 0.0f};
+                    // Every server asked there (the same address saved twice: both).
+                    for (std::size_t i = 0; i < asked_at.size(); ++i) {
+                        if (asked_at[i] && asked_at[i]->host == g.ip &&
+                            asked_at[i]->port == g.port) {
+                            mp_server_heard(mp, i, seen);
+                        }
                     }
-                }
-                if (changed) {
-                    std::vector<LanGame> games;
-                    for (const HeardGame& h : lan_heard) {
-                        games.push_back(h.game);
-                    }
-                    mp_found(mp, std::move(games));
                 }
             }
             // The lobby: a button that can't be chosen now isn't left lit (nor a pilot gone).
