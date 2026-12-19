@@ -32,13 +32,6 @@ RulesContext single(bool allied = false) {
     return ctx;
 }
 
-bool red(const RulesContext& ctx, const GameRules& r, RuleId id) {
-    const std::vector<RuleLine> lines = rules_lines(ctx, r);
-    const RuleLine* l = find(lines, id);
-    REQUIRE(l != nullptr);
-    return l->red;
-}
-
 bool greyed(const RulesContext& ctx, const GameRules& r, RuleId id) {
     const std::vector<RuleLine> lines = rules_lines(ctx, r);
     const RuleLine* l = find(lines, id);
@@ -48,7 +41,7 @@ bool greyed(const RulesContext& ctx, const GameRules& r, RuleId id) {
 
 } // namespace
 
-TEST_CASE("The rules' defaults are today's game, and nothing on them is red") {
+TEST_CASE("The rules' defaults are today's game") {
     const RulesContext mp;
     const GameRules r = default_rules(mp);
     CHECK(r.enemy_nations == kEnemyGermany);
@@ -73,7 +66,6 @@ TEST_CASE("The rules' defaults are today's game, and nothing on them is red") {
     CHECK(r.banks == BanksRule::Individual);
     CHECK(r.multiplier == MultiplierRule::Timed);
     CHECK(r.mult_timer_s == 20);
-    CHECK_FALSE(rules_red(mp, r));
     // The timed rules are what the tuning keys they replace were (#361, step 2): Delay 10 s
     // (mp.respawn_s), Runway Time 30 s (mp.base_s), Vote Timer 15 s (mp.sos_confirm_s), Runway
     // Cooldown 2 min (base.closed_s), Mult. Timer 20 s (score.chain_window_s, still the chain's own
@@ -82,8 +74,6 @@ TEST_CASE("The rules' defaults are today's game, and nothing on them is red") {
     CHECK(static_cast<float>(r.cooldown_s) == kTrainingRunwayS);
     // A slot's German pilot fights both Allied nations by default (owner).
     CHECK(default_rules(single()).enemy_nations == (kEnemyUS | kEnemyUK));
-    CHECK_FALSE(rules_red(single(), default_rules(single())));
-    CHECK_FALSE(rules_red(single(true), default_rules(single(true))));
 }
 
 TEST_CASE("The page has the three sections in the spec's order, RESET TO DEFAULTS above BACK") {
@@ -201,118 +191,6 @@ TEST_CASE("A row that applies only to some of its parent's choices is greyed, or
     CHECK(line_choosable(*find(lines, RuleId::EnemyUS)));
 }
 
-TEST_CASE("Red-Settings: each easier choice of the spec's table is red, and no other") {
-    const RulesContext mp;
-    GameRules r;
-    const auto only = [&](RuleId id) { // exactly this line red
-        const std::vector<RuleLine> lines = rules_lines(mp, r);
-        for (const RuleLine& l : lines) {
-            CAPTURE(l.label);
-            CHECK(l.red == (l.id == id));
-        }
-        CHECK(rules_red(mp, r));
-    };
-
-    r = {};
-    r.waves = WaveScaling::Quarter;
-    only(RuleId::Waves);
-    r.waves = WaveScaling::Half;
-    only(RuleId::Waves);
-    r.waves = WaveScaling::Double;
-    CHECK_FALSE(rules_red(mp, r));
-
-    r = {};
-    r.enemy_aim = EnemyAim::Tight; // the enemy misses more: easier
-    only(RuleId::EnemyAim);
-
-    r = {};
-    r.collisions = Collisions::Off;
-    only(RuleId::Collisions);
-    r.collisions = Collisions::EnemiesOnly;
-    only(RuleId::Collisions);
-
-    r = {};
-    r.runway = RunwayUsage::Open;
-    only(RuleId::Runway); // and its greyed SOS rows aren't red
-    r = {};
-    r.runway = RunwayUsage::Once;
-    CHECK_FALSE(rules_red(mp, r));
-    r = {};
-    r.cooldown_s = 90;
-    only(RuleId::Cooldown);
-    r.cooldown_s = 150;
-    CHECK_FALSE(rules_red(mp, r));
-    r.runway = RunwayUsage::Once; // a short cooldown under Once doesn't apply
-    r.cooldown_s = 30;
-    CHECK_FALSE(rules_red(mp, r));
-
-    r = {};
-    r.sos = SosRule::Unlimited;
-    only(RuleId::Sos);
-    for (SosRule s : {SosRule::Disabled, SosRule::OncePerGame, SosRule::OncePerPlayer}) {
-        r.sos = s;
-        CHECK_FALSE(rules_red(mp, r));
-    }
-
-    r = {};
-    r.player_aim = PlayerAim::None;
-    only(RuleId::PlayerAim);
-    for (PlayerAim a : {PlayerAim::Loose, PlayerAim::Tight}) {
-        r.player_aim = a;
-        CHECK_FALSE(rules_red(mp, r));
-    }
-
-    r = {};
-    r.life = LifeRule::Instant;
-    only(RuleId::Life);
-    r.life = LifeRule::TimeDelay;
-    r.delay_s = 5;
-    only(RuleId::Delay);
-    r.delay_s = 15;
-    CHECK_FALSE(rules_red(mp, r));
-    r.life = LifeRule::Permadeath;
-    CHECK_FALSE(rules_red(mp, r));
-    r.life = LifeRule::WaveClear;
-    CHECK_FALSE(rules_red(mp, r));
-
-    r = {};
-    r.return_window_s = 45;
-    only(RuleId::ReturnWindow);
-    r.return_window_s = 15;
-    CHECK_FALSE(rules_red(mp, r));
-
-    r = {};
-    r.voting = SosVoting::Open;
-    only(RuleId::Voting);
-
-    r = {};
-    r.sos_window_s = 60;
-    only(RuleId::SosWindow);
-    r.sos_window_s = 15;
-    CHECK_FALSE(rules_red(mp, r));
-
-    // A greyed row is never red (owner): Open voting with the SOS disabled.
-    r = {};
-    r.sos = SosRule::Disabled;
-    r.voting = SosVoting::Open;
-    r.sos_window_s = 60;
-    CHECK_FALSE(rules_red(mp, r));
-
-    // Rows never red, whatever their choice (owner).
-    r = {};
-    r.enemy_nations = kEnemyUS | kEnemyGermany | kEnemyUK;
-    r.style = FightStyle::HitRun;
-    r.friendly_fire = FriendlyFire::None;
-    r.penalty = Penalty::PlusMinus;
-    r.runway_time_s = 60;
-    r.vote_s = 30;
-    r.points = PointsRule::Individual;
-    r.banks = BanksRule::Shared;
-    r.multiplier = MultiplierRule::Persistent;
-    r.mult_timer_s = 60;
-    CHECK_FALSE(rules_red(mp, r));
-}
-
 TEST_CASE("Singleplayer's page: its own rows, the other side's nations, Germany fixed for Allies") {
     const RulesContext german = single(false);
     const std::vector<RuleLine> lines = rules_lines(german, default_rules(german));
@@ -341,11 +219,14 @@ TEST_CASE("Singleplayer's page: its own rows, the other side's nations, Germany 
     CHECK(germany->value == "X");
     CHECK(find(theirs, RuleId::EnemyUS) == nullptr);
 
-    // An older slot's imports can be red there too (owner): Tight, Enemies Only.
+    // An older slot's imports show there too (owner): Tight, Enemies Only.
     GameRules r = default_rules(german);
     r.collisions = Collisions::EnemiesOnly;
-    CHECK(red(german, r, RuleId::Collisions));
-    CHECK(rules_red(german, r));
+    const std::vector<RuleLine> imported = rules_lines(german, r);
+    const RuleLine* collisions = find(imported, RuleId::Collisions);
+    REQUIRE(collisions != nullptr);
+    CHECK(collisions->value == "ENEMIES ONLY");
+    CHECK_FALSE(collisions->greyed);
     CHECK_FALSE(rule_hint(german, RuleId::Collisions, r).empty());
 }
 
@@ -367,7 +248,7 @@ TEST_CASE("Every line that can be lit says what its choice does") {
     CHECK(rule_hint(RulesContext{}, RuleId::Life, r) == "Permadeath: no respawning.");
 }
 
-TEST_CASE("The lobby's summary: only what's changed, red flagged, and + N MORE past the panel") {
+TEST_CASE("The lobby's summary: only what's changed, and + N MORE past the panel") {
     CHECK(rules_summary(GameRules{}, 8, 20).size() == 1);
     CHECK(rules_summary(GameRules{}, 8, 20)[0].label == "DEFAULT RULES");
 
@@ -377,11 +258,9 @@ TEST_CASE("The lobby's summary: only what's changed, red flagged, and + N MORE p
     const std::vector<SummaryLine> two = rules_summary(r, 8, 22);
     REQUIRE(two.size() == 2);
     CHECK(two[0].label == "WAVE SCALING");
-    CHECK(two[0].value == "1:2");
-    CHECK(two[0].red);
+    CHECK(two[0].value == "1:2"); // an easier choice, listed like any other (#389)
     CHECK(two[1].label == "LIFE RULE");
     CHECK(two[1].value == "PERMADEATH");
-    CHECK_FALSE(two[1].red);
     // Two spaces at least between them: in 20, PERMADEATH goes under its label.
     const std::vector<SummaryLine> under = rules_summary(r, 8, 20);
     REQUIRE(under.size() == 3);

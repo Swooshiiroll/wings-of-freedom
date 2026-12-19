@@ -117,11 +117,7 @@ void draw_rules_page(SDL_Renderer* r, const RulesContext& ctx, const GameRules& 
             if (steps) {
                 value = "< " + value + " >";
             }
-            const SDL_Color c = l.greyed  ? kOff
-                                : l.red   ? kBad // Red-Settings: easier than the defaults
-                                : l.fixed ? kDim
-                                : lit     ? kTitle
-                                          : kText;
+            const SDL_Color c = l.greyed ? kOff : l.fixed ? kDim : lit ? kTitle : kText;
             text_right(r, x + kListW - 6.0f, ty, value, c);
             break;
         }
@@ -159,7 +155,7 @@ void draw_rules_sample(SDL_Renderer* r, bool allied_pilot, int view_w, int view_
     ctx.allied_pilot = allied_pilot;
     ctx.fixed_later = true; // a slot not flown yet: the yellow warning
     GameRules rules = default_rules(ctx);
-    // Half the enemies, and collisions Enemies Only: both red, on a slot not flown yet.
+    // Half the enemies, and collisions Enemies Only, on a slot not flown yet.
     rules.waves = WaveScaling::Half;
     rules.collisions = Collisions::EnemiesOnly;
     const std::vector<RuleLine> lines = rules_lines(ctx, rules);

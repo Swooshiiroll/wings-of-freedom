@@ -2803,8 +2803,6 @@ int main(int argc, char** argv) {
         const auto sp_rules = [&](bool for_training) {
             return run_rules(slot_rules, inside_save, for_training);
         };
-        // Whether this run's rules are easier than the defaults (Red-Settings): it earns no looks.
-        bool run_red = false;
         // The next Escalation run's enemy (design/aircraft_roster.md): one of the slot's nations
         // ticked (#361), at random from the run's seed so it repeats.
         const auto run_enemy = [&]() {
@@ -2892,9 +2890,6 @@ int main(int argc, char** argv) {
             } else {
                 world.match.rules = sp_rules(training); // the slot's (#361)
             }
-            // (A network game's by the lobby's page, its rows the multiplayer ones.)
-            run_red =
-                rules_red(RulesContext{mp_host, false, false, false, false}, world.match.rules);
             seat_names.clear();
             if (mp_host) {
                 // A network game's host: a seat for each player (the lobby's, or --players), each
@@ -3647,7 +3642,7 @@ int main(int argc, char** argv) {
                 }
                 MpSave& save = host_saves[static_cast<std::size_t>(seat_save[i])];
                 if (seat_save_tick(save.progress, world, static_cast<int>(i),
-                                   battle_cleared - waves_from[i], !run_red, vault)) {
+                                   battle_cleared - waves_from[i], vault)) {
                     write_host_save(save);
                     seat_save_changed(static_cast<int>(i));
                 }
@@ -5535,9 +5530,8 @@ int main(int argc, char** argv) {
         // new bests. Never in training, and never in a shot.
         const auto note_unlocks = [&]() {
             const int line_at = line_step(player_type);
-            // Easier rules than the defaults (Red-Settings, #361) earn no looks, and set no bests
-            // either (owner, 2026-12-15).
-            if (shot_mode || run_red || line_at < 0 || !has_looks(player_type)) {
+            // Under any game rules (Red-Settings removed, owner 2026-12-18, #389).
+            if (shot_mode || line_at < 0 || !has_looks(player_type)) {
                 return;
             }
             PlaneProgress& p =

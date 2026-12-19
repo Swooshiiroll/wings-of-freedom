@@ -200,6 +200,14 @@ them under its version (see CLAUDE.md, "Releasing").
   - **A joiner's seat:** a plane due to it for its last pilot (`due_fit`) isn't theirs.
   - **News:** a player's game words JOINED and LEFT with `roster_notice`, a bot's coming and
     going being no news.
+- **Red-Settings removed** (#389; owner, 2026-12-18): both halves.
+  - **No red values:** `RuleLine::red`, `SummaryLine::red` and `rules_red` are gone, so the Rules
+    page, the lobby's GAME RULES and its summary draw every choice alike.
+  - **Looks under any rules:** the Ace/Experte and Tour Complete looks and the bests are earned
+    under any game rules. Singleplayer's `run_red` is gone, and multiplayer's `seat_save_tick`
+    loses its `looks` flag.
+  - The design docs (`bots_and_rules.md`, `paint_unlocks.md`, `coop_saves.md`, `multiplayer.md`)
+    say so, keeping the old red choices as history. No save, setting, tuning or protocol change.
 - **The Hangar paint menu takes the fitting screen's keys, and a BACK button** (#383; owner,
   2026-12-17). `ShowcaseRow` (nation row, planes, BACK) and `showcase_side`:
   - **Keys:** Right opens a plane's looks, and Left goes back from them or leaves from the planes.

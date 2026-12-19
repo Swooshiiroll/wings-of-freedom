@@ -71,8 +71,8 @@ The singleplayer Escalation (`flight.md`, Waves; `base.md`), flown together agai
     2026-12-13), and it has no Quit.
   - **Paint looks:** PAINT picks any look your multiplayer save owns, and multiplayer games
     **earn** the Ace and Tour Complete looks into it, by singleplayer's goals (owner, 2026-12-13).
-    (#361: only under default or harder game rules; easier choices show red, Red-Settings;
-    `bots_and_rules.md`.)
+    Under any game rules (`bots_and_rules.md`; Red-Settings, which needed default or harder
+    rules, was removed: #389.)
   - **At base the clock runs on** in the Hangar (owner, 2026-12-13), and shows there (BACK IN THE
     AIR IN 0:17): at 0 you take off with what you've picked, and the Hangar closes. Each change
     goes to the host as it's made.

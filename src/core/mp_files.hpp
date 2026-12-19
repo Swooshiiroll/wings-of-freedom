@@ -54,11 +54,10 @@ bool from_mp_save(std::string_view text, MpSave& s, std::string& errors, const P
 // flown (as singleplayer banks), and the paint looks that plane earned by singleplayer's goals
 // (core/unlocks.hpp), its sortie's kills and `waves_cleared` the waves cleared since it took off.
 // Nothing for an empty seat, a leaving one (its pilot gone, the seat perhaps someone else's now)
-// or one not flying. `looks`: the game's rules aren't red (Red-Settings, #361), so the looks and
-// bests can be earned; points are banked under any rules. `vault`: under Banks Shared, the co-op
-// save's vault (design/coop_saves.md), which takes the landing's points in place of the save. True
-// if the save (or the vault) changed.
-bool seat_save_tick(Progress& save, const World& w, int seat, int waves_cleared, bool looks = true,
+// or one not flying. The looks, bests and points are earned under any game rules (Red-Settings
+// removed, #389). `vault`: under Banks Shared, the co-op save's vault (design/coop_saves.md),
+// which takes the landing's points in place of the save. True if the save (or the vault) changed.
+bool seat_save_tick(Progress& save, const World& w, int seat, int waves_cleared,
                     int* vault = nullptr);
 // The file a save goes in, under a co-op save's pilots/: the key's first 8 bytes in hex.
 [[nodiscard]] std::string mp_save_file(const PublicKey& key);
