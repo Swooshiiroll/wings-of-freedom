@@ -143,7 +143,7 @@ flies the plane too (`controller.md`, its layout there).
 | Cycle Target Assistance; held 1 s, the Targeting Aid on or off | H |
 | Zoom the play area in / out | + / - |
 | Next wave (once it's offered; see Waves) | N |
-| Next target; held 1 s, the closest (the targeting gauge, `dashboard.md`) | T |
+| Next target, further out; held 1 s, the one nearest the nose (the targeting gauge, `dashboard.md`) | T |
 | Radar range (the jet's radar, `jet_panel.md`) | V |
 | Pause menu | Esc |
 

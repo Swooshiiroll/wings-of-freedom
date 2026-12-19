@@ -200,6 +200,13 @@ them under its version (see CLAUDE.md, "Releasing").
   - **A joiner's seat:** a plane due to it for its last pilot (`due_fit`) isn't theirs.
   - **News:** a player's game words JOINED and LEFT with `roster_notice`, a bot's coming and
     going being no news.
+- **The target button cycles by distance** (#396; owner, 2026-12-19). `update_lock` orders by
+  distance across the ground: the first lock (nothing locked before) is the closest, as it
+  already was for a lost one, and T's tap steps to the next further out, from the farthest back
+  round to the closest (it stepped outwards from the nose). T held 1 s (`sighted`, was `closest`)
+  takes the one nearest the nose (it took the closest). The Controls row is now "Next / sighted
+  target" and the hold's fill SIGHTED TARGET. `design/dashboard.md`, `controller.md` and
+  `flight.md` say so. No setting, save, tuning or protocol change.
 - **Multiplayer: auto-targeting and the targeting gauge work for players who join** (#391, bug).
   A player's game aimed at the other planes where it shows them, `ClientSync::kBehindTicks`
   behind the newest snapshot, while its own plane flies ahead of the host by the commands the

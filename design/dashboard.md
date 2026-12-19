@@ -192,9 +192,11 @@ big dial in the middle of the panel, under your plane.
 - **Lead:** out of your guns' reach it points at the plane; in reach (LEAD) it points where the
   plane will be when a round gets there, allowing for your first gun's speed.
 - **Would hit:** the rim turns green when firing now would hit, under your height rule.
-- **Lock:** the enemy plane (fighter, escort or bomber) nearest your nose, kept until it's down or
-  gone; then the **closest** one takes its place (owner, 2026-11-29). **T** (rebindable) moves to
-  the next one outwards from your nose; held 1 s, it jumps to the closest. **H** cycles
+- **Lock:** the **closest** enemy plane (fighter, escort or bomber), across the ground, kept until
+  it's down or gone; then the closest one takes its place (owner, 2026-11-29). **T** (rebindable)
+  steps to the next one further out, and from the farthest back round to the closest; held 1 s,
+  it jumps to the one nearest your nose (owner, 2026-12-19, #396: the first lock was the one
+  nearest the nose, T stepped outwards from the nose, and its hold took the closest). **H** cycles
   auto-targeting, and held 1 s turns the aid on or off; with the aid off a press changes nothing
   and says TARGETING AID OFF in red (owner, 2026-12-09).
 - **On screen:** corner brackets round it; when it's off screen, its edge arrow is white.

@@ -43,18 +43,18 @@ constexpr float kToDeg = 180.0f / std::numbers::pi_v<float>;
 
 } // namespace
 
-void update_lock(TargetLock& lock, const World& w, std::size_t me, bool next, bool closest) {
+void update_lock(TargetLock& lock, const World& w, std::size_t me, bool next, bool sighted) {
     if (me >= w.bodies.size()) {
         lock.body = -1;
         return;
     }
     const bool held = lockable(w, me, lock.body);
-    if (held && !next && !closest) {
+    if (held && !next && !sighted) {
         return;
     }
-    // The one you had is down or gone: the closest takes its place. Otherwise the enemies from
-    // the nose outwards (nearer first when equally far off it).
-    const bool lost = closest || (!held && lock.body >= 0);
+    // By distance (#396): the closest first, with none locked or the one you had down or gone,
+    // and a tap steps to the next one further out (nearer the nose first when equally far).
+    // Held, the one nearest the nose (nearer first when equally far off it).
     std::vector<std::pair<std::pair<float, float>, int>> order;
     const Body& self = w.bodies[me];
     for (const Pilot& p : w.pilots) {
@@ -64,7 +64,7 @@ void update_lock(TargetLock& lock, const World& w, std::size_t me, bool next, bo
         const Body& o = w.bodies[static_cast<std::size_t>(p.body)];
         const float off = off_nose(self, o);
         const float away = std::hypot(o.x - self.x, o.y - self.y);
-        order.push_back({{lost ? away : off, lost ? off : away}, p.body});
+        order.push_back({{sighted ? off : away, sighted ? away : off}, p.body});
     }
     if (order.empty()) {
         lock.body = -1;
@@ -72,7 +72,7 @@ void update_lock(TargetLock& lock, const World& w, std::size_t me, bool next, bo
     }
     std::sort(order.begin(), order.end());
     std::size_t take = 0;
-    if (held && !closest) {
+    if (held && !sighted) {
         for (std::size_t i = 0; i < order.size(); ++i) {
             if (order[i].second == lock.body) {
                 take = (i + 1) % order.size();

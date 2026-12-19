@@ -6,6 +6,7 @@ changes the game adds a line under Unreleased.
 
 ## [Unreleased]
 
+- The target button (T, or B on a pad) now goes by distance: the first target is the closest, and each tap moves to the next one further away, then back round to the closest. Hold it for a second to take the enemy nearest your nose instead (its Controls row is now "Next / sighted target").
 - Auto-targeting works for players who join a multiplayer game: it used to aim where an enemy had been a moment before, so it never lined up a shot. The targeting gauge's on-target light is right for them now too.
 - Game rules no longer show easier choices in red, and the Ace and Tour Complete paint looks (and your bests) are earned whatever rules you play under, in singleplayer and multiplayer.
 - The Hangar's paint menu works like the fitting screen: Right opens a plane's paint, Left goes back (or leaves from the plane list), Enter equips, and Esc leaves from anywhere. Change nation with Q/E, or on the nation row at the top (Up from the first plane). A BACK button sits in the bottom-left corner.
