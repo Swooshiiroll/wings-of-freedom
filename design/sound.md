@@ -180,8 +180,9 @@ fits, and never changes them.
   `sound.engine_voices` (8), so the loudest. Ranked by heard loudness; one already heard counts
   25% louder (2 dB), so two at nearly the same distance don't trade a voice back and forth; one not
   yet heard starts only from 1/256 (-48 dB); equals go by body. From the camera, the plane it rides
-  with is one of them (the loudest), as there's no bed on top. Past `sound.voice_cap` the mixer
-  drops the quietest effect, as ever.
+  with is one of them (the loudest), as there's no bed on top. The 8 is a start value for the
+  owner's listening, not yet confirmed; the voice limit's final rule is #408's (below). Past
+  `sound.voice_cap` the mixer drops the quietest effect, as ever.
 - **Changes are sent** only when they've moved enough: the gain by 2%, the pan by 0.01, the pitch
   and rpm share by 0.1%, the tune at any change. Each frame costs a pass over the bodies (a
   distance each), a sort of those in range, and at most one command a heard plane.
@@ -197,11 +198,18 @@ fits, and never changes them.
 - **Where engines play:** the battle, the training range (its drones have none), the run's opening
   and co-op (each client hears its own world). The title, the hangar (the multiplayer Hangar too,
   its battle going on unheard) and the save slots have none. Tool modes open no device.
+- **Left for later** (owner, 2026-12-19):
+  - **S2.2 (#408), the voice limit once guns and hits arrive:** your bed is never cut; another
+    plane's engine may be cut in a crush, and comes back as soon as there's room (the main
+    thread can't see a mixer drop today, so it needs a way back).
+  - **S2.4 (#410), with the rest of engine damage:** damage muffling of what you hear (the worse
+    of cockpit damage and pilot wounds, `sound.muffle_from`; engines aren't muffled yet), and a
+    twin with one engine dead playing only the live one (both play today).
 
 ## Interactions
 
 - **Tool modes stay silent.** `--shot`, the sheets (`--sprite-sheet`, `--bomb-sheet`,
-  `--crash-sheet`, `--sound-sheet`), the previews (`--model-views`, `--layout-preview`) and
+  `--crash-sheet`, `--sound-sheet`, `--ref-sheet`), the previews (`--model-views`, `--layout-preview`) and
   `--sound-board --shot` never open an audio device, so an agent's renders never play on the
   owner's machine.
 - **The sound board** is the only thing that plays sound outside a game. The agents never run it;
@@ -508,7 +516,11 @@ voice sine                   # a turbo: rises faster than the crank
 | Issue | What | Agent |
 |---|---|---|
 | #210 S1 | The audio engine: synth, recipe format, sound board and `--sound-sheet`, position, Doppler and muffling. The Options > Audio page (main session). | `wof-sound` |
-| #211 S2 | Weapons, every plane's engine, explosions, flak and hits | `wof-sound` |
+| #211 S2 | Weapons, every plane's engine, explosions, flak and hits, in four phases (owner, 2026-12-19), each its own pull request and test build: | `wof-sound` |
+| #407 S2.1 | Engines: yours and every plane's, by real engine family (design/sound_engines.md) | `wof-sound` |
+| #408 S2.2 | Guns and hits: each real gun at its real rate, hits by calibre; the voice limit | `wof-sound`, main session (gun ids, shot event) |
+| #409 S2.3 | Bombs, explosions and flak, by real size | `wof-sound` |
+| #410 S2.4 | Wind and biplane wires, engine damage (misfires, rough running, seizing, windmilling, dry-tank sputter, muffling, one-engine twins), and the cues (Morse SOS, low-fuel double whoop, stall buffet) | `wof-sound` |
 | #212 S3 | Cockpit and menu sounds, and wind | `wof-sound` |
 | #213 M1 | The music engine; the title and menu theme with national touches; the hangar tune | `wof-music` |
 | #214 M2 | In-flight music at three intensity levels | `wof-music` |

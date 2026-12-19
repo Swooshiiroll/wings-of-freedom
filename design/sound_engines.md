@@ -20,7 +20,7 @@ with its recordings are in The recipes, below; the game's table of every plane a
   (3,700 rpm), each plays at a sixth of that at idle, and a Sabre IV (4,000 rpm) plays the Sabre
   recipe 4,000 / 3,700 higher.
 - **Real recordings are references only,** kept outside the repo in
-  `C:\Users\anode admin\Documents\WingsOfFreedom-references\sound\<family>\`: never shipped,
+  `../WingsOfFreedom-references/sound/<family>/` (beside the repo): never shipped,
   sampled or committed. They're pictured like our sheet (`--ref-sheet`, `design/sound.md`), and
   the owner judges by ear.
 
@@ -146,6 +146,11 @@ step 2), f4f4's R-1820-56 CYCLONE, and mosquito6's MERLIN 72 (and back to the Me
 step 2). Each step sounds as its own engine (owner's answer 6).
 
 ## The game's table
+
+**Where it lives** (decided 2026-12-19, told to the owner): the spec first had the main session
+tag the fit data (ladders → `tools/fit-data/gen.pl` → `fit_data.cpp`). Instead the sound's data
+sits in its own table beside the ladders, owned by `wof-sound`, so the fit data stays untouched
+and the tests check the table against it.
 
 `core/engine_sound.cpp` holds every plane and engine step, 121 in all: each step's own real
 engine (owner's answer 6), its family, its rated rpm, its prop's blades and reduction, and from
@@ -899,7 +904,7 @@ recording implies, as its plane (factor, prop and twin), 3 s with the last 2 pic
 
 ## Recordings
 
-All in `C:\Users\anode admin\Documents\WingsOfFreedom-references\sound\<family>\`: the original as
+All in `../WingsOfFreedom-references/sound/<family>/` (beside the repo): the original as
 downloaded, `source.txt` (its page, file URL, licence, author, date, description and what's in
 it), and a folder of its own with the converted WAV (`ffmpeg -i ORIGINAL -vn -ac 1 -ar 48000
 -sample_fmt s16`), its `--ref-sheet` picture and `numbers.txt`. Each picture's window and mark
