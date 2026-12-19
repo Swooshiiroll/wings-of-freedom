@@ -2780,6 +2780,17 @@ int main(int argc, char** argv) {
             audio->update(sound_library);
         }
         game::Audio* const sound_out = audio ? &*audio : nullptr;
+        // What Options > Audio last sent it (each frame sends it again when it changes); the
+        // first frame always sends.
+        struct AudioSent {
+            int master = -1;
+            int effects = -1;
+            int music = -1;
+            bool mute = false;
+            bool quiet = false;
+            bool operator==(const AudioSent&) const = default;
+        };
+        AudioSent audio_sent;
         // The sound board (design/sound.md, The sound board): --sound-board starts on it (Esc
         // quits), Options > Audio's SOUND BOARD opens it over whatever shows (Esc goes back).
         game::SoundBoard sound_board;
@@ -6841,6 +6852,18 @@ int main(int argc, char** argv) {
                 (void)sound_library.watch();
             }
             if (sound_out != nullptr) {
+                // Options > Audio (#210), sent as it changes: the volumes, the mute, and Quiet in
+                // Background while the window isn't the one in use.
+                const bool focused = (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS) != 0;
+                const AudioSent now{settings.master_volume, settings.effects_volume,
+                                    settings.music_volume, settings.mute,
+                                    settings.quiet_in_background && !focused};
+                if (now != audio_sent) {
+                    sound_out->set_volumes(now.master, now.effects, now.music);
+                    sound_out->set_muted(now.mute);
+                    sound_out->set_background(now.quiet);
+                    audio_sent = now;
+                }
                 sound_out->update(sound_library);
             }
             if (board_open) {

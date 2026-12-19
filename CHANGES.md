@@ -6,6 +6,8 @@ changes the game adds a line under Unreleased.
 
 ## [Unreleased]
 
+- Sound is on its way: Options > Audio now opens, with Master, Effects and Music volumes, Mute, and Quiet in Background (silent while you're in another window). Test builds also have a Sound Board there to try the first test sounds; the game's own sounds come next.
+
 ## [0.1.1] - 2026-12-19
 
 - Controllers have a Stick layout option (Options > Controls > Controller): Twin stick turns and throttles on the left stick and dives and climbs on the right, so you can turn hard and dive at the same time. Classic, the old layout, stays the default.

@@ -5,19 +5,10 @@
 #include <string_view>
 #include <utility>
 
+#include "game/asset_path.hpp"
+
 namespace wof::game {
 namespace {
-
-// The custom file if there is one, else the shipped one.
-[[nodiscard]] std::string art_file(const std::string& base, const std::string& name,
-                                   const char* folder) {
-    const std::string at = std::string(folder) + "/" + name;
-    const std::string custom = base + "custom/" + at;
-    if (SDL_GetPathInfo(custom.c_str(), nullptr)) {
-        return custom;
-    }
-    return base + "assets/" + at;
-}
 
 [[nodiscard]] bool load_picture(const std::string& path, Picture& out) {
     SDL_Surface* loaded = SDL_LoadPNG(path.c_str());
@@ -47,7 +38,7 @@ namespace {
 DashboardView::DashboardView(SDL_Renderer* renderer, const std::string& base)
     : renderer_(renderer) {
     const auto load = [&base](Art& art, const char* folder, PanelKind kind) {
-        const std::string path = art_file(base, "layout.txt", folder);
+        const std::string path = asset_file(base, folder, "layout.txt"); // custom/ first
         std::size_t size = 0;
         void* data = SDL_LoadFile(path.c_str(), &size);
         if (data == nullptr) {
@@ -62,7 +53,7 @@ DashboardView::DashboardView(SDL_Renderer* renderer, const std::string& base)
         SDL_free(data);
         for (const auto& [part, rect] : art.layout.parts) {
             Picture picture;
-            if (load_picture(art_file(base, part + ".png", folder), picture)) {
+            if (load_picture(asset_file(base, folder, part + ".png"), picture)) {
                 art.pictures.emplace(part, std::move(picture));
             } else {
                 SDL_Log("%s art %s: %s", folder, part.c_str(), SDL_GetError());
@@ -73,7 +64,7 @@ DashboardView::DashboardView(SDL_Renderer* renderer, const std::string& base)
     load(jet_, "dashboard_jet", PanelKind::Jet);
     for (const std::string& name : damage_art_names()) {
         Picture picture;
-        if (load_picture(art_file(base, name + ".png", "damage"), picture)) {
+        if (load_picture(asset_file(base, "damage", name + ".png"), picture)) {
             jet_.pictures.emplace(name, picture);
             war_.pictures.emplace(name, std::move(picture));
         } else {
