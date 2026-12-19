@@ -1,6 +1,7 @@
 #include "core/game_rules.hpp"
 
 #include <algorithm>
+#include <span>
 #include <utility>
 
 namespace wof {
@@ -219,6 +220,100 @@ std::string short_label(const RuleLine& l) {
 
 } // namespace
 
+HeightRule enemy_height_rule(const GameRules& r) noexcept {
+    return r.enemy_aim == EnemyAim::Tight ? HeightRule::Strict : HeightRule::Forgiving;
+}
+
+std::optional<HeightRule> forced_player_rule(const GameRules& r) noexcept {
+    switch (r.player_aim) {
+    case PlayerAim::None:
+        return HeightRule::AutoAim;
+    case PlayerAim::Loose:
+        return HeightRule::Forgiving;
+    case PlayerAim::Tight:
+        return HeightRule::Strict;
+    case PlayerAim::User:
+        break;
+    }
+    return std::nullopt;
+}
+
+bool teammates_hit(const GameRules& r) noexcept {
+    return r.friendly_fire == FriendlyFire::WeaponsOnly || r.friendly_fire == FriendlyFire::All;
+}
+
+bool teammates_collide(const GameRules& r) noexcept {
+    return r.friendly_fire == FriendlyFire::CollisionsOnly || r.friendly_fire == FriendlyFire::All;
+}
+
+std::uint8_t enemy_bit(Nation n) noexcept {
+    switch (n) {
+    case Nation::US:
+        return kEnemyUS;
+    case Nation::Germany:
+        return kEnemyGermany;
+    case Nation::UK:
+        return kEnemyUK;
+    default:
+        return 0;
+    }
+}
+
+bool rules_valid(const GameRules& r) noexcept {
+    const auto one_of = [](int v, std::span<const int> choices) {
+        return std::find(choices.begin(), choices.end(), v) != choices.end();
+    };
+    return r.enemy_nations != 0 &&
+           (r.enemy_nations & ~(kEnemyUS | kEnemyGermany | kEnemyUK)) == 0 &&
+           one_of(r.delay_s, kDelayChoices) && one_of(r.runway_time_s, kRunwayTimeChoices) &&
+           one_of(r.return_window_s, kReturnWindowChoices) &&
+           one_of(r.cooldown_s, kCooldownChoices) && one_of(r.vote_s, kVoteChoices) &&
+           one_of(r.sos_window_s, kSosWindowChoices) && one_of(r.mult_timer_s, kMultTimerChoices);
+}
+
+std::vector<Nation> ticked_nations(const GameRules& r) {
+    std::vector<Nation> out;
+    for (const Nation n : {Nation::US, Nation::Germany, Nation::UK}) {
+        if ((r.enemy_nations & enemy_bit(n)) != 0) {
+            out.push_back(n);
+        }
+    }
+    if (out.empty()) {
+        out.push_back(Nation::Germany); // one always stays ticked
+    }
+    return out;
+}
+
+float wave_factor(WaveScaling w) noexcept {
+    switch (w) {
+    case WaveScaling::Quarter:
+        return 0.25f;
+    case WaveScaling::Half:
+        return 0.5f;
+    case WaveScaling::Standard:
+        return 1.0f;
+    case WaveScaling::Double:
+        return 2.0f;
+    }
+    return 1.0f;
+}
+
+EnemyAim enemy_aim_of(HeightRule old) noexcept {
+    return old == HeightRule::Strict ? EnemyAim::Tight : EnemyAim::Loose;
+}
+
+Collisions collisions_of(bool mid_air_on) noexcept {
+    return mid_air_on ? Collisions::On : Collisions::EnemiesOnly;
+}
+
+FriendlyFire friendly_fire_of(bool on) noexcept {
+    return on ? FriendlyFire::All : FriendlyFire::None;
+}
+
+Penalty penalty_of(bool on) noexcept {
+    return on ? Penalty::OneOne : Penalty::None;
+}
+
 GameRules default_rules(const RulesContext& ctx) noexcept {
     GameRules r;
     if (!ctx.multiplayer) {
@@ -244,9 +339,8 @@ std::vector<RuleLine> rules_lines(const RulesContext& ctx, const GameRules& r) {
         l.label = label;
         out.push_back(std::move(l));
     };
-    // A greyed row is never red (owner).
     const auto row = [&](RuleId id, const char* label, std::string value, bool sub = false,
-                         bool greyed = false, bool red = false) {
+                         bool greyed = false) {
         RuleLine l;
         l.kind = RuleKind::Row;
         l.id = id;
@@ -254,7 +348,6 @@ std::vector<RuleLine> rules_lines(const RulesContext& ctx, const GameRules& r) {
         l.value = std::move(value);
         l.sub = sub;
         l.greyed = greyed;
-        l.red = red && !greyed;
         out.push_back(std::move(l));
     };
     const auto tick = [&](RuleId id, const char* label, std::uint8_t bit, bool fixed = false) {
@@ -287,49 +380,41 @@ std::vector<RuleLine> rules_lines(const RulesContext& ctx, const GameRules& r) {
         tick(RuleId::EnemyUK, "UNITED KINGDOM", kEnemyUK);
     }
     row(RuleId::Style, "ENEMY FIGHTING STYLE", style_name(r.style));
-    row(RuleId::Waves, "WAVE SCALING", waves_name(r.waves), false, false,
-        r.waves == WaveScaling::Quarter || r.waves == WaveScaling::Half);
+    row(RuleId::Waves, "WAVE SCALING", waves_name(r.waves));
     if (mp) {
         row(RuleId::FriendlyFire, "FRIENDLY FIRE", friendly_fire_name(r.friendly_fire));
         row(RuleId::Penalty, "PENALTY", penalty_name(r.penalty), true,
             r.friendly_fire == FriendlyFire::None);
     }
-    row(RuleId::EnemyAim, "ENEMY AIMING TOLERANCE", enemy_aim_name(r.enemy_aim), false, false,
-        r.enemy_aim == EnemyAim::Tight);
+    row(RuleId::EnemyAim, "ENEMY AIMING TOLERANCE", enemy_aim_name(r.enemy_aim));
     if (mp) {
-        row(RuleId::PlayerAim, "PLAYER AIMING TOLERANCE", player_aim_name(r.player_aim), false,
-            false, r.player_aim == PlayerAim::None);
+        row(RuleId::PlayerAim, "PLAYER AIMING TOLERANCE", player_aim_name(r.player_aim));
     }
-    row(RuleId::Collisions, "COLLISIONS", collisions_name(r.collisions), false, false,
-        r.collisions != Collisions::On);
+    row(RuleId::Collisions, "COLLISIONS", collisions_name(r.collisions));
 
     heading(RuleId::Spawning, "SPAWNING AND BASE");
     const bool open = r.runway == RunwayUsage::Open;
     if (mp) {
-        row(RuleId::Life, "LIFE RULE", life_name(r.life), false, false,
-            r.life == LifeRule::Instant);
+        row(RuleId::Life, "LIFE RULE", life_name(r.life));
         if (r.life == LifeRule::TimeDelay) { // shown only under Time Delay (owner)
-            row(RuleId::Delay, "DELAY", seconds(r.delay_s), true, false, r.delay_s < 10);
+            row(RuleId::Delay, "DELAY", seconds(r.delay_s), true);
         }
         row(RuleId::RunwayTime, "RUNWAY TIME", seconds(r.runway_time_s));
     }
-    row(RuleId::Runway, "RUNWAY USAGE", runway_name(r.runway), false, false, open);
+    row(RuleId::Runway, "RUNWAY USAGE", runway_name(r.runway));
     if (mp) {
-        row(RuleId::ReturnWindow, "RETURN WINDOW", minutes(r.return_window_s), true, open,
-            r.return_window_s > 30);
+        row(RuleId::ReturnWindow, "RETURN WINDOW", minutes(r.return_window_s), true, open);
     }
     row(RuleId::Cooldown, "RUNWAY COOLDOWN", minutes(r.cooldown_s), true,
-        r.runway != RunwayUsage::Cooldown, r.cooldown_s < 120);
-    row(RuleId::Sos, "SOS", sos_name(r.sos), false, open, r.sos == SosRule::Unlimited);
+        r.runway != RunwayUsage::Cooldown);
+    row(RuleId::Sos, "SOS", sos_name(r.sos), false, open);
     if (mp) {
         const bool no_sos = open || r.sos == SosRule::Disabled;
-        row(RuleId::Voting, "SOS VOTING", voting_name(r.voting), false, no_sos,
-            r.voting == SosVoting::Open);
+        row(RuleId::Voting, "SOS VOTING", voting_name(r.voting), false, no_sos);
         // Under a greyed SOS Voting it doesn't apply either.
         row(RuleId::VoteTimer, "VOTE TIMER", seconds(r.vote_s), true,
             no_sos || r.voting == SosVoting::Open);
-        row(RuleId::SosWindow, "SOS WINDOW", minutes(r.sos_window_s), false, no_sos,
-            r.sos_window_s > 30);
+        row(RuleId::SosWindow, "SOS WINDOW", minutes(r.sos_window_s), false, no_sos);
     }
 
     heading(RuleId::Scoring, "POINTS AND SCORING");
@@ -382,7 +467,9 @@ std::string rule_hint(const RulesContext& ctx, RuleId id, const GameRules& r) {
                    "stays ticked.";
         }
         if (ctx.allied_pilot) {
-            return "An Allied pilot always fights Germany. A German pilot can choose here.";
+            return ctx.read_only
+                       ? "An Allied pilot always fights Germany."
+                       : "An Allied pilot always fights Germany. A German pilot can choose here.";
         }
         return "Each run fights one of the nations ticked, picked at random. One always stays "
                "ticked.";
@@ -545,20 +632,16 @@ std::string rule_hint(const RulesContext& ctx, RuleId id, const GameRules& r) {
     case RuleId::Reset:
         return "Every rule back to its default.";
     case RuleId::Back:
-        return ctx.read_only ? "The host sets the rules. Back to the lobby."
-               : mp          ? "Back to the lobby."
-                             : "Back to the plane screen.";
+        return !mp               ? "Back to the plane screen."
+               : ctx.host_locked ? "Rules are locked. Back to the lobby."
+               : ctx.read_only   ? "The host sets the rules. Back to the lobby."
+                                 : "Back to the lobby.";
     case RuleId::Gameplay:
     case RuleId::Spawning:
     case RuleId::Scoring:
         return "";
     }
     return "";
-}
-
-bool rules_red(const RulesContext& ctx, const GameRules& r) {
-    const std::vector<RuleLine> lines = rules_lines(ctx, r);
-    return std::any_of(lines.begin(), lines.end(), [](const RuleLine& l) { return l.red; });
 }
 
 std::vector<SummaryLine> rules_summary(const GameRules& r, std::size_t lines, std::size_t chars) {
@@ -569,15 +652,15 @@ std::vector<SummaryLine> rules_summary(const GameRules& r, std::size_t lines, st
 
     // Each changed rule as its one or two lines: two spaces at least between label and value.
     std::vector<std::vector<SummaryLine>> entries;
-    const auto add = [&](std::string label, std::string value, bool red) {
+    const auto add = [&](std::string label, std::string value) {
         if (label.size() + 2 + value.size() <= chars) {
-            entries.push_back({{std::move(label), std::move(value), red}});
+            entries.push_back({{std::move(label), std::move(value)}});
         } else { // the value on its own line
-            entries.push_back({{std::move(label), "", false}, {"", std::move(value), red}});
+            entries.push_back({{std::move(label), ""}, {"", std::move(value)}});
         }
     };
     if (r.enemy_nations != defaults.enemy_nations) {
-        add("ENEMY", nations_value(r.enemy_nations), false);
+        add("ENEMY", nations_value(r.enemy_nations));
     }
     for (const RuleLine& l : now) {
         if (l.kind != RuleKind::Row || l.greyed) { // a rule that doesn't apply isn't one played
@@ -587,14 +670,14 @@ std::vector<SummaryLine> rules_summary(const GameRules& r, std::size_t lines, st
         if (was >= 0 && before[static_cast<std::size_t>(was)].value == l.value) {
             continue;
         }
-        add(short_label(l), l.value, l.red);
+        add(short_label(l), l.value);
     }
 
     if (lines == 0) {
         return {};
     }
     if (entries.empty()) {
-        return {{"DEFAULT RULES", "", false}};
+        return {{"DEFAULT RULES", ""}};
     }
     std::vector<SummaryLine> out;
     std::size_t taken = 0;
@@ -616,7 +699,7 @@ std::vector<SummaryLine> rules_summary(const GameRules& r, std::size_t lines, st
         out.insert(out.end(), e.begin(), e.end());
         ++taken;
     }
-    out.push_back({"+ " + std::to_string(entries.size() - taken) + " MORE", "", false});
+    out.push_back({"+ " + std::to_string(entries.size() - taken) + " MORE", ""});
     return out;
 }
 

@@ -34,8 +34,12 @@ started without the launcher uses the same saves.
 | `saves/<name>.txt` | one slot: points, planes, their fits and paint looks (format 3, #290), for every nation | every version |
 | `saves/backups/<name>.txt` | that slot's backup (below) | |
 | `settings.txt` | options, key bindings, training choices, the nation tab | every slot and version |
-| `multiplayer.txt` | your pilot name and secret key, Host setup as last left, the last address typed on Join (`multiplayer.md`, #338) | every version |
-| `mp_saves/<key>.txt` | as a host: each player's multiplayer save here (name, key, last IP, nation tab, then the slot format), yours too (`multiplayer.md`, #338) | every version |
+| `multiplayer.txt` | your pilot name and secret key, Host setup as last left (its game rules are each co-op save's now; older files' `host.rules.*` are read, not written, #361), the last address typed on Join (`multiplayer.md`, #338) | every version |
+| `servers.txt` | Join's saved servers, in their order: an address and a name each (`multiplayer.md`, #388) | every version |
+| `mp_saves/coop/<name>/save.txt` | as a host: a co-op save, its rules and whether they're fixed, its vault and best wave (`coop_saves.md`, #361) | every version |
+| `mp_saves/coop/<name>/pilots/<key>.txt` | as a host: each player's data file in that co-op save (name, key, last IP, nation tab, then the slot format), yours too | every version |
+| `mp_saves/backups/coop/<name>/` | a co-op save's backup, whole, taken before an older version's save is opened (`coop_saves.md`; test builds pre.21 and pre.22 kept co-op saves in `coop_saves/` and their backups in `coop_backups/`: the game moves the saves to `mp_saves/coop/` once, and the backups here) | every version |
+| `mp_saves/<key>.txt` | before co-op saves, loose in `mp_saves/`: each player's one multiplayer save (`multiplayer.md`, #338); left in place, no longer read (owner) | |
 | `versions/<tag>/tuning.txt` | gameplay numbers | that version only (its format changes) |
 
 - **Settings are copied once:** when the game directory has no `settings.txt` and there is one
@@ -53,7 +57,12 @@ started without the launcher uses the same saves.
   keeps its game rules, owner, 2026-12-14; `bots_and_rules.md`.)
 - **The format:** today's `key = value` lines, plus:
   - `version = 0.1.1-pre.3`: the version that last saved it;
-  - `saved = 2026-12-05 14:32`: when (local time).
+  - `saved = 2026-12-05 14:32`: when (local time);
+  - `rules.style = mixed` and the like: its game rules, one line a rule (#361,
+    `bots_and_rules.md`). A slot without them is from before the rules, and its rules are fixed at
+    once;
+  - `rules.locked = yes|no`: fixed since its first campaign run (`coop_saves.md`); rules without
+    this line (written by v0.1.1-pre.18 or pre.19) count as fixed.
 - **Names** (proposed): 1 to 24 characters of letters, digits, spaces and `- _ ' ( ) . !`; not
   starting or ending with a space or dot; no two the same ignoring case (Windows can't tell them
   apart); and not a name Windows reserves (CON, PRN, AUX, NUL, COM1-9, LPT1-9).

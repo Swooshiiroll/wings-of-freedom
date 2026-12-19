@@ -17,10 +17,14 @@ struct World;
 struct ScoreParams {
     int fighter_points = 100;
     int bomber_points = 250;
-    int flak_light = 50;          // a machine gun or light cannon destroyed
-    int flak_heavy = 150;         // a heavy gun
-    float chain_window_s = 20.0f; // a kill within this of the last keeps the chain
-    float chain_step = 0.5f;      // and raises the multiplier by this
+    int flak_light = 50;  // a machine gun or light cannon destroyed
+    int flak_heavy = 150; // a heavy gun
+    // A kill within this of the last keeps the chain; 0: no time limit. The Multiplier game rule
+    // sets it (score_params, #361): it's no longer a tuning key. Per Wave also ends the chain at
+    // each wave's clear.
+    float chain_window_s = 20.0f;
+    bool chain_per_wave = false;
+    float chain_step = 0.5f; // and raises the multiplier by this
     float chain_max = 4.0f;
     // Landing adds a share by how damaged you got home (design/base.md), and each wave flown.
     float tier_untouched = 0.5f; // "Untouchable": not a scratch
@@ -70,7 +74,14 @@ void score_points(RunScore& s, int base, const ScoreParams& p) noexcept;
 void count_kill(RunScore& s, const PlaneType& t) noexcept;
 
 // One tick, after the world's step: the chain's clock, new waves and the player's kills.
+// Singleplayer's: `p` as score_params gives it, by the Multiplier rule (a wave's clear ends the
+// chain under Per Wave).
 void score_tick(RunScore& s, const World& w, const ScoreParams& p, float dt) noexcept;
+
+struct GameRules;
+// The points' numbers under the game rules: the chain's window is Mult. Timer under Timed, none
+// otherwise (#361).
+[[nodiscard]] ScoreParams score_params(const ScoreParams& base, const GameRules& g) noexcept;
 
 // How damaged you got home, by share of your hit points lost.
 enum class DamageTier : std::uint8_t { Untouchable, Scratch, Torn, Pieces, Beyond };

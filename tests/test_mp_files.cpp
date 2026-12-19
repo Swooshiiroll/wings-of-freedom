@@ -33,25 +33,18 @@ TEST_CASE("multiplayer.txt remembers Host setup, the password too, and the last 
     MpIdentity id;
     id.name = "Kestrel";
     id.seed.fill(9);
-    id.host.enemy = Nation::UK;
     id.host.max_players = 3;
-    id.host.friendly_fire = false;
-    id.host.teamkill_penalty = true;
-    id.host.enemy_height_rule = HeightRule::AutoAim;
-    id.host.enemy_collisions = false;
-    id.host.password = "h#wk=1"; // a # would start a comment, an = would end the key
+    id.host.rules.waves = WaveScaling::Double; // not kept here: each co-op save keeps its own
+    id.host.password = "h#wk=1";               // a # would start a comment, an = would end the key
     id.host.port = 47900;
     id.address = "192.168.0.50:47900";
     MpIdentity back;
     std::string errors;
     REQUIRE(from_identity(to_identity(id), back, errors));
     CHECK(errors.empty());
-    CHECK(back.host.enemy == Nation::UK);
     CHECK(back.host.max_players == 3);
-    CHECK_FALSE(back.host.friendly_fire);
-    CHECK(back.host.teamkill_penalty);
-    CHECK(back.host.enemy_height_rule == HeightRule::AutoAim);
-    CHECK_FALSE(back.host.enemy_collisions);
+    CHECK(back.host.rules == GameRules{}); // (design/coop_saves.md)
+    CHECK(to_identity(id).find("rules.") == std::string::npos);
     CHECK(back.host.password == "h#wk=1");
     CHECK(back.host.port == 47900);
     CHECK(back.address == "192.168.0.50:47900");
@@ -72,13 +65,59 @@ TEST_CASE("multiplayer.txt remembers Host setup, the password too, and the last 
                                   "host.password = zz\naddress = a b\n",
                           back, bad));
     CHECK(back.host.max_players == LobbySettings{}.max_players);
-    CHECK(back.host.enemy == Nation::Germany);
+    CHECK(back.host.rules == GameRules{});
     CHECK(back.host.port == 47815);
     CHECK(back.host.password.empty());
     CHECK(back.address.empty());
     for (const char* line : {"line 3", "line 4", "line 5", "line 6", "line 7"}) {
         CHECK(bad.find(line) != std::string::npos);
     }
+}
+
+TEST_CASE("servers.txt keeps Join's saved servers in their order, beside multiplayer.txt (#388)") {
+    const std::vector<SavedServer> servers = {{"THURSDAY CREW", "203.0.113.7"},
+                                              {"HARRIER'S (OLD)", "harrier.example.net:47900"},
+                                              {"A", "10.0.0.1"}};
+    std::string errors;
+    CHECK(from_servers(to_servers(servers), errors) == servers);
+    CHECK(errors.empty());
+    CHECK(to_servers(servers).find("server = 203.0.113.7 THURSDAY CREW\n") != std::string::npos);
+    CHECK(from_servers(to_servers({}), errors).empty());
+    CHECK(from_servers("", errors).empty()); // no file yet
+    // multiplayer.txt has none of them (owner: their own file, which older builds never touch).
+    MpIdentity id;
+    id.name = "Kestrel";
+    id.seed.fill(4);
+    CHECK(to_identity(id).find("server") == std::string::npos);
+    // A bad line is reported and skipped, the rest kept in order; past 50, the rest are dropped.
+    std::string bad;
+    const std::vector<SavedServer> back =
+        from_servers("server = 10.0.0.1 ONE\n"
+                     "server = 10.0.0.2\n"          // no name
+                     "server = :47815 BAD\n"        // no host
+                     "server = 10.0.0.3 BAD#NAME\n" // (a comment cuts it: BAD)
+                     "server = 10.0.0.4 T~O\n"      // a letter a name can't hold
+                     "server = 10.0.0.6:0 ZERO\n"   // no port 0
+                     "server = 10.0.0.7: NONE\n"    // a colon with no port
+                     "name = Kestrel\n"             // not this file's
+                     "server = 10.0.0.5 TWO\n",
+                     bad);
+    REQUIRE(back.size() == 3);
+    CHECK(back[0] == SavedServer{"ONE", "10.0.0.1"});
+    CHECK(back[1] == SavedServer{"BAD", "10.0.0.3"});
+    CHECK(back[2] == SavedServer{"TWO", "10.0.0.5"});
+    for (const char* line : {"line 2", "line 3", "line 5", "line 6", "line 7", "line 8"}) {
+        CHECK(bad.find(line) != std::string::npos);
+    }
+    std::string many;
+    for (std::size_t i = 0; i < kMaxServers + 2; ++i) {
+        many += "server = 10.0.1." + std::to_string(i) + " BOX " + std::to_string(i) + "\n";
+    }
+    std::string over;
+    const std::vector<SavedServer> capped = from_servers(many, over);
+    CHECK(capped.size() == kMaxServers);
+    CHECK(capped.back().name == "BOX 49");
+    CHECK(over.find("more than 50 saved servers") != std::string::npos);
 }
 
 TEST_CASE("A host's save of a player keeps whose it is and their progress") {
@@ -121,4 +160,24 @@ TEST_CASE("A joining player's save: by key, else by name and IP for a lost key, 
     CHECK(found.rekey);
     CHECK(match_save(saves, "Osprey", lost, "192.168.1.99").index == -1); // another IP: new
     CHECK(match_save(saves, "Kestrel", lost, "192.168.1.30").index == -1);
+}
+
+TEST_CASE("An older multiplayer.txt's game rows read as their nearest game rules (#361)") {
+    const std::string old = "name = Kestrel\nseed = " + std::string(64, 'a') +
+                            "\nhost.enemy = united kingdom\nhost.friendly_fire = off\n"
+                            "host.teamkill_penalty = on\nhost.enemy_aim = strict\n"
+                            "host.enemy_collisions = off\n";
+    MpIdentity back;
+    std::string errors;
+    REQUIRE(from_identity(old, back, errors));
+    CHECK(errors.empty());
+    CHECK(back.host.rules.enemy_nations == kEnemyUK);
+    CHECK(back.host.rules.friendly_fire == FriendlyFire::None);
+    CHECK(back.host.rules.penalty == Penalty::OneOne);
+    CHECK(back.host.rules.enemy_aim == EnemyAim::Tight);
+    CHECK(back.host.rules.collisions == Collisions::EnemiesOnly);
+    // Written again, neither: the rules are each co-op save's own now (design/coop_saves.md).
+    const std::string now = to_identity(back);
+    CHECK(now.find("rules.") == std::string::npos);
+    CHECK(now.find("host.enemy_aim") == std::string::npos);
 }

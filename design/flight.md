@@ -87,7 +87,8 @@ shop, pilots, saving, other planes and eras, trucks and tanks, sound, gamepad, c
 off (about a quarter over a full circle at full throttle; turning slow you can stall). While it's
 held the plane also **rolls twice as fast**, so hard left to hard right takes about half a second
 (`flight.maneuver_roll`). A stalled wing can't. Without a turn Space only quickens the levelling
-out; climbing and diving are unchanged, and only players do it (`flight.tight_*`).
+out; climbing and diving are unchanged. Only players and bots do it (`flight.tight_*`; bots since
+#375, `bots_and_rules.md`). Enemy pilots and the SOS escort never do.
 
 **Dive brakes** (owner, 2026-12-04, #246; the Ju 87D and any later plane that had them): with the
 nose **20° or more down**, holding Space **locks the dive angle** and opens the brakes, which hold
@@ -142,7 +143,7 @@ flies the plane too (`controller.md`, its layout there).
 | Cycle Target Assistance; held 1 s, the Targeting Aid on or off | H |
 | Zoom the play area in / out | + / - |
 | Next wave (once it's offered; see Waves) | N |
-| Next target; held 1 s, the closest (the targeting gauge, `dashboard.md`) | T |
+| Next target, further out; held 1 s, the one nearest the nose (the targeting gauge, `dashboard.md`) | T |
 | Radar range (the jet's radar, `jet_panel.md`) | V |
 | Pause menu | Esc |
 
@@ -341,11 +342,14 @@ becomes a game rule with only those two: the enemy's Auto-aim goes; `bots_and_ru
 | Strict | Within **±3 u** of its height | |
 | Auto-aim in height | The target is within **±12°** of the nose and **±40 u** of height; rounds angle toward it | |
 
-You judge other planes' heights from their **shadows only**. There are no height markers.
+You judge other planes' heights from their **shadows**, and, with the Targeting Aid on, from its
+**height chevrons** (#394, owner 2026-12-18; `dashboard.md`, The targeting gauge): a pair on
+each plane in your guns' reach marking where you are against it, flat gold bars when you're
+inside your height rule's margin. It was shadows only, with no height markers, until then.
 
 Under auto-aim, a round's climb is set when it's fired, toward the nearest plane or drone in the
 cone. Its hit is then tested with the forgiving band. **G** cycles your rule (`--height-rule
-forgiving|strict|auto` sets it for one run).
+loose|tight|auto` sets it for one run; forgiving and strict, the old names, still read, #361).
 
 ### Bombs
 
@@ -777,8 +781,9 @@ from the same sides and in the same count, taking one of the 6 places.
     there either.
   - **Options** (grouped in #358, `menus.md`): **Display** (zoom, fullscreen, units, frame rate,
     VSync, needle wag), **Audio** (from #210), **Controls** (Keyboard and Controller tabs) and
-    **Gameplay** (Auto-Leveling, Aiming Tolerance, Enemy Aim, Collisions, Targeting Aid, Target
-    Assistance, Cockpit Damage (`dashboard.md`), Navigation Tips).
+    **Gameplay** (Auto-Leveling, Aiming Tolerance, Targeting Aid, Target Assistance, Cockpit Damage
+    (`dashboard.md`), Navigation Tips; Enemy Aim and Collisions moved to each save slot's GAME
+    RULES, #361).
   - **Controls:** two keys per action. Binding a key already in use moves it here; Delete clears
     one; reset to defaults. Esc and F1-F12 are reserved.
   - Menus take arrows (or W/S), Enter and Esc, and the mouse. The title and plane screens (`menus.md`) work

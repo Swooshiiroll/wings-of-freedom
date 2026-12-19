@@ -73,7 +73,9 @@ struct SettingNotice {
     std::string text;
     bool refused = false; // shown in red
 };
-[[nodiscard]] SettingNotice cycle_aim(Settings& s);
+// The aim button: your next aim rule. Under a host's Player Aiming Tolerance (`forced`, #361) it
+// changes nothing and says the game's rule by its page's name: AIMING TOLERANCE: none (GAME RULE).
+[[nodiscard]] SettingNotice cycle_aim(Settings& s, std::optional<HeightRule> forced = {});
 // Changes nothing while the targeting aid is off.
 [[nodiscard]] SettingNotice cycle_auto_targeting(Settings& s);
 [[nodiscard]] SettingNotice toggle_targeting_aid(Settings& s);

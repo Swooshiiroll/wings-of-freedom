@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstddef>
 
+#include "core/game_rules.hpp"
 #include "core/world.hpp"
 
 namespace wof {
@@ -17,13 +18,15 @@ float chain_multiplier(int chain, const ScoreParams& p) noexcept {
 
 namespace {
 
-// A kill worth `base`, adding to the chain.
+// A kill worth `base`, adding to the chain: within chain_window_s of the last, or with no time
+// limit when it's 0 (the Multiplier rule's Per Wave and Persistent, #361).
 void chain_add(RunScore& s, int base, const ScoreParams& p) noexcept {
     if (!s.earns) {
         return;
     }
-    s.chain = s.chain_s > 0.0f ? s.chain + 1 : 1;
-    s.chain_s = p.chain_window_s;
+    const bool timed = p.chain_window_s > 0.0f;
+    s.chain = (timed ? s.chain_s > 0.0f : s.chain > 0) ? s.chain + 1 : 1;
+    s.chain_s = timed ? p.chain_window_s : 0.0f;
     s.points +=
         static_cast<int>(std::lround(static_cast<float>(base) * chain_multiplier(s.chain, p)));
 }
@@ -68,6 +71,9 @@ void score_tick(RunScore& s, const World& w, const ScoreParams& p, float dt) noe
     for (const Event& e : w.events) {
         if (e.kind == EventKind::WaveArrived) {
             ++s.waves;
+        } else if (e.kind == EventKind::WaveCleared && p.chain_per_wave) {
+            s.chain = 0; // the Multiplier's Per Wave: it starts again
+            s.chain_s = 0.0f;
         } else if (e.kind == EventKind::EnemyDown) {
             const PlaneType& type = plane_type(w.bodies[static_cast<std::size_t>(e.who)].type);
             if (e.by == 0) { // yours, your rear gunner's included
@@ -81,6 +87,14 @@ void score_tick(RunScore& s, const World& w, const ScoreParams& p, float dt) noe
             score_gun(s, e.damage > 0.5f, p);
         }
     }
+}
+
+ScoreParams score_params(const ScoreParams& base, const GameRules& g) noexcept {
+    ScoreParams p = base;
+    p.chain_window_s =
+        g.multiplier == MultiplierRule::Timed ? static_cast<float>(g.mult_timer_s) : 0.0f;
+    p.chain_per_wave = g.multiplier == MultiplierRule::PerWave;
+    return p;
 }
 
 DamageTier tier_of(float share) noexcept {

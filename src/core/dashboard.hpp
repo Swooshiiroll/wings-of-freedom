@@ -180,6 +180,7 @@ struct PanelState {
     // The runway (design/base.md): the timer dial's needle and the lamp.
     float runway_closed_s = 0.0f; // 0: open
     float runway_full_s = 120.0f; // the needle's whole turn
+    bool runway_once = false;     // shut until the wave's clear (Runway Usage Once, #361)
     bool sos_used = false;        // closed with no SOS left: red
     bool wrecked = false;         // shot down: everything smashed
     std::uint32_t shake = 0;      // the wreck's twitching, which runs on when the world stops
@@ -255,8 +256,7 @@ struct MessageInput {
     std::string offer;           // the next wave, yours to call
     bool turning_back = false;   // over a closed runway
     float runway_warn_s = -1.0f; // near the edge with it closed: for this much longer
-    // #361's Runway Usage Once: shut until the wave is cleared, so no time to show (owner). Set
-    // only by the mock-up shot (--runway once) until step 2 wires the game rules.
+    // #361's Runway Usage Once: shut until the wave is cleared, so no time to show (owner).
     bool runway_once = false;
     std::string sos_key; // when the SOS can be called: its key
     std::string status;

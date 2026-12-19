@@ -37,8 +37,9 @@ The numbers come from the plane's **rank**, its step in its line (1 to 12; owner
 - **A wave is cleared** when its last enemy is down (the next wave waits for that).
 - **Only the campaign counts,** and multiplayer games (`multiplayer.md`). Training never unlocks
   anything.
-- **Game rules** (#361, `bots_and_rules.md`): only under default game rules, or harder ones, in
-  singleplayer and multiplayer alike. An easier choice shows red on the rules page (Red-Settings).
+- **Game rules** (#361, `bots_and_rules.md`): under any game rules, in singleplayer and multiplayer
+  alike (owner, 2026-12-18, #389: Red-Settings, which needed default or harder rules and showed
+  easier choices red, was removed).
 - **Bests:** each plane's best kills in one sortie and best wave cleared are kept (Reset
   progress keeps them), for the later Achievements page to show against the goals.
 

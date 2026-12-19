@@ -126,7 +126,8 @@ void fire_crew(World& w, std::size_t body, std::array<GunnerState, kGunners>& cr
         for (std::size_t j = 0; j < w.bodies.size(); ++j) {
             const Body& o = w.bodies[j];
             if (j == body || o.outcome != Outcome::Flying ||
-                !opposed(w, static_cast<int>(body), static_cast<int>(j))) {
+                !opposed(w, static_cast<int>(body), static_cast<int>(j)) ||
+                neutral_bot(w, static_cast<int>(j))) { // (no target: #361 step 3C)
                 continue;
             }
             const float dx = o.x - self.x;

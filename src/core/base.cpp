@@ -73,15 +73,32 @@ void spawn_escort(World& w, const Rules& rules) {
         return;
     }
     // A plane of each nation to take the escort's planes from: the caller's first, flying or not,
-    // then the first of the wards of each other nation, in the same order.
-    std::vector<int> by_nation{caller};
+    // then the first of the wards of each other nation, in the same order. A bot's plane isn't
+    // one (#361: the escort's fighters are the players' nations only, owner).
+    std::vector<int> by_nation;
+    if (!w.seats[static_cast<std::size_t>(caller)].bot) { // (a bot's call: #361 step 3B)
+        by_nation.push_back(caller);
+    }
     for (const int s : wards) {
+        if (w.seats[static_cast<std::size_t>(s)].bot) {
+            continue;
+        }
         const Nation n = plane_type(w.bodies[static_cast<std::size_t>(s)].type).nation;
         if (std::none_of(by_nation.begin(), by_nation.end(), [&](int other) {
                 return plane_type(w.bodies[static_cast<std::size_t>(other)].type).nation == n;
             })) {
             by_nation.push_back(s);
         }
+    }
+    // A bot called it with no player flying: the first player in the game's nation.
+    for (int s = 0; s < seats && by_nation.empty(); ++s) {
+        const Seat& seat = w.seats[static_cast<std::size_t>(s)];
+        if (!seat.bot && seat.state != SeatState::Empty) {
+            by_nation.push_back(s);
+        }
+    }
+    if (by_nation.empty()) {
+        by_nation.push_back(caller);
     }
     for (int i = 0; i < escorts; ++i) {
         const int ward = wards[static_cast<std::size_t>(i) % wards.size()];
@@ -94,7 +111,7 @@ void spawn_escort(World& w, const Rules& rules) {
 
 void dismiss_escort(World& w) noexcept {
     for (Pilot& p : w.pilots) {
-        if (p.friendly) {
+        if (p.friendly && !p.bot) { // (a bot flying on off its seat isn't the escort, #361 3C)
             p.leaving = true;
         }
     }
@@ -111,17 +128,111 @@ void say(World& w, EventKind kind, int who = 0) {
     w.events.push_back(Event{kind, who, -1, me.x, me.y, me.z, 0.0f});
 }
 
+// The runway opens: what shut it, and any window or wait, is over.
+void open_runway(BaseState& s) noexcept {
+    s.closed_s = 0.0f;
+    s.shut_for_wave = false;
+    s.pending = false;
+    s.window_s = -1.0f;
+    s.window_sos = false;
+    s.landers = 0;
+    s.landed = 0;
+    s.out_s = -1.0f;
+    s.window_cleared = false;
+}
+
+// Multiplayer: the Return or SOS Window is over: run out, or closed with nobody left to land in it
+// (base_tick). The SOS ends with its own (owner), and the runway shuts by Runway Usage: until the
+// next wave's clear (Once; a clear while the window ran counts, and leaves it open, owner), or for
+// the cooldown from its landers' last take-off (Cooldown), `since_out` seconds ago.
+void end_window(World& w, float since_out = 0.0f) {
+    BaseState& s = w.base;
+    const GameRules& g = w.match.rules;
+    const bool cleared = s.window_cleared;
+    s.window_s = -1.0f;
+    s.landed = 0;
+    s.out_s = -1.0f;
+    s.window_cleared = false;
+    if (s.window_sos) {
+        s.sos_open = false;
+        s.window_sos = false;
+    }
+    switch (g.runway) {
+    case RunwayUsage::Once:
+        s.shut_for_wave = !cleared;
+        s.landers = 0;
+        break;
+    case RunwayUsage::Cooldown:
+        if (s.landers == 0) {
+            s.closed_s = std::max(0.0f, static_cast<float>(g.cooldown_s) - since_out);
+        } else {
+            s.pending = true;
+        }
+        break;
+    case RunwayUsage::Open:
+        s.landers = 0;
+        break;
+    }
+}
+
+// Whether a player is flying who hasn't landed in the window: someone who can still land in it.
+[[nodiscard]] bool someone_to_land(const World& w) noexcept {
+    for (std::size_t i = 0; i < w.seats.size() && i < 32; ++i) {
+        const Body& b = w.bodies[i];
+        if (w.seats[i].state == SeatState::Flying && b.outcome == Outcome::Flying &&
+            !b.damage.going_down && ((w.base.landed >> i) & 1u) == 0u) {
+            return true;
+        }
+    }
+    return false;
+}
+
 } // namespace
 
-bool call_sos(World& w, const Rules& rules, int caller) {
+bool runway_shut(const BaseState& s) noexcept {
+    return s.closed_s > 0.0f || s.shut_for_wave || s.pending;
+}
+
+RunwayDial runway_dial(const World& w) noexcept {
+    RunwayDial d;
+    d.full_s = std::max(static_cast<float>(w.match.rules.cooldown_s), w.base.closed_s);
+    d.closed_s = w.base.shut_for_wave ? d.full_s : w.base.closed_s;
+    return d;
+}
+
+bool sos_available(const World& w, int seat) noexcept {
+    switch (w.match.rules.sos) {
+    case SosRule::Disabled:
+        return false;
+    case SosRule::Unlimited:
+        return true;
+    case SosRule::OncePerPlayer:
+        if (seated(w)) {
+            return seat >= 0 && static_cast<std::size_t>(seat) < w.seats.size() &&
+                   !w.seats[static_cast<std::size_t>(seat)].sos_used;
+        }
+        return !w.base.sos_used; // (not offered in singleplayer: one pilot, one SOS)
+    case SosRule::OncePerGame:
+    case SosRule::EveryWave:
+        return !w.base.sos_used;
+    }
+    return false;
+}
+
+bool call_sos(World& w, const Rules& rules, int caller, int user) {
     BaseState& s = w.base;
+    const int whose = user >= 0 ? user : caller;
     if (caller < 0 || static_cast<std::size_t>(caller) >= w.bodies.size() ||
-        w.bodies[static_cast<std::size_t>(caller)].outcome != Outcome::Flying ||
-        s.closed_s <= 0.0f || s.sos_used) {
+        w.bodies[static_cast<std::size_t>(caller)].outcome != Outcome::Flying || !runway_shut(s) ||
+        !sos_available(w, whose)) {
         return false;
     }
-    s.closed_s = 0.0f;
-    s.sos_used = true;
+    open_runway(s);
+    if (w.match.rules.sos == SosRule::OncePerPlayer && seated(w)) {
+        w.seats[static_cast<std::size_t>(whose)].sos_used = true;
+    } else if (w.match.rules.sos != SosRule::Unlimited) {
+        s.sos_used = true;
+    }
     s.sos_open = true;
     s.escort_in_s = rules.base.sos_escort_s;
     if (seated(w)) {
@@ -140,14 +251,67 @@ void base_tick(World& w, const Rules& rules, float dt) {
     }
     const int at = seats ? -1 : 0; // where its events are
     BaseState& s = w.base;
-    if (s.closed_s > 0.0f) {
+    const GameRules& g = w.match.rules;
+    // Once: a wave's clear opens it (owner).
+    if (s.shut_for_wave && std::any_of(w.events.begin(), w.events.end(), [](const Event& e) {
+            return e.kind == EventKind::WaveCleared;
+        })) {
+        s.shut_for_wave = false;
+        say(w, EventKind::RunwayOpened, at);
+    }
+    if (seats) {
+        if (s.window_s >= 0.0f && std::any_of(w.events.begin(), w.events.end(), [](const Event& e) {
+                return e.kind == EventKind::WaveCleared;
+            })) {
+            s.window_cleared = true;
+        }
+        for (std::size_t i = 0; i < w.seats.size() && i < 32; ++i) {
+            if (w.seats[i].state != SeatState::AtBase) {
+                s.landers &= ~(1u << i);
+            }
+        }
+        // The Return or SOS Window runs its full time while someone can still land in it (owner):
+        // once every lander is off again and nobody flying is left who hasn't landed, it closes,
+        // its cooldown from the last take-off.
+        if (s.window_s >= 0.0f) {
+            if (s.landers != 0u) {
+                s.out_s = -1.0f;
+            } else {
+                s.out_s = s.out_s < 0.0f ? 0.0f : s.out_s + dt;
+            }
+            s.window_s -= dt;
+            if (s.window_s <= 0.0f) {
+                end_window(w);
+            } else if (s.landers == 0u && s.landed != 0u && !someone_to_land(w)) {
+                end_window(w, s.out_s);
+            }
+        }
+        // Its landers still at base: shut, for the longest the wait can still be, until the last
+        // takes off and the cooldown starts (owner).
+        if (s.pending) {
+            if (s.landers == 0) {
+                s.pending = false;
+                s.closed_s = static_cast<float>(g.cooldown_s);
+            } else {
+                float longest = 0.0f;
+                for (std::size_t i = 0; i < w.seats.size(); ++i) {
+                    if (((s.landers >> i) & 1u) != 0u) {
+                        longest = std::max(longest, w.seats[i].timer_s);
+                    }
+                }
+                s.closed_s = longest + static_cast<float>(g.cooldown_s);
+            }
+        }
+    }
+    if (s.closed_s > 0.0f && !s.pending) {
         s.closed_s -= dt;
         if (s.closed_s <= 0.0f) {
             s.closed_s = 0.0f;
             say(w, EventKind::RunwayOpened, at);
         }
     }
-    if (s.escort_in_s >= 0.0f && (!seats || players_flying(w) > 0)) {
+    // (It covers bots as it covers players, #361: it comes for either.)
+    if (s.escort_in_s >= 0.0f && (!seats || seats_flying(w) > 0)) {
         s.escort_in_s -= dt;
         if (s.escort_in_s <= 0.0f) {
             s.escort_in_s = -1.0f;
@@ -165,16 +329,32 @@ void base_tick(World& w, const Rules& rules, float dt) {
 }
 
 bool land(World& w, int body) noexcept {
-    (void)body; // whose landing: one base for everyone; the seat keeps its own SOS landing
     BaseState& s = w.base;
-    if (!seated(w) && s.escort_in_s >= 0.0f) {
-        s.escort_in_s = -1.0f;
-        s.escort_waiting = true;
+    if (!seated(w)) {
+        if (s.escort_in_s >= 0.0f) {
+            s.escort_in_s = -1.0f;
+            s.escort_waiting = true;
+        }
+        return s.sos_open;
+    }
+    // Multiplayer: the first landing while the runway is open starts its window, the SOS's under
+    // the SOS (owner); everyone landing before it ends lands the same way.
+    if (w.match.rules.runway != RunwayUsage::Open && s.window_s < 0.0f && !runway_shut(s)) {
+        s.window_sos = s.sos_open;
+        s.window_s = static_cast<float>(s.sos_open ? w.match.rules.sos_window_s
+                                                   : w.match.rules.return_window_s);
+        s.landed = 0;
+        s.out_s = -1.0f;
+        s.window_cleared = false;
+    }
+    if (s.window_s >= 0.0f && body >= 0 && body < 32) {
+        s.landers |= 1u << static_cast<unsigned>(body);
+        s.landed |= 1u << static_cast<unsigned>(body);
     }
     return s.sos_open;
 }
 
-void take_off(World& w, const Rules& rules, int fit) {
+void take_off(World& w, const Rules& rules, int fit, float training_s) {
     if (w.bodies.empty()) {
         return;
     }
@@ -192,8 +372,23 @@ void take_off(World& w, const Rules& rules, int fit) {
 
     BaseState& s = w.base;
     const bool sos_landing = s.sos_open;
-    s.sos_open = false;
-    s.closed_s = rules.base.closed_s;
+    s.sos_open = false; // singleplayer's SOS opens the runway until you land (owner)
+    // Runway Usage (#361); Training keeps today's runway (training_s).
+    open_runway(s);
+    if (training_s > 0.0f) {
+        s.closed_s = training_s;
+    } else {
+        switch (w.match.rules.runway) {
+        case RunwayUsage::Cooldown:
+            s.closed_s = static_cast<float>(w.match.rules.cooldown_s);
+            break;
+        case RunwayUsage::Once:
+            s.shut_for_wave = true;
+            break;
+        case RunwayUsage::Open:
+            break;
+        }
+    }
     if (!w.waves.enabled) {
         s.sos_used = false; // the training range has no waves: one SOS a flight out
     }
@@ -222,11 +417,13 @@ void take_off(World& w, const Rules& rules, int body, TakeOff kind) {
     me.look = look;
     w.events.push_back(
         Event{EventKind::SeatTookOff, body, -1, me.x, me.y, me.z, static_cast<float>(kind)});
-    if (kind == TakeOff::Landing) {
+    const bool from_sos = static_cast<std::size_t>(body) < w.seats.size() &&
+                          w.seats[static_cast<std::size_t>(body)].sos_landing;
+    if (kind == TakeOff::Landing && from_sos) {
+        // The windows run their full time (owner): no take-off shuts the runway or ends the SOS.
+        // The first from an SOS landing sends the escort home a while later, as before.
         BaseState& s = w.base;
-        s.closed_s = rules.base.closed_s;
-        if (s.sos_open) { // the take-off that ends the SOS: the escort stays a while longer
-            s.sos_open = false;
+        if (s.escort_leave_s < 0.0f) {
             s.escort_leave_s = rules.base.escort_after_s;
             if (s.escort_in_s >= 0.0f) {
                 // Not here yet: it meets this take-off, as singleplayer's waits for yours, so it
@@ -243,8 +440,10 @@ int escorts_flying(const World& w) noexcept {
     int n = 0;
     for (const Pilot& p : w.pilots) {
         const Body& b = w.bodies[static_cast<std::size_t>(p.body)];
-        n += p.friendly && !p.leaving && b.outcome == Outcome::Flying && !b.damage.going_down ? 1
-                                                                                              : 0;
+        n += p.friendly && !p.bot && !p.leaving && b.outcome == Outcome::Flying &&
+                     !b.damage.going_down
+                 ? 1
+                 : 0;
     }
     return n;
 }

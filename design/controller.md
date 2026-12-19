@@ -21,7 +21,8 @@ owner wants a pad to do everything the keyboard does, with a layout of their own
   Controls page's Controller tab); a pad keyboard
   for naming; rumble; the launcher's pad support.
 - **Also in, for the keyboard too:** the split between guns and cannons, and four more new actions
-  (closest target, aim forgiveness, auto-targeting, the targeting aid), each with a rebindable key.
+  (closest target, sighted target since #396; aim forgiveness, auto-targeting, the targeting
+  aid), each with a rebindable key.
   The extinguisher and SOS become 1 s holds on the keyboard as well as the pad.
 - **Out:**
   - Co-op's pads (one each): later, with multiplayer's same-PC play (`multiplayer.md`, phase 4).
@@ -111,7 +112,7 @@ the Controls page (keys) and the Controller page (pad).
 | X / Square | Heavy weapon, held | X |
 | A / Cross | Switch heavy weapon | C |
 | LB / L1 | Maneuver (tight turn; the dive brakes where fitted), held | Space |
-| B / Circle | Tap: next target. Hold 1 s: closest target (new) | T (tap / hold) |
+| B / Circle | Tap: next target, further out. Hold 1 s: sighted target, nearest the nose (#396; was the closest) | T (tap / hold) |
 | D-pad Up / Down | Zoom the play area in / out | + / - |
 | D-pad Left | Cycle Aiming Tolerance (aim forgiveness; new as a key) | **G** (was F3) |
 | D-pad Right | Tap: cycle Target Assistance (auto-targeting) strength. Hold 1 s: Targeting Aid on/off (new) | **H** (tap / hold) |
@@ -191,8 +192,12 @@ Today every gun a plane carries fires on one key. Now (owner, 2026-12-09):
 
 ### The new actions
 
-- **Closest target:** the targeting gauge's lock jumps to the closest enemy plane by distance
-  (today's Next target steps outwards from your nose, `dashboard.md`).
+- **Sighted target** (#396; owner, 2026-12-19): T's hold jumps the targeting gauge's lock to the
+  enemy plane nearest your nose, and Next target (the tap) steps by distance, from the closest
+  out to the farthest and round again (`dashboard.md`). The row is "Next / sighted target", the
+  hold's fill SIGHTED TARGET. Until #396 the two were the other way round: the hold was
+  **Closest target**, jumping to the closest enemy plane by distance, and Next target stepped
+  outwards from your nose.
 - **Aim forgiveness:** cycles your gun aim's height rule, as F3 does today. F3 is retired in favour
   of G, so the developer keys stay F-keys only. The banner shows `GUN AIM: ...` as now. Since #358
   the setting is **Aiming Tolerance** (`menus.md`, Gameplay settings): the action is `Aiming
@@ -200,7 +205,8 @@ Today every gun a plane carries fires on one key. Now (owner, 2026-12-09):
 - **Auto-targeting strength:** cycles Off, Slight, Hard, with a banner. Since #358 the setting is
   **Target Assistance**: the action is `Target assistance / aid`, the banner `TARGET ASSISTANCE:
   ...` and the button's job `ASSIST`.
-- **Targeting aid:** the targeting gauge and its bracket on or off, with a banner.
+- **Targeting aid:** the targeting gauge, its bracket and its height chevrons (#394) on or off,
+  with a banner.
 - **With the targeting aid off,** cycling auto-targeting changes nothing; the banner says
   `TARGETING AID OFF` in red (owner, 2026-12-09).
 - All three are your settings, the same ones the Options pages change. They are saved in
@@ -301,7 +307,7 @@ grouped. Controls opens on this tab when a pad was touched last; LB/RB switch ta
   the Deck included, were made and then set aside, to come back to later.
 - **Rules:**
   - **One button per action** (the keys have two). A button already used is moved, as with keys.
-  - **The tap/hold pairs** (next and closest target; auto-targeting and the aid) are one row each,
+  - **The tap/hold pairs** (next and sighted target; auto-targeting and the aid) are one row each,
     bound together, on the pad and the keyboard.
   - **Fixed buttons:**
     - Start (pause) can't be rebound; it cancels a binding that's waiting.
@@ -360,8 +366,8 @@ controls are `launcher.md`'s Controls table, with the game's prompts and rules:
   - `pad = <name>`
   - `pad_invert`, `pad_dead_zone`, `pad_response` and `rumble`
   - a `pad.<action> = <button>` line for each pad binding
-  - the new actions' keys (Cannons `A`; Closest target as T's hold; aim forgiveness `G`;
-    auto-targeting and the aid `H`)
+  - the new actions' keys (Cannons `A`; Sighted target as T's hold, #396, was Closest target; aim
+    forgiveness `G`; auto-targeting and the aid `H`)
 - **Old settings:** a new action whose default key is already in use starts unbound, as today.
   A saved `pad_dead_zone` word keeps its name at the new sizes (owner, 2026-12-11): a file saved
   by pre.95 to pre.99 says `medium`, the old 15% default, which now reads as Medium 25%.

@@ -63,16 +63,25 @@ struct Vec {
 
 // The rule that judges a body's rounds: the AI pilots' or the players'. Flak uses the pilots'.
 [[nodiscard]] HeightRule rule_of(const World& w, const Rules& rules, int owner) noexcept {
+    // The enemy's, the escort's and flak's: Enemy Aiming Tolerance (#361).
     if (owner < 0) {
-        return rules.enemy_height_rule;
+        return enemy_height_rule(w.match.rules);
     }
     for (const Pilot& pilot : w.pilots) {
         if (pilot.body == owner) {
-            return rules.enemy_height_rule;
+            return enemy_height_rule(w.match.rules);
         }
     }
-    // Multiplayer: each player's own aim height rule (design/multiplayer.md).
+    // Multiplayer: Player Aiming Tolerance, or under User each player's own
+    // (design/multiplayer.md). A bot's rounds follow the Enemy Aiming Tolerance, as every AI
+    // pilot's do (#361, owner).
     if (const int s = seat_of(w, owner); s >= 0) {
+        if (w.seats[static_cast<std::size_t>(s)].bot) {
+            return enemy_height_rule(w.match.rules);
+        }
+        if (const std::optional<HeightRule> forced = forced_player_rule(w.match.rules)) {
+            return *forced;
+        }
         return w.seats[static_cast<std::size_t>(s)].aim;
     }
     return rules.height_rule;
@@ -190,9 +199,9 @@ void burst(World& w, const Rules& rules, float gx, float gy, int owner, const Bl
 const char* height_rule_name(HeightRule r) noexcept {
     switch (r) {
     case HeightRule::Forgiving:
-        return "forgiving";
+        return "loose"; // the game rules' names (#361); "forgiving" before
     case HeightRule::Strict:
-        return "strict";
+        return "tight"; // "strict" before
     case HeightRule::AutoAim:
         return "auto";
     }
@@ -200,6 +209,11 @@ const char* height_rule_name(HeightRule r) noexcept {
 }
 
 bool parse_height_rule(std::string_view text, HeightRule& out) noexcept {
+    // The old names still read (a kept settings.txt or multiplayer.txt).
+    if (text == "forgiving" || text == "strict") {
+        out = text == "strict" ? HeightRule::Strict : HeightRule::Forgiving;
+        return true;
+    }
     for (int i = 0; i < kHeightRules; ++i) {
         const auto r = static_cast<HeightRule>(i);
         if (text == height_rule_name(r)) {

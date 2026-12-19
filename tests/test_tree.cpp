@@ -395,14 +395,17 @@ TEST_CASE("The plane screen: one column under a nation tab") {
     CHECK(h.row == kHangarNation);
     hangar_move(h, 1);
     CHECK(h.row == 0);
-    hangar_move(h, 4); // down the left column: planes, Fly, Reset
+    hangar_move(h, 4); // down the left column: planes, Fly, Rules (#361)
+    CHECK(h.row == kHangarSlotRules);
+    CHECK(hangar_select(h, n, Prices{}) == HangarAction::SlotRules); // the slot's GAME RULES
+    hangar_move(h, 1);
     CHECK(h.row == kHangarReset);
     // One column now: the upgrades are on the fitting screen (#262), so left and right stay put.
     CHECK(hangar_side(h, 1) == HangarAction::None);
     CHECK(h.row == kHangarReset);
     CHECK(hangar_side(h, -1) == HangarAction::None);
     CHECK(h.row == kHangarReset);
-    hangar_move(h, -5); // up past the top of the planes: the tab
+    hangar_move(h, -6); // up past the top of the planes: the tab
     CHECK(h.row == kHangarNation);
     hangar_move(h, -1); // and round to the bottom of the left column
     CHECK(h.row == kHangarQuit);
@@ -466,7 +469,7 @@ TEST_CASE("Right on a plane you own opens its fitting screen as Enter does; Left
     CHECK(h.row == 1);
     CHECK(h.step == 1);
     // The buttons ignore Right: Fly doesn't fly, Reset doesn't ask, Quit doesn't quit.
-    for (const int row : {kHangarFly, kHangarReset, kHangarQuit}) {
+    for (const int row : {kHangarFly, kHangarSlotRules, kHangarReset, kHangarQuit}) {
         hangar_point(h, row);
         CHECK(hangar_right(h, n, p) == HangarAction::None);
         CHECK_FALSE(h.confirm);

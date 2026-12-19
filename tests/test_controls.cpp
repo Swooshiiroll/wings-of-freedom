@@ -220,3 +220,19 @@ TEST_CASE("The pad's stick sets where the nose goes; a stronger key moves it as 
     CHECK(both.pitch == kAxisFull);
     CHECK_FALSE(both.pitch_follows);
 }
+
+TEST_CASE("The aim key cycles your rule, unless the host's game rules set it (#361)") {
+    Settings s;
+    s.your_aim = HeightRule::Forgiving;
+    const SettingNotice next = cycle_aim(s);
+    CHECK(s.your_aim == HeightRule::Strict);
+    CHECK(next.text == "AIMING TOLERANCE: tight");
+    CHECK_FALSE(next.refused);
+    // Player Aiming Tolerance set by the host: nothing changes, and it says the game's rule.
+    const SettingNotice none = cycle_aim(s, HeightRule::AutoAim);
+    CHECK(s.your_aim == HeightRule::Strict);
+    CHECK(none.text == "AIMING TOLERANCE: none (GAME RULE)");
+    CHECK(none.refused);
+    CHECK(cycle_aim(s, HeightRule::Forgiving).text == "AIMING TOLERANCE: loose (GAME RULE)");
+    CHECK(s.your_aim == HeightRule::Strict);
+}

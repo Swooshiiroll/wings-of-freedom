@@ -18,6 +18,34 @@ namespace wof::net {
 
 // --- The host -----------------------------------------------------------------------------------
 
+// Who has been out for good (shot down, or left in the air, under Permadeath) or has spent their
+// own SOS (Once per Player) in this battle (#361, owner): leaving and joining again doesn't undo
+// either. A pilot is known by their key, or by their name from the same IP, as saves are
+// (core/mp_files.hpp match_save); a new player in that seat has their own.
+class PilotMemory {
+  public:
+    struct Kept {
+        bool out = false;
+        bool sos_used = false;
+    };
+    void clear() noexcept { entries_.clear(); }
+    // What the battle shows now, of the seats with a player (`peers` by seat; seat -1: none). A
+    // seat whose pilot is leaving is skipped: its plane is theirs, not a newcomer's.
+    void note(const World& w, const std::vector<PeerInfo>& peers);
+    // Pilot `who` leaves seat `seat` now: under Permadeath, leaving in the air is out (owner).
+    void left(const World& w, const PeerInfo& who, int seat);
+    [[nodiscard]] Kept of(const PeerInfo& who) const;
+
+  private:
+    struct Entry {
+        PeerInfo who;
+        Kept kept{};
+    };
+    Entry& entry(const PeerInfo& who);
+    void mark(const PeerInfo& who, bool out, bool sos_used);
+    std::vector<Entry> entries_;
+};
+
 class HostLink {
   public:
     // Opens the game in its lobby (design/multiplayer.md, The lobby): `lobby` has a seat for each
@@ -42,6 +70,9 @@ class HostLink {
     [[nodiscard]] const Lobby& lobby() const noexcept { return lobby_; }
     // Each frame: the lobby to everyone when it has changed, and its pings once a second.
     void lobby_frame(float dt);
+    // Each frame: the players' table's BANKED (#380; core/mp_files.hpp banked_points), to everyone
+    // when it has changed or a player has joined.
+    void bank(const Banked& b);
 
     // Before the tick (each frame, in the lobby): players joining (into their seat, or in a
     // battle straight into it), leaving or gone silent (their plane goes down, core/seats.hpp),
@@ -53,8 +84,32 @@ class HostLink {
     // `snapshot_hz` times a second.
     void stepped(const World& w, float snapshot_hz);
 
-    // Each seat's pilot (the host's first; "" for an empty seat).
+    // Each seat's pilot (the host's first; "" for an empty seat; a bot's callsign).
     [[nodiscard]] const std::vector<std::string>& names() const noexcept { return names_; }
+
+    // The host's bots (#361 step 3; design/bots_and_rules.md, Filling a seat), the lobby's alone
+    // (owner): one into free seat `seat` (named `name`, flying `plane`, set up as `setup`),
+    // changed, or taken out. The lobby, the roster and the session (no player is put in a bot's
+    // seat) follow. False if the seat isn't free, or not a bot's, or a battle is on.
+    bool add_bot(int seat, const std::string& name, PlaneId plane, const BotSetup& setup);
+    bool change_bot(int seat, const BotSetup& setup, PlaneId plane);
+    bool remove_bot(int seat);
+    // A bot's new callsign, at any time (a player came in with its name, owner).
+    void rename_bot(int seat, const std::string& name);
+    // The bots' seats, a bit each.
+    [[nodiscard]] std::uint32_t bots() const noexcept { return bots_; }
+    // The seats players left since the last call (the bots copying them keep their planes).
+    [[nodiscard]] std::vector<int> take_left();
+    // A player with no free seat takes a random bot's (#361 step 3C): the bot is benched, its
+    // callsign and setup kept, and in a battle its plane flies on off the seat (core/bot_ai.hpp
+    // displace_bot) until they take off. When they leave it's back: in the lobby at once, in a
+    // battle once their plane is down (bot_back). The seats whose bot came back since the last
+    // call, for the game (its plane, its save state).
+    [[nodiscard]] std::vector<int> take_returned();
+    // Whether seat `seat`'s player sits in a bot's seat (its bot benched); and that bot's setup,
+    // for the game to keep (a player it copies leaving), or null.
+    [[nodiscard]] bool benched(int seat) const noexcept;
+    [[nodiscard]] BotSetup* benched_setup(int seat) noexcept;
 
     // Multiplayer saves (#338, PR 6b): who came in since the last call (the game finds their save,
     // core/mp_files.hpp), the Hangar changes players sent, and the host's answers.
@@ -89,9 +144,32 @@ class HostLink {
     HostSync sync_{1};
     GameStart start_;
     Lobby lobby_;
-    std::vector<std::uint8_t> lobby_sent_; // the lobby as last sent
-    float ping_s_ = 0.0f;                  // until the pings are next read
+    std::vector<std::uint8_t> lobby_sent_;  // the lobby as last sent
+    std::vector<std::uint8_t> banked_sent_; // BANKED's figures as last sent (#380)
+    float ping_s_ = 0.0f;                   // until the pings are next read
     std::vector<std::string> names_;
+    std::uint32_t bots_ = 0; // the bots' seats (#361 step 3)
+    std::vector<int> left_;  // seats players left, for take_left
+    // A bot whose seat a player took (step 3C), by seat: its callsign, setup and plane; in a
+    // battle, its seat as they came (its scoreboard row, and at base or down) and whether they've
+    // taken off since (if not, it simply carries on when they leave, owner).
+    struct Benched {
+        bool on = false;
+        std::string name;
+        BotSetup setup{};
+        PlaneId plane = PlaneId::P12E;
+        Seat kept{};
+        bool took_off = false;
+    };
+    std::vector<Benched> benched_;
+    // In a battle: a bot due back once its seat's last plane is down.
+    struct Return {
+        int seat = 0;
+        Seat kept{};
+        bool took_off = false;
+    };
+    std::vector<Return> returning_;
+    std::vector<int> returned_;           // for take_returned
     std::vector<PeerInfo> peers_;         // by seat, as they joined (seat -1: none)
     std::vector<std::uint8_t> sent_away_; // by seat: 1 kicked, 2 banned, until they've left
     std::vector<std::string> news_;
@@ -100,6 +178,7 @@ class HostLink {
     std::vector<bool> flak_due_; // by seat: the guns to send with their first commands
     std::vector<int> waiting_;   // newcomers whose seat's last plane is still coming down
     std::vector<int> out_early_; // of those, the ones already out of the Hangar
+    PilotMemory memory_;         // the battle's Permadeath and Once per Player, by key (#361)
 };
 
 // --- A player's game ----------------------------------------------------------------------------
@@ -156,6 +235,10 @@ class JoinLink {
     [[nodiscard]] Body drawn_own() const noexcept { return sync_.drawn_own(); }
     [[nodiscard]] const ClientSync& sync() const noexcept { return sync_; }
     [[nodiscard]] const std::vector<std::string>& names() const noexcept { return names_; }
+    // The bots' seats, from the roster (#361 step 3): a bit per seat.
+    [[nodiscard]] std::uint32_t bots() const noexcept { return bots_; }
+    // The players' table's BANKED, as the host last sent it (#380): none until it has.
+    [[nodiscard]] const Banked& banked() const noexcept { return banked_; }
     [[nodiscard]] int ping_ms() const noexcept { return client_.ping_ms(); }
 
   private:
@@ -173,6 +256,8 @@ class JoinLink {
     std::string version_;
     std::string to_; // the address joined, as the player gave it: "192.168.1.20" or "host:47900"
     std::vector<std::string> names_;
+    std::uint32_t bots_ = 0;
+    Banked banked_;
 };
 
 } // namespace wof::net

@@ -100,6 +100,7 @@ void place_battery(World& w, const RangeSetup& s, Nation enemy) {
         g.x = x + (w.rng.next_float() * 2.0f - 1.0f) * kBatterySpreadU +
               static_cast<float>(i - kBatteryGuns / 2) * kBatterySpreadU;
         g.y = y + (w.rng.next_float() * 2.0f - 1.0f) * kBatterySpreadU;
+        g.nation = enemy;
         g.hp = flak_stats(enemy, kind).hp;
         w.flak.guns.push_back(g);
     }

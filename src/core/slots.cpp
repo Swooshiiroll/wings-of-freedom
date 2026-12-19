@@ -4,6 +4,7 @@
 #include <array>
 #include <cctype>
 
+#include "core/rules_page.hpp"
 #include "core/text.hpp"
 #include "core/version.hpp"
 
@@ -25,6 +26,11 @@ std::string to_slot(const Progress& g, const SlotStamp& stamp) {
     std::string out = "# Wings of Freedom save slot (design/saves.md).\n";
     out += "version = " + stamp.version + "\n";
     out += "saved = " + stamp.saved + "\n";
+    if (stamp.has_rules) {
+        out += rules_to_text(stamp.rules, "rules.");
+        // Fixed since the slot's first campaign run (owner, 2026-12-15).
+        out += std::string("rules.locked = ") + (stamp.rules_locked ? "yes" : "no") + "\n";
+    }
     out += to_progress(g);
     return out;
 }
@@ -36,7 +42,11 @@ bool from_slot(std::string_view text, Progress& g, SlotStamp& stamp, std::string
     std::string rest;
     rest.reserve(text.size());
     std::string_view left = text;
+    int line = 0;
+    bool ok = true;
+    bool lock_seen = false; // a `rules.locked` line
     while (!left.empty()) {
+        ++line;
         const auto nl = left.find('\n');
         const std::string_view raw = left.substr(0, nl);
         left = nl == std::string_view::npos ? std::string_view{} : left.substr(nl + 1);
@@ -51,12 +61,31 @@ bool from_slot(std::string_view text, Progress& g, SlotStamp& stamp, std::string
             stamp.version = std::string(value);
         } else if (eq != std::string_view::npos && key == "saved") {
             stamp.saved = std::string(value);
+        } else if (eq != std::string_view::npos && key.starts_with("rules.")) {
+            // The game rules (#361): read here, so progress never sees them.
+            stamp.has_rules = true;
+            const bool lock_line = key == "rules.locked";
+            lock_seen = lock_seen || lock_line;
+            // (A value not understood fails closed: locked.)
+            stamp.rules_locked = lock_line ? value != "no" : stamp.rules_locked;
+            if (lock_line ? value != "yes" && value != "no"
+                          : !rule_from_text(key.substr(6), value, stamp.rules)) {
+                errors += "line " + std::to_string(line) + ": " + std::string(key) + " = " +
+                          std::string(value) + " isn't understood\n";
+                ok = false;
+            }
         } else {
             rest.append(raw);
         }
         rest.push_back('\n');
     }
-    return from_progress(rest, g, errors, prices);
+    // Rules with no lock line: written by v0.1.1-pre.18 or pre.19, before the lock; they count as
+    // fixed (owner, 2026-12-15).
+    if (stamp.has_rules && !lock_seen) {
+        stamp.rules_locked = true;
+    }
+    const bool rest_ok = from_progress(rest, g, errors, prices);
+    return ok && rest_ok;
 }
 
 bool slot_name_char(char c) noexcept {
@@ -124,9 +153,9 @@ std::string_view name_problem_text(NameProblem p) noexcept {
     return "";
 }
 
-std::string next_slot_name(const std::vector<std::string>& existing) {
+std::string next_slot_name(const std::vector<std::string>& existing, std::string_view base) {
     for (int n = 1;; ++n) {
-        std::string name = "Campaign " + std::to_string(n);
+        std::string name = std::string(base) + " " + std::to_string(n);
         const bool taken = std::any_of(existing.begin(), existing.end(),
                                        [&](const std::string& e) { return same_name(e, name); });
         if (!taken) {

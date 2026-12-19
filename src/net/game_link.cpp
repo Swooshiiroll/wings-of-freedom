@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <utility>
 
+#include "core/bot_ai.hpp"
 #include "core/seats.hpp"
+#include "core/slots.hpp"
 
 namespace wof::net {
 
@@ -25,23 +27,86 @@ bool HostLink::open(const HostOptions& options, const Lobby& lobby) {
     flak_due_.assign(lobby_.seats.size(), false);
     waiting_.clear();
     out_early_.clear();
+    bots_ = 0;
+    left_.clear();
+    benched_.assign(lobby_.seats.size(), Benched{});
+    returning_.clear();
+    returned_.clear();
     names_[0] = options.name;
     news_.clear();
     joined_.clear();
     wanted_.clear();
     lobby_sent_.clear();
+    banked_sent_.clear();
     ping_s_ = 0.0f;
     return true;
+}
+
+namespace {
+
+// The same pilot: their key, or their name from the same IP (as a save is found, match_save).
+bool same_pilot(const PeerInfo& a, const PeerInfo& b) {
+    return a.key == b.key || (!a.ip.empty() && a.ip == b.ip && same_name(a.name, b.name));
+}
+
+} // namespace
+
+PilotMemory::Entry& PilotMemory::entry(const PeerInfo& who) {
+    for (Entry& e : entries_) {
+        if (same_pilot(e.who, who)) {
+            return e;
+        }
+    }
+    entries_.push_back({who, {}});
+    return entries_.back();
+}
+
+void PilotMemory::mark(const PeerInfo& who, bool out, bool sos_used) {
+    if (!out && !sos_used) {
+        return;
+    }
+    Entry& e = entry(who);
+    e.kept.out = e.kept.out || out;
+    e.kept.sos_used = e.kept.sos_used || sos_used;
+}
+
+void PilotMemory::note(const World& w, const std::vector<PeerInfo>& peers) {
+    const bool permadeath = w.match.rules.life == LifeRule::Permadeath;
+    for (std::size_t s = 0; s < peers.size() && s < w.seats.size(); ++s) {
+        const Seat& seat = w.seats[s];
+        if (peers[s].seat < 0 || seat.leaving) {
+            continue; // (a leaving pilot's plane: noted while they were in it)
+        }
+        // Down, or already falling.
+        const bool falling =
+            seat.state == SeatState::Flying && s < w.bodies.size() && w.bodies[s].damage.going_down;
+        mark(peers[s], permadeath && (seat.state == SeatState::Down || falling), seat.sos_used);
+    }
+}
+
+void PilotMemory::left(const World& w, const PeerInfo& who, int seat) {
+    const auto s = static_cast<std::size_t>(seat);
+    if (seat < 0 || s >= w.seats.size() || who.seat < 0 || w.seats[s].leaving) {
+        return;
+    }
+    const bool in_air = w.seats[s].state == SeatState::Flying;
+    mark(who, w.match.rules.life == LifeRule::Permadeath && in_air, w.seats[s].sos_used);
+}
+
+PilotMemory::Kept PilotMemory::of(const PeerInfo& who) const {
+    for (const Entry& e : entries_) {
+        if (same_pilot(e.who, who)) {
+            return e.kept;
+        }
+    }
+    return {};
 }
 
 bool HostLink::open(const HostOptions& options, const GameStart& start) {
     LobbySettings s;
     s.max_players = static_cast<int>(std::max<std::size_t>(1, start.fits.size()));
-    s.enemy = start.enemy;
-    s.friendly_fire = start.friendly_fire;
-    s.teamkill_penalty = start.teamkill_penalty;
-    s.enemy_height_rule = start.enemy_height_rule;
-    s.enemy_collisions = start.enemy_collisions;
+    s.rules = start.rules;      // the lobby's GAME RULES (#361)
+    s.save_name = options.save; // its co-op save (design/coop_saves.md)
     s.password = options.password;
     s.port = options.port;
     if (!open(options, open_lobby(s, options.name,
@@ -59,8 +124,74 @@ void HostLink::close() {
 }
 
 void HostLink::send_roster() {
-    const std::vector<std::uint8_t> roster = encode(Roster{names_});
+    const std::vector<std::uint8_t> roster = encode(Roster{names_, bots_});
     host_.broadcast(Channel::Session, roster, true);
+}
+
+namespace {
+
+[[nodiscard]] bool bit_of(std::uint32_t mask, std::size_t s) noexcept {
+    return s < 32 && ((mask >> s) & 1u) != 0;
+}
+
+} // namespace
+
+bool HostLink::add_bot(int seat, const std::string& name, PlaneId plane, const BotSetup& setup) {
+    const auto s = static_cast<std::size_t>(seat);
+    if (seat <= 0 || s >= names_.size() || peers_[s].seat >= 0 ||
+        !lobby_add_bot(lobby_, seat, name, plane, setup)) {
+        return false;
+    }
+    names_[s] = name;
+    bots_ |= 1u << s;
+    host_.set_bot_seats(bots_);
+    send_roster();
+    return true;
+}
+
+bool HostLink::change_bot(int seat, const BotSetup& setup, PlaneId plane) {
+    return lobby_set_bot(lobby_, seat, setup, plane);
+}
+
+bool HostLink::remove_bot(int seat) {
+    const auto s = static_cast<std::size_t>(seat);
+    if (s >= names_.size() || !bit_of(bots_, s) || !lobby_remove_bot(lobby_, seat)) {
+        return false;
+    }
+    names_[s].clear();
+    bots_ &= ~(1u << s);
+    host_.set_bot_seats(bots_);
+    send_roster();
+    return true;
+}
+
+void HostLink::rename_bot(int seat, const std::string& name) {
+    const auto s = static_cast<std::size_t>(seat);
+    if (s >= names_.size() || !bit_of(bots_, s)) {
+        return;
+    }
+    names_[s] = name;
+    if (s < lobby_.seats.size()) {
+        lobby_.seats[s].name = name;
+    }
+    send_roster();
+}
+
+std::vector<int> HostLink::take_left() {
+    return std::exchange(left_, {});
+}
+
+std::vector<int> HostLink::take_returned() {
+    return std::exchange(returned_, {});
+}
+
+bool HostLink::benched(int seat) const noexcept {
+    const auto s = static_cast<std::size_t>(seat);
+    return seat >= 0 && s < benched_.size() && benched_[s].on;
+}
+
+BotSetup* HostLink::benched_setup(int seat) noexcept {
+    return benched(seat) ? &benched_[static_cast<std::size_t>(seat)].setup : nullptr;
 }
 
 void HostLink::send_start(int seat, const World& w, bool opening) {
@@ -82,10 +213,17 @@ void HostLink::start(const World& w, const GameStart& start) {
     sync_ = HostSync(static_cast<int>(names_.size()));
     waiting_.clear();
     out_early_.clear();
+    memory_.clear(); // a new battle: everyone in it afresh
+    // A player in a bot's seat flies this battle from its start: their bot, benched, isn't in it.
+    for (Benched& b : benched_) {
+        b.kept = Seat{};
+        b.took_off = true;
+    }
     lobby_start(lobby_);
     for (std::size_t s = 1; s < names_.size(); ++s) {
-        flak_due_[s] = !names_[s].empty();
-        if (!names_[s].empty()) {
+        const bool player = !names_[s].empty() && !bit_of(bots_, s); // (a bot has no game)
+        flak_due_[s] = player;
+        if (player) {
             send_start(static_cast<int>(s), w, start.opening);
         }
     }
@@ -95,6 +233,19 @@ void HostLink::end() {
     lobby_end(lobby_);
     waiting_.clear();
     out_early_.clear();
+    // A bot due back (#361 step 3C): its lobby seat is its own already; the battle is over.
+    for (const Return& r : returning_) {
+        if (static_cast<std::size_t>(r.seat) < names_.size() &&
+            static_cast<std::size_t>(r.seat) < lobby_.seats.size()) {
+            names_[static_cast<std::size_t>(r.seat)] =
+                lobby_.seats[static_cast<std::size_t>(r.seat)].name;
+        }
+        returned_.push_back(r.seat);
+    }
+    if (!returning_.empty()) {
+        send_roster();
+    }
+    returning_.clear();
 }
 
 void HostLink::lobby_frame(float dt) {
@@ -102,7 +253,7 @@ void HostLink::lobby_frame(float dt) {
     if (ping_s_ <= 0.0f) {
         ping_s_ = 1.0f;
         for (std::size_t s = 1; s < lobby_.seats.size(); ++s) {
-            if (lobby_.seats[s].taken) {
+            if (lobby_.seats[s].taken && !lobby_.seats[s].bot) {
                 lobby_.seats[s].ping_ms = std::max(0, host_.ping_ms(static_cast<int>(s)));
             }
         }
@@ -114,11 +265,43 @@ void HostLink::lobby_frame(float dt) {
     }
 }
 
+void HostLink::bank(const Banked& b) {
+    std::vector<std::uint8_t> now = encode(b);
+    if (now != banked_sent_) {
+        host_.broadcast(Channel::Session, now, true);
+        banked_sent_ = std::move(now);
+    }
+}
+
 void HostLink::service(World& w, const Rules& rules) {
+    if (lobby_.in_game) {
+        memory_.note(w, peers_); // before anyone leaves this frame (#361)
+    }
     for (HostEvent& e : host_.service()) {
         const auto seat = static_cast<std::size_t>(e.seat);
         switch (e.kind) {
         case HostEvent::Kind::Joined: {
+            // Into a bot's seat (#361 step 3C: no seat was free): the bot is benched, and in a
+            // battle its plane flies on off the seat until they take off.
+            if (seat < benched_.size() && seat < lobby_.seats.size() && bit_of(bots_, seat)) {
+                const LobbySeat& was = lobby_.seats[seat];
+                Benched b{true, was.name, was.setup, was.plane};
+                // Its row as it is (a return still due: as it was kept for that).
+                const auto due = std::find_if(returning_.begin(), returning_.end(),
+                                              [&e](const Return& r) { return r.seat == e.seat; });
+                if (due != returning_.end()) {
+                    b.kept = due->kept;
+                    returning_.erase(due);
+                } else if (lobby_.in_game && seat < w.seats.size()) {
+                    b.kept = w.seats[seat];
+                }
+                benched_[seat] = std::move(b);
+                bots_ &= ~(1u << seat);
+                host_.set_bot_seats(bots_);
+                if (lobby_.in_game && seat < w.seats.size()) {
+                    static_cast<void>(displace_bot(w, rules, e.seat));
+                }
+            }
             if (seat < names_.size()) {
                 names_[seat] = e.info.name;
                 peers_[seat] = e.info;
@@ -132,12 +315,14 @@ void HostLink::service(World& w, const Rules& rules) {
                                                  : PlaneId::P12E);
             sync_.reset_seat(e.seat);
             joined_.push_back(e.info);
+            banked_sent_.clear(); // BANKED's figures to them too, at the next bank() (#380)
             if (lobby_.in_game) {
                 // Into the battle by way of the Hangar (owner, 2026-12-13). A seat whose last
                 // pilot left in the air is still theirs until their plane is down
                 // (core/seats.hpp): the newcomer waits for it.
                 if (w.seats[seat].state == SeatState::Empty) {
-                    join_seat(w, e.seat, true);
+                    const PilotMemory::Kept kept = memory_.of(e.info);
+                    join_seat(w, e.seat, true, kept.out, kept.sos_used);
                 } else {
                     waiting_.push_back(e.seat);
                 }
@@ -158,6 +343,9 @@ void HostLink::service(World& w, const Rules& rules) {
             std::erase_if(wanted_, [&e](const SaveWanted& sw) { return sw.seat == e.seat; });
             std::erase_if(joined_, [&e](const PeerInfo& p) { return p.seat == e.seat; });
             if (lobby_.in_game) {
+                if (seat < peers_.size()) {
+                    memory_.left(w, peers_[seat], e.seat); // (Permadeath: leaving in the air)
+                }
                 leave_seat(w, rules, e.seat);
             }
             if (seat < names_.size()) {
@@ -165,6 +353,26 @@ void HostLink::service(World& w, const Rules& rules) {
                 peers_[seat] = PeerInfo{};
             }
             lobby_leave(lobby_, e.seat);
+            left_.push_back(e.seat); // (the bots copying them keep their planes, #361)
+            // Out of a bot's seat (#361 step 3C): the bot is back, in the lobby at once, in a
+            // battle once their plane is down (below).
+            if (seat < benched_.size() && benched_[seat].on && seat < lobby_.seats.size()) {
+                const Benched b = benched_[seat];
+                benched_[seat] = Benched{};
+                LobbySeat& l = lobby_.seats[seat];
+                l = LobbySeat{true, b.name, b.plane, true, 0};
+                l.bot = true;
+                l.setup = b.setup;
+                bots_ |= 1u << seat;
+                host_.set_bot_seats(bots_);
+                if (lobby_.in_game) {
+                    // (Its name on the roster once it's back: their falling plane isn't it.)
+                    returning_.push_back(Return{e.seat, b.kept, b.took_off});
+                } else {
+                    names_[seat] = b.name;
+                    returned_.push_back(e.seat);
+                }
+            }
             send_roster();
             {
                 const std::uint8_t away = seat < sent_away_.size() ? sent_away_[seat] : 0;
@@ -227,9 +435,32 @@ void HostLink::service(World& w, const Rules& rules) {
         }
         const bool out = std::find(out_early_.begin(), out_early_.end(), s) != out_early_.end();
         std::erase(out_early_, s);
-        join_seat(w, s, !out);
+        const auto at = static_cast<std::size_t>(s);
+        const PilotMemory::Kept kept =
+            at < peers_.size() ? memory_.of(peers_[at]) : PilotMemory::Kept{};
+        join_seat(w, s, !out, kept.out, kept.sos_used);
         return true;
     });
+    // Bots due back (#361 step 3C), once their seat's last pilot's plane is down: as its own
+    // plane flying on if they never took off, else by the Life Rule (core/bot_ai.hpp bot_back).
+    bool back = false;
+    std::erase_if(returning_, [&](const Return& r) {
+        const auto at = static_cast<std::size_t>(r.seat);
+        if (at >= w.seats.size() || w.seats[at].state != SeatState::Empty ||
+            at >= lobby_.seats.size()) {
+            return false;
+        }
+        bot_back(w, rules, r.seat, lobby_.seats[at].setup, r.kept, r.took_off);
+        if (at < names_.size()) {
+            names_[at] = lobby_.seats[at].name;
+        }
+        returned_.push_back(r.seat);
+        back = true;
+        return true;
+    });
+    if (back) {
+        send_roster();
+    }
 }
 
 std::vector<PeerInfo> HostLink::take_joined() {
@@ -262,6 +493,15 @@ std::vector<InputCommand> HostLink::commands(const InputCommand& own) {
 
 void HostLink::stepped(const World& w, float snapshot_hz) {
     sync_.stepped(w);
+    // A player in a bot's seat took off (#361 step 3C): if they leave now, their bot comes back by
+    // the Life Rule, no longer simply carrying on.
+    for (const Event& e : w.events) {
+        const auto s = static_cast<std::size_t>(e.who);
+        if (e.kind == EventKind::SeatTookOff && e.who >= 0 && s < benched_.size() &&
+            benched_[s].on) {
+            benched_[s].took_off = true;
+        }
+    }
     if (!w.events.empty()) {
         host_.broadcast(Channel::Events, encode(HostSync::events(w)), true);
     }
@@ -270,7 +510,7 @@ void HostLink::stepped(const World& w, float snapshot_hz) {
     }
     if (HostSync::snapshot_tick(w.tick, snapshot_hz)) {
         for (std::size_t s = 1; s < names_.size(); ++s) {
-            if (!names_[s].empty()) {
+            if (!names_[s].empty() && !bit_of(bots_, s)) { // (a bot has no game to send to)
                 host_.send(static_cast<int>(s), Channel::Fast,
                            encode(sync_.snapshot(w, static_cast<int>(s))), false);
             }
@@ -304,6 +544,8 @@ bool JoinLink::join(const Address& to, const Player& me, std::string version, st
     between_ = false;
     seat_ = 0;
     names_.clear();
+    bots_ = 0;
+    banked_ = Banked{};
     held_.clear();
     lobby_ = Lobby{};
     lobby_seen_ = false;
@@ -432,6 +674,14 @@ std::vector<JoinNews> JoinLink::service(const Rules& rules) {
                 Roster r;
                 if (decode(m, r)) {
                     names_ = std::move(r.names);
+                    bots_ = r.bots;
+                }
+                break;
+            }
+            case MsgKind::Banked: {
+                Banked b;
+                if (decode(m, b)) {
+                    banked_ = std::move(b);
                 }
                 break;
             }

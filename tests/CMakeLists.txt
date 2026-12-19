@@ -23,6 +23,11 @@ add_executable(wof_tests
   test_mp_front.cpp
   test_mp_screens.cpp
   test_game_rules.cpp
+  test_game_rules_play.cpp
+  test_rules_page.cpp
+  test_coop_saves.cpp
+  test_bots.cpp
+  test_trace.cpp
   test_game_link.cpp
   test_net_msg.cpp
   test_net_play.cpp
@@ -60,6 +65,7 @@ add_executable(wof_tests
   test_launcher_state.cpp
   test_launcher_ui.cpp
   test_notes_text.cpp
+  test_text.cpp
   test_releases.cpp
   test_self_update.cpp
   test_slot_list.cpp
@@ -70,6 +76,7 @@ add_executable(wof_tests
   test_fixed_step.cpp
   test_flight.cpp
   test_ground.cpp
+  test_height_aid.cpp
   test_insignia.cpp
   test_iso.cpp
   test_rng.cpp

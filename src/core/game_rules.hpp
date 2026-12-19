@@ -1,9 +1,14 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
+
+#include "core/planes.hpp"
+#include "core/weapons.hpp"
 
 namespace wof {
 
@@ -59,18 +64,64 @@ struct GameRules {
     friend bool operator==(const GameRules&, const GameRules&) = default;
 };
 
+// Each timed row's choices, in seconds, in the page's order.
+inline constexpr std::array<int, 12> kDelayChoices{5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60};
+inline constexpr std::array<int, 4> kRunwayTimeChoices{15, 30, 45, 60};
+inline constexpr std::array<int, 6> kReturnWindowChoices{15, 30, 45, 60, 90, 120};
+inline constexpr std::array<int, 7> kCooldownChoices{30, 45, 60, 90, 120, 150, 180};
+inline constexpr std::array<int, 4> kVoteChoices{10, 15, 20, 30};
+inline constexpr std::array<int, 4> kSosWindowChoices{15, 30, 45, 60};
+inline constexpr std::array<int, 6> kMultTimerChoices{10, 15, 20, 30, 45, 60};
+
+// Whether every rule is one of its choices: at least one nation ticked, each timed row one of its
+// own (a network message's rules are checked with it).
+[[nodiscard]] bool rules_valid(const GameRules& r) noexcept;
+
 // Whose page it is.
 struct RulesContext {
     bool multiplayer = true;
     // Singleplayer: the slot's plane screen is on an Allied nation, which fights only Germany.
     bool allied_pilot = false;
-    // A player reading the host's rules: shown, never changed (owner).
+    // A player reading the host's rules, or rules fixed since (a slot's after its first campaign
+    // run, a co-op save's after its first battle; owner): shown, never changed.
     bool read_only = false;
+    // Changeable now, but fixed once flown (owner, 2026-12-15): the page warns, in yellow.
+    bool fixed_later = false;
+    // The host reading their co-op save's rules once its first battle has fixed them: BACK's hint
+    // says they're locked, not that the host sets them (owner, 2026-12-15).
+    bool host_locked = false;
 };
 
 // The defaults: multiplayer's enemy is Germany; a slot's German pilot fights both the United
 // States and the United Kingdom (owner).
 [[nodiscard]] GameRules default_rules(const RulesContext& ctx) noexcept;
+
+// --- In the battle (step 2) ---
+
+// The height rule the enemy's rounds (AI pilots', flak's, the SOS escort's) are judged by: Loose is
+// the forgiving band, Tight the strict one.
+[[nodiscard]] HeightRule enemy_height_rule(const GameRules& r) noexcept;
+// The rule every player's rounds follow when the host sets one (None is auto-aim); nothing under
+// User, where each player's own Options choice stands.
+[[nodiscard]] std::optional<HeightRule> forced_player_rule(const GameRules& r) noexcept;
+// Whether teammates' weapons hit each other, and whether teammates collide (Friendly Fire).
+[[nodiscard]] bool teammates_hit(const GameRules& r) noexcept;
+[[nodiscard]] bool teammates_collide(const GameRules& r) noexcept;
+// The nations ticked, in the order United States, Germany, United Kingdom; at least one.
+[[nodiscard]] std::vector<Nation> ticked_nations(const GameRules& r);
+// The tick for a nation (0 for one that can't be the enemy).
+[[nodiscard]] std::uint8_t enemy_bit(Nation n) noexcept;
+// The wave scaling's factor: ¼, ½, 1 or 2.
+[[nodiscard]] float wave_factor(WaveScaling w) noexcept;
+
+// Today's options read as the nearest rules (owner, design/bots_and_rules.md): an enemy aim of
+// forgiving or auto is Loose and strict Tight; mid-air collisions on are On and off Enemies Only
+// (today's Off stops only your collisions with enemies); friendly fire on is All, off None; the
+// teamkill penalty on is 1:1, off None.
+[[nodiscard]] EnemyAim enemy_aim_of(HeightRule old) noexcept;
+[[nodiscard]] Collisions collisions_of(bool mid_air_on) noexcept;
+[[nodiscard]] FriendlyFire friendly_fire_of(bool on) noexcept;
+[[nodiscard]] Penalty penalty_of(bool on) noexcept;
 
 // A line of the page.
 enum class RuleId : std::uint8_t {
@@ -121,8 +172,7 @@ struct RuleLine {
     std::string label;
     std::string value;   // a row's choice; a tick's "X" or ""
     bool sub = false;    // indented under the row it belongs to
-    bool greyed = false; // doesn't apply now: never lit, and never red
-    bool red = false;    // easier than the defaults (Red-Settings): its value is drawn red
+    bool greyed = false; // doesn't apply now: never lit
     bool fixed = false;  // shown but can't be changed: an Allied pilot's GERMANY
 };
 
@@ -135,18 +185,17 @@ struct RuleLine {
 [[nodiscard]] int line_of(const std::vector<RuleLine>& lines, RuleId id) noexcept;
 // What the page says about the lit line's choice: the owner's hints where the spec gives them.
 [[nodiscard]] std::string rule_hint(const RulesContext& ctx, RuleId id, const GameRules& r);
-// Whether any rule is red: the game earns no looks (design/bots_and_rules.md, Red-Settings).
-[[nodiscard]] bool rules_red(const RulesContext& ctx, const GameRules& r);
+// (Red-Settings, easier choices drawn red and earning no looks, was removed: owner, 2026-12-18,
+// #389. Every choice is drawn alike, and the looks and bests are earned under any rules.)
 
-// The lobby's short summary (owner, 2026-12-14): the rules changed from their defaults, red ones
-// flagged, fitted to `lines` lines of `chars` characters. A value that doesn't fit beside its
-// label, two spaces apart, goes on the next line, right-aligned (an empty label). A rule greyed
-// (it doesn't apply) isn't listed. DEFAULT RULES when none is changed; the last line says + N
-// MORE when they don't all fit.
+// The lobby's short summary (owner, 2026-12-14): the rules changed from their defaults, fitted to
+// `lines` lines of `chars` characters. A value that doesn't fit beside its label, two spaces
+// apart, goes on the next line, right-aligned (an empty label). A rule greyed (it doesn't apply)
+// isn't listed. DEFAULT RULES when none is changed; the last line says + N MORE when they don't
+// all fit.
 struct SummaryLine {
     std::string label;
     std::string value;
-    bool red = false;
 };
 [[nodiscard]] std::vector<SummaryLine> rules_summary(const GameRules& r, std::size_t lines,
                                                      std::size_t chars);

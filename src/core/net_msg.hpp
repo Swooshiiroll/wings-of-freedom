@@ -22,8 +22,15 @@ namespace wof {
 // protocol differs, as it does another game version.
 // 2: the lobby; 3: the secure connection; 4: multiplayer saves; 5: the host's powers (#338);
 // 6: armour by zone's six more fit parts in every plane's fits (#315), and GameStart's co-op
-// opening flag (#233).
-inline constexpr std::uint32_t kNetProtocol = 6;
+// opening flag (#233); 7: the game rules in GameStart, the runway's windows in the snapshot, a
+// seat's own SOS, and each flak gun's nation (#361); 8: the game rules in the lobby message, in
+// place of its enemy, friendly fire, penalty, aim and collisions (#361, step 2C); 9: the co-op
+// save's name in the lobby message and the LAN reply (design/coop_saves.md); 10: a SaveUpdate says
+// whether the host refused the Hangar change it answers (INSUFFICIENT FUNDS, coop_saves.md); 11:
+// bots (#361 step 3): a bot's mark in the lobby message's seats, the roster's and the snapshot's;
+// 12: a bot saying no to an SOS (EventKind::SosRefused, #361 step 3B); 13: Banked, each seat's
+// points to spend and the vault (#380).
+inline constexpr std::uint32_t kNetProtocol = 13;
 inline constexpr std::uint16_t kDefaultPort = 47815;    // (proposed, design/multiplayer.md)
 inline constexpr std::uint32_t kLanMagic = 0x4C464F57u; // "WOFL": a LAN query or reply
 inline constexpr std::size_t kKeyBytes = 32;            // a public key
@@ -111,6 +118,7 @@ enum class MsgKind : std::uint8_t {
     SaveChange, // player to host: their Hangar's changes to it (SaveText)
     FitChange, // host to player: a seat's plane and fits, for its next take-off (core/net_sync.hpp)
     PingCheck, // host to joiner, and back at once: the ping limit's measure (#338 PR 7)
+    Banked,    // host to player: each seat's points to spend, and the vault, when they change
 };
 // The kind a message starts with, or none (0) for one too short.
 [[nodiscard]] MsgKind msg_kind(std::span<const std::uint8_t> msg) noexcept;
@@ -191,6 +199,7 @@ struct LanReply {
     std::uint8_t max_players = 8;
     bool password = false;
     std::uint16_t port = kDefaultPort;
+    std::string save{}; // the co-op save it plays (design/coop_saves.md); after the rest
     friend bool operator==(const LanReply&, const LanReply&) = default;
 };
 
@@ -202,13 +211,31 @@ struct LanReply {
 [[nodiscard]] std::vector<std::uint8_t> encode(const Inputs& m);
 [[nodiscard]] std::vector<std::uint8_t> encode_bye();
 
-// Every seat's pilot name, by seat ("" for an empty seat).
+// Every seat's pilot name, by seat ("" for an empty seat), and which are bots' (a bit per seat,
+// #361 step 3: a bot coming or going isn't news).
 struct Roster {
     std::vector<std::string> names;
+    std::uint32_t bots = 0;
     friend bool operator==(const Roster&, const Roster&) = default;
 };
 [[nodiscard]] std::vector<std::uint8_t> encode(const Roster& m);
 [[nodiscard]] bool decode(std::span<const std::uint8_t> msg, Roster& out);
+
+// The players' table's BANKED (#380, owner 2026-12-17): by seat, the points its player can spend,
+// their save's for the nation they fly (-1: none shown, for a seat that never had a save, a bot's
+// own, one whose save isn't found yet, or any seat under Banks Shared). Under Banks Shared, the
+// co-op save's vault (-1 if not). And by seat, the name of a pilot who left in the air while their
+// plane falls ("" for none; owner 2026-12-18): the roster has cleared it, and their row keeps it,
+// with their figure in `seats` as it was (core/mp_screens.hpp table_keep, the host's).
+struct Banked {
+    std::vector<int> seats;
+    int vault = -1;
+    std::vector<std::string> left{};
+    friend bool operator==(const Banked&, const Banked&) = default;
+};
+[[nodiscard]] std::vector<std::uint8_t> encode(const Banked& m);
+// False for a message cut short, too long, with more than 64 seats or too long a name.
+[[nodiscard]] bool decode(std::span<const std::uint8_t> msg, Banked& out);
 
 // A player's multiplayer save between the host and their game (#338, PR 6b): the nation tab and
 // the progress, in progress.txt's text (core/progress.hpp). As a SaveUpdate, the host's copy, to
@@ -220,6 +247,10 @@ struct SaveText {
     Nation nation = Nation::US;
     std::string progress;
     std::uint32_t change = 0;
+    // A SaveUpdate's: the host refused that change (it costs more than the points, or the vault,
+    // hold now: a teammate spent it first), and the player's Hangar says INSUFFICIENT FUNDS (owner,
+    // design/coop_saves.md). Always false in a SaveChange.
+    bool refused = false;
     friend bool operator==(const SaveText&, const SaveText&) = default;
 };
 // The same save, whatever their numbers.

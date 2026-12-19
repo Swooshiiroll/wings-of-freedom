@@ -16,7 +16,8 @@
 namespace wof {
 
 // Multiplayer's files (design/multiplayer.md, Players, names and saves), as text, with no I/O:
-// the game directory's `multiplayer.txt`, and the saves a host keeps in `mp_saves/`.
+// the game directory's `multiplayer.txt`, and the saves a host keeps in each co-op save's `pilots/`
+// (design/coop_saves.md, in `mp_saves/coop/`; loose in `mp_saves/` before them).
 
 // Who you are: your pilot name and the secret seed your key pair comes from (src/net makes the
 // pair). Keep the seed secret: a host only ever sees the public key. The same file remembers Host
@@ -33,6 +34,13 @@ struct MpIdentity {
 // False, with "line N: ..." in `errors`, if the text has no usable name or seed. A bad host
 // setting or address is reported and left at its default.
 bool from_identity(std::string_view text, MpIdentity& id, std::string& errors);
+
+// Join's saved servers (#388), in the game directory's `servers.txt`, a file of their own (owner,
+// 2026-12-18: an older build rewriting multiplayer.txt would drop lines it doesn't know): one
+// `server = <address> <name>` line each, in their order. Reading skips (and reports in `errors`,
+// as "line N: ...") a line it can't use, and any past kMaxServers.
+[[nodiscard]] std::string to_servers(const std::vector<SavedServer>& servers);
+[[nodiscard]] std::vector<SavedServer> from_servers(std::string_view text, std::string& errors);
 
 // A player's multiplayer save on a host: whose it is (name, key, last IP) and their progress, in
 // the slot format.
@@ -53,9 +61,20 @@ bool from_mp_save(std::string_view text, MpSave& s, std::string& errors, const P
 // flown (as singleplayer banks), and the paint looks that plane earned by singleplayer's goals
 // (core/unlocks.hpp), its sortie's kills and `waves_cleared` the waves cleared since it took off.
 // Nothing for an empty seat, a leaving one (its pilot gone, the seat perhaps someone else's now)
-// or one not flying. True if the save changed.
-bool seat_save_tick(Progress& save, const World& w, int seat, int waves_cleared);
-// The file a save goes in, under mp_saves/: the key's first 8 bytes in hex.
+// or one not flying. The looks, bests and points are earned under any game rules (Red-Settings
+// removed, #389). `vault`: under Banks Shared, the co-op save's vault (design/coop_saves.md),
+// which takes the landing's points in place of the save. True if the save (or the vault) changed.
+bool seat_save_tick(Progress& save, const World& w, int seat, int waves_cleared,
+                    int* vault = nullptr);
+// The players' table's BANKED (#380, owner 2026-12-17): for each of `seats` seats, the points its
+// player can spend, their save's for its nation tab (the nation they fly), from `saves` by
+// `seat_save` (a save's index, -1 for none: that seat's figure is -1; a seat its player left keeps
+// their save there, and so their figure, until another takes it). Under Banks Shared (`vault`
+// set) every seat's is -1 and the vault is the one figure.
+[[nodiscard]] Banked banked_points(const std::vector<MpSave>& saves,
+                                   const std::vector<int>& seat_save, std::size_t seats,
+                                   const int* vault = nullptr);
+// The file a save goes in, under a co-op save's pilots/: the key's first 8 bytes in hex.
 [[nodiscard]] std::string mp_save_file(const PublicKey& key);
 
 // Which save is a joining player's (owner, 2026-12-12): the one with their key; else, for a lost
@@ -91,5 +110,20 @@ int hand_save(std::vector<MpSave>& saves, int from, int to);
 // can't afford, or pick what it doesn't own.
 bool hangar_change(Progress& save, const Progress& wanted, const Prices& prices,
                    const WeaponParams& weapon);
+
+// Banks Shared (design/coop_saves.md, owner): the co-op save's VAULT is the team's points, never
+// split; anyone spends it, and what they buy goes in their own file.
+// - The copy a player is sent: their save with every nation's points the vault, so the Hangar
+//   prices against it as it does against points.
+[[nodiscard]] Progress vault_view(Progress save, int vault);
+// - A Hangar showing it: a purchase on one nation's tab takes the vault down on them all (each tab
+//   to the lowest). True if a tab changed.
+bool even_vault(Progress& p) noexcept;
+// - The host's check of a Hangar's changes (hangar_change), paid from the vault: the purchases
+//   replayed on the vault's view, what they cost on every tab together taken from `vault`, and the
+//   save's own points left as they were. False, and nothing changed, for anything hangar_change
+//   refuses or for more than the vault holds.
+bool hangar_change_from_vault(Progress& save, const Progress& wanted, const Prices& prices,
+                              const WeaponParams& weapon, int& vault);
 
 } // namespace wof

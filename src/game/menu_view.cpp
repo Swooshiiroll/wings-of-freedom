@@ -36,9 +36,9 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
 [[nodiscard]] const char* aim_label(HeightRule h) noexcept {
     switch (h) {
     case HeightRule::Forgiving:
-        return "Forgiving";
+        return "Loose"; // the game rules' names (#361)
     case HeightRule::Strict:
-        return "Strict";
+        return "Tight";
     case HeightRule::AutoAim:
         return "Auto-aim";
     }
@@ -274,19 +274,14 @@ void training_row(const Menu& m, const Settings& s, int row, std::string& label,
         }
         case kGameplayAim:
             return aim_hint(s.your_aim, w);
-        case kGameplayEnemyAim:
-            return aim_hint(s.enemy_aim, w);
-        case kGameplayCollisions:
-            return s.collisions ? "Planes that touch yours collide with it"
-                                : "Enemies pass through you (not each other)";
         case kGameplayTargeting: {
             const std::optional<PadButton> next = pad_button_of(s.pad, Action::NextTarget);
+            // The dial, and the height chevrons on the planes near you (#394).
             if (!ui::prompting()) {
-                return "A dial to line up on enemies (T: next)";
+                return "A dial and height chevrons (T: next)";
             }
-            return next ? std::string("A dial to line up on enemies (") + pad_token(*next) +
-                              ": next)"
-                        : std::string("A dial to line up on enemies");
+            return next ? std::string("A dial and height chevrons (") + pad_token(*next) + ": next)"
+                        : std::string("A dial and height chevrons");
         }
         case kGameplayAssistance:
             return !s.targeting ? "Turn the targeting aid on to use it"
@@ -472,8 +467,7 @@ void row_text(const Menu& m, const Settings& s, int i, std::string& label, std::
     } else if (m.page == MenuPage::Gameplay) {
         // The owner's names (#358).
         constexpr std::array<const char*, kGameplayRows> kLabels = {
-            "Auto-Leveling",  "Aiming Tolerance", "Enemy Aim",
-            "Collisions",     "Targeting Aid",    "Target Assistance",
+            "Auto-Leveling",  "Aiming Tolerance", "Targeting Aid", "Target Assistance",
             "Cockpit Damage", "Navigation Tips",  "Back"};
         label = kLabels[static_cast<std::size_t>(i)];
         constexpr std::array<const char*, kCockpitModes> kCockpitLabels = {"Full", "Looks only",
@@ -481,8 +475,6 @@ void row_text(const Menu& m, const Settings& s, int i, std::string& label, std::
         value = i == kGameplayCockpit      ? kCockpitLabels[static_cast<std::size_t>(s.cockpit)]
                 : i == kGameplayAutoLevel  ? level_label(auto_level_in_use(s, !m.pads.empty()))
                 : i == kGameplayAim        ? aim_label(s.your_aim)
-                : i == kGameplayEnemyAim   ? aim_label(s.enemy_aim)
-                : i == kGameplayCollisions ? on_off(s.collisions)
                 : i == kGameplayTargeting  ? on_off(s.targeting)
                 : i == kGameplayAssistance ? auto_targeting_label(s)
                 : i == kGameplayTips       ? on_off(s.nav_tips)

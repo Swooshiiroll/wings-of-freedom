@@ -63,7 +63,9 @@ void LanSearch::ask(std::uint16_t port) {
 
 void LanSearch::ask(const Address& at) {
     ENetAddress to;
-    if (!open_ || enet_address_set_host(&to, at.host.c_str()) != 0) {
+    // An IPv4 address only: never a DNS wait on the main thread (a host name goes through lookup()
+    // first, on a worker).
+    if (!open_ || enet_address_set_host_ip(&to, at.host.c_str()) != 0) {
         return;
     }
     to.port = at.port;
@@ -93,6 +95,16 @@ std::string local_address() {
     return out;
 }
 
+std::string lookup(const std::string& host) {
+    ENetAddress a;
+    char ip[64] = {};
+    if (host.empty() || enet_address_set_host(&a, host.c_str()) != 0 ||
+        enet_address_get_host_ip(&a, ip, sizeof ip) != 0) {
+        return {};
+    }
+    return ip;
+}
+
 std::vector<LanGame> LanSearch::found() {
     std::vector<LanGame> games;
     if (!open_) {
@@ -115,6 +127,7 @@ std::vector<LanGame> LanSearch::found() {
             if (enet_address_get_host_ip(&from, ip, sizeof ip) == 0) {
                 g.ip = ip;
             }
+            g.port = from.port;
             games.push_back(std::move(g));
         }
     }

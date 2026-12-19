@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <numbers>
+#include <vector>
 
 #include "core/ai.hpp"
 #include "core/map.hpp"
@@ -21,13 +22,48 @@ constexpr std::uint32_t kSides = 3;
 
 constexpr float kToRad = std::numbers::pi_v<float> / 180.0f;
 
-// The type a fighter of wave n flies: from the enemy line's steps for it, either when there are
-// two.
-PlaneId fighter_for(World& w, const Rules& rules, int n) {
-    const FighterLine line = fighter_line(w.waves.enemy);
+// The nation an enemy fighter comes from (Enemy Nation(s), #361): in multiplayer one of those
+// ticked at random, fighter by fighter (owner); otherwise, and with one ticked, the waves' own
+// (singleplayer picks one nation for a run). No draw from the rng unless there's a choice.
+Nation nation_for(World& w) {
+    if (!seated(w)) {
+        return w.waves.enemy;
+    }
+    const std::vector<Nation> ticked = ticked_nations(w.match.rules);
+    if (ticked.size() == 1) {
+        return ticked.front();
+    }
+    return ticked[w.rng.next_below(static_cast<std::uint32_t>(ticked.size()))];
+}
+
+// The type a fighter of wave n of `nation` flies: from that line's steps for it, either when there
+// are two.
+PlaneId fighter_of(World& w, const Rules& rules, int n, Nation nation) {
+    const FighterLine line = fighter_line(nation);
     const TierSpan span = enemy_steps(n, rules.wave.tier_every, static_cast<int>(line.size()));
     const int step = span.lo == span.hi || w.rng.next_below(2) == 0 ? span.lo : span.hi;
     return line[static_cast<std::size_t>(step)];
+}
+
+// The same, its nation from the ticked ones (nation_for).
+PlaneId fighter_for(World& w, const Rules& rules, int n) {
+    return fighter_of(w, rules, n, nation_for(w));
+}
+
+// An enemy fighter's style (Enemy Fighting Style, #361): Mixed is today's random pick; any other
+// is every fighter's, with no draw from the rng.
+Style style_for(World& w) {
+    switch (w.match.rules.style) {
+    case FightStyle::TurnFight:
+        return Style::Turn;
+    case FightStyle::ClimbDive:
+        return Style::DiveClimb;
+    case FightStyle::HitRun:
+        return Style::HeadOn;
+    case FightStyle::Mixed:
+        break;
+    }
+    return static_cast<Style>(w.rng.next_below(kStyles));
 }
 
 // Where waves are aimed: the player, or in multiplayer the flying players' middle at their average
@@ -86,7 +122,7 @@ float arrive(World& w, const Rules& rules, Side side, int index) {
     const float heading = toward < 0.0f ? toward + 360.0f : toward;
     const PlaneId type = fighter_for(w, rules, w.waves.current);
     const float offset = (w.rng.next_float() * 2.0f - 1.0f) * p.height_spread_u;
-    const auto style = static_cast<Style>(w.rng.next_below(kStyles));
+    const Style style = style_for(w);
     spawn_wave_fighter(w, rules, type, style, skill_of(rules.ai, w.waves.current), x, y,
                        player.z + offset, heading);
     return w.bodies.back().z;
@@ -97,7 +133,9 @@ void raid(World& w, const Rules& rules, int n) {
     const WaveParams& p = rules.wave;
     const int count = raid_size(n, p.raid_every);
     const int escorts = raid_escorts(n, p.raid_every);
-    const Bombers fleet = bombers_of(w.waves.enemy);
+    // One nation per raid: at random among those ticked in a network game (owner, #361).
+    const Nation nation = nation_for(w);
+    const Bombers fleet = bombers_of(nation);
     const PlaneId type = n >= p.raid_later ? fleet.later : fleet.early;
     const PlaneType& t = plane_type(type);
 
@@ -114,7 +152,7 @@ void raid(World& w, const Rules& rules, int n) {
 
     std::vector<PlaneId> guard;
     for (int e = 0; e < escorts; ++e) {
-        guard.push_back(fighter_for(w, rules, n));
+        guard.push_back(fighter_of(w, rules, n, nation)); // the raid's nation
     }
     spawn_raid(w, rules, type, count, guard, skill_of(rules.ai, n), x, y, z, heading);
     // who: the wave; by: its escorts; damage: its bombers; x, y, z: the formation.
@@ -206,7 +244,7 @@ void spawn_raid(World& w, const Rules& rules, PlaneId bomber, int count,
         b.z = z + 20.0f;
         b.speed_u_s = cruise;
         b.throttle = 0.8f;
-        const auto style = static_cast<Style>(w.rng.next_below(kStyles));
+        const Style style = style_for(w);
         Pilot pilot = new_pilot(static_cast<int>(w.bodies.size()), style, skill, w.rng);
         pilot.duty = Duty::Escort;
         pilot.raid = id;
@@ -231,7 +269,8 @@ int enemies_alive(const World& w) noexcept {
     int n = 0;
     for (const Pilot& p : w.pilots) {
         const Body& b = w.bodies[static_cast<std::size_t>(p.body)];
-        const bool wave_plane = p.duty == Duty::Hunt || p.duty == Duty::Attack;
+        // (Not a bot flying on off its seat, a friendly one: #361 step 3C.)
+        const bool wave_plane = !p.friendly && (p.duty == Duty::Hunt || p.duty == Duty::Attack);
         n += wave_plane && b.outcome == Outcome::Flying && !b.damage.going_down ? 1 : 0;
     }
     return n;
@@ -269,8 +308,17 @@ void update_waves(World& w, const Rules& rules, bool called) {
     // More enemies for more players: a wave and the most in the air grow by mp.wave_per_player
     // for each player in the game after the first (singleplayer's stay as they are).
     const int players = players_in_game(w);
+    // Then Wave Scaling, on the whole wave after every player's add, rounded half up once and
+    // never below 1; the most in the air too (owner, #361). 1:1 is today's sum.
+    const float factor = wave_factor(w.match.rules.waves);
     const auto grown = [&](int n) {
-        return scaled_for_players(n, players, rules.mp.wave_per_player);
+        if (factor == 1.0f) {
+            return scaled_for_players(n, players, rules.mp.wave_per_player);
+        }
+        const float share =
+            players <= 1 ? 1.0f : 1.0f + rules.mp.wave_per_player * static_cast<float>(players - 1);
+        return std::max(
+            1, static_cast<int>(std::floor(static_cast<float>(n) * share * factor + 0.5f)));
     };
     const int max_alive = grown(rules.wave.max_alive);
     bool new_wave = false;
@@ -294,7 +342,9 @@ void update_waves(World& w, const Rules& rules, bool called) {
         s.waiting += grown(wave_fighters(s.current, rules.wave.raid_every));
         s.since_s = 0.0f;
         s.cleared = false;
-        w.base.sos_used = false; // an SOS for each wave (design/base.md)
+        if (w.match.rules.sos == SosRule::EveryWave) {
+            w.base.sos_used = false; // an SOS for each wave (design/base.md; the SOS rule, #361)
+        }
     }
     int arrived = 0;
     float height = focus_of(w).z;

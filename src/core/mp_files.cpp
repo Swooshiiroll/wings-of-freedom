@@ -10,6 +10,7 @@
 #include "core/ip_list.hpp"
 #include "core/look.hpp"
 #include "core/planes.hpp"
+#include "core/rules_page.hpp"
 #include "core/seats.hpp"
 #include "core/text.hpp"
 #include "core/unlocks.hpp"
@@ -27,10 +28,6 @@ std::string lower(std::string_view s) {
     return out;
 }
 
-const char* on_off(bool on) {
-    return on ? "on" : "off";
-}
-
 bool parse_on_off(std::string_view v, bool& out) {
     if (v == "on" || v == "off") {
         out = v == "on";
@@ -43,26 +40,38 @@ bool parse_on_off(std::string_view v, bool& out) {
 bool read_host(std::string_view key, std::string_view v, LobbySettings& s, std::string& errors,
                int line) {
     bool ok = true;
-    if (key == "host.enemy") {
+    if (key.starts_with("host.rules.")) { // the game rules (#361)
+        ok = rule_from_text(key.substr(11), v, s.rules);
+    } else if (key == "host.enemy") {
+        // Before #361, Host setup's game rows: read as their nearest rules (the spec's mapping).
         ok = false;
         for (const Nation n : kRosterNations) {
             if (v == lower(nation_name(n))) {
-                s.enemy = n;
                 ok = true;
+                if (enemy_bit(n) != 0) {
+                    s.rules.enemy_nations = enemy_bit(n);
+                }
             }
         }
     } else if (key == "host.players") {
         int n = 0;
         ok = parse_int(v, n) && n >= 1 && n <= kMpMostPlayers;
         s.max_players = ok ? n : s.max_players;
-    } else if (key == "host.friendly_fire") {
-        ok = parse_on_off(v, s.friendly_fire);
-    } else if (key == "host.teamkill_penalty") {
-        ok = parse_on_off(v, s.teamkill_penalty);
+    } else if (key == "host.friendly_fire" || key == "host.teamkill_penalty" ||
+               key == "host.enemy_collisions") {
+        bool on = false;
+        ok = parse_on_off(v, on);
+        if (ok && key == "host.friendly_fire") {
+            s.rules.friendly_fire = friendly_fire_of(on);
+        } else if (ok && key == "host.teamkill_penalty") {
+            s.rules.penalty = penalty_of(on);
+        } else if (ok) {
+            s.rules.collisions = collisions_of(on);
+        }
     } else if (key == "host.enemy_aim") {
-        ok = parse_height_rule(v, s.enemy_height_rule);
-    } else if (key == "host.enemy_collisions") {
-        ok = parse_on_off(v, s.enemy_collisions);
+        HeightRule aim = HeightRule::Forgiving;
+        ok = parse_height_rule(v, aim);
+        s.rules.enemy_aim = ok ? enemy_aim_of(aim) : s.rules.enemy_aim;
     } else if (key == "host.password") {
         // In hex: a password may hold a #, which starts a comment here.
         std::vector<std::uint8_t> bytes(v.size() / 2);
@@ -160,19 +169,63 @@ bool read_ip_line(std::string_view key, std::string_view v, IpList& lists) {
     return true;
 }
 
+// One `server` line onto the list (#388): the address, then the name (the rest of the line: a name
+// may hold spaces inside it, an address has none); false if it isn't a usable one.
+bool read_server_line(std::string_view v, std::vector<SavedServer>& servers) {
+    std::string_view rest;
+    const std::vector<std::string_view> w = words(v, 1, rest);
+    if (w.size() != 1) {
+        return false;
+    }
+    TextField address{FieldKind::Address, ""};
+    const TextField name{FieldKind::Name, std::string(rest)};
+    if (!field_type(address, w[0]) || address.text != w[0] || !address_ok(address.text) ||
+        !field_ok(name)) {
+        return false;
+    }
+    servers.push_back({name.text, address.text});
+    return true;
+}
+
 } // namespace
+
+std::string to_servers(const std::vector<SavedServer>& servers) {
+    std::string out = "# Wings of Freedom: Join's saved servers, in their order: the address, then "
+                      "the name.\n";
+    for (const SavedServer& s : servers) {
+        out += "server = " + s.address + " " + s.name + "\n";
+    }
+    return out;
+}
+
+std::vector<SavedServer> from_servers(std::string_view text, std::string& errors) {
+    std::vector<SavedServer> read;
+    KeyValueLines lines(text);
+    while (lines.next()) {
+        if (lines.bad()) {
+            report_line(errors, lines.line(), "not key = value");
+        } else if (lines.key() != "server") {
+            report_line(errors, lines.line(), "unknown key " + std::string(lines.key()));
+        } else if (read.size() >= kMaxServers) {
+            report_line(errors, lines.line(),
+                        "more than " + std::to_string(kMaxServers) + " saved servers");
+        } else if (!read_server_line(lines.value(), read)) {
+            report_line(errors, lines.line(), "not a usable server");
+        }
+    }
+    return read;
+}
 
 std::string to_identity(const MpIdentity& id) {
     const LobbySettings& h = id.host;
     return "# Wings of Freedom: who you are in multiplayer. Keep the seed secret.\n"
            "name = " +
            id.name + "\nseed = " + to_hex(id.seed) +
-           "\n# Host setup as you last left it (the password in hex).\nhost.enemy = " +
-           lower(nation_name(h.enemy)) + "\nhost.players = " + std::to_string(h.max_players) +
-           "\nhost.friendly_fire = " + on_off(h.friendly_fire) +
-           "\nhost.teamkill_penalty = " + on_off(h.teamkill_penalty) +
-           "\nhost.enemy_aim = " + height_rule_name(h.enemy_height_rule) +
-           "\nhost.enemy_collisions = " + on_off(h.enemy_collisions) + "\nhost.password = " +
+           "\n# Host setup as you last left it (the password in hex). (The game rules are each "
+           "co-op\n"
+           "# save's own, design/coop_saves.md.)\n"
+           "host.players = " +
+           std::to_string(h.max_players) + "\nhost.password = " +
            to_hex(std::span<const std::uint8_t>(
                reinterpret_cast<const std::uint8_t*>(h.password.data()), h.password.size())) +
            "\nhost.port = " + std::to_string(h.port) +
@@ -281,6 +334,25 @@ bool from_mp_save(std::string_view text, MpSave& s, std::string& errors, const P
     return key;
 }
 
+Banked banked_points(const std::vector<MpSave>& saves, const std::vector<int>& seat_save,
+                     std::size_t seats, const int* vault) {
+    Banked b;
+    b.seats.assign(seats, -1);
+    if (vault != nullptr) {
+        b.vault = *vault;
+        return b;
+    }
+    for (std::size_t s = 0; s < seats && s < seat_save.size(); ++s) {
+        const int i = seat_save[s];
+        if (i >= 0 && static_cast<std::size_t>(i) < saves.size()) {
+            const MpSave& save = saves[static_cast<std::size_t>(i)];
+            b.seats[s] =
+                save.progress.nations[static_cast<std::size_t>(nation_slot(save.nation))].points;
+        }
+    }
+    return b;
+}
+
 std::string mp_save_file(const PublicKey& key) {
     return to_hex(std::span<const std::uint8_t>(key.data(), 8)) + ".txt";
 }
@@ -384,7 +456,49 @@ bool hangar_change(Progress& save, const Progress& wanted, const Prices& prices,
     return true;
 }
 
-bool seat_save_tick(Progress& save, const World& w, int seat, int waves_cleared) {
+Progress vault_view(Progress save, int vault) {
+    for (NationProgress& n : save.nations) {
+        n.points = vault;
+    }
+    return save;
+}
+
+bool even_vault(Progress& p) noexcept {
+    int lowest = p.nations.front().points;
+    for (const NationProgress& n : p.nations) {
+        lowest = std::min(lowest, n.points);
+    }
+    bool changed = false;
+    for (NationProgress& n : p.nations) {
+        changed = changed || n.points != lowest;
+        n.points = lowest;
+    }
+    return changed;
+}
+
+bool hangar_change_from_vault(Progress& save, const Progress& wanted, const Prices& prices,
+                              const WeaponParams& weapon, int& vault) {
+    Progress view = vault_view(save, vault);
+    if (!hangar_change(view, wanted, prices, weapon)) {
+        return false;
+    }
+    // Each tab could spend the whole vault on its own: together they mustn't.
+    long long spent = 0;
+    for (const NationProgress& n : view.nations) {
+        spent += vault - n.points;
+    }
+    if (spent < 0 || spent > vault) {
+        return false;
+    }
+    for (std::size_t k = 0; k < view.nations.size(); ++k) {
+        view.nations[k].points = save.nations[k].points; // the save's own, untouched
+    }
+    save = view;
+    vault -= static_cast<int>(spent);
+    return true;
+}
+
+bool seat_save_tick(Progress& save, const World& w, int seat, int waves_cleared, int* vault) {
     const auto i = static_cast<std::size_t>(seat);
     if (seat < 0 || i >= w.seats.size() || i >= w.bodies.size()) {
         return false;
@@ -399,7 +513,8 @@ bool seat_save_tick(Progress& save, const World& w, int seat, int waves_cleared)
     bool changed = false;
     for (const Event& e : w.events) {
         if (e.kind == EventKind::SeatLanded && e.who == seat) {
-            n.points += static_cast<int>(std::lround(e.damage)); // its payout (core/seats.cpp)
+            // Its payout (core/seats.cpp): the vault's under Banks Shared, else the save's.
+            (vault != nullptr ? *vault : n.points) += static_cast<int>(std::lround(e.damage));
             changed = true;
         }
     }

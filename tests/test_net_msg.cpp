@@ -1,6 +1,7 @@
 #include "core/net_msg.hpp"
 
 #include <cstdint>
+#include <limits>
 #include <vector>
 
 #include "core/rng.hpp"
@@ -143,15 +144,22 @@ TEST_CASE("Every message round-trips, and a cut or padded one is refused") {
     CHECK(p3 == ping);
     cut_and_padded_fail<PingCheck>(encode(ping));
 
-    const LanReply lan{kNetProtocol, "0.1.1", "Kestrel", 0, 3, 8, true, 47815};
+    LanReply lan{kNetProtocol, "0.1.1", "Kestrel", 0, 3, 8, true, 47815};
+    lan.save = "THURSDAY CREW"; // its co-op save (design/coop_saves.md)
     LanReply l2;
     REQUIRE(decode(encode(lan), l2));
     CHECK(l2 == lan);
     const std::vector<std::uint8_t> reply = encode(lan);
+    // Cut short it fails, except where an older host's reply ends: before the save's name.
+    const std::size_t older = reply.size() - 1 - lan.save.size();
     for (std::size_t n = 0; n < reply.size(); ++n) {
         LanReply cut;
-        CHECK_FALSE(decode(std::span<const std::uint8_t>(reply.data(), n), cut));
+        CAPTURE(n);
+        CHECK(decode(std::span<const std::uint8_t>(reply.data(), n), cut) == (n == older));
     }
+    LanReply old;
+    REQUIRE(decode(std::span<const std::uint8_t>(reply.data(), older), old));
+    CHECK(old.save.empty());
 }
 
 TEST_CASE("Messages stay readable across versions where they must") {
@@ -185,9 +193,13 @@ TEST_CASE("A LAN query is padded to the size of an answer, so it can't multiply 
     const std::vector<std::uint8_t> query = encode_lan_query();
     CHECK(query.size() == kLanQueryBytes);
     CHECK(decode_lan_query(query));
-    const LanReply biggest{kNetProtocol, std::string(40, '9'), std::string(24, 'K'), 0, 8, 8, true,
-                           47815};
+    LanReply biggest{kNetProtocol, std::string(40, '9'), std::string(24, 'K'), 0, 8, 8, true,
+                     47815};
+    biggest.save = std::string(40, 'S'); // a co-op save's name (#361): sent cut to 24
     CHECK(encode(biggest).size() <= kLanQueryBytes);
+    LanReply back;
+    REQUIRE(decode(encode(biggest), back));
+    CHECK(back.save == std::string(24, 'S'));
     // An unpadded one is ignored.
     CHECK_FALSE(decode_lan_query(std::span<const std::uint8_t>(query.data(), 9)));
 }
@@ -255,6 +267,30 @@ TEST_CASE("Hex round-trips, and anything but hex of the right length is refused"
     CHECK(from_hex("007FABFF", back));
     CHECK_FALSE(from_hex("007fab", back));
     CHECK_FALSE(from_hex("007fabfg", back));
+}
+
+TEST_CASE("BANKED's figures cross whole, blanks and the vault too; anything else is refused") {
+    // #380: by seat what each player can spend (-1 blank), the vault under Banks Shared, and the
+    // names of pilots who left in the air.
+    const Banked each{{1450, -1, 0, 2'000'000'000}, -1};
+    const Banked shared{{-1, -1, -1}, 3200};
+    const Banked left{{1450, 600, 2100}, -1, {"", "WREN", ""}};
+    for (const Banked& b : {each, shared, left, Banked{}}) {
+        Banked got;
+        REQUIRE(decode(encode(b), got));
+        CHECK(got == b);
+    }
+    CHECK(kNetProtocol == 13); // (13: this message)
+    cut_and_padded_fail<Banked>(encode(each));
+    cut_and_padded_fail<Banked>(encode(left));
+    Banked got;
+    CHECK_FALSE(decode(encode(Banked{std::vector<int>(65, 0), -1}), got)); // too many seats
+    CHECK_FALSE(decode(encode(Banked{{}, -1, std::vector<std::string>(65)}), got));
+    CHECK_FALSE(decode(encode(Banked{{0}, -1, {std::string(80, 'A')}}), got)); // too long a name
+    CHECK_FALSE(decode(encode(Roster{{"KESTREL"}}), got));                     // another kind
+    // Below -1 is a blank; the largest figure still crosses.
+    REQUIRE(decode(encode(Banked{{-7, std::numeric_limits<int>::max()}, -1}), got));
+    CHECK(got.seats == std::vector<int>{-1, std::numeric_limits<int>::max() - 1});
 }
 
 TEST_CASE("The roster and a player's requests cross whole; anything else is refused") {

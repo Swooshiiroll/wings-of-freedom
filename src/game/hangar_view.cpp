@@ -11,6 +11,7 @@
 
 #include "core/plane_rules.hpp"
 #include "core/planes.hpp"
+#include "core/text.hpp"
 #include "core/upgrades.hpp"
 #include "game/ui_draw.hpp"
 
@@ -98,6 +99,7 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
     case HangarKind::Fly:
     case HangarKind::Reset:
     case HangarKind::Quit:
+    case HangarKind::Rules:
         break;
     }
     const int slot = hangar_button_slot(h, row); // (multiplayer: PAINT above DONE)
@@ -109,20 +111,12 @@ void centred(SDL_Renderer* r, int view_w, float y, const std::string& s, SDL_Col
     return {o.x + 8.0f, o.y + buttons + static_cast<float>(slot) * kRowH, kLeftW, kRowH};
 }
 
-[[nodiscard]] std::string upper(std::string_view s) {
-    std::string out(s);
-    for (char& c : out) {
-        c = c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c;
-    }
-    return out;
-}
-
 // The plane's name without its maker: "P-12E", "HE 51B".
 [[nodiscard]] std::string short_name(PlaneId id) {
     if (plane_type(id).secret) {
         return "F-22A RAPTOR"; // "Lockheed Martin" is two words of maker
     }
-    return upper(model_name(id));
+    return capitals(model_name(id));
 }
 
 // "2 x .30 + 1 x .50" (7.9 for the German rifle calibre, .303 for the British), counting each
@@ -291,6 +285,8 @@ using StatLines = std::vector<StatLine>;
         }
         return h.confirm ? "PRESS ENTER AGAIN TO ERASE THIS NATION"
                          : "ERASE THIS NATION'S POINTS AND PLANES";
+    case HangarKind::Rules:
+        return "ENTER: SET THE GAME RULES"; // (owner, 2026-12-15)
     case HangarKind::Quit:
         return "BACK TO THE SINGLEPLAYER MENU";
     }
@@ -318,6 +314,8 @@ using StatLines = std::vector<StatLine>;
         return "ENTER: SET UP THE RANGE";
     case HangarKind::Quit:
         return "BACK TO THE SINGLEPLAYER MENU";
+    case HangarKind::Rules: // the campaign's only
+        return "";
     }
     return "";
 }
@@ -376,7 +374,7 @@ void draw_hangar(SDL_Renderer* r, const Hangar& h, const NationProgress& n, Nati
     }
     right(r, o.x + kPanelW - 8.0f, o.y + 8.0f,
           h.training ? std::string("NOTHING AT STAKE")
-                     : "POINTS " + grouped(static_cast<float>(n.points), 1),
+                     : (h.vault ? "VAULT " : "POINTS ") + grouped(static_cast<float>(n.points), 1),
           kTitle);
 
     // The cursor (the tab is drawn lit by its own colour too).
@@ -386,7 +384,7 @@ void draw_hangar(SDL_Renderer* r, const Hangar& h, const NationProgress& n, Nati
     const SDL_FRect tab = row_rect(view_w, view_h, h, kHangarNation);
     SDL_SetRenderDrawColor(r, 80, 90, 104, 255);
     SDL_RenderRect(r, &tab);
-    centred(r, view_w, tab.y + 3.0f, "<   " + upper(nation_name(nation)) + "   >",
+    centred(r, view_w, tab.y + 3.0f, "<   " + capitals(nation_name(nation)) + "   >",
             h.row == kHangarNation ? kTitle : kText);
     // The page tabs, when the line spans more than one: the page shown lit.
     const std::vector<int> pages = line_pages(h.line);
@@ -441,17 +439,18 @@ void draw_hangar(SDL_Renderer* r, const Hangar& h, const NationProgress& n, Nati
             h.secret_flying ? (h.training ? "CHOSEN" : "FLYING") : (h.training ? "" : "FREE");
         right(r, rc.x + rc.w - 4.0f, rc.y + 3.0f, s, kGood);
     }
-    // Training has Rules in Reset's place (#234); a multiplayer save PAINT above DONE, no Quit
-    // (#338, PR 6b).
-    const std::array<const char*, 3> buttons{h.multiplayer ? "DONE" : "FLY",
-                                             h.multiplayer ? "PAINT"
-                                             : h.training  ? "RULES"
-                                                           : "RESET PROGRESS",
-                                             "QUIT"};
-    for (int i = 0; i < (h.multiplayer ? 2 : 3); ++i) {
-        const SDL_FRect rc = row_rect(view_w, view_h, h, kHangarFly + i);
-        text(r, rc.x + 10.0f, rc.y + 3.0f, buttons[static_cast<std::size_t>(i)],
-             i == 0 ? kTitle : kText);
+    // The campaign's Fly, Rules, Reset progress, Quit (#361); training has its Rules in Reset's
+    // place (#234); a multiplayer save PAINT above DONE, no Quit (#338, PR 6b).
+    for (int slot = 0; slot < hangar_buttons(h); ++slot) {
+        const int row = hangar_button(h, slot);
+        const char* label = row == kHangarFly         ? (h.multiplayer ? "DONE" : "FLY")
+                            : row == kHangarSlotRules ? "RULES"
+                            : row == kHangarReset     ? (h.multiplayer ? "PAINT"
+                                                         : h.training  ? "RULES"
+                                                                       : "RESET PROGRESS")
+                                                      : "QUIT";
+        const SDL_FRect rc = row_rect(view_w, view_h, h, row);
+        text(r, rc.x + 10.0f, rc.y + 3.0f, label, row == kHangarFly ? kTitle : kText);
     }
 
     // The shown plane's stats as fitted (#262): factory for one you don't own; in training what the
@@ -463,7 +462,7 @@ void draw_hangar(SDL_Renderer* r, const Hangar& h, const NationProgress& n, Nati
                           : mine.owned     ? mine.fitted
                                            : Outfit{};
     const float rx = o.x + kRightX;
-    text(r, rx, o.y + 40.0f, upper(plane_type(shown).name), kTitle);
+    text(r, rx, o.y + 40.0f, capitals(plane_type(shown).name), kTitle);
     float y = o.y + 56.0f;
     for (const StatLine& line : stat_lines(shown, fitted, rules, units)) {
         text(r, rx, y, line.label, kDim);
@@ -476,9 +475,13 @@ void draw_hangar(SDL_Renderer* r, const Hangar& h, const NationProgress& n, Nati
         right(r, rx + kRightW, y, grouped(static_cast<float>(plane_price(h.step, rules.price)), 1),
               kTitle);
     }
-    centred(r, view_w, o.y + kPanelH - 36.0f,
-            ui::prompt(h.training ? training_hangar_hint(h, n) : hint(h, n, rules.price)),
-            h.confirm ? kWarn : kText);
+    if (h.refused) { // the host refused a purchase (owner, design/coop_saves.md)
+        centred(r, view_w, o.y + kPanelH - 36.0f, "INSUFFICIENT FUNDS", kWorse);
+    } else {
+        centred(r, view_w, o.y + kPanelH - 36.0f,
+                ui::prompt(h.training ? training_hangar_hint(h, n) : hint(h, n, rules.price)),
+                h.confirm ? kWarn : kText);
+    }
     // An old save's upgrades came back as points (owner, 2026-12-07): said once, on the way in.
     if (!h.training && n.refunded > 0) {
         centred(r, view_w, o.y + kPanelH - 26.0f,
@@ -669,12 +672,13 @@ void draw_fitting(SDL_Renderer* r, const Fitting& f, const NationProgress& n, co
     }
     right(r, o.x + kPanelW - 8.0f, o.y + 8.0f,
           f.training ? std::string("YOUR OWN FITS, FREE")
-                     : "POINTS " + grouped(static_cast<float>(points), 1),
+                     : (f.vault ? "VAULT " : "POINTS ") + grouped(static_cast<float>(points), 1),
           kTitle);
     // The plane's name and key figures, as fitted now.
     const PlaneRules now =
         fit_plane(f.plane, fitted, rules.flight, rules.damage, rules.scale, rules.upgrade);
-    std::string name = upper(plane_type(f.plane).name) + "  " + speed_text(now, rules.scale, units);
+    std::string name =
+        capitals(plane_type(f.plane).name) + "  " + speed_text(now, rules.scale, units);
     const std::string guns = guns_text(now, plane_type(f.plane).nation, units);
     if (name.size() + 2 + guns.size() <= 56) {
         name += "  " + guns;
@@ -820,7 +824,11 @@ void draw_fitting(SDL_Renderer* r, const Fitting& f, const NationProgress& n, co
         prompt = f.in_fits ? "UP/DOWN: FIT  LEFT: PARTS  ENTER: BUY OR FIT  ESC: BACK"
                            : "UP/DOWN: PART  RIGHT: ITS FITS  ESC: BACK";
     }
-    centred(r, view_w, o.y + kPanelH - 16.0f, ui::tip(prompt), kDim);
+    if (f.refused) { // the host refused a purchase (owner, design/coop_saves.md)
+        centred(r, view_w, o.y + kPanelH - 16.0f, "INSUFFICIENT FUNDS", kWorse);
+    } else {
+        centred(r, view_w, o.y + kPanelH - 16.0f, ui::tip(prompt), kDim);
+    }
 }
 
 bool fitting_hit(int view_w, int view_h, const Fitting& f, float x, float y, bool& in_fits,

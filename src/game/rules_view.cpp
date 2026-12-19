@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <vector>
 
+#include "core/rules_page.hpp"
 #include "game/ui_draw.hpp"
 
 namespace wof::game {
@@ -17,9 +18,10 @@ constexpr SDL_Color kShade{0, 0, 0, 130};
 constexpr SDL_Color kPanelFill{18, 24, 32, 255};
 constexpr SDL_Color kRowLit{70, 82, 104, 255};
 
-// The list, made large (owner, 2026-12-14): most of the screen's width, and down to the hint.
-constexpr float kListW = 400.0f;
-constexpr float kListY = 44.0f;
+// The list, made large (owner, 2026-12-14): most of the screen's width, and down to the hint
+// (core/rules_page.hpp, where the mouse finds its lines too).
+constexpr float kListW = kRulesListW;
+constexpr float kListY = kRulesListY;
 constexpr float kSubIndent = 2.0f * kGlyph; // a sub-row's label, two characters in
 constexpr float kPanelMargin = 28.0f;       // the slot's panel, each side of the list
 constexpr std::size_t kHintLines = 2;       // the longest hint takes two
@@ -50,7 +52,7 @@ void draw_rules_page(SDL_Renderer* r, const RulesContext& ctx, const GameRules& 
                      const RulesPage& page, const std::string& host, int view_w, int view_h) {
     const float w = fw(view_w);
     const float h = fw(view_h);
-    const float x = std::floor((w - kListW) * 0.5f);
+    const float x = rules_list_x(view_w);
     // The list's height: with Navigation Tips off, the key line's room too (owner, 2026-12-14).
     const float area = fw(rules_area(tips()));
     SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
@@ -61,13 +63,12 @@ void draw_rules_page(SDL_Renderer* r, const RulesContext& ctx, const GameRules& 
     fill(r, panel, kPanelFill);
     frame(r, panel, kDim);
     centred(r, 0.0f, w, 14.0f, "GAME RULES", kTitle, 2.0f);
-    // A line under the title for a player reading the host's, and for the slot's; none on the
-    // host's own (owner, 2026-12-14).
-    const std::string under = !ctx.multiplayer ? "THIS SAVE SLOT'S RULES"
-                              : ctx.read_only  ? "SET BY " + host + " - READ ONLY"
-                                               : "";
-    if (!under.empty()) {
-        centred(r, 0.0f, w, 33.0f, under, kDim);
+    // A player reading the host's says whose they are; rules still to be fixed once flown warn, in
+    // yellow (owner, 2026-12-15; the slot's has no line otherwise).
+    if (ctx.fixed_later && !ctx.read_only) {
+        centred(r, 0.0f, w, 33.0f, "! RULES CANNOT BE CHANGED LATER !", kWarn);
+    } else if (ctx.multiplayer && ctx.read_only) {
+        centred(r, 0.0f, w, 33.0f, "SET BY " + host + " - READ ONLY", kDim);
     }
 
     const std::vector<RuleLine> lines = rules_lines(ctx, rules);
@@ -107,7 +108,7 @@ void draw_rules_page(SDL_Renderer* r, const RulesContext& ctx, const GameRules& 
             break;
         case RuleKind::Row:
         case RuleKind::Tick: {
-            // Greyed: doesn't apply, never lit, never red (owner).
+            // Greyed: doesn't apply, never lit (owner).
             const SDL_Color label = l.greyed ? kOff : lit ? kTitle : kText;
             text(r, x + 6.0f + (l.sub ? kSubIndent : 0.0f), ty, l.label, label);
             std::string value =
@@ -116,11 +117,7 @@ void draw_rules_page(SDL_Renderer* r, const RulesContext& ctx, const GameRules& 
             if (steps) {
                 value = "< " + value + " >";
             }
-            const SDL_Color c = l.greyed  ? kOff
-                                : l.red   ? kBad // Red-Settings: easier than the defaults
-                                : l.fixed ? kDim
-                                : lit     ? kTitle
-                                          : kText;
+            const SDL_Color c = l.greyed ? kOff : l.fixed ? kDim : lit ? kTitle : kText;
             text_right(r, x + kListW - 6.0f, ty, value, c);
             break;
         }
@@ -156,8 +153,9 @@ void draw_rules_sample(SDL_Renderer* r, bool allied_pilot, int view_w, int view_
     RulesContext ctx;
     ctx.multiplayer = false;
     ctx.allied_pilot = allied_pilot;
+    ctx.fixed_later = true; // a slot not flown yet: the yellow warning
     GameRules rules = default_rules(ctx);
-    // Half the enemies, and an older slot's collisions come in as Enemies Only: both red.
+    // Half the enemies, and collisions Enemies Only, on a slot not flown yet.
     rules.waves = WaveScaling::Half;
     rules.collisions = Collisions::EnemiesOnly;
     const std::vector<RuleLine> lines = rules_lines(ctx, rules);
