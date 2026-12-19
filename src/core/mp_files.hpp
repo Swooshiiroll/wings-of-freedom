@@ -21,20 +21,26 @@ namespace wof {
 
 // Who you are: your pilot name and the secret seed your key pair comes from (src/net makes the
 // pair). Keep the seed secret: a host only ever sees the public key. The same file remembers Host
-// setup as you last left it, the password too (owner, 2026-12-13), the last address you typed
-// on Join, and Join's saved servers in their order (#388; at most kMaxServers).
+// setup as you last left it, the password too (owner, 2026-12-13), and the last address you typed
+// on Join.
 struct MpIdentity {
     std::string name;
     std::array<std::uint8_t, 32> seed{};
     LobbySettings host;
     std::string address;
     IpList lists; // the host's bans and whitelist (#338 PR 7)
-    std::vector<SavedServer> servers;
 };
 [[nodiscard]] std::string to_identity(const MpIdentity& id);
 // False, with "line N: ..." in `errors`, if the text has no usable name or seed. A bad host
 // setting or address is reported and left at its default.
 bool from_identity(std::string_view text, MpIdentity& id, std::string& errors);
+
+// Join's saved servers (#388), in the game directory's `servers.txt`, a file of their own (owner,
+// 2026-12-18: an older build rewriting multiplayer.txt would drop lines it doesn't know): one
+// `server = <address> <name>` line each, in their order. Reading skips (and reports in `errors`,
+// as "line N: ...") a line it can't use, and any past kMaxServers.
+[[nodiscard]] std::string to_servers(const std::vector<SavedServer>& servers);
+[[nodiscard]] std::vector<SavedServer> from_servers(std::string_view text, std::string& errors);
 
 // A player's multiplayer save on a host: whose it is (name, key, last IP) and their progress, in
 // the slot format.

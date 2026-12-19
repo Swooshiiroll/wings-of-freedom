@@ -310,15 +310,18 @@ The host's PC runs the battle; the others join it. Built in this order:
 1. **Direct IP:** type the host's address (a LAN, a VPN, or the internet).
 2. **Saved servers** (#388, owner 2026-12-18, in place of the LAN list for now): Join lists the
    servers you've saved, each a name of your choosing and an address (an IP or a host name, with
-   `:port` when it isn't 47815), in the order you added them, at most 50, kept in
-   `multiplayer.txt`. ADD, EDIT and REMOVE sit beside the list; ADD and EDIT ask for the name and
-   the address, and REMOVE asks REMOVE <NAME>? with NO lit. Each server is asked for its status
-   every 2 s (REFRESH: at once): ASKING... until it answers, then its save or mode, players, and
-   OPEN or PASSWORD (a server of another version: its version in red, greyed, and JOIN can't take
-   it, though it still lights for EDIT and REMOVE); OFFLINE after 6 s of silence, which JOIN still
-   tries. A host name is looked up off the main thread. The line to type an address stays, for a
-   one-off join. **The LAN list** (games on your network showing up by themselves) is hidden for
-   now; its broadcast is kept, to come back.
+   `:port` from 1 to 65535 when it isn't 47815), in the order you added them, at most 50, kept in
+   `servers.txt`, a file of their own (owner: older builds rewriting `multiplayer.txt` would drop
+   them). ADD, EDIT and REMOVE sit beside the list; ADD and EDIT ask for the name and the
+   address, and REMOVE asks REMOVE <NAME>? with NO lit. Join opens on the first one (owner). Each
+   server is asked for its status every 2 s (REFRESH: at once): ASKING... until it answers, then
+   its save or mode, players, and OPEN or PASSWORD (a server of another version: its version in
+   red, greyed, and JOIN can't take it, though it still lights for EDIT and REMOVE); OFFLINE after
+   6 s of silence, which JOIN still tries. Five show at once; the keys and the mouse wheel
+   (owner) scroll the rest. A host name is looked up off the main thread, for the status and for
+   JOIN (the joining screen waits for it). The password box says just ENTER PASSWORD (owner). The
+   line to type an address stays, for a one-off join. **The LAN list** (games on your network
+   showing up by themselves) is hidden for now; its broadcast is kept, to come back.
 3. **The server program:** a small program of its own, built from the same simulation code. It
    runs games and keeps their saves, with no window (phase 4).
 4. **Same PC:** one monitor for each player. Each extra player brings a pad or their own keyboard.

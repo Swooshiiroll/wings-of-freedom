@@ -86,6 +86,32 @@ bool field_ok(const TextField& f) noexcept {
     return false;
 }
 
+bool address_ok(std::string_view text) noexcept {
+    std::string_view host = text;
+    const auto colon = text.rfind(':');
+    if (colon != std::string_view::npos) {
+        const std::string_view port = text.substr(colon + 1);
+        if (port.empty() || port.size() > 5) {
+            return false;
+        }
+        int p = 0;
+        for (const char c : port) {
+            if (c < '0' || c > '9') {
+                return false;
+            }
+            p = p * 10 + (c - '0');
+        }
+        if (p < 1 || p > 65535) {
+            return false;
+        }
+        host = text.substr(0, colon);
+    }
+    return !host.empty() && std::all_of(host.begin(), host.end(), [](char c) {
+        return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+               c == '.' || c == '-';
+    });
+}
+
 std::string fit_text(std::string_view s, std::size_t chars) {
     if (s.size() <= chars || chars == 0) {
         return std::string(s.substr(0, chars));

@@ -212,6 +212,8 @@ MpAction server_input(MpFront& f, MenuInput in) {
             f.page = MpPage::Join;
             return MpAction::None;
         }
+    case MenuInput::Clear: // (Delete is a key binding's, not a line's)
+        return MpAction::None;
     }
     return MpAction::None;
 }
@@ -957,7 +959,7 @@ bool join_side_open(const MpFront& f, JoinFocus b) noexcept {
 }
 
 bool server_ok(const MpFront& f) noexcept {
-    return field_ok(f.server_name) && field_ok(f.server_address);
+    return field_ok(f.server_name) && address_ok(f.server_address.text);
 }
 
 void mp_open(MpFront& f, bool have_name) {
@@ -1056,6 +1058,18 @@ void mp_server_heard(MpFront& f, std::size_t i, const LanGame& game) {
     if (f.join_focus == JoinFocus::Join && !join_can_join(f)) {
         f.join_focus = JoinFocus::Refresh; // what JOIN would join runs another version: greyed
     }
+}
+
+int mp_server_answer(MpFront& f, const std::vector<std::optional<ServerAt>>& asked,
+                     const ServerAt& from, const LanGame& game) {
+    int heard = 0;
+    for (std::size_t i = 0; i < asked.size() && i < f.servers.size(); ++i) {
+        if (asked[i] && *asked[i] == from) {
+            mp_server_heard(f, i, game);
+            ++heard;
+        }
+    }
+    return heard;
 }
 
 void mp_servers_refresh(MpFront& f) noexcept {
@@ -1777,6 +1791,12 @@ MpBox mp_lobby_rules(int view_w) noexcept {
 void mp_wheel(MpFront& f, int notches, const LobbyView& lobby) {
     if (f.page == MpPage::Rules) {
         rules_wheel(f.rules_page, lobby_rules_ctx(lobby), lobby.rules, notches, f.rules_area);
+    } else if (f.page == MpPage::Join) {
+        // Join's saved servers scroll (#388, owner 2026-12-18), the lit one kept on screen.
+        const int n = server_count(f);
+        f.join_top = std::clamp(f.join_top + notches, 0, std::max(0, n - kMpListShown));
+        f.join_row = std::clamp(f.join_row, f.join_top,
+                                std::max(f.join_top, std::min(n, f.join_top + kMpListShown) - 1));
     }
 }
 

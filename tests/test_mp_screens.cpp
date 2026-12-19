@@ -222,6 +222,19 @@ TEST_CASE("A saved server's status: ASKING..., its answer, then OFFLINE after 6 
     CHECK_FALSE(server_other_version(row, "0.1.2")); // offline: no version to judge by
 }
 
+TEST_CASE("A saved server's address must be joinable as written: a host, and a port 1-65535") {
+    for (const char* good : {"203.0.113.7", "203.0.113.7:47815", "harrier.example.net:1", "my-box",
+                             "localhost:65535", "10.0.0.1:00047"}) {
+        CAPTURE(good);
+        CHECK(address_ok(good));
+    }
+    for (const char* bad : {"", ":47815", "203.0.113.7:", "host:0", "host:65536", "host:99999",
+                            "host:123456", "a:b:c", "a:b", "host_name", "203.0.113.7:4781x"}) {
+        CAPTURE(bad);
+        CHECK_FALSE(address_ok(bad));
+    }
+}
+
 TEST_CASE("Join's new mock-ups have names") {
     MpScreen s{};
     CHECK(parse_mp_screen("mp-server-add", s));

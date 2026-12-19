@@ -125,7 +125,7 @@ TEST_CASE("The Multiplayer menu: Host, Join, Pilot name, Options and Back") {
     f.menu_row = kMpMenuOptions;
     CHECK(key(f, MenuInput::Select) == MpAction::Options);
     f.menu_row = kMpMenuJoin;
-    CHECK(key(f, MenuInput::Select) == MpAction::Refresh); // the LAN list starts looking
+    CHECK(key(f, MenuInput::Select) == MpAction::Refresh); // the game asks the saved servers
     CHECK(f.page == MpPage::Join);
     key(f, MenuInput::Back);
     f.menu_row = kMpMenuHost; // Host game: its co-op saves first (design/coop_saves.md)
@@ -460,14 +460,20 @@ TEST_CASE("EDIT SERVER changes the lit one where it is; a new address asks again
     CHECK(f.servers[2].server.name == "HAWK'S");
     CHECK(f.servers[2].state == ServerState::Up); // the same address: what it said still holds
     CHECK(f.join_row == 2);
-    // A new address: asked again from the start.
+    // An address that can't be joined greys OK: a port past 65535.
     f.join_focus = JoinFocus::Edit;
     key(f, MenuInput::Select);
     key(f, MenuInput::Down);
     mp_type(f, "0");
+    CHECK(f.server_address.text == "harrier.example.net:479000");
+    CHECK_FALSE(server_ok(f));
+    // A new address: asked again from the start.
+    mp_backspace(f);
+    mp_backspace(f);
+    mp_type(f, "1");
     key(f, MenuInput::Select);
     CHECK(key(f, MenuInput::Select) == MpAction::ServersSaved);
-    CHECK(f.servers[2].server.address == "harrier.example.net:479000");
+    CHECK(f.servers[2].server.address == "harrier.example.net:47901");
     CHECK(f.servers[2].state == ServerState::Asking);
     CHECK(f.servers[1].server.name == "WREN'S"); // the others where they were
 }
@@ -542,6 +548,63 @@ TEST_CASE("ADD is greyed at 50 saved servers; EDIT and REMOVE with none") {
     f.join_focus = JoinFocus::Add;
     CHECK(key(f, MenuInput::Select) == MpAction::None);
     CHECK(f.page == MpPage::Join);
+}
+
+TEST_CASE("An answer is heard by every server asked where it came from, and no other") {
+    MpFront f = at_menu();
+    std::vector<SavedServer> s = saved();
+    s.push_back({"CREW AGAIN", "192.168.1.20:47815"}); // the same place, saved twice
+    mp_set_servers(f, s);
+    const std::vector<std::optional<ServerAt>> asked = {
+        ServerAt{"192.168.1.20", 47815},
+        std::nullopt, // not asked yet (its name still being looked up, say)
+        ServerAt{"198.51.100.9", 47900},
+        ServerAt{"192.168.1.20", 47815},
+    };
+    CHECK(mp_server_answer(f, asked, {"192.168.1.20", 47815}, games()[0]) == 2);
+    CHECK(f.servers[0].state == ServerState::Up);
+    CHECK(f.servers[3].state == ServerState::Up);
+    CHECK(f.servers[3].game.address == "192.168.1.20:47815"); // joined as saved
+    CHECK(f.servers[1].state == ServerState::Asking);
+    // From another port, or a place nobody was asked at: nobody's.
+    CHECK(mp_server_answer(f, asked, {"198.51.100.9", 47815}, games()[2]) == 0);
+    CHECK(mp_server_answer(f, asked, {"203.0.113.1", 47900}, games()[2]) == 0);
+    CHECK(f.servers[2].state == ServerState::Asking);
+    CHECK(mp_server_answer(f, asked, {"198.51.100.9", 47900}, games()[2]) == 1);
+    CHECK(f.servers[2].game.locked);
+    // A list shorter than the servers (one added since it was asked): the rest wait.
+    CHECK(mp_server_answer(f, {ServerAt{"192.168.1.20", 47815}}, {"192.168.1.20", 47815},
+                           games()[0]) == 1);
+}
+
+TEST_CASE("The mouse wheel scrolls Join's list, the lit server kept on screen") {
+    MpFront f = at_menu();
+    std::vector<SavedServer> many;
+    for (int i = 0; i < 12; ++i) {
+        many.push_back({"BOX " + std::to_string(i), "10.0.0." + std::to_string(i)});
+    }
+    mp_set_servers(f, many);
+    f.menu_row = kMpMenuJoin;
+    key(f, MenuInput::Select);
+    REQUIRE(f.join_row == 0);
+    mp_wheel(f, 3, {});
+    CHECK(f.join_top == 3);
+    CHECK(f.join_row == 3); // pushed down with the list
+    mp_wheel(f, 50, {});
+    CHECK(f.join_top == 12 - kMpListShown); // to the end, no further
+    CHECK(f.join_row == f.join_top);
+    f.join_row = 11;
+    mp_wheel(f, -2, {});
+    CHECK(f.join_top == 12 - kMpListShown - 2);
+    CHECK(f.join_row == f.join_top + kMpListShown - 1); // pulled up with the list
+    mp_wheel(f, -50, {});
+    CHECK(f.join_top == 0);
+    // A short list doesn't scroll.
+    MpFront g = at_menu();
+    open_join(g);
+    mp_wheel(g, 2, {});
+    CHECK(g.join_top == 0);
+    CHECK(g.join_row == 0);
 }
 
 TEST_CASE("The screens' data: the page's state, and the lobby's from your seat") {

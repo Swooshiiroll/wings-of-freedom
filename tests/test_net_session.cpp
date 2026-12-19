@@ -357,12 +357,11 @@ TEST_CASE("A host answers a saved server's question unless its IP list keeps the
     }
 }
 
-TEST_CASE("A host name is looked up to its address; one that can't be found gives none") {
+TEST_CASE("A host name is looked up to its address (no real DNS asked: localhost)") {
     Net net;
     CHECK(lookup("127.0.0.1") == "127.0.0.1");
     CHECK(lookup("localhost") == "127.0.0.1");
     CHECK(lookup("").empty());
-    CHECK(lookup("no-such-host.invalid").empty()); // .invalid never resolves (RFC 2606)
 }
 
 TEST_CASE("A player the host sends away isn't counted as timed out, and hears why") {

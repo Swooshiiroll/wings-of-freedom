@@ -236,7 +236,7 @@ struct LobbyView {
 // (core/front.hpp's rule: one that can't is greyed, and never lit).
 [[nodiscard]] bool lobby_button_shown(int b, const LobbyView& v) noexcept;
 [[nodiscard]] bool lobby_button_open(int b, const LobbyView& v) noexcept;
-// Host setup's rows that can be chosen; and whether a game in the list can (this version's).
+// Host setup's rows that can be chosen.
 [[nodiscard]] bool host_row_open(const MpFront& f, int row) noexcept;
 // Whether JOIN can take saved server `i`: any but one that answered with another version (ASKING
 // and OFFLINE try anyway, owner). Every server can be lit, for EDIT and REMOVE.
@@ -268,6 +268,10 @@ void mp_set_servers(MpFront& f, const std::vector<SavedServer>& servers);
 // REFRESH (each asked again from the start: OFFLINE back to ASKING).
 void mp_servers_tick(MpFront& f, float dt) noexcept;
 void mp_server_heard(MpFront& f, std::size_t i, const LanGame& game);
+// An answer from `from`: heard by every server asked there (`asked`, by row, none for a row not
+// asked yet; the same address saved twice: both). How many heard it.
+int mp_server_answer(MpFront& f, const std::vector<std::optional<ServerAt>>& asked,
+                     const ServerAt& from, const LanGame& game);
 void mp_servers_refresh(MpFront& f) noexcept;
 // Each frame in the lobby: a button that can't be chosen now (Start, once someone isn't Ready)
 // isn't left lit.

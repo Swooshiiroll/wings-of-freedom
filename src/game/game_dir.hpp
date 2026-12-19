@@ -24,6 +24,8 @@ class GameDir {
     [[nodiscard]] std::string settings_path() const { return root_ + "settings.txt"; }
     // Who you are in multiplayer (core/mp_files.hpp, design/multiplayer.md).
     [[nodiscard]] std::string multiplayer_path() const { return root_ + "multiplayer.txt"; }
+    // Join's saved servers (core/mp_files.hpp to_servers, #388).
+    [[nodiscard]] std::string servers_path() const { return root_ + "servers.txt"; }
     // A text file read whole (false if it's missing or isn't text); and one written beside itself
     // first, then moved into place, so a crash can't lose it.
     [[nodiscard]] bool read_file(const std::string& path, std::string& out) const;

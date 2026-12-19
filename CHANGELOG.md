@@ -503,8 +503,9 @@ them under its version (see CLAUDE.md, "Releasing").
 - **Join: saved servers** (#388, owner 2026-12-18): Join lists your saved servers in place of the
   LAN list (hidden for now; its broadcast is kept), with ADD, EDIT and REMOVE beside the list.
   - **A server** is a name (save-name letters, up to 24) and an address (an IP or a host name,
-    `:port` when not 47815), in the order added, at most 50, kept in `multiplayer.txt` as
-    `server = <address> <name>` lines (`core/mp_files`).
+    `:port` from 1 to 65535 when not 47815: `address_ok`), in the order added, at most 50, kept in
+    a file of their own, `servers.txt` (owner: older builds rewriting `multiplayer.txt` would drop
+    them), as `server = <address> <name>` lines (`core/mp_files` `to_servers`/`from_servers`).
   - **ADD A SERVER / EDIT SERVER** (`MpPage::ServerEdit`): NAME and ADDRESS lines, OK greyed until
     both are usable; Enter goes on to the next line. EDIT changes the server where it is, and a
     changed address asks again from the start. **REMOVE** (`MpPage::ServerRemove`) asks
@@ -512,15 +513,21 @@ them under its version (see CLAUDE.md, "Releasing").
   - **Each row** shows the name, the save or mode, players, and OPEN, PASSWORD, ASKING... or
     OFFLINE; another version's shows its version in red, greyed, and lights (for EDIT and REMOVE)
     but can't be joined. ASKING and OFFLINE servers can be joined. The lit one's whole name and
-    address show under the list. Five rows show (four before), and the list scrolls.
+    address show under the list. Five rows show (four before); the keys and the mouse wheel
+    (owner) scroll the rest. Join opens on the first one (owner).
   - **Keys:** Up/Down over the list, Down past it to the address line; Right to ADD, EDIT and
     REMOVE (`JoinFocus::Add|Edit|Remove`), Up/Down among them, Left back; Up from the address
     line with an empty list is ADD. The mouse: a click lights a server, a double click joins it;
     the side buttons light by pointing once the keys are among them, as the bottom row.
-  - **The status:** the game asks each server every 2 s (REFRESH: at once) with
-    `LanSearch::ask(Address)`, now IPv4 only; a host name is looked up first by `net::lookup` on a
-    `std::async` worker. Answers are matched by the IP and port they came from
-    (`net::LanGame::port`, new). OFFLINE after 6 s of silence (`server_tick`, `kServerOfflineS`).
+  - **The status:** the game asks each server every 2 s (`kServerAskS`; REFRESH: at once) with
+    `LanSearch::ask(Address)`, now IPv4 only. A host name is looked up first by `net::lookup` on
+    a detached thread filling a promise, one at a time for each name, so neither a frame nor
+    quitting ever waits on DNS. Answers are matched by the IP and port they came from
+    (`net::LanGame::port`, new; `mp_server_answer`). OFFLINE after 6 s of silence
+    (`kServerOfflineS`), without a network too.
+  - **JOIN to a host name** (saved or typed) waits for its lookup on the joining screen, so it
+    never holds up a frame (CAN'T FIND <NAME> if it can't be found).
+  - **The password box** says just ENTER PASSWORD (owner), for every join.
   - **The host's answer:** to anyone, the internet too (was LAN and VPN addresses only), but not
     to an IP its IP list keeps out (`status_answered`, `HostOptions::answers`). The question was
     already padded to the answer's size. No message or protocol change.

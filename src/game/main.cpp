@@ -133,8 +133,11 @@
 #include <future>
 #include <initializer_list>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
+#include <system_error>
+#include <thread>
 #include <vector>
 
 #include "core/body.hpp"
@@ -219,6 +222,20 @@ constexpr int kMaxTicksPerFrame = 8;
 constexpr Uint64 kTuningCheckNs = 500'000'000; // the tuning file is checked this often
 constexpr float kGlyph = 8.0f;                 // the debug font's character size
 constexpr int kShotScale = 4;                  // --shot: the view at 1080p's size
+
+// A saved server's host name looked up on a worker of its own (#388; net::lookup waits on DNS).
+// The worker is detached and fills a promise, so dropping the future (or quitting) never waits for
+// it, as a std::async's would. If no thread can be made, the name is simply not found.
+std::future<std::string> lookup_async(const std::string& host) {
+    auto found = std::make_shared<std::promise<std::string>>();
+    std::future<std::string> answer = found->get_future();
+    try {
+        std::thread([found, host]() { found->set_value(wof::net::lookup(host)); }).detach();
+    } catch (const std::system_error&) {
+        found->set_value(std::string());
+    }
+    return answer;
+}
 
 struct Options {
     bool has_seed = false;
@@ -2475,21 +2492,29 @@ int main(int argc, char** argv) {
         mp.version = WOF_BUILD;
         MpIdentity mp_id;
         bool mp_known = false; // multiplayer.txt has your name and key (or they were just made)
-        // Join's saved servers (#388): each asked for its status every 2 s (the LAN list's
-        // broadcast is hidden for now). A host name's address is looked up on a worker, as
-        // net::lookup waits on DNS, once a visit (and again on REFRESH); a lookup dropped while
-        // still waiting is kept until it's done, as a std::async future waits as it goes.
+        // Join's saved servers (#388): each asked for its status every kServerAskS (the LAN list's
+        // broadcast is hidden for now). A host name's address is looked up on a worker
+        // (lookup_async), as net::lookup waits on DNS: one at a time for each name, kept while it
+        // waits, and looked up afresh once done each time Join opens and on REFRESH. A join to a
+        // host name waits for its lookup on the joining screen (`join_after`), never in a frame.
         net::LanSearch lan;
         bool lan_on = false;
         float lan_ask_s = 0.0f;
         bool was_on_join = false;
         struct Lookup {
             std::future<std::string> pending;
-            std::string ip; // "" until found, or if it can't be
-            bool done = false;
+            std::string ip;     // "" until found, or if it can't be
+            bool done = false;  // found, or not
+            bool fresh = false; // done since the asking last looked: asked at once
         };
         std::map<std::string, Lookup> lookups;
-        std::vector<std::future<std::string>> lookups_dropped;
+        struct JoinAfter {
+            std::string address; // as typed or saved
+            std::string password;
+            std::string host; // its host name, being looked up
+            std::uint16_t port = kDefaultPort;
+        };
+        std::optional<JoinAfter> join_after;
         std::string lan_address;            // this PC's, for Host setup
         Uint64 lobby_at = SDL_GetTicksNS(); // the lobby's own clock (the countdown, the pings)
         // Your pilot from the command line: --name, or one of the defaults (or multiplayer.txt's).
@@ -3848,7 +3873,7 @@ int main(int argc, char** argv) {
             o.version = WOF_BUILD;
             o.password = mp.settings.password;
             o.name = mp.pilot;
-            o.save = coop_name; // the LAN list shows it (owner)
+            o.save = coop_name; // its status answer shows it (owner)
             o.mode = static_cast<std::uint8_t>(mp.settings.mode);
             o.timeout_ms = timeout_ms();
             o.tuning = to_tuning(tuning);
@@ -3892,8 +3917,11 @@ int main(int argc, char** argv) {
             }
         };
         // Joining a game: the joining screen waits for the host's answer.
-        const auto join_game = [&](const std::string& address, const std::string& password) {
-            const std::optional<net::Address> to = net::parse_address(address);
+        // A join to `address` (`at`: where its host name was found, so the join doesn't wait on
+        // DNS; #388).
+        const auto join_game = [&](const std::string& address, const std::string& password,
+                                   const std::optional<net::Address>& at = std::nullopt) {
+            const std::optional<net::Address> to = at ? at : net::parse_address(address);
             if (!to) {
                 mp_notice(mp, "CAN'T JOIN", "NOT AN ADDRESS: " + address, "", MpPage::Join);
                 return;
@@ -4153,20 +4181,69 @@ int main(int argc, char** argv) {
                 join_link.request(ready ? Request::NotReady : Request::Ready);
             }
         };
-        // Join's host names looked up afresh (a lookup still waiting is kept until it's done).
-        const auto forget_lookups = [&]() {
-            for (auto& [host, l] : lookups) {
-                if (l.pending.valid()) {
-                    lookups_dropped.push_back(std::move(l.pending));
-                }
+        // A host name's address (#388): its lookup started if it isn't running or done, and its
+        // answer read once it's ready (never waited for).
+        const auto look_up = [&](const std::string& host) -> Lookup& {
+            Lookup& l = lookups[host];
+            if (!l.done && !l.pending.valid()) {
+                l.pending = lookup_async(host);
             }
-            lookups.clear();
+            if (l.pending.valid() &&
+                l.pending.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+                l.ip = l.pending.get();
+                l.done = true;
+                l.fresh = true;
+            }
+            return l;
+        };
+        // Join's host names looked up afresh: those done are forgotten; one still waiting is kept,
+        // so there's never more than one lookup for a name.
+        const auto forget_lookups = [&]() {
+            std::erase_if(lookups, [](const auto& entry) { return entry.second.done; });
         };
         // REFRESH: every saved server asked again, at once (#388).
         const auto servers_refresh = [&]() {
             mp_servers_refresh(mp);
             forget_lookups();
             lan_ask_s = 0.0f;
+        };
+        // JOIN (#388): an IPv4 address joins at once; a host name already found joins its address;
+        // else it's looked up first, the joining screen up meanwhile (`join_after`).
+        const auto start_join = [&](const std::string& address, const std::string& password) {
+            const std::optional<net::Address> to = net::parse_address(address);
+            if (!to || ip_ok(to->host) || !start_net()) {
+                join_game(address, password); // (which says why it can't, if it can't)
+                return;
+            }
+            Lookup& l = look_up(to->host);
+            if (l.done && !l.ip.empty()) {
+                join_game(address, password, net::Address{l.ip, to->port});
+                return;
+            }
+            if (l.done) { // not found last time: once more
+                l = Lookup{};
+                (void)look_up(to->host);
+            }
+            join_after = JoinAfter{address, password, to->host, to->port};
+        };
+        // Join's saved servers, from servers.txt (#388); and kept there.
+        const auto load_servers = [&]() {
+            std::string text;
+            std::string errors;
+            std::vector<SavedServer> servers;
+            if (game_dir && game_dir->ok() && game_dir->read_file(game_dir->servers_path(), text)) {
+                servers = from_servers(text, errors);
+                if (!errors.empty()) {
+                    SDL_Log("servers.txt: %s", errors.c_str());
+                }
+            }
+            mp_set_servers(mp, servers);
+        };
+        const auto save_servers = [&]() {
+            if (game_dir && game_dir->ok()) {
+                (void)game_dir->write_file(game_dir->servers_path(),
+                                           to_servers(mp_saved_servers(mp)));
+            }
         };
         // The title's Multiplayer: the name screen the first time, else the menu.
         const auto open_multiplayer = [&]() {
@@ -4175,7 +4252,7 @@ int main(int argc, char** argv) {
             mp.settings = mp_id.host;
             mp.lists = mp_id.lists;
             mp.address.text = mp_id.address;
-            mp_set_servers(mp, mp_id.servers); // Join's saved servers (#388)
+            load_servers(); // Join's saved servers (#388)
             mp_open(mp, mp_known);
             in_mp = true;
             if (start_net()) {
@@ -4311,17 +4388,17 @@ int main(int argc, char** argv) {
                     mp_id.address = mp.joining;
                     save_mp_id();
                 }
-                join_game(mp.joining, mp.password.text);
+                start_join(mp.joining, mp.password.text); // (a host name looked up first)
                 break;
             case MpAction::Refresh:
                 servers_refresh();
                 break;
             case MpAction::ServersSaved: // a saved server added, changed or removed (#388)
-                mp_id.servers = mp_saved_servers(mp);
-                save_mp_id();
+                save_servers();
                 lan_ask_s = 0.0f; // a new or changed one asked at once
                 break;
             case MpAction::CancelJoin:
+                join_after.reset(); // (its lookup, if it's still going, is kept for next time)
                 end_network();
                 break;
             case MpAction::Ready:
@@ -4491,8 +4568,8 @@ int main(int argc, char** argv) {
                        : mp_known               ? mp_id.name
                                                 : pilot_name;
             mp.address.text = mp_id.address;
-            mp_set_servers(mp, mp_id.servers); // for Join, if the join doesn't work
-            mp.password.text = opts.password;  // so a wrong one is refused as wrong
+            load_servers();                   // for Join, if the join doesn't work
+            mp.password.text = opts.password; // so a wrong one is refused as wrong
             at_front = true;
             in_mp = true;
             mp_joining(mp, opts.join, "");
@@ -6516,30 +6593,33 @@ int main(int argc, char** argv) {
                 tuning.rules.rederive();
             }
 
-            // Join's saved servers (#388): each asked every 2 s at its IP and port (a host name's
-            // looked up first, and asked as soon as it's found); silent for 6 s, OFFLINE.
-            std::erase_if(lookups_dropped, [](const std::future<std::string>& p) {
-                return p.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
-            });
-            const bool on_join = in_mp && at_front && net_up &&
+            // Join's saved servers (#388): each asked every kServerAskS at its IP and port (a host
+            // name's looked up first, and asked as soon as it's found); silent for
+            // kServerOfflineS, OFFLINE (without a network too).
+            const bool on_join = in_mp && at_front &&
                                  (mp.page == MpPage::Join || mp.page == MpPage::ServerEdit ||
                                   mp.page == MpPage::ServerRemove || mp.page == MpPage::Password);
             if (on_join && !was_on_join) { // Join opened: host names looked up afresh
                 forget_lookups();
                 lan_ask_s = 0.0f;
+                if (lan_on) {
+                    (void)lan.found(); // an answer heard since leaving is old news
+                }
             }
             was_on_join = on_join;
             if (on_join) {
+                mp_servers_tick(mp, lobby_dt);
+            }
+            if (on_join && net_up) {
                 if (!lan_on) {
                     lan_on = lan.start();
                 }
-                mp_servers_tick(mp, lobby_dt);
                 lan_ask_s -= lobby_dt;
                 const bool ask_all = lan_on && lan_ask_s <= 0.0f;
                 if (ask_all) {
-                    lan_ask_s = 2.0f;
+                    lan_ask_s = kServerAskS;
                 }
-                std::vector<std::optional<net::Address>> asked_at(mp.servers.size());
+                std::vector<std::optional<ServerAt>> asked_at(mp.servers.size());
                 for (std::size_t i = 0; i < mp.servers.size(); ++i) {
                     const std::optional<net::Address> a =
                         net::parse_address(mp.servers[i].server.address);
@@ -6549,24 +6629,17 @@ int main(int argc, char** argv) {
                     std::string ip = a->host;
                     bool found_now = false;
                     if (!ip_ok(ip)) {
-                        Lookup& l = lookups[a->host];
-                        if (!l.done && !l.pending.valid()) {
-                            l.pending = std::async(std::launch::async, net::lookup, a->host);
-                        }
-                        if (l.pending.valid() && l.pending.wait_for(std::chrono::seconds(0)) ==
-                                                     std::future_status::ready) {
-                            l.ip = l.pending.get();
-                            l.done = true;
-                            found_now = true;
-                        }
+                        Lookup& l = look_up(a->host);
+                        found_now = l.fresh;
+                        l.fresh = false;
                         ip = l.ip;
                     }
                     if (ip.empty()) {
                         continue; // still looking, or not found: OFFLINE in time
                     }
-                    asked_at[i] = net::Address{ip, a->port};
+                    asked_at[i] = ServerAt{ip, a->port};
                     if (lan_on && (ask_all || found_now)) {
-                        lan.ask(*asked_at[i]);
+                        lan.ask(net::Address{ip, a->port});
                     }
                 }
                 for (const net::LanGame& g : lan.found()) {
@@ -6579,12 +6652,22 @@ int main(int argc, char** argv) {
                         g.reply.protocol == kNetProtocol ? g.reply.version : g.reply.version + "?";
                     seen.locked = g.reply.password;
                     seen.save = g.reply.save; // its co-op save (design/coop_saves.md)
-                    // Every server asked there (the same address saved twice: both).
-                    for (std::size_t i = 0; i < asked_at.size(); ++i) {
-                        if (asked_at[i] && asked_at[i]->host == g.ip &&
-                            asked_at[i]->port == g.port) {
-                            mp_server_heard(mp, i, seen);
-                        }
+                    (void)mp_server_answer(mp, asked_at, ServerAt{g.ip, g.port}, seen);
+                }
+            }
+            // A join to a host name waits for its lookup on the joining screen (#388); CANCEL, or
+            // leaving that screen, drops it.
+            if (join_after && (!in_mp || mp.page != MpPage::Joining)) {
+                join_after.reset();
+            } else if (join_after) {
+                const Lookup& l = look_up(join_after->host);
+                if (l.done) {
+                    const JoinAfter j = *join_after;
+                    join_after.reset();
+                    if (l.ip.empty()) {
+                        mp_notice(mp, "CAN'T JOIN", "CAN'T FIND " + j.host, "", MpPage::Join);
+                    } else {
+                        join_game(j.address, j.password, net::Address{l.ip, j.port});
                     }
                 }
             }

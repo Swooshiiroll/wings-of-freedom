@@ -325,12 +325,15 @@ void join_screen(SDL_Renderer* r, const MpSample& m, int w, int h, bool caret, b
     if (!other_version.empty()) {
         centred(r, 0.0f, fw(w), 214.0f, other_version + ": switch in the launcher to join.", kDim);
     }
-    if (keys) {
+    if (keys) { // (at most 58 characters; with no saved servers, nothing points at the list)
+        const bool any = n > 0;
         hint(r, w, h,
              focus == JoinFocus::List ? "UP/DOWN: SERVER   RIGHT: ADD/EDIT/REMOVE   ENTER: JOIN"
-             : side                   ? "UP/DOWN: BUTTON   LEFT: LIST   ENTER: CHOOSE   ESC: BACK"
+             : side ? (any ? "UP/DOWN: BUTTON   LEFT: LIST   ENTER: CHOOSE   ESC: BACK"
+                           : "DOWN OR LEFT: ADDRESS   ENTER: CHOOSE   ESC: BACK")
              : focus == JoinFocus::Address
-                 ? "TYPE AN ADDRESS   TAB: SERVERS   ENTER: JOIN   ESC: BACK"
+                 ? (any ? "TYPE AN ADDRESS   TAB: SERVERS   ENTER: JOIN   ESC: BACK"
+                        : "TYPE AN ADDRESS   UP: ADD   ENTER: JOIN   ESC: BACK")
                  : "ARROWS: BUTTON   TAB: ADDRESS   ENTER: CHOOSE   ESC: BACK");
     }
 }
@@ -348,7 +351,7 @@ void server_dialog(SDL_Renderer* r, const MpSample& m, int w, int h, bool caret)
     field_box(r, rect(name), m.server_name, m.server_row == kServerName, caret);
     text(r, address.x, address.y - 10.0f, "ADDRESS (IP OR NAME, :PORT IF NOT 47815)", kDim);
     field_box(r, rect(address), m.server_address, m.server_row == kServerAddress, caret);
-    const bool ok = field_ok(m.server_name) && field_ok(m.server_address);
+    const bool ok = field_ok(m.server_name) && address_ok(m.server_address.text);
     button(r, rect(mp_dialog_button(w, h, MpPage::ServerEdit, 0)), "OK",
            ok && m.server_row == kServerOk, ok);
     button(r, rect(mp_dialog_button(w, h, MpPage::ServerEdit, 1)), "BACK",
@@ -371,11 +374,12 @@ void remove_dialog(SDL_Renderer* r, const MpSample& m, int w, int h) {
     hint(r, w, h, "LEFT/RIGHT: YES OR NO   ENTER: CHOOSE   ESC: NO");
 }
 
+// A game with a password: ENTER PASSWORD (owner, 2026-12-18, #388: no name, as a saved server's
+// could read HARRIER'S'S).
 void password_dialog(SDL_Renderer* r, const MpSample& m, int w, int h, bool caret) {
     join_screen(r, m, w, h, false);
     const SDL_FRect b = dialog(r, w, h, 260.0f, 90.0f);
-    centred(r, b.x, b.w, b.y + 8.0f, fit_text(m.dialog_host, 14) + "'S GAME HAS A PASSWORD",
-            kTitle);
+    centred(r, b.x, b.w, b.y + 8.0f, "ENTER PASSWORD", kTitle);
     field_box(r, rect(mp_password_field(w, h)), m.password, true, caret);
     button(r, rect(mp_dialog_button(w, h, MpPage::Password, 0)), "JOIN", m.dialog_button == 0,
            true);

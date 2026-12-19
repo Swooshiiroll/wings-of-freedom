@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "core/bots.hpp"
@@ -64,6 +65,10 @@ void field_backspace(TextField& f) noexcept;
 // Whether the field holds something it can use: a name by the slot-name rules (proposed in
 // design/multiplayer.md), an address with a host.
 [[nodiscard]] bool field_ok(const TextField& f) noexcept;
+// Whether an address can be joined as written (net::parse_address's rule, #388): a host name or an
+// IPv4 address (letters, digits, `.` and `-`), and an optional `:port` from 1 to 65535. A saved
+// server's must be; the line typed for a one-off join is only checked as it's joined.
+[[nodiscard]] bool address_ok(std::string_view text) noexcept;
 // Text cut to `chars`, a cut one ending in ~ so two long names don't look the same.
 [[nodiscard]] std::string fit_text(std::string_view s, std::size_t chars);
 
@@ -192,8 +197,18 @@ inline constexpr std::size_t kMaxServers = 50;
 // A saved server's status, asked every 2 s (owner: from the internet too): ASKING... until the
 // first answer, then its answer, and OFFLINE after kServerOfflineS of silence.
 enum class ServerState : std::uint8_t { Asking, Up, Offline };
+inline constexpr float kServerAskS = 2.0f; // each asked this often (REFRESH: at once)
 inline constexpr float kServerOfflineS = 6.0f;
+// Where a saved server was asked: the IPv4 address its address came to (a host name's, looked up),
+// and its port. An answer is its row's only if it came from there.
+struct ServerAt {
+    std::string ip;
+    std::uint16_t port = 0;
+    friend bool operator==(const ServerAt&, const ServerAt&) = default;
+};
 struct ServerRow {
+    ServerRow() = default;
+    explicit ServerRow(SavedServer s) : server(std::move(s)) {} // ASKING..., not yet asked
     SavedServer server;
     ServerState state = ServerState::Asking;
     LanGame game;         // its last answer (Up)

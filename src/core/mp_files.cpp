@@ -169,17 +169,8 @@ bool read_ip_line(std::string_view key, std::string_view v, IpList& lists) {
     return true;
 }
 
-// Join's saved servers (#388): `server = <address> <name>`, in their order. The name is the rest
-// of the line (a name may hold spaces inside it); an address has none.
-std::string server_lines(const std::vector<SavedServer>& servers) {
-    std::string out = "# Join's saved servers, in their order: the address, then the name.\n";
-    for (const SavedServer& s : servers) {
-        out += "server = " + s.address + " " + s.name + "\n";
-    }
-    return out;
-}
-
-// One `server` line onto the list; false if it isn't a usable one.
+// One `server` line onto the list (#388): the address, then the name (the rest of the line: a name
+// may hold spaces inside it, an address has none); false if it isn't a usable one.
 bool read_server_line(std::string_view v, std::vector<SavedServer>& servers) {
     std::string_view rest;
     const std::vector<std::string_view> w = words(v, 1, rest);
@@ -188,7 +179,7 @@ bool read_server_line(std::string_view v, std::vector<SavedServer>& servers) {
     }
     TextField address{FieldKind::Address, ""};
     const TextField name{FieldKind::Name, std::string(rest)};
-    if (!field_type(address, w[0]) || address.text != w[0] || !field_ok(address) ||
+    if (!field_type(address, w[0]) || address.text != w[0] || !address_ok(address.text) ||
         !field_ok(name)) {
         return false;
     }
@@ -197,6 +188,33 @@ bool read_server_line(std::string_view v, std::vector<SavedServer>& servers) {
 }
 
 } // namespace
+
+std::string to_servers(const std::vector<SavedServer>& servers) {
+    std::string out = "# Wings of Freedom: Join's saved servers, in their order: the address, then "
+                      "the name.\n";
+    for (const SavedServer& s : servers) {
+        out += "server = " + s.address + " " + s.name + "\n";
+    }
+    return out;
+}
+
+std::vector<SavedServer> from_servers(std::string_view text, std::string& errors) {
+    std::vector<SavedServer> read;
+    KeyValueLines lines(text);
+    while (lines.next()) {
+        if (lines.bad()) {
+            report_line(errors, lines.line(), "not key = value");
+        } else if (lines.key() != "server") {
+            report_line(errors, lines.line(), "unknown key " + std::string(lines.key()));
+        } else if (read.size() >= kMaxServers) {
+            report_line(errors, lines.line(),
+                        "more than " + std::to_string(kMaxServers) + " saved servers");
+        } else if (!read_server_line(lines.value(), read)) {
+            report_line(errors, lines.line(), "not a usable server");
+        }
+    }
+    return read;
+}
 
 std::string to_identity(const MpIdentity& id) {
     const LobbySettings& h = id.host;
@@ -214,7 +232,7 @@ std::string to_identity(const MpIdentity& id) {
            "\nhost.ip_list = " + (h.whitelist ? "whitelist" : "blacklist") +
            "\nhost.ping_limit = " + std::to_string(h.ping_limit_ms) +
            "\n# The last address typed on Join.\naddress = " + id.address + "\n" +
-           ip_lines(id.lists) + server_lines(id.servers);
+           ip_lines(id.lists);
 }
 
 bool from_identity(std::string_view text, MpIdentity& id, std::string& errors) {
@@ -230,13 +248,6 @@ bool from_identity(std::string_view text, MpIdentity& id, std::string& errors) {
         } else if (lines.key() == "ban" || lines.key() == "allow") {
             if (!read_ip_line(lines.key(), lines.value(), read.lists)) {
                 report_line(errors, lines.line(), "not a usable " + std::string(lines.key()));
-            }
-        } else if (lines.key() == "server") {
-            if (read.servers.size() >= kMaxServers) {
-                report_line(errors, lines.line(),
-                            "more than " + std::to_string(kMaxServers) + " saved servers");
-            } else if (!read_server_line(lines.value(), read.servers)) {
-                report_line(errors, lines.line(), "not a usable server");
             }
         } else if (lines.key() == "address") {
             TextField f{FieldKind::Address, ""};
