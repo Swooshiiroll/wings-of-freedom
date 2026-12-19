@@ -20,10 +20,11 @@ struct TargetLock {
     int body = -1; // the enemy plane locked, or -1
 };
 
-// Keeps the lock on a flying enemy plane. When the locked one is shot down or gone, it takes the
-// closest to body `me`; with nothing locked before, the one nearest the nose. `next` moves to the
-// next one outwards from the nose, going round; `closest` jumps to the closest.
-void update_lock(TargetLock& lock, const World& w, std::size_t me, bool next, bool closest = false);
+// Keeps the lock on a flying enemy plane. With none locked before, or the locked one shot down or
+// gone, it takes the closest to body `me` (across the ground). `next` (T's tap) moves to the next
+// one further out, going round from the farthest to the closest; `sighted` (T held) jumps to the
+// one nearest the nose (#396).
+void update_lock(TargetLock& lock, const World& w, std::size_t me, bool next, bool sighted = false);
 
 struct AimSolution {
     bool locked = false;

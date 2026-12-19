@@ -110,10 +110,11 @@
 //
 // Keys (design/flight.md, Controls; rebindable in the menu): Left/Right turn, Up dive, Down climb,
 // Shift/Ctrl throttle up/down, Z guns, A cannons, X bombs (hold to ripple), C switch heavy weapon,
-// T next target (held: closest), G aim forgiveness, H auto-targeting (held: the aid), F and P held
-// 1 s for the extinguisher and SOS, Esc the pause menu. Pads: design/controller.md. Developer keys:
-// F1 overlay, F11 fullscreen; in Training only, F4 bomb marker, F5/F6 take hits, F7 repair, the
-// number pad damages single parts (9 starts a fire). When a run ends, Enter or R starts a new one.
+// T next target further out (held: the one nearest the nose), G aim forgiveness, H auto-targeting
+// (held: the aid), F and P held 1 s for the extinguisher and SOS, Esc the pause menu. Pads:
+// design/controller.md. Developer keys: F1 overlay, F11 fullscreen; in Training only, F4 bomb
+// marker, F5/F6 take hits, F7 repair, the number pad damages single parts (9 starts a fire). When
+// a run ends, Enter or R starts a new one.
 // The tuning file (tuning.txt next to the executable) is reloaded when it changes.
 
 #include <SDL3/SDL.h>
@@ -6901,7 +6902,7 @@ int main(int argc, char** argv) {
                 }
                 previous = world.bodies;
                 InputCommand asked = hands_off ? InputCommand{} : scripted;
-                bool closest_pressed = false;
+                bool sighted_pressed = false;
                 if (!shot_mode && !hands_off) {
                     PadState pad = pad_now;
                     pad.buttons = pad_gate.flight(pad.buttons);
@@ -6915,7 +6916,7 @@ int main(int argc, char** argv) {
                     };
                     const auto target = holds.target.update(down(Action::NextTarget), kTickSeconds);
                     target_pressed = target_pressed || target.tap;
-                    closest_pressed = target.hold;
+                    sighted_pressed = target.hold;
                     const auto aiming =
                         holds.auto_aim.update(down(Action::AutoTargeting), kTickSeconds);
                     if (aiming.tap) {
@@ -6981,7 +6982,7 @@ int main(int argc, char** argv) {
                     score_tick(score, world, score_params(tuning.rules.score, world.match.rules),
                                kTickSeconds);
                 }
-                update_lock(lock, world, you, target_pressed, closest_pressed);
+                update_lock(lock, world, you, target_pressed, sighted_pressed);
                 target_pressed = false;
                 effects.add(world.events, tuning.rules.weapon.blast_radius_u,
                             static_cast<int>(std::lround(tuning.look.crater_max)));
@@ -7366,7 +7367,7 @@ int main(int argc, char** argv) {
             filling(holds.sos, "SOS",
                     runway_shut(world.base) &&
                         (sos_available(world, static_cast<int>(you)) || confirming));
-            filling(holds.target, "CLOSEST TARGET", true);
+            filling(holds.target, "SIGHTED TARGET", true);
             filling(holds.auto_aim, "TARGETING AID", true);
             if (shot_mode) {
                 said.hold_name = opts.hold_name;

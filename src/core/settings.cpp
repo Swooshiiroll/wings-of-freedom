@@ -283,7 +283,7 @@ const char* action_name(Action a) noexcept {
     case Action::NextWave:
         return "Next wave";
     case Action::NextTarget:
-        return "Next / closest target";
+        return "Next / sighted target";
     case Action::Cannons:
         return "Cannons";
     case Action::AimForgiveness:

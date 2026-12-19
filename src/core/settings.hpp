@@ -33,7 +33,7 @@ enum class Action : std::uint8_t {
     Heavy,
     SwitchHeavy,
     NextWave,       // call the next wave, once it can be
-    NextTarget,     // move the targeting gauge's lock on; held, the closest
+    NextTarget,     // the gauge's lock to the next further out; held, the one nearest the nose
     AimForgiveness, // cycle your gun aim
     AutoTargeting,  // cycle auto-targeting; held, the targeting aid on or off
     Extinguish,     // the fire extinguisher (design/damage.md)
